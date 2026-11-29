@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0451ca">
+  <meta name="color-scheme" content="dark">
+  <title>Roda a Roda — Jogo educativo de palavras e vocabulário</title>
+  <meta name="description" content="Gire a roda, descubra letras e resolva enigmas de palavras usando pistas. Pratique vocabulário e raciocínio sozinho ou em grupo.">
+  <link rel="canonical" href="https://devilsir.github.io/rodaaroda/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Central de Projetos">
+  <meta property="og:title" content="Roda a Roda — Jogo educativo de palavras e vocabulário">
+  <meta property="og:description" content="Gire a roda, descubra letras e resolva enigmas de palavras usando pistas. Pratique vocabulário e raciocínio sozinho ou em grupo.">
+  <meta property="og:url" content="https://devilsir.github.io/rodaaroda/">
+  <meta property="og:image" content="https://devilsir.github.io/capas-projetos/roda-a-roda.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Roda a Roda — Jogo educativo de palavras e vocabulário">
+  <meta name="twitter:description" content="Gire a roda, descubra letras e resolva enigmas de palavras usando pistas. Pratique vocabulário e raciocínio sozinho ou em grupo.">
+  <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/roda-a-roda.jpg">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/rodaaroda/#webpage","url":"https://devilsir.github.io/rodaaroda/","name":"Roda a Roda — Jogo educativo de palavras e vocabulário","description":"Gire a roda, descubra letras e resolva enigmas de palavras usando pistas. Pratique vocabulário e raciocínio sozinho ou em grupo.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/roda-a-roda.jpg"}}</script>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css?v=20261003-clean3">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+    }
+  }
+  </script>
+<link rel="stylesheet" href="../project-info.css">
+</head>
+<body>
+  <section id="modeMenu" class="mode-menu" role="dialog" aria-modal="true" aria-labelledby="modeMenuTitle">
+    <div class="mode-menu__card">
+      <div class="player-setup__eyebrow">RODA A RODA</div>
+      <h1 id="modeMenuTitle">Como você quer jogar?</h1>
+      <p>Single Player mantém o jogo local. Multiplayer usa o servidor do seu PC pelo Cloudflare.</p>
+      <div class="mode-choice-grid">
+        <button id="singlePlayerModeButton" type="button">
+          <strong>SINGLE PLAYER</strong>
+          <small>1 a 4 pessoas no mesmo computador</small>
+        </button>
+        <button id="multiplayerModeButton" type="button">
+          <strong>MULTIPLAYER</strong>
+          <small>Cada pessoa abre o jogo no próprio navegador</small>
+        </button>
+      </div>
+
+      <section id="multiplayerConnectPanel" class="multiplayer-connect" hidden>
+        <label class="multiplayer-server-field">
+          <span>SERVIDOR MULTIPLAYER</span>
+          <input id="multiplayerServerInput" type="url" placeholder="https://xxxxx.trycloudflare.com" autocomplete="url" spellcheck="false">
+          <small>Rode <b>start_cloudflare.bat</b> no seu PC e cole aqui a URL HTTPS exibida no terminal.</small>
+        </label>
+        <label>
+          <span>SEU NOME</span>
+          <input id="multiplayerNameInput" type="text" maxlength="24" value="Jogador" autocomplete="nickname">
+        </label>
+        <div class="multiplayer-connect__actions">
+          <button id="createLobbyButton" class="game-button game-button--confirm" type="button">CRIAR LOBBY</button>
+          <div class="multiplayer-join-row">
+            <input id="lobbyCodeInput" type="text" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false">
+            <button id="joinLobbyButton" class="game-button" type="button">ENTRAR</button>
+          </div>
+        </div>
+        <div id="multiplayerConnectStatus" class="multiplayer-connect__status">Informe o servidor Cloudflare, depois crie ou entre em um lobby.</div>
+        <button id="backToModeMenuButton" class="mode-back" type="button">← VOLTAR</button>
+      </section>
+    </div>
+  </section>
+
+  <section id="playerSetup" class="player-setup is-hidden" role="dialog" aria-modal="true" aria-labelledby="playerSetupTitle">
+    <div class="player-setup__card">
+      <div class="player-setup__eyebrow">RODA A RODA</div>
+      <h1 id="playerSetupTitle">Quantos jogadores?</h1>
+      <p>Escolha de 1 a 4 participantes para começar.</p>
+      <div class="player-count-grid" aria-label="Número de jogadores">
+        <button type="button" data-player-count="1">1<small>jogador</small></button>
+        <button type="button" data-player-count="2">2<small>jogadores</small></button>
+        <button type="button" data-player-count="3">3<small>jogadores</small></button>
+        <button type="button" data-player-count="4">4<small>jogadores</small></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="multiplayerCountdown" class="multiplayer-countdown" hidden aria-live="assertive">
+    <small>TODOS PRONTOS</small>
+    <strong id="multiplayerCountdownNumber">5</strong>
+    <span>O JOGO VAI COMEÇAR</span>
+  </section>
+
+  <main class="game-shell is-setup">
+    <div class="show-tools" aria-label="Controles gerais"><button id="centralButton" type="button">CENTRAL</button><button id="fullscreenButton" type="button">TELA CHEIA</button><button id="muteButton" type="button" aria-pressed="false" aria-label="Silenciar áudio">MUDO</button><label class="volume-control"><span>VOLUME</span><input id="volumeControl" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Volume geral"></label></div>
+    <header class="show-header" aria-label="Placar do jogo">
+      <div class="score-card">
+        <span id="playerDisplay">JOGADOR 1</span>
+        <strong id="scoreDisplay">0</strong>
+      </div>
+
+      <div class="round-lights" aria-label="Rodada atual">
+        <span class="round-light is-active">1</span>
+        <span class="round-light">2</span>
+        <span class="round-light">3</span>
+      </div>
+
+      <div class="show-logo" aria-label="Roda a Roda">
+        <span>RODA</span>
+        <strong>A RODA</strong>
+      </div>
+
+      <div class="round-readout">
+        <small>RODADA</small>
+        <strong id="roundDisplay">1</strong>
+      </div>
+    </header>
+
+    <div id="playerStrip" class="player-strip" aria-label="Placar dos jogadores"></div>
+
+    <section class="stage-layout">
+      <section class="board-zone" aria-label="Painel do jogo">
+        <section id="wardrobePanel" class="wardrobe-panel" hidden aria-live="polite">
+          <div class="wardrobe-eyebrow">ESCOLHA SEU SILVIO</div>
+          <h2 id="wardrobePlayerTitle">JOGADOR 1</h2>
+          <section id="multiplayerLobbyBar" class="multiplayer-lobby-bar" hidden>
+            <div>
+              <small>LOBBY</small>
+              <strong id="multiplayerLobbyCode">-----</strong>
+            </div>
+            <div class="multiplayer-lobby-address">
+              <small>LINK DE CONVITE</small>
+              <strong id="multiplayerInviteUrl">carregando endereço…</strong>
+              <button id="copyInviteButton" class="copy-invite-button" type="button" disabled>COPIAR LINK</button>
+            </div>
+            <div id="multiplayerLobbyPlayers" class="multiplayer-lobby-players" aria-label="Jogadores do lobby"></div>
+          </section>
+
+          <p>Escolha entre as três versões disponíveis do Silvio. O conteúdo da partida vem da sua biblioteca de temas e perguntas.</p>
+
+          <div class="wardrobe-grid">
+            <div class="wardrobe-selector" data-wardrobe-category="character">
+              <span class="wardrobe-label">VERSÃO</span>
+              <div class="wardrobe-picker">
+                <button type="button" class="wardrobe-arrow" data-character-prev aria-label="Personagem anterior">‹</button>
+                <strong id="wardrobeCharacterName">—</strong>
+                <button type="button" class="wardrobe-arrow" data-character-next aria-label="Próximo personagem">›</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="wardrobe-progress">
+            <span id="wardrobeProgress">JOGADOR 1 DE 1</span>
+            <button id="wardrobeConfirmButton" class="game-button game-button--confirm" type="button">PRONTO</button>
+          </div>
+        </section>
+        <div class="board-frame">
+          <div id="puzzleBoard" class="puzzle-board" aria-live="polite"></div>
+        </div>
+
+        <div class="category-band">
+          <span id="categoryDisplay">—</span>
+        </div>
+
+        <section class="question-clue" aria-live="polite">
+          <small>PERGUNTA</small>
+          <strong id="questionDisplay">Escolha uma partida para começar.</strong>
+          <div id="hintDisplay" class="hint-display" hidden></div>
+        </section>
+
+        <div class="status-line">
+          <div>
+            <small>RODA</small>
+            <strong id="wheelResult">GIRE A RODA</strong>
+          </div>
+          <div>
+            <small>STATUS</small>
+            <strong id="phaseDisplay">GIRE PARA JOGAR</strong>
+          </div>
+        </div>
+
+        <div class="actions-row">
+          <button id="spinButton" class="game-button game-button--spin" type="button">GIRAR RODA</button>
+          <button id="hintButton" class="game-button game-button--hint" type="button">DICA</button>
+          <button id="solveButton" class="game-button" type="button">RESOLVER</button>
+          <button id="newRoundButton" class="game-button game-button--danger" type="button">NOVA RODADA</button>
+        </div>
+        <div id="scoreFeedback" class="score-feedback" aria-live="polite"></div>
+
+        <div class="solve-panel" id="solvePanel" hidden>
+          <input id="solveInput" type="text" placeholder="Digite a frase inteira" autocomplete="off">
+          <button id="confirmSolveButton" class="game-button game-button--confirm" type="button">CONFIRMAR</button>
+        </div>
+
+        <section class="keyboard-panel" aria-label="Teclado virtual">
+          <div id="keyboard" class="keyboard"></div>
+          <div class="keyboard-caption">TECLADO VIRTUAL</div>
+        </section>
+      </section>
+
+      <aside class="host-zone" aria-label="Apresentador e roda">
+        <div class="host-stage">
+          <div class="host-label">PERSONAGEM</div>
+          <div id="viewer" class="viewer" aria-label="Modelo 3D do personagem.">
+            <div id="loadingOverlay" class="loading-overlay">
+              <div class="loading-spinner"></div>
+              <strong id="loadingText">Carregando personagem…</strong>
+            </div>
+          </div>
+
+          <button id="audioOrbButton" class="audio-orb" type="button" aria-label="Tocar áudio">
+            <img src="./assets/ui/audio-orb.png" alt="">
+            <span>ÁUDIO</span>
+          </button>
+
+          <div class="host-hint" id="viewerHint">CARREGANDO MODELO 3D…</div>
+          <div class="audio-status" id="audioStatus">SEM ÁUDIOS NESTA VERSÃO</div>
+        </div>
+
+        <div class="wheel-stage">
+          <div class="wheel-pointer" aria-hidden="true"></div>
+          <canvas id="wheelCanvas" width="720" height="720" aria-label="Roda de prêmios"></canvas>
+          <div class="wheel-floor"></div>
+        </div>
+      </aside>
+    </section>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <script>
+    window.RODA_A_RODA_BUILD = '20261003-clean3';
+    try {
+      navigator.serviceWorker?.getRegistrations?.().then((registrations) => {
+        registrations.forEach((registration) => registration.unregister());
+      }).catch(() => {});
+    } catch (_) {}
+  </script>
+  <script src="./config.js?v=20261003-clean3"></script>
+  <script type="module" src="./app.js?v=20261003-clean3"></script>
+<!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
+<details id="ds-project-info" class="ds-project-info">
+  <summary>Sobre o projeto</summary>
+  <div class="ds-project-info__content">
+    <h2>Roda a Roda — Jogo de palavras</h2>
+    <p>Treine vocabulário e raciocínio com enigmas de palavras. Gire a roda, descubra letras e use as pistas para encontrar a resposta, individualmente ou em grupo.</p>
+    <p>Sugestão de uso: discuta o significado das palavras encontradas e proponha novas pistas para revisar vocabulário.</p>
+    <h3>Explore também</h3>
+    <ul><li><a href="../RoletaQuimica/">Roleta Química — Quiz de ciências e inglês</a></li><li><a href="../LEXICON-AEGIS/">Lexicon Aegis — Aprendizagem de inglês</a></li></ul>
+    <p><a href="../">Voltar à Central de Projetos</a></p>
+  </div>
+</details>
+</body>
+</html>

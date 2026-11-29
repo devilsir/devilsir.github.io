@@ -1,0 +1,10 @@
+{
+  "mode": "imagegen built-in",
+  "date": "2026-11-03",
+  "source": "assets/adventure/historiograph-mask-source.png",
+  "style": "pixel art",
+  "references": [
+    "C:/Users/PICHAU/AppData/Local/Temp/codex-clipboard-10655840-7252-4f3e-8b23-7b963b01287d.png"
+  ],
+  "prompt": "Use case: style-transfer. Edit and expand the attached pixel-art mask reference into a production transparent RGBA companion atlas. Match the EXACT pixel-art look, carved face design and saturated colors of input: red/orange tapered wooden face, turquoise almond eyes, black outlines, red lips, green/yellow triangular cheek paint, white bead dots, gold hoop earrings, red/gold forehead band with turquoise jewel, FIVE stepped pixel feathers in purple/gold/yellow/orange/magenta. Pixel art with deliberate visible square clusters, stepped outlines, NO smooth gradients, NO blurred edges, NO painterly shading. Keep the same face proportions. This is a fictional fantasy companion. Replace the BLACK backdrop with true transparent alpha. EXACTLY FOUR COLUMNS and EIGHT ROWS, 32 equal square cells, tall 1:2 sheet: row1 FRONT idle blink open/half/closed/reopening; row2 LEFT three-quarter same blink; row3 RIGHT three-quarter same blink; row4 FRONT magical pulse normal/brighter eyes/brightest/settle, no large external glow; row5 FRONT talking lips apart/open/rounded/settle; row6 FRONT curious raised brow/look left/look right/relaxed; row7 FRONT surprised eyes widen/small O mouth/recovery/settle; row8 FRONT happy smile/bigger smile/happy closed eyes/settle. Stable center and identical scale in all cells. Fully show all feathers and earrings with transparent margins in every cell, no overlap. NO new objects, text, floor, shadow or tile. The final game will downscale with nearest-neighbor pixels."
+}

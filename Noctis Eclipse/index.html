@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0b0b12" />
+    <meta name="description" content="Explore um RPG de fantasia sombria para navegador sobre Moonborn e Bloodbound. Crie seu personagem, desenvolva habilidades e enfrente combates.">
+    <title>Noctis Eclipse — RPG de fantasia sombria</title>
+    <link rel="canonical" href="https://devilsir.github.io/Noctis%20Eclipse/">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:site_name" content="Central de Projetos">
+    <meta property="og:title" content="Noctis Eclipse — RPG de fantasia sombria">
+    <meta property="og:description" content="Explore um RPG de fantasia sombria para navegador sobre Moonborn e Bloodbound. Crie seu personagem, desenvolva habilidades e enfrente combates.">
+    <meta property="og:url" content="https://devilsir.github.io/Noctis%20Eclipse/">
+    <meta property="og:image" content="https://devilsir.github.io/capas-projetos/noctis-eclipse.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Noctis Eclipse — RPG de fantasia sombria">
+    <meta name="twitter:description" content="Explore um RPG de fantasia sombria para navegador sobre Moonborn e Bloodbound. Crie seu personagem, desenvolva habilidades e enfrente combates.">
+    <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/noctis-eclipse.png">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/Noctis%20Eclipse/#webpage","url":"https://devilsir.github.io/Noctis%20Eclipse/","name":"Noctis Eclipse — RPG de fantasia sombria","description":"Explore um RPG de fantasia sombria para navegador sobre Moonborn e Bloodbound. Crie seu personagem, desenvolva habilidades e enfrente combates.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/noctis-eclipse.png"}}</script>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css?v=20261126-etapa4-v2" />
+    <link rel="stylesheet" href="character.css?v=20261126-etapa4-v2" />
+    <link rel="stylesheet" href="theme-gothic.css?v=20261126-etapa4-v2" />
+    <link rel="stylesheet" href="combat-cinematic.css?v=20261126-etapa4-v2" />
+    <link rel="stylesheet" href="etapa3-world.css?v=20261126-etapa4-v2" />
+    <link rel="stylesheet" href="etapa4-systems.css?v=20261126-etapa4-v2" />
+  <link rel="stylesheet" href="../project-info.css">
+  </head>
+  <body data-faction="moonborn">
+    <noscript
+      ><div class="noscript">Noctis Eclipse precisa de JavaScript para funcionar.</div></noscript
+    >
+
+    <div id="boot" class="boot-screen" aria-live="polite">
+      <div class="boot-mark" aria-hidden="true">NE</div>
+      <div class="boot-title">NOCTIS ECLIPSE</div>
+      <div class="boot-line"><span></span></div>
+      <p id="bootText">Despertando o Eclipse Oco…</p>
+    </div>
+
+    <div id="app" class="app-shell is-hidden">
+      <div id="fx" class="global-fx" aria-hidden="true">
+        <div class="moon"></div>
+        <div class="cloud cloud-a"></div>
+        <div class="cloud cloud-b"></div>
+        <div class="fog fog-a"></div>
+        <div class="fog fog-b"></div>
+        <canvas id="particleCanvas"></canvas>
+        <div id="lightning" class="lightning"></div>
+      </div>
+
+      <section
+        id="opening"
+        class="opening-screen screen is-active"
+        aria-label="Tela de abertura"
+      >
+        <div class="ruined-city" aria-hidden="true">
+          <div class="tower t1"></div>
+          <div class="tower t2"></div>
+          <div class="tower t3"></div>
+          <div class="arch"></div>
+          <div class="spire"></div>
+          <div class="silhouette wolf-sil"></div>
+          <div class="silhouette vamp-sil"></div>
+          <div class="bat b1">◆</div>
+          <div class="bat b2">◆</div>
+          <div class="bat b3">◆</div>
+        </div>
+        <div class="opening-card glass-panel">
+          <div class="opening-crest" data-wb-icon="eclipse" aria-hidden="true"></div>
+          <div class="eyebrow">O ECLIPSE OCO COMEÇOU</div>
+          <h1 class="game-logo"><span>NOCTIS</span><strong>ECLIPSE</strong></h1>
+          <div class="opening-divider" aria-hidden="true">
+            <span data-wb-icon="shards"></span>
+          </div>
+          <p class="opening-copy">
+            Duas linhagens. Uma noite agonizante. A fronteira ancestral se rompeu,
+            e algo mais antigo que as duas facções está se alimentando da guerra.
+          </p>
+          <div class="opening-actions">
+            <button type="button" id="newGameBtn" class="btn btn-primary">Novo jogo</button>
+            <button type="button" id="continueBtn" class="btn btn-secondary">Continuar</button>
+            <button type="button" data-open-modal="settings" class="btn btn-ghost">
+              Configurações
+            </button>
+            <button type="button" data-open-modal="credits" class="btn btn-ghost">
+              Créditos
+            </button>
+          </div>
+          <div class="opening-footer">
+            <button
+              type="button"
+              id="muteBtnOpening"
+              class="icon-btn"
+              aria-label="Ativar ou desativar áudio"
+              data-wb-icon="audioOn"
+            ></button>
+            <span>Crônica local • salvamento automático ativado</span>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="creator"
+        class="creator-screen screen"
+        aria-label="Criação de personagem"
+      >
+        <div class="creator-grid">
+          <div id="creatorPreviewPanel" class="creator-preview glass-panel">
+            <div class="creator-heading">
+              <div>
+                <span class="eyebrow">O ATELIÊ DA NOITE</span>
+                <h2>Forje sua lenda</h2>
+              </div>
+              <span
+                id="creatorFactionSeal"
+                class="creator-faction-seal"
+                aria-hidden="true"
+                data-wb-icon="moonborn"
+              ></span>
+            </div>
+            <div class="creator-stage-frame">
+              <div
+                id="creatorPortrait"
+                class="portrait-stage large"
+                aria-live="polite"
+              ></div>
+              <div class="creator-stage-actions">
+                <button
+                  type="button"
+                  id="randomizeCharacterBtn"
+                  class="stage-action"
+                  aria-label="Sortear aparência"
+                >
+                  <span data-wb-icon="dice"></span>Sortear
+                </button>
+                <button
+                  type="button"
+                  id="creatorFocusBtn"
+                  class="stage-action"
+                  aria-pressed="false"
+                >
+                  <span data-wb-icon="focus"></span>Foco no retrato
+                </button>
+              </div>
+              <div class="creator-nameplate" aria-live="polite">
+                <span id="creatorPreviewBloodline">Moonborn</span>
+                <strong id="creatorPreviewName">Herdeiro sem nome</strong>
+                <small id="creatorLookSummary"
+                  >Sua silhueta será descrita aqui.</small
+                >
+              </div>
+            </div>
+            <div
+              id="creatorLookBadges"
+              class="creator-look-badges"
+              role="group"
+              aria-label="Resumo da aparência atual"
+            ></div>
+            <div id="creatorFactionLore" class="faction-lore"></div>
+          </div>
+
+          <form id="creatorForm" class="creator-form glass-panel">
+            <header class="creator-form-header">
+              <span class="eyebrow">CRIAÇÃO DE PERSONAGEM</span>
+              <h2>Cada cicatriz conta uma guerra</h2>
+              <p>
+                Crie um retrato vivo com silhueta marcante, marcas rituais,
+                acessórios e identidade de facção. Cada escolha é salva e pode ser
+                editada depois no Ateliê.
+              </p>
+            </header>
+
+            <div class="field creator-name-field">
+              <label for="characterName">Nome do personagem</label>
+              <input
+                type="text"
+                id="characterName"
+                name="name"
+                maxlength="18"
+                autocomplete="off"
+                placeholder="Digite um nome"
+                required
+              />
+            </div>
+
+            <fieldset class="choice-group creator-faction-choice">
+              <legend class="field-label">Linhagem</legend>
+              <div class="segmented two">
+                <button
+                  type="button"
+                  class="seg faction-seg active"
+                  data-choice="faction"
+                  data-value="moonborn"
+                  aria-pressed="true"
+                >
+                  <span class="faction-icon" data-wb-icon="moonborn" aria-hidden="true"></span>
+                  <span
+                    ><strong>Moonborn</strong
+                    ><small>Instinto • osso • prata lunar</small></span
+                  >
+                </button>
+                <button
+                  type="button"
+                  class="seg faction-seg"
+                  data-choice="faction"
+                  data-value="bloodbound"
+                  aria-pressed="false"
+                >
+                  <span class="faction-icon" data-wb-icon="bloodbound" aria-hidden="true"></span>
+                  <span
+                    ><strong>Bloodbound</strong
+                    ><small>Ritual • veludo • cristal de sangue</small></span
+                  >
+                </button>
+              </div>
+            </fieldset>
+
+            <div
+              class="creator-tabs"
+              role="tablist"
+              aria-label="Categorias de personalização do personagem"
+            >
+              <button
+                type="button"
+                id="creatorTabForm"
+                class="creator-tab active"
+                role="tab"
+                aria-selected="true"
+                aria-controls="creatorPanelForm"
+                data-creator-tab="form"
+              >
+                Forma
+              </button>
+              <button
+                type="button"
+                id="creatorTabFeatures"
+                class="creator-tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="creatorPanelFeatures"
+                data-creator-tab="features"
+              >
+                Traços
+              </button>
+              <button
+                type="button"
+                id="creatorTabRegalia"
+                class="creator-tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="creatorPanelRegalia"
+                data-creator-tab="regalia"
+              >
+                Regalia
+              </button>
+              <button
+                type="button"
+                id="creatorTabLegacy"
+                class="creator-tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="creatorPanelLegacy"
+                data-creator-tab="legacy"
+              >
+                Legado
+              </button>
+            </div>
+
+            <section
+              id="creatorPanelForm"
+              class="creator-tab-panel active"
+              role="tabpanel"
+              aria-labelledby="creatorTabForm"
+              data-creator-panel="form"
+            >
+              <div class="creator-section-copy">
+                <span>01</span>
+                <div>
+                  <h3>Base visual</h3>
+                  <p>Escolha a arte-base pelas miniaturas e o tom de pele ou pelagem.</p>
+                </div>
+              </div>
+              <div class="creator-field-stack">
+                <div class="visual-picker-block">
+                  <div class="visual-picker-head">
+                    <span class="picker-label">Arte base</span>
+                    <span id="creatorPortraitLabel" class="visual-picker-value"></span>
+                  </div>
+                  <div id="creatorPortraitThumbs" class="preset-thumb-grid" role="radiogroup" aria-label="Arte base"></div>
+                  <select id="portraitSelect" name="portrait" hidden aria-hidden="true"></select>
+                </div>
+                <div class="visual-picker-block">
+                  <div class="visual-picker-head">
+                    <span class="picker-label">Tom de pele / pelagem</span>
+                    <span id="creatorSkinLabel" class="visual-picker-value"></span>
+                  </div>
+                  <div id="creatorSkinSwatches" class="swatch-row" role="radiogroup" aria-label="Tom de pele ou pelagem"></div>
+                  <select id="skinSelect" name="skinColor" hidden aria-hidden="true"></select>
+                </div>
+              </div>
+            </section>
+
+            <section
+              id="creatorPanelFeatures"
+              class="creator-tab-panel"
+              role="tabpanel"
+              aria-labelledby="creatorTabFeatures"
+              data-creator-panel="features"
+              hidden
+            >
+              <div class="creator-section-copy">
+                <span>02</span>
+                <div>
+                  <h3>Traços e marcas</h3>
+                  <p>Defina pelagem/cabelo, olhar, intensidade do brilho e cicatrizes rituais.</p>
+                </div>
+              </div>
+              <div class="creator-field-stack">
+                <div class="visual-picker-block">
+                  <div class="visual-picker-head">
+                    <span class="picker-label">Cor do cabelo / pelagem</span>
+                    <span id="creatorHairColorLabel" class="visual-picker-value"></span>
+                  </div>
+                  <div id="creatorHairColorSwatches" class="swatch-row" role="radiogroup" aria-label="Cor do cabelo ou pelagem"></div>
+                  <select id="hairColorSelect" name="hairColor" hidden aria-hidden="true"></select>
+                </div>
+                <div class="visual-picker-block">
+                  <div class="visual-picker-head">
+                    <span class="picker-label">Cor dos olhos</span>
+                    <span id="creatorEyeLabel" class="visual-picker-value"></span>
+                  </div>
+                  <div id="creatorEyeSwatches" class="swatch-row" role="radiogroup" aria-label="Cor dos olhos"></div>
+                  <select id="eyeSelect" name="eyeColor" hidden aria-hidden="true"></select>
+                </div>
+                <div class="visual-picker-block">
+                  <div class="visual-picker-head">
+                    <span class="picker-label">Brilho dos olhos</span>
+                    <span id="creatorEyeGlowLabel" class="visual-picker-value"></span>
+                  </div>
+                  <div id="creatorEyeGlowPills" class="choice-pills" role="radiogroup" aria-label="Brilho dos olhos"></div>
+                  <select id="eyeGlowSelect" name="eyeGlow" hidden aria-hidden="true"></select>
+                </div>
+                <div class="visual-picker-block">
+                  <div class="visual-picker-head">
+                    <span class="picker-label">Marca ritual / cicatriz</span>
+                    <span id="creatorMarkingLabel" class="visual-picker-value"></span>
+                  </div>
+                  <div id="creatorMarkingPills" class="choice-pills" role="radiogroup" aria-label="Marca ritual"></div>
+                  <select id="markingSelect" name="marking" hidden aria-hidden="true"></select>
+                </div>
+              </div>
+            </section>
+
+            <section
+              id="creatorPanelRegalia"
+              class="creator-tab-panel"
+              role="tabpanel"
+              aria-labelledby="creatorTabRegalia"
+              data-creator-panel="regalia"
+              hidden
+            >
+              <div class="creator-section-copy">
+                <span>03</span>
+                <div>
+                  <h3>Indumentária</h3>
+                  <p>
+                    Ajuste metais, paleta da roupa/capa e relíquias próprias da linhagem.
+                  </p>
+                </div>
+              </div>
+              <div class="creator-field-stack">
+                <div class="visual-picker-block">
+                  <div class="visual-picker-head">
+                    <span class="picker-label">Acessório da linhagem</span>
+                    <span id="creatorAccessoryLabel" class="visual-picker-value"></span>
+                  </div>
+                  <div id="creatorAccessoryPills" class="choice-pills" role="radiogroup" aria-label="Acessório da linhagem"></div>
+                  <select id="accessorySelect" name="accessory" hidden aria-hidden="true"></select>
+                </div>
+                <div class="visual-picker-block">
+                  <div class="visual-picker-head">
+                    <span class="picker-label">Acabamento metálico</span>
+                    <span id="creatorMetalLabel" class="visual-picker-value"></span>
+                  </div>
+                  <div id="creatorMetalSwatches" class="swatch-row" role="radiogroup" aria-label="Acabamento metálico"></div>
+                  <select id="metalSelect" name="metal" hidden aria-hidden="true"></select>
+                </div>
+                <div class="visual-picker-block">
+                  <div class="visual-picker-head">
+                    <span class="picker-label">Cor da roupa / capa</span>
+                    <span id="creatorAccentLabel" class="visual-picker-value"></span>
+                  </div>
+                  <div id="creatorAccentSwatches" class="swatch-row" role="radiogroup" aria-label="Cor da roupa"></div>
+                  <select id="accentSelect" name="accent" hidden aria-hidden="true"></select>
+                </div>
+              </div>
+            </section>
+
+            <section
+              id="creatorPanelLegacy"
+              class="creator-tab-panel"
+              role="tabpanel"
+              aria-labelledby="creatorTabLegacy"
+              data-creator-panel="legacy"
+              hidden
+            >
+              <div class="creator-section-copy">
+                <span>04</span>
+                <div>
+                  <h3>Legado</h3>
+                  <p>
+                    Escolha o passado e a disciplina de combate que moldam sua crônica.
+                  </p>
+                </div>
+              </div>
+              <div class="creator-field-stack">
+                <div class="visual-picker-block">
+                  <div class="visual-picker-head">
+                    <span class="picker-label">Origem</span>
+                    <span id="creatorBackgroundLabel" class="visual-picker-value"></span>
+                  </div>
+                  <div id="creatorBackgroundPills" class="choice-pills" role="radiogroup" aria-label="Origem"></div>
+                  <select id="backgroundSelect" name="background" hidden aria-hidden="true"></select>
+                </div>
+                <div class="field">
+                  <label for="specSelect">Especialização</label>
+                  <select id="specSelect" name="specialization"></select>
+                </div>
+              </div>
+              <div id="specDescription" class="spec-card"></div>
+            </section>
+
+            <div class="creator-actions">
+              <button type="button" id="creatorBackBtn" class="btn btn-ghost">
+                Voltar
+              </button>
+              <button type="submit" class="btn btn-primary">
+                Selar a Linhagem
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section id="game" class="game-screen screen" aria-label="Interface do jogo">
+        <header class="topbar">
+          <button
+            type="button"
+            id="menuToggle"
+            class="icon-btn mobile-only"
+            aria-label="Abrir navegação"
+            data-wb-icon="menu"
+          ></button>
+          <div class="brand-mini">
+            <span>NE</span><strong>Noctis Eclipse</strong>
+          </div>
+          <div class="top-resources">
+            <div class="resource-chip health" title="Vida">
+              <span data-wb-icon="health"></span><b id="topHealth">0/0</b>
+            </div>
+            <div class="resource-chip energy" title="Energia de caçada">
+              <span data-wb-icon="energy"></span><b id="topEnergy">0/0</b
+              ><small id="energyTimer"></small>
+            </div>
+            <div class="resource-chip gold" title="Ouro">
+              <span data-wb-icon="gold"></span><b id="topGold">0</b>
+            </div>
+            <div class="resource-chip shards" title="Fragmentos">
+              <span data-wb-icon="shards"></span><b id="topShards">0</b>
+            </div>
+          </div>
+          <div class="top-actions">
+            <button type="button" id="lunarChipBtn" class="lunar-chip" title="Ciclo Lunar e Rituais">
+              <span class="lunar-dot" aria-hidden="true"></span>
+              <span id="topLunarName">Lua</span>
+            </button>
+            <button type="button" id="dailyBtn" class="icon-btn" title="Recompensas diárias" data-wb-icon="daily"></button>
+            <button type="button" id="manualSaveBtn" class="icon-btn" title="Salvar crônica" data-wb-icon="save"></button>
+            <button type="button" id="muteBtn" class="icon-btn" title="Áudio" data-wb-icon="audioOn"></button>
+          </div>
+        </header>
+
+        <aside id="sidebar" class="sidebar">
+          <div id="sidebarProfile" class="sidebar-profile"></div>
+          <nav id="mainNav" class="main-nav" aria-label="Navegação principal">
+            <button type="button" data-view="overview" class="nav-item active">
+              <span data-wb-icon="overview"></span>Visão geral
+            </button>
+            <button type="button" data-view="character" class="nav-item">
+              <span data-wb-icon="character"></span>Personagem
+            </button>
+            <button type="button" data-view="hunt" class="nav-item">
+              <span data-wb-icon="hunt"></span>Caçada
+            </button>
+            <button type="button" data-view="city" class="nav-item">
+              <span data-wb-icon="city"></span>Cidade
+            </button>
+            <button type="button" data-view="arena" class="nav-item">
+              <span data-wb-icon="arena"></span>Arena
+            </button>
+            <button type="button" data-view="missions" class="nav-item">
+              <span data-wb-icon="missions"></span>Missões
+            </button>
+            <button type="button" data-view="inventory" class="nav-item">
+              <span data-wb-icon="inventory"></span>Inventário
+            </button>
+            <button type="button" data-view="merchant" class="nav-item">
+              <span data-wb-icon="merchant"></span>Mercador
+            </button>
+            <button type="button" data-view="hideout" class="nav-item">
+              <span data-wb-icon="hideout"></span>Refúgio
+            </button>
+            <button type="button" data-view="clan" class="nav-item">
+              <span data-wb-icon="clan"></span>Clã
+            </button>
+            <button type="button" data-view="bestiary" class="nav-item">
+              <span data-wb-icon="bestiary"></span>Bestiário
+            </button>
+            <button type="button" data-view="achievements" class="nav-item">
+              <span data-wb-icon="achievements"></span>Conquistas
+            </button>
+            <button type="button" data-view="ranking" class="nav-item">
+              <span data-wb-icon="ranking"></span>Ranking
+            </button>
+            <button type="button" data-view="messages" class="nav-item">
+              <span data-wb-icon="messages"></span>Mensagens
+            </button>
+            <button type="button" data-view="settings" class="nav-item">
+              <span data-wb-icon="settings"></span>Configurações
+            </button>
+          </nav>
+        </aside>
+
+        <main id="viewRoot" class="view-root" tabindex="-1"></main>
+        <div id="mobileNav" class="mobile-nav"></div>
+      </section>
+
+      <section
+        id="combatOverlay"
+        class="combat-overlay"
+        aria-label="Combate"
+        aria-hidden="true"
+      ></section>
+      <section
+        id="eventOverlay"
+        class="event-overlay"
+        aria-label="Evento de caçada"
+        aria-hidden="true"
+      ></section>
+
+      <div id="modalRoot" class="modal-root" aria-live="polite"></div>
+      <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+      <div id="tooltip" class="tooltip" role="tooltip"></div>
+    </div>
+
+    <input
+      id="saveImportInput"
+      name="saveImport"
+      type="file"
+      accept="application/json"
+      aria-label="Importar arquivo de salvamento"
+      hidden
+    />
+
+    <script src="js/config.js?v=20261126-etapa4-v2"></script>
+    <script src="js/data.js?v=20261126-etapa4-v2"></script>
+    <script src="js/systems-depth.js?v=20261126-etapa4-v2"></script>
+    <script src="js/icons.js?v=20261126-etapa4-v2"></script>
+    <script src="js/i18n-ptbr.js?v=20261126-etapa4-v2"></script>
+    <script src="js/portrait-presets.js?v=20261126-etapa4-v2"></script>
+    <script src="js/character-art.js?v=20261126-etapa4-v2"></script>
+    <script src="js/enemy-art.js?v=20261126-etapa4-v2"></script>
+    <script src="js/battle-scenes.js?v=20261126-etapa4-v2"></script>
+    <script src="js/world-map.js?v=20261126-etapa4-v2"></script>
+    <script src="js/app.js?v=20261126-etapa4-v2"></script>
+<!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
+<details id="ds-project-info" class="ds-project-info">
+  <summary>Sobre o projeto</summary>
+  <div class="ds-project-info__content">
+    <h2>Noctis Eclipse — RPG de fantasia sombria</h2>
+    <p>Crie um vampiro ou lobisomem, personalize o personagem e explore um mundo de fantasia sombria. Enfrente combates e desenvolva habilidades ao longo da aventura.</p>
+    <p>A experiência é voltada à exploração, narrativa e progressão de personagem.</p>
+    <h3>Explore também</h3>
+    <ul><li><a href="../GPT%20World/">GPT World: A Voz Partida</a></li><li><a href="../Wonder%20World/">Wonder World: Atração Final</a></li><li><a href="../Chemscape/">CHEMSCAPE: Duas Leis</a></li></ul>
+    <p><a href="../">Voltar à Central de Projetos</a></p>
+  </div>
+</details>
+  </body>
+</html>

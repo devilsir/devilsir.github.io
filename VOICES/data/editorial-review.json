@@ -1,0 +1,42 @@
+{
+  "version": "3.0",
+  "reviewed": "2026-10-20",
+  "readingsRewritten": 59,
+  "newPortraitNotes": 32,
+  "newScienceNotes": 6,
+  "sourceIndex": "research-catalog.json",
+  "scope": [
+    "dialogues",
+    "missions",
+    "books",
+    "notes",
+    "captions",
+    "descriptions",
+    "questions",
+    "translations",
+    "interface"
+  ],
+  "integration": [
+    "Canonical text replaces old editorial patches.",
+    "Explicit translations take precedence over cached translations.",
+    "Exact previous default captions are migrated; custom teacher wording is preserved.",
+    "New catalogue notes are reached from exhibits without extra overlapping map pickups."
+  ],
+  "verification": {
+    "dataScriptsLoaded": 22,
+    "sourceReferences": 172,
+    "readings": 98,
+    "questions": 132,
+    "connectedChapters": 6,
+    "ancestralMissionsPreserved": 8,
+    "skillsPreserved": 12,
+    "gradeTranslations": 648,
+    "portraitsWithSourcesAndNavigation": 32,
+    "readerPagesAndNotes": 193,
+    "catalogueNotesDoNotOverlapMaps": true,
+    "savedDefaultMigration": true,
+    "teacherTextPreserved": true,
+    "scienceReadingNavigation": true
+  },
+  "verificationEnvironment": "JavaScript VM, actual data/modules and rendered modal HTML; not a browser"
+}

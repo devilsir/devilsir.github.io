@@ -1,0 +1,6176 @@
+{
+  "version": "2.1",
+  "license": "MIT",
+  "licenseURL": "https://opensource.org/license/mit",
+  "attributionRequired": false,
+  "creator": "Lucas Xavier Nardelli e Claudilene Alves Lopes",
+  "generator": "tools/create_furnishings_assets.py",
+  "atlas": "assets/tilesets/furnishings-props.png",
+  "tileSize": 32,
+  "columns": 8,
+  "rows": 18,
+  "coordinateUnits": "tile-fraction",
+  "sourceRectUnits": "pixel",
+  "colorRoleConvention": "Only exact RGB triples listed in colorRoles may be recolored. Outlines, contents and alpha remain unchanged.",
+  "groups": {
+    "hub": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "library": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "park": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "market": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+    ],
+    "garden": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+    ],
+    "beach": [
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47
+    ],
+    "chapter-1": [
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55
+    ],
+    "room-1": [
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63
+    ],
+    "chapter-2": [
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71
+    ],
+    "room-2": [
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79
+    ],
+    "chapter-3": [
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87
+    ],
+    "room-3": [
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95
+    ],
+    "chapter-4": [
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103
+    ],
+    "room-4": [
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110,
+      111
+    ],
+    "chapter-5": [
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119
+    ],
+    "room-5": [
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127
+    ],
+    "chapter-6": [
+      128,
+      129,
+      130,
+      131,
+      132,
+      133,
+      134,
+      135
+    ],
+    "room-6": [
+      136,
+      137,
+      138,
+      139,
+      140,
+      141,
+      142,
+      143
+    ]
+  },
+  "palette": {
+    "ink": "#111729",
+    "outline": "#1b2039",
+    "navy": "#263250",
+    "navylight": "#465777",
+    "violetdark": "#463575",
+    "violet": "#7860be",
+    "violetlight": "#b498f0",
+    "cyan": "#59d9dd",
+    "cyandark": "#278c9d",
+    "cyanlight": "#b8f4ea",
+    "amber": "#efb74e",
+    "amberdark": "#a66c32",
+    "amberlight": "#ffdd88",
+    "coral": "#ed7978",
+    "coraldark": "#ab4d65",
+    "corallight": "#ffc0a0",
+    "white": "#eeeada",
+    "paper": "#d8dccf",
+    "green": "#58aa83",
+    "greendark": "#2f6b69",
+    "greenlight": "#9cd3a0",
+    "brown": "#805a49",
+    "brownlight": "#b99068",
+    "greylight": "#afb5ba",
+    "grey": "#768894",
+    "darkgrey": "#49576d",
+    "pink": "#dd9dc3"
+  },
+  "props": [
+    {
+      "index": 0,
+      "id": "furnishings-curved-stone-bench",
+      "family": "furnishings",
+      "name": "Banco curvo de pedra da praça",
+      "category": "praça",
+      "mapTheme": "hub",
+      "description": "O assento de pedra acompanha a curva da praça e aproxima as pessoas voltadas para o centro. O encosto baixo mantém a vista aberta para o jardim e para quem chega à roda.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "stone": [
+          "#6d6c69",
+          "#a6a293",
+          "#d4cdb8"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 1,
+      "id": "furnishings-refreshment-pushcart",
+      "family": "furnishings",
+      "name": "Carrinho de refrescos com garrafa térmica",
+      "category": "praça",
+      "mapTheme": "hub",
+      "description": "O carrinho reúne garrafa térmica, copos e uma pequena superfície de atendimento. A garrafa reduz a troca de calor com o ambiente, ajudando a conservar a temperatura da bebida durante o passeio.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-thermal"
+      ]
+    },
+    {
+      "index": 2,
+      "id": "furnishings-staggered-bicycle-rack",
+      "family": "furnishings",
+      "name": "Bicicletário com aros escalonados",
+      "category": "praça",
+      "mapTheme": "hub",
+      "description": "Os aros oferecem pontos para apoiar e prender bicicletas. A disposição escalonada separa os guidões e organiza o estacionamento ao lado da praça.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.06,
+          "y": 0.77,
+          "width": 0.88,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 3,
+      "id": "furnishings-public-drinking-fountain",
+      "family": "furnishings",
+      "name": "Bebedouro público com torneira baixa",
+      "category": "praça",
+      "mapTheme": "hub",
+      "description": "A torneira baixa aproxima o ponto de água de pessoas com diferentes alturas. O espaço diante do bebedouro permite chegar até a bica sem atravessar os bancos.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "stone": [
+          "#6d6c69",
+          "#a6a293",
+          "#d4cdb8"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 4,
+      "id": "furnishings-chess-stone-table",
+      "family": "furnishings",
+      "name": "Mesa de xadrez da praça",
+      "category": "praça",
+      "mapTheme": "hub",
+      "description": "O tabuleiro reúne 64 casas claras e escuras. Integrado à mesa, transforma um canto da praça em lugar de partidas, observação e conversa entre quem joga e quem acompanha.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "stone": [
+          "#6d6c69",
+          "#a6a293",
+          "#d4cdb8"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-chess"
+      ]
+    },
+    {
+      "index": 5,
+      "id": "furnishings-charging-leaning-table",
+      "family": "furnishings",
+      "name": "Mesa alta com tomadas protegidas",
+      "category": "praça",
+      "mapTheme": "hub",
+      "description": "A mesa alta oferece apoio rápido para cadernos e aparelhos. As tomadas ficam reunidas no próprio móvel, deixando a superfície de consulta próxima ao ponto de energia.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 6,
+      "id": "furnishings-community-coat-hooks",
+      "family": "furnishings",
+      "name": "Painel de ganchos para bolsas",
+      "category": "praça",
+      "mapTheme": "hub",
+      "description": "Ganchos individuais mantêm bolsas e casacos suspensos. Cada pessoa pode reconhecer seus pertences e liberar o assento para a próxima conversa.",
+      "solid": false,
+      "solidFootprint": null,
+      "layer": "wall",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 7,
+      "id": "furnishings-flower-stone-trough",
+      "family": "furnishings",
+      "name": "Floreira de pedra com flores miúdas",
+      "category": "praça",
+      "mapTheme": "hub",
+      "description": "O recipiente comprido concentra várias plantas numa mesma faixa de pedra. Folhas e flores formam uma borda baixa que acompanha o desenho da praça.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ],
+        "stone": [
+          "#6d6c69",
+          "#a6a293",
+          "#d4cdb8"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 8,
+      "id": "furnishings-arched-tall-bookcase",
+      "family": "furnishings",
+      "name": "Estante alta de livros com arco",
+      "category": "biblioteca",
+      "mapTheme": "library",
+      "description": "Prateleiras sobrepostas aproveitam a altura da parede para reunir livros. O arco superior destaca o conjunto, enquanto as lombadas ficam voltadas para a consulta.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 9,
+      "id": "furnishings-reclining-reading-chair",
+      "family": "furnishings",
+      "name": "Poltrona inclinada de leitura",
+      "category": "biblioteca",
+      "mapTheme": "library",
+      "description": "O encosto inclinado e o assento acolchoado oferecem apoio durante leituras demoradas. A posição da poltrona cria um canto de pausa junto ao acervo.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 10,
+      "id": "furnishings-slanted-magazine-rack",
+      "family": "furnishings",
+      "name": "Expositor inclinado de revistas",
+      "category": "biblioteca",
+      "mapTheme": "library",
+      "description": "Os planos inclinados deixam capas e títulos visíveis de frente. Revistas recentes podem ser apresentadas abertas à escolha, em vez de ficarem escondidas atrás das lombadas.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 11,
+      "id": "furnishings-bookbinding-press",
+      "family": "furnishings",
+      "name": "Prensa manual de encadernação",
+      "category": "biblioteca",
+      "mapTheme": "library",
+      "description": "O parafuso aproxima duas superfícies e aplica pressão ao conjunto colocado entre elas. Na encadernação, uma prensa pode manter partes do livro alinhadas durante etapas do trabalho.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 12,
+      "id": "furnishings-rolling-library-ladder",
+      "family": "furnishings",
+      "name": "Escada de biblioteca com rodízios",
+      "category": "biblioteca",
+      "mapTheme": "library",
+      "description": "A escada oferece acesso às prateleiras altas e pode ser deslocada ao longo da estante. Degraus, apoios e rodízios pertencem ao mesmo equipamento de consulta.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.06,
+          "y": 0.77,
+          "width": 0.88,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 13,
+      "id": "furnishings-study-carrel",
+      "family": "furnishings",
+      "name": "Mesa de estudo com divisórias",
+      "category": "biblioteca",
+      "mapTheme": "library",
+      "description": "As divisórias separam pequenas áreas de trabalho sobre um tampo compartilhado. Livros abertos, anotações e materiais de cada leitor ficam reunidos em seu próprio lugar.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 14,
+      "id": "furnishings-dictionary-lectern",
+      "family": "furnishings",
+      "name": "Suporte de consulta para dicionário",
+      "category": "biblioteca",
+      "mapTheme": "library",
+      "description": "O apoio inclinado sustenta um volume aberto e facilita a leitura das páginas. Um dicionário grande permanece disponível para diferentes consultas sem precisar ser carregado entre as mesas.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 15,
+      "id": "furnishings-felt-room-divider",
+      "family": "furnishings",
+      "name": "Divisória de feltro para leitura silenciosa",
+      "category": "biblioteca",
+      "mapTheme": "library",
+      "description": "O painel de feltro delimita um canto de leitura e modifica a passagem do som pelo espaço. Sua superfície macia contrasta com mesas, paredes e pisos rígidos.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 16,
+      "id": "furnishings-hexagonal-picnic-table",
+      "family": "furnishings",
+      "name": "Mesa hexagonal de piquenique",
+      "category": "parque",
+      "mapTheme": "park",
+      "description": "O tampo de seis lados distribui os assentos ao redor de um centro comum. Cestas, pratos e cadernos podem ocupar a mesa durante o encontro no parque.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 17,
+      "id": "furnishings-carved-log-bench",
+      "family": "furnishings",
+      "name": "Banco baixo de tronco trabalhado",
+      "category": "parque",
+      "mapTheme": "park",
+      "description": "O tronco trabalhado conserva um contorno irregular na base e apresenta uma superfície de assento. A peça aproxima a área de descanso das formas de madeira encontradas no jardim.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 18,
+      "id": "furnishings-bird-observation-binoculars",
+      "family": "furnishings",
+      "name": "Binóculo fixo de observação de aves",
+      "category": "parque",
+      "mapTheme": "park",
+      "description": "O binóculo reúne lentes para ampliar a imagem de objetos distantes. O suporte fixo permite acompanhar aves e detalhes da paisagem a partir do mesmo ponto de observação.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 19,
+      "id": "furnishings-bird-hide-screen",
+      "family": "furnishings",
+      "name": "Painel de observação com aberturas",
+      "category": "parque",
+      "mapTheme": "park",
+      "description": "Aberturas em diferentes posições enquadram pequenos trechos da paisagem. O painel cria um lugar de observação onde visitantes podem acompanhar os animais à distância.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.06,
+          "y": 0.77,
+          "width": 0.88,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 20,
+      "id": "furnishings-trail-map-kiosk",
+      "family": "furnishings",
+      "name": "Quiosque de mapa das trilhas",
+      "category": "parque",
+      "mapTheme": "park",
+      "description": "O mapa mostra caminhos, cruzamentos e pontos de referência do parque. Comparar o desenho com o lugar onde você está ajuda a escolher a próxima parte do passeio.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 21,
+      "id": "furnishings-dog-rinse-platform",
+      "family": "furnishings",
+      "name": "Plataforma baixa para limpeza das patas",
+      "category": "parque",
+      "mapTheme": "park",
+      "description": "A plataforma baixa aproxima a área de lavagem do chão. A água e a superfície de apoio permitem retirar terra das patas antes de o animal voltar ao caminho.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 22,
+      "id": "furnishings-picnic-basket-table",
+      "family": "furnishings",
+      "name": "Mesa pequena com cesta de piquenique",
+      "category": "parque",
+      "mapTheme": "park",
+      "description": "A cesta guarda os materiais do piquenique junto à pequena mesa. O tampo fica disponível para abrir os recipientes e dividir a refeição durante a pausa.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 23,
+      "id": "furnishings-nest-box-post",
+      "family": "furnishings",
+      "name": "Suporte de caixa-ninho protegida",
+      "category": "parque",
+      "mapTheme": "park",
+      "description": "A caixa oferece uma cavidade protegida para aves que utilizam esse tipo de abrigo. Sua abertura e seu suporte permitem observar a estrutura pelo caminho do parque.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 24,
+      "id": "furnishings-weighing-counter",
+      "family": "furnishings",
+      "name": "Balcão com balança de dois pratos",
+      "category": "feira",
+      "mapTheme": "market",
+      "description": "Dois pratos se equilibram em torno de um apoio central. Ao comparar um produto com massas conhecidas, a balança permite medir a quantidade que será vendida na banca.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 25,
+      "id": "furnishings-ice-chest-cart",
+      "family": "furnishings",
+      "name": "Carrinho de caixa térmica",
+      "category": "feira",
+      "mapTheme": "market",
+      "description": "A caixa com isolamento térmico reduz a troca de calor com o ambiente. O carrinho permite transportar os recipientes entre a área de armazenamento e a feira.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-thermal"
+      ]
+    },
+    {
+      "index": 26,
+      "id": "furnishings-vegetable-display-tier",
+      "family": "furnishings",
+      "name": "Expositor de verduras em três níveis",
+      "category": "feira",
+      "mapTheme": "market",
+      "description": "Três prateleiras apresentam as verduras em alturas diferentes. O arranjo torna os produtos visíveis e separa os lotes sem ocupar toda a passagem da banca.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 27,
+      "id": "furnishings-flour-bin-cabinet",
+      "family": "furnishings",
+      "name": "Armário de farinhas com medidas",
+      "category": "feira",
+      "mapTheme": "market",
+      "description": "Compartimentos mantêm as farinhas separadas, enquanto medidas ficam junto ao ponto de retirada. A identificação de cada recipiente acompanha o produto durante o atendimento.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 28,
+      "id": "furnishings-food-warming-cart",
+      "family": "furnishings",
+      "name": "Carrinho de comida com tampas térmicas",
+      "category": "feira",
+      "mapTheme": "market",
+      "description": "As tampas cobrem os recipientes e reduzem a exposição dos alimentos ao ambiente. O carrinho reúne o serviço de distribuição num único móvel de apoio.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 29,
+      "id": "furnishings-grain-hopper-rack",
+      "family": "furnishings",
+      "name": "Suporte de dispensadores de grãos",
+      "category": "feira",
+      "mapTheme": "market",
+      "description": "Os reservatórios apresentam os grãos por cima e os liberam pela parte inferior. Cada saída atende a um recipiente próprio, permitindo comparar tipos e quantidades na banca.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 30,
+      "id": "furnishings-cloth-cutting-table",
+      "family": "furnishings",
+      "name": "Mesa de corte com rolo de tecido",
+      "category": "feira",
+      "mapTheme": "market",
+      "description": "O tampo amplo oferece espaço para desenrolar, alinhar e medir o tecido. O rolo fica próximo à área de corte, acompanhando o trabalho de preparação da peça.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 31,
+      "id": "furnishings-crate-hand-truck",
+      "family": "furnishings",
+      "name": "Carrinho de carga com caixas empilhadas",
+      "category": "feira",
+      "mapTheme": "market",
+      "description": "A base recebe as caixas, e a alça permite inclinar o conjunto sobre as rodas. O carrinho ajuda a deslocar vários volumes numa mesma viagem pela feira.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 32,
+      "id": "furnishings-propagation-cold-frame",
+      "family": "furnishings",
+      "name": "Estufa baixa para mudas",
+      "category": "horta",
+      "mapTheme": "garden",
+      "description": "A cobertura transparente protege a área de produção de mudas e deixa a luz entrar. Abertura, ventilação e acompanhamento da umidade fazem parte do cuidado com esse pequeno viveiro.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-hortas"
+      ]
+    },
+    {
+      "index": 33,
+      "id": "furnishings-potting-workbench",
+      "family": "furnishings",
+      "name": "Bancada de transplante com vasos",
+      "category": "horta",
+      "mapTheme": "garden",
+      "description": "Vasos, substrato e ferramentas ficam próximos da superfície de trabalho. A bancada reúne os materiais usados para transferir uma muda para outro recipiente.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-hortas"
+      ]
+    },
+    {
+      "index": 34,
+      "id": "furnishings-outdoor-garden-sink",
+      "family": "furnishings",
+      "name": "Tanque da horta com torneira",
+      "category": "horta",
+      "mapTheme": "garden",
+      "description": "O tanque concentra a lavagem de utensílios da horta num ponto com torneira. Sua borda oferece apoio aos recipientes durante a organização do material de cultivo.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-hortas"
+      ]
+    },
+    {
+      "index": 35,
+      "id": "furnishings-seed-library-cabinet",
+      "family": "furnishings",
+      "name": "Armário comunitário de sementes",
+      "category": "horta",
+      "mapTheme": "garden",
+      "description": "Os lotes de sementes ficam separados e identificados. Nome da planta, procedência e data ajudam a acompanhar as trocas entre quem cultiva os canteiros.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-hortas"
+      ]
+    },
+    {
+      "index": 36,
+      "id": "furnishings-waist-high-growing-bed",
+      "family": "furnishings",
+      "name": "Canteiro elevado para cuidado acessível",
+      "category": "horta",
+      "mapTheme": "garden",
+      "description": "O solo de cultivo fica acima do nível do caminho. Essa altura aproxima as plantas de quem cuida delas e permite trabalhar junto à borda do canteiro.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-hortas"
+      ]
+    },
+    {
+      "index": 37,
+      "id": "furnishings-irrigation-hose-trolley",
+      "family": "furnishings",
+      "name": "Carrinho de mangueira de irrigação",
+      "category": "horta",
+      "mapTheme": "garden",
+      "description": "O carretel enrola a mangueira num suporte com rodas. O conjunto pode ser levado até os canteiros e guardado ao fim da rega, liberando o trajeto da horta.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-hortas"
+      ]
+    },
+    {
+      "index": 38,
+      "id": "furnishings-compost-sieving-table",
+      "family": "furnishings",
+      "name": "Mesa com peneira de composto",
+      "category": "horta",
+      "mapTheme": "garden",
+      "description": "A malha separa fragmentos maiores da parte fina do composto. O material peneirado pode entrar no preparo de substratos para vasos e mudas.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-hortas"
+      ]
+    },
+    {
+      "index": 39,
+      "id": "furnishings-herb-drying-rack",
+      "family": "furnishings",
+      "name": "Varal de ervas com feixes pendentes",
+      "category": "horta",
+      "mapTheme": "garden",
+      "description": "Feixes de ervas ficam suspensos com espaço entre eles. A circulação de ar participa da secagem, enquanto os rótulos mantêm cada lote ligado ao seu nome e à data de colheita.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.06,
+          "y": 0.77,
+          "width": 0.88,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-hortas"
+      ]
+    },
+    {
+      "index": 40,
+      "id": "furnishings-striped-changing-booth",
+      "family": "furnishings",
+      "name": "Cabine listrada para trocar de roupa",
+      "category": "praia",
+      "mapTheme": "beach",
+      "description": "As paredes e a abertura da cabine criam um pequeno espaço de troca de roupa. As faixas coloridas ajudam a reconhecer o ponto de apoio na paisagem da praia.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 41,
+      "id": "furnishings-lifeguard-high-chair",
+      "family": "furnishings",
+      "name": "Cadeira elevada de observação da praia",
+      "category": "praia",
+      "mapTheme": "beach",
+      "description": "O assento elevado amplia a visão sobre a faixa de areia e a água. A escada faz parte do posto de observação usado pela equipe da praia.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 42,
+      "id": "furnishings-beach-folding-lounger",
+      "family": "furnishings",
+      "name": "Espreguiçadeira dobrável de praia",
+      "category": "praia",
+      "mapTheme": "beach",
+      "description": "O encosto inclinado sustenta o corpo numa posição de descanso. A estrutura articulada permite fechar a espreguiçadeira quando ela precisa ser guardada ou transportada.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 43,
+      "id": "furnishings-rinsing-shower",
+      "family": "furnishings",
+      "name": "Chuveiro para retirar areia",
+      "category": "praia",
+      "mapTheme": "beach",
+      "description": "A água cai sobre uma pequena área de piso junto ao caminho. O chuveiro permite retirar areia do corpo antes de sair da faixa de praia.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "stone": [
+          "#6d6c69",
+          "#a6a293",
+          "#d4cdb8"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 44,
+      "id": "furnishings-rescue-equipment-rack",
+      "family": "furnishings",
+      "name": "Suporte de boia e equipamento de resgate",
+      "category": "praia",
+      "mapTheme": "beach",
+      "description": "O suporte mantém boia, cordas e outros equipamentos reunidos no ponto de atendimento. Cada peça tem um lugar visível para a equipe localizar o material.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.06,
+          "y": 0.77,
+          "width": 0.88,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 45,
+      "id": "furnishings-parasol-side-table",
+      "family": "furnishings",
+      "name": "Mesa baixa com guarda-sol",
+      "category": "praia",
+      "mapTheme": "beach",
+      "description": "O guarda-sol sombreia a mesa e parte da área de descanso. O tampo baixo recebe objetos pequenos ao alcance de quem está sentado.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 46,
+      "id": "furnishings-beach-towel-hook-post",
+      "family": "furnishings",
+      "name": "Poste de ganchos para cangas e toalhas",
+      "category": "praia",
+      "mapTheme": "beach",
+      "description": "Ganchos separados suspendem cangas e toalhas acima do piso. As peças podem ficar abertas durante a pausa, deixando os assentos livres.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 47,
+      "id": "furnishings-shell-study-tray",
+      "family": "furnishings",
+      "name": "Bandeja de observação de conchas",
+      "category": "praia",
+      "mapTheme": "beach",
+      "description": "A bandeja apresenta conchas para comparar contornos, aberturas e texturas. As amostras da coleção ficam reunidas para estudo na mesa da orla.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 48,
+      "id": "furnishings-public-outdoor-piano",
+      "family": "furnishings",
+      "name": "Piano comunitário com cobertura",
+      "category": "música",
+      "mapTheme": "chapter-1",
+      "description": "O teclado de uso comunitário fica sob uma cobertura. Ao pressionar uma tecla do piano, um mecanismo aciona o martelo que faz as cordas vibrarem.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "music",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-piano"
+      ]
+    },
+    {
+      "index": 49,
+      "id": "furnishings-small-stage-steps",
+      "family": "furnishings",
+      "name": "Degraus de tablado para apresentação",
+      "category": "música",
+      "mapTheme": "chapter-1",
+      "description": "Os degraus ligam o caminho ao tablado mais alto. A diferença de nível destaca a área de apresentação e organiza a chegada dos músicos.",
+      "solid": false,
+      "solidFootprint": null,
+      "layer": "ground",
+      "interaction": null,
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 50,
+      "id": "furnishings-drum-rest-cradle",
+      "family": "furnishings",
+      "name": "Berço de apoio para tambor",
+      "category": "música",
+      "mapTheme": "chapter-1",
+      "description": "O apoio acomoda o corpo arredondado do tambor. A peça mantém o instrumento próximo ao lugar do ensaio quando ele não está sendo tocado.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "music",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 51,
+      "id": "furnishings-concert-poster-frame",
+      "family": "furnishings",
+      "name": "Painel de programação dos ensaios",
+      "category": "música",
+      "mapTheme": "chapter-1",
+      "description": "O quadro reúne horários, grupos e atividades do espaço musical. Ler a programação permite descobrir quem ensaia, quem apresenta e quando acontece cada encontro.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 52,
+      "id": "furnishings-record-swap-crates",
+      "family": "furnishings",
+      "name": "Caixas de troca de discos",
+      "category": "música",
+      "mapTheme": "chapter-1",
+      "description": "As caixas mantêm discos em posição de consulta pelas capas. As trocas aproximam repertórios, intérpretes e histórias guardadas nas coleções dos moradores.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 53,
+      "id": "furnishings-performer-fold-screen",
+      "family": "furnishings",
+      "name": "Biombo de preparação dos músicos",
+      "category": "música",
+      "mapTheme": "chapter-1",
+      "description": "O biombo delimita uma área de preparação ao lado do palco. Bolsas, roupas e materiais dos músicos ficam separados do trajeto do público.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 54,
+      "id": "furnishings-wind-instrument-stand",
+      "family": "furnishings",
+      "name": "Suporte de instrumentos de sopro",
+      "category": "música",
+      "mapTheme": "chapter-1",
+      "description": "A base e os apoios sustentam os instrumentos entre uma execução e outra. Cada encaixe oferece um lugar de descanso próximo ao músico.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "music",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 55,
+      "id": "furnishings-rehearsal-banner-rail",
+      "family": "furnishings",
+      "name": "Suporte de faixas do ensaio aberto",
+      "category": "música",
+      "mapTheme": "chapter-1",
+      "description": "A barra mantém a faixa estendida durante o ensaio aberto. O suporte apresenta o nome da atividade e ajuda a identificar a área de encontro.",
+      "solid": false,
+      "solidFootprint": null,
+      "layer": "wall",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 56,
+      "id": "furnishings-upright-studio-piano",
+      "family": "furnishings",
+      "name": "Piano vertical do estúdio",
+      "category": "estúdio",
+      "mapTheme": "room-1",
+      "description": "No piano vertical, as cordas e a estrutura sonora ficam organizadas em altura. O mecanismo interno transforma o movimento das teclas em impactos de martelos sobre as cordas.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "music",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-piano"
+      ]
+    },
+    {
+      "index": 57,
+      "id": "furnishings-double-keyboard-stand",
+      "family": "furnishings",
+      "name": "Suporte duplo de teclados",
+      "category": "estúdio",
+      "mapTheme": "room-1",
+      "description": "Dois níveis acomodam teclados no mesmo ponto de trabalho. A disposição aproxima diferentes timbres e controles sem exigir uma segunda mesa de estúdio.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "music",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 58,
+      "id": "furnishings-microphone-pop-filter",
+      "family": "furnishings",
+      "name": "Microfone com filtro e tripé",
+      "category": "estúdio",
+      "mapTheme": "room-1",
+      "description": "A tela colocada diante do microfone atenua o impacto de sopros de fala, como os produzidos em palavras com P e B. O tripé mantém o conjunto posicionado durante a gravação.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "music",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-microphone"
+      ]
+    },
+    {
+      "index": 59,
+      "id": "furnishings-mixing-rack-console",
+      "family": "furnishings",
+      "name": "Console de mixagem com módulos",
+      "category": "estúdio",
+      "mapTheme": "room-1",
+      "description": "Canais separados recebem sinais de microfones e instrumentos. Os controles permitem ajustar níveis e combinar essas entradas na saída do estúdio.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-microphone"
+      ]
+    },
+    {
+      "index": 60,
+      "id": "furnishings-adjustable-drum-throne",
+      "family": "furnishings",
+      "name": "Banco giratório de bateria",
+      "category": "estúdio",
+      "mapTheme": "room-1",
+      "description": "O assento giratório permite ajustar a posição diante da bateria. A altura do banco organiza o alcance das mãos aos tambores e dos pés aos pedais.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 61,
+      "id": "furnishings-acoustic-gobo",
+      "family": "furnishings",
+      "name": "Painel acústico móvel",
+      "category": "estúdio",
+      "mapTheme": "room-1",
+      "description": "O painel móvel absorve parte do som que chega à sua superfície. Sua posição ajuda a modificar as reflexões dentro do estúdio e a separar áreas de gravação.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-microphone"
+      ]
+    },
+    {
+      "index": 62,
+      "id": "furnishings-guitar-wall-rail",
+      "family": "furnishings",
+      "name": "Suporte de guitarras na parede",
+      "category": "estúdio",
+      "mapTheme": "room-1",
+      "description": "Os apoios mantêm as guitarras suspensas pela região do braço. Os corpos ficam afastados do chão e o músico consegue reconhecer cada instrumento pela frente.",
+      "solid": false,
+      "solidFootprint": null,
+      "layer": "wall",
+      "interaction": "music",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 63,
+      "id": "furnishings-cable-reel-cart",
+      "family": "furnishings",
+      "name": "Carrinho de enroladores de cabos",
+      "category": "estúdio",
+      "mapTheme": "room-1",
+      "description": "Carretéis individuais mantêm os cabos enrolados e separados. O carrinho reúne diferentes comprimentos para montagem e desmontagem do estúdio.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 64,
+      "id": "furnishings-courtyard-exhibit-plinth",
+      "family": "furnishings",
+      "name": "Pedestal do pátio com amostra didática",
+      "category": "museu",
+      "mapTheme": "chapter-2",
+      "description": "A base elevada destaca uma amostra na área externa do museu. O pedestal separa a peça do piso e aproxima a leitura de seus detalhes.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "stone": [
+          "#6d6c69",
+          "#a6a293",
+          "#d4cdb8"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 256,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 65,
+      "id": "furnishings-exhibition-entry-ramp",
+      "family": "furnishings",
+      "name": "Rampa baixa para entrada da exposição",
+      "category": "museu",
+      "mapTheme": "chapter-2",
+      "description": "A superfície inclinada liga dois níveis da entrada. Sua posição faz parte do trajeto de chegada à exposição e da circulação entre as áreas do pátio.",
+      "solid": false,
+      "solidFootprint": null,
+      "layer": "ground",
+      "interaction": null,
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "stone": [
+          "#6d6c69",
+          "#a6a293",
+          "#d4cdb8"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 256,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 66,
+      "id": "furnishings-guide-meeting-canopy",
+      "family": "furnishings",
+      "name": "Cobertura do ponto de encontro do guia",
+      "category": "museu",
+      "mapTheme": "chapter-2",
+      "description": "A cobertura marca o lugar onde o grupo encontra a pessoa responsável pela visita. O ponto de espera reúne os participantes antes de seguir para as salas.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.06,
+          "y": 0.77,
+          "width": 0.88,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 256,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 67,
+      "id": "furnishings-museum-urn-planter",
+      "family": "furnishings",
+      "name": "Jardineira em vaso largo do pátio",
+      "category": "museu",
+      "mapTheme": "chapter-2",
+      "description": "O vaso largo acomoda as plantas do pátio numa base única. A borda e o volume do recipiente contrastam com as folhas que crescem para fora dele.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ],
+        "stone": [
+          "#6d6c69",
+          "#a6a293",
+          "#d4cdb8"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 256,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 68,
+      "id": "furnishings-outdoor-history-map",
+      "family": "furnishings",
+      "name": "Painel externo de mapa histórico",
+      "category": "museu",
+      "mapTheme": "chapter-2",
+      "description": "O mapa aproxima os caminhos atuais de informações históricas do bairro. Legenda, nomes e datas ajudam a acompanhar as mudanças registradas na paisagem.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 256,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 69,
+      "id": "furnishings-reproduction-handling-table",
+      "family": "furnishings",
+      "name": "Mesa de réplicas didáticas para observar",
+      "category": "museu",
+      "mapTheme": "chapter-2",
+      "description": "As réplicas didáticas permitem examinar formas e detalhes durante a visita mediada. A mesa reúne as peças usadas nas atividades de comparação do museu.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 256,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 70,
+      "id": "furnishings-ticket-information-counter",
+      "family": "furnishings",
+      "name": "Balcão de informações da exposição",
+      "category": "museu",
+      "mapTheme": "chapter-2",
+      "description": "O balcão reúne informações de chegada, salas e programação. O visitante pode localizar a exposição e organizar seu percurso antes de entrar.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 256,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 71,
+      "id": "furnishings-courtyard-exhibit-lamp",
+      "family": "furnishings",
+      "name": "Luminária de pátio voltada à exposição",
+      "category": "museu",
+      "mapTheme": "chapter-2",
+      "description": "A luminária orienta o facho para a área de exposição. Sua direção destaca o ponto de consulta e modifica as sombras ao redor do suporte.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 256,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 72,
+      "id": "furnishings-horizontal-flat-file",
+      "family": "furnishings",
+      "name": "Mapoteca de gavetas horizontais",
+      "category": "conservação",
+      "mapTheme": "room-2",
+      "description": "Gavetas largas e rasas recebem documentos que precisam permanecer planos. A mapoteca acomoda mapas, gravuras e folhas de grandes dimensões sem dobrá-los.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 288,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 73,
+      "id": "furnishings-document-support-wedge",
+      "family": "furnishings",
+      "name": "Apoio inclinado para documento",
+      "category": "conservação",
+      "mapTheme": "room-2",
+      "description": "A inclinação sustenta o documento durante a consulta. Em livros e volumes frágeis, apoios adequados reduzem a abertura forçada da encadernação.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 288,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 74,
+      "id": "furnishings-conservation-gloves-station",
+      "family": "furnishings",
+      "name": "Estação de materiais de conservação",
+      "category": "conservação",
+      "mapTheme": "room-2",
+      "description": "Materiais de proteção e apoio ficam separados para cada etapa de conservação. O procedimento é escolhido conforme o suporte e o estado da peça examinada.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 288,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 75,
+      "id": "furnishings-framed-art-storage-rack",
+      "family": "furnishings",
+      "name": "Suporte de armazenamento de quadros",
+      "category": "conservação",
+      "mapTheme": "room-2",
+      "description": "Compartimentos verticais separam quadros e molduras. O suporte organiza o armazenamento e reduz o contato entre as superfícies das obras.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 288,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 76,
+      "id": "furnishings-artifact-foam-tray",
+      "family": "furnishings",
+      "name": "Bandeja com apoios de conservação",
+      "category": "conservação",
+      "mapTheme": "room-2",
+      "description": "Os apoios de conservação se adaptam à forma da peça. Dentro da bandeja, eles distribuem o suporte e limitam deslocamentos durante o estudo do objeto.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "stone": [
+          "#6d6c69",
+          "#a6a293",
+          "#d4cdb8"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 288,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 77,
+      "id": "furnishings-magnifier-research-desk",
+      "family": "furnishings",
+      "name": "Mesa de consulta com lupa articulada",
+      "category": "conservação",
+      "mapTheme": "room-2",
+      "description": "A lupa articulada aproxima detalhes pequenos sem ocupar as mãos do pesquisador. O tampo recebe o documento e o caderno usados para registrar a observação.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 288,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 78,
+      "id": "furnishings-humidity-monitor-cabinet",
+      "family": "furnishings",
+      "name": "Armário com indicador de umidade",
+      "category": "conservação",
+      "mapTheme": "room-2",
+      "description": "O indicador acompanha a umidade do ambiente de guarda. Variações nessa condição podem afetar papéis, madeira e outros materiais da coleção.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 288,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 79,
+      "id": "furnishings-photo-sorting-rack",
+      "family": "furnishings",
+      "name": "Grade de organização de fotografias",
+      "category": "conservação",
+      "mapTheme": "room-2",
+      "description": "Divisões mantêm fotografias separadas durante a organização do acervo. O verso e a ficha de cada imagem permanecem ligados ao seu registro de consulta.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 288,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 80,
+      "id": "furnishings-solar-demonstration-panel",
+      "family": "furnishings",
+      "name": "Painel solar de demonstração",
+      "category": "ciência",
+      "mapTheme": "chapter-3",
+      "description": "As células fotovoltaicas convertem energia da luz em energia elétrica. O painel didático permite relacionar a iluminação recebida à resposta do circuito de demonstração.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 320,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-pv"
+      ]
+    },
+    {
+      "index": 81,
+      "id": "furnishings-wind-demo-workbench",
+      "family": "furnishings",
+      "name": "Bancada de demonstração de vento",
+      "category": "ciência",
+      "mapTheme": "chapter-3",
+      "description": "O fluxo de ar movimenta as pás do modelo. A bancada permite acompanhar como direção e intensidade do vento alteram o movimento observado.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 320,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 82,
+      "id": "furnishings-rain-observation-post",
+      "family": "furnishings",
+      "name": "Poste de observação da chuva",
+      "category": "ciência",
+      "mapTheme": "chapter-3",
+      "description": "O ponto de observação reúne um recipiente de coleta e marcas de leitura da chuva. Registros feitos em horários combinados permitem comparar diferentes dias.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 320,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-rain"
+      ]
+    },
+    {
+      "index": 83,
+      "id": "furnishings-shadow-comparison-table",
+      "family": "furnishings",
+      "name": "Mesa de comparação de sombras",
+      "category": "ciência",
+      "mapTheme": "chapter-3",
+      "description": "Uma fonte de luz projeta sombras dos objetos colocados sobre o tampo. Ao mudar a posição relativa entre luz, objeto e superfície, o contorno da sombra também muda.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "stone": [
+          "#6d6c69",
+          "#a6a293",
+          "#d4cdb8"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 320,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-optics"
+      ]
+    },
+    {
+      "index": 84,
+      "id": "furnishings-geology-touch-display",
+      "family": "furnishings",
+      "name": "Expositor didático de rochas",
+      "category": "ciência",
+      "mapTheme": "chapter-3",
+      "description": "As amostras aproximam diferentes cores, grãos e texturas de rochas. A identificação de cada exemplar permite comparar o que se vê com sua ficha geológica.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "stone": [
+          "#6d6c69",
+          "#a6a293",
+          "#d4cdb8"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 320,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 85,
+      "id": "furnishings-community-question-tree",
+      "family": "furnishings",
+      "name": "Suporte ramificado de perguntas da ciência",
+      "category": "ciência",
+      "mapTheme": "chapter-3",
+      "description": "Os ramos recebem cartões com perguntas de quem visita a praça da ciência. As dúvidas podem ser agrupadas por assunto antes de virarem uma investigação.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 320,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 86,
+      "id": "furnishings-magnifying-sample-table",
+      "family": "furnishings",
+      "name": "Mesa de amostras com lupa fixa",
+      "category": "ciência",
+      "mapTheme": "chapter-3",
+      "description": "A lupa fixa amplia detalhes de sementes, folhas e outras amostras sobre a mesa. Trocar o exemplar permite comparar estruturas mantendo o mesmo ponto de observação.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 320,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-optics"
+      ]
+    },
+    {
+      "index": 87,
+      "id": "furnishings-outdoor-results-board",
+      "family": "furnishings",
+      "name": "Painel de resultados de observação",
+      "category": "ciência",
+      "mapTheme": "chapter-3",
+      "description": "O painel apresenta resultados junto às condições em que foram observados. Tabelas, datas e anotações ajudam a comparar as tentativas da turma.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 320,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 88,
+      "id": "furnishings-optical-observation-bench",
+      "family": "furnishings",
+      "name": "Bancada de observação óptica",
+      "category": "laboratório",
+      "mapTheme": "room-3",
+      "description": "Lentes e suportes ficam alinhados numa bancada de observação. Mudar a posição da amostra e do foco permite acompanhar diferenças entre a imagem ampliada e a visão direta.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 352,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-optics"
+      ]
+    },
+    {
+      "index": 89,
+      "id": "furnishings-safe-circuit-workstation",
+      "family": "furnishings",
+      "name": "Estação didática de circuitos de baixa tensão",
+      "category": "laboratório",
+      "mapTheme": "room-3",
+      "description": "Fios e componentes formam caminhos para a corrente elétrica numa demonstração de baixa tensão. Abrir ou fechar uma ligação modifica o funcionamento do circuito.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 352,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-circuit"
+      ]
+    },
+    {
+      "index": 90,
+      "id": "furnishings-sample-drawer-cabinet",
+      "family": "furnishings",
+      "name": "Gaveteiro de amostras com etiquetas",
+      "category": "laboratório",
+      "mapTheme": "room-3",
+      "description": "Gavetas identificadas separam as amostras por conjunto de estudo. Cada etiqueta liga o exemplar às informações do caderno de laboratório.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 352,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 91,
+      "id": "furnishings-laboratory-task-lamp",
+      "family": "furnishings",
+      "name": "Luminária de tarefa do laboratório",
+      "category": "laboratório",
+      "mapTheme": "room-3",
+      "description": "O braço direcionável aproxima a luz da área de trabalho. Mudar o ângulo de iluminação ajuda a examinar detalhes e sombras na superfície da amostra.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 352,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-optics"
+      ]
+    },
+    {
+      "index": 92,
+      "id": "furnishings-measuring-instrument-rack",
+      "family": "furnishings",
+      "name": "Suporte de instrumentos de medida",
+      "category": "laboratório",
+      "mapTheme": "room-3",
+      "description": "Os instrumentos ficam separados por sua função de medida. Escala e unidade acompanham a leitura: comprimento, massa e volume são grandezas diferentes.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.06,
+          "y": 0.77,
+          "width": 0.88,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 352,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 93,
+      "id": "furnishings-experiment-notebook-desk",
+      "family": "furnishings",
+      "name": "Mesa de registro de experimentos",
+      "category": "laboratório",
+      "mapTheme": "room-3",
+      "description": "O caderno reúne pergunta, materiais, procedimento e resultados do experimento. Anotações feitas durante o trabalho permitem reconstruir as etapas depois da atividade.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 352,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 94,
+      "id": "furnishings-comparison-sample-turntable",
+      "family": "furnishings",
+      "name": "Base giratória de comparação de amostras",
+      "category": "laboratório",
+      "mapTheme": "room-3",
+      "description": "A base giratória apresenta diferentes lados da mesma amostra. É possível comparar contornos e detalhes enquanto o exemplar permanece apoiado no suporte.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "stone": [
+          "#6d6c69",
+          "#a6a293",
+          "#d4cdb8"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 352,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 95,
+      "id": "furnishings-laboratory-stool",
+      "family": "furnishings",
+      "name": "Banco de laboratório com apoio de pés",
+      "category": "laboratório",
+      "mapTheme": "room-3",
+      "description": "O banco oferece assento e apoio para os pés diante da bancada. A posição do corpo pode ser ajustada à altura dos materiais de observação.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 352,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 96,
+      "id": "furnishings-public-news-kiosk",
+      "family": "furnishings",
+      "name": "Quiosque público de notícias",
+      "category": "mídia",
+      "mapTheme": "chapter-4",
+      "description": "O quiosque reúne notícias e comunicados para consulta na rua. Data, autoria e veículo ajudam o leitor a situar cada publicação.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 384,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 97,
+      "id": "furnishings-community-paper-dispenser",
+      "family": "furnishings",
+      "name": "Expositor de jornal comunitário",
+      "category": "mídia",
+      "mapTheme": "chapter-4",
+      "description": "O expositor mantém exemplares do jornal voltados para quem passa. A edição traz diferentes trabalhos: reportagem, fotografia, ilustração e revisão.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 384,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 98,
+      "id": "furnishings-media-listening-bench",
+      "family": "furnishings",
+      "name": "Banco com estação de escuta",
+      "category": "mídia",
+      "mapTheme": "chapter-4",
+      "description": "O assento fica junto a um ponto de reprodução de áudio. Entrevistas e registros sonoros podem ser consultados durante uma pausa no percurso.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 384,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 99,
+      "id": "furnishings-phone-repair-counter",
+      "family": "furnishings",
+      "name": "Bancada de manutenção de aparelhos",
+      "category": "mídia",
+      "mapTheme": "chapter-4",
+      "description": "Ferramentas pequenas e aparelhos em manutenção ocupam uma superfície de trabalho comum. Separar peças e registrar o que foi feito ajuda a acompanhar cada reparo.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 384,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 100,
+      "id": "furnishings-outdoor-correction-board",
+      "family": "furnishings",
+      "name": "Painel de correções do bairro",
+      "category": "mídia",
+      "mapTheme": "chapter-4",
+      "description": "O painel torna visíveis as correções de informações já publicadas. Cada aviso pode reunir o trecho corrigido, a nova versão e a data da atualização.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 384,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 101,
+      "id": "furnishings-public-interview-chair",
+      "family": "furnishings",
+      "name": "Cadeira com apoio para entrevista",
+      "category": "mídia",
+      "mapTheme": "chapter-4",
+      "description": "O assento com apoio recebe quem participa de uma entrevista. O lugar reservado permite conversar e tomar notas durante o encontro.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 384,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 102,
+      "id": "furnishings-device-return-locker",
+      "family": "furnishings",
+      "name": "Armário de devolução de equipamentos",
+      "category": "mídia",
+      "mapTheme": "chapter-4",
+      "description": "Compartimentos identificados recebem equipamentos devolvidos. A organização permite conferir cada item e sua condição antes do próximo empréstimo.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 384,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 103,
+      "id": "furnishings-portable-projection-cart",
+      "family": "furnishings",
+      "name": "Carrinho de projeção comunitária",
+      "category": "mídia",
+      "mapTheme": "chapter-4",
+      "description": "O carrinho reúne projetor, acessórios e materiais da apresentação. O equipamento pode ser levado ao espaço onde o grupo se reúne para assistir.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 384,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 104,
+      "id": "furnishings-horseshoe-editorial-table",
+      "family": "furnishings",
+      "name": "Mesa editorial em ferradura",
+      "category": "redação",
+      "mapTheme": "room-4",
+      "description": "O formato em ferradura aproxima os participantes de um centro de discussão. Textos, imagens e provas de página ficam ao alcance da equipe editorial.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 416,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 105,
+      "id": "furnishings-caption-review-lightbox",
+      "family": "furnishings",
+      "name": "Mesa de luz para revisão de imagens",
+      "category": "redação",
+      "mapTheme": "room-4",
+      "description": "Uma superfície iluminada por baixo evidencia transparências e contornos. A mesa de luz ajuda a examinar imagens e a comparar posições durante a revisão gráfica.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 416,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 106,
+      "id": "furnishings-source-reference-cabinet",
+      "family": "furnishings",
+      "name": "Armário de referências e fontes",
+      "category": "redação",
+      "mapTheme": "room-4",
+      "description": "O armário reúne documentos e referências usados na redação. Separar os materiais por assunto permite recuperar a origem de uma informação durante a revisão.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 416,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 107,
+      "id": "furnishings-interview-audio-desk",
+      "family": "furnishings",
+      "name": "Mesa de gravação de entrevista",
+      "category": "redação",
+      "mapTheme": "room-4",
+      "description": "Microfone, gravação e anotações ocupam o mesmo ponto de trabalho. O áudio preserva a entrevista, enquanto o caderno localiza assuntos e momentos importantes.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 416,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 108,
+      "id": "furnishings-proof-sheet-drying-rail",
+      "family": "furnishings",
+      "name": "Trilho de folhas de revisão",
+      "category": "redação",
+      "mapTheme": "room-4",
+      "description": "Folhas de revisão ficam suspensas lado a lado no trilho. A equipe consegue comparar versões e acompanhar a sequência das páginas em preparação.",
+      "solid": false,
+      "solidFootprint": null,
+      "layer": "wall",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 416,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 109,
+      "id": "furnishings-correction-tray-tower",
+      "family": "furnishings",
+      "name": "Organizador de correções em bandejas",
+      "category": "redação",
+      "mapTheme": "room-4",
+      "description": "Bandejas separam materiais recebidos, em revisão e já conferidos. A posição de cada folha mostra em que etapa do trabalho ela se encontra.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 416,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 110,
+      "id": "furnishings-community-newspaper-press",
+      "family": "furnishings",
+      "name": "Prensa didática do jornal comunitário",
+      "category": "redação",
+      "mapTheme": "room-4",
+      "description": "A prensa aproxima a matriz entintada do papel por pressão. O modelo didático apresenta uma etapa da impressão usada para multiplicar páginas do jornal.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 416,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 111,
+      "id": "furnishings-editorial-rolling-chair",
+      "family": "furnishings",
+      "name": "Cadeira de trabalho com rodízios",
+      "category": "redação",
+      "mapTheme": "room-4",
+      "description": "Os rodízios permitem reposicionar a cadeira entre mesa e arquivo. O encosto acompanha o assento usado no trabalho de leitura e revisão.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 416,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 112,
+      "id": "furnishings-accessible-public-table",
+      "family": "furnishings",
+      "name": "Mesa pública com espaço de aproximação",
+      "category": "comunidade",
+      "mapTheme": "chapter-5",
+      "description": "O espaço sob o tampo permite aproximar o corpo e diferentes formas de assento. A mesa integra o local de trabalho compartilhado na praça.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 448,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 113,
+      "id": "furnishings-community-tool-lending-locker",
+      "family": "furnishings",
+      "name": "Armário de empréstimo de ferramentas",
+      "category": "comunidade",
+      "mapTheme": "chapter-5",
+      "description": "Compartimentos mantêm ferramentas disponíveis para empréstimo no bairro. O registro de retirada e devolução ajuda a acompanhar o uso coletivo de cada peça.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 448,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 114,
+      "id": "furnishings-neighborhood-mural-easel",
+      "family": "furnishings",
+      "name": "Suporte de trabalho do mural coletivo",
+      "category": "comunidade",
+      "mapTheme": "chapter-5",
+      "description": "O suporte sustenta o painel enquanto a pintura está em preparação. Tintas, desenhos e materiais podem ser organizados ao redor do mural coletivo.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 448,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 115,
+      "id": "furnishings-low-community-planting-table",
+      "family": "furnishings",
+      "name": "Mesa baixa de plantio compartilhado",
+      "category": "comunidade",
+      "mapTheme": "chapter-5",
+      "description": "A altura baixa aproxima vasos, sementes e substrato de quem participa do plantio. O tampo reúne os materiais de trabalho sem exigir acesso aos canteiros mais altos.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 448,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-hortas"
+      ]
+    },
+    {
+      "index": 116,
+      "id": "furnishings-covered-rest-seat",
+      "family": "furnishings",
+      "name": "Assento de descanso com cobertura",
+      "category": "comunidade",
+      "mapTheme": "chapter-5",
+      "description": "A cobertura oferece sombra ao assento do caminho. O conjunto cria um ponto de pausa que pode ser reconhecido de longe durante o percurso.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 448,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 117,
+      "id": "furnishings-community-route-marker",
+      "family": "furnishings",
+      "name": "Totem de orientação das rotas do bairro",
+      "category": "comunidade",
+      "mapTheme": "chapter-5",
+      "description": "Setas e nomes indicam direções a partir de um ponto fixo. O totem liga o lugar onde o visitante está aos destinos do bairro.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 448,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 118,
+      "id": "furnishings-shared-meal-counter",
+      "family": "furnishings",
+      "name": "Balcão de refeições compartilhadas",
+      "category": "comunidade",
+      "mapTheme": "chapter-5",
+      "description": "O tampo reúne travessas e utensílios para servir uma refeição coletiva. A disposição dos recipientes organiza a chegada das pessoas ao balcão.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 448,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 119,
+      "id": "furnishings-children-art-storage",
+      "family": "furnishings",
+      "name": "Organizador de materiais de desenho",
+      "category": "comunidade",
+      "mapTheme": "chapter-5",
+      "description": "Nichos mantêm papéis, lápis e pincéis separados. O organizador ajuda cada participante a encontrar os materiais e a devolvê-los depois da atividade.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 448,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 120,
+      "id": "furnishings-semicircle-assembly-bench",
+      "family": "furnishings",
+      "name": "Banco semicircular da assembleia",
+      "category": "assembleia",
+      "mapTheme": "room-5",
+      "description": "O semicírculo aproxima os participantes do centro da assembleia. Quem ocupa os assentos consegue acompanhar a pessoa que está com a palavra.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 480,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 121,
+      "id": "furnishings-height-adjustable-speaking-desk",
+      "family": "furnishings",
+      "name": "Mesa de fala com ajuste de altura",
+      "category": "assembleia",
+      "mapTheme": "room-5",
+      "description": "O tampo pode acompanhar diferentes alturas de uso. O apoio aproxima cadernos e notas de quem apresenta uma proposta à assembleia.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 480,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 122,
+      "id": "furnishings-quiet-writing-nook",
+      "family": "furnishings",
+      "name": "Mesa de participação escrita com biombo",
+      "category": "assembleia",
+      "mapTheme": "room-5",
+      "description": "O biombo delimita um lugar para escrever durante a reunião. Contribuições em papel podem ser reunidas às falas registradas pelo grupo.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 480,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 123,
+      "id": "furnishings-turn-order-card-rail",
+      "family": "furnishings",
+      "name": "Suporte de cartões da ordem de fala",
+      "category": "assembleia",
+      "mapTheme": "room-5",
+      "description": "Cartões colocados em sequência mostram a ordem de participação. O suporte torna visível quem está falando e quem aguarda a próxima vez.",
+      "solid": false,
+      "solidFootprint": null,
+      "layer": "wall",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 480,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 124,
+      "id": "furnishings-proposal-model-table",
+      "family": "furnishings",
+      "name": "Mesa da maquete de proposta do bairro",
+      "category": "assembleia",
+      "mapTheme": "room-5",
+      "description": "A maquete apresenta ruas e espaços do bairro em escala reduzida. Reposicionar seus elementos ajuda o grupo a discutir uma proposta antes da decisão.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 480,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 125,
+      "id": "furnishings-meeting-notes-cabinet",
+      "family": "furnishings",
+      "name": "Arquivo de notas das reuniões",
+      "category": "assembleia",
+      "mapTheme": "room-5",
+      "description": "O arquivo reúne datas, participantes, propostas e encaminhamentos das reuniões. Esses registros permitem consultar o que foi combinado em encontros anteriores.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 480,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 126,
+      "id": "furnishings-shared-water-carafe-station",
+      "family": "furnishings",
+      "name": "Estação de água e copos da assembleia",
+      "category": "assembleia",
+      "mapTheme": "room-5",
+      "description": "Jarra e copos ficam reunidos num ponto de apoio da assembleia. A mesa lateral aproxima a água dos participantes durante a reunião.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 480,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 127,
+      "id": "furnishings-stackable-meeting-chairs",
+      "family": "furnishings",
+      "name": "Pilha organizada de cadeiras de reunião",
+      "category": "assembleia",
+      "mapTheme": "room-5",
+      "description": "As cadeiras se encaixam numa pilha quando o salão precisa de espaço livre. O conjunto pode ser redistribuído conforme o número de participantes da atividade.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 480,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 128,
+      "id": "furnishings-public-catalog-island",
+      "family": "furnishings",
+      "name": "Ilha de consulta do catálogo público",
+      "category": "arquivo público",
+      "mapTheme": "chapter-6",
+      "description": "O ponto de consulta apresenta o catálogo e seus caminhos de busca. Autoria, título e assunto ajudam o visitante a localizar um registro no acervo.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 512,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 129,
+      "id": "furnishings-restoration-window-display",
+      "family": "furnishings",
+      "name": "Expositor de etapas de conservação",
+      "category": "arquivo público",
+      "mapTheme": "chapter-6",
+      "description": "A exposição apresenta etapas do cuidado com uma peça: exame, registro e acompanhamento do trabalho. O visitante consegue relacionar a intervenção à condição do material.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 512,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 130,
+      "id": "furnishings-community-record-dropbox",
+      "family": "furnishings",
+      "name": "Caixa de contribuições documentais",
+      "category": "arquivo público",
+      "mapTheme": "chapter-6",
+      "description": "A caixa recebe contribuições para o arquivo comunitário. Nome de quem entrega, data e informações de origem acompanham o registro antes de sua organização no acervo.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 512,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 131,
+      "id": "furnishings-archive-welcome-settee",
+      "family": "furnishings",
+      "name": "Sofá de espera do arquivo",
+      "category": "arquivo público",
+      "mapTheme": "chapter-6",
+      "description": "O sofá oferece um lugar de espera próximo à entrada do arquivo. O espaço permite organizar a consulta enquanto os materiais são localizados pela equipe.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 512,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 132,
+      "id": "furnishings-record-connection-map",
+      "family": "furnishings",
+      "name": "Painel de conexões entre registros",
+      "category": "arquivo público",
+      "mapTheme": "chapter-6",
+      "description": "Linhas aproximam documentos que compartilham pessoas, lugares ou acontecimentos. O painel ajuda a navegar entre registros e a formular perguntas sobre essas relações.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 512,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 133,
+      "id": "furnishings-civic-index-sign",
+      "family": "furnishings",
+      "name": "Totem de índice do arquivo comunitário",
+      "category": "arquivo público",
+      "mapTheme": "chapter-6",
+      "description": "O índice indica conjuntos e temas presentes no arquivo. Os nomes orientam a busca antes de o visitante chegar às caixas e às mesas de consulta.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.27,
+          "y": 0.78,
+          "width": 0.46,
+          "height": 0.16
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 512,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-form"
+      ]
+    },
+    {
+      "index": 134,
+      "id": "furnishings-archive-return-cradle",
+      "family": "furnishings",
+      "name": "Suporte de devolução com caixas protegidas",
+      "category": "arquivo público",
+      "mapTheme": "chapter-6",
+      "description": "Caixas e apoios recebem os documentos ao fim da consulta. O ponto de devolução permite conferir cada registro antes de recolocá-lo no local de guarda.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 512,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 135,
+      "id": "furnishings-restored-book-display",
+      "family": "furnishings",
+      "name": "Expositor de livros restaurados",
+      "category": "arquivo público",
+      "mapTheme": "chapter-6",
+      "description": "O expositor apresenta livros acompanhados pelo registro de conservação. Encadernação, páginas e suportes podem ser comparados às etapas de cuidado documentadas no acervo.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 512,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 136,
+      "id": "furnishings-backup-equipment-cabinet",
+      "family": "furnishings",
+      "name": "Armário de cópias de segurança",
+      "category": "catálogo",
+      "mapTheme": "room-6",
+      "description": "O armário reúne mídias com cópias dos registros digitais. Cópias de segurança permitem recuperar informações quando um arquivo se perde ou deixa de funcionar.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 544,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-backup",
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 137,
+      "id": "furnishings-paired-review-workstations",
+      "family": "furnishings",
+      "name": "Estações de revisão lado a lado",
+      "category": "catálogo",
+      "mapTheme": "room-6",
+      "description": "Duas estações próximas permitem revisar o mesmo conjunto de registros. Uma pessoa pode conferir imagens enquanto outra compara textos e informações do catálogo.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 544,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-backup",
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 138,
+      "id": "furnishings-labeled-network-patch-rack",
+      "family": "furnishings",
+      "name": "Rack com conexões e etiquetas",
+      "category": "catálogo",
+      "mapTheme": "room-6",
+      "description": "Cabos e conexões ficam organizados num suporte com etiquetas. A identificação ajuda a acompanhar o caminho entre os equipamentos durante a manutenção.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ],
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 544,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-backup",
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 139,
+      "id": "furnishings-offline-record-storage-chest",
+      "family": "furnishings",
+      "name": "Baú de registros para consulta sem rede",
+      "category": "catálogo",
+      "mapTheme": "room-6",
+      "description": "O baú reúne cópias de consulta disponíveis mesmo quando a rede está fora do ar. A organização por conjuntos mantém o percurso de leitura acessível no espaço do arquivo.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 544,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-backup",
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 140,
+      "id": "furnishings-restoration-progress-console",
+      "family": "furnishings",
+      "name": "Mesa de acompanhamento da restauração",
+      "category": "catálogo",
+      "mapTheme": "room-6",
+      "description": "A mesa apresenta as etapas e o andamento dos trabalhos de restauração. Registros de entrada, observação e conclusão ajudam a acompanhar cada peça da coleção.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 544,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-backup",
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 141,
+      "id": "furnishings-equipment-maintenance-station",
+      "family": "furnishings",
+      "name": "Bancada de manutenção do catálogo",
+      "category": "catálogo",
+      "mapTheme": "room-6",
+      "description": "Ferramentas e equipamentos de consulta compartilham uma bancada de manutenção. O histórico dos reparos acompanha as peças que voltam a atender o público.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 544,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-backup",
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 142,
+      "id": "furnishings-rolling-backup-media-case",
+      "family": "furnishings",
+      "name": "Maleta de mídias de backup com rodízios",
+      "category": "catálogo",
+      "mapTheme": "room-6",
+      "description": "Compartimentos separam mídias e acessórios de cópia de segurança. Os rodízios permitem levar o conjunto até o local de trabalho do arquivo.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.1,
+          "y": 0.68,
+          "width": 0.8,
+          "height": 0.24
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 544,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-backup",
+        "review-conservation"
+      ]
+    },
+    {
+      "index": 143,
+      "id": "furnishings-human-review-lamp-desk",
+      "family": "furnishings",
+      "name": "Mesa de revisão humana com luminária",
+      "category": "catálogo",
+      "mapTheme": "room-6",
+      "description": "A luminária concentra luz sobre o documento em revisão. Ao lado do registro digital, a pessoa responsável confere detalhes, transcrições e possíveis diferenças de leitura.",
+      "solid": true,
+      "solidFootprint": [
+        {
+          "x": 0.05,
+          "y": 0.62,
+          "width": 0.9,
+          "height": 0.27
+        }
+      ],
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#624535",
+          "#805a49",
+          "#b99068"
+        ],
+        "fabric": [
+          "#2b5355",
+          "#588e7d",
+          "#9abfa5"
+        ],
+        "metal": [
+          "#49576d",
+          "#768894",
+          "#afb5ba"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 544,
+        "width": 32,
+        "height": 32
+      },
+      "sourceIds": [
+        "review-backup",
+        "review-conservation"
+      ]
+    }
+  ],
+  "licenseFile": "../../LICENSE.txt",
+  "authors": [
+    "Lucas Xavier Nardelli",
+    "Claudilene Alves Lopes"
+  ]
+}

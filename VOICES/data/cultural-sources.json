@@ -1,0 +1,99 @@
+{
+  "version": "3.0",
+  "readings": [
+    {
+      "id": "culture-book-01",
+      "title": "Trançar também é projetar",
+      "sourceIds": [
+        "culture_ufu_trancas"
+      ]
+    },
+    {
+      "id": "culture-book-02",
+      "title": "Meu cabelo, minhas escolhas",
+      "sourceIds": [
+        "culture_ufmg_nilma",
+        "culture_smithsonian_hair"
+      ]
+    },
+    {
+      "id": "culture-book-03",
+      "title": "Um tecido, muitas escolhas",
+      "sourceIds": [
+        "culture_negra_jho",
+        "culture_mab_roupa"
+      ]
+    },
+    {
+      "id": "culture-book-04",
+      "title": "Cada peça tem contexto",
+      "sourceIds": [
+        "culture_baianas_ipac",
+        "culture_pano_cnfcp"
+      ]
+    },
+    {
+      "id": "culture-book-05",
+      "title": "Três fichas no tabuleiro",
+      "sourceIds": [
+        "culture_consea_comidas",
+        "culture_fundaj_cocada",
+        "culture_baianas_ipac"
+      ]
+    },
+    {
+      "id": "culture-book-06",
+      "title": "Roupa também tem autoria",
+      "sourceIds": [
+        "culture_senac_isa",
+        "culture_mab_roupa"
+      ]
+    },
+    {
+      "id": "culture-book-07",
+      "title": "Conhecer uma comunidade de terreiro",
+      "sourceIds": [
+        "culture_mafro_religioes",
+        "culture_mab_candomble",
+        "roots-candomble"
+      ]
+    },
+    {
+      "id": "culture-book-08",
+      "title": "Crenças diferentes, respeito compartilhado",
+      "sourceIds": [
+        "culture_camara_umbanda",
+        "culture_curitiba_umbanda",
+        "culture_mir_respeito",
+        "roots-umbanda"
+      ]
+    }
+  ],
+  "art": [
+    {
+      "id": "culture_art_fundaj_pano",
+      "name": "Fundação Joaquim Nabuco, Pesquisa Escolar — Panos da costa",
+      "url": "https://pesquisaescolar.fundaj.gov.br/pt-br/artigo/panos-da-costa/",
+      "note": "Referência de contexto para o estudo original de tecido. Nenhuma fotografia foi copiada."
+    },
+    {
+      "id": "culture_art_sv_trancas",
+      "name": "Prefeitura de São Vicente — São Vicente une moda, tradição e raízes em oficina de tranças",
+      "url": "https://www.saovicente.sp.gov.br/informacao/sao-vicente-une-moda-tradicao-e-raizes-em-oficina-de-trancas",
+      "note": "Referência institucional para o contexto de uma oficina de trabalho e aprendizagem. Bisa é uma personagem original."
+    },
+    {
+      "id": "culture_art_rio_trancas",
+      "name": "JUV-Rio — Jovens da Pavuna aprendem técnica de tranças profissionais na Casa da Juventude (2021)",
+      "url": "https://juv.prefeitura.rio/noticias/jovens-da-pavuna-aprendem-tecnica-de-trancas-profissionais-na-casa-da-juventude/",
+      "note": "Referência sobre formação profissional e técnicas de tranças. Os estudos visuais e sprites são originais."
+    },
+    {
+      "id": "culture_art_salvador_comidas",
+      "name": "Câmara Municipal de Salvador — Dia da Baiana de Acarajé (2017)",
+      "url": "https://www.cms.ba.gov.br/noticias/dia-da-baiana-de-acaraje",
+      "note": "Consultadas as descrições de preparo e apresentação de acarajé e abará. Não utilizamos a proposta de 2017 como informação jurídica atual."
+    }
+  ],
+  "license": "MIT"
+}

@@ -1,0 +1,2677 @@
+{
+  "version": "1.7",
+  "license": "MIT",
+  "attributionRequired": false,
+  "author": "Original VOICES pixel art",
+  "atlas": "assets/tilesets/neighborhood-props.png",
+  "generator": "tools/create_neighborhood_assets.py",
+  "tileSize": 32,
+  "columns": 8,
+  "rows": 8,
+  "coordinateUnits": "tile-fraction",
+  "sourceRectUnits": "pixel",
+  "colorRoleConvention": "Each role lists exact source RGB hex colors in shadow, body, highlight order. Replace only listed colors of this individual prop; outlines, alpha, portraits and skin colors are preserved.",
+  "palette": {
+    "ink": "#111729",
+    "outline": "#1b2039",
+    "navy": "#263250",
+    "navylight": "#465777",
+    "violetdark": "#463575",
+    "violet": "#7860be",
+    "violetlight": "#b498f0",
+    "cyan": "#59d9dd",
+    "cyandark": "#278c9d",
+    "cyanlight": "#b8f4ea",
+    "amber": "#efb74e",
+    "amberdark": "#a66c32",
+    "amberlight": "#ffdd88",
+    "coral": "#ed7978",
+    "coraldark": "#ab4d65",
+    "corallight": "#ffc0a0",
+    "white": "#eeeada",
+    "paper": "#d8dccf",
+    "green": "#58aa83",
+    "greendark": "#2f6b69",
+    "greenlight": "#9cd3a0",
+    "brown": "#805a49",
+    "brownlight": "#b99068",
+    "greylight": "#afb5ba",
+    "grey": "#768894",
+    "darkgrey": "#49576d",
+    "pink": "#dd9dc3"
+  },
+  "visualReferences": [
+    {
+      "indices": [
+        48
+      ],
+      "institution": "Nina Simone official archive",
+      "url": "https://www.ninasimone.com/biography/"
+    },
+    {
+      "indices": [
+        49
+      ],
+      "institution": "Instituto Cultural Cravo Albin",
+      "url": "https://dicionariompb.com.br/artista/tim-maia/"
+    },
+    {
+      "indices": [
+        50
+      ],
+      "institution": "Academia Brasileira de Letras",
+      "url": "https://www.academia.org.br/academicos/machado-de-assis/biografia"
+    },
+    {
+      "indices": [
+        51
+      ],
+      "institution": "Instituto Moreira Salles",
+      "url": "https://ims.com.br/titular-colecao/carolina-maria-de-jesus/"
+    },
+    {
+      "indices": [
+        52
+      ],
+      "institution": "NASA",
+      "url": "https://www.nasa.gov/image-article/katherine-johnson-portrait/"
+    },
+    {
+      "indices": [
+        53
+      ],
+      "institution": "UFMG / Literafro",
+      "url": "https://www.letras.ufmg.br/literafro/autoras/188-conceicao-evaristo"
+    },
+    {
+      "indices": [
+        54
+      ],
+      "institution": "CNEN",
+      "url": "https://www.gov.br/cnen/pt-br/assunto/ultimas-noticias/cnen-sedia-encontro-ancestralidade-e-ciencia"
+    },
+    {
+      "indices": [
+        55
+      ],
+      "institution": "Museu Catavento",
+      "url": "https://museucatavento.org.br/mulheres-na-ciencia/jaqueline-goes/FOLDER.pdf"
+    },
+    {
+      "indices": [
+        56
+      ],
+      "institution": "Instituto Moreira Salles",
+      "url": "https://ims.com.br/titular-colecao/pixinguinha/"
+    },
+    {
+      "indices": [
+        57
+      ],
+      "institution": "Instituto Moreira Salles",
+      "url": "https://acervos.ims.com.br/index.php/Detail/objects/60260"
+    },
+    {
+      "indices": [
+        58
+      ],
+      "institution": "Pinacoteca",
+      "url": "https://pinacoteca.org.br/programacao/exposicoes/rosana-paulino-a-costura-da-memoria/"
+    },
+    {
+      "indices": [
+        59
+      ],
+      "institution": "MASP",
+      "url": "https://masp.org.br/exposicoes/maria-auxiliadora-vida-cotidiana-pintura-e-resistencia"
+    }
+  ],
+  "artStatus": "All pixels are original. Stylized portraits use biographical visual references, without tracing or copying photographs. Abstract masks and full-figured sculptures are original neighborhood art, without a claimed traditional or ritual attribution.",
+  "props": [
+    {
+      "index": 0,
+      "id": "wingback-chair",
+      "name": "Poltrona com encosto alto",
+      "category": "casa",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "seat": {
+          "x": 0.5,
+          "y": 0.64,
+          "facing": "south",
+          "state": "sitting"
+        }
+      },
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ],
+        "fabric": [
+          "#ab4d65",
+          "#ed7978",
+          "#ffc0a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 1,
+      "id": "corner-sofa",
+      "name": "Sofá de canto",
+      "category": "casa",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "seat": {
+          "x": 0.5,
+          "y": 0.64,
+          "facing": "south",
+          "state": "sitting"
+        }
+      },
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ],
+        "fabric": [
+          "#ab4d65",
+          "#ed7978",
+          "#ffc0a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 2,
+      "id": "round-dining-table",
+      "name": "Mesa redonda de jantar",
+      "category": "cozinha",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "work": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "working"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 3,
+      "id": "large-dining-table",
+      "name": "Mesa comprida de jantar",
+      "category": "cozinha",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "work": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "working"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 4,
+      "id": "writing-desk",
+      "name": "Escrivaninha com gavetas",
+      "category": "biblioteca",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "work": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "working"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 5,
+      "id": "dressing-table",
+      "name": "Penteadeira com espelho",
+      "category": "casa",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 6,
+      "id": "glass-cabinet",
+      "name": "Cristaleira",
+      "category": "casa",
+      "solidFootprint": {
+        "x": 0.15,
+        "y": 0.2,
+        "width": 0.7,
+        "height": 0.67
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 7,
+      "id": "sliding-wardrobe",
+      "name": "Armário com portas de correr",
+      "category": "casa",
+      "solidFootprint": {
+        "x": 0.15,
+        "y": 0.2,
+        "width": 0.7,
+        "height": 0.67
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 8,
+      "id": "kitchen-cabinet",
+      "name": "Armário da cozinha",
+      "category": "cozinha",
+      "solidFootprint": {
+        "x": 0.15,
+        "y": 0.2,
+        "width": 0.7,
+        "height": 0.67
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 9,
+      "id": "sideboard",
+      "name": "Aparador",
+      "category": "casa",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 10,
+      "id": "television-stand",
+      "name": "Rack com televisão",
+      "category": "casa",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 11,
+      "id": "magazine-rack",
+      "name": "Porta-revistas",
+      "category": "biblioteca",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 12,
+      "id": "wall-coat-rack",
+      "name": "Cabideiro de parede",
+      "category": "casa",
+      "solidFootprint": null,
+      "anchors": {},
+      "layer": "wall",
+      "interaction": "none",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 13,
+      "id": "slatted-bench",
+      "name": "Banco de madeira com ripas",
+      "category": "convívio",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "seat": {
+          "x": 0.5,
+          "y": 0.64,
+          "facing": "south",
+          "state": "sitting"
+        }
+      },
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 14,
+      "id": "curved-bench",
+      "name": "Banco curvo de jardim",
+      "category": "convívio",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "seat": {
+          "x": 0.5,
+          "y": 0.64,
+          "facing": "south",
+          "state": "sitting"
+        }
+      },
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 15,
+      "id": "stone-bench",
+      "name": "Banco de pedra",
+      "category": "convívio",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "seat": {
+          "x": 0.5,
+          "y": 0.64,
+          "facing": "south",
+          "state": "sitting"
+        }
+      },
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 224,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 16,
+      "id": "backless-bench",
+      "name": "Banco de jardim sem encosto",
+      "category": "convívio",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "seat": {
+          "x": 0.5,
+          "y": 0.64,
+          "facing": "south",
+          "state": "sitting"
+        }
+      },
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 17,
+      "id": "double-park-bench",
+      "name": "Banco duplo de praça",
+      "category": "convívio",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "seat": {
+          "x": 0.5,
+          "y": 0.64,
+          "facing": "south",
+          "state": "sitting"
+        }
+      },
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 18,
+      "id": "floor-cushions",
+      "name": "Almofadas de leitura",
+      "category": "biblioteca",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "seat": {
+          "x": 0.5,
+          "y": 0.64,
+          "facing": "south",
+          "state": "sitting"
+        }
+      },
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "fabric": [
+          "#ab4d65",
+          "#ed7978",
+          "#ffc0a0"
+        ],
+        "secondFabric": [
+          "#463575",
+          "#7860be",
+          "#b498f0"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 19,
+      "id": "stacked-chairs",
+      "name": "Cadeiras empilhadas",
+      "category": "comunidade",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 20,
+      "id": "folding-chair",
+      "name": "Cadeira dobrável",
+      "category": "comunidade",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "seat": {
+          "x": 0.5,
+          "y": 0.64,
+          "facing": "south",
+          "state": "sitting"
+        }
+      },
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "fabric": [
+          "#ab4d65",
+          "#ed7978",
+          "#ffc0a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 21,
+      "id": "bar-stool",
+      "name": "Banqueta alta",
+      "category": "casa",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "seat": {
+          "x": 0.5,
+          "y": 0.64,
+          "facing": "south",
+          "state": "sitting"
+        }
+      },
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ],
+        "fabric": [
+          "#ab4d65",
+          "#ed7978",
+          "#ffc0a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 22,
+      "id": "storage-ottoman",
+      "name": "Pufe com baú",
+      "category": "casa",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.48,
+        "width": 0.76,
+        "height": 0.4
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "seat": {
+          "x": 0.5,
+          "y": 0.64,
+          "facing": "south",
+          "state": "sitting"
+        }
+      },
+      "layer": "object",
+      "interaction": "sit",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ],
+        "fabric": [
+          "#ab4d65",
+          "#ed7978",
+          "#ffc0a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 23,
+      "id": "baby-crib",
+      "name": "Berço de madeira",
+      "category": "casa",
+      "solidFootprint": {
+        "x": 0.15,
+        "y": 0.2,
+        "width": 0.7,
+        "height": 0.67
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "wood": [
+          "#805a49",
+          "#b99068",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 64,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 24,
+      "id": "mango-tree",
+      "name": "Mangueira",
+      "category": "árvores",
+      "solidFootprint": {
+        "x": 0.4,
+        "y": 0.75,
+        "width": 0.22,
+        "height": 0.2
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 25,
+      "id": "yellow-ipe",
+      "name": "Ipê-amarelo",
+      "category": "árvores",
+      "solidFootprint": {
+        "x": 0.4,
+        "y": 0.75,
+        "width": 0.22,
+        "height": 0.2
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#a66c32",
+          "#efb74e",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 26,
+      "id": "flamboyant-tree",
+      "name": "Flamboyant",
+      "category": "árvores",
+      "solidFootprint": {
+        "x": 0.4,
+        "y": 0.75,
+        "width": 0.22,
+        "height": 0.2
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#ab4d65",
+          "#ed7978",
+          "#ffc0a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 27,
+      "id": "garden-palm",
+      "name": "Palmeira de jardim",
+      "category": "árvores",
+      "solidFootprint": {
+        "x": 0.4,
+        "y": 0.75,
+        "width": 0.22,
+        "height": 0.2
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 28,
+      "id": "bamboo-clump",
+      "name": "Touceira de bambu",
+      "category": "árvores",
+      "solidFootprint": {
+        "x": 0.12,
+        "y": 0.8,
+        "width": 0.76,
+        "height": 0.12
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 29,
+      "id": "plumeria-tree",
+      "name": "Jasmim-manga",
+      "category": "árvores",
+      "solidFootprint": {
+        "x": 0.4,
+        "y": 0.75,
+        "width": 0.22,
+        "height": 0.2
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 30,
+      "id": "trimmed-hedge",
+      "name": "Cerca viva aparada",
+      "category": "plantas e flores",
+      "solidFootprint": {
+        "x": 0.08,
+        "y": 0.65,
+        "width": 0.85,
+        "height": 0.22
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 31,
+      "id": "fern-planter",
+      "name": "Samambaia em vaso",
+      "category": "plantas e flores",
+      "solidFootprint": {
+        "x": 0.08,
+        "y": 0.65,
+        "width": 0.85,
+        "height": 0.22
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 96,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 32,
+      "id": "succulent-pots",
+      "name": "Vasos de suculentas",
+      "category": "plantas e flores",
+      "solidFootprint": {
+        "x": 0.08,
+        "y": 0.65,
+        "width": 0.85,
+        "height": 0.22
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 0,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 33,
+      "id": "window-flower-box",
+      "name": "Floreira de janela",
+      "category": "plantas e flores",
+      "solidFootprint": {
+        "x": 0.08,
+        "y": 0.65,
+        "width": 0.85,
+        "height": 0.22
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ],
+        "flowers": [
+          "#ab4d65",
+          "#ed7978",
+          "#ffc0a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 32,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 34,
+      "id": "sunflower-bed",
+      "name": "Canteiro de girassóis",
+      "category": "plantas e flores",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "ground",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ],
+        "flowers": [
+          "#a66c32",
+          "#efb74e",
+          "#ffdd88"
+        ]
+      },
+      "sourceRect": {
+        "x": 64,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 35,
+      "id": "hibiscus-planter",
+      "name": "Vaso de hibisco",
+      "category": "plantas e flores",
+      "solidFootprint": {
+        "x": 0.08,
+        "y": 0.65,
+        "width": 0.85,
+        "height": 0.22
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ],
+        "flowers": [
+          "#ab4d65",
+          "#ed7978",
+          "#ffc0a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 96,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 36,
+      "id": "bougainvillea-trellis",
+      "name": "Treliça com primavera",
+      "category": "plantas e flores",
+      "solidFootprint": {
+        "x": 0.08,
+        "y": 0.65,
+        "width": 0.85,
+        "height": 0.22
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ],
+        "flowers": [
+          "#ab4d65",
+          "#dd9dc3",
+          "#ffc0a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 128,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 37,
+      "id": "wildflower-border",
+      "name": "Canteiro de flores do bairro",
+      "category": "plantas e flores",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "ground",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ],
+        "flowers": [
+          "#ab4d65",
+          "#ed7978",
+          "#ffc0a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 160,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 38,
+      "id": "water-lily",
+      "name": "Ninféias sobre a água",
+      "category": "plantas e flores",
+      "solidFootprint": null,
+      "anchors": {},
+      "layer": "ground",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 192,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 39,
+      "id": "herb-planter",
+      "name": "Jardineira de ervas",
+      "category": "horta",
+      "solidFootprint": {
+        "x": 0.08,
+        "y": 0.65,
+        "width": 0.85,
+        "height": 0.22
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "work": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "observing"
+        }
+      },
+      "layer": "object",
+      "interaction": "observe",
+      "colorRoles": {
+        "foliage": [
+          "#2f6b69",
+          "#58aa83",
+          "#9cd3a0"
+        ]
+      },
+      "sourceRect": {
+        "x": 224,
+        "y": 128,
+        "width": 32,
+        "height": 32
+      }
+    },
+    {
+      "index": 40,
+      "id": "full-figured-standing-woman",
+      "name": "Escultura: mulher de corpo amplo",
+      "category": "esculturas",
+      "solidFootprint": {
+        "x": 0.22,
+        "y": 0.73,
+        "width": 0.58,
+        "height": 0.17
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "object",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 0,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "illustrationStatus": "Escultura original criada para o jogo. Não é réplica, objeto ritual autêntico ou representação atribuída a uma cultura específica.",
+      "description": "A figura em pé reúne curvas amplas no tronco e nas pernas. O volume do corpo e a distribuição do peso definem sua presença no espaço; os detalhes do rosto e dos braços conduzem o olhar pela escultura.",
+      "references": [
+        {
+          "indices": [
+            40
+          ],
+          "institution": "Getty · Elementos da arte",
+          "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html"
+        }
+      ]
+    },
+    {
+      "index": 41,
+      "id": "full-figured-seated-woman",
+      "name": "Escultura: mulher sentada",
+      "category": "esculturas",
+      "solidFootprint": {
+        "x": 0.22,
+        "y": 0.73,
+        "width": 0.58,
+        "height": 0.17
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "object",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 32,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "illustrationStatus": "Escultura original criada para o jogo. Não é réplica, objeto ritual autêntico ou representação atribuída a uma cultura específica.",
+      "description": "A postura sentada aproxima o corpo da base e cria uma composição mais baixa e compacta. Joelhos, braços e tronco organizam os volumes, enquanto os espaços entre eles também participam da forma.",
+      "references": [
+        {
+          "indices": [
+            41
+          ],
+          "institution": "Getty · Elementos da arte",
+          "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html"
+        }
+      ]
+    },
+    {
+      "index": 42,
+      "id": "hands-sculpture",
+      "name": "Escultura: mãos que se encontram",
+      "category": "esculturas",
+      "solidFootprint": {
+        "x": 0.22,
+        "y": 0.73,
+        "width": 0.58,
+        "height": 0.17
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "object",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 64,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "illustrationStatus": "Escultura original criada para o jogo. Não é réplica, objeto ritual autêntico ou representação atribuída a uma cultura específica.",
+      "description": "Duas mãos se aproximam e transformam o gesto de encontro no centro da composição. Dedos, palmas e os intervalos entre eles criam linhas que podem ser acompanhadas de diferentes lados da peça.",
+      "references": [
+        {
+          "indices": [
+            42
+          ],
+          "institution": "Getty · Elementos da arte",
+          "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html"
+        }
+      ]
+    },
+    {
+      "index": 43,
+      "id": "spiral-metal-sculpture",
+      "name": "Escultura: espiral de metal",
+      "category": "esculturas",
+      "solidFootprint": {
+        "x": 0.22,
+        "y": 0.73,
+        "width": 0.58,
+        "height": 0.17
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "object",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 96,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "illustrationStatus": "Escultura original criada para o jogo. Não é réplica, objeto ritual autêntico ou representação atribuída a uma cultura específica.",
+      "description": "A faixa de metal descreve uma espiral: o olhar acompanha a curva do lado de fora em direção ao centro. As aberturas deixam a paisagem aparecer entre as voltas e fazem o espaço vazio participar da escultura.",
+      "references": [
+        {
+          "indices": [
+            43
+          ],
+          "institution": "Getty · Elementos da arte",
+          "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html"
+        }
+      ]
+    },
+    {
+      "index": 44,
+      "id": "round-wood-mask",
+      "name": "Máscara circular de madeira",
+      "category": "esculturas",
+      "solidFootprint": {
+        "x": 0.22,
+        "y": 0.73,
+        "width": 0.58,
+        "height": 0.17
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "object",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 128,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "illustrationStatus": "Escultura original criada para o jogo. Não é réplica, objeto ritual autêntico ou representação atribuída a uma cultura específica.",
+      "description": "O contorno circular enquadra olhos, nariz e boca num rosto compacto. A madeira entalhada permite criar partes salientes e cavidades; luz e sombra tornam essas diferenças de profundidade mais visíveis.",
+      "references": [
+        {
+          "indices": [
+            44
+          ],
+          "institution": "Getty · Elementos da arte",
+          "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html"
+        }
+      ]
+    },
+    {
+      "index": 45,
+      "id": "long-wood-mask",
+      "name": "Máscara alongada de madeira",
+      "category": "esculturas",
+      "solidFootprint": {
+        "x": 0.22,
+        "y": 0.73,
+        "width": 0.58,
+        "height": 0.17
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "object",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 160,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "illustrationStatus": "Escultura original criada para o jogo. Não é réplica, objeto ritual autêntico ou representação atribuída a uma cultura específica.",
+      "description": "O rosto alongado distribui olhos, nariz e boca ao longo de um eixo vertical. O relevo da madeira projeta sombras sobre as cavidades e destaca a diferença entre a superfície do rosto e seu contorno.",
+      "references": [
+        {
+          "indices": [
+            45
+          ],
+          "institution": "Getty · Elementos da arte",
+          "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html"
+        }
+      ]
+    },
+    {
+      "index": 46,
+      "id": "abstract-metal-mask",
+      "name": "Máscara geométrica de metal",
+      "category": "esculturas",
+      "solidFootprint": {
+        "x": 0.22,
+        "y": 0.73,
+        "width": 0.58,
+        "height": 0.17
+      },
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "object",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 192,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "illustrationStatus": "Escultura original criada para o jogo. Não é réplica, objeto ritual autêntico ou representação atribuída a uma cultura específica.",
+      "description": "Planos angulosos organizam o rosto em formas geométricas. As áreas de metal refletem a luz de maneira diferente conforme a inclinação, fazendo bordas e relevos ganharem destaque.",
+      "references": [
+        {
+          "indices": [
+            46
+          ],
+          "institution": "Getty · Elementos da arte",
+          "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html"
+        }
+      ]
+    },
+    {
+      "index": 47,
+      "id": "mask-triptych",
+      "name": "Tríptico de máscaras",
+      "category": "esculturas",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 224,
+        "y": 160,
+        "width": 32,
+        "height": 32
+      },
+      "illustrationStatus": "Escultura original criada para o jogo. Não é réplica, objeto ritual autêntico ou representação atribuída a uma cultura específica.",
+      "description": "Três máscaras formam um tríptico, uma composição dividida em três partes. A aproximação permite comparar proporções dos rostos, posição dos olhos, contornos e ritmos de repetição entre os painéis.",
+      "references": [
+        {
+          "indices": [
+            47
+          ],
+          "institution": "Getty · Elementos da arte",
+          "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html"
+        }
+      ]
+    },
+    {
+      "index": 48,
+      "id": "portrait-nina",
+      "name": "Quadro: Nina Simone",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 0,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "historicalName": "Nina Simone",
+      "illustrationStatus": "Retrato didático original em pixel art; interpretação estilizada, sem copiar fotografias ou obras.",
+      "description": "Nina Simone (1933–2003) foi pianista, cantora e ativista pelos direitos civis nos Estados Unidos. Sua formação clássica dialogou com jazz, blues e gospel. Em Mississippi Goddam, de 1964, transformou a denúncia da violência racista em criação musical.",
+      "references": [
+        {
+          "indices": [
+            48
+          ],
+          "institution": "Nina Simone — biografia oficial",
+          "url": "https://www.ninasimone.com/biography/"
+        }
+      ],
+      "readingId": "heritage-book-nina"
+    },
+    {
+      "index": 49,
+      "id": "portrait-tim",
+      "name": "Quadro: Tim Maia",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 32,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "historicalName": "Tim Maia",
+      "illustrationStatus": "Retrato didático original em pixel art; interpretação estilizada, sem copiar fotografias ou obras.",
+      "description": "Tim Maia (1942–1998) foi cantor e compositor e uma referência do soul brasileiro. Seu primeiro LP, lançado em 1970, reuniu Azul da cor do mar, de sua autoria, e canções de outros compositores, como Primavera, de Cassiano.",
+      "references": [
+        {
+          "indices": [
+            49
+          ],
+          "institution": "Instituto Cultural Cravo Albin — Tim Maia",
+          "url": "https://dicionariompb.com.br/artista/tim-maia/"
+        }
+      ],
+      "readingId": "heritage-book-tim"
+    },
+    {
+      "index": 50,
+      "id": "portrait-machado",
+      "name": "Quadro: Machado de Assis",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 64,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "historicalName": "Machado de Assis",
+      "illustrationStatus": "Retrato didático original em pixel art; interpretação estilizada, sem copiar fotografias ou obras.",
+      "description": "Machado de Assis (1839–1908) escreveu romances, contos, crônicas, poesia e teatro. Autor de Memórias póstumas de Brás Cubas e Dom Casmurro, explorou narradores que convidam o leitor a examinar lembranças, interesses e contradições. Foi o primeiro presidente da Academia Brasileira de Letras.",
+      "references": [
+        {
+          "indices": [
+            50
+          ],
+          "institution": "Academia Brasileira de Letras — Machado de Assis: biografia",
+          "url": "https://www.academia.org.br/academicos/machado-de-assis/biografia"
+        }
+      ],
+      "readingId": "heritage-book-machado"
+    },
+    {
+      "index": 51,
+      "id": "portrait-carolina",
+      "name": "Quadro: Carolina Maria de Jesus",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 96,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "historicalName": "Carolina Maria de Jesus",
+      "illustrationStatus": "Retrato didático original em pixel art; interpretação estilizada, sem copiar fotografias ou obras.",
+      "description": "Carolina Maria de Jesus (1914–1977) foi escritora e compositora. Quarto de despejo, publicado em 1960, tornou conhecidos seus diários da favela do Canindé, em São Paulo. Seus cadernos também guardam poemas, romances e outras formas de criação literária.",
+      "references": [
+        {
+          "indices": [
+            51
+          ],
+          "institution": "Instituto Moreira Salles — Carolina Maria de Jesus: um Brasil para os brasileiros",
+          "url": "https://ims.com.br/exposicao/carolina-maria-de-jesus-um-brasil-para-os-brasileiros_museudeartedorio/"
+        }
+      ],
+      "readingId": "heritage-book-carolina"
+    },
+    {
+      "index": 52,
+      "id": "portrait-katherine",
+      "name": "Quadro: Katherine Johnson",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 128,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "historicalName": "Katherine Johnson",
+      "illustrationStatus": "Retrato didático original em pixel art; interpretação estilizada, sem copiar fotografias ou obras.",
+      "description": "Katherine Johnson (1918–2020) foi matemática da NASA e calculou trajetórias de missões espaciais. Em 1962, conferiu os resultados dos computadores eletrônicos antes do voo orbital de John Glenn. Sua trajetória aproxima matemática, revisão e trabalho de equipe.",
+      "references": [
+        {
+          "indices": [
+            52
+          ],
+          "institution": "NASA Science — Katherine Johnson (1918–2020)",
+          "url": "https://science.nasa.gov/people/katherine-johnson/"
+        }
+      ],
+      "readingId": "heritage-book-katherine"
+    },
+    {
+      "index": 53,
+      "id": "portrait-conceicao",
+      "name": "Quadro: Conceição Evaristo",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 160,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "historicalName": "Conceição Evaristo",
+      "illustrationStatus": "Retrato didático original em pixel art; interpretação estilizada, sem copiar fotografias ou obras.",
+      "description": "Conceição Evaristo escreve romances, contos, poemas e ensaios. Em sua obra, experiências de mulheres negras, memória e invenção literária se encontram. Ponciá Vicêncio, de 2003, e sua reflexão sobre a escrevivência são caminhos para conhecer essa produção.",
+      "references": [
+        {
+          "indices": [
+            53
+          ],
+          "institution": "UFMG, Literafro — Conceição Evaristo",
+          "url": "https://www.letras.ufmg.br/literafro/Autors/188-conceicao-evaristo"
+        }
+      ],
+      "readingId": "heritage-book-conceicao"
+    },
+    {
+      "index": 54,
+      "id": "portrait-sonia",
+      "name": "Quadro: Sônia Guimarães",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 192,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "historicalName": "Sônia Guimarães",
+      "illustrationStatus": "Retrato didático original em pixel art; interpretação estilizada, sem copiar fotografias ou obras.",
+      "description": "Sônia Guimarães é física e foi a primeira mulher negra brasileira a obter um doutorado na área, em 1989. Ingressou como professora no Instituto Tecnológico de Aeronáutica em 1993. Sua pesquisa envolve semicondutores e sensores, materiais presentes em tecnologias eletrônicas.",
+      "references": [
+        {
+          "indices": [
+            54
+          ],
+          "institution": "Ministério da Ciência, Tecnologia e Inovação, CETENE · Sônia Guimarães",
+          "url": "https://www.gov.br/cetene/pt-br/assuntos/noticias/futuras-cientistas-recebe-gleide-angelo-em-manha-de-palestra-no-cetene"
+        }
+      ],
+      "readingId": "cozy-book-01"
+    },
+    {
+      "index": 55,
+      "id": "portrait-jaqueline",
+      "name": "Quadro: Jaqueline Góes de Jesus",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 224,
+        "y": 192,
+        "width": 32,
+        "height": 32
+      },
+      "historicalName": "Jaqueline Góes de Jesus",
+      "illustrationStatus": "Retrato didático original em pixel art; interpretação estilizada, sem copiar fotografias ou obras.",
+      "description": "Jaqueline Góes de Jesus é biomédica e doutora em Patologia Humana. Participou da equipe que sequenciou os primeiros genomas do SARS-CoV-2 identificados no Brasil em 2020. O trabalho ajudou a estudar a circulação do vírus e tornou visível a contribuição de pesquisadoras negras à ciência.",
+      "references": [
+        {
+          "indices": [
+            55
+          ],
+          "institution": "UFBA, Edgardigital · Jaqueline Góes de Jesus",
+          "url": "https://www.edgardigital.ufba.br/?p=18478"
+        }
+      ],
+      "readingId": "cozy-book-02"
+    },
+    {
+      "index": 56,
+      "id": "portrait-pixinguinha",
+      "name": "Quadro: Pixinguinha",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 0,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "historicalName": "Pixinguinha",
+      "illustrationStatus": "Retrato didático original em pixel art; interpretação estilizada, sem copiar fotografias ou obras.",
+      "description": "Pixinguinha (1897–1973) foi compositor, flautista, saxofonista e arranjador. Sua obra ocupa um lugar central no choro e na música popular brasileira. Carinhoso, com letra de João de Barro, é uma de suas composições mais conhecidas.",
+      "references": [
+        {
+          "indices": [
+            56
+          ],
+          "institution": "Instituto Moreira Salles · Pixinguinha",
+          "url": "https://ims.com.br/titular-colecao/pixinguinha/"
+        }
+      ],
+      "readingId": "cozy-book-03"
+    },
+    {
+      "index": 57,
+      "id": "portrait-ivone",
+      "name": "Quadro: Dona Ivone Lara",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 32,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "historicalName": "Dona Ivone Lara",
+      "illustrationStatus": "Retrato didático original em pixel art; interpretação estilizada, sem copiar fotografias ou obras.",
+      "description": "Dona Ivone Lara (1922–2018) foi cantora e compositora de samba. Entre suas parcerias com Délcio Carvalho está Sonho meu. Sua carreira aproxima o trabalho de criação musical, os grupos de samba e a presença das mulheres na composição.",
+      "references": [
+        {
+          "indices": [
+            57
+          ],
+          "institution": "Instituto Cultural Cravo Albin · Dona Ivone Lara",
+          "url": "https://dicionariompb.com.br/artista/dona-ivone-lara/"
+        }
+      ],
+      "readingId": "cozy-book-04"
+    },
+    {
+      "index": 58,
+      "id": "portrait-rosana",
+      "name": "Quadro: Rosana Paulino",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 64,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "historicalName": "Rosana Paulino",
+      "illustrationStatus": "Retrato didático original em pixel art; interpretação estilizada, sem copiar fotografias ou obras.",
+      "description": "Rosana Paulino é artista visual e pesquisadora. Em obras como Bastidores e Parede da memória, reúne fotografia, tecido e costura para discutir memória, racismo e a experiência de mulheres negras. As técnicas e os materiais fazem parte das perguntas que sua arte apresenta.",
+      "references": [
+        {
+          "indices": [
+            58
+          ],
+          "institution": "Pinacoteca · Rosana Paulino: a costura da memória",
+          "url": "https://pinacoteca.org.br/programacao/exposicoes/rosana-paulino-a-costura-da-memoria/"
+        }
+      ],
+      "readingId": "cozy-book-05"
+    },
+    {
+      "index": 59,
+      "id": "portrait-maria-auxiliadora",
+      "name": "Quadro: Maria Auxiliadora da Silva",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 96,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "historicalName": "Maria Auxiliadora da Silva",
+      "illustrationStatus": "Retrato didático original em pixel art; interpretação estilizada, sem copiar fotografias ou obras.",
+      "description": "Maria Auxiliadora da Silva (1935–1974) pintou cenas de trabalho, festas, relações familiares e religiosidades afro-brasileiras. Seus quadros aproximam vida cotidiana, cor e relevo. A capoeira, o samba, a Umbanda e o Candomblé participam de seu universo de imagens.",
+      "references": [
+        {
+          "indices": [
+            59
+          ],
+          "institution": "MASP · Maria Auxiliadora: vida cotidiana, pintura e resistência",
+          "url": "https://masp.org.br/exposicoes/maria-auxiliadora-da-silva-vida-cotidiana-pintura-e-resistencia"
+        }
+      ],
+      "readingId": "cozy-book-06"
+    },
+    {
+      "index": 60,
+      "id": "painting-landscape",
+      "name": "Quadro: paisagem do parque",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 128,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "description": "Árvores, água e caminhos organizam diferentes distâncias na paisagem do parque. Elementos próximos ocupam mais espaço no quadro, enquanto os planos ao fundo ajudam a sugerir profundidade.",
+      "references": [
+        {
+          "indices": [
+            60
+          ],
+          "institution": "Getty · Elementos da arte",
+          "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html"
+        }
+      ]
+    },
+    {
+      "index": 61,
+      "id": "painting-neighborhood",
+      "name": "Quadro: nosso bairro",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 160,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "description": "Casas, ruas e pontos de encontro transformam o bairro em tema de pintura. A posição dos edifícios e os intervalos entre eles permitem acompanhar os percursos e reconhecer as áreas de convivência.",
+      "references": [
+        {
+          "indices": [
+            61
+          ],
+          "institution": "Getty · Elementos da arte",
+          "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html"
+        }
+      ]
+    },
+    {
+      "index": 62,
+      "id": "painting-geometric",
+      "name": "Quadro: caminhos e cores",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 192,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "description": "Linhas e áreas de cor formam caminhos numa composição geométrica. Repetições aproximam partes do quadro, enquanto mudanças de direção e contraste criam pontos de atenção.",
+      "references": [
+        {
+          "indices": [
+            62
+          ],
+          "institution": "Getty · Elementos da arte",
+          "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html"
+        }
+      ]
+    },
+    {
+      "index": 63,
+      "id": "small-gallery-wall",
+      "name": "Painel de pequenas pinturas",
+      "category": "quadros",
+      "solidFootprint": null,
+      "anchors": {
+        "approach": {
+          "x": 0.5,
+          "y": 1.12,
+          "facing": "north",
+          "state": "observing"
+        },
+        "read": {
+          "x": 0.5,
+          "y": 1.1,
+          "facing": "north",
+          "state": "reading"
+        }
+      },
+      "layer": "wall",
+      "interaction": "read",
+      "colorRoles": {},
+      "sourceRect": {
+        "x": 224,
+        "y": 224,
+        "width": 32,
+        "height": 32
+      },
+      "description": "Pequenas pinturas dividem uma mesma parede de exposição. A disposição aproxima temas, cores e formatos, permitindo perceber tanto as relações entre as obras quanto as escolhas de cada composição.",
+      "references": [
+        {
+          "indices": [
+            63
+          ],
+          "institution": "Getty · Elementos da arte",
+          "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html"
+        }
+      ]
+    }
+  ],
+  "licenseURL": "https://opensource.org/license/mit",
+  "licenseFile": "../../LICENSE.txt",
+  "authors": [
+    "Lucas Xavier Nardelli",
+    "Claudilene Alves Lopes"
+  ]
+}
