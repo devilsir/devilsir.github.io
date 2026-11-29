@@ -155,42 +155,6 @@ Entre as abordagens estão a visualização tridimensional de fenômenos cientí
 * GitHub Pages
 * GitHub
 
-## Estrutura dos projetos do catálogo geral
-
-Os diretórios abaixo correspondem às aplicações listadas no catálogo geral, agrupadas pelos caminhos de primeiro nível. Os módulos de animações e simulações são organizados internamente em `animacoes/`.
-
-```text
-.
-├── animacoes/
-├── CHAT_CHAOS/
-├── CHEMCORE-Ruptura-Elemental/
-├── Chemscape/
-├── choratimbo/
-├── Células/
-├── Echobound the lost language/
-├── effects/
-├── English-Quest-The-Lost-Signal/
-├── Festa Genética/
-├── Gabarito scanner/
-├── GPT World/
-├── Leitor-Livros/
-├── LEXICON-AEGIS/
-├── Noctis Eclipse/
-├── orbital-defense/
-├── Pequeno Museu da Lilith/
-├── Pocket-Companions/
-├── QuimiCraft/
-├── rodaaroda/
-├── RoletaQuimica/
-├── Sobre/
-├── VOICES/
-├── Wonder World/
-├── index.html
-├── index.css
-├── sitemap.xml
-├── LICENSE
-└── README.md
-```
 
 ## Compatibilidade
 
