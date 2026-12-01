@@ -1120,3 +1120,8 @@ body.isMobileLandscape .viewport{
 .editorMediaHelp{font-size:13px;color:#d8bca8;margin:0 0 8px 30%;padding-left:10px;line-height:1.3}
 .editorMediaBlock .fieldRow{margin:7px 0}
 @media (max-width:900px){.editorMediaHelp{margin-left:0;padding-left:0}}
+
+/* DS_ROULETTE_SEQUENCE_V1: hide and disable controls until the video ends. */
+#introContent[inert]{visibility:hidden!important;pointer-events:none!important}
+body.rouletteCinematic #stage{pointer-events:none!important}
+body.rouletteCinematic .mobileRotateOverlay{display:none!important}

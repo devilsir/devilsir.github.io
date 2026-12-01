@@ -346,7 +346,72 @@ function fitSelectOptions(selectEl){if(!selectEl)return;const id=selectEl.id||''
 function makeSelect(parent,id,values,text,x,y,w,h,bg='botao generico telainicial.png',hover='botao generico telainicial_hover.png',onchange){const div=document.createElement('div');div.className='kselect';div.id=id;div.style.left=x+'px';div.style.bottom=y+'px';div.style.width=w+'px';div.style.height=h+'px';div.dataset.value=text;div.tabIndex=0;div.setAttribute('role','combobox');div.setAttribute('aria-haspopup','listbox');div.setAttribute('aria-expanded','false');div.innerHTML=`<div class="selHead" style="background-image:url('${A[bg]||''}')">${esc(text)}</div><div class="selOpts" role="listbox">${values.map(v=>`<div class="selOpt" role="option" style="background-image:url('${A[bg]||''}')" data-v="${esc(v)}">${esc(v)}</div>`).join('')}</div>`;const head=$('.selHead',div),opts=$('.selOpts',div);const close=()=>{div.classList.remove('open','openUp');div.setAttribute('aria-expanded','false')};const positionOpts=()=>{const stageRect=($('#stage')?.getBoundingClientRect?.())||{top:0,bottom:window.innerHeight};const rect=div.getBoundingClientRect();const desired=Math.min(Math.max(values.length*48,48),260);const margin=8;const spaceBelow=Math.max(0,stageRect.bottom-rect.bottom-margin);const spaceAbove=Math.max(0,rect.top-stageRect.top-margin);const forceUp=div.dataset.forceUp==='true';const openUp=forceUp?(spaceAbove>=96||spaceAbove>=spaceBelow):(spaceBelow<Math.min(160,desired)&&spaceAbove>spaceBelow);div.classList.toggle('openUp',openUp);const preferredSpace=openUp?spaceAbove:spaceBelow;const fallbackSpace=openUp?spaceBelow:spaceAbove;const available=Math.max(96,Math.min(desired,(preferredSpace||fallbackSpace)||desired));opts.style.maxHeight=available+'px'};const open=()=>{positionOpts();$$('.kselect.open').forEach(o=>{if(o!==div){o.classList.remove('open','openUp');o.setAttribute('aria-expanded','false')}});div.classList.add('open');div.setAttribute('aria-expanded','true');requestAnimationFrame(positionOpts)};const toggle=()=>div.classList.contains('open')?close():open();head.onmouseenter=()=>head.style.backgroundImage=`url('${A[hover]||A[bg]||''}')`;head.onmouseleave=()=>head.style.backgroundImage=`url('${A[bg]||''}')`;head.onclick=e=>{e.stopPropagation();toggle()};div.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}else if(e.key==='Escape'){close()}};$$('.selOpt',div).forEach(o=>o.onclick=e=>{e.stopPropagation();div.dataset.value=o.dataset.v;head.textContent=o.dataset.v;fitSelectText(div);close();onchange&&onchange(o.dataset.v,div)});window.addEventListener('resize',()=>{fitSelectText(div);fitSelectOptions(div);if(div.classList.contains('open'))positionOpts()});parent.appendChild(div);fitSelectText(div);fitSelectOptions(div);return div}document.addEventListener('click',()=>$$('.kselect.open').forEach(o=>{o.classList.remove('open','openUp');o.setAttribute('aria-expanded','false')}));
 function getSel(id){return $('#'+id)?.dataset.value||''}function setSel(id,v){const el=$('#'+id);if(!el)return;el.dataset.value=v;$('.selHead',el).textContent=v;fitSelectText(el)}function modeDB(m){return DB[m]||DB['Coffee Lovers']}function subjectOf(q,mode=''){return inferSubject(q,mode)}function subjectOptions(mode){let d=modeDB(mode),saved=Array.isArray(d.materias)?d.materias:[],found=[...new Set((d.perguntas||[]).map(q=>subjectOf(q,mode)).filter(Boolean))];return[...new Set([...SUBJECTS,...saved,...found].map(v=>String(v).trim()).filter(Boolean))]}function defaultSubjectForMode(mode){let found=[...new Set((modeDB(mode).perguntas||[]).map(q=>subjectOf(q,mode)).filter(Boolean))];return found.length===1?found[0]:(['6º ano','7º ano','8º ano','9º ano'].includes(mode)?'Inglês':'Química')}function diffs(m){return (modeDB(m).dificuldades||['Fácil','Médio','Difícil']).map(d=>String(d))}function parseTime(t){let [m,s]=t.split(':').map(Number);return m*60+s}function diffNorm(d){let s=String(d||'').toLowerCase();if(s==='1'||s==='fácil'||s==='facil')return'fácil';if(s==='2'||s==='médio'||s==='medio')return'médio';if(s==='3'||s==='difícil'||s==='dificil')return'difícil';return s}function pts(d){return {'fácil':15,'médio':20,'difícil':30}[diffNorm(d)]||15}function effectivePts(d,usedHint=false){return usedHint?Math.max(1,Math.round(pts(d)*0.85)):pts(d)}function rgba(c,a=1){if(!Array.isArray(c))return`rgba(80,80,80,${a})`;return`rgba(${Math.round(c[0]*255)},${Math.round(c[1]*255)},${Math.round(c[2]*255)},${c[3]??a})`}function hex(c){if(!Array.isArray(c))return'#ffffff';return '#'+c.slice(0,3).map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('')}function fromHex(h){h=h.replace('#','');return[parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255,1]}
 function renderIntro(){const cont=$('#introContent');cont.innerHTML='';let p=POS.intro||{};imgBtn(cont,'btn_config','configurar.png',p.btn_config?.[0]??1133,p.btn_config?.[1]??577,90,90,()=>show('home'),'configurar_hover.png');imgBtn(cont,'btn_instrucoes','instruções.png',p.btn_instrucoes?.[0]??273,p.btn_instrucoes?.[1]??29,256,80,showInstructions,'instruções_hover.png');imgBtn(cont,'btn_comecar','começar.png',p.btn_comecar?.[0]??553,p.btn_comecar?.[1]??129,220,60,openModePopup,'começar_hover.png');imgBtn(cont,'btn_creditos','créditos.png',p.btn_creditos?.[0]??870,p.btn_creditos?.[1]??41,179.2,56,()=>show('credits'),'créditos_hover.png')}
-function bootIntro(){renderIntro();$('#introBg').src=A['introdução cartoon.jpg']||'';let v=$('#introVideo');v.src=A['introdução.mp4']||'';v.muted=true;v.onended=()=>{$('#introContent').style.opacity=1;v.style.opacity=0};setTimeout(()=>{if($('#introContent').style.opacity==='0'){$('#introContent').style.opacity=1;v.style.opacity=0}},1600);v.play?.().catch(()=>{$('#introContent').style.opacity=1;v.style.opacity=0})}
+// DS_ROULETTE_SEQUENCE_V1: wait for the actual end of each cinematic.
+function playRouletteCinematic(video,source,onDone){
+  const stage=$('#stage');
+  const oldInert=stage?.inert||false;
+  if(stage)stage.inert=true;
+  document.body.classList.add('rouletteCinematic');
+  let done=false,watchdog=0,lastTime=-1,lastProgress=Date.now();
+  const finish=(reason)=>{
+    if(done)return;
+    done=true;
+    clearInterval(watchdog);
+    video?.removeEventListener('ended',onEnded);
+    video?.removeEventListener('error',onError);
+    video?.removeEventListener('timeupdate',onProgress);
+    if(video)try{video.pause()}catch(_){}
+    if(reason!=='ended')console.warn('Video da roleta indisponivel:',reason);
+    if(stage)stage.inert=oldInert;
+    document.body.classList.remove('rouletteCinematic');
+    onDone();
+  };
+  const onEnded=()=>finish('ended');
+  const onError=()=>finish('erro de reproducao');
+  const onProgress=()=>{
+    if(!video)return;
+    if(video.currentTime!==lastTime){lastTime=video.currentTime;lastProgress=Date.now()}
+  };
+  if(!video||!source){finish('arquivo de video ausente');return}
+  video.addEventListener('ended',onEnded);
+  video.addEventListener('error',onError);
+  video.addEventListener('timeupdate',onProgress);
+  video.muted=true;
+  video.loop=false;
+  video.playsInline=true;
+  video.preload='auto';
+  video.style.opacity='1';
+  video.src=source;
+  watchdog=setInterval(()=>{
+    if(document.hidden){lastProgress=Date.now();return}
+    if(video.ended){onEnded();return}
+    onProgress();
+    if(Date.now()-lastProgress>45000)finish('sem progresso de reproducao por 45 segundos');
+  },1000);
+  try{
+    const playing=video.play();
+    if(playing&&typeof playing.catch==='function')playing.catch(()=>finish('reproducao recusada'));
+  }catch(error){finish('falha ao iniciar video')}
+}
+function bootIntro(){
+  const content=$('#introContent');
+  content.inert=true;
+  content.setAttribute('aria-hidden','true');
+  content.style.opacity='0';
+  content.style.visibility='hidden';
+  content.style.pointerEvents='none';
+  renderIntro();
+  $('#introBg').src=A['introdu\u00e7\u00e3o cartoon.jpg']||'';
+  const video=$('#introVideo');
+  playRouletteCinematic(video,A['introdu\u00e7\u00e3o.mp4']||'',()=>{
+    if(video)video.style.opacity='0';
+    content.style.visibility='visible';
+    content.style.pointerEvents='';
+    content.style.opacity='1';
+    content.inert=false;
+    content.removeAttribute('aria-hidden');
+  });
+}
 function showInstructions(){popup(`<img src="${A['cardinstruções.png']||''}" style="width:100%;height:100%;object-fit:contain">`,500,700,'fundotransparente.png',true)}
 function openModePopup(){
   let m=popup(`<div style="position:absolute;right:56px;top:46px;width:670px;height:360px"><div id="modeBox" style="position:relative;width:670px;height:360px"></div></div>`,1229,458,'iniciarintrodução.png'),box=$('#modeBox',m);
@@ -465,13 +530,10 @@ function setupGame(mode,teams,timeLimit,areas,difs,subjects,preQs){
   if(firstGame){
     firstGame=false;
     show('transition');
-    let v=$('#transitionVideo');
-    v.src=A['transição roleta.mp4']||'';
-    v.muted=true;
-    v.currentTime=0;
-    v.onended=()=>{show('game');};
-    v.play?.().catch(()=>{show('game');});
-    setTimeout(()=>{if(current==='transition'){show('game');}},2500)
+    const video=$('#transitionVideo');
+    playRouletteCinematic(video,A['transi\u00e7\u00e3o roleta.mp4']||'',()=>{
+      if(current==='transition')show('game');
+    });
   }else{
     show('game');
   }
@@ -2288,6 +2350,14 @@ function initLayoutEditorV3(){
     rd.readAsText(f,'utf-8');e.target.value='';
   };
 
+  // DS_ROULETTE_INTRO_LAYOUT_V1: apply saved layout before the cinematic reveals the controls.
+  const oldRenderIntro=renderIntro;
+  renderIntro=function(){
+    const result=oldRenderIntro.apply(this,arguments);
+    const intro=$('#introContent');
+    if(intro) $$(editableSel,intro).forEach(el=>{if(key(el))applyOne(el)});
+    return result;
+  };
   const oldShow=show;
   show=function(id){oldShow(id);schedule()};
   const oldPopup=popup;
@@ -2435,6 +2505,23 @@ if(fullscreenMobileBtn){
   };
 }
 document.addEventListener('pointerdown',()=>{}, {once:true});
+function rouletteStartupFailure(error){
+  console.warn('Nao foi possivel concluir o carregamento inicial:',error);
+  const status=$('#startupStatus'),continueButton=$('#startupContinue'),retryButton=$('#startupRetry');
+  if(status)status.textContent='Falha no carregamento inicial. Tente novamente ou continue com os recursos dispon\u00edveis.';
+  if(continueButton){
+    continueButton.hidden=false;
+    continueButton.disabled=false;
+    continueButton.textContent='Continuar com recursos dispon\u00edveis';
+    continueButton.onclick=()=>{
+      document.body.classList.remove('startupLoading');
+      $('#startupLoader')?.remove();
+      setAssets();
+      bootIntro();
+    };
+  }
+  if(retryButton){retryButton.hidden=false;retryButton.disabled=false;retryButton.onclick=()=>location.reload()}
+}
 const startup=window.ROULETTE_PRELOADER;
 if(startup?.start){
   startup.start({
@@ -2447,16 +2534,8 @@ if(startup?.start){
       {key:'copo quebrando.mp3',audio:errSound}
     ],
     onReady:()=>{setAssets();bootIntro()}
-  }).catch(error=>{
-    console.warn('Não foi possível concluir o carregamento inicial:',error);
-    document.body.classList.remove('startupLoading');
-    $('#startupLoader')?.remove();
-    setAssets();
-    bootIntro();
-  });
+  }).catch(rouletteStartupFailure);
 }else{
-  document.body.classList.remove('startupLoading');
-  $('#startupLoader')?.remove();
-  bootIntro();
+  rouletteStartupFailure(new Error('Preloader indisponivel'));
 }
 })();

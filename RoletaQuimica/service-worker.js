@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'roleta-quimica-cafe-';
-const CACHE_NAME = CACHE_PREFIX + 'v31-startup-preload';
+const CACHE_NAME = CACHE_PREFIX + 'v32-modal-cinematic';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
