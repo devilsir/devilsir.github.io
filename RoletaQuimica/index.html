@@ -28,10 +28,12 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=14">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=14">
 <link rel="stylesheet" href="./index.css?v=20261201-roleta-sequence1">
-<link rel="stylesheet" href="./startup-loader.css?v=1">
+<link rel="stylesheet" href="./startup-loader.css?v=2">
 
 <link rel="stylesheet" href="./editmode-v3-style.css?v=25" id="editmode-v3-style">
 <link rel="stylesheet" href="./credits-cinematic.css?v=5">
+<link rel="stylesheet" href="./cinematic-ui.css?v=2">
+<link rel="stylesheet" href="./history-ui.css?v=3">
 
 
   <link rel="stylesheet" href="../project-info-modal.css?v=2">
@@ -50,27 +52,29 @@
   <section id="list" class="screen"><img class="bg" data-a="listarperguntas.jpg"><div id="listControls" class="modalArea"></div><div id="questionList" class="scroll kvScroll" style="position:absolute;left:0;bottom:176px;width:1366px;height:176px;padding:0 8px"></div></section>
   <section id="predef" class="screen"><img class="bg" data-a="fundo generico2.jpg"><div id="predefControls" class="modalArea"></div><div id="predefQuestions" class="scroll kvScroll" style="position:absolute;left:34px;top:247px;width:1298px;height:353px;padding:10px"></div></section>
   <section id="history" class="screen">
-    <div class="historyRoot">
-      <header class="historyHeader">
-        <button id="histBack" class="historyBackBtn" type="button" aria-label="Voltar">← Voltar</button>
-        <div class="historyHeading">
-          <div class="historyEyebrow">RESULTADOS SALVOS</div>
+    <div class="hxRoot">
+      <header class="hxHeader">
+        <button id="histBack" class="hxBack" type="button" aria-label="Voltar ao menu"><svg class="hxI" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>Voltar</button>
+        <div class="hxTitle">
+          <span class="hxEyebrow">Resultados salvos</span>
           <h1>Histórico de partidas</h1>
-          <p>Revise resultados, renomeie sessões e exporte seus registros.</p>
         </div>
-        <div class="historyHeaderActions">
-          <button id="histExportAll" class="historyPrimaryBtn" type="button">Exportar tudo .xlsx</button>
-          <button id="histDeleteAll" class="historyDangerBtn" type="button">Limpar histórico</button>
+        <div class="hxHeaderActions">
+          <button id="histDeleteAll" class="hxBtn ghostDanger" type="button"><svg class="hxI" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>Limpar histórico</button>
+          <button id="histExportAll" class="hxBtn primary" type="button"><svg class="hxI" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Exportar tudo (.xlsx)</button>
         </div>
       </header>
-      <div id="histStats" class="historyStats"></div>
-      <div class="historyToolbar">
-        <label class="historySearchWrap"><span>Buscar</span><input id="histSearch" type="search" placeholder="Nome, modo, data, matéria…" autocomplete="off"></label>
-        <label class="historySortWrap"><span>Ordenar</span><select id="histSort"><option value="newest">Mais recentes</option><option value="oldest">Mais antigos</option><option value="name">Nome A–Z</option><option value="mode">Modo</option></select></label>
-      </div>
-      <div class="historyWorkspace">
-        <div id="histList" class="historyList scroll"></div>
-        <aside id="histAnalytics" class="historyAnalytics" aria-live="polite"></aside>
+      <div id="histStats" class="hxStats"></div>
+      <div class="hxWorkspace">
+        <aside class="hxSidebar" aria-label="Partidas salvas">
+          <div class="hxToolbar">
+            <label class="hxSearch"><svg class="hxI" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="histSearch" type="search" placeholder="Buscar nome, modo, data, área…" autocomplete="off" aria-label="Buscar partidas"></label>
+            <select id="histSort" class="hxSelect" aria-label="Ordenar partidas"><option value="newest">Mais recentes</option><option value="oldest">Mais antigas</option><option value="name">Nome A–Z</option><option value="mode">Modo</option></select>
+          </div>
+          <div class="hxListHead"><div id="histFilters" class="hxChips" role="group" aria-label="Filtrar por modo de jogo"></div><span id="histCount" class="hxCount"></span></div>
+          <div id="histList" class="hxList scroll" role="listbox" aria-label="Partidas salvas — use ↑ e ↓ para navegar e Enter para ver as rodadas"></div>
+        </aside>
+        <section id="histAnalytics" class="hxPanel" aria-live="polite"></section>
       </div>
     </div>
   </section>
@@ -90,18 +94,44 @@
   <div id="mobileScrollSpacer" class="mobileScrollSpacer"></div>
   <div id="toast" class="toast"></div>
   <div id="startupLoader" class="startupLoader" role="status" aria-live="polite" aria-label="Preparando a Roleta Química">
+    <div class="slAura" aria-hidden="true"></div>
+    <div class="slBeam" aria-hidden="true"></div>
+    <div class="slMotes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="startupPanel">
-      <div class="startupEmblem" aria-hidden="true">☕</div>
-      <p class="startupEyebrow">CIÊNCIA EM CADA GIRO</p>
-      <h1>Roleta Química do Café</h1>
-      <p class="startupSubheading">Preparando uma experiência cheia de descobertas</p>
-      <p id="startupStatus" class="startupStatus">Preparando as perguntas e os recursos do jogo...</p>
-      <div id="startupProgress" class="startupProgress" role="progressbar" aria-label="Progresso do carregamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <div id="startupProgressFill" class="startupProgressFill"></div>
+      <div class="slEmblem" aria-hidden="true">
+        <svg class="slOrbit" viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="78" class="slOrbitPath"/>
+          <g class="slAtom"><circle cx="100" cy="22" r="4"/></g>
+          <g class="slAtom b"><circle cx="100" cy="22" r="3"/></g>
+          <g class="slAtom c"><circle cx="100" cy="22" r="2.4"/></g>
+        </svg>
+        <svg class="slRing" viewBox="0 0 200 200">
+          <defs><linearGradient id="slArcGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3d2"/><stop offset=".5" stop-color="#f2c06b"/><stop offset="1" stop-color="#b8661f"/></linearGradient></defs>
+          <circle cx="100" cy="100" r="92" class="slTrack" pathLength="100"/>
+          <circle cx="100" cy="100" r="92" class="slArc" pathLength="100"/>
+        </svg>
+        <svg class="slCup" viewBox="0 0 64 64">
+          <path class="slSteam s1" d="M23 23c-3-3.5 3-5.5 0-9s3-5.5 0-9"/>
+          <path class="slSteam s2" d="M30 23c-3-3.5 3-5.5 0-9s3-5.5 0-9"/>
+          <path class="slSteam s3" d="M37 23c-3-3.5 3-5.5 0-9s3-5.5 0-9"/>
+          <path class="slCupBody" d="M15 29h30v8a15 15 0 0 1-15 15a15 15 0 0 1-15-15z"/>
+          <ellipse class="slCoffee" cx="30" cy="29.5" rx="15" ry="2.4"/>
+          <path class="slCupLine" d="M45 32h3a5 5 0 0 1 0 10h-4.4"/>
+          <path class="slCupLine" d="M7 56.5h46"/>
+        </svg>
       </div>
-      <div class="startupProgressMeta">
-        <span id="startupDetails">Iniciando...</span>
-        <strong id="startupPercent">0%</strong>
+      <p class="startupEyebrow">Ciência em cada giro</p>
+      <h1>Roleta Química <span>do Café</span></h1>
+      <p class="startupSubheading">Preparando uma experiência cheia de descobertas</p>
+      <div class="slProgressBlock">
+        <div class="startupProgressMeta">
+          <span id="startupStatus" class="startupStatus">Preparando as perguntas e os recursos do jogo...</span>
+          <strong id="startupPercent">0%</strong>
+        </div>
+        <div id="startupProgress" class="startupProgress" role="progressbar" aria-label="Progresso do carregamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="startupProgressFill" class="startupProgressFill"></div>
+        </div>
+        <span id="startupDetails" class="startupDetails">Iniciando...</span>
       </div>
       <div class="startupActions">
         <button id="startupRetry" type="button" hidden disabled>Tentar novamente</button>
@@ -114,8 +144,9 @@
 <script src="./english-presets.js?v=34"></script>
 <script src="./cafe-com-ciencia.js?v=2"></script>
 <script src="./xlsx-lite.js?v=1"></script>
-<script src="./preloader.js?v=20261201-roleta-retry2"></script>
-<script src="./index.js?v=20261201-credits-cine5"></script>
+<script src="./preloader.js?v=20261201-loader2"></script>
+<script src="./index.js?v=20261201-history4"></script>
+<script src="./cinematic-ui.js?v=2"></script>
 <script src="./pwa.js?v=3"></script>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
 <!-- DS-PROJECT-INFO-MODAL:v2 -->

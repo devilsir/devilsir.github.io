@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'roleta-quimica-cafe-';
-const CACHE_NAME = CACHE_PREFIX + 'v37-credits-spotlight';
+const CACHE_NAME = CACHE_PREFIX + 'v40-history-loader';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -9,6 +9,9 @@ const APP_SHELL = [
   './startup-loader.css',
   './editmode-v3-style.css',
   './credits-cinematic.css',
+  './cinematic-ui.css',
+  './cinematic-ui.js',
+  './history-ui.css',
   './payload.js',
   './english-banks.js',
   './english-presets.js',

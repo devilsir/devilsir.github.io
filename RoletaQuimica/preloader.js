@@ -224,6 +224,7 @@
       // Never round up to 100% while even one resource is missing.
       const value=count===total?100:Math.floor(count*100/total);
       if(fill)fill.style.width=value+'%';
+      if(loader)loader.style.setProperty('--p',String(value));
       if(percent)percent.textContent=value+'%';
       if(detail)detail.textContent=count+' / '+total+' arquivos carregados';
       if(progress)progress.setAttribute('aria-valuenow',String(value));

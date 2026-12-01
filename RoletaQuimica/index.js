@@ -1051,7 +1051,10 @@ function stopWheelAnimation(){
   if(c)c.classList.remove('wheelSpinning');
   setWheelFallbackVisible(true);
 }
+// Avisa a camada visual (cinematic-ui.js) sem acoplar a lógica do jogo a ela.
+function uiFx(kind){try{window.dispatchEvent(new CustomEvent('roleta:fx',{detail:kind}))}catch(e){}}
 function finishSpin(targetAngle){
+  uiFx('spinEnd');
   const c=$('#wheelCanvas');
   wheel.angle=normDeg(targetAngle);
   wheel.speed=0;
@@ -1079,6 +1082,7 @@ function spin(){
   $('#instruction').style.display='none';
   stopWheelAnimation();
   wheel.anim=true;
+  uiFx('spin');
 
   const c=$('#wheelCanvas');
   const startAngle=normDeg(wheel.angle);
@@ -1144,11 +1148,11 @@ function addPoints(n){
   if(n>0){
     game.scores[game.current_team]+=n;
     msg('Pontos',`+${n} Pontos! ${group} pode repetir o giro.`);
-    okSound.play().catch(()=>{});
+    okSound.play().catch(()=>{});uiFx('ok');
   }else{
     game.scores[game.current_team]=Math.max(0,game.scores[game.current_team]+n);
     msg('Pontos',`${n} Pontos! ${group} pode repetir o giro.`);
-    errSound.play().catch(()=>{});
+    errSound.play().catch(()=>{});uiFx('err');
   }
   renderScore();
 }
@@ -1254,14 +1258,14 @@ function questionPopup(area,q){
     game.rounds.push(rec);
     markQuestionUsed(q);
     if(correct){
-      okSound.play().catch(()=>{});
+      okSound.play().catch(()=>{});uiFx('ok');
       game.scores[game.current_team]+=awardedPoints;
       renderScore();
       closePopup();
       rebuildWheelAfterQuestion(area);
       msg('Pontos',hintUsed?`+${awardedPoints} pontos adicionados! (com dica = 85%)`:`+${awardedPoints} pontos adicionados!`,nextTeam)
     }else{
-      errSound.play().catch(()=>{});
+      errSound.play().catch(()=>{});uiFx('err');
       closePopup();
       rebuildWheelAfterQuestion(area);
       const feedback=type==='discursiva'&&q.resposta_esperada
@@ -1334,14 +1338,14 @@ function questionPopup(area,q){
     game.rounds.push(rec);
     markQuestionUsed(q);
     if(correct){
-      okSound.play().catch(()=>{});
+      okSound.play().catch(()=>{});uiFx('ok');
       game.scores[game.current_team]+=awardedPoints;
       renderScore();
       closePopup();
       rebuildWheelAfterQuestion(area);
       showRoundFeedback(hintUsed?`+${awardedPoints} pontos adicionados! (com dica = 85%)`:`+${awardedPoints} pontos adicionados!`,q,nextTeam)
     }else{
-      errSound.play().catch(()=>{});
+      errSound.play().catch(()=>{});uiFx('err');
       closePopup();
       rebuildWheelAfterQuestion(area);
       showRoundFeedback('Que pena, você errou!',q,nextTeam)
@@ -1593,7 +1597,7 @@ function renderListRows(){let m=getSel('listMode')||'Coffee Lovers';let p=POS.li
 function renderPredef(){let c=$('#predefControls');c.innerHTML='';makeSelect(c,'preSel',['Predefinições',...Object.keys(PRE)],'Predefinições',341.5-125,705*.8-60,250,60);makeSelect(c,'preMode',['Todas',...MODES],'Todas',683-100,705*.8-60,200,60,'botao generico telainicial.png','botao generico telainicial.png',renderPredefQuestions);makeSelect(c,'preArea',['Todas'],'Todas',956.2-100,705*.8-60,200,60,'botao generico telainicial.png','botao generico telainicial.png',renderPredefQuestions);makeSelect(c,'preDiff',['Todas','Fácil','Médio','Difícil'],'Todas',1229.4-100,705*.8-60,200,60,'botao generico telainicial.png','botao generico telainicial.png',renderPredefQuestions);let save=document.createElement('button');save.id='predefSaveBtn';save.className='stdBtn predefSaveBtn';save.style.cssText=`position:absolute;left:${683-125}px;bottom:${705*.02}px;width:250px;height:60px;background-image:url('${A['botao generico telainicial.png']}')`;save.textContent='Salvar Predefinição';save.onclick=e=>{savePredef();e.currentTarget.blur&&e.currentTarget.blur()};save.onmouseup=()=>save.blur&&save.blur();save.onmouseleave=()=>save.blur&&save.blur();c.appendChild(save);imgBtn(c,'preBack','setavoltar.png',10,10,60,60,()=>show('home'),'setavoltar_hover.png');renderPredefQuestions()}
 function renderPredefQuestions(){let m=getSel('preMode')||'Todas';let modes=m==='Todas'?MODES:[m];let areas=m==='Todas'?[...new Set(MODES.flatMap(mm=>Object.keys(modeDB(mm).areas||{})))]:Object.keys(modeDB(m).areas||{});let areaEl=$('#preArea');if(areaEl){let old=getSel('preArea');areaEl.remove();makeSelect($('#predefControls'),'preArea',['Todas',...areas],areas.includes(old)?old:'Todas',956.2-100,705*.8-60,200,60,'botao generico telainicial.png','botao generico telainicial.png',renderPredefQuestions)}let area=getSel('preArea')||'Todas',diff=getSel('preDiff')||'Todas';let qs=[];modes.forEach(mm=>(modeDB(mm).perguntas||[]).forEach((q,i)=>{if((area==='Todas'||q.area===area)&&(diff==='Todas'||q.dificuldade===diff))qs.push({...q,_mode:mm,_i:i})}));let specialAreas=[...new Set(modes.flatMap(mm=>Object.keys(modeDB(mm).areas||{}).filter(a=>SPECIAL.has(a))))].filter(a=>area==='Todas'||a===area);let specialHtml=specialAreas.length?`<div class="predefSpecialBlock"><div class="predefSpecialTitle">Áreas especiais da roleta</div>${specialAreas.map(a=>`<label class="predefItem predefSpecialItem"><input type="checkbox" checked data-special-area="${esc(a)}"><span>${esc(a)}</span></label>`).join('')}</div>`:'';let questionHtml=qs.length?qs.map((q,idx)=>`<label class="predefItem"><input type="checkbox" checked data-idx="${idx}"><span>${esc(q.pergunta)}</span></label>`).join(''):`<div class="predefEmpty">${SPECIAL.has(area)?'Esta é uma área especial de pontuação e não possui pergunta própria.':'Nenhuma pergunta encontrada para este filtro.'}</div>`;$('#predefQuestions').innerHTML=specialHtml+questionHtml;$('#predefQuestions')._qs=qs}
 function savePredef(){let name=prompt('Nome da predefinição:');if(!name)return;let qs=$('#predefQuestions')._qs||[],sel=$$('#predefQuestions input[data-idx]:checked').map(i=>qs[+i.dataset.idx]).filter(Boolean),specials=$$('#predefQuestions input[data-special-area]:checked').map(i=>i.dataset.specialArea).filter(Boolean),normalAreas=sel.map(q=>q.area).filter(Boolean),areasSelected=[...new Set([...normalAreas,...specials])];PRE[name]={modo:getSel('preMode')==='Todas'?'Coffee Lovers':getSel('preMode'),perguntas:sel,areas_selected:areasSelected};save(PRE_KEY,PRE);msg('Sucesso','Predefinição salva com as áreas selecionadas.',()=>show('home'))}
-const historyView={query:'',sort:'newest',selectedIndex:null,analyticsTab:'summary'};
+const historyView={query:'',sort:'newest',mode:'',selectedIndex:null,analyticsTab:'summary'};
 function historyName(s,index=0){
   const custom=String(s?.history_name||s?.name||'').trim();
   if(custom)return custom;
@@ -1698,30 +1702,43 @@ function historyInsights(s,index,hist){
 }
 function renderHistoryAnalytics(index=historyView.selectedIndex){
   const panel=$('#histAnalytics');if(!panel)return;
-  const hist=load(HIST_KEY,[]);if(!hist.length){panel.innerHTML='<div class="historyAnalyticsEmpty"><strong>Análises do jogo</strong><span>Selecione uma partida quando houver histórico salvo.</span></div>';return}
+  const hist=load(HIST_KEY,[]);
+  if(!hist.length){panel.innerHTML=`<div class="hxEmpty big">${hxIcon('spark')}<strong>Suas análises aparecem aqui</strong><span>Jogue uma partida até o fim para ver placar, desempenho por área, comparação entre jogos e destaques automáticos.</span></div>`;return}
   let i=Number(index);if(!Number.isInteger(i)||i<0||i>=hist.length)i=hist.length-1;historyView.selectedIndex=i;
-  const s=hist[i],m=historyGameMetrics(s),teams=m.teams,ins=historyInsights(s,i,hist),others=hist.filter((_,idx)=>idx!==i);
-  const avg=ins.othersAverage;
-  const scoreRows=teams.map(t=>({label:t.name,value:t.score,display:`${t.score} pts`}));
-  const accuracyRows=teams.map(t=>({label:t.name,value:t.accuracy,display:`${t.accuracy}%`}));
-  const timeRows=teams.map(t=>({label:t.name,value:t.avgTime??0,display:t.avgTime===null?'—':historyFmtMetric(t.avgTime,'s',1)}));
-  const hintRows=teams.map(t=>({label:t.name,value:t.hintRate,display:`${t.hintRate}%`}));
-  const tabs=[
-    ['summary','Resumo'],
-    ['teams','Equipes'],
-    ['history','Histórico'],
-    ['insights','Insights']
-  ];
+  const s=hist[i],m=historyGameMetrics(s),teams=m.teams,ins=historyInsights(s,i,hist),others=hist.filter((_,idx)=>idx!==i),avg=ins.othersAverage,lead=hxLeaders(s),areas=historyAreaMetrics(s);
+  const tabs=[['summary','Resumo'],['teams','Equipes'],['history','Comparação'],['insights','Destaques']];
   const active=tabs.some(([id])=>id===historyView.analyticsTab)?historyView.analyticsTab:'summary';
-  const summaryBlock=`<div class="historySectionStack">${teams.length?`<div class="historyChartsGrid compact">${historyBarChart('Placar por equipe',scoreRows,{digits:0})}${historyBarChart('Aproveitamento por equipe',accuracyRows,{max:100,suffix:'%'})}</div>`:'<div class="historyNoData">Sem dados por equipe nesta partida.</div>'}</div>`;
-  const teamsBlock=`<div class="historySectionStack">${teams.length?`<div class="historyChartsGrid">${historyBarChart('Placar por equipe',scoreRows,{digits:0})}${historyBarChart('Aproveitamento por equipe',accuracyRows,{max:100,suffix:'%'})}${historyBarChart('Tempo médio de resposta',timeRows,{digits:1,suffix:'s'})}${historyBarChart('Uso de dicas por equipe',hintRows,{max:100,suffix:'%'})}</div>`:'<div class="historyNoData">Sem dados por equipe nesta partida.</div>'}</div>`;
-  const historyBlock=`<div class="historySectionStack">${others.length?historyComparisonChart(m,avg):'<div class="historyCompareEmpty"><b>Comparação histórica</b><span>Salve pelo menos mais uma partida para comparar este jogo com os outros.</span></div>'}<section class="historyTrendCard"><div class="historySectionTitle"><b>Evolução do aproveitamento</b><span>Cada ponto representa uma partida salva; o ponto maior é o jogo selecionado.</span></div>${historyTrendSvg(hist,i)}</section></div>`;
-  const insightsBlock=`<div class="historySectionStack"><section class="historyInsights only"><div class="historySectionTitle"><b>Leitura dos resultados</b><span>Destaques automáticos para apoiar a revisão do jogo.</span></div><div class="historyInsightList solo">${ins.items.length?ins.items.map(x=>`<div class="historyInsightItem">${x}</div>`).join(''):'<div class="historyNoData">Ainda não há dados suficientes para gerar conclusões.</div>'}</div></section></div>`;
+  const ranked=[...teams].sort((a,b)=>b.score-a.score||b.accuracy-a.accuracy),maxScore=Math.max(1,...ranked.map(t=>t.score));
+  const board=ranked.length?`<section class="hxCard"><h3>${hxIcon('trophy')}Classificação</h3><ol class="hxBoard">${ranked.map((t,k)=>`<li class="${k===0&&!lead.tie?'first':''}"><span class="hxRank r${k+1}">${k+1}</span><div class="hxBoardMain"><div class="hxBoardTop"><b>${esc(t.name)}</b><span>${t.score} pts</span></div><div class="hxBar"><i style="width:${(t.score/maxScore*100).toFixed(1)}%"></i></div><small>${t.correct}/${t.rounds} acertos · ${t.accuracy}%${t.hints?` · ${t.hints} dica${t.hints>1?'s':''}`:''}</small></div></li>`).join('')}</ol></section>`:`<div class="hxNoData">Sem dados por equipe nesta partida.</div>`;
+  const areaCard=`<section class="hxCard"><h3>${hxIcon('target')}Desempenho por área</h3>${areas.length?`<ul class="hxAreas">${areas.map(a=>`<li class="tone-${hxTone(a.accuracy)}"><div class="hxAreaTop"><span title="${esc(a.area)}">${esc(a.area)}</span><b>${Math.round(a.accuracy)}%</b></div><div class="hxBar"><i style="width:${Math.max(2,a.accuracy).toFixed(1)}%"></i></div><small>${a.correct} de ${a.total} ${a.total===1?'pergunta':'perguntas'}</small></li>`).join('')}</ul>`:'<div class="hxNoData">Nenhuma pergunta respondida.</div>'}</section>`;
+  const tip=ins.items.length?`<div class="hxCallout">${hxIcon('spark')}<div>${ins.items.slice(0,2).map(x=>`<p>${x}</p>`).join('')}</div></div>`:'';
+  const summaryBlock=`${tip}<div class="hxGrid2">${board}${areaCard}</div>`;
+  const rowsOf=(key,fmt)=>teams.map(t=>({label:t.name,value:key==='avgTime'?(t.avgTime??0):t[key],display:fmt(t)}));
+  const teamsBlock=teams.length?`<div class="hxGrid2">${historyBarChart('Placar por equipe',rowsOf('score',t=>`${t.score} pts`))}${historyBarChart('Aproveitamento',rowsOf('accuracy',t=>`${t.accuracy}%`),{max:100})}${historyBarChart('Tempo médio de resposta',rowsOf('avgTime',t=>t.avgTime===null?'—':historyFmtMetric(t.avgTime,'s',1)))}${historyBarChart('Uso de dicas',rowsOf('hintRate',t=>`${t.hintRate}%`),{max:100})}</div>`:`<div class="hxNoData">Sem dados por equipe nesta partida.</div>`;
+  const historyBlock=`${others.length?historyComparisonChart(m,avg):`<div class="hxNoData">Salve pelo menos mais uma partida para comparar este jogo com os outros.</div>`}<section class="historyTrendCard"><div class="historySectionTitle"><b>Evolução do aproveitamento</b><span>Cada ponto é uma partida salva; o ponto maior é a selecionada.</span></div>${historyTrendSvg(hist,i)}</section>`;
+  const insightsBlock=ins.items.length?`<ul class="hxInsights">${ins.items.map(x=>`<li>${hxIcon('spark')}<span>${x}</span></li>`).join('')}</ul>`:'<div class="hxNoData">Ainda não há dados suficientes para gerar destaques.</div>';
   const blocks={summary:summaryBlock,teams:teamsBlock,history:historyBlock,insights:insightsBlock};
-  panel.innerHTML=`<div class="historyAnalyticsHead cleaner"><div><span class="historyAnalyticsEyebrow">PARTIDA SELECIONADA</span><h2>${esc(historyName(s,i))}</h2><p>${esc(s.started_at||'—')} · ${esc(s.game_mode||'Jogo')} · ${teams.length} equipes</p></div><div class="historyAnalyticsHeadActions"><button id="histAnalyticsDetails" class="historyDetailBtn">Detalhes</button><button id="histAnalyticsMore" class="historyDetailBtn ghost">Mais</button></div></div><div class="historyAnalyticsKpis cleaner"><div><b>${historyFmtMetric(m.accuracy,'%',0)}</b><span>Aproveitamento</span></div><div><b>${historyFmtMetric(m.pointsPerRound,'',1)}</b><span>Pts / rodada</span></div><div><b>${historyWinner(s)}</b><span>Vencedor</span></div></div><div class="historyAnalyticsTabs">${tabs.map(([id,label])=>`<button class="historyTabBtn ${id===active?'active':''}" data-history-tab="${id}">${label}</button>`).join('')}</div><div class="historyAnalyticsScroll compact">${blocks[active]||summaryBlock}</div>`;
+  const dur=formatHistoryDuration(s);
+  panel.innerHTML=`<header class="hxPanelHead">
+    <div class="hxPanelTitle"><span class="hxEyebrow">Partida selecionada</span><h2><span>${esc(historyName(s,i))}</span><button type="button" id="histAnalyticsRename" class="hxIconBtn" aria-label="Renomear partida" title="Renomear">${hxIcon('edit')}</button></h2>
+      <div class="hxMeta"><span class="hxTag">${esc(s.game_mode||'Jogo')}</span><span>${hxIcon('calendar')}${esc(hxLongDate(s))}</span>${dur&&dur!=='—'?`<span>${hxIcon('clock')}${esc(dur)}</span>`:''}<span>${hxIcon('users')}${teams.length} equipes</span></div></div>
+    <div class="hxPanelActions"><button type="button" id="histAnalyticsDetails" class="hxBtn primary">${hxIcon('list')}Ver rodadas</button><button type="button" id="histAnalyticsMore" class="hxBtn">${hxIcon('download')}Exportar</button><button type="button" id="histAnalyticsDelete" class="hxIconBtn danger" aria-label="Excluir partida" title="Excluir partida">${hxIcon('trash')}</button></div>
+  </header>
+  <div class="hxKpis">
+    <div class="hxKpi">${hxRing(m.accuracy,'lg')}<div><b>Aproveitamento</b><span>${m.correct} de ${m.rounds} acertos</span></div></div>
+    <div class="hxKpi"><div class="hxKpiNum">${historyFmtMetric(m.pointsPerRound,'',1)}</div><div><b>Pontos por rodada</b><span>${m.totalScore} pts no total</span></div></div>
+    <div class="hxKpi"><div class="hxKpiNum">${historyFmtMetric(m.avgTime,'s',0)}</div><div><b>Tempo médio</b><span>por resposta</span></div></div>
+    <div class="hxKpi winner">${hxIcon('trophy')}<div><b>${lead.tie?'Empate':'Vencedor'}</b><span class="hxWinnerName">${esc(lead.names)}${lead.pts===null?'':` · ${lead.pts} pts`}</span></div></div>
+  </div>
+  <div class="hxTabs" role="tablist" aria-label="Análises da partida">${tabs.map(([id,label])=>`<button type="button" role="tab" class="hxTab ${active===id?'on':''}" aria-selected="${active===id}" data-history-tab="${id}">${esc(label)}</button>`).join('')}</div>
+  <div class="hxTabBody scroll" role="tabpanel">${blocks[active]}</div>`;
   const detail=$('#histAnalyticsDetails');if(detail)detail.onclick=()=>openHist(s,i);
   const more=$('#histAnalyticsMore');if(more)more.onclick=()=>openHistoryActions(i);
+  const ren=$('#histAnalyticsRename');if(ren)ren.onclick=()=>renameHistory(i);
+  const delB=$('#histAnalyticsDelete');if(delB)delB.onclick=()=>deleteHistory(i);
   $$('[data-history-tab]',panel).forEach(btn=>btn.onclick=()=>{historyView.analyticsTab=btn.dataset.historyTab;renderHistoryAnalytics(i)});
+  const tl=$('.hxTabs',panel);
+  if(tl)tl.onkeydown=e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const ids=tabs.map(t=>t[0]),k=ids.indexOf(active),n=ids[(k+(e.key==='ArrowRight'?1:-1)+ids.length)%ids.length];historyView.analyticsTab=n;renderHistoryAnalytics(i);$(`[data-history-tab="${n}"]`,panel)?.focus()};
 }
 function historyAnswerDisplay(r,value){
   if(value===null||value===undefined||value==='')return '—';
@@ -1834,6 +1851,7 @@ function exportHistoryCsv(s,index=0){
   const csv=[header,...rows].map(row=>row.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(';')).join('\n');
   download(`${historyFileName(historyName(s,index))}.csv`,'\ufeff'+csv,'text/csv;charset=utf-8');
 }
+function exportHistoryTxt(s,index=0){download(`${historyFileName(historyName(s,index))}.txt`,historyTextLines(s,index).join(String.fromCharCode(10)),'text/plain;charset=utf-8')}
 function renameHistory(index){
   const hist=load(HIST_KEY,[]),s=hist[index];if(!s)return;
   const current=historyName(s,index);
@@ -1865,20 +1883,60 @@ function openHistoryActions(index){
   $('#histActTxt').onclick=()=>{closePopup();exportHistoryTxt(s,index)};
   $('#histActDelete').onclick=()=>{closePopup();deleteHistory(index)};
 }
+/* ===== HISTÓRICO v3 — lista compacta + painel de análise (estilos em history-ui.css) ===== */
+const HX_ICONS={
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  download:'<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
+  trash:'<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
+  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  trophy:'<path d="M8 21h8M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  question:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7v.5"/><path d="M12 17h.01"/>',
+  spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>',
+  more:'<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>'
+};
+function hxIcon(n){return `<svg class="hxI" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${HX_ICONS[n]||''}</svg>`}
+function hxTone(p){return p===null||p===undefined||!Number.isFinite(Number(p))?'none':p>=70?'good':p>=50?'mid':'low'}
+function hxRing(p,size=''){const v=p===null||p===undefined||!Number.isFinite(Number(p))?null:Math.round(p);return `<span class="hxRing ${size} tone-${hxTone(v)}" style="--p:${v??0}" role="img" aria-label="Aproveitamento ${v===null?'sem dados':v+'%'}"><b>${v===null?'—':v+'%'}</b></span>`}
+function hxMs(s){return Number(s?.started_at_ms)||parseHistoryDate(s?.started_at)||0}
+function hxShortDate(s){const ms=hxMs(s);if(!ms)return '';const d=new Date(ms);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' · '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+function hxLongDate(s){const ms=hxMs(s);if(!ms)return s?.started_at||'Data não registrada';return new Date(ms).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})+', '+new Date(ms).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+function hxMonth(s){const ms=hxMs(s);if(!ms)return 'Sem data';const t=new Date(ms).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});return t.charAt(0).toUpperCase()+t.slice(1)}
+function hxLeaders(s){
+  const teams=historyGameMetrics(s).teams;if(!teams.length)return {names:'—',pts:null,tie:false};
+  const max=Math.max(...teams.map(t=>t.score)),top=teams.filter(t=>t.score===max);
+  return {names:top.map(t=>t.name).join(' / '),pts:max,tie:top.length>1};
+}
+
 function renderHistory(){
   const hist=load(HIST_KEY,[]),rounds=hist.flatMap(s=>Array.isArray(s.rounds)?s.rounds:[]),correct=rounds.filter(r=>r?.is_correct===true).length,totalSecs=hist.reduce((sum,s)=>sum+(historyDurationSeconds(s)||0),0),avg=rounds.length?Math.round(correct/rounds.length*100):null;
-  const stats=$('#histStats');if(stats)stats.innerHTML=[
-    [hist.length,'Partidas salvas'],
-    [rounds.length,'Perguntas respondidas'],
-    [avg==null?'—':`${avg}%`,'Aproveitamento geral'],
-    [formatHistoryDuration({duration_secs:totalSecs}),'Tempo total de jogo']
-  ].map(([v,l])=>`<div class="historyStat"><div class="historyStatValue">${esc(v)}</div><div class="historyStatLabel">${esc(l)}</div></div>`).join('');
+  const stats=$('#histStats');
+  if(stats)stats.innerHTML=[
+    ['list',hist.length,hist.length===1?'Partida salva':'Partidas salvas',''],
+    ['question',rounds.length,'Perguntas respondidas',rounds.length?`${correct} acertos`:''],
+    ['target',avg==null?'—':`${avg}%`,'Aproveitamento geral',avg==null?'':`tone-${hxTone(avg)}`],
+    ['clock',formatHistoryDuration({duration_secs:totalSecs}),'Tempo total de jogo','']
+  ].map(([ic,v,l,extra],i)=>`<div class="hxStat ${i===2?extra:''}">${hxIcon(ic)}<div><div class="hxStatValue">${esc(v)}</div><div class="hxStatLabel">${esc(l)}${i===1&&extra?` · <span>${esc(extra)}</span>`:''}</div></div></div>`).join('');
   const search=$('#histSearch'),sort=$('#histSort');
   if(search){search.value=historyView.query;search.oninput=e=>{historyView.query=e.target.value;renderHistoryRows()}}
   if(sort){sort.value=historyView.sort;sort.onchange=e=>{historyView.sort=e.target.value;renderHistoryRows()}}
   $('#histBack').onclick=()=>show('home');
-  $('#histExportAll').onclick=exportAllHistoryXlsx;
-  $('#histDeleteAll').onclick=clearAllHistory;
+  const exp=$('#histExportAll');if(exp){exp.onclick=exportAllHistoryXlsx;exp.disabled=!hist.length}
+  const del=$('#histDeleteAll');if(del){del.onclick=clearAllHistory;del.disabled=!hist.length}
+  // filtros rápidos por modo de jogo
+  const modes={};hist.forEach(s=>{const m=String(s.game_mode||'Jogo');modes[m]=(modes[m]||0)+1});
+  if(historyView.mode&&!modes[historyView.mode])historyView.mode='';
+  const chips=$('#histFilters');
+  if(chips){
+    const list=Object.entries(modes).sort((a,b)=>b[1]-a[1]);
+    chips.hidden=list.length<2;
+    chips.innerHTML=[['','Todos',hist.length],...list.map(([m,n])=>[m,m,n])].map(([val,label,n])=>`<button type="button" class="hxChip ${historyView.mode===val?'on':''}" data-mode="${esc(val)}" aria-pressed="${historyView.mode===val}">${esc(label)} <span>${n}</span></button>`).join('');
+    $$('[data-mode]',chips).forEach(b=>b.onclick=()=>{historyView.mode=b.dataset.mode;renderHistory()});
+  }
   renderHistoryRows();
   renderHistoryAnalytics();
 }
@@ -1893,29 +1951,72 @@ function renderHistoryRows(){
   const hist=load(HIST_KEY,[]),query=historyNorm(historyView.query).trim();
   if(hist.length&&(historyView.selectedIndex===null||historyView.selectedIndex<0||historyView.selectedIndex>=hist.length))historyView.selectedIndex=hist.length-1;
   let entries=hist.map((s,index)=>({s,index}));
-  if(query)entries=entries.filter(({s,index})=>historyNorm([historyName(s,index),s.started_at,s.ended_at,s.game_mode,(s.subjects_selected||[]).join(' '),(s.areas_selected||[]).join(' ')].join(' ')).includes(query));
+  if(historyView.mode)entries=entries.filter(({s})=>String(s.game_mode||'Jogo')===historyView.mode);
+  if(query)entries=entries.filter(({s,index})=>historyNorm([historyName(s,index),s.started_at,s.ended_at,s.game_mode,(s.subjects_selected||[]).join(' '),(s.areas_selected||[]).join(' '),historyWinner(s)].join(' ')).includes(query));
   entries.sort((a,b)=>{
-    if(historyView.sort==='oldest')return (Number(a.s.started_at_ms)||parseHistoryDate(a.s.started_at)||0)-(Number(b.s.started_at_ms)||parseHistoryDate(b.s.started_at)||0);
+    if(historyView.sort==='oldest')return hxMs(a.s)-hxMs(b.s);
     if(historyView.sort==='name')return historyName(a.s,a.index).localeCompare(historyName(b.s,b.index),'pt-BR');
     if(historyView.sort==='mode')return String(a.s.game_mode||'').localeCompare(String(b.s.game_mode||''),'pt-BR')||historyName(a.s,a.index).localeCompare(historyName(b.s,b.index),'pt-BR');
-    return (Number(b.s.started_at_ms)||parseHistoryDate(b.s.started_at)||0)-(Number(a.s.started_at_ms)||parseHistoryDate(a.s.started_at)||0);
+    return hxMs(b.s)-hxMs(a.s);
   });
+  const count=$('#histCount');
+  if(count)count.textContent=hist.length&&entries.length!==hist.length?`${entries.length} de ${hist.length}`:'';
   if(!entries.length){
-    list.innerHTML=`<div class="historyEmpty"><strong>${hist.length?'Nenhuma partida encontrada':'Nenhuma partida salva ainda'}</strong><span>${hist.length?'Tente outro termo de busca.':'Quando você encerrar um jogo, o resultado completo vai aparecer aqui.'}</span></div>`;
+    list.innerHTML=hist.length
+      ?`<div class="hxEmpty small">${hxIcon('search')}<strong>Nenhuma partida encontrada</strong><span>Tente outro termo ou limpe os filtros.</span><button type="button" class="hxBtn" id="histClearFilters">Limpar filtros</button></div>`
+      :`<div class="hxEmpty">${hxIcon('list')}<strong>Nenhuma partida salva ainda</strong><span>Quando você encerrar um jogo, o resultado completo aparece aqui.</span></div>`;
+    const cf=$('#histClearFilters');if(cf)cf.onclick=()=>{historyView.query='';historyView.mode='';renderHistory()};
     return;
   }
+  const byDate=historyView.sort==='newest'||historyView.sort==='oldest';
+  let lastGroup='';
   list.innerHTML=entries.map(({s,index})=>{
-    const rounds=historyRoundsCount(s),acc=historyAccuracy(s),scores=historyScoreEntries(s),selected=index===historyView.selectedIndex,winner=historyWinner(s);
-    return `<article class="historyCard clean ${selected?'selected':''}" data-hi="${index}"><div class="historyCardTop" data-select="${index}"><div class="historyCardTitleRow"><h2 class="historyCardTitle">${esc(historyName(s,index))}</h2><span class="historyModeBadge">${esc(s.game_mode||'Jogo')}</span></div><div class="historyDate">${esc(s.started_at||'Data não registrada')}</div><div class="historyMetrics minimal"><div class="historyMetric"><strong>${s.num_teams||'—'}</strong><span>Equipes</span></div><div class="historyMetric"><strong>${rounds}</strong><span>Rodadas</span></div><div class="historyMetric"><strong>${acc==null?'—':acc+'%'}</strong><span>Acertos</span></div></div><div class="historyCardFoot"><div class="historyScores compact">${scores.slice(0,2).map(([n,v])=>`<span class="historyScoreChip">${esc(n)} <b>${esc(v)} pts</b></span>`).join('')}${scores.length>2?`<span class="historyScoreChip more">+${scores.length-2}</span>`:''}</div><div class="historyCardMeta">${esc(formatHistoryDuration(s))} · ${esc(winner)}</div></div></div><div class="historyCardActions clean"><button class="historyCardBtn analyze" data-act="analyze" data-i="${index}">Analisar</button><button class="historyCardBtn" data-act="open" data-i="${index}">Detalhes</button><button class="historyCardBtn subtle" data-act="more" data-i="${index}">Mais</button></div></article>`;
+    const rounds=historyRoundsCount(s),acc=historyAccuracy(s),selected=index===historyView.selectedIndex,lead=hxLeaders(s),custom=!!String(s?.history_name||s?.name||'').trim();
+    const group=byDate?hxMonth(s):'';
+    const head=group&&group!==lastGroup?`<div class="hxGroup" role="presentation">${esc(group)}</div>`:'';
+    lastGroup=group||lastGroup;
+    const meta=[custom?`<span class="hxTag">${esc(s.game_mode||'Jogo')}</span>`:'',custom?esc(hxShortDate(s)):'',`${s.num_teams||historyTeamMetrics(s).length||'—'} equipes`,`${rounds} ${rounds===1?'rodada':'rodadas'}`].filter(Boolean).join('<i>·</i>');
+    return `${head}<div class="hxRow ${selected?'selected':''} tone-${hxTone(acc)}" role="option" aria-selected="${selected}" tabindex="${selected?0:-1}" data-select="${index}">${hxRing(acc)}<div class="hxRowMain"><div class="hxRowTitle">${esc(historyName(s,index))}</div><div class="hxRowMeta">${meta}</div><div class="hxRowWinner">${hxIcon('trophy')}<span>${lead.tie?'Empate · ':''}${esc(lead.names)}${lead.pts===null?'':` · <b>${lead.pts} pts</b>`}</span></div></div><button type="button" class="hxRowMore" data-act="more" data-i="${index}" aria-label="Mais ações para ${esc(historyName(s,index))}" title="Renomear, exportar ou excluir">${hxIcon('more')}</button></div>`;
   }).join('');
-  $$('[data-select]',list).forEach(el=>el.onclick=()=>selectHistoryForAnalytics(+el.dataset.select));
-  $$('[data-act]',list).forEach(btn=>btn.onclick=e=>{e.stopPropagation();const i=+btn.dataset.i,s=hist[i];if(!s)return;const act=btn.dataset.act;if(act==='analyze')selectHistoryForAnalytics(i);else if(act==='open')openHist(s,i);else if(act==='more')openHistoryActions(i)});
+  $$('[data-select]',list).forEach(el=>{
+    el.onclick=()=>selectHistoryForAnalytics(+el.dataset.select);
+    el.ondblclick=()=>{const i=+el.dataset.select,s=hist[i];if(s)openHist(s,i)};
+  });
+  $$('[data-act]',list).forEach(btn=>btn.onclick=e=>{e.stopPropagation();const i=+btn.dataset.i;if(hist[i])openHistoryActions(i)});
+  // teclado: ↑/↓ troca a partida, Enter abre as rodadas, Delete exclui
+  list.onkeydown=e=>{
+    const rows=$$('.hxRow',list);if(!rows.length)return;
+    const pos=rows.findIndex(r=>+r.dataset.select===historyView.selectedIndex);
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      const next=rows[Math.max(0,Math.min(rows.length-1,(pos<0?0:pos)+(e.key==='ArrowDown'?1:-1)))];
+      selectHistoryForAnalytics(+next.dataset.select);
+      const again=$(`.hxRow[data-select="${historyView.selectedIndex}"]`,list);if(again){again.focus({preventScroll:true});again.scrollIntoView({block:'nearest'})}
+    }else if(e.key==='Enter'&&e.target.classList.contains('hxRow')){
+      const i=+e.target.dataset.select;if(hist[i])openHist(hist[i],i);
+    }else if((e.key==='Delete'||e.key==='Backspace')&&e.target.classList.contains('hxRow')){
+      e.preventDefault();deleteHistory(+e.target.dataset.select);
+    }
+  };
+  const sel=$('.hxRow.selected',list);if(sel&&!list.dataset.scrolled){sel.scrollIntoView({block:'nearest'});list.dataset.scrolled='1'}
 }
 function openHist(s,index=0){
   const rounds=Array.isArray(s.rounds)?s.rounds:[],acc=historyAccuracy(s),scores=historyScoreEntries(s),correct=rounds.filter(r=>r?.is_correct===true).length;
   const table=rounds.length?`<table class="historyDetailTable"><thead><tr><th>#</th><th>Equipe</th><th>Área / tipo</th><th>Pergunta</th><th>Resposta</th><th>Gabarito</th><th>Resultado</th><th>Pontos</th></tr></thead><tbody>${rounds.map((r,i)=>`<tr class="${r.is_correct?'isCorrect':'isWrong'}"><td>${i+1}</td><td>${esc(r.equipe??'—')}</td><td>${esc(r.area||'—')}<br><small>${esc(questionTypeLabel(r.question_type||'objetiva'))} · ${esc(r.difficulty||'')}</small></td><td>${esc(r.question||'')}</td><td>${esc(historyAnswerDisplay(r,r.answer_marked))}</td><td>${esc(historyAnswerDisplay(r,r.correct_answer))}</td><td><span class="historyDetailResult ${r.is_correct?'ok':'bad'}">${r.is_correct?'Certo':'Errado'}</span>${r.hint_used?'<br><small>com dica</small>':''}</td><td>${esc(r.awarded_points??0)}</td></tr>`).join('')}</tbody></table>`:`<div class="historyEmpty" style="height:150px"><strong>Sem rodadas registradas</strong><span>Esta sessão não possui respostas salvas.</span></div>`;
   popup(`<div class="historyDetail"><div class="historyDetailHead"><div class="historyDetailHeadText"><div class="historyDetailTitle">${esc(historyName(s,index))}</div><div class="historyDetailSub">${esc(s.started_at||'—')} · ${esc(s.game_mode||'Jogo')} · ${esc((s.subjects_selected||[]).join(', ')||'Todas as matérias')}</div></div><button id="closeH" class="historyBackBtn">Fechar</button></div><div class="historyDetailSummary"><div class="historyDetailKpi"><b>${rounds.length}</b><span>Rodadas</span></div><div class="historyDetailKpi"><b>${correct}/${rounds.length}</b><span>Acertos</span></div><div class="historyDetailKpi"><b>${acc==null?'—':acc+'%'}</b><span>Aproveitamento</span></div><div class="historyDetailKpi"><b>${esc(formatHistoryDuration(s))}</b><span>Duração</span></div></div><div class="historyScores">${scores.map(([n,v])=>`<span class="historyScoreChip">${esc(n)} <b>${esc(v)} pts</b></span>`).join('')}</div><div class="historyDetailTableWrap">${table}</div><div class="historyDetailActions"><button id="histRenameDetail" class="historyDetailBtn">Renomear</button><button id="exportXlsx" class="historyDetailBtn">Exportar Excel</button><button id="exportCsv" class="historyDetailBtn">CSV</button><button id="exportTxt" class="historyDetailBtn">TXT</button><button id="deleteHistDetail" class="historyDetailBtn danger">Excluir histórico</button></div></div>`,1120,620,'popup genérico HD.png');
   $('#closeH').onclick=closePopup;
+  // filtro rápido das rodadas: ajuda a revisar só o que a turma errou
+  const tbl=$('.historyDetailTable');
+  if(tbl&&rounds.length){
+    const wrong=rounds.length-correct,bar=document.createElement('div');
+    bar.className='hxRoundFilter';bar.setAttribute('role','group');bar.setAttribute('aria-label','Filtrar rodadas');
+    bar.innerHTML=[['all',`Todas (${rounds.length})`],['wrong',`Só erros (${wrong})`],['right',`Só acertos (${correct})`]].map(([k,l],n)=>`<button type="button" data-f="${k}" class="${n?'':'on'}" aria-pressed="${!n}">${l}</button>`).join('');
+    const holder=tbl.parentElement;holder.parentElement.insertBefore(bar,holder);
+    $$('[data-f]',bar).forEach(b=>b.onclick=()=>{
+      $$('[data-f]',bar).forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b)});
+      tbl.classList.toggle('onlyWrong',b.dataset.f==='wrong');tbl.classList.toggle('onlyRight',b.dataset.f==='right');
+    });
+  }
   $('#histRenameDetail').onclick=()=>renameHistory(index);
   $('#exportXlsx').onclick=()=>exportHistoryXlsx(s,index);
   $('#exportCsv').onclick=()=>exportHistoryCsv(s,index);
