@@ -1923,20 +1923,260 @@ function openHist(s,index=0){
   $('#deleteHistDetail').onclick=()=>deleteHistory(index);
 }
 function download(name,txt,type){let b=new Blob([txt],{type}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+/* ===== CRÉDITOS CINEMATOGRÁFICOS (estilos em credits-cinematic.css) ===== */
+const CREDIT_NAMES=['Lucas','Angel','Fabio','Viviane'];
+const creditFx={raf:0,running:false,parts:null,ctx:null,figs:[],figTick:0,open:-1,lastPointer:-1e9,light:{x:683,y:40,tx:683,ty:40},keys:false};
+function creditsReducedMotion(){return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}
+function creditShortName(n){const w=String(n||'').trim().split(/\s+/);return w.length>1?w[0]+' '+w[w.length-1]:(w[0]||'')}
+function ensureCreditsScene(){
+  const sec=$('#credits');
+  if(sec.dataset.cine)return sec;
+  sec.dataset.cine='1';
+  const layer=(cls,html='')=>{const d=document.createElement('div');d.className=cls;d.setAttribute('aria-hidden','true');d.innerHTML=html;return d};
+  $('.bg',sec).after(layer('cGrade'),layer('cGlassSweep'),layer('cRays','<i></i><i></i><i></i><i></i><i></i>'),layer('cFloorGlow'),layer('cDim'));
+  const title=$('.creditTitle',sec);
+  title.setAttribute('role','heading');title.setAttribute('aria-level','1');title.setAttribute('aria-label','Créditos');
+  title.innerHTML=`<span class="cEyebrow" aria-hidden="true">Ciência em cada giro</span><span class="cTitleWord" aria-hidden="true">${[...'Créditos'].map((ch,i)=>`<span class="cLetter" style="--i:${i}">${ch}</span>`).join('')}<span class="cFlare"></span></span><span class="cTitleRule" aria-hidden="true"></span><span class="cHint" aria-hidden="true">Toque em alguém para abrir sua ficha</span>`;
+  const canvas=document.createElement('canvas');canvas.className='cDust';canvas.width=1366;canvas.height=705;canvas.setAttribute('aria-hidden','true');
+  sec.append(layer('cLantern'),canvas,layer('cVignette'),layer('cGrain'),layer('cBar top'),layer('cBar bottom'));
+  creditFx.ctx=canvas.getContext('2d');
+  const st=$('#stage');
+  sec.addEventListener('pointermove',e=>{
+    const r=st.getBoundingClientRect();if(!r.width)return;
+    creditFx.light.tx=(e.clientX-r.left)*1366/r.width;
+    creditFx.light.ty=(e.clientY-r.top)*705/r.height;
+    creditFx.lastPointer=performance.now();
+  });
+  // fora da tela (ou no toque, que não tem hover) a luz volta a passear sozinha
+  sec.addEventListener('pointerleave',()=>{creditFx.lastPointer=-1e9});
+  sec.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')creditFx.lastPointer=performance.now()-9000});
+  if(!creditFx.keys){
+    creditFx.keys=true;
+    document.addEventListener('keydown',e=>{
+      if(creditFx.open<0||current!=='credits')return;
+      if(e.key==='Escape'){e.preventDefault();closeCredit(false,true)}
+      else if(e.key==='ArrowRight'){e.preventDefault();openCredit(creditFx.open+1,1)}
+      else if(e.key==='ArrowLeft'){e.preventDefault();openCredit(creditFx.open-1,-1)}
+    });
+  }
+  return sec;
+}
+function makeCreditParticles(){
+  const R=Math.random,P=[];
+  for(let i=0;i<75;i++)P.push({k:0,x:R()*1366,y:R()*705,r:.5+R()*1.6,vx:(R()-.5)*.14,vy:-.05-R()*.2,a:.25+R()*.5,ph:R()*6.28});
+  for(let i=0;i<14;i++)P.push({k:1,x:R()*1366,y:R()*705,r:8+R()*22,vx:(R()-.5)*.08,vy:-.03-R()*.08,a:.05+R()*.09,ph:R()*6.28,c:R()<.6?'255,214,150':'190,150,235'});
+  for(let i=0;i<7;i++)P.push({k:2,x:R()*1366,y:R()*520,r:9+R()*13,vx:(R()-.5)*.1,vy:-.04-R()*.06,a:.07+R()*.08,ph:R()*6.28,rot:R()*6.28,vr:(R()-.5)*.004});
+  return P;
+}
+function drawCreditDust(t,move){
+  const ctx=creditFx.ctx;if(!ctx)return;
+  const P=creditFx.parts||(creditFx.parts=makeCreditParticles()),L=creditFx.light;
+  ctx.clearRect(0,0,1366,705);ctx.globalCompositeOperation='lighter';
+  for(const p of P){
+    if(move){
+      p.x+=p.vx+Math.sin(t/2400+p.ph)*.08;p.y+=p.vy;
+      if(p.k===2)p.rot+=p.vr;
+      if(p.y<-40){p.y=745;p.x=Math.random()*1366}
+      if(p.x<-40)p.x=1406;else if(p.x>1406)p.x=-40;
+    }
+    const d=Math.hypot(p.x-L.x,p.y-L.y),boost=1+Math.max(0,1-d/380)*2.4;
+    const al=Math.min(1,p.a*(.55+.45*Math.sin(t/950+p.ph))*boost);
+    if(p.k===0){
+      ctx.fillStyle=`rgba(255,234,196,${al})`;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.2832);ctx.fill();
+    }else if(p.k===1){
+      const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);
+      g.addColorStop(0,`rgba(${p.c},${al})`);g.addColorStop(.6,`rgba(${p.c},${al*.45})`);g.addColorStop(1,`rgba(${p.c},0)`);
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.2832);ctx.fill();
+    }else{
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+      ctx.strokeStyle=`rgba(255,226,175,${al})`;ctx.lineWidth=1.1;ctx.beginPath();
+      for(let k=0;k<6;k++){const a=k*1.0472;ctx[k?'lineTo':'moveTo'](Math.cos(a)*p.r,Math.sin(a)*p.r)}
+      ctx.closePath();ctx.stroke();
+      ctx.beginPath();ctx.arc(0,0,p.r*.52,0,6.2832);ctx.stroke();
+      ctx.restore();
+    }
+  }
+  ctx.globalCompositeOperation='source-over';
+}
+// Cada foto tem uma margem transparente diferente abaixo dos pés, e nem todo mundo está
+// de frente (um pé pode estar mais atrás). Mede cada sola separadamente — perfil da borda
+// inferior coluna a coluna — para ancorar sombras e luz exatamente no chão.
+const creditFeet={};
+function creditFeetOf(n){
+  if(creditFeet[n])return creditFeet[n];
+  return creditFeet[n]=new Promise(res=>{
+    const im=new Image();
+    im.onload=()=>{try{
+      const w=im.naturalWidth,h=im.naturalHeight,c=document.createElement('canvas');
+      c.width=w;c.height=h;
+      const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);
+      const d=g.getImageData(0,0,w,h).data,low=new Array(w).fill(-1);
+      let top=h;
+      for(let x=0;x<w;x++){
+        let y=h-1;while(y>=0&&d[(y*w+x)*4+3]<=128)y--;low[x]=y;
+        if(y>=0){let t=0;while(t<y&&d[(t*w+x)*4+3]<=128)t++;if(t<top)top=t}
+      }
+      const bot=Math.max(...low);
+      if(bot<=top)return res(null);
+      // colunas cuja borda inferior está perto do chão = sapatos; agrupa colunas vizinhas
+      const near=bot-Math.max(6,(bot-top)*.1),feet=[];let cur=null,gap=0;
+      for(let x=0;x<=w;x++){
+        if(x<w&&low[x]>=near){
+          if(!cur)cur={x0:x,x1:x,y:low[x]};else{cur.x1=x;cur.y=Math.max(cur.y,low[x])}
+          gap=0;
+        }else if(cur&&(++gap>3||x===w)){feet.push(cur);cur=null;gap=0}
+      }
+      const ok=feet.filter(f=>f.x1-f.x0>=6).slice(0,3);
+      if(!ok.length)return res(null);
+      res({w,h,feet:ok,bot});
+    }catch(e){res(null)}};
+    im.onerror=()=>res(null);
+    im.src=A[n+'.png']||'';
+  });
+}
+function applyCreditFeet(b){
+  const f=b._feet,rig=$('.cRig',b),W=b.offsetWidth,H=b.offsetHeight;
+  if(!f||!rig||!W||!H)return;
+  const sc=Math.min(W/f.w,H/f.h),ox=(W-f.w*sc)/2,oy=(H-f.h*sc)/2;
+  const px=v=>v.toFixed(1)+'px',X=x=>ox+x*sc,Y=y=>oy+(y+1)*sc;
+  let spans=$$('.cFoot',rig);
+  if(spans.length!==f.feet.length){
+    spans.forEach(s=>s.parentNode.removeChild(s));
+    const fig=$('.cFig',rig);
+    spans=f.feet.map(()=>{const s=document.createElement('span');s.className='cFoot';rig.insertBefore(s,fig);return s});
+  }
+  f.feet.forEach((ft,k)=>{
+    const s=spans[k].style;
+    s.left=px(X((ft.x0+ft.x1+1)/2));s.top=px(Y(ft.y));
+    s.setProperty('--fw',px((ft.x1-ft.x0+1)*sc));
+  });
+  const back=f.feet.reduce((a,c)=>c.y<a.y?c:a);                // pé mais ao fundo (mais alto na tela)
+  const x0=Math.min(...f.feet.map(t=>t.x0)),x1=Math.max(...f.feet.map(t=>t.x1));
+  b._gx=X((x0+x1+1)/2);
+  rig.style.setProperty('--gx',px(b._gx));
+  rig.style.setProperty('--gy',px(Y(f.bot)));
+  rig.style.setProperty('--gw',px((x1-x0+1)*sc));
+  rig.style.setProperty('--gxb',px(X((back.x0+back.x1+1)/2)));
+  rig.style.setProperty('--gyb',px(Y(back.y)));
+  rig.style.setProperty('--gdy',px(H*.975-Y(f.bot)));          // alinha o pé da frente na linha do chão
+  rig.classList.add('isGrounded');
+}
+function measureCreditFigs(){
+  const box=$('#creditsBox');
+  creditFx.figs=$$('.creditBtn',box).map(b=>{
+    applyCreditFeet(b);
+    return {rig:$('.cRig',b),cx:box.offsetLeft+b.offsetLeft+(b._gx??b.offsetWidth/2),top:box.offsetTop+b.offsetTop};
+  });
+}
+function creditsFrame(t){
+  const sec=$('#credits');
+  if(!sec.classList.contains('active')){
+    creditFx.running=false;creditFx.raf=0;
+    sec.classList.remove('cPlay','cFocus');
+    if(creditFx.open>=0)closeCredit(true);
+    return;
+  }
+  const reduce=creditsReducedMotion(),L=creditFx.light;
+  if(!reduce&&performance.now()-creditFx.lastPointer>12000){
+    L.tx=683+Math.sin(t/5200)*560;
+    L.ty=34+(Math.sin(t/3700)+1)*36;
+  }
+  const k=reduce?1:.07;
+  L.x+=(L.tx-L.x)*k;L.y+=(L.ty-L.y)*k;
+  sec.style.setProperty('--lx',L.x.toFixed(1)+'px');
+  sec.style.setProperty('--ly',L.y.toFixed(1)+'px');
+  if(!creditFx.figs.length||++creditFx.figTick%90===0)measureCreditFigs();
+  for(const f of creditFx.figs){
+    if(!f.rig)continue;
+    const dx=f.cx-L.x,ly=Math.min(Math.max(L.y,-80),640);
+    const ang=Math.max(-62,Math.min(62,Math.atan2(dx,Math.max(90,640-ly))*57.3));
+    const len=Math.max(.2,Math.min(.55,.24+(ly+80)/720*.4));
+    const dist=Math.hypot(dx,(f.top+120)-L.y);
+    const s=f.rig.style;
+    s.setProperty('--sk',ang.toFixed(1)+'deg');
+    s.setProperty('--sl',len.toFixed(3));
+    s.setProperty('--so',Math.max(.45,.72-Math.abs(dx)/3200).toFixed(3));
+    s.setProperty('--lit',(.84+.3*Math.max(0,1-dist/720)).toFixed(3));
+    s.setProperty('--rx',Math.max(-7,Math.min(7,-dx/55)).toFixed(1)+'px');
+  }
+  drawCreditDust(t,!reduce);
+  creditFx.raf=requestAnimationFrame(creditsFrame);
+}
+function setCreditFocus(btn){
+  const sec=$('#credits');
+  $$('.creditBtn',sec).forEach(b=>b.classList.toggle('isFocus',b===btn));
+  sec.classList.toggle('cFocus',!!btn);
+}
 function renderCredits(){
-  let box=$('#creditsBox');
-  const names=['Lucas','Angel','Fabio','Viviane'];
-  box.innerHTML=names.map((n,i)=>`<button class="creditBtn" id="creditBtn_${i}" data-i="${i}" style="position:absolute;left:${i*217}px;top:0;width:197px;height:400px"><img src="${A[n+'.png']||A[n+'B.png']||''}" data-n="${n}" style="width:100%;height:100%;object-fit:contain;border:0;outline:0;box-shadow:none"></button>`).join('');
-  $$('.creditBtn').forEach(b=>{
-    let img=$('img',b),n=img.dataset.n;
-    img.src=A[n+'.png']||A[n+'B.png']||img.src;
-    b.onmouseenter=()=>img.src=A[n+'B.png']||A[n+'.png']||img.src;
-    b.onmouseleave=()=>img.src=A[n+'.png']||A[n+'B.png']||img.src;
-    b.onclick=()=>openCredit(+b.dataset.i);
+  const sec=ensureCreditsScene(),box=$('#creditsBox');
+  box.innerHTML=CREDIT_NAMES.map((n,i)=>{
+    const c=CREDITS[i]||{},src=A[n+'.png']||A[n+'B.png']||'';
+    return `<button class="creditBtn" id="creditBtn_${i}" data-i="${i}" aria-label="${esc((c.nome||n)+' — '+(c.funcao||''))}" style="position:absolute;left:${i*217}px;top:0;width:197px;height:400px"><span class="cRig" style="--i:${i}"><span class="cSpot"></span><span class="cPool"></span><span class="cBeam"><svg class="cBeamSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cbv${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6e2" stop-opacity=".75"/><stop offset=".4" stop-color="#ffe6bc" stop-opacity=".2"/><stop offset=".82" stop-color="#ffdca8" stop-opacity=".24"/><stop offset="1" stop-color="#fff0d2" stop-opacity=".5"/></linearGradient><linearGradient id="cbe${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0" stop-opacity=".9"/><stop offset=".55" stop-color="#ffe2b0" stop-opacity=".25"/><stop offset="1" stop-color="#fff0d2" stop-opacity=".7"/></linearGradient></defs><polygon points="42.5,0 57.5,0 100,100 0,100" fill="url(#cbv${i})" opacity=".55"/><polygon points="45.5,0 54.5,0 80,100 20,100" fill="url(#cbv${i})" opacity=".5"/><polygon points="48,0 52,0 63,100 37,100" fill="url(#cbv${i})" opacity=".55"/><line x1="42.5" y1="0" x2="0" y2="100" stroke="url(#cbe${i})" stroke-width="1.4" vector-effect="non-scaling-stroke"/><line x1="57.5" y1="0" x2="100" y2="100" stroke="url(#cbe${i})" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg><span class="cBeamDust"></span></span><span class="cFig"><img src="${src}" data-n="${n}" alt="" draggable="false"></span><span class="cShadow"><img src="${src}" alt="" draggable="false"></span><span class="cPlate"><b>${esc(creditShortName(c.nome)||n)}</b><em>${esc(c.funcao||'')}</em></span></span></button>`;
+  }).join('');
+  $$('.creditBtn',box).forEach(b=>{
+    // destaque no hover só com luz/foco — sem trocar para o PNG com contorno branco
+    const on=()=>setCreditFocus(b);
+    const off=()=>{if(b.classList.contains('isFocus'))setCreditFocus(null)};
+    b.onpointerenter=e=>{if(e.pointerType==='mouse')on()};
+    b.onpointerleave=e=>{if(e.pointerType==='mouse')off()};
+    b.onfocus=()=>{if(b.matches(':focus-visible'))on()};
+    b.onblur=off;
+    b.onclick=()=>openCredit(+b.dataset.i,0);
+    creditFeetOf(CREDIT_NAMES[+b.dataset.i]).then(f=>{if(!f||!b.isConnected)return;b._feet=f;applyCreditFeet(b);creditFx.figs=[]});
   });
   $('#creditsBack').onclick=()=>show('intro');
+  creditFx.figs=[];
+  if(!creditFx.running){
+    // nova entrada na tela: toca a abertura e liga o loop de luz/partículas
+    setCreditFocus(null);
+    sec.classList.remove('cPlay');
+    if(!creditsReducedMotion()){void sec.offsetWidth;sec.classList.add('cPlay')}
+    creditFx.light.x=creditFx.light.tx=683;creditFx.light.y=creditFx.light.ty=-60;
+    creditFx.lastPointer=-1e9;
+    creditFx.running=true;
+    creditFx.raf=requestAnimationFrame(creditsFrame);
+  }
 }
-function openCredit(i){let c=CREDITS[i];popup(`<div style="display:flex;flex-direction:column;height:100%;padding:18px 26px;gap:12px"><div class="creditPopupHeader">FICHA DE PERSONAGEM</div><div class="creditLine">______________________________________________</div><div style="flex:1;display:flex;gap:10px;min-height:0"><div style="width:32%;display:flex;align-items:flex-start;justify-content:flex-end;padding-top:18px"><img src="${A[c.imagem_popup]||''}" style="max-width:100%;max-height:100%;object-fit:contain"></div><div class="scroll" style="width:68%;padding-top:18px;font-size:22px;line-height:1.25"><p><span style="color:#8F6FA0;font-weight:bold">Nome:</span> ${esc(c.nome)}</p><p><span style="color:#8F6FA0;font-weight:bold">Função:</span> ${esc(c.funcao)}</p><p><span style="color:#8F6FA0;font-weight:bold">Descrição:</span> ${esc(c.descricao)}</p></div></div><div style="height:52px;text-align:right"><button id="closeCredit" style="height:52px;width:160px;background:#8c59bf;color:#fff;border:0;font-size:18px">Fechar</button></div></div>`,1175,620,'PopupC.png');$('#closeCredit').onclick=closePopup}
+function creditDossier(){
+  let d=$('#creditDossier');
+  if(d)return d;
+  d=document.createElement('div');
+  d.id='creditDossier';d.className='cDossier';d.hidden=true;
+  d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','cDosName');
+  d.addEventListener('click',e=>{if(e.target===d||e.target.classList.contains('cDosBackdrop'))closeCredit()});
+  $('#credits').appendChild(d);
+  return d;
+}
+function openCredit(i,dir=0){
+  const n=CREDITS.length;if(!n)return;
+  i=((i%n)+n)%n;
+  const c=CREDITS[i],d=creditDossier();
+  const src=A[CREDIT_NAMES[i]+'.png']||A[c.imagem_popup]||'';
+  const parts=String(c.descricao||'').replace(/\s+/g,' ').trim().replace(/([.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/g,'$1\u0000').split('\u0000').filter(Boolean);
+  const pad=v=>String(v).padStart(2,'0');
+  d.innerHTML=`<div class="cDosBackdrop"></div><article class="cDosCard" style="--dir:${dir}"><div class="cDosVisual" aria-hidden="true"><div class="cDosHalo"></div><div class="cDosRing"></div><img src="${src}" alt="" draggable="false"></div><div class="cDosBody"><div class="cDosTop"><span class="cDosEyebrow">Ficha de personagem</span><span class="cDosCount"><b>${pad(i+1)}</b> / ${pad(n)}</span></div><h2 id="cDosName" class="cDosName">${esc(c.nome)}</h2><div class="cDosRole">${esc(c.funcao)}</div><div class="cDosRule"></div><div class="cDosText scroll">${parts.map((s,k)=>`<p style="--k:${k}">${esc(s)}</p>`).join('')}</div><div class="cDosNav"><button type="button" class="cDosBtn" data-go="-1" aria-label="Pessoa anterior">‹</button><button type="button" class="cDosBtn cDosClose" data-close>Fechar</button><button type="button" class="cDosBtn" data-go="1" aria-label="Próxima pessoa">›</button></div></div></article>`;
+  const wasOpen=creditFx.open>=0;
+  creditFx.open=i;
+  d.hidden=false;d.classList.remove('closing');
+  if(!wasOpen)requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('open')));
+  $$('[data-go]',d).forEach(b=>b.onclick=()=>openCredit(i+(+b.dataset.go),+b.dataset.go));
+  const close=$('[data-close]',d);
+  close.onclick=()=>closeCredit();
+  try{close.focus({preventScroll:true})}catch(e){}
+}
+function closeCredit(instant,refocus){
+  const d=$('#creditDossier');
+  const last=creditFx.open;
+  creditFx.open=-1;
+  if(!d||d.hidden)return;
+  const finish=()=>{if(creditFx.open<0){d.hidden=true;d.innerHTML='';d.classList.remove('closing')}};
+  d.classList.remove('open');
+  if(instant===true){finish();return}
+  d.classList.add('closing');
+  setTimeout(finish,380);
+  const b=refocus&&$('#creditBtn_'+last);
+  if(b)try{b.focus({preventScroll:true})}catch(e){}
+}
 
 
 function initLayoutEditorV3(){

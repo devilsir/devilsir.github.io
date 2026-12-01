@@ -1,13 +1,14 @@
 'use strict';
 
 const CACHE_PREFIX = 'roleta-quimica-cafe-';
-const CACHE_NAME = CACHE_PREFIX + 'v32-modal-cinematic';
+const CACHE_NAME = CACHE_PREFIX + 'v37-credits-spotlight';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
   './index.css',
   './startup-loader.css',
   './editmode-v3-style.css',
+  './credits-cinematic.css',
   './payload.js',
   './english-banks.js',
   './english-presets.js',
