@@ -20,21 +20,32 @@
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/hotel-alchy/#webpage","url":"https://devilsir.github.io/animacoes/hotel-alchy/","name":"Hotel Alchy — Jogo de laboratório de Química 3D","description":"Monte um laboratório 3D, use vidrarias, combine reagentes e cumpra encomendas em um jogo interativo de Química e experimentação.","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/hotel-alchy.jpg"}}</script>
     <script defer src="script.js?v=classic-local-16"></script>
     <link rel="stylesheet" href="style.css?v=classic-local-16">
-  <link rel="stylesheet" href="../../project-info.css">
-  </head>
+  
+    <link rel="stylesheet" href="../../project-info-modal.css?v=2">
+  <script defer src="../../project-info-modal.js?v=2"></script>
+</head>
   <body>
     <div id="root"></div>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h1>Hotel Alchy — Laboratório de Química 3D</h1>
     <p>Monte um laboratório com bancadas, vidrarias e equipamentos de segurança. Prepare misturas, teste combinações de reagentes e cumpra encomendas para liberar itens.</p>
     <p>Sugestão de aprendizagem: identifique as funções de béqueres e Erlenmeyers, discuta boas práticas de laboratório e diferencie as representações do jogo dos procedimentos reais.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>A constru&#231;&#227;o da bancada faz parte da experi&#234;ncia: organize os equipamentos e vidrarias antes de experimentar combina&#231;&#245;es de materiais e atender &#224;s encomendas. A progress&#227;o por itens permite observar como o planejamento do espa&#231;o e a escolha dos utens&#237;lios influenciam a rotina de um laborat&#243;rio virtual.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../../animacoes/lab-3d-de-neutralizacao/">Lab 3D de Neutralização — Titulação ácido-base</a></li><li><a href="../../animacoes/cafe_lab/">Café Lab</a></li><li><a href="../../animacoes/marcha-cations-poema/">Marcha dos Cátions — Laboratório interativo</a></li></ul>
     <p><a href="../../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
   </body>
 </html>

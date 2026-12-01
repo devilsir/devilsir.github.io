@@ -4697,7 +4697,7 @@ function openMainMenu(){
       <input id="reducedMotionSetting" name="reduced_motion" type="checkbox" ${state.settings.reducedMotion ? 'checked' : ''}>
       Reduzir animações não essenciais
     </label>
-    <p class="small">HTML + CSS + JavaScript + Canvas 2D. Funciona offline, sem instalação ou build.</p>
+    
   `,{
     kind:'menu',
     closable:false,

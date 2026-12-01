@@ -23,6 +23,8 @@
   <link rel="stylesheet" href="academy.css" />
   <link rel="stylesheet" href="language-lab.css" />
   <link rel="stylesheet" href="social-study.css" />
+  <link rel="stylesheet" href="../project-info-modal.css?v=2">
+  <script defer src="../project-info-modal.js?v=2"></script>
 </head>
 <body>
   <div id="app">
@@ -325,5 +327,21 @@
   <script src="academy.js"></script>
   <script src="vote-mode.js"></script>
   <script src="language-lab.js"></script>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
+  <div class="ds-project-info__content">
+    <h2>CHAT CHAOS: Survive the Internet</h2>
+    <p>Jogo de ingl&#234;s em equipes, inspirado na linguagem da internet, para interpretar mensagens, g&#237;rias e abrevia&#231;&#245;es em situa&#231;&#245;es interativas.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>A campanha e o modo Quick Play oferecem rodadas em equipe com cron&#244;metro, poderes, eventos e revis&#227;o de erros. O dicion&#225;rio ingl&#234;s–portugu&#234;s, as cartas e o editor de perguntas permitem estudar express&#245;es e adaptar as atividades para diferentes grupos.</p>
+    </section>
+    <p><a href="../">Voltar à Central de Projetos</a></p>
+  </div>
+</dialog>
 </body>
 </html>

@@ -1,0 +1,187 @@
+/* DS project info automatic modal v2 | styles isolated from the games. */
+#ds-project-info-trigger { display: none !important; }
+#ds-project-info-modal :focus-visible {
+  outline: 2px solid #f3d477 !important;
+  outline-offset: 3px !important;
+}
+
+dialog#ds-project-info-modal {
+  all: initial !important;
+  box-sizing: border-box !important;
+  position: fixed !important;
+  inset: 0 !important;
+  margin: auto !important;
+  width: min(680px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+  height: fit-content !important;
+  max-height: min(84vh, 740px) !important;
+  max-height: min(84dvh, 740px) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 1px solid #526b86 !important;
+  border-radius: 18px !important;
+  background: #111d2c !important;
+  color: #ecf2fa !important;
+  color-scheme: dark !important;
+  font: 400 15px/1.6 system-ui, -apple-system, sans-serif !important;
+  text-align: left !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  text-shadow: none !important;
+  box-shadow: 0 22px 100px #000b, 0 0 0 1px #ffffff0c !important;
+  isolation: isolate !important;
+  overscroll-behavior: contain !important;
+  z-index: 2147483000 !important;
+}
+dialog#ds-project-info-modal:not([open]) { display: none !important; }
+dialog#ds-project-info-modal[open] {
+  display: flex !important;
+  flex-direction: column !important;
+  animation: ds-project-info-enter 160ms ease-out !important;
+}
+dialog#ds-project-info-modal::backdrop {
+  background: rgba(5, 10, 19, .68) !important;
+  -webkit-backdrop-filter: blur(9px) !important;
+  backdrop-filter: blur(9px) !important;
+}
+#ds-project-info-modal .ds-project-info-modal-head {
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 12px 22px !important;
+  margin: 0 !important;
+  border-bottom: 1px solid #354b65 !important;
+  background: #18283a !important;
+}
+#ds-project-info-modal .ds-project-info-modal-label {
+  color: #b8cfe7 !important;
+  font: 700 12px/1.35 system-ui, sans-serif !important;
+  text-transform: uppercase !important;
+  letter-spacing: .09em !important;
+  margin: 0 !important;
+}
+#ds-project-info-modal #ds-project-info-close {
+  all: initial !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  padding: 4px 12px !important;
+  border: 1px solid #617b98 !important;
+  border-radius: 9px !important;
+  background: #25384d !important;
+  color: #f4f7fc !important;
+  font: 600 13px/1.2 system-ui, sans-serif !important;
+  cursor: pointer !important;
+  touch-action: manipulation !important;
+}
+#ds-project-info-modal #ds-project-info-close:hover { background: #395570 !important; }
+#ds-project-info-modal #ds-project-info-close:focus-visible {
+  outline: 2px solid #f3d477 !important;
+  outline-offset: 3px !important;
+}
+#ds-project-info-modal .ds-project-info__content {
+  box-sizing: border-box !important;
+  display: block !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  padding: 23px 26px 25px !important;
+  margin: 0 !important;
+  overflow: auto !important;
+  overscroll-behavior: contain !important;
+  background: transparent !important;
+  color: #e1eaf5 !important;
+  font: 400 15px/1.65 system-ui, -apple-system, sans-serif !important;
+  text-align: left !important;
+  overflow-wrap: anywhere !important;
+  scrollbar-color: #5a728e #111d2c;
+}
+#ds-project-info-modal .ds-project-info__content h1,
+#ds-project-info-modal .ds-project-info__content h2 {
+  display: block !important;
+  position: static !important;
+  color: #f5f8fd !important;
+  font: 720 clamp(21px, 3vw, 27px)/1.25 system-ui, sans-serif !important;
+  margin: 0 0 16px !important;
+  padding: 0 !important;
+  text-transform: none !important;
+  letter-spacing: -.02em !important;
+  text-shadow: none !important;
+  text-align: left !important;
+}
+#ds-project-info-modal .ds-project-info__content h3 {
+  display: block !important;
+  position: static !important;
+  color: #cce2ff !important;
+  font: 700 15px/1.4 system-ui, sans-serif !important;
+  margin: 20px 0 9px !important;
+  padding: 0 !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  text-shadow: none !important;
+  text-align: left !important;
+}
+#ds-project-info-modal .ds-project-info__content p {
+  display: block !important;
+  position: static !important;
+  color: #e1eaf5 !important;
+  font: 400 15px/1.65 system-ui, sans-serif !important;
+  text-align: left !important;
+  margin: 0 0 13px !important;
+  padding: 0 !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  text-shadow: none !important;
+}
+#ds-project-info-modal .ds-project-info-extra {
+  box-sizing: border-box !important;
+  display: block !important;
+  border: 1px solid #344e68 !important;
+  border-radius: 11px !important;
+  background: #1b2c3f !important;
+  padding: 13px 16px !important;
+  margin: 19px 0 !important;
+}
+#ds-project-info-modal .ds-project-info-extra h3 { margin-top: 0 !important; }
+#ds-project-info-modal .ds-project-info-extra p:last-child { margin-bottom: 0 !important; }
+#ds-project-info-modal .ds-project-info__content ul {
+  display: block !important;
+  list-style: disc outside !important;
+  margin: 0 0 15px !important;
+  padding: 0 0 0 22px !important;
+}
+#ds-project-info-modal .ds-project-info__content li {
+  display: list-item !important;
+  color: #e1eaf5 !important;
+  margin: 5px 0 !important;
+  padding: 0 !important;
+  font: 400 15px/1.5 system-ui, sans-serif !important;
+  list-style: disc outside !important;
+}
+#ds-project-info-modal .ds-project-info__content a {
+  color: #9ed5ff !important;
+  text-decoration: underline !important;
+  text-underline-offset: 2px !important;
+  font: inherit !important;
+  pointer-events: auto !important;
+}
+#ds-project-info-modal .ds-project-info__content a:hover { color: #e2f3ff !important; }
+@keyframes ds-project-info-enter {
+  from { opacity: 0; transform: translateY(5px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 540px) {
+  dialog#ds-project-info-modal { width: calc(100vw - 20px) !important; max-width: calc(100vw - 20px) !important; border-radius: 14px !important; }
+  #ds-project-info-modal .ds-project-info-modal-head { padding: 10px 15px !important; }
+  #ds-project-info-modal .ds-project-info__content { padding: 18px 17px 20px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog#ds-project-info-modal[open] { animation: none !important; }
+}

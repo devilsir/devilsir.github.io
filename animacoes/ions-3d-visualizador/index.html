@@ -20,21 +20,32 @@
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/ions-3d-visualizador/#webpage","url":"https://devilsir.github.io/animacoes/ions-3d-visualizador/","name":"Íons 3D — Visualizador de átomos, cátions e ânions","description":"Compare átomos neutros, cátions e ânions em 3D. Altere a carga e os prótons para explorar elétrons, camadas e tamanho da eletrosfera.","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/ions-3d-visualizador.jpg"}}</script>
     <script type="module" src="script.js"></script>
     <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="../../project-info.css">
-  </head>
+  
+    <link rel="stylesheet" href="../../project-info-modal.css?v=2">
+  <script defer src="../../project-info-modal.js?v=2"></script>
+</head>
   <body>
     <div id="root"></div>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h1>Íons 3D — Átomos, cátions e ânions</h1>
     <p>Visualize modelos de átomos neutros e íons em 3D. Altere o número de prótons e a carga para acompanhar a distribuição eletrônica em camadas e as mudanças na eletrosfera.</p>
     <p>Sugestão de atividade: compare um átomo com seu cátion e seu ânion e explique o efeito da atração nuclear e da repulsão eletrônica. O modelo é uma representação didática.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>Ao formar um c&#225;tion ou um &#226;nion, acompanhe a retirada ou a adi&#231;&#227;o de el&#233;trons sem alterar a identidade do elemento, definida pelo n&#250;mero de pr&#243;tons. Compare a ocupa&#231;&#227;o das camadas e a representa&#231;&#227;o da eletrosfera de esp&#233;cies neutras e carregadas, distinguindo carga el&#233;trica de n&#250;mero at&#244;mico.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../../animacoes/visualizador_raio/">Visualizador de Raio</a></li><li><a href="../../animacoes/rpg_raio_atomico/">RPG Raio Atômico — Campus Periodicum</a></li><li><a href="../../animacoes/quebra-cabeca-ionico-covalente/">Quebra-Cabeça Iônico e Covalente</a></li></ul>
     <p><a href="../../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
   </body>
 </html>

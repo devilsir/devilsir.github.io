@@ -31,8 +31,10 @@
     </style>
       <link rel="stylesheet" href="./src/style.css" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="stylesheet" href="../project-info.css">
-  </head>
+  
+    <link rel="stylesheet" href="../project-info-modal.css?v=2">
+  <script defer src="../project-info-modal.js?v=2"></script>
+</head>
   <body>
     <div id="boot-fallback">
       <div class="boot-fallback-panel">
@@ -82,16 +84,25 @@
 }</script>
     <script type="module" src="./src/main.js"></script>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h2>Wonder World: Atração Final</h2>
     <p>Jogo de terror e exploração em primeira pessoa. Investigue um complexo de entretenimento abandonado e descubra os mistérios de suas atrações.</p>
     <p>A experiência combina exploração, narrativa e atmosfera de suspense. Utilize as opções do jogo para adequar a experiência ao seu dispositivo.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>A investiga&#231;&#227;o acontece em primeira pessoa, com a explora&#231;&#227;o de espa&#231;os do complexo, busca de pistas e descoberta gradual da narrativa. A ilumina&#231;&#227;o, os elementos do cen&#225;rio e o &#225;udio ajudam a construir a tens&#227;o; explorar com aten&#231;&#227;o pode revelar detalhes que passam despercebidos em uma primeira visita.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../Noctis%20Eclipse/">Noctis Eclipse — RPG de fantasia sombria</a></li><li><a href="../GPT%20World/">GPT World: A Voz Partida</a></li></ul>
     <p><a href="../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
   </body>
 </html>

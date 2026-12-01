@@ -35,8 +35,10 @@
     <link rel="stylesheet" href="combat-cinematic.css?v=20261126-etapa4-v2" />
     <link rel="stylesheet" href="etapa3-world.css?v=20261126-etapa4-v2" />
     <link rel="stylesheet" href="etapa4-systems.css?v=20261126-etapa4-v2" />
-  <link rel="stylesheet" href="../project-info.css">
-  </head>
+  
+    <link rel="stylesheet" href="../project-info-modal.css?v=2">
+  <script defer src="../project-info-modal.js?v=2"></script>
+</head>
   <body data-faction="moonborn">
     <noscript
       ><div class="noscript">Noctis Eclipse precisa de JavaScript para funcionar.</div></noscript
@@ -586,16 +588,25 @@
     <script src="js/world-map.js?v=20261126-etapa4-v2"></script>
     <script src="js/app.js?v=20261126-etapa4-v2"></script>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h2>Noctis Eclipse — RPG de fantasia sombria</h2>
     <p>Crie um vampiro ou lobisomem, personalize o personagem e explore um mundo de fantasia sombria. Enfrente combates e desenvolva habilidades ao longo da aventura.</p>
     <p>A experiência é voltada à exploração, narrativa e progressão de personagem.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>A cria&#231;&#227;o do personagem inclui forma, tra&#231;os, marcas, indument&#225;ria e especializa&#231;&#227;o. A aventura re&#250;ne ca&#231;adas, arenas, miss&#245;es, mercadores, invent&#225;rio, ref&#250;gio, cl&#227;s e besti&#225;rio, permitindo organizar equipamentos e desenvolver a pr&#243;pria linhagem no universo de vampiros e lobisomens.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../GPT%20World/">GPT World: A Voz Partida</a></li><li><a href="../Wonder%20World/">Wonder World: Atração Final</a></li><li><a href="../Chemscape/">CHEMSCAPE: Duas Leis</a></li></ul>
     <p><a href="../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
   </body>
 </html>

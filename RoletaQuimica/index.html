@@ -32,7 +32,9 @@
 
 <link rel="stylesheet" href="./editmode-v3-style.css?v=25" id="editmode-v3-style">
 
-<link rel="stylesheet" href="../project-info.css">
+
+  <link rel="stylesheet" href="../project-info-modal.css?v=2">
+  <script defer src="../project-info-modal.js?v=2"></script>
 </head>
 <body class="startupLoading">
 <div class="viewport"><main id="stage" class="stage">
@@ -116,16 +118,25 @@
 <script src="./index.js?v=42"></script>
 <script src="./pwa.js?v=3"></script>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h2>Roleta Química — Quiz de ciências e inglês</h2>
     <p>Gire a roleta para responder perguntas de Química, Física e Biologia. O modo Café com Ciência aborda preparo, temperatura, pressão e fermentação; há também modos de Inglês para o 6º ao 9º ano.</p>
     <p>Sugestão de uso em turma: discuta o raciocínio por trás das respostas, revise conceitos e aproveite os erros como ponto de partida para novas perguntas.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>Os modos de jogo organizam bancos de quest&#245;es por &#225;rea e ano, incluindo a Roleta Qu&#237;mica do Caf&#233;, com situa&#231;&#245;es ligadas a extra&#231;&#227;o, preparo e transforma&#231;&#245;es da mat&#233;ria. O hist&#243;rico de partidas e a exporta&#231;&#227;o em planilha permitem revisar resultados e selecionar assuntos que precisam ser retomados.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../animacoes/cafe_lab/">Café Lab</a></li><li><a href="../CHEMCORE-Ruptura-Elemental/">CHEMCORE: Ruptura Elemental</a></li><li><a href="../LEXICON-AEGIS/">Lexicon Aegis — Aprendizagem de inglês</a></li></ul>
     <p><a href="../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
 </body>
 </html>

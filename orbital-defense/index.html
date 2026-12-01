@@ -22,6 +22,8 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="style-mobile.css">
 <link rel="stylesheet" href="style-teacher.css">
+  <link rel="stylesheet" href="../project-info-modal.css?v=2">
+  <script defer src="../project-info-modal.js?v=2"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -98,5 +100,21 @@
 <script src="js/cloud.js"></script><script src="js/assets.js"></script><script src="js/progress.js"></script><script src="js/arsenal.js"></script><script src="js/audio.js"></script><script src="js/physics.js"></script><script src="js/content.js"></script><script src="game.js"></script><script src="js/expansion.js"></script><script src="js/ui.js"></script><script src="js/teacher-console.js"></script><script src="js/student-access.js"></script><script src="js/session.js"></script>
 <div id="rotateNotice" role="status" aria-live="polite"><div class="rotate-symbol" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><rect x="21" y="9" width="22" height="46" rx="5" stroke="currentColor" stroke-width="3"/><path d="M29 48h6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M13 21c-7 8-7 23 3 31M51 43c7-8 7-23-3-31" stroke="#ffd68d" stroke-width="3" stroke-linecap="round"/><path d="m10 43 6 9 8-6M54 21l-6-9-8 6" stroke="#ffd68d" stroke-width="3" stroke-linecap="round"/></svg></div><span>ORBITAL! · JOGABILIDADE MOBILE</span><h2>Gire o celular para jogar</h2><p>O campo de batalha foi preparado para a posição horizontal. Vire seu aparelho para visualizar todas as rotas, planetas e comandos.</p></div>
 <script src="js/mobile.js"></script>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
+  <div class="ds-project-info__content">
+    <h2>ORBITAL! Defense — F&#237;sica e estrat&#233;gia orbital</h2>
+    <p>Jogo de estrat&#233;gia e defesa que utiliza &#243;rbitas, gravidade e trajet&#243;rias para apresentar conceitos de F&#237;sica e Astronomia em uma campanha interativa.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>Planeje as defesas e gerencie constru&#231;&#245;es durante as batalhas. No laborat&#243;rio orbital, altere a massa e a dist&#226;ncia relativas para observar o movimento e discutir como essas vari&#225;veis se relacionam com a gravita&#231;&#227;o e as leis de Kepler.</p>
+    </section>
+    <p><a href="../">Voltar à Central de Projetos</a></p>
+  </div>
+</dialog>
 </body>
 </html>

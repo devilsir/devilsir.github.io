@@ -23,7 +23,9 @@
 <link rel="stylesheet" href="./choratimbo.css">
 <link rel="stylesheet" href="./mobile.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
-<link rel="stylesheet" href="../project-info.css">
+
+  <link rel="stylesheet" href="../project-info-modal.css?v=2">
+  <script defer src="../project-info-modal.js?v=2"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -85,16 +87,25 @@
 <div id="specialToast" class="toast">MUAHAHAHAHA 😈</div>
 <script type="module" src="./js/choratimbo.js"></script>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h1>Chora Timbó — Cena interativa 3D</h1>
     <p>Experiência de humor em 3D. Interaja com o personagem e descubra suas animações e reações sonoras.</p>
     <p>O projeto integra modelagem, animação e reprodução de áudio em uma cena interativa para navegador.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>Al&#233;m de acionar as rea&#231;&#245;es do personagem na cena, voc&#234; pode gerar uma grava&#231;&#227;o da anima&#231;&#227;o em GIF ou v&#237;deo WebM, ajustando largura, altura e dura&#231;&#227;o. O experimento aproxima interpreta&#231;&#227;o de movimento, enquadramento e sincroniza&#231;&#227;o de &#225;udio em uma experi&#234;ncia de humor.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../effects/">Effects Lab — Modelos, animações e efeitos 3D</a></li><li><a href="../Sobre/">Lucas Xavier Nardelli — Sobre o autor</a></li></ul>
     <p><a href="../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
 </body>
 </html>

@@ -21,7 +21,9 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/chat.css">
   <link rel="stylesheet" href="css/effects.css">
-<link rel="stylesheet" href="../project-info.css">
+
+  <link rel="stylesheet" href="../project-info-modal.css?v=2">
+  <script defer src="../project-info-modal.js?v=2"></script>
 </head>
 <body>
 <div id="clubOverlay">
@@ -59,16 +61,25 @@
   <script src="js/discoEffect.js"></script>
   <script src="js/app.js"></script>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h1>Lucas Xavier Nardelli — Sobre o autor</h1>
     <p>Portfólio de programação, modelagem 3D, jogos e recursos educacionais. O retrato interativo apresenta projetos e ferramentas desenvolvidos pelo autor.</p>
     <p>Explore também os recursos da Central de Projetos e o SiMoEns, plataforma de ensino, modelagem e simulação em Química.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>O retrato em 3D funciona como uma apresenta&#231;&#227;o interativa do autor. A experi&#234;ncia re&#250;ne uma cena animada e caminhos para o laborat&#243;rio de efeitos, os jogos e os recursos de ensino de Qu&#237;mica, permitindo conhecer diferentes frentes de desenvolvimento a partir do portf&#243;lio.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../effects/">Effects Lab — Modelos, animações e efeitos 3D</a></li><li><a href="../choratimbo/">Chora Timbó — Cena interativa 3D</a></li><li><a href="../QuimiCraft/">QuimiCraft</a></li><li><a href="https://quimicavisualufv.github.io/Quimica-Visual/">SiMoEns — Ensino de Química</a></li></ul>
     <p><a href="../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
 </body>
 </html>

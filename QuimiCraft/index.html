@@ -26,6 +26,8 @@
 <link rel="stylesheet" href="styles/vehicles.css?v=3">
 <link rel="stylesheet" href="styles/catalog.css?v=13">
 <link rel="stylesheet" href="styles/exploration-map.css?v=3">
+  <link rel="stylesheet" href="../project-info-modal.css?v=2">
+  <script defer src="../project-info-modal.js?v=2"></script>
 </head>
 <body>
 <div id="game"></div>
@@ -691,5 +693,21 @@
 <script src="js/commands.js?v=11"></script>
 <script src="js/build-grid.js?v=2"></script>
 <script src="js/game.js?v=103"></script>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
+  <div class="ds-project-info__content">
+    <h2>QuimiCraft — Sobreviv&#234;ncia, constru&#231;&#227;o e Qu&#237;mica</h2>
+    <p>Um mundo voxel que integra explora&#231;&#227;o, sobreviv&#234;ncia, constru&#231;&#227;o e miss&#245;es educativas de Qu&#237;mica. Escolha uma experi&#234;ncia livre ou comece com a pr&#225;tica guiada.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>Personalize o personagem, consulte o cat&#225;logo ilustrado e explore os recursos e constru&#231;&#245;es do mundo. A experi&#234;ncia permite salvar, exportar e restaurar mundos; as configura&#231;&#245;es de dist&#226;ncia de renderiza&#231;&#227;o, &#225;gua, sombras e criaturas ajudam a adaptar o desempenho ao dispositivo.</p>
+    </section>
+    <p><a href="../">Voltar à Central de Projetos</a></p>
+  </div>
+</dialog>
 </body>
 </html>

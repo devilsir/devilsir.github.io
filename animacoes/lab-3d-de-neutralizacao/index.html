@@ -20,21 +20,32 @@
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/lab-3d-de-neutralizacao/#webpage","url":"https://devilsir.github.io/animacoes/lab-3d-de-neutralizacao/","name":"Lab 3D de Neutralização — Simulador de titulação ácido-base","description":"Simule titulações ácido-base em 3D, ajuste reagentes e concentrações e compare curvas de pH, indicadores e pontos de equivalência.","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/lab-3d-de-neutralizacao.jpg"}}</script>
     <script type="module" src="script.js"></script>
     <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="../../project-info.css">
-  </head>
+  
+    <link rel="stylesheet" href="../../project-info-modal.css?v=2">
+  <script defer src="../../project-info-modal.js?v=2"></script>
+</head>
   <body>
     <div id="root"></div>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h1>Lab 3D de Neutralização — Titulação ácido-base</h1>
     <p>Escolha ácido, base e indicador, ajuste concentrações e controle o volume adicionado pela bureta. Compare curvas de pH e explore a reação de neutralização.</p>
     <p>Sugestão de atividade: antecipe o ponto de equivalência, compare a curva obtida com a faixa de viragem do indicador e discuta a influência das concentrações.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>Na titula&#231;&#227;o virtual, acompanhe a adi&#231;&#227;o gradual de titulante e a evolu&#231;&#227;o do pH, observando tamb&#233;m a mudan&#231;a de cor do indicador. A escolha de &#225;cido, base e concentra&#231;&#227;o permite comparar diferentes condi&#231;&#245;es de equival&#234;ncia e distinguir o ponto de equival&#234;ncia te&#243;rico do ponto final observado na pr&#225;tica.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../../animacoes/cafe_lab/">Café Lab</a></li><li><a href="../../animacoes/hotel-alchy/">Hotel Alchy — Laboratório de Química 3D</a></li><li><a href="../../animacoes/marcha-cations-poema/">Marcha dos Cátions — Laboratório interativo</a></li></ul>
     <p><a href="../../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
   </body>
 </html>

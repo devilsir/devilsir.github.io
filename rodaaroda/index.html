@@ -30,7 +30,9 @@
     }
   }
   </script>
-<link rel="stylesheet" href="../project-info.css">
+
+  <link rel="stylesheet" href="../project-info-modal.css?v=2">
+  <script defer src="../project-info-modal.js?v=2"></script>
 </head>
 <body>
   <section id="modeMenu" class="mode-menu" role="dialog" aria-modal="true" aria-labelledby="modeMenuTitle">
@@ -240,16 +242,25 @@
   <script src="./config.js?v=20261003-clean3"></script>
   <script type="module" src="./app.js?v=20261003-clean3"></script>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h2>Roda a Roda — Jogo de palavras</h2>
     <p>Treine vocabulário e raciocínio com enigmas de palavras. Gire a roda, descubra letras e use as pistas para encontrar a resposta, individualmente ou em grupo.</p>
     <p>Sugestão de uso: discuta o significado das palavras encontradas e proponha novas pistas para revisar vocabulário.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>&#201; poss&#237;vel jogar com uma a quatro pessoas no mesmo computador ou criar uma sala multijogador para participantes em navegadores diferentes. Durante as rodadas, os jogadores giram a roda, tentam letras, usam dicas e prop&#245;em solu&#231;&#245;es para os enigmas, combinando vocabul&#225;rio e estrat&#233;gia.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../RoletaQuimica/">Roleta Química — Quiz de ciências e inglês</a></li><li><a href="../LEXICON-AEGIS/">Lexicon Aegis — Aprendizagem de inglês</a></li></ul>
     <p><a href="../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
 </body>
 </html>

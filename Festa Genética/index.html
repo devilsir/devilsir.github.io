@@ -22,7 +22,9 @@
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/animations.css">
-<link rel="stylesheet" href="../project-info.css">
+
+  <link rel="stylesheet" href="../project-info-modal.css?v=2">
+  <script defer src="../project-info-modal.js?v=2"></script>
 </head>
 <body>
   <!-- Gradientes botânicos compartilhados -->
@@ -111,16 +113,25 @@
   <script src="js/detective.js"></script>
   <script src="js/main.js"></script>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h1>Festa Genética — Floricultura e Dossiê 46</h1>
     <p>Explore padrões de herança em uma floricultura interativa. Faça cruzamentos, compare os descendentes e investigue casos envolvendo tipos sanguíneos ABO e Rh no Dossiê 46.</p>
     <p>Sugestão de atividade: formule previsões antes dos cruzamentos, compare os resultados e diferencie genótipo de fenótipo.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>Na estufa e na floricultura, os cruzamentos permitem acompanhar a express&#227;o de caracter&#237;sticas e a diversidade dos descendentes. No Dossi&#234; 46, a investiga&#231;&#227;o trabalha a compatibilidade de hip&#243;teses com os sistemas ABO e Rh, mostrando como a an&#225;lise de alelos complementa a observa&#231;&#227;o de fen&#243;tipos.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../C%C3%A9lulas/">CitoLab 3D — Laboratório virtual de Biologia</a></li><li><a href="../RoletaQuimica/">Roleta Química — Quiz de ciências e inglês</a></li></ul>
     <p><a href="../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
 </body>
 </html>

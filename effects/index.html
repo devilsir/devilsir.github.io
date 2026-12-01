@@ -20,7 +20,9 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/effects/#webpage","url":"https://devilsir.github.io/effects/","name":"Effects Lab — Visualizador de modelos e efeitos 3D","description":"Experimente personagens, animações e efeitos visuais de fogo, gelo e luz em um laboratório interativo de modelos e efeitos 3D.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/effects-lab.jpg"}}</script>
 <link rel="stylesheet" href="./css/style.css">
 <link rel="icon" href="./favicon.ico" sizes="any">
-<link rel="stylesheet" href="../project-info.css">
+
+  <link rel="stylesheet" href="../project-info-modal.css?v=2">
+  <script defer src="../project-info-modal.js?v=2"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -152,16 +154,25 @@
 <script type="text/javascript" src="./js/asset-paths.js?v=20260731-pet-sizes-random"></script>
 <script type="text/javascript" src="./js/app-classic.js?v=20260731-pets-world-studio-runtime-fix2"></script>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h2>Effects Lab — Modelos, animações e efeitos 3D</h2>
     <p>Escolha um personagem, mude suas ações e teste efeitos visuais de fogo, gelo, luz e outros elementos. Explore como animações e efeitos se combinam em experiências 3D.</p>
     <p>O laboratório pode apoiar a exploração de composição visual, movimento e efeitos em jogos digitais.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>O est&#250;dio permite selecionar personagens, percorrer suas anima&#231;&#245;es, alterar a velocidade, equipar itens e combinar personagens com pets. Tamb&#233;m h&#225; controles de c&#226;mera, cen&#225;rio, ilumina&#231;&#227;o e detalhes ambientais, &#250;teis para comparar o mesmo movimento em diferentes composi&#231;&#245;es de efeitos visuais.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../choratimbo/">Chora Timbó — Cena interativa 3D</a></li><li><a href="../Sobre/">Lucas Xavier Nardelli — Sobre o autor</a></li><li><a href="../Pocket-Companions/">Pocket Companions — Companheiros virtuais 3D</a></li></ul>
     <p><a href="../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
 </body>
 </html>

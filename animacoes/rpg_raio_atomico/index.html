@@ -20,7 +20,9 @@
   <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/rpg_raio_atomico.jpg">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/rpg_raio_atomico/#webpage","url":"https://devilsir.github.io/animacoes/rpg_raio_atomico/","name":"RPG Raio Atômico — Jogo de propriedades periódicas","description":"Resolva enigmas de Química em um RPG sobre raio atômico e iônico, camadas eletrônicas, blindagem e tendências da tabela periódica.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/rpg_raio_atomico.jpg"}}</script>
   <link href="style.css" rel="stylesheet">
-<link rel="stylesheet" href="../../project-info.css">
+
+  <link rel="stylesheet" href="../../project-info-modal.css?v=2">
+  <script defer src="../../project-info-modal.js?v=2"></script>
 </head>
 <body>
   <header class="hud" id="hud" aria-label="Informações do jogo">
@@ -66,16 +68,25 @@
   <script src="data.js"></script>
   <script src="script.js"></script>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h1>RPG Raio Atômico — Campus Periodicum</h1>
     <p>Explore o Campus Periodicum e resolva enigmas na Floresta da Blindagem e no Pântano Isoeletrônico. Use tendências da tabela periódica, camadas eletrônicas e número de prótons para comparar raios.</p>
     <p>Sugestão de aprendizagem: justifique as respostas a partir da carga nuclear, blindagem e número de camadas, em vez de apenas memorizar a ordem dos elementos.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>No Campus Periodicum, as respostas dependem de entender por que esp&#233;cies com mais camadas podem ter raios maiores e por que esp&#233;cies isoeletr&#244;nicas apresentam tamanhos diferentes. Os desafios da Floresta da Blindagem e do P&#226;ntano Isoeletr&#244;nico transformam essas compara&#231;&#245;es em etapas da aventura, com mapa, intera&#231;&#227;o e explora&#231;&#227;o.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../../animacoes/visualizador_raio/">Visualizador de Raio</a></li><li><a href="../../animacoes/ions-3d-visualizador/">Íons 3D — Átomos, cátions e ânions</a></li><li><a href="../../QuimiCraft/">QuimiCraft</a></li></ul>
     <p><a href="../../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
 </body>
 </html>

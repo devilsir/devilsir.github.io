@@ -55,7 +55,9 @@
   <link rel="stylesheet" href="css/styles.css?v=20261030-imageopt1">
   <link rel="stylesheet" href="css/interface.css?v=20261113-fachadas1">
 
-<link rel="stylesheet" href="../project-info.css">
+
+  <link rel="stylesheet" href="../project-info-modal.css?v=2">
+  <script defer src="../project-info-modal.js?v=2"></script>
 </head>
 <body>
 <div id="app">
@@ -95,15 +97,24 @@
 <script src="js/app-loader.js"></script>
 <script src="js/pwa.js" defer></script>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
-<details id="ds-project-info" class="ds-project-info">
-  <summary>Sobre o projeto</summary>
+<!-- DS-PROJECT-INFO-MODAL:v2 -->
+<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
+  <div class="ds-project-info-modal-head">
+    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
+    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
+  </div>
   <div class="ds-project-info__content">
     <h2>VOICES: Reboot the Story</h2>
     <p>RPG educacional ambientado em New Harmony. Diálogos e missões em inglês ajudam a recuperar memórias e conhecer histórias e culturas negras, com espaço para refletir sobre ancestralidade, diversidade e racismo.</p>
     <p>Sugestão pedagógica: retome palavras e expressões dos diálogos e debata as escolhas narrativas e as perspectivas apresentadas.</p>
+    <section class="ds-project-info-extra">
+      <h3>O que você encontra</h3>
+      <p>Na cidade de New Harmony, o jogador investiga a falha do arquivo com a ajuda de PIX, registra descobertas no di&#225;rio e no caderno e consulta o atlas, as vozes e os objetos. As atividades conectam compreens&#227;o do ingl&#234;s a diferentes hist&#243;rias, pr&#225;ticas culturais e fontes, com recursos espec&#237;ficos no modo professor.</p>
+    </section>
     <h3>Explore também</h3>
     <ul><li><a href="../English-Quest-The-Lost-Signal/">English Quest: The Lost Signal</a></li><li><a href="../Echobound%20the%20lost%20language/">ECHOBOUND: The Lost Language</a></li><li><a href="../LEXICON-AEGIS/">Lexicon Aegis — Aprendizagem de inglês</a></li></ul>
     <p><a href="../">Voltar à Central de Projetos</a></p>
+  
   </div>
-</details>
+</dialog>
 </body></html>
