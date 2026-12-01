@@ -1,0 +1,173 @@
+// =============================================================================
+// game/events.js — Diretor de eventos dinâmicos para sustentar a tensão:
+// luzes apagando em cadeia, portas batendo ao longe, passos fantasmas, batidas
+// na parede, sussurros, ecos na água, quedas de energia e alucinações.
+// Cada bioma lista os eventos possíveis em BIOMES[id].events.
+// =============================================================================
+import * as THREE from 'three';
+
+const _v = new THREE.Vector3();
+
+/** Sustos extras com sons gravados (somados aos eventos de BIOMES[id].events). */
+const EXTRA_EVENTS = {
+  lobby: ['distantScream', 'metalBang'],
+  warehouse: ['metalBang', 'metalBang', 'distantScream'],
+  pipes: ['metalBang', 'distantScream', 'crying'],
+  substation: ['metalBang'],
+  office: ['crying', 'distantScream'],
+  hotel: ['crying', 'distantScream', 'laugh'],
+  suburbs: ['distantScream', 'crying'],
+  fun: ['laugh', 'laugh', 'distantScream'],
+  archives: ['crying', 'whisper'],
+};
+
+export class EventDirector {
+  constructor(game) {
+    this.game = game;
+    this.timer = 15;
+    this.phantom = null;
+    this.outageEnd = 0;
+  }
+
+  reset() {
+    this.timer = 12 + Math.random() * 10;
+    this._removePhantom();
+    this.outageEnd = 0;
+  }
+
+  /** Posição a `dist` metros do jogador numa direção (relativa ao olhar). */
+  _around(dist, behind = false) {
+    const p = this.game.player.pos;
+    const cam = this.game.camera.getWorldDirection(_v);
+    let a = Math.atan2(cam.x, cam.z) + (behind ? Math.PI : 0) + (Math.random() - 0.5) * 1.6;
+    return { x: p.x + Math.sin(a) * dist, y: 1.4, z: p.z + Math.cos(a) * dist };
+  }
+
+  update(dt, level) {
+    const g = this.game;
+    if (this.outageEnd > 0) {
+      this.outageEnd -= dt;
+      if (this.outageEnd <= 0) {
+        g.audio.powerUp();
+        g.audio.fluorescentIgnite();
+      }
+    }
+    this._updatePhantom(dt, level);
+    const events = [...level.biome.events, ...(EXTRA_EVENTS[level.id] || [])];
+    if (!events.length) return;
+    this.timer -= dt;
+    if (this.timer > 0) return;
+    this.timer = 14 + Math.random() * 22;
+    const ev = events[Math.floor(Math.random() * events.length)];
+    this.fire(ev, level);
+  }
+
+  fire(ev, level) {
+    const g = this.game;
+    const p = g.player;
+    switch (ev) {
+      case 'chainFlicker':
+        level.chainFlicker(p.pos, Math.random() < 0.5 ? 1 : -1);
+        g.audio.crackle({ x: p.pos.x, y: 2.8, z: p.pos.z }, 0.6);
+        break;
+      case 'phantomSteps':
+        g.audio.phantomSteps(this._around(6 + Math.random() * 3, true), level.biome.footsteps);
+        p.sanity = Math.max(0, p.sanity - 0.02);
+        break;
+      case 'knock':
+        g.audio.knock(this._around(4 + Math.random() * 4));
+        break;
+      case 'doorSlam':
+        g.audio.doorSlam(this._around(15 + Math.random() * 10));
+        g.shake = 0.3;
+        break;
+      case 'whisper':
+        if (p.sanity < 0.75) {
+          g.audio.whisper(1.2 - p.sanity);
+          p.sanity = Math.max(0, p.sanity - 0.01);
+        }
+        break;
+      case 'waterEcho':
+        g.audio.splash(this._around(12 + Math.random() * 10));
+        break;
+      case 'powerOutage':
+        level.blackout = 4 + Math.random() * 5;
+        this.outageEnd = level.blackout;
+        g.audio.powerDown();
+        g.toast('A energia caiu.', 2);
+        break;
+      case 'hallucination':
+        this._spawnPhantom(level);
+        break;
+      case 'distantScream':
+        g.audio.scream?.(this._around(22 + Math.random() * 12), true);
+        p.sanity = Math.max(0, p.sanity - 0.02);
+        break;
+      case 'laugh':
+        g.audio.laugh?.(this._around(10 + Math.random() * 8, true));
+        p.sanity = Math.max(0, p.sanity - 0.02);
+        break;
+      case 'metalBang':
+        g.audio.metalBang?.(this._around(18 + Math.random() * 12));
+        g.shake = 0.15;
+        break;
+      case 'crying':
+        g.audio.cry?.(this._around(12 + Math.random() * 8));
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ---- Alucinação: silhueta parada no fim do corredor que some ao ser encarada
+  _spawnPhantom(level) {
+    if (this.phantom) return;
+    const g = this.game;
+    const p = g.player.pos;
+    const dir = g.camera.getWorldDirection(_v).setY(0).normalize();
+    let dist = 14;
+    while (dist > 6 && level.collision.segmentBlocked(p.x, p.z, p.x + dir.x * dist, p.z + dir.z * dist)) dist -= 2;
+    if (dist <= 6) return;
+    const mat = new THREE.MeshBasicMaterial({ color: 0x050303, transparent: true, opacity: 0.9 });
+    const fig = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.6, 4, 8), mat);
+    body.position.y = 1.2;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), mat);
+    head.position.y = 2.25;
+    fig.add(body, head);
+    fig.position.set(p.x + dir.x * dist, 0, p.z + dir.z * dist);
+    level.group.add(fig);
+    this.phantom = { fig, mat, level, life: 7, seen: 0 };
+    g.audio.whisper(0.8);
+  }
+
+  _updatePhantom(dt, level) {
+    const ph = this.phantom;
+    if (!ph) return;
+    if (ph.level !== level) return this._removePhantom();
+    const g = this.game;
+    ph.life -= dt;
+    const to = _v.set(ph.fig.position.x - g.camera.position.x, 1.5 - g.camera.position.y, ph.fig.position.z - g.camera.position.z);
+    const d = to.length();
+    const looking = to.normalize().dot(g.camera.getWorldDirection(new THREE.Vector3())) > 0.95;
+    if (looking) ph.seen += dt;
+    ph.mat.opacity = Math.min(0.9, ph.life) * (1 - Math.min(1, ph.seen * 2.5));
+    if (ph.seen > 0.4 || d < 6 || ph.life <= 0) {
+      if (ph.seen > 0.4) {
+        g.player.sanity = Math.max(0, g.player.sanity - 0.05);
+        g.audio.staticBurst();
+        g.postfx.uniforms.uGlitch.value = 0.5;
+      }
+      this._removePhantom();
+    }
+  }
+
+  _removePhantom() {
+    const ph = this.phantom;
+    if (!ph) return;
+    ph.level.group.remove(ph.fig);
+    ph.fig.traverse((o) => o.geometry?.dispose());
+    ph.mat.dispose();
+    this.phantom = null;
+  }
+}

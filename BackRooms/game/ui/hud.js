@@ -1,0 +1,148 @@
+// =============================================================================
+// game/ui/hud.js — HUD: medidores, atalhos, alerta, postura, prompt, toast, cartão de título
+// Mixin: métodos copiados para o protótipo de UI (ver game/ui/ui.js).
+// =============================================================================
+import { ITEMS, useItem } from '../items.js';
+import { $ } from './ui.js';
+
+export class UIHud {
+  // ---------------------------------------------------------------------------
+  // HUD
+  // ---------------------------------------------------------------------------
+  showHUD(on) {
+    this.el.hud.classList.toggle('show', on);
+  }
+
+  updateHUD(p) {
+    const set = (key, v, low, extra) => {
+      const m = this.el.meters[key];
+      const r = Math.round(v * 100);
+      if (this.cache[key] !== r) {
+        m.querySelector('.fill').style.transform = `scaleX(${v})`;
+        this.cache[key] = r;
+      }
+      m.classList.toggle('low', low);
+      if (extra) for (const [c, on] of Object.entries(extra)) m.classList.toggle(c, on);
+    };
+    set('battery', p.battery, p.battery < 0.15, { off: !p.flashOn });
+    set('stamina', p.stamina, p.exhausted, { full: p.stamina >= 0.999 });
+    set('sanity', p.sanity, p.sanity < 0.3);
+    set('energy', p.energy, p.energy < 0.2);
+  }
+
+  /** Créditos no canto da tela. */
+  updateMoney() {
+    const el = document.getElementById('money');
+    if (el) el.textContent = `${this.game.economy?.money ?? 0} cr`;
+  }
+
+  updateQuick() {
+    this.updateMoney();
+    this.game.footage?.refreshHud();
+    const inv = this.game.inventory;
+    this.el.quick.innerHTML = ['battery', 'almond_water', 'ration']
+      .map((id) => `<span class="${inv.count(id) ? '' : 'empty'}"><kbd>${ITEMS[id].quick}</kbd> ${ITEMS[id].name.split(' ')[0]} ×${inv.count(id)}</span>`)
+      .join('');
+  }
+
+  /** Frestas do esconderijo. */
+  setHidden(on) {
+    $('hide-overlay')?.classList.toggle('show', !!on);
+  }
+
+  /** Câmera ligada/desligada (ícone REC some). */
+  setCamera(on) {
+    document.body.classList.toggle('cam-off', !on);
+  }
+
+  /** Olho de alerta (quanto alguma entidade já percebeu você) + postura. */
+  updateStealth(p, alert, chasing, vis) {
+    const a = $('alert');
+    if (a) {
+      const v = Math.round(alert * 20) / 20;
+      if (this.cache.alert !== v || this.cache.chasing !== chasing) {
+        a.style.setProperty('--a', v.toFixed(2));
+        a.classList.toggle('show', v > 0.05 || chasing);
+        a.classList.toggle('chase', chasing);
+        this.cache.alert = v;
+        this.cache.chasing = chasing;
+      }
+    }
+    const st = $('stance');
+    if (st) {
+      const t = p.hidden ? 'ESCONDIDO' : p.swimming ? 'NADANDO' : p.crouching ? 'AGACHADO' : '';
+      const lit = p.hidden ? '' : vis > 0.5 ? 'VISÍVEL' : vis < 0.25 ? 'NA SOMBRA' : '';
+      const txt = [t, lit].filter(Boolean).join(' · ');
+      if (this.cache.stance !== txt) {
+        st.textContent = txt;
+        this.cache.stance = txt;
+      }
+    }
+  }
+
+  setBiomeLabel(text) {
+    this.el.biome.textContent = text;
+  }
+
+  prompt(html) {
+    if (html === this.lastPrompt) return;
+    this.lastPrompt = html;
+    this.el.prompt.innerHTML = html;
+    this.el.prompt.classList.toggle('show', !!html);
+  }
+
+  toast(msg, seconds = 3) {
+    this.el.toast.textContent = msg;
+    this.el.toast.classList.add('show');
+    this.toastT = seconds;
+  }
+
+  /** Legenda de fala (intro e falas do grupo). who = nome, color = cor do nome. */
+  subtitle(who, text, color = '#f4e8b0', seconds = 3) {
+    const el = document.getElementById('subtitle');
+    if (!el) return;
+    el.innerHTML = text ? `${who ? `<b style="color:${color}">${who}:</b> ` : ''}${String(text).replace(/</g, '&lt;')}` : '';
+    el.classList.toggle('show', !!text);
+    this.subT = text ? seconds : 0;
+  }
+
+  /** Cartão de título ao entrar num bioma. */
+  titleCard(biome, first, variant) {
+    const t = this.el.title;
+    const name = biome.id === 'shelter' ? (variant === 'bntg' ? 'Posto B.N.T.G.' : 'Posto M.E.G.') : biome.name;
+    t.querySelector('.tc-name').textContent = name;
+    t.querySelector('.tc-title').textContent = biome.id === 'shelter' ? 'Área segura' : biome.title;
+    t.querySelector('.tc-sub').textContent = first ? 'novo local registrado no diário' : '';
+    t.classList.toggle('danger', biome.id === 'emergency');
+    t.classList.add('show');
+    this.titleT = 3.5;
+    this.setBiomeLabel(`${name} — ${biome.id === 'shelter' ? 'Área segura' : biome.title}`.toUpperCase());
+  }
+
+  detectorPulse(strength) {
+    const d = this.el.detector;
+    d.style.setProperty('--s', strength.toFixed(2));
+    d.classList.remove('ping');
+    void d.offsetWidth;
+    d.classList.add('ping');
+  }
+
+  showSkip(on) {
+    this.el.skip.classList.toggle('show', on);
+  }
+
+  update(dt) {
+    if (this.subT > 0) {
+      this.subT -= dt;
+      if (this.subT <= 0) document.getElementById('subtitle')?.classList.remove('show');
+    }
+    if (this.toastT > 0) {
+      this.toastT -= dt;
+      if (this.toastT <= 0) this.el.toast.classList.remove('show');
+    }
+    if (this.titleT > 0) {
+      this.titleT -= dt;
+      if (this.titleT <= 0) this.el.title.classList.remove('show');
+    }
+  }
+}

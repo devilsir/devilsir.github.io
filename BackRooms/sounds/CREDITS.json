@@ -1,0 +1,530 @@
+[
+ {
+  "file": "scream_1.mp3",
+  "title": "Demonic Woman Scream.wav",
+  "author": "nick121087",
+  "duration": 4.45833,
+  "source": "https://freesound.org/people/nick121087/sounds/333832/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "scream_2.mp3",
+  "title": "Scream",
+  "author": "claracarpintero",
+  "duration": 1.19583,
+  "source": "https://freesound.org/people/claracarpintero/sounds/219856/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "scream_3.mp3",
+  "title": "Girl Screaming_01.wav",
+  "author": "tomattka",
+  "duration": 1.54244,
+  "source": "https://freesound.org/people/tomattka/sounds/400183/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "scream_far_1.mp3",
+  "title": "Grito-hombre.aif",
+  "author": "esmayorga",
+  "duration": 1.83617,
+  "source": "https://freesound.org/people/esmayorga/sounds/356313/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "scream_far_2.mp3",
+  "title": "Haunted 1",
+  "author": "DavidKronberg",
+  "duration": 1.52043,
+  "source": "https://freesound.org/people/DavidKronberg/sounds/789680/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "whisper_1.mp3",
+  "title": "Creepy Whispering",
+  "author": "RaspberryTickle",
+  "duration": 4.08671,
+  "source": "https://freesound.org/people/RaspberryTickle/sounds/234044/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "whisper_2.mp3",
+  "title": "whispers and screams",
+  "author": "Fyodore",
+  "duration": 3.81739,
+  "source": "https://freesound.org/people/Fyodore/sounds/211872/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "whisper_3.mp3",
+  "title": "\"Behind you\" whisper",
+  "author": "pjhodson",
+  "duration": 3.0302,
+  "source": "https://freesound.org/people/pjhodson/sounds/223412/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "growl_1.mp3",
+  "title": "DRAGON_ROAR.wav",
+  "author": "JoelAudio",
+  "duration": 2.47367,
+  "source": "https://freesound.org/people/JoelAudio/sounds/85568/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "growl_2.mp3",
+  "title": "Grunt.wav",
+  "author": "punisherman",
+  "duration": 2.64,
+  "source": "https://freesound.org/people/punisherman/sounds/370036/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "growl_3.mp3",
+  "title": "elaine-growl.wav",
+  "author": "Miselaineous",
+  "duration": 2.8332,
+  "source": "https://freesound.org/people/Miselaineous/sounds/63668/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "creature_breath_1.mp3",
+  "title": "Male_Breath_Fast_Loop_Stereo.wav",
+  "author": "Nox_Sound",
+  "duration": 5.17598,
+  "source": "https://freesound.org/people/Nox_Sound/sounds/554907/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "creature_breath_2.mp3",
+  "title": "Dino Hiss Dragon Roar",
+  "author": "999999990",
+  "duration": 5.74694,
+  "source": "https://freesound.org/people/999999990/sounds/320345/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "jumpscare_1.mp3",
+  "title": "Jump scare sound 3",
+  "author": "dangthaiduy007",
+  "duration": 1.63531,
+  "source": "https://freesound.org/people/dangthaiduy007/sounds/341670/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "jumpscare_2.mp3",
+  "title": "Jumpscare 1",
+  "author": "zombyKlr",
+  "duration": 2.33902,
+  "source": "https://freesound.org/people/zombyKlr/sounds/712416/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "stinger_1.mp3",
+  "title": "Piano Shock Impact",
+  "author": "DianneLaChauveSouris",
+  "duration": 5.36458,
+  "source": "https://freesound.org/people/DianneLaChauveSouris/sounds/460042/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "stinger_2.mp3",
+  "title": "JumpscareSound_Remake_Freesound.wav",
+  "author": "TheTVBunny",
+  "duration": 2.71623,
+  "source": "https://freesound.org/people/TheTVBunny/sounds/753746/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "stinger_3.mp3",
+  "title": "Plucked Horror Stinger",
+  "author": "zombieallen",
+  "duration": 7.44,
+  "source": "https://freesound.org/people/zombieallen/sounds/725225/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "drone_1.mp3",
+  "title": "Soft Tonal Wind_01",
+  "author": "janbezouska",
+  "duration": 59.7207,
+  "source": "https://freesound.org/people/janbezouska/sounds/397091/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "drone_2.mp3",
+  "title": "Soft Tonal Wind_02",
+  "author": "janbezouska",
+  "duration": 59.7207,
+  "source": "https://freesound.org/people/janbezouska/sounds/397092/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "drone_3.mp3",
+  "title": "Cinematic Impact Climax Intro SFX",
+  "author": "BurghRecords",
+  "duration": 28.0922,
+  "source": "https://freesound.org/people/BurghRecords/sounds/415278/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "suspense_1.mp3",
+  "title": "Glissando Tremolo Vibes.wav",
+  "author": "OverlookHotelRecords",
+  "duration": 63.6556,
+  "source": "https://freesound.org/people/OverlookHotelRecords/sounds/271187/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "suspense_2.mp3",
+  "title": "Piano and violin dramatic/sad 30 seconds",
+  "author": "askeseverin",
+  "duration": 29.3023,
+  "source": "https://freesound.org/people/askeseverin/sounds/376617/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "dark_ambient_1.mp3",
+  "title": "Emergency Siren",
+  "author": "onderwish",
+  "duration": 31.0081,
+  "source": "https://freesound.org/people/onderwish/sounds/470504/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "fluor_hum_1.mp3",
+  "title": "Lights Flicker On.wav",
+  "author": "mmaruska",
+  "duration": 15.0,
+  "source": "https://freesound.org/people/mmaruska/sounds/232447/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "fluor_hum_2.mp3",
+  "title": "FXLM neon lights flicker bathroom.wav",
+  "author": "LudwigMueller",
+  "duration": 30.9687,
+  "source": "https://freesound.org/people/LudwigMueller/sounds/202612/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "fluor_flicker_1.mp3",
+  "title": "fluorescent light flickering 1.wav",
+  "author": "TemperMode",
+  "duration": 5.84387,
+  "source": "https://freesound.org/people/TemperMode/sounds/484157/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "fluor_flicker_2.mp3",
+  "title": "Desk Lamp Switch On",
+  "author": "jashngooyen",
+  "duration": 7.03565,
+  "source": "https://freesound.org/people/jashngooyen/sounds/556765/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "bulb_pop_1.mp3",
+  "title": "Fluorescent Lightbulb Break.wav",
+  "author": "sandb1ns",
+  "duration": 2.9156,
+  "source": "https://freesound.org/people/sandb1ns/sounds/558969/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "light_switch_1.mp3",
+  "title": "Turning the TV off",
+  "author": "Cloud-10",
+  "duration": 0.466349,
+  "source": "https://freesound.org/people/Cloud-10/sounds/648174/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "door_creak_1.mp3",
+  "title": "Door - Creak.wav",
+  "author": "JarredGibb",
+  "duration": 0.959771,
+  "source": "https://freesound.org/people/JarredGibb/sounds/219499/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "door_creak_2.mp3",
+  "title": "Wooden Creak",
+  "author": "Mafon2",
+  "duration": 0.921469,
+  "source": "https://freesound.org/people/Mafon2/sounds/377552/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "door_slam_1.mp3",
+  "title": "Door slam - Gun shot.mp3",
+  "author": "coolguy244e",
+  "duration": 0.536576,
+  "source": "https://freesound.org/people/coolguy244e/sounds/266915/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "door_slam_2.mp3",
+  "title": "door_close",
+  "author": "wjtaylor",
+  "duration": 0.693311,
+  "source": "https://freesound.org/people/wjtaylor/sounds/266682/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "knock_1.mp3",
+  "title": "Door knocking (Angry).wav",
+  "author": "Macif",
+  "duration": 2.11608,
+  "source": "https://freesound.org/people/Macif/sounds/194365/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "heartbeat_1.mp3",
+  "title": "Single Heartbeat Clean HQ_BeatSmith.wav",
+  "author": "Lunardrive",
+  "duration": 0.664,
+  "source": "https://freesound.org/people/Lunardrive/sounds/22440/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "radio_static_1.mp3",
+  "title": "Static.wav",
+  "author": "Jace",
+  "duration": 10.0,
+  "source": "https://freesound.org/people/Jace/sounds/17804/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "radio_static_2.mp3",
+  "title": "fm flip.wav",
+  "author": "cognito perceptu",
+  "duration": 9.5524,
+  "source": "https://freesound.org/people/cognito perceptu/sounds/33685/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "creepy_laugh_1.mp3",
+  "title": "clown laugh",
+  "author": "scotcampbell",
+  "duration": 5.80639,
+  "source": "https://freesound.org/people/scotcampbell/sounds/263708/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "creepy_laugh_2.mp3",
+  "title": "Evil Laugh_1.wav",
+  "author": "NinjaSharkStudios",
+  "duration": 3.31196,
+  "source": "https://freesound.org/people/NinjaSharkStudios/sounds/646307/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "crying_1.mp3",
+  "title": "Mujer_Llorando_s.wav",
+  "author": "Samusasi",
+  "duration": 3.11517,
+  "source": "https://freesound.org/people/Samusasi/sounds/364481/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "crowd_1.mp3",
+  "title": "Indoor adult murmur, couple.wav",
+  "author": "SpliceSound",
+  "duration": 19.7106,
+  "source": "https://freesound.org/people/SpliceSound/sounds/260124/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "footsteps_run_1.mp3",
+  "title": "running",
+  "author": "Topschool",
+  "duration": 3.30556,
+  "source": "https://freesound.org/people/Topschool/sounds/443218/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "camera_shutter_1.mp3",
+  "title": "iPhone Camera Capture.wav",
+  "author": "pooky1",
+  "duration": 0.55375,
+  "source": "https://freesound.org/people/pooky1/sounds/431588/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "camera_shutter_2.mp3",
+  "title": "Camera Shutter",
+  "author": "roachpowder",
+  "duration": 0.295306,
+  "source": "https://freesound.org/people/roachpowder/sounds/170229/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "camcorder_1.mp3",
+  "title": "Tape machine button press metal",
+  "author": "hanneswannerberger",
+  "duration": 1.875,
+  "source": "https://freesound.org/people/hanneswannerberger/sounds/275631/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "coins_1.mp3",
+  "title": "Coin dropping.wav",
+  "author": "Jace",
+  "duration": 2.25234,
+  "source": "https://freesound.org/people/Jace/sounds/17502/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "gunshot_1.mp3",
+  "title": "Gunshot_002.wav",
+  "author": "Brokenphono",
+  "duration": 0.568889,
+  "source": "https://freesound.org/people/Brokenphono/sounds/344142/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "gunshot_2.mp3",
+  "title": "Pocket Pistol gunshot 2 (Outside of room)",
+  "author": "mahecic",
+  "duration": 1.41198,
+  "source": "https://freesound.org/people/mahecic/sounds/803497/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "punch_1.mp3",
+  "title": "Punch_02.wav",
+  "author": "thefsoundman",
+  "duration": 0.633968,
+  "source": "https://freesound.org/people/thefsoundman/sounds/118513/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "punch_2.mp3",
+  "title": "fast simple chop 5.aif",
+  "author": "dave.des",
+  "duration": 0.5,
+  "source": "https://freesound.org/people/dave.des/sounds/127197/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "metal_bang_1.mp3",
+  "title": "Fast Collision Reverb",
+  "author": "qubodup",
+  "duration": 1.30867,
+  "source": "https://freesound.org/people/qubodup/sounds/332057/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "metal_bang_2.mp3",
+  "title": "PUNCH-BOXING-05-REVERB.wav",
+  "author": "newagesoup",
+  "duration": 5.37633,
+  "source": "https://freesound.org/people/newagesoup/sounds/348246/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "voices_1.mp3",
+  "title": "Busy Room Ambience / People talking in background #2",
+  "author": "Breviceps",
+  "duration": 27.5088,
+  "source": "https://freesound.org/people/Breviceps/sounds/465699/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "voices_2.mp3",
+  "title": "Busy Room Ambience / Small crowd / People talking in background",
+  "author": "Breviceps",
+  "duration": 15.7081,
+  "source": "https://freesound.org/people/Breviceps/sounds/457043/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "mumble_1.mp3",
+  "title": "Grognement.wav",
+  "author": "davidou",
+  "duration": 3.58966,
+  "source": "https://freesound.org/people/davidou/sounds/88462/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "hum_loop_1.mp3",
+  "title": "Low Frequency Humming Noise",
+  "author": "JoeDinesSound",
+  "duration": 10.0,
+  "source": "https://freesound.org/people/JoeDinesSound/sounds/72091/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "hum_loop_2.mp3",
+  "title": "Foley_Mechanism_Light_Buzz_Short_Loop_Mono_DR05.wav",
+  "author": "Nox_Sound",
+  "duration": 19.9857,
+  "source": "https://freesound.org/people/Nox_Sound/sounds/553075/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "drone_low_2.mp3",
+  "title": "Action music loop with dark ambient drones",
+  "author": "burning-mir",
+  "duration": 29.1429,
+  "source": "https://freesound.org/people/burning-mir/sounds/155139/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "horror_amb_2.mp3",
+  "title": "Creepy Vocal Ambience",
+  "author": "HunteR4708",
+  "duration": 72.7247,
+  "source": "https://freesound.org/people/HunteR4708/sounds/329866/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "monster_breath_2.mp3",
+  "title": "Burp Monster Zombie groan moan",
+  "author": "EricsSoundschmiede",
+  "duration": 2.78696,
+  "source": "https://freesound.org/people/EricsSoundschmiede/sounds/463721/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "glass_break_1.mp3",
+  "title": "Glass Break",
+  "author": "avrahamy",
+  "duration": 1.86552,
+  "source": "https://freesound.org/people/avrahamy/sounds/141563/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "tape_rewind_1.mp3",
+  "title": "Tape recorder rewind (Fanmade)",
+  "author": "simplewave",
+  "duration": 2.889,
+  "source": "https://freesound.org/people/simplewave/sounds/372876/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "cash_1.mp3",
+  "title": "Cash Register Purchase",
+  "author": "Zott820",
+  "duration": 2.75449,
+  "source": "https://freesound.org/people/Zott820/sounds/209578/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "distant_bang_1.mp3",
+  "title": "Muffled Distant Explosion",
+  "author": "NenadSimic",
+  "duration": 5.14286,
+  "source": "https://freesound.org/people/NenadSimic/sounds/149966/",
+  "license": "CC0 1.0"
+ },
+ {
+  "file": "distant_bang_2.mp3",
+  "title": "Low Pitch Knocking 1.wav",
+  "author": "Osiruswaltz",
+  "duration": 2.39167,
+  "source": "https://freesound.org/people/Osiruswaltz/sounds/457742/",
+  "license": "CC0 1.0"
+ }
+]

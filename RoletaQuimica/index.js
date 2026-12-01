@@ -405,6 +405,7 @@ function bootIntro(){
   const video=$('#introVideo');
   playRouletteCinematic(video,A['introdu\u00e7\u00e3o.mp4']||'',()=>{
     if(video)video.style.opacity='0';
+    $('#intro').classList.add('introReady');                  // acende as luzes alinhadas à imagem estática
     content.style.visibility='visible';
     content.style.pointerEvents='';
     content.style.opacity='1';
@@ -2112,6 +2113,15 @@ function creditFeetOf(n){
       c.width=w;c.height=h;
       const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);
       const d=g.getImageData(0,0,w,h).data,low=new Array(w).fill(-1);
+      // perfil da parte opaca, linha a linha (ignora a margem transparente) — o feixe é
+      // dimensionado para envolver o corpo inteiro, não só os pés
+      const rows=[];let bx0=w,bx1=-1;
+      for(let y=0;y<h;y+=3){
+        let a=0;while(a<w&&d[(y*w+a)*4+3]<=128)a++;
+        if(a>=w)continue;
+        let b=w-1;while(b>a&&d[(y*w+b)*4+3]<=128)b--;
+        rows.push([y,a,b]);if(a<bx0)bx0=a;if(b>bx1)bx1=b;
+      }
       let top=h;
       for(let x=0;x<w;x++){
         let y=h-1;while(y>=0&&d[(y*w+x)*4+3]<=128)y--;low[x]=y;
@@ -2129,7 +2139,7 @@ function creditFeetOf(n){
       }
       const ok=feet.filter(f=>f.x1-f.x0>=6).slice(0,3);
       if(!ok.length)return res(null);
-      res({w,h,feet:ok,bot});
+      res({w,h,feet:ok,bot,rows,bx0,bx1});
     }catch(e){res(null)}};
     im.onerror=()=>res(null);
     im.src=A[n+'.png']||'';
@@ -2160,6 +2170,19 @@ function applyCreditFeet(b){
   rig.style.setProperty('--gxb',px(X((back.x0+back.x1+1)/2)));
   rig.style.setProperty('--gyb',px(Y(back.y)));
   rig.style.setProperty('--gdy',px(H*.975-Y(f.bot)));          // alinha o pé da frente na linha do chão
+  // feixe: centrado na parte opaca da foto e largo o bastante para que o cone
+  // (topo = 15% da base, começa 250px acima) contenha cada linha do corpo
+  if(f.rows&&f.rows.length){
+    const bx=X((f.bx0+f.bx1+1)/2),gy=Y(f.bot),hb=gy+250,pad=16;
+    let bw=(f.bx1-f.bx0+1)*sc+36;
+    for(const [y,a,c] of f.rows){
+      const t=Math.max(0,Math.min(1,(Y(y)+250)/hb));
+      const half=Math.max(bx-X(a),X(c+1)-bx)+pad;
+      bw=Math.max(bw,2*half/(.15+.85*t));
+    }
+    rig.style.setProperty('--bx',px(bx));
+    rig.style.setProperty('--bw',px(bw));
+  }
   rig.classList.add('isGrounded');
 }
 function measureCreditFigs(){
@@ -2212,7 +2235,7 @@ function renderCredits(){
   const sec=ensureCreditsScene(),box=$('#creditsBox');
   box.innerHTML=CREDIT_NAMES.map((n,i)=>{
     const c=CREDITS[i]||{},src=A[n+'.png']||A[n+'B.png']||'';
-    return `<button class="creditBtn" id="creditBtn_${i}" data-i="${i}" aria-label="${esc((c.nome||n)+' — '+(c.funcao||''))}" style="position:absolute;left:${i*217}px;top:0;width:197px;height:400px"><span class="cRig" style="--i:${i}"><span class="cSpot"></span><span class="cPool"></span><span class="cBeam"><svg class="cBeamSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cbv${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6e2" stop-opacity=".75"/><stop offset=".4" stop-color="#ffe6bc" stop-opacity=".2"/><stop offset=".82" stop-color="#ffdca8" stop-opacity=".24"/><stop offset="1" stop-color="#fff0d2" stop-opacity=".5"/></linearGradient><linearGradient id="cbe${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0" stop-opacity=".9"/><stop offset=".55" stop-color="#ffe2b0" stop-opacity=".25"/><stop offset="1" stop-color="#fff0d2" stop-opacity=".7"/></linearGradient></defs><polygon points="42.5,0 57.5,0 100,100 0,100" fill="url(#cbv${i})" opacity=".55"/><polygon points="45.5,0 54.5,0 80,100 20,100" fill="url(#cbv${i})" opacity=".5"/><polygon points="48,0 52,0 63,100 37,100" fill="url(#cbv${i})" opacity=".55"/><line x1="42.5" y1="0" x2="0" y2="100" stroke="url(#cbe${i})" stroke-width="1.4" vector-effect="non-scaling-stroke"/><line x1="57.5" y1="0" x2="100" y2="100" stroke="url(#cbe${i})" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg><span class="cBeamDust"></span></span><span class="cFig"><img src="${src}" data-n="${n}" alt="" draggable="false"></span><span class="cShadow"><img src="${src}" alt="" draggable="false"></span><span class="cPlate"><b>${esc(creditShortName(c.nome)||n)}</b><em>${esc(c.funcao||'')}</em></span></span></button>`;
+    return `<button class="creditBtn" id="creditBtn_${i}" data-i="${i}" aria-label="${esc((c.nome||n)+' — '+(c.funcao||''))}" style="position:absolute;left:${i*217}px;top:0;width:197px;height:400px"><span class="cRig" style="--i:${i}"><span class="cSpot"></span><span class="cPool"></span><span class="cBeam"><svg class="cBeamSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cbv${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6e2" stop-opacity=".75"/><stop offset=".1" stop-color="#fff2da" stop-opacity=".6"/><stop offset=".24" stop-color="#ffecc8" stop-opacity=".42"/><stop offset=".4" stop-color="#ffe6bc" stop-opacity=".29"/><stop offset=".56" stop-color="#ffe2b4" stop-opacity=".23"/><stop offset=".7" stop-color="#ffdeac" stop-opacity=".23"/><stop offset=".83" stop-color="#ffe2b2" stop-opacity=".29"/><stop offset=".93" stop-color="#ffeac4" stop-opacity=".39"/><stop offset="1" stop-color="#fff0d2" stop-opacity=".48"/></linearGradient><linearGradient id="cbe${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0" stop-opacity=".9"/><stop offset=".18" stop-color="#fff0d6" stop-opacity=".62"/><stop offset=".38" stop-color="#ffe6bc" stop-opacity=".36"/><stop offset=".55" stop-color="#ffe2b0" stop-opacity=".27"/><stop offset=".75" stop-color="#ffe6bc" stop-opacity=".38"/><stop offset=".9" stop-color="#ffeccb" stop-opacity=".56"/><stop offset="1" stop-color="#fff0d2" stop-opacity=".7"/></linearGradient><filter id="cbb${i}" x="-30%" y="0" width="160%" height="100%"><feGaussianBlur stdDeviation="3.2 0"/></filter></defs><polygon points="42.5,0 57.5,0 100,100 0,100" fill="url(#cbv${i})" opacity=".55"/><g filter="url(#cbb${i})"><polygon points="45.5,0 54.5,0 80,100 20,100" fill="url(#cbv${i})" opacity=".5"/><polygon points="48,0 52,0 63,100 37,100" fill="url(#cbv${i})" opacity=".55"/></g><line x1="42.5" y1="0" x2="0" y2="100" stroke="url(#cbe${i})" stroke-width="1.4" vector-effect="non-scaling-stroke"/><line x1="57.5" y1="0" x2="100" y2="100" stroke="url(#cbe${i})" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg><span class="cBeamDust"></span></span><span class="cFig"><img src="${src}" data-n="${n}" alt="" draggable="false"></span><span class="cShadow"><img src="${src}" alt="" draggable="false"></span><span class="cPlate"><b>${esc(creditShortName(c.nome)||n)}</b><em>${esc(c.funcao||'')}</em></span></span></button>`;
   }).join('');
   $$('.creditBtn',box).forEach(b=>{
     // destaque no hover só com luz/foco — sem trocar para o PNG com contorno branco

@@ -16,7 +16,8 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>Array.from(r.query
 
 /* Lâmpadas desenhadas nos fundos (coordenadas do palco 1366x705) */
 const LAMPS={
-  intro:[[1349,76],[1043,170],[1171,212]],
+  // intro: borda inferior (abertura) de cada cúpula em 'introdução cartoon.jpg' — x, y, largura
+  intro:[[1318,97,94],[1010,180,85],[1127,222,68]],
   home:[[1178,92]],
   list:[[1178,84],[1025,170]],
   predef:[[1186,84],[888,96]]
@@ -44,7 +45,7 @@ function ambientOf(screen){
   if(a)return a;
   a=document.createElement('div');
   a.className='fxAmbient';a.setAttribute('aria-hidden','true');
-  const lamps=(LAMPS[screen.id]||[]).map(([x,y],i)=>`<div class="fxLamp" style="left:${x}px;top:${y}px;--d:${i*-1.7}s"><i class="fxLampCone"></i><i class="fxLampGlow"></i></div>`).join('');
+  const lamps=(LAMPS[screen.id]||[]).map(([x,y,w],i)=>`<div class="fxLamp" style="left:${x}px;top:${y}px;--d:${i*-1.7}s${w?`;--w:${w}px`:''}"><i class="fxLampCone"></i><i class="fxLampGlow"></i></div>`).join('');
   a.innerHTML=`<div class="fxGrade"></div>${lamps}<div class="fxLantern"></div>`;
   // logo acima do fundo (e do vídeo, na introdução), abaixo de todos os controles
   const anchor=$(':scope > video',screen)||$(':scope > .bg',screen);

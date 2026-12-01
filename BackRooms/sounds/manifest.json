@@ -1,0 +1,140 @@
+{
+ "scream": [
+  "scream_1.mp3",
+  "scream_2.mp3",
+  "scream_3.mp3"
+ ],
+ "scream_far": [
+  "scream_far_1.mp3",
+  "scream_far_2.mp3"
+ ],
+ "whisper": [
+  "whisper_1.mp3",
+  "whisper_2.mp3",
+  "whisper_3.mp3"
+ ],
+ "growl": [
+  "growl_1.mp3",
+  "growl_3.mp3",
+  "monster_breath_2.mp3"
+ ],
+ "creature_breath": [
+  "creature_breath_1.mp3",
+  "creature_breath_2.mp3"
+ ],
+ "grunt": [
+  "growl_2.mp3"
+ ],
+ "jumpscare": [
+  "jumpscare_1.mp3",
+  "jumpscare_2.mp3"
+ ],
+ "stinger": [
+  "stinger_1.mp3",
+  "stinger_2.mp3",
+  "stinger_3.mp3",
+  "drone_3.mp3"
+ ],
+ "drone": [
+  "drone_1.mp3",
+  "drone_2.mp3",
+  "horror_amb_2.mp3"
+ ],
+ "chase_music": [
+  "drone_low_2.mp3"
+ ],
+ "suspense": [
+  "suspense_1.mp3"
+ ],
+ "drama": [
+  "suspense_2.mp3"
+ ],
+ "siren": [
+  "dark_ambient_1.mp3"
+ ],
+ "fluor_hum": [
+  "fluor_hum_2.mp3",
+  "hum_loop_2.mp3"
+ ],
+ "fluor_on": [
+  "fluor_hum_1.mp3"
+ ],
+ "hum_low": [
+  "hum_loop_1.mp3"
+ ],
+ "fluor_flicker": [
+  "fluor_flicker_1.mp3"
+ ],
+ "switch": [
+  "fluor_flicker_2.mp3",
+  "light_switch_1.mp3"
+ ],
+ "bulb_pop": [
+  "bulb_pop_1.mp3",
+  "glass_break_1.mp3"
+ ],
+ "door_creak": [
+  "door_creak_1.mp3",
+  "door_creak_2.mp3"
+ ],
+ "door_slam": [
+  "door_slam_1.mp3",
+  "door_slam_2.mp3"
+ ],
+ "knock": [
+  "knock_1.mp3",
+  "distant_bang_2.mp3"
+ ],
+ "heartbeat": [
+  "heartbeat_1.mp3"
+ ],
+ "radio_static": [
+  "radio_static_1.mp3",
+  "radio_static_2.mp3"
+ ],
+ "metal_bang": [
+  "metal_bang_1.mp3",
+  "metal_bang_2.mp3",
+  "distant_bang_1.mp3"
+ ],
+ "creepy_laugh": [
+  "creepy_laugh_1.mp3",
+  "creepy_laugh_2.mp3"
+ ],
+ "crying": [
+  "crying_1.mp3"
+ ],
+ "crowd": [
+  "crowd_1.mp3",
+  "voices_1.mp3",
+  "voices_2.mp3"
+ ],
+ "mumble": [
+  "mumble_1.mp3"
+ ],
+ "footsteps_run": [
+  "footsteps_run_1.mp3"
+ ],
+ "camera_shutter": [
+  "camera_shutter_1.mp3",
+  "camera_shutter_2.mp3"
+ ],
+ "camcorder": [
+  "camcorder_1.mp3"
+ ],
+ "tape_rewind": [
+  "tape_rewind_1.mp3"
+ ],
+ "coins": [
+  "coins_1.mp3",
+  "cash_1.mp3"
+ ],
+ "gunshot": [
+  "gunshot_1.mp3",
+  "gunshot_2.mp3"
+ ],
+ "punch": [
+  "punch_1.mp3",
+  "punch_2.mp3"
+ ]
+}

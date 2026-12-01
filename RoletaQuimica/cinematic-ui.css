@@ -87,9 +87,28 @@ body.rouletteCinematic #stage .fxAmbient{opacity:0;transition:none}
 @keyframes fxLampFlicker{
   0%,100%{opacity:.85} 42%{opacity:1} 47%{opacity:.7} 50%{opacity:.95} 74%{opacity:.8}
 }
-/* intro: lâmpadas menores e mais distantes */
-#intro .fxLampGlow{transform:scale(.7)}
-#intro .fxLampCone{transform:scale(.75);transform-origin:50% 0}
+/* intro: a luz sai exatamente da abertura de cada cúpula (--w = largura medida).
+   Fica apagada durante o vídeo de abertura, cujas lâmpadas estão em outro lugar. */
+#intro .fxLamp{opacity:0;transition:opacity 1.2s ease .2s}
+#intro.introReady .fxLamp{opacity:1}
+#intro .fxLampGlow{
+  left:calc(var(--w,90px) * -.8);top:calc(var(--w,90px) * -.2);
+  width:calc(var(--w,90px) * 1.6);height:calc(var(--w,90px) * .4);
+  background:radial-gradient(closest-side,
+    rgba(255,244,214,.62) 0%,rgba(255,230,180,.46) 30%,rgba(255,206,140,.24) 60%,
+    rgba(255,190,110,.08) 85%,rgba(255,180,100,0) 100%);
+}
+#intro .fxLampCone{
+  /* topo do trapézio = 1/3.4 da base = largura da abertura */
+  left:calc(var(--w,90px) * -1.7);top:0;
+  width:calc(var(--w,90px) * 3.4);height:calc(var(--w,90px) * 4.6);
+  clip-path:polygon(35.3% 0,64.7% 0,100% 100%,0 100%);
+  background:linear-gradient(to bottom,
+    rgba(255,226,172,.34) 0%,rgba(255,220,162,.27) 10%,rgba(255,214,152,.2) 24%,
+    rgba(255,208,144,.14) 40%,rgba(255,204,140,.09) 56%,rgba(255,200,136,.05) 72%,
+    rgba(255,200,136,.02) 86%,rgba(255,200,136,0) 100%);
+  filter:blur(5px);
+}
 
 /* ---------- entrada de tela: foco do fundo + controles subindo ---------- */
 #stage .screen.fxEnter > .bg{animation:fxBgFocus 1.2s cubic-bezier(.2,.7,.1,1)}
