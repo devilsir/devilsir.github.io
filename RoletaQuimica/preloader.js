@@ -4,13 +4,17 @@
   const CACHE_NAME = 'roleta-quimica-cafe-v32-modal-cinematic';
   const WORKERS = 5;
   const REQUEST_TIMEOUT = 30000;
-  // Wait for every resource, unless an actual loading error occurs.
+  const MEDIA_TIMEOUT = 120000;
   let started = false;
 
   function assetType(url){
     if(/\.(mp4|webm|mov)(?:[?#]|$)/i.test(url))return 'vídeos';
     if(/\.(mp3|wav|ogg|m4a)(?:[?#]|$)/i.test(url))return 'sons';
     return 'imagens';
+  }
+
+  function timeoutFor(resource){
+    return resource.type==='imagens'?REQUEST_TIMEOUT:MEDIA_TIMEOUT;
   }
 
   function localURL(value){
@@ -58,7 +62,7 @@
     return Object.values(db||{}).reduce((sum,mode)=>sum+(Array.isArray(mode?.perguntas)?mode.perguntas.length:0),0);
   }
 
-  // DS_ROULETTE_SEQUENCE_V1: file:// cannot reliably use fetch in Chromium.
+  // Preserve offline execution from file://, where fetch is restricted.
   function preloadLocal(resource){
     return new Promise((resolve,reject)=>{
       const isImage=resource.type==='imagens';
@@ -74,7 +78,7 @@
         }
         if(error)reject(error);else resolve(1);
       };
-      const timer=setTimeout(()=>finish(new Error('Tempo limite: '+resource.url)),REQUEST_TIMEOUT);
+      const timer=setTimeout(()=>finish(new Error('Tempo limite: '+resource.url)),timeoutFor(resource));
       element.onerror=()=>finish(new Error('Recurso local indisponivel: '+resource.url));
       if(isImage){
         element.onload=()=>finish();
@@ -90,45 +94,77 @@
     });
   }
 
-  async function preloadOne(resource,assets,cache){
-    if(location.protocol==='file:')return preloadLocal(resource);
-    const controller = new AbortController();
-    const timeout = setTimeout(()=>controller.abort(),REQUEST_TIMEOUT);
+  async function cachedResponse(resource,cache){
+    // Cache access is optional; a storage error is not a failed asset download.
     try{
-      let response = null;
-      if(cache)response = await cache.match(resource.url);
-      if(!response && 'caches' in window)response = await caches.match(resource.url);
-      const fromCache = !!response;
-      if(!response)response = await fetch(resource.url,{cache:'force-cache',signal:controller.signal});
-      if(!response.ok || response.status!==200)throw new Error('HTTP '+response.status);
-      const blob = await response.blob();
-      if(!blob.size)throw new Error('Arquivo vazio');
-      if(!fromCache && cache){
+      if(cache){
+        const response=await cache.match(resource.url);
+        if(response?.ok&&response.status===200)return response;
+      }
+    }catch(error){console.warn('Falha na leitura do cache:',resource.url,error)}
+    try{
+      if('caches' in window){
+        const response=await caches.match(resource.url);
+        if(response?.ok&&response.status===200)return response;
+      }
+    }catch(error){console.warn('Cache indisponível:',error)}
+    return null;
+  }
+
+  async function readBlob(response){
+    if(!response.ok || response.status!==200)throw new Error('HTTP '+response.status);
+    const blob=await response.blob();
+    if(!blob.size)throw new Error('Arquivo vazio');
+    if(/^text\/html(?:;|$)/i.test(blob.type))throw new Error('HTML recebido no lugar do recurso');
+    return blob;
+  }
+
+  async function preloadOne(resource,assets,cache,retry=false){
+    if(location.protocol==='file:')return preloadLocal(resource);
+    let blob=null;
+    if(!retry){
+      const response=await cachedResponse(resource,cache);
+      if(response){
+        try{blob=await readBlob(response)}catch(error){
+          console.warn('Recurso em cache inválido; buscando novamente:',resource.url,error);
+        }
+      }
+    }
+    if(!blob){
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),timeoutFor(resource));
+      let response;
+      try{
+        response=await fetch(resource.url,{cache:retry?'reload':'force-cache',signal:controller.signal});
+        blob=await readBlob(response);
+      }finally{clearTimeout(timeout)}
+      if(cache){
         try{
           await cache.put(resource.url,new Response(blob,{status:200,headers:{'Content-Type':blob.type||response.headers.get('Content-Type')||'application/octet-stream'}}));
         }catch(error){
           console.warn('Não foi possível guardar um recurso no cache:',resource.url,error);
         }
       }
-      if(resource.names.length){
-        const runtimeURL = URL.createObjectURL(blob);
-        for(const name of resource.names)assets[name] = runtimeURL;
-      }
-      return blob.size;
-    }finally{
-      clearTimeout(timeout);
     }
+    if(resource.names.length){
+      const runtimeURL=URL.createObjectURL(blob);
+      for(const name of resource.names)assets[name]=runtimeURL;
+    }
+    return blob.size;
   }
 
   function loadScreenImages(assets){
     const keys=['introdução cartoon.jpg','telainicial.png','xicara de cima.png','fundo generico.jpg','fundo generico2.jpg'];
-    return Promise.allSettled(keys.map(async key=>{
+    // Decoding is a warm-up, not another gate that can hold the loader forever.
+    let timer;
+    const warming=Promise.allSettled(keys.map(async key=>{
       const src=assets[key];
       if(!src)return;
       const image=new Image();
       image.src=src;
       if(image.decode)await image.decode();
     }));
+    return Promise.race([warming,new Promise(resolve=>{timer=setTimeout(resolve,5000)})]).finally(()=>clearTimeout(timer));
   }
 
   function assignAudio(bindings,assets){
@@ -172,30 +208,36 @@
     const detail=document.getElementById('startupDetails');
     const status=document.getElementById('startupStatus');
     const progress=document.getElementById('startupProgress');
-    const continueButton=document.getElementById('startupContinue');
+    const continueButton=document.getElementById('startupContinue'); // Old cached HTML compatibility.
     const retryButton=document.getElementById('startupRetry');
     const assets=options?.assets||{};
     const resources=gatherResources(assets,options?.db,options?.presets);
     const total=resources.length;
-    let completed=0;
-    let cursor=0;
-    let skipped=false;
+    const loaded=new Set();
+    let failed=[];
+    let running=false;
     let finished=false;
-    const failed=[];
+    let finishRequested=false;
+    let cache=null;
     const update=(message)=>{
-      const value=total?Math.round(completed*100/total):100;
+      const count=loaded.size;
+      // Never round up to 100% while even one resource is missing.
+      const value=count===total?100:Math.floor(count*100/total);
       if(fill)fill.style.width=value+'%';
       if(percent)percent.textContent=value+'%';
-      if(detail)detail.textContent=completed+' / '+total+' arquivos';
+      if(detail)detail.textContent=count+' / '+total+' arquivos carregados';
       if(progress)progress.setAttribute('aria-valuenow',String(value));
       if(status&&message)status.textContent=message;
     };
-    let finishRequested=false;
+    const hideActions=()=>{
+      if(continueButton){continueButton.hidden=true;continueButton.disabled=true;continueButton.onclick=null}
+      if(retryButton){retryButton.hidden=true;retryButton.disabled=true}
+    };
+    hideActions();
     const finish=()=>{
       if(finished||finishRequested)return;
       finishRequested=true;
-      if(continueButton){continueButton.hidden=true;continueButton.disabled=true}
-      if(retryButton){retryButton.hidden=true;retryButton.disabled=true}
+      hideActions();
       const dialog=document.getElementById('ds-project-info-modal');
       if(dialog?.open)update('Tudo pronto! Feche Sobre o projeto para iniciar.');
       afterProjectInfo(()=>{
@@ -213,61 +255,68 @@
         }else{reveal()}
       });
     };
-    if(continueButton){
-      continueButton.hidden=true;
-      continueButton.disabled=true;
-      continueButton.onclick=()=>{
-        if(!failed.length||completed<total||finished||finishRequested)return;
-        skipped=true;
-        finish();
+
+    async function loadBatch(items,retry){
+      let cursor=0;
+      const errors=[];
+      const worker=async()=>{
+        while(true){
+          const item=items[cursor++];
+          if(!item)return;
+          if(loaded.has(item.url))continue;
+          update((retry?'Tentando novamente: ':'Preparando ')+item.type+'...');
+          try{
+            await preloadOne(item,assets,cache,retry);
+            loaded.add(item.url);
+          }catch(error){errors.push({item,error})}
+          update();
+        }
       };
+      await Promise.all(Array.from({length:Math.min(WORKERS,items.length)},worker));
+      return errors;
+    }
+
+    async function run(items,isRetry){
+      if(running||finished||finishRequested)return;
+      running=true;
+      hideActions();
+      try{
+        let errors=await loadBatch(items,isRetry);
+        // Automatically recover transient network/cache failures once before
+        // requiring any action. Keep successfully loaded resources intact.
+        if(errors.length&&!isRetry){
+          update('Verificando '+errors.length+' arquivo(s) novamente...');
+          errors=await loadBatch(errors.map(entry=>entry.item),true);
+        }
+        failed=errors.map(entry=>entry.item);
+        if(failed.length){
+          for(const {item,error} of errors)console.warn('Falha no pré-carregamento:',item.url,error);
+          update(failed.length+' arquivo(s) não carregado(s). Verifique a conexão.');
+          if(retryButton){retryButton.disabled=false;retryButton.hidden=false}
+          return;
+        }
+        update('Preparando as telas...');
+        await loadScreenImages(assets);
+        update('Tudo pronto! Iniciando a roleta...');
+        finish();
+      }finally{running=false}
     }
     if(retryButton){
-      retryButton.hidden=true;
-      retryButton.disabled=true;
-      retryButton.onclick=()=>location.reload();
+      retryButton.onclick=()=>{
+        if(running||finished||finishRequested||!failed.length)return;
+        run(failed.slice(),true).catch(error=>{
+          console.warn('Falha ao tentar novamente:',error);
+          update('Falha no carregamento. Tente novamente.');
+          retryButton.disabled=false;
+          retryButton.hidden=false;
+        });
+      };
     }
     update('Preparando '+questionTotal(options?.db)+' perguntas e recursos do jogo...');
-    let cache=null;
     try{
       if(location.protocol!=='file:'&&'caches' in window)cache=await caches.open(CACHE_NAME);
-    }catch(error){
-      console.warn('Cache local indisponível:',error);
-    }
-    const worker=async()=>{
-      while(!skipped){
-        const index=cursor++;
-        if(index>=total)return;
-        const item=resources[index];
-        update('Preparando '+item.type+'...');
-        try{
-          await preloadOne(item,assets,cache);
-        }catch(error){
-          failed.push(item);
-          console.warn('Falha no pré-carregamento:',item.url,error);
-        }
-        completed++;
-        update('Preparando '+item.type+'...');
-      }
-    };
-    await Promise.all(Array.from({length:Math.min(WORKERS,total)},worker));
-    // No early-continue timeout: recovery is offered only after actual failures.
-    if(finished)return;
-    if(failed.length){
-      update(failed.length+' arquivo(s) não carregado(s). Verifique a conexão.');
-      if(continueButton){
-        continueButton.disabled=false;
-        continueButton.hidden=false;
-        continueButton.textContent='Continuar com recursos disponíveis';
-      }
-      if(retryButton){retryButton.disabled=false;retryButton.hidden=false;}
-      return;
-    }
-    update('Preparando as telas...');
-    await loadScreenImages(assets);
-    if(finished)return;
-    update('Tudo pronto! Iniciando a roleta...');
-    finish();
+    }catch(error){console.warn('Cache local indisponível:',error)}
+    await run(resources,false);
   }
 
   window.ROULETTE_PRELOADER={start};
