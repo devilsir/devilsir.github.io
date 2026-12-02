@@ -2,14 +2,14 @@
 
 globalThis.QuimiCraftFactionRoutines=(()=>{
   const workers={
-    light:["light_paladin","light_crusader","light_sentinel","light_vindicator"],
-    scourge:["scourge_necromancer","scourge_skeleton","scourge_deathknight","scourge_ghoul"],
-    fel:["fel_imp","fel_felguard","fel_succubus","fel_guard"],
-    druid:["druid_shaman","druid_totemist","druid_shapeshifter"],
-    alchemist:["alchemist_pyromancer","alchemist_sentinel"],
-    villager:["villager_ranger"],
-    arvoroso:["living_tree_sapling","living_tree_amber","living_tree_bloom"],
-    ancient:["kthir_harbinger","sem_rosto","insectoide"]
+    light:["light_citizen","light_paladin","light_crusader","light_sentinel","light_vindicator"],
+    scourge:["scourge_acolyte","scourge_necromancer","scourge_skeleton","scourge_deathknight","scourge_ghoul"],
+    fel:["fel_tinker","fel_imp","fel_felguard","fel_succubus","fel_guard"],
+    druid:["druid_herbalist","druid_shaman","druid_totemist","druid_shapeshifter"],
+    alchemist:["alchemist_scholar","alchemist_pyromancer","alchemist_sentinel"],
+    villager:["villager_artisan","villager_ranger"],
+    arvoroso:["living_tree_gatherer","living_tree_sapling","living_tree_amber","living_tree_bloom"],
+    ancient:["ancient_cultist","kthir_harbinger","sem_rosto","insectoide"]
   };
   const seats={
     workshop:[[0,0],[-1,0],[0,1],[1,0],[1,1]],
@@ -45,8 +45,8 @@ globalThis.QuimiCraftFactionRoutines=(()=>{
     if(!site.routineRooms?.length)return new Map();
     if(site.routineAssignments)return site.routineAssignments;
     const eligible=site.actors.filter((spec,index)=>index>0&&!spec.surface&&(group==="elemental"?
-      spec.type.endsWith("_elemental")||spec.type==="arcane_wisp"||spec.type==="arcane_sentinel":
-      workers[group]?.includes(spec.type)&&(group!=="ancient"||index<=6)));
+      spec.type.endsWith("_elemental")||spec.type==="elemental_tender"||spec.type==="sand_revenant"||spec.type==="jade_spirit"||spec.type.startsWith("crystal_fury_")||spec.type==="arcane_wisp"||spec.type==="arcane_sentinel":
+      workers[group]?.includes(spec.type)&&(group!=="ancient"||index<=6||spec.type==="ancient_cultist")));
     const assigned=new Map();
     const room=(kind,wing)=>site.routineRooms.find(room=>room.kind===kind&&room.wing===wing);
     const chooseRooms=wing=>({workshop:room("workshop",wing),quarters:room("quarters",wing),hall:room("hall",0)});

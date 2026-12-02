@@ -10,9 +10,12 @@ import { respawn } from './death.js';
 import { openSlots } from './input.js';
 import { loadModels } from '../game/models.js';
 import { bindSettings } from '../game/settings.js';
+import { JerryVoices } from '../game/jerry/voice.js';
+import { bindCatalog } from '../game/catalog/index.js';
 
 export function bindMenus() {
   bindSettings();
+  bindCatalog(game, setState);
   document.querySelectorAll('[data-quality]').forEach((b) =>
     b.addEventListener('click', () => {
       document.querySelectorAll('[data-quality]').forEach((o) => o.classList.toggle('active', o === b));
@@ -21,6 +24,7 @@ export function bindMenus() {
   $('enter-btn').disabled = true;
   $('enter-btn').addEventListener('click', () => {
     if (!rt.modelsReady) return;
+    game.audio.init();
     $('loading').classList.add('show');
     requestAnimationFrame(() =>
       setTimeout(() => {
@@ -31,6 +35,7 @@ export function bindMenus() {
   });
   $('load-btn').addEventListener('click', () => {
     if (!rt.modelsReady) return;
+    game.audio.init();
     game.saves.openSlots('load');
   });
   $('resume-btn').addEventListener('click', resumeGame);
@@ -55,6 +60,7 @@ export function bindMenus() {
 }
 
 export function boot() {
+  JerryVoices.get(game.audio);
   setupQuality(game, 'low');
   game.world.load('lobby', { seed: 0x0b4c });
   game.ui.showHUD(false);

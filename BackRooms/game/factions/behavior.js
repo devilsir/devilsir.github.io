@@ -2,7 +2,7 @@
 // game/factions/behavior.js — IA dos membros das comunidades.
 // Cada NPC de facção recebe `npc.controller` (chamado por NPC.update). Ordem de
 // prioridade a cada "pensamento" (~3×/s):
-//   1. entidade perto → foge (ou atira, se o grupo anda armado; o Culto não foge)
+//   1. entidade perto → game/npc/fear.js (foge/esconde ou atira; o Culto não foge)
 //   2. NPC de grupo inimigo à vista → briga (soco de perto / tiro de longe)
 //   3. jogador hostil (reputação baixa ou provocado) → persegue e ataca
 //   4. rotina: guarda patrulha o acampamento, trabalhador vagueia, sentado fica
@@ -11,6 +11,8 @@
 // =============================================================================
 import { worldToCell, cellCenter, findPath } from '../../engine/maze.js';
 import { FACTIONS } from './data.js';
+import { FOLLOWER } from '../jerry/data.js';
+import { speak, followerVoice } from '../jerry/voice.js';
 
 const LOOT_DROP = {
   meg: ['battery', 'almond_water', 'tape'],
@@ -18,6 +20,7 @@ const LOOT_DROP = {
   errantes: ['ration', 'wood'],
   culto: ['almond_water', 'part'],
   saqueadores: ['scrap', 'fuel', 'battery'],
+  jerry: ['jerry_pamphlet', 'sunflower_seeds', 'almond_water'],
   independentes: ['ration'],
 };
 
@@ -112,33 +115,7 @@ export function makeController(npc) {
 
 function decide(npc, F, game, level, distPlayer) {
   const ai = npc.ai;
-  // 1) entidades
-  let threat = null;
-  let td = 9;
-  for (const e of level.entities) {
-    if (!e.active) continue;
-    const d = Math.hypot(e.pos.x - npc.pos.x, e.pos.z - npc.pos.z);
-    if (d < 1.15 && !F.worshipEntities) {
-      killNPC(game, level, npc, null, 'entidade');
-      return;
-    }
-    if (d < td && los(level, npc.pos, e.pos)) {
-      td = d;
-      threat = e;
-    }
-  }
-  if (threat && !F.worshipEntities) {
-    if (F.armed && td > 2.2) {
-      ai.mode = 'shootEntity';
-      ai.target = threat;
-    } else {
-      ai.mode = 'flee';
-      ai.target = threat;
-      ai.fleeT = 3;
-    }
-    return;
-  }
-  if (ai.mode === 'flee' && ai.fleeT > 0) return;
+  // 1) entidades: o medo (fugir/esconder/lutar) fica em game/npc/fear.js, chamado pelo NPC antes desta IA
   // 2) inimigos de outros grupos
   if (!F.neutral) {
     let foe = null;
@@ -162,13 +139,39 @@ function decide(npc, F, game, level, distPlayer) {
       return;
     }
   }
-  // 3) jogador
+  // 2b) aliados do jogador defendem você de quem está te atacando
+  if (game.factions.alliedToPlayer(npc.faction)) {
+    let bully = null;
+    let bd = 16;
+    for (const o of level.npcs) {
+      if (o === npc || o.dead || o.leaving || o.faction === npc.faction || o.ai?.mode !== 'chasePlayer') continue;
+      const d = Math.hypot(o.pos.x - npc.pos.x, o.pos.z - npc.pos.z);
+      if (d < bd && los(level, npc.pos, o.pos)) {
+        bd = d;
+        bully = o;
+      }
+    }
+    if (bully) {
+      if (ai.target !== bully && game.player.pos.distanceTo(npc.pos) < 25) game.toast(`${npc.name} (${F.name}) te defende de ${bully.name}!`, 2.5);
+      ai.mode = 'fight';
+      ai.target = bully;
+      return;
+    }
+  }
+  // 3) jogador (Seguidores de Jerry: desconfiado já basta para tentarem te levar até ele)
   const p = game.player;
-  const wantsPlayer = (game.factions.hostileToPlayer(npc.faction) || ai.aggroPlayer > 0) && !game.world.current.safe;
+  const rep = game.factions.rep[npc.faction] ?? 0;
+  const lure = F.converts && rep < -20 && !game.jerry?.tamed;
+  const wantsPlayer = (game.factions.hostileToPlayer(npc.faction) || lure || ai.aggroPlayer > 0) && !game.world.current.safe;
   if (wantsPlayer && !p.hidden && distPlayer < (ai.mode === 'chasePlayer' ? 18 : 11) && los(level, npc.pos, p.pos)) {
     if (ai.mode !== 'chasePlayer') {
       game.audio.mumble?.(npc.pos);
-      if (game.factions.hostileToPlayer(npc.faction)) game.toast(`${npc.name} (${F.name}) vem atrás de você!`, 2);
+      if (F.converts) {
+        const line = FOLLOWER.chase[Math.floor(Math.random() * FOLLOWER.chase.length)];
+        const dur = speak(game, followerVoice(npc.name), line, npc.pos);
+        game.ui.subtitle?.(npc.name, line, F.hex, Math.max(2.5, dur + 0.3));
+      }
+      else if (game.factions.hostileToPlayer(npc.faction)) game.toast(`${npc.name} (${F.name}) vem atrás de você!`, 2);
     }
     ai.mode = 'chasePlayer';
     return;
@@ -181,30 +184,6 @@ function act(npc, F, game, level, dt, distPlayer) {
   const ai = npc.ai;
   const p = game.player;
   switch (ai.mode) {
-    case 'flee': {
-      ai.fleeT -= dt;
-      const e = ai.target;
-      if (!e) return { moving: false };
-      npc.sitting = false;
-      const dx = npc.pos.x - e.pos.x;
-      const dz = npc.pos.z - e.pos.z;
-      const d = Math.hypot(dx, dz) || 1;
-      return { moving: goTo(npc, npc.pos.x + (dx / d) * 5, npc.pos.z + (dz / d) * 5, 3.6, dt, level) };
-    }
-    case 'shootEntity': {
-      const e = ai.target;
-      if (!e?.active) return (ai.mode = 'idle'), { moving: false };
-      npc.sitting = false;
-      face(npc, e.pos.x, e.pos.z, dt);
-      if (ai.atkT <= 0) {
-        ai.atkT = 1.1 + Math.random() * 0.4;
-        game.audio.gunshot(npc.pos);
-        game.makeNoise(npc.pos.x, npc.pos.z, 14);
-        happening(level, 'shootout', npc.pos, { faction: npc.faction });
-        if (Math.random() < 0.55) e.damage?.(30, npc.pos);
-      }
-      return { moving: false };
-    }
     case 'fight': {
       const o = ai.target;
       if (!o || o.dead || o.leaving) return (ai.mode = 'idle'), { moving: false };
@@ -236,6 +215,12 @@ function act(npc, F, game, level, dt, distPlayer) {
     case 'chasePlayer': {
       npc.sitting = false;
       let moving = false;
+      // Seguidores de Jerry não batem: agarram e arrastam até Jerry (game/jerry/capture.js)
+      if (F.converts && distPlayer < 1.35 && !p.hidden) {
+        game.jerry?.capture(npc);
+        ai.mode = 'idle';
+        return { moving: false };
+      }
       if (F.armed && distPlayer < 8 && distPlayer > 2.5) {
         face(npc, p.pos.x, p.pos.z, dt);
         if (ai.atkT <= 0) {
@@ -330,18 +315,29 @@ export function updateSociety(dt, game, level) {
   if (camp && level.npcs.some((n) => n.faction === 'culto' && !n.dead && n.ai?.mode === 'idle')) {
     if (camp.faction === 'culto') happening(level, 'ritual', camp.center, { t: 0.5, faction: 'culto' });
   }
+  // Seguidores de Jerry espalham panfletos falsos pelo andar
+  level.pamphletT = (level.pamphletT ?? 40) - dt;
+  if (level.pamphletT <= 0) {
+    level.pamphletT = 50 + Math.random() * 50;
+    const fs = level.npcs.filter((n) => n.faction === 'jerry' && !n.dead && !n.leaving && n.ai?.mode === 'idle' && !n.sitting);
+    if (fs.length && level.addPickup) {
+      const n = fs[Math.floor(Math.random() * fs.length)];
+      level.addPickup('jerry_pamphlet', n.pos.clone().setY(0.01));
+      if (n.pos.distanceTo(game.player.pos) < 14) game.audio.paper?.(n.pos);
+    }
+  }
   // ser filmado irrita alguns grupos
   const fs = game.footage;
   if (fs?.recording) {
     for (const n of level.npcs) {
-      if (!n.member || n.dead || n.faction !== 'culto') continue;
+      if (!n.member || n.dead || (n.faction !== 'culto' && n.faction !== 'jerry')) continue;
       if (n.pos.distanceTo(game.player.pos) < 8 && los(level, n.pos, game.player.pos)) {
         n.annoyT = (n.annoyT || 0) + dt;
         if (n.annoyT > 4) {
           n.annoyT = 0;
-          game.factions.addRep('culto', -3, 'filmou o ritual');
-          if (game.factions.rep.culto < -35) n.ai.aggroPlayer = 15;
-          game.toast(`${n.name}: "Desligue isso. Os anjos não são espetáculo."`, 3);
+          game.factions.addRep(n.faction, -3, n.faction === 'jerry' ? 'filmou os Seguidores' : 'filmou o ritual');
+          if (game.factions.rep[n.faction] < -35) n.ai.aggroPlayer = 15;
+          game.toast(n.faction === 'jerry' ? `${n.name}: "Jerry não gosta de câmeras. Jerry gosta de toque."` : `${n.name}: "Desligue isso. Os anjos não são espetáculo."`, 3);
         }
       }
     }

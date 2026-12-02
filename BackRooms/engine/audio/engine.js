@@ -21,6 +21,8 @@ import { AudioBuildSfx } from './sfx-build.js';
 import { AudioLiftSfx } from './sfx-lifts.js';
 import { AudioSamples } from './samples.js';
 import { installSampleOverrides } from './sampled.js';
+import { AudioHorrorSfx } from './sfx-horror.js';
+import { AudioDirector } from './director.js';
 export const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
 /** Perfis de passo por superfície. */
@@ -66,6 +68,7 @@ export class AudioEngine {
     comp.attack.value = 0.004;
     comp.release.value = 0.25;
     this.master.connect(comp).connect(ctx.destination);
+    this.comp = comp;
 
     this.reverb = ctx.createConvolver();
     this.reverbWet = ctx.createGain();
@@ -90,11 +93,12 @@ export class AudioEngine {
     this._buildStatic();
     this.setReverb({ seconds: 1.4, decay: 3.2, wet: 0.3 });
     this.ready = true;
+    this._initDirector();
     this.loadSamples();
   }
 
   resume() {
-    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume();
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
   setMuted(muted) {
     if (!this.ready) return;
@@ -219,5 +223,5 @@ export class AudioEngine {
 
 }
 
-applyMixins(AudioEngine, AudioBeds, AudioSpatial, AudioAmbience, AudioWorldSfx, AudioCreatureSfx, AudioUiSfx, AudioBuildSfx, AudioLiftSfx, AudioSamples);
+applyMixins(AudioEngine, AudioBeds, AudioSpatial, AudioAmbience, AudioWorldSfx, AudioCreatureSfx, AudioUiSfx, AudioBuildSfx, AudioLiftSfx, AudioSamples, AudioHorrorSfx, AudioDirector);
 installSampleOverrides(AudioEngine);

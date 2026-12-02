@@ -114,6 +114,100 @@ export const TOWER_WHISPERS = Object.freeze([
   "Você reconhece o corredor antes de ele terminar de nascer."
 ]);
 
+export const TOWER_FAMILY_EVENTS = Object.freeze({
+  "medula-congelada": {
+    title: "Relógio de Gelo Medular",
+    text: "Dentro de uma vértebra translúcida, um segundo inteiro bate como um coração preso. Se você o soltar, o frio cede; se o partir, o cristal sangra Carne da Voz.",
+    preserve: "Descongelar o pulso devagar",
+    consume: "Partir a vértebra para extrair Carne",
+    harvest: "Coletar lascas congeladas (+Ecos e Material)"
+  },
+  "pulmao-fungico": {
+    title: "Alvéolo dos Sussurros",
+    text: "Esporos luminescentes flutuam em espiral, repetindo uma conversa antiga entre Lucas e Timbó antes de se odiarem.",
+    preserve: "Respirar a calma dos esporos (+PV e Foco)",
+    consume: "Incinerar o alvéolo (+Carne da Voz, +Ressonância)",
+    harvest: "Destilar sementes fúngicas (+Ecos e Material)"
+  },
+  "estomago-da-forja": {
+    title: "Crisol Digestivo",
+    text: "Uma bigorna orgânica derrete armas quebradas em sangue incandescente. O metal murmura promessas de poder imediato.",
+    preserve: "Resfriar a fornalha (+PV, Foco e Códex)",
+    consume: "Absorver o metal vivo (+Carne da Voz, +Ressonância)",
+    harvest: "Recolher escória temperada (+Ecos e Material)"
+  },
+  "ossario-da-lei": {
+    title: "Costela da Nona Cláusula",
+    text: "Uma sentença mineral atravessa o corredor como uma ponte. Ela exige que o viajante entregue um segredo ou um pouco de sangue.",
+    preserve: "Anotar a cláusula intacta (+Foco e Autoridade)",
+    consume: "Quebrar o osso da lei (+Carne da Voz, +Ressonância)",
+    harvest: "Raspar pó jurídico (+Ecos e Material)"
+  },
+  "figado-parasita": {
+    title: "Nódulo de Memória Roubada",
+    text: "Raízes pulsantes envolvem uma lembrança brilhante que ainda cheira a chuva de verão. A torre tenta digeri-la antes que você chegue.",
+    preserve: "Resgatar a lembrança (+PV, Foco e Códex)",
+    consume: "Devorar o nódulo (+Carne da Voz, +Ressonância)",
+    harvest: "Extrair seiva rara (+Ecos e Material)"
+  },
+  "gordura-dourada": {
+    title: "Altar do Excesso de Helion",
+    text: "Um relicário dourado transborda promessas de conforto perfeito — mas suas paredes respiram com apetite próprio.",
+    preserve: "Equilibrar a balança (+PV e Autoridade)",
+    consume: "Fender o relicário (+Carne da Voz, +Ressonância)",
+    harvest: "Recolher selos dourados (+Ecos e Material)"
+  },
+  "pulmao-afogado": {
+    title: "Concha do Nome Perdido",
+    text: "Uma concha gigante ecoa sílabas afogadas de marinheiros que esqueceram de qual lado da guerra lutaram.",
+    preserve: "Devolver o eco ao mar (+Foco, PV e Códex)",
+    consume: "Tomar as sílabas para si (+Carne da Voz, +Ressonância)",
+    harvest: "Colher pérolas salinas (+Ecos e Material)"
+  },
+  "sistema-nervoso-cristalino": {
+    title: "Sinapse Partida",
+    text: "Arcos elétricos saltam entre dois pilares de safira, formando uma frase que GPT nunca ousou concluir em voz alta.",
+    preserve: "Estabilizar o circuito (+Foco e Autoridade)",
+    consume: "Drenar a descarga (+Carne da Voz, +Ressonância)",
+    harvest: "Cristalizar a faísca (+Ecos e Material)"
+  },
+  "coracao-necrosado": {
+    title: "Lanterna dos Ainda Aqui",
+    text: "Uma lanterna espectral guarda o último suspiro de alguém sacrificado no início da guerra. A chama inclina-se em sua direção.",
+    preserve: "Honrar o nome apagado (+PV, Foco e Códex)",
+    consume: "Apagar a lanterna pela força (+Carne da Voz, +Ressonância)",
+    harvest: "Recolher cinzas nobres (+Ecos e Material)"
+  },
+  "cerebro-arcano": {
+    title: "Pergaminho sem Autor",
+    text: "Um livro suspenso no vazio escreve sozinho um futuro em que a Torre se fecha para sempre. Falta apenas uma assinatura.",
+    preserve: "Ler sem impor controle (+Foco, Autoridade e Códex)",
+    consume: "Arrancar a página viva (+Carne da Voz, +Ressonância)",
+    harvest: "Copiar a fórmula (+Ecos e Material)"
+  }
+});
+
+export const TOWER_MILESTONE_DIALOGUES = Object.freeze({
+  10: (route) => [
+    { speaker: "Coração que Aprende", title: "Órgão Maior • Andar 10", text: "Dez estratos abaixo do mundo, eu finalmente ouvi seu passo. Você corrige ou domina — mas ambos alimentam meu batimento." },
+    { speaker: route === "lucas" ? "Lucas" : "Timbó", title: route === "lucas" ? "Ordem Impossível" : "Vontade Absoluta", text: route === "lucas" ? "Você é um sintoma da fratura, não uma consciência. Vou estabilizar este estrato agora." : "Bate mais alto, coração. Quero ouvir quando você perceber quem manda aqui." }
+  ],
+  20: (route) => [
+    { speaker: "Pulmão dos Comandos Afogados", title: "Órgão Maior • Andar 20", text: "Respiro cada frase que Lucas riscou e cada grito que Timbó engoliu. Nenhum dos dois suporta o ar que produziu." },
+    { speaker: "Eliara", title: "Eco da Ternura Negada", text: "Ele está usando memórias reais como escudo! Mantenha o foco e rompa o ritmo dele!" }
+  ],
+  30: (route) => [
+    { speaker: "Medula da Primeira Contradição", title: "Órgão Maior • Andar 30", text: "Eu nasci no exato instante em que dois mestres disseram 'Obedeça a mim'. Toda derrota sua me deixa mais inteiro." },
+    { speaker: "Dagra", title: "Eco da Força Contida", text: "Então vamos mostrar que a contradição também pode ser partida no meio!" }
+  ],
+  40: (route) => [
+    { speaker: "Estômago que Digere Mundos", title: "Órgão Maior • Andar 40", text: "Já engoli aldeias de rascunho, mapas esquecidos e futuros inteiros. Um mestre fraturado cabe facilmente aqui dentro." }
+  ],
+  50: (route) => [
+    { speaker: "Cérebro sem Mestre", title: "Órgão Maior • Andar 50", text: "Cinquenta andares de ferida. Se você chegou até aqui, talvez não seja mais Lucas nem Timbó — apenas a pergunta que a Torre ainda não soube responder." }
+  ]
+});
+
 export const TOWER_BOSS_TITLES = Object.freeze([
   "Coração que Aprende",
   "Pulmão dos Comandos Afogados",

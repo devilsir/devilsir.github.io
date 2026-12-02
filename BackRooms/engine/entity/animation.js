@@ -10,7 +10,10 @@ export class StalkerAnimation {
     const t = this.uTime.value;
     this.group.position.copy(this.pos);
     this.group.rotation.y = this.heading;
-    const chasing = this.state === 'chase';
+    // bote (atacando NPC/torreta/móvel): o corpo inteiro avança
+    this.lungeT = Math.max(0, (this.lungeT || 0) - dt);
+    this.group.rotation.x = this.lungeT * 0.9;
+    const chasing = this.state === 'chase' || this.state === 'hunt';
     if (this.rig) this._animateRig(dt, dist, chasing, t);
     else this._animateProcedural(dt, dist, chasing, t);
     const [er, eg, eb] = this.o.eyeColor;

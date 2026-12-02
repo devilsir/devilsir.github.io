@@ -13,9 +13,13 @@ const {
   REGIONS,
   NPCS,
   MAIN_MISSIONS,
-  SIDE_MISSIONS,
-  QUIZZES
+  SIDE_MISSIONS:BASE_SIDE_MISSIONS
 } = window.GAME_DATA;
+const life = window.CAMPUS_LIFE;
+const SIDE_MISSIONS = [...BASE_SIDE_MISSIONS,...life.missions];
+const interiorById = Object.fromEntries(life.rooms.map(room => [room.id,room]));
+const {chapters,scenes,trials,ionBench,ridgeRoutes,circuits} = window.CAMPUS_CAMPAIGN;
+const MISSION_SCENES = new Map(scenes.filter(scene => scene.queued).map(scene => [scene.after,scene]));
 
 /* ---------- Constantes e referências ---------- */
 
@@ -26,8 +30,8 @@ ctx.imageSmoothingEnabled = false;
 const ui = document.getElementById('ui');
 const uicard = document.getElementById('uicard');
 const uicontent = document.getElementById('uicontent');
-const closeBtn = document.getElementById('closeBtn');
 const muteBtn = document.getElementById('muteBtn');
+const audioBtn = document.getElementById('audioBtn');
 const fsBtn = document.getElementById('fsBtn');
 const testBtn = document.getElementById('testBtn');
 const doneEl = document.getElementById('done');
@@ -35,17 +39,130 @@ const totalEl = document.getElementById('total');
 const rankEl = document.getElementById('rank');
 const rpEl = document.getElementById('rp');
 const objectiveEl = document.getElementById('objective');
+const mapBtn = document.getElementById('mapBtn');
 const toastArea = document.getElementById('toastArea');
 
 const TILE = 16;
-const VW = 960;
-const VH = 540;
+const PLAYER_SPRITE_DENSITY = 4;
+const PLAYER_SPRITE_SIZE = TILE*PLAYER_SPRITE_DENSITY;
+let VW = 640;
+let VH = 360;
+const rooms = window.CAMPUS_ROOMS;
+const roomById = Object.fromEntries(rooms.map(room => [room.id,room]));
 const WORLD_W = 160;
 const WORLD_H = 86;
-const SPAWN = Object.freeze({x:18 * TILE, y:12 * TILE});
+const SPAWN = Object.freeze({x:20 * TILE+2,y:25 * TILE+2,map:'exterior',dir:'up'});
+const LAB_ARRIVAL = Object.freeze({x:18 * TILE+2,y:12 * TILE+2,map:'lab',dir:'left'});
 const SAVE_KEY = 'rpg_quimica_raio_v3';
 const LEGACY_SAVE_KEY = 'rpg_quimica_raio_v2';
 const SAVE_VERSION = 3;
+const LEGACY_RUN_ID = 'partida-anterior';
+const saveStore = window.CAMPUS_SAVES.createStore(() => window.localStorage);
+const DIRECTION_OFFSETS = {
+  up:[0,-1],down:[0,1],left:[-1,0],right:[1,0],
+  'up-left':[-1,-1],'up-right':[1,-1],'down-left':[-1,1],'down-right':[1,1]
+};
+
+const ACCESSORY_COLORS = {
+  gold:['Dourado','#dfb575'],ivory:['Marfim','#f0d9ad'],coral:['Coral','#ef9e85'],
+  lilac:['Lilás','#c7a6cc'],mint:['Menta','#a7c8a8'],leather:['Couro','#684939'],
+  plum:['Ameixa','#894968'],pine:['Pinheiro','#537965'],ink:['Grafite','#4e4656']
+};
+
+const CHARACTER_OPTIONS = {
+  skin:{label:'Tom de pele',group:'look',palette:true,choices:{
+    porcelain:['Porcelana','#fae2cf'],peach:['Pêssego','#f3c5a0'],honey:['Mel','#e8ad7e'],
+    golden:['Dourada','#d39a68'],bronze:['Bronze','#b87753'],copper:['Cobre','#a26849'],
+    umber:['Castanha','#8b563e'],ebony:['Ébano','#653c31']
+  }},
+  haircut:{label:'Penteado',group:'look',choices:{
+    cropped:['Curto'],wavy:['Ondulado'],coils:['Crespo'],bob:['Chanel'],long:['Comprido'],
+    tied:['Rabo de cavalo'],bun:['Coque'],braids:['Tranças'],shaved:['Raspado']
+  }},
+  hair:{label:'Cor do cabelo',group:'look',palette:true,choices:{
+    black:['Preto','#2b2732'],brown:['Castanho','#70453b'],copper:['Cobre','#a45237'],
+    blond:['Loiro','#dbb466'],silver:['Prateado','#d7caca'],plum:['Ameixa','#79506e'],
+    wine:['Vinho','#b65167'],sage:['Sálvia','#78916f'],pink:['Rosa queimado','#c0848b']
+  }},
+  face:{label:'Detalhe do rosto',group:'look',choices:{
+    none:['Nenhum'],freckles:['Sardas'],bandage:['Curativo'],beard:['Barba curta'],paint:['Pintura nas bochechas']
+  }},
+  uniform:{label:'Corte do uniforme',group:'outfit',choices:{
+    classic:['Uniforme do campus'],lab:['Jaleco'],jacket:['Jaqueta de campo'],apron:['Avental do viveiro'],
+    vest:['Colete de expedição'],hoodie:['Moletom com capuz'],raincoat:['Capa de chuva'],
+    coveralls:['Macacão de manutenção'],cardigan:['Cardigã do arquivo'],tunic:['Túnica do observatório']
+  }},
+  coat:{label:'Cor do uniforme',group:'outfit',palette:true,choices:{
+    moss:['Musgo','#98b27c'],cream:['Creme','#ddc7a2'],brick:['Terracota','#d78365'],
+    plum:['Ameixa','#bf8eae'],amber:['Âmbar','#e0aa60'],coast:['Petróleo','#78aead'],
+    burgundy:['Bordô','#a65764'],olive:['Oliva','#84875b'],ink:['Grafite','#60616d']
+  }},
+  pants:{label:'Cor da calça',group:'outfit',palette:true,choices:{
+    slate:['Chumbo','#53546a'],sand:['Areia','#ba9472'],earth:['Terra','#785750'],
+    pine:['Pinheiro','#5d7763'],berry:['Amora','#79566d']
+  }},
+  trim:{label:'Cor dos detalhes',group:'outfit',palette:true,choices:{
+    gold:['Dourado','#dfb575'],ivory:['Marfim','#f0d9ad'],coral:['Coral','#ef9e85'],
+    lilac:['Lilás','#c7a6cc'],mint:['Menta','#a7c8a8']
+  }},
+  hat:{label:'Chapéu ou adereço',group:'accessories',choices:{
+    none:['Nenhum'],beret:['Boina'],cap:['Boné'],sunhat:['Chapéu de palha'],beanie:['Gorro'],
+    bucket:['Chapéu de pescador'],headband:['Faixa de cabelo'],clip:['Presilha de estrela']
+  }},
+  hatColor:{label:'Cor do chapéu ou adereço',group:'accessories',item:'hat',palette:true,choices:ACCESSORY_COLORS},
+  accessory:{label:'Acessório',group:'accessories',choices:{
+    none:['Nenhum'],scarf:['Lenço'],glasses:['Óculos retangulares'],round:['Óculos redondos'],
+    badge:['Broche de átomo'],earring:['Brinco'],goggles:['Óculos de proteção'],
+    headphones:['Fones abafadores'],pendant:['Pingente de cristal'],bowtie:['Gravata borboleta']
+  }},
+  accessoryColor:{label:'Cor do acessório',group:'accessories',item:'accessory',palette:true,choices:ACCESSORY_COLORS},
+  bag:{label:'Bolsa ou equipamento',group:'accessories',choices:{
+    none:['Nenhum'],backpack:['Mochila'],satchel:['Bolsa a tiracolo'],kit:['Estojo de campo'],
+    toolbox:['Maleta de ferramentas'],tube:['Porta-mapas']
+  }},
+  bagColor:{label:'Cor da bolsa ou equipamento',group:'accessories',item:'bag',palette:true,choices:ACCESSORY_COLORS},
+  background:{label:'Origem',group:'story',choices:{
+    laboratory:['Aprendiz do Laboratório','Você ajudava Lina a catalogar as cápsulas da exposição. Na véspera, voltou para buscar as fichas que ficaram na bancada. Foi quando o campus apagou.'],
+    garden:['Voluntariado no Viveiro','Você cultivava com Rosa as plantas que seriam usadas na exposição. Ao fechar a última estufa, viu um clarão na crista e seguiu para o laboratório.'],
+    archive:['Pesquisa no Arquivo','Você passava as tardes com Dona Célia, refazendo as rotas nos mapas antigos. Na noite do apagão, as anotações levaram você até o Laboratório Central.'],
+    visitor:['Visita à Exposição','Você chegou na véspera para ajudar a montar a exposição. Já tinha combinado de encontrar Dalton no laboratório quando a energia caiu.'],
+    workshop:['Oficina de Manutenção','Bento pediu ajuda para trocar a fiação da bancada antes da exposição. Você foi entregar a caixa de ferramentas quando o rádio chamou pela primeira vez.'],
+    boat:['Travessia da Balsa','Você ajudava Noa a anotar as marcas de nível do pântano. Quando o farol da balsa se apagou, o último brilho da noite apontava para o laboratório.'],
+    stars:['Observação da Crista','Você esperava pela primeira estrela no mirante. Em vez dela, viu um clarão vindo da cúpula e desceu para contar a Dalton.']
+  }}
+};
+const CHARACTER_NAME_LIMIT = 24;
+const CHARACTER_BIO_LIMIT = 180;
+const DEFAULT_CHARACTER = Object.freeze({
+  name:'Aprendiz',skin:'porcelain',haircut:'cropped',hair:'black',face:'none',uniform:'classic',
+  coat:'moss',pants:'slate',trim:'gold',hat:'none',hatColor:'gold',accessory:'none',accessoryColor:'gold',
+  bag:'none',bagColor:'leather',background:'laboratory',bio:''
+});
+
+function normalizeCharacterName(value){
+  return Array.from(value.replace(/[\p{Cc}\p{Bidi_Control}]/gu,' ').replace(/\s+/gu,' ').trim())
+    .slice(0,CHARACTER_NAME_LIMIT).join('').trimEnd();
+}
+
+function sanitizeCharacter(candidate){
+  const character = {...DEFAULT_CHARACTER};
+  if(typeof candidate?.name === 'string') character.name = normalizeCharacterName(candidate.name) || character.name;
+  if(typeof candidate?.bio === 'string'){
+    character.bio = Array.from(candidate.bio.replace(/[\p{Cc}\p{Bidi_Control}]/gu,' ').replace(/\s+/gu,' ').trim())
+      .slice(0,CHARACTER_BIO_LIMIT).join('').trimEnd();
+  }
+  for(const [key,{choices}] of Object.entries(CHARACTER_OPTIONS)){
+    const value = candidate?.[key];
+    if(typeof value === 'string' && Object.hasOwn(choices,value)) character[key] = value;
+  }
+  if(candidate?.accessory === 'pack' && candidate.bag === undefined) character.bag = 'backpack';
+  if(candidate?.hatColor === undefined) character.hatColor = character.trim;
+  if(candidate?.accessoryColor === undefined){
+    character.accessoryColor = character.accessory === 'glasses' ? 'ink' : character.trim;
+  }
+  if(candidate?.bagColor === undefined && character.bag === 'kit') character.bagColor = character.trim;
+  return character;
+}
 
 const Tile = Object.freeze({
   GRASS:0,
@@ -63,7 +180,12 @@ const Tile = Object.freeze({
   CLIFF:12,
   BRIDGE:13,
   ARCHIVE:14,
-  TREE:15
+  TREE:15,
+  PAVING:16,
+  CARPET:17,
+  VOID:18,
+  MOSAIC:19,
+  PLANK:20
 });
 
 const SOLID_TILE_TYPES = new Set([
@@ -72,14 +194,25 @@ const SOLID_TILE_TYPES = new Set([
   Tile.WALL,
   Tile.FENCE,
   Tile.CLIFF,
-  Tile.TREE
+  Tile.TREE,
+  Tile.VOID
 ]);
 
 const ALL_MISSIONS = [...MAIN_MISSIONS, ...SIDE_MISSIONS];
 const MISSION_BY_ID = Object.fromEntries(ALL_MISSIONS.map(mission => [mission.id, mission]));
 const ITEM_BY_ID = Object.fromEntries(ITEMS.map(item => [item.id, item]));
 const ELEMENT_BY_SYMBOL = Object.fromEntries(ELEMENTS.map(element => [element.symbol, element]));
-const NPC_BY_ID = Object.fromEntries(NPCS.map(npc => [npc.id, npc]));
+const principalNpcRooms = {
+  prof_dalton:['lab'],lina:['lab'],bento:['lab'],celia:['archive'],
+  maya:['field',11,7],dra_nobre:['dome',12,12]
+};
+const residentDefinitions = [...NPCS.map(npc => {
+  const location = principalNpcRooms[npc.id];
+  if(!location) return {...npc,map:'exterior'};
+  const [map,tx=npc.tx,ty=npc.ty] = location;
+  return {...npc,map,tx,ty};
+}),...window.CAMPUS_RESIDENTS.map(npc => ({map:'exterior',...npc}))];
+const NPC_BY_ID = Object.fromEntries(residentDefinitions.map(npc => [npc.id,npc]));
 const SHRINE_IDS = ['trend','ions','iso','zeff','period2','mix'];
 
 const PUZZLE_DEFAULTS = Object.freeze({
@@ -87,16 +220,15 @@ const PUZZLE_DEFAULTS = Object.freeze({
   charge_balance:[-1,0,1],
   radius_order:['Cl','Na','Ar','Mg'],
   shell_distribution:[0,0,0],
-  isoelectronic_gate:[],
-  campus_core:{charges:[1,-1,1],shells:[0,0,0],gas:''}
+  isoelectronic_gate:[]
 });
 
 const REQUIRED_OBJECT_IDS = [
   'prof_dalton','lab_terminal','power_relay','sample_H','sample_C','sample_O',
-  'shrine_trend','garden_gate_panel','charge_console','forest_notes',
+  'shrine_trend','garden_gate_panel','charge_console','ion_bench','station_analyzer','forest_notes','field_station',
   'beacon_inner','beacon_middle','beacon_outer','bridge_console',
   'marsh_east_marker','iso_console','ridge_station_1','ridge_station_2',
-  'ridge_station_3','shrine_mix','observatory_gate','dra_nobre','campus_core'
+  'ridge_station_3','shrine_mix','observatory_gate','dra_nobre','campus_core','return_tram'
 ];
 
 /* ---------- Utilitários ---------- */
@@ -178,9 +310,11 @@ function currentRank(researchPoints=state?.researchPoints || 0){
 
 function clearMovement(){
   for(const key of Object.keys(keys)) keys[key] = false;
+  touchDirections.clear();
   if(player){
     player.vx = 0;
     player.vy = 0;
+    player.footfall = 0;
   }
 }
 
@@ -203,44 +337,29 @@ function copyKnownShape(defaultValue, inputValue){
 
 /* ---------- Áudio ---------- */
 
-const audio = {
-  ctx:null,
-  enabled:true,
-  ensure(){
-    if(!this.ctx){
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if(!AudioContextClass) return;
-      this.ctx = new AudioContextClass();
-    }
-    if(this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-  },
-  beep(frequency=440, duration=0.08, type='square'){
-    if(!this.enabled) return;
-    this.ensure();
-    if(!this.ctx) return;
-    const start = this.ctx.currentTime;
-    const oscillator = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    oscillator.type = type;
-    oscillator.frequency.value = frequency;
-    gain.gain.value = 0.055;
-    oscillator.connect(gain).connect(this.ctx.destination);
-    oscillator.start();
-    gain.gain.setValueAtTime(0.055, start);
-    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-    oscillator.stop(start + duration);
-  },
-  ok(){
-    this.beep(880, 0.06, 'square');
-    window.setTimeout(() => this.beep(1320, 0.06, 'square'), 65);
-  },
-  no(){
-    this.beep(220, 0.12, 'sawtooth');
-  },
-  tick(){
-    this.beep(520, 0.035, 'square');
-  }
-};
+const audio = window.CAMPUS_AUDIO;
+const soundChannels = {music:'Trilha sonora',ambient:'Ambiente',effects:'Passos, portas e efeitos'};
+const defaultMix = {music:48,ambient:58,effects:70};
+
+function areaSoundscape(){
+  if(!gameStarted) return 'menu';
+  if(player.map !== 'exterior') return player.map;
+  const region = regionForWorldPosition(player.cx,player.cy);
+  return region?.id === 'archive' ? 'archiveYard' : region?.id || 'exterior';
+}
+
+function surfaceForStep(x,y,map){
+  const tx = Math.floor(x/TILE);
+  const ty = Math.floor(y/TILE);
+  const tile = getTile(tx,ty,map);
+  if(tile === Tile.BRIDGE || (map === exteriorMap && state.flags.bridge_open && bridgeTiles.has(tileKey(tx,ty)))) return 'wood';
+  if(tile === Tile.CARPET) return 'carpet';
+  if(tile === Tile.MARSH || tile === Tile.WATER) return 'wet';
+  if(tile === Tile.ARCHIVE || tile === Tile.PLANK) return 'wood';
+  if(tile === Tile.PATH) return 'gravel';
+  if(tile === Tile.GRASS || tile === Tile.FOREST || (tile === Tile.GARDEN && map === exteriorMap)) return 'grass';
+  return 'stone';
+}
 
 /* ---------- Estado e save versionado ---------- */
 
@@ -255,10 +374,32 @@ function defaultMissionStates(){
   return missionStates;
 }
 
+function defaultSettings(){
+  return {sound:true,mix:{...defaultMix},reducedMotion:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false};
+}
+
+function sanitizeSettings(candidate){
+  const settings = copyKnownShape(defaultSettings(),candidate);
+  for(const channel of Object.keys(defaultMix)){
+    const value = settings.mix[channel];
+    settings.mix[channel] = Number.isFinite(value) ? clamp(Math.round(value),0,100) : defaultMix[channel];
+  }
+  return settings;
+}
+
+function validSaveDate(at){
+  return Number.isFinite(at) && at > 0 && at <= 8.64e15;
+}
+
 function createDefaultState(){
   return {
     version:SAVE_VERSION,
-    player:{x:SPAWN.x,y:SPAWN.y,dir:'down'},
+    player:{...SPAWN},
+    character:{...DEFAULT_CHARACTER},
+    history:[],
+    visitedRooms:[],
+    interiorClues:[],
+    interiorSecrets:[],
     shrines:Object.fromEntries(SHRINE_IDS.map(id => [id,false])),
     missions:defaultMissionStates(),
     trackedMission:'main_01',
@@ -285,15 +426,62 @@ function createDefaultState(){
     },
     researchPoints:0,
     rewardClaims:[],
-    settings:{sound:true,reducedMotion:false},
+    campaign:{seen:[],pending:[],steps:{},seconds:0},
+    settings:defaultSettings(),
     saveMeta:{createdAt:Date.now(),updatedAt:Date.now()}
   };
+}
+
+function historyMilestones(source){
+  const milestones = new Map();
+  if(source.tutorials.movement) milestones.set('start',['Jornada','O início da investigação']);
+  for(const mission of ALL_MISSIONS){
+    if(source.missions[mission.id].status === 'completed'){
+      milestones.set('mission:'+mission.id,[mission.type === 'main' ? 'Missão principal' : 'Missão secundária',mission.title]);
+    }
+  }
+  for(const id of source.discoveredRegions){
+    if(id !== 'central') milestones.set('region:'+id,['Região descoberta',REGIONS.find(region => region.id === id).name]);
+  }
+  for(const id of source.visitedRooms){
+    milestones.set('room:'+id,['Interior visitado',roomById[id].name]);
+  }
+  for(const symbol of source.samples){
+    milestones.set('sample:'+symbol,['Amostra coletada',ELEMENT_BY_SYMBOL[symbol].name+' · '+symbol]);
+  }
+  for(const id of source.interiorClues){
+    milestones.set('clue:'+id,['Pista anotada',interiorById[id].clue.title]);
+  }
+  for(const id of source.interiorSecrets){
+    milestones.set('secret:'+id,['Segredo descoberto',interiorById[id].secret.title]);
+  }
+  return milestones;
+}
+
+function sanitizeHistory(entries,source){
+  const allowed = historyMilestones(source);
+  return entries.filter(entry => {
+    if(!allowed.has(entry?.id) || !validSaveDate(entry.at)) return false;
+    allowed.delete(entry.id);
+    return true;
+  }).map(({id,at}) => ({id,at}));
+}
+
+function recordHistory(id){
+  if(!state.history.some(entry => entry.id === id)) state.history.push({id,at:Date.now()});
+}
+
+function recordInteriorVisit(){
+  if(player.map === 'exterior' || state.visitedRooms.includes(player.map)) return;
+  state.visitedRooms.push(player.map);
+  recordHistory('room:'+player.map);
 }
 
 function sanitizeState(candidate){
   const clean = copyKnownShape(createDefaultState(), candidate);
   clean.version = SAVE_VERSION;
   const safeCandidate = candidate && typeof candidate === 'object' ? candidate : {};
+  clean.character = sanitizeCharacter(safeCandidate.character);
   clean.flags = {};
   if(safeCandidate.flags && typeof safeCandidate.flags === 'object' && !Array.isArray(safeCandidate.flags)){
     for(const [key,value] of Object.entries(safeCandidate.flags)){
@@ -331,7 +519,18 @@ function sanitizeState(candidate){
   clean.researchPoints = clamp(Number(clean.researchPoints) || 0, 0, 999999);
   clean.player.x = Number.isFinite(Number(clean.player.x)) ? Number(clean.player.x) : SPAWN.x;
   clean.player.y = Number.isFinite(Number(clean.player.y)) ? Number(clean.player.y) : SPAWN.y;
-  clean.player.dir = ['up','down','left','right'].includes(clean.player.dir) ? clean.player.dir : 'down';
+  clean.player.dir = Object.hasOwn(DIRECTION_OFFSETS,clean.player.dir) ? clean.player.dir : 'down';
+  const storedMap = safeCandidate.player?.map;
+  if(storedMap === undefined && safeCandidate.player){
+    const room = rooms.find(candidate => candidate.original && positionInRoom(clean.player.x,clean.player.y,candidate));
+    clean.player.map = room?.id || 'exterior';
+  }else if(storedMap !== undefined && storedMap !== 'exterior' && !Object.hasOwn(roomById,storedMap)){
+    clean.player = {...SPAWN};
+  }
+  clean.visitedRooms = [...new Set(clean.visitedRooms.filter(id => Object.hasOwn(roomById,id)))];
+  for(const key of ['interiorClues','interiorSecrets']){
+    clean[key] = [...new Set(clean[key].filter(id => typeof id === 'string' && Object.hasOwn(interiorById,id)))];
+  }
 
   const sanitizedInventory = {};
   for(const item of ITEMS){
@@ -347,9 +546,33 @@ function sanitizeState(candidate){
     missionState.stage = clamp(Math.floor(Number(missionState.stage) || 0), 0, mission.stages.length - 1);
     clean.missions[mission.id] = missionState;
   }
+  for(const position of Object.values(clean.cratePositions)){
+    position.tx = clamp(Math.round(position.tx),1,WORLD_W-2);
+    position.ty = clamp(Math.round(position.ty),1,WORLD_H-2);
+  }
+  clean.history = sanitizeHistory(clean.history,clean);
+  clean.campaign.seen = scenes.filter(scene => clean.campaign.seen.includes(scene.id)).map(scene => scene.id);
+  clean.campaign.pending = [...new Set(clean.campaign.pending.filter(id =>
+    scenes.some(scene => scene.queued && scene.id === id && clean.missions[scene.after].status === 'completed') &&
+    !clean.campaign.seen.includes(id)))];
+  clean.campaign.seconds = Math.max(0,Number.isFinite(clean.campaign.seconds) ? clean.campaign.seconds : 0);
+  for(const [id,trial] of Object.entries(trials)){
+    const step = safeCandidate.campaign?.steps?.[id];
+    if(Number.isInteger(step)) clean.campaign.steps[id] = clamp(step,0,trial.steps.length-1);
+  }
+  const benchStep = safeCandidate.campaign?.steps?.ion_bench;
+  if(Number.isInteger(benchStep)) clean.campaign.steps.ion_bench = clamp(benchStep,0,ionBench.length-1);
+  const circuitStep = safeCandidate.campaign?.steps?.lab_circuit;
+  if(Number.isInteger(circuitStep)) clean.campaign.steps.lab_circuit = clamp(circuitStep,0,circuits.length-1);
+  if(!safeCandidate.campaign && clean.tutorials.movement){
+    clean.campaign.seen = scenes.filter(scene => !scene.queued && (!scene.after ||
+      clean.missions[scene.after].status === 'completed')).map(scene => scene.id);
+    if(clean.missions.main_10.status === 'active') clean.missions.main_10.stage = 0;
+  }
   if(!MISSION_BY_ID[clean.trackedMission]) clean.trackedMission = findActiveMainId(clean) || 'main_01';
-  clean.settings.sound = Boolean(clean.settings.sound);
-  clean.settings.reducedMotion = Boolean(clean.settings.reducedMotion);
+  clean.settings = sanitizeSettings(safeCandidate.settings);
+  if(!validSaveDate(clean.saveMeta.createdAt)) clean.saveMeta.createdAt = Date.now();
+  if(!validSaveDate(clean.saveMeta.updatedAt)) clean.saveMeta.updatedAt = clean.saveMeta.createdAt;
   return clean;
 }
 
@@ -372,73 +595,106 @@ function parseSaveString(raw){
   }
 }
 
-function hasStoredSave(){
-  try{
-    return Boolean(localStorage.getItem(SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY));
-  }catch(error){
-    return false;
-  }
-}
-
-function loadState(){
+function loadPreviousSave(){
   try{
     const currentRaw = localStorage.getItem(SAVE_KEY);
     if(currentRaw){
       const parsed = parseSaveString(currentRaw);
       if(parsed.valid) return parsed.state;
-      const recovered = createDefaultState();
-      recovered.flags.recoveredCorruptSave = true;
-      return recovered;
     }
     const legacyRaw = localStorage.getItem(LEGACY_SAVE_KEY);
-    if(legacyRaw){
-      try{
-        return migrateLegacySave(JSON.parse(legacyRaw));
-      }catch(error){
-        const recovered = createDefaultState();
-        recovered.flags.recoveredCorruptSave = true;
-        return recovered;
-      }
-    }
+    if(legacyRaw) return migrateLegacySave(JSON.parse(legacyRaw));
+    if(!currentRaw) return null;
   }catch(error){
-    const fallback = createDefaultState();
-    fallback.flags.storageUnavailable = true;
-    return fallback;
+    if(error.name === 'SecurityError') return null;
   }
-  return createDefaultState();
+  const recovered = createDefaultState();
+  recovered.flags.recoveredCorruptSave = true;
+  return recovered;
 }
 
-let state = loadState();
+function hasCampaignProgress(source){
+  return source.tutorials.movement || source.campaign.seen.length > 0 || source.researchPoints > 0 ||
+    source.flags.migratedFromV2 || ALL_MISSIONS.some(mission => source.missions[mission.id].status === 'completed');
+}
+
+function listCampaigns(){
+  return saveStore.list().map(({id,state:stored}) => ({id,state:sanitizeState(stored)}))
+    .sort((a,b) => b.state.saveMeta.updatedAt-a.state.saveMeta.updatedAt);
+}
+
+function initializeCampaigns(){
+  const preferences = saveStore.preferences();
+  const previous = saveStore.read(LEGACY_RUN_ID) ? null : loadPreviousSave();
+  const imported = previous && hasCampaignProgress(previous) ? {id:LEGACY_RUN_ID,state:previous} : null;
+  if(imported) saveStore.write(imported.id,imported.state);
+  const recent = listCampaigns();
+  const last = recent.find(run => run.id === preferences.lastRun) || recent[0] || imported;
+  const current = last?.state || previous || createDefaultState();
+  current.settings = sanitizeSettings(preferences.settings || current.settings);
+  return {id:last?.id || null,state:current,legacyCorrupt:Boolean(previous?.flags.recoveredCorruptSave)};
+}
+
+const initialCampaign = initializeCampaigns();
+let {id:activeRunId,state} = initialCampaign;
 let saveTimer = 0;
+let saveFailed = false;
+let rememberActiveRun = false;
+
+function writeActiveCampaign(){
+  saveTimer = 0;
+  state.version = SAVE_VERSION;
+  state.saveMeta.updatedAt = Date.now();
+  state.player = {
+    x:Math.round(player.x*10)/10,y:Math.round(player.y*10)/10,map:player.map,dir:player.dir
+  };
+  saveFailed = !saveStore.write(activeRunId,state);
+  if(!saveFailed && rememberActiveRun){
+    rememberActiveRun = !saveStore.updatePreferences({lastRun:activeRunId});
+  }
+  return !saveFailed;
+}
 
 function saveProgress(immediate=false){
-  state.version = SAVE_VERSION;
-  state.player = {
-    x:player ? Math.round(player.x * 10) / 10 : state.player.x,
-    y:player ? Math.round(player.y * 10) / 10 : state.player.y,
-    dir:player ? player.dir : state.player.dir
-  };
-  state.saveMeta.updatedAt = Date.now();
-  if(!immediate && saveTimer) return;
-
-  const write = () => {
-    saveTimer = 0;
-    try{
-      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-    }catch(error){
-      state.flags.storageUnavailable = true;
-    }
-  };
-
-  if(immediate) write();
-  else saveTimer = window.setTimeout(write, 160);
+  if(!activeRunId) return false;
+  if(immediate){
+    if(saveTimer) window.clearTimeout(saveTimer);
+    return writeActiveCampaign();
+  }
+  if(!saveTimer) saveTimer = window.setTimeout(writeActiveCampaign,160);
 }
 
-function resetStatePreservingSettings(){
-  const settings = {...state.settings};
-  state = createDefaultState();
-  state.settings = settings;
-  saveProgress(true);
+function persistGameSettings(){
+  if(saveStore.updatePreferences({settings:state.settings})) return;
+  toast('Este navegador não conseguiu guardar as configurações.','warn');
+}
+
+function saveBeforeLeaving(){
+  if(!gameStarted || saveProgress(true)) return true;
+  toast('Não foi possível gravar a partida. O progresso continua aberto neste jogo.','warn');
+  return false;
+}
+
+function createCampaign(character){
+  if(!saveBeforeLeaving()) return;
+  const fresh = createDefaultState();
+  fresh.character = sanitizeCharacter(character);
+  const id = window.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+  startSession(id,fresh);
+}
+
+function loadCampaign(id){
+  if(gameStarted && id === activeRunId){
+    hidePanel();
+    return;
+  }
+  const stored = saveStore.read(id);
+  if(!stored && id !== activeRunId){
+    toast('Esta partida não pôde ser carregada.','warn');
+    return;
+  }
+  if(!saveBeforeLeaving()) return;
+  startSession(id,stored ? sanitizeState(stored) : state);
 }
 
 /* ---------- Inventário e recompensas ---------- */
@@ -585,6 +841,7 @@ function refreshMissionProgress(){
   }while(changed && safety < 30);
 
   updateMissionAvailability();
+  syncNpcRoutines();
   updateHUD();
   saveProgress();
 }
@@ -596,7 +853,7 @@ function activateNextMain(completedMission){
   if(progress.status === 'locked'){
     progress.status = 'active';
     progress.stage = 0;
-    state.trackedMission = next.id;
+    if(missionState(state.trackedMission)?.status !== 'active') state.trackedMission = next.id;
     toast(`Nova missão principal: ${next.title}`);
   }
 }
@@ -607,6 +864,11 @@ function completeMission(missionId, showDialogue=true){
   if(!mission || !progress || progress.status === 'completed') return false;
   progress.status = 'completed';
   progress.stage = mission.stages.length - 1;
+  recordHistory('mission:'+missionId);
+  const cutscene = MISSION_SCENES.get(missionId);
+  if(cutscene && !state.campaign.seen.includes(cutscene.id)){
+    state.campaign.pending.push(cutscene.id);
+  }
   grantRewards(mission);
   if(mission.type === 'main') activateNextMain(mission);
   updateMissionAvailability();
@@ -614,19 +876,17 @@ function completeMission(missionId, showDialogue=true){
   saveProgress(true);
   audio.ok();
 
-  if(showDialogue){
+  if(showDialogue && !cutscene){
     openPagedDialogue(
       mission.type === 'main' ? 'Missão principal concluída' : 'Missão paralela concluída',
-      [`${mission.title}\n\n${mission.description}`, `Recompensa registrada. Seus dados já foram salvos no Caderno de Pesquisa.`],
+      [`${mission.title}\n\n${mission.completion || mission.description}`, `Recompensa registrada. Seus dados já foram salvos no Caderno de Pesquisa.`],
       [{label:'Continuar',className:'good',callback:hidePanel}]
     );
   }else{
     toast(`Missão concluída: ${mission.title}`, 'good');
+    if(showDialogue) hidePanel();
   }
 
-  if(missionId === 'main_16'){
-    window.setTimeout(showCertificate, showDialogue ? 0 : 350);
-  }
   return true;
 }
 
@@ -640,11 +900,11 @@ function acceptMission(missionId){
     for(const [itemId, quantity] of Object.entries(mission.acceptItems)) addItem(itemId, quantity);
   }
   state.trackedMission = mission.id;
+  refreshMissionProgress();
   saveProgress(true);
-  updateHUD();
   openPagedDialogue(
     mission.title,
-    [mission.description, `Objetivo atual:\n${mission.stages[0].text}`],
+    [mission.description, `Objetivo atual:\n${mission.stages[progress.stage].text}`],
     [{label:'Missão aceita',className:'good',callback:hidePanel}]
   );
   return true;
@@ -678,6 +938,16 @@ const solidTiles = new Uint8Array(WORLD_W * WORLD_H);
 const worldObjects = [];
 const worldObjectById = {};
 const bridgeTiles = new Set();
+const exteriorMap = {id:'exterior',name:'Campus Periodicum',bounds:[0,0,WORLD_W,WORLD_H],tiles,solidTiles,objects:[],npcs:[]};
+const campusMaps = {exterior:exteriorMap};
+for(const room of rooms){
+  campusMaps[room.id] = {...room,tiles:new Uint8Array(tiles.length),solidTiles:new Uint8Array(tiles.length),objects:[],npcs:[]};
+}
+
+function positionInRoom(x,y,room){
+  const [tx,ty,w,h] = room.bounds;
+  return x >= tx*TILE && y >= ty*TILE && x < (tx+w)*TILE && y < (ty+h)*TILE;
+}
 const protectedZones = [
   {id:'spawn',x:15,y:9,w:8,h:8},
   {id:'lab',x:7,y:5,w:32,h:21},
@@ -703,8 +973,8 @@ function setTile(tx, ty, tileType, solid=SOLID_TILE_TYPES.has(tileType)){
   solidTiles[index] = solid ? 1 : 0;
 }
 
-function getTile(tx, ty){
-  return inWorld(tx, ty) ? tiles[tileIndex(tx, ty)] : Tile.ROCK;
+function getTile(tx,ty,map=exteriorMap){
+  return inWorld(tx,ty) ? map.tiles[tileIndex(tx,ty)] : Tile.VOID;
 }
 
 function paintRect(tx, ty, width, height, tileType, solid=SOLID_TILE_TYPES.has(tileType)){
@@ -746,6 +1016,7 @@ function addObject(id, type, tx, ty, options={}){
   const object = {
     id,
     type,
+    map:options.map || exteriorMap.id,
     tx,
     ty,
     x:tx * TILE,
@@ -790,6 +1061,7 @@ function generateWorld(){
   paintPath([[53,37],[82,37],[82,20],[75,20]], 2);
   paintPath([[82,37],[82,40]], 2);
   paintPath([[124,56],[127,56],[127,32],[128,32]], 2);
+  paintPath([[53,39],[82,39]], 1);
 
   /* Laboratório Central. */
   paintRect(8,6,30,19,Tile.LAB,false);
@@ -801,15 +1073,21 @@ function generateWorld(){
   setTile(27,12,Tile.LAB,false);
   paintRect(28,8,8,7,Tile.LAB,false);
   paintRect(10,22,25,1,Tile.PATH,false);
+  paintRect(11,8,12,1,Tile.PAVING,false);
+  paintRect(15,9,4,5,Tile.PAVING,false);
+  paintRect(19,20,3,5,Tile.CARPET,false);
 
   /* Jardim Iônico. */
   paintRect(42,7,31,28,Tile.GARDEN,false);
   outlineRect(41,6,33,30,Tile.FENCE);
   for(const ty of [19,20]) setTile(41,ty,Tile.PATH,false);
   for(const ty of [19,20]) setTile(73,ty,Tile.PATH,false);
+  for(const ty of [18,21]) setTile(74,ty,Tile.FENCE);
   paintRect(42,19,31,2,Tile.PATH,false);
   paintRect(56,8,2,26,Tile.PATH,false);
   paintRect(46,24,21,2,Tile.PATH,false);
+  paintRect(58,24,5,5,Tile.PAVING,false);
+  paintRect(68,14,4,5,Tile.PAVING,false);
 
   /* Floresta da Blindagem. */
   paintRect(76,6,36,32,Tile.FOREST,false);
@@ -843,10 +1121,12 @@ function generateWorld(){
   paintRect(69,47,9,20,Tile.MARSH,false);
   paintRect(51,55,8,3,Tile.BRIDGE,false);
   paintRect(65,55,6,3,Tile.BRIDGE,false);
+  paintRect(77,55,4,3,Tile.BRIDGE,false);
   paintRect(42,63,12,2,Tile.MARSH,false);
   for(let y=40; y<=54; y++){
     for(const x of [53,54]) bridgeTiles.add(tileKey(x,y));
   }
+  paintRect(51,52,2,3,Tile.BRIDGE,false);
   paintRect(53,38,2,2,Tile.PATH,false);
   setTile(79,56,Tile.PATH,false);
 
@@ -860,7 +1140,6 @@ function generateWorld(){
   /* Crista Periódica. */
   paintRect(80,40,46,37,Tile.RIDGE,false);
   outlineRect(80,40,46,37,Tile.CLIFF);
-  setTile(80,40,Tile.RIDGE,false);
   for(const ty of [55,56,57]) setTile(80,ty,Tile.RIDGE,false);
   for(const ty of [55,56,57]) setTile(125,ty,Tile.PATH,false);
   for(let x=82; x<124; x++) if(![89,90,101,102].includes(x)) setTile(x,51,Tile.CLIFF,true);
@@ -878,6 +1157,8 @@ function generateWorld(){
   paintRect(141,14,3,34,Tile.PATH,false);
   outlineRect(139,27,12,12,Tile.WALL);
   for(const tx of [144,145]) setTile(tx,38,Tile.OBSERVATORY,false);
+  paintRect(144,33,2,6,Tile.CARPET,false);
+  paintRect(132,29,7,5,Tile.PAVING,false);
 
   addLaboratoryObjects();
   addGardenObjects();
@@ -888,14 +1169,133 @@ function generateWorld(){
   addArchiveAndWorldObjects();
   addShrines();
   addElementSamples();
+  buildInteriors();
+  addInteriorFinds();
+  addCampusScenery();
+  for(const map of Object.values(campusMaps)) map.objects.length = 0;
+  for(const object of worldObjects) campusMaps[object.map].objects.push(object);
+  for(const map of Object.values(campusMaps)) map.objects.sort((a,b) => a.y - b.y || a.x - b.x);
+}
 
-  worldObjects.sort((a,b) => a.layer - b.layer || a.y - b.y || a.x - b.x);
+function addInteriorFinds(){
+  for(const {id,map,clue,secret} of life.rooms){
+    addObject('clue_'+id,'interior_clue',...clue.at,{map,label:'Ler '+clue.title.toLocaleLowerCase('pt-BR'),data:{id,sprite:clue.art}});
+    addObject('secret_'+id,'interior_secret',...secret.at,{map,label:secret.label,data:{id,sprite:secret.art}});
+  }
+}
+
+function addCampusScenery(){
+  const sites = [
+    ['boatRack',50,39,2,false], ['arch',109,49,5,false], ['arch',114,66,5,false],
+    ...rooms.map(room => [...room.facade,true])
+  ];
+  for(const [sprite,tx,ty,width,solid] of sites){
+    addProp(`landmark_${tx}_${ty}`,'scenery',tx,ty,{w:width*TILE,solid,layer:2,data:{sprite}});
+  }
+  const details = {
+    lantern:[[19,24],[22,24],[18,30],[22,38],[36,19],[40,18],[54,19],[68,18],[72,21],[54,43],[54,50],[59,56],[68,56],[79,54],[92,50],[115,62],[127,33],[140,37],[146,38]],
+    banner:[[12,7],[22,7],[29,18],[31,18],[43,20],[68,15],[71,15],[84,34],[117,69],[119,69],[123,58],[129,31],[136,31],[143,39],[146,39]],
+    pinetree:[[9,28],[27,37],[33,37],[6,18],[4,22],[45,4],[67,4],[77,7],[78,12],[83,8],[90,10],[94,12],[98,14],[103,13],[109,9],[97,24],[108,24],[97,34],[107,34],[110,36],[115,17],[121,28],[123,35],[132,55],[136,58],[11,71],[16,74],[22,72]],
+    bush:[[8,26],[12,30],[15,26],[26,31],[31,29],[37,27],[44,11],[45,12],[54,12],[56,15],[59,13],[62,13],[65,12],[70,10],[43,27],[54,28],[57,29],[61,32],[66,33],[72,31],[84,13],[87,26],[91,27],[97,28],[103,29],[104,34],[137,38],[149,39]],
+    lily:[[39,46],[38,53],[38,59],[42,69],[49,70],[55,49],[55,53],[55,60],[55,64],[60,69],[68,50],[68,61],[71,69],[76,70]],
+    fountain:[[23,28],[57,18],[149,41]],
+    flowerBed:[[13,25],[16,26],[26,26],[28,22],[31,24],[11,20],[15,48],[25,53],[46,12],[51,11],[53,14],[58,13],[61,13],[65,17],[67,30],[70,23],[87,28],[90,27],[132,29],[138,34],[148,37]],
+    stoneWall:[[6,14],[7,28],[28,17],[32,18],[12,46],[28,48],[82,42],[87,43],[95,52],[104,60],[120,64],[136,27],[147,27]],
+    cairn:[[81,54],[86,48],[94,44],[96,50],[103,51],[109,53],[113,55],[109,62],[110,69],[119,64],[124,63],[123,45],[121,73]]
+  };
+  addProp('front_laboratory_steps','stairs',19,18,{w:32,layer:0});
+  for(const [sprite,points] of Object.entries(details)){
+    for(const [tx,ty] of points) addProp(`detail_${sprite}_${tx}_${ty}`,'scenery',tx,ty,{layer:sprite === 'lily' || sprite === 'banner' ? 1 : 2,data:{sprite}});
+  }
+}
+
+function buildInteriors(){
+  for(const room of rooms){
+    const map = campusMaps[room.id];
+    const [left,top,width,height] = room.bounds;
+    map.tiles.fill(Tile.VOID);
+    map.solidTiles.fill(1);
+    for(let y=top; y<top+height; y++){
+      for(let x=left; x<left+width; x++){
+        const index = tileIndex(x,y);
+        const border = x === left || y === top || x === left+width-1 || y === top+height-1;
+        map.tiles[index] = room.original ? tiles[index] : border ? Tile.WALL : Tile[room.floor];
+        map.solidTiles[index] = room.original ? solidTiles[index] : Number(border);
+      }
+    }
+    if(room.original){
+      for(const object of worldObjects){
+        if(positionInRoom(object.x,object.y,room)) object.map = room.id;
+      }
+      paintRect(left,top,width,height,Tile.GRASS,false);
+    }
+    for(const [id,[tx,ty]] of Object.entries(room.objects || {})){
+      const object = worldObjectById[id];
+      Object.assign(object,{map:room.id,tx,ty,x:tx*TILE,y:ty*TILE});
+    }
+    if(room.id === 'lab'){
+      for(const [tx,ty] of [[37,19],[37,20],[19,24],[21,24]]){
+        map.tiles[tileIndex(tx,ty)] = Tile.WALL;
+        map.solidTiles[tileIndex(tx,ty)] = 1;
+      }
+      paintPath([[20,19],[20,31],[39,31],[39,20]],2);
+      paintRect(16,20,10,4,Tile.PAVING,false);
+      paintRect(19,17,3,3,Tile.PAVING,false);
+      for(let x=10;x<35;x++){
+        const index = tileIndex(x,22);
+        if(map.tiles[index] === Tile.PATH) map.tiles[index] = Tile.PAVING;
+      }
+    }else if(room.id === 'archive'){
+      paintPath([[20,39],[20,49]],2);
+      paintRect(16,49,10,4,Tile.PAVING,false);
+    }else if(room.id === 'dome'){
+      paintRect(139,27,12,12,Tile.PAVING,false);
+      for(let y=14; y<21; y++){
+        map.tiles[tileIndex(15,y)] = Tile.CARPET;
+      }
+    }
+    for(const [floor,x,y,w,h] of room.floorBands){
+      for(let ty=y; ty<y+h; ty++){
+        for(let tx=x; tx<x+w; tx++){
+          const index = tileIndex(tx,ty);
+          if(!map.solidTiles[index]) map.tiles[index] = Tile[floor];
+        }
+      }
+    }
+    const [doorX,doorY] = room.door;
+    if(getTile(doorX,doorY) === Tile.TREE) setTile(doorX,doorY,Tile.PATH,false);
+    const [arrivalX,arrivalY] = room.landing;
+    setTile(arrivalX,arrivalY,Tile.PATH,false);
+    const [exitX,exitY] = room.exit;
+    map.tiles[tileIndex(exitX,exitY)] = Tile.CARPET;
+    map.solidTiles[tileIndex(exitX,exitY)] = 0;
+    addObject(`entry_${room.id}`,'portal',doorX,doorY,{
+      label:`Entrar · ${room.name}`,solid:true,data:{destination:room.id,arrival:room.entry,dir:room.id === 'archive' ? 'down' : 'up'}
+    });
+    addObject(`exit_${room.id}`,'portal',exitX,exitY,{
+      map:room.id,label:'Sair para o campus',solid:true,data:{destination:'exterior',arrival:room.landing,dir:'down'}
+    });
+    const furniture = [...room.decor,...room.furnishings];
+    furniture.forEach(([sprite,tx,ty,solid=false],index) => addProp(`decor_${room.id}_${index}`,'scenery',tx,ty,{
+      map:room.id,solid,layer:['rug','windowFrame','ropeCoil'].includes(sprite) ? 0 : 2,data:{sprite}
+    }));
+    const {at:[exhibitX,exhibitY],label,sprite,title,text} = room.exhibit;
+    addObject(`exhibit_${room.id}`,'exhibit',exhibitX,exhibitY,{
+      map:room.id,label,solid:true,data:{sprite,title,text}
+    });
+  }
+  addObject('nursery_ledger','research_log',7,8,{map:'nursery',label:'Ler diário do viveiro',
+    data:{title:'Diário de Rosa',text:'As borboletas passam pelas flores da estufa. Hoje deixei a claraboia aberta para elas voltarem ao jardim.'}});
+  addObject('boathouse_ledger','research_log',13,5,{map:'boathouse',label:'Ler caderno da balsa',
+    data:{title:'Caderno da Balsa',text:'Noa anotou os horários de travessia. Nas margens do pântano, as rãs começam a cantar antes que apareçam as primeiras estrelas.'}});
+  addObject('field_wall_note','sign',6,8,{map:'field',label:'Ler quadro do posto',
+    data:{text:'MAYA · Compare a contagem de prótons antes de interpretar duas leituras do mesmo elemento.'}});
 }
 
 function addLaboratoryObjects(){
   addObject('mission_board','mission_board',11,9,{solid:true,label:'Ler missões'});
   addObject('lab_terminal','lab_terminal',18,10,{solid:true,label:'Usar terminal',scannable:true});
-  addObject('supply_cabinet','cabinet',33,10,{solid:true,label:'Abrir armário'});
+  addObject('supply_cabinet','cabinet',13,16,{solid:true,label:'Abrir armário'});
   addObject('power_relay','relay',34,20,{solid:true,label:'Examinar relé',scannable:true});
   addObject('research_door','gate',27,12,{w:8,h:16,solid:true,label:'Abrir sala',data:{gate:'research_room'}});
   addObject('station_shell','station_shell',30,9,{solid:true,label:'Usar visualizador'});
@@ -944,6 +1344,7 @@ function addGardenObjects(){
   addObject('charge_pad_b','pressure_pad',52,28,{interactive:false});
   addObject('crate_reset','reset_terminal',44,29,{solid:true,label:'Resetar blocos'});
   addObject('radius_organizer','radius_station',67,24,{solid:true,label:'Organizar raios'});
+  addObject('ion_bench','ion_bench',63,15,{solid:true,scannable:true,label:'Usar a oficina de Ícaro'});
   addObject('broken_sign_2','broken_sign',43,33,{solid:true,label:'Restaurar placa'});
   addObject('garden_sign','sign',44,20,{solid:true,label:'Ler placa',data:{text:'JARDIM IÔNICO — cargas opostas se atraem; carga total é soma algébrica.'}});
   addProp('ionic_plant_a','ionic_plant',46,15);
@@ -957,7 +1358,9 @@ function addGardenObjects(){
 }
 
 function addForestObjects(){
+  addObject('forest_service_gate','gate',81,38,{w:48,solid:true,label:'Examinar saída sul',data:{gate:'forest'}});
   addObject('forest_notes','research_notes',89,25,{label:'Coletar notas'});
+  addObject('field_station','field_station',92,25,{solid:true,label:'Comparar fichas de Maya'});
   addObject('beacon_inner','beacon',92,19,{solid:true,label:'Ativar sinalizador',scannable:true,data:{order:0,layer:'interna'}});
   addObject('beacon_middle','beacon',85,12,{solid:true,label:'Ativar sinalizador',scannable:true,data:{order:1,layer:'média'}});
   addObject('beacon_outer','beacon',104,31,{solid:true,label:'Ativar sinalizador',scannable:true,data:{order:2,layer:'externa'}});
@@ -990,6 +1393,7 @@ function addMarshObjects(){
 }
 
 function addRidgeObjects(){
+  addObject('ridge_east_gate','gate',125,55,{h:48,solid:true,label:'Examinar passagem da crista',data:{gate:'ridge_exit'}});
   addObject('ridge_station_1','ridge_station',88,47,{solid:true,label:'Ativar estação',scannable:true,data:{index:1}});
   addObject('ridge_station_2','ridge_station',99,57,{solid:true,label:'Ativar estação',scannable:true,data:{index:2}});
   addObject('ridge_station_3','ridge_station',114,68,{solid:true,label:'Ativar estação',scannable:true,data:{index:3}});
@@ -1010,6 +1414,7 @@ function addRidgeObjects(){
 function addObservatoryObjects(){
   addObject('observatory_gate','gate',128,31,{w:16,h:48,solid:true,label:'Abrir observatório',data:{gate:'observatory'}});
   addObject('campus_core','campus_core',145,31,{w:32,h:32,solid:true,label:'Estabilizar núcleo',scannable:true});
+  addObject('return_tram','tram',131,35,{w:32,h:32,solid:true,label:'Embarcar no bonde'});
   addObject('aux_telescope','telescope',135,17,{w:32,h:32,solid:true,label:'Examinar telescópio'});
   addObject('lens_cabinet','cabinet',152,44,{solid:true,label:'Abrir armário',data:{lens:true}});
   addObject('discovery_map','discovery_map',132,43,{w:32,solid:true,label:'Ver descobertas'});
@@ -1038,7 +1443,7 @@ function addArchiveAndWorldObjects(){
   addProp('archive_shelf_b','shelf',31,50,{solid:true});
   addProp('archive_table','research_table',24,55,{w:32,solid:true});
 
-  addObject('central_log','research_log',38,35,{label:'Ler registro',data:{title:'Registro 02',text:'O laboratório protege áreas autorais para que nenhum obstáculo bloqueie missões.'}});
+  addObject('central_log','research_log',38,35,{label:'Ler registro',data:{title:'Bilhete na guarita',text:'Dalton pediu que cada bancada anotasse o método ao lado do seu valor de raio. Misturar as leituras já deu problema na exposição passada. — Lina'}});
   addObject('central_emblem','emblem',6,36,{label:'Coletar emblema'});
   addProp('central_bench','bench',27,31,{w:32,solid:true});
   addProp('central_lamp_a','lamp',15,31);
@@ -1048,11 +1453,11 @@ function addArchiveAndWorldObjects(){
 function addShrines(){
   const shrineData = [
     ['shrine_trend','trend',30,20,'Tendências do Raio'],
-    ['shrine_ions','ions',70,12,'Cátions vs Ânions'],
-    ['shrine_iso','iso',44,48,'Série Isoeletrônica'],
-    ['shrine_zeff','zeff',80,40,'Blindagem & Z'],
-    ['shrine_period2','period2',20,56,'Grupos e Períodos'],
-    ['shrine_mix','mix',96,22,'Ordem Mista']
+    ['shrine_ions','ions',70,16,'Jardim Iônico'],
+    ['shrine_iso','iso',46,52,'Selo das Águas'],
+    ['shrine_zeff','zeff',84,35,'Blindagem'],
+    ['shrine_period2','period2',118,69,'Selo das Trilhas'],
+    ['shrine_mix','mix',123,60,'Selo das Seis Estações']
   ];
   for(const [objectId, shrineId, tx, ty, title] of shrineData){
     addObject(objectId,'shrine',tx,ty,{solid:true,label:'Ativar santuário',scannable:true,data:{shrineId,title}});
@@ -1080,6 +1485,30 @@ generateWorld();
 /* ---------- Entidades, colisão e movimento ---------- */
 
 const keys = Object.create(null);
+const touchDirections = new Map();
+
+function movementInput(){
+  let left = keys.a || keys.arrowleft;
+  let right = keys.d || keys.arrowright;
+  let up = keys.w || keys.arrowup;
+  let down = keys.s || keys.arrowdown;
+  for(const direction of touchDirections.values()){
+    const [x,y] = DIRECTION_OFFSETS[direction];
+    left ||= x < 0;
+    right ||= x > 0;
+    up ||= y < 0;
+    down ||= y > 0;
+  }
+  const x = Number(Boolean(right))-Number(Boolean(left));
+  const y = Number(Boolean(down))-Number(Boolean(up));
+  return [x,y];
+}
+
+function directionForInput(x,y){
+  const vertical = y < 0 ? 'up' : y > 0 ? 'down' : '';
+  const horizontal = x < 0 ? 'left' : x > 0 ? 'right' : '';
+  return vertical && horizontal ? vertical+'-'+horizontal : vertical || horizontal;
+}
 
 class Entity {
   constructor(x, y, width, height){
@@ -1095,13 +1524,13 @@ class Entity {
 class Player extends Entity {
   constructor(x, y){
     super(x, y, 12, 12);
-    this.speed = 110;
-    this.acceleration = 600;
-    this.friction = 8;
+    this.speed = 76;
     this.vx = 0;
     this.vy = 0;
     this.dir = state.player.dir || 'down';
+    this.map = state.player.map;
     this.step = 0;
+    this.footfall = 0;
     this.anim = 0;
     this.blinkTimer = 0;
     this.regionCheckTimer = 0;
@@ -1109,33 +1538,31 @@ class Player extends Entity {
 
   update(dt){
     if(!gameStarted || panelOpen()) return;
-    let inputX = 0;
-    let inputY = 0;
-    if(keys.w || keys.arrowup){ inputY -= 1; this.dir = 'up'; }
-    if(keys.s || keys.arrowdown){ inputY += 1; this.dir = 'down'; }
-    if(keys.a || keys.arrowleft){ inputX -= 1; this.dir = 'left'; }
-    if(keys.d || keys.arrowright){ inputX += 1; this.dir = 'right'; }
+    const [inputX,inputY] = movementInput();
+    const magnitude = Math.hypot(inputX,inputY);
+    const response = 1-Math.exp(-(magnitude ? 20 : 27)*dt);
+    const targetSpeed = magnitude ? this.speed/magnitude : 0;
+    if(magnitude) this.dir = directionForInput(inputX,inputY);
+    this.vx += (inputX*targetSpeed-this.vx)*response;
+    this.vy += (inputY*targetSpeed-this.vy)*response;
+    if(!inputX && Math.abs(this.vx) < .05) this.vx = 0;
+    if(!inputY && Math.abs(this.vy) < .05) this.vy = 0;
 
-    const magnitude = inputX || inputY ? Math.hypot(inputX, inputY) : 1;
-    inputX /= magnitude;
-    inputY /= magnitude;
-    this.vx += inputX * this.acceleration * dt;
-    this.vy += inputY * this.acceleration * dt;
-    this.vx -= this.vx * this.friction * dt;
-    this.vy -= this.vy * this.friction * dt;
+    const previousX = this.x;
+    const previousY = this.y;
+    this.moveBy(this.vx*dt,this.vy*dt);
 
-    const speed = Math.hypot(this.vx, this.vy);
-    if(speed > this.speed){
-      this.vx = this.vx / speed * this.speed;
-      this.vy = this.vy / speed * this.speed;
-    }
-
-    this.moveAxis(this.vx * dt, 0);
-    this.moveAxis(0, this.vy * dt);
-
-    const moving = Math.hypot(this.vx, this.vy) > 5;
+    const traveled = distance(previousX,previousY,this.x,this.y);
+    const moving = traveled > dt*5;
     if(moving){
-      this.step += dt * (4 + 6 * clamp(speed / this.speed, 0, 1));
+      this.footfall += traveled;
+      if(this.footfall >= 14){
+        this.footfall -= 14;
+        audio.step(surfaceForStep(this.cx,this.cy,campusMaps[this.map]));
+      }
+    }
+    if(moving){
+      this.step += traveled/11;
       this.anim = Math.floor(this.step) % 2;
       if(!state.settings.reducedMotion && hash2(Math.floor(timeSec * 30), Math.floor(this.x + this.y)) % 23 === 0){
         spawnDust(this);
@@ -1156,52 +1583,149 @@ class Player extends Entity {
     }
   }
 
-  moveAxis(dx, dy){
-    if(dx){
+  moveBy(dx,dy,blocked=collidesRect){
+    if(!dx && !dy) return;
+    const position = {x:this.x+dx,y:this.y+dy,w:this.w,h:this.h};
+    if(!blocked(position)){
       this.x += dx;
-      if(collidesRect(this)) {
-        this.x -= dx;
-        this.vx = 0;
-      }
-    }
-    if(dy){
       this.y += dy;
-      if(collidesRect(this)){
-        this.y -= dy;
-        this.vy = 0;
-      }
+      return;
     }
-    this.x = clamp(this.x, TILE, WORLD_W * TILE - TILE - this.w);
-    this.y = clamp(this.y, TILE, WORLD_H * TILE - TILE - this.h);
+
+    this.slideAxis('x',dx,blocked);
+    this.slideAxis('y',dy,blocked);
   }
+
+  slideAxis(axis,delta,blocked){
+    if(!delta) return;
+    const bounds = {x:this.x,y:this.y,w:this.w,h:this.h};
+    const start = bounds[axis];
+    bounds[axis] = start+delta;
+    if(!blocked(bounds)){
+      this[axis] = bounds[axis];
+      return;
+    }
+
+    let safe = 0;
+    let contact = 1;
+    for(let step=0; step<5; step++){
+      const fraction = (safe+contact)/2;
+      bounds[axis] = start+delta*fraction;
+      if(blocked(bounds)) contact = fraction;
+      else safe = fraction;
+    }
+    this[axis] = start+delta*safe;
+    this['v'+axis] = 0;
+  }
+}
+
+function lastStoryEntry(entries){
+  return entries?.findLast(entry => missionCompleted(entry.after));
 }
 
 class NPCEntity extends Entity {
   constructor(definition){
     super(definition.tx * TILE + 2, definition.ty * TILE + 2, 12, 12);
     this.definition = definition;
-    this.anchorX = this.x;
-    this.anchorY = this.y;
+    this.map = definition.map;
     this.phase = (hash2(definition.tx, definition.ty) % 628) / 100;
     this.dir = 'down';
+    this.routine = null;
+    this.path = [];
+    this.stopIndex = 0;
+    this.wait = 0;
+    this.blockedFor = 0;
+    this.moving = false;
   }
 
-  update(time){
-    const patrol = this.definition.patrol;
-    if(!patrol || state.settings.reducedMotion){
-      this.x = this.anchorX;
-      this.y = this.anchorY;
+  get activity(){
+    const stop = this.routine?.stops[this.stopIndex];
+    if(!stop || this.path.length || Math.floor(this.cx/TILE) !== stop.x || Math.floor(this.cy/TILE) !== stop.y) return '';
+    return stop.activity;
+  }
+
+  syncRoutine(reset){
+    const person = life.people[this.definition.id];
+    const routine = lastStoryEntry(person?.shifts) || person;
+    if(!routine || (!reset && routine === this.routine)) return;
+
+    const map = routine.map || this.definition.map;
+    const enteringMap = map !== this.map;
+    const {x,y} = routine.stops[0];
+    if(enteringMap){
+      const oldMap = campusMaps[this.map];
+      oldMap.npcs.splice(oldMap.npcs.indexOf(this),1);
+      this.map = map;
+      campusMaps[map].npcs.push(this);
+    }
+
+    this.routine = routine;
+    this.stopIndex = 0;
+    this.wait = 7 + this.phase*.7;
+    this.moving = false;
+    if(reset || enteringMap || state.settings.reducedMotion){
+      this.x = x*TILE+2;
+      this.y = y*TILE+2;
+      this.path = [];
+    }else{
+      this.moveToStop(0);
+    }
+  }
+
+  moveToStop(index){
+    this.stopIndex = index;
+    this.blockedFor = 0;
+    const {x,y} = this.routine.stops[index];
+    this.path = walkPath(blockedWalkTiles(campusMaps[this.map]),this,
+      (tx,ty) => tx === x && ty === y);
+    if(this.path.length) return;
+    if(Math.floor(this.cx/TILE) === x && Math.floor(this.cy/TILE) === y) return;
+    this.wait = 2;
+  }
+
+  face(entity){
+    const dx = entity.cx-this.cx;
+    const dy = entity.cy-this.cy;
+    this.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+  }
+
+  update(dt){
+    this.moving = false;
+    if(!this.routine || state.settings.reducedMotion) return;
+    if(!this.path.length){
+      this.wait -= dt;
+      if(this.wait > 0) return;
+      this.moveToStop((this.stopIndex+1)%this.routine.stops.length);
       return;
     }
-    const offset = Math.sin(time * patrol.speed + this.phase) * patrol.range * TILE;
-    if(patrol.axis === 'x'){
-      this.x = this.anchorX + offset;
-      this.y = this.anchorY;
-      this.dir = Math.cos(time * patrol.speed + this.phase) >= 0 ? 'right' : 'left';
-    }else{
-      this.x = this.anchorX;
-      this.y = this.anchorY + offset;
-      this.dir = Math.cos(time * patrol.speed + this.phase) >= 0 ? 'down' : 'up';
+
+    const {tx,ty} = this.path[0];
+    const dx = tx*TILE+2-this.x;
+    const dy = ty*TILE+2-this.y;
+    const length = Math.hypot(dx,dy);
+    const pace = Math.min(1,dt*27/Math.max(.001,length));
+    const step = {x:this.x+dx*pace,y:this.y+dy*pace,w:this.w,h:this.h};
+    const map = campusMaps[this.map];
+    const occupants = [player,...map.npcs];
+    const occupied = occupants.some(actor => actor !== this && intersects(step,actor) &&
+      distance(step.x,step.y,actor.x,actor.y) < distance(this.x,this.y,actor.x,actor.y));
+    if(occupied || collidesWithMap(step,map)){
+      this.blockedFor += dt;
+      if(this.blockedFor > 2.5){
+        this.path = [];
+        this.wait = 1.5+this.phase*.4;
+      }
+      return;
+    }
+    this.blockedFor = 0;
+
+    this.face({cx:tx*TILE+8,cy:ty*TILE+8});
+    this.x = step.x;
+    this.y = step.y;
+    this.moving = true;
+    if(pace === 1){
+      this.path.shift();
+      if(!this.path.length) this.wait = 7+this.phase*.7;
     }
   }
 }
@@ -1228,14 +1752,19 @@ class Particle {
 }
 
 const player = new Player(state.player.x, state.player.y);
-const npcEntities = NPCS.map(definition => new NPCEntity(definition));
+const npcEntities = residentDefinitions.map(definition => new NPCEntity(definition));
+for(const npc of npcEntities) campusMaps[npc.map].npcs.push(npc);
 const npcEntityById = Object.fromEntries(npcEntities.map(entity => [entity.definition.id, entity]));
 const particles = [];
+
+function syncNpcRoutines(reset=false){
+  for(const npc of npcEntities) npc.syncRoutine(reset);
+}
 
 function spawnDust(entity){
   const tx = Math.floor(entity.cx / TILE);
   const ty = Math.floor(entity.cy / TILE);
-  const tile = getTile(tx, ty);
+  const tile = getTile(tx,ty,campusMaps[player.map]);
   if([Tile.GRASS,Tile.LAB,Tile.PATH,Tile.GARDEN,Tile.FOREST,Tile.RIDGE,Tile.ARCHIVE].includes(tile)){
     const color = tile === Tile.LAB ? '#555c78' : tile === Tile.RIDGE ? '#666c81' : '#2d6743';
     if(particles.length < 70) particles.push(new Particle(entity.cx, entity.y + entity.h, color));
@@ -1254,13 +1783,12 @@ function sampleTilesForRect(rect){
   return output;
 }
 
-function tileIsSolid(tx, ty, options={}){
-  if(!inWorld(tx, ty)) return true;
-  const tile = getTile(tx, ty);
-  if(tile === Tile.WATER && bridgeTiles.has(tileKey(tx, ty))){
-    return options.forceBridgeClosed ? true : !state.flags.bridge_open;
+function tileIsSolid(tx,ty,map=campusMaps[player.map]){
+  if(!inWorld(tx,ty)) return true;
+  if(map === exteriorMap && getTile(tx,ty,map) === Tile.WATER && bridgeTiles.has(tileKey(tx,ty))){
+    return !state.flags.bridge_open;
   }
-  return Boolean(solidTiles[tileIndex(tx, ty)]);
+  return Boolean(map.solidTiles[tileIndex(tx,ty)]);
 }
 
 function objectCollected(object){
@@ -1287,9 +1815,11 @@ function gateIsOpen(object){
     case 'garden':
       return Boolean(state.flags.garden_gate_open);
     case 'forest':
-      return Boolean(state.puzzles.charge_balance);
+      return Boolean(state.puzzles.charge_balance && (state.shrines.ions || missionCompleted('main_07')));
     case 'ridge':
       return Boolean(state.puzzles.isoelectronic_gate);
+    case 'ridge_exit':
+      return missionCompleted('main_13');
     case 'observatory':
       return Boolean(state.flags.observatory_gate_open);
     default:
@@ -1312,41 +1842,112 @@ function objectRect(object){
 }
 
 function collidesRect(rect, ignoreObjectId=''){
+  const map = campusMaps[player.map];
+  return collidesWithMap(rect,map,ignoreObjectId) || map.npcs.some(npc => intersects(rect,npc));
+}
+
+function collidesWithMap(rect,map,ignoreObjectId=''){
   for(const tile of sampleTilesForRect(rect)){
-    if(tileIsSolid(tile.tx, tile.ty)) return true;
+    if(tileIsSolid(tile.tx,tile.ty,map)) return true;
   }
 
-  for(const object of worldObjects){
+  for(const object of map.objects){
     if(object.id === ignoreObjectId || !objectIsSolid(object)) continue;
     if(intersects(rect, objectRect(object))) return true;
   }
 
-  for(const npc of npcEntities){
-    if(intersects(rect, npc)) return true;
-  }
   return false;
 }
 
 function ensureSafePlayerPosition(){
-  if(!Number.isFinite(player.x) || !Number.isFinite(player.y) || collidesRect(player)){
-    player.x = SPAWN.x;
-    player.y = SPAWN.y;
-    player.vx = 0;
-    player.vy = 0;
-    state.player.x = SPAWN.x;
-    state.player.y = SPAWN.y;
+  if(Number.isFinite(player.x) && Number.isFinite(player.y) && !collidesRect(player)) return;
+  const room = roomById[player.map];
+  Object.assign(player,room ? {x:room.entry[0]*TILE+2,y:room.entry[1]*TILE+2} : SPAWN,{vx:0,vy:0});
+  if(collidesRect(player)) Object.assign(player,SPAWN);
+}
+
+function travelTo(map,[tx,ty],dir='up',arrivalSound='wood'){
+  const from = player.map;
+  clearMovement();
+  Object.assign(player,{map,x:tx*TILE+2,y:ty*TILE+2,dir});
+  ensureSafePlayerPosition();
+  particles.length = 0;
+  hidePanel();
+  recordInteriorVisit();
+  discoverCurrentRegion();
+  saveProgress(true);
+  if(from !== player.map){
+    audio.door(arrivalSound);
+    toast(campusMaps[player.map].id === 'exterior' ? 'De volta ao campus' : campusMaps[player.map].name);
+    document.getElementById('sceneCurtain').animate?.(
+      [{opacity:.86},{opacity:0}],{duration:state.settings.reducedMotion ? 0 : 280,easing:'ease-out'}
+    );
   }
 }
 
 /* ---------- Câmera ---------- */
 
-const camera = {x:0,y:0,w:VW,h:VH};
+const camera = {x:0,y:0,zoom:1,vx:0,vy:0,vzoom:0,map:''};
+
+function fitViewport(){
+  const width = cvs.clientWidth;
+  const height = cvs.clientHeight;
+  if(!width || !height) return;
+  const zoom = clamp(height/360,1.35,3);
+  VW = Math.ceil(width/zoom);
+  VH = Math.ceil(height/zoom);
+  const density = clamp(Math.round(Math.min(width/VW,height/VH)*(window.devicePixelRatio || 1)),1,PLAYER_SPRITE_DENSITY);
+  if(cvs.width !== VW*density || cvs.height !== VH*density){
+    cvs.width = VW*density;
+    cvs.height = VH*density;
+  }
+  ctx.setTransform(density,0,0,density,0,0);
+  ctx.imageSmoothingEnabled = false;
+}
+
+function cameraAxis(focus,view,start,span){
+  if(view >= span) return start+(span-view)/2;
+  return clamp(focus-view/2,start,start+span-view);
+}
+
+function dampCamera(current,velocity,target,dt){
+  const angularSpeed = 9;
+  const gap = current-target;
+  const offset = (velocity+angularSpeed*gap)*dt;
+  const decay = Math.exp(-angularSpeed*dt);
+  return [target+(gap+offset)*decay,(velocity-angularSpeed*offset)*decay];
+}
 
 function updateCamera(){
-  const targetX = clamp(player.cx - camera.w / 2, 0, WORLD_W * TILE - camera.w);
-  const targetY = clamp(player.cy - camera.h / 2, 0, WORLD_H * TILE - camera.h);
-  camera.x = lerp(camera.x, targetX, state.settings.reducedMotion ? 1 : 0.16);
-  camera.y = lerp(camera.y, targetY, state.settings.reducedMotion ? 1 : 0.16);
+  const stage = activeScene;
+  const map = campusMaps[stage?.map || player.map];
+  const snap = camera.map !== map.id || state.settings.reducedMotion;
+  const targetZoom = stage?.zoom || 1;
+  if(snap || !stage){
+    camera.zoom = targetZoom;
+    camera.vzoom = 0;
+  }else{
+    [camera.zoom,camera.vzoom] = dampCamera(camera.zoom,camera.vzoom,targetZoom,dtGlobal);
+  }
+
+  const [tx,ty,w,h] = map.bounds;
+  const focus = stage ? sceneFocus(stage) : player;
+  const width = VW/camera.zoom;
+  const height = VH/camera.zoom;
+  const targetX = stage ? cameraAxis(focus.cx,width,tx*TILE-48,w*TILE+96) :
+    cameraAxis(focus.cx,width,tx*TILE,w*TILE);
+  const targetY = stage ? cameraAxis(focus.cy+height*.15,height,ty*TILE-32,h*TILE+150) :
+    cameraAxis(focus.cy,height,ty*TILE,h*TILE);
+  if(stage && !snap){
+    [camera.x,camera.vx] = dampCamera(camera.x,camera.vx,targetX,dtGlobal);
+    [camera.y,camera.vy] = dampCamera(camera.y,camera.vy,targetY,dtGlobal);
+  }else{
+    camera.x = lerp(camera.x,targetX,snap ? 1 : .19);
+    camera.y = lerp(camera.y,targetY,snap ? 1 : .19);
+    camera.vx = 0;
+    camera.vy = 0;
+  }
+  camera.map = map.id;
 }
 
 /* ---------- Sprites procedurais ---------- */
@@ -1357,56 +1958,440 @@ spriteCanvas.height = 16;
 const spriteCtx = spriteCanvas.getContext('2d');
 spriteCtx.imageSmoothingEnabled = false;
 
-const PLAYER_COLORS = {
-  skin:'#f6d6b8',
-  hair:'#2b2b3a',
-  coat:'#5fd3f3',
-  pant:'#3a5b9b',
-  shoe:'#1b1b28',
-  outline:'#0c0c12'
-};
-
 function spriteRect(x, y, width, height, color){
   spriteCtx.fillStyle = color;
   spriteCtx.fillRect(x, y, width, height);
 }
 
-function drawPlayerSprite(screenX, screenY, direction, frame, blinking){
-  spriteCtx.clearRect(0,0,16,16);
-  spriteRect(5,2,6,6,PLAYER_COLORS.skin);
-  spriteRect(4,2,8,1,PLAYER_COLORS.hair);
-  if(!blinking){
-    if(direction === 'left') spriteRect(6,4,1,1,'#111');
-    else if(direction === 'right') spriteRect(9,4,1,1,'#111');
-    else {
-      spriteRect(7,4,1,1,'#111');
-      if(direction === 'down') spriteRect(9,4,1,1,'#111');
+const playerSpriteCanvas = document.createElement('canvas');
+playerSpriteCanvas.width = PLAYER_SPRITE_SIZE;
+playerSpriteCanvas.height = PLAYER_SPRITE_SIZE;
+const playerSpriteCtx = playerSpriteCanvas.getContext('2d');
+
+function playerSpriteRect(x,y,width,height,color){
+  const density = PLAYER_SPRITE_DENSITY;
+  playerSpriteCtx.fillStyle = color;
+  playerSpriteCtx.fillRect(x*density,y*density,width*density,height*density);
+}
+
+function characterColor(character,key){
+  return CHARACTER_OPTIONS[key].choices[character[key]][1];
+}
+
+function paintCharacterOutfit(character,side,back,trim){
+  const coat = characterColor(character,'coat');
+  const dark = '#44353c';
+  playerSpriteRect(4,8,8,5,coat);
+  playerSpriteRect(3,9,1,3,coat);
+  playerSpriteRect(12,9,1,3,coat);
+  switch(character.uniform){
+    case 'classic':
+      playerSpriteRect(7,8,2,1,trim);
+      playerSpriteRect(4,12.5,8,.25,'#31233455');
+      if(!back) playerSpriteRect(9.25,9.75,1.5,.25,trim);
+      break;
+    case 'lab':
+      playerSpriteRect(4,13,8,1,coat);
+      if(!back){
+        playerSpriteRect(7,8,2,6,dark);
+        playerSpriteRect(9,10,2,1,trim);
+        playerSpriteRect(9,10.75,2,.25,'#3a293b88');
+        playerSpriteRect(7.25,9.75,.25,3,'#eec8a299');
+      }
+      break;
+    case 'jacket':
+      playerSpriteRect(4,12,8,1,dark);
+      playerSpriteRect(3,10,1,2,trim);
+      playerSpriteRect(12,10,1,2,trim);
+      if(!back){
+        playerSpriteRect(7,8,1,4,trim);
+        playerSpriteRect(7.25,8.25,.5,1,'#44353c');
+        playerSpriteRect(9,10.75,2,.25,trim);
+        playerSpriteRect(5,10.75,1.5,.25,trim);
+      }
+      break;
+    case 'apron':
+      playerSpriteRect(5,8,1,2,trim);
+      playerSpriteRect(10,8,1,2,trim);
+      playerSpriteRect(5,10,6,4,back ? coat : trim);
+      playerSpriteRect(7,11,2,1,dark);
+      playerSpriteRect(6,12.75,4,.25,'#563a45aa');
+      playerSpriteRect(5.5,10.5,.25,2.75,'#fff0c880');
+      break;
+    case 'vest':
+      playerSpriteRect(3,9,2,3,dark);
+      playerSpriteRect(11,9,2,3,dark);
+      playerSpriteRect(5,11,6,1,trim);
+      if(!back) playerSpriteRect(7,8,2,5,dark);
+      break;
+    case 'hoodie':
+      playerSpriteRect(5,8,6,2,trim);
+      if(!back){
+        playerSpriteRect(6,11,4,1,dark);
+        playerSpriteRect(7,9,.25,1.5,'#f0d9ad');
+        playerSpriteRect(8.75,9,.25,1.25,'#f0d9ad');
+      }
+      break;
+    case 'raincoat':
+      playerSpriteRect(3.5,9,9,4.75,coat);
+      playerSpriteRect(3.25,12.5,9.5,1.5,coat);
+      playerSpriteRect(5,8,6,1,trim);
+      playerSpriteRect(3.5,13.25,9,.5,trim);
+      if(!back){
+        playerSpriteRect(7.5,8.5,.5,4.75,dark);
+        for(const y of [9.5,10.75,12]) playerSpriteRect(7.75,y,.5,.5,trim);
+      }
+      break;
+    case 'coveralls':
+      playerSpriteRect(5,8,1,3,trim);
+      playerSpriteRect(10,8,1,3,trim);
+      playerSpriteRect(5,10,6,3,trim);
+      playerSpriteRect(5,13,2.25,1.5,coat);
+      playerSpriteRect(8.75,13,2.25,1.5,coat);
+      if(!back){
+        playerSpriteRect(5.25,9.25,.5,.5,dark);
+        playerSpriteRect(10.25,9.25,.5,.5,dark);
+        playerSpriteRect(7,11,2,.25,dark);
+        playerSpriteRect(7.25,11.75,1.5,.25,'#f0d9ad');
+      }
+      break;
+    case 'cardigan':
+      playerSpriteRect(4,12,8,1,trim);
+      playerSpriteRect(3,11.5,1,.75,trim);
+      playerSpriteRect(12,11.5,1,.75,trim);
+      if(!back){
+        playerSpriteRect(7,8,2,1.75,trim);
+        playerSpriteRect(7.75,9.75,.5,2.25,dark);
+        for(const y of [10,10.75,11.5]) playerSpriteRect(7.75,y,.5,.25,'#e7b788');
+      }
+      break;
+    case 'tunic':
+      playerSpriteRect(4,11.5,8,2.5,coat);
+      playerSpriteRect(4,13.25,8,.5,trim);
+      playerSpriteRect(5.5,8,5,1.25,trim);
+      playerSpriteRect(3,10.5,1,.5,trim);
+      playerSpriteRect(12,10.5,1,.5,trim);
+      if(!back){
+        playerSpriteRect(7.75,9.5,.5,1.75,trim);
+        playerSpriteRect(7.25,10,.5,.5,trim);
+        playerSpriteRect(8.25,10,.5,.5,trim);
+      }
+      break;
+  }
+}
+
+function paintCharacterGear(character,side,back){
+  const bag = characterColor(character,'bagColor');
+  const accent = characterColor(character,'accessoryColor');
+  const edge = '#49323f';
+  const stitch = '#f5d6ad99';
+  const strap = side < 0 ? 10 : 5;
+  const pocket = side < 0 ? 2.5 : 10.5;
+  switch(character.bag){
+    case 'backpack':
+      playerSpriteRect(back ? 5 : strap,8,back ? 6 : 1,5,bag);
+      if(back){
+        playerSpriteRect(5.5,8.5,5,.25,stitch);
+        playerSpriteRect(5.5,11,5,.5,edge);
+        playerSpriteRect(6.25,11.5,3.5,1,bag);
+        playerSpriteRect(9.25,11,.5,.75,'#f7e4b0');
+        playerSpriteRect(6.5,12.25,3,.25,stitch);
+      }else{
+        playerSpriteRect(strap+.25,10.25,.5,.75,stitch);
+      }
+      break;
+    case 'satchel':
+      playerSpriteRect(strap,8,1,2,bag);
+      playerSpriteRect(pocket,10,3.25,3,bag);
+      playerSpriteRect(pocket+.25,10.75,2.75,.25,edge);
+      playerSpriteRect(pocket+1.25,10.75,.75,.75,'#ead19c');
+      playerSpriteRect(pocket+.25,12.5,2.75,.25,stitch);
+      break;
+    case 'kit':
+      playerSpriteRect(4,12,8,1,edge);
+      playerSpriteRect(pocket,11,3,3,bag);
+      playerSpriteRect(pocket+.25,11.5,2.5,.25,edge);
+      playerSpriteRect(pocket+1.25,11.75,.5,.5,stitch);
+      break;
+    case 'toolbox': {
+      const x = side < 0 ? 1 : 10.5;
+      playerSpriteRect(x+1.25,10.75,2.5,.75,edge);
+      playerSpriteRect(x+1.75,11,.25,.5,stitch);
+      playerSpriteRect(x,11.5,4.5,2.75,bag);
+      playerSpriteRect(x+.25,12.25,4,.25,edge);
+      playerSpriteRect(x+1.75,12,.75,.75,'#e5c18b');
+      playerSpriteRect(x+.25,13.75,4,.25,stitch);
+      break;
+    }
+    case 'tube': {
+      const x = side < 0 ? 2.75 : 11.25;
+      playerSpriteRect(strap,8,1,4,bag);
+      playerSpriteRect(x,8.25,1.75,6,bag);
+      playerSpriteRect(x-.25,8.25,2.25,.75,edge);
+      playerSpriteRect(x-.25,13.5,2.25,.75,edge);
+      playerSpriteRect(x+.25,9.5,.25,3.5,stitch);
+      break;
     }
   }
-  spriteRect(4,8,8,5,PLAYER_COLORS.coat);
-  spriteRect(3,9,1,3,PLAYER_COLORS.coat);
-  spriteRect(12,9,1,3,PLAYER_COLORS.coat);
-  const alternate = frame % 2;
-  spriteRect(5,13,2,2 + alternate,PLAYER_COLORS.pant);
-  spriteRect(9,13 - alternate,2,2 + alternate,PLAYER_COLORS.pant);
-  spriteRect(5,15,2,1,PLAYER_COLORS.shoe);
-  spriteRect(9,15,2,1,PLAYER_COLORS.shoe);
-  ctx.drawImage(spriteCanvas, Math.round(screenX), Math.round(screenY), 16,16);
+
+  switch(character.accessory){
+    case 'scarf': {
+      playerSpriteRect(5,8,6,1,accent);
+      const end = back || side > 0 ? 5 : 10;
+      playerSpriteRect(end,9,1.5,2.25,accent);
+      playerSpriteRect(end+.25,10.75,1,.25,edge);
+      for(const x of [0,.5,1]) playerSpriteRect(end+x,11.25,.25,.5,accent);
+      break;
+    }
+    case 'badge':
+      if(!back){
+        playerSpriteRect(9.25,9.25,2,2,edge);
+        playerSpriteRect(9.5,10,1.5,.25,accent);
+        playerSpriteRect(10,9.5,.25,1.5,accent);
+        playerSpriteRect(10.75,9.75,.25,.25,'#fff0c8');
+      }
+      break;
+    case 'pendant':
+      if(!back){
+        playerSpriteRect(6.5,8,.25,1,'#d9bba1');
+        playerSpriteRect(9.25,8,.25,1,'#d9bba1');
+        playerSpriteRect(6.75,9,2.5,.25,'#d9bba1');
+        playerSpriteRect(7.5,9.25,1,1.5,accent);
+        playerSpriteRect(7.75,9.5,.25,.5,'#fff0c8');
+      }
+      break;
+    case 'bowtie':
+      if(!back){
+        playerSpriteRect(6,8,1.5,1.5,accent);
+        playerSpriteRect(8.5,8,1.5,1.5,accent);
+        playerSpriteRect(7.5,8.5,1,.75,accent);
+        playerSpriteRect(7.75,8.5,.5,.5,stitch);
+      }
+      break;
+  }
+}
+
+function paintCharacterHead(character,side,back,blinking,trim){
+  const skin = characterColor(character,'skin');
+  const hair = characterColor(character,'hair');
+  const head = 5+side;
+  const end = side > 0 ? head-2 : head+5;
+  const haircut = character.haircut;
+  if(haircut === 'long'){
+    const left = head-1.75;
+    const right = head+5.75;
+    const strand = back ? 2 : side ? 1.25 : 1.75;
+    playerSpriteRect(left,3,strand+.5,7.75,hair);
+    playerSpriteRect(left-.5,6,strand+.5,4.25,hair);
+    playerSpriteRect(right,3,strand+.5,8.25,hair);
+    playerSpriteRect(right+.75,5.75,strand,5,hair);
+    playerSpriteRect(right+.25,10.75,strand,1,hair);
+  }else if(haircut === 'bob'){
+    playerSpriteRect(head-1,5,8,3,hair);
+  }
+  if(haircut === 'tied') playerSpriteRect(end,4,3,5,hair);
+  if(haircut === 'braids'){
+    playerSpriteRect(head-1,6,2,4,hair);
+    playerSpriteRect(head+5,6,2,4,hair);
+  }
+  playerSpriteRect(head,2,6,6,skin);
+  if(haircut === 'shaved'){
+    if(back) playerSpriteRect(head,2,6,2,hair);
+  }else{
+    playerSpriteRect(head-1,2,8,back ? 5 : 2,hair);
+    if(haircut === 'wavy' || haircut === 'coils'){
+      playerSpriteRect(head,1,6,2,hair);
+      playerSpriteRect(head-1,3,2,2,hair);
+      playerSpriteRect(head+5,3,2,2,hair);
+    }
+    if(haircut === 'coils'){
+      playerSpriteRect(head-2,2,2,2,hair);
+      playerSpriteRect(head+6,2,2,2,hair);
+      playerSpriteRect(head+2,0,3,2,hair);
+    }
+    if(haircut === 'long'){
+      playerSpriteRect(head-.75,1.25,7.5,2.5,hair);
+      playerSpriteRect(head+4,3.25,2.25,1,hair);
+      playerSpriteRect(head-.75,4.25,.75,3.25,hair);
+      if(back) playerSpriteRect(head-.5,4,7,5.25,hair);
+      playerSpriteRect(head-1.5,4.5,.25,4,'#f0c99955');
+      playerSpriteRect(head+6.5,6,.25,4,'#f0c99955');
+    }
+    if(haircut === 'bun') playerSpriteRect(head+2,0,4,2,hair);
+    if(haircut === 'bob') playerSpriteRect(end+(side > 0 ? 1 : 0),4,2,3,hair);
+  }
+
+  if(!back){
+    if(!blinking){
+      if(side <= 0) playerSpriteRect(head+1,5,1,1,'#28212a');
+      if(side >= 0) playerSpriteRect(head+4,5,1,1,'#28212a');
+    }
+    switch(character.face){
+      case 'freckles': {
+        const shade = character.skin === 'ebony' ? '#bd8061' : '#804b3e';
+        if(side <= 0){
+          playerSpriteRect(head+.5,6.5,.25,.25,shade);
+          playerSpriteRect(head+1.25,7,.5,.5,shade);
+          playerSpriteRect(head+2,7.25,.25,.25,shade);
+        }
+        if(side >= 0){
+          playerSpriteRect(head+4,7.25,.25,.25,shade);
+          playerSpriteRect(head+4.5,6.75,.5,.5,shade);
+          playerSpriteRect(head+5.5,7,.25,.25,shade);
+        }
+        break;
+      }
+      case 'bandage':
+        playerSpriteRect(head+2.5,6,2,1,'#f3ddaa');
+        playerSpriteRect(head+3.25,6.25,.5,.5,'#c28b73');
+        break;
+      case 'beard': {
+        const jaw = head+(side < 0 ? .25 : side > 0 ? 2 : 1);
+        const width = side ? 3.75 : 4;
+        playerSpriteRect(jaw,6.75,.75,1.25,hair);
+        playerSpriteRect(jaw+width-.75,6.75,.75,1.25,hair);
+        playerSpriteRect(jaw+.25,7.75,width-.5,1,hair);
+        playerSpriteRect(jaw+.75,8.75,width-1.5,.5,hair);
+        playerSpriteRect(jaw+(side ? 1.25 : 1.5),7.25,1,.25,'#855746');
+        break;
+      }
+      case 'paint':
+        playerSpriteRect(head,6,1,1,trim);
+        playerSpriteRect(head+5,6,1,1,trim);
+        break;
+    }
+  }
+
+  paintCharacterHeadwear(character,head,side,back);
+}
+
+function paintCharacterHeadwear(character,head,side,back){
+  const accent = characterColor(character,'accessoryColor');
+  const cap = characterColor(character,'hatColor');
+  const shine = '#fff0c8';
+  const seam = '#48303eaa';
+  if(!back){
+    if(character.accessory === 'glasses'){
+      playerSpriteRect(head-.25,4.5,6.5,.5,accent);
+      playerSpriteRect(head,5,.5,.75,accent);
+      playerSpriteRect(head+5.5,5,.5,.75,accent);
+      playerSpriteRect(head+.25,4.5,.25,.25,shine);
+      playerSpriteRect(head+5.5,4.5,.25,.25,shine);
+    }else if(character.accessory === 'round'){
+      const lenses = side < 0 ? [head+.25] : side > 0 ? [head+3.25] : [head+.25,head+3.25];
+      for(const x of lenses){
+        playerSpriteRect(x+.5,4.5,1.5,.25,accent);
+        playerSpriteRect(x+.5,6.25,1.5,.25,accent);
+        playerSpriteRect(x+.25,4.75,.25,1.5,accent);
+        playerSpriteRect(x+2,4.75,.25,1.5,accent);
+      }
+      if(!side) playerSpriteRect(head+2.5,5.25,1,.25,accent);
+    }else if(character.accessory === 'goggles'){
+      const lenses = side < 0 ? [head] : side > 0 ? [head+3] : [head,head+3];
+      for(const x of lenses){
+        playerSpriteRect(x,4.25,3,2.25,accent);
+        playerSpriteRect(x+.5,4.75,2,1.25,'#595066');
+        playerSpriteRect(x+.75,5,1.25,.25,'#cce1c7');
+        playerSpriteRect(x+2.25,5.5,.25,.25,shine);
+      }
+    }
+  }
+  if(character.accessory === 'earring'){
+    const ear = side > 0 ? head-.75 : head+6;
+    playerSpriteRect(ear,6.25,.5,.75,accent);
+    playerSpriteRect(ear-.25,7,.75,.75,accent);
+    playerSpriteRect(ear,7,.25,.25,shine);
+  }else if(character.accessory === 'headphones'){
+    playerSpriteRect(head-1,2,8,.75,accent);
+    for(const x of [head-1.5,head+6.25]){
+      playerSpriteRect(x,4.25,1.25,2.75,accent);
+      playerSpriteRect(x+.25,4.75,.75,1.75,'#483740');
+      playerSpriteRect(x+.25,5,.25,1,'#eeccaa');
+    }
+  }
+
+  switch(character.hat){
+    case 'beret':
+      playerSpriteRect(head-1,1,8,2,cap);
+      playerSpriteRect(head+4,0,2,1,cap);
+      playerSpriteRect(head,2.5,6,.25,seam);
+      break;
+    case 'cap':
+      playerSpriteRect(head,1,6,2,cap);
+      playerSpriteRect(head+(side < 0 ? -2 : 0),3,8,1,cap);
+      playerSpriteRect(head+.25,3.5,5.5,.25,seam);
+      if(!back) playerSpriteRect(head+2.75,1.5,.5,.5,shine);
+      break;
+    case 'sunhat':
+      playerSpriteRect(head,0,6,2,cap);
+      playerSpriteRect(head-3,2,12,1,cap);
+      playerSpriteRect(head,1.25,6,.5,seam);
+      playerSpriteRect(head+4,1.25,.5,.5,shine);
+      playerSpriteRect(head-2.5,2.25,11,.25,'#ffeac880');
+      break;
+    case 'beanie':
+      playerSpriteRect(head,0,6,2,cap);
+      playerSpriteRect(head-1,2,8,2,cap);
+      playerSpriteRect(head,3,6,.25,seam);
+      for(const offset of [.5,1.5,2.5,3.5,4.5,5.5]) playerSpriteRect(head+offset,3.25,.25,.5,seam);
+      break;
+    case 'bucket':
+      playerSpriteRect(head,0,6,2.75,cap);
+      playerSpriteRect(head-1.5,2,9,1.25,cap);
+      playerSpriteRect(head-2,3,10,.75,cap);
+      playerSpriteRect(head-.75,2.25,7.5,.25,seam);
+      playerSpriteRect(head+4.25,1.5,.25,.25,shine);
+      break;
+    case 'headband':
+      playerSpriteRect(head-.75,3.25,7.5,.75,cap);
+      if(back) playerSpriteRect(head+3.75,4,1,1.5,cap);
+      playerSpriteRect(head-.5,3.25,7,.25,'#f5d6ad99');
+      break;
+    case 'clip': {
+      const x = side < 0 ? head+.5 : head+4.5;
+      playerSpriteRect(x+.5,2.25,.5,1.75,cap);
+      playerSpriteRect(x,2.75,1.5,.5,cap);
+      playerSpriteRect(x+.5,2.75,.25,.25,shine);
+      break;
+    }
+  }
+}
+
+function paintPlayerSprite(character,direction,frame,blinking){
+  playerSpriteCtx.clearRect(0,0,PLAYER_SPRITE_SIZE,PLAYER_SPRITE_SIZE);
+  const side = direction.endsWith('left') ? -1 : direction.endsWith('right') ? 1 : 0;
+  const back = direction.startsWith('up');
+  const trim = characterColor(character,'trim');
+  const pants = characterColor(character,'pants');
+  const stride = frame%2;
+  playerSpriteRect(5,13+stride,2,2,pants);
+  playerSpriteRect(9,14-stride,2,2,pants);
+  playerSpriteRect(5,15,2,1,'#30232d');
+  playerSpriteRect(9,15,2,1,'#30232d');
+  paintCharacterOutfit(character,side,back,trim);
+  paintCharacterGear(character,side,back);
+  paintCharacterHead(character,side,back,blinking,trim);
+}
+
+function drawPlayerSprite(screenX,screenY,direction,frame,blinking){
+  paintPlayerSprite(state.character,direction,frame,blinking);
+  ctx.drawImage(playerSpriteCanvas,activeScene ? screenX : Math.round(screenX),activeScene ? screenY : Math.round(screenY),16,16);
 }
 
 function drawNPCSprite(npc, screenX, screenY){
   const definition = npc.definition;
   spriteCtx.clearRect(0,0,16,16);
-  spriteRect(5,2,6,6,definition.skin);
+  const side = npc.dir === 'left' ? -1 : npc.dir === 'right' ? 1 : 0;
+  const headX = 5+side;
+  spriteRect(headX,2,6,6,definition.skin);
   spriteRect(4,8,8,6,definition.coat);
-  spriteRect(5,14,2,2,'#6f7182');
-  spriteRect(9,14,2,2,'#6f7182');
+  const stride = npc.moving && (npc.inScene || !panelOpen()) && !state.settings.reducedMotion ? Math.floor(timeSec*7+npc.phase)%2 : 0;
+  spriteRect(5,13+stride,2,2,'#786675');
+  spriteRect(9,14-stride,2,2,'#786675');
 
   switch(definition.style){
     case 'professor':
       spriteRect(4,1,8,2,'#dce2ef');
-      spriteRect(6,4,1,1,'#1b2030');
-      spriteRect(9,4,1,1,'#1b2030');
       spriteRect(7,8,2,5,definition.accent);
       break;
     case 'assistant':
@@ -1440,15 +2425,18 @@ function drawNPCSprite(npc, screenX, screenY){
       break;
   }
 
-  ctx.drawImage(spriteCanvas, Math.round(screenX), Math.round(screenY), 16,16);
-  ctx.fillStyle = 'rgba(0,0,0,.58)';
-  const labelWidth = Math.max(28, definition.name.length * 5 + 4);
-  ctx.fillRect(Math.round(screenX + 8 - labelWidth / 2), Math.round(screenY - 9), labelWidth, 8);
-  ctx.fillStyle = '#e7eaf6';
-  ctx.font = '6px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(definition.name, Math.round(screenX + 8), Math.round(screenY - 3));
-  ctx.textAlign = 'left';
+  if(npc.dir === 'up'){
+    const hairColor = ['scientist','professor'].includes(definition.style) ? '#dce2ef' : '#42313a';
+    spriteRect(5,3,6,4,hairColor);
+    spriteRect(7,8,2,5,definition.coat);
+  }else if(side){
+    spriteRect(side > 0 ? headX+4 : headX+1,5,1,1,'#2d2635');
+  }else{
+    spriteRect(6,5,1,1,'#2d2635');
+    spriteRect(9,5,1,1,'#2d2635');
+  }
+  ctx.drawImage(spriteCanvas,npc.inScene ? screenX : Math.round(screenX),npc.inScene ? screenY : Math.round(screenY),16,16);
+
 }
 
 /* ---------- Renderização do mapa ---------- */
@@ -1458,15 +2446,25 @@ let dtGlobal = 0.016;
 let currentInteractionTarget = null;
 let currentScanTarget = null;
 
-function drawTile(tx, ty, screenX, screenY){
-  const tile = getTile(tx,ty);
+function drawTile(tx,ty,screenX,screenY,map){
+  const tile = getTile(tx,ty,map);
   const hash = hash2(tx,ty);
   switch(tile){
     case Tile.GRASS:
-      ctx.fillStyle = '#11251a';
+      ctx.fillStyle = ['#192f24','#192f24','#1b3225','#172d22'][(hash >>> 5)&3];
       ctx.fillRect(screenX,screenY,TILE,TILE);
-      ctx.fillStyle = '#183f27';
-      if((hash & 3) === 0) ctx.fillRect(screenX + 5,screenY + 7,1,2);
+      ctx.fillStyle = '#294831';
+      if((hash & 3) === 0){
+        const bladeX = 4+((hash >> 4)&7);
+        ctx.fillRect(screenX+bladeX,screenY+7,1,3);
+        ctx.fillRect(screenX+bladeX-2,screenY+8,2,1);
+        ctx.fillRect(screenX+bladeX+1,screenY+9,2,1);
+      }
+      if((hash&15) === 7){
+        ctx.fillStyle = '#233d2b';
+        ctx.fillRect(screenX+4,screenY+12,8,2);
+        ctx.fillRect(screenX+7,screenY+11,3,1);
+      }
       if((hash & 15) === 1){
         ctx.fillStyle = '#ffd66b';
         ctx.fillRect(screenX + 10,screenY + 4,1,1);
@@ -1493,23 +2491,33 @@ function drawTile(tx, ty, screenX, screenY){
       break;
     }
     case Tile.LAB:
-      ctx.fillStyle = '#2b2f49';
+      ctx.fillStyle = (tx+ty)%2 ? '#3a3846' : '#3e3b49';
       ctx.fillRect(screenX,screenY,TILE,TILE);
-      ctx.fillStyle = '#353b61';
-      ctx.fillRect(screenX + 7,screenY + 7,1,1);
-      if((hash & 15) === 0){
-        ctx.fillStyle = '#24283f';
-        ctx.fillRect(screenX,screenY + 14,7,1);
+      ctx.fillStyle = '#332e3a';
+      ctx.fillRect(screenX,screenY+15,TILE,1);
+      ctx.fillRect(screenX+15,screenY,1,TILE);
+      if((hash&7) === 0){
+        ctx.fillStyle = '#55505d';
+        ctx.fillRect(screenX+3,screenY+5,3,1);
+        ctx.fillRect(screenX+10,screenY+10,2,1);
       }
       break;
     case Tile.PATH:
-      ctx.fillStyle = '#24322d';
+      ctx.fillStyle = (hash&3) === 2 ? '#50483d' : '#494336';
       ctx.fillRect(screenX,screenY,TILE,TILE);
-      ctx.fillStyle = '#35453d';
+      ctx.fillStyle = '#6b6150';
       if((hash & 3) === 0) ctx.fillRect(screenX + 4,screenY + 5,2,1);
       if((hash & 7) === 1) ctx.fillRect(screenX + 11,screenY + 12,1,1);
       break;
     case Tile.GARDEN:
+      if(map !== exteriorMap){
+        ctx.fillStyle = (tx+ty)%2 ? '#435454' : '#52635a';
+        ctx.fillRect(screenX,screenY,TILE,TILE);
+        ctx.fillStyle = '#293b37';
+        ctx.fillRect(screenX,screenY+15,TILE,1);
+        ctx.fillRect(screenX+15,screenY,1,TILE);
+        break;
+      }
       ctx.fillStyle = '#123526';
       ctx.fillRect(screenX,screenY,TILE,TILE);
       ctx.fillStyle = '#1b5439';
@@ -1564,6 +2572,14 @@ function drawTile(tx, ty, screenX, screenY){
       ctx.fillRect(screenX + 2,screenY + 6,12,2);
       ctx.fillStyle = '#151827';
       ctx.fillRect(screenX,screenY + 14,TILE,2);
+      if(map !== exteriorMap){
+        ctx.fillStyle = map.floor === 'GARDEN' ? '#789081' : '#8d716e';
+        ctx.fillRect(screenX,screenY,TILE,1);
+        ctx.fillStyle = map.floor === 'GARDEN' ? '#273d3a' : '#44323e';
+        ctx.fillRect(screenX,screenY+8,TILE,6);
+        ctx.fillStyle = '#ad8c72';
+        ctx.fillRect(screenX,screenY+13,TILE,1);
+      }
       break;
     case Tile.FENCE:
       ctx.fillStyle = '#11251a';
@@ -1587,11 +2603,14 @@ function drawTile(tx, ty, screenX, screenY){
       drawBridgeTile(screenX,screenY);
       break;
     case Tile.ARCHIVE:
-      ctx.fillStyle = '#252d43';
+      ctx.fillStyle = (hash&3) === 3 ? '#594039' : '#513a36';
       ctx.fillRect(screenX,screenY,TILE,TILE);
-      ctx.fillStyle = '#343e59';
-      ctx.fillRect(screenX + 2,screenY + 2,5,1);
-      ctx.fillRect(screenX + 9,screenY + 11,4,1);
+      ctx.fillStyle = '#724d42';
+      ctx.fillRect(screenX,screenY+7,TILE,1);
+      ctx.fillRect(screenX+((ty&1)?4:12),screenY+1,1,7);
+      ctx.fillStyle = '#48332f';
+      ctx.fillRect(screenX,screenY+15,TILE,1);
+      ctx.fillRect(screenX+((ty&1)?12:4),screenY+8,1,7);
       break;
     case Tile.TREE:
       ctx.fillStyle = '#0b1915';
@@ -1602,6 +2621,50 @@ function drawTile(tx, ty, screenX, screenY){
       ctx.fillRect(screenX + 2,screenY + 2,12,10);
       ctx.fillStyle = '#24553a';
       ctx.fillRect(screenX + 5,screenY,6,4);
+      break;
+    case Tile.PAVING:
+      ctx.fillStyle = (hash & 3) === 1 ? '#414a60' : '#354156';
+      ctx.fillRect(screenX,screenY,TILE,TILE);
+      ctx.fillStyle = '#596376';
+      ctx.fillRect(screenX,screenY,TILE,1);
+      ctx.fillStyle = '#283142';
+      ctx.fillRect(screenX + (ty % 2 ? 15 : 7),screenY,1,TILE);
+      break;
+    case Tile.MOSAIC: {
+      const glaze = ({
+        lab:['#665560','#b6a093'],greenhouse:['#455f53','#a6b48d'],nursery:['#54674f','#c0b282'],
+        boathouse:['#545753','#ad8a67'],dome:['#58516c','#c0a272']
+      })[map.id] || ['#6d5550','#c0a272'];
+      ctx.fillStyle = glaze[0];
+      ctx.fillRect(screenX,screenY,TILE,TILE);
+      ctx.fillStyle = '#3e3943';
+      ctx.fillRect(screenX,screenY,16,1);
+      ctx.fillRect(screenX,screenY,1,16);
+      ctx.fillStyle = glaze[1];
+      const motif = (tx+ty)%2 ? [[7,4,1,8],[4,7,8,1]] : [[2,2,2,1],[12,2,2,1],[2,12,2,1],[12,12,2,1]];
+      for(const [x,y,w,h] of motif) ctx.fillRect(screenX+x,screenY+y,w,h);
+      break;
+    }
+    case Tile.PLANK:
+      ctx.fillStyle = (hash&3) === 1 ? '#725342' : '#664737';
+      ctx.fillRect(screenX,screenY,TILE,TILE);
+      ctx.fillStyle = '#8a6348';
+      ctx.fillRect(screenX,screenY+2,16,1);
+      ctx.fillRect(screenX+3,screenY+10,9,1);
+      ctx.fillStyle = '#49352e';
+      ctx.fillRect(screenX,screenY+7,16,1);
+      ctx.fillRect(screenX,screenY+15,16,1);
+      ctx.fillRect(screenX+(tx%2 ? 4 : 12),screenY+8,1,7);
+      break;
+    case Tile.CARPET:
+      ctx.fillStyle = '#433a58';
+      ctx.fillRect(screenX,screenY,TILE,TILE);
+      ctx.fillStyle = '#6e5275';
+      ctx.fillRect(screenX + 2,screenY,12,TILE);
+      ctx.fillStyle = '#c89f7c';
+      ctx.fillRect(screenX + 2,screenY,1,TILE);
+      ctx.fillRect(screenX + 13,screenY,1,TILE);
+      if(ty % 2 === 0) ctx.fillRect(screenX + 7,screenY + 6,2,3);
       break;
   }
 }
@@ -1632,10 +2695,26 @@ function drawWorldObject(object, gx, gy){
   const rect = objectRect(object);
   const x = Math.round(rect.x - gx);
   const y = Math.round(rect.y - gy);
-  if(x + rect.w < -20 || y + rect.h < -20 || x > VW + 20 || y > VH + 20) return;
+  if(x + rect.w < -24 || y + rect.h < -24 || x > VW + 24 || y > VH + 90) return;
   const pulse = state.settings.reducedMotion ? 0.5 : Math.sin(timeSec * 3 + object.tx) * .5 + .5;
 
   switch(object.type){
+    case 'portal':
+      window.CAMPUS_ART.draw(ctx,'doorMarker',x+rect.w/2,y+rect.h-2);
+      break;
+    case 'exhibit':
+    case 'interior_clue':
+    case 'interior_secret':
+    case 'scenery':
+      window.CAMPUS_ART.draw(ctx,object.data.sprite,x+rect.w/2,y+12);
+      break;
+    case 'field_station':
+    case 'ion_bench':
+      window.CAMPUS_ART.draw(ctx,'field',x+rect.w/2,y+rect.h);
+      break;
+    case 'tram':
+      window.CAMPUS_ART.draw(ctx,'tram',x+rect.w/2,y+rect.h);
+      break;
     case 'mission_board':
       ctx.fillStyle = '#71533b'; ctx.fillRect(x+2,y+2,12,12);
       ctx.fillStyle = '#d9d0a6'; ctx.fillRect(x+4,y+3,8,8);
@@ -1708,7 +2787,7 @@ function drawWorldObject(object, gx, gy){
       ctx.fillStyle = '#6cf'; ctx.fillRect(x+4,y+3,8,8);
       ctx.fillStyle = '#0d2432'; ctx.fillRect(x+5,y+4,6,6);
       ctx.fillStyle = '#e7eaf6'; ctx.font = '6px monospace'; ctx.textAlign = 'center';
-      ctx.fillText(element.symbol,x+8,y+9); ctx.textAlign = 'left';
+      ctx.fillRect(x+7,y+6,2,2); ctx.textAlign = 'left';
       ctx.fillStyle = pulse > .5 ? '#76e39f' : '#3d7658'; ctx.fillRect(x+6,y+13,4,1);
       break;
     }
@@ -1894,31 +2973,74 @@ function drawWorldObject(object, gx, gy){
   }
 }
 
-function drawAmbientEffects(gx, gy){
-  if(state.settings.reducedMotion) return;
-  if(state.discoveredRegions.includes('garden')){
-    for(let index=0; index<8; index++){
-      const wx = (46 + (hash2(index,4) % 24)) * TILE;
-      const wy = (9 + (hash2(index,8) % 23)) * TILE;
-      const sx = Math.round(wx - gx + Math.sin(timeSec * 2 + index) * 4);
-      const sy = Math.round(wy - gy + Math.cos(timeSec * 2.7 + index) * 3);
-      if(sx >= 0 && sx < VW && sy >= 0 && sy < VH){
-        ctx.fillStyle = index % 2 ? '#6cf' : '#ff9b70';
-        ctx.fillRect(sx,sy,1,2);
+const creatureHabitats = [
+  {map:'exterior',type:'rabbit',spots:[[11,26],[30,24],[23,40],[83,30],[106,27]]},
+  {map:'exterior',type:'deer',spots:[[94,9],[108,32],[79,29]]},
+  {map:'exterior',type:'frog',spots:[[43,53],[49,62],[61,50],[68,55],[75,63]]},
+  {map:'exterior',type:'butterfly',spots:[[17,28],[26,27],[46,15],[53,13],[60,20],[66,28],[71,12]]},
+  {map:'greenhouse',type:'butterfly',spots:[[6,8],[16,6],[14,10]]},
+  {map:'nursery',type:'butterfly',spots:[[7,6],[13,8],[7,10],[15,11]]},
+  {map:'exterior',type:'firefly',spots:[[47,22],[58,28],[79,20],[82,13],[88,27],[94,19],[98,34],[108,18],[47,51],[54,48],[61,60],[71,59]]},
+  {map:'exterior',type:'bird',spots:[[18,17],[58,9],[90,11],[103,50],[136,16],[145,37]]}
+];
+
+function drawHabitat(map,gx,gy,layer){
+  const time = state.settings.reducedMotion ? 0 : timeSec;
+  for(const {map:mapId,type,spots} of creatureHabitats){
+    const ground = ['rabbit','frog','deer'].includes(type);
+    if(mapId !== map.id || (layer === 'ground') !== ground ||
+      (type === 'firefly' && missionCompleted('main_16'))) continue;
+    for(const [tx,ty] of spots){
+      const phase = (hash2(tx,ty)%65)/10;
+      const angle = time*(ground ? .83 : 1.4)+phase;
+      if(type === 'firefly'){
+        for(let offset=0;offset<3;offset++){
+          const x = Math.round((tx+.5)*TILE-gx+Math.sin(angle+offset*2)*12);
+          const y = Math.round((ty+.5)*TILE-gy+Math.cos(angle*(1+offset*.34))*7);
+          if(x < 0 || y < 0 || x > VW || y > VH) continue;
+          ctx.globalAlpha = .25+(Math.sin(angle*1.6+offset)+1)*.35;
+          ctx.fillStyle = '#f2e6a3';
+          ctx.fillRect(x,y,2,2);
+          ctx.globalAlpha *= .28;
+          ctx.fillRect(x-2,y-2,6,6);
+          ctx.globalAlpha = 1;
+        }
+        continue;
       }
+      const x = (tx+.5)*TILE-gx+Math.sin(angle)*(type === 'bird' ? 105 : ground ? 10 : 17);
+      const y = (ty+.5)*TILE-gy+Math.cos(angle*.82)*(ground ? 3 : 12);
+      if(x < -25 || y < -25 || x > VW+25 || y > VH+25) continue;
+      const frame = Math.floor(time*(ground ? 3 : 8)+phase)%2;
+      if(type === 'bird'){
+        for(let bird=0;bird<3;bird++){
+          window.CAMPUS_ART.drawCreature(ctx,'bird',x+bird*15,y-bird*5,frame^(bird%2),Math.cos(angle)<0);
+        }
+        continue;
+      }
+      if(ground){
+        ctx.fillStyle = '#21182066';
+        ctx.fillRect(Math.round(x)-6,Math.round(y)-2,12,3);
+      }
+      const bounce = type === 'rabbit' ? Math.max(0,Math.sin(angle*3))*4 : 0;
+      window.CAMPUS_ART.drawCreature(ctx,type,x,y-bounce,frame,Math.cos(angle)<0);
     }
   }
-  if(state.discoveredRegions.includes('forest')){
-    for(let index=0; index<12; index++){
-      const wx = (78 + (hash2(index,15) % 31)) * TILE;
-      const wy = (8 + (hash2(index,22) % 27)) * TILE;
-      const sx = Math.round(wx - gx + Math.sin(timeSec + index) * 3);
-      const sy = Math.round(wy - gy + Math.cos(timeSec * 1.3 + index) * 3);
-      if(sx >= 0 && sx < VW && sy >= 0 && sy < VH){
-        ctx.fillStyle = (Math.floor(timeSec * 3 + index) & 1) ? '#c8f9a2' : '#547c58';
-        ctx.fillRect(sx,sy,2,2);
-      }
-    }
+}
+
+function drawMapLighting(map,gx,gy){
+  const roomLight = map.lighting || {radius:31,color:'#ffe1a336',window:'#d9c9d629'};
+  for(const object of map.objects){
+    if(object.type !== 'lamp' && object.type !== 'portal' &&
+      !['lantern','fireplace','windowFrame','lampDesk','waterTray'].includes(object.data.sprite)) continue;
+    const x = object.x + object.w/2-gx;
+    const y = object.y-gy-3;
+    if(x < -48 || y < -48 || x > VW+48 || y > VH+48) continue;
+    const radius = object.type === 'portal' ? 23 : object.data.sprite === 'lampDesk' ? 24 : roomLight.radius;
+    const light = ctx.createRadialGradient(x,y,0,x,y,radius);
+    light.addColorStop(0,object.data.sprite === 'windowFrame' ? roomLight.window : roomLight.color);
+    light.addColorStop(1,'#ffd29000');
+    ctx.fillStyle = light;
+    ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
   }
 }
 
@@ -1939,84 +3061,177 @@ function drawTargetHighlight(target, gx, gy){
   const y = Math.round(rect.y - gy);
   const alpha = state.settings.reducedMotion ? .75 : .45 + Math.sin(timeSec * 5) * .2;
   ctx.globalAlpha = alpha;
-  ctx.strokeStyle = target.mode === 'scan' ? '#6cf' : '#ffd66b';
+  ctx.strokeStyle = target.mode === 'scan' ? '#dda989' : '#f1c981';
   ctx.lineWidth = 1;
   ctx.strokeRect(x-2,y-2,rect.w+4,rect.h+4);
   ctx.globalAlpha = 1;
 }
 
-function drawInteractionPrompt(){
-  if(!gameStarted || panelOpen()) return;
-  const lines = [];
-  if(currentInteractionTarget) lines.push(`E: ${interactionLabel(currentInteractionTarget)}`);
-  if(currentScanTarget && hasItem('electron_scanner')) lines.push('Q: Escanear');
-  if(!lines.length) return;
+const worldLabelLayer = document.getElementById('worldLabels');
+const placeLabel = document.getElementById('placeLabel');
+const interactionHint = document.getElementById('interactionHint');
 
-  ctx.font = '10px monospace';
-  const width = Math.max(...lines.map(line => ctx.measureText(line).width)) + 14;
-  const height = lines.length * 14 + 6;
-  const playerScreenX = player.cx - camera.x;
-  const playerScreenY = player.y - camera.y;
-  const x = clamp(Math.round(playerScreenX - width / 2),4,VW - width - 4);
-  const y = clamp(Math.round(playerScreenY - height - 10),4,VH - height - 4);
-  ctx.fillStyle = 'rgba(8,11,21,.9)';
-  ctx.fillRect(x,y,width,height);
-  ctx.strokeStyle = '#47506f';
-  ctx.strokeRect(x+.5,y+.5,width-1,height-1);
-  lines.forEach((line,index) => {
-    ctx.fillStyle = index === 0 ? '#fff1bd' : '#c8efff';
-    ctx.fillText(line,x+7,y+14+index*14);
-  });
+function makeWorldLabel(id,label,kind){
+  const node = document.createElement('span');
+  node.className = `world-label ${kind}`;
+  node.textContent = label;
+  node.hidden = true;
+  worldLabelLayer.append(node);
+  return [id,node];
 }
 
-function drawCurrentRegionTag(){
-  const region = REGIONS.find(candidate => pointInRegion(player.cx,player.cy,candidate));
-  if(!region) return;
-  ctx.font = '9px monospace';
-  const text = region.name.toUpperCase();
-  const width = ctx.measureText(text).width + 12;
-  ctx.fillStyle = 'rgba(8,11,21,.7)';
-  ctx.fillRect(VW - width - 8,VH - 24,width,16);
-  ctx.fillStyle = '#9fb8c9';
-  ctx.fillText(text,VW - width - 2,VH - 13);
+const worldLabels = Object.fromEntries([
+  ...npcEntities.map(npc => makeWorldLabel(npc.definition.id,npc.definition.name,'person')),
+  ...rooms.map(room => makeWorldLabel(`entry_${room.id}`,room.name,'entrance')),
+  ...ELEMENTS.map(element => makeWorldLabel(`sample_${element.symbol}`,element.symbol,'sample-label'))
+]);
+
+function updateWorldLabels(map,gx,gy){
+  const enabled = gameStarted && !panelOpen();
+  const sx = cvs.clientWidth/VW;
+  const sy = cvs.clientHeight/VH;
+  worldLabelLayer.hidden = !enabled;
+  placeLabel.hidden = !enabled;
+  interactionHint.hidden = true;
+  if(!enabled) return;
+  for(const [id,label] of Object.entries(worldLabels)){
+    const target = targetWorldPosition(id);
+    const door = label.classList.contains('entrance');
+    const sample = label.classList.contains('sample-label');
+    const x = target.x-gx;
+    const y = target.y-gy-(door ? 18 : sample ? 5 : 12);
+    label.hidden = target.map !== map.id || (sample && !objectIsVisible(worldObjectById[id])) ||
+      distance(player.cx,player.cy,target.x,target.y) > (door ? 145 : sample ? 66 : 105) ||
+      x < 24 || x > VW-24 || y < 40 || y > VH-18;
+    if(!label.hidden && !door && !sample){
+      const npc = npcEntityById[id];
+      const quest = activeSideTurnInsFor(id).length ? '✓ ' : SIDE_MISSIONS.some(mission =>
+        mission.giver === id && missionState(mission.id).status === 'available') ? '! ' : '';
+      const text = quest+npc.definition.name;
+      if(label.textContent !== text) label.textContent = text;
+    }
+    if(!label.hidden) label.style.transform = `translate(${Math.round(x*sx)}px,${Math.round(y*sy)}px) translate(-50%, -100%)`;
+  }
+  const place = map === exteriorMap ? regionForWorldPosition(player.cx,player.cy)?.name || map.name : map.name;
+  const placeText = `${place} · ${map === exteriorMap ? 'Exterior' : 'Interior'}`;
+  if(placeLabel.textContent !== placeText) placeLabel.textContent = placeText;
+
+  const action = currentInteractionTarget ? `E · ${interactionLabel(currentInteractionTarget)}` : '';
+  const scan = currentScanTarget && hasItem('electron_scanner') ? 'Q · Escanear' : '';
+  const activity = currentInteractionTarget?.entity?.activity || '';
+  const prompt = [action,scan].filter(Boolean).join('  /  ');
+  const content = [prompt,activity].filter(Boolean).join('\n');
+  interactionHint.hidden = !content;
+  if(interactionHint.textContent !== content) interactionHint.textContent = content;
 }
 
 function drawWorld(){
-  const gx = Math.floor(camera.x);
-  const gy = Math.floor(camera.y);
-  const startX = Math.max(0,Math.floor(gx / TILE));
-  const startY = Math.max(0,Math.floor(gy / TILE));
-  const endX = Math.min(WORLD_W,Math.ceil((gx + VW) / TILE) + 1);
-  const endY = Math.min(WORLD_H,Math.ceil((gy + VH) / TILE) + 1);
+  const map = campusMaps[camera.map];
+  const density = cvs.width/VW*camera.zoom;
+  const gx = activeScene ? Math.round(camera.x*density)/density : Math.floor(camera.x);
+  const gy = activeScene ? Math.round(camera.y*density)/density : Math.floor(camera.y);
+  const width = VW/camera.zoom;
+  const height = VH/camera.zoom;
+  const [mx,my,mw,mh] = map.bounds;
+  const startX = Math.max(mx,Math.floor(gx/TILE));
+  const startY = Math.max(my,Math.floor(gy/TILE));
+  const endX = Math.min(mx+mw,Math.ceil((gx+width)/TILE)+1);
+  const endY = Math.min(my+mh,Math.ceil((gy+height)/TILE)+1);
 
   for(let ty=startY; ty<endY; ty++){
     for(let tx=startX; tx<endX; tx++){
-      drawTile(tx,ty,tx*TILE-gx,ty*TILE-gy);
+      drawTile(tx,ty,tx*TILE-gx,ty*TILE-gy,map);
     }
   }
 
-  drawDynamicBridge(gx,gy);
-  drawAmbientEffects(gx,gy);
+  if(map === exteriorMap) drawDynamicBridge(gx,gy);
+  drawHabitat(map,gx,gy,'ground');
 
-  for(const object of worldObjects) drawWorldObject(object,gx,gy);
-
-  for(const npc of npcEntities){
-    const sx = npc.x - gx;
-    const sy = npc.y - gy;
-    if(sx > -24 && sy > -24 && sx < VW + 24 && sy < VH + 24) drawNPCSprite(npc,sx,sy);
+  const actors = [];
+  for(const object of map.objects){
+    const rect = objectRect(object);
+    if(rect.x+rect.w < gx-24 || rect.x > gx+width+24 || rect.y+rect.h < gy-28 || rect.y > gy+height+85) continue;
+    if(object.layer === 0) drawWorldObject(object,gx,gy);
+    else actors.push([rect.y+rect.h,() => drawWorldObject(object,gx,gy)]);
   }
 
-  drawPlayerSprite(player.x-gx,player.y-gy,player.dir,player.anim,player.blinkTimer < .13);
-  drawParticles(gx,gy);
-  drawTargetHighlight(currentInteractionTarget,gx,gy);
-  if(!currentInteractionTarget) drawTargetHighlight(currentScanTarget,gx,gy);
-  drawInteractionPrompt();
-  drawCurrentRegionTag();
+  for(const npc of activeScene ? [] : map.npcs){
+    const sx = npc.x-gx;
+    const sy = npc.y-gy;
+    if(sx > -24 && sy > -24 && sx < VW+24 && sy < VH+24){
+      actors.push([npc.y+npc.h,() => drawNPCSprite(npc,sx,sy)]);
+    }
+  }
+
+  if(activeScene){
+    for(const part of activeScene.actors){
+      const pose = sceneActorPose(part,activeScene);
+      actors.push([pose.y+12,() => drawSceneActor(part,pose,activeScene,gx,gy)]);
+    }
+  }else if(player.map === map.id){
+    actors.push([player.y+player.h,() => drawPlayerSprite(player.x-gx,player.y-gy,player.dir,player.anim,player.blinkTimer < .13)]);
+  }
+  actors.sort((a,b) => a[0]-b[0]);
+  for(const [,paint] of actors) paint();
+
+  drawHabitat(map,gx,gy,'air');
+  drawMapLighting(map,gx,gy);
+  if(activeScene){
+    drawSceneActions(activeScene,gx,gy);
+    drawSceneFocus(gx,gy);
+  }
+  if(map === exteriorMap && missionCompleted('main_16')){
+    const dawn = ctx.createLinearGradient(0,0,VW*.85,VH);
+    dawn.addColorStop(0,'#ffd38736');
+    dawn.addColorStop(.58,'#f9cc8015');
+    dawn.addColorStop(1,'#f8a27008');
+    ctx.fillStyle = dawn;
+    ctx.fillRect(0,0,VW,VH);
+  }
+  if(map.id === player.map){
+    drawParticles(gx,gy);
+    drawMissionGuide(gx,gy);
+    drawTargetHighlight(currentInteractionTarget,gx,gy);
+    if(!currentInteractionTarget) drawTargetHighlight(currentScanTarget,gx,gy);
+  }
+  updateWorldLabels(map,gx,gy);
+}
+
+let guideCache = {id:'',until:0,route:[]};
+
+function drawMissionGuide(gx,gy){
+  if(!gameStarted || panelOpen()) return;
+  const id = localTargetId(missionTargetId(),campusMaps[player.map]);
+  const target = targetWorldPosition(id);
+  if(!target) return;
+  const x = target.x - gx;
+  const y = target.y - gy - 15;
+  if(x > 12 && x < VW-12 && y > 13 && y < VH-17){
+    ctx.fillStyle = '#111824';
+    ctx.fillRect(Math.round(x)-5,Math.round(y)-5,11,11);
+    ctx.fillStyle = '#ffdf88';
+    ctx.fillRect(Math.round(x)-3,Math.round(y)-3,7,7);
+    ctx.fillStyle = '#5a4230';
+    ctx.fillRect(Math.round(x),Math.round(y)-2,1,4);
+    ctx.fillRect(Math.round(x),Math.round(y)+3,1,1);
+  }
+  if(distance(player.cx,player.cy,target.x,target.y) < 28) return;
+  if(guideCache.id !== id || guideCache.until <= timeSec){
+    guideCache = {id,until:timeSec+0.55,route:routeToObjective(id)};
+  }
+  ctx.fillStyle = '#dec37d';
+  for(const [index,{tx,ty}] of guideCache.route.slice(1,21).entries()){
+    if(index % 2) continue;
+    const px = (tx + .5)*TILE - gx;
+    const py = (ty + .5)*TILE - gy;
+    ctx.fillRect(px-1,py-1,3,3);
+  }
 }
 
 /* ---------- Painéis, diálogos e notificações ---------- */
 
 let activePanelKind = '';
+let activeScene = null;
 let labAnimId = 0;
 let gameStarted = false;
 
@@ -2030,15 +3245,17 @@ function showPanel(html, options={}){
     cancelAnimationFrame(labAnimId);
     labAnimId = 0;
   }
+  const keepScroll = options.kind === activePanelKind && options.kind === 'experiment';
+  const previousScroll = keepScroll ? uicard.scrollTop : 0;
   activePanelKind = options.kind || 'generic';
+  ui.dataset.kind = activePanelKind;
   uicontent.innerHTML = html;
   ui.classList.add('show');
-  closeBtn.style.display = options.closable === false ? 'none' : '';
-  uicard.scrollTop = 0;
+  uicard.scrollTop = previousScroll;
   const heading = uicontent.querySelector('h1,h2,h3');
   if(heading && !heading.id) heading.id = 'panelTitle';
   if(typeof options.onMount === 'function') options.onMount();
-  const focusTarget = uicontent.querySelector('button:not([disabled]),input:not([disabled])');
+  const focusTarget = uicontent.querySelector(options.focus || 'button:not([disabled]),input:not([disabled])');
   if(focusTarget) window.setTimeout(() => focusTarget.focus({preventScroll:true}),0);
 }
 
@@ -2047,9 +3264,13 @@ function hidePanel(){
     if(activePanelKind !== 'menu') openMainMenu();
     return;
   }
+  if(activeScene){
+    activeScene.finish();
+    return;
+  }
   ui.classList.remove('show');
-  closeBtn.style.display = '';
   activePanelKind = '';
+  delete ui.dataset.kind;
   if(labAnimId){
     cancelAnimationFrame(labAnimId);
     labAnimId = 0;
@@ -2108,6 +3329,292 @@ function openPagedDialogue(title, pages, actions=[]){
   render();
 }
 
+function stageSceneFrame(scene,page){
+  let map = scene.map;
+  let cast = scene.cast;
+  let actors;
+  for(let index=0; index<=page; index++){
+    const frame = scene.frames[index];
+    map = frame.map || map;
+    cast = frame.cast || cast;
+    actors = cast.map(part => {
+      const move = frame.moves?.find(partMove => partMove.id === part.id);
+      return {...(move || part),from:part.at};
+    });
+    cast = actors;
+  }
+  const frame = scene.frames[page];
+  return {map,actors,focus:frame.focus,speaker:frame.speaker,actions:frame.actions || [],zoom:frame.zoom || 1.25};
+}
+
+function sceneWalkDuration(actor){
+  return .56*Math.hypot(actor.at[0]-actor.from[0],actor.at[1]-actor.from[1]);
+}
+
+function sceneActorPose(actor,stage){
+  const duration = sceneWalkDuration(actor);
+  const t = duration && !state.settings.reducedMotion ? clamp((timeSec-stage.since)/duration,0,1) : 1;
+  const progress = t*t*(3-2*t);
+  const x = lerp(actor.from[0],actor.at[0],progress)*TILE+2;
+  const y = lerp(actor.from[1],actor.at[1],progress)*TILE+2;
+  return {x,y,cx:x+6,cy:y+6,moving:progress < 1};
+}
+
+function sceneTarget(stage,id){
+  const actor = stage.actors.find(part => part.id === id);
+  if(actor) return {...sceneActorPose(actor,stage),actor:true};
+  const position = targetWorldPosition(id);
+  return position?.map === stage.map ? {cx:position.x,cy:position.y} : null;
+}
+
+function sceneFocus(stage){
+  const [tx,ty,w,h] = campusMaps[stage.map].bounds;
+  return sceneTarget(stage,stage.focus) || {cx:(tx+w/2)*TILE,cy:(ty+h/2)*TILE};
+}
+
+function sceneFacing(actor,stage,pose=sceneActorPose(actor,stage)){
+  if(pose.moving){
+    return directionFor(actor.at[0]-actor.from[0],actor.at[1]-actor.from[1],actor.dir);
+  }
+
+  const delay = .12+stage.actors.indexOf(actor)*.05;
+  if(!state.settings.reducedMotion && timeSec-stage.since < delay){
+    return stage.previousFacing?.get(actor.id) || actor.dir;
+  }
+  const gesture = stage.actions.find(action => action.id === actor.id);
+  const castSpeaker = stage.actors.find(part => part.id === stage.speaker);
+  const partner = stage.actors.find(part => part.id === 'player' && part !== actor) ||
+    stage.actors.find(part => part !== actor);
+  const target = gesture?.target ||
+    (castSpeaker && castSpeaker !== actor ? castSpeaker.id : partner?.id || stage.focus);
+  const point = sceneTarget(stage,target);
+  return point ? directionFor(point.cx-pose.cx,point.cy-pose.cy,actor.dir) : actor.dir;
+}
+
+function directionFor(dx,dy,fallback){
+  if(Math.hypot(dx,dy)<1) return fallback;
+  if(Math.abs(dx)>=Math.abs(dy)) return dx < 0 ? 'left' : 'right';
+  return dy < 0 ? 'up' : 'down';
+}
+
+function sceneActionProgress(action,stage){
+  if(state.settings.reducedMotion) return 1;
+  const actor = stage.actors.find(part => part.id === action.id);
+  const start = sceneWalkDuration(actor)+.18+(action.delay || 0);
+  return clamp((timeSec-stage.since-start)/1.12,0,1);
+}
+
+const SCENE_ITEMS = {
+  notes:['#d0a06c','#f2d7a4'],scanner:['#4e6c63','#bfdfa0'],
+  battery:['#687c59','#e3b16c'],sample:['#73978d','#f4d49b'],
+  report:['#835846','#f0cfa1'],seeds:['#8d704e','#ddc082'],radio:['#565068','#eece90']
+};
+
+function sceneContact(object,source){
+  const rect = objectRect(object);
+  return {
+    x:clamp(source.cx,rect.x+2,rect.x+rect.w-2),
+    y:clamp(source.cy,rect.y+2,rect.y+rect.h-2)
+  };
+}
+
+function drawSceneActor(part,pose,stage,gx,gy){
+  const isPlayer = part.id === 'player';
+  const definition = isPlayer ? null : npcEntityById[part.id].definition;
+  const dir = sceneFacing(part,stage,pose);
+  const action = stage.actions.find(cue => cue.id === part.id);
+  const t = action ? sceneActionProgress(action,stage) : 0;
+  const motion = state.settings.reducedMotion ? 0 :
+    action?.kind === 'inspect' ? Math.sin(t*Math.PI)*1.15 :
+    action?.kind === 'react' ? Math.sin(t*Math.PI)*-.85 : 0;
+  const x = pose.x-gx;
+  const y = pose.y-gy+motion;
+  if(isPlayer){
+    drawPlayerSprite(x,y,dir,pose.moving ? Math.floor(timeSec*9)%2 : 0,false);
+  }else{
+    drawNPCSprite({definition,dir,phase:0,moving:pose.moving,inScene:true},x,y);
+  }
+
+  const speechTime = timeSec-stage.since;
+  const talking = part.id === stage.speaker && speechTime>.18 && speechTime<2.25 && !state.settings.reducedMotion;
+  const reach = action ? Math.min(1,t*3)*lerp(1,.32,Math.max(0,(t-.72)/.28)) :
+    talking ? .42+Math.sin(speechTime*7)*.2 : 0;
+  if(!reach || pose.moving) return;
+
+  const [dx,dy] = DIRECTION_OFFSETS[dir];
+  const shoulder = x+(dx<0 ? 4 : dx>0 ? 11 : dy<0 ? 8 : 10);
+  const shoulderY = y+9;
+  let tipX = shoulder+(dx || (dy>=0 ? 1 : -.5))*4*reach;
+  let tipY = y+10+dy*4*reach-(action?.kind === 'point' || talking ? 1.2 : 0);
+  if(action?.kind === 'operate'){
+    const contact = sceneContact(worldObjectById[action.target],pose);
+    const dx = contact.x-gx-shoulder;
+    const dy = contact.y-gy-shoulderY;
+    const extension = reach*Math.min(1,15/Math.max(1,Math.hypot(dx,dy)));
+    tipX = shoulder+dx*extension;
+    tipY = shoulderY+dy*extension;
+  }
+  ctx.fillStyle = definition?.coat || characterColor(state.character,'coat');
+  const segments = Math.ceil(Math.hypot(tipX-shoulder,tipY-shoulderY)/1.5);
+  for(let i=1; i<segments; i++){
+    const step = i/segments;
+    ctx.fillRect(lerp(shoulder,tipX,step),lerp(shoulderY,tipY,step),2,2);
+  }
+  ctx.fillStyle = definition?.skin || characterColor(state.character,'skin');
+  ctx.fillRect(tipX,tipY,1.65,1.65);
+}
+
+function drawSceneActions(stage,gx,gy){
+  for(const action of stage.actions){
+    const t = sceneActionProgress(action,stage);
+    if(t<=0) continue;
+    const source = sceneTarget(stage,action.id);
+    const target = sceneTarget(stage,action.target) || source;
+    const object = worldObjectById[action.target];
+    if(action.kind === 'operate' && object && t>.37){
+      const contact = sceneContact(object,source);
+      const x = contact.x-gx;
+      const y = contact.y-gy;
+      const pulse = state.settings.reducedMotion ? .35 : Math.max(.22,1-(t-.52)**2*3);
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = '#a8d58e';
+      ctx.fillRect(x-3,y-2,6,2);
+      ctx.fillStyle = '#f1d390';
+      ctx.fillRect(x-2,y-2,1,1);
+      if(!state.settings.reducedMotion && t<.85){
+        ctx.fillRect(x+4+t*5,y-2-t*6,1,1);
+        ctx.fillRect(x-4-t*5,y-3-t*5,1,1);
+      }
+      ctx.restore();
+    }
+
+    if(action.item && t>.12){
+      const handoff = action.kind === 'offer' ? clamp((t-.28)/.62,0,1) : 0;
+      const x = lerp(source.cx,target.cx,handoff)-gx;
+      const y = lerp(source.cy,target.cy,handoff)-gy+2-Math.sin(handoff*Math.PI)*3;
+      const [base,detail] = SCENE_ITEMS[action.item];
+      ctx.fillStyle = '#3c2936';
+      ctx.fillRect(x-2.75,y-1.5,5.5,3.5);
+      ctx.fillStyle = base;
+      ctx.fillRect(x-2.25,y-1.25,4.5,2.5);
+      ctx.fillStyle = detail;
+      ctx.fillRect(x-1.75,y-.85,2.25,1);
+      ctx.fillRect(x+1,y-.35,.75,.65);
+    }
+  }
+}
+
+function playSceneActionSounds(stage){
+  for(const action of stage.actions){
+    if(action.kind !== 'operate' || stage.sounded.has(action) || sceneActionProgress(action,stage)<.55) continue;
+    stage.sounded.add(action);
+    audio.tick();
+  }
+}
+
+function drawSceneFocus(gx,gy){
+  const focus = sceneFocus(activeScene);
+  const x = Math.round(focus.cx-gx);
+  const y = Math.round(focus.cy-gy);
+  if(focus.actor){
+    ctx.fillStyle = '#ffde99';
+    ctx.fillRect(x-3,y-12,6,1);
+    ctx.fillRect(x-2,y-11,4,1);
+    ctx.fillRect(x-1,y-10,2,1);
+  }else{
+    const object = worldObjectById[activeScene.focus];
+    if(!object) return;
+    const rect = objectRect(object);
+    ctx.strokeStyle = '#f7d597b8';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(rect.x-gx)-2,Math.round(rect.y-gy)-2,rect.w+4,rect.h+4);
+  }
+}
+
+function revealSceneCut(){
+  if(state.settings.reducedMotion) return;
+  document.getElementById('sceneCurtain').animate?.([{opacity:.75},{opacity:0}],{duration:330,easing:'ease-out'});
+}
+
+function playCampaignScene(scene){
+  let page = 0;
+  const marker = scene.id === 'blackout' ? 'Prólogo' : scene.id === 'dawn' ? 'Epílogo' :
+    MISSION_BY_ID[scene.after].type === 'side' ? 'Missão secundária' : 'Missão principal';
+  const finish = () => {
+    if(!state.campaign.seen.includes(scene.id)) state.campaign.seen.push(scene.id);
+    state.campaign.pending = state.campaign.pending.filter(id => id !== scene.id);
+    revealSceneCut();
+    activeScene = null;
+    fitViewport();
+    camera.map = '';
+    saveProgress(true);
+    if(scene.id === 'dawn') showCertificate();
+    else hidePanel();
+  };
+  const render = () => {
+    const frame = scene.frames[page];
+    const staged = stageSceneFrame(scene,page);
+    const previousStage = activeScene;
+    const cut = !previousStage || previousStage.map !== staged.map;
+    const previousFacing = cut ? null :
+      new Map(previousStage.actors.map(part => [part.id,sceneFacing(part,previousStage)]));
+    if(cut){
+      camera.map = '';
+      revealSceneCut();
+    }
+    activeScene = {...staged,id:scene.id,score:scene.score,since:timeSec,finish,previousFacing,sounded:new Set()};
+    const speaker = frame.speaker === 'player' ? state.character.name : npcEntityById[frame.speaker].definition.name;
+    const voice = frame.radio ? speaker+' · Rádio' : speaker;
+    audio.cue(scene.score,page,voice);
+    const last = page === scene.frames.length-1;
+    const exitLabel = scene.id === 'dawn' ? 'Abrir relatório' : 'Voltar à exploração';
+    const location = frame.place || (staged.map === 'exterior' ?
+      regionForWorldPosition(sceneFocus(activeScene).cx,sceneFocus(activeScene).cy)?.name || 'Campus Periodicum' :
+      campusMaps[staged.map].name);
+    showPanel(`
+      <div class="scene-stage" aria-hidden="true">
+        <div class="scene-vignette"></div>
+        <div class="scene-location"><span>${marker}</span><strong>${escapeHtml(location)}</strong></div>
+      </div>
+      <div class="scene-card">
+        <div class="scene-script">
+          <p class="scene-speaker">${escapeHtml(voice)}</p>
+          <h2 id="panelTitle">${escapeHtml(scene.title)}</h2>
+          <p class="scene-line">${escapeHtml(frame.text.replaceAll('{nome}',() => state.character.name))}</p>
+          ${frame.task ? `<p class="scene-task">${escapeHtml(frame.task)}</p>` : ''}
+          <div class="foot scene-buttons">
+            <span class="scene-steps muted" aria-label="Quadro ${page+1} de ${scene.frames.length}">
+              ${scene.frames.map((_,index) => `<i class="${index <= page ? 'played' : ''}" aria-hidden="true"></i>`).join('')}
+            </span>
+            ${!last ? '<button class="btn" id="sceneSkip" type="button">Pular cena</button>' : ''}
+            ${page ? '<button class="btn" id="scenePrev" type="button">Voltar</button>' : ''}
+            <button class="btn primary" id="sceneNext" type="button">${last ? exitLabel : 'Avançar'}</button>
+          </div>
+        </div>
+      </div>
+    `,{
+      kind:'scene',focus:'#sceneNext',
+      onMount(){
+        document.getElementById('sceneSkip')?.addEventListener('click',finish);
+        document.getElementById('scenePrev')?.addEventListener('click',() => { page -= 1; render(); });
+        document.getElementById('sceneNext').addEventListener('click',() => {
+          if(last) finish();
+          else { page += 1; render(); }
+        });
+      }
+    });
+  };
+  render();
+}
+
+function playPendingScene(){
+  if(!gameStarted || panelOpen()) return;
+  const scene = scenes.find(entry => !state.campaign.seen.includes(entry.id) &&
+    (entry.queued ? state.campaign.pending.includes(entry.id) : !entry.after || missionCompleted(entry.after)));
+  if(scene) playCampaignScene(scene);
+}
+
 function openConfirm(title, text, onConfirm, onCancel=hidePanel){
   showPanel(`
     <h2 id="panelTitle">${escapeHtml(title)}</h2>
@@ -2142,25 +3649,30 @@ function showControlUnlock(itemId){
 function nearestTarget(mode='interact', range=28){
   let best = null;
   let bestDistance = range;
+  const map = campusMaps[player.map];
+  const priority = mode === 'interact' ? localTargetId(missionTargetId(),map) : '';
+  const score = (id,value) => value < range ? value - (id === priority ? 7 : 0) : Infinity;
 
   if(mode === 'interact'){
-    for(const npc of npcEntities){
+    for(const npc of map.npcs){
       const value = distance(player.cx,player.cy,npc.cx,npc.cy);
-      if(value < bestDistance){
-        bestDistance = value;
+      const priorityDistance = score(npc.definition.id,value);
+      if(priorityDistance < bestDistance){
+        bestDistance = priorityDistance;
         best = {kind:'npc',entity:npc,npc:npc.definition,distance:value,mode};
       }
     }
   }
 
-  for(const object of worldObjects){
+  for(const object of map.objects){
     if(!objectIsVisible(object)) continue;
     if(mode === 'interact' && !object.interactive) continue;
     if(mode === 'scan' && !object.scannable) continue;
     const rect = objectRect(object);
     const value = distance(player.cx,player.cy,rect.x + rect.w/2,rect.y + rect.h/2);
-    if(value < bestDistance){
-      bestDistance = value;
+    const priorityDistance = score(object.id,value);
+    if(priorityDistance < bestDistance){
+      bestDistance = priorityDistance;
       best = {kind:'object',object,distance:value,mode};
     }
   }
@@ -2168,7 +3680,7 @@ function nearestTarget(mode='interact', range=28){
 }
 
 function interactionLabel(target){
-  if(target.kind === 'npc') return 'Falar';
+  if(target.kind === 'npc') return `Falar com ${target.npc.name}`;
   const object = target.object;
   if(object.type === 'crate') return 'Empurrar';
   if(object.type === 'element_sample') return 'Coletar';
@@ -2196,6 +3708,7 @@ function collectElementSample(object){
   const element = ELEMENT_BY_SYMBOL[object.data.symbol];
   if(!element || state.samples.includes(element.symbol)) return;
   state.samples.push(element.symbol);
+  recordHistory('sample:'+element.symbol);
   markObjectCollected(object);
   addItem('atomic_sample',1,state,false);
   awardOnce(`sample:${element.symbol}`,8,`Amostra ${element.symbol}`);
@@ -2298,9 +3811,11 @@ function collectGenericObject(object){
 /* ---------- Regiões, passagem e blocos móveis ---------- */
 
 function discoverCurrentRegion(){
-  const region = REGIONS.find(candidate => pointInRegion(player.cx,player.cy,candidate));
+  const room = roomById[player.map];
+  const region = room ? REGIONS.find(candidate => candidate.id === room.region) : regionForWorldPosition(player.cx,player.cy);
   if(!region || state.discoveredRegions.includes(region.id)) return;
   state.discoveredRegions.push(region.id);
+  recordHistory('region:'+region.id);
   awardOnce(`region:${region.id}`,10,`Descoberta: ${region.name}`);
   toast(`Região descoberta: ${region.name}`, 'good');
   refreshMissionProgress();
@@ -2308,6 +3823,7 @@ function discoverCurrentRegion(){
 }
 
 function checkWorldProgressTriggers(){
+  if(player.map !== exteriorMap.id) return;
   const tx = Math.floor(player.cx / TILE);
   const ty = Math.floor(player.cy / TILE);
   if(state.flags.bridge_open && tx >= 69 && tx <= 78 && ty >= 47 && ty <= 67 && !state.flags.marsh_crossed){
@@ -2331,14 +3847,15 @@ function checkCratePuzzle(){
 }
 
 function pushCrate(object){
-  const direction = {
-    up:[0,-1],
-    down:[0,1],
-    left:[-1,0],
-    right:[1,0]
-  }[player.dir] || [0,1];
   const position = state.cratePositions[object.id] || {tx:object.tx,ty:object.ty};
-  const next = {tx:position.tx + direction[0],ty:position.ty + direction[1]};
+  let [dx,dy] = DIRECTION_OFFSETS[player.dir];
+  if(dx && dy){
+    const offsetX = (position.tx+.5)*TILE-player.cx;
+    const offsetY = (position.ty+.5)*TILE-player.cy;
+    if(Math.abs(offsetX) > Math.abs(offsetY)) dy = 0;
+    else dx = 0;
+  }
+  const next = {tx:position.tx+dx,ty:position.ty+dy};
   const nextRect = {x:next.tx*TILE,y:next.ty*TILE,w:TILE,h:TILE};
   if(collidesRect(nextRect,object.id)){
     audio.no();
@@ -2401,8 +3918,11 @@ function scanDescription(object){
   if(object.type === 'shrine'){
     return {
       title:`Scanner — ${object.data.title}`,
-      pages:[`Selo: ${state.shrines[object.data.shrineId] ? 'concluído' : 'pendente'}\nFoco educacional preservado do Campus Periodicum original.`]
+      pages:[`Selo: ${state.shrines[object.data.shrineId] ? 'concluído' : 'pendente'}\n\n${trials[object.data.shrineId].intro}`]
     };
+  }
+  if(object.type === 'ion_bench'){
+    return {title:'Scanner — oficina de Ícaro',pages:['Os dois recipientes sempre começam com o mesmo número de prótons. O recipiente da direita aceita receber ou ceder elétrons.']};
   }
   if(object.type === 'ridge_station'){
     return {
@@ -2465,11 +3985,13 @@ function activeMainHintFor(npcId){
   const mission = MISSION_BY_ID[activeId];
   if(!mission || mission.giver !== npcId) return '';
   const progress = missionState(activeId);
-  return `Missão atual: ${mission.title}\n${mission.stages[progress.stage].text}`;
+  return `${mission.title}\n\n${mission.stages[progress.stage].text}`;
 }
 
 function openNPCDialogue(npc){
   const definition = npc.definition;
+  const storyLine = lastStoryEntry(life.people[definition.id]?.lines)?.text || definition.intro;
+  npc.face(player);
 
   if(definition.id === 'prof_dalton' && missionState('main_01').status === 'active'){
     state.flags.spoke_dalton = true;
@@ -2494,15 +4016,29 @@ function openNPCDialogue(npc){
 
   if(definition.id === 'prof_dalton' && missionState('main_16').status === 'active'){
     actions.push({
-      label:'Receber certificação expandida',
+      label:'Entregar o relatório',
       className:'good',
       callback(){
-        state.flags.final_certificate = true;
-        refreshMissionProgress();
+        setFlag('final_certificate');
+        hidePanel();
+        playPendingScene();
       }
     });
   }
 
+  if(definition.id === 'prof_dalton' && missionCompleted('main_16')){
+    actions.push({label:'Consultar o relatório final',className:'good',callback:showCertificate});
+  }
+
+  if(definition.id === 'dra_nobre' && missionState('main_14').status === 'active' && missionState('main_14').stage === 1){
+    actions.push({
+      label:'Receber os controles do núcleo',className:'good',
+      callback(){
+        setFlag('briefed_by_nobre');
+        hidePanel();
+      }
+    });
+  }
   if(definition.id === 'lina' && missionState('side_05').status === 'active' && missionState('side_05').stage === 0){
     actions.push({
       label:'Entregar amostra Na⁺ selada',
@@ -2532,13 +4068,10 @@ function openNPCDialogue(npc){
   }
 
   actions.push({label:'Fechar',callback:hidePanel});
-  const comments = definition.comments || [];
-  const commentIndex = hash2(Math.floor(timeSec),definition.tx,definition.ty) % Math.max(1,comments.length);
   const hint = activeMainHintFor(definition.id);
-  const pages = [
-    `${definition.role}\n\n${definition.intro}`,
-    `${hint ? `${hint}\n\n` : ''}${comments[commentIndex] || 'A pesquisa continua.'}`
-  ];
+  const pages = [storyLine];
+  if(npc.activity) pages[0] = npc.activity+'.\n\n'+pages[0];
+  if(hint) pages.push(hint);
   openPagedDialogue(definition.name,pages,actions);
 }
 
@@ -2563,11 +4096,17 @@ function handleGateInteraction(object){
     return;
   }
   if(gate === 'forest'){
-    openPagedDialogue('Passagem para a floresta',['Os condutores do jardim precisam atingir equilíbrio antes que a cerca seja desenergizada.'],[{label:'Fechar',callback:hidePanel}]);
+    openPagedDialogue('Passagem para a floresta',[state.puzzles.charge_balance
+      ? 'A carga já está certa. O Selo do Jardim Iônico fica ao norte da saída e libera a passagem.'
+      : 'Ajuste o painel do jardim até os três condutores somarem +1.'],[{label:'Fechar',callback:hidePanel}]);
     return;
   }
   if(gate === 'ridge'){
     openPagedDialogue('Portão da Crista',['O terminal isoeletrônico controla esta passagem.'],[{label:'Fechar',callback:hidePanel}]);
+    return;
+  }
+  if(gate === 'ridge_exit'){
+    openPagedDialogue('Passagem da crista',['O Selo das Seis Estações transmite a calibração e libera a trilha do observatório.'],[{label:'Fechar',callback:hidePanel}]);
     return;
   }
   if(gate === 'observatory'){
@@ -2577,7 +4116,7 @@ function handleGateInteraction(object){
     }
     state.flags.observatory_gate_open = true;
     state.discoveredTerminals.push('observatory_gate');
-    audio.ok();
+    audio.door('iron');
     refreshMissionProgress();
     saveProgress(true);
     toast('Observatório destravado.', 'good');
@@ -2613,12 +4152,10 @@ function activateBeacon(object){
   }
   const expected = order[state.beacons.length];
   if(object.id !== expected){
-    state.beacons = [];
     audio.no();
-    saveProgress(true);
     openPagedDialogue(
-      'Sequência reiniciada',
-      ['A blindagem deve ser percorrida da camada interna para a externa.\nNenhum progresso de missão foi perdido.'],
+      'O sinal ainda não chegou',
+      [`Ative primeiro o sinalizador da camada ${worldObjectById[expected].data.layer}. O mapa marca o próximo ponto da trilha.`],
       [{label:'Tentar novamente',callback:hidePanel}]
     );
     return;
@@ -2682,8 +4219,111 @@ function interactTelescope(){
   );
 }
 
+function openInteriorClue(id){
+  const {clue} = interiorById[id];
+  if(!state.interiorClues.includes(id)){
+    state.interiorClues.push(id);
+    recordHistory('clue:'+id);
+    refreshMissionProgress();
+    saveProgress(true);
+    audio.tick();
+  }
+  openPagedDialogue(clue.title,[clue.text],[{label:'Voltar à exploração',callback:hidePanel}]);
+}
+
+function openInteriorSecret(id){
+  const {clue,secret} = interiorById[id];
+  const showDiscovery = () => openPagedDialogue(secret.title,[secret.text],[
+    {label:'Voltar à exploração',className:'good',callback:hidePanel}
+  ]);
+  if(state.interiorSecrets.includes(id)){
+    showDiscovery();
+    return;
+  }
+
+  const selection = [];
+  const count = secret.answer.length;
+  showPanel(`
+    <h2 id="panelTitle">${escapeHtml(secret.label)}</h2>
+    <p>${escapeHtml(secret.prompt)}</p>
+    <p class="small">${state.interiorClues.includes(id) ? escapeHtml(clue.text) : 'Há uma pista neste cômodo.'}</p>
+    <ol class="interior-sequence" aria-label="Sequência escolhida">
+      ${secret.answer.map(() => '<li><span>Vazio</span></li>').join('')}
+    </ol>
+    <div class="row">
+      ${secret.options.map((option,index) => `<button class="btn" type="button" data-interior-option="${index}">${escapeHtml(option)}</button>`).join('')}
+    </div>
+    <p class="interior-feedback small" id="interiorFeedback" role="status" aria-live="polite"></p>
+    <div class="row">
+      <button class="btn" id="interiorUndo" type="button" disabled>Desfazer última escolha</button>
+      <button class="btn primary" id="interiorSubmit" type="button" disabled>Testar sequência</button>
+    </div>
+  `,{kind:'interior-secret',onMount(){
+    const buttons = [...uicontent.querySelectorAll('[data-interior-option]')];
+    const slots = [...uicontent.querySelectorAll('.interior-sequence span')];
+    const undo = document.getElementById('interiorUndo');
+    const submit = document.getElementById('interiorSubmit');
+    const feedback = document.getElementById('interiorFeedback');
+
+    const update = (message='') => {
+      slots.forEach((slot,index) => {
+        slot.textContent = selection[index] || 'Vazio';
+        slot.parentElement.classList.toggle('filled',index < selection.length);
+      });
+      buttons.forEach(button => {
+        button.disabled = selection.length === count || selection.includes(secret.options[Number(button.dataset.interiorOption)]);
+      });
+      undo.disabled = !selection.length;
+      submit.disabled = selection.length !== count;
+      feedback.textContent = message || `${selection.length} de ${count} posições preenchidas.`;
+    };
+
+    buttons.forEach(button => button.addEventListener('click',() => {
+      selection.push(secret.options[Number(button.dataset.interiorOption)]);
+      audio.tick();
+      update();
+      (buttons.find(candidate => !candidate.disabled) || submit).focus();
+    }));
+    undo.addEventListener('click',() => {
+      selection.pop();
+      update();
+      if(undo.disabled) buttons[0].focus();
+    });
+    submit.addEventListener('click',() => {
+      if(!secret.answer.every((answer,index) => selection[index] === answer)){
+        audio.no();
+        selection.length = 0;
+        update('A sequência não abriu o mecanismo. Confira a ordem indicada na pista.');
+        buttons[0].focus();
+        return;
+      }
+      state.interiorSecrets.push(id);
+      recordHistory('secret:'+id);
+      awardOnce('interior:'+id,20,secret.title);
+      refreshMissionProgress();
+      saveProgress(true);
+      if(secret.heard === 'radio') audio.cue('forest',1,'Rádio');
+      else audio.ok();
+      showDiscovery();
+    });
+    update();
+  }});
+}
+
 function interactWorldObject(object){
   switch(object.type){
+    case 'portal':
+      travelTo(object.data.destination,object.data.arrival,object.data.dir,object.map === 'dome' || object.data.destination === 'dome' ? 'iron' : 'wood');
+      return;
+    case 'exhibit':
+      openPagedDialogue(object.data.title,[object.data.text],[{label:'Voltar à exploração',callback:hidePanel}]);
+      return;
+    case 'interior_clue':
+      openInteriorClue(object.data.id);
+      return;
+    case 'interior_secret':
+      openInteriorSecret(object.data.id);
+      return;
     case 'element_sample':
     case 'note':
     case 'research_notes':
@@ -2698,10 +4338,17 @@ function interactWorldObject(object){
       openMissionLog('active');
       return;
     case 'lab_terminal':
+      if(!state.flags.terminal_inspected){
+        if(!state.discoveredTerminals.includes(object.id)) state.discoveredTerminals.push(object.id);
+        setFlag('terminal_inspected');
+        saveProgress(true);
+        openPagedDialogue('Última leitura do laboratório',[
+          '23h46 · A ficha de sódio mudou de 11 para 10 elétrons. O painel registrou as duas leituras como se fossem do mesmo átomo neutro.',
+          'Lina anotou três amostras de referência no carrinho: H, C e O. Procure as cápsulas no laboratório e no pátio. O diário e o mapa marcam a próxima.'
+        ],[{label:'Procurar as cápsulas',className:'good',callback:hidePanel}]);
+        return;
+      }
       if(!state.discoveredTerminals.includes(object.id)) state.discoveredTerminals.push(object.id);
-      state.flags.terminal_inspected = true;
-      refreshMissionProgress();
-      saveProgress(true);
       openLab();
       return;
     case 'terminal':
@@ -2713,7 +4360,9 @@ function interactWorldObject(object){
       interactSupplyCabinet(object);
       return;
     case 'relay':
-      if(!hasItem('replacement_fuse') || !hasItem('conductive_wire')){
+      if(state.puzzles.lab_repair){
+        openCircuit();
+      }else if(!hasItem('replacement_fuse') || !hasItem('conductive_wire')){
         openPagedDialogue('Relé sem alimentação',['São necessários um fusível de reposição e um fio condutor. O armário e Bento oferecem recuperação segura.'],[{label:'Fechar',callback:hidePanel}]);
       }else{
         openRepairPuzzle();
@@ -2730,7 +4379,7 @@ function interactWorldObject(object){
       }else{
         state.flags.garden_gate_open = true;
         if(!state.discoveredTerminals.includes(object.id)) state.discoveredTerminals.push(object.id);
-        audio.ok();
+        audio.door('iron');
         refreshMissionProgress();
         saveProgress(true);
         toast('Jardim Iônico desbloqueado.', 'good');
@@ -2745,6 +4394,10 @@ function interactWorldObject(object){
       return;
     case 'charge_node':
       cycleChargeNode(object);
+      return;
+    case 'ion_bench':
+      if(state.puzzles.charge_balance) openIonBench();
+      else openPagedDialogue('Oficina de Ícaro',['A oficina usa os mesmos condutores do portão. Ajuste o painel de carga para alimentar a bancada.'],[{label:'Ir ao painel',callback:hidePanel}]);
       return;
     case 'beacon':
       activateBeacon(object);
@@ -2771,7 +4424,14 @@ function interactWorldObject(object){
       openRidgeStationPuzzle(object);
       return;
     case 'shrine':
-      openQuizById(object.data.shrineId,object);
+      openTrial(object.data.shrineId);
+      return;
+    case 'field_station':
+      if(!hasItem('research_notes')){
+        openPagedDialogue('Posto de campo',['A prancheta de Maya está perto da bancada. Recolha as fichas para comparar as duas leituras.'],[{label:'Entendi',callback:hidePanel}]);
+      }else{
+        openTrial('field_reading');
+      }
       return;
     case 'station_shell':
       openShellVisualizer();
@@ -2793,8 +4453,10 @@ function interactWorldObject(object){
       }
       return;
     case 'station_analyzer':
-      if(!hasItem('electron_scanner')){
-        openPagedDialogue('Analisador bloqueado',['Recupere as três amostras centrais para desbloquear o Scanner de Elétrons e esta estação.'],[{label:'Fechar',callback:hidePanel}]);
+      if(!['H','C','O'].every(symbol => state.samples.includes(symbol))){
+        openPagedDialogue('Bancada de Lina',['As gavetas têm espaço para H, C e O. O mapa mostra a próxima cápsula que falta.'],[{label:'Voltar ao pátio',callback:hidePanel}]);
+      }else if(!missionCompleted('main_03') || state.puzzles.sample_triage){
+        openTrial('sample_triage',openSampleAnalyzer);
       }else{
         openSampleAnalyzer();
       }
@@ -2821,7 +4483,24 @@ function interactWorldObject(object){
       interactTelescope();
       return;
     case 'campus_core':
-      openCampusCorePuzzle();
+      if(missionCompleted('main_14')){
+        openTrial('campus_core');
+      }else{
+        openPagedDialogue('Câmara do núcleo',['A Dra. Nobre está na câmara com os controles. Fale com ela para começar o teste.'],[{label:'Voltar à câmara',callback:hidePanel}]);
+      }
+      return;
+    case 'tram':
+      if(!missionCompleted('main_15')){
+        openPagedDialogue('Bonde do observatório',['O circuito da via aguarda a energia do núcleo.'],[{label:'Voltar',callback:hidePanel}]);
+      }else{
+        openPagedDialogue('Bonde do observatório',['O primeiro bonde da manhã está de partida para o Laboratório Central.'],[
+          {label:'Embarcar',className:'good',callback(){
+            travelTo(LAB_ARRIVAL.map,[Math.floor(LAB_ARRIVAL.x/TILE),Math.floor(LAB_ARRIVAL.y/TILE)],LAB_ARRIVAL.dir,'tram');
+            toast('Laboratório Central · última parada', 'good');
+          }},
+          {label:'Ficar na praça',callback:hidePanel}
+        ]);
+      }
       return;
     case 'discovery_map':
       openNotebook('elements');
@@ -2892,14 +4571,18 @@ function discoverySummaryHtml(){
   return `
     <div class="grid wide">
       <div class="discovery-card"><b>Amostras H–Ar</b><br>${state.samples.length}/18</div>
-      <div class="discovery-card"><b>Registros de pesquisa</b><br>${state.readLogs.length}/6</div>
+      <div class="discovery-card"><b>Registros de pesquisa</b><br>${state.readLogs.length}/${worldObjects.filter(object => object.type === 'research_log').length}</div>
       <div class="discovery-card"><b>Fragmentos periódicos</b><br>${state.periodicFragments.length}/6</div>
       <div class="discovery-card"><b>Emblemas secretos</b><br>${state.emblems.length}/4</div>
+      <div class="discovery-card"><b>Segredos dos interiores</b><br>${state.interiorSecrets.length}/${life.rooms.length}</div>
       <div class="discovery-card"><b>Peças de núcleo estável</b><br>${state.stableCorePieces.length}/3</div>
     </div>
     <div class="sep"></div>
     <h3>Regiões</h3>
     <div class="grid wide">${regionItems}</div>
+    ${state.interiorClues.length || state.interiorSecrets.length ? interiorNotebookHtml() : ''}
+    <h3>Interiores visitados · ${state.visitedRooms.length}/${rooms.length}</h3>
+    <div class="grid wide">${state.visitedRooms.map(id => `<div class="discovery-card">${escapeHtml(roomById[id].name)}</div>`).join('')}</div>
   `;
 }
 
@@ -2929,7 +4612,14 @@ function openMissionLog(tab='active'){
       : '<p class="muted">Nenhuma missão nesta seção.</p>';
 
   showPanel(`
-    <h2 id="panelTitle">Registro de Missões <span class="small">J</span></h2>
+    <h2 id="panelTitle">Diário de missões <span class="small">J</span></h2>
+    ${tab === 'main' ? `<div class="chapter-list">${chapters.map((chapter,index) => {
+      const span = MAIN_MISSIONS.slice(chapter.from-1,chapter.to);
+      const count = span.filter(mission => missionCompleted(mission.id)).length;
+      return `<div class="chapter-step ${count === span.length ? 'finished' : ''}">
+        <b>${index+1}. ${escapeHtml(chapter.title)}</b><span>${count}/${span.length} missões</span>
+      </div>`;
+    }).join('')}</div>` : ''}
     <div class="tabs">${tabs}</div>
     ${body}
   `,{
@@ -3082,9 +4772,23 @@ function ionsNotebookHtml(){
   `;
 }
 
+function interiorNotebookHtml(){
+  const entries = life.rooms.filter(({id}) => state.interiorClues.includes(id) || state.interiorSecrets.includes(id));
+  return `<h3>Achados nos interiores</h3><div class="col">${entries.map(({id,map,clue,secret}) => {
+    const found = state.interiorSecrets.includes(id);
+    const entry = found ? secret : clue;
+    return `<article class="discovery-card">
+      <b>${escapeHtml(entry.title)}</b>
+      <p class="small">${escapeHtml(roomById[map].name)} · ${found ? 'Segredo descoberto' : 'Pista anotada'}</p>
+      <p>${escapeHtml(entry.text)}</p>
+    </article>`;
+  }).join('')}</div>`;
+}
+
 function logsNotebookHtml(){
   const logObjects = worldObjects.filter(object => object.type === 'research_log');
   return `
+    ${state.interiorClues.length || state.interiorSecrets.length ? interiorNotebookHtml() : ''}
     <div class="col">
       ${logObjects.map(object => {
         const read = state.readLogs.includes(object.id);
@@ -3115,28 +4819,60 @@ function comparisonsNotebookHtml(){
   `).join('')}</div>`;
 }
 
+function historyNotebookHtml(){
+  const milestones = historyMilestones(state);
+  const dateFormat = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'});
+  const rows = [];
+  const renderEvent = ([type,title],when='') => `
+    <li><span class="history-type">${type}</span><strong>${escapeHtml(title)}</strong>${when}</li>`;
+  for(const entry of [...state.history].reverse()){
+    const milestone = milestones.get(entry.id);
+    if(!milestone) continue;
+    const date = new Date(entry.at);
+    const when = `<time datetime="${date.toISOString()}">${dateFormat.format(date)}</time>`;
+    rows.push(renderEvent(milestone,when));
+    milestones.delete(entry.id);
+  }
+
+  const [background,story] = CHARACTER_OPTIONS.background.choices[state.character.background];
+  return `
+    <article class="character-bio">
+      <h3><bdi>${escapeHtml(state.character.name)}</bdi></h3>
+      <strong>${background}</strong>
+      <p>${escapeHtml(story)}</p>
+      ${state.character.bio ? `<p dir="auto">${escapeHtml(state.character.bio)}</p>` : ''}
+    </article>
+    ${rows.length ? `<h3>Linha do tempo</h3><ol class="history-events">${rows.join('')}</ol>` : ''}
+    ${milestones.size ? `
+      <h3>Progresso anterior</h3>
+      <ul class="history-events">${[...milestones.values()].map(milestone => renderEvent(milestone)).join('')}</ul>` : ''}
+  `;
+}
+
 function openNotebook(tab='elements'){
   const tabs = [
     ['elements','Elementos'],
     ['ions','Íons'],
     ['logs','Registros'],
-    ['comparisons','Comparações']
+    ['comparisons','Comparações'],
+    ['history','Histórico']
   ];
   if(!tabs.some(([id]) => id === tab)) tab = 'elements';
   const content = {
     elements:elementNotebookHtml,
     ions:ionsNotebookHtml,
     logs:logsNotebookHtml,
-    comparisons:comparisonsNotebookHtml
+    comparisons:comparisonsNotebookHtml,
+    history:historyNotebookHtml
   }[tab]();
   showPanel(`
     <h2 id="panelTitle">Caderno de Pesquisa</h2>
     <div class="tabs">
-      ${tabs.map(([id,label]) => `<button class="tab ${id === tab ? 'active' : ''}" type="button" data-notebook-tab="${id}">${label}</button>`).join('')}
+      ${tabs.map(([id,label]) => `<button class="tab ${id === tab ? 'active' : ''}" type="button" aria-pressed="${id === tab}" data-notebook-tab="${id}">${label}</button>`).join('')}
     </div>
     ${content}
   `,{
-    kind:'notebook',
+    kind:'notebook',focus:'[data-notebook-tab="'+tab+'"]',
     onMount(){
       uicontent.querySelectorAll('[data-notebook-tab]').forEach(button => {
         button.addEventListener('click',() => openNotebook(button.dataset.notebookTab));
@@ -3151,10 +4887,10 @@ function targetWorldPosition(targetId){
   const object = worldObjectById[targetId];
   if(object){
     const rect = objectRect(object);
-    return {x:rect.x + rect.w/2,y:rect.y + rect.h/2};
+    return {x:rect.x + rect.w/2,y:rect.y + rect.h/2,map:object.map};
   }
   const npc = npcEntityById[targetId];
-  if(npc) return {x:npc.cx,y:npc.cy};
+  if(npc) return {x:npc.cx,y:npc.cy,map:npc.map};
   return null;
 }
 
@@ -3162,81 +4898,194 @@ function regionForWorldPosition(x, y){
   return REGIONS.find(region => pointInRegion(x,y,region));
 }
 
-function drawMapCanvas(canvas){
-  const mapContext = canvas.getContext('2d');
-  mapContext.imageSmoothingEnabled = false;
-  const scale = 4;
-  const offsetX = 38;
-  const offsetY = 20;
-  mapContext.fillStyle = '#080b13';
-  mapContext.fillRect(0,0,canvas.width,canvas.height);
-
-  for(const region of REGIONS){
-    const discovered = state.discoveredRegions.includes(region.id);
-    mapContext.fillStyle = discovered ? region.color : '#111522';
-    mapContext.fillRect(offsetX + region.x*scale,offsetY + region.y*scale,region.w*scale,region.h*scale);
-    mapContext.strokeStyle = discovered ? '#57617e' : '#262b40';
-    mapContext.strokeRect(offsetX + region.x*scale+.5,offsetY + region.y*scale+.5,region.w*scale-1,region.h*scale-1);
-    mapContext.fillStyle = discovered ? '#d6dced' : '#4b5268';
-    mapContext.font = '9px monospace';
-    mapContext.fillText(discovered ? region.name : '???',offsetX + region.x*scale + 4,offsetY + region.y*scale + 12);
+function missionTargetId(mission = trackedMission()){
+  if(!mission) return '';
+  const {req,target} = mission.stages[missionState(mission.id).stage];
+  if(req.type === 'samples') return `sample_${req.ids.find(symbol => !state.samples.includes(symbol))}`;
+  if(req.type === 'all_shrines') return `shrine_${SHRINE_IDS.find(id => !state.shrines[id])}`;
+  if(req.type === 'set'){
+    const id = req.ids.find(id => !state[req.set].includes(id));
+    if(id && req.set === 'interiorSecrets') return (state.interiorClues.includes(id) ? 'secret_' : 'clue_')+id;
+    return id || target;
   }
+  if(req.type === 'turnin') return req.npc;
+  if(target === 'aux_telescope' && !hasItem('spectroscopy_lens')) return 'lens_cabinet';
+  if(mission.id === 'main_16' && (player.map === 'dome' || (player.map === 'exterior' && regionForWorldPosition(player.cx,player.cy)?.id === 'observatory'))) return 'return_tram';
+  return target || '';
+}
 
-  for(const object of worldObjects){
-    if(object.type !== 'shrine') continue;
-    const region = regionForWorldPosition(object.x,object.y);
-    if(region && !state.discoveredRegions.includes(region.id)) continue;
-    mapContext.fillStyle = state.shrines[object.data.shrineId] ? '#76e39f' : '#6cf';
-    mapContext.fillRect(offsetX + object.tx*scale - 2,offsetY + object.ty*scale - 2,5,5);
+function localTargetId(targetId,map){
+  const target = targetWorldPosition(targetId);
+  if(!target) return '';
+  if(target.map === map.id) return targetId;
+  if(map === exteriorMap) return `entry_${target.map}`;
+  return `exit_${map.id}`;
+}
+
+function routeToObjective(targetId,map=campusMaps[player.map],origin=player){
+  const target = targetWorldPosition(localTargetId(targetId,map));
+  if(!target) return [];
+  return walkPath(blockedWalkTiles(map),origin,
+    (tx,ty) => distance((tx+.5)*TILE,(ty+.5)*TILE,target.x,target.y) < 29);
+}
+
+function blockedWalkTiles(map){
+  const blocked = new Uint8Array(map.solidTiles);
+  if(map === exteriorMap && state.flags.bridge_open){
+    for(const key of bridgeTiles){
+      const [tx,ty] = key.split(',').map(Number);
+      blocked[tileIndex(tx,ty)] = 0;
+    }
   }
-
-  for(const terminalId of state.discoveredTerminals){
-    const terminal = worldObjectById[terminalId];
-    if(!terminal) continue;
-    mapContext.fillStyle = '#ffd66b';
-    mapContext.fillRect(offsetX + terminal.tx*scale - 1,offsetY + terminal.ty*scale - 1,3,3);
+  for(const object of map.objects){
+    if(!objectIsSolid(object)) continue;
+    for(const {tx,ty} of sampleTilesForRect(objectRect(object))){
+      if(inWorld(tx,ty)) blocked[tileIndex(tx,ty)] = 1;
+    }
   }
+  return blocked;
+}
 
-  for(const npc of npcEntities){
-    const region = regionForWorldPosition(npc.cx,npc.cy);
-    if(region && !state.discoveredRegions.includes(region.id)) continue;
-    mapContext.fillStyle = '#e7eaf6';
-    mapContext.fillRect(offsetX + npc.cx/TILE*scale - 1,offsetY + npc.cy/TILE*scale - 1,3,3);
+function walkPath(blocked,origin,isGoal){
+  const parent = new Int16Array(blocked.length).fill(-1);
+  const queue = new Int16Array(blocked.length);
+  const start = tileIndex(Math.floor(origin.cx/TILE),Math.floor(origin.cy/TILE));
+  parent[start] = start;
+  queue[0] = start;
+  let size = 1;
+  for(let head=0; head<size; head++){
+    const current = queue[head];
+    const tx = current % WORLD_W;
+    const ty = Math.floor(current / WORLD_W);
+    if(isGoal(tx,ty)){
+      const route = [];
+      for(let point=current; point !== start; point=parent[point]){
+        route.push({tx:point % WORLD_W,ty:Math.floor(point/WORLD_W)});
+      }
+      return route.reverse();
+    }
+    for(const [x,y] of [[tx,ty-1],[tx+1,ty],[tx,ty+1],[tx-1,ty]]){
+      if(!inWorld(x,y)) continue;
+      const next = tileIndex(x,y);
+      if(blocked[next] || parent[next] !== -1) continue;
+      parent[next] = current;
+      queue[size++] = next;
+    }
   }
+  return [];
+}
 
-  const tracked = MISSION_BY_ID[state.trackedMission];
-  const trackedProgress = tracked && missionState(tracked.id);
-  if(tracked && trackedProgress?.status === 'active'){
-    const targetId = tracked.stages[trackedProgress.stage].target;
-    const target = targetWorldPosition(targetId);
-    const region = target && regionForWorldPosition(target.x,target.y);
-    if(target && (!region || state.discoveredRegions.includes(region.id))){
-      mapContext.strokeStyle = '#ffd66b';
-      mapContext.lineWidth = 2;
-      mapContext.strokeRect(offsetX + target.x/TILE*scale - 4,offsetY + target.y/TILE*scale - 4,8,8);
+const mapTerrain = {
+  [Tile.PATH]:'#786e54',[Tile.PAVING]:'#8a7768',[Tile.LAB]:'#61464e',[Tile.CARPET]:'#885a64',
+  [Tile.WATER]:'#315b55',[Tile.MARSH]:'#477267',[Tile.BRIDGE]:'#a27e59',[Tile.TREE]:'#204336',
+  [Tile.FOREST]:'#2c5446',[Tile.FENCE]:'#59715e',[Tile.GARDEN]:'#39715a',[Tile.RIDGE]:'#6b5b59',
+  [Tile.CLIFF]:'#4b3d43',[Tile.OBSERVATORY]:'#724f62',[Tile.WALL]:'#a99379',[Tile.ARCHIVE]:'#62534d',[Tile.ROCK]:'#493a40',
+  [Tile.MOSAIC]:'#9a846d',[Tile.PLANK]:'#815e49'
+};
+
+function drawMapCanvas(canvas,labels,map){
+  const graphics = canvas.getContext('2d');
+  const [left,top,width,height] = map.bounds;
+  const scale = Math.min((canvas.width-76)/width,(canvas.height-40)/height);
+  const offsetX = (canvas.width-width*scale)/2;
+  const offsetY = (canvas.height-height*scale)/2;
+  const xAt = tx => offsetX+(tx-left)*scale;
+  const yAt = ty => offsetY+(ty-top)*scale;
+  const paintPoint = (x,y,size,color) => {
+    graphics.fillStyle = color;
+    graphics.fillRect(xAt(x)-size/2,yAt(y)-size/2,size,size);
+  };
+  const renderLabel = (name,x,y,known=true) => {
+    const label = document.createElement('span');
+    label.className = known ? 'map-place' : 'map-place undiscovered';
+    label.textContent = name;
+    label.style.left = `${x / canvas.width * 100}%`;
+    label.style.top = `${y / canvas.height * 100}%`;
+    labels.append(label);
+  };
+  graphics.fillStyle = '#21171c';
+  graphics.fillRect(0,0,canvas.width,canvas.height);
+  graphics.fillStyle = '#343a2b';
+  graphics.fillRect(offsetX,offsetY,width*scale,height*scale);
+  for(let ty=top; ty<top+height; ty++){
+    for(let tx=left; tx<left+width; tx++){
+      const tile = getTile(tx,ty,map);
+      const color = map === exteriorMap && state.flags.bridge_open && bridgeTiles.has(tileKey(tx,ty)) ? mapTerrain[Tile.BRIDGE] : mapTerrain[tile];
+      if(!color) continue;
+      graphics.fillStyle = color;
+      graphics.fillRect(Math.floor(xAt(tx)),Math.floor(yAt(ty)),Math.ceil(scale),Math.ceil(scale));
     }
   }
 
-  mapContext.fillStyle = '#fff';
-  mapContext.fillRect(offsetX + player.cx/TILE*scale - 2,offsetY + player.cy/TILE*scale - 2,5,5);
-  mapContext.fillStyle = '#6cf';
-  mapContext.fillRect(offsetX + player.cx/TILE*scale - 1,offsetY + player.cy/TILE*scale - 1,3,3);
+  if(map === exteriorMap){
+    for(const region of REGIONS){
+      const known = state.discoveredRegions.includes(region.id);
+      if(!known){
+        graphics.fillStyle = 'rgba(35,22,26,.56)';
+        graphics.fillRect(xAt(region.x),yAt(region.y),region.w*scale,region.h*scale);
+      }
+      graphics.strokeStyle = known ? '#d0b5a1' : '#87715f';
+      graphics.strokeRect(xAt(region.x),yAt(region.y),region.w*scale,region.h*scale);
+      renderLabel(known ? region.name : region.name.replace(' dos Gases Nobres',''),xAt(region.x)+4,yAt(region.y)+3,known);
+    }
+  }else{
+    renderLabel(map.name,offsetX+4,offsetY+3);
+  }
 
-  mapContext.fillStyle = '#aeb7cc';
-  mapContext.font = '10px monospace';
-  mapContext.fillText('■ jogador   □ objetivo   ◆ santuário   · terminal   ▪ NPC',38,canvas.height-12);
+  for(const object of map.objects){
+    const x = object.tx+.5;
+    const y = object.ty+.5;
+    if(object.type === 'portal') paintPoint(x,y,8,'#e5b783');
+    else if(object.type === 'shrine') paintPoint(x,y,6,state.shrines[object.data.shrineId] ? '#c1cf9a' : '#e0977a');
+    else if(state.discoveredTerminals.includes(object.id)) paintPoint(x,y,4,'#d2a7bb');
+  }
+  for(const npc of map.npcs) paintPoint(npc.cx/TILE,npc.cy/TILE,4,'#f2e6d4');
+
+  const marker = targetWorldPosition(localTargetId(missionTargetId(),map));
+  const viewOrigin = player.map === map.id ? player : exteriorMap === map && roomById[player.map] ?
+    {cx:(roomById[player.map].landing[0]+.5)*TILE,cy:(roomById[player.map].landing[1]+.5)*TILE} : null;
+  if(marker){
+    graphics.fillStyle = '#ffe2a5';
+    if(viewOrigin){
+      for(const {tx,ty} of routeToObjective(missionTargetId(),map,viewOrigin)){
+        graphics.fillRect(xAt(tx+.5)-1,yAt(ty+.5)-1,2,2);
+      }
+    }
+    graphics.strokeStyle = '#ffe2a5';
+    graphics.lineWidth = 2;
+    graphics.strokeRect(xAt(marker.x/TILE)-5,yAt(marker.y/TILE)-5,10,10);
+  }
+  if(viewOrigin){
+    paintPoint(viewOrigin.cx/TILE,viewOrigin.cy/TILE,7,'#fff0d4');
+    paintPoint(viewOrigin.cx/TILE,viewOrigin.cy/TILE,3,'#e0977a');
+  }
 }
 
-function openMap(){
+function openMap(mapId=player.map){
   state.tutorials.map = true;
+  const map = campusMaps[mapId];
+  const mission = trackedMission();
+  const target = targetWorldPosition(missionTargetId(mission));
+  const destination = target ? (target.map === 'exterior' ? regionForWorldPosition(target.x,target.y)?.name : campusMaps[target.map].name) : '';
   showPanel(`
     <h2 id="panelTitle">Mapa do Campus Periodicum <span class="small">M</span></h2>
-    <p class="small">Regiões não visitadas permanecem ocultas. Colecionáveis secretos não aparecem no mapa.</p>
-    <div class="map-shell"><canvas id="mapCanvas" width="720" height="390" aria-label="Mapa esquemático das regiões descobertas"></canvas></div>
+    ${player.map !== 'exterior' ? `<div class="tabs">
+      <button class="tab ${mapId === player.map ? 'active' : ''}" id="localMapTab" type="button">${escapeHtml(campusMaps[player.map].name)}</button>
+      <button class="tab ${mapId === 'exterior' ? 'active' : ''}" id="exteriorMapTab" type="button">Exterior do campus</button>
+    </div>` : ''}
+    ${mission ? `<p><b>${escapeHtml(mission.title)}</b> · ${escapeHtml(mission.stages[missionState(mission.id).stage].text)}</p>` : ''}
+    ${destination ? `<p class="small">Destino · ${escapeHtml(destination)}</p>` : ''}
+    <div class="map-shell"><div class="map-board">
+      <canvas id="mapCanvas" width="720" height="382" aria-label="${map === exteriorMap ? 'Planta do campus' : `Planta de ${escapeHtml(map.name)}`}"></canvas>
+      <div class="map-labels" id="mapLabels"></div>
+    </div></div>
+    <p class="map-legend small"><span>■ Você</span><span>□ Objetivo</span><span>··· Rota</span><span>■ Porta</span><span>◆ Santuário</span><span>▪ Pessoa</span></p>
   `,{
     kind:'map',
     onMount(){
-      drawMapCanvas(document.getElementById('mapCanvas'));
+      drawMapCanvas(document.getElementById('mapCanvas'),document.getElementById('mapLabels'),map);
+      document.getElementById('localMapTab')?.addEventListener('click',() => openMap(player.map));
+      document.getElementById('exteriorMapTab')?.addEventListener('click',() => openMap('exterior'));
     }
   });
   saveProgress();
@@ -3262,13 +5111,26 @@ function openTheory(){
 
 /* ---------- Laboratório: simuladores preservados e expandidos ---------- */
 
+function prepareDiagramCanvas(canvas,width,height){
+  const ratio = Math.min(window.devicePixelRatio || 1,3);
+  const pixelWidth = Math.round(width*ratio);
+  const pixelHeight = Math.round(height*ratio);
+  if(canvas.width !== pixelWidth || canvas.height !== pixelHeight){
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
+  const graphics = canvas.getContext('2d');
+  graphics.setTransform(pixelWidth/width,0,0,pixelHeight/height,0,0);
+  return graphics;
+}
+
 function drawAtomDiagram(graphics, centerX, centerY, visualRadius, shells, color, label, animate=true){
-  graphics.fillStyle = '#22283a';
+  graphics.fillStyle = '#493337';
   graphics.beginPath();
   graphics.arc(centerX,centerY,8,0,Math.PI*2);
   graphics.fill();
   const radii = [18,32,46];
-  graphics.strokeStyle = '#344269';
+  graphics.strokeStyle = '#87645d';
   graphics.lineWidth = 1;
   for(let index=0; index<shells.length; index++){
     if(shells[index] <= 0) continue;
@@ -3285,7 +5147,7 @@ function drawAtomDiagram(graphics, centerX, centerY, visualRadius, shells, color
       const angle = animationTime * (.5 + shellIndex * .3) + electron / Math.max(1,count) * Math.PI * 2;
       const x = centerX + Math.cos(angle) * radius;
       const y = centerY + Math.sin(angle) * radius;
-      graphics.fillStyle = '#d9eeff';
+      graphics.fillStyle = '#f2e6d4';
       graphics.fillRect(Math.round(x-1),Math.round(y-1),2,2);
     }
   }
@@ -3295,7 +5157,7 @@ function drawAtomDiagram(graphics, centerX, centerY, visualRadius, shells, color
   graphics.beginPath();
   graphics.arc(centerX,centerY,visualRadius,0,Math.PI*2);
   graphics.stroke();
-  graphics.fillStyle = '#d8deef';
+  graphics.fillStyle = '#ead5c3';
   graphics.font = '12px monospace';
   const lines = label.split('\n');
   lines.forEach((line,index) => graphics.fillText(line,centerX-45,centerY+visualRadius+16+index*14));
@@ -3334,7 +5196,7 @@ function openLab(initialZ=11, initialCharge=1){
         </div>
       </div>
       <div class="col" style="flex:1;min-width:min(420px,88vw)">
-        <canvas id="labviz" width="520" height="280" style="width:100%;height:auto;background:#0b0f1c;outline:1px solid #2a2f49" aria-label="Comparação visual entre átomo neutro e íon"></canvas>
+        <canvas id="labviz" width="520" height="294" style="width:100%;height:auto;background:#21171c;outline:1px solid #644b4b" aria-label="Comparação visual entre átomo neutro e íon"></canvas>
       </div>
     </div>
     <div class="sep"></div>
@@ -3343,7 +5205,7 @@ function openLab(initialZ=11, initialCharge=1){
     kind:'lab',
     onMount(){
       const canvas = document.getElementById('labviz');
-      const graphics = canvas.getContext('2d');
+      const graphics = prepareDiagramCanvas(canvas,520,294);
       const zRange = document.getElementById('zRange');
       const chargeRange = document.getElementById('qRange');
 
@@ -3364,27 +5226,27 @@ function openLab(initialZ=11, initialCharge=1){
       const draw = () => {
         if(!document.getElementById('labviz')) return;
         graphics.imageSmoothingEnabled = false;
-        graphics.fillStyle = '#0b0f1c';
-        graphics.fillRect(0,0,canvas.width,canvas.height);
-        graphics.fillStyle = '#10182b';
-        graphics.fillRect(0,0,canvas.width,70);
+        graphics.fillStyle = '#21171c';
+        graphics.fillRect(0,0,520,294);
+        graphics.fillStyle = '#302229';
+        graphics.fillRect(0,0,520,70);
         const neutralRadius = NEUTRAL_PM[z] || 100;
         const ionRadius = ionRadiusApprox(z,charge);
         const maxRadius = Math.max(neutralRadius,ionRadius,40);
         const scale = 96/maxRadius;
-        graphics.fillStyle = '#a8c8d8';
+        graphics.fillStyle = '#c7b4a7';
         graphics.font = '12px monospace';
         graphics.fillText('neutro',112,22);
         graphics.fillText('íon',325,22);
-        graphics.fillStyle = '#2a2f49';
+        graphics.fillStyle = '#644b4b';
         graphics.fillRect(70,35,170,6);
         graphics.fillRect(290,35,170,6);
-        graphics.fillStyle = '#6cf';
+        graphics.fillStyle = '#edb381';
         graphics.fillRect(70,35,neutralRadius/maxRadius*170,6);
-        graphics.fillStyle = charge < 0 ? '#ffd66b' : '#76e39f';
+        graphics.fillStyle = charge < 0 ? '#d2a7bb' : '#c1cf9a';
         graphics.fillRect(290,35,ionRadius/maxRadius*170,6);
-        drawAtomDiagram(graphics,155,158,neutralRadius*scale,electronsToShells(z),'#6cf',`${symbolOf(z)} (0)\n${neutralRadius} pm`,animate);
-        drawAtomDiagram(graphics,370,158,ionRadius*scale,electronsToShells(z-charge),charge < 0 ? '#ffd66b' : '#76e39f',`${symbolOf(z)} (${formatCharge(charge)})\n${ionRadius} pm`,animate);
+        drawAtomDiagram(graphics,155,158,neutralRadius*scale,electronsToShells(z),'#edb381',`${symbolOf(z)} (0)\n${neutralRadius} pm`,animate);
+        drawAtomDiagram(graphics,370,158,ionRadius*scale,electronsToShells(z-charge),charge < 0 ? '#d2a7bb' : '#c1cf9a',`${symbolOf(z)} (${formatCharge(charge)})\n${ionRadius} pm`,animate);
       };
 
       const animationLoop = () => {
@@ -3557,11 +5419,10 @@ function openRadiusComparison(){
 }
 
 function drawShellVisualizer(canvas, z){
-  const graphics = canvas.getContext('2d');
-  graphics.imageSmoothingEnabled = false;
-  graphics.fillStyle = '#0b0f1c';
-  graphics.fillRect(0,0,canvas.width,canvas.height);
-  drawAtomDiagram(graphics,canvas.width/2,canvas.height/2-8,76,electronsToShells(z),'#6cf',`${symbolOf(z)} · ${electronsToShells(z).join('–')}`,false);
+  const graphics = prepareDiagramCanvas(canvas,360,260);
+  graphics.fillStyle = '#21171c';
+  graphics.fillRect(0,0,360,260);
+  drawAtomDiagram(graphics,180,122,76,electronsToShells(z),'#edb381',`${symbolOf(z)} · ${electronsToShells(z).join('–')}`,false);
 }
 
 function openShellVisualizer(){
@@ -3571,7 +5432,7 @@ function openShellVisualizer(){
     <label for="shellElementRange">Elemento: <b id="shellElementLabel">Al</b> · Z=<span id="shellZLabel">13</span></label>
     <input id="shellElementRange" name="shell_visualizer_element" type="range" min="1" max="18" value="13">
     <div class="row">
-      <canvas id="shellCanvas" width="360" height="260" style="width:min(360px,82vw);height:auto;background:#0b0f1c;outline:1px solid #2a2f49"></canvas>
+      <canvas id="shellCanvas" width="360" height="260" style="width:min(360px,82vw);height:auto;background:#21171c;outline:1px solid #644b4b"></canvas>
       <div>
         <div class="pill">Distribuição: <b id="shellDistributionLabel">2–8–3</b></div>
         <p class="small">Preenchimento simplificado até Ar: primeira camada comporta 2; segunda, 8; terceira, 8.</p>
@@ -3702,15 +5563,15 @@ function openRepairPuzzle(){
   let feedback = 'Conecte os componentes na sequência segura.';
   const target = freshPuzzleState('lab_repair');
   const labels = {
-    fuse:'1. Instalar fusível',
-    wire:'2. Conectar fio',
-    switch:'3. Liberar chave'
+    wire:'Conectar fio',
+    switch:'Liberar chave',
+    fuse:'Instalar fusível'
   };
 
   const render = () => {
     showPanel(`
       <h2 id="panelTitle">Reparo do relé do laboratório</h2>
-      <p>Organize a alimentação sem sobrecarregar o circuito.</p>
+      <p>Bento isolou a energia. Proteja o circuito, conecte o fio e religue a chave por último.</p>
       <div class="puzzle-board">
         <div class="row">
           ${Object.entries(labels).map(([id,label]) => `<button class="btn" type="button" data-repair-part="${id}">${label}</button>`).join('')}
@@ -3754,6 +5615,131 @@ function openRepairPuzzle(){
         });
       }
     });
+  };
+  render();
+}
+
+const circuitDirections = [[0,-1],[1,0],[0,1],[-1,0]];
+const circuitNames = ['cima','direita','baixo','esquerda'];
+const circuitKey = ([x,y]) => `${x},${y}`;
+
+function prepareCircuit({path,seed}){
+  const sideOf = ([x,y],[nextX,nextY]) => circuitDirections.findIndex(([dx,dy]) => x+dx === nextX && y+dy === nextY);
+  return new Map(path.map((point,index) => [circuitKey(point),{
+    point,
+    sockets:[index ? sideOf(point,path[index-1]) : 3, index < path.length-1 ? sideOf(point,path[index+1]) : 2],
+    turns:(index*5+seed)%3+1
+  }]));
+}
+
+function circuitSockets(tile){
+  return tile?.sockets.map(direction => (direction + tile.turns) % 4) || [];
+}
+
+function circuitPower(board,first){
+  const active = new Set();
+  if(!circuitSockets(board.get(first)).includes(3)) return active;
+  const pending = [first];
+  active.add(first);
+  while(pending.length){
+    const tile = board.get(pending.pop());
+    const [x,y] = tile.point;
+    for(const port of circuitSockets(tile)){
+      const [dx,dy] = circuitDirections[port];
+      const adjacent = circuitKey([x+dx,y+dy]);
+      if(active.has(adjacent) || !circuitSockets(board.get(adjacent)).includes((port+2)%4)) continue;
+      active.add(adjacent);
+      pending.push(adjacent);
+    }
+  }
+  return active;
+}
+
+function openCircuit(){
+  const review = Boolean(state.puzzles.lab_circuit);
+  let round = review ? 0 : state.campaign.steps.lab_circuit || 0;
+  let board = prepareCircuit(circuits[round]);
+  let showHint = false;
+  let feedback = '';
+
+  const render = (focus='#circuitCheck') => {
+    const circuit = circuits[round];
+    const powered = circuitPower(board,circuitKey(circuit.path[0]));
+    const receiver = circuitKey(circuit.path.at(-1));
+    const hint = showHint ? [...board.keys()].find(key => !powered.has(key)) || receiver : '';
+    showPanel(`
+      <article class="experiment experiment-gold">
+        <header class="experiment-header"><h2 id="panelTitle">${circuit.title}</h2><span class="experiment-count">${round+1}/${circuits.length}</span></header>
+        <p>${circuit.text}</p>
+        <div class="puzzle-board circuit-panel">
+          <div class="circuit-grid" style="--grid-size:${circuit.size}">
+            ${Array.from({length:circuit.size**2},(_,index) => {
+              const x = index % circuit.size;
+              const y = Math.floor(index / circuit.size);
+              const key = circuitKey([x,y]);
+              const tile = board.get(key);
+              if(!tile) return '<span class="circuit-empty"></span>';
+              const ports = circuitSockets(tile);
+              const role = index === circuit.path[0][1]*circuit.size
+                ? 'Entrada a partir da esquerda. '
+                : key === receiver ? 'Sensor com saída para baixo. ' : '';
+              return `<button class="btn circuit-tile ${powered.has(key) ? 'powered' : ''} ${hint === key ? 'circuit-hint' : ''}" type="button"
+                data-circuit="${key}" aria-label="${role}Coluna ${x+1}, linha ${y+1}. Conexões ${ports.map(port => circuitNames[port]).join(' e ')}. ${powered.has(key) ? 'Energizada.' : ''} Girar peça">
+                ${ports.map(port => `<span class="circuit-wire wire-${port}"></span>`).join('')}
+                <span class="circuit-contact"></span>${role ? `<span class="circuit-label">${key === receiver ? 'Sensor' : 'Entrada'}</span>` : ''}
+              </button>`;
+            }).join('')}
+          </div>
+          <p class="small">Conectores com sinal · ${powered.size}/${board.size}</p>
+          ${showHint ? '<p class="experiment-hint">Confira a peça destacada. As pontas dos dois conectores vizinhos precisam se encostar.</p>' : ''}
+          <div class="experiment-feedback" aria-live="polite">${escapeHtml(feedback)}</div>
+        </div>
+        <div class="foot experiment-actions">
+          <button class="btn" id="circuitHint" type="button" aria-expanded="${showHint}">${showHint ? 'Ocultar pista' : 'Ver pista'}</button>
+          <button class="btn primary" id="circuitCheck" type="button">Testar sinal</button>
+        </div>
+      </article>
+    `,{kind:'experiment',focus,onMount(){
+      uicontent.querySelectorAll('[data-circuit]').forEach(button => button.addEventListener('click',() => {
+        const tile = board.get(button.dataset.circuit);
+        tile.turns = (tile.turns+1)%4;
+        feedback = '';
+        audio.tick();
+        render(`[data-circuit="${button.dataset.circuit}"]`);
+      }));
+      document.getElementById('circuitHint').addEventListener('click',() => {
+        showHint = !showHint;
+        render('#circuitHint');
+      });
+      document.getElementById('circuitCheck').addEventListener('click',() => {
+        if(powered.size !== board.size || !circuitSockets(board.get(receiver)).includes(2)){
+          feedback = 'O pulso ainda não passa por todos os conectores até a saída do sensor.';
+          showHint = true;
+          audio.no();
+          render();
+          return;
+        }
+        audio.ok();
+        if(round === circuits.length-1){
+          delete state.campaign.steps.lab_circuit;
+          completePuzzle('lab_circuit','Sensores sincronizados','O relé agora envia pulsos para as duas bancadas. Leve o sensor ao primeiro santuário para montar as trilhas de raio.',30);
+          return;
+        }
+        if(!review){
+          state.campaign.steps.lab_circuit = round+1;
+          saveProgress(true);
+        }
+        openPagedDialogue('O sinal chegou',['O primeiro sensor respondeu. Bento confirma pelo rádio que a rede do pátio já pode ser calibrada.'],[
+          {label:'Testar a rede do pátio',className:'good',callback(){
+            round += 1;
+            board = prepareCircuit(circuits[round]);
+            showHint = false;
+            feedback = '';
+            render();
+          }}
+        ]);
+      });
+    }});
   };
   render();
 }
@@ -4026,181 +6012,81 @@ function openRidgeStationPuzzle(object){
     );
     return;
   }
-  const targets = {
-    1:['left'],
-    2:['down'],
-    3:['left','down','left']
-  };
-  const target = targets[stationIndex];
-  let path = [];
-  let feedback = stationIndex === 1
-    ? 'Indique a direção de aumento do raio dentro de um período.'
-    : stationIndex === 2
-      ? 'Indique a direção de aumento do raio dentro de um grupo.'
-      : 'Trace a rota final de maior raio: esquerda, baixo, esquerda.';
+  const {title,grid,from,to,moves,hint} = ridgeRoutes[stationIndex-1];
+  const origin = grid.flat().indexOf(from);
+  const width = grid[0].length;
+  const arrows = [
+    {id:'left',label:'Esquerda',symbol:'←',dx:-1,dy:0},
+    {id:'up',label:'Cima',symbol:'↑',dx:0,dy:-1},
+    {id:'down',label:'Baixo',symbol:'↓',dx:0,dy:1},
+    {id:'right',label:'Direita',symbol:'→',dx:1,dy:0}
+  ];
+  let route = [origin];
+  let feedback = '';
 
-  const arrows = {left:'←',right:'→',up:'↑',down:'↓'};
-  const render = () => {
+  const render = (focus='#ridgeValidate') => {
+    const current = route.at(-1);
     showPanel(`
-      <h2 id="panelTitle">Estação periódica ${stationIndex}/3</h2>
-      <p>A estação lê uma rota física de setas, não uma resposta textual.</p>
+      <h2 id="panelTitle">${escapeHtml(title)}</h2>
+      <p>Leve o sinal de <b>${from}</b> a <b>${to}</b> em ${moves} movimentos. Cada passo deve levar a um átomo neutro de raio maior.</p>
       <div class="puzzle-board">
-        <div class="row">
-          ${Object.entries(arrows).map(([id,arrow]) => `<button class="btn charge-node" type="button" data-ridge-arrow="${id}">${arrow}</button>`).join('')}
+        <div class="ridge-grid" style="--ridge-columns:${width}" role="group" aria-label="Trecho da tabela periódica">
+          ${grid.flat().map((symbol,index) => `<span class="ridge-cell${current === index ? ' ridge-current' : ''}${symbol === to ? ' ridge-goal' : ''}">${symbol}${current === index ? '<small>Sinal</small>' : symbol === to ? '<small>Destino</small>' : ''}</span>`).join('')}
         </div>
-        <div class="sep"></div>
-        <p>Rota: <b>${path.map(id => arrows[id]).join(' ') || 'vazia'}</b></p>
-        <p class="small">${escapeHtml(feedback)}</p>
+        <div class="row ridge-controls">
+          ${arrows.map(arrow => `<button class="btn" aria-label="${arrow.label}" type="button" data-ridge-arrow="${arrow.id}">${arrow.symbol}</button>`).join('')}
+        </div>
+        <p aria-live="polite">Rota · <b>${route.map(index => grid.flat()[index]).join(' → ')}</b> <span class="muted">(${route.length-1}/${moves})</span></p>
+        <p class="small">${escapeHtml(hint)}</p>
+        <p class="warn-text" aria-live="polite">${escapeHtml(feedback)}</p>
       </div>
       <div class="foot">
-        <button class="btn" id="ridgeReset" type="button">Resetar rota</button>
-        <button class="btn primary" id="ridgeValidate" type="button">Ativar estação</button>
+        <button class="btn" id="ridgeUndo" type="button" ${route.length < 2 ? 'disabled' : ''}>Desfazer passo</button>
+        <button class="btn primary" id="ridgeValidate" type="button">Transmitir rota</button>
       </div>
     `,{
-      kind:'puzzle',
+      kind:'puzzle',focus,
       onMount(){
         uicontent.querySelectorAll('[data-ridge-arrow]').forEach(button => {
           button.addEventListener('click',() => {
-            if(path.length < target.length) path.push(button.dataset.ridgeArrow);
-            audio.tick();
-            render();
+            const {dx,dy} = arrows.find(arrow => arrow.id === button.dataset.ridgeArrow);
+            const column = current % width + dx;
+            const row = Math.floor(current / width) + dy;
+            if(!grid[row]?.[column]) feedback = 'Essa seta sai do trecho da tabela.';
+            else if(route.length > moves) feedback = 'A rota já tem todos os passos. Desfaça um para tentar outra direção.';
+            else if(dx > 0 || dy < 0) feedback = 'Nessa direção, o raio tende a diminuir. Procure um vizinho de raio maior.';
+            else {
+              route.push(row*width+column);
+              feedback = '';
+              audio.tick();
+            }
+            render(`[data-ridge-arrow="${button.dataset.ridgeArrow}"]`);
           });
         });
-        document.getElementById('ridgeReset').addEventListener('click',() => {
-          path = [];
-          feedback = 'Rota apagada.';
+        document.getElementById('ridgeUndo').addEventListener('click',() => {
+          if(route.length > 1) route.pop();
+          feedback = '';
           render();
         });
         document.getElementById('ridgeValidate').addEventListener('click',() => {
-          const matches = path.length === target.length && path.every((value,index) => value === target[index]);
-          if(matches){
-            if(!state.stations.includes(object.id)) state.stations.push(object.id);
-            awardOnce(`station:${object.id}`,15,`Estação periódica ${stationIndex}`);
-            refreshMissionProgress();
-            saveProgress(true);
-            audio.ok();
-            showPanel(`
-              <h2 id="panelTitle">Estação ${stationIndex} ativada</h2>
-              <p class="good-text">✔ Rota reconhecida.</p>
-              <p>${stationIndex < 3 ? 'A próxima estação foi marcada na Crista Periódica.' : 'As rotas confirmam que o raio aumenta, em geral, para baixo e para a esquerda.'}</p>
-              <div class="foot"><button class="btn good" id="ridgeDone" type="button">Continuar</button></div>
-            `,{
-              kind:'puzzle-result',
-              onMount(){
-                document.getElementById('ridgeDone').addEventListener('click',hidePanel);
-              }
-            });
-          }else{
-            feedback = 'A rota não acompanha a tendência pedida. Use Resetar para recomeçar localmente.';
+          if(route.length !== moves + 1 || grid.flat()[current] !== to){
+            feedback = `O sinal ainda precisa chegar a ${to} em ${moves} movimentos.`;
             audio.no();
             render();
+            return;
           }
+          if(!state.stations.includes(object.id)) state.stations.push(object.id);
+          awardOnce(`station:${object.id}`,15,`Estação periódica ${stationIndex}`);
+          refreshMissionProgress();
+          saveProgress(true);
+          audio.ok();
+          openPagedDialogue('Rota transmitida',[`${route.map(index => grid.flat()[index]).join(' → ')}. ${hint}`],[{label:'Continuar a subida',className:'good',callback:hidePanel}]);
         });
       }
     });
   };
   render();
 }
-
-function openCampusCorePuzzle(){
-  let core = freshPuzzleState('campus_core');
-  const gasOptions = ['He','Ne','Ar'];
-  let feedback = 'Zere a carga, complete 2–8–8 e selecione o gás nobre correspondente.';
-
-  const render = () => {
-    const chargeTotal = core.charges.reduce((sum,value) => sum + value,0);
-    const shellTotal = core.shells.reduce((sum,value) => sum + value,0);
-    showPanel(`
-      <h2 id="panelTitle">Núcleo do Campus Periodicum</h2>
-      <p>Três subsistemas precisam ficar estáveis ao mesmo tempo.</p>
-      <div class="grid wide">
-        <section class="puzzle-board">
-          <h3>1. Carga total = 0</h3>
-          <div class="row">
-            ${core.charges.map((charge,index) => `<button class="btn ${charge > 0 ? 'charge-positive' : charge < 0 ? 'charge-negative' : 'charge-neutral'}" type="button" data-core-charge="${index}">${formatCharge(charge)}</button>`).join('')}
-          </div>
-          <p>Total: <b>${formatCharge(chargeTotal)}</b></p>
-        </section>
-        <section class="puzzle-board">
-          <h3>2. Camadas 2–8–8</h3>
-          ${core.shells.map((count,index) => `
-            <div class="row">
-              <span>Camada ${index+1}: <b>${count}</b></span>
-              <button class="btn" type="button" data-core-shell-minus="${index}" ${count <= 0 ? 'disabled' : ''}>−</button>
-              <button class="btn" type="button" data-core-shell-plus="${index}" ${count >= [2,8,8][index] ? 'disabled' : ''}>+</button>
-            </div>
-          `).join('')}
-          <p>Total: ${shellTotal} e⁻</p>
-        </section>
-        <section class="puzzle-board">
-          <h3>3. Núcleo estável</h3>
-          <div class="row">${gasOptions.map(symbol => `<button class="btn ${core.gas === symbol ? 'selected sample-choice' : ''}" type="button" data-core-gas="${symbol}">${symbol}</button>`).join('')}</div>
-        </section>
-      </div>
-      <p class="small">${escapeHtml(feedback)}</p>
-      <div class="foot">
-        <button class="btn" id="coreReset" type="button">Resetar núcleo</button>
-        <button class="btn primary" id="coreValidate" type="button">Sincronizar Campus</button>
-      </div>
-    `,{
-      kind:'puzzle',
-      onMount(){
-        uicontent.querySelectorAll('[data-core-charge]').forEach(button => {
-          button.addEventListener('click',() => {
-            const index = Number(button.dataset.coreCharge);
-            core.charges[index] = core.charges[index] === -1 ? 0 : core.charges[index] === 0 ? 1 : -1;
-            audio.tick();
-            render();
-          });
-        });
-        uicontent.querySelectorAll('[data-core-shell-minus]').forEach(button => {
-          button.addEventListener('click',() => {
-            core.shells[Number(button.dataset.coreShellMinus)] -= 1;
-            render();
-          });
-        });
-        uicontent.querySelectorAll('[data-core-shell-plus]').forEach(button => {
-          button.addEventListener('click',() => {
-            core.shells[Number(button.dataset.coreShellPlus)] += 1;
-            render();
-          });
-        });
-        uicontent.querySelectorAll('[data-core-gas]').forEach(button => {
-          button.addEventListener('click',() => {
-            core.gas = button.dataset.coreGas;
-            audio.tick();
-            render();
-          });
-        });
-        document.getElementById('coreReset').addEventListener('click',() => {
-          core = freshPuzzleState('campus_core');
-          feedback = 'Subsistemas retornaram ao estado seguro.';
-          render();
-        });
-        document.getElementById('coreValidate').addEventListener('click',() => {
-          const chargeOk = core.charges.reduce((sum,value) => sum+value,0) === 0;
-          const shellOk = core.shells.every((value,index) => value === [2,8,8][index]);
-          const gasOk = core.gas === 'Ar';
-          if(chargeOk && shellOk && gasOk){
-            completePuzzle('campus_core','Campus sincronizado','Carga total neutra, distribuição 2–8–8 e identificação do argônio estabilizaram o núcleo no modelo didático do campus.',40);
-          }else{
-            const missing = [
-              !chargeOk && 'carga total',
-              !shellOk && 'camadas',
-              !gasOk && 'gás nobre'
-            ].filter(Boolean).join(', ');
-            feedback = `Ainda ajuste: ${missing}.`;
-            audio.no();
-            render();
-          }
-        });
-      }
-    });
-  };
-  render();
-}
-
-/* ---------- Seis santuários originais ---------- */
 
 function shrineComplete(shrineId){
   if(state.shrines[shrineId]) return;
@@ -4214,117 +6100,252 @@ function shrineComplete(shrineId){
   }
 }
 
-function openQuizById(shrineId, shrineObject){
-  const pack = QUIZZES[shrineId];
-  if(!pack) return;
-  if(state.shrines[shrineId]){
-    openPagedDialogue(
-      pack.title,
-      ['Este selo já foi conquistado. Você pode refazer o santuário como revisão sem perder progresso.'],
-      [
-        {label:'Revisar perguntas',className:'primary',callback:() => runQuiz()},
-        {label:'Voltar',callback:hidePanel}
-      ]
-    );
+function trialAnswerMatches(step, selection){
+  return selection.length === step.answer.length && (step.mode === 'sort'
+    ? step.answer.every((index,position) => selection[position] === index)
+    : step.answer.every(index => selection.includes(index)));
+}
+
+function openIonBench(){
+  const review = Boolean(state.puzzles.ion_bench);
+  let stepIndex = review ? 0 : state.campaign.steps.ion_bench || 0;
+  let charge = 0;
+  let solved = false;
+  let feedback = '';
+
+  const render = (focus = '#benchGain') => {
+    const {z,charge:goal,label,task,why} = ionBench[stepIndex];
+    const element = ELEMENTS[z-1];
+    const electrons = z-charge;
+    const minimum = Math.max(-2,z-18);
+    const last = stepIndex === ionBench.length - 1;
+    const diagram = (id,currentCharge,title) => {
+      const count = z-currentCharge;
+      const shells = electronsToShells(count).filter(Boolean).join('–');
+      return `<section class="ion-diagram">
+        <strong>${title}</strong>
+        <canvas id="${id}" width="156" height="140" aria-hidden="true"></canvas>
+        <span>${z} p⁺ · ${count} e⁻ · ${shells}</span>
+        <span>Carga ${formatCharge(currentCharge)}</span>
+      </section>`;
+    };
+    showPanel(`
+      <article class="experiment">
+        <header class="experiment-header"><h2 id="panelTitle">Oficina de Ícaro</h2><span class="experiment-count">${stepIndex+1}/${ionBench.length}</span></header>
+        <p>${escapeHtml(task)} <b>${label}</b></p>
+        <div class="ion-comparison">
+          ${diagram('benchNeutral',0,`Referência · ${element.symbol}`)}
+          ${diagram('benchModel',charge,'Sua cápsula')}
+        </div>
+        <p class="small">Círculo colorido = raio ilustrativo. Pontos nas órbitas = elétrons no modelo de camadas.</p>
+        <p class="small">Carga da sua cápsula = ${z} prótons − ${electrons} elétrons = ${formatCharge(charge)}.</p>
+        <div class="experiment-feedback ${solved ? 'correct' : ''}" aria-live="polite">${escapeHtml(feedback)}</div>
+        <div class="foot experiment-actions">
+          ${solved ? `<button class="btn good" id="benchNext" type="button">${last ? 'Voltar ao jardim' : 'Próxima cápsula'}</button>` : `
+            <button class="btn" id="benchGain" type="button" ${charge <= minimum ? 'disabled' : ''}>Receber 1 e⁻</button>
+            <button class="btn" id="benchLose" type="button" ${charge >= 3 ? 'disabled' : ''}>Retirar 1 e⁻</button>
+            <button class="btn primary" id="benchCheck" type="button">Testar cápsula</button>`}
+        </div>
+      </article>
+    `,{kind:'experiment',focus,onMount(){
+      for(const [id,q] of [['benchNeutral',0],['benchModel',charge]]){
+        const graphics = document.getElementById(id).getContext('2d');
+        const visualRadius = clamp(ionRadiusApprox(z,q)/5 + 13,17,56);
+        drawAtomDiagram(graphics,78,65,visualRadius,electronsToShells(z-q),q > 0 ? '#f3ac81' : q < 0 ? '#d9bfd9' : '#c1cf9a','',false);
+      }
+      document.getElementById('benchGain')?.addEventListener('click',() => {
+        charge -= 1;
+        feedback = '';
+        audio.tick();
+        render(charge === minimum ? '#benchCheck' : '#benchGain');
+      });
+      document.getElementById('benchLose')?.addEventListener('click',() => {
+        charge += 1;
+        feedback = '';
+        audio.tick();
+        render(charge === 3 ? '#benchCheck' : '#benchLose');
+      });
+      document.getElementById('benchCheck')?.addEventListener('click',() => {
+        solved = charge === goal;
+        if(!solved){
+          feedback = 'O núcleo mantém o número de prótons. Retirar um elétron sobe a carga em uma unidade. Receber um elétron faz a carga descer.';
+          audio.no();
+          render('#benchCheck');
+          return;
+        }
+        feedback = why;
+        audio.ok();
+        if(!review){
+          if(last){
+            delete state.campaign.steps.ion_bench;
+            state.puzzles.ion_bench = true;
+            awardOnce('puzzle:ion_bench',30,'Oficina de Ícaro');
+            refreshMissionProgress();
+          }else{
+            state.campaign.steps.ion_bench = stepIndex + 1;
+          }
+          saveProgress(true);
+        }
+        render('#benchNext');
+      });
+      document.getElementById('benchNext')?.addEventListener('click',() => {
+        if(last){ hidePanel(); return; }
+        stepIndex += 1;
+        charge = 0;
+        solved = false;
+        feedback = '';
+        render();
+      });
+    }});
+  };
+  render();
+}
+
+function openTrial(id, extraAction){
+  const trial = trials[id];
+  const isShrine = SHRINE_IDS.includes(id);
+  const complete = isShrine ? state.shrines[id] : state.puzzles[id];
+  if(!complete){
+    run(state.campaign.steps[id] || 0);
     return;
   }
-  runQuiz();
+  openPagedDialogue(trial.title,['As suas leituras estão no registro. Você pode refazer o experimento para comparar as amostras novamente.'],[
+    {label:'Refazer experimento',className:'primary',callback:() => run(0)},
+    ...(extraAction ? [{label:'Abrir o catálogo de amostras',callback:extraAction}] : []),
+    {label:'Voltar',callback:hidePanel}
+  ]);
 
-  function runQuiz(){
-    let questionIndex = 0;
-    let score = 0;
+  function run(initialStep){
+    let stepIndex = initialStep;
+    let selection = [];
+    let solved = false;
+    let showHint = false;
+    let feedback = '';
 
-    const renderQuestion = (feedback='') => {
-      const item = pack.items[questionIndex];
+    const render = (focus = '') => {
+      const step = trial.steps[stepIndex];
+      const last = stepIndex === trial.steps.length - 1;
+      const sort = step.mode === 'sort';
+      const rule = sort ? 'Escolha as cápsulas na ordem pedida.' : step.mode === 'select'
+        ? `Marque ${step.answer.length} opções.` : 'Escolha uma opção.';
       showPanel(`
-        <h2 id="panelTitle">${escapeHtml(pack.title)}</h2>
-        <div class="row">
-          <span class="pill">Pergunta ${questionIndex+1}/${pack.items.length}</span>
-          <span class="pill">Acertos ${score}</span>
-        </div>
-        <p><b>${escapeHtml(item.q)}</b></p>
-        <div class="choices">
-          ${item.choices.map((choice,index) => `<button class="choice" type="button" data-quiz-choice="${index}">${escapeHtml(choice)}</button>`).join('')}
-        </div>
-        ${feedback ? `<div class="sep"></div><p>${feedback}</p>` : ''}
+        <article class="experiment experiment-${trial.color}">
+          <header class="experiment-header">
+            <h2 id="panelTitle">${escapeHtml(trial.title)}</h2>
+            <span class="experiment-count">${stepIndex+1}/${trial.steps.length}</span>
+          </header>
+          <p class="experiment-intro">${escapeHtml(trial.intro)}</p>
+          <div class="experiment-progress" aria-hidden="true">${trial.steps.map((_,index) => `<span class="${index < stepIndex || (index === stepIndex && solved) ? 'done' : index === stepIndex ? 'current' : ''}"></span>`).join('')}</div>
+          <section class="experiment-board">
+            <h3>${escapeHtml(step.title)}</h3>
+            <p>${escapeHtml(step.prompt)}</p>
+            <p class="small">${escapeHtml(rule)}</p>
+            <div class="specimen-grid">
+              ${step.cards.map((card,index) => {
+                const position = selection.indexOf(index);
+                return `<button class="btn specimen" type="button" data-specimen="${index}" aria-pressed="${position !== -1}" ${solved ? 'disabled' : ''}>
+                  ${sort && position !== -1 ? `<span class="specimen-position" aria-label="Posição ${position+1}">${position+1}</span>` : ''}
+                  <strong>${escapeHtml(card.label)}</strong><span>${escapeHtml(card.note)}</span>
+                </button>`;
+              }).join('')}
+            </div>
+            ${sort ? `<p class="experiment-order" aria-live="polite">Ordem montada · ${selection.map(index => escapeHtml(step.cards[index].label)).join(' → ') || 'Aguardando cápsulas'}</p>` : ''}
+            ${showHint && !solved ? `<p class="experiment-hint">${escapeHtml(step.hint)}</p>` : ''}
+            <div class="experiment-feedback ${solved ? 'correct' : ''}" aria-live="polite">${escapeHtml(feedback)}</div>
+          </section>
+          <div class="foot experiment-actions">
+            ${solved ? `<button class="btn good" id="trialNext" type="button">${last ? 'Voltar à exploração' : 'Próxima etapa'}</button>` : `
+              <button class="btn" id="trialHint" type="button" aria-expanded="${showHint}">${showHint ? 'Ocultar pista' : 'Ver pista'}</button>
+              ${step.mode !== 'choose' ? `<button class="btn" id="trialClear" type="button" ${selection.length ? '' : 'disabled'}>Limpar</button>` : ''}
+              <button class="btn primary" id="trialCheck" type="button" ${selection.length === step.answer.length ? '' : 'disabled'}>Testar montagem</button>`}
+          </div>
+        </article>
       `,{
-        kind:'quiz',
+        kind:'experiment',
+        focus:focus || (solved ? '#trialNext' : '[data-specimen]'),
         onMount(){
-          uicontent.querySelectorAll('[data-quiz-choice]').forEach(button => {
-            button.addEventListener('click',() => answer(Number(button.dataset.quizChoice)),{once:true});
+          uicontent.querySelectorAll('[data-specimen]').forEach(button => button.addEventListener('click',() => {
+            const index = Number(button.dataset.specimen);
+            if(step.mode === 'choose') selection = [index];
+            else if(selection.includes(index)) selection = selection.filter(value => value !== index);
+            else if(selection.length < step.answer.length) selection.push(index);
+            else {
+              feedback = 'Retire uma cápsula marcada antes de escolher outra.';
+              render(`[data-specimen="${index}"]`);
+              return;
+            }
+            feedback = '';
+            audio.tick();
+            render(`[data-specimen="${index}"]`);
+          }));
+          document.getElementById('trialHint')?.addEventListener('click',() => {
+            showHint = !showHint;
+            render('#trialHint');
+          });
+          document.getElementById('trialClear')?.addEventListener('click',() => {
+            selection = [];
+            feedback = '';
+            render();
+          });
+          document.getElementById('trialCheck')?.addEventListener('click',() => {
+            solved = trialAnswerMatches(step,selection);
+            if(!solved){
+              audio.no();
+              showHint = true;
+              feedback = sort ? 'A sequência ainda não bate com a leitura. Reordene as cápsulas usando a pista.' : 'A montagem ainda não corresponde à leitura. Use a pista e teste outra combinação.';
+              render('#trialCheck');
+              return;
+            }
+            audio.ok();
+            feedback = step.why;
+            if(!complete){
+              if(last){
+                delete state.campaign.steps[id];
+                if(isShrine) shrineComplete(id);
+                else{
+                  state.puzzles[id] = true;
+                  awardOnce(`puzzle:${id}`,id === 'campus_core' ? 40 : 25,trial.title);
+                  refreshMissionProgress();
+                }
+              }else{
+                state.campaign.steps[id] = stepIndex + 1;
+              }
+              saveProgress(true);
+            }
+            render();
+          });
+          document.getElementById('trialNext')?.addEventListener('click',() => {
+            if(last){ hidePanel(); return; }
+            stepIndex += 1;
+            selection = [];
+            solved = false;
+            showHint = false;
+            feedback = '';
+            render();
           });
         }
       });
     };
-
-    const answer = choiceIndex => {
-      const item = pack.items[questionIndex];
-      const correct = choiceIndex === item.correct;
-      if(correct){
-        score += 1;
-        audio.ok();
-      }else{
-        audio.no();
-      }
-      uicontent.querySelectorAll('[data-quiz-choice]').forEach((button,index) => {
-        button.disabled = true;
-        if(index === item.correct) button.classList.add('ok');
-        else if(index === choiceIndex) button.classList.add('no');
-      });
-      const nextLabel = questionIndex < pack.items.length - 1 ? 'Próxima pergunta' : 'Ver resultado';
-      const feedback = document.createElement('div');
-      feedback.innerHTML = `
-        <div class="sep"></div>
-        <p><span class="pill">${correct ? '✔ Correto' : '✖ Revise'}</span> ${escapeHtml(item.why)}</p>
-        <div class="foot"><button class="btn primary" id="quizNext" type="button">${nextLabel}</button></div>
-      `;
-      uicontent.appendChild(feedback);
-      document.getElementById('quizNext').addEventListener('click',() => {
-        questionIndex += 1;
-        if(questionIndex < pack.items.length) renderQuestion();
-        else showResult();
-      });
-    };
-
-    const showResult = () => {
-      const perfect = score === pack.items.length;
-      if(perfect) shrineComplete(shrineId);
-      showPanel(`
-        <h2 id="panelTitle">${escapeHtml(pack.title)} — Resultado</h2>
-        <p>${perfect
-          ? `Selo conquistado com ${score}/${pack.items.length} acertos.`
-          : `Você acertou ${score}/${pack.items.length}. Para preservar a validação original, o selo exige todas as respostas corretas.`}</p>
-        <div class="sep"></div>
-        <div class="foot">
-          ${perfect
-            ? '<button class="btn good" id="quizBack" type="button">Voltar ao campus</button>'
-            : '<button class="btn primary" id="quizRetry" type="button">Tentar novamente</button>'}
-        </div>
-      `,{
-        kind:'quiz-result',
-        onMount(){
-          document.getElementById('quizBack')?.addEventListener('click',hidePanel);
-          document.getElementById('quizRetry')?.addEventListener('click',runQuiz);
-        }
-      });
-    };
-
-    renderQuestion();
+    render();
   }
 }
 
 /* ---------- Certificação final ---------- */
 
 function showCertificate(){
+  const minutes = Math.floor(state.campaign.seconds / 60);
+  const seconds = Math.floor(state.campaign.seconds % 60);
   showPanel(`
     <div class="cert">
-      <h2 id="panelTitle">Certificado Expandido</h2>
+      <h2 id="panelTitle">Relatório do Amanhecer</h2>
       <h3>Guardião do Campus Periodicum</h3>
+      <p><strong><bdi>${escapeHtml(state.character.name)}</bdi></strong></p>
       <p>Você restaurou as estações de raio atômico, íons, blindagem, séries isoeletrônicas, grupos e períodos.</p>
       <p class="pill">Pesquisa: ${state.researchPoints} PR · ${escapeHtml(currentRank().name)}</p>
       <div class="sep"></div>
-      <p>Seis selos originais: ${SHRINE_IDS.filter(id => state.shrines[id]).length}/6</p>
+      <p>${SHRINE_IDS.filter(id => state.shrines[id]).length}/6 selos · ${SIDE_MISSIONS.filter(mission => missionCompleted(mission.id)).length}/${SIDE_MISSIONS.length} missões paralelas</p>
       <p>Amostras H–Ar: ${state.samples.length}/18 · Regiões: ${state.discoveredRegions.length}/${REGIONS.length}</p>
+      ${minutes || seconds ? `<p>Tempo registrado nesta campanha · ${minutes} min ${String(seconds).padStart(2,'0')} s</p>` : ''}
       <p class="small">Os modelos e valores do jogo são didáticos e aproximados.</p>
       <div class="foot" style="justify-content:center"><button class="btn good" id="certificateClose" type="button">Continuar explorando</button></div>
     </div>
@@ -4369,7 +6390,8 @@ function updateHUD(){
     objectiveEl.textContent = 'Campus estabilizado · explore descobertas opcionais';
     objectiveEl.title = objectiveEl.textContent;
   }
-  muteBtn.textContent = state.settings.sound ? '🔊 FX' : '🔇 FX';
+  muteBtn.textContent = state.settings.sound ? '🔊' : '🔇';
+  muteBtn.setAttribute('aria-pressed',String(!state.settings.sound));
   document.body.classList.toggle('reduced-motion',state.settings.reducedMotion);
 }
 
@@ -4379,69 +6401,52 @@ function uniqueIds(values){
   return new Set(values).size === values.length;
 }
 
-function validationBlockedTile(tx, ty){
+function validationBlockedTile(map,tx,ty){
   if(!inWorld(tx,ty)) return true;
-  const tile = getTile(tx,ty);
-  if(tile === Tile.WATER && bridgeTiles.has(tileKey(tx,ty))) return false;
-  if(SOLID_TILE_TYPES.has(tile)) return true;
-
+  if(map === exteriorMap && bridgeTiles.has(tileKey(tx,ty))) return false;
+  if(map.solidTiles[tileIndex(tx,ty)]) return true;
   const tileRect = {x:tx*TILE+2,y:ty*TILE+2,w:TILE-4,h:TILE-4};
-  for(const object of worldObjects){
-    if(object.type === 'gate' || !object.solid || !objectIsVisible(object)) continue;
-    if(intersects(tileRect,objectRect(object))) return true;
-  }
-  return false;
+  return map.objects.some(object => object.type !== 'gate' && object.solid && objectIsVisible(object) && intersects(tileRect,objectRect(object)));
 }
 
-function reachableTilesForValidation(){
-  const start = {tx:Math.floor(SPAWN.x/TILE),ty:Math.floor(SPAWN.y/TILE)};
+function reachableTilesForValidation(map){
+  const [tx,ty] = map.entry || [Math.floor(SPAWN.x/TILE),Math.floor(SPAWN.y/TILE)];
+  const start = tileIndex(tx,ty);
   const visited = new Uint8Array(WORLD_W*WORLD_H);
-  const queueX = new Int16Array(WORLD_W*WORLD_H);
-  const queueY = new Int16Array(WORLD_W*WORLD_H);
-  let head = 0;
-  let tail = 0;
-  queueX[tail] = start.tx;
-  queueY[tail] = start.ty;
-  tail += 1;
-  visited[tileIndex(start.tx,start.ty)] = 1;
-
-  while(head < tail){
-    const tx = queueX[head];
-    const ty = queueY[head];
-    head += 1;
-    const neighbors = [[tx+1,ty],[tx-1,ty],[tx,ty+1],[tx,ty-1]];
-    for(const [nx,ny] of neighbors){
-      if(!inWorld(nx,ny)) continue;
+  const queue = [start];
+  visited[start] = 1;
+  for(let head=0; head<queue.length; head++){
+    const pos = queue[head];
+    const x = pos % WORLD_W;
+    const y = Math.floor(pos/WORLD_W);
+    for(const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){
       const index = tileIndex(nx,ny);
-      if(visited[index] || validationBlockedTile(nx,ny)) continue;
+      if(visited[index] || validationBlockedTile(map,nx,ny)) continue;
       visited[index] = 1;
-      queueX[tail] = nx;
-      queueY[tail] = ny;
-      tail += 1;
+      queue.push(index);
     }
   }
   return visited;
 }
 
-function targetReachableInValidation(targetId, visited){
-  const object = worldObjectById[targetId];
-  const npc = npcEntityById[targetId];
-  const rect = object ? objectRect(object) : npc;
-  if(!rect) return false;
-  const centerTx = Math.floor((rect.x+rect.w/2)/TILE);
-  const centerTy = Math.floor((rect.y+rect.h/2)/TILE);
-  for(let dy=-1; dy<=1; dy++){
-    for(let dx=-1; dx<=1; dx++){
+function targetReachableInValidation(targetId,visited){
+  const target = targetWorldPosition(targetId);
+  if(!target) return false;
+  const centerTx = Math.floor(target.x/TILE);
+  const centerTy = Math.floor(target.y/TILE);
+  for(let dy=-2; dy<=2; dy++){
+    for(let dx=-2; dx<=2; dx++){
       const tx = centerTx+dx;
       const ty = centerTy+dy;
-      if(inWorld(tx,ty) && visited[tileIndex(tx,ty)]) return true;
+      if(inWorld(tx,ty) && visited[target.map][tileIndex(tx,ty)] &&
+        distance((tx+.5)*TILE,(ty+.5)*TILE,target.x,target.y) < 29) return true;
     }
   }
   return false;
 }
 
 function validateMapReachability(){
-  const visited = reachableTilesForValidation();
+  const visited = Object.fromEntries(Object.values(campusMaps).map(map => [map.id,reachableTilesForValidation(map)]));
   const unreachable = REQUIRED_OBJECT_IDS.filter(id => !targetReachableInValidation(id,visited));
   return {ok:unreachable.length === 0,unreachable,visited};
 }
@@ -4464,11 +6469,11 @@ function protectedSpawnValid(){
   const spawnTy = Math.floor(SPAWN.y/TILE);
   for(let y=spawnTy-1; y<=spawnTy+1; y++){
     for(let x=spawnTx-1; x<=spawnTx+1; x++){
-      if(tileIsSolid(x,y)) return false;
+      if(tileIsSolid(x,y,exteriorMap)) return false;
     }
   }
   const spawnRect = {x:SPAWN.x-4,y:SPAWN.y-4,w:20,h:20};
-  return !worldObjects.some(object => objectIsSolid(object) && intersects(spawnRect,objectRect(object)));
+  return !exteriorMap.objects.some(object => objectIsSolid(object) && intersects(spawnRect,objectRect(object)));
 }
 
 function runTests(){
@@ -4483,6 +6488,172 @@ function runTests(){
 
   test('mapa_alcancavel',() => validateMapReachability().ok);
   test('zona_spawn_protegida',protectedSpawnValid);
+  test('diagonal_livre_e_deslizamento_na_parede',() => {
+    const walker = new Player(0,0);
+    walker.moveBy(2,2,() => false);
+    if(walker.x !== 2 || walker.y !== 2 || directionForInput(1,-1) !== 'up-right') return false;
+    const wall = rect => rect.x > 3;
+    walker.moveBy(2,2,wall);
+    if(walker.x !== 3 || walker.y !== 4) return false;
+    walker.moveBy(2,2,wall);
+    return walker.x === 3 && walker.y === 6;
+  });
+  test('personagem_personalizado_e_saves_anteriores',() => {
+    const old = sanitizeState({});
+    const saved = sanitizeState({player:{dir:'up-left'},character:{
+      name:'  Ana   Luísa  ',skin:'ebony',haircut:'wavy',coat:'unknown',background:'garden'
+    }});
+    return old.character.name === DEFAULT_CHARACTER.name && saved.player.dir === 'up-left' &&
+      saved.character.name === 'Ana Luísa' && saved.character.skin === 'ebony' &&
+      saved.character.haircut === 'wavy' && saved.character.coat === DEFAULT_CHARACTER.coat &&
+      saved.character.background === 'garden';
+  });
+
+  test('acessorios_anteriores_e_nova_aparencia_no_save',() => {
+    const old = sanitizeState({character:{name:'Eva',accessory:'pack',coat:'plum'}});
+    const saved = sanitizeState({character:{
+      name:'Eva',haircut:'braids',face:'freckles',uniform:'jacket',pants:'pine',
+      trim:'lilac',accessory:'round',bag:'satchel',hat:'beret',background:'stars',bio:'  Gosta de mapas.  '
+    }});
+    return old.character.bag === 'backpack' && old.character.coat === 'plum' &&
+      saved.character.haircut === 'braids' && saved.character.face === 'freckles' &&
+      saved.character.uniform === 'jacket' && saved.character.pants === 'pine' &&
+      saved.character.trim === 'lilac' && saved.character.accessory === 'round' &&
+      saved.character.bag === 'satchel' && saved.character.hat === 'beret' &&
+      saved.character.background === 'stars' && saved.character.bio === 'Gosta de mapas.';
+  });
+  test('cores_independentes_e_compatibilidade_dos_acessorios',() => {
+    const old = sanitizeCharacter({hat:'beret',accessory:'glasses',bag:'kit',trim:'mint'});
+    const saved = sanitizeState({character:{
+      uniform:'coveralls',hat:'bucket',accessory:'goggles',bag:'toolbox',
+      trim:'ivory',hatColor:'pine',accessoryColor:'coral',bagColor:'lilac'
+    }}).character;
+    return old.hatColor === 'mint' && old.accessoryColor === 'ink' && old.bagColor === 'mint' &&
+      saved.uniform === 'coveralls' && saved.trim === 'ivory' && saved.hatColor === 'pine' &&
+      saved.accessoryColor === 'coral' && saved.bagColor === 'lilac';
+  });
+  test('gravacoes_independentes_e_recuperacao_de_arquivo',() => {
+    const entries = new Map();
+    const storage = {
+      get length(){ return entries.size; },
+      key:index => [...entries.keys()][index],
+      getItem:key => entries.get(key) ?? null,
+      setItem:(key,value) => entries.set(key,value)
+    };
+    const store = window.CAMPUS_SAVES.createStore(() => storage);
+    const first = createDefaultState();
+    first.character.name = 'Célia';
+    first.player.map = 'archive';
+    const second = createDefaultState();
+    second.character.name = 'Nuno';
+    second.researchPoints = 25;
+    store.write('primeira',first);
+    store.write('segunda',second);
+    store.updatePreferences({settings:{sound:false}});
+    store.updatePreferences({lastRun:'segunda'});
+    const [firstKey] = entries.keys();
+    entries.set(firstKey,'{gravação quebrada');
+    const remaining = store.list();
+    return remaining.length === 1 && remaining[0].state.character.name === 'Nuno' &&
+      store.read('segunda').researchPoints === 25 && !store.read('primeira') &&
+      store.preferences().lastRun === 'segunda' && store.preferences().settings.sound === false;
+  });
+  test('ranking_e_desbloqueios_por_partida',() => {
+    const fresh = createDefaultState();
+    const explored = createDefaultState();
+    explored.missions.main_01.status = 'completed';
+    explored.missions.side_12.status = 'completed';
+    explored.flags.bridge_open = true;
+    explored.inventory.electron_scanner = 1;
+    const betterScore = createDefaultState();
+    betterScore.researchPoints = 10;
+    const sorted = [{id:'a',state:fresh},{id:'b',state:explored},{id:'c',state:betterScore}]
+      .map(summarizeCampaign).sort(compareCampaignRank);
+    return sorted.map(run => run.id).join() === 'c,b,a' &&
+      campaignUnlocks(sorted[1]).includes('Scanner de Elétrons') &&
+      campaignUnlocks(sorted[1]).includes('Passarela do pântano') &&
+      !campaignUnlocks(sorted[2]).length && sorted[1].side[0].id === 'side_12';
+  });
+  test('historico_preserva_conquistas_com_e_sem_data',() => {
+    const saved = sanitizeState({
+      tutorials:{movement:true},missions:{main_01:{status:'completed'}},samples:['H'],visitedRooms:['lab'],
+      history:[{id:'start',at:2000},{id:'sample:H',at:3000},{id:'sample:H',at:4000},{id:'sample:O',at:5000}]
+    });
+    const milestones = historyMilestones(saved);
+    return saved.history.length === 2 && saved.history[1].at === 3000 && milestones.has('room:lab') &&
+      milestones.has('mission:main_01') && !milestones.has('sample:O');
+  });
+  test('cenas_usam_elenco_focos_e_mapas_reais',() =>
+    uniqueIds(scenes.map(scene => scene.id)) && scenes.every(scene =>
+      (!scene.after || MISSION_BY_ID[scene.after]) && scene.frames.every((frame,index) => {
+        const staged = stageSceneFrame(scene,index);
+        const map = campusMaps[staged.map];
+        const cast = staged.actors;
+        return map && uniqueIds(cast.map(actor => actor.id)) &&
+          (frame.speaker === 'player' || npcEntityById[frame.speaker]) &&
+          (frame.radio || cast.some(actor => actor.id === frame.speaker)) &&
+          (cast.some(actor => actor.id === frame.focus) || worldObjectById[frame.focus]?.map === map.id) &&
+          cast.every(actor => (actor.id === 'player' || npcEntityById[actor.id]) &&
+            !validationBlockedTile(map,...actor.at) && !validationBlockedTile(map,...actor.from)) &&
+          (!frame.moves || frame.moves.every(move => cast.some(actor => actor.id === move.id)));
+      })));
+  test('acoes_cenicas_ligadas_ao_elenco_e_aos_objetos',() =>
+    scenes.every(scene => scene.frames.every((frame,index) => {
+      const {map,actors,actions} = stageSceneFrame(scene,index);
+      const role = id => actors.some(actor => actor.id === id);
+      return actions.length > 0 && uniqueIds(actions.map(action => action.id)) && actions.every(action => {
+        const prop = worldObjectById[action.target]?.map === map;
+        return role(action.id) && ['point','inspect','operate','offer','react'].includes(action.kind) &&
+          (role(action.target) || prop) && (action.kind !== 'operate' || prop) &&
+          (action.kind !== 'offer' || (role(action.target) && action.item)) &&
+          (!action.item || Object.hasOwn(SCENE_ITEMS,action.item));
+      });
+    })));
+  test('movimento_cinematografico_continuo',() => {
+    const [first,v1] = dampCamera(1,0,1.4,.016);
+    const [second,v2] = dampCamera(first,v1,1.4,.016);
+    const [after] = dampCamera(second,v2,1.4,.9);
+    return 1 < first && first < second && second < after && after < 1.4;
+  });
+  test('cenas_de_missao_pendentes_respeitam_o_save',() => {
+    const missions = {main_02:{status:'completed'},main_03:{status:'completed'}};
+    const old = sanitizeState({missions});
+    const saved = sanitizeState({missions,campaign:{
+      seen:['terminal_read'],pending:['sample_check','sample_check','terminal_read','relay_live','blackout']
+    }});
+    return !old.campaign.pending.length && saved.campaign.pending.join() === 'sample_check' &&
+      saved.campaign.seen.includes('terminal_read') && MISSION_SCENES.get('side_14').id === 'rosa_calendar';
+  });
+  test('rotinas_em_areas_acessiveis',() => {
+    const {visited} = validateMapReachability();
+    return npcEntities.every(npc => {
+      const person = life.people[npc.definition.id];
+      return [person,...(person.shifts || [])].every(routine => {
+        if(routine.after && !MISSION_BY_ID[routine.after]) return false;
+        const map = campusMaps[routine.map || npc.definition.map];
+        const blocked = blockedWalkTiles(map);
+        return routine.stops.every(({x,y}) => {
+          const index = tileIndex(x,y);
+          return visited[map.id][index] && !blocked[index];
+        });
+      });
+    });
+  });
+  test('pistas_e_mecanismos_dos_interiores',() => {
+    const {visited} = validateMapReachability();
+    return uniqueIds(life.rooms.map(room => room.id)) && life.rooms.every(({id,map,secret}) =>
+      ['clue_','secret_'].every(prefix => worldObjectById[prefix+id]?.map === map &&
+        targetReachableInValidation(prefix+id,visited)) &&
+      uniqueIds(secret.options) && uniqueIds(secret.answer) &&
+      secret.answer.every(answer => secret.options.includes(answer)));
+  });
+  test('save_anterior_e_achados_nos_interiores',() => {
+    const old = sanitizeState({});
+    const saved = sanitizeState({interiorClues:['calibration','calibration','unknown'],interiorSecrets:['tide','invalid']});
+    return !old.interiorClues.length && !old.interiorSecrets.length &&
+      saved.interiorClues.join() === 'calibration' && saved.interiorSecrets.join() === 'tide' &&
+      life.missions.every(mission => mission.stages[0].req.ids.every(id => Object.hasOwn(interiorById,id)));
+  });
   test('mundo_deterministico',() => hash2(44,22,3) === hash2(44,22,3) && hash2(44,22,3) !== hash2(45,22,3));
   test('missoes_principais_16',() => MAIN_MISSIONS.length >= 16);
   test('missoes_laterais_10',() => SIDE_MISSIONS.length >= 10);
@@ -4496,14 +6667,14 @@ function runTests(){
   test('objetos_mandatorios_presentes',() => REQUIRED_OBJECT_IDS.every(id => worldObjectById[id] || npcEntityById[id]));
   test('objetos_mandatorios_alcancaveis',() => validateMapReachability().ok);
   test('objetos_interativos_alcancaveis',() => {
-    const visited = reachableTilesForValidation();
+    const {visited} = validateMapReachability();
     return worldObjects.filter(object => object.interactive && objectIsVisible(object)).every(object => targetReachableInValidation(object.id,visited));
   });
   test('sem_sobreposicao_importante',() => {
     const interactive = worldObjects.filter(object => object.interactive && objectIsVisible(object));
     for(let first=0; first<interactive.length; first++){
       for(let second=first+1; second<interactive.length; second++){
-        if(intersects(objectRect(interactive[first]),objectRect(interactive[second]))) return false;
+        if(interactive[first].map === interactive[second].map && intersects(objectRect(interactive[first]),objectRect(interactive[second]))) return false;
       }
     }
     return true;
@@ -4559,25 +6730,80 @@ function runTests(){
     return radii.every((radius,index) => index === radii.length-1 || radius > radii[index+1]);
   });
   test('faixas_carga_validas',() => ionRadiusApprox(14,4) > 0 && electronsToShells(14-4).join(',') === '2,8,0');
-  test('seis_santuarios_preservados',() => SHRINE_IDS.length === 6 && SHRINE_IDS.every(id => QUIZZES[id] && worldObjectById[`shrine_${id}`]));
+  test('seis_santuarios_preservados',() => SHRINE_IDS.length === 6 && SHRINE_IDS.every(id => trials[id] && worldObjectById[`shrine_${id}`]));
 
   test('alvo_interacao_mais_proximo',() => {
-    const oldX = player.x;
-    const oldY = player.y;
+    const previous = {x:player.x,y:player.y,map:player.map};
+    player.map = 'lab';
     player.x = worldObjectById.lab_terminal.x;
     player.y = worldObjectById.lab_terminal.y + TILE;
     const target = nearestTarget('interact',40);
-    player.x = oldX;
-    player.y = oldY;
+    Object.assign(player,previous);
     return Boolean(target && target.kind === 'object' && target.object.id === 'lab_terminal');
   });
-  test('colisao_paredes_autorais',() => tileIsSolid(8,8) && !tileIsSolid(20,24) && tileIsSolid(36,41));
+  test('colisao_paredes_autorais',() => tileIsSolid(8,8,campusMaps.lab) && !tileIsSolid(20,24,campusMaps.lab) && tileIsSolid(36,41,exteriorMap));
   test('paineis_disponiveis',() => [
     openInventory,openMissionLog,openMap,openNotebook,openTheory,openLab,
     openRepairPuzzle,openChargePuzzle,openRadiusOrderPuzzle,openShellDistributionPuzzle,
-    openIsoelectronicGatePuzzle,openCampusCorePuzzle
+    openIsoelectronicGatePuzzle,openTrial
   ].every(value => typeof value === 'function'));
-  test('arquitetura_offline',() => [...document.scripts].every(script => !/^https?:/i.test(script.src)));
+  test('arquitetura_offline',() => [...document.scripts].every(script => !/^(?:https?:)?\/\//i.test(script.getAttribute('src') || '')));
+  test('montagens_distinguem_ordem_e_selecao',() => {
+    const ordered = trials.trend.steps[0];
+    const unordered = trials.trend.steps[2];
+    return trialAnswerMatches(ordered,ordered.answer) && !trialAnswerMatches(ordered,[...ordered.answer].reverse()) &&
+      trialAnswerMatches(unordered,[...unordered.answer].reverse()) && !trialAnswerMatches(unordered,[]);
+  });
+  test('progresso_das_bancadas_e_cenas_no_save',() => {
+    const fresh = createDefaultState();
+    fresh.campaign.seen.push('blackout');
+    fresh.campaign.steps = {trend:2,ion_bench:3,campus_core:99};
+    const restored = sanitizeState(JSON.parse(JSON.stringify(fresh)));
+    return restored.campaign.seen.includes('blackout') && restored.campaign.steps.trend === 2 &&
+      restored.campaign.steps.ion_bench === 3 && restored.campaign.steps.campus_core === trials.campus_core.steps.length - 1;
+  });
+  test('trilhas_ambientes_e_mix_por_mapa',() => {
+    const restored = sanitizeState({settings:{sound:false,mix:{music:900,ambient:-5,effects:27.6}}});
+    const oldSave = sanitizeState({settings:{sound:false}});
+    return rooms.every(room => audio.hasSoundscape(room.id)) &&
+      REGIONS.every(region => audio.hasSoundscape(region.id === 'archive' ? 'archiveYard' : region.id)) &&
+      scenes.every(scene => audio.hasSoundscape(`scene/${scene.score}`)) &&
+      restored.settings.mix.music === 100 && restored.settings.mix.ambient === 0 && restored.settings.mix.effects === 28 &&
+      !oldSave.settings.sound && oldSave.settings.mix.music === defaultMix.music;
+  });
+  test('passos_respeitam_o_piso',() => {
+    const [x,y] = rooms.find(room => room.id === 'lab').exit;
+    return surfaceForStep(x*TILE,y*TILE,campusMaps.lab) === 'carpet' &&
+      surfaceForStep(51*TILE,55*TILE,exteriorMap) === 'wood' &&
+      surfaceForStep(47*TILE,52*TILE,exteriorMap) === 'wet';
+  });
+  test('interiores_com_entrada_e_saida_alcancaveis',() => {
+    const {visited} = validateMapReachability();
+    return rooms.every(room => {
+      const entry = worldObjectById[`entry_${room.id}`];
+      const exit = worldObjectById[`exit_${room.id}`];
+      return entry.map === 'exterior' && exit.map === room.id &&
+        targetReachableInValidation(entry.id,visited) && targetReachableInValidation(exit.id,visited);
+    });
+  });
+  test('exposicoes_alcancaveis_em_todos_os_interiores',() => {
+    const {visited} = validateMapReachability();
+    return rooms.every(room => targetReachableInValidation(`exhibit_${room.id}`,visited));
+  });
+  test('save_de_interior_e_posicao_anterior',() => {
+    const archived = sanitizeState({player:{map:'archive',x:320,y:720,dir:'up'},visitedRooms:['archive','inválido']});
+    const previous = sanitizeState({player:{x:18*TILE,y:12*TILE,dir:'down'}});
+    return archived.player.map === 'archive' && archived.visitedRooms.join() === 'archive' &&
+      previous.player.map === 'lab' && previous.player.x === 18*TILE;
+  });
+  test('circuitos_exigem_caminho_continuo',() => circuits.every(circuit => {
+    const board = prepareCircuit(circuit);
+    const source = circuitKey(circuit.path[0]);
+    if(circuitPower(board,source).size === board.size) return false;
+    for(const tile of board.values()) tile.turns = 0;
+    const receiver = board.get(circuitKey(circuit.path.at(-1)));
+    return circuitPower(board,source).size === board.size && circuitSockets(receiver).includes(2);
+  }));
 
   return results;
 }
@@ -4603,17 +6829,62 @@ function openTestsPanel(){
 /* ---------- Menu, início e configurações ---------- */
 
 function applySettings(){
-  audio.enabled = state.settings.sound;
+  audio.configure(state.settings.sound,state.settings.mix);
   document.body.classList.toggle('reduced-motion',state.settings.reducedMotion);
   updateHUD();
 }
 
-function startSession(startNew=false){
-  if(startNew) resetStatePreservingSettings();
+function openSoundSettings(){
+  audio.ensure();
+  showPanel(`
+    <section class="sound-mixer">
+      <h2 id="panelTitle">Áudio</h2>
+      <label class="sound-switch" for="soundEnabled">
+        <input id="soundEnabled" type="checkbox" ${state.settings.sound ? 'checked' : ''}>
+        Ativar som do jogo
+      </label>
+      ${Object.entries(soundChannels).map(([id,label]) => `
+        <div class="sound-channel">
+          <label for="volume-${id}">${label}</label>
+          <input id="volume-${id}" data-sound-channel="${id}" type="range" min="0" max="100" value="${state.settings.mix[id]}">
+          <output id="level-${id}" for="volume-${id}" aria-hidden="true">${state.settings.mix[id]}%</output>
+        </div>
+      `).join('')}
+      <div class="foot"><button id="previewSound" class="btn" type="button">Ouvir efeito de porta</button></div>
+    </section>
+  `,{kind:'sound',onMount(){
+    document.getElementById('soundEnabled').addEventListener('change',event => {
+      state.settings.sound = event.currentTarget.checked;
+      applySettings();
+      if(state.settings.sound) audio.ensure();
+      persistGameSettings();
+    });
+    uicontent.querySelectorAll('[data-sound-channel]').forEach(control => {
+      control.addEventListener('input',() => {
+        const id = control.dataset.soundChannel;
+        const value = Number(control.value);
+        state.settings.mix[id] = value;
+        document.getElementById(`level-${id}`).value = `${value}%`;
+        audio.configure(state.settings.sound,state.settings.mix);
+      });
+      control.addEventListener('change',() => persistGameSettings());
+    });
+    document.getElementById('previewSound').addEventListener('click',() => audio.door('wood'));
+  }});
+}
 
-  player.x = state.player.x;
-  player.y = state.player.y;
-  player.dir = state.player.dir;
+function startSession(id,snapshot){
+  const settings = state.settings;
+  state = snapshot;
+  state.settings = settings;
+  activeRunId = id;
+  rememberActiveRun = true;
+  autosaveAccumulator = 0;
+  guideCache = {id:'',until:0,route:[]};
+  particles.length = 0;
+  audio.ensure();
+
+  Object.assign(player,state.player);
   player.vx = 0;
   player.vy = 0;
   ensureSafePlayerPosition();
@@ -4621,24 +6892,22 @@ function startSession(startNew=false){
   applySettings();
   gameStarted = true;
   hidePanel();
-
-  camera.x = clamp(player.cx - VW/2,0,WORLD_W*TILE-VW);
-  camera.y = clamp(player.cy - VH/2,0,WORLD_H*TILE-VH);
-
+  syncNpcRoutines(true);
+  ensureSafePlayerPosition();
   if(!state.tutorials.movement){
     state.tutorials.movement = true;
-    saveProgress(true);
-    openPagedDialogue(
-      'Bem-vindo ao Campus Periodicum',
-      [
-        'O campus perdeu a sincronização. Explore sem combate forçado e resolva os sistemas por observação, ferramentas e química.',
-        'Mova-se com WASD ou setas.\nUse E perto de pessoas e objetos.\nAbra a teoria com H.\n\nNovos controles serão apresentados quando cada ferramenta for desbloqueada.'
-      ],
-      [{label:'Começar pesquisa',className:'good',callback:hidePanel}]
-    );
-  }else{
-    toast('Progresso carregado. O Campus Periodicum está pronto.', 'good');
+    recordHistory('start');
   }
+  recordInteriorVisit();
+  refreshMissionProgress();
+
+  camera.map = '';
+  updateCamera();
+
+  if(!saveProgress(true)){
+    toast('O progresso está aberto, mas o navegador não conseguiu gravar a partida.','warn');
+  }
+  playPendingScene();
 
   if(state.flags.migratedFromV2 && !state.flags.migrationNoticeShown){
     state.flags.migrationNoticeShown = true;
@@ -4650,68 +6919,392 @@ function startSession(startNew=false){
   }
 }
 
-function requestNewGame(){
-  if(hasStoredSave()){
-    openConfirm(
-      'Iniciar novo jogo',
-      'O progresso atual será substituído por uma nova pesquisa. As configurações de som e movimento reduzido serão preservadas.',
-      () => startSession(true),
-      openMainMenu
-    );
-  }else{
-    startSession(true);
+const CHARACTER_GROUPS = [['look','Aparência'],['outfit','Roupas'],['accessories','Acessórios'],['story','História']];
+const CHARACTER_VIEWS = [['down','Frente'],['right','Perfil'],['up','Costas']];
+
+function characterFieldHtml(key,field,profile){
+  const {label,choices,palette,item} = field;
+  if(palette){
+    const linked = item ? `data-character-for="${item}" ${profile[item] === 'none' ? 'hidden' : ''}` : '';
+    return `<fieldset class="character-palette" ${linked}>
+      <legend>${label} <span data-character-color="${key}"></span></legend>
+      <div class="character-swatches">
+        ${Object.entries(choices).map(([value,[name,color]]) => `
+          <label class="character-swatch" title="${name}">
+            <input type="radio" name="${key}" value="${value}" aria-label="${name}" ${profile[key] === value ? 'checked' : ''}>
+            <span style="--swatch:${color}"></span>
+          </label>`).join('')}
+      </div>
+    </fieldset>`;
   }
+  return `<label class="character-field" for="character-${key}">${label}
+    <select id="character-${key}" name="${key}">
+      ${Object.entries(choices).map(([value,[name]]) =>
+        `<option value="${value}" ${profile[key] === value ? 'selected' : ''}>${name}</option>`).join('')}
+    </select>
+  </label>`;
 }
 
-function requestProgressReset(){
-  openConfirm(
-    'Resetar progresso',
-    'Missões, itens, amostras, posição e descobertas serão apagados. Esta ação não acontece automaticamente em atualizações.',
-    () => {
-      resetStatePreservingSettings();
-      player.x = SPAWN.x;
-      player.y = SPAWN.y;
-      gameStarted = false;
-      openMainMenu();
-    },
-    openMainMenu
-  );
+function characterGroupHtml(group,profile){
+  const fields = Object.entries(CHARACTER_OPTIONS).filter(([,field]) => field.group === group);
+  return `<div class="character-fields" id="character-group-${group}" data-character-section="${group}" ${group === 'look' ? '' : 'hidden'}>
+    ${fields.map(([key,field]) => characterFieldHtml(key,field,profile)).join('')}
+    ${group === 'story' ? `
+      <p id="characterStory" class="character-wide"></p>
+      <label class="character-field character-wide" for="characterBio">Sobre o personagem <span class="small">Opcional · até ${CHARACTER_BIO_LIMIT} caracteres</span>
+        <textarea name="bio" id="characterBio" rows="3" maxlength="${CHARACTER_BIO_LIMIT}" placeholder="O que trouxe seu personagem ao campus?">${escapeHtml(profile.bio)}</textarea>
+      </label>` : ''}
+  </div>`;
+}
+
+function openCharacterCreator(draft,editing=false,onBack=openMainMenu){
+  const character = draft || (editing ? state.character : {...DEFAULT_CHARACTER,name:''});
+  showPanel(`
+    <h2 id="panelTitle">${editing ? 'Editar personagem' : 'Crie seu personagem'}</h2>
+    <form id="characterForm" class="character-creator">
+      <div class="character-preview">
+        <canvas id="characterSprite" width="192" height="192" aria-label="Prévia do personagem" role="img"></canvas>
+        <div class="character-preview-info">
+          <strong id="characterPreviewName" dir="auto"></strong>
+          <div class="tabs character-views" aria-label="Ângulo da prévia">
+            ${CHARACTER_VIEWS.map(([id,label]) => `<button class="tab ${id === 'down' ? 'active' : ''}" type="button"
+              data-character-view="${id}" aria-pressed="${id === 'down'}">${label}</button>`).join('')}
+          </div>
+        </div>
+        <div class="row character-tools">
+          <button class="btn" id="characterRandom" type="button"><span class="character-die" aria-hidden="true"></span>Sortear visual</button>
+          <button class="btn" id="characterReset" type="button">Restaurar visual</button>
+        </div>
+      </div>
+      <div class="character-editor">
+        <label class="character-field" for="characterName">Nome
+          <input id="characterName" name="name" type="text" required maxlength="${CHARACTER_NAME_LIMIT}" value="${escapeHtml(character.name)}" placeholder="Nome do personagem" autocomplete="off">
+        </label>
+        <div class="tabs character-tabs" aria-label="Personalização">
+          ${CHARACTER_GROUPS.map(([id,label]) => `<button class="tab ${id === 'look' ? 'active' : ''}" type="button"
+            data-character-group="${id}" aria-controls="character-group-${id}" aria-pressed="${id === 'look'}">${label}</button>`).join('')}
+        </div>
+        ${CHARACTER_GROUPS.map(([id]) => characterGroupHtml(id,character)).join('')}
+      </div>
+      <div class="row character-wide">
+        <button class="btn" id="characterBack" type="button">Voltar</button>
+        <button class="btn primary" type="submit">${editing ? 'Salvar personagem' : 'Começar a campanha'}</button>
+      </div>
+    </form>
+  `,{kind:'character',focus:'#characterName',onMount(){
+    const form = document.getElementById('characterForm');
+    const name = document.getElementById('characterName');
+    const previewName = document.getElementById('characterPreviewName');
+    const story = document.getElementById('characterStory');
+    const canvas = document.getElementById('characterSprite');
+    const preview = canvas.getContext('2d');
+    preview.imageSmoothingEnabled = false;
+    const colorLabels = form.querySelectorAll('[data-character-color]');
+    const gearPalettes = form.querySelectorAll('[data-character-for]');
+    let direction = 'down';
+    const readDraft = () => sanitizeCharacter(Object.fromEntries(new FormData(form)));
+    const updatePreview = () => {
+      const profile = readDraft();
+      previewName.textContent = profile.name;
+      story.textContent = CHARACTER_OPTIONS.background.choices[profile.background][1];
+      for(const palette of gearPalettes) palette.hidden = profile[palette.dataset.characterFor] === 'none';
+      for(const label of colorLabels){
+        const key = label.dataset.characterColor;
+        label.textContent = CHARACTER_OPTIONS[key].choices[profile[key]][0];
+      }
+      preview.clearRect(0,0,canvas.width,canvas.height);
+      paintPlayerSprite(profile,direction,0,false);
+      preview.drawImage(playerSpriteCanvas,0,0,canvas.width,canvas.height);
+    };
+
+    const setupOptions = (selector,select) => {
+      const buttons = [...form.querySelectorAll(selector)];
+      for(const button of buttons){
+        button.addEventListener('click',() => {
+          for(const candidate of buttons){
+            candidate.classList.toggle('active',candidate === button);
+            candidate.setAttribute('aria-pressed',String(candidate === button));
+          }
+          select(button);
+        });
+      }
+    };
+    setupOptions('[data-character-view]',button => {
+      direction = button.dataset.characterView;
+      canvas.setAttribute('aria-label','Prévia do personagem · '+button.textContent);
+      updatePreview();
+    });
+    const sections = form.querySelectorAll('[data-character-section]');
+    setupOptions('[data-character-group]',button => {
+      for(const section of sections) section.hidden = section.dataset.characterSection !== button.dataset.characterGroup;
+    });
+    const changeLook = random => {
+      for(const [key,field] of Object.entries(CHARACTER_OPTIONS)){
+        if(field.group === 'story') continue;
+        const choices = Object.keys(field.choices);
+        form.elements.namedItem(key).value = random ? choices[Math.floor(Math.random()*choices.length)] : DEFAULT_CHARACTER[key];
+      }
+      updatePreview();
+    };
+    const randomButton = document.getElementById('characterRandom');
+    randomButton.addEventListener('click',() => {
+      changeLook(true);
+      if(!state.settings.reducedMotion){
+        randomButton.querySelector('.character-die')?.animate?.(
+          [{transform:'rotate(0)'},{transform:'rotate(-35deg) scale(.85)'},{transform:'rotate(0)'}],
+          {duration:210,easing:'ease-out'}
+        );
+      }
+    });
+    document.getElementById('characterReset').addEventListener('click',() => changeLook(false));
+    name.addEventListener('input',() => name.setCustomValidity(''));
+    form.addEventListener('input',updatePreview);
+    form.addEventListener('submit',event => {
+      event.preventDefault();
+      if(!normalizeCharacterName(name.value)){
+        name.setCustomValidity('Digite um nome para o personagem.');
+        name.reportValidity();
+        return;
+      }
+
+      const profile = readDraft();
+      if(editing){
+        const previous = state.character;
+        state.character = profile;
+        if(!saveProgress(true)){
+          state.character = previous;
+          toast('Não foi possível gravar as mudanças no personagem.','warn');
+          return;
+        }
+        onBack();
+        return;
+      }
+      createCampaign(profile);
+    });
+    document.getElementById('characterBack').addEventListener('click',onBack);
+    updatePreview();
+  }});
 }
 
 function openMainMenu(){
   gameStarted = false;
   clearMovement();
-  const hasSave = hasStoredSave();
+  const hasSave = Boolean(activeRunId);
   showPanel(`
-    <h1 id="panelTitle">RPG Química</h1>
-    <h2>Raio Atômico & Íons — Campus Periodicum</h2>
-    <p>Uma aventura educacional de exploração, ferramentas, experimentos e puzzles ambientais.</p>
-    <div class="sep"></div>
-    <div class="col" style="max-width:420px">
-      ${hasSave ? '<button class="btn good" id="continueGame" type="button">Continuar pesquisa</button>' : ''}
-      <button class="btn primary" id="newGame" type="button">${hasSave ? 'Iniciar novo jogo' : 'Começar'}</button>
-      ${hasSave ? '<button class="btn danger" id="resetProgress" type="button">Resetar progresso</button>' : ''}
+    <div class="menu-cover">
+      <div class="menu-story">
+        <p class="scene-speaker">Campus Periodicum</p>
+        <h1 id="panelTitle">Raio Atômico</h1>
+        <p>Na véspera da exposição, o campus inteiro apaga. Siga os sinais até o observatório e descubra o que deu errado nas medições.</p>
+        <p class="menu-duration">6 capítulos · 30 a 40 min estimados na primeira partida</p>
+        <div class="row menu-actions">
+          ${hasSave ? '<button class="btn good" id="continueGame" type="button">Continuar campanha</button>' : ''}
+          <button class="btn primary" id="newGame" type="button">${hasSave ? 'Nova campanha' : 'Iniciar campanha'}</button>
+          ${hasSave ? '<button class="btn" id="editCharacter" type="button">Editar personagem</button>' : ''}
+          <button class="btn" id="menuSaves" type="button">Partidas</button>
+          <button class="btn" id="menuAudio" type="button">Áudio</button>
+          <button class="btn" id="aboutGame" type="button">Sobre o jogo</button>
+        </div>
+        <label class="row" for="reducedMotionSetting">
+          <input id="reducedMotionSetting" name="reduced_motion" type="checkbox" ${state.settings.reducedMotion ? 'checked' : ''}>
+          Reduzir animações
+        </label>
+      </div>
     </div>
-    <div class="sep"></div>
-    <label class="row" for="reducedMotionSetting">
-      <input id="reducedMotionSetting" name="reduced_motion" type="checkbox" ${state.settings.reducedMotion ? 'checked' : ''}>
-      Reduzir animações não essenciais
-    </label>
-    
   `,{
     kind:'menu',
-    closable:false,
     onMount(){
-      document.getElementById('continueGame')?.addEventListener('click',() => startSession(false));
-      document.getElementById('newGame').addEventListener('click',requestNewGame);
-      document.getElementById('resetProgress')?.addEventListener('click',requestProgressReset);
+      document.getElementById('continueGame')?.addEventListener('click',() => loadCampaign(activeRunId));
+      document.getElementById('newGame').addEventListener('click',() => openCharacterCreator());
+      document.getElementById('editCharacter')?.addEventListener('click',() => openCharacterCreator(null,true));
+      document.getElementById('menuSaves').addEventListener('click',() => openCampaignArchive());
+      document.getElementById('menuAudio').addEventListener('click',openSoundSettings);
+      document.getElementById('aboutGame').addEventListener('click',() => {
+        document.getElementById('ds-project-info-modal').showModal();
+      });
       document.getElementById('reducedMotionSetting').addEventListener('change',event => {
         state.settings.reducedMotion = event.target.checked;
         applySettings();
-        saveProgress(true);
+        persistGameSettings();
       });
     }
   });
+}
+
+/* ---------- Partidas salvas, histórico e ranking ---------- */
+
+const campaignDateFormat = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'});
+
+function summarizeCampaign({id,state:source}){
+  const completed = mission => source.missions[mission.id].status === 'completed';
+  const main = MAIN_MISSIONS.filter(completed);
+  const side = SIDE_MISSIONS.filter(completed);
+  return {
+    id,source,main,side,
+    seals:SHRINE_IDS.filter(seal => source.shrines[seal]).length,
+    finished:source.missions.main_16.status === 'completed',
+    points:source.researchPoints
+  };
+}
+
+function compareCampaignRank(a,b){
+  return b.points-a.points || (b.main.length+b.side.length)-(a.main.length+a.side.length) ||
+    b.seals-a.seals || a.source.saveMeta.createdAt-b.source.saveMeta.createdAt || a.id.localeCompare(b.id);
+}
+
+function campaignUnlocks(summary){
+  const {source,finished} = summary;
+  const {flags,puzzles,shrines,inventory,missions} = source;
+  const done = id => missions[id].status === 'completed';
+  const accesses = [
+    [flags.research_room_open || done('main_04'),'Sala do Relé'],
+    [flags.garden_gate_open,'Portão do Jardim Iônico'],
+    [puzzles.charge_balance && (shrines.ions || done('main_07')),'Passagem para a Floresta da Blindagem'],
+    [flags.bridge_open,'Passarela do pântano'],
+    [puzzles.isoelectronic_gate,'Eclusa do pântano'],
+    [done('main_13'),'Passagem leste da crista'],
+    [flags.observatory_gate_open,'Portão do observatório'],
+    [done('main_15'),'Bonde de retorno'],
+    [finished,'Relatório do Amanhecer']
+  ];
+  return [
+    ...ITEMS.filter(item => item.key && inventory[item.id] > 0).map(item => item.name),
+    ...accesses.filter(([open]) => open).map(([,label]) => label)
+  ];
+}
+
+function campaignDate(at){
+  return `<time datetime="${new Date(at).toISOString()}">${campaignDateFormat.format(at)}</time>`;
+}
+
+function campaignProgressLabel(summary){
+  return summary.finished ? 'Campanha concluída' : 'Em andamento';
+}
+
+function campaignBrief(summary,tab,position){
+  const {id,source,points,main,side,seals} = summary;
+  const name = escapeHtml(source.character.name);
+  const inGame = gameStarted && id === activeRunId;
+  const criteria = `${main.length+side.length} missões · ${seals}/${SHRINE_IDS.length} selos`;
+  const date = tab === 'history' ? 'Início em '+campaignDate(source.saveMeta.createdAt) :
+    'Gravada em '+campaignDate(source.saveMeta.updatedAt);
+  return `<li class="campaign-row">
+    ${position ? `<span class="campaign-place" aria-label="Posição ${position}">${position}º</span>` : ''}
+    <div class="campaign-row-summary">
+      <strong><bdi>${name}</bdi></strong>
+      <span class="small">${campaignProgressLabel(summary)}${inGame ? ' · Em jogo' : ''}</span>
+      ${position ? `<span class="small">${currentRank(points).name}</span>` : `<span class="small">${date}</span>`}
+    </div>
+    <div class="campaign-totals"><b>${points} PR</b><span class="small">${criteria}</span></div>
+    <div class="row campaign-row-actions">
+      <button class="btn" type="button" data-run-details="${id}" aria-label="Ver detalhes da partida de ${name}">Detalhes</button>
+      ${tab === 'saves' && !inGame ? `<button class="btn primary" type="button" data-run-load="${id}" aria-label="Carregar partida de ${name}">Carregar</button>` : ''}
+    </div>
+  </li>`;
+}
+
+function openCampaignArchive(tab='saves',message=''){
+  const tabs = [['saves','Salvar e carregar'],['history','Histórico'],['ranking','Ranking']];
+  const summaries = listCampaigns().map(summarizeCampaign);
+  if(tab === 'history') summaries.sort((a,b) => b.source.saveMeta.createdAt-a.source.saveMeta.createdAt);
+  if(tab === 'ranking') summaries.sort(compareCampaignRank);
+  const storageWarning = saveFailed ? 'O navegador não conseguiu gravar a última tentativa.' : '';
+  const legacyWarning = initialCampaign.legacyCorrupt ? 'A partida do sistema anterior não pôde ser recuperada.' : '';
+  const feedback = message || storageWarning || legacyWarning;
+  const listing = summaries.length ? `<ul class="campaign-list${tab === 'ranking' ? ' campaign-ranking' : ''}">
+    ${summaries.map((summary,index) => campaignBrief(summary,tab,tab === 'ranking' ? index+1 : 0)).join('')}
+  </ul>` : '<p class="campaign-empty">As campanhas gravadas aparecem aqui assim que você iniciar uma partida.</p>';
+
+  showPanel(`
+    <h2 id="panelTitle">Partidas</h2>
+    <p class="small">As partidas e o ranking ficam neste navegador.</p>
+    <div class="tabs" aria-label="Partidas">
+      ${tabs.map(([id,label]) => `<button class="tab ${id === tab ? 'active' : ''}" type="button"
+        data-campaign-tab="${id}" aria-pressed="${id === tab}">${label}</button>`).join('')}
+    </div>
+    ${tab === 'ranking' ? '<p class="small">Classificação por pontos de pesquisa, missões concluídas e selos, nessa ordem.</p>' : ''}
+    ${tab === 'saves' ? `<div class="row campaign-toolbar">
+      ${gameStarted ? '<button class="btn good" id="manualCampaignSave" type="button">Salvar agora</button>' : ''}
+      <button class="btn primary" id="newCampaignFromArchive" type="button">Nova campanha</button>
+    </div>` : ''}
+    ${feedback ? `<p class="campaign-feedback" role="status">${escapeHtml(feedback)}</p>` : ''}
+    ${listing}
+    <div class="foot campaign-foot">
+      ${gameStarted ? '<button class="btn" id="campaignMainMenu" type="button">Menu inicial</button>' : ''}
+      <button class="btn" id="campaignBack" type="button">${gameStarted ? 'Voltar ao jogo' : 'Voltar ao menu'}</button>
+    </div>
+  `,{kind:'saves',focus:'[data-campaign-tab="'+tab+'"]',onMount(){
+    uicontent.querySelectorAll('[data-campaign-tab]').forEach(button => button.addEventListener('click',() => {
+      openCampaignArchive(button.dataset.campaignTab);
+    }));
+    uicontent.querySelectorAll('[data-run-details]').forEach(button => button.addEventListener('click',() => {
+      openCampaignDetails(summaries.find(entry => entry.id === button.dataset.runDetails),tab);
+    }));
+    uicontent.querySelectorAll('[data-run-load]').forEach(button => button.addEventListener('click',() => {
+      loadCampaign(button.dataset.runLoad);
+    }));
+    document.getElementById('manualCampaignSave')?.addEventListener('click',() => {
+      const saved = saveProgress(true);
+      openCampaignArchive('saves',saved ? 'Partida salva.' : 'Não foi possível salvar. O progresso continua aberto neste jogo.');
+    });
+    document.getElementById('newCampaignFromArchive')?.addEventListener('click',() => {
+      openCharacterCreator(null,false,() => openCampaignArchive());
+    });
+    document.getElementById('campaignMainMenu')?.addEventListener('click',() => {
+      if(saveBeforeLeaving()) openMainMenu();
+    });
+    document.getElementById('campaignBack').addEventListener('click',hidePanel);
+  }});
+}
+
+function openCampaignDetails(summary,backTab){
+  const {id,source,main,side,points,seals} = summary;
+  const displayList = (entries,empty) => entries.length
+    ? `<ul class="campaign-detail-list">${entries.map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>`
+    : `<p class="small">${empty}</p>`;
+  const minute = Math.floor(source.campaign.seconds/60);
+  const second = Math.floor(source.campaign.seconds%60);
+  const discoveries = [...historyMilestones(source)].filter(([key]) => /^(region|room|secret):/.test(key))
+    .map(([,entry]) => entry[1]);
+  const unlocks = campaignUnlocks(summary);
+  const completedAt = source.history.find(entry => entry.id === 'mission:main_16')?.at;
+  const selected = source.missions[source.trackedMission]?.status === 'active' ? source.trackedMission : findActiveMainId(source);
+  const goal = MISSION_BY_ID[selected];
+  const inGame = gameStarted && id === activeRunId;
+  showPanel(`
+    <h2 id="panelTitle">Ficha da partida</h2>
+    <h3 class="campaign-name"><bdi>${escapeHtml(source.character.name)}</bdi></h3>
+    ${source.character.bio ? `<p class="small" dir="auto">${escapeHtml(source.character.bio)}</p>` : ''}
+    <p class="small">${campaignProgressLabel(summary)} · Início em ${campaignDate(source.saveMeta.createdAt)}
+      · Última gravação em ${campaignDate(source.saveMeta.updatedAt)}
+      ${completedAt ? ' · Conclusão em '+campaignDate(completedAt) : ''}</p>
+    <div class="campaign-stat-grid">
+      <div class="discovery-card"><b>${points} PR</b><span>${currentRank(points).name}</span></div>
+      <div class="discovery-card"><b>${main.length}/${MAIN_MISSIONS.length} principais</b><span>${side.length}/${SIDE_MISSIONS.length} secundárias concluídas</span></div>
+      <div class="discovery-card"><b>${seals}/${SHRINE_IDS.length} selos</b><span>${source.samples.length}/${ELEMENTS.length} amostras coletadas</span></div>
+      <div class="discovery-card"><b>${minute} min ${String(second).padStart(2,'0')} s</b><span>Tempo registrado</span></div>
+    </div>
+    ${goal ? `<p class="campaign-goal"><b>Missão acompanhada</b><br>
+      ${escapeHtml(goal.title)} · ${escapeHtml(goal.stages[source.missions[goal.id].stage].text)}</p>` : ''}
+    <div class="campaign-details-grid">
+      <section><h3>Missões principais feitas</h3>${displayList(main.map(mission => mission.title),'Nenhuma missão principal concluída.')}</section>
+      <section><h3>Missões secundárias feitas</h3>${displayList(side.map(mission => mission.title),'Nenhuma missão secundária concluída.')}</section>
+      <section><h3>Desbloqueios</h3>${displayList(unlocks,'Os itens-chave e acessos liberados aparecerão aqui.')}</section>
+      <section>
+        <h3>Descobertas</h3>
+        ${displayList(discoveries,'Ninguém registrou novos locais ou segredos nesta partida.')}
+        ${source.samples.length ? `<p class="small"><b>Amostras</b> · ${source.samples.join(', ')}</p>` : ''}
+        <p class="small">${source.readLogs.length} registros recuperados · ${source.emblems.length} emblemas</p>
+      </section>
+    </div>
+    <div class="foot campaign-foot">
+      <button class="btn" id="campaignDetailsBack" type="button">Voltar à lista</button>
+      ${!inGame ? '<button class="btn primary" id="campaignDetailsLoad" type="button">Carregar partida</button>' : ''}
+    </div>
+  `,{kind:'saves',onMount(){
+    document.getElementById('campaignDetailsBack').addEventListener('click',() => openCampaignArchive(backTab));
+    document.getElementById('campaignDetailsLoad')?.addEventListener('click',() => loadCampaign(id));
+  }});
 }
 
 /* ---------- Entrada de teclado e toque ---------- */
@@ -4720,13 +7313,18 @@ const movementKeys = new Set(['w','a','s','d','arrowup','arrowleft','arrowdown',
 
 window.addEventListener('keydown',event => {
   const key = event.key.toLowerCase();
-  if(movementKeys.has(key) || [' ','h','e','q','i','j','m','n','t'].includes(key)) event.preventDefault();
-
+  if(event.defaultPrevented || document.getElementById('ds-project-info-modal')?.open) return;
   if(key === 'escape'){
-    if(panelOpen()) hidePanel();
+    if(panelOpen() && activePanelKind !== 'menu') hidePanel();
+    return;
+  }
+  if(activeScene && !event.repeat && (key === 'arrowright' || key === 'arrowleft')){
+    event.preventDefault();
+    document.getElementById(key === 'arrowright' ? 'sceneNext' : 'scenePrev')?.click();
     return;
   }
   if(panelOpen() || !gameStarted) return;
+  if(movementKeys.has(key) || ['h','e','q','i','j','m','n','p','t'].includes(key)) event.preventDefault();
 
   if(movementKeys.has(key)){
     keys[key] = true;
@@ -4740,6 +7338,7 @@ window.addEventListener('keydown',event => {
   else if(key === 'j') openMissionLog('active');
   else if(key === 'm') openMap();
   else if(key === 'n') openNotebook('elements');
+  else if(key === 'p') openCampaignArchive();
   else if(key === 't') openTestsPanel();
 });
 
@@ -4749,21 +7348,30 @@ window.addEventListener('keyup',event => {
 
 window.addEventListener('blur',clearMovement);
 
-document.querySelectorAll('[data-move]').forEach(button => {
-  const key = button.dataset.move;
-  const press = event => {
-    event.preventDefault();
-    if(!panelOpen() && gameStarted) keys[key] = true;
-  };
-  const release = event => {
-    event.preventDefault();
-    keys[key] = false;
-  };
-  button.addEventListener('pointerdown',press);
-  button.addEventListener('pointerup',release);
-  button.addEventListener('pointercancel',release);
-  button.addEventListener('pointerleave',release);
+const touchPad = document.querySelector('.touch-dpad');
+function touchDirectionAt(element){
+  const button = element?.closest('[data-move]');
+  return button && touchPad.contains(button) ? button.dataset.move : '';
+}
+
+touchPad.addEventListener('pointerdown',event => {
+  const direction = touchDirectionAt(event.target);
+  if(!direction || panelOpen() || !gameStarted) return;
+  event.preventDefault();
+  touchPad.setPointerCapture(event.pointerId);
+  touchDirections.set(event.pointerId,direction);
 });
+
+touchPad.addEventListener('pointermove',event => {
+  if(!touchPad.hasPointerCapture(event.pointerId) || panelOpen() || !gameStarted) return;
+  const direction = touchDirectionAt(document.elementFromPoint(event.clientX,event.clientY));
+  if(direction) touchDirections.set(event.pointerId,direction);
+  else touchDirections.delete(event.pointerId);
+});
+
+for(const name of ['pointerup','pointercancel','lostpointercapture']){
+  touchPad.addEventListener(name,event => touchDirections.delete(event.pointerId));
+}
 
 document.querySelectorAll('[data-action]').forEach(button => {
   button.addEventListener('click',event => {
@@ -4778,15 +7386,26 @@ document.querySelectorAll('[data-action]').forEach(button => {
   });
 });
 
-closeBtn.addEventListener('click',hidePanel);
+objectiveEl.addEventListener('click',() => {
+  if(gameStarted && !panelOpen()) openMissionLog('active');
+});
+mapBtn.addEventListener('click',() => {
+  if(gameStarted && !panelOpen()) openMap();
+});
+document.getElementById('savesBtn').addEventListener('click',() => {
+  if(gameStarted && !panelOpen()) openCampaignArchive();
+});
+audioBtn.addEventListener('click',() => {
+  if(gameStarted && !panelOpen()) openSoundSettings();
+});
 ui.addEventListener('click',event => {
-  if(event.target === ui && activePanelKind !== 'menu') hidePanel();
+  if(event.target === ui && !['menu','scene'].includes(activePanelKind)) hidePanel();
 });
 muteBtn.addEventListener('click',() => {
   state.settings.sound = !state.settings.sound;
   applySettings();
-  if(state.settings.sound) audio.ok();
-  saveProgress(true);
+  if(state.settings.sound){ audio.ensure(); audio.ok(); }
+  persistGameSettings();
 });
 fsBtn.addEventListener('click',() => {
   const root = document.documentElement;
@@ -4800,6 +7419,7 @@ testBtn.addEventListener('click',openTestsPanel);
 
 document.addEventListener('visibilitychange',() => {
   clearMovement();
+  audio.setHidden(document.hidden);
   if(document.hidden && gameStarted) saveProgress(true);
 });
 window.addEventListener('beforeunload',() => {
@@ -4820,21 +7440,34 @@ function updateParticles(dt){
 
 function gameLoop(timestamp){
   const now = timestamp/1000;
-  dtGlobal = Math.min(.033,previousTime ? now-previousTime : .016);
+  const elapsed = previousTime ? now-previousTime : .016;
+  dtGlobal = Math.min(.033,elapsed);
   previousTime = now;
   timeSec = now;
 
-  for(const npc of npcEntities) npc.update(timeSec);
+  playPendingScene();
+  audio.update(activeScene ? `scene/${activeScene.score}` : areaSoundscape(),
+    panelOpen() && ['dialogue','certificate'].includes(activePanelKind));
+  if(activeScene) playSceneActionSounds(activeScene);
+  if(gameStarted && !panelOpen()){
+    for(const npc of campusMaps[player.map].npcs) npc.update(dtGlobal);
+  }
   player.update(dtGlobal);
   updateParticles(dtGlobal);
   updateCamera();
   updateTargets();
 
-  ctx.fillStyle = '#080910';
+  ctx.fillStyle = '#17141a';
   ctx.fillRect(0,0,VW,VH);
+  ctx.save();
+  if(activeScene) ctx.scale(camera.zoom,camera.zoom);
   drawWorld();
+  ctx.restore();
 
   if(gameStarted){
+    if(!document.hidden && !['saves','character','sound'].includes(activePanelKind) && !missionCompleted('main_16')){
+      state.campaign.seconds += Math.min(elapsed,1);
+    }
     autosaveAccumulator += dtGlobal;
     if(autosaveAccumulator >= 2.5){
       autosaveAccumulator = 0;
@@ -4846,20 +7479,12 @@ function gameLoop(timestamp){
 
 /* ---------- Inicialização ---------- */
 
-for(const [id,defaultPosition] of Object.entries(createDefaultState().cratePositions)){
-  const stored = state.cratePositions[id];
-  if(!stored || !Number.isFinite(Number(stored.tx)) || !Number.isFinite(Number(stored.ty))){
-    state.cratePositions[id] = {...defaultPosition};
-  }else{
-    state.cratePositions[id] = {
-      tx:clamp(Math.round(Number(stored.tx)),1,WORLD_W-2),
-      ty:clamp(Math.round(Number(stored.ty)),1,WORLD_H-2)
-    };
-  }
-}
 
 updateMissionAvailability();
 ensureSafePlayerPosition();
+fitViewport();
+window.addEventListener('resize',fitViewport);
+if(window.ResizeObserver) new ResizeObserver(fitViewport).observe(cvs);
 applySettings();
 openMainMenu();
 requestAnimationFrame(gameLoop);

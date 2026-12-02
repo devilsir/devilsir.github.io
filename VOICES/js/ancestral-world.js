@@ -8,14 +8,21 @@
     "use strict";
     const V = window.V, D = V.AncestralData, C = V.Cozy, W = V.World, R = V.Rooms, S = V.SceneDesign, T = 48, esc = V.escape, copy = (x) => JSON.parse(JSON.stringify(x));
     const maps = ["ancestral-quarter", "interior-umbanda", "interior-candomble", "interior-botica"];
+    const recuts = window.VoicesSpriteRecuts?.props || {};
+    for (const frames of Object.values(recuts)) {
+      for (const path of Object.values(frames)) V.AdventureArt[path] = path;
+    }
     const art = V.AncestralArt = {
       sheets: { characters: { key: "ancestral-characters", cols: 4, rows: 4 }, places: { key: "ancestral-places", cols: 4, rows: 4 }, items: { key: "ancestral-items", cols: 4, rows: 3 }, furniture: { key: "ancestral-furniture", cols: 6, rows: 4 } },
       bounds: {},
       clips: {},
       draw(ctx, sheet, index, x, y, size, flip = false) {
-        const s = this.sheets[sheet], img = V.Assets.images[s?.key];
+        const s = this.sheets[sheet], recut = V.Assets.images[recuts[sheet]?.[index]];
+        const isolated = V.Assets.ready(recut), img = isolated ? recut : V.Assets.images[s?.key];
         if (!V.Assets.ready(img)) return;
-        const cw = img.width / s.cols, ch = img.height / s.rows, b = this.bounds[sheet]?.[index] || [index % s.cols * cw, Math.floor(index / s.cols) * ch, cw, ch], scale = Math.min(size / b[2], size / b[3]), clip = this.clips[sheet]?.[index];
+        const cw = img.width / s.cols, ch = img.height / s.rows;
+        const b = isolated ? [0, 0, img.width, img.height] : this.bounds[sheet]?.[index] || [index % s.cols * cw, Math.floor(index / s.cols) * ch, cw, ch];
+        const scale = Math.min(size / b[2], size / b[3]), clip = isolated ? null : this.clips[sheet]?.[index];
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.translate(Math.round(x), Math.round(y));

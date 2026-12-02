@@ -2644,6 +2644,7 @@ globalThis.QuimiCraftWildlife=(()=>{
       const elder=aspect==="elder",moss=aspect==="moss",lichen=new T.Color(moss?0x769b62:0xc29a75);
       const pine=aspect==="pine",cherry=aspect==="cherry",willow=aspect==="willow",mangrove=aspect==="mangrove";
       const sapling=aspect==="sapling",amber=aspect==="amber",bloom=aspect==="bloom",fig=aspect==="fig";
+      const sentinel=aspect==="sentinel",gatherer=aspect==="gatherer";
       const grain=(c,a,row)=>{
         const groove=(.5+.5*Math.sin(a*9+(row%4)*.53))**5;
         c.multiplyScalar(.81+groove*.32+Math.cos(a*4+row*.2)*.067);
@@ -2831,6 +2832,89 @@ globalThis.QuimiCraftWildlife=(()=>{
       for(const side of [-1,1]){
         link(saddle,0xab9366,[side*.36,-.11,-.46],[side*.45,-1.20,.22],.046);
         link(saddle,0xb8a071,[side*.40,.17,-.34],[side*.40,.16,.34],.052);
+      }
+      if(elder){
+        // Enhanced Sovereign Elder Canopy details: luminous amber ancestral heart, braided root-gold diadem, glowing blossom halo & Sovereign Root Staff!
+        const amberGlow=lordGlow(lit,1.08,.96,.22),goldBark=dragonMetalMat(0xc48c3e,.34,.58);
+        geode(trunk,0,4.28,-.84,.48,bark,lit);
+        dragonGlow(trunk,lit,0,4.28,-1.04,1.85,.52);
+        // Sculpted braided ancestral amber shoulder mantle & ceremonial torso runes
+        for(const side of [-1,1]){
+          part(trunk,"chamfer",0x8b5628,[side*.86,5.08,-.16],[.52,.36,.52],[.12,side*.24,-side*.22]);
+          dragonSpecPart(trunk,"diamond",amberGlow,[side*.94,5.32,-.24],[.16,.34,.14],[0,0,-side*.30],true);
+          part(trunk,"diamond",lit,[side*.38,3.62,-.88],[.11,.22,.07],[0,side*.2,side*.18],true);
+        }
+        // Royal Woven-Branch & Sun-Amber Diadem Crown on brow!
+        for(let i=-3;i<=3;i++){
+          const ang=i*.34,cx=Math.sin(ang)*.58,cz=-.42-Math.cos(ang)*.32;
+          dragonSpecPart(head,"spike",i===0?amberGlow:goldBark,[cx,.86-Math.abs(i)*.05,cz],[.11,.46-Math.abs(i)*.05,.11],[-.16,ang,-ang*.55],i===0);
+          if(Math.abs(i)<=2)dragonSpecPart(head,"diamond",amberGlow,[cx,.66,cz-.08],[.08,.12,.06],[0,ang,0],true);
+        }
+        // Radiant ancestral canopy ring halo woven behind the crown
+        const halo=hinge(canopy,0,6.62,.58);
+        dragonSpecPart(halo,"ring",goldBark,[0,0,0],[1.42,1.42,.30],[0,0,0]);
+        dragonSpecPart(halo,"ring",amberGlow,[0,0,0],[1.14,1.14,.20],[0,0,0],true);
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4;
+          dragonSpecPart(halo,"diamond",amberGlow,[Math.sin(a)*1.44,Math.cos(a)*1.44,0],[.14,.32,.10],[0,0,-a],true);
+        }
+        // Sovereign Living-Root Staff in right hand!
+        const rHand=rig.arms[1]?.userData?.lower;
+        if(rHand){
+          const staff=hinge(rHand,.24,-1.28,-.64);staff.rotation.set(.26,0,-.12);
+          link(staff,0x5a3b24,[0,-2.15,0],[0,2.45,0],.105);
+          dragonSpecPart(staff,"ring",goldBark,[0,2.78,0],[.54,.54,.24],[0,0,0]);
+          dragonSpecPart(staff,"diamond",amberGlow,[0,2.78,0],[.28,.48,.24],[0,0,0],true);
+          dragonGlow(staff,lit,0,2.78,0,1.45,.58);
+          leafSprig(staff,[0,1.95,0],[.55,2.42,-.18],leaves,lit,.38,11);
+        }
+        const pollenHost=hinge(trunk,0,3.8,0);pollenHost.scale.setScalar(2.7);
+        folkParticles(pollenHost,rig,[0,0,0],[0xffdc78,0xffeaa2,0x9ef078],30,"embers");
+      }else if(sentinel){
+        // Living Tree Soldier: Ironwood Bark Plate Armor, Amber-Tipped Canopy Halberd & Root-Bark Tower Shield!
+        const ironwood=dragonMetalMat(0x523e2d,.46,.32),amberEdge=lordGlow(lit,.95,.96,.24);
+        part(trunk,"chamfer",0x4a3628,[0,4.28,-.82],[1.12,1.16,.38]);
+        dragonSpecPart(trunk,"diamond",amberEdge,[0,4.36,-1.04],[.22,.38,.10],[0,0,0],true);
+        // Thorn-Crest War Brow
+        for(let i=-2;i<=2;i++)part(head,"spike",0x4a3628,[i*.19,.86-Math.abs(i)*.05,-.44],[.11,.36,.11],[-.24,0,-i*.22]);
+        for(const side of [-1,1]){
+          const arm=rig.arms[side<0?0:1];
+          if(arm){
+            dragonSpecPart(arm,"shard",ironwood,[side*.28,.22,-.08],[.78,.56,.74],[.12,side*.24,-side*.30]);
+            dragonSpecPart(arm,"spike",amberEdge,[side*.54,.54,-.08],[.14,.42,.14],[0,0,-side*.45],true);
+          }
+        }
+        const rHand=rig.arms[1]?.userData?.lower,lHand=rig.arms[0]?.userData?.lower;
+        if(rHand){
+          const halberd=hinge(rHand,.22,-1.28,-.64);halberd.rotation.set(.24,0,-.12);
+          link(halberd,0x493524,[0,-1.85,0],[0,2.55,0],.095);
+          dragonSpecPart(halberd,"diamond",amberEdge,[0,2.85,0],[.34,.82,.14],[0,0,0],true);
+          dragonSpecPart(halberd,"shard",ironwood,[.36,2.44,0],[.54,.52,.14],[0,0,-.32]);
+        }
+        if(lHand){
+          const shield=hinge(lHand,-.34,-.94,-.62);shield.rotation.set(.18,.42,0);
+          part(shield,"chamfer",0x4e3927,[0,0,0],[.24,1.88,1.22]);
+          part(shield,"chamfer",leaves,[-.14,0,0],[.08,1.52,.92]);
+          dragonSpecPart(shield,"diamond",amberEdge,[-.20,0,0],[.10,.46,.32],[0,0,0],true);
+        }
+      }else if(gatherer){
+        // Living Tree Peaceful Citizen: Flowering Wreath, Woven Vine Strap & Glowing Golden Sap-Vessel Amphora!
+        const sapGlow=lordGlow(lit,.85,.88,.24);
+        for(let i=-3;i<=3;i++){
+          const a=i*.40;
+          part(head,"oval",i%2?0xffd86b:0xf498b8,[Math.sin(a)*.56,.64,-Math.cos(a)*.48],[.18,.14,.16],[.2,a,0]);
+        }
+        link(trunk,0x7d613b,[-.78,5.02,-.56],[.86,3.44,-.62],.078);
+        const vessel=hinge(trunk,.98,3.26,-.52);
+        part(vessel,"oval",0x946438,[0,0,0],[.46,.62,.46]);
+        part(vessel,"ring",0xc99652,[0,.48,0],[.28,.28,.22],[Math.PI/2,0,0]);
+        dragonSpecPart(vessel,"oval",sapGlow,[0,.46,0],[.26,.14,.26],[0,0,0],true);
+        const rHand=rig.arms[1]?.userData?.lower;
+        if(rHand){
+          const basket=hinge(rHand,.22,-1.38,-.66);
+          part(basket,"chamfer",0x9e7442,[0,0,0],[.56,.44,.52]);
+          for(let k=-1;k<=1;k++)part(basket,"oval",k===0?lit:0x9ad864,[k*.16,.28,0],[.15,.15,.15],[0,0,0],k===0);
+        }
       }
     }
     function geode(parent,x,y,z,r,stone,gem,yaw=0){
@@ -4028,9 +4112,69 @@ globalThis.QuimiCraftWildlife=(()=>{
       }
       root.scale.setScalar(data.scale);
     }
+    function elementalMotes(parent,colorHex,count,height,radius,style=0,multi=false){
+      const pos=new Float32Array(count*3),col=new Float32Array(count*3),seed=new Float32Array(count);
+      const baseCol=new T.Color(colorHex),pal=[0xff6a24,0x4ce6ff,0xdca452,0xa2ffee,0xb6f4ff,0xfff06a,0x74ff88,0xe28cff];
+      for(let i=0;i<count;i++){
+        seed[i]=(i*29%count)/count;
+        const c=multi?new T.Color(pal[i%pal.length]):baseCol.clone().offsetHSL(((i%5)-2)*.015,0,((i%3)-1)*.08);
+        col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;
+      }
+      const geo=new T.BufferGeometry();
+      const posAttr=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);
+      geo.setAttribute("position",posAttr);
+      geo.setAttribute("color",new T.BufferAttribute(col,3));
+      geo.setAttribute("aSeed",new T.BufferAttribute(seed,1));
+      const mat=new T.ShaderMaterial({
+        uniforms:{charge:{value:0},style:{value:style}},
+        vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
+        vertexShader:`attribute float aSeed;varying vec3 vCol;varying float vSeed;uniform float charge;
+          void main(){vCol=color;vSeed=aSeed;vec4 mv=modelViewMatrix*vec4(position,1.);
+          gl_Position=projectionMatrix*mv;
+          gl_PointSize=clamp((92.+charge*54.)*(.6+.6*aSeed)/max(.9,-mv.z),2.5,18.);}`,
+        fragmentShader:`varying vec3 vCol;varying float vSeed;uniform float style;
+          void main(){vec2 p=abs(gl_PointCoord*2.-1.);float d=length(p);
+          if(style==1.)d=max(p.x*1.3,p.y*.85);
+          else if(style==2.)d=p.x+p.y;
+          else if(style==3.)d=min(p.x*3.+p.y,p.y*3.+p.x);
+          float a=1.-smoothstep(.15,1.,d);
+          gl_FragColor=vec4(mix(vCol,vec3(1.),(1.-smoothstep(.0,.42,d))*.65),a*.82);}`
+      });
+      const pts=new T.Points(geo,mat);
+      pts.frustumCulled=false;pts.userData.ownGeometry=pts.userData.ownMaterial=pts.userData.noShadow=true;
+      parent.add(pts);
+      return {pts,posAttr,count,height,radius,mat,style};
+    }
+    function updateElementalMotes(m,t,charge){
+      if(!m)return;
+      m.mat.uniforms.charge.value=charge;
+      const p=m.posAttr,spd=.42+charge*.55;
+      for(let i=0;i<m.count;i++){
+        const s=(i*17%m.count)/m.count;
+        const prog=(s+t*spd*.48)%1;
+        const ang=i*2.39996+t*(m.style===1?2.3:1.4)*(i%2?1:-1);
+        const r=m.radius*(.55+.45*Math.sin(prog*Math.PI+i*.4))+charge*.22;
+        const y=.18+prog*m.height;
+        p.setXYZ(i,Math.cos(ang)*r,y,Math.sin(ang)*r);
+      }
+      p.needsUpdate=true;
+    }
+    function lordBracer(parent,metal,glowMat,x,y,z,r=.24,h=.22,studs=4){
+      dragonSpecPart(parent,"facet",metal,[x,y,z],[r*2.15,h,r*2.15],[0,0,0]);
+      dragonSpecPart(parent,"ring",glowMat,[x,y+h*.42,z],[r*1.02,r*1.02,r*.7],[Math.PI/2,0,0],true);
+      dragonSpecPart(parent,"ring",glowMat,[x,y-h*.42,z],[r*1.02,r*1.02,r*.7],[Math.PI/2,0,0],true);
+      for(let i=0;i<studs;i++){
+        const a=i*Math.PI*2/studs;
+        dragonSpecPart(parent,"diamond",glowMat,[x+Math.sin(a)*r*1.12,y,z+Math.cos(a)*r*1.12],[.042,.068,.042],[0,a,0],true);
+      }
+    }
     function elemental(g,rig,data){
       if(data.lord){
         elementalLord(g,rig,data);
+        return;
+      }
+      if(data.variantForm){
+        variantElemental(g,rig,data);
         return;
       }
       const {element,tint,trim,glow,orb}=data;
@@ -4041,7 +4185,7 @@ globalThis.QuimiCraftWildlife=(()=>{
       const core=part(body,"diamond",glow,[0,orb?.94:1.52,orb?-.14:-.245],orb?[.33,.45,.33]:[.26,.33,.23],[0,.27,0],true);
       core.name="Núcleo elemental";
       const joints=[];
-      rig.elemental={body,orbit,core,joints,orb,earth,attack:data.profile.strike.kind,lean:orb?.06:.13,head:null};
+      rig.elemental={body,orbit,core,joints,orb,earth,attack:data.profile.strike?.kind||"shot",lean:orb?.06:.13,head:null};
       for(let i=0;i<facets;i++){
         const a=i*Math.PI*2/facets,r=orb?.51:earth?.47:.46;
         const rock=part(orbit,earth?"shard":arcane?"diamond":fire?"spike":"oval",
@@ -4128,14 +4272,693 @@ globalThis.QuimiCraftWildlife=(()=>{
         }
       }
     }
+
+    // === 23 NEW BESPOKE ELEMENTALS (FROM REFERENCE IMAGES) + ELEMENTAL SOLDIER & CITIZEN ===
+    function variantElemental(g,rig,data){
+      const {variantForm:vf,tint,trim,glow,accent=glow,element}=data;
+      const body=hinge(g,0,0,0),orbit=hinge(body,0,.78,0),core=hinge(body,0,1.42,0);
+      const model=rig.elemental={body,orbit,core,joints:[],earth:element==="earth"||!data.flying,
+        attack:data.profile.strike?.kind||"shot",lean:.11,vanes:[],steps:[],arcs:[],head:null,motes:null};
+      body.name="Corpo elemental · "+data.name;
+      const gMat=lordGlow(glow,.92,1,.30),gSoft=lordGlow(glow,.62,.74,.38),aMat=lordGlow(accent,.85,.88,.32);
+      const metalTrim=dragonMetalMat(trim,.34,.72),darkMat=material(0x16121a);
+      const makeArm=(sx,sy,sz=0,elbow=.14,rest=.18)=>{
+        const arm=hinge(body,sx,sy,sz),forearm=hinge(arm,Math.sign(sx)*elbow,-.34,-.02);
+        model.joints.push({arm,forearm,side:Math.sign(sx)||1,rest});
+        return {arm,forearm};
+      };
+      const addClaws=(parent,mat,side,y,z,spread=.08,len=.22,count=3)=>{
+        for(let i=0;i<count;i++){
+          const off=(i-(count-1)/2)*spread;
+          dragonSpecPart(parent,"spike",mat,[side*.04+off,y,z-Math.abs(off)*.2],[.042,len,.042],[Math.PI+.32,0,off*1.1]);
+        }
+      };
+
+      // 1) ELEMENTAL VANGUARD (Elemental Faction Soldier)
+      if(vf==="vanguard"){
+        const armor=dragonMetalMat(tint,.30,.72),gold=dragonMetalMat(accent,.24,.78);
+        dragonSpecPart(body,"chamfer",armor,[0,1.42,0],[.72,.78,.46]);
+        dragonSpecPart(body,"diamond",gold,[0,1.48,-.24],[.28,.36,.08]);
+        dragonSpecPart(core,"diamond",gMat,[0,.06,-.30],[.14,.22,.07],[0,0,0],true);
+        const head=model.head=hinge(body,0,2.04,0);
+        dragonSpecPart(head,"facet",armor,[0,.04,0],[.44,.42,.42]);
+        lordEyes(head,glow,.10,.03,-.24,.07,.03);
+        dragonSpecPart(head,"diamond",gMat,[0,.34,0],[.10,.26,.08],[0,0,0],true);
+        for(const s of [-1,1]){
+          dragonHorn(head,[[s*.16,.18,0,.065],[s*.26,.36,.04,.042],[s*.22,.54,.08,.006]],[trim,accent]);
+          const leg=hinge(body,s*.22,.96,0),shin=hinge(leg,0,-.46,0);
+          model.steps.push({leg,shin,side:s});
+          dragonSpecPart(leg,"chamfer",armor,[0,-.22,0],[.26,.46,.28]);
+          dragonSpecPart(shin,"chamfer",metalTrim,[0,-.24,0],[.24,.48,.26]);
+          const {arm,forearm}=makeArm(s*.56,1.66,0,.10,.15);
+          dragonSpecPart(arm,"shard",armor,[s*.08,.06,0],[.34,.28,.34],[.1,s*.2,-s*.25]);
+          dragonSpecPart(arm,"diamond",gMat,[s*.16,.24,0],[.08,.18,.08],[0,0,-s*.3],true);
+          dragonSpecPart(forearm,"chamfer",metalTrim,[0,-.18,-.02],[.24,.36,.24]);
+          lordBracer(forearm,gold,gMat,0,-.14,-.02,.15,.14,4);
+        }
+        // Right Hand: Elemental Prism Glaive
+        const rF=model.joints[1].forearm,glaive=hinge(rF,0,-.34,-.08);glaive.rotation.x=-.35;
+        link(glaive,trim,[0,0,.55],[0,0,-1.48],.045);
+        dragonSpecPart(glaive,"diamond",gMat,[0,0,-1.68],[.15,.15,.44],[0,0,0],true);
+        // Left Hand: Runed Rift Shield
+        const lF=model.joints[0].forearm;
+        dragonSpecPart(lF,"facet",armor,[-.16,-.22,-.08],[.12,.76,.56],[0,Math.PI/2,0]);
+        dragonSpecPart(lF,"diamond",gMat,[-.24,-.22,-.08],[.05,.24,.18],[0,0,0],true);
+        model.motes=elementalMotes(body,glow,18,2.2,.68,2);
+        return;
+      }
+
+      // 2) ELEMENTAL TENDER (Elemental Faction Peaceful Citizen)
+      if(vf==="tender"){
+        const cloak=lordGlow(tint,.34,.82,.42),gold=dragonMetalMat(accent,.26,.76);
+        const tail=model.current=hinge(body,0,0,0);
+        taper(tail,[[0,.12,0,.06],[0,.46,.02,.20],[0,.88,.02,.32],[0,1.34,.02,.36],[0,1.64,0,.24]],[trim,tint],12).material=cloak;
+        lordCurrent(tail,[glow,accent],2,[.20,.38],[1.25,.24],7,.64);
+        dragonSpecPart(core,"diamond",gMat,[0,.02,-.26],[.12,.18,.08],[0,0,0],true);
+        const head=model.head=hinge(body,0,1.84,0);
+        dragonSpecPart(head,"oval",cloak,[0,0,0],[.26,.28,.25]);
+        dragonSpecPart(head,"spike",gold,[0,.30,.04],[.28,.40,.28],[-.15,0,0]);
+        lordEyes(head,glow,.08,.02,-.24,.055,.028);
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.44,1.52,0,.10,.18);
+          dragonSpecPart(arm,"oval",cloak,[s*.05,-.08,0],[.16,.24,.16]);
+          dragonSpecPart(forearm,"oval",gSoft,[0,-.16,-.04],[.12,.22,.12]);
+        }
+        // Harmonic Chime Lantern Staff in right hand
+        const rF=model.joints[1].forearm;
+        link(rF,accent,[0,-.42,-.10],[0,.48,-.10],.032);
+        dragonSpecPart(rF,"ring",gold,[0,.56,-.10],[.18,.18,.12],[0,0,0]);
+        dragonSpecPart(rF,"diamond",gMat,[0,.56,-.10],[.09,.14,.09],[0,0,0],true);
+        for(let i=0;i<4;i++){
+          const a=i*Math.PI/2;
+          dragonSpecPart(orbit,"diamond",i%2?gMat:aMat,[Math.cos(a)*.55,.55,Math.sin(a)*.55],[.055,.11,.055],[0,a,0],true);
+        }
+        model.motes=elementalMotes(body,glow,16,2.0,.62,3);
+        return;
+      }
+
+      // 3) SAND REVENANT (Image 1 Top-Left & Image 5 Top-Center-Right: Pale muscular sandstone torso, dark hollow hood with 1 amber eye, huge dark-clawed rocky hands, tapering pale sand-mist tail!)
+      if(vf==="sandRevenant"){
+        const mist=lordGlow(accent,.24,.52,.85);
+        const tail=model.current=hinge(body,0,0,0);
+        taper(tail,[[0,.08,.04,.07],[.05,.38,.02,.22],[-.04,.74,0,.34],[0,1.16,0,.44],[0,1.52,0,.52]],[accent,tint],14).material=mist;
+        lordCurrent(tail,[accent,tint,glow],3,[.14,.52],[1.42,.36],-8.5,.48);
+        // Broad sculpted muscular cream-sandstone chest & rocky shoulders
+        taper(body,[[0,.98,.02,.28,.40],[0,1.34,.02,.38,.58],[0,1.68,.04,.34,.52]],[tint,accent],12,[1,0,0]);
+        // Dark hollow shadowed cowl/hood with ONE blazing amber cyclopean eye!
+        const head=model.head=hinge(body,0,1.94,-.06);
+        part(head,"chamfer",trim,[0,.06,.04],[.42,.44,.44]);
+        part(head,"oval",0x0d0a0c,[0,.02,-.18],[.24,.26,.16]);
+        dragonSpecPart(head,"oval",gMat,[0,.02,-.31],[.075,.075,.045],[0,0,0],true);
+        dragonGlow(head,glow,0,.02,-.34,.36,.55);
+        for(const s of [-1,1]){
+          part(body,"shard",tint,[s*.44,1.62,.02],[.30,.32,.30],[.1,s*.3,-s*.2]);
+          const {arm,forearm}=makeArm(s*.62,1.60,0,.16,.18);
+          part(arm,"chamfer",tint,[s*.04,-.12,0],[.28,.34,.26]);
+          part(forearm,"chamfer",trim,[s*.04,-.18,-.04],[.28,.34,.28]);
+          // Huge dramatic dark-stone splayed claws!
+          addClaws(forearm,darkMat,s,-.38,-.08,.11,.36,4);
+        }
+        model.motes=elementalMotes(body,accent,24,2.2,.75,0);
+        return;
+      }
+
+      // 4) JADE SPIRIT (Image 1 Top-Center: Ornate golden-jade masked nature spirit with horned ears, huge glowing amber eyes, calligraphic swirling spirit body & hovering rune pebbles!)
+      if(vf==="jadeSpirit"){
+        const spiritMat=lordGlow(tint,.56,.88,.34),goldGlow=lordGlow(glow,1.02,1,.22),ivory=material(accent);
+        const swirl=model.current=hinge(body,0,0,0);
+        taper(swirl,[[0,.34,0,.04],[0,.62,0,.18],[0,.94,0,.28],[0,1.24,0,.24]],[tint,glow],12).material=spiritMat;
+        lordCurrent(swirl,[glow,accent,tint],3,[.38,.26],[1.22,.26],9.5,.85);
+        // Floating rune pebbles & mist puff beneath
+        for(let i=0;i<5;i++){
+          const a=i*Math.PI*2/5;
+          part(orbit,"chamfer",i%2?tint:glow,[Math.cos(a)*.32,-.52,Math.sin(a)*.30],[.16,.07,.13],[0,a,0],i%2===1);
+        }
+        part(orbit,"oval",accent,[0,-.52,0],[.54,.16,.48],[0,0,0],false,.32);
+        // Iconic oversized ceremonial mask-head with huge glowing golden almond eyes & curved ivory horns!
+        const head=model.head=hinge(body,0,1.56,-.02);
+        part(head,"chamfer",tint,[0,.06,0],[.58,.48,.46]);
+        part(head,"chamfer",accent,[0,.16,-.22],[.38,.24,.14]);
+        part(head,"chamfer",glow,[0,-.10,-.24],[.34,.18,.18]); // Snout-mask bridge
+        for(const s of [-1,1]){
+          dragonSpecPart(head,"oval",goldGlow,[s*.21,.06,-.32],[.17,.14,.08],[0,s*.22,-s*.24],true);
+          dragonGlow(head,glow,s*.21,.06,-.38,.44,.52);
+          // Curved pale ivory horns/ears flanking top of mask
+          dragonHorn(head,[[s*.26,.22,0,.09],[s*.44,.32,0,.075],[s*.54,.24,.04,.02]],[accent,glow]);
+          const {arm,forearm}=makeArm(s*.36,1.16,0,.08,.22);
+          dragonSpecPart(arm,"oval",spiritMat,[s*.04,-.08,0],[.14,.22,.14]);
+          dragonSpecPart(forearm,"oval",goldGlow,[s*.03,-.16,-.06],[.12,.18,.12]);
+          addClaws(forearm,goldGlow,s,-.28,-.06,.05,.14,3);
+        }
+        model.motes=elementalMotes(body,glow,22,2.0,.62,3);
+        return;
+      }
+
+      // 5) RUNE ROCK ELEMENTAL (Image 1 Top-Right & Image 5 Bottom-Center-Right: Disconnected dark basalt slabs stacked into a floating vortex torso, detached glowing ember eyes, HUGE floating basalt arms clamped in glowing molten-orange runic iron cuffs!)
+      if(vf==="runeRock"){
+        const slabD=material(trim),slabL=material(tint),lavaGlow=lordGlow(glow,1.25,1,.25);
+        // Disconnected stacked floating tilted basalt slabs forming tapering tornado torso
+        const slabs=[[0,.32,0,.18,.12,.16,.1,.2,.1],[.04,.58,.02,.26,.14,.22,-.08,.6,.14],
+          [-.04,.86,0,.38,.18,.30,.12,1.1,-.15],[.02,1.18,-.02,.50,.22,.36,-.14,.4,.20],
+          [0,1.52,-.04,.58,.24,.40,.16,-.3,-.18]];
+        for(const [x,y,z,sx,sy,sz,rx,ry,rz] of slabs){
+          part(body,"shard",tint,[x,y,z],[sx,sy,sz],[rx,ry,rz]);
+        }
+        // Floating orbiting debris stones at bottom
+        for(let i=0;i<5;i++){
+          const a=i*Math.PI*2/5;
+          part(orbit,"shard",trim,[Math.cos(a)*.48,-.38+(i%2)*.14,Math.sin(a)*.45],[.14,.10,.12],[a,i,a*.5]);
+        }
+        // Floating detached glowing ember eye-sparks + tiny crown stone!
+        const head=model.head=hinge(body,0,1.94,-.14);
+        part(head,"shard",trim,[0,.06,.12],[.26,.20,.22],[.2,.3,0]);
+        for(const s of [-1,1]){
+          dragonSpecPart(head,"oval",lavaGlow,[s*.13,0,-.12],[.07,.055,.045],[0,0,0],true);
+          dragonGlow(head,glow,s*.13,0,-.15,.32,.62);
+        }
+        // Massive detached rocky arms clamped with glowing molten-orange runic bracers!
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.74,1.52,0,.16,.12);
+          part(arm,"shard",tint,[s*.04,-.04,0],[.34,.36,.32],[.12,s*.3,0]);
+          // Glowing fiery runic iron cylinder cuff!
+          dragonSpecPart(forearm,"facet",lavaGlow,[s*.04,-.06,0],[.46,.32,.46]);
+          dragonSpecPart(forearm,"ring",metalTrim,[s*.04,.08,0],[.25,.25,.28],[Math.PI/2,0,0]);
+          dragonSpecPart(forearm,"ring",metalTrim,[s*.04,-.20,0],[.25,.25,.28],[Math.PI/2,0,0]);
+          part(forearm,"shard",slabD.color.getHex(),[s*.04,-.38,-.06],[.36,.34,.34],[.2,s*.2,0]);
+          addClaws(forearm,slabL,s,-.60,-.12,.11,.24,3);
+        }
+        model.motes=elementalMotes(body,glow,22,2.1,.78,1);
+        return;
+      }
+
+      // 6) CRYSTAL FURY (Image 1 Middle Row — ALL 4 variants: Amethyst, Azure, Ruby, Amber! Ribbed stone torso, spiky horned grey-stone back collar, hunched stone head, iron wrist cuffs & 3-pronged glowing crystal claw gauntlets!)
+      if(vf==="crystalFury"){
+        const stoneM=material(tint),stoneD=material(trim),iron=dragonMetalMat(0x282428,.36,.76);
+        // Floating lower stone spine shards
+        for(let i=0;i<3;i++)part(orbit,"shard",trim,[(i-1)*.24,-.32+(i%2)*.14,0],[.11,.19,.11],[.1,i*.7,0]);
+        // Ribbed stone chest cage with glowing crystal core inside!
+        part(body,"chamfer",trim,[0,1.22,.08],[.46,.62,.36]);
+        dragonSpecPart(core,"diamond",gMat,[0,-.16,-.18],[.22,.34,.18],[0,0,0],true);
+        for(let r=0;r<4;r++){
+          const ry=.92+r*.18,rw=.42+r*.04;
+          for(const s of [-1,1]){
+            link(body,tint,[s*rw,ry,.06],[s*.12,ry-.04,-.24],.055);
+          }
+          dragonSpecPart(body,"diamond",gMat,[0,ry-.05,-.24],[.08,.07,.06],[0,0,0],true);
+        }
+        // Iconic spiky horned rocky back collar rising high behind shoulders!
+        for(let i=-2;i<=2;i++){
+          const a=i*.42;
+          dragonHorn(body,[[Math.sin(a)*.52,1.62,.16,.11],[Math.sin(a)*.62,1.98,.12,.08],[Math.sin(a)*.56,2.24,.04,.01]],[trim,0x9aa4ac]);
+        }
+        // Hunched rocky skull head with glowing eyes & crystal neck collar
+        const head=model.head=hinge(body,0,1.82,-.24);
+        part(head,"chamfer",tint,[0,.04,0],[.36,.32,.34]);
+        part(head,"ring",trim,[0,-.10,.06],[.28,.28,.22],[Math.PI*.42,0,0]);
+        lordEyes(head,glow,.10,.01,-.24,.068,.032);
+        // Massive crystal-encrusted arms + heavy iron wrist cuffs + 3 glowing crystal claw prongs!
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.66,1.62,-.04,.16,.14);
+          part(arm,"shard",tint,[s*.08,.04,0],[.36,.34,.34],[.12,s*.25,0]);
+          dragonSpecPart(arm,"diamond",gMat,[s*.14,.22,-.04],[.10,.22,.10],[.1,0,-s*.3],true);
+          part(forearm,"shard",trim,[s*.04,-.12,0],[.32,.38,.32]);
+          // Crystal clusters studding forearm
+          for(let c=0;c<4;c++){
+            const ca=c*Math.PI/2;
+            dragonSpecPart(forearm,"diamond",c%2?gMat:aMat,[s*.04+Math.cos(ca)*.20,-.08-(c%2)*.14,Math.sin(ca)*.20],[.09,.22,.09],[.3*Math.sin(ca),ca,-.3*Math.cos(ca)],true);
+          }
+          // Heavy iron wrist cuff ring
+          dragonSpecPart(forearm,"ring",iron,[s*.04,-.30,0],[.27,.27,.30],[Math.PI/2,0,0]);
+          dragonSpecPart(forearm,"facet",gMat,[s*.04,-.34,0],[.28,.16,.28],[0,0,0],true);
+          // 3 Huge glowing crystal claw prongs!
+          for(let f=0;f<3;f++){
+            const fa=f*Math.PI*2/3;
+            dragonSpecPart(forearm,"spike",f===0?aMat:gMat,[s*.04+Math.cos(fa)*.14,-.56,Math.sin(fa)*.14],[.10,.38,.10],[Math.PI+.22*Math.sin(fa),fa,-.22*Math.cos(fa)],true);
+          }
+          dragonGlow(forearm,glow,s*.04,-.50,0,.62,.48);
+        }
+        model.motes=elementalMotes(body,glow,22,2.3,.82,2);
+        return;
+      }
+
+      // 7) SAND GOLEM ELEMENTAL (Image 1 Bottom-Left: Broad hunched cracked sandstone torso, carved ancient turquoise-bronze wrist cuffs, lower body pouring down as a cascading waterfall of golden sand!)
+      if(vf==="sandGolem"){
+        const sandCurtain=lordGlow(glow,.28,.64,.82),cuffMat=dragonMetalMat(trim,.38,.58);
+        const fall=model.current=hinge(body,0,0,0);
+        // Cascading golden sand curtain pouring smoothly to the ground
+        taper(fall,[[0,.04,0,.44,.34],[0,.38,0,.38,.30],[0,.74,0,.35,.28],[0,1.08,0,.38,.30]],[glow,tint],14).material=sandCurtain;
+        lordCurrent(fall,[glow,tint],3,[.08,.42],[1.06,.34],4,.52);
+        // Broad hunched cracked-sandstone upper torso (low-slung fused head-shoulders silhouette!)
+        taper(body,[[0,1.04,0,.38,.52],[0,1.38,-.02,.48,.68],[0,1.72,-.04,.44,.62],[0,1.94,-.08,.28,.40]],[tint,glow],14,[1,0,0]);
+        const head=model.head=hinge(body,0,1.62,-.44);
+        part(head,"chamfer",tint,[0,.06,.06],[.36,.28,.28]);
+        lordEyes(head,accent,.10,.04,-.16,.055,.026);
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.64,1.46,-.04,.12,.14);
+          part(arm,"chamfer",tint,[s*.06,-.12,0],[.34,.38,.34]);
+          // Ornate carved ancient turquoise-bronze cylindrical wrist bracer!
+          lordBracer(forearm,cuffMat,lordGlow(accent,.55),s*.04,-.06,-.02,.25,.28,6);
+          part(forearm,"chamfer",tint,[s*.04,-.34,-.04],[.36,.36,.38]); // Huge chunky sandstone fist!
+        }
+        model.motes=elementalMotes(body,glow,20,1.9,.68,0);
+        return;
+      }
+
+      // 8) SLATE CRYSTAL ELEMENTAL (Image 1 Bottom-Center: Sleek dark-slate jagged stone torso & face, floating stone hip shards, gold-studded black wrist cuffs & glowing blue-white crystal pincer claws!)
+      if(vf==="slateCrystal"){
+        const gold=dragonMetalMat(accent,.24,.78);
+        taper(body,[[0,.86,0,.18,.22],[0,1.22,0,.34,.44],[0,1.62,0,.44,.52],[0,1.86,0,.28,.32]],[trim,tint],10,[1,0,0]);
+        for(let i=0;i<3;i++)part(orbit,"shard",trim,[(i-1)*.22,-.28+(i%2)*.18,0],[.11,.15,.10],[.2,i,0]);
+        const head=model.head=hinge(body,0,1.88,-.12);
+        part(head,"shard",tint,[0,0,0],[.32,.34,.30]);
+        lordEyes(head,accent,.09,.03,-.24,.06,.024);
+        for(const s of [-1,1]){
+          part(body,"shard",tint,[s*.44,1.72,.04],[.28,.34,.28],[.15,s*.2,-s*.25]);
+          dragonSpecPart(body,"diamond",gold,[s*.48,1.92,.02],[.06,.12,.06],[0,0,-s*.25]);
+          const {arm,forearm}=makeArm(s*.62,1.58,0,.16,.18);
+          part(arm,"shard",trim,[s*.06,-.08,0],[.24,.28,.24]);
+          part(forearm,"shard",tint,[s*.04,-.10,0],[.30,.34,.30]);
+          lordBracer(forearm,metalTrim,gold,s*.04,-.12,0,.20,.20,5);
+          // Twin glowing icy blue-white translucent crystal pincer claws!
+          for(const p of [-1,1]){
+            dragonSpecPart(forearm,"spike",gSoft,[s*.04+p*.13,-.46,-.04],[.12,.42,.12],[Math.PI+.15,0,-p*.34],true);
+          }
+          dragonGlow(forearm,glow,s*.04,-.42,-.04,.55,.50);
+        }
+        model.motes=elementalMotes(body,glow,18,2.1,.72,2);
+        return;
+      }
+
+      // 9) OBSIDIAN EARTH FURY (Image 1 Bottom-Right & Image 5 Bottom-Center: Hulking bipedal obsidian gorilla-titan, huge towering central obsidian head-horn, fiery orange jagged grin & eyes, huge crimson-ruby shoulder crystal clusters, heavy slate-blue gauntlets & stomping legs!)
+      if(vf==="obsidianFury"){
+        const ruby=lordGlow(accent,.78,.94,.24),lavaFace=lordGlow(glow,1.2,1,.22),slateArm=material(trim);
+        // Massive gorilla-hunched dark obsidian-earth torso
+        taper(body,[[0,.78,.04,.38,.50],[0,1.22,.02,.58,.74],[0,1.68,.06,.54,.68],[0,2.04,.10,.34,.44]],[tint,0x4c3a32],12,[1,0,0]);
+        // Huge towering pointed obsidian central head-horn & fierce fiery-orange jagged mouth!
+        const head=model.head=hinge(body,0,1.66,-.42);
+        part(head,"shard",trim,[0,.06,.04],[.42,.40,.38]);
+        part(head,"spike",trim,[0,.58,.14],[.28,.92,.32],[-.18,0,0]); // Iconic towering central obsidian horn!
+        lordEyes(head,glow,.14,.08,-.28,.085,.038);
+        // Blazing fiery jagged lava grin!
+        dragonSpecPart(head,"chamfer",lavaFace,[0,-.12,-.30],[.32,.11,.08],[0,0,0],true);
+        for(let t=-2;t<=2;t++)part(head,"spike",trim,[t*.065,-.08,-.35],[.03,.07,.03],[Math.PI,0,0]);
+        // Huge crimson ruby crystal spires bursting from shoulders & back!
+        for(const s of [-1,1]){
+          for(let c=0;c<3;c++){
+            dragonSpecPart(body,"diamond",ruby,[s*(.46+c*.14),1.78+(2-c)*.14,.04+c*.06],[.16,.44-c*.06,.16],[.18,s*.3,-s*(.28+c*.2)],true);
+          }
+          // Heavy bipedal stomping legs
+          const leg=hinge(body,s*.36,.84,0),shin=hinge(leg,s*.04,-.42,0);
+          model.steps.push({leg,shin,side:s});
+          part(leg,"chamfer",tint,[0,-.20,0],[.36,.44,.38]);
+          part(shin,"chamfer",trim,[0,-.22,-.04],[.38,.44,.42]);
+          // Enormous gorilla-like slate-blue rocky forearms & fists!
+          const {arm,forearm}=makeArm(s*.76,1.56,-.06,.16,.14);
+          part(arm,"shard",tint,[s*.06,-.10,0],[.36,.42,.36]);
+          part(forearm,"chamfer",trim,[s*.06,-.24,-.06],[.46,.56,.46]);
+          addClaws(forearm,slateArm,s,-.54,-.16,.13,.26,3);
+        }
+        model.motes=elementalMotes(body,accent,20,2.3,.88,2);
+        return;
+      }
+
+      // 10) CLASSIC SOLAR FLAME ELEMENTAL (Image 2: Broad blazing yellow-white-to-orange flame body tapering to dark smoky ember vortex point, fierce horned fire-teeth face, ornate copper-bronze studded wrist bracers, flame-claw hands!)
+      if(vf==="classicFlame"){
+        const flameBody=lordGlow(glow,1.08,.96,.24),orangeFire=lordGlow(tint,.96,.88,.30),darkTail=lordGlow(0x4a1604,.45,.90,.65);
+        const bronze=dragonMetalMat(trim,.30,.70),gemStud=lordGlow(accent,1.15,1,.20);
+        const tail=model.current=hinge(body,0,0,0);
+        taper(tail,[[0,.06,0,.04],[0,.42,0,.19],[0,.84,0,.32]],[0x3a1204,tint],14).material=darkTail;
+        taper(body,[[0,.82,0,.34,.36],[0,1.22,0,.54,.58],[0,1.62,0,.64,.56],[0,1.94,0,.46,.42],[0,2.16,0,.16,.16]],[tint,glow],14,[1,0,0]).material=flameBody;
+        // Blazing flame-crown spikes licking off shoulders and peak
+        for(let i=-3;i<=3;i++){
+          const a=i*.36;
+          dragonSpecPart(body,"spike",i%2?orangeFire:flameBody,[Math.sin(a)*.52,2.04-Math.abs(i)*.10,.14],[.16,.52,.14],[.22,0,-a*.7],true);
+        }
+        dragonGlow(body,tint,0,1.62,.14,1.65,.52);
+        const head=model.head=hinge(body,0,1.76,-.34);
+        dragonSpecPart(head,"chamfer",orangeFire,[0,0,0],[.34,.30,.28]);
+        lordEyes(head,0xffffb8,.10,.04,-.22,.07,.032);
+        // Fierce jagged fiery grin
+        for(let t=-2;t<=2;t++)dragonSpecPart(head,"spike",flameBody,[t*.055,-.10,-.22],[.03,.08,.03],[Math.PI,0,0],true);
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.68,1.56,-.02,.14,.16);
+          dragonSpecPart(arm,"chamfer",flameBody,[s*.04,-.12,0],[.32,.36,.30]);
+          // Iconic ornate wide bronze studded bracer cuff!
+          lordBracer(forearm,bronze,gemStud,s*.04,-.06,-.02,.27,.26,5);
+          dragonSpecPart(forearm,"chamfer",orangeFire,[s*.04,-.30,-.06],[.26,.28,.24],undefined,true);
+          addClaws(forearm,flameBody,s,-.48,-.12,.09,.28,3);
+        }
+        model.motes=elementalMotes(body,glow,28,2.4,.85,1);
+        return;
+      }
+
+      // 11) CLASSIC MANA ARCANE ELEMENTAL (Image 3: Same iconic broad genie silhouette in translucent magenta-violet plasma laced with bright white-pink arcane veins, dark iron bracers studded with magenta crystals, glowing violet mist beneath!)
+      if(vf==="classicArcane"){
+        const manaMat=lordGlow(tint,.82,.78,.22),veinGlow=lordGlow(glow,1.25,1,.18),iron=dragonMetalMat(trim,.32,.72);
+        const tail=model.current=hinge(body,0,0,0);
+        taper(tail,[[0,.06,0,.04],[0,.46,0,.20],[0,.88,0,.34]],[0x6b189a,tint],14).material=manaMat;
+        taper(body,[[0,.84,0,.35,.36],[0,1.24,0,.56,.58],[0,1.64,0,.66,.54],[0,1.96,0,.46,.42],[0,2.14,0,.18,.18]],[tint,glow],14,[1,0,0]).material=manaMat;
+        // Bright white-pink electric/mana plasma veins coursing across chest & tail!
+        lordCurrent(tail,[glow,accent,tint],3,[.16,.28],[1.78,.54],6.5,.92);
+        dragonGlow(body,tint,0,1.45,0,1.58,.46);
+        dragonGlow(body,accent,0,.24,0,1.15,.38);
+        const head=model.head=hinge(body,0,1.78,-.36);
+        dragonSpecPart(head,"diamond",manaMat,[0,0,0],[.28,.28,.26]);
+        lordEyes(head,0xffffff,.10,.03,-.24,.075,.034);
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.70,1.56,-.02,.14,.16);
+          dragonSpecPart(arm,"chamfer",manaMat,[s*.04,-.12,0],[.32,.36,.30]);
+          // Dark iron bracers studded with blazing magenta crystals!
+          lordBracer(forearm,iron,veinGlow,s*.04,-.06,-.02,.27,.26,5);
+          dragonSpecPart(forearm,"chamfer",manaMat,[s*.04,-.30,-.06],[.26,.28,.24],undefined,true);
+          addClaws(forearm,veinGlow,s,-.48,-.12,.09,.28,3);
+        }
+        model.motes=elementalMotes(body,glow,28,2.4,.85,3);
+        return;
+      }
+
+      // 12) DROPLET WATER SPIRIT (Image 4 #1: Sleek faceted teardrop glowing aqua-blue water crystal body, arching splashing droplet curl crest atop a tiny dark-blue hooded face, flanked by 2 floating curved aqua water-blade arms!)
+      if(vf==="dropletSpirit"){
+        const dropMat=lordGlow(tint,.78,.86,.18),deepBlue=lordGlow(trim,.52,.94,.26);
+        // Glowing teardrop faceted crystal-water body
+        taper(body,[[0,.48,0,.04],[0,.74,0,.32],[0,1.08,0,.44],[0,1.42,0,.36],[0,1.68,0,.20]],[glow,tint],10).material=dropMat;
+        dragonSpecPart(core,"diamond",gMat,[0,-.32,-.26],[.20,.30,.16],[0,0,0],true);
+        // Dark-blue hooded droplet face & curling upward splash crest!
+        const head=model.head=hinge(body,0,1.62,-.04);
+        dragonSpecPart(head,"chamfer",deepBlue,[0,.02,0],[.26,.26,.26]);
+        lordEyes(head,accent,.075,.02,-.22,.052,.028);
+        taper(head,[[0,.18,.02,.14],[.05,.42,.04,.11],[-.06,.68,.02,.07],[.04,.88,0,.025]],[trim,tint],8).material=deepBlue;
+        dragonSpecPart(head,"oval",deepBlue,[.12,.98,0],[.055,.055,.055]);
+        // Two floating curved aqua water-blade arms!
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.46,1.18,0,.08,.12);
+          taper(arm,[[s*.04,.18,0,.05],[s*.08,-.04,0,.11],[s*.04,-.36,-.04,.09],[0,-.62,-.08,.02]],[tint,glow],8).material=gSoft;
+          dragonSpecPart(forearm,"diamond",aMat,[0,-.26,-.06],[.06,.16,.05],[0,0,0],true);
+        }
+        model.motes=elementalMotes(body,glow,22,2.2,.62,0);
+        return;
+      }
+
+      // 13) CALDERA MAGMA ELEMENTAL (Image 4 #2: Jagged dark-basalt & crimson-edged volcanic rim torso brimming with glowing molten lava & lava drips, floating black rubble stones below, two massive detached red-veined clawed basalt arms!)
+      if(vf==="calderaMagma"){
+        const lavaPool=lordGlow(glow,1.25,1,.20),rimRed=lordGlow(accent,.72,1,.46);
+        // Floating black rubble rubble-tail beneath torso
+        for(let i=0;i<5;i++){
+          part(orbit,"shard",tint,[(i%2?1:-1)*(.08+i*.03),-.46+i*.15,(i%3-1)*.08],[.12,.09,.10],[i*.5,i*.8,0]);
+        }
+        // Jagged flaring volcanic crater rim torso!
+        part(body,"shard",tint,[0,1.24,0],[.54,.34,.42]);
+        for(let i=-3;i<=3;i++){
+          const a=i*.42;
+          part(body,"spike",Math.abs(i)>1?trim:tint,[Math.sin(a)*.62,1.62+Math.abs(i)*.06,Math.cos(a)*.12-.10],[.18,.68,.16],[.18,a,-a*.72]);
+        }
+        // Glowing molten lava pool filling the crater top + glowing lava drips pouring down front!
+        dragonSpecPart(body,"oval",lavaPool,[0,1.50,-.04],[.54,.12,.34],[0,0,0],true);
+        dragonSpecPart(body,"disk",lavaPool,[.16,1.26,-.36],[.045,.42,.045],[0,0,0],true);
+        dragonSpecPart(body,"disk",lavaPool,[-.14,1.34,-.34],[.035,.26,.035],[0,0,0],true);
+        const head=model.head=hinge(body,0,1.62,-.18);
+        part(head,"shard",tint,[0,.04,0],[.26,.24,.24]);
+        dragonSpecPart(head,"diamond",lavaPool,[0,.04,-.21],[.09,.06,.04],[0,0,0],true);
+        // Two massive detached dark-charcoal/crimson-veined clawed basalt arms!
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.72,1.24,-.04,.12,.14);
+          part(arm,"shard",tint,[s*.04,-.12,0],[.34,.42,.34],[.12,s*.2,-s*.22]);
+          dragonSpecPart(arm,"shard",rimRed,[s*.16,-.16,-.06],[.16,.34,.18],[.1,0,-s*.3]);
+          part(forearm,"chamfer",trim,[s*.04,-.24,-.06],[.32,.34,.32]);
+          addClaws(forearm,material(trim),s,-.46,-.14,.11,.28,3);
+        }
+        model.motes=elementalMotes(body,glow,24,2.0,.82,1);
+        return;
+      }
+
+      // 14) GLACIAL SHARD ELEMENTAL (Image 4 #3: Ethereal floating constellation of sharp cyan-to-violet ice crystals radiating like a frozen mane around a tiny diamond core-head, detached floating blue-violet ice claw arms, frost shards on ground!)
+      if(vf==="glacialShard"){
+        const iceBright=lordGlow(glow,.90,.88,.16),iceMid=lordGlow(tint,.74,.84,.20),iceViolet=lordGlow(trim,.72,.88,.24);
+        // Ground crystal cluster beneath hover
+        for(let i=0;i<4;i++){
+          const a=i*Math.PI/2;
+          dragonSpecPart(orbit,"spike",iceViolet,[Math.cos(a)*.22,-.66,Math.sin(a)*.22],[.07,.24,.07],[.2*Math.sin(a),a,-.2*Math.cos(a)],true);
+        }
+        // Central diamond floating core-torso & tiny shard head
+        dragonSpecPart(core,"diamond",iceMid,[0,-.10,0],[.24,.38,.20],[0,0,0],true);
+        const head=model.head=hinge(body,0,1.62,-.06);
+        dragonSpecPart(head,"diamond",iceBright,[0,0,0],[.18,.26,.16],[0,0,0],true);
+        lordEyes(head,0x142848,.06,.02,-.15,.042,.024);
+        // Radiating floating constellation of sharp ice shards forming an ethereal crystal mane!
+        const shards=[[0,2.06,.04,.13,.46,0],[ -.26,1.94,.04,.12,.42,.32],[.26,1.94,.04,.12,.42,-.32],
+          [-.48,1.70,.04,.11,.38,.58],[.48,1.70,.04,.11,.38,-.58],[-.34,1.38,.08,.10,.30,.42],[.34,1.38,.08,.10,.30,-.42]];
+        for(const [i,[x,y,z,sx,sy,rz]] of shards.entries()){
+          dragonSpecPart(body,"diamond",i%2?iceBright:iceMid,[x,y,z],[sx,sy,sx],[.1,i*.4,rz],true);
+        }
+        // Detached floating blue-violet jagged ice claw arms!
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.58,1.34,-.02,.12,.16);
+          dragonSpecPart(arm,"diamond",iceMid,[s*.04,-.06,0],[.14,.32,.14],[.12,0,-s*.24],true);
+          dragonSpecPart(forearm,"diamond",iceViolet,[s*.04,-.18,-.04],[.18,.34,.16],[.18,0,-s*.16],true);
+          addClaws(forearm,iceViolet,s,-.40,-.08,.09,.28,3);
+        }
+        model.motes=elementalMotes(body,glow,24,2.3,.78,2);
+        return;
+      }
+
+      // 15) GEODE BOULDER ELEMENTAL (Image 4 #4: Hulking bipedal mound of grey rounded boulders framing a glowing lavender crystal hollow in chest/face with eerie eyes inside, segmented rock legs with purple energy joints, heavy stone arms!)
+      if(vf==="geodeBoulder"){
+        const crystalGlow=lordGlow(glow,1.08,.92,.22),crystalPale=lordGlow(accent,1.15,1,.18);
+        // Blazing lavender crystal cavity heart inside the torso!
+        dragonSpecPart(core,"oval",crystalGlow,[0,.14,-.18],[.36,.40,.28],[0,0,0],true);
+        dragonGlow(body,glow,0,1.56,-.26,1.15,.55);
+        // Ring of massive rounded grey boulders framing the glowing chest/face cavity!
+        for(let i=0;i<9;i++){
+          const a=i*Math.PI*2/9;
+          part(body,"chamfer",i%2?tint:trim,[Math.cos(a)*.52,1.62+Math.sin(a)*.46,.08+Math.abs(Math.cos(a))*.10],[.34,.32,.34],[a*.3,a,a*.2]);
+        }
+        part(body,"chamfer",trim,[0,1.58,.30],[.66,.68,.46]); // Heavy boulder back
+        // Dark hooded spirit face nestled inside the glowing lavender cavity!
+        const head=model.head=hinge(body,0,1.56,-.36);
+        part(head,"chamfer",0x24202c,[0,0,0],[.20,.24,.16]);
+        lordEyes(head,accent,.065,.02,-.15,.046,.024);
+        // Segmented stone bipedal legs with glowing purple energy joints!
+        for(const s of [-1,1]){
+          const leg=hinge(body,s*.28,.96,0),shin=hinge(leg,0,-.46,0);
+          model.steps.push({leg,shin,side:s});
+          dragonSpecPart(leg,"oval",crystalGlow,[0,-.02,0],[.14,.14,.14],[0,0,0],true);
+          part(leg,"shard",tint,[0,-.24,0],[.28,.40,.30]);
+          dragonSpecPart(shin,"oval",crystalPale,[0,.02,0],[.12,.12,.12],[0,0,0],true);
+          part(shin,"shard",trim,[0,-.26,0],[.26,.46,.30]);
+          // Heavy boulder arms with glowing purple seams
+          const {arm,forearm}=makeArm(s*.68,1.56,0,.12,.14);
+          part(arm,"chamfer",tint,[s*.04,-.12,0],[.30,.36,.30]);
+          dragonSpecPart(forearm,"ring",crystalGlow,[s*.04,-.04,0],[.18,.18,.18],[Math.PI/2,0,0],true);
+          part(forearm,"shard",trim,[s*.04,-.24,-.04],[.28,.38,.28]);
+          addClaws(forearm,material(trim),s,-.46,-.08,.09,.22,3);
+        }
+        model.motes=elementalMotes(body,glow,20,2.2,.82,2);
+        return;
+      }
+
+      // 16) MIST CYCLONE ELEMENTAL (Image 4 #5: White-silver rose-swirl cloud vortex torso spiraling upward into a wisp, tapering into a sinuous pearlescent pink-white ribbon tail, detached misty cyan-and-pink clawed arms!)
+      if(vf==="mistCyclone"){
+        const cloudMat=lordGlow(tint,.48,.78,.42),roseMat=lordGlow(accent,.56,.72,.38),arcMat=lordGlow(glow,1.02,.88,.22);
+        const tail=model.current=hinge(body,0,0,0);
+        // Sinuous S-curved pearlescent pink-white wind tail
+        taper(tail,[[0,.12,0,.04],[.14,.46,.04,.16],[-.12,.86,-.04,.24],[.06,1.26,0,.36],[0,1.56,0,.46]],[accent,tint],14).material=roseMat;
+        // Layered rose-swirl cloud vortex rings forming the upper body/head!
+        for(let r=0;r<4;r++){
+          dragonSpecPart(body,"ring",r%2?cloudMat:arcMat,[0,1.42+r*.11,0],[.46-r*.07,.46-r*.07,.32],[Math.PI/2+.12*(r%2?1:-1),r*.4,0],true);
+        }
+        const head=model.head=hinge(body,0,1.72,-.04);
+        dragonSpecPart(head,"oval",cloudMat,[0,0,0],[.34,.24,.32]);
+        taper(head,[[0,.12,0,.14],[.06,.34,.04,.09],[-.08,.56,0,.04],[.08,.72,-.04,.01]],[tint,glow],8).material=cloudMat;
+        lordEyes(head,glow,.09,.01,-.28,.055,.024);
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.62,1.38,-.02,.12,.22);
+          taper(arm,[[0,.12,0,.12],[s*.08,-.14,0,.16],[s*.06,-.38,-.04,.12]],[tint,glow],10).material=cloudMat;
+          taper(forearm,[[0,0,0,.12],[s*.04,-.24,-.06,.14],[s*.02,-.46,-.12,.05]],[accent,glow],8).material=roseMat;
+          addClaws(forearm,arcMat,s,-.48,-.12,.07,.20,3);
+        }
+        model.motes=elementalMotes(body,glow,24,2.2,.75,0);
+        return;
+      }
+
+      // 17) ARMORED LAVA ELEMENTAL (Image 5 Top-Left: Towering blazing yellow-orange swirling lava vortex pillar, sleek dark-obsidian segmented chestplate & horned obsidian helmet with fiery eyes, blazing molten claw hands!)
+      if(vf==="armoredLava"){
+        const lavaMat=lordGlow(glow,1.16,1,.26),hotOrange=lordGlow(accent,1.02,1,.32),obsid=dragonMetalMat(tint,.34,.66);
+        const vortex=model.current=hinge(body,0,0,0);
+        taper(vortex,[[0,.04,0,.44,.40],[.06,.42,.02,.32,.30],[-.05,.86,0,.28,.26],[0,1.28,0,.38,.36],[0,1.66,0,.44,.40]],[accent,glow],14).material=lavaMat;
+        lordCurrent(vortex,[glow,accent],3,[.08,.44],[1.42,.34],9,.88);
+        // Sleek dark-obsidian breastplate & spiky shoulder fins!
+        dragonSpecPart(body,"chamfer",obsid,[0,1.52,-.08],[.64,.62,.42]);
+        dragonSpecPart(core,"diamond",hotOrange,[0,.10,-.30],[.14,.28,.06],[0,0,0],true);
+        const head=model.head=hinge(body,0,2.04,-.06);
+        dragonSpecPart(head,"facet",obsid,[0,.04,0],[.36,.42,.36]);
+        dragonSpecPart(head,"spike",obsid,[0,.38,.02],[.14,.42,.18],[-.12,0,0]); // Horned helm crest
+        lordEyes(head,glow,.095,.03,-.24,.065,.028);
+        for(const s of [-1,1]){
+          dragonHorn(head,[[s*.14,.18,0,.07],[s*.26,.34,.04,.045],[s*.22,.50,.06,.008]],[tint,glow]);
+          const {arm,forearm}=makeArm(s*.56,1.68,0,.12,.16);
+          dragonSpecPart(arm,"shard",obsid,[s*.10,.10,0],[.34,.28,.34],[.12,s*.24,-s*.36]);
+          dragonSpecPart(arm,"chamfer",lavaMat,[s*.04,-.12,0],[.20,.26,.20],undefined,true);
+          dragonSpecPart(forearm,"chamfer",obsid,[s*.04,-.12,0],[.28,.30,.28]);
+          dragonSpecPart(forearm,"chamfer",lavaMat,[s*.04,-.34,-.06],[.24,.24,.24],undefined,true);
+          addClaws(forearm,lavaMat,s,-.50,-.12,.08,.24,3);
+        }
+        model.motes=elementalMotes(body,glow,24,2.5,.75,1);
+        return;
+      }
+
+      // 18) GLACIER FROST ELEMENTAL (Image 5 Top-Center-Left: Chunky frosted glacier-ice torso with white snow cap, dark hooded ice face & glowing eyes, floating jagged icicle shoulder clusters, heavy floating ice-block forearms!)
+      if(vf==="glacierFrost"){
+        const iceBlock=lordGlow(tint,.54,.84,.18),snowCap=material(accent);
+        dragonSpecPart(body,"shard",iceBlock,[0,1.26,0],[.62,.68,.52]);
+        part(body,"chamfer",accent,[0,1.66,.02],[.58,.30,.48]); // Frosted snow-cap shoulders
+        const head=model.head=hinge(body,0,1.68,-.26);
+        dragonSpecPart(head,"chamfer",iceBlock,[0,.04,.06],[.38,.36,.34]);
+        part(head,"oval",0x10283e,[0,.02,-.14],[.22,.22,.12]);
+        lordEyes(head,glow,.08,.02,-.24,.06,.028);
+        for(const s of [-1,1]){
+          // Floating jagged icicle clusters soaring above each shoulder!
+          for(let c=0;c<3;c++){
+            dragonSpecPart(body,"spike",c%2?gSoft:iceBlock,[s*(.42+c*.16),1.88+(c===1?.24:0),.06],[.12,.58-c*.08,.12],[.12,0,-s*(.2+c*.2)],true);
+          }
+          const {arm,forearm}=makeArm(s*.68,1.38,0,.14,.16);
+          dragonSpecPart(arm,"shard",iceBlock,[s*.06,-.06,0],[.28,.30,.28]);
+          dragonSpecPart(forearm,"shard",iceBlock,[s*.06,-.24,-.04],[.34,.42,.34]);
+          dragonSpecPart(forearm,"diamond",gMat,[s*.06,-.22,-.22],[.10,.18,.08],[0,0,0],true);
+          addClaws(forearm,gSoft,s,-.50,-.08,.10,.26,3);
+        }
+        for(let i=0;i<5;i++){
+          const a=i*Math.PI*2/5;
+          dragonSpecPart(orbit,"spike",iceBlock,[Math.cos(a)*.52,-.32+(i%2)*.16,Math.sin(a)*.50],[.09,.26,.09],[.2,a,.3]);
+        }
+        model.motes=elementalMotes(body,glow,24,2.3,.82,2);
+        return;
+      }
+
+      // 19) ARMORED STORM ELEMENTAL (Image 5 Top-Right: Metallic blue-steel swirling wind armor plates, conical spiral tornado-helm, stormy vapor tail, blazing crackling blue-white lightning vortex ring sweeping around its arm!)
+      if(vf==="armoredStorm"){
+        const stormSteel=dragonMetalMat(tint,.28,.78),silverEdge=dragonMetalMat(0x98b8d6,.22,.82),vaporMat=lordGlow(trim,.38,.58,.52);
+        const tail=model.current=hinge(body,0,0,0);
+        taper(tail,[[0,.08,0,.14],[0,.46,.04,.34],[0,.92,0,.44],[0,1.26,0,.38]],[trim,tint],14).material=vaporMat;
+        lordCurrent(tail,[glow,accent,tint],3,[.12,.48],[1.28,.36],-10,.72);
+        dragonSpecPart(body,"chamfer",stormSteel,[0,1.50,0],[.76,.68,.52]);
+        dragonSpecPart(body,"facet",silverEdge,[0,1.54,-.26],[.52,.44,.14]);
+        dragonSpecPart(core,"diamond",gMat,[0,.08,-.35],[.14,.22,.06],[0,0,0],true);
+        // Conical spiral tornado-steel helm!
+        const head=model.head=hinge(body,0,2.04,-.04);
+        dragonSpecPart(head,"chamfer",stormSteel,[0,0,0],[.36,.34,.34]);
+        for(let r=0;r<4;r++)dragonSpecPart(head,"ring",r%2?silverEdge:stormSteel,[0,.18+r*.12,0],[.28-r*.05,.28-r*.05,.24],[Math.PI/2+.1,r*.5,0]);
+        dragonSpecPart(head,"spike",silverEdge,[0,.64,0],[.12,.28,.12]);
+        lordEyes(head,glow,.09,.02,-.24,.065,.026);
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.64,1.62,0,.12,.14);
+          dragonSpecPart(arm,"shard",stormSteel,[s*.10,.10,0],[.40,.34,.38],[.12,s*.2,-s*.24]);
+          dragonSpecPart(arm,"shard",silverEdge,[s*.24,.28,0],[.16,.34,.18],[0,0,-s*.48]);
+          dragonSpecPart(forearm,"chamfer",stormSteel,[s*.04,-.18,-.02],[.30,.38,.30]);
+          addClaws(forearm,silverEdge,s,-.44,-.08,.09,.24,3);
+        }
+        // Iconic blazing white-blue lightning blade/ring vortex sweeping around right forearm!
+        const rF=model.joints[1].forearm;
+        const disc=hinge(rF,.06,-.24,-.12);
+        dragonSpecPart(disc,"ring",gMat,[0,0,0],[.54,.54,.35],[Math.PI*.32,0,.24],true);
+        dragonSpecPart(disc,"ring",aMat,[0,0,0],[.42,.42,.28],[Math.PI*.32,0,.24],true);
+        model.counterRing=disc;
+        model.arcs.push(dragonArc(body,[[.42,1.65,.12],[.72,1.98,.08],[.55,2.24,.18],[.88,2.38,.12]],glow,.018));
+        model.motes=elementalMotes(body,glow,24,2.4,.85,3);
+        return;
+      }
+
+      // 20) BOUND FURNACE ELEMENTAL (Image 5 Bottom-Left: Craggy cracked incandescent rock-lava torso with blazing multi-spiked fire crown, floating molten legs/embers, two massive dark iron brazier cuffs on forearms roaring with vertical flames!)
+      if(vf==="boundFurnace"){
+        const lavaCrack=lordGlow(glow,1.18,1,.28),fireRed=lordGlow(accent,1.02,.88,.30),iron=dragonMetalMat(trim,.34,.76);
+        taper(body,[[0,.72,0,.18,.22],[0,1.16,0,.38,.44],[0,1.58,0,.48,.46],[0,1.84,0,.34,.34]],[tint,glow],10);
+        dragonSpecPart(core,"diamond",lavaCrack,[0,-.02,-.28],[.18,.34,.12],[0,0,0],true);
+        dragonGlow(body,accent,0,1.56,.06,1.55,.55);
+        for(let i=0;i<4;i++){
+          const a=i*Math.PI/2;
+          dragonSpecPart(orbit,"spike",i%2?lavaCrack:fireRed,[Math.cos(a)*.32,-.36,Math.sin(a)*.32],[.10,.30,.10],[Math.PI,a,0],true);
+        }
+        const head=model.head=hinge(body,0,1.94,-.06);
+        part(head,"shard",tint,[0,0,0],[.34,.32,.32]);
+        lordEyes(head,0xffffb8,.095,.03,-.24,.065,.028);
+        // Blazing spiky crown of flames & obsidian points
+        for(let i=-2;i<=2;i++){
+          dragonSpecPart(head,"spike",i%2?lavaCrack:fireRed,[i*.11,.36-Math.abs(i)*.05,0],[.09,.44,.09],[0,0,-i*.22],true);
+        }
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.64,1.58,0,.14,.16);
+          part(arm,"shard",tint,[s*.04,-.06,0],[.26,.28,.26]);
+          // Massive dark-iron brazier cuff clamped around each forearm roaring with flames!
+          dragonSpecPart(forearm,"facet",iron,[s*.04,-.08,0],[.54,.26,.54]);
+          dragonSpecPart(forearm,"ring",lavaCrack,[s*.04,.06,0],[.30,.30,.24],[Math.PI/2,0,0],true);
+          dragonSpecPart(forearm,"spike",lavaCrack,[s*.04,.30,0],[.24,.56,.24],[0,0,0],true); // Vertical roaring brazier flame!
+          dragonSpecPart(forearm,"spike",fireRed,[s*.04,-.38,0],[.22,.46,.22],[Math.PI,0,0],true); // Molten fiery fist beneath cuff!
+          dragonGlow(forearm,glow,s*.04,.16,0,.78,.54);
+        }
+        model.motes=elementalMotes(body,glow,28,2.4,.85,1);
+        return;
+      }
+
+      // 21) TIDAL WAVE ELEMENTAL (Image 5 Bottom-Center-Left: Sculpted translucent turquoise crystal-water torso tapering into sparkling sea spray, sweeping frothy wave-crest pauldrons, angular dark-sapphire glowing-eyed face, curved aqua claw arms!)
+      if(vf==="tidalWave"){
+        const aquaMat=lordGlow(tint,.64,.78,.16),foamMat=lordGlow(glow,.88,.88,.22),deepFace=lordGlow(trim,.56,.96,.24);
+        const tail=model.current=hinge(body,0,0,0);
+        taper(tail,[[0,.10,0,.16],[0,.46,0,.32],[0,.92,0,.44],[0,1.42,0,.52],[0,1.72,0,.40]],[trim,tint],14).material=aquaMat;
+        lordCurrent(tail,[glow,accent,tint],3,[.10,.48],[1.48,.42],8.5,.74);
+        const head=model.head=hinge(body,0,1.88,-.12);
+        dragonSpecPart(head,"diamond",deepFace,[0,.02,0],[.28,.34,.28]);
+        dragonSpecPart(head,"spike",foamMat,[0,.34,.04],[.22,.34,.22],[-.2,0,0],true);
+        lordEyes(head,accent,.09,.04,-.22,.064,.026);
+        for(const s of [-1,1]){
+          // Dramatic sweeping frothy sculpted wave-crest pauldrons!
+          const crest=fanFin(body,[s*.36,1.56,.04],[
+            [s*.52,1.94,-.08],[s*.86,2.08,.04],[s*1.04,1.82,.16],[s*.92,1.52,.18],[s*.62,1.42,.10]
+          ],[tint,accent,glow],.055,2);
+          crest.material=foamMat;
+          const {arm,forearm}=makeArm(s*.62,1.52,-.02,.14,.18);
+          taper(arm,[[0,.10,0,.18],[s*.08,-.18,0,.22],[s*.08,-.38,-.02,.18]],[trim,tint],10).material=aquaMat;
+          taper(forearm,[[0,.04,0,.17],[s*.04,-.24,-.06,.20],[s*.02,-.42,-.10,.12]],[tint,glow],10).material=foamMat;
+          addClaws(forearm,foamMat,s,-.48,-.12,.09,.24,3);
+        }
+        model.motes=elementalMotes(body,glow,24,2.2,.80,0);
+        return;
+      }
+
+      // 22) CYCLONE WIND ELEMENTAL (Image 5 Bottom-Right: Tightly wrapped horizontal silver-white tornado ribbon torso, tiny glowing wind-sprite head perched atop, crackling bright cyan lightning arcs inside wind bands, dark-violet-tipped misty claw arms!)
+      if(vf==="cycloneWind"){
+        const windMat=lordGlow(tint,.42,.74,.44),paleBand=lordGlow(accent,.56,.82,.38),clawTip=lordGlow(trim,.50,.86,.40);
+        const vortex=model.current=hinge(body,0,0,0);
+        taper(vortex,[[0,.08,0,.08],[0,.46,0,.22],[0,.92,0,.38],[0,1.38,0,.52],[0,1.72,0,.44]],[trim,tint],14).material=windMat;
+        // Tightly wound horizontal tornado bands!
+        for(let r=0;r<7;r++){
+          const y=.44+r*.20,rad=.22+Math.sin(r/6*Math.PI*.85)*.36;
+          dragonSpecPart(vortex,"ring",r%2?paleBand:windMat,[0,y,0],[rad,rad,.32],[Math.PI/2+.10*(r%2?1:-1),r*.6,0],true);
+        }
+        // Crackling bright cyan lightning arcs weaving through the tornado!
+        const arc1=dragonArc(body,[[-.44,1.22,-.32],[-.12,1.32,-.44],[.22,1.18,-.42],[.46,1.36,-.28]],glow,.020);
+        const arc2=dragonArc(body,[[-.36,1.62,-.36],[0,1.52,-.46],[.38,1.68,-.32]],glow,.018);
+        model.arcs.push(arc1,arc2);
+        const head=model.head=hinge(body,0,1.94,-.06);
+        dragonSpecPart(head,"chamfer",paleBand,[0,.04,0],[.26,.28,.26]);
+        lordEyes(head,glow,.075,.02,-.22,.058,.024);
+        for(const s of [-1,1]){
+          const {arm,forearm}=makeArm(s*.62,1.52,0,.14,.18);
+          taper(arm,[[0,.10,0,.18],[s*.08,-.16,0,.20],[s*.06,-.36,-.02,.15]],[tint,accent],10).material=windMat;
+          dragonSpecPart(forearm,"chamfer",clawTip,[s*.04,-.22,-.04],[.24,.32,.24]);
+          addClaws(forearm,gMat,s,-.44,-.08,.09,.26,3);
+        }
+        model.motes=elementalMotes(body,glow,24,2.3,.80,3);
+        return;
+      }
+    }
+
     function elementalLord(root,rig,data){
       const body=hinge(root,0,0,0),orbit=hinge(body,0,.70,0);
       const core=hinge(body,0,1.50,0);
-      const model=rig.elemental={body,orbit,core,joints:[],earth:data.element==="earth",attack:data.profile.strike.kind,
-        lean:.10,vanes:[],steps:[],arcs:[]};
+      const model=rig.elemental={body,orbit,core,joints:[],earth:data.element==="earth",attack:data.profile.strike?.kind||"shot",
+        lean:.10,vanes:[],steps:[],arcs:[],motes:null};
       body.name="Corpo do senhor elemental";
-      const build={fire:fireLord,wind:windLord,water:waterLord,earth:earthLord};
-      (build[data.element]||elementalGuardian)(model,data);
+      const build={fire:fireLord,wind:windLord,water:waterLord,earth:earthLord,ice:iceLord,lightning:lightningLord,nature:natureLord,arcane:arcaneLord,convergence:convergenceLord};
+      (build[data.element]||arcaneLord)(model,data);
     }
     function lordArm(model,side,x,y,elbow,rest){
       const arm=hinge(model.body,side*x,y,.026),forearm=hinge(arm,side*elbow,-.38,-.018);
@@ -4170,320 +4993,575 @@ globalThis.QuimiCraftWildlife=(()=>{
       const {body,core,orbit}=model;
       const obsidian=ancestral?trim:0x291d23,plate=ancestral?0x5b342c:0x503631;
       const ember=ancestral?0xf85a0e:0xff4505,hot=ancestral?0xffcd65:0xffa51d;
-      const lava=lordGlow(ember,1.04,1,.55),gold=lordGlow(hot,.91);
+      const lava=lordGlow(ember,1.08,1,.48),gold=lordGlow(hot,1.02),bronze=dragonMetalMat(0x8a5228,.28,.76);
       const flame=dragonSpecialMat("senhor:asas-de-fogo",()=>new T.MeshStandardMaterial({
         vertexColors:true,color:new T.Color(0xff8f26).convertSRGBToLinear(),
-        emissive:new T.Color(0xf94006).convertSRGBToLinear(),emissiveIntensity:.43,roughness:.76,side:T.DoubleSide
+        emissive:new T.Color(0xf94006).convertSRGBToLinear(),emissiveIntensity:.54,roughness:.68,side:T.DoubleSide
       }));
-      dragonSpecPart(body,"chamfer",lava,[0,1.30,.025],[.63,.64,.38]);
-      part(body,"chamfer",obsidian,[0,.94,.035],[.53,.32,.34]);
-      part(body,"diamond",plate,[0,1.45,-.24],[.235,.34,.075],[0,0,0]);
-      dragonSpecPart(core,"diamond",gold,[0,-.02,-.322],[.111,.15,.052]);
-      part(body,"facet",obsidian,[0,1.76,.05],[.42,.23,.36]);
-      const head=model.head=hinge(body,0,1.96,-.015);
-      part(head,"chamfer",obsidian,[0,.02,0],[.34,.34,.31]);
-      part(head,"shard",plate,[0,-.075,-.15],[.195,.119,.115],[.12,0,0]);
-      part(head,"diamond",hot,[0,.205,-.12],[.065,.138,.053],[0,0,0],true);
-      lordEyes(head,hot,.105,.035,-.211,.061,.027);
+      // Swirling flame-vortex pedestal ring beneath boots!
+      const pedestal=model.current=hinge(body,0,.04,0);
+      lordCurrent(pedestal,[ember,hot],2,[.04,.58],[.42,.42],8,.72);
+      dragonSpecPart(body,"chamfer",lava,[0,1.30,.025],[.66,.68,.40]);
+      part(body,"chamfer",obsidian,[0,.94,.035],[.56,.34,.36]);
+      // Sculpted segmented obsidian-plate ribcage with glowing furnace core!
+      part(body,"diamond",plate,[0,1.46,-.25],[.28,.38,.085],[0,0,0]);
+      for(let r=0;r<3;r++)dragonSpecPart(body,"facet",bronze,[0,1.14+r*.19,-.23],[.44-r*.05,.065,.12]);
+      dragonSpecPart(core,"diamond",gold,[0,-.02,-.335],[.14,.20,.065],[0,0,0],true);
+      dragonGlow(body,hot,0,1.48,-.36,1.05,.52);
+      part(body,"facet",obsidian,[0,1.76,.05],[.45,.25,.38]);
+      // Blazing Crowned Fiery Ring Halo behind shoulders!
+      const halo=model.halo=hinge(body,0,1.98,.26);
+      dragonSpecPart(halo,"ring",gold,[0,0,0],[.72,.72,.45],[0,0,0],true);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        dragonSpecPart(halo,"spike",i%2?gold:lava,[Math.sin(a)*.82,Math.cos(a)*.82,0],[.09,.24,.07],[0,0,-a],true);
+      }
+      const head=model.head=hinge(body,0,1.98,-.015);
+      part(head,"chamfer",obsidian,[0,.02,0],[.36,.36,.33]);
+      part(head,"shard",plate,[0,-.075,-.16],[.21,.13,.12],[.12,0,0]);
+      // Royal multi-spike obsidian-flame diadem crown!
+      for(let i=-2;i<=2;i++){
+        dragonSpecPart(head,"spike",i===0?gold:lava,[i*.095,.29-Math.abs(i)*.035,-.08],[.065,.28-Math.abs(i)*.03,.065],[-.12,0,-i*.22],true);
+      }
+      lordEyes(head,hot,.108,.038,-.222,.068,.030);
       for(const side of [-1,1]){
-        dragonHorn(head,[[side*.132,.11,.027,.093],[side*.19,.226,.055,.079],[side*.16,.361,.046,.043],
-          [side*.23,.47,.10,.006]],[obsidian,plate]);
-        part(body,"shard",obsidian,[side*.253,1.494,-.092],[.25,.27,.24],[.13,side*.29,side*.32]);
-        part(body,"shard",plate,[side*.205,1.21,-.211],[.158,.129,.083],[.23,0,side*.33]);
-        const {arm,forearm}=lordArm(model,side,.54,1.60,.09,.13);
-        dragonSpecPart(arm,"chamfer",lava,[side*.039,-.19,0],[.30,.37,.26]);
-        part(arm,"shard",obsidian,[side*.08,.037,.012],[.27,.25,.28],[.25,side*.29,-side*.43]);
-        part(arm,"shard",plate,[side*.196,.162,.014],[.132,.265,.147],[.18,0,-side*.44]);
-        part(forearm,"chamfer",obsidian,[side*.025,-.116,-.019],[.319,.33,.30],[.17,0,-side*.22]);
-        part(forearm,"facet",plate,[side*.018,-.232,-.038],[.34,.12,.32]);
-        dragonSpecPart(forearm,"chamfer",lava,[side*.018,-.306,-.064],[.24,.21,.25]);
+        dragonHorn(head,[[side*.132,.11,.027,.096],[side*.20,.23,.055,.082],[side*.18,.38,.046,.046],
+          [side*.26,.52,.11,.006]],[obsidian,plate]);
+        part(body,"shard",obsidian,[side*.26,1.50,-.092],[.28,.29,.26],[.13,side*.29,side*.32]);
+        part(body,"shard",plate,[side*.21,1.21,-.215],[.17,.14,.09],[.23,0,side*.33]);
+        const {arm,forearm}=lordArm(model,side,.56,1.62,.09,.13);
+        dragonSpecPart(arm,"chamfer",lava,[side*.039,-.19,0],[.31,.38,.27]);
+        part(arm,"shard",obsidian,[side*.09,.045,.012],[.31,.29,.31],[.25,side*.29,-side*.43]);
+        part(arm,"shard",plate,[side*.21,.19,.014],[.15,.30,.16],[.18,0,-side*.44]);
+        dragonSpecPart(arm,"diamond",gold,[side*.22,.32,.01],[.07,.16,.07],[0,0,-side*.4],true);
+        part(forearm,"chamfer",obsidian,[side*.025,-.116,-.019],[.33,.34,.31],[.17,0,-side*.22]);
+        lordBracer(forearm,bronze,gold,side*.02,-.18,-.03,.19,.18,4);
+        dragonSpecPart(forearm,"chamfer",lava,[side*.018,-.31,-.064],[.25,.22,.26]);
         for(let i=0;i<3;i++){
-          part(forearm,"shard",obsidian,[(i-1)*.071,-.323,-.181],[.049,.072,.032],[.24,0,(i-1)*.15]);
+          part(forearm,"shard",obsidian,[(i-1)*.074,-.33,-.185],[.052,.080,.034],[.24,0,(i-1)*.15]);
         }
-        const leg=hinge(body,side*.24,.92,.075),shin=hinge(leg,side*.08,-.416,-.021);
+        const leg=hinge(body,side*.25,.92,.075),shin=hinge(leg,side*.08,-.416,-.021);
         model.steps.push({leg,shin,side});
-        dragonSpecPart(leg,"chamfer",lava,[side*.045,-.20,-.011],[.28,.46,.31],[0,0,side*.2]);
-        part(leg,"shard",obsidian,[side*.065,-.14,-.127],[.183,.231,.129],[.14,side*.12,side*.19]);
-        part(shin,"chamfer",obsidian,[side*.018,-.15,.009],[.236,.33,.23],[.20,0,side*.14]);
-        dragonSpecPart(shin,"shard",lava,[side*.011,-.358,-.09],[.17,.13,.223]);
+        dragonSpecPart(leg,"chamfer",lava,[side*.045,-.20,-.011],[.29,.47,.32],[0,0,side*.2]);
+        part(leg,"shard",obsidian,[side*.065,-.14,-.13],[.195,.24,.14],[.14,side*.12,side*.19]);
+        part(shin,"chamfer",obsidian,[side*.018,-.15,.009],[.25,.34,.24],[.20,0,side*.14]);
+        dragonSpecPart(shin,"shard",lava,[side*.011,-.358,-.09],[.18,.14,.24]);
         for(const toe of [-1,0,1])dragonSpecPart(shin,"spike",gold,[side*.014+toe*.084,-.392,-.23],
-          [.061,.144,.060],[-1.33,0,toe*.19]);
+          [.064,.155,.062],[-1.33,0,toe*.19]);
         const wing=hinge(body,side*.38,1.68,.24);
         model.vanes.push({node:wing,side,opening:-.12});
-        const tips=[[.08,.30,.03],[.29,.67,.04],[.49,.83,.07],[.64,.96,.06],[.72,.80,.17],
-          [.95,.61,.22],[1.03,.31,.30],[1.13,.09,.38],[.77,.28,.28],[.64,.45,.17],
-          [.74,-.25,.31],[.51,-.04,.21],[.33,.22,.11],[.39,-.43,.22],[.21,-.22,.13],[.10,-.04,.02]];
+        const tips=[[.08,.30,.03],[.30,.72,.04],[.52,.92,.07],[.70,1.08,.06],[.78,.86,.17],
+          [1.04,.66,.22],[1.12,.34,.30],[1.24,.10,.38],[.82,.30,.28],[.68,.48,.17],
+          [.80,-.28,.31],[.54,-.04,.21],[.34,.22,.11],[.42,-.46,.22],[.22,-.22,.13],[.10,-.04,.02]];
         const edge=tips.map(([x,y,z])=>[side*x,y,z]);
-        const membrane=fanFin(wing,[0,0,0],edge,[0xb52409,hot,0xd34b0f],.022,2);
+        const membrane=fanFin(wing,[0,0,0],edge,[0xb52409,hot,0xd34b0f],.024,2);
         membrane.material=flame;
         for(const i of [3,7,10,13]){
           const [x,y,z]=edge[i];
-          taper(wing,[[0,.025,-.035,.027],[x*.43,y*.67+.13,z*.4-.051,.024],
-            [x*.80,y*.83+.07,z*.76-.048,.014],[x,y,z-.011,.002]],[ember,hot],7).material=gold;
+          taper(wing,[[0,.025,-.035,.030],[x*.43,y*.67+.13,z*.4-.051,.026],
+            [x*.80,y*.83+.07,z*.76-.048,.016],[x,y,z-.011,.002]],[ember,hot],7).material=gold;
         }
-        for(let i=0;i<3;i++){
-          const x=side*(.31+i*.125);
-          dragonSpecPart(orbit,"diamond",i===1?gold:lava,[x,-.18+i*.17,i%2?.31:-.24],
-            [.026,.073-i*.009,.029],[.24,0,side*.29],true);
+        for(let i=0;i<4;i++){
+          const x=side*(.34+i*.13);
+          dragonSpecPart(orbit,"diamond",i%2?gold:lava,[x,-.14+i*.16,i%2?.36:-.28],
+            [.042,.105-i*.01,.042],[.24,0,side*.29],true);
         }
       }
       const {forearm}=model.joints[1],weapon=hinge(forearm,.04,-.31,-.091);
       if(ancestral){
-        weapon.name="Malho de forja";
+        weapon.name="Malho Sulfúrico de Forja";
         weapon.rotation.set(.88,.07,-.21);
-        link(weapon,plate,[0,.13,0],[0,-.55,0],.052);
-        part(weapon,"facet",obsidian,[0,-.50,0],[.38,.51,.39],[0,0,Math.PI/2]);
-        for(const side of [-1,1])part(weapon,"facet",tint,[side*.209,-.50,0],[.43,.102,.42],[0,0,Math.PI/2]);
-        part(weapon,"diamond",glow,[0,-.50,-.204],[.071,.115,.026],[0,0,0],true);
+        link(weapon,0x8a5228,[0,.26,0],[0,-.64,0],.058);
+        part(weapon,"facet",obsidian,[0,-.58,0],[.46,.58,.46],[0,0,Math.PI/2]);
+        for(const side of [-1,1]){
+          dragonSpecPart(weapon,"facet",bronze,[side*.26,-.58,0],[.50,.12,.50],[0,0,Math.PI/2]);
+          dragonSpecPart(weapon,"spike",gold,[side*.36,-.58,0],[.11,.22,.11],[0,0,-side*Math.PI/2],true);
+        }
+        dragonSpecPart(weapon,"diamond",gold,[0,-.58,-.25],[.12,.16,.05],[0,0,0],true);
+        dragonGlow(weapon,hot,0,-.58,0,.95,.55);
       }else{
-        weapon.name="Lança de escória";
+        weapon.name="Alabarda Solar das Brasas";
         weapon.rotation.set(-.18,0,-.14);
-        link(weapon,obsidian,[0,-.34,.013],[0,.70,.013],.039);
-        part(weapon,"facet",plate,[0,.65,.012],[.178,.116,.173]);
-        part(weapon,"diamond",obsidian,[0,.875,.01],[.16,.316,.076],[0,.25,0]);
-        dragonSpecPart(weapon,"diamond",gold,[0,.89,-.054],[.069,.266,.033],[0,.25,0]);
+        link(weapon,0x8a5228,[0,-.42,.013],[0,.84,.013],.044);
+        dragonSpecPart(weapon,"ring",gold,[0,.74,.012],[.22,.22,.12],[0,0,0],true);
+        part(weapon,"diamond",obsidian,[0,1.02,.01],[.20,.38,.085],[0,.25,0]);
+        dragonSpecPart(weapon,"diamond",gold,[0,1.04,-.054],[.10,.32,.042],[0,.25,0],true);
+        dragonGlow(weapon,hot,0,.94,0,.85,.48);
       }
+      model.motes=elementalMotes(body,hot,34,2.5,.95,1);
     }
     function windLord(model,{ancestral,trim,glow}){
       const {body,core,orbit,arcs}=model;
       const steel=ancestral?trim:0x2b435e,edge=ancestral?0xacb9d6:0x89aeca,shadow=0x182736;
       const light=ancestral?glow:0x8cdaff,cloud=ancestral?0x6880b3:0xa8c9e6;
-      const metal=dragonMetalMat(steel,.43,.54),rim=dragonMetalMat(edge,.32,.52);
+      const metal=dragonMetalMat(steel,.36,.62),rim=dragonMetalMat(edge,.24,.68),gLight=lordGlow(light,.95);
       const current=model.current=hinge(body,0,0,0);
-      taper(current,[[0,.14,0,.24,.30],[.09,.36,.05,.32,.44],[-.06,.62,.02,.28,.37],
-        [.04,.84,0,.36,.39],[0,1.10,.06,.35,.44],[0,1.34,.035,.27,.33]],[steel,cloud],12)
-        .material=lordGlow(cloud,.32,.36,.67);
-      lordCurrent(current,[cloud,edge,light],3,[.14,.46],[1.38,.30],-8.7,.58);
-      for(let i=0;i<5;i++){
-        const a=i*Math.PI*2/5;
-        part(orbit,"chamfer",cloud,[.38*Math.sin(a),-.48+(i%3)*.12,.41*Math.cos(a)],
-          [.49,.20,.29],[.16,a,.14],false,.34);
+      taper(current,[[0,.10,0,.22,.28],[.09,.36,.05,.34,.46],[-.06,.62,.02,.30,.39],
+        [.04,.84,0,.38,.42],[0,1.10,.06,.37,.46],[0,1.34,.035,.29,.35]],[steel,cloud],14)
+        .material=lordGlow(cloud,.36,.42,.62);
+      lordCurrent(current,[cloud,edge,light],4,[.12,.52],[1.42,.34],-10.5,.66);
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3;
+        part(orbit,"chamfer",cloud,[.44*Math.sin(a),-.48+(i%3)*.12,.45*Math.cos(a)],
+          [.52,.22,.32],[.16,a,.14],false,.40);
       }
-      if(ancestral){
-        part(orbit,"ring",light,[0,-.13,0],[.47,.47,.26],[Math.PI*.43,.16,0],true,.74);
-        const counterRing=model.counterRing=hinge(orbit,0,-.33,0);
-        part(counterRing,"ring",edge,[0,0,0],[.38,.38,.22],[Math.PI*.57,-.26,0],true,.66);
-      }
-      dragonSpecPart(body,"chamfer",metal,[0,1.36,.018],[.81,.68,.50]);
-      part(body,"shard",shadow,[0,1.22,-.188],[.36,.32,.168],[.20,0,0]);
-      dragonSpecPart(body,"diamond",rim,[0,1.50,-.274],[.27,.27,.10],[.24,0,0]);
-      part(core,"diamond",light,[0,0,-.345],[.107,.126,.041],[0,0,0],true);
-      const head=model.head=hinge(body,0,1.95,-.006);
-      part(head,"chamfer",shadow,[0,.019,0],[.359,.367,.35]);
-      dragonSpecPart(head,"facet",metal,[0,-.098,-.088],[.46,.21,.31],[.17,0,0]);
-      lordEyes(head,light,.099,.039,-.24,.075,.022);
-      part(head,"diamond",edge,[0,.18,-.116],[.078,.22,.075],[.25,0,0]);
+      // Counter-rotating dual astrolabe tempest rings for ALL Wind/Storm Lords!
+      const halo=model.halo=hinge(body,0,1.88,.24);
+      dragonSpecPart(halo,"ring",rim,[0,0,0],[.74,.74,.40],[0,0,0]);
+      dragonSpecPart(halo,"ring",gLight,[0,0,0],[.58,.58,.30],[.35,.25,0],true);
+      const counterRing=model.counterRing=hinge(orbit,0,-.22,0);
+      dragonSpecPart(counterRing,"ring",gLight,[0,0,0],[.56,.56,.26],[Math.PI*.48,.22,0],true);
+      if(ancestral)dragonSpecPart(counterRing,"ring",rim,[0,0,0],[.44,.44,.22],[Math.PI*.56,-.28,0]);
+      dragonSpecPart(body,"chamfer",metal,[0,1.38,.018],[.84,.72,.52]);
+      part(body,"shard",shadow,[0,1.22,-.195],[.38,.34,.18],[.20,0,0]);
+      dragonSpecPart(body,"diamond",rim,[0,1.52,-.285],[.30,.30,.11],[.24,0,0]);
+      dragonSpecPart(core,"diamond",gLight,[0,0,-.358],[.13,.16,.05],[0,0,0],true);
+      dragonGlow(body,light,0,1.50,-.38,.85,.45);
+      const head=model.head=hinge(body,0,1.98,-.006);
+      part(head,"chamfer",shadow,[0,.019,0],[.37,.38,.36]);
+      dragonSpecPart(head,"facet",metal,[0,-.098,-.092],[.48,.22,.33],[.17,0,0]);
+      lordEyes(head,light,.102,.04,-.245,.078,.024);
+      dragonSpecPart(head,"diamond",rim,[0,.22,-.12],[.09,.28,.08],[.25,0,0]);
       for(const side of [-1,1]){
-        dragonSpecPart(head,"shard",rim,[side*.155,.115,-.067],[.14,.165,.14],[.24,side*.35,-side*.30]);
-        dragonHorn(head,[[side*.17,.14,.016,.085],[side*.232,.247,.036,.073],[side*.214,.390,.083,.042],
-          [side*.27,.473,.137,.003]],[shadow,edge]);
-        const {arm,forearm}=lordArm(model,side,.56,1.55,.12,.11);
+        dragonSpecPart(head,"shard",rim,[side*.16,.12,-.067],[.16,.19,.15],[.24,side*.35,-side*.30]);
+        dragonHorn(head,[[side*.17,.14,.016,.088],[side*.25,.26,.036,.076],[side*.23,.42,.083,.046],
+          [side*.30,.52,.14,.003]],[shadow,edge]);
+        // Sweeping geometric sky-vane wind wings behind shoulders!
+        const wing=hinge(body,side*.40,1.66,.22);
+        model.vanes.push({node:wing,side,opening:-.08});
+        const wf=fanFin(wing,[0,0,0],[[side*.24,.46,.04],[side*.76,.62,.14],[side*1.04,.22,.22],[side*.72,-.26,.16],[side*.24,-.12,.06]],[steel,edge,light],.024,2);
+        wf.material=lordGlow(light,.44,.66,.36);
+        const {arm,forearm}=lordArm(model,side,.58,1.58,.12,.11);
         for(let i=0;i<3;i++){
-          const x=side*(.053+i*.073),y=.15-i*.106,z=.012-i*.027;
-          dragonSpecPart(arm,"shard",metal,[x,y,z],[.31-i*.023,.171,.291],[.22,side*.14,side*.15]);
-          fanFin(arm,[x,y-.018,z-.08],[[x-side*.17,y-.054,z-.106],[x+side*.124,y-.11,z-.20],
-            [x+side*.281,y+.089,z-.046],[x+side*.072,y+.117,z+.18]],[steel,edge],.018);
+          const x=side*(.055+i*.078),y=.16-i*.106,z=.012-i*.027;
+          dragonSpecPart(arm,"shard",metal,[x,y,z],[.33-i*.023,.18,.31],[.22,side*.14,side*.15]);
+          fanFin(arm,[x,y-.018,z-.08],[[x-side*.18,y-.054,z-.106],[x+side*.13,y-.11,z-.20],
+            [x+side*.30,y+.095,z-.046],[x+side*.08,y+.125,z+.18]],[steel,edge],.020);
         }
-        part(forearm,"chamfer",shadow,[0,-.205,-.057],[.30,.42,.29],[.16,0,side*.22]);
-        for(const y of [-.066,-.219])dragonSpecPart(forearm,"facet",rim,[0,y,-.03],[.35,.146,.34],[.07,0,-side*.19]);
-        part(forearm,"shard",light,[side*.026,-.194,-.188],[.103,.116,.054],[.15,side*.23,.13],true);
-        part(forearm,"chamfer",steel,[side*.01,-.348,-.126],[.251,.243,.24],[.24,0,side*.22]);
-        const arc=dragonArc(arm,[[side*.062,.30,.134],[side*.317,.43,.09],[side*.249,.56,.13],[side*.394,.60,.22]],light,.013);
+        part(forearm,"chamfer",shadow,[0,-.205,-.057],[.31,.43,.30],[.16,0,side*.22]);
+        lordBracer(forearm,rim,gLight,0,-.16,-.04,.19,.16,4);
+        part(forearm,"chamfer",steel,[side*.01,-.35,-.126],[.26,.25,.25],[.24,0,side*.22]);
+        const arc=dragonArc(arm,[[side*.062,.30,.134],[side*.34,.46,.09],[side*.26,.60,.13],[side*.44,.66,.22]],light,.016);
         arcs.push(arc);
       }
-      const {forearm}=model.joints[1],blade=hinge(forearm,.029,-.36,-.103);
-      blade.name="Lâmina de tormenta";
-      blade.rotation.set(Math.PI*.42,-.21,-1.04);
-      link(blade,shadow,[0,-.22,0],[0,.16,0],.043);
-      part(blade,"shard",edge,[0,.12,0],[.23,.071,.095],[0,0,.18]);
-      const outline=[[-.17,.19,0],[-.215,.44,0],[-.14,.98,0],[-.042,1.29,.012],[.124,1.07,0],[.155,.48,0],[.106,.19,0]];
-      fanFin(blade,[0,.61,0],outline,[steel,edge],.045,2);
-      dragonArc(blade,[[0,.19,-.042],[-.054,.47,-.073],[.019,.71,-.073],[-.033,.95,-.046],[-.042,1.24,-.009]],light,.016,1.1);
+      // Dual curved Storm Scimitars (right main + left offhand!)
+      for(const [idx,rotZ] of [[1,-1.04],[0,1.04]]){
+        const {forearm}=model.joints[idx],blade=hinge(forearm,(idx?1:-1)*.029,-.36,-.103);
+        blade.name="Cimitarra da Tormenta";
+        blade.rotation.set(Math.PI*.42,(idx?-1:1)*.21,rotZ);
+        link(blade,shadow,[0,-.24,0],[0,.16,0],.045);
+        part(blade,"shard",edge,[0,.12,0],[.26,.075,.10],[0,0,.18]);
+        const outline=[[-.18,.19,0],[-.23,.48,0],[-.15,1.06,0],[-.04,1.38,.012],[.13,1.14,0],[.16,.50,0],[.11,.19,0]];
+        fanFin(blade,[0,.64,0],outline,[steel,edge],.048,2);
+        dragonArc(blade,[[0,.19,-.042],[-.06,.50,-.075],[.02,.76,-.075],[-.04,1.02,-.046],[-.04,1.32,-.009]],light,.018,1.2);
+      }
+      model.motes=elementalMotes(body,light,34,2.5,.98,3);
     }
     function waterLord(model,{ancestral,tint,trim,glow}){
-      const {body,core}=model;
+      const {body,core,orbit}=model;
       const deep=ancestral?0x112b49:0x112a46,skin=ancestral?0x286e81:0x19526e;
       const light=ancestral?glow:0x65efff,foam=ancestral?0x57edc9:0x08beff,sea=ancestral?0x1069c0:0x03bc85;
-      const spray=lordGlow(light,.78),crest=lordGlow(foam,.80,.88);
+      const spray=lordGlow(light,.88),crest=lordGlow(foam,.84,.88),coralGold=dragonMetalMat(0x52c2b4,.24,.72);
       const tide=model.current=hinge(body,0,0,0);
-      const column=taper(tide,[[.05,.105,0,.25,.43],[-.06,.30,.04,.33,.45],[.10,.51,-.02,.27,.34],
-        [.03,.73,.018,.23,.32],[-.02,.99,.055,.24,.32],[0,1.22,.033,.24,.32]],[deep,sea],14);
-      column.material=lordGlow(sea,.57,.66);
-      lordCurrent(tide,[foam,sea,light],3,[.15,.60],[1.26,.25],10,.82);
-      for(let i=0;i<6;i++){
-        const angle=i*Math.PI/3;
-        dragonSpecPart(tide,"shard",i%2?spray:crest,[.49*Math.cos(angle),.20+i%3*.11,.47*Math.sin(angle)],
-          [.062,.097,.078],[angle,0,.32],true);
+      const column=taper(tide,[[.05,.08,0,.28,.48],[-.06,.30,.04,.36,.49],[.10,.51,-.02,.29,.37],
+        [.03,.73,.018,.25,.35],[-.02,.99,.055,.26,.35],[0,1.24,.033,.26,.35]],[deep,sea],16);
+      column.material=lordGlow(sea,.62,.68);
+      lordCurrent(tide,[foam,sea,light],4,[.12,.68],[1.30,.28],11.5,.84);
+      for(let i=0;i<8;i++){
+        const angle=i*Math.PI/4;
+        dragonSpecPart(tide,"shard",i%2?spray:crest,[.56*Math.cos(angle),.18+i%3*.12,.54*Math.sin(angle)],
+          [.075,.115,.088],[angle,0,.32],true);
       }
-      const chest=taper(body,[[0,.94,.037,.205,.30],[0,1.15,.039,.23,.32],[0,1.45,.048,.31,.50],
-        [0,1.66,.061,.275,.50],[0,1.81,.055,.16,.27]],[deep,skin],14);
+      // Dual shimmering tidal rings
+      const halo=model.halo=hinge(body,0,1.88,.22);
+      dragonSpecPart(halo,"ring",spray,[0,0,0],[.68,.68,.38],[0,0,0],true);
+      const cRing=model.counterRing=hinge(orbit,0,-.24,0);
+      dragonSpecPart(cRing,"ring",crest,[0,0,0],[.62,.62,.28],[Math.PI/2,.18,0],true);
+      const chest=taper(body,[[0,.94,.037,.22,.32],[0,1.15,.039,.25,.34],[0,1.45,.048,.34,.54],
+        [0,1.66,.061,.30,.54],[0,1.82,.055,.17,.29]],[deep,skin],16);
       chest.material=dragonSkin;
-      part(body,"chamfer",deep,[0,1.04,-.134],[.43,.23,.15],[.09,0,0]);
-      part(core,"diamond",foam,[0,-.204,-.266],[.11,.156,.056],[0,0,0],true);
-      const head=model.head=hinge(body,0,1.94,-.012);
-      part(head,"chamfer",skin,[0,.012,-.028],[.311,.346,.29]);
-      part(head,"chamfer",deep,[0,-.13,-.068],[.252,.173,.252],[.13,0,0]);
-      part(head,"shard",deep,[0,.12,.015],[.236,.231,.219],[.37,0,0]);
-      dragonSpecPart(head,"diamond",spray,[0,.142,-.226],[.046,.105,.039],[.16,0,0]);
-      part(head,"shard",deep,[0,-.027,-.24],[.056,.084,.052],[.28,0,0]);
-      lordEyes(head,light,.092,.029,-.25,.060,.025);
+      part(body,"chamfer",deep,[0,1.04,-.14],[.46,.24,.16],[.09,0,0]);
+      dragonSpecPart(core,"diamond",spray,[0,-.20,-.28],[.14,.20,.07],[0,0,0],true);
+      dragonGlow(body,light,0,1.32,-.32,.95,.46);
+      const head=model.head=hinge(body,0,1.96,-.012);
+      part(head,"chamfer",skin,[0,.012,-.028],[.33,.36,.31]);
+      part(head,"chamfer",deep,[0,-.13,-.07],[.26,.18,.26],[.13,0,0]);
+      // Royal Abyssal Coral-Tide Crown!
+      for(let i=-2;i<=2;i++){
+        dragonSpecPart(head,"spike",i===0?spray:coralGold,[i*.095,.28-Math.abs(i)*.03,-.04],[.065,.32-Math.abs(i)*.04,.065],[-.12,0,-i*.24],i===0);
+      }
+      dragonSpecPart(head,"diamond",spray,[0,.145,-.236],[.055,.12,.044],[.16,0,0],true);
+      lordEyes(head,light,.095,.030,-.258,.066,.028);
       for(const side of [-1,1]){
-        part(body,"chamfer",skin,[side*.234,1.565,-.161],[.351,.283,.235],[.04,side*.19,side*.18]);
-        part(body,"shard",deep,[side*.188,1.33,-.144],[.164,.20,.141],[.28,0,side*.29]);
-        taper(head,[[side*.116,.16,.052,.089],[side*.186,.092,.03,.093],[side*.212,-.086,.047,.078],
-          [side*.333,-.193,.129,.059],[side*.388,-.315,.198,.004]],[deep,trim],9);
-        if(ancestral){
-          fanFin(head,[side*.16,.057,.045],[[side*.30,.105,.11],[side*.48,.21,.20],[side*.44,.36,.24],
-            [side*.29,.27,.12]],[tint,light],.021,2);
-        }
-        const {arm,forearm}=lordArm(model,side,.55,1.57,.09,.22);
-        taper(arm,[[0,.14,.03,.155],[side*.023,.023,.032,.212],[side*.096,-.17,.02,.169],
-          [side*.084,-.405,-.006,.122]],[deep,skin],11);
-        for(let i=0;i<3;i++){
-          const x=side*(.022+i*.108),y=.14-i*.086;
-          fanFin(arm,[x,y,.07],[[x-side*.074,y-.039,-.135],[x+side*.31,y-.125,.048],
-            [x+side*.22,y+.052,.28],[x,y+.125,.20]],[deep,skin],.037);
-        }
+        part(body,"chamfer",skin,[side*.245,1.57,-.165],[.37,.30,.25],[.04,side*.19,side*.18]);
+        part(body,"shard",deep,[side*.195,1.33,-.15],[.18,.21,.15],[.28,0,side*.29]);
+        // Sweeping sculpted wave-crest pauldrons behind shoulders!
+        const crestFin=fanFin(body,[side*.38,1.66,.08],[[side*.52,2.08,-.04],[side*.92,2.24,.12],[side*1.08,1.88,.24],[side*.84,1.48,.20]],[sea,light,foam],.042,2);
+        crestFin.material=crest;
+        taper(head,[[side*.116,.16,.052,.092],[side*.19,.092,.03,.098],[side*.22,-.086,.047,.082],
+          [side*.34,-.193,.13,.062],[side*.40,-.32,.20,.004]],[deep,trim],10);
+        fanFin(head,[side*.16,.057,.045],[[side*.32,.11,.11],[side*.52,.24,.21],[side*.48,.40,.25],
+          [side*.31,.30,.13]],[tint,light],.024,2);
+        const {arm,forearm}=lordArm(model,side,.57,1.59,.09,.22);
+        taper(arm,[[0,.14,.03,.16],[side*.023,.023,.032,.22],[side*.098,-.17,.02,.18],
+          [side*.088,-.41,-.006,.13]],[deep,skin],12);
+        lordBracer(forearm,coralGold,spray,side*.03,-.08,-.02,.18,.16,4);
         const flow=hinge(forearm,0,-.21,-.04);
         model.vanes.push({node:flow,side,opening:0});
-        const hand=taper(forearm,[[0,.09,0,.093],[side*.035,-.09,0,.162],
-          [side*.057,-.28,-.073,.192],[side*.052,-.36,-.125,.154]],[deep,foam],12);
+        const hand=taper(forearm,[[0,.09,0,.098],[side*.035,-.09,0,.17],
+          [side*.057,-.28,-.073,.20],[side*.052,-.36,-.125,.16]],[deep,foam],12);
         hand.material=crest;
         for(let i=0;i<3;i++){
           const x=(i-1)*.098+side*.05;
-          dragonSpecPart(forearm,"chamfer",spray,[x,-.37,-.153],[.104,.145,.153],[.52,0,(i-1)*.23]);
-          const ribbon=taper(flow,[[x,.003,-.07,.045],[x+side*.069,-.083,.101,.046],
-            [x+side*.118,.009,.213,.04-i*.007],[x+side*.13,.13+i*.073,.30,.004]],[foam,sea],8);
-          ribbon.material=lordGlow(i===1?light:foam,i===1?.83:.55,.68);
+          dragonSpecPart(forearm,"chamfer",spray,[x,-.37,-.153],[.106,.148,.156],[.52,0,(i-1)*.23]);
+          const ribbon=taper(flow,[[x,.003,-.07,.048],[x+side*.074,-.083,.105,.049],
+            [x+side*.126,.009,.225,.044-i*.007],[x+side*.14,.15+i*.078,.33,.004]],[foam,sea],8);
+          ribbon.material=lordGlow(i===1?light:foam,i===1?.90:.60,.72);
         }
       }
+      // Neptulon-inspired Abyssal Crystal Trident in right hand!
+      const rF=model.joints[1].forearm,tri=hinge(rF,.04,-.34,-.10);
+      tri.rotation.set(-.22,0,-.12);
+      link(tri,0x52c2b4,[0,-.55,0],[0,.92,0],.042);
+      dragonSpecPart(tri,"diamond",spray,[0,1.18,0],[.10,.34,.08],[0,0,0],true);
+      for(const s of [-1,1]){
+        link(tri,0x52c2b4,[0,.84,0],[s*.22,.94,0],.034);
+        dragonSpecPart(tri,"spike",crest,[s*.24,1.14,0],[.075,.34,.075],[0,0,-s*.12],true);
+      }
+      dragonGlow(tri,light,0,1.06,0,.85,.50);
+      model.motes=elementalMotes(body,light,34,2.5,.95,0);
     }
     function earthLord(model,{ancestral,trim,glow}){
       const {body,core,orbit}=model;
       const basalt=ancestral?trim:0x4a3b37,stone=ancestral?0x665464:0x80645b;
       const ridge=ancestral?0x9c828d:0xa48670,dark=0x33223f;
       const crystal=ancestral?0xa62bf5:0x782bd6,light=ancestral?glow:0xc175ff;
-      const amethyst=lordGlow(crystal,.65),gem=lordGlow(light,.42);
-      const belly=taper(body,[[0,.32,.073,.284,.32],[0,.49,.057,.42,.55],[0,.79,.045,.51,.73],
-        [0,1.09,.075,.50,.77],[0,1.39,.070,.445,.68],[0,1.66,.070,.34,.56],[0,1.78,.054,.245,.34]],
+      const amethyst=lordGlow(crystal,.76),gem=lordGlow(light,.68),bronze=dragonMetalMat(0x7d6552,.38,.66);
+      const belly=taper(body,[[0,.28,.073,.30,.34],[0,.49,.057,.45,.58],[0,.79,.045,.54,.76],
+        [0,1.09,.075,.53,.80],[0,1.39,.070,.47,.71],[0,1.66,.070,.36,.58],[0,1.78,.054,.26,.36]],
         [basalt,stone],16);
       belly.material=dragonSkin;
+      // Sculpted open crystal Geode cavity embedded right in the chest!
+      geode(body,0,1.30,-.44,.34,basalt,crystal);
+      dragonGlow(body,light,0,1.30,-.56,.95,.46);
       for(let row=0;row<3;row++)for(let i=-2;i<=2;i++){
         const angle=(i+(row%2)*.32)*.53;
         part(body,"shard",(row+i)%2?stone:ridge,
-          [Math.sin(angle)*(.50+row*.068),.60+row*.263,-Math.cos(angle)*(.36+row*.041)],
-          [.158+row*.032,.143+row*.007,.095],[.14,angle,i*.095]);
+          [Math.sin(angle)*(.52+row*.068),.60+row*.263,-Math.cos(angle)*(.38+row*.041)],
+          [.17+row*.032,.15+row*.007,.105],[.14,angle,i*.095]);
       }
-      for(let i=0;i<7;i++){
-        const angle=i*Math.PI*2/7,r=.34+(i%2)*.11;
-        part(orbit,"shard",i%3===0?light:i%2?crystal:basalt,[Math.cos(angle)*r,-.41+(i%2)*.10,Math.sin(angle)*r],
-          [.092,.120+i%3*.029,.103],[.24,angle,angle*.69],i%3===0);
+      // Orbiting tectonic shield ring of floating boulders & glowing amethyst monoliths!
+      for(let i=0;i<9;i++){
+        const angle=i*Math.PI*2/9,r=.54+(i%2)*.14;
+        part(orbit,"shard",i%3===0?light:i%2?crystal:basalt,[Math.cos(angle)*r,-.32+(i%3)*.14,Math.sin(angle)*r],
+          [.115,.155+i%3*.034,.115],[.24,angle,angle*.69],i%3===0);
       }
-      part(body,"ring",dark,[0,1.30,-.466],[.248,.248,.28],[0,0,0]);
-      dragonSpecPart(core,"diamond",amethyst,[0,-.20,-.511],[.158,.167,.087],[0,.21,0]);
-      const head=model.head=hinge(body,0,1.91,-.126);
-      part(head,"chamfer",stone,[0,.028,-.007],[.465,.421,.367]);
-      part(head,"chamfer",ridge,[0,-.11,-.128],[.381,.207,.266],[.17,0,0]);
-      part(head,"chamfer",dark,[0,-.067,-.30],[.302,.101,.089],[-.18,0,0]);
-      part(head,"shard",ridge,[0,.013,-.257],[.093,.109,.103],[.18,0,0]);
-      lordEyes(head,light,.127,.045,-.258,.066,.027);
+      const cRing=model.counterRing=hinge(body,0,.18,0);
+      dragonSpecPart(cRing,"ring",amethyst,[0,0,0],[.78,.78,.32],[Math.PI/2,0,0],true);
+      dragonSpecPart(core,"diamond",amethyst,[0,-.20,-.52],[.17,.19,.095],[0,.21,0],true);
+      const head=model.head=hinge(body,0,1.93,-.126);
+      part(head,"chamfer",stone,[0,.028,-.007],[.48,.44,.38]);
+      part(head,"chamfer",ridge,[0,-.11,-.13],[.40,.21,.28],[.17,0,0]);
+      part(head,"chamfer",dark,[0,-.067,-.31],[.32,.11,.095],[-.18,0,0]);
+      part(head,"shard",ridge,[0,.013,-.265],[.10,.115,.11],[.18,0,0]);
+      lordEyes(head,light,.132,.048,-.268,.072,.030);
       for(let i=-2;i<=2;i++){
-        part(head,"shard",0xe4ccb6,[i*.055,-.044,-.348+(i*i)*.004],[.030,.043,.026],[.18,0,i*.046]);
-        const x=i*.101,y=.32+(.15-Math.abs(i)*.047);
-        dragonSpecPart(head,"diamond",i%2?gem:amethyst,[x,y,.038],[.084,.242-Math.abs(i)*.024,.085],[.17,i*.17,-i*.24]);
+        part(head,"shard",0xe4ccb6,[i*.058,-.044,-.355+(i*i)*.004],[.034,.048,.028],[.18,0,i*.046]);
+        const x=i*.108,y=.34+(.18-Math.abs(i)*.052);
+        dragonSpecPart(head,"diamond",i%2?gem:amethyst,[x,y,.038],[.095,.30-Math.abs(i)*.026,.095],[.17,i*.17,-i*.24],true);
       }
       for(const side of [-1,1]){
-        part(head,"shard",basalt,[side*.125,.11,-.234],[.119,.073,.092],[0,side*.24,-side*.28]);
+        part(head,"shard",basalt,[side*.128,.11,-.24],[.125,.078,.098],[0,side*.24,-side*.28]);
         for(let i=0;i<3;i++){
-          const x=side*(.17+i*.065);
-          taper(head,[[side*.151,.27,.06,.072],[x,.154,.03,.095],[x+side*.045,-.034,.023,.076],
-            [x+side*.11,-.19-i*.046,.068,.055],[x+side*.20,-.239-i*.057,.108,.007]],[dark,crystal],8);
+          const x=side*(.17+i*.068);
+          taper(head,[[side*.151,.27,.06,.074],[x,.154,.03,.098],[x+side*.045,-.034,.023,.078],
+            [x+side*.11,-.19-i*.046,.068,.056],[x+side*.20,-.239-i*.057,.108,.007]],[dark,crystal],8);
         }
-        const {arm,forearm}=lordArm(model,side,.68,1.56,.14,.18);
-        part(arm,"shard",basalt,[side*.055,.076,.029],[.38,.30,.35],[.22,side*.31,-side*.15]);
-        part(arm,"shard",stone,[side*.094,-.142,.012],[.31,.28,.294],[.22,side*.30,side*.24]);
-        part(forearm,"shard",basalt,[side*.045,-.100,.019],[.28,.266,.278],[.13,side*.34,side*.26]);
-        part(forearm,"chamfer",stone,[side*.062,-.322,-.098],[.391,.31,.34],[.13,0,side*.26]);
+        // Colossal crystal dorsal mountain ridge behind shoulders!
         for(let i=0;i<3;i++){
-          part(forearm,"shard",i%2?stone:ridge,[side*.063+(i-1)*.108,-.315,-.255],[.074,.100,.078],[.24,0,(i-1)*.23]);
+          dragonSpecPart(body,"diamond",i===1?gem:amethyst,[side*(.30+i*.085),1.76+(2-i)*.15,.36],
+            [.13,.36+(2-i)*.10,.15],[.42,side*.28,-side*(.22+i*.17)],true);
+        }
+        const {arm,forearm}=lordArm(model,side,.72,1.58,.14,.18);
+        part(arm,"shard",basalt,[side*.06,.08,.029],[.42,.34,.38],[.22,side*.31,-side*.15]);
+        if(ancestral)geode(arm,side*.24,.18,-.08,.24,basalt,crystal,-side*.5);
+        part(arm,"shard",stone,[side*.098,-.142,.012],[.33,.30,.31],[.22,side*.30,side*.24]);
+        part(forearm,"shard",basalt,[side*.045,-.100,.019],[.30,.28,.29],[.13,side*.34,side*.26]);
+        lordBracer(forearm,bronze,amethyst,side*.05,-.14,-.02,.24,.20,5);
+        part(forearm,"chamfer",stone,[side*.065,-.33,-.098],[.42,.34,.36],[.13,0,side*.26]);
+        for(let i=0;i<3;i++){
+          part(forearm,"shard",i%2?stone:ridge,[side*.066+(i-1)*.112,-.32,-.268],[.082,.11,.086],[.24,0,(i-1)*.23]);
         }
         for(let i=0;i<4;i++){
-          const x=side*(.045+i*.081),y=.255+(3-i)*.040;
+          const x=side*(.05+i*.086),y=.28+(3-i)*.048;
           dragonSpecPart(arm,"diamond",i%2?amethyst:gem,[x,y,.039+(i%2)*.11],
-            [.086,.22+(3-i)*.032,.09],[.22+i*.12,side*.23,-side*(.25+i*.15)]);
+            [.098,.28+(3-i)*.04,.10],[.22+i*.12,side*.23,-side*(.25+i*.15)],true);
         }
       }
-      if(ancestral){
-        for(const side of [-1,1])for(let i=0;i<3;i++){
-          dragonSpecPart(body,"diamond",i===1?gem:amethyst,[side*(.29+i*.074),1.70+(2-i)*.13,.35],
-            [.114,.28+(2-i)*.08,.14],[.45,side*.28,-side*(.23+i*.17)]);
-        }
-      }
+      model.motes=elementalMotes(body,light,32,2.4,1.02,2);
     }
-    function elementalGuardian(model,{element,tint,trim,glow}){
-      const {body,orbit,core}=model;
-      const ice=element==="ice",storm=element==="lightning",nature=element==="nature";
-      const armor=ice?"shard":nature?"chamfer":"facet";
-      const shell=taper(body,[[0,.14,0,.08],[0,.54,.02,.23],[0,.92,.02,.32],
-        [0,1.33,.04,.40],[0,1.59,.03,.43],[0,1.80,.02,.27]],[trim,tint],10);
-      if(ice)shell.material=lordGlow(tint,.25,.82);
-      part(core,"diamond",glow,[0,-.02,-.31],[.18,.27,.14],[0,.42,0],true);
-      const head=model.head=hinge(body,0,1.99,-.07);
-      part(head,armor,trim,[0,0,0],[.38,.38,.32]);
-      part(head,"chamfer",tint,[0,-.07,-.15],[.38,.25,.25]);
-      lordEyes(head,glow,.112,.04,-.285,.074,.040);
-      for(const side of [-1,1]){
-        const {arm,forearm}=lordArm(model,side,.67,1.62,.13,.24);
-        part(arm,armor,trim,[side*.07,.04,.025],[.34,.31,.28]);
-        part(forearm,armor,tint,[side*.05,-.24,-.025],[.30,.35,.25],[.17,0,side*.22]);
-        if(ice){
-          for(let i=0;i<3;i++){
-            part(arm,"diamond",i%2?glow:tint,[side*(.05+i*.12),.28-i*.04,0],[.10,.34-i*.045,.09],
-              [.17,0,-side*(.23+i*.21)],i%2===1,.83);
-            part(head,"diamond",glow,[side*(.05+i*.10),.36-i*.045,.025],[.08,.27-i*.038,.08],[0,0,-side*i*.22],true,.86);
-          }
-        }else if(nature){
-          const branch=[[0,.095,.08],[side*.16,.35,.12],[side*.33,.47,.08],[side*.47,.67,.04]];
-          for(let i=1;i<branch.length;i++)link(head,trim,branch[i-1],branch[i],.065-i*.011);
-          for(let i=1;i<branch.length;i++){
-            const [x,y,z]=branch[i];
-            part(head,"oval",i===3?glow:tint,[x,y+.035,z],[.14,.10,.19],[.31,0,side*.4],i===3);
-          }
-          link(forearm,tint,[0,-.04,0],[side*.17,-.48,-.12],.065);
-          part(arm,"oval",glow,[side*.13,.24,.03],[.15,.10,.23],[.22,0,side*.3],true);
-        }else{
-          part(arm,"ring",glow,[side*.08,-.04,0],[.28,.28,.36],[Math.PI/2,0,side*.22],true);
-          part(forearm,"diamond",glow,[side*.08,-.27,-.16],[.09,.23,.055],[0,0,side*.24],true);
-          const arc=hinge(body,side*.39,.27,.10);
-          model.arcs.push(arc);
-          const bolt=[[0,0,0],[side*.22,.42,-.18],[-side*.03,.43,-.08],[side*.32,.84,-.19],[side*.25,1.14,.04]];
-          for(let i=1;i<bolt.length;i++)link(arc,glow,bolt[i-1],bolt[i],.028,1,true);
-        }
+
+    // === NEW BESPOKE ICE LORD (GLACÍRIUS, SENHOR DO GELO) ===
+    function iceLord(model,{tint,trim,glow}){
+      const {body,core,orbit}=model;
+      const glacier=lordGlow(tint,.42,.82,.16),frostCore=lordGlow(glow,1.05,1,.14),deepIce=dragonMetalMat(trim,.22,.62);
+      const vortex=model.current=hinge(body,0,0,0);
+      taper(vortex,[[0,.08,0,.09],[0,.46,.02,.28],[0,.96,.02,.42],[0,1.46,.04,.52],[0,1.82,.02,.34]],[trim,tint],12).material=glacier;
+      lordCurrent(vortex,[glow,tint],3,[.14,.52],[1.42,.32],8.5,.74);
+      // Faceted cathedral ice breastplate & sapphire frost heart!
+      dragonSpecPart(body,"shard",deepIce,[0,1.44,-.14],[.54,.52,.32]);
+      dragonSpecPart(core,"diamond",frostCore,[0,-.02,-.34],[.18,.28,.12],[0,0,0],true);
+      dragonGlow(body,glow,0,1.48,-.38,1.05,.52);
+      // Iconic rotating 6-Pointed Geometric Snowflake Halo behind shoulders!
+      const halo=model.halo=hinge(body,0,1.94,.28);
+      dragonSpecPart(halo,"ring",frostCore,[0,0,0],[.78,.78,.32],[0,0,0],true);
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3;
+        dragonSpecPart(halo,"diamond",i%2?frostCore:glacier,[Math.sin(a)*.86,Math.cos(a)*.86,0],[.09,.36,.07],[0,0,-a],true);
       }
-      if(storm){
-        model.halo=hinge(body,0,1.98,.19);
-        part(model.halo,"ring",glow,[0,0,0],[.60,.60,.60],[0,0,0],true,.80);
-        model.counterRing=hinge(body,0,.58,.04);
-        part(model.counterRing,"ring",glow,[0,0,0],[.58,.58,.58],[Math.PI/2,.25,0],true,.7);
+      // Crowned Gothic Cathedral Icicle Head!
+      const head=model.head=hinge(body,0,2.04,-.06);
+      dragonSpecPart(head,"shard",deepIce,[0,0,0],[.38,.40,.34]);
+      lordEyes(head,glow,.108,.04,-.26,.072,.034);
+      for(let i=-3;i<=3;i++){
+        dragonSpecPart(head,"spike",i%2?glacier:frostCore,[i*.085,.34-Math.abs(i)*.03,.02],[.065,.42-Math.abs(i)*.045,.065],[.08,0,-i*.20],true);
+      }
+      for(const side of [-1,1]){
+        // Sweeping crystalline ice-wing mantle behind shoulders
+        const wing=hinge(body,side*.38,1.70,.20);
+        model.vanes.push({node:wing,side,opening:-.10});
+        const wf=fanFin(wing,[0,0,0],[[side*.24,.56,.04],[side*.84,.72,.14],[side*1.08,.18,.22],[side*.68,-.38,.16],[side*.22,-.18,.04]],[trim,tint,glow],.032,2);
+        wf.material=glacier;
+        const {arm,forearm}=lordArm(model,side,.66,1.64,.12,.20);
+        dragonSpecPart(arm,"shard",deepIce,[side*.08,.08,0],[.38,.36,.34],[.12,side*.24,-side*.2]);
+        for(let i=0;i<3;i++)dragonSpecPart(arm,"diamond",i%2?frostCore:glacier,[side*(.06+i*.13),.36-i*.04,0],[.11,.38-i*.05,.10],[.15,0,-side*(.22+i*.22)],true);
+        dragonSpecPart(forearm,"shard",glacier,[side*.05,-.20,-.02],[.32,.38,.30]);
+        lordBracer(forearm,deepIce,frostCore,side*.05,-.12,-.02,.20,.16,4);
+      }
+      // Right Hand: Colossal Runed Glacier Greataxe!
+      const rF=model.joints[1].forearm,axe=hinge(rF,.04,-.34,-.10);axe.rotation.set(-.24,0,-.14);
+      link(axe,trim,[0,-.44,0],[0,.96,0],.045);
+      for(const s of [-1,1]){
+        dragonSpecPart(axe,"diamond",glacier,[s*.24,.78,0],[.28,.44,.08],[0,0,-s*.18],true);
+        dragonSpecPart(axe,"diamond",frostCore,[s*.36,.78,0],[.10,.36,.04],[0,0,-s*.18],true);
       }
       for(let i=0;i<8;i++){
-        const angle=i*Math.PI/4,dx=Math.cos(angle),dz=Math.sin(angle);
-        part(orbit,ice?"diamond":nature?"oval":"shard",i%2?tint:glow,
-          [dx*.53,-.37+(i%3)*.17,dz*.50],[.067,ice?.21:.10,.10],[.3,angle,.4],i%2===0);
-        if(nature)link(body,trim,[dx*.14,.77,dz*.16],[dx*.41,.12,dz*.37],.06);
+        const a=i*Math.PI/4;
+        dragonSpecPart(orbit,"diamond",i%2?frostCore:glacier,[Math.cos(a)*.64,-.26+(i%3)*.18,Math.sin(a)*.62],[.08,.24,.08],[.25,a,.3],true);
       }
+      model.motes=elementalMotes(body,glow,34,2.5,.95,2);
+    }
+
+    // === NEW BESPOKE LIGHTNING LORD (VOLTARIS, SENHOR DOS RAIOS) ===
+    function lightningLord(model,{tint,trim,glow}){
+      const {body,core,orbit,arcs}=model;
+      const stormArmor=dragonMetalMat(trim,.28,.74),copper=dragonMetalMat(0xc88238,.24,.84),boltGlow=lordGlow(glow,1.25,1,.16);
+      const vortex=model.current=hinge(body,0,0,0);
+      taper(vortex,[[0,.08,0,.08],[0,.48,0,.26],[0,.96,0,.38],[0,1.44,0,.48],[0,1.82,0,.32]],[trim,tint],12).material=stormArmor;
+      lordCurrent(vortex,[glow,tint],3,[.12,.54],[1.48,.34],-12,.82);
+      // Concentric copper Tesla conductor coils around waist & chest!
+      for(let i=0;i<3;i++)dragonSpecPart(body,"ring",copper,[0,.82+i*.34,0],[.46+i*.06,.46+i*.06,.34],[Math.PI/2,0,0]);
+      dragonSpecPart(core,"diamond",boltGlow,[0,-.02,-.35],[.19,.28,.12],[0,0,0],true);
+      dragonGlow(body,glow,0,1.48,-.40,1.15,.58);
+      // Double tilted high-voltage halo & counter-ring!
+      const halo=model.halo=hinge(body,0,1.98,.24);
+      dragonSpecPart(halo,"ring",boltGlow,[0,0,0],[.74,.74,.38],[0,0,0],true);
+      dragonSpecPart(halo,"ring",copper,[0,0,0],[.84,.84,.26],[.35,0,0]);
+      const cRing=model.counterRing=hinge(body,0,.58,0);
+      dragonSpecPart(cRing,"ring",boltGlow,[0,0,0],[.68,.68,.32],[Math.PI/2,.24,0],true);
+      const head=model.head=hinge(body,0,2.04,-.06);
+      dragonSpecPart(head,"facet",stormArmor,[0,0,0],[.40,.38,.36]);
+      lordEyes(head,glow,.11,.04,-.27,.078,.034);
+      // Horned Tesla-electrode crown!
+      for(const s of [-1,1]){
+        dragonHorn(head,[[s*.16,.18,0,.075],[s*.30,.40,0,.05],[s*.36,.62,.04,.012]],[0xc88238,glow]);
+        dragonSpecPart(head,"oval",boltGlow,[s*.36,.64,.04],[.07,.07,.07],[0,0,0],true);
+        // Back Tesla coil pylons crackling with forked lightning arcs!
+        link(body,0xc88238,[s*.30,1.68,.24],[s*.58,2.24,.36],.065);
+        dragonSpecPart(body,"oval",boltGlow,[s*.60,2.28,.38],[.11,.11,.11],[0,0,0],true);
+        arcs.push(dragonArc(body,[[s*.60,2.28,.38],[s*.92,1.88,.24],[s*.64,1.46,.32],[s*1.05,1.02,.18]],glow,.022,1.35));
+        arcs.push(dragonArc(body,[[s*.40,.32,.14],[s*.68,.84,-.12],[s*.36,1.18,.08],[s*.64,1.62,-.06]],glow,.020,1.3));
+        const {arm,forearm}=lordArm(model,s,.68,1.62,.13,.22);
+        dragonSpecPart(arm,"facet",stormArmor,[s*.08,.06,0],[.38,.34,.34]);
+        dragonSpecPart(arm,"ring",boltGlow,[s*.08,.02,0],[.32,.32,.36],[Math.PI/2,0,s*.22],true);
+        lordBracer(forearm,copper,boltGlow,s*.05,-.14,-.02,.20,.18,4);
+        dragonSpecPart(forearm,"diamond",boltGlow,[s*.06,-.32,-.14],[.12,.26,.08],[0,0,s*.22],true);
+      }
+      // Right Hand: Voltaic Lightning Halberd-Spear!
+      const rF=model.joints[1].forearm,spear=hinge(rF,.04,-.34,-.08);spear.rotation.set(-.22,0,-.12);
+      link(spear,0xc88238,[0,-.46,0],[0,.96,0],.042);
+      dragonArc(spear,[[0,.84,0],[.09,1.04,0],[-.08,1.22,0],[.05,1.42,0]],glow,.026,1.45);
+      dragonGlow(spear,glow,0,1.12,0,.88,.54);
+      model.motes=elementalMotes(body,glow,36,2.5,1.02,3);
+    }
+
+    // === NEW BESPOKE NATURE LORD (SYLVARON, SENHOR DA NATUREZA) ===
+    function natureLord(model,{tint,trim,glow}){
+      const {body,core,orbit}=model;
+      const barkMat=material(0x4a3524),mossMat=material(tint),lifeGlow=lordGlow(glow,1.02,1,.24),blossomMat=lordGlow(0xffdc78,.92,1,.26);
+      // Floating woven root-spiral base hovering above glowing forest rune stones!
+      const base=model.current=hinge(body,0,0,0);
+      taper(base,[[0,.12,0,.14],[0,.54,.02,.32],[0,1.02,.04,.44],[0,1.48,.04,.48],[0,1.82,.02,.32]],[0x4a3524,trim],12);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        link(base,0x4a3524,[Math.cos(a)*.18,.88,Math.sin(a)*.18],[Math.cos(a+.3)*.48,.10,Math.sin(a+.3)*.48],.065);
+      }
+      // Blazing emerald World-Seed core inside living-wood thoracic ribs!
+      dragonSpecPart(core,"diamond",lifeGlow,[0,-.02,-.34],[.20,.30,.16],[0,0,0],true);
+      dragonGlow(body,glow,0,1.48,-.38,1.10,.52);
+      const halo=model.halo=hinge(body,0,1.92,.26);
+      dragonSpecPart(halo,"ring",lifeGlow,[0,0,0],[.72,.72,.28],[0,0,0],true);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        dragonSpecPart(halo,"oval",i%2?blossomMat:lifeGlow,[Math.sin(a)*.74,Math.cos(a)*.74,0],[.10,.16,.06],[0,0,-a],true);
+      }
+      const head=model.head=hinge(body,0,2.02,-.06);
+      part(head,"chamfer",0x4a3524,[0,0,0],[.38,.40,.34]);
+      part(head,"chamfer",tint,[0,.14,.04],[.42,.24,.36]);
+      lordEyes(head,glow,.108,.04,-.27,.074,.036);
+      for(const side of [-1,1]){
+        // Majestic branching cathedral-like Stag-Antler Crown blooming with glowing blossoms!
+        const branch=[[0,.12,.06],[side*.20,.44,.10],[side*.42,.66,.06],[side*.60,.94,.02]];
+        for(let i=1;i<branch.length;i++)link(head,0x5a3e28,branch[i-1],branch[i],.075-i*.012);
+        link(head,0x5a3e28,branch[1],[side*.28,.76,-.06],.042);
+        link(head,0x5a3e28,branch[2],[side*.58,.64,-.08],.038);
+        for(const pt of [branch[2],branch[3],[side*.28,.76,-.06],[side*.58,.64,-.08]]){
+          dragonSpecPart(head,"oval",blossomMat,pt,[.12,.10,.12],[.2,0,side*.3],true);
+        }
+        // Sweeping leafy vine-mantle wings!
+        const wing=hinge(body,side*.38,1.68,.20);
+        model.vanes.push({node:wing,side,opening:-.10});
+        fanFin(wing,[0,0,0],[[side*.24,.44,.04],[side*.78,.54,.14],[side*.96,.04,.20],[side*.64,-.46,.16],[side*.20,-.20,.04]],[trim,tint,glow],.030,2);
+        const {arm,forearm}=lordArm(model,side,.66,1.62,.12,.22);
+        part(arm,"chamfer",0x4a3524,[side*.08,.04,0],[.36,.34,.32]);
+        part(arm,"oval",tint,[side*.14,.24,.02],[.28,.18,.28],[.2,0,side*.3]);
+        dragonSpecPart(arm,"oval",blossomMat,[side*.16,.34,0],[.10,.08,.10],[0,0,0],true);
+        part(forearm,"chamfer",trim,[side*.05,-.22,-.02],[.30,.38,.28]);
+        link(forearm,glow,[0,-.04,0],[side*.18,-.48,-.12],.055,1,true);
+      }
+      // Right Hand: Blossoming Emerald World-Staff!
+      const rF=model.joints[1].forearm,staff=hinge(rF,.04,-.34,-.08);staff.rotation.set(-.22,0,-.12);
+      link(staff,0x5a3e28,[0,-.52,0],[0,1.02,0],.052);
+      dragonSpecPart(staff,"diamond",lifeGlow,[0,1.16,0],[.18,.26,.18],[0,0,0],true);
+      dragonSpecPart(staff,"ring",blossomMat,[0,1.16,0],[.30,.30,.18],[.4,0,0],true);
+      dragonGlow(staff,glow,0,1.16,0,.92,.50);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        dragonSpecPart(orbit,"oval",i%2?blossomMat:lifeGlow,[Math.cos(a)*.62,-.24+(i%3)*.20,Math.sin(a)*.60],[.09,.12,.09],[.3,a,.4],true);
+      }
+      model.motes=elementalMotes(body,glow,34,2.5,.98,0);
+    }
+
+    // === NEW BESPOKE ARCANE LORD (ARCANOR, SENHOR DO PRISMA ARCANO) ===
+    function arcaneLord(model,{tint,trim,glow}){
+      const {body,core,orbit}=model;
+      const prismMat=lordGlow(tint,.68,.84,.18),gold=dragonMetalMat(0xe2b858,.22,.84),aGlow=lordGlow(glow,1.15,1,.16);
+      const vortex=model.current=hinge(body,0,0,0);
+      taper(vortex,[[0,.08,0,.05],[0,.46,0,.22],[0,.96,0,.38],[0,1.46,0,.52],[0,1.82,0,.34]],[trim,tint],10).material=prismMat;
+      lordCurrent(vortex,[glow,0x7ceeff,tint],3,[.14,.46],[1.52,.38],9.5,.86);
+      dragonSpecPart(core,"diamond",aGlow,[0,0,-.34],[.22,.34,.16],[0,0,0],true);
+      dragonGlow(body,glow,0,1.48,-.38,1.20,.58);
+      // Triple Nested Golden Astrolabe Armillary Halo!
+      const halo=model.halo=hinge(body,0,1.86,.26);
+      dragonSpecPart(halo,"ring",gold,[0,0,0],[.86,.86,.32],[0,0,0]);
+      dragonSpecPart(halo,"ring",aGlow,[0,0,0],[.68,.68,.26],[.45,.32,0],true);
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3;
+        dragonSpecPart(halo,"diamond",i%2?aGlow:gold,[Math.sin(a)*.88,Math.cos(a)*.88,0],[.09,.22,.07],[0,0,-a],true);
+      }
+      const cRing=model.counterRing=hinge(body,0,.62,0);
+      dragonSpecPart(cRing,"ring",aGlow,[0,0,0],[.66,.66,.26],[Math.PI/2,.28,0],true);
+      const head=model.head=hinge(body,0,2.04,-.06);
+      dragonSpecPart(head,"diamond",prismMat,[0,.04,0],[.34,.38,.32]);
+      dragonSpecPart(head,"ring",gold,[0,.26,0],[.34,.34,.22],[Math.PI/2,0,0]);
+      dragonSpecPart(head,"diamond",aGlow,[0,.46,0],[.12,.26,.12],[0,0,0],true);
+      lordEyes(head,0xffffff,.105,.04,-.25,.074,.034);
+      for(const side of [-1,1]){
+        const {arm,forearm}=lordArm(model,side,.66,1.62,.13,.22);
+        dragonSpecPart(arm,"diamond",gold,[side*.10,.12,0],[.28,.34,.28],[.1,side*.2,-side*.26]);
+        dragonSpecPart(arm,"diamond",aGlow,[side*.16,.34,0],[.10,.24,.10],[0,0,-side*.34],true);
+        dragonSpecPart(forearm,"chamfer",prismMat,[side*.05,-.20,-.02],[.28,.36,.26]);
+        lordBracer(forearm,gold,aGlow,side*.05,-.12,-.02,.21,.18,5);
+      }
+      // Right Hand: Astral Prism Greatstaff!
+      const rF=model.joints[1].forearm,staff=hinge(rF,.04,-.34,-.08);staff.rotation.set(-.22,0,-.12);
+      link(staff,0xe2b858,[0,-.52,0],[0,1.02,0],.042);
+      dragonSpecPart(staff,"ring",gold,[0,1.18,0],[.28,.28,.16],[0,0,0]);
+      dragonSpecPart(staff,"diamond",aGlow,[0,1.18,0],[.16,.28,.16],[0,0,0],true);
+      dragonGlow(staff,glow,0,1.18,0,.95,.55);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        dragonSpecPart(orbit,"diamond",i%2?aGlow:prismMat,[Math.cos(a)*.68,-.22+(i%3)*.22,Math.sin(a)*.66],[.09,.20,.09],[.3,a,.4],true);
+      }
+      model.motes=elementalMotes(body,glow,36,2.5,1.02,3);
+    }
+
+    // === NEW SUPREME PRIME ELEMENTAL SOVEREIGN (PRISMARION, SOBERANO DA CONVERGÊNCIA) ===
+    function convergenceLord(model,{tint,trim,glow}){
+      const {body,core,orbit,arcs}=model;
+      const armor=dragonMetalMat(trim,.24,.78),gold=dragonMetalMat(0xf0c862,.20,.88),prismWhite=lordGlow(0xd8faff,1.25,1,.14);
+      const elemColors=[0xff5c1c,0x34d8ff,0xd69e4a,0xa2ffee,0xb6f2ff,0xfff064,0x6eff84,0xe084ff];
+      const vortex=model.current=hinge(body,0,0,0);
+      taper(vortex,[[0,.06,0,.08],[0,.46,0,.28],[0,.98,0,.44],[0,1.48,0,.58],[0,1.88,0,.40]],[trim,tint],16).material=armor;
+      lordCurrent(vortex,[0xff7a34,0x4ce6ff,0xe08cff,0x74ff88],4,[.10,.64],[1.56,.42],12,.82);
+      // Blazing White-Prismatic Nexus Heart Core!
+      dragonSpecPart(body,"facet",gold,[0,1.52,-.26],[.52,.52,.18]);
+      dragonSpecPart(core,"diamond",prismWhite,[0,.02,-.38],[.24,.38,.18],[0,0,0],true);
+      dragonGlow(body,glow,0,1.52,-.44,1.45,.66);
+      // GRAND 8-ELEMENT PRISMATIC HALO CROWN behind shoulders!
+      const halo=model.halo=hinge(body,0,2.06,.30);
+      dragonSpecPart(halo,"ring",gold,[0,0,0],[1.06,1.06,.34],[0,0,0]);
+      dragonSpecPart(halo,"ring",prismWhite,[0,0,0],[.86,.86,.24],[0,0,0],true);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4,eMat=lordGlow(elemColors[i],1.15,1,.18);
+        dragonSpecPart(halo,"diamond",eMat,[Math.sin(a)*1.08,Math.cos(a)*1.08,0],[.13,.30,.10],[0,0,-a],true);
+      }
+      const cRing=model.counterRing=hinge(body,0,.58,0);
+      dragonSpecPart(cRing,"ring",gold,[0,0,0],[.82,.82,.26],[Math.PI/2,.20,0]);
+      dragonSpecPart(cRing,"ring",prismWhite,[0,0,0],[.66,.66,.22],[Math.PI/2,-.22,0],true);
+      // Sovereign Helmeted Prism Head with 8-rayed Crown!
+      const head=model.head=hinge(body,0,2.14,-.06);
+      dragonSpecPart(head,"facet",armor,[0,.04,0],[.42,.44,.38]);
+      dragonSpecPart(head,"diamond",gold,[0,.38,-.02],[.14,.36,.12]);
+      lordEyes(head,0xffffff,.115,.04,-.28,.082,.038);
+      for(const side of [-1,1]){
+        dragonHorn(head,[[side*.16,.20,0,.085],[side*.32,.44,.04,.06],[side*.28,.72,.08,.01]],[0xf0c862,glow]);
+        // TWO PAIRS (4!) Sweeping Prismatic Elemental Energy Wings!
+        for(let tier=0;tier<2;tier++){
+          const wing=hinge(body,side*(.42-tier*.04),1.78-tier*.34,.24+tier*.04);
+          model.vanes.push({node:wing,side,opening:-.10-tier*.08});
+          const sc=tier?.76:1.08;
+          const wf=fanFin(wing,[0,0,0],[[side*.26*sc,.56*sc,.04],[side*.96*sc,.80*sc,.14],[side*1.32*sc,.24*sc,.24],[side*.84*sc,-.34*sc,.18],[side*.24*sc,-.14*sc,.04]],
+            tier?[0x4ce6ff,0xe08cff,0x74ff88]:[0xff7a34,0xfff064,0x9ef6ff],.032,2);
+          wf.material=lordGlow(tier?0xa892ff:0x8cf4ff,.62,.76,.24);
+        }
+        arcs.push(dragonArc(body,[[side*.44,1.62,.16],[side*.88,2.04,.08],[side*.68,2.42,.18]],elemColors[side>0?5:1],.020,1.35));
+        const {arm,forearm}=lordArm(model,side,.72,1.66,.13,.22);
+        dragonSpecPart(arm,"shard",armor,[side*.10,.10,0],[.44,.38,.40],[.12,side*.22,-side*.24]);
+        dragonSpecPart(arm,"diamond",lordGlow(elemColors[side>0?0:1],1.1),[side*.18,.38,0],[.13,.30,.12],[0,0,-side*.32],true);
+        dragonSpecPart(forearm,"chamfer",armor,[side*.05,-.20,-.02],[.34,.40,.32]);
+        lordBracer(forearm,gold,prismWhite,side*.05,-.12,-.02,.23,.20,6);
+        // Hovering Elemental Orbs in both gauntlets!
+        dragonSpecPart(forearm,"diamond",lordGlow(elemColors[side>0?0:3],1.2),[side*.05,-.44,-.14],[.16,.22,.16],[0,0,0],true);
+        dragonGlow(forearm,elemColors[side>0?0:3],side*.05,-.44,-.14,.74,.56);
+      }
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        dragonSpecPart(orbit,"diamond",lordGlow(elemColors[i],1.05),[Math.cos(a)*.86,-.18+(i%2)*.26,Math.sin(a)*.84],[.11,.24,.11],[.25,a,.35],true);
+      }
+      model.motes=elementalMotes(body,glow,44,2.8,1.18,3,true);
     }
     function poseElemental(rig,now,charge,release,motion,stride){
-      const {body,orbit,core,joints,head,current,halo,counterRing,vanes,steps,arcs,orb,earth,attack,lean}=rig.elemental,t=now*.001;
+      const {body,orbit,core,joints,head,current,halo,counterRing,vanes,steps,arcs,orb,earth,attack,lean,motes}=rig.elemental,t=now*.001;
       const impact=Math.sin(Math.min(1,Math.max(0,release))*Math.PI*.55),wave=Math.sin(t*2.65);
       body.position.y=wave*(earth?.033:.066)*motion;
-      body.rotation.x=stride*lean+impact*(attack==="slam"?.34:.15)-charge*.09;
+      body.rotation.x=-stride*lean-impact*(attack==="slam"?.34:.15)+charge*.09;
       body.rotation.z=Math.sin(t*1.8)*.042*motion;
       orbit.rotation.y=t*(earth?.64:1.38)*motion+charge*.47;
       orbit.position.y=(orb?.94:.70)+charge*.16+wave*.075*motion;
       if(current)current.rotation.y=Math.sin(t*1.24)*.70*motion+charge*.76;
-      if(halo)halo.rotation.z=t*(orb?.75:.31)*motion;
-      if(counterRing)counterRing.rotation.y=-t*2.52*motion;
+      if(halo)halo.rotation.z=t*(orb?.75:.46)*motion*(1+charge*.85);
+      if(counterRing)counterRing.rotation.y=-t*2.52*motion*(1+charge*.7);
       const pulse=1+wave*.085*motion+charge*.38+impact*.17;
       core.scale.copy(core.userData.baseScale??=core.scale.clone()).multiplyScalar(pulse);
       if(core.isMesh)core.rotation.y=t*.61*motion;
@@ -4505,6 +5583,7 @@ globalThis.QuimiCraftWildlife=(()=>{
       for(const [i,arc] of (arcs??[]).entries()){
         arc.visible=charge>.18||impact>.22||Math.sin(t*12+i*2.1)>-.32;
       }
+      if(motes)updateElementalMotes(motes,t*motion,charge);
     }
     function magma(g,rig,attachLeg,data){
       const rock=mutedTint(data?.tint??0x412c34),trim=pigment(rock,true),hot=data?.hot??0xff5b24,light=data?.glow??0xffc06e;

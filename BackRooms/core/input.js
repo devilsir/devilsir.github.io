@@ -2,8 +2,10 @@
 // core/input.js — Teclado e mouse.
 //   WASD/Shift/C mover · E interagir · F lanterna · V câmera on/off
 //   clique = foto · R = gravar vídeo · roda = zoom (construção: escolhe peça)
-//   B construir · Tab mochila · J diário · T 1ª/3ª pessoa · 1/2/3 itens
-//   Q troca o personagem controlado (grupo) · H grupo segue/espera
+//   B construir · Tab mochila · J diário · T 1ª/3ª pessoa · 1–6 itens rápidos
+//   X troca a arma na mão (clique com a câmera abaixada = golpe/tiro)
+//   L acende/apaga o isqueiro (ou risca um fósforo)
+//   Q troca o personagem controlado (grupo) · H grupo segue/espera · G grupo ataca/desvia
 //   ' ou F1 console do modo criativo · F5 salvar · F9 carregar · Esc pausa
 // =============================================================================
 import { game } from './context.js';
@@ -15,6 +17,8 @@ import { useItem, ITEMS } from '../game/items.js';
 
 function onKeyDown(e) {
   const g = game;
+  if (rt.state === 'catalog') return;
+  if (rt.state === 'playing' && g.jerry.control.active && e.code.startsWith('Arrow')) e.preventDefault();
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'F1', 'F5', 'F9'].includes(e.code)) e.preventDefault();
   if (g.saves.open) return g.saves.handleKey(e);
   if (g.creative.open) return; // o input do console trata as teclas
@@ -40,6 +44,14 @@ function onKeyDown(e) {
   if (rt.state === 'intro' && e.code === 'Escape') return pauseGame();
   if (rt.state === 'remembering' && (e.code === 'Space' || e.code === 'Escape') && rt.rememberT > 1) return endRemembering();
   if (rt.state === 'playing' && !e.repeat) {
+    const control = g.jerry.control;
+    if (control.active) {
+      if (e.code === 'KeyY') control.stop(true);
+      if (e.code === 'KeyE') control.link();
+      if (e.code === 'KeyX') control.attack();
+      if (e.code === 'KeyQ') control.switchFriend();
+      return;
+    }
     if (g.build.active && g.build.handleKey(e.code)) return;
     switch (e.code) {
       case 'KeyF':
@@ -68,12 +80,24 @@ function onKeyDown(e) {
       case 'KeyH':
         g.party.toggleOrders();
         break;
+      case 'KeyG':
+        g.party.toggleStance();
+        break;
       case 'KeyB':
         if (!g.player.hidden) g.build.toggle();
         break;
+      case 'KeyX':
+        g.gear.cycle();
+        break;
+      case 'KeyL':
+        g.gear.toggleFlame();
+        break;
       case 'Digit1':
       case 'Digit2':
-      case 'Digit3': {
+      case 'Digit3':
+      case 'Digit4':
+      case 'Digit5':
+      case 'Digit6': {
         const id = Object.keys(ITEMS).find((i) => ITEMS[i].quick === +e.code.slice(5));
         useItem(g, id);
         break;
@@ -101,12 +125,19 @@ export function bindInput() {
   // clique: constrói (modo construção) ou fotografa; botão direito desmonta
   document.addEventListener('mousedown', (e) => {
     if (rt.state !== 'playing' || !document.pointerLockElement) return;
+    if (game.jerry.control.active) {
+      if (e.button === 0) game.jerry.control.attack();
+      return;
+    }
     if (game.build.active) {
       if (e.button === 0) game.build.place();
       else if (e.button === 2) game.build.demolish();
       return;
     }
-    if (e.button === 0) game.footage.photo();
+    if (e.button === 0) {
+      if (!game.camOn && game.gear.equipped) game.gear.attack(); // arma na mão: golpe/tiro
+      else game.footage.photo();
+    }
     else if (e.button === 2) game.footage.resetZoom();
   });
   document.addEventListener('contextmenu', (e) => {
@@ -115,7 +146,7 @@ export function bindInput() {
   document.addEventListener(
     'wheel',
     (e) => {
-      if (rt.state !== 'playing') return;
+      if (rt.state !== 'playing' || game.jerry.control.active) return;
       if (game.build.active) game.build.select(game.build.sel + (e.deltaY > 0 ? 1 : -1));
       else if (game.camOn) game.footage.setZoom(e.deltaY < 0 ? -1 : 1);
     },

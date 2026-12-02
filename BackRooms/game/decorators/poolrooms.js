@@ -120,9 +120,14 @@ export function decoratePoolrooms(ctx) {
   const height = maze.height;
 
   // ---- água (um plano só; os pisos secos ficam acima e o escondem) ----------
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
+  let env = null;
+  if (!ctx.preview) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const studio = new RoomEnvironment();
+    env = pmrem.fromScene(studio, 0.04).texture;
+    studio.dispose();
+    pmrem.dispose();
+  }
   const nrm = waterNormalTexture(256);
   nrm.repeat.set(size / 3, size / 3);
   const waterMat = new THREE.MeshStandardMaterial({
@@ -154,13 +159,15 @@ export function decoratePoolrooms(ctx) {
     poolMat.emissive = new THREE.Color(0.35, 0.55, 0.5);
     poolMat.needsUpdate = true;
   }
-  ctx.onUpdate((dt, game) => {
+  const animateWater = (dt, speed) => {
     nrm.offset.x += dt * 0.012;
     nrm.offset.y += dt * 0.007;
     caus.offset.x += dt * 0.03;
     caus.offset.y -= dt * 0.017;
-    waterMat.normalScale.setScalar(0.3 + Math.min(0.25, game.player.speed * 0.05));
-  });
+    waterMat.normalScale.setScalar(0.3 + Math.min(0.25, speed * 0.05));
+  };
+  if (ctx.preview) ctx.level.previewAnimation = { name: 'Ondulação da água', update: (dt) => animateWater(dt, 0) };
+  else ctx.onUpdate((dt, game) => animateWater(dt, game.player.speed));
 
   // ---- bordas das piscinas: paredes de azulejo + borda arredondada ----------
   const coping = new THREE.MeshStandardMaterial({ color: 0xf1f0e6, roughness: 0.25 });

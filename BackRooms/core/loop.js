@@ -13,6 +13,8 @@ import { findInteractable } from './interact.js';
 import { updateSociety } from '../game/factions/behavior.js';
 import { entityFx } from '../game/settings.js';
 import { updateThreatHud, hideThreatHud } from '../game/ui/threat.js';
+import { collectPrey } from '../game/prey.js';
+import { separateCrowd } from '../game/crowd.js';
 
 const _fwd = new THREE.Vector3();
 const timer = new THREE.Timer();
@@ -21,8 +23,10 @@ timer.connect(document);
 function updatePlaying(dt, level) {
   const p = game.player;
   const cr = game.creative;
+  const control = game.jerry.control;
   rt.gameTime += dt;
-  p.update(dt, rt.keys, level);
+  if (control.active) control.update(dt, rt.keys, level);
+  else p.update(dt, rt.keys, level);
 
   // visibilidade do jogador (luz, lanterna, câmera gravando, agachado) e ruído
   const flashOn = p.flashOn && flashlight.intensity > 1;
@@ -33,7 +37,8 @@ function updatePlaying(dt, level) {
   if (p.swimming) vis *= 0.8;
   vis = THREE.MathUtils.clamp(vis, 0, 1);
   let noise = p.noise + (game.camOn && !p.hidden ? 1 : 0);
-  if (cr.invisible) {
+  const ignorePlayer = cr.active || cr.invisible;
+  if (ignorePlayer) {
     vis = 0;
     noise = 0;
   }
@@ -42,10 +47,11 @@ function updatePlaying(dt, level) {
     player: p.pos,
     noise,
     visibility: vis,
-    hidden: !!p.hidden || cr.invisible,
+    hidden: !!p.hidden || ignorePlayer,
+    ignorePlayer,
     hideSpot: p.hidden,
     crouching: p.crouching,
-    flashOn: flashOn && !cr.invisible,
+    flashOn: flashOn && !ignorePlayer,
     flashPos: p.flashPos,
     flashDir: p.flashDir,
     flashAngle: flashlight.angle,
@@ -54,6 +60,7 @@ function updatePlaying(dt, level) {
     lightAt: (x, z) => level.lightAt(x, z),
     safe: level.safe,
     build: game.build,
+    prey: cr.freezeAI ? null : collectPrey(game, level), // NPCs, amigos e defesas (engine/entity/prey.js)
   };
 
   // entidades
@@ -94,7 +101,9 @@ function updatePlaying(dt, level) {
   u.uVignette.value += ((game.camOn ? 0.7 : 0.3) - u.uVignette.value) * Math.min(1, dt * 4);
   game.audio.setStatic(game.camOn ? game.interference : 0, game.vhsOn);
   game.audio.setDrone(Math.max(1 - THREE.MathUtils.smoothstep(minDist, 4, 28), chasing ? 0.6 : 0));
-  game.audio.setHeartRate(chasing || minDist < 10 ? 80 + (1 - Math.min(1, minDist / 12)) * 70 : 0);
+  game.audio.setHeartRate(chasing || minDist < 10 ? 80 + (1 - Math.min(1, minDist / 12)) * 70 : p.hidden && minDist < 18 ? 70 : 0);
+  // sonoplastia: trilha, silêncios, cortes e abafamento (engine/audio/director.js)
+  game.audio.directorTick?.({ dt, minDist, chasing, alert, hidden: !!p.hidden, sanity: p.sanity, safe: level.safe, falling: !!p.holeFall, biome: level.id });
 
   level.updateFixtures(dt, game, threats);
   const hum = 0.18 + 0.82 * (1 - Math.min(1, Math.max(0, (level.nearestLit - 0.8) / 7)));
@@ -103,14 +112,31 @@ function updatePlaying(dt, level) {
   updateSociety(dt, game, level);
   game.build.update(dt, level);
   game.party.update(dt, level);
+  game.jerry.update(dt, level);
+  game.gear.update(dt, level);
+  separateCrowd(game, level); // jogador, amigos e NPCs não se atravessam
   game.quests.update(level, p);
   game.events.update(dt, level);
   game.footage.update(dt, level);
 
   if (p.sanity <= 0 && !cr.god) return startDeath('sanity');
+  if (p.jerryConverted) {
+    p.jerryConverted = false;
+    if (!cr.god) return startDeath('jerry'); // tocou em Jerry (game/jerry/system.js)
+  }
+  if (p.fellToDeath) {
+    p.fellToDeath = false;
+    if (!cr.god) return startDeath('fall');
+    p._resetJump();
+    game.postfx.uniforms.uFade.value = 0;
+    p.spawn(level.spawn.x, level.spawn.z, level.spawn.yaw); // modo deus: volta ao início do nível
+  }
 
   if (rt.state === 'playing') {
-    if (p.hidden) {
+    if (control.active) {
+      rt.interactTarget = null;
+      game.ui.prompt(control.prompt());
+    } else if (p.hidden) {
       rt.interactTarget = null;
       game.ui.prompt(`<kbd>E</kbd> sair do ${p.hidden.label}`);
     } else if (!game.build.active) {
@@ -146,6 +172,7 @@ export function step(dt, render = true) {
   dt *= game.creative.timeScale || 1;
   rt.realTime += dt;
   const level = game.world.current;
+  if (rt.state === 'catalog') return;
   if (!game.postfx || !level) {
     renderer.render(scene, camera);
     return;
@@ -161,6 +188,12 @@ export function step(dt, render = true) {
       break;
     case 'playing':
       updatePlaying(dt, level);
+      break;
+    case 'ui':
+      if (game.ui.kind === 'dialogue' && game.ui.npc === level.jerry) {
+        level.jerry?.updateDialogue(dt);
+        game.ui.updateJerryPortrait(dt);
+      }
       break;
     case 'resting': {
       rt.restT += dt;
@@ -200,7 +233,7 @@ export function step(dt, render = true) {
   game.ui.update(dt);
   game.creative.update(dt);
   const body = game.player.rig?.root;
-  if (body && rt.state !== 'intro') body.visible = rt.state === 'remembering' || (game.player.thirdPerson && !game.player.hidden && ['playing', 'ui', 'paused', 'resting', 'transition', 'console'].includes(rt.state));
+  if (body && rt.state !== 'intro') body.visible = rt.state === 'remembering' || ((game.player.thirdPerson || game.jerry.control.active) && !game.player.hidden && ['playing', 'ui', 'paused', 'resting', 'transition', 'console'].includes(rt.state));
 
   if (game.vhsOn) {
     const s = Math.floor(rt.gameTime);

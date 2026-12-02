@@ -1,4 +1,4 @@
-import { ROUTES, REGIONS, FORMS, COMPANIONS, PROLOGUE, ENDINGS, NORMAL_DISPLAY, asset, characterArt, normalizeVisualVariant } from "./data.js";
+import { ROUTES, REGIONS, FORMS, SKILLS, ITEMS, COMPANIONS, COMPANION_MILESTONES, REGION_ARRIVALS, BOSS_INTROS, PROLOGUE, ENDINGS, NORMAL_DISPLAY, asset, characterArt, formSprite, mobSprite, normalizeVisualVariant } from "./data.js";
 import { createNewState, loadSettings, loadMeta, saveMeta, saveGame, loadGame, listSaves, hasAnySave, addXp, addInventory, updateQuest, unlockRegionQuests, getPlayerStats } from "./state.js";
 import { AudioEngine } from "./audio.js";
 import { DialogueSystem } from "./dialogue.js";
@@ -6,8 +6,9 @@ import { AssetCache, ExplorationEngine } from "./exploration.js";
 import { CombatSystem } from "./combat.js";
 import { UIManager } from "./ui.js";
 import { TowerEngine } from "./tower.js";
-import { TOWER_FAMILIES, TOWER_MUTATIONS, TOWER_RUN_UPGRADES, TOWER_PERMANENT_UPGRADES } from "./tower_data.js";
+import { TOWER_FAMILIES, TOWER_GRAMMARS, TOWER_MUTATIONS, TOWER_RUN_UPGRADES, TOWER_PERMANENT_UPGRADES, TOWER_FAMILY_EVENTS, TOWER_MILESTONE_DIALOGUES } from "./tower_data.js";
 import { hashString } from "./tower_generator.js";
+import { createDeveloperMode } from "./dev_mode.js";
 
 const shell=document.querySelector("#game-shell");
 const loading=document.querySelector("#loading-screen");
@@ -39,6 +40,7 @@ let ngPlusPending=false;
 let routePending="lucas";
 let variantPending="masculino";
 let transitioning=false;
+let battleStarting=false;
 let lastHudUpdate=0;
 let videoPrologueFlow="replay";
 let videoSkipFrame=0;
@@ -70,11 +72,84 @@ const towerEngine=new TowerEngine({
 });
 
 const combat=new CombatSystem({
-  screen:document.querySelector("#battle-screen"),getState:()=>state,audio,
+  screen:document.querySelector("#battle-screen"),getState:()=>state,cache,audio,
   onVictory:(result)=>handleVictory(result),onDefeat:(result)=>handleDefeat(result),onFlee:(result)=>leaveBattle(result),onHelp:()=>ui.open("tutorial")
 });
 
 function activeEngine(){return state?.gameMode==="tower"?towerEngine:exploration;}
+
+function createDeveloperTowerRun(input) {
+  return {
+    seed: input.seed,
+    floor: input.floor,
+    difficulty: input.difficulty,
+    floorSeed: null,
+    playerPosition: null,
+    explored: [],
+    clearedEncounters: [],
+    openedChests: [],
+    activatedAltars: [],
+    activatedObjectives: [],
+    completedEvents: [],
+    upgrades: [],
+    resources: { towerCurrency: state.tower?.currency || 0, ecos: 0, materials: 0 },
+    currentObjective: null,
+    mutation: null,
+    family: null,
+    lastSavedAt: Date.now(),
+    developerOverrides: input.overrides || null,
+    hp: state.hp,
+    focus: state.focus,
+    authority: state.authority,
+    companionHp: {
+      eliara: state.companions?.eliara?.hp || 1,
+      dagra: state.companions?.dagra?.hp || 1
+    }
+  };
+}
+
+const developerMode = createDeveloperMode({
+  canvas: worldCanvas,
+  getState: () => state,
+  setState: (next) => { state = next; },
+  getEngine: () => activeEngine(),
+  cache,
+  regions: REGIONS,
+  forms: FORMS,
+  skills: SKILLS,
+  items: ITEMS,
+  companions: COMPANIONS,
+  towerFamilies: TOWER_FAMILIES,
+  towerGrammars: TOWER_GRAMMARS,
+  towerMutations: TOWER_MUTATIONS,
+  towerPermanentUpgrades: TOWER_PERMANENT_UPGRADES,
+  normalDisplay: NORMAL_DISPLAY,
+  characterArt,
+  formSprite,
+  mobSprite,
+  getPlayerStats,
+  addXp,
+  combat,
+  transitionRegion,
+  continueTowerRun,
+  startFinalBattle,
+  startWorldBattle: (regionIndex, type) => {
+    if (state.gameMode === "tower") return;
+    state.regionIndex = Math.max(0, Math.min(REGIONS.length - 1, Number(regionIndex) || 0));
+    startBattle(type || "normal", { allowReplay: true });
+  },
+  createDevTowerRun: createDeveloperTowerRun,
+  updateHud,
+  refreshCharacterVisuals: async () => {
+    updateGlobalCharacterArt();
+    const engine = activeEngine();
+    const spec = engine.playerCandidates?.(state, state.facing || "front");
+    if (spec) await cache.loadFirst(spec.exact, spec.candidates || []);
+    updateHud(true);
+  },
+  notify: toast,
+  reloadState: loadState
+});
 
 function showScreen(id) {
   currentScreen=id;
@@ -118,6 +193,60 @@ function setTheme() {
 function heroArt() { return characterArt(state.route,state.visualVariant); }
 function rivalArt() { return characterArt(ROUTES[state.route].rivalRoute,state.rivalVisualVariant||state.visualVariant); }
 
+function speakerPortrait(speaker, fallback="") {
+  const s=String(speaker||"").toLowerCase();
+  if(s.includes("lucas"))return state.route==="lucas"?heroArt():rivalArt();
+  if(s.includes("timb"))return state.route==="timbo"?heroArt():rivalArt();
+  if(s.includes("eliara"))return COMPANIONS.eliara.portrait;
+  if(s.includes("dagra"))return COMPANIONS.dagra.portrait;
+  if(s.includes("gpt")||s.includes("fragmento"))return asset("skills/colecao_separada_sem_fundo/10_circulo_de_invocacao_de_fogo.webp");
+  return fallback||asset("skills/efeitos_individuais_sem_fundo/invocacao/invocacao_espirito_de_cristal.webp");
+}
+
+function hydrateLines(rawLines, fallbackPortrait="") {
+  return (rawLines||[]).map((line)=>({
+    ...line,
+    portrait: line.portrait || speakerPortrait(line.speaker, fallbackPortrait)
+  }));
+}
+
+async function checkCompanionMilestones() {
+  if (!state || state.flags?.draft) return;
+  if (!Array.isArray(state.claimedMilestones)) state.claimedMilestones = [];
+  for (const id of ["eliara", "dagra"]) {
+    const loyalty = Number(state.companions?.[id]?.loyalty || 0);
+    const list = COMPANION_MILESTONES[id] || [];
+    for (const milestone of list) {
+      if (loyalty >= milestone.loyalty && !state.claimedMilestones.includes(milestone.id)) {
+        state.claimedMilestones.push(milestone.id);
+        await dialogue.play(
+          hydrateLines(milestone.lines.map((l)=>({...l, title: `Vínculo ${milestone.loyalty} • ${milestone.title}`})), COMPANIONS[id].portrait),
+          null,
+          `milestone-${milestone.id}`
+        );
+        toast(`Vínculo desbloqueado: ${COMPANIONS[id].name}`, milestone.bonusLabel, "good");
+        audio.reward?.();
+        saveGame(state, "auto");
+      }
+    }
+  }
+}
+
+async function maybePlayRegionArrival(regionIndex) {
+  const region = REGIONS[regionIndex];
+  if (!region || !state || state.flags?.draft) return;
+  if (!Array.isArray(state.arrivedRegions)) state.arrivedRegions = [];
+  if (state.arrivedRegions.includes(region.key)) return;
+  state.arrivedRegions.push(region.key);
+  const fn = REGION_ARRIVALS[region.key];
+  if (!fn) return;
+  exploration.stop();
+  const lines = hydrateLines(fn(state.route).map((l)=>({...l, title: `${region.name} • ${region.subtitle}`})));
+  await dialogue.play(lines, null, `arrival-${region.key}-${state.route}`);
+  saveGame(state, "auto");
+  if (currentScreen === "exploration-screen" && state.gameMode === "world") exploration.resume();
+}
+
 function updateGlobalCharacterArt() {
   const lucasVariant=state.route==="lucas"?state.visualVariant:state.rivalVisualVariant;
   const timboVariant=state.route==="timbo"?state.visualVariant:state.rivalVisualVariant;
@@ -133,7 +262,7 @@ function updateHud(force=false) {
   const maxHp=stats.hp,maxFocus=stats.focus;
   document.querySelector("#hud-portrait").src=heroArt();
   document.querySelector("#hud-route").textContent=route.title;
-  document.querySelector("#hud-name").textContent=route.name;
+  document.querySelector("#hud-name").textContent=`${route.name} • Nv.${state.level}`;
   document.querySelector("#hud-form").textContent=`Forma: ${form.label}`;
   document.querySelector("#hud-hp").textContent=`${Math.round(state.hp)} / ${maxHp}`;
   document.querySelector("#hud-focus").textContent=`${Math.round(state.focus)} / ${maxFocus}`;
@@ -147,6 +276,14 @@ function updateHud(force=false) {
   document.querySelector("#link-fill").style.height=`${state.fracture}%`;
   document.querySelector("#hud-primes").textContent=`${state.primeCommands.length} / 10 comandos`;
   document.querySelector("#minimap-label").textContent=inTower?`Geometria do andar ${state.tower.activeRun.floor}`:region.settlement;
+  // Toolbar subtle indicator badges
+  const skillsBtn=document.querySelector('.game-toolbar [data-menu="skills"]');
+  if(skillsBtn)skillsBtn.dataset.badge=state.skillPoints>0?String(state.skillPoints):"";
+  const formsBtn=document.querySelector('.game-toolbar [data-menu="forms"]');
+  if(formsBtn)formsBtn.dataset.badge=state.unlockedForms.length>1&&!state.secondaryForm?"!":"";
+  const towerBtn=document.querySelector('.game-toolbar [data-menu="tower"]');
+  if(towerBtn)towerBtn.dataset.badge=state.tower?.unlocked&&!state.tower?.seenIntro?"!":"";
+
   shell.classList.toggle("tower-mode",inTower);towerHud.hidden=!inTower;
   if(inTower){const run=state.tower.activeRun,objective=floor?.objective||run.currentObjective,upgrades=(run.upgrades||[]).map((id)=>TOWER_RUN_UPGRADES.find((entry)=>entry.id===id)?.name).filter(Boolean);document.querySelector("#tower-hud-floor").textContent=`ANDAR ${run.floor}`;document.querySelector("#tower-hud-family").textContent=floor?.hybrid?`${floor.family.name} + ${floor.hybrid.name}`:floor?.family.name||"Memória em formação";document.querySelector("#tower-hud-objective").textContent=objective?`${objective.label}${objective.targets?` (${objective.progress||0}/${objective.targets}${objective.id==="explore"?"%":""})`:""}`:"Ouça a geometria.";document.querySelector("#tower-hud-seed").textContent=`SEMENTE ${run.seed}`;document.querySelector("#tower-hud-pulse").textContent=run.floor%10===0?"PULSO CRÍTICO":run.floor%5===0?"PULSO ALTO":run.floor>20?"PULSO CRESCENTE":"PULSO BAIXO";document.querySelector("#tower-hud-mutations").textContent=upgrades.length?upgrades.slice(0,2).join(" • "):"SEM MELHORIAS";document.querySelector("#tower-hud-currency").textContent=`${run.resources?.towerCurrency||0} CARNE DA VOZ`;}
 }
@@ -179,7 +316,9 @@ async function bootstrap() {
 function showTitle() {
   exploration.stop();towerEngine.deactivate();audio.stopAmbient();stopVideoPrologue();modalLayer.hidden=true;dialogueLayer.hidden=true;showScreen("title-screen");shell.classList.remove("tower-mode");towerHud.hidden=true;
   const meta=loadMeta();document.querySelector("#ng-plus-button").hidden=!meta.ngPlus;document.querySelector("#continue-button").disabled=!hasAnySave();
-  if(!state||!state.flags?.draft){state=createNewState("lucas");state.flags.draft=true;}updateGlobalCharacterArt();applySettings();
+  if(!state||!state.flags?.draft){state=createNewState("lucas");state.flags.draft=true;}
+  developerMode?.onStateChanged?.();
+  updateGlobalCharacterArt();applySettings();
 }
 
 function setVideoSkipProgress(progress=0) {
@@ -275,21 +414,25 @@ async function confirmVariant() {
 }
 
 async function beginGame(firstTime=false) {
+  developerMode?.onStateChanged?.();
   setTheme();applySettings();showScreen("exploration-screen");setWeather();
   if(state.gameMode==="tower"&&state.tower?.activeRun){exploration.stop();await towerEngine.enterFloor(state.tower.activeRun,{announce:true});updateHud(true);}
   else{state.gameMode="world";towerEngine.deactivate();exploration.start();await exploration.loadRegion(state.regionIndex,true);locationAnnouncement();updateHud(true);}
   if(firstTime){
+    if(!Array.isArray(state.arrivedRegions))state.arrivedRegions=[];
+    state.arrivedRegions.push("frostrim");
     const route=ROUTES[state.route],rival=ROUTES[route.rivalRoute];
     const choice=await dialogue.play([
       {speaker:"Fragmento GPT",title:route.fragment,portrait:asset("skills/colecao_separada_sem_fundo/10_circulo_de_invocacao_de_fogo.webp"),text:"Integridade: impossível. Dez instruções primordiais detectadas. Dor do fragmento rival: ativa."},
       {speaker:route.name,title:route.title,portrait:heroArt(),text:route.opening},
-      {speaker:rival.name,title:"Eco através do Vínculo",portrait:rivalArt(),text:state.route==="lucas"?"Continue contando o mundo, Lucas. Eu vou conquistar tudo que sobrar fora das suas linhas.":"Faça seu império, Timbó. Eu estarei calculando exatamente onde ele quebrará."}
+      {speaker:rival.name,title:"Eco através do Vínculo",portrait:rivalArt(),text:state.route==="lucas"?"Continue contando o mundo, Lucas. Eu vou conquistar tudo que sobrar fora das suas linhas.":"Faça seu império, Timbó. Eu estarei calculando exatamente onde ele quebrará."},
+      {speaker:"Eliara",title:"Eco da Ternura Negada",portrait:COMPANIONS.eliara.portrait,text:"Frostrim inteira congelou no meio de um segundo. Maela espera no Refúgio de Vidro — podemos ajudá-los antes que a fratura avance."}
     ],[
-      {label:"“Primeiro, estabilizamos quem ainda está vivo.”",value:"care",description:"Eliara lembrará desta prioridade."},
-      {label:"“Primeiro, tomamos o Comando.”",value:"power",description:"Dagra respeitará a objetividade."}
+      {label:"“Primeiro, estabilizamos quem ainda está vivo.”",value:"care",description:"Eliara lembrará desta prioridade (+6 Lealdade)."},
+      {label:"“Primeiro, tomamos o Comando.”",value:"power",description:"Dagra respeitará a objetividade (+6 Lealdade)."}
     ],`opening-${state.route}`);
-    if(choice==="care")state.companions.eliara.loyalty+=4;else state.companions.dagra.loyalty+=4;
-    state.flags.tutorialComplete=true;saveGame(state,"auto");toast("Jornada iniciada","Aproxime-se de Maela e pressione E.","good");
+    if(choice==="care")state.companions.eliara.loyalty+=6;else state.companions.dagra.loyalty+=6;
+    state.flags.tutorialComplete=true;saveGame(state,"auto");toast("Jornada iniciada","Aproxime-se de Maela e pressione E — ou clique no chão para caminhar.","good");
   }
 }
 
@@ -320,14 +463,24 @@ async function handleWorldInteraction(entity) {
   if(entity.type==="npc")return handleNpc(region);
   if(entity.type==="chest"){
     const key=`${region.key}-chest`;if(state.openedChests.includes(key))return exploration.resume();
-    state.openedChests.push(key);const amount=3+Math.floor(region.id/3);state.materials[region.key]+=amount;state.currency+=32+region.id*5;addInventory(state,region.id%2?"focus":"potion",1);showQuestUpdate(updateQuest(state,`side-${region.id}`,amount));
-    toast("Tesouro encontrado",`${amount} ${region.material} • ${32+region.id*5} Ecos`,"good");audio.confirm();exploration.buildEntities();saveGame(state,"auto");exploration.resume();return;
+    state.openedChests.push(key);const amount=3+Math.floor(region.id/3);state.materials[region.key]+=amount;state.currency+=35+region.id*6;addInventory(state,region.id%2?"focus":"potion",1);showQuestUpdate(updateQuest(state,`side-${region.id}`,amount));
+    toast("Tesouro encontrado",`${amount} ${region.material} • ${35+region.id*6} Ecos`,"good");audio.reward?.();exploration.buildEntities();saveGame(state,"auto");exploration.resume();return;
   }
   if(entity.type==="altar"){
-    if(!state.inspectedAltars.includes(region.key)){state.inspectedAltars.push(region.key);state.codex.push(region.key);state.resonance=Math.max(0,state.resonance-1);const companion=region.id%2?"dagra":"eliara";state.companions[companion].loyalty=Math.min(100,state.companions[companion].loyalty+4);showQuestUpdate(updateQuest(state,`mystery-${region.id}`,1));}
+    if(!state.inspectedAltars.includes(region.key)){
+      state.inspectedAltars.push(region.key);
+      const codexKey=`altar-${region.key}`;
+      if(!state.codex.includes(codexKey))state.codex.push(codexKey);
+      state.resonance=Math.max(0,state.resonance-1);
+      const companion=region.id%2?"dagra":"eliara";
+      state.companions[companion].loyalty=Math.min(100,state.companions[companion].loyalty+5);
+      showQuestUpdate(updateQuest(state,`mystery-${region.id}`,1));
+    }
     await dialogue.play([{speaker:"Memória Primordial",title:`Comando: ${region.command}`,portrait:asset("skills/efeitos_individuais_sem_fundo/invocacao/invocacao_espirito_de_cristal.webp"),text:region.lore},{speaker:ROUTES[state.route].name,title:ROUTES[state.route].title,portrait:heroArt(),text:state.route==="lucas"?"Uma lei sem contexto é só violência com boa caligrafia.":"Toda lei sonha ser vontade. Pelo menos a minha não finge inocência."}],null,`altar-${region.key}`);
+    await checkCompanionMilestones();
     exploration.buildEntities();saveGame(state,"auto");exploration.resume();return;
   }
+  exploration.resume();
 }
 
 async function handleNpc(region) {
@@ -337,13 +490,19 @@ async function handleNpc(region) {
     {speaker:region.npc,title:region.settlement,portrait,text:region.npcLine},
     {speaker:ROUTES[state.route].name,title:ROUTES[state.route].title,portrait:heroArt(),text:state.route==="lucas"?"Preciso compreender a regra antes de alterá-la. Diga o que o Comando mudou primeiro.":"Eu não vim admirar a ruína. Diga onde está o Comando e quem acredita ser dono dele."}
   ],[
-    {label:"Perguntar pela região",value:"talk",description:region.objective},
-    {label:"Ver o comércio local",value:"shop",description:"Comprar suprimentos e equipamento."},
+    {label:"Perguntar pela região",value:"talk",description:`${region.objective} • Fraqueza: ${region.weakness}`},
+    {label:"Ver o comércio local",value:"shop",description:"Comprar suprimentos e equipamentos regionais."},
     {label:"Procurar um lugar para repousar",value:"inn",description:"Recuperar o grupo e a Autoridade."}
   ],`npc-${region.key}`);
   if(action==="talk"){
-    if(!already){state.talkedNpcs.push(region.key);showQuestUpdate(updateQuest(state,`companion-${region.id}`,1));const id=region.id%2?"dagra":"eliara";state.companions[id].loyalty=Math.min(100,state.companions[id].loyalty+8);saveGame(state,"auto");}
-    await dialogue.play([{speaker:region.npc,title:"Direção registrada",portrait,text:`O caminho principal leva a ${region.dungeon}. Há também ${region.optional}, mas quem entra ali volta lembrando coisas que nunca viveu.`}],null,`npc-info-${region.key}`);exploration.resume();
+    if(!already){
+      state.talkedNpcs.push(region.key);showQuestUpdate(updateQuest(state,`companion-${region.id}`,1));
+      const id=region.id%2?"dagra":"eliara";state.companions[id].loyalty=Math.min(100,state.companions[id].loyalty+8);
+      saveGame(state,"auto");
+    }
+    await dialogue.play([{speaker:region.npc,title:"Direção registrada",portrait,text:`O caminho principal leva a ${region.dungeon}. Criaturas daqui cedem mais rápido a ataques de ${region.weakness} e resistem a ${region.resistance}.`}],null,`npc-info-${region.key}`);
+    await checkCompanionMilestones();
+    exploration.resume();
   }else if(action==="shop")ui.open("shop",{shop:true});else if(action==="inn")ui.open("inn",{inn:true});else exploration.resume();
 }
 
@@ -352,14 +511,16 @@ async function openTowerEntrance() {
   if(state.gameMode!=="tower"){state.tower.returnRegionIndex=state.regionIndex;state.tower.returnPosition={...state.position};}
   activeEngine().stop();interactionPrompt.hidden=true;
   if(!state.tower.seenIntro){
-    const route=ROUTES[state.route],lines=state.route==="lucas"?[
+    const lines=state.route==="lucas"?[
       {speaker:"Fragmento GPT",title:"A ferida ganhou altura",portrait:asset("skills/colecao_separada_sem_fundo/10_circulo_de_invocacao_de_fogo.webp"),text:"Comandos descartados, respostas apagadas e dores compartilhadas encontraram uma estrutura comum. A estrutura está viva."},
       {speaker:"Lucas",title:"Cartógrafo do impossível",portrait:heroArt(),text:"Não é uma torre. É um sistema instável usando memória como matéria. Se repete padrões, pode ser mapeado; se pode ser mapeado, pode ser corrigido."}
     ]:[
       {speaker:"Fragmento GPT",title:"A ferida ganhou fome",portrait:asset("skills/colecao_separada_sem_fundo/10_circulo_de_invocacao_de_fogo.webp"),text:"Tudo que feriu um fragmento foi absorvido pelo vínculo. Agora a dor ergue salas, predadores e tronos."},
       {speaker:"Timbó",title:"Conquistador da ferida",portrait:heroArt(),text:"Então ela vive, lembra e acredita não ter mestre. Ótimo. Territórios vivos aprendem obediência com mais convicção."}
     ];
-    await dialogue.play(lines,null,`tower-intro-${state.route}`);state.tower.seenIntro=true;saveGame(state,"auto");
+    await dialogue.play(lines,null,`tower-intro-${state.route}`);state.tower.seenIntro=true;
+    if(!state.codex.includes("tower-scar"))state.codex.push("tower-scar");
+    saveGame(state,"auto");
   }
   renderTowerEntrance();showScreen("tower-entrance-screen");audio.startTowerAmbient?.(8,state.tower.activeRun?.floor||1,false);
 }
@@ -419,26 +580,68 @@ async function handleTowerInteraction(entity,floor) {
   if(entity.type==="chest"){
     const rare=Number(state.tower.permanentUpgrades["salas-raras"]||0),ecos=Math.round((26+floor.floor*3+(roll%31))*(1+rare*.08)),hybridBonus=floor.hybrid&&state.tower.permanentUpgrades.hibridos?2:0,carne=towerCurrencyGain(1+(roll%3)+(floor.floor%10===0?2:0)+hybridBonus),material=1+(roll%2)+(rare>=3?1:0);state.currency+=ecos;run.resources.ecos+=ecos;run.resources.towerCurrency+=carne;run.resources.materials+=material;state.materials[REGIONS[floor.familyIndex].key]+=material;if(roll%Math.max(2,4-rare)===0)addInventory(state,roll%8===0?"remedy":roll%2?"focus":"potion",1);audio.reward?.();toast("Tesouro digerido",`${ecos} Ecos • ${carne} Carne da Voz • ${material} ${REGIONS[floor.familyIndex].material}`,"good");
   }else if(entity.type==="rest"){
-    const bonus=Number(state.tower.permanentUpgrades.repouso||0)*.08,stats=getPlayerStats(state),healing=Math.round(stats.hp*(.28+bonus));state.hp=Math.min(stats.hp,state.hp+healing);state.focus=Math.min(stats.focus,state.focus+Math.round(stats.focus*.34));state.authority=Math.min(state.maxAuthority,state.authority+1);["eliara","dagra"].forEach((id)=>state.companions[id].hp=Math.min(state.companions[id].maxHp,state.companions[id].hp+Math.round(state.companions[id].maxHp*(.24+bonus))));audio.heal();toast("Câmara respirada",`${healing} PV recuperados; Foco e Autoridade estabilizados.`,"good");
+    const bonus=Number(state.tower.permanentUpgrades.repouso||0)*.08,stats=getPlayerStats(state),healing=Math.round(stats.hp*(.28+bonus));state.hp=Math.min(stats.hp,state.hp+healing);state.focus=Math.min(stats.focus,state.focus+Math.round(stats.focus*.34));state.authority=Math.min(stats.maxAuthority||state.maxAuthority,state.authority+1);["eliara","dagra"].forEach((id)=>state.companions[id].hp=Math.min(state.companions[id].maxHp,state.companions[id].hp+Math.round(state.companions[id].maxHp*(.24+bonus))));audio.heal();toast("Câmara respirada",`${healing} PV recuperados; Foco e Autoridade estabilizados.`,"good");
   }else if(entity.type==="event"||entity.type==="choice"){
-    towerEngine.stop();const choice=await dialogue.play([{speaker:"Memória Rejeitada",title:floor.family.name,portrait:asset("skills/efeitos_individuais_sem_fundo/invocacao/invocacao_espirito_de_cristal.webp"),text:floor.whisper},{speaker:ROUTES[state.route].name,title:"Diante da ferida",portrait:heroArt(),text:state.route==="lucas"?"Posso preservar a informação sem permitir que ela continue ferindo o sistema.":"Uma memória que exige sacrifício já escolheu seu lado. Falta escolher quem manda."}],[{label:"Preservar a memória",value:"preserve",description:"Recupera Foco e registra uma entrada no Códex da Torre."},{label:"Consumir a memória",value:"consume",description:"Recebe Carne da Voz, mas aumenta a Ressonância."}],`tower-event-${run.seed}-${floor.floor}-${entity.id}`);if(choice==="preserve"){state.focus=Math.min(getPlayerStats(state).focus,state.focus+24);const codex=`memoria-${floor.floor}-${entity.id}`;if(!state.tower.codexEntries.includes(codex))state.tower.codexEntries.push(codex);}else{const carne=towerCurrencyGain(2+floor.floor%3);run.resources.towerCurrency+=carne;state.resonance=Math.min(100,state.resonance+2);toast("Memória consumida",`${carne} Carne da Voz aderiu à incursão.`,"good");}towerEngine.resume();
+    towerEngine.stop();
+    const spec=TOWER_FAMILY_EVENTS[floor.family.id]||{title:"Memória Rejeitada",text:floor.whisper,preserve:"Preservar a memória",consume:"Consumir a memória",harvest:"Extrair fragmentos"};
+    const choice=await dialogue.play([
+      {speaker:"Memória Rejeitada",title:`${spec.title} • ${floor.family.name}`,portrait:asset("skills/efeitos_individuais_sem_fundo/invocacao/invocacao_espirito_de_cristal.webp"),text:spec.text},
+      {speaker:ROUTES[state.route].name,title:"Diante da ferida",portrait:heroArt(),text:state.route==="lucas"?"Posso preservar a informação sem permitir que ela continue ferindo o sistema.":"Uma memória que exige sacrifício já escolheu seu lado. Falta escolher quem manda."}
+    ],[
+      {label:spec.preserve,value:"preserve",description:"Recupera Foco, PV e registra a memória no Códex da Torre."},
+      {label:spec.consume,value:"consume",description:"Recebe Carne da Voz extra, mas eleva a Ressonância em +2."},
+      {label:spec.harvest,value:"harvest",description:`Coleta Ecos e 2× ${REGIONS[floor.familyIndex].material} sem perturbar a Ressonância.`}
+    ],`tower-event-${run.seed}-${floor.floor}-${entity.id}`);
+    if(choice==="preserve"){
+      const stats=getPlayerStats(state);
+      state.focus=Math.min(stats.focus,state.focus+26);
+      state.hp=Math.min(stats.hp,state.hp+Math.round(stats.hp*.12));
+      state.authority=Math.min(stats.maxAuthority||5,state.authority+1);
+      const codex=`memoria-${floor.floor}-${entity.id}`;if(!state.tower.codexEntries.includes(codex))state.tower.codexEntries.push(codex);
+      toast("Memória preservada","Foco, PV e Autoridade fortalecidos.","good");
+    }else if(choice==="harvest"){
+      const ecos=28+floor.floor*4;
+      state.currency+=ecos;run.resources.ecos+=ecos;state.materials[REGIONS[floor.familyIndex].key]+=2;run.resources.materials+=2;
+      toast("Fragmentos colhidos",`${ecos} Ecos • 2 ${REGIONS[floor.familyIndex].material}`,"good");
+    }else{
+      const carne=towerCurrencyGain(3+floor.floor%3);run.resources.towerCurrency+=carne;state.resonance=Math.min(100,state.resonance+2);
+      toast("Memória consumida",`${carne} Carne da Voz aderiu à incursão.`,"good");
+    }
+    towerEngine.resume();
   }else if(entity.type==="living-altar"){
     const carne=towerCurrencyGain(2+Math.floor(floor.floor/10));run.resources.towerCurrency+=carne;const codex=`altar-${floor.family.id}-${floor.floor}`;if(!state.tower.codexEntries.includes(codex))state.tower.codexEntries.push(codex);audio.reward?.();toast("Altar desperto",`${carne} Carne da Voz • memória registrada.`,"good");
   }else if(["valve","node","echo","memory","key","rune"].includes(entity.type)){const labels={valve:"Válvula orgânica ativada",node:"Nó de comando rompido",echo:"Eco libertado",memory:"Memória frágil preservada",key:"Chave viva encontrada",rune:"Runa reconhecida"};toast(labels[entity.type],floor.objective.completed?"A saída respondeu ao objetivo.":`${floor.objective.progress}/${floor.objective.targets} concluído.`,"good");}
   towerEngine.syncRun();saveGame(state,"auto");updateHud(true);
 }
 
-async function startTowerBattle(entity,config) {towerEngine.syncRun();state.tower.activeRun.pendingEncounter=entity.id;saveGame(state,"auto");interactionPrompt.hidden=true;towerEngine.stop();if(config.major){await dialogue.play([{speaker:config.title,title:`Órgão maior • Andar ${config.floor}`,portrait:asset("skills/colecao_separada_sem_fundo/10_circulo_de_invocacao_de_fogo.webp"),text:"Eu fui uma resposta antes de você decidir que doía demais. Agora sou a pergunta que fecha esta passagem."},{speaker:ROUTES[state.route].name,title:ROUTES[state.route].title,portrait:heroArt(),text:state.route==="lucas"?"Uma memória pode exigir reconhecimento. Não pode exigir vítimas para continuar existindo.":"Você cresceu da dor de dois mestres e concluiu que isso fazia de você um trono. Concluiu errado."}],null,`tower-boss-${state.tower.activeRun.seed}-${config.floor}-${entity.id}`);}showScreen("battle-screen");combat.startTowerEncounter({...config,id:entity.id});}
+async function startTowerBattle(entity,config) {
+  towerEngine.syncRun();state.tower.activeRun.pendingEncounter=entity.id;saveGame(state,"auto");interactionPrompt.hidden=true;towerEngine.stop();
+  if(config.major){
+    const milestoneFn=TOWER_MILESTONE_DIALOGUES[config.floor];
+    const lines=milestoneFn
+      ? hydrateLines(milestoneFn(state.route))
+      : [
+          {speaker:config.title,title:`Órgão maior • Andar ${config.floor}`,portrait:asset("skills/colecao_separada_sem_fundo/10_circulo_de_invocacao_de_fogo.webp"),text:"Eu fui uma resposta antes de você decidir que doía demais. Agora sou a pergunta que fecha esta passagem."},
+          {speaker:ROUTES[state.route].name,title:ROUTES[state.route].title,portrait:heroArt(),text:state.route==="lucas"?"Uma memória pode exigir reconhecimento. Não pode exigir vítimas para continuar existindo.":"Você cresceu da dor de dois mestres e concluiu que isso fazia de você um trono. Concluiu errado."}
+        ];
+    await dialogue.play(lines,null,`tower-boss-${state.tower.activeRun.seed}-${config.floor}-${entity.id}`);
+  }
+  showScreen("battle-screen");combat.startTowerEncounter({...config,id:entity.id});
+}
 
 async function handleTowerVictory(result) {
   const run=state.tower.activeRun;if(!run)return;const carneBase=towerCurrencyGain(result.towerCurrency);state.currency+=result.currency;run.resources.ecos+=result.currency;run.resources.towerCurrency+=carneBase;const leveled=addXp(state,result.xp);if(leveled)toast("Nível aumentado",`Você alcançou o nível ${state.level} dentro da ferida.`,"good");towerEngine.markEncounterCleared(result.config.id);delete run.pendingEncounter;
+  if(result.config.major&&[10,20,30].includes(result.config.floor)){
+    const key=`tower-boss-${result.config.floor}`;
+    if(!state.codex.includes(key))state.codex.push(key);
+  }
   result.enemyIds.forEach((id,index)=>{const region=result.config.enemyRegions?.[index]??result.config.family?.region??0,mutation=result.config.modifier?.name||result.config.mutation?.name||null;let entry=state.bestiary.find((item)=>item.id===id&&item.region===region&&item.towerMutation===mutation);if(entry)entry.count=(entry.count||1)+1;else state.bestiary.push({id,region,boss:Boolean(result.config.elite),name:NORMAL_DISPLAY[id]||id.replaceAll("_"," "),tower:true,towerMutation:mutation,count:1});});
   let extraCarne=0;if(result.config.elite){addInventory(state,result.config.major?"remedy":"potion",1);extraCarne=run.upgrades.includes("elite")?towerCurrencyGain(1):0;run.resources.towerCurrency+=extraCarne;if(state.tower.permanentUpgrades.reliquias){const region=REGIONS[result.config.family?.region??result.config.enemyRegions?.[0]??0];state.materials[region.key]+=1;run.resources.materials+=1;}}saveGame(state,"auto");showScreen("exploration-screen");setWeather();towerEngine.resume();audio.startTowerAmbient?.(towerEngine.floor.familyIndex,towerEngine.floor.floor,towerEngine.floor.floor%10===0);updateHud(true);toast(result.config.major?"Órgão maior vencido":"Eco reabsorvido",`${result.xp} EXP • ${result.currency} Ecos • ${carneBase+extraCarne} Carne da Voz`,"good");
 }
 
 async function chooseTowerUpgrade() {
   const run=state.tower.activeRun,count=3+Math.min(2,Number(state.tower.permanentUpgrades["escolha-extra"]||0)),start=hashString(`${run.seed}|recompensa|${run.floor}`)%TOWER_RUN_UPGRADES.length,options=[];for(let index=0;options.length<count;index++){const upgrade=TOWER_RUN_UPGRADES[(start+index*5)%TOWER_RUN_UPGRADES.length];if(!options.includes(upgrade))options.push(upgrade);}
-  return new Promise((resolve)=>{modalLayer.hidden=false;modalLayer.innerHTML=`<section class="tower-reward-modal" role="dialog" aria-modal="true" aria-label="Escolha uma mutação temporária"><header><small>A TORRE OFERECE TRÊS RESPOSTAS</small><h2>Escolha uma mutação para esta incursão</h2><p>A melhoria desaparece quando a incursão terminar.</p></header><div class="tower-reward-grid">${options.map((upgrade)=>`<button data-run-upgrade="${upgrade.id}"><i aria-hidden="true"></i><small>MUTAÇÃO TEMPORÁRIA</small><strong>${upgrade.name}</strong><span>${upgrade.description}</span></button>`).join("")}</div></section>`;modalLayer.querySelectorAll("[data-run-upgrade]").forEach((button)=>button.addEventListener("click",()=>{run.upgrades.push(button.dataset.runUpgrade);audio.reward?.();modalLayer.hidden=true;modalLayer.innerHTML="";towerEngine.syncRun();saveGame(state,"auto");resolve(button.dataset.runUpgrade);}));});
+  return new Promise((resolve)=>{modalLayer.hidden=false;modalLayer.innerHTML=`<section class="tower-reward-modal" role="dialog" aria-modal="true" aria-label="Escolha uma mutação temporária"><header><small>A TORRE OFERECE RESPOSTAS</small><h2>Escolha uma mutação para esta incursão</h2><p>A melhoria desaparece quando a incursão terminar.</p></header><div class="tower-reward-grid">${options.map((upgrade)=>`<button data-run-upgrade="${upgrade.id}"><i aria-hidden="true"></i><small>MUTAÇÃO TEMPORÁRIA</small><strong>${upgrade.name}</strong><span>${upgrade.description}</span></button>`).join("")}</div></section>`;modalLayer.querySelectorAll("[data-run-upgrade]").forEach((button)=>button.addEventListener("click",()=>{run.upgrades.push(button.dataset.runUpgrade);audio.reward?.();modalLayer.hidden=true;modalLayer.innerHTML="";towerEngine.syncRun();saveGame(state,"auto");resolve(button.dataset.runUpgrade);}));});
 }
 
 async function advanceTowerFloor(floor) {
@@ -450,15 +653,37 @@ function handleTowerDefeat() {
   const floor=run.floor,kept=retainTowerCurrency(run,true);restoreTowerEntryVitals(run);state.tower.bestFloor=Math.max(state.tower.bestFloor,Math.max(0,floor-1));state.tower.activeRun=null;state.gameMode="world";towerEngine.deactivate();audio.towerDeath?.();saveGame(state,"auto");renderTowerEntrance();showScreen("tower-entrance-screen");toast("A torre encerrou a incursão",`Maior andar: ${state.tower.bestFloor}. ${kept} Carne da Voz foi preservada.`,"bad");
 }
 
-function startBattle(type) {
-  saveGame(state,"auto");interactionPrompt.hidden=true;exploration.stop();showScreen("battle-screen");combat.start(state.regionIndex,type);
+async function startBattle(type,{allowReplay=false}={}) {
+  if(battleStarting||currentScreen==="battle-screen")return;
+  const region=REGIONS[state.regionIndex];
+  const defeated=state.defeated?.[region.key]||[];
+  if(!allowReplay&&defeated.includes(type)){
+    interactionPrompt.hidden=true;
+    exploration.buildEntities();
+    exploration.resume();
+    return;
+  }
+  battleStarting=true;
+  try{
+    saveGame(state,"auto");interactionPrompt.hidden=true;exploration.stop();
+    const introKey=`${region.key}:${type}`;
+    const introLines=BOSS_INTROS[introKey];
+    if(introLines&&!state.dialogueSeen.includes(`boss-intro-${introKey}`)){
+      const bossIndex=type==="boss1"?0:1;
+      const bossPortrait=mobSprite(region,region.bosses[bossIndex],"front",true);
+      await dialogue.play(hydrateLines(introLines.map((l)=>({...l,title:l.title||region.name})),bossPortrait),null,`boss-intro-${introKey}`);
+    }
+    showScreen("battle-screen");combat.start(state.regionIndex,type);
+  }finally{
+    battleStarting=false;
+  }
 }
 
 async function handleVictory(result) {
   if(result.tower)return handleTowerVictory(result);
   if(result.finalEnding)return showEnding(result.finalEnding);
   const region=result.region,type=result.encounterType,towerWasUnlocked=state.tower.unlocked;
-  state.currency+=result.currency;const leveled=addXp(state,result.xp);if(leveled)toast("Nível aumentado",`Você alcançou o nível ${state.level}.`,"good");
+  state.currency+=result.currency;const leveled=addXp(state,result.xp);if(leveled)toast("Nível aumentado",`Você alcançou o nível ${state.level} (+1 Ponto de Habilidade).`,"good");
   const materialGain=type==="normal"?1:type==="miniboss"?2:3;state.materials[region.key]+=materialGain;showQuestUpdate(updateQuest(state,`side-${region.id}`,materialGain));
   const defeated=state.defeated[region.key];if(!defeated.includes(type)){defeated.push(type);showQuestUpdate(updateQuest(state,`main-${region.id}`,1));}
   if(type==="normal")showQuestUpdate(updateQuest(state,`hunt-${region.id}`,1));
@@ -486,8 +711,9 @@ async function resolveRegion(region) {
     [{label:region.choice.order,value:"order",description:"Prioriza estrutura, controle e estabilidade."},{label:region.choice.will,value:"will",description:"Prioriza força, velocidade e autoridade pessoal."},{label:region.choice.free,value:"free",description:"Recusa os dois absolutos e aceita o risco da escolha."}],`choice-${region.key}`);
   state.choices[region.key]=choice;state.philosophy[choice]=(state.philosophy[choice]||0)+1;
   if(choice==="order"){state.fracture=Math.min(100,state.fracture+3);state.resonance=Math.min(100,state.resonance+3);state.companions.eliara.loyalty=Math.max(0,state.companions.eliara.loyalty-1);}
-  if(choice==="will"){state.fracture=Math.min(100,state.fracture+5);state.resonance=Math.min(100,state.resonance+5);state.companions.dagra.loyalty=Math.min(100,state.companions.dagra.loyalty+2);}
-  if(choice==="free"){state.fracture=Math.max(0,state.fracture-2);state.resonance=Math.max(0,state.resonance-3);state.companions.eliara.loyalty=Math.min(100,state.companions.eliara.loyalty+4);state.companions.dagra.loyalty=Math.min(100,state.companions.dagra.loyalty+4);}
+  if(choice==="will"){state.fracture=Math.min(100,state.fracture+5);state.resonance=Math.min(100,state.resonance+5);state.companions.dagra.loyalty=Math.min(100,state.companions.dagra.loyalty+3);}
+  if(choice==="free"){state.fracture=Math.max(0,state.fracture-2);state.resonance=Math.max(0,state.resonance-3);state.companions.eliara.loyalty=Math.min(100,state.companions.eliara.loyalty+5);state.companions.dagra.loyalty=Math.min(100,state.companions.dagra.loyalty+5);}
+  await checkCompanionMilestones();
   if(region.id<9){const next=region.id+1;if(!state.discoveredRegions.includes(next))state.discoveredRegions.push(next);unlockRegionQuests(state,next);toast("Portal estabilizado",`${REGIONS[next].name} agora pode ser alcançada.`,"good");exploration.buildEntities();exploration.resume();}
   else {toast("Os dez Comandos estão reunidos","O Templo entre Palavras aguarda a última escolha.","good");saveGame(state,"auto");ui.showFinalChoice();}
   saveGame(state,"auto");updateHud(true);
@@ -501,7 +727,14 @@ function enterPortal() {
 }
 
 async function transitionRegion(index) {
-  if(transitioning||!state.discoveredRegions.includes(index))return;transitioning=true;state.gameMode="world";towerEngine.deactivate();exploration.stop();fade.classList.add("on");await new Promise((r)=>setTimeout(r,430));state.regionIndex=index;showScreen("exploration-screen");setWeather();await exploration.loadRegion(index,true);locationAnnouncement();saveGame(state,"auto");fade.classList.remove("on");transitioning=false;exploration.resume();toast(REGIONS[index].name,REGIONS[index].objective,"good");
+  if(transitioning||!state.discoveredRegions.includes(index))return;
+  transitioning=true;state.gameMode="world";towerEngine.deactivate();exploration.stop();fade.classList.add("on");
+  await new Promise((r)=>setTimeout(r,430));
+  state.regionIndex=index;showScreen("exploration-screen");setWeather();
+  await exploration.loadRegion(index,true);locationAnnouncement();saveGame(state,"auto");
+  fade.classList.remove("on");transitioning=false;exploration.resume();
+  toast(REGIONS[index].name,REGIONS[index].objective,"good");
+  await maybePlayRegionArrival(index);
 }
 
 function leaveBattle(result={}) {if(result?.tower||state.gameMode==="tower"){showScreen("exploration-screen");setWeather();towerEngine.resume();audio.startTowerAmbient?.(towerEngine.floor.familyIndex,towerEngine.floor.floor,towerEngine.floor.floor%10===0);saveGame(state,"auto");return;}showScreen("exploration-screen");setWeather();exploration.resume();audio.startAmbient(state.regionIndex);}
@@ -518,7 +751,7 @@ function startFinalBattle(ending) {
 }
 
 function showEnding(endingId) {
-  const ending=ENDINGS[endingId],route=ROUTES[state.route];state.completed=true;state.pendingEnding=null;state.flags.ending=endingId;
+  const ending=ENDINGS[endingId];state.completed=true;state.pendingEnding=null;state.flags.ending=endingId;
   const meta=loadMeta();meta.ngPlus=true;if(!meta.endings.includes(endingId))meta.endings.push(endingId);meta.codexLegacy=[...new Set([...meta.codexLegacy,...state.codex])];saveMeta(meta);saveGame(state,"auto");
   showScreen("ending-screen");audio.stopAmbient();audio.victory();
   document.querySelector("#ending-kicker").textContent=ending.kicker;document.querySelector("#ending-title").textContent=ending.title;document.querySelector("#ending-text").textContent=ending.text;document.querySelector("#ending-epilogue").innerHTML=ending.epilogue.map((text)=>`<span>${text}</span>`).join("");

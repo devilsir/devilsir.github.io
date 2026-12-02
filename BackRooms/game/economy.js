@@ -5,6 +5,8 @@
 // (game/camera/footage.js → valor da gravação).
 // =============================================================================
 
+import { GEAR_PRICES } from './gear/items.js';
+
 export const CUR = 'cr';
 export const fmt = (n) => `${Math.round(n)} ${CUR}`;
 
@@ -20,11 +22,14 @@ export const PRICES = {
   brick: 4,
   fuel: 8,
   record: 18,
+  sunflower_seeds: 22,
+  jerry_pamphlet: 2,
   key_hub_02: 90,
   key_hub_05: 110,
   key_hub_37: 130,
   key_hub_arq: 120,
 };
+Object.assign(PRICES, GEAR_PRICES);
 export const SELL_RATE = 0.45;
 
 export class Economy {

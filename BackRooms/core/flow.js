@@ -61,6 +61,8 @@ function resetSystems(creative) {
   game.remembrance.reset();
   game.economy.reset();
   game.factions.reset();
+  game.jerry.reset();
+  game.gear.reset();
   game.footage.reset();
   game.creative.reset(creative);
   game.party.reset();
@@ -154,6 +156,7 @@ export function pauseGame() {
   rt.pausedFrom = rt.state;
   if (rt.state === 'playing' && game.footage.recording) game.footage.toggleRecord();
   document.body.classList.toggle('intro-paused', rt.state === 'intro');
+  if (rt.state === 'intro') rt.cutscene?.pause?.(); // a voz para no ponto exato
   setState('paused');
   $('pause').classList.add('show');
   game.audio.setMuted(true);
@@ -180,6 +183,7 @@ export function skipIntroFromPause() {
   requestLock();
 }
 export function goToMenu() {
+  game.jerry.control.stop();
   dropCutscene();
   game.ui.showSkip(false);
   setState('menu');
@@ -213,6 +217,7 @@ export function startRest(force = false) {
  * estática que avisa das entidades — mas sem a luz do REC denunciando você. */
 export function toggleCamera(silent = false) {
   game.camOn = !game.camOn;
+  if (game.camOn) game.gear?.holster(true); // levantar a câmera guarda a arma
   game.vhsOn = game.camOn;
   game.postfx?.setVHS(game.camOn);
   $('vhs-overlay').classList.toggle('show', game.camOn);

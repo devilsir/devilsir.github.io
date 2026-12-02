@@ -5,7 +5,8 @@ globalThis.QuimiCraftAncients=(()=>{
     {id:"sarvaz",name:"Sarvaz, o Olho das Dunas",cave:"Fenda do Olho Âmbar",
       regions:["deserto","badlands","chapadas ocres","salinas","savana","cânion calcário"],rock:"RED_SAND",
       dark:[55,24,38],body:[152,72,52],accent:[255,183,79],corruption:"Crosta de âmbar",light:"Nódulo de âmbar vivo",
-      form:"prism",hp:225,attack:"Olhar de Âmbar",pattern:"line",range:14,damage:19,reward:"gold_nugget",
+      form:"prism",hp:820,attack:"Olhar de Âmbar",pattern:"line",range:18,damage:38,reward:"gold_nugget",
+      phases:[{attack:"Olhar de Âmbar",pattern:"line",damage:38},{attack:"Vigilância das Dunas",pattern:"ring",damage:48},{attack:"Eclipse do Olho Âmbar",pattern:"spores",damage:58}],
       lore:"Inspirado nos antigos olhos abissais enterrados sob a areia: um globo colossal cercado de olhos vigias, uma boca circular cheia de dentes e tentáculos carnosos que corrompem criaturas e minérios ao redor.",
       whispers:[
         "Seu coração vai explodir sob o meu olhar…",
@@ -16,7 +17,8 @@ globalThis.QuimiCraftAncients=(()=>{
     {id:"mormur",name:"Mormur, a Fera das Mil Bocas",cave:"Gruta das Mil Bocas",
       regions:["tundra","fiordes glaciais","taiga","campina de aurora","prado alpino"],rock:"SLATE",
       dark:[28,31,61],body:[68,94,158],accent:[157,211,255],corruption:"Geada murmurante",light:"Nódulo de gelo vivo",
-      form:"chimes",hp:255,attack:"Coro das Mil Bocas",pattern:"ring",range:12,damage:21,slow:2.4,reward:"ICE",
+      form:"chimes",hp:880,attack:"Coro das Mil Bocas",pattern:"ring",range:17,damage:42,slow:2.6,reward:"ICE",
+      phases:[{attack:"Coro das Mil Bocas",pattern:"ring",damage:42,slow:2.4},{attack:"Mordida do Abismo Frio",pattern:"line",damage:50,slow:2.8},{attack:"Frenesi do Coro Gélido",pattern:"spores",damage:60,slow:3.4}],
       lore:"Um colosso de carne gélida coberto por bocas escancaradas cheias de presas, olhos azuis vigilantes e tentáculos trituradores. Seu sangue negro corrompe os veios de minério da gruta e sussurra nas armas forjadas com ele.",
       whispers:[
         "Eu sou o sonho lúcido… o monstro nos seus pesadelos.",
@@ -27,7 +29,8 @@ globalThis.QuimiCraftAncients=(()=>{
     {id:"nacreon",name:"Nacreon, o Corruptor da Maré",cave:"Galeria do Abismo Nacre",
       regions:["manguezal","delta salobro","termas minerais"],rock:"LIMESTONE",
       dark:[17,40,51],body:[48,118,122],accent:[106,255,208],corruption:"Nácar sombrio",light:"Nódulo de nácar vivo",
-      form:"shell",hp:240,attack:"Maré dos Olhos",pattern:"disk",range:13,damage:19,slow:1.6,reward:"wind_essence",
+      form:"shell",hp:850,attack:"Maré dos Olhos",pattern:"disk",range:18,damage:40,slow:2.0,reward:"wind_essence",
+      phases:[{attack:"Maré dos Olhos",pattern:"disk",damage:40,slow:1.8},{attack:"Correntezas do Vazio",pattern:"ring",damage:48,slow:2.4},{attack:"Dilúvio Abissal",pattern:"spores",damage:58,slow:3.0}],
       lore:"Sob uma carapaça abissal cravejada de olhos brilhantes, sua bocarra cheia de dentes afiados e seus longos tentáculos espalham a corrupção das profundezas por bestas e veios minerais.",
       whispers:[
         "Todos os lugares… todas as coisas têm almas. Todas podem ser devoradas.",
@@ -38,7 +41,8 @@ globalThis.QuimiCraftAncients=(()=>{
     {id:"veltrio",name:"Veltrio, o Coração de Sete Mandíbulas",cave:"Câmara do Coração Rubro",
       regions:["selva tropical","floresta de sequoias","bosque de cerejeiras","bosque lilás","floresta"],rock:"FOREST_LOAM",
       dark:[58,18,34],body:[154,44,72],accent:[255,98,126],corruption:"Raiz rubra",light:"Nódulo de seiva viva",
-      form:"heart",hp:275,attack:"Fúria das Mandíbulas",pattern:"pulse",range:11,damage:26,reward:"AMETHYST",
+      form:"heart",hp:920,attack:"Fúria das Mandíbulas",pattern:"pulse",range:16,damage:46,reward:"AMETHYST",
+      phases:[{attack:"Fúria das Mandíbulas",pattern:"pulse",damage:46},{attack:"Pulso de Sangue Rubro",pattern:"ring",damage:56},{attack:"Batimento das Sete Mandíbulas",pattern:"spores",damage:66}],
       lore:"Um coração ancestral pulsante coroado por cabeças ferozes cheias de presas, dezenas de olhos carmesins e tentáculos enraizados. Sua pulsação fortalece e corrompe monstros próximos.",
       whispers:[
         "Com cada batimento, sua dúvida cresce e sua vontade enfraquece.",
@@ -49,7 +53,8 @@ globalThis.QuimiCraftAncients=(()=>{
     {id:"fermento",name:"Fermento, o Devorador Pútrido",cave:"Incubadora de Carne Viva",
       regions:["pântano","termas minerais","delta salobro","manguezal","selva tropical"],rock:"PEAT",
       dark:[39,43,23],body:[112,118,46],accent:[215,250,100],corruption:"Tapete de esporos",light:"Nódulo de esporos vivos",
-      form:"caps",hp:215,attack:"Vômito de Esporos",pattern:"spores",range:13,damage:15,reward:"acid_gel",
+      form:"caps",hp:780,attack:"Vômito de Esporos",pattern:"spores",range:18,damage:36,reward:"acid_gel",
+      phases:[{attack:"Vômito de Esporos",pattern:"spores",damage:36},{attack:"Bolsa de Praga",pattern:"ring",damage:46,slow:2.2},{attack:"Peste dos Esporos Vivos",pattern:"pulse",damage:56,slow:2.8}],
       lore:"Uma abominação de bolsas carnudas, bocas circulares repletas de dentes serrilhados, cachos de olhos amarelados e tentáculos viscosos que transformam a pedra e a fauna em extensões da praga.",
       whispers:[
         "A podridão é apenas vida que recusou obedecer.",
@@ -92,7 +97,19 @@ globalThis.QuimiCraftAncients=(()=>{
     void_horror:{name:"Horror do Vazio",form:"voidhorror",radius:.58,height:2.25,flying:true,
       lore:"Manifestação flutuante de vazio puro repleta de olhos que piscam, boca dentada central e tentáculos que drenam a lucidez.",
       profile:{hp:86,walk:1.22,run:3.02,sense:17,roam:8,strike:{kind:"shot",name:"Pulso de Loucura",range:13.5,windup:.66,cooldown:2.35,damage:13,elemental:"void",speed:15,color:0xb252ff,corrupted:18},
-        loot:[["corrupted_shard",2,4,.9],["old_god_eye",1,1,.22]]}}
+        loot:[["corrupted_shard",2,4,.9],["old_god_eye",1,1,.22]]}},
+    ancient_sovereign:{name:"Xal'thos, Profeta do Império Negro",form:"sovereign",leader:true,radius:.82,height:3.38,flying:true,
+      lore:"Líder supremo dos servos do Império Negro: um arconte abissal de seis asas quitinosas cravejadas de olhos, coroa de obeliscos do vazio e o Cajado do Olho Eterno.",
+      profile:{hp:1050,walk:1.42,run:3.55,sense:22,roam:7,strike:{kind:"shot",name:"Veredito do Vazio",range:19,windup:.68,cooldown:1.95,damage:44,elemental:"void",speed:17,color:0xd866ff,corrupted:26},
+        loot:[["old_god_eye",3,4,1],["corrupted_ingot",3,5,1],["corrupted_shard",6,10,1]]}},
+    ancient_zealot:{name:"Fanático do Império Negro",form:"zealot",soldier:true,radius:.50,height:2.24,
+      lore:"Soldado blindado da guarda do Império Negro, protegido por couraça de quitina viva, escudo ocular pulsante e glaive serrilhada do vazio.",
+      profile:{hp:84,walk:1.38,run:3.52,sense:15,roam:8,strike:{kind:"slam",name:"Corte Abissal",range:2.5,windup:.54,cooldown:1.85,damage:16,corrupted:12},
+        loot:[["corrupted_shard",1,3,.85],["chitin",1,2,.70]]}},
+    ancient_cultist:{name:"Cultista do Crepúsculo",form:"cultist",citizen:true,peaceful:true,radius:.42,height:1.92,
+      lore:"Cidadão e acólito do Império Negro que mantém os santuários abissais, acende incensários oculares e transcreve sussurros em tábuas de obsidiana.",
+      profile:{hp:42,temperament:"calm",walk:1.28,run:2.85,sense:12,roam:8,strike:null,
+        loot:[["corrupted_shard",1,1,.45]]}}
   };
   const items={
     corrupted_shard:["Fragmento Corrompido","#c96ef5","Estilhaço pulsante obtido de criaturas corrompidas, minérios profanados ou lacaios dos Deuses Antigos."],
@@ -377,6 +394,13 @@ globalThis.QuimiCraftAncients=(()=>{
       actor("olho_errante",0,tunnelStart-2,true);
       if(rand(x,z,66)>.38)actor("devorador_mente",-4,tunnelStart-5,true);
       if(rand(x,z,112)>.52&&terrain(x,z)>water)actor("tentaculo_ancestral",0,0,true);
+      // Appended Black Empire leader, soldiers & citizens (preserves prior actor indices)
+      if(p.id==="nacreon")actor("ancient_sovereign",0,3);
+      actor("ancient_zealot",-4,-1);
+      actor("ancient_zealot",4,-1);
+      actor("ancient_cultist",-5,3);
+      actor("ancient_cultist",5,-4);
+      actor("ancient_zealot",-3,tunnelStart-3,true);
       return site;
     }
 

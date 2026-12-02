@@ -136,5 +136,130 @@
  "punch": [
   "punch_1.mp3",
   "punch_2.mp3"
+ ],
+ "fall_wind": [
+  "fall_wind_1.mp3"
+ ],
+ "deep_whoosh": [
+  "deep_whoosh_1.mp3"
+ ],
+ "body_fall": [
+  "body_fall_1.mp3",
+  "body_fall_2.mp3"
+ ],
+ "land": [
+  "land_1.mp3",
+  "land_2.mp3"
+ ],
+ "servo": [
+  "servo_1.mp3",
+  "servo_2.mp3",
+  "servo_3.mp3"
+ ],
+ "mg_burst": [
+  "mg_burst_1.mp3",
+  "mg_burst_2.mp3"
+ ],
+ "flame_loop": [
+  "flame_loop_1.mp3"
+ ],
+ "flame_ignite": [
+  "flame_ignite_1.mp3"
+ ],
+ "furniture_break": [
+  "furniture_break_1.mp3",
+  "furniture_break_2.mp3",
+  "furniture_break_3.mp3"
+ ],
+ "wood_crack": [
+  "wood_crack_1.mp3"
+ ],
+ "monster_attack": [
+  "monster_bite_1.mp3",
+  "monster_attack_1.mp3"
+ ],
+ "flesh_hit": [
+  "flesh_hit_1.mp3",
+  "flesh_hit_2.mp3"
+ ],
+ "horror_hit": [
+  "horror_hit_1.mp3",
+  "horror_hit_2.mp3",
+  "horror_hit_3.mp3"
+ ],
+ "horror_sting": [
+  "horror_sting_1.mp3",
+  "horror_sting_2.mp3",
+  "horror_sting_3.mp3",
+  "piano_sting_1.mp3"
+ ],
+ "sub_drop": [
+  "sub_drop_1.mp3"
+ ],
+ "tinnitus": [
+  "tinnitus_1.mp3"
+ ],
+ "whisper_swarm": [
+  "whisper_swarm_1.mp3",
+  "whisper_scream_1.mp3"
+ ],
+ "rumble": [
+  "rumble_1.mp3",
+  "rumble_2.mp3"
+ ],
+ "fall_scream": [
+  "fall_scream_1.mp3"
+ ],
+ "screech": [
+  "screech_1.mp3",
+  "screech_2.mp3",
+  "screech_3.mp3"
+ ],
+ "demon_growl": [
+  "demon_growl_1.mp3",
+  "demon_growl_2.mp3",
+  "demon_growl_3.mp3"
+ ],
+ "jumpscare_hard": [
+  "jumpscare_3.mp3",
+  "jumpscare_4.mp3"
+ ],
+ "stream_dread": [
+  "dark_bed_1.mp3",
+  "dark_bed_2.mp3",
+  "dark_bed_3.mp3"
+ ],
+ "stream_unease": [
+  "dark_bed_4.mp3",
+  "dark_bed_5.mp3",
+  "creepy_amb_1.mp3"
+ ],
+ "stream_metal": [
+  "metal_creak_1.mp3",
+  "distant_clang_1.mp3"
+ ],
+ "stream_musicbox": [
+  "music_box_1.mp3"
+ ],
+ "stream_piano": [
+  "piano_tension_1.mp3"
+ ],
+ "distant_clang": [
+  "distant_clang_2.mp3"
+ ],
+ "jerry_squawk": [
+  "jerry_squawk_1.mp3",
+  "jerry_squawk_2.mp3"
+ ],
+ "jerry_wings": [
+  "jerry_wings_1.mp3",
+  "jerry_wings_2.mp3",
+  "jerry_wings_3.mp3"
+ ],
+ "jerry_chant": [
+  "jerry_chant_1.mp3"
+ ],
+ "paper": [
+  "paper_1.mp3"
  ]
 }

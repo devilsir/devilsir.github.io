@@ -8,6 +8,7 @@ import { Ray } from "@babylonjs/core/Culling/ray";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { SpotLight } from "@babylonjs/core/Lights/spotLight";
+import { SceneBudget } from "../systems/SceneBudget.js";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { GRAPHICS_QUALITY, SettingsStore } from "../systems/Settings.js";
@@ -79,7 +80,6 @@ export class Game {
     fireDamageCooldown = 0;
     collisionDebugVisible = false;
     endings = new Set();
-    worldBuilt = false;
     chapter2Built = false;
     chapter3Built = false;
     chapter4Built = false;
@@ -94,6 +94,11 @@ export class Game {
     constructionRestoreGuide = false;
     respawning = false;
     menuActionBusy = false;
+    assetCatalog;
+    catalogLoading = false;
+    audioRoom = "";
+    audioRest = 0;
+    audioSilence = 0;
     constructor(canvas, uiRoot) {
         this.canvas = canvas;
         this.safeMode = new URLSearchParams(location.search).get("safe") === "1";
@@ -107,6 +112,7 @@ export class Game {
             };
         }
         this.engine = new Engine(canvas, !this.safeMode && this.settingsStore.value.performancePreset === "cinematic", {
+            canvasTabIndex: -1,
             preserveDrawingBuffer: false,
             stencil: true,
             antialias: !this.safeMode && this.settingsStore.value.performancePreset === "cinematic",
@@ -133,15 +139,16 @@ export class Game {
             this.guide?.invalidate();
         });
         this.player = new PlayerController(this.scene, canvas, this.audio, this.settingsStore.value, {
-            onPause: () => this.togglePause(),
+            inputBlocked: () => this.ui.gameplayInputBlocked,
+            onDragLook: () => this.ui.toast("Arraste no cenário para olhar. Um clique curto usa a ação equipada.", 5200),
             onTorchToggle: () => this.toggleTorch(),
-            onInteract: () => this.interaction?.interact(),
             onFireUse: () => this.usePrimaryAction(false),
             onThrow: () => this.throwObject(),
             onSoundDevice: () => this.deploySoundDevice(),
             onRearDoor: () => this.closeRearDoor(),
             onHeavyAttack: () => this.usePrimaryAction(true),
             onContextAction: () => this.contextAction(),
+            onFall: () => this.restoreAfterFall(),
             onFootstep: (position, intensity, surface, sprinting, crouching) => {
                 if (this.stage === "chapter3")
                     this.chapter3?.emitPlayerMovementNoise(intensity, surface, sprinting, crouching);
@@ -150,10 +157,10 @@ export class Game {
             }
         });
         this.interaction = new InteractionSystem(this.scene, this.player.camera, () => this.player.collider.getAbsolutePosition(), (prompt) => this.ui.setInteractionPrompt(prompt));
-        this.fire = new FireSystem(this.scene, this.player.camera, this.audio, this.materials);
+        this.fire = new FireSystem(this.scene, this.player, this.audio, this.materials);
         this.fire.setTorchAvailable(false);
         this.world = new WorldBuilder(this.scene, this.materials, this.interaction, this.inventory, this.objectives, this.ui, this.audio, this.fire, this.player, {
-            onEnteredWonderWorld: () => this.enterWonderWorld(),
+            onEnteredWonderWorld: () => void this.enterWonderWorld(),
             onPowerRestored: () => this.checkpoint("electrical-restored", "chapter1"),
             onPuzzleSolved: () => this.checkpoint("body-puzzles", "chapter1"),
             onBossRequested: () => this.startBoss(),
@@ -188,6 +195,7 @@ export class Game {
             onCheckpoint: (id, position) => this.activateSurvivalCheckpoint(id, position),
             onPlayerDeath: () => void this.handleRespawn("A criatura derruba você. O último checkpoint responde.")
         });
+        this.sceneBudget = new SceneBudget(this.scene, this.player.camera, () => !this.construction.active);
         this.bindUI();
         this.bindGlobalEvents();
         this.applySettings(this.settingsStore.value);
@@ -212,16 +220,33 @@ export class Game {
                 frameDeadline = 0;
                 return;
             }
-            const idle = this.stage === "menu" || this.paused || this.inventoryOpen;
+            const loading = this.ui.isLoading;
+            if (loading && !this.warmingEnvironment) {
+                lastFrame = 0;
+                frameDeadline = 0;
+                return;
+            }
+            const idle = loading || this.stage === "menu" || this.paused || this.inventoryOpen;
             const quality = GRAPHICS_QUALITY[this.safeMode ? "lite" : this.settingsStore.value.performancePreset];
-            const interval = 1000 / (idle ? 24 : quality.fps);
+            const interval = 1000 / (idle && !loading ? 24 : quality.fps);
             if (now + 2 < frameDeadline) return;
             frameDeadline = Math.max(now, frameDeadline + interval);
-            const deltaSeconds = lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 0;
+            const elapsedMs = lastFrame ? now - lastFrame : 0;
+            const deltaSeconds = Math.min(0.10, elapsedMs / 1000);
             lastFrame = now;
-            this.scene.metadata.wonderWorldFrameSeconds = deltaSeconds;
-            this.update(deltaSeconds);
-            this.scene.render();
+            this.scene.metadata.wonderWorldFrameSeconds = idle ? 0 : deltaSeconds;
+            if (!idle && !this.construction.active && !this.chapterTransitionStarted && elapsedMs < 250)
+                this.sceneBudget.sample(elapsedMs, quality.fps);
+            if (this.assetCatalog?.active) {
+                this.assetCatalog.render(deltaSeconds);
+                return;
+            }
+            if (!loading) {
+                this.update(deltaSeconds);
+                void this.refreshEnvironment();
+            }
+            if (!this.ui.isLoading || this.warmingEnvironment)
+                this.scene.render();
         });
         window.addEventListener("resize", () => this.resizeRendering());
         document.addEventListener("visibilitychange", () => {
@@ -299,6 +324,7 @@ export class Game {
                 this.endings.add(endingId);
                 this.saveSystem.write(this.currentSavePayload());
             },
+            onLoadExterior: (prepare) => void this.loadEnvironment("Abrindo a saída de emergência…", "Preparando o exterior e desligando os arquivos.", prepare),
             getEndingCount: () => this.endings.size,
             getCampaignTiming: (freeze = false) => this.campaignClock.snapshot(performance.now(), freeze),
             onReturnMenu: () => {
@@ -328,19 +354,21 @@ export class Game {
             throw new Error("O Capítulo 5 ainda não foi carregado.");
         return this.chapter5;
     }
-    async ensureBuiltThrough(chapter, message) {
-        if (this.worldBuilt && (chapter < 2 || this.chapter2Built) && (chapter < 3 || this.chapter3Built)
-            && (chapter < 4 || this.chapter4Built) && (chapter < 5 || this.chapter5Built)) return;
-        this.ui.showLoading(message, "Carregando módulos e geometria procedural.");
+    async ensureBuiltThrough(chapter, message, { exterior = true, interior = true, targetOnly = false } = {}) {
+        const baseReady = (!exterior || this.world.exteriorRoot) && (!interior || this.world.interiorRoot);
+        const needs = number => chapter >= number && (!targetOnly || chapter === number) && !this[`chapter${number}Built`];
+        if (baseReady && ![2, 3, 4, 5].some(needs)) return;
+        const ownsLoading = !this.ui.isLoading;
+        if (ownsLoading) this.ui.showLoading(message, "Carregando módulos e geometria procedural.");
+        else this.ui.updateLoading(message, "Carregando módulos e geometria procedural.");
         try {
             await this.yieldToBrowser();
-            if (!this.worldBuilt) {
+            if (!baseReady) {
                 this.ui.updateLoading("Construindo o estacionamento e o Wonder World…", "Criando pisos, paredes, portas, carros e colisões.", 22);
-                this.world.build();
-                this.worldBuilt = true;
+                this.world.build({ exterior, interior });
                 await this.yieldToBrowser();
             }
-            if (chapter >= 2 && !this.chapter2Built) {
+            if (needs(2)) {
                 this.ui.updateLoading("Carregando o departamento de modelagem…", "Importando os sistemas do Capítulo 2.", 34);
                 const chapter2 = await this.ensureChapter2Created();
                 await this.yieldToBrowser();
@@ -349,7 +377,7 @@ export class Game {
                 this.chapter2Built = true;
                 await this.yieldToBrowser();
             }
-            if (chapter >= 3 && !this.chapter3Built) {
+            if (needs(3)) {
                 this.ui.updateLoading("Carregando a caixa de sustos…", "Importando os sistemas do Capítulo 3.", 52);
                 const chapter3 = await this.ensureChapter3Created();
                 await this.yieldToBrowser();
@@ -358,7 +386,7 @@ export class Game {
                 this.chapter3Built = true;
                 await this.yieldToBrowser();
             }
-            if (chapter >= 4 && !this.chapter4Built) {
+            if (needs(4)) {
                 this.ui.updateLoading("Carregando a prisão subterrânea…", "Importando os sistemas do Capítulo 4.", 67);
                 const chapter4 = await this.ensureChapter4Created();
                 await this.yieldToBrowser();
@@ -367,7 +395,7 @@ export class Game {
                 this.chapter4Built = true;
                 await this.yieldToBrowser();
             }
-            if (chapter >= 5 && !this.chapter5Built) {
+            if (needs(5)) {
                 this.ui.updateLoading("Carregando os arquivos centrais…", "Importando os sistemas do Capítulo 5.", 81);
                 const chapter5 = await this.ensureChapter5Created();
                 await this.yieldToBrowser();
@@ -386,16 +414,25 @@ export class Game {
             throw error;
         }
         finally {
-            this.ui.hideLoading();
+            if (ownsLoading)
+                this.ui.hideLoading();
         }
     }
     yieldToBrowser() {
         return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
     }
     async settleLoadingFrames(frameCount = 2) {
-        for (let frame = 0; frame < frameCount; frame += 1)
-            await this.yieldToBrowser();
-        await new Promise((resolve) => window.setTimeout(resolve, 35));
+        this.warmingEnvironment = true;
+        try {
+            this.updateBaseSector();
+            for (let frame = 0; frame < frameCount; frame += 1)
+                await this.yieldToBrowser();
+            this.environmentKey = this.currentEnvironmentKey();
+        }
+        finally {
+            this.warmingEnvironment = false;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 85));
     }
     bindUI() {
         this.ui.bindMenu((action) => void this.handleMenuAction(action));
@@ -415,6 +452,14 @@ export class Game {
         window.addEventListener("pointerdown", unlockAudio);
         window.addEventListener("keydown", unlockAudio);
         window.addEventListener("keydown", (event) => {
+            if (this.assetCatalog?.active) {
+                if (event.code === "Escape" || event.code === "F2") {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    if (event.code === "Escape") this.assetCatalog.close();
+                }
+                return;
+            }
             if (this.openingAudio || this.ui.finaleOverlayOpen || this.ui.tacticalQuestionOpen) {
                 if (event.code === "F2") {
                     event.preventDefault();
@@ -422,34 +467,39 @@ export class Game {
                 }
                 return;
             }
-            if (!event.repeat
-                && (event.code === "KeyE" || event.code === "Escape")
-                && this.stage !== "menu"
-                && this.ui.dismissGameplayText()) {
-                event.preventDefault();
-                event.stopImmediatePropagation();
+            if (event.defaultPrevented || this.construction.active || event.altKey || event.metaKey || event.ctrlKey)
                 return;
+            const gameplay = this.player.canUseGameplayInput(event.target);
+            if (event.code === "Escape" && !event.repeat) {
+                if (this.ui.closeDocument() || this.ui.closeSettingsOrTips()) {
+                    event.preventDefault();
+                }
+                else if ((this.player.enabled && !this.ui.gameplayInputBlocked) || this.paused || this.inventoryOpen) {
+                    event.preventDefault();
+                    this.togglePause();
+                }
             }
-            if (event.code === "KeyE" && !event.repeat && this.stage !== "menu" && !this.paused && !this.inventoryOpen) {
-                event.preventDefault();
-                this.interaction.interact();
-            }
-            if (event.code === "Tab") {
+            else if (event.code === "Tab" && !event.shiftKey &&
+                (gameplay || (this.inventoryOpen && [this.canvas, document.body].includes(event.target)))) {
                 event.preventDefault();
                 if (!event.repeat)
                     this.toggleInventory();
             }
-            if (event.code === "KeyH" && !event.repeat && this.stage !== "menu" && !this.paused && !this.inventoryOpen) {
+            else if (event.code === "KeyE" && !event.repeat) {
+                if (this.ui.closeDocument() || (gameplay && this.interaction.interact()))
+                    event.preventDefault();
+            }
+            else if (event.code === "KeyH" && !event.repeat && gameplay) {
                 event.preventDefault();
                 this.toggleGuide();
             }
-            if (event.code === "Backquote" && this.debugEnabled)
+            else if (event.code === "Backquote" && !event.repeat && this.debugEnabled)
                 this.toggleDebug();
-            if (event.code === "KeyP" && this.debugEnabled)
+            else if (event.code === "KeyP" && !event.repeat && this.debugEnabled)
                 this.saveSystem.write(this.currentSavePayload());
         }, { capture: true });
         document.addEventListener("pointerlockchange", () => {
-            if (this.stage !== "menu" && !this.paused && document.pointerLockElement !== this.canvas) {
+            if (this.player.enabled && !this.player.dragLookEnabled && document.pointerLockElement !== this.canvas) {
                 this.ui.toast("Clique no jogo para retomar o controle do mouse.", 1800);
             }
         });
@@ -485,6 +535,9 @@ export class Game {
                 else
                     this.ui.toast("Nenhum jogo salvo foi encontrado.");
             }
+            else if (action === "catalog") {
+                await this.openAssetCatalog();
+            }
             else if (action === "tips") {
                 this.openTips(true);
             }
@@ -503,6 +556,31 @@ export class Game {
                 this.menuActionBusy = false;
         }
     }
+    async openAssetCatalog() {
+        if (this.catalogLoading || this.assetCatalog?.active) return;
+        this.catalogLoading = true;
+        try {
+            if (!this.assetCatalog) {
+                const { AssetCatalog } = await import("../ui/AssetCatalog.js");
+                this.assetCatalog = new AssetCatalog(this.ui.root, this.settingsStore, this.safeMode, () => {
+                    this.ui.showMenu();
+                    this.ui.root.querySelector("[data-menu-action=catalog]").focus();
+                    this.audio.startProjector();
+                });
+            }
+            if (this.stage !== "menu" || this.menuActionBusy) return;
+            this.ui.hideMenu();
+            this.audio.stopLoop("projector");
+            this.assetCatalog.open();
+        } catch (error) {
+            console.warn("Catálogo indisponível", error);
+            this.ui.showMenu();
+            this.ui.toast("Não foi possível abrir o catálogo de assets.");
+        } finally {
+            this.catalogLoading = false;
+        }
+    }
+
     hasRuntimeProgress() {
         return this.prologueElapsed > 0
             || this.world.enteredWonderWorld
@@ -522,16 +600,17 @@ export class Game {
         this.player.releasePointerLock();
         try {
             await this.yieldToBrowser();
-            await this.ensureBuiltThrough(1, "Preparando o prólogo…");
+            await this.ensureBuiltThrough(1, "Preparando o prólogo…", { interior: false });
             this.ui.updateLoading("Organizando o inventário…", "Removendo o progresso anterior e posicionando os objetos.", 68);
             this.inventory.restore([], this.itemCatalog);
             this.syncTorchAvailability();
             this.inventoryOpen = false;
             this.ui.hideInventory();
             this.stage = "prologue";
+            this.updateBaseSector();
             this.chapterTransitionStarted = false;
             this.fireDamageCooldown = 0;
-            this.menuProjector.intensity = 0;
+            this.menuProjector.setEnabled(false);
             this.audio.startProjector();
             this.ui.updateLoading("Preparando o filme de abertura…", "Sincronizando áudio, interface e câmera.", 88);
             await this.settleLoadingFrames(2);
@@ -577,7 +656,7 @@ export class Game {
             this.ui.hideLoading();
         }
         this.ui.showSubtitle("Protagonista", "Isso é uma péssima ideia. Eu vou esperar aqui fora.", 4300);
-        this.ui.toast("WASD para andar · E interage · F acende a tocha · H mostra o caminho · Tab inventário · F2 construção", 6800);
+        this.ui.toast("WASD para andar · Clique no cenário para olhar · E interage · F tocha · H guia · Tab inventário · Esc pausa", 6800);
     }
     async loadGame(save) {
         this.horrorDirector.reset();
@@ -593,13 +672,17 @@ export class Game {
                 : save.stage === "chapter3" || save.stage === "chapter4-transition" ? 3
                     : save.stage === "chapter2" || save.stage === "chapter3-transition" ? 2
                         : 1;
-        await this.ensureBuiltThrough(requiredChapter, "Restaurando o Wonder World…");
+        const outdoors = save.stage === "prologue";
+        if (!outdoors) this.world.releaseExterior();
+        await this.ensureBuiltThrough(requiredChapter, "Restaurando o Wonder World…", { exterior: outdoors, interior: !outdoors, targetOnly: true });
         this.ui.hideMenu();
         this.menuRoot.setEnabled(false);
+        this.menuProjector.setEnabled(false);
         this.ui.ensureGameplayVisible();
         this.inventoryOpen = false;
         this.ui.hideInventory();
         this.stage = save.stage;
+        this.updateBaseSector();
         this.campaignClock.restore(readCampaignTiming(save), save.stage === "campaign-complete" || save.chapter5.creditsSeen);
         this.campaignTimingBound = true;
         this.player.health = save.playerHealth;
@@ -706,6 +789,7 @@ export class Game {
     }
     enterMenuMode() {
         this.stage = "menu";
+        this.environmentKey = null;
         this.paused = false;
         this.inventoryOpen = false;
         this.player.setEnabled(false);
@@ -717,6 +801,7 @@ export class Game {
         this.ui.setEndingGallery(this.saveSystem.getEndingGallery());
         this.ui.showMenu();
         this.menuRoot.setEnabled(true);
+        this.menuProjector.setEnabled(true);
         this.menuProjector.intensity = 12;
         this.player.teleport(new Vector3(0, 2.2, -48), 0);
         this.player.lookAtWorld(new Vector3(0, 3.3, -35));
@@ -725,24 +810,41 @@ export class Game {
             this.audio.startProjector();
         this.ui.setContinueEnabled(this.saveSystem.hasSave());
     }
-    enterWonderWorld() {
-        if (this.world.enteredWonderWorld)
+    async enterWonderWorld() {
+        if (this.world.enteredWonderWorld || this.chapterTransitionStarted)
             return;
-        this.world.enteredWonderWorld = true;
-        this.stage = "chapter1";
-        this.audio.stopLoop("rain");
-        this.audio.startInteriorHum();
-        this.player.teleport(new Vector3(18.2, 0.12, 42.4), Math.PI);
-        this.ui.showSoundCaption("a porta de metal bate atrás de você");
-        this.audio.impact(1.3);
-        window.setTimeout(() => {
-            this.world.closeSideEntranceBehindPlayer();
-        }, 600);
-        void this.ui.showChapterCard("ATRAÇÃO FINAL", "CAPÍTULO 1 · O CORPO", 4300).then(() => {
+        this.chapterTransitionStarted = true;
+        this.player.setEnabled(false);
+        this.player.releasePointerLock();
+        this.ui.showLoading("Entrando nas instalações…", "Descarregando o estacionamento e preparando os interiores.");
+        try {
+            await this.yieldToBrowser();
+            this.audio.stopLoop("rain");
+            this.world.releaseExterior();
+            this.stormLight.setEnabled(false);
+            await this.ensureBuiltThrough(1, "Preparando o interior…", { exterior: false });
+            this.world.enteredWonderWorld = true;
+            this.stage = "chapter1";
+            this.updateBaseSector();
+            this.player.teleport(new Vector3(18.2, 0.12, 42.4), Math.PI);
+            this.audio.startInteriorHum();
+            this.ui.showSoundCaption("a porta de metal bate atrás de você");
+            this.audio.impact(1.3);
             this.objectives.set("search-friends", "PROCURE SINAIS DOS SEUS AMIGOS E RESTAURE A ELETRICIDADE.");
-            this.ui.showSubtitle("Protagonista", "Ei! Vocês estão aí?", 3200);
             this.checkpoint("chapter1-entry", "chapter1");
-        });
+            await this.settleLoadingFrames(3);
+        }
+        catch (error) {
+            this.ui.showFatalError(error);
+            return;
+        }
+        finally {
+            this.chapterTransitionStarted = false;
+            this.ui.hideLoading();
+        }
+        await this.ui.showChapterCard("ATRAÇÃO FINAL", "CAPÍTULO 1 · O CORPO", 4300);
+        this.player.setEnabled(true);
+        this.ui.showSubtitle("Protagonista", "Ei! Vocês estão aí?", 3200);
     }
     startBoss() {
         if (this.boss.active || this.world.bodyDefeated)
@@ -778,7 +880,7 @@ export class Game {
         this.ui.showLoading("Descendo para o próximo setor…", "Preparando o departamento de modelagem.");
         try {
             await new Promise((resolve) => window.setTimeout(resolve, 950));
-            await this.ensureBuiltThrough(2, "Preparando o departamento de modelagem…");
+            await this.ensureBuiltThrough(2, "Preparando o departamento de modelagem…", { exterior: false, targetOnly: true });
             this.ui.updateLoading("Departamento carregado.", "Posicionando o elevador e ativando os objetivos.", 96);
             await this.settleLoadingFrames(3);
         }
@@ -801,7 +903,7 @@ export class Game {
         this.requireChapter2().deactivateOnExit();
         this.ui.showLoading("Abrindo a próxima atração…", "Preparando a Caixa de Sustos.");
         try {
-            await this.ensureBuiltThrough(3, "Preparando a caixa de sustos…");
+            await this.ensureBuiltThrough(3, "Preparando a caixa de sustos…", { exterior: false, targetOnly: true });
             this.ui.updateLoading("A atração está pronta.", "Sincronizando inimigos, portas e objetivos.", 96);
             await this.settleLoadingFrames(3);
         }
@@ -824,7 +926,7 @@ export class Game {
         this.requireChapter3().deactivateOnExit();
         this.ui.showLoading("Descendo para a prisão…", "Preparando corredores, celas e rotas de fuga.");
         try {
-            await this.ensureBuiltThrough(4, "Preparando a prisão subterrânea…");
+            await this.ensureBuiltThrough(4, "Preparando a prisão subterrânea…", { exterior: false, targetOnly: true });
             this.ui.updateLoading("Prisão carregada.", "Finalizando colisões e pontos seguros.", 96);
             await this.settleLoadingFrames(3);
         }
@@ -847,7 +949,7 @@ export class Game {
         this.requireChapter4().deactivateOnExit();
         this.ui.showLoading("Acessando os arquivos centrais…", "Preparando o setor final da campanha.");
         try {
-            await this.ensureBuiltThrough(5, "Preparando os arquivos centrais…");
+            await this.ensureBuiltThrough(5, "Preparando os arquivos centrais…", { exterior: false, targetOnly: true });
             this.ui.updateLoading("Arquivos centrais carregados.", "Sincronizando Noah, eventos e o objetivo final.", 96);
             await this.settleLoadingFrames(3);
         }
@@ -921,7 +1023,8 @@ export class Game {
         this.ui.hideInventory();
         if (this.stage !== "menu" && !this.chapterTransitionStarted && !this.paused) {
             this.player.setEnabled(true);
-            this.ui.toast("Clique no jogo para retomar o controle do mouse.", 1800);
+            if (!this.player.dragLookEnabled)
+                this.ui.toast("Clique no cenário para retomar o controle do mouse.", 1800);
         }
     }
     openTips(fromMenu) {
@@ -1153,15 +1256,8 @@ export class Game {
     }
 
     resizeRendering(preset = this.safeMode ? "performance" : this.settingsStore.value.performancePreset) {
-        const pixels = Math.max(1, this.canvas.clientWidth * this.canvas.clientHeight);
-        // Bound GPU work without changing the viewport or the HTML overlays.
         const quality = GRAPHICS_QUALITY[this.safeMode ? "lite" : preset];
-        const scale = Math.max(quality.minScale, Math.sqrt(pixels / quality.maxPixels));
-        if (Math.abs(this.engine.getHardwareScalingLevel() - scale) > 0.001) {
-            this.engine.setHardwareScalingLevel(scale);
-        } else {
-            this.engine.resize();
-        }
+        this.sceneBudget.configure(quality, this.canvas);
     }
 
     syncTorchAvailability() {
@@ -1313,7 +1409,26 @@ export class Game {
         const nearMelodyPuzzle = !!melodyPuzzle && Vector3.DistanceSquared(position, melodyPuzzle) <= 17 * 17;
         const finale = this.stage === "chapter5" && ["true-ending", "post-credits"].includes(this.lastCheckpoint);
         const score = selectHorrorScore(this.stage, finale ? "true-ending" : objective, nearMelodyPuzzle);
-        const quiet = this.horrorDirector.quietWindow || (this.stage.startsWith("chapter") && score === null);
+        const exploration = allowed && this.stage.startsWith("chapter") && score && score !== "chase" && score !== "pursuit";
+        if (exploration) {
+            const room = this.environmentKey || this.stage;
+            if (room !== this.audioRoom) {
+                this.audioRoom = room;
+                this.audioSilence = Math.max(this.audioSilence, 2.45);
+                this.audioRest = 19 + Math.random() * 8;
+            }
+            if (this.audioSilence > 0) {
+                this.audioSilence = Math.max(0, this.audioSilence - deltaSeconds);
+            } else if ((this.audioRest -= deltaSeconds) <= 0) {
+                this.audioSilence = 4.2;
+                this.audioRest = 22 + Math.random() * 9;
+            }
+        } else {
+            this.audioRoom = "";
+            this.audioSilence = 0;
+        }
+        const quiet = this.horrorDirector.quietWindow || this.audioSilence > 0
+            || (this.stage.startsWith("chapter") && score === null);
         const mode = !allowed ? "off" : quiet ? "quiet" : "normal";
         this.audio.setHorrorMix(this.stage === "menu" ? "normal" : mode);
         this.soundtrackClock -= deltaSeconds;
@@ -1324,7 +1439,61 @@ export class Game {
         this.audio.updateAtmosphere(elapsed, this.stage, position, mode, this.ambientCaption);
     }
 
+    currentEnvironmentKey() {
+        const chapter = this.chapter5?.active && (this.stage === "chapter5" || this.stage === "campaign-complete") ? this.chapter5
+            : this.stage === "chapter4" ? this.chapter4
+            : this.stage === "chapter3" ? this.chapter3
+            : this.stage === "chapter2" ? this.chapter2 : null;
+        const { x, z } = this.player.collider.position;
+        const room = chapter?.root.metadata?.environmentSections?.find(({ minX, maxX, minZ, maxZ }) =>
+            x >= minX && x < maxX && z >= minZ && z < maxZ)?.name;
+        const baseRoom = this.stage === "prologue" ? (this.world.isInsideShed() ? "shed" : "parking")
+            : this.stage === "chapter1" || this.stage === "boss" ? this.world.interiorEnvironmentAt(x, z) : "";
+        const phase = this.stage === "boss" ? this.boss.phase : chapter?.phase ?? chapter?.activeArena ?? "";
+        return `${this.stage}/${phase}/${room ?? baseRoom}`;
+    }
+    async refreshEnvironment() {
+        if (this.ui.isLoading || this.ui.gameplayInputBlocked || this.chapterTransitionStarted || this.construction.active
+            || this.paused || this.inventoryOpen || this.stage === "menu")
+            return;
+        const key = this.currentEnvironmentKey();
+        if (!this.environmentKey) {
+            this.environmentKey = key;
+            return;
+        }
+        if (key === this.environmentKey)
+            return;
+        this.environmentKey = key;
+        await this.loadEnvironment("Preparando o próximo ambiente…", "Atualizando cenário, iluminação e colisões.");
+    }
+    async loadEnvironment(title, detail, prepare) {
+        this.ui.showLoading(title, detail);
+        try {
+            await this.yieldToBrowser();
+            prepare?.();
+            this.updateBaseSector();
+            await this.settleLoadingFrames(3);
+        }
+        catch (error) {
+            this.ui.showFatalError(error);
+        }
+        finally {
+            this.ui.hideLoading();
+        }
+    }
+    updateBaseSector() {
+        const stage = this.stage;
+        const outdoors = stage === "prologue";
+        this.world.setSectorEnabled(this.construction.active || outdoors || stage === "chapter1"
+            || stage === "boss" || stage === "chapter2-transition", outdoors, stage);
+        const openAir = outdoors && Boolean(this.world.exteriorRoot) && !this.world.isInsideShed() && !this.chapterTransitionStarted;
+        this.world.updateOutdoorRain(openAir && !this.construction.active);
+        if (this.stormLight.isEnabled(false) !== openAir)
+            this.stormLight.setEnabled(openAir);
+    }
+
     update(deltaSeconds) {
+        this.updateBaseSector();
         const objective = this.objectives.get().id;
         const allowed = !this.paused && !this.inventoryOpen && !this.construction.active && !this.chapterTransitionStarted && this.player.enabled;
         this.horrorDirector.update(
@@ -1362,7 +1531,7 @@ export class Game {
         else
             this.world.update();
         this.fireDamageCooldown = Math.max(0, this.fireDamageCooldown - deltaSeconds);
-        if (this.fire.nearestFireDistance(this.player.collider.position) < 1.15 && this.fireDamageCooldown <= 0) {
+        if (this.fireDamageCooldown <= 0 && this.fire.nearestFireDistance(this.player.collider.position) < 1.15) {
             this.player.damage(6);
             this.ui.flashDamage(0.35);
             this.ui.showSoundCaption("o calor queima sua pele", 1000);
@@ -1374,7 +1543,7 @@ export class Game {
             this.ui.updateStatus(this.player.health, this.fire.fuel, this.inventory.list(), this.lives, this.player.armor);
             this.ui.setStamina(this.player.stamina);
         }
-        if (this.stage === "prologue" || this.stage === "chapter1")
+        if (this.stage === "prologue" && this.stormLight.isEnabled())
             this.updateLightning(deltaSeconds);
         if (this.stage === "prologue")
             this.updatePrologue(deltaSeconds);
@@ -1404,14 +1573,17 @@ export class Game {
             roomTarget = authoredTarget ?? map[objectiveId]?.clone() ?? null;
         }
         else if (this.stage === "chapter3" || this.stage === "chapter4-transition") {
-            const c = this.requireChapter3().checkpoints;
+            const chapter = this.requireChapter3();
+            if (objectiveId === "escape-jesse")
+                return chapter.getEscapeGuide(this.player.collider.position);
+            const c = chapter.checkpoints;
             const map = {
-                "follow-jesse-melody": c.musicCorridor, "watch-jack-box": c.jackChamber, "escape-jesse": c.chase4,
+                "follow-jesse-melody": c.musicCorridor, "watch-jack-box": c.jackChamber,
                 "survive-elevator": c.serviceElevator, "inspect-daniel-room": c.danielRoom, "collect-daniel-items": c.danielRoom,
                 "activate-five-generators": this.nearestInactiveGeneratorTarget(c), "ventilate-gas-room": c.generator3, "reach-generator5": c.generator5,
                 "synchronize-generator5": c.generator5, "talk-to-maya": c.mayaChamber, "watch-maya": c.mayaChamber
             };
-            const authoredTarget = this.requireChapter3().guideTargetForObjective(objectiveId);
+            const authoredTarget = chapter.guideTargetForObjective(objectiveId);
             hasAuthoredTarget = authoredTarget !== null;
             roomTarget = authoredTarget ?? map[objectiveId]?.clone() ?? null;
         }
@@ -1469,8 +1641,8 @@ export class Game {
             { bounds: [8, 40, 888, 920], portal: fixed(7.2, 904) },
             { bounds: [-30, -5, 1105, 1130], portal: fixed(-5.2, 1118) },
             { bounds: [5, 30, 1128, 1157], portal: fixed(5.2, 1142) },
-            { bounds: [-28, -16, 1250, 1315], portal: (point) => new Vector3(-16.8, y, point.z < 1282 ? 1253 : 1311) },
-            { bounds: [16, 28, 1250, 1315], portal: (point) => new Vector3(16.8, y, point.z < 1282 ? 1253 : 1311) }
+            { bounds: [-26.5, -17.5, 1258, 1316], portal: fixed(-22, 1256), forwardExit: [fixed(-22, 1320), fixed(0, 1320)] },
+            { bounds: [17.5, 26.5, 1258, 1316], portal: fixed(22, 1256) }
         ];
         const findZone = (point) => zones.find(({ bounds }) => point.x >= bounds[0] && point.x <= bounds[1] && point.z >= bounds[2] && point.z <= bounds[3]) ?? null;
         const route = [];
@@ -1486,9 +1658,15 @@ export class Game {
         if (playerZone && playerZone === targetZone)
             return [target.clone()];
         if (playerZone) {
-            const portal = playerZone.portal(player);
-            push(portal);
-            push(new Vector3(0, portal.y, portal.z));
+            if (playerZone.forwardExit && target.z >= 1325) {
+                for (const waypoint of playerZone.forwardExit)
+                    push(waypoint(player));
+            }
+            else {
+                const portal = playerZone.portal(player);
+                push(portal);
+                push(new Vector3(0, portal.y, portal.z));
+            }
         }
         else if (Math.abs(player.x) > 7.5 && player.z < 1470) {
             push(new Vector3(0, y, player.z));
@@ -1561,6 +1739,11 @@ export class Game {
             this.ui.toast("SEM VIDAS · retorno ao último checkpoint. Combustível e proteção foram parcialmente perdidos.", 4300);
         else
             this.ui.toast(`${message} · ${this.lives} ${this.lives === 1 ? "vida restante" : "vidas restantes"}.`, 3200);
+    }
+    restoreAfterFall() {
+        this.player.damage(20);
+        this.teleportToSafePosition(this.destinationForCheckpoint(this.lastCheckpoint, this.stage));
+        this.ui.toast("Você retornou ao último ponto seguro deste setor.", 2200);
     }
     updatePrologue(deltaSeconds) {
         this.prologueElapsed += deltaSeconds;
@@ -1663,8 +1846,8 @@ export class Game {
         const point = stored ?? this.player.collider.position;
         return [point.x, point.y, point.z];
     }
-    destinationForCheckpoint(checkpoint, stage) {
-        const runtimeCheckpoint = this.runtimeCheckpointPositions.get(checkpoint);
+    destinationForCheckpoint(checkpoint, stage, preferRuntime = true) {
+        const runtimeCheckpoint = preferRuntime ? this.runtimeCheckpointPositions.get(checkpoint) : null;
         if (runtimeCheckpoint)
             return runtimeCheckpoint.clone();
         const survivalCheckpoint = this.world.getSurvivalCheckpointPosition(checkpoint);
@@ -1710,6 +1893,13 @@ export class Game {
         this.ui.toast("Posição do checkpoint corrigida para uma área livre.", 1800);
     }
     findSafeSpawnPosition(preferred) {
+        const nearby = this.findNearbyWalkableSpawn(preferred);
+        if (nearby)
+            return nearby;
+        const fallback = this.destinationForCheckpoint(this.lastCheckpoint, this.stage, false);
+        return this.findNearbyWalkableSpawn(fallback) ?? fallback.add(new Vector3(0, 1.35, 0));
+    }
+    findNearbyWalkableSpawn(preferred) {
         const offsets = [Vector3.Zero()];
         for (const radius of [1.4, 2.4, 3.6, 5.0, 6.5]) {
             for (let index = 0; index < 12; index += 1) {
@@ -1719,19 +1909,19 @@ export class Game {
         }
         for (const offset of offsets) {
             const candidate = preferred.add(offset);
-            candidate.y = this.findSpawnFloorHeight(candidate);
+            const floor = this.findSpawnFloorHeight(candidate);
+            if (floor === null)
+                continue;
+            candidate.y = floor;
             if (!this.isSpawnPositionBlocked(candidate))
                 return candidate;
         }
-        // Last-resort vertical release. This is deliberately above the preferred
-        // point and lets Babylon settle the player onto the floor instead of keeping
-        // the ellipsoid embedded in a collider.
-        return preferred.add(new Vector3(0, 1.35, 0));
+        return null;
     }
     findSpawnFloorHeight(point) {
         const origin = new Vector3(point.x, point.y + 4.5, point.z);
         const pick = this.scene.pickWithRay(new Ray(origin, new Vector3(0, -1, 0), 11), (mesh) => this.isWalkableSpawnFloor(mesh));
-        return pick?.hit && pick.pickedPoint ? pick.pickedPoint.y + 0.12 : point.y;
+        return pick?.hit && pick.pickedPoint ? pick.pickedPoint.y + 0.12 : null;
     }
     isWalkableSpawnFloor(mesh) {
         if (!mesh.checkCollisions || !mesh.isEnabled() || mesh === this.player.collider)
@@ -1770,6 +1960,11 @@ export class Game {
             if (box.maximumWorld.x < position.x - radius || box.minimumWorld.x > position.x + radius)
                 continue;
             if (box.maximumWorld.z < position.z - radius || box.minimumWorld.z > position.z + radius)
+                continue;
+            if (mesh.metadata?.shellParts && !mesh.metadata.shellParts.some(({ min, max }) =>
+                max.y > bottom && min.y < top
+                && max.x >= position.x - radius && min.x <= position.x + radius
+                && max.z >= position.z - radius && min.z <= position.z + radius))
                 continue;
             return true;
         }
@@ -1845,13 +2040,14 @@ export class Game {
     }
     setupSceneLighting() {
         const ambient = new HemisphericLight("ambient", new Vector3(0, 1, 0), this.scene);
-        ambient.diffuse = new Color3(0.075, 0.09, 0.125);
-        ambient.groundColor = new Color3(0.008, 0.007, 0.009);
-        ambient.intensity = 0.13;
-        const storm = new DirectionalLight("storm-directional", new Vector3(-0.4, -1, 0.25), this.scene);
+        ambient.diffuse = new Color3(0.24, 0.27, 0.34);
+        ambient.groundColor = new Color3(0.12, 0.13, 0.16);
+        ambient.intensity = 0.42;
+        const storm = this.stormLight = new DirectionalLight("storm-directional", new Vector3(-0.4, -1, 0.25), this.scene);
         storm.position = new Vector3(20, 35, -20);
         storm.diffuse = new Color3(0.22, 0.31, 0.48);
         storm.intensity = 0.16;
+        storm.setEnabled(false);
     }
     constructionMapId() {
         if (this.stage === "chapter5" || this.stage === "campaign-complete")
@@ -1874,9 +2070,11 @@ export class Game {
             this.player.setEnabled(false);
             this.player.releasePointerLock();
             this.guide.setEnabled(false);
-            this.ui.dismissGameplayText();
+            this.ui.closeDocument();
+            this.player.camera.attachControl(this.canvas, true);
         }
         else {
+            this.player.camera.detachControl();
             this.guide.setEnabled(this.constructionRestoreGuide);
             if (this.stage !== "menu" && !this.paused && !this.inventoryOpen && this.constructionRestorePlayer) {
                 this.player.setEnabled(true);

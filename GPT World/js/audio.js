@@ -75,6 +75,19 @@ export class AudioEngine {
   confirm() { this.tone(520,.08,"triangle",.06,"fx",240); setTimeout(()=>this.tone(780,.09,"triangle",.05),55); }
   cancel() { this.tone(330,.075,"sawtooth",.045,"fx",-110); }
   hit(heavy=false) { this.noise(heavy ? .2 : .12, heavy ? .1 : .06); this.tone(heavy ? 92 : 140,heavy ? .18 : .1,"square",.08,"fx",-45); }
+  crit() { this.tone(740,.08,"triangle",.07,"fx",380); setTimeout(()=>this.tone(1120,.14,"sine",.065,"fx",120),55); }
+  weakness() { [587,880,1175].forEach((f,i)=>setTimeout(()=>this.tone(f,.11,"triangle",.055,"fx",60),i*45)); }
+  step() { this.noise(.03,.014); }
+  speakerTone(speaker="", index=0) {
+    const s = String(speaker || "").toLowerCase();
+    if (s.includes("lucas")) return this.tone(420 + (index % 4) * 18, .016, "triangle", .014);
+    if (s.includes("timb")) return this.tone(240 + (index % 4) * 14, .018, "sawtooth", .011);
+    if (s.includes("eliara")) return this.tone(560 + (index % 5) * 20, .017, "sine", .015);
+    if (s.includes("dagra")) return this.tone(290 + (index % 4) * 12, .018, "triangle", .015);
+    if (s.includes("gpt") || s.includes("memória") || s.includes("fragmento")) return this.tone(660 + (index % 5) * 26, .019, "sine", .013);
+    if (s.includes("órgão") || s.includes("coração") || s.includes("pulmão") || s.includes("medula") || s.includes("cérebro") || s.includes("torre")) return this.tone(175 + (index % 4) * 11, .022, "sawtooth", .012);
+    return this.tone(360 + (index % 5) * 16, .016, "square", .012);
+  }
   spell(element="Fratura") {
     const map = {Fogo:220,Gelo:780,Água:510,Vida:660,Morte:160,Sangue:190,Terra:110,Ordem:880,Dominação:145,Fratura:320,Invocação:410};
     this.tone(map[element] || 360,.32,"sine",.07,"fx", element === "Morte" ? -90 : 320);

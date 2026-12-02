@@ -8,6 +8,9 @@
 import { FACTIONS } from './data.js';
 import { ITEMS } from '../items.js';
 import { BIOMES } from '../biomes.js';
+import { chatOption, friendshipLine, remember, npcKey } from './friendship.js';
+import { recruitOption } from '../party/recruit.js';
+import { followerDialogue, jerryTalkOption } from '../jerry/dialogue.js';
 
 const GIFTS = ['almond_water', 'ration', 'battery', 'record', 'part'];
 const GIFT_VALUE = { almond_water: 9, ration: 5, battery: 5, record: 7, part: 4 };
@@ -15,7 +18,7 @@ const GIFT_VALUE = { almond_water: 9, ration: 5, battery: 5, record: 7, part: 4 
 function stanceText(game, npc) {
   const st = game.factions.stance(npc.faction).id;
   const F = FACTIONS[npc.faction];
-  const aff = game.factions.npcAffinity(npc.key);
+  const aff = game.factions.npcAffinity(npcKey(npc));
   if (aff >= 40) return `${npc.name} sorri ao te ver. "Meu amigo!"`;
   if (st === 'ally' || st === 'friendly') return F.greet.friendly;
   if (st === 'unfriendly') return F.greet.unfriendly;
@@ -27,7 +30,12 @@ export function socialOptions(npc, back) {
   const g = npc.game;
   const F = FACTIONS[npc.faction];
   if (!F) return [];
+  remember(g, npc);
   const opts = [];
+  opts.push(chatOption(npc, back));
+  if (F.recruitable !== false) opts.push(recruitOption(npc, back));
+  const jt = jerryTalkOption(npc, back);
+  if (jt) opts.push(jt);
   opts.push({
     label: 'Como estão as coisas neste andar?',
     run: () => {
@@ -51,7 +59,7 @@ export function socialOptions(npc, back) {
             run: () => {
               g.inventory.remove(id);
               g.factions.addRep(npc.faction, GIFT_VALUE[id] || 4, 'presente');
-              g.factions.addAffinity(npc.key, 12);
+              g.factions.addAffinity(npcKey(npc), 12);
               g.audio.pickup();
               return { text: `${npc.name} guarda o presente. "Não vou esquecer isso."`, options: [back] };
             },
@@ -66,7 +74,7 @@ export function socialOptions(npc, back) {
       label: 'Provocar',
       run: () => {
         g.factions.addRep(npc.faction, -12, 'provocação');
-        g.factions.addAffinity(npc.key, -25);
+        g.factions.addAffinity(npcKey(npc), -25);
         if (npc.ai) npc.ai.aggroPlayer = 12;
         g.audio.mumble?.(npc.pos);
         return null;
@@ -85,7 +93,7 @@ export function socialOptions(npc, back) {
           return { text: `Você pega 1× ${ITEMS[id].name} sem ${npc.name} perceber.`, options: [back] };
         }
         g.factions.addRep(npc.faction, -25, 'roubo');
-        g.factions.addAffinity(npc.key, -50);
+        g.factions.addAffinity(npcKey(npc), -50);
         if (npc.ai) npc.ai.aggroPlayer = 20;
         return { text: `"LADRÃO!" ${npc.name} te empurra.`, options: [{ label: 'Correr', run: () => null }] };
       },
@@ -100,6 +108,7 @@ export function memberDialogue(npc) {
   const F = FACTIONS[npc.faction];
   const back = { label: 'Voltar', run: () => memberDialogue(npc) };
   const bye = { label: 'Até mais.', run: () => null };
+  if (F.converts) return followerDialogue(npc);
   if (g.factions.hostileToPlayer(npc.faction)) return { text: `${npc.name} não quer conversa. "Some daqui antes que eu chame os outros."`, options: [bye] };
   const opts = [];
   if (npc.shop || npc.kind === 'trader') opts.push({ label: 'Quero negociar.', run: () => (g.ui.openTrade(npc), undefined) });
@@ -137,6 +146,6 @@ export function memberDialogue(npc) {
     },
   }));
   opts.push(...turnIns, ...socialOptions(npc, back), bye);
-  const aff = g.factions.npcAffinity(npc.key);
-  return { text: `${stanceText(g, npc)}${aff <= -30 ? '\n(Ele te olha com raiva.)' : ''}`, options: opts };
+  const aff = g.factions.npcAffinity(npcKey(npc));
+  return { text: `${stanceText(g, npc)}${aff <= -30 ? '\n(Ele te olha com raiva.)' : ''}\n\n(${friendshipLine(g, npc)} · ${F.name}: ${g.factions.stance(npc.faction).label})`, options: opts };
 }

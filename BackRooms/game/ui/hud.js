@@ -40,7 +40,8 @@ export class UIHud {
     this.updateMoney();
     this.game.footage?.refreshHud();
     const inv = this.game.inventory;
-    this.el.quick.innerHTML = ['battery', 'almond_water', 'ration']
+    this.el.quick.innerHTML = ['battery', 'almond_water', 'ration', 'cereal_bar', 'flare', 'molotov']
+      .filter((id) => ITEMS[id].quick <= 3 || inv.count(id))
       .map((id) => `<span class="${inv.count(id) ? '' : 'empty'}"><kbd>${ITEMS[id].quick}</kbd> ${ITEMS[id].name.split(' ')[0]} ×${inv.count(id)}</span>`)
       .join('');
   }

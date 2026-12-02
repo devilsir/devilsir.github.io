@@ -1,6 +1,10 @@
+import { wordBank } from './word-bank.js?v=20261201-bank2';
+
 const DB_NAME = 'rodaARoda.platform';
 const DB_VERSION = 3;
 const BACKUP_VERSION = 2;
+const BANK_KEY = 'builtInWordBankVersion';
+const BANK_VERSION = 2;
 const FALLBACK_KEY = 'rodaARoda.fallbackDb.v2';
 
 const nowIso = () => new Date().toISOString();
@@ -117,21 +121,84 @@ class RodaDataStore {
 
   ensureFallbackSeed() {
     const state = this.fallbackState();
-    if (state.themes.length || state.questions.length) return;
-    const seeded = this.buildSeedRecords();
-    state.themes = seeded.themes;
-    state.questions = seeded.questions;
     state.kv = state.kv || {};
+    if (state.kv[BANK_KEY] >= BANK_VERSION) return;
+    const merged = this.mergeBuiltInBank(state.themes || [], state.questions || [], state.kv.lastSetup, state.kv[BANK_KEY] || 0);
+    state.themes = merged.themes;
+    state.questions = merged.questions;
+    if (merged.setup) state.kv.lastSetup = merged.setup;
     state.kv.schemaVersion = DB_VERSION;
-    state.kv.rules = clone(this.config.defaultRules || {});
+    if (!state.kv.rules) state.kv.rules = clone(this.config.defaultRules || {});
+    state.kv[BANK_KEY] = BANK_VERSION;
     this.saveFallback(state);
   }
 
-  buildSeedRecords() {
-    const source = [
+  // Stable IDs and accent-insensitive keys let the new bank enrich untouched
+  // legacy questions without replacing custom edits, statistics or history.
+  mergeBuiltInBank(existingThemes, existingQuestions, setup, fromBankVersion = 0) {
+    const seed = this.buildSeedRecords({ additionsOnly: fromBankVersion >= 1 });
+    const themes = [...existingThemes];
+    const questions = [...existingQuestions];
+    const themesByName = new Map(themes.map(t => [normalizeKey(t.name), t]));
+    const themeIds = new Set(themes.map(t => t.id));
+    const questionIds = new Map(questions.map((q, i) => [q.id, i]));
+    const answerKey = q => normalizeKey(q.answer).replace(/[\s‐‑–—-]/g, '');
+    const questionKeys = new Map(questions.map((q, i) => [`${q.themeId}|${answerKey(q)}`, i]));
+    const themeMap = new Map();
+    for (const incoming of seed.themes) {
+      let current = themesByName.get(normalizeKey(incoming.name));
+      if (!current) {
+        let id = incoming.id;
+        let suffix = 2;
+        while (themeIds.has(id)) id = `${incoming.id}_${suffix++}`;
+        current = { ...incoming, id };
+        themes.push(current);
+        themeIds.add(id);
+        themesByName.set(normalizeKey(current.name), current);
+      }
+      themeMap.set(incoming.id, current.id);
+    }
+    for (const incoming of seed.questions) {
+      const q = { ...incoming, themeId: themeMap.get(incoming.themeId) };
+      const key = `${q.themeId}|${answerKey(q)}`;
+      const existingIndex = questionKeys.get(key);
+      if (existingIndex !== undefined) {
+        const old = questions[existingIndex];
+        // Only complete old unedited seed entries that had no actual clue.
+        if (old.id === q.id && !old.question && !old.hints?.length) {
+          questions[existingIndex] = this.normalizeQuestion({ ...old, answer: q.answer, question: q.question,
+            hints: q.hints, difficulty: old.difficulty === 'medium' ? q.difficulty : old.difficulty, updatedAt: nowIso() });
+        } else if (old.id === q.id && old.question === q.question && old.hints?.length < q.hints.length && old.hints.every((hint, i) => hint === q.hints[i])) {
+          // Extend untouched sample questions, but keep custom clues and settings.
+          questions[existingIndex] = this.normalizeQuestion({ ...old, hints: q.hints, answer: q.answer, updatedAt: nowIso() });
+        }
+        continue;
+      }
+      // A user may have edited a default entry under its original ID. Do not
+      // reintroduce the original answer as a duplicate or overwrite their edit.
+      if (questionIds.has(q.id)) continue;
+      questionIds.set(q.id, questions.length);
+      questionKeys.set(key, questions.length);
+      questions.push(q);
+    }
+    const oldEnabled = existingThemes.filter(t => t.enabled).map(t => t.id);
+    const previouslyAll = oldEnabled.length && setup?.themeIds?.length && oldEnabled.every(id => setup.themeIds.includes(id));
+    return { themes, questions, setup: previouslyAll ? { ...setup, themeIds: themes.filter(t => t.enabled).map(t => t.id) } : null };
+  }
+
+  buildSeedRecords({ additionsOnly = false } = {}) {
+    const key = item => `${normalizeKey(item.theme || item.category)}|${normalizeKey(item.answer || item.phrase)}`;
+    const sourceMap = new Map((additionsOnly ? [] : [
       ...(Array.isArray(this.config.defaultPuzzles) ? this.config.defaultPuzzles : []),
       ...(Array.isArray(this.config.sampleQuestions) ? this.config.sampleQuestions : []),
-    ];
+    ]).map(item => [key(item), item]));
+    for (const item of wordBank) {
+      if (additionsOnly && item.introduced !== 2) continue;
+      const k = key(item);
+      const previous = sourceMap.get(k);
+      sourceMap.set(k, { ...previous, ...item });
+    }
+    const source = [...sourceMap.values()];
     const themes = [];
     const themeByName = new Map();
     const questions = [];
@@ -173,15 +240,25 @@ class RodaDataStore {
   }
 
   async ensureSeedData() {
-    const counts = await Promise.all([this.count('themes'), this.count('questions')]);
-    if (counts[0] || counts[1]) return;
-    const { themes, questions } = this.buildSeedRecords();
     const tx = this.db.transaction(['themes', 'questions', 'kv'], 'readwrite');
-    themes.forEach((entry) => tx.objectStore('themes').put(entry));
-    questions.forEach((entry) => tx.objectStore('questions').put(entry));
-    tx.objectStore('kv').put({ key: 'schemaVersion', value: DB_VERSION });
-    tx.objectStore('kv').put({ key: 'rules', value: clone(this.config.defaultRules || {}) });
-    await txDone(tx);
+    const done = txDone(tx);
+    const kv = tx.objectStore('kv');
+    const themesStore = tx.objectStore('themes');
+    const questionsStore = tx.objectStore('questions');
+    const [version, themes, questions, setup, rules] = await Promise.all([
+      requestToPromise(kv.get(BANK_KEY)), requestToPromise(themesStore.getAll()),
+      requestToPromise(questionsStore.getAll()), requestToPromise(kv.get('lastSetup')), requestToPromise(kv.get('rules')),
+    ]);
+    if (!(version?.value >= BANK_VERSION)) {
+      const merged = this.mergeBuiltInBank(themes, questions, setup?.value, version?.value || 0);
+      merged.themes.forEach(entry => themesStore.put(entry));
+      merged.questions.forEach(entry => questionsStore.put(entry));
+      if (merged.setup) kv.put({ key: 'lastSetup', value: merged.setup });
+      if (!rules) kv.put({ key: 'rules', value: clone(this.config.defaultRules || {}) });
+      kv.put({ key: 'schemaVersion', value: DB_VERSION });
+      kv.put({ key: BANK_KEY, value: BANK_VERSION });
+    }
+    await done;
   }
 
   normalizeQuestion(input = {}) {

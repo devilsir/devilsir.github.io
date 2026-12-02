@@ -11,6 +11,7 @@ import { BIOMES, HUB_DOORS } from '../biomes.js';
 import { NOTES } from '../lore.js';
 import { ENTRIES, STAGE_AT, entryName } from '../camera/bestiary.js';
 import { FACTIONS, FACTION_IDS } from '../factions/data.js';
+import { tierOf } from '../factions/friendship.js';
 import { esc, para } from './ui.js';
 
 const TABS = [
@@ -140,7 +141,7 @@ export class UIJournal {
       const w = Math.abs(r) / 2;
       const enemies = FACTION_IDS.filter((o) => o !== f && F.hostile(f, o)).map((o) => FACTIONS[o].name);
       return `<div class="fac-row"><div><b style="color:${FACTIONS[f].hex}">${esc(FACTIONS[f].name)}</b><br><small class="muted">${esc(FACTIONS[f].long)}</small></div>
-        <div><div class="rep-bar"><i style="--c:${r >= 0 ? '#7dffa0' : '#ff6a5a'};${r >= 0 ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%`}"></i></div><small>${r} · ${st.label}</small></div>
+        <div><div class="rep-bar"><i style="--c:${r >= 0 ? '#7dffa0' : '#ff6a5a'};${r >= 0 ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%`}"></i></div><small>${r} · ${st.label}${FACTIONS[f].neutral || F.side(f) === st.label ? '' : ` · <b class="side-${F.side(f)}">${F.side(f).toUpperCase()}</b>`}</small></div>
         <div><small>${esc(FACTIONS[f].lore)}${enemies.length ? `<br><span class="muted">Inimigos: ${enemies.map(esc).join(', ')}</span>` : ''}</small></div></div>`;
     }).join('');
     const floors = Object.entries(F.floors)
@@ -148,7 +149,25 @@ export class UIJournal {
       .map(([id]) => `<li>${esc(F.describeFloor(id))}</li>`)
       .join('');
     const hist = F.history.slice(0, 12).map((h) => `<li>${esc(h.text)}</li>`).join('');
+    // pessoas: grupo atual + quem você conheceu (amizade)
+    const inParty = new Set(g.party.members.map((m) => m.char.id));
+    const person = (name, sub, aff, extra = '') => {
+      const tr = tierOf(aff);
+      return `<li><b>${esc(name)}</b> <small class="muted">${esc(sub)}</small> — <span style="color:${tr.color}">${tr.label}</span> <small class="muted">(${Math.round(aff)})</small>${extra}</li>`;
+    };
+    const party = g.party.members.map((m) => person(m.char.name, m.char.recruit ? m.char.role : `amigo · ${m.char.role}`, F.npcAffinity(m.char.id), ' <small>· no grupo</small>')).join('');
+    const known = Object.entries(F.people || {})
+      .filter(([k]) => !inParty.has(k))
+      .sort((a, b) => F.npcAffinity(b[0]) - F.npcAffinity(a[0]))
+      .slice(0, 24)
+      .map(([k, p]) => person(p.name, FACTIONS[p.faction]?.name || '', F.npcAffinity(k)))
+      .join('');
+    const J = g.jerry;
+    const jerry = J.met || J.converted ? `<h4>Jerry (Entidade 7)</h4><p>${J.tamed ? `Domado — seu amigo${J.following ? ', voando com você' : ''}.` : 'Não domado. Não encare, não toque, não fale mal. Sementes de girassol primeiro.'}${J.converted ? ` Pessoas convertidas que você viu: ${J.converted}.` : ''}</p>` : '';
     return `<h4>Reputação</h4>${rows}
+      <h4>Seu grupo</h4>${party ? `<ul>${party}</ul>` : '<p class="muted">Ninguém com você. Converse com as pessoas e chame-as para o grupo.</p>'}
+      <h4>Pessoas que você conhece</h4>${known ? `<ul>${known}</ul>` : '<p class="muted">Converse com as pessoas para conhecê-las. Amizade sobe com papo, presentes e missões.</p>'}
+      ${jerry}
       <h4>Andares conhecidos</h4>${floors ? `<ul>${floors}</ul>` : '<p class="muted">Descubra níveis para saber quem manda em cada um.</p>'}
       <h4>Rumores</h4>${hist ? `<ul>${hist}</ul>` : '<p class="muted">Nada ainda. Grupos disputam andares com o tempo — e com a sua ajuda.</p>'}`;
   }

@@ -72,7 +72,7 @@ window.SILVIO_CONFIG = {
       theme: 'CINEMA',
       question: 'Qual filme mostra um parque habitado por dinossauros clonados?',
       answer: 'JURASSIC PARK',
-      hints: ['Foi lançado nos anos 1990.', 'Foi dirigido por Steven Spielberg.', 'A vida encontra um jeito.'],
+      hints: ['Foi lançado nos anos 1990.', 'Foi dirigido por Steven Spielberg.', 'O parque foi construído em uma ilha fictícia.'],
       difficulty: 'medium',
       tags: ['filmes', 'dinossauros']
     },
@@ -81,7 +81,7 @@ window.SILVIO_CONFIG = {
       theme: 'MÚSICA',
       question: 'Qual canção brasileira começa descrevendo uma garota que passa cheia de graça?',
       answer: 'GAROTA DE IPANEMA',
-      hints: ['É um clássico da bossa nova.', 'Tom Jobim e Vinicius de Moraes estão ligados à composição.'],
+      hints: ['É um clássico da bossa nova.', 'Tom Jobim e Vinicius de Moraes estão ligados à composição.', 'O título menciona um bairro do Rio de Janeiro.'],
       difficulty: 'easy',
       tags: ['brasil', 'bossa nova']
     },
@@ -90,7 +90,7 @@ window.SILVIO_CONFIG = {
       theme: 'CIÊNCIA',
       question: 'Qual planeta é conhecido como Planeta Vermelho?',
       answer: 'MARTE',
-      hints: ['É um planeta rochoso.', 'Fica depois da Terra na ordem a partir do Sol.'],
+      hints: ['É um planeta rochoso.', 'Fica depois da Terra na ordem a partir do Sol.', 'Tem duas pequenas luas, Fobos e Deimos.'],
       difficulty: 'easy',
       tags: ['espaço', 'astronomia']
     },
@@ -98,8 +98,8 @@ window.SILVIO_CONFIG = {
       id: 'sample_brasil_pao_queijo',
       theme: 'BRASIL',
       question: 'Qual quitute mineiro é feito tradicionalmente com polvilho e queijo?',
-      answer: 'PAO DE QUEIJO',
-      hints: ['É muito comum no café da manhã.', 'É fortemente associado a Minas Gerais.'],
+      answer: 'PÃO DE QUEIJO',
+      hints: ['É muito comum no café da manhã.', 'É fortemente associado a Minas Gerais.', 'Costuma ser assado em pequenas porções arredondadas.'],
       difficulty: 'easy',
       tags: ['comida', 'minas gerais']
     }

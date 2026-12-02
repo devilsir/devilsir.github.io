@@ -19,6 +19,8 @@ import { BuildSystem } from '../game/building/index.js';
 import { Remembrance } from '../game/remembrance.js';
 import { Economy } from '../game/economy.js';
 import { FactionSystem } from '../game/factions/state.js';
+import { JerrySystem } from '../game/jerry/system.js';
+import { GearSystem } from '../game/gear/gear.js';
 import { FootageSystem } from '../game/camera/footage.js';
 import { CreativeMode } from '../game/creative/creative.js';
 import { SaveSystem } from '../game/save/save.js';
@@ -64,10 +66,12 @@ export const game = {
   collectPickup: (pk, level) => interact.collectPickup(pk, level),
   giveItem: (id, n) => interact.giveItem(id, n),
   rest: (force) => flow.startRest(force),
+  toggleCamera: (silent) => flow.toggleCamera(silent),
   grantSurvivorReward: () => interact.grantSurvivorReward(),
   onBeforeTransition: (via) => interact.onBeforeTransition(via),
   /** Barulho no mundo: entidades num raio (atenuado por paredes) vão investigar. */
   makeNoise: (x, z, radius) => {
+    if (game.creative.active || game.creative.invisible) return;
     for (const e of game.world.current?.entities || []) e.hearNoise(x, z, radius);
   },
 };
@@ -81,6 +85,8 @@ game.remembrance = new Remembrance(game);
 game.player = new Player(game, lookPivot, flashlight);
 game.economy = new Economy(game);
 game.factions = new FactionSystem(game);
+game.jerry = new JerrySystem(game);
+game.gear = new GearSystem(game, camera); // armas, fogo, arremessáveis, corda (game/gear/)
 game.footage = new FootageSystem(game);
 game.creative = new CreativeMode(game);
 game.party = new PartySystem(game);

@@ -4,6 +4,7 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { addContactShadow, fittedMesh, joinDetails, sculpt, taperedLimb } from "./HorrorMesh.js";
 export class MimicEntity {
     identity = "maya";
     revealProgress = 0;
@@ -18,8 +19,11 @@ export class MimicEntity {
     neck;
     head;
     hair;
+    maskShell;
     faceTexture;
     faceMaterial;
+    drawnIdentity;
+    drawnCorruption;
     clothing = [];
     victimFragments = [];
     limbs;
@@ -102,44 +106,75 @@ export class MimicEntity {
         this.currentPreset = this.clonePreset(this.presets.maya);
         this.targetPreset = this.clonePreset(this.presets.maya);
         this.root = new TransformNode("mimic-root", scene);
+        const lining = materials.solid("mimic-torn-lining", new Color3(0.23, 0.18, 0.16), 0.93);
         this.pelvis = MeshBuilder.CreateSphere("mimic-pelvis", { diameter: 1.05, segments: 12 }, scene);
         this.pelvis.parent = this.root;
         this.pelvis.position.y = 2.15;
         this.pelvis.scaling = new Vector3(0.86, 0.72, 0.7);
-        this.pelvis.material = materials.get("plush", 8);
-        this.torso = MeshBuilder.CreateCapsule("mimic-torso", { height: 2.25, radius: 0.52, tessellation: 14 }, scene);
+        this.pelvis.material = lining;
+        this.torso = sculpt("mimic-torso", scene, [
+            [-1.15, 0, 0], [-0.9, 0.45, 0.29], [-0.46, 0.39, 0.24, -0.035],
+            [0.12, 0.57, 0.33, 0.065], [0.59, 0.64, 0.36, -0.035],
+            [0.88, 0.42, 0.28, -0.06], [1.18, 0, 0]
+        ], 10, 1);
         this.torso.parent = this.root;
         this.torso.position.y = 3.55;
-        this.torso.material = materials.get("plush", 8);
+        this.torso.material = lining;
         this.neck = MeshBuilder.CreateCylinder("mimic-neck", { height: 0.52, diameterTop: 0.34, diameterBottom: 0.42, tessellation: 10 }, scene);
         this.neck.parent = this.root;
         this.neck.position.y = 4.95;
-        this.neck.material = materials.get("plastic", 7);
-        this.faceTexture = new DynamicTexture("mimic-face-texture", { width: 512, height: 512 }, scene, false);
+        this.neck.material = materials.solid("mimic-neck-brace", new Color3(0.32, 0.27, 0.24), 0.68);
+        this.faceTexture = new DynamicTexture("mimic-face-texture", 256, scene, false);
         this.faceMaterial = new PBRMaterial("mimic-face-material", scene);
         this.faceMaterial.albedoTexture = this.faceTexture;
         this.faceMaterial.roughness = 0.66;
         this.faceMaterial.metallic = 0.02;
-        this.head = MeshBuilder.CreateSphere("mimic-head", { diameter: 1.05, segments: 20 }, scene);
+        this.head = sculpt("mimic-head", scene, [
+            [-0.54, 0, 0], [-0.42, 0.18, 0.20, 0.027, 0.12], [-0.28, 0.33, 0.34, 0.014, 0.035],
+            [-0.08, 0.42, 0.47, 0.025], [0.12, 0.44, 0.42, -0.018],
+            [0.32, 0.42, 0.46, -0.032], [0.48, 0.28, 0.35, -0.05], [0.56, 0, 0, -0.06]
+        ], 16, 1);
         this.head.parent = this.root;
         this.head.position.y = 5.65;
         this.head.material = this.faceMaterial;
-        this.hair = MeshBuilder.CreateSphere("mimic-hair", { diameter: 1.1, segments: 14, slice: 0.54 }, scene);
+        this.hair = sculpt("mimic-hair", scene, [
+            [-0.31, 0, 0, 0, -0.43], [-0.21, 0.34, 0.28, -0.12, -0.21],
+            [-0.06, 0.48, 0.38, -0.11, -0.13], [0.16, 0.44, 0.43, -0.09, -0.06],
+            [0.3, 0.29, 0.25, -0.1], [0.34, 0, 0, -0.11]
+        ], 10, 1);
         this.hair.parent = this.head;
         this.hair.position.y = 0.25;
         this.hair.material = materials.solid("mimic-hair-material", new Color3(0.07, 0.055, 0.065), 0.86);
-        this.limbs = this.createLimbs();
+        const maskShards = [];
+        for (const [x, y, z, length, tilt] of [
+            [-0.31, 0.06, 0.29, 0.55, 0.53],
+            [0.31, -0.045, 0.34, 0.45, -0.39],
+            [-0.19, -0.33, 0.31, 0.29, 1.23]
+        ]) {
+            const shard = taperedLimb("mimic-mask-shard", scene, length, 0.094, 6);
+            shard.position.set(x, y, z);
+            shard.scaling.z = 0.58;
+            shard.rotation.z = tilt;
+            maskShards.push(shard);
+        }
+        this.maskShell = joinDetails("mimic-mask-shards", maskShards, this.head,
+            materials.solid("mimic-split-porcelain", new Color3(0.55, 0.44, 0.4), 0.55));
+        this.maskShell.setEnabled(false);
+        fittedMesh(MeshBuilder.CreateSphere("mimic-corrupted-eye", { diameter: 0.057, segments: 6 }, scene), this.maskShell,
+            materials.emissive("mimic-pin-light", new Color3(0.75, 0.28, 0.27), 0.31), -0.22, 0.06, 0.407);
+        this.limbs = this.createLimbs(lining);
         this.createClothing();
         this.createVictimFragments();
         this.reflectionRoot = new TransformNode("mimic-reflection-root", scene);
         this.reflectionRoot.parent = this.root;
-        this.reflectionRoot.position = new Vector3(0, 0, 0.12);
+        this.reflectionRoot.position = new Vector3(0, 0, -0.12);
         this.reflectionHead = MeshBuilder.CreateSphere("mimic-reflection-head", { diameter: 1.08, segments: 14 }, scene);
         this.reflectionHead.parent = this.reflectionRoot;
         this.reflectionHead.position.y = 5.65;
         this.reflectionHead.material = materials.get("glass", 7);
         this.reflectionHead.visibility = 0.13;
         this.reflectionHead.isPickable = false;
+        addContactShadow(this.root, 3.2, 2.1, 0);
         this.redrawFace(this.identity, 0);
         this.setVisible(false);
     }
@@ -153,6 +188,7 @@ export class MimicEntity {
     }
     setIdentity(identity, immediate = false) {
         this.identity = identity;
+        this.maskShell.setEnabled(identity === "composite");
         this.targetPreset = this.clonePreset(this.presets[identity]);
         this.identityClock = 0;
         if (immediate) {
@@ -237,7 +273,7 @@ export class MimicEntity {
         this.victimFragments.forEach((fragment, index) => {
             fragment.isVisible = p > 0.28 + index * 0.035;
             fragment.visibility = Math.min(1, (p - 0.25 - index * 0.035) * 4);
-            fragment.position.z = -0.45 - Math.sin(p * 5 + index) * 0.12;
+            fragment.position.z = 0.45 + Math.sin(p * 5 + index) * 0.12;
         });
         this.clothing.forEach((piece, index) => {
             piece.scaling.x = 1 + unfold * (0.08 + (index % 3) * 0.06);
@@ -274,49 +310,62 @@ export class MimicEntity {
         this.clothing.forEach((piece, index) => piece.isVisible = index % 6 === this.targetPreset.clothingVariant || index < 2);
     }
     redrawFace(identity, corruption) {
+        if (identity === "composite")
+            corruption = Math.max(corruption, 0.78);
+        if (identity === this.drawnIdentity && corruption === this.drawnCorruption)
+            return;
+        this.drawnIdentity = identity;
+        this.drawnCorruption = corruption;
         const context = this.faceTexture.getContext();
         const preset = this.presets[identity];
-        context.clearRect(0, 0, 512, 512);
-        const gradient = context.createRadialGradient(256, 210, 40, 256, 256, 320);
+        const gradient = context.createRadialGradient(133, 89, 22, 128, 122, 125);
         gradient.addColorStop(0, preset.skin);
-        gradient.addColorStop(0.72, preset.skin);
-        gradient.addColorStop(1, "#34282a");
+        gradient.addColorStop(0.52, preset.skin);
+        gradient.addColorStop(1, "#463136");
         context.fillStyle = gradient;
-        context.fillRect(0, 0, 512, 512);
+        context.fillRect(0, 0, 256, 256);
         if (identity !== "blank") {
-            const spacing = preset.eyeSpacing * 512;
-            context.fillStyle = "#e5dfd6";
+            const spacing = preset.eyeSpacing * 82;
+            for (const side of [-1, 1]) {
+                const x = 128 + side * spacing;
+                const y = 105 + side * corruption * 11;
+                const bruise = context.createRadialGradient(x, y, 2, x, y, 19 + corruption * 5);
+                bruise.addColorStop(0, "#301d26");
+                bruise.addColorStop(1, "#492b3100");
+                context.fillStyle = bruise;
+                context.fillRect(x - 25, y - 25, 50, 50);
+                context.fillStyle = corruption > 0.5 && side < 0 ? "#191117" : "#beb8a8";
+                context.beginPath();
+                context.ellipse(x, y, 10 + corruption * 4, 4 + corruption * 8, side * corruption * 0.34, 0, Math.PI * 2);
+                context.fill();
+                context.fillStyle = "#171216";
+                context.beginPath();
+                context.ellipse(x + side * corruption * 4, y + 0.7, 4, 5 + corruption, 0, 0, Math.PI * 2);
+                context.fill();
+            }
+            context.strokeStyle = corruption > 0.5 ? "#291018" : "#694347";
+            context.lineWidth = 3.5 + corruption * 9;
             context.beginPath();
-            context.ellipse(256 - spacing, 205, 42, 25 + corruption * 18, corruption * 0.2, 0, Math.PI * 2);
-            context.ellipse(256 + spacing, 205, 42, 25 + corruption * 11, -corruption * 0.2, 0, Math.PI * 2);
-            context.fill();
-            context.fillStyle = "#141117";
-            context.beginPath();
-            context.arc(256 - spacing + corruption * 18, 207, 13 + corruption * 8, 0, Math.PI * 2);
-            context.arc(256 + spacing - corruption * 10, 207, 13 + corruption * 5, 0, Math.PI * 2);
-            context.fill();
-            context.strokeStyle = corruption > 0.5 ? "#2a1217" : "#6c3f42";
-            context.lineWidth = 13 + corruption * 10;
-            context.beginPath();
-            context.moveTo(155, 350);
-            context.bezierCurveTo(220, 330 - corruption * 90, 305, 410 + corruption * 65, 370, 335);
+            context.moveTo(109 - corruption * 7, 163);
+            context.bezierCurveTo(119, 158 - corruption * 17, 140, 177 + corruption * 34, 147 + corruption * 8, 156);
             context.stroke();
         }
-        context.strokeStyle = "rgba(42,24,29,0.65)";
-        context.lineWidth = 5;
-        const lineCount = 5 + Math.floor(corruption * 18);
-        for (let index = 0; index < lineCount; index += 1) {
-            const y = 60 + index * (390 / Math.max(1, lineCount));
+        context.strokeStyle = "rgba(42,24,29,0.6)";
+        context.lineWidth = 1 + corruption * 1.8;
+        const fissures = 3 + Math.floor(corruption * 8);
+        for (let index = 0; index < fissures; index += 1) {
+            const x = 83 + index * 9;
+            const y = index % 2 ? 185 - index * 5 : 62 + index * 4;
             context.beginPath();
-            context.moveTo(20 + (index % 4) * 18, y);
-            context.lineTo(492 - (index % 3) * 24, y + Math.sin(index * 2.1) * 35);
+            context.moveTo(x, y);
+            context.lineTo(x + 5, y + 9);
+            context.lineTo(x - 4, y + 19 + corruption * 10);
             context.stroke();
         }
         this.faceTexture.update();
     }
-    createLimbs() {
-        const material = this.materials.get("plush", 8);
-        const plastic = this.materials.get("plastic", 7);
+    createLimbs(lining) {
+        const plastic = this.materials.solid("mimic-faded-joint-cover", new Color3(0.28, 0.29, 0.27), 0.61);
         const leftArm = new TransformNode("mimic-left-arm-root", this.scene);
         const rightArm = new TransformNode("mimic-right-arm-root", this.scene);
         const leftLeg = new TransformNode("mimic-left-leg-root", this.scene);
@@ -332,13 +381,13 @@ export class MimicEntity {
             const lengths = arm ? [1.25, 1.15, 0.46] : [1.35, 1.25, 0.62];
             lengths.forEach((length, index) => {
                 const mesh = index < 2
-                    ? MeshBuilder.CreateCapsule(`${name}-${index}`, { height: length, radius: arm ? 0.16 : 0.2, tessellation: 10 }, this.scene)
+                    ? taperedLimb(`${name}-${index}`, this.scene, length, arm ? 0.17 : 0.21)
                     : MeshBuilder.CreateBox(`${name}-${index}`, arm ? { width: 0.34, height: 0.48, depth: 0.18 } : { width: 0.38, height: 0.24, depth: 0.68 }, this.scene);
                 mesh.parent = parent;
                 mesh.position.y = -length * 0.52;
                 if (!arm && index === 2)
-                    mesh.position.z = -0.24;
-                mesh.material = index === 1 ? plastic : material;
+                    mesh.position.z = 0.24;
+                mesh.material = index === 1 ? plastic : lining;
                 segments.push(mesh);
                 parent = mesh;
             });
@@ -354,28 +403,32 @@ export class MimicEntity {
         };
     }
     createClothing() {
+        const colors = [
+            new Color3(0.34, 0.29, 0.27), new Color3(0.34, 0.24, 0.16),
+            new Color3(0.27, 0.31, 0.31), new Color3(0.39, 0.27, 0.16),
+            new Color3(0.41, 0.39, 0.34), new Color3(0.30, 0.19, 0.19)
+        ];
         for (let index = 0; index < 12; index += 1) {
-            const piece = MeshBuilder.CreateBox(`mimic-clothing-${index}`, {
-                width: 0.32 + (index % 3) * 0.12,
-                height: 0.4 + (index % 4) * 0.15,
-                depth: 0.08
-            }, this.scene);
+            const piece = taperedLimb(`mimic-clothing-${index}`, this.scene, 0.46 + (index % 4) * 0.12, 0.23 + (index % 3) * 0.06, 6);
             piece.parent = this.root;
-            piece.position = new Vector3((index % 3 - 1) * 0.35, 2.7 + Math.floor(index / 3) * 0.52, -0.48 - (index % 2) * 0.04);
+            piece.position = new Vector3((index % 3 - 1) * 0.32, 2.7 + Math.floor(index / 3) * 0.52, 0.31 + (index % 2) * 0.035);
+            piece.scaling.z = 0.25;
             piece.rotation.z = (index % 2 ? 1 : -1) * 0.08;
-            piece.material = this.materials.get("plush", 8 + index % 4);
+            piece.material = this.materials.solid("mimic-victim-fabric", colors[index % 6], 0.92);
             this.clothing.push(piece);
         }
     }
     createVictimFragments() {
+        const shell = this.materials.solid("mimic-victim-shell", new Color3(0.47, 0.38, 0.32), 0.66);
+        const lining = this.materials.solid("mimic-victim-lining", new Color3(0.29, 0.16, 0.15), 0.91);
         for (let index = 0; index < 9; index += 1) {
             const fragment = index % 3 === 0
                 ? MeshBuilder.CreateSphere(`mimic-victim-fragment-${index}`, { diameter: 0.28 + index * 0.015, segments: 8 }, this.scene)
-                : MeshBuilder.CreateCapsule(`mimic-victim-fragment-${index}`, { height: 0.46 + index * 0.04, radius: 0.09, tessellation: 8 }, this.scene);
+                : taperedLimb(`mimic-victim-fragment-${index}`, this.scene, 0.46 + index * 0.04, 0.12);
             fragment.parent = this.torso;
-            fragment.position = new Vector3((index % 3 - 1) * 0.36, (Math.floor(index / 3) - 1) * 0.52, -0.45);
+            fragment.position = new Vector3((index % 3 - 1) * 0.36, (Math.floor(index / 3) - 1) * 0.52, 0.45);
             fragment.rotation.z = index * 0.47;
-            fragment.material = index % 2 ? this.materials.get("plastic", 7) : this.materials.get("plush", 9);
+            fragment.material = index % 2 ? shell : lining;
             fragment.isVisible = false;
             this.victimFragments.push(fragment);
         }

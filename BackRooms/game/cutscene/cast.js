@@ -1,10 +1,13 @@
 // =============================================================================
-// game/cutscene/cast.js — Atores da introdução: poses (sentado à mesa, de pé),
-// caminhar por pontos e a filmadora na mão do protagonista.
-// As poses funcionam em qualquer esqueleto humanoide (Mixamo, Quaternius, RPM):
-// em vez de ângulos fixos, cada osso é "apontado" no espaço do mundo.
+// game/cutscene/cast.js — Atores: poses (sentado à mesa, sentado no chão),
+// cabeça olhando para um ponto (suave), caminhar por pontos SEM atravessar
+// móveis nem outras pessoas, e a filmadora na mão do protagonista.
+// As poses funcionam em qualquer esqueleto humanoide (Mixamo, Biped do
+// Rocketbox, RPM): em vez de ângulos fixos, cada osso é "apontado" no mundo.
 // =============================================================================
 import * as THREE from 'three';
+import { ORIGIN } from './house.js';
+import { pushOut } from './blocking.js';
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -12,6 +15,7 @@ const _d = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _wq = new THREE.Quaternion();
 const _pq = new THREE.Quaternion();
+const _fwd = new THREE.Vector3();
 
 /** Gira `bone` para que o segmento bone→child aponte em `dir` (mundo). */
 export function aimBone(bone, child, dir) {
@@ -28,27 +32,34 @@ export function aimBone(bone, child, dir) {
   bone.updateWorldMatrix(false, true);
 }
 
+const forwardOf = (root) => _fwd.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(_wq));
+
+/** Altura do quadril acima da raiz do rig (pose atual). */
+function hipsAbove(rig) {
+  const hips = rig.bone('Hips');
+  if (!hips) return null;
+  rig.root.updateWorldMatrix(true, true);
+  return hips.getWorldPosition(_a).y - rig.root.getWorldPosition(_b).y;
+}
+
 /**
- * Sentado: coxas para a frente, canelas para baixo, quadril na altura do assento.
+ * Sentado (pose procedural, para quem não tem o clipe 'sit'): coxas para a
+ * frente, canelas para baixo, quadril na altura do assento.
  * Chamar DEPOIS de rig.update(dt) (sobrescreve o mixer).
  */
 export function sitPose(rig, seatY = 0.5) {
   const root = rig.root;
   root.position.y = 0;
   root.updateWorldMatrix(true, true);
-  const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
+  const fwd = forwardOf(root).clone();
   const thigh = fwd.clone().setY(-0.08);
   const shin = new THREE.Vector3(0, -1, 0).addScaledVector(fwd, 0.12);
   for (const s of ['Left', 'Right']) {
     aimBone(rig.bone(`${s}UpLeg`), rig.bone(`${s}Leg`), thigh);
     aimBone(rig.bone(`${s}Leg`), rig.bone(`${s}Foot`), shin);
   }
-  const hips = rig.bone('Hips');
-  if (hips) {
-    hips.getWorldPosition(_a);
-    root.position.y = seatY - (_a.y - root.getWorldPosition(_b).y);
-  }
-  // mãos repousando na mesa: antebraços para a frente
+  const h = hipsAbove(rig);
+  if (h !== null) root.position.y = seatY - h;
   const fore = fwd.clone().setY(-0.25);
   for (const s of ['Left', 'Right']) {
     aimBone(rig.bone(`${s}Arm`), rig.bone(`${s}ForeArm`), new THREE.Vector3(0, -1, 0).addScaledVector(fwd, 0.55));
@@ -56,49 +67,153 @@ export function sitPose(rig, seatY = 0.5) {
   }
 }
 
-/** Cabeça olhando para um ponto (mundo), limitada para não torcer o pescoço. */
-export function lookAt(rig, target, amount = 1) {
-  const head = rig.bone('Head');
-  if (!head) return;
-  head.updateWorldMatrix(true, false);
-  head.getWorldPosition(_a);
-  const root = rig.root;
-  const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
-  const want = _b.subVectors(target, _a).normalize();
-  if (want.dot(fwd) < -0.2) return;
-  const dir = fwd.clone().lerp(want, 0.75 * amount).normalize();
-  // gira a cabeça em yaw/pitch no espaço do mundo
-  const yaw = Math.atan2(dir.x, dir.z) - Math.atan2(fwd.x, fwd.z);
-  _q.setFromAxisAngle(_d.set(0, 1, 0), Math.atan2(Math.sin(yaw), Math.cos(yaw)));
-  head.getWorldQuaternion(_wq);
-  head.parent.getWorldQuaternion(_pq);
-  head.quaternion.copy(_pq.invert().multiply(_q.multiply(_wq)));
+/**
+ * Sentado à mesa com clipe de captura de movimento ('sit', 'sitTalk', 'sitLaugh'…):
+ * só acerta a altura para o quadril ficar no assento. `blend` 0 = em pé, 1 = sentado
+ * (para levantar/sentar sem salto). Chamar DEPOIS de rig.update(dt).
+ */
+export function seatActor(rig, seatY = 0.56, blend = 1) {
+  if (!rig.has('sit')) {
+    if (blend > 0.5) sitPose(rig, seatY - 0.06);
+    else rig.root.position.y = 0;
+    return;
+  }
+  rig.root.position.y = 0;
+  const h = hipsAbove(rig);
+  rig.root.position.y = h === null ? 0 : (seatY - h) * blend;
 }
 
-/** Anda por uma lista de pontos (mundo) a `speed` m/s. Retorna true se chegou. */
-export function walkPath(actor, dt, speed = 1.35) {
+/** Sentado no chão, pernas esticadas para a frente (NPCs cansados). */
+export function floorSitPose(rig) {
+  const root = rig.root;
+  root.position.y = 0;
+  root.updateWorldMatrix(true, true);
+  const fwd = forwardOf(root).clone();
+  const side = new THREE.Vector3(fwd.z, 0, -fwd.x);
+  // tronco um pouco para trás ANTES das pernas (no Biped as coxas são filhas da coluna)
+  aimBone(rig.bone('Spine'), rig.bone('Spine1') || rig.bone('Spine2'), new THREE.Vector3(0, 1, 0).addScaledVector(fwd, -0.18));
+  for (const [s, k] of [['Left', 1], ['Right', -1]]) {
+    aimBone(rig.bone(`${s}UpLeg`), rig.bone(`${s}Leg`), fwd.clone().addScaledVector(side, 0.12 * k).setY(-0.12));
+    aimBone(rig.bone(`${s}Leg`), rig.bone(`${s}Foot`), fwd.clone().addScaledVector(side, 0.08 * k).setY(-0.22));
+  }
+  // braços apoiados ao lado
+  for (const [s, k] of [['Left', 1], ['Right', -1]]) {
+    aimBone(rig.bone(`${s}Arm`), rig.bone(`${s}ForeArm`), new THREE.Vector3(0, -1, 0).addScaledVector(side, 0.35 * k).addScaledVector(fwd, -0.15));
+  }
+  const h = hipsAbove(rig);
+  if (h !== null) root.position.y = 0.13 - h;
+}
+
+/**
+ * Cabeça olhando para um ponto (mundo), suave e limitada (não torce o pescoço).
+ * `target` null = volta a olhar para a frente. Chamar depois de rig.update().
+ */
+export function lookAt(rig, target, amount = 1, dt = 1 / 60) {
+  const head = rig.bone('Head');
+  if (!head) return;
+  const st = (rig.root.userData.look ||= { yaw: 0, pitch: 0 });
+  let yaw = 0;
+  let pitch = 0;
+  if (target) {
+    head.updateWorldMatrix(true, false);
+    head.getWorldPosition(_a);
+    const fwd = forwardOf(rig.root);
+    const want = _b.subVectors(target, _a).normalize();
+    if (want.dot(fwd) > -0.3) {
+      yaw = Math.atan2(want.x, want.z) - Math.atan2(fwd.x, fwd.z);
+      yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      yaw = THREE.MathUtils.clamp(yaw, -1.2, 1.2) * amount;
+      pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(want.y, -1, 1)), -0.6, 0.5) * amount;
+    }
+  }
+  const k = Math.min(1, dt * 5);
+  st.yaw += (yaw - st.yaw) * k;
+  st.pitch += (pitch - st.pitch) * k;
+  // pescoço leva um pouco, a cabeça o resto
+  const neck = rig.bone('Neck');
+  for (const [bone, share] of [[neck, 0.35], [head, neck ? 0.65 : 1]]) {
+    if (!bone) continue;
+    const fwd = forwardOf(rig.root);
+    const right = _d.set(fwd.z, 0, -fwd.x).normalize();
+    _q.setFromAxisAngle(_b.set(0, 1, 0), st.yaw * share);
+    _q.multiply(new THREE.Quaternion().setFromAxisAngle(right, -st.pitch * share));
+    bone.getWorldQuaternion(_wq);
+    bone.parent.getWorldQuaternion(_pq);
+    bone.quaternion.copy(_pq.invert().multiply(_q.multiply(_wq)));
+    bone.updateWorldMatrix(false, true);
+  }
+}
+
+/**
+ * Anda por `actor.path` (pontos no mundo) a `actor.speed` m/s, sem atravessar:
+ *   - paredes, mesa, aparadores e cadeiras (blocking.js, coordenadas da casa);
+ *   - outras pessoas: quem tem prioridade menor (order maior) espera/diminui o passo
+ *     atrás de quem vai na frente, e ninguém fica a menos de 0,5 m de ninguém.
+ * `world` = { actors, blockers, chairs }. Retorna true quando chegou ao fim.
+ */
+export function walkPath(actor, dt, world) {
   const r = actor.rig;
+  const p = r.root.position;
   const pts = actor.path;
-  if (!pts?.length) {
-    r.play('idle', { fade: 0.3 });
+  actor.cur ??= 0;
+  let want = 0;
+  let dirX = 0;
+  let dirZ = 0;
+  if (pts?.length) {
+    const t = pts[0];
+    const dx = t.x - p.x;
+    const dz = t.z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d < (pts.length > 1 ? 0.22 : 0.06)) pts.shift();
+    if (d > 1e-4) {
+      dirX = dx / d;
+      dirZ = dz / d;
+      want = actor.speed || 1.2;
+      if (pts.length <= 1) want = Math.min(want, 0.35 + d * 1.6); // desacelera ao chegar
+    }
+  }
+  // fila: diminui atrás de quem está na frente (e tem prioridade)
+  for (const o of world.actors) {
+    if (o === actor || !o.rig.root.visible || o.mode === 'sit' || o.mode === 'hidden') continue;
+    const ox = o.rig.root.position.x - p.x;
+    const oz = o.rig.root.position.z - p.z;
+    const od = Math.hypot(ox, oz);
+    if (od > 1.25 || od < 1e-4) continue;
+    const ahead = (ox * dirX + oz * dirZ) / od;
+    if (ahead > 0.3 && (o.order ?? 0) < (actor.order ?? 9)) want *= THREE.MathUtils.clamp((od - 0.62) / 0.6, 0, 1);
+  }
+  // aceleração suave (sem trancos ao parar/andar)
+  actor.cur += (want - actor.cur) * Math.min(1, dt * (want > actor.cur ? 3.5 : 6));
+  if (actor.cur > 0.01 && (dirX || dirZ)) {
+    p.x += dirX * actor.cur * dt;
+    p.z += dirZ * actor.cur * dt;
+    const yaw = Math.atan2(dirX, dirZ);
+    r.root.rotation.y += Math.atan2(Math.sin(yaw - r.root.rotation.y), Math.cos(yaw - r.root.rotation.y)) * Math.min(1, dt * 5);
+  }
+  // ninguém dentro de ninguém
+  for (const o of world.actors) {
+    if (o === actor || !o.rig.root.visible || o.mode === 'hidden') continue;
+    const ox = p.x - o.rig.root.position.x;
+    const oz = p.z - o.rig.root.position.z;
+    const od = Math.hypot(ox, oz);
+    const min = o.mode === 'sit' ? 0.42 : 0.52;
+    if (od < min && od > 1e-4) {
+      p.x += (ox / od) * (min - od);
+      p.z += (oz / od) * (min - od);
+    }
+  }
+  // nem dentro de móveis/paredes
+  const loc = { x: p.x - ORIGIN.x, z: p.z - ORIGIN.z };
+  pushOut(loc, 0.22, world.blockers, world.chairs, actor.ignoreChair);
+  p.x = loc.x + ORIGIN.x;
+  p.z = loc.z + ORIGIN.z;
+  // animação com o passo casado com o deslocamento
+  if (actor.cur > 0.12) r.play('walk', { timeScale: THREE.MathUtils.clamp(actor.cur / r.gait('walk'), 0.5, 1.5), fade: 0.35 });
+  else r.play(actor.idleClip || 'idle', { fade: 0.45 });
+  if (!pts?.length && actor.cur < 0.05) {
+    if (actor.face !== undefined) r.root.rotation.y += Math.atan2(Math.sin(actor.face - r.root.rotation.y), Math.cos(actor.face - r.root.rotation.y)) * Math.min(1, dt * 4);
     return true;
   }
-  const p = r.root.position;
-  const t = pts[0];
-  const dx = t.x - p.x;
-  const dz = t.z - p.z;
-  const d = Math.hypot(dx, dz);
-  if (d < 0.06) {
-    pts.shift();
-    return !pts.length;
-  }
-  const step = Math.min(d, speed * dt);
-  p.x += (dx / d) * step;
-  p.z += (dz / d) * step;
-  p.y = 0;
-  const yaw = Math.atan2(dx, dz);
-  r.root.rotation.y += Math.atan2(Math.sin(yaw - r.root.rotation.y), Math.cos(yaw - r.root.rotation.y)) * Math.min(1, dt * 8);
-  r.play('walk', { timeScale: speed / 1.35, fade: 0.25 });
   return false;
 }
 

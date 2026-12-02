@@ -16,6 +16,7 @@ const _q = new THREE.Quaternion();
 const _t = new THREE.Vector3();
 
 export function startDeath(cause, entity) {
+  game.jerry.control.stop();
   if (rt.state !== 'playing') return;
   if (game.creative.god) return;
   setState('dying');
@@ -28,7 +29,12 @@ export function startDeath(cause, entity) {
   game.ui.prompt('');
   if (entity) {
     entity.pounce(camera);
-    game.audio.jumpscare();
+    if (!game.audio.deathScare?.()) game.audio.jumpscare();
+  } else if (cause === 'fall') {
+    game.audio.fallImpact?.(1);
+  } else if (cause === 'jerry') {
+    game.audio.jerrySquawk?.();
+    game.audio.glitchHit();
   } else {
     game.audio.whisper(1.5);
     game.audio.glitchHit();
@@ -145,8 +151,15 @@ export function updateDying(dt, level, u) {
     game.audio.setHum(0);
     u.uGlitch.value = 0;
     u.uSanity.value = 0;
-    $('over-title').textContent = dc.cause === 'entity' ? 'SINAL PERDIDO' : 'MENTE DISSOLVIDA';
-    $('over-text').textContent = dc.cause === 'entity' ? `${dc.entity?.o.name === 'Entidade' ? 'Ele' : dc.entity?.o.name || 'Ele'} te encontrou.` : 'O zumbido entrou na sua cabeça e não saiu mais.';
+    $('over-title').textContent = dc.cause === 'entity' ? 'SINAL PERDIDO' : dc.cause === 'fall' ? 'QUEDA SEM FIM' : dc.cause === 'jerry' ? 'TODOS SAÚDAM JERRY' : 'MENTE DISSOLVIDA';
+    $('over-text').textContent =
+      dc.cause === 'jerry'
+        ? `${game.jerry.deathWhy || 'Uma pena azul roçou na sua mão.'} Tudo ficou claro. Você não procura mais a saída: procura gente para apresentar a Jerry.`
+        : dc.cause === 'entity'
+        ? `${dc.entity?.o.name === 'Entidade' ? 'Ele' : dc.entity?.o.name || 'Ele'} te encontrou.`
+        : dc.cause === 'fall'
+          ? 'Você caiu por tanto tempo que esqueceu de onde tinha vindo. Aí o chão chegou.'
+          : 'O zumbido entrou na sua cabeça e não saiu mais.';
     $('over-quote').textContent = `"${QUOTE}"`;
     const tgt = game.remembrance.target();
     $('retry-btn').innerHTML = `Ser lembrado ${tgt.kind === 'anchor' ? 'no Marco da base' : tgt.kind === 'checkpoint' ? 'no último checkpoint' : 'no Nível 0'} <kbd>R</kbd>`;

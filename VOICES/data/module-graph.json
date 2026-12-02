@@ -181,7 +181,7 @@
     },
     {
       "id": "ancestral-world",
-      "src": "js/ancestral-world.js?v=20261113-fachadas1",
+      "src": "js/ancestral-world.js?v=asset-recuts1",
       "requires": [
         "achievement-progress",
         "ancestral-content"
@@ -673,7 +673,7 @@
     },
     {
       "id": "cooking-art",
-      "src": "js/cooking-art.js?v=20261103-loading1",
+      "src": "js/cooking-art.js?v=asset-recuts1",
       "requires": [
         "cooking-data",
         "duo-panels"
@@ -1978,7 +1978,7 @@
     },
     {
       "id": "residential-interiors",
-      "src": "js/residential-interiors.js?v=20261111-atlas-homes2",
+      "src": "js/residential-interiors.js?v=asset-recuts1",
       "requires": [
         "daily-world",
         "residential-art"

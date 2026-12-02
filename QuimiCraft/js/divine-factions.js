@@ -77,16 +77,16 @@ globalThis.QuimiCraftDivineFactions=(()=>{
     orun:{name:"Orun",origin:"Encostas de Oruna",body:"ombros rochosos e grandes membros",colors:[0x6c6658,0xe7a473],size:1.26,height:2.16,radius:.56}
   };
   const pantheon={
-    brasa:{height:12.5,radius:3.25,hp:1450,range:23,phases:[
-      ["Rasgo da Fornalha","line",36,"fire"],["Círculo de Cinzas","ring",43,"fire"],["Coroa em Erupção","spores",53,"fire"]]},
-    farol:{height:13.5,radius:2.9,hp:1380,range:24,phases:[
-      ["Feixe da Vigília","line",32,"light"],["Selo do Juramento","disk",40,"light"],["Sentença dos Seis Faróis","ring",49,"light"]]},
-    tambor:{height:11,radius:3.65,hp:1670,range:20,phases:[
-      ["Primeiro Toque","pulse",37,"physical"],["Marcha de Pedra","line",46,"physical"],["Ruptura da Arena","ring",57,"physical"]]},
-    marco:{height:14.1,radius:3.05,hp:1490,range:23,phases:[
-      ["Círculo dos Marcos","ring",32,"earth",1.5],["Raízes Errantes","line",40,"earth",2.5],["Retomada da Clareira","spores",48,"earth",3.0]]},
-    vento:{height:13.2,radius:2.8,hp:1400,range:25,phases:[
-      ["Corredor de Rajadas","line",33,"wind",1.2],["Espiral dos Terraços","ring",42,"wind",1.8],["Queda dos Céus","spores",51,"wind",2.3]]}
+    brasa:{height:12.5,radius:3.25,hp:1750,range:24,phases:[
+      ["Rasgo da Fornalha","line",44,"fire"],["Círculo de Cinzas","ring",54,"fire"],["Coroa em Erupção","spores",66,"fire"]]},
+    farol:{height:13.5,radius:2.9,hp:1680,range:25,phases:[
+      ["Feixe da Vigília","line",42,"light"],["Selo do Juramento","disk",52,"light"],["Sentença dos Seis Faróis","ring",62,"light"]]},
+    tambor:{height:11,radius:3.65,hp:1920,range:22,phases:[
+      ["Primeiro Toque","pulse",48,"physical"],["Marcha de Pedra","line",58,"physical"],["Ruptura da Arena","ring",72,"physical"]]},
+    marco:{height:14.1,radius:3.05,hp:1720,range:24,phases:[
+      ["Círculo dos Marcos","ring",42,"earth",1.8],["Raízes Errantes","line",52,"earth",2.6],["Retomada da Clareira","spores",64,"earth",3.2]]},
+    vento:{height:13.2,radius:2.8,hp:1680,range:26,phases:[
+      ["Corredor de Rajadas","line",44,"wind",1.4],["Espiral dos Terraços","ring",54,"wind",2.0],["Queda dos Céus","spores",66,"wind",2.6]]}
   };
 
   // The seven ranks of each temple are permanent residents, not random patrol troops.
@@ -134,7 +134,7 @@ globalThis.QuimiCraftDivineFactions=(()=>{
       ["fiel_viajantes","Fiel dos Viajantes","serev","blade","faithful","Mantém as escadas e os mirantes abertos aos peregrinos, mesmo durante as tempestades.","Defesa do Mirante"]]
   };
   const ranks={
-    general:{name:"General",hp:340,damage:38,scale:1.25,walk:1.65,run:4.4,sense:21,roam:4,reach:3.3,shot:17,windup:.78,cooldown:2.65,loot:[3,5]},
+    general:{name:"General",hp:760,damage:52,scale:1.28,walk:1.72,run:4.5,sense:23,roam:4,reach:3.5,shot:19,windup:.72,cooldown:2.15,loot:[4,7]},
     acolyte:{name:"Acólito",hp:100,damage:15,scale:1.02,walk:1.37,run:3.7,sense:15,roam:4,reach:2.35,shot:11,windup:.70,cooldown:2.55,loot:[1,2]},
     preacher:{name:"Pregador",hp:145,damage:23,scale:1.07,walk:1.25,run:3.6,sense:18,roam:3,reach:2.5,shot:14,windup:.90,cooldown:2.9,loot:[1,3]},
     faithful:{name:"Fiel",hp:78,damage:10,scale:.97,walk:1.45,run:3.9,sense:12,roam:4,reach:2.15,shot:9,windup:.60,cooldown:2.45,loot:[1,1]}
@@ -171,6 +171,22 @@ globalThis.QuimiCraftDivineFactions=(()=>{
     rosters[order]=t.followers.map(([suffix,name,duty,race,role],i)=>{
       const id=order+"_"+suffix;createFollower(id,name,race,role,duty,i);return id;
     });
+    // Dedicated Military Soldier & Peaceful Citizen for every Divine Faction (humanoid lineages for full armor/gear)
+    const unitRaces={brasa:["kharu","mireli"],farol:["solvani","ulmar"],tambor:["orun","serev"],marco:["orun","ulmar"],vento:["sylfari","noktil"]};
+    const [soldierRace,citizenRace]=unitRaces[order];
+    const soldierId=order+"_soldado",citizenId=order+"_cidadao";
+    const sLin=species[soldierRace],cLin=species[citizenRace];
+    creatures[soldierId]={order,name:`Soldado · ${t.short}`,form:"divine",aspect:t.form,race:soldierRace,lineage:sLin,
+      role:"soldier",soldier:true,lore:`Soldado juramentado da guarnição militar de ${t.temple}. Marcha em formação com lança e escudo marcados pelo selo de ${t.god.split(",")[0]}.`,
+      size:sLin.size*1.04,height:sLin.height*sLin.size*1.04,radius:sLin.radius*sLin.size*1.04,
+      profile:{hp:128,temperament:t.peaceful?"neutral":"hostile",walk:1.62,run:4.15,sense:18,roam:6,
+        strike:{kind:order==="tambor"?"slam":"melee",name:`Investida · ${t.short}`,effect,color,range:2.85,windup:.54,cooldown:1.85,damage:21},
+        loot:[[t.loot,1,2]]}};
+    creatures[citizenId]={order,name:`Cidadão · ${t.short}`,form:"divine",aspect:t.form,race:citizenRace,lineage:cLin,
+      role:"citizen",citizen:true,peaceful:true,lore:`Cidadão pacífico abrigado sob os domínios de ${t.temple}, responsável por suprimentos, lanternas e hospitalidade aos viajantes.`,
+      size:cLin.size*.94,height:cLin.height*cLin.size*.94,radius:cLin.radius*cLin.size*.94,
+      profile:{hp:62,temperament:"calm",walk:1.42,run:3.55,sense:12,roam:6,strike:null,loot:[[t.loot,1,1,.45]]}};
+    rosters[order].push(soldierId);
     const [a,b,c,d,e,f]=rosters[order];
     const clergyActors=[];
     const clergyExtra=[];
@@ -184,7 +200,7 @@ globalThis.QuimiCraftDivineFactions=(()=>{
         ...(ranged?{elemental:effect,slow:order==="marco"?(general?2.8:1.7):order==="vento"?1.25:0}:{})};
       const modelHeight=race==="dravik"?1.57:race==="velari"?lineage.height:race==="ulmar"&&rank==="acolyte"?2.30:
         rank==="general"?2.75:rank==="preacher"?2.50:race==="kharu"?2.44:lineage.height;
-      creatures[id]={order,name,form:"divine",aspect:t.form,race,lineage,role,rank,rankName:grade.name,
+      creatures[id]={order,name,form:"divine",aspect:t.form,race,lineage,role,rank,rankName:grade.name,leader:general,
         rankVariant:variant,clergyDesign:order+":"+i,lore,size,height:Math.max(lineage.height,modelHeight)*size,
         radius:lineage.radius*size,profile:{hp:grade.hp+(general&&order==="tambor"?45:variant*8),
           temperament:t.peaceful?"neutral":"hostile",walk:grade.walk,run:grade.run,sense:grade.sense,
@@ -196,11 +212,12 @@ globalThis.QuimiCraftDivineFactions=(()=>{
     places.push({id:t.place,name:t.temple,order,divine:true,width:12,depth:13,height:19,
       aliases:[order,"templo_"+order,t.god.split(",")[0]],biomes:t.biomes,
       actors:[[leader,0,-6,1],[a,-6,3],[b,6,-1],[c,0,10],[a,5,8],[b,-6,-1],[c,-6,8],
-        [d,6,3],[e,6,12],[f,-6,12],[d,-3,12],[e,3,12],[f,2,5],...clergyActors,...clergyExtra]});
+        [d,6,3],[e,6,12],[f,-6,12],[d,-3,12],[e,3,12],[f,2,5],...clergyActors,...clergyExtra,
+        [soldierId,-5,10],[soldierId,5,10],[citizenId,-2,7],[citizenId,2,7]]});
   }
 
   function actorsForSite(layout,pick){
-    const roster=rosters[layout.order].filter(type=>!creatures[type].rank),rotated=Math.floor(pick*roster.length);
+    const roster=rosters[layout.order].filter(type=>!creatures[type].rank&&!creatures[type].citizen),rotated=Math.floor(pick*roster.length);
     return layout.actors.map(([type,u,v,rise],i)=>{
       // Only the original three visitor slots rotate. All seven clerical ranks are unique.
       if(i<10||i>=13)return [type,u,v,rise];

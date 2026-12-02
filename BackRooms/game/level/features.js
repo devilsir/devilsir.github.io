@@ -221,7 +221,8 @@ export function buildPits(batch, collision, maze, cells, floorMat, disposables) 
         const pz = z0 + cell / 2 + sz * off;
         batch.add(openTopBox(P, depth, P), pitMat, new THREE.Matrix4().makeTranslation(px, -depth / 2, pz));
         batch.add(new THREE.PlaneGeometry(P, P).rotateX(-Math.PI / 2), bottom, new THREE.Matrix4().makeTranslation(px, -depth + 0.01, pz));
-        collision.addBox({ minX: px - P / 2 + 0.05, maxX: px + P / 2 - 0.05, minZ: pz - P / 2 + 0.05, maxZ: pz + P / 2 - 0.05, blocksSight: false });
+        // pulando dá para atravessar (top baixo), mas não para ficar em pé em cima
+        collision.addBox({ minX: px - P / 2 + 0.05, maxX: px + P / 2 - 0.05, minZ: pz - P / 2 + 0.05, maxZ: pz + P / 2 - 0.05, blocksSight: false, top: 0.3, noStand: true });
       }
     }
   }

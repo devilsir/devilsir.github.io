@@ -25,39 +25,62 @@ globalThis.QuimiCraftBiomeFauna=(()=>{
   }
   const elementalKinds={
     fire:{name:"Fogo",tint:0x97443a,trim:0x471e2c,glow:0xffa343,loot:"SULFUR",walk:1.18,run:3.68,
-      attack:{name:"Descarga de fogo",kind:"shot",damage:14,range:8.4,effect:"fire",speed:13}},
+      attack:{name:"Descarga de fogo",kind:"shot",damage:14,range:8.4,effect:"fire",speed:13},
+      lordPower:{name:"Chuva de Meteoros Ígneos",pattern:"spores",range:15,damage:28,cooldown:8.2,effect:"fire",burst:"meteor",color:0xff7b28}},
     wind:{name:"Vento",tint:0x76a6ae,trim:0x324d66,glow:0xb5fff1,loot:"wind_essence",walk:1.54,run:4.62,
-      attack:{name:"Rajada que empurra",kind:"shot",damage:12,range:9.6,effect:"sonic",speed:16,push:1.8}},
+      attack:{name:"Rajada que empurra",kind:"shot",damage:12,range:9.6,effect:"sonic",speed:16,push:1.8},
+      lordPower:{name:"Ciclone Cortante",pattern:"ring",range:14,damage:24,cooldown:7.6,effect:"sonic",push:5.6,fan:3,burst:"cyclone",color:0x9cfef0}},
     water:{name:"Água",tint:0x237fb1,trim:0x1c3a72,glow:0x81ecff,loot:"SALT",walk:1.28,run:3.94,
-      attack:{name:"Projétil frio que desacelera",kind:"shot",damage:13,range:8.8,effect:"thermal",speed:12,slow:1.35}},
+      attack:{name:"Projétil frio que desacelera",kind:"shot",damage:13,range:8.8,effect:"thermal",speed:12,slow:1.35},
+      lordPower:{name:"Maremoto Abissal",pattern:"spores",range:14.5,damage:26,cooldown:7.8,effect:"thermal",slow:2.6,push:3.4,burst:"geyser",color:0x5cecff}},
     earth:{name:"Terra",tint:0x9d7550,trim:0x483933,glow:0xe4bd79,loot:"IRON",walk:.97,run:2.96,
-      attack:{name:"Impacto sísmico",kind:"slam",damage:20,range:2.7,effect:"physical"}},
+      attack:{name:"Impacto sísmico",kind:"slam",damage:20,range:2.7,effect:"physical"},
+      lordPower:{name:"Fissura Sísmica de Geodos",pattern:"line",range:15,damage:34,cooldown:8.4,effect:"physical",lift:5.2,burst:"quake",color:0xd89eff}},
     arcane:{name:"Arcano",tint:0x7946ab,trim:0x302043,glow:0xe2aaff,loot:"crystal_shard",walk:1.22,run:3.72,
-      attack:{name:"Descarga prismática",kind:"shot",damage:17,range:10.2,effect:"electric",speed:15}},
+      attack:{name:"Descarga prismática",kind:"shot",damage:17,range:10.2,effect:"electric",speed:15},
+      lordPower:{name:"Singularidade Prismática",pattern:"disk",range:16,damage:32,cooldown:7.5,effect:"electric",nova:6,burst:"arcane",color:0xe58eff}},
     ice:{name:"Gelo",tint:0x5eaed8,trim:0x224a6e,glow:0xb8f6ff,loot:"ICE",walk:1.15,run:3.48,
-      attack:{name:"Estilhaço glacial",kind:"shot",damage:14,range:9.0,effect:"thermal",speed:13,slow:1.8}},
+      attack:{name:"Estilhaço glacial",kind:"shot",damage:14,range:9.0,effect:"thermal",speed:13,slow:1.8},
+      lordPower:{name:"Nova da Catedral Glacial",pattern:"ring",range:14.5,damage:29,cooldown:8.0,effect:"thermal",slow:3.4,burst:"frost",color:0x96f0ff}},
     lightning:{name:"Raio",tint:0x4b5ca8,trim:0x212952,glow:0xfff078,loot:"voltaic_cell",walk:1.58,run:4.82,
-      attack:{name:"Relâmpago arqueado",kind:"shot",damage:16,range:10.4,effect:"electric",speed:18}},
+      attack:{name:"Relâmpago arqueado",kind:"shot",damage:16,range:10.4,effect:"electric",speed:18},
+      lordPower:{name:"Tempestade Voltaica",pattern:"spores",range:16.5,damage:31,cooldown:7.2,effect:"electric",burst:"lightning",color:0xfff06a}},
     nature:{name:"Natureza",tint:0x3f8c54,trim:0x264830,glow:0x8eff82,loot:"MOSS",walk:1.18,run:3.52,
-      attack:{name:"Rajada de esporos vivos",kind:"shot",damage:13,range:8.8,effect:"biological",speed:13,slow:1.2}}
+      attack:{name:"Rajada de esporos vivos",kind:"shot",damage:13,range:8.8,effect:"biological",speed:13,slow:1.2},
+      lordPower:{name:"Fúria das Raízes Vivas",pattern:"pulse",range:12.5,damage:25,cooldown:8.6,effect:"biological",slow:2.8,heal:28,burst:"nature",color:0x7eff8c}},
+    convergence:{name:"Convergência",tint:0x424a78,trim:0x211e38,glow:0xa8f4ff,loot:"elemental_core",walk:1.15,run:3.45,
+      attack:{name:"Descarga da Convergência",kind:"shot",damage:21,range:13.5,effect:"electric",speed:17},
+      lordPower:{name:"Cataclismo dos Oito Planos",pattern:"ring",range:17.5,damage:38,cooldown:6.8,effect:"electric",nova:8,slow:2.2,push:4.4,burst:"convergence",color:0x9ef6ff}}
   };
   function elemental(name,element,regions,hp,variant="",ancestral=null){
     const base=elementalKinds[element];
     const {name:elementName,loot,walk,run,attack}=base;
     const {tint,trim,glow}={...base,...ancestral};
-    const lord=variant==="lord",orb=variant==="orb",scale=lord?1.57:orb?.66:1;
-    const combat={...attack,elemental:element,color:glow,windup:lord?.92:.60,cooldown:lord?3.3:2.25};
-    if(lord){
-      combat.damage=Math.round(combat.damage*2.15);
-      combat.range+=combat.kind==="slam"?1.5:3.4;
-      if(combat.kind==="slam")combat.vertical=2.9;
-    }else if(orb)combat.damage=10;
-    if(ancestral)Object.assign(combat,ancestral.attack);
-    const drops=lord?[[loot,4,7],["crystal_shard",2,4],["gold_nugget",1,2],["elemental_core",1,2]]:
-      loot==="crystal_shard"?[[loot,1,2]]:[[loot,1,3],["crystal_shard",1,1,.28]];
+    const lord=variant==="lord",orb=variant==="orb",customForm=typeof variant==="string"&&variant&&!lord&&!orb?variant:ancestral?.variantForm||null;
+    const scale=ancestral?.scale??(lord?(element==="convergence"?1.82:1.62):orb?.66:1);
+    const combat=ancestral?.peaceful?null:{...attack,elemental:element,color:glow,windup:lord?.88:.60,cooldown:lord?3.1:2.25};
+    if(combat&&lord){
+      combat.damage=Math.round(combat.damage*2.2);
+      combat.range+=combat.kind==="slam"?1.7:3.6;
+      if(combat.kind==="slam")combat.vertical=3.1;
+    }else if(combat&&orb)combat.damage=10;
+    if(combat&&ancestral?.attack)Object.assign(combat,ancestral.attack);
+    const lordPower=lord?{...base.lordPower,...(ancestral?.lordPower||{})}:null;
+    const drops=ancestral?.loot??(lord?[[loot,4,7],["crystal_shard",2,4],["gold_nugget",1,2],["elemental_core",element==="convergence"?4:2,element==="convergence"?6:3]]:
+      loot==="crystal_shard"?[[loot,1,2]]:[[loot,1,3],["crystal_shard",1,1,.28]]);
     const lordTitle=lord?(ancestral?.title??(ancestral?"Senhor elemental ancestral":"Senhor elemental")):null;
-    return monster(name,"elemental",tint,regions,hp,walk,run,(orb?.51:ancestral&&element==="earth"?.93:.76)*scale,(orb?1.91:2.64)*scale,
-      combat,{element,elementName,trim,glow,lord,lordTitle,orb,scale,ancestral:!!ancestral,flying:true,hover:element==="earth"?.26:orb?.73:.48,loot:drops});
+    const flying=ancestral?.flying??true;
+    const hover=ancestral?.hover??(!flying?0:element==="earth"?.26:orb?.73:.48);
+    const width=(ancestral?.width??(orb?.51:ancestral&&element==="earth"?.93:.76))*scale;
+    const height=(ancestral?.height??(orb?1.91:2.64))*scale;
+    const m=monster(name,"elemental",tint,regions,hp,ancestral?.walk??walk,ancestral?.run??run,width,height,
+      combat,{element,elementName,trim,glow,accent:ancestral?.accent,lord,lordTitle,lordPower,orb,scale,variantForm:customForm,
+        ancestral:!!(lord&&ancestral?.ancestral!==false&&ancestral&&element!=="convergence"&&!ancestral.standardLord),
+        leader:!!ancestral?.leader,citizen:!!ancestral?.citizen,soldier:!!ancestral?.soldier,
+        flying,hover,loot:drops});
+    if(ancestral?.temperament)m.profile.temperament=ancestral.temperament;
+    else if(ancestral?.peaceful)m.profile.temperament="calm";
+    return m;
   }
   const exterminationTools={
     fracture_hammer:{name:"Martelo de Fratura",color:"#8295a1",detail:"Rompe a placa carbonática da Sentinela de Travertino Fendido. O martelo é reutilizável."},
@@ -180,26 +203,110 @@ globalThis.QuimiCraftBiomeFauna=(()=>{
     wind_elemental:elemental("Elemental do Vento","wind",["prado alpino","montanha","deserto","chapadas ocres"],62),
     water_elemental:elemental("Elemental da Água","water",["delta salobro","manguezal","fiordes glaciais","termas minerais"],70),
     earth_elemental:elemental("Elemental da Terra","earth",["cânion calcário","badlands","montanha","chapadas ocres"],104),
-    fire_lord:elemental("Auvrasa, Senhor das Brasas","fire",["vulcânico","caldeira vítrea"],318,"lord"),
-    wind_lord:elemental("Cisalva, Senhor dos Vendavais","wind",["prado alpino","montanha"],268,"lord"),
-    water_lord:elemental("Refluor, Senhor das Marés","water",["delta salobro","fiordes glaciais"],294,"lord"),
-    earth_lord:elemental("Estratão, Senhor dos Estratos","earth",["cânion calcário","chapadas ocres"],365,"lord"),
-    forge_lord:elemental("Vulcrisol, Regente da Fornalha","fire",["vulcânico","caldeira vítrea"],390,"lord",
-      {tint:0x823321,trim:0x2d232b,glow:0xffbe51,attack:{name:"Martelada de escória",kind:"slam",damage:36,range:4.0,vertical:3.2,windup:1.16}}),
-    current_lord:elemental("Talassar, Regente das Correntes","water",["delta salobro","termas minerais","fiordes glaciais"],350,"lord",
-      {tint:0x266b88,trim:0x163c53,glow:0x68f3dd,attack:{name:"Corrente glacial que desacelera",damage:30,slow:2.1}}),
-    geode_matriarch:elemental("Basalta, Matriarca das Geodas","earth",["cânion calcário","bosque de cristais"],430,"lord",
-      {title:"Senhora elemental ancestral",tint:0x665268,trim:0x35323b,glow:0xe6acfc,attack:{name:"Abalo de geodas",damage:38,range:4.65,vertical:3.1,windup:1.12}}),
-    storm_lord:elemental("Siroco, Regente da Tormenta","wind",["prado alpino","montanha","campina de aurora"],326,"lord",
-      {tint:0x53659a,trim:0x263550,glow:0xf8df9e,attack:{name:"Rajada de tormenta que empurra",damage:27,push:3.7,speed:18}}),
+    fire_lord:elemental("Auvrasa, Senhor das Brasas","fire",["vulcânico","caldeira vítrea"],580,"lord"),
+    wind_lord:elemental("Cisalva, Senhor dos Vendavais","wind",["prado alpino","montanha"],520,"lord"),
+    water_lord:elemental("Refluor, Senhor das Marés","water",["delta salobro","fiordes glaciais"],560,"lord"),
+    earth_lord:elemental("Estratão, Senhor dos Estratos","earth",["cânion calcário","chapadas ocres"],640,"lord"),
+    forge_lord:elemental("Vulcrisol, Regente da Fornalha","fire",["vulcânico","caldeira vítrea"],720,"lord",
+      {tint:0x823321,trim:0x2d232b,glow:0xffbe51,attack:{name:"Martelada de escória",kind:"slam",damage:48,range:4.4,vertical:3.4,windup:1.02},
+        lordPower:{name:"Erupção da Fornalha",pattern:"pulse",range:12.5,damage:46,cooldown:7.0,effect:"fire",burst:"meteor",color:0xffa832}}),
+    current_lord:elemental("Talassar, Regente das Correntes","water",["delta salobro","termas minerais","fiordes glaciais"],660,"lord",
+      {tint:0x266b88,trim:0x163c53,glow:0x68f3dd,attack:{name:"Corrente glacial que desacelera",damage:42,slow:2.4},
+        lordPower:{name:"Vórtice das Marés Profundas",pattern:"ring",range:15,damage:42,cooldown:6.8,effect:"thermal",slow:3.2,push:4.4,burst:"geyser",color:0x68f3dd}}),
+    geode_matriarch:elemental("Basalta, Matriarca das Geodas","earth",["cânion calcário","bosque de cristais"],760,"lord",
+      {title:"Senhora elemental ancestral",tint:0x665268,trim:0x35323b,glow:0xe6acfc,attack:{name:"Abalo de geodas",damage:52,range:4.8,vertical:3.2,windup:1.00},
+        lordPower:{name:"Ruptura Cristalina das Geodas",pattern:"ring",range:14.5,damage:48,cooldown:7.2,effect:"physical",lift:6.4,burst:"quake",color:0xe6acfc}}),
+    storm_lord:elemental("Siroco, Regente da Tormenta","wind",["prado alpino","montanha","campina de aurora"],620,"lord",
+      {tint:0x53659a,trim:0x263550,glow:0xf8df9e,attack:{name:"Rajada de tormenta que empurra",damage:40,push:4.4,speed:19.5},
+        lordPower:{name:"Olho da Tormenta Elétrica",pattern:"spores",range:17,damage:42,cooldown:6.6,effect:"electric",push:5.2,burst:"lightning",color:0xf8df9e}}),
     arcane_wisp:elemental("Centelha Arcana","arcane",["bosque de cristais","campina de aurora","bosque lilás"],43,"orb"),
     arcane_sentinel:elemental("Sentinela Arcana do Prisma","arcane",["bosque de cristais","campina de aurora"],131),
+    arcane_lord:elemental("Arcanor, Senhor do Prisma Arcano","arcane",["bosque de cristais","campina de aurora"],620,"lord",
+      {standardLord:true,tint:0x7e42c4,trim:0x2b174a,glow:0xf09cff,title:"Senhor elemental"}),
+    convergence_lord:elemental("Prismarion, Soberano da Convergência","convergence",["campina de aurora","bosque de cristais"],1250,"lord",
+      {leader:true,title:"Soberano da Convergência Elemental",tint:0x3a4876,trim:0x1b1a33,glow:0x9ef6ff,width:.96,height:2.95,
+        attack:{name:"Feixe dos Oito Elementos",kind:"shot",damage:52,range:18,effect:"electric",speed:19.5}}),
+    elemental_vanguard:elemental("Guardião Primordial da Fissura","arcane",["bosque de cristais","campina de aurora","montanha"],148,"vanguard",
+      {soldier:true,tint:0x3e6288,trim:0x202d45,glow:0x86f2ff,accent:0xffb85c,width:.68,height:2.45,flying:false,hover:0,
+        attack:{name:"Lança da Convergência",kind:"slam",damage:22,range:3.1,effect:"electric"}}),
+    elemental_tender:elemental("Zelador das Correntes","wind",["campina de aurora","bosque de cristais","planície florida"],78,"tender",
+      {citizen:true,peaceful:true,tint:0x62a8b8,trim:0x2c4e66,glow:0xb8fff0,accent:0xffe48c,width:.54,height:2.05,hover:.36}),
     ice_elemental:elemental("Elemental do Gelo","ice",["fiordes glaciais","tundra","taiga"],74),
-    ice_lord:elemental("Glacírius, Senhor do Gelo","ice",["fiordes glaciais","tundra"],310,"lord"),
+    ice_lord:elemental("Glacírius, Senhor do Gelo","ice",["fiordes glaciais","tundra"],600,"lord"),
     lightning_elemental:elemental("Elemental do Raio","lightning",["montanha","prado alpino","campina de aurora"],72),
-    lightning_lord:elemental("Voltaris, Senhor dos Raios","lightning",["montanha","prado alpino"],322,"lord"),
+    lightning_lord:elemental("Voltaris, Senhor dos Raios","lightning",["montanha","prado alpino"],610,"lord"),
     nature_elemental:elemental("Elemental da Natureza","nature",["floresta","planície florida","bosque de cerejeiras"],82),
-    nature_lord:elemental("Sylvaron, Senhor da Natureza","nature",["floresta","planície florida"],335,"lord"),
+    nature_lord:elemental("Sylvaron, Senhor da Natureza","nature",["floresta","planície florida"],640,"lord"),
+    // === 23 NOVOS ELEMENTAIS (Fissuras Elementais & Biomas) ===
+    sand_revenant:elemental("Espectro de Areia","earth",["deserto","badlands","salinas","chapadas ocres"],88,"sandRevenant",
+      {tint:0xc8b89a,trim:0x4a4035,glow:0xffc458,accent:0xe5dcc8,width:.74,height:2.42,hover:.22,
+        attack:{name:"Garra de Poeira do Deserto",kind:"slam",damage:18,range:2.75,effect:"physical",slow:1.2},loot:[["SAND",2,4],["elemental_core",1,1,.35]]}),
+    jade_spirit:elemental("Espírito de Jade","nature",["floresta","bosque de cerejeiras","bosque lilás","planície florida"],76,"jadeSpirit",
+      {tint:0x7eb844,trim:0x4a6b28,glow:0xffe65c,accent:0xf4f0d8,width:.58,height:2.05,hover:.48,
+        attack:{name:"Selo Espiritual de Jade",kind:"shot",damage:14,range:9.8,effect:"biological",speed:14.5,slow:1.1},loot:[["MOSS",2,3],["crystal_shard",1,2,.45]]}),
+    rune_rock_elemental:elemental("Elemental de Rocha Rúnica","earth",["badlands","vulcânico","chapadas ocres","cânion calcário"],118,"runeRock",
+      {tint:0x4d3a32,trim:0x2b201d,glow:0xff6618,accent:0xffa630,width:.82,height:2.48,hover:.28,
+        attack:{name:"Punho de Rocha Rúnica",kind:"slam",damage:23,range:2.95,effect:"fire"},loot:[["BASALT",2,4],["SULFUR",1,2,.5]]}),
+    crystal_fury_amethyst:elemental("Fúria de Ametista","arcane",["bosque de cristais","cânion calcário","montanha"],126,"crystalFury",
+      {tint:0x6e6058,trim:0x3c3430,glow:0xb85cff,accent:0xe29cff,width:.84,height:2.62,hover:.25,
+        attack:{name:"Garra de Ametista",kind:"slam",damage:24,range:3.0,effect:"electric"},loot:[["AMETHYST",1,3],["crystal_shard",1,2]]}),
+    crystal_fury_azure:elemental("Fúria de Safira","ice",["fiordes glaciais","tundra","bosque de cristais"],122,"crystalFury",
+      {tint:0x7a6552,trim:0x3f3329,glow:0x3ce8ff,accent:0xa6f9ff,width:.84,height:2.62,hover:.25,
+        attack:{name:"Garra de Safira Glacial",kind:"slam",damage:23,range:3.0,effect:"thermal",slow:1.9},loot:[["ICE",2,4],["crystal_shard",1,2]]}),
+    crystal_fury_ruby:elemental("Fúria de Rubi","fire",["vulcânico","caldeira vítrea","badlands"],128,"crystalFury",
+      {tint:0x584c4a,trim:0x322828,glow:0xff4428,accent:0xff8258,width:.84,height:2.62,hover:.25,
+        attack:{name:"Garra de Rubi Incandescente",kind:"slam",damage:25,range:3.0,effect:"fire"},loot:[["SULFUR",2,3],["crystal_shard",1,2]]}),
+    crystal_fury_amber:elemental("Fúria de Âmbar","lightning",["chapadas ocres","montanha","badlands"],124,"crystalFury",
+      {tint:0x4a433d,trim:0x292522,glow:0xffb824,accent:0xffe46b,width:.84,height:2.62,hover:.25,
+        attack:{name:"Garra de Âmbar Solar",kind:"slam",damage:24,range:3.0,effect:"electric"},loot:[["gold_nugget",1,3],["crystal_shard",1,2]]}),
+    sand_golem_elemental:elemental("Elemental de Arenito","earth",["deserto","salinas","chapadas ocres","badlands"],112,"sandGolem",
+      {tint:0xb8ae82,trim:0x3b6360,glow:0xe2c472,accent:0x548b84,width:.80,height:2.28,hover:.14,
+        attack:{name:"Cascata de Arenito",kind:"slam",damage:21,range:2.85,effect:"physical",slow:1.3},loot:[["SAND",2,5],["BRONZE_BLOCK",1,1,.25]]}),
+    slate_crystal_elemental:elemental("Elemental de Ardósia Cristalina","earth",["montanha","cânion calcário","bosque de cristais"],116,"slateCrystal",
+      {tint:0x353c42,trim:0x22262b,glow:0x9ec8ff,accent:0xe6b84c,width:.78,height:2.44,hover:.30,
+        attack:{name:"Pinça de Cristal de Ardósia",kind:"slam",damage:22,range:2.9,effect:"physical"},loot:[["SLATE",2,4],["crystal_shard",1,2]]}),
+    obsidian_earth_fury:elemental("Colosso Telúrico de Rubi","earth",["vulcânico","montanha","caldeira vítrea","cânion calcário"],168,"obsidianFury",
+      {tint:0x342824,trim:0x2a3646,glow:0xff6a1a,accent:0xd91c34,width:.96,height:2.55,flying:false,hover:0,walk:.90,run:2.72,
+        attack:{name:"Esmagamento Telúrico de Rubi",kind:"slam",damage:28,range:3.15,effect:"fire"},loot:[["OBSIDIAN",2,4],["crystal_shard",2,3]]}),
+    solar_flame_elemental:elemental("Elemental de Chama Brilhante","fire",["vulcânico","caldeira vítrea","deserto","badlands"],92,"classicFlame",
+      {tint:0xff9a1a,trim:0x6b411e,glow:0xfff45c,accent:0xff4408,width:.76,height:2.52,hover:.34,
+        attack:{name:"Rajada de Chama Solar",kind:"shot",damage:17,range:9.8,effect:"fire",speed:14.5},loot:[["SULFUR",2,3],["elemental_core",1,1,.38]]}),
+    mana_arcane_elemental:elemental("Elemental de Mana Arcana","arcane",["bosque de cristais","campina de aurora","bosque lilás"],96,"classicArcane",
+      {tint:0xc84ef2,trim:0x3b4844,glow:0xff9eff,accent:0x6ef0ff,width:.76,height:2.54,hover:.36,
+        attack:{name:"Descarga de Mana Pura",kind:"shot",damage:18,range:10.8,effect:"electric",speed:16},loot:[["crystal_shard",2,3],["elemental_core",1,1,.40]]}),
+    droplet_water_elemental:elemental("Espírito da Gota Pura","water",["delta salobro","manguezal","termas minerais","planície florida"],68,"dropletSpirit",
+      {tint:0x1b8ce8,trim:0x14386e,glow:0x66f2ff,accent:0xb8fcff,width:.58,height:2.24,hover:.44,
+        attack:{name:"Lâmina de Água Cristalina",kind:"shot",damage:14,range:9.4,effect:"thermal",speed:14.5,slow:1.4},loot:[["SALT",1,3],["crystal_shard",1,1,.35]]}),
+    caldera_magma_elemental:elemental("Elemental de Caldeira Vulcânica","fire",["vulcânico","caldeira vítrea","badlands"],106,"calderaMagma",
+      {tint:0x32262a,trim:0x8a2220,glow:0xffa420,accent:0xff3c18,width:.80,height:2.35,hover:.34,
+        attack:{name:"Jato de Magma da Caldeira",kind:"shot",damage:19,range:9.2,effect:"fire",speed:13.2},loot:[["OBSIDIAN",1,3],["SULFUR",1,3]]}),
+    glacial_shard_elemental:elemental("Espírito de Estilhaços Glaciais","ice",["fiordes glaciais","tundra","taiga","prado alpino"],82,"glacialShard",
+      {tint:0x5ce0ff,trim:0x5d6cf0,glow:0xbefaff,accent:0x7c88ff,width:.70,height:2.38,hover:.36,
+        attack:{name:"Salva de Estilhaços Glaciais",kind:"shot",damage:16,range:10.0,effect:"thermal",speed:15.5,slow:2.0},loot:[["ICE",2,4],["crystal_shard",1,2,.45]]}),
+    geode_boulder_elemental:elemental("Golias de Geodo Arcano","earth",["cânion calcário","bosque de cristais","montanha"],144,"geodeBoulder",
+      {tint:0x767478,trim:0x4c4850,glow:0xa87cff,accent:0xd8c4ff,width:.88,height:2.48,flying:false,hover:0,walk:.94,run:2.82,
+        attack:{name:"Colisão de Geodo Arcano",kind:"slam",damage:25,range:3.0,effect:"physical"},loot:[["AMETHYST",1,3],["STONE",2,4]]}),
+    mist_cyclone_elemental:elemental("Espírito de Ciclone Etéreo","wind",["prado alpino","campina de aurora","planície florida","montanha"],74,"mistCyclone",
+      {tint:0xdbe4f0,trim:0x98b4d8,glow:0xa8f2ff,accent:0xf4b6c4,width:.66,height:2.32,hover:.46,
+        attack:{name:"Vórtice de Névoa Rosada",kind:"shot",damage:14,range:10.2,effect:"sonic",speed:17,push:2.2},loot:[["wind_essence",2,3],["crystal_shard",1,1,.32]]}),
+    armored_lava_elemental:elemental("Elemental de Lava Blindado","fire",["vulcânico","caldeira vítrea","badlands"],134,"armoredLava",
+      {tint:0x322b36,trim:0x523632,glow:0xffb81c,accent:0xff4c08,width:.78,height:2.74,hover:.24,
+        attack:{name:"Lança de Lava Blindada",kind:"shot",damage:20,range:10.2,effect:"fire",speed:14.8},loot:[["OBSIDIAN",2,3],["SULFUR",2,4]]}),
+    glacier_frost_elemental:elemental("Elemental de Geleira","ice",["fiordes glaciais","tundra","taiga"],108,"glacierFrost",
+      {tint:0x70d0f2,trim:0x3e7ca4,glow:0xd8faff,accent:0xf0f8ff,width:.78,height:2.44,hover:.34,
+        attack:{name:"Impacto de Geleira",kind:"shot",damage:17,range:9.4,effect:"thermal",speed:13.2,slow:2.2},loot:[["ICE",3,5],["crystal_shard",1,2,.4]]}),
+    armored_storm_elemental:elemental("Elemental de Aço-Trovão","lightning",["montanha","prado alpino","campina de aurora"],138,"armoredStorm",
+      {tint:0x4a6484,trim:0x243448,glow:0x94ecff,accent:0xd8f8ff,width:.82,height:2.64,hover:.30,
+        attack:{name:"Disco Voltaico de Aço",kind:"shot",damage:20,range:11.0,effect:"electric",speed:18.5,push:1.9},loot:[["voltaic_cell",1,2],["iron_ingot",1,2,.55]]}),
+    bound_furnace_elemental:elemental("Elemental de Fornalha Acorrentada","fire",["vulcânico","caldeira vítrea","badlands"],122,"boundFurnace",
+      {tint:0xb8582c,trim:0x2b2428,glow:0xffae28,accent:0xff3c08,width:.80,height:2.56,hover:.32,
+        attack:{name:"Labareda da Fornalha",kind:"shot",damage:19,range:9.6,effect:"fire",speed:14.2},loot:[["SULFUR",2,4],["elemental_core",1,1,.42]]}),
+    tidal_wave_elemental:elemental("Elemental de Maré Cristalina","water",["delta salobro","manguezal","fiordes glaciais","termas minerais"],96,"tidalWave",
+      {tint:0x1b96d4,trim:0x134c8a,glow:0x72f6ff,accent:0xc8fbff,width:.78,height:2.48,hover:.28,
+        attack:{name:"Crina de Maré Alta",kind:"shot",damage:16,range:9.6,effect:"thermal",speed:13.8,slow:1.7,push:1.6},loot:[["SALT",2,4],["elemental_core",1,1,.36]]}),
+    cyclone_wind_elemental:elemental("Elemental de Ventania Espiral","wind",["prado alpino","montanha","planície","chapadas ocres"],88,"cycloneWind",
+      {tint:0xa8c2dc,trim:0x526488,glow:0x78e8ff,accent:0xe4f0fc,width:.74,height:2.46,hover:.36,
+        attack:{name:"Tornado Elétrico",kind:"shot",damage:15,range:10.6,effect:"sonic",speed:17.5,push:2.6},loot:[["wind_essence",2,4],["elemental_core",1,1,.35]]}),
     salt_crab:monster("Caranguejo de Sal","crab",0xa2988d,["salinas","delta salobro","cânion calcário"],32,1.25,4.20,.58,.75,strike("lunge",9,1.85,.43,1.67),
       {glow:0xcad8d4,loot:[["SALT",2,4],["chitin",1,2]]}),
     rust_crab:monster("Caranguejo Ferrugem","crab",0xb45f46,["manguezal","termas minerais","chapadas ocres"],39,1.24,4.45,.63,.81,strike("lunge",11,1.94,.52,1.73,"corrosion"),
@@ -216,10 +323,10 @@ globalThis.QuimiCraftBiomeFauna=(()=>{
   const pets=["cat","dog"];
   function ambient(biome){return entries.filter(([,p])=>p.shape!=="fantasy"&&p.regions.includes(biome)).map(([id])=>id)}
   function hostile(biome,underground){
-    const local=entries.filter(([,p])=>p.shape==="fantasy"&&!p.contractOnly&&!p.lord&&p.regions.includes(biome)).map(([id])=>id);
+    const local=entries.filter(([,p])=>p.shape==="fantasy"&&!p.contractOnly&&!p.lord&&!p.citizen&&p.profile.temperament==="hostile"&&p.regions.includes(biome)).map(([id])=>id);
     return underground?["cave_shade","cave_shade","slime","golem","cave_spider",...local]:["wisp","scorpion","slime",...local,...local];
   }
-  function lords(biome){return entries.filter(([,p])=>p.lord&&p.regions.includes(biome)).map(([id])=>id)}
+  function lords(biome){return entries.filter(([,p])=>p.lord&&!p.leader&&p.regions.includes(biome)).map(([id])=>id)}
   function gazeProtection(guard,remaining){
     if(guard?.mirrorGuard&&!guard.broken)return "reflect";
     return remaining>0?"stoned":"petrify";

@@ -421,6 +421,11 @@ export class CollisionWorld {
    * secretas, portas automáticas) bloqueiam sempre as entidades.
    */
   static passes(b, mode) {
+    // buraco no chão: só barra NPCs/entidades (o jogador pode cair — game/level/holes.js);
+    // amigos do grupo (noHole) desviam, a não ser pulando atrás de você
+    if (b.hole) return !!mode?.player && !mode.noHole;
+    // caixa baixa (b.top) e pés acima dela: pulou por cima / está em cima (game/player/jump.js)
+    if (mode && mode.feet !== undefined && b.top !== undefined && mode.feet >= b.top - CollisionWorld.STEP) return true;
     if (!mode || !mode.player || !b.entityBlock) return false;
     if (b.needsCrouch && !mode.crouch) return false;
     if (b.panel && !b.panel.open) return false;
@@ -470,6 +475,23 @@ export class CollisionWorld {
     p.x = Math.max(r, Math.min(this.W * this.cell - r, p.x));
     p.z = Math.max(r, Math.min(this.H * this.cell - r, p.z));
     return hit;
+  }
+
+  /**
+   * Altura do topo mais alto em que dá para pisar sob o círculo (caixas com
+   * `top`, sem `noStand`), considerando só as que estão até STEP acima dos pés.
+   * @returns {number} -Infinity se não há nenhuma
+   */
+  supportAt(x, z, r, feet) {
+    let best = -Infinity;
+    const list = this._list(x, z);
+    for (let k = 0; k < list.length; k++) {
+      const b = this.boxes[list[k]];
+      if (b.disabled || b.top === undefined || b.noStand || b.hole || b.top > feet + CollisionWorld.STEP || b.top <= best) continue;
+      if (x < b.minX - r || x > b.maxX + r || z < b.minZ - r || z > b.maxZ + r) continue;
+      best = b.top;
+    }
+    return best;
   }
 
   /** O círculo sobrepõe alguma caixa (sem resolver)? */
@@ -550,3 +572,6 @@ export class CollisionWorld {
     return false;
   }
 }
+
+/** Degrau: caixas até essa altura acima dos pés não barram (sobe-se nelas). */
+CollisionWorld.STEP = 0.32;

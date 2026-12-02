@@ -1,3 +1,4 @@
+import { createInteriorProp } from "./InteriorDressing.js";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -10,6 +11,7 @@ import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { PlushEnemy } from "../entities/PlushEnemy.js";
+import { buildRamp, mergeShellBatch } from "./ConnectedLayout.js";
 export const ITEM_CATALOG = {
     torch: { id: "torch", name: "Tocha improvisada", description: "Um pedaço de madeira envolto em tecido velho." },
     fuel: { id: "fuel", name: "Combustível", description: "Gasolina retirada de um veículo abandonado." },
@@ -106,23 +108,147 @@ export class WorldBuilder {
         this.player = player;
         this.callbacks = callbacks;
     }
-    build() {
-        this.createExterior();
-        this.createFacilityShell();
-        this.createLobby();
-        this.createGiftShop();
-        this.createFoodCourt();
-        this.createMaintenanceAndPower();
-        this.createHandsPuzzle();
-        this.createEyesPuzzle();
-        this.createHeartPuzzle();
-        this.createFeetPuzzle();
-        this.createAuditorium();
-        this.createUndergroundTransition();
-        this.createAtmosphere();
-        this.createSurvivalLoot();
-        this.createCheckpointStations();
-        this.createGlobalMapBoundaries();
+    build({ exterior = true, interior = true } = {}) {
+        if (!this.root) {
+            this.root = new TransformNode("prologue-and-chapter1-root", this.scene);
+            this.createGlobalMapBoundaries();
+        }
+        if (exterior && !this.exteriorRoot) {
+            this.exteriorRoot = this.buildSector("parking-sector", () => {
+                this.createExterior();
+                this.createExteriorLoot();
+                this.createCheckpointStations(true);
+            });
+            this.shedRoot = this.buildSector("maintenance-shed-sector", () => {
+                this.createMaintenanceShed();
+                this.createTorchPickup();
+            });
+        }
+        if (interior && !this.interiorRoot) {
+            this.interiorRoot = this.buildSector("facility-sector", () => {
+                this.createFacilityShell();
+                this.createLobby();
+                this.createGiftShop();
+                this.createFoodCourt();
+                this.createMaintenanceAndPower();
+                this.createHandsPuzzle();
+                this.createEyesPuzzle();
+                this.createHeartPuzzle();
+                this.createFeetPuzzle();
+                this.createAuditorium();
+                for (const [name, kind, x, y, z, yaw] of [
+                    ["lobby-notices", "notice", -5.7, 1.45, 53.8, -Math.PI / 2],
+                    ["lobby-vent", "vent", 6.1, 3.5, 49.9, Math.PI / 2],
+                    ["gift-safety-case", "safety-case", -23.42, 1.05, 58.2, -Math.PI / 2],
+                    ["gift-stock-board", "notice", -13.92, 1.54, 61.5, Math.PI / 2],
+                    ["maintenance-junction", "junction", -21.7, 1.55, 94.2, -Math.PI / 2],
+                    ["maintenance-vent", "vent", -20.4, 2.8, 104.4, -Math.PI / 2],
+                    ["food-court-vent", "vent", 12.5, 2.85, 59.8, Math.PI / 2],
+                    ["auditorium-safety", "safety-case", 2.65, 1.25, 144.8, 0]
+                ]) {
+                    const prop = createInteriorProp(this.scene, this.materials, name, kind);
+                    prop.position.set(x, y, z);
+                    prop.rotation.y = yaw;
+                }
+                this.createUndergroundTransition();
+                this.createSurvivalLoot();
+                this.createCheckpointStations(false);
+            });
+            this.chapterSupport = new Map();
+            for (const node of this.interiorRoot.getChildren()) {
+                if (!(node.metadata?.lootContainerRoot || node.name.startsWith("survival-")) || node.position.z < 190)
+                    continue;
+                const z = node.position.z;
+                const chapter = z < 536 ? 2 : z < 1055 ? 3 : z < 1468 ? 4 : 5;
+                if (!this.chapterSupport.has(chapter))
+                    this.chapterSupport.set(chapter, new TransformNode(`chapter-${chapter}-support`, this.scene));
+                node.parent = this.chapterSupport.get(chapter);
+            }
+            const infrastructure = new Map();
+            for (const mesh of this.interiorRoot.getChildMeshes()) {
+                if (!mesh.metadata?.roomWall && !mesh.metadata?.corridorWall
+                    && !mesh.metadata?.roomCeiling && !mesh.metadata?.corridorCeiling && !mesh.name.endsWith("-floor"))
+                    continue;
+                if (!mesh.material || !mesh.checkCollisions || mesh.hasThinInstances || mesh.metadata?.continuousInteriorFloor)
+                    continue;
+                const kind = mesh.name.endsWith("-floor") ? "floor" : /ceiling|roof/.test(mesh.name) ? "ceiling" : "wall";
+                const key = `${kind}:${mesh.material.uniqueId}:${Math.floor(mesh.position.z / 24)}`;
+                if (!infrastructure.has(key))
+                    infrastructure.set(key, []);
+                infrastructure.get(key).push(mesh);
+            }
+            for (const [key, meshes] of infrastructure)
+                mergeShellBatch(this.interiorRoot, `facility-${key}`, meshes);
+        }
+    }
+    buildSector(name, build) {
+        const sector = new TransformNode(name, this.scene);
+        sector.parent = this.root;
+        const existing = new Set(this.scene.rootNodes);
+        build();
+        for (const node of this.scene.rootNodes.slice()) {
+            if (!existing.has(node))
+                node.parent = sector;
+        }
+        return sector;
+    }
+    interiorEnvironmentAt(x, z) {
+        if (x < -8) {
+            if (z >= 55 && z < 71) return "gift-shop";
+            if (z >= 77 && z < 95) return "maintenance";
+            if (z >= 95.5 && z < 108.5) return "power";
+            if (z >= 109 && z < 125) return "hands";
+            if (z >= 128 && z < 144) return "heart";
+        } else if (x > 8) {
+            if (z >= 55 && z < 75) return "food-court";
+            if (z >= 109 && z < 125) return "eyes";
+            if (z >= 128 && z < 144) return "feet";
+        }
+        return z < 61 ? "lobby" : z < 111.5 ? "main-corridor" : z < 144.5 ? "workshops" : z < 172 ? "auditorium" : "elevator";
+    }
+    isInsideShed() {
+        const { x, z } = this.player.collider.position;
+        return x >= -31.35 && x <= -22.65 && z >= 21.1 && z <= 28.9;
+    }
+    setSectorEnabled(enabled, exterior = false, stage = "") {
+        for (const [chapter, support] of this.chapterSupport ?? []) {
+            const current = stage === `chapter${chapter}` || stage === `chapter${chapter + 1}-transition`;
+            if (support.isEnabled(false) !== current) support.setEnabled(current);
+        }
+        if (!this.root)
+            return;
+        if (this.root.isEnabled(false) !== enabled)
+            this.root.setEnabled(enabled);
+        const openAir = exterior && !this.isInsideShed();
+        if (this.exteriorRoot && this.exteriorRoot.isEnabled(false) !== openAir)
+            this.exteriorRoot.setEnabled(openAir);
+        if (this.shedRoot && this.shedRoot.isEnabled(false) !== exterior)
+            this.shedRoot.setEnabled(exterior);
+        if (this.interiorRoot && this.interiorRoot.isEnabled(false) === exterior)
+            this.interiorRoot.setEnabled(!exterior);
+    }
+    releaseExterior() {
+        if (!this.exteriorRoot)
+            return;
+        window.clearInterval(this.observingToyTimer);
+        this.carHeadlightFlashToken++;
+        this.carHeadlightSets.length = 0;
+        this.updateOutdoorRain(false);
+        const materials = new Set();
+        for (const sector of [this.exteriorRoot, this.shedRoot]) {
+            for (const mesh of sector.getChildMeshes()) {
+                this.interaction.unregister(mesh);
+                if (mesh.material)
+                    materials.add(mesh.material);
+            }
+            sector.dispose();
+        }
+        this.exteriorRoot = null;
+        this.shedRoot = null;
+        this.sideDoor = null;
+        this.sideDoorBlocker = null;
+        this.lootContainerRigs.delete("exterior-emergency-chest");
+        this.materials.releaseUnused?.(materials);
     }
     attachBoss(boss) {
         this.boss = boss;
@@ -134,7 +260,7 @@ export class WorldBuilder {
         const dt = this.scene.metadata?.wonderWorldFrameSeconds ?? this.scene.getEngine().getDeltaTime() / 1000;
         for (const enemy of this.plushEnemies) enemy.update(dt);
         const playerPosition = this.player.collider.position;
-        if (!this.auditoriumTriggerUsed && this.auditoriumOpened && playerPosition.z > 142 && Math.abs(playerPosition.x) < 10) {
+        if (!this.auditoriumTriggerUsed && this.auditoriumOpened && playerPosition.z > 146 && Math.abs(playerPosition.x) < 10) {
             this.auditoriumTriggerUsed = true;
             this.callbacks.onBossRequested();
         }
@@ -367,9 +493,11 @@ export class WorldBuilder {
         this.sideDoorOpened = this.enteredWonderWorld;
         // The entrance closes behind the player; unlocked state and physical open
         // state are separate so continuing a save never leaves a wall-sized gap.
-        this.sideDoor.position.set(20, 2.25, 38.05);
-        this.sideDoor.checkCollisions = true;
-        this.setDoorwayBlocked(this.sideDoorBlocker, true);
+        if (this.sideDoor) {
+            this.sideDoor.position.set(20, 2.25, 38.05);
+            this.sideDoor.checkCollisions = true;
+            this.setDoorwayBlocked(this.sideDoorBlocker, true);
+        }
         this.torchTaken = inventoryIds.includes("torch");
         this.fuelTaken = inventoryIds.includes("fuel");
         this.scene.getMeshByName("fuel-canister")?.setEnabled(false);
@@ -400,7 +528,7 @@ export class WorldBuilder {
         this.auditoriumTriggerUsed = postBoss;
         if (powerRestored)
             this.enableFacilityLights(true);
-        if (this.solvedPuzzles.size >= 4)
+        if (this.solvedPuzzles.size >= 4 && this.auditoriumDoor)
             this.openAuditorium();
     }
     resetNearestPuzzle() {
@@ -466,6 +594,7 @@ export class WorldBuilder {
     revealBodyCard(nose) {
         this.bodyDefeated = true;
         this.bodyCardMesh = MeshBuilder.CreateBox("body-card", { width: 0.75, height: 0.08, depth: 1.05 }, this.scene);
+        this.bodyCardMesh.parent = this.interiorRoot;
         this.bodyCardMesh.position = nose.position.add(new Vector3(0.2, 0.3, 0));
         this.bodyCardMesh.material = this.materials.solid("body-card-red", new Color3(0.45, 0.035, 0.025), 0.55, 0.12);
         const hole = MeshBuilder.CreateCylinder("card-hole", { height: 0.09, diameter: 0.14, tessellation: 12 }, this.scene);
@@ -519,11 +648,9 @@ export class WorldBuilder {
         this.createBuildingFacade();
         this.createFence();
         this.createCars();
-        this.createMaintenanceShed();
         this.createDrainage();
         this.createExteriorProps();
         this.createNewspaper();
-        this.createTorchPickup();
     }
     createGlobalMapBoundaries() {
         // Every chapter occupies a different section of one continuous Z-axis map.
@@ -633,6 +760,7 @@ export class WorldBuilder {
         sideDoorHandle.material = this.materials.solid("side-door-handle-brass", new Color3(0.42, 0.28, 0.09), 0.38, 0.45);
         sideDoorHandle.isPickable = true;
         this.interaction.register(this.sideDoor, {
+            highlightMesh: sideDoorHandle,
             prompt: () => this.sideDoorOpened
                 ? "[E] ENTRAR NO WONDER WORLD"
                 : this.fenceOpened
@@ -742,11 +870,6 @@ export class WorldBuilder {
         blocker.setEnabled(blocked);
         blocker.checkCollisions = blocked;
     }
-    closeSideEntranceBehindPlayer() {
-        this.sideDoor.position.set(20, 2.25, 38.05);
-        this.sideDoor.checkCollisions = true;
-        this.setDoorwayBlocked(this.sideDoorBlocker, true);
-    }
     createFence() {
         const root = new TransformNode("security-fence", this.scene);
         const fenceMinX = -49;
@@ -816,7 +939,19 @@ export class WorldBuilder {
         brokenPanel.position.set(2.75, 2.125, 0);
         brokenPanel.material = this.materials.get("metal", 0);
         brokenPanel.checkCollisions = true;
+        const latchPlate = MeshBuilder.CreateBox("parking-gate-latch-plate", { width: 0.46, height: 0.36, depth: 0.05 }, this.scene);
+        latchPlate.parent = brokenPanel;
+        latchPlate.position.set(0.16, -0.49, -0.12);
+        latchPlate.material = this.materials.solid("parking-gate-latch-plate", new Color3(0.22, 0.18, 0.13), 0.85, 0.16);
+        latchPlate.isPickable = false;
+        const latch = MeshBuilder.CreateBox("parking-gate-latch", { width: 0.57, height: 0.075, depth: 0.1 }, this.scene);
+        latch.parent = latchPlate;
+        latch.position.set(0.05, 0.01, -0.06);
+        latch.rotation.z = -0.17;
+        latch.material = this.materials.solid("parking-gate-latch", new Color3(0.39, 0.29, 0.16), 0.63, 0.24);
+        latch.isPickable = false;
         this.interaction.register(brokenPanel, {
+            highlightMesh: latch,
             prompt: () => this.inventory.has("torch") && this.inventory.has("fuel") ? "[E] ABRIR O PORTÃO DANIFICADO" : "A ESTRUTURA ESTÁ PRESA E É DIFÍCIL ENXERGAR",
             maxDistance: 2.05,
             contextHint: () => !this.inventory.has("torch")
@@ -1094,8 +1229,8 @@ Pressione E novamente ou Esc para fechar.`);
         }
         const toy = this.createSmallPlush("observing-toy", new Vector3(8, 0, 25), 0.45, 1);
         let moved = false;
-        window.setInterval(() => {
-            if (!this.enteredWonderWorld && !moved && Vector3.Distance(this.player.collider.position, toy.getAbsolutePosition()) < 8) {
+        this.observingToyTimer = window.setInterval(() => {
+            if (this.exteriorRoot?.isEnabled() && !this.enteredWonderWorld && !moved && Vector3.Distance(this.player.collider.position, toy.getAbsolutePosition()) < 8) {
                 const toToy = toy.getAbsolutePosition().subtract(this.player.collider.position).normalize();
                 if (Vector3.Dot(this.player.forward(), toToy) < 0.2) {
                     toy.position.x += 2.8;
@@ -1217,6 +1352,12 @@ Pressione E novamente ou Esc para fechar.`);
         sideHallCeiling.material = this.materials.get("concrete", 1);
         sideHallCeiling.checkCollisions = true;
         sideHallCeiling.metadata = { interactionPassthrough: true };
+        const sideHallEnd = MeshBuilder.CreateBox("side-hall-end-wall", { width: 9, height: 5.5, depth: 0.35 }, this.scene);
+        sideHallEnd.position.set(17.8, 2.75, 52.5);
+        sideHallEnd.material = sideHallRightWall.material;
+        sideHallEnd.checkCollisions = true;
+        const sealedEntrance = sideHallEnd.clone("side-hall-sealed-entrance");
+        sealedEntrance.position.z = 38.5;
         this.createRoomShell("gift-shell", new Vector3(-16, 0, 63), 17, 16, 5.5, "wood", true, ["east"]);
         this.createRoomShell("food-shell", new Vector3(16, 0, 65), 17, 20, 5.5, "tile", true, ["west"]);
         this.createCorridor("main-corridor", new Vector3(0, 0, 84), 8, 55, "concrete", {
@@ -1759,15 +1900,17 @@ Pressione E novamente ou Esc para fechar.`);
         floor.material = this.materials.floor("wood", 1);
         floor.checkCollisions = true;
         const wallMaterial = this.materials.get("concrete", 0);
+        const wallHeight = 10.2;
         const wallParts = [];
         for (let index = 0; index < 32; index += 1) {
             const angle = (index / 32) * Math.PI * 2;
             const entranceDistance = Math.abs(Math.atan2(Math.sin(angle - Math.PI), Math.cos(angle - Math.PI)));
-            if (entranceDistance < 0.2)
+            const backstageDistance = Math.min(angle, Math.PI * 2 - angle);
+            if (entranceDistance < 0.43 || backstageDistance < 0.2)
                 continue;
             const radius = 18.6;
-            const segment = MeshBuilder.CreateBox(`auditorium-wall-collider-${index}`, { width: 3.75, height: 7.2, depth: 0.7 }, this.scene);
-            segment.position = new Vector3(Math.sin(angle) * radius, 3.6, 153 + Math.cos(angle) * radius);
+            const segment = MeshBuilder.CreateBox(`auditorium-wall-collider-${index}`, { width: 3.75, height: wallHeight, depth: 0.7 }, this.scene);
+            segment.position = new Vector3(Math.sin(angle) * radius, wallHeight / 2, 153 + Math.cos(angle) * radius);
             segment.rotation.y = angle;
             segment.isVisible = false;
             segment.checkCollisions = true;
@@ -1784,11 +1927,31 @@ Pressione E novamente ou Esc para fechar.`);
             hallWall.isPickable = false;
             hallWall.checkCollisions = false;
         }
+        const roof = MeshBuilder.CreateCylinder("auditorium-roof", { height: 0.28, diameter: 38, tessellation: 48 }, this.scene);
+        roof.position.set(0, wallHeight + 0.14, 153);
+        roof.material = wallMaterial;
+        roof.checkCollisions = true;
+        roof.isPickable = false;
+        roof.metadata = { roomCeiling: true };
         this.auditoriumDoor = MeshBuilder.CreateBox("auditorium-door", { width: 6, height: 5.5, depth: 0.5 }, this.scene);
-        this.auditoriumDoor.position = new Vector3(0, 2.75, 134.4);
+        this.auditoriumDoor.position = new Vector3(0, 2.75, 144.5);
         this.auditoriumDoor.material = this.materials.get("metal", 0);
         this.auditoriumDoor.checkCollisions = true;
-        this.auditoriumDoorBlocker = this.createDoorFrame("auditorium", this.auditoriumDoor.position.clone(), 6, 5.5, 0.5, 0, false, 10.8, 7.2);
+        this.auditoriumDoorBlocker = this.createDoorFrame("auditorium", this.auditoriumDoor.position.clone(), 6, 5.5, 0.5, 0, false, 9, wallHeight);
+        for (const side of [-1, 1]) {
+            const infill = MeshBuilder.CreateBox(`auditorium-entry-wing-${side}`, { width: 12.5, height: wallHeight, depth: 0.55 }, this.scene);
+            infill.position.set(side * 10.75, wallHeight / 2, 144.5);
+            infill.material = wallMaterial;
+            infill.checkCollisions = true;
+            const backstageWing = MeshBuilder.CreateBox(`auditorium-backstage-wing-${side}`, { width: 2.15, height: wallHeight, depth: 0.55 }, this.scene);
+            backstageWing.position.set(side * 4.575, wallHeight / 2, 171.6);
+            backstageWing.material = wallMaterial;
+            backstageWing.checkCollisions = true;
+        }
+        const backstageLintel = MeshBuilder.CreateBox("auditorium-backstage-lintel", { width: 7, height: wallHeight - 5.5, depth: 0.55 }, this.scene);
+        backstageLintel.position.set(0, (wallHeight + 5.5) / 2, 171.6);
+        backstageLintel.material = wallMaterial;
+        backstageLintel.checkCollisions = true;
         this.interaction.register(this.auditoriumDoor, {
             prompt: () => this.auditoriumOpened ? "PORTAS DO AUDITÓRIO ABERTAS" : `[E] VERIFICAR TRAVAS DO AUDITÓRIO (${this.solvedPuzzles.size}/4)`,
             onInteract: () => {
@@ -1804,6 +1967,8 @@ Pressione E novamente ou Esc para fechar.`);
         stage.scaling.z = 0.5;
         stage.material = this.materials.get("wood", 0);
         stage.checkCollisions = true;
+        buildRamp(this.scene, null, "auditorium-stage-ramp", 2.8, 157.7, 0.05, 161.1, 1, stage.material);
+        buildRamp(this.scene, null, "auditorium-stage-back-ramp", 2.8, 169.1, 1, 172.3, 0.045, stage.material);
         for (const side of [-1, 1]) {
             const curtain = MeshBuilder.CreateBox(`stage-curtain-${side}`, { width: 5.3, height: 9, depth: 0.45 }, this.scene);
             curtain.position = new Vector3(side * 5.4, 5.1, 168.3);
@@ -1925,12 +2090,14 @@ Pressione E novamente ou Esc para fechar.`);
             }
         });
     }
-    createSurvivalLoot() {
+    createExteriorLoot() {
         this.createLootContainer("exterior-emergency-chest", new Vector3(-24.2, 0.05, 21.2), "chest", "Pé de cabra e ferramentas de emergência.", () => {
             if (!this.inventory.has("crowbar"))
                 this.inventory.add(ITEM_CATALOG.crowbar);
             this.ui.toast("Pé de cabra equipado. Clique esquerdo ataca; botão direito aplica um golpe pesado.", 3600);
         }, -Math.PI / 2);
+    }
+    createSurvivalLoot() {
         this.createLootContainer("lobby-security-cabinet", new Vector3(-9.4, 0.05, 51.2), "cabinet", "Um colete acolchoado de manutenção ainda está utilizável.", () => {
             if (!this.inventory.has("protectiveVest"))
                 this.inventory.add(ITEM_CATALOG.protectiveVest);
@@ -2099,7 +2266,7 @@ Pressione E novamente ou Esc para fechar.`);
             }
         });
     }
-    createCheckpointStations() {
+    createCheckpointStations(exterior) {
         const stations = [
             ["survival-exterior", new Vector3(-24.5, 0.05, 28), new Vector3(-21.2, 0.12, 28), "ESTACIONAMENTO"],
             ["survival-lobby", new Vector3(5.8, 0.05, 53), new Vector3(2.2, 0.12, 53), "LOBBY"],
@@ -2116,6 +2283,8 @@ Pressione E novamente ou Esc para fechar.`);
             ["survival-bridge", new Vector3(8.5, 8.05, 1947), new Vector3(4.5, 8.2, 1947), "PONTE DE MANUTENÇÃO"]
         ];
         stations.forEach(([id, position, respawnPosition, label], index) => {
+            if ((id === "survival-exterior") !== exterior)
+                return;
             // Checkpoints are landmarks, not obstacles. Respawning at the station's
             // centre used to put the player inside the post/base collider.
             this.survivalCheckpointPositions.set(id, respawnPosition.clone());
@@ -2170,9 +2339,6 @@ Pressione E novamente ou Esc para fechar.`);
         return (candidates[0] ?? this.checkpoints.auditorium).clone();
     }
     createAtmosphere() {
-        this.scene.fogMode = 3;
-        this.scene.fogDensity = 0.009;
-        this.scene.fogColor = new Color3(0.035, 0.038, 0.045);
         const rainTexture = new DynamicTexture("rain-particle", { width: 8, height: 32 }, this.scene, false);
         const context = rainTexture.getContext();
         context.clearRect(0, 0, 8, 32);
@@ -2184,23 +2350,40 @@ Pressione E novamente ou Esc para fechar.`);
         context.fillRect(3, 0, 2, 32);
         rainTexture.update();
         const emitter = new TransformNode("rain-emitter", this.scene);
-        emitter.position = new Vector3(0, 17, 14);
-        const rain = new ParticleSystem("procedural-rain", 900, this.scene);
+        const rain = new ParticleSystem("procedural-rain", 150, this.scene);
+        this.outdoorRain = rain;
         rain.particleTexture = rainTexture;
         rain.emitter = emitter;
-        rain.minEmitBox = new Vector3(-36, 0, -30);
-        rain.maxEmitBox = new Vector3(36, 0, 30);
+        rain.minEmitBox = new Vector3(-15, 0, -15);
+        rain.maxEmitBox = new Vector3(15, 0, 15);
         rain.direction1 = new Vector3(-1, -35, 0.5);
         rain.direction2 = new Vector3(1, -28, -0.5);
         rain.minLifeTime = 0.5;
         rain.maxLifeTime = 0.85;
         rain.minSize = 0.06;
         rain.maxSize = 0.12;
-        rain.emitRate = 850;
+        rain.emitRate = 140;
         rain.color1 = new Color4(0.58, 0.67, 0.74, 0.42);
         rain.color2 = new Color4(0.75, 0.82, 0.87, 0.25);
         rain.gravity = new Vector3(0, -7, 0);
-        rain.start();
+    }
+    updateOutdoorRain(outdoors) {
+        if (!outdoors) {
+            this.outdoorRain?.emitter.dispose();
+            this.outdoorRain?.dispose();
+            this.outdoorRain = null;
+            this.raining = false;
+            return;
+        }
+        if (!this.outdoorRain)
+            this.createAtmosphere();
+        const rain = this.outdoorRain;
+        const position = this.player.collider.position;
+        rain.emitter.position.set(position.x, 15, position.z);
+        if (!this.raining) {
+            rain.start();
+            this.raining = true;
+        }
     }
     solvePuzzle(id) {
         if (this.solvedPuzzles.has(id))

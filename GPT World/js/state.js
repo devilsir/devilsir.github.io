@@ -1,4 +1,4 @@
-import { FORMS, ITEMS, REGIONS, normalizeVisualVariant } from "./data.js";
+import { COMPANIONS, COMPANION_MILESTONES, FORMS, ITEMS, REGIONS, normalizeVisualVariant } from "./data.js";
 import { TOWER_RUN_UPGRADES } from "./tower_data.js";
 
 export const SAVE_VERSION = 6;
@@ -50,7 +50,11 @@ export function loadMeta() {
   return { ngPlus:false, endings:[], codexLegacy:[], ...(safeParse(localStorage.getItem(META_KEY), {}) || {}) };
 }
 
-export function saveMeta(meta) { localStorage.setItem(META_KEY, JSON.stringify(meta)); }
+export function saveMeta(meta) {
+  if (globalThis.__VOZ_DEV__?.enabled) return false;
+  localStorage.setItem(META_KEY, JSON.stringify(meta));
+  return true;
+}
 
 function makeQuests() {
   const quests = [];
@@ -132,7 +136,7 @@ export function createNewState(route, ngPlus=false, visualVariant="masculino") {
     version:SAVE_VERSION,
     createdAt:Date.now(), updatedAt:Date.now(), playTime:0,
     route, visualVariant:variant, rivalVisualVariant:variant, ngPlus, gameMode:"world",
-    regionIndex:0, discoveredRegions:[0], completedRegions:[],
+    regionIndex:0, discoveredRegions:[0], completedRegions:[], arrivedRegions:[],
     worldScaleVersion:3, position:{x:261,y:1304}, facing:"front",
     level:ngPlus ? 6 : 1, xp:0, nextXp:100,
     hp:ngPlus ? 182 : 126, maxHp:ngPlus ? 182 : 126,
@@ -150,7 +154,7 @@ export function createNewState(route, ngPlus=false, visualVariant="masculino") {
     learnedSkills:route === "lucas" ? ["ice","life","order"] : ["blood","fire","domination"],
     skillPoints:ngPlus ? 4 : 1,
     primeCommands:[],
-    defeated:{}, openedChests:[], inspectedAltars:[], talkedNpcs:[],
+    defeated:{}, openedChests:[], inspectedAltars:[], talkedNpcs:[], claimedMilestones:[],
     companions:{ eliara:{unlocked:true,loyalty:50,hp:92,maxHp:92}, dagra:{unlocked:true,loyalty:50,hp:146,maxHp:146} },
     activeParty:["hero","eliara","dagra"],
     quests:makeQuests(),
@@ -170,6 +174,8 @@ function migrateState(raw) {
   clean.gameMode=raw.gameMode==="tower"?"tower":"world";
   clean.visualVariant = variant;
   clean.rivalVisualVariant = normalizeVisualVariant(raw.rivalVisualVariant || variant);
+  clean.arrivedRegions = Array.isArray(raw.arrivedRegions) ? [...new Set(raw.arrivedRegions)] : [];
+  clean.claimedMilestones = Array.isArray(raw.claimedMilestones) ? [...new Set(raw.claimedMilestones)] : [];
   const globalSettings = loadSettings();
   const hasGlobalSettings = Boolean(safeParse(localStorage.getItem(SETTINGS_KEY), null));
   clean.settings = hasGlobalSettings
@@ -202,8 +208,9 @@ function migrateState(raw) {
   return clean;
 }
 
-export function saveGame(state, slot="auto") {
-  const payload = {...state, version:SAVE_VERSION, updatedAt:Date.now()};
+export function saveGame(state2, slot="auto") {
+  const persistable = globalThis.__VOZ_DEV__?.sanitizeState?.(state2) || state2;
+  const payload = {...persistable, version:SAVE_VERSION, updatedAt:Date.now()};
   try {
     localStorage.setItem(`${SAVE_PREFIX}${slot}`, JSON.stringify(payload));
     return true;
@@ -218,7 +225,11 @@ export function loadGame(slot="auto") {
   return migrateState(raw);
 }
 
-export function deleteSave(slot) { localStorage.removeItem(`${SAVE_PREFIX}${slot}`); }
+export function deleteSave(slot) {
+  if (globalThis.__VOZ_DEV__?.enabled) return false;
+  localStorage.removeItem(`${SAVE_PREFIX}${slot}`);
+  return true;
+}
 
 export function listSaves() {
   return ["auto","1","2"].map((slot) => {
@@ -236,11 +247,12 @@ export function getItem(id) { return ITEMS.find((item) => item.id === id); }
 
 export function getPlayerStats(state) {
   const form = FORMS.find((entry) => entry.id === state.activeForm) || FORMS[0];
-  const stats = { hp:state.maxHp, focus:state.maxFocus, attack:state.attack, defense:state.defense, speed:state.speed };
+  const stats = { hp:state.maxHp, focus:state.maxFocus, attack:state.attack, defense:state.defense, speed:state.speed, maxAuthority:state.maxAuthority || 5 };
   Object.entries(state.equipment || {}).forEach(([,id]) => {
     const item = getItem(id);
     if (!item?.stats) return;
     Object.entries(item.stats).forEach(([key,value]) => { stats[key] = (stats[key] || 0) + value; });
+    if (id === "amulet_voice") stats.maxAuthority += 1;
   });
   Object.entries(form.stats || {}).forEach(([key,value]) => { stats[key] = (stats[key] || 0) + value; });
   const levelBonus = Math.max(0,state.level - 1);
@@ -252,6 +264,35 @@ export function getPlayerStats(state) {
     for(const upgrade of TOWER_RUN_UPGRADES){const count=ids.filter((id)=>id===upgrade.id).length;if(!count||!upgrade.stat)continue;stats[upgrade.stat]=Math.round(stats[upgrade.stat]*(1+upgrade.value*count));}
   }
   return stats;
+}
+
+export function getCompanionStats(state, id) {
+  const base = COMPANIONS[id];
+  if (!base) return null;
+  const saved = state.companions?.[id] || { loyalty: 50, hp: base.hp, maxHp: base.hp };
+  const lvl = Math.max(0, (state.level || 1) - 1);
+  const loyalty = Number(saved.loyalty || 50);
+  const milestones = (COMPANION_MILESTONES[id] || []).filter((m) => loyalty >= m.loyalty);
+  let hp = base.hp + lvl * 8;
+  let focus = base.focus + lvl * 4;
+  let attack = base.attack + lvl * 2;
+  let defense = base.defense + Math.floor(lvl * 1.2);
+  let speed = base.speed + Math.floor(lvl * 0.6);
+  let healMult = 1;
+  let attackMult = 1;
+  let startBarrier = false;
+  for (const m of milestones) {
+    if (m.bonus?.hp) hp += m.bonus.hp;
+    if (m.bonus?.focus) focus += m.bonus.focus;
+    if (m.bonus?.attack) attack += m.bonus.attack;
+    if (m.bonus?.defense) defense += m.bonus.defense;
+    if (m.bonus?.speed) speed += m.bonus.speed;
+    if (m.bonus?.healMult) healMult += m.bonus.healMult;
+    if (m.bonus?.attackMult) attackMult += m.bonus.attackMult;
+    if (m.bonus?.startBarrier) startBarrier = true;
+  }
+  attack = Math.round(attack * attackMult);
+  return { hp, focus, attack, defense, speed, healMult, startBarrier, loyalty, milestones };
 }
 
 export function addInventory(state, itemId, quantity=1) {
@@ -277,8 +318,16 @@ export function addXp(state, amount) {
     state.defense += 2;
     state.speed += 1;
     state.skillPoints += 1;
-    state.hp = state.maxHp;
-    state.focus = state.maxFocus;
+    const stats = getPlayerStats(state);
+    state.hp = stats.hp;
+    state.focus = stats.focus;
+    ["eliara", "dagra"].forEach((id) => {
+      const cStats = getCompanionStats(state, id);
+      if (cStats && state.companions?.[id]) {
+        state.companions[id].maxHp = cStats.hp;
+        state.companions[id].hp = cStats.hp;
+      }
+    });
     leveled = true;
   }
   return leveled;

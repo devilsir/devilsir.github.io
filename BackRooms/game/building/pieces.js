@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { KEYS, NO_BUILD, PIECE, PIECES, RESOURCE_IDS, _fwd, _v, costText } from './data.js';
 import { extraModel } from './models-extra.js';
+import { turretModel, flamerModel } from './models-defense.js';
+import { CRAFT_MODELS } from './models-craft.js';
 
 export class BuildPieces {
   /** Dano de entidades. */
@@ -22,10 +24,14 @@ export class BuildPieces {
 
   _destroy(piece, broken) {
     piece.dead = true;
+    piece.fireSnd?.stop(0.2); // loop do lança-chamas
+    piece.fireSnd = null;
+    piece.onDestroy?.(); // fogo, loops de som (crafting.js)
     for (const i of piece.boxes) this.level.collision.removeBox(i);
     this.group.remove(piece.group);
     piece.group.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
+      if (o.userData.ownMat) o.material.dispose();
     });
     if (piece.interactable) {
       const i = this.level.interactables.indexOf(piece.interactable);
@@ -67,7 +73,7 @@ export class BuildPieces {
       if (def.id === 'autodoor') {
         piece.door = { open: false, t: 0 };
         addBox(geo.box, { entityBlock: true, autoDoor: piece.door });
-      } else if (def.id === 'gate') {
+      } else if (def.id === 'gate' || def.id === 'irongate') {
         piece.gate = { open: false, t: 0 };
         addBox(geo.box);
         piece.interactable = {
@@ -79,12 +85,13 @@ export class BuildPieces {
             piece.gate.open = !piece.gate.open;
             col.boxes[piece.boxes[0]].disabled = piece.gate.open;
             g.audio.doorOpen(piece.center, 'metal');
+            if (def.id === 'irongate') g.audio.playSample?.('metal_bang', { pos: piece.center, gain: 0.25, rate: 1.3, duration: 0.4 });
             g.makeNoise(geo.cx, geo.cz, 6);
           },
         };
         this.level.interactables.push(piece.interactable);
-      } else addBox(geo.box);
-    } else if (def.layer === 'device') addBox(geo.box, { blocksSight: false });
+      } else addBox(geo.box, def.id === 'fence' ? { top: 1.15 } : def.top ? { top: def.top } : {}); // cerca/barricada: dá para pular
+    } else if (def.layer === 'device') addBox(geo.box, { blocksSight: false, ...(def.top ? { top: def.top } : {}) });
     this.live.push(piece);
     this._extraSpawn(piece);
     if (def.power) this._powerRebuild();
@@ -180,64 +187,12 @@ export class BuildPieces {
         out.lamp = lamp;
         break;
       }
-      case 'turret': {
-        for (let i = 0; i < 3; i++) {
-          const a = (i / 3) * Math.PI * 2;
-          const leg = cyl(0.025, 0.95, M.dark, Math.cos(a) * 0.22, 0.45, Math.sin(a) * 0.22);
-          leg.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45);
-        }
-        const head = new THREE.Group();
-        head.position.y = 0.95;
-        group.add(head);
-        box(0.3, 0.22, 0.42, M.metal, 0, 0, 0, head);
-        box(0.18, 0.16, 0.2, M.dark, 0, 0.02, -0.25, head);
-        const barrel = cyl(0.035, 0.6, M.dark, 0, 0.02, 0.45, head);
-        barrel.rotation.x = Math.PI / 2;
-        const box2 = box(0.12, 0.14, 0.18, M.red, 0.2, -0.05, -0.05, head); // caixa de munição
-        box2.rotation.y = 0.1;
-        const flash = new THREE.Sprite(M.flash);
-        flash.scale.setScalar(0.5);
-        flash.position.set(0, 0.02, 0.8);
-        flash.visible = false;
-        head.add(flash);
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), M.lampGreen);
-        lamp.position.set(0, 0.14, 0.1);
-        head.add(lamp);
-        const tracerGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]);
-        const tracer = new THREE.Line(tracerGeo, M.tracer);
-        tracer.visible = false;
-        tracer.frustumCulled = false;
-        group.add(tracer);
-        Object.assign(out, { head, flash, lamp, tracer });
+      case 'turret':
+        Object.assign(out, turretModel({ group, box, cyl, M }));
         break;
-      }
-      case 'flamer': {
-        cyl(0.26, 0.12, M.dark, 0, 0.06, 0, group, 14);
-        const tank = cyl(0.13, 0.7, M.red, 0, 0.47, -0.08, group, 12);
-        tank.castShadow = true;
-        const head = new THREE.Group();
-        head.position.y = 0.95;
-        group.add(head);
-        box(0.2, 0.18, 0.3, M.metal, 0, 0, 0, head);
-        const nozzle = cyl(0.05, 0.45, M.dark, 0, 0, 0.35, head);
-        nozzle.rotation.x = Math.PI / 2;
-        const pilot = new THREE.Sprite(M.flash);
-        pilot.scale.setScalar(0.12);
-        pilot.position.set(0, 0, 0.6);
-        head.add(pilot);
-        const N = 90;
-        const geo = new THREE.BufferGeometry();
-        const pos = new Float32Array(N * 3).fill(-100);
-        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        const pts = new THREE.Points(geo, M.fire);
-        pts.frustumCulled = false;
-        group.add(pts);
-        const light = new THREE.PointLight(0xff8a3a, 0, 6, 1.6);
-        light.position.set(0, 1.0, 0.6);
-        group.add(light);
-        Object.assign(out, { head, pts, pos, vel: new Float32Array(N * 3), life: new Float32Array(N), light });
+      case 'flamer':
+        Object.assign(out, flamerModel({ group, box, cyl, M }));
         break;
-      }
       case 'anchor': {
         cyl(0.3, 0.1, M.dark, 0, 0.05, 0, group, 16);
         cyl(0.07, 1.3, M.metal, 0, 0.7, 0, group, 10);
@@ -255,7 +210,7 @@ export class BuildPieces {
         break;
       }
       default:
-        Object.assign(out, extraModel(id, { group, box, cyl, M, G, H }));
+        Object.assign(out, CRAFT_MODELS[id] ? CRAFT_MODELS[id]({ group, box, cyl, M, G, H }) : extraModel(id, { group, box, cyl, M, G, H }));
         break;
     }
     return out;

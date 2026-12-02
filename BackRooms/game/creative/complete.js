@@ -48,6 +48,7 @@ const ARGS = {
   carregar: (a) => (a.length === 0 ? slots() : []),
   controlar: (a, g) => (a.length === 0 ? g.party.members.map((m) => m.char.name.toLowerCase()) : []),
   grupo: (a) => (a.length === 0 ? ['seguir', 'esperar'] : []),
+  jerry: (a) => (a.length === 0 ? ['aqui', 'voando', 'domar', 'seguir', 'controlar', 'voltar', 'soltar', 'sumir', 'info'] : []),
   andar: (a, g) => {
     const f = g.world.current?.biome.vertical?.floors;
     if (a.length || !f) return [];

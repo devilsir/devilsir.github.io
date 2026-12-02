@@ -117,7 +117,7 @@ export function installSampleOverrides(Engine) {
   wrap(P, 'setDrone', function (orig, level) {
     if (!this.hasSample('suspense')) return orig(level);
     orig(level * 0.45);
-    if (!this._tension) this._tension = this.sampleLoop('suspense', { gain: 0.5, out: this.amb });
+    if (!this._tension) this._tension = this.sampleLoop('suspense', { gain: 0.5, out: this.tensionBus || this.amb });
     this._tension?.set(level, 0.6);
   });
 
@@ -135,11 +135,16 @@ export function installSampleOverrides(Engine) {
     },
     /** Começou uma perseguição. */
     chaseStart() {
-      this.playSample('stinger', { gain: 0.7 });
+      this.playSample('stinger', { gain: 0.6 });
+      this.horrorHit?.(0.45);
     },
     /** Uma entidade percebeu você (antes de correr): grito/rosnado posicional. */
     entityNotice(pos) {
-      if (!this.playSample('growl', { pos, ref: 4, gain: 0.95, rate: R(0.8, 0.95) })) this.jumpscare?.();
+      // corte seco de tudo, depois rosnado + impacto (director.js)
+      if (this.noticeCut) {
+        this.noticeCut(pos);
+        this.playSample('growl', { pos, ref: 4, gain: 0.9, rate: R(0.8, 0.95), delay: 0.32 });
+      } else if (!this.playSample('growl', { pos, ref: 4, gain: 0.95, rate: R(0.8, 0.95) })) this.jumpscare?.();
     },
     /** Uma entidade caçando chegou perto: respiração/rosnado bem perto. */
     entityClose(pos) {
@@ -183,6 +188,30 @@ export function installSampleOverrides(Engine) {
       if (!this.hasSample('crowd')) return null;
       const out = this.createEmitter(pos.x, 1.4, pos.z, 3, 1.4);
       const l = this.sampleLoop('crowd', { out, gain: 0.5 });
+      if (!l) return null;
+      l.set(1, 1);
+      const stop = l.stop;
+      l.stop = (f = 0.5) => {
+        stop(f);
+        setTimeout(() => out.disconnect(), f * 1000 + 200);
+      };
+      return l;
+    },
+    // ---- Jerry (Entidade 7) e Seguidores — game/jerry/ ------------------------
+    jerrySquawk(pos) {
+      return this.playSample('jerry_squawk', { pos, ref: 3, gain: 0.75, rate: R(1.0, 1.3) });
+    },
+    wingFlap(pos) {
+      return this.playSample('jerry_wings', { pos, ref: 2, gain: 0.55, rate: R(0.9, 1.2) });
+    },
+    paper(pos) {
+      return this.playSample('paper', { pos, ref: 1.5, gain: 0.45, rate: R(0.9, 1.15), duration: 1.6 });
+    },
+    /** Cântico da Sala do Jerry (loop posicional). */
+    jerryChant(pos) {
+      if (!this.hasSample('jerry_chant')) return null;
+      const out = this.createEmitter(pos.x, 1.4, pos.z, 3, 1.2);
+      const l = this.sampleLoop('jerry_chant', { out, gain: 0.4 });
       if (!l) return null;
       l.set(1, 1);
       const stop = l.stop;

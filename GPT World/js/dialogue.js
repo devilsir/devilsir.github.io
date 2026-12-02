@@ -1,5 +1,16 @@
 const escapeHTML = (value="") => String(value).replace(/[&<>'"]/g,(char)=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"})[char]);
 
+function speakerTheme(speaker="") {
+  const s = String(speaker || "").toLowerCase();
+  if (s.includes("lucas")) return "lucas";
+  if (s.includes("timb")) return "timbo";
+  if (s.includes("eliara")) return "eliara";
+  if (s.includes("dagra")) return "dagra";
+  if (s.includes("gpt") || s.includes("fragmento") || s.includes("memória primordial")) return "gpt";
+  if (s.includes("memória rejeitada") || s.includes("órgão") || s.includes("coração") || s.includes("pulmão") || s.includes("medula") || s.includes("estômago") || s.includes("cérebro") || s.includes("torre")) return "tower";
+  return "npc";
+}
+
 export class DialogueSystem {
   constructor(layer, getState, audio) {
     this.layer = layer;
@@ -11,8 +22,10 @@ export class DialogueSystem {
     this.typing = false;
     this.timer = null;
     this.currentText = "";
+    this.currentSpeaker = "";
     this.resolve = null;
     this.choices = null;
+    this.choicesVisible = false;
     this.auto = false;
     this.historyOpen = false;
   }
@@ -22,6 +35,7 @@ export class DialogueSystem {
     this.lines = lines;
     this.index = 0;
     this.choices = choices;
+    this.choicesVisible = false;
     this.auto = Boolean(this.getState()?.settings?.autoDialogue);
     this.layer.hidden = false;
     this.layer.innerHTML = `
@@ -59,6 +73,16 @@ export class DialogueSystem {
       }
     });
     this.keyHandler = (event) => {
+      if (this.choicesVisible && ["1","2","3","4"].includes(event.key)) {
+        const idx = Number(event.key) - 1;
+        const choice = this.choices?.[idx];
+        if (choice) {
+          event.preventDefault();
+          this.audio.confirm();
+          this.finish(choice.value ?? null);
+        }
+        return;
+      }
       if (["Enter","Space"].includes(event.code)) { event.preventDefault(); this.advance(); }
       if (event.code === "KeyH") this.toggleHistory();
     };
@@ -71,13 +95,23 @@ export class DialogueSystem {
     clearTimeout(this.timer);
     const line = this.lines[this.index];
     if (!line) return this.finish(null);
+    const box = this.layer.querySelector(".dialogue-box");
+    const portraitWrap = this.layer.querySelector(".dialogue-portrait");
     const portrait = this.layer.querySelector(".dialogue-portrait img");
-    portrait.src = line.portrait || "";
+    if (box) box.dataset.speakerTheme = speakerTheme(line.speaker);
+    if (line.portrait) {
+      portrait.src = line.portrait;
+      portraitWrap.style.display = "";
+    } else {
+      portrait.removeAttribute("src");
+      portraitWrap.style.display = "none";
+    }
     portrait.alt = line.speaker || "Retrato";
-    this.layer.querySelector(".dialogue-speaker strong").textContent = line.speaker || "Voz";
+    this.currentSpeaker = line.speaker || "Voz";
+    this.layer.querySelector(".dialogue-speaker strong").textContent = this.currentSpeaker;
     this.layer.querySelector(".dialogue-speaker span").textContent = line.title || "";
     this.currentText = line.text || "";
-    this.history.push({speaker:line.speaker || "Voz",text:this.currentText});
+    this.history.push({speaker:this.currentSpeaker,text:this.currentText});
     if (this.history.length > 80) this.history.shift();
     this.typeText(this.currentText);
   }
@@ -93,7 +127,10 @@ export class DialogueSystem {
     this.timer = setInterval(() => {
       index += 1;
       target.textContent = text.slice(0,index);
-      if (index % 4 === 0 && text[index] !== " ") this.audio.tone(360 + (index % 5) * 16,.016,"square",.012);
+      if (index % 4 === 0 && text[index] !== " ") {
+        if (this.audio.speakerTone) this.audio.speakerTone(this.currentSpeaker, index);
+        else this.audio.tone(360 + (index % 5) * 16,.016,"square",.012);
+      }
       if (index >= text.length) {
         clearInterval(this.timer);
         this.typing = false;
@@ -104,6 +141,7 @@ export class DialogueSystem {
 
   advance() {
     if (this.historyOpen) return this.toggleHistory();
+    if (this.choicesVisible) return;
     this.audio.ui();
     if (this.typing) {
       clearInterval(this.timer);
@@ -124,13 +162,14 @@ export class DialogueSystem {
   showChoices() {
     const box = this.layer.querySelector(".dialogue-choices");
     box.hidden = false;
-    box.innerHTML = this.choices.map((choice,index)=>`<button data-choice="${index}"><strong>${escapeHTML(choice.label)}</strong>${choice.description ? `<span>${escapeHTML(choice.description)}</span>` : ""}</button>`).join("");
+    this.choicesVisible = true;
+    box.innerHTML = this.choices.map((choice,index)=>`<button data-choice="${index}"><strong><kbd>${index+1}</kbd> ${escapeHTML(choice.label)}</strong>${choice.description ? `<span>${escapeHTML(choice.description)}</span>` : ""}</button>`).join("");
     box.querySelectorAll("button").forEach((button) => button.addEventListener("click",()=>{
       const choice = this.choices[Number(button.dataset.choice)];
       this.audio.confirm();
       this.finish(choice?.value ?? null);
     }));
-    this.layer.querySelector(".dialogue-next").textContent = "ESCOLHA UMA RESPOSTA";
+    this.layer.querySelector(".dialogue-next").textContent = "ESCOLHA UMA RESPOSTA (1-" + this.choices.length + ")";
   }
 
   toggleHistory() {
@@ -152,6 +191,7 @@ export class DialogueSystem {
   finish(value) {
     clearInterval(this.timer); clearTimeout(this.timer);
     window.removeEventListener("keydown",this.keyHandler);
+    this.choicesVisible = false;
     const state = this.getState();
     if (this.dialogueId && state && !state.dialogueSeen.includes(this.dialogueId)) state.dialogueSeen.push(this.dialogueId);
     this.layer.hidden = true;

@@ -1,9 +1,9 @@
 export const GRAPHICS_QUALITY = {
-  lite:        { maxPixels: 64000,   minScale: 2.15, fps: 24, textureSize: 128, effects: 0, fog: 0.014 },
-  performance: { maxPixels: 112000,  minScale: 1.75, fps: 30, textureSize: 128, effects: 1, fog: 0.014 },
-  balanced:    { maxPixels: 270000,  minScale: 1.25, fps: 45, textureSize: 256, effects: 2, fog: 0.017 },
-  high:        { maxPixels: 650000,  minScale: 1,    fps: 60, textureSize: 256, effects: 3, fog: 0.019 },
-  cinematic:   { maxPixels: 2100000, minScale: 1,    fps: 60, textureSize: 512, effects: 4, fog: 0.021 }
+  lite:        { maxPixels: 64000,   minScale: 2.15, fps: 30, textureSize: 128, effects: 0, fog: 0.014, viewRange: 145 },
+  performance: { maxPixels: 112000,  minScale: 1.75, fps: 60, textureSize: 128, effects: 1, fog: 0.014, viewRange: 155 },
+  balanced:    { maxPixels: 270000,  minScale: 1.25, fps: 60, textureSize: 256, effects: 2, fog: 0.017, viewRange: 170 },
+  high:        { maxPixels: 650000,  minScale: 1,    fps: 60, textureSize: 256, effects: 3, fog: 0.019, viewRange: 190 },
+  cinematic:   { maxPixels: 2100000, minScale: 1,    fps: 60, textureSize: 512, effects: 4, fog: 0.021, viewRange: 220 }
 };
 
 export const GRAPHICS_OPTIONS = [

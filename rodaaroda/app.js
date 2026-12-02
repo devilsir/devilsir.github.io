@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { dataStore, uid, nowIso } from './data-store.js?v=20261003-clean3';
-import { createPlatformUI } from './platform-ui.js?v=20261003-clean3';
+import { dataStore, uid, nowIso } from './data-store.js?v=20261201-bank2';
+import { createPlatformUI } from './platform-ui.js?v=20261201-bank2';
 
 const config = window.SILVIO_CONFIG || {};
 
@@ -104,6 +104,40 @@ const normalizeText = (value) => String(value || '')
   .trim()
   .replace(/\s+/g, ' ');
 
+// Accent-insensitive guesses, with optional spaces and hyphens in complete answers.
+// Display always retains the original orthography.
+const normalizeSolution = value => normalizeText(value).replace(/[\s‐‑‒–—−-]/g, '');
+const wheelStage = wheelCanvas.closest('.wheel-stage');
+const reduceWheelMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function renderHints() {
+  if (!hintDisplay) return;
+  const used = game.roundState?.hintsUsed || [];
+  const total = game.puzzle?.hints?.length || 0;
+  hintDisplay.replaceChildren();
+  hintDisplay.hidden = !used.length;
+  if (!used.length) return;
+  const title = document.createElement('strong');
+  title.className = 'hint-progress';
+  title.textContent = `${multiplayer.active ? 'DICAS DA SALA' : 'DICAS REVELADAS'} • ${used.length}/${Math.max(total, used.length)}`;
+  const list = document.createElement('ol');
+  used.forEach((hint, i) => {
+    const li = document.createElement('li');
+    li.textContent = typeof hint === 'string' ? hint : (hint.text || '');
+    if (multiplayer.active && hint && typeof hint === 'object' && hint.player) {
+      const meta = document.createElement('small');
+      meta.className = 'hint-payer';
+      const paid = Math.max(0, Number(hint.penalty) || 0);
+      meta.textContent = `${hint.player} • ${paid ? `−${paid.toLocaleString('pt-BR')} pts` : 'sem desconto'}`;
+      li.append(meta);
+    }
+    if (i === used.length - 1) li.className = 'is-latest';
+    list.append(li);
+  });
+  hintDisplay.append(title, list);
+  hintDisplay.scrollTop = hintDisplay.scrollHeight;
+}
+
 function setToast(message, kind = '') {
   if (!toast) return;
   toast.textContent = message;
@@ -122,9 +156,21 @@ const platformUI = createPlatformUI({ store: dataStore, config, toast: setToast 
 let gameRules = { ...(config.defaultRules || {}) };
 let lastGameSetup = { themeIds: [], difficulty: 'all', rounds: 3, noRepeat: true, randomMix: true };
 
-async function loadPersistentGameConfig() {
+function rulesForSession(rules) {
+  const base = config.defaultRules || {};
+  const incoming = rules && typeof rules === 'object' && !Array.isArray(rules) ? rules : {};
+  return {
+    ...base, ...incoming,
+    hintPenalties: (Array.isArray(incoming.hintPenalties) ? incoming.hintPenalties : (base.hintPenalties || [])).slice(0, 12).map(value => Math.max(0, Number.isFinite(Number(value)) ? Number(value) : 0)),
+    difficultyMultipliers: { ...(base.difficultyMultipliers || {}), ...(incoming.difficultyMultipliers || {}) },
+  };
+}
+
+async function loadPersistentGameConfig({ newMatch = false } = {}) {
   await dataStore.ready;
-  gameRules = { ...(config.defaultRules || {}), ...(await dataStore.getKv('rules', config.defaultRules || {})) };
+  const storedRules = await dataStore.getKv('rules', config.defaultRules || {});
+  // Settings saved on a guest browser must never override the host's match rules.
+  if (newMatch || !multiplayer.gameStarted || !multiplayer.active) gameRules = rulesForSession(storedRules);
   lastGameSetup = { ...lastGameSetup, ...(await dataStore.getKv('lastSetup', {})) };
 }
 loadPersistentGameConfig().then(() => {
@@ -150,6 +196,7 @@ async function offerResumeSession() {
     multiplayer.active = false;
     game.setup = { ...lastGameSetup, ...(saved.setup || {}) };
     game.session = saved.session;
+    gameRules = rulesForSession(game.session.rules || gameRules);
     game.round = Number(saved.round) || 1;
     game.players = saved.players.map((player, index) => ({
       name: player.name || `Jogador ${index + 1}`,
@@ -160,8 +207,14 @@ async function offerResumeSession() {
     game.currentPlayerIndex = clamp(Number(saved.currentPlayerIndex) || 0, 0, Math.max(0, game.players.length - 1));
     game.puzzle = { ...saved.puzzle };
     game.guessed = new Set(Array.isArray(saved.guessed) ? saved.guessed : []);
-    game.phase = saved.phase || 'spin';
+    game.currentWheelSegment = saved.currentWheelSegment || null;
+    game.phase = saved.phase === 'letter' && !game.currentWheelSegment ? 'spin' : (saved.phase || 'spin');
     game.roundState = saved.roundState || null;
+    game.comboByPlayer = { ...(saved.comboByPlayer || {}) };
+    game.historyFinalized = false;
+    wheelAngle = Number(saved.wheelAngle) || 0;
+    wheelResult.textContent = game.currentWheelSegment?.label || (game.phase === 'solved' ? 'rodada concluída' : 'gire a roda');
+    drawWheel();
     game.wardrobeActive = false;
     game.finale = false;
     modeMenu?.classList.add('is-hidden');
@@ -170,11 +223,11 @@ async function offerResumeSession() {
     if (wardrobePanel) wardrobePanel.hidden = true;
     categoryDisplay.textContent = game.puzzle.category || game.puzzle.theme || '—';
     if (questionDisplay) questionDisplay.textContent = game.puzzle.question || `Tema: ${game.puzzle.category || 'GERAL'}`;
-    const used = game.roundState?.hintsUsed || [];
-    if (hintDisplay) { hintDisplay.hidden = !used.length; hintDisplay.textContent = used.length ? `DICA ${used.length}/${game.puzzle.hints?.length || used.length} • ${used[used.length - 1]?.text || ''}` : ''; }
+    renderHints();
     roundDisplay.textContent = String(game.round);
     updatePlayersUI(); updateRoundLights(); buildPuzzleBoard(); syncControls(); applyPlayerCharacter(currentPlayer());
-    phaseDisplay.textContent = `${currentPlayer().name}: ${game.phase === 'letter' ? 'escolha uma letra' : 'gire para jogar'}`;
+    phaseDisplay.textContent = game.phase === 'solved' ? 'Rodada concluída' : `${currentPlayer().name}: ${game.phase === 'letter' ? 'escolha uma letra' : 'gire para jogar'}`;
+    if (game.phase === 'solved' && game.round >= (Number(game.setup.rounds) || 3)) setTimeout(() => startFinale(), 400);
     setToast('Partida restaurada', 'good');
   });
 }
@@ -223,6 +276,7 @@ let game = {
   roundState: null,
   comboByPlayer: {},
   historyFinalized: false,
+  roundStarting: false,
 };
 
 const multiplayer = {
@@ -241,6 +295,9 @@ const multiplayer = {
   processedEventIds: new Set(),
   applyingRemote: false,
   initializingGame: false,
+  pendingSnapshots: 0,
+  resyncRequired: false,
+  hintPending: false,
   inviteUrl: '',
   serverBase: '',
 };
@@ -401,7 +458,7 @@ function localMultiplayerIndex() {
 
 function canLocalInteract() {
   if (!multiplayer.active) return true;
-  if (!multiplayer.gameStarted || multiplayer.applyingRemote || game.finale || game.wardrobeActive) return false;
+  if (!multiplayer.gameStarted || multiplayer.applyingRemote || multiplayer.pendingSnapshots || multiplayer.resyncRequired || multiplayer.hintPending || game.finale || game.wardrobeActive) return false;
   return currentPlayer()?.id === multiplayer.playerId;
 }
 
@@ -564,6 +621,9 @@ async function connectMultiplayer(kind) {
     multiplayer.processedEventIds.clear();
     multiplayer.localReady = false;
     multiplayer.initializingGame = false;
+    multiplayer.pendingSnapshots = 0;
+    multiplayer.resyncRequired = false;
+    multiplayer.hintPending = false;
     await loadInviteUrl();
     beginMultiplayerWardrobe(data.lobby);
     startLobbyPolling();
@@ -688,39 +748,47 @@ let multiplayerSnapshotSequence = 0;
 
 function pushMultiplayerSnapshot(reason = 'state') {
   if (!multiplayer.active || !multiplayer.gameStarted || multiplayer.applyingRemote || !multiplayer.lobbyCode) {
-    return Promise.resolve();
+    return Promise.resolve(false);
   }
+  if (multiplayer.resyncRequired) return Promise.resolve(false);
 
-  // Capture the state NOW, then serialize every write through one queue. Without
-  // this, a fast LETTER click can overtake the previous WHEEL snapshot and an
-  // older request may arrive at the server after the turn has already changed.
   const snapshot = serializeGameSnapshot(reason);
   const sequence = ++multiplayerSnapshotSequence;
-  const payload = {
-    code: multiplayer.lobbyCode,
-    playerId: multiplayer.playerId,
-    sequence,
-    snapshot,
-  };
+  const payload = { code: multiplayer.lobbyCode, playerId: multiplayer.playerId, sequence, snapshot };
+  const sameRoom = () => multiplayer.active && multiplayer.lobbyCode === payload.code && multiplayer.playerId === payload.playerId;
+  multiplayer.pendingSnapshots++;
+  syncControls();
 
   multiplayerSnapshotQueue = multiplayerSnapshotQueue
     .catch(() => {})
     .then(async () => {
-      // If this client no longer owns the turn, the server will also reject the
-      // stale write. Keeping the request queued preserves action order locally.
-      const data = await apiRequest('/api/lobby/snapshot', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-      if (Number.isFinite(data.revision)) {
-        multiplayer.lastRevision = Math.max(multiplayer.lastRevision, data.revision);
-      }
+      if (!sameRoom() || multiplayer.resyncRequired) return false;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        const data = await apiRequest('/api/lobby/snapshot', {
+          method: 'POST', body: JSON.stringify(payload), signal: controller.signal,
+        });
+        if (!sameRoom()) return false;
+        if (Number.isFinite(data.revision)) multiplayer.lastRevision = Math.max(multiplayer.lastRevision, data.revision);
+        return true;
+      } finally { clearTimeout(timeout); }
     })
     .catch((error) => {
       console.warn(`[multiplayer] snapshot ${sequence} (${reason}) rejeitado:`, error);
-      // A rejected stale snapshot normally means the authoritative turn already
-      // advanced. Pull it immediately instead of waiting for the next poll tick.
-      setTimeout(() => pollLobby(), 0);
+      if (sameRoom()) {
+        // A timeout is ambiguous: the server may already have applied the action.
+        // Never retry a purchase blindly. Recover the authoritative state first.
+        multiplayer.resyncRequired = true;
+        setToast('Sincronizando com o servidor antes de continuar…', 'bad');
+      }
+      return false;
+    })
+    .finally(() => {
+      if (!sameRoom()) return;
+      multiplayer.pendingSnapshots = Math.max(0, multiplayer.pendingSnapshots - 1);
+      syncControls();
+      if (!multiplayer.pendingSnapshots && multiplayer.resyncRequired) setTimeout(pollLobby, 0);
     });
 
   return multiplayerSnapshotQueue;
@@ -730,22 +798,28 @@ function applyRemoteSnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshot.players) || !snapshot.players.length) {
     console.warn('[multiplayer] snapshot inválido ignorado:', snapshot);
     setToast('Estado multiplayer inválido recebido; aguardando nova sincronização', 'bad');
-    return;
+    return false;
   }
   if (snapshot.puzzle && typeof snapshot.puzzle !== 'object') {
     console.warn('[multiplayer] puzzle inválido no snapshot:', snapshot.puzzle);
     setToast('Pergunta multiplayer inválida; aguardando nova sincronização', 'bad');
-    return;
+    return false;
   }
   if (!snapshot.finale) platformUI.hideResults?.();
   const previousTurnOwnerId = currentPlayer()?.id || '';
+  const previousRoundKey = `${game.session?.id || ''}:${game.round}:${game.puzzle?.id || ''}`;
+  const previousHintCount = game.roundState?.hintsUsed?.length || 0;
   const shouldStartFinale = Boolean(snapshot.finale) && !game.finale;
   multiplayer.applyingRemote = true;
   closeWardrobeForGame();
   multiplayer.gameStarted = true;
   game.round = Number(snapshot.round) || 1;
   if (snapshot.setup && typeof snapshot.setup === 'object') game.setup = { ...snapshot.setup };
-  if (snapshot.session && typeof snapshot.session === 'object') game.session = JSON.parse(JSON.stringify(snapshot.session));
+  if (snapshot.session && typeof snapshot.session === 'object') {
+    if (game.session?.id !== snapshot.session.id) game.historyFinalized = false;
+    game.session = JSON.parse(JSON.stringify(snapshot.session));
+    gameRules = rulesForSession(game.session.rules);
+  }
   game.roundState = snapshot.roundState && typeof snapshot.roundState === 'object' ? JSON.parse(JSON.stringify(snapshot.roundState)) : null;
   game.comboByPlayer = snapshot.comboByPlayer && typeof snapshot.comboByPlayer === 'object' ? { ...snapshot.comboByPlayer } : {};
   game.players = Array.isArray(snapshot.players) ? snapshot.players.map((player, index) => ({
@@ -773,7 +847,7 @@ function applyRemoteSnapshot(snapshot) {
   }
   cancelAnimationFrame(wheelAnimationFrame);
   if (Number.isFinite(snapshot.wheelAngle)) wheelAngle = snapshot.wheelAngle;
-  game.finale = false;
+  game.finale = Boolean(snapshot.finale && !shouldStartFinale);
 
   updateScore();
   updateRoundLights();
@@ -781,11 +855,7 @@ function applyRemoteSnapshot(snapshot) {
   if (categoryDisplay) categoryDisplay.textContent = game.puzzle?.category || '—';
   if (questionDisplay) questionDisplay.textContent = game.puzzle?.question || (game.puzzle?.category ? `Tema: ${game.puzzle.category}` : '—');
   if (snapshot.reason === 'round-win' && game.roundState?.solvedBy) showRoundResult(game.roundState.solvedBy, game.roundState.solveBonus || 0, game.round);
-  if (hintDisplay) {
-    const used = game.roundState?.hintsUsed || [];
-    hintDisplay.hidden = !used.length;
-    hintDisplay.textContent = used.length ? `DICA ${used.length}/${game.puzzle?.hints?.length || used.length} • ${used[used.length - 1]?.text || used[used.length - 1] || ''}` : '';
-  }
+  renderHints();
   if (wheelResult) wheelResult.textContent = snapshot.wheelResultText || (game.currentWheelSegment?.label || 'gire a roda');
   if (phaseDisplay) phaseDisplay.textContent = snapshot.phaseText || `${currentPlayer()?.name || 'Jogador'}: gire para jogar`;
   if (solvePanel) solvePanel.hidden = true;
@@ -797,6 +867,16 @@ function applyRemoteSnapshot(snapshot) {
   // intentionally returns false. Re-enable interaction first, then recalculate
   // every turn-sensitive control for the player whose turn just arrived.
   multiplayer.applyingRemote = false;
+  multiplayer.resyncRequired = false;
+  const nextRoundKey = `${game.session?.id || ''}:${game.round}:${game.puzzle?.id || ''}`;
+  const used = game.roundState?.hintsUsed || [];
+  if (previousRoundKey === nextRoundKey && used.length > previousHintCount) {
+    const latest = used[used.length - 1];
+    if (latest && typeof latest === 'object' && latest.playerId !== multiplayer.playerId) {
+      const cost = Math.max(0, Number(latest.penalty) || 0);
+      setToast(`${latest.player || 'Outro jogador'} revelou a dica ${used.length} • ${cost ? `−${cost} pts` : 'sem desconto'}`, 'good');
+    }
+  }
   syncControls();
   // Some browsers can still have the old disabled state queued from the same
   // event loop turn. Recompute once more after DOM/state settling.
@@ -805,6 +885,8 @@ function applyRemoteSnapshot(snapshot) {
   });
 
   if (shouldStartFinale) startFinale({ remote: true });
+  else if (game.phase === 'solved' && currentPlayer()?.id === multiplayer.playerId) scheduleOnlineRoundContinuation();
+  return true;
 }
 
 async function initializeMultiplayerGame(lobby) {
@@ -825,7 +907,7 @@ async function initializeMultiplayerGame(lobby) {
   game.currentPlayerIndex = 0;
   game.round = 1;
   game.finale = false;
-  await loadPersistentGameConfig();
+  await loadPersistentGameConfig({ newMatch: true });
   game.setup = { ...lastGameSetup };
   createMatchSession();
   multiplayer.gameStarted = true;
@@ -959,21 +1041,25 @@ function handleLobbyStatus(lobby) {
       return;
     }
     if (multiplayerCountdown) multiplayerCountdown.hidden = true;
-    if (!multiplayer.gameStarted || lobby.revision > multiplayer.lastRevision) applyRemoteSnapshot(lobby.snapshot);
+    if (!multiplayer.gameStarted || lobby.revision > multiplayer.lastRevision || multiplayer.resyncRequired) return applyRemoteSnapshot(lobby.snapshot);
+    return true;
   }
 }
 
 async function pollLobby() {
-  if (!multiplayer.active || multiplayer.polling) return;
+  if (!multiplayer.active || multiplayer.polling || multiplayer.pendingSnapshots) return;
   multiplayer.polling = true;
   try {
     const query = new URLSearchParams({ code: multiplayer.lobbyCode, playerId: multiplayer.playerId, _: String(Date.now()) });
     const data = await apiRequest(`/api/lobby/state?${query.toString()}`, { method: 'GET', headers: {} });
     const lobby = data.lobby;
+    // A poll that began before a local write may complete after it. Do not
+    // replace optimistic state with an older or intermediate revision.
+    if (!multiplayer.active || lobby.code !== multiplayer.lobbyCode || multiplayer.pendingSnapshots || lobby.revision < multiplayer.lastRevision) return;
     const changed = lobby.revision !== multiplayer.lastRevision;
-    if (changed || lobby.status === 'countdown' || !multiplayer.gameStarted) {
-      handleLobbyStatus(lobby);
-      multiplayer.lastRevision = Math.max(multiplayer.lastRevision, lobby.revision);
+    if (changed || multiplayer.resyncRequired || lobby.status === 'countdown' || !multiplayer.gameStarted) {
+      const applied = handleLobbyStatus(lobby);
+      if (applied !== false) multiplayer.lastRevision = Math.max(multiplayer.lastRevision, lobby.revision);
     }
     // Recompute every turn-sensitive control on every authoritative poll.
     // This prevents a disabled GIRAR/keyboard state from surviving when the
@@ -1012,7 +1098,11 @@ function updatePlayersUI() {
   game.players.forEach((item, index) => {
     const pill = document.createElement('div');
     pill.className = `player-pill${index === game.currentPlayerIndex ? ' is-current' : ''}`;
-    pill.innerHTML = `<span>${item.name}</span><strong>${item.score.toLocaleString('pt-BR')}</strong>`;
+    const label = document.createElement('span');
+    label.textContent = item.name;
+    const value = document.createElement('strong');
+    value.textContent = item.score.toLocaleString('pt-BR');
+    pill.append(label, value);
     playerStrip.appendChild(pill);
   });
 }
@@ -1231,7 +1321,7 @@ function createMatchSession() {
     startedAt: nowIso(),
     startedAtMs: Date.now(),
     mode: multiplayer.active ? 'multiplayer' : 'single',
-    selectedThemes: (game.setup?.themeIds || []).map((id) => dataStore.cache.themes.find((theme) => theme.id === id)?.name || id),
+    selectedThemes: (game.setup?.themeIds?.length ? game.setup.themeIds : dataStore.cache.themes.filter(t => t.enabled).map(t => t.id)).map((id) => dataStore.cache.themes.find((theme) => theme.id === id)?.name || id),
     setup: JSON.parse(JSON.stringify(game.setup || {})),
     rules: JSON.parse(JSON.stringify(gameRules || {})),
     usedQuestionIds: [],
@@ -1244,7 +1334,7 @@ function createMatchSession() {
 
 async function startConfiguredMatch(setup = lastGameSetup) {
   platformUI.hideResults?.();
-  await loadPersistentGameConfig();
+  await loadPersistentGameConfig({ newMatch: true });
   game.setup = { ...lastGameSetup, ...(setup || {}) };
   lastGameSetup = { ...game.setup };
   game.round = 1;
@@ -1269,7 +1359,7 @@ async function requestLocalGameSetup() {
 }
 
 async function startRound({ increment = false } = {}) {
-  if (game.finale) return;
+  if (game.finale || game.roundStarting) return;
   if (!game.session) createMatchSession();
   if (increment) game.round += 1;
   const totalRounds = Math.max(1, Number(game.setup?.rounds) || 3);
@@ -1278,16 +1368,21 @@ async function startRound({ increment = false } = {}) {
     return;
   }
 
+  game.roundStarting = true;
+  syncControls();
   try {
     game.puzzle = await pickPuzzle();
   } catch (error) {
     console.error('[conteúdo] falha ao selecionar pergunta:', error);
     setToast(error.message || 'Nenhuma pergunta disponível', 'bad');
     if (questionDisplay) questionDisplay.textContent = 'Não há perguntas disponíveis para estes filtros.';
+    game.roundStarting = false;
+    game.puzzle = null;
     game.phase = 'spin';
     syncControls();
     return;
   }
+  game.roundStarting = false;
 
   game.guessed = new Set();
   game.phase = 'spin';
@@ -1316,7 +1411,7 @@ async function startRound({ increment = false } = {}) {
   phaseDisplay.textContent = `${currentPlayer().name}: gire para jogar`;
   categoryDisplay.textContent = game.puzzle.category;
   if (questionDisplay) questionDisplay.textContent = game.puzzle.question || `Tema: ${game.puzzle.category}`;
-  if (hintDisplay) { hintDisplay.hidden = true; hintDisplay.textContent = ''; }
+  renderHints();
   roundDisplay.textContent = String(game.round);
   updateScore();
   updateRoundLights();
@@ -1341,6 +1436,9 @@ function saveActiveSession() {
     puzzle: game.puzzle,
     guessed: [...game.guessed],
     phase: game.phase,
+    currentWheelSegment: game.currentWheelSegment,
+    wheelAngle,
+    comboByPlayer: game.comboByPlayer,
     roundState: game.roundState,
   };
   dataStore.setKv('activeSession', snapshot).catch(() => {});
@@ -1370,45 +1468,37 @@ function updateRoundLights() {
   });
 }
 
-function splitPhraseIntoLines(phrase, maxCols = 14, maxRows = 3) {
-  const words = String(phrase || '').split(/\s+/).filter(Boolean);
+function splitPhraseIntoLines(phrase, maxCols = 14) {
+  const words = String(phrase || '').trim().split(/\s+/).filter(Boolean);
   const lines = [];
   let current = '';
-
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (candidate.length <= maxCols) {
-      current = candidate;
-    } else {
-      if (current) lines.push(current);
-      if (word.length <= maxCols) {
-        current = word;
-      } else {
-        let rest = word;
-        while (rest.length > maxCols && lines.length < maxRows - 1) {
-          lines.push(rest.slice(0, maxCols));
-          rest = rest.slice(maxCols);
-        }
-        current = rest;
-      }
+  for (let word of words) {
+    if (current && current.length + 1 + word.length <= maxCols) {
+      current += ` ${word}`;
+      continue;
     }
+    if (current) { lines.push(current); current = ''; }
+    while (word.length > maxCols) {
+      lines.push(word.slice(0, maxCols));
+      word = word.slice(maxCols);
+    }
+    current = word;
   }
   if (current) lines.push(current);
-
-  while (lines.length > maxRows) {
-    const tail = lines.pop();
-    lines[lines.length - 1] = `${lines[lines.length - 1]} ${tail}`.slice(0, maxCols);
-  }
-  return lines.slice(0, maxRows);
+  return lines;
 }
 
 function buildPuzzleBoard() {
   puzzleBoard.innerHTML = '';
   if (!game.puzzle) return;
 
-  const cols = 14;
-  const rows = 3;
-  const lines = splitPhraseIntoLines(game.puzzle.phrase, cols, rows);
+  const longestWord = Math.max(0, ...String(game.puzzle.phrase || '').split(/\s+/).map(word => word.length));
+  const cols = Math.max(14, Math.min(20, longestWord));
+  const lines = splitPhraseIntoLines(game.puzzle.phrase, cols);
+  const rows = Math.max(3, lines.length);
+  puzzleBoard.style.setProperty('--puzzle-cols', cols);
+  puzzleBoard.style.setProperty('--puzzle-rows', rows);
+  puzzleBoard.classList.toggle('is-wide', cols > 14);
   const topPad = Math.max(0, Math.floor((rows - lines.length) / 2));
   const boardRows = Array.from({ length: rows }, () => Array(cols).fill(null));
 
@@ -1459,42 +1549,66 @@ function buildKeyboard() {
   });
 }
 
+function hintQuote() {
+  const used = game.roundState?.hintsUsed?.length || 0;
+  const total = game.puzzle?.hints?.length || 0;
+  const penalties = Array.isArray(gameRules.hintPenalties) ? gameRules.hintPenalties : [];
+  const nominal = Math.max(0, Number(penalties[Math.min(used, Math.max(0, penalties.length - 1))]) || 0);
+  const charged = Math.min(Math.max(0, Number(currentPlayer()?.score) || 0), nominal);
+  return { used, total, nominal, charged };
+}
+
 function syncControls() {
-  const localTurn = canLocalInteract();
+  const localTurn = canLocalInteract() && !!game.puzzle && !game.roundStarting && !game.finale && !game.wardrobeActive;
+  wheelStage?.classList.toggle('is-spinning', game.spinning);
+  newRoundButton.disabled = !localTurn || game.spinning || multiplayer.active;
   spinButton.disabled = !localTurn || game.spinning || game.phase !== 'spin';
   solveButton.disabled = !localTurn || game.spinning || game.phase === 'solved';
   confirmSolveButton.disabled = !localTurn || game.spinning || game.phase === 'solved';
   if (hintButton) {
-    const usedCount = game.roundState?.hintsUsed?.length || 0;
-    const totalHints = game.puzzle?.hints?.length || 0;
-    const penalties = Array.isArray(gameRules.hintPenalties) ? gameRules.hintPenalties : [];
-    const penalty = penalties[Math.min(usedCount, Math.max(0, penalties.length - 1))] || 0;
-    hintButton.disabled = !localTurn || game.spinning || game.phase === 'solved' || usedCount >= totalHints || !totalHints;
-    hintButton.textContent = totalHints && usedCount < totalHints ? `DICA • -${penalty}` : 'DICA';
-    hintButton.title = totalHints ? `${usedCount}/${totalHints} dicas usadas` : 'Esta pergunta não possui dicas';
+    const { used, total, nominal, charged } = hintQuote();
+    const available = Boolean(game.roundState && used < total && ['spin', 'letter'].includes(game.phase));
+    const awaiting = multiplayer.active && (multiplayer.hintPending || multiplayer.resyncRequired || multiplayer.pendingSnapshots);
+    const otherTurn = multiplayer.active && multiplayer.gameStarted && currentPlayer()?.id !== multiplayer.playerId;
+    hintButton.disabled = !localTurn || !available || game.spinning;
+    hintButton.textContent = awaiting ? 'SINCRONIZANDO…' : !total ? 'SEM DICAS' : used >= total ? 'DICAS USADAS' : otherTurn ? `DICA ${used + 1}/${total} • AGUARDE` : `DICA ${used + 1}/${total} • ${charged ? `−${charged.toLocaleString('pt-BR')}` : 'GRÁTIS'}`;
+    hintButton.title = total ? `${used}/${total} dicas usadas. Custo previsto: ${nominal} pts; desconto real limitado ao saldo. ${multiplayer.active ? 'Somente quem está na vez pode revelar uma dica; todos a recebem e apenas esse jogador paga.' : ''}` : 'Esta pergunta não possui dicas';
   }
   buildKeyboard();
 }
 
-function useHint() {
-  if (!canLocalInteract() || game.phase === 'solved' || !game.puzzle) return;
+async function useHint() {
+  if (!canLocalInteract() || game.spinning || game.roundStarting || game.finale || game.wardrobeActive || !['spin', 'letter'].includes(game.phase) || !game.puzzle || !game.roundState) return false;
   const hints = Array.isArray(game.puzzle.hints) ? game.puzzle.hints : [];
-  const usedCount = game.roundState?.hintsUsed?.length || 0;
-  if (usedCount >= hints.length) return;
-  const penalties = Array.isArray(gameRules.hintPenalties) ? gameRules.hintPenalties : [];
-  const penalty = Math.max(0, Number(penalties[Math.min(usedCount, Math.max(0, penalties.length - 1))]) || 0);
+  const { used, total, nominal, charged } = hintQuote();
+  if (used >= total || !hints[used]) return false;
   const player = currentPlayer();
-  player.score = Math.max(0, (player.score || 0) - penalty);
-  player.roundScore = Math.max(0, (player.roundScore || 0) - penalty);
-  game.roundState.hintsUsed.push({ index: usedCount, text: hints[usedCount], player: player.name, penalty, at: nowIso() });
-  game.roundState.pointsAwarded -= penalty;
-  if (hintDisplay) { hintDisplay.hidden = false; hintDisplay.textContent = `DICA ${usedCount + 1}/${hints.length} • ${hints[usedCount]}`; }
+  if (!player) return false;
+  const online = multiplayer.active;
+  const room = multiplayer.lobbyCode;
+  const playerId = multiplayer.playerId;
+  if (online) multiplayer.hintPending = true;
+  player.score = Math.max(0, (player.score || 0) - charged);
+  player.roundScore = Math.max(0, (player.roundScore || 0) - charged);
+  game.roundState.hintsUsed.push({ index: used, text: hints[used], player: player.name, playerId: player.id || null, penalty: charged, nominalPenalty: nominal, at: nowIso() });
+  game.roundState.pointsAwarded = (Number(game.roundState.pointsAwarded) || 0) - charged;
+  renderHints();
   updateScore();
-  showScoreFeedback(`DICA -${penalty}`, true);
-  setToast(`Dica ${usedCount + 1}/${hints.length} • -${penalty}`, 'bad');
-  saveActiveSession();
   syncControls();
-  pushMultiplayerSnapshot('hint');
+  if (online) {
+    const accepted = await pushMultiplayerSnapshot('hint');
+    if (!multiplayer.active || multiplayer.lobbyCode !== room || multiplayer.playerId !== playerId) return false;
+    multiplayer.hintPending = false;
+    syncControls();
+    if (!accepted) {
+      setToast('Compra não confirmada; recuperando o estado da sala…', 'bad');
+      setTimeout(pollLobby, 0);
+      return false;
+    }
+  } else saveActiveSession();
+  if (charged) showScoreFeedback(`DICA −${charged}`, true);
+  setToast(`Dica ${used + 1}/${total} • ${charged ? `−${charged} pts` : 'sem desconto no saldo'}${online ? ' • revelada para todos' : ''}`, charged ? 'bad' : 'good');
+  return true;
 }
 
 hintButton?.addEventListener('click', useHint);
@@ -1504,7 +1618,7 @@ function guessLetter(letter) {
     if (multiplayer.active) setToast(`Agora é a vez de ${currentPlayer()?.name || 'outro jogador'}`, 'bad');
     return;
   }
-  if (game.phase !== 'letter' || game.spinning || game.guessed.has(letter)) return;
+  if (game.phase !== 'letter' || game.spinning || game.roundStarting || !game.puzzle || game.guessed.has(letter)) return;
 
   game.guessed.add(letter);
   const normalizedPhrase = normalizeText(game.puzzle.phrase);
@@ -1568,6 +1682,7 @@ function isPuzzleFullyRevealed() {
 function finalizeCurrentRound({ solved = false, solvedBy = null } = {}) {
   if (!game.roundState || game.roundState.finalized) return;
   game.roundState.finalized = true;
+  game.roundState.solved = Boolean(solved);
   game.roundState.completedAt = nowIso();
   game.roundState.durationMs = Math.max(0, Date.now() - (game.roundState.startedAtMs || Date.now()));
   game.roundState.solvedBy = solvedBy?.name || game.roundState.solvedBy || null;
@@ -1594,17 +1709,28 @@ async function finalizeMatchHistory() {
     winner: ranking[0] ? { name: ranking[0].name, score: ranking[0].score || 0 } : null,
     selectedThemes: [...(game.session.selectedThemes || [])],
     setup: JSON.parse(JSON.stringify(game.setup || {})),
-    rules: JSON.parse(JSON.stringify(gameRules || {})),
+    rules: JSON.parse(JSON.stringify(game.session.rules || gameRules || {})),
     rounds: JSON.parse(JSON.stringify(game.session.rounds || [])),
   };
   try {
     await dataStore.addHistory(record);
-    await dataStore.setKv('activeSession', null);
+    if (!multiplayer.active) await dataStore.setKv('activeSession', null);
   } catch (error) {
     console.warn('[histórico] não foi possível salvar a partida:', error);
     setToast('Partida concluída, mas o histórico local não pôde ser salvo', 'bad');
   }
   return record;
+}
+
+let roundContinuationTimer = null;
+function scheduleOnlineRoundContinuation() {
+  clearTimeout(roundContinuationTimer);
+  const key = `${game.session?.id}:${game.round}`;
+  roundContinuationTimer = setTimeout(() => {
+    if (!multiplayer.active || !canLocalInteract() || game.phase !== 'solved' || game.finale || key !== `${game.session?.id}:${game.round}`) return;
+    if (game.round >= Math.max(1, Number(game.setup?.rounds) || 3)) startFinale();
+    else startRound({ increment: true });
+  }, 1650);
 }
 
 function solvePuzzleSuccess() {
@@ -1635,14 +1761,12 @@ function solvePuzzleSuccess() {
   finalizeCurrentRound({ solved: true, solvedBy: winner });
   saveActiveSession();
   syncControls();
-  pushMultiplayerSnapshot('round-win');
-
-  if (game.round >= totalRounds) {
+  if (multiplayer.active) {
+    pushMultiplayerSnapshot('round-win').then(accepted => {
+      if (accepted && game.phase === 'solved' && !game.finale) scheduleOnlineRoundContinuation();
+    });
+  } else if (game.round >= totalRounds) {
     setTimeout(() => startFinale(), 1350);
-  } else if (multiplayer.active && !multiplayer.applyingRemote) {
-    setTimeout(() => {
-      if (game.phase === 'solved' && !game.finale) startRound({ increment: true });
-    }, 1650);
   }
 }
 
@@ -1651,8 +1775,9 @@ function trySolve() {
     if (multiplayer.active) setToast(`Agora é a vez de ${currentPlayer()?.name || 'outro jogador'}`, 'bad');
     return;
   }
-  const answer = normalizeText(solveInput.value);
-  const target = normalizeText(game.puzzle.phrase);
+  if (!game.puzzle || game.spinning || game.roundStarting || game.finale || game.phase === 'solved') return;
+  const answer = normalizeSolution(solveInput.value);
+  const target = normalizeSolution(game.puzzle.phrase);
   if (!answer) {
     setToast('Digite uma resposta primeiro', 'bad');
     solveInput.focus();
@@ -1664,17 +1789,18 @@ function trySolve() {
   } else {
     const player = currentPlayer();
     const penalty = Math.max(0, Number(gameRules.wrongSolvePenalty) || 0);
-    player.score = Math.max(0, player.score - penalty);
-    player.roundScore = Math.max(0, (player.roundScore || 0) - penalty);
+    const charged = Math.min(Math.max(0, player.score || 0), penalty);
+    player.score = Math.max(0, player.score - charged);
+    player.roundScore = Math.max(0, (player.roundScore || 0) - charged);
     const playerKey = player.id || player.name;
     game.comboByPlayer[playerKey] = 0;
     if (game.roundState) {
-      game.roundState.pointsAwarded -= penalty;
-      game.roundState.incorrectSolves.push({ player: player.name, answer: solveInput.value.trim(), penalty, at: nowIso() });
+      game.roundState.pointsAwarded -= charged;
+      game.roundState.incorrectSolves.push({ player: player.name, answer: solveInput.value.trim(), penalty: charged, at: nowIso() });
     }
     updateScore();
-    showScoreFeedback(`-${penalty}`, true);
-    setToast(`Resposta errada • -${penalty}`, 'bad');
+    if (charged) showScoreFeedback(`-${charged}`, true);
+    setToast(`Resposta errada • -${charged}`, 'bad');
     playRandomAudio({ shortOnly: true });
     if (gameRules.wrongSolveLosesTurn !== false) nextPlayer('Resposta errada');
     game.phase = 'spin';
@@ -1702,7 +1828,7 @@ solveInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') trySolve();
 });
 newRoundButton.addEventListener('click', () => {
-  if (multiplayer.active) return;
+  if (multiplayer.active || game.spinning || game.roundStarting || game.finale || !game.puzzle || newRoundButton.disabled) return;
   const totalRounds = Math.max(1, Number(game.setup?.rounds) || 3);
   if (game.round >= totalRounds && game.phase === 'solved') {
     startFinale();
@@ -1729,7 +1855,7 @@ function wheelSegments() {
   return segments;
 }
 
-function drawWheel(angle = wheelAngle) {
+function drawWheel(angle = wheelAngle, spinProgress = null) {
   const segments = wheelSegments();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const cssSize = wheelCanvas.clientWidth || 340;
@@ -1796,6 +1922,29 @@ function drawWheel(angle = wheelAngle) {
   ctx.lineWidth = size * 0.012;
   ctx.strokeStyle = '#162c82';
   ctx.stroke();
+
+  // Low-cost LED marquee: a moving band of warm and cool lights during the
+  // actual spin, static lights when stopped. No flashing full-screen effects.
+  const bulbCount = 40;
+  const live = spinProgress !== null && !reduceWheelMotion.matches;
+  const chase = live ? (angle / (Math.PI * 2) * bulbCount) : 0;
+  for (let i = 0; i < bulbCount; i++) {
+    const a = i / bulbCount * Math.PI * 2 - Math.PI / 2;
+    const x = cx + Math.cos(a) * size * .481;
+    const y = cy + Math.sin(a) * size * .481;
+    const wave = live ? (.5 + .5 * Math.cos((i - chase) * Math.PI / 5)) : .46;
+    const intensity = .26 + .74 * wave;
+    const warm = i % 2 === 0;
+    ctx.beginPath();
+    ctx.arc(x, y, size * .0062, 0, Math.PI * 2);
+    ctx.fillStyle = warm ? `rgba(255,238,158,${intensity})` : `rgba(178,238,255,${intensity})`;
+    if (live && wave > .82) {
+      ctx.shadowColor = warm ? '#ffe36a' : '#64dfff';
+      ctx.shadowBlur = size * .015;
+    }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
 
   // Hub
   const hub = ctx.createRadialGradient(cx - innerRadius * .25, cy - innerRadius * .25, 0, cx, cy, innerRadius);
@@ -1864,7 +2013,7 @@ function animateWheelSpin({
     const t = clamp((now - wheelAnimStart) / wheelAnimDuration, 0, 1);
     const eased = cubicOut(t);
     wheelAngle = safeStart + (safeTarget - safeStart) * eased;
-    drawWheel(wheelAngle);
+    drawWheel(wheelAngle, t < 1 ? t : null);
 
     if (t < 1) {
       wheelAnimationFrame = requestAnimationFrame(animateSpin);
@@ -1891,7 +2040,7 @@ async function spinWheel() {
     if (multiplayer.active) setToast(`Agora é a vez de ${currentPlayer()?.name || 'outro jogador'}`, 'bad');
     return;
   }
-  if (game.spinning || game.phase !== 'spin') return;
+  if (game.spinning || game.roundStarting || game.finale || !game.puzzle || game.phase !== 'spin') return;
 
   const segments = wheelSegments();
   const selectedIndex = chooseWheelIndex(segments);
@@ -2949,7 +3098,7 @@ function forceLocalRoundWin() {
 
 // Secret code works even while an input has focus.
 window.addEventListener('keydown', (event) => {
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || document.body.classList.contains('has-platform-modal') || document.querySelector('#ds-project-info-modal[open]')) return;
   if (/^[a-zA-Z]$/.test(event.key)) {
     cheatBuffer = (cheatBuffer + event.key.toLowerCase()).slice(-24);
     if (cheatBuffer.endsWith('souosilvio')) {
@@ -2960,7 +3109,8 @@ window.addEventListener('keydown', (event) => {
   }
 
   const tag = document.activeElement?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (document.body.classList.contains('has-platform-modal') || document.querySelector('#ds-project-info-modal[open]') || !game.puzzle || game.finale || game.wardrobeActive || !modeMenu?.classList.contains('is-hidden')) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(tag) || document.activeElement?.isContentEditable) return;
   if (/^[a-zA-Z]$/.test(event.key) && game.phase === 'letter') {
     guessLetter(event.key.toUpperCase());
   }

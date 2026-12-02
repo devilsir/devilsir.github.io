@@ -25,9 +25,10 @@ globalThis.QuimiCraftElementalRifts = (() => {
       biomes: ["vulcânico", "caldeira vítrea", "badlands", "deserto", "chapadas ocres"],
       actors: [
         ["fire_lord", 0, -4, 1], ["forge_lord", 0, 5, 1],
-        ["fire_elemental", -6, -5, 1], ["fire_elemental", 6, -5, 1],
-        ["fire_elemental", -6, 5, 1], ["fire_elemental", 6, 5, 1],
-        ["cobalt_elemental", -9, 0, 1], ["cobalt_elemental", 9, 0, 1]
+        ["solar_flame_elemental", -6, -5, 1], ["armored_lava_elemental", 6, -5, 1],
+        ["bound_furnace_elemental", -6, 5, 1], ["caldera_magma_elemental", 6, 5, 1],
+        ["crystal_fury_ruby", -9, 0, 1], ["cobalt_elemental", 9, 0, 1],
+        ["elemental_vanguard", -4, 9, 0], ["elemental_tender", 4, 9, 1]
       ]
     },
     {
@@ -37,8 +38,9 @@ globalThis.QuimiCraftElementalRifts = (() => {
       biomes: ["delta salobro", "manguezal", "fiordes glaciais", "termas minerais", "pântano"],
       actors: [
         ["water_lord", 0, -4, 1], ["current_lord", 0, 5, 1],
-        ["water_elemental", -6, -5, 1], ["water_elemental", 6, -5, 1],
-        ["water_elemental", -6, 5, 1], ["water_elemental", 6, 5, 1]
+        ["tidal_wave_elemental", -6, -5, 1], ["droplet_water_elemental", 6, -5, 1],
+        ["water_elemental", -6, 5, 1], ["tidal_wave_elemental", 6, 5, 1],
+        ["elemental_vanguard", -4, 9, 0], ["elemental_tender", 4, 9, 1]
       ]
     },
     {
@@ -48,9 +50,10 @@ globalThis.QuimiCraftElementalRifts = (() => {
       biomes: ["cânion calcário", "chapadas ocres", "montanha", "badlands"],
       actors: [
         ["earth_lord", 0, -4, 1], ["geode_matriarch", 0, 5, 1],
-        ["earth_elemental", -6, -5, 1], ["earth_elemental", 6, -5, 1],
-        ["earth_elemental", -6, 5, 1], ["amethyst_golem", 6, 5, 1],
-        ["iron_golem", -9, 0, 1]
+        ["obsidian_earth_fury", -6, -5, 0], ["rune_rock_elemental", 6, -5, 1],
+        ["sand_golem_elemental", -6, 5, 1], ["geode_boulder_elemental", 6, 5, 0],
+        ["sand_revenant", -9, -2, 1], ["slate_crystal_elemental", 9, -2, 1],
+        ["elemental_vanguard", -4, 9, 0], ["elemental_tender", 4, 9, 1]
       ]
     },
     {
@@ -60,9 +63,9 @@ globalThis.QuimiCraftElementalRifts = (() => {
       biomes: ["prado alpino", "montanha", "campina de aurora", "planície"],
       actors: [
         ["wind_lord", 0, -4, 2], ["storm_lord", 0, 5, 2],
-        ["wind_elemental", -6, -5, 2], ["wind_elemental", 6, -5, 2],
-        ["wind_elemental", -6, 5, 2], ["wind_elemental", 6, 5, 2],
-        ["wisp", 0, 9, 2]
+        ["cyclone_wind_elemental", -6, -5, 2], ["mist_cyclone_elemental", 6, -5, 2],
+        ["wind_elemental", -6, 5, 2], ["cyclone_wind_elemental", 6, 5, 2],
+        ["elemental_vanguard", -4, 9, 0], ["elemental_tender", 4, 9, 1]
       ]
     },
     {
@@ -71,9 +74,9 @@ globalThis.QuimiCraftElementalRifts = (() => {
       aliases: ["arcano", "fissura_arcana", "elemental_arcano"],
       biomes: ["bosque de cristais", "campina de aurora", "bosque lilás", "planície florida"],
       actors: [
-        ["arcane_sentinel", 0, -4, 1], ["arcane_sentinel", -6, 4, 1], ["arcane_sentinel", 6, 4, 1],
-        ["arcane_wisp", -7, -6, 2], ["arcane_wisp", 7, -6, 2],
-        ["arcane_wisp", -4, 8, 2], ["arcane_wisp", 4, 8, 2]
+        ["arcane_lord", 0, -4, 1], ["arcane_sentinel", -6, 4, 1], ["mana_arcane_elemental", 6, 4, 1],
+        ["crystal_fury_amethyst", -6, -5, 1], ["mana_arcane_elemental", 6, -5, 1],
+        ["arcane_wisp", -4, 8, 2], ["elemental_tender", 4, 8, 1], ["elemental_vanguard", 0, 9, 0]
       ]
     },
     {
@@ -83,9 +86,9 @@ globalThis.QuimiCraftElementalRifts = (() => {
       biomes: ["fiordes glaciais", "tundra", "taiga", "prado alpino"],
       actors: [
         ["ice_lord", 0, -4, 1],
-        ["ice_elemental", -6, -5, 1], ["ice_elemental", 6, -5, 1],
-        ["ice_elemental", -6, 5, 1], ["ice_elemental", 6, 5, 1],
-        ["aurora_phantom", -8, 0, 2], ["aurora_phantom", 8, 0, 2]
+        ["glacier_frost_elemental", -6, -5, 1], ["glacial_shard_elemental", 6, -5, 1],
+        ["crystal_fury_azure", -6, 5, 1], ["ice_elemental", 6, 5, 1],
+        ["elemental_vanguard", -4, 9, 0], ["elemental_tender", 4, 9, 1]
       ]
     },
     {
@@ -95,8 +98,9 @@ globalThis.QuimiCraftElementalRifts = (() => {
       biomes: ["montanha", "prado alpino", "chapadas ocres", "savana"],
       actors: [
         ["lightning_lord", 0, -4, 2], ["storm_lord", 0, 5, 2],
-        ["lightning_elemental", -6, -5, 2], ["lightning_elemental", 6, -5, 2],
-        ["lightning_elemental", -6, 5, 2], ["lightning_elemental", 6, 5, 2]
+        ["armored_storm_elemental", -6, -5, 2], ["crystal_fury_amber", 6, -5, 1],
+        ["lightning_elemental", -6, 5, 2], ["armored_storm_elemental", 6, 5, 2],
+        ["elemental_vanguard", -4, 9, 0], ["elemental_tender", 4, 9, 1]
       ]
     },
     {
@@ -106,8 +110,9 @@ globalThis.QuimiCraftElementalRifts = (() => {
       biomes: ["floresta", "planície florida", "bosque de cerejeiras", "bosque lilás", "manguezal"],
       actors: [
         ["nature_lord", 0, -4, 1],
-        ["nature_elemental", -6, -5, 1], ["nature_elemental", 6, -5, 1],
-        ["nature_elemental", -6, 5, 1], ["nature_elemental", 6, 5, 1]
+        ["jade_spirit", -6, -5, 1], ["jade_spirit", 6, -5, 1],
+        ["nature_elemental", -6, 5, 1], ["nature_elemental", 6, 5, 1],
+        ["elemental_vanguard", -4, 9, 0], ["elemental_tender", 4, 9, 1]
       ]
     },
     {
@@ -116,14 +121,17 @@ globalThis.QuimiCraftElementalRifts = (() => {
       aliases: ["convergencia", "nexus_elemental", "todos_elementais", "elementais"],
       biomes: ["planície", "planície florida", "campina de aurora", "bosque de cristais", "prado alpino"],
       actors: [
+        ["convergence_lord", 0, -5, 2],
         ["fire_lord", -11, -11, 1], ["water_lord", 11, -11, 1],
         ["earth_lord", -11, 11, 1], ["wind_lord", 11, 11, 2],
         ["ice_lord", 0, -14, 1], ["lightning_lord", 14, 0, 2],
-        ["nature_lord", -14, 0, 1], ["arcane_sentinel", 0, 14, 1],
-        ["fire_elemental", -6, -6, 1], ["water_elemental", 6, -6, 1],
-        ["earth_elemental", -6, 6, 1], ["wind_elemental", 6, 6, 2],
-        ["ice_elemental", 0, -8, 1], ["lightning_elemental", 8, 0, 2],
-        ["nature_elemental", -8, 0, 1], ["arcane_wisp", 0, 8, 2]
+        ["nature_lord", -14, 0, 1], ["arcane_lord", 0, 14, 1],
+        ["solar_flame_elemental", -6, -6, 1], ["tidal_wave_elemental", 6, -6, 1],
+        ["obsidian_earth_fury", -6, 6, 0], ["cyclone_wind_elemental", 6, 6, 2],
+        ["glacial_shard_elemental", 0, -9, 1], ["armored_storm_elemental", 9, 0, 2],
+        ["jade_spirit", -9, 0, 1], ["mana_arcane_elemental", 0, 9, 2],
+        ["elemental_vanguard", -5, 13, 0], ["elemental_vanguard", 5, 13, 0],
+        ["elemental_tender", -3, 15, 1], ["elemental_tender", 3, 15, 1]
       ]
     }
   ];

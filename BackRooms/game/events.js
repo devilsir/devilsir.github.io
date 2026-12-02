@@ -5,20 +5,22 @@
 // Cada bioma lista os eventos possíveis em BIOMES[id].events.
 // =============================================================================
 import * as THREE from 'three';
+import { Scares } from './scares.js';
 
 const _v = new THREE.Vector3();
 
 /** Sustos extras com sons gravados (somados aos eventos de BIOMES[id].events). */
 const EXTRA_EVENTS = {
-  lobby: ['distantScream', 'metalBang'],
-  warehouse: ['metalBang', 'metalBang', 'distantScream'],
-  pipes: ['metalBang', 'distantScream', 'crying'],
-  substation: ['metalBang'],
-  office: ['crying', 'distantScream'],
-  hotel: ['crying', 'distantScream', 'laugh'],
-  suburbs: ['distantScream', 'crying'],
-  fun: ['laugh', 'laugh', 'distantScream'],
-  archives: ['crying', 'whisper'],
+  // 'jumpscare' = susto grande (game/scares.js); respeita o orçamento de medo
+  lobby: ['distantScream', 'metalBang', 'jumpscare', 'jumpscare'],
+  warehouse: ['metalBang', 'metalBang', 'distantScream', 'jumpscare'],
+  pipes: ['metalBang', 'distantScream', 'crying', 'jumpscare'],
+  substation: ['metalBang', 'jumpscare'],
+  office: ['crying', 'distantScream', 'jumpscare'],
+  hotel: ['crying', 'distantScream', 'laugh', 'jumpscare'],
+  suburbs: ['distantScream', 'crying', 'jumpscare'],
+  fun: ['laugh', 'laugh', 'distantScream', 'jumpscare'],
+  archives: ['crying', 'whisper', 'jumpscare'],
 };
 
 export class EventDirector {
@@ -27,11 +29,13 @@ export class EventDirector {
     this.timer = 15;
     this.phantom = null;
     this.outageEnd = 0;
+    this.scares = new Scares(game);
   }
 
   reset() {
     this.timer = 12 + Math.random() * 10;
     this._removePhantom();
+    this.scares?.reset();
     this.outageEnd = 0;
   }
 
@@ -53,6 +57,7 @@ export class EventDirector {
       }
     }
     this._updatePhantom(dt, level);
+    this.scares.update(dt, level);
     const events = [...level.biome.events, ...(EXTRA_EVENTS[level.id] || [])];
     if (!events.length) return;
     this.timer -= dt;
@@ -107,6 +112,13 @@ export class EventDirector {
         g.audio.laugh?.(this._around(10 + Math.random() * 8, true));
         p.sanity = Math.max(0, p.sanity - 0.02);
         break;
+      case 'jumpscare':
+        if (!this.scares.trigger(level)) g.audio.distantClang?.(this._around(20), 0.45);
+        break;
+      case 'rumble':
+        g.audio.rumble?.(0.6);
+        g.shake = 0.2;
+        break;
       case 'metalBang':
         g.audio.metalBang?.(this._around(18 + Math.random() * 12));
         g.shake = 0.15;
@@ -156,6 +168,7 @@ export class EventDirector {
       if (ph.seen > 0.4) {
         g.player.sanity = Math.max(0, g.player.sanity - 0.05);
         g.audio.staticBurst();
+        g.audio.sting?.(0.4);
         g.postfx.uniforms.uGlitch.value = 0.5;
       }
       this._removePhantom();

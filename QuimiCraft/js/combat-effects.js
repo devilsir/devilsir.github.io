@@ -22,7 +22,10 @@ globalThis.QuimiCraftEffects = (() => {
     const particles=[];
     const palette={wind:0x85fbdf,cyclone:0xa0efd0,arrow:0xd3edd2,guard:0xf2deb2,enemy:0xc69aff,
       cook:0xe7c69c,forge:0xffad4b,glass:0x90e3e1,hit:0xffcc77,catch:0x81e9f1,bite:0x50d0f0,land:0x9ddffa,cast:0x87eddc,
-      fire:0xff7850,ice:0x82d9ff,earth:0xe5a372,time:0xffcb69,nature:0xa6ed6b,storm:0x7fe6ff,arcane:0xa58bff,mirror:0xc8f9ff,stone:0x9ba499,venom:0x97db57};
+      fire:0xff7850,ice:0x82d9ff,water:0x5ceeff,earth:0xe5a372,time:0xffcb69,nature:0xa6ed6b,storm:0x7fe6ff,lightning:0xfff06a,arcane:0xd688ff,convergence:0xa8f4ff,mirror:0xc8f9ff,stone:0x9ba499,venom:0x97db57};
+    const pillarGeo=new THREE.CylinderGeometry(.22,.62,1,10,1,true);
+    pillarGeo.translate(0,.5,0);
+    const pillars=[];
     const shotGeometry={
       ember:new THREE.IcosahedronGeometry(1,1),rock:new THREE.DodecahedronGeometry(1,0),
       shard:new THREE.OctahedronGeometry(1,0),band:new THREE.TorusGeometry(1,.085,5,28)
@@ -493,7 +496,54 @@ globalThis.QuimiCraftEffects = (() => {
       };
     }
 
+    function elementalPowerBurst(kind,point,colorHex,radius=3.0){
+      if(!quality())return;
+      const up=new THREE.Vector3(0,1,0);
+      const tint=colorHex??palette[kind]??0x9ef6ff;
+      // Expanding elemental ground shockwave rings
+      for(let i=0;i<(kind==="convergence"||kind==="frost"||kind==="cyclone"?3:2);i++){
+        const mat=new THREE.MeshBasicMaterial({color:tint,transparent:true,opacity:.72-i*.14,depthWrite:false,
+          blending:THREE.AdditiveBlending,toneMapped:false});
+        const mesh=new THREE.Mesh(ringGeometry,mat);
+        mesh.position.copy(point);mesh.position.y+=.08+i*.32;
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),up);
+        mesh.scale.setScalar(.12);
+        root.add(mesh);
+        bursts.push({mesh,remaining:.55+i*.16,life:.55+i*.16,size:Math.max(1.2,radius*(.85+i*.25))});
+      }
+      // Vertical energy / lightning / geyser / magma / arcane column pillar
+      if(["lightning","geyser","meteor","arcane","convergence","nature","quake","frost","cyclone"].includes(kind)){
+        const height=kind==="lightning"?16:kind==="geyser"||kind==="cyclone"?7.5:kind==="convergence"?11:5.5;
+        const w=kind==="lightning"?.75:Math.min(2.2,radius*.55);
+        const pMat=new THREE.MeshBasicMaterial({color:tint,transparent:true,opacity:.78,depthWrite:false,
+          side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false});
+        const col=new THREE.Mesh(pillarGeo,pMat);
+        col.position.copy(point);
+        col.scale.set(w,height,w);
+        root.add(col);
+        pillars.push({mesh:col,remaining:.52,life:.52,baseW:w,height,spin:kind==="cyclone"||kind==="geyser"?9:3});
+      }
+      // Rich custom-colored particle spray
+      const pCount=quality()>1&&!reduced()?28:14;
+      const col=new THREE.Color(tint);
+      for(let i=0;i<pCount&&particles.length<particleLimit;i++){
+        const a=i*2.399+Math.random()*.4,spd=(1.6+Math.random()*3.4);
+        const v=new THREE.Vector3(Math.cos(a)*spd,1.4+Math.random()*(kind==="geyser"||kind==="quake"?5.2:3.4),Math.sin(a)*spd);
+        const life=.32+Math.random()*.48;
+        particles.push({p:point.clone().add(new THREE.Vector3(Math.cos(a)*.3,.15,Math.sin(a)*.3)),v,tint:col,life,left:life});
+      }
+    }
+
     function update(dt){
+      for(let i=pillars.length-1;i>=0;i--){
+        const p=pillars[i];p.remaining-=dt;
+        if(p.remaining<=0){root.remove(p.mesh);p.mesh.material.dispose();pillars.splice(i,1);continue}
+        const t=1-p.remaining/p.life;
+        p.mesh.rotation.y+=dt*p.spin;
+        const w=p.baseW*(1+t*.65);
+        p.mesh.scale.set(w,p.height*(1-t*.25),w);
+        p.mesh.material.opacity=(1-t)**1.4*(reduced()?.36:.78);
+      }
       for(let i=gazes.length-1;i>=0;i--){
         const effect=gazes[i];effect.age+=dt;
         if(effect.age>=.42){effect.ray.close();gazes.splice(i,1);continue;}
@@ -536,7 +586,7 @@ globalThis.QuimiCraftEffects = (() => {
       if(complete)ring(kind,point,new THREE.Vector3(0,1,0),.58,.48);
     }
 
-    return {trail,cast,impact,splash,emit,work,update,dragonShot,dragonBurst,dragonStream,dragonCharge,dragonShield,gazeRay,petrifyingGaze};
+    return {trail,cast,impact,splash,emit,work,update,dragonShot,dragonBurst,dragonStream,dragonCharge,dragonShield,gazeRay,petrifyingGaze,elementalPowerBurst};
   }
 
   return {create};

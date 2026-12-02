@@ -74,7 +74,7 @@ window.GAME_DATA = (() => {
     {
       id:'prof_dalton',name:'Prof. Dalton',role:'Mentor do Campus',tx:16,ty:11,
       skin:'#ffd7b3',coat:'#e7f0f7',accent:'#6cf',style:'professor',
-      intro:'O Campus Periodicum perdeu a sincronização. Precisamos restaurar cada estação sem apagar o que já aprendemos.',
+      intro:'Você ouviu o estouro? No painel, o sódio encolheu sem que ninguém tivesse trocado a cápsula. Antes de religar qualquer coisa, quero saber o que a máquina estava comparando.',
       comments:[
         'O raio atômico é uma tendência, não uma esfera rígida com borda perfeita.',
         'Quando comparar íons isoeletrônicos, observe primeiro o número de prótons.',
@@ -84,7 +84,7 @@ window.GAME_DATA = (() => {
     {
       id:'lina',name:'Lina',role:'Assistente de laboratório',tx:24,ty:14,
       skin:'#d9a47d',coat:'#75d6c6',accent:'#f4d27b',style:'assistant',patrol:{axis:'x',range:2,speed:.45},
-      intro:'Estou catalogando tudo que ainda responde ao terminal. Se encontrar dados soltos, traga para mim.',
+      intro:'O apagão bagunçou a bancada. H, C e O estavam no carrinho que eu ia levar para o pátio. Encontre os três e me ajude a conferir as etiquetas.',
       comments:[
         'Uma boa comparação sempre declara se o átomo é neutro ou ionizado.',
         'As cápsulas usam raios aproximados para fins didáticos.'
@@ -93,7 +93,7 @@ window.GAME_DATA = (() => {
     {
       id:'bento',name:'Bento',role:'Técnico de manutenção',tx:14,ty:18,
       skin:'#8f6049',coat:'#d6a95f',accent:'#ff8d6b',style:'technician',
-      intro:'Relés, cabos, portas... tudo resolveu falhar na mesma noite. Ainda bem que trouxe ferramentas.',
+      intro:'Fui eu que puxei a chave. O relé estava esquentando e Maya pediu para isolar a rede. Tenho fusível e fio no armário. Se estiver com pressa, pode pegar comigo.',
       comments:[
         'Primeiro isole a energia; depois instale fusível e condutor.',
         'Uma ponte energizada precisa de alimentação estável, não de sorte.'
@@ -102,7 +102,7 @@ window.GAME_DATA = (() => {
     {
       id:'icaro',name:'Ícaro',role:'Estudante de íons',tx:49,ty:14,
       skin:'#bf805c',coat:'#8097ef',accent:'#ff8bc1',style:'student',patrol:{axis:'y',range:2,speed:.55},
-      intro:'Estou tentando fazer o jardim responder às cargas. Ele é lindo quando não tenta me prender do lado errado.',
+      intro:'Eu ia apresentar as cápsulas de sódio amanhã. Agora a grade do jardim só abre se os condutores somarem +1. Foi o número que deixei gravado no painel.',
       comments:[
         'Cátions ficam menores; ânions, maiores — mas compare sempre espécies coerentes.',
         'Carga total é soma: sinais opostos podem se equilibrar.'
@@ -111,7 +111,7 @@ window.GAME_DATA = (() => {
     {
       id:'maya',name:'Maya',role:'Pesquisadora de campo',tx:79,ty:20,
       skin:'#8b5a40',coat:'#5b9b72',accent:'#8fe9ba',style:'researcher',patrol:{axis:'x',range:1.5,speed:.35},
-      intro:'A floresta organiza tudo em camadas. Os sinais internos chegam primeiro; os externos, depois.',
+      intro:'Tem uma prancheta minha no posto de campo. Eu marquei as duas leituras de sódio antes do apagão. Se você comparar as camadas, vai ver onde a máquina se confundiu.',
       comments:[
         'Blindagem reduz a atração sentida pelos elétrons mais externos.',
         'As luzes parecem vaga-lumes, mas respondem como marcadores eletrônicos.'
@@ -120,7 +120,7 @@ window.GAME_DATA = (() => {
     {
       id:'dra_nobre',name:'Dra. Nobre',role:'Cientista do observatório',tx:139,ty:25,
       skin:'#e0b79a',coat:'#aa8ee3',accent:'#b8f1ff',style:'scientist',
-      intro:'O núcleo do observatório só aceita uma configuração estável. Cada descoberta do campus alimenta o mapa celeste.',
+      intro:'Os seis sinais chegaram à cúpula. Resta testar três coisas no mesmo circuito: a soma das cargas, a distribuição dos elétrons e a referência que vamos usar para comparar íons.',
       comments:[
         'Gases nobres têm camadas de valência completas no modelo simplificado.',
         'Estabilidade química não significa ausência total de reatividade em qualquer condição.'
@@ -129,7 +129,7 @@ window.GAME_DATA = (() => {
     {
       id:'celia',name:'Dona Célia',role:'Cuidadora do campus',tx:23,ty:51,
       skin:'#a96d4e',coat:'#79a976',accent:'#ffd66b',style:'caretaker',patrol:{axis:'y',range:1.5,speed:.3},
-      intro:'Conheço cada placa e atalho daqui. O campus conta sua história para quem repara nos detalhes.',
+      intro:'A trilha da crista é mais velha que os repetidores. Guardei no Arquivo Sul as primeiras placas e o mapa original, mas o diagrama se quebrou quando o carrinho tombou.',
       comments:[
         'As placas antigas seguem a direção do aumento do raio: para baixo e para a esquerda.',
         'O Arquivo Sul guarda rastros dos primeiros experimentos.'
@@ -139,108 +139,126 @@ window.GAME_DATA = (() => {
 
   const MAIN_MISSIONS = [
     {
-      id:'main_01',type:'main',order:1,title:'Um campus fora de fase',giver:'prof_dalton',
-      description:'Entenda por que as estações perderam sincronização.',
-      stages:[{text:'Fale com o Prof. Dalton no Laboratório Central.',target:'prof_dalton',req:{type:'flag',id:'spoke_dalton'}}],
+      id:'main_01',type:'main',order:1,title:'O apagão da véspera',giver:'prof_dalton',
+      description:'A exposição é amanhã e o campus está às escuras. Dalton espera por você junto ao terminal.',
+      stages:[{text:'Entre no Laboratório Central e fale com o Prof. Dalton.',target:'prof_dalton',req:{type:'flag',id:'spoke_dalton'}}],
       rewards:{rp:20}
     },
     {
       id:'main_02',type:'main',order:2,title:'Diagnóstico inicial',giver:'prof_dalton',
-      description:'Consulte a leitura de falhas do terminal principal.',
+      description:'Confira a última leitura antes do corte de energia e descubra quais amostras sumiram da bancada.',
       stages:[{text:'Inspecione o terminal LAB ao norte do professor.',target:'lab_terminal',req:{type:'flag',id:'terminal_inspected'}}],
       rewards:{rp:25,items:{research_notebook:1}}
     },
     {
       id:'main_03',type:'main',order:3,title:'Amostras desaparecidas',giver:'lina',
-      description:'Recupere as cápsulas essenciais para recalibrar os sensores.',
-      stages:[{text:'Encontre as amostras de H, C e O na área central.',target:'sample_H',req:{type:'samples',ids:['H','C','O']}}],
+      description:'Lina precisa das cápsulas e de uma comparação confiável para liberar o scanner.',
+      stages:[
+        {text:'Recolha C na bancada e H e O no pátio do laboratório.',target:'sample_C',req:{type:'samples',ids:['C','H','O']}},
+        {text:'Calibre a bancada de Lina com as três amostras.',target:'station_analyzer',req:{type:'puzzle',id:'sample_triage'}}
+      ],
       rewards:{rp:40,items:{electron_scanner:1}}
     },
     {
       id:'main_04',type:'main',order:4,title:'Relé sem pulso',giver:'bento',
-      description:'Repare a alimentação do laboratório seguindo uma sequência segura.',
+      description:'Com o relé isolado, reinstale as peças e confira se o sinal chega às duas bancadas.',
       stages:[
         {text:'Obtenha um fusível e um fio condutor no armário ou com Bento.',target:'supply_cabinet',req:{type:'items',items:{replacement_fuse:1,conductive_wire:1}}},
-        {text:'Use o painel do relé e reconecte os componentes.',target:'power_relay',req:{type:'puzzle',id:'lab_repair'}}
+        {text:'Use o painel do relé e reconecte os componentes.',target:'power_relay',req:{type:'puzzle',id:'lab_repair'}},
+        {text:'Gire os conectores no painel do relé para ligar os sensores.',target:'power_relay',req:{type:'puzzle',id:'lab_circuit'}}
       ],
       rewards:{rp:45,items:{shielding_sensor:1}}
     },
     {
       id:'main_05',type:'main',order:5,title:'Primeiro selo: tendências',giver:'prof_dalton',
-      description:'Valide as tendências periódicas no santuário original.',
-      stages:[{text:'Complete o Santuário Tendências do Raio.',target:'shrine_trend',req:{type:'shrine',id:'trend'}}],
+      description:'O laboratório precisa de uma régua comum para comparar átomos neutros antes de autorizar o jardim.',
+      stages:[{text:'Monte as trilhas do raio no primeiro santuário.',target:'shrine_trend',req:{type:'shrine',id:'trend'}}],
       rewards:{rp:50,items:{lab_keycard:1}}
     },
     {
       id:'main_06',type:'main',order:6,title:'Portão do Jardim Iônico',giver:'icaro',
-      description:'Use o cartão recuperado para abrir a ala de cargas.',
+      description:'Ícaro pediu ajuda pelo rádio. Aproxime o cartão do leitor da ala verde.',
       stages:[{text:'Ative o painel do portão oeste do Jardim Iônico.',target:'garden_gate_panel',req:{type:'flag',id:'garden_gate_open'}}],
       rewards:{rp:35,items:{charge_manipulator:1}}
     },
     {
       id:'main_07',type:'main',order:7,title:'Equilíbrio de cargas',giver:'icaro',
-      description:'Ajuste os nós do jardim até atingir a carga solicitada.',
-      stages:[{text:'Resolva o painel de equilíbrio no centro do jardim.',target:'charge_console',req:{type:'puzzle',id:'charge_balance'}}],
+      description:'Ajuste a carga total e teste os berços das cápsulas antes de liberar a floresta.',
+      stages:[
+        {text:'Ajuste os três nós do jardim até a soma atingir +1.',target:'charge_console',req:{type:'puzzle',id:'charge_balance'}},
+        {text:'Entre na Estufa de Íons e monte cátions e ânions na oficina.',target:'ion_bench',req:{type:'puzzle',id:'ion_bench'}},
+        {text:'Compare sódio e cloro com seus íons no santuário do jardim.',target:'shrine_ions',req:{type:'shrine',id:'ions'}}
+      ],
       rewards:{rp:55,items:{charge_stabilizer:2}}
     },
     {
       id:'main_08',type:'main',order:8,title:'Notas sob as camadas',giver:'maya',
-      description:'Investigue a Floresta da Blindagem e recupere os dados perdidos.',
-      stages:[{text:'Encontre as notas de pesquisa na Floresta da Blindagem.',target:'forest_notes',req:{type:'item',id:'research_notes',count:1}}],
+      description:'Maya guardou as duas fichas de sódio. Leia as fichas para descobrir o que disparou o corte de energia.',
+      stages:[
+        {text:'Entre no Posto da Blindagem e encontre a prancheta de Maya.',target:'forest_notes',req:{type:'item',id:'research_notes',count:1}},
+        {text:'Compare as duas leituras na bancada do posto de campo.',target:'field_station',req:{type:'puzzle',id:'field_reading'}}
+      ],
       rewards:{rp:40}
     },
     {
       id:'main_09',type:'main',order:9,title:'Do núcleo para fora',giver:'maya',
-      description:'Restaure os sinalizadores na ordem das camadas internas para as externas.',
-      stages:[{text:'Ative os três sinalizadores: interno, médio e externo.',target:'beacon_inner',req:{type:'set',set:'beacons',ids:['beacon_inner','beacon_middle','beacon_outer']}}],
+      description:'Os marcadores da trilha representam camadas eletrônicas. Ligue-os de dentro para fora.',
+      stages:[
+        {text:'Ative os sinalizadores na ordem interna, média e externa.',target:'beacon_inner',req:{type:'set',set:'beacons',ids:['beacon_inner','beacon_middle','beacon_outer']}},
+        {text:'Registre a blindagem no santuário perto da saída sul.',target:'shrine_zeff',req:{type:'shrine',id:'zeff'}}
+      ],
       rewards:{rp:60,items:{portable_battery:1}}
     },
     {
       id:'main_10',type:'main',order:10,title:'Travessia isoeletrônica',giver:'maya',
-      description:'Religue a ponte e alcance o outro lado do pântano.',
+      description:'O motor do cais ainda funciona. Leve a bateria e siga a passarela pelas ilhas até a margem leste.',
       stages:[
         {text:'Use a bateria portátil no terminal da ponte.',target:'bridge_console',req:{type:'flag',id:'bridge_open'}},
+        {text:'Leia as cápsulas no Selo das Águas, na primeira ilha.',target:'shrine_iso',req:{type:'shrine',id:'iso'}},
         {text:'Atravesse até a ilha oriental do Pântano Isoeletrônico.',target:'marsh_east_marker',req:{type:'flag',id:'marsh_crossed'}}
       ],
       rewards:{rp:50}
     },
     {
       id:'main_11',type:'main',order:11,title:'A mesma contagem',giver:'icaro',
-      description:'Reconstrua um conjunto de espécies com o mesmo número de elétrons.',
-      stages:[{text:'Resolva o Portão Isoeletrônico no leste do pântano.',target:'iso_console',req:{type:'puzzle',id:'isoelectronic_gate'}}],
+      description:'O pântano guarda cápsulas com cargas diferentes. Descubra quais têm a mesma quantidade de elétrons e use essa informação para abrir a eclusa.',
+      stages:[{text:'Monte a série de elétrons no portão da margem leste.',target:'iso_console',req:{type:'puzzle',id:'isoelectronic_gate'}}],
       rewards:{rp:60}
     },
     {
       id:'main_12',type:'main',order:12,title:'Rotas da periodicidade',giver:'celia',
-      description:'Ative as estações da crista seguindo as tendências de raio.',
-      stages:[{text:'Ative as três estações da Crista Periódica.',target:'ridge_station_1',req:{type:'set',set:'stations',ids:['ridge_station_1','ridge_station_2','ridge_station_3']}}],
+      description:'Reconstrua as rotas desenhadas por Dona Célia. Cada repetidor recebe o sinal do anterior.',
+      stages:[
+        {text:'Programe os três repetidores da Crista Periódica.',target:'ridge_station_1',req:{type:'set',set:'stations',ids:['ridge_station_1','ridge_station_2','ridge_station_3']}},
+        {text:'Teste as rotas no Selo das Trilhas, no platô superior.',target:'shrine_period2',req:{type:'shrine',id:'period2'}}
+      ],
       rewards:{rp:70}
     },
     {
       id:'main_13',type:'main',order:13,title:'Os seis selos originais',giver:'prof_dalton',
-      description:'Reúna todos os selos que iniciaram a pesquisa do campus.',
-      stages:[{text:'Complete os seis santuários originais.',target:'shrine_mix',req:{type:'all_shrines'}}],
+      description:'O santuário da saída reúne as descobertas e transmite a calibração para a cúpula.',
+      stages:[{text:'Conclua os selos pendentes. O último fica na saída da crista.',target:'shrine_mix',req:{type:'all_shrines'}}],
       rewards:{rp:85}
     },
     {
       id:'main_14',type:'main',order:14,title:'A câmara dos nobres',giver:'dra_nobre',
-      description:'Abra o observatório e encontre a cientista responsável pelo núcleo.',
+      description:'Dra. Nobre recebeu os sinais da crista e espera dentro da cúpula do observatório.',
       stages:[
         {text:'Destrave o portão do Observatório dos Gases Nobres.',target:'observatory_gate',req:{type:'flag',id:'observatory_gate_open'}},
-        {text:'Entre no Observatório dos Gases Nobres.',target:'dra_nobre',req:{type:'region',id:'observatory'}}
+        {text:'Entre na cúpula e fale com a Dra. Nobre.',target:'dra_nobre',req:{type:'flag',id:'briefed_by_nobre'}}
       ],
       rewards:{rp:55}
     },
     {
       id:'main_15',type:'main',order:15,title:'O núcleo do Campus',giver:'dra_nobre',
-      description:'Combine carga, camadas e estabilidade para sincronizar todas as estações.',
+      description:'Recalibre o circuito, prepare uma referência de 18 elétrons e teste a previsão antes de ligar as estações.',
       stages:[{text:'Estabilize o núcleo na câmara final.',target:'campus_core',req:{type:'puzzle',id:'campus_core'}}],
       rewards:{rp:110,items:{noble_gas_core:1}}
     },
     {
-      id:'main_16',type:'main',order:16,title:'Certificação expandida',giver:'prof_dalton',
-      description:'Registre a conclusão da pesquisa com o Prof. Dalton.',
-      stages:[{text:'Volte ao Prof. Dalton para receber a certificação.',target:'prof_dalton',req:{type:'flag',id:'final_certificate'}}],
+      id:'main_16',type:'main',order:16,title:'O relatório ao amanhecer',giver:'prof_dalton',
+      description:'Leve o resultado a Dalton. O bonde da praça do observatório volta direto ao laboratório.',
+      stages:[{text:'Mostre o resultado a Dalton. O bonde da praça encurta a volta.',target:'prof_dalton',req:{type:'flag',id:'final_certificate'}}],
       rewards:{rp:150}
     }
   ];
@@ -248,7 +266,7 @@ window.GAME_DATA = (() => {
   const SIDE_MISSIONS = [
     {
       id:'side_01',type:'side',title:'Páginas ao vento',giver:'lina',prereq:[],
-      description:'Três páginas do catálogo foram espalhadas perto do laboratório.',
+      description:'Uma corrente de ar levou o catálogo de Lina para o pátio. Recupere as páginas antes que o orvalho apague as anotações.',
       stages:[
         {text:'Recupere 3 páginas de catálogo.',req:{type:'set',set:'collectedObjects',ids:['side_note_1','side_note_2','side_note_3']}},
         {text:'Entregue as páginas para Lina.',req:{type:'turnin',npc:'lina'}}
@@ -257,7 +275,7 @@ window.GAME_DATA = (() => {
     },
     {
       id:'side_02',type:'side',title:'Catálogo de campo',giver:'maya',prereq:['main_08'],
-      description:'Amplie o catálogo com amostras encontradas em regiões diferentes.',
+      description:'Maya quer deixar no posto de campo um catálogo que a próxima turma possa usar para conferir as amostras da região.',
       stages:[
         {text:'Descubra pelo menos 8 elementos.',req:{type:'sample_count',count:8}},
         {text:'Mostre o catálogo para Maya.',req:{type:'turnin',npc:'maya'}}
@@ -266,9 +284,9 @@ window.GAME_DATA = (() => {
     },
     {
       id:'side_03',type:'side',title:'Olho para o espectro',giver:'dra_nobre',prereq:['main_14'],
-      description:'Repare o telescópio auxiliar com uma lente de espectroscopia.',
+      description:'A lente da luneta auxiliar trincou na queda de energia. Encontre a lente reserva e ajude a Dra. Nobre a preparar a primeira observação.',
       stages:[
-        {text:'Encontre a lente e repare o telescópio auxiliar.',req:{type:'flag',id:'telescope_repaired'}},
+        {text:'Encontre a lente e repare o telescópio auxiliar.',target:'aux_telescope',req:{type:'flag',id:'telescope_repaired'}},
         {text:'Informe a Dra. Nobre.',req:{type:'turnin',npc:'dra_nobre'}}
       ],
       rewards:{rp:65,items:{stable_core_piece:1}}
@@ -277,7 +295,7 @@ window.GAME_DATA = (() => {
       id:'side_04',type:'side',title:'Fila dos raios',giver:'icaro',prereq:['main_06'],
       description:'Organize cápsulas do maior para o menor raio aproximado.',
       stages:[
-        {text:'Resolva o organizador de raios do Jardim Iônico.',req:{type:'puzzle',id:'radius_order'}},
+        {text:'Resolva o organizador de raios do Jardim Iônico.',target:'radius_organizer',req:{type:'puzzle',id:'radius_order'}},
         {text:'Conte o resultado para Ícaro.',req:{type:'turnin',npc:'icaro'}}
       ],
       rewards:{rp:45,items:{positive_ion_sample:1,negative_ion_sample:1}}
@@ -287,7 +305,7 @@ window.GAME_DATA = (() => {
       description:'Leve uma cápsula Na⁺ selada até Lina sem alterar sua carga.',
       acceptItems:{positive_ion_sample:1},
       stages:[
-        {text:'Entregue a amostra Na⁺ selada para Lina.',req:{type:'flag',id:'ion_delivered'}},
+        {text:'Entregue a amostra Na⁺ selada para Lina.',target:'lina',req:{type:'flag',id:'ion_delivered'}},
         {text:'Volte para Ícaro.',req:{type:'turnin',npc:'icaro'}}
       ],
       rewards:{rp:40,items:{charge_stabilizer:1}}
@@ -321,9 +339,9 @@ window.GAME_DATA = (() => {
     },
     {
       id:'side_09',type:'side',title:'Cartão fora do bolso',giver:'bento',prereq:['main_02'],
-      description:'O cartão pessoal de manutenção caiu perto do Arquivo Sul.',
+      description:'Bento estava levando as caixas ao Arquivo Sul quando o alarme disparou. Seu cartão de manutenção sumiu na correria.',
       stages:[
-        {text:'Encontre o cartão de manutenção perdido.',req:{type:'item',id:'maintenance_keycard',count:1}},
+        {text:'Encontre o cartão de manutenção perdido.',target:'maintenance_keycard_pickup',req:{type:'item',id:'maintenance_keycard',count:1}},
         {text:'Devolva o cartão para Bento.',req:{type:'turnin',npc:'bento'}}
       ],
       rewards:{rp:35,items:{conductive_wire:2}}
@@ -341,44 +359,12 @@ window.GAME_DATA = (() => {
       id:'side_11',type:'side',title:'Camadas em ordem',giver:'lina',prereq:['main_03'],
       description:'Calibre um visualizador distribuindo elétrons no modelo 2–8–8.',
       stages:[
-        {text:'Resolva o treino de distribuição eletrônica no laboratório.',req:{type:'puzzle',id:'shell_distribution'}},
+        {text:'Resolva o treino de distribuição eletrônica no laboratório.',target:'station_shell',req:{type:'puzzle',id:'shell_distribution'}},
         {text:'Mostre a calibração para Lina.',req:{type:'turnin',npc:'lina'}}
       ],
       rewards:{rp:45,items:{negative_ion_sample:1}}
     }
   ];
-
-  const QUIZZES = {
-    trend:{title:'Santuário 1 — Tendências do Raio',items:[
-      {q:'No período 3 (Na → Ar), a tendência geral do raio atômico é:',choices:['Aumentar da esquerda para a direita','Diminuir da esquerda para a direita','Permanecer constante'],correct:1,why:'Z efetiva aumenta à direita: a nuvem é puxada e o raio diminui.'},
-      {q:'Ao descer um grupo (ex.: Li → Cs), o raio atômico:',choices:['Diminui','Aumenta','Permanece igual'],correct:1,why:'Cada passo adiciona uma camada eletrônica: a distância média aumenta.'},
-      {q:'Qual seta melhor representa o aumento do raio na Tabela?',choices:['↑ e →','↓ e ←','↑ e ←'],correct:1,why:'Aumenta para baixo (↓) e para a esquerda (←).'}
-    ]},
-    ions:{title:'Santuário 2 — Cátions vs Ânions',items:[
-      {q:'Compare Cl e Cl⁻. Quem tem raio maior?',choices:['Cl (neutro)','Cl⁻ (ânion)'],correct:1,why:'Ânions ganham elétrons; a repulsão eletrônica cresce e o raio aumenta.'},
-      {q:'Compare Na e Na⁺. Quem tem raio maior?',choices:['Na (neutro)','Na⁺ (cátion)'],correct:0,why:'Cátions perdem elétrons: há menor repulsão e, muitas vezes, menos uma camada.'},
-      {q:'Mg²⁺ vs Al³⁺, ambos com 10 elétrons: quem é menor?',choices:['Mg²⁺','Al³⁺'],correct:1,why:'Na série isoeletrônica, o maior Z atrai mais: Al³⁺ é menor.'}
-    ]},
-    iso:{title:'Santuário 3 — Série Isoeletrônica',items:[
-      {q:'Ordem correta (maior → menor) para O²⁻, F⁻, Na⁺, Mg²⁺, Al³⁺?',choices:['Al³⁺ > Mg²⁺ > Na⁺ > F⁻ > O²⁻','O²⁻ > F⁻ > Na⁺ > Mg²⁺ > Al³⁺','Na⁺ > F⁻ > O²⁻ > Mg²⁺ > Al³⁺'],correct:1,why:'Todos têm 10 elétrons. Quanto maior Z, menor o raio dentro da série.'},
-      {q:'Em séries isoeletrônicas, o que domina a comparação de tamanho?',choices:['Número de nêutrons','Carga nuclear, com a mesma contagem de elétrons','Número quântico magnético'],correct:1,why:'Mantendo o número de elétrons, varia principalmente a atração do núcleo.'}
-    ]},
-    zeff:{title:'Santuário 4 — Blindagem & Z (conceito)',items:[
-      {q:'Por que o raio cresce ao descer no grupo?',choices:['Porque Z diminui','Porque há mais camadas e blindagem','Porque o núcleo perde prótons'],correct:1,why:'Adicionar camadas aumenta a distância e a blindagem.'},
-      {q:'O que acontece com o raio ao aumentar a carga positiva do mesmo elemento?',choices:['Aumenta','Diminui','Fica igual'],correct:1,why:'A nuvem restante é atraída com mais força e o raio diminui.'},
-      {q:'Qual afirmação é mais correta?',choices:['Z por si só decide o raio','Blindagem modula a atração nuclear','Elétrons não se repelem'],correct:1,why:'Repulsão e blindagem reduzem a atração sentida pelos elétrons de valência.'}
-    ]},
-    period2:{title:'Santuário 5 — Desafios por Grupo/Período',items:[
-      {q:'Quem é maior: P ou S, no mesmo período?',choices:['P','S'],correct:0,why:'No período, o raio diminui à direita: P é maior que S.'},
-      {q:'Quem é maior: K ou Na, no mesmo grupo?',choices:['K','Na'],correct:0,why:'Descendo o grupo, cresce o número de camadas: K é maior.'},
-      {q:'Quem é maior: Mg²⁺ ou Na⁺, ambos com 10 elétrons?',choices:['Mg²⁺','Na⁺'],correct:1,why:'Mg tem maior Z e puxa mais; portanto Mg²⁺ é menor e Na⁺ é maior.'}
-    ]},
-    mix:{title:'Santuário 6 — Ordem Mista de Raios',items:[
-      {q:'Ordene (maior → menor): S²⁻, Cl⁻, Ar, K⁺.',choices:['S²⁻ > Cl⁻ > Ar > K⁺','Cl⁻ > S²⁻ > Ar > K⁺','Ar > Cl⁻ > S²⁻ > K⁺'],correct:0,why:'Todos têm 18 elétrons; dentro da série, o menor Z produz o maior raio.'},
-      {q:'Qual é maior: Si ou Si⁴⁺?',choices:['Si','Si⁴⁺'],correct:0,why:'O cátion Si⁴⁺ é muito menor que o átomo neutro.'},
-      {q:'Entre F⁻ e O²⁻, ambos com 10 elétrons, quem é maior?',choices:['F⁻','O²⁻'],correct:1,why:'O oxigênio tem menor Z e atrai menos a mesma quantidade de elétrons.'}
-    ]}
-  };
 
   return {
     NEUTRAL_PM,
@@ -388,7 +374,6 @@ window.GAME_DATA = (() => {
     REGIONS,
     NPCS,
     MAIN_MISSIONS,
-    SIDE_MISSIONS,
-    QUIZZES
+    SIDE_MISSIONS
   };
 })();

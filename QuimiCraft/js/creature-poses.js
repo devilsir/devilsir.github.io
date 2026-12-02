@@ -172,21 +172,22 @@ globalThis.QuimiCraftCreaturePoses=(()=>{
     }
   }
   function tree(rig,frame){
-    const {now,phase=0,dt=1/30,gait=0,stride=0,climbing=false,charge=0,release=0,motion=1,activity}=frame;
+    const {now,phase=0,dt=1/30,gait=0,stride=0,climbing=false,charge=0,release=0,special=false,motion=1,activity}=frame;
     const t=now*.001,sway=Math.sin(t*1.46+phase),step=clamp(stride);
     const grab=clamp(charge),hit=clamp(release),weight=1-Math.exp(-dt*12);
     const working=activity==="workshop",resting=activity==="quarters";
     for(const [i,leg] of rig.legs.entries()){
       const phase=i%2*Math.PI,walk=Math.sin(gait+phase),up=Math.sin(t*5.65+phase);
-      rotation(leg,(climbing?-.27+up*.47:walk*step*.42-grab*.13+hit*.18)*motion,0,0,weight);
-      rotation(leg.userData.lower,climbing?.30+Math.max(0,-up)*.63:.052+Math.max(0,-walk)*step*.49,0,0,weight);
+      rotation(leg,(climbing?.27+up*.47:walk*step*.42-grab*.13+hit*.18)*motion,0,0,weight);
+      rotation(leg.userData.lower,climbing?-.30-Math.max(0,-up)*.63:-.052-Math.max(0,-walk)*step*.49,0,0,weight);
     }
     for(const [i,arm] of rig.arms.entries()){
       const side=arm.userData.side??(i===0?-1:1),walk=Math.sin(gait+i*Math.PI),reach=Math.sin(t*5.65+i*Math.PI);
+      const lift=special?(grab*2.38+hit*(.36+(1-hit)*.95)):(grab*1.95+hit*.65);
       rotation(arm,working?.70+Math.sin(t*4.3+i*.72)*.24*motion:resting?.18:
-        climbing?1.29+reach*.41*motion:(-walk*step*.38+sway*.058+grab*1.95+hit*.65)*motion,
-        side*(climbing?.17:.085-grab*.18),side*(climbing?.14:.13-grab*.18+hit*.14),weight);
-      rotation(arm.userData.lower,working?.42:climbing?.56+reach*.19*motion:.14+step*.10+grab*.45+hit*.20,0,0,weight);
+        climbing?1.29+reach*.41*motion:(-walk*step*.38+sway*.058+lift)*motion,
+        side*(climbing?.17:.085-grab*.18),side*(climbing?.14:.13-grab*(special?.28:.18)+hit*.22),weight);
+      rotation(arm.userData.lower,working?.42:climbing?.56+reach*.19*motion:.14+step*.10+grab*(special?.68:.45)+hit*.24,0,0,weight);
     }
     rotation(rig.head,(resting?-.34+Math.sin(t*1.7)*.028:working?-.21:
       climbing?-.27+Math.sin(t*5.65)*.026:-grab*.20+hit*.20+sway*.04)*motion,
@@ -203,10 +204,10 @@ globalThis.QuimiCraftCreaturePoses=(()=>{
     const arm=rig.arms.find(o=>o.userData.side===1&&o.userData.lower)??rig.arms.find(o=>o.userData.lower);
     if(!arm)return;
     rig.wavingArm=arm;
-    const side=arm.userData.side||1;
+    const side=arm.userData.side||1,fwd=rig.flipForward?-1:1;
     const lift=Math.sin(Math.PI*clamp((t-.20)/2.30));
-    arm.rotation.set(.57*lift,-side*.14*lift,side*1.10*lift);
-    arm.userData.lower.rotation.set((1.88+.07*Math.cos(t*12)*motion)*lift,side*.14*lift,
+    arm.rotation.set(fwd*.57*lift,-side*.14*lift,side*1.10*lift);
+    arm.userData.lower.rotation.set(fwd*(1.88+.07*Math.cos(t*12)*motion)*lift,side*.14*lift,
       side*(.13+.24*Math.sin(t*13)*motion)*lift);
   }
   function resetWave(rig){
@@ -219,7 +220,7 @@ globalThis.QuimiCraftCreaturePoses=(()=>{
     tree(rig,frame);
     const {charge=0,release=0,dt=1/30,stride=0,gait=0}=frame;
     const weight=1-Math.exp(-dt*19),slam=clamp(release);
-    rotation(rig.body,-charge*.13+slam*.35,0,Math.sin(gait)*stride*.045,weight);
+    rotation(rig.body,charge*.13-slam*.35,0,Math.sin(gait)*stride*.045,weight);
     for(const arm of rig.arms){
       arm.rotation.x+=(charge*.35-slam*.28)*weight;
       arm.userData.lower.rotation.x+=charge*.22*weight;
@@ -230,7 +231,7 @@ globalThis.QuimiCraftCreaturePoses=(()=>{
   }
   const clipDetails={
     idle:["Repouso",3.6],walk:["Caminhada",2.65],run:["Corrida",2.25],climb:["Escalada",3.1],slither:["Deslizar",3.1],tongue:["Provar o ar com a língua",2.05],
-    bite:["Mordida",2.4],slam:["Golpe no chão",2.6],attack:["Ataque",2.45],shot:["Disparo",2.45],signal:["Aceno",3.1],
+    bite:["Mordida",2.4],slam:["Golpe no chão",2.6],attack:["Ataque",2.45],shot:["Disparo",2.45],special:["Ataque especial",2.85],signal:["Aceno",3.1],
     gaze:["Olhar petrificante",3.4],reflection:["Reflexo no Escudo de Espelho",3.4],
     flap:["Bater asas",2.6],flight:["Voo batido",3.1],glide:["Planar e virar",3.65],land:["Pouso",2.8],
     float:["Flutuar",3.8],hop:["Salto",2.25],swim:["Nado",3.2],dart:["Nado rápido",2.9],pulse:["Pulsação",3.0],whirl:["Redemoinho",3.05],

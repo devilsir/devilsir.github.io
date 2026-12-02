@@ -1,3 +1,4 @@
+import { buildConnectedLayout, buildRamp, section } from "./ConnectedLayout.js";
 import { StoryDialogue } from "../systems/StoryDialogue.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -14,11 +15,16 @@ import { Ray } from "@babylonjs/core/Culling/ray";
 import { NoiseSystem } from "../systems/NoiseSystem.js";
 import { JesseSystem } from "../entities/JesseSystem.js";
 import { NoahCompanion } from "../entities/NoahCompanion.js";
+import { addContactShadow, addMannequinFracture, fittedMesh, mannequinHead, mannequinTorso, sculpt, taperedLimb } from "../entities/HorrorMesh.js";
 export const CHAPTER5_ITEMS = {
     childhoodToken: { id: "childhoodToken", name: "Ficha infantil", description: "Uma ficha azul com as iniciais do protagonista e marcas de dentes." },
     archiveReel: { id: "archiveReel", name: "Rolo de prova", description: "Filme resgatado dos arquivos durante o incêndio." },
     permanentVisitorFile: { id: "permanentVisitorFile", name: "Arquivo de visitante permanente", description: "Registro parcialmente queimado de uma criança mantida no complexo." }
 };
+const BRIDGE_START = 1940.9;
+const BRIDGE_END = 1991.3;
+const BRIDGE_DECK_Y = 8.225;
+
 export class Chapter5World {
     checkpoints = {
         entrance: new Vector3(0, 0.12, 1472),
@@ -62,6 +68,8 @@ export class Chapter5World {
     flashbacksSeen = new Set();
     proofAnswers = new Map();
     bridgeSections = [];
+    mannequinCollisionMeshes = [];
+    mannequinRay = new Ray(Vector3.Zero(), Vector3.Zero());
     mannequins = [];
     mirrorTextures = [];
     proofScore = 0;
@@ -156,8 +164,11 @@ export class Chapter5World {
         this.createBurningArchives();
         this.createMaintenanceBridge();
         this.createFinalExit();
-        this.createAuthoritiesExterior();
         this.createFunctionalMirrors();
+        const archives = this.root.getChildren();
+        this.archiveRoot = new TransformNode("archive-interiors", this.scene);
+        this.archiveRoot.parent = this.root;
+        for (const node of archives) node.parent = this.archiveRoot;
         this.configureJesse();
         this.root.setEnabled(false);
         this.noah.setVisible(false);
@@ -168,6 +179,7 @@ export class Chapter5World {
         this.active = true;
         this.root.setEnabled(true);
         this.phase = "approach";
+        this.setFinalExterior(false);
         this.mimicAttackCount = Math.max(0, mimicAttackCount);
         this.player.setEnabled(false);
         this.player.teleport(this.checkpoints.entrance.clone(), 0);
@@ -191,6 +203,7 @@ export class Chapter5World {
         this.active = true;
         this.root.setEnabled(true);
         this.phase = save.phase;
+        this.setFinalExterior(["authorities", "credits", "post-credits", "complete"].includes(save.phase));
         this.proofScore = save.proofScore;
         this.proofContradictions = save.proofContradictions;
         this.proofComplete = save.proofComplete;
@@ -263,7 +276,6 @@ export class Chapter5World {
         this.noise.update(deltaSeconds);
         if (this.jesseChaseActive)
             this.jesse.update(deltaSeconds);
-        this.audio.updateListener(this.player.camera.globalPosition, this.player.forward());
         this.updateDoors(deltaSeconds);
         this.updateProofSequence();
         this.updateArchiveProgress();
@@ -453,6 +465,7 @@ export class Chapter5World {
         this.noah.setFollow();
         this.proofComplete = true;
         this.phase = "archives";
+        this.setFinalExterior(false);
         this.player.setEnabled(true);
         this.noise.setEnabled(true);
     }
@@ -497,19 +510,45 @@ export class Chapter5World {
         return this.noah;
     }
     createConnectedArchiveComplex() {
-        this.createRoom("chapter5-entrance", new Vector3(0, 2.5, 1490), 16, 5, 42, "concrete", 12);
-        this.createRoom("proof-room", new Vector3(0, 3, 1525), 24, 6, 28, "tile", 13);
-        this.createRoom("employee-archives", new Vector3(0, 3.5, 1570), 36, 7, 46, "concrete", 14);
-        this.createRoom("memory-lab", new Vector3(0, 3.5, 1618), 34, 7, 42, "tile", 14);
-        this.createRoom("archive-core", new Vector3(0, 4, 1664), 42, 8, 44, "metal", 15);
-        this.createRoom("body-return", new Vector3(0, 5, 1722), 46, 10, 56, "burned", 16);
-        this.createRoom("mannequin-return", new Vector3(0, 4, 1780), 32, 8, 44, "concrete", 17);
-        this.createRoom("jesse-return", new Vector3(0, 4.5, 1840), 28, 9, 70, "metal", 18);
-        this.createRoom("burning-records", new Vector3(0, 4, 1902), 38, 8, 50, "wood", 19);
-        this.createRoom("bridge-approach", new Vector3(0, 8, 1940), 24, 5, 30, "metal", 20);
-        this.createRoom("final-security", new Vector3(0, 3.5, 2010), 32, 7, 44, "concrete", 21);
-        const corridorCenters = [1506, 1546, 1594, 1642, 1694, 1752, 1810, 1872, 1930, 1982];
-        corridorCenters.forEach((z, index) => this.createCorridor(`chapter5-corridor-${index}`, new Vector3(0, 2.6, z), 8, 5.2, 22, index % 2 ? "metal" : "concrete", 12 + index));
+        const ranges = [
+            ["chapter5-entrance", 1468, 1511, 16, 5, "concrete", 12],
+            ["proof-room", 1511, 1538, 24, 6, "tile", 13],
+            ["proof-threshold", 1538, 1544, 7.5, 5.2, "metal", 13],
+            ["employee-archives", 1544, 1593, 36, 7, "concrete", 14],
+            ["memory-lab", 1593, 1639, 34, 7, "tile", 14],
+            ["archive-core", 1639, 1689, 42, 8, "metal", 15],
+            ["archive-core-threshold", 1689, 1694, 8, 5.2, "metal", 15],
+            ["body-return", 1694, 1750, 46, 10, "burned", 16],
+            ["body-return-threshold", 1750, 1756, 8, 5.2, "metal", 16],
+            ["mannequin-return", 1756, 1803, 32, 8, "concrete", 17],
+            ["mannequin-return-threshold", 1803, 1807, 8, 5.2, "metal", 17],
+            ["jesse-return", 1807, 1862, 28, 9, "metal", 18],
+            ["blast-threshold", 1862, 1870, 8, 5.2, "metal", 18],
+            ["burning-records", 1870, 1927, 38, 8, "wood", 19],
+            ["bridge-approach", 1927, BRIDGE_START, 7, 13, "metal", 20, { floor: false }],
+            ["bridge-shaft", BRIDGE_START, BRIDGE_END, 16, 13, "metal", 20, { floor: false, wallBase: -6 }],
+            ["bridge-exit", BRIDGE_END, 2008, 7, 13, "metal", 20, { floor: false }],
+            ["final-security", 2008, 2037, 32, 7, "concrete", 21, { openEdges: ["maxZ"] }]
+        ];
+        const sections = ranges.map(([name, start, end, width, height, material, variant, options]) =>
+            section(name, -width / 2, width / 2, start, end, height, this.materials.get(material, variant), {
+                wallMaterial: this.materials.get(material === "wood" ? "metal" : material, variant + 1),
+                ...options
+            }));
+        buildConnectedLayout(this.scene, this.root, sections, this.materials.get("concrete", 12), this.materials);
+        for (const [name, start, end, , height, material] of ranges) {
+            if (end - start < 8)
+                continue;
+            const count = Math.max(1, Math.floor((end - start) / 14));
+            for (let index = 0; index < count; index++) {
+                const z = start + (end - start) * (index + 0.5) / count;
+                const light = new PointLight(`${name}-light-${index}`, new Vector3(0, height - 0.7, z), this.scene);
+                light.parent = this.root;
+                light.diffuse = material === "burned" ? new Color3(0.8, 0.14, 0.035) : new Color3(0.58, 0.67, 0.72);
+                light.intensity = material === "burned" ? 0.75 : 1.05;
+                light.range = 14;
+            }
+        }
         for (let index = 0; index < 18; index += 1) {
             const pipe = MeshBuilder.CreateCylinder(`archive-overhead-pipe-${index}`, { height: 20, diameter: 0.22 + (index % 3) * 0.08, tessellation: 8 }, this.scene);
             pipe.parent = this.root;
@@ -761,12 +800,22 @@ export class Chapter5World {
                 seat.checkCollisions = true;
             }
         }
-        const bodyRemains = MeshBuilder.CreateSphere("body-remains", { diameter: 4.8, segments: 14 }, this.scene);
+        const bodyRemains = sculpt("body-remains", this.scene, [
+            [-2.4, 0, 0], [-1.77, 1.44, 1.27, -0.34], [-1, 2.27, 1.63, -0.11],
+            [-0.12, 2.41, 2.12], [0.83, 2.14, 1.8, 0.13], [1.74, 1.51, 1.23, -0.3],
+            [2.19, 0.71, 0.53, -0.41], [2.4, 0, 0, -0.54]
+        ], 12);
         bodyRemains.parent = this.root;
         bodyRemains.position = new Vector3(0, 1.4, 1731);
         bodyRemains.scaling = new Vector3(1.35, 0.45, 1.05);
         bodyRemains.material = this.materials.get("burned", 22);
         bodyRemains.checkCollisions = true;
+        const burntArm = this.materials.get("burned", 23);
+        for (const side of [-1, 1]) {
+            const arm = fittedMesh(taperedLimb("body-remains-arm", this.scene, 3.3, 0.58), this.root,
+                burntArm, side * 2.65, 0.52, 1731 + side * 0.57);
+            arm.rotation.set(side * 0.42, 0, side * 1.26);
+        }
         for (let index = 0; index < 5; index += 1) {
             const ember = new PointLight(`body-ember-${index}`, new Vector3(-2 + index, 0.8, 1730 + (index % 2)), this.scene);
             ember.parent = this.root;
@@ -808,23 +857,32 @@ export class Chapter5World {
             const root = new TransformNode(`survivor-mannequin-${index}`, this.scene);
             root.parent = this.root;
             root.position = new Vector3(-8 + (index % 4) * 5.2, 0, 1765 + Math.floor(index / 4) * 18);
-            const torso = MeshBuilder.CreateCapsule(`survivor-mannequin-torso-${index}`, { height: 1.7, radius: 0.34, tessellation: 9 }, this.scene);
+            const porcelain = this.materials.solid("mannequin-burned-porcelain", index % 2 ? new Color3(0.34, 0.27, 0.22)
+                : new Color3(0.46, 0.4, 0.33), 0.72);
+            const torso = mannequinTorso(`survivor-mannequin-torso-${index}`, this.scene);
             torso.parent = root;
             torso.position.y = 2.5;
-            torso.material = this.materials.get("plastic", 28 + index);
-            const head = MeshBuilder.CreateSphere(`survivor-mannequin-head-${index}`, { diameter: 0.62, segments: 10 }, this.scene);
+            torso.material = porcelain;
+            torso.scaling.y = 1.43;
+            torso.rotation.z = (index % 3 - 1) * 0.13;
+            const head = mannequinHead(`survivor-mannequin-head-${index}`, this.scene, 10);
             head.parent = root;
             head.position.y = 3.7;
-            head.scaling.z = 0.78;
-            head.material = this.materials.get("plastic", 30 + index);
+            head.position.x = (index % 3 - 1) * 0.11;
+            head.rotation.z = (index % 4 - 1.5) * 0.15;
+            head.material = porcelain;
+            addMannequinFracture(head, this.materials);
             for (let limb = 0; limb < 4; limb += 1) {
-                const part = MeshBuilder.CreateCylinder(`survivor-mannequin-limb-${index}-${limb}`, { height: limb < 2 ? 1.35 : 1.55, diameter: 0.2, tessellation: 7 }, this.scene);
+                const part = taperedLimb(`survivor-mannequin-limb-${index}-${limb}`, this.scene, limb < 2 ? 1.62 : 2.25, limb === 0 ? 0.105 : 0.147);
                 part.parent = root;
                 part.position = new Vector3(limb % 2 ? 0.48 : -0.48, limb < 2 ? 2.55 : 1.15, 0);
-                part.rotation.z = (limb % 2 ? 1 : -1) * (limb < 2 ? 0.18 : 0.05);
-                part.material = this.materials.get("plastic", 31 + index);
+                part.rotation.z = (limb % 2 ? 1 : -1) * (limb < 2 ? 0.22 + index % 3 * 0.11 : 0.12);
+                part.rotation.x = limb < 2 ? (index % 3 - 1) * 0.15 : 0;
+                part.material = porcelain;
             }
-            this.mannequins.push({ root, pose: index % 3, moved: false, lastObserved: 0 });
+            addContactShadow(root, 1.95, 1.55, 0);
+            this.mannequins.push({ root, head, home: root.position.clone(), pose: index % 3,
+                moved: false, lastObserved: 0, attackTime: 0, recovery: 0 });
         }
         for (let index = 0; index < 7; index += 1) {
             const mirrorShard = MeshBuilder.CreatePlane(`broken-mirror-shard-${index}`, { width: 1.8 + index * 0.15, height: 2.4 }, this.scene);
@@ -918,12 +976,7 @@ export class Chapter5World {
         });
     }
     createMaintenanceBridge() {
-        const approachRamp = MeshBuilder.CreateBox("bridge-ramp", { width: 7, height: 0.6, depth: 16 }, this.scene);
-        approachRamp.parent = this.root;
-        approachRamp.position = new Vector3(0, 4.1, 1932);
-        approachRamp.rotation.x = -0.48;
-        approachRamp.material = this.materials.get("metal", 70);
-        approachRamp.checkCollisions = true;
+        buildRamp(this.scene, this.root, "bridge-ramp", 7, 1927, 0, BRIDGE_START, BRIDGE_DECK_Y, this.materials.get("metal", 70));
         for (let index = 0; index < 12; index += 1) {
             const section = MeshBuilder.CreateBox(`maintenance-bridge-section-${index}`, { width: 5.6, height: 0.35, depth: 4.2 }, this.scene);
             section.parent = this.root;
@@ -931,6 +984,7 @@ export class Chapter5World {
             section.rotation.z = (index % 2 ? 1 : -1) * 0.025;
             section.material = this.materials.get("metal", 72 + index % 3);
             section.checkCollisions = true;
+            section.metadata = { guideFloor: true };
             this.bridgeSections.push({ mesh: section, index, falling: false, fallen: false, baseY: section.position.y });
             if (index % 3 === 0) {
                 const machine = MeshBuilder.CreateCylinder(`bridge-moving-machine-${index}`, { height: 5, diameter: 1.2, tessellation: 12 }, this.scene);
@@ -940,12 +994,7 @@ export class Chapter5World {
                 machine.material = this.materials.get("metal", 75 + index);
             }
         }
-        const exitRamp = MeshBuilder.CreateBox("bridge-exit-ramp", { width: 7, height: 0.6, depth: 20 }, this.scene);
-        exitRamp.parent = this.root;
-        exitRamp.position = new Vector3(0, 4.15, 1999);
-        exitRamp.rotation.x = 0.48;
-        exitRamp.material = this.materials.get("metal", 79);
-        exitRamp.checkCollisions = true;
+        buildRamp(this.scene, this.root, "bridge-exit-ramp", 7, BRIDGE_END, BRIDGE_DECK_Y, 2008, 0, this.materials.get("metal", 79));
         const farView = new PointLight("bridge-emergency-view", new Vector3(0, 12, 1970), this.scene);
         farView.parent = this.root;
         farView.diffuse = new Color3(0.9, 0.04, 0.02);
@@ -1016,9 +1065,18 @@ export class Chapter5World {
             onInteract: () => this.synchronizeFinalExit()
         });
     }
+    setFinalExterior(exterior) {
+        if (exterior && !this.authoritiesRoot) {
+            this.authoritiesRoot = new TransformNode("authorities-exterior", this.scene);
+            this.authoritiesRoot.parent = this.root;
+            this.createAuthoritiesExterior();
+        }
+        this.authoritiesRoot?.setEnabled(exterior);
+        this.archiveRoot?.setEnabled(!exterior);
+    }
     createAuthoritiesExterior() {
         const ground = MeshBuilder.CreateGround("authority-ground", { width: 86, height: 80, subdivisions: 2 }, this.scene);
-        ground.parent = this.root;
+        ground.parent = this.authoritiesRoot;
         ground.position = new Vector3(0, 0, 2076);
         ground.material = this.materials.get("concrete", 90);
         ground.checkCollisions = true;
@@ -1026,23 +1084,23 @@ export class Chapter5World {
             const vehicle = this.createEmergencyVehicle(index);
             vehicle.position = new Vector3(-28 + (index % 6) * 11, 0.65, 2050 + Math.floor(index / 6) * 22);
             vehicle.rotation.y = (index % 3 - 1) * 0.22;
-            vehicle.parent = this.root;
+            vehicle.parent = this.authoritiesRoot;
         }
         for (let index = 0; index < 34; index += 1) {
             const person = this.createAuthoritySilhouette(index);
             person.position = new Vector3(-30 + (index % 10) * 6.5, 0, 2054 + Math.floor(index / 10) * 8.5);
             person.rotation.y = (index % 8) * 0.7;
-            person.parent = this.root;
+            person.parent = this.authoritiesRoot;
         }
         for (let index = 0; index < 6; index += 1) {
             const search = new SpotLight(`authority-searchlight-${index}`, new Vector3(-26 + index * 10, 8, 2050), new Vector3((index - 3) * 0.06, -0.35, 1), Math.PI / 5, 1.4, this.scene);
-            search.parent = this.root;
+            search.parent = this.authoritiesRoot;
             search.diffuse = new Color3(0.78, 0.86, 1);
             search.intensity = 7;
             search.range = 72;
         }
         this.finalNose = MeshBuilder.CreateSphere("final-red-nose", { diameter: 0.42, segments: 14 }, this.scene);
-        this.finalNose.parent = this.root;
+        this.finalNose.parent = this.authoritiesRoot;
         this.finalNose.position = new Vector3(8.5, 0.22, 2084);
         this.finalNose.material = this.materials.solid("final-nose-red", new Color3(0.55, 0.012, 0.008), 0.32);
         this.finalNose.isPickable = false;
@@ -1357,16 +1415,44 @@ export class Chapter5World {
             this.ui.showSoundCaption(this.mannequinLightOn ? "as luzes de emergência retornam" : "o trilho mergulha no escuro", 1200);
         }
         const forward = this.player.forward();
+        const eye = this.player.camera.globalPosition;
+        const position = this.player.collider.position;
+        const now = performance.now();
+        const colliders = this.mannequinCollisionMeshes;
+        colliders.length = 0;
+        for (const mesh of this.player.getCollisionMeshes()) {
+            if (mesh === this.player.collider)
+                continue;
+            const bounds = mesh.getBoundingInfo().boundingBox;
+            if (bounds.maximumWorld.z >= position.z - 26 && bounds.minimumWorld.z <= position.z + 26)
+                colliders.push(mesh);
+        }
         for (const mannequin of this.mannequins) {
-            const toMannequin = mannequin.root.position.subtract(this.player.camera.globalPosition);
-            const distance = toMannequin.length();
-            const direction = distance > 0 ? toMannequin.scale(1 / distance) : Vector3.Zero();
-            const direct = Vector3.Dot(forward, direction) > 0.68 && distance < 24 && this.mannequinLightOn;
+            mannequin.recovery = Math.max(0, mannequin.recovery - deltaSeconds);
+            const from = mannequin.root.position;
+            const toMannequin = from.add(new Vector3(0, 2.5, 0)).subtract(eye);
+            const distanceSquared = toMannequin.lengthSquared();
+            if (distanceSquared >= 24 * 24)
+                continue;
+            const direct = this.mannequinLightOn && Vector3.Dot(forward, toMannequin) > 0.68 * Math.sqrt(distanceSquared);
             if (direct) {
-                mannequin.lastObserved = performance.now();
+                mannequin.lastObserved = now;
+                mannequin.attackTime = 0;
+                mannequin.head.rotation.x = 0;
+                continue;
+            }
+            if (Vector3.DistanceSquared(position, mannequin.home) > 21 ** 2
+                || Vector3.DistanceSquared(from, mannequin.home) > 14 ** 2) {
+                mannequin.attackTime = 0;
+                mannequin.head.rotation.x = 0;
+                const home = mannequin.home.subtract(from);
+                const distance = home.length();
+                if (distance > 0.3) this.moveSceneMobSafely(mannequin.root, home.scale(Math.min(distance, deltaSeconds * 1.65) / distance));
                 continue;
             }
             if (this.fire.isTorchThreatNear(mannequin.root.position)) {
+                mannequin.attackTime = 0;
+                mannequin.head.rotation.x = 0;
                 const away = mannequin.root.position.subtract(this.player.collider.position);
                 away.y = 0;
                 if (away.lengthSquared() > 0.001) {
@@ -1376,18 +1462,38 @@ export class Chapter5World {
                 }
                 continue;
             }
-            if (distance < 18 && performance.now() - mannequin.lastObserved > 260) {
+            if (distanceSquared < 18 * 18 && now - mannequin.lastObserved > 260) {
                 const towardPlayer = this.player.collider.position.subtract(mannequin.root.position);
                 towardPlayer.y = 0;
-                if (towardPlayer.length() > 2.3)
+                const distance = towardPlayer.length();
+                if (mannequin.recovery > 0) continue;
+                if (distance > 2.0 || Math.abs(position.y - from.y) > 1.25) {
+                    mannequin.attackTime = 0;
+                    mannequin.head.rotation.x = 0;
                     this.moveSceneMobSafely(mannequin.root, towardPlayer.normalize().scale(deltaSeconds * 1.9));
+                } else {
+                    const direction = towardPlayer.scale(1 / Math.max(0.001, distance));
+                    const ray = new Ray(from.add(new Vector3(0, 0.92, 0)), direction, distance);
+                    const cover = this.scene.pickWithRay(ray, mesh => mesh.checkCollisions && mesh.isEnabled()
+                        && mesh !== this.player.collider && !mesh.isDescendantOf(mannequin.root));
+                    if (cover?.hit && cover.distance < distance - 0.07) {
+                        mannequin.attackTime = 0;
+                        mannequin.head.rotation.x = 0;
+                        continue;
+                    }
+                    if (mannequin.attackTime === 0) this.audio.mannequinJoint(from, 0.8);
+                    mannequin.attackTime += deltaSeconds;
+                    mannequin.head.rotation.x = -Math.min(0.42, mannequin.attackTime * 0.64);
+                    if (mannequin.attackTime >= 0.66) {
+                        this.player.damage(8);
+                        this.ui.flashDamage(0.42);
+                        mannequin.attackTime = 0;
+                        mannequin.recovery = 1.8;
+                        this.moveSceneMobSafely(mannequin.root, direction.scale(-1.45));
+                    }
+                }
                 mannequin.root.rotation.y = Math.atan2(towardPlayer.x, towardPlayer.z);
                 mannequin.moved = true;
-                if (distance < 2.4) {
-                    this.player.damage(8);
-                    this.ui.flashDamage(0.42);
-                    this.moveSceneMobSafely(mannequin.root, towardPlayer.normalize().scale(-4));
-                }
             }
         }
     }
@@ -1396,15 +1502,7 @@ export class Chapter5World {
         horizontal.y = 0;
         if (horizontal.lengthSquared() < 0.000001)
             return false;
-        const belongsToRoot = (mesh) => {
-            let current = mesh;
-            while (current) {
-                if (current === root)
-                    return true;
-                current = current.parent ?? null;
-            }
-            return false;
-        };
+        const ray = this.mannequinRay;
         const canMove = (delta) => {
             const distance = delta.length();
             if (distance < 0.0001)
@@ -1413,14 +1511,29 @@ export class Chapter5World {
             const side = new Vector3(-direction.z, 0, direction.x).scale(0.36);
             const base = root.position.add(new Vector3(0, 0.85, 0));
             const origins = [base, base.add(side), base.subtract(side)];
-            return origins.every((origin) => {
-                const pick = this.scene.pickWithRay(new Ray(origin, direction, distance + 0.44), (mesh) => {
-                    if (!mesh.checkCollisions || !mesh.isEnabled() || mesh === this.player.collider)
+            ray.direction.copyFrom(direction);
+            ray.length = distance + 0.44;
+            for (const origin of origins) {
+                ray.origin.copyFrom(origin);
+                for (const mesh of this.mannequinCollisionMeshes) {
+                    if (mesh.isDescendantOf(root))
+                        continue;
+                    const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox;
+                    if (!ray.intersectsBoxMinMax(minimumWorld, maximumWorld))
+                        continue;
+                    if (mesh.hasThinInstances && mesh.thinInstanceEnablePicking) {
+                        const pick = this.scene.pickWithRay(ray, candidate => candidate.checkCollisions && candidate.isEnabled()
+                            && candidate !== this.player.collider && !candidate.isDescendantOf(root));
+                        if (pick.hit && pick.distance <= distance + 0.32)
+                            return false;
+                        break;
+                    }
+                    const pick = ray.intersectsMesh(mesh, false);
+                    if (pick.hit && pick.distance <= distance + 0.32)
                         return false;
-                    return !belongsToRoot(mesh);
-                });
-                return !pick?.hit || pick.distance > distance + 0.32;
-            });
+                }
+            }
+            return true;
         };
         if (canMove(horizontal)) {
             root.position.addInPlace(horizontal);
@@ -1457,7 +1570,9 @@ export class Chapter5World {
                 }
             }
         }
-        if (this.player.collider.position.y < 1.4) {
+        const {y, z} = this.player.collider.position;
+        const overDeck = z >= BRIDGE_START && z <= BRIDGE_END;
+        if (y < (overDeck ? 1.4 : -0.8)) {
             this.deathCount += 1;
             this.player.health = 100;
             this.player.teleport(this.checkpoints.bridge.clone(), 0);
@@ -1498,19 +1613,23 @@ export class Chapter5World {
         this.exitDoorBlocker.checkCollisions = false;
         this.ui.showSubtitle("Sistema", "CORPO E IDENTIDADE CONFIRMADOS. SAÍDA DE EMERGÊNCIA LIBERADA.", 3800);
         window.setTimeout(() => {
-            this.phase = "authorities";
-            this.player.teleport(this.checkpoints.authorities.clone(), 0);
-            this.noah.teleport(this.checkpoints.authorities.add(new Vector3(2.2, 0, 2.4)));
-            this.noah.wait();
-            this.player.setEnabled(true);
-            this.callbacks.onCheckpoint("chapter5-authorities");
-            this.finishTrueEnding();
+            this.callbacks.onLoadExterior(() => {
+                this.setFinalExterior(true);
+                this.phase = "authorities";
+                this.player.teleport(this.checkpoints.authorities.clone(), 0);
+                this.noah.teleport(this.checkpoints.authorities.add(new Vector3(2.2, 0, 2.4)));
+                this.noah.wait();
+                this.player.setEnabled(true);
+                this.callbacks.onCheckpoint("chapter5-authorities");
+                this.finishTrueEnding();
+            });
         }, 2400);
     }
     finishTrueEnding() {
         if (this.trueEndingDiscovered)
             return;
         this.trueEndingDiscovered = true;
+        this.setFinalExterior(true);
         this.phase = "authorities";
         this.callbacks.onEndingDiscovered("saved-by-authorities");
         this.audio.stopAll();
@@ -1577,7 +1696,11 @@ export class Chapter5World {
             return;
         const nearMirror = this.player.collider.position.z < 1660;
         this.mirrorRefreshClock = nearMirror ? 0.08 : this.settings.performancePreset === "performance" ? 1.2 : 0.45;
-        this.mirrorTextures.forEach((texture) => { texture.refreshRate = nearMirror ? 1 : 0; });
+        const rate = nearMirror ? 1 : 0;
+        for (const texture of this.mirrorTextures) {
+            if (texture.refreshRate !== rate)
+                texture.refreshRate = rate;
+        }
     }
     handleNoahReachedTarget(tag) {
         if (tag === "archive-heavy-handle") {
@@ -1654,38 +1777,6 @@ export class Chapter5World {
             section.mesh.rotation.x = 0;
             section.mesh.checkCollisions = true;
         }
-    }
-    createRoom(name, center, width, height, depth, material, variant) {
-        const floor = MeshBuilder.CreateBox(`${name}-floor`, { width, height: 0.3, depth }, this.scene);
-        floor.parent = this.root;
-        floor.position = new Vector3(center.x, center.y - height / 2, center.z);
-        floor.material = this.materials.get(material, variant);
-        floor.checkCollisions = true;
-        const ceiling = MeshBuilder.CreateBox(`${name}-ceiling`, { width, height: 0.25, depth }, this.scene);
-        ceiling.parent = this.root;
-        ceiling.position = new Vector3(center.x, center.y + height / 2, center.z);
-        ceiling.material = this.materials.get(material === "wood" ? "metal" : material, variant + 1);
-        ceiling.checkCollisions = true;
-        const left = MeshBuilder.CreateBox(`${name}-left-wall`, { width: 0.35, height, depth }, this.scene);
-        left.parent = this.root;
-        left.position = new Vector3(center.x - width / 2, center.y, center.z);
-        left.material = this.materials.get(material, variant + 2);
-        left.checkCollisions = true;
-        const right = left.clone(`${name}-right-wall`);
-        if (!right)
-            throw new Error(`Unable to clone room wall: ${name}`);
-        right.parent = this.root;
-        right.position.x = center.x + width / 2;
-        for (let index = 0; index < Math.max(1, Math.floor(depth / 14)); index += 1) {
-            const light = new PointLight(`${name}-light-${index}`, new Vector3(center.x, center.y + height / 2 - 0.7, center.z - depth / 2 + 7 + index * 13), this.scene);
-            light.parent = this.root;
-            light.diffuse = material === "burned" ? new Color3(0.8, 0.14, 0.035) : new Color3(0.58, 0.67, 0.72);
-            light.intensity = material === "burned" ? 0.75 : 1.05;
-            light.range = 14;
-        }
-    }
-    createCorridor(name, center, width, height, depth, material, variant) {
-        this.createRoom(name, center, width, height, depth, material, variant);
     }
     createDoor(name, position, offset, material, variant) {
         const mesh = MeshBuilder.CreateBox(name, { width: 8, height: 4.2, depth: 0.5 }, this.scene);

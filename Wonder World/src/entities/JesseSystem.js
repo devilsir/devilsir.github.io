@@ -2,8 +2,7 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
-import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { addContactShadow, fittedMesh, joinDetails, sculpt, taperedLimb } from "./HorrorMesh.js";
 export class JesseSystem {
     state = "dormant";
     enabled = false;
@@ -27,12 +26,12 @@ export class JesseSystem {
     rightArm;
     leftLeg;
     rightLeg;
-    fingers = [];
-    clothingPieces = [];
     traversalNodes = [];
     debugTarget;
     chaseRoute = [];
     chaseCheckpoint = 0;
+    chaseTurn = null;
+    chaseTurnRemaining = 0;
     targetNode = null;
     hiddenSpot = null;
     playerHidden = false;
@@ -42,6 +41,8 @@ export class JesseSystem {
     searchTimer = 0;
     listenTimer = 0;
     falseCueTimer = 14;
+    searchRearm = 0;
+    investigationTime = 0;
     attackCooldown = 0;
     activeSearch = false;
     simplifiedChase = false;
@@ -66,36 +67,44 @@ export class JesseSystem {
         this.root.parent = this.collider;
         this.root.position.y = -2.35;
         const cloth = materials.get("plush", 4);
-        const brace = materials.get("metal", 5);
-        const skin = this.createFaceMaterial();
-        this.torso = MeshBuilder.CreateCapsule("jesse-torso", { height: 3.2, radius: 0.58, tessellation: 14 }, scene);
+        const brace = materials.solid("jesse-oxidized-brace", new Color3(0.25, 0.20, 0.17), 0.57, 0.48);
+        const skin = materials.solid("jesse-cracked-mask", new Color3(0.65, 0.55, 0.44), 0.61);
+        this.torso = sculpt("jesse-torso", scene, [
+            [-1.55, 0, 0], [-1.23, 0.47, 0.24, -0.14], [-0.42, 0.3, 0.18, -0.11],
+            [0.39, 0.45, 0.25, 0.13], [1.18, 0.61, 0.34, 0.02], [1.52, 0, 0, 0.11]
+        ], 10, 1);
         this.torso.parent = this.root;
         this.torso.position.y = 4.25;
-        this.torso.scaling = new Vector3(0.72, 1, 0.5);
         this.torso.material = cloth;
-        this.chest = MeshBuilder.CreateSphere("jesse-chest", { diameter: 1.6, segments: 14 }, scene);
+        this.chest = sculpt("jesse-chest", scene, [
+            [-0.83, 0, 0], [-0.56, 0.36, 0.21], [-0.13, 0.55, 0.36, 0.11],
+            [0.32, 0.78, 0.34, -0.06], [0.68, 0.59, 0.25, -0.23], [0.93, 0, 0, -0.38]
+        ], 10, 1);
         this.chest.parent = this.root;
         this.chest.position.y = 5.15;
-        this.chest.scaling = new Vector3(0.74, 1.15, 0.52);
         this.chest.material = cloth;
-        this.neck = MeshBuilder.CreateCylinder("jesse-neck", { height: 1.05, diameterTop: 0.35, diameterBottom: 0.48, tessellation: 10 }, scene);
+        this.neck = sculpt("jesse-neck", scene, [
+            [-0.69, 0, 0], [-0.52, 0.24, 0.18], [-0.29, 0.15, 0.11, -0.06],
+            [0.12, 0.125, 0.09, 0.085], [0.44, 0.22, 0.135, 0.1], [0.58, 0, 0, 0.16]
+        ], 8, 1);
         this.neck.parent = this.root;
         this.neck.position.y = 6.6;
         this.neck.material = brace;
-        this.head = MeshBuilder.CreateSphere("jesse-head", { diameter: 1.35, segments: 18 }, scene);
+        this.head = sculpt("jesse-head", scene, [
+            [-0.74, 0, 0], [-0.5, 0.35, 0.26, 0.1, 0.09], [-0.26, 0.46, 0.53, 0.06],
+            [-0.02, 0.48, 0.38, 0.03], [0.29, 0.52, 0.42, -0.07],
+            [0.53, 0.40, 0.36, -0.11], [0.78, 0.15, 0.20, -0.15], [0.87, 0, 0, -0.19]
+        ], 12, 1);
         this.head.parent = this.root;
         this.head.position.y = 7.55;
-        this.head.scaling = new Vector3(0.82, 1.25, 0.72);
         this.head.material = skin;
-        this.jaw = MeshBuilder.CreateBox("jesse-jaw", { width: 0.72, height: 0.32, depth: 0.48 }, scene);
-        this.jaw.parent = this.head;
-        this.jaw.position = new Vector3(0, -0.32, -0.48);
-        this.jaw.material = skin;
+        this.buildMask(skin);
         this.leftArm = this.createLimb("jesse-left-arm", -1, true, 5.3, cloth, brace);
         this.rightArm = this.createLimb("jesse-right-arm", 1, true, 5.3, cloth, brace);
         this.leftLeg = this.createLimb("jesse-left-leg", -1, false, 3.25, cloth, brace);
         this.rightLeg = this.createLimb("jesse-right-leg", 1, false, 3.25, cloth, brace);
         this.createClothingDetails(cloth, brace);
+        addContactShadow(this.collider, 3.65, 2.25, 0);
         this.debugTarget = MeshBuilder.CreateSphere("jesse-debug-target", { diameter: 0.55, segments: 8 }, scene);
         this.debugTarget.material = materials.emissive("jesse-debug-target-material", new Color3(0.95, 0.15, 0.08), 1.1);
         this.debugTarget.isPickable = false;
@@ -124,6 +133,8 @@ export class JesseSystem {
         this.activeSearch = false;
         this.chaseRoute = route.map((point) => point.clone());
         this.chaseCheckpoint = Math.max(0, Math.min(route.length - 1, checkpoint));
+        this.chaseTurn = null;
+        this.chaseTurnRemaining = 0;
         this.collider.setEnabled(true);
         if (this.state === "dormant" || this.state === "disabled")
             this.spawnBehindPlayer();
@@ -139,6 +150,7 @@ export class JesseSystem {
         this.targetNode = null;
         this.setState("dormant");
         this.collider.setEnabled(false);
+        this.searchRearm = this.investigationTime = 0;
         this.falseCueTimer = 10 + Math.random() * 8;
     }
     setPlayerHidden(hidden, spot) {
@@ -151,6 +163,7 @@ export class JesseSystem {
         if (!this.activeSearch)
             this.beginExploration();
         this.investigationTarget = position.clone();
+        this.investigationTime = 0;
         this.spawnForInvestigation(position);
         this.setState("investigating");
         this.audio.startJesseMelody("danger", this.collider.position);
@@ -159,6 +172,7 @@ export class JesseSystem {
         if (!this.enabled)
             return;
         this.stateElapsed += deltaSeconds;
+        this.searchRearm = Math.max(0, this.searchRearm - deltaSeconds);
         this.attackCooldown = Math.max(0, this.attackCooldown - deltaSeconds);
         this.gait += deltaSeconds * (this.state === "chasing" ? 9.5 : 5.2);
         if (this.state === "emerging")
@@ -184,6 +198,8 @@ export class JesseSystem {
     }
     resetChase(position, checkpoint) {
         this.collider.position.copyFrom(position);
+        this.chaseTurn = null;
+        this.chaseTurnRemaining = 0;
         this.chaseCheckpoint = checkpoint;
         this.investigationTarget = null;
         this.attackCooldown = 1.4;
@@ -224,7 +240,8 @@ export class JesseSystem {
         return `jesse state=${this.state} suspicion=${this.suspicion.toFixed(2)} target=${this.investigationTarget?.toString() ?? "none"} hidden=${this.playerHidden} tricks=${this.tricks}`;
     }
     hear(event) {
-        if (!this.activeSearch || event.id === this.lastNoiseId)
+        if (!this.activeSearch || this.searchRearm > 0 || this.state === "retreating"
+            || this.state === "listening" || this.state === "reaching" || event.id === this.lastNoiseId)
             return;
         this.lastNoiseId = event.id;
         const origin = this.collider.isEnabled() ? this.collider.position : this.closestEntrance(event.position)?.position ?? event.position;
@@ -237,8 +254,10 @@ export class JesseSystem {
         this.suspicion = Math.min(5, this.suspicion + event.intensity * 0.18);
         if (!this.collider.isEnabled())
             this.spawnForInvestigation(event.position);
-        if (this.state !== "chasing")
+        if (this.state === "dormant") {
+            this.investigationTime = 0;
             this.setState("investigating");
+        }
         this.audio.startJesseMelody(perceived > 0.7 ? "danger" : "distant", this.collider.position);
     }
     updateEmergence(deltaSeconds) {
@@ -261,24 +280,38 @@ export class JesseSystem {
             this.callbacks.onChaseCheckpoint(this.chaseCheckpoint);
         }
         const anticipation = this.player.forward().scale(-1.4);
-        const target = playerPosition.add(anticipation);
+        if (this.callbacks.getChaseTurn) {
+            this.chaseTurnRemaining -= deltaSeconds;
+            if (this.chaseTurnRemaining <= 0) {
+                this.chaseTurnRemaining = 0.1;
+                this.chaseTurn = this.callbacks.getChaseTurn(this.collider.position, playerPosition);
+            }
+        }
+        const target = this.chaseTurn ?? playerPosition.add(anticipation);
         const speed = this.simplifiedChase ? 5.9 : 7.4 + Math.min(1.3, this.chaseCheckpoint * 0.22);
         this.moveToward(target, speed, deltaSeconds);
         this.faceToward(target, deltaSeconds * 8);
         const distance = Vector3.Distance(this.collider.position, playerPosition);
-        if (distance < 1.45 && this.attackCooldown <= 0) {
+        if (distance < 1.45 && this.attackCooldown <= 0 && !this.callbacks.isPathObstructed?.(this.collider.position, playerPosition)) {
             this.attackCooldown = 2;
             this.callbacks.onCaught("chase");
         }
         else if (distance > 26) {
-            const node = this.closestBehindNode(playerPosition);
-            if (node && Vector3.Distance(node.position, playerPosition) > 12)
-                this.collider.position.copyFrom(node.position);
+            const recoveryPoint = this.callbacks.getChaseRecoveryPoint?.(playerPosition)
+                ?? this.closestBehindNode(playerPosition)?.position;
+            if (recoveryPoint && Vector3.Distance(recoveryPoint, playerPosition) > 12) {
+                this.collider.position.copyFrom(recoveryPoint);
+                this.chaseTurn = null;
+                this.chaseTurnRemaining = 0;
+            }
         }
     }
     updateInvestigation(deltaSeconds) {
-        if (!this.investigationTarget) {
-            this.setState("searching");
+        this.investigationTime += deltaSeconds;
+        if (!this.investigationTarget || this.investigationTime >= 7
+            || Vector3.DistanceSquared(this.investigationTarget, this.player.collider.position) > 23 ** 2) {
+            this.investigationTarget = null;
+            this.setState("retreating");
             return;
         }
         const distance = Vector3.Distance(this.collider.position, this.investigationTarget);
@@ -288,6 +321,7 @@ export class JesseSystem {
             return;
         }
         this.searchTimer = 4.2 + this.suspicion * 0.45;
+        this.listenTimer = 2.2;
         this.setState(this.playerHidden && this.hiddenSpot && Vector3.Distance(this.hiddenSpot, this.investigationTarget) < 5 ? "listening" : "searching");
     }
     updateSearch(deltaSeconds) {
@@ -298,7 +332,8 @@ export class JesseSystem {
             this.setState("listening");
             return;
         }
-        if (!this.playerHidden && Vector3.Distance(this.collider.position, this.player.collider.position) < 2.3 && this.attackCooldown <= 0) {
+        if (!this.playerHidden && Vector3.Distance(this.collider.position, this.player.collider.position) < 2.3
+            && this.attackCooldown <= 0 && !this.callbacks.isPathObstructed?.(this.collider.position, this.player.collider.position)) {
             this.callbacks.onCaught("search");
             this.attackCooldown = 2;
             return;
@@ -341,6 +376,7 @@ export class JesseSystem {
         if (this.stateElapsed > 2.1 && this.attackCooldown <= 0) {
             this.attackCooldown = 3;
             this.callbacks.onCaught("search");
+            if (this.state === "reaching") this.setState("retreating");
         }
     }
     updateRetreat(deltaSeconds) {
@@ -380,6 +416,7 @@ export class JesseSystem {
             return;
         direction.normalize();
         const movement = direction.scale(Math.min(distance, speed * deltaSeconds));
+        this.collider.surroundingMeshes = this.player.getCollisionMeshes();
         this.collider.moveWithCollisions(movement);
     }
     faceToward(target, amount) {
@@ -412,6 +449,11 @@ export class JesseSystem {
     setState(state) {
         if (this.state === state)
             return;
+        if (state === "retreating") this.searchRearm = 7;
+        if (state === "dormant" && this.state === "retreating") {
+            this.searchRearm = Math.max(this.searchRearm, 3.8);
+            this.investigationTarget = null;
+        }
         this.state = state;
         this.stateElapsed = 0;
         this.callbacks.onStateChanged(state);
@@ -470,101 +512,86 @@ export class JesseSystem {
         root.parent = this.root;
         root.position = new Vector3(side * (arm ? 0.72 : 0.32), baseY, 0);
         root.rotation.z = side * (arm ? 0.2 : 0.04);
-        const upper = MeshBuilder.CreateCapsule(`${name}-upper`, { height: arm ? 2.65 : 2.5, radius: arm ? 0.21 : 0.24, tessellation: 10 }, this.scene);
+        const upper = taperedLimb(`${name}-upper`, this.scene, arm ? 2.65 : 2.5, arm ? 0.25 : 0.28);
         upper.parent = root;
         upper.position.y = -(arm ? 1.18 : 1.15);
         upper.material = cloth;
-        const joint = MeshBuilder.CreateSphere(`${name}-joint`, { diameter: arm ? 0.52 : 0.58, segments: 10 }, this.scene);
+        const joint = MeshBuilder.CreatePolyhedron(`${name}-joint`, { type: 1, size: arm ? 0.24 : 0.28 }, this.scene);
         joint.parent = root;
         joint.position.y = -(arm ? 2.35 : 2.25);
         joint.material = brace;
-        const lower = MeshBuilder.CreateCapsule(`${name}-lower`, { height: arm ? 2.85 : 2.7, radius: arm ? 0.18 : 0.21, tessellation: 10 }, this.scene);
+        const lower = taperedLimb(`${name}-lower`, this.scene, arm ? 2.85 : 2.7, arm ? 0.19 : 0.23);
         lower.parent = joint;
         lower.position.y = -(arm ? 1.28 : 1.2);
         lower.rotation.x = arm ? -0.12 : 0.08;
         lower.material = cloth;
-        const extremity = arm
-            ? MeshBuilder.CreateBox(`${name}-hand`, { width: 0.48, height: 0.82, depth: 0.22 }, this.scene)
-            : MeshBuilder.CreateBox(`${name}-foot`, { width: 0.46, height: 0.28, depth: 0.92 }, this.scene);
+        const extremity = arm ? taperedLimb(`${name}-hand`, this.scene, 0.84, 0.26)
+            : sculpt(`${name}-foot`, this.scene, [
+                [-0.16, 0, 0], [-0.15, 0.25, 0.5, 0, 0.13], [0.025, 0.21, 0.46, 0.03, 0.08],
+                [0.13, 0.18, 0.22], [0.18, 0, 0]
+            ], 8, 1);
         extremity.parent = lower;
         extremity.position.y = arm ? -1.58 : -1.42;
-        extremity.position.z = arm ? -0.08 : -0.32;
+        extremity.position.z = arm ? 0.08 : 0.32;
         extremity.material = brace;
         if (arm) {
+            const fingers = [];
             for (let index = 0; index < 4; index += 1) {
-                const finger = MeshBuilder.CreateCapsule(`${name}-finger-${index}`, { height: 0.72 + index * 0.06, radius: 0.045, tessellation: 6 }, this.scene);
-                finger.parent = extremity;
-                finger.position = new Vector3((index - 1.5) * 0.11, -0.52, -0.03);
-                finger.rotation.z = (index - 1.5) * 0.08;
-                finger.material = brace;
-                this.fingers.push(finger);
+                const finger = taperedLimb("jesse-hook-finger", this.scene, 0.66 + index * 0.085, 0.06, 6);
+                finger.position.set((index - 1.5) * 0.115, -0.52, 0.03);
+                finger.rotation.set(-0.25 - index * 0.12, 0, (index - 1.5) * 0.19);
+                fingers.push(finger);
             }
+            joinDetails(`${name}-hooks`, fingers, extremity, brace);
         }
         return { root, upper, lower, extremity, side, baseY };
     }
     createClothingDetails(cloth, brace) {
-        const collar = MeshBuilder.CreateTorus("jesse-collar", { diameter: 1.5, thickness: 0.24, tessellation: 20 }, this.scene);
-        collar.parent = this.root;
-        collar.position.y = 6.15;
-        collar.rotation.x = Math.PI / 2;
-        collar.material = cloth;
-        this.clothingPieces.push(collar);
-        const waist = MeshBuilder.CreateTorus("jesse-waist-ruffle", { diameter: 1.32, thickness: 0.18, tessellation: 18 }, this.scene);
-        waist.parent = this.root;
-        waist.position.y = 3.42;
-        waist.rotation.x = Math.PI / 2;
-        waist.material = cloth;
-        this.clothingPieces.push(waist);
-        for (let index = 0; index < 7; index += 1) {
-            const bracePiece = MeshBuilder.CreateBox(`jesse-brace-${index}`, { width: 0.09, height: 0.72, depth: 0.07 }, this.scene);
-            bracePiece.parent = index < 4 ? this.torso : this.chest;
-            bracePiece.position = new Vector3((index % 3 - 1) * 0.22, (index % 2 - 0.5) * 0.7, -0.56);
-            bracePiece.rotation.z = (index % 2 ? 1 : -1) * 0.18;
-            bracePiece.material = brace;
-            this.clothingPieces.push(bracePiece);
+        const collar = sculpt("jesse-torn-ruff", this.scene, [
+            [-0.26, 0, 0], [-0.15, 0.77, 0.39, -0.09], [-0.01, 0.86, 0.37, -0.15],
+            [0.09, 0.58, 0.28, 0.07], [0.24, 0.23, 0.18], [0.29, 0, 0]
+        ], 9, 1);
+        fittedMesh(collar, this.root, cloth, 0.1, 6.13, 0);
+        collar.rotation.z = -0.19;
+        const ribs = [];
+        for (let index = 0; index < 5; index += 1) {
+            const rib = MeshBuilder.CreateBox("jesse-brace", { width: 0.10, height: 0.53 + index % 3 * 0.1, depth: 0.095 }, this.scene);
+            rib.position.set((index % 2 ? -1 : 1) * (0.14 + index * 0.035), 0.42 - index * 0.21, 0.29 + index * 0.01);
+            rib.rotation.z = (index % 2 ? -1 : 1) * (0.31 + index * 0.15);
+            ribs.push(rib);
         }
+        joinDetails("jesse-exposed-braces", ribs, this.chest, brace);
     }
-    createFaceMaterial() {
-        const texture = new DynamicTexture("jesse-face-texture", { width: 512, height: 512 }, this.scene, false);
-        const context = texture.getContext();
-        const gradient = context.createRadialGradient(256, 230, 40, 256, 256, 300);
-        gradient.addColorStop(0, "#d8c4a7");
-        gradient.addColorStop(0.55, "#9b856d");
-        gradient.addColorStop(1, "#302520");
-        context.fillStyle = gradient;
-        context.fillRect(0, 0, 512, 512);
-        context.strokeStyle = "rgba(70,25,20,0.86)";
-        context.lineWidth = 22;
-        context.beginPath();
-        context.arc(170, 210, 58, 0, Math.PI * 2);
-        context.arc(342, 210, 58, 0, Math.PI * 2);
-        context.stroke();
-        context.fillStyle = "#101011";
-        context.beginPath();
-        context.ellipse(170, 218, 20, 38, -0.15, 0, Math.PI * 2);
-        context.ellipse(342, 218, 20, 38, 0.15, 0, Math.PI * 2);
-        context.fill();
-        context.strokeStyle = "#7b1720";
-        context.lineWidth = 28;
-        context.beginPath();
-        context.moveTo(116, 355);
-        context.quadraticCurveTo(256, 455, 398, 340);
-        context.stroke();
-        context.strokeStyle = "rgba(30,22,18,0.7)";
-        context.lineWidth = 7;
-        for (let index = 0; index < 11; index += 1) {
-            const x = 40 + index * 48;
-            context.beginPath();
-            context.moveTo(x, 20 + (index % 3) * 16);
-            context.lineTo(x + 20, 120 + (index % 4) * 24);
-            context.stroke();
+    buildMask(skin) {
+        const cavities = [];
+        for (const side of [-1, 1]) {
+            const socket = MeshBuilder.CreateSphere("jesse-eye-socket", { diameter: side < 0 ? 0.35 : 0.29, segments: 8 }, this.scene);
+            socket.position.set(side * 0.21 - 0.045, side < 0 ? 0.228 : 0.17, 0.365);
+            socket.scaling.set(side < 0 ? 0.82 : 1, 1.3, 0.45);
+            socket.rotation.z = side * 0.33;
+            cavities.push(socket);
         }
-        texture.update();
-        const material = new PBRMaterial("jesse-face-material", this.scene);
-        material.albedoTexture = texture;
-        material.roughness = 0.73;
-        material.metallic = 0.04;
-        return material;
+        const mouth = MeshBuilder.CreateSphere("jesse-mouth-cavity", { diameter: 0.77, segments: 8 }, this.scene);
+        mouth.position.set(0.06, -0.33, 0.48);
+        mouth.scaling.set(1, 0.6, 0.38);
+        mouth.rotation.z = 0.24;
+        cavities.push(mouth);
+        joinDetails("jesse-mask-cavities", cavities, this.head,
+            this.materials.solid("jesse-mask-black", new Color3(0.025, 0.009, 0.014), 0.94));
+        const lens = MeshBuilder.CreateSphere("jesse-one-good-eye", { diameter: 0.095, segments: 7 }, this.scene);
+        fittedMesh(lens, this.head, this.materials.emissive("jesse-eye-pin", new Color3(0.87, 0.25, 0.13), 0.51), 0.158, 0.157, 0.443);
+        this.jaw = fittedMesh(sculpt("jesse-jaw", this.scene, [
+            [-0.27, 0, 0], [-0.18, 0.24, 0.17, 0.095], [-0.02, 0.38, 0.21, 0.055],
+            [0.115, 0.29, 0.18, -0.075], [0.16, 0, 0, -0.12]
+        ], 8, 1), this.head, skin, 0.03, -0.47, 0.45);
+        const teeth = [];
+        for (let index = 0; index < 6; index += 1) {
+            const tooth = MeshBuilder.CreateCylinder("jesse-tooth", { height: 0.1 + index % 3 * 0.038, diameterTop: 0.06, diameterBottom: 0.075, tessellation: 5 }, this.scene);
+            tooth.position.set((index - 2.5) * 0.11, 0.11 + index * 0.012, 0.2 - Math.abs(index - 3) * 0.018);
+            tooth.rotation.z = index % 2 ? -0.28 : 0.23;
+            teeth.push(tooth);
+        }
+        joinDetails("jesse-jaw-teeth", teeth, this.jaw, skin);
     }
     setFoldedPose(amount) {
         this.root.scaling.y = 0.45 + (1 - amount) * 0.55;

@@ -51,12 +51,13 @@ export function collectPickup(pk, level) {
     }
     ui.openReader(n.title, n.text);
   } else {
-    inventory.add(pk.item);
-    ui.toast(`${ITEMS[pk.item].name} guardado na mochila.`);
+    const n = ITEMS[pk.item].pickup || 1; // fósforos vêm 8, munição 6…
+    inventory.add(pk.item, n);
+    ui.toast(`${n > 1 ? `${n}× ` : ''}${ITEMS[pk.item].name} guardado na mochila.`);
   }
   // Level Fun: pegar coisas pode acordar os "convidados"
   const p = level.biome.ambushOnLoot;
-  if (p && Math.random() < p) {
+  if (p && !game.creative.active && Math.random() < p) {
     const sleeper = level.entities.find((e) => e.dormant);
     if (sleeper) {
       sleeper.wake(game.player.pos);

@@ -53,6 +53,8 @@ export function serializeGame(game, rtState) {
     remembrance: { count: r.count, deforms: [...r.deforms], checkpoint: plain(r.checkpoint) },
     economy: game.economy.serialize(),
     factions: plain(game.factions.serialize()),
+    jerry: game.jerry?.serialize() || null,
+    gear: game.gear?.serialize() || null,
     footage: plain(game.footage.serialize()),
     creative: game.creative.serialize(),
     party: game.party?.serialize() || null,
@@ -83,6 +85,8 @@ export function restoreGame(game, d) {
   }
   game.economy.restore(d.economy);
   game.factions.restore(d.factions);
+  game.jerry?.restore(d.jerry);
+  game.gear?.restore(d.gear);
   game.footage.restore(d.footage);
   game.creative.restore(d.creative);
   game.party?.restore(d.party);

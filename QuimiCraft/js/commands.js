@@ -326,12 +326,20 @@ globalThis.QuimiCraftCommands = (() => {
     const factionAllianceEntries = [
       makeEntry({ token: "luz", name: "Exército Dourado (Luz)", badge: "Facção", aliases: ["light", "exercito_dourado", "ouro", "palacio"], value: "light", priority: 1 }),
       makeEntry({ token: "flagelo", name: "Flagelo da Geada (Mortos-vivos)", badge: "Facção", aliases: ["scourge", "mortos_vivos", "lich", "gelo"], value: "scourge", priority: 2 }),
-      makeEntry({ token: "fel", name: "Legião da Fenda Vil (Demônios)", badge: "Facção", aliases: ["legiao", "demonios", "fenda", "brasa"], value: "fel", priority: 3 }),
+      makeEntry({ token: "fel", name: "Legião da Fenda Vil (Demônios)", badge: "Facção", aliases: ["legiao", "demonios", "fenda"], value: "fel", priority: 3 }),
       makeEntry({ token: "druida", name: "Círculo Druídico Xamânico", badge: "Facção", aliases: ["druid", "druidas", "xama", "xamanico", "circulo"], value: "druid", priority: 4 }),
       makeEntry({ token: "alquimista", name: "Ordem dos Alquimistas", badge: "Facção", aliases: ["alchemist", "alquimistas", "alquimia"], value: "alchemist", priority: 5 }),
       makeEntry({ token: "aldeao", name: "Liga dos Aldeões", badge: "Facção", aliases: ["villager", "aldeoes", "vila", "milicia"], value: "villager", priority: 6 }),
       makeEntry({ token: "arvorosos", name: "Conselho dos Arvorosos", badge: "Facção", aliases: ["arvoroso", "copas", "conselho_dos_arvorosos"], value: "arvoroso", priority: 7 }),
-      makeEntry({ token: "neutro", name: "Neutro (sem aliança)", badge: "Facção", aliases: ["none", "nenhuma", "sair", "neutral"], value: null, priority: 7 })
+      makeEntry({ token: "brasa", name: "Pacto da Brasa Insurgente", badge: "Facção", aliases: ["navar", "pacto_da_brasa"], value: "brasa", priority: 8 }),
+      makeEntry({ token: "farol", name: "Concílio do Farol", badge: "Facção", aliases: ["elaris", "concilio_do_farol"], value: "farol", priority: 9 }),
+      makeEntry({ token: "tambor", name: "Hostes do Tambor de Pedra", badge: "Facção", aliases: ["turog", "hostes_do_tambor"], value: "tambor", priority: 10 }),
+      makeEntry({ token: "marco", name: "Guardiões do Limiar", badge: "Facção", aliases: ["iriom", "limiar", "guardioes_do_limiar"], value: "marco", priority: 11 }),
+      makeEntry({ token: "vento", name: "Vigília dos Ventos", badge: "Facção", aliases: ["vaelis", "vigilia_dos_ventos"], value: "vento", priority: 12 }),
+      makeEntry({ token: "ancestrais", name: "Deuses Antigos (Império Negro)", badge: "Facção", aliases: ["ancient", "imperio_negro", "deuses_antigos", "xalthos"], value: "ancient", priority: 13 }),
+      makeEntry({ token: "revoadas", name: "Revoadas Dracônicas", badge: "Facção", aliases: ["dragoes", "revoadas_draconicas", "aspectos"], value: "revoadas", priority: 14 }),
+      makeEntry({ token: "elementais", name: "Convergência Elemental", badge: "Facção", aliases: ["elemental", "convergencia", "fissuras", "prismarion"], value: "elemental", priority: 15 }),
+      makeEntry({ token: "neutro", name: "Neutro (sem aliança)", badge: "Facção", aliases: ["none", "nenhuma", "sair", "neutral"], value: null, priority: 16 })
     ];
 
     const summonSpellEntries = [
@@ -708,6 +716,22 @@ globalThis.QuimiCraftCommands = (() => {
             return { ok: false, msg: `Destino não encontrado: "${args[0]}". Use patrulha ou o nome de uma fortaleza.` };
           }
           return api.triggerFactionEvent(targetMatch ? targetMatch.token : "auto", attackerMatch ? attackerMatch.value : null);
+        }
+      },
+      {
+        name: "evento",
+        aliases: ["event", "evento_faccao"],
+        usage: "/evento [faccao]",
+        desc: "Inicia o evento próprio de uma das 15 facções (ou aleatório) perto de você",
+        complete(args, idx) {
+          return idx === 0 ? rankMatches(invasionAttackerEntries, args[0] || "") : [];
+        },
+        run(args) {
+          if (!api.triggerFactionEvent) return { ok: false, msg: "Sistema de eventos indisponível." };
+          if (!args.length) return api.triggerFactionEvent("evento", null);
+          const match = resolveEntry(invasionAttackerEntries, args.join(" "));
+          if (!match) return { ok: false, msg: `Facção não encontrada: "${args.join(" ")}".` };
+          return api.triggerFactionEvent(match.value, null);
         }
       },
       {

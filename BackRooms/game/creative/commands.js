@@ -14,6 +14,24 @@ import { makeController, killNPC, damageNPC } from '../factions/behavior.js';
 import { spawnFurniture, FURNITURE_MODES } from '../furniture/index.js';
 import { ENTRIES } from '../camera/bestiary.js';
 import { floorOf, floorLabel } from '../level/floors.js';
+import { recruitNPC } from '../party/recruit.js';
+import { npcKey, tierOf } from '../factions/friendship.js';
+
+/** NPC vivo mais perto do jogador (até `r` m). */
+function nearestNPC(g, r = 8) {
+  const p = g.player.pos;
+  let best = null;
+  let bd = r;
+  for (const n of g.world.current.npcs) {
+    if (n.dead || n.leaving || n.kind === 'captain') continue;
+    const d = n.pos.distanceTo(p);
+    if (d < bd) {
+      bd = d;
+      best = n;
+    }
+  }
+  return best;
+}
 
 /** Tipos de entidade para `spawn entidade <tipo>`. */
 export const ENTITY_TYPES = {
@@ -375,6 +393,62 @@ export const COMMANDS = {
       return `${FACTIONS[id].name}: ${g.factions.rep[id]} (${g.factions.stance(id).label}).`;
     },
   },
+  jerry: {
+    help: 'Jerry (Entidade 7): cria na sua frente, doma, segue, some',
+    usage: 'jerry [aqui|voando|domar|seguir|controlar|voltar|soltar|sumir|info]',
+    run: (g, [what = 'aqui']) => {
+      if (!playing(g)) return 'Comece uma partida primeiro.';
+      const level = g.world.current;
+      const J = g.jerry;
+      if (what === 'info') return `Domado: ${J.tamed ? 'sim' : 'não'} · seguindo: ${J.following ? 'sim' : 'não'} · neste nível: ${level.jerry ? `${level.jerry.state}${level.jerry.home ? ' (Sala do Jerry)' : ''}` : 'não'} · convertidos: ${J.converted}`;
+      if (what === 'domar') return J.tame('console'), 'Jerry domado.';
+      if (what === 'controlar') return J.control.begin() ? 'Você controla Jerry.' : 'Domestique Jerry neste nível para assumir o voo.';
+      if (what === 'voltar') return J.control.stop(true), 'Controle restaurado.';
+      if (what === 'seguir') {
+        if (!J.tamed) J.tame('console');
+        J.following = true;
+        if (!level.jerry) J.onLevelLoad(level);
+        else level.jerry.state = 'follow';
+        return 'Jerry agora voa com você.';
+      }
+      if (what === 'soltar') {
+        J.control.stop();
+        J.tamed = false;
+        J.following = false;
+        if (level.jerry) level.jerry.returnHome();
+        return 'Jerry não está mais domado. Cuidado.';
+      }
+      if (what === 'sumir') return J.despawn(level), 'Jerry sumiu (no-clip).';
+      const pt = ahead(g, 2.6);
+      const j = J.spawn(level, pt.x, pt.z, { yaw: pt.yaw + Math.PI, perch: what !== 'voando' });
+      if (what === 'voando') j.pos.y = 1.9;
+      return `Jerry ${what === 'voando' ? 'voando' : 'no poleiro'} na sua frente. Não encare. (jerry domar | seguir | info)`;
+    },
+  },
+  recrutar: {
+    help: 'recruta na hora o NPC mais perto (ignora a chance)',
+    run: (g) => {
+      if (!playing(g)) return 'Comece uma partida primeiro.';
+      const n = nearestNPC(g);
+      if (!n) return 'Ninguém a menos de 8 m.';
+      if (n.faction === 'jerry') return 'Seguidores de Jerry não podem ser recrutados (lavagem cerebral irreversível).';
+      recruitNPC(g, n);
+      return `${n.name} entrou no grupo (${g.party.members.length} companheiros).`;
+    },
+  },
+  amizade: {
+    help: 'mostra/define a amizade com o NPC mais perto',
+    usage: 'amizade [valor -100..100]',
+    run: (g, [v]) => {
+      if (!playing(g)) return 'Comece uma partida primeiro.';
+      const n = nearestNPC(g);
+      if (!n) return 'Ninguém a menos de 8 m.';
+      const k = npcKey(n);
+      if (v !== undefined) g.factions.affinity[k] = Math.max(-100, Math.min(100, num(v, 0)));
+      const a = g.factions.npcAffinity(k);
+      return `${n.name}: ${Math.round(a)} (${tierOf(a).label}).`;
+    },
+  },
   faccoes: {
     safe: true,
     help: 'reputação, relações e domínio dos andares',
@@ -486,6 +560,9 @@ export const ALIASES = {
   seed: 'info',
   money: 'dinheiro',
   factions: 'faccoes',
+  recruit: 'recrutar',
+  friendship: 'amizade',
+  amigo: 'amizade',
   claim: 'dominar',
   relation: 'relacao',
   sound: 'som',

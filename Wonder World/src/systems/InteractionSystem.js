@@ -7,10 +7,12 @@ export class InteractionSystem {
     getPlayerPosition;
     definitions = new Map();
     highlight;
+    meshAddedObserver;
     current = null;
     onPrompt;
     highContrast = true;
     lastInteractionAt = 0;
+    refreshRemaining = 0;
     constructor(scene, camera, getPlayerPosition, onPrompt) {
         this.scene = scene;
         this.camera = camera;
@@ -22,6 +24,14 @@ export class InteractionSystem {
         });
         this.highlight.outerGlow = true;
         this.highlight.innerGlow = false;
+        // The held torch uses a translucent flame. It must not cut a rectangular
+        // silhouette into the outline of a world object behind it.
+        this.meshAddedObserver = scene.onNewMeshAddedObservable.add((mesh) => {
+            if (!mesh.metadata?.torchRig)
+                return;
+            this.highlight.addExcludedMesh(mesh);
+            mesh.onDisposeObservable.addOnce(() => this.highlight.removeExcludedMesh(mesh));
+        });
     }
     register(mesh, definition) {
         mesh.isPickable = true;
@@ -33,11 +43,15 @@ export class InteractionSystem {
             this.clearCurrent();
     }
     setHighContrast(enabled) {
+        if (enabled !== this.highContrast)
+            this.clearCurrent();
         this.highContrast = enabled;
     }
-    update(_deltaSeconds) {
-        // Refresh every rendered frame. The former timer-based scan could miss the
-        // short moment in which the player entered an object's usable radius.
+    update(deltaSeconds) {
+        this.refreshRemaining -= deltaSeconds;
+        if (this.refreshRemaining > 0)
+            return;
+        this.refreshRemaining = 0.05;
         this.refreshCurrent();
     }
     interact() {
@@ -58,6 +72,7 @@ export class InteractionSystem {
         return true;
     }
     dispose() {
+        this.scene.onNewMeshAddedObservable.remove(this.meshAddedObserver);
         this.highlight.dispose();
         this.definitions.clear();
     }
@@ -152,15 +167,17 @@ export class InteractionSystem {
         if (this.current?.mesh !== next.mesh) {
             this.clearCurrent();
             this.current = next;
-            if (this.highContrast && next.mesh.isVisible && next.mesh.visibility > 0.01) {
-                this.highlight.addMesh(next.mesh, new Color3(1, 0.73, 0.25));
+            const outline = next.definition.highlightMesh ?? next.mesh;
+            if (this.highContrast && outline.isVisible && outline.visibility > 0.01) {
+                this.highlight.addMesh(outline, new Color3(1, 0.73, 0.25));
             }
         }
         const hintValue = typeof next.definition.contextHint === "function"
             ? next.definition.contextHint()
             : next.definition.contextHint;
         const hint = typeof hintValue === "string" ? hintValue.trim() : "";
-        this.onPrompt(hint ? `Aperte E para interagir\n${hint}` : "Aperte E para interagir");
+        const label = typeof next.definition.prompt === "function" ? next.definition.prompt() : next.definition.prompt;
+        this.onPrompt(hint ? `${label}\n${hint}` : label);
     }
     findBestCandidate() {
         this.camera.computeWorldMatrix(true);
@@ -173,14 +190,14 @@ export class InteractionSystem {
             const { mesh, definition } = candidate;
             if (!mesh.isEnabled() || definition.enabled?.() === false)
                 continue;
-            mesh.computeWorldMatrix(true);
+            mesh.computeWorldMatrix();
             const box = mesh.getBoundingInfo().boundingBox;
             const nearestToPlayer = this.closestPointInBox(playerPosition, box.minimumWorld, box.maximumWorld);
-            const nearestToCamera = this.closestPointInBox(cameraPosition, box.minimumWorld, box.maximumWorld);
             const distance = Vector3.Distance(playerPosition, nearestToPlayer);
             const maxDistance = Math.min(definition.maxDistance ?? 1.75, 2.15);
             if (!Number.isFinite(distance) || distance > maxDistance)
                 continue;
+            const nearestToCamera = this.closestPointInBox(cameraPosition, box.minimumWorld, box.maximumWorld);
             const aimPoint = Vector3.DistanceSquared(cameraPosition, nearestToCamera) > 0.0001
                 ? nearestToCamera
                 : box.centerWorld;
@@ -205,7 +222,7 @@ export class InteractionSystem {
     }
     clearCurrent() {
         if (this.current)
-            this.highlight.removeMesh(this.current.mesh);
+            this.highlight.removeMesh(this.current.definition.highlightMesh ?? this.current.mesh);
         this.current = null;
         this.onPrompt(null);
     }

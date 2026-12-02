@@ -46,7 +46,7 @@ export class PlayerBody {
   _updateBody(dt, yaw, hs, running) {
     const r = this.rig;
     if (!r || !r.root.visible) return;
-    r.root.position.set(this.pos.x, this.floorY + (this.swimming ? 0.55 : 0), this.pos.z);
+    r.root.position.set(this.pos.x, this.floorY + (this.air || 0) + (this.swimming ? 0.55 : 0), this.pos.z);
     // vira o corpo para onde anda (ou para onde olha, parado)
     let target = yaw + Math.PI;
     if (hs > 0.3) target = Math.atan2(this.vel.x, this.vel.z);
@@ -54,8 +54,8 @@ export class PlayerBody {
     r.root.rotation.y += diff * Math.min(1, dt * 10);
     if (this.crouching && hs > 0.3) r.play('crouchWalk', { timeScale: THREE.MathUtils.clamp(hs / 1.1, 0.5, 1.6), fade: 0.25 });
     else if (this.crouching) r.play('crouch', { fade: 0.3 });
-    else if (hs > 3.2 && running) r.play('run', { timeScale: THREE.MathUtils.clamp(hs / 4.6, 0.8, 1.3), fade: 0.2 });
-    else if (hs > 0.3) r.play('walk', { timeScale: THREE.MathUtils.clamp(hs / 1.5, 0.5, 1.8), fade: 0.25 });
+    else if (hs > 3.2 && running) r.play('run', { timeScale: THREE.MathUtils.clamp(hs / (r.rocketbox ? r.gait('run') : 4.6), 0.8, 1.4), fade: 0.2 });
+    else if (hs > 0.3) r.play('walk', { timeScale: THREE.MathUtils.clamp(hs / (r.rocketbox ? r.gait('walk') : 1.5), 0.5, 1.8), fade: 0.25 });
     else r.play('idle', { fade: 0.35 });
     r.update(dt);
     this.game.remembrance?.apply(r);
@@ -63,7 +63,7 @@ export class PlayerBody {
 
   /** Câmera de ombro com colisão contra paredes, teto e chão. */
   _thirdPersonCamera(dt, level, camera) {
-    const head = _tmp.set(this.pos.x, this.eyeH + this.floorY - 0.05, this.pos.z);
+    const head = _tmp.set(this.pos.x, this.eyeH + this.floorY + (this.air || 0) - 0.05, this.pos.z);
     const back = _fwd.set(0, 0, 1).applyQuaternion(this.look.quaternion);
     const side = _right.set(1, 0, 0).applyQuaternion(this.look.quaternion);
     const want = 2.6;

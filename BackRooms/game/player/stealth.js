@@ -12,6 +12,7 @@ export class PlayerStealth {
     const g = this.game;
     if (this.hidden || g.state !== 'playing') return;
     this.hidden = spot;
+    spot.occupant = this; // NPCs com medo não tentam entrar (game/npc/fear.js)
     this._wasFlash = this.flashOn;
     this.flashOn = false;
     this.vel.set(0, 0, 0);
@@ -30,6 +31,7 @@ export class PlayerStealth {
     const spot = this.hidden;
     if (!spot) return;
     this.hidden = null;
+    if (spot.occupant === this) spot.occupant = null;
     if (spot.door) spot.door.visible = true;
     this.pos.set(spot.front.x, 0, spot.front.z);
     this.flashOn = !!this._wasFlash && this.battery > 0.02;

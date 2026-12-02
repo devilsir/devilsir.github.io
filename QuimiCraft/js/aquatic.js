@@ -107,14 +107,14 @@ globalThis.QuimiCraftAquatic=(()=>{
     if(model.limbs){
       for(const [i,arm] of model.limbs.arms.entries()){
         const side=arm.userData.side,wave=Math.sin(phase+i*.68)*effort*weak;
-        arm.rotation.x=-.30+wave*.36-burst*.30;
+        arm.rotation.x=.30+wave*.36+burst*.30;
         arm.rotation.z=side*(.40+wave*.17);
-        arm.userData.lower.rotation.x=-.22+wave*.27;
+        arm.userData.lower.rotation.x=.22+Math.max(0,wave)*.27;
       }
       for(const [i,leg] of model.limbs.legs.entries()){
         const wave=Math.sin(phase+i*Math.PI)*effort*weak;
         leg.rotation.x=wave*.52;
-        leg.userData.lower.rotation.x=Math.max(0,-wave)*.65;
+        leg.userData.lower.rotation.x=-Math.max(0,-wave)*.65;
       }
       for(const [i,hair] of (model.limbs.hair??[]).entries()){
         hair.rotation.x=Math.sin(phase*.59-i*.54)*.13*effort*weak;

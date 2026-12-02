@@ -166,4 +166,5 @@ export function buildRug(K, x, z, ry, D) {
       P.part(U.box, fringe, rx + Math.sin(k * 7.1) * 0.004, y * 0.8 + 0.002, rz, 0.005, 0.0025, 0.05, Math.sin(k * 3.3) * 0.15);
     }
   }
+  return rug;
 }

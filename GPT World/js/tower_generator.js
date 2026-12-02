@@ -166,9 +166,12 @@ function removePropsCoveringGameplay(props,entities) {
   return props.filter((prop)=>{
     const [visualWidth=0,visualDepth=0]=prop.visualFootprint||[0,0],box=propCollisionBounds(prop),solid=prop.collision!=="none"&&prop.collision!=="traversable";
     return !protectedEntities.some((entity)=>{
-      const critical=entity.objective||["entrance","exit"].includes(entity.type),padding=critical?34:entity.type==="encounter"?24:18;
+      const isPortal=["entrance","exit"].includes(entity.type);
+      const critical=entity.objective||isPortal;
+      const padding=isPortal?86:critical?56:entity.type==="encounter"?36:30;
+      if(isPortal&&Math.hypot(entity.x-prop.x,entity.y-prop.y)<108)return true;
       if(solid&&entity.x>box.x-padding&&entity.x<box.x+box.w+padding&&entity.y>box.y-padding&&entity.y<box.y+box.h+padding)return true;
-      return Math.abs(entity.x-prop.x)<Math.max(padding,visualWidth*.38)&&Math.abs(entity.y-prop.y)<Math.max(padding,visualDepth*.75);
+      return Math.abs(entity.x-prop.x)<Math.max(padding,visualWidth*.48)&&Math.abs(entity.y-prop.y)<Math.max(padding,visualDepth*.92);
     });
   });
 }

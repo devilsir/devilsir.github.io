@@ -11,7 +11,7 @@ globalThis.QuimiCraftMounts=(()=>{
     living_tree:{name:"Guardião de Casca",aspect:"oak",bark:0x574135,inner:0x967250,leaves:0x567341,lit:0xb8da78,line:"O bosque nos acolhe. Com um pouco de mel, posso te levar pelas encostas."},
     living_tree_warden:{name:"Vigia do Musgo",aspect:"moss",bark:0x414b3a,inner:0x827f56,leaves:0x3e7458,lit:0x94dfac,line:"Caminhe entre as raízes. Se ferirem uma árvore aqui, todas ouviremos."},
     living_tree_elder:{name:"Anciã da Copa",aspect:"elder",bark:0x504047,inner:0xa3755a,leaves:0x88664e,lit:0xffc87a,
-      hp:390,scale:[1.14,1.16,1.12],duty:"Liderança",line:"Já ouvi as montanhas crescerem. Segure firme quando subirmos pela parede."},
+      hp:960,scale:[1.16,1.18,1.14],leader:true,duty:"Liderança",line:"Já ouvi as montanhas crescerem. Segure firme quando subirmos pela parede."},
     living_tree_pine:{name:"Arvoroso Pinheiro",aspect:"pine",bark:0x574238,inner:0x8b7459,leaves:0x336d58,lit:0x9affdd,
       habitat:"Taiga e florestas frias",line:"Minha copa agarra a neve. Minhas raízes aguentam a subida."},
     living_tree_cherry:{name:"Arvorosa Cerejeira",aspect:"cherry",bark:0x663a46,inner:0xb48378,leaves:0x93685e,lit:0xffb2d5,
@@ -35,7 +35,15 @@ globalThis.QuimiCraftMounts=(()=>{
     living_tree_fig:{name:"Figueira de Raízes Aéreas",aspect:"fig",bark:0x514539,inner:0xa68b63,leaves:0x44785a,lit:0xa9ebac,
       hp:210,scale:[1.32,1.03,1.22],duty:"Guarda dos caminhos",habitat:"Entradas e bosques úmidos",
       line:"Seguro as pontes quando o rio sobe. Cada raiz sabe onde buscar apoio.",story:"As Figueiras sustentam as primeiras travessias do Conselho com raízes que crescem a partir da copa.",
-      curiosity:"Ramos pendentes podem enraizar depois de tocar solo úmido e formar escoras adicionais."}
+      curiosity:"Ramos pendentes podem enraizar depois de tocar solo úmido e formar escoras adicionais."},
+    living_tree_sentinel:{name:"Lanceiro das Copas",aspect:"sentinel",bark:0x4a382c,inner:0x8a6445,leaves:0x3f7044,lit:0xffe068,
+      hp:245,scale:[1.04,1.02,1.02],duty:"Guarda militar",soldier:true,habitat:"Fronteiras e vigias da Aldeia das Copas",
+      line:"Minha lança de pau-ferro guarda as trilhas do Conselho.",story:"Os Lanceiros das Copas formam a infantaria pesada do Conselho, moldando escudos de raiz e lanças de âmbar.",
+      curiosity:"A madeira de cerne denso absorve impactos sem rachar ao longo das fibras."},
+    living_tree_gatherer:{name:"Colhedor de Seiva",aspect:"gatherer",bark:0x765a42,inner:0xc59a6e,leaves:0x6ea650,lit:0xffe484,
+      hp:105,scale:[.82,.84,.80],mountable:false,duty:"Cidadão colhedor",citizen:true,peaceful:true,habitat:"Bosques, pomares e praças da Aldeia das Copas",
+      line:"Colho néctar e seiva dourada sem machucar um único galho.",story:"Os Colhedores de Seiva são cidadãos pacíficos que recolhem mel, sementes e pólen para toda a Aldeia das Copas.",
+      curiosity:"Incisões rasas na casca liberam seiva rica em açúcares que cicatriza rapidamente."}
   };
   const denWarden=(name,aspect,hp,damage,item,color,secondary,alloy)=>({
     name,aspect,territory:"den",alloy,...guard(hp,1.17,3.52,11,damage,[[item,1,2]],color,secondary)
@@ -58,11 +66,11 @@ globalThis.QuimiCraftMounts=(()=>{
     return {radius:treeBody.width*Math.max(x,z),height:treeBody.height*y,seat:treeBody.seat*y};
   }
   function treeProfile(tree){
-    const compact=tree.aspect==="sapling",elder=tree.aspect==="elder",armored=tree.aspect==="amber";
-    const strike={...treeStrike,range:compact?2.65:armored||elder?4.85:treeStrike.range,
-      damage:compact?9:elder?34:armored?27:treeStrike.damage,vertical:compact?2.4:treeStrike.vertical};
-    return {hp:tree.hp??155,walk:compact?1.48:1.71,run:armored?3.4:4.05,sense:22,temperament:"neutral",roam:12,
-      strike,loot:elder?[["canopy_sigil",1,1],["honey",4,8]]:armored?[["charcoal",1,2,.45],["honey",1,2,.5]]:[]};
+    const compact=tree.aspect==="sapling",elder=tree.aspect==="elder",armored=tree.aspect==="amber",soldier=tree.aspect==="sentinel",citizen=tree.aspect==="gatherer";
+    const strike=citizen?null:{...treeStrike,range:compact?2.65:elder?5.4:armored||soldier?4.85:treeStrike.range,
+      damage:compact?9:elder?58:soldier?30:armored?27:treeStrike.damage,vertical:compact?2.4:treeStrike.vertical};
+    return {hp:tree.hp??155,walk:compact?1.48:citizen?1.82:1.71,run:armored?3.4:soldier?4.45:4.05,sense:citizen?14:22,temperament:citizen?"calm":"neutral",roam:12,
+      strike,loot:elder?[["canopy_sigil",1,1],["honey",4,8]]:armored||soldier?[["charcoal",1,2,.45],["honey",1,2,.5]]:[]};
   }
   const meat=["raw_beef","raw_venison","raw_mutton","raw_pork","raw_chicken","raw_rabbit","raw_game"];
   function diet(type,isDragon){

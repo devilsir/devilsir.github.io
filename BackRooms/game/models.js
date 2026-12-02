@@ -8,17 +8,22 @@
 //     backrooms_movie_caveman…glb   recorte de papelão do homem das cavernas (Nível 0)
 //     almond_water…glb              garrafa de Água de Amêndoas (coletável)
 //
-//   Abertos, low poly (exemplos oficiais do three.js, via CDN):
-//     Xbot.glb      manequim — sobreviventes, comerciantes e entidades
-//     Soldier.glb   guardas da M.E.G.
+//   Aberto, low poly (exemplo oficial do three.js, via CDN):
+//     Xbot.glb      manequim — entidades (esticado) e fonte de andar/correr para
+//                   Michelle e o avatar RPM; reserva dos NPCs se o Rocketbox falhar
 //
 //   Amigos do protagonista (intro + grupo que cai junto):
-//     quaternius/animated_human.fbx  "Animated Human" de Quaternius (CC0) + 6 paletas
-//                                    de pele/roupa (quaternius/Clothed*.png)
 //     michelle.glb                   personagem Mixamo dos exemplos do three.js
 //     readyplayer_me.glb             avatar Ready Player Me dos exemplos do three.js
+//     rocketbox/<Nome>/              humanos realistas do Microsoft Rocketbox (MIT)
 //   Michelle e o avatar RPM não têm andar/correr: usam os clipes do Xbot
-//   (mesmo esqueleto Mixamo) via `clipsFrom` — ver retarget().
+//   (mesmo esqueleto Mixamo) via `clipsFrom` — ver retarget() — e os gestos do
+//   Rocketbox (conversa, risada, sentar…) via `gesturesFrom`.
+//
+//   Rocketbox (NPCs e 2 amigos + 2 amigas): FBX com esqueleto Biped (Bip01_*) e
+//   texturas WebP (head/body/opacity/normal). As animações de captura de movimento
+//   ficam em rocketbox/anims_m.json e anims_f.json (ver loadRocketboxClips()).
+//   Lista em ROCKETBOX; chave do modelo = 'rb:<Nome>'.
 //
 // Tudo é opcional: se algum arquivo falhar, o jogo usa os modelos procedurais.
 // API:
@@ -43,6 +48,8 @@ const SOURCES = {
     // o arquivo traz 8 cópias do personagem (uma por animação): fica só a primeira
     keepUnder: { node: 'RootNode', keep: ['Armature'] },
     clips: { idle: ETB(''), walk: ETB('.006'), walk2: ETB('.007'), run: ETB('.002'), crouch: ETB('.003'), crouchWalk: ETB('.001'), sneak: ETB('.005') },
+    gesturesFrom: 'rb:Male_Adult_09', // conversa com gestos na introdução
+    gestures: ['talk', 'talk2', 'wave'],
     material: { roughness: 0.55, metalness: 0.05 },
   },
   clark: {
@@ -55,12 +62,6 @@ const SOURCES = {
     url: OPEN + 'Xbot.glb',
     height: 1.74,
     clips: { idle: 'idle', walk: 'walk', run: 'run', sad: 'sad_pose', sneak: 'sneak_pose', agree: 'agree', no: 'headShake' },
-  },
-  soldier: {
-    url: OPEN + 'Soldier.glb',
-    height: 1.8,
-    turn: Math.PI, // o arquivo olha para -Z; o jogo usa +Z como frente
-    clips: { idle: 'Idle', walk: 'Walk', run: 'Run' },
   },
   moon: {
     url: 'models/that_isnt_the_moon_by_micheal_ramstead.glb',
@@ -79,17 +80,12 @@ const SOURCES = {
     static: true,
   },
   // ---- amigos ---------------------------------------------------------------
-  human: {
-    url: 'models/quaternius/animated_human.fbx',
-    fbx: true,
-    height: 1.72,
-    standard: true, // troca Phong do FBX por MeshStandard (mesma luz do resto)
-    clips: { idle: 'Human Armature|Idle', walk: 'Human Armature|Walk', run: 'Human Armature|Run', work: 'Human Armature|Working', punch: 'Human Armature|Punch', jump: 'Human Armature|Jump', death: 'Human Armature|Death' },
-  },
   michelle: {
     url: 'models/michelle.glb',
     height: 1.68,
     clipsFrom: 'xbot',
+    gesturesFrom: 'rb:Female_Adult_13',
+    gestures: ['sit', 'sitTalk', 'sitTalk2', 'sitShrug', 'sitLaugh', 'sitClap', 'sitWave', 'wave', 'talk', 'crouch'],
     refClip: 'TPose',
     clips: { dance: 'SambaDance' },
     material: { roughness: 0.7, metalness: 0 },
@@ -98,26 +94,108 @@ const SOURCES = {
     url: 'models/readyplayer_me.glb',
     height: 1.8,
     clipsFrom: 'xbot',
+    gesturesFrom: 'rb:Male_Adult_09',
+    gestures: ['sit', 'sitTalk', 'sitTalk2', 'sitShrug', 'sitLaugh', 'sitThink', 'talk', 'crouch'],
     rename: (n) => n.replace(/^mixamorig:?/, ''),
     material: { metalness: 0 },
   },
+  // Jerry (Entidade 7) é procedural: game/jerry/bird.js (os .glb antigos não são mais carregados).
 };
 
-/** Paletas (texturas 32×32) do "Animated Human" da Quaternius. */
-export const HUMAN_SKINS = ['ClothedLightSkin', 'ClothedLightSkin1', 'ClothedLightSkin2', 'ClothedDarkSkin', 'ClothedDarkSkin1', 'ClothedDarkSkin2'];
-const skinCache = new Map();
-/** Textura de paleta pelo nome (pixelada, sRGB). */
-export function humanSkin(name) {
-  if (!skinCache.has(name)) {
-    const t = new THREE.TextureLoader().load(`models/quaternius/${name}.png`);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.magFilter = THREE.NearestFilter;
-    t.minFilter = THREE.NearestFilter;
-    t.generateMipmaps = false;
-    t.userData.keep = true;
-    skinCache.set(name, t);
+/**
+ * Humanos realistas do Microsoft Rocketbox (MIT, github.com/microsoft/Microsoft-Rocketbox).
+ * [pasta, gênero] — o gênero escolhe o pacote de animações (m/f).
+ */
+export const ROCKETBOX = [
+  ['Male_Adult_09', 'm'], ['Male_Adult_12', 'm'], ['Female_Adult_11', 'f'], ['Female_Adult_13', 'f'], // amigos
+  ['Male_Adult_03', 'm'], ['Male_Adult_04', 'm'], ['Male_Adult_14', 'm'], ['Male_Adult_18', 'm'], // sobreviventes
+  ['Female_Adult_09', 'f'], ['Female_Adult_15', 'f'], ['Female_Adult_02', 'f'],
+  ['Male_Adult_05', 'm'], ['Gardener_Male_01', 'm'], ['Female_Adult_04', 'f'], // comerciantes
+  ['Male_Adult_07', 'm'], ['Female_Adult_07', 'f'], // desaparecidos
+  ['Military_Male_01', 'm'], ['Military_Male_04', 'm'], ['Military_Female_01', 'f'], ['Security_Male_01', 'm'], // M.E.G.
+  ['Construction_Male_01', 'm'], ['Construction_Male_04', 'm'], // operários (facções de máscara/capacete)
+];
+for (const [name, gender] of ROCKETBOX) {
+  SOURCES[`rb:${name}`] = { url: `models/rocketbox/${name}/${name}.fbx`, fbx: true, rocketbox: gender, unitScale: 0.01 };
+}
+
+/** Ossos do Biped (3ds Max) → nomes curtos estilo Mixamo usados pelo jogo (rig.bone('Head')…). */
+const BIPED = { Bip01_Pelvis: 'Hips', Bip01_Spine: 'Spine', Bip01_Spine1: 'Spine1', Bip01_Spine2: 'Spine2', Bip01_Neck: 'Neck', Bip01_Head: 'Head' };
+for (const [s, side] of [['L', 'Left'], ['R', 'Right']]) {
+  Object.assign(BIPED, {
+    [`Bip01_${s}_Clavicle`]: `${side}Shoulder`,
+    [`Bip01_${s}_UpperArm`]: `${side}Arm`,
+    [`Bip01_${s}_Forearm`]: `${side}ForeArm`,
+    [`Bip01_${s}_Hand`]: `${side}Hand`,
+    [`Bip01_${s}_Thigh`]: `${side}UpLeg`,
+    [`Bip01_${s}_Calf`]: `${side}Leg`,
+    [`Bip01_${s}_Foot`]: `${side}Foot`,
+    [`Bip01_${s}_Toe0`]: `${side}ToeBase`,
+  });
+}
+export const shortBone = (name) => BIPED[name] || name.replace(/^mixamorig:?/, '').replace(/_\d+$/, '');
+
+/** Velocidade (m/s) em que cada clipe de andar/correr foi gravado (para casar passos e chão). */
+const DEFAULT_GAIT = { walk: 1.35, run: 3.6 };
+/** Onde cada gesto começa (s): pula a "preparação" parada do início da captura. */
+const CLIP_START = { cheer: 3.3, sitCheer: 3.3, talk2: 1.5, sitTalk2: 1.5, talk: 0.3, sitTalk: 0.3, clap: 0.3, sitClap: 0.3 };
+/** Se o clipe pedido não existe, tenta este antes de cair no idle. */
+const FALLBACK = { crouchWalk: 'walk', sneak: 'walk', crouch: 'idle', sitTalk: 'sit', sitTalk2: 'sitTalk', sitThink: 'sit', sitShrug: 'sitTalk', sitLaugh: 'sit', sitCheer: 'sitLaugh', sitClap: 'sitLaugh', sitWave: 'sitTalk', sitLook: 'sit', sitRelax: 'sit', talk2: 'talk', laugh: 'talk', cheer: 'laugh', clap: 'cheer', wave: 'talk', look: 'idle', sad: 'idle' };
+
+/** Pacotes de animação do Rocketbox (gerados a partir dos FBX; ver models/CREDITS.md). */
+const rbClips = { m: null, f: null };
+const rbSpeed = { m: {}, f: {} };
+function decodeB64(b64) {
+  const bin = atob(b64);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Int16Array(u8.buffer);
+}
+/** anims_<g>.json: { clips: { nome: { d: duração, t: [[faixa, 'q'|'p', quadros, base64 Int16]], s?: m/s } } } */
+async function loadRocketboxClips(gender) {
+  const res = await fetch(`models/rocketbox/anims_${gender}.json`);
+  const pack = await res.json();
+  const clips = {};
+  for (const [key, c] of Object.entries(pack.clips)) {
+    const tracks = c.t.map(([name, kind, frames, b64]) => {
+      const q = decodeB64(b64);
+      const scale = kind === 'q' ? 1 / 32767 : 1 / 20;
+      const values = new Float32Array(q.length);
+      for (let i = 0; i < q.length; i++) values[i] = q[i] * scale;
+      const times = new Float32Array(frames);
+      for (let f = 0; f < frames; f++) times[f] = frames === 1 ? 0 : (f / (frames - 1)) * c.d;
+      if (kind !== 'q') return new THREE.VectorKeyframeTrack(name, times, values);
+      for (let i = 0; i < values.length; i += 4) {
+        const l = Math.hypot(values[i], values[i + 1], values[i + 2], values[i + 3]) || 1;
+        for (let k = 0; k < 4; k++) values[i + k] /= l;
+      }
+      return new THREE.QuaternionKeyframeTrack(name, times, values);
+    });
+    clips[key] = new THREE.AnimationClip(`rb_${gender}:${key}`, c.d, tracks);
+    if (c.s) rbSpeed[gender][key] = c.s;
   }
-  return skinCache.get(name);
+  // o pacote traz "sitTalk" = dar de ombros e "sitLaugh" = sentado relaxado
+  clips.sitShrug = clips.sitTalk;
+  clips.sitRelax = clips.sitLaugh;
+  // sentado à mesa + gesto em pé só no tronco/braços/cabeça
+  for (const [key, upper] of Object.entries({ sitTalk: 'talk', sitTalk2: 'talk2', sitLaugh: 'laugh', sitCheer: 'cheer', sitClap: 'clap', sitWave: 'wave', sitLook: 'look' })) {
+    if (clips.sit && clips[upper]) clips[key] = composeClip(clips.sit, clips[upper], `rb_${gender}:${key}`);
+  }
+  rbClips[gender] = clips;
+}
+
+/** Ossos do tronco para cima (Biped): o gesto vem daqui; quadril e pernas ficam do `lower`. */
+const UPPER_BODY = /^Bip01_(Spine1|Spine2|Neck|Head|[LR]_(Clavicle|UpperArm|Forearm|Hand|Finger\d+))\./;
+/** Clipe novo: pernas/quadril congelados no 1º quadro de `lower` + tronco/braços de `upper`. */
+function composeClip(lower, upper, name) {
+  const tracks = [];
+  for (const t of lower.tracks) {
+    if (UPPER_BODY.test(t.name)) continue;
+    const n = t.getValueSize();
+    tracks.push(new t.constructor(t.name, [0], t.values.slice(0, n)));
+  }
+  for (const t of upper.tracks) if (UPPER_BODY.test(t.name)) tracks.push(t.clone());
+  return new THREE.AnimationClip(name, upper.duration, tracks);
 }
 
 /**
@@ -127,12 +205,43 @@ export function humanSkin(name) {
  * alvo (ex.: o clipe "TPose" da Michelle), para casar com o T-pose do Xbot.
  */
 const RETARGET_CLIPS = ['idle', 'walk', 'run', 'sad'];
-function retarget(key) {
+const GESTURE_CLIPS = ['sit', 'sitTalk', 'sitTalk2', 'sitThink', 'sitShrug', 'sitLaugh', 'sitCheer', 'sitClap', 'sitWave', 'sitLook', 'talk', 'talk2', 'laugh', 'cheer', 'wave', 'clap', 'look', 'crouch'];
+/**
+ * Para clipes longos (idle/conversa de 20–45 s), escolhe um ponto de corte entre
+ * minT e maxT cuja pose mais se parece com o 1º quadro (o laço fica quase sem "pulo").
+ */
+function loopLength(clip, minT = 7, maxT = 13) {
+  if (clip.duration <= maxT + 1) return clip.duration;
+  const tracks = clip.tracks.filter((t) => t.times.length > 1 && t.getValueSize() === 4);
+  const ips = tracks.map((t) => t.createInterpolant());
+  const first = ips.map((ip) => Array.from(ip.evaluate(0)));
+  let best = maxT;
+  let bestErr = Infinity;
+  for (let time = minT; time <= maxT; time += 1 / 15) {
+    let err = 0;
+    ips.forEach((ip, i) => {
+      const v = ip.evaluate(time);
+      const a = first[i];
+      err += 1 - Math.abs(v[0] * a[0] + v[1] * a[1] + v[2] * a[2] + v[3] * a[3]);
+    });
+    if (err < bestErr) {
+      bestErr = err;
+      best = time;
+    }
+  }
+  return best;
+}
+
+function retarget(key, fromKey = templates.get(key)?.src.clipsFrom, names = RETARGET_CLIPS) {
   const t = templates.get(key);
-  const from = t && templates.get(t.src.clipsFrom);
-  if (!t || !from || t.retargeted) return;
-  t.retargeted = true;
-  const rename = t.src.rename || ((n) => n);
+  const from = templates.get(fromKey);
+  if (!t || !from) return;
+  t.retargeted ??= new Set();
+  if (t.retargeted.has(fromKey)) return;
+  t.retargeted.add(fromKey);
+  // casa os ossos pelo nome: fonte Biped (Rocketbox) → nomes curtos; senão o `rename` do alvo
+  const rename = from.src.rocketbox ? shortBone : t.src.rename || ((n) => n);
+  const tname = from.src.rocketbox ? shortBone : (n) => n;
   const src = SkeletonUtils.clone(from.root);
   const dst = SkeletonUtils.clone(t.root);
   const bonesOf = (root) => {
@@ -146,7 +255,7 @@ function retarget(key) {
   const pairs = [];
   dst.traverse((o) => {
     if (!o.isBone) return;
-    const s = [...sb.values()].find((b) => rename(b.name) === o.name);
+    const s = [...sb.values()].find((b) => rename(b.name) === tname(o.name));
     if (s) pairs.push({ d: o, s });
   });
   if (!pairs.length) return;
@@ -165,17 +274,19 @@ function retarget(key) {
     p.dRef = p.d.getWorldQuaternion(new THREE.Quaternion());
   }
   refMixer.stopAllAction();
-  for (const name of RETARGET_CLIPS) {
+  for (const name of names) {
     const clip = from.clips[name];
     if (!clip || t.clips[name]) continue;
     const mixer = new THREE.AnimationMixer(src);
     const action = mixer.clipAction(clip);
     action.play();
-    const n = Math.max(2, Math.round(clip.duration * 30) + 1);
+    const fps = clip.duration > 4 ? 15 : 30; // clipes longos (idle, conversa): 15 qps bastam
+    const dur = from.src.rocketbox ? loopLength(clip) : clip.duration; // corta no melhor ponto de laço
+    const n = Math.max(2, Math.round(dur * fps) + 1);
     const times = new Float32Array(n);
     const values = pairs.map(() => new Float32Array(n * 4));
     for (let f = 0; f < n; f++) {
-      const time = (f / (n - 1)) * clip.duration;
+      const time = (f / (n - 1)) * dur;
       times[f] = time;
       action.time = time;
       mixer.update(0);
@@ -184,13 +295,14 @@ function retarget(key) {
         p.s.getWorldQuaternion(q).multiply(p.sRef).multiply(p.dRef); // rotação desejada no mundo
         p.d.parent.getWorldQuaternion(pq);
         p.d.quaternion.copy(pq.invert().multiply(q));
-        p.d.updateMatrixWorld(true);
+        p.d.updateWorldMatrix(false, false); // os filhos recalculam a cadeia quando precisarem
         values[i].set([p.d.quaternion.x, p.d.quaternion.y, p.d.quaternion.z, p.d.quaternion.w], f * 4);
       });
     }
     mixer.stopAllAction();
     const tracks = pairs.map((p, i) => new THREE.QuaternionKeyframeTrack(`${p.d.name}.quaternion`, times, values[i]));
-    t.clips[name] = new THREE.AnimationClip(`${key}:${name}`, clip.duration, tracks);
+    t.clips[name] = new THREE.AnimationClip(`${key}:${name}`, dur, tracks);
+    if (from.src.rocketbox) (t.gestureClips ??= new Set()).add(name);
   }
 }
 
@@ -255,6 +367,17 @@ function prepare(key, gltf) {
     o.receiveShadow = false;
     o.geometry.userData.keep = true; // compartilhada entre instâncias: o nível não descarta
     if (o.isSkinnedMesh) o.frustumCulled = false;
+    if (src.rocketbox) {
+      // Phong do FBX → Standard; o material "opacity" (cabelo, cílios) usa o alfa do WebP
+      o.material = mats.map((m) => {
+        const hair = /opacity/i.test(m.name);
+        const sm = new THREE.MeshStandardMaterial({ name: m.name, color: 0xffffff, map: m.map || null, normalMap: hair ? null : m.normalMap || null, roughness: hair ? 0.6 : 0.78, metalness: 0, alphaTest: hair ? 0.35 : 0, side: hair ? THREE.DoubleSide : THREE.FrontSide });
+        if (sm.normalMap) sm.normalScale.set(0.7, 0.7);
+        return sm;
+      });
+      if (o.material.length === 1) o.material = o.material[0];
+      return;
+    }
     if (src.standard) {
       o.material = mats.map((m) => new THREE.MeshStandardMaterial({ name: m.name, color: 0xffffff, map: m.map || null, roughness: 0.85, metalness: 0 }));
       if (o.material.length === 1) o.material = o.material[0];
@@ -270,8 +393,8 @@ function prepare(key, gltf) {
   });
   drop.forEach((o) => o.parent?.remove(o));
 
-  // clipes nomeados
-  const clips = {};
+  // clipes nomeados (Rocketbox: o pacote de animações do gênero)
+  const clips = src.rocketbox ? { ...(rbClips[src.rocketbox] || {}) } : {};
   for (const [name, clipName] of Object.entries(src.clips || {})) {
     const c = gltf.animations.find((a) => a.name === clipName);
     if (c) clips[name] = c;
@@ -281,6 +404,9 @@ function prepare(key, gltf) {
   const holder = new THREE.Group();
   holder.add(scene);
   if (src.turn) scene.rotation.y += src.turn;
+  // pose de repouso como veio no arquivo (T-pose): o retarget precisa dela depois da medição
+  const rest = [];
+  scene.traverse((o) => o.isBone && rest.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]));
   let mixer = null;
   if (clips.idle) {
     mixer = new THREE.AnimationMixer(scene);
@@ -289,7 +415,7 @@ function prepare(key, gltf) {
   }
   const box = measure(holder);
   const size = box.getSize(new THREE.Vector3());
-  const s = src.fitSize ? src.fitSize / Math.max(size.x, size.y, size.z) : src.height / size.y;
+  const s = src.unitScale || (src.fitSize ? src.fitSize / Math.max(size.x, size.y, size.z) : src.height / size.y);
   scene.scale.multiplyScalar(s);
   const center = box.getCenter(new THREE.Vector3()).multiplyScalar(s);
   scene.position.multiplyScalar(s);
@@ -298,7 +424,13 @@ function prepare(key, gltf) {
   scene.position.y -= src.fitSize ? center.y : box.min.y * s;
   mixer?.stopAllAction();
   mixer?.uncacheRoot(scene);
-  templates.set(key, { root: holder, clips, src, gltfClips: gltf.animations });
+  for (const [o, p, q, sc] of rest) {
+    o.position.copy(p);
+    o.quaternion.copy(q);
+    o.scale.copy(sc);
+  }
+  const gait = { ...DEFAULT_GAIT, ...(src.rocketbox ? rbSpeed[src.rocketbox] : {}), ...(src.gait || {}) };
+  templates.set(key, { root: holder, clips, src, gait, gltfClips: gltf.animations });
 }
 
 /** Carrega todos os modelos (paralelo). onProgress(0..1). */
@@ -308,7 +440,18 @@ export function loadModels(onProgress = () => {}) {
   const keys = Object.keys(SOURCES);
   const progress = Object.fromEntries(keys.map((k) => [k, 0]));
   const report = () => onProgress(keys.reduce((s, k) => s + progress[k], 0) / keys.length);
-  const fbx = new FBXLoader();
+  // texturas .tga referenciadas pelos FBX do Rocketbox → WebP convertidos na mesma pasta
+  const manager = new THREE.LoadingManager();
+  // (o especular não é usado pelo MeshStandard: vira 1 pixel em vez de baixar)
+  const PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+  manager.setURLModifier((url) => {
+    const m = /^(models\/rocketbox\/[^/]+\/).*?([^\\/]+)\.tga$/i.exec(url);
+    if (!m) return url;
+    return /_specular$/i.test(m[2]) ? PIXEL : `${m[1]}${m[2]}.webp`;
+  });
+  manager.addHandler(/\.tga$/i, new THREE.TextureLoader(manager));
+  const fbx = new FBXLoader(manager);
+  const clipsReady = Promise.all(['m', 'f'].map((g) => loadRocketboxClips(g).catch((e) => console.warn(`[models] animações Rocketbox (${g}) indisponíveis`, e))));
   loadPromise = Promise.all(
     keys.map(
       (key) =>
@@ -316,8 +459,9 @@ export function loadModels(onProgress = () => {}) {
           const l = SOURCES[key].fbx ? fbx : loader;
           l.load(
             SOURCES[key].url,
-            (res) => {
+            async (res) => {
               const gltf = SOURCES[key].fbx ? { scene: res, animations: res.animations } : res;
+              if (SOURCES[key].rocketbox) await clipsReady;
               try {
                 prepare(key, gltf);
               } catch (e) {
@@ -341,7 +485,11 @@ export function loadModels(onProgress = () => {}) {
         })
     )
   ).then(() => {
-    for (const k of keys) if (SOURCES[k].clipsFrom && templates.has(k)) retarget(k);
+    for (const k of keys) {
+      if (!templates.has(k)) continue;
+      if (SOURCES[k].clipsFrom) retarget(k);
+      if (SOURCES[k].gesturesFrom) retarget(k, SOURCES[k].gesturesFrom, SOURCES[k].gestures || GESTURE_CLIPS);
+    }
   });
   return loadPromise;
 }
@@ -385,8 +533,11 @@ export class Rig {
     this.current = null;
     this.bones = new Map();
     this.root.traverse((o) => {
-      if (o.isBone) this.bones.set(o.name.replace(/^mixamorig:?/, '').replace(/_\d+$/, ''), o);
+      if (o.isBone) this.bones.set(shortBone(o.name), o);
     });
+    this.gaitSpeed = t.gait;
+    this.gestureClips = t.gestureClips || null;
+    this.rocketbox = t.src.rocketbox || null;
     if (this.actions.idle) {
       this.play('idle', { fade: 0 });
       this.mixer.update(Math.random() * 2);
@@ -402,14 +553,29 @@ export class Rig {
     return !!this.actions[name];
   }
 
+  /** Velocidade (m/s) natural do clipe de andar/correr — para casar o passo com o deslocamento. */
+  gait(name) {
+    return this.gaitSpeed?.[name] || DEFAULT_GAIT[name] || 1.35;
+  }
+
+  /** Nome do clipe que será tocado para `name` (com as trocas de FALLBACK). */
+  resolve(name) {
+    for (let i = 0; i < 4 && name; i++) {
+      if (this.actions[name]) return name;
+      name = FALLBACK[name];
+    }
+    return 'idle';
+  }
+
   /** Troca para a animação `name` com crossfade. */
   play(name, { fade = 0.25, timeScale = 1, once = false } = {}) {
-    if (!this.actions[name]) name = 'idle';
+    name = this.resolve(name);
     const a = this.actions[name];
     if (!a) return;
     a.timeScale = timeScale;
     if (this.current === a) return;
     a.reset();
+    if (this.rocketbox || this.gestureClips?.has(name)) a.time = Math.min(CLIP_START[name] || 0, a.getClip().duration * 0.5);
     a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
     a.clampWhenFinished = once;
     a.enabled = true;

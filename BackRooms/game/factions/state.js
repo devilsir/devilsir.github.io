@@ -30,6 +30,8 @@ export class FactionSystem {
     this.floors = {};
     for (const [id, owner] of Object.entries(START_CONTROL)) this.floors[id] = this._newFloor(owner);
     this.affinity = {};
+    this.people = {}; // quem você conheceu (game/factions/friendship.js)
+    this.fates = {}; // chave do NPC → 'party' (recrutado) | 'gone' (foi embora) | 'jerry' (convertido)
     this.history = [];
     this.simT = 60 + Math.random() * 60;
   }
@@ -65,6 +67,15 @@ export class FactionSystem {
   }
   hostileToPlayer(f) {
     return !!FACTIONS[f] && !FACTIONS[f].neutral && (this.rep[f] ?? 0) < -50;
+  }
+  /** Aliados de verdade: os membros te defendem de quem te ataca (behavior.js). */
+  alliedToPlayer(f) {
+    return !!FACTIONS[f] && !FACTIONS[f].neutral && (this.rep[f] ?? 0) >= 60;
+  }
+  /** Aliado · neutro · inimigo (resumo para o diário/HUD). */
+  side(f) {
+    const r = this.rep[f] ?? 0;
+    return r >= 25 ? 'aliado' : r < -50 ? 'inimigo' : 'neutro';
   }
   priceMul(f) {
     return this.stance(f).priceMul;
@@ -184,7 +195,7 @@ export class FactionSystem {
   }
 
   serialize() {
-    return { rep: this.rep, relations: this.relations, floors: this.floors, affinity: this.affinity, history: this.history, simT: this.simT };
+    return { rep: this.rep, relations: this.relations, floors: this.floors, affinity: this.affinity, people: this.people, fates: this.fates, history: this.history, simT: this.simT };
   }
   restore(d) {
     this.reset();
@@ -193,6 +204,8 @@ export class FactionSystem {
     Object.assign(this.relations, d.relations || {});
     Object.assign(this.floors, d.floors || {});
     this.affinity = d.affinity || {};
+    this.people = d.people || {};
+    this.fates = d.fates || {};
     this.history = d.history || [];
     this.simT = d.simT ?? this.simT;
   }

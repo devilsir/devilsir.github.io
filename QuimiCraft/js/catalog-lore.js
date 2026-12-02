@@ -3158,7 +3158,196 @@ globalThis.QuimiCraftCatalogLore=(()=>{
     "block:RIFT_NATURE":["Bloco de fissura viva encontrado no Santuário da Fissura Viva e na Convergência Elemental.","Fomenta o florescimento da vegetação druídica ao redor."],
     "block:RIFT_CONVERGENCE":["Núcleo prismático da Convergência de Todos os Elementais, onde os oito planos elementais se encontram.","É uma das fontes luminosas mais intensas de todo o QuimiCraft."],
     "block:DRUID_RUNESTONE":["Pedra antiga entalhada com musgo e runas elementais que delimita os círculos das comunidades druidas xamânicas.","Usada para harmonizar o diálogo entre xamãs e os espíritos dos elementos."],
-    "block:DRUID_TOTEM":["Totem vivo irradiando luz esmeralda no centro das comunidades druídicas xamânicas.","Sinaliza terreno sagrado do Círculo Druídico Xamânico e ilumina a floresta à noite."]
+    "block:DRUID_TOTEM":["Totem vivo irradiando luz esmeralda no centro das comunidades druídicas xamânicas.","Sinaliza terreno sagrado do Círculo Druídico Xamânico e ilumina a floresta à noite."],
+    // === NOVOS SENHORES ELEMENTAIS, 23 ELEMENTAIS, LÍDERES, SOLDADOS E CIDADÃOS ===
+    "arcane_lord":[
+      "Arcanor, Senhor do Prisma Arcano, governa o Observatório Arcano envolto por anéis de astrolábio dourado e cristais suspensos.",
+      "Seu poder Supernova Prismática dispara feixes refratados em oito direções, evocando a dispersão espectral de prismas ópticos."
+    ],
+    "convergence_lord":[
+      "Prismarion, Soberano da Convergência, reina no coração da Convergência de Todos os Elementais portando um halo de oito gemas planárias e quatro asas luminosas.",
+      "Seu ataque supremo Convergência dos Oito Planos combina calor, gelo, raio, vento, rocha, maré, vida e éter arcano em uma única onda prismática."
+    ],
+    "elemental_vanguard":[
+      "Guardião Primordial da Fissura forjado em ligas telúricas e cristais luminosos para formar a infantaria militar das Fissuras Elementais.",
+      "Sua glaive prismática conduz descargas elementais com eficiência semelhante à de cristais semicondutores dopados."
+    ],
+    "elemental_tender":[
+      "Zelador das Correntes pacífico que percorre as fissuras com seu cajado-lanterna harmônico para estabilizar fluxos de energia.",
+      "Cidadãos elementais equilibram a pressão térmica e elétrica ao redor dos santuários para evitar colapsos planares."
+    ],
+    "sand_revenant":[
+      "Aparição muscular de arenito encapuzado cujo único olho âmbar espreita sob névoas de areia fina nos desertos e cânions.",
+      "Ventos secos carregam grãos de quartzo por quilômetros por saltação, esculpindo rochas e criando miragens térmicas."
+    ],
+    "jade_spirit":[
+      "Espírito mascarado de jade dourada e chifres de marfim que flutua sobre seixos rúnicos nos bosques antigos e santuários vivos.",
+      "A jade natural (nefrita e jadeíta) possui fibras minerais entrelaçadas que a tornam excepcionalmente resistente a impactos."
+    ],
+    "rune_rock_elemental":[
+      "Lajes desconectadas de basalto escuro mantidas em levitação por braceletes metálicos incandescentes gravados com runas de magma.",
+      "A levitação de blocos pesados lembra fenômenos reais de repulsão magnética em supercondutores e correntes induzidas."
+    ],
+    "crystal_fury_amethyst":[
+      "Fúria telúrica de costelas rochosas e garras triplas de ametista vibrante, presa por algemas de ferro escuro.",
+      "A cor violeta da ametista surge de traços de ferro oxidado dentro da rede cristalina do quartzo (SiO₂) exposta à radiação natural."
+    ],
+    "crystal_fury_azure":[
+      "Fúria glacial de torso esquelético em pedra e garras prismáticas de safira azul-ciano nascida em cavernas frias.",
+      "Minerais azuis como safira e azurita devem sua coloração a transições eletrônicas envolvendo ferro, titânio ou cobre."
+    ],
+    "crystal_fury_ruby":[
+      "Fúria ígnea de garras rubi incandescentes que rasga rochas vulcânicas em busca de bolsões de calor.",
+      "O rubi é uma variedade de coríndon (Al₂O₃) cuja tonalidade vermelha intensa vem de pequenas substituições por íons de crômio."
+    ],
+    "crystal_fury_amber":[
+      "Fúria dourada incrustada com garras de âmbar solar e placas de granito antigo.",
+      "O âmbar verdadeiro é resina vegetal fossilizada ao longo de milhões de anos, capaz de acumular eletricidade estática ao ser friccionada."
+    ],
+    "sand_golem_elemental":[
+      "Colosso de arenito rachado cujas pernas se desfazem continuamente em uma cortina fluida de areia dourada sob braceletes turquesa.",
+      "Grãos de areia seca comportam-se como fluido granular quando escoam, obedecendo a leis distintas tanto de líquidos quanto de sólidos."
+    ],
+    "slate_crystal_elemental":[
+      "Elemental esguio de ardósia negra adornado com rebites dourados e pinças cristalinas de gelo branco-azulado.",
+      "A ardósia é uma rocha metamórfica de grão fino que se divide em lâminas planas e afiadas sob pressão tectônica."
+    ],
+    "obsidian_earth_fury":[
+      "Titã bípede de obsidiana com chifre central imponente, sorriso flamejante serrilhado e grandes cristais rubros nos ombros.",
+      "Cristais que crescem em fraturas de rocha vulcânica registram o resfriamento lento de fluidos hidrotermais ricos em minerais."
+    ],
+    "solar_flame_elemental":[
+      "Clássica entidade de fogo solar amarelo-alaranjado que se estreita em um vórtice de brasas sob braceletes de bronze cravejados.",
+      "Chamas amarelas brilhantes resultam da incandescência de partículas aquecidas e da emissão atômica intensa em altas temperaturas."
+    ],
+    "mana_arcane_elemental":[
+      "Elemental clássico de plasma magenta-violeta percorrido por veios luminosos brancos e contido por braceletes de ferro rúnico.",
+      "Descargas elétricas em gases rarefeitos como neônio e argônio emitem espectros rosa-violeta semelhantes ao brilho do mana puro."
+    ],
+    "droplet_water_elemental":[
+      "Espírito translúcido em forma de gota cristalina turquesa coroado por uma crista ondulante e ladeado por lâminas líquidas flutuantes.",
+      "A tensão superficial da água faz gotas livres assumirem formas compactas e arredondadas para minimizar a área exposta."
+    ],
+    "caldera_magma_elemental":[
+      "Bacia vulcânica viva de bordas escarlates transbordando lava dourada derretida sobre fragmentos flutuantes de escória negra.",
+      "Caldeiras vulcânicas formam-se quando o esvaziamento de uma câmara magmática faz o topo do vulcão colapsar em uma cratera larga."
+    ],
+    "glacial_shard_elemental":[
+      "Constelação flutuante de cristais pontiagudos que vão do ciano ao violeta, orbitando um núcleo gélido em forma de diamante.",
+      "O gelo comum cristaliza-se no sistema hexagonal, motivo pelo qual flocos e agulhas glaciais exibem simetria de seis lados."
+    ],
+    "geode_boulder_elemental":[
+      "Guardião bípede de rochedos cinzentos abertos ao centro para revelar um geodo lavanda luminescente onde brilham seus olhos.",
+      "Geodos formam-se quando cavidades em rochas vulcânicas ou sedimentares são revestidas internamente por cristais depositados pela água mineral."
+    ],
+    "mist_cyclone_elemental":[
+      "Espírito aéreo de nuvens espiraladas branco-prateadas com cauda rosada perolada que dança sobre picos e vales floridos.",
+      "Nuvens nacaradas estratosféricas exibem reflexos rosados e perolados reais graças à difração da luz solar em minúsculos cristais de gelo."
+    ],
+    "armored_lava_elemental":[
+      "Coluna de lava espiralada revestida por couraça segmentada de obsidiana e elmo chifrudo que patrulha caldeiras e forjas.",
+      "Rios de lava frequentemente formam uma crosta sólida escura na superfície enquanto o magma continua fluindo quente por baixo."
+    ],
+    "glacier_frost_elemental":[
+      "Bloco maciço de gelo glacial coroado por neve compacta e flanqueado por estalactites cristalinas que flutuam sobre seus ombros.",
+      "O gelo de geleira antigo adquire tom azul profundo porque a pressão expulsa bolhas de ar e o gelo absorve comprimentos de onda vermelhos."
+    ],
+    "armored_storm_elemental":[
+      "Elemental de aço-tempestade com elmo espiralado em forma de tornado e um anel elétrico incandescente girando ao redor do braço.",
+      "Tempestades severas separam cargas positivas e negativas por colisões entre cristais de gelo e granizo, gerando raios de milhões de volts."
+    ],
+    "bound_furnace_elemental":[
+      "Elemental aprisionado de rocha incandescente cujos antebraços carregam dois enormes braseiros de ferro negro rugindo em chamas verticais.",
+      "Fornalhas de tiragem natural intensificam a combustão ao puxar oxigênio frio por baixo e acelerar a subida de gases quentes."
+    ],
+    "tidal_wave_elemental":[
+      "Entidade oceânica de água turquesa translúcida cujas ombreiras se curvam em cristas de ondas espumantes sobre um vórtice marinho.",
+      "A espuma branca das cristas de onda surge de milhões de microbolhas de ar presas na água agitada que espalham luz em todas as direções."
+    ],
+    "cyclone_wind_elemental":[
+      "Redemoinho compacto envolvido por faixas horizontais de vento prateado e atravessado por arcos elétricos azul-ciano.",
+      "Vórtices intensos conservam momento angular: quanto mais estreito fica o funil de ar, maior se torna sua velocidade de rotação."
+    ],
+    "ancient_sovereign":[
+      "Xal'thos, Profeta do Império Negro, comanda os servos dos Deuses Antigos com seis asas quitinosas oculares, coroa de obeliscos e o Cajado do Olho Eterno.",
+      "Sua voz traduz os sonhos abissais em ordens estratégicas para fanáticos, arautos K'thir e colossos C'Thraxxi."
+    ],
+    "ancient_zealot":[
+      "Soldado blindado da linha de frente do Império Negro, protegido por carapaça estriada e um escudo vivo que pisca durante o combate.",
+      "Diferente dos cultistas civis, os Fanáticos passam por rituais que fundem quitina mineralizada à própria armadura."
+    ],
+    "ancient_cultist":[
+      "Cidadão e acólito pacífico do Crepúsculo que mantém incensários abissais e transcreve sussurros em tábuas nas câmaras profundas.",
+      "Observa viajantes em silêncio e evita confrontos diretos, dedicando-se aos ritos e arquivos do Império Negro."
+    ],
+    "druid_high_shaman":[
+      "Grão-Xamã Kaelen lidera o Santuário Xamânico dos Elementos vestido com o manto do lobo-geada e empunhando o Martelo do Trovão Primordial.",
+      "Atua como ponte diplomática entre as Fissuras Elementais e o Círculo Druídico, canalizando fogo, água, terra e relâmpago."
+    ],
+    "druid_warden":[
+      "Soldado do Círculo Druídico blindado em madeira viva e jade natural, vigiando as clareiras e trilhas dos santuários.",
+      "Suas placas de casca viva regeneram rachaduras lentamente quando expostas à umidade da mata."
+    ],
+    "druid_herbalist":[
+      "Cidadão herbalista do Círculo que coleta frutos, ervas aromáticas e raízes medicinais nos bosques ao redor da comunidade.",
+      "Conhece alcaloides, taninos e óleos essenciais vegetais usados em ungüentos, corantes e infusões."
+    ],
+    "alchemist_halberdier":[
+      "Soldado da guarda armada da Academia dos Alquimistas equipado com elmo respirador de cobre, escudo de contenção e alabarda catalítica.",
+      "Sua máscara filtra vapores ácidos e fumaças reativas durante operações de proteção em laboratórios e minas."
+    ],
+    "alchemist_scholar":[
+      "Cidadão aprendiz da Academia que cataloga amostras minerais, prepara soluções indicadoras e carrega cadernos de fórmulas.",
+      "A padronização de medidas e anotações de laboratório é a base do método científico moderno."
+    ],
+    "villager_soldier":[
+      "Soldado regular da Milícia da Liga dos Aldeões que protege estradas, pontes e postos avançados com lança de aço e escudo.",
+      "Treina em formações defensivas de escudo fechado para conter patrulhas hostis longe das casas civis."
+    ],
+    "villager_artisan":[
+      "Cidadão artesão da Liga dos Aldeões responsável por abastecer os postos com pães, lanternas, couro e ferramentas.",
+      "Sem a rede de oficinas e mantimentos civis, nenhuma guarnição conseguiria manter suas defesas por longas estações."
+    ],
+    "scourge_vanguard":[
+      "Soldado de infantaria pesada do Flagelo da Geada, blindado em aço saronítico para formar muralhas de escudo e alabarda congelada.",
+      "A saronita mantém sua rigidez metálica mesmo sob temperaturas polares extremas onde aços comuns ficam quebradiços."
+    ],
+    "scourge_acolyte":[
+      "Cidadão devoto do Culto dos Malditos que percorre a Cidadela de Gelo carregando lanternas de alma fria e pergaminhos rúnicos.",
+      "Cuida dos arquivos congelados e braseiros da cidadela sem empunhar armas de guerra."
+    ],
+    "light_spearguard":[
+      "Soldado lanceiro do Exército Dourado em armadura de mármore e ouro, guarda fiel dos portões do Palácio da Luz.",
+      "Suas lanças refletoras concentram clarões dourados para sinalizar patrulhas a longas distâncias."
+    ],
+    "light_citizen":[
+      "Cidadão peregrino do Palácio da Luz que acende lamparinas, acolhe viajantes e preserva registros históricos da Alvorada.",
+      "A paz do Palácio sustenta oficinas, bibliotecas e hospitais abertos a exploradores de todos os biomas."
+    ],
+    "fel_legionnaire":[
+      "Soldado disciplinado da infantaria da Legião da Fenda Vil, armado com glaive incandescente e broquel de obsidiana.",
+      "Marcha em fileiras cerradas na vanguarda dos templos demoníacos para abrir brechas nas defesas inimigas."
+    ],
+    "fel_tinker":[
+      "Cidadão artífice da Forja Vil equipado com óculos de latão que abastece braseiros verdes e repara lanternas nos templos.",
+      "Mesmo nas fortalezas mais hostis, artífices mantêm as forjas e os estoques funcionando sem entrar diretamente na linha de frente."
+    ],
+    "dragonkin_warden":[
+      "Soldado draconídeo bípede de escamas endurecidas e chifres arqueados que vigia a entrada dos cinco Covis das Revoadas.",
+      "Carrega o brasão das Revoadas em seu escudo e só ergue a glaive quando intrusos ameaçam os ninhos ou os Aspectos."
+    ],
+    "dragonkin_keeper":[
+      "Cidadão draconídeo pacífico encarregado de aquecer ovos, catalogar relíquias antigas e guiar visitantes respeitosos nos covis.",
+      "Trabalha em harmonia com os cinco Aspectos mantendo brasas, pergaminhos e canais de cristal sempre em ordem."
+    ],
+    "living_tree_sentinel":[
+      "Soldado lanceiro do Conselho dos Arvorosos revestido em placas de pau-ferro, empunhando alabarda de âmbar e escudo de raízes.",
+      "Protege os portões da Aldeia das Copas e marcha ao lado da Anciã quando o bosque é ameaçado."
+    ],
+    "living_tree_gatherer":[
+      "Cidadão pacífico da Aldeia das Copas adornado com flores que recolhe seiva dourada, mel e sementes em sua ânfora.",
+      "Cuida da polinização e da distribuição de néctar entre os viveiros e moradores da aldeia."
+    ]
   });
 
   // === FILHOTES: textos e curiosidades específicos por espécie ===

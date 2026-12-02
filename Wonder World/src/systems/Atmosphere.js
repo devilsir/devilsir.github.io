@@ -1,5 +1,11 @@
 const samples = {
+    "rain-bed": new URL("../../assets/atmosphere/rain-bed.mp3", import.meta.url).href,
+    "creature-breath": new URL("../../assets/atmosphere/creature-breath.mp3", import.meta.url).href,
+    "fire-foley": new URL("../../assets/atmosphere/fire-foley.mp3", import.meta.url).href,
+    "music-box-waltz": new URL("../../assets/atmosphere/music-box-waltz.mp3", import.meta.url).href,
+    "music-box-note": new URL("../../assets/atmosphere/music-box-note.mp3", import.meta.url).href,
     drips: new URL("../../assets/atmosphere/drips.mp3", import.meta.url).href,
+    "step-close": new URL("../../assets/atmosphere/step-close.mp3", import.meta.url).href,
     steps: new URL("../../assets/atmosphere/steps.mp3", import.meta.url).href,
     metal: new URL("../../assets/atmosphere/metal.mp3", import.meta.url).href,
     machine: new URL("../../assets/atmosphere/machine.mp3", import.meta.url).href,
@@ -39,6 +45,7 @@ const zones = {
             cue("drips", 4, 2, 1067, .26, 3200, "gotas pingam no bloco de celas"),
             cue("metal", -13, 1, 1118, .22, 1100, "um objeto cai atrás da parede"),
             cue("steps", 12, 1, 1153, .39, 1120, "passos no posto à distância"),
+            cue("creature-breath", -5, 1.35, 1140, .28, 1450, "uma respiração atravessa a porta"),
         ] },
         { low: 1404, high: 1444, cues: [
             cue("metal", 8, 1, 1429, .23, 1550, "uma peça cai no corredor dos arquivos"),
@@ -79,6 +86,7 @@ export class Atmosphere {
     }
 
     load(name, context) {
+        if (!Object.hasOwn(samples, name)) return Promise.resolve(null);
         if (!this.buffers.has(name)) {
             this.buffers.set(name, Promise.resolve().then(() => this.fetcher(samples[name]))
                 .then(response => {

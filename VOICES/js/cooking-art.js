@@ -7,16 +7,19 @@
   (function() {
     "use strict";
     const V = window.V;
+    const dishRecuts = window.VoicesSpriteRecuts?.dishes || {};
     const A = V.CookingArt = {
       images: {},
       names: ["prep", "batter", "heat", "extras", "sweets", "dishes", "additional", "world", "cover"],
       load() {
         if (this.ready) return this.ready;
-        this.ready = Promise.all(this.names.map((key) => new Promise((resolve) => {
+        const entries = this.names.map(key => [key, "assets/cooking/" + key + ".webp?v=20261101-cook1"]);
+        entries.push(...Object.entries(dishRecuts).map(([index, path]) => ["dish-" + index, path]));
+        this.ready = Promise.all(entries.map(([key, path]) => new Promise((resolve) => {
           const image = V.Assets.image();
           this.images[key] = image;
           image.onload = image.onerror = resolve;
-          image.src = "assets/cooking/" + key + ".webp?v=20261101-cook1";
+          image.src = path;
           V.AssetLoader.register(image, resolve);
         })));
         return this.ready;
@@ -25,9 +28,12 @@
         return V.MapAssets.ensure([world ? "cooking-world" : "cooking"], "Preparando a cozinha");
       },
       crop(sheet, row, col) {
+        const slot = row * 4 + col;
+        const isolated = sheet === "dishes" && this.images["dish-" + slot];
+        if (isolated?.naturalWidth) return isolated;
         if (!V.CookingCrops && window.VoicesApp) this.cropRequest ||= window.VoicesApp.loadFeature("cooking-art").catch(() => {
         });
-        const im = this.images[sheet] || V.NatureArt?.images[sheet], meta = V.CookingCrops?.[sheet], slot = row * 4 + col, entry = meta?.frames[slot];
+        const im = this.images[sheet] || V.NatureArt?.images[sheet], meta = V.CookingCrops?.[sheet], entry = meta?.frames[slot];
         if (!im?.naturalWidth || !entry) return null;
         this.crops ||= new WeakMap();
         let cache = this.crops.get(im);
@@ -75,6 +81,7 @@
         const item = V.AdventureData.items[id];
         if (!item?.cookingItem) return null;
         const frame = item.cookingFrame ?? item.frame;
+        if (dishRecuts[frame]) return `<img class="adv-icon" src="${dishRecuts[frame]}" width="${size}" height="${size}" alt="">`;
         return `<span class="cooking-dish-art adv-icon" aria-hidden="true" style="--dish-size:${size}px;--dish-x:${frame % 4};--dish-y:${Math.floor(frame / 4)};background-image:url('assets/cooking/dishes.webp?v=20261101-cook1')"></span>`;
       }
     };

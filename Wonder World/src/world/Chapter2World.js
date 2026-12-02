@@ -1,3 +1,4 @@
+import { buildConnectedLayout, section } from "./ConnectedLayout.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture";
@@ -55,6 +56,9 @@ export class Chapter2World {
     root;
     mannequins;
     mirrors = [];
+    mirrorActors;
+    emptyMirrorRenderList = [];
+    observationMirrors = null;
     shelves = [];
     thrownObjects = [];
     debrisPool = [];
@@ -127,7 +131,8 @@ export class Chapter2World {
         this.callbacks = callbacks;
         this.root = new TransformNode("chapter2-root", scene);
         this.mannequins = new MannequinSystem(scene, materials, player, audio, ui, fire, this.createMannequinSpawns(), (amount) => this.damagePlayer(amount), settings.performancePreset === "performance" ? 10 : 14);
-        this.mannequins.setMirrorResolver((position) => this.isObservedThroughMirror(position));
+        this.mirrorActors = this.mannequins.getReflectableMeshes();
+        this.mannequins.setMirrorResolver((position, view) => this.isObservedThroughMirror(position, view));
     }
     build() {
         this.createArchitecture();
@@ -357,6 +362,7 @@ export class Chapter2World {
         this.updateDebris(deltaSeconds);
         this.updateMayaSequence(deltaSeconds);
         this.updateAreaTriggers();
+        this.observationMirrors = null;
         this.mannequins.update(deltaSeconds);
         this.mirrorRenderAccumulator += deltaSeconds;
         if (this.mirrorRenderAccumulator > 0.24) {
@@ -370,10 +376,10 @@ export class Chapter2World {
     updateMirrorRendering() {
       const near = this.active && Vector3.DistanceSquared(this.player.collider.position, this.checkpoints.mirrorRoom) < 32 * 32;
       const rate = near ? (this.settings.performancePreset === "performance" ? 4 : 2) : 0;
-      const renderList = near ? this.mannequins.getReflectableMeshes() : [];
+      const renderList = near ? this.mirrorActors : this.emptyMirrorRenderList;
       for (const mirror of this.mirrors) {
         if (mirror.texture.refreshRate !== rate) mirror.texture.refreshRate = rate;
-        mirror.texture.renderList = renderList;
+        if (mirror.texture.renderList !== renderList) mirror.texture.renderList = renderList;
       }
     }
     applySettings(settings) {
@@ -587,7 +593,7 @@ export class Chapter2World {
         door.checkCollisions = true;
         door.isPickable = true;
         const wallHeight = name.includes("storage") ? 7.2 : name.includes("control") ? 6 : 6.4;
-        const blocker = this.createObservationDoorFrame(name, position, width, height, rotationY, 8, wallHeight);
+        const blocker = this.createObservationDoorFrame(name, position, width, height, rotationY, name === "corridor-containment-door" ? 9 : 8, wallHeight);
         blocker.setEnabled(false);
         blocker.checkCollisions = false;
         const rig = { mesh: door, blocker, open: true, closedY: position.y, openY: position.y + height + 0.5 };
@@ -664,25 +670,31 @@ export class Chapter2World {
         return blocker;
     }
     createArchitecture() {
-        this.createHall("chapter2-elevator", new Vector3(0, 0, 198), 8, 16, 5.4, "metal");
-        this.createHall("mannequin-corridor", new Vector3(0, 0, 226), 9, 42, 5.8, "concrete");
-        this.createRoom("modeling-department", new Vector3(0, 0, 254), 42, 20, 6.4, "tile", [{ side: "south", offset: 0, width: 6.8 }, { side: "north", offset: 0, width: 8 }]);
-        this.createHall("mirror-access", new Vector3(-13, 0, 270), 7, 25, 5.4, "concrete", Math.PI / 2);
-        this.createRoom("mirror-testing-room", new Vector3(-25, 0, 280), 24, 25, 6.4, "tile", [{ side: "east", offset: -10, width: 8 }]);
-        this.createHall("storage-access", new Vector3(14, 0, 272), 7, 28, 5.4, "metal", Math.PI / 2);
-        this.createRoom("mannequin-storage", new Vector3(27, 0, 285), 27, 32, 7.2, "concrete", [{ side: "west", offset: -13, width: 8 }]);
-        this.createHall("control-access", new Vector3(-14, 0, 309), 7, 28, 5.4, "metal", Math.PI / 2);
-        this.createRoom("blackout-control-room", new Vector3(-27, 0, 320), 28, 25, 6, "metal", [{ side: "east", offset: -11, width: 8 }]);
-        this.createRoom("electrical-distribution", new Vector3(26, 0, 320), 26, 24, 6, "metal", [{ side: "west", offset: 0, width: 8 }]);
-        this.createHall("central-spine", new Vector3(0, 0, 317), 10, 105, 6.4, "concrete");
-        this.createRoom("central-machinery-hall", new Vector3(0, 0, 354), 46, 36, 11, "metal", [{ side: "south", offset: 0, width: 10 }, { side: "north", offset: 0, width: 18 }]);
-        this.createHall("sphere-track-1", new Vector3(0, 0, 395), 18, 48, 8, "concrete");
-        this.createRoom("sphere-arena-1", new Vector3(0, 0, 398), 38, 30, 8, "concrete", [{ side: "south", offset: 0, width: 18 }, { side: "north", offset: 0, width: 18 }]);
-        this.createHall("sphere-track-2", new Vector3(0, 0, 433), 24, 48, 8.5, "metal");
-        this.createRoom("sphere-arena-2", new Vector3(0, 0, 438), 46, 32, 8.5, "metal", [{ side: "south", offset: 0, width: 24 }, { side: "north", offset: 0, width: 24 }]);
-        this.createHall("sphere-track-3", new Vector3(0, 0, 477), 20, 48, 8.5, "concrete");
-        this.createRoom("sphere-arena-3", new Vector3(0, 0, 481), 42, 34, 9, "concrete", [{ side: "south", offset: 0, width: 20 }, { side: "north", offset: 0, width: 9 }]);
-        this.createHall("maya-exit-corridor", new Vector3(0, 0, 514), 9, 44, 6, "tile");
+        const concrete = this.materials.get("concrete", 226);
+        const metal = this.materials.get("metal", 198);
+        const tile = this.materials.get("tile", 254);
+        buildConnectedLayout(this.scene, this.root, [
+            section("chapter2-elevator", -4, 4, 190, 205, 5.4, metal),
+            section("mannequin-corridor", -4.5, 4.5, 205, 247, 5.8, concrete),
+            section("modeling-department", -21, 21, 247, 264, 6.4, tile),
+            section("central-spine", -5, 5, 264, 336, 6.4, concrete),
+            section("mirror-access", -13, -5, 266, 274, 5.4, concrete),
+            section("mirror-testing-room", -37, -13, 266, 292.5, 6.4, tile),
+            section("storage-access", 5, 13.5, 268, 276, 5.4, metal),
+            section("mannequin-storage", 13.5, 40.5, 268, 301, 7.2, concrete),
+            section("control-access", -13.5, -5, 305, 313, 5.4, metal),
+            section("blackout-control-room", -41, -13.5, 305, 332.5, 6, metal),
+            section("electrical-access", 5, 13, 316, 324, 5.4, metal),
+            section("electrical-distribution", 13, 39, 308, 332, 6, metal),
+            section("central-machinery-hall", -23, 23, 336, 372, 11, metal),
+            section("sphere-track-1", -9, 9, 372, 383, 8, concrete),
+            section("sphere-arena-1", -19, 19, 383, 413, 8, concrete),
+            section("sphere-track-2", -12, 12, 413, 422, 8.5, metal),
+            section("sphere-arena-2", -23, 23, 422, 454, 8.5, metal),
+            section("sphere-track-3", -10, 10, 454, 464, 8.5, concrete),
+            section("sphere-arena-3", -21, 21, 464, 498, 9, concrete),
+            section("maya-exit-corridor", -4.5, 4.5, 498, 536, 6, tile)
+        ], concrete, this.materials);
         for (let z = 206; z <= 526; z += 14) {
             const pipe = MeshBuilder.CreateCylinder(`chapter2-overhead-pipe-${z}`, { height: 12, diameter: 0.26, tessellation: 8 }, this.scene);
             pipe.parent = this.root;
@@ -722,13 +734,23 @@ export class Chapter2World {
     }
     createMannequinCorridor() {
         this.createTextSign("modeling-direction", "MODELAGEM HUMANA · ARMAZENAMENTO · TESTES", new Vector3(0, 4.35, 244), 7.2, 1, new Color3(0.2, 0.31, 0.34));
+        const markers = [];
+        const markerMaterial = this.materials.solid("measurement-yellow", new Color3(0.47, 0.38, 0.08), 0.82);
         for (const side of [-1, 1]) {
             for (let row = 0; row < 8; row += 1) {
                 const marker = MeshBuilder.CreateBox(`corridor-position-marker-${side}-${row}`, { width: 0.5, height: 0.02, depth: 0.8 }, this.scene);
-                marker.parent = this.root;
                 marker.position = new Vector3(side * 2.8, 0.03, 211 + row * 4.1);
-                marker.material = this.materials.solid("measurement-yellow", new Color3(0.47, 0.38, 0.08), 0.82);
+                marker.material = markerMaterial;
+                markers.push(marker);
             }
+        }
+        const markerStrip = Mesh.MergeMeshes(markers, true);
+        if (markerStrip) {
+            markerStrip.name = "corridor-position-markers";
+            markerStrip.parent = this.root;
+        } else {
+            for (const marker of markers)
+                marker.parent = this.root;
         }
         const airflowFan = MeshBuilder.CreateCylinder("chapter2-airflow-fan", { height: 0.45, diameter: 3.6, tessellation: 16 }, this.scene);
         airflowFan.parent = this.root;
@@ -1425,31 +1447,34 @@ export class Chapter2World {
         this.ui.showSoundCaption("quatro suportes travam e a grade sobe", 1800);
         this.callbacks.onCheckpoint("chapter2-mirror-solved");
     }
-    isObservedThroughMirror(mannequinPosition) {
+    isObservedThroughMirror(mannequinPosition, view) {
         if (!this.active || this.blackoutActive)
             return false;
-        const cameraPosition = this.player.camera.globalPosition;
-        const cameraForward = this.player.camera.getForwardRay().direction.normalize();
-        for (const mirror of this.mirrors) {
-            const mirrorPosition = mirror.pivot.getAbsolutePosition();
-            const normal = this.mirrorNormal(mirror.baseAngle + mirror.angleIndex * Math.PI / 4);
-            const toMirror = mirrorPosition.subtract(cameraPosition);
-            const mirrorDistance = toMirror.length();
-            if (mirrorDistance < 0.1 || mirrorDistance > 22)
-                continue;
-            if (Vector3.Dot(cameraForward, toMirror.scale(1 / mirrorDistance)) < 0.4)
-                continue;
+        const cameraPosition = view.position;
+        if (!this.observationMirrors) {
+            this.observationMirrors = [];
+            for (const mirror of this.mirrors) {
+                const mirrorPosition = mirror.pivot.getAbsolutePosition();
+                const toMirror = mirrorPosition.subtract(cameraPosition);
+                const distance = toMirror.length();
+                if (distance < 0.1 || distance > 22 || Vector3.Dot(view.forward, toMirror) < 0.4 * distance)
+                    continue;
+                const normal = this.mirrorNormal(mirror.baseAngle + mirror.angleIndex * Math.PI / 4);
+                const right = new Vector3(normal.z, 0, -normal.x).normalize();
+                this.observationMirrors.push({ mirror, mirrorPosition, normal, right, planeDistance: Vector3.Dot(toMirror, normal) });
+            }
+        }
+        for (const { mirror, mirrorPosition, normal, right, planeDistance } of this.observationMirrors) {
             const pointOffset = mannequinPosition.subtract(mirrorPosition);
             const reflected = mannequinPosition.subtract(normal.scale(2 * Vector3.Dot(pointOffset, normal)));
             const reflectedRay = reflected.subtract(cameraPosition);
             const denominator = Vector3.Dot(reflectedRay, normal);
             if (Math.abs(denominator) < 0.0001)
                 continue;
-            const t = Vector3.Dot(mirrorPosition.subtract(cameraPosition), normal) / denominator;
+            const t = planeDistance / denominator;
             if (t <= 0 || t >= 1)
                 continue;
             const intersection = cameraPosition.add(reflectedRay.scale(t));
-            const right = new Vector3(normal.z, 0, -normal.x).normalize();
             const local = intersection.subtract(mirrorPosition);
             const localX = Vector3.Dot(local, right);
             if (Math.abs(localX) > mirror.width * 0.5 * (1 - mirror.damage))
@@ -1469,14 +1494,7 @@ export class Chapter2World {
         const distance = offset.length();
         if (distance < 0.1)
             return false;
-        const pick = this.scene.pickWithRay(new Ray(from, offset.scale(1 / distance), distance), (mesh) => {
-            if (!mesh.isPickable || !mesh.isVisible || !mesh.isEnabled())
-                return false;
-            if (mesh === ignored || mesh === this.player.collider || mesh.metadata?.mannequinVisual)
-                return false;
-            return true;
-        });
-        return Boolean(pick?.hit && pick.distance < distance - 0.25);
+        return this.mannequins.rayBlocked(from, offset.scaleInPlace(1 / distance), distance, distance - 0.25, false, ignored);
     }
     createEnergyCell(index, position) {
         const cell = MeshBuilder.CreateCylinder(`chapter2-energy-cell-${index}`, { height: 1.2, diameter: 0.62, tessellation: 16 }, this.scene);
@@ -2456,99 +2474,6 @@ export class Chapter2World {
             });
         }
         this.documentMeshes.forEach((mesh, id) => mesh.setEnabled(!this.collectedDocuments.has(id)));
-    }
-    createHall(name, center, width, depth, height, material, rotationY = 0) {
-        const room = new TransformNode(name, this.scene);
-        room.parent = this.root;
-        room.position.copyFrom(center);
-        room.rotation.y = rotationY;
-        const floor = MeshBuilder.CreateBox(`${name}-floor`, { width, height: 0.22, depth }, this.scene);
-        floor.parent = room;
-        floor.position.y = -0.11;
-        floor.material = this.materials.get(material, Math.round(center.z));
-        floor.checkCollisions = true;
-        const ceiling = MeshBuilder.CreateBox(`${name}-ceiling`, { width, height: 0.2, depth }, this.scene);
-        ceiling.parent = room;
-        ceiling.position.y = height;
-        ceiling.material = this.materials.get("concrete", Math.round(center.x));
-        ceiling.checkCollisions = true;
-        for (const side of [-1, 1]) {
-            const wall = MeshBuilder.CreateBox(`${name}-wall-${side}`, { width: 0.35, height, depth }, this.scene);
-            wall.parent = room;
-            wall.position = new Vector3(side * width * 0.5, height * 0.5, 0);
-            wall.material = this.materials.get(material, side + Math.round(center.z));
-            wall.checkCollisions = true;
-        }
-    }
-    createRoom(name, center, width, depth, height, material, doorways = []) {
-        const room = new TransformNode(name, this.scene);
-        room.parent = this.root;
-        room.position.copyFrom(center);
-        const floor = MeshBuilder.CreateBox(`${name}-floor`, { width, height: 0.22, depth }, this.scene);
-        floor.parent = room;
-        floor.position.y = -0.11;
-        floor.material = this.materials.get(material, Math.round(center.x + center.z));
-        floor.checkCollisions = true;
-        floor.metadata = { guideFloor: true };
-        const ceiling = MeshBuilder.CreateBox(`${name}-ceiling`, { width, height: 0.2, depth }, this.scene);
-        ceiling.parent = room;
-        ceiling.position.y = height;
-        ceiling.material = this.materials.get("concrete", Math.round(center.z));
-        ceiling.checkCollisions = true;
-        ceiling.metadata = { roomCeiling: true };
-        const thickness = 0.38;
-        const wallMaterial = this.materials.get(material, Math.round(center.z));
-        const buildSide = (side) => {
-            const horizontal = side === "north" || side === "south";
-            const total = horizontal ? width : depth;
-            const relevant = doorways.filter((doorway) => doorway.side === side)
-                .map((doorway) => ({ start: Math.max(-total / 2, doorway.offset - doorway.width / 2), end: Math.min(total / 2, doorway.offset + doorway.width / 2) }))
-                .sort((a, b) => a.start - b.start);
-            const spans = [];
-            let cursor = -total / 2;
-            for (const opening of relevant) {
-                if (opening.start > cursor + 0.02)
-                    spans.push({ start: cursor, end: opening.start });
-                cursor = Math.max(cursor, opening.end);
-            }
-            if (cursor < total / 2 - 0.02)
-                spans.push({ start: cursor, end: total / 2 });
-            if (relevant.length === 0)
-                spans.splice(0, spans.length, { start: -total / 2, end: total / 2 });
-            spans.forEach((span, index) => {
-                const length = span.end - span.start;
-                const wall = MeshBuilder.CreateBox(`${name}-${side}-wall-${index}`, horizontal
-                    ? { width: length, height, depth: thickness }
-                    : { width: thickness, height, depth: length }, this.scene);
-                wall.parent = room;
-                const along = (span.start + span.end) / 2;
-                wall.position = horizontal
-                    ? new Vector3(along, height / 2, side === "north" ? depth / 2 : -depth / 2)
-                    : new Vector3(side === "east" ? width / 2 : -width / 2, height / 2, along);
-                wall.material = wallMaterial;
-                wall.checkCollisions = true;
-                wall.metadata = { roomWall: true, room: name };
-            });
-            relevant.forEach((opening, index) => {
-                const openingWidth = opening.end - opening.start;
-                const lintelHeight = Math.max(0.2, height - 5.05);
-                const lintel = MeshBuilder.CreateBox(`${name}-${side}-lintel-${index}`, horizontal
-                    ? { width: openingWidth, height: lintelHeight, depth: thickness }
-                    : { width: thickness, height: lintelHeight, depth: openingWidth }, this.scene);
-                lintel.parent = room;
-                const along = (opening.start + opening.end) / 2;
-                lintel.position = horizontal
-                    ? new Vector3(along, 5.05 + lintelHeight / 2, side === "north" ? depth / 2 : -depth / 2)
-                    : new Vector3(side === "east" ? width / 2 : -width / 2, 5.05 + lintelHeight / 2, along);
-                lintel.material = wallMaterial;
-                lintel.checkCollisions = true;
-                lintel.metadata = { roomWall: true, room: name };
-            });
-        };
-        buildSide("north");
-        buildSide("south");
-        buildSide("east");
-        buildSide("west");
     }
     createTextSign(name, text, position, width, height, color) {
         const texture = new DynamicTexture(`${name}-texture`, { width: 1024, height: 256 }, this.scene, false);

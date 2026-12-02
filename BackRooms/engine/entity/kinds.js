@@ -20,8 +20,9 @@ export const DEFAULTS = {
   ambush: false,
   hunter: false,
   grace: 12,
-  hp: 100,
+  hp: 260, // aguenta bem as defesas (TURRET/FLAMER em game/building/defenses.js)
   breakDmg: 26,
+  biteDmg: 34, // dano em NPCs/amigos (prey.js)
   particles: true,
   eyes: true,
 };
@@ -41,6 +42,7 @@ export const KINDS = {
     speed: { patrol: 0.6, investigate: 0.9, chase: 1.65, lunge: 1.95 },
     limp: { rate: 0.7, chaseRate: 1.05, depth: 0.75 },
     grace: 14,
+    hp: 320,
   },
   watcher: {
     name: 'O Observado',
@@ -52,7 +54,7 @@ export const KINDS = {
     fov: -1,
     hearing: 0.5,
     speed: { patrol: 1.8, investigate: 3.5, chase: 6.2, lunge: 7.5 },
-    hp: 160,
+    hp: 380,
     grace: 8,
   },
   lightseer: {

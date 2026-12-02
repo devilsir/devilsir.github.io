@@ -14,11 +14,16 @@ alguns props em glTF.
 Módulos ES exigem um servidor HTTP (abrir o `index.html` direto não funciona):
 
 ```powershell
-python .claude/devserver.py 5174
+python tools/devserver.py 5174
 ```
 
-Depois abra `http://localhost:5174`. O jogo carrega ~135 módulos em paralelo; o `devserver.py` tem a fila de
-conexões aumentada para isso (servidores com fila pequena podem recusar conexões no Windows).
+Depois abra `http://127.0.0.1:5174`. O jogo carrega os módulos e modelos antes de liberar o início da partida.
+
+## Catálogo 3D
+
+Abra **Catálogo 3D** no menu principal para buscar entidades, níveis, portas, construções, ferramentas, mobília, personagens e facções. Arraste a prévia para mudar o ângulo, use a roda para aproximar e selecione uma animação quando a ficha oferecer esse controle. Em **Salas e níveis**, troque a semente para gerar outra seção ou escolha um ambiente já presente na seção.
+
+O [guia do catálogo e do Jerry](CATALOGO.md) descreve o conteúdo, os controles de voo e vínculo, e a organização dos arquivos.
 
 ## Controles
 
@@ -26,6 +31,7 @@ conexões aumentada para isso (servidores com fila pequena podem recusar conexõ
 | --- | --- |
 | WASD / Shift | andar / correr (correr faz MUITO barulho) |
 | C (segurar) | agachar: lento, quase silencioso, menos visível; passa pelos túneis baixos |
+| **Espaço** | **pular**: passa por cima de muretas, cercas, poços e móveis baixos; dá para subir neles |
 | E | interagir, esconder-se, conversar, portas, itens, recursos, **desmontar móveis** |
 | F | lanterna |
 | V | liga/desliga a câmera (filmadora): visor com moldura; sem câmera a visão fica limpa |
@@ -35,8 +41,13 @@ conexões aumentada para isso (servidores com fila pequena podem recusar conexõ
 | B | modo construção (clique constrói, roda ou 1–9 escolhe, **Z / X troca a categoria**, R gira, G ou botão direito desmonta) |
 | **Q** | **controlar outro amigo do grupo** (vocês trocam de corpo e de lugar) |
 | **H** | **grupo: todos seguem / todos esperam** |
+| **G** | **grupo: atacar as entidades junto / só desviar e fugir** (também pela conversa) |
 | Tab / J | mochila / diário |
 | 1 / 2 / 3 | usar pilha / Água de Amêndoas / ração |
+| **4 / 5 / 6** | **comer barra de cereais / jogar sinalizador / jogar coquetel molotov** (aparecem na barra quando você tem) |
+| **X** | **trocar a arma na mão** (bastão, bastão com pregos, cano, pé de cabra, revólver, mão vazia) |
+| **Clique (câmera abaixada, arma na mão)** | **golpear / atirar** |
+| **L** | **acender/apagar o isqueiro** (ou riscar um fósforo, ~25 s) |
 | T | câmera em 1ª / 3ª pessoa |
 | **F5 / F9** | **salvar / carregar** (4 slots) |
 | **' (aspas) ou F1** | **console do modo criativo** (Tab autocompleta, estilo Minecraft) |
@@ -44,6 +55,188 @@ conexões aumentada para isso (servidores com fila pequena podem recusar conexõ
 | Esc | pausa |
 
 ## Novidades
+
+### Amigos mais espertos: seguem seu rastro, escondem-se com você, atacam sob ordem (novo)
+- **Seguem o seu rastro** (`game/party/follow.js`): em vez de mirar um ponto que girava junto com a sua câmera
+  (eles ficavam correndo em volta de você), cada amigo anda pelo caminho por onde **você** passou, em fila.
+  Assim passam por **portas** (abrem sozinhos se você fechou), **túneis baixos agachados**, painéis soltos
+  abertos, porta automática e **por cima do que você pulou** (mureta, cerca, buraco — com um pulinho).
+  Cortam caminho quando enxergam um trecho mais à frente. Você agachado → eles agacham e ficam quietos.
+- **Destravam sozinhos**: parados sem sair do lugar → refazem o caminho → caminho pela grade → se você não está
+  vendo, reaparecem no seu rastro. O caminho pela grade agora desvia do que estiver no meio da célula (era a
+  causa do "loop": um buraco no centro da célula e o amigo empurrando contra ele para sempre).
+- **Escondem-se quando você se esconde** (`game/party/hide.js`): cada um procura um esconderijo livre perto e
+  entra; sem esconderijo, agacha quieto ao lado. Saem logo depois de você.
+- **Desviam das entidades**: fogem por caminhos que **contornam** a entidade (nunca passando do lado dela),
+  andam desviando dela e, depois do susto, esperam agachados até ela se afastar de você em vez de voltar
+  correndo na direção dela. Só reagem no soco se encurralados.
+- **Ordem de atacar** (**G** ou na conversa): partem para cima da entidade, socam (atordoa no máximo a cada
+  2,5 s) e recuam quando feridos. **Quem chega perto demais de uma entidade leva um bote**, mesmo que ela
+  esteja atrás de outra pessoa.
+
+### Jerry fala de verdade: vozes, boca, língua e olhos (novo)
+- **Vozes** (`game/jerry/voice.js`, `sounds/voices/jerry/`, 87 falas): Jerry tem voz própria (humana, aguda e
+  anasalada, com aspereza de ave); os **Seguidores** falam com voz de seguidor ou seguidora (pelo nome) e os
+  **amigos** usam a mesma voz da introdução quando falam de Jerry. Mesmas vozes abertas e offline (Kokoro +
+  Piper). Saem da boca de quem fala (som posicional); o bico do Jerry mexe pelo tempo da fala. Todas as falas
+  ficam em `game/jerry/data.js` (`LINES`, `SPEECH`, `FOLLOWER`, `COMPANION_CONVERT`); fala sem arquivo = só
+  legenda. Regerar: ver *Receitas rápidas*.
+- **Boca e língua**: palato, fundo da garganta, língua articulada e pregas que acompanham a mandíbula.
+  A ficha de Jerry no catálogo oferece um enquadramento do interior da boca.
+- **Olhos** com íris castanho-escura, pupila e brilho úmido, preenchendo todo o anel amarelo.
+- **Penugem** (`game/jerry/bird-fluff.js`): duas camadas de fios acompanham a deformação do peito, pescoço e cabeça.
+  As penas de cobertura reforçam a transição para a cauda.
+- **Poleiro** com galho mais grosso, pontas maciças com anéis de madeira e pote com sementes e grânulos modelados.
+- **Voo**: o pescoço vai esticado para a frente, sem o "cano" que aparecia saindo do peito.
+
+### Jerry mais realista, com cara de arara-azul de verdade
+- **Asas articuladas** (`game/jerry/bird-wing.js`): as penas e a membrana seguem a flexão do punho do poleiro ao voo.
+  As penas se sobrepõem quando a asa fecha e abrem em leque durante a batida.
+- **Azul cobalto profundo** e plumagem sem faixas (textura de penas agora repete sem emenda); brilho de
+  veludo discreto em vez de cara de pelúcia; corpo mais esguio.
+- **Cabeça de arara, não de bola**: topo achatado e comprido, testa que sobe do bico, nuca em rampa até o
+  pescoço (que agora sobe por dentro da cabeça, sem "bola no palito") e sem o topete de penas.
+- **Rosto**: cabeça menor e bico maior, de queratina cinza-carvão fosca com estrias; anel de pele amarela
+  inteiro em volta do olho escuro; faixa amarela em "U" contornando a base da mandíbula.
+- `tools/jerry-viewer.html`: visualizador só do Jerry para ajustar o modelo (`?view=side|front|three|back|close|face`,
+  `&fly=1`, `&talk=1`, `&still=0`, `&bg=light`).
+
+### Jerry novo, vozes na introdução, pedra/metal, ferramentas e armas (novo)
+- **Jerry refeito do zero, procedural e em alta** (`game/jerry/bird.js`, `bird-parts.js`, `model.js`): corpo e
+  cabeça por torno/deformação suave (64×48 segmentos), bico curvo com mandíbula que abre quando ele fala, olhos
+  com anel de pele, íris e brilho (piscam), penas de verdade (tiras curvas com textura de pena, raque e
+  barbas, lado de baixo mais escuro), asas que dobram no corpo pousado e batem no voo, cauda longa em leque,
+  patas zigodáctilas com garras. Poleiro de madeira torneada com argolas de latão, galho com casca e pote de
+  sementes. Os GLBs antigos (`jerry_macaw.glb`, `jerry_flying.glb`) não são mais carregados.
+- **Falas da introdução com voz** (`game/cutscene/voices.js`, `sounds/voices/intro/`): geradas offline por TTS
+  aberto e gratuito em português — **Kokoro-82M** (Apache 2.0; vozes `pm_alex`, `pf_dora` e misturas) e
+  **Piper** (MIT; vozes pt-BR `faber`, `cadu`, `jeff`). Cada amigo tem uma voz/tom. A legenda espera a voz
+  acabar (o relógio da cena "segura" entre falas), e no corredor a voz sai filtrada como se viesse da
+  filmadora. As 4 falas de quando vocês acordam no Nível 0 também têm voz. Regerar: ver *Receitas rápidas*.
+- **Recursos novos**: **Pedra**, **Ferro** e **Cobre**, em montes nos níveis (E para coletar) e no loot dos biomas.
+- **Construções novas** (B): Muro de pedra, Piso de pedra, Barricada (dá para pular), Portão de ferro, Parede
+  blindada, Estacas (ferem entidades), Alarme de latas (barulho quando algo passa), **Fogueira** (luz, calor,
+  sanidade; queima lenha; fere quem pisa), **Forja** (3 Sucata + 1 Madeira → 2 Ferro), **Bancada de
+  trabalho** (receitas), **Gerador a combustível** (alimenta a rede elétrica) e **Holofote**.
+- **Itens com função** (`game/gear/`):
+  - **Isqueiro** (L): chama na mão esquerda, ilumina e acalma (sanidade); acende fogueira e molotov; o fluido
+    acaba (refil na bancada). **Caixa de fósforos**: cada fósforo dura ~25 s.
+  - **Barra de cereais** (4): energia, fôlego e um pouco de sanidade.
+  - **Corda**: na borda de um buraco, *E — Descer pela corda* desce sem dano.
+  - **Armas** (X troca, clique golpeia): Bastão de beisebol, Bastão com pregos, Cano de metal, **Pé de cabra**
+    (também **arromba portas trancadas**, e atrás sempre há alguma coisa) e **Revólver .38** (gasta Munição .38,
+    barulho enorme). Golpes gastam fôlego, ferem e **atordoam** a entidade por um instante.
+  - **Sinalizador** (5): luz vermelha por 40 s que chia; as entidades vão até ele (distração).
+  - **Coquetel molotov** (6): precisa de chama; vira uma poça de fogo que queima entidades por 7 s.
+  - Receitas na bancada: cano, pé de cabra, bastão com pregos, molotov, sinalizador, munição, corda (cobre),
+    refil do isqueiro. À venda nas facções (Saqueadores vendem armas; Errantes, fósforos e corda).
+
+### Recrutamento, amizade, aliados/inimigos e Jerry (Entidade 7) (novo)
+- **Recrutar pessoas para o seu grupo** (`game/party/recruit.js`): converse com qualquer pessoa sem grupo
+  (andarilhos, sobreviventes que você ajudou) ou membro de facção → **"Chamar … para o seu grupo (X%)"**.
+  A chance vem da **lealdade** ao grupo (`LOYALTY` em `game/factions/data.js`: sem grupo 15%, Errantes 45%… Culto
+  85%), da **amizade** com a pessoa e da sua reputação com o grupo dela; dá para oferecer Água de Amêndoas (+20%)
+  ou 40 cr (+15%). Recusou? Espere 1 min. **Tirar alguém de uma facção custa reputação** (−18, ou −25 se outros
+  membros virem — eles ficam com raiva e podem partir para cima) e enfraquece o domínio dela no andar.
+  O recrutado vira companheiro com o **mesmo corpo** do NPC: segue/espera (H), luta (armado se era da M.E.G. ou
+  Saqueador), pode ser controlado (Q), aparece no HUD e no save. Até 7 companheiros. Dispensar: converse com ele.
+  Recrutado esquecido esperando sozinho perde amizade e, abaixo de −25, **vai embora**. Quem foi recrutado ou
+  convertido não reaparece no lugar antigo ao voltar ao nível (`factions.fates`).
+- **Amizade com as pessoas** (`game/factions/friendship.js`): cada pessoa tem amizade −100…100 em faixas
+  (inimigo, desafeto, conhecido, colega, amigo, melhor amigo), mostrada no diálogo. Sobe com **"Bater papo"**
+  (a cada 45 s), presentes e missões; desce com provocação, roubo, ser deixado para trás ferido. Amigos do jantar
+  começam como *amigos* (60); quem gosta muito de você é mais corajoso diante das entidades. Diário → *Grupos*
+  lista **Seu grupo** e **Pessoas que você conhece**.
+- **Grupos aliados, neutros ou inimigos**: a reputação dá a postura (aliado ≥ 60, amigável, neutro, desconfiado,
+  **inimigo** < −50). Inimigos te atacam; **aliados te defendem** — membros de um grupo aliado partem para cima de
+  quem estiver te perseguindo (`game/factions/behavior.js`).
+- **Jerry (Entidade 7)** (`game/jerry/`): pequena **arara-azul** que fala, pensa como gente e atravessa níveis.
+  Quem **toca** em Jerry sem domá-lo antes sofre **lavagem cerebral irreversível** e vira **Seguidor de Jerry**.
+  - **Sala do Jerry** no **Nível 1** e no **Nível 2** (seção de entrada; capelas menores em outras seções): Jerry no
+    poleiro sagrado, círculo de velas azuis, tigelas de sementes, panfletos, placa, luz azulada, cântico e 4–6
+    Seguidores. De vez em quando ele **aparece de no-clip** em outros níveis.
+  - Ele **voa até alguém por perto e pousa no ombro**: em ~2 s a pessoa vira Seguidor (M.E.G., Saqueadores…
+    e até **seus amigos** — se você estiver a menos de 3 m, você o puxa a tempo).
+  - **Não encare**: olhar direto para ele de perto por ~4,5 s faz Jerry vir pousar em **você** (fim de jogo
+    "TODOS SAÚDAM JERRY"). Fale com ele (E) e **ofereça sementes de girassol** (sempre aceita) ou **Água de
+    Amêndoas** (quase sempre) para **domá-lo**; sem nada, *afaste-se em silêncio* — e **nunca fale mal dele**
+    (os Seguidores por perto vêm atrás de você).
+  - **Domado**: não converte mais ninguém, os Seguidores te tratam como irmão, faz carinho (+sanidade), **voa com
+    você** entre níveis e, por 1 saquinho de sementes, **te leva de no-clip** para outro nível.
+  - **Seguidores de Jerry** (facção `jerry`): fanáticos de pena azul, inimigos da M.E.G.; não podem ser recrutados;
+    espalham **panfletos falsos** (item legível) e, se você estiver mal com eles, **te agarram e te arrastam até
+    Jerry** — com sementes/Água de Amêndoas na mochila você o doma a tempo; sem nada, é o fim.
+  - Itens novos: **Sementes de girassol** (loot raro; Errantes e B.N.T.G. vendem) e **Panfleto de Jerry**.
+    Jerry e "Conversão por Jerry" entram no diário da câmera (fotografáveis).
+  - Assets: arara-azul pousada "Macaw" (Poly by Google) e papagaio voando animado "Flying Parrot" (Google Data Arts,
+    recolorido de azul no jogo), ambos **CC-BY 3.0** via Poly Pizza; sons **CC0** do Freesound (grasnidos de arara,
+    asas, cântico, papel). Créditos em `models/CREDITS.md` e `sounds/CREDITS.md`.
+- Console: `jerry [aqui|voando|domar|seguir|soltar|sumir|info]`, `recrutar` (NPC mais perto), `amizade [valor]`.
+
+### Introdução maior, humanos realistas e ninguém atravessa ninguém (novo)
+- **Personagens realistas (Microsoft Rocketbox, MIT)**: os 4 amigos que eram low poly (Caio, Duda, Lia, Tiago) e
+  **todos os NPCs** (sobreviventes, comerciantes, desaparecidos, guardas da M.E.G. — antes o robô Xbot/Soldier —,
+  membros das facções) agora são humanos com rosto, cabelo, roupas e texturas, e animações de **captura de
+  movimento**: idle, andar, correr, sentado à mesa, conversar com gestos, rir, comemorar, acenar, aplaudir,
+  nervoso, agachado. Guardas são militares/seguranças com capacete e equipamento; facções de máscara usam
+  operários; o Culto ganha manto por cima. Lista em `ROCKETBOX` (`game/models.js`), sorteio por tipo em
+  `AVATARS` (`game/npc/data.js`). A Bia (Michelle), o Rafa (avatar de chapéu) e o Nando ganharam os gestos do
+  Rocketbox por *retarget*. Créditos e preparo dos arquivos: `models/CREDITS.md`.
+- **Introdução expandida (~100 s)** (`game/cutscene/`): plano geral de abertura ("Sexta-feira, 21h47"),
+  conversa bem maior no jantar (o filme, as Backrooms, a creepypasta, a toalha nova do Rafa…), **gestos ao
+  falar** e **risadas/aplausos** de quem escuta (sentado: pernas do clipe "sentado" + tronco do gesto), cabeças
+  seguindo quem fala. No Ato C, **vários planos de câmera** (geral, por cima do ombro, contraplano, lateral) e mais
+  falas (o brechó, a fita que sumiu). Duda, Caio e Bia **puxam as cadeiras**, levantam e saem em fila.
+- **Queda refeita** (`game/cutscene/fall.js`): pela filmadora, você vira para filmar os amigos (a Bia acena), a luz
+  do corredor pisca e o zumbido cresce; o pé enrosca na dobra do tapete, o tapete escurece e **o chão se abre** —
+  você cai olhando para cima, vendo o buraco com as tábuas quebradas encolher e os amigos debruçados na borda
+  gritando; depois vira de bruços no vazio (riscos de luz e lampejos de paredes amarelas) e acorda no carpete do
+  Nível 0 (piscadas pesadas, lâmpadas acendendo, senta e levanta). Tudo com movimento suave (sem tremida aleatória).
+- **Sem atravessar**: na casa, paredes, mesa, aparadores e **cadeiras** (que podem ser puxadas) são obstáculos
+  (`game/cutscene/blocking.js`) e quem anda espera atrás de quem vai na frente (`walkPath` em `cast.js`). No jogo,
+  jogador, amigos e NPCs se empurram como círculos com "massa" respeitando paredes e móveis
+  (`game/crowd.js`, chamada no loop).
+
+### Defesas novas, entidades caçando tudo, pulo, buracos e sonoplastia (novo)
+- **Torretas remodeladas** (`game/building/models-defense.js`): a **metralhadora** tem tripé com sapatas, coluna
+  com amortecedor, anel giratório, garfo, corpo com aletas, **3 canos que giram** antes de atirar, escudo com faixa
+  de perigo, caixa de munição com fita, câmera com lente (verde varrendo / vermelha travada) e **laser de mira**;
+  recua a cada tiro e acende um clarão. O **lança-chamas** tem base com faixas de perigo, **dois tanques** com cintas,
+  válvulas e etiqueta "INFLAMÁVEL", **manômetro** (o ponteiro sobe com o calor), mangueira, bico cônico com anéis,
+  ignitor com chama-piloto e **ponta em brasa** quando aquece.
+- **Menos dano e cadência** (`TURRET` / `FLAMER` em `game/building/defenses.js`): rajadas de 3 tiros (7 de dano,
+  22% de erro) e pausa de ~1,7 s; lança-chamas 20/s, superaquece em 2,4 s e esfria em 2,8 s. **Entidades com mais
+  vida** (padrão 260, Clark 320, O Observado 380 — `engine/entity/kinds.js`). Torreta 220 de vida, lança-chamas 200.
+- **Entidades atacam as defesas, NPCs e amigos** (`engine/entity/prey.js` + `game/prey.js`): a torreta que acerta
+  uma entidade vira alvo (ela vem destruí-la); patrulhando, ela pode avistar um NPC/amigo e caçá-lo (estado
+  `hunt`). O jogador tem prioridade. Depois de cada mordida ela para um instante; cansa de caçar a mesma presa.
+- **Medo dos NPCs e amigos** (`game/npc/fear.js`): ao ver uma entidade eles **fogem** (para um esconderijo livre do
+  nível — somem lá dentro — ou para longe) ou **lutam** (guardas/armados atiram; corajosos dão socos que atordoam).
+  Feridos ganham adrenalina; se a entidade os viu entrar no armário, ela os arranca de lá. Amigos podem ser
+  **levados** (saem do grupo; o HUD mostra fugindo/escondido/lutando/ferido). O Culto não foge.
+- **Móveis no caminho** (`engine/entity/obstacles.js`): a entidade **contorna** (desvio lateral) ou **arrebenta** o
+  móvel (pancadas, rachaduras, quebra com som e às vezes sobra madeira). Caçando, ela prefere quebrar.
+- **Várias anomalias por andar/seção** (`game/level/build.js`): extras conforme `biome.danger` (0..1) e a distância do
+  térreo (`maxExtraHazards`, `extraHazard`). O **Nível 0 é o mais calmo** (`danger: 0.12`, no máx. 1 extra).
+- **Pulo** (Espaço — `game/player/jump.js`): caixas de colisão com `top` (muretas 1,05 m, cerca, poços, móveis)
+  deixam passar quando os pés passam do topo e dá para **ficar em pé em cima** delas (`CollisionWorld.supportAt`).
+- **Buracos no chão** (`game/level/holes.js`): o piso acaba num poço de concreto com a laje quebrada e um vento grave
+  saindo de dentro. Tipos: **abismo** (cai ~7 s, tudo escurece… morte "QUEDA SEM FIM"), **andares abaixo** no mesmo
+  nível (1–2; você se machuca) e **outro nível**. NPCs e entidades contornam; dá para pular por cima.
+  `biome.holes = { count, types }` (`false` desliga).
+- **Mapas maiores**: as seções dos níveis sem fim têm **1,45×** a largura/altura da grade base (`SECTION_SCALE`,
+  `game/level/helpers.js`) — ~2× a área antes da costura. Loot, esconderijos e portas acompanham.
+- **Sonoplastia** (`engine/audio/director.js` + `engine/audio/sfx-horror.js`, 54 sons CC0 novos do Freesound):
+  ciclo **calmo → trilha de pavor (streaming) → silêncio estratégico** (o fundo cai para 25% e às vezes um som
+  isolado quebra o silêncio: pancada metálica longe, ronco, sussurros, rosnado); entidade perto tira a trilha e
+  afina o fundo para você ouvir os passos dela; **ela te percebe = corte seco de tudo + impacto grave + rosnado**;
+  ao escapar, alívio. **Escondido** o som fica abafado (passa-baixa) com o coração batendo. Sanidade baixa traz
+  enxame de sussurros e caixinha de música. Defesas com servo, bipe de trava, rajada gravada e loop do lança-chamas;
+  mordidas, carne, guinchos de dor; móveis rachando/quebrando; pulo/aterrissagem; vento da queda.
+- **Sustos novos** (`game/scares.js`, com orçamento: ~1 a cada 75–135 s, nunca com entidade perto, sempre depois de
+  um silêncio): **rosto no escuro** (as luzes apagam e, quando voltam, ele está a 2 m), **vulto correndo** pelo
+  corredor, **respiração atrás de você** (vire rápido e veja), **lanterna morrendo** com sussurros. A **morte** agora
+  é silêncio total → grito + impacto + sub-grave → **zumbido no ouvido**.
 
 ### Andares: elevadores e escadas; Level Fun com salas das fotos (novo)
 - **Andares no mesmo nível** (Nível 0, Escritório, Hotel, Armazém e Level Fun): cada andar é outra planta da
@@ -129,6 +322,7 @@ conexões aumentada para isso (servidores com fila pequena podem recusar conexõ
   brigava com a parede (z-fighting).
 
 ### Introdução: o jantar (game/cutscene/)
+*(versão anterior — ver "Introdução maior…" acima; agora ~100 s)*
 ~50 s: **Espaço pula, Esc pausa** (a pausa congela a cena e volta de onde parou; o botão "Pular introdução" da
 pausa também pula). Casa remodelada: mesa com toalha caindo em dobras, louça com borda, fatias de lasanha em
 camadas, travessa gratinada já servida, salada, pães, taças/copos com vinho, suco, refrigerante e água, garrafa
@@ -147,9 +341,10 @@ acorda no Nível 0 — e **os 3 amigos caem do teto logo em seguida**. Falas em 
   superior esquerdo mostra quem você controla). **H** = todos seguem / esperam. **E** num amigo abre a conversa
   (seguir, esperar, assumir o controle, perguntar como está). Console: `controlar <nome>`, `grupo seguir|esperar`.
 - Os status (bateria, sanidade, energia) e a mochila são do grupo (compartilhados).
-- **Modelos novos (abertos):** "Animated Human" da **Quaternius (CC0)** com 6 paletas de pele/roupa, e
+- **Modelos (abertos):** humanos do **Microsoft Rocketbox (MIT)** com animações de captura de movimento, e
   **Michelle** + avatar **Ready Player Me** dos exemplos do three.js. Os dois últimos usam as animações do Xbot
-  via *retarget* no espaço do mundo (`retarget()` em `game/models.js`). Créditos: `models/CREDITS.md`.
+  e os gestos do Rocketbox via *retarget* no espaço do mundo (`retarget()` em `game/models.js`). Créditos:
+  `models/CREDITS.md`.
 
 ### Câmera e visual
 - **Sem câmera (padrão ao começar)**: visão limpa (quase sem granulação/vinheta, sem efeito de fita).
@@ -208,8 +403,8 @@ papéis, móveis, eventos, sons, amigos… (`game/creative/complete.js`).
 
 ### Comunidades e facções
 - Grupos: **M.E.G.** (armados, protegem), **B.N.T.G.** (comerciantes), **Os Errantes** (nômades),
-  **Culto da Lâmpada** (veneram as entidades e não fogem delas), **Saqueadores do Cano** (gangue armada) e
-  **Sem grupo** (neutros para todos).
+  **Culto da Lâmpada** (veneram as entidades e não fogem delas), **Saqueadores do Cano** (gangue armada),
+  **Seguidores de Jerry** (convertidos pela arara-azul; ver acima) e **Sem grupo** (neutros para todos).
 - Cada andar pode ser **dominado** por um grupo, que monta um acampamento (luz, sacos de dormir, placa,
   murmúrio de vozes) com 4–8 membros: guardas, comerciantes, trabalhadores, sentados, patrulhas, ritual.
   Grupos rivais mandam patrulhas; independentes andam sozinhos.
@@ -229,7 +424,7 @@ a parede, cadeira cravada na parede, sofá no teto, poltrona flutuando) e **scat
 Corredores ganham "erros" isolados. Quanto/qual por bioma: `game/furniture/config.js`.
 
 ### Sons gravados (CC0)
-66 arquivos em `sounds/` (prévias do Freesound sob **Creative Commons 0**, créditos em `sounds/CREDITS.md`):
+127 arquivos em `sounds/` (prévias do Freesound sob **Creative Commons 0**, créditos em `sounds/CREDITS.md`):
 gritos, sussurros, rosnados, respiração, sustos, stingers, drones/trilhas de suspense, sirene, zumbido e
 "tique" de lâmpadas fluorescentes piscando, lâmpada estourando, portas, batidas, coração, estática, metal,
 risadas, choro, murmúrio de multidão, obturador, fita, moedas, tiros e socos. Se um arquivo faltar, o jogo usa
@@ -241,8 +436,9 @@ status, mochila, missões, bases construídas e Marco, mortes/deformações, din
 miniaturas, diário e modo criativo. Fica no `localStorage` do navegador.
 
 ### Modo criativo / depuração
-Marque **Modo criativo** no menu (sem morte, compras grátis, **construção sem recursos**, +500 cr, 23 fitas) ou
-digite `criativo` no console. Abra o console com **'** ou **F1** (↑/↓ histórico, **Tab autocompleta**). Principais comandos:
+Marque **Modo criativo** no menu ou digite `criativo` no console. As anomalias seguem suas patrulhas e ignoram o jogador. O modo também oferece invulnerabilidade, compras grátis, **construção sem recursos**, +500 cr e 23 fitas.
+
+Abra o console com **'** ou **F1**. Use ↑/↓ para o histórico e **Tab** para completar comandos.
 
 | Comando | O que faz |
 | --- | --- |
@@ -251,6 +447,7 @@ digite `criativo` no console. Abra o console com **'** ou **F1** (↑/↓ histó
 | `niveis` · `itens` · `sons` · `faccoes` · `info` | listas e estado (posição, semente, entidades, NPCs, domínio) |
 | `spawn entidade <sombra\|clark\|observado\|mariposa\|ouvinte\|lua\|convidado\|cacador> [n]` | cria entidades |
 | `spawn npc <facção> [guard\|trader\|worker\|sitter\|patrol\|ritual] [n]` | cria NPCs de facção |
+| `jerry aqui` · `jerry domar` · `jerry controlar` · `jerry voltar` | cria Jerry, domestica, assume o voo e retorna ao jogador |
 | `spawn item <id> [n]` · `dar <id> [n]` | itens no chão / na mochila |
 | `spawn movel <normal\|pile\|showroom\|lonely\|giant\|crammed\|wall\|scattered>` | móveis na sua frente |
 | `deus` · `noclip` · `velocidade <x>` · `congelar` · `invisivel` · `gratis` · `tempo <x>` | trapaças/depuração |
@@ -262,6 +459,8 @@ digite `criativo` no console. Abra o console com **'** ou **F1** (↑/↓ histó
 | `andar <n>` · `tp escada [n]` · `tp elevador [n]` · `tp festa [tema]` | andares, escadas/elevadores do andar, salas do Level Fun |
 | `som <chave>` · `documentar` · `colisao` · `fps` | testes de som, diário completo, caixas de colisão, fps |
 | `controlar <nome>` · `grupo seguir\|esperar` | grupo de amigos |
+| `recrutar` · `amizade [valor]` | recruta na hora / mostra ou define a amizade com o NPC mais perto |
+| `jerry [aqui\|voando\|domar\|seguir\|soltar\|sumir\|info]` | Jerry (Entidade 7) |
 
 No console do navegador: `__backrooms.cmd('tp hotel')`, `__backrooms.step(60)`, `__backrooms.game`.
 
@@ -269,14 +468,22 @@ No console do navegador: `__backrooms.cmd('tp hotel')`, `__backrooms.step(60)`, 
 
 Carregados por `game/models.js` antes de liberar o botão "Entrar" (se algum falhar, usa o procedural antigo):
 jogador (`etb_animated…glb`), Capitão Clark, "Isso não é a lua", recorte de papelão, Água de Amêndoas
-(pasta `models/`) e, via CDN do three.js, `Xbot.glb` (sobreviventes, comerciantes, membros das facções — tingidos
-e com acessório por grupo) e `Soldier.glb` (guardas da M.E.G.). Para jogar offline, salve esses dois em
-`models/` e troque as URLs em `SOURCES`.
+(pasta `models/`) e, via CDN do three.js, `Xbot.glb` (entidades esticadas e fonte de andar/correr da Michelle e
+do avatar RPM; reserva dos NPCs). Para jogar offline, salve-o em `models/` e troque a URL em `SOURCES`.
 
-Amigos (locais, em `models/`): `quaternius/animated_human.fbx` (CC0, carregado com o FBXLoader, 6 paletas
-`Clothed*.png`), `michelle.glb` e `readyplayer_me.glb` (exemplos do three.js; animações do Xbot por retarget).
-Novo modelo de amigo: entrada em `SOURCES` (`clipsFrom: 'xbot'` se não tiver andar/correr) e em
-`FRIENDS` (`game/party/friends.js`). Créditos em `models/CREDITS.md`.
+**Humanos (Rocketbox, MIT)** em `models/rocketbox/<Nome>/`: FBX com esqueleto Biped (`Bip01_*`, traduzido para
+os nomes curtos do jogo por `shortBone()`), texturas WebP e os pacotes de animação `anims_m.json` / `anims_f.json`
+(clipes compactados; `loadRocketboxClips()`; gestos sentados são montados com `composeClip()`). Chave do modelo:
+`'rb:<Nome>'`. Para **adicionar um avatar**: baixe `Assets/Avatars/<grupo>/<Nome>/Export/<Nome>.fbx` e as texturas
+`*_color*` / `*_normal*` do repositório, converta os TGA para WebP com o mesmo nome na pasta do FBX e acrescente
+`['<Nome>', 'm' ou 'f']` em `ROCKETBOX`. Para usá-lo em NPCs, ponha `'rb:<Nome>'` em `AVATARS` (`game/npc/data.js`).
+
+**Jerry**: agora é **100% procedural** (`game/jerry/bird.js` + `bird-parts.js`). Os arquivos antigos
+`models/jerry_macaw.glb` / `jerry_flying.glb` continuam na pasta, mas não são mais carregados.
+
+Amigos: `FRIENDS` (`game/party/friends.js`) diz o modelo de cada um (`michelle`, `rpm`, `rb:<Nome>`).
+Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` se não tiver andar/correr,
+`gesturesFrom` + `gestures` para ganhar os gestos do Rocketbox). Créditos em `models/CREDITS.md`.
 
 ## Mapa de arquivos
 
@@ -287,8 +494,11 @@ Novo modelo de amigo: entrada em `SOURCES` (`clipsFrom: 'xbot'` se não tiver an
 | `style.css` | todo o visual da interface (HUD, janelas, console, slots, diário, loja) |
 | `main.js` | ponto de entrada: só liga os módulos de `core/` e expõe `window.__backrooms` |
 | `sounds/` | sons CC0 + `manifest.json` (chave → arquivos) + `CREDITS.md` |
-| `models/` | modelos glTF/FBX (jogador, Capitão Clark, lua, recorte, Água de Amêndoas, amigos) + `CREDITS.md` |
+| `models/` | modelos glTF/FBX (jogador, Capitão Clark, lua, recorte, Água de Amêndoas, amigos) + `CREDITS.md`; `rocketbox/` = humanos realistas e animações |
 | `.claude/devserver.py` | servidor estático de desenvolvimento |
+| `tools/jerry-viewer.html` | visualizador do Jerry isolado (abrir pelo servidor de dev: `/tools/jerry-viewer.html?view=side`) |
+| `tools/voices/gen_jerry_voices.py` | gera as vozes do Jerry, dos Seguidores e dos amigos (falas de `game/jerry/data.js`) |
+| `tools/voices/gen_intro_voices.py` | gera as vozes da introdução (Kokoro + Piper) a partir de `game/cutscene/script.js` |
 
 ### `core/` — orquestração (antigo `main.js`)
 | Arquivo | Conteúdo |
@@ -328,6 +538,8 @@ Novo modelo de amigo: entrada em `SOURCES` (`clipsFrom: 'xbot'` se não tiver an
 | `audio/sfx-lifts.js` | elevador (botão, motor da viagem, rangido) e escada (passos, entulho) |
 | `audio/samples.js` | carrega `sounds/manifest.json`, `playSample()` e `sampleLoop()` |
 | `audio/sampled.js` | **troca sintetizado → gravado** (mapa método → chave) + sons novos (câmera, moedas, gritos, multidão…) |
+| `audio/sfx-horror.js` | sons gravados novos: pulo/queda, defesas, ataques, móveis, sustos, zumbido; **trilhas por streaming** (`stream_*`) |
+| `audio/director.js` | **diretor de sonoplastia**: barramentos duck/abafador, ciclo trilha → silêncio, corte ao ser notado, susto da morte |
 | `entity/kinds.js` | predefinições das entidades (velocidade, visão, audição, aparência) |
 | `entity/stalker.js` | classe `Stalker`: estado, `update()`, ciclo de vida |
 | `entity/senses.js` | visão em cone, luz, audição, "ser observado", medidor de alerta |
@@ -337,6 +549,8 @@ Novo modelo de amigo: entrada em `SOURCES` (`clipsFrom: 'xbot'` se não tiver an
 | `entity/body.js` | silhueta procedural de reserva |
 | `entity/warnings.js` | **avisos**: passos posicionais, rosnado ao chegar perto caçando |
 | `entity/limp.js` | andar mancando (perna de pau do Clark): velocidade pulsante, balanço e passos alternados |
+| `entity/prey.js` | **caça a outros alvos**: NPCs, amigos e torretas (estado `hunt`, mordida, pausa, desistência) |
+| `entity/obstacles.js` | **móvel no caminho**: contorna (desvio lateral) ou arrebenta |
 
 ### `game/` — regras e conteúdo
 | Arquivo | Conteúdo |
@@ -344,26 +558,52 @@ Novo modelo de amigo: entrada em `SOURCES` (`clipsFrom: 'xbot'` se não tiver an
 | `biomes.js` | registro de biomas (dados): layout, superfícies, luz, névoa, ambiente, perigos, loot, portais, NPCs, eventos |
 | `world.js` | carrega/descarrega níveis e transições (portas, noclip, Nível !, **troca de andar** `changeFloor`, **warp** no mesmo andar); trilha de fundo |
 | `flags.js` | progresso da partida (códigos, lugares, loot pego, notas, dicas, upgrades) |
-| `items.js` | catálogo de itens, inventário, modelos dos coletáveis |
+| `items.js` | catálogo de itens, inventário, modelos dos coletáveis (junta os itens de `gear/items.js`) |
+| `gear/items.js` | **itens novos**: pedra/ferro/cobre, isqueiro, fósforos, barra de cereais, corda, armas (`weapon`), sinalizador, molotov, munição; preços e **receitas** (`RECIPES`) |
+| `gear/gear.js` | `GearSystem` (`game.gear`): arma na mão (X), isqueiro/fósforo na mão esquerda (L), luz da chama, save |
+| `gear/combat.js` | golpe corpo a corpo (arco, dano, atordoar, empurrão) e tiro do revólver; animação da arma na mão |
+| `gear/throw.js` | sinalizador e molotov (arco, quique, fogo, distração) e **descer pela corda** nos buracos |
+| `gear/models.js` · `gear/fire.js` | modelos 3D das armas/itens (mão e chão) e chama genérica (sprites + luz tremendo) |
 | `economy.js` | créditos e preços de compra/venda |
 | `quests.js` | missões opcionais |
 | `events.js` | eventos de susto (luzes em cadeia, passos, portas, gritos ao longe, risadas, choro, metal…) |
+| `scares.js` | **jumpscares** com orçamento: rosto no escuro, vulto correndo, respiração atrás, lanterna morrendo |
+| `prey.js` | lista de presas das entidades (NPCs, amigos, defesas) e como cada uma leva dano |
+| `crowd.js` | **ninguém atravessa ninguém**: jogador, amigos e NPCs se empurram (círculos com massa) respeitando paredes |
 | `lore.js` | textos: dicas, notas, rádios, nomes, saudações |
 | `models.js` | carregamento/clonagem de glTF/FBX, animações e **retarget** de clipes entre esqueletos |
 | `settings.js` | preferências do jogador (ex.: reduzir efeitos visuais das entidades) no localStorage |
 | `stealth.js` | esconderijos embutidos em nicho (porta some por dentro), túneis, passagens secretas, noclip no chão |
-| `cutscene/index.js` | introdução: atos do jantar, traje/filmadora, corredor, queda e despertar |
-| `cutscene/script.js` | **roteiro**: tempos dos atos e falas (legendas) |
-| `cutscene/house.js` | a casa: paredes, corredor, luzes, lugares (`SEATS`); monta os arquivos abaixo |
+| `cutscene/index.js` | introdução: abertura, jantar (visão do Nando), traje/filmadora, saída; despertar no Nível 0 |
+| `cutscene/script.js` | **roteiro**: tempos dos atos, falas com gesto (`LINES`), reações (`REACTIONS`), olhares |
+| `cutscene/shots.js` | **planos de câmera** em 3ª pessoa (posição, movimento, para onde/quem olha) |
+| `cutscene/voices.js` | **vozes da introdução** (`IntroVoices`): carrega `sounds/voices/intro/`, toca por fala (`voiceKey`), filtro de filmadora, pausa |
+| `cutscene/fall.js` | Ato D: corredor pela filmadora, luz piscando, tropeço, **chão se abrindo**, queda, vazio |
+| `cutscene/blocking.js` | obstáculos da casa (paredes, mesa, aparadores, cadeiras móveis) e `pushOut()` |
+| `cutscene/house.js` | a casa: paredes, corredor, luzes, lugares (`SEATS`), cadeiras soltas, tapete (`RUG`); monta os arquivos abaixo |
 | `cutscene/kit.js` | ferramentas de modelagem da casa (torno, lote mesclado, malhas transparentes) |
 | `cutscene/tableware.js` | mesa posta: pratos, comida, talheres, copos/taças com líquido, travessa, pães, salada, velas |
 | `cutscene/furniture.js` | mesa com toalha, cadeiras, aparador (flores, fruteira, porta-retrato), luminária pendente |
 | `cutscene/window-rug.js` | janela (vão, caixilho, vista noturna), cortinas com pregas, tapete persa torto |
 | `cutscene/textures.js` | texturas em canvas da casa (toalha, gratinado, tapete, noite, rótulo, foto, palha) |
-| `cutscene/cast.js` | poses genéricas (sentar, olhar, andar por pontos) e a filmadora na mão |
-| `party/friends.js` | protagonista + 6 amigos (nome, modelo, paleta, cor, quem cai junto) e `ensureRig()` |
-| `party/companion.js` | um amigo com IA: seguir em formação, esperar, cair do teto, diálogo |
-| `party/party.js` | `PartySystem`: grupo no nível, trocar controle (Q), ordens (H), HUD, save |
+| `cutscene/cast.js` | poses genéricas (sentar à mesa/no chão, olhar suave), **andar sem atravessar** (`walkPath`), filmadora |
+| `party/friends.js` | protagonista + 6 amigos (nome, modelo, cor, quem cai junto) e `ensureRig()` |
+| `party/companion.js` | um amigo com IA: liga medo → esconder junto → seguir; desvio das entidades, agachar, cair do teto, diálogo |
+| `party/follow.js` | **seguir pelo rastro** (`Trail`): portas, túneis agachado, pulos, atalhos, destravar, alcançar você |
+| `party/hide.js` | **esconder junto com você**: escolhe esconderijo perto, entra, sai depois de você; sem vaga, agacha |
+| `party/party.js` | `PartySystem`: grupo no nível, trocar controle (Q), ordens (H), recrutados (`add`/`remove`), lealdade, HUD, save |
+| `party/recruit.js` | **recrutamento**: chance (lealdade × amizade × reputação), custo com a facção, NPC → companheiro e volta (`spawnPersonNPC`) |
+| `jerry/data.js` | **Jerry (Entidade 7)**: níveis-casa, chances, tempos e falas |
+| `jerry/model.js` | poleiro procedural (base torneada, argolas, galho com casca, pote) + monta o pássaro; `PERCH_BIRD_Y` |
+| `jerry/bird.js` | **o Jerry**: corpo (perfil + `surf()` na superfície), cabeça, bico/mandíbula, olhos, cauda, patas; `animate()` (voo, fala, piscar) |
+| `jerry/bird-fluff.js` | penugem do Jerry: cascas de fios em volta do corpo/cabeça (`addFluff`) |
+| `jerry/voice.js` | vozes do Jerry, Seguidores e amigos (`JerryVoices`, `speak`, `followerVoice`): `sounds/voices/jerry/` |
+| `jerry/bird-wing.js` | asas do Jerry: aberta de penas (voo) e dobrada (superfície pintada sobre o flanco, pousado) |
+| `jerry/bird-parts.js` | texturas de pena/plumagem/casca, `sweep()` (tubo de seção variável), tiras de pena, materiais |
+| `jerry/jerry.js` | Jerry no nível: poleiro, voo, pousar no ombro (conversão), encarar = ele vem até você, seguir domado |
+| `jerry/system.js` | `JerrySystem` (`game.jerry`): domado/seguindo, conversões, captura pelos Seguidores, aparição de no-clip, save |
+| `jerry/dialogue.js` | conversa com Jerry (domar, tocar, afastar-se, falar mal; domado: carinho, seguir, no-clip) e com os Seguidores |
+| `jerry/shrine.js` | **Sala do Jerry** e capelas (poleiro, velas azuis, oferendas, panfletos, cântico, Seguidores) |
 | `remembrance.js` | morte → lembrança (itens esquecidos, deformações) |
 | `sound-map.js` | trilha gravada de fundo por bioma |
 | `level/build.js` | `buildLevel()`: grade → texturas → paredes → luzes → decoração → comunidades → esconderijos → **móveis** → loot → NPCs → entidades |
@@ -375,6 +615,7 @@ Novo modelo de amigo: entrada em `SOURCES` (`clipsFrom: 'xbot'` se não tiver an
 | `level/lifts.js` | **escadas e elevadores**: constrói, interações (painel de andares, local, defeituoso, fora de serviço, emperrado), portas |
 | `level/doors.js` | **portas de verdade**: vãos com porta (abrem/fecham), portas trancadas, entidades abrindo |
 | `level/features.js` | **muretas** com corrimão, **salas com poços** no chão, parede grossa dos túneis (`biome.features`) |
+| `level/holes.js` | **buracos no chão**: abismo (morte), andares abaixo, outro nível; aterrissagem segura (`safeLanding`) |
 | `decorators/burn-marks.js` | marcas de queimado (fuligem na parede, silhueta, carpete chamuscado) |
 | `decorators/lobby-extras.js` | Nível 0: placa STOP espelhada, tomadas, grelhas do forro |
 | `decorators/<bioma>.js` | props e mecânicas próprias de cada bioma (um arquivo por bioma; `shared.js` = utilitários) |
@@ -396,14 +637,16 @@ Novo modelo de amigo: entrada em `SOURCES` (`clipsFrom: 'xbot'` se não tiver an
 | `furniture/index.js` | `furnishLevel()` (geração) e `spawnFurniture()` (console) |
 | `furniture/breakable.js` | **móveis destrutíveis**: nome/rendimento por modelo, "Desmontar" (E), persistência |
 | `factions/data.js` | **dados das facções**: nomes, cores, aparência, armas, falas, relações, domínio inicial, estoque |
-| `factions/state.js` | reputação, posturas, relações, domínio dos andares e simulação de disputas, amizade com NPCs |
+| `factions/state.js` | reputação, posturas (aliado/neutro/inimigo), relações, domínio dos andares e simulação de disputas, amizade com NPCs, pessoas conhecidas, destino dos recrutados/convertidos (`fates`) |
+| `factions/friendship.js` | **amizade**: faixas (inimigo … melhor amigo), chave estável das pessoas, "Bater papo", registro de quem você conheceu |
 | `factions/community.js` | povoa o andar: acampamento do dono, patrulhas rivais, independentes |
-| `factions/behavior.js` | IA dos membros: fugir/atirar em entidades, brigas, perseguir o jogador hostil, rotina, mortes |
-| `factions/dialogue.js` | conversa com membros: negociar, andar, presentear, trabalho, provocar, roubar |
+| `factions/behavior.js` | IA dos membros: fugir/atirar em entidades, brigas, **aliados te defendem**, perseguir o jogador hostil (Seguidores de Jerry: capturar), panfletos, rotina, mortes |
+| `factions/dialogue.js` | conversa com membros: negociar, andar, papo, **chamar para o grupo**, presentear, trabalho, provocar, roubar, perguntar sobre Jerry |
 | `npc/npc.js` | classe `NPC`: movimento, animação, gancho `controller` (IA de facção) |
-| `npc/model.js` | modelos dos NPCs (glTF tingido + acessório da facção, ou procedural) |
+| `npc/model.js` | modelos dos NPCs (avatar Rocketbox sorteado + acessório da facção; reserva: Xbot tingido ou procedural) |
 | `npc/dialogue.js` | diálogos clássicos (guarda, comerciante, capitão, sobrevivente, desaparecido) |
-| `npc/trade.js` · `npc/data.js` | ofertas de escambo; constantes |
+| `npc/trade.js` · `npc/data.js` | ofertas de escambo; constantes; **avatares por tipo/facção** (`AVATARS`) |
+| `npc/fear.js` | **medo** de NPCs e amigos: fugir contornando a entidade (para esconderijo/longe), lutar se encurralado ou sob ordem, sair quando acalma; `cellPoint()` |
 | `camera/footage.js` | **foto/vídeo**, valor, venda, bestiário, miniaturas, zoom, HUD do REC |
 | `camera/subjects.js` | o que está no quadro e com que qualidade |
 | `camera/bestiary.js` | textos do diário de entidades/situações/grupos e valores base |
@@ -416,9 +659,13 @@ Novo modelo de amigo: entrada em `SOURCES` (`clipsFrom: 'xbot'` se não tiver an
 | `building/data.js` | **catálogo de peças** (categoria, custo, camada, energia, descrição) |
 | `building/placement.js` · `pieces.js` · `defenses.js` · `resources.js` | encaixe/validação, modelos e dano das peças, torretas/lança-chamas, montes de recursos |
 | `building/models-extra.js` | modelos de cama, rádio, manivela, bicicleta geradora, bateria, lâmpada e cabo |
+| `building/models-defense.js` | **modelos detalhados** da metralhadora (canos giratórios, laser) e do lança-chamas (tanques, manômetro) |
+| `building/models-craft.js` | modelos de muro/piso de pedra, barricada, portão de ferro, parede blindada, estacas, alarme, fogueira, forja, bancada, gerador, holofote |
+| `building/crafting.js` | funções dessas peças: fogo e lenha, forja (fundir ferro), bancada (receitas), gerador a combustível, holofote, estacas, alarme |
 | `building/power.js` | **rede elétrica** (geradores → baterias → lâmpadas/rádio) e interações dessas peças |
 | `player/player.js` | controle em 1ª pessoa, movimento, pisos, ruído |
 | `player/body.js` · `stealth.js` · `survival.js` | corpo/3ª pessoa e troca de personagem (`setChar`); esconderijos/queda; lanterna e sobrevivência |
+| `player/jump.js` | **pulo** (gravidade, subir em caixas com `top`) e **queda em buraco** (abismo/andar/nível) |
 | `ui/ui.js` | classe `UI` (aplica os mixins), utilitários `esc/para` |
 | `ui/hud.js` | medidores, créditos, alerta, prompt, toast, **legendas** (`subtitle`), título |
 | `ui/trade.js` | loja: trocas, comprar, vender, gravações |
@@ -437,7 +684,7 @@ Novo modelo de amigo: entrada em `SOURCES` (`clipsFrom: 'xbot'` se não tiver an
 - **Novo bioma**: entrada em `BIOMES` (`game/biomes.js`) + decorador em `game/decorators/<bioma>.js` (exporte no `index.js`)
   + torne alcançável (`RANDOM_WEIGHTS`, `DOOR_STYLE_TARGET` ou `HUB_DOORS`). Opcional: móveis em
   `game/furniture/config.js`, dono inicial em `START_CONTROL` (`game/factions/data.js`), trilha em `game/sound-map.js`.
-- **Nova facção**: `FACTIONS`, `RELATIONS`, `START_REP`, `FACTION_STOCK` em `game/factions/data.js`; papéis em `ROSTER`
+- **Nova facção**: `FACTIONS`, `RELATIONS`, `START_REP`, `LOYALTY` (recrutamento), `FACTION_STOCK` em `game/factions/data.js`; papéis em `ROSTER`
   (`game/factions/community.js`); entrada `faction:<id>` em `game/camera/bestiary.js`.
 - **Nova entidade filmável**: predefinição em `engine/entity/kinds.js`, uso em `BIOMES[id].hazard`, texto em
   `game/camera/bestiary.js` (a chave é o `name` da entidade).
@@ -447,9 +694,27 @@ Novo modelo de amigo: entrada em `SOURCES` (`clipsFrom: 'xbot'` se não tiver an
 - **Novo som**: arquivo em `sounds/`, chave em `sounds/manifest.json`, uso via `audio.playSample('<chave>', {pos})`
   (ou embrulhe um método existente em `engine/audio/sampled.js`).
 - **Novo dado no save**: `serialize()`/`restore()` no sistema + linha em `game/save/serialize.js`.
+- **Regerar as vozes do Jerry/Seguidores** (depois de mudar uma fala em `game/jerry/data.js`): mesmo venv e
+  mesmos modelos da introdução, `python tools/voices/gen_jerry_voices.py --models <pasta>` (`--only jerry` refaz
+  só uma voz). Voz de cada um: `CAST` no script (o Jerry usa o efeito `parrot`).
+- **Regerar as vozes da introdução** (depois de mudar uma fala em `game/cutscene/script.js`): num venv com
+  `pip install kokoro-onnx piper-tts lameenc soundfile numpy`, baixe `kokoro-v1.0.onnx` + `voices-v1.0.bin`
+  (github.com/thewh1teagle/kokoro-onnx) e `pt_BR-faber/cadu/jeff-medium.onnx` (huggingface.co/rhasspy/piper-voices)
+  numa pasta e rode `python tools/voices/gen_intro_voices.py --models <pasta>` (`--only nando` refaz um só).
+  Voz/tom de cada amigo: `CAST` no próprio script. Os arquivos são nomeados pelo hash de "quem|texto".
+- **Novo item com função**: entrada em `GEAR_ITEMS` (`game/gear/items.js`, com `use`, `quick` ou `weapon`) +
+  modelo em `gearModel()` (`game/gear/models.js`); receita em `RECIPES`.
 - **Nova peça de construção**: entrada em `PIECES` (`game/building/data.js`, com `cat`) + modelo em
   `game/building/models-extra.js`; interação/energia em `game/building/power.js` (`_extraSpawn`).
 - **Novo amigo**: entrada em `FRIENDS` (`game/party/friends.js`) + lugar em `SEATS` (`game/cutscene/house.js`);
   falas em `CHAT` (`game/party/companion.js`) e no roteiro (`game/cutscene/script.js`).
+- **Nova fala/gesto na introdução**: linha em `LINES` (`gesture`: `sitTalk`, `sitLaugh`, `sitCheer`, `talk`…) ou
+  reação em `REACTIONS` (`game/cutscene/script.js`); novo plano de câmera em `SHOTS` (`game/cutscene/shots.js`).
 - **Novo móvel destrutível**: nome/rendimento em `FURN_INFO` (`game/furniture/breakable.js`).
+- **Perigo de um bioma**: `danger` (0..1, mais anomalias extras), `maxExtraHazards`, `extraHazard` (lista de `{opts}`)
+  e `holes: { count: [min, max], types: { abyss, floor, level } }` em `BIOMES`.
+- **Equilíbrio das defesas**: `TURRET` / `FLAMER` (`game/building/defenses.js`); vida das entidades em `kinds.js`.
+- **Trilha nova**: arquivo em `sounds/` + chave `stream_*` no manifest (tocada por streaming) e, se for de um
+  bioma, em `SCORE` (`engine/audio/director.js`).
+- **Pular por cima / subir em algo**: dê `top` (altura em m) à caixa de colisão; `noStand: true` impede ficar em cima.
 - **Novas sugestões no console**: entrada em `ARGS` (`game/creative/complete.js`).

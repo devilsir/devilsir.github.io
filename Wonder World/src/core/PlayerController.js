@@ -27,6 +27,14 @@ export class PlayerController {
     baseEyeHeight = 1.62;
     currentEyeHeight = 1.62;
     surface = "concrete";
+    groundProbe = new Ray(Vector3.Zero(), Vector3.Down(), 0.72);
+    groundProbeRemaining = 0;
+    collisionMeshes = [];
+    collisionMeshesReady = false;
+    bobWeight = 0;
+    pointerLockPending = false;
+    dragLookEnabled = false;
+    lookDrag = null;
     constructor(scene, canvas, audio, settings, callbacks) {
         this.scene = scene;
         this.canvas = canvas;
@@ -37,6 +45,7 @@ export class PlayerController {
         this.collider.isVisible = false;
         this.collider.isPickable = false;
         this.collider.checkCollisions = true;
+        this.collider.surroundingMeshes = this.collisionMeshes;
         this.collider.ellipsoid = new Vector3(0.38, 0.88, 0.38);
         this.collider.ellipsoidOffset = new Vector3(0, 0.9, 0);
         this.camera = new FreeCamera("player-camera", new Vector3(0, this.currentEyeHeight, 0), scene);
@@ -50,14 +59,16 @@ export class PlayerController {
         this.camera.keysDown = [];
         this.camera.keysLeft = [];
         this.camera.keysRight = [];
-        this.camera.attachControl(canvas, true);
         scene.activeCamera = this.camera;
         this.bindInput();
         this.lastPosition.copyFrom(this.collider.position);
     }
     setEnabled(enabled) {
+        if (enabled && !this.enabled)
+            this.canvas.focus({ preventScroll: true });
         this.enabled = enabled;
         if (!enabled) {
+            this.lookDrag = null;
             this.velocity.setAll(0);
             this.verticalVelocity = 0;
             this.keys.clear();
@@ -74,6 +85,8 @@ export class PlayerController {
         this.velocity.setAll(0);
         this.verticalVelocity = 0;
         this.isGrounded = false;
+        this.groundProbeRemaining = 0;
+        this.bobWeight = 0;
         this.stepDistance = 0;
         this.lastPosition.copyFrom(position);
         this.collider.computeWorldMatrix(true);
@@ -88,15 +101,43 @@ export class PlayerController {
         this.camera.rotation.z = 0;
     }
     requestPointerLock() {
-        if (document.pointerLockElement !== this.canvas) {
-            const request = this.canvas.requestPointerLock();
-            if (request && typeof request.catch === "function")
-                void request.catch(() => undefined);
+        if (!this.enabled || this.dragLookEnabled || this.pointerLockPending || document.pointerLockElement === this.canvas)
+            return;
+        this.pointerLockPending = true;
+        try {
+            if (typeof this.canvas.requestPointerLock !== "function") {
+                this.enableDragLook();
+                return;
+            }
+            this.canvas.requestPointerLock()?.catch(() => this.enableDragLook());
+        }
+        catch {
+            this.enableDragLook();
         }
     }
     releasePointerLock() {
+        this.pointerLockPending = false;
+        this.lookDrag = null;
         if (document.pointerLockElement === this.canvas)
             document.exitPointerLock();
+    }
+    enableDragLook() {
+        if (!this.pointerLockPending)
+            return;
+        this.pointerLockPending = false;
+        this.dragLookEnabled = true;
+        if (this.enabled)
+            this.callbacks.onDragLook();
+    }
+    canUseGameplayInput(target) {
+        return this.enabled && !this.callbacks.inputBlocked() &&
+            !(target instanceof Element && target.closest("button, a[href], input, select, textarea, [contenteditable]"));
+    }
+    turnCamera(x, y) {
+        const sensitivity = Math.max(0.1, this.settings.mouseSensitivity) * 0.0055;
+        const pitchLimit = Math.PI / 2 - 0.02;
+        this.camera.rotation.y += x * sensitivity;
+        this.camera.rotation.x = Math.max(-pitchLimit, Math.min(pitchLimit, this.camera.rotation.x + y * sensitivity));
     }
     damage(amount) {
         if (this.invulnerable || amount <= 0)
@@ -150,7 +191,8 @@ export class PlayerController {
         };
     }
     update(rawDeltaSeconds) {
-        const deltaSeconds = Number.isFinite(rawDeltaSeconds) ? Math.max(0, Math.min(0.05, rawDeltaSeconds)) : 0;
+        this.collisionMeshesReady = false;
+        const deltaSeconds = Number.isFinite(rawDeltaSeconds) ? Math.max(0, Math.min(0.10, rawDeltaSeconds)) : 0;
         // Render-target cameras and context recovery can temporarily replace the active
         // camera. Reasserting it here prevents a fully simulated player from being shown
         // through a stale camera, which looked exactly like a frozen screen with footsteps.
@@ -160,6 +202,50 @@ export class PlayerController {
             this.syncCameraAndListener(0);
             return;
         }
+        // Long frames still advance movement at a useful rate, but each collision
+        // sees a short step. The camera and listener update once per display frame.
+        this.getCollisionMeshes();
+        const steps = Math.ceil(deltaSeconds / 0.041);
+        let bob = 0;
+        for (let step = 0; step < steps; step++)
+            bob = this.stepMovement(deltaSeconds / steps);
+        this.syncCameraAndListener(bob);
+    }
+    getCollisionMeshes() {
+        if (!this.collisionMeshesReady) {
+            const meshes = this.collisionMeshes;
+            meshes.length = 0;
+            for (const mesh of this.scene.meshes) {
+                if (mesh.checkCollisions && mesh.isEnabled())
+                    meshes.push(mesh);
+            }
+            this.collisionMeshesReady = true;
+        }
+        return this.collisionMeshes;
+    }
+    probeGround() {
+        const ray = this.groundProbe;
+        ray.origin.copyFrom(this.collider.position);
+        ray.origin.y += 0.42;
+        for (const mesh of this.collisionMeshes) {
+            if (mesh === this.collider)
+                continue;
+            mesh.computeWorldMatrix();
+            const { minimumWorld: min, maximumWorld: max } = mesh.getBoundingInfo().boundingBox;
+            if (ray.origin.x < min.x || ray.origin.x > max.x || ray.origin.z < min.z || ray.origin.z > max.z
+                || ray.origin.y < min.y || ray.origin.y - ray.length > max.y)
+                continue;
+            if (mesh.hasThinInstances && mesh.thinInstanceEnablePicking) {
+                const pick = this.scene.pickWithRay(ray, (candidate) => candidate.checkCollisions && candidate !== this.collider && candidate.isEnabled());
+                return Boolean(pick?.hit && pick.distance <= 0.58);
+            }
+            const pick = ray.intersectsMesh(mesh, false);
+            if (pick.hit && pick.distance <= 0.58)
+                return true;
+        }
+        return false;
+    }
+    stepMovement(deltaSeconds) {
         const forward = this.forward();
         const right = Vector3.Cross(Vector3.Up(), forward).normalize();
         const desired = Vector3.Zero();
@@ -178,7 +264,7 @@ export class PlayerController {
         const staminaRegen = sprinting && desired.lengthSquared() > 0.05 ? -15 : 19;
         this.stamina = Math.max(0, Math.min(100, this.stamina + staminaRegen * deltaSeconds));
         const targetEyeHeight = crouching ? 1.08 : this.baseEyeHeight;
-        this.currentEyeHeight += (targetEyeHeight - this.currentEyeHeight) * Math.min(1, deltaSeconds * 9);
+        this.currentEyeHeight += (targetEyeHeight - this.currentEyeHeight) * (1 - Math.exp(-deltaSeconds * 10));
         // Babylon collision uses this ellipsoid, so crouching changes the collision body
         // without scaling the mesh that parents the camera.
         const targetEllipsoidY = crouching ? 0.55 : 0.88;
@@ -190,17 +276,19 @@ export class PlayerController {
         const targetVelocity = desired.scale(targetSpeed);
         const acceleration = desired.lengthSquared() > 0 ? 11 : 16;
         const blend = 1 - Math.exp(-acceleration * deltaSeconds);
-        this.velocity = Vector3.Lerp(this.velocity, targetVelocity, blend);
-        const rayOrigin = this.collider.position.add(new Vector3(0, 0.42, 0));
-        const groundPick = this.scene.pickWithRay(new Ray(rayOrigin, Vector3.Down(), 0.72), (mesh) => mesh.checkCollisions && mesh !== this.collider);
-        this.isGrounded = Boolean(groundPick?.hit && groundPick.distance <= 0.58);
+        Vector3.LerpToRef(this.velocity, targetVelocity, blend, this.velocity);
+        this.groundProbeRemaining -= deltaSeconds;
+        if (this.groundProbeRemaining <= 0) {
+            this.isGrounded = this.probeGround();
+            this.groundProbeRemaining = 0.068;
+        }
         if (this.isGrounded && this.verticalVelocity <= 0)
             this.verticalVelocity = -0.08;
         else
             this.verticalVelocity = Math.max(-22, this.verticalVelocity - 18 * deltaSeconds);
         const movement = this.velocity.scale(deltaSeconds);
         movement.y = this.verticalVelocity * deltaSeconds;
-        const beforeMove = this.collider.position.clone();
+        const beforeY = this.collider.position.y;
         this.collider.moveWithCollisions(movement);
         // Safety clamp behind the invisible wall meshes. It only activates at the
         // extreme campaign border and prevents a missed collision frame from letting
@@ -216,17 +304,17 @@ export class PlayerController {
         // A downward collision with almost no vertical displacement is authoritative
         // evidence that the feet are on a floor. This avoids an ever-growing downward
         // velocity cancelling horizontal movement when ray tolerances differ by browser.
-        const actualVertical = this.collider.position.y - beforeMove.y;
+        const actualVertical = this.collider.position.y - beforeY;
         const downwardBlocked = movement.y < -0.0001 && actualVertical > movement.y * 0.35;
         if (downwardBlocked) {
             this.isGrounded = true;
             this.verticalVelocity = -0.08;
         }
         if (this.collider.position.y < -8) {
-            this.teleport(new Vector3(0, 1, 0));
-            this.damage(20);
+            this.callbacks.onFall();
+            return 0;
         }
-        const horizontalDistance = Vector3.Distance(new Vector3(this.collider.position.x, 0, this.collider.position.z), new Vector3(this.lastPosition.x, 0, this.lastPosition.z));
+        const horizontalDistance = Math.hypot(this.collider.position.x - this.lastPosition.x, this.collider.position.z - this.lastPosition.z);
         this.stepDistance += horizontalDistance;
         if (this.isGrounded && this.stepDistance > (sprinting ? 1.25 : 1.65)) {
             this.audio.footstep(this.surface);
@@ -234,16 +322,12 @@ export class PlayerController {
             this.stepDistance = 0;
         }
         this.lastPosition.copyFrom(this.collider.position);
-        let bob = 0;
-        if (!this.settings.reducedHeadBob && desired.lengthSquared() > 0.05 && this.isGrounded) {
-            this.bobTime += deltaSeconds * (sprinting ? 12 : 8);
-            bob = Math.sin(this.bobTime) * (sprinting ? 0.035 : 0.022);
-            this.camera.rotation.z = Math.sin(this.bobTime * 0.5) * 0.004;
-        }
-        else {
-            this.camera.rotation.z *= 0.85;
-        }
-        this.syncCameraAndListener(bob);
+        const targetBob = !this.settings.reducedHeadBob && this.isGrounded
+            ? Math.min(1, horizontalDistance / (deltaSeconds * targetSpeed)) : 0;
+        this.bobWeight += (targetBob - this.bobWeight) * (1 - Math.exp(-deltaSeconds * 12));
+        this.bobTime += horizontalDistance * (sprinting ? 2.2 : 2.55);
+        this.camera.rotation.z = Math.sin(this.bobTime * 0.5) * 0.003 * this.bobWeight;
+        return Math.sin(this.bobTime) * (sprinting ? 0.032 : 0.021) * this.bobWeight;
     }
     syncCameraAndListener(bob) {
         this.camera.position.set(0, this.currentEyeHeight + bob, 0);
@@ -254,15 +338,13 @@ export class PlayerController {
     }
     bindInput() {
         window.addEventListener("keydown", (event) => {
-            if (event.repeat && ["KeyE", "KeyF", "KeyG", "KeyQ", "KeyR", "Escape", "Backquote"].includes(event.code))
+            if (event.defaultPrevented || !this.canUseGameplayInput(event.target))
+                return;
+            if (event.repeat && ["KeyF", "KeyG", "KeyQ", "KeyR"].includes(event.code))
                 return;
             this.keys.add(event.code);
             if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(event.code)) {
                 event.preventDefault();
-            }
-            if (event.code === "Escape") {
-                event.preventDefault();
-                this.callbacks.onPause();
             }
             if (event.code === "KeyF")
                 this.callbacks.onTorchToggle();
@@ -274,27 +356,78 @@ export class PlayerController {
                 this.callbacks.onRearDoor();
             if (event.code === "Space")
                 this.callbacks.onContextAction();
-            if (event.code === "ShiftLeft" && this.settings.sprintMode === "toggle")
+            if (!event.repeat && event.code === "ShiftLeft" && this.settings.sprintMode === "toggle")
                 this.sprintToggled = !this.sprintToggled;
-            if ((event.code === "ControlLeft" || event.code === "KeyC") && this.settings.crouchMode === "toggle") {
+            if (!event.repeat && (event.code === "ControlLeft" || event.code === "KeyC") && this.settings.crouchMode === "toggle") {
                 this.crouchToggled = !this.crouchToggled;
             }
         });
         window.addEventListener("keyup", (event) => this.keys.delete(event.code));
         this.canvas.addEventListener("contextmenu", (event) => event.preventDefault());
         this.canvas.addEventListener("pointerdown", (event) => {
-            if (!this.enabled)
+            if (!this.canUseGameplayInput(event.target) || !event.isPrimary || ![0, 2].includes(event.button))
                 return;
-            if (document.pointerLockElement !== this.canvas) {
-                this.requestPointerLock();
+            this.canvas.focus({ preventScroll: true });
+            if (document.pointerLockElement === this.canvas) {
+                this.usePointerAction(event.button);
                 return;
             }
-            if (event.button === 0)
-                this.callbacks.onFireUse();
-            if (event.button === 2)
-                this.callbacks.onHeavyAttack();
+            this.lookDrag = {
+                id: event.pointerId, button: event.button, x: event.clientX, y: event.clientY,
+                moved: false, canAttack: this.dragLookEnabled || event.pointerType !== "mouse"
+            };
+            this.canvas.setPointerCapture(event.pointerId);
+            if (event.pointerType === "mouse")
+                this.requestPointerLock();
         });
-        window.addEventListener("blur", () => this.keys.clear());
+        document.addEventListener("mousemove", (event) => {
+            if (document.pointerLockElement === this.canvas && this.canUseGameplayInput(event.target))
+                this.turnCamera(event.movementX, event.movementY);
+        });
+        document.addEventListener("pointerlockchange", () => {
+            this.pointerLockPending = false;
+            if (document.pointerLockElement !== this.canvas)
+                return;
+            this.lookDrag = null;
+            if (!this.enabled)
+                this.releasePointerLock();
+        });
+        document.addEventListener("pointerlockerror", () => this.enableDragLook());
+        this.canvas.addEventListener("pointermove", (event) => {
+            const drag = this.lookDrag;
+            if (drag?.id !== event.pointerId || !this.canUseGameplayInput(event.target))
+                return;
+            const x = event.clientX - drag.x;
+            const y = event.clientY - drag.y;
+            if (!drag.moved && Math.hypot(x, y) < 4)
+                return;
+            drag.moved = true;
+            drag.x = event.clientX;
+            drag.y = event.clientY;
+            this.turnCamera(x, y);
+        });
+        this.canvas.addEventListener("pointerup", (event) => {
+            const drag = this.lookDrag;
+            if (drag?.id !== event.pointerId)
+                return;
+            this.lookDrag = null;
+            if (!drag.moved && drag.canAttack && this.canUseGameplayInput(event.target))
+                this.usePointerAction(drag.button);
+        });
+        this.canvas.addEventListener("lostpointercapture", (event) => {
+            if (this.lookDrag?.id === event.pointerId)
+                this.lookDrag = null;
+        });
+        window.addEventListener("blur", () => {
+            this.keys.clear();
+            this.lookDrag = null;
+        });
+    }
+    usePointerAction(button) {
+        if (button === 0)
+            this.callbacks.onFireUse();
+        else if (button === 2)
+            this.callbacks.onHeavyAttack();
     }
     sensitivityToAngular(value) {
         return 4200 / Math.max(0.1, value);

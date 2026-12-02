@@ -6,6 +6,7 @@
 // Transição: "out" (glitch/fade) → carrega com a tela preta → "in" (fade-in +
 // cartão de título). Noclips têm 8% de chance de desviar para o Nível !.
 // =============================================================================
+import { safeLanding } from './level/holes.js';
 import { BIOMES, randomBiome } from './biomes.js';
 import { buildLevel, LIGHT_RANGE } from './level/index.js';
 import { BED_FOR } from './sound-map.js';
@@ -76,6 +77,8 @@ export class World {
     // chegou por elevador/escada: na frente do mesmo elevador/escada do andar novo
     if (arrive) sp = arrivalSpot(level, arrive, g) || sp;
     if (at) {
+      // caiu por um buraco: célula aberta mais perto, sem buraco (game/level/holes.js)
+      if (at.land) at = { ...at, ...safeLanding(level, at.x, at.z) };
       // empurra para fora de paredes/estruturas (o marco pode ter mudado de volta)
       const q = { x: at.x, z: at.z };
       level.collision.resolveCircle(q, 0.34, { player: true });
@@ -83,6 +86,8 @@ export class World {
     }
     g.player.spawn(sp.x, sp.z, sp.yaw, { drop });
     g.party?.onLevelLoad(level, { drop: drop || partyDrop });
+    g.jerry?.onLevelLoad(level); // Jerry domado vem junto; às vezes aparece de no-clip
+    g.gear?.onLevelLoad(level); // corda nos buracos; limpa sinalizadores/fogo
     g.remembrance.setCheckpoint(level, sp);
     g.creative?.onLevelLoad();
     if (quiet) return level; // continuação do mesmo nível (outra seção): sem cartão de título
@@ -169,14 +174,14 @@ export class World {
    * @param {number} floor  andar de destino
    * @param {{type:'lift'|'stairs', link:number, effect?:string, hold?:number, onArrive?:Function}} how
    */
-  changeFloor(floor, { type, link, effect = 'lift', hold = 0, onArrive = null } = {}) {
+  changeFloor(floor, { type, link, effect = 'lift', hold = 0, onArrive = null, at = null } = {}) {
     const cur = this.current;
     if (this.busy || !cur?.section) return false;
     const g = this.game;
     this.busy = true;
     const section = { ...cur.section, sf: floor };
     const dur = effect === 'stairs' ? 0.9 : effect === 'fall' ? 0.35 : 0.65;
-    this.phase = { stage: 'out', t: 0, dur, id: cur.id, variant: cur.variant, effect: 'floor', how: effect, hold, section, arrive: { type, link, from: cur.section.sf || 0 }, onArrive };
+    this.phase = { stage: 'out', t: 0, dur, id: cur.id, variant: cur.variant, effect: 'floor', how: effect, hold, section, arrive: at ? null : { type, link, from: cur.section.sf || 0 }, at, onArrive };
     g.setState('transition');
     return true;
   }
@@ -201,7 +206,7 @@ export class World {
       u.uFade.value = k;
       if (ph.effect === 'noclip') u.uGlitch.value = k;
       if (k >= 1 && ph.effect === 'floor') {
-        this.load(ph.id, { variant: ph.variant, section: ph.section, arrive: ph.arrive, drop: ph.how === 'fall', quiet: true });
+        this.load(ph.id, { variant: ph.variant, section: ph.section, arrive: ph.arrive, at: ph.at, drop: ph.how === 'fall', quiet: true });
         ph.onArrive?.(this.current);
         if (ph.how !== 'fall') g.toast(`${floorLabel(ph.section.sf)} — ${this.current.biome.name}`, 3);
         ph.stage = ph.hold ? 'hold' : 'in';

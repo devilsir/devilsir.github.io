@@ -81,6 +81,28 @@ export class ProceduralMaterials {
         this.cache.set(key, material);
         return material;
     }
+    releaseUnused(candidates) {
+        const inUse = new Set(this.scene.meshes.flatMap(mesh =>
+            mesh.material?.subMaterials ?? (mesh.material ? [mesh.material] : [])));
+        const textures = new Set();
+        for (const material of candidates) {
+            if (inUse.has(material) || material.subMaterials)
+                continue;
+            for (const texture of material.getActiveTextures())
+                textures.add(texture);
+            for (const [key, cached] of this.cache) {
+                if (cached === material)
+                    this.cache.delete(key);
+            }
+            material.dispose(false, false);
+        }
+        for (const material of this.scene.materials) {
+            for (const texture of material.getActiveTextures())
+                textures.delete(texture);
+        }
+        for (const texture of textures)
+            texture.dispose();
+    }
     makeTexture(kind, variant, bump) {
         const texture = new DynamicTexture(`${kind}-${variant}-${bump ? "bump" : "albedo"}`, { width: this.size, height: this.size }, this.scene, false);
         texture.wrapU = 1;

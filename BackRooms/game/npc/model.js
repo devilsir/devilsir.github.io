@@ -3,8 +3,8 @@
 // (extraído de game/npc.js)
 // =============================================================================
 import * as THREE from 'three';
-import { createRig } from '../models.js';
-import { RIG_FOR, XBOT_TINT } from './data.js';
+import { createRig, hasModel } from '../models.js';
+import { RIG_FOR, XBOT_TINT, AVATARS, AVATARS_FOR_ACC } from './data.js';
 import { FACTIONS } from '../factions/data.js';
 
 /** Acessório que identifica a facção (capuz, máscara, mochila, capacete, faixa). */
@@ -27,6 +27,13 @@ function factionAccessory(acc, rig, mesh, mat, rng) {
     roll.rotation.z = Math.PI / 2;
     pack.add(roll);
     roll.position.set(0, 0.36, 0);
+  } else if (acc === 'feather') {
+    // Seguidores de Jerry: pena azul atrás da orelha e faixa azul no braço
+    const feather = mesh(new THREE.ConeGeometry(0.025, 0.26, 5), mat(0x2f7dff, { roughness: 0.6 }));
+    feather.rotation.z = -0.5;
+    rig.attach('Head', feather, new THREE.Vector3(0.09, 0.12, -0.04));
+    const band = mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.09, 8), mat(0x2f6fe0));
+    rig.attach('LeftArm', band, new THREE.Vector3(0, -0.08, 0));
   } else if (acc === 'helmet') {
     const lamp = mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 5, 4) }));
     rig.attach('Head', lamp, new THREE.Vector3(0, 0.15, 0.12));
@@ -36,19 +43,34 @@ function factionAccessory(acc, rig, mesh, mat, rng) {
   }
 }
 
-/** Personagem low poly animado (glTF). Retorna null se o modelo não carregou. */
-export function buildRiggedModel(kind, rng, sitting, faction) {
+/** Avatar humano (Rocketbox) do NPC: sorteado da lista do tipo/facção. */
+function pickAvatar(kind, look, rng) {
+  const pool = (look && AVATARS_FOR_ACC[look.acc]) || AVATARS[kind] || AVATARS.survivor;
+  return pool[Math.floor(rng() * pool.length)];
+}
+
+/** Personagem animado (glTF/FBX). Retorna null se o modelo não carregou. */
+export function buildRiggedModel(kind, rng, sitting, faction, avatar = null) {
   const look = kind === 'member' ? FACTIONS[faction]?.look : null;
-  const tint = look || XBOT_TINT[kind];
-  const rig = createRig(RIG_FOR[kind] || 'xbot', {
-    tint: tint
-      ? (m) => {
-          m.color.setHex(/joint/i.test(m.name) ? tint.joints : tint.body);
-          m.color.offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.08);
-          m.roughness = 0.8;
-        }
-      : null,
-  });
+  let rig = null;
+  if (RIG_FOR[kind]) rig = createRig(RIG_FOR[kind]);
+  else {
+    const key = avatar && hasModel(avatar) ? avatar : pickAvatar(kind, look, rng);
+    if (hasModel(key)) rig = createRig(key);
+  }
+  if (!rig) {
+    // reserva: o manequim antigo, tingido
+    const tint = look || XBOT_TINT[kind];
+    rig = createRig('xbot', {
+      tint: tint
+        ? (m) => {
+            m.color.setHex(/joint/i.test(m.name) ? tint.joints : tint.body);
+            m.color.offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.08);
+            m.roughness = 0.8;
+          }
+        : null,
+    });
+  }
   if (!rig) return null;
   const g = new THREE.Group();
   g.add(rig.root);
@@ -78,7 +100,7 @@ export function buildRiggedModel(kind, rng, sitting, faction) {
     const crown = mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.13, 12), hatMat);
     crown.position.y = 0.07;
     brim.add(crown);
-  } else if (kind === 'guard') {
+  } else if (kind === 'guard' && !rig.rocketbox) {
     const lamp = mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 5, 4) }));
     mats.push(lamp.material);
     rig.attach('Head', lamp, new THREE.Vector3(0, 0.15, 0.12));
@@ -89,11 +111,12 @@ export function buildRiggedModel(kind, rng, sitting, faction) {
     rig.attach('LeftArm', band, new THREE.Vector3(0, -0.08, 0));
   }
   const head = rig.bone('Head') || new THREE.Object3D();
-  return { group: g, rig, head, mats, lookYaw: 0 };
+  // avatar = chave do modelo (game/models.js): o recrutamento cria o mesmo corpo no grupo
+  return { group: g, rig, head, mats, lookYaw: 0, avatar: rig.key };
 }
 
-export function buildModel(kind, rng, sitting, faction) {
-  const rigged = buildRiggedModel(kind, rng, sitting, faction);
+export function buildModel(kind, rng, sitting, faction, avatar = null) {
+  const rigged = buildRiggedModel(kind, rng, sitting, faction, avatar);
   if (rigged) return rigged;
   const g = new THREE.Group();
   const mats = [];

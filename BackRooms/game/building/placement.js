@@ -112,7 +112,7 @@ export class BuildPlacement {
   }
 
   _baseY(def, x, z) {
-    if (def.slot === 'edge' || def.layer === 'device' || def.layer === 'cable') return Math.max(0, this.level.floorAt(x, z));
+    if (def.slot === 'edge' || def.layer === 'device' || def.layer === 'cable' || def.layer === 'trap') return Math.max(0, this.level.floorAt(x, z));
     return 0;
   }
 

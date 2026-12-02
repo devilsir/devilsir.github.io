@@ -19,6 +19,7 @@ import { Level } from './level.js';
 import { doorConfig, planDoors, buildDoors } from './doors.js';
 import { isEndless, applySectionBorders, buildSeamStubs, addSectionTrigger } from './sections.js';
 import { planVertical } from './floors.js';
+import { holeConfig, planHoles, buildHoles } from './holes.js';
 import { buildVertical, verticalEdgeKeys } from './lifts.js';
 import { populateCommunities } from '../factions/community.js';
 import { makeController } from '../factions/behavior.js';
@@ -33,7 +34,7 @@ import { tameEmissive, LIGHT_POWER, LIGHT_RANGE, addMacroVariation, edgeKeyFor, 
  * @param {string} id  id do bioma
  * @param {{seed:number, variant?:string, quality:object, section?:{base:number,sx:number,sy:number}}} opts
  */
-export function buildLevel(game, id, { seed, variant, quality, section }) {
+export function buildLevel(game, id, { seed, variant, quality, section, preview = false }) {
   const biome = BIOMES[id];
   const level = new Level(biome, seed, variant);
   const rng = mulberry32(seed ^ 0x51f15e);
@@ -149,6 +150,16 @@ export function buildLevel(game, id, { seed, variant, quality, section }) {
   const halfKeys = L.renderWalls === false ? new Set() : planHalfWalls(maze, mulberry32(seed ^ 0x4a1f), F.halfWalls || 0, spawnCell);
   const pitCells = planPits(maze, mulberry32(seed ^ 0x9177), F.pits || 0, (x, y) => reserved.has(key(x, y)));
   for (const i of pitCells) reserved.add(key(i % maze.W, Math.floor(i / maze.W)));
+  // buracos abertos no chão (queda sem fim / andares abaixo / outro nível) — game/level/holes.js
+  const holePlan = planHoles(maze, mulberry32(seed ^ 0x401e5), holeConfig(biome, !!level.section), {
+    isReserved: (x, y) => reserved.has(key(x, y)),
+    reserve: (x, y) => reserved.add(key(x, y)),
+    dist: distFromSpawn,
+    floorY,
+    sf: level.section?.sf || 0,
+    minFloor: biome.vertical?.floors?.[0] ?? 0,
+  });
+  const holeCells = new Set(holePlan.map((h) => h.y * maze.W + h.x));
   const falseKeys = new Set();
   const wantFalse = biome.portals.falseWalls || 0;
   if (wantFalse && L.renderWalls !== false) {
@@ -190,7 +201,7 @@ export function buildLevel(game, id, { seed, variant, quality, section }) {
     }
     if (halfKeys.has(s.key)) {
       halfSegs.push(s);
-      collision.addBox({ ...s.box, blocksSight: false }); // dá para ver por cima
+      collision.addBox({ ...s.box, blocksSight: false, top: 1.05 }); // dá para ver (e pular) por cima
       continue;
     }
     const isFalse = falseKeys.has(s.key);
@@ -267,12 +278,13 @@ export function buildLevel(game, id, { seed, variant, quality, section }) {
   // células com poços: o piso delas é montado em pedaços (buildPits)
   // (e as escadas: o lance que desce abre um buraco — o patamar é montado em game/props/lifts.js)
   const noFloor = vplan?.noFloor;
-  const solidFloor = pitCells.size || noFloor?.size ? dryCells.filter((c) => !pitCells.has(c.y * maze.W + c.x) && !noFloor?.has(c.y * maze.W + c.x)) : dryCells;
+  const solidFloor = pitCells.size || noFloor?.size || holeCells.size ? dryCells.filter((c) => !pitCells.has(c.y * maze.W + c.x) && !noFloor?.has(c.y * maze.W + c.x) && !holeCells.has(c.y * maze.W + c.x)) : dryCells;
   instanced(floorGeo, floorMat, solidFloor, (d, c) => {
     d.position.set((c.x + 0.5) * cell, fy(c), (c.y + 0.5) * cell);
     d.rotation.set(0, 0, 0);
   }, false);
   buildPits(batch, collision, maze, pitCells, floorMat, level.disposables);
+  level.holes = buildHoles(holePlan, { level, batch, maze, collision, floorMat, M, height, uMeters, game, rng: mulberry32(seed ^ 0x401e6) });
   if (deepCells.length) {
     // fundo das piscinas: azulejo turquesa
     const [pk, po, pm] = biome.surfaces.poolFloor || biome.surfaces.floor;
@@ -386,6 +398,7 @@ export function buildLevel(game, id, { seed, variant, quality, section }) {
     floorMat,
     uMeters,
     level,
+    preview,
     worldBox: (minX, maxX, minY, maxY, minZ, maxZ) => worldBox(minX, maxX, minY, maxY, minZ, maxZ, uMeters, height),
     addPortal: (spec) => addPortal(spec),
     addInteractable: (i) => level.interactables.push(i),
@@ -545,13 +558,13 @@ export function buildLevel(game, id, { seed, variant, quality, section }) {
   // ---- Esconderijos ocos (antes da decoração: as células ficam reservadas e
   //      nenhum prop do bioma é colado na mesma parede) ----------------------------
   const st = biome.stealth || {};
-  level.hideSpots = addHideSpots(ctx, st.hides || 0, st.hideStyle || 'panel', wallMat, wallDims);
+  level.hideSpots = addHideSpots(ctx, Math.round((st.hides || 0) * (level.section && L.type === 'maze' ? 1.5 : 1)), st.hideStyle || 'panel', wallMat, wallDims);
 
   // ---- Decoração do bioma ------------------------------------------------------
   if (biome.decorate) biome.decorate(ctx);
 
   // ---- Comunidades das facções (acampamento do dono do andar, patrulhas) -------
-  populateCommunities(ctx, { dist: distFromSpawn, maxDist });
+  if (!preview) populateCommunities(ctx, { dist: distFromSpawn, maxDist });
 
   // ---- Noclips no chão ------------------------------------------------------------
   level.floorNoclips = addFloorNoclips(ctx, st.floorNoclips || 0, floorMat, (base) => falseWallMaterial(base, level.uTime));
@@ -592,6 +605,8 @@ export function buildLevel(game, id, { seed, variant, quality, section }) {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     level.fixtureMeshes.set(style, mesh);
   }
+
+  if (preview) return finish();
 
   // ---- Loot, notas, rádios --------------------------------------------------------
   const lootRng = Math.random;
@@ -642,8 +657,13 @@ export function buildLevel(game, id, { seed, variant, quality, section }) {
     return pk;
   };
   level.addPickup = (itemId, pos, extra) => addPickup(itemId, pos, extra);
+  // itens pedidos antes do loot existir (ex.: panfletos e sementes da Sala do Jerry)
+  for (const pp of level.pendingPickups || []) addPickup(pp.id, pp.pos);
+  level.pendingPickups = null;
   const lootCfg = biome.loot;
-  const lootCount = lootCfg.count[0] + Math.floor(lootRng() * (lootCfg.count[1] - lootCfg.count[0] + 1));
+  // seções sem fim são maiores (helpers.SECTION_SCALE): um pouco mais de loot
+  const lootMul = level.section && L.type === 'maze' ? 1.5 : 1;
+  const lootCount = Math.round((lootCfg.count[0] + Math.floor(lootRng() * (lootCfg.count[1] - lootCfg.count[0] + 1))) * lootMul);
   const table = Object.entries(lootCfg.table);
   const totalW = table.reduce((s, [, w]) => s + w, 0);
   for (let i = 0; i < lootCount && totalW > 0; i++) {
@@ -763,7 +783,17 @@ export function buildLevel(game, id, { seed, variant, quality, section }) {
 
   // ---- Entidades -------------------------------------------------------------------
   const hazards = biome.hazard ? (Array.isArray(biome.hazard) ? biome.hazard : [biome.hazard]) : [];
-  for (const hz of hazards) {
+  // andares/seções podem ter VÁRIAS anomalias: extras pelo perigo do bioma (biome.danger 0..1),
+  // mais longe do térreo = mais delas. O Nível 0 é o mais calmo (danger baixo, máx. 1 extra).
+  const extraRng = mulberry32(seed ^ 0xa11e);
+  const sfAbs = Math.abs(level.section?.sf || 0);
+  const danger = biome.danger ?? 0.5;
+  let extra = hazards.length && level.section ? Math.floor(extraRng() * (0.7 + danger * 1.2) + sfAbs * danger * 0.4) : 0;
+  extra = Math.min(extra, biome.maxExtraHazards ?? 2 + Math.floor(sfAbs / 3));
+  const pool = biome.extraHazard || hazards;
+  const all = [...hazards];
+  for (let i = 0; i < extra; i++) all.push({ ...pool[Math.floor(extraRng() * pool.length)], count: 1 });
+  for (const hz of all) {
     for (let i = 0; i < hz.count; i++) {
       const e = new Stalker(game.scene, game.sprite, game.audio, hz.opts);
       const c = hz.spawnCell ? { x: hz.spawnCell[0], y: hz.spawnCell[1] } : farCell(openCells, distFromSpawn, maze, reserved, rng, 0.55);
@@ -772,22 +802,25 @@ export function buildLevel(game, id, { seed, variant, quality, section }) {
     }
   }
 
-  // ---- Spawn --------------------------------------------------------------------
-  const sc = cellCenter(maze, spawnCell.x, spawnCell.y);
-  let dir = biome.spawn?.dir;
-  if (dir === undefined) {
-    let bestRun = -1;
-    for (let d = 0; d < 4; d++) {
-      const run = straightRun(maze, spawnCell.x, spawnCell.y, d);
-      if (run > bestRun) {
-        bestRun = run;
-        dir = d;
+  return finish();
+
+  function finish() {
+    const sc = cellCenter(maze, spawnCell.x, spawnCell.y);
+    let dir = biome.spawn?.dir;
+    if (dir === undefined) {
+      let bestRun = -1;
+      for (let d = 0; d < 4; d++) {
+        const run = straightRun(maze, spawnCell.x, spawnCell.y, d);
+        if (run > bestRun) {
+          bestRun = run;
+          dir = d;
+        }
       }
     }
-  }
-  level.spawn = { x: sc.x, z: sc.z, yaw: DIR_YAW[dir] };
+    level.spawn = { x: sc.x, z: sc.z, yaw: DIR_YAW[dir] };
 
-  batch.build(group);
-  game.scene.add(group);
-  return level;
+    batch.build(group);
+    game.scene.add(group);
+    return level;
+  }
 }

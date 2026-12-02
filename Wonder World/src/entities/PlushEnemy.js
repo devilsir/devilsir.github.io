@@ -3,6 +3,7 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Ray } from "@babylonjs/core/Culling/ray";
+import { addContactShadow, fittedMesh, joinDetails, sculpt, taperedLimb } from "./HorrorMesh.js";
 const BEHAVIOR = {
     crawler: { health: 55, walk: 1.4, run: 2.25, start: 1.7, windup: 0.33, rush: 5.8, duration: 0.58, reach: 1.05, damage: 12, recovery: 2.4, arc: 0.55 },
     watcher: { health: 45, walk: 1.65, run: 2.55, start: 1.55, windup: 0.40, rush: 5.5, duration: 0.54, reach: 1.05, damage: 10, recovery: 2.4, arc: 0.42 },
@@ -21,8 +22,6 @@ export class PlushEnemy {
     parts = [];
     body;
     head;
-    leftButton;
-    rightButton;
     stuffing;
     activationDistance;
     attackCooldown = 0;
@@ -38,6 +37,13 @@ export class PlushEnemy {
     lastObserved = false;
     visibilityTimer = 0;
     controlCueShown = false;
+    lastSeen = null;
+    sightMemory = 0;
+    sightClock = 0;
+    returnBlocked = 0;
+    rearmDelay = 0;
+    pursuitTime = 0;
+    eyeSignal;
     constructor(scene, materials, fire, player, audio, options) {
         this.scene = scene;
         this.materials = materials;
@@ -52,84 +58,11 @@ export class PlushEnemy {
         this.initialState = this.state;
         this.spawnPosition = options.position.clone();
         const scale = options.scale ?? 1;
-        const variant = options.variant ?? 0;
         this.root = new TransformNode(options.name, scene);
         this.root.position.copyFrom(options.position);
         this.root.scaling.setAll(scale);
-        this.body = MeshBuilder.CreateSphere(`${options.name}-body`, { diameter: 0.9, segments: 10 }, scene);
-        this.body.parent = this.root;
-        this.body.scaling = new Vector3(0.82, 1.05, 0.62);
-        this.body.position.y = 0.58;
-        this.body.material = materials.get("plush", variant);
-        this.parts.push(this.body);
-        this.head = MeshBuilder.CreateSphere(`${options.name}-head`, { diameter: 0.66, segments: 10 }, scene);
-        this.head.parent = this.root;
-        this.head.position.y = 1.22;
-        this.head.scaling = new Vector3(1, 0.9, 0.84);
-        this.head.material = materials.get("plush", variant);
-        this.parts.push(this.head);
-        for (const side of [-1, 1]) {
-            const ear = MeshBuilder.CreateCylinder(`${options.name}-ear-${side}`, { height: 0.42, diameterTop: 0.04, diameterBottom: 0.3, tessellation: 7 }, scene);
-            ear.parent = this.root;
-            ear.position = new Vector3(side * 0.23, 1.58, 0);
-            ear.rotation.z = side * -0.24;
-            ear.material = materials.get("plush", variant);
-            this.parts.push(ear);
-            const arm = MeshBuilder.CreateCapsule(`${options.name}-arm-${side}`, { height: 0.72, radius: 0.12, tessellation: 8 }, scene);
-            arm.parent = this.root;
-            arm.position = new Vector3(side * 0.48, 0.65, 0);
-            arm.rotation.z = side * 0.55;
-            arm.material = materials.get("plush", variant);
-            this.parts.push(arm);
-            const leg = MeshBuilder.CreateCapsule(`${options.name}-leg-${side}`, { height: 0.65, radius: 0.14, tessellation: 8 }, scene);
-            leg.parent = this.root;
-            leg.position = new Vector3(side * 0.22, 0.12, 0);
-            leg.rotation.z = side * 0.12;
-            leg.material = materials.get("plush", variant);
-            this.parts.push(leg);
-        }
-        this.leftButton = MeshBuilder.CreateCylinder(`${options.name}-button-l`, { height: 0.05, diameter: 0.13, tessellation: 12 }, scene);
-        this.leftButton.parent = this.head;
-        this.leftButton.position = new Vector3(-0.17, 0.09, -0.31);
-        this.leftButton.rotation.x = Math.PI / 2;
-        this.leftButton.material = materials.solid("button-dark", new Color3(0.025, 0.02, 0.018), 0.32, 0.05);
-        this.parts.push(this.leftButton);
-        this.rightButton = this.leftButton.clone(`${options.name}-button-r`);
-        this.rightButton.parent = this.head;
-        this.rightButton.position.x = 0.17;
-        this.parts.push(this.rightButton);
-        if (this.kind === "watcher") {
-            this.head.material = materials.solid("vigia-cracked-porcelain", new Color3(0.67, 0.62, 0.53), 0.78);
-            this.rightButton.material = materials.solid("vigia-button-ivory", new Color3(0.83, 0.73, 0.45), 0.48);
-            this.rightButton.scaling.x = 1.4;
-        } else if (this.kind === "bruiser") {
-            this.body.scaling.x = 1.02;
-            this.head.scaling.x = 0.86;
-            this.body.material = materials.solid("costurado-soiled-canvas", new Color3(0.33, 0.16, 0.115), 0.92);
-        }
-        const snout = MeshBuilder.CreateSphere(`${options.name}-snout`, { diameter: 0.24, segments: 8 }, scene);
-        snout.parent = this.head;
-        snout.position = new Vector3(0, -0.12, -0.34);
-        snout.scaling.z = 0.5;
-        snout.material = materials.get("plastic", variant);
-        this.parts.push(snout);
-
-        // One line mesh for all the stitches: no additional light or texture.
-        const threads = [];
-        for (let row = 0; row < 5; row += 1) {
-            const y = -0.06 + row * 0.041;
-            const x = 0.219 - row * 0.008;
-            threads.push([new Vector3(x - 0.023, y - 0.012, -0.26), new Vector3(x + 0.022, y + 0.012, -0.27)]);
-        }
-        const seam = MeshBuilder.CreateLineSystem(`${options.name}-face-stitches`, { lines: threads }, scene);
-        seam.parent = this.head;
-        seam.color = new Color3(0.66, 0.58, 0.44);
-        seam.isPickable = false;
-        this.stuffing = MeshBuilder.CreateSphere(`${options.name}-stuffing`, { diameter: 0.37, segments: 7 }, scene);
-        this.stuffing.parent = this.body;
-        this.stuffing.position = new Vector3(0.33, -0.1, -0.42);
-        this.stuffing.scaling = new Vector3(1.2, 0.5, 0.45);
-        this.stuffing.material = materials.solid("stuffing", new Color3(0.8, 0.75, 0.63), 1);
+        this.buildModel(options.name, options.variant ?? 0);
+        addContactShadow(this.root, scale * 1.7, scale * 1.3, options.position.y);
         this.stuffing.setEnabled(false);
         this.parts.forEach((part) => {
             part.checkCollisions = false;
@@ -150,6 +83,98 @@ export class PlushEnemy {
             },
             onDestroyed: () => this.kill()
         });
+    }
+    buildModel(name, variant) {
+        const { scene, materials } = this;
+        const watcher = this.kind === "watcher";
+        const bruiser = this.kind === "bruiser";
+        const crawler = this.kind === "crawler";
+        const fabric = bruiser ? materials.solid("costurado-canvas", new Color3(0.33, 0.16, 0.12), 0.96) : materials.get("plush", variant);
+        const shell = watcher ? materials.solid("vigia-porcelain", new Color3(0.68, 0.64, 0.53), 0.59) : fabric;
+        const socket = materials.solid("plush-recess", new Color3(0.027, 0.012, 0.016), 0.94);
+        const thread = materials.solid("plush-frayed-thread", new Color3(0.65, 0.54, 0.39), 0.9);
+        const glint = watcher ? materials.emissive("vigia-ivory-pin", new Color3(0.94, 0.66, 0.34), 0.48)
+            : materials.emissive("plush-ember-pin", new Color3(0.9, 0.2, 0.07), 0.42);
+        const body = sculpt(`${name}-body`, scene, [
+            [-0.48, 0, 0], [-0.37, 0.29, 0.22], [-0.1, 0.38, 0.31],
+            [0.14, 0.37, 0.29, 0.04], [0.36, 0.32, 0.2, -0.04], [0.42, 0, 0]
+        ]);
+        this.body = fittedMesh(body, this.root, fabric, 0, watcher ? 0.62 : crawler ? 0.46 : 0.56, 0);
+        this.body.scaling.set(bruiser ? 1.42 : watcher ? 0.78 : 1, crawler ? 0.83 : 1, crawler ? 1.34 : 1);
+        const head = sculpt(`${name}-head`, scene, [
+            [-0.29, 0, 0], [-0.24, 0.21, 0.2, 0.04, -0.06], [-0.1, 0.31, 0.28, 0.03, -0.025],
+            [0.11, 0.34, 0.27, -0.02], [0.23, 0.25, 0.21, -0.04], [0.3, 0, 0, -0.06]
+        ]);
+        this.head = fittedMesh(head, this.root, shell, watcher ? -0.05 : 0.035, watcher ? 1.25 : crawler ? 0.89 : 1.1, crawler ? -0.27 : bruiser ? -0.06 : -0.11);
+        this.head.scaling.set(bruiser ? 0.86 : 1, watcher ? 1.2 : 0.89, 1);
+        const limbs = [];
+        const ears = [];
+        const cavities = [];
+        for (const side of [-1, 1]) {
+            const ear = taperedLimb("ear", scene, side < 0 ? (watcher ? 0.68 : 0.51) : bruiser ? 0.16 : 0.31, watcher ? 0.083 : 0.13, 6);
+            ear.position.set(side * 0.22, side < 0 ? (watcher ? 0.45 : 0.36) : 0.26, 0.03);
+            ear.rotation.set(side < 0 ? -0.19 : 0.44, 0, side * (side < 0 ? -0.4 : -0.69));
+            ears.push(ear);
+            const arm = taperedLimb("arm", scene, bruiser ? 0.95 : 0.72, bruiser ? 0.19 : 0.115);
+            arm.position.set(side * (bruiser ? 0.57 : 0.37), bruiser ? 0.56 : 0.42, side < 0 ? -0.23 : -0.38);
+            arm.rotation.set(watcher ? 0.12 : crawler ? 0.93 : 0.64, 0, side * (watcher ? 0.14 : 0.65));
+            const foot = taperedLimb("foot", scene, bruiser ? 0.64 : 0.48, bruiser ? 0.18 : 0.14);
+            foot.position.set(side * 0.23, 0.23, 0.11);
+            foot.rotation.set(-0.43, 0, side * 0.22);
+            limbs.push(arm, foot);
+            const hollow = MeshBuilder.CreateSphere("socket", { diameter: side > 0 && watcher ? 0.24 : 0.185, segments: 7 }, scene);
+            hollow.position.set(side * 0.132, side < 0 ? 0.081 : 0.039, -0.245);
+            hollow.scaling.set(1, side > 0 ? 1.22 : 0.78, 0.48);
+            hollow.rotation.z = side * 0.23;
+            cavities.push(hollow);
+        }
+        const mouth = MeshBuilder.CreateSphere("split-mouth", { diameter: 0.42, segments: 7 }, scene);
+        mouth.position.set(0.046, -0.153, -0.253);
+        mouth.scaling.set(1, bruiser ? 0.51 : 0.37, 0.31);
+        mouth.rotation.z = 0.14;
+        cavities.push(mouth);
+        const damagedFace = joinDetails(`${name}-face-cavities`, cavities, this.head, socket);
+        const eye = fittedMesh(MeshBuilder.CreatePolyhedron(`${name}-remaining-button`, { type: 1, size: watcher ? 0.064 : 0.044 }, scene),
+            this.head, glint, watcher ? 0.125 : -0.134, watcher ? 0.04 : 0.08, -0.29);
+        eye.scaling.z = 0.46;
+        this.eyeSignal = eye;
+        const stitches = [];
+        for (let index = 0; index < 5; index += 1) {
+            const stitch = MeshBuilder.CreateBox("thread", { width: 0.024, height: 0.1 + index % 2 * 0.03, depth: 0.021 }, scene);
+            stitch.position.set(-0.1 + index * 0.068, -0.163 + index * 0.008, -0.323 + Math.abs(index - 2) * 0.008);
+            stitch.rotation.z = index % 2 ? 0.29 : -0.34;
+            stitches.push(stitch);
+        }
+        if (bruiser) {
+            const tornHem = [];
+            for (let index = 0; index < 7; index += 1) {
+                const stitch = MeshBuilder.CreateBox("costurado-repair-thread", { width: 0.105, height: 0.027, depth: 0.022 }, scene);
+                stitch.position.set(-0.16 + index * 0.057, 0.22 - index * 0.069, -0.273 - Math.sin(index * Math.PI / 7) * 0.052);
+                stitch.rotation.z = index % 2 ? -0.16 : 0.39;
+                tornHem.push(stitch);
+            }
+            this.parts.push(joinDetails(`${name}-torso-stitches`, tornHem, this.body, thread));
+        }
+        if (watcher) {
+            const cracks = [];
+            for (const [x, y, length, tilt] of [
+                [-0.125, 0.18, 0.14, 0.82], [-0.18, 0.142, 0.09, -0.65], [0.052, 0.14, 0.13, 0.72],
+                [0.09, 0.198, 0.088, -0.46], [0.148, 0.205, 0.10, 1.31]
+            ]) {
+                const crack = MeshBuilder.CreateBox("vigia-porcelain-crack", { width: 0.02, height: length, depth: 0.038 }, scene);
+                crack.position.set(x, y, -0.244);
+                crack.rotation.z = tilt;
+                cracks.push(crack);
+            }
+            this.parts.push(joinDetails(`${name}-porcelain-cracks`, cracks, this.head, socket));
+        }
+        this.stuffing = fittedMesh(sculpt(`${name}-stuffing`, scene, [
+            [-0.11, 0, 0], [-0.06, 0.16, 0.10], [0.045, 0.19, 0.085, 0.02], [0.09, 0, 0, 0.08]
+        ], 7), this.body, thread, 0.25, -0.03, -0.275);
+        this.parts.push(this.body, this.head, damagedFace, eye,
+            joinDetails(`${name}-torn-ears`, ears, this.head, fabric),
+            joinDetails(`${name}-limbs`, limbs, this.root, fabric),
+            joinDetails(`${name}-face-stitches`, stitches, this.head, thread));
     }
     containsMesh(mesh) {
         let current = mesh;
@@ -201,6 +226,9 @@ export class PlushEnemy {
         this.attackDirection = null;
         this.visibilityTimer = 0;
         this.lastObserved = false;
+        this.lastSeen = null;
+        this.sightMemory = this.sightClock = this.returnBlocked = this.rearmDelay = this.pursuitTime = 0;
+        this.eyeSignal.scaling.x = this.eyeSignal.scaling.y = 1;
     }
     activate() {
         if (this.state === "dormant") {
@@ -231,12 +259,12 @@ export class PlushEnemy {
       const distance = Vector3.Distance(position, this.player.collider.position);
       this.lastKnownDistance = distance;
       this.attackCooldown = Math.max(0, this.attackCooldown - deltaSeconds);
-      // Unseen parts of the map never run movement or wall queries.
-      if (distance > 24 && this.state !== "burning") {
-        if (this.state === "lunging" || this.state === "winding") this.cancelAttack("crawling");
-        this.updateTimer = 0;
-        return;
-      }
+      this.rearmDelay = Math.max(0, this.rearmDelay - deltaSeconds);
+      this.sightMemory = Math.max(0, this.sightMemory - deltaSeconds);
+      this.sightClock -= deltaSeconds;
+      if (distance > 28 && this.state !== "burning" && this.state !== "dormant" && this.state !== "returning")
+        this.cancelAttack("returning");
+      if (distance > 28 && this.state === "dormant") return;
       this.updateTimer += deltaSeconds;
       this.stateTimer += deltaSeconds;
       this.visibilityTimer = Math.max(0, (this.visibilityTimer || 0) - deltaSeconds);
@@ -245,11 +273,32 @@ export class PlushEnemy {
       const step = Math.min(0.18, this.updateTimer);
       this.updateTimer = 0;
 
-      if (this.state === "dormant") {
-        if (distance < this.activationDistance) {
-          const lookedAt = this.inView(position, 0.75);
-          if (!lookedAt || distance < 4.2) this.activate();
+      if (this.state === "returning") {
+        this.returnHome(position, distance, step);
+        return;
+      }
+      const playerPosition = this.player.collider.position;
+      const withinTerritory = Vector3.DistanceSquared(playerPosition, this.spawnPosition) < 23 ** 2
+        && Vector3.DistanceSquared(position, this.spawnPosition) < 18 ** 2;
+      const canSense = withinTerritory && distance < (this.state === "dormant" ? this.activationDistance : 19)
+        && Math.abs(playerPosition.y - position.y) < 2;
+      if (this.sightClock <= 0) {
+        this.sightClock = 0.22;
+        if (canSense && this.lineClearToPlayer(position)) {
+          this.lastSeen = playerPosition.clone();
+          this.sightMemory = 2.6;
         }
+      }
+      if (this.state === "dormant") {
+        if (this.rearmDelay === 0 && canSense && this.sightMemory > 0
+            && (!this.inView(position, 0.75) || distance < 4.2))
+          this.activate();
+        return;
+      }
+      const committed = this.state === "winding" || this.state === "lunging";
+      this.pursuitTime += step;
+      if (this.state !== "burning" && (!withinTerritory || (!committed && (this.sightMemory <= 0 || this.pursuitTime >= 22)))) {
+        this.cancelAttack("returning");
         return;
       }
 
@@ -274,7 +323,7 @@ export class PlushEnemy {
         }
       }
 
-      const toPlayer = this.player.collider.position.subtract(position);
+      const toPlayer = (this.lastSeen ?? playerPosition).subtract(position);
       toPlayer.y = 0;
       const direction = toPlayer.lengthSquared() > 0.001 ? toPlayer.normalize() : Vector3.Zero();
       const moveDirection = this.attackDirection ?? direction;
@@ -304,8 +353,10 @@ export class PlushEnemy {
         }
       } else if (this.state === "winding") {
         const t = Math.min(1, this.stateTimer / behavior.windup);
-        this.root.rotation.x = t * 0.23;
-        this.head.rotation.z = -t * 0.15;
+        this.root.rotation.x = t * (this.kind === "bruiser" ? 0.31 : 0.23);
+        this.head.rotation.z = -t * 0.18;
+        this.head.rotation.x = t * 0.16;
+        this.eyeSignal.scaling.x = this.eyeSignal.scaling.y = 1 + t * 0.33;
         if (t >= 1) {
           this.stateTimer = 0;
           this.state = "lunging";
@@ -321,9 +372,14 @@ export class PlushEnemy {
           this.attackCooldown = behavior.recovery;
         }
         if (this.stateTimer > behavior.duration || (!moved && this.stateTimer > 0.12)) {
-          this.cancelAttack("crawling");
+          this.cancelAttack("recovering");
           this.attackCooldown = Math.max(this.attackCooldown, behavior.recovery);
         }
+      } else if (this.state === "recovering") {
+        const settle = Math.min(1, this.stateTimer / (this.kind === "bruiser" ? 1.05 : 0.65));
+        this.root.rotation.x = -Math.sin(settle * Math.PI) * 0.29;
+        this.head.rotation.z = (1 - settle) * 0.21;
+        if (settle >= 1) this.cancelAttack("crawling");
       } else if (this.state === "retreating") {
         this.moveSafely(direction.scale(step * -2.8));
         if (this.stateTimer > 1.3) this.cancelAttack("crawling");
@@ -335,12 +391,34 @@ export class PlushEnemy {
       }
     }
 
+    returnHome(position, playerDistance, dt) {
+        const offset = this.spawnPosition.subtract(position);
+        offset.y = 0;
+        const distance = offset.length();
+        if (distance > 0.27) {
+            const direction = offset.scale(1 / distance);
+            const facing = Math.atan2(direction.x, direction.z) + Math.PI;
+            this.root.rotation.y += this.shortestAngle(this.root.rotation.y, facing) * Math.min(1, dt * 5);
+            const moved = this.moveSafely(direction.scale(Math.min(distance, dt * 2.2)));
+            this.returnBlocked = moved ? 0 : this.returnBlocked + dt;
+            if (this.returnBlocked < 3.5 || playerDistance < 13)
+                return;
+            this.root.position.copyFrom(this.spawnPosition);
+        }
+        this.lastSeen = null;
+        this.sightMemory = this.returnBlocked = this.pursuitTime = 0;
+        this.rearmDelay = 2.5;
+        this.cancelAttack("dormant");
+    }
+
     cancelAttack(state) {
       this.state = state;
       this.stateTimer = 0;
       this.attackDirection = null;
       this.root.position.y = this.spawnPosition?.y ?? 0;
       this.root.rotation.x = 0;
+      this.head.rotation.x = 0;
+      if (this.eyeSignal) this.eyeSignal.scaling.x = this.eyeSignal.scaling.y = 1;
     }
 
     inView(position, angle) {

@@ -11,7 +11,10 @@ globalThis.QuimiCraftFactions=(()=>{
     alchemist:{name:"Ordem dos Alquimistas",body:[44,126,134],accent:[114,242,224]},
     villager:{name:"Liga dos Aldeões",body:[168,118,70],accent:[248,208,128]},
     arvoroso:{name:grove.name,body:[92,129,62],accent:[225,216,141]},
-    ...divine.orders
+    ...divine.orders,
+    ancient:{name:"Deuses Antigos",body:[56,34,76],accent:[201,104,255]},
+    revoadas:{name:"Revoadas Dracônicas",body:[154,102,48],accent:[255,190,85],peaceful:true},
+    elemental:{name:"Convergência Elemental",body:[54,116,144],accent:[126,242,255]}
   };
   const orderMeta={
     light:{
@@ -48,7 +51,22 @@ globalThis.QuimiCraftFactions=(()=>{
       motto:"Partilhamos a luz das copas e defendemos as raízes que nos alimentam.",
       rallyCry:"Guardem os viveiros! Que as raízes protejam a aldeia!"
     },
-    ...divine.meta
+    ...divine.meta,
+    ancient:{
+      name:"Deuses Antigos",short:"Império Negro",color:"#c968ff",leader:"Xal'thos, Profeta do Império Negro",
+      motto:"Os sussurros das profundezas dobram aço, carne e vontade sob o Olho Eterno.",
+      rallyCry:"Despertem, servos do Império Negro! A superfície pertence ao abismo!"
+    },
+    revoadas:{
+      name:"Revoadas Dracônicas",short:"Revoadas",color:"#ffbe55",leader:"Aspectos das Cinco Revoadas",
+      motto:"Tempo, Sonho, Vida, Magia e Terra guardam o equilíbrio dos céus desde a primeira era.",
+      rallyCry:"Ergam as asas, filhos das Revoadas! Que o sopro ancestral proteja este mundo!"
+    },
+    elemental:{
+      name:"Convergência Elemental",short:"Elementais",color:"#7ef2ff",leader:"Prismarion, Soberano da Convergência",
+      motto:"Fogo, água, terra, vento, gelo, raio, natureza e arcano convergem em uma só força.",
+      rallyCry:"Abram as fissuras! Os Senhores Elementais respondem ao chamado da Convergência!"
+    }
   };
   const leaders={
     scourge:{type:"lich_king",home:"cidadela_de_gelo"},
@@ -58,27 +76,36 @@ globalThis.QuimiCraftFactions=(()=>{
     alchemist:{type:"alchemist_master",home:"academia_dos_alquimistas"},
     villager:{type:"villager_captain",home:"posto_da_liga"},
     arvoroso:{type:"living_tree_elder",home:grove.place.id},
-    ...divine.leaders
+    ...divine.leaders,
+    ancient:{type:"ancient_sovereign",home:"cidadela_do_imperio_negro"},
+    revoadas:{type:"aspect_life",home:"santuario_das_revoadas"},
+    elemental:{type:"convergence_lord",home:"cidadela_elemental"}
   };
   const patrolRosters={
-    scourge:["scourge_deathknight","scourge_skeleton","scourge_ghoul","scourge_banshee","scourge_lich","scourge_necromancer","scourge_gargoyle"],
-    light:["light_paladin","light_sentinel","light_seraph","light_valkyr","light_vindicator","light_crusader","light_naaru"],
-    fel:["fel_guard","fel_felguard","fel_hound","fel_imp","fel_succubus","fel_doomguard","fel_inquisitor","fel_infernal"],
-    druid:["druid_shaman","druid_shapeshifter","druid_totemist","druid_archdruid"],
-    alchemist:["alchemist_pyromancer","alchemist_sentinel"],
-    villager:["villager_ranger"],
-    arvoroso:["living_tree_warden","living_tree_bloom","living_tree_amber","living_tree"],
-    ...divine.rosters
+    scourge:["scourge_vanguard","scourge_deathknight","scourge_skeleton","scourge_ghoul","scourge_banshee","scourge_lich","scourge_necromancer","scourge_gargoyle"],
+    light:["light_spearguard","light_paladin","light_sentinel","light_seraph","light_valkyr","light_vindicator","light_crusader","light_naaru"],
+    fel:["fel_legionnaire","fel_guard","fel_felguard","fel_hound","fel_imp","fel_succubus","fel_doomguard","fel_inquisitor","fel_infernal"],
+    druid:["druid_warden","druid_shaman","druid_shapeshifter","druid_totemist","druid_archdruid"],
+    alchemist:["alchemist_halberdier","alchemist_pyromancer","alchemist_sentinel"],
+    villager:["villager_soldier","villager_ranger"],
+    arvoroso:["living_tree_sentinel","living_tree_warden","living_tree_bloom","living_tree_amber","living_tree"],
+    ...divine.rosters,
+    ancient:["ancient_zealot","kthir_harbinger","aqir_colossus","sem_rosto","void_horror","devorador_mente"],
+    revoadas:["dragonkin_warden","ruby_drake","bronze_drake","azure_drake","emerald_drake"],
+    elemental:["elemental_vanguard","solar_flame_elemental","tidal_wave_elemental","obsidian_earth_fury","cyclone_wind_elemental","glacial_shard_elemental","armored_storm_elemental","jade_spirit","mana_arcane_elemental"]
   };
   const invasionRosters={
-    scourge:["scourge_deathknight","scourge_nerubian","scourge_lich","scourge_abomination","scourge_wyrm","scourge_gargoyle","scourge_necromancer","scourge_banshee","scourge_skeleton","scourge_ghoul"],
-    light:["light_paladin","light_vindicator","light_crusader","light_naaru","light_naaru_warden","light_valkyr","light_warframe","light_seraph","light_sentinel"],
-    fel:["fel_abyssal_lord","fel_pitlord","fel_eredar","fel_doomlord","fel_doomguard","fel_infernal","fel_inquisitor","fel_felguard","fel_succubus","fel_master","fel_guard","fel_hound","fel_imp"],
-    druid:["druid_shaman","druid_shapeshifter","druid_totemist","druid_shaman","druid_shapeshifter"],
-    alchemist:["alchemist_sentinel","alchemist_pyromancer","alchemist_sentinel","alchemist_pyromancer"],
-    villager:["villager_ranger","villager_ranger","villager_ranger","villager_ranger"],
-    arvoroso:["living_tree_warden","living_tree_amber","living_tree_bloom","living_tree_pine","living_tree_fig"],
-    ...divine.rosters
+    scourge:["scourge_vanguard","scourge_deathknight","scourge_nerubian","scourge_lich","scourge_abomination","scourge_wyrm","scourge_gargoyle","scourge_necromancer","scourge_banshee","scourge_skeleton","scourge_ghoul"],
+    light:["light_spearguard","light_paladin","light_vindicator","light_crusader","light_naaru","light_naaru_warden","light_valkyr","light_warframe","light_seraph","light_sentinel"],
+    fel:["fel_legionnaire","fel_abyssal_lord","fel_pitlord","fel_eredar","fel_doomlord","fel_doomguard","fel_infernal","fel_inquisitor","fel_felguard","fel_succubus","fel_master","fel_guard","fel_hound","fel_imp"],
+    druid:["druid_warden","druid_shaman","druid_shapeshifter","druid_totemist","druid_shaman","druid_shapeshifter"],
+    alchemist:["alchemist_halberdier","alchemist_sentinel","alchemist_pyromancer","alchemist_sentinel","alchemist_pyromancer"],
+    villager:["villager_soldier","villager_ranger","villager_soldier","villager_ranger"],
+    arvoroso:["living_tree_sentinel","living_tree_warden","living_tree_amber","living_tree_bloom","living_tree_pine","living_tree_fig"],
+    ...divine.rosters,
+    ancient:["ancient_zealot","bruto_abissal","kthir_harbinger","aqir_colossus","void_horror","sem_rosto","devorador_mente"],
+    revoadas:["dragonkin_warden","ruby_drake","bronze_drake","azure_drake","obsidian_drake","fire_dragon","ice_dragon","dragonkin_warden"],
+    elemental:["elemental_vanguard","fire_lord","water_lord","earth_lord","wind_lord","solar_flame_elemental","tidal_wave_elemental","armored_storm_elemental","mana_arcane_elemental"]
   };
   const orderRewards=B=>({
     light:[["gold_nugget",4],[B.DAWN_GOLD,2]],
@@ -88,7 +115,10 @@ globalThis.QuimiCraftFactions=(()=>{
     alchemist:[["crystal_shard",4],["glow_solution",2]],
     villager:[["gold_nugget",3],["bread",4]],
     arvoroso:[["honey",4],[B.CANOPY_PLANK,4]],
-    ...Object.fromEntries(Object.keys(divine.orders).map(order=>[order,divine.supplies(order,B)]))
+    ...Object.fromEntries(Object.keys(divine.orders).map(order=>[order,divine.supplies(order,B)])),
+    ancient:[["corrupted_shard",4],[B.SCULK_CORRUPTION,2]],
+    revoadas:[["crystal_shard",4],["dragon_hide",2]],
+    elemental:[["elemental_core",3],[B.RIFT_CONVERGENCE,1]]
   });
   const elementalDialogues=[
     "O espírito do fogo sussurra que uma fissura arde além das montanhas…",
@@ -114,7 +144,8 @@ globalThis.QuimiCraftFactions=(()=>{
       actors:[["lich_king",0,-12,1],["scourge_lich",-9,-10],["scourge_nerubian",9,-10],["scourge_abomination",-8,-6],["scourge_abomination",8,-6],
         ["scourge_deathknight",-5,-1],["scourge_deathknight",5,-1],["scourge_wyrm",0,6,3],["scourge_gargoyle",-10,7,3],["scourge_gargoyle",10,7,3],
         ["scourge_necromancer",-6,9],["scourge_banshee",-11,3],["scourge_banshee",11,3],["scourge_skeleton",-4,12],["scourge_skeleton",4,12],
-        ["scourge_ghoul",-7,23],["scourge_ghoul",7,23]]},
+        ["scourge_ghoul",-7,23],["scourge_ghoul",7,23],
+        ["scourge_vanguard",-3,8],["scourge_vanguard",3,8],["scourge_acolyte",-8,1],["scourge_acolyte",8,1]]},
     {id:"palacio_da_luz",name:"Palácio da Luz",order:"light",width:30,depth:25,height:33,
       aliases:["luz","light","exercito_dourado","naaru"],biomes:["planície florida","planície","prado alpino","bosque de cerejeiras","bosque lilás","savana"],
       actors:[["light_archon",0,-17,1],["light_naaru_warden",0,-11,2],["light_naaru",-10,-9,2],["light_naaru",10,-9,2],
@@ -122,49 +153,78 @@ globalThis.QuimiCraftFactions=(()=>{
         ["light_vindicator",-7,-2],["light_crusader",7,-2],
         ["light_sentinel",-5,2],["light_sentinel",5,2],["light_paladin",-7,8],["light_paladin",7,8],["light_valkyr",0,11,2],
         ["light_sentinel",-12,17],["light_sentinel",12,17],
-        ["light_aurin",-12,-1],["light_aurin",12,-1],["light_aurin",-7,19],["light_aurin",7,19]]},
+        ["light_aurin",-12,-1],["light_aurin",12,-1],["light_aurin",-7,19],["light_aurin",7,19],
+        ["light_spearguard",-4,14],["light_spearguard",4,14],["light_citizen",-9,5],["light_citizen",9,5]]},
     {id:"templo_da_brasa_vil",name:"Templo da Brasa Vil",order:"fel",width:16,depth:16,height:25,
       aliases:["templo_demoníaco","templo_da_brasa"],biomes:["vulcânico","caldeira vítrea","badlands","chapadas ocres","deserto"],
       actors:[["fel_master",0,-9,1],["fel_eredar",-6,-7],["fel_felguard",-5,-4],["fel_guard",5,-4],["fel_succubus",-6,1],["fel_infernal",6,1],["fel_doomguard",0,2],
-        ["fel_inquisitor",6,-6,2],["fel_hound",-5,7],["fel_hound",5,7],["fel_imp",-8,11],["fel_imp",8,11]]},
+        ["fel_inquisitor",6,-6,2],["fel_hound",-5,7],["fel_hound",5,7],["fel_imp",-8,11],["fel_imp",8,11],
+        ["fel_legionnaire",-3,5],["fel_legionnaire",3,5],["fel_tinker",-7,-2]]},
     {id:"templo_da_fenda_vil",name:"Templo da Fenda Vil",order:"fel",width:19,depth:19,height:26,
       aliases:["fel","supremo_demoníaco","templo_do_supremo"],biomes:["caldeira vítrea","vulcânico","badlands","cânion calcário","chapadas ocres"],
       actors:[["fel_supreme",0,-11,1],["fel_abyssal_lord",0,-5],["fel_master",-7,-6],["fel_eredar",7,-6],["fel_pitlord",0,2],["fel_doomguard",-9,-1],["fel_doomlord",9,-1],
         ["fel_inquisitor",-8,-9,2],["fel_felguard",7,1],["fel_succubus",-8,2],["fel_infernal",8,2],
-        ["fel_guard",-6,8],["fel_hound",6,8],["fel_imp",-10,13],["fel_imp",10,13]]},
+        ["fel_guard",-6,8],["fel_hound",6,8],["fel_imp",-10,13],["fel_imp",10,13],
+        ["fel_legionnaire",-4,11],["fel_legionnaire",4,11],["fel_tinker",-9,5],["fel_tinker",9,5]]},
     {id:"circulo_druidico",name:"Comunidade Druida Xamânica",order:"druid",width:18,depth:18,height:22,
       aliases:["druida","druidas","xama","xamanico","circulo_druidico"],biomes:["floresta","planície florida","bosque de cerejeiras","bosque lilás","taiga","prado alpino"],
       actors:[["druid_archdruid",0,-5,1],["druid_shaman",-6,-3],["druid_shaman",6,-3],
         ["druid_shapeshifter",-7,4],["druid_shapeshifter",7,4],["druid_totemist",-4,9],["druid_totemist",4,9],
-        ["nature_elemental",0,3,1],["wind_elemental",-10,0,2],["water_elemental",10,0,1]]},
+        ["nature_elemental",0,3,1],["wind_elemental",-10,0,2],["water_elemental",10,0,1],
+        ["druid_warden",-5,11],["druid_warden",5,11],["druid_herbalist",-3,1],["druid_herbalist",3,1]]},
     {id:"santuario_xamanico",name:"Santuário Xamânico dos Elementos",order:"druid",width:17,depth:17,height:22,
       aliases:["santuario_xamanico","aldeia_xamanica","comunidade_xamanica"],biomes:["montanha","cânion calcário","chapadas ocres","manguezal","campina de aurora"],
       actors:[["druid_shaman",0,-5,1],["druid_totemist",-6,-4],["druid_totemist",6,-4],
         ["druid_shaman",-7,3],["druid_shaman",7,3],["druid_shapeshifter",0,8],
-        ["fire_elemental",-9,-1,1],["earth_elemental",9,-1,1],["lightning_elemental",0,-10,2]]},
+        ["fire_elemental",-9,-1,1],["earth_elemental",9,-1,1],["lightning_elemental",0,-10,2],
+        ["druid_high_shaman",0,-7,1],["druid_warden",-5,10],["druid_warden",5,10],["druid_herbalist",-3,2],["druid_herbalist",3,2]]},
     {id:"academia_dos_alquimistas",name:"Academia dos Alquimistas",order:"alchemist",width:14,depth:14,height:16,
       aliases:["academia_alquimica","ordem_dos_alquimistas","alquimistas"],
       biomes:["termas minerais","bosque de cristais","cânion calcário","chapadas ocres","planície"],
       actors:[["alchemist_master",0,-4],["alchemist_sentinel",-4,0],["alchemist_sentinel",4,0],
-        ["alchemist_pyromancer",-7,5],["alchemist_pyromancer",7,5]]},
+        ["alchemist_pyromancer",-7,5],["alchemist_pyromancer",7,5],
+        ["alchemist_halberdier",-4,8],["alchemist_halberdier",4,8],["alchemist_scholar",-5,-2],["alchemist_scholar",5,-2]]},
     {id:"posto_da_liga",name:"Posto da Liga dos Aldeões",order:"villager",width:14,depth:14,height:16,
       aliases:["liga_dos_aldeoes","posto_dos_aldeoes","milicia"],
       biomes:["planície","planície florida","floresta","savana","bosque de cerejeiras"],
       actors:[["villager_captain",0,-4],["villager_ranger",-4,0],["villager_ranger",4,0],
-        ["villager_ranger",-7,5],["villager_ranger",7,5]]},
-    grove.place,...divine.places
+        ["villager_ranger",-7,5],["villager_ranger",7,5],
+        ["villager_soldier",-4,8],["villager_soldier",4,8],["villager_artisan",-5,-2],["villager_artisan",5,-2]]},
+    grove.place,...divine.places,
+    {id:"cidadela_do_imperio_negro",name:"Cidadela do Império Negro",order:"ancient",customBuild:"ancient",width:16,depth:16,height:24,
+      aliases:["imperio_negro","deuses_antigos","xalthos","cidadela_abissal"],
+      biomes:["pântano","caldeira vítrea","manguezal","deserto","badlands","tundra"],
+      actors:[["ancient_sovereign",0,-8,2],["bruto_abissal",-6,-5],["bruto_abissal",6,-5],
+        ["kthir_harbinger",-7,1],["kthir_harbinger",7,1],["aqir_colossus",-5,6],["aqir_colossus",5,6],
+        ["void_horror",0,-1,2],["sem_rosto",-4,10],["sem_rosto",4,10],
+        ["ancient_zealot",-6,11],["ancient_zealot",6,11],["ancient_cultist",-3,4],["ancient_cultist",3,4]]},
+    {id:"santuario_das_revoadas",name:"Santuário das Cinco Revoadas",order:"revoadas",customBuild:"revoadas",width:17,depth:17,height:25,
+      aliases:["revoadas","revoadas_draconicas","santuario_draconico","dragoes"],
+      biomes:["prado alpino","montanha","planície florida","chapadas ocres","bosque de cristais"],
+      actors:[["aspect_life",0,-6,2],["bronze_drake",-7,-5,2],["emerald_drake",7,-5,2],
+        ["ruby_drake",-8,3,2],["azure_drake",8,3,2],["obsidian_drake",0,5,2],
+        ["dragonkin_warden",-5,9],["dragonkin_warden",5,9],["dragonkin_warden",-3,12],["dragonkin_warden",3,12],
+        ["dragonkin_keeper",-4,2],["dragonkin_keeper",4,2]]},
+    {id:"cidadela_elemental",name:"Cidadela da Convergência Elemental",order:"elemental",customBuild:"elemental",width:16,depth:16,height:25,
+      aliases:["cidadela_elemental","bastião_elemental","convergencia_das_fissuras","prismarion"],
+      biomes:["campina de aurora","bosque de cristais","prado alpino","planície florida","termas minerais"],
+      actors:[["convergence_lord",0,-7,2],["fire_lord",-7,-5,1],["water_lord",7,-5,1],
+        ["earth_lord",-7,4,1],["wind_lord",7,4,2],["ice_lord",0,-11,1],["lightning_lord",0,3,2],
+        ["elemental_vanguard",-5,9],["elemental_vanguard",5,9],["elemental_vanguard",-3,12],["elemental_vanguard",3,12],
+        ["elemental_tender",-4,1,1],["elemental_tender",4,1,1]]}
   ];
   const strike=(kind,name,range,windup,cooldown,damage,effects={})=>({kind,name,range,windup,cooldown,damage,...effects});
   const shot=(order,name,damage,effects={})=>strike("shot",name,13,.83,2.8,damage,{
     elemental:order,speed:13.5,color:colorNumber(orders[order].accent),...effects
   });
   function creature(order,name,form,radius,height,hp,walk,run,attack,loot,lore,extra={}){
-    const peaceful=order==="light"||order==="druid"||order==="alchemist"||order==="villager";
-    const temperament=peaceful?(attack?"neutral":"calm"):"hostile";
+    const peaceful=order==="light"||order==="druid"||order==="alchemist"||order==="villager"||!!extra.citizen||!!extra.peaceful;
+    const temperament=extra.temperament||(peaceful?(attack?"neutral":"calm"):"hostile");
     return {order,name,form,radius,height,lore,...extra,profile:{hp,temperament,walk,run,sense:attack?16:0,roam:5,strike:attack,loot}};
   }
   const creatures={
     ...divine.creatures,
+    ...dragonLairs.creatures,
     scourge_skeleton:creature("scourge","Esqueleto Rúnico","skeleton",.39,1.95,36,1.22,2.85,
       strike("bite","Corte Rúnico",2.1,.52,1.62,9),[["death_rune",1,2,.76]],"Guerreiro esquelético do Flagelo com chama gélida entre as costelas, elmo com chifres, lâmina rúnica e escudo de ferro."),
     scourge_ghoul:creature("scourge","Carniçal da Geada","ghoul",.47,1.44,44,1.48,3.72,
@@ -185,11 +245,11 @@ globalThis.QuimiCraftFactions=(()=>{
       shot("scourge","Seta Necrótica",15,{slow:1.4}),[["death_rune",2,4,1]],"Cultista encapuzado do Culto dos Malditos que empunha cajado de ossos e canaliza gelo profano com crânio espectral orbitante."),
     scourge_gargoyle:creature("scourge","Gárgula de Ébano","gargoyle",.56,2.20,112,1.32,3.42,
       shot("scourge","Rajada de Obsidiana Fria",14,{slow:1.2}),[["death_rune",2,3,1],["OBSIDIAN",1,2,.5]],"Predador alado de pedra viva e ossos gélidos que patrulha os céus sobre as cidadelas do Flagelo.",{flying:true}),
-    lich_king:creature("scourge","Varkel, o Rei Lich","king",.90,3.3,720,0,1,null,[["death_rune",8,12,1],["lich_sigil",1,1,1]],
+    lich_king:creature("scourge","Varkel, o Rei Lich","king",.90,3.3,1250,0,1,null,[["death_rune",8,12,1],["lich_sigil",1,1,1]],
       "Coroado pelo Elmo da Dominação e empunhando sua lâmina rúnica congelante, o Rei Lich comanda os mortos-vivos da Cidadela de Gelo sob uma tempestade de estilhaços de gelo.",{
-        anchored:true,range:22,phases:[{attack:"Anel da Profanação",pattern:"ring",damage:32,slow:2.4},
-          {attack:"Marcha das Agulhas",pattern:"line",damage:40,slow:3.0},
-          {attack:"Fúria de Gelo Eterno",pattern:"spores",damage:48,slow:3.6}]}),
+        anchored:true,range:24,phases:[{attack:"Anel da Profanação",pattern:"ring",damage:44,slow:2.8},
+          {attack:"Marcha das Agulhas",pattern:"line",damage:54,slow:3.4},
+          {attack:"Fúria de Gelo Eterno",pattern:"spores",damage:66,slow:4.0}]}),
     light_aurin:creature("light","Aurino","orb",.46,1.65,42,.90,2.15,null,[],"Ser cristalino menor da Luz: estilhaços dourados flutuantes giram em harmonia ao redor de um coração radiante.",{sanityAura:true}),
     light_naaru:creature("light","Naaru Primevo (A'dalion)","naaru",.78,3.15,240,1.02,2.45,
       shot("light","Hino Radiante de Naaru",21),[["gold_nugget",2,4,.8],["crystal_shard",2,4,.8]],"Ser primordial de pura Luz cristalina em forma de sinos geométricos flutuantes. Sua canção restaura a sanidade de exploradores próximos e dissipa visões dos Deuses Antigos.",{flying:true,sanityAura:true}),
@@ -209,13 +269,13 @@ globalThis.QuimiCraftFactions=(()=>{
       strike("slam","Lâmina do Julgamento",2.8,.48,1.82,18),[["gold_nugget",1,3,.65]],"Guerreira celestial flutuante de asas douradas translúcidas, elmo alado, espada solar e escudo radiante.",{flying:true}),
     light_warframe:creature("light","Exoesqueleto Forjado à Luz","warframe",.84,3.22,185,.94,2.42,
       shot("light","Canhão Solar Forjado",20),[["gold_nugget",2,4,.85]],"Colosso mecânico de mármore e ouro energizado pela Luz com núcleo cristalino no peito e canhões solares nos ombros."),
-    light_archon:creature("light","Arconte da Primeira Luz","archon",.80,3.3,620,0,1,null,
+    light_archon:creature("light","Arconte da Primeira Luz","archon",.80,3.3,1180,0,1,null,
       [["gold_nugget",18,25,1],["DAWN_GOLD",5,8,1],["light_sigil",1,1,1]],
       "Soberano celestial de seis asas luminosas que rege o Palácio da Luz. Destrói a linha inimiga com rajadas solares.",
-      {sanityAura:true,anchored:true,range:22,phases:[
-        {attack:"Estrela da Alvorada",pattern:"disk",damage:29},
-        {attack:"Feixe do Meio-Dia",pattern:"line",damage:38},
-        {attack:"Coroa Solar",pattern:"ring",damage:46}]}),
+      {sanityAura:true,anchored:true,range:24,phases:[
+        {attack:"Estrela da Alvorada",pattern:"disk",damage:42},
+        {attack:"Feixe do Meio-Dia",pattern:"line",damage:52},
+        {attack:"Coroa Solar",pattern:"ring",damage:64}]}),
     fel_imp:creature("fel","Diabrete Vil","imp",.34,1.22,32,1.44,3.35,
       shot("fel","Bola de Fogo Vil",8,{fel:8}),[["fel_ember",1,2,.78]],"Demônio pequeno com chifres curvos, orelhas pontudas, cauda farpada e chamas verdes crepitando nas garras."),
     fel_hound:creature("fel","Cão da Fenda","hound",.50,1.31,62,1.52,3.78,
@@ -238,19 +298,23 @@ globalThis.QuimiCraftFactions=(()=>{
       strike("slam","Lâmina da Ruína",3.25,.64,2.08,25,{fel:17}),[["fel_ember",3,5,1]],"Guerreiro demonarca alado de elite da Legião com chifres colossais, armadura de ferro negro acorrentada e lâmina curva da ruína em chamas de Fel."),
     fel_doomlord:creature("fel","Lorde Demonarca","doomlord",.86,3.42,235,1.02,2.75,
       shot("fel","Seta da Ruína",23,{fel:20}),[["fel_ember",4,7,1]],"Comandante demonarca supremo de asas flamejantes, quatro chifres e braseiros de Fel nos ombros que dispara setas da ruína."),
-    fel_master:creature("fel","Maestra da Brasa Vil","master",.66,2.85,330,1.08,2.55,
-      shot("fel","Raio da Legião Vil",29,{fel:22}),[["fel_ember",7,12,1],["FEL_LANTERN",2,3,1]],"Senhora demoníaca alada de gola pontiaguda e cajado ritual que canaliza chamas vis nos templos da Legião."),
+    fel_master:creature("fel","Maestra da Brasa Vil","master",.66,2.85,720,1.14,2.85,
+      shot("fel","Raio da Legião Vil",42,{fel:24}),[["fel_ember",7,12,1],["FEL_LANTERN",2,3,1]],"Senhora demoníaca alada de gola pontiaguda e cajado ritual que canaliza chamas vis nos templos da Legião.",{leader:true}),
     fel_pitlord:creature("fel","Senhor do Abismo","pitlord",.96,3.38,210,.92,2.55,
       strike("slam","Glaive do Aniquilador",3.35,.78,2.40,26,{fel:18}),[["fel_ember",3,6,1]],"Titã demoníaco quadrúpede de presas gigantes, asas rasgadas e glaive dupla de Fel — general implacável da Legião."),
-    fel_supreme:creature("fel","Zarveth, o Supremo da Fenda","supreme",1.12,4.1,790,0,1,null,[["fel_ember",9,14,1],["fel_sigil",1,1,1]],
+    fel_supreme:creature("fel","Zarveth, o Supremo da Fenda","supreme",1.12,4.1,1350,0,1,null,[["fel_ember",9,14,1],["fel_sigil",1,1,1]],
       "Soberano demoníaco colossal de chifres gigantes, asas de morcego em brasa verde e glaive vil que rasga fissuras da Legião pela câmara central.",{
-        anchored:true,range:23,phases:[{attack:"Ruptura da Legião",pattern:"line",damage:35,fel:25},
-          {attack:"Fenda Incandescente",pattern:"ring",damage:44,fel:30},
-          {attack:"Chuva Infernal",pattern:"spores",damage:52,fel:38}]}),
-    druid_archdruid:creature("druid","Arquidruida Xamã","archdruid",.58,2.52,480,1.25,3.35,
-      shot("druid","Chamado Elemental",32,{slow:2}),[["elemental_core",8,12,1],["crystal_shard",6,10,1],["druid_sigil",1,1,1]],
-      "Ancião do Círculo Druídico Xamânico coroado por galhadas luminosas. Conversa com os elementos e se transforma em urso ou elemental durante rituais e batalhas.",{
-        communion:true,sanityAura:true,shapeshiftPool:["bear","nature_elemental","fire_elemental","wind_elemental"]}),
+        anchored:true,range:25,phases:[{attack:"Ruptura da Legião",pattern:"line",damage:46,fel:28},
+          {attack:"Fenda Incandescente",pattern:"ring",damage:58,fel:34},
+          {attack:"Chuva Infernal",pattern:"spores",damage:70,fel:40}]}),
+    druid_archdruid:creature("druid","Arquidruida Thoran","archdruid",.64,2.74,920,1.28,3.45,
+      shot("druid","Chamado Elemental",46,{slow:2.2}),[["elemental_core",8,12,1],["crystal_shard",6,10,1],["druid_sigil",1,1,1]],
+      "Ancião supremo do Círculo Druídico Xamânico coroado por galhadas de âmbar e esmeralda, manto de folhas e halo dos quatro elementos. Comunga com os espíritos e se metamorfoseia em combate.",{
+        leader:true,communion:true,sanityAura:true,shapeshiftPool:["bear","nature_elemental","fire_elemental","wind_elemental"]}),
+    druid_high_shaman:creature("druid","Grão-Xamã Kaelen","highShaman",.62,2.66,860,1.26,3.40,
+      shot("druid","Trovão dos Ancestrais",44,{slow:1.8}),[["elemental_core",6,10,1],["wind_essence",5,8,1],["druid_sigil",1,1,1]],
+      "Líder do Santuário Xamânico dos Elementos: veste o manto espiritual do lobo-geada, carrega totens gêmeos nos ombros e empunha o Martelo do Trovão Primordial.",{
+        leader:true,communion:true,sanityAura:true,shapeshiftPool:["wolf","lightning_elemental","fire_elemental","earth_elemental"]}),
     druid_shaman:creature("druid","Xamã dos Elementos","shaman",.50,2.24,132,1.22,3.10,
       shot("druid","Raio Xamânico",16),[["elemental_core",1,1,.6],["wind_essence",1,2,.7]],
       "Mediador xamânico que dialoga com espíritos de fogo, água, raio e vento. Pode assumir a forma de lobo espiritual ou de um elemental furioso.",{
@@ -263,21 +327,51 @@ globalThis.QuimiCraftFactions=(()=>{
       strike("slam","Impacto do Totem Elemental",2.8,.56,1.95,21),[["elemental_core",1,2,.7]],
       "Guardião que carrega totens elementais talhados nas costas, comunga com a terra e o gelo e se funde em elementais sólidos para defender a comunidade.",{
         communion:true,shapeshiftPool:["earth_elemental","ice_elemental","water_elemental","nature_elemental"]}),
-    alchemist_master:creature("alchemist","Mestre da Transmutação","alchemistGuard",.56,2.23,490,1.08,3.0,
-      shot("alchemist","Ruptura Catalítica",34,{slow:2}),[["alchemy_sigil",1,1,1],["bronze_ingot",10,16,1],["glow_solution",6,10,1]],
-      "Representante do Conselho dos Alquimistas. Defende a Academia lançando cápsulas de transmutação."),
+    druid_warden:creature("druid","Guardião dos Bosques","druidWarden",.50,2.22,126,1.24,3.20,
+      strike("slam","Glaive de Madeira Viva",2.75,.52,1.82,19),[["elemental_core",1,1,.5]],
+      "Soldado blindado em casca e jade viva do Círculo Druídico, armado com glaive de ferro-verde e escudo talhado em raízes.",{soldier:true}),
+    druid_herbalist:creature("druid","Herbalista do Círculo","druidHerbalist",.42,1.92,58,1.26,2.85,
+      null,[["berries",1,2,.5]],"Cidadão pacífico do Círculo que colhe ervas medicinais, cuida de mudas e prepara infusões para viajantes.",{citizen:true,peaceful:true}),
+    alchemist_master:creature("alchemist","Grão-Mestre da Transmutação","alchemistMaster",.60,2.58,900,1.18,3.20,
+      shot("alchemist","Ruptura da Pedra Filosofal",48,{slow:2.2}),[["alchemy_sigil",1,1,1],["bronze_ingot",10,16,1],["glow_solution",6,10,1]],
+      "Líder supremo da Ordem dos Alquimistas equipado com reator triplo de alambiques, coroa ocular de latão, astrolábio giratório e o Cajado Caduceu da Pedra Filosofal.",{leader:true}),
     alchemist_pyromancer:creature("alchemist","Alquimista Pirotécnico","alchemistGuard",.48,2.15,124,1.18,2.95,
       shot("alchemist","Frasco Catalítico",17,{slow:1.1}),[["glow_solution",1,2,.75],["crystal_shard",1,2,.65]],
       "Defensor de campo da Ordem dos Alquimistas equipado com máscara filtrante e bandoleira de frascos reativos."),
     alchemist_sentinel:creature("alchemist","Constructo Alquímico","alchemistGolem",.70,2.55,175,.98,2.52,
       strike("slam","Êmbolo de Latão",2.85,.62,2.05,22),[["bronze_ingot",2,3,.8],["glow_solution",1,2,.7]],
       "Autômato de latão e vidro pressurizado movido por núcleo luminescente, construído pela Ordem dos Alquimistas."),
-    villager_captain:creature("villager","Capitão da Milícia","villagerCaptain",.52,2.24,440,1.22,3.18,
-      strike("slam","Alabarda da Vila",3.5,.54,1.66,35),[["village_sigil",1,1,1],["iron_ingot",10,16,1],["bread",8,12,1]],
-      "Comandante blindado da Liga dos Aldeões que empunha alabarda de aço e escudo com o brasão da vila."),
+    alchemist_halberdier:creature("alchemist","Alabardeiro Catalítico","alchemistHalberdier",.50,2.24,132,1.20,3.05,
+      strike("slam","Alabarda Pressurizada",2.85,.54,1.88,20),[["bronze_ingot",1,2,.7],["glow_solution",1,2,.6]],
+      "Soldado da guarda armada da Academia dos Alquimistas com elmo respirador de cobre, alabarda catalítica e escudo de contenção.",{soldier:true}),
+    alchemist_scholar:creature("alchemist","Aprendiz da Academia","alchemistScholar",.42,1.94,56,1.24,2.80,
+      null,[["glow_solution",1,1,.45]],"Cidadão estudioso da Ordem dos Alquimistas que cataloga reagentes, mistura corantes e carrega tratados de química.",{citizen:true,peaceful:true}),
+    villager_captain:creature("villager","Capitã Íris, Comandante da Liga","villagerCaptain",.58,2.48,880,1.30,3.45,
+      strike("slam","Alabarda Dourada da Liga",3.65,.48,1.52,50),[["village_sigil",1,1,1],["iron_ingot",10,16,1],["bread",8,12,1]],
+      "Comandante blindada da Liga dos Aldeões com elmo emplumado, estandarte de guerra nas costas, alabarda dourada e grande escudo-torre com o brasão da vila.",{leader:true}),
     villager_ranger:creature("villager","Patrulheiro da Vila","villagerRanger",.46,2.10,115,1.28,3.25,
       shot("villager","Flecha do Patrulheiro",15),[["arrow",4,8,.85],["hide",1,2,.6]],
-      "Batedor ágil da Liga dos Aldeões que vigia estradas, plantações e caravanas contra invasões.")
+      "Batedor ágil da Liga dos Aldeões que vigia estradas, plantações e caravanas contra invasões."),
+    villager_soldier:creature("villager","Soldado da Milícia","villagerSoldier",.48,2.16,118,1.26,3.18,
+      strike("slam","Estocada da Milícia",2.65,.52,1.82,17),[["iron_ingot",1,2,.6],["bread",1,2,.5]],
+      "Infante regular da Liga dos Aldeões equipado com elmo de aço, cota reforçada, lança de ferro e escudo com o emblema da vila.",{soldier:true}),
+    villager_artisan:creature("villager","Artesão da Liga","villagerArtisan",.42,1.92,55,1.26,2.85,
+      null,[["bread",1,2,.6]],"Cidadão civil da Liga dos Aldeões que abastece os postos com pão fresco, lanternas e ferramentas forjadas.",{citizen:true,peaceful:true}),
+    scourge_vanguard:creature("scourge","Vanguarda Saronítica","scourgeVanguard",.52,2.30,116,1.22,3.08,
+      strike("slam","Alabarda da Geada",2.80,.54,1.86,19,{slow:1.2}),[["death_rune",1,3,.85]],
+      "Soldado de linha de frente do Flagelo revestido em placas de saronita, empunhando alabarda congelada e escudo-torre rúnico.",{soldier:true}),
+    scourge_acolyte:creature("scourge","Acólito dos Malditos","scourgeAcolyte",.42,1.94,52,1.22,2.75,
+      null,[["death_rune",1,1,.5]],"Cidadão devoto do Culto dos Malditos que percorre a Cidadela de Gelo carregando lanternas de alma fria e pergaminhos rúnicos.",{citizen:true,peaceful:true}),
+    light_spearguard:creature("light","Lanceiro da Alvorada","lightSpearguard",.50,2.28,124,1.22,3.05,
+      strike("slam","Lança Solar",2.85,.50,1.82,18),[["gold_nugget",1,2,.65]],
+      "Soldado regular do Exército Dourado em armadura de mármore e ouro, armado com pique solar e escudo-torre radiante.",{soldier:true}),
+    light_citizen:creature("light","Peregrino da Alvorada","lightCitizen",.42,1.94,58,1.26,2.85,
+      null,[["gold_nugget",1,1,.35]],"Cidadão pacífico do Palácio da Luz que acende lamparinas douradas, acolhe viajantes e preserva os registros da Alvorada.",{citizen:true,peaceful:true}),
+    fel_legionnaire:creature("fel","Legionário da Fenda","felLegionnaire",.54,2.36,128,1.20,3.08,
+      strike("slam","Glaive da Legião",2.80,.52,1.84,20,{fel:12}),[["fel_ember",2,3,.9]],
+      "Soldado disciplinado de infantaria da Legião da Fenda Vil, equipado com elmo chifrudo, glaive incandescente e broquel de obsidiana.",{soldier:true}),
+    fel_tinker:creature("fel","Artífice da Forja Vil","felTinker",.44,1.84,54,1.24,2.80,
+      null,[["fel_ember",1,2,.55]],"Cidadão artífice da Legião Vil que mantém braseiros verdes, forjas e lanternas demoníacas dentro dos templos.",{citizen:true,peaceful:true})
   };
 
   for(const [id,tree] of Object.entries(QuimiCraftMounts.trees)){
@@ -451,7 +545,10 @@ globalThis.QuimiCraftFactions=(()=>{
     fel:[[B.FEL_BRICK,24],[B.FEL_MOSAIC,12],["fel_ember",12],[B.OBSIDIAN,8],[B.SULFUR,6]],
     druid:[[B.DRUID_RUNESTONE,18],[B.DRUID_MOSAIC,12],["elemental_core",5],["honey",6],["wind_essence",7]],
     alchemist:[[B.ALCHEMY_BRICK,24],[B.ALCHEMIST_MOSAIC,12],["bronze_ingot",10],["glow_solution",7],["crystal_shard",8]],
-    villager:[[B.VILLAGE_BRICK,24],[B.LEAGUE_MOSAIC,12],["iron_ingot",8],["bread",12],["arrow",30]]
+    villager:[[B.VILLAGE_BRICK,24],[B.LEAGUE_MOSAIC,12],["iron_ingot",8],["bread",12],["arrow",30]],
+    ancient:[[B.ABYSS_PRESSURE_ASHLAR,20],[B.SCULK_CORRUPTION,10],["corrupted_shard",10],["corrupted_ingot",4],["old_god_eye",1]],
+    revoadas:[[B.LAIR_TEMPO,16],[B.RELIC_VIDA,6],["dragon_hide",6],["crystal_shard",10],["gold_nugget",8]],
+    elemental:[[B.CONFLUX_TEMPERED_ASHLAR,20],[B.CONFLUX_FROST_TILE,10],["elemental_core",8],["crystal_shard",10],["wind_essence",8]]
   });
   const interiors={
     light:{
@@ -511,7 +608,7 @@ globalThis.QuimiCraftFactions=(()=>{
         }
         return true;
       }
-      const expanded=layout.order===grove.order||layout.divine||layout.flight?false:recordedExpansion??(check||
+      const expanded=layout.order===grove.order||layout.divine||layout.flight||layout.customBuild?false:recordedExpansion??(check||
         [boundsFor(-w-16,-d-4,-w-5,d+10),boundsFor(w+5,-d-4,w+16,d+10),
           boundsFor(-w-4,-d-11,w+4,-d-5)].every(available));
       const bounds=layout.order===grove.order?boundsFor(-grove.reach,-grove.reach,grove.reach,d+12):
@@ -546,7 +643,7 @@ globalThis.QuimiCraftFactions=(()=>{
         site.actors.push({id:site.id+":"+index,type,x:ax+.5,y:y+rise+1,z:az+.5});
       }
       const recruits=patrolRosters[layout.order]?.filter(type=>type!==leaders[layout.order].type);
-      const guards=layout.order===grove.order||layout.divine||layout.flight?[]:expanded?[
+      const guards=layout.order===grove.order||layout.divine||layout.flight||layout.customBuild?[]:expanded?[
         [-w-7,-d+7],[-w-11,-d+1],[-w-10,-4],[-w-7,4],[-w-10,d-2],[-w-6,d+5],
         [w+7,-d+7],[w+11,-d+1],[w+10,-4],[w+7,4],[w+10,d-2],[w+6,d+5],[-5,-d-7],[5,-d-7]
       ]:[[-8,d-3],[8,d-3],[-4,d],[4,d]];
@@ -631,6 +728,93 @@ globalThis.QuimiCraftFactions=(()=>{
       if(layout.divine||layout.flight){
         if(layout.divine)divine.buildTemple(B,site,platform,box);
         else dragonLairs.build(B,site,platform,box);
+        for(const {u,v} of site.treasures.values())box(u,1,v,u,1,v,B.EXPEDITION_CHEST);
+        return columns;
+      }
+      if(layout.customBuild){
+        const put=(u,h,v,id)=>{if(Number.isInteger(id))box(u,h,v,u,h,v,id);};
+        const kind=layout.customBuild;
+        if(kind==="ancient"){
+          const wB=B.ABYSS_PRESSURE_ASHLAR||B.OBSIDIAN,fl=B.ABYSS_CHAMBER_TILE||B.SCULK_CORRUPTION,inlay=B.ABYSS_ECHO_INLAY||B.SCULK_CATALYST;
+          const pier=B.ABYSS_VEINED_PIER||B.OBSIDIAN,panel=B.ABYSS_WATCH_PANEL||wB,band=B.ABYSS_VOICES_BAND||wB;
+          for(let v=-15;v<=15;v++)for(let u=-15;u<=15;u++){
+            const d=Math.hypot(u,v);if(d>15.8&&Math.abs(u)>3)continue;
+            platform(u,v,y,Math.abs(u)<=2||Math.abs(d-9)<1.1?inlay:(u+v)%4===0?B.SCULK_CORRUPTION:fl,wB);
+          }
+          for(let v=15;v<=25;v++)for(let u=-3;u<=3;u++)
+            platform(u,v,y+Math.round((v-15)*(site.approach-y)/10),Math.abs(u)===3?wB:inlay,wB);
+          // Stepped Void Throne Dais & Twin Obsidian Arch for Xal'thos
+          box(-5,1,-12,5,1,-5,wB);box(-3,2,-11,3,2,-6,inlay);
+          for(const s of [-1,1]){
+            box(s*5,1,-12,s*5,13,-12,pier);put(s*5,14,-12,B.CORRUPTED_GEM);
+            box(s*4,12,-12,s*4,14,-12,band);box(s*3,14,-12,s*3,15,-12,panel);
+          }
+          box(-2,15,-12,2,16,-12,wB);put(0,17,-12,B.ABYSS_VOTIVE_EYE||B.CORRUPTED_GEM);
+          // 4 Towering Black Empire Corner Obelisks
+          for(const su of [-1,1])for(const sv of [-1,1]){
+            const ou=su*12,ov=sv*11;
+            box(ou-1,1,ov-1,ou+1,4,ov+1,wB);box(ou,5,ov,ou,15,ov,pier);
+            put(ou,16,ov,B.CORRUPTED_GEM);put(ou,17,ov,B.ABYSS_VOTIVE_EYE||B.CORRUPTED_GEM);
+            if(sv<0)put(ou-su*2,1,ov+2,B.ABYSS_WHISPER_SPIRES||B.SCULK_SENSOR);
+          }
+          // Ritual perimeter colonnade + Abyssal ornaments
+          for(let i=0;i<8;i++){
+            const a=i*Math.PI/4,cu=Math.round(Math.cos(a)*12),cv=Math.round(Math.sin(a)*11);
+            if(Math.abs(cu)<4&&cv>6)continue;
+            box(cu,1,cv,cu,6,cv,pier);put(cu,7,cv,i%2?B.ABYSS_VOTIVE_EYE:B.SCULK_CATALYST);
+          }
+          const orns=QuimiCraftFactionBuilding.ornamentIds(B,"ancient");
+          for(const [i,id] of orns.entries())put(i<5?-7:7,1,-6+(i%5)*3,id);
+          put(-4,1,13,B.ABYSS_VOTIVE_EYE);put(4,1,13,B.ABYSS_VOTIVE_EYE);
+        }else if(kind==="revoadas"){
+          const stones=[B.LAIR_TEMPO,B.LAIR_SONHO,B.LAIR_VIDA,B.LAIR_MAGIA,B.LAIR_CATACLISMO];
+          const relics=[B.RELIC_TEMPO,B.RELIC_SONHO,B.RELIC_VIDA,B.RELIC_MAGIA,B.RELIC_CATACLISMO];
+          const base=B.MARBLE||stones[0],trim=B.DAWN_GOLD||B.BRONZE_BLOCK;
+          for(let v=-16;v<=16;v++)for(let u=-16;u<=16;u++){
+            const d=Math.hypot(u,v);if(d>16.4&&Math.abs(u)>3)continue;
+            const ring=Math.abs(d-13)<1.1||Math.abs(d-6)<.9;
+            const sector=Math.floor(((Math.atan2(v,u)+Math.PI)/(Math.PI*2))*5)%5;
+            platform(u,v,y,ring?trim:d<5.5?base:stones[sector]||base,stones[0]||base);
+          }
+          for(let v=16;v<=26;v++)for(let u=-3;u<=3;u++)
+            platform(u,v,y+Math.round((v-16)*(site.approach-y)/10),Math.abs(u)===3?trim:base,stones[0]||base);
+          // Raised Central Aspect Landing Dais
+          box(-4,1,-10,4,1,-2,base);box(-3,2,-9,3,2,-3,trim);box(-2,2,-8,2,2,-4,relics[2]||trim);
+          // 5 Monumental Dragonflight Spire Pillars (Tempo, Sonho, Vida, Magia, Cataclismo!)
+          for(let i=0;i<5;i++){
+            const a=-Math.PI/2+i*(Math.PI*2/5),pu=Math.round(Math.cos(a)*13),pv=Math.round(Math.sin(a)*12);
+            box(pu-1,1,pv-1,pu+1,3,pv+1,stones[i]||base);
+            box(pu,4,pv,pu,13,pv,stones[i]||base);
+            put(pu,14,pv,relics[i]||trim);put(pu,15,pv,B.SPECTRAL||B.GLOWSTONE);
+          }
+          const orns=QuimiCraftFactionBuilding.ornamentIds(B,"revoadas");
+          for(const [i,id] of orns.entries())put(i<5?-8:8,1,-7+(i%5)*3,id);
+          for(const s of [-1,1]){box(s*4,1,14,s*4,4,14,stones[0]||base);put(s*4,5,14,B.GLOWSTONE);}
+        }else if(kind==="elemental"){
+          const wB=B.CONFLUX_TEMPERED_ASHLAR||B.MARBLE,fl=B.CONFLUX_FROST_TILE||B.MARBLE,inlay=B.CONFLUX_ELEMENT_INLAY||wB;
+          const pier=B.CONFLUX_RESONANT_PIER||wB,band=B.CONFLUX_STORM_BAND||wB;
+          const rifts=[B.RIFT_FIRE,B.RIFT_WATER,B.RIFT_EARTH,B.RIFT_WIND,B.RIFT_ARCANE,B.RIFT_ICE,B.RIFT_LIGHTNING,B.RIFT_NATURE];
+          for(let v=-15;v<=15;v++)for(let u=-15;u<=15;u++){
+            const d=Math.hypot(u,v);if(d>15.8&&Math.abs(u)>3)continue;
+            const ring=Math.abs(d-11)<1.0||Math.abs(d-5)<.9;
+            platform(u,v,y,ring?inlay:Math.abs(u)<=2?band:fl,wB);
+          }
+          for(let v=15;v<=25;v++)for(let u=-3;u<=3;u++)
+            platform(u,v,y+Math.round((v-15)*(site.approach-y)/10),Math.abs(u)===3?wB:inlay,wB);
+          // Central Convergence Nexus Altar for Prismarion
+          box(-4,1,-10,4,1,-4,wB);box(-2,2,-9,2,2,-5,inlay);
+          put(0,3,-7,B.RIFT_CONVERGENCE||B.GLOWSTONE);put(0,4,-7,B.CONFLUX_NEXUS_CROWN||B.RIFT_CONVERGENCE);
+          // 8 Radial Elemental Rift Spires (all 8 elements!)
+          for(let i=0;i<8;i++){
+            const a=i*Math.PI/4,su=Math.round(Math.cos(a)*12),sv=Math.round(Math.sin(a)*11);
+            if(Math.abs(su)<3&&sv>8)continue;
+            box(su-1,1,sv-1,su+1,2,sv+1,wB);box(su,3,sv,su,11,sv,pier);
+            put(su,12,sv,rifts[i]||B.RIFT_CONVERGENCE);put(su,13,sv,B.CONFLUX_CURRENT_ORB||rifts[i]);
+          }
+          const orns=QuimiCraftFactionBuilding.ornamentIds(B,"elemental");
+          for(const [i,id] of orns.entries())put(i<5?-7:7,1,-6+(i%5)*3,id);
+          put(-4,1,13,B.CONFLUX_CURRENT_ORB);put(4,1,13,B.CONFLUX_CURRENT_ORB);
+        }
         for(const {u,v} of site.treasures.values())box(u,1,v,u,1,v,B.EXPEDITION_CHEST);
         return columns;
       }

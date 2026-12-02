@@ -103,7 +103,9 @@ globalThis.QuimiCraftGrove=(()=>{
     ["living_tree_bloom",-13,8], ["living_tree_warden",7,1], ["living_tree_fig",-16,-13],
     ["living_tree",-6,4], ["living_tree_pine",18,-12], ["living_tree_cherry",6,15],
     ["living_tree_willow",-16,2], ["living_tree_mangrove",17,18], ["living_tree_sapling",-6,20],
-    ["living_tree_bloom",9,18], ["living_tree_warden",-4,25]
+    ["living_tree_bloom",9,18], ["living_tree_warden",-4,25],
+    ["living_tree_sentinel",-12,-18], ["living_tree_sentinel",12,-18],
+    ["living_tree_gatherer",3,8], ["living_tree_gatherer",-9,14]
   ];
   const place={id:"aldeia_das_copas",name:"Aldeia das Copas",order,width:27,depth:20,height:25,
     aliases:["arvorosos","conselho_dos_arvorosos","aldeia_arvorosa","copas"],biomes,actors};

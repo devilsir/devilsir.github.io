@@ -3,17 +3,70 @@
 globalThis.QuimiCraftAncientModels={
   create(THREE,part,beam,jointLeg){
     const gem=new THREE.OctahedronGeometry(1,0);
-    const shell=new THREE.IcosahedronGeometry(1,1);
-    const sphere=new THREE.SphereGeometry(1,12,10);
-    const fang=new THREE.ConeGeometry(.38,1,5);
-    const bell=new THREE.CylinderGeometry(.53,1,1,8);
-    const ringLip=new THREE.TorusGeometry(1,.22,7,18);
+    // High-resolution sculpted organic geometries (shared across all Old Gods & minions)
+    function makeRibbedChitin(){
+      const g=new THREE.SphereGeometry(1,22,16);
+      const pos=g.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+        const ang=Math.atan2(x,z),lat=Math.asin(Math.max(-1,Math.min(1,y)));
+        const rib=1+.065*Math.cos(ang*8)*Math.cos(lat)+.038*Math.sin(lat*10)+.028*Math.cos(ang*4+y*5);
+        pos.setXYZ(i,x*rib,y*(1+.035*Math.cos(ang*6)),z*rib);
+      }
+      g.computeVertexNormals();
+      return g;
+    }
+    function makeVeinedFlesh(){
+      const g=new THREE.SphereGeometry(1,22,16);
+      const pos=g.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+        const ang=Math.atan2(x,z);
+        const bump=1+.048*Math.sin(ang*6+y*7)+.032*Math.cos(ang*10-y*9)+.025*Math.sin(x*8+z*8);
+        pos.setXYZ(i,x*bump,y*bump,z*bump);
+      }
+      g.computeVertexNormals();
+      return g;
+    }
+    function makeCurvedFang(){
+      const rings=7,segs=8,verts=[],idx=[];
+      for(let r=0;r<=rings;r++){
+        const t=r/rings;
+        const rad=.36*(1-t**.92);
+        const y=t-.5;
+        const curveZ=-Math.sin(t*Math.PI*.75)*.22-t*t*.18;
+        for(let s=0;s<segs;s++){
+          const a=s*Math.PI*2/segs;
+          const flute=1+.12*Math.cos(a*3)*(1-t);
+          verts.push(Math.cos(a)*rad*flute,y,curveZ+Math.sin(a)*rad*.88*flute);
+        }
+      }
+      for(let r=0;r<rings;r++){
+        for(let s=0;s<segs;s++){
+          const a=r*segs+s,b=r*segs+(s+1)%segs,c=(r+1)*segs+s,d=(r+1)*segs+(s+1)%segs;
+          idx.push(a,b,d,a,d,c);
+        }
+      }
+      const g=new THREE.BufferGeometry();
+      g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));
+      g.setIndex(idx);g.computeVertexNormals();
+      return g;
+    }
+    const shell=makeRibbedChitin();
+    const fleshOrb=makeVeinedFlesh();
+    const sphere=new THREE.SphereGeometry(1,22,16);
+    const fang=makeCurvedFang();
+    const bell=new THREE.CylinderGeometry(.54,1,1,18,3);
+    const ringLip=new THREE.TorusGeometry(1,.23,12,28);
+    const flatBlade=new THREE.BoxGeometry(1,1,1);
     const disk=new THREE.CircleGeometry(1,36),ring=new THREE.RingGeometry(.44,1,40);
     const line=new THREE.PlaneGeometry(1,1);
     const palettes=new Map();
     const dark=new THREE.MeshLambertMaterial({color:0x171122});
-    const bone=new THREE.MeshStandardMaterial({color:new THREE.Color(0xd8ccb4).convertSRGBToLinear(),roughness:.52,metalness:.06,flatShading:true});
-    const pupilMat=new THREE.MeshBasicMaterial({color:0x050208});
+    const bone=new THREE.MeshStandardMaterial({color:new THREE.Color(0xe5d9c0).convertSRGBToLinear(),roughness:.36,metalness:.10});
+    const eldritchGold=new THREE.MeshStandardMaterial({color:new THREE.Color(0xd2a44c).convertSRGBToLinear(),roughness:.28,metalness:.80,emissive:new THREE.Color(0x3a2206).convertSRGBToLinear(),emissiveIntensity:.24});
+    const pupilMat=new THREE.MeshBasicMaterial({color:0x040108});
+    const corneaMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.04,metalness:.22,transparent:true,opacity:.26,depthWrite:false});
     const groupAt=(parent,x,y,z)=>{
       const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);return g;
     };
@@ -30,97 +83,137 @@ globalThis.QuimiCraftAncientModels={
       const darkCol=new THREE.Color(QuimiCraftAncients.colorNumber(profile.dark)).convertSRGBToLinear();
       const accentHex=QuimiCraftAncients.colorNumber(profile.accent);
       const accentCol=new THREE.Color(accentHex).convertSRGBToLinear();
-      const fleshColor=bodyCol.clone().lerp(new THREE.Color(0x4a1026).convertSRGBToLinear(),.52);
-      const mawColor=darkCol.clone().lerp(new THREE.Color(0x2d0310).convertSRGBToLinear(),.72);
-      const scleraColor=new THREE.Color(0xebdcb8).convertSRGBToLinear().lerp(accentCol,.18);
+      const fleshColor=bodyCol.clone().lerp(new THREE.Color(0x52112a).convertSRGBToLinear(),.48);
+      const mawColor=darkCol.clone().lerp(new THREE.Color(0x28020e).convertSRGBToLinear(),.76);
+      const scleraColor=new THREE.Color(0xf2e4c4).convertSRGBToLinear().lerp(accentCol,.16);
+      const outerIris=accentCol.clone().lerp(darkCol,.58);
       const colors={
-        carapace:new THREE.MeshStandardMaterial({color:bodyCol,roughness:.66,metalness:.18,emissive:bodyCol,emissiveIntensity:.14,flatShading:true}),
-        flesh:new THREE.MeshStandardMaterial({color:fleshColor,roughness:.78,emissive:fleshColor,emissiveIntensity:.12,flatShading:true}),
-        shade:new THREE.MeshStandardMaterial({color:darkCol,roughness:.9,emissive:darkCol,emissiveIntensity:.08,flatShading:true}),
-        maw:new THREE.MeshStandardMaterial({color:mawColor,roughness:.42,emissive:new THREE.Color(0x3a0514).convertSRGBToLinear(),emissiveIntensity:.45,flatShading:true}),
-        sclera:new THREE.MeshStandardMaterial({color:scleraColor,roughness:.24,emissive:accentCol,emissiveIntensity:.18}),
+        carapace:new THREE.MeshStandardMaterial({color:bodyCol,roughness:.44,metalness:.28,emissive:bodyCol,emissiveIntensity:.14}),
+        flesh:new THREE.MeshStandardMaterial({color:fleshColor,roughness:.58,metalness:.06,emissive:fleshColor,emissiveIntensity:.14}),
+        shade:new THREE.MeshStandardMaterial({color:darkCol,roughness:.76,metalness:.14,emissive:darkCol,emissiveIntensity:.09}),
+        maw:new THREE.MeshStandardMaterial({color:mawColor,roughness:.30,metalness:.06,emissive:new THREE.Color(0x420518).convertSRGBToLinear(),emissiveIntensity:.52}),
+        sclera:new THREE.MeshStandardMaterial({color:scleraColor,roughness:.18,metalness:.04,emissive:accentCol,emissiveIntensity:.20}),
+        irisRing:new THREE.MeshStandardMaterial({color:outerIris,roughness:.24,emissive:accentCol,emissiveIntensity:.42}),
+        vein:new THREE.MeshStandardMaterial({color:accentCol,emissive:accentCol,emissiveIntensity:.62,roughness:.34}),
+        sac:new THREE.MeshStandardMaterial({color:fleshColor.clone().lerp(accentCol,.38),emissive:accentCol,emissiveIntensity:.38,roughness:.22,transparent:true,opacity:.84}),
+        gold:eldritchGold,
         teeth:bone,
         pupil:pupilMat,
+        cornea:corneaMat,
         smallGlow:new THREE.MeshBasicMaterial({color:accentHex}),
-        glow:new THREE.MeshStandardMaterial({color:accentCol,emissive:accentCol,emissiveIntensity:.75,roughness:.26,flatShading:true}),
+        glow:new THREE.MeshStandardMaterial({color:accentCol,emissive:accentCol,emissiveIntensity:.95,roughness:.20}),
         accentHex
       };
       palettes.set(key,colors);
       return colors;
     }
 
-    // Multi-layered WoW-style Eldritch Eye (fleshy rim + sclera + glowing iris + slit pupil)
+    // GPU-friendly swirling void/spore motes aura for Old Gods & Black Empire Sovereign
+    function eldritchMotes(parent,hexColor,count=42,height=4.8,radius=2.2){
+      const positions=new Float32Array(count*3),seeds=new Float32Array(count*3);
+      for(let i=0;i<count;i++){
+        const a=Math.random()*Math.PI*2,r=.45+Math.random()*radius,y=Math.random()*height;
+        positions[i*3]=Math.cos(a)*r;positions[i*3+1]=y;positions[i*3+2]=Math.sin(a)*r;
+        seeds[i*3]=a;seeds[i*3+1]=r;seeds[i*3+2]=Math.random();
+      }
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute("position",new THREE.BufferAttribute(positions,3));
+      const mat=new THREE.PointsMaterial({
+        color:hexColor,size:.15,transparent:true,opacity:.78,depthWrite:false,blending:THREE.AdditiveBlending
+      });
+      const pts=new THREE.Points(geo,mat);
+      pts.userData={ownGeometry:true,ownMaterial:true,noShadow:true};
+      pts.frustumCulled=false;
+      parent.add(pts);
+      return {pts,seeds,count,height};
+    }
+
+    // Multi-layered high-detail Eldritch Eye (chitin brow + mucosal rim + blinking lids + concentric iris + slit pupil + wet cornea!)
     function eldritchEye(parent,eyeList,colors,pos,size,rot=[0,0,0],slit=true){
       const socket=groupAt(parent,...pos);
       socket.rotation.set(...rot);
-      // Fleshy eyelid rim
-      mesh(socket,ringLip,colors.flesh,0,0,size*.14,size*1.04,size*1.04,size*.55);
+      // Outer sculpted chitinous orbital socket ridge + mucosal fleshy rim
+      mesh(socket,ringLip,colors.carapace,0,0,size*.22,size*1.16,size*1.12,size*.46);
+      mesh(socket,ringLip,colors.flesh,0,0,size*.08,size*1.02,size*1.02,size*.48);
+      // Sculpted upper & lower chitin brow plates
+      mesh(socket,shell,colors.carapace,0,size*.92,size*.06,size*.92,size*.34,size*.42,.18,0,0);
+      mesh(socket,shell,colors.flesh,0,-size*.92,size*.06,size*.84,size*.28,size*.38,-.16,0,0);
       const lid=groupAt(socket,0,0,0);
-      // Eyeball sclera
-      mesh(lid,sphere,colors.sclera,0,0,0,size,size,size*.84);
-      // Iris + slit pupil pivot (for organic twitch/look animation)
+      // Smooth high-res eyeball sclera
+      mesh(lid,sphere,colors.sclera,0,0,0,size,size,size*.86);
+      // Iris + slit pupil + glossy wet cornea pivot (organic twitch/look animation)
       const irisPivot=groupAt(lid,0,0,0);
-      mesh(irisPivot,sphere,colors.glow,0,0,-size*.54,size*.60,size*.60,size*.44);
-      mesh(irisPivot,sphere,colors.pupil,0,0,-size*.86,slit?size*.17:size*.32,slit?size*.49:size*.32,size*.20);
-      mesh(irisPivot,sphere,colors.smallGlow,size*.18,size*.18,-size*.88,size*.10,size*.10,size*.08);
+      mesh(irisPivot,sphere,colors.irisRing,0,0,-size*.48,size*.68,size*.68,size*.46);
+      mesh(irisPivot,sphere,colors.glow,0,0,-size*.58,size*.54,size*.54,size*.42);
+      mesh(irisPivot,sphere,colors.pupil,0,0,-size*.86,slit?size*.15:size*.30,slit?size*.48:size*.30,size*.20);
+      // Twin bright specular corneal reflections
+      mesh(irisPivot,sphere,colors.smallGlow,size*.18,size*.19,-size*.90,size*.095,size*.095,size*.07);
+      mesh(irisPivot,sphere,colors.smallGlow,-size*.15,-size*.14,-size*.90,size*.05,size*.05,size*.04);
+      // Glossy wet translucent cornea dome
+      const cor=mesh(irisPivot,sphere,colors.cornea,0,0,-size*.05,size*1.03,size*1.03,size*.92);
+      cor.userData.noShadow=true;
       eyeList.push({lid,iris:irisPivot,phase:pos[0]*2.1+pos[1]*1.7+pos[2]*1.3+size*5,slit});
       return socket;
     }
 
-    // Ringed or hinged Eldritch Maw packed with rows of curved jagged teeth + deep dark gullet
+    // Ringed or hinged Eldritch Maw packed with 3-tier curved fangs, fleshy gum ridges, glowing pharynx & writhing tongue!
     function toothyMaw(parent,mawList,colors,pos,rx,ry,rot=[0,0,0],teethCount=12,ringMode=false){
       const mouth=groupAt(parent,...pos);
       mouth.rotation.set(...rot);
-      // Deep dark bloody-void cavity behind teeth (recessed slightly toward +z so teeth stand out clearly)
-      mesh(mouth,sphere,colors.maw,0,0,rx*.18,rx*.96,ry*.96,rx*.46);
-      // Subtle glowing inner gullet tucked deep inside the dark throat
-      const tScale=[rx*.34,ry*.34,rx*.16];
-      const throat=mesh(mouth,sphere,colors.glow,0,0,rx*.26,...tScale);
+      // Deep dark bloody-void cavity behind teeth
+      mesh(mouth,sphere,colors.maw,0,0,rx*.20,rx*.98,ry*.98,rx*.52);
+      // Glowing veined inner pharynx deep in gullet
+      const tScale=[rx*.36,ry*.36,rx*.18];
+      const throat=mesh(mouth,sphere,colors.glow,0,0,rx*.30,...tScale);
+      // Writhing segmented eldritch tongue flicking out from inside the maw!
+      const tonguePivot=groupAt(mouth,0,-ry*.12,rx*.14);
+      const tLen=Math.max(rx,ry)*.68;
+      mesh(tonguePivot,fleshOrb,colors.flesh,0,0,-tLen*.38,rx*.16,ry*.12,tLen*.46);
+      mesh(tonguePivot,fang,colors.vein,0,0,-tLen*.86,rx*.14,tLen*.54,rx*.14,-Math.PI/2,0,0);
       if(ringMode){
-        // Circular toothed horror maw (C'Thun / G'huun / Yogg side-maw style)
-        mesh(mouth,ringLip,colors.flesh,0,0,-rx*.06,rx*1.04,ry*1.04,rx*.52);
+        // Circular toothed horror maw with outer chitin ring + inner fleshy gum lip + 2 concentric curved fang rings!
+        mesh(mouth,ringLip,colors.carapace,0,0,rx*.04,rx*1.14,ry*1.14,rx*.46);
+        mesh(mouth,ringLip,colors.flesh,0,0,-rx*.06,rx*1.02,ry*1.02,rx*.48);
         const outerRing=groupAt(mouth,0,0,-rx*.12);
-        const innerRing=groupAt(mouth,0,0,rx*.02);
+        const innerRing=groupAt(mouth,0,0,rx*.03);
         for(let i=0;i<teethCount;i++){
           const a=i*Math.PI*2/teethCount;
           const tx=Math.cos(a)*rx*.92,ty=Math.sin(a)*ry*.92;
-          const tooth=mesh(outerRing,fang,colors.teeth,tx,ty,0,rx*.26,rx*.58,rx*.24);
-          tooth.rotation.set(-.28,0,a+Math.PI/2);
+          const tooth=mesh(outerRing,fang,colors.teeth,tx,ty,0,rx*.24,rx*.60,rx*.22);
+          tooth.rotation.set(-.32,0,a+Math.PI/2);
           if(i%2===0){
-            const inner=mesh(innerRing,fang,colors.teeth,tx*.64,ty*.64,0,rx*.20,rx*.42,rx*.20);
-            inner.rotation.set(-.18,0,a+Math.PI/2+.14);
+            const inner=mesh(innerRing,fang,colors.teeth,tx*.64,ty*.64,0,rx*.19,rx*.44,rx*.18);
+            inner.rotation.set(-.22,0,a+Math.PI/2+.16);
           }
         }
-        mawList.push({ring:outerRing,inner:innerRing,throat,throatScale:tScale,phase:pos[0]*1.9+pos[1]*2.3+pos[2],mode:"ring"});
+        mawList.push({ring:outerRing,inner:innerRing,throat,tongue:tonguePivot,throatScale:tScale,phase:pos[0]*1.9+pos[1]*2.3+pos[2],mode:"ring"});
       }else{
-        // Hinged upper & lower jaws bristling with double-row fangs (Yogg-Saron / Y'Shaarj / N'Zoth style)
+        // Hinged upper & lower jaws with sculpted gum arches & double-row curved razor fangs
         const upper=groupAt(mouth,0,ry*.32,-rx*.04);
         const lower=groupAt(mouth,0,-ry*.32,-rx*.04);
-        // Fleshy curved lips framing the dark cavity
-        mesh(upper,shell,colors.flesh,0,ry*.46,.04,rx*1.12,ry*.36,rx*.36);
-        mesh(lower,shell,colors.flesh,0,-ry*.46,.04,rx*1.08,ry*.34,rx*.34);
+        mesh(upper,shell,colors.carapace,0,ry*.52,.06,rx*1.20,ry*.38,rx*.44);
+        mesh(upper,fleshOrb,colors.flesh,0,ry*.36,-.02,rx*1.08,ry*.28,rx*.34);
+        mesh(lower,shell,colors.carapace,0,-ry*.52,.06,rx*1.14,ry*.36,rx*.42);
+        mesh(lower,fleshOrb,colors.flesh,0,-ry*.36,-.02,rx*1.04,ry*.26,rx*.32);
         const perRow=Math.max(4,Math.round(teethCount/2));
         for(let i=0;i<perRow;i++){
           const t=perRow===1?0:(i/(perRow-1))*2-1;
           const arch=Math.cos(t*Math.PI*.48);
-          const x=t*rx*.92,z=-arch*rx*.32-.08;
-          const sizeScale=.88+arch*.36+(i%2?.14:-.06);
-          // Upper teeth pointing down clearly in front of the dark gullet
-          mesh(upper,fang,colors.teeth,x,-ry*.06,z,rx*.22*sizeScale,ry*.74*sizeScale,rx*.20*sizeScale,Math.PI-.16,0,t*.24);
-          // Lower teeth pointing up
-          mesh(lower,fang,colors.teeth,x*.94,ry*.06,z*.94,rx*.21*sizeScale,ry*.70*sizeScale,rx*.19*sizeScale,.16,0,-t*.22);
-          // Second inner row of fangs
+          const x=t*rx*.92,z=-arch*rx*.34-.08;
+          const sizeScale=.88+arch*.38+(i%2?.15:-.05);
+          mesh(upper,fang,colors.teeth,x,-ry*.06,z,rx*.22*sizeScale,ry*.78*sizeScale,rx*.20*sizeScale,Math.PI-.16,0,t*.24);
+          mesh(lower,fang,colors.teeth,x*.94,ry*.06,z*.94,rx*.21*sizeScale,ry*.72*sizeScale,rx*.19*sizeScale,.16,0,-t*.22);
           if(i>0&&i<perRow-1){
-            mesh(upper,fang,colors.teeth,x*.74,0,z+.18,rx*.15,ry*.52,rx*.15,Math.PI-.08,0,t*.16);
-            mesh(lower,fang,colors.teeth,x*.70,0,z+.18,rx*.14,ry*.48,rx*.14,.08,0,-t*.14);
+            mesh(upper,fang,colors.teeth,x*.74,0,z+.18,rx*.15,ry*.54,rx*.15,Math.PI-.08,0,t*.16);
+            mesh(lower,fang,colors.teeth,x*.70,0,z+.18,rx*.14,ry*.50,rx*.14,.08,0,-t*.14);
           }
         }
-        mawList.push({upper,lower,throat,throatScale:tScale,phase:pos[0]*1.7+pos[1]*2.1+pos[2],mode:"jaw"});
+        mawList.push({upper,lower,throat,tongue:tonguePivot,throatScale:tScale,phase:pos[0]*1.7+pos[1]*2.1+pos[2],mode:"jaw"});
       }
       return mouth;
     }
 
-    // Organic tapered multi-segment tentacle splaying outward with glowing suckers & eye/fang tip
+    // Sculpted chitin-plated multi-segment tentacle with double-row suckers, bone barbs & detailed tip
     function tendril(parent,segments,eyeList,colors,origin,length,bend,opts={}){
       const count=opts.count??6,baseWidth=opts.width??.32,tipKind=opts.tip??"glow";
       const splay=opts.splay??0;
@@ -130,27 +223,33 @@ globalThis.QuimiCraftAncientModels={
       for(let i=0;i<count;i++){
         const frac=i/(count-1);
         const width=baseWidth*(1-frac*.72);
-        const segLen=length*(1-frac*.16);
+        const segLen=length*(1-frac*.15);
         const joint=groupAt(anchor,0,i?segLen:0,0);
         const restZ=bend*(.25+frac*.45);
-        // Splay outward from base (+X rotation tilts +Y toward +Z outward) then curl menacingly upward!
         const restX=splay?(i===0?splay:i<3?-splay*.22:-splay*.30):0;
         joint.rotation.z=restZ;
         joint.rotation.x=restX;
         beam(joint,i%2?colors.carapace:colors.flesh,[0,-.05,0],[0,segLen+.07,0],width);
-        // Fleshy suckers / glowing nodules + bone barbs
+        // Overlapping sculpted dorsal chitin scale plate + double-row fleshy suckers!
         if(i>0&&i<count-1){
-          mesh(joint,sphere,i%2?colors.glow:colors.shade,0,segLen*.5,width*.52,width*.34,width*.28,width*.34);
-          if(opts.spikes)mesh(joint,fang,colors.teeth,0,segLen*.55,-width*.52,width*.40,width*.95,width*.40,-Math.PI*.45,0,0);
+          mesh(joint,shell,colors.carapace,0,segLen*.52,-width*.46,width*.78,segLen*.54,width*.34,.14,0,0);
+          for(const sSide of [-1,1]){
+            mesh(joint,ringLip,colors.flesh,sSide*width*.32,segLen*.48,width*.52,width*.22,width*.22,width*.20,0,sSide*.35,0);
+            mesh(joint,sphere,i%2?colors.glow:colors.shade,sSide*width*.32,segLen*.48,width*.56,width*.14,width*.14,width*.12);
+          }
+          if(opts.spikes)mesh(joint,fang,colors.teeth,0,segLen*.58,-width*.66,width*.40,width*1.02,width*.40,-Math.PI*.44,0,0);
         }
         if(i===count-1){
           if(tipKind==="eye"){
-            mesh(joint,sphere,colors.flesh,0,segLen*.92,0,width*1.65,width*1.55,width*1.65);
-            eldritchEye(joint,eyeList,colors,[0,segLen*1.04,-width*1.12],width*1.2,[0,0,0],true);
+            mesh(joint,shell,colors.carapace,0,segLen*.90,width*.24,width*1.78,width*1.68,width*1.58);
+            mesh(joint,fleshOrb,colors.flesh,0,segLen*.92,0,width*1.56,width*1.52,width*1.56);
+            eldritchEye(joint,eyeList,colors,[0,segLen*1.02,-width*1.12],width*1.28,[0,0,0],true);
           }else if(tipKind==="fang"){
-            mesh(joint,fang,colors.teeth,0,segLen*1.25,0,width*1.45,width*3.1,width*1.45);
+            mesh(joint,fang,colors.teeth,0,segLen*1.32,0,width*1.48,width*3.3,width*1.48);
+            mesh(joint,ringLip,colors.flesh,0,segLen*.82,0,width*1.05,width*1.05,width*.42,Math.PI/2,0,0);
           }else{
-            mesh(joint,gem,colors.glow,0,segLen*.95,0,width*.95,width*1.55,width*.95);
+            mesh(joint,fleshOrb,colors.sac,0,segLen*.96,0,width*1.15,width*1.62,width*1.15);
+            mesh(joint,gem,colors.glow,0,segLen*.96,0,width*.72,width*1.22,width*.72);
           }
         }
         segments.push({joint,rest:restZ,restX,phase:origin[0]*.9+origin[2]*.7+i*.72,index:i,amp:opts.amp??1});
@@ -428,214 +527,385 @@ globalThis.QuimiCraftAncientModels={
         return;
       }
 
-      // ============================================================
-      // COLOSSAL WORLD OF WARCRAFT-INSPIRED OLD GOD BOSSES
-      // ============================================================
-      const body=groupAt(g,0,0,0);
-      // Fleshy abyssal crater mound base ringed with bone spines
-      mesh(body,shell,shade,0,.38,0,1.92,.54,1.76);
-      mesh(body,shell,flesh,0,.68,0,1.56,.58,1.44);
-      for(let i=0;i<10;i++){
-        const a=i*Math.PI*2/10;
-        mesh(body,fang,i%2?carapace:teeth,Math.sin(a)*1.62,.52,Math.cos(a)*1.52,.22,.64,.22,.42*Math.cos(a),a,-.42*Math.sin(a));
-      }
-
-      // 1) SARVAZ — C'THUN (Colossal Great Eye + Ringed Fanged Maw + Watching Eye-Crown + Tentacles)
-      if(data.form==="prism"){
-        for(let i=0;i<8;i++){
-          const a=i*Math.PI/4,root=groupAt(g,Math.sin(a)*1.38,.28,Math.cos(a)*1.38);
-          root.rotation.y=a;
-          tendril(root,roots,eyes,colors,[0,0,0],.56,i%2?.14:-.14,{
-            count:6,width:.34,splay:.95,tip:i%2===0?"eye":"fang",spikes:i%2===1,amp:1.15
-          });
-        }
-        // Muscular stalk & chitinous pillar supporting the Great Eye
-        const core=groupAt(body,0,2.55,0);pulses.push({pivot:core,beat:.045});
-        mesh(body,bell,flesh,0,1.48,0,1.18,1.55,1.08);
-        mesh(body,shell,carapace,0,1.88,0,1.34,.82,1.24);
-        // Colossal ringed fanged maw directly below the Great Eye
-        toothyMaw(body,maws,colors,[0,1.35,-1.04],.78,.58,[.14,0,0],14,true);
-        // Two flanking snapping side maws
-        for(const side of [-1,1]){
-          toothyMaw(body,maws,colors,[side*1.08,1.25,-.48],.44,.32,[.08,-side*.88,0],8,true);
-        }
-        // C'Thun's Giant Cyclopean Great Eye framed by chitinous armor eyelids
-        const greatEye=groupAt(core,0,.78,0);pulses.push({pivot:greatEye,rock:.06});
-        mesh(greatEye,sphere,carapace,0,0,.22,1.18,1.24,1.05);
-        eldritchEye(greatEye,eyes,colors,[0,0,-.34],.98,[0,0,0],true);
-        // Jagged chitinous brow/eyelid armor plates framing the Great Eye
+      // 7. BLACK EMPIRE SOVEREIGN (XAL'THOS, PROFETA DO IMPÉRIO NEGRO — Faction Leader!)
+      if(data.form==="sovereign"){
+        const floatRoot=groupAt(g,0,.32,0);r.body=floatRoot;pulses.push({pivot:floatRoot,rock:.04,beat:.03});
+        // Billowing obsidian-chitin sovereign vestments + gilded Black Empire obelisk trim
+        mesh(floatRoot,bell,shade,0,1.08,0,.68,1.52,.56);
+        mesh(floatRoot,shell,carapace,0,1.62,-.06,.66,.74,.48);
+        mesh(floatRoot,flatBlade,colors.gold,0,1.22,-.46,.22,1.18,.08);
+        // Blazing Vertical Chest Eye framed in gilded Black Empire collar!
+        eldritchEye(floatRoot,eyes,colors,[0,1.68,-.48],.22,[0,0,0],true);
+        // 6 Writhing abyssal robe tentacles floating underneath
         for(let i=0;i<6;i++){
           const a=i*Math.PI/3;
-          mesh(greatEye,fang,carapace,Math.cos(a)*1.12,Math.sin(a)*1.12,.06,.38,.96,.34,0,0,a-Math.PI/2);
+          tendril(floatRoot,roots,eyes,colors,[Math.sin(a)*.38,.42,Math.cos(a)*.34],.20,Math.sin(a)*.22,{count:4,width:.11,pitch:Math.PI*.90,tip:i%2?"glow":"fang",amp:1.15});
         }
-        // Ring of 6 watching secondary eyes around the upper collar
+        // 6 Sweeping Winged Obsidian-Chitin Seraph-Void Wings studded with watching eyes!
+        for(const side of [-1,1]){
+          for(let w=0;w<3;w++){
+            const wing=groupAt(floatRoot,side*.46,1.94-w*.26,.28+w*.04);
+            wing.rotation.set(.10,side*(.35+w*.14),side*(.34-w*.28));
+            pulses.push({pivot:wing,rock:.07});
+            const len=1.28-w*.18;
+            beam(wing,carapace,[0,0,0],[side*len,.36-w*.16,.18],.14-w*.02);
+            mesh(wing,fang,shade,side*len*.68,.26-w*.12,.14,.28,len*.86,.12,0,0,-side*(Math.PI*.44-w*.10));
+            eldritchEye(wing,eyes,colors,[side*len*.56,.22-w*.08,-.04],.12-w*.015,[0,-side*.25,0],true);
+          }
+        }
+        // Counter-rotating Double Gilded Black Empire Halo Crown behind head!
+        const halo=groupAt(floatRoot,0,2.46,.32);pulses.push({pivot:halo,spin:.85});
+        mesh(halo,ringLip,colors.gold,0,0,0,.88,.88,.18,0,0,0);
+        mesh(halo,ringLip,glow,0,0,0,.68,.68,.12,0,0,0);
         for(let i=0;i<6;i++){
-          const a=(i+.5)*Math.PI/3;
-          eldritchEye(body,eyes,colors,[Math.sin(a)*1.24,2.08,Math.cos(a)*1.18],.26,[0,Math.atan2(-Math.sin(a),-Math.cos(a)),0],true);
+          const a=i*Math.PI/3;
+          mesh(halo,gem,i%2?glow:colors.gold,Math.sin(a)*.92,Math.cos(a)*.92,0,.11,.24,.09,0,0,-a);
         }
-        // Floating amber void crown shards
-        const crown=groupAt(body,0,4.35,0);pulses.push({pivot:crown,spin:.42});
-        for(let i=0;i<5;i++){
-          const a=i*Math.PI*2/5;
-          mesh(crown,gem,i%2?glow:carapace,Math.sin(a)*.92,Math.sin(i*1.7)*.14,Math.cos(a)*.92,.20,.52,.20);
+        // Sovereign Head: 6-eyed cephalopod prophet with gilded Black Empire obelisk crown & 6 face tendrils!
+        const head=groupAt(floatRoot,0,2.38,-.06);r.head=head;
+        mesh(head,fleshOrb,flesh,0,.08,0,.42,.48,.42);
+        mesh(head,shell,carapace,0,.28,.08,.38,.36,.42);
+        // Gilded Black Empire Obelisk Tiara
+        mesh(head,fang,colors.gold,0,.78,.02,.20,.72,.18);
+        for(const s of [-1,1]){
+          mesh(head,fang,colors.gold,s*.24,.64,.04,.14,.52,.14,0,0,-s*.28);
+          eldritchEye(head,eyes,colors,[s*.16,.16,-.36],.10,[0,-s*.22,0],true);
+          eldritchEye(head,eyes,colors,[s*.28,.04,-.28],.078,[0,-s*.46,0],true);
+          eldritchEye(head,eyes,colors,[s*.12,.32,-.32],.068,[-.20,-s*.16,0],true);
+        }
+        toothyMaw(head,maws,colors,[0,-.10,-.36],.19,.13,[0,0,0],8,false);
+        for(let t=0;t<6;t++){
+          const ox=(t-2.5)*.082;
+          tendril(head,roots,eyes,colors,[ox,-.16,-.32],.18,ox*1.1,{count:4,width:.058,pitch:Math.PI*.84,tip:t===0||t===5?"eye":"glow",amp:1.1});
+        }
+        // Articulated Sovereign Arms: Right holds Eternal-Eye Black Empire Greatstaff, Left channels Void Singularity!
+        for(const side of [-1,1]){
+          const arm=groupAt(floatRoot,side*.62,1.86,0);arm.userData.side=side;r.arms.push(arm);
+          mesh(arm,shell,carapace,side*.12,.14,0,.38,.32,.38,0,0,-side*.25);
+          mesh(arm,fang,colors.gold,side*.24,.34,0,.11,.36,.11,0,0,-side*.45);
+          beam(arm,shade,[side*.10,.02,0],[side*.18,-.66,-.16],.18);
+          if(side===1){
+            // Staff of the Eternal Eye
+            const staff=groupAt(arm,.20,-.70,-.24);staff.rotation.x=.22;
+            beam(staff,colors.gold,[0,-1.05,0],[0,1.42,0],.065);
+            mesh(staff,ringLip,colors.gold,0,1.72,0,.34,.34,.18,0,0,0);
+            eldritchEye(staff,eyes,colors,[0,1.72,-.04],.24,[0,0,0],true);
+            for(const p of [-1,1])mesh(staff,fang,carapace,p*.28,1.94,0,.09,.44,.09,0,0,-p*.25);
+          }else{
+            // Swirling Void Singularity Orb in left hand
+            const orb=groupAt(arm,-.22,-.74,-.28);pulses.push({pivot:orb,spin:2.4,beat:.12});
+            mesh(orb,sphere,shade,0,0,0,.18,.18,.18);
+            mesh(orb,ringLip,glow,0,0,0,.28,.28,.12,.6,0,.4);
+          }
+        }
+        r.ancient.motes=eldritchMotes(floatRoot,colors.accentHex,38,3.4,1.35);
+        return;
+      }
+
+      // 8. BLACK EMPIRE ZEALOT (FANÁTICO DO IMPÉRIO NEGRO — Ancient Faction Soldier!)
+      if(data.form==="zealot"){
+        const body=groupAt(g,0,1.26,0);r.body=body;
+        mesh(body,shell,carapace,0,.08,0,.48,.60,.34);
+        mesh(body,flatBlade,colors.gold,0,.12,-.30,.18,.52,.08);
+        mesh(body,gem,glow,0,.18,-.36,.09,.14,.05);
+        const head=groupAt(g,0,1.94,-.03);r.head=head;
+        mesh(head,shell,shade,0,.04,0,.28,.32,.28);
+        mesh(head,fang,colors.gold,0,.42,0,.12,.38,.14,-.14,0,0);
+        eldritchEye(head,eyes,colors,[0,.12,-.25],.072,[0,0,0],true);
+        eldritchEye(head,eyes,colors,[-.12,.02,-.24],.052,[0,.24,0],true);
+        eldritchEye(head,eyes,colors,[.12,.02,-.24],.052,[0,-.24,0],true);
+        for(let t=-1;t<=1;t++)tendril(head,roots,eyes,colors,[t*.07,-.14,-.22],.10,t*.35,{count:3,width:.042,pitch:Math.PI*.88,amp:.8});
+        for(const side of [-1,1]){
+          jointLeg(g,r,side*.20,0,.78,.78,.16,shade,carapace,side<0?0:Math.PI);
+          const arm=groupAt(g,side*.46,1.56,0);arm.userData.side=side;r.arms.push(arm);
+          mesh(arm,shell,carapace,side*.08,.08,0,.28,.24,.28,0,0,-side*.25);
+          if(side<0)eldritchEye(arm,eyes,colors,[side*.14,.12,-.24],.095,[0,side*.32,0],true);
+          else mesh(arm,fang,teeth,side*.16,.28,0,.10,.36,.10,0,0,-side*.45);
+          beam(arm,flesh,[side*.06,.02,0],[side*.12,-.58,-.10],.14);
+          if(side===1){
+            // Curved Jagged Void-Glaive
+            const glaive=groupAt(arm,.12,-.60,-.16);glaive.rotation.x=-.32;
+            beam(glaive,colors.gold,[0,0,.55],[0,0,-1.35],.045);
+            mesh(glaive,fang,glow,0,0,-1.68,.14,.64,.09,-Math.PI/2,0,0);
+            mesh(glaive,fang,carapace,0,.12,-1.28,.09,.36,.07,-Math.PI*.32,0,0);
+          }else{
+            // Living Chitin Eye-Shield!
+            const shield=groupAt(arm,-.24,-.42,-.18);shield.rotation.y=.38;
+            mesh(shield,shell,carapace,0,0,0,.10,.56,.42);
+            mesh(shield,ringLip,colors.gold,-.06,0,0,.38,.52,.10,0,Math.PI/2,0);
+            eldritchEye(shield,eyes,colors,[-.12,0,0],.18,[0,Math.PI/2,0],true);
+          }
+        }
+        return;
+      }
+
+      // 9. TWILIGHT CULTIST (CULTISTA DO CREPÚSCULO — Ancient Faction Peaceful Citizen!)
+      if(data.form==="cultist"){
+        const body=groupAt(g,0,1.02,0);r.body=body;
+        mesh(body,bell,shade,0,-.18,0,.44,1.24,.40);
+        mesh(body,flatBlade,colors.gold,0,.10,-.30,.12,.72,.05);
+        mesh(body,ringLip,carapace,0,.48,0,.38,.38,.18,Math.PI/2,0,0);
+        const head=groupAt(g,0,1.72,-.02);r.head=head;
+        mesh(head,bell,shade,0,.12,.04,.32,.44,.32,-.18,0,0);
+        mesh(head,sphere,dark,0,0,-.06,.22,.24,.20);
+        for(const s of [-1,1])mesh(head,sphere,smallGlow,s*.075,.02,-.24,.035,.028,.02);
+        for(const side of [-1,1]){
+          jointLeg(g,r,side*.16,0,.56,.56,.12,shade,dark,side<0?0:Math.PI);
+          const arm=groupAt(g,side*.36,1.38,0);arm.userData.side=side;r.arms.push(arm);
+          beam(arm,shade,[side*.04,0,0],[side*.08,-.46,-.12],.12);
+          if(side===1){
+            // Swinging Glowing Eye-Censer
+            const censer=groupAt(arm,.08,-.50,-.16);pulses.push({pivot:censer,rock:.14});
+            beam(censer,colors.gold,[0,0,0],[0,-.28,0],.020);
+            mesh(censer,gem,colors.gold,0,-.38,0,.13,.16,.13);
+            mesh(censer,sphere,glow,0,-.38,0,.09,.09,.09);
+          }else{
+            // Whispering Void Grimoire
+            mesh(arm,flatBlade,carapace,-.10,-.42,-.18,.22,.28,.07,.24,.32,0);
+            mesh(arm,sphere,glow,-.10,-.42,-.23,.05,.07,.02);
+          }
+        }
+        return;
+      }
+
+      // ============================================================
+      // COLOSSAL REFINED OLD GOD BOSSES (3D GEOMETRY & ORGANIC DETAIL OVERHAUL)
+      // ============================================================
+      const body=groupAt(g,0,0,0);
+      // Multi-tiered sculpted veined abyssal crater mound ringed with curved bone fangs & glowing subterranean veins!
+      mesh(body,shell,shade,0,.34,0,2.14,.56,1.98);
+      mesh(body,fleshOrb,flesh,0,.66,0,1.74,.62,1.62);
+      mesh(body,ringLip,carapace,0,.48,0,1.76,1.72,.38,Math.PI/2,0,0);
+      for(let i=0;i<14;i++){
+        const a=i*Math.PI*2/14;
+        mesh(body,fang,i%2?carapace:teeth,Math.sin(a)*1.78,.56,Math.cos(a)*1.68,.24,.76,.22,.48*Math.cos(a),a,-.48*Math.sin(a));
+        if(i%2===0){
+          beam(body,colors.vein,[Math.sin(a)*1.12,.52,Math.cos(a)*1.06],[Math.sin(a)*2.08,.14,Math.cos(a)*1.96],.075);
         }
       }
-      // 2) MORMUR — YOGG-SARON (Fiend of a Thousand Mouths + Clusters of Eyes + Crusher Tentacles)
-      else if(data.form==="chimes"){
+
+      // 1) SARVAZ — C'THUN (Colossal Cyclopean Great Eye + Armor Calyx + 3 Fanged Maws + 10 Tentacles + Double Halo)
+      if(data.form==="prism"){
         for(let i=0;i<10;i++){
-          const a=i*Math.PI*2/10,root=groupAt(g,Math.sin(a)*1.42,.26,Math.cos(a)*1.42);
+          const a=i*Math.PI/5,root=groupAt(g,Math.sin(a)*1.50,.28,Math.cos(a)*1.44);
           root.rotation.y=a;
-          tendril(root,roots,eyes,colors,[0,0,0],.58,i%2?.14:-.14,{
-            count:6,width:.35,splay:1.02,tip:i%3===0?"eye":"fang",spikes:true,amp:1.2
+          tendril(root,roots,eyes,colors,[0,0,0],.60,i%2?.15:-.15,{
+            count:7,width:.35,splay:.98,tip:i%2===0?"eye":"fang",spikes:i%2===1,amp:1.18
           });
         }
-        // Hulking bulbous Yogg-Saron dome of flesh & icy carapace ribs
-        const torso=groupAt(body,0,2.28,0);pulses.push({pivot:torso,beat:.055});
-        mesh(torso,shell,flesh,0,0,0,1.56,1.72,1.44);
-        mesh(torso,shell,carapace,0,.85,.12,1.22,1.18,1.16);
-        // Colossal central gaping maw packed with double rows of teeth
-        toothyMaw(torso,maws,colors,[0,-.05,-1.28],.96,.68,[0,0,0],16,false);
-        // Upper crown maw roaring skyward-forward
-        toothyMaw(torso,maws,colors,[0,1.24,-.78],.62,.46,[-.42,0,0],12,true);
-        // 4 flanking side maws gnashing all around the torso (Thousand Mouths!)
-        for(const [ang,yOff,rx,ry] of [[-.95,.42,.52,.38],[.95,.42,.52,.38],[-1.85,-.22,.48,.36],[1.85,-.22,.48,.36]]){
-          const rDist=1.34;
+        const core=groupAt(body,0,2.62,0);pulses.push({pivot:core,beat:.045});
+        mesh(body,bell,flesh,0,1.52,0,1.26,1.64,1.16);
+        mesh(body,shell,carapace,0,1.92,0,1.44,.88,1.34);
+        // 12 Sculpted Curved Calyx Armor Ribs cradling the stalk & Great Eye!
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI/6;
+          mesh(body,fang,i%2?carapace:colors.gold,Math.sin(a)*1.42,1.98,Math.cos(a)*1.34,.22,1.18,.20,.28*Math.cos(a),a,-.28*Math.sin(a));
+        }
+        // Colossal ringed fanged maw directly below the Great Eye + 2 flanking maws!
+        toothyMaw(body,maws,colors,[0,1.36,-1.14],.86,.62,[.14,0,0],16,true);
+        for(const side of [-1,1]){
+          toothyMaw(body,maws,colors,[side*1.16,1.28,-.52],.48,.34,[.08,-side*.88,0],10,true);
+        }
+        // C'Thun's Giant Cyclopean Great Eye framed by sweeping chitinous ocular focus eyelids!
+        const greatEye=groupAt(core,0,.84,0);pulses.push({pivot:greatEye,rock:.06});
+        mesh(greatEye,shell,carapace,0,0,.22,1.28,1.32,1.12);
+        mesh(greatEye,ringLip,colors.gold,0,0,-.12,1.14,1.14,.28,0,0,0);
+        eldritchEye(greatEye,eyes,colors,[0,0,-.34],1.06,[0,0,0],true);
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4;
+          mesh(greatEye,fang,i%2?carapace:teeth,Math.cos(a)*1.24,Math.sin(a)*1.24,.06,.38,1.08,.34,0,0,a-Math.PI/2);
+        }
+        // Ring of 8 watching perimeter eyes on sculpted fleshy sockets
+        for(let i=0;i<8;i++){
+          const a=(i+.5)*Math.PI/4;
+          eldritchEye(body,eyes,colors,[Math.sin(a)*1.34,2.14,Math.cos(a)*1.26],.27,[0,Math.atan2(-Math.sin(a),-Math.cos(a)),0],true);
+        }
+        // Double Counter-Rotating Void-Gold Crown Halo above the Great Eye!
+        const crown=groupAt(body,0,4.55,0);pulses.push({pivot:crown,spin:.48});
+        mesh(crown,ringLip,colors.gold,0,0,0,1.18,1.18,.14,Math.PI/2,0,0);
+        for(let i=0;i<6;i++){
+          const a=i*Math.PI/3;
+          mesh(crown,gem,i%2?glow:colors.gold,Math.sin(a)*1.12,Math.sin(i*1.7)*.16,Math.cos(a)*1.12,.22,.58,.22);
+        }
+        const innerCrown=groupAt(body,0,4.48,0);pulses.push({pivot:innerCrown,spin:-.76});
+        mesh(innerCrown,ringLip,glow,0,0,0,.78,.78,.10,Math.PI/2+.22,0,0);
+        r.ancient.motes=eldritchMotes(body,colors.accentHex,44,5.2,2.2);
+      }
+      // 2) MORMUR — YOGG-SARON (Fiend of a Thousand Mouths: 9 Maws + 16 Frost Eyes + 10 Spiked Crusher Tentacles + 8 Bone Spires!)
+      else if(data.form==="chimes"){
+        for(let i=0;i<10;i++){
+          const a=i*Math.PI*2/10,root=groupAt(g,Math.sin(a)*1.50,.26,Math.cos(a)*1.46);
+          root.rotation.y=a;
+          tendril(root,roots,eyes,colors,[0,0,0],.62,i%2?.15:-.15,{
+            count:7,width:.36,splay:1.04,tip:i%3===0?"eye":"fang",spikes:true,amp:1.22
+          });
+        }
+        const torso=groupAt(body,0,2.34,0);pulses.push({pivot:torso,beat:.055});
+        mesh(torso,fleshOrb,flesh,0,0,0,1.66,1.80,1.52);
+        mesh(torso,shell,carapace,0,.90,.12,1.34,1.26,1.24);
+        // Sculpted frost-chitin dorsal armor arches & glowing cryogenic veins
+        for(let i=0;i<6;i++){
+          const a=i*Math.PI/3;
+          beam(torso,colors.vein,[Math.sin(a)*1.24,-1.05,Math.cos(a)*1.16],[Math.sin(a)*1.08,1.58,Math.cos(a)*1.02],.075);
+        }
+        // Colossal central gaping maw + roaring crown maw + 6 flanking/cheek/rear maws = 9 gnashing mouths!
+        toothyMaw(torso,maws,colors,[0,-.05,-1.38],1.04,.74,[0,0,0],18,false);
+        toothyMaw(torso,maws,colors,[0,1.32,-.82],.68,.50,[-.42,0,0],14,true);
+        for(const [ang,yOff,rx,ry] of [[-.92,.46,.56,.40],[.92,.46,.56,.40],[-1.85,-.20,.52,.38],[1.85,-.20,.52,.38],[-.68,-.88,.42,.30],[.68,-.88,.42,.30]]){
+          const rDist=1.42;
           toothyMaw(torso,maws,colors,[Math.sin(ang)*rDist,yOff,-Math.cos(ang)*rDist],rx,ry,[0,-ang,0],10,true);
         }
-        // Back maw so it's horrific from all 360 degrees
-        toothyMaw(torso,maws,colors,[0,.38,1.32],.64,.48,[0,Math.PI,0],10,true);
-        // Clusters of peering frost-blue eyes between the maws
+        toothyMaw(torso,maws,colors,[0,.40,1.42],.70,.52,[0,Math.PI,0],12,true);
+        // 16 Peering icy-blue eldritch eyes clustered between the maws!
         const eyeSpots=[
-          [-.58,.78,-1.18,.21],[.58,.78,-1.18,.22],[0,.88,-1.26,.25],
-          [-.92,.02,-1.04,.17],[.92,.02,-1.04,.17],[-.36,-.82,-1.22,.16],[.36,-.82,-1.22,.16],
-          [-1.12,.92,-.54,.19],[1.12,.92,-.54,.19],[-.72,1.58,-.42,.17],[.72,1.58,-.42,.17],
-          [-.55,.95,1.08,.18],[.55,.95,1.08,.18]
+          [-.60,.82,-1.28,.22],[.60,.82,-1.28,.23],[0,.94,-1.36,.26],
+          [-.98,.04,-1.12,.18],[.98,.04,-1.12,.18],[-.38,-.90,-1.30,.17],[.38,-.90,-1.30,.17],
+          [-1.20,.96,-.56,.20],[1.20,.96,-.56,.20],[-.76,1.66,-.44,.18],[.76,1.66,-.44,.18],
+          [-.58,1.02,1.16,.19],[.58,1.02,1.16,.19],[0,1.82,-.14,.22],[-1.36,-.44,.22,.16],[1.36,-.44,.22,.16]
         ];
         for(const [ex,ey,ez,es] of eyeSpots){
           eldritchEye(torso,eyes,colors,[ex,ey,ez],es,[0,Math.atan2(-ex,-ez),0],true);
         }
-        // Ribbed icy bone-chime spines arcing out of the shoulders
-        for(let i=0;i<6;i++){
-          const a=i*Math.PI/3;
-          mesh(torso,fang,carapace,Math.sin(a)*1.38,1.22,Math.cos(a)*1.38,.28,1.25,.28,.35*Math.cos(a),a,-.35*Math.sin(a));
-        }
-      }
-      // 3) NACREON — N'ZOTH (Hooded Abyssal Mantle + Constellation of Glowing Eyes + Fanged Maw + Deep Tentacles)
-      else if(data.form==="shell"){
+        // 8 Jagged cathedral bone-chime spires arcing out from the crown!
         for(let i=0;i<8;i++){
-          const a=i*Math.PI/4,root=groupAt(g,Math.sin(a)*1.40,.24,Math.cos(a)*1.40);
+          const a=i*Math.PI/4;
+          mesh(torso,fang,i%2?carapace:teeth,Math.sin(a)*1.46,1.32,Math.cos(a)*1.42,.30,1.42,.28,.38*Math.cos(a),a,-.38*Math.sin(a));
+          mesh(torso,gem,glow,Math.sin(a)*1.62,1.86,Math.cos(a)*1.58,.11,.26,.11);
+        }
+        r.ancient.motes=eldritchMotes(body,colors.accentHex,46,5.2,2.3);
+      }
+      // 3) NACREON — N'ZOTH (Layered Cephalopod Hood + 15-Eye Constellation + Twin Oral Feelers + 10 Abyssal Tentacles)
+      else if(data.form==="shell"){
+        for(let i=0;i<10;i++){
+          const a=i*Math.PI/5,root=groupAt(g,Math.sin(a)*1.48,.24,Math.cos(a)*1.44);
+          root.rotation.y=a;
+          tendril(root,roots,eyes,colors,[0,0,0],.66,i%2?.15:-.15,{
+            count:7,width:.34,splay:1.10,tip:i%2?"eye":"glow",amp:1.28
+          });
+        }
+        const mantle=groupAt(body,0,2.58,0);pulses.push({pivot:mantle,rock:.07,beat:.04});
+        // Iconic layered N'Zoth hooded cephalopod carapace (5 overlapping curved dorsal armor tiers!)
+        mesh(mantle,shell,carapace,0,.58,.28,1.76,2.04,1.18,-.18,0,0);
+        for(let tier=0;tier<4;tier++){
+          mesh(mantle,shell,tier%2?carapace:shade,0,1.44-tier*.48,.34+tier*.08,1.62-tier*.12,.54,1.08,-.22,0,0);
+        }
+        mesh(mantle,fleshOrb,flesh,0,-.12,-.16,1.42,1.46,1.14);
+        // Sweeping serrated carapace hood-horns & glowing nacreous fin crests + twin pairs of oral cheek-feelers!
+        for(const side of [-1,1]){
+          mesh(mantle,fang,carapace,side*1.48,1.22,.16,.44,1.86,.40,-.16,0,-side*.46);
+          mesh(mantle,fang,teeth,side*1.70,.36,-.12,.36,1.38,.34,.12,0,-side*.78);
+          mesh(mantle,fang,glow,side*1.12,1.76,.22,.20,1.12,.18,-.24,0,-side*.28);
+          tendril(mantle,roots,eyes,colors,[side*.88,-.72,-.86],.34,side*.34,{count:5,width:.18,pitch:Math.PI*.78,tip:"glow",amp:1.15});
+          tendril(mantle,roots,eyes,colors,[side*1.12,-.36,-.72],.28,side*.42,{count:5,width:.14,pitch:Math.PI*.72,tip:"eye",amp:1.2});
+        }
+        // Grand Central Vertical Eye of N'Zoth + 14-eye sweeping bioluminescent constellation!
+        eldritchEye(mantle,eyes,colors,[0,.84,-.96],.64,[-.08,0,0],true);
+        for(const side of [-1,1]){
+          eldritchEye(mantle,eyes,colors,[side*.58,1.24,-.76],.28,[-.16,-side*.28,0],true);
+          eldritchEye(mantle,eyes,colors,[side*.98,.80,-.66],.33,[-.05,-side*.46,0],true);
+          eldritchEye(mantle,eyes,colors,[side*.68,.40,-.94],.24,[.04,-side*.30,0],true);
+          eldritchEye(mantle,eyes,colors,[side*1.24,.18,-.48],.26,[.08,-side*.62,0],true);
+          eldritchEye(mantle,eyes,colors,[side*.38,1.70,-.54],.22,[-.28,-side*.20,0],true);
+          eldritchEye(mantle,eyes,colors,[side*.82,1.52,-.46],.19,[-.24,-side*.42,0],true);
+          eldritchEye(mantle,eyes,colors,[side*1.04,-.24,-.68],.18,[.14,-side*.54,0],true);
+        }
+        toothyMaw(mantle,maws,colors,[0,-.68,-1.04],.98,.60,[.08,0,0],16,false);
+        toothyMaw(body,maws,colors,[0,.92,-1.26],.58,.40,[.18,0,0],12,true);
+        r.ancient.motes=eldritchMotes(body,colors.accentHex,46,5.4,2.3);
+      }
+      // 4) VELTRIO — Y'SHAARJ (Beating Crimson Heart + Bone Ribcage + TRUE 7 JAWS: 5 Roaring Hydra Heads + Chest Maw + Belly Maw!)
+      else if(data.form==="heart"){
+        for(let i=0;i<10;i++){
+          const a=i*Math.PI/5,root=groupAt(g,Math.sin(a)*1.52,.26,Math.cos(a)*1.46);
           root.rotation.y=a;
           tendril(root,roots,eyes,colors,[0,0,0],.62,i%2?.15:-.15,{
-            count:7,width:.33,splay:1.08,tip:i%2?"eye":"glow",amp:1.25
+            count:7,width:.36,splay:1.00,tip:i%2===0?"fang":"eye",spikes:true,amp:1.22
           });
         }
-        const mantle=groupAt(body,0,2.52,0);pulses.push({pivot:mantle,rock:.07,beat:.04});
-        // Iconic curved hooded N'Zoth cephalopod dome/carapace crest
-        mesh(mantle,shell,carapace,0,.55,.26,1.64,1.92,1.12,-.18,0,0);
-        mesh(mantle,shell,flesh,0,-.12,-.16,1.34,1.38,1.08);
-        // sweeping carapace ridges/horns framing the hood
+        // Central beating eldritch heart encased in curved bone-carapace thoracic ribcage & crimson pulsing veins!
+        const heart=groupAt(body,0,2.04,0);pulses.push({pivot:heart,beat:.11});
+        mesh(heart,fleshOrb,flesh,0,0,0,1.38,1.54,1.26);
+        mesh(heart,gem,glow,0,.06,-.66,.58,.96,.56);
+        // Maw #6 (Chest Maw) & Maw #7 (Belly Maw)!
+        toothyMaw(heart,maws,colors,[0,.06,-1.16],.82,.60,[0,0,0],14,false);
+        toothyMaw(body,maws,colors,[0,.96,-1.28],.56,.40,[.18,0,0],10,true);
         for(const side of [-1,1]){
-          mesh(mantle,fang,carapace,side*1.38,1.12,.14,.42,1.65,.38,-.15,0,-side*.48);
-          mesh(mantle,fang,carapace,side*1.58,.32,-.12,.34,1.25,.32,.12,0,-side*.76);
-          // 2 upper oral feeler tentacles dangling from cheeks
-          tendril(mantle,roots,eyes,colors,[side*.86,-.74,-.82],.32,side*.32,{count:5,width:.17,pitch:Math.PI*.78,tip:"glow",amp:1.1});
-        }
-        // Grand Central Vertical Eye of N'Zoth
-        eldritchEye(mantle,eyes,colors,[0,.82,-.88],.58,[-.08,0,0],true);
-        // Constellation of 10 glowing eyes sweeping across the hooded carapace
-        for(const side of [-1,1]){
-          eldritchEye(mantle,eyes,colors,[side*.56,1.18,-.72],.26,[-.16,-side*.28,0],true);
-          eldritchEye(mantle,eyes,colors,[side*.94,.76,-.62],.31,[-.05,-side*.46,0],true);
-          eldritchEye(mantle,eyes,colors,[side*.64,.38,-.88],.22,[.04,-side*.30,0],true);
-          eldritchEye(mantle,eyes,colors,[side*1.16,.18,-.46],.24,[.08,-side*.62,0],true);
-          eldritchEye(mantle,eyes,colors,[side*.36,1.62,-.52],.20,[-.28,-side*.20,0],true);
-        }
-        // Wide abyssal fanged maw under the eye constellation
-        toothyMaw(mantle,maws,colors,[0,-.66,-.98],.92,.56,[.08,0,0],14,false);
-        // Secondary toothed breathing-maw on the lower belly
-        toothyMaw(body,maws,colors,[0,.92,-1.18],.54,.38,[.18,0,0],10,true);
-      }
-      // 4) VELTRIO — Y'SHAARJ (Pulsing Crimson Heart + Multi-Headed Fanged Jaws + Ruby Eyes + Blood Tentacles)
-      else if(data.form==="heart"){
-        for(let i=0;i<8;i++){
-          const a=i*Math.PI/4,root=groupAt(g,Math.sin(a)*1.44,.26,Math.cos(a)*1.44);
-          root.rotation.y=a;
-          tendril(root,roots,eyes,colors,[0,0,0],.58,i%2?.14:-.14,{
-            count:6,width:.35,splay:.98,tip:i%2===0?"fang":"eye",spikes:true,amp:1.2
-          });
-        }
-        // Central beating eldritch heart encased in bone-carapace ribs
-        const heart=groupAt(body,0,1.98,0);pulses.push({pivot:heart,beat:.11});
-        mesh(heart,shell,flesh,0,0,0,1.28,1.42,1.18);
-        mesh(heart,gem,glow,0,0,-.62,.52,.86,.52);
-        // Ribbed crimson-bone cage + gaping chest-maw
-        toothyMaw(heart,maws,colors,[0,-.08,-1.08],.78,.60,[0,0,0],14,false);
-        for(const side of [-1,1]){
-          for(let k=0;k<3;k++){
-            mesh(heart,fang,carapace,side*(1.12-k*.06),-.5+k*.52,-.22,.24,.88,.24,.2,0,-side*(1.15-k*.12));
+          for(let k=0;k<4;k++){
+            mesh(heart,fang,k%2?carapace:teeth,side*(1.20-k*.06),-.62+k*.46,-.24,.26,1.02,.24,.22,0,-side*(1.18-k*.10));
           }
-          eldritchEye(heart,eyes,colors,[side*.72,.58,-.92],.22,[0,-side*.38,0],true);
-          eldritchEye(heart,eyes,colors,[side*.94,-.34,-.74],.18,[0,-side*.55,0],true);
+          eldritchEye(heart,eyes,colors,[side*.78,.62,-.98],.24,[0,-side*.38,0],true);
+          eldritchEye(heart,eyes,colors,[side*1.02,-.32,-.78],.20,[0,-side*.55,0],true);
         }
-        // 3 Towering Snapping Horror-Heads (Y'Shaarj's multi-headed silhouette!)
+        // 5 Towering Snapping Hydra-Heads (Maws #1–#5) = TRUE SEVEN JAWS OF VELTRIO!
         const heads=[
-          {x:0,y:3.96,z:-.22,scale:1.05,yaw:0},
-          {x:-1.38,y:3.28,z:-.16,scale:.84,yaw:.36},
-          {x:1.38,y:3.28,z:-.16,scale:.84,yaw:-.36}
+          {x:0,y:4.24,z:-.24,scale:1.12,yaw:0},
+          {x:-1.38,y:3.64,z:-.20,scale:.88,yaw:.34},
+          {x:1.38,y:3.64,z:-.20,scale:.88,yaw:-.34},
+          {x:-1.92,y:2.56,z:-.12,scale:.74,yaw:.62},
+          {x:1.92,y:2.56,z:-.12,scale:.74,yaw:-.62}
         ];
         for(const h of heads){
-          beam(body,flesh,[h.x*.32,2.15,0],[h.x,h.y-.32,h.z],.44*h.scale);
+          const midX=h.x*.56,midY=2.12+(h.y-2.12)*.52,midZ=h.z*.5;
+          beam(body,flesh,[h.x*.28,2.10,0],[midX,midY,midZ],.44*h.scale);
+          beam(body,carapace,[midX,midY,midZ],[h.x,h.y-.30,h.z],.38*h.scale);
           const head=groupAt(body,h.x,h.y,h.z);
           head.rotation.y=h.yaw;
           pulses.push({pivot:head,beat:.07,rock:.09});
-          mesh(head,shell,carapace,0,.18,.14,.74*h.scale,.68*h.scale,.78*h.scale);
-          mesh(head,fang,teeth,0,.78,.28,.22*h.scale,.62*h.scale,.22*h.scale,-.32,0,0);
-          // Each head has its own gaping fanged maw + 4 burning eyes!
-          toothyMaw(head,maws,colors,[0,-.12,-.58*h.scale],.54*h.scale,.40*h.scale,[.06,0,0],10,false);
-          eldritchEye(head,eyes,colors,[-.34*h.scale,.24*h.scale,-.54*h.scale],.18*h.scale,[0,.26,0],true);
-          eldritchEye(head,eyes,colors,[.34*h.scale,.24*h.scale,-.54*h.scale],.18*h.scale,[0,-.26,0],true);
-          eldritchEye(head,eyes,colors,[0,.42*h.scale,-.52*h.scale],.15*h.scale,[-.18,0,0],true);
+          mesh(head,shell,carapace,0,.18,.14,.78*h.scale,.72*h.scale,.84*h.scale);
+          mesh(head,fang,teeth,0,.84,.28,.24*h.scale,.72*h.scale,.24*h.scale,-.32,0,0);
+          for(const s of [-1,1])mesh(head,fang,carapace,s*.48*h.scale,.58*h.scale,.22,.16*h.scale,.54*h.scale,.16*h.scale,-.2,0,-s*.48);
+          toothyMaw(head,maws,colors,[0,-.12,-.62*h.scale],.56*h.scale,.42*h.scale,[.06,0,0],10,false);
+          eldritchEye(head,eyes,colors,[-.34*h.scale,.26*h.scale,-.58*h.scale],.19*h.scale,[0,.26,0],true);
+          eldritchEye(head,eyes,colors,[.34*h.scale,.26*h.scale,-.58*h.scale],.19*h.scale,[0,-.26,0],true);
+          eldritchEye(head,eyes,colors,[0,.44*h.scale,-.56*h.scale],.16*h.scale,[-.18,0,0],true);
         }
+        r.ancient.motes=eldritchMotes(body,colors.accentHex,48,5.4,2.4);
       }
-      // 5) FERMENTO — G'HUUN / ROT-FLESH OLD GOD (Bulbous Pustule-Maws + Multi-Eye Clusters + Bile Tentacles)
+      // 5) FERMENTO — G'HUUN / ROT-FLESH OLD GOD (Armored Spore-Cap + Glowing Acid Gills + 6 Translucent Pustule Maws + 10 Bile Tentacles)
       else{
-        for(let i=0;i<8;i++){
-          const a=i*Math.PI/4,root=groupAt(g,Math.sin(a)*1.38,.24,Math.cos(a)*1.38);
+        for(let i=0;i<10;i++){
+          const a=i*Math.PI/5,root=groupAt(g,Math.sin(a)*1.48,.24,Math.cos(a)*1.44);
           root.rotation.y=a;
-          tendril(root,roots,eyes,colors,[0,0,0],.56,i%2?.14:-.14,{
-            count:6,width:.33,splay:1.0,tip:i%2===0?"eye":"glow",amp:1.18
+          tendril(root,roots,eyes,colors,[0,0,0],.60,i%2?.15:-.15,{
+            count:7,width:.35,splay:1.02,tip:i%2===0?"eye":"glow",amp:1.22
           });
         }
-        const stalk=groupAt(body,0,2.28,0);pulses.push({pivot:stalk,beat:.065});
-        mesh(stalk,bell,flesh,0,-.32,0,.92,2.15,.92);
-        // Giant bulbous fleshy cap with gaping under-maw
-        const cap=groupAt(stalk,0,1.25,0);pulses.push({pivot:cap,rock:.08});
-        mesh(cap,shell,carapace,0,.22,0,1.72,.88,1.62);
-        mesh(cap,shell,flesh,0,-.15,0,1.45,.66,1.38);
-        // Massive central spore-maw packed with teeth
-        toothyMaw(stalk,maws,colors,[0,.24,-1.04],.86,.62,[.12,0,0],14,true);
-        // 4 bloated pustule sacs around the torso, each with a smaller fanged maw and cluster of bulging eyes
-        for(let i=0;i<4;i++){
-          const a=(i+.5)*Math.PI/2,sx=Math.sin(a)*1.18,sz=Math.cos(a)*1.18;
-          const sac=groupAt(stalk,sx,-.22+(i%2)*.48,sz);
-          pulses.push({pivot:sac,beat:.09});
-          mesh(sac,sphere,flesh,0,0,0,.64,.56,.64);
+        const stalk=groupAt(body,0,2.34,0);pulses.push({pivot:stalk,beat:.065});
+        mesh(stalk,bell,flesh,0,-.30,0,1.02,2.24,1.02);
+        // Sculpted segmented fungal-chitin cap + glowing acid-bile lamellae gills underneath!
+        const cap=groupAt(stalk,0,1.32,0);pulses.push({pivot:cap,rock:.08});
+        mesh(cap,shell,carapace,0,.26,0,1.88,.96,1.76);
+        mesh(cap,fleshOrb,flesh,0,-.14,0,1.58,.72,1.50);
+        for(let gIdx=0;gIdx<12;gIdx++){
+          const ga=gIdx*Math.PI/6;
+          mesh(cap,flatBlade,colors.vein,Math.sin(ga)*1.08,-.32,Math.cos(ga)*1.02,.08,.36,.78,0,ga,0);
+        }
+        // Massive central spore-maw packed with triple-ring teeth
+        toothyMaw(stalk,maws,colors,[0,.24,-1.14],.94,.66,[.12,0,0],16,true);
+        // 6 Bloated translucent pulsing spore-pustule sacs, each bearing its own snapping maw & compound eyes!
+        for(let i=0;i<6;i++){
+          const a=(i+.5)*Math.PI/3,sx=Math.sin(a)*1.28,sz=Math.cos(a)*1.24;
+          const sac=groupAt(stalk,sx,-.24+(i%2)*.52,sz);
+          pulses.push({pivot:sac,beat:.10});
+          mesh(sac,fleshOrb,colors.sac,0,0,0,.68,.60,.68);
+          mesh(sac,sphere,glow,0,0,0,.38,.34,.38);
           const yaw=Math.atan2(-sx,-sz);
-          toothyMaw(sac,maws,colors,[Math.sin(a)*.52,-.04,Math.cos(a)*.52],.36,.28,[0,yaw,0],8,true);
-          eldritchEye(sac,eyes,colors,[Math.sin(a+.28)*.55,.28,Math.cos(a+.28)*.55],.16,[-.2,yaw+.25,0],false);
-          eldritchEye(sac,eyes,colors,[Math.sin(a-.26)*.54,.24,Math.cos(a-.26)*.54],.13,[-.18,yaw-.25,0],false);
+          toothyMaw(sac,maws,colors,[Math.sin(a)*.56,-.04,Math.cos(a)*.56],.38,.30,[0,yaw,0],8,true);
+          eldritchEye(sac,eyes,colors,[Math.sin(a+.28)*.58,.28,Math.cos(a+.28)*.58],.16,[-.2,yaw+.25,0],false);
+          eldritchEye(sac,eyes,colors,[Math.sin(a-.26)*.56,.24,Math.cos(a-.26)*.56],.13,[-.18,yaw-.25,0],false);
         }
-        // Clusters of glowing bulging eyes studding the upper cap dome
-        for(let i=0;i<7;i++){
-          const a=i*Math.PI*2/7;
-          eldritchEye(cap,eyes,colors,[Math.sin(a)*1.38,.36,Math.cos(a)*1.28],.22,[-.26,Math.atan2(-Math.sin(a),-Math.cos(a)),0],true);
+        // 9 Glowing bulging compound eyes studding the upper fungal cap dome
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4;
+          eldritchEye(cap,eyes,colors,[Math.sin(a)*1.48,.42,Math.cos(a)*1.38],.24,[-.28,Math.atan2(-Math.sin(a),-Math.cos(a)),0],true);
         }
-        eldritchEye(cap,eyes,colors,[0,.98,-.24],.38,[-.85,0,0],true);
+        eldritchEye(cap,eyes,colors,[0,1.08,-.22],.42,[-.85,0,0],true);
+        r.ancient.motes=eldritchMotes(body,colors.accentHex,48,5.2,2.3);
       }
     }
 
     function pose(r,time,phase,stride,charge){
-      const {roots,pulses,eyes,maws}=r.ancient;
+      const {roots,pulses,eyes,maws,motes}=r.ancient;
       // Writhing sinusoidal S-wave tentacles
       for(const seg of roots){
         const wave=Math.sin(time*(2.8+stride*7+charge*3.2)+phase+seg.phase);
@@ -660,7 +930,7 @@ globalThis.QuimiCraftAncientModels={
         eye.iris.rotation.y=dart*.28;
         eye.iris.rotation.x=Math.sin(time*1.3+eye.phase*2.2)*.18;
       }
-      // Gnashing / snapping fanged Maws (yawn wide open when charging attack!)
+      // Gnashing / snapping fanged Maws + writhing tongues
       for(const maw of maws){
         const chomp=.5+.5*Math.sin(time*(3.4+charge*5.5)+phase+maw.phase);
         const open=Math.min(1,chomp*.55+charge*.68);
@@ -674,11 +944,31 @@ globalThis.QuimiCraftAncientModels={
           maw.upper.rotation.x=-(.08+open*.48);
           maw.lower.rotation.x=.08+open*.52;
         }
+        if(maw.tongue){
+          maw.tongue.rotation.y=Math.sin(time*5.2+maw.phase)*.36;
+          maw.tongue.rotation.x=Math.cos(time*4.1+maw.phase)*.22;
+          maw.tongue.scale.z=.65+open*.58;
+        }
         const ts=maw.throatScale,gPulse=.86+open*.28;
         maw.throat.scale.set(ts[0]*gPulse,ts[1]*gPulse,ts[2]*gPulse);
       }
+      // Swirling eldritch void-mote particles
+      if(motes){
+        const pos=motes.pts.geometry.attributes.position,s=motes.seeds;
+        for(let i=0;i<motes.count;i++){
+          const life=(s[i*3+2]+time*(.16+charge*.14))%1;
+          const a=s[i*3]+time*(.55+charge*.65)+life*2.4;
+          const r=s[i*3+1]*(1-life*.28);
+          pos.setXYZ(i,Math.cos(a)*r,life*motes.height,Math.sin(a)*r);
+        }
+        pos.needsUpdate=true;
+      }
       if(r.head)r.head.rotation.x=Math.sin(time*4+phase)*stride*.12-charge*.24;
-      if(r.arms.length)for(const arm of r.arms)arm.rotation.x=Math.sin(time*8*stride+arm.userData.side)*stride*.34-charge*.72;
+      if(r.arms.length)for(const arm of r.arms){
+        const sw=Math.sin(time*8*stride+arm.userData.side);
+        arm.rotation.x=sw*stride*.34+charge*1.15;
+        if(arm.userData.lower)arm.userData.lower.rotation.x=Math.max(0,sw)*stride*.32+charge*.45;
+      }
     }
 
     // Visual corruption attachment for ANY corrupted nearby mob (writhing tentacles + glowing eyes + void halo)

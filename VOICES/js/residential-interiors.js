@@ -185,6 +185,8 @@
     }
     const foyer=zone('Entrada',Math.max(0,entry[0]-3.8),Math.max(privateY,entry[1]-3.2),Math.min(7.6,w-Math.max(0,entry[0]-3.8)),2.2,p.floor);
     added(entryFurniture[(index+scheme)%entryFurniture.length],foyer,scheme%2?.24:.76,.49);
+    if(id==='interior-horizonte-303')added('apartment-painting-easel',living,.82,.34);
+    if(id==='interior-horizonte-304')added('apartment-laundry-hamper',bath,.35,.66);
 
     const [matX,matY]=d.spawn.map(v=>(v+.5)*T);
     d.homeInterior={version:1,kind:apartment?'apartment':'house',footprint:shape,palette,feature:item.id,

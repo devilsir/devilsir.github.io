@@ -96,6 +96,26 @@ export const FACTIONS = {
     lore: 'Gangue armada que domina túneis e subestações. Atacam quem entra no território sem pagar pedágio.',
     buysFootage: { entity: 0.7, situation: 0.9, faction: 1.5 },
   },
+  jerry: {
+    name: 'Seguidores de Jerry',
+    long: 'Os que tocaram na arara',
+    hex: '#3f8cff',
+    kind: 'member',
+    armed: false,
+    fleeEntities: true,
+    converts: true, // capturam pessoas para levar até Jerry (game/jerry/)
+    recruitable: false, // lavagem cerebral irreversível
+    loyalty: 1,
+    look: { body: 0x2a4a8a, joints: 0x10203a, acc: 'feather' },
+    names: ['Irmão Pena', 'Irmã Semente', 'Devoto Arara', 'Mãe Plumagem', 'Neófito Bico', 'Irmão Girassol'],
+    greet: {
+      friendly: 'Amigo de Jerry é nosso amigo. Todos saúdam Jerry!',
+      neutral: 'Você já conheceu Jerry? Ele quer te conhecer. Só um toque. Todos saúdam Jerry.',
+      unfriendly: 'Jerry viu o que você fez. Jerry vê tudo.',
+    },
+    lore: 'Exploradores que tocaram em Jerry (Entidade 7) e tiveram a mente reescrita. Veneram a arara-azul como um deus, espalham panfletos falsos e capturam gente para levar até ele. Odeiam a M.E.G.',
+    buysFootage: { entity: 0.5, situation: 0.5, faction: 0.3 },
+  },
   independentes: {
     name: 'Sem grupo',
     long: 'Independentes',
@@ -130,6 +150,11 @@ export const RELATIONS = {
   'errantes|culto': -45,
   'errantes|saqueadores': -60,
   'culto|saqueadores': -35,
+  'jerry|meg': -85,
+  'jerry|bntg': -45,
+  'jerry|errantes': -45,
+  'jerry|culto': -50,
+  'jerry|saqueadores': -50,
 };
 
 /** Domínio inicial de cada andar (null = território livre). */
@@ -147,7 +172,13 @@ export const START_CONTROL = {
 };
 
 /** Reputação inicial do jogador. */
-export const START_REP = { meg: 10, bntg: 10, errantes: 5, culto: -10, saqueadores: -35, independentes: 0 };
+export const START_REP = { meg: 10, bntg: 10, errantes: 5, culto: -10, saqueadores: -35, jerry: -15, independentes: 0 };
+
+/**
+ * Lealdade ao grupo (0..1): quanto mais alta, mais difícil recrutar um membro
+ * para o seu grupo (game/party/recruit.js). `recruitable: false` = impossível.
+ */
+export const LOYALTY = { meg: 0.75, bntg: 0.65, errantes: 0.45, culto: 0.85, saqueadores: 0.6, jerry: 1, independentes: 0.15 };
 
 /** Faixas de reputação → postura. */
 export const STANCES = [
@@ -155,7 +186,7 @@ export const STANCES = [
   { min: 25, id: 'friendly', label: 'amigável', priceMul: 0.85 },
   { min: -20, id: 'neutral', label: 'neutro', priceMul: 1 },
   { min: -50, id: 'unfriendly', label: 'desconfiado', priceMul: 1.35 },
-  { min: -101, id: 'hostile', label: 'hostil', priceMul: 99 },
+  { min: -101, id: 'hostile', label: 'inimigo', priceMul: 99 },
 ];
 
 /** Quando dois grupos se atacam ao se ver. */
@@ -163,10 +194,11 @@ export const HOSTILE_BELOW = -40;
 
 /** O que cada grupo vende (por dinheiro) além do catálogo geral. */
 export const FACTION_STOCK = {
-  meg: ['battery', 'almond_water', 'ration', 'tape'],
-  bntg: ['battery', 'almond_water', 'ration', 'tape', 'part', 'scrap', 'fuel', 'record', 'key_hub_02', 'key_hub_05'],
-  errantes: ['ration', 'wood', 'almond_water', 'tape'],
+  meg: ['battery', 'almond_water', 'ration', 'tape', 'cereal_bar', 'flare', 'ammo'],
+  bntg: ['battery', 'almond_water', 'ration', 'tape', 'part', 'scrap', 'fuel', 'record', 'sunflower_seeds', 'key_hub_02', 'key_hub_05', 'lighter', 'matches', 'rope', 'cereal_bar', 'copper', 'iron'],
+  errantes: ['ration', 'wood', 'almond_water', 'tape', 'sunflower_seeds', 'matches', 'rope', 'stone', 'bat'],
+  jerry: ['almond_water', 'jerry_pamphlet'],
   culto: ['almond_water', 'part', 'record'],
-  saqueadores: ['scrap', 'fuel', 'part', 'battery', 'key_hub_37'],
-  independentes: ['ration', 'battery'],
+  saqueadores: ['scrap', 'fuel', 'part', 'battery', 'key_hub_37', 'pistol', 'ammo', 'molotov', 'crowbar', 'pipe', 'iron'],
+  independentes: ['ration', 'battery', 'cereal_bar', 'matches'],
 };

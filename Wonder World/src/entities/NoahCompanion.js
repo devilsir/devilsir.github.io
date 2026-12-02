@@ -26,6 +26,8 @@ export class NoahCompanion {
     lastDistance = Infinity;
     stuckClock = 0;
     gaitClock = 0;
+    stridePhase = 0;
+    walkSpeed = 0;
     recoverCooldown = 0;
     hiddenRecoveryAnchor = null;
     commandClock = 0;
@@ -123,6 +125,7 @@ export class NoahCompanion {
         this.root.setEnabled(visible);
     }
     teleport(position, rotationY = 0) {
+        this.walkSpeed = 0;
         this.root.position.copyFrom(position);
         this.root.rotation.y = rotationY;
         this.stuckClock = 0;
@@ -177,6 +180,7 @@ export class NoahCompanion {
             destination = this.player.collider.position.add(backward).add(new Vector3(0.75, 0, 0));
         }
         if (!destination || this.command === "wait") {
+            this.walkSpeed = 0;
             if (this.command === "hold") {
                 this.poseHolding();
             } else if (this.command === "crawl") {
@@ -190,6 +194,7 @@ export class NoahCompanion {
         flat.y = 0;
         const distance = flat.length();
         if (distance < (this.command === "follow" ? 1.35 : 0.72)) {
+            this.walkSpeed = 0;
             this.poseIdle();
             if (this.command !== "follow") {
                 const tag = this.targetTag;
@@ -206,13 +211,19 @@ export class NoahCompanion {
             return;
         }
         const speed = this.command === "crawl" ? 1.5 : this.command === "distract" ? 3.4 : 2.45;
+        const arriveAt = this.command === "follow" ? 1.35 : 0.72;
+        const targetSpeed = speed * Math.max(0.24, Math.min(1, (distance - arriveAt) / 0.8));
+        const blend = 1 - Math.exp(-deltaSeconds * 11);
+        this.walkSpeed += (targetSpeed - this.walkSpeed) * blend;
         const direction = flat.normalize();
-        this.root.rotation.y = Math.atan2(direction.x, direction.z);
-        const step = Math.min(distance, speed * deltaSeconds);
+        const yaw = Math.atan2(direction.x, direction.z) - this.root.rotation.y;
+        this.root.rotation.y += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * blend;
+        const step = Math.min(distance, this.walkSpeed * deltaSeconds);
         this.root.position.addInPlace(direction.scale(step));
-        this.root.position.y = destination.y;
-        this.poseWalking(speed);
-        if (distance >= this.lastDistance - 0.015)
+        this.root.position.y += (destination.y - this.root.position.y) * blend;
+        this.stridePhase += deltaSeconds * (this.walkSpeed + 3);
+        this.poseWalking();
+        if (distance >= this.lastDistance - deltaSeconds * 0.45)
             this.stuckClock += deltaSeconds;
         else
             this.stuckClock = Math.max(0, this.stuckClock - deltaSeconds * 2);
@@ -284,12 +295,12 @@ export class NoahCompanion {
         shoe.material = material;
         this.limbs.push(thigh, shin, shoe);
     }
-    poseWalking(speed) {
+    poseWalking() {
         this.root.scaling.y = 1;
         this.leftArm.rotation.z = 0;
         this.rightArm.rotation.z = 0;
         if (this.command === "crawl") this.root.scaling.y = 0.68;
-        const swing = Math.sin(this.gaitClock * (speed + 3)) * 0.46;
+        const swing = Math.sin(this.stridePhase) * 0.46;
         this.leftArm.rotation.x = swing;
         this.rightArm.rotation.x = -swing * 0.72;
         this.leftLeg.rotation.x = -swing * 0.72;

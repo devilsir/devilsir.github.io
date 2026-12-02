@@ -82,8 +82,13 @@ export function falseWallMaterial(base, uTime) {
 // ---------------------------------------------------------------------------
 // Layouts
 // ---------------------------------------------------------------------------
+/** Seções dos níveis sem fim são maiores que a grade base (mais área antes da costura). */
+export const SECTION_SCALE = 1.45;
+
 export function makeLayout(biome, seed, rng) {
-  const L = biome.layout;
+  let L = biome.layout;
+  // labirintos sem fim: grade maior (cidade fica igual — os quarteirões dependem de múltiplos de 3)
+  if (L.type === 'maze' && !biome.finite) L = { ...L, W: Math.round(L.W * SECTION_SCALE), H: Math.round(L.H * SECTION_SCALE) };
   const opts = { cell: L.cell, height: L.type === 'city' ? L.height : +(L.height * CEILING_MUL).toFixed(2), ...(L.opts || {}) };
   if (L.type === 'maze') return generateMaze(seed, L.W, L.H, opts);
   const maze = openGrid(L.W, L.H, opts);

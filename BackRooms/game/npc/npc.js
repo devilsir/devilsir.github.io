@@ -13,6 +13,8 @@ import { pickOffers } from './trade.js';
 import { applyMixins } from './../../engine/mixin.js';
 import { NPCDialogue } from './dialogue.js';
 import { FACTIONS } from '../factions/data.js';
+import { updateFear, clearFear } from './fear.js';
+import { floorSitPose } from '../cutscene/cast.js';
 
 // ---------------------------------------------------------------------------
 // NPC
@@ -29,7 +31,7 @@ export class NPC {
     this.quest = opts.quest || null;
     this.wander = !!opts.wander;
     this.sitting = !!opts.sitting;
-    this.model = buildModel(kind, rng, this.sitting, this.faction);
+    this.model = buildModel(kind, rng, this.sitting, this.faction, opts.avatar || null);
     this.hp = 100;
     this.dead = false;
     this.controller = null; // (dt, game, level, distPlayer) → {moving} — IA de facção (game/factions/behavior.js)
@@ -54,7 +56,7 @@ export class NPC {
       facing: 0.4,
       label: () => (self.member ? `Falar com ${self.name} (${FACTIONS[self.faction]?.name || ''}${self.shop ? ', negocia' : ''})` : `Falar com ${self.name}${self.kind === 'trader' ? ' (comerciante)' : self.kind === 'guard' ? ' (guarda M.E.G.)' : self.kind === 'captain' ? ' (o pirata perdido)' : ''}`),
       action: (g) => g.ui.openDialogue(self),
-      enabled: () => !self.leaving && !self.dead,
+      enabled: () => !self.leaving && !self.dead && !self.fear?.hidden,
     };
     this._ipos = new THREE.Vector3();
   }
@@ -87,7 +89,13 @@ export class NPC {
       return;
     }
 
-    const ctl = this.controller && !this.following ? this.controller(dt, game, level, dist) : null;
+    // medo das entidades (fugir / esconder-se / lutar) vem antes de tudo
+    if (this.dead) clearFear(this, false);
+    const F = FACTIONS[this.faction];
+    const fr = !this.possessed && !this.dead && this.kind !== 'captain' && !F?.worshipEntities && !game.creative?.freezeAI ? updateFear(this, game, level, dt, this._fearOpts(F)) : null;
+    if (fr?.hidden) return;
+    if (fr) this.sitting = false;
+    const ctl = this.possessed ? { moving: this.possessedMoving } : fr || (this.controller && !this.following ? this.controller(dt, game, level, dist) : null);
     if (ctl) moving = ctl.moving;
     else if (this.following) {
       if (dist > 2.2) {
@@ -129,13 +137,15 @@ export class NPC {
 
     // olhar para o jogador quando perto
     let look = m.rig ? m.lookYaw : m.head.rotation.y;
-    if (dist < 5 && !moving) {
+    if (!this.possessed && dist < 5 && !moving) {
       const target = Math.atan2(dx, dz);
       let diff = Math.atan2(Math.sin(target - this.yaw), Math.cos(target - this.yaw));
       if (!this.sitting) this.yaw += diff * Math.min(1, dt * 2.5);
       diff = Math.atan2(Math.sin(target - this.yaw), Math.cos(target - this.yaw));
       look += (Math.max(-1, Math.min(1, diff)) - look) * Math.min(1, dt * 4);
     } else look *= 1 - Math.min(1, dt * 2);
+    this.possessedStrike = Math.max(0, (this.possessedStrike || 0) - dt);
+    const strike = Math.sin(Math.PI * this.possessedStrike / .29);
 
     // animação (modelo glTF: mixer + ajustes por cima)
     if (m.rig) {
@@ -144,13 +154,15 @@ export class NPC {
       if (moving) {
         const sp = this.moveSpeed || 1.2;
         const run = sp > 2.6 && r.has('run');
-        r.play(run ? 'run' : 'walk', { timeScale: THREE.MathUtils.clamp(sp / (run ? 3.6 : 1.35), 0.6, 1.6) });
+        r.play(run ? 'run' : 'walk', { timeScale: THREE.MathUtils.clamp(sp / r.gait(run ? 'run' : 'walk'), 0.6, 1.6) });
       } else r.play(this.sitting && r.has('sad') ? 'sad' : 'idle');
       if (!moving && (this.kind === 'survivor' || this.kind === 'missing') && !this.sitting) r.overlay('sad', 0.45);
       else if (r.has('sad') && r.currentName !== 'sad') r.overlay('sad', 0);
       r.update(dt);
       m.head.rotateY(look * 0.8);
+      if (strike) r.bone('RightArm')?.rotateX(-strike * 1.16);
       if (this.sitting) this._poseSitting(r);
+      else r.root.position.y = 0;
       this.group.position.copy(this.pos);
       this.group.rotation.y = this.yaw;
       return;
@@ -171,22 +183,17 @@ export class NPC {
       m.armR.rotation.x = -Math.sin(this.t * 0.9) * 0.04;
     }
     if (this.kind === 'missing' || this.kind === 'survivor') m.torso.rotation.z = Math.sin(this.t * 7) * 0.008; // tremendo
+    m.armR.rotation.x -= strike * .92;
     this.group.position.copy(this.pos);
     this.group.rotation.y = this.yaw;
   }
 
-  /** Sentado no chão, pernas para a frente (sobrescreve o mixer). */
+  /**
+   * Sentado no chão, pernas para a frente (sobrescreve o mixer). Os ossos são "apontados"
+   * no espaço do mundo, então serve para qualquer esqueleto (Mixamo, Biped do Rocketbox).
+   */
   _poseSitting(r) {
-    const hips = r.bone('Hips');
-    if (hips) {
-      hips.userData.y0 ??= hips.position.y;
-      hips.position.y = hips.userData.y0 * 0.32;
-    }
-    for (const side of ['Left', 'Right']) {
-      r.bone(`${side}UpLeg`)?.rotation.set(-Math.PI / 2 + 0.1, 0, side === 'Left' ? 0.12 : -0.12);
-      r.bone(`${side}Leg`)?.rotation.set(0.15, 0, 0);
-    }
-    r.bone('Spine')?.rotateX(0.25);
+    floorSitPose(r);
   }
 
   _move(tx, tz, speed, dt, level) {
@@ -203,6 +210,13 @@ export class NPC {
     const target = Math.atan2(dx, dz);
     this.yaw += Math.atan2(Math.sin(target - this.yaw), Math.cos(target - this.yaw)) * Math.min(1, dt * 6);
     return true;
+  }
+
+  /** Coragem/armas para o medo (fear.js). */
+  _fearOpts(F) {
+    const armed = !!F?.armed || this.kind === 'guard';
+    const brave = this.kind === 'guard' ? 0.65 : this.kind === 'trader' ? 0.1 : this.kind === 'missing' ? 0.03 : armed ? 0.5 : this.member ? 0.25 : 0.12;
+    return { armed, brave, speed: 3.7 };
   }
 
   /** Começa a ir embora (desvanece). */

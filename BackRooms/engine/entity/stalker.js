@@ -14,6 +14,8 @@ import { StalkerBrain } from './brain.js';
 import { StalkerAnimation } from './animation.js';
 import { StalkerWarnings } from './warnings.js';
 import { StalkerLimp } from './limp.js';
+import { StalkerPrey } from './prey.js';
+import { StalkerObstacles } from './obstacles.js';
 
 export const _v = new THREE.Vector3();
 
@@ -175,6 +177,7 @@ export class Stalker {
     this.collision = collision;
     const c = cellCenter(maze, cell.x, cell.y);
     this.pos.set(c.x, 0, c.z);
+    this.origin = this.pos.clone();
     this.heading = Math.random() * Math.PI * 2;
     this.state = this.o.hunter ? 'chase' : 'patrol';
     this.path = [];
@@ -193,6 +196,11 @@ export class Stalker {
     this.stepTimer = 0;
     this.noticeT = 0;
     this.closeWarned = false;
+    this.prey = null;
+    this.provoker = null;
+    this.detour = null;
+    this.obst = null;
+    this.lungeT = 0;
     this.lastPos = this.pos.clone();
     this.walkPhase = 0;
     this.frozen = false;
@@ -226,14 +234,17 @@ export class Stalker {
    *                       flashDir, flashAngle, camPos, camDir, lightAt, safe, build}
    */
   update(dt, ctx) {
-    this.uTime.value += dt;
     const none = { caught: false, dist: Infinity, los: false, chasing: false, alert: 0 };
-    if (this.dormant) return none;
+    if (this.dormant || this.possessed) return none;
+    this.uTime.value += dt;
+    if (ctx.ignorePlayer && !this.ignoringPlayer) this.clearPursuit();
+    this.ignoringPlayer = !!ctx.ignorePlayer;
     if (this.gone > 0) {
       this.gone -= dt;
       if (this.gone <= 0) {
         this.hp = this.o.hp;
-        this._relocateNear(ctx.player, 10, 18);
+        if (this.ignoringPlayer) this.pos.copy(this.origin);
+        else this._relocateNear(ctx.player, 10, 18);
         this.group.visible = true;
         this.grace = 3;
       }
@@ -257,12 +268,16 @@ export class Stalker {
         this.losRaw = dist < 34 && !this.collision.segmentBlocked(this.pos.x, this.pos.z, player.x, player.z);
         this.los = this.losRaw && !ctx.hidden;
         if (this.o.freezeWhenSeen) this.observed = this._isObserved(ctx, dist);
-        if (this.grace <= 0) this._sense(ctx, dist, step);
+        if (this.grace <= 0 && !this.ignoringPlayer) this._sense(ctx, dist, step);
+        this._scanPrey(ctx, step); // NPCs, amigos e torretas (prey.js)
       }
 
       // O Observado: congela completamente enquanto é visto
       const statueFrozen = this.o.freezeWhenSeen && this.observed;
-      if (!statueFrozen) this._think(dt, ctx, dist, sp, slow);
+      if (!statueFrozen) {
+        this._think(dt, ctx, dist, sp, slow);
+        this._swipeNear(dt, ctx); // amigo/NPC colado nela leva um bote (prey.js)
+      }
       else if (this.state !== 'chase' && this.alert > 0.2) this.state = 'chase';
 
       // o jogador dentro de área segura não é perseguido
@@ -274,7 +289,7 @@ export class Stalker {
 
       this.stuckTimer += dt;
       if (this.stuckTimer > 1.2) {
-        if (!statueFrozen && this.pos.distanceTo(this.lastPos) < 0.15 && this.wait <= 0 && this.goal && !this.collision.lastHit?.piece) {
+        if (!statueFrozen && this.pos.distanceTo(this.lastPos) < 0.15 && this.wait <= 0 && this.goal && !this.collision.lastHit?.piece && !this.collision.lastHit?.furn) {
           if (this.state === 'patrol') this.goal = null;
           else this._setGoal(this.goal.x, this.goal.z);
         }
@@ -309,7 +324,7 @@ export class Stalker {
     this.audio.setEmitterPosition(this.emitter, this.pos.x, 2.2, this.pos.z);
     const reach = 0.8 * this.o.scale + 0.05;
     let caught = false;
-    if (!this.frozen && !ctx.safe && this.grace <= 0 && !(this.noticeT > 0)) {
+    if (!this.frozen && !ctx.safe && !this.ignoringPlayer && this.grace <= 0 && !(this.noticeT > 0)) {
       // só pega com o caminho livre: nunca através de uma parede
       if (!ctx.hidden) caught = dist < reach && !this.collision.segmentBlocked(this.pos.x, this.pos.z, player.x, player.z);
       else if (this.sawHide && ctx.hideSpot) caught = Math.hypot(ctx.hideSpot.front.x - this.pos.x, ctx.hideSpot.front.z - this.pos.z) < 0.9;
@@ -322,6 +337,17 @@ export class Stalker {
     return (this.rig ? (m === 'moon' ? 2.0 : m === 'clark' ? 1.75 : this.o.freezeWhenSeen ? 1.95 : 2.3) : 2.7) * this.o.scale;
   }
 
+  clearPursuit() {
+    this.state = 'patrol';
+    this.alert = this.noticeT = this.lostTimer = 0;
+    this.lastSeen = this.goal = null;
+    this.prey = this.provoker = null;
+    this.tracking = this.sawHide = this.wasTracking = false;
+    this.path = [];
+    this.pathIdx = 0;
+    this.wait = .8;
+  }
+
   dispose() {
     this.scene.remove(this.group);
     this.disposables.forEach((d) => d.dispose());
@@ -331,4 +357,4 @@ export class Stalker {
   }
 }
 
-applyMixins(Stalker, StalkerBody, StalkerNavigation, StalkerSenses, StalkerBrain, StalkerAnimation, StalkerWarnings, StalkerLimp);
+applyMixins(Stalker, StalkerBody, StalkerNavigation, StalkerSenses, StalkerBrain, StalkerAnimation, StalkerWarnings, StalkerLimp, StalkerPrey, StalkerObstacles);

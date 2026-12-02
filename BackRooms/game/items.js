@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { labelTexture, paperTexture } from '../engine/textures/index.js';
 import { createStatic } from './models.js';
+import { GEAR_ITEMS } from './gear/items.js';
+import { gearPickup } from './gear/models.js';
 
 /**
  * Catálogo de itens. `use(game)` retorna true se o item foi consumido.
@@ -48,6 +50,30 @@ export const ITEMS = {
       return true;
     },
   },
+  sunflower_seeds: {
+    name: 'Sementes de girassol',
+    short: 'Sementes',
+    desc: 'Um saquinho de sementes torradas. Dizem que é a única coisa que acalma Jerry, a arara-azul — ofereça ANTES de qualquer toque. Comer: +10% energia.',
+    color: '#e8c840',
+    use: (g) => {
+      g.player.energy = Math.min(1, g.player.energy + 0.1);
+      g.audio.eat();
+      g.toast('Você mastiga algumas sementes. Talvez devesse ter guardado para alguém com bico.');
+      return true;
+    },
+  },
+  jerry_pamphlet: {
+    name: 'Panfleto de Jerry',
+    short: 'Panfleto',
+    desc: 'Papel azul fotocopiado. Use para ler. Os Seguidores espalham estes panfletos para atrair exploradores.',
+    color: '#3f8cff',
+    use: (g) => {
+      const t = PAMPHLETS[Math.floor(Math.random() * PAMPHLETS.length)];
+      g.audio.paper?.();
+      g.ui.toast(`Panfleto: "${t}"`, 7);
+      return false; // continua na mochila
+    },
+  },
   part: { name: 'Peça eletrônica', short: 'Peças', desc: 'Relés, capacitores e fios da Subestação. Moeda de troca e componente de portas automáticas e defesas.', color: '#4ac06a', resource: true },
   wood: { name: 'Madeira', short: 'Madeira', desc: 'Tábuas e cadeiras desmontadas. Paredes, pisos, tetos, janelas, cercas. Muita no Nível 0, no Hotel e nos Arquivos.', color: '#a8743a', resource: true },
   scrap: { name: 'Sucata de metal', short: 'Sucata', desc: 'Chapas, canos e parafusos. Grades, portões, portas e defesas. Depósito, Túneis e Subestação.', color: '#9aa0a4', resource: true },
@@ -62,6 +88,18 @@ export const ITEMS = {
   key_hub_37: { name: 'Chave do Hub — 37', desc: 'Abre a porta 37 do Hub (Poolrooms).', color: '#d6b04a', key: '37' },
   key_hub_arq: { name: 'Chave do Hub — ARQ', desc: 'Abre a porta ARQ do Hub (Arquivos).', color: '#d6b04a', key: 'ARQ' },
 };
+
+// itens novos (recursos de pedra/metal, fogo, comida, corda, armas, arremessáveis): game/gear/items.js
+Object.assign(ITEMS, GEAR_ITEMS);
+
+/** Textos dos panfletos falsos dos Seguidores de Jerry. */
+export const PAMPHLETS = [
+  'NÍVEL SEGURO À FRENTE! Água de Amêndoas grátis, camas e comida. Siga as penas azuis.',
+  'Cansado de fugir? Na Sala do Jerry ninguém tem medo. Jerry protege. Jerry é tudo.',
+  'Encontrou uma arara-azul? NÃO TENHA MEDO. Faça carinho. Ela é amiga. Todos saúdam Jerry.',
+  'M.E.G. MENTE. Eles querem que você continue perdido. Jerry sabe a saída.',
+  'Ponto de resgate oficial — Nível 1, depósito norte. Procure o poleiro. (assinado: "amigos")',
+];
 
 /** Inventário simples por contagem. */
 export class Inventory {
@@ -234,7 +272,21 @@ export function createPickupModel(id) {
     case 'note':
       m(geo.paper, mat.paper, 0, 0.005, 0, -Math.PI / 2, 0, 0.3);
       break;
+    case 'jerry_pamphlet':
+      mat.bluePaper ||= new THREE.MeshStandardMaterial({ color: 0x5f9cff, roughness: 0.9, side: THREE.DoubleSide });
+      m(geo.paper, mat.bluePaper, 0, 0.005, 0, -Math.PI / 2, 0, -0.5);
+      break;
+    case 'sunflower_seeds':
+      mat.seedBag ||= new THREE.MeshStandardMaterial({ color: 0xe8c840, roughness: 0.8 });
+      mat.seed ||= new THREE.MeshStandardMaterial({ color: 0x2a2620, roughness: 0.7 });
+      m(geo.bag ||= new THREE.BoxGeometry(0.12, 0.16, 0.05), mat.seedBag, 0, 0.08, 0, 0, 0.4);
+      for (let i = 0; i < 5; i++) m(geo.seed ||= new THREE.SphereGeometry(0.012, 6, 4), mat.seed, 0.1 + Math.sin(i * 2.1) * 0.05, 0.008, Math.cos(i * 2.1) * 0.05);
+      break;
     default:
+      if (GEAR_ITEMS[id]) {
+        g.add(gearPickup(id));
+        break;
+      }
       if (ITEMS[id]?.key) {
         m(geo.keyRing, mat.gold, 0, 0.01, 0, Math.PI / 2);
         m(geo.keyBlade, mat.gold, 0.07, 0.01, 0);

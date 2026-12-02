@@ -6,7 +6,8 @@
 // Os objetos ficam em arquivos próprios: tableware.js (louça, comida, copos),
 // furniture.js (mesa, cadeiras, aparador, pendente), window-rug.js (janela,
 // cortinas, tapete), textures.js (texturas em canvas), kit.js (ferramentas).
-// buildHouse() → { group, disposables, ambient, pendant }
+// buildHouse() → { group, disposables, ambient, pendant, chairs, hallLights, hallLamp, rug }
+//   chairs: cadeiras soltas (dá para puxar: { id, group, x, z, yaw, home })
 // =============================================================================
 import * as THREE from 'three';
 import { createSurface, doorTexture, paintingTexture } from '../../engine/textures/index.js';
@@ -19,6 +20,8 @@ export const ORIGIN = new THREE.Vector3(-200, 0, -200);
 export const HALL = { W: 2.4, L: 11, H: 2.6 };
 export const DINING = { x0: -3, x1: 3, z0: 2, z1: 8.4, H: 2.6 };
 export const TABLE = { x: 0, z: 5.2, w: 1.0, l: 2.6, h: 0.76 };
+/** Tapete torto do corredor (onde o protagonista tropeça e o chão se abre). */
+export const RUG = { z: -3.8, w: 1.3, l: 1.9 };
 
 /** Lugares à mesa (coordenadas locais da casa). yaw = para onde o corpo olha. */
 export const SEATS = {
@@ -101,7 +104,7 @@ export function buildHouse() {
   // aparador estreito no fim do corredor
   put(U.box, frameMat, -W / 2 + 0.17, 0.4, -6.4, 0, 0.3, 0.8, 0.9);
   put(U.box, std(0x5a3a1e, 0.4), -W / 2 + 0.17, 0.815, -6.4, 0, 0.33, 0.03, 0.94);
-  buildRug(K, 0, -3.8, 0.05, D);
+  const rug = buildRug(K, 0, RUG.z, 0.05, D);
 
   // ---- Sala de jantar -----------------------------------------------------------
   const R = DINING;
@@ -143,10 +146,20 @@ export function buildHouse() {
   T.top = buildTable(K, T, D);
   const chairWood = std(0x4a2c16, 0.5);
   const fabric = std(0x3a5a4a, 0.92);
-  for (const s of Object.values(SEATS)) {
+  // cada cadeira é um grupo próprio (lote mesclado só dela) para poder ser puxada
+  const chairs = [];
+  for (const [id, s] of Object.entries(SEATS)) {
     const fx = Math.sin(s.yaw);
     const fz = Math.cos(s.yaw);
-    buildChair(K, s.x - fx * 0.12, s.z - fz * 0.12, s.yaw, fabric, chairWood);
+    const cg = new THREE.Group();
+    const CK = makeKit(cg, D);
+    buildChair(CK, 0, 0, s.yaw, fabric, chairWood);
+    CK.finish();
+    const c = { id, group: cg, x: s.x - fx * 0.12, z: s.z - fz * 0.12, yaw: s.yaw };
+    c.home = { x: c.x, z: c.z };
+    cg.position.set(c.x, 0, c.z);
+    g.add(cg);
+    chairs.push(c);
   }
   setTable(K, T, SEATS, D, g);
 
@@ -156,9 +169,12 @@ export function buildHouse() {
   const domeGeo = K.lathe([[0.2, 0], [0.17, -0.05], [0.1, -0.085], [0, -0.095]], 28);
   const domeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.45, 1.05), side: THREE.DoubleSide });
   D.push(domeMat);
+  const hallLights = [];
   for (const z of [0, -4.5]) {
     const l = new THREE.PointLight(0xffd9a0, 5, 9, 1.6);
     l.position.set(0, H - 0.25, z);
+    l.userData.base = l.intensity;
+    hallLights.push(l);
     g.add(l);
     K.mesh(domeGeo, domeMat, 0, H - 0.005, z);
     put(U.cyl, gilt, 0, H - 0.008, z, 0, 0.21, 0.012, 0.21);
@@ -173,7 +189,7 @@ export function buildHouse() {
   const amb = new THREE.HemisphereLight(0xffe9c8, 0x3a2a1a, 0.55);
   g.add(amb);
   K.finish();
-  return { group: g, disposables: D, ambient: amb, pendant };
+  return { group: g, disposables: D, ambient: amb, pendant, chairs, hallLights, hallLamp: domeMat, rug };
 }
 
 /** Coordenadas locais da casa → mundo. */

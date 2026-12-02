@@ -153,7 +153,7 @@ export function furnishLevel(ctx) {
     total += L.count;
   }
   batch.build(ctx.group);
-  registerBreakables(ctx.game, level, batch, env.items, `${level.id}:${level.seed}:furn`);
+  if (!ctx.preview) registerBreakables(ctx.game, level, batch, env.items, `${level.id}:${level.seed}:furn`);
   level.furnitureCount = total;
   level.furnitureRooms = rooms; // [{mode, x, z}] — usado por `tp movel` no console
 }

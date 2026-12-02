@@ -1,5 +1,5 @@
 var NA=Object.defineProperty;var jA=(r,e,t)=>e in r?NA(r,e,{enumerable:!0,configurable:!0,writable:!0,value:t}):r[e]=t;var $i=(r,e,t)=>jA(r,typeof e!="symbol"?e+"":e,t);(function(){const e=document.createElement("link").relList;if(e&&e.supports&&e.supports("modulepreload"))return;for(const s of document.querySelectorAll('link[rel="modulepreload"]'))n(s);new MutationObserver(s=>{for(const l of s)if(l.type==="childList")for(const h of l.addedNodes)h.tagName==="LINK"&&h.rel==="modulepreload"&&n(h)}).observe(document,{childList:!0,subtree:!0});function t(s){const l={};return s.integrity&&(l.integrity=s.integrity),s.referrerPolicy&&(l.referrerPolicy=s.referrerPolicy),s.crossOrigin==="use-credentials"?l.credentials="include":s.crossOrigin==="anonymous"?l.credentials="omit":l.credentials="same-origin",l}function n(s){if(s.ep)return;s.ep=!0;const l=t(s);fetch(s.href,l)}})();function ib(r){return r&&r.__esModule&&Object.prototype.hasOwnProperty.call(r,"default")?r.default:r}
-;window.__haActionSpot=function(item,shape){const rot=item&&item.rotation||0;const fx=Math.sin(rot),fz=Math.cos(rot);let off=0;if(shape==="sofa")off=.18;else if(shape==="toilet")off=.16;else if(shape==="office_chair"||shape==="chair"||shape==="lab_stool"||shape==="stool")off=.08;else if(shape&&shape.indexOf("bed")>=0)off=0;return{pos:{x:(item&&item.x||0)+fx*off,z:(item&&item.z||0)+fz*off},facing:rot}};window.__haRenderPos=function(item,shape){const map=item&&item.mapId||"lab";let dx=0,dz=0;if((shape==="shower_cabin"||shape==="safety_shower")&&map==="house"){dx=-.24;dz=-.24}else if(shape==="safety_shower"){dx=-.24;dz=-.24}return{x:(item&&item.x||0)+dx,z:(item&&item.z||0)+dz}};
+;window.__haActionSpot=function(item,shape){const rot=item&&item.rotation||0;const fx=Math.sin(rot),fz=Math.cos(rot);let off=0;if(shape==="sofa")off=.18;else if(shape==="toilet")off=.16;else if(shape==="office_chair"||shape==="chair"||shape==="lab_stool"||shape==="stool")off=.08;else if(shape==="park_bench")off=.06;else if(shape==="swing_set")off=0;else if(shape&&shape.indexOf("bed")>=0)off=.62;else if(shape==="shower_cabin"||shape==="safety_shower"){const rp=window.__haRenderPos?window.__haRenderPos(item,shape):{x:item&&item.x||0,z:item&&item.z||0};return{pos:{x:rp.x,z:rp.z},facing:rot}}return{pos:{x:(item&&item.x||0)+fx*off,z:(item&&item.z||0)+fz*off},facing:rot}};window.__haRenderPos=function(item,shape){const map=item&&item.mapId||"lab";let dx=0,dz=0;if((shape==="shower_cabin"||shape==="safety_shower")&&map==="house"){dx=-.24;dz=-.24}else if(shape==="safety_shower"){dx=-.24;dz=-.24}return{x:(item&&item.x||0)+dx,z:(item&&item.z||0)+dz}};
 var v_={exports:{}},e0={};/**
  * @license React
  * react-jsx-runtime.production.js
@@ -4442,6 +4442,32 @@ void main() {
     pet_sloth_standard:{price:1100},pet_sloth_dark:{price:1100}
   };
   for(const k in adj)if(Cn[k])Object.assign(Cn[k],adj[k]);
+  // New laboratory reagents & synthesized chemical compounds
+  const extraCn={
+    phenolphthalein:{id:"phenolphthalein",name:"Fenolftaleína (Indicador)",type:"ingredient",price:16,level:1,shape:"bottle",color:"#f472b6",formula:"C₂₀H₁₄O₄"},
+    sodium_bicarbonate:{id:"sodium_bicarbonate",name:"Bicarbonato de Sódio",type:"ingredient",price:12,level:1,shape:"powder",color:"#f8fafc",formula:"NaHCO₃"},
+    agar_powder:{id:"agar_powder",name:"Ágar Nutritivo",type:"ingredient",price:22,level:2,shape:"powder",color:"#fde68a",formula:"Polissacarídeo"},
+    silver_nitrate:{id:"silver_nitrate",name:"Nitrato de Prata",type:"ingredient",price:36,level:3,shape:"bottle",color:"#cbd5e1",formula:"AgNO₃"},
+    dna_primer:{id:"dna_primer",name:"Primer de DNA",type:"ingredient",price:58,level:5,shape:"bottle",color:"#38bdf8",formula:"Oligonucleotídeo"},
+    uranium_pellet:{id:"uranium_pellet",name:"Pastilha de Isótopo",type:"ingredient",price:95,level:7,shape:"powder",color:"#4ade80",formula:"²³⁵U / Estável"},
+
+    beaker_saline:{id:"beaker_saline",name:"Solução Salina (NaCl)",type:"glassware",price:38,level:1,shape:"beaker",liquidColor:"#bae6fd",hidden:!0,formula:"NaCl (aq)"},
+    beaker_indicator:{id:"beaker_indicator",name:"Titulação Rosa (pH)",type:"glassware",price:58,level:1,shape:"beaker",liquidColor:"#f472b6",hidden:!0,formula:"In²⁻ (aq)"},
+    beaker_effervescent:{id:"beaker_effervescent",name:"Mistura Efervescente",type:"glassware",price:64,level:1,shape:"beaker",liquidColor:"#e0f2fe",hidden:!0,formula:"CO₂↑ + NaCl"},
+    flask_distilled:{id:"flask_distilled",name:"Água Destilada Pura",type:"glassware",price:76,level:2,shape:"volumetric_flask",liquidColor:"#7dd3fc",hidden:!0,formula:"H₂O (dest.)"},
+    flask_oxygen_cat:{id:"flask_oxygen_cat",name:"Catálise de Oxigênio",type:"glassware",price:98,level:2,shape:"flask",liquidColor:"#38bdf8",hidden:!0,formula:"2H₂O + O₂↑"},
+    beaker_iodine:{id:"beaker_iodine",name:"Tintura de Iodo (I₂)",type:"glassware",price:108,level:2,shape:"beaker",liquidColor:"#b45309",hidden:!0,formula:"I₂ / EtOH"},
+    flask_precipitate:{id:"flask_precipitate",name:"Precipitado de Prata",type:"glassware",price:148,level:3,shape:"flask",liquidColor:"#e2e8f0",hidden:!0,formula:"AgCl↓"},
+    beaker_buffer:{id:"beaker_buffer",name:"Solução Tampão pH 7",type:"glassware",price:155,level:3,shape:"beaker",liquidColor:"#34d399",hidden:!0,formula:"HCO₃⁻/CO₃²⁻"},
+    flask_ester:{id:"flask_ester",name:"Éster Aromático",type:"glassware",price:165,level:3,shape:"volumetric_flask",liquidColor:"#fbbf24",hidden:!0,formula:"R-COOR'"},
+    petri_dish_sterile:{id:"petri_dish_sterile",name:"Placa de Ágar Estéril",type:"glassware",price:160,level:3,shape:"petri_dish",liquidColor:"#fef08a",hidden:!0,formula:"Ágar 121°C"},
+    flask_sulfide:{id:"flask_sulfide",name:"Sulfeto Ferroso (FeS)",type:"glassware",price:188,level:4,shape:"flask",liquidColor:"#475569",hidden:!0,formula:"FeS (s)"},
+    test_tube_dna:{id:"test_tube_dna",name:"DNA Amplificado (PCR)",type:"glassware",price:260,level:5,shape:"test_tube",liquidColor:"#22d3ee",hidden:!0,formula:"dsDNA ×2³⁰"},
+    test_tube_serum:{id:"test_tube_serum",name:"Soro Bioativo Puro",type:"glassware",price:340,level:6,shape:"test_tube",liquidColor:"#a855f7",hidden:!0,formula:"Bio-Complexo"},
+    flask_isotope:{id:"flask_isotope",name:"Isótopo Estabilizado",type:"glassware",price:480,level:7,shape:"volumetric_flask",liquidColor:"#4ade80",hidden:!0,formula:"Iso-235*"},
+    beaker_quantum:{id:"beaker_quantum",name:"Cristal Fotônico",type:"glassware",price:620,level:8,shape:"beaker",liquidColor:"#f43f5e",hidden:!0,formula:"hν-Cristal"}
+  };
+  for(const k in extraCn)Cn[k]=extraCn[k];
   return !0;
 })(),__haCalcPassive=s=>{
   const lv=s.intelligence||1;
@@ -4458,17 +4484,939 @@ void main() {
   if(!bp)return 0;
   if(bp.hidden&&bp.price>0)return bp.price; // 100% market value for synthesized compounds!
   return Math.max(1,Math.round((bp.price||10)*.6));
-},rS=[{target:"flask",ingredient:"iron_powder",result:"flask_iron"},{target:"flask_water",ingredient:"iron_powder",result:"flask_iron"},{target:"flask",ingredient:"sulfur_powder",result:"flask_sulfur"},{target:"flask_water",ingredient:"sulfur_powder",result:"flask_sulfur"},{target:"beaker",ingredient:"calcium_carbonate",result:"beaker_calcium"},{target:"beaker_water",ingredient:"calcium_carbonate",result:"beaker_calcium"},{target:"beaker_acid",ingredient:"magnesium_ribbon",result:"beaker_reaction"},{target:"beaker_acid",ingredient:"zinc_dust",result:"beaker_reaction"},{target:"beaker_water",ingredient:"hydrogen_peroxide",result:"beaker_base"},{target:"beaker_water",ingredient:"iodine_crystals",result:"beaker_permanganate"},{target:"spectrophotometer",ingredient:"beaker_permanganate",result:"beaker_water"},{target:"incubator",ingredient:"petri_dish",result:"petri_dish_cultured"},{target:"mortar_pestle",ingredient:"salt",result:"base_powder"},{target:"beaker",ingredient:"water_bottle",result:"beaker_water"},{target:"beaker",ingredient:"acid_bottle",result:"beaker_acid"},{target:"beaker_water",ingredient:"base_powder",result:"beaker_base"},{target:"beaker_acid",ingredient:"base_powder",result:"beaker_reaction"},{target:"beaker_water",ingredient:"salt",result:"beaker_reaction"},{target:"beaker_water",ingredient:"copper_sulfate",result:"beaker_copper"},{target:"beaker_water",ingredient:"potassium_permanganate",result:"beaker_permanganate"},{target:"flask",ingredient:"water_bottle",result:"flask_water"},{target:"flask",ingredient:"acid_bottle",result:"flask_acid"},{target:"flask",ingredient:"ethanol_bottle",result:"flask_ethanol"},{target:"flask_acid",ingredient:"base_powder",result:"flask_reaction"},{target:"test_tube_empty",ingredient:"blood_sample",result:"test_tube_blood"},{target:"centrifuge",ingredient:"test_tube_blood",result:"test_tube_plasma"},{target:"separatory_funnel",ingredient:"beaker_water",result:"separatory_funnel"},{target:"separatory_funnel",ingredient:"beaker_copper",result:"beaker_water"},{target:"fume_hood",ingredient:"flask_ethanol",result:"flask_reaction"},{target:"fume_hood",ingredient:"acid_bottle",result:"test_tube_plasma"},{target:"hot_plate",ingredient:"beaker_water",result:"beaker_base"},{target:"hot_plate",ingredient:"beaker_acid",result:"beaker_reaction"},{target:"incubator",ingredient:"petri_dish",result:"petri_dish"},{target:"magnetic_stirrer",ingredient:"beaker_copper",result:"beaker_reaction"}],hr=r=>{const e=window.AudioContext||window.webkitAudioContext;if(!e)return;const t=new e,n=t.createOscillator(),s=t.createGain();n.connect(s),s.connect(t.destination);const l=t.currentTime;r==="buy"?(n.type="square",n.frequency.setValueAtTime(400,l),n.frequency.exponentialRampToValueAtTime(800,l+.1),s.gain.setValueAtTime(.05,l),s.gain.exponentialRampToValueAtTime(.001,l+.1),n.start(l),n.stop(l+.1)):r==="place"?(n.type="sine",n.frequency.setValueAtTime(300,l),n.frequency.exponentialRampToValueAtTime(200,l+.1),s.gain.setValueAtTime(.1,l),s.gain.exponentialRampToValueAtTime(.001,l+.1),n.start(l),n.stop(l+.1)):r==="pickup"?(n.type="sine",n.frequency.setValueAtTime(200,l),n.frequency.exponentialRampToValueAtTime(300,l+.1),s.gain.setValueAtTime(.1,l),s.gain.exponentialRampToValueAtTime(.001,l+.1),n.start(l),n.stop(l+.1)):r==="craft"?(n.type="triangle",n.frequency.setValueAtTime(600,l),n.frequency.setValueAtTime(800,l+.1),n.frequency.setValueAtTime(1200,l+.2),s.gain.setValueAtTime(.1,l),s.gain.exponentialRampToValueAtTime(.001,l+.3),n.start(l),n.stop(l+.3)):r==="error"?(n.type="sawtooth",n.frequency.setValueAtTime(150,l),n.frequency.setValueAtTime(100,l+.15),s.gain.setValueAtTime(.1,l),s.gain.exponentialRampToValueAtTime(.001,l+.2),n.start(l),n.stop(l+.2)):r==="earn"&&0},GT=(r,e,t,n,s=0,l="lab")=>{const h=r.filter(A=>A.x===e&&A.z===t&&(A.mapId||"lab")===l);if(!Cn[n])return!1;const f=["table","desk_office","lab_bench","coffee_table","tv_stand","nightstand","kitchen_counter","table_wood"].includes(Cn[n].shape),m=Cn[n].type==="wall",g=Cn[n].wallDecor===!0,y=Cn[n].type==="floor",_=h.some(A=>{var w;return["table","desk_office","lab_bench","coffee_table","tv_stand","kitchen_counter","nightstand","table_wood"].includes((w=Cn[A.blueprintId])==null?void 0:w.shape)}),b=h.some(A=>{var w;return((w=Cn[A.blueprintId])==null?void 0:w.type)==="wall"}),M=h.some(A=>{var w;return((w=Cn[A.blueprintId])==null?void 0:w.wallDecor)===!0}),E=h.some(A=>{var w;return((w=Cn[A.blueprintId])==null?void 0:w.type)==="floor"}),I=h.some(A=>{var w,R,D,P;return!((w=Cn[A.blueprintId])!=null&&w.wallDecor)&&!["table","desk_office","lab_bench","coffee_table","tv_stand","kitchen_counter","nightstand","table_wood"].includes((R=Cn[A.blueprintId])==null?void 0:R.shape)&&((D=Cn[A.blueprintId])==null?void 0:D.type)!=="wall"&&((P=Cn[A.blueprintId])==null?void 0:P.type)!=="floor"});if(y)return!E;if(m)return h.filter(A=>{var w;return((w=Cn[A.blueprintId])==null?void 0:w.type)!=="floor"}).length===0;if(g){if(!b||M)return!1;let A=0,w=0;const D=(Math.round(s/(Math.PI/2))%4+4)%4;return D===0?w=1:D===3?A=-1:D===2?w=-1:D===1&&(A=1),!r.some(O=>{var L;return O.x===e+A&&O.z===t+w&&(O.mapId||"lab")===l&&((L=Cn[O.blueprintId])==null?void 0:L.type)==="wall"})}else return f?h.filter(A=>{var w;return((w=Cn[A.blueprintId])==null?void 0:w.type)!=="floor"}).length===0:b&&!_?!1:!I},Ve=kL((r,e)=>({coins:500,intelligence:1,xp:0,currentQuest:null,currentMap:"house",inventory:{table:3,wall:10,whiteboard:1,extinguisher:1,shelf:1,beaker:1,water_bottle:5,acid_bottle:2,base_powder:2,exit_sign:1,water_cooler:1,desk_office:1,office_chair:1,trash_can:1,bed:1,toilet:1,stove:1,tv:1,shower_cabin:1,rug:3,painting:3},placedItems:[...Array.from({length:400}).map((t,n)=>({id:`h_floor_${n}`,blueprintId:"floor_wood",x:n%20-10,z:Math.floor(n/20)-10,rotation:0,mapId:"house"})),...Array.from({length:240}).map((t,n)=>{const s=8+n%12,l=Math.floor(n/12)-10;let h="grass_floor";return s>=14&&s<=18&&l>=-8&&l<=-4?h="sand_floor":s>=9&&s<=12&&l>=-2&&l<=3&&(h="dirt_floor"),{id:`h_yard_${n}`,blueprintId:h,x:s,z:l,rotation:0,mapId:"house"}}),...Array.from({length:18}).map((t,n)=>({id:`h_wall_n_${n}`,blueprintId:n===4||n===12?"wall_window":"wall",x:n-10,z:-10,rotation:0,mapId:"house"})),...Array.from({length:18}).map((t,n)=>({id:`h_wall_s_${n}`,blueprintId:n===10?"wall_door":n===6||n===15?"wall_window":"wall",x:n-10,z:9,rotation:-Math.PI,mapId:"house"})),...Array.from({length:20}).map((t,n)=>({id:`h_wall_w_${n}`,blueprintId:n===5||n===15?"wall_window":"wall",x:-10,z:n-10,rotation:Math.PI/2,mapId:"house"})),...Array.from({length:20}).map((t,n)=>({id:`h_wall_e_${n}`,blueprintId:n===6||n===13?"wall_window":"wall",x:7,z:n-10,rotation:-Math.PI/2,mapId:"house"})),...Array.from({length:5}).map((t,n)=>({id:`h_wall_b_e_${n}`,blueprintId:"wall",x:-6,z:n-10,rotation:-Math.PI/2,mapId:"house"})),...Array.from({length:3}).map((t,n)=>({id:`h_wall_b_s_${n}`,blueprintId:"wall",x:n-10,z:-6,rotation:-Math.PI,mapId:"house"})),{id:"h_door_bath",blueprintId:"wall_door",x:-7,z:-6,rotation:-Math.PI,mapId:"house"},{id:"h_wall_b_corner",blueprintId:"wall",x:-6,z:-6,rotation:-Math.PI,mapId:"house"},...Array.from({length:8}).map((t,n)=>({id:`h_wall_bed_e_${n}`,blueprintId:"wall",x:-4,z:n+2,rotation:-Math.PI/2,mapId:"house"})),...Array.from({length:5}).map((t,n)=>({id:`h_wall_bed_n_${n}`,blueprintId:"wall",x:n-10,z:2,rotation:0,mapId:"house"})),{id:"h_door_bed",blueprintId:"wall_door",x:-5,z:2,rotation:0,mapId:"house"},{id:"h_wall_bed_n_corner",blueprintId:"wall",x:-4,z:2,rotation:0,mapId:"house"},...Array.from({length:10}).map((t,n)=>({id:`h_wall_lab_s_${n}`,blueprintId:n===1?"wall_door":"wall",x:n-2,z:-2,rotation:-Math.PI,mapId:"house"})),...Array.from({length:9}).map((t,n)=>({id:`h_wall_lab_w_${n}`,blueprintId:"wall",x:-2,z:n-10,rotation:Math.PI/2,mapId:"house"})),{id:"h_wardrobe",blueprintId:"wardrobe",x:-5,z:8,rotation:3.141592653589793,mapId:"house"},{id:"h_desk",blueprintId:"desk_office",x:-9,z:8,rotation:0,mapId:"house"},{id:"h_rug_bed",blueprintId:"rug",x:-7,z:6,rotation:0,mapId:"house"},{id:"h_painting_bed",blueprintId:"painting",x:-6,z:9,rotation:3.141592653589793,mapId:"house"},{id:"h_shower",blueprintId:"shower_cabin",x:-9,z:-9,rotation:0,mapId:"house"},{id:"h_toilet",blueprintId:"toilet",x:-7,z:-9,rotation:0,mapId:"house"},{id:"h_sink",blueprintId:"sink",x:-9,z:-7,rotation:1.5707963267948966,mapId:"house"},{id:"h_rug_bath",blueprintId:"rug",x:-8,z:-8,rotation:0,mapId:"house"},{id:"h_stove",blueprintId:"stove",x:-9,z:-2,rotation:1.5707963267948966,mapId:"house"},{id:"h_refrigerator",blueprintId:"refrigerator",x:-9,z:0,rotation:1.5707963267948966,mapId:"house"},{id:"h_kitchen_counter1",blueprintId:"kitchen_counter",x:-9,z:-1,rotation:1.5707963267948966,mapId:"house"},{id:"h_kitchen_counter2",blueprintId:"kitchen_counter",x:-9,z:-3,rotation:1.5707963267948966,mapId:"house"},{id:"h_table_k",blueprintId:"table",x:-6,z:-1,rotation:0,mapId:"house"},{id:"h_stool_k1",blueprintId:"stool",x:-5,z:-1,rotation:0,mapId:"house"},{id:"h_stool_k2",blueprintId:"stool",x:-7,z:-1,rotation:0,mapId:"house"},{id:"h_painting_kitchen",blueprintId:"painting",x:-10,z:-1,rotation:1.5707963267948966,mapId:"house"},{id:"h_sofa",blueprintId:"sofa",x:0,z:4,rotation:0,mapId:"house"},{id:"h_tv_stand",blueprintId:"tv_stand",x:0,z:7,rotation:3.141592653589793,mapId:"house"},{id:"h_tv",blueprintId:"tv",x:0,z:7,rotation:3.141592653589793,mapId:"house"},{id:"h_plant",blueprintId:"potted_fern",x:4,z:8,rotation:0,mapId:"house"},{id:"h_bookshelf",blueprintId:"bookshelf",x:-3,z:8,rotation:3.141592653589793,mapId:"house"},{id:"h_cof",blueprintId:"coffee_table",x:0,z:5,rotation:0,mapId:"house"},{id:"h_rug_living",blueprintId:"rug",x:0,z:5.5,rotation:1.5707963267948966,mapId:"house"},{id:"h_painting_living",blueprintId:"painting",x:3,z:9,rotation:3.141592653589793,mapId:"house"},{id:"h_hood",blueprintId:"fume_hood",x:-1,z:-9,rotation:0,mapId:"house"},{id:"h_lbench1",blueprintId:"lab_bench",x:1,z:-9,rotation:3.141592653589793,mapId:"house"},{id:"h_lboard",blueprintId:"whiteboard_large",x:3,z:-10,rotation:0,mapId:"house"},{id:"h_rug_lab",blueprintId:"rug",x:3,z:-7,rotation:0,mapId:"house"},{id:"h_lbench6",blueprintId:"lab_bench",x:4,z:-6,rotation:0,mapId:"house"},{id:"h_lstool1",blueprintId:"lab_stool",x:3.5,z:-5,rotation:-3.141592653589793,mapId:"house"},{id:"h_lstool2",blueprintId:"lab_stool",x:4.5,z:-5,rotation:-3.141592653589793,mapId:"house"},{id:"h_flower1",blueprintId:"flower_red",x:10,z:2,rotation:0,mapId:"house"},{id:"h_flower2",blueprintId:"flower_yellow",x:11,z:2,rotation:0,mapId:"house"},{id:"h_flower3",blueprintId:"flower_red",x:10,z:3,rotation:0,mapId:"house"},{id:"h_flower4",blueprintId:"flower_yellow",x:11,z:3,rotation:0,mapId:"house"},{id:"h_flower5",blueprintId:"flower_red",x:14,z:-2,rotation:0,mapId:"house"},{id:"h_flower6",blueprintId:"flower_yellow",x:15,z:-2,rotation:0,mapId:"house"},{id:"h_tree1",blueprintId:"tree_pine",x:18,z:-8,rotation:0,mapId:"house"},{id:"h_tree2",blueprintId:"tree_large",x:15,z:7,rotation:0,mapId:"house"},{id:"h_tree3",blueprintId:"tree_pine",x:9,z:8,rotation:0,mapId:"house"},{id:"h_tree4",blueprintId:"tree_large",x:18,z:2,rotation:0,mapId:"house"},{id:"h_bush1",blueprintId:"bush",x:17,z:-5,rotation:0,mapId:"house"},{id:"h_bush2",blueprintId:"bush",x:17,z:-6,rotation:0,mapId:"house"},{id:"h_bush3",blueprintId:"bush",x:9,z:-2,rotation:0,mapId:"house"},{id:"h_bush4",blueprintId:"bush",x:9,z:-3,rotation:0,mapId:"house"},{id:"h_swing",blueprintId:"swing_set",x:16,z:-7,rotation:1.5707963267948966,mapId:"house"},{id:"y9i5wr",blueprintId:"cabinet",x:-1,z:-6,rotation:1.5707963267948966,mapId:"house"},{id:"lj2fa",blueprintId:"lab_bench",x:3,z:-9,rotation:3.141592653589793,mapId:"house"},{id:"30mly",blueprintId:"centrifuge",x:3,z:-9,rotation:0,mapId:"house"},{id:"vbvy9h",blueprintId:"beaker_reaction",x:1,z:-9,rotation:0,mapId:"house"},{id:"j2qov",blueprintId:"microscope_advanced",x:4,z:-6,rotation:0,mapId:"house"},{id:"slcz68",blueprintId:"lab_bench",x:5,z:-9,rotation:3.141592653589793,mapId:"house"},{id:"n8ammt",blueprintId:"oscilloscope",x:5,z:-9,rotation:0,mapId:"house"},{id:"r1fle6",blueprintId:"safety_shower",x:6,z:-3,rotation:-1.5707963267948966,mapId:"house"},{id:"auqst",blueprintId:"bed",x:-7,z:8,rotation:-3.141592653589793,mapId:"house"},{id:"wl69ss",blueprintId:"desk_lamp",x:-9,z:8,rotation:0,mapId:"house"},{id:"9evle",blueprintId:"nightstand",x:-6,z:8,rotation:-3.141592653589793,mapId:"house"},{id:"bdpync",blueprintId:"trash_can",x:-9,z:1,rotation:-1.5707963267948966,mapId:"house"},...Array.from({length:225}).map((t,n)=>({id:`p_floor_${n}`,blueprintId:"grass_floor",x:n%15-7,z:Math.floor(n/15)-7,rotation:0,mapId:"park"})),...Array.from({length:15}).map((t,n)=>({id:`p_path_h_${n}`,blueprintId:"stone_path",x:n-7,z:0,rotation:0,mapId:"park"})),...Array.from({length:15}).map((t,n)=>({id:`p_path_v_${n}`,blueprintId:"stone_path",x:0,z:n-7,rotation:0,mapId:"park"})),{id:"p_fountain",blueprintId:"fountain",x:0,z:0,rotation:0,mapId:"park"},{id:"p_tree_1",blueprintId:"tree_large",x:-5,z:-5,rotation:0,mapId:"park"},{id:"p_tree_2",blueprintId:"tree_large",x:5,z:-5,rotation:0,mapId:"park"},{id:"p_tree_3",blueprintId:"tree_pine",x:-5,z:5,rotation:0,mapId:"park"},{id:"p_tree_4",blueprintId:"tree_pine",x:5,z:5,rotation:0,mapId:"park"},{id:"p_tree_5",blueprintId:"tree_large",x:-4,z:-6,rotation:0,mapId:"park"},{id:"p_tree_6",blueprintId:"tree_pine",x:6,z:4,rotation:0,mapId:"park"},{id:"p_bench_1",blueprintId:"park_bench",x:-2,z:-2,rotation:Math.PI/4,mapId:"park"},{id:"p_bench_2",blueprintId:"park_bench",x:2,z:-2,rotation:-Math.PI/4,mapId:"park"},{id:"p_bench_3",blueprintId:"park_bench",x:-2,z:2,rotation:3*Math.PI/4,mapId:"park"},{id:"p_bench_4",blueprintId:"park_bench",x:2,z:2,rotation:-3*Math.PI/4,mapId:"park"},{id:"p_sandbox",blueprintId:"sandbox",x:4,z:-4,rotation:0,mapId:"park"},{id:"p_swing_1",blueprintId:"swing_set",x:6,z:-2,rotation:Math.PI/2,mapId:"park"},{id:"p_bench_play",blueprintId:"park_bench",x:2,z:-4,rotation:Math.PI/2,mapId:"park"},{id:"p_bush_1",blueprintId:"bush",x:-2,z:-1,rotation:0,mapId:"park"},{id:"p_bush_2",blueprintId:"bush",x:2,z:-1,rotation:0,mapId:"park"},{id:"p_bush_3",blueprintId:"bush",x:-2,z:1,rotation:0,mapId:"park"},{id:"p_bush_4",blueprintId:"bush",x:2,z:1,rotation:0,mapId:"park"},{id:"p_flower_1",blueprintId:"flower_red",x:-1,z:-1,rotation:0,mapId:"park"},{id:"p_flower_2",blueprintId:"flower_yellow",x:1,z:-1,rotation:0,mapId:"park"},{id:"p_flower_3",blueprintId:"flower_yellow",x:-1,z:1,rotation:0,mapId:"park"},{id:"p_flower_4",blueprintId:"flower_red",x:1,z:1,rotation:0,mapId:"park"},{id:"p_flower_5",blueprintId:"flower_red",x:-5,z:-4,rotation:0,mapId:"park"},{id:"p_flower_6",blueprintId:"flower_yellow",x:-6,z:-5,rotation:0,mapId:"park"},{id:"p_hotdog",blueprintId:"hotdog_cart",x:-3,z:3,rotation:Math.PI/2,mapId:"park"},{id:"p_picnic",blueprintId:"picnic_table",x:-5,z:3,rotation:0,mapId:"park"},{id:"p_lamp_1",blueprintId:"street_lamp",x:-1,z:-3,rotation:0,mapId:"park"},{id:"p_lamp_2",blueprintId:"street_lamp",x:1,z:-3,rotation:0,mapId:"park"},{id:"p_lamp_3",blueprintId:"street_lamp",x:-1,z:3,rotation:0,mapId:"park"},{id:"p_lamp_4",blueprintId:"street_lamp",x:1,z:3,rotation:0,mapId:"park"},{id:"p_bin_1",blueprintId:"park_bin",x:-4,z:2,rotation:0,mapId:"park"},{id:"p_bin_2",blueprintId:"park_bin",x:-1,z:-4,rotation:0,mapId:"park"},{id:"p_bin_3",blueprintId:"park_bin",x:3,z:-4,rotation:0,mapId:"park"},...Array.from({length:400}).map((t,n)=>({id:`cl_floor_${n}`,blueprintId:"floor_tile",x:n%20-10,z:Math.floor(n/20)-10,rotation:0,mapId:"central_lab"})),...Array.from({length:20}).map((t,n)=>({id:`cl_wall_n_${n}`,blueprintId:n===10?"wall_door":"wall",x:n-10,z:-10,rotation:0,mapId:"central_lab"})),...Array.from({length:20}).map((t,n)=>({id:`cl_wall_w_${n}`,blueprintId:"wall",x:-10,z:n-10,rotation:Math.PI/2,mapId:"central_lab"})),...Array.from({length:20}).map((t,n)=>({id:`cl_wall_e_${n}`,blueprintId:"wall",x:9,z:n-10,rotation:Math.PI/2,mapId:"central_lab"})),...Array.from({length:8}).flatMap((t,n)=>[{id:`cl_desk_l_${n}`,blueprintId:"computer_desk",x:n-4,z:-2,rotation:0,mapId:"central_lab"},{id:`cl_comp_l_${n}`,blueprintId:"computer",x:n-4,z:-2,rotation:0,mapId:"central_lab"},{id:`cl_chair_l_${n}`,blueprintId:"office_chair",x:n-4,z:-1,rotation:Math.PI,mapId:"central_lab"},{id:`cl_desk_r_${n}`,blueprintId:"computer_desk",x:n-4,z:2,rotation:Math.PI,mapId:"central_lab"},{id:`cl_comp_r_${n}`,blueprintId:"computer",x:n-4,z:2,rotation:Math.PI,mapId:"central_lab"},{id:`cl_chair_r_${n}`,blueprintId:"office_chair",x:n-4,z:1,rotation:0,mapId:"central_lab"}]),...Array.from({length:6}).flatMap((t,n)=>[{id:`cl_bench_tr_${n}`,blueprintId:"table",x:2+n,z:-8,rotation:0,mapId:"central_lab"},{id:`cl_bstool_tr_${n}`,blueprintId:"lab_stool",x:2+n,z:-7,rotation:Math.PI,mapId:"central_lab"},{id:`cl_bench_tl_${n}`,blueprintId:"table",x:-8+n,z:-8,rotation:0,mapId:"central_lab"},{id:`cl_bstool_tl_${n}`,blueprintId:"lab_stool",x:-8+n,z:-7,rotation:Math.PI,mapId:"central_lab"}]),{id:"cl_bk1",blueprintId:"beaker_reaction",x:3,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_fk1",blueprintId:"flask",x:4,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_mic1",blueprintId:"microscope_advanced",x:6,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_cen1",blueprintId:"centrifuge",x:7,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_hp1",blueprintId:"hot_plate",x:-6,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_sc1",blueprintId:"scale",x:-5,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_tt1",blueprintId:"test_tube_rack",x:-4,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_fume1",blueprintId:"fume_hood",x:-9,z:-8,rotation:Math.PI/2,mapId:"central_lab"},{id:"cl_fume2",blueprintId:"fume_hood",x:-9,z:-6,rotation:Math.PI/2,mapId:"central_lab"},{id:"cl_fume3",blueprintId:"fume_hood",x:8,z:-8,rotation:-Math.PI/2,mapId:"central_lab"},{id:"cl_nuc1",blueprintId:"nuclear_reactor",x:0,z:-6,rotation:0,mapId:"central_lab"},{id:"cl_rob1",blueprintId:"robotic_arm",x:-4,z:-6,rotation:0,mapId:"central_lab"},{id:"cl_rob2",blueprintId:"robotic_arm",x:4,z:-6,rotation:0,mapId:"central_lab"},{id:"cl_las1",blueprintId:"laser_system",x:-6,z:0,rotation:Math.PI/2,mapId:"central_lab"},{id:"cl_las2",blueprintId:"laser_system",x:6,z:0,rotation:-Math.PI/2,mapId:"central_lab"},{id:"cl_cont1",blueprintId:"containment_chamber",x:-8,z:0,rotation:0,mapId:"central_lab"},{id:"cl_cont2",blueprintId:"containment_chamber",x:-8,z:2,rotation:0,mapId:"central_lab"},{id:"cl_bio1",blueprintId:"bio_capsule",x:8,z:0,rotation:0,mapId:"central_lab"},{id:"cl_bio2",blueprintId:"bio_capsule",x:8,z:2,rotation:0,mapId:"central_lab"},{id:"cl_bar1",blueprintId:"chemical_barrel",x:-9,z:-4,rotation:0,mapId:"central_lab"},{id:"cl_bar2",blueprintId:"chemical_barrel",x:-8,z:-4,rotation:0,mapId:"central_lab"},{id:"cl_bar3",blueprintId:"chemical_barrel",x:-9,z:-3,rotation:0,mapId:"central_lab"},{id:"cl_srv0",blueprintId:"supercomputer",x:0,z:8,rotation:Math.PI,mapId:"central_lab"},{id:"cl_srv1",blueprintId:"server_rack_large",x:-9,z:8,rotation:Math.PI/2,mapId:"central_lab"},{id:"cl_srv2",blueprintId:"server_rack_large",x:-9,z:6,rotation:Math.PI/2,mapId:"central_lab"},{id:"cl_srv3",blueprintId:"server_rack_large",x:-9,z:4,rotation:Math.PI/2,mapId:"central_lab"},{id:"cl_ref1",blueprintId:"refrigerator",x:-3,z:-9,rotation:0,mapId:"central_lab"},{id:"cl_cab1",blueprintId:"cabinet",x:-1,z:-9,rotation:0,mapId:"central_lab"},{id:"cl_cab2",blueprintId:"cabinet",x:0,z:-9,rotation:0,mapId:"central_lab"},{id:"cl_sofa1",blueprintId:"sofa",x:6,z:8,rotation:-Math.PI/2,mapId:"central_lab"},{id:"cl_sofa2",blueprintId:"sofa",x:8,z:6,rotation:Math.PI,mapId:"central_lab"},{id:"cl_cf_tb",blueprintId:"coffee_table",x:6,z:6,rotation:0,mapId:"central_lab"},{id:"cl_plant1",blueprintId:"office_plant",x:8,z:8,rotation:0,mapId:"central_lab"},{id:"cl_vend",blueprintId:"vending_drinks",x:4,z:9,rotation:Math.PI,mapId:"central_lab"},{id:"cl_vend2",blueprintId:"vending_snacks",x:3,z:9,rotation:Math.PI,mapId:"central_lab"},{id:"cl_npc_scientist",blueprintId:"npc_scientist",x:3,z:8,rotation:Math.PI,mapId:"central_lab"},...Array.from({length:100}).map((t,n)=>({id:`ps_floor_${n}`,blueprintId:"floor_wood",x:n%10-5,z:Math.floor(n/10)-5,rotation:0,mapId:"petshop"})),...Array.from({length:10}).map((t,n)=>({id:`ps_wall_n_${n}`,blueprintId:n===5?"wall_door":"wall",x:n-5,z:-5,rotation:0,mapId:"petshop",color:"#fef08a"})),...Array.from({length:10}).map((t,n)=>({id:`ps_wall_w_${n}`,blueprintId:"wall",x:-5,z:n-5,rotation:Math.PI/2,mapId:"petshop",color:"#fef08a"})),...Array.from({length:10}).map((t,n)=>({id:`ps_wall_e_${n}`,blueprintId:"wall_window",x:4,z:n-5,rotation:Math.PI/2,mapId:"petshop",color:"#fef08a"})),{id:"ps_table_1",blueprintId:"table",x:-4,z:0,rotation:Math.PI/2,mapId:"petshop"},{id:"ps_npc_1",blueprintId:"npc_petshop",x:-3,z:0,rotation:Math.PI/2,mapId:"petshop"},{id:"ps_cat",blueprintId:"pet_cat",x:2,z:-2,rotation:0,mapId:"petshop"},{id:"ps_dog",blueprintId:"pet_dog",x:-2,z:-3,rotation:Math.PI/4,mapId:"petshop"},{id:"ps_owl",blueprintId:"pet_owl",x:3,z:-4,rotation:-Math.PI/4,mapId:"petshop"},{id:"ps_mouse",blueprintId:"pet_mouse",x:-4,z:-4,rotation:Math.PI/2,mapId:"petshop"},{id:"ps_sloth",blueprintId:"pet_sloth",x:1,z:3,rotation:-Math.PI/2,mapId:"petshop"},{id:"ps_bed",blueprintId:"pet_bed",x:3,z:3,rotation:0,mapId:"petshop"},{id:"ps_bowl",blueprintId:"pet_bowl",x:2,z:3,rotation:0,mapId:"petshop"},{id:"ps_tree",blueprintId:"pet_tree",x:3,z:0,rotation:0,mapId:"petshop"}],selectedTool:null,selectedPlacedItemId:null,interactionMenuTargetId:null,isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0,craftingMessage:null,shopOpen:!1,shopType:"general",inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,environment:{timeOfDay:10.5,dayNightAuto:!0,daySpeed:1,season:"spring",seasonAuto:!1,weather:"auto",windStrength:.35},graphics:{preset:"high",dpr:1.5,antialias:!0,shadowQuality:"high",contactShadows:!0,lightingQuality:"high",particles:"high",fpsLimit:0,showStats:!1,windSway:!0},character:{skinColor:"#fcd34d",eyeStyle:"neutral",eyeColor:"#451a03",hairColor:"#451a03",hairStyle:"short",topStyle:"labcoat",topColor:"#ffffff",pantsColor:"#1e3a8a",shoesColor:"#171717",accessory:"none",bodyType:"masculine",mouthStyle:"smile",facialHair:"none",noseStyle:"classic",eyeShape:"almond",chinStyle:"classic"},characterPos:{x:-.5,z:.5},characterNeeds:{sleep:100,food:100,hygiene:100,socialize:100,fun:100},characterPath:[],placementRotation:0,characterAction:"idle",characterFacing:0,cameraAngle:0,setCameraAngle:t=>r({cameraAngle:t}),updateNeeds:t=>r(n=>{const s=.3333333333333333,hasPets=n.placedItems.some(l=>l.needs);const next={characterNeeds:{sleep:Math.max(0,n.characterNeeds.sleep-t*.1*s),food:Math.max(0,n.characterNeeds.food-t*.8*s),hygiene:Math.max(0,n.characterNeeds.hygiene-t*.8*s),socialize:Math.max(0,n.characterNeeds.socialize-t*.4*s),fun:Math.max(0,n.characterNeeds.fun-t*.6*s)}};if(hasPets)next.placedItems=n.placedItems.map(l=>l.needs?{...l,needs:{food:Math.max(0,l.needs.food-t*.9*s),water:Math.max(0,l.needs.water-t*1.2*s),toys:Math.max(0,l.needs.toys-t*.7*s),sleep:Math.max(0,l.needs.sleep-t*.4*s)}}:l);return next}),fulfillNeed:(t,n)=>r(s=>({characterNeeds:{...s.characterNeeds,[t]:Math.min(100,s.characterNeeds[t]+n)}})),updatePetNeeds:(t,n)=>r(s=>({placedItems:s.placedItems.map(l=>l.id===t&&l.needs?{...l,needs:{food:Math.max(0,Math.min(100,l.needs.food+(n.food||0))),toys:Math.max(0,Math.min(100,l.needs.toys+(n.toys||0))),water:Math.max(0,Math.min(100,l.needs.water+(n.water||0))),sleep:Math.max(0,Math.min(100,l.needs.sleep+(n.sleep||0)))}}:l)})),addCoins:t=>r(n=>({coins:n.coins+t})),collectPassiveIncome:()=>r(n=>({coins:n.coins+__haCalcPassive(n)})),sellItem:(t,n=1)=>r(s=>{const have=s.inventory[t]||0;if(have<n)return hr("error"),s;const gain=__haSellPrice(t)*n;const inv={...s.inventory,[t]:have-n};inv[t]===0&&delete inv[t];return hr("buy"),{coins:s.coins+gain,inventory:inv,selectedTool:s.selectedTool===t&&!inv[t]?null:s.selectedTool}}),buyItem:(t,n=1)=>r(s=>{const l=Cn[t].price*n;return s.coins>=l?(hr("buy"),{coins:s.coins-l,inventory:{...s.inventory,[t]:(s.inventory[t]||0)+n}}):(hr("error"),s)}),placeItem:(t,n)=>r(s=>{if(!s.selectedTool)return s;let l=[...s.placedItems];const h=Cn[s.selectedTool];if((h==null?void 0:h.type)==="wall"||(h==null?void 0:h.type)==="floor"){const b=l.findIndex(M=>{var E;return M.x===t&&M.z===n&&(M.mapId||"lab")===s.currentMap&&((E=Cn[M.blueprintId])==null?void 0:E.type)===h.type});if(b>=0){const M=l[b];Cn[M.blueprintId]&&(s.inventory[M.blueprintId]=(s.inventory[M.blueprintId]||0)+1),l.splice(b,1)}}if(!GT(l,t,n,s.selectedTool,s.placementRotation,s.currentMap))return hr("error"),s;let f=s.inventory[s.selectedTool]||0,m=s.coins;if(f<=0)if(((h==null?void 0:h.type)==="wall"||(h==null?void 0:h.type)==="floor")&&s.coins>=h.price)m-=h.price,f=1;else return s;hr("place");const g={...s.inventory};g[s.selectedTool]=f-1,g[s.selectedTool]===0&&delete g[s.selectedTool];let y=s.selectedTool;!g[y]&&!((h==null?void 0:h.type)==="wall"||(h==null?void 0:h.type)==="floor")&&(y=null);const _=s.selectedTool.startsWith("pet_")&&s.selectedTool!=="pet_bed"&&s.selectedTool!=="pet_bowl"&&s.selectedTool!=="pet_tree";return{coins:m,inventory:g,selectedTool:y,selectedPlacedItemId:null,placedItems:[...l,{id:Math.random().toString(36).substring(7),blueprintId:s.selectedTool,x:t,z:n,rotation:s.placementRotation,mapId:s.currentMap,..._&&{needs:{food:100,toys:100,water:100,sleep:100}}}]}}),pickUpItem:t=>r(n=>{const s=n.placedItems.find(l=>l.id===t);return s?(hr("pickup"),{placedItems:n.placedItems.filter(l=>l.id!==t),inventory:{...n.inventory,[s.blueprintId]:(n.inventory[s.blueprintId]||0)+1},selectedPlacedItemId:n.selectedPlacedItemId===t?null:n.selectedPlacedItemId}):n}),rotatePlacedItem:t=>r(n=>({placedItems:n.placedItems.map(s=>s.id===t?{...s,rotation:s.rotation-Math.PI/2}:s)})),startMovingItem:t=>r(n=>{const s=n.placedItems.find(l=>l.id===t);return s?(hr("pickup"),{placedItems:n.placedItems.filter(l=>l.id!==t),inventory:{...n.inventory,[s.blueprintId]:(n.inventory[s.blueprintId]||0)+1},selectedPlacedItemId:null,selectedTool:s.blueprintId,placementRotation:s.rotation}):n}),selectTool:t=>r({selectedTool:t,selectedPlacedItemId:null,interactionMenuTargetId:null}),selectPlacedItem:t=>r({selectedPlacedItemId:t,selectedTool:null}),setInteractionMenuTargetId:t=>r({interactionMenuTargetId:t}),craftWithPlaced:(t,n)=>r(s=>{const l=s.placedItems.find(I=>I.id===t);if(!l)return s;const h=s.inventory[n]||0;if(h<=0)return s;const f=rS.find(I=>I.target===l.blueprintId&&I.ingredient===n);if(!f)return hr("error"),s;hr("craft");let m={...s.inventory,[n]:h-1};m[n]===0&&delete m[n];let g=0,y=1;const _=["sleep","food","hygiene","fun","socialize"];let b=100;for(const I of _)typeof s.characterNeeds[I]=="number"&&s.characterNeeds[I]<b&&(b=s.characterNeeds[I]);if(b<70){const I=(70-b)/70;y=1-I*.75,g=I*.3}const M=Math.round(Math.sin(l.rotation||0)),E=Math.round(Math.cos(l.rotation||0));return setTimeout(()=>{Ve.getState().moveCharacter(l.x+M,l.z+E,!1,"wash")},10),{inventory:m,isCrafting:!0,craftingTargetId:t,craftingRecipe:{...f,failChance:g,speedMult:y},craftingProgress:0,craftingMessage:null,selectedPlacedItemId:null}}),updateCraftingProgress:t=>r(n=>{var h,f;if(!n.isCrafting||!n.craftingRecipe)return n;const s=n.placedItems.find(m=>m.id===n.craftingTargetId);if(!s)return n;if(window.characterWorldPos){const m=window.characterWorldPos.x-s.x,g=window.characterWorldPos.z-s.z;if(Math.sqrt(m*m+g*g)>1.5)return n}const l=n.craftingProgress+t*n.craftingRecipe.speedMult*.5;if(l>=1){const m=Math.random()<n.craftingRecipe.failChance,g=n.placedItems.find(b=>b.id===n.craftingTargetId);let y={...n.inventory},_=n.placedItems;if(m)return hr("error"),Ve.getState().setCharacterAction("idle"),{isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0,craftingMessage:"Falhou..."};{hr("craft"),Ve.getState().setCharacterAction("idle"),g&&(((h=Cn[g.blueprintId])==null?void 0:h.type)==="equipment"?y[n.craftingRecipe.result]=(y[n.craftingRecipe.result]||0)+1:_=_.map(w=>w.id===n.craftingTargetId?{...w,blueprintId:n.craftingRecipe.result}:w));const bpRes=Cn[n.craftingRecipe.result]||{level:1,price:40};const tier=bpRes.level||1;const M=35*tier;const stipend=Math.max(12,Math.round((bpRes.price||40)*.45));let E=n.xp+M,I=n.intelligence,lvCoins=0;for(;E>=I*120;)E-=I*120,I+=1,lvCoins+=I*100,hr("earn");const totalCoins=stipend+lvCoins;const msg=lvCoins>0?`Nv. ${I}! +${M} XP · +${totalCoins} GC`:`Sucesso! +${M} XP · +${stipend} GC`;return setTimeout(()=>{Ve.setState({craftingMessage:null})},2600),{coins:n.coins+totalCoins,inventory:y,placedItems:_,xp:E,intelligence:I,isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0,craftingMessage:msg}}}return{craftingProgress:l}}),finishCrafting:()=>r(t=>({isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0})),cancelCrafting:()=>r(t=>({isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0,craftingMessage:"Cancelado"})),toggleShop:()=>r(t=>({shopOpen:!t.shopOpen,shopType:"general",inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,selectedTool:null,selectedPlacedItemId:null,interactionMenuTargetId:null})),openShop:t=>r(n=>({shopOpen:!0,shopType:t,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,selectedTool:null,selectedPlacedItemId:null,interactionMenuTargetId:null})),toggleInventory:()=>r(t=>({inventoryOpen:!t.inventoryOpen,shopOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,interactionMenuTargetId:null})),toggleCharacterMenu:()=>r(t=>({characterMenuOpen:!t.characterMenuOpen,shopOpen:!1,inventoryOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,interactionMenuTargetId:null})),toggleMapMenu:()=>r(t=>({mapMenuOpen:!t.mapMenuOpen,shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,interactionMenuTargetId:null})),toggleBuildMode:()=>r(t=>({buildModeOpen:!t.buildModeOpen,shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,selectedTool:null,selectedPlacedItemId:null,interactionMenuTargetId:null})),toggleEnvMenu:()=>r(t=>({envMenuOpen:!t.envMenuOpen,graphicsMenuOpen:!1,shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,selectedPlacedItemId:null,interactionMenuTargetId:null})),toggleGraphicsMenu:()=>r(t=>({graphicsMenuOpen:!t.graphicsMenuOpen,envMenuOpen:!1,shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,selectedPlacedItemId:null,interactionMenuTargetId:null})),updateEnvironment:t=>r(n=>({environment:{...n.environment,...t}})),updateGraphics:t=>r(n=>({graphics:{...n.graphics,...t,preset:"custom"}})),applyGraphicsPreset:t=>r(n=>{const s={low:{preset:"low",dpr:.75,antialias:!1,shadowQuality:"off",contactShadows:!1,lightingQuality:"basic",particles:"low",fpsLimit:30,windSway:!1},medium:{preset:"medium",dpr:1,antialias:!1,shadowQuality:"medium",contactShadows:!1,lightingQuality:"dynamic",particles:"medium",fpsLimit:60,windSway:!0},high:{preset:"high",dpr:1.5,antialias:!0,shadowQuality:"high",contactShadows:!0,lightingQuality:"high",particles:"high",fpsLimit:0,windSway:!0},ultra:{preset:"ultra",dpr:2,antialias:!0,shadowQuality:"ultra",contactShadows:!0,lightingQuality:"high",particles:"high",fpsLimit:0,windSway:!0}}[t];return s?{graphics:{...n.graphics,...s}}:n}),updateCharacter:t=>r(n=>({character:{...n.character,...t}})),tickNeeds:()=>{},moveCharacter:(t,n,s=!1,l=void 0,X=void 0,J=void 0,ee=void 0)=>r(h=>{h.setInteractionMenuTargetId(null);const f=(w,R)=>h.placedItems.some(D=>{if((D.mapId||"lab")!==h.currentMap)return!1;const P=Cn[D.blueprintId];if(!P||P.walkable)return!1;let O=1;["lab_bench","table","table_wood","bed","park_bench"].includes(P.shape)&&(O=2);const L=Math.abs(D.rotation%Math.PI)>.1;if(O===2){if(L){if(w!==D.x||Math.abs(R-D.z)>1)return!1}else if(R!==D.z||Math.abs(w-D.x)>1)return!1}else if(D.x!==w||D.z!==R)return!1;return P.type==="wall"&&P.id!=="wall_door"||P.type==="furniture"&&!P.wallDecor||P.type==="equipment"&&!P.wallDecor}),m=Math.round(h.characterPos.x),g=Math.round(h.characterPos.z);let y=Math.round(t),_=Math.round(n);if(!s&&f(y,_)){let w=null,R=1/0;const D=[[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]];for(const[P,O]of D){const L=y+P,G=_+O;if(!f(L,G)){const j=Math.abs(L-m)+Math.abs(G-g);j<R&&(R=j,w={x:L,z:G})}}if(w)y=w.x,_=w.z;else return hr("error"),h}if(m===y&&g===_)return X&&setTimeout(()=>{window.dispatchEvent(new CustomEvent(`itemEvent_${X}`,{detail:{type:"doubleclick"}})),Ve.getState().setInteractionMenuTargetId(X),setTimeout(()=>{Ve.getState().interactionMenuTargetId===X&&Ve.getState().setInteractionMenuTargetId(null)},3000)},0),l||J!==void 0||ee?{characterPos:ee||h.characterPos,characterAction:l||h.characterAction,characterFacing:J!==void 0?J:h.characterFacing,characterFinalEventId:void 0,characterFinalFacing:void 0,characterFinalExactPos:void 0}:h;const b=[{x:m,z:g,path:[]}],M=new Set;M.add(`${m},${g}`);let E=[];const I=[[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]];let A=0;for(;b.length>0&&A<1e3;){const w=b.shift();if(A++,w.x===y&&w.z===_){E=w.path;break}for(const R of I){const D=w.x+R[0],P=w.z+R[1],O=`${D},${P}`;if(!M.has(O)&&D>=-20&&D<=20&&P>=-20&&P<=20){if(D===y&&P===_&&s)M.add(O),b.push({x:D,z:P,path:[...w.path,{x:D,z:P}]});else if(!f(D,P)){let G=!0;R[0]!==0&&R[1]!==0&&f(w.x+R[0],w.z)&&f(w.x,w.z+R[1])&&(G=!1),G&&(M.add(O),b.push({x:D,z:P,path:[...w.path,{x:D,z:P}]}))}}}}return E.length===0?(hr("error"),h):(hr("pickup"),{characterPath:E,characterFinalAction:l,characterFinalEventId:X,characterFinalFacing:J,characterFinalExactPos:ee,characterAction:"walk",shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1})}),popCharacterPath:()=>r(t=>t.characterPath.length>0?{characterPos:t.characterPath[0],characterPath:t.characterPath.slice(1)}:(t.characterFinalEventId&&setTimeout(()=>{const n=t.characterFinalEventId;window.dispatchEvent(new CustomEvent(`itemEvent_${n}`,{detail:{type:"doubleclick"}})),Ve.getState().setInteractionMenuTargetId(n),setTimeout(()=>{Ve.getState().interactionMenuTargetId===n&&Ve.getState().setInteractionMenuTargetId(null)},3000)},0),{characterPos:t.characterFinalExactPos||t.characterPos,characterAction:t.characterFinalAction||"idle",characterFinalAction:void 0,characterFinalEventId:void 0,characterFacing:t.characterFinalFacing!==void 0?t.characterFinalFacing:t.characterFacing,characterFinalFacing:void 0,characterFinalExactPos:void 0})),setCharacterAction:t=>r({characterAction:t}),rotatePlacement:()=>r(t=>({placementRotation:t.placementRotation-Math.PI/2})),setMap:t=>r(n=>{const s={house:{x:-.5,z:.5},park:{x:0,z:1},central_lab:{x:0,z:0},petshop:{x:0,z:0}}[t]||{x:0,z:0};return{currentMap:t,characterPos:s,characterPath:[],characterAction:"idle",characterFinalAction:void 0,characterFinalEventId:void 0,characterFinalFacing:void 0,characterFinalExactPos:void 0,selectedPlacedItemId:null,interactionMenuTargetId:null}}),generateQuest:()=>r(t=>{const n=[{id:"beaker_reaction",level:1},{id:"flask_reaction",level:1},{id:"flask_ethanol",level:2},{id:"beaker_copper",level:2},{id:"petri_dish_cultured",level:2},{id:"beaker_permanganate",level:3},{id:"test_tube_plasma",level:3},{id:"flask_iron",level:3},{id:"flask_sulfur",level:3},{id:"beaker_calcium",level:4}],s=n.filter(M=>M.level<=t.intelligence),l=s.length>0?s:[n[0]],pick=l[Math.floor(Math.random()*l.length)],h=pick.id,f=1+Math.floor(Math.random()*2),m=Cn[h]||{price:60,level:pick.level},g=m.price>0?m.price:60,tier=m.level||pick.level||1,y=Math.round(f*(g*2.4+tier*45))+Math.floor(Math.random()*25),b=f*(45*tier+25);return hr("earn"),{currentQuest:{id:Math.random().toString(36).substring(7),requestedItem:h,amount:f,rewardCoins:y,rewardXp:b,expiresAt:Date.now()+480*1e3}}}),completeQuest:()=>r(t=>{if(!t.currentQuest)return t;const{requestedItem:n,amount:s,rewardCoins:l,rewardXp:h}=t.currentQuest,f=t.inventory[n]||0;if(f>=s){hr("buy");let m=t.intelligence,g=t.xp+h,lvBonus=0;for(;g>=m*120;)g-=m*120,m+=1,lvBonus+=m*100,hr("earn");const y={...t.inventory,[n]:f-s};return y[n]===0&&delete y[n],{coins:t.coins+l+lvBonus,xp:g,intelligence:m,inventory:y,currentQuest:null}}return t})}));
+},__haFxListeners=new Set,__haEmitFx=(window.__haEmitFx=fx=>{__haFxListeners.forEach(fn=>{try{fn(fx)}catch(e){}})}),rS=[
+  // === BÉQUER (Vidraria Básica & Reações em Solução) ===
+  {target:"beaker",ingredient:"water_bottle",result:"beaker_water",formula:"H₂O (l)",desc:"Adição de água destilada ao béquer",fx:"splash",color:"#38bdf8",action:"craft_mix",dur:1.5},
+  {target:"beaker",ingredient:"acid_bottle",result:"beaker_acid",formula:"HCl (aq)",desc:"Transferência segura de ácido clorídrico",fx:"fumes",color:"#a3e635",action:"craft_mix",dur:1.6},
+  {target:"beaker",ingredient:"calcium_carbonate",result:"beaker_calcium",formula:"CaCO₃ (s)",desc:"Preparo de amostra calcária no béquer",fx:"dust",color:"#e2e8f0",action:"craft_mix",dur:1.7},
+  {target:"beaker_water",ingredient:"base_powder",result:"beaker_base",formula:"NaOH + H₂O → Na⁺ + OH⁻",desc:"Dissolução alcalina exotérmica",fx:"bubbles",color:"#60a5fa",action:"craft_mix",dur:1.8},
+  {target:"beaker_water",ingredient:"salt",result:"beaker_saline",formula:"NaCl (s) → Na⁺ + Cl⁻",desc:"Preparo de solução salina isotônica",fx:"splash",color:"#bae6fd",action:"craft_mix",dur:1.6},
+  {target:"beaker_water",ingredient:"sodium_bicarbonate",result:"beaker_effervescent",formula:"NaHCO₃ + H₂O ⇌ CO₂↑",desc:"Dissolução com micro-efervescência",fx:"bubbles",color:"#e0f2fe",action:"craft_mix",dur:1.8},
+  {target:"beaker_water",ingredient:"copper_sulfate",result:"beaker_copper",formula:"CuSO₄·5H₂O (aq)",desc:"Solução azul intensa de sulfato de cobre",fx:"swirl",color:"#0ea5e9",action:"craft_mix",dur:2.0},
+  {target:"beaker_water",ingredient:"potassium_permanganate",result:"beaker_permanganate",formula:"KMnO₄ (aq)",desc:"Solução oxidante púrpura intensa",fx:"swirl",color:"#a855f7",action:"craft_mix",dur:2.0},
+  {target:"beaker_water",ingredient:"calcium_carbonate",result:"beaker_calcium",formula:"CaCO₃ (suspensão)",desc:"Suspensão aquosa de carbonato de cálcio",fx:"bubbles",color:"#f1f5f9",action:"craft_mix",dur:1.9},
+  {target:"beaker_water",ingredient:"hydrogen_peroxide",result:"flask_oxygen_cat",formula:"2H₂O₂ → 2H₂O + O₂↑",desc:"Decomposição catalítica liberando oxigênio",fx:"bubbles",color:"#38bdf8",action:"craft_mix",dur:2.1},
+  {target:"beaker_water",ingredient:"iodine_crystals",result:"beaker_iodine",formula:"I₂ + H₂O (Tintura)",desc:"Dissolução de cristais de iodo",fx:"vapor",color:"#d97706",action:"craft_mix",dur:2.1},
+  {target:"beaker_base",ingredient:"phenolphthalein",result:"beaker_indicator",formula:"OH⁻ + In → In²⁻ (Rosa)",desc:"Viragem colorimétrica ácido-base!",fx:"sparkle",color:"#f472b6",action:"craft_mix",dur:1.9},
+  {target:"beaker_base",ingredient:"acid_bottle",result:"beaker_reaction",formula:"NaOH + HCl → NaCl + H₂O",desc:"Neutralização ácido-base exotérmica",fx:"exothermic",color:"#22d3ee",action:"craft_mix",dur:2.1},
+  {target:"beaker_acid",ingredient:"base_powder",result:"beaker_reaction",formula:"HCl + NaOH → NaCl + H₂O",desc:"Neutralização completa com liberação de calor",fx:"exothermic",color:"#22d3ee",action:"craft_mix",dur:2.1},
+  {target:"beaker_acid",ingredient:"sodium_bicarbonate",result:"beaker_effervescent",formula:"HCl + NaHCO₃ → NaCl + H₂O + CO₂↑",desc:"Efervescência vigorosa de dióxido de carbono!",fx:"bubbles",color:"#7dd3fc",action:"craft_mix",dur:2.0},
+  {target:"beaker_acid",ingredient:"magnesium_ribbon",result:"beaker_reaction",formula:"Mg + 2HCl → MgCl₂ + H₂↑",desc:"Reação metálica intensa com gás hidrogênio!",fx:"sparks",color:"#fde047",action:"craft_heat",dur:2.2},
+  {target:"beaker_acid",ingredient:"zinc_dust",result:"beaker_reaction",formula:"Zn + 2HCl → ZnCl₂ + H₂↑",desc:"Deslocamento metálico com efervescência",fx:"bubbles",color:"#a3e635",action:"craft_mix",dur:2.1},
+  {target:"beaker_saline",ingredient:"silver_nitrate",result:"flask_precipitate",formula:"NaCl + AgNO₃ → AgCl↓ + NaNO₃",desc:"Formação instantânea de precipitado branco!",fx:"precipitate",color:"#f8fafc",action:"craft_mix",dur:2.2},
+
+  // === ERLENMEYER (flask & erlenmeyer — ambos suportados!) ===
+  {target:"flask",ingredient:"water_bottle",result:"flask_water",formula:"H₂O (l)",desc:"Preparo de meio aquoso no Erlenmeyer",fx:"splash",color:"#38bdf8",action:"craft_mix",dur:1.5},
+  {target:"flask",ingredient:"acid_bottle",result:"flask_acid",formula:"HCl (aq)",desc:"Solução ácida em frasco cônico",fx:"fumes",color:"#a3e635",action:"craft_mix",dur:1.6},
+  {target:"flask",ingredient:"ethanol_bottle",result:"flask_ethanol",formula:"C₂H₅OH (l)",desc:"Solvente orgânico etanólico",fx:"vapor",color:"#93c5fd",action:"craft_mix",dur:1.7},
+  {target:"flask",ingredient:"iron_powder",result:"flask_iron",formula:"Fe (s)",desc:"Dispersão de limalha de ferro",fx:"dust",color:"#94a3b8",action:"craft_mix",dur:1.9},
+  {target:"flask",ingredient:"sulfur_powder",result:"flask_sulfur",formula:"S₈ (s)",desc:"Amostra de enxofre cristalino",fx:"dust",color:"#facc15",action:"craft_mix",dur:1.9},
+  {target:"erlenmeyer",ingredient:"water_bottle",result:"flask_water",formula:"H₂O (l)",desc:"Preparo de meio aquoso no Erlenmeyer",fx:"splash",color:"#38bdf8",action:"craft_mix",dur:1.5},
+  {target:"erlenmeyer",ingredient:"acid_bottle",result:"flask_acid",formula:"HCl (aq)",desc:"Solução ácida em frasco cônico",fx:"fumes",color:"#a3e635",action:"craft_mix",dur:1.6},
+  {target:"erlenmeyer",ingredient:"ethanol_bottle",result:"flask_ethanol",formula:"C₂H₅OH (l)",desc:"Solvente orgânico etanólico",fx:"vapor",color:"#93c5fd",action:"craft_mix",dur:1.7},
+  {target:"erlenmeyer",ingredient:"iron_powder",result:"flask_iron",formula:"Fe (s)",desc:"Dispersão de limalha de ferro",fx:"dust",color:"#94a3b8",action:"craft_mix",dur:1.9},
+  {target:"erlenmeyer",ingredient:"sulfur_powder",result:"flask_sulfur",formula:"S₈ (s)",desc:"Amostra de enxofre cristalino",fx:"dust",color:"#facc15",action:"craft_mix",dur:1.9},
+  {target:"flask_water",ingredient:"iron_powder",result:"flask_iron",formula:"Fe + H₂O (Oxidação)",desc:"Reação aquosa com pó de ferro",fx:"bubbles",color:"#b45309",action:"craft_mix",dur:2.0},
+  {target:"flask_water",ingredient:"sulfur_powder",result:"flask_sulfur",formula:"S₈ + H₂O",desc:"Suspensão coloidal de enxofre",fx:"swirl",color:"#eab308",action:"craft_mix",dur:2.0},
+  {target:"flask_water",ingredient:"hydrogen_peroxide",result:"flask_oxygen_cat",formula:"2H₂O₂ → 2H₂O + O₂↑",desc:"Catálise oxigenada em Erlenmeyer",fx:"bubbles",color:"#38bdf8",action:"craft_mix",dur:2.1},
+  {target:"flask_acid",ingredient:"base_powder",result:"flask_reaction",formula:"HCl + NaOH → NaCl + H₂O",desc:"Síntese de neutralização em Erlenmeyer",fx:"exothermic",color:"#34d399",action:"craft_mix",dur:2.1},
+  {target:"flask_acid",ingredient:"ethanol_bottle",result:"flask_ester",formula:"R-COOH + C₂H₅OH → Éster + H₂O",desc:"Reação de esterificação aromática!",fx:"sparkle",color:"#fbbf24",action:"craft_mix",dur:2.3},
+  {target:"flask_ethanol",ingredient:"acid_bottle",result:"flask_ester",formula:"C₂H₅OH + H⁺ → Éster Aromático",desc:"Síntese orgânica perfumada",fx:"sparkle",color:"#fbbf24",action:"craft_mix",dur:2.3},
+  {target:"flask_ethanol",ingredient:"iodine_crystals",result:"beaker_iodine",formula:"I₂ + C₂H₅OH",desc:"Preparo de tintura alcoólica de iodo",fx:"vapor",color:"#b45309",action:"craft_mix",dur:2.1},
+
+  // === VIDRARIAS ANALÍTICAS & ESPECIAIS ===
+  {target:"test_tube_empty",ingredient:"blood_sample",result:"test_tube_blood",formula:"Amostra Biológica",desc:"Coleta hematológica em tubo de ensaio",fx:"splash",color:"#ef4444",action:"craft_mix",dur:1.6},
+  {target:"test_tube_empty",ingredient:"phenolphthalein",result:"beaker_indicator",formula:"Teste Colorimétrico",desc:"Ensaio rápido de indicador ácido-base",fx:"sparkle",color:"#f472b6",action:"craft_mix",dur:1.6},
+  {target:"graduated_cylinder",ingredient:"water_bottle",result:"beaker_water",formula:"Medição ±0.5 mL",desc:"Aferição volumétrica de água",fx:"splash",color:"#38bdf8",action:"craft_analyze",dur:1.6},
+  {target:"graduated_cylinder",ingredient:"ethanol_bottle",result:"flask_ethanol",formula:"Alcoometria",desc:"Medição precisa de etanol",fx:"vapor",color:"#93c5fd",action:"craft_analyze",dur:1.7},
+  {target:"volumetric_flask",ingredient:"salt",result:"beaker_saline",formula:"NaCl 0,100 mol/L",desc:"Preparo de solução padrão salina",fx:"swirl",color:"#bae6fd",action:"craft_mix",dur:1.9},
+  {target:"volumetric_flask",ingredient:"copper_sulfate",result:"beaker_copper",formula:"CuSO₄ 0,100 mol/L",desc:"Solução padrão molar de cobre",fx:"swirl",color:"#0284c7",action:"craft_mix",dur:2.0},
+  {target:"volumetric_flask",ingredient:"sodium_bicarbonate",result:"beaker_buffer",formula:"HCO₃⁻ / H₂CO₃",desc:"Solução tampão volumétrica calibrada",fx:"sparkle",color:"#34d399",action:"craft_mix",dur:2.1},
+  {target:"boiling_flask",ingredient:"water_bottle",result:"flask_distilled",formula:"H₂O (l) ⇌ H₂O (g)",desc:"Ebulição e purificação térmica",fx:"vapor",color:"#7dd3fc",action:"craft_heat",dur:2.2},
+  {target:"boiling_flask",ingredient:"ethanol_bottle",result:"flask_ester",formula:"Refluxo Orgânico",desc:"Síntese orgânica sob refluxo",fx:"vapor",color:"#fbbf24",action:"craft_heat",dur:2.4},
+  {target:"burette",ingredient:"phenolphthalein",result:"beaker_indicator",formula:"Titulação Gota-a-Gota",desc:"Ponto de equivalência exato com fenolftaleína",fx:"sparkle",color:"#f472b6",action:"craft_analyze",dur:2.2},
+  {target:"burette",ingredient:"beaker_acid",result:"beaker_reaction",formula:"Titulação Ácido-Base",desc:"Neutralização volumétrica controlada",fx:"bubbles",color:"#22d3ee",action:"craft_analyze",dur:2.2},
+  {target:"condenser",ingredient:"beaker_water",result:"flask_distilled",formula:"Destilação Simples",desc:"Condensação de vapor em água ultrapura",fx:"vapor",color:"#7dd3fc",action:"craft_heat",dur:2.4},
+  {target:"condenser",ingredient:"flask_ethanol",result:"flask_ester",formula:"Destilação Fracionada",desc:"Separação aromática de éster puro",fx:"vapor",color:"#fbbf24",action:"craft_heat",dur:2.5},
+  {target:"funnel",ingredient:"beaker_calcium",result:"flask_distilled",formula:"Filtração Analítica",desc:"Separação de fases sólido-líquido",fx:"splash",color:"#cbd5e1",action:"craft_mix",dur:1.9},
+  {target:"separatory_funnel",ingredient:"beaker_copper",result:"flask_distilled",formula:"Extração Líquido-Líquido",desc:"Decantação por diferença de densidade",fx:"swirl",color:"#38bdf8",action:"craft_analyze",dur:2.2},
+  {target:"separatory_funnel",ingredient:"beaker_iodine",result:"flask_ester",formula:"Extração de Fase Orgânica",desc:"Isolamento seletivo da fase apolar",fx:"sparkle",color:"#f59e0b",action:"craft_analyze",dur:2.3},
+  {target:"petri_dish",ingredient:"agar_powder",result:"petri_dish_sterile",formula:"Meio Ágar Nutritivo",desc:"Preparo de placa de cultivo microbiológico",fx:"bio",color:"#fde047",action:"craft_mix",dur:1.9},
+
+  // === APARELHOS & EQUIPAMENTOS DE LABORATÓRIO ===
+  {target:"burner",ingredient:"magnesium_ribbon",result:"beaker_reaction",formula:"2Mg + O₂ → 2MgO + luz",desc:"Combustão brilhante de magnésio na chama!",fx:"flame",color:"#fef08a",action:"craft_heat",dur:2.2},
+  {target:"burner",ingredient:"iron_powder",result:"flask_sulfide",formula:"Fe + Δ → Sinterização",desc:"Aquecimento incandescente em Bico de Bunsen",fx:"flame",color:"#fb923c",action:"craft_heat",dur:2.3},
+  {target:"burner",ingredient:"water_bottle",result:"flask_distilled",formula:"H₂O + Δ → Destilado",desc:"Fervura rápida e purificação térmica",fx:"vapor",color:"#7dd3fc",action:"craft_heat",dur:2.0},
+  {target:"hot_plate",ingredient:"beaker_water",result:"flask_distilled",formula:"Aquecimento 100°C",desc:"Destilação suave em chapa aquecedora",fx:"vapor",color:"#7dd3fc",action:"craft_heat",dur:2.1},
+  {target:"hot_plate",ingredient:"beaker_acid",result:"beaker_reaction",formula:"Reação Endotérmica + Δ",desc:"Aceleração cinética por temperatura",fx:"exothermic",color:"#f97316",action:"craft_heat",dur:2.2},
+  {target:"hot_plate",ingredient:"flask_sulfur",result:"flask_sulfide",formula:"Fe + S + Δ → FeS",desc:"Síntese térmica de sulfeto ferroso",fx:"flame",color:"#eab308",action:"craft_heat",dur:2.4},
+  {target:"hot_plate",ingredient:"flask_ethanol",result:"flask_ester",formula:"Banho-Maria Orgânico",desc:"Esterificação térmica controlada",fx:"vapor",color:"#fbbf24",action:"craft_heat",dur:2.3},
+  {target:"magnetic_stirrer",ingredient:"beaker_copper",result:"beaker_reaction",formula:"Agitação 900 RPM",desc:"Homogeneização por barra magnética",fx:"swirl",color:"#06b6d4",action:"craft_mix",dur:2.1},
+  {target:"magnetic_stirrer",ingredient:"copper_sulfate",result:"beaker_copper",formula:"Dissolução Acelerada",desc:"Vórtice magnético em solução cúprica",fx:"swirl",color:"#0ea5e9",action:"craft_mix",dur:2.0},
+  {target:"magnetic_stirrer",ingredient:"sodium_bicarbonate",result:"beaker_buffer",formula:"Mistura Tampão Contínua",desc:"Estabilização homogênea de pH",fx:"swirl",color:"#34d399",action:"craft_mix",dur:2.1},
+  {target:"mortar_pestle",ingredient:"salt",result:"base_powder",formula:"Cominuição Mecânica",desc:"Trituração fina de sais no almofariz",fx:"dust",color:"#f8fafc",action:"craft_grind",dur:1.9},
+  {target:"mortar_pestle",ingredient:"calcium_carbonate",result:"beaker_calcium",formula:"Pulverização CaCO₃",desc:"Maceração de carbonato de cálcio",fx:"dust",color:"#e2e8f0",action:"craft_grind",dur:2.0},
+  {target:"mortar_pestle",ingredient:"sulfur_powder",result:"flask_sulfur",formula:"Moagem de Enxofre",desc:"Pó ultrafino de enxofre reativo",fx:"dust",color:"#facc15",action:"craft_grind",dur:2.0},
+  {target:"scale",ingredient:"base_powder",result:"beaker_buffer",formula:"Pesagem ±0,0001 g",desc:"Dosagem analítica para solução tampão",fx:"scan",color:"#10b981",action:"craft_analyze",dur:1.8},
+  {target:"scale",ingredient:"potassium_permanganate",result:"beaker_permanganate",formula:"Estequiometria Exata",desc:"Pesagem rigorosa de oxidante KMnO₄",fx:"scan",color:"#a855f7",action:"craft_analyze",dur:1.9},
+  {target:"vortex",ingredient:"blood_sample",result:"test_tube_blood",formula:"Agitação Orbital 3000 RPM",desc:"Homogeneização instantânea de amostra",fx:"swirl",color:"#ef4444",action:"craft_mix",dur:1.8},
+  {target:"vortex",ingredient:"iodine_crystals",result:"beaker_iodine",formula:"Dispersão Vórtice",desc:"Extração rápida de iodo molecular",fx:"swirl",color:"#d97706",action:"craft_mix",dur:1.9},
+  {target:"vortex_mixer",ingredient:"blood_sample",result:"test_tube_blood",formula:"Agitação Orbital 3000 RPM",desc:"Homogeneização instantânea de amostra",fx:"swirl",color:"#ef4444",action:"craft_mix",dur:1.8},
+  {target:"vortex_mixer",ingredient:"beaker_water",result:"beaker_effervescent",formula:"Aeração por Vórtice",desc:"Mistura vigorosa em vórtice",fx:"bubbles",color:"#38bdf8",action:"craft_mix",dur:1.8},
+  {target:"pipette",ingredient:"blood_sample",result:"test_tube_blood",formula:"Alíquota 50 µL",desc:"Pipetagem precisa de amostra biológica",fx:"splash",color:"#ef4444",action:"craft_analyze",dur:1.7},
+  {target:"pipette",ingredient:"phenolphthalein",result:"beaker_indicator",formula:"Micro-Titulação 10 µL",desc:"Dosagem de indicador por micropipeta",fx:"sparkle",color:"#f472b6",action:"craft_analyze",dur:1.7},
+  {target:"test_tube_rack",ingredient:"blood_sample",result:"test_tube_blood",formula:"Bateria de Tubos",desc:"Organização de alíquotas de sangue",fx:"splash",color:"#ef4444",action:"craft_mix",dur:1.8},
+  {target:"test_tube_rack",ingredient:"silver_nitrate",result:"flask_precipitate",formula:"Análise Qualitativa Ag⁺",desc:"Teste de precipitação em série",fx:"precipitate",color:"#f1f5f9",action:"craft_mix",dur:2.0},
+  {target:"centrifuge",ingredient:"test_tube_blood",result:"test_tube_plasma",formula:"12.000 RPM · Força G",desc:"Separação de plasma sanguíneo por centrifugação",fx:"spin",color:"#facc15",action:"craft_analyze",dur:2.5},
+  {target:"centrifuge",ingredient:"beaker_calcium",result:"flask_precipitate",formula:"Decantação Centrífuga",desc:"Compactação de precipitado mineral",fx:"spin",color:"#cbd5e1",action:"craft_analyze",dur:2.4},
+  {target:"ph_meter",ingredient:"beaker_base",result:"beaker_buffer",formula:"Potenciometria pH 7,00",desc:"Ajuste fino de pH com eletrodo de vidro",fx:"scan",color:"#34d399",action:"craft_analyze",dur:2.1},
+  {target:"ph_meter",ingredient:"beaker_acid",result:"beaker_indicator",formula:"Curva de Titulação pH",desc:"Leitura potenciométrica de ponto final",fx:"scan",color:"#f472b6",action:"craft_analyze",dur:2.1},
+  {target:"spectrophotometer",ingredient:"beaker_permanganate",result:"beaker_buffer",formula:"UV-Vis λ = 525 nm",desc:"Curva de absorbância Lei de Beer-Lambert",fx:"laser",color:"#c084fc",action:"craft_analyze",dur:2.4},
+  {target:"spectrophotometer",ingredient:"beaker_copper",result:"flask_distilled",formula:"Espectroscopia Cu²⁺",desc:"Varredura espectral de pureza óptica",fx:"laser",color:"#38bdf8",action:"craft_analyze",dur:2.3},
+  {target:"microscope",ingredient:"petri_dish_cultured",result:"test_tube_serum",formula:"Isolamento 400×",desc:"Seleção microscópica de cepa bioativa",fx:"bio",color:"#a855f7",action:"craft_analyze",dur:2.4},
+  {target:"microscope",ingredient:"test_tube_blood",result:"test_tube_plasma",formula:"Citologia 1000×",desc:"Contagem celular e purificação de plasma",fx:"scan",color:"#f43f5e",action:"craft_analyze",dur:2.2},
+  {target:"microscope_advanced",ingredient:"petri_dish_cultured",result:"test_tube_serum",formula:"Fluorescência 2000×",desc:"Isolamento avançado de soro bioativo",fx:"bio",color:"#c084fc",action:"craft_analyze",dur:2.3},
+  {target:"microscope_advanced",ingredient:"test_tube_blood",result:"test_tube_plasma",formula:"Microscopia Confocal",desc:"Separação hematológica de alta precisão",fx:"scan",color:"#38bdf8",action:"craft_analyze",dur:2.1},
+  {target:"fume_hood",ingredient:"flask_ethanol",result:"flask_reaction",formula:"Síntese Volátil Exaurida",desc:"Reação orgânica segura sob exaustão",fx:"fumes",color:"#38bdf8",action:"craft_mix",dur:2.3},
+  {target:"fume_hood",ingredient:"acid_bottle",result:"beaker_acid",formula:"Manuseio de HCl Fumegante",desc:"Dissipação de vapores ácidos na capela",fx:"fumes",color:"#a3e635",action:"craft_mix",dur:2.0},
+  {target:"fume_hood",ingredient:"iodine_crystals",result:"beaker_iodine",formula:"Sublimação de I₂ (g)",desc:"Captura segura de vapor violeta de iodo",fx:"vapor",color:"#c084fc",action:"craft_mix",dur:2.3},
+  {target:"fume_hood",ingredient:"hydrogen_peroxide",result:"flask_oxygen_cat",formula:"Oxidação Catalítica",desc:"Reação vigorosa com exaustão de gases",fx:"bubbles",color:"#67e8f9",action:"craft_mix",dur:2.2},
+  {target:"incubator",ingredient:"petri_dish",result:"petri_dish_cultured",formula:"Incubação 37°C · 24h",desc:"Crescimento controlado de colônias",fx:"bio",color:"#4ade80",action:"craft_analyze",dur:2.4},
+  {target:"incubator",ingredient:"petri_dish_sterile",result:"petri_dish_cultured",formula:"Cultivo em Ágar Estéril",desc:"Colônia pura de alta qualidade!",fx:"bio",color:"#22c55e",action:"craft_analyze",dur:2.2},
+  {target:"autoclave",ingredient:"petri_dish",result:"petri_dish_sterile",formula:"Vapor 121°C · 1 atm",desc:"Esterilização pressurizada em autoclave",fx:"vapor",color:"#fef08a",action:"craft_analyze",dur:2.4},
+  {target:"autoclave",ingredient:"beaker_water",result:"flask_distilled",formula:"Autoclavagem Ultrapura",desc:"Água estéril livre de microrganismos",fx:"vapor",color:"#bae6fd",action:"craft_analyze",dur:2.3},
+  {target:"pcr_machine",ingredient:"dna_primer",result:"test_tube_dna",formula:"PCR · 30 Ciclos Térmicos",desc:"Denaturação 95°C → Anelamento 55°C → Extensão 72°C",fx:"scan",color:"#22d3ee",action:"craft_analyze",dur:2.7},
+  {target:"pcr_machine",ingredient:"test_tube_plasma",result:"test_tube_dna",formula:"Extração & Amplificação",desc:"Amplificação genética a partir de plasma",fx:"scan",color:"#38bdf8",action:"craft_analyze",dur:2.7},
+  {target:"bio_capsule",ingredient:"test_tube_dna",result:"test_tube_serum",formula:"Biorreator Celular",desc:"Síntese de soro bioativo recombinante",fx:"bio",color:"#a855f7",action:"craft_analyze",dur:2.8},
+  {target:"bio_capsule",ingredient:"petri_dish_cultured",result:"test_tube_serum",formula:"Fermentação Bioativa",desc:"Cultivo intensivo na cápsula biológica",fx:"bio",color:"#10b981",action:"craft_analyze",dur:2.7},
+  {target:"robotic_arm",ingredient:"silver_nitrate",result:"flask_precipitate",formula:"Automação Sub-milimétrica",desc:"Síntese robótica sem margem de erro",fx:"sparks",color:"#f59e0b",action:"craft_analyze",dur:2.3},
+  {target:"robotic_arm",ingredient:"iron_powder",result:"flask_sulfide",formula:"Montagem Molecular",desc:"Manipulação automatizada de reagentes",fx:"sparks",color:"#fbbf24",action:"craft_analyze",dur:2.3},
+  {target:"laser_system",ingredient:"beaker_permanganate",result:"beaker_quantum",formula:"Excitação Coerente hν",desc:"Cristalização fotônica induzida por laser!",fx:"laser",color:"#f43f5e",action:"craft_analyze",dur:2.8},
+  {target:"laser_system",ingredient:"iodine_crystals",result:"beaker_quantum",formula:"Espectroscopia Laser",desc:"Formação de cristal fotônico de alta pureza",fx:"laser",color:"#fb7185",action:"craft_analyze",dur:2.8},
+  {target:"containment_chamber",ingredient:"uranium_pellet",result:"flask_isotope",formula:"Blindagem Magnética",desc:"Estabilização segura de isótopo radioativo",fx:"nuclear",color:"#4ade80",action:"craft_analyze",dur:3.0},
+  {target:"containment_chamber",ingredient:"test_tube_serum",result:"beaker_quantum",formula:"Isolamento Quântico",desc:"Síntese de composto exótico em contenção",fx:"nuclear",color:"#a855f7",action:"craft_analyze",dur:3.0},
+  {target:"nuclear_reactor",ingredient:"uranium_pellet",result:"flask_isotope",formula:"²³⁵U + n → Fissão Controlada",desc:"Produção de isótopo energético estabilizado!",fx:"nuclear",color:"#4ade80",action:"craft_analyze",dur:3.2},
+  {target:"nuclear_reactor",ingredient:"flask_isotope",result:"beaker_quantum",formula:"Transmutação Fotônica",desc:"Síntese suprema de cristal quântico!",fx:"nuclear",color:"#f43f5e",action:"craft_analyze",dur:3.4},
+  {target:"chemical_barrel",ingredient:"water_bottle",result:"beaker_reaction",formula:"Diluição Industrial",desc:"Preparo de lote químico em barril",fx:"bubbles",color:"#22c55e",action:"craft_mix",dur:2.0},
+  {target:"welding_station",ingredient:"iron_powder",result:"flask_iron",formula:"Arco Elétrico 3500°C",desc:"Sinterização metálica de alta temperatura",fx:"sparks",color:"#38bdf8",action:"craft_heat",dur:2.2}
+],__haApparatusOps={
+  microscope:{label:"Observar Lâmina",action:"craft_analyze",fx:"bio",color:"#38bdf8",xp:18,coins:8,dur:2.2,msg:"Análise microscópica concluída!"},
+  microscope_advanced:{label:"Varredura Fluorescente",action:"craft_analyze",fx:"bio",color:"#c084fc",xp:28,coins:14,dur:2.4,msg:"Varredura confocal 2000× finalizada!"},
+  oscilloscope:{label:"Calibrar Sinais",action:"craft_analyze",fx:"scan",color:"#22c55e",xp:24,coins:12,dur:2.2,msg:"Osciloscópio sincronizado em 60Hz!"},
+  ph_meter:{label:"Calibrar Eletrodo pH",action:"craft_analyze",fx:"scan",color:"#34d399",xp:20,coins:10,dur:2.0,msg:"Eletrodo calibrado em pH 4,0 / 7,0 / 10,0!"},
+  scale:{label:"Tarar Balança",action:"craft_analyze",fx:"scan",color:"#10b981",xp:14,coins:6,dur:1.8,msg:"Balança analítica tarada (0,0000 g)!"},
+  spectrophotometer:{label:"Calibrar Espectro UV",action:"craft_analyze",fx:"laser",color:"#38bdf8",xp:26,coins:12,dur:2.3,msg:"Linha de base UV-Vis calibrada!"},
+  centrifuge:{label:"Teste de Balanceamento",action:"craft_analyze",fx:"spin",color:"#22c55e",xp:22,coins:10,dur:2.2,msg:"Rotor balanceado a 12.000 RPM!"},
+  fume_hood:{label:"Testar Exaustão",action:"craft_mix",fx:"fumes",color:"#7dd3fc",xp:20,coins:10,dur:2.0,msg:"Fluxo laminar da capela verificado!"},
+  burner:{label:"Ajustar Chama Azul",action:"craft_heat",fx:"flame",color:"#60a5fa",xp:15,coins:6,dur:1.9,msg:"Chama oxidante azul regulada!"},
+  hot_plate:{label:"Pré-aquecer Chapa",action:"craft_heat",fx:"exothermic",color:"#f97316",xp:16,coins:8,dur:2.0,msg:"Chapa estabilizada a 120°C!"},
+  magnetic_stirrer:{label:"Testar Vórtice Magnético",action:"craft_mix",fx:"swirl",color:"#06b6d4",xp:20,coins:10,dur:2.0,msg:"Barra magnética alinhada a 900 RPM!"},
+  vortex:{label:"Pulso de Agitação",action:"craft_mix",fx:"swirl",color:"#38bdf8",xp:16,coins:8,dur:1.8,msg:"Vortex calibrado em 3000 RPM!"},
+  vortex_mixer:{label:"Pulso de Agitação",action:"craft_mix",fx:"swirl",color:"#38bdf8",xp:16,coins:8,dur:1.8,msg:"Vortex calibrado em 3000 RPM!"},
+  incubator:{label:"Checar Temperatura 37°C",action:"craft_analyze",fx:"bio",color:"#4ade80",xp:22,coins:10,dur:2.0,msg:"Estufa biológica estabilizada em 37,0°C!"},
+  autoclave:{label:"Ciclo de Vapor Estéril",action:"craft_analyze",fx:"vapor",color:"#fef08a",xp:26,coins:14,dur:2.4,msg:"Autoclave esterilizada a 121°C!"},
+  pcr_machine:{label:"Diagnóstico Termociclador",action:"craft_analyze",fx:"scan",color:"#22d3ee",xp:34,coins:18,dur:2.5,msg:"Bloco térmico PCR testado com sucesso!"},
+  computer:{label:"Pesquisar Artigos",action:"type",fx:"scan",color:"#38bdf8",xp:16,coins:8,dur:2.2,msg:"Pesquisa bibliográfica concluída!"},
+  laptop:{label:"Registrar Anotações",action:"type",fx:"scan",color:"#60a5fa",xp:16,coins:8,dur:2.0,msg:"Caderno de laboratório atualizado!"},
+  supercomputer:{label:"Simulação Molecular",action:"type",fx:"laser",color:"#38bdf8",xp:45,coins:28,dur:2.8,msg:"Dinâmica molecular simulada em 100 TFLOPS!"},
+  server_rack:{label:"Sincronizar Dados",action:"type",fx:"scan",color:"#10b981",xp:22,coins:12,dur:2.0,msg:"Telemetria do laboratório sincronizada!"},
+  server_rack_large:{label:"Otimizar Cluster",action:"type",fx:"scan",color:"#3b82f6",xp:30,coins:16,dur:2.2,msg:"Cluster de dados otimizado!"},
+  robotic_arm:{label:"Calibrar Eixos Robóticos",action:"craft_analyze",fx:"sparks",color:"#f59e0b",xp:38,coins:22,dur:2.4,msg:"Braço robótico calibrado (±0,01mm)!"},
+  laser_system:{label:"Alinhar Feixe Laser",action:"craft_analyze",fx:"laser",color:"#f43f5e",xp:40,coins:24,dur:2.5,msg:"Feixe óptico alinhado em 635 nm!"},
+  containment_chamber:{label:"Checar Campo Contenção",action:"craft_analyze",fx:"nuclear",color:"#a855f7",xp:42,coins:25,dur:2.5,msg:"Integridade da contenção em 100%!"},
+  bio_capsule:{label:"Monitorar Sinais Vitais",action:"craft_analyze",fx:"bio",color:"#10b981",xp:44,coins:26,dur:2.5,msg:"Cultura da cápsula biológica saudável!"},
+  nuclear_reactor:{label:"Inspecionar Núcleo",action:"craft_analyze",fx:"nuclear",color:"#4ade80",xp:55,coins:35,dur:2.8,msg:"Reator estável! Fluxo de nêutrons nominal."},
+  welding_station:{label:"Testar Arco de Solda",action:"craft_heat",fx:"sparks",color:"#38bdf8",xp:24,coins:12,dur:2.2,msg:"Tocha de solda calibrada com faíscas!"},
+  mortar_pestle:{label:"Higienizar Almofariz",action:"craft_grind",fx:"dust",color:"#e2e8f0",xp:12,coins:5,dur:1.6,msg:"Almofariz pronto para maceração!"},
+  pipette:{label:"Calibrar Micropipeta",action:"craft_analyze",fx:"splash",color:"#38bdf8",xp:14,coins:6,dur:1.6,msg:"Volume da micropipeta aferido!"},
+  test_tube_rack:{label:"Organizar Tubos",action:"craft_mix",fx:"sparkle",color:"#38bdf8",xp:12,coins:5,dur:1.6,msg:"Suporte de tubos organizado!"},
+  gas_cylinder:{label:"Checar Pressão do Gás",action:"craft_analyze",fx:"fumes",color:"#4ade80",xp:14,coins:6,dur:1.8,msg:"Manômetro do cilindro estável!"},
+  oxygen_tank:{label:"Verificar Fluxo de O₂",action:"craft_analyze",fx:"bubbles",color:"#7dd3fc",xp:14,coins:6,dur:1.8,msg:"Pressão de oxigênio medicinal OK!"},
+  chemical_barrel:{label:"Inspecionar Lacre",action:"craft_analyze",fx:"fumes",color:"#22c55e",xp:16,coins:8,dur:1.8,msg:"Barril químico vedado corretamente!"},
+  tool_cart:{label:"Checar Ferramentas",action:"craft_mix",fx:"sparks",color:"#f59e0b",xp:14,coins:6,dur:1.8,msg:"Ferramentas de manutenção conferidas!"}
+},__haCampaign=[
+  {id:"c1",mod:"Módulo I · Fundamentos",title:"Primeira Mistura no Béquer",desc:"Coloque um Béquer numa bancada e prepare qualquer solução ou reação com reagentes.",goalType:"crafts",goalKey:"any",goal:1,coins:120,xp:60,icon:"🧪"},
+  {id:"c2",mod:"Módulo I · Fundamentos",title:"Viragem Ácido-Base",desc:"Prepare uma Titulação Rosa (Fenolftaleína) ou Mistura Efervescente (NaHCO₃) usando reagentes!",goalType:"compound_any",goalKey:["beaker_indicator","beaker_effervescent","beaker_reaction"],goal:1,coins:160,xp:85,icon:"💗"},
+  {id:"c3",mod:"Módulo I · Fundamentos",title:"Calibração de Bancada",desc:"Use 'Calibrar / Operar' em 2 aparelhos diferentes (ex.: Microscópio, Osciloscópio, Centrífuga ou Capela).",goalType:"apparatusOps",goalKey:"any",goal:2,coins:180,xp:90,icon:"🔬"},
+  {id:"c4",mod:"Módulo I · Fundamentos",title:"Rotina de Bem-Estar",desc:"Interaja com 2 móveis da sua casa (cama, sofá, pia, chuveiro, fogão, TV ou estante).",goalType:"furnitureTotal",goalKey:"any",goal:2,coins:140,xp:70,icon:"🏠"},
+  {id:"c5",mod:"Módulo II · Reações & Energia",title:"Química do Calor",desc:"Realize uma síntese no Bico de Bunsen ou Chapa Aquecedora.",goalType:"apparatusCraft",goalKey:["burner","hot_plate"],goal:1,coins:240,xp:120,icon:"🔥"},
+  {id:"c6",mod:"Módulo II · Reações & Energia",title:"Solubilidade & Sais",desc:"Sintetize 3 compostos químicos diferentes no seu laboratório ou Lab Central.",goalType:"uniqueCompounds",goalKey:"any",goal:3,coins:280,xp:140,icon:"⚗️"},
+  {id:"c7",mod:"Módulo II · Reações & Energia",title:"Visita ao Lab. Central",desc:"Viaje ao Lab. Central pelo menu Mapas e opere ou pesquise em algum equipamento de lá.",goalType:"mapVisit",goalKey:"central_lab",goal:1,coins:200,xp:100,icon:"🏛️"},
+  {id:"c8",mod:"Módulo II · Reações & Energia",title:"Mestre dos Reagentes",desc:"Consuma 5 reagentes em reações químicas (ácidos, bases, sais, indicadores, metais).",goalType:"reagentsTotal",goalKey:"any",goal:5,coins:320,xp:165,icon:"🧫"},
+  {id:"c9",mod:"Módulo III · Química Analítica",title:"Força Centrífuga",desc:"Use a Centrífuga para separar Plasma Sanguíneo ou um Precipitado.",goalType:"apparatusCraft",goalKey:["centrifuge"],goal:1,coins:380,xp:190,icon:"🌀"},
+  {id:"c10",mod:"Módulo III · Química Analítica",title:"Segurança na Capela",desc:"Realize uma reação dentro da Capela de Exaustão (Fume Hood).",goalType:"apparatusCraft",goalKey:["fume_hood"],goal:1,coins:400,xp:210,icon:"💨"},
+  {id:"c11",mod:"Módulo III · Química Analítica",title:"Precipitação & Purificação",desc:"Sintetize Precipitado de Prata (AgCl↓), Água Destilada ou Solução Tampão pH 7.",goalType:"compound_any",goalKey:["flask_precipitate","flask_distilled","beaker_buffer"],goal:1,coins:450,xp:230,icon:"💧"},
+  {id:"c12",mod:"Módulo III · Química Analítica",title:"Pausa no Parque",desc:"Visite o Parque e relaxe (use o chafariz, banco, balanço ou carrinho de hotdog).",goalType:"mapVisit",goalKey:"park",goal:1,coins:250,xp:120,icon:"🌳"},
+  {id:"c13",mod:"Módulo IV · Biotecnologia",title:"Cultivo Microbiológico",desc:"Prepare uma Placa de Petri com Cultura (Incubadora) ou Ágar Estéril (Autoclave).",goalType:"compound_any",goalKey:["petri_dish_cultured","petri_dish_sterile"],goal:1,coins:520,xp:260,icon:"🦠"},
+  {id:"c14",mod:"Módulo IV · Biotecnologia",title:"Síntese Orgânica Aromática",desc:"Sintetize um Éster Aromático ou Tintura de Iodo no Erlenmeyer, Condensador ou Chapa.",goalType:"compound_any",goalKey:["flask_ester","beaker_iodine"],goal:1,coins:560,xp:280,icon:"🌼"},
+  {id:"c15",mod:"Módulo IV · Biotecnologia",title:"Amplificação Genética (PCR)",desc:"Sintetize DNA Amplificado no Termociclador PCR ou Soro Bioativo na Cápsula/Microscópio.",goalType:"compound_any",goalKey:["test_tube_dna","test_tube_serum"],goal:1,coins:750,xp:360,icon:"🧬"},
+  {id:"c16",mod:"Módulo V · Alta Tecnologia",title:"Enciclopédia Química",desc:"Descubra 8 compostos químicos diferentes em suas sínteses!",goalType:"uniqueCompounds",goalKey:"any",goal:8,coins:900,xp:450,icon:"📚"},
+  {id:"c17",mod:"Módulo V · Alta Tecnologia",title:"Energia Nuclear & Contenção",desc:"Estabilize um Isótopo na Câmara de Contenção ou no Reator Nuclear.",goalType:"compound_any",goalKey:["flask_isotope"],goal:1,coins:1200,xp:600,icon:"☢️"},
+  {id:"c18",mod:"Módulo V · Alta Tecnologia",title:"Alquimista Quântico",desc:"Sintetize o lendário Cristal Fotônico no Emissor de Laser, Contenção ou Reator!",goalType:"compound_any",goalKey:["beaker_quantum"],goal:1,coins:1800,xp:900,icon:"💎"}
+],__haGenContract=(lv,avoid=[])=>{
+  const synthPool=[
+    {id:"beaker_reaction",lv:1},{id:"beaker_saline",lv:1},{id:"beaker_indicator",lv:1},{id:"beaker_effervescent",lv:1},{id:"flask_reaction",lv:1},
+    {id:"flask_ethanol",lv:2},{id:"beaker_copper",lv:2},{id:"flask_distilled",lv:2},{id:"flask_oxygen_cat",lv:2},{id:"beaker_iodine",lv:2},{id:"petri_dish_cultured",lv:2},
+    {id:"beaker_permanganate",lv:3},{id:"test_tube_plasma",lv:3},{id:"flask_iron",lv:3},{id:"flask_sulfur",lv:3},{id:"flask_precipitate",lv:3},{id:"beaker_buffer",lv:3},{id:"flask_ester",lv:3},{id:"petri_dish_sterile",lv:3},
+    {id:"beaker_calcium",lv:4},{id:"flask_sulfide",lv:4},
+    {id:"test_tube_dna",lv:5},{id:"test_tube_serum",lv:6},{id:"flask_isotope",lv:7},{id:"beaker_quantum",lv:8}
+  ];
+  const appPool=[
+    {id:"microscope_advanced",name:"Microscópio Avançado",lv:1},{id:"centrifuge",name:"Centrífuga",lv:1},{id:"fume_hood",name:"Capela de Exaustão",lv:1},{id:"oscilloscope",name:"Osciloscópio",lv:1},
+    {id:"burner",name:"Bico de Bunsen",lv:1},{id:"hot_plate",name:"Chapa Aquecedora",lv:2},{id:"scale",name:"Balança de Precisão",lv:1},{id:"computer",name:"Computador",lv:1},
+    {id:"magnetic_stirrer",name:"Agitador Magnético",lv:3},{id:"spectrophotometer",name:"Espectrofotômetro",lv:3},{id:"ph_meter",name:"Medidor de pH",lv:2},
+    {id:"supercomputer",name:"Supercomputador",lv:2},{id:"robotic_arm",name:"Braço Robótico",lv:3},{id:"laser_system",name:"Emissor de Laser",lv:4},{id:"nuclear_reactor",name:"Reator Nuclear",lv:5}
+  ];
+  const skillPool=[
+    {key:"study",title:"Sessão de Estudos",desc:"Estude na estante, quadro branco ou pela barra de ações.",goal:2,icon:"📖"},
+    {key:"dance",title:"Ritmo no Laboratório",desc:"Dance ou celebre para aliviar o estresse científico!",goal:2,icon:"🎵"},
+    {key:"meditate",title:"Foco & Meditação",desc:"Use a habilidade Meditar para restaurar foco.",goal:1,icon:"🧘"},
+    {key:"exercise",title:"Alongamento Ativo",desc:"Faça uma sessão de Exercício pela barra de ações.",goal:1,icon:"💪"},
+    {key:"cook",title:"Chef Químico",desc:"Cozinhe no fogão ou faça um lanche nutritivo.",goal:1,icon:"🍳"}
+  ];
+  const roll=Math.random();
+  const uid=Math.random().toString(36).substring(2,9);
+  if(roll<.48){
+    const elig=synthPool.filter(x=>x.lv<=Math.max(1,lv)&&!avoid.includes(x.id));
+    const pick=(elig.length?elig:synthPool.slice(0,5))[Math.floor(Math.random()*(elig.length||5))];
+    const amt=pick.lv>=5?1:(1+Math.floor(Math.random()*2));
+    const bp=Cn[pick.id]||{name:pick.id,price:60,level:pick.lv};
+    const coins=Math.round(amt*((bp.price||60)*2.3+pick.lv*45))+Math.floor(Math.random()*25);
+    const xp=amt*(45*pick.lv+30);
+    return{id:uid,kind:"deliver",target:pick.id,title:`Encomenda: ${bp.name}`,desc:`Sintetize e entregue ${amt}x ${bp.name}.`,progress:0,goal:amt,coins,xp,icon:"🧪",expiresAt:Date.now()+600*1e3};
+  }else if(roll<.78){
+    const elig=appPool.filter(x=>x.lv<=Math.max(2,lv)&&!avoid.includes(x.id));
+    const pick=(elig.length?elig:appPool.slice(0,4))[Math.floor(Math.random()*(elig.length||4))];
+    const amt=1+Math.floor(Math.random()*2);
+    return{id:uid,kind:"apparatus",target:pick.id,title:`Operação: ${pick.name}`,desc:`Calibre ou sintetize usando ${pick.name} (${amt}x).`,progress:0,goal:amt,coins:85+pick.lv*45+amt*30,xp:55+pick.lv*30,icon:"⚙️",expiresAt:Date.now()+600*1e3};
+  }else{
+    const pick=skillPool[Math.floor(Math.random()*skillPool.length)];
+    return{id:uid,kind:"skill",target:pick.key,title:pick.title,desc:pick.desc,progress:0,goal:pick.goal,coins:70+lv*25,xp:45+lv*18,icon:pick.icon,expiresAt:Date.now()+600*1e3};
+  }
+},__haAudioCtx=null,hr=r=>{try{const e=window.AudioContext||window.webkitAudioContext;if(!e)return;if(!__haAudioCtx)__haAudioCtx=new e;if(__haAudioCtx.state==="suspended")__haAudioCtx.resume();const t=__haAudioCtx,l=t.currentTime;const tone=(type,f0,f1,dur,vol,delay=0)=>{const n=t.createOscillator(),s=t.createGain();n.connect(s),s.connect(t.destination);n.type=type;n.frequency.setValueAtTime(f0,l+delay);if(f1&&f1!==f0)n.frequency.exponentialRampToValueAtTime(f1,l+delay+dur);s.gain.setValueAtTime(vol,l+delay);s.gain.exponentialRampToValueAtTime(.0008,l+delay+dur);n.start(l+delay);n.stop(l+delay+dur+.01)};if(r==="buy"){tone("triangle",520,880,.11,.06)}else if(r==="place"){tone("sine",310,190,.10,.08)}else if(r==="pickup"){tone("sine",240,360,.09,.07)}else if(r==="craft"){tone("triangle",540,720,.11,.08,0);tone("triangle",720,1080,.16,.08,.09)}else if(r==="bubble"){tone("sine",380,680,.08,.06,0);tone("sine",520,920,.08,.05,.07)}else if(r==="scan"){tone("sine",880,1320,.09,.045,0);tone("sine",1100,1560,.11,.04,.08)}else if(r==="sparkle"){tone("sine",784,1175,.12,.055,0);tone("sine",1046,1568,.15,.05,.07)}else if(r==="splash"){tone("triangle",260,520,.09,.06,0);tone("sine",480,320,.10,.04,.05)}else if(r==="quest"){tone("triangle",523,523,.10,.08,0);tone("triangle",659,659,.10,.08,.08);tone("triangle",784,1046,.22,.09,.16)}else if(r==="levelup"||r==="earn"){tone("triangle",523,523,.11,.08,0);tone("triangle",659,659,.11,.08,.08);tone("triangle",784,784,.11,.08,.16);tone("triangle",1046,1318,.28,.09,.24)}else if(r==="error"){tone("sawtooth",160,95,.18,.07)}}catch(err){}},GT=(r,e,t,n,s=0,l="lab")=>{const h=r.filter(A=>A.x===e&&A.z===t&&(A.mapId||"lab")===l);if(!Cn[n])return!1;const f=["table","desk_office","lab_bench","coffee_table","tv_stand","nightstand","kitchen_counter","table_wood"].includes(Cn[n].shape),m=Cn[n].type==="wall",g=Cn[n].wallDecor===!0,y=Cn[n].type==="floor",_=h.some(A=>{var w;return["table","desk_office","lab_bench","coffee_table","tv_stand","kitchen_counter","nightstand","table_wood"].includes((w=Cn[A.blueprintId])==null?void 0:w.shape)}),b=h.some(A=>{var w;return((w=Cn[A.blueprintId])==null?void 0:w.type)==="wall"}),M=h.some(A=>{var w;return((w=Cn[A.blueprintId])==null?void 0:w.wallDecor)===!0}),E=h.some(A=>{var w;return((w=Cn[A.blueprintId])==null?void 0:w.type)==="floor"}),I=h.some(A=>{var w,R,D,P;return!((w=Cn[A.blueprintId])!=null&&w.wallDecor)&&!["table","desk_office","lab_bench","coffee_table","tv_stand","kitchen_counter","nightstand","table_wood"].includes((R=Cn[A.blueprintId])==null?void 0:R.shape)&&((D=Cn[A.blueprintId])==null?void 0:D.type)!=="wall"&&((P=Cn[A.blueprintId])==null?void 0:P.type)!=="floor"});if(y)return!E;if(m)return h.filter(A=>{var w;return((w=Cn[A.blueprintId])==null?void 0:w.type)!=="floor"}).length===0;if(g){if(!b||M)return!1;let A=0,w=0;const D=(Math.round(s/(Math.PI/2))%4+4)%4;return D===0?w=1:D===3?A=-1:D===2?w=-1:D===1&&(A=1),!r.some(O=>{var L;return O.x===e+A&&O.z===t+w&&(O.mapId||"lab")===l&&((L=Cn[O.blueprintId])==null?void 0:L.type)==="wall"})}else return f?h.filter(A=>{var w;return((w=Cn[A.blueprintId])==null?void 0:w.type)!=="floor"}).length===0:b&&!_?!1:!I},Ve=kL((r,e)=>({coins:500,intelligence:1,xp:0,currentQuest:null,currentMap:"house",inventory:{table:3,wall:10,whiteboard:1,extinguisher:1,shelf:1,beaker:1,flask:1,burner:1,water_bottle:5,acid_bottle:2,base_powder:2,phenolphthalein:2,sodium_bicarbonate:2,exit_sign:1,water_cooler:1,desk_office:1,office_chair:1,trash_can:1,bed:1,toilet:1,stove:1,tv:1,shower_cabin:1,rug:3,painting:3},placedItems:[...Array.from({length:400}).map((t,n)=>({id:`h_floor_${n}`,blueprintId:"floor_wood",x:n%20-10,z:Math.floor(n/20)-10,rotation:0,mapId:"house"})),...Array.from({length:240}).map((t,n)=>{const s=8+n%12,l=Math.floor(n/12)-10;let h="grass_floor";return s>=14&&s<=18&&l>=-8&&l<=-4?h="sand_floor":s>=9&&s<=12&&l>=-2&&l<=3&&(h="dirt_floor"),{id:`h_yard_${n}`,blueprintId:h,x:s,z:l,rotation:0,mapId:"house"}}),...Array.from({length:18}).map((t,n)=>({id:`h_wall_n_${n}`,blueprintId:n===4||n===12?"wall_window":"wall",x:n-10,z:-10,rotation:0,mapId:"house"})),...Array.from({length:18}).map((t,n)=>({id:`h_wall_s_${n}`,blueprintId:n===10?"wall_door":n===6||n===15?"wall_window":"wall",x:n-10,z:9,rotation:-Math.PI,mapId:"house"})),...Array.from({length:20}).map((t,n)=>({id:`h_wall_w_${n}`,blueprintId:n===5||n===15?"wall_window":"wall",x:-10,z:n-10,rotation:Math.PI/2,mapId:"house"})),...Array.from({length:20}).map((t,n)=>({id:`h_wall_e_${n}`,blueprintId:n===6||n===13?"wall_window":"wall",x:7,z:n-10,rotation:-Math.PI/2,mapId:"house"})),...Array.from({length:5}).map((t,n)=>({id:`h_wall_b_e_${n}`,blueprintId:"wall",x:-6,z:n-10,rotation:-Math.PI/2,mapId:"house"})),...Array.from({length:3}).map((t,n)=>({id:`h_wall_b_s_${n}`,blueprintId:"wall",x:n-10,z:-6,rotation:-Math.PI,mapId:"house"})),{id:"h_door_bath",blueprintId:"wall_door",x:-7,z:-6,rotation:-Math.PI,mapId:"house"},{id:"h_wall_b_corner",blueprintId:"wall",x:-6,z:-6,rotation:-Math.PI,mapId:"house"},...Array.from({length:8}).map((t,n)=>({id:`h_wall_bed_e_${n}`,blueprintId:"wall",x:-4,z:n+2,rotation:-Math.PI/2,mapId:"house"})),...Array.from({length:5}).map((t,n)=>({id:`h_wall_bed_n_${n}`,blueprintId:"wall",x:n-10,z:2,rotation:0,mapId:"house"})),{id:"h_door_bed",blueprintId:"wall_door",x:-5,z:2,rotation:0,mapId:"house"},{id:"h_wall_bed_n_corner",blueprintId:"wall",x:-4,z:2,rotation:0,mapId:"house"},...Array.from({length:10}).map((t,n)=>({id:`h_wall_lab_s_${n}`,blueprintId:n===1?"wall_door":"wall",x:n-2,z:-2,rotation:-Math.PI,mapId:"house"})),...Array.from({length:9}).map((t,n)=>({id:`h_wall_lab_w_${n}`,blueprintId:"wall",x:-2,z:n-10,rotation:Math.PI/2,mapId:"house"})),{id:"h_wardrobe",blueprintId:"wardrobe",x:-5,z:8,rotation:3.141592653589793,mapId:"house"},{id:"h_desk",blueprintId:"desk_office",x:-9,z:8,rotation:0,mapId:"house"},{id:"h_rug_bed",blueprintId:"rug",x:-7,z:6,rotation:0,mapId:"house"},{id:"h_painting_bed",blueprintId:"painting",x:-6,z:9,rotation:3.141592653589793,mapId:"house"},{id:"h_shower",blueprintId:"shower_cabin",x:-9,z:-9,rotation:0,mapId:"house"},{id:"h_toilet",blueprintId:"toilet",x:-7,z:-9,rotation:0,mapId:"house"},{id:"h_sink",blueprintId:"sink",x:-9,z:-7,rotation:1.5707963267948966,mapId:"house"},{id:"h_rug_bath",blueprintId:"rug",x:-8,z:-8,rotation:0,mapId:"house"},{id:"h_stove",blueprintId:"stove",x:-9,z:-2,rotation:1.5707963267948966,mapId:"house"},{id:"h_refrigerator",blueprintId:"refrigerator",x:-9,z:0,rotation:1.5707963267948966,mapId:"house"},{id:"h_kitchen_counter1",blueprintId:"kitchen_counter",x:-9,z:-1,rotation:1.5707963267948966,mapId:"house"},{id:"h_kitchen_counter2",blueprintId:"kitchen_counter",x:-9,z:-3,rotation:1.5707963267948966,mapId:"house"},{id:"h_table_k",blueprintId:"table",x:-6,z:-1,rotation:0,mapId:"house"},{id:"h_stool_k1",blueprintId:"stool",x:-5,z:-1,rotation:0,mapId:"house"},{id:"h_stool_k2",blueprintId:"stool",x:-7,z:-1,rotation:0,mapId:"house"},{id:"h_painting_kitchen",blueprintId:"painting",x:-10,z:-1,rotation:1.5707963267948966,mapId:"house"},{id:"h_sofa",blueprintId:"sofa",x:0,z:4,rotation:0,mapId:"house"},{id:"h_tv_stand",blueprintId:"tv_stand",x:0,z:7,rotation:3.141592653589793,mapId:"house"},{id:"h_tv",blueprintId:"tv",x:0,z:7,rotation:3.141592653589793,mapId:"house"},{id:"h_plant",blueprintId:"potted_fern",x:4,z:8,rotation:0,mapId:"house"},{id:"h_bookshelf",blueprintId:"bookshelf",x:-3,z:8,rotation:3.141592653589793,mapId:"house"},{id:"h_cof",blueprintId:"coffee_table",x:0,z:5,rotation:0,mapId:"house"},{id:"h_rug_living",blueprintId:"rug",x:0,z:5.5,rotation:1.5707963267948966,mapId:"house"},{id:"h_painting_living",blueprintId:"painting",x:3,z:9,rotation:3.141592653589793,mapId:"house"},{id:"h_hood",blueprintId:"fume_hood",x:-1,z:-9,rotation:0,mapId:"house"},{id:"h_lbench1",blueprintId:"lab_bench",x:1,z:-9,rotation:3.141592653589793,mapId:"house"},{id:"h_lboard",blueprintId:"whiteboard_large",x:3,z:-10,rotation:0,mapId:"house"},{id:"h_rug_lab",blueprintId:"rug",x:3,z:-7,rotation:0,mapId:"house"},{id:"h_lbench6",blueprintId:"lab_bench",x:4,z:-6,rotation:0,mapId:"house"},{id:"h_lstool1",blueprintId:"lab_stool",x:3.5,z:-5,rotation:-3.141592653589793,mapId:"house"},{id:"h_lstool2",blueprintId:"lab_stool",x:4.5,z:-5,rotation:-3.141592653589793,mapId:"house"},{id:"h_flower1",blueprintId:"flower_red",x:10,z:2,rotation:0,mapId:"house"},{id:"h_flower2",blueprintId:"flower_yellow",x:11,z:2,rotation:0,mapId:"house"},{id:"h_flower3",blueprintId:"flower_red",x:10,z:3,rotation:0,mapId:"house"},{id:"h_flower4",blueprintId:"flower_yellow",x:11,z:3,rotation:0,mapId:"house"},{id:"h_flower5",blueprintId:"flower_red",x:14,z:-2,rotation:0,mapId:"house"},{id:"h_flower6",blueprintId:"flower_yellow",x:15,z:-2,rotation:0,mapId:"house"},{id:"h_tree1",blueprintId:"tree_pine",x:18,z:-8,rotation:0,mapId:"house"},{id:"h_tree2",blueprintId:"tree_large",x:15,z:7,rotation:0,mapId:"house"},{id:"h_tree3",blueprintId:"tree_pine",x:9,z:8,rotation:0,mapId:"house"},{id:"h_tree4",blueprintId:"tree_large",x:18,z:2,rotation:0,mapId:"house"},{id:"h_bush1",blueprintId:"bush",x:17,z:-5,rotation:0,mapId:"house"},{id:"h_bush2",blueprintId:"bush",x:17,z:-6,rotation:0,mapId:"house"},{id:"h_bush3",blueprintId:"bush",x:9,z:-2,rotation:0,mapId:"house"},{id:"h_bush4",blueprintId:"bush",x:9,z:-3,rotation:0,mapId:"house"},{id:"h_swing",blueprintId:"swing_set",x:16,z:-7,rotation:1.5707963267948966,mapId:"house"},{id:"y9i5wr",blueprintId:"cabinet",x:-1,z:-6,rotation:1.5707963267948966,mapId:"house"},{id:"lj2fa",blueprintId:"lab_bench",x:3,z:-9,rotation:3.141592653589793,mapId:"house"},{id:"30mly",blueprintId:"centrifuge",x:3,z:-9,rotation:0,mapId:"house"},{id:"vbvy9h",blueprintId:"beaker_reaction",x:1,z:-9,rotation:0,mapId:"house"},{id:"j2qov",blueprintId:"microscope_advanced",x:4,z:-6,rotation:0,mapId:"house"},{id:"slcz68",blueprintId:"lab_bench",x:5,z:-9,rotation:3.141592653589793,mapId:"house"},{id:"n8ammt",blueprintId:"oscilloscope",x:5,z:-9,rotation:0,mapId:"house"},{id:"r1fle6",blueprintId:"safety_shower",x:6,z:-3,rotation:-1.5707963267948966,mapId:"house"},{id:"auqst",blueprintId:"bed",x:-7,z:8,rotation:-3.141592653589793,mapId:"house"},{id:"wl69ss",blueprintId:"desk_lamp",x:-9,z:8,rotation:0,mapId:"house"},{id:"9evle",blueprintId:"nightstand",x:-6,z:8,rotation:-3.141592653589793,mapId:"house"},{id:"bdpync",blueprintId:"trash_can",x:-9,z:1,rotation:-1.5707963267948966,mapId:"house"},...Array.from({length:225}).map((t,n)=>({id:`p_floor_${n}`,blueprintId:"grass_floor",x:n%15-7,z:Math.floor(n/15)-7,rotation:0,mapId:"park"})),...Array.from({length:15}).map((t,n)=>({id:`p_path_h_${n}`,blueprintId:"stone_path",x:n-7,z:0,rotation:0,mapId:"park"})),...Array.from({length:15}).map((t,n)=>({id:`p_path_v_${n}`,blueprintId:"stone_path",x:0,z:n-7,rotation:0,mapId:"park"})),{id:"p_fountain",blueprintId:"fountain",x:0,z:0,rotation:0,mapId:"park"},{id:"p_tree_1",blueprintId:"tree_large",x:-5,z:-5,rotation:0,mapId:"park"},{id:"p_tree_2",blueprintId:"tree_large",x:5,z:-5,rotation:0,mapId:"park"},{id:"p_tree_3",blueprintId:"tree_pine",x:-5,z:5,rotation:0,mapId:"park"},{id:"p_tree_4",blueprintId:"tree_pine",x:5,z:5,rotation:0,mapId:"park"},{id:"p_tree_5",blueprintId:"tree_large",x:-4,z:-6,rotation:0,mapId:"park"},{id:"p_tree_6",blueprintId:"tree_pine",x:6,z:4,rotation:0,mapId:"park"},{id:"p_bench_1",blueprintId:"park_bench",x:-2,z:-2,rotation:Math.PI/4,mapId:"park"},{id:"p_bench_2",blueprintId:"park_bench",x:2,z:-2,rotation:-Math.PI/4,mapId:"park"},{id:"p_bench_3",blueprintId:"park_bench",x:-2,z:2,rotation:3*Math.PI/4,mapId:"park"},{id:"p_bench_4",blueprintId:"park_bench",x:2,z:2,rotation:-3*Math.PI/4,mapId:"park"},{id:"p_sandbox",blueprintId:"sandbox",x:4,z:-4,rotation:0,mapId:"park"},{id:"p_swing_1",blueprintId:"swing_set",x:6,z:-2,rotation:Math.PI/2,mapId:"park"},{id:"p_bench_play",blueprintId:"park_bench",x:2,z:-4,rotation:Math.PI/2,mapId:"park"},{id:"p_bush_1",blueprintId:"bush",x:-2,z:-1,rotation:0,mapId:"park"},{id:"p_bush_2",blueprintId:"bush",x:2,z:-1,rotation:0,mapId:"park"},{id:"p_bush_3",blueprintId:"bush",x:-2,z:1,rotation:0,mapId:"park"},{id:"p_bush_4",blueprintId:"bush",x:2,z:1,rotation:0,mapId:"park"},{id:"p_flower_1",blueprintId:"flower_red",x:-1,z:-1,rotation:0,mapId:"park"},{id:"p_flower_2",blueprintId:"flower_yellow",x:1,z:-1,rotation:0,mapId:"park"},{id:"p_flower_3",blueprintId:"flower_yellow",x:-1,z:1,rotation:0,mapId:"park"},{id:"p_flower_4",blueprintId:"flower_red",x:1,z:1,rotation:0,mapId:"park"},{id:"p_flower_5",blueprintId:"flower_red",x:-5,z:-4,rotation:0,mapId:"park"},{id:"p_flower_6",blueprintId:"flower_yellow",x:-6,z:-5,rotation:0,mapId:"park"},{id:"p_hotdog",blueprintId:"hotdog_cart",x:-3,z:3,rotation:Math.PI/2,mapId:"park"},{id:"p_picnic",blueprintId:"picnic_table",x:-5,z:3,rotation:0,mapId:"park"},{id:"p_lamp_1",blueprintId:"street_lamp",x:-1,z:-3,rotation:0,mapId:"park"},{id:"p_lamp_2",blueprintId:"street_lamp",x:1,z:-3,rotation:0,mapId:"park"},{id:"p_lamp_3",blueprintId:"street_lamp",x:-1,z:3,rotation:0,mapId:"park"},{id:"p_lamp_4",blueprintId:"street_lamp",x:1,z:3,rotation:0,mapId:"park"},{id:"p_bin_1",blueprintId:"park_bin",x:-4,z:2,rotation:0,mapId:"park"},{id:"p_bin_2",blueprintId:"park_bin",x:-1,z:-4,rotation:0,mapId:"park"},{id:"p_bin_3",blueprintId:"park_bin",x:3,z:-4,rotation:0,mapId:"park"},...Array.from({length:400}).map((t,n)=>({id:`cl_floor_${n}`,blueprintId:"floor_tile",x:n%20-10,z:Math.floor(n/20)-10,rotation:0,mapId:"central_lab"})),...Array.from({length:20}).map((t,n)=>({id:`cl_wall_n_${n}`,blueprintId:n===10?"wall_door":"wall",x:n-10,z:-10,rotation:0,mapId:"central_lab"})),...Array.from({length:20}).map((t,n)=>({id:`cl_wall_w_${n}`,blueprintId:"wall",x:-10,z:n-10,rotation:Math.PI/2,mapId:"central_lab"})),...Array.from({length:20}).map((t,n)=>({id:`cl_wall_e_${n}`,blueprintId:"wall",x:9,z:n-10,rotation:Math.PI/2,mapId:"central_lab"})),...Array.from({length:8}).flatMap((t,n)=>[{id:`cl_desk_l_${n}`,blueprintId:"computer_desk",x:n-4,z:-2,rotation:0,mapId:"central_lab"},{id:`cl_comp_l_${n}`,blueprintId:"computer",x:n-4,z:-2,rotation:0,mapId:"central_lab"},{id:`cl_chair_l_${n}`,blueprintId:"office_chair",x:n-4,z:-1,rotation:Math.PI,mapId:"central_lab"},{id:`cl_desk_r_${n}`,blueprintId:"computer_desk",x:n-4,z:2,rotation:Math.PI,mapId:"central_lab"},{id:`cl_comp_r_${n}`,blueprintId:"computer",x:n-4,z:2,rotation:Math.PI,mapId:"central_lab"},{id:`cl_chair_r_${n}`,blueprintId:"office_chair",x:n-4,z:1,rotation:0,mapId:"central_lab"}]),...Array.from({length:6}).flatMap((t,n)=>[{id:`cl_bench_tr_${n}`,blueprintId:"table",x:2+n,z:-8,rotation:0,mapId:"central_lab"},{id:`cl_bstool_tr_${n}`,blueprintId:"lab_stool",x:2+n,z:-7,rotation:Math.PI,mapId:"central_lab"},{id:`cl_bench_tl_${n}`,blueprintId:"table",x:-8+n,z:-8,rotation:0,mapId:"central_lab"},{id:`cl_bstool_tl_${n}`,blueprintId:"lab_stool",x:-8+n,z:-7,rotation:Math.PI,mapId:"central_lab"}]),{id:"cl_bk1",blueprintId:"beaker_reaction",x:3,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_fk1",blueprintId:"flask",x:4,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_mic1",blueprintId:"microscope_advanced",x:6,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_cen1",blueprintId:"centrifuge",x:7,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_hp1",blueprintId:"hot_plate",x:-6,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_sc1",blueprintId:"scale",x:-5,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_tt1",blueprintId:"test_tube_rack",x:-4,z:-8,rotation:0,mapId:"central_lab"},{id:"cl_fume1",blueprintId:"fume_hood",x:-9,z:-8,rotation:Math.PI/2,mapId:"central_lab"},{id:"cl_fume2",blueprintId:"fume_hood",x:-9,z:-6,rotation:Math.PI/2,mapId:"central_lab"},{id:"cl_fume3",blueprintId:"fume_hood",x:8,z:-8,rotation:-Math.PI/2,mapId:"central_lab"},{id:"cl_nuc1",blueprintId:"nuclear_reactor",x:0,z:-6,rotation:0,mapId:"central_lab"},{id:"cl_rob1",blueprintId:"robotic_arm",x:-4,z:-6,rotation:0,mapId:"central_lab"},{id:"cl_rob2",blueprintId:"robotic_arm",x:4,z:-6,rotation:0,mapId:"central_lab"},{id:"cl_las1",blueprintId:"laser_system",x:-6,z:0,rotation:Math.PI/2,mapId:"central_lab"},{id:"cl_las2",blueprintId:"laser_system",x:6,z:0,rotation:-Math.PI/2,mapId:"central_lab"},{id:"cl_cont1",blueprintId:"containment_chamber",x:-8,z:0,rotation:0,mapId:"central_lab"},{id:"cl_cont2",blueprintId:"containment_chamber",x:-8,z:2,rotation:0,mapId:"central_lab"},{id:"cl_bio1",blueprintId:"bio_capsule",x:8,z:0,rotation:0,mapId:"central_lab"},{id:"cl_bio2",blueprintId:"bio_capsule",x:8,z:2,rotation:0,mapId:"central_lab"},{id:"cl_bar1",blueprintId:"chemical_barrel",x:-9,z:-4,rotation:0,mapId:"central_lab"},{id:"cl_bar2",blueprintId:"chemical_barrel",x:-8,z:-4,rotation:0,mapId:"central_lab"},{id:"cl_bar3",blueprintId:"chemical_barrel",x:-9,z:-3,rotation:0,mapId:"central_lab"},{id:"cl_srv0",blueprintId:"supercomputer",x:0,z:8,rotation:Math.PI,mapId:"central_lab"},{id:"cl_srv1",blueprintId:"server_rack_large",x:-9,z:8,rotation:Math.PI/2,mapId:"central_lab"},{id:"cl_srv2",blueprintId:"server_rack_large",x:-9,z:6,rotation:Math.PI/2,mapId:"central_lab"},{id:"cl_srv3",blueprintId:"server_rack_large",x:-9,z:4,rotation:Math.PI/2,mapId:"central_lab"},{id:"cl_ref1",blueprintId:"refrigerator",x:-3,z:-9,rotation:0,mapId:"central_lab"},{id:"cl_cab1",blueprintId:"cabinet",x:-1,z:-9,rotation:0,mapId:"central_lab"},{id:"cl_cab2",blueprintId:"cabinet",x:0,z:-9,rotation:0,mapId:"central_lab"},{id:"cl_sofa1",blueprintId:"sofa",x:6,z:8,rotation:-Math.PI/2,mapId:"central_lab"},{id:"cl_sofa2",blueprintId:"sofa",x:8,z:6,rotation:Math.PI,mapId:"central_lab"},{id:"cl_cf_tb",blueprintId:"coffee_table",x:6,z:6,rotation:0,mapId:"central_lab"},{id:"cl_plant1",blueprintId:"office_plant",x:8,z:8,rotation:0,mapId:"central_lab"},{id:"cl_vend",blueprintId:"vending_drinks",x:4,z:9,rotation:Math.PI,mapId:"central_lab"},{id:"cl_vend2",blueprintId:"vending_snacks",x:3,z:9,rotation:Math.PI,mapId:"central_lab"},{id:"cl_npc_scientist",blueprintId:"npc_scientist",x:3,z:8,rotation:Math.PI,mapId:"central_lab"},...Array.from({length:100}).map((t,n)=>({id:`ps_floor_${n}`,blueprintId:"floor_wood",x:n%10-5,z:Math.floor(n/10)-5,rotation:0,mapId:"petshop"})),...Array.from({length:10}).map((t,n)=>({id:`ps_wall_n_${n}`,blueprintId:n===5?"wall_door":"wall",x:n-5,z:-5,rotation:0,mapId:"petshop",color:"#fef08a"})),...Array.from({length:10}).map((t,n)=>({id:`ps_wall_w_${n}`,blueprintId:"wall",x:-5,z:n-5,rotation:Math.PI/2,mapId:"petshop",color:"#fef08a"})),...Array.from({length:10}).map((t,n)=>({id:`ps_wall_e_${n}`,blueprintId:"wall_window",x:4,z:n-5,rotation:Math.PI/2,mapId:"petshop",color:"#fef08a"})),{id:"ps_table_1",blueprintId:"table",x:-4,z:0,rotation:Math.PI/2,mapId:"petshop"},{id:"ps_npc_1",blueprintId:"npc_petshop",x:-3,z:0,rotation:Math.PI/2,mapId:"petshop"},{id:"ps_cat",blueprintId:"pet_cat",x:2,z:-2,rotation:0,mapId:"petshop"},{id:"ps_dog",blueprintId:"pet_dog",x:-2,z:-3,rotation:Math.PI/4,mapId:"petshop"},{id:"ps_owl",blueprintId:"pet_owl",x:3,z:-4,rotation:-Math.PI/4,mapId:"petshop"},{id:"ps_mouse",blueprintId:"pet_mouse",x:-4,z:-4,rotation:Math.PI/2,mapId:"petshop"},{id:"ps_sloth",blueprintId:"pet_sloth",x:1,z:3,rotation:-Math.PI/2,mapId:"petshop"},{id:"ps_bed",blueprintId:"pet_bed",x:3,z:3,rotation:0,mapId:"petshop"},{id:"ps_bowl",blueprintId:"pet_bowl",x:2,z:3,rotation:0,mapId:"petshop"},{id:"ps_tree",blueprintId:"pet_tree",x:3,z:0,rotation:0,mapId:"petshop"}],selectedTool:null,selectedPlacedItemId:null,interactionMenuTargetId:null,isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0,craftingMessage:null,shopOpen:!1,shopType:"general",inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,missionsOpen:!1,missionsTab:"campaign",menuOpen:!0,menuTab:"home",dossierProfileId:null,catalogOpen:!1,activeProfileId:null,saveVersion:0,toasts:[],missionState:{completedCampaignIds:[],contracts:[],stats:{crafts:0,apparatusOps:0,reagentsTotal:0,furnitureTotal:0,itemsPlaced:0,itemsBought:0,contractsDone:0,reagentsUsed:{},apparatusUsed:{},apparatusCrafted:{},compoundsCrafted:{},furnitureUsed:{},actionsUsed:{},mapsVisited:{house:1}}},environment:{timeOfDay:10.5,dayNightAuto:!0,daySpeed:1,season:"spring",seasonAuto:!1,weather:"auto",windStrength:.35},graphics:{preset:"high",dpr:1.5,antialias:!0,shadowQuality:"high",contactShadows:!0,lightingQuality:"high",particles:"high",fpsLimit:0,showStats:!1,windSway:!0},character:{skinColor:"#fcd34d",eyeStyle:"neutral",eyeColor:"#451a03",hairColor:"#451a03",hairStyle:"short",topStyle:"labcoat",topColor:"#ffffff",pantsColor:"#1e3a8a",shoesColor:"#171717",accessory:"none",bodyType:"masculine",mouthStyle:"smile",facialHair:"none",noseStyle:"classic",eyeShape:"almond",chinStyle:"classic"},characterPos:{x:-.5,z:.5},characterNeeds:{sleep:100,food:100,hygiene:100,socialize:100,fun:100},characterPath:[],placementRotation:0,characterAction:"idle",characterFacing:0,cameraAngle:0,setCameraAngle:t=>r({cameraAngle:t}),
+pushToast:(toast)=>{const id=Math.random().toString(36).substring(2,9);r(s=>({toasts:[...s.toasts.slice(-3),{id,...toast}]}));setTimeout(()=>{r(s=>({toasts:s.toasts.filter(x=>x.id!==id)}))},3400)},
+dismissToast:id=>r(s=>({toasts:s.toasts.filter(x=>x.id!==id)})),
+grantXp:(xpAmt,coinAmt=0,label="",fxPos=null)=>{
+  r(n=>{
+    let E=n.xp+(xpAmt||0),I=n.intelligence,lvCoins=0,leveled=!1;
+    for(;E>=I*120;)E-=I*120,I+=1,lvCoins+=I*100,leveled=!0;
+    const totalCoins=(coinAmt||0)+lvCoins;
+    const p=fxPos||(window.characterWorldPos?{x:window.characterWorldPos.x,y:1.2,z:window.characterWorldPos.z}:{x:n.characterPos.x,y:1.2,z:n.characterPos.z});
+    if(leveled){
+      hr("levelup");
+      window.__haEmitFx({type:"levelup",x:p.x,y:p.y||1.2,z:p.z,color:"#facc15",count:28});
+      setTimeout(()=>{
+        Ve.getState().pushToast({icon:"🌟",text:`NÍVEL ${I} ALCANÇADO!`,sub:`Bônus +${lvCoins} GC · Novos reagentes e aparelhos desbloqueados!`,tone:"gold"});
+        window.__haSaveMgr&&window.__haSaveMgr.logActivity("🌟",`Alcançou o Nível ${I}!`,`Bônus de pesquisa: +${lvCoins} GC`);
+        window.__haSaveMgr&&window.__haSaveMgr.saveSnapshot(`Subiu para Nível ${I}`);
+      },60);
+    }else if(label){
+      const parts=[];if(xpAmt>0)parts.push(`+${xpAmt} XP`);if(coinAmt>0)parts.push(`+${coinAmt} GC`);
+      setTimeout(()=>{Ve.getState().pushToast({icon:xpAmt>0?"✨":"🔬",text:label,sub:parts.join(" · "),tone:xpAmt>0?"cyan":"slate"})},20);
+    }
+    setTimeout(()=>{window.__haSaveMgr&&window.__haSaveMgr.checkAchievements()},160);
+    return{xp:E,intelligence:I,coins:n.coins+totalCoins};
+  });
+},
+recordProgress:(kind,key,amt=1)=>{
+  r(s=>{
+    const ms=s.missionState||{completedCampaignIds:[],contracts:[],stats:{}};
+    const st={crafts:0,apparatusOps:0,reagentsTotal:0,furnitureTotal:0,reagentsUsed:{},apparatusUsed:{},apparatusCrafted:{},compoundsCrafted:{},furnitureUsed:{},actionsUsed:{},mapsVisited:{house:1},...(ms.stats||{})};
+    const inc=(obj,k,v)=>({...obj,[k]:(obj[k]||0)+v});
+    if(kind==="craft"){
+      st.crafts=(st.crafts||0)+amt;
+      if(key.result)st.compoundsCrafted=inc(st.compoundsCrafted,key.result,amt);
+      if(key.ingredient){st.reagentsTotal=(st.reagentsTotal||0)+amt;st.reagentsUsed=inc(st.reagentsUsed,key.ingredient,amt)}
+      if(key.target){st.apparatusUsed=inc(st.apparatusUsed,key.target,amt);st.apparatusCrafted=inc(st.apparatusCrafted,key.target,amt)}
+      const rName=(Cn[key.result]&&Cn[key.result].name)||key.result,tName=(Cn[key.target]&&Cn[key.target].name)||key.target;
+      setTimeout(()=>{window.__haSaveMgr&&window.__haSaveMgr.logActivity("⚗️",`Sintetizou ${rName}`,`Usando ${tName}`);window.__haSaveMgr&&window.__haSaveMgr.checkAchievements()},80);
+    }else if(kind==="apparatusOp"){
+      st.apparatusOps=(st.apparatusOps||0)+amt;
+      st.apparatusUsed=inc(st.apparatusUsed,key,amt);
+      const tName=(Cn[key]&&Cn[key].name)||key;
+      setTimeout(()=>{window.__haSaveMgr&&window.__haSaveMgr.logActivity("🔬",`Operou ${tName}`,"Calibração / Análise de bancada");window.__haSaveMgr&&window.__haSaveMgr.checkAchievements()},80);
+    }else if(kind==="furniture"){
+      st.furnitureTotal=(st.furnitureTotal||0)+amt;
+      st.furnitureUsed=inc(st.furnitureUsed,key,amt);
+      const fName=(Cn[key]&&Cn[key].name)||key;
+      setTimeout(()=>{window.__haSaveMgr&&window.__haSaveMgr.logActivity("🪑",`Usou ${fName}`,"Interação com móvel");window.__haSaveMgr&&window.__haSaveMgr.checkAchievements()},80);
+    }else if(kind==="action"){
+      st.actionsUsed=inc(st.actionsUsed,key,amt);
+      setTimeout(()=>{window.__haSaveMgr&&window.__haSaveMgr.checkAchievements()},80);
+    }else if(kind==="map"){
+      st.mapsVisited=inc(st.mapsVisited,key,amt);
+      const mNames={house:"Minha Casa",park:"Parque",central_lab:"Lab. Central",petshop:"Pet Shop"};
+      setTimeout(()=>{window.__haSaveMgr&&window.__haSaveMgr.logActivity("🗺️",`Visitou ${mNames[key]||key}`,"Exploração");window.__haSaveMgr&&window.__haSaveMgr.checkAchievements()},80);
+    }else if(kind==="place"){
+      st.itemsPlaced=(st.itemsPlaced||0)+amt;
+      const pName=(Cn[key]&&Cn[key].name)||key;
+      setTimeout(()=>{window.__haSaveMgr&&window.__haSaveMgr.logActivity("🔨",`Colocou ${pName}`,"Construção no laboratório");window.__haSaveMgr&&window.__haSaveMgr.checkAchievements()},80);
+    }else if(kind==="buy"){
+      st.itemsBought=(st.itemsBought||0)+amt;
+      const bName=(Cn[key]&&Cn[key].name)||key;
+      setTimeout(()=>{window.__haSaveMgr&&window.__haSaveMgr.logActivity("🛒",`Comprou ${bName}`,"Loja do jogo");window.__haSaveMgr&&window.__haSaveMgr.checkAchievements()},80);
+    }else if(kind==="contractDone"){
+      st.contractsDone=(st.contractsDone||0)+amt;
+      setTimeout(()=>{window.__haSaveMgr&&window.__haSaveMgr.checkAchievements()},80);
+    }
+    let contracts=(ms.contracts||[]).map(c=>{
+      if(c.kind==="apparatus"){
+        const hit=(kind==="apparatusOp"&&key===c.target)||(kind==="craft"&&key.target===c.target);
+        if(hit&&c.progress<c.goal){
+          const np=Math.min(c.goal,c.progress+amt);
+          if(np>=c.goal)setTimeout(()=>Ve.getState().pushToast({icon:"✅",text:`Contrato pronto: ${c.title}`,sub:"Abra 📋 Missões para resgatar!",tone:"green"}),120);
+          return{...c,progress:np};
+        }
+      }else if(c.kind==="skill"){
+        const hit=(kind==="action"&&key===c.target)||(kind==="furniture"&&((c.target==="study"&&(key==="bookshelf"||key==="whiteboard"||key==="whiteboard_large"||key==="whiteboard_small"))||(c.target==="cook"&&(key==="stove"||key==="hotdog_cart"||key==="refrigerator"))));
+        if(hit&&c.progress<c.goal){
+          const np=Math.min(c.goal,c.progress+amt);
+          if(np>=c.goal)setTimeout(()=>Ve.getState().pushToast({icon:"✅",text:`Contrato pronto: ${c.title}`,sub:"Abra 📋 Missões para resgatar!",tone:"green"}),120);
+          return{...c,progress:np};
+        }
+      }
+      return c;
+    });
+    return{missionState:{...ms,stats:st,contracts}};
+  });
+},
+ensureContracts:()=>r(s=>{
+  const ms=s.missionState||{completedCampaignIds:[],contracts:[],stats:{}};
+  const now=Date.now();
+  let list=(ms.contracts||[]).filter(c=>!c.expiresAt||c.expiresAt>now);
+  const avoid=list.map(c=>c.target);
+  while(list.length<3){const nc=__haGenContract(s.intelligence||1,avoid);avoid.push(nc.target);list.push(nc)}
+  return{missionState:{...ms,contracts:list}};
+}),
+refreshContracts:()=>r(s=>{
+  hr("pickup");
+  const ms=s.missionState||{completedCampaignIds:[],contracts:[],stats:{}};
+  const avoid=[];const list=[];
+  for(let i=0;i<3;i++){const nc=__haGenContract(s.intelligence||1,avoid);avoid.push(nc.target);list.push(nc)}
+  return{missionState:{...ms,contracts:list}};
+}),
+claimCampaignMission:(id)=>{
+  const s=e();
+  const c=__haCampaign.find(x=>x.id===id);
+  if(!c)return;
+  const ms=s.missionState||{completedCampaignIds:[],contracts:[],stats:{}};
+  if((ms.completedCampaignIds||[]).includes(id))return;
+  const prog=window.__haCampaignProg(c,s);
+  if(prog.cur<prog.goal)return hr("error");
+  hr("quest");
+  const p=window.characterWorldPos||{x:s.characterPos.x,y:1.1,z:s.characterPos.z};
+  window.__haEmitFx({type:"celebrate",x:p.x,y:1.1,z:p.z,color:"#facc15",count:24});
+  r(n=>({missionState:{...(n.missionState||{}),completedCampaignIds:[...((n.missionState&&n.missionState.completedCampaignIds)||[]),id]},characterAction:"cheer"}));
+  setTimeout(()=>{if(Ve.getState().characterAction==="cheer")Ve.getState().setCharacterAction("idle")},1500);
+  Ve.getState().grantXp(c.xp,c.coins,`Missão concluída: ${c.title}!`,p);
+  setTimeout(()=>{
+    window.__haSaveMgr&&window.__haSaveMgr.logActivity("🏆",`Missão concluída: ${c.title}`,`+${c.xp} XP · +${c.coins} GC`);
+    window.__haSaveMgr&&window.__haSaveMgr.saveSnapshot(`Missão: ${c.title}`);
+    window.__haSaveMgr&&window.__haSaveMgr.checkAchievements();
+  },120);
+},
+claimContract:(id)=>{
+  const s=e();
+  const ms=s.missionState||{completedCampaignIds:[],contracts:[],stats:{}};
+  const c=(ms.contracts||[]).find(x=>x.id===id);
+  if(!c)return;
+  let inv={...s.inventory};
+  if(c.kind==="deliver"){
+    const have=inv[c.target]||0;
+    if(have<c.goal)return hr("error");
+    inv[c.target]=have-c.goal;
+    if(inv[c.target]===0)delete inv[c.target];
+  }else if((c.progress||0)<c.goal)return hr("error");
+  hr("quest");
+  const p=window.characterWorldPos||{x:s.characterPos.x,y:1.1,z:s.characterPos.z};
+  window.__haEmitFx({type:"celebrate",x:p.x,y:1.1,z:p.z,color:"#38bdf8",count:22});
+  const rest=(ms.contracts||[]).filter(x=>x.id!==id);
+  const avoid=rest.map(x=>x.target);
+  rest.push(__haGenContract(s.intelligence||1,avoid));
+  r(n=>({inventory:inv,missionState:{...(n.missionState||{}),contracts:rest},characterAction:"cheer"}));
+  setTimeout(()=>{if(Ve.getState().characterAction==="cheer")Ve.getState().setCharacterAction("idle")},1500);
+  Ve.getState().grantXp(c.xp,c.coins,`Contrato entregue: ${c.title}!`,p);
+  setTimeout(()=>{
+    Ve.getState().recordProgress("contractDone",c.id,1);
+    window.__haSaveMgr&&window.__haSaveMgr.logActivity("📜",`Contrato entregue: ${c.title}`,`+${c.xp} XP · +${c.coins} GC`);
+  },90);
+},
+updateNeeds:t=>r(n=>{const s=.3333333333333333,hasPets=n.placedItems.some(l=>l.needs);const next={characterNeeds:{sleep:Math.max(0,n.characterNeeds.sleep-t*.1*s),food:Math.max(0,n.characterNeeds.food-t*.8*s),hygiene:Math.max(0,n.characterNeeds.hygiene-t*.8*s),socialize:Math.max(0,n.characterNeeds.socialize-t*.4*s),fun:Math.max(0,n.characterNeeds.fun-t*.6*s)}};if(hasPets)next.placedItems=n.placedItems.map(l=>l.needs?{...l,needs:{food:Math.max(0,l.needs.food-t*.9*s),water:Math.max(0,l.needs.water-t*1.2*s),toys:Math.max(0,l.needs.toys-t*.7*s),sleep:Math.max(0,l.needs.sleep-t*.4*s)}}:l);return next}),
+fulfillNeed:(t,n)=>r(s=>({characterNeeds:{...s.characterNeeds,[t]:Math.min(100,s.characterNeeds[t]+n)}})),
+updatePetNeeds:(t,n)=>r(s=>({placedItems:s.placedItems.map(l=>l.id===t&&l.needs?{...l,needs:{food:Math.max(0,Math.min(100,l.needs.food+(n.food||0))),toys:Math.max(0,Math.min(100,l.needs.toys+(n.toys||0))),water:Math.max(0,Math.min(100,l.needs.water+(n.water||0))),sleep:Math.max(0,Math.min(100,l.needs.sleep+(n.sleep||0)))}}:l)})),
+addCoins:t=>r(n=>({coins:n.coins+t})),
+collectPassiveIncome:()=>r(n=>({coins:n.coins+__haCalcPassive(n)})),
+sellItem:(t,n=1)=>r(s=>{const have=s.inventory[t]||0;if(have<n)return hr("error"),s;const gain=__haSellPrice(t)*n;const inv={...s.inventory,[t]:have-n};inv[t]===0&&delete inv[t];return hr("buy"),{coins:s.coins+gain,inventory:inv,selectedTool:s.selectedTool===t&&!inv[t]?null:s.selectedTool}}),
+buyItem:(t,n=1)=>r(s=>{const l=Cn[t].price*n;if(s.coins>=l){hr("buy");setTimeout(()=>Ve.getState().recordProgress("buy",t,n),30);return{coins:s.coins-l,inventory:{...s.inventory,[t]:(s.inventory[t]||0)+n}}}return hr("error"),s}),
+placeItem:(t,n)=>r(s=>{if(!s.selectedTool)return s;let l=[...s.placedItems];const h=Cn[s.selectedTool];if((h==null?void 0:h.type)==="wall"||(h==null?void 0:h.type)==="floor"){const b=l.findIndex(M=>{var E;return M.x===t&&M.z===n&&(M.mapId||"lab")===s.currentMap&&((E=Cn[M.blueprintId])==null?void 0:E.type)===h.type});if(b>=0){const M=l[b];Cn[M.blueprintId]&&(s.inventory[M.blueprintId]=(s.inventory[M.blueprintId]||0)+1),l.splice(b,1)}}if(!GT(l,t,n,s.selectedTool,s.placementRotation,s.currentMap))return hr("error"),s;let f=s.inventory[s.selectedTool]||0,m=s.coins;if(f<=0)if(((h==null?void 0:h.type)==="wall"||(h==null?void 0:h.type)==="floor")&&s.coins>=h.price)m-=h.price,f=1;else return s;hr("place");const placedBp=s.selectedTool;setTimeout(()=>Ve.getState().recordProgress("place",placedBp,1),30);window.__haEmitFx({type:"sparkle",x:t,y:.6,z:n,color:"#38bdf8",count:10});const g={...s.inventory};g[s.selectedTool]=f-1,g[s.selectedTool]===0&&delete g[s.selectedTool];let y=s.selectedTool;!g[y]&&!((h==null?void 0:h.type)==="wall"||(h==null?void 0:h.type)==="floor")&&(y=null);const _=s.selectedTool.startsWith("pet_")&&s.selectedTool!=="pet_bed"&&s.selectedTool!=="pet_bowl"&&s.selectedTool!=="pet_tree";return{coins:m,inventory:g,selectedTool:y,selectedPlacedItemId:null,placedItems:[...l,{id:Math.random().toString(36).substring(7),blueprintId:s.selectedTool,x:t,z:n,rotation:s.placementRotation,mapId:s.currentMap,..._&&{needs:{food:100,toys:100,water:100,sleep:100}}}]}}),
+pickUpItem:t=>r(n=>{const s=n.placedItems.find(l=>l.id===t);return s?(hr("pickup"),{placedItems:n.placedItems.filter(l=>l.id!==t),inventory:{...n.inventory,[s.blueprintId]:(n.inventory[s.blueprintId]||0)+1},selectedPlacedItemId:n.selectedPlacedItemId===t?null:n.selectedPlacedItemId}):n}),
+collectSample:t=>r(n=>{
+  const s=n.placedItems.find(l=>l.id===t);
+  if(!s)return n;
+  const bp=Cn[s.blueprintId];
+  if(!bp||!bp.hidden)return n;
+  hr("sparkle");
+  window.__haEmitFx({type:"sparkle",x:s.x,y:1.15,z:s.z,color:bp.liquidColor||"#38bdf8",count:16});
+  const inv={...n.inventory,[s.blueprintId]:(n.inventory[s.blueprintId]||0)+1};
+  const resetId=bp.shape==="flask"?"flask":bp.shape==="test_tube"?"test_tube_empty":bp.shape==="petri_dish"?"petri_dish":"beaker";
+  const placed=n.currentMap==="house"?n.placedItems.filter(l=>l.id!==t):n.placedItems.map(l=>l.id===t?{...l,blueprintId:resetId}:l);
+  setTimeout(()=>Ve.getState().pushToast({icon:"🧪",text:`Coletado: ${bp.name}`,sub:"Guardado no seu inventário!",tone:"green"}),20);
+  return{inventory:inv,placedItems:placed,selectedPlacedItemId:null};
+}),
+rotatePlacedItem:t=>r(n=>({placedItems:n.placedItems.map(s=>s.id===t?{...s,rotation:s.rotation-Math.PI/2}:s)})),
+startMovingItem:t=>r(n=>{const s=n.placedItems.find(l=>l.id===t);return s?(hr("pickup"),{placedItems:n.placedItems.filter(l=>l.id!==t),inventory:{...n.inventory,[s.blueprintId]:(n.inventory[s.blueprintId]||0)+1},selectedPlacedItemId:null,selectedTool:s.blueprintId,placementRotation:s.rotation}):n}),
+selectTool:t=>r({selectedTool:t,selectedPlacedItemId:null,interactionMenuTargetId:null}),
+selectPlacedItem:t=>r({selectedPlacedItemId:t,selectedTool:null}),
+setInteractionMenuTargetId:t=>r({interactionMenuTargetId:t}),
+operateApparatus:(t)=>{
+  const s=e();
+  if(s.isCrafting)return;
+  const l=s.placedItems.find(I=>I.id===t);
+  if(!l)return;
+  const op=__haApparatusOps[l.blueprintId];
+  if(!op)return;
+  const now=Date.now();
+  if(!window.__haOpCd)window.__haOpCd={};
+  const last=window.__haOpCd[t]||0;
+  const giveXp=(now-last)>=14000;
+  window.__haOpCd[t]=now;
+  hr(op.fx==="laser"||op.fx==="scan"?"scan":op.fx==="bubbles"||op.fx==="splash"?"bubble":"craft");
+  const fxX=Math.round(Math.sin(l.rotation||0)),fxZ=Math.round(Math.cos(l.rotation||0));
+  const face=(l.rotation||0)+Math.PI;
+  window.__haEmitFx({type:op.fx,x:l.x,y:1.05,z:l.z,color:op.color,count:14});
+  setTimeout(()=>{Ve.getState().moveCharacter(l.x+fxX,l.z+fxZ,!1,op.action||"craft_analyze",t,face,void 0,!1)},10);
+  r({isCrafting:!0,craftingTargetId:t,craftingRecipe:{isPractice:!0,target:l.blueprintId,label:op.label,msg:op.msg,fx:op.fx,color:op.color,action:op.action||"craft_analyze",dur:op.dur||2.0,xp:giveXp?op.xp:0,coins:giveXp?op.coins:0,failChance:0,speedMult:1},craftingProgress:0,craftingMessage:null,selectedPlacedItemId:null,interactionMenuTargetId:null});
+},
+craftWithPlaced:(t,n)=>r(s=>{
+  const l=s.placedItems.find(I=>I.id===t);
+  if(!l)return s;
+  const h=s.inventory[n]||0;
+  if(h<=0)return s;
+  const f=rS.find(I=>I.target===l.blueprintId&&I.ingredient===n);
+  if(!f)return hr("error"),s;
+  hr(f.fx==="bubbles"||f.fx==="splash"?"bubble":f.fx==="laser"||f.fx==="scan"?"scan":"craft");
+  let m={...s.inventory,[n]:h-1};m[n]===0&&delete m[n];
+  let g=0,y=1;
+  const _=["sleep","food","hygiene","fun","socialize"];
+  let b=100;for(const I of _)typeof s.characterNeeds[I]=="number"&&s.characterNeeds[I]<b&&(b=s.characterNeeds[I]);
+  if(b<65){const I=(65-b)/65;y=1-I*.65,g=I*.22}
+  const M=Math.round(Math.sin(l.rotation||0)),E=Math.round(Math.cos(l.rotation||0));
+  const face=(l.rotation||0)+Math.PI;
+  window.__haEmitFx({type:f.fx||"bubbles",x:l.x,y:1.05,z:l.z,color:f.color||"#38bdf8",count:14});
+  setTimeout(()=>{Ve.getState().moveCharacter(l.x+M,l.z+E,!1,f.action||"craft_mix",t,face,void 0,!1)},10);
+  return{inventory:m,isCrafting:!0,craftingTargetId:t,craftingRecipe:{...f,failChance:g,speedMult:y},craftingProgress:0,craftingMessage:null,selectedPlacedItemId:null,interactionMenuTargetId:null};
+}),
+updateCraftingProgress:t=>r(n=>{
+  var h;
+  if(!n.isCrafting||!n.craftingRecipe)return n;
+  const s=n.placedItems.find(m=>m.id===n.craftingTargetId);
+  if(!s)return{isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0};
+  if(window.characterWorldPos){
+    const m=window.characterWorldPos.x-s.x,g=window.characterWorldPos.z-s.z;
+    if(Math.sqrt(m*m+g*g)>2.45)return n;
+  }
+  const dur=n.craftingRecipe.dur||2.0;
+  const prevP=n.craftingProgress;
+  const l=prevP+(t*(n.craftingRecipe.speedMult||1))/dur;
+  if(Math.floor(l*8)!==Math.floor(prevP*8)){
+    const bpT=Cn[s.blueprintId];
+    const yOff=(bpT&&bpT.type==="equipment")?1.0:1.15;
+    window.__haEmitFx({type:n.craftingRecipe.fx||"bubbles",x:s.x,y:yOff,z:s.z,color:n.craftingRecipe.color||"#38bdf8",count:6});
+  }
+  if(l>=1){
+    const rec=n.craftingRecipe;
+    if(rec.isPractice){
+      hr(rec.xp>0?"sparkle":"pickup");
+      window.__haEmitFx({type:rec.fx||"sparkle",x:s.x,y:1.1,z:s.z,color:rec.color||"#38bdf8",count:18});
+      const msg=rec.xp>0?`${rec.msg} (+${rec.xp} XP · +${rec.coins} GC)`:`${rec.msg} (Prática Visual)`;
+      setTimeout(()=>{
+        Ve.getState().recordProgress("apparatusOp",rec.target,1);
+        if(rec.xp>0)Ve.getState().grantXp(rec.xp,rec.coins,rec.msg,{x:s.x,y:1.2,z:s.z});
+        else Ve.getState().pushToast({icon:"🔬",text:rec.msg,sub:"Prática visual concluída (novo XP em 14s)",tone:"slate"});
+        Ve.setState({characterAction:"cheer"});
+        setTimeout(()=>{if(Ve.getState().characterAction==="cheer")Ve.getState().setCharacterAction("idle")},1100);
+        setTimeout(()=>{Ve.setState({craftingMessage:null})},2400);
+      },20);
+      return{isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0,craftingMessage:msg};
+    }
+    const m=Math.random()<(rec.failChance||0);
+    let y={...n.inventory},_=n.placedItems;
+    if(m){
+      hr("error");
+      window.__haEmitFx({type:"fail",x:s.x,y:1.1,z:s.z,color:"#64748b",count:16});
+      setTimeout(()=>{Ve.getState().setCharacterAction("idle");setTimeout(()=>Ve.setState({craftingMessage:null}),2400)},20);
+      return{isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0,craftingMessage:"Reação instável — falhou! Recupere suas necessidades."};
+    }
+    hr("craft");
+    window.__haEmitFx({type:"celebrate",x:s.x,y:1.15,z:s.z,color:rec.color||"#22d3ee",count:22});
+    const bpTarget=Cn[s.blueprintId];
+    const toInventory=((h=bpTarget)==null?void 0:h.type)==="equipment"||n.currentMap!=="house";
+    if(toInventory)y[rec.result]=(y[rec.result]||0)+1;
+    else _=_.map(w=>w.id===n.craftingTargetId?{...w,blueprintId:rec.result}:w);
+    const bpRes=Cn[rec.result]||{name:rec.result,level:1,price:40};
+    const tier=bpRes.level||1;
+    const M=35*tier;
+    const stipend=Math.max(12,Math.round((bpRes.price||40)*.45));
+    const msg=`${bpRes.name}! +${M} XP · +${stipend} GC`;
+    setTimeout(()=>{
+      Ve.getState().recordProgress("craft",{target:rec.target,ingredient:rec.ingredient,result:rec.result},1);
+      Ve.getState().grantXp(M,stipend,`${bpRes.name} (${rec.formula||"Síntese"})`,{x:s.x,y:1.2,z:s.z});
+      Ve.setState({characterAction:"cheer"});
+      setTimeout(()=>{if(Ve.getState().characterAction==="cheer")Ve.getState().setCharacterAction("idle")},1200);
+      setTimeout(()=>{Ve.setState({craftingMessage:null})},2800);
+    },20);
+    return{inventory:y,placedItems:_,isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0,craftingMessage:msg};
+  }
+  return{craftingProgress:l};
+}),
+finishCrafting:()=>r(t=>({isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0})),
+cancelCrafting:()=>r(t=>({isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0,craftingMessage:"Cancelado"})),
+toggleShop:()=>r(t=>({shopOpen:!t.shopOpen,shopType:"general",inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,missionsOpen:!1,selectedTool:null,selectedPlacedItemId:null,interactionMenuTargetId:null})),
+openShop:t=>r(n=>({shopOpen:!0,shopType:t,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,missionsOpen:!1,selectedTool:null,selectedPlacedItemId:null,interactionMenuTargetId:null})),
+toggleInventory:()=>r(t=>({inventoryOpen:!t.inventoryOpen,shopOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,missionsOpen:!1,interactionMenuTargetId:null})),
+toggleCharacterMenu:()=>r(t=>({characterMenuOpen:!t.characterMenuOpen,shopOpen:!1,inventoryOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,missionsOpen:!1,interactionMenuTargetId:null})),
+toggleMapMenu:()=>r(t=>({mapMenuOpen:!t.mapMenuOpen,shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,missionsOpen:!1,interactionMenuTargetId:null})),
+toggleBuildMode:()=>r(t=>({buildModeOpen:!t.buildModeOpen,shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,missionsOpen:!1,selectedTool:null,selectedPlacedItemId:null,interactionMenuTargetId:null})),
+toggleEnvMenu:()=>r(t=>({envMenuOpen:!t.envMenuOpen,graphicsMenuOpen:!1,shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,missionsOpen:!1,selectedPlacedItemId:null,interactionMenuTargetId:null})),
+toggleGraphicsMenu:()=>r(t=>({graphicsMenuOpen:!t.graphicsMenuOpen,envMenuOpen:!1,shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,missionsOpen:!1,selectedPlacedItemId:null,interactionMenuTargetId:null})),
+toggleMissions:(tab)=>r(t=>{const next=!t.missionsOpen||(tab&&t.missionsTab!==tab);return{missionsOpen:next,missionsTab:tab||t.missionsTab||"campaign",shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,menuOpen:!1,catalogOpen:!1,selectedPlacedItemId:null,interactionMenuTargetId:null}}),
+setMissionsTab:tab=>r({missionsTab:tab}),
+toggleMenu:(tab)=>r(t=>{const next=!t.menuOpen||(tab&&t.menuTab!==tab);return{menuOpen:next,menuTab:tab||t.menuTab||"home",catalogOpen:!1,shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,missionsOpen:!1,selectedPlacedItemId:null,interactionMenuTargetId:null}}),
+openMenu:(tab="home",dossierId=null)=>r({menuOpen:!0,menuTab:tab,dossierProfileId:dossierId,catalogOpen:!1,shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,missionsOpen:!1,selectedPlacedItemId:null,interactionMenuTargetId:null}),
+closeMenu:()=>r({menuOpen:!1}),
+setMenuTab:(tab,dossierId=null)=>r(t=>({menuTab:tab,dossierProfileId:dossierId!==null?dossierId:t.dossierProfileId})),
+toggleCatalog:()=>r(t=>({catalogOpen:!t.catalogOpen,menuOpen:!1,shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,buildModeOpen:!1,envMenuOpen:!1,graphicsMenuOpen:!1,missionsOpen:!1,selectedPlacedItemId:null,interactionMenuTargetId:null})),
+updateEnvironment:t=>r(n=>({environment:{...n.environment,...t}})),
+updateGraphics:t=>r(n=>({graphics:{...n.graphics,...t,preset:"custom"}})),
+applyGraphicsPreset:t=>r(n=>{const s={low:{preset:"low",dpr:.75,antialias:!1,shadowQuality:"off",contactShadows:!1,lightingQuality:"basic",particles:"low",fpsLimit:30,windSway:!1},medium:{preset:"medium",dpr:1,antialias:!1,shadowQuality:"medium",contactShadows:!1,lightingQuality:"dynamic",particles:"medium",fpsLimit:60,windSway:!0},high:{preset:"high",dpr:1.5,antialias:!0,shadowQuality:"high",contactShadows:!0,lightingQuality:"high",particles:"high",fpsLimit:0,windSway:!0},ultra:{preset:"ultra",dpr:2,antialias:!0,shadowQuality:"ultra",contactShadows:!0,lightingQuality:"high",particles:"high",fpsLimit:0,windSway:!0}}[t];return s?{graphics:{...n.graphics,...s}}:n}),
+updateCharacter:t=>r(n=>({character:{...n.character,...t}})),
+tickNeeds:()=>{},
+moveCharacter:(t,n,s=!1,l=void 0,X=void 0,J=void 0,ee=void 0,openMenu=!1)=>r(h=>{
+  h.setInteractionMenuTargetId(null);
+  const f=(w,R)=>h.placedItems.some(D=>{
+    if((D.mapId||"lab")!==h.currentMap)return!1;
+    const P=Cn[D.blueprintId];if(!P||P.walkable)return!1;
+    let O=1;["lab_bench","table","table_wood","bed","park_bench"].includes(P.shape)&&(O=2);
+    const L=Math.abs(D.rotation%Math.PI)>.1;
+    if(O===2){if(L){if(w!==D.x||Math.abs(R-D.z)>1)return!1}else if(R!==D.z||Math.abs(w-D.x)>1)return!1}
+    else if(D.x!==w||D.z!==R)return!1;
+    return P.type==="wall"&&P.shape!=="wall_door"||P.type==="furniture"&&!P.wallDecor||P.type==="equipment"&&!P.wallDecor;
+  }),m=Math.round(h.characterPos.x),g=Math.round(h.characterPos.z);
+  let y=Math.round(t),_=Math.round(n);
+  if(!s&&f(y,_)){
+    let w=null,R=1/0;
+    const D=[[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]];
+    for(const[P,O]of D){const L=y+P,G=_+O;if(!f(L,G)){const j=Math.abs(L-m)+Math.abs(G-g);j<R&&(R=j,w={x:L,z:G})}}
+    if(w)y=w.x,_=w.z;else return hr("error"),h;
+  }
+  if(m===y&&g===_){
+    if(X)setTimeout(()=>{
+      window.dispatchEvent(new CustomEvent(`itemEvent_${X}`,{detail:{type:"doubleclick"}}));
+      if(openMenu)Ve.getState().setInteractionMenuTargetId(X);
+    },0);
+    return l||J!==void 0||ee?{characterPos:ee||h.characterPos,characterAction:l||h.characterAction,characterFacing:J!==void 0?J:h.characterFacing,characterFinalEventId:void 0,characterFinalFacing:void 0,characterFinalExactPos:void 0,characterFinalOpenMenu:!1}:h;
+  }
+  const b=[{x:m,z:g,path:[]}],M=new Set;M.add(`${m},${g}`);let E=[];
+  const I=[[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]];let A=0;
+  for(;b.length>0&&A<1e3;){
+    const w=b.shift();if(A++,w.x===y&&w.z===_){E=w.path;break}
+    for(const R of I){
+      const D=w.x+R[0],P=w.z+R[1],O=`${D},${P}`;
+      if(!M.has(O)&&D>=-20&&D<=20&&P>=-20&&P<=20){
+        if(D===y&&P===_&&s)M.add(O),b.push({x:D,z:P,path:[...w.path,{x:D,z:P}]});
+        else if(!f(D,P)){let G=!0;R[0]!==0&&R[1]!==0&&f(w.x+R[0],w.z)&&f(w.x,w.z+R[1])&&(G=!1),G&&(M.add(O),b.push({x:D,z:P,path:[...w.path,{x:D,z:P}]}))}
+      }
+    }
+  }
+  return E.length===0?(hr("error"),h):(hr("pickup"),{characterPath:E,characterFinalAction:l,characterFinalEventId:X,characterFinalFacing:J,characterFinalExactPos:ee,characterFinalOpenMenu:!!openMenu,characterAction:"walk",shopOpen:!1,inventoryOpen:!1,characterMenuOpen:!1,mapMenuOpen:!1,missionsOpen:!1});
+}),
+popCharacterPath:()=>r(t=>t.characterPath.length>0?{characterPos:t.characterPath[0],characterPath:t.characterPath.slice(1)}:(t.characterFinalEventId&&setTimeout(()=>{
+  const n=t.characterFinalEventId,om=t.characterFinalOpenMenu;
+  window.dispatchEvent(new CustomEvent(`itemEvent_${n}`,{detail:{type:"doubleclick"}}));
+  if(om)Ve.getState().setInteractionMenuTargetId(n);
+},0),{characterPos:t.characterFinalExactPos||t.characterPos,characterAction:t.characterFinalAction||"idle",characterFinalAction:void 0,characterFinalEventId:void 0,characterFinalOpenMenu:!1,characterFacing:t.characterFinalFacing!==void 0?t.characterFinalFacing:t.characterFacing,characterFinalFacing:void 0,characterFinalExactPos:void 0})),
+setCharacterAction:t=>{
+  const cur=e();
+  const p=window.characterWorldPos||{x:cur.characterPos.x,y:1,z:cur.characterPos.z};
+  if(t==="dance"){hr("sparkle");window.__haEmitFx({type:"music",x:p.x,y:1.2,z:p.z,color:"#f472b6",count:14})}
+  else if(t==="jump"){hr("pickup");window.__haEmitFx({type:"ring",x:p.x,y:.15,z:p.z,color:"#38bdf8",count:12})}
+  else if(t==="wave"){hr("sparkle");window.__haEmitFx({type:"sparkle",x:p.x,y:1.3,z:p.z,color:"#fde047",count:10})}
+  else if(t==="meditate"){hr("scan");window.__haEmitFx({type:"zen",x:p.x,y:.8,z:p.z,color:"#22d3ee",count:16})}
+  else if(t==="exercise"){hr("bubble");window.__haEmitFx({type:"sparks",x:p.x,y:1.1,z:p.z,color:"#fb923c",count:14})}
+  else if(t==="study"){hr("pickup");window.__haEmitFx({type:"sparkle",x:p.x,y:1.3,z:p.z,color:"#818cf8",count:12})}
+  else if(t==="cheer"){hr("sparkle");window.__haEmitFx({type:"celebrate",x:p.x,y:1.3,z:p.z,color:"#facc15",count:16})}
+  else if(t==="drink"){hr("splash");window.__haEmitFx({type:"splash",x:p.x,y:1.2,z:p.z,color:"#38bdf8",count:10})}
+  else if(t==="eat"){hr("pickup");window.__haEmitFx({type:"sparkle",x:p.x,y:1.2,z:p.z,color:"#fbbf24",count:10})}
+  if(t&&t!=="idle"&&t!=="walk")setTimeout(()=>Ve.getState().recordProgress("action",t,1),30);
+  r({characterAction:t});
+},
+rotatePlacement:()=>r(t=>({placementRotation:t.placementRotation-Math.PI/2})),
+setMap:t=>{
+  setTimeout(()=>Ve.getState().recordProgress("map",t,1),60);
+  r(n=>{const s={house:{x:-.5,z:.5},park:{x:0,z:1},central_lab:{x:0,z:0},petshop:{x:0,z:0}}[t]||{x:0,z:0};return{currentMap:t,characterPos:s,characterPath:[],characterAction:"idle",characterFinalAction:void 0,characterFinalEventId:void 0,characterFinalOpenMenu:!1,characterFinalFacing:void 0,characterFinalExactPos:void 0,selectedPlacedItemId:null,interactionMenuTargetId:null,isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0}});
+},
+generateQuest:()=>r(t=>{
+  const n=[
+    {id:"beaker_reaction",level:1},{id:"flask_reaction",level:1},{id:"beaker_saline",level:1},{id:"beaker_indicator",level:1},{id:"beaker_effervescent",level:1},
+    {id:"flask_ethanol",level:2},{id:"beaker_copper",level:2},{id:"flask_distilled",level:2},{id:"flask_oxygen_cat",level:2},{id:"beaker_iodine",level:2},{id:"petri_dish_cultured",level:2},
+    {id:"beaker_permanganate",level:3},{id:"test_tube_plasma",level:3},{id:"flask_iron",level:3},{id:"flask_sulfur",level:3},{id:"flask_precipitate",level:3},{id:"beaker_buffer",level:3},{id:"flask_ester",level:3},{id:"petri_dish_sterile",level:3},
+    {id:"beaker_calcium",level:4},{id:"flask_sulfide",level:4},
+    {id:"test_tube_dna",level:5},{id:"test_tube_serum",level:6},{id:"flask_isotope",level:7},{id:"beaker_quantum",level:8}
+  ],s=n.filter(M=>M.level<=t.intelligence),l=s.length>0?s:[n[0]],pick=l[Math.floor(Math.random()*l.length)],h=pick.id,f=pick.level>=5?1:(1+Math.floor(Math.random()*2)),m=Cn[h]||{price:60,level:pick.level},g=m.price>0?m.price:60,tier=m.level||pick.level||1,y=Math.round(f*(g*2.4+tier*45))+Math.floor(Math.random()*25),b=f*(45*tier+25);
+  return hr("earn"),{currentQuest:{id:Math.random().toString(36).substring(7),requestedItem:h,amount:f,rewardCoins:y,rewardXp:b,expiresAt:Date.now()+480*1e3}};
+}),
+completeQuest:()=>{
+  const t=e();
+  if(!t.currentQuest)return;
+  const{requestedItem:n,amount:s,rewardCoins:l,rewardXp:h}=t.currentQuest,f=t.inventory[n]||0;
+  if(f<s)return hr("error");
+  hr("quest");
+  const y={...t.inventory,[n]:f-s};if(y[n]===0)delete y[n];
+  const p=window.characterWorldPos||{x:t.characterPos.x,y:1.1,z:t.characterPos.z};
+  window.__haEmitFx({type:"celebrate",x:p.x,y:1.2,z:p.z,color:"#facc15",count:26});
+  r({inventory:y,currentQuest:null,characterAction:"cheer"});
+  setTimeout(()=>{if(Ve.getState().characterAction==="cheer")Ve.getState().setCharacterAction("idle")},1500);
+  Ve.getState().grantXp(h,l,`Encomenda entregue: ${(Cn[n]&&Cn[n].name)||n}!`,p);
+  setTimeout(()=>{
+    Ve.getState().recordProgress("contractDone","quest",1);
+    window.__haSaveMgr&&window.__haSaveMgr.logActivity("⭐",`Encomenda do Cientista: ${s}x ${(Cn[n]&&Cn[n].name)||n}`,`+${h} XP · +${l} GC`);
+  },90);
+}}));
+window.__haCampaignProg=(c,s)=>{
+  const st=(s.missionState&&s.missionState.stats)||{};
+  if(c.goalType==="crafts")return{cur:Math.min(c.goal,st.crafts||0),goal:c.goal};
+  if(c.goalType==="apparatusOps")return{cur:Math.min(c.goal,st.apparatusOps||0),goal:c.goal};
+  if(c.goalType==="furnitureTotal")return{cur:Math.min(c.goal,st.furnitureTotal||0),goal:c.goal};
+  if(c.goalType==="reagentsTotal")return{cur:Math.min(c.goal,st.reagentsTotal||0),goal:c.goal};
+  if(c.goalType==="uniqueCompounds")return{cur:Math.min(c.goal,Object.keys(st.compoundsCrafted||{}).length),goal:c.goal};
+  if(c.goalType==="mapVisit")return{cur:Math.min(c.goal,(st.mapsVisited&&st.mapsVisited[c.goalKey])||0),goal:c.goal};
+  if(c.goalType==="compound_any"){
+    let sum=0;for(const k of c.goalKey)sum+=((st.compoundsCrafted&&st.compoundsCrafted[k])||0)+((s.inventory&&s.inventory[k])||0);
+    return{cur:Math.min(c.goal,sum),goal:c.goal};
+  }
+  if(c.goalType==="apparatusCraft"){
+    let sum=0;for(const k of c.goalKey)sum+=(st.apparatusCrafted&&st.apparatusCrafted[k])||0;
+    return{cur:Math.min(c.goal,sum),goal:c.goal};
+  }
+  return{cur:0,goal:c.goal||1};
+};
 ;(function(){
-const k="hotel_alchy_persistent_memory_v1";
-const keys=["coins","intelligence","xp","currentQuest","currentMap","inventory","placedItems","character","characterPos","characterNeeds","placementRotation","characterFacing","cameraAngle","environment","graphics"];
+const LEGACY_K="hotel_alchy_persistent_memory_v1";
+const DB_K="hotel_alchy_profiles_v2";
+const keys=["coins","intelligence","xp","currentQuest","currentMap","inventory","placedItems","character","characterPos","characterNeeds","placementRotation","characterFacing","cameraAngle","environment","graphics","missionState"];
 const pick=s=>keys.reduce((a,x)=>(Object.prototype.hasOwnProperty.call(s,x)&&(a[x]=s[x]),a),{});
-const read=()=>{try{const raw=localStorage.getItem(k);if(!raw)return null;const data=JSON.parse(raw);return data&&data.version===1&&data.state&&typeof data.state==="object"?data.state:null}catch(e){return null}};
-const write=s=>{try{localStorage.setItem(k,JSON.stringify({version:1,savedAt:Date.now(),state:pick(s)}))}catch(e){}};
-try{const saved=read();if(saved){const cur=Ve.getState();if(saved.character){const c={...cur.character,...saved.character};delete c.energy;delete c.fun;delete c.hunger;delete c.hygiene;saved.character=c}if(saved.environment)saved.environment={...cur.environment,...saved.environment};if(saved.graphics)saved.graphics={...cur.graphics,...saved.graphics};Ve.setState(saved,!1)}}catch(e){}
+const clone=o=>JSON.parse(JSON.stringify(o));
+const DEFAULT_STATE=clone(pick(Ve.getState()));
+
+const ACHIEVEMENTS=[
+  {id:"ach_first_craft",icon:"🧪",title:"Primeiro Passo Químico",desc:"Realize sua primeira síntese ou mistura no laboratório.",check:s=>({cur:Math.min(1,(s.missionState?.stats?.crafts)||0),goal:1})},
+  {id:"ach_10_crafts",icon:"⚗️",title:"Químico Prático",desc:"Realize 10 sínteses químicas.",check:s=>({cur:Math.min(10,(s.missionState?.stats?.crafts)||0),goal:10})},
+  {id:"ach_reagents_15",icon:"🧫",title:"Mestre dos Reagentes",desc:"Consuma 15 reagentes em experimentos.",check:s=>({cur:Math.min(15,(s.missionState?.stats?.reagentsTotal)||0),goal:15})},
+  {id:"ach_comp_5",icon:"🔬",title:"Descobridor Molecular",desc:"Descubra 5 compostos químicos diferentes.",check:s=>({cur:Math.min(5,Object.keys(s.missionState?.stats?.compoundsCrafted||{}).length),goal:5})},
+  {id:"ach_comp_15",icon:"📚",title:"Alquimista Enciclopédico",desc:"Descubra 15 compostos químicos diferentes.",check:s=>({cur:Math.min(15,Object.keys(s.missionState?.stats?.compoundsCrafted||{}).length),goal:15})},
+  {id:"ach_ops_5",icon:"⚙️",title:"Técnico de Bancada",desc:"Opere ou calibre aparelhos 5 vezes.",check:s=>({cur:Math.min(5,(s.missionState?.stats?.apparatusOps)||0),goal:5})},
+  {id:"ach_ops_15",icon:"🤖",title:"Engenheiro do Laboratório",desc:"Opere ou calibre aparelhos 15 vezes.",check:s=>({cur:Math.min(15,(s.missionState?.stats?.apparatusOps)||0),goal:15})},
+  {id:"ach_build_5",icon:"🔨",title:"Arquiteto do Hotel",desc:"Coloque 5 itens ou móveis no seu laboratório.",check:s=>({cur:Math.min(5,(s.missionState?.stats?.itemsPlaced)||0),goal:5})},
+  {id:"ach_maps_4",icon:"🗺️",title:"Explorador Completo",desc:"Visite todos os 4 mapas (Casa, Parque, Lab. Central e Pet Shop).",check:s=>({cur:Math.min(4,Object.keys(s.missionState?.stats?.mapsVisited||{}).length),goal:4})},
+  {id:"ach_camp_3",icon:"🏅",title:"Colecionador de Missões",desc:"Conclua 3 missões da Campanha Científica.",check:s=>({cur:Math.min(3,(s.missionState?.completedCampaignIds||[]).length),goal:3})},
+  {id:"ach_camp_10",icon:"🏆",title:"Cientista Condecorado",desc:"Conclua 10 missões da Campanha Científica.",check:s=>({cur:Math.min(10,(s.missionState?.completedCampaignIds||[]).length),goal:10})},
+  {id:"ach_contract_3",icon:"📜",title:"Produtividade Máxima",desc:"Entregue 3 contratos ou encomendas científicas.",check:s=>({cur:Math.min(3,(s.missionState?.stats?.contractsDone)||0),goal:3})},
+  {id:"ach_lv3",icon:"🧠",title:"Mente Brilhante",desc:"Alcance o Nível 3 de inteligência científica.",check:s=>({cur:Math.min(3,s.intelligence||1),goal:3})},
+  {id:"ach_lv6",icon:"💎",title:"Gênio Quântico",desc:"Alcance o Nível 6 de inteligência científica.",check:s=>({cur:Math.min(6,s.intelligence||1),goal:6})},
+  {id:"ach_life_5",icon:"🛋️",title:"Vida Equilibrada",desc:"Interaja com 5 móveis ou habilidades de bem-estar.",check:s=>({cur:Math.min(5,(s.missionState?.stats?.furnitureTotal||0)+Object.values(s.missionState?.stats?.actionsUsed||{}).reduce((a,b)=>a+b,0)),goal:5})},
+  {id:"ach_coins_1500",icon:"🪙",title:"Financiamento de Ponta",desc:"Acumule 1.500 GC em moedas de pesquisa.",check:s=>({cur:Math.min(1500,Math.floor(s.coins||0)),goal:1500})}
+];
+window.__haAchievements=ACHIEVEMENTS;
+
+const sanitizeState=saved=>{
+  const base=clone(DEFAULT_STATE);
+  if(!saved||typeof saved!=="object")return base;
+  const out={...base,...saved};
+  if(saved.character){const c={...base.character,...saved.character};delete c.energy;delete c.fun;delete c.hunger;delete c.hygiene;out.character=c}
+  if(saved.environment)out.environment={...base.environment,...saved.environment};
+  if(saved.graphics)out.graphics={...base.graphics,...saved.graphics};
+  if(saved.missionState)out.missionState={...base.missionState,...saved.missionState,stats:{...base.missionState.stats,...(saved.missionState.stats||{})}};
+  return out;
+};
+
+let db={version:2,activeProfileId:null,profiles:{}};
+const persistDb=()=>{
+  try{localStorage.setItem(DB_K,JSON.stringify(db));return!0}catch(e){
+    try{
+      for(const id in db.profiles){
+        const p=db.profiles[id];
+        if(p.saveHistory&&p.saveHistory.length>3)p.saveHistory=p.saveHistory.slice(0,3);
+      }
+      localStorage.setItem(DB_K,JSON.stringify(db));
+      return!0;
+    }catch(e2){return!1}
+  }
+};
+const bumpUI=()=>{try{Ve.setState(s=>({saveVersion:(s.saveVersion||0)+1,activeProfileId:db.activeProfileId}))}catch(e){}};
+const makeSnap=(state,label,achCount)=>({
+  snapId:"snap_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,6),
+  savedAt:Date.now(),
+  label:label||"Save Manual",
+  level:state.intelligence||1,
+  xp:state.xp||0,
+  coins:state.coins||0,
+  map:state.currentMap||"house",
+  missionsDone:(state.missionState&&state.missionState.completedCampaignIds&&state.missionState.completedCampaignIds.length)||0,
+  compounds:Object.keys((state.missionState&&state.missionState.stats&&state.missionState.stats.compoundsCrafted)||{}).length,
+  crafts:(state.missionState&&state.missionState.stats&&state.missionState.stats.crafts)||0,
+  achievements:achCount||0,
+  state:clone(pick(state))
+});
+
+try{
+  const raw=localStorage.getItem(DB_K);
+  if(raw){
+    const parsed=JSON.parse(raw);
+    if(parsed&&parsed.version===2&&parsed.profiles&&typeof parsed.profiles==="object")db=parsed;
+  }else{
+    const legRaw=localStorage.getItem(LEGACY_K);
+    if(legRaw){
+      const leg=JSON.parse(legRaw);
+      if(leg&&leg.version===1&&leg.state){
+        const st=sanitizeState(leg.state);
+        const pid="prof_main";
+        const ach=ACHIEVEMENTS.filter(a=>{const p=a.check(st);return p.cur>=p.goal}).map(a=>a.id);
+        db={version:2,activeProfileId:pid,profiles:{[pid]:{
+          id:pid,name:"Perfil Principal",title:"Químico Pesquisador",accent:"#38bdf8",
+          createdAt:leg.savedAt||Date.now(),updatedAt:Date.now(),playTimeSec:0,
+          achievements:ach,
+          activityLog:[{at:Date.now(),icon:"📦",text:"Save anterior migrado com sucesso!",detail:`Nível ${st.intelligence||1} · ${st.coins||0} GC`}],
+          saveHistory:[makeSnap(st,"Save Migrado",ach.length)],
+          state:st
+        }}};
+        persistDb();
+      }
+    }
+  }
+}catch(e){}
+
+const applyProfileToStore=(prof)=>{
+  if(!prof)return;
+  const st=sanitizeState(prof.state);
+  Ve.setState({...st,activeProfileId:prof.id,selectedTool:null,selectedPlacedItemId:null,interactionMenuTargetId:null,isCrafting:!1,craftingTargetId:null,craftingRecipe:null,craftingProgress:0,craftingMessage:null,characterPath:[],characterAction:"idle"},!1);
+  try{Ve.getState().ensureContracts()}catch(e){}
+  bumpUI();
+};
+
+if(!db.activeProfileId||!db.profiles[db.activeProfileId]){
+  const ids=Object.keys(db.profiles);
+  if(ids.length>0){
+    db.activeProfileId=ids[0];
+    applyProfileToStore(db.profiles[db.activeProfileId]);
+  }else{
+    const pid="prof_"+Date.now().toString(36);
+    const st=clone(DEFAULT_STATE);
+    db.profiles[pid]={
+      id:pid,name:"Dr. Alchy",title:"Químico Pesquisador",accent:"#38bdf8",
+      createdAt:Date.now(),updatedAt:Date.now(),playTimeSec:0,
+      achievements:[],
+      activityLog:[{at:Date.now(),icon:"✨",text:"Perfil criado!",detail:"Início da jornada no Hotel Alchy"}],
+      saveHistory:[makeSnap(st,"Início da Jornada",0)],
+      state:st
+    };
+    db.activeProfileId=pid;
+    persistDb();
+    applyProfileToStore(db.profiles[pid]);
+  }
+}else{
+  applyProfileToStore(db.profiles[db.activeProfileId]);
+}
+
+const syncActiveState=()=>{
+  const pid=db.activeProfileId;
+  if(!pid||!db.profiles[pid])return;
+  const cur=Ve.getState();
+  db.profiles[pid].state=clone(pick(cur));
+  db.profiles[pid].updatedAt=Date.now();
+  persistDb();
+};
+
+window.__haSaveMgr={
+  listProfiles:()=>Object.values(db.profiles).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),
+  getProfile:id=>db.profiles[id]||null,
+  getActiveProfile:()=>db.profiles[db.activeProfileId]||null,
+  getActiveId:()=>db.activeProfileId,
+  createProfile:({name,title,accent,openCustomizer})=>{
+    syncActiveState();
+    const pid="prof_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,5);
+    const st=clone(DEFAULT_STATE);
+    const nm=(name||"Novo Cientista").trim().slice(0,28)||"Novo Cientista";
+    const tt=(title||"Químico Pesquisador").trim().slice(0,32)||"Químico Pesquisador";
+    const ac=accent||"#38bdf8";
+    const prof={
+      id:pid,name:nm,title:tt,accent:ac,
+      createdAt:Date.now(),updatedAt:Date.now(),playTimeSec:0,
+      achievements:[],
+      activityLog:[{at:Date.now(),icon:"🧪",text:`Perfil "${nm}" criado!`,detail:`Especialidade: ${tt}`}],
+      saveHistory:[makeSnap(st,"Novo Jogo",0)],
+      state:st
+    };
+    db.profiles[pid]=prof;
+    db.activeProfileId=pid;
+    persistDb();
+    applyProfileToStore(prof);
+    hr("quest");
+    Ve.setState({menuOpen:!1,characterMenuOpen:!!openCustomizer});
+    Ve.getState().pushToast({icon:"👤",text:`Bem-vindo(a), ${nm}!`,sub:"Novo perfil salvo automaticamente.",tone:"green"});
+    return prof;
+  },
+  loadProfile:(id)=>{
+    if(!db.profiles[id])return!1;
+    if(db.activeProfileId!==id)syncActiveState();
+    db.activeProfileId=id;
+    db.profiles[id].updatedAt=Date.now();
+    persistDb();
+    applyProfileToStore(db.profiles[id]);
+    hr("sparkle");
+    Ve.setState({menuOpen:!1});
+    Ve.getState().pushToast({icon:"📂",text:`Save carregado: ${db.profiles[id].name}`,sub:`Nível ${db.profiles[id].state.intelligence||1} · ${db.profiles[id].state.coins||0} GC`,tone:"cyan"});
+    return!0;
+  },
+  deleteProfile:(id)=>{
+    const ids=Object.keys(db.profiles);
+    if(ids.length<=1||!db.profiles[id])return!1;
+    delete db.profiles[id];
+    if(db.activeProfileId===id){
+      const nextId=Object.keys(db.profiles)[0];
+      db.activeProfileId=nextId;
+      applyProfileToStore(db.profiles[nextId]);
+    }
+    persistDb();
+    bumpUI();
+    hr("pickup");
+    return!0;
+  },
+  duplicateProfile:(id)=>{
+    const src=db.profiles[id];
+    if(!src)return null;
+    if(id===db.activeProfileId)syncActiveState();
+    const pid="prof_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,5);
+    const copy=clone(src);
+    copy.id=pid;copy.name=(src.name+" (Cópia)").slice(0,28);copy.createdAt=Date.now();copy.updatedAt=Date.now();
+    copy.activityLog=[{at:Date.now(),icon:"📋",text:`Save duplicado de "${src.name}"`,detail:`Nível ${copy.state.intelligence||1}`},...(copy.activityLog||[]).slice(0,99)];
+    db.profiles[pid]=copy;
+    persistDb();
+    bumpUI();
+    hr("pickup");
+    return copy;
+  },
+  updateProfileMeta:(id,{name,title,accent})=>{
+    const p=db.profiles[id];if(!p)return;
+    if(name)p.name=name.trim().slice(0,28)||p.name;
+    if(title)p.title=title.trim().slice(0,32)||p.title;
+    if(accent)p.accent=accent;
+    p.updatedAt=Date.now();
+    persistDb();bumpUI();
+  },
+  saveSnapshot:(label="Save Manual",showToast=!1)=>{
+    const pid=db.activeProfileId;
+    if(!pid||!db.profiles[pid])return;
+    const cur=Ve.getState();
+    const p=db.profiles[pid];
+    p.state=clone(pick(cur));
+    p.updatedAt=Date.now();
+    const snap=makeSnap(cur,label,(p.achievements||[]).length);
+    p.saveHistory=[snap,...(p.saveHistory||[])].slice(0,10);
+    if(showToast){
+      p.activityLog=[{at:Date.now(),icon:"💾",text:`Ponto de save criado: ${label}`,detail:`Nv. ${cur.intelligence} · ${cur.coins} GC`},...(p.activityLog||[])].slice(0,120);
+      hr("sparkle");
+      Ve.getState().pushToast({icon:"💾",text:"Progresso salvo no histórico!",sub:`${p.name} · Nv. ${cur.intelligence} · ${cur.coins} GC`,tone:"green"});
+    }
+    persistDb();bumpUI();
+  },
+  restoreSnapshot:(profileId,snapId)=>{
+    const p=db.profiles[profileId];
+    if(!p||!p.saveHistory)return!1;
+    const snap=p.saveHistory.find(x=>x.snapId===snapId);
+    if(!snap||!snap.state)return!1;
+    p.state=clone(snap.state);
+    p.updatedAt=Date.now();
+    p.activityLog=[{at:Date.now(),icon:"⏪",text:`Restaurado snapshot "${snap.label}"`,detail:`Nv. ${snap.level} · ${snap.coins} GC`},...(p.activityLog||[])].slice(0,120);
+    db.activeProfileId=profileId;
+    persistDb();
+    applyProfileToStore(p);
+    hr("quest");
+    Ve.setState({menuOpen:!1});
+    Ve.getState().pushToast({icon:"⏪",text:`Restaurado: ${snap.label}`,sub:`${p.name} voltou para Nv. ${snap.level}`,tone:"cyan"});
+    return!0;
+  },
+  logActivity:(icon,text,detail="")=>{
+    const p=db.profiles[db.activeProfileId];if(!p)return;
+    p.activityLog=[{at:Date.now(),icon:icon||"•",text,detail},...(p.activityLog||[])].slice(0,120);
+    p.updatedAt=Date.now();
+  },
+  checkAchievements:()=>{
+    const p=db.profiles[db.activeProfileId];if(!p)return;
+    const s=Ve.getState();
+    const have=new Set(p.achievements||[]);
+    let added=[];
+    for(const a of ACHIEVEMENTS){
+      if(have.has(a.id))continue;
+      const pr=a.check(s,p);
+      if(pr.cur>=pr.goal){have.add(a.id);added.push(a)}
+    }
+    if(added.length>0){
+      p.achievements=[...have];
+      for(const a of added){
+        p.activityLog=[{at:Date.now(),icon:a.icon,text:`Conquista desbloqueada: ${a.title}!`,detail:`${a.desc} (+25 XP · +50 GC)`},...(p.activityLog||[])].slice(0,120);
+        Ve.getState().pushToast({icon:"🏆",text:`Conquista: ${a.title}`,sub:"+25 XP · +50 GC",tone:"gold"});
+      }
+      hr("levelup");
+      Ve.setState(n=>({coins:n.coins+50*added.length,xp:n.xp+25*added.length}));
+      persistDb();bumpUI();
+    }
+  },
+  tickPlayTime:()=>{
+    const p=db.profiles[db.activeProfileId];
+    if(p&&!Ve.getState().menuOpen&&!Ve.getState().catalogOpen)p.playTimeSec=(p.playTimeSec||0)+1;
+  },
+  exportProfile:(id)=>{
+    if(id===db.activeProfileId)syncActiveState();
+    const p=db.profiles[id];if(!p)return;
+    const blob="data:text/json;charset=utf-8,"+encodeURIComponent(JSON.stringify({hotelAlchySave:2,profile:p},null,2));
+    const a=document.createElement("a");a.href=blob;a.download=`hotel_alchy_${(p.name||"save").replace(/[^a-z0-9_-]/gi,"_")}.json`;a.click();
+  },
+  importProfile:(jsonText)=>{
+    try{
+      const parsed=JSON.parse(jsonText);
+      const src=parsed&&(parsed.profile||parsed);
+      if(!src||!src.state)return!1;
+      const pid="prof_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,5);
+      const st=sanitizeState(src.state);
+      const prof={
+        id:pid,name:((src.name||"Save Importado")+" (Imp.)").slice(0,28),
+        title:src.title||"Químico Pesquisador",accent:src.accent||"#38bdf8",
+        createdAt:src.createdAt||Date.now(),updatedAt:Date.now(),playTimeSec:src.playTimeSec||0,
+        achievements:Array.isArray(src.achievements)?src.achievements:[],
+        activityLog:[{at:Date.now(),icon:"📥",text:"Save importado de arquivo JSON!",detail:`Nv. ${st.intelligence||1} · ${st.coins||0} GC`},...(src.activityLog||[]).slice(0,90)],
+        saveHistory:Array.isArray(src.saveHistory)&&src.saveHistory.length?src.saveHistory.slice(0,6):[makeSnap(st,"Save Importado",0)],
+        state:st
+      };
+      db.profiles[pid]=prof;
+      db.activeProfileId=pid;
+      persistDb();
+      applyProfileToStore(prof);
+      hr("quest");
+      Ve.setState({menuOpen:!1});
+      Ve.getState().pushToast({icon:"📥",text:`Importado: ${prof.name}`,sub:`Nv. ${st.intelligence||1} carregado!`,tone:"green"});
+      return!0;
+    }catch(e){hr("error");return!1}
+  }
+};
+
 let t=null;
-const schedule=s=>{clearTimeout(t);t=setTimeout(()=>write(s),700)};
-try{Ve.subscribe(schedule);const flush=()=>write(Ve.getState());window.addEventListener("beforeunload",flush);document.addEventListener("visibilitychange",()=>{document.visibilityState==="hidden"&&flush()});window.HotelAlchyResetMemory=function(){try{localStorage.removeItem(k);location.reload()}catch(e){}}}catch(e){}
+const schedule=()=>{clearTimeout(t);t=setTimeout(syncActiveState,800)};
+try{
+  Ve.subscribe(schedule);
+  window.addEventListener("beforeunload",syncActiveState);
+  document.addEventListener("visibilitychange",()=>{document.visibilityState==="hidden"&&syncActiveState()});
+  window.HotelAlchyResetMemory=function(){try{localStorage.removeItem(DB_K);localStorage.removeItem(LEGACY_K);location.reload()}catch(e){}};
+}catch(e){}
 })();/**
  * @license lucide-react v0.546.0 - ISC
  *
@@ -6296,7 +7244,8 @@ const Ov=r=>{
         window.characterWorldPos.copy(l.current.position);
         __haCharTarget.set(n.x,-.01,n.z);
         if(E==="sit"||E==="sit_toilet")__haCharTarget.y+=.16;
-        else if(E==="lie")__haCharTarget.y+=.36;
+        else if(E==="lie")__haCharTarget.y+=.54;
+        else if(E==="swing")__haCharTarget.y+=.30;
         const J=l.current.position;
         const ge=__haCharTarget.x-J.x,be=__haCharTarget.z-J.z,Se=__haCharTarget.y-J.y;
         w=Math.sqrt(ge*ge+be*be+Se*Se);
@@ -6340,10 +7289,44 @@ const Ov=r=>{
         }else if(E==="drink"){O=Math.sin(R*5.2)>0?-2.35:-1.55;G=-.18;V=-.08;hx=-.12;}
         else if(E==="eat"){O=Math.sin(R*9)*.42-1.95;G=-.22;hx=Math.sin(R*9)*.08;}
         else if(E==="sit"||E==="sit_toilet"){j=-1.45;z=-1.45;P=-.28;O=-.28;ie=-.06;}
+        else if(E==="swing"){
+          const sw=Math.sin(R*3.4);
+          j=-1.35+sw*.35;z=-1.35+sw*.35;P=-1.15;O=-1.15;te=sw*.28;ie=.06+Math.abs(sw)*.08;hx=-sw*.12;
+        }
         else if(E==="lie"){te=-Math.PI/2;P=-.18;O=-.18;ie=.02;}
-        else if(E==="shower"){P=-.35+Math.sin(R*5)*.2;O=-.35-Math.sin(R*5)*.2;q=Math.sin(R*2.5)*.12;hx=-.15;}
-        else if(E==="wash"){P=-.65;O=-.65;L=.22+Math.sin(R*11)*.09;G=-.22-Math.sin(R*11)*.09;V=.12;hx=.18;}
-        else if(E==="dance"){
+        else if(E==="shower"){P=-1.65+Math.sin(R*7)*.35;O=-1.65-Math.sin(R*7)*.35;L=.28;G=-.28;q=Math.sin(R*2.8)*.16;hx=-.18;}
+        else if(E==="wash"){P=-.72;O=-.72;L=.25+Math.sin(R*12)*.11;G=-.25-Math.sin(R*12)*.11;V=.14;hx=.22;}
+        else if(E==="craft_mix"){
+          P=-1.05+Math.sin(R*8.5)*.22;O=-1.25+Math.cos(R*8.5)*.28;
+          L=.28+Math.cos(R*8.5)*.16;G=-.28+Math.sin(R*8.5)*.20;
+          V=.14;q=Math.sin(R*4.2)*.08;hx=.20+Math.sin(R*4.2)*.04;
+        }else if(E==="craft_heat"){
+          P=-.85;O=-1.35+Math.sin(R*6)*.14;L=.18;G=-.22+Math.cos(R*6)*.12;
+          V=-.06+Math.sin(R*5)*.04;hx=.12;hy=Math.sin(R*2.5)*.10;
+        }else if(E==="craft_analyze"){
+          P=-.95;O=-1.15+Math.sin(R*5.5)*.18;L=.24;G=-.16+Math.sin(R*5.5)*.12;
+          V=.20;hx=.28+Math.sin(R*3.2)*.05;hy=Math.sin(R*2.6)*.16;
+        }else if(E==="craft_grind"){
+          P=-.90;O=-1.20+Math.sin(R*11)*.25;L=.26;G=-.30+Math.cos(R*11)*.25;
+          V=.16;q=Math.sin(R*11)*.08;hx=.22;
+        }else if(E==="type"){
+          P=-1.05+Math.sin(R*18)*.08;O=-1.05-Math.sin(R*18)*.08;L=.24;G=-.24;V=.10;hx=.16;hy=Math.sin(R*3)*.09;
+        }else if(E==="study"){
+          P=-1.12;O=-.95+Math.sin(R*3.6)*.22;L=.28;G=-.26+Math.cos(R*3.6)*.12;V=.08;hx=.22+Math.sin(R*2.2)*.05;hy=-.08+Math.sin(R*1.8)*.08;
+        }else if(E==="cook"){
+          P=-.75;O=-1.15+Math.sin(R*9.5)*.26;L=.18;G=-.24+Math.cos(R*9.5)*.22;V=.12;q=Math.sin(R*4.5)*.09;hx=.18;
+        }else if(E==="cheer"){
+          const ch=R*11;
+          P=-2.65+Math.sin(ch)*.28;O=-2.65-Math.sin(ch)*.28;L=.38;G=-.38;
+          ie=Math.abs(Math.sin(ch*.75))*.14;j=Math.sin(ch*.75)*.16;z=-Math.sin(ch*.75)*.16;hx=-.14;
+        }else if(E==="meditate"){
+          j=-1.35;z=-1.35;P=-.72;O=-.72;L=.42;G=-.42;ie=.22+Math.sin(R*2.2)*.06;hx=.06;
+        }else if(E==="exercise"){
+          const ex=R*8.5;
+          const jj=Math.abs(Math.sin(ex));
+          P=-.35-jj*2.35;O=-.35-jj*2.35;L=.20+jj*.55;G=-.20-jj*.55;
+          j=Math.sin(ex)*.32;z=-Math.sin(ex)*.32;ie=jj*.18;q=Math.sin(ex*.5)*.12;
+        }else if(E==="dance"){
           const dc=R*7.5;j=Math.sin(dc)*.35;z=-Math.sin(dc)*.35;P=-Math.sin(dc)*1.35-1.05;O=Math.sin(dc)*1.35-1.05;
           L=.25+Math.cos(dc)*.45;G=-.25-Math.cos(dc)*.45;q=Math.sin(dc*2)*.24;ie=Math.abs(Math.sin(dc*2))*.06;hy=Math.sin(dc)*.2;
         }else if(E==="wave"){O=-2.75;G=-.45+Math.sin(R*13)*.42;hy=.14;hx=-.06;}
@@ -6403,7 +7386,28 @@ const Ov=r=>{
         o.jsxs("mesh",{position:[0,.016,0],children:[o.jsx("boxGeometry",{args:[.08,.012,.07]}),o.jsx("meshStandardMaterial",{color:"#22c55e",roughness:.8})]}),
         o.jsxs("mesh",{position:[0,.03,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.085,.022,.075]}),o.jsx("meshStandardMaterial",{color:"#f59e0b",roughness:.85})]})
       ]}),
-      side===-1&&r.prop==="clipboard"&&o.jsxs("group",{position:[.02,-.03,.08],rotation:[.35,.25,0],children:[
+      side===1&&(E==="craft_mix"||E==="craft_heat")&&o.jsxs("group",{position:[0,-.03,.085],rotation:[.35,0,-.15],children:[
+        o.jsxs("mesh",{children:[o.jsx("cylinderGeometry",{args:[.024,.024,.16,12]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.35,roughness:.08,clearcoat:1})]}),
+        o.jsxs("mesh",{position:[0,-.03,0],children:[o.jsx("cylinderGeometry",{args:[.019,.019,.09,12]}),o.jsx("meshStandardMaterial",{color:E==="craft_heat"?"#f97316":"#22d3ee",emissive:E==="craft_heat"?"#ea580c":"#06b6d4",emissiveIntensity:1.1})]})
+      ]}),
+      side===-1&&E==="craft_mix"&&o.jsxs("group",{position:[0,-.03,.08],rotation:[.45,0,.2],children:[
+        o.jsxs("mesh",{children:[o.jsx("cylinderGeometry",{args:[.008,.004,.16,8]}),o.jsx("meshStandardMaterial",{color:"#38bdf8",metalness:.3,roughness:.3})]}),
+        o.jsxs("mesh",{position:[0,.075,0],children:[o.jsx("sphereGeometry",{args:[.016,8,8]}),o.jsx("meshStandardMaterial",{color:"#ef4444",roughness:.6})]})
+      ]}),
+      side===1&&E==="craft_grind"&&o.jsxs("group",{position:[0,-.04,.075],rotation:[.4,0,0],children:[
+        o.jsxs("mesh",{children:[o.jsx("capsuleGeometry",{args:[.018,.11,6,10]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.4})]})
+      ]}),
+      side===1&&E==="cook"&&o.jsxs("group",{position:[0,-.02,.10],rotation:[1.1,0,0],children:[
+        o.jsxs("mesh",{children:[o.jsx("cylinderGeometry",{args:[.009,.009,.22,8]}),o.jsx("meshStandardMaterial",{color:"#b45309",roughness:.8})]}),
+        o.jsxs("mesh",{position:[0,.12,0],scale:[1.2,.4,1.5],children:[o.jsx("sphereGeometry",{args:[.028,10,8]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.75})]})
+      ]}),
+      side===-1&&E==="study"&&o.jsxs("group",{position:[.03,-.02,.09],rotation:[.55,.2,0],children:[
+        o.jsxs("mesh",{position:[-.055,0,0],rotation:[0,.22,0],children:[o.jsx("boxGeometry",{args:[.10,.14,.014]}),o.jsx("meshStandardMaterial",{color:"#312e81",roughness:.6})]}),
+        o.jsxs("mesh",{position:[.055,0,0],rotation:[0,-.22,0],children:[o.jsx("boxGeometry",{args:[.10,.14,.014]}),o.jsx("meshStandardMaterial",{color:"#312e81",roughness:.6})]}),
+        o.jsxs("mesh",{position:[-.05,0,.009],rotation:[0,.22,0],children:[o.jsx("planeGeometry",{args:[.085,.12]}),o.jsx("meshStandardMaterial",{color:"#e0f2fe",emissive:"#38bdf8",emissiveIntensity:.35})]}),
+        o.jsxs("mesh",{position:[.05,0,.009],rotation:[0,-.22,0],children:[o.jsx("planeGeometry",{args:[.085,.12]}),o.jsx("meshStandardMaterial",{color:"#e0f2fe",emissive:"#38bdf8",emissiveIntensity:.35})]})
+      ]}),
+      side===-1&&(r.prop==="clipboard"||E==="craft_analyze")&&o.jsxs("group",{position:[.02,-.03,.08],rotation:[.35,.25,0],children:[
         o.jsxs("mesh",{castShadow:!0,children:[o.jsx("boxGeometry",{args:[.14,.18,.014]}),o.jsx("meshStandardMaterial",{color:"#334155",roughness:.5})]}),
         o.jsxs("mesh",{position:[0,-.005,.009],children:[o.jsx("planeGeometry",{args:[.115,.15]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.9})]}),
         o.jsxs("mesh",{position:[0,.08,.012],children:[o.jsx("boxGeometry",{args:[.055,.02,.015]}),o.jsx("meshStandardMaterial",{color:"#94a3b8",metalness:.7,roughness:.3})]})
@@ -6412,6 +7416,14 @@ const Ov=r=>{
   ]});
 
   return o.jsx("group",{ref:l,...r,children:o.jsxs("group",{ref:h,children:[
+    E==="meditate"&&o.jsxs("mesh",{position:[0,.12,0],rotation:[-Math.PI/2,0,0],children:[
+      o.jsx("torusGeometry",{args:[.46,.018,10,32]}),
+      o.jsx("meshBasicMaterial",{color:"#22d3ee",transparent:!0,opacity:.65})
+    ]}),
+    E==="cheer"&&o.jsxs("mesh",{position:[0,1.72,0],children:[
+      o.jsx("octahedronGeometry",{args:[.095,0]}),
+      o.jsx("meshStandardMaterial",{color:"#fef08a",emissive:"#facc15",emissiveIntensity:1.8})
+    ]}),
     renderLeg(-1,f),
     renderLeg(1,m),
     o.jsxs("group",{position:[0,.56,0],children:[
@@ -6749,7 +7761,7 @@ y2=()=>{
       shoesColor:rnd(Xa.shoes)
     });
   };
-  const pvList=[{id:"idle",lb:"Parado"},{id:"wave",lb:"Acenar"},{id:"dance",lb:"Dançar"},{id:"drink",lb:"Beber"},{id:"eat",lb:"Comer"}];
+  const pvList=[{id:"idle",lb:"Parado"},{id:"craft_mix",lb:"Misturar"},{id:"study",lb:"Estudar"},{id:"meditate",lb:"Meditar"},{id:"cheer",lb:"Eureka!"},{id:"dance",lb:"Dançar"},{id:"wave",lb:"Acenar"}];
   return o.jsxs("div",{className:"ha-char-modal",children:[
     o.jsxs("div",{className:"flex justify-between items-center border-b border-white/10 pb-2 gap-4",children:[
       o.jsxs("div",{className:"flex items-center gap-3",children:[
@@ -6808,7 +7820,143 @@ y2=()=>{
     ]}),
     o.jsx("div",{className:"flex justify-end",children:o.jsx("button",{onClick:t,className:"bg-blue-600 hover:bg-blue-500 text-white px-8 py-2.5 rounded-full font-bold shadow-lg shadow-blue-500/20 transition-all uppercase tracking-wider text-sm",children:"Confirmar"})})
   ]});
-},v2=()=>{const r=Ve(n=>n.characterAction),e=Ve(n=>n.setCharacterAction),t=[{id:"idle",label:"Parar",icon:o.jsx(OU,{className:"w-4 h-4"})},{id:"drink",label:"Beber",icon:o.jsx(KU,{className:"w-4 h-4"})},{id:"eat",label:"Comer",icon:o.jsx(g2,{className:"w-4 h-4"})},{id:"sit",label:"Sentar",icon:o.jsx(FU,{className:"w-4 h-4"})},{id:"lie",label:"Deitar",icon:o.jsx(WU,{className:"w-4 h-4"})},{id:"dance",label:"Dançar",icon:o.jsx(o2,{className:"w-4 h-4"})},{id:"wave",label:"Acenar",icon:o.jsx(i2,{className:"w-4 h-4"})},{id:"jump",label:"Pular",icon:o.jsx(GU,{className:"w-4 h-4"})}];return o.jsx("div",{className:"absolute bottom-28 left-1/2 -translate-x-1/2 bg-black/60 backdrop-blur-xl border border-white/10 rounded-full p-2 flex gap-2 pointer-events-auto shadow-2xl overflow-hidden",children:t.map(n=>o.jsxs("button",{onClick:()=>{hr("pickup"),e(n.id)},className:`px-4 py-2 rounded-full flex items-center gap-2 transition-all ${r===n.id?"bg-blue-500 text-white shadow-lg":"hover:bg-white/10 text-gray-300 hover:text-white"}`,title:n.label,children:[n.icon,o.jsx("span",{className:"text-sm font-medium",children:n.label})]},n.id))})},C1=({icon:r,label:e,onClick:t,active:n=!1,gradientFrom:s,gradientTo:l,textColor:h,className:f=""})=>o.jsxs("div",{className:`flex flex-col items-center gap-1 group cursor-pointer pointer-events-auto ${f}`,onClick:t,children:[o.jsx("div",{className:`w-14 h-14 rounded-xl border-2 border-white/20 flex items-center justify-center shadow-lg transform group-active:scale-95 transition-transform ${n?`bg-gradient-to-b ${s} ${l}`:"bg-black/60 hover:bg-black/40 border-transparent hover:border-white/20"}`,children:o.jsx(r,{size:28,className:"text-white"})}),o.jsx("span",{className:`text-[10px] font-bold uppercase tracking-tighter ${n?h:"text-white/50"}`,children:e})]}),_2=()=>{const r=Ve(h=>h.buyItem),e=Ve(h=>h.coins),t=Ve(h=>h.shopType),n=Ve(h=>h.intelligence),s=t==="petshop",l=Object.values(Cn).filter(h=>!h.hidden&&h.type!=="wall"&&h.type!=="floor").filter(h=>{if(t==="petshop")return h.id.startsWith("pet_")||h.id==="pet_bowl"||h.id==="pet_bed"||h.id==="pet_tree";if(t==="scientist")return h.type==="equipment"||h.type==="glassware"||h.type==="ingredient";const f=h.id.startsWith("pet_")||h.id==="pet_bowl"||h.id==="pet_bed"||h.id==="pet_tree",m=h.type==="equipment"||h.type==="glassware"||h.type==="ingredient";return!f&&!m});return o.jsxs("div",{className:`absolute top-20 right-8 w-80 bg-[#1e293b]/95 border-2 ${s?"border-yellow-500/30":t==="scientist"?"border-indigo-500/30":"border-cyan-500/30"} rounded-xl shadow-2xl backdrop-blur-sm z-20 pointer-events-auto`,children:[o.jsx("div",{className:`${s?"bg-yellow-900/50 border-yellow-500/30":t==="scientist"?"bg-indigo-900/50 border-indigo-500/30":"bg-cyan-900/50 border-cyan-500/30"} px-4 py-3 rounded-t-xl border-b flex justify-between items-center`,children:o.jsxs("span",{className:`text-xs font-bold uppercase tracking-widest ${s?"text-yellow-200":t==="scientist"?"text-indigo-200":"text-cyan-200"} flex items-center gap-2`,children:[o.jsx(YT,{size:16})," ",s?"Pet Shop":t==="scientist"?"Loja do Cientista":"Loja Geral"]})}),o.jsx("div",{className:"p-4 grid grid-cols-1 gap-3 max-h-96 overflow-y-auto pr-2 custom-scrollbar",children:l.map(h=>{const f=(h.level||1)>n;return o.jsxs("div",{className:`flex items-center gap-3 p-2 rounded-lg border border-white/10 ${f?"bg-black/40 opacity-75":"bg-black/20"}`,children:[o.jsxs("div",{className:"flex-1",children:[o.jsxs("div",{className:"flex items-center gap-2",children:[o.jsx("div",{className:"text-xs font-bold text-white",children:h.name}),f&&o.jsxs("span",{className:"text-[9px] text-red-400 font-bold bg-red-900/40 px-1 py-0.5 rounded",children:["NV ",h.level]})]}),o.jsxs("div",{className:"text-[10px] text-white/40",children:["Custa: ",h.price," moedas"]})]}),o.jsx("button",{onClick:()=>r(h.id),disabled:e<h.price||f,className:`px-3 py-1.5 rounded text-[10px] font-bold transition flex items-center gap-1 ${!f&&e>=h.price?(s?"bg-yellow-600 hover:bg-yellow-500":t==="scientist"?"bg-indigo-600 hover:bg-indigo-500":"bg-cyan-600 hover:bg-cyan-500")+" text-white":"bg-gray-600 text-white/50 cursor-not-allowed"}`,children:"Comprar"})]},h.id)})})]})},b2=()=>{
+},__haFurnitureMeta=(window.__haFurnitureMeta=bp=>{
+  if(!bp)return null;
+  const s=bp.shape,id=bp.id;
+  if(["sofa","stool","office_chair","lab_stool","chair"].includes(s)||id==="park_bench")return{kind:"sit",label:"Sentar",desc:"Sentar e descansar (+Sono/Diversão)"};
+  if(["bed_modern","bed_single","bed"].includes(s))return{kind:"lie",label:"Deitar / Dormir",desc:"Deitar na cama para recuperar sono"};
+  if(s==="swing_set")return{kind:"swing",label:"Balançar",desc:"Se balançar no parquinho (+Diversão)"};
+  if(s==="shower_cabin"||s==="safety_shower")return{kind:"shower",label:s==="safety_shower"?"Acionar Chuveiro de Emergência":"Tomar Banho",desc:"Lavar-se com jato d'água (+Higiene)"};
+  if(s==="toilet")return{kind:"toilet",label:"Usar Sanitário",desc:"Usar o banheiro (+Higiene)"};
+  if(s==="sink"||id==="eyewash_station")return{kind:"wash",label:id==="eyewash_station"?"Usar Lava-Olhos":"Lavar as Mãos",desc:"Abrir torneira com espuma e água (+Higiene)"};
+  if(s==="water_cooler")return{kind:"drink",label:"Beber Água",desc:"Beber água fresca do bebedouro (+Comida)"};
+  if(s==="stove")return{kind:"cook",label:"Cozinhar",desc:"Preparar refeição quente (+Comida · +XP)"};
+  if(s==="refrigerator"||s==="kitchen_counter"||s==="hotdog_cart")return{kind:"eat",label:s==="hotdog_cart"?"Pegar Hotdog":"Lanchar",desc:"Comer um lanche saboroso (+Comida)"};
+  if(s==="vending_machine")return{kind:id==="vending_drinks"?"vending_drink":"vending_snack",label:id==="vending_drinks"?"Pegar Bebida":"Pegar Lanche",desc:"Retirar item da máquina automática (+Comida/Diversão)"};
+  if(s==="tv"||s==="tv_stand")return{kind:"tv",label:"Ligar / Assistir TV",desc:"Alternar TV e relaxar assistindo (+Diversão)"};
+  if(["bookshelf","whiteboard","whiteboard_large","poster_periodic","poster_anatomy","poster_space","bulletin_board"].includes(s))return{kind:"study",label:s==="bookshelf"?"Ler Livros Científicos":"Estudar / Anotar",desc:"Estudar química e ganhar XP (+Diversão · +XP)"};
+  if(s==="wardrobe"||s==="lockers"||s==="coat_rack")return{kind:"wardrobe",label:"Abrir / Trocar Visual",desc:"Abrir portas e personalizar aparência"};
+  if(s==="cabinet"||s==="wall_cabinet"||s==="filing_cabinet")return{kind:"cabinet",label:"Abrir Armário",desc:"Inspecionar prateleiras e reagentes"};
+  if(s==="extinguisher")return{kind:"extinguisher",label:"Testar Extintor CO₂",desc:"Inspeção de segurança com jato de CO₂ (+XP)"};
+  if(s==="first_aid")return{kind:"first_aid",label:"Primeiros Socorros",desc:"Restaurar bem-estar e higiene rapidamente"};
+  if(s==="fountain")return{kind:"fountain",label:"Jogar Moeda / Refrescar",desc:"Fazer um pedido no chafariz (+Diversão/Higiene)"};
+  if(s==="desk_lamp"||s==="light_switch"||s==="ac_unit"||s==="fire_alarm")return{kind:"toggle",label:"Acionar / Alternar",desc:"Ligar ou desligar o equipamento"};
+  return null;
+}),__haInteractFurniture=(window.__haInteractFurniture=(item,bp)=>{
+  if(!item||!bp)return!1;
+  const meta=window.__haFurnitureMeta(bp);
+  const st=Ve.getState();
+  const rot=item.rotation||0,fx=Math.round(Math.sin(rot)),fz=Math.round(Math.cos(rot));
+  if(!meta){
+    const hasRec=rS.some(r=>r.target===item.blueprintId);
+    const hasOp=!!__haApparatusOps[item.blueprintId];
+    if(hasRec){st.moveCharacter(item.x+fx,item.z+fz,!1,void 0,item.id,rot+Math.PI,void 0,!0);return!0}
+    if(hasOp){st.operateApparatus(item.id);return!0}
+    return!1;
+  }
+  st.recordProgress("furniture",item.blueprintId,1);
+  if(meta.kind==="sit"){
+    const G=window.__haActionSpot(item,bp.id==="park_bench"?"park_bench":bp.shape);
+    st.moveCharacter(G.pos.x,G.pos.z,!0,"sit",item.id,G.facing,G.pos,!1);
+    window.__haEmitFx({type:"sparkle",x:item.x,y:.6,z:item.z,color:"#38bdf8",count:8});
+  }else if(meta.kind==="lie"){
+    const G=window.__haActionSpot(item,bp.shape);
+    st.moveCharacter(G.pos.x,G.pos.z,!0,"lie",item.id,G.facing,G.pos,!1);
+    window.__haEmitFx({type:"zen",x:item.x,y:.7,z:item.z,color:"#818cf8",count:10});
+  }else if(meta.kind==="swing"){
+    const G=window.__haActionSpot(item,"swing_set");
+    st.moveCharacter(G.pos.x,G.pos.z,!0,"swing",item.id,G.facing,G.pos,!1);
+    window.__haEmitFx({type:"sparkle",x:item.x,y:1.0,z:item.z,color:"#fbbf24",count:12});
+  }else if(meta.kind==="shower"){
+    const G=window.__haActionSpot(item,bp.shape);
+    st.moveCharacter(G.pos.x,G.pos.z,!0,"shower",item.id,G.facing,G.pos,!1);
+    hr("splash");
+  }else if(meta.kind==="toilet"){
+    const G=window.__haActionSpot(item,"toilet");
+    st.moveCharacter(G.pos.x,G.pos.z,!0,"sit_toilet",item.id,G.facing,G.pos,!1);
+  }else if(meta.kind==="wash"){
+    st.moveCharacter(item.x+fx,item.z+fz,!1,"wash",item.id,rot+Math.PI,void 0,!1);
+    hr("splash");
+  }else if(meta.kind==="drink"||meta.kind==="vending_drink"){
+    st.moveCharacter(item.x+fx,item.z+fz,!1,"drink",item.id,rot+Math.PI,void 0,!1);
+    hr("splash");
+    window.__haEmitFx({type:"splash",x:item.x,y:.95,z:item.z,color:"#38bdf8",count:12});
+    st.fulfillNeed("food",12);st.fulfillNeed("fun",6);
+  }else if(meta.kind==="eat"||meta.kind==="vending_snack"){
+    st.moveCharacter(item.x+fx,item.z+fz,!1,"eat",item.id,rot+Math.PI,void 0,!1);
+    hr("pickup");
+    window.__haEmitFx({type:"vapor",x:item.x,y:1.0,z:item.z,color:"#fbbf24",count:12});
+    st.fulfillNeed("food",18);st.fulfillNeed("fun",8);
+  }else if(meta.kind==="cook"){
+    st.moveCharacter(item.x+fx,item.z+fz,!1,"cook",item.id,rot+Math.PI,void 0,!1);
+    hr("bubble");
+    window.__haEmitFx({type:"flame",x:item.x,y:1.05,z:item.z,color:"#fb923c",count:14});
+    const now=Date.now();window.__haCookCd=window.__haCookCd||0;
+    if(now-window.__haCookCd>12000){window.__haCookCd=now;st.grantXp(12,0,"Cozinhando no fogão!",{x:item.x,y:1.2,z:item.z})}
+  }else if(meta.kind==="tv"){
+    window.dispatchEvent(new CustomEvent(`itemEvent_${item.id}`,{detail:{type:"doubleclick"}}));
+    hr("scan");
+    window.__haEmitFx({type:"sparkle",x:item.x,y:.9,z:item.z,color:"#38bdf8",count:12});
+    st.fulfillNeed("fun",15);
+    st.pushToast({icon:"📺",text:"TV alternada!",sub:"+15% Diversão",tone:"cyan"});
+  }else if(meta.kind==="study"){
+    st.moveCharacter(item.x+fx,item.z+fz,!1,"study",item.id,rot+Math.PI,void 0,!1);
+    hr("sparkle");
+    window.__haEmitFx({type:"sparkle",x:item.x,y:1.3,z:item.z,color:"#818cf8",count:14});
+    const now=Date.now();window.__haStudyCd=window.__haStudyCd||0;
+    if(now-window.__haStudyCd>12000){window.__haStudyCd=now;st.grantXp(16,6,"Sessão de estudo químico!",{x:item.x,y:1.3,z:item.z})}
+    else st.pushToast({icon:"📖",text:"Revisando fórmulas químicas!",sub:"+Diversão (novo XP em 12s)",tone:"slate"});
+  }else if(meta.kind==="wardrobe"){
+    st.moveCharacter(item.x+fx,item.z+fz,!1,"wave",item.id,rot+Math.PI,void 0,!1);
+    hr("pickup");
+    window.__haEmitFx({type:"sparkle",x:item.x,y:1.2,z:item.z,color:"#f472b6",count:14});
+    setTimeout(()=>Ve.getState().toggleCharacterMenu(),420);
+  }else if(meta.kind==="cabinet"){
+    st.moveCharacter(item.x+fx,item.z+fz,!1,"craft_analyze",item.id,rot+Math.PI,void 0,!1);
+    hr("pickup");
+    window.__haEmitFx({type:"sparkle",x:item.x,y:1.0,z:item.z,color:"#38bdf8",count:10});
+  }else if(meta.kind==="extinguisher"){
+    st.moveCharacter(item.x+fx,item.z+fz,!1,"craft_mix",item.id,rot+Math.PI,void 0,!1);
+    hr("splash");
+    window.__haEmitFx({type:"vapor",x:item.x,y:1.2,z:item.z,color:"#f8fafc",count:22});
+    const now=Date.now();window.__haExtCd=window.__haExtCd||0;
+    if(now-window.__haExtCd>15000){window.__haExtCd=now;st.grantXp(14,5,"Teste de segurança com CO₂!",{x:item.x,y:1.2,z:item.z})}
+  }else if(meta.kind==="first_aid"){
+    st.moveCharacter(item.x+fx,item.z+fz,!1,"cheer",item.id,rot+Math.PI,void 0,!1);
+    hr("sparkle");
+    window.__haEmitFx({type:"bio",x:item.x,y:1.3,z:item.z,color:"#4ade80",count:18});
+    st.fulfillNeed("hygiene",25);st.fulfillNeed("sleep",15);
+    st.pushToast({icon:"🩺",text:"Primeiros socorros aplicados!",sub:"+25% Higiene · +15% Sono",tone:"green"});
+  }else if(meta.kind==="fountain"){
+    st.moveCharacter(item.x,item.z+1.3,!1,"cheer",item.id,Math.PI,void 0,!1);
+    hr("splash");
+    window.__haEmitFx({type:"splash",x:item.x,y:1.3,z:item.z,color:"#38bdf8",count:22});
+    st.fulfillNeed("fun",18);st.fulfillNeed("hygiene",12);
+    st.pushToast({icon:"⛲",text:"Pedido feito no chafariz!",sub:"+18% Diversão · +12% Higiene",tone:"cyan"});
+  }else if(meta.kind==="toggle"){
+    window.dispatchEvent(new CustomEvent(`itemEvent_${item.id}`,{detail:{type:"doubleclick"}}));
+    hr("pickup");
+    window.__haEmitFx({type:"sparkle",x:item.x,y:1.1,z:item.z,color:"#fde047",count:10});
+  }
+  return!0;
+}),v2=()=>{
+  const r=Ve(n=>n.characterAction),e=Ve(n=>n.setCharacterAction);
+  const t=[
+    {id:"idle",label:"Parar",em:"⏹"},
+    {id:"study",label:"Estudar",em:"📖",xp:!0},
+    {id:"meditate",label:"Meditar",em:"🧘",xp:!0},
+    {id:"exercise",label:"Exercitar",em:"💪"},
+    {id:"dance",label:"Dançar",em:"🎵"},
+    {id:"cheer",label:"Eureka!",em:"💡"},
+    {id:"drink",label:"Beber",em:"🥤"},
+    {id:"eat",label:"Comer",em:"🥪"},
+    {id:"sit",label:"Sentar",em:"🪑"},
+    {id:"lie",label:"Deitar",em:"🛏"},
+    {id:"wave",label:"Acenar",em:"👋"},
+    {id:"jump",label:"Pular",em:"⬆"}
+  ];
+  return o.jsx("div",{className:"ha-action-bar",children:t.map(n=>o.jsxs("button",{onClick:()=>{e(n.id)},className:`ha-act-btn ${r===n.id?"active":""}`,title:n.xp?`${n.label} (Habilidade com efeitos e XP!)`:n.label,children:[o.jsx("span",{className:"text-sm leading-none",children:n.em}),o.jsx("span",{className:"text-[11px] font-semibold",children:n.label}),n.xp&&o.jsx("span",{className:"ha-xp-dot",title:"Concede XP"})]},n.id))});
+},C1=({icon:r,label:e,onClick:t,active:n=!1,gradientFrom:s,gradientTo:l,textColor:h,className:f=""})=>o.jsxs("div",{className:`flex flex-col items-center gap-1 group cursor-pointer pointer-events-auto ${f}`,onClick:t,children:[o.jsx("div",{className:`w-14 h-14 rounded-xl border-2 border-white/20 flex items-center justify-center shadow-lg transform group-active:scale-95 transition-transform ${n?`bg-gradient-to-b ${s} ${l}`:"bg-black/60 hover:bg-black/40 border-transparent hover:border-white/20"}`,children:o.jsx(r,{size:28,className:"text-white"})}),o.jsx("span",{className:`text-[10px] font-bold uppercase tracking-tighter ${n?h:"text-white/50"}`,children:e})]}),_2=()=>{const r=Ve(h=>h.buyItem),e=Ve(h=>h.coins),t=Ve(h=>h.shopType),n=Ve(h=>h.intelligence),s=t==="petshop",l=Object.values(Cn).filter(h=>!h.hidden&&h.type!=="wall"&&h.type!=="floor").filter(h=>{if(t==="petshop")return h.id.startsWith("pet_")||h.id==="pet_bowl"||h.id==="pet_bed"||h.id==="pet_tree";if(t==="scientist")return h.type==="equipment"||h.type==="glassware"||h.type==="ingredient";const f=h.id.startsWith("pet_")||h.id==="pet_bowl"||h.id==="pet_bed"||h.id==="pet_tree",m=h.type==="equipment"||h.type==="glassware"||h.type==="ingredient";return!f&&!m});return o.jsxs("div",{className:`absolute top-20 right-8 w-80 bg-[#1e293b]/95 border-2 ${s?"border-yellow-500/30":t==="scientist"?"border-indigo-500/30":"border-cyan-500/30"} rounded-xl shadow-2xl backdrop-blur-sm z-20 pointer-events-auto`,children:[o.jsx("div",{className:`${s?"bg-yellow-900/50 border-yellow-500/30":t==="scientist"?"bg-indigo-900/50 border-indigo-500/30":"bg-cyan-900/50 border-cyan-500/30"} px-4 py-3 rounded-t-xl border-b flex justify-between items-center`,children:o.jsxs("span",{className:`text-xs font-bold uppercase tracking-widest ${s?"text-yellow-200":t==="scientist"?"text-indigo-200":"text-cyan-200"} flex items-center gap-2`,children:[o.jsx(YT,{size:16})," ",s?"Pet Shop":t==="scientist"?"Loja do Cientista":"Loja Geral"]})}),o.jsx("div",{className:"p-4 grid grid-cols-1 gap-3 max-h-96 overflow-y-auto pr-2 custom-scrollbar",children:l.map(h=>{const f=(h.level||1)>n;return o.jsxs("div",{className:`flex items-center gap-3 p-2 rounded-lg border border-white/10 ${f?"bg-black/40 opacity-75":"bg-black/20"}`,children:[o.jsxs("div",{className:"flex-1",children:[o.jsxs("div",{className:"flex items-center gap-2",children:[o.jsx("div",{className:"text-xs font-bold text-white",children:h.name}),f&&o.jsxs("span",{className:"text-[9px] text-red-400 font-bold bg-red-900/40 px-1 py-0.5 rounded",children:["NV ",h.level]})]}),o.jsxs("div",{className:"text-[10px] text-white/40",children:["Custa: ",h.price," moedas",h.formula?` · ${h.formula}`:""]})]}),o.jsx("button",{onClick:()=>r(h.id),disabled:e<h.price||f,className:`px-3 py-1.5 rounded text-[10px] font-bold transition flex items-center gap-1 ${!f&&e>=h.price?(s?"bg-yellow-600 hover:bg-yellow-500":t==="scientist"?"bg-indigo-600 hover:bg-indigo-500":"bg-cyan-600 hover:bg-cyan-500")+" text-white":"bg-gray-600 text-white/50 cursor-not-allowed"}`,children:"Comprar"})]},h.id)})})]})},b2=()=>{
   const r=Ve(n=>n.inventory),e=Ve(n=>n.selectTool),t=Ve(n=>n.selectedTool),sell=Ve(n=>n.sellItem);
   return o.jsxs("div",{className:"absolute top-20 right-8 w-80 bg-[#1e293b]/95 border-2 border-green-500/30 rounded-xl shadow-2xl backdrop-blur-sm z-20 pointer-events-auto",children:[
     o.jsx("div",{className:"bg-green-900/50 px-4 py-3 rounded-t-xl border-b border-green-500/30 flex justify-between items-center",children:o.jsxs("span",{className:"text-xs font-bold uppercase tracking-widest text-green-200 flex items-center gap-2",children:[o.jsx(qT,{size:16})," Inventário"]})}),
@@ -6823,10 +7971,147 @@ y2=()=>{
       ]},n);
     })})
   ]});
-},S2=()=>{var O;const r=Ve(L=>L.pickUpItem),e=Ve(L=>L.rotatePlacedItem),t=Ve(L=>L.startMovingItem);Ve(L=>L.craftWithPlaced);const n=Ve(L=>L.selectedPlacedItemId),s=Ve(L=>L.placedItems),l=Ve(L=>L.inventory),h=Ve(L=>L.selectPlacedItem),f=Ve(L=>L.currentMap),m=Ve(L=>L.completeQuest),g=Ve(L=>L.currentQuest),y=s.find(L=>L.id===n);if(!y)return null;const _=Cn[y.blueprintId],b=rS.filter(L=>L.target===y.blueprintId);b.filter(L=>(l[L.ingredient]||0)>0);const M=["sofa","stool","office_chair","lab_stool","chair"].includes(_.shape),E=["bed_modern","bed_single","bed"].includes(_.shape),I=["refrigerator","stove","kitchen_counter"].includes(_.shape),A=["sink","shower_cabin","toilet","safety_shower"].includes(_.shape),w=["tv","computer","laptop","tv_stand"].includes(_.shape),R=I||A||w,D=_.id==="npc_scientist",P=_.id==="npc_petshop";return o.jsxs("div",{className:"absolute right-8 top-20 w-80 bg-[#1e293b]/95 border-2 border-indigo-500/30 rounded-xl shadow-2xl backdrop-blur-sm z-30 pointer-events-auto",children:[o.jsxs("div",{className:"bg-indigo-900/50 px-4 py-3 rounded-t-xl border-b border-indigo-500/30 flex justify-between items-center",children:[o.jsxs("span",{className:"text-xs font-bold uppercase tracking-widest text-indigo-200",children:["🛠 ",_.name]}),o.jsx("button",{onClick:()=>h(null),className:"text-indigo-400 hover:text-white",children:o.jsx(aS,{size:16})})]}),o.jsxs("div",{className:"p-4 flex flex-col gap-3",children:[D&&g&&o.jsxs("div",{className:"bg-indigo-900/50 border border-indigo-500/30 rounded-xl p-3 flex flex-col gap-2",children:[o.jsx("h4",{className:"text-indigo-300 font-bold text-xs uppercase tracking-wider mb-1",children:"Pedido do Cientista"}),o.jsxs("div",{className:"text-sm text-white/90",children:["Ele precisa de ",o.jsxs("span",{className:"font-bold text-yellow-400",children:[g.amount,"x ",((O=Cn[g.requestedItem])==null?void 0:O.name)||g.requestedItem]})]}),o.jsxs("div",{className:"flex justify-between items-center mt-2 text-xs",children:[o.jsxs("span",{className:"text-emerald-400 font-mono",children:["+",g.rewardCoins," GC"]}),o.jsxs("span",{className:"text-blue-400 font-mono",children:["+",g.rewardXp," XP"]})]}),o.jsxs("button",{onClick:()=>m(),disabled:(l[g.requestedItem]||0)<g.amount,className:"mt-2 w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:bg-slate-700 text-white text-xs font-bold rounded-lg transition-colors",children:["Entregar (Tem ",l[g.requestedItem]||0,")"]})]}),D&&!g&&o.jsx("div",{className:"bg-slate-800/50 border border-white/5 rounded-xl p-3 text-center text-sm text-white/60 mb-2",children:"Nenhum pedido no momento."}),D&&o.jsx("button",{onClick:()=>{Ve.setState({selectedPlacedItemId:null}),Ve.getState().openShop("scientist")},className:"mt-1 w-full py-2 bg-indigo-500/20 hover:bg-indigo-500/40 border border-indigo-500/50 text-indigo-300 text-xs font-bold rounded-lg transition-colors",children:"Comprar Suprimentos"}),!D&&!P&&o.jsxs(o.Fragment,{children:[(M||E||R)&&o.jsxs("button",{onClick:()=>{if(M){const G=window.__haActionSpot(y,_.shape);Ve.getState().moveCharacter(G.pos.x,G.pos.z,!0,"sit",y.id,G.facing,G.pos)}else if(E)Ve.getState().moveCharacter(y.x,y.z,!0,"lie",y.id,y.rotation||0);else if(I){const G=Math.round(Math.sin(y.rotation||0)),j=Math.round(Math.cos(y.rotation||0));Ve.getState().moveCharacter(y.x+G,y.z+j,!1,"eat",y.id,(y.rotation||0)+Math.PI)}else if(A)if(_.shape==="shower_cabin"||_.shape==="safety_shower")Ve.getState().moveCharacter(y.x,y.z,!0,"shower",y.id,y.rotation||0);else if(_.shape==="toilet"){const G=window.__haActionSpot(y,_.shape);Ve.getState().moveCharacter(G.pos.x,G.pos.z,!0,"sit_toilet",y.id,G.facing,G.pos)}else{const G=Math.round(Math.sin(y.rotation||0)),j=Math.round(Math.cos(y.rotation||0));Ve.getState().moveCharacter(y.x+G,y.z+j,!1,"wash",y.id,(y.rotation||0)+Math.PI)}else w&&Ve.getState().moveCharacter(y.x,y.z,!1,"wave",y.id,y.rotation||0);h(null)},className:"flex items-center gap-3 bg-black/20 p-2 rounded-lg border border-cyan-500/30 hover:border-cyan-400/50 transition-colors",children:[o.jsxs("div",{className:"flex-1 flex flex-col items-start",children:[o.jsx("div",{className:"text-xs font-bold text-cyan-200",children:"Usar / Interagir"}),o.jsx("div",{className:"text-[10px] text-cyan-100/50",children:"Mover até o item e usar (Dica: Clique duplo também funciona)"})]}),o.jsx("div",{className:"bg-cyan-600 hover:bg-cyan-500 px-3 py-1.5 rounded text-[10px] font-bold text-white",children:"USAR"})]}),y.needs&&o.jsxs("div",{className:"bg-black/20 p-3 rounded-lg border border-yellow-500/30",children:[o.jsx("div",{className:"text-xs font-bold text-yellow-200 mb-2",children:"Necessidades do Pet"}),Object.entries(y.needs).map(([L,G])=>o.jsxs("div",{className:"mb-2 last:mb-0",children:[o.jsxs("div",{className:"flex justify-between text-[10px] text-white/80 mb-1",children:[o.jsx("span",{className:"capitalize",children:L==="sleep"?"Dormir":L==="food"?"Comida":L==="water"?"Água":"Brincadeira"}),o.jsxs("span",{children:[Math.round(G),"%"]})]}),o.jsx("div",{className:"h-1 bg-white/10 rounded overflow-hidden",children:o.jsx("div",{className:`h-full rounded transition-all duration-300 ${G>50?"bg-green-500":G>25?"bg-yellow-500":"bg-red-500"}`,style:{width:`${G}%`}})})]},L))]}),b.length>0&&o.jsxs("button",{onClick:()=>{Ve.getState().setInteractionMenuTargetId(y.id),h(null)},className:"mt-2 w-full flex items-center justify-center gap-2 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg transition-colors border border-indigo-500/50 shadow-[0_0_15px_rgba(79,70,229,0.3)]",children:[o.jsx(sS,{size:14}),"Abrir Menu de Produção (",b.length," Receitas)"]}),f==="house"&&o.jsxs(o.Fragment,{children:[o.jsxs("div",{className:"grid grid-cols-2 gap-2 mt-2",children:[o.jsx("button",{onClick:()=>e(y.id),className:"bg-black/40 hover:bg-black/60 border border-white/20 text-white/80 p-2.5 rounded-lg flex items-center justify-center gap-2 transition text-[10px] font-bold shadow-md",children:"ROTACIONAR"}),o.jsx("button",{onClick:()=>t(y.id),className:"bg-black/40 hover:bg-black/60 border border-white/20 text-white/80 p-2.5 rounded-lg flex items-center justify-center gap-2 transition text-[10px] font-bold shadow-md",children:"MOVER"})]}),o.jsx("button",{onClick:()=>r(y.id),className:"bg-black/40 hover:bg-black/60 border border-white/20 text-white/80 p-2.5 rounded-lg flex items-center justify-center gap-2 transition text-[10px] font-bold shadow-md mt-1",children:"RECOLHER ITEM"})]})]})]})]})},M2=()=>{const r=Ve(l=>l.inventory),e=Ve(l=>l.selectTool),t=Ve(l=>l.selectedTool);Ve(l=>l.buyItem);const n=Ve(l=>l.coins),s=Object.entries(Cn).filter(([l,h])=>h.type==="wall"||h.type==="floor");return o.jsxs("div",{className:"absolute right-8 top-20 w-[400px] bg-[#1e293b]/95 border-2 border-blue-500/30 rounded-xl shadow-2xl backdrop-blur-sm z-30 pointer-events-auto",children:[o.jsxs("div",{className:"bg-blue-900/50 px-4 py-3 rounded-t-xl border-b border-blue-500/30 flex justify-between items-center",children:[o.jsx("span",{className:"text-xs font-bold uppercase tracking-widest text-blue-200",children:"🔨 Construção"}),o.jsxs("span",{className:"text-sm font-bold text-yellow-400 bg-black/40 px-3 py-1 rounded-full border border-yellow-500/30 flex items-center gap-1",children:[o.jsx(ZU,{size:14})," ",n]})]}),o.jsx("div",{className:"p-4 grid grid-cols-3 gap-3 max-h-[60vh] overflow-y-auto scrollbar-thin scrollbar-thumb-blue-500/20 scrollbar-track-transparent",children:s.map(([l,h])=>{const f=t===l,m=r[l]>0;return o.jsxs("div",{onClick:()=>{e(f?null:l),f||hr("pickup")},className:`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all cursor-pointer relative
+},S2=()=>{
+  var O;
+  const r=Ve(L=>L.pickUpItem),e=Ve(L=>L.rotatePlacedItem),t=Ve(L=>L.startMovingItem);
+  const collect=Ve(L=>L.collectSample),operate=Ve(L=>L.operateApparatus);
+  const n=Ve(L=>L.selectedPlacedItemId),s=Ve(L=>L.placedItems),l=Ve(L=>L.inventory),h=Ve(L=>L.selectPlacedItem),f=Ve(L=>L.currentMap),m=Ve(L=>L.completeQuest),g=Ve(L=>L.currentQuest),y=s.find(L=>L.id===n);
+  if(!y)return null;
+  const _=Cn[y.blueprintId];
+  if(!_)return null;
+  const b=rS.filter(L=>L.target===y.blueprintId);
+  const op=__haApparatusOps[y.blueprintId];
+  const fMeta=window.__haFurnitureMeta(_);
+  const canCollect=!!(_.hidden&&_.type==="glassware");
+  const D=_.id==="npc_scientist",P=_.id==="npc_petshop";
+  return o.jsxs("div",{className:"absolute right-8 top-20 w-80 bg-[#1e293b]/95 border-2 border-indigo-500/30 rounded-xl shadow-2xl backdrop-blur-sm z-30 pointer-events-auto",children:[
+    o.jsxs("div",{className:"bg-indigo-900/50 px-4 py-3 rounded-t-xl border-b border-indigo-500/30 flex justify-between items-center",children:[
+      o.jsxs("div",{className:"flex flex-col",children:[
+        o.jsxs("span",{className:"text-xs font-bold uppercase tracking-widest text-indigo-200",children:["🛠 ",_.name]}),
+        _.formula&&o.jsx("span",{className:"text-[10px] font-mono text-cyan-300/80",children:_.formula})
+      ]}),
+      o.jsx("button",{onClick:()=>h(null),className:"text-indigo-400 hover:text-white",children:o.jsx(aS,{size:16})})
+    ]}),
+    o.jsxs("div",{className:"p-4 flex flex-col gap-2.5",children:[
+      D&&g&&o.jsxs("div",{className:"bg-indigo-900/50 border border-indigo-500/30 rounded-xl p-3 flex flex-col gap-2",children:[
+        o.jsx("h4",{className:"text-indigo-300 font-bold text-xs uppercase tracking-wider mb-1",children:"Pedido do Cientista"}),
+        o.jsxs("div",{className:"text-sm text-white/90",children:["Ele precisa de ",o.jsxs("span",{className:"font-bold text-yellow-400",children:[g.amount,"x ",((O=Cn[g.requestedItem])==null?void 0:O.name)||g.requestedItem]})]}),
+        o.jsxs("div",{className:"flex justify-between items-center mt-1 text-xs",children:[o.jsxs("span",{className:"text-emerald-400 font-mono",children:["+",g.rewardCoins," GC"]}),o.jsxs("span",{className:"text-blue-400 font-mono",children:["+",g.rewardXp," XP"]})]}),
+        o.jsxs("button",{onClick:()=>m(),disabled:(l[g.requestedItem]||0)<g.amount,className:"mt-1 w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:bg-slate-700 text-white text-xs font-bold rounded-lg transition-colors",children:["Entregar (Tem ",l[g.requestedItem]||0,")"]})
+      ]}),
+      D&&!g&&o.jsx("div",{className:"bg-slate-800/50 border border-white/5 rounded-xl p-3 text-center text-xs text-white/60",children:"Sem encomenda ativa agora — gere um novo pedido ou abra a Central de Missões!"}),
+      D&&o.jsxs("div",{className:"flex flex-col gap-2",children:[
+        !g&&o.jsx("button",{onClick:()=>Ve.getState().generateQuest(),className:"w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-colors",children:"🧪 Solicitar Nova Encomenda"}),
+        o.jsx("button",{onClick:()=>{h(null);Ve.getState().toggleMissions("campaign")},className:"w-full py-2 bg-cyan-600/30 hover:bg-cyan-600/50 border border-cyan-400/40 text-cyan-200 text-xs font-bold rounded-lg transition-colors",children:"📋 Abrir Central de Missões"}),
+        o.jsx("button",{onClick:()=>{Ve.setState({selectedPlacedItemId:null}),Ve.getState().openShop("scientist")},className:"w-full py-2 bg-indigo-500/20 hover:bg-indigo-500/40 border border-indigo-500/50 text-indigo-300 text-xs font-bold rounded-lg transition-colors",children:"⚗️ Loja de Reagentes & Aparelhos"})
+      ]}),
+      !D&&!P&&o.jsxs(o.Fragment,{children:[
+        fMeta&&o.jsxs("button",{onClick:()=>{window.__haInteractFurniture(y,_);h(null)},className:"flex items-center gap-3 bg-black/25 p-2.5 rounded-lg border border-cyan-500/35 hover:border-cyan-400/70 hover:bg-cyan-900/20 transition-colors text-left",children:[
+          o.jsxs("div",{className:"flex-1 flex flex-col items-start",children:[
+            o.jsx("div",{className:"text-xs font-bold text-cyan-200",children:fMeta.label}),
+            o.jsx("div",{className:"text-[10px] text-cyan-100/55",children:fMeta.desc})
+          ]}),
+          o.jsx("div",{className:"bg-cyan-600 px-3 py-1.5 rounded text-[10px] font-bold text-white",children:"USAR"})
+        ]}),
+        op&&o.jsxs("button",{onClick:()=>{operate(y.id);h(null)},className:"flex items-center gap-3 bg-black/25 p-2.5 rounded-lg border border-emerald-500/35 hover:border-emerald-400/70 hover:bg-emerald-900/20 transition-colors text-left",children:[
+          o.jsxs("div",{className:"flex-1 flex flex-col items-start",children:[
+            o.jsxs("div",{className:"text-xs font-bold text-emerald-300",children:["🔬 ",op.label]}),
+            o.jsxs("div",{className:"text-[10px] text-white/55",children:["Operação direta · +",op.xp," XP / +",op.coins," GC"]})
+          ]}),
+          o.jsx("div",{className:"bg-emerald-600 px-2.5 py-1.5 rounded text-[10px] font-bold text-white",children:"OPERAR"})
+        ]}),
+        canCollect&&o.jsxs("button",{onClick:()=>collect(y.id),className:"w-full flex items-center justify-center gap-2 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-colors border border-emerald-400/40",children:["🧪 Coletar Amostra p/ Inventário"]}),
+        b.length>0&&o.jsxs("button",{onClick:()=>{Ve.getState().setInteractionMenuTargetId(y.id),h(null)},className:"w-full flex items-center justify-center gap-2 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg transition-colors border border-indigo-400/50 shadow-[0_0_15px_rgba(79,70,229,0.3)]",children:[o.jsx(sS,{size:14}),"Preparar / Reagir (",b.length," Receitas)"]}),
+        y.needs&&o.jsxs("div",{className:"bg-black/20 p-3 rounded-lg border border-yellow-500/30",children:[o.jsx("div",{className:"text-xs font-bold text-yellow-200 mb-2",children:"Necessidades do Pet"}),Object.entries(y.needs).map(([L,G])=>o.jsxs("div",{className:"mb-2 last:mb-0",children:[o.jsxs("div",{className:"flex justify-between text-[10px] text-white/80 mb-1",children:[o.jsx("span",{className:"capitalize",children:L==="sleep"?"Dormir":L==="food"?"Comida":L==="water"?"Água":"Brincadeira"}),o.jsxs("span",{children:[Math.round(G),"%"]})]}),o.jsx("div",{className:"h-1 bg-white/10 rounded overflow-hidden",children:o.jsx("div",{className:`h-full rounded transition-all duration-300 ${G>50?"bg-green-500":G>25?"bg-yellow-500":"bg-red-500"}`,style:{width:`${G}%`}})})]},L))]}),
+        f==="house"&&o.jsxs(o.Fragment,{children:[
+          o.jsxs("div",{className:"grid grid-cols-2 gap-2 mt-1",children:[
+            o.jsx("button",{onClick:()=>e(y.id),className:"bg-black/40 hover:bg-black/60 border border-white/20 text-white/80 p-2 rounded-lg flex items-center justify-center gap-2 transition text-[10px] font-bold shadow-md",children:"ROTACIONAR"}),
+            o.jsx("button",{onClick:()=>t(y.id),className:"bg-black/40 hover:bg-black/60 border border-white/20 text-white/80 p-2 rounded-lg flex items-center justify-center gap-2 transition text-[10px] font-bold shadow-md",children:"MOVER"})
+          ]}),
+          o.jsx("button",{onClick:()=>r(y.id),className:"bg-black/40 hover:bg-black/60 border border-white/20 text-white/80 p-2 rounded-lg flex items-center justify-center gap-2 transition text-[10px] font-bold shadow-md",children:"RECOLHER ITEM"})
+        ]})
+      ]})
+    ]})
+  ]});
+},M2=()=>{const r=Ve(l=>l.inventory),e=Ve(l=>l.selectTool),t=Ve(l=>l.selectedTool);Ve(l=>l.buyItem);const n=Ve(l=>l.coins),s=Object.entries(Cn).filter(([l,h])=>h.type==="wall"||h.type==="floor");return o.jsxs("div",{className:"absolute right-8 top-20 w-[400px] bg-[#1e293b]/95 border-2 border-blue-500/30 rounded-xl shadow-2xl backdrop-blur-sm z-30 pointer-events-auto",children:[o.jsxs("div",{className:"bg-blue-900/50 px-4 py-3 rounded-t-xl border-b border-blue-500/30 flex justify-between items-center",children:[o.jsx("span",{className:"text-xs font-bold uppercase tracking-widest text-blue-200",children:"🔨 Construção"}),o.jsxs("span",{className:"text-sm font-bold text-yellow-400 bg-black/40 px-3 py-1 rounded-full border border-yellow-500/30 flex items-center gap-1",children:[o.jsx(ZU,{size:14})," ",n]})]}),o.jsx("div",{className:"p-4 grid grid-cols-3 gap-3 max-h-[60vh] overflow-y-auto scrollbar-thin scrollbar-thumb-blue-500/20 scrollbar-track-transparent",children:s.map(([l,h])=>{const f=t===l,m=r[l]>0;return o.jsxs("div",{onClick:()=>{e(f?null:l),f||hr("pickup")},className:`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all cursor-pointer relative
                 ${f?"bg-blue-500/20 border-blue-400 scale-105":"bg-black/20 border-slate-700/50 hover:bg-black/40 hover:border-blue-500/30"}
                 ${!m&&n<h.price?"opacity-50 grayscale":""}
-              `,children:[o.jsx("div",{className:"w-12 h-12 flex items-center justify-center bg-gradient-to-br from-slate-700 to-slate-900 rounded-lg border border-slate-600 shadow-inner",children:h.type==="wall"?"🧱":"🟫"}),o.jsxs("div",{className:"text-center",children:[o.jsx("div",{className:"text-[10px] font-bold text-slate-200 leading-tight",children:h.name}),m?o.jsxs("div",{className:"text-[10px] text-green-400 font-bold mt-1",children:["x",r[l]]}):o.jsxs("div",{className:"text-[10px] text-yellow-400 font-bold mt-1",children:["$",h.price]})]})]},l)})})]})},w2=()=>{const r=Ve(s=>s.currentMap),e=Ve(s=>s.setMap),t=Ve(s=>s.toggleMapMenu),n=()=>{const l=Ve.getState().placedItems.filter(m=>(m.mapId||"lab")===r).map(m=>({id:m.id,blueprintId:m.blueprintId,x:m.x,z:m.z,rotation:m.rotation,mapId:m.mapId})),h="data:text/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(l,null,2)),f=document.createElement("a");f.setAttribute("href",h),f.setAttribute("download",`${r}_items.json`),f.click()};return o.jsxs("div",{className:"absolute top-20 right-8 w-80 bg-[#1e293b]/95 border-2 border-orange-500/30 rounded-xl shadow-2xl backdrop-blur-sm z-20 pointer-events-auto",children:[o.jsxs("div",{className:"bg-orange-900/50 px-4 py-3 rounded-t-xl border-b border-orange-500/30 flex justify-between items-center",children:[o.jsxs("span",{className:"text-xs font-bold uppercase tracking-widest text-orange-200 flex items-center gap-2",children:[o.jsx(nb,{size:16})," Mapas"]}),o.jsx("button",{onClick:n,className:"text-[10px] bg-orange-500 hover:bg-orange-400 text-white px-2 py-1 rounded",children:"Exportar JSON"})]}),o.jsxs("div",{className:"p-4 grid grid-cols-1 gap-3",children:[o.jsxs("button",{onClick:()=>{e("house"),t()},className:`p-4 rounded-lg border text-left transition flex items-center gap-4 ${r==="house"?"bg-orange-600/40 border-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.3)]":"bg-black/20 border-white/10 hover:bg-white/5"}`,children:[o.jsx("div",{className:"w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center border border-blue-400",children:o.jsx(XT,{className:"text-blue-400",size:20})}),o.jsxs("div",{children:[o.jsx("div",{className:"text-white text-sm font-bold",children:"Minha Casa"}),o.jsx("div",{className:"text-white/50 text-[10px]",children:"Aconchego e Ciência"})]})]}),o.jsxs("button",{onClick:()=>{e("park"),t()},className:`p-4 rounded-lg border text-left transition flex items-center gap-4 ${r==="park"?"bg-orange-600/40 border-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.3)]":"bg-black/20 border-white/10 hover:bg-white/5"}`,children:[o.jsx("div",{className:"w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center border border-green-400",children:o.jsx(nb,{className:"text-green-400",size:20})}),o.jsxs("div",{children:[o.jsx("div",{className:"text-white text-sm font-bold",children:"Parque"}),o.jsx("div",{className:"text-white/50 text-[10px]",children:"Praça Pública"})]})]}),o.jsxs("button",{onClick:()=>{e("central_lab"),t()},className:`p-4 rounded-lg border text-left transition flex items-center gap-4 ${r==="central_lab"?"bg-orange-600/40 border-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.3)]":"bg-black/20 border-white/10 hover:bg-white/5"}`,children:[o.jsx("div",{className:"w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center border border-purple-400",children:o.jsx(sS,{className:"text-purple-400",size:20})}),o.jsxs("div",{children:[o.jsx("div",{className:"text-white text-sm font-bold",children:"Lab. Central"}),o.jsx("div",{className:"text-white/50 text-[10px]",children:"Pesquisa Avançada"})]})]}),o.jsxs("button",{onClick:()=>{e("petshop"),t()},className:`p-4 rounded-lg border text-left transition flex items-center gap-4 ${r==="petshop"?"bg-orange-600/40 border-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.3)]":"bg-black/20 border-white/10 hover:bg-white/5"}`,children:[o.jsx("div",{className:"w-10 h-10 rounded-full bg-yellow-500/20 flex items-center justify-center border border-yellow-400",children:o.jsx($U,{className:"text-yellow-400",size:20})}),o.jsxs("div",{children:[o.jsx("div",{className:"text-white text-sm font-bold",children:"Pet Shop"}),o.jsx("div",{className:"text-white/50 text-[10px]",children:"Loja de Animais"})]})]})]})]})},E2=()=>{const r=Ve(e=>e.characterNeeds);return o.jsxs("div",{className:"absolute top-20 left-4 bg-slate-800/90 text-white p-3 rounded-lg border border-slate-700 shadow-xl w-48 text-sm select-none pointer-events-none",children:[o.jsx("div",{className:"font-bold mb-2",children:"Necessidades (Você)"}),Object.entries(r).map(([e,t])=>o.jsxs("div",{className:"mb-1",children:[o.jsxs("div",{className:"flex justify-between text-xs mb-1",children:[o.jsx("span",{className:"capitalize",children:e==="sleep"?"Dormir":e==="food"?"Comer":e==="hygiene"?"Higiene":e==="socialize"?"Socializar":"Diversão"}),o.jsxs("span",{children:[Math.round(t),"%"]})]}),o.jsx("div",{className:"h-1.5 bg-slate-700 rounded overflow-hidden",children:o.jsx("div",{className:`h-full rounded transition-all duration-300 ${t>50?"bg-green-500":t>25?"bg-yellow-500":"bg-red-500"}`,style:{width:`${t}%`}})})]},e))]})},T2=()=>{const r=Ve(g=>g.interactionMenuTargetId),e=Ve(g=>g.setInteractionMenuTargetId),t=Ve(g=>g.placedItems),n=Ve(g=>g.inventory),s=Ve(g=>g.craftWithPlaced);if(Ve(g=>g.coins),!r)return null;const l=t.find(g=>g.id===r);if(!l)return null;const h=Cn[l.blueprintId],f=rS.filter(g=>g.target===l.blueprintId);if(f.filter(g=>(n[g.ingredient]||0)>0),f.length===0&&h.type!=="equipment"&&h.type!=="glassware")return null;const m=h.level||1;return o.jsx("div",{className:"absolute inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center pointer-events-auto",children:o.jsxs("div",{className:"w-[400px] bg-[#1e293b]/95 border-2 border-cyan-500/30 rounded-xl shadow-2xl flex flex-col",children:[o.jsxs("div",{className:"bg-cyan-900/50 px-4 py-3 rounded-t-xl border-b border-cyan-500/30 flex justify-between items-center",children:[o.jsxs("span",{className:"text-sm font-bold uppercase tracking-widest text-cyan-200",children:["⚗️ ",h.name]}),o.jsx("button",{onClick:()=>e(null),className:"text-cyan-400 hover:text-white",children:o.jsx(aS,{size:20})})]}),o.jsxs("div",{className:"p-4 flex flex-col gap-3",children:[o.jsxs("div",{className:"text-white/80 text-xs mb-2 leading-relaxed",children:["Nível do Equipamento: ",o.jsxs("span",{className:"font-mono text-cyan-400",children:["Nv ",m]}),o.jsx("br",{}),"Selecione uma receita abaixo:"]}),o.jsxs("div",{className:"max-h-[50vh] overflow-y-auto custom-scrollbar flex flex-col gap-2 pr-1",children:[f.map(g=>{const y=Cn[g.ingredient],_=Cn[g.result],b=n[g.ingredient]||0,M=b>0;return o.jsxs("button",{onClick:()=>{M&&(s(l.id,g.ingredient),e(null))},className:`flex items-center gap-3 p-3 rounded-lg border transition-all text-left group ${M?"bg-black/30 border-white/10 hover:border-cyan-400/50 hover:bg-cyan-900/20 cursor-pointer":"bg-black/10 border-white/5 opacity-50 cursor-not-allowed"}`,children:[o.jsx("div",{className:`w-10 h-10 rounded flex items-center justify-center border ${M?"bg-white/5 border-white/10 group-hover:border-cyan-500/30":"bg-transparent border-white/5"}`,children:o.jsx(sS,{className:M?"text-cyan-400":"text-white/30",size:18})}),o.jsxs("div",{className:"flex-1 flex flex-col",children:[o.jsxs("div",{className:"text-sm font-bold text-white",children:["Produzir ",_.name]}),o.jsx("div",{className:"text-[10px] text-cyan-200/50 mt-0.5",children:M?o.jsxs("span",{className:"text-emerald-400",children:["Você possui ",b," ",b>1?"unidades":"unidade"," de ",y.name]}):o.jsxs("span",{className:"text-red-400",children:["Falta ",y.name," (Material Necessário)"]})})]}),o.jsxs("div",{className:"flex flex-col items-end",children:[o.jsx("span",{className:"text-[9px] text-white/40 uppercase tracking-wider",children:"Requisito"}),o.jsxs("span",{className:"text-xs font-bold text-cyan-400",children:["Nv ",_.level||1]})]})]},g.ingredient)}),f.length===0&&o.jsx("div",{className:"text-white/40 text-xs text-center py-6 bg-black/20 rounded-lg border border-white/5 leading-relaxed",children:"Nenhuma ação disponível no momento."})]})]})]})})},A2=()=>{const r=Ve(s=>s.isCrafting),e=Ve(s=>s.craftingProgress),t=Ve(s=>s.craftingRecipe),n=Ve(s=>s.craftingMessage);return!r&&!n?null:o.jsxs("div",{className:"absolute top-32 left-1/2 -translate-x-1/2 bg-[#1e293b]/95 border-2 border-cyan-500/30 rounded-xl shadow-2xl flex flex-col p-4 pointer-events-auto min-w-[300px] z-50",children:[o.jsx("div",{className:"text-cyan-200 font-bold mb-2 text-center text-sm uppercase tracking-widest",children:r?"Produzindo...":"Resultado"}),r&&t&&o.jsxs(o.Fragment,{children:[o.jsxs("div",{className:"text-xs text-white/70 mb-2 text-center flex items-center justify-center gap-2",children:["Velocidade: ",Math.round(t.speedMult*100),"%",t.failChance>0&&o.jsxs("span",{className:"text-red-400",children:["| Risco de Falha: ",Math.round(t.failChance*100),"%"]})]}),o.jsx("div",{className:"h-3 w-full bg-black/50 rounded-full overflow-hidden border border-white/10",children:o.jsx("div",{className:"h-full bg-cyan-500 transition-all duration-200",style:{width:`${e*100}%`}})})]}),!r&&n&&o.jsx("div",{className:`text-center font-bold ${n.includes("Falhou")?"text-red-400":"text-green-400"}`,children:n})]})},
+              `,children:[o.jsx("div",{className:"w-12 h-12 flex items-center justify-center bg-gradient-to-br from-slate-700 to-slate-900 rounded-lg border border-slate-600 shadow-inner",children:h.type==="wall"?"🧱":"🟫"}),o.jsxs("div",{className:"text-center",children:[o.jsx("div",{className:"text-[10px] font-bold text-slate-200 leading-tight",children:h.name}),m?o.jsxs("div",{className:"text-[10px] text-green-400 font-bold mt-1",children:["x",r[l]]}):o.jsxs("div",{className:"text-[10px] text-yellow-400 font-bold mt-1",children:["$",h.price]})]})]},l)})})]})},w2=()=>{const r=Ve(s=>s.currentMap),e=Ve(s=>s.setMap),t=Ve(s=>s.toggleMapMenu),n=()=>{const l=Ve.getState().placedItems.filter(m=>(m.mapId||"lab")===r).map(m=>({id:m.id,blueprintId:m.blueprintId,x:m.x,z:m.z,rotation:m.rotation,mapId:m.mapId})),h="data:text/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(l,null,2)),f=document.createElement("a");f.setAttribute("href",h),f.setAttribute("download",`${r}_items.json`),f.click()};return o.jsxs("div",{className:"absolute top-20 right-8 w-80 bg-[#1e293b]/95 border-2 border-orange-500/30 rounded-xl shadow-2xl backdrop-blur-sm z-20 pointer-events-auto",children:[o.jsxs("div",{className:"bg-orange-900/50 px-4 py-3 rounded-t-xl border-b border-orange-500/30 flex justify-between items-center",children:[o.jsxs("span",{className:"text-xs font-bold uppercase tracking-widest text-orange-200 flex items-center gap-2",children:[o.jsx(nb,{size:16})," Mapas"]}),o.jsx("button",{onClick:n,className:"text-[10px] bg-orange-500 hover:bg-orange-400 text-white px-2 py-1 rounded",children:"Exportar JSON"})]}),o.jsxs("div",{className:"p-4 grid grid-cols-1 gap-3",children:[o.jsxs("button",{onClick:()=>{e("house"),t()},className:`p-4 rounded-lg border text-left transition flex items-center gap-4 ${r==="house"?"bg-orange-600/40 border-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.3)]":"bg-black/20 border-white/10 hover:bg-white/5"}`,children:[o.jsx("div",{className:"w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center border border-blue-400",children:o.jsx(XT,{className:"text-blue-400",size:20})}),o.jsxs("div",{children:[o.jsx("div",{className:"text-white text-sm font-bold",children:"Minha Casa"}),o.jsx("div",{className:"text-white/50 text-[10px]",children:"Aconchego e Ciência"})]})]}),o.jsxs("button",{onClick:()=>{e("park"),t()},className:`p-4 rounded-lg border text-left transition flex items-center gap-4 ${r==="park"?"bg-orange-600/40 border-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.3)]":"bg-black/20 border-white/10 hover:bg-white/5"}`,children:[o.jsx("div",{className:"w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center border border-green-400",children:o.jsx(nb,{className:"text-green-400",size:20})}),o.jsxs("div",{children:[o.jsx("div",{className:"text-white text-sm font-bold",children:"Parque"}),o.jsx("div",{className:"text-white/50 text-[10px]",children:"Praça Pública"})]})]}),o.jsxs("button",{onClick:()=>{e("central_lab"),t()},className:`p-4 rounded-lg border text-left transition flex items-center gap-4 ${r==="central_lab"?"bg-orange-600/40 border-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.3)]":"bg-black/20 border-white/10 hover:bg-white/5"}`,children:[o.jsx("div",{className:"w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center border border-purple-400",children:o.jsx(sS,{className:"text-purple-400",size:20})}),o.jsxs("div",{children:[o.jsx("div",{className:"text-white text-sm font-bold",children:"Lab. Central"}),o.jsx("div",{className:"text-white/50 text-[10px]",children:"Pesquisa Avançada"})]})]}),o.jsxs("button",{onClick:()=>{e("petshop"),t()},className:`p-4 rounded-lg border text-left transition flex items-center gap-4 ${r==="petshop"?"bg-orange-600/40 border-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.3)]":"bg-black/20 border-white/10 hover:bg-white/5"}`,children:[o.jsx("div",{className:"w-10 h-10 rounded-full bg-yellow-500/20 flex items-center justify-center border border-yellow-400",children:o.jsx($U,{className:"text-yellow-400",size:20})}),o.jsxs("div",{children:[o.jsx("div",{className:"text-white text-sm font-bold",children:"Pet Shop"}),o.jsx("div",{className:"text-white/50 text-[10px]",children:"Loja de Animais"})]})]})]})]})},E2=()=>{const r=Ve(e=>e.characterNeeds);return o.jsxs("div",{className:"absolute top-20 left-4 bg-slate-800/90 text-white p-3 rounded-lg border border-slate-700 shadow-xl w-48 text-sm select-none pointer-events-none",children:[o.jsx("div",{className:"font-bold mb-2",children:"Necessidades (Você)"}),Object.entries(r).map(([e,t])=>o.jsxs("div",{className:"mb-1",children:[o.jsxs("div",{className:"flex justify-between text-xs mb-1",children:[o.jsx("span",{className:"capitalize",children:e==="sleep"?"Dormir":e==="food"?"Comer":e==="hygiene"?"Higiene":e==="socialize"?"Socializar":"Diversão"}),o.jsxs("span",{children:[Math.round(t),"%"]})]}),o.jsx("div",{className:"h-1.5 bg-slate-700 rounded overflow-hidden",children:o.jsx("div",{className:`h-full rounded transition-all duration-300 ${t>50?"bg-green-500":t>25?"bg-yellow-500":"bg-red-500"}`,style:{width:`${t}%`}})})]},e))]})},T2=()=>{
+  const r=Ve(g=>g.interactionMenuTargetId),e=Ve(g=>g.setInteractionMenuTargetId),t=Ve(g=>g.placedItems),n=Ve(g=>g.inventory),s=Ve(g=>g.craftWithPlaced),buy=Ve(g=>g.buyItem),coins=Ve(g=>g.coins),lv=Ve(g=>g.intelligence),operate=Ve(g=>g.operateApparatus),collect=Ve(g=>g.collectSample);
+  if(!r)return null;
+  const l=t.find(g=>g.id===r);
+  if(!l)return null;
+  const h=Cn[l.blueprintId];
+  if(!h)return null;
+  const f=rS.filter(g=>g.target===l.blueprintId);
+  const op=__haApparatusOps[l.blueprintId];
+  if(f.length===0&&!op&&h.type!=="equipment"&&h.type!=="glassware")return null;
+  const m=h.level||1;
+  const canCollect=!!(h.hidden&&h.type==="glassware");
+  return o.jsx("div",{className:"absolute inset-0 bg-black/45 backdrop-blur-sm z-50 flex items-center justify-center pointer-events-auto",onClick:()=>e(null),children:o.jsxs("div",{className:"w-[450px] max-w-[94vw] bg-[#0f172a]/96 border-2 border-cyan-500/35 rounded-xl shadow-2xl flex flex-col",onClick:ev=>ev.stopPropagation(),children:[
+    o.jsxs("div",{className:"bg-cyan-900/50 px-4 py-3 rounded-t-xl border-b border-cyan-500/30 flex justify-between items-center",children:[
+      o.jsxs("div",{className:"flex flex-col",children:[
+        o.jsxs("span",{className:"text-sm font-bold uppercase tracking-widest text-cyan-200",children:["⚗️ ",h.name]}),
+        o.jsxs("span",{className:"text-[10px] text-cyan-200/60 font-mono",children:["Nível ",m,h.formula?` · ${h.formula}`:"",` · Moedas: ${coins} GC`]})
+      ]}),
+      o.jsx("button",{onClick:()=>e(null),className:"text-cyan-400 hover:text-white",children:o.jsx(aS,{size:20})})
+    ]}),
+    o.jsxs("div",{className:"p-4 flex flex-col gap-2.5",children:[
+      (op||canCollect)&&o.jsxs("div",{className:"flex gap-2",children:[
+        op&&o.jsxs("button",{onClick:()=>{operate(l.id);e(null)},className:"flex-1 py-2 px-3 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/45 border border-emerald-400/50 text-emerald-200 text-xs font-bold transition-colors text-left flex items-center justify-between",children:[
+          o.jsxs("span",{children:["🔬 ",op.label]}),
+          o.jsxs("span",{className:"text-[10px] font-mono text-emerald-300",children:["+",op.xp," XP"]})
+        ]}),
+        canCollect&&o.jsx("button",{onClick:()=>{collect(l.id);e(null)},className:"py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-colors",children:"🧪 Coletar Amostra"})
+      ]}),
+      o.jsx("div",{className:"text-white/70 text-[11px]",children:f.length>0?"Escolha um reagente para reagir neste equipamento/vidraria (compre faltantes direto aqui!):":"Use a operação direta acima ou combine outros recipientes."}),
+      o.jsxs("div",{className:"max-h-[52vh] overflow-y-auto scrollbar-thin flex flex-col gap-2 pr-1",children:[
+        f.map(g=>{
+          const y=Cn[g.ingredient]||{name:g.ingredient,price:0,level:1},_=Cn[g.result]||{name:g.result,level:1,price:40},b=n[g.ingredient]||0,M=b>0;
+          const canBuy=!M&&!y.hidden&&y.price>0&&coins>=y.price&&(y.level||1)<=lv;
+          const resTier=_.level||1,xpEst=35*resTier,gcEst=Math.max(12,Math.round((_.price||40)*.45));
+          return o.jsxs("div",{className:`flex items-center gap-3 p-2.5 rounded-lg border transition-all ${M?"bg-black/35 border-white/15 hover:border-cyan-400/60 hover:bg-cyan-900/20":"bg-black/15 border-white/5"}`,children:[
+            o.jsx("div",{className:"w-9 h-9 rounded-lg flex items-center justify-center border border-white/15 flex-shrink-0",style:{background:`radial-gradient(circle, ${g.color||"#38bdf8"}44, rgba(15,23,42,.8))`},children:o.jsx("div",{className:"w-3.5 h-3.5 rounded-full shadow-md",style:{backgroundColor:_.liquidColor||g.color||"#38bdf8"}})}),
+            o.jsxs("div",{className:"flex-1 min-w-0",children:[
+              o.jsxs("div",{className:"flex items-center gap-1.5 flex-wrap",children:[
+                o.jsx("span",{className:"text-xs font-bold text-white truncate",children:_.name}),
+                g.formula&&o.jsx("span",{className:"text-[9px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/25",children:g.formula})
+              ]}),
+              g.desc&&o.jsx("div",{className:"text-[10px] text-white/55 leading-tight mt-0.5",children:g.desc}),
+              o.jsxs("div",{className:"flex items-center gap-2 mt-1 text-[10px]",children:[
+                M?o.jsxs("span",{className:"text-emerald-400 font-semibold",children:[y.name," (x",b,")"]}):o.jsxs("span",{className:"text-red-400",children:["Requer: ",y.name]}),
+                o.jsxs("span",{className:"text-blue-300 font-mono",children:["+",xpEst," XP"]}),
+                o.jsxs("span",{className:"text-yellow-400 font-mono",children:["+",gcEst," GC"]})
+              ]})
+            ]}),
+            M?o.jsx("button",{onClick:()=>{s(l.id,g.ingredient);e(null)},className:"px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-bold transition-colors flex-shrink-0 cursor-pointer",children:"REAGIR"}):canBuy?o.jsxs("button",{onClick:()=>buy(g.ingredient,1),className:"px-2.5 py-1.5 rounded-lg bg-yellow-600 hover:bg-yellow-500 text-white text-[10px] font-bold transition-colors flex-shrink-0 cursor-pointer",children:["+",y.price," GC"]}):o.jsx("span",{className:"text-[9px] text-white/35 font-mono px-2 flex-shrink-0",children:(y.level||1)>lv?`Nv ${y.level}`:"Falta"})
+          ]},g.ingredient+"_"+g.result);
+        }),
+        f.length===0&&!op&&o.jsx("div",{className:"text-white/40 text-xs text-center py-6 bg-black/20 rounded-lg border border-white/5 leading-relaxed",children:"Nenhuma reação disponível neste recipiente."})
+      ]})
+    ]})
+  ]})});
+},A2=()=>{
+  const r=Ve(s=>s.isCrafting),e=Ve(s=>s.craftingProgress),t=Ve(s=>s.craftingRecipe),n=Ve(s=>s.craftingMessage),cancel=Ve(s=>s.cancelCrafting);
+  if(!r&&!n)return null;
+  const col=(t&&t.color)||"#06b6d4";
+  const title=r?(t&&t.isPractice?`🔬 ${t.label}`:`⚗️ ${(t&&Cn[t.result]&&Cn[t.result].name)||"Preparando Reação..."}`):"Resultado";
+  return o.jsxs("div",{className:"absolute top-20 left-1/2 -translate-x-1/2 bg-[#0f172a]/95 border-2 rounded-xl shadow-2xl flex flex-col p-3.5 pointer-events-auto min-w-[320px] max-w-[90vw] z-50 backdrop-blur-md",style:{borderColor:r?col:"rgba(74,222,128,.5)"},children:[
+    o.jsxs("div",{className:"flex items-center justify-between gap-3 mb-1.5",children:[
+      o.jsx("span",{className:"text-cyan-100 font-bold text-xs uppercase tracking-wider",children:title}),
+      r&&o.jsx("button",{onClick:cancel,className:"text-[10px] text-white/45 hover:text-red-400 font-bold",children:"✕"})
+    ]}),
+    r&&t&&o.jsxs(o.Fragment,{children:[
+      (t.formula||t.desc)&&o.jsx("div",{className:"text-[10px] font-mono text-cyan-300/85 mb-1.5 text-center",children:t.formula||t.desc}),
+      o.jsx("div",{className:"h-2.5 w-full bg-black/60 rounded-full overflow-hidden border border-white/10",children:o.jsx("div",{className:"h-full transition-all duration-150 rounded-full",style:{width:`${Math.min(100,e*100)}%`,background:`linear-gradient(90deg, ${col}, #ffffff88)`,boxShadow:`0 0 12px ${col}`}})}),
+      o.jsxs("div",{className:"text-[10px] text-white/55 mt-1.5 flex items-center justify-between font-mono",children:[
+        o.jsxs("span",{children:[Math.round(Math.min(100,e*100)),"% · Vel ",Math.round((t.speedMult||1)*100),"%"]}),
+        t.failChance>0&&o.jsxs("span",{className:"text-red-400",children:["Risco: ",Math.round(t.failChance*100),"%"]})
+      ]})
+    ]}),
+    !r&&n&&o.jsx("div",{className:`text-center text-xs font-bold ${n.includes("falhou")||n.includes("Falhou")?"text-red-400":"text-emerald-400"}`,children:n})
+  ]});
+},
 HaSwitch=({on:v,onToggle:fn})=>o.jsx("button",{type:"button",onClick:fn,className:`ha-switch ${v?"on":""}`,children:o.jsx("span",{className:"ha-switch-thumb"})}),
 HaEnvPanel=()=>{
   const env=Ve(s=>s.environment),upd=Ve(s=>s.updateEnvironment),close=Ve(s=>s.toggleEnvMenu);
@@ -6947,26 +8232,176 @@ HaStatsHud=()=>{
     o.jsxs("div",{className:"ha-stats-row",children:[o.jsx("span",{children:"Triângulos"}),o.jsx("span",{children:st.tris.toLocaleString()})]})
   ]});
 },
+HaToasts=()=>{
+  const list=Ve(s=>s.toasts),dismiss=Ve(s=>s.dismissToast);
+  if(!list||list.length===0)return null;
+  return o.jsx("div",{className:"ha-toast-stack",children:list.map(t=>o.jsxs("div",{onClick:()=>dismiss(t.id),className:`ha-toast ha-toast-${t.tone||"cyan"}`,children:[
+    o.jsx("span",{className:"text-base leading-none",children:t.icon||"✨"}),
+    o.jsxs("div",{className:"flex flex-col min-w-0",children:[
+      o.jsx("span",{className:"text-xs font-bold text-white leading-tight",children:t.text}),
+      t.sub&&o.jsx("span",{className:"text-[10px] text-white/75 font-mono leading-tight mt-0.5",children:t.sub})
+    ]})
+  ]},t.id))});
+},
+HaMissionsPanel=()=>{
+  const state=Ve();
+  const ms=state.missionState||{completedCampaignIds:[],contracts:[],stats:{}};
+  const doneIds=ms.completedCampaignIds||[];
+  const contracts=ms.contracts||[];
+  const tab=state.missionsTab||"campaign";
+  const[qSearch,setQSearch]=Ke.useState("");
+  const[guideCat,setGuideCat]=Ke.useState("all");
+  const discovered=Object.keys((ms.stats&&ms.stats.compoundsCrafted)||{});
+  const totalSynth=Object.values(Cn).filter(x=>x.hidden&&x.type==="glassware").length;
+  const filteredRecipes=Ke.useMemo(()=>{
+    const q=qSearch.trim().toLowerCase();
+    return rS.filter(rec=>{
+      const tBp=Cn[rec.target],iBp=Cn[rec.ingredient],rBp=Cn[rec.result];
+      if(!tBp||!iBp||!rBp)return!1;
+      if(guideCat==="glassware"&&tBp.type!=="glassware")return!1;
+      if(guideCat==="equipment"&&tBp.type!=="equipment")return!1;
+      if(!q)return!0;
+      return (tBp.name+" "+iBp.name+" "+rBp.name+" "+(rec.formula||"")+" "+(rec.desc||"")).toLowerCase().includes(q);
+    });
+  },[qSearch,guideCat]);
+  return o.jsxs("div",{className:"ha-panel ha-missions-panel",children:[
+    o.jsxs("div",{className:"ha-panel-header ha-gfx",children:[
+      o.jsxs("span",{className:"ha-panel-title",children:["📋 Central de Missões & Química",o.jsxs("span",{className:"ha-badge",children:[doneIds.length,"/",__haCampaign.length]})]}),
+      o.jsx("button",{onClick:()=>state.toggleMissions(),className:"ha-close-btn",children:o.jsx(aS,{size:14})})
+    ]}),
+    o.jsxs("div",{className:"ha-mission-tabs",children:[
+      o.jsxs("button",{onClick:()=>state.setMissionsTab("campaign"),className:`ha-pill-btn ${tab==="campaign"?"active-indigo":""}`,children:["🏆 Campanha (",doneIds.length,"/",__haCampaign.length,")"]}),
+      o.jsxs("button",{onClick:()=>state.setMissionsTab("contracts"),className:`ha-pill-btn ${tab==="contracts"?"active":""}`,children:["📜 Contratos (",contracts.length,")"]}),
+      o.jsxs("button",{onClick:()=>state.setMissionsTab("guide"),className:`ha-pill-btn ${tab==="guide"?"active-amber":""}`,children:["📖 Receituário (",discovered.length,"/",totalSynth,")"]})
+    ]}),
+    o.jsxs("div",{className:"ha-panel-body scrollbar-thin",children:[
+      tab==="campaign"&&o.jsx("div",{className:"flex flex-col gap-2",children:__haCampaign.map(c=>{
+        const isDone=doneIds.includes(c.id);
+        const prog=window.__haCampaignProg(c,state);
+        const ready=!isDone&&prog.cur>=prog.goal;
+        const pct=Math.min(100,Math.round((prog.cur/Math.max(1,prog.goal))*100));
+        return o.jsxs("div",{className:`ha-mission-card ${isDone?"done":ready?"ready":""}`,children:[
+          o.jsxs("div",{className:"flex items-start justify-between gap-2",children:[
+            o.jsxs("div",{className:"flex items-start gap-2 min-w-0",children:[
+              o.jsx("span",{className:"text-lg leading-none mt-0.5",children:c.icon}),
+              o.jsxs("div",{className:"min-w-0",children:[
+                o.jsx("div",{className:"text-[9px] font-bold uppercase tracking-wider text-indigo-300/80",children:c.mod}),
+                o.jsx("div",{className:"text-xs font-bold text-white leading-tight",children:c.title}),
+                o.jsx("div",{className:"text-[10px] text-white/60 leading-snug mt-0.5",children:c.desc})
+              ]})
+            ]}),
+            isDone?o.jsx("span",{className:"ha-badge",style:{background:"rgba(34,197,94,.2)",color:"#4ade80",borderColor:"rgba(74,222,128,.4)"},children:"✓ Feita"}):ready?o.jsx("button",{onClick:()=>state.claimCampaignMission(c.id),className:"px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold flex-shrink-0 cursor-pointer",children:"Resgatar!"}):o.jsxs("span",{className:"text-[10px] font-mono text-white/50 flex-shrink-0",children:[prog.cur,"/",prog.goal]})
+          ]}),
+          !isDone&&o.jsx("div",{className:"h-1.5 w-full bg-black/50 rounded-full overflow-hidden mt-2",children:o.jsx("div",{className:"h-full rounded-full transition-all",style:{width:`${pct}%`,background:ready?"#4ade80":"#6366f1"}})}),
+          o.jsxs("div",{className:"flex items-center justify-between mt-1.5 text-[10px] font-mono",children:[
+            o.jsxs("span",{className:"text-yellow-400 font-bold",children:["+",c.coins," GC"]}),
+            o.jsxs("span",{className:"text-cyan-300 font-bold",children:["+",c.xp," XP"]})
+          ]})
+        ]},c.id);
+      })}),
+      tab==="contracts"&&o.jsxs("div",{className:"flex flex-col gap-2.5",children:[
+        o.jsxs("div",{className:"flex items-center justify-between",children:[
+          o.jsx("span",{className:"text-[10px] text-white/60",children:"Contratos dinâmicos de síntese, aparelhos e rotina:"}),
+          o.jsx("button",{onClick:()=>state.refreshContracts(),className:"ha-pill-btn",style:{padding:".28rem .55rem"},children:"🔄 Novos"})
+        ]}),
+        state.currentQuest&&(()=>{
+          const q=state.currentQuest,bp=Cn[q.requestedItem]||{name:q.requestedItem},have=state.inventory[q.requestedItem]||0,ready=have>=q.amount;
+          return o.jsxs("div",{className:`ha-mission-card ${ready?"ready":""}`,children:[
+            o.jsxs("div",{className:"flex items-start justify-between gap-2",children:[
+              o.jsxs("div",{children:[
+                o.jsx("div",{className:"text-[9px] font-bold uppercase tracking-wider text-amber-300",children:"⭐ Encomenda do Cientista-Chefe"}),
+                o.jsxs("div",{className:"text-xs font-bold text-white",children:[q.amount,"x ",bp.name," (",have,"/",q.amount,")"]})
+              ]}),
+              ready?o.jsx("button",{onClick:()=>state.completeQuest(),className:"px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer",children:"Entregar!"}):o.jsx("button",{onClick:()=>{state.setMap("central_lab");state.toggleMissions()},className:"px-2 py-1 rounded bg-indigo-600/40 text-indigo-200 text-[10px] font-bold",children:"Lab Central"})
+            ]}),
+            o.jsxs("div",{className:"flex justify-between mt-1.5 text-[10px] font-mono",children:[o.jsxs("span",{className:"text-yellow-400 font-bold",children:["+",q.rewardCoins," GC"]}),o.jsxs("span",{className:"text-cyan-300 font-bold",children:["+",q.rewardXp," XP"]})]})
+          ]});
+        })(),
+        contracts.map(c=>{
+          const cur=c.kind==="deliver"?(state.inventory[c.target]||0):(c.progress||0);
+          const ready=cur>=c.goal;
+          const pct=Math.min(100,Math.round((cur/Math.max(1,c.goal))*100));
+          return o.jsxs("div",{className:`ha-mission-card ${ready?"ready":""}`,children:[
+            o.jsxs("div",{className:"flex items-start justify-between gap-2",children:[
+              o.jsxs("div",{className:"flex items-start gap-2 min-w-0",children:[
+                o.jsx("span",{className:"text-base leading-none mt-0.5",children:c.icon||"🧪"}),
+                o.jsxs("div",{className:"min-w-0",children:[
+                  o.jsx("div",{className:"text-xs font-bold text-white leading-tight",children:c.title}),
+                  o.jsx("div",{className:"text-[10px] text-white/60 leading-snug mt-0.5",children:c.desc})
+                ]})
+              ]}),
+              ready?o.jsx("button",{onClick:()=>state.claimContract(c.id),className:"px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold flex-shrink-0 cursor-pointer",children:"Resgatar!"}):o.jsxs("span",{className:"text-[10px] font-mono text-white/55 flex-shrink-0",children:[cur,"/",c.goal]})
+            ]}),
+            o.jsx("div",{className:"h-1.5 w-full bg-black/50 rounded-full overflow-hidden mt-2",children:o.jsx("div",{className:"h-full rounded-full transition-all",style:{width:`${pct}%`,background:ready?"#4ade80":"#38bdf8"}})}),
+            o.jsxs("div",{className:"flex items-center justify-between mt-1.5 text-[10px] font-mono",children:[
+              o.jsxs("span",{className:"text-yellow-400 font-bold",children:["+",c.coins," GC"]}),
+              o.jsxs("span",{className:"text-cyan-300 font-bold",children:["+",c.xp," XP"]})
+            ]})
+          ]},c.id);
+        })
+      ]}),
+      tab==="guide"&&o.jsxs("div",{className:"flex flex-col gap-2",children:[
+        o.jsx("input",{type:"text",value:qSearch,onChange:ev=>setQSearch(ev.target.value),placeholder:"Filtrar por composto, aparelho ou reagente...",className:"ha-search-input"}),
+        o.jsxs("div",{className:"ha-pill-row-3",children:[
+          o.jsx("button",{onClick:()=>setGuideCat("all"),className:`ha-pill-btn ${guideCat==="all"?"active":""}`,children:"Todas"}),
+          o.jsx("button",{onClick:()=>setGuideCat("glassware"),className:`ha-pill-btn ${guideCat==="glassware"?"active":""}`,children:"Vidrarias"}),
+          o.jsx("button",{onClick:()=>setGuideCat("equipment"),className:`ha-pill-btn ${guideCat==="equipment"?"active":""}`,children:"Aparelhos"})
+        ]}),
+        o.jsx("div",{className:"flex flex-col gap-1.5",children:filteredRecipes.map((rec,idx)=>{
+          const tBp=Cn[rec.target],iBp=Cn[rec.ingredient],rBp=Cn[rec.result];
+          const isDisc=discovered.includes(rec.result);
+          return o.jsxs("div",{className:`ha-recipe-row ${isDisc?"disc":""}`,children:[
+            o.jsx("div",{className:"w-2.5 h-2.5 rounded-full flex-shrink-0",style:{backgroundColor:rBp.liquidColor||rec.color||"#38bdf8"}}),
+            o.jsxs("div",{className:"flex-1 min-w-0",children:[
+              o.jsxs("div",{className:"flex items-center justify-between gap-1",children:[
+                o.jsx("span",{className:"text-[11px] font-bold text-white truncate",children:rBp.name}),
+                isDisc&&o.jsx("span",{className:"text-[9px] text-emerald-400 font-bold",children:"✓"})
+              ]}),
+              o.jsxs("div",{className:"text-[10px] text-white/65 leading-tight",children:[tBp.name," + ",iBp.name]}),
+              rec.formula&&o.jsx("div",{className:"text-[9px] font-mono text-cyan-300/80 mt-0.5",children:rec.formula})
+            ]})
+          ]},idx);
+        })})
+      ]})
+    ]})
+  ]});
+},
 HaQuestHud=()=>{
-  const q=Ve(s=>s.currentQuest),inv=Ve(s=>s.inventory),setMap=Ve(s=>s.setMap),curMap=Ve(s=>s.currentMap),showStats=Ve(s=>s.graphics.showStats);
+  const q=Ve(s=>s.currentQuest),inv=Ve(s=>s.inventory),setMap=Ve(s=>s.setMap),curMap=Ve(s=>s.currentMap),showStats=Ve(s=>s.graphics.showStats),ms=Ve(s=>s.missionState),toggleM=Ve(s=>s.toggleMissions);
+  const fullState=Ve();
   const[now,setNow]=Ke.useState(()=>Date.now());
   Ke.useEffect(()=>{if(!q)return;const id=setInterval(()=>setNow(Date.now()),1e3);return()=>clearInterval(id)},[q]);
-  if(!q)return null;
-  const bp=Cn[q.requestedItem]||{name:q.requestedItem};
-  const have=inv[q.requestedItem]||0,ready=have>=q.amount;
-  const rem=Math.max(0,Math.floor((q.expiresAt-now)/1e3));
-  const mm=String(Math.floor(rem/60)).padStart(2,"0"),ss=String(rem%60).padStart(2,"0");
-  return o.jsxs("div",{className:"absolute bg-slate-800/90 text-white p-2.5 rounded-lg border shadow-xl w-48 text-xs pointer-events-auto",style:{left:"13.75rem",top:showStats?"11.2rem":"5rem",borderColor:ready?"rgba(74,222,128,.6)":"rgba(129,140,248,.45)"},children:[
-    o.jsxs("div",{className:"flex justify-between items-center mb-1",children:[
-      o.jsx("span",{className:"font-bold uppercase tracking-wider text-[10px]",style:{color:ready?"#4ade80":"#a5b4fc"},children:ready?"✅ Pronto p/ Entregar":"🧪 Pedido Científico"}),
-      o.jsxs("span",{className:"font-mono text-[10px] text-white/50",children:[mm,":",ss]})
+  const doneIds=(ms&&ms.completedCampaignIds)||[];
+  const nextC=__haCampaign.find(c=>!doneIds.includes(c.id));
+  const nextProg=nextC?window.__haCampaignProg(nextC,fullState):null;
+  const nextReady=nextC&&nextProg&&nextProg.cur>=nextProg.goal;
+  return o.jsxs("div",{className:"absolute flex flex-col gap-2 w-52 pointer-events-auto",style:{left:"13.75rem",top:showStats?"11.2rem":"5rem"},children:[
+    nextC&&o.jsxs("div",{onClick:()=>toggleM("campaign"),className:"bg-slate-900/90 hover:bg-slate-800/95 text-white p-2.5 rounded-lg border shadow-xl text-xs cursor-pointer transition-colors",style:{borderColor:nextReady?"rgba(74,222,128,.75)":"rgba(56,189,248,.4)"},children:[
+      o.jsxs("div",{className:"flex justify-between items-center mb-1",children:[
+        o.jsx("span",{className:"font-bold uppercase tracking-wider text-[9px]",style:{color:nextReady?"#4ade80":"#38bdf8"},children:nextReady?"🎉 Missão Pronta!":`${nextC.icon} Próxima Missão`}),
+        o.jsxs("span",{className:"font-mono text-[10px] text-white/60",children:[nextProg.cur,"/",nextProg.goal]})
+      ]}),
+      o.jsx("div",{className:"text-[11px] font-bold text-white/95 leading-tight",children:nextC.title}),
+      o.jsx("div",{className:"text-[9px] text-white/55 leading-snug mt-0.5",children:nextC.desc})
     ]}),
-    o.jsxs("div",{className:"text-[11px] font-semibold text-white/90 leading-tight",children:[q.amount,"x ",bp.name," (",have,"/",q.amount,")"]}),
-    o.jsxs("div",{className:"flex justify-between items-center mt-1.5 text-[10px] font-mono",children:[
-      o.jsxs("span",{className:"text-yellow-400 font-bold",children:["+",q.rewardCoins," GC"]}),
-      o.jsxs("span",{className:"text-blue-400 font-bold",children:["+",q.rewardXp," XP"]})
-    ]}),
-    ready&&curMap!=="central_lab"&&o.jsx("button",{onClick:()=>setMap("central_lab"),className:"mt-1.5 w-full py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold transition-colors",children:"Ir ao Lab. Central"})
+    q&&(()=>{
+      const bp=Cn[q.requestedItem]||{name:q.requestedItem};
+      const have=inv[q.requestedItem]||0,ready=have>=q.amount;
+      const rem=Math.max(0,Math.floor((q.expiresAt-now)/1e3));
+      const mm=String(Math.floor(rem/60)).padStart(2,"0"),ss=String(rem%60).padStart(2,"0");
+      return o.jsxs("div",{className:"bg-slate-800/90 text-white p-2.5 rounded-lg border shadow-xl text-xs",style:{borderColor:ready?"rgba(74,222,128,.6)":"rgba(129,140,248,.45)"},children:[
+        o.jsxs("div",{className:"flex justify-between items-center mb-1",children:[
+          o.jsx("span",{className:"font-bold uppercase tracking-wider text-[10px]",style:{color:ready?"#4ade80":"#a5b4fc"},children:ready?"✅ Pronto p/ Entregar":"🧪 Pedido Científico"}),
+          o.jsxs("span",{className:"font-mono text-[10px] text-white/50",children:[mm,":",ss]})
+        ]}),
+        o.jsxs("div",{className:"text-[11px] font-semibold text-white/90 leading-tight",children:[q.amount,"x ",bp.name," (",have,"/",q.amount,")"]}),
+        o.jsxs("div",{className:"flex justify-between items-center mt-1.5 text-[10px] font-mono",children:[
+          o.jsxs("span",{className:"text-yellow-400 font-bold",children:["+",q.rewardCoins," GC"]}),
+          o.jsxs("span",{className:"text-blue-400 font-bold",children:["+",q.rewardXp," XP"]})
+        ]}),
+        ready&&curMap!=="central_lab"&&o.jsx("button",{onClick:()=>setMap("central_lab"),className:"mt-1.5 w-full py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold transition-colors",children:"Ir ao Lab. Central"})
+      ]});
+    })()
   ]});
 },
 HaEnvPill=Wt.memo(({envOpen:envOpen,onToggle:tEnv})=>{
@@ -6983,25 +8418,574 @@ HaEnvPill=Wt.memo(({envOpen:envOpen,onToggle:tEnv})=>{
     o.jsx("span",{className:"text-white/60 text-[10px] uppercase",children:sNames[env.season]||"Primavera"})
   ]});
 }),
+__haFmtDate=ts=>{if(!ts)return"—";const d=new Date(ts);return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`},
+__haFmtDur=sec=>{const s=Math.max(0,Math.floor(sec||0));const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),r=s%60;return h>0?`${h}h ${String(m).padStart(2,"0")}m`:m>0?`${m}m ${String(r).padStart(2,"0")}s`:`${r}s`},
+__haMapNames={house:"Minha Casa",park:"Parque",central_lab:"Lab. Central",petshop:"Pet Shop"},
+__haCharAnims=[
+  {id:"idle",lb:"Parado"},{id:"walk",lb:"Andar"},{id:"craft_mix",lb:"Misturar"},{id:"craft_heat",lb:"Aquecer"},
+  {id:"craft_analyze",lb:"Analisar"},{id:"craft_grind",lb:"Triturar"},{id:"study",lb:"Estudar"},{id:"meditate",lb:"Meditar"},
+  {id:"exercise",lb:"Exercitar"},{id:"dance",lb:"Dançar"},{id:"cheer",lb:"Eureka!"},{id:"cook",lb:"Cozinhar"},
+  {id:"type",lb:"Digitar"},{id:"wave",lb:"Acenar"},{id:"drink",lb:"Beber"},{id:"eat",lb:"Comer"},
+  {id:"sit",lb:"Sentar"},{id:"lie",lb:"Deitar"},{id:"shower",lb:"Banho"},{id:"wash",lb:"Lavar Mãos"},{id:"jump",lb:"Pular"}
+],
+__haPetAnims={
+  pet_cat:[{id:"idle",lb:"Parado"},{id:"walk",lb:"Andar"},{id:"run",lb:"Correr"},{id:"play",lb:"Brincar"},{id:"sleep",lb:"Dormir"}],
+  pet_dog:[{id:"idle",lb:"Parado"},{id:"walk",lb:"Andar"},{id:"run",lb:"Correr"},{id:"play",lb:"Brincar"},{id:"eat",lb:"Comer"},{id:"sleep",lb:"Dormir"}],
+  pet_owl:[{id:"idle",lb:"Parado"},{id:"walk",lb:"Pular"},{id:"fly",lb:"Voar"},{id:"eat",lb:"Comer"},{id:"sleep",lb:"Dormir"}],
+  pet_mouse:[{id:"idle",lb:"Parado"},{id:"walk",lb:"Andar"},{id:"run",lb:"Correr"},{id:"sleep",lb:"Dormir"}],
+  pet_sloth:[{id:"idle",lb:"Parado"},{id:"walk",lb:"Andar"},{id:"climb",lb:"Escalar"},{id:"eat",lb:"Comer"},{id:"sleep",lb:"Dormir"}]
+},
+__haToggleShapes=new Set(["refrigerator","wardrobe","cabinet","stove","tv","sink","ac_unit","desk_lamp","sofa","stool","bed","office_chair","lab_stool","fume_hood","centrifuge"]),
+__haActiveShapes=new Set(["burner","hot_plate","magnetic_stirrer","fume_hood","incubator","vortex","ph_meter","spectrophotometer","microscope","pcr_machine","oscilloscope","scale","laser_system","containment_chamber","bio_capsule","computer","laptop","centrifuge","shower_cabin","safety_shower","toilet","swing_set","wall_door","wall_door_wood"]),
+__haAmbientShapes=new Set(["fountain","water_cooler","nuclear_reactor","robotic_arm","supercomputer","clock","tree_large","tree_pine","bush","flower","beaker","flask","volumetric_flask"]),
+__haAssetIds=new Set(["fountain","street_lamp","tree_large","tree_pine","flower_red","flower_yellow","sandbox","swing_set","bush","park_bin","hotdog_cart","picnic_table","park_bench"]),
+__haAnimInfo=entry=>{
+  if(!entry)return{hasAnim:!1,mode:"none",desc:"Modelo estático 3D"};
+  if(entry.cat==="npc")return{hasAnim:!0,mode:"char",anims:__haCharAnims,desc:"21 animações interativas de corpo, rosto e acessórios"};
+  if(__haPetAnims[entry.shape])return{hasAnim:!0,mode:"pet",anims:__haPetAnims[entry.shape],desc:"IA autônoma de pet com animações por estado"};
+  const isT=__haToggleShapes.has(entry.shape),isA=__haActiveShapes.has(entry.shape),isAmb=__haAmbientShapes.has(entry.shape);
+  if(isT||isA)return{hasAnim:!0,mode:isT&&isA?"both":isT?"toggle":"active",desc:isA&&isT?"Alterna estado (portas/luz/tampa) e ativa modo de preparo":"Animação interativa ao usar ou preparar reações"};
+  if(isAmb)return{hasAnim:!0,mode:"ambient",desc:"Animação contínua no ambiente 3D (água, vento, energia ou menisco)"};
+  return{hasAnim:!1,mode:"none",desc:"Modelo 3D de cenário / mobiliário"};
+},
+HaGameMenuModal=()=>{
+  const full=Ve();
+  const tab=full.menuTab||"home";
+  const setTab=full.setMenuTab,close=full.closeMenu,openCat=full.toggleCatalog;
+  const mgr=window.__haSaveMgr;
+  const profiles=mgr?mgr.listProfiles():[];
+  const activeProf=mgr?mgr.getActiveProfile():null;
+  const inspId=full.dossierProfileId||(activeProf&&activeProf.id)||(profiles[0]&&profiles[0].id);
+  const inspProf=(mgr&&mgr.getProfile(inspId))||activeProf;
+  const inspState=inspProf?(inspProf.id===(activeProf&&activeProf.id)?full:(inspProf.state||{})):full;
+  const[newName,setNewName]=Ke.useState("");
+  const[newTitle,setNewTitle]=Ke.useState("Químico Pesquisador");
+  const[newAccent,setNewAccent]=Ke.useState("#38bdf8");
+  const[openCust,setOpenCust]=Ke.useState(!1);
+  const[snapNote,setSnapNote]=Ke.useState("");
+  const fileRef=Ke.useRef(null);
+
+  const titles=["Químico Pesquisador","Biotecnólogo","Alquimista Quântico","Mestre Analítico","Arquiteto de Lab","Explorador Científico"];
+  const accents=["#38bdf8","#6366f1","#22c55e","#f59e0b","#ec4899","#a855f7","#ef4444","#14b8a6"];
+  const totalSynth=Object.values(Cn).filter(x=>x.hidden&&x.type==="glassware").length;
+  const totalAch=(window.__haAchievements||[]).length;
+
+  const getProfSummary=(p,isCur)=>{
+    const st=isCur?full:(p.state||{});
+    const ms=st.missionState||{completedCampaignIds:[],stats:{}};
+    const stats=ms.stats||{};
+    return{
+      lv:st.intelligence||1,xp:st.xp||0,coins:st.coins||0,map:st.currentMap||"house",
+      missionsDone:(ms.completedCampaignIds||[]).length,
+      compounds:Object.keys(stats.compoundsCrafted||{}).length,
+      crafts:stats.crafts||0,ops:stats.apparatusOps||0,
+      reagents:stats.reagentsTotal||0,furniture:stats.furnitureTotal||0,
+      placed:stats.itemsPlaced||0,bought:stats.itemsBought||0,
+      contractsDone:stats.contractsDone||0,
+      achCount:(p.achievements||[]).length,
+      snaps:(p.saveHistory||[]).length
+    };
+  };
+
+  const activeSum=activeProf?getProfSummary(activeProf,!0):getProfSummary({achievements:[],saveHistory:[]},!0);
+  const inspSum=inspProf?getProfSummary(inspProf,activeProf&&inspProf.id===activeProf.id):activeSum;
+
+  const onImportFile=ev=>{
+    const f=ev.target.files&&ev.target.files[0];
+    if(!f)return;
+    const rd=new FileReader();
+    rd.onload=()=>{mgr&&mgr.importProfile(String(rd.result||""))};
+    rd.readAsText(f);
+    ev.target.value="";
+  };
+
+  return o.jsx("div",{className:"ha-modal-backdrop",onClick:close,children:o.jsxs("div",{className:"ha-menu-modal",onClick:ev=>ev.stopPropagation(),children:[
+    o.jsxs("div",{className:"ha-menu-header",children:[
+      o.jsxs("div",{className:"flex items-center gap-3",children:[
+        o.jsx("div",{className:"ha-logo-badge",style:{borderColor:activeProf?.accent||"#38bdf8"},children:"⚗️"}),
+        o.jsxs("div",{children:[
+          o.jsx("div",{className:"text-base font-black tracking-wider uppercase text-white",children:"Hotel Alchy"}),
+          o.jsxs("div",{className:"text-[11px] text-cyan-200/75",children:["Perfil Ativo: ",o.jsx("b",{style:{color:activeProf?.accent||"#38bdf8"},children:activeProf?.name||"Dr. Alchy"})," · ",activeProf?.title||"Pesquisador"]})
+        ]})
+      ]}),
+      o.jsxs("div",{className:"flex items-center gap-2",children:[
+        o.jsx("button",{onClick:()=>mgr&&mgr.saveSnapshot("Save Rápido",!0),className:"ha-pill-btn active",style:{padding:".42rem .75rem"},children:"💾 Salvar Agora"}),
+        o.jsx("button",{onClick:close,className:"ha-pill-btn active-indigo",style:{padding:".42rem .8rem"},children:"▶ Jogar"}),
+        o.jsx("button",{onClick:close,className:"ha-close-btn",title:"Fechar Menu",children:o.jsx(aS,{size:15})})
+      ]})
+    ]}),
+    o.jsxs("div",{className:"ha-menu-shell",children:[
+      o.jsxs("div",{className:"ha-menu-nav",children:[
+        o.jsx("button",{onClick:()=>setTab("home"),className:`ha-nav-item ${tab==="home"?"active":""}`,children:"🏠 Início & Save"}),
+        o.jsxs("button",{onClick:()=>setTab("saves"),className:`ha-nav-item ${tab==="saves"?"active":""}`,children:["📂 Carregar Save ",o.jsx("span",{className:"ha-badge",children:profiles.length})]}),
+        o.jsx("button",{onClick:()=>setTab("new"),className:`ha-nav-item ${tab==="new"?"active":""}`,children:"✨ Novo Jogo / Perfil"}),
+        o.jsx("button",{onClick:()=>setTab("dossier",inspId),className:`ha-nav-item ${tab==="dossier"?"active":""}`,children:"📋 Dossiê & Histórico"}),
+        o.jsxs("button",{onClick:()=>setTab("achievements",inspId),className:`ha-nav-item ${tab==="achievements"?"active":""}`,children:["🏆 Conquistas ",o.jsxs("span",{className:"ha-badge",children:[inspSum.achCount,"/",totalAch]})]}),
+        o.jsx("div",{className:"ha-nav-sep"}),
+        o.jsx("button",{onClick:openCat,className:"ha-nav-item ha-nav-cat",children:"📖 Catálogo 3D"}),
+        o.jsx("button",{onClick:()=>{close();full.toggleMissions("campaign")},className:"ha-nav-item",children:"🧪 Missões & Receituário"}),
+        o.jsx("button",{onClick:()=>{close();full.toggleCharacterMenu()},className:"ha-nav-item",children:"🧑‍🔬 Personalizar Visual"})
+      ]}),
+      o.jsxs("div",{className:"ha-menu-content scrollbar-thin",children:[
+        tab==="home"&&o.jsxs("div",{className:"flex flex-col gap-3.5",children:[
+          o.jsxs("div",{className:"ha-hero-card",style:{borderColor:(activeProf?.accent||"#38bdf8")+"66"},children:[
+            o.jsxs("div",{className:"flex items-center justify-between gap-3 flex-wrap",children:[
+              o.jsxs("div",{className:"flex items-center gap-3",children:[
+                o.jsx("div",{className:"ha-avatar-dot",style:{background:activeProf?.accent||"#38bdf8"},children:(activeProf?.name||"A").slice(0,2).toUpperCase()}),
+                o.jsxs("div",{children:[
+                  o.jsx("div",{className:"text-lg font-black text-white leading-tight",children:activeProf?.name||"Dr. Alchy"}),
+                  o.jsxs("div",{className:"text-xs text-cyan-200/75",children:[activeProf?.title||"Químico Pesquisador"," · Mapa: ",__haMapNames[activeSum.map]||activeSum.map]}),
+                  o.jsxs("div",{className:"text-[10px] text-white/45 font-mono mt-0.5",children:["Tempo jogado: ",__haFmtDur(activeProf?.playTimeSec||0)," · Último save: ",__haFmtDate(activeProf?.updatedAt)]})
+                ]})
+              ]}),
+              o.jsxs("div",{className:"flex items-center gap-2",children:[
+                o.jsxs("div",{className:"ha-stat-chip",children:["🧠 Nv. ",activeSum.lv]}),
+                o.jsxs("div",{className:"ha-stat-chip gold",children:["🪙 ",activeSum.coins," GC"]})
+              ]})
+            ]}),
+            o.jsxs("div",{className:"ha-kpi-grid mt-3",children:[
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:`${activeSum.missionsDone}/${__haCampaign.length}`}),o.jsx("span",{className:"ha-kpi-lb",children:"Missões"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:`${activeSum.compounds}/${totalSynth}`}),o.jsx("span",{className:"ha-kpi-lb",children:"Compostos"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:`${activeSum.achCount}/${totalAch}`}),o.jsx("span",{className:"ha-kpi-lb",children:"Conquistas"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:activeSum.crafts}),o.jsx("span",{className:"ha-kpi-lb",children:"Sínteses"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:activeSum.ops}),o.jsx("span",{className:"ha-kpi-lb",children:"Aparelhos"})]})
+            ]})
+          ]}),
+          o.jsxs("div",{className:"ha-section",children:[
+            o.jsx("div",{className:"ha-section-label",children:o.jsx("span",{children:"Criar Ponto de Save no Histórico"})}),
+            o.jsxs("div",{className:"flex gap-2",children:[
+              o.jsx("input",{type:"text",value:snapNote,onChange:ev=>setSnapNote(ev.target.value),placeholder:"Nota opcional (ex.: Antes de testar o Reator)...",className:"ha-search-input flex-1"}),
+              o.jsx("button",{onClick:()=>{mgr&&mgr.saveSnapshot(snapNote.trim()||"Save Manual",!0);setSnapNote("")},className:"ha-pill-btn active",style:{padding:".45rem .9rem",whiteSpace:"nowrap"},children:"💾 Salvar Ponto"})
+            ]})
+          ]}),
+          o.jsxs("div",{className:"grid grid-cols-2 gap-2.5",children:[
+            o.jsxs("button",{onClick:close,className:"ha-big-btn primary",children:[o.jsx("span",{className:"text-xl",children:"▶"}),o.jsxs("div",{className:"text-left",children:[o.jsx("div",{className:"text-xs font-black",children:"Continuar Jogo"}),o.jsx("div",{className:"text-[10px] opacity-75",children:"Voltar ao laboratório 3D"})]})]}),
+            o.jsxs("button",{onClick:openCat,className:"ha-big-btn cyan",children:[o.jsx("span",{className:"text-xl",children:"📖"}),o.jsxs("div",{className:"text-left",children:[o.jsx("div",{className:"text-xs font-black",children:"Catálogo 3D"}),o.jsx("div",{className:"text-[10px] opacity-75",children:"Móveis, NPCs, pets, assets e animações"})]})]}),
+            o.jsxs("button",{onClick:()=>setTab("new"),className:"ha-big-btn emerald",children:[o.jsx("span",{className:"text-xl",children:"✨"}),o.jsxs("div",{className:"text-left",children:[o.jsx("div",{className:"text-xs font-black",children:"Novo Jogo / Perfil"}),o.jsx("div",{className:"text-[10px] opacity-75",children:"Criar novo cientista em slot separado"})]})]}),
+            o.jsxs("button",{onClick:()=>setTab("saves"),className:"ha-big-btn amber",children:[o.jsx("span",{className:"text-xl",children:"📂"}),o.jsxs("div",{className:"text-left",children:[o.jsx("div",{className:"text-xs font-black",children:"Carregar Save & Histórico"}),o.jsxs("div",{className:"text-[10px] opacity-75",children:[profiles.length," perfil(is) salvo(s) localmente"]})]})]})
+          ]})
+        ]}),
+
+        tab==="saves"&&o.jsxs("div",{className:"flex flex-col gap-3",children:[
+          o.jsxs("div",{className:"flex items-center justify-between gap-2 flex-wrap",children:[
+            o.jsx("div",{className:"text-xs font-bold text-white/80",children:"Escolha um perfil salvo para carregar ou inspecionar o histórico completo:"}),
+            o.jsxs("div",{className:"flex items-center gap-2",children:[
+              o.jsx("input",{ref:fileRef,type:"file",accept:".json",onChange:onImportFile,className:"hidden"}),
+              o.jsx("button",{onClick:()=>fileRef.current&&fileRef.current.click(),className:"ha-pill-btn",style:{padding:".38rem .65rem"},children:"📥 Importar JSON"}),
+              o.jsx("button",{onClick:()=>setTab("new"),className:"ha-pill-btn active",style:{padding:".38rem .65rem"},children:"+ Novo Perfil"})
+            ]})
+          ]}),
+          profiles.map(p=>{
+            const isCur=activeProf&&p.id===activeProf.id;
+            const sm=getProfSummary(p,isCur);
+            return o.jsxs("div",{className:`ha-save-card ${isCur?"active":""}`,style:{borderColor:isCur?(p.accent||"#38bdf8"):void 0},children:[
+              o.jsxs("div",{className:"flex items-start justify-between gap-3 flex-wrap",children:[
+                o.jsxs("div",{className:"flex items-center gap-2.5",children:[
+                  o.jsx("div",{className:"ha-avatar-dot sm",style:{background:p.accent||"#38bdf8"},children:(p.name||"?").slice(0,2).toUpperCase()}),
+                  o.jsxs("div",{children:[
+                    o.jsxs("div",{className:"flex items-center gap-2",children:[
+                      o.jsx("span",{className:"text-sm font-black text-white",children:p.name}),
+                      isCur&&o.jsx("span",{className:"ha-badge",style:{background:"rgba(34,197,94,.22)",color:"#4ade80",borderColor:"rgba(74,222,128,.5)"},children:"ATIVO"})
+                    ]}),
+                    o.jsxs("div",{className:"text-[10px] text-white/60",children:[p.title," · ",__haMapNames[sm.map]||sm.map," · ",__haFmtDur(p.playTimeSec||0)," jogados"]}),
+                    o.jsxs("div",{className:"text-[9px] text-white/40 font-mono",children:["Criado: ",__haFmtDate(p.createdAt)," · Atualizado: ",__haFmtDate(p.updatedAt)]})
+                  ]})
+                ]}),
+                o.jsxs("div",{className:"flex flex-wrap gap-1.5",children:[
+                  !isCur&&o.jsx("button",{onClick:()=>mgr&&mgr.loadProfile(p.id),className:"ha-pill-btn active",style:{padding:".35rem .65rem"},children:"▶ Carregar"}),
+                  isCur&&o.jsx("button",{onClick:close,className:"ha-pill-btn active-indigo",style:{padding:".35rem .65rem"},children:"▶ Continuar"}),
+                  o.jsx("button",{onClick:()=>setTab("dossier",p.id),className:"ha-pill-btn active-amber",style:{padding:".35rem .6rem"},children:"📋 Dossiê"}),
+                  o.jsx("button",{onClick:()=>mgr&&mgr.duplicateProfile(p.id),className:"ha-pill-btn",style:{padding:".35rem .5rem"},title:"Duplicar save",children:"⧉"}),
+                  o.jsx("button",{onClick:()=>mgr&&mgr.exportProfile(p.id),className:"ha-pill-btn",style:{padding:".35rem .5rem"},title:"Exportar JSON",children:"⬇"}),
+                  profiles.length>1&&o.jsx("button",{onClick:()=>{if(confirm(`Excluir o perfil "${p.name}" e todo o histórico dele?`))mgr&&mgr.deleteProfile(p.id)},className:"ha-pill-btn",style:{padding:".35rem .5rem",color:"#f87171"},title:"Excluir save",children:"🗑"})
+                ]})
+              ]}),
+              o.jsxs("div",{className:"flex flex-wrap gap-1.5 mt-2.5 text-[10px] font-mono",children:[
+                o.jsxs("span",{className:"ha-mini-pill",children:["🧠 Nv.",sm.lv," (",sm.xp,"/",sm.lv*120," XP)"]}),
+                o.jsxs("span",{className:"ha-mini-pill gold",children:["🪙 ",sm.coins," GC"]}),
+                o.jsxs("span",{className:"ha-mini-pill",children:["🏆 Missões ",sm.missionsDone,"/",__haCampaign.length]}),
+                o.jsxs("span",{className:"ha-mini-pill",children:["🧪 Compostos ",sm.compounds,"/",totalSynth]}),
+                o.jsxs("span",{className:"ha-mini-pill",children:["⭐ Conquistas ",sm.achCount,"/",totalAch]}),
+                o.jsxs("span",{className:"ha-mini-pill",children:["📸 Histórico: ",sm.snaps]})
+              ]})
+            ]},p.id);
+          })
+        ]}),
+
+        tab==="new"&&o.jsxs("div",{className:"flex flex-col gap-3",children:[
+          o.jsx("div",{className:"text-sm font-black text-white",children:"✨ Criar Novo Perfil & Iniciar Novo Jogo"}),
+          o.jsx("div",{className:"text-xs text-white/60",children:"Seu progresso atual continua salvo em segurança no slot dele. Você poderá alternar entre perfis quando quiser!"}),
+          o.jsxs("div",{className:"ha-section",children:[
+            o.jsx("div",{className:"ha-section-label",children:o.jsx("span",{children:"Nome do Cientista / Perfil"})}),
+            o.jsx("input",{type:"text",maxLength:28,value:newName,onChange:ev=>setNewName(ev.target.value),placeholder:"Ex.: Dra. Marie, Prof. Alchy, Lab #2...",className:"ha-search-input"})
+          ]}),
+          o.jsxs("div",{className:"ha-section",children:[
+            o.jsx("div",{className:"ha-section-label",children:o.jsx("span",{children:"Especialidade / Título"})}),
+            o.jsx("div",{className:"grid grid-cols-3 gap-1.5",children:titles.map(tt=>o.jsx("button",{onClick:()=>setNewTitle(tt),className:`ha-pill-btn ${newTitle===tt?"active-indigo":""}`,children:tt},tt))})
+          ]}),
+          o.jsxs("div",{className:"ha-section",children:[
+            o.jsx("div",{className:"ha-section-label",children:o.jsx("span",{children:"Cor do Emblema do Perfil"})}),
+            o.jsx("div",{className:"flex gap-2 flex-wrap",children:accents.map(ac=>o.jsx("button",{onClick:()=>setNewAccent(ac),className:"w-7 h-7 rounded-full cursor-pointer transition-transform",style:{background:ac,border:newAccent===ac?"3px solid #fff":"2px solid rgba(255,255,255,.2)",transform:newAccent===ac?"scale(1.15)":"scale(1)"}},ac))})
+          ]}),
+          o.jsxs("div",{className:"ha-section",children:[
+            o.jsxs("div",{className:"ha-toggle-row",children:[
+              o.jsx("span",{children:"Personalizar visual 3D do cientista logo ao iniciar"}),
+              o.jsx(HaSwitch,{on:openCust,onToggle:()=>setOpenCust(v=>!v)})
+            ]}),
+            o.jsx("div",{className:"text-[10px] text-cyan-200/70 mt-1",children:"Kit inicial: 500 GC · Casa + Laboratório equipado · Béquer, Erlenmeyer, Bico de Bunsen, Fenolftaleína, Bicarbonato, Ácido, Base e Água · 18 Missões de Campanha."})
+          ]}),
+          o.jsx("button",{onClick:()=>{mgr&&mgr.createProfile({name:newName||"Novo Cientista",title:newTitle,accent:newAccent,openCustomizer:openCust});setNewName("")},className:"w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-black text-xs uppercase tracking-wider shadow-lg cursor-pointer transition-all",children:"🚀 Criar Perfil e Começar Novo Jogo"})
+        ]}),
+
+        tab==="dossier"&&inspProf&&o.jsxs("div",{className:"flex flex-col gap-3",children:[
+          o.jsxs("div",{className:"flex items-center justify-between gap-2 flex-wrap",children:[
+            o.jsxs("div",{className:"flex items-center gap-2",children:[
+              o.jsx("span",{className:"text-xs font-bold text-white/70",children:"Inspecionando perfil:"}),
+              o.jsx("div",{className:"flex gap-1 flex-wrap",children:profiles.map(p=>o.jsx("button",{onClick:()=>setTab("dossier",p.id),className:`ha-pill-btn ${p.id===inspProf.id?"active":""}`,style:{padding:".28rem .55rem"},children:p.name},p.id))})
+            ]}),
+            activeProf&&inspProf.id===activeProf.id&&o.jsx("button",{onClick:()=>mgr&&mgr.saveSnapshot("Checkpoint Dossiê",!0),className:"ha-pill-btn active-indigo",style:{padding:".3rem .6rem"},children:"📸 Novo Snapshot"})
+          ]}),
+          o.jsxs("div",{className:"ha-hero-card",style:{borderColor:(inspProf.accent||"#38bdf8")+"66"},children:[
+            o.jsxs("div",{className:"flex items-center justify-between flex-wrap gap-2",children:[
+              o.jsxs("div",{className:"flex items-center gap-2.5",children:[
+                o.jsx("div",{className:"ha-avatar-dot sm",style:{background:inspProf.accent||"#38bdf8"},children:(inspProf.name||"?").slice(0,2).toUpperCase()}),
+                o.jsxs("div",{children:[
+                  o.jsx("div",{className:"text-sm font-black text-white",children:inspProf.name}),
+                  o.jsxs("div",{className:"text-[10px] text-white/60",children:[inspProf.title," · ",__haFmtDur(inspProf.playTimeSec||0)," jogados · Mapa: ",__haMapNames[inspSum.map]||inspSum.map]})
+                ]})
+              ]}),
+              o.jsxs("div",{className:"flex gap-1.5 text-[11px] font-mono",children:[
+                o.jsxs("span",{className:"ha-stat-chip",children:["Nv.",inspSum.lv," (",inspSum.xp,"/",inspSum.lv*120," XP)"]}),
+                o.jsxs("span",{className:"ha-stat-chip gold",children:[inspSum.coins," GC"]})
+              ]})
+            ]}),
+            o.jsxs("div",{className:"ha-kpi-grid mt-2.5",children:[
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:inspSum.crafts}),o.jsx("span",{className:"ha-kpi-lb",children:"Sínteses"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:inspSum.reagents}),o.jsx("span",{className:"ha-kpi-lb",children:"Reagentes"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:inspSum.ops}),o.jsx("span",{className:"ha-kpi-lb",children:"Aparelhos"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:`${inspSum.compounds}/${totalSynth}`}),o.jsx("span",{className:"ha-kpi-lb",children:"Compostos"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:`${inspSum.missionsDone}/${__haCampaign.length}`}),o.jsx("span",{className:"ha-kpi-lb",children:"Missões"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:`${inspSum.achCount}/${totalAch}`}),o.jsx("span",{className:"ha-kpi-lb",children:"Conquistas"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:inspSum.furniture}),o.jsx("span",{className:"ha-kpi-lb",children:"Móveis Usados"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:inspSum.placed}),o.jsx("span",{className:"ha-kpi-lb",children:"Construídos"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:inspSum.contractsDone}),o.jsx("span",{className:"ha-kpi-lb",children:"Contratos"})]}),
+              o.jsxs("div",{className:"ha-kpi",children:[o.jsx("span",{className:"ha-kpi-val",children:inspSum.bought}),o.jsx("span",{className:"ha-kpi-lb",children:"Compras"})]})
+            ]})
+          ]}),
+          o.jsxs("div",{className:"ha-section",children:[
+            o.jsxs("div",{className:"ha-section-label",children:[o.jsx("span",{children:"🧪 Compostos Descobertos por este Perfil"}),o.jsxs("span",{className:"ha-badge",children:[inspSum.compounds,"/",totalSynth]})]}),
+            inspSum.compounds===0?o.jsx("div",{className:"text-[11px] text-white/45",children:"Nenhum composto sintetizado ainda neste save."}):o.jsx("div",{className:"flex flex-wrap gap-1.5",children:Object.entries((inspState.missionState&&inspState.missionState.stats&&inspState.missionState.stats.compoundsCrafted)||{}).map(([cid,cnt])=>{
+              const cbp=Cn[cid]||{name:cid};
+              return o.jsxs("span",{className:"ha-mini-pill",children:[o.jsx("span",{className:"inline-block w-2 h-2 rounded-full mr-1",style:{background:cbp.liquidColor||"#38bdf8"}}),cbp.name," ×",cnt]},cid);
+            })})
+          ]}),
+          o.jsxs("div",{className:"ha-section",children:[
+            o.jsxs("div",{className:"ha-section-label",children:[o.jsx("span",{children:"📸 Histórico de Saves (Pontos de Restauração)"}),o.jsx("span",{className:"ha-badge",children:(inspProf.saveHistory||[]).length})]}),
+            o.jsx("div",{className:"flex flex-col gap-1.5",children:(inspProf.saveHistory||[]).map(sn=>o.jsxs("div",{className:"ha-snap-row",children:[
+              o.jsxs("div",{className:"min-w-0 flex-1",children:[
+                o.jsxs("div",{className:"flex items-center gap-2",children:[
+                  o.jsx("span",{className:"text-xs font-bold text-white truncate",children:sn.label}),
+                  o.jsx("span",{className:"text-[9px] font-mono text-white/45",children:__haFmtDate(sn.savedAt)})
+                ]}),
+                o.jsxs("div",{className:"text-[10px] font-mono text-cyan-200/70",children:["Nv.",sn.level," · ",sn.coins," GC · ",__haMapNames[sn.map]||sn.map," · ",sn.missionsDone," missões · ",sn.compounds," compostos · ",sn.achievements," conquistas"]})
+              ]}),
+              o.jsx("button",{onClick:()=>{if(confirm(`Restaurar "${sn.label}" (${__haFmtDate(sn.savedAt)})?`))mgr&&mgr.restoreSnapshot(inspProf.id,sn.snapId)},className:"ha-pill-btn active-amber",style:{padding:".3rem .55rem",flexShrink:0},children:"⏪ Restaurar"})
+            ]},sn.snapId))})
+          ]}),
+          o.jsxs("div",{className:"ha-section",children:[
+            o.jsxs("div",{className:"ha-section-label",children:[o.jsx("span",{children:"📜 Diário do Perfil (Tudo que já fez)"}),o.jsx("span",{className:"ha-badge",children:(inspProf.activityLog||[]).length})]}),
+            o.jsx("div",{className:"flex flex-col gap-1 max-h-56 overflow-y-auto scrollbar-thin pr-1",children:(inspProf.activityLog||[]).length===0?o.jsx("div",{className:"text-[11px] text-white/45",children:"Nenhuma atividade registrada ainda."}):(inspProf.activityLog||[]).map((ev,idx)=>o.jsxs("div",{className:"ha-log-row",children:[
+              o.jsx("span",{className:"text-sm leading-none",children:ev.icon||"•"}),
+              o.jsxs("div",{className:"flex-1 min-w-0",children:[
+                o.jsx("div",{className:"text-[11px] font-semibold text-white/90 leading-tight",children:ev.text}),
+                ev.detail&&o.jsx("div",{className:"text-[9px] text-white/50 font-mono",children:ev.detail})
+              ]}),
+              o.jsx("span",{className:"text-[9px] font-mono text-white/35 flex-shrink-0",children:__haFmtDate(ev.at)})
+            ]},idx))})
+          ]})
+        ]}),
+
+        tab==="achievements"&&inspProf&&o.jsxs("div",{className:"flex flex-col gap-3",children:[
+          o.jsxs("div",{className:"flex items-center justify-between flex-wrap gap-2",children:[
+            o.jsxs("div",{className:"text-xs font-bold text-white",children:["🏆 Conquistas de ",o.jsx("span",{style:{color:inspProf.accent||"#38bdf8"},children:inspProf.name})," (",inspSum.achCount,"/",totalAch,")"]}),
+            o.jsx("div",{className:"flex gap-1 flex-wrap",children:profiles.map(p=>o.jsx("button",{onClick:()=>setTab("achievements",p.id),className:`ha-pill-btn ${p.id===inspProf.id?"active":""}`,style:{padding:".28rem .55rem"},children:p.name},p.id))})
+          ]}),
+          o.jsx("div",{className:"grid grid-cols-2 gap-2",children:(window.__haAchievements||[]).map(a=>{
+            const unlocked=(inspProf.achievements||[]).includes(a.id);
+            const pr=a.check(inspState,inspProf);
+            const pct=Math.min(100,Math.round((pr.cur/Math.max(1,pr.goal))*100));
+            return o.jsxs("div",{className:`ha-ach-card ${unlocked?"unlocked":""}`,children:[
+              o.jsxs("div",{className:"flex items-start gap-2",children:[
+                o.jsx("span",{className:"text-lg leading-none",style:{filter:unlocked?"none":"grayscale(1) opacity(.45)"},children:a.icon}),
+                o.jsxs("div",{className:"flex-1 min-w-0",children:[
+                  o.jsxs("div",{className:"flex items-center justify-between gap-1",children:[
+                    o.jsx("span",{className:"text-xs font-bold text-white leading-tight",children:a.title}),
+                    unlocked&&o.jsx("span",{className:"text-[9px] text-emerald-400 font-black",children:"✓"})
+                  ]}),
+                  o.jsx("div",{className:"text-[10px] text-white/60 leading-snug mt-0.5",children:a.desc})
+                ]})
+              ]}),
+              o.jsx("div",{className:"h-1.5 w-full bg-black/50 rounded-full overflow-hidden mt-2",children:o.jsx("div",{className:"h-full rounded-full",style:{width:`${unlocked?100:pct}%`,background:unlocked?"#4ade80":"#6366f1"}})}),
+              o.jsxs("div",{className:"flex justify-between mt-1 text-[9px] font-mono text-white/50",children:[
+                o.jsxs("span",{children:[unlocked?pr.goal:pr.cur,"/",pr.goal]}),
+                o.jsx("span",{className:"text-yellow-400/80",children:"+25 XP · +50 GC"})
+              ]})
+            ]},a.id);
+          })})
+        ]})
+      ]})
+    ]})
+  ]})});
+},
+HaCatalogStage=Wt.memo(({entry:entry,animId:animId,previewActive:previewActive,pulseTick:pulseTick})=>{
+  const isChar=entry.id==="player_character";
+  const Comp=!isChar?QT[entry.shape]:null;
+  const fakeItem=Ke.useMemo(()=>({id:"__cat_preview",blueprintId:entry.id,x:0,z:0,rotation:0,mapId:"preview",color:entry.color,previewAnim:animId,previewActive:previewActive}),[entry.id,entry.color,animId,previewActive]);
+  Ke.useEffect(()=>{
+    if(pulseTick>0)window.dispatchEvent(new CustomEvent("itemEvent___cat_preview",{detail:{type:"doubleclick"}}));
+  },[pulseTick]);
+  const cam=Ke.useMemo(()=>{
+    if(entry.cat==="npc")return{pos:[0,1.25,2.95],tgt:[0,.82,0]};
+    if(entry.cat==="pet")return{pos:[0,.85,1.85],tgt:[0,.22,0]};
+    if(entry.type==="ingredient"||(entry.type==="glassware"&&entry.shape!=="fume_hood"))return{pos:[.75,.75,1.25],tgt:[0,.25,0]};
+    if(["nuclear_reactor","supercomputer","fountain","tree_large","tree_pine","street_lamp","swing_set","wall","wall_double","wall_window","wall_double_window","wall_door","wall_door_wood","wardrobe","containment_chamber","bio_capsule","fume_hood","safety_shower","shower_cabin","refrigerator"].includes(entry.shape))return{pos:[2.4,2.1,3.5],tgt:[0,1.1,0]};
+    if(entry.type==="floor")return{pos:[1.3,1.5,1.7],tgt:[0,0,0]};
+    return{pos:[1.5,1.3,2.2],tgt:[0,.55,0]};
+  },[entry.cat,entry.type,entry.shape]);
+  return o.jsxs(TT,{shadows:!0,dpr:[1,1.5],camera:{position:cam.pos,fov:36},children:[
+    o.jsx("ambientLight",{intensity:.58}),
+    o.jsx("hemisphereLight",{args:["#e0f2fe","#1e293b",.75]}),
+    o.jsx("directionalLight",{position:[4,7,5],intensity:1.5,castShadow:!0}),
+    o.jsx("pointLight",{position:[-3,2,2],intensity:1.1,color:"#38bdf8"}),
+    o.jsx("pointLight",{position:[3,1.5,-2],intensity:1.0,color:"#fde68a"}),
+    o.jsxs("mesh",{rotation:[-Math.PI/2,0,0],position:[0,-.02,0],receiveShadow:!0,children:[
+      o.jsx("circleGeometry",{args:[2.2,32]}),
+      o.jsx("meshStandardMaterial",{color:"#0f172a",roughness:.85,metalness:.1})
+    ]}),
+    o.jsx("gridHelper",{args:[4,8,"#334155","#1e293b"],position:[0,-.015,0]}),
+    isChar?o.jsx(Ov,{previewMode:!0,action:animId||"idle",position:[0,0,0]}):Comp?o.jsx("group",{position:entry.wallDecor?[0,-.7,-.2]:[0,0,0],children:o.jsx(Comp,{color:entry.color,liquidColor:entry.liquidColor,item:fakeItem,previewAction:animId||"idle"})}):null,
+    o.jsx(PT,{enableZoom:!0,enablePan:!1,minDistance:.7,maxDistance:7.5,target:cam.tgt})
+  ]},entry.id);
+}),
+HaCatalogModal=()=>{
+  const full=Ve();
+  const close=full.toggleCatalog,buy=full.buyItem,selectTool=full.selectTool;
+  const[cat,setCat]=Ke.useState("all");
+  const[search,setSearch]=Ke.useState("");
+  const[onlyAnim,setOnlyAnim]=Ke.useState(!1);
+  const[sortBy,setSortBy]=Ke.useState("cat");
+  const[selId,setSelId]=Ke.useState("player_character");
+  const[animId,setAnimId]=Ke.useState("idle");
+  const[previewActive,setPreviewActive]=Ke.useState(!1);
+  const[pulseTick,setPulseTick]=Ke.useState(0);
+
+  const allEntries=Ke.useMemo(()=>{
+    const list=[
+      {id:"player_character",name:"Seu Cientista (Avatar)",type:"character",cat:"npc",shape:"player_character",level:1,price:0,desc:"Seu personagem jogável com 21 animações de laboratório, habilidades e bem-estar."}
+    ];
+    for(const item of Object.values(Cn)){
+      let c="furniture";
+      if(item.type==="character")c="npc";
+      else if(item.type==="pet"||item.id==="pet_bed"||item.id==="pet_bowl"||item.id==="pet_tree")c="pet";
+      else if(item.type==="equipment")c="equipment";
+      else if(item.type==="glassware")c="glassware";
+      else if(item.type==="ingredient")c="ingredient";
+      else if(item.type==="wall"||item.type==="floor"||__haAssetIds.has(item.id))c="assets";
+      else c="furniture";
+      if(item.type==="pet"&&item.hidden)continue;
+      list.push({...item,cat:c});
+    }
+    return list;
+  },[]);
+
+  const counts=Ke.useMemo(()=>{
+    const m={all:allEntries.length,furniture:0,equipment:0,glassware:0,ingredient:0,pet:0,npc:0,assets:0};
+    for(const e of allEntries)if(m[e.cat]!==void 0)m[e.cat]++;
+    return m;
+  },[allEntries]);
+
+  const filtered=Ke.useMemo(()=>{
+    const q=search.trim().toLowerCase();
+    let arr=allEntries.filter(e=>{
+      if(cat!=="all"&&e.cat!==cat)return!1;
+      if(onlyAnim&&!__haAnimInfo(e).hasAnim)return!1;
+      if(!q)return!0;
+      return (e.name+" "+e.id+" "+(e.formula||"")+" "+e.cat+" "+e.type+" "+(e.shape||"")).toLowerCase().includes(q);
+    });
+    if(sortBy==="name")arr=[...arr].sort((a,b)=>a.name.localeCompare(b.name));
+    else if(sortBy==="level")arr=[...arr].sort((a,b)=>(a.level||1)-(b.level||1)||a.name.localeCompare(b.name));
+    else if(sortBy==="price")arr=[...arr].sort((a,b)=>(b.price||0)-(a.price||0));
+    return arr;
+  },[allEntries,cat,search,onlyAnim,sortBy]);
+
+  const sel=allEntries.find(e=>e.id===selId)||filtered[0]||allEntries[0];
+  const aInfo=__haAnimInfo(sel);
+  const fMeta=window.__haFurnitureMeta?window.__haFurnitureMeta(sel):null;
+  const appOp=__haApparatusOps[sel.id];
+  const relRecipes=Ke.useMemo(()=>rS.filter(rc=>rc.target===sel.id||rc.ingredient===sel.id||rc.result===sel.id).slice(0,12),[sel.id]);
+  const invCount=full.inventory[sel.id]||0;
+  const discovered=!!(full.missionState&&full.missionState.stats&&full.missionState.stats.compoundsCrafted&&full.missionState.stats.compoundsCrafted[sel.id]);
+  const canBuy=!sel.hidden&&sel.type!=="character"&&sel.type!=="wall"&&sel.type!=="floor"&&sel.price>0;
+
+  const pickEntry=e=>{
+    hr("pickup");
+    setSelId(e.id);
+    setAnimId("idle");
+    setPreviewActive(!1);
+    setPulseTick(0);
+  };
+
+  const catTabs=[
+    {id:"all",lb:`Todos (${counts.all})`},
+    {id:"furniture",lb:`🪑 Móveis (${counts.furniture})`},
+    {id:"equipment",lb:`⚗️ Aparelhos (${counts.equipment})`},
+    {id:"glassware",lb:`🧪 Vidrarias/Quím. (${counts.glassware})`},
+    {id:"ingredient",lb:`🧫 Reagentes (${counts.ingredient})`},
+    {id:"pet",lb:`🐾 Animais (${counts.pet})`},
+    {id:"npc",lb:`🧑‍🔬 NPCs (${counts.npc})`},
+    {id:"assets",lb:`🧱 Assets (${counts.assets})`}
+  ];
+
+  const catEmoji={furniture:"🪑",equipment:"⚗️",glassware:"🧪",ingredient:"🧫",pet:"🐾",npc:"🧑‍🔬",assets:"🧱"};
+
+  return o.jsx("div",{className:"ha-modal-backdrop",onClick:close,children:o.jsxs("div",{className:"ha-catalog-modal",onClick:ev=>ev.stopPropagation(),children:[
+    o.jsxs("div",{className:"ha-menu-header",children:[
+      o.jsxs("div",{className:"flex items-center gap-2.5",children:[
+        o.jsx("span",{className:"text-xl",children:"📖"}),
+        o.jsxs("div",{children:[
+          o.jsx("div",{className:"text-sm font-black uppercase tracking-wider text-white",children:"Catálogo 3D Completo"}),
+          o.jsxs("div",{className:"text-[10px] text-cyan-200/70",children:["Exibindo ",filtered.length," de ",allEntries.length," itens · Móveis, NPCs, Animais, Aparelhos, Reagentes & Assets"]})
+        ]})
+      ]}),
+      o.jsxs("div",{className:"flex items-center gap-2",children:[
+        o.jsx("button",{onClick:()=>{close();full.openMenu("home")},className:"ha-pill-btn",style:{padding:".36rem .65rem"},children:"☰ Menu"}),
+        o.jsx("button",{onClick:close,className:"ha-close-btn",children:o.jsx(aS,{size:15})})
+      ]})
+    ]}),
+    o.jsxs("div",{className:"ha-cat-toolbar",children:[
+      o.jsx("input",{type:"text",value:search,onChange:ev=>setSearch(ev.target.value),placeholder:"🔍 Pesquisar móvel, animal, NPC, aparelho, reagente ou fórmula...",className:"ha-search-input flex-1"}),
+      o.jsx("button",{onClick:()=>setOnlyAnim(v=>!v),className:`ha-pill-btn ${onlyAnim?"active-amber":""}`,style:{padding:".42rem .7rem",whiteSpace:"nowrap"},children:"✨ Só Animados"}),
+      o.jsxs("select",{value:sortBy,onChange:ev=>setSortBy(ev.target.value),className:"ha-select",children:[
+        o.jsx("option",{value:"cat",children:"Ordem: Categoria"}),
+        o.jsx("option",{value:"name",children:"Ordem: Nome A–Z"}),
+        o.jsx("option",{value:"level",children:"Ordem: Nível"}),
+        o.jsx("option",{value:"price",children:"Ordem: Maior Preço"})
+      ]})
+    ]}),
+    o.jsx("div",{className:"ha-cat-tabs scrollbar-thin",children:catTabs.map(t=>o.jsx("button",{onClick:()=>setCat(t.id),className:`ha-pill-btn ${cat===t.id?"active":""}`,style:{padding:".34rem .62rem",whiteSpace:"nowrap"},children:t.lb},t.id))}),
+    o.jsxs("div",{className:"ha-cat-body",children:[
+      o.jsx("div",{className:"ha-cat-grid scrollbar-thin",children:filtered.length===0?o.jsx("div",{className:"text-xs text-white/45 text-center py-12 col-span-full",children:"Nenhum item encontrado com esses filtros."}):filtered.map(e=>{
+        const ai=__haAnimInfo(e);
+        const own=full.inventory[e.id]||0;
+        const isSel=sel&&sel.id===e.id;
+        return o.jsxs("div",{onClick:()=>pickEntry(e),className:`ha-cat-card ${isSel?"active":""}`,children:[
+          o.jsxs("div",{className:"flex items-center justify-between gap-1",children:[
+            o.jsx("span",{className:"text-sm leading-none",children:catEmoji[e.cat]||"📦"}),
+            o.jsxs("div",{className:"flex items-center gap-1",children:[
+              ai.hasAnim&&o.jsx("span",{className:"ha-dot-anim",title:"Possui animação 3D!"}),
+              (e.liquidColor||e.color)&&o.jsx("span",{className:"w-2.5 h-2.5 rounded-full border border-white/30",style:{background:e.liquidColor||e.color}})
+            ]})
+          ]}),
+          o.jsx("div",{className:"text-[11px] font-bold text-white leading-tight mt-1",children:e.name}),
+          e.formula&&o.jsx("div",{className:"text-[9px] font-mono text-cyan-300/80 truncate",children:e.formula}),
+          o.jsxs("div",{className:"flex items-center justify-between gap-1 mt-auto pt-1 text-[9px] font-mono text-white/55",children:[
+            o.jsx("span",{children:e.price>0?`${e.price} GC`:e.hidden?"Síntese":"Especial"}),
+            own>0?o.jsxs("span",{className:"text-emerald-400 font-bold",children:["x",own]}):o.jsxs("span",{children:["Nv.",e.level||1]})
+          ]})
+        ]},e.id);
+      })}),
+      o.jsxs("div",{className:"ha-cat-inspector scrollbar-thin",children:[
+        o.jsxs("div",{className:"ha-cat-viewport",children:[
+          o.jsx(HaCatalogStage,{entry:sel,animId:animId,previewActive:previewActive,pulseTick:pulseTick}),
+          o.jsx("div",{className:"absolute top-2 left-2 ha-badge",children:`${catEmoji[sel.cat]||""} ${sel.cat.toUpperCase()}`}),
+          aInfo.hasAnim&&o.jsx("div",{className:"absolute top-2 right-2 ha-badge",style:{background:"rgba(245,158,11,.22)",color:"#fde047",borderColor:"rgba(251,191,36,.45)"},children:"✨ Animado"}),
+          o.jsx("div",{className:"absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[9px] text-white/45 uppercase tracking-widest pointer-events-none",children:"Arraste 360° · Scroll p/ Zoom"})
+        ]}),
+        o.jsxs("div",{className:"flex items-start justify-between gap-2 mt-2.5",children:[
+          o.jsxs("div",{children:[
+            o.jsx("div",{className:"text-sm font-black text-white leading-tight",children:sel.name}),
+            o.jsxs("div",{className:"text-[10px] font-mono text-cyan-300/80",children:["ID: ",sel.id,sel.formula?` · ${sel.formula}`:"",` · Nv. ${sel.level||1}`]})
+          ]}),
+          o.jsxs("div",{className:"flex gap-1",children:[
+            discovered&&o.jsx("span",{className:"ha-badge",style:{background:"rgba(34,197,94,.2)",color:"#4ade80",borderColor:"rgba(74,222,128,.45)"},children:"✓ Descoberto"}),
+            invCount>0&&o.jsxs("span",{className:"ha-badge",children:["No inv.: x",invCount]})
+          ]})
+        ]}),
+        o.jsxs("div",{className:"ha-section mt-2",children:[
+          o.jsx("div",{className:"ha-section-label",children:o.jsx("span",{children:"🎬 Animações & Pré-visualização"})}),
+          o.jsx("div",{className:"text-[10px] text-white/65",children:aInfo.desc}),
+          (aInfo.mode==="char"||aInfo.mode==="pet")&&o.jsx("div",{className:"flex flex-wrap gap-1 mt-1",children:aInfo.anims.map(a=>o.jsx("button",{onClick:()=>{hr("pickup");setAnimId(a.id)},className:`ha-pill-btn ${animId===a.id?"active":""}`,style:{padding:".26rem .5rem",fontSize:".65rem"},children:a.lb},a.id))}),
+          (aInfo.mode==="active"||aInfo.mode==="toggle"||aInfo.mode==="both")&&o.jsxs("div",{className:"flex gap-1.5 mt-1",children:[
+            (aInfo.mode==="active"||aInfo.mode==="both")&&o.jsx("button",{onClick:()=>{hr("scan");setPreviewActive(v=>!v)},className:`ha-pill-btn flex-1 ${previewActive?"active-amber":""}`,children:previewActive?"⏹ Desativar Modo Ativo":"▶ Ativar Animação 3D"}),
+            (aInfo.mode==="toggle"||aInfo.mode==="both")&&o.jsx("button",{onClick:()=>{hr("pickup");setPulseTick(t=>t+1)},className:"ha-pill-btn active flex-1",children:"🔁 Alternar / Acionar"})
+          ]}),
+          aInfo.mode==="ambient"&&o.jsx("div",{className:"text-[10px] text-emerald-400 font-semibold mt-0.5",children:"✓ Animação contínua rodando ao vivo acima!"})
+        ]}),
+        (fMeta||appOp||sel.desc)&&o.jsxs("div",{className:"ha-section mt-2",children:[
+          o.jsx("div",{className:"ha-section-label",children:o.jsx("span",{children:"ℹ️ Interação & Uso no Jogo"})}),
+          sel.desc&&o.jsx("div",{className:"text-[11px] text-white/80",children:sel.desc}),
+          fMeta&&o.jsxs("div",{className:"text-[11px] text-cyan-200",children:["🪑 ",o.jsx("b",{children:fMeta.label})," — ",fMeta.desc]}),
+          appOp&&o.jsxs("div",{className:"text-[11px] text-emerald-300",children:["🔬 ",o.jsx("b",{children:appOp.label})," (+",appOp.xp," XP · +",appOp.coins," GC)"]})
+        ]}),
+        relRecipes.length>0&&o.jsxs("div",{className:"ha-section mt-2",children:[
+          o.jsxs("div",{className:"ha-section-label",children:[o.jsx("span",{children:"⚗️ Integrações Químicas"}),o.jsx("span",{className:"ha-badge",children:relRecipes.length})]}),
+          o.jsx("div",{className:"flex flex-col gap-1 max-h-36 overflow-y-auto scrollbar-thin pr-1",children:relRecipes.map((rc,i)=>{
+            const tN=(Cn[rc.target]&&Cn[rc.target].name)||rc.target,iN=(Cn[rc.ingredient]&&Cn[rc.ingredient].name)||rc.ingredient,rN=(Cn[rc.result]&&Cn[rc.result].name)||rc.result;
+            return o.jsxs("div",{className:"text-[10px] bg-black/35 rounded px-2 py-1 border border-white/10",children:[
+              o.jsxs("div",{className:"text-white/90 font-semibold",children:[tN," + ",iN," → ",o.jsx("span",{className:"text-cyan-300",children:rN})]}),
+              rc.formula&&o.jsx("div",{className:"text-[9px] font-mono text-white/50",children:rc.formula})
+            ]},i);
+          })})
+        ]}),
+        (canBuy||invCount>0)&&o.jsxs("div",{className:"flex gap-2 mt-2.5",children:[
+          canBuy&&o.jsxs("button",{disabled:full.coins<sel.price||(sel.level||1)>full.intelligence,onClick:()=>buy(sel.id,1),className:"flex-1 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer",children:(sel.level||1)>full.intelligence?`Requer Nv. ${sel.level}`:`🛒 Comprar (${sel.price} GC)`}),
+          invCount>0&&sel.type!=="ingredient"&&o.jsx("button",{onClick:()=>{selectTool(sel.id);close()},className:"flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer",children:"🔨 Colocar no Mapa"})
+        ]})
+      ]})
+    ]})
+  ]})});
+},
 C2=()=>{
-  const r=Ve(w=>w.coins),e=Ve(w=>w.intelligence),t=Ve(w=>w.xp),
-        n=Ve(w=>w.shopOpen),s=Ve(w=>w.inventoryOpen),l=Ve(w=>w.characterMenuOpen),
-        h=Ve(w=>w.mapMenuOpen),f=Ve(w=>w.buildModeOpen),
-        envOpen=Ve(w=>w.envMenuOpen),gfxOpen=Ve(w=>w.graphicsMenuOpen),
-        m=Ve(w=>w.toggleShop),g=Ve(w=>w.toggleInventory),y=Ve(w=>w.toggleCharacterMenu),
-        _=Ve(w=>w.toggleMapMenu),b=Ve(w=>w.toggleBuildMode),
-        tEnv=Ve(w=>w.toggleEnvMenu),tGfx=Ve(w=>w.toggleGraphicsMenu),
-        M=Ve(w=>w.addCoins),E=Ve(w=>w.selectedTool),I=Ve(w=>w.inventory),
-        A=Ve(w=>w.selectTool);
-  const collectInc=Ve(w=>w.collectPassiveIncome);
-  const incRate=Ve(w=>__haCalcPassive(w));
+  const full=Ve();
+  const r=full.coins,e=full.intelligence,t=full.xp,
+        n=full.shopOpen,s=full.inventoryOpen,l=full.characterMenuOpen,
+        h=full.mapMenuOpen,f=full.buildModeOpen,
+        envOpen=full.envMenuOpen,gfxOpen=full.graphicsMenuOpen,misOpen=full.missionsOpen,
+        menuOpen=full.menuOpen,catOpen=full.catalogOpen,
+        m=full.toggleShop,g=full.toggleInventory,y=full.toggleCharacterMenu,
+        _=full.toggleMapMenu,b=full.toggleBuildMode,
+        tEnv=full.toggleEnvMenu,tGfx=full.toggleGraphicsMenu,tMis=full.toggleMissions,
+        tMenu=full.toggleMenu,tCat=full.toggleCatalog,
+        E=full.selectedTool,I=full.inventory,A=full.selectTool;
+  const collectInc=full.collectPassiveIncome;
+  const incRate=__haCalcPassive(full);
+  const activeProf=window.__haSaveMgr?window.__haSaveMgr.getActiveProfile():null;
+  const readyCount=(()=>{
+    const ms=full.missionState||{completedCampaignIds:[],contracts:[]};
+    let cnt=0;
+    for(const c of __haCampaign)if(!(ms.completedCampaignIds||[]).includes(c.id)){const p=window.__haCampaignProg(c,full);if(p.cur>=p.goal)cnt++}
+    for(const c of (ms.contracts||[])){const cur=c.kind==="deliver"?(I[c.target]||0):(c.progress||0);if(cur>=c.goal)cnt++}
+    return cnt;
+  })();
   Ke.useEffect(()=>{const w=setInterval(()=>{collectInc()},5e3);return()=>clearInterval(w)},[collectInc]);
   return o.jsxs("div",{className:"pointer-events-none absolute inset-0 z-10 flex flex-col justify-between",children:[
     o.jsx(E2,{}),
     o.jsx(HaQuestHud,{}),
-    o.jsxs("div",{className:"h-14 bg-black/40 backdrop-blur-md border-b border-white/10 flex items-center justify-between px-6 z-20 pointer-events-auto",children:[
-      o.jsx("div",{className:"flex items-center gap-4",children:o.jsx("div",{className:"flex flex-col",children:o.jsx("span",{className:"text-sm font-semibold uppercase tracking-wider text-white",children:"Hotel Alchy"})})}),
+    o.jsx(HaToasts,{}),
+    o.jsxs("div",{className:"h-14 bg-black/40 backdrop-blur-md border-b border-white/10 flex items-center justify-between px-4 z-20 pointer-events-auto gap-2",children:[
       o.jsxs("div",{className:"flex items-center gap-2",children:[
+        o.jsxs("button",{onClick:()=>tMenu("home"),className:`ha-topbar-btn ${menuOpen?"active":""}`,title:"Menu Principal, Saves, Novo Jogo, Dossiê e Conquistas",children:[
+          o.jsx("span",{children:"☰ Menu"}),
+          activeProf&&o.jsx("span",{className:"text-[10px] font-bold px-1.5 py-0.5 rounded-full",style:{background:(activeProf.accent||"#38bdf8")+"33",color:activeProf.accent||"#7dd3fc"},children:activeProf.name})
+        ]}),
+        o.jsx("button",{onClick:tCat,className:`ha-topbar-btn ${catOpen?"active":""}`,title:"Catálogo 3D de Móveis, NPCs, Animais, Aparelhos e Assets",children:"📖 Catálogo"}),
+        o.jsx("button",{onClick:()=>window.__haSaveMgr&&window.__haSaveMgr.saveSnapshot("Save Rápido",!0),className:"ha-topbar-btn",title:"Salvar progresso agora no histórico",children:"💾"})
+      ]}),
+      o.jsxs("div",{className:"flex items-center gap-2",children:[
+        o.jsxs("button",{onClick:()=>tMis(),className:`ha-topbar-btn ${misOpen?"active":""}`,title:"Central de Missões, Contratos e Receituário Químico",children:[
+          o.jsx("span",{children:"📋 Missões"}),
+          readyCount>0&&o.jsx("span",{className:"ha-ready-pill",children:readyCount})
+        ]}),
         o.jsx(HaEnvPill,{envOpen:envOpen,onToggle:tEnv}),
         o.jsx("button",{onClick:tGfx,className:`ha-topbar-btn ${gfxOpen?"active":""}`,title:"Opções de Gráfico e Otimização",children:"⚙️ Gráficos"}),
         o.jsxs("div",{className:"bg-black/40 px-3 py-1.5 rounded-full border border-blue-500/30 flex items-center gap-2",children:[
@@ -7023,6 +9007,9 @@ C2=()=>{
     f&&o.jsx(M2,{}),
     envOpen&&o.jsx(HaEnvPanel,{}),
     gfxOpen&&o.jsx(HaGraphicsPanel,{}),
+    misOpen&&o.jsx(HaMissionsPanel,{}),
+    menuOpen&&o.jsx(HaGameMenuModal,{}),
+    catOpen&&o.jsx(HaCatalogModal,{}),
     o.jsx(S2,{}),
     o.jsx(T2,{}),
     o.jsx(A2,{}),
@@ -7048,7 +9035,7 @@ C2=()=>{
       o.jsx(C1,{icon:qT,label:"Todos",onClick:g,active:s,gradientFrom:"from-green-400",gradientTo:"to-emerald-600",textColor:"text-green-500"})
     ]})
   ]});
-};function oS(r){const[e,t]=Ke.useState(!1),n=Ke.useRef(0),s=Ke.useRef(null);return Ke.useEffect(()=>{if(!r)return;const l=h=>{h.detail.type==="doubleclick"&&(t(!0),n.current=0)};return window.addEventListener(`itemEvent_${r}`,l),()=>window.removeEventListener(`itemEvent_${r}`,l)},[r]),hi((l,h)=>{if(e&&s.current){n.current+=h*15;const f=n.current;if(f>Math.PI)t(!1),s.current.scale.set(1,1,1);else{const m=Math.sin(f)*.2;s.current.scale.set(1+m*.5,1-m,1+m*.5)}}}),s}const Nh=()=>1,Qr=({color:r,op:e})=>o.jsx("meshStandardMaterial",{color:r,roughness:.9,transparent:e<1,opacity:e,depthWrite:e===1}),R2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[-.4,.45,-.4],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[.4,.45,-.4],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[-.4,.45,.4],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[.4,.45,.4],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.95,0],receiveShadow:!0,castShadow:!0,children:[o.jsx("boxGeometry",{args:[1.2,.1,1.2]}),o.jsx("meshStandardMaterial",{color:"#3d2b1f",roughness:.9})]})]}),I2=({color:r="#ffffff",liquidColor:e,...t})=>{const n=Ke.useRef(null);return hi(s=>{n.current&&(n.current.position.y=.2+Math.sin(s.clock.elapsedTime*2)*.01)}),o.jsxs("group",{...t,children:[o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.2,.2,.5,16,1,!0]}),o.jsx("meshPhysicalMaterial",{color:r,transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9,side:Cr})]}),o.jsxs("mesh",{position:[0,.01,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.19,.19,.02,16]}),o.jsx("meshPhysicalMaterial",{color:r,transparent:!0,opacity:.3})]}),e&&o.jsxs("mesh",{ref:n,position:[0,.2,0],children:[o.jsx("cylinderGeometry",{args:[.18,.18,.35,16]}),o.jsx("meshPhysicalMaterial",{color:e,transparent:!0,opacity:.8})]})]})},N2=({color:r="#ffffff",liquidColor:e,...t})=>{const n=Ke.useRef(null);return hi(s=>{n.current&&(n.current.position.y=.15+Math.sin(s.clock.elapsedTime*3)*.01)}),o.jsxs("group",{...t,children:[o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.1,.3,.4,16,1,!0]}),o.jsx("meshPhysicalMaterial",{color:r,transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9,side:Cr})]}),o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.1,.1,.2,16,1,!0]}),o.jsx("meshPhysicalMaterial",{color:r,transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9,side:Cr})]}),e&&o.jsxs("mesh",{ref:n,position:[0,.15,0],children:[o.jsx("cylinderGeometry",{args:[.09,.28,.25,16]}),o.jsx("meshPhysicalMaterial",{color:e,transparent:!0,opacity:.8})]})]})},j2=r=>{const e=Ke.useRef(null);return hi(t=>{if(e.current){const n=1+Math.sin(t.clock.elapsedTime*20)*.1;e.current.scale.set(n,n*1.2,n)}}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.25,.25,.1,32]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.4,16]}),o.jsx("meshStandardMaterial",{color:"#9ca3af",metalness:.8,roughness:.2})]}),o.jsxs("mesh",{ref:e,position:[0,.5,0],children:[o.jsx("coneGeometry",{args:[.08,.2,16]}),o.jsx("meshBasicMaterial",{color:"#60a5fa",transparent:!0,opacity:.8,blending:ey})]})]})},D2=({color:r="#ffffff",...e})=>o.jsxs("group",{...e,children:[o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,.5,16]}),o.jsx("meshStandardMaterial",{color:r,roughness:.6,transparent:!0,opacity:.8})]}),o.jsxs("mesh",{position:[0,.55,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.15,.1,16]}),o.jsx("meshStandardMaterial",{color:r,roughness:.6,transparent:!0,opacity:.9})]}),o.jsxs("mesh",{position:[0,.62,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.05,16]}),o.jsx("meshStandardMaterial",{color:"#334155",roughness:.8})]})]}),P2=({color:r="#ffffff",...e})=>o.jsxs("group",{...e,children:[o.jsxs("mesh",{position:[0,.02,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.1,.04,16]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",roughness:.2})]}),o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.12,16,16,0,Math.PI*2,0,Math.PI/2.5]}),o.jsx("meshStandardMaterial",{color:r,roughness:.9})]})]}),L2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.1,.5]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",roughness:.7})]}),o.jsxs("mesh",{position:[0,.1,.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.05,.15]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.12,.15],castShadow:!0,children:[o.jsx("planeGeometry",{args:[.25,.1]}),o.jsx("meshBasicMaterial",{color:"#10b981"})]}),o.jsxs("mesh",{position:[0,.15,-.1],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.2,.2,.02,32]}),o.jsx("meshStandardMaterial",{color:"#94a3b8",metalness:.8,roughness:.2})]})]}),U2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.1,.4]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.4,-.1],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.08,.08,.6,16]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.3,.05],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.25,.05,.25]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.65,0],castShadow:!0,rotation:[.5,0,0],children:[o.jsx("cylinderGeometry",{args:[.04,.04,.3,16]}),o.jsx("meshStandardMaterial",{color:"#94a3b8",metalness:.5})]}),o.jsxs("mesh",{position:[0,.45,.05],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.06,.03,.15,16]}),o.jsx("meshStandardMaterial",{color:"#94a3b8",metalness:.8})]})]}),z2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.05,.2]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.9})]}),o.jsxs("mesh",{position:[0,.3,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.05,.2]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.9})]}),o.jsxs("mesh",{position:[-.35,.175,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.25,.2]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.9})]}),o.jsxs("mesh",{position:[.35,.175,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.25,.2]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.9})]}),[-.2,0,.2].map((e,t)=>o.jsxs("group",{position:[e,.2,0],children:[o.jsxs("mesh",{castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.04,.04,.3,16,1,!1]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]}),o.jsxs("mesh",{position:[0,-.1,0],children:[o.jsx("cylinderGeometry",{args:[.03,.03,.1,16]}),o.jsx("meshPhysicalMaterial",{color:["#ef4444","#3b82f6","#10b981"][t],transparent:!0,opacity:.8})]})]},t))]}),O2=r=>{const e=Nh(r.item);return o.jsxs("group",{...r,children:[o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[0,1.5,0],children:[o.jsx("boxGeometry",{args:[1,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{position:[0,.25,0],children:[o.jsx("boxGeometry",{args:[1,.5,.23]}),o.jsx(Qr,{color:"#e2e8f0",op:e})]})]})},B2=r=>{const e=Nh(r.item);return o.jsxs("group",{...r,children:[o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[.5,1.5,0],children:[o.jsx("boxGeometry",{args:[2,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{position:[.5,.25,0],children:[o.jsx("boxGeometry",{args:[2,.5,.23]}),o.jsx(Qr,{color:"#e2e8f0",op:e})]})]})},F2=r=>{const e=Nh(r.item);return o.jsxs("group",{...r,children:[o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[-.35,1.5,0],children:[o.jsx("boxGeometry",{args:[.3,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[.35,1.5,0],children:[o.jsx("boxGeometry",{args:[.3,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[0,.5,0],children:[o.jsx("boxGeometry",{args:[.4,1,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[0,2.75,0],children:[o.jsx("boxGeometry",{args:[.4,.5,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{position:[0,1.75,0],children:[o.jsx("boxGeometry",{args:[.4,1.5,.05]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:e<1?e:.4,roughness:.1,clearcoat:1,reflectivity:.9,depthWrite:e===1})]})]})},k2=r=>{const e=Nh(r.item);return o.jsxs("group",{...r,children:[o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[-.25,1.5,0],children:[o.jsx("boxGeometry",{args:[.5,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[1.25,1.5,0],children:[o.jsx("boxGeometry",{args:[.5,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[.5,.5,0],children:[o.jsx("boxGeometry",{args:[1,1,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[.5,2.75,0],children:[o.jsx("boxGeometry",{args:[1,.5,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{position:[.5,1.75,0],children:[o.jsx("boxGeometry",{args:[1,1.5,.05]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:e<1?e:.4,roughness:.1,clearcoat:1,reflectivity:.9,depthWrite:e===1})]})]})},oE=r=>{const t=Ke.useRef(null),f=1;return hi((y,_)=>{if(t.current&&window.characterWorldPos&&r.item){const dx=window.characterWorldPos.x-r.item.x,dz=window.characterWorldPos.z-r.item.z,b=(dx*dx+dz*dz)<4?-Math.PI/2:0;t.current.rotation.y+=(b-t.current.rotation.y)*Math.min(1,10*_)}}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{castShadow:f===1,receiveShadow:!0,position:[-.45,1.5,0],children:[o.jsx("boxGeometry",{args:[.1,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:f})]}),o.jsxs("mesh",{castShadow:f===1,receiveShadow:!0,position:[.45,1.5,0],children:[o.jsx("boxGeometry",{args:[.1,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:f})]}),o.jsxs("mesh",{castShadow:f===1,receiveShadow:!0,position:[0,2.5,0],children:[o.jsx("boxGeometry",{args:[.8,1,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:f})]}),o.jsx("group",{position:[-.4,0,0],ref:t,children:o.jsxs("group",{position:[.4,0,0],children:[o.jsxs("mesh",{castShadow:f===1,receiveShadow:!0,position:[0,1,0],children:[o.jsx("boxGeometry",{args:[.8,2,.05]}),o.jsx("meshStandardMaterial",{color:"#3b82f6",roughness:.8,transparent:f<1,opacity:f,depthWrite:f===1})]}),o.jsxs("mesh",{castShadow:f===1,receiveShadow:!0,position:[.3,1,.05],children:[o.jsx("sphereGeometry",{args:[.04,16,16]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",metalness:.5,transparent:f<1,opacity:f,depthWrite:f===1})]})]})})]})},G2=r=>o.jsxs("mesh",{...r,rotation:[-Math.PI/2,0,0],position:[0,-.005,0],receiveShadow:!0,children:[o.jsx("planeGeometry",{args:[1,1]}),o.jsx("meshStandardMaterial",{color:"#ffffff",roughness:.2,metalness:.1}),o.jsxs("mesh",{position:[0,0,.001],children:[o.jsx("planeGeometry",{args:[1,1]}),o.jsx("meshStandardMaterial",{wireframe:!0,color:"#e2e8f0",transparent:!0,opacity:.5})]})]}),H2=r=>o.jsxs("mesh",{...r,rotation:[-Math.PI/2,0,0],position:[0,-.005,0],receiveShadow:!0,children:[o.jsx("planeGeometry",{args:[1,1]}),o.jsx("meshStandardMaterial",{color:"#b45309",roughness:.8})]}),V2=r=>o.jsxs("mesh",{...r,rotation:[-Math.PI/2,0,0],position:[0,-.005,0],receiveShadow:!0,children:[o.jsx("planeGeometry",{args:[1,1]}),o.jsx("meshStandardMaterial",{color:"#facc15",roughness:.9}),o.jsxs("mesh",{position:[0,0,.001],children:[o.jsx("planeGeometry",{args:[.8,.8]}),o.jsx("meshStandardMaterial",{color:"#000000"})]})]}),W2=r=>{
+};function oS(r){const[e,t]=Ke.useState(!1),n=Ke.useRef(0),s=Ke.useRef(null);return Ke.useEffect(()=>{if(!r)return;const l=h=>{h.detail.type==="doubleclick"&&(t(!0),n.current=0)};return window.addEventListener(`itemEvent_${r}`,l),()=>window.removeEventListener(`itemEvent_${r}`,l)},[r]),hi((l,h)=>{if(e&&s.current){n.current+=h*15;const f=n.current;if(f>Math.PI)t(!1),s.current.scale.set(1,1,1);else{const m=Math.sin(f)*.2;s.current.scale.set(1+m*.5,1-m,1+m*.5)}}}),s}const Nh=()=>1,Qr=({color:r,op:e})=>o.jsx("meshStandardMaterial",{color:r,roughness:.9,transparent:e<1,opacity:e,depthWrite:e===1}),R2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[-.4,.45,-.4],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[.4,.45,-.4],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[-.4,.45,.4],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[.4,.45,.4],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.95,0],receiveShadow:!0,castShadow:!0,children:[o.jsx("boxGeometry",{args:[1.2,.1,1.2]}),o.jsx("meshStandardMaterial",{color:"#3d2b1f",roughness:.9})]})]}),I2=({color:r="#ffffff",liquidColor:e,...t})=>{const n=Ke.useRef(null);return hi(s=>{n.current&&(n.current.position.y=.2+Math.sin(s.clock.elapsedTime*2)*.01)}),o.jsxs("group",{...t,children:[o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.2,.2,.5,16,1,!0]}),o.jsx("meshPhysicalMaterial",{color:r,transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9,side:Cr})]}),o.jsxs("mesh",{position:[0,.01,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.19,.19,.02,16]}),o.jsx("meshPhysicalMaterial",{color:r,transparent:!0,opacity:.3})]}),e&&o.jsxs("mesh",{ref:n,position:[0,.2,0],children:[o.jsx("cylinderGeometry",{args:[.18,.18,.35,16]}),o.jsx("meshPhysicalMaterial",{color:e,transparent:!0,opacity:.8})]})]})},N2=({color:r="#ffffff",liquidColor:e,...t})=>{const n=Ke.useRef(null);return hi(s=>{n.current&&(n.current.position.y=.15+Math.sin(s.clock.elapsedTime*3)*.01)}),o.jsxs("group",{...t,children:[o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.1,.3,.4,16,1,!0]}),o.jsx("meshPhysicalMaterial",{color:r,transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9,side:Cr})]}),o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.1,.1,.2,16,1,!0]}),o.jsx("meshPhysicalMaterial",{color:r,transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9,side:Cr})]}),e&&o.jsxs("mesh",{ref:n,position:[0,.15,0],children:[o.jsx("cylinderGeometry",{args:[.09,.28,.25,16]}),o.jsx("meshPhysicalMaterial",{color:e,transparent:!0,opacity:.8})]})]})},j2=r=>{const e=Ke.useRef(null),e2=Ke.useRef(null);const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);return hi(t=>{const tm=t.clock.elapsedTime;if(e.current){const n=(act?1.35:1)+Math.sin(tm*22)*.14;e.current.scale.set(n,n*(act?1.45:1.2),n)}if(e2.current){const n2=(act?1.2:1)+Math.cos(tm*28)*.12;e2.current.scale.set(n2,n2*1.15,n2)}}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.25,.25,.1,32]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.4,16]}),o.jsx("meshStandardMaterial",{color:"#9ca3af",metalness:.8,roughness:.2})]}),o.jsxs("mesh",{ref:e,position:[0,.52,0],children:[o.jsx("coneGeometry",{args:[.085,.22,16]}),o.jsx("meshBasicMaterial",{color:act?"#fb923c":"#38bdf8",transparent:!0,opacity:.78,blending:ey})]}),o.jsxs("mesh",{ref:e2,position:[0,.49,0],children:[o.jsx("coneGeometry",{args:[.045,.13,12]}),o.jsx("meshBasicMaterial",{color:act?"#fef08a":"#e0f2fe",transparent:!0,opacity:.92,blending:ey})]})]})},D2=({color:r="#ffffff",...e})=>o.jsxs("group",{...e,children:[o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,.5,16]}),o.jsx("meshStandardMaterial",{color:r,roughness:.6,transparent:!0,opacity:.8})]}),o.jsxs("mesh",{position:[0,.55,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.15,.1,16]}),o.jsx("meshStandardMaterial",{color:r,roughness:.6,transparent:!0,opacity:.9})]}),o.jsxs("mesh",{position:[0,.62,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.05,16]}),o.jsx("meshStandardMaterial",{color:"#334155",roughness:.8})]})]}),P2=({color:r="#ffffff",...e})=>o.jsxs("group",{...e,children:[o.jsxs("mesh",{position:[0,.02,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.1,.04,16]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",roughness:.2})]}),o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.12,16,16,0,Math.PI*2,0,Math.PI/2.5]}),o.jsx("meshStandardMaterial",{color:r,roughness:.9})]})]}),L2=r=>{const pan=Ke.useRef(null);const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);return hi(st=>{if(pan.current)pan.current.position.y=act?.135+Math.sin(st.clock.elapsedTime*12)*.008:.15}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.1,.5]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",roughness:.7})]}),o.jsxs("mesh",{position:[0,.1,.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.05,.15]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.126,.15],rotation:[-Math.PI/2,0,0],children:[o.jsx("planeGeometry",{args:[.25,.1]}),o.jsx("meshBasicMaterial",{color:act?"#4ade80":"#10b981"})]}),o.jsxs("mesh",{ref:pan,position:[0,.15,-.1],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.2,.2,.02,32]}),o.jsx("meshStandardMaterial",{color:"#94a3b8",metalness:.8,roughness:.2})]})]})},U2=r=>{const lens=Ke.useRef(null);const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);return hi(st=>{if(lens.current)lens.current.position.y=.45+(act?Math.sin(st.clock.elapsedTime*8)*.025:0)}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.1,.4]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.4,-.1],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.08,.08,.6,16]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.3,.05],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.25,.05,.25]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.33,.05],rotation:[-Math.PI/2,0,0],children:[o.jsx("circleGeometry",{args:[.045,16]}),o.jsx("meshBasicMaterial",{color:act?"#38bdf8":"#1e293b"})]}),o.jsxs("mesh",{position:[0,.65,0],castShadow:!0,rotation:[.5,0,0],children:[o.jsx("cylinderGeometry",{args:[.04,.04,.3,16]}),o.jsx("meshStandardMaterial",{color:"#94a3b8",metalness:.5})]}),o.jsxs("mesh",{ref:lens,position:[0,.45,.05],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.06,.03,.15,16]}),o.jsx("meshStandardMaterial",{color:"#94a3b8",metalness:.8})]})]})},z2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.05,.2]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.9})]}),o.jsxs("mesh",{position:[0,.3,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.05,.2]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.9})]}),o.jsxs("mesh",{position:[-.35,.175,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.25,.2]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.9})]}),o.jsxs("mesh",{position:[.35,.175,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.25,.2]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.9})]}),[-.2,0,.2].map((e,t)=>o.jsxs("group",{position:[e,.2,0],children:[o.jsxs("mesh",{castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.04,.04,.3,16,1,!1]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]}),o.jsxs("mesh",{position:[0,-.1,0],children:[o.jsx("cylinderGeometry",{args:[.03,.03,.1,16]}),o.jsx("meshPhysicalMaterial",{color:["#ef4444","#3b82f6","#10b981"][t],transparent:!0,opacity:.8})]})]},t))]}),O2=r=>{const e=Nh(r.item);return o.jsxs("group",{...r,children:[o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[0,1.5,0],children:[o.jsx("boxGeometry",{args:[1,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{position:[0,.25,0],children:[o.jsx("boxGeometry",{args:[1,.5,.23]}),o.jsx(Qr,{color:"#e2e8f0",op:e})]})]})},B2=r=>{const e=Nh(r.item);return o.jsxs("group",{...r,children:[o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[.5,1.5,0],children:[o.jsx("boxGeometry",{args:[2,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{position:[.5,.25,0],children:[o.jsx("boxGeometry",{args:[2,.5,.23]}),o.jsx(Qr,{color:"#e2e8f0",op:e})]})]})},F2=r=>{const e=Nh(r.item);return o.jsxs("group",{...r,children:[o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[-.35,1.5,0],children:[o.jsx("boxGeometry",{args:[.3,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[.35,1.5,0],children:[o.jsx("boxGeometry",{args:[.3,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[0,.5,0],children:[o.jsx("boxGeometry",{args:[.4,1,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[0,2.75,0],children:[o.jsx("boxGeometry",{args:[.4,.5,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{position:[0,1.75,0],children:[o.jsx("boxGeometry",{args:[.4,1.5,.05]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:e<1?e:.4,roughness:.1,clearcoat:1,reflectivity:.9,depthWrite:e===1})]})]})},k2=r=>{const e=Nh(r.item);return o.jsxs("group",{...r,children:[o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[-.25,1.5,0],children:[o.jsx("boxGeometry",{args:[.5,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[1.25,1.5,0],children:[o.jsx("boxGeometry",{args:[.5,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[.5,.5,0],children:[o.jsx("boxGeometry",{args:[1,1,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{castShadow:e===1,receiveShadow:!0,position:[.5,2.75,0],children:[o.jsx("boxGeometry",{args:[1,.5,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:e})]}),o.jsxs("mesh",{position:[.5,1.75,0],children:[o.jsx("boxGeometry",{args:[1,1.5,.05]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:e<1?e:.4,roughness:.1,clearcoat:1,reflectivity:.9,depthWrite:e===1})]})]})},oE=r=>{const t=Ke.useRef(null),f=1;return hi((y,_)=>{if(t.current&&r.item){const openPrev=!!r.item.previewActive;let near=!1;if(!openPrev&&window.characterWorldPos&&r.item.mapId!=="preview"){const dx=window.characterWorldPos.x-r.item.x,dz=window.characterWorldPos.z-r.item.z;near=(dx*dx+dz*dz)<4}const b=(openPrev||near)?-Math.PI/2:0;t.current.rotation.y+=(b-t.current.rotation.y)*Math.min(1,10*_)}}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{castShadow:f===1,receiveShadow:!0,position:[-.45,1.5,0],children:[o.jsx("boxGeometry",{args:[.1,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:f})]}),o.jsxs("mesh",{castShadow:f===1,receiveShadow:!0,position:[.45,1.5,0],children:[o.jsx("boxGeometry",{args:[.1,3,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:f})]}),o.jsxs("mesh",{castShadow:f===1,receiveShadow:!0,position:[0,2.5,0],children:[o.jsx("boxGeometry",{args:[.8,1,.2]}),o.jsx(Qr,{color:r.color||"#f8fafc",op:f})]}),o.jsx("group",{position:[-.4,0,0],ref:t,children:o.jsxs("group",{position:[.4,0,0],children:[o.jsxs("mesh",{castShadow:f===1,receiveShadow:!0,position:[0,1,0],children:[o.jsx("boxGeometry",{args:[.8,2,.05]}),o.jsx("meshStandardMaterial",{color:"#3b82f6",roughness:.8,transparent:f<1,opacity:f,depthWrite:f===1})]}),o.jsxs("mesh",{castShadow:f===1,receiveShadow:!0,position:[.3,1,.05],children:[o.jsx("sphereGeometry",{args:[.04,16,16]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",metalness:.5,transparent:f<1,opacity:f,depthWrite:f===1})]})]})})]})},G2=r=>o.jsxs("mesh",{...r,rotation:[-Math.PI/2,0,0],position:[0,-.005,0],receiveShadow:!0,children:[o.jsx("planeGeometry",{args:[1,1]}),o.jsx("meshStandardMaterial",{color:"#ffffff",roughness:.2,metalness:.1}),o.jsxs("mesh",{position:[0,0,.001],children:[o.jsx("planeGeometry",{args:[1,1]}),o.jsx("meshStandardMaterial",{wireframe:!0,color:"#e2e8f0",transparent:!0,opacity:.5})]})]}),H2=r=>o.jsxs("mesh",{...r,rotation:[-Math.PI/2,0,0],position:[0,-.005,0],receiveShadow:!0,children:[o.jsx("planeGeometry",{args:[1,1]}),o.jsx("meshStandardMaterial",{color:"#b45309",roughness:.8})]}),V2=r=>o.jsxs("mesh",{...r,rotation:[-Math.PI/2,0,0],position:[0,-.005,0],receiveShadow:!0,children:[o.jsx("planeGeometry",{args:[1,1]}),o.jsx("meshStandardMaterial",{color:"#facc15",roughness:.9}),o.jsxs("mesh",{position:[0,0,.001],children:[o.jsx("planeGeometry",{args:[.8,.8]}),o.jsx("meshStandardMaterial",{color:"#000000"})]})]}),W2=r=>{
   const season=Ve(s=>s.environment.season);
   const isGrass=r.color==="#4ade80";
   const col=isGrass?(season==="winter"?"#dbeafe":season==="autumn"?"#a3a635":season==="summer"?"#22c55e":"#4ade80"):(r.color||"#94a3b8");
@@ -7056,7 +9043,7 @@ C2=()=>{
     o.jsx("planeGeometry",{args:[1,1]}),
     o.jsx("meshStandardMaterial",{color:col,roughness:isGrass&&season==="winter"?.75:.92})
   ]});
-},X2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1.5,.48],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,1.2,.05]}),o.jsx("meshStandardMaterial",{color:"#ffffff",roughness:.2,metalness:.1})]}),o.jsxs("mesh",{position:[0,1.5,.47],children:[o.jsx("boxGeometry",{args:[.85,1.25,.04]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),q2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1.5,.35],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.05,.3]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[-.3,1.4,.45],children:[o.jsx("boxGeometry",{args:[.05,.2,.1]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[.3,1.4,.45],children:[o.jsx("boxGeometry",{args:[.05,.2,.1]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),Y2=r=>o.jsxs("group",{...r,position:[0,1.2,.4],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.1,.1,.4,16]}),o.jsx("meshStandardMaterial",{color:"#ef4444",roughness:.4})]}),o.jsxs("mesh",{position:[0,.2,0],children:[o.jsx("sphereGeometry",{args:[.1,16,16,0,Math.PI*2,0,Math.PI/2]}),o.jsx("meshStandardMaterial",{color:"#ef4444",roughness:.4})]}),o.jsxs("mesh",{position:[0,.25,0],children:[o.jsx("cylinderGeometry",{args:[.02,.02,.1,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[.05,.28,0],rotation:[0,0,-Math.PI/4],children:[o.jsx("cylinderGeometry",{args:[.015,.015,.15,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]})]}),Z2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.02,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,.04,32,1,!1]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]}),o.jsxs("mesh",{position:[0,.021,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.14,.14,.02,32]}),o.jsx("meshPhysicalMaterial",{color:"#fcd34d",transparent:!0,opacity:.8})]})]}),Q2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,-.1],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.2,.1,.15]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.2,-.1],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.3,8]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.4,-.05],castShadow:!0,rotation:[.1,0,0],children:[o.jsx("boxGeometry",{args:[.6,.35,.05]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[0,.4,-.02],rotation:[.1,0,0],children:[o.jsx("planeGeometry",{args:[.55,.3]}),o.jsx("meshBasicMaterial",{color:"#38bdf8"})]}),o.jsxs("mesh",{position:[0,.02,.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.5,.02,.15]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]}),K2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.02,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.08,.08,.04,32]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]}),o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.04,.04,.4,32,1,!1]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]})]}),J2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.12,32,32]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]}),o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.03,.03,.2,32,1,!1]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]})]}),$2=r=>{const[e,t]=Wt.useState(!1),[n,s]=Wt.useState(!1),l=Wt.useRef(null),h=Wt.useRef(null);return Wt.useEffect(()=>{if(!r.item)return;const f=m=>{m.detail.type==="doubleclick"&&(!e&&!n?t(!0):e&&!n?(t(!1),setTimeout(()=>s(!0),500)):!e&&n&&s(!1))};return window.addEventListener(`itemEvent_${r.item.id}`,f),()=>window.removeEventListener(`itemEvent_${r.item.id}`,f)},[r.item,e,n]),hi((f,m)=>{if(h.current){const g=e?-Math.PI/1.5:0;h.current.rotation.x=aa.lerp(h.current.rotation.x,g,10*m)}n&&l.current&&(l.current.rotation.y+=20*m)}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.15,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.3,.4]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",roughness:.6})]}),o.jsxs("mesh",{position:[0,.28,0],children:[o.jsx("cylinderGeometry",{args:[.16,.16,.05,32]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("group",{ref:l,position:[0,.28,0],children:[o.jsxs("mesh",{children:[o.jsx("cylinderGeometry",{args:[.12,.12,.04,8]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),[...Array(6)].map((f,m)=>o.jsxs("mesh",{position:[Math.sin(m*Math.PI/3)*.08,.02,Math.cos(m*Math.PI/3)*.08],children:[o.jsx("cylinderGeometry",{args:[.015,.015,.02,16]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]},m))]}),o.jsxs("mesh",{position:[0,.15,.2],children:[o.jsx("boxGeometry",{args:[.2,.1,.01]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[-.05,.15,.206],children:[o.jsx("planeGeometry",{args:[.08,.05]}),o.jsx("meshBasicMaterial",{color:n?"#22c55e":"#0f172a"})]}),o.jsxs("mesh",{position:[.05,.15,.206],children:[o.jsx("boxGeometry",{args:[.02,.02,.01]}),o.jsx("meshStandardMaterial",{color:n?"#ef4444":"#22c55e"})]}),o.jsxs("group",{position:[0,.3,-.2],ref:h,children:[o.jsxs("mesh",{position:[0,.02,.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.04,.4]}),o.jsx("meshStandardMaterial",{color:"#94a3b8",transparent:!0,opacity:.8})]}),o.jsxs("mesh",{position:[0,0,0],rotation:[0,0,Math.PI/2],children:[o.jsx("cylinderGeometry",{args:[.02,.02,.1]}),o.jsx("meshStandardMaterial",{color:"#64748b"})]})]})]})},ez=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.1,.3]}),o.jsx("meshStandardMaterial",{color:"#f1f5f9",roughness:.6})]}),o.jsxs("mesh",{position:[0,.11,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.1,.1,.02,32]}),o.jsx("meshStandardMaterial",{color:"#475569"})]})]}),tz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.25,.1,.25]}),o.jsx("meshStandardMaterial",{color:"#f1f5f9",roughness:.6})]}),o.jsxs("mesh",{position:[0,.11,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.15,.02,.15]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[0,.05,.12],rotation:[Math.PI/2,0,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.02,16]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]})]}),nz=r=>{const[e,t]=Wt.useState(!1);return Wt.useEffect(()=>{if(!r.item)return;const n=s=>{s.detail.type==="doubleclick"&&t(!e)};return window.addEventListener(`itemEvent_${r.item.id}`,n),()=>window.removeEventListener(`itemEvent_${r.item.id}`,n)},[r.item,e]),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,.8,.6]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",roughness:.8})]}),o.jsxs("mesh",{position:[-.22,.4,.31],children:[o.jsx("boxGeometry",{args:[.4,.7,.02]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[.22,.4,.31],children:[o.jsx("boxGeometry",{args:[.4,.7,.02]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[-.05,.6,.33],children:[o.jsx("boxGeometry",{args:[.02,.15,.02]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[.05,.6,.33],children:[o.jsx("boxGeometry",{args:[.02,.15,.02]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[0,.82,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.92,.04,.62]}),o.jsx("meshStandardMaterial",{color:"#334155",roughness:.8})]}),o.jsxs("mesh",{position:[-.43,1.4,-.05],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.04,1.16,.5]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[.43,1.4,-.05],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.04,1.16,.5]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[0,1.4,-.28],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.82,1.16,.04]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",roughness:.8})]}),o.jsxs("mesh",{position:[0,1.96,-.05],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,.04,.5]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[0,1.8,.22],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,.36,.04]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[.3,1.75,.25],children:[o.jsx("boxGeometry",{args:[.05,.05,.02]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[.2,1.75,.25],children:[o.jsx("boxGeometry",{args:[.05,.05,.02]}),o.jsx("meshStandardMaterial",{color:e?"#22c55e":"#0f172a",emissive:e?"#22c55e":"#000000",emissiveIntensity:e?1:0})]}),o.jsxs("mesh",{position:[-.2,1.75,.245],children:[o.jsx("boxGeometry",{args:[.15,.1,.02]}),o.jsx("meshStandardMaterial",{color:"#020617"})]}),e&&o.jsxs("mesh",{position:[0,1.9,-.05],rotation:[Math.PI/2,0,0],children:[o.jsx("planeGeometry",{args:[.7,.3]}),o.jsx("meshBasicMaterial",{color:"#fef08a"})]}),o.jsxs("mesh",{position:[0,1.25,.22],children:[o.jsx("boxGeometry",{args:[.9,.74,.02]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9}),o.jsx("meshBasicMaterial",{color:"#fff",wireframe:!0,opacity:.1,transparent:!0})]})]})},iz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.8,.6]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.5})]}),o.jsxs("mesh",{position:[0,.4,.31],children:[o.jsx("boxGeometry",{args:[.55,.75,.02]}),o.jsx("meshStandardMaterial",{color:"#475569",roughness:.5})]}),o.jsxs("mesh",{position:[0,.4,.32],children:[o.jsx("boxGeometry",{args:[.45,.65,.01]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.4,roughness:.1,clearcoat:1,reflectivity:.9})]})]}),rz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.08,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.06,.1,.16,32]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[0,.18,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.04,.04,.04,32]}),o.jsx("meshStandardMaterial",{color:"#64748b",roughness:.8})]})]}),sz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.15,.1,.1]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.105,0],children:[o.jsx("planeGeometry",{args:[.1,.05]}),o.jsx("meshBasicMaterial",{color:"#10b981"})]}),o.jsxs("mesh",{position:[.15,.1,0],castShadow:!0,rotation:[0,0,-Math.PI/4],children:[o.jsx("cylinderGeometry",{args:[.01,.01,.2,8]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),az=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.2,.3]}),o.jsx("meshStandardMaterial",{color:"#f1f5f9",roughness:.7})]}),o.jsxs("mesh",{position:[.1,.2,.05],castShadow:!0,rotation:[-.2,0,0],children:[o.jsx("boxGeometry",{args:[.15,.1,.02]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[.1,.201,.05],rotation:[-.2,0,0],children:[o.jsx("planeGeometry",{args:[.12,.07]}),o.jsx("meshBasicMaterial",{color:"#38bdf8"})]})]}),oz=r=>{var t;const e=oS((t=r.item)==null?void 0:t.id);return o.jsxs("group",{...r,ref:e,children:[o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,.05,32]}),o.jsx("meshStandardMaterial",{color:"#1e293b",roughness:.8})]}),o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.5,8]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[0,.02,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.18,.04,32]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]})},lz=r=>{
+},X2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1.5,.48],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,1.2,.05]}),o.jsx("meshStandardMaterial",{color:"#ffffff",roughness:.2,metalness:.1})]}),o.jsxs("mesh",{position:[0,1.5,.47],children:[o.jsx("boxGeometry",{args:[.85,1.25,.04]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),q2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1.5,.35],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.05,.3]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[-.3,1.4,.45],children:[o.jsx("boxGeometry",{args:[.05,.2,.1]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[.3,1.4,.45],children:[o.jsx("boxGeometry",{args:[.05,.2,.1]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),Y2=r=>o.jsxs("group",{...r,position:[0,1.2,.4],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.1,.1,.4,16]}),o.jsx("meshStandardMaterial",{color:"#ef4444",roughness:.4})]}),o.jsxs("mesh",{position:[0,.2,0],children:[o.jsx("sphereGeometry",{args:[.1,16,16,0,Math.PI*2,0,Math.PI/2]}),o.jsx("meshStandardMaterial",{color:"#ef4444",roughness:.4})]}),o.jsxs("mesh",{position:[0,.25,0],children:[o.jsx("cylinderGeometry",{args:[.02,.02,.1,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[.05,.28,0],rotation:[0,0,-Math.PI/4],children:[o.jsx("cylinderGeometry",{args:[.015,.015,.15,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]})]}),Z2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.02,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,.04,32,1,!1]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]}),o.jsxs("mesh",{position:[0,.021,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.14,.14,.02,32]}),o.jsx("meshPhysicalMaterial",{color:r.liquidColor||(r.item&&r.item.blueprintId==="petri_dish_cultured"?"#4ade80":"#fcd34d"),transparent:!0,opacity:.85})]})]}),Q2=r=>{const scr=Ke.useRef(null);const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);return hi(st=>{if(scr.current)scr.current.emissiveIntensity=act?.8+Math.sin(st.clock.elapsedTime*12)*.4:.25}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,-.1],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.2,.1,.15]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.2,-.1],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.3,8]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.4,-.05],castShadow:!0,rotation:[.1,0,0],children:[o.jsx("boxGeometry",{args:[.6,.35,.05]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[0,.4,-.02],rotation:[.1,0,0],children:[o.jsx("planeGeometry",{args:[.55,.3]}),o.jsx("meshStandardMaterial",{ref:scr,color:act?"#22d3ee":"#38bdf8",emissive:act?"#22d3ee":"#0284c7",emissiveIntensity:.3})]}),o.jsxs("mesh",{position:[0,.02,.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.5,.02,.15]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]})},K2=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.02,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.08,.08,.04,32]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]}),o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.04,.04,.4,32,1,!1]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]})]}),J2=({color:c="#ffffff",liquidColor:lc,...r})=>{const lq=Ke.useRef(null);return hi(s=>{if(lq.current)lq.current.position.y=.095+Math.sin(s.clock.elapsedTime*2.8)*.008}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.12,24,24]}),o.jsx("meshPhysicalMaterial",{color:c,transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]}),lc&&o.jsxs("mesh",{ref:lq,position:[0,.095,0],children:[o.jsx("sphereGeometry",{args:[.102,18,18]}),o.jsx("meshPhysicalMaterial",{color:lc,transparent:!0,opacity:.85,roughness:.15})]}),o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.03,.03,.2,20,1,!1]}),o.jsx("meshPhysicalMaterial",{color:c,transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]})]})},$2=r=>{const[e,t]=Wt.useState(!1),[n,s]=Wt.useState(!1),l=Wt.useRef(null),h=Wt.useRef(null);const craftOn=Ve(st=>st.isCrafting&&r.item&&st.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);const spinning=n||craftOn,lidOpen=e&&!craftOn;return Wt.useEffect(()=>{if(!r.item)return;const f=m=>{m.detail.type==="doubleclick"&&(!e&&!n?t(!0):e&&!n?(t(!1),setTimeout(()=>s(!0),400)):!e&&n&&s(!1))};return window.addEventListener(`itemEvent_${r.item.id}`,f),()=>window.removeEventListener(`itemEvent_${r.item.id}`,f)},[r.item,e,n]),hi((f,m)=>{if(h.current){const g=lidOpen?-Math.PI/1.5:0;h.current.rotation.x=aa.lerp(h.current.rotation.x,g,10*m)}spinning&&l.current&&(l.current.rotation.y+=(craftOn?34:20)*m)}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.15,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.3,.4]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",roughness:.6})]}),o.jsxs("mesh",{position:[0,.28,0],children:[o.jsx("cylinderGeometry",{args:[.16,.16,.05,32]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("group",{ref:l,position:[0,.28,0],children:[o.jsxs("mesh",{children:[o.jsx("cylinderGeometry",{args:[.12,.12,.04,8]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),[...Array(6)].map((f,m)=>o.jsxs("mesh",{position:[Math.sin(m*Math.PI/3)*.08,.02,Math.cos(m*Math.PI/3)*.08],children:[o.jsx("cylinderGeometry",{args:[.015,.015,.02,16]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]},m))]}),o.jsxs("mesh",{position:[0,.15,.2],children:[o.jsx("boxGeometry",{args:[.2,.1,.01]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[-.05,.15,.206],children:[o.jsx("planeGeometry",{args:[.08,.05]}),o.jsx("meshBasicMaterial",{color:spinning?"#22c55e":"#0f172a"})]}),o.jsxs("mesh",{position:[.05,.15,.206],children:[o.jsx("boxGeometry",{args:[.02,.02,.01]}),o.jsx("meshStandardMaterial",{color:spinning?"#ef4444":"#22c55e"})]}),o.jsxs("group",{position:[0,.3,-.2],ref:h,children:[o.jsxs("mesh",{position:[0,.02,.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.04,.4]}),o.jsx("meshStandardMaterial",{color:"#94a3b8",transparent:!0,opacity:.8})]}),o.jsxs("mesh",{position:[0,0,0],rotation:[0,0,Math.PI/2],children:[o.jsx("cylinderGeometry",{args:[.02,.02,.1]}),o.jsx("meshStandardMaterial",{color:"#64748b"})]})]})]})},ez=r=>{const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.1,.3]}),o.jsx("meshStandardMaterial",{color:"#f1f5f9",roughness:.6})]}),o.jsxs("mesh",{position:[0,.11,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.1,.1,.02,32]}),o.jsx("meshStandardMaterial",{color:act?"#ef4444":"#475569",emissive:act?"#f97316":"#000000",emissiveIntensity:act?1.5:0})]})]})},tz=r=>{const bar=Ke.useRef(null);const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);return hi((_,dt)=>{if(bar.current&&act)bar.current.rotation.y+=24*dt}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.25,.1,.25]}),o.jsx("meshStandardMaterial",{color:"#f1f5f9",roughness:.6})]}),o.jsxs("mesh",{position:[0,.11,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.15,.02,.15]}),o.jsx("meshStandardMaterial",{color:act?"#0284c7":"#475569",emissive:act?"#0ea5e9":"#000000",emissiveIntensity:act?.7:0})]}),o.jsxs("mesh",{ref:bar,position:[0,.13,0],children:[o.jsx("capsuleGeometry",{args:[.01,.05,4,8]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,.05,.12],rotation:[Math.PI/2,0,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.02,16]}),o.jsx("meshStandardMaterial",{color:act?"#22c55e":"#ef4444"})]})]})},nz=r=>{const[e,t]=Wt.useState(!1),sash=Ke.useRef(null);const craftOn=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);const lit=e||craftOn;return Wt.useEffect(()=>{if(!r.item)return;const n=s=>{s.detail.type==="doubleclick"&&t(v=>!v)};return window.addEventListener(`itemEvent_${r.item.id}`,n),()=>window.removeEventListener(`itemEvent_${r.item.id}`,n)},[r.item]),hi((_,dt)=>{if(sash.current)sash.current.position.y=aa.lerp(sash.current.position.y,craftOn?1.16:1.28,Math.min(1,7*dt))}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,.8,.6]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",roughness:.8})]}),o.jsxs("mesh",{position:[-.22,.4,.31],children:[o.jsx("boxGeometry",{args:[.4,.7,.02]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[.22,.4,.31],children:[o.jsx("boxGeometry",{args:[.4,.7,.02]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[-.05,.6,.33],children:[o.jsx("boxGeometry",{args:[.02,.15,.02]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[.05,.6,.33],children:[o.jsx("boxGeometry",{args:[.02,.15,.02]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[0,.82,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.92,.04,.62]}),o.jsx("meshStandardMaterial",{color:"#334155",roughness:.8})]}),o.jsxs("mesh",{position:[-.43,1.4,-.05],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.04,1.16,.5]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[.43,1.4,-.05],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.04,1.16,.5]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[0,1.4,-.28],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.82,1.16,.04]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",roughness:.8})]}),o.jsxs("mesh",{position:[0,1.96,-.05],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,.04,.5]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[0,1.8,.22],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,.36,.04]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{position:[.3,1.75,.25],children:[o.jsx("boxGeometry",{args:[.05,.05,.02]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[.2,1.75,.25],children:[o.jsx("boxGeometry",{args:[.05,.05,.02]}),o.jsx("meshStandardMaterial",{color:lit?"#22c55e":"#0f172a",emissive:lit?"#22c55e":"#000000",emissiveIntensity:lit?1.2:0})]}),o.jsxs("mesh",{position:[-.2,1.75,.245],children:[o.jsx("boxGeometry",{args:[.15,.1,.02]}),o.jsx("meshStandardMaterial",{color:"#020617"})]}),lit&&o.jsxs("mesh",{position:[0,1.9,-.05],rotation:[Math.PI/2,0,0],children:[o.jsx("planeGeometry",{args:[.7,.3]}),o.jsx("meshBasicMaterial",{color:"#fef08a"})]}),o.jsxs("mesh",{ref:sash,position:[0,1.25,.22],children:[o.jsx("boxGeometry",{args:[.9,.74,.02]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,reflectivity:.9})]})]})},iz=r=>{const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.8,.6]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.5})]}),o.jsxs("mesh",{position:[0,.4,.31],children:[o.jsx("boxGeometry",{args:[.55,.75,.02]}),o.jsx("meshStandardMaterial",{color:"#475569",roughness:.5})]}),o.jsxs("mesh",{position:[0,.4,.32],children:[o.jsx("boxGeometry",{args:[.45,.65,.01]}),o.jsx("meshPhysicalMaterial",{color:act?"#86efac":"#ffffff",emissive:act?"#22c55e":"#000000",emissiveIntensity:act?.7:0,transparent:!0,opacity:.55,roughness:.1,clearcoat:1,reflectivity:.9})]})]})},rz=r=>{const cup=Ke.useRef(null);const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);return hi(st=>{if(cup.current){const t=st.clock.elapsedTime;cup.current.position.x=act?Math.sin(t*45)*.018:0;cup.current.position.z=act?Math.cos(t*45)*.018:0}}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.08,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.06,.1,.16,32]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",roughness:.8})]}),o.jsxs("mesh",{ref:cup,position:[0,.18,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.04,.04,.04,32]}),o.jsx("meshStandardMaterial",{color:act?"#38bdf8":"#64748b",roughness:.8})]})]})},sz=r=>{const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.15,.1,.1]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.105,0],rotation:[-Math.PI/2,0,0],children:[o.jsx("planeGeometry",{args:[.1,.05]}),o.jsx("meshBasicMaterial",{color:act?"#38bdf8":"#10b981"})]}),o.jsxs("mesh",{position:[.15,.1,0],castShadow:!0,rotation:[0,0,-Math.PI/4],children:[o.jsx("cylinderGeometry",{args:[.01,.01,.2,8]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]})},az=r=>{const beam=Ke.useRef(null);const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);return hi(st=>{if(beam.current)beam.current.position.x=-.08+Math.sin(st.clock.elapsedTime*6)*.06}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.2,.3]}),o.jsx("meshStandardMaterial",{color:"#f1f5f9",roughness:.7})]}),o.jsxs("mesh",{position:[.1,.2,.05],castShadow:!0,rotation:[-.2,0,0],children:[o.jsx("boxGeometry",{args:[.15,.1,.02]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[.1,.201,.05],rotation:[-.2,0,0],children:[o.jsx("planeGeometry",{args:[.12,.07]}),o.jsx("meshBasicMaterial",{color:act?"#c084fc":"#38bdf8"})]}),act&&o.jsxs("mesh",{ref:beam,position:[-.08,.21,0],children:[o.jsx("boxGeometry",{args:[.03,.02,.2]}),o.jsx("meshBasicMaterial",{color:"#38bdf8",transparent:!0,opacity:.85})]})]})},oz=r=>{var t;const e=oS((t=r.item)==null?void 0:t.id);return o.jsxs("group",{...r,ref:e,children:[o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,.05,32]}),o.jsx("meshStandardMaterial",{color:"#1e293b",roughness:.8})]}),o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.5,8]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[0,.02,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.18,.04,32]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]})},lz=r=>{
   const bowlGeo=Ke.useMemo(()=>__haGetSinkBowlGeo(),[]);
   const faucetGeo=Ke.useMemo(()=>__haGetFaucetGeo(),[]);
   const waterTex=Ke.useMemo(()=>__haGetWaterTex(),[]);
@@ -7094,18 +9081,19 @@ C2=()=>{
       o.jsxs("mesh",{ref:ripRef,position:[0,.842,.02],rotation:[-Math.PI/2,0,0],children:[o.jsx("ringGeometry",{args:[.65,1,16]}),o.jsx("meshBasicMaterial",{color:"#ffffff",transparent:!0,opacity:.65,side:Cr,depthWrite:!1})]})
     ]})
   ]});
-},cz=r=>{const e=Ve(n=>n.characterAction==="shower"&&r.item&&Math.abs(n.characterPos.x-r.item.x)<.5&&Math.abs(n.characterPos.z-r.item.z)<.5),t=Wt.useRef(null);return hi(n=>{e&&t.current?t.current.opacity=.5+Math.sin(n.clock.elapsedTime*20)*.3:!e&&t.current&&(t.current.opacity=0)}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1.2,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.04,.04,2.4,16]}),o.jsx("meshStandardMaterial",{color:"#22c55e",metalness:.5,roughness:.5})]}),o.jsxs("mesh",{position:[0,2.3,.3],rotation:[0,0,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.2,.1,32]}),o.jsx("meshStandardMaterial",{color:"#22c55e"})]}),o.jsxs("mesh",{position:[0,2.25,.3],children:[o.jsx("cylinderGeometry",{args:[.14,.14,.02,32]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[0,1.15,.3],rotation:[0,0,0],children:[o.jsx("cylinderGeometry",{args:[.15,.3,2.2,16]}),o.jsx("meshStandardMaterial",{ref:t,color:"#38bdf8",transparent:!0,opacity:0,depthWrite:!1,side:Cr})]}),o.jsxs("mesh",{position:[0,2.35,.15],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.04,.04,.3,16]}),o.jsx("meshStandardMaterial",{color:"#22c55e"})]}),o.jsxs("mesh",{position:[.15,1.8,0],rotation:[0,0,Math.PI/8],children:[o.jsx("cylinderGeometry",{args:[.01,.01,.4,8]}),o.jsx("meshStandardMaterial",{color:"#eab308"})]}),o.jsxs("mesh",{position:[.22,1.6,0],children:[o.jsx("boxGeometry",{args:[.08,.02,.08]}),o.jsx("meshStandardMaterial",{color:"#eab308"})]})]})},uz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.75,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,1.5,.5]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.6})]}),o.jsxs("mesh",{position:[-.38,.75,.26],children:[o.jsx("boxGeometry",{args:[.02,1.4,.02]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[-.2,.75,.25],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.38,1.4,.01]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.5,roughness:.1,clearcoat:1,reflectivity:.9})]}),o.jsxs("mesh",{position:[.2,.75,.25],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.38,1.4,.01]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.5,roughness:.1,clearcoat:1,reflectivity:.9})]})]}),hz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.12,.5,32]}),o.jsx("meshStandardMaterial",{color:"#ef4444",roughness:.8})]}),o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.16,.15,.05,32]}),o.jsx("meshStandardMaterial",{color:"#ef4444",roughness:.8})]})]}),dz=r=>o.jsxs("group",{...r,position:[0,1.8,.48],children:[o.jsxs("mesh",{rotation:[Math.PI/2,0,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,.02,32]}),o.jsx("meshStandardMaterial",{color:"#ffffff",roughness:.3})]}),o.jsxs("mesh",{position:[0,0,.01],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.14,.14,.02,32]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.02,.02],rotation:[0,0,-Math.PI/4],children:[o.jsx("boxGeometry",{args:[.01,.1,.01]}),o.jsx("meshBasicMaterial",{color:"#ffffff"})]})]}),fz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.6,.02]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,0,.011],children:[o.jsx("planeGeometry",{args:[.7,.5]}),o.jsx("meshBasicMaterial",{color:"#fcd34d"})]})]}),pz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.6,.02]}),o.jsx("meshStandardMaterial",{color:"#fef08a"})]}),o.jsxs("mesh",{position:[0,0,.011],children:[o.jsx("planeGeometry",{args:[.3,.5]}),o.jsx("meshBasicMaterial",{color:"#ef4444"})]})]}),mz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.4,.06]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,0,.031],children:[o.jsx("planeGeometry",{args:[.08,.2]}),o.jsx("meshBasicMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[0,0,.031],children:[o.jsx("planeGeometry",{args:[.2,.08]}),o.jsx("meshBasicMaterial",{color:"#ef4444"})]})]}),gz=r=>o.jsxs("group",{...r,position:[0,1.2,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.4,.05]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[0,0,.026],children:[o.jsx("planeGeometry",{args:[.2,.1]}),o.jsx("meshBasicMaterial",{color:"#ffffff"})]})]}),xz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.1,.06,.2,16]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.9})]}),o.jsxs("mesh",{position:[0,.3,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.2,16,16]}),o.jsx("meshStandardMaterial",{color:"#22c55e",roughness:.8})]})]}),yz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.75,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.7,1.5,.3]}),o.jsx("meshStandardMaterial",{color:"#78350f",roughness:.9})]}),[.2,.6,1,1.4].map((e,t)=>o.jsxs("mesh",{position:[0,e,.1],children:[o.jsx("boxGeometry",{args:[.66,.02,.2]}),o.jsx("meshStandardMaterial",{color:"#78350f",roughness:.9})]},t)),o.jsxs("mesh",{position:[-.1,.3,.1],children:[o.jsx("boxGeometry",{args:[.05,.18,.15]}),o.jsx("meshStandardMaterial",{color:"#3b82f6"})]}),o.jsxs("mesh",{position:[0,.3,.1],children:[o.jsx("boxGeometry",{args:[.05,.19,.15]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[.1,.3,.1],rotation:[0,0,-.2],children:[o.jsx("boxGeometry",{args:[.04,.17,.15]}),o.jsx("meshStandardMaterial",{color:"#10b981"})]})]}),vz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,receiveShadow:!0,rotation:[0,.1,0],children:[o.jsx("boxGeometry",{args:[.4,.4,.4]}),o.jsx("meshStandardMaterial",{color:"#ca8a04",roughness:.9})]}),o.jsxs("mesh",{position:[.05,.5,.05],castShadow:!0,receiveShadow:!0,rotation:[0,-.2,0],children:[o.jsx("boxGeometry",{args:[.3,.2,.3]}),o.jsx("meshStandardMaterial",{color:"#b45309",roughness:.9})]})]}),_z=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.02,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.02,.2]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[0,.12,-.1],castShadow:!0,receiveShadow:!0,rotation:[.4,0,0],children:[o.jsx("boxGeometry",{args:[.3,.2,.02]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[0,.12,-.09],rotation:[.4,0,0],children:[o.jsx("planeGeometry",{args:[.28,.18]}),o.jsx("meshBasicMaterial",{color:"#334155"})]})]}),bz=r=>{
-  const lRef=Ke.useRef(null);
+},cz=r=>{const e=Ve(n=>n.characterAction==="shower"&&r.item&&Math.abs(n.characterPos.x-r.item.x)<.95&&Math.abs(n.characterPos.z-r.item.z)<.95)||!!(r.item&&r.item.previewActive),t=Wt.useRef(null);return hi(n=>{e&&t.current?t.current.opacity=.48+Math.sin(n.clock.elapsedTime*22)*.26:!e&&t.current&&(t.current.opacity=0)}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1.2,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.04,.04,2.4,16]}),o.jsx("meshStandardMaterial",{color:"#22c55e",metalness:.5,roughness:.5})]}),o.jsxs("mesh",{position:[0,2.3,.3],rotation:[0,0,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.2,.1,32]}),o.jsx("meshStandardMaterial",{color:"#22c55e"})]}),o.jsxs("mesh",{position:[0,2.25,.3],children:[o.jsx("cylinderGeometry",{args:[.14,.14,.02,32]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[0,1.15,.3],rotation:[0,0,0],children:[o.jsx("cylinderGeometry",{args:[.15,.32,2.2,16]}),o.jsx("meshStandardMaterial",{ref:t,color:"#38bdf8",transparent:!0,opacity:0,depthWrite:!1,side:Cr})]}),o.jsxs("mesh",{position:[0,2.35,.15],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.04,.04,.3,16]}),o.jsx("meshStandardMaterial",{color:"#22c55e"})]}),o.jsxs("mesh",{position:[.15,1.8,0],rotation:[0,0,Math.PI/8],children:[o.jsx("cylinderGeometry",{args:[.01,.01,.4,8]}),o.jsx("meshStandardMaterial",{color:"#eab308"})]}),o.jsxs("mesh",{position:[.22,1.6,0],children:[o.jsx("boxGeometry",{args:[.08,.02,.08]}),o.jsx("meshStandardMaterial",{color:"#eab308"})]})]})},uz=r=>{const[op,setOp]=Wt.useState(!1),dL=Ke.useRef(null),dR=Ke.useRef(null);Wt.useEffect(()=>{if(!r.item)return;const fn=ev=>{ev.detail&&ev.detail.type==="doubleclick"&&setOp(v=>!v)};window.addEventListener(`itemEvent_${r.item.id}`,fn);return()=>window.removeEventListener(`itemEvent_${r.item.id}`,fn)},[r.item]);hi((_,dt)=>{const k=Math.min(1,6*dt);if(dL.current)dL.current.rotation.y=aa.lerp(dL.current.rotation.y,op?-1.35:0,k);if(dR.current)dR.current.rotation.y=aa.lerp(dR.current.rotation.y,op?1.35:0,k)});return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.75,-.02],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,1.5,.46]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.6})]}),[-.2,0,.2].map((bx,i)=>o.jsxs("mesh",{position:[bx,.95,.1],children:[o.jsx("cylinderGeometry",{args:[.045,.045,.16,10]}),o.jsx("meshStandardMaterial",{color:["#38bdf8","#f472b6","#4ade80"][i]})]},i)),o.jsx("group",{position:[-.38,.75,.23],ref:dL,children:o.jsxs("mesh",{position:[.19,0,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.38,1.4,.015]}),o.jsx("meshPhysicalMaterial",{color:"#e0f2fe",transparent:!0,opacity:.45,roughness:.1,clearcoat:1,reflectivity:.9})]})}),o.jsx("group",{position:[.38,.75,.23],ref:dR,children:o.jsxs("mesh",{position:[-.19,0,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.38,1.4,.015]}),o.jsx("meshPhysicalMaterial",{color:"#e0f2fe",transparent:!0,opacity:.45,roughness:.1,clearcoat:1,reflectivity:.9})]})})]})},hz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.12,.5,32]}),o.jsx("meshStandardMaterial",{color:"#ef4444",roughness:.8})]}),o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.16,.15,.05,32]}),o.jsx("meshStandardMaterial",{color:"#ef4444",roughness:.8})]})]}),dz=r=>{const hRef=Ke.useRef(null),mRef=Ke.useRef(null);hi(()=>{const tod=window.__haEnv?window.__haEnv.timeOfDay:10.5;if(hRef.current)hRef.current.rotation.z=-((tod%12)/12)*Math.PI*2;if(mRef.current)mRef.current.rotation.z=-((tod%1))*Math.PI*2});return o.jsxs("group",{...r,position:[0,1.8,.48],children:[o.jsxs("mesh",{rotation:[Math.PI/2,0,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,.02,32]}),o.jsx("meshStandardMaterial",{color:"#ffffff",roughness:.3})]}),o.jsxs("mesh",{position:[0,0,.01],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.14,.14,.02,32]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsx("group",{ref:hRef,position:[0,0,.022],children:o.jsxs("mesh",{position:[0,.035,0],children:[o.jsx("boxGeometry",{args:[.014,.07,.01]}),o.jsx("meshBasicMaterial",{color:"#ffffff"})]})}),o.jsx("group",{ref:mRef,position:[0,0,.026],children:o.jsxs("mesh",{position:[0,.05,0],children:[o.jsx("boxGeometry",{args:[.009,.10,.01]}),o.jsx("meshBasicMaterial",{color:"#38bdf8"})]})})]})},fz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.6,.02]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,0,.011],children:[o.jsx("planeGeometry",{args:[.7,.5]}),o.jsx("meshBasicMaterial",{color:"#fcd34d"})]})]}),pz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.6,.02]}),o.jsx("meshStandardMaterial",{color:"#fef08a"})]}),o.jsxs("mesh",{position:[0,0,.011],children:[o.jsx("planeGeometry",{args:[.3,.5]}),o.jsx("meshBasicMaterial",{color:"#ef4444"})]})]}),mz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.4,.06]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,0,.031],children:[o.jsx("planeGeometry",{args:[.08,.2]}),o.jsx("meshBasicMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[0,0,.031],children:[o.jsx("planeGeometry",{args:[.2,.08]}),o.jsx("meshBasicMaterial",{color:"#ef4444"})]})]}),gz=r=>o.jsxs("group",{...r,position:[0,1.2,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.4,.05]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[0,0,.026],children:[o.jsx("planeGeometry",{args:[.2,.1]}),o.jsx("meshBasicMaterial",{color:"#ffffff"})]})]}),xz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.1,.06,.2,16]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.9})]}),o.jsxs("mesh",{position:[0,.3,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.2,16,16]}),o.jsx("meshStandardMaterial",{color:"#22c55e",roughness:.8})]})]}),yz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.75,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.7,1.5,.3]}),o.jsx("meshStandardMaterial",{color:"#78350f",roughness:.9})]}),[.2,.6,1,1.4].map((e,t)=>o.jsxs("mesh",{position:[0,e,.1],children:[o.jsx("boxGeometry",{args:[.66,.02,.2]}),o.jsx("meshStandardMaterial",{color:"#78350f",roughness:.9})]},t)),o.jsxs("mesh",{position:[-.1,.3,.1],children:[o.jsx("boxGeometry",{args:[.05,.18,.15]}),o.jsx("meshStandardMaterial",{color:"#3b82f6"})]}),o.jsxs("mesh",{position:[0,.3,.1],children:[o.jsx("boxGeometry",{args:[.05,.19,.15]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[.1,.3,.1],rotation:[0,0,-.2],children:[o.jsx("boxGeometry",{args:[.04,.17,.15]}),o.jsx("meshStandardMaterial",{color:"#10b981"})]})]}),vz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,receiveShadow:!0,rotation:[0,.1,0],children:[o.jsx("boxGeometry",{args:[.4,.4,.4]}),o.jsx("meshStandardMaterial",{color:"#ca8a04",roughness:.9})]}),o.jsxs("mesh",{position:[.05,.5,.05],castShadow:!0,receiveShadow:!0,rotation:[0,-.2,0],children:[o.jsx("boxGeometry",{args:[.3,.2,.3]}),o.jsx("meshStandardMaterial",{color:"#b45309",roughness:.9})]})]}),_z=r=>{const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.02,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.02,.2]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[0,.12,-.1],castShadow:!0,receiveShadow:!0,rotation:[.4,0,0],children:[o.jsx("boxGeometry",{args:[.3,.2,.02]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[0,.12,-.09],rotation:[.4,0,0],children:[o.jsx("planeGeometry",{args:[.28,.18]}),o.jsx("meshBasicMaterial",{color:act?"#38bdf8":"#1e293b"})]})]})},bz=r=>{
+  const lRef=Ke.useRef(null),[on,setOn]=Wt.useState(!0);
   const lq=Ve(s=>s.graphics.lightingQuality);
-  hi(()=>{if(lRef.current){const nf=window.__haEnv?window.__haEnv.nightFactor:0;lRef.current.intensity=lq==="basic"?0:nf*1.4;}});
+  Wt.useEffect(()=>{if(!r.item)return;const fn=ev=>{ev.detail&&ev.detail.type==="doubleclick"&&setOn(v=>!v)};window.addEventListener(`itemEvent_${r.item.id}`,fn);return()=>window.removeEventListener(`itemEvent_${r.item.id}`,fn)},[r.item]);
+  hi(()=>{if(lRef.current){const nf=window.__haEnv?window.__haEnv.nightFactor:0;lRef.current.intensity=(!on||lq==="basic")?0:(0.6+nf*1.6);}});
   return o.jsxs("group",{...r,children:[
     o.jsxs("mesh",{position:[0,.02,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.08,.08,.04,20]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),
     o.jsxs("mesh",{position:[0,.15,0],castShadow:!0,rotation:[0,0,-.2],children:[o.jsx("cylinderGeometry",{args:[.01,.01,.3,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),
     o.jsxs("mesh",{position:[.05,.3,0],castShadow:!0,rotation:[0,0,Math.PI/4],children:[o.jsx("cylinderGeometry",{args:[.05,.02,.1,14]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),
-    o.jsxs("mesh",{position:[.08,.28,0],children:[o.jsx("sphereGeometry",{args:[.022,12,12]}),o.jsx("meshStandardMaterial",{color:"#fef08a",emissive:"#fde047",emissiveIntensity:1.2})]}),
+    o.jsxs("mesh",{position:[.08,.28,0],children:[o.jsx("sphereGeometry",{args:[.022,12,12]}),o.jsx("meshStandardMaterial",{color:on?"#fef08a":"#64748b",emissive:on?"#fde047":"#000000",emissiveIntensity:on?1.3:0})]}),
     lq!=="basic"&&o.jsx("pointLight",{ref:lRef,position:[.08,.26,0],distance:4.5,intensity:0,color:"#fde68a",decay:2})
   ]});
-},Sz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.005,.002,.1,8]}),o.jsx("meshStandardMaterial",{color:"#f1f5f9"})]}),o.jsxs("mesh",{position:[0,.15,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.015,.015,.1,16]}),o.jsx("meshStandardMaterial",{color:"#3b82f6"})]}),o.jsxs("mesh",{position:[0,.22,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.01,.01,.04,16]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]})]}),Mz=r=>{const[e,t]=Wt.useState(!1),n=Wt.useRef(null),s=Wt.useRef(null);return Wt.useEffect(()=>{if(!r.item)return;const l=h=>{h.detail.type==="doubleclick"&&t(!e)};return window.addEventListener(`itemEvent_${r.item.id}`,l),()=>window.removeEventListener(`itemEvent_${r.item.id}`,l)},[r.item,e]),hi((l,h)=>{const f=e?-Math.PI/2:0;n.current&&(n.current.rotation.y+=(f-n.current.rotation.y)*h*5),s.current&&(s.current.rotation.y+=(f-s.current.rotation.y)*h*5)}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1,-.25],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.7,2,.05]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[-.325,1,-.025],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,2,.4]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[.325,1,-.025],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,2,.4]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[0,1.975,-.025],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.05,.4]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[0,.025,-.025],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.05,.4]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[0,1.175,-.025],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.05,.4]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[0,1.6,-.05],children:[o.jsx("boxGeometry",{args:[.6,.02,.35]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",transparent:!0,opacity:.8})]}),o.jsxs("mesh",{position:[0,.8,-.05],children:[o.jsx("boxGeometry",{args:[.6,.02,.35]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",transparent:!0,opacity:.8})]}),o.jsxs("mesh",{position:[0,.5,-.05],children:[o.jsx("boxGeometry",{args:[.6,.02,.35]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",transparent:!0,opacity:.8})]}),o.jsxs("mesh",{position:[-.2,1.68,-.05],children:[o.jsx("boxGeometry",{args:[.1,.15,.1]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})," "]}),o.jsxs("mesh",{position:[.1,1.65,0],children:[o.jsx("cylinderGeometry",{args:[.04,.04,.1]}),o.jsx("meshStandardMaterial",{color:"#fcd34d"})," "]}),o.jsxs("mesh",{position:[-.1,.88,-.1],children:[o.jsx("boxGeometry",{args:[.15,.1,.15]}),o.jsx("meshStandardMaterial",{color:"#22c55e"})," "]}),o.jsxs("mesh",{position:[.2,.6,-.05],children:[o.jsx("cylinderGeometry",{args:[.05,.05,.2]}),o.jsx("meshStandardMaterial",{color:"#3b82f6"})," "]}),o.jsx("group",{position:[-.35,1.6,.2],ref:n,children:o.jsxs("group",{position:[.35,0,0],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.7,.8,.1]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[.25,0,.07],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.02,.3,.02]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]})}),o.jsx("group",{position:[-.35,.6,.2],ref:s,children:o.jsxs("group",{position:[.35,0,0],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.7,1.15,.1]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[.25,.2,.07],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.02,.6,.02]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]})})]})},wz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.6,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,1.2,32]}),o.jsx("meshStandardMaterial",{color:"#22c55e",roughness:.6})]}),o.jsxs("mesh",{position:[0,1.2,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.15,32,32,0,Math.PI*2,0,Math.PI/2]}),o.jsx("meshStandardMaterial",{color:"#22c55e",roughness:.6})]}),o.jsxs("mesh",{position:[0,1.35,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.06,.06,.05,16]}),o.jsx("meshStandardMaterial",{color:"#facc15"})]}),o.jsxs("mesh",{position:[0,1.4,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.05,16]}),o.jsx("meshStandardMaterial",{color:"#475569"})]})]}),Ez=r=>o.jsxs("group",{...r,position:[0,1.8,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.15,.05]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,0,.026],children:[o.jsx("planeGeometry",{args:[.25,.1]}),o.jsx("meshBasicMaterial",{color:"#ef4444"})]})]}),Tz=r=>o.jsxs("group",{...r,position:[0,2.2,.4],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.3,.2]}),o.jsx("meshStandardMaterial",{color:"#f8fafc"})]}),o.jsxs("mesh",{position:[0,-.05,.1],children:[o.jsx("boxGeometry",{args:[.7,.05,.02]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),Az=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.6,.04]}),o.jsx("meshStandardMaterial",{color:"#b45309"})]}),o.jsxs("mesh",{position:[0,0,.02],children:[o.jsx("boxGeometry",{args:[.75,.55,.01]}),o.jsx("meshStandardMaterial",{color:"#fcd34d"})]}),o.jsxs("mesh",{position:[-.2,.1,.026],rotation:[0,0,.1],children:[o.jsx("planeGeometry",{args:[.15,.2]}),o.jsx("meshBasicMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[.1,-.1,.026],rotation:[0,0,-.05],children:[o.jsx("planeGeometry",{args:[.12,.18]}),o.jsx("meshBasicMaterial",{color:"#93c5fd"})]})]}),Cz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.5,.8,.02]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,0,.011],children:[o.jsx("planeGeometry",{args:[.4,.7]}),o.jsx("meshBasicMaterial",{color:"#ef4444"})]})]}),Rz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.4,.02]}),o.jsx("meshStandardMaterial",{color:"#000000"})]}),o.jsxs("mesh",{position:[0,0,.011],children:[o.jsx("planeGeometry",{args:[.5,.3]}),o.jsx("meshBasicMaterial",{color:"#3b82f6"})]}),o.jsxs("mesh",{position:[.1,.05,.012],children:[o.jsx("circleGeometry",{args:[.08,16]}),o.jsx("meshBasicMaterial",{color:"#fcd34d"})]})]}),Iz=r=>o.jsxs("group",{...r,position:[0,1.8,.35],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.6,.3]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[-.2,0,.16],children:[o.jsx("boxGeometry",{args:[.38,.58,.02]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[.2,0,.16],children:[o.jsx("boxGeometry",{args:[.38,.58,.02]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),Nz=r=>o.jsxs("group",{...r,position:[0,2.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.2,.05]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,0,.026],children:[o.jsx("planeGeometry",{args:[.35,.15]}),o.jsx("meshBasicMaterial",{color:"#22c55e"})]})]}),jz=r=>o.jsxs("group",{...r,position:[0,1.4,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.12,.15,.04]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[0,.02,.02],children:[o.jsx("boxGeometry",{args:[.06,.02,.02]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]})]}),Dz=r=>o.jsxs("group",{...r,position:[0,1.2,.49],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.06,.1,.02]}),o.jsx("meshStandardMaterial",{color:"#f8fafc"})]}),o.jsxs("mesh",{position:[0,0,.01],children:[o.jsx("boxGeometry",{args:[.02,.04,.015]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),Pz=r=>o.jsxs("group",{...r,position:[0,1.3,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,.1,.03]}),o.jsx("meshStandardMaterial",{color:"#f8fafc"})]}),o.jsxs("mesh",{position:[0,0,.016],children:[o.jsx("circleGeometry",{args:[.03,16]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]}),Lz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.8,1.2,.05]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,0,-.01],children:[o.jsx("boxGeometry",{args:[1.85,1.25,.04]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),Uz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.2,.02]}),o.jsx("meshStandardMaterial",{color:"#d4af37"})]}),o.jsxs("mesh",{position:[0,0,.011],children:[o.jsx("planeGeometry",{args:[.26,.16]}),o.jsx("meshBasicMaterial",{color:"#ffffff"})]})]}),zz=r=>o.jsxs("group",{...r,position:[0,1.4,.45],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.2,.3,.1]}),o.jsx("meshStandardMaterial",{color:"#64748b"})]}),o.jsxs("mesh",{position:[0,0,.051],children:[o.jsx("planeGeometry",{args:[.18,.28]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),Oz=r=>{
+},Sz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.005,.002,.1,8]}),o.jsx("meshStandardMaterial",{color:"#f1f5f9"})]}),o.jsxs("mesh",{position:[0,.15,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.015,.015,.1,16]}),o.jsx("meshStandardMaterial",{color:"#3b82f6"})]}),o.jsxs("mesh",{position:[0,.22,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.01,.01,.04,16]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]})]}),Mz=r=>{const[e,t]=Wt.useState(!1),n=Wt.useRef(null),s=Wt.useRef(null);return Wt.useEffect(()=>{if(!r.item)return;const l=h=>{h.detail.type==="doubleclick"&&t(!e)};return window.addEventListener(`itemEvent_${r.item.id}`,l),()=>window.removeEventListener(`itemEvent_${r.item.id}`,l)},[r.item,e]),hi((l,h)=>{const f=e?-Math.PI/2:0;n.current&&(n.current.rotation.y+=(f-n.current.rotation.y)*h*5),s.current&&(s.current.rotation.y+=(f-s.current.rotation.y)*h*5)}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1,-.25],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.7,2,.05]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[-.325,1,-.025],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,2,.4]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[.325,1,-.025],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,2,.4]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[0,1.975,-.025],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.05,.4]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[0,.025,-.025],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.05,.4]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[0,1.175,-.025],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.05,.4]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[0,1.6,-.05],children:[o.jsx("boxGeometry",{args:[.6,.02,.35]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",transparent:!0,opacity:.8})]}),o.jsxs("mesh",{position:[0,.8,-.05],children:[o.jsx("boxGeometry",{args:[.6,.02,.35]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",transparent:!0,opacity:.8})]}),o.jsxs("mesh",{position:[0,.5,-.05],children:[o.jsx("boxGeometry",{args:[.6,.02,.35]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",transparent:!0,opacity:.8})]}),o.jsxs("mesh",{position:[-.2,1.68,-.05],children:[o.jsx("boxGeometry",{args:[.1,.15,.1]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})," "]}),o.jsxs("mesh",{position:[.1,1.65,0],children:[o.jsx("cylinderGeometry",{args:[.04,.04,.1]}),o.jsx("meshStandardMaterial",{color:"#fcd34d"})," "]}),o.jsxs("mesh",{position:[-.1,.88,-.1],children:[o.jsx("boxGeometry",{args:[.15,.1,.15]}),o.jsx("meshStandardMaterial",{color:"#22c55e"})," "]}),o.jsxs("mesh",{position:[.2,.6,-.05],children:[o.jsx("cylinderGeometry",{args:[.05,.05,.2]}),o.jsx("meshStandardMaterial",{color:"#3b82f6"})," "]}),o.jsx("group",{position:[-.35,1.6,.2],ref:n,children:o.jsxs("group",{position:[.35,0,0],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.7,.8,.1]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[.25,0,.07],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.02,.3,.02]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]})}),o.jsx("group",{position:[-.35,.6,.2],ref:s,children:o.jsxs("group",{position:[.35,0,0],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.7,1.15,.1]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.3,metalness:.1})]}),o.jsxs("mesh",{position:[.25,.2,.07],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.02,.6,.02]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]})})]})},wz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.6,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,1.2,32]}),o.jsx("meshStandardMaterial",{color:"#22c55e",roughness:.6})]}),o.jsxs("mesh",{position:[0,1.2,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.15,32,32,0,Math.PI*2,0,Math.PI/2]}),o.jsx("meshStandardMaterial",{color:"#22c55e",roughness:.6})]}),o.jsxs("mesh",{position:[0,1.35,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.06,.06,.05,16]}),o.jsx("meshStandardMaterial",{color:"#facc15"})]}),o.jsxs("mesh",{position:[0,1.4,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.05,16]}),o.jsx("meshStandardMaterial",{color:"#475569"})]})]}),Ez=r=>o.jsxs("group",{...r,position:[0,1.8,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.15,.05]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,0,.026],children:[o.jsx("planeGeometry",{args:[.25,.1]}),o.jsx("meshBasicMaterial",{color:"#ef4444"})]})]}),Tz=r=>{const[on,setOn]=Wt.useState(!0),flap=Ke.useRef(null);Wt.useEffect(()=>{if(!r.item)return;const fn=ev=>{ev.detail&&ev.detail.type==="doubleclick"&&setOn(v=>!v)};window.addEventListener(`itemEvent_${r.item.id}`,fn);return()=>window.removeEventListener(`itemEvent_${r.item.id}`,fn)},[r.item]);hi(st=>{if(flap.current)flap.current.rotation.x=on?Math.sin(st.clock.elapsedTime*1.8)*.35:.4});return o.jsxs("group",{...r,position:[0,2.2,.4],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.3,.2]}),o.jsx("meshStandardMaterial",{color:"#f8fafc"})]}),o.jsxs("mesh",{ref:flap,position:[0,-.05,.1],children:[o.jsx("boxGeometry",{args:[.7,.05,.02]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[.32,.07,.105],children:[o.jsx("sphereGeometry",{args:[.018,8,8]}),o.jsx("meshBasicMaterial",{color:on?"#22c55e":"#475569"})]})]})},Az=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.6,.04]}),o.jsx("meshStandardMaterial",{color:"#b45309"})]}),o.jsxs("mesh",{position:[0,0,.02],children:[o.jsx("boxGeometry",{args:[.75,.55,.01]}),o.jsx("meshStandardMaterial",{color:"#fcd34d"})]}),o.jsxs("mesh",{position:[-.2,.1,.026],rotation:[0,0,.1],children:[o.jsx("planeGeometry",{args:[.15,.2]}),o.jsx("meshBasicMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[.1,-.1,.026],rotation:[0,0,-.05],children:[o.jsx("planeGeometry",{args:[.12,.18]}),o.jsx("meshBasicMaterial",{color:"#93c5fd"})]})]}),Cz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.5,.8,.02]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,0,.011],children:[o.jsx("planeGeometry",{args:[.4,.7]}),o.jsx("meshBasicMaterial",{color:"#ef4444"})]})]}),Rz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.4,.02]}),o.jsx("meshStandardMaterial",{color:"#000000"})]}),o.jsxs("mesh",{position:[0,0,.011],children:[o.jsx("planeGeometry",{args:[.5,.3]}),o.jsx("meshBasicMaterial",{color:"#3b82f6"})]}),o.jsxs("mesh",{position:[.1,.05,.012],children:[o.jsx("circleGeometry",{args:[.08,16]}),o.jsx("meshBasicMaterial",{color:"#fcd34d"})]})]}),Iz=r=>o.jsxs("group",{...r,position:[0,1.8,.35],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.6,.3]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[-.2,0,.16],children:[o.jsx("boxGeometry",{args:[.38,.58,.02]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[.2,0,.16],children:[o.jsx("boxGeometry",{args:[.38,.58,.02]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),Nz=r=>o.jsxs("group",{...r,position:[0,2.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.2,.05]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,0,.026],children:[o.jsx("planeGeometry",{args:[.35,.15]}),o.jsx("meshBasicMaterial",{color:"#22c55e"})]})]}),jz=r=>o.jsxs("group",{...r,position:[0,1.4,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.12,.15,.04]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[0,.02,.02],children:[o.jsx("boxGeometry",{args:[.06,.02,.02]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]})]}),Dz=r=>o.jsxs("group",{...r,position:[0,1.2,.49],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.06,.1,.02]}),o.jsx("meshStandardMaterial",{color:"#f8fafc"})]}),o.jsxs("mesh",{position:[0,0,.01],children:[o.jsx("boxGeometry",{args:[.02,.04,.015]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),Pz=r=>o.jsxs("group",{...r,position:[0,1.3,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,.1,.03]}),o.jsx("meshStandardMaterial",{color:"#f8fafc"})]}),o.jsxs("mesh",{position:[0,0,.016],children:[o.jsx("circleGeometry",{args:[.03,16]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]}),Lz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.8,1.2,.05]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,0,-.01],children:[o.jsx("boxGeometry",{args:[1.85,1.25,.04]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),Uz=r=>o.jsxs("group",{...r,position:[0,1.5,.48],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.2,.02]}),o.jsx("meshStandardMaterial",{color:"#d4af37"})]}),o.jsxs("mesh",{position:[0,0,.011],children:[o.jsx("planeGeometry",{args:[.26,.16]}),o.jsx("meshBasicMaterial",{color:"#ffffff"})]})]}),zz=r=>o.jsxs("group",{...r,position:[0,1.4,.45],children:[o.jsxs("mesh",{castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.2,.3,.1]}),o.jsx("meshStandardMaterial",{color:"#64748b"})]}),o.jsxs("mesh",{position:[0,0,.051],children:[o.jsx("planeGeometry",{args:[.18,.28]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),Oz=r=>{
   const jugGeo=Ke.useMemo(()=>__haGetWaterJugGeo(),[]);
   const bRef=Ke.useRef(null);
   hi(st=>{
@@ -7137,7 +9125,7 @@ C2=()=>{
       o.jsx("meshBasicMaterial",{color:"#f0f9ff",transparent:!0,opacity:.8})
     ]})
   ]});
-},Bz=r=>{var t;const e=((t=r.item)==null?void 0:t.blueprintId)==="vending_drinks";return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.9,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,1.8,.65]}),o.jsx("meshStandardMaterial",{color:e?"#3b82f6":"#ef4444",metalness:.6,roughness:.3})]}),o.jsxs("mesh",{position:[-.05,1.1,.15],children:[o.jsx("boxGeometry",{args:[.55,1.3,.25]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[-.32,1.1,.25],children:[o.jsx("boxGeometry",{args:[.01,1.25,.01]}),o.jsx("meshStandardMaterial",{color:"#ffffff",emissive:"#ffffff",emissiveIntensity:2})]}),o.jsxs("mesh",{position:[.22,1.1,.25],children:[o.jsx("boxGeometry",{args:[.01,1.25,.01]}),o.jsx("meshStandardMaterial",{color:"#ffffff",emissive:"#ffffff",emissiveIntensity:2})]}),[...Array(5)].map((n,s)=>o.jsxs("group",{position:[-.05,.55+s*.26,.22],children:[o.jsxs("mesh",{children:[o.jsx("boxGeometry",{args:[.53,.01,.15]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",metalness:.8})]}),[...Array(6)].map((l,h)=>o.jsxs("mesh",{position:[-.22+h*.088,.08,0],children:[e?o.jsx("cylinderGeometry",{args:[.025,.025,.13,16]}):o.jsx("boxGeometry",{args:[.05,.1,.06]}),o.jsx("meshStandardMaterial",{color:["#fca5a5","#67e8f9","#fce7f3","#fde047","#a78bfa","#bef264"][(s+h)%6],roughness:e?.2:.8,metalness:e?.8:.1})]},`prod-${h}`)),[...Array(6)].map((l,h)=>o.jsxs("mesh",{position:[-.22+h*.088,.005,.08],children:[o.jsx("planeGeometry",{args:[.03,.01]}),o.jsx("meshBasicMaterial",{color:"#ffffff"})]},`tag-${h}`))]},`shelf-${s}`)),o.jsxs("mesh",{position:[-.05,1.1,.31],children:[o.jsx("boxGeometry",{args:[.55,1.35,.02]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.25,roughness:.05,metalness:.9,clearcoat:1,ior:1.5})]}),o.jsxs("mesh",{position:[.3,1.1,.32],children:[o.jsx("boxGeometry",{args:[.15,1.3,.02]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[.3,1.5,.33],children:[o.jsx("boxGeometry",{args:[.1,.2,.01]}),o.jsx("meshBasicMaterial",{color:"#10b981"})]}),[...Array(9)].map((n,s)=>o.jsxs("mesh",{position:[.27+s%2*.06,1.2-Math.floor(s/2)*.08,.33],children:[o.jsx("boxGeometry",{args:[.04,.03,.01]}),o.jsx("meshStandardMaterial",{color:"#334155"})]},`btn-${s}`)),o.jsxs("mesh",{position:[-.1,.25,.32],children:[o.jsx("boxGeometry",{args:[.5,.15,.03]}),o.jsx("meshStandardMaterial",{color:"#020617"})]}),o.jsxs("mesh",{position:[.3,.8,.33],children:[o.jsx("boxGeometry",{args:[.02,.08,.01]}),o.jsx("meshStandardMaterial",{color:"#fbbf24",metalness:.8})]}),o.jsxs("mesh",{position:[0,1.7,.32],children:[o.jsx("boxGeometry",{args:[.8,.1,.02]}),o.jsx("meshStandardMaterial",{color:"#ffffff",emissive:"#ffffff",emissiveIntensity:1})]}),o.jsxs("group",{position:[.2,.1,-.35],children:[o.jsxs("mesh",{rotation:[0,0,Math.PI/8],children:[o.jsx("cylinderGeometry",{args:[.015,.015,.5,8]}),o.jsx("meshStandardMaterial",{color:"#020617"})]}),o.jsxs("mesh",{position:[-.1,.05,0],rotation:[0,0,-Math.PI/6],children:[o.jsx("cylinderGeometry",{args:[.015,.015,.6,8]}),o.jsx("meshStandardMaterial",{color:"#020617"})]})]})]})},Fz=r=>{var t;const e=oS((t=r.item)==null?void 0:t.id);return o.jsxs("group",{...r,ref:e,children:[o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.6,.4,.7]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.6,-.25],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.6,.6,.2]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[-.7,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.2,.4,.7]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[.7,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.2,.4,.7]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]})},kz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.3,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.05,.5]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.8})]}),o.jsxs("mesh",{position:[-.35,.15,-.2],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.3,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[.35,.15,-.2],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.3,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[-.35,.15,.2],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.3,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[.35,.15,.2],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.3,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]})]}),Gz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.2,.15,.4,16]}),o.jsx("meshStandardMaterial",{color:"#b45309"})]}),o.jsxs("mesh",{position:[0,.6,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.3,16,16]}),o.jsx("meshStandardMaterial",{color:"#16a34a"})]})]}),Hz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.9,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,1.8,.4]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[-.3,.9,.201],children:[o.jsx("boxGeometry",{args:[.28,1.75,.01]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[0,.9,.201],children:[o.jsx("boxGeometry",{args:[.28,1.75,.01]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[.3,.9,.201],children:[o.jsx("boxGeometry",{args:[.28,1.75,.01]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),Vz=r=>o.jsx("group",{...r,children:o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.12,.5,16]}),o.jsx("meshStandardMaterial",{color:"#475569"})]})}),Wz=r=>o.jsx("group",{...r,children:o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.12,.5,16]}),o.jsx("meshStandardMaterial",{color:"#3b82f6"})]})}),Xz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.2,.2,.1,16]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.8,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,1.6,8]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,1.4,0],rotation:[0,0,Math.PI/2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.01,.01,.3,8]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,1.5,0],rotation:[Math.PI/2,0,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.01,.01,.3,8]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]}),qz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.7,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.2,.05,.6]}),o.jsx("meshStandardMaterial",{color:"#d97706"})]}),o.jsxs("mesh",{position:[-.5,.35,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,.7,.5]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[.5,.35,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,.7,.5]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),Yz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("sphereGeometry",{args:[.2,8,8,0,Math.PI*2,0,Math.PI/2]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.3,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.4,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.05,.4]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[0,.8,-.15],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.5,.05]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]})]}),Zz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,1,.5]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[0,.25,.251],children:[o.jsx("boxGeometry",{args:[.35,.45,.01]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[0,.75,.251],children:[o.jsx("boxGeometry",{args:[.35,.45,.01]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),Qz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,2,.8]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[.1,1.5,.401],children:[o.jsx("boxGeometry",{args:[.05,.02,.01]}),o.jsx("meshBasicMaterial",{color:"#10b981"})]}),o.jsxs("mesh",{position:[-.1,1.2,.401],children:[o.jsx("boxGeometry",{args:[.05,.02,.01]}),o.jsx("meshBasicMaterial",{color:"#3b82f6"})]}),o.jsxs("mesh",{position:[.2,.8,.401],children:[o.jsx("boxGeometry",{args:[.05,.02,.01]}),o.jsx("meshBasicMaterial",{color:"#ef4444"})]})]}),Kz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.6,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,1.2,32]}),o.jsx("meshStandardMaterial",{color:"#ffffff",roughness:.6})]}),o.jsxs("mesh",{position:[0,1.2,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.15,32,32,0,Math.PI*2,0,Math.PI/2]}),o.jsx("meshStandardMaterial",{color:"#10b981",roughness:.6})," "]}),o.jsxs("mesh",{position:[0,1.35,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.06,.06,.05,16]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),Jz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.8,.4]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[0,.8,.2],rotation:[0,0,Math.PI/2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.6,8]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),$z=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.05,.5]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.5,.5]}),o.jsx("meshStandardMaterial",{color:"#b45309"})," /* dirty brown base */"]}),o.jsxs("mesh",{position:[0,.55,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.1,.2]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]})]}),eO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.15,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.12,.3,16]}),o.jsx("meshStandardMaterial",{color:"#facc15"})]}),o.jsxs("mesh",{position:[.05,.6,0],rotation:[0,0,.1],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.015,.015,1,8]}),o.jsx("meshStandardMaterial",{color:"#d4d4d8"})]})]}),tO=r=>{
+},Bz=r=>{var t;const e=((t=r.item)==null?void 0:t.blueprintId)==="vending_drinks";return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.9,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,1.8,.65]}),o.jsx("meshStandardMaterial",{color:e?"#3b82f6":"#ef4444",metalness:.6,roughness:.3})]}),o.jsxs("mesh",{position:[-.05,1.1,.15],children:[o.jsx("boxGeometry",{args:[.55,1.3,.25]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[-.32,1.1,.25],children:[o.jsx("boxGeometry",{args:[.01,1.25,.01]}),o.jsx("meshStandardMaterial",{color:"#ffffff",emissive:"#ffffff",emissiveIntensity:2})]}),o.jsxs("mesh",{position:[.22,1.1,.25],children:[o.jsx("boxGeometry",{args:[.01,1.25,.01]}),o.jsx("meshStandardMaterial",{color:"#ffffff",emissive:"#ffffff",emissiveIntensity:2})]}),[...Array(5)].map((n,s)=>o.jsxs("group",{position:[-.05,.55+s*.26,.22],children:[o.jsxs("mesh",{children:[o.jsx("boxGeometry",{args:[.53,.01,.15]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",metalness:.8})]}),[...Array(6)].map((l,h)=>o.jsxs("mesh",{position:[-.22+h*.088,.08,0],children:[e?o.jsx("cylinderGeometry",{args:[.025,.025,.13,16]}):o.jsx("boxGeometry",{args:[.05,.1,.06]}),o.jsx("meshStandardMaterial",{color:["#fca5a5","#67e8f9","#fce7f3","#fde047","#a78bfa","#bef264"][(s+h)%6],roughness:e?.2:.8,metalness:e?.8:.1})]},`prod-${h}`)),[...Array(6)].map((l,h)=>o.jsxs("mesh",{position:[-.22+h*.088,.005,.08],children:[o.jsx("planeGeometry",{args:[.03,.01]}),o.jsx("meshBasicMaterial",{color:"#ffffff"})]},`tag-${h}`))]},`shelf-${s}`)),o.jsxs("mesh",{position:[-.05,1.1,.31],children:[o.jsx("boxGeometry",{args:[.55,1.35,.02]}),o.jsx("meshPhysicalMaterial",{color:"#ffffff",transparent:!0,opacity:.25,roughness:.05,metalness:.9,clearcoat:1,ior:1.5})]}),o.jsxs("mesh",{position:[.3,1.1,.32],children:[o.jsx("boxGeometry",{args:[.15,1.3,.02]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[.3,1.5,.33],children:[o.jsx("boxGeometry",{args:[.1,.2,.01]}),o.jsx("meshBasicMaterial",{color:"#10b981"})]}),[...Array(9)].map((n,s)=>o.jsxs("mesh",{position:[.27+s%2*.06,1.2-Math.floor(s/2)*.08,.33],children:[o.jsx("boxGeometry",{args:[.04,.03,.01]}),o.jsx("meshStandardMaterial",{color:"#334155"})]},`btn-${s}`)),o.jsxs("mesh",{position:[-.1,.25,.32],children:[o.jsx("boxGeometry",{args:[.5,.15,.03]}),o.jsx("meshStandardMaterial",{color:"#020617"})]}),o.jsxs("mesh",{position:[.3,.8,.33],children:[o.jsx("boxGeometry",{args:[.02,.08,.01]}),o.jsx("meshStandardMaterial",{color:"#fbbf24",metalness:.8})]}),o.jsxs("mesh",{position:[0,1.7,.32],children:[o.jsx("boxGeometry",{args:[.8,.1,.02]}),o.jsx("meshStandardMaterial",{color:"#ffffff",emissive:"#ffffff",emissiveIntensity:1})]}),o.jsxs("group",{position:[.2,.1,-.35],children:[o.jsxs("mesh",{rotation:[0,0,Math.PI/8],children:[o.jsx("cylinderGeometry",{args:[.015,.015,.5,8]}),o.jsx("meshStandardMaterial",{color:"#020617"})]}),o.jsxs("mesh",{position:[-.1,.05,0],rotation:[0,0,-Math.PI/6],children:[o.jsx("cylinderGeometry",{args:[.015,.015,.6,8]}),o.jsx("meshStandardMaterial",{color:"#020617"})]})]})]})},Fz=r=>{var t;const e=oS((t=r.item)==null?void 0:t.id);return o.jsxs("group",{...r,ref:e,children:[o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.6,.4,.7]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.6,-.25],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.6,.6,.2]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[-.7,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.2,.4,.7]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[.7,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.2,.4,.7]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]})},kz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.3,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.05,.5]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.8})]}),o.jsxs("mesh",{position:[-.35,.15,-.2],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.3,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[.35,.15,-.2],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.3,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[-.35,.15,.2],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.3,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[.35,.15,.2],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.3,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]})]}),Gz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.2,.15,.4,16]}),o.jsx("meshStandardMaterial",{color:"#b45309"})]}),o.jsxs("mesh",{position:[0,.6,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.3,16,16]}),o.jsx("meshStandardMaterial",{color:"#16a34a"})]})]}),Hz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.9,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,1.8,.4]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[-.3,.9,.201],children:[o.jsx("boxGeometry",{args:[.28,1.75,.01]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[0,.9,.201],children:[o.jsx("boxGeometry",{args:[.28,1.75,.01]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[.3,.9,.201],children:[o.jsx("boxGeometry",{args:[.28,1.75,.01]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),Vz=r=>o.jsx("group",{...r,children:o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.12,.5,16]}),o.jsx("meshStandardMaterial",{color:"#475569"})]})}),Wz=r=>o.jsx("group",{...r,children:o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.12,.5,16]}),o.jsx("meshStandardMaterial",{color:"#3b82f6"})]})}),Xz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.2,.2,.1,16]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.8,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,1.6,8]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,1.4,0],rotation:[0,0,Math.PI/2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.01,.01,.3,8]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,1.5,0],rotation:[Math.PI/2,0,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.01,.01,.3,8]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]}),qz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.7,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.2,.05,.6]}),o.jsx("meshStandardMaterial",{color:"#d97706"})]}),o.jsxs("mesh",{position:[-.5,.35,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,.7,.5]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[.5,.35,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,.7,.5]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),Yz=r=>{var t;const e=oS((t=r.item)==null?void 0:t.id);return o.jsxs("group",{...r,ref:e,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("sphereGeometry",{args:[.2,8,8,0,Math.PI*2,0,Math.PI/2]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.3,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.4,8]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.05,.4]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[0,.8,-.15],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.5,.05]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]})]})},Zz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,1,.5]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[0,.25,.251],children:[o.jsx("boxGeometry",{args:[.35,.45,.01]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[0,.75,.251],children:[o.jsx("boxGeometry",{args:[.35,.45,.01]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),Qz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,2,.8]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[.1,1.5,.401],children:[o.jsx("boxGeometry",{args:[.05,.02,.01]}),o.jsx("meshBasicMaterial",{color:"#10b981"})]}),o.jsxs("mesh",{position:[-.1,1.2,.401],children:[o.jsx("boxGeometry",{args:[.05,.02,.01]}),o.jsx("meshBasicMaterial",{color:"#3b82f6"})]}),o.jsxs("mesh",{position:[.2,.8,.401],children:[o.jsx("boxGeometry",{args:[.05,.02,.01]}),o.jsx("meshBasicMaterial",{color:"#ef4444"})]})]}),Kz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.6,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,1.2,32]}),o.jsx("meshStandardMaterial",{color:"#ffffff",roughness:.6})]}),o.jsxs("mesh",{position:[0,1.2,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.15,32,32,0,Math.PI*2,0,Math.PI/2]}),o.jsx("meshStandardMaterial",{color:"#10b981",roughness:.6})," "]}),o.jsxs("mesh",{position:[0,1.35,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.06,.06,.05,16]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),Jz=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.6,.8,.4]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[0,.8,.2],rotation:[0,0,Math.PI/2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.02,.02,.6,8]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),$z=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.05,.5]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.5,.5]}),o.jsx("meshStandardMaterial",{color:"#b45309"})," /* dirty brown base */"]}),o.jsxs("mesh",{position:[0,.55,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.1,.2]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]})]}),eO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.15,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.12,.3,16]}),o.jsx("meshStandardMaterial",{color:"#facc15"})]}),o.jsxs("mesh",{position:[.05,.6,0],rotation:[0,0,.1],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.015,.015,1,8]}),o.jsx("meshStandardMaterial",{color:"#d4d4d8"})]})]}),tO=r=>{
   const stoneGeo=Ke.useMemo(()=>__haGetFountainStoneGeo(),[]);
   const streamsGeo=Ke.useMemo(()=>__haGetFountainStreamsGeo(),[]);
   const waterTex=Ke.useMemo(()=>__haGetWaterTex(),[]);
@@ -7351,9 +9339,9 @@ oO=r=>{
     o.jsxs("mesh",{position:[0,.1,0],children:[o.jsx("cylinderGeometry",{args:[.02,.02,.2,6]}),o.jsx("meshStandardMaterial",{color:"#16a34a"})]}),
     o.jsxs("mesh",{position:[0,.25,0],children:[o.jsx("sphereGeometry",{args:[.1,8,8]}),o.jsx("meshStandardMaterial",{color:r.color||"#ef4444",roughness:.75})]})
   ]})});
-},lO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[2,.2,2]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.9})]}),o.jsxs("mesh",{position:[0,.15,0],receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.8,.2,1.8]}),o.jsx("meshStandardMaterial",{color:"#fcd34d",roughness:1})]}),o.jsxs("mesh",{position:[.4,.3,-.3],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.08,.05,.1,16]}),o.jsx("meshStandardMaterial",{color:"#ef4444",roughness:.5})]})]}),cO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[-1,1,0],rotation:[0,0,.2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,2,8]}),o.jsx("meshStandardMaterial",{color:"#374151"})]}),o.jsxs("mesh",{position:[1,1,0],rotation:[0,0,-.2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,2,8]}),o.jsx("meshStandardMaterial",{color:"#374151"})]}),o.jsxs("mesh",{position:[0,1.9,0],rotation:[0,0,Math.PI/2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,2.2,8]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[-.4,1.25,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.01,.01,1.3,8]}),o.jsx("meshStandardMaterial",{color:"#9ca3af"})]}),o.jsxs("mesh",{position:[-.4,.6,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.05,.2]}),o.jsx("meshStandardMaterial",{color:"#fcd34d"})]}),o.jsxs("mesh",{position:[.4,1.25,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.01,.01,1.3,8]}),o.jsx("meshStandardMaterial",{color:"#9ca3af"})]}),o.jsxs("mesh",{position:[.4,.6,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.05,.2]}),o.jsx("meshStandardMaterial",{color:"#fcd34d"})]})]}),uO=r=>{const e=Wt.useRef(null),t=Wt.useRef(null);return hi(n=>{const s=n.clock.elapsedTime;e.current&&(e.current.position.y=1.5+Math.sin(s*2)*.1,e.current.rotation.y=s),t.current&&(t.current.rotation.y=-s*.5,t.current.rotation.x=Math.sin(s)*.2)}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[1.5,1.6,.5,32]}),o.jsx("meshStandardMaterial",{color:"#1e293b",metalness:.9,roughness:.4})]}),o.jsxs("mesh",{position:[0,1.5,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[1.2,1.4,2.5,16]}),o.jsx("meshPhysicalMaterial",{color:"#334155",metalness:.7,roughness:.2,transparent:!0,opacity:.6,clearcoat:1,clearcoat:1,reflectivity:.9})]}),o.jsxs("group",{ref:e,children:[o.jsxs("mesh",{children:[o.jsx("sphereGeometry",{args:[.5,32,32]}),o.jsx("meshStandardMaterial",{color:"#4ade80",emissive:"#22c55e",emissiveIntensity:3})]}),o.jsx("pointLight",{color:"#4ade80",intensity:3,distance:5,decay:2}),o.jsxs("mesh",{ref:t,children:[o.jsx("torusGeometry",{args:[.8,.05,16,100]}),o.jsx("meshStandardMaterial",{color:"#86efac",emissive:"#4ade80",emissiveIntensity:2})]})]}),o.jsxs("mesh",{position:[1.4,.25,0],rotation:[0,Math.PI/2,0],children:[o.jsx("boxGeometry",{args:[.6,.3,.1]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[1.45,.25,0],rotation:[0,Math.PI/2,0],children:[o.jsx("planeGeometry",{args:[.5,.2]}),o.jsx("meshBasicMaterial",{color:"#10b981"})]}),[...Array(4)].map((n,s)=>o.jsxs("mesh",{position:[s%2*.5-.25,.1,1.4+Math.floor(s/2)*.3],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.08,.08,.5,16]}),o.jsx("meshStandardMaterial",{color:"#3f3f46",metalness:.5,roughness:.7})]},`wire-${s}`)),o.jsxs("mesh",{position:[0,2.8,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[1.2,1.2,.2,32]}),o.jsx("meshStandardMaterial",{color:"#1e293b",metalness:.9,roughness:.5})]})]})},hO=r=>{const e=Wt.useRef(null),t=Wt.useRef(null),n=Wt.useRef(null),s=Wt.useRef(null);return hi(l=>{const h=l.clock.elapsedTime;e.current&&(e.current.rotation.y=Math.sin(h*.5)*Math.PI/2),t.current&&(t.current.rotation.z=Math.sin(h*.8)*.3),n.current&&(n.current.rotation.z=Math.sin(h)*.5),s.current&&(s.current.rotation.x=h*2)}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.4,.5,.2,32]}),o.jsx("meshStandardMaterial",{color:"#f59e0b",metalness:.8,roughness:.2})]}),o.jsxs("group",{ref:e,children:[o.jsxs("mesh",{position:[0,.3,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.3,.3,.4,32]}),o.jsx("meshStandardMaterial",{color:"#fbbf24",metalness:.7,roughness:.3})]}),o.jsxs("mesh",{position:[0,.5,0],rotation:[Math.PI/2,0,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,.4,16]}),o.jsx("meshStandardMaterial",{color:"#334155",metalness:.9,roughness:.1})]}),o.jsxs("group",{position:[0,.5,0],ref:t,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.15,.8,.15]}),o.jsx("meshStandardMaterial",{color:"#f59e0b",metalness:.6,roughness:.4})]}),o.jsxs("mesh",{position:[0,.8,0],rotation:[Math.PI/2,0,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.12,.12,.3,16]}),o.jsx("meshStandardMaterial",{color:"#334155",metalness:.9,roughness:.1})]}),o.jsxs("group",{position:[0,.8,0],ref:n,children:[o.jsxs("mesh",{position:[0,.35,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,.7,.1]}),o.jsx("meshStandardMaterial",{color:"#fbbf24",metalness:.6,roughness:.4})]}),o.jsxs("mesh",{position:[0,.75,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.1,16,16]}),o.jsx("meshStandardMaterial",{color:"#0f172a",metalness:.8})]}),o.jsxs("group",{position:[0,.85,0],ref:s,children:[o.jsxs("mesh",{position:[-.05,.1,0],castShadow:!0,rotation:[0,0,-.2],children:[o.jsx("boxGeometry",{args:[.02,.2,.05]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[.05,.1,0],castShadow:!0,rotation:[0,0,.2],children:[o.jsx("boxGeometry",{args:[.02,.2,.05]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[0,.05,0],children:[o.jsx("cylinderGeometry",{args:[.01,.01,.1]}),o.jsx("meshStandardMaterial",{color:"#10b981",emissive:"#10b981",emissiveIntensity:2})]})]})]})]})]})]})},dO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.3,.3,.8,16]}),o.jsx("meshStandardMaterial",{color:"#22c55e",roughness:.7})]}),o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.32,.32,.05,16]}),o.jsx("meshStandardMaterial",{color:"#16a34a"})]}),o.jsxs("mesh",{position:[0,.6,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.32,.32,.05,16]}),o.jsx("meshStandardMaterial",{color:"#16a34a"})]})]}),fO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.2,.8]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.4,.6]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.5,.31],children:[o.jsx("cylinderGeometry",{args:[.1,.1,.05,16]}),o.jsx("meshStandardMaterial",{color:"#ef4444",emissive:"#ef4444",emissiveIntensity:2})]}),o.jsxs("mesh",{position:[0,.5,2.8],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.02,.02,5,8]}),o.jsx("meshStandardMaterial",{color:"#ef4444",emissive:"#ef4444",emissiveIntensity:3,transparent:!0,opacity:.6})]})]}),pO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[1.5,2,1.5]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",transparent:!0,opacity:.2,metalness:.9,roughness:.1})]}),o.jsxs("mesh",{position:[-.75,1,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,2,1.5]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[.75,1,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,2,1.5]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[0,1,0],children:[o.jsx("sphereGeometry",{args:[.3,16,16]}),o.jsx("meshStandardMaterial",{color:"#8b5cf6",emissive:"#a855f7",emissiveIntensity:1})]})]}),mO=r=>{const e=Wt.useRef(null),t=Wt.useRef(null),n=Wt.useRef(null);return hi(s=>{const l=s.clock.elapsedTime;e.current&&e.current.children.forEach((h,f)=>{h.material.emissiveIntensity=Math.abs(Math.sin(l*3+f))*3}),t.current&&(t.current.material.emissiveIntensity=1+Math.sin(l*5)*.2),n.current&&n.current.children.forEach((h,f)=>{h.position.x=-.4+(l*.5+f*.1)%.8})}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1.25,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[1.6,2.5,1]}),o.jsx("meshStandardMaterial",{color:"#0f172a",metalness:.9,roughness:.3})]}),o.jsxs("mesh",{position:[-.81,1.25,0],children:[o.jsx("boxGeometry",{args:[.02,2.3,.8]}),o.jsx("meshStandardMaterial",{color:"#1e293b",metalness:.5,roughness:.5})]}),o.jsxs("mesh",{position:[.81,1.25,0],children:[o.jsx("boxGeometry",{args:[.02,2.3,.8]}),o.jsx("meshStandardMaterial",{color:"#1e293b",metalness:.5,roughness:.5})]}),o.jsxs("mesh",{position:[0,2,.51],ref:t,children:[o.jsx("boxGeometry",{args:[1.3,.6,.05]}),o.jsx("meshStandardMaterial",{color:"#000000",emissive:"#0ea5e9",emissiveIntensity:1})]}),o.jsx("group",{ref:n,position:[0,2,.54],children:[...Array(8)].map((s,l)=>o.jsxs("mesh",{position:[-.4+l*.1,.2-l*.06,0],children:[o.jsx("planeGeometry",{args:[.1+Math.random()*.2,.02]}),o.jsx("meshBasicMaterial",{color:"#38bdf8"})]},`line-${l}`))}),o.jsxs("group",{position:[0,1.6,.51],children:[o.jsxs("mesh",{children:[o.jsx("boxGeometry",{args:[1.4,.15,.05]}),o.jsx("meshStandardMaterial",{color:"#334155",metalness:.5})]}),[...Array(8)].map((s,l)=>o.jsxs("mesh",{position:[-.5+l*.14,0,.03],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.03,.03,.02,16]}),o.jsx("meshStandardMaterial",{color:l===7?"#ef4444":"#e2e8f0",emissive:l===7?"#ef4444":"#000000",emissiveIntensity:l===7?2:0})]},`btn-${l}`)),o.jsxs("mesh",{position:[0,-.12,.03],rotation:[.2,0,0],children:[o.jsx("boxGeometry",{args:[.6,.1,.02]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),[...Array(4)].map((s,l)=>o.jsxs("mesh",{position:[-.2+l*.13,-.12,.05],rotation:[.2,0,0],children:[o.jsx("boxGeometry",{args:[.04,.04,.01]}),o.jsx("meshStandardMaterial",{color:"#22c55e",emissive:"#22c55e",emissiveIntensity:2})]},`blight-${l}`))]}),o.jsxs("mesh",{position:[0,.85,.52],children:[o.jsx("boxGeometry",{args:[1.4,1.3,.02]}),o.jsx("meshPhysicalMaterial",{color:"#334155",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,ior:1.5})]}),[...Array(4)].map((s,l)=>o.jsxs("mesh",{position:[0,.4+l*.35,.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[1.3,.2,.5]}),o.jsx("meshStandardMaterial",{color:"#1e293b",metalness:.8})]},`rack-${l}`)),o.jsx("group",{ref:e,position:[0,0,.46],children:[...Array(16)].map((s,l)=>{const h=.4+Math.floor(l/4)*.35,f=-.5+l%4*.33,m=["#38bdf8","#4ade80","#f43f5e","#fbbf24"],g=m[l%m.length];return o.jsxs("mesh",{position:[f,h,0],children:[o.jsx("boxGeometry",{args:[.08,.04,.05]}),o.jsx("meshStandardMaterial",{color:g,emissive:g,emissiveIntensity:2})]},`light-${l}`)})}),[...Array(2)].map((s,l)=>o.jsxs("group",{position:[-.4+l*.8,2.51,0],rotation:[-Math.PI/2,0,0],children:[o.jsxs("mesh",{castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.3,.3,.02,16]}),o.jsx("meshStandardMaterial",{color:"#020617"})]}),o.jsxs("mesh",{position:[0,.02,0],children:[o.jsx("torusGeometry",{args:[.25,.02,8,16]}),o.jsx("meshStandardMaterial",{color:"#38bdf8",emissive:"#0ea5e9",emissiveIntensity:1})]})]},`fan-${l}`)),o.jsx("group",{position:[.82,1.5,0],rotation:[0,0,-Math.PI/16],children:[...Array(8)].map((s,l)=>o.jsxs("mesh",{position:[0,l%4*.2-.4,l%2*.1-.05],children:[o.jsx("cylinderGeometry",{args:[.015,.015,1.8,8]}),o.jsx("meshStandardMaterial",{color:["#ef4444","#3b82f6","#eab308","#22c55e"][l%4],roughness:.6})]},`netwire-${l}`))})]})},gO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1,0],castShadow:!0,children:[o.jsx("capsuleGeometry",{args:[.6,1.5,16,32]}),o.jsx("meshStandardMaterial",{color:"#22d3ee",transparent:!0,opacity:.4,emissive:"#06b6d4",emissiveIntensity:.5})]}),o.jsxs("mesh",{position:[0,1,0],children:[o.jsx("capsuleGeometry",{args:[.55,1.4,8,16]}),o.jsx("meshStandardMaterial",{color:"#10b981",transparent:!0,opacity:.6})]}),o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.8,.8,.2,32]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]}),xO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.06,.06,.8,16]}),o.jsx("meshStandardMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1})]}),o.jsxs("mesh",{position:[0,.2,0],children:[o.jsx("cylinderGeometry",{args:[.05,.05,.4,16]}),o.jsx("meshStandardMaterial",{color:r.liquidColor||"#38bdf8",transparent:!0,opacity:.8})]}),o.jsxs("mesh",{position:[0,.03,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.06,16,16]}),o.jsx("meshStandardMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1})]}),o.jsxs("mesh",{position:[0,.03,0],children:[o.jsx("sphereGeometry",{args:[.05,16,16]}),o.jsx("meshStandardMaterial",{color:r.liquidColor||"#38bdf8",transparent:!0,opacity:.8})]})]}),yO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,rotation:[Math.PI,0,0],children:[o.jsx("coneGeometry",{args:[.2,.4,16]}),o.jsx("meshStandardMaterial",{color:"#ffffff",transparent:!0,opacity:.4,roughness:.1,side:2})]}),o.jsxs("mesh",{position:[0,.15,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.3,16]}),o.jsx("meshStandardMaterial",{color:"#ffffff",transparent:!0,opacity:.4,roughness:.1})]})]}),vO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.3,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.6,1]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0"})]}),o.jsxs("mesh",{position:[0,.5,.4],children:[o.jsx("boxGeometry",{args:[.4,.2,.05]}),o.jsx("meshStandardMaterial",{color:"#38bdf8"})]}),o.jsxs("mesh",{position:[0,.65,-.1],rotation:[-.2,0,0],children:[o.jsx("boxGeometry",{args:[.7,.1,.8]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]}),_O=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,.8,.6]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[-.15,.4,.31],children:[o.jsx("boxGeometry",{args:[.5,.4,.02]}),o.jsx("meshStandardMaterial",{color:"#020617",emissive:"#020617"})]}),o.jsxs("mesh",{position:[-.15,.4,.32],children:[o.jsx("planeGeometry",{args:[.4,.1]}),o.jsx("meshBasicMaterial",{color:"#22c55e",wireframe:!0})]}),o.jsxs("mesh",{position:[.3,.5,.31],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.05,.05,.05]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[.3,.3,.31],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.05,.05,.05]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]}),bO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[-.8,.45,-.3],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[.8,.45,-.3],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[-.8,.45,.3],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[.8,.45,.3],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[0,.95,0],receiveShadow:!0,castShadow:!0,children:[o.jsx("boxGeometry",{args:[1.8,.1,.8]}),o.jsx("meshStandardMaterial",{color:"#334155",roughness:.7})]})]}),SO=r=>{var t;const e=oS((t=r.item)==null?void 0:t.id);return o.jsxs("group",{...r,ref:e,children:[o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.5,.4,2]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[0,.45,-.7],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.3,.1,.4]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,.4,.2],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.3,.05,1.4]}),o.jsx("meshStandardMaterial",{color:r.color||"#3b82f6"})]}),o.jsxs("mesh",{position:[0,.6,-.9],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.5,.8,.1]}),o.jsx("meshStandardMaterial",{color:"#64748b"})]})]})},MO=r=>{const e=Ve(n=>n.characterAction==="sit_toilet"&&r.item&&Math.abs(n.characterPos.x-r.item.x)<.5&&Math.abs(n.characterPos.z-r.item.z)<.5),t=Wt.useRef(null);return hi((n,s)=>{if(t.current){const l=e?-Math.PI/1.8:0;t.current.rotation.x=aa.lerp(t.current.rotation.x,l,5*s)}}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.2,.05],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.5,.4,.6]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.1})]}),o.jsxs("mesh",{position:[0,.6,-.2],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.5,.5,.3]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.1})]}),o.jsxs("mesh",{position:[0,.4,.1],children:[o.jsx("boxGeometry",{args:[.3,.02,.4]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.41,.1],children:[o.jsx("boxGeometry",{args:[.4,.02,.5]}),o.jsx("meshStandardMaterial",{color:"#ffffff",roughness:.1})]}),o.jsx("group",{position:[0,.42,-.15],ref:t,children:o.jsxs("mesh",{position:[0,.01,.25],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.02,.5]}),o.jsx("meshStandardMaterial",{color:"#ffffff",roughness:.1})]})}),o.jsxs("mesh",{position:[.15,.85,-.1],children:[o.jsx("boxGeometry",{args:[.1,.04,.05]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",metalness:.8})]})]})},wO=r=>{const[e,t]=Wt.useState(!1);return Wt.useEffect(()=>{if(!r.item)return;const n=s=>{s.detail.type==="doubleclick"&&t(!e)};return window.addEventListener(`itemEvent_${r.item.id}`,n),()=>window.removeEventListener(`itemEvent_${r.item.id}`,n)},[r.item,e]),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.45,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,.9,.9]}),o.jsx("meshStandardMaterial",{color:"#f8fafc"})]}),o.jsxs("mesh",{position:[0,.91,0],children:[o.jsx("boxGeometry",{args:[.8,.02,.8]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[-.2,.92,-.2],children:[o.jsx("cylinderGeometry",{args:[.1,.1,.02]}),o.jsx("meshStandardMaterial",{color:e?"#ef4444":"#475569",emissive:e?"#ef4444":"#000000",emissiveIntensity:e?1:0})]}),o.jsxs("mesh",{position:[.2,.92,-.2],children:[o.jsx("cylinderGeometry",{args:[.1,.1,.02]}),o.jsx("meshStandardMaterial",{color:e?"#ef4444":"#475569",emissive:e?"#ef4444":"#000000",emissiveIntensity:e?1:0})]}),o.jsxs("mesh",{position:[-.2,.92,.2],children:[o.jsx("cylinderGeometry",{args:[.1,.1,.02]}),o.jsx("meshStandardMaterial",{color:e?"#ef4444":"#475569",emissive:e?"#ef4444":"#000000",emissiveIntensity:e?1:0})]}),o.jsxs("mesh",{position:[.2,.92,.2],children:[o.jsx("cylinderGeometry",{args:[.1,.1,.02]}),o.jsx("meshStandardMaterial",{color:e?"#ef4444":"#475569",emissive:e?"#ef4444":"#000000",emissiveIntensity:e?1:0})]}),o.jsxs("mesh",{position:[0,.7,.47],children:[o.jsx("boxGeometry",{args:[.6,.04,.04]}),o.jsx("meshStandardMaterial",{color:"#94a3b8",metalness:.8,roughness:.2})]}),o.jsxs("mesh",{position:[0,.4,.46],children:[o.jsx("boxGeometry",{args:[.7,.5,.02]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.4,.47],children:[o.jsx("boxGeometry",{args:[.6,.4,.02]}),o.jsx("meshStandardMaterial",{color:"#0f172a",transparent:!0,opacity:.8})]}),e&&o.jsxs("mesh",{position:[0,.4,.4],rotation:[0,0,0],children:[o.jsx("planeGeometry",{args:[.5,.3]}),o.jsx("meshBasicMaterial",{color:"#f59e0b"})]}),[-.3,-.15,0,.15,.3].map((n,s)=>o.jsxs("mesh",{position:[n,.85,.46],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.03,.03,.02]}),o.jsx("meshStandardMaterial",{color:"#64748b"})]},s))]})},EO=r=>{const[e,t]=Wt.useState(!1);return Wt.useEffect(()=>{if(!r.item)return;const n=s=>{s.detail.type==="doubleclick"&&t(!e)};return window.addEventListener(`itemEvent_${r.item.id}`,n),()=>window.removeEventListener(`itemEvent_${r.item.id}`,n)},[r.item,e]),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.6,.9,.1]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[0,.5,.06],children:[o.jsx("boxGeometry",{args:[1.5,.8,.01]}),o.jsx("meshStandardMaterial",{color:e?"#38bdf8":"#020617",emissive:e?"#38bdf8":"#000000",emissiveIntensity:e?.5:0})]}),o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.1,.3]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,.3,.1]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]})]})},TO=r=>{
+},lO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[2,.2,2]}),o.jsx("meshStandardMaterial",{color:"#d97706",roughness:.9})]}),o.jsxs("mesh",{position:[0,.15,0],receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.8,.2,1.8]}),o.jsx("meshStandardMaterial",{color:"#fcd34d",roughness:1})]}),o.jsxs("mesh",{position:[.4,.3,-.3],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.08,.05,.1,16]}),o.jsx("meshStandardMaterial",{color:"#ef4444",roughness:.5})]})]}),cO=r=>{const s1=Ke.useRef(null),s2=Ke.useRef(null);const swinging=Ve(st=>st.characterAction==="swing"&&r.item&&Math.abs(st.characterPos.x-r.item.x)<1.2&&Math.abs(st.characterPos.z-r.item.z)<1.2)||!!(r.item&&r.item.previewActive);hi(st=>{const t=st.clock.elapsedTime,amp=swinging?.52:(window.__haEnv?window.__haEnv.windGust*.12:.04);if(s1.current)s1.current.rotation.x=Math.sin(t*(swinging?3.4:1.6))*amp;if(s2.current)s2.current.rotation.x=Math.sin(t*(swinging?3.4:1.6)+.7)*amp});return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[-1,1,0],rotation:[0,0,.2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,2,8]}),o.jsx("meshStandardMaterial",{color:"#374151"})]}),o.jsxs("mesh",{position:[1,1,0],rotation:[0,0,-.2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,2,8]}),o.jsx("meshStandardMaterial",{color:"#374151"})]}),o.jsxs("mesh",{position:[0,1.9,0],rotation:[0,0,Math.PI/2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,2.2,8]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("group",{ref:s1,position:[-.4,1.9,0],children:[o.jsxs("mesh",{position:[0,-.65,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.01,.01,1.3,8]}),o.jsx("meshStandardMaterial",{color:"#9ca3af"})]}),o.jsxs("mesh",{position:[0,-1.3,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.05,.2]}),o.jsx("meshStandardMaterial",{color:"#fcd34d"})]})]}),o.jsxs("group",{ref:s2,position:[.4,1.9,0],children:[o.jsxs("mesh",{position:[0,-.65,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.01,.01,1.3,8]}),o.jsx("meshStandardMaterial",{color:"#9ca3af"})]}),o.jsxs("mesh",{position:[0,-1.3,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.05,.2]}),o.jsx("meshStandardMaterial",{color:"#fcd34d"})]})]})]})},uO=r=>{const e=Wt.useRef(null),t=Wt.useRef(null);return hi(n=>{const s=n.clock.elapsedTime;e.current&&(e.current.position.y=1.5+Math.sin(s*2)*.1,e.current.rotation.y=s),t.current&&(t.current.rotation.y=-s*.5,t.current.rotation.x=Math.sin(s)*.2)}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[1.5,1.6,.5,32]}),o.jsx("meshStandardMaterial",{color:"#1e293b",metalness:.9,roughness:.4})]}),o.jsxs("mesh",{position:[0,1.5,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[1.2,1.4,2.5,16]}),o.jsx("meshPhysicalMaterial",{color:"#334155",metalness:.7,roughness:.2,transparent:!0,opacity:.6,clearcoat:1,clearcoat:1,reflectivity:.9})]}),o.jsxs("group",{ref:e,children:[o.jsxs("mesh",{children:[o.jsx("sphereGeometry",{args:[.5,32,32]}),o.jsx("meshStandardMaterial",{color:"#4ade80",emissive:"#22c55e",emissiveIntensity:3})]}),o.jsx("pointLight",{color:"#4ade80",intensity:3,distance:5,decay:2}),o.jsxs("mesh",{ref:t,children:[o.jsx("torusGeometry",{args:[.8,.05,16,100]}),o.jsx("meshStandardMaterial",{color:"#86efac",emissive:"#4ade80",emissiveIntensity:2})]})]}),o.jsxs("mesh",{position:[1.4,.25,0],rotation:[0,Math.PI/2,0],children:[o.jsx("boxGeometry",{args:[.6,.3,.1]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[1.45,.25,0],rotation:[0,Math.PI/2,0],children:[o.jsx("planeGeometry",{args:[.5,.2]}),o.jsx("meshBasicMaterial",{color:"#10b981"})]}),[...Array(4)].map((n,s)=>o.jsxs("mesh",{position:[s%2*.5-.25,.1,1.4+Math.floor(s/2)*.3],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.08,.08,.5,16]}),o.jsx("meshStandardMaterial",{color:"#3f3f46",metalness:.5,roughness:.7})]},`wire-${s}`)),o.jsxs("mesh",{position:[0,2.8,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[1.2,1.2,.2,32]}),o.jsx("meshStandardMaterial",{color:"#1e293b",metalness:.9,roughness:.5})]})]})},hO=r=>{const e=Wt.useRef(null),t=Wt.useRef(null),n=Wt.useRef(null),s=Wt.useRef(null);return hi(l=>{const h=l.clock.elapsedTime;e.current&&(e.current.rotation.y=Math.sin(h*.5)*Math.PI/2),t.current&&(t.current.rotation.z=Math.sin(h*.8)*.3),n.current&&(n.current.rotation.z=Math.sin(h)*.5),s.current&&(s.current.rotation.x=h*2)}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.4,.5,.2,32]}),o.jsx("meshStandardMaterial",{color:"#f59e0b",metalness:.8,roughness:.2})]}),o.jsxs("group",{ref:e,children:[o.jsxs("mesh",{position:[0,.3,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.3,.3,.4,32]}),o.jsx("meshStandardMaterial",{color:"#fbbf24",metalness:.7,roughness:.3})]}),o.jsxs("mesh",{position:[0,.5,0],rotation:[Math.PI/2,0,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.15,.4,16]}),o.jsx("meshStandardMaterial",{color:"#334155",metalness:.9,roughness:.1})]}),o.jsxs("group",{position:[0,.5,0],ref:t,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.15,.8,.15]}),o.jsx("meshStandardMaterial",{color:"#f59e0b",metalness:.6,roughness:.4})]}),o.jsxs("mesh",{position:[0,.8,0],rotation:[Math.PI/2,0,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.12,.12,.3,16]}),o.jsx("meshStandardMaterial",{color:"#334155",metalness:.9,roughness:.1})]}),o.jsxs("group",{position:[0,.8,0],ref:n,children:[o.jsxs("mesh",{position:[0,.35,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,.7,.1]}),o.jsx("meshStandardMaterial",{color:"#fbbf24",metalness:.6,roughness:.4})]}),o.jsxs("mesh",{position:[0,.75,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.1,16,16]}),o.jsx("meshStandardMaterial",{color:"#0f172a",metalness:.8})]}),o.jsxs("group",{position:[0,.85,0],ref:s,children:[o.jsxs("mesh",{position:[-.05,.1,0],castShadow:!0,rotation:[0,0,-.2],children:[o.jsx("boxGeometry",{args:[.02,.2,.05]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[.05,.1,0],castShadow:!0,rotation:[0,0,.2],children:[o.jsx("boxGeometry",{args:[.02,.2,.05]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[0,.05,0],children:[o.jsx("cylinderGeometry",{args:[.01,.01,.1]}),o.jsx("meshStandardMaterial",{color:"#10b981",emissive:"#10b981",emissiveIntensity:2})]})]})]})]})]})]})},dO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.3,.3,.8,16]}),o.jsx("meshStandardMaterial",{color:"#22c55e",roughness:.7})]}),o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.32,.32,.05,16]}),o.jsx("meshStandardMaterial",{color:"#16a34a"})]}),o.jsxs("mesh",{position:[0,.6,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.32,.32,.05,16]}),o.jsx("meshStandardMaterial",{color:"#16a34a"})]})]}),fO=r=>{const bm=Ke.useRef(null);const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);hi(st=>{if(bm.current){const sc=(act?1.7:1)+Math.sin(st.clock.elapsedTime*(act?24:6))*(act?.4:.15);bm.current.scale.set(sc,1,sc)}});return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.2,.8]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.4,.6]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.5,.31],children:[o.jsx("cylinderGeometry",{args:[.1,.1,.05,16]}),o.jsx("meshStandardMaterial",{color:"#ef4444",emissive:"#ef4444",emissiveIntensity:act?4:2})]}),o.jsxs("mesh",{ref:bm,position:[0,.5,2.8],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.02,.02,5,8]}),o.jsx("meshStandardMaterial",{color:act?"#f43f5e":"#ef4444",emissive:act?"#fb7185":"#ef4444",emissiveIntensity:act?4.5:2.5,transparent:!0,opacity:act?.88:.55})]})]})},pO=r=>{const orb=Ke.useRef(null),rg=Ke.useRef(null);const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);hi(st=>{const t=st.clock.elapsedTime;if(orb.current){orb.current.position.y=1+Math.sin(t*(act?5:2))*.12;const sc=(act?1.18:1)+Math.sin(t*(act?9:3))*.08;orb.current.scale.set(sc,sc,sc)}if(rg.current){rg.current.rotation.x=t*(act?3.2:1.1);rg.current.rotation.y=t*(act?2.4:.8)}});return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[1.5,2,1.5]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0",transparent:!0,opacity:.2,metalness:.9,roughness:.1})]}),o.jsxs("mesh",{position:[-.75,1,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,2,1.5]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[.75,1,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,2,1.5]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{ref:orb,position:[0,1,0],children:[o.jsx("sphereGeometry",{args:[.3,16,16]}),o.jsx("meshStandardMaterial",{color:act?"#4ade80":"#8b5cf6",emissive:act?"#22c55e":"#a855f7",emissiveIntensity:act?2.6:1.2})]}),o.jsxs("mesh",{ref:rg,position:[0,1,0],children:[o.jsx("torusGeometry",{args:[.46,.025,8,24]}),o.jsx("meshBasicMaterial",{color:act?"#4ade80":"#c084fc",transparent:!0,opacity:.75})]})]})},mO=r=>{const e=Wt.useRef(null),t=Wt.useRef(null),n=Wt.useRef(null);return hi(s=>{const l=s.clock.elapsedTime;e.current&&e.current.children.forEach((h,f)=>{h.material.emissiveIntensity=Math.abs(Math.sin(l*3+f))*3}),t.current&&(t.current.material.emissiveIntensity=1+Math.sin(l*5)*.2),n.current&&n.current.children.forEach((h,f)=>{h.position.x=-.4+(l*.5+f*.1)%.8})}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1.25,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[1.6,2.5,1]}),o.jsx("meshStandardMaterial",{color:"#0f172a",metalness:.9,roughness:.3})]}),o.jsxs("mesh",{position:[-.81,1.25,0],children:[o.jsx("boxGeometry",{args:[.02,2.3,.8]}),o.jsx("meshStandardMaterial",{color:"#1e293b",metalness:.5,roughness:.5})]}),o.jsxs("mesh",{position:[.81,1.25,0],children:[o.jsx("boxGeometry",{args:[.02,2.3,.8]}),o.jsx("meshStandardMaterial",{color:"#1e293b",metalness:.5,roughness:.5})]}),o.jsxs("mesh",{position:[0,2,.51],ref:t,children:[o.jsx("boxGeometry",{args:[1.3,.6,.05]}),o.jsx("meshStandardMaterial",{color:"#000000",emissive:"#0ea5e9",emissiveIntensity:1})]}),o.jsx("group",{ref:n,position:[0,2,.54],children:[...Array(8)].map((s,l)=>o.jsxs("mesh",{position:[-.4+l*.1,.2-l*.06,0],children:[o.jsx("planeGeometry",{args:[.1+Math.random()*.2,.02]}),o.jsx("meshBasicMaterial",{color:"#38bdf8"})]},`line-${l}`))}),o.jsxs("group",{position:[0,1.6,.51],children:[o.jsxs("mesh",{children:[o.jsx("boxGeometry",{args:[1.4,.15,.05]}),o.jsx("meshStandardMaterial",{color:"#334155",metalness:.5})]}),[...Array(8)].map((s,l)=>o.jsxs("mesh",{position:[-.5+l*.14,0,.03],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.03,.03,.02,16]}),o.jsx("meshStandardMaterial",{color:l===7?"#ef4444":"#e2e8f0",emissive:l===7?"#ef4444":"#000000",emissiveIntensity:l===7?2:0})]},`btn-${l}`)),o.jsxs("mesh",{position:[0,-.12,.03],rotation:[.2,0,0],children:[o.jsx("boxGeometry",{args:[.6,.1,.02]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),[...Array(4)].map((s,l)=>o.jsxs("mesh",{position:[-.2+l*.13,-.12,.05],rotation:[.2,0,0],children:[o.jsx("boxGeometry",{args:[.04,.04,.01]}),o.jsx("meshStandardMaterial",{color:"#22c55e",emissive:"#22c55e",emissiveIntensity:2})]},`blight-${l}`))]}),o.jsxs("mesh",{position:[0,.85,.52],children:[o.jsx("boxGeometry",{args:[1.4,1.3,.02]}),o.jsx("meshPhysicalMaterial",{color:"#334155",transparent:!0,opacity:.3,roughness:.1,clearcoat:1,ior:1.5})]}),[...Array(4)].map((s,l)=>o.jsxs("mesh",{position:[0,.4+l*.35,.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[1.3,.2,.5]}),o.jsx("meshStandardMaterial",{color:"#1e293b",metalness:.8})]},`rack-${l}`)),o.jsx("group",{ref:e,position:[0,0,.46],children:[...Array(16)].map((s,l)=>{const h=.4+Math.floor(l/4)*.35,f=-.5+l%4*.33,m=["#38bdf8","#4ade80","#f43f5e","#fbbf24"],g=m[l%m.length];return o.jsxs("mesh",{position:[f,h,0],children:[o.jsx("boxGeometry",{args:[.08,.04,.05]}),o.jsx("meshStandardMaterial",{color:g,emissive:g,emissiveIntensity:2})]},`light-${l}`)})}),[...Array(2)].map((s,l)=>o.jsxs("group",{position:[-.4+l*.8,2.51,0],rotation:[-Math.PI/2,0,0],children:[o.jsxs("mesh",{castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.3,.3,.02,16]}),o.jsx("meshStandardMaterial",{color:"#020617"})]}),o.jsxs("mesh",{position:[0,.02,0],children:[o.jsx("torusGeometry",{args:[.25,.02,8,16]}),o.jsx("meshStandardMaterial",{color:"#38bdf8",emissive:"#0ea5e9",emissiveIntensity:1})]})]},`fan-${l}`)),o.jsx("group",{position:[.82,1.5,0],rotation:[0,0,-Math.PI/16],children:[...Array(8)].map((s,l)=>o.jsxs("mesh",{position:[0,l%4*.2-.4,l%2*.1-.05],children:[o.jsx("cylinderGeometry",{args:[.015,.015,1.8,8]}),o.jsx("meshStandardMaterial",{color:["#ef4444","#3b82f6","#eab308","#22c55e"][l%4],roughness:.6})]},`netwire-${l}`))})]})},gO=r=>{const core=Ke.useRef(null);const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);hi(st=>{if(core.current){const t=st.clock.elapsedTime;core.current.position.y=1+Math.sin(t*(act?5:1.8))*.06;const sc=1+Math.sin(t*(act?7:2.4))*.04;core.current.scale.set(sc,1,sc)}});return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1,0],castShadow:!0,children:[o.jsx("capsuleGeometry",{args:[.6,1.5,16,32]}),o.jsx("meshStandardMaterial",{color:"#22d3ee",transparent:!0,opacity:.4,emissive:"#06b6d4",emissiveIntensity:act?1.2:.5})]}),o.jsxs("mesh",{ref:core,position:[0,1,0],children:[o.jsx("capsuleGeometry",{args:[.52,1.3,8,16]}),o.jsx("meshStandardMaterial",{color:act?"#a855f7":"#10b981",emissive:act?"#a855f7":"#059669",emissiveIntensity:act?1.0:.3,transparent:!0,opacity:.65})]}),o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.8,.8,.2,32]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]})},xO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.06,.06,.8,16]}),o.jsx("meshStandardMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1})]}),o.jsxs("mesh",{position:[0,.2,0],children:[o.jsx("cylinderGeometry",{args:[.05,.05,.4,16]}),o.jsx("meshStandardMaterial",{color:r.liquidColor||"#38bdf8",transparent:!0,opacity:.8})]}),o.jsxs("mesh",{position:[0,.03,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.06,16,16]}),o.jsx("meshStandardMaterial",{color:"#ffffff",transparent:!0,opacity:.3,roughness:.1})]}),o.jsxs("mesh",{position:[0,.03,0],children:[o.jsx("sphereGeometry",{args:[.05,16,16]}),o.jsx("meshStandardMaterial",{color:r.liquidColor||"#38bdf8",transparent:!0,opacity:.8})]})]}),yO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,rotation:[Math.PI,0,0],children:[o.jsx("coneGeometry",{args:[.2,.4,16]}),o.jsx("meshStandardMaterial",{color:"#ffffff",transparent:!0,opacity:.4,roughness:.1,side:2})]}),o.jsxs("mesh",{position:[0,.15,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.3,16]}),o.jsx("meshStandardMaterial",{color:"#ffffff",transparent:!0,opacity:.4,roughness:.1})]})]}),vO=r=>{const led=Ke.useRef(null);const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);hi(st=>{if(led.current){const ph=Math.floor(st.clock.elapsedTime*(act?3:0.5))%3;led.current.color.set(act?["#38bdf8","#22c55e","#ef4444"][ph]:"#38bdf8")}});return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.3,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.6,1]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0"})]}),o.jsxs("mesh",{position:[0,.5,.48],children:[o.jsx("boxGeometry",{args:[.4,.2,.05]}),o.jsx("meshBasicMaterial",{ref:led,color:"#38bdf8"})]}),o.jsxs("mesh",{position:[0,.65,-.1],rotation:[-.2,0,0],children:[o.jsx("boxGeometry",{args:[.7,.1,.8]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]})]})},_O=r=>{const wv=Ke.useRef(null);const act=Ve(s=>s.isCrafting&&r.item&&s.craftingTargetId===r.item.id)||!!(r.item&&r.item.previewActive);hi(st=>{if(wv.current){const t=st.clock.elapsedTime;wv.current.scale.y=.65+Math.sin(t*(act?18:6))*.45;wv.current.position.y=.4+Math.cos(t*(act?14:4))*.06}});return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,.8,.6]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]}),o.jsxs("mesh",{position:[-.15,.4,.31],children:[o.jsx("boxGeometry",{args:[.5,.4,.02]}),o.jsx("meshStandardMaterial",{color:"#020617",emissive:"#020617"})]}),o.jsxs("mesh",{ref:wv,position:[-.15,.4,.325],children:[o.jsx("planeGeometry",{args:[.42,.12]}),o.jsx("meshBasicMaterial",{color:act?"#4ade80":"#22c55e",wireframe:!0})]}),o.jsxs("mesh",{position:[.3,.5,.31],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.05,.05,.05]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[.3,.3,.31],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.05,.05,.05]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]})},bO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[-.8,.45,-.3],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[.8,.45,-.3],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[-.8,.45,.3],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[.8,.45,.3],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.9]}),o.jsx("meshStandardMaterial",{color:"#475569"})]}),o.jsxs("mesh",{position:[0,.95,0],receiveShadow:!0,castShadow:!0,children:[o.jsx("boxGeometry",{args:[1.8,.1,.8]}),o.jsx("meshStandardMaterial",{color:"#334155",roughness:.7})]})]}),SO=r=>{var t;const e=oS((t=r.item)==null?void 0:t.id);return o.jsxs("group",{...r,ref:e,children:[o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.5,.4,2]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1"})]}),o.jsxs("mesh",{position:[0,.45,-.7],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.3,.1,.4]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[0,.4,.2],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.3,.05,1.4]}),o.jsx("meshStandardMaterial",{color:r.color||"#3b82f6"})]}),o.jsxs("mesh",{position:[0,.6,-.9],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.5,.8,.1]}),o.jsx("meshStandardMaterial",{color:"#64748b"})]})]})},MO=r=>{const e=Ve(n=>n.characterAction==="sit_toilet"&&r.item&&Math.abs(n.characterPos.x-r.item.x)<.5&&Math.abs(n.characterPos.z-r.item.z)<.5)||!!(r.item&&r.item.previewActive),t=Wt.useRef(null);return hi((n,s)=>{if(t.current){const l=e?-Math.PI/1.8:0;t.current.rotation.x=aa.lerp(t.current.rotation.x,l,5*s)}}),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.2,.05],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.5,.4,.6]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.1})]}),o.jsxs("mesh",{position:[0,.6,-.2],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.5,.5,.3]}),o.jsx("meshStandardMaterial",{color:"#f8fafc",roughness:.1})]}),o.jsxs("mesh",{position:[0,.4,.1],children:[o.jsx("boxGeometry",{args:[.3,.02,.4]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.41,.1],children:[o.jsx("boxGeometry",{args:[.4,.02,.5]}),o.jsx("meshStandardMaterial",{color:"#ffffff",roughness:.1})]}),o.jsx("group",{position:[0,.42,-.15],ref:t,children:o.jsxs("mesh",{position:[0,.01,.25],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.02,.5]}),o.jsx("meshStandardMaterial",{color:"#ffffff",roughness:.1})]})}),o.jsxs("mesh",{position:[.15,.85,-.1],children:[o.jsx("boxGeometry",{args:[.1,.04,.05]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",metalness:.8})]})]})},wO=r=>{const[e,t]=Wt.useState(!1);const cooking=Ve(s=>s.characterAction==="cook"&&r.item&&Math.abs(s.characterPos.x-r.item.x)<1.5&&Math.abs(s.characterPos.z-r.item.z)<1.5);const on=e||cooking;return Wt.useEffect(()=>{if(!r.item)return;const n=s=>{s.detail.type==="doubleclick"&&t(v=>!v)};return window.addEventListener(`itemEvent_${r.item.id}`,n),()=>window.removeEventListener(`itemEvent_${r.item.id}`,n)},[r.item]),o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.45,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.9,.9,.9]}),o.jsx("meshStandardMaterial",{color:"#f8fafc"})]}),o.jsxs("mesh",{position:[0,.91,0],children:[o.jsx("boxGeometry",{args:[.8,.02,.8]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[-.2,.92,-.2],children:[o.jsx("cylinderGeometry",{args:[.1,.1,.02]}),o.jsx("meshStandardMaterial",{color:on?"#ef4444":"#475569",emissive:on?"#ef4444":"#000000",emissiveIntensity:on?1.3:0})]}),o.jsxs("mesh",{position:[.2,.92,-.2],children:[o.jsx("cylinderGeometry",{args:[.1,.1,.02]}),o.jsx("meshStandardMaterial",{color:on?"#ef4444":"#475569",emissive:on?"#ef4444":"#000000",emissiveIntensity:on?1.3:0})]}),o.jsxs("mesh",{position:[-.2,.92,.2],children:[o.jsx("cylinderGeometry",{args:[.1,.1,.02]}),o.jsx("meshStandardMaterial",{color:on?"#ef4444":"#475569",emissive:on?"#ef4444":"#000000",emissiveIntensity:on?1.3:0})]}),o.jsxs("mesh",{position:[.2,.92,.2],children:[o.jsx("cylinderGeometry",{args:[.1,.1,.02]}),o.jsx("meshStandardMaterial",{color:on?"#ef4444":"#475569",emissive:on?"#ef4444":"#000000",emissiveIntensity:on?1.3:0})]}),o.jsxs("mesh",{position:[0,.7,.47],children:[o.jsx("boxGeometry",{args:[.6,.04,.04]}),o.jsx("meshStandardMaterial",{color:"#94a3b8",metalness:.8,roughness:.2})]}),o.jsxs("mesh",{position:[0,.4,.46],children:[o.jsx("boxGeometry",{args:[.7,.5,.02]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.4,.47],children:[o.jsx("boxGeometry",{args:[.6,.4,.02]}),o.jsx("meshStandardMaterial",{color:"#0f172a",transparent:!0,opacity:.8})]}),on&&o.jsxs("mesh",{position:[0,.4,.4],rotation:[0,0,0],children:[o.jsx("planeGeometry",{args:[.5,.3]}),o.jsx("meshBasicMaterial",{color:"#f59e0b"})]}),[-.3,-.15,0,.15,.3].map((n,s)=>o.jsxs("mesh",{position:[n,.85,.46],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.03,.03,.02]}),o.jsx("meshStandardMaterial",{color:"#64748b"})]},s))]})},EO=r=>{const[e,t]=Wt.useState(!1),scr=Ke.useRef(null);Wt.useEffect(()=>{if(!r.item)return;const n=s=>{s.detail.type==="doubleclick"&&t(v=>!v)};window.addEventListener(`itemEvent_${r.item.id}`,n);return()=>window.removeEventListener(`itemEvent_${r.item.id}`,n)},[r.item]);hi(st=>{if(scr.current&&e){const tm=st.clock.elapsedTime;scr.current.emissive.setHSL((tm*.08)%1,.72,.52);scr.current.emissiveIntensity=.65+Math.sin(tm*5)*.18}});return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.5,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.6,.9,.1]}),o.jsx("meshStandardMaterial",{color:"#0f172a"})]}),o.jsxs("mesh",{position:[0,.5,.06],children:[o.jsx("boxGeometry",{args:[1.5,.8,.01]}),o.jsx("meshStandardMaterial",{ref:scr,color:e?"#38bdf8":"#020617",emissive:e?"#38bdf8":"#000000",emissiveIntensity:e?.6:0})]}),o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.1,.3]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]}),o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.1,.3,.1]}),o.jsx("meshStandardMaterial",{color:"#1e293b"})]})]})},TO=r=>{
   const waterTex=Ke.useMemo(()=>__haGetWaterTex(),[]);
-  const n=Ve(f=>f.characterAction==="shower"&&r.item&&Math.abs(f.characterPos.x-r.item.x)<.6&&Math.abs(f.characterPos.z-r.item.z)<.6);
+  const n=Ve(f=>f.characterAction==="shower"&&r.item&&Math.abs(f.characterPos.x-r.item.x)<.6&&Math.abs(f.characterPos.z-r.item.z)<.6)||!!(r.item&&r.item.previewActive);
   const dRef=Ke.useRef(null),pRef=Ke.useRef(null);
   const drops=Ke.useMemo(()=>Array.from({length:36},(_,i)=>({
     ang:(i/36)*Math.PI*2*3,
@@ -7399,7 +9387,7 @@ oO=r=>{
     o.jsxs("mesh",{position:[0,1,.46],children:[o.jsx("boxGeometry",{args:[1,2,.035]}),o.jsx("meshPhysicalMaterial",{color:"#e0f2fe",transparent:!0,opacity:.26,roughness:.06,clearcoat:1,reflectivity:.9,depthWrite:!1})]}),
     o.jsxs("mesh",{position:[.46,1,0],children:[o.jsx("boxGeometry",{args:[.035,2,1]}),o.jsx("meshPhysicalMaterial",{color:"#e0f2fe",transparent:!0,opacity:.26,roughness:.06,clearcoat:1,reflectivity:.9,depthWrite:!1})]})
   ]});
-},AO=r=>o.jsxs("mesh",{position:[0,-.01,0],rotation:[-Math.PI/2,0,0],receiveShadow:!0,...r,children:[o.jsx("planeGeometry",{args:[2.5,1.8]}),o.jsx("meshStandardMaterial",{color:r.color||"#e11d48",roughness:1})]}),CO=r=>{const e=Nh(r.item);return o.jsxs("group",{...r,position:[0,1.8,.05],children:[o.jsxs("mesh",{castShadow:!0,children:[o.jsx("boxGeometry",{args:[1.2,.8,.05]}),o.jsx("meshStandardMaterial",{color:"#333"})]}),o.jsxs("mesh",{position:[0,0,.03],children:[o.jsx("planeGeometry",{args:[1.1,.7]}),o.jsx("meshStandardMaterial",{color:r.color||"#0ea5e9",transparent:e<1,opacity:e})]})]})},RO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.5,.5,.4]}),o.jsx("meshStandardMaterial",{color:"#8b5a2b"})]}),o.jsxs("mesh",{position:[0,.15,.21],children:[o.jsx("boxGeometry",{args:[.4,.15,.02]}),o.jsx("meshStandardMaterial",{color:"#a0522d"})]}),o.jsxs("mesh",{position:[0,.35,.21],children:[o.jsx("boxGeometry",{args:[.4,.15,.02]}),o.jsx("meshStandardMaterial",{color:"#a0522d"})]})]}),IO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.45,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1,.9,.8]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0"})]}),o.jsxs("mesh",{position:[0,.92,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.05,.05,.85]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]}),NO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1,2.5,.6]}),o.jsx("meshStandardMaterial",{color:"#8b5a2b"})]}),o.jsxs("mesh",{position:[-.24,1.25,.31],children:[o.jsx("boxGeometry",{args:[.48,2.4,.05]}),o.jsx("meshStandardMaterial",{color:"#a0522d",roughness:.8})]}),o.jsxs("mesh",{position:[.24,1.25,.31],children:[o.jsx("boxGeometry",{args:[.48,2.4,.05]}),o.jsx("meshStandardMaterial",{color:"#a0522d",roughness:.8})]}),o.jsxs("mesh",{position:[-.05,1.25,.34],children:[o.jsx("boxGeometry",{args:[.02,.2,.02]}),o.jsx("meshStandardMaterial",{color:"#d4d4d8",metalness:.8})]}),o.jsxs("mesh",{position:[.05,1.25,.34],children:[o.jsx("boxGeometry",{args:[.02,.2,.02]}),o.jsx("meshStandardMaterial",{color:"#d4d4d8",metalness:.8})]})]}),jO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.5,.8,.5]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.825,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.6,.05,.55]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),xm=(r,e)=>{
+},AO=r=>o.jsxs("mesh",{position:[0,-.01,0],rotation:[-Math.PI/2,0,0],receiveShadow:!0,...r,children:[o.jsx("planeGeometry",{args:[2.5,1.8]}),o.jsx("meshStandardMaterial",{color:r.color||"#e11d48",roughness:1})]}),CO=r=>{const e=Nh(r.item);return o.jsxs("group",{...r,position:[0,1.8,.05],children:[o.jsxs("mesh",{castShadow:!0,children:[o.jsx("boxGeometry",{args:[1.2,.8,.05]}),o.jsx("meshStandardMaterial",{color:"#333"})]}),o.jsxs("mesh",{position:[0,0,.03],children:[o.jsx("planeGeometry",{args:[1.1,.7]}),o.jsx("meshStandardMaterial",{color:r.color||"#0ea5e9",transparent:e<1,opacity:e})]})]})},RO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[.5,.5,.4]}),o.jsx("meshStandardMaterial",{color:"#8b5a2b"})]}),o.jsxs("mesh",{position:[0,.15,.21],children:[o.jsx("boxGeometry",{args:[.4,.15,.02]}),o.jsx("meshStandardMaterial",{color:"#a0522d"})]}),o.jsxs("mesh",{position:[0,.35,.21],children:[o.jsx("boxGeometry",{args:[.4,.15,.02]}),o.jsx("meshStandardMaterial",{color:"#a0522d"})]})]}),IO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.45,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1,.9,.8]}),o.jsx("meshStandardMaterial",{color:"#e2e8f0"})]}),o.jsxs("mesh",{position:[0,.92,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.05,.05,.85]}),o.jsx("meshStandardMaterial",{color:"#334155"})]})]}),NO=r=>{const[op,setOp]=Wt.useState(!1),dL=Ke.useRef(null),dR=Ke.useRef(null);Wt.useEffect(()=>{if(!r.item)return;const fn=ev=>{ev.detail&&ev.detail.type==="doubleclick"&&setOp(v=>!v)};window.addEventListener(`itemEvent_${r.item.id}`,fn);return()=>window.removeEventListener(`itemEvent_${r.item.id}`,fn)},[r.item]);hi((_,dt)=>{const k=Math.min(1,6*dt);if(dL.current)dL.current.rotation.y=aa.lerp(dL.current.rotation.y,op?-1.35:0,k);if(dR.current)dR.current.rotation.y=aa.lerp(dR.current.rotation.y,op?1.35:0,k)});return o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,1.25,-.03],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1,2.5,.54]}),o.jsx("meshStandardMaterial",{color:"#78350f"})]}),o.jsx("group",{position:[-.48,1.25,.28],ref:dL,children:o.jsxs("group",{position:[.24,0,0],children:[o.jsxs("mesh",{children:[o.jsx("boxGeometry",{args:[.48,2.4,.05]}),o.jsx("meshStandardMaterial",{color:"#a0522d",roughness:.8})]}),o.jsxs("mesh",{position:[.19,0,.04],children:[o.jsx("boxGeometry",{args:[.02,.2,.02]}),o.jsx("meshStandardMaterial",{color:"#d4d4d8",metalness:.8})]})]})}),o.jsx("group",{position:[.48,1.25,.28],ref:dR,children:o.jsxs("group",{position:[-.24,0,0],children:[o.jsxs("mesh",{children:[o.jsx("boxGeometry",{args:[.48,2.4,.05]}),o.jsx("meshStandardMaterial",{color:"#a0522d",roughness:.8})]}),o.jsxs("mesh",{position:[-.19,0,.04],children:[o.jsx("boxGeometry",{args:[.02,.2,.02]}),o.jsx("meshStandardMaterial",{color:"#d4d4d8",metalness:.8})]})]})})]})},jO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.4,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.5,.8,.5]}),o.jsx("meshStandardMaterial",{color:"#334155"})]}),o.jsxs("mesh",{position:[0,.825,0],castShadow:!0,receiveShadow:!0,children:[o.jsx("boxGeometry",{args:[1.6,.05,.55]}),o.jsx("meshStandardMaterial",{color:"#94a3b8"})]})]}),xm=(r,e)=>{
   const pos=Wt.useRef({x:0,y:0,z:0}),rot=Wt.useRef(0),stRef=Wt.useRef("idle"),moveRef=Wt.useRef(null);
   const[h,f]=Wt.useState("idle");
   const m=Wt.useRef(null),g=Wt.useRef(0);
@@ -7440,8 +9428,8 @@ oO=r=>{
       moveRef.current.rotation.y=rot.current;
     }
   });
-  return{localPos:pos.current,localRot:rot.current,animState:h,moveRef};
-},DO=r=>{var y;const e=Wt.useRef(null),t=Wt.useRef(null),n=Wt.useRef(null),{moveRef:mv,animState:h}=xm(r.item,"cat"),m=((y=r.item)==null?void 0:y.color)||"#f97316",g="#fca5a5";return hi(_=>{const b=_.clock.elapsedTime;if(e.current&&(e.current.rotation.y=Math.sin(b*3)*.3),t.current&&(t.current.scale.y=1+Math.sin(b*2)*.05,t.current.rotation.x=0,t.current.position.y=0),n.current&&n.current.children.forEach((M,E)=>{M.rotation.x=0}),h==="walk"||h==="run"){const M=h==="run"?15:8;e.current&&(e.current.rotation.y=Math.sin(b*M)*.5),n.current&&n.current.children.forEach((E,I)=>{E.rotation.x=Math.sin(b*M+(I%2===0?0:Math.PI))*.5})}else h==="play"?t.current&&(t.current.rotation.x=Math.sin(b*10)*.3,t.current.position.y=Math.abs(Math.sin(b*8)*.2)):h==="sleep"&&(t.current&&(t.current.scale.y=1+Math.sin(b*1)*.1,t.current.rotation.x=-Math.PI/8),e.current&&(e.current.rotation.y=0))}),o.jsx("group",{...r,children:o.jsx("group",{ref:mv,children:o.jsxs("group",{ref:t,children:[o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.2,.2,.4]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[0,.35,.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.15,.15,.15]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[0,.32,.23],children:[o.jsx("sphereGeometry",{args:[.02]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("mesh",{position:[-.04,.38,.23],children:[o.jsx("sphereGeometry",{args:[.015]}),o.jsx("meshStandardMaterial",{color:"#22c55e"})]}),o.jsxs("mesh",{position:[.04,.38,.23],children:[o.jsx("sphereGeometry",{args:[.015]}),o.jsx("meshStandardMaterial",{color:"#22c55e"})]}),o.jsxs("mesh",{position:[-.01,.3,.23],rotation:[Math.PI,0,0],children:[o.jsx("coneGeometry",{args:[.005,.02,4]}),o.jsx("meshStandardMaterial",{color:"#fff"})]}),o.jsxs("mesh",{position:[.01,.3,.23],rotation:[Math.PI,0,0],children:[o.jsx("coneGeometry",{args:[.005,.02,4]}),o.jsx("meshStandardMaterial",{color:"#fff"})]}),o.jsxs("mesh",{position:[-.05,.45,.15],castShadow:!0,children:[o.jsx("coneGeometry",{args:[.03,.08,4]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[.05,.45,.15],castShadow:!0,children:[o.jsx("coneGeometry",{args:[.03,.08,4]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("group",{ref:n,children:[o.jsxs("mesh",{position:[-.08,.05,.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.04,.1,.04]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[.08,.05,.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.04,.1,.04]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[-.08,.05,-.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.04,.1,.04]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[.08,.05,-.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.04,.1,.04]}),o.jsx("meshStandardMaterial",{color:m})]})]}),o.jsx("group",{position:[0,.25,-.2],ref:e,children:o.jsxs("mesh",{position:[0,0,-.05],rotation:[Math.PI/4,0,0],children:[o.jsx("cylinderGeometry",{args:[.02,.02,.3]}),o.jsx("meshStandardMaterial",{color:m})]})})]})})})},PO=r=>{var _;const e=Wt.useRef(null),t=Wt.useRef(null),n=Wt.useRef(null),s=Wt.useRef(null),{moveRef:mv,animState:f}=xm(r.item,"dog"),g=((_=r.item)==null?void 0:_.color)||"#ca8a04",y="#422006";return hi(b=>{const M=b.clock.elapsedTime;if(e.current&&(e.current.rotation.y=Math.sin(M*8)*.4),t.current&&(t.current.rotation.z=Math.sin(M)*.1),n.current&&(n.current.position.y=0),t.current&&(t.current.position.y=.45),t.current&&(t.current.rotation.x=0),s.current){const E=s.current.children;if(f==="walk"||f==="run"){const I=f==="run"?15:10;E[0].rotation.x=Math.sin(M*I)*.5,E[1].rotation.x=Math.sin(M*I+Math.PI)*.5,E[2].rotation.x=Math.sin(M*I+Math.PI)*.5,E[3].rotation.x=Math.sin(M*I)*.5,n.current&&(n.current.position.y=Math.abs(Math.sin(M*I*2))*.05)}else f==="sleep"?(E.forEach(I=>I.rotation.x=-Math.PI/2),n.current&&(n.current.position.y=-.15),t.current&&(t.current.position.y=.2,t.current.rotation.x=-Math.PI/4),e.current&&(e.current.rotation.y=0)):f==="eat"?(E.forEach(I=>I.rotation.x=0),t.current&&(t.current.rotation.x=-Math.PI/4+Math.sin(M*10)*.1)):f==="play"?(E[0].rotation.x=-Math.PI/4,E[1].rotation.x=-Math.PI/4,n.current&&(n.current.position.y=Math.abs(Math.sin(M*8))*.2),t.current&&(t.current.rotation.x=Math.sin(M*8)*.2),e.current&&(e.current.rotation.y=Math.sin(M*15)*.8)):E.forEach(I=>I.rotation.x=0)}}),o.jsx("group",{...r,children:o.jsx("group",{ref:mv,children:o.jsxs("group",{ref:n,children:[o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.25,.25,.5]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("group",{ref:s,children:[o.jsxs("mesh",{position:[-.1,.06,.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.12,.05]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("mesh",{position:[.1,.06,.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.12,.05]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("mesh",{position:[-.1,.06,-.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.12,.05]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("mesh",{position:[.1,.06,-.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.12,.05]}),o.jsx("meshStandardMaterial",{color:g})]})]}),o.jsxs("group",{position:[0,.45,.2],ref:t,children:[o.jsxs("mesh",{castShadow:!0,children:[o.jsx("boxGeometry",{args:[.2,.2,.2]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("mesh",{position:[0,-.05,.15],children:[o.jsx("boxGeometry",{args:[.1,.1,.15]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("mesh",{position:[0,-.02,.23],children:[o.jsx("boxGeometry",{args:[.04,.03,.02]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[0,-.07,.2],rotation:[Math.PI/6,0,0],children:[o.jsx("boxGeometry",{args:[.03,.06,.01]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[-.02,-.05,.23],children:[o.jsx("coneGeometry",{args:[.005,.02,4]}),o.jsx("meshStandardMaterial",{color:"#fff"})]}),o.jsxs("mesh",{position:[.02,-.05,.23],children:[o.jsx("coneGeometry",{args:[.005,.02,4]}),o.jsx("meshStandardMaterial",{color:"#fff"})]}),o.jsxs("mesh",{position:[-.05,.05,.105],children:[o.jsx("boxGeometry",{args:[.03,.03,.01]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[.05,.05,.105],children:[o.jsx("boxGeometry",{args:[.03,.03,.01]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[-.12,.05,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.15,.08]}),o.jsx("meshStandardMaterial",{color:y})]}),o.jsxs("mesh",{position:[.12,.05,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.15,.08]}),o.jsx("meshStandardMaterial",{color:y})]})]}),o.jsx("group",{position:[0,.35,-.25],ref:e,children:o.jsxs("mesh",{position:[0,0,-.05],rotation:[-Math.PI/4,0,0],children:[o.jsx("cylinderGeometry",{args:[.03,.03,.2]}),o.jsx("meshStandardMaterial",{color:g})]})})]})})})},LO=r=>{var g;const e=Wt.useRef(null),t=Wt.useRef(null),n=Wt.useRef(null),{moveRef:mv,animState:h}=xm(r.item,"bird"),f=((g=r.item)==null?void 0:g.color)||"#b45309",m="#fcd34d";return hi(y=>{const _=y.clock.elapsedTime;e.current&&(h==="fly"?(e.current.position.y=1.2+Math.sin(_*5)*.2,t.current&&(t.current.children[0].rotation.z=Math.sin(_*20)*.8+Math.PI/4,t.current.children[1].rotation.z=-Math.sin(_*20)*.8-Math.PI/4),n.current&&(n.current.rotation.x=-.2)):h==="sleep"?(e.current.position.y=.15,t.current&&(t.current.children[0].rotation.z=.1,t.current.children[1].rotation.z=-.1),n.current&&(n.current.rotation.x=0)):h==="eat"?(e.current.position.y=.15,n.current&&(n.current.rotation.x=Math.sin(_*10)*.4+.4)):(e.current.position.y=.15+Math.abs(Math.sin(_*(h==="walk"?10:2)))*.05,t.current&&(t.current.children[0].rotation.z=.1,t.current.children[1].rotation.z=-.1),n.current&&(n.current.rotation.y=Math.sin(_*.5)*.5,n.current.rotation.x=0)))}),o.jsx("group",{...r,children:o.jsx("group",{ref:mv,children:o.jsxs("group",{position:[0,0,0],ref:e,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.12,16,16]}),o.jsx("meshStandardMaterial",{color:f,roughness:.9})]}),o.jsxs("mesh",{position:[0,.05,.05],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.1,16,16]}),o.jsx("meshStandardMaterial",{color:"#fef3c7",roughness:.9})]}),o.jsxs("group",{position:[0,.22,0],ref:n,children:[o.jsxs("mesh",{castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.11,16,16]}),o.jsx("meshStandardMaterial",{color:f,roughness:.9})]}),o.jsxs("mesh",{position:[-.04,.02,.09],children:[o.jsx("circleGeometry",{args:[.04,16]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[.04,.02,.09],children:[o.jsx("circleGeometry",{args:[.04,16]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[-.04,.02,.092],children:[o.jsx("circleGeometry",{args:[.03,16]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[.04,.02,.092],children:[o.jsx("circleGeometry",{args:[.03,16]}),o.jsx("meshStandardMaterial",{color:m})]}),h==="sleep"?o.jsxs("group",{children:[o.jsxs("mesh",{position:[-.04,.02,.095],children:[o.jsx("boxGeometry",{args:[.07,.01,.005]}),o.jsx("meshStandardMaterial",{color:f})]}),o.jsxs("mesh",{position:[.04,.02,.095],children:[o.jsx("boxGeometry",{args:[.07,.01,.005]}),o.jsx("meshStandardMaterial",{color:f})]})]}):o.jsxs("group",{children:[o.jsxs("mesh",{position:[-.04,.02,.095],children:[o.jsx("circleGeometry",{args:[.015,16]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[.04,.02,.095],children:[o.jsx("circleGeometry",{args:[.015,16]}),o.jsx("meshStandardMaterial",{color:"#000"})]})]}),o.jsxs("mesh",{position:[0,-.02,.1],children:[o.jsx("coneGeometry",{args:[.02,.04,4]}),o.jsx("meshStandardMaterial",{color:"#f59e0b"})]}),o.jsxs("mesh",{position:[-.06,.1,0],rotation:[0,0,.2],children:[o.jsx("coneGeometry",{args:[.02,.06,4]}),o.jsx("meshStandardMaterial",{color:f})]}),o.jsxs("mesh",{position:[.06,.1,0],rotation:[0,0,-.2],children:[o.jsx("coneGeometry",{args:[.02,.06,4]}),o.jsx("meshStandardMaterial",{color:f})]})]}),o.jsxs("group",{ref:t,position:[0,.15,-.02],children:[o.jsxs("mesh",{position:[-.12,-.05,0],rotation:[0,0,.1],castShadow:!0,children:[o.jsx("capsuleGeometry",{args:[.04,.15]}),o.jsx("meshStandardMaterial",{color:f,roughness:.9})]}),o.jsxs("mesh",{position:[.12,-.05,0],rotation:[0,0,-.1],castShadow:!0,children:[o.jsx("capsuleGeometry",{args:[.04,.15]}),o.jsx("meshStandardMaterial",{color:f,roughness:.9})]})]}),o.jsxs("mesh",{position:[-.05,0,.02],children:[o.jsx("boxGeometry",{args:[.02,.01,.06]}),o.jsx("meshStandardMaterial",{color:"#f59e0b"})]}),o.jsxs("mesh",{position:[.05,0,.02],children:[o.jsx("boxGeometry",{args:[.02,.01,.06]}),o.jsx("meshStandardMaterial",{color:"#f59e0b"})]})]})})})},UO=r=>{var m;const e=Wt.useRef(null),t=Wt.useRef(null),n=Wt.useRef(null),{moveRef:mv,animState:h}=xm(r.item,"mouse"),f=((m=r.item)==null?void 0:m.color)||"#cbd5e1";return hi(g=>{const y=g.clock.elapsedTime;e.current&&(e.current.position.z=.05+Math.sin(y*15)*.01),n.current&&(n.current.rotation.y=Math.sin(y*15)*.2),h==="walk"||h==="run"?t.current&&(t.current.position.y=.05+Math.abs(Math.sin(y*15))*.02):h==="sleep"?(t.current&&(t.current.position.y=.02),n.current&&(n.current.rotation.y=Math.PI/4)):t.current&&(t.current.position.y=.05)}),o.jsx("group",{...r,children:o.jsxs("group",{ref:mv,children:[o.jsxs("group",{position:[0,0,0],ref:t,children:[o.jsxs("mesh",{rotation:[Math.PI/2,0,0],castShadow:!0,children:[o.jsx("capsuleGeometry",{args:[.05,.1,8,16]}),o.jsx("meshStandardMaterial",{color:f})]}),o.jsxs("mesh",{position:[0,0,.05],ref:e,children:[o.jsx("sphereGeometry",{args:[.02]}),o.jsx("meshStandardMaterial",{color:"#fca5a5"})]}),o.jsxs("mesh",{position:[-.005,-.02,.045],children:[o.jsx("boxGeometry",{args:[.01,.02,.01]}),o.jsx("meshStandardMaterial",{color:"#fff"})]}),o.jsxs("mesh",{position:[.005,-.02,.045],children:[o.jsx("boxGeometry",{args:[.01,.02,.01]}),o.jsx("meshStandardMaterial",{color:"#fff"})]}),o.jsxs("mesh",{position:[-.03,0,.04],rotation:[0,0,Math.PI/4],children:[o.jsx("cylinderGeometry",{args:[.001,.001,.1]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[.03,0,.04],rotation:[0,0,-Math.PI/4],children:[o.jsx("cylinderGeometry",{args:[.001,.001,.1]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[-.03,.04,.03],children:[o.jsx("sphereGeometry",{args:[.01]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[.03,.04,.03],children:[o.jsx("sphereGeometry",{args:[.01]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[-.04,.05,.02],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.03,.03,.01]}),o.jsx("meshStandardMaterial",{color:"#f87171"})]}),o.jsxs("mesh",{position:[.04,.05,.02],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.03,.03,.01]}),o.jsx("meshStandardMaterial",{color:"#f87171"})]})]}),o.jsxs("mesh",{position:[0,.02,-.1],rotation:[Math.PI/2,0,0],ref:n,children:[o.jsx("cylinderGeometry",{args:[.01,.01,.2]}),o.jsx("meshStandardMaterial",{color:"#fca5a5"})]}),o.jsxs("mesh",{position:[-.04,.01,.05],children:[o.jsx("sphereGeometry",{args:[.015]}),o.jsx("meshStandardMaterial",{color:"#fca5a5"})]}),o.jsxs("mesh",{position:[.04,.01,.05],children:[o.jsx("sphereGeometry",{args:[.015]}),o.jsx("meshStandardMaterial",{color:"#fca5a5"})]})]})})},zO=r=>{var f;const e=Wt.useRef(null),t=Wt.useRef(null),{moveRef:mv,animState:l}=xm(r.item,"sloth"),h=((f=r.item)==null?void 0:f.color)||"#a8a29e";return hi(m=>{const g=m.clock.elapsedTime;e.current&&(l==="eat"?(e.current.rotation.x=Math.sin(g*5)*.2,e.current.rotation.y=0,e.current.rotation.z=0):(e.current.rotation.x=0,e.current.rotation.z=Math.sin(g*.5)*.05,e.current.rotation.y=Math.sin(g*.3)*.2)),t.current&&(l==="climb"?(t.current.position.y=Math.sin(g*2)*.2+.6,t.current.rotation.z=Math.PI):l==="sleep"?(t.current.position.y=.05,t.current.rotation.z=Math.PI/2):l==="walk"||l==="run"?(t.current.position.y=.15+Math.sin(g*5)*.02,t.current.rotation.z=0,t.current.rotation.y=Math.sin(g*5)*.2):(t.current.position.y=.15,t.current.rotation.z=0,t.current.rotation.y=0))}),o.jsx("group",{...r,children:o.jsx("group",{ref:mv,children:o.jsxs("group",{ref:t,position:[0,.15,0],children:[o.jsxs("mesh",{position:[0,0,0],castShadow:!0,children:[o.jsx("capsuleGeometry",{args:[.1,.2,16,16]}),o.jsx("meshStandardMaterial",{color:h,roughness:.9})]}),o.jsxs("mesh",{position:[0,0,.08],castShadow:!0,children:[o.jsx("capsuleGeometry",{args:[.08,.15,16,16]}),o.jsx("meshStandardMaterial",{color:"#e7e5e4",roughness:.9})]}),o.jsxs("group",{position:[0,.2,.05],ref:e,children:[o.jsxs("mesh",{castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.12,16,16]}),o.jsx("meshStandardMaterial",{color:h,roughness:.9})]}),o.jsxs("mesh",{position:[0,0,.11],children:[o.jsx("sphereGeometry",{args:[.09,16,16,0,Math.PI*2,0,Math.PI/2.5]}),o.jsx("meshStandardMaterial",{color:"#fafaf9"})]}),o.jsxs("mesh",{position:[-.04,.02,.14],rotation:[0,0,.2],children:[o.jsx("capsuleGeometry",{args:[.02,.04,8,8]}),o.jsx("meshStandardMaterial",{color:"#44403c"})]}),o.jsxs("mesh",{position:[.04,.02,.14],rotation:[0,0,-.2],children:[o.jsx("capsuleGeometry",{args:[.02,.04,8,8]}),o.jsx("meshStandardMaterial",{color:"#44403c"})]}),l==="sleep"?o.jsxs("group",{children:[o.jsxs("mesh",{position:[-.04,.02,.16],children:[o.jsx("boxGeometry",{args:[.02,.005,.005]}),o.jsx("meshStandardMaterial",{color:"#1c1917"})]}),o.jsxs("mesh",{position:[.04,.02,.16],children:[o.jsx("boxGeometry",{args:[.02,.005,.005]}),o.jsx("meshStandardMaterial",{color:"#1c1917"})]})]}):o.jsxs("group",{children:[o.jsxs("mesh",{position:[-.04,.02,.16],children:[o.jsx("sphereGeometry",{args:[.006]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[.04,.02,.16],children:[o.jsx("sphereGeometry",{args:[.006]}),o.jsx("meshStandardMaterial",{color:"#000"})]})]}),o.jsxs("mesh",{position:[0,-.01,.17],children:[o.jsx("boxGeometry",{args:[.02,.015,.01]}),o.jsx("meshStandardMaterial",{color:"#1c1917"})]}),l!=="eat"&&o.jsxs("mesh",{position:[0,-.04,.16],rotation:[0,0,Math.PI],children:[o.jsx("torusGeometry",{args:[.02,.003,8,16,Math.PI/1.5]}),o.jsx("meshStandardMaterial",{color:"#1c1917"})]})]}),o.jsxs("mesh",{position:[-.12,.05,.05],rotation:[0,0,Math.PI/4],children:[o.jsx("capsuleGeometry",{args:[.03,.25]}),o.jsx("meshStandardMaterial",{color:h,roughness:.9})]}),o.jsxs("mesh",{position:[.12,.05,.05],rotation:[0,0,-Math.PI/4],children:[o.jsx("capsuleGeometry",{args:[.03,.25]}),o.jsx("meshStandardMaterial",{color:h,roughness:.9})]}),o.jsxs("mesh",{position:[-.08,-.15,0],rotation:[0,0,Math.PI/6],children:[o.jsx("capsuleGeometry",{args:[.03,.15]}),o.jsx("meshStandardMaterial",{color:h,roughness:.9})]}),o.jsxs("mesh",{position:[.08,-.15,0],rotation:[0,0,-Math.PI/6],children:[o.jsx("capsuleGeometry",{args:[.03,.15]}),o.jsx("meshStandardMaterial",{color:h,roughness:.9})]})]})})})},OO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.4,.4,.1,32]}),o.jsx("meshStandardMaterial",{color:"#38bdf8"})]}),o.jsxs("mesh",{position:[0,.1,0],children:[o.jsx("cylinderGeometry",{args:[.3,.3,.05,32]}),o.jsx("meshStandardMaterial",{color:"#bae6fd"})]})]}),BO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.2,.1,32]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",metalness:.6})]}),o.jsxs("mesh",{position:[0,.1,0],children:[o.jsx("cylinderGeometry",{args:[.12,.12,.02,32]}),o.jsx("meshStandardMaterial",{color:r.color||"#0ea5e9"})]})]}),FO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.1,.8]}),o.jsx("meshStandardMaterial",{color:"#d4d4d8"})]}),o.jsxs("mesh",{position:[-.2,.5,-.2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,1]}),o.jsx("meshStandardMaterial",{color:"#9ca3af"})]}),o.jsxs("mesh",{position:[.2,.3,.2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.6]}),o.jsx("meshStandardMaterial",{color:"#9ca3af"})]}),o.jsxs("mesh",{position:[-.2,1,-.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.05,.4]}),o.jsx("meshStandardMaterial",{color:"#d4d4d8"})]}),o.jsxs("mesh",{position:[.2,.6,.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.05,.3]}),o.jsx("meshStandardMaterial",{color:"#d4d4d8"})]})]}),kO=r=>{
+  return{localPos:pos.current,localRot:rot.current,animState:(r&&r.previewAnim)||h,moveRef};
+},DO=r=>{var y;const e=Wt.useRef(null),t=Wt.useRef(null),n=Wt.useRef(null),{moveRef:mv,animState:h}=xm(r.item,"cat"),m=r.color||((y=r.item)==null?void 0:y.color)||"#f97316",g="#fca5a5";return hi(_=>{const b=_.clock.elapsedTime;if(e.current&&(e.current.rotation.y=Math.sin(b*3)*.3),t.current&&(t.current.scale.y=1+Math.sin(b*2)*.05,t.current.rotation.x=0,t.current.position.y=0),n.current&&n.current.children.forEach((M,E)=>{M.rotation.x=0}),h==="walk"||h==="run"){const M=h==="run"?15:8;e.current&&(e.current.rotation.y=Math.sin(b*M)*.5),n.current&&n.current.children.forEach((E,I)=>{E.rotation.x=Math.sin(b*M+(I%2===0?0:Math.PI))*.5})}else h==="play"?t.current&&(t.current.rotation.x=Math.sin(b*10)*.3,t.current.position.y=Math.abs(Math.sin(b*8)*.2)):h==="sleep"&&(t.current&&(t.current.scale.y=1+Math.sin(b*1)*.1,t.current.rotation.x=-Math.PI/8),e.current&&(e.current.rotation.y=0))}),o.jsx("group",{...r,children:o.jsx("group",{ref:mv,children:o.jsxs("group",{ref:t,children:[o.jsxs("mesh",{position:[0,.2,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.2,.2,.4]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[0,.35,.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.15,.15,.15]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[0,.32,.23],children:[o.jsx("sphereGeometry",{args:[.02]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("mesh",{position:[-.04,.38,.23],children:[o.jsx("sphereGeometry",{args:[.015]}),o.jsx("meshStandardMaterial",{color:"#22c55e"})]}),o.jsxs("mesh",{position:[.04,.38,.23],children:[o.jsx("sphereGeometry",{args:[.015]}),o.jsx("meshStandardMaterial",{color:"#22c55e"})]}),o.jsxs("mesh",{position:[-.01,.3,.23],rotation:[Math.PI,0,0],children:[o.jsx("coneGeometry",{args:[.005,.02,4]}),o.jsx("meshStandardMaterial",{color:"#fff"})]}),o.jsxs("mesh",{position:[.01,.3,.23],rotation:[Math.PI,0,0],children:[o.jsx("coneGeometry",{args:[.005,.02,4]}),o.jsx("meshStandardMaterial",{color:"#fff"})]}),o.jsxs("mesh",{position:[-.05,.45,.15],castShadow:!0,children:[o.jsx("coneGeometry",{args:[.03,.08,4]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[.05,.45,.15],castShadow:!0,children:[o.jsx("coneGeometry",{args:[.03,.08,4]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("group",{ref:n,children:[o.jsxs("mesh",{position:[-.08,.05,.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.04,.1,.04]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[.08,.05,.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.04,.1,.04]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[-.08,.05,-.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.04,.1,.04]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[.08,.05,-.15],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.04,.1,.04]}),o.jsx("meshStandardMaterial",{color:m})]})]}),o.jsx("group",{position:[0,.25,-.2],ref:e,children:o.jsxs("mesh",{position:[0,0,-.05],rotation:[Math.PI/4,0,0],children:[o.jsx("cylinderGeometry",{args:[.02,.02,.3]}),o.jsx("meshStandardMaterial",{color:m})]})})]})})})},PO=r=>{var _;const e=Wt.useRef(null),t=Wt.useRef(null),n=Wt.useRef(null),s=Wt.useRef(null),{moveRef:mv,animState:f}=xm(r.item,"dog"),g=r.color||((_=r.item)==null?void 0:_.color)||"#ca8a04",y="#422006";return hi(b=>{const M=b.clock.elapsedTime;if(e.current&&(e.current.rotation.y=Math.sin(M*8)*.4),t.current&&(t.current.rotation.z=Math.sin(M)*.1),n.current&&(n.current.position.y=0),t.current&&(t.current.position.y=.45),t.current&&(t.current.rotation.x=0),s.current){const E=s.current.children;if(f==="walk"||f==="run"){const I=f==="run"?15:10;E[0].rotation.x=Math.sin(M*I)*.5,E[1].rotation.x=Math.sin(M*I+Math.PI)*.5,E[2].rotation.x=Math.sin(M*I+Math.PI)*.5,E[3].rotation.x=Math.sin(M*I)*.5,n.current&&(n.current.position.y=Math.abs(Math.sin(M*I*2))*.05)}else f==="sleep"?(E.forEach(I=>I.rotation.x=-Math.PI/2),n.current&&(n.current.position.y=-.15),t.current&&(t.current.position.y=.2,t.current.rotation.x=-Math.PI/4),e.current&&(e.current.rotation.y=0)):f==="eat"?(E.forEach(I=>I.rotation.x=0),t.current&&(t.current.rotation.x=-Math.PI/4+Math.sin(M*10)*.1)):f==="play"?(E[0].rotation.x=-Math.PI/4,E[1].rotation.x=-Math.PI/4,n.current&&(n.current.position.y=Math.abs(Math.sin(M*8))*.2),t.current&&(t.current.rotation.x=Math.sin(M*8)*.2),e.current&&(e.current.rotation.y=Math.sin(M*15)*.8)):E.forEach(I=>I.rotation.x=0)}}),o.jsx("group",{...r,children:o.jsx("group",{ref:mv,children:o.jsxs("group",{ref:n,children:[o.jsxs("mesh",{position:[0,.25,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.25,.25,.5]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("group",{ref:s,children:[o.jsxs("mesh",{position:[-.1,.06,.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.12,.05]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("mesh",{position:[.1,.06,.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.12,.05]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("mesh",{position:[-.1,.06,-.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.12,.05]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("mesh",{position:[.1,.06,-.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.12,.05]}),o.jsx("meshStandardMaterial",{color:g})]})]}),o.jsxs("group",{position:[0,.45,.2],ref:t,children:[o.jsxs("mesh",{castShadow:!0,children:[o.jsx("boxGeometry",{args:[.2,.2,.2]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("mesh",{position:[0,-.05,.15],children:[o.jsx("boxGeometry",{args:[.1,.1,.15]}),o.jsx("meshStandardMaterial",{color:g})]}),o.jsxs("mesh",{position:[0,-.02,.23],children:[o.jsx("boxGeometry",{args:[.04,.03,.02]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[0,-.07,.2],rotation:[Math.PI/6,0,0],children:[o.jsx("boxGeometry",{args:[.03,.06,.01]}),o.jsx("meshStandardMaterial",{color:"#ef4444"})]}),o.jsxs("mesh",{position:[-.02,-.05,.23],children:[o.jsx("coneGeometry",{args:[.005,.02,4]}),o.jsx("meshStandardMaterial",{color:"#fff"})]}),o.jsxs("mesh",{position:[.02,-.05,.23],children:[o.jsx("coneGeometry",{args:[.005,.02,4]}),o.jsx("meshStandardMaterial",{color:"#fff"})]}),o.jsxs("mesh",{position:[-.05,.05,.105],children:[o.jsx("boxGeometry",{args:[.03,.03,.01]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[.05,.05,.105],children:[o.jsx("boxGeometry",{args:[.03,.03,.01]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[-.12,.05,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.15,.08]}),o.jsx("meshStandardMaterial",{color:y})]}),o.jsxs("mesh",{position:[.12,.05,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.05,.15,.08]}),o.jsx("meshStandardMaterial",{color:y})]})]}),o.jsx("group",{position:[0,.35,-.25],ref:e,children:o.jsxs("mesh",{position:[0,0,-.05],rotation:[-Math.PI/4,0,0],children:[o.jsx("cylinderGeometry",{args:[.03,.03,.2]}),o.jsx("meshStandardMaterial",{color:g})]})})]})})})},LO=r=>{var g;const e=Wt.useRef(null),t=Wt.useRef(null),n=Wt.useRef(null),{moveRef:mv,animState:h}=xm(r.item,"bird"),f=r.color||((g=r.item)==null?void 0:g.color)||"#b45309",m="#fcd34d";return hi(y=>{const _=y.clock.elapsedTime;e.current&&(h==="fly"?(e.current.position.y=1.2+Math.sin(_*5)*.2,t.current&&(t.current.children[0].rotation.z=Math.sin(_*20)*.8+Math.PI/4,t.current.children[1].rotation.z=-Math.sin(_*20)*.8-Math.PI/4),n.current&&(n.current.rotation.x=-.2)):h==="sleep"?(e.current.position.y=.15,t.current&&(t.current.children[0].rotation.z=.1,t.current.children[1].rotation.z=-.1),n.current&&(n.current.rotation.x=0)):h==="eat"?(e.current.position.y=.15,n.current&&(n.current.rotation.x=Math.sin(_*10)*.4+.4)):(e.current.position.y=.15+Math.abs(Math.sin(_*(h==="walk"?10:2)))*.05,t.current&&(t.current.children[0].rotation.z=.1,t.current.children[1].rotation.z=-.1),n.current&&(n.current.rotation.y=Math.sin(_*.5)*.5,n.current.rotation.x=0)))}),o.jsx("group",{...r,children:o.jsx("group",{ref:mv,children:o.jsxs("group",{position:[0,0,0],ref:e,children:[o.jsxs("mesh",{position:[0,.1,0],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.12,16,16]}),o.jsx("meshStandardMaterial",{color:f,roughness:.9})]}),o.jsxs("mesh",{position:[0,.05,.05],castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.1,16,16]}),o.jsx("meshStandardMaterial",{color:"#fef3c7",roughness:.9})]}),o.jsxs("group",{position:[0,.22,0],ref:n,children:[o.jsxs("mesh",{castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.11,16,16]}),o.jsx("meshStandardMaterial",{color:f,roughness:.9})]}),o.jsxs("mesh",{position:[-.04,.02,.09],children:[o.jsx("circleGeometry",{args:[.04,16]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[.04,.02,.09],children:[o.jsx("circleGeometry",{args:[.04,16]}),o.jsx("meshStandardMaterial",{color:"#ffffff"})]}),o.jsxs("mesh",{position:[-.04,.02,.092],children:[o.jsx("circleGeometry",{args:[.03,16]}),o.jsx("meshStandardMaterial",{color:m})]}),o.jsxs("mesh",{position:[.04,.02,.092],children:[o.jsx("circleGeometry",{args:[.03,16]}),o.jsx("meshStandardMaterial",{color:m})]}),h==="sleep"?o.jsxs("group",{children:[o.jsxs("mesh",{position:[-.04,.02,.095],children:[o.jsx("boxGeometry",{args:[.07,.01,.005]}),o.jsx("meshStandardMaterial",{color:f})]}),o.jsxs("mesh",{position:[.04,.02,.095],children:[o.jsx("boxGeometry",{args:[.07,.01,.005]}),o.jsx("meshStandardMaterial",{color:f})]})]}):o.jsxs("group",{children:[o.jsxs("mesh",{position:[-.04,.02,.095],children:[o.jsx("circleGeometry",{args:[.015,16]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[.04,.02,.095],children:[o.jsx("circleGeometry",{args:[.015,16]}),o.jsx("meshStandardMaterial",{color:"#000"})]})]}),o.jsxs("mesh",{position:[0,-.02,.1],children:[o.jsx("coneGeometry",{args:[.02,.04,4]}),o.jsx("meshStandardMaterial",{color:"#f59e0b"})]}),o.jsxs("mesh",{position:[-.06,.1,0],rotation:[0,0,.2],children:[o.jsx("coneGeometry",{args:[.02,.06,4]}),o.jsx("meshStandardMaterial",{color:f})]}),o.jsxs("mesh",{position:[.06,.1,0],rotation:[0,0,-.2],children:[o.jsx("coneGeometry",{args:[.02,.06,4]}),o.jsx("meshStandardMaterial",{color:f})]})]}),o.jsxs("group",{ref:t,position:[0,.15,-.02],children:[o.jsxs("mesh",{position:[-.12,-.05,0],rotation:[0,0,.1],castShadow:!0,children:[o.jsx("capsuleGeometry",{args:[.04,.15]}),o.jsx("meshStandardMaterial",{color:f,roughness:.9})]}),o.jsxs("mesh",{position:[.12,-.05,0],rotation:[0,0,-.1],castShadow:!0,children:[o.jsx("capsuleGeometry",{args:[.04,.15]}),o.jsx("meshStandardMaterial",{color:f,roughness:.9})]})]}),o.jsxs("mesh",{position:[-.05,0,.02],children:[o.jsx("boxGeometry",{args:[.02,.01,.06]}),o.jsx("meshStandardMaterial",{color:"#f59e0b"})]}),o.jsxs("mesh",{position:[.05,0,.02],children:[o.jsx("boxGeometry",{args:[.02,.01,.06]}),o.jsx("meshStandardMaterial",{color:"#f59e0b"})]})]})})})},UO=r=>{var m;const e=Wt.useRef(null),t=Wt.useRef(null),n=Wt.useRef(null),{moveRef:mv,animState:h}=xm(r.item,"mouse"),f=r.color||((m=r.item)==null?void 0:m.color)||"#cbd5e1";return hi(g=>{const y=g.clock.elapsedTime;e.current&&(e.current.position.z=.05+Math.sin(y*15)*.01),n.current&&(n.current.rotation.y=Math.sin(y*15)*.2),h==="walk"||h==="run"?t.current&&(t.current.position.y=.05+Math.abs(Math.sin(y*15))*.02):h==="sleep"?(t.current&&(t.current.position.y=.02),n.current&&(n.current.rotation.y=Math.PI/4)):t.current&&(t.current.position.y=.05)}),o.jsx("group",{...r,children:o.jsxs("group",{ref:mv,children:[o.jsxs("group",{position:[0,0,0],ref:t,children:[o.jsxs("mesh",{rotation:[Math.PI/2,0,0],castShadow:!0,children:[o.jsx("capsuleGeometry",{args:[.05,.1,8,16]}),o.jsx("meshStandardMaterial",{color:f})]}),o.jsxs("mesh",{position:[0,0,.05],ref:e,children:[o.jsx("sphereGeometry",{args:[.02]}),o.jsx("meshStandardMaterial",{color:"#fca5a5"})]}),o.jsxs("mesh",{position:[-.005,-.02,.045],children:[o.jsx("boxGeometry",{args:[.01,.02,.01]}),o.jsx("meshStandardMaterial",{color:"#fff"})]}),o.jsxs("mesh",{position:[.005,-.02,.045],children:[o.jsx("boxGeometry",{args:[.01,.02,.01]}),o.jsx("meshStandardMaterial",{color:"#fff"})]}),o.jsxs("mesh",{position:[-.03,0,.04],rotation:[0,0,Math.PI/4],children:[o.jsx("cylinderGeometry",{args:[.001,.001,.1]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[.03,0,.04],rotation:[0,0,-Math.PI/4],children:[o.jsx("cylinderGeometry",{args:[.001,.001,.1]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[-.03,.04,.03],children:[o.jsx("sphereGeometry",{args:[.01]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[.03,.04,.03],children:[o.jsx("sphereGeometry",{args:[.01]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[-.04,.05,.02],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.03,.03,.01]}),o.jsx("meshStandardMaterial",{color:"#f87171"})]}),o.jsxs("mesh",{position:[.04,.05,.02],rotation:[Math.PI/2,0,0],children:[o.jsx("cylinderGeometry",{args:[.03,.03,.01]}),o.jsx("meshStandardMaterial",{color:"#f87171"})]})]}),o.jsxs("mesh",{position:[0,.02,-.1],rotation:[Math.PI/2,0,0],ref:n,children:[o.jsx("cylinderGeometry",{args:[.01,.01,.2]}),o.jsx("meshStandardMaterial",{color:"#fca5a5"})]}),o.jsxs("mesh",{position:[-.04,.01,.05],children:[o.jsx("sphereGeometry",{args:[.015]}),o.jsx("meshStandardMaterial",{color:"#fca5a5"})]}),o.jsxs("mesh",{position:[.04,.01,.05],children:[o.jsx("sphereGeometry",{args:[.015]}),o.jsx("meshStandardMaterial",{color:"#fca5a5"})]})]})})},zO=r=>{var f;const e=Wt.useRef(null),t=Wt.useRef(null),{moveRef:mv,animState:l}=xm(r.item,"sloth"),h=r.color||((f=r.item)==null?void 0:f.color)||"#a8a29e";return hi(m=>{const g=m.clock.elapsedTime;e.current&&(l==="eat"?(e.current.rotation.x=Math.sin(g*5)*.2,e.current.rotation.y=0,e.current.rotation.z=0):(e.current.rotation.x=0,e.current.rotation.z=Math.sin(g*.5)*.05,e.current.rotation.y=Math.sin(g*.3)*.2)),t.current&&(l==="climb"?(t.current.position.y=Math.sin(g*2)*.2+.6,t.current.rotation.z=Math.PI):l==="sleep"?(t.current.position.y=.05,t.current.rotation.z=Math.PI/2):l==="walk"||l==="run"?(t.current.position.y=.15+Math.sin(g*5)*.02,t.current.rotation.z=0,t.current.rotation.y=Math.sin(g*5)*.2):(t.current.position.y=.15,t.current.rotation.z=0,t.current.rotation.y=0))}),o.jsx("group",{...r,children:o.jsx("group",{ref:mv,children:o.jsxs("group",{ref:t,position:[0,.15,0],children:[o.jsxs("mesh",{position:[0,0,0],castShadow:!0,children:[o.jsx("capsuleGeometry",{args:[.1,.2,16,16]}),o.jsx("meshStandardMaterial",{color:h,roughness:.9})]}),o.jsxs("mesh",{position:[0,0,.08],castShadow:!0,children:[o.jsx("capsuleGeometry",{args:[.08,.15,16,16]}),o.jsx("meshStandardMaterial",{color:"#e7e5e4",roughness:.9})]}),o.jsxs("group",{position:[0,.2,.05],ref:e,children:[o.jsxs("mesh",{castShadow:!0,children:[o.jsx("sphereGeometry",{args:[.12,16,16]}),o.jsx("meshStandardMaterial",{color:h,roughness:.9})]}),o.jsxs("mesh",{position:[0,0,.11],children:[o.jsx("sphereGeometry",{args:[.09,16,16,0,Math.PI*2,0,Math.PI/2.5]}),o.jsx("meshStandardMaterial",{color:"#fafaf9"})]}),o.jsxs("mesh",{position:[-.04,.02,.14],rotation:[0,0,.2],children:[o.jsx("capsuleGeometry",{args:[.02,.04,8,8]}),o.jsx("meshStandardMaterial",{color:"#44403c"})]}),o.jsxs("mesh",{position:[.04,.02,.14],rotation:[0,0,-.2],children:[o.jsx("capsuleGeometry",{args:[.02,.04,8,8]}),o.jsx("meshStandardMaterial",{color:"#44403c"})]}),l==="sleep"?o.jsxs("group",{children:[o.jsxs("mesh",{position:[-.04,.02,.16],children:[o.jsx("boxGeometry",{args:[.02,.005,.005]}),o.jsx("meshStandardMaterial",{color:"#1c1917"})]}),o.jsxs("mesh",{position:[.04,.02,.16],children:[o.jsx("boxGeometry",{args:[.02,.005,.005]}),o.jsx("meshStandardMaterial",{color:"#1c1917"})]})]}):o.jsxs("group",{children:[o.jsxs("mesh",{position:[-.04,.02,.16],children:[o.jsx("sphereGeometry",{args:[.006]}),o.jsx("meshStandardMaterial",{color:"#000"})]}),o.jsxs("mesh",{position:[.04,.02,.16],children:[o.jsx("sphereGeometry",{args:[.006]}),o.jsx("meshStandardMaterial",{color:"#000"})]})]}),o.jsxs("mesh",{position:[0,-.01,.17],children:[o.jsx("boxGeometry",{args:[.02,.015,.01]}),o.jsx("meshStandardMaterial",{color:"#1c1917"})]}),l!=="eat"&&o.jsxs("mesh",{position:[0,-.04,.16],rotation:[0,0,Math.PI],children:[o.jsx("torusGeometry",{args:[.02,.003,8,16,Math.PI/1.5]}),o.jsx("meshStandardMaterial",{color:"#1c1917"})]})]}),o.jsxs("mesh",{position:[-.12,.05,.05],rotation:[0,0,Math.PI/4],children:[o.jsx("capsuleGeometry",{args:[.03,.25]}),o.jsx("meshStandardMaterial",{color:h,roughness:.9})]}),o.jsxs("mesh",{position:[.12,.05,.05],rotation:[0,0,-Math.PI/4],children:[o.jsx("capsuleGeometry",{args:[.03,.25]}),o.jsx("meshStandardMaterial",{color:h,roughness:.9})]}),o.jsxs("mesh",{position:[-.08,-.15,0],rotation:[0,0,Math.PI/6],children:[o.jsx("capsuleGeometry",{args:[.03,.15]}),o.jsx("meshStandardMaterial",{color:h,roughness:.9})]}),o.jsxs("mesh",{position:[.08,-.15,0],rotation:[0,0,-Math.PI/6],children:[o.jsx("capsuleGeometry",{args:[.03,.15]}),o.jsx("meshStandardMaterial",{color:h,roughness:.9})]})]})})})},OO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.4,.4,.1,32]}),o.jsx("meshStandardMaterial",{color:"#38bdf8"})]}),o.jsxs("mesh",{position:[0,.1,0],children:[o.jsx("cylinderGeometry",{args:[.3,.3,.05,32]}),o.jsx("meshStandardMaterial",{color:"#bae6fd"})]})]}),BO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.15,.2,.1,32]}),o.jsx("meshStandardMaterial",{color:"#cbd5e1",metalness:.6})]}),o.jsxs("mesh",{position:[0,.1,0],children:[o.jsx("cylinderGeometry",{args:[.12,.12,.02,32]}),o.jsx("meshStandardMaterial",{color:r.color||"#0ea5e9"})]})]}),FO=r=>o.jsxs("group",{...r,children:[o.jsxs("mesh",{position:[0,.05,0],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.8,.1,.8]}),o.jsx("meshStandardMaterial",{color:"#d4d4d8"})]}),o.jsxs("mesh",{position:[-.2,.5,-.2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,1]}),o.jsx("meshStandardMaterial",{color:"#9ca3af"})]}),o.jsxs("mesh",{position:[.2,.3,.2],castShadow:!0,children:[o.jsx("cylinderGeometry",{args:[.05,.05,.6]}),o.jsx("meshStandardMaterial",{color:"#9ca3af"})]}),o.jsxs("mesh",{position:[-.2,1,-.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.4,.05,.4]}),o.jsx("meshStandardMaterial",{color:"#d4d4d8"})]}),o.jsxs("mesh",{position:[.2,.6,.2],castShadow:!0,children:[o.jsx("boxGeometry",{args:[.3,.05,.3]}),o.jsx("meshStandardMaterial",{color:"#d4d4d8"})]})]}),kO=r=>{
   const e=Wt.useRef(null),ring=Wt.useRef(null);
   const q=Ve(s=>s.currentQuest),inv=Ve(s=>s.inventory);
   const ready=!!(q&&(inv[q.requestedItem]||0)>=q.amount);
@@ -7452,7 +9440,7 @@ oO=r=>{
     if(ring.current){ring.current.rotation.z=n*1.5;const sc=1+Math.sin(n*4)*.08;ring.current.scale.set(sc,sc,sc);}
   });
   return o.jsxs("group",{...r,children:[
-    o.jsx(Ov,{previewMode:!0,action:"idle",prop:"clipboard",customization:{bodyType:"masculine",hairStyle:"short",hairColor:"#cbd5e1",skinColor:"#fcd34d",topStyle:"labcoat",topColor:"#0284c7",pantsColor:"#334155",shoesColor:"#1e293b",accessory:"glasses",eyeStyle:"neutral",eyeColor:"#1e3a8a",mouthStyle:"smile",facialHair:"mustache"}}),
+    o.jsx(Ov,{previewMode:!0,action:r.previewAction||"idle",prop:"clipboard",customization:{bodyType:"masculine",hairStyle:"short",hairColor:"#cbd5e1",skinColor:"#fcd34d",topStyle:"labcoat",topColor:"#0284c7",pantsColor:"#334155",shoesColor:"#1e293b",accessory:"glasses",eyeStyle:"neutral",eyeColor:"#1e3a8a",mouthStyle:"smile",facialHair:"mustache"}}),
     o.jsxs("group",{ref:e,position:[0,1.92,0],children:[
       o.jsxs("mesh",{children:[o.jsx("capsuleGeometry",{args:[.032,.14,6,10]}),o.jsx("meshStandardMaterial",{color:col,emissive:col,emissiveIntensity:.8})]}),
       o.jsxs("mesh",{position:[0,-.14,0],children:[o.jsx("sphereGeometry",{args:[.034,10,10]}),o.jsx("meshStandardMaterial",{color:col,emissive:col,emissiveIntensity:.8})]}),
@@ -7468,7 +9456,7 @@ GO=r=>{
     if(ring.current){ring.current.rotation.z=-n*1.4;}
   });
   return o.jsxs("group",{...r,onClick:t=>{t.stopPropagation(),Ve.getState().openShop("petshop")},children:[
-    o.jsx(Ov,{previewMode:!0,action:"wave",customization:{bodyType:"feminine",hairStyle:"pigtails",hairColor:"#78350f",skinColor:"#fde2c4",topStyle:"overalls",topColor:"#f472b6",pantsColor:"#2563eb",shoesColor:"#ffffff",accessory:"headband",eyeStyle:"happy",eyeColor:"#451a03",mouthStyle:"smile",facialHair:"none"}}),
+    o.jsx(Ov,{previewMode:!0,action:r.previewAction||"wave",customization:{bodyType:"feminine",hairStyle:"pigtails",hairColor:"#78350f",skinColor:"#fde2c4",topStyle:"overalls",topColor:"#f472b6",pantsColor:"#2563eb",shoesColor:"#ffffff",accessory:"headband",eyeStyle:"happy",eyeColor:"#451a03",mouthStyle:"smile",facialHair:"none"}}),
     o.jsxs("group",{ref:e,position:[0,1.9,0],children:[
       o.jsxs("mesh",{children:[o.jsx("octahedronGeometry",{args:[.13]}),o.jsx("meshStandardMaterial",{color:"#fbbf24",emissive:"#f59e0b",emissiveIntensity:.7,metalness:.3,roughness:.25})]}),
       o.jsxs("mesh",{ref:ring,rotation:[Math.PI/2,0,0],children:[o.jsx("torusGeometry",{args:[.18,.012,8,20]}),o.jsx("meshStandardMaterial",{color:"#fde047",emissive:"#f59e0b",emissiveIntensity:.5,transparent:!0,opacity:.7})]})
@@ -7502,15 +9490,43 @@ __haWallFadeManager=()=>(hi((y,_)=>{
     }
   });
 }),null),
-__haCraftShake=({grpRef:grpRef,base:base})=>(hi(y=>{
-  if(!grpRef.current)return;
-  const M=Math.sin(y.clock.elapsedTime*30)*.05;
-  grpRef.current.position.set(base.x+M,base.y,base.z+Math.cos(y.clock.elapsedTime*20)*.05);
-}),null),
+__haCraftShake=({grpRef:grpRef,base:base,color:col="#22d3ee"})=>{
+  const ringRef=Ke.useRef(null),orbRef=Ke.useRef(null),lq=Ve(s=>s.graphics.lightingQuality);
+  hi(y=>{
+    const t=y.clock.elapsedTime;
+    if(grpRef.current){
+      const M=Math.sin(t*26)*.028;
+      grpRef.current.position.set(base.x+M,base.y+Math.abs(Math.sin(t*13))*.015,base.z+Math.cos(t*22)*.028);
+    }
+    if(ringRef.current){
+      ringRef.current.rotation.z=t*3.2;
+      const sc=.85+Math.sin(t*6)*.16;
+      ringRef.current.scale.set(sc,sc,1);
+    }
+    if(orbRef.current){
+      orbRef.current.position.y=.52+Math.sin(t*5)*.08;
+      orbRef.current.rotation.y=t*3.5;
+      const s2=.8+Math.sin(t*8)*.2;
+      orbRef.current.scale.set(s2,s2,s2);
+    }
+  });
+  return o.jsxs("group",{children:[
+    o.jsxs("mesh",{ref:ringRef,position:[0,.05,0],rotation:[-Math.PI/2,0,0],children:[
+      o.jsx("ringGeometry",{args:[.28,.40,28]}),
+      o.jsx("meshBasicMaterial",{color:col,transparent:!0,opacity:.75,side:Cr,depthWrite:!1})
+    ]}),
+    o.jsxs("mesh",{ref:orbRef,position:[0,.52,0],children:[
+      o.jsx("octahedronGeometry",{args:[.085,0]}),
+      o.jsx("meshBasicMaterial",{color:col,transparent:!0,opacity:.65,wireframe:!0})
+    ]}),
+    lq!=="basic"&&o.jsx("pointLight",{position:[0,.65,0],color:col,intensity:2.2,distance:4.2,decay:2})
+  ]});
+},
 __haDynItem=Wt.memo(({item:r,bp:e,Comp:l,surfaceHeight:sh})=>{
   const t=Ve(y=>y.selectPlacedItem),
         n=Ve(y=>y.selectedPlacedItemId===r.id),
-        crafting=Ve(y=>y.isCrafting&&y.craftingTargetId===r.id);
+        crafting=Ve(y=>y.isCrafting&&y.craftingTargetId===r.id),
+        craftCol=Ve(y=>(y.isCrafting&&y.craftingTargetId===r.id&&y.craftingRecipe&&y.craftingRecipe.color)||"#22d3ee");
   const s=!["table","desk_office","lab_bench","coffee_table","tv_stand","nightstand","kitchen_counter","sofa","chair","stool","office_chair","lab_stool","bed","bed_single","bed_modern","refrigerator","stove","cabinet","shelf","wardrobe","supercomputer","server_rack_large","containment_chamber","bio_capsule","fume_hood","nuclear_reactor","chemical_barrel","vending_drinks","vending_snacks","bookshelf","file_cabinet","table_wood"].includes(e.shape)&&e.type!=="floor"&&e.type!=="wall"&&sh>0?sh:0;
   const N=window.__haRenderPos?window.__haRenderPos(r,e.shape):{x:r.x,z:r.z};
   const h=Wt.useRef(null);
@@ -7527,22 +9543,13 @@ __haDynItem=Wt.memo(({item:r,bp:e,Comp:l,surfaceHeight:sh})=>{
   return o.jsxs("group",{ref:h,position:[N.x,s,N.z],onClick:y=>{
     Ve.getState().selectedTool||(e.type==="floor"||e.type==="wall")&&!Ve.getState().buildModeOpen||(y.stopPropagation(),t(r.id));
   },onDoubleClick:y=>{
-    if(y.stopPropagation(),Ve.getState().selectPlacedItem(null),["refrigerator","stove","cabinet","wardrobe"].includes(e.shape)){
-      const _=Math.round(Math.sin(r.rotation||0)),b=Math.round(Math.cos(r.rotation||0));
-      Ve.getState().moveCharacter(r.x+_,r.z+b,!1,void 0,r.id,(r.rotation||0)+Math.PI);
-    }else if(["shower_cabin"].includes(e.shape))Ve.getState().moveCharacter(r.x,r.z,!0,"shower",r.id,r.rotation||0);
-    else if(["sink"].includes(e.shape)){
-      const _=Math.round(Math.sin(r.rotation||0)),b=Math.round(Math.cos(r.rotation||0));
-      Ve.getState().moveCharacter(r.x+_,r.z+b,!1,"wash",r.id,(r.rotation||0)+Math.PI);
-    }else if(["toilet"].includes(e.shape)){
-      const _=window.__haActionSpot(r,e.shape);
-      Ve.getState().moveCharacter(_.pos.x,_.pos.z,!0,"sit_toilet",r.id,_.facing,_.pos);
-    }else if(["bed_modern","bed_single","bed","sofa","stool","office_chair","lab_stool","chair"].includes(e.shape)){
-      const _=e.shape.includes("bed")?"lie":"sit",b=window.__haActionSpot(r,e.shape);
-      Ve.getState().moveCharacter(b.pos.x,b.pos.z,!0,_,r.id,b.facing,b.pos);
-    }
+    y.stopPropagation();
+    Ve.getState().selectPlacedItem(null);
+    if(e.id==="npc_scientist"){Ve.getState().selectPlacedItem(r.id);return}
+    if(e.id==="npc_petshop"){Ve.getState().openShop("petshop");return}
+    window.__haInteractFurniture(r,e);
   },rotation:[0,r.rotation||0,0],children:[
-    crafting&&o.jsx(__haCraftShake,{grpRef:h,base:{x:N.x,y:s,z:N.z}}),
+    crafting&&o.jsx(__haCraftShake,{grpRef:h,base:{x:N.x,y:s,z:N.z},color:craftCol}),
     o.jsxs("group",{position:e.type==="wall"||e.wallDecor?[0,0,-.4]:[0,0,0],children:[
       o.jsx(l,{color:e.color,liquidColor:e.liquidColor,item:r}),
       n&&o.jsx(HO,{})
@@ -7555,7 +9562,7 @@ VO=Wt.memo(({item:r,surfaceHeight:sh})=>{
   const l=QT[e.shape];
   if(!l)return null;
   return o.jsx(__haDynItem,{item:r,bp:e,Comp:l,surfaceHeight:sh});
-}),WO=()=>{const[r,e]=Ke.useState(null),t=Ve(M=>M.selectedTool),n=Ve(M=>M.placementRotation),s=Ve(M=>M.currentMap),l=Ve(M=>r&&M.selectedTool?GT(M.placedItems,r.x,r.z,M.selectedTool,M.placementRotation,M.currentMap):!1),h=Ve(M=>{if(!r||!M.selectedTool)return 0;const E=Cn[M.selectedTool];if(["table","desk_office","lab_bench","coffee_table","tv_stand","nightstand","kitchen_counter","sofa","chair","stool","office_chair","lab_stool","bed","bed_single","bed_modern","refrigerator","stove","cabinet","shelf","wardrobe","supercomputer","server_rack_large","containment_chamber","bio_capsule","fume_hood","nuclear_reactor","chemical_barrel","vending_drinks","vending_snacks","bookshelf","file_cabinet","table_wood"].includes(E.shape)||E.type==="floor"||E.type==="wall")return 0;let I=0;return M.placedItems.filter(A=>A.x===r.x&&A.z===r.z&&(A.mapId||"lab")===M.currentMap).forEach(A=>{const w=Cn[A.blueprintId];w&&(["table","desk_office","lab_bench","table_wood"].includes(w.shape)?I=Math.max(I,.95):w.shape==="coffee_table"?I=Math.max(I,.45):w.shape==="tv_stand"?I=Math.max(I,.85):w.shape==="nightstand"?I=Math.max(I,.6):w.shape==="kitchen_counter"&&(I=Math.max(I,1)))}),I}),f=t&&Cn[t]?QT[Cn[t].shape]:null,m=M=>{M.stopPropagation();const E=Math.round(M.point.x),I=Math.round(M.point.z);((r==null?void 0:r.x)!==E||(r==null?void 0:r.z)!==I)&&e({x:E,z:I})},g=()=>{e(null)},y=M=>{if(M.stopPropagation(),!r)return;const E=Ve.getState();E.selectedTool?E.placeItem(r.x,r.z):(E.moveCharacter(r.x,r.z),E.selectPlacedItem(null))},_=s==="park"?15:20,b=s==="park"?0:-.5;return o.jsxs("group",{children:[o.jsxs("mesh",{rotation:[-Math.PI/2,0,0],position:[b,.005,b],onPointerMove:m,onPointerOut:g,onClick:y,children:[o.jsx("planeGeometry",{args:[_,_]}),o.jsx("meshBasicMaterial",{transparent:!0,opacity:0,depthWrite:!1})]}),o.jsx("gridHelper",{args:[_,_,"#334155","#1e293b"],position:[b,.01,b]}),r&&o.jsxs("group",{position:[r.x,.02,r.z],children:[o.jsxs("mesh",{rotation:[-Math.PI/2,0,0],children:[o.jsx("planeGeometry",{args:[.95,.95]}),o.jsx("meshBasicMaterial",{color:l?"#06b6d4":t?"#f87171":"#06b6d4",opacity:.2,transparent:!0,depthWrite:!1})]}),t&&f&&l&&o.jsx("group",{rotation:[0,n,0],position:[0,h,0],children:o.jsx(f,{color:Cn[t].color,liquidColor:Cn[t].liquidColor})})]})]})},
+}),WO=()=>{const[r,e]=Ke.useState(null),t=Ve(M=>M.selectedTool),n=Ve(M=>M.placementRotation),s=Ve(M=>M.currentMap),l=Ve(M=>r&&M.selectedTool?GT(M.placedItems,r.x,r.z,M.selectedTool,M.placementRotation,M.currentMap):!1),h=Ve(M=>{if(!r||!M.selectedTool)return 0;const E=Cn[M.selectedTool];if(["table","desk_office","lab_bench","coffee_table","tv_stand","nightstand","kitchen_counter","sofa","chair","stool","office_chair","lab_stool","bed","bed_single","bed_modern","refrigerator","stove","cabinet","shelf","wardrobe","supercomputer","server_rack_large","containment_chamber","bio_capsule","fume_hood","nuclear_reactor","chemical_barrel","vending_drinks","vending_snacks","bookshelf","file_cabinet","table_wood"].includes(E.shape)||E.type==="floor"||E.type==="wall")return 0;let I=0;return M.placedItems.filter(A=>A.x===r.x&&A.z===r.z&&(A.mapId||"lab")===M.currentMap).forEach(A=>{const w=Cn[A.blueprintId];w&&(["table","lab_bench","table_wood"].includes(w.shape)?I=Math.max(I,1):w.shape==="desk_office"?I=Math.max(I,.725):w.shape==="coffee_table"?I=Math.max(I,.325):w.shape==="tv_stand"?I=Math.max(I,.85):w.shape==="nightstand"?I=Math.max(I,.5):w.shape==="kitchen_counter"&&(I=Math.max(I,.945)))}),I}),f=t&&Cn[t]?QT[Cn[t].shape]:null,m=M=>{M.stopPropagation();const E=Math.round(M.point.x),I=Math.round(M.point.z);((r==null?void 0:r.x)!==E||(r==null?void 0:r.z)!==I)&&e({x:E,z:I})},g=()=>{e(null)},y=M=>{if(M.stopPropagation(),!r)return;const E=Ve.getState();E.selectedTool?E.placeItem(r.x,r.z):(E.moveCharacter(r.x,r.z),E.selectPlacedItem(null))},_=s==="park"?15:20,b=s==="park"?0:-.5;return o.jsxs("group",{children:[o.jsxs("mesh",{rotation:[-Math.PI/2,0,0],position:[b,.005,b],onPointerMove:m,onPointerOut:g,onClick:y,children:[o.jsx("planeGeometry",{args:[_,_]}),o.jsx("meshBasicMaterial",{transparent:!0,opacity:0,depthWrite:!1})]}),o.jsx("gridHelper",{args:[_,_,"#334155","#1e293b"],position:[b,.01,b]}),r&&o.jsxs("group",{position:[r.x,.02,r.z],children:[o.jsxs("mesh",{rotation:[-Math.PI/2,0,0],children:[o.jsx("planeGeometry",{args:[.95,.95]}),o.jsx("meshBasicMaterial",{color:l?"#06b6d4":t?"#f87171":"#06b6d4",opacity:.2,transparent:!0,depthWrite:!1})]}),t&&f&&l&&o.jsx("group",{rotation:[0,n,0],position:[0,h,0],children:o.jsx(f,{color:Cn[t].color,liquidColor:Cn[t].liquidColor})})]})]})},
 __haScratchV=new K,
 __haScratchS=new Xy,
 __haDummy=new $n,
@@ -8017,6 +10024,171 @@ HaInstancedFloors=Wt.memo(({floors:floors,season:season})=>{
     selFloor&&o.jsx("group",{position:[selFloor.x,.01,selFloor.z],children:o.jsx(HO,{})})
   ]});
 }),
+HaWorldEffects=()=>{
+  const gfx=Ve(s=>s.graphics);
+  const MAX_P=220,MAX_R=24;
+  const pRef=Ke.useRef(null),rRef=Ke.useRef(null),flRef=Ke.useRef(null);
+  const flashState=Ke.useRef({i:0,x:0,y:1,z:0,col:"#38bdf8"});
+  const parts=Ke.useMemo(()=>Array.from({length:MAX_P},()=>({alive:!1,age:0,life:1,x:0,y:0,z:0,vx:0,vy:0,vz:0,grav:0,swirl:0,ang:0,rad:0,ox:0,oz:0,size:.05,col:new Lt("#38bdf8")})),[]);
+  const rings=Ke.useMemo(()=>Array.from({length:MAX_R},()=>({alive:!1,age:0,life:.8,x:0,y:.1,z:0,r0:.1,r1:1.1,vy:0,col:new Lt("#38bdf8")})),[]);
+  const cursorP=Ke.useRef(0),cursorR=Ke.useRef(0);
+
+  Ke.useEffect(()=>{
+    const onFx=fx=>{
+      if(!fx||gfx.particles==="off")return;
+      const mult=gfx.particles==="low"?.45:gfx.particles==="medium"?.72:1;
+      const cnt=Math.max(2,Math.round((fx.count||12)*mult));
+      const baseCol=new Lt(fx.color||"#38bdf8");
+      const type=fx.type||"sparkle";
+      const ox=fx.x||0,oy=fx.y||1,oz=fx.z||0;
+      const altColors={
+        celebrate:["#facc15","#38bdf8","#f472b6","#4ade80","#a855f7"],
+        levelup:["#fde047","#facc15","#38bdf8","#ffffff"],
+        music:["#f472b6","#38bdf8","#a855f7","#fbbf24"],
+        flame:["#f97316","#facc15","#ef4444","#fde047"],
+        exothermic:["#f97316","#22d3ee","#fbbf24","#ef4444"],
+        nuclear:["#4ade80","#22c55e","#a855f7","#bef264"],
+        bio:["#4ade80","#22c55e","#a855f7","#34d399"],
+        laser:["#f43f5e","#38bdf8","#c084fc","#ffffff"]
+      }[type];
+      for(let k=0;k<cnt;k++){
+        const p=parts[cursorP.current];
+        cursorP.current=(cursorP.current+1)%MAX_P;
+        const a=Math.random()*Math.PI*2;
+        p.alive=!0;p.age=0;p.ox=ox;p.oz=oz;p.ang=a;p.swirl=0;p.grav=0;
+        p.col.copy(altColors?__haColA.set(altColors[k%altColors.length]):baseCol);
+        if(type==="bubbles"||type==="bio"){
+          p.life=.75+Math.random()*.65;p.x=ox+Math.cos(a)*(.06+Math.random()*.18);p.y=oy+Math.random()*.15;p.z=oz+Math.sin(a)*(.06+Math.random()*.18);
+          p.vx=(Math.random()-.5)*.22;p.vy=.55+Math.random()*.65;p.vz=(Math.random()-.5)*.22;p.size=.03+Math.random()*.045;
+        }else if(type==="flame"||type==="exothermic"){
+          p.life=.45+Math.random()*.45;p.x=ox+(Math.random()-.5)*.22;p.y=oy;p.z=oz+(Math.random()-.5)*.22;
+          p.vx=(Math.random()-.5)*.55;p.vy=1.1+Math.random()*1.1;p.vz=(Math.random()-.5)*.55;p.size=.04+Math.random()*.045;
+        }else if(type==="fumes"||type==="vapor"||type==="fail"){
+          p.life=.95+Math.random()*.7;p.x=ox+(Math.random()-.5)*.25;p.y=oy;p.z=oz+(Math.random()-.5)*.25;
+          p.vx=(Math.random()-.5)*.32;p.vy=.42+Math.random()*.45;p.vz=(Math.random()-.5)*.32;p.size=.06+Math.random()*.07;
+        }else if(type==="swirl"||type==="spin"||type==="nuclear"||type==="zen"){
+          p.life=.9+Math.random()*.55;p.rad=type==="zen"?.45+Math.random()*.25:.16+Math.random()*.24;
+          p.x=ox+Math.cos(a)*p.rad;p.y=oy;p.z=oz+Math.sin(a)*p.rad;
+          p.vx=0;p.vy=.55+Math.random()*.55;p.vz=0;p.swirl=type==="zen"?2.6:6.5;p.size=.035+Math.random()*.03;
+        }else if(type==="sparks"||type==="splash"){
+          const sp=.9+Math.random()*1.2;
+          p.life=.55+Math.random()*.4;p.x=ox;p.y=oy;p.z=oz;
+          p.vx=Math.cos(a)*sp;p.vy=1.1+Math.random()*1.2;p.vz=Math.sin(a)*sp;p.grav=-3.8;p.size=.028+Math.random()*.028;
+        }else if(type==="precipitate"||type==="dust"){
+          p.life=.8+Math.random()*.5;p.x=ox+Math.cos(a)*(.08+Math.random()*.25);p.y=oy+.22+Math.random()*.18;p.z=oz+Math.sin(a)*(.08+Math.random()*.25);
+          p.vx=(Math.random()-.5)*.28;p.vy=-.25-Math.random()*.25;p.vz=(Math.random()-.5)*.28;p.size=.03+Math.random()*.03;
+        }else if(type==="laser"||type==="scan"){
+          p.life=.55+Math.random()*.35;p.rad=.12+Math.random()*.32;p.x=ox+Math.cos(a)*p.rad;p.y=oy+.05+Math.random()*.4;p.z=oz+Math.sin(a)*p.rad;
+          p.vx=Math.cos(a)*.35;p.vy=.35+Math.random()*.5;p.vz=Math.sin(a)*.35;p.size=.025+Math.random()*.025;
+        }else{
+          // sparkle, music, celebrate, levelup, ring
+          const sp=.65+Math.random()*1.45;
+          p.life=.75+Math.random()*.55;p.x=ox;p.y=oy;p.z=oz;
+          p.vx=Math.cos(a)*sp;p.vy=.9+Math.random()*1.5;p.vz=Math.sin(a)*sp;p.grav=-1.8;p.size=.035+Math.random()*.038;
+        }
+      }
+      if(["celebrate","levelup","ring","zen","laser","scan","nuclear","exothermic","flame","sparkle","splash"].includes(type)){
+        const numR=(type==="levelup"||type==="celebrate"||type==="nuclear")?2:1;
+        for(let j=0;j<numR;j++){
+          const rg=rings[cursorR.current];
+          cursorR.current=(cursorR.current+1)%MAX_R;
+          rg.alive=!0;rg.age=-j*.14;rg.life=type==="zen"?1.1:.68;
+          rg.x=ox;rg.y=type==="ring"?.08:Math.max(.08,oy-.35+j*.25);rg.z=oz;
+          rg.r0=.15;rg.r1=type==="levelup"?1.75:type==="celebrate"?1.35:type==="zen"?1.15:.95;
+          rg.vy=type==="zen"?.45:type==="scan"?.55:.15;
+          rg.col.copy(baseCol);
+        }
+        flashState.current={i:type==="levelup"?4.5:type==="celebrate"?3.2:2.0,x:ox,y:oy+.2,z:oz,col:fx.color||"#38bdf8"};
+      }
+    };
+    __haFxListeners.add(onFx);
+    return()=>{__haFxListeners.delete(onFx)};
+  },[gfx.particles,parts,rings]);
+
+  hi((_,delta)=>{
+    const dt=Math.min(delta,.06);
+    if(flRef.current){
+      if(flashState.current.i>.02){
+        flashState.current.i=Math.max(0,flashState.current.i-dt*5.5);
+        flRef.current.intensity=gfx.lightingQuality==="basic"?0:flashState.current.i;
+        flRef.current.position.set(flashState.current.x,flashState.current.y,flashState.current.z);
+        flRef.current.color.set(flashState.current.col);
+      }else if(flRef.current.intensity>0)flRef.current.intensity=0;
+    }
+    if(pRef.current){
+      let any=!1;
+      for(let i=0;i<MAX_P;i++){
+        const p=parts[i];
+        if(!p.alive){
+          __haDummy.position.set(0,-50,0);__haDummy.scale.set(0,0,0);__haDummy.updateMatrix();
+          pRef.current.setMatrixAt(i,__haDummy.matrix);
+          continue;
+        }
+        any=!0;
+        p.age+=dt;
+        if(p.age>=p.life){p.alive=!1;__haDummy.position.set(0,-50,0);__haDummy.scale.set(0,0,0);__haDummy.updateMatrix();pRef.current.setMatrixAt(i,__haDummy.matrix);continue}
+        const u=p.age/p.life;
+        if(p.swirl!==0){
+          p.ang+=p.swirl*dt;
+          const rCur=p.rad*(1+u*.45);
+          p.x=p.ox+Math.cos(p.ang)*rCur;
+          p.z=p.oz+Math.sin(p.ang)*rCur;
+          p.y+=p.vy*dt;
+        }else{
+          p.vy+=p.grav*dt;
+          p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
+        }
+        const sc=p.size*Math.sin(u*Math.PI)*(1.25-u*.3);
+        __haDummy.position.set(p.x,p.y,p.z);
+        __haDummy.rotation.set(0,0,0);
+        __haDummy.scale.set(sc,sc,sc);
+        __haDummy.updateMatrix();
+        pRef.current.setMatrixAt(i,__haDummy.matrix);
+        pRef.current.setColorAt(i,p.col);
+      }
+      if(any||pRef.current.instanceMatrix){
+        pRef.current.instanceMatrix.needsUpdate=!0;
+        if(pRef.current.instanceColor)pRef.current.instanceColor.needsUpdate=!0;
+      }
+    }
+    if(rRef.current){
+      for(let i=0;i<MAX_R;i++){
+        const rg=rings[i];
+        if(!rg.alive){
+          __haDummy.position.set(0,-50,0);__haDummy.scale.set(0,0,0);__haDummy.updateMatrix();
+          rRef.current.setMatrixAt(i,__haDummy.matrix);
+          continue;
+        }
+        rg.age+=dt;
+        if(rg.age<0){__haDummy.position.set(0,-50,0);__haDummy.scale.set(0,0,0);__haDummy.updateMatrix();rRef.current.setMatrixAt(i,__haDummy.matrix);continue}
+        if(rg.age>=rg.life){rg.alive=!1;__haDummy.position.set(0,-50,0);__haDummy.scale.set(0,0,0);__haDummy.updateMatrix();rRef.current.setMatrixAt(i,__haDummy.matrix);continue}
+        const u=rg.age/rg.life;
+        const sc=aa.lerp(rg.r0,rg.r1,1-Math.pow(1-u,2));
+        __haDummy.position.set(rg.x,rg.y+rg.vy*rg.age,rg.z);
+        __haDummy.rotation.set(-Math.PI/2,0,u*2.5);
+        __haDummy.scale.set(sc,sc,1);
+        __haDummy.updateMatrix();
+        rRef.current.setMatrixAt(i,__haDummy.matrix);
+        rRef.current.setColorAt(i,rg.col);
+      }
+      rRef.current.instanceMatrix.needsUpdate=!0;
+      if(rRef.current.instanceColor)rRef.current.instanceColor.needsUpdate=!0;
+    }
+  });
+
+  if(gfx.particles==="off")return null;
+  return o.jsxs("group",{children:[
+    o.jsxs("instancedMesh",{ref:pRef,args:[null,null,MAX_P],frustumCulled:!1,children:[
+      o.jsx("sphereGeometry",{args:[1,8,8]}),
+      o.jsx("meshBasicMaterial",{color:"#ffffff",transparent:!0,opacity:.88})
+    ]}),
+    o.jsxs("instancedMesh",{ref:rRef,args:[null,null,MAX_R],frustumCulled:!1,children:[
+      o.jsx("ringGeometry",{args:[.78,1,24]}),
+      o.jsx("meshBasicMaterial",{color:"#ffffff",transparent:!0,opacity:.68,side:Cr,depthWrite:!1})
+    ]}),
+    gfx.lightingQuality!=="basic"&&o.jsx("pointLight",{ref:flRef,intensity:0,distance:7,decay:2})
+  ]});
+},
 qO=()=>{
   const r=Ve(l=>l.placedItems),e=Ve(l=>l.currentMap),season=Ve(l=>l.environment.season);
   const{floors:floors,items:t,heights:heights}=Ke.useMemo(()=>{
@@ -8030,7 +10202,7 @@ qO=()=>{
       if(f.type==="floor"){fl.push(h);continue;}
       const m=`${h.x},${h.z}`;
       let g=0;
-      ["table","desk_office","lab_bench","table_wood"].includes(f.shape)?g=.95:f.shape==="coffee_table"?g=.45:f.shape==="tv_stand"?g=.85:f.shape==="nightstand"?g=.6:f.shape==="kitchen_counter"&&(g=1);
+      ["table","lab_bench","table_wood"].includes(f.shape)?g=1:f.shape==="desk_office"?g=.725:f.shape==="coffee_table"?g=.325:f.shape==="tv_stand"?g=.85:f.shape==="nightstand"?g=.5:f.shape==="kitchen_counter"&&(g=.945);
       if(g>(l.get(m)||0))l.set(m,g);
       it.push(h);
     }
@@ -8049,7 +10221,8 @@ qO=()=>{
     o.jsx(__haWallFadeManager,{}),
     t.map(l=>o.jsx(VO,{item:l,surfaceHeight:heights.get(`${l.x},${l.z}`)||0},l.id)),
     o.jsx(Ov,{}),
-    o.jsx(HaWeatherParticles,{})
+    o.jsx(HaWeatherParticles,{}),
+    o.jsx(HaWorldEffects,{})
   ]});
 },
 YO=({orbitRef:r})=>{
@@ -8079,10 +10252,65 @@ function ZO(){
   Ke.useEffect(()=>{
     const e=setInterval(()=>{
       const t=Ve.getState();
+      window.__haSaveMgr&&window.__haSaveMgr.tickPlayTime();
       t.updateNeeds(1);
       t.currentQuest?Date.now()>t.currentQuest.expiresAt&&Ve.setState({currentQuest:null}):Math.random()<.05&&t.generateQuest();
       const n=t.characterAction;
-      n==="lie"?t.fulfillNeed("sleep",5):n==="sit"?(t.fulfillNeed("sleep",1),t.fulfillNeed("fun",1)):n==="sit_toilet"?(t.fulfillNeed("hygiene",10),t.characterNeeds.hygiene>=100&&t.setCharacterAction("idle")):n==="shower"?(t.fulfillNeed("hygiene",4),t.characterNeeds.hygiene>=100&&t.setCharacterAction("idle")):n==="wash"?(t.fulfillNeed("hygiene",5),t.characterNeeds.hygiene>=95&&t.setCharacterAction("idle")):n==="eat"?(t.fulfillNeed("food",10),t.characterNeeds.food>=90&&t.setCharacterAction("idle")):n==="drink"?(t.fulfillNeed("food",2),t.characterNeeds.food>=95&&t.setCharacterAction("idle")):n==="dance"?(t.fulfillNeed("fun",5),t.fulfillNeed("socialize",2),t.characterNeeds.fun>=95&&t.characterNeeds.socialize>=98&&t.setCharacterAction("idle")):n==="wave"&&(t.fulfillNeed("fun",3),t.fulfillNeed("socialize",5),t.characterNeeds.fun>=97&&t.characterNeeds.socialize>=95&&t.setCharacterAction("idle"));
+      const wp=window.characterWorldPos||{x:t.characterPos.x,y:1,z:t.characterPos.z};
+      window.__haSkillTick=(window.__haSkillTick||0)+1;
+      if(n==="lie"){
+        t.fulfillNeed("sleep",6);
+        if(window.__haSkillTick%2===0)window.__haEmitFx({type:"bubbles",x:wp.x,y:1.05,z:wp.z,color:"#818cf8",count:3});
+      }else if(n==="sit"){
+        t.fulfillNeed("sleep",1.5);t.fulfillNeed("fun",1.5);
+      }else if(n==="swing"){
+        t.fulfillNeed("fun",6);
+        window.__haEmitFx({type:"sparkle",x:wp.x,y:1.1,z:wp.z,color:"#fbbf24",count:4});
+      }else if(n==="sit_toilet"){
+        t.fulfillNeed("hygiene",10);
+        if(t.characterNeeds.hygiene>=100){window.__haEmitFx({type:"splash",x:wp.x,y:.7,z:wp.z,color:"#38bdf8",count:8});t.setCharacterAction("idle")}
+      }else if(n==="shower"){
+        t.fulfillNeed("hygiene",5);
+        window.__haEmitFx({type:"vapor",x:wp.x,y:1.4,z:wp.z,color:"#e0f2fe",count:4});
+        if(t.characterNeeds.hygiene>=100)t.setCharacterAction("idle");
+      }else if(n==="wash"){
+        t.fulfillNeed("hygiene",6);
+        window.__haEmitFx({type:"bubbles",x:wp.x,y:1.05,z:wp.z,color:"#bae6fd",count:4});
+        if(!t.isCrafting&&t.characterNeeds.hygiene>=96)t.setCharacterAction("idle");
+      }else if(n==="eat"){
+        t.fulfillNeed("food",10);
+        window.__haEmitFx({type:"sparkle",x:wp.x,y:1.15,z:wp.z,color:"#fbbf24",count:4});
+        if(t.characterNeeds.food>=92)t.setCharacterAction("idle");
+      }else if(n==="cook"){
+        t.fulfillNeed("food",7);t.fulfillNeed("fun",2);
+        window.__haEmitFx({type:"vapor",x:wp.x,y:1.1,z:wp.z,color:"#fb923c",count:5});
+        if(t.characterNeeds.food>=96)t.setCharacterAction("idle");
+      }else if(n==="drink"){
+        t.fulfillNeed("food",4);
+        window.__haEmitFx({type:"splash",x:wp.x,y:1.15,z:wp.z,color:"#38bdf8",count:4});
+        if(t.characterNeeds.food>=96)t.setCharacterAction("idle");
+      }else if(n==="dance"){
+        t.fulfillNeed("fun",6);t.fulfillNeed("socialize",3);
+        window.__haEmitFx({type:"music",x:wp.x,y:1.35,z:wp.z,color:"#f472b6",count:5});
+      }else if(n==="exercise"){
+        t.fulfillNeed("fun",5);t.fulfillNeed("sleep",1);
+        window.__haEmitFx({type:"sparks",x:wp.x,y:1.1,z:wp.z,color:"#fb923c",count:5});
+      }else if(n==="meditate"){
+        t.fulfillNeed("sleep",4);t.fulfillNeed("fun",3);
+        if(window.__haSkillTick%2===0)window.__haEmitFx({type:"zen",x:wp.x,y:.7,z:wp.z,color:"#22d3ee",count:6});
+        if(window.__haSkillTick%5===0)t.grantXp(6,0,"Foco Científico (Meditação)",{x:wp.x,y:1.2,z:wp.z});
+      }else if(n==="study"){
+        t.fulfillNeed("fun",3);
+        if(window.__haSkillTick%2===0)window.__haEmitFx({type:"sparkle",x:wp.x,y:1.35,z:wp.z,color:"#818cf8",count:5});
+        if(window.__haSkillTick%4===0)t.grantXp(8,0,"Estudo Contínuo de Química",{x:wp.x,y:1.35,z:wp.z});
+      }else if(n==="type"){
+        t.fulfillNeed("fun",2);
+        if(window.__haSkillTick%2===0)window.__haEmitFx({type:"scan",x:wp.x,y:1.15,z:wp.z,color:"#38bdf8",count:4});
+      }else if(n==="wave"){
+        t.fulfillNeed("fun",3);t.fulfillNeed("socialize",5);
+        window.__haEmitFx({type:"sparkle",x:wp.x,y:1.4,z:wp.z,color:"#fde047",count:4});
+        if(t.characterNeeds.fun>=98&&t.characterNeeds.socialize>=98)t.setCharacterAction("idle");
+      }
     },1e3);
     return()=>clearInterval(e);
   },[]);

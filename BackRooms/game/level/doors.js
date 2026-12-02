@@ -9,6 +9,7 @@
 // buildDoors() monta geometria, colisão e interação.
 // Ajuste por bioma: biome.realDoors = { ways, locked, styles } (0 desliga).
 // =============================================================================
+import { SECTION_SCALE } from './helpers.js';
 import * as THREE from 'three';
 import { DIRS, FULL, OPEN, getEdge, inBounds, wallMount, edgeKey } from '../../engine/maze.js';
 import { doorTexture } from '../../engine/textures/index.js';
@@ -25,7 +26,7 @@ export function doorConfig(biome) {
   const L = biome.layout;
   if (L.type !== 'maze' || L.renderWalls === false) return null;
   const rd = biome.realDoors || {};
-  const area = L.W * L.H;
+  const area = L.W * L.H * (biome.finite ? 1 : SECTION_SCALE * SECTION_SCALE); // seções sem fim são maiores
   return {
     ways: rd.ways ?? Math.round(area / 40),
     locked: rd.locked ?? Math.round(area / 70),
@@ -114,7 +115,7 @@ export function planDoors(maze, rng, cfg, isBad, skipKeys) {
 }
 
 /** Folha + batente (origem no centro do vão, no chão; folha na dobradiça em -x). */
-function leafModel(style, M, disposables, frameDepth) {
+export function leafModel(style, M, disposables, frameDepth) {
   const g = new THREE.Group();
   const tex = doorTexture(style, '');
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: style === 'metal' || style === 'reinforced' ? 0.4 : 0.05 });
@@ -218,12 +219,16 @@ export function buildDoors(plan, o) {
     level.group.add(leaf.group);
     const pos = new THREE.Vector3(m.x + m.nx * 0.3, 1.2, m.z + m.nz * 0.3);
     let tries = 0;
+    let lastG = null; // label() não recebe o jogo; guardado na 1ª tentativa
     level.interactables.push({
       position: pos,
       radius: 1.7,
       facing: 0.4,
-      label: () => (tries ? 'Trancada' : 'Abrir a porta'),
+      label: () => (opened ? 'Porta arrombada (só parede atrás)' : tries && lastG?.inventory.has('crowbar') ? 'Arrombar com o pé de cabra' : tries ? 'Trancada' : 'Abrir a porta'),
       action: (g2) => {
+        lastG = g2;
+        if (opened) return;
+        if (tries && g2.inventory.has('crowbar')) return pry(g2);
         tries++;
         g2.audio.doorRattle?.(pos);
         leaf.hinge.rotation.y = 0.03;
@@ -233,6 +238,19 @@ export function buildDoors(plan, o) {
         if (rng() < 0.15) setTimeout(() => g2.world.current === level && g2.audio.knock(pos), 1400 + rng() * 1500);
       },
     });
+    // pé de cabra: a porta cede — atrás dela há um vão de armário com alguma coisa
+    let opened = false;
+    const pry = (g2) => {
+      opened = true;
+      g2.audio.playSample?.('metal_bang', { pos, gain: 0.5, rate: 0.9, duration: 0.6 });
+      g2.audio.doorOpen?.(pos, 'wood');
+      g2.makeNoise(pos.x, pos.z, 14);
+      leaf.hinge.rotation.y = 0.5;
+      const loot = ['scrap', 'battery', 'ration', 'almond_water', 'matches', 'cereal_bar', 'rope', 'ammo', 'iron', 'copper', 'tape'];
+      const id = loot[Math.floor(Math.random() * loot.length)];
+      if (level.addPickup) level.addPickup(id, pos.clone().setY(0.01));
+      g2.toast('A fechadura estoura. Atrás da porta, só um vão raso — e alguma coisa largada no chão.', 3.5);
+    };
   }
 
   // ---- animação + quem chega perto abre (entidades, NPCs, amigos) ---------------

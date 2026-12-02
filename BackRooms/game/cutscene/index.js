@@ -1,35 +1,56 @@
 // =============================================================================
-// game/cutscene/index.js — Introdução feita na própria engine (pode pular com
-// Espaço/Esc). Roteiro e tempos em script.js; casa em house.js; poses em cast.js.
-//   A  jantar (visão do Nando à mesa, legendas)   B  levanta / "minutos depois"
-//   C  volta de traje + filmadora (3ª pessoa)      D  corredor pela filmadora,
-//   tropeço, queda no vazio e despertar no Nível 0 — os 3 amigos caem em seguida.
+// game/cutscene/index.js — Introdução feita na própria engine (~100 s; pula com
+// Espaço, pausa com Esc). Roteiro/tempos em script.js; planos de câmera em
+// shots.js; corredor + queda + despertar em fall.js; casa em house.js; poses e
+// caminhada sem colisão em cast.js + blocking.js.
+//   Abertura  plano geral do jantar        A  visão do Nando à mesa (legendas)
+//   B         levanta / "minutos depois"   C  volta de traje + filmadora (vários planos);
+//             Duda, Caio e Bia puxam as cadeiras, levantam e vão com ele
+//   D         corredor pela filmadora, tropeço, o chão se abre, queda, Nível 0.
 // =============================================================================
 import * as THREE from 'three';
-import { buildHouse, toWorld, SEATS, ORIGIN } from './house.js';
-import { sitPose, lookAt, walkPath, giveCamcorder } from './cast.js';
-import { T, HALL, LINES, speakerAt } from './script.js';
-import { CHARACTERS, FRIENDS, PROTAGONIST, byId, ensureRig } from '../party/friends.js';
+import { buildHouse, toWorld, SEATS, ORIGIN, TABLE } from './house.js';
+import { seatActor, lookAt, walkPath, giveCamcorder } from './cast.js';
+import { blockers } from './blocking.js';
+import { T, HALL, LINES, ARRIVAL, HOLD_UNTIL, speakerAt, reactionAt, IDLE_GLANCE } from './script.js';
+import { IntroVoices } from './voices.js';
+import { shotAt } from './shots.js';
+import { updateHall } from './fall.js';
+import { CHARACTERS, PROTAGONIST, byId, ensureRig } from '../party/friends.js';
 
 const ease = (x) => x * x * (3 - 2 * x);
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
+const seg = (t, a, b) => clamp01((t - a) / (b - a));
 const _look = new THREE.Vector3();
+const _v = new THREE.Vector3();
+const SEAT_Y = 0.56; // quadril acima do assento (almofada a 0,51 m)
+
+/** Rotas de saída da mesa (locais): pela faixa entre a mesa e as cadeiras já puxadas, até a porta. */
+const EXIT = {
+  duda: [[0.8, 3.55], [0.36, 2.55], [0.08, 1.5], [0.0, -0.6]],
+  caio: [[0.8, 4.4], [0.8, 3.55], [0.36, 2.55], [0.1, 1.5], [0.15, 0.2]],
+  bia: [[0.8, 5.2], [0.8, 4.4], [0.8, 3.55], [0.36, 2.55], [0.05, 1.5], [-0.2, 0.9]],
+};
+const LEAVE_DELAY = { duda: 0.2, caio: 1.1, bia: 2.0 };
 
 export class IntroCutscene {
   constructor(game) {
     this.game = game;
     this.t = 0;
     this.done = false;
-    const h = buildHouse();
-    this.house = h.group;
-    this.disposables = h.disposables;
+    this.house = buildHouse();
+    this.houseGroup = this.house.group;
+    this.disposables = this.house.disposables;
     this.streaks = this._buildStreaks();
-    this.stepTimer = 0;
     this.flags = {};
     this.lineIdx = 0;
     this.baseFov = game.camera.fov;
     this.look = new THREE.Vector3();
     this.actors = [];
+    this.world = { actors: this.actors, blockers: blockers(), chairs: this.house.chairs };
+    // vozes (sounds/voices/intro/): a duração de cada fala vira o tempo do gesto/legenda
+    this.voices = IntroVoices.get(game.audio);
+    this.voices.loading?.then(() => LINES.forEach((l) => (l.dur = this.voices.duration(l.who, l.text))));
   }
 
   // ---------------------------------------------------------------------------
@@ -38,16 +59,17 @@ export class IntroCutscene {
   _cast() {
     const g = this.game;
     g.player.setChar?.(PROTAGONIST);
-    for (const c of CHARACTERS) {
+    CHARACTERS.forEach((c, i) => {
       const rig = c === PROTAGONIST ? g.player._ensureBody() : ensureRig(c, g.scene);
-      if (!rig) continue;
+      if (!rig) return;
       const s = SEATS[c.id];
       rig.root.rotation.set(0, s.yaw, 0);
       toWorld(s.x, 0, s.z, rig.root.position);
       rig.root.visible = c !== PROTAGONIST;
-      rig.play('idle', { fade: 0 });
-      this.actors.push({ char: c, rig, mode: c === PROTAGONIST ? 'hidden' : 'sit', path: null });
-    }
+      rig.play('sit', { fade: 0 });
+      rig.mixer.update(Math.random() * 6); // cada um num ponto diferente do "respirar"
+      this.actors.push({ char: c, rig, mode: c === PROTAGONIST ? 'hidden' : 'sit', path: null, order: i, sitBlend: 1, chair: this.house.chairs.find((ch) => ch.id === c.id), glance: i * 1.7 });
+    });
     const me = this.actor('nando');
     if (me) giveCamcorder(me.rig);
   }
@@ -78,7 +100,7 @@ export class IntroCutscene {
     const g = this.game;
     this.t = 0;
     this.done = false;
-    g.scene.add(this.house);
+    g.scene.add(this.houseGroup);
     g.scene.add(this.streaks);
     g.world.current.group.visible = false;
     for (const e of g.world.current.entities) e.group.visible = false;
@@ -94,15 +116,55 @@ export class IntroCutscene {
     document.getElementById('vhs-overlay')?.classList.remove('show');
     g.postfx.uniforms.uFade.value = 1;
     g.audio.setHum(0);
-    toWorld(0, 1.0, 3.2, this.look);
+    toWorld(0, 1.0, 5.0, this.look);
   }
 
-  _setCam(x, y, z, tx, ty, tz, dt, k = 3) {
+  // ---------------------------------------------------------------------------
+  // Câmera
+  // ---------------------------------------------------------------------------
+  /** Cabeça de um ator (mundo) — ou a câmera, se for o Nando escondido (visão dele). */
+  _headOf(id, out = new THREE.Vector3()) {
+    const a = this.actor(id);
+    if (!a || a.mode === 'hidden' || !a.rig.root.visible) {
+      if (id === 'nando') return out.copy(this.game.camera.position);
+      const s = SEATS[id];
+      return toWorld(s?.x || 0, 1.15, s?.z || 5, out);
+    }
+    const h = a.rig.bone('Head');
+    return h ? h.getWorldPosition(out) : out.copy(a.rig.root.position).setY(1.5);
+  }
+
+  _target(spec, out) {
+    if (Array.isArray(spec)) return toWorld(spec[0], spec[1], spec[2], out);
+    if (spec === 'group') {
+      const vis = this.actors.filter((a) => a.rig.root.visible && (a.mode === 'walk' || a.mode === 'stand'));
+      if (!vis.length) return toWorld(0, 1.1, 3, out);
+      out.set(0, 0, 0);
+      for (const a of vis) out.add(a.rig.root.position);
+      return out.multiplyScalar(1 / vis.length).setY(1.2);
+    }
+    return this._headOf(spec, out);
+  }
+
+  /** Plano de shots.js em t: posição interpolada e olhar suave (corte seco ao trocar). */
+  _shot(t, dt) {
+    const s = shotAt(t);
+    if (!s) return false;
     const cam = this.game.camera;
-    toWorld(x, y, z, cam.position);
-    toWorld(tx, ty, tz, _look);
-    this.look.lerp(_look, dt > 0 ? Math.min(1, dt * k) : 1);
+    const k = ease(seg(t, s.t0, s.t1));
+    const f = s.from;
+    const to = s.to;
+    toWorld(f[0] + (to[0] - f[0]) * k, f[1] + (to[1] - f[1]) * k, f[2] + (to[2] - f[2]) * k, cam.position);
+    // respiração da câmera na mão (leve)
+    cam.position.y += Math.sin(t * 1.1) * 0.006;
+    cam.position.x += Math.sin(t * 0.7) * 0.005;
+    this._target(s.look, _look);
+    if (s.lookTo) _look.lerp(this._target(s.lookTo, _v), k);
+    const cut = this.curShot !== s;
+    this.curShot = s;
+    this.look.lerp(_look, cut ? 1 : Math.min(1, dt * 3));
     cam.lookAt(this.look);
+    return true;
   }
 
   _subtitles() {
@@ -111,86 +173,176 @@ export class IntroCutscene {
       const l = LINES[this.lineIdx++];
       const c = byId(l.who);
       const next = LINES[this.lineIdx];
-      g.ui.subtitle(c?.name || l.who, l.text, c?.color, next ? Math.min(3.2, next.t - l.t + 0.1) : 3);
+      const dur = this.voices.play(l.who, l.text, { cam: l.t >= T.hall });
+      g.ui.subtitle(c?.name || l.who, l.text, c?.color, dur ? dur + 0.45 : next ? Math.min(3.4, next.t - l.t + 0.1) : 3);
     }
   }
 
-  /** Atualiza os atores (sentados, andando, olhando quem fala). */
-  _actors(dt) {
+  /**
+   * Passo do relógio da cena: se a próxima fala chegaria com alguém ainda
+   * falando, o tempo "segura" logo antes dela (até a voz acabar). Só antes de
+   * HOLD_UNTIL — depois disso a cena é ação física e segue o relógio.
+   */
+  _step(dt) {
+    const next = LINES[this.lineIdx];
+    if (next && next.t < HOLD_UNTIL && this.t + dt >= next.t && this.voices.busy(0.15) && (this.holdT || 0) < 4) {
+      this.holdT = (this.holdT || 0) + dt;
+      return Math.max(0, next.t - 1e-4 - this.t);
+    }
+    this.holdT = 0;
+    return dt;
+  }
+
+  /** Clipe de quem fala (gesto da fala) — enquanto a fala está na tela. */
+  _gesture(id) {
     const sp = speakerAt(this.t);
-    const me = this.actor('nando');
+    if (!sp || sp.who !== id) return null;
+    const next = LINES.find((l) => l.t > sp.t);
+    if (next && this.t > next.t) return null;
+    return sp.gesture || 'sitTalk';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Atores
+  // ---------------------------------------------------------------------------
+  /** Sentado à mesa: gesto da fala, reação ou respirar; olha para quem fala. */
+  _seated(a, dt) {
+    const r = a.rig;
+    const id = a.char.id;
+    const clip = this._gesture(id) || reactionAt(id, this.t, true) || 'sit';
+    r.play(clip.startsWith('sit') ? clip : 'sit', { fade: 0.55 });
+    r.update(dt);
+    seatActor(r, SEAT_Y, a.sitBlend);
+    // olhar: quem fala > o Nando de traje > alguém da mesa / o prato
+    const sp = speakerAt(this.t);
+    let target = null;
+    if (sp && sp.who !== id) target = this._headOf(sp.who, _v);
+    else if (this.t > T.showOff && this.actor('nando')?.rig.root.visible) target = this._headOf('nando', _v);
+    else if (!sp) {
+      const phase = (this.t + a.glance) % 7;
+      if (phase < 3.2 && IDLE_GLANCE[id]) target = this._headOf(IDLE_GLANCE[id], _v);
+      else target = toWorld(TABLE.x + (r.root.position.x - ORIGIN.x) * 0.45, 0.78, r.root.position.z - ORIGIN.z, _v);
+    }
+    lookAt(r, target, 0.85, dt);
+  }
+
+  /** Puxa a cadeira (0–0,6 s), levanta (0,6–1,4 s) e sai andando. */
+  _standUp(a, dt) {
+    a.standT += dt;
+    const r = a.rig;
+    const s = SEATS[a.char.id];
+    const fx = Math.sin(s.yaw);
+    const fz = Math.cos(s.yaw);
+    const pull = ease(seg(a.standT, 0, 0.7));
+    if (a.chair) {
+      a.chair.x = a.chair.home.x - fx * 0.44 * pull;
+      a.chair.z = a.chair.home.z - fz * 0.44 * pull;
+      a.chair.group.position.set(a.chair.x, 0, a.chair.z);
+      if (pull > 0 && pull < 1 && !a.scraped) {
+        a.scraped = true;
+        this.game.audio.footstep('wood', true, 0.5);
+      }
+    }
+    const rise = ease(seg(a.standT, 0.55, 1.45));
+    if (rise > 0 && !a.rising) {
+      a.rising = true;
+      r.play('idle', { fade: 0.8 });
+    }
+    a.sitBlend = 1 - rise;
+    toWorld(s.x - fx * 0.1 * rise, 0, s.z - fz * 0.1 * rise, r.root.position);
+    r.update(dt);
+    seatActor(r, SEAT_Y, a.sitBlend);
+    if (a.standT > 1.45) {
+      a.mode = 'walk';
+      a.ignoreChair = a.char.id;
+      a.cur = 0;
+    }
+  }
+
+  _actors(dt) {
     for (const a of this.actors) {
       const r = a.rig;
       if (!r.root.visible) continue;
       if (a.mode === 'sit') {
-        r.play('idle', { fade: 0.2 });
+        if (a.leaveAt !== undefined && this.t >= a.leaveAt) {
+          a.mode = 'stand';
+          a.standT = 0;
+          this._standUp(a, dt);
+        } else this._seated(a, dt);
+      } else if (a.mode === 'stand') this._standUp(a, dt);
+      else if (a.mode === 'walk') {
+        // fala com gesto quando está parado (o Nando mostrando o traje)
+        const gst = this._gesture(a.char.id);
+        a.idleClip = gst && !gst.startsWith('sit') ? gst : 'idle';
+        walkPath(a, dt, this.world);
         r.update(dt);
-        sitPose(r, 0.5);
-        // olham para quem fala (ou para o Nando quando ele aparece de traje)
-        let target = null;
-        if (this.t > T.showOff && me?.rig.root.visible) target = me.rig.root.position.clone().setY(1.6);
-        else if (sp && sp.who !== a.char.id) {
-          const s = sp.who === 'nando' ? SEATS.nando : SEATS[sp.who];
-          if (s) target = toWorld(s.x, 1.2, s.z, new THREE.Vector3());
-        }
-        if (target) lookAt(r, target, 0.9);
-      } else if (a.mode === 'walk') {
-        if (a.delay > 0) {
-          a.delay -= dt;
-          r.update(dt);
-          sitPose(r, 0.5);
-          continue;
-        }
         r.root.position.y = 0;
-        if (walkPath(a, dt, a.speed || 1.35) && a.face !== undefined) {
-          r.root.rotation.y += Math.atan2(Math.sin(a.face - r.root.rotation.y), Math.cos(a.face - r.root.rotation.y)) * Math.min(1, dt * 4);
-        }
-        r.update(dt);
+        const sp = speakerAt(this.t);
+        lookAt(r, sp && sp.who !== a.char.id ? this._headOf(sp.who, _v) : a.char.id === 'nando' ? toWorld(0, 1.1, 5.4, _v) : null, 0.7, dt);
       } else r.update(dt);
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Quadro a quadro
+  // ---------------------------------------------------------------------------
   update(dt) {
     if (this.done) return true;
     const g = this.game;
     const cam = g.camera;
     const u = g.postfx.uniforms;
-    this.t += dt;
+    this.t += this._step(dt);
     const t = this.t;
     this._subtitles();
     const card = document.getElementById('intro-card');
 
-    if (t < T.fadeOut) {
+    if (t < T.povStart) {
+      // ---- abertura: plano geral + "Sexta-feira, 21h47"
+      if (!this.flags.title) {
+        this.flags.title = true;
+        card.textContent = 'Sexta-feira, 21h47 — casa do Tiago';
+      }
+      card.classList.toggle('show', t > 0.6 && t < 4.6);
+      u.uFade.value = 1 - ease(seg(t, 0.2, 2.2));
+      this._actors(dt);
+      this._shot(t, dt);
+    } else if (t < T.fadeOut) {
       // ---- A: jantar, visão do Nando
-      u.uFade.value = t < 1.5 ? 1 - t / 1.5 : t > T.standUp + 0.6 ? clamp01((t - T.standUp - 0.6) / (T.fadeOut - T.standUp - 0.6)) : 0;
-      const rise = ease(clamp01((t - T.standUp) / 1.2));
+      card.classList.remove('show');
+      u.uFade.value = t < T.povStart + 0.25 ? 1 - (t - T.povStart) / 0.25 : t > T.standUp + 0.8 ? seg(t, T.standUp + 0.8, T.fadeOut) : 0;
+      const rise = ease(seg(t, T.standUp, T.standUp + 1.4));
       const s = SEATS.nando;
       const sp = speakerAt(t);
-      let tx = 0;
-      let ty = 0.95;
-      let tz = 4.2;
-      if (sp && sp.who !== 'nando' && SEATS[sp.who]) {
-        tx = SEATS[sp.who].x * 0.95;
-        ty = 1.12;
-        tz = SEATS[sp.who].z;
-      }
-      if (rise > 0) {
-        tx = 0;
-        ty = 1.3;
-        tz = 2.0; // olha para a porta ao levantar
-      }
+      if (sp && sp.who !== 'nando') this._headOf(sp.who, _look);
+      else toWorld(0, 0.95, 4.4, _look);
+      if (rise > 0) toWorld(0, 1.35, 2.0, _look); // olha para a porta ao levantar
+      // risadas sacodem a câmera de leve (ele ri junto)
+      const laugh = reactionAt('nando', t, true) || reactionAt('caio', t, true) ? Math.sin(t * 9) * 0.006 : 0;
       const breathe = Math.sin(t * 1.3) * 0.006;
-      this._setCam(s.x + Math.sin(t * 0.4) * 0.02, 1.2 + rise * 0.45 + breathe, s.z - rise * 0.35, tx, ty, tz, dt, 2.2);
+      toWorld(s.x + Math.sin(t * 0.4) * 0.02 + rise * 0.15, 1.2 + rise * 0.45 + breathe + laugh, s.z - rise * 0.3, cam.position);
+      const cut = !this.flags.pov;
+      this.flags.pov = true;
+      this.look.lerp(_look, cut ? 1 : Math.min(1, dt * 2.4));
+      cam.lookAt(this.look);
       this._actors(dt);
     } else if (t < T.showOff) {
-      // ---- B: tela preta "alguns minutos depois"
-      u.uFade.value = 1;
+      // ---- B: tela preta "alguns minutos depois"; ele volta andando pelo corredor
+      u.uFade.value = t < 45.7 ? 1 : 1 - ease(seg(t, 45.7, 46.5));
       if (!this.flags.card) {
         this.flags.card = true;
         card.textContent = 'Alguns minutos depois…';
+        // a cadeira dele ficou para trás
+        const ch = this.house.chairs.find((c) => c.id === 'nando');
+        if (ch) {
+          ch.z = ch.home.z + 0.38;
+          ch.x = ch.home.x + 0.12;
+          ch.group.position.set(ch.x, 0, ch.z);
+          ch.group.rotation.y = 0.25;
+          ch.yaw += 0.25;
+        }
       }
-      card.classList.toggle('show', t > T.card && t < T.showOff - 0.4);
-      if (!this.flags.walkIn && t > T.card) {
+      card.classList.toggle('show', t > T.card && t < 45.6);
+      if (!this.flags.walkIn && t > 44.6) {
         this.flags.walkIn = true;
         const me = this.actor('nando');
         if (me) {
@@ -198,150 +350,99 @@ export class IntroCutscene {
           toWorld(0, 0, -0.6, me.rig.root.position);
           me.rig.root.rotation.y = 0;
           me.mode = 'walk';
-          me.speed = 1.15;
+          me.speed = 1.05;
           me.face = 0;
-          me.path = [toWorld(0, 0, 2.9, new THREE.Vector3())];
+          me.cur = 0.8;
+          me.path = [toWorld(0, 0, 2.75, new THREE.Vector3())];
         }
       }
       this._actors(dt);
+      if (!this._shot(t, dt)) cam.updateMatrixWorld();
     } else if (t < T.hall) {
       // ---- C: de traje e filmadora; depois vai para o corredor com 3 amigos
       card.classList.remove('show');
-      u.uFade.value = clamp01(1 - (t - T.showOff) / 0.9);
+      u.uFade.value = Math.max(0, u.uFade.value - dt * 2);
       if (!this.flags.leave && t > T.leave) {
         this.flags.leave = true;
         const me = this.actor('nando');
         if (me) {
-          me.speed = 1.2;
+          me.speed = 1.1;
           me.face = undefined;
-          me.path = [toWorld(0, 0, 1.4, new THREE.Vector3()), toWorld(0, 0, -2.6, new THREE.Vector3())];
+          me.order = 0;
+          me.path = [toWorld(0, 0, 1.5, new THREE.Vector3()), toWorld(0.05, 0, -0.8, new THREE.Vector3()), toWorld(0.1, 0, -2.6, new THREE.Vector3())];
         }
-        FRIENDS.filter((f) => f.falls).forEach((f, i) => {
-          const a = this.actor(f.id);
-          if (!a) return;
-          const s = SEATS[f.id];
-          a.mode = 'walk';
-          a.delay = 0.3 + i * 0.45;
-          a.speed = 1.3;
-          a.path = [toWorld(s.x + 0.65, 0, s.z, new THREE.Vector3()), toWorld(0.55, 0, 2.9, new THREE.Vector3()), toWorld(0, 0, 1.6, new THREE.Vector3()), toWorld(0, 0, -0.6 - i * 0.7, new THREE.Vector3())];
-        });
+        for (const [id, route] of Object.entries(EXIT)) {
+          const a = this.actor(id);
+          if (!a) continue;
+          a.leaveAt = t + LEAVE_DELAY[id];
+          a.speed = 1.05;
+          a.order = { duda: 1, caio: 2, bia: 3 }[id];
+          a.path = route.map(([x, z]) => toWorld(x, 0, z, new THREE.Vector3()));
+        }
       }
-      const k = ease(clamp01((t - T.showOff) / (T.hall - T.showOff)));
-      const follow = this.flags.leave ? clamp01((t - T.leave) / 3) : 0;
-      this._setCam(2.15 - k * 0.3, 1.5, 7.4 - k * 0.6, -0.1, 1.05 + follow * 0.1, 2.7 - follow * 1.2, dt, 2.5);
-      u.uFade.value = Math.max(u.uFade.value, clamp01((t - (T.hall - 0.5)) / 0.5));
       this._actors(dt);
-    } else this._hall(dt, t - T.hall);
+      this._shot(t, dt);
+      u.uFade.value = Math.max(u.uFade.value, seg(t, T.hall - 0.6, T.hall));
+    } else updateHall(this, dt, t - T.hall);
     if (!this.done) cam.updateMatrixWorld();
     return this.done;
   }
 
   // ---------------------------------------------------------------------------
-  // D: corredor pela filmadora → tropeço → queda → Nível 0
+  // Despertar no Nível 0 (k 0..1)
   // ---------------------------------------------------------------------------
-  _hall(dt, h) {
+  wake(dt, k, h) {
     const g = this.game;
     const cam = g.camera;
     const u = g.postfx.uniforms;
-    if (!this.flags.hall) {
-      this.flags.hall = true;
-      for (const a of this.actors) a.rig.root.visible = false;
-      g.postfx.setVHS(true);
-      document.getElementById('vhs-overlay')?.classList.add('show');
-      document.body.classList.remove('cam-off');
-      document.body.classList.add('recording'); // o teste de luz está sendo gravado
-      g.audio.playSample?.('camcorder', { gain: 0.5 });
+    const level = g.world.current;
+    if (!this.flags.impact) {
+      this.flags.impact = true;
+      g.audio.impact();
+      this.streaks.visible = false;
+      if (this.flashes) this.flashes.group.visible = false;
+      u.uGlitch.value = 0;
+      u.uFade.value = 1;
+      cam.fov = this.baseFov;
+      cam.updateProjectionMatrix();
+      this._restoreWorld();
+      this.near = level.fixtures
+        .map((f) => ({ f, d: Math.hypot(f.x - level.spawn.x, f.z - level.spawn.z) }))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 8);
+      for (const n of this.near) {
+        n.f.forceUntil = 99;
+        n.f.forceLevel = 0.02;
+      }
+      this._dropFriends();
     }
-    if (h < HALL.walk) {
-      u.uFade.value = Math.max(0, 1 - h * 2);
-      const z = ORIGIN.z + 1.2 - h * 1.25;
-      const phase = ((h * 1.25) / 0.72) * Math.PI;
-      cam.position.set(ORIGIN.x + Math.sin(phase) * 0.02, 1.58 + (Math.abs(Math.sin(phase)) - 0.5) * 0.08, z);
-      cam.quaternion.setFromEuler(new THREE.Euler(-0.08 + Math.sin(h * 0.7) * 0.02, Math.sin(h * 0.5) * 0.05, Math.sin(phase) * 0.006, 'YXZ'));
-      this.stepTimer -= dt;
-      if (this.stepTimer <= 0) {
-        this.stepTimer = 0.58;
-        g.audio.footstep('wood', false, 0.9);
-      }
-    } else if (h < HALL.trip) {
-      if (!this.flags.trip) {
-        this.flags.trip = true;
-        g.audio.glitchHit();
-        g.audio.footstep('wood', true, 1);
-        g.ui.subtitle('Bia', 'NANDO!', byId('bia').color, 1.6);
-      }
-      const k = (h - HALL.walk) / (HALL.trip - HALL.walk);
-      const fall = ease(Math.min(1, k * 2));
-      cam.position.y = 1.58 - fall * 0.9 + (Math.random() - 0.5) * 0.05 * (1 - k * 0.5);
-      cam.position.x = ORIGIN.x + (Math.random() - 0.5) * 0.06;
-      cam.quaternion.setFromEuler(new THREE.Euler(-0.06 - fall * 0.95, 0.1 * fall, fall * 0.5 + (Math.random() - 0.5) * 0.08, 'YXZ'));
-      cam.fov = this.baseFov + Math.sin(h * 25) * 14 * k + k * 18;
-      cam.updateProjectionMatrix();
-      u.uGlitch.value = Math.min(1, k * 1.4);
-      this.house.visible = Math.random() > k * 0.5;
-    } else if (h < HALL.fall) {
-      if (!this.flags.fall) {
-        this.flags.fall = true;
-        this.house.visible = false;
-        this.streaks.visible = true;
-        g.scene.fog.color.set(0x000000);
-        g.scene.background.set(0x000000);
-        g.audio.noclipWhoosh();
-        this.fallY = cam.position.y;
-        this.fallV = 2;
-      }
-      const k = (h - HALL.trip) / (HALL.fall - HALL.trip);
-      this.fallV += dt * 18;
-      this.fallY -= this.fallV * dt;
-      cam.position.set(ORIGIN.x, this.fallY, cam.position.z);
-      cam.quaternion.setFromEuler(new THREE.Euler(-1.2 + k * 0.4, h * 0.6, Math.sin(h * 3) * 0.3, 'YXZ'));
-      cam.fov = this.baseFov + 25 * (1 - k * 0.5);
-      cam.updateProjectionMatrix();
-      u.uGlitch.value = Math.max(0.15, 1 - k);
-      this._updateStreaks();
-    } else if (h < HALL.wake) {
-      const level = g.world.current;
-      if (!this.flags.impact) {
-        this.flags.impact = true;
-        g.audio.impact();
-        this.streaks.visible = false;
-        u.uGlitch.value = 0;
-        u.uFade.value = 1;
-        cam.fov = this.baseFov;
-        cam.updateProjectionMatrix();
-        this._restoreWorld();
-        this.near = level.fixtures
-          .map((f) => ({ f, d: Math.hypot(f.x - level.spawn.x, f.z - level.spawn.z) }))
-          .sort((a, b) => a.d - b.d)
-          .slice(0, 8);
-        for (const n of this.near) {
-          n.f.forceUntil = 99;
-          n.f.forceLevel = 0.02;
-        }
-        this._dropFriends();
-      }
-      const k = (h - HALL.fall) / (HALL.wake - HALL.fall);
-      if (k > 0.25 && !this.flags.ignite) {
-        this.flags.ignite = true;
-        g.audio.fluorescentIgnite();
-      }
-      if (this.near && k > 0.28) {
-        this.near.forEach((n, i) => {
-          const on = k > 0.3 + i * 0.05;
-          n.f.forceLevel = on ? (k < 0.6 && Math.random() < 0.3 ? 0.05 : 1) : 0.02;
-          if (k > 0.75) n.f.forceUntil = 0;
-        });
-      }
-      if (k < 0.3) u.uFade.value = 1;
-      else u.uFade.value = Math.max(0, 1 - (k - 0.3) * 2.2) * (Math.random() < 0.15 ? 1 : 0.6);
-      const rise = ease(Math.min(1, Math.max(0, (k - 0.35) / 0.6)));
-      const sp = level.spawn;
-      cam.position.set(sp.x, 0.25 + rise * 1.37, sp.z);
-      cam.quaternion.setFromEuler(new THREE.Euler(-0.4 * (1 - rise) + Math.sin(h * 2) * 0.02 * (1 - rise), sp.yaw + (1 - rise) * 0.6, 1.25 * (1 - rise), 'YXZ'));
-      level.updateFixtures(dt, g, []);
-      g.party?.update(dt, level);
-      g.audio.setHum(rise * level.nearestLevel);
-    } else this.finish();
+    if (k > 0.22 && !this.flags.ignite) {
+      this.flags.ignite = true;
+      g.audio.fluorescentIgnite();
+    }
+    if (this.near && k > 0.24) {
+      this.near.forEach((n, i) => {
+        const on = k > 0.26 + i * 0.045;
+        const flick = Math.sin(h * 37 + i * 5) > 0.55;
+        n.f.forceLevel = on ? (k < 0.55 && flick ? 0.05 : 1) : 0.02;
+        if (k > 0.75) n.f.forceUntil = 0;
+      });
+    }
+    // olhos: abre, pisca pesado, abre de vez
+    const lid = k < 0.2 ? 1 : k < 0.3 ? 1 - ease(seg(k, 0.2, 0.3)) * 0.5 : k < 0.36 ? 0.5 + ease(seg(k, 0.3, 0.36)) * 0.5 : k < 0.4 ? 1 : 1 - ease(seg(k, 0.4, 0.62));
+    u.uFade.value = lid;
+    // deitado de costas olhando as lâmpadas → vira de lado → senta → levanta
+    const sp = level.spawn;
+    const sit = ease(seg(k, 0.5, 0.75));
+    const stand = ease(seg(k, 0.78, 0.98));
+    cam.position.set(sp.x, 0.2 + sit * 0.62 + stand * 0.8, sp.z);
+    const pitch = 1.25 * (1 - sit) - 0.25 * sit * (1 - stand) - 0.03 * stand + Math.sin(h * 1.7) * 0.015 * (1 - stand);
+    const roll = 0.35 * Math.sin(seg(k, 0.35, 0.65) * Math.PI) * (1 - sit);
+    const yaw = sp.yaw + (1 - stand) * 0.5 * Math.sin(k * 3) * (sit > 0 ? 1 : 0.3);
+    cam.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'));
+    level.updateFixtures(dt, g, []);
+    g.party?.update(dt, level);
+    g.audio.setHum(Math.min(1, k * 1.4) * level.nearestLevel);
   }
 
   /** Os 3 amigos caem do teto na sua frente, um depois do outro. */
@@ -350,6 +451,10 @@ export class IntroCutscene {
     this.flags.dropped = true;
     const g = this.game;
     const level = g.world.current;
+    for (const a of this.actors) {
+      a.rig.root.position.y = 0;
+      a.rig.root.rotation.set(0, a.rig.root.rotation.y, 0);
+    }
     g.player.pos.set(level.spawn.x, 0, level.spawn.z);
     g.player.yaw = level.spawn.yaw;
     g.party?.onLevelLoad(level, { drop: true, front: true });
@@ -366,7 +471,7 @@ export class IntroCutscene {
     g.hemi.intensity = this.savedFog.hemi;
   }
 
-  _updateStreaks() {
+  updateStreaks() {
     const cam = this.game.camera;
     const pos = this.streaks.geometry.attributes.position.array;
     this.streakData.forEach((s, i) => {
@@ -377,12 +482,19 @@ export class IntroCutscene {
     this.streaks.geometry.attributes.position.needsUpdate = true;
   }
 
-  /** Voltou da pausa: reapresenta a legenda que estava na tela. */
+  /** Pausou (Esc): a voz para e guarda o ponto. */
+  pause() {
+    this.voices.pause();
+  }
+
+  /** Voltou da pausa: retoma a voz e reapresenta a legenda que estava na tela. */
   resume() {
+    this.voices.resume();
     const l = LINES[this.lineIdx - 1];
-    if (!l || this.t - l.t > 3) return;
+    const left = this.voices.remaining();
+    if (!l || (this.t - l.t > 3 && left <= 0)) return;
     const c = byId(l.who);
-    this.game.ui.subtitle(c?.name || l.who, l.text, c?.color, Math.max(1.2, 3 - (this.t - l.t)));
+    this.game.ui.subtitle(c?.name || l.who, l.text, c?.color, Math.max(1.2, left + 0.4, 3 - (this.t - l.t)));
   }
 
   /** Pula/encerra a introdução restaurando o estado do nível. */
@@ -391,6 +503,8 @@ export class IntroCutscene {
     this.done = true;
     const g = this.game;
     const u = g.postfx.uniforms;
+    this.voices.stop(0.25);
+    this.voices.paused = null;
     if (!this.flags.impact) {
       this._restoreWorld();
       u.uFade.value = 1;
@@ -412,16 +526,28 @@ export class IntroCutscene {
     document.body.classList.toggle('recording', !!g.footage?.recording);
     document.body.classList.toggle('cam-off', !g.camOn);
     g.ui.subtitle('', '');
-    g.scene.remove(this.house);
+    g.scene.remove(this.houseGroup);
     g.scene.remove(this.streaks);
-    this.house.traverse((o) => o.isLight && o.dispose?.());
+    if (this.flashes) g.scene.remove(this.flashes.group);
+    this.houseGroup.traverse((o) => o.isLight && o.dispose?.());
     this.disposables.forEach((d) => d.dispose());
     if (quiet) return; // descartada (menu / carregar save): sem as falas de chegada
-    // primeiras falas no Nível 0
-    const say = (id, text, ms) => setTimeout(() => g.state === 'playing' && g.ui.subtitle(byId(id).name, text, byId(id).color, 3.2), ms);
-    say('bia', 'Nando?! NANDO! Cadê a casa?!', 2600);
-    say('caio', 'Escuta esse zumbido… a gente não tá mais no corredor.', 6200);
-    say('duda', 'Continua gravando. Se a gente sair daqui, alguém precisa acreditar.', 9800);
+    // primeiras falas no Nível 0: em sequência (cada uma espera a anterior terminar)
+    const voices = this.voices;
+    const t0 = performance.now();
+    let i = 0;
+    const next = () => {
+      const l = ARRIVAL[i];
+      if (!l) return;
+      const wait = Math.max(0, l.ms - (performance.now() - t0));
+      if (['menu', 'dead', 'dying', 'intro'].includes(g.state)) return; // saiu do jogo: cancela
+      if (wait > 0 || voices.busy(0.35) || g.state !== 'playing') return setTimeout(next, Math.max(120, wait));
+      i++;
+      const c = byId(l.who);
+      const dur = voices.play(l.who, l.text, { gain: 1 });
+      g.ui.subtitle(c.name, l.text, c.color, dur ? dur + 0.5 : 3.2);
+      setTimeout(next, 150);
+    };
+    setTimeout(next, 200);
   }
 }
-

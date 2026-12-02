@@ -7,6 +7,8 @@ import { BIOMES } from '../biomes.js';
 import { cardinal } from './data.js';
 
 import { memberDialogue, socialOptions } from '../factions/dialogue.js';
+import { recruitOption } from '../party/recruit.js';
+import { chatOption } from '../factions/friendship.js';
 
 export class NPCDialogue {
   // -------------------------------------------------------------------------
@@ -149,7 +151,10 @@ export class NPCDialogue {
   _survivorDialogue() {
     const g = this.game;
     const bye = { label: 'Preciso ir.', run: () => null };
-    if (this.helped) return { text: 'Obrigado de novo. Tome cuidado.', options: [bye] };
+    if (this.helped) {
+      const back = { label: 'Voltar', run: () => this.dialogue() };
+      return { text: 'Obrigado de novo. Tome cuidado.', options: [recruitOption(this, back), chatOption(this, back), bye] };
+    }
     if (this.following) return { text: 'Estou logo atrás de você. Me leve até uma porta, qualquer porta…', options: [{ label: 'Fique perto.', run: () => null }] };
     if (this.request === 'water') {
       const opts = [];

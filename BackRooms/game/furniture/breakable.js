@@ -95,6 +95,34 @@ export function registerBreakables(game, level, batch, items, idPrefix) {
       if (item.box !== undefined && item.box !== null) level.collision.removeBox(item.box);
       return;
     }
+    // caixa de colisão: altura (pular por cima / subir — game/player/jump.js) e
+    // pancadas das entidades (engine/entity/obstacles.js)
+    const cbox = item.box !== undefined && item.box !== null ? level.collision.boxes[item.box] : null;
+    if (cbox) {
+      const tilted = Math.abs(item.t.rx || 0) > 0.3 || Math.abs(item.t.rz || 0) > 0.3;
+      cbox.top = (item.t.y || 0) + (tilted ? h * 0.6 : h);
+      const sturdy = /dresser|bookshelf|table|tvStand/.test(item.model);
+      cbox.furn = {
+        sturdy,
+        hp: (sturdy ? 110 : 60) * Math.min(2, s),
+        get broken() {
+          return !!item.broken;
+        },
+        hit: (dmg) => {
+          if (item.broken) return;
+          cbox.furn.hp -= dmg;
+          game.audio.furnitureCrack?.(it.position);
+          game.makeNoise(it.position.x, it.position.z, 10);
+          if (cbox.furn.hp > 0) return;
+          remove();
+          if (id) game.flags.looted.add(id);
+          game.audio.furnitureBreak?.(it.position);
+          game.shake = Math.max(game.shake || 0, it.position.distanceTo(game.player.pos) < 6 ? 0.25 : 0);
+          // sobra madeira no chão às vezes
+          if (Math.random() < 0.5 && level.addPickup) level.addPickup(Object.keys(yields)[0] || 'wood', it.position.clone().setY(0.01));
+        },
+      };
+    }
     level.interactables.push(it);
     level.breakables.push(it);
   });

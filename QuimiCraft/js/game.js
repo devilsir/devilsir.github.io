@@ -47,6 +47,7 @@ divine.register(BLOCK,BDEF);
 dragonLairs.register(BLOCK,BDEF);
 const elementalRifts=QuimiCraftElementalRifts;
 elementalRifts.register(BLOCK,BDEF);
+const leaderSpecials=QuimiCraftLeaderSpecials;
 const factionBuilding=QuimiCraftFactionBuilding;
 factionBuilding.register(BLOCK,BDEF);
 const summonMagic=QuimiCraftSummons;
@@ -3241,14 +3242,21 @@ function launchProjectile(kind,origin,dir,attack=null,owner=null){
   }else if(kind==="enemy"||kind==="mount"){
     if(attack.elemental){
       const {color,elemental}=attack;
+      const isLordShot=!!(owner&&regionalFauna[owner.type]?.lord);
       if(!elementalShotMaterials.has(color))elementalShotMaterials.set(color,new THREE.MeshBasicMaterial({color,toneMapped:false}));
       const tint=elementalShotMaterials.get(color);
-      const core=new THREE.Mesh(elemental==="water"?new THREE.IcosahedronGeometry(.155,1):new THREE.OctahedronGeometry(.16,0),tint);
-      core.scale.z=elemental==="arcane"?1.2:1.67;
+      const scaleMul=isLordShot?1.45:1;
+      const core=new THREE.Mesh(elemental==="water"?new THREE.IcosahedronGeometry(.155*scaleMul,1):new THREE.OctahedronGeometry(.16*scaleMul,0),tint);
+      core.scale.z=elemental==="arcane"||elemental==="convergence"?1.25:1.72;
       group.add(core);
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(.22,.014,5,elemental==="arcane"?6:12),tint);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(.22*scaleMul,.015*scaleMul,5,elemental==="arcane"?6:12),tint);
       ring.rotation.y=elemental==="wind"?Math.PI*.24:0;
       group.add(ring);
+      if(isLordShot){
+        const ring2=new THREE.Mesh(new THREE.TorusGeometry(.30*scaleMul,.013*scaleMul,5,12),tint);
+        ring2.rotation.set(Math.PI*.36,Math.PI*.28,0);
+        group.add(ring2);
+      }
     }else if(!effect){
       const ember=owner?.type==="furnace_weaver";
       group.add(new THREE.Mesh(new THREE.OctahedronGeometry(.13,0),ember?mobMats.lava:mobMats.purple));
@@ -3850,7 +3858,11 @@ function hitEntity(e,damage,source="ataque",knock=null,attacker=playerActor,atta
   }
   if(attack?.school==="light"&&(order==="scourge"||order==="fel"))damage*=1.55;
   if(attack?.school==="scourge"&&order==="scourge")damage*=.65;
-  if(factionLeader(e))damage*=e.hp>e.maxHp*.3?.83:.72;
+  const ldrSpec=leaderSpecials?.byType[e.type];
+  if(ldrSpec||factionLeader(e)||leaderSpecials?.isLeaderEntity(e)){
+    const res=ldrSpec?.resilience??.78;
+    damage*=e.hp>e.maxHp*.35?res:res*.86;
+  }
   const finisher=regionalFauna[e.type]?.finisher;
   const willResist=finisher&&e.hp<=damage;
   e.hp=Math.max(willResist?Math.min(1,e.hp):0,e.hp-damage);
@@ -5684,8 +5696,11 @@ function createEntity(type,x,z,persistent=false,resident=null,young=false,form){
     if(node.userData.entityEye)rig.eyes.push(node);
     if(node.isMesh){node.castShadow=settings.shadows>0&&!node.material.transparent&&!node.userData.noShadow;node.receiveShadow=settings.shadows>0&&!node.material.transparent}
   });
-  const angle=hash(x,z,311)*TAU,phase=hash(x,z,313)*TAU,profile=dragon?QuimiCraftDragons.profile(dragon):
+  const angle=hash(x,z,311)*TAU,phase=hash(x,z,313)*TAU;
+  const rawProfile=dragon?QuimiCraftDragons.profile(dragon):
     plant?screamer.profile:ancient?.profile||faction?.profile||legend?.profile||warden||QuimiCraftAI.getProfile(type,role);
+  const aspectBoost=dragon&&leaderSpecials?.aspectStats[species];
+  const profile=aspectBoost?{...rawProfile,hp:aspectBoost.hp,strike:rawProfile.strike?{...rawProfile.strike,damage:aspectBoost.damage}:null}:rawProfile;
   const y=h+(dragon?.hover??(flying?regional?.hover??1.15:0));
   const e={type,name,group:g,x,y,z,angle,walkPhase:phase,persistent,phase,profile,hp:profile.hp,maxHp:profile.hp,spectral:ghost,plant,
     hostile:profile.temperament==="hostile",flying,vx:0,vy:0,vz:0,
@@ -5694,11 +5709,21 @@ function createEntity(type,x,z,persistent=false,resident=null,young=false,form){
   if(ancient){
     e.ancient=ancient;e.ancientSite=resident?.ancientSite;e.ancientPalette=ancientPalette;
     e.dimensions={radius:ancient.radius,height:ancient.height};
+    if(resident?.factionSite||["ancient_sovereign","ancient_zealot","ancient_cultist"].includes(species)){
+      e.faction={order:"ancient",leader:!!ancient.leader,soldier:!!ancient.soldier,citizen:!!ancient.citizen};
+      e.factionSite=resident?.factionSite;
+      e.hostile=ancient.citizen?false:isFactionHostileToPlayer("ancient");
+    }
   }
   if(faction){
     e.faction=faction;e.factionSite=resident?.factionSite;
     e.hostile=isFactionHostileToPlayer(faction.order);
     e.dimensions={radius:faction.radius,height:faction.height};
+  }else if(resident?.factionSite?.layout?.order){
+    const siteOrder=resident.factionSite.layout.order;
+    e.faction={order:siteOrder,leader:!!leaderSpecials?.isLeaderEntity(e)};
+    e.factionSite=resident.factionSite;
+    e.hostile=isFactionHostileToPlayer(siteOrder);
   }
   if(plant)e.dimensions={radius:.40,height:1.34*plant.shape};
   if(legend)e.dimensions={radius:legend.radius,height:legend.height};
@@ -5731,7 +5756,7 @@ function disposeEntityDetails(group){group.userData.previewJet?.close();spectral
   if(node.isSkinnedMesh&&!node.userData.sharedSkeleton)node.skeleton.dispose();
   if(node.isSprite){node.material.map?.dispose();node.material.dispose()}
 });group.userData.previewGaze?.close()}
-function removeEntity(e,keepModel=false){closeDragonBurst(e);clearAncientAttack(e);clearCreatureStone(e);creatureAfflictions.delete(e);restoreMobColor(e);entityRoot.remove(e.group);if(!keepModel)disposeEntityDetails(e.group);
+function removeEntity(e,keepModel=false){closeDragonBurst(e);clearAncientAttack(e);clearElementalPower(e);clearLeaderSpecial(e);clearCreatureStone(e);creatureAfflictions.delete(e);restoreMobColor(e);entityRoot.remove(e.group);if(!keepModel)disposeEntityDetails(e.group);
   if(e.naturalGroup){
     const members=e.naturalGroup.members,index=members.indexOf(e);
     if(index>=0)members.splice(index,1);
@@ -6173,10 +6198,10 @@ function animateEntityRig(e,dt,now,pace,preview=null){
   const r=e.shiftRig||e.rig,a=e.ai;
   if(e.corruptVisual)ancientModels.poseCorrupted(e,now*.001);
   if(r.ancient){
-    const charge=preview?.charge??(e.ancientAttack?1-e.ancientAttack.left/e.ancientAttack.duration:
+    const charge=preview?.charge??(e.specialAttack?1-e.specialAttack.left/e.specialAttack.duration:e.ancientAttack?1-e.ancientAttack.left/e.ancientAttack.duration:
       a.swing?1-a.swing.remaining/e.profile.strike.windup:0);
     ancientModels.pose(r,now*.001,e.phase,clamp(pace/e.profile.run,0,1),charge);
-    if(!["faceless","cthraxxi","kthir","aqir"].includes(e.ancient.form))return;
+    if(!["faceless","cthraxxi","kthir","aqir","zealot","cultist","sovereign"].includes(e.ancient.form))return;
   }
   if(r.bud){
     const open=preview?.charge??(e.scream>0?Math.min(1,(screamer.sound.windup+screamer.sound.duration-e.scream)*1.55):0);
@@ -6198,13 +6223,16 @@ function animateEntityRig(e,dt,now,pace,preview=null){
   const flight=preview?.flight??e.flying;
   const airborne=preview?.airborne??(!flight&&!e.onGround);
   const stride=clamp(pace/e.profile.run,0,1);
-  const load=preview?.charge??(e.ancientAttack?1-e.ancientAttack.left/e.ancientAttack.duration:e.mountedCharge??(a.swing&&e.profile.strike?1-a.swing.remaining/e.profile.strike.windup:0));
+  const load=preview?.charge??(e.specialAttack?1-e.specialAttack.left/e.specialAttack.duration:e.ancientAttack?1-e.ancientAttack.left/e.ancientAttack.duration:e.mountedCharge??(a.swing&&e.profile.strike?1-a.swing.remaining/e.profile.strike.windup:0));
   if(e.faction&&!e.shiftRig)factionModels.pose(r,e.phase,now,load);
   r.poseDivine?.(now*.001+e.phase,load,preview?2:settings.particles,document.documentElement.classList.contains("reduced-motion"));
   e.mountedStrike=Math.max(0,(e.mountedStrike||0)-dt);
   e.dragonRelease=Math.max(0,(e.dragonRelease||0)-dt);
-  const release=preview?.release??Math.max(a.aim/.16,e.mountedStrike/.58,e.dragonRelease/.34);
-  const bracing=preview?preview.charge>0||preview.release>0:a.mode==="windup"||a.mode==="strike";
+  e.specialRelease=Math.max(0,(e.specialRelease||0)-dt);
+  e.strikeRelease=Math.max(0,(e.strikeRelease||0)-dt);
+  const release=preview?.release??Math.max(a.aim/.16,e.mountedStrike/.58,e.dragonRelease/.34,e.specialRelease/.62,e.strikeRelease/.42);
+  const isSpecial=!!(preview?.special||e.specialAttack||e.specialRelease>0);
+  const bracing=preview?preview.charge>0||preview.release>0:a.mode==="windup"||a.mode==="strike"||!!e.specialAttack||e.specialRelease>0||e.strikeRelease>0;
   const motion=preview?1:document.documentElement.classList.contains("reduced-motion")?.45:1;
   const warden=siteWardens[e.type]||regional?.gem||regional?.alloy,expeditionRig=DRAGONS[e.type]||natureFolk[e.type]||warden;
   e.walkPhase+=dt*(expeditionRig?1.3+pace*(natureFolk[e.type]?1.9:2.8):1.1+pace*5.25);
@@ -6213,12 +6241,13 @@ function animateEntityRig(e,dt,now,pace,preview=null){
     wildlife.poseElemental(r,now+e.phase*300,load,release,motion,stride);
     return;
   }
+  const fwd=r.flipForward?-1:1;
   if(r.cape){
-    r.cape.rotation.x=.08+stride*.18+Math.sin(gait)*motion*(.018+stride*.035);
+    r.cape.rotation.x=fwd*(-.08-stride*.22-Math.sin(gait)*motion*(.018+stride*.035));
     r.cape.rotation.z=Math.sin(now*.002+e.phase)*motion*.04;
   }
   if(expeditionRig){
-    const frame={now,dt,phase:e.phase,gait,motion,flight:preview?.flight??!e.onGround,stride,charge:load,release,
+    const frame={now,dt,phase:e.phase,gait,motion,flight:preview?.flight??!e.onGround,stride,charge:load,release,special:isSpecial,
       climbing:preview?.climbing??!!e.climbing};
     if(DRAGONS[e.type]){
       const target=e.dragonBurst?.target??e.ai.swing?.target??e.dragonAim;
@@ -6243,12 +6272,12 @@ function animateEntityRig(e,dt,now,pace,preview=null){
       leg.rotation.z=leg.userData.side*(.08+wave*stride*.24*motion);
       leg.rotation.y=wave*stride*.23;
     }else{
-      leg.rotation.x=airborne?(index%2?-.36:.26):lerp(.015*wave,wave*reach,walkBlend);
-      if(leg.userData.lower)leg.userData.lower.rotation.x=airborne?.53:Math.max(0,-wave)*stride*.7;
+      leg.rotation.x=fwd*(airborne?(index%2?-.36:.26):lerp(.015*wave,wave*reach,walkBlend));
+      if(leg.userData.lower)leg.userData.lower.rotation.x=fwd*(airborne?-.53:-Math.max(0,-wave)*stride*.7);
       if(r.werewolf){
-        leg.rotation.x-=.16;
+        leg.rotation.x+=fwd*.16;
         leg.rotation.z=leg.userData.stance;
-        leg.userData.lower.rotation.x+=.29;
+        leg.userData.lower.rotation.x-=fwd*.29;
       }
     }
   });
@@ -6265,17 +6294,96 @@ function animateEntityRig(e,dt,now,pace,preview=null){
       lower.rotation.x=lerp(lower.rotation.x,front?.83:-1.24,crouch);
     }
   }
+  const weaponStyle=r.weaponStyle??=leaderSpecials?.weaponStyleFor(e)??"unarmed";
+  const atkPower=clamp(Math.max(load,release),0,1),specBoost=isSpecial?1.16:1;
   r.arms.forEach((arm,index)=>{
     const side=arm.userData.side||((index%2)*2-1);
     const wave=Math.sin(gait+(index%2?0:Math.PI));
     if(crawler){
       arm.rotation.y=side*(.08+load*.62-release*.18);
       arm.rotation.x=-load*.48+release*.15;
+    }else if(weaponStyle!=="unarmed"&&weaponStyle!=="dragon"&&atkPower>.02&&!(r.bow&&!working&&!roomRest)){
+      const isMain=r.arms.length===1||index===1||(r.arms.length>2&&index%2===1);
+      const lower=arm.userData.lower;
+      const idleSwing=wave*(pace>.04?reach*.35:0);
+      if(weaponStyle==="sword"||weaponStyle==="shield_sword"){
+        if(isMain){
+          const swingX=release>0?(2.12-(1-release)*1.68)*specBoost:2.24*load*specBoost;
+          arm.rotation.x=fwd*(idleSwing+swingX);
+          arm.rotation.y=-side*(release>0?.52*Math.sin(release*Math.PI):.18*load);
+          arm.rotation.z=side*(release>0?.12-.34*release:.20+.24*load);
+          if(lower)lower.rotation.x=fwd*(release>0?.24+.36*release:.42+.44*load);
+        }else{
+          arm.rotation.x=fwd*(idleSwing+1.12*atkPower);
+          arm.rotation.y=-side*(.48*atkPower);
+          arm.rotation.z=side*(.08-.14*atkPower);
+          if(lower)lower.rotation.x=fwd*(.86*atkPower);
+        }
+      }else if(weaponStyle==="halberd"){
+        if(isMain){
+          const thrustX=release>0?(1.88*release+.42)*specBoost:1.54*load*specBoost;
+          arm.rotation.x=fwd*(idleSwing+thrustX);
+          arm.rotation.y=-side*(release>0?.38*release:.22*load);
+          arm.rotation.z=side*(.10+.16*load-.20*release);
+          if(lower)lower.rotation.x=fwd*(release>0?.22*release:1.02*load);
+        }else{
+          arm.rotation.x=fwd*(idleSwing+1.06*atkPower);
+          arm.rotation.y=-side*(.42*atkPower);
+          arm.rotation.z=side*(.08-.12*atkPower);
+          if(lower)lower.rotation.x=fwd*(.82*atkPower);
+        }
+      }else if(weaponStyle==="hammer"){
+        if(isMain){
+          const smashX=release>0?(2.28-(1-release)*1.90)*specBoost:2.46*load*specBoost;
+          arm.rotation.x=fwd*(idleSwing+smashX);
+          arm.rotation.y=-side*(release>0?.28*release:.14*load);
+          arm.rotation.z=side*(.16+.20*load-.22*release);
+          if(lower)lower.rotation.x=fwd*(release>0?.32*release:.64*load);
+        }else{
+          arm.rotation.x=fwd*(idleSwing+1.26*load+.96*release);
+          arm.rotation.y=-side*(.38*atkPower);
+          arm.rotation.z=side*(.06-.14*atkPower);
+          if(lower)lower.rotation.x=fwd*(.84*atkPower);
+        }
+      }else if(weaponStyle==="staff"){
+        if(isMain){
+          arm.rotation.x=fwd*(idleSwing+(1.76*load+2.02*release)*specBoost);
+          arm.rotation.y=-side*(.16*load+.24*release);
+          arm.rotation.z=side*(.12+.18*load+.12*release);
+          if(lower)lower.rotation.x=fwd*(.44*load+.20*release);
+        }else{
+          arm.rotation.x=fwd*(idleSwing+1.32*load+1.56*release);
+          arm.rotation.y=-side*(.22*atkPower);
+          arm.rotation.z=side*(.08+.12*atkPower);
+          if(lower)lower.rotation.x=fwd*(.56*load+.24*release);
+        }
+      }else if(weaponStyle==="bow"){
+        const bowArm=r.flipForward?isMain:!isMain;
+        if(bowArm){
+          arm.rotation.x=fwd*(1.48*atkPower);
+          arm.rotation.y=-side*(.14*atkPower);
+          arm.rotation.z=side*(.06*atkPower);
+          if(lower)lower.rotation.x=fwd*(.18*atkPower);
+        }else{
+          arm.rotation.x=fwd*(1.24*load+.86*release);
+          arm.rotation.y=side*(.46*load-.12*release);
+          arm.rotation.z=side*(-.24*load+.16*release);
+          if(lower)lower.rotation.x=fwd*(1.10*load+.24*release);
+        }
+      }else if(weaponStyle==="dual"){
+        const alt=index%2?1:-1;
+        const slashX=release>0?(1.95-(1-release)*(1.35+alt*.28))*specBoost:(1.65+alt*.45)*load*specBoost;
+        arm.rotation.x=fwd*(idleSwing+slashX);
+        arm.rotation.y=-side*(.46*Math.sin(release*Math.PI)+.18*load);
+        arm.rotation.z=side*(.18+.26*load-.32*release);
+        if(lower)lower.rotation.x=fwd*(.48*load+.36*release);
+      }
     }else{
       const heavy=["golem","magma"].includes(modelType);
-      arm.rotation.x=wave*(pace>.04?reach*.71:.02)+load*(heavy?2.15:1.55)+release*(heavy?.65:.78);
+      arm.rotation.x=fwd*(wave*(pace>.04?reach*.71:.02)+load*(heavy?2.15:1.55)+release*(heavy?.65:.78));
+      arm.rotation.y=0;
       arm.rotation.z=side*((e.type==="golem"?-.08:r.werewolf?.58:0)-load*.14);
-      if(arm.userData.lower)arm.userData.lower.rotation.x=bracing?.38+load*.42:Math.max(0,wave)*stride*.36+(r.werewolf?.42:0);
+      if(arm.userData.lower)arm.userData.lower.rotation.x=fwd*(bracing?.38+load*.42:Math.max(0,wave)*stride*.36+(r.werewolf?.42:0));
     }
   });
   const working=!preview&&a.mode==="work"&&e.routine?.action==="workshop";
@@ -6283,17 +6391,17 @@ function animateEntityRig(e,dt,now,pace,preview=null){
   if(working){
     const stroke=Math.sin(now*.005+e.phase);
     r.arms.forEach((arm,index)=>{
-      arm.rotation.x=index%2?.74+stroke*.36*motion:.65-stroke*.16*motion;
-      if(arm.userData.lower)arm.userData.lower.rotation.x=.32;
+      arm.rotation.x=fwd*(index%2?.74+stroke*.36*motion:.65-stroke*.16*motion);
+      if(arm.userData.lower)arm.userData.lower.rotation.x=fwd*.32;
     });
   }else if(roomRest&&!flight&&r.arms.length&&r.legs.length===2){
     r.legs.forEach(leg=>{
-      leg.rotation.x=.54;
-      if(leg.userData.lower)leg.userData.lower.rotation.x=-.98;
+      leg.rotation.x=fwd*.54;
+      if(leg.userData.lower)leg.userData.lower.rotation.x=fwd*-.98;
     });
     r.arms.forEach(arm=>{
-      arm.rotation.x=.41;
-      if(arm.userData.lower)arm.userData.lower.rotation.x=.36;
+      arm.rotation.x=fwd*.41;
+      if(arm.userData.lower)arm.userData.lower.rotation.x=fwd*.36;
     });
   }
   if(r.bow&&!working&&!roomRest){
@@ -6338,9 +6446,9 @@ function animateEntityRig(e,dt,now,pace,preview=null){
   if(r.head){
     r.head.rotation.y=sleeping?0:Math.sin(now*.0014+e.phase)*.06*motion;
     const grazing=!preview&&a.mode==="forage",resting=!preview&&a.mode==="rest";
-    r.head.rotation.x=bracing?-.11*load:grazing?-.42+Math.sin(now*.008+e.phase)*.12:
+    r.head.rotation.x=fwd*(bracing?-.11*load:grazing?-.42+Math.sin(now*.008+e.phase)*.12:
       sleeping?-.34+Math.sin(now*.0018+e.phase)*.024:working?-.16+Math.sin(now*.005+e.phase)*.06*motion:
-        resting?-.14:Math.sin(now*.0018+e.phase)*.028;
+        resting?-.14:Math.sin(now*.0018+e.phase)*.028);
   }
   if(r.body&&!r.primate&&modelType!=="slime"&&modelType!=="tide_ooze"&&modelType!=="wisp"&&modelType!=="cristalume"){
     const base=r.body.userData.restScale??=r.body.scale.clone();
@@ -7276,6 +7384,7 @@ function hitNPC(npc,damage,source){
 }
 function finishEntityStrike(e,target){
   if(!e.profile.strike||e.ai.engagement?.target!==target||!QuimiCraftAI.canPursue(e,combatTargetAvailable)||e.playerSummon&&!summonCanFight(e,target))return;
+  e.strikeRelease=.42;
   const strike=spectral.markAttack(e,e.profile.strike);
   const start=strike.dragon?e.rig.nose.getWorldPosition(new THREE.Vector3()):entityAimPoint(e),finish=entityAimPoint(target);
   const planar=QuimiCraftAI.range(e,target);
@@ -8319,20 +8428,20 @@ function updateAncientSpread(dt){
     if(dirty.size){commitVoxelEdits(dirty);if(lightPlaced)updateTorches()}
   }
 }
-const ALL_FACTION_ORDERS=["light","scourge","fel","druid","alchemist","villager",grove.order,...Object.keys(divine.orders)];
-const PEACEFUL_ORDERS=new Set(["light","druid","alchemist","villager",grove.order,
+const ALL_FACTION_ORDERS=["light","scourge","fel","druid","alchemist","villager",grove.order,...Object.keys(divine.orders),"ancient","revoadas","elemental"];
+const PEACEFUL_ORDERS=new Set(["light","druid","alchemist","villager",grove.order,"revoadas",
   ...Object.keys(divine.orders).filter(order=>divine.orders[order].peaceful)]);
 let felExposure=0,felTick=0,felRecovery=0,factionSpawnClock=0,elementalRiftClock=0;
 const playerFaction={ally:null,rep:Object.fromEntries(ALL_FACTION_ORDERS.map(order=>[order,0])),betrayWarnings:0};
 const factionRetreatUntil=new Map();
-const factionWar={patrolClock:240,invasionClock:420,activeInvasion:null,activeSkirmish:null,pendingInvasion:null,squadCounter:0};
+const factionWar={patrolClock:240,invasionClock:420,eventClock:300,activeInvasion:null,activeSkirmish:null,activeEvent:null,pendingInvasion:null,squadCounter:0};
 function factionLeader(e){
   const leader=factions.leaders[e.faction?.order];
   return leader?.type===e.type&&!e.playerSummon?leader:null;
 }
 function canFinishFactionLeader(e){
   if(factionLeader(e)?.deathless)return false;
-  if(!factionWorld.isLeaderHome(e)||e.factionSquad?.invasionId||e.factionSquad?.skirmishId)return false;
+  if(!factionWorld.isLeaderHome(e)||e.factionSquad?.invasionId||e.factionSquad?.skirmishId||e.factionSquad?.eventId)return false;
   const invasion=factionWar.activeInvasion;
   return !(invasion&&invasion.site===e.factionSite&&invasion.defenderOrder===e.faction.order);
 }
@@ -8340,7 +8449,7 @@ function retreatFactionLeader(e,attacker){
   const name=e.name;
   e.hp=1;e.hostile=false;e.provokedByPlayer=false;
   if(state.combatTarget===e){state.combatTarget=null;state.combatTargetTime=0}
-  clearAncientAttack(e);
+  clearAncientAttack(e);clearLeaderSpecial(e);
   QuimiCraftAI.disengage(e);
   const away=new THREE.Vector3(e.x-(attacker?.x??player.pos.x),0,e.z-(attacker?.z??player.pos.z));
   if(away.lengthSq()<.01)away.set(Math.sin(e.angle),0,Math.cos(e.angle));
@@ -8380,7 +8489,8 @@ function areActorsHostile(a,b){
   if(a.faction&&b.faction){
     if(a.faction.order===b.faction.order)return false;
     if(a.factionSquad?.invasionId&&a.factionSquad.invasionId===b.factionSquad?.invasionId||
-      a.factionSquad?.skirmishId&&a.factionSquad.skirmishId===b.factionSquad?.skirmishId)return true;
+      a.factionSquad?.skirmishId&&a.factionSquad.skirmishId===b.factionSquad?.skirmishId||
+      a.factionSquad?.eventId&&a.factionSquad.eventId===b.factionSquad?.eventId)return true;
     const invasion=factionWar.activeInvasion;
     if(invasion&&[[a,b],[b,a]].some(([defender,attacker])=>
       defender.factionSite===invasion.site&&attacker.factionSquad?.invasionId===invasion.id&&attacker.faction.order===invasion.attackerOrder))return true;
@@ -8478,10 +8588,12 @@ function findSafeMobSpot(typeOrEntity,bx,bz,by=null,dryOnly=false,maxR=5){
   return null;
 }
 function spawnFactionSquadMember(type,x,z,squadInfo,site=null){
-  const spec=factions.creatures[type];
+  const spec=factions.creatures[type]||ancientLore.creatures[type]||regionalFauna[type]||DRAGONS[type];
   if(!spec||!hasChunk(Math.floor(x/CHUNK),Math.floor(z/CHUNK)))return null;
   if(labBoundsContains(x,z,LAB_PROTECTION_MARGIN+4)||inVillage(x,z,6))return null;
-  const spot=spec.flying?(()=>{
+  const order=spec.order||squadInfo.order;
+  const flies=!!(spec.flying||DRAGONS[type]||(spec.element&&spec.flying!==false));
+  const spot=flies?(()=>{
     const gy=findStandingY(x,z,terrainHeight(x,z)+6);
     return isDryEventGround(x,gy,z)?{x,y:gy+2.4,z}:null;
   })():findSafeMobSpot(type,x,z,null,true,6);
@@ -8492,7 +8604,8 @@ function spawnFactionSquadMember(type,x,z,squadInfo,site=null){
   }
   const e=createEntity(type,spot.x,spot.z,false,{y:spot.y,factionSite:site},false,false);
   e.stuckCheck=2.4;
-  e.hostile=isFactionHostileToPlayer(spec.order);
+  if(!e.faction&&order)e.faction={order,leader:!!leaderSpecials?.isLeaderEntity(e)};
+  e.hostile=isFactionHostileToPlayer(order);
   e.factionSquad={...squadInfo};
   e.ai.home={x:squadInfo.goal.x,y:squadInfo.goal.y,z:squadInfo.goal.z};
   return e;
@@ -8618,6 +8731,69 @@ function startFortressInvasion(site,attackerOrder=null,teleportPlayer=false){
   toast(msg);chatMessage("GUERRA DE FACÇÕES",msg,{category:"discovery"});
   return {ok:true,msg};
 }
+function startFactionOwnEvent(preferredOrder=null){
+  if(!settings.mobs)return {ok:false,msg:"Ative criaturas nas configurações para iniciar eventos de facção."};
+  const order=preferredOrder&&leaderSpecials.factionEvents[preferredOrder]?preferredOrder:ALL_FACTION_ORDERS[Math.floor(Math.random()*ALL_FACTION_ORDERS.length)];
+  const ev=leaderSpecials.factionEvents[order];
+  if(!ev)return {ok:false,msg:"Evento indisponível para esta facção."};
+  const dirX=-Math.sin(player.yaw),dirZ=-Math.cos(player.yaw);
+  let cx=0,cy=0,cz=0,found=false;
+  const tries=[[dirX*18,dirZ*18],[dirX*26,dirZ*26]];
+  for(let k=0;k<16;k++){
+    const ang=k*TAU/16+player.yaw,dist=18+(k%3)*7;
+    tries.push([Math.cos(ang)*dist,Math.sin(ang)*dist]);
+  }
+  for(const [ox,oz] of tries){
+    const tx=Math.floor(player.pos.x+ox)+.5,tz=Math.floor(player.pos.z+oz)+.5;
+    if(labBoundsContains(tx,tz,LAB_PROTECTION_MARGIN+6)||inVillage(tx,tz,8))continue;
+    const ty=findStandingY(tx,tz,terrainHeight(tx,tz)+4);
+    if(isDryEventGround(tx,ty,tz)){cx=tx;cy=ty;cz=tz;found=true;break}
+  }
+  if(!found)return {ok:false,msg:"Eventos de facção só ocorrem em terra firme (fora do Laboratório e da Vila)."};
+  const eventId="fev:"+(++factionWar.squadCounter);
+  const expiresAt=performance.now()+210000;
+  const perpX=-dirZ,perpZ=dirX;
+  const rivalOrder=ev.rival&&factions.orders[ev.rival]?ev.rival:ALL_FACTION_ORDERS.find(o=>o!==order);
+  const mainUnits=[ev.leader,ev.champion,...ev.escort].filter(Boolean);
+  let mainCount=0,rivalCount=0;
+  for(let i=0;i<mainUnits.length;i++){
+    const type=mainUnits[i];
+    const spread=(i-2.5)*2.2,back=i===0?0:3.5;
+    const ux=cx-perpX*7+perpX*spread*.45+dirX*back,uz=cz-perpZ*7+perpZ*spread*.45+dirZ*back;
+    const e=spawnFactionSquadMember(type,ux,uz,{
+      kind:"factionEvent",eventId,order,side:"main",goal:{x:cx,y:cy,z:cz},expiresAt
+    })||spawnFactionSquadMember(type,cx+(i-2)*1.8,cz+(i%2?2:-2),{
+      kind:"factionEvent",eventId,order,side:"main",goal:{x:cx,y:cy,z:cz},expiresAt
+    });
+    if(e)mainCount++;
+  }
+  const rivalRoster=factions.patrolRosters[rivalOrder]||[];
+  for(let i=0;i<5&&rivalRoster.length;i++){
+    const type=rivalRoster[i%rivalRoster.length];
+    const ux=cx+perpX*10+(i-2)*2.1*dirX,uz=cz+perpZ*10+(i-2)*2.1*dirZ;
+    const e=spawnFactionSquadMember(type,ux,uz,{
+      kind:"factionEvent",eventId,order:rivalOrder,side:"rival",goal:{x:cx,y:cy,z:cz},expiresAt
+    })||spawnFactionSquadMember(type,cx+(i-2)*1.8,cz+4,{
+      kind:"factionEvent",eventId,order:rivalOrder,side:"rival",goal:{x:cx,y:cy,z:cz},expiresAt
+    });
+    if(e)rivalCount++;
+  }
+  if(!mainCount)return {ok:false,msg:"Sem espaço livre suficiente para iniciar "+ev.title+"."};
+  factionWar.activeEvent={
+    id:eventId,order,rivalOrder,title:ev.title,sub:ev.sub,color:ev.color,rep:ev.rep||36,
+    totalMain:mainCount,defeatedMain:0,totalRival:rivalCount,defeatedRival:0,
+    x:cx,y:cy,z:cz,expiresAt,playerHelped:null
+  };
+  if(settings.particles>0){
+    frontierFx.elementalPowerBurst?.("arcane",new THREE.Vector3(cx,cy+.6,cz),ev.fx,5.2);
+    combatParticles(new THREE.Vector3(cx,cy+1.2,cz),ev.fx,16,"vapor");
+  }
+  sound("magic",.68);
+  updateFactionHud();
+  toast(`${ev.title}!`);
+  chatMessage("EVENTO DE FACÇÃO",ev.banner,{category:"discovery"});
+  return {ok:true,msg:`${ev.title} iniciado (${mainCount} × ${factions.orderMeta[order].short} vs ${rivalCount} × ${factions.orderMeta[rivalOrder].short}).`};
+}
 function onFactionUnitDefeated(e,attacker){
   const deadOrder=e.faction?.order;
   if(!deadOrder)return;
@@ -8680,6 +8856,23 @@ function onFactionUnitDefeated(e,attacker){
       factionWar.activeSkirmish=null;
     }
   }
+  const fev=factionWar.activeEvent;
+  if(fev&&e.factionSquad?.eventId===fev.id){
+    if(e.factionSquad.side==="main"){fev.defeatedMain++;if(byPlayer)fev.playerHelped=fev.rivalOrder}
+    else if(e.factionSquad.side==="rival"){fev.defeatedRival++;if(byPlayer)fev.playerHelped=fev.order}
+    const winOrder=fev.defeatedRival>=fev.totalRival&&fev.totalRival>0?fev.order:fev.defeatedMain>=fev.totalMain?fev.rivalOrder:null;
+    if(winOrder){
+      const helped=fev.playerHelped===winOrder||playerFaction.ally===winOrder;
+      let msg=`${fev.title}: vitória de ${factions.orders[winOrder].name}!`;
+      if(helped){
+        addFactionRep(winOrder,fev.rep);
+        const loot=grantFactionRewards(winOrder,1.15);
+        msg+=` (+${fev.rep} reputação${loot?", "+loot:""})`;
+      }
+      toast(msg);chatMessage("EVENTO DE FACÇÃO",msg,{category:"discovery"});
+      factionWar.activeEvent=null;
+    }
+  }
   updateFactionHud();
 }
 function factionSquadBehavior(e,behavior){
@@ -8720,6 +8913,10 @@ function updateFactionWar(dt,now){
     factionWar.activeSkirmish=null;
     updateFactionHud();
   }
+  if(factionWar.activeEvent&&now>factionWar.activeEvent.expiresAt){
+    factionWar.activeEvent=null;
+    updateFactionHud();
+  }
   if(!factionWar.activeInvasion){
     factionWar.invasionClock-=dt;
     if(factionWar.invasionClock<=0){
@@ -8728,7 +8925,16 @@ function updateFactionWar(dt,now){
       if(nearSite)startFortressInvasion(nearSite,null,false);
     }
   }
-  if(!factionWar.activeSkirmish&&!factionWar.activeInvasion){
+  if(!factionWar.activeEvent&&!factionWar.activeInvasion&&!factionWar.activeSkirmish){
+    factionWar.eventClock-=dt;
+    if(factionWar.eventClock<=0){
+      factionWar.eventClock=420+Math.random()*260;
+      if(!labBoundsContains(player.pos.x,player.pos.z,24)&&!inVillage(player.pos.x,player.pos.z,18)&&!player.inWater&&terrainHeight(player.pos.x,player.pos.z)>=WATER_LEVEL+1){
+        startFactionOwnEvent();
+      }
+    }
+  }
+  if(!factionWar.activeSkirmish&&!factionWar.activeInvasion&&!factionWar.activeEvent){
     factionWar.patrolClock-=dt;
     if(factionWar.patrolClock<=0){
       factionWar.patrolClock=360+Math.random()*240;
@@ -8747,7 +8953,7 @@ function updateFactionHud(){
   }
   const hud=$("factionWarHud");
   if(!hud)return;
-  const inv=factionWar.activeInvasion,sk=factionWar.activeSkirmish;
+  const inv=factionWar.activeInvasion,sk=factionWar.activeSkirmish,fev=factionWar.activeEvent;
   if(inv){
     const atk=factions.orderMeta[inv.attackerOrder],def=factions.orderMeta[inv.defenderOrder];
     const attacking=playerFaction.ally===inv.attackerOrder;
@@ -8765,6 +8971,16 @@ function updateFactionHud(){
       :playerFaction.ally===inv.defenderOrder
         ?`Defenda ${inv.siteName} ao lado de ${def.name}!`
         :`Batalha ativa em ${inv.siteName} · Escolha um lado em Aliança ou /faccao`;
+  }else if(fev){
+    const m=factions.orderMeta[fev.order],rv=factions.orderMeta[fev.rivalOrder];
+    const remM=Math.max(0,fev.totalMain-fev.defeatedMain),remR=Math.max(0,fev.totalRival-fev.defeatedRival);
+    hud.hidden=false;
+    $("factionWarTitle").textContent=`EVENTO · ${fev.title.toUpperCase()}`;
+    $("factionWarCount").textContent=`${m.short} ${remM} × ${remR} ${rv.short}`;
+    const fill=$("factionWarFill");
+    fill.style.width=Math.round(clamp(remM/Math.max(1,remM+remR),0.08,0.92)*100)+"%";
+    fill.style.background=`linear-gradient(90deg,${m.color},${rv.color})`;
+    $("factionWarSub").textContent=fev.sub;
   }else if(sk){
     const a=factions.orderMeta[sk.orderA],b=factions.orderMeta[sk.orderB];
     const remA=Math.max(0,sk.totalA-sk.defeatedA),remB=Math.max(0,sk.totalB-sk.defeatedB);
@@ -8787,29 +9003,41 @@ function renderFactionModal(){
   const allyMeta=playerFaction.ally?factions.orderMeta[playerFaction.ally]:null;
   banner.innerHTML=allyMeta
     ?`<span>Aliança ativa: <strong style="color:${allyMeta.color}">${allyMeta.name}</strong> · ${factionRankName(playerFaction.rep[playerFaction.ally])} (${playerFaction.rep[playerFaction.ally]} rep)</span><button class="secondary" type="button" data-ally-pick="none">Voltar a Neutro</button>`
-    :`<span>Status atual <strong>Neutro</strong> · Consulte a atitude e o templo de cada facção abaixo.</span>`;
+    :`<span>Status atual <strong>Neutro</strong> · Consulte a atitude, o reduto e o evento próprio de cada uma das ${ALL_FACTION_ORDERS.length} facções abaixo.</span>`;
   cards.innerHTML=ALL_FACTION_ORDERS.map(order=>{
     const meta=factions.orderMeta[order],rep=playerFaction.rep[order]||0,isAlly=playerFaction.ally===order;
     const pct=Math.min(100,Math.round(rep/160*100));
+    const homePlace=factions.places.find(place=>place.order===order);
+    const ev=leaderSpecials.factionEvents[order];
     return `<article class="faction-order-card${isAlly?" allied":""}" style="--order-color:${meta.color}">
       <span class="faction-leader">${meta.leader}</span>
       <h3>${meta.name}</h3>
       <p>“${meta.motto}”</p>
-      ${meta.lore?`<p>${meta.lore}</p><p>${factions.places.find(place=>place.order===order).name} · ${PEACEFUL_ORDERS.has(order)?"Aceita visitantes":"Hostil a visitantes"}</p>`:""}
+      ${homePlace?`<p>${homePlace.name} · ${PEACEFUL_ORDERS.has(order)?"Aceita visitantes":"Hostil a visitantes"}</p>`:""}
       <div class="faction-rep-meta"><span>${factionRankName(rep)}</span><span>${rep} rep</span></div>
       <div class="faction-rep-track"><div class="faction-rep-fill" style="width:${pct}%"></div></div>
-      <button class="${isAlly?"secondary":"primary"}" type="button" data-ally-pick="${isAlly?"none":order}">${isAlly?"Aliado atual (Sair)":"Aliar-se a "+meta.short}</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="${isAlly?"secondary":"primary"}" type="button" data-ally-pick="${isAlly?"none":order}">${isAlly?"Aliado atual (Sair)":"Aliar-se a "+meta.short}</button>
+        ${ev?`<button class="secondary" type="button" data-faction-own-event="${order}" title="${ev.title}">⚡ ${ev.title}</button>`:""}
+      </div>
     </article>`;
   }).join("");
   const sites=factionWorld.list();
   actions.innerHTML=`<button class="primary" type="button" data-war-event="patrulha">⚔ Confronto de patrulhas perto</button>`+
+    `<button class="primary" type="button" data-war-event="evento_aleatorio">⚡ Evento de facção aleatório</button>`+
     sites.map(s=>`<button class="secondary" type="button" data-war-event="${s.layout.id}">🏰 Invadir ${s.layout.name}</button>`).join("");
   banner.querySelectorAll("[data-ally-pick]").forEach(btn=>btn.onclick=()=>setPlayerFaction(btn.dataset.allyPick==="none"?null:btn.dataset.allyPick));
   cards.querySelectorAll("[data-ally-pick]").forEach(btn=>btn.onclick=()=>setPlayerFaction(btn.dataset.allyPick==="none"?null:btn.dataset.allyPick));
+  cards.querySelectorAll("[data-faction-own-event]").forEach(btn=>btn.onclick=()=>{
+    const ord=btn.dataset.factionOwnEvent;
+    closeFactionModal();
+    startFactionOwnEvent(ord);
+  });
   actions.querySelectorAll("[data-war-event]").forEach(btn=>btn.onclick=()=>{
     const ev=btn.dataset.warEvent;
     closeFactionModal();
     if(ev==="patrulha")spawnFactionPatrol();
+    else if(ev==="evento_aleatorio")startFactionOwnEvent();
     else{
       const site=factionWorld.list().find(s=>s.layout.id===ev);
       if(site)startFortressInvasion(site,playerFaction.ally&&playerFaction.ally!==site.layout.order?playerFaction.ally:null,true);
@@ -8886,6 +9114,199 @@ function clearAncientAttack(e){
   e.ancientAttack.warning.remove();
   e.ancientAttack=null;
 }
+function clearElementalPower(e){
+  if(!e.elemPower)return;
+  e.elemPower.warning?.remove();
+  e.elemPower=null;
+}
+function clearLeaderSpecial(e){
+  if(!e.specialAttack)return;
+  e.specialAttack.warning?.remove();
+  e.specialAttack=null;
+}
+function fireLeaderVolley(e,spec,damage){
+  if(!spec?.volley)return;
+  const {count,spread,speed,damageScale,multiColors}=spec.volley;
+  const origin=entityAimPoint(e),baseAngle=e.angle;
+  const pDmg=Math.max(10,Math.round(damage*(damageScale||.55)));
+  for(let i=0;i<count;i++){
+    const offset=spread==="fan"?(i-(count-1)/2)*.20:i*TAU/count;
+    const ang=baseAngle+offset;
+    const dir=new THREE.Vector3(Math.sin(ang),-.04,Math.cos(ang)).normalize();
+    const pColor=multiColors?multiColors[i%multiColors.length]:spec.color;
+    launchProjectile("enemy",origin,dir,{
+      elemental:spec.element||"arcane",color:pColor,speed:speed||16,damage:pDmg,
+      slow:spec.slow||0,fel:spec.fel||0,corrupted:spec.corrupted||0,range:spec.range||18
+    },e);
+  }
+}
+function applyLeaderHealing(e,spec){
+  if(spec.heal)e.hp=Math.min(e.maxHp,e.hp+Math.round(e.maxHp*spec.heal));
+  if(spec.allyHeal&&e.faction?.order){
+    for(const ally of entities){
+      if(ally===e||ally.dead||ally.faction?.order!==e.faction.order)continue;
+      if(QuimiCraftAI.range(e,ally)<=14){
+        ally.hp=Math.min(ally.maxHp,ally.hp+Math.round(ally.maxHp*spec.allyHeal));
+        if(settings.particles>0)combatParticles(entityAimPoint(ally),spec.color,5,"vapor");
+      }
+    }
+  }
+}
+function updateLeaderSpecial(e,dt,now,dist){
+  const spec=leaderSpecials?.byType[e.type];
+  if(!spec?.pattern||e.dead||e.faction?.anchored||e.ancient?.anchored||e.playerSummon)return;
+  e.specialCooldown=Math.max(0,(e.specialCooldown??2.4)-dt);
+  const hostileToPlayer=e.faction?(isFactionHostileToPlayer(e.faction.order)||!!e.provokedByPlayer):(e.hostile||!!e.provokedByPlayer);
+  const canHitPlayer=hostileToPlayer&&player.health>0&&!dev.fly&&combatTargetAvailable(playerActor);
+  const rival=nearbyActor(e,entities,spec.range+2,target=>areActorsHostile(e,target))?.actor||null;
+  const target=e.ai?.engagement?.target&&!e.ai.engagement.target.dead?e.ai.engagement.target:
+    (rival&&(!canHitPlayer||dist>spec.range||QuimiCraftAI.range(e,rival)<dist)?rival:(canHitPlayer&&dist<=spec.range?playerActor:null));
+  const cHex=spec.color||0xffd866;
+  const accentRgb=[(cHex>>16)&255,(cHex>>8)&255,cHex&255];
+  if(e.specialAttack){
+    const cast=e.specialAttack;
+    cast.left-=dt;
+    cast.warning?.update(clamp(1-cast.left/cast.duration,0,1));
+    if(cast.left<=0){
+      e.specialRelease=.62;
+      const dmg=Math.round(spec.damage*(e.hp<e.maxHp*.4?1.18:1));
+      for(const zone of cast.zones){
+        const pt=new THREE.Vector3(zone.x,zone.y+.32,zone.z);
+        if(settings.particles>0){
+          frontierFx.elementalPowerBurst?.(spec.element==="void"?"arcane":spec.element||"arcane",pt,cHex,zone.r||3.8);
+          combatParticles(pt,cHex,12,spec.element==="fire"?"fire":"void");
+        }
+      }
+      const strikeTarget=victim=>{
+        if(victim===playerActor){
+          damagePlayer(dmg,e.name+" · "+spec.name,spec.element||"internal",spec);
+          if(spec.corrupted)addCorruption(spec.corrupted);
+          if(spec.lift){player.vel.y=Math.max(player.vel.y,spec.lift);player.onGround=false;}
+          if(spec.push){
+            const dx=player.pos.x-e.x,dz=player.pos.z-e.z,len=Math.hypot(dx,dz)||1;
+            player.vel.x+=dx/len*spec.push;player.vel.z+=dz/len*spec.push;
+          }
+        }else if(hitEntity(victim,dmg,e.name+" · "+spec.name,null,e,spec)){
+          if(spec.slow)slowCreature(victim,spec.slow);
+        }
+      };
+      if(canHitPlayer&&cast.zones.some(z=>ancientLore.insideZone(z,playerActor))&&visibleActor(e,playerActor))strikeTarget(playerActor);
+      for(const other of [...entities]){
+        if(!areActorsHostile(e,other))continue;
+        if(cast.zones.some(z=>ancientLore.insideZone(z,other)))strikeTarget(other);
+      }
+      applyLeaderHealing(e,spec);
+      fireLeaderVolley(e,spec,dmg);
+      sound("magic",.72);
+      clearLeaderSpecial(e);
+      e.specialCooldown=spec.cooldown*(e.hp<e.maxHp*.4?.82:1);
+    }
+    return;
+  }
+  if(!target||e.specialCooldown>0||QuimiCraftAI.range(e,target)>spec.range||!visibleActor(e,target))return;
+  const zones=ancientLore.attackZones({pattern:spec.pattern,range:spec.range},e,target,ancientWarningFloor);
+  for(const z of zones)z.y=ancientWarningFloor(z.x,z.z,target.y);
+  const duration=spec.duration||1.05;
+  e.specialAttack={spec,zones,duration,left:duration,warning:ancientModels.warning(scene,zones,{accent:accentRgb})};
+  e.angle=QuimiCraftAI.heading(e,target);
+  if(target===playerActor){
+    state.combatTarget=e;state.combatTargetTime=duration+2.4;
+    toast(`${e.name} · ${spec.name}!`);
+  }
+  sound("magic",.56);
+}
+function updateElementalLordPower(e,dt,dist){
+  const spec=regionalFauna[e.type];
+  const power=spec?.lordPower;
+  if(!spec?.lord||!power||e.dead)return;
+  e.elemPowerCooldown=Math.max(0,(e.elemPowerCooldown??2.8)-dt);
+  const canHitPlayer=player.health>0&&!dev.fly&&combatTargetAvailable(playerActor)&&(spec.profile.temperament==="hostile"||!!e.provokedByPlayer);
+  const rival=nearbyActor(e,entities,power.range+2,target=>areActorsHostile(e,target))?.actor||null;
+  const target=e.ai?.target&&!e.ai.target.dead?e.ai.target:
+    (rival&&(!canHitPlayer||dist>power.range||QuimiCraftAI.range(e,rival)<dist)?rival:(canHitPlayer&&dist<=power.range?playerActor:null));
+  const colorHex=spec.glow||0x88f4ff;
+  const accentRgb=[(colorHex>>16)&255,(colorHex>>8)&255,colorHex&255];
+  if(e.elemPower){
+    const cast=e.elemPower;
+    cast.left-=dt;
+    cast.warning?.update(clamp(1-cast.left/cast.duration,0,1));
+    if(cast.left<=0){
+      const elem=spec.element||"arcane";
+      const burstDmg=Math.round((spec.profile.strike?.damage||24)*(spec.ancestral?1.45:1.28));
+      for(const zone of cast.zones){
+        const pt=new THREE.Vector3(zone.x,zone.y+.3,zone.z);
+        if(settings.particles>0){
+          frontierFx.elementalPowerBurst?.(elem,pt,colorHex,zone.r||3.4);
+          combatParticles(pt,colorHex,10,elem==="fire"?"fire":"void");
+        }
+      }
+      const applyEffect=victim=>{
+        if(victim===playerActor){
+          damagePlayer(burstDmg,e.name+" · "+power.name,elem,{slow:power.slow,burn:elem==="fire"?2.4:0});
+          if(power.lift){player.vel.y=Math.max(player.vel.y,8.4);player.onGround=false;}
+          if(power.push){
+            const dx=player.pos.x-e.x,dz=player.pos.z-e.z,len=Math.hypot(dx,dz)||1;
+            player.vel.x+=dx/len*power.push;player.vel.z+=dz/len*power.push;
+          }
+        }else if(hitEntity(victim,burstDmg,e.name+" · "+power.name,null,e,{slow:power.slow})){
+          if(power.slow)slowCreature(victim,power.slow);
+        }
+      };
+      if(canHitPlayer&&cast.zones.some(z=>ancientLore.insideZone(z,playerActor))&&visibleActor(e,playerActor))applyEffect(playerActor);
+      for(const other of [...entities]){
+        if(!areActorsHostile(e,other))continue;
+        if(cast.zones.some(z=>ancientLore.insideZone(z,other)))applyEffect(other);
+      }
+      // Nature Lord self-renewal pulse
+      if(power.heal){
+        e.hp=Math.min(e.maxHp,e.hp+Math.round(e.maxHp*power.heal));
+      }
+      // Radial / Fanned Elemental Volley for iconic lord spectacle!
+      const volleyCount=power.kind==="cataclysm"?8:power.kind==="prism"||power.kind==="nova"||power.kind==="vortex"?6:power.kind==="wave"||power.kind==="blizzard"?5:4;
+      const origin=entityAimPoint(e);
+      const baseAngle=e.angle;
+      const elemColors=[0xff6422,0x34d8ff,0xd69e4a,0xa2ffee,0xb6f2ff,0xfff064,0x6eff84,0xe084ff];
+      for(let i=0;i<volleyCount;i++){
+        const spread=power.kind==="wave"||power.kind==="blizzard"?(i-(volleyCount-1)/2)*.26:i*TAU/volleyCount;
+        const ang=baseAngle+spread;
+        const dir=new THREE.Vector3(Math.sin(ang),-.06,Math.cos(ang)).normalize();
+        const pColor=power.kind==="cataclysm"?elemColors[i%elemColors.length]:colorHex;
+        launchProjectile("enemy",origin,dir,{
+          elemental:elem,color:pColor,speed:14.5,damage:Math.round(burstDmg*.62),slow:power.slow||0,range:power.range
+        },e);
+      }
+      sound("magic",.72);
+      clearElementalPower(e);
+      e.elemPowerCooldown=power.cooldown*(spec.ancestral?.88:1);
+    }
+    return;
+  }
+  if(!target||e.elemPowerCooldown>0||QuimiCraftAI.range(e,target)>power.range||!visibleActor(e,target))return;
+  const ty=ancientWarningFloor(target.x,target.z,target.y);
+  const ey=ancientWarningFloor(e.x,e.z,e.y);
+  const zones=[];
+  if(power.kind==="storm"||power.kind==="blizzard"||power.kind==="cataclysm"){
+    const dx=target.x-e.x,dz=target.z-e.z,len=Math.hypot(dx,dz)||1;
+    for(const s of [0,-1,1]){
+      const zx=target.x+s*dz/len*3.2,zz=target.z-s*dx/len*3.2;
+      zones.push({x:zx,y:ancientWarningFloor(zx,zz,target.y),z:zz,r:power.radius*.68,inner:0});
+    }
+  }else if(power.kind==="quake"||power.kind==="vortex"||power.kind==="bloom"){
+    zones.push({x:e.x,y:ey,z:e.z,r:power.radius,inner:0});
+    if(QuimiCraftAI.range(e,target)>power.radius*.7)zones.push({x:target.x,y:ty,z:target.z,r:power.radius*.62,inner:0});
+  }else{
+    zones.push({x:target.x,y:ty,z:target.z,r:power.radius*.82,inner:0});
+    zones.push({x:e.x,y:ey,z:e.z,r:power.radius*.65,inner:0});
+  }
+  const duration=spec.ancestral?1.08:1.25;
+  e.elemPower={zones,duration,left:duration,warning:ancientModels.warning(scene,zones,{accent:accentRgb})};
+  e.angle=QuimiCraftAI.heading(e,target);
+  if(target===playerActor){
+    state.combatTarget=e;state.combatTargetTime=duration+2.2;
+    toast(`${e.name} · ${power.name}!`);
+  }
+  sound("magic",.52);
+}
 function ancientWarningFloor(x,z,y){
   const start=Math.floor(y+.2);
   for(let at=start;at>=start-3;at--){
@@ -8907,21 +9328,37 @@ function updateAnchoredBoss(e,dt,now,dist){
     attack.left-=dt;
     attack.warning.update(clamp(1-attack.left/attack.duration,0,1));
     if(attack.left<=0){
+      const spec=leaderSpecials?.byType[e.type];
+      e.specialRelease=.65;
       if(canHitPlayer){
         const impact=attack.zones.find(zone=>ancientLore.insideZone(zone,playerActor));
         if(impact&&visibleActor(e,playerActor)){
-          damagePlayer(attack.data.damage,e.name+" · "+attack.data.attack,attack.data.effect??"internal",attack.data);
-          if(e.ancientSite)addCorruption(18);
+          damagePlayer(attack.data.damage,e.name+" · "+attack.data.attack,attack.data.effect??spec?.element??"internal",attack.data);
+          if(e.ancientSite||spec?.corrupted)addCorruption(spec?.corrupted??18);
+          if(spec?.lift){player.vel.y=Math.max(player.vel.y,spec.lift);player.onGround=false;}
+          if(spec?.push){
+            const dx=player.pos.x-e.x,dz=player.pos.z-e.z,len=Math.hypot(dx,dz)||1;
+            player.vel.x+=dx/len*spec.push;player.vel.z+=dz/len*spec.push;
+          }
         }
       }
       for(const other of [...entities]){
         if(!areActorsHostile(e,other))continue;
         if(attack.zones.some(zone=>ancientLore.insideZone(zone,other))){
-          if(hitEntity(other,attack.data.damage,e.name+" · "+attack.data.attack,null,e,attack.data))slowCreature(other,attack.data.slow);
+          if(hitEntity(other,attack.data.damage,e.name+" · "+attack.data.attack,null,e,attack.data))slowCreature(other,attack.data.slow??spec?.slow);
         }
       }
-      if(settings.particles)for(const zone of attack.zones)
-        combatParticles(new THREE.Vector3(zone.x,zone.y+.32,zone.z),ancientLore.colorNumber(palette.accent),8);
+      if(settings.particles)for(const zone of attack.zones){
+        const zPt=new THREE.Vector3(zone.x,zone.y+.32,zone.z);
+        const col=spec?.color??ancientLore.colorNumber(palette.accent);
+        frontierFx.elementalPowerBurst?.(spec?.element==="void"?"arcane":spec?.element||"arcane",zPt,col,zone.r||3.8);
+        combatParticles(zPt,col,10);
+      }
+      if(spec){
+        applyLeaderHealing(e,spec);
+        fireLeaderVolley(e,spec,attack.data.damage);
+      }
+      sound("magic",.66);
       clearAncientAttack(e);
       e.ancientCooldown=boss.phases?[2.8,2.3,1.72][phaseIndex]:leader?(wounded?2.25:3.6):2.9;
       e.ai.mode="idle";
@@ -9141,13 +9578,14 @@ function syncFactionActors(dt){
       const spawn=siteActorSpawn(spec,null,48,18);
       if(!spawn)continue;
       const dragon=DRAGONS[spec.type],body={type:spec.type};
+      const hover=dragon?.hover??0,rad=dragon?.width??entityRadius(body);
       const offsets=[[0,0],[2,0],[-2,0],[0,2],[0,-2],[2,2],[-2,-2]];
-      const positions=offsets.flatMap(([dx,dz])=>[dragon.hover*.68,1.6,0].map(dy=>({x:spawn.x+dx,y:spawn.y+dy,z:spawn.z+dz})));
+      const positions=offsets.flatMap(([dx,dz])=>(dragon?[hover*.68,1.6,0]:[0,1]).map(dy=>({x:spawn.x+dx,y:spawn.y+dy,z:spawn.z+dz})));
       const spot=positions.find(({x,y,z})=>loadedForRoutine({x,z})&&validMobPlacement(body,x,z,spawn.y)&&
         !entityCollidesWorld(body,x,z,y)&&!entities.some(actor=>actor.dragonLair===site&&!actor.dead&&
-          Math.hypot(x-actor.x,z-actor.z)<dragon.width+entityRadius(actor)));
+          Math.hypot(x-actor.x,z-actor.z)<rad+entityRadius(actor)));
       if(!spot)continue;
-      const e=createEntity(spec.type,spot.x,spot.z,false,{y:spot.y-dragon.hover},false,false);
+      const e=createEntity(spec.type,spot.x,spot.z,false,{y:spot.y-hover},false,false);
       e.siteActor=spec.id;e.habitat=site.id;e.dragonLair=site;
     }
   }
@@ -9567,7 +10005,7 @@ function updateEntities(dt,now){
     }
     if(stepCreatureStun(e,dt)){
       if(e.routine)factionRoutine.interrupt(e.routine);
-      clearAncientAttack(e);if(!e.stoneSkin)moveMobAfterHit(e,dt);continue
+      clearAncientAttack(e);clearElementalPower(e);if(!e.stoneSkin)moveMobAfterHit(e,dt);continue
     }
     if(e.ancient?.anchored||e.faction?.anchored){
       if(e.faction&&!e.faction.god&&settings.particles>0&&dist<28&&Math.random()<dt*2.4){
@@ -9592,6 +10030,22 @@ function updateEntities(dt,now){
     }
     if(regionalFauna[e.type]?.biolum&&settings.particles>0&&dist<24&&Math.random()<dt*1.8){
       combatParticles(entityAimPoint(e),regionalFauna[e.type].glow||0x66fbff,1,"void");
+    }
+    if(regionalFauna[e.type]?.lord){
+      if(settings.particles>0&&dist<28&&Math.random()<dt*2.4){
+        const lf=regionalFauna[e.type];
+        const pt=entityAimPoint(e).add(new THREE.Vector3((Math.random()-.5)*1.4,(Math.random()-.3)*1.4,(Math.random()-.5)*1.4));
+        combatParticles(pt,lf.glow||0x88f4ff,1,lf.element==="fire"?"fire":"void");
+      }
+      updateElementalLordPower(e,dt,dist);
+    }
+    if(leaderSpecials?.byType[e.type]?.pattern){
+      if(settings.particles>0&&dist<26&&Math.random()<dt*1.9){
+        const sp=leaderSpecials.byType[e.type];
+        const pt=entityAimPoint(e).add(new THREE.Vector3((Math.random()-.5)*1.1,(Math.random()-.2)*1.1,(Math.random()-.5)*1.1));
+        combatParticles(pt,sp.color||0xffd866,1,sp.element==="fire"?"fire":"void");
+      }
+      updateLeaderSpecial(e,dt,now,dist);
     }
     if(e.young&&(e.birth||e.wildAge)){
       const age=e.birth?breeding.age(e):Math.min(1,e.wildAge+=dt/QuimiCraftBreeding.childhood);
@@ -9697,7 +10151,7 @@ function updateEntities(dt,now){
     animateEntityRig(e,dt,now,pace);
     if(e.routine?.action==="workshop"&&settings.particles>0&&dist<22&&Math.random()<dt*1.7){
       const focus=e.routine.room.focus||e;
-      const tint=regionalFauna[e.type]?.glow??(e.faction?parseInt(factions.orderMeta[e.faction.order].color.slice(1),16):0xbb7bff);
+      const tint=regionalFauna[e.type]?.glow??(e.faction?parseInt((factions.orderMeta[e.faction.order]?.color||"#ffbe55").slice(1),16):0xbb7bff);
       combatParticles(new THREE.Vector3(lerp(e.x,focus.x,.54),e.y+1.03,lerp(e.z,focus.z,.54)),tint,1);
     }
     updateDruidShapeshift(e,dt);
@@ -10293,7 +10747,7 @@ function interactionAction(){
   if(n){const action=n.role.startsWith("shop_")?"Abrir "+(SHOP_CATALOG[n.role.slice(5)]?.title||"loja"):"Conversar com "+n.name;return caption("npc",action+(n.hp<n.maxHp-1?" · "+Math.ceil(n.hp)+"/"+n.maxHp+" PV":""),n);}
   if(labDoor.nearby(player.pos))return caption("labDoor","Abrir/fechar porta do laboratório");
   if(occupation)return caption("profession",occupation.label,occupation);
-  const factionAlly=nearbyActor(playerActor,entities,4.5,e=>!e.dead&&!e.playerSummon&&e.faction&&!isFactionHostileToPlayer(e.faction.order)&&!e.provokedByPlayer&&!e.ai.engagement)?.actor;
+  const factionAlly=nearbyActor(playerActor,entities,4.5,e=>!e.dead&&!e.playerSummon&&e.faction&&factions.orders[e.faction.order]&&!isFactionHostileToPlayer(e.faction.order)&&!e.provokedByPlayer&&!e.ai.engagement)?.actor;
   const activity=factionRoutine.titles[factionAlly?.routine?.action],status=activity?` · ${activity}`:"";
   if(factionAlly&&natureFolk[factionAlly.type])return caption("natureTalk",`Conversar com ${factionAlly.name}${status}`,factionAlly);
   if(factionAlly?.druidElemental)return caption("elementalTalk",`Escutar ${factionAlly.name}`,factionAlly);
@@ -11668,7 +12122,7 @@ function buildCommandRegistries(){
       scourge_nerubian:["nerubiano","lorde_cripta","nerubian"],scourge_necromancer:["necromante"],
       scourge_gargoyle:["gargula"]
     };
-    pushEntity({token:id,id,name:p.name,kind:"mob",badge:factions.orders[p.order].name,aliases:factionAliases[id]||[],priority:12});
+    pushEntity({token:id,id,name:p.name,kind:"mob",badge:factions.orders[p.order]?.name||"Revoadas Dragônicas",aliases:factionAliases[id]||[],priority:12});
   }
   for(const [id,p] of Object.entries(natureFolk)){
     pushEntity({token:id,id,name:p.name,kind:"mob",badge:"Árvore viva",priority:25});
@@ -12017,6 +12471,8 @@ const commandEngine=QuimiCraftCommands.create({
   setFactionAlliance(order){return setPlayerFaction(order)},
   triggerFactionEvent(target,attacker){
     if(target==="patrulha")return spawnFactionPatrol(attacker||null,null);
+    if(target==="evento")return startFactionOwnEvent(attacker||null);
+    if(leaderSpecials?.factionEvents[target])return startFactionOwnEvent(target);
     const sites=factionWorld.list();
     if(target==="auto"){
       const near=factionWorld.nearby(player.pos.x,player.pos.z,110)[0];
@@ -13147,8 +13603,15 @@ function catalogActorClips(group){
   if(strike==="slam")ids.push("slam");
   else if(strike==="shot")ids.push("shot");
   else if(strike&&strike!=="gaze"&&!rig.jaw)ids.push("attack");
+  const specInfo=leaderSpecials?.byType[type]||regionalFauna[type]?.lordPower;
+  if(specInfo||factions.creatures[type]?.phases||ancientLore.creatures[type]?.phases)ids.push("special");
   if(role&&rig.arms.length&&!tree)ids.push("signal");
-  return QuimiCraftCreaturePoses.clips(...ids);
+  const list=QuimiCraftCreaturePoses.clips(...ids);
+  if(list.special){
+    const label=leaderSpecials?.byType[type]?.name||factions.creatures[type]?.phases?.[0]?.attack||ancientLore.creatures[type]?.phases?.[0]?.attack||regionalFauna[type]?.lordPower?.name;
+    if(label)list.special={...list.special,label:"Especial · "+label};
+  }
+  return list;
 }
 function playActorPreview(group,clip,elapsed,dt,splash){
   const e=catalogActors.get(group),poses=QuimiCraftCreaturePoses;
@@ -13157,10 +13620,10 @@ function playActorPreview(group,clip,elapsed,dt,splash){
   const lift=clip==="float"?.22+Math.sin(t*3)*.11:flight?(1-landing)*(.55+Math.sin(t*2.7)*.13):0;
   const hop=clip==="hop"?Math.sin(Math.PI*clamp((t-.23)/.94,0,1))*.59:clip==="whirl"?Math.sin(Math.PI*clamp((t-.17)/1.85,0,1))*.21:0;
   const power=clip==="run"?.92:clip==="walk"||clip==="slither"?.47:clip==="hop"?.44:clip==="flight"?.63:0;
-  const gaze=clip==="gaze"||clip==="reflection",striking=gaze||["bite","slam","attack","shot"].includes(clip);
-  const {charge,release}=striking?poses.previewStrike(Math.max(0,t-.32),e.profile.strike?.windup,gaze?.48:undefined):{charge:0,release:0};
+  const gaze=clip==="gaze"||clip==="reflection",special=clip==="special",striking=gaze||special||["bite","slam","attack","shot"].includes(clip);
+  const {charge,release}=striking?poses.previewStrike(Math.max(0,t-.32),special?.95:e.profile.strike?.windup,special?.68:gaze?.48:undefined):{charge:0,release:0};
   group.position.y=lift+hop+(clip==="climb"?.16*Math.sin(t*3)**2:0);
-  group.position.z=clip==="bite"||clip==="attack"?-Math.sin(release*Math.PI*.78)*.24:0;
+  group.position.z=clip==="bite"||clip==="attack"||special?-Math.sin(release*Math.PI*.78)*(special?.34:.24):0;
   group.rotation.z=clip==="glide"?Math.sin(t*2)*.17:0;
   if(e.rig.boto){
     const human=clip==="walk"||clip==="run";
@@ -13183,11 +13646,38 @@ function playActorPreview(group,clip,elapsed,dt,splash){
     }
     QuimiCraftAquatic.spray(THREE,e.rig.boto,clip==="spout"?t-.56:-1);
   }
-  animateEntityRig(e,dt||.18,t*1000,e.profile.run*power,{gait:t*(clip==="run"?10.5:6.5),charge:e.rig.bud&&clip==="attack"?Math.sin(Math.PI*clamp(t*.42,0,1)):charge,release,
+  animateEntityRig(e,dt||.18,t*1000,e.profile.run*power,{gait:t*(clip==="run"?10.5:6.5),charge:e.rig.bud&&clip==="attack"?Math.sin(Math.PI*clamp(t*.42,0,1)):charge,release,special,
     flight,airborne:hop>.06,whirl:clip==="whirl"?Math.sin(Math.PI*clamp((t-.11)/2.4,0,1)):undefined,climbing:clip==="climb",glide:clip==="glide"?1:0,
     wings:clip==="glide"?.10:flight?1-landing*.68:clip==="flap"?.82:0});
   if(clip==="signal")poses.wave(e.rig,t);
   if(e.rig.gazeOrigin)playGazePreview(e,clip,charge,release,t);
+  playSpecialPreview(e,special,charge,release);
+}
+function playSpecialPreview(e,active,charge,release){
+  const {group,type}=e;
+  let fx=group.userData.previewSpecialFx;
+  if(!active){if(fx)fx.visible=false;return}
+  if(!fx){
+    const spec=leaderSpecials?.byType[type];
+    const col=spec?.color??regionalFauna[type]?.glow??0xffd866;
+    const rad=Math.max(1.2,entityRadius(e)*2.3);
+    fx=new THREE.Group();
+    const ringGeo=new THREE.RingGeometry(rad*.78,rad,28);ringGeo.rotateX(-Math.PI/2);
+    const ringMat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.75,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
+    const ring=new THREE.Mesh(ringGeo,ringMat);ring.position.y=.08;ring.userData.ownGeometry=ring.userData.ownMaterial=true;
+    const pillarGeo=new THREE.CylinderGeometry(rad*.22,rad*.52,Math.max(2.6,entityHeight(e)*1.15),16,1,true);
+    const pillarMat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.32,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
+    const pillar=new THREE.Mesh(pillarGeo,pillarMat);pillar.position.y=Math.max(1.3,entityHeight(e)*.58);pillar.userData.ownGeometry=pillar.userData.ownMaterial=true;
+    fx.add(ring,pillar);fx.userData={ring,ringMat,pillar,pillarMat};
+    group.add(fx);group.userData.previewSpecialFx=fx;
+  }
+  fx.visible=charge>0||release>0;
+  const {ring,ringMat,pillar,pillarMat}=fx.userData;
+  const pulse=release>0?1+(1-release)*1.35:.45+charge*.65;
+  ring.scale.setScalar(pulse);
+  ringMat.opacity=release>0?release*.85:charge*.68;
+  pillar.scale.set(release>0?1.35*(1-release*.35):.3+charge*.7,1,release>0?1.35*(1-release*.35):.3+charge*.7);
+  pillarMat.opacity=release>0?release*.52:charge*.26;
 }
 function playGazePreview(e,clip,charge,release,t){
   const {group,rig,profile}=e;
@@ -13590,8 +14080,8 @@ function catalogEntries(){
     const contract=exterminationContracts[id];
     const requirement=contract?`Nível ${contract.level} para aceitar a caçada${p.contractOnly?" · Apenas com a tarefa ativa":""} · `:"";
     const detail=p.finisher?`Extermínio · ${requirement}${habitat} · ${p.profile.hp} PV. Com 20% de vida ou menos, finalize com ${itemName(p.finisher)}. Rende ${p.profile.loot.map(([key])=>itemName(BLOCK[key]??key)).join(", ")}.`:
-      p.element?[p.lord?(p.ancestral?p.lordTitle:"Senhor elemental raro"):p.element==="arcane"?"Ser arcano":"Elemental",p.elementName,
-        p.profile.hp+" PV",p.profile.strike.name,habitat].join(" · "):
+      p.element?[p.leader?"Soberano da Convergência":p.lord?(p.ancestral?p.lordTitle:"Senhor elemental raro"):p.soldier?"Soldado elemental":p.citizen?"Cidadão elemental":p.element==="arcane"?"Ser arcano":"Elemental",p.elementName,
+        p.profile.hp+" PV",p.profile.strike?.name||"Pacífico",p.lordPower?`Poder: ${p.lordPower.name}`:null,habitat].filter(Boolean).join(" · "):
       p.profile.strike?.kind==="gaze"?"Olhar petrificante · bloqueado pelo Escudo de Espelho · "+habitat:habitat;
     const diet=feedingGuide(id);
     const field=monster?"":" · "+landFieldGuide(id);
@@ -13608,18 +14098,20 @@ function catalogEntries(){
   const dragonMood={calm:"Pacífico",neutral:"Defende-se quando provocado",hostile:"Agressivo"};
   for(const [id,p] of Object.entries(ancientLore.creatures)){
     const habitat=p.regions?`${p.cave} · ${p.regions.join(", ")}`:"Cavernas e superfícies corrompidas";
-    const detail=[p.id?"Deus Antigo":"Lacaio da Fenda",habitat,p.profile.hp+" PV",p.attack,p.lore].filter(Boolean).join(" · ");
+    const role=p.id?"Deus Antigo":p.leader?"Líder do Império Negro":p.soldier?"Soldado do Império Negro":p.citizen?"Cidadão do Império Negro":"Lacaio da Fenda";
+    const detail=[role,habitat,p.profile.hp+" PV",p.attack||p.profile.strike?.name||(p.citizen?"Pacífico":null),p.lore].filter(Boolean).join(" · ");
     add("fantasy",id,p.name,detail,()=>catalogActor(id),animalAngle,{...actorView,factionGroup:"ancient",alias:"deuses antigos antigo fenda "+id});
   }
   for(const [id,p] of Object.entries(factions.creatures)){
     if(natureFolk[id])continue;
-    const order=factions.orders[p.order].name;
-    const locations=factions.places.filter(place=>place.actors.some(([type])=>type===id)).map(place=>place.name);
+    const order=factions.orders[p.order]?.name||"Revoadas Dragônicas";
+    const locations=(p.order==="revoadas"?dragonLairs.places:factions.places).filter(place=>place.actors.some(([type])=>type===id)).map(place=>place.name);
+    const role=p.god?"Divindade":p.leader?"Líder":p.soldier?"Soldado":p.citizen?"Cidadão · Pacífico":null;
     const size=p.god?`${p.height.toLocaleString("pt-BR")} m de altura`:null;
     const species=p.lineage?`${p.lineage.name} · ${p.lineage.origin} · ${p.lineage.body}`:null;
-    const detail=[order,locations.join(" e "),species,size,p.profile.hp+" PV",p.lore].filter(Boolean).join(" · ");
+    const detail=[order,role,locations.join(" e "),species,size,p.profile.hp+" PV",p.lore].filter(Boolean).join(" · ");
     add("fantasy",id,p.name,detail,()=>catalogActor(id),p.god?[1.06,.44,-2.70]:animalAngle,
-      {...actorView,factionGroup:p.order,alias:[order,p.order,p.lineage?.name,p.lineage?.origin,p.lineage?"alienígena raça":null].filter(Boolean).join(" ")});
+      {...actorView,factionGroup:p.order,alias:[order,p.order,role,p.lineage?.name,p.lineage?.origin,p.lineage?"alienígena raça":null].filter(Boolean).join(" ")});
   }
   for(const [type,p] of Object.entries(DRAGONS)){
     const home=dragonLairs.places.find(site=>site.flight.aspect===type||site.flight.followers.includes(type));

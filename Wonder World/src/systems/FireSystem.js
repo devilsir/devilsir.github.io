@@ -1,3 +1,4 @@
+import { makeTorchHand } from "../entities/PlayerHand.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { SpotLight } from "@babylonjs/core/Lights/spotLight";
@@ -21,6 +22,8 @@ export class FireSystem {
     torchWrap = null;
     torchHandle = null;
     torchSeconds = 0;
+    heldSway = 0;
+    heldBob = 0;
     torchLightingActive = false;
     burnables = new Map();
     fires = [];
@@ -29,26 +32,29 @@ export class FireSystem {
     maxScorches = 28;
     torchRepulsionRadius = 10.5;
     updateAccumulator = 0;
-    constructor(scene, camera, audio, materials) {
+    constructor(scene, player, audio, materials) {
+        const camera = player.camera;
         this.scene = scene;
+        this.player = player;
         this.camera = camera;
         this.audio = audio;
         this.materials = materials;
         this.torchRoot = new TransformNode("torch-root", scene);
         this.torchRoot.parent = camera;
-        this.torchRoot.position = new Vector3(0.38, -0.34, 0.78);
+        this.torchRoot.position = new Vector3(0.28, -0.44, 0.78);
         this.torchLight = new PointLight("torch-light", new Vector3(0.05, 0.2, 0), scene);
         this.torchLight.parent = this.torchRoot;
         this.torchLight.diffuse = new Color3(1, 0.57, 0.26);
         this.torchLight.specular = new Color3(1, 0.24, 0.05);
-        this.torchLight.range = 25;
+        this.torchLight.range = 1.4;
         this.torchLight.intensity = 0;
         this.torchLight.setEnabled(false);
-        this.torchBeam = new SpotLight("torch-beam", new Vector3(0.08, -0.05, 0.1), new Vector3(0, -0.075, 1), Math.PI / 2.25, 2.8, scene);
+        this.torchBeam = new SpotLight("torch-beam", new Vector3(0.08, -0.08, 0.16), new Vector3(0, -0.07, 1), Math.PI / 2, 2.4, scene);
         this.torchBeam.parent = camera;
-        this.torchBeam.diffuse = new Color3(1, 0.62, 0.32);
-        this.torchBeam.specular = new Color3(1, 0.28, 0.06);
-        this.torchBeam.range = 46;
+        this.torchBeam.diffuse = new Color3(1, 0.72, 0.45);
+        this.torchBeam.specular = new Color3(0.54, 0.32, 0.15);
+        this.torchBeam.renderPriority = 1;
+        this.torchBeam.range = 15;
         this.torchBeam.intensity = 0;
         this.torchBeam.setEnabled(false);
         this.torchRoot.metadata = { constructionLocked: true, torchRig: true };
@@ -93,6 +99,16 @@ export class FireSystem {
         this.torchFlame.setEnabled(active);
         this.torchLight.setEnabled(active);
         this.torchBeam.setEnabled(active);
+        if (active) {
+            // Babylon appends re-enabled lights to existing meshes. Keep the beam in
+            // the material's light budget even when nearby fixtures already fill it.
+            for (const mesh of this.scene.meshes) {
+                const lights = mesh.lightSources;
+                const index = lights.indexOf(this.torchBeam);
+                if (index > 0)
+                    lights.unshift(lights.splice(index, 1)[0]);
+            }
+        }
     }
     toggleTorch() {
         if (!this.torchAvailable)
@@ -207,6 +223,8 @@ export class FireSystem {
             fire.source = runtime;
     }
     update(deltaSeconds) {
+        if (deltaSeconds <= 0)
+            return;
         this.ensureTorchVisualIntegrity();
         if (!this.torchAvailable)
             this.torchLit = false;
@@ -217,17 +235,30 @@ export class FireSystem {
         }
         const lightingActive = this.torchAvailable && this.torchLit;
         this.syncTorchLights(lightingActive);
+        if (this.torchAvailable) {
+            const yaw = this.camera.rotation.y;
+            const yawDiff = yaw - (this.previousYaw ?? yaw);
+            this.previousYaw = yaw;
+            const turn = Math.atan2(Math.sin(yawDiff), Math.cos(yawDiff));
+            const blend = 1 - Math.exp(-deltaSeconds * 12);
+            const stride = Math.min(1, this.player.velocity.length() / 5.7);
+            const targetSway = Math.max(-0.16, Math.min(0.16, turn / deltaSeconds * 0.052));
+            this.heldSway += (targetSway - this.heldSway) * blend;
+            const targetBob = this.player.settings.reducedHeadBob ? 0 : Math.sin(this.player.bobTime) * stride * 0.023;
+            this.heldBob += (targetBob - this.heldBob) * blend;
+            this.torchRoot.position.set(0.28 - this.heldSway * 0.15, -0.44 + this.heldBob, 0.78);
+            this.torchRoot.rotation.z = this.heldSway * 0.45;
+        }
         if (lightingActive) {
             const fuel = this.infiniteFuel ? 1 : this.fuel / 100;
             this.torchSeconds += deltaSeconds;
             const t = this.torchSeconds;
             // Soft flicker: enough movement to feel alive without random full-frame flashes.
             const flicker = 1 + Math.sin(t * 10.6) * 0.055 + Math.sin(t * 17.9) * 0.028 + Math.sin(t * 4.1) * 0.03;
-            this.torchLight.intensity = flicker * (0.95 + fuel * 1.15);
-            this.torchLight.range = 15 + fuel * 10;
-            this.torchBeam.intensity = flicker * (2.85 + fuel * 2.85);
-            this.torchBeam.range = 30 + fuel * 16;
-            animateTorchFlame(this.torchFlame, t);
+            this.torchLight.intensity = flicker * (0.38 + fuel * 0.25);
+            this.torchBeam.intensity = flicker * (6 + fuel * 4);
+            this.torchBeam.range = 11 + fuel * 7;
+            animateTorchFlame(this.torchFlame, t, this.heldSway);
         }
         this.updateAccumulator += deltaSeconds;
         for (let index = this.fires.length - 1; index >= 0; index -= 1) {
@@ -297,6 +328,9 @@ export class FireSystem {
         wrap.alwaysSelectAsActiveMesh = true;
         wrap.metadata = { constructionLocked: true, torchRig: true };
         this.torchWrap = wrap;
+        this.torchHand?.dispose();
+        this.torchHand = this.torchRoot.parent ? makeTorchHand(this.scene, this.materials, this.torchRoot) : null;
+        this.torchLight.includedOnlyMeshes = [handle, wrap, ...(this.torchHand?.getChildMeshes() ?? [])];
         this.torchFlame = makeTorchFlame(this.scene, this.torchRoot);
     }
     createScorchMark(position) {

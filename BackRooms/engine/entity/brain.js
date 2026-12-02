@@ -19,11 +19,22 @@ export class StalkerBrain {
     this._onAggro();
   }
 
-  damage(n, from) {
+  /**
+   * @param {number} n  dano
+   * @param {{x,z}} [from]  de onde veio
+   * @param {object} [source]  peça construída que atirou (vira alvo: prey.js)
+   */
+  damage(n, from, source) {
     if (!this.active || this.frozen) return;
     this.hp -= n;
-    this.stun = Math.max(this.stun, 0.3);
-    if (from && this.state !== 'chase') this.hearNoise(from.x, from.z, Infinity);
+    this.stun = Math.max(this.stun, 0.22);
+    this.hurtT = 0.12; // pisca (animation.js)
+    if (source) this.provoker = source;
+    else if (from && this.state !== 'chase' && this.state !== 'hunt') this.hearNoise(from.x, from.z, Infinity);
+    if ((this.painT = (this.painT || 0) - n) <= 0) {
+      this.painT = 40; // grito de dor de vez em quando, não a cada tiro
+      this.audio.entityPain?.(this.emitter);
+    }
     if (this.hp <= 0) this.disperse();
   }
 
@@ -35,6 +46,7 @@ export class StalkerBrain {
     this.alert = 0;
     this.goal = null;
     this.path = [];
+    this.prey = null;
     this.audio.staticBurst();
     this.audio.entityVoice(this.emitter, true);
   }
@@ -48,6 +60,7 @@ export class StalkerBrain {
       this._turnTo(Math.atan2(player.x - this.pos.x, player.z - this.pos.z), dt * 2);
       return;
     }
+    if (this.state === 'hunt') return this._hunt(dt, ctx, sp, slow); // caçando NPC/amigo/torreta (prey.js)
     if (this.state === 'chase') {
       // escondido e ela viu: vai direto ao esconderijo
       if (ctx.hidden && this.sawHide && ctx.hideSpot) {
@@ -97,12 +110,12 @@ export class StalkerBrain {
       }
     } else {
       if (this.wait > 0) this.wait -= dt;
-      else if (!this.goal) this._pickPatrolGoal(player);
+      else if (!this.goal) this._pickPatrolGoal(ctx.ignorePlayer ? this.pos : player);
       else if (this._followPath(sp.patrol * slow, dt)) {
         this.goal = null;
         this.wait = 1 + Math.random() * 3;
       }
-      if (dist > 40) this.farTimer += dt;
+      if (dist > 40 && !ctx.ignorePlayer) this.farTimer += dt;
       else this.farTimer = 0;
       if (this.farTimer > 25) {
         this.farTimer = 0;

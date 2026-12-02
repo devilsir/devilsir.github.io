@@ -11,6 +11,7 @@ import { applyMixins } from './../../engine/mixin.js';
 import { PlayerBody } from './body.js';
 import { PlayerStealth } from './stealth.js';
 import { PlayerSurvival } from './survival.js';
+import { PlayerJump } from './jump.js';
 
 export const PLAYER = {
   radius: 0.32,
@@ -92,6 +93,7 @@ export class Player {
     this.pressRolled = false;
     this.limpPhase = 0;
     this.camY = PLAYER.eye;
+    this._resetJump();
   }
 
   /** Teleporta e orienta. */
@@ -103,6 +105,7 @@ export class Player {
     this.dropIn = drop ? 1 : 0;
     this.camY = PLAYER.eye;
     this.floorY = 0;
+    this._resetJump();
     this.game.ui?.setHidden(false);
     this.look.quaternion.setFromEuler(_euler.set(0, yaw, 0, 'YXZ'));
     this.flashDir.set(0, 0, -1).applyQuaternion(this.look.quaternion);
@@ -147,6 +150,22 @@ export class Player {
       return;
     }
 
+    // caindo num buraco: a câmera despenca pelo poço (game/player/jump.js)
+    if (this.holeFall) {
+      const y = this._holeFallUpdate(dt, level);
+      const sh = g.shake || 0;
+      g.shake = Math.max(0, sh - dt);
+      camera.position.set(this.pos.x + (Math.random() - 0.5) * sh * 0.06, this.floorY + this.eyeH + y, this.pos.z + (Math.random() - 0.5) * sh * 0.06);
+      camera.quaternion.copy(this.look.quaternion);
+      camera.updateMatrixWorld();
+      this.eye.copy(camera.position);
+      this.noise = 0;
+      this.moving = this.running = false;
+      this._updateFlashlight(dt, 0);
+      this._updateSurvival(dt, level, false);
+      return;
+    }
+
     const ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     const iz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
     const moving = ix !== 0 || iz !== 0;
@@ -155,6 +174,7 @@ export class Player {
     let crouch = !!keys.KeyC;
     if (!crouch && this.crouching && level.collision.overlaps(this.pos.x, this.pos.z, PLAYER.radius, { player: true, crouch: false })) crouch = true; // sem espaço para levantar
     this.crouching = crouch;
+    this._jumpInput(dt, keys, crouch);
     const wantsRun = (keys.ShiftLeft || keys.ShiftRight) && moving && iz >= 0 && this.energy > 0.02 && !crouch;
     const running = wantsRun && !this.exhausted && this.stamina > 0 && !this.swimming;
 
@@ -186,7 +206,7 @@ export class Player {
     const prevX = this.pos.x;
     const prevZ = this.pos.z;
     const p = { x: this.pos.x + this.vel.x * dt, z: this.pos.z + this.vel.z * dt };
-    const blocked = g.creative?.noclip ? false : level.collision.resolveCircle(p, PLAYER.radius, { player: true, crouch });
+    const blocked = g.creative?.noclip ? false : level.collision.resolveCircle(p, PLAYER.radius, { player: true, crouch, feet: this.feet });
     const hitBox = level.collision.lastHit;
     this.pos.x = p.x;
     this.pos.z = p.z;
@@ -208,8 +228,9 @@ export class Player {
     const built = g.build?.floorAt(this.pos.x, this.pos.z);
     const fy = built ?? level.floorAt(this.pos.x, this.pos.z);
     this.floorY += (fy - this.floorY) * Math.min(1, dt * (fy < this.floorY ? 5 : 8));
-    this.swimming = fy < -0.6;
-    this.wading = !this.swimming && fy < -0.05;
+    this.swimming = fy < -0.6 && this.air < 0.05;
+    this.wading = !this.swimming && fy < -0.05 && this.air < 0.05;
+    this._vertical(dt, level, fy); // pulo, apoio em cima de caixas, buracos
     const inv = 1 / Math.max(dt, 1e-4);
     this.vel.x = (p.x - prevX) * inv;
     this.vel.z = (p.z - prevZ) * inv;
@@ -221,7 +242,7 @@ export class Player {
     // head-bob sincronizado com os passos
     const stepLen = running ? 0.95 : 0.72;
     this.bobPhase += (hs / stepLen) * Math.PI * dt;
-    const ampTarget = hs > 0.25 ? (running ? 0.075 : 0.045) * Math.min(1, hs / PLAYER.walk) : 0;
+    const ampTarget = hs > 0.25 && this.air < 0.05 ? (running ? 0.075 : 0.045) * Math.min(1, hs / PLAYER.walk) : 0;
     this.bobAmp += (ampTarget - this.bobAmp) * Math.min(1, dt * 8);
     const stepIndex = Math.floor(this.bobPhase / Math.PI);
     // piscina de bolinhas (Level Fun): piso rebaixado, mas é plástico, não água
@@ -229,12 +250,12 @@ export class Player {
     const inWater = !inBalls && (this.swimming || this.wading);
     if (stepIndex !== this.lastStep) {
       this.lastStep = stepIndex;
-      if (hs > 0.5) g.audio.footstep(inBalls ? 'balls' : inWater ? 'water' : biome.footsteps, running, Math.min(1, hs / PLAYER.walk) * (crouch ? 0.22 : 1));
+      if (hs > 0.5 && this.air < 0.05) g.audio.footstep(inBalls ? 'balls' : inWater ? 'water' : biome.footsteps, running, Math.min(1, hs / PLAYER.walk) * (crouch ? 0.22 : 1));
       if (this.swimming && hs > 0.5 && Math.random() < 0.3) g.audio.splash({ x: this.pos.x, y: 0, z: this.pos.z });
     }
     // ruído emitido (entidades ouvem num raio)
     const N = PLAYER.noise;
-    this.noise = hs < 0.4 ? 0 : (crouch ? N.crouch : running ? N.run : N.walk) * (inWater ? 1.6 : 1) * (biome.footsteps === 'carpet' && !inWater ? 0.85 : 1);
+    this.noise = hs < 0.4 || this.air > 0.05 ? 0 : (crouch ? N.crouch : running ? N.run : N.walk) * (inWater ? 1.6 : 1) * (biome.footsteps === 'carpet' && !inWater ? 0.85 : 1);
     const s = Math.sin(this.bobPhase);
     // manqueira (lembranças erradas): um passo mais curto que o outro
     const limp = fp.limp > 0 && hs > 0.3 ? Math.max(0, Math.sin(this.bobPhase * 0.5)) * 0.035 * Math.min(1.5, fp.limp) : 0;
@@ -247,7 +268,7 @@ export class Player {
     this.eyeH += (eyeTarget - this.eyeH) * Math.min(1, dt * 10);
     const camTarget = this.swimming ? -0.08 + 0.36 + Math.sin(performance.now() / 700) * 0.03 : this.floorY + this.eyeH;
     this.camY += (camTarget - this.camY) * Math.min(1, dt * 7);
-    const floatY = this.camY;
+    const floatY = this.camY + (this.air || 0) - (this.landDip || 0);
     // chegada caindo do teto / saída afundando pelo chão
     let dropY = 0;
     if (this.dropIn > 0) {
@@ -286,4 +307,4 @@ export class Player {
 
 }
 
-applyMixins(Player, PlayerBody, PlayerStealth, PlayerSurvival);
+applyMixins(Player, PlayerBody, PlayerStealth, PlayerSurvival, PlayerJump);

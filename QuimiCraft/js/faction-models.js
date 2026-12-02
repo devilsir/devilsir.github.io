@@ -85,6 +85,17 @@ globalThis.QuimiCraftFactionModels={
         light:glow(0xffe094),
         lightSoft:mat(0xf2cb72,.28,.22,0xc99a32,.65),
         haloHex:0xffd87a
+      },
+      revoadas:{
+        steel:mat(0x3a323b,.32,.72,0x241816,.12),
+        dark:mat(0x1f1922,.56,.34),
+        scale:mat(0x7c4632,.42,.36,0x38160c,.14),
+        cloth:mat(0x284e58,.78,.08,0x0e2830,.12),
+        trim:mat(0xe2b24e,.24,.78,0x784c10,.20),
+        bone:mat(0xded2b8,.48,.10),
+        light:glow(0xffc966),
+        lightSoft:mat(0xffa846,.22,.12,0xe87a1c,.92),
+        haloHex:0xffbe55
       }
     };
 
@@ -105,6 +116,24 @@ globalThis.QuimiCraftFactionModels={
     }
     function addHalo(parent,hex,pos,w,h,opacity=.38){
       if(globalThis.QuimiCraftSpectral?.halo)QuimiCraftSpectral.halo(THREE,parent,hex,pos,w,h,opacity);
+    }
+    function leaderMotes(parent,anim,hex,count=30,height=3.2,radius=1.25){
+      const positions=new Float32Array(count*3),seeds=new Float32Array(count*3);
+      for(let i=0;i<count;i++){
+        const a=Math.random()*Math.PI*2,r=.35+Math.random()*radius,y=Math.random()*height;
+        positions[i*3]=Math.cos(a)*r;positions[i*3+1]=y;positions[i*3+2]=Math.sin(a)*r;
+        seeds[i*3]=a;seeds[i*3+1]=r;seeds[i*3+2]=Math.random();
+      }
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute("position",new THREE.BufferAttribute(positions,3));
+      const matPts=new THREE.PointsMaterial({
+        color:hex,size:.12,transparent:true,opacity:.80,depthWrite:false,blending:THREE.AdditiveBlending
+      });
+      const pts=new THREE.Points(geo,matPts);
+      pts.userData={ownGeometry:true,ownMaterial:true,noShadow:true};
+      pts.frustumCulled=false;
+      parent.add(pts);
+      anim.motes.push({pts,seeds,count,height});
     }
     function eyes(head,matLight,y,z,x,w=.086,h=.056){
       for(const sign of [-1,1])part(head,matLight,[sign*x,y,z],[w,h,.032]);
@@ -234,7 +263,7 @@ globalThis.QuimiCraftFactionModels={
     function build(data,g,rig){
       if(data.form==="divine")return buildDivine(data,g,rig,QuimiCraftDivineFactions.orders[data.order]);
       const {form,height}=data,p=palettes[data.order];
-      rig.factionAnim={wings:[],spinners:[],jaws:[],floaters:[],tentacles:[],chimes:[],orbits:[]};
+      rig.factionAnim={wings:[],spinners:[],jaws:[],floaters:[],tentacles:[],chimes:[],orbits:[],motes:[]};
       const anim=rig.factionAnim;
 
       // ============================================================
@@ -568,11 +597,30 @@ globalThis.QuimiCraftFactionModels={
           for(const s of [-1,1])shape(fm,hornGeo,p.trim,s*.14,0,-.62-n*.38,.06,.18,.05,-1.25,0,-s*.85);
         }
         addHalo(fm,p.haloHex,[0,0,-1.15],.65,1.55,.36);
-        // 4 Orbiting Icecrown Frost Shards around the Lich King!
-        for(let i=0;i<4;i++){
-          const shd=shape(g,shardGeo,p.lightSoft,0,1.95,0,.11,.24,.10);
-          anim.orbits.push({mesh:shd,cx:0,cy:1.95+i*.18,cz:0,r:1.25,speed:1.1,phase:i*Math.PI/2});
+        // ENHANCED LICH KING DETAILS: Icecrown Runic Dorsal Spires, Floating Frost-Crown Halo & Soul-Frost Aura!
+        const icHalo=pivot(g,0,2.78,.36);
+        shape(icHalo,haloGeo,p.trim,0,0,0,.76);
+        shape(icHalo,haloGeo,p.light,0,0,0,.58);
+        for(let i=0;i<6;i++){
+          const a=i*Math.PI/3;
+          shape(icHalo,hornGeo,i%2?p.light:p.trim,Math.cos(a)*.86,Math.sin(a)*.86,0,.075,.28,.075,0,0,a-Math.PI/2);
         }
+        anim.spinners.push({mesh:icHalo,axis:"z",speed:-.42});
+        for(const s of [-1,1]){
+          shape(g,hornGeo,p.steel,s*.32,2.56,.26,.12,.56,.12,.32,0,-s*.24);
+          shape(g,gem,p.lightSoft,s*.46,2.10,.26,.09,.18,.08);
+        }
+        // Left Gauntlet: Channeling glowing Frost-Soul Nova sphere!
+        const lHand=rig.arms[0].userData.lower;
+        const soulOrb=shape(lHand,gem,p.light,0,-.56,-.14,.14,.20,.14);
+        anim.spinners.push({mesh:soulOrb,axis:"y",speed:2.8});
+        addHalo(lHand,p.haloHex,[0,-.56,-.14],.58,.58,.46);
+        // 6 Orbiting Icecrown Frost Shards around the Lich King!
+        for(let i=0;i<6;i++){
+          const shd=shape(g,shardGeo,i%2?p.light:p.lightSoft,0,1.95,0,.11,.26,.10);
+          anim.orbits.push({mesh:shd,cx:0,cy:1.88+(i%3)*.22,cz:0,r:1.30,speed:1.15,phase:i*Math.PI/3});
+        }
+        leaderMotes(g,anim,p.haloHex,34,3.5,1.35);
         return;
       }
 
@@ -640,11 +688,30 @@ globalThis.QuimiCraftFactionModels={
           for(const s of [-1,1])shape(glaive,hornGeo,n%2?p.felCore:p.steel,s*.22,0,-.72-n*.40,.09,.24,.07,-1.25,0,-s*.92);
         }
         addHalo(glaive,p.haloHex,[0,0,-1.40],.92,2.05,.44);
-        // 4 Orbiting Fel-Fire Embers around Zarveth
-        for(let i=0;i<4;i++){
-          const orb=shape(g,gem,i%2?p.felCore:p.light,0,2.35,0,.14,.22,.14);
-          anim.orbits.push({mesh:orb,cx:0,cy:2.35+i*.22,cz:0,r:1.58,speed:1.35,phase:i*Math.PI/2});
+        // ENHANCED SUPREME LEGION LORD: Rotating Fel-Portal Sigil Wheel behind wings, Quad Horns, Shoulder Braziers & Chaos Orb!
+        const felWheel=pivot(g,0,3.18,.48);
+        shape(felWheel,haloGeo,p.steel,0,0,0,1.24);
+        shape(felWheel,haloGeo,p.felCore,0,0,0,1.02);
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4;
+          shape(felWheel,hornGeo,i%2?p.light:p.horn,Math.cos(a)*1.34,Math.sin(a)*1.34,0,.11,.36,.11,0,0,a-Math.PI/2);
         }
+        anim.spinners.push({mesh:felWheel,axis:"z",speed:.54});
+        for(const s of [-1,1]){
+          curvedHorn(head,p.horn,p.felOrange,[s*.30,.02,-.06],s,.68,-.6); // Lower jaw-horns!
+          // Draped iron chains across chest
+          for(let c=0;c<3;c++)shape(g,haloGeo,p.steel,s*(.28+c*.16),2.56-c*.14,-.40,.11,.11,.18,0,c%2?Math.PI/2:0,0);
+        }
+        const lHandS=rig.arms[0].userData.lower;
+        const chaosOrb=shape(lHandS,gem,p.felCore,0,-.68,-.18,.22,.28,.22);
+        anim.spinners.push({mesh:chaosOrb,axis:"y",speed:-3.0});
+        addHalo(lHandS,p.haloHex,[0,-.68,-.18],.82,.82,.54);
+        // 6 Orbiting Fel-Fire Embers around Zarveth
+        for(let i=0;i<6;i++){
+          const orb=shape(g,gem,i%2?p.felCore:p.light,0,2.35,0,.14,.24,.14);
+          anim.orbits.push({mesh:orb,cx:0,cy:2.25+(i%3)*.26,cz:0,r:1.68,speed:1.4,phase:i*Math.PI/3});
+        }
+        leaderMotes(g,anim,p.haloHex,38,4.2,1.65);
         return;
       }
 
@@ -825,6 +892,25 @@ globalThis.QuimiCraftFactionModels={
         const sRing=shape(staff,haloGeo,p.goldBright,0,1.62,0,.36);
         anim.spinners.push({mesh:star,axis:"y",speed:2.0},{mesh:sRing,axis:"z",speed:-1.4});
         addHalo(staff,p.haloHex,[0,1.62,0],.88,.88,.55);
+        // ENHANCED LIGHT ARCHON: Outer Cathedral Counter-Halo, Hovering Golden Shoulder Relics, Left-Hand Sun Aegis & Radiant Motes!
+        const outerHalo=pivot(g,0,2.78,.36);
+        shape(outerHalo,haloGeo,p.goldBright,0,0,0,1.12);
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI/6;
+          shape(outerHalo,gem,i%2?p.lightPure:p.goldBright,Math.cos(a)*1.24,Math.sin(a)*1.24,0,.07,.24,.05,0,0,a-Math.PI/2);
+        }
+        anim.spinners.push({mesh:outerHalo,axis:"z",speed:-.34});
+        for(const s of [-1,1]){
+          const rel=shape(g,gem,p.lightPure,s*.82,2.62,0,.10,.22,.10);
+          anim.floaters.push({pivot:rel,baseY:2.62,amp:.10,speed:2.2});
+        }
+        const lHandA=rig.arms[0].userData.lower;
+        const aegis=pivot(lHandA,-.16,-.32,-.14);
+        part(aegis,p.gold,[0,0,0],[.10,.92,.64]);
+        part(aegis,p.marble,[-.05,0,0],[.06,.76,.50]);
+        shape(aegis,gem,p.lightPure,-.10,0,0,.07,.24,.16);
+        addHalo(aegis,p.haloHex,[-.14,0,0],.62,.74,.44);
+        leaderMotes(g,anim,p.haloHex,36,3.5,1.40);
         return;
       }
 
@@ -1939,16 +2025,30 @@ globalThis.QuimiCraftFactionModels={
           }
         }
         if(arch){
-          // Archdruid World-Tree Staff + 4 Orbiting Elemental Spirits (Fire/Water/Earth/Wind)!
+          // ENHANCED ARCHDRUID THORAN: Majestic Blooming Cathedral Stag-Antlers, 4-Element Spirit Halo, Gilded Oak Mantle, World-Tree Greatstaff & Nature Pollen Motes!
+          for(const s of [-1,1]){
+            beam(head,p.trim,[s*.48,.82,-.04],[s*.64,1.06,-.06],.030);
+            beam(head,p.bone,[s*.36,.58,.04],[s*.58,.68,.12],.028);
+            shape(head,gem,glow(0xffdc78),s*.64,1.10,-.06,.075,.11,.075);
+            shape(head,gem,p.light,s*.58,.72,.12,.065,.09,.065);
+            part(g,p.trim,[s*.56,1.86,0],[.46,.22,.46],[0,0,-s*.22]);
+          }
+          const druidHalo=pivot(g,0,2.24,.34);
+          shape(druidHalo,haloGeo,p.trim,0,0,0,.84);
+          shape(druidHalo,haloGeo,p.light,0,0,0,.66);
+          anim.spinners.push({mesh:druidHalo,axis:"z",speed:.44});
           const rHand=rig.arms[1].userData.lower;
           const staff=pivot(rHand,0,-.44,-.08);staff.rotation.x=-.22;
-          beam(staff,p.wood,[0,0,.48],[0,0,-1.72],.065);
-          shape(staff,gem,p.light,0,0,-1.84,.18,.28,.18);
-          addHalo(staff,p.haloHex,[0,0,-1.84],.86,.86,.52);
+          beam(staff,p.wood,[0,0,.56],[0,0,-1.88],.072);
+          shape(staff,haloGeo,p.trim,0,0,-2.02,.26);
+          const seed=shape(staff,gem,p.light,0,0,-2.02,.18,.30,.18);
+          anim.spinners.push({mesh:seed,axis:"y",speed:2.2});
+          addHalo(staff,p.haloHex,[0,0,-2.02],.98,.98,.58);
           [fireOrb,waterOrb,earthOrb,windOrb].forEach((m,i)=>{
-            const orb=shape(g,gem,m,0,2.25,0,.11,.15,.11);
-            anim.orbits.push({mesh:orb,cx:0,cy:2.15+(i%2)*.24,cz:0,r:1.05,speed:1.7,phase:i*Math.PI/2});
+            const orb=shape(g,gem,m,0,2.25,0,.12,.17,.12);
+            anim.orbits.push({mesh:orb,cx:0,cy:2.18+(i%2)*.24,cz:0,r:1.12,speed:1.7,phase:i*Math.PI/2});
           });
+          leaderMotes(g,anim,p.haloHex,32,2.9,1.20);
         }else if(totem){
           // Back-mounted Elemental Totem Pillar + Heavy Carved War-Totem!
           const pole=pivot(g,0,1.65,.36);
@@ -1969,8 +2069,120 @@ globalThis.QuimiCraftFactionModels={
       }
 
       // ============================================================
-      // 22. ALCHEMIST ORDER (Pyromancer & Brass-Glass Alchemical Construct)
+      // 21B. HIGH SHAMAN LEADER — GRÃO-XAMÃ KAELEN (Leader of Santuário Xamânico!)
       // ============================================================
+      if(form==="highShaman"){
+        const hip=1.02,sh=1.92;
+        const pelt=mat(0x526478,.72,.10,0x1d3448,.16);
+        const fireOrb=glow(0xff8e2c),boltOrb=glow(0x70e8ff),earthOrb=glow(0xe0b254),waterOrb=glow(0x46d8ff);
+        rig.body=part(g,p.cloth,[0,1.46,0],[.84,.92,.52]);
+        part(g,p.trim,[0,1.52,-.28],[.54,.52,.10]);
+        shape(g,gem,boltOrb,0,1.56,-.36,.15,.24,.07);
+        const hem=part(g,p.cloth,[0,.68,0],[.88,.80,.54]);rig.factionHem=hem;
+        // Flowing Frost-Wolf Spirit Mantle cape
+        const cape=pivot(g,0,sh+.06,.30);rig.cape=cape;
+        part(cape,pelt,[0,-.78,.06],[.98,1.56,.08],[.08,0,0]);
+        // Wolf-Spirit Hooded Head + Glowing Frost-Wolf Fang Crown!
+        const head=pivot(g,0,2.24,0);rig.head=head;
+        part(head,p.flesh,[0,0,0],[.42,.44,.42]);
+        part(head,pelt,[0,.22,.04],[.58,.34,.58]);
+        eyes(head,boltOrb,.05,-.22,.10,.095,.052);
+        for(const s of [-1,1]){
+          shape(head,hornGeo,pelt,s*.24,.48,.04,.12,.34,.12,-.12,0,-s*.24);
+          shape(head,gem,boltOrb,s*.14,.28,-.28,.06,.05,.04); // Glowing Wolf-Hood eyes!
+        }
+        // Counter-Rotating 4-Element Totem Ring Halo behind shoulders!
+        const halo=pivot(g,0,2.14,.38);
+        shape(halo,haloGeo,p.trim,0,0,0,.92);
+        anim.spinners.push({mesh:halo,axis:"z",speed:-.48});
+        [fireOrb,waterOrb,earthOrb,boltOrb].forEach((m,i)=>{
+          const a=i*Math.PI/2;
+          shape(halo,gem,m,Math.cos(a)*.96,Math.sin(a)*.96,0,.11,.22,.11,0,0,a-Math.PI/2);
+        });
+        for(const s of [-1,1]){
+          jointLeg(g,rig,s*.24,0,hip,hip+.02,.24,p.dark,p.wood,s>0?Math.PI:0);
+          const arm=jointArm(g,rig,s*.60,sh,0,p.cloth,p.wood,.88,.24);
+          // Carved Elemental Shoulder Totems glowing with Fire & Lightning!
+          part(arm,p.wood,[s*.14,.18,0],[.34,.58,.34],[0,0,-s*.18]);
+          shape(arm,gem,s>0?fireOrb:boltOrb,s*.22,.54,0,.14,.22,.14);
+          addHalo(arm,s>0?0xff8e2c:0x70e8ff,[s*.22,.54,0],.62,.62,.48);
+        }
+        // RIGHT HAND: Martelo do Trovão Primordial (Storm-Rune Doomhammer!)
+        const rHand=rig.arms[1].userData.lower,ham=pivot(rHand,0,-.46,-.08);ham.rotation.x=-.26;
+        beam(ham,p.wood,[0,0,.38],[0,0,-1.38],.08);
+        part(ham,p.steel,[0,0,-1.44],[.54,.44,.42]);
+        part(ham,boltOrb,[0,0,-1.68],[.34,.22,.08]);
+        addHalo(ham,0x70e8ff,[0,0,-1.48],.78,.78,.52);
+        // LEFT HAND: Orbiting Magma-Tide Spirit Catalyst!
+        const lHand=rig.arms[0].userData.lower;
+        const orb=shape(lHand,gem,fireOrb,0,-.48,-.14,.16,.24,.16);
+        anim.spinners.push({mesh:orb,axis:"y",speed:3.0});
+        addHalo(lHand,0xff8e2c,[0,-.48,-.14],.64,.64,.48);
+        leaderMotes(g,anim,0x70e8ff,32,2.9,1.20);
+        return;
+      }
+
+      // ============================================================
+      // 22. ALCHEMIST ORDER (Grand Master, Pyromancer, Halberdier, Scholar & Construct)
+      // ============================================================
+      if(form==="alchemistMaster"){
+        // BRAND-NEW BESPOKE LEADER MODEL: GRÃO-MESTRE DA TRANSMUTAÇÃO!
+        const hip=1.02,sh=1.92;
+        const stoneRed=glow(0xff5a68),goldGlow=glow(0xffd866),violetGlow=glow(0xc478ff);
+        rig.body=part(g,p.cloth,[0,1.46,0],[.82,.92,.50]);
+        part(g,p.brass,[0,1.52,-.26],[.62,.78,.09]);
+        // Illuminated Philosopher's Stone Chest Reactor!
+        shape(g,haloGeo,p.brass,0,1.56,-.34,.22);
+        const chestGem=shape(g,gem,stoneRed,0,1.56,-.36,.13,.20,.08);
+        anim.spinners.push({mesh:chestGem,axis:"y",speed:2.4});
+        addHalo(g,0xff5a68,[0,1.56,-.40],.68,.68,.46);
+        const hem=part(g,p.cloth,[0,.68,0],[.86,.80,.52]);rig.factionHem=hem;
+        part(g,p.brass,[0,1.02,-.28],[.88,.14,.10]);
+        // Triple-Lens Brass Ocular Crown & Alchemical Respirator Helm!
+        const head=pivot(g,0,2.24,0);rig.head=head;
+        part(head,p.cloth,[0,.06,.02],[.48,.48,.48]);
+        part(head,p.brass,[0,.24,.02],[.56,.18,.56]);
+        part(head,p.brass,[0,-.04,-.24],[.42,.26,.12]);
+        eyes(head,p.light,.04,-.31,.11,.11,.07);
+        shape(head,gem,goldGlow,0,.32,-.26,.09,.14,.06); // Third ocular crystal lens
+        // Triple Pressurized Brass-Glass Alembic Reactor Backpack!
+        const pack=pivot(g,0,1.52,.38);
+        part(pack,p.brass,[0,0,0],[.72,.76,.28]);
+        [[-.22,p.light],[0,goldGlow],[.22,violetGlow]].forEach(([vx,vm])=>{
+          shape(pack,cyl,p.glass,vx,.12,.14,.18,.68,.18);
+          shape(pack,cyl,vm,vx,.02,.14,.12,.44,.12);
+          part(pack,p.brass,[vx,.48,.14],[.16,.09,.16]);
+        });
+        // Counter-Rotating Brass Astrolabe Halo behind shoulders!
+        const astro=pivot(g,0,2.14,.48);
+        shape(astro,haloGeo,p.brass,0,0,0,.92);
+        shape(astro,haloGeo,p.light,0,0,0,.72);
+        anim.spinners.push({mesh:astro,axis:"z",speed:.56});
+        for(let i=0;i<6;i++){
+          const a=i*Math.PI/3;
+          shape(astro,gem,i%2?p.light:goldGlow,Math.cos(a)*.94,Math.sin(a)*.94,0,.09,.18,.09,0,0,a-Math.PI/2);
+        }
+        for(const s of [-1,1]){
+          jointLeg(g,rig,s*.24,0,hip,hip+.02,.24,p.dark,p.brass,s>0?Math.PI:0);
+          const arm=jointArm(g,rig,s*.58,sh,0,p.cloth,p.brass,.86,.23);
+          part(arm,p.brass,[s*.10,.12,0],[.44,.32,.44],[0,0,-s*.18]);
+          shape(arm,gem,p.light,s*.16,.34,0,.08,.16,.08);
+        }
+        // RIGHT HAND: Caduceus Greatstaff of the Philosopher's Stone!
+        const rHand=rig.arms[1].userData.lower,staff=pivot(rHand,0,-.46,-.08);staff.rotation.x=-.22;
+        beam(staff,p.brass,[0,0,.58],[0,0,-1.88],.065);
+        shape(staff,haloGeo,p.brass,0,0,-1.96,.30);
+        const pStone=shape(staff,gem,stoneRed,0,0,-1.96,.18,.28,.18);
+        anim.spinners.push({mesh:pStone,axis:"y",speed:2.8});
+        addHalo(staff,0xff5a68,[0,0,-1.96],.96,.96,.58);
+        // LEFT HAND: Hovering Catalytic Transmutation Sphere
+        const lHand=rig.arms[0].userData.lower;
+        const orb=shape(lHand,sphere,p.light,0,-.48,-.16,.15,.15,.15);
+        anim.spinners.push({mesh:orb,axis:"y",speed:-2.5});
+        addHalo(lHand,p.haloHex,[0,-.48,-.16],.64,.64,.50);
+        leaderMotes(g,anim,p.haloHex,32,2.8,1.15);
+        return;
+      }
       if(form==="alchemistGuard"){
         const hip=.90,sh=1.70;
         rig.body=part(g,p.cloth,[0,1.32,0],[.72,.84,.44]);
@@ -2013,35 +2225,152 @@ globalThis.QuimiCraftFactionModels={
       }
 
       // ============================================================
-      // 23. VILLAGER LEAGUE (Militia Captain & Frontier Ranger)
+      // 23. VILLAGER LEAGUE (Upgraded Captain Íris & Frontier Ranger)
       // ============================================================
       if(form==="villagerCaptain"||form==="villagerRanger"){
-        const cap=form==="villagerCaptain",hip=.90,sh=1.70;
-        rig.body=part(g,cap?p.steel:p.cloth,[0,1.32,0],[.76,.84,.46]);
-        part(g,p.trim,[0,1.42,-.24],[.28,.34,.06]); // Village crest emblem
-        part(g,cap?p.cloth:p.cloak,[0,1.22,.28],[.72,1.10,.06],[.08,0,0]);
-        const head=pivot(g,0,1.98,0);rig.head=head;
+        const cap=form==="villagerCaptain",hip=cap?.98:.90,sh=cap?1.86:1.70;
+        const crimson=mat(0x9a242c,.72,.10,0x3a080c,.14);
+        rig.body=part(g,cap?p.steel:p.cloth,[0,cap?1.42:1.32,0],[cap?.84:.76,cap?.92:.84,cap?.52:.46]);
+        part(g,p.trim,[0,cap?1.52:1.42,cap?-.28:-.24],[cap?.36:.28,cap?.44:.34,.08]); // Village crest emblem
+        if(cap){
+          // Flowing Crimson-Gold Heroic Command Cape + Towering League War-Banner Standard!
+          const cape=pivot(g,0,sh+.06,.30);rig.cape=cape;
+          part(cape,crimson,[0,-.78,.06],[.94,1.56,.07],[.08,0,0]);
+          part(cape,p.trim,[0,-.04,.08],[.98,.16,.10]);
+          const pole=pivot(g,-.42,1.54,.36);
+          beam(pole,p.trim,[0,-.4,0],[0,1.48,0],.045);
+          part(pole,crimson,[.26,1.12,0],[.52,.64,.05]);
+          part(pole,p.trim,[.26,1.12,-.03],[.22,.28,.04]);
+          shape(pole,gem,p.light,0,1.58,0,.09,.16,.09);
+        }else part(g,p.cloak,[0,1.22,.28],[.72,1.10,.06],[.08,0,0]);
+        const head=pivot(g,0,cap?2.16:1.98,0);rig.head=head;
         part(head,p.flesh,[0,.02,0],[.40,.42,.40]);
-        part(head,cap?p.steel:p.cloak,[0,.20,.02],[.46,.22,.46]);
+        part(head,cap?p.steel:p.cloak,[0,.20,.02],[.48,.24,.48]);
         eyes(head,p.light,.04,-.21,.09,.07,.045);
+        if(cap){
+          // Soaring Gilded Red-and-Gold Plumed Knight Crest Helm!
+          part(head,p.trim,[0,.32,.02],[.14,.20,.54]);
+          shape(head,gem,crimson,0,.48,.10,.12,.26,.46,-.22,0,0);
+          shape(head,gem,p.light,0,.28,-.26,.07,.11,.05);
+        }
         for(const s of [-1,1]){
-          jointLeg(g,rig,s*.21,0,hip,hip+.02,.22,cap?p.steel:p.dark,p.dark,s>0?Math.PI:0);
-          const arm=jointArm(g,rig,s*.52,sh,0,cap?p.steel:p.cloth,p.dark,.78,.21);
-          if(cap)part(arm,p.steel,[s*.08,.10,0],[.38,.26,.38]);
+          jointLeg(g,rig,s*(cap?.23:.21),0,hip,hip+.02,cap?.24:.22,cap?p.steel:p.dark,p.dark,s>0?Math.PI:0);
+          const arm=jointArm(g,rig,s*(cap?.58:.52),sh,0,cap?p.steel:p.cloth,p.dark,cap?.86:.78,cap?.23:.21);
+          if(cap){
+            part(arm,p.steel,[s*.10,.12,0],[.46,.32,.46],[0,0,-s*.18]);
+            part(arm,p.trim,[s*.12,.24,0],[.48,.08,.48],[0,0,-s*.18]);
+          }
         }
         const rHand=rig.arms[1].userData.lower,lHand=rig.arms[0].userData.lower;
         if(cap){
-          const halb=pivot(rHand,0,-.42,-.06);halb.rotation.x=-.24;
-          beam(halb,p.dark,[0,0,.45],[0,0,-1.65],.055);
-          part(halb,p.steel,[0,.18,-1.48],[.06,.42,.28]);
-          part(lHand,p.steel,[-.16,-.28,-.10],[.09,.82,.54]);
-          part(lHand,p.trim,[-.21,-.28,-.10],[.04,.34,.24]);
+          // Upgraded Ornate Gilded League Halberd + Reinforced Golden-Crest Tower Shield!
+          const halb=pivot(rHand,0,-.46,-.06);halb.rotation.x=-.24;
+          beam(halb,p.dark,[0,0,.52],[0,0,-1.88],.062);
+          part(halb,p.steel,[0,.22,-1.62],[.07,.54,.36]);
+          part(halb,p.trim,[0,.02,-1.96],[.07,.14,.42]);
+          shape(halb,gem,p.light,0,.04,-1.56,.09,.14,.09);
+          part(lHand,p.steel,[-.18,-.30,-.12],[.10,.96,.64]);
+          part(lHand,p.trim,[-.23,-.30,-.12],[.05,.82,.52]);
+          part(lHand,crimson,[-.25,-.30,-.12],[.04,.64,.38]);
+          shape(lHand,gem,p.light,-.28,-.30,-.12,.05,.20,.14);
+          leaderMotes(g,anim,p.haloHex,26,2.7,1.05);
         }else{
           // Frontier Bow in left hand
           const bow=pivot(lHand,-.06,-.38,-.16);
           beam(bow,p.dark,[0,-.45,0],[0,.45,0],.045);
           beam(bow,p.trim,[0,-.45,.08],[0,.45,.08],.018);
         }
+        return;
+      }
+
+      // ============================================================
+      // 24. DEDICATED FACTION SOLDIERS & CITIZENS (ALL FACTIONS + DRAGONKIN!)
+      // ============================================================
+      const soldierForms={scourgeVanguard:1,lightSpearguard:1,felLegionnaire:1,druidWarden:1,alchemistHalberdier:1,villagerSoldier:1,dragonkinWarden:1};
+      const citizenForms={scourgeAcolyte:1,lightCitizen:1,felTinker:1,druidHerbalist:1,alchemistScholar:1,villagerArtisan:1,dragonkinKeeper:1};
+      if(soldierForms[form]){
+        const hip=.92,sh=1.74;
+        const armorM=p.steel||p.gold||p.wood||p.cloth;
+        const accentM=p.trim||p.brass||p.goldBright||p.bone||p.lightSoft;
+        const primaryM=form==="lightSpearguard"?p.marble:form==="felLegionnaire"?p.flesh:form==="dragonkinWarden"?p.scale:armorM;
+        rig.body=part(g,primaryM,[0,1.34,0],[.78,.86,.48]);
+        part(g,accentM,[0,1.40,-.26],[.46,.48,.08]);
+        shape(g,gem,p.light,0,1.42,-.32,.09,.15,.05);
+        part(g,p.cloth,[0,.88,-.24],[.34,.56,.06]); // Military front tabard
+        const head=pivot(g,0,2.04,0);rig.head=head;
+        part(head,primaryM,[0,.04,0],[.42,.42,.42]);
+        part(head,accentM,[0,.22,.02],[.48,.16,.48]);
+        eyes(head,p.light,.04,-.22,.095,.08,.045);
+        if(form==="scourgeVanguard"||form==="felLegionnaire"){
+          for(const s of [-1,1])shape(head,hornGeo,accentM,s*.22,.36,0,.09,.36,.09,-.12,0,-s*.36);
+        }else if(form==="dragonkinWarden"){
+          part(head,p.scale,[0,-.04,-.28],[.30,.22,.32]); // Draconid snout!
+          for(const s of [-1,1])curvedHorn(head,p.bone,p.light,[s*.16,.20,.04],s,.48,1.1);
+          const tail=pivot(g,0,.92,.28);rig.tails.push(tail);
+          beam(tail,p.scale,[0,0,0],[0,-.24,.68],.14);
+          beam(tail,p.trim,[0,-.24,.68],[0,-.18,1.18],.08);
+        }else if(form==="druidWarden"){
+          for(const s of [-1,1])beam(head,p.bone,[s*.14,.24,0],[s*.30,.52,.02],.042);
+        }else if(form==="alchemistHalberdier"){
+          part(head,p.brass,[0,-.02,-.22],[.36,.22,.10]); // Copper respirator visor
+        }else{
+          shape(head,gem,accentM,0,.38,.02,.10,.26,.34); // Crested war-helm plume
+        }
+        for(const s of [-1,1]){
+          jointLeg(g,rig,s*.22,0,hip,hip+.02,.22,armorM,p.dark,s>0?Math.PI:0);
+          const arm=jointArm(g,rig,s*.54,sh,0,primaryM,accentM,.80,.22);
+          part(arm,accentM,[s*.08,.10,0],[.40,.28,.40],[0,0,-s*.18]);
+        }
+        // RIGHT HAND: Military Polearm / Halberd / Glaive
+        const rHand=rig.arms[1].userData.lower,wep=pivot(rHand,0,-.42,-.06);wep.rotation.x=-.28;
+        beam(wep,p.dark,[0,0,.48],[0,0,-1.68],.055);
+        shape(wep,gem,p.light,0,0,-1.84,.11,.11,.34);
+        part(wep,accentM,[0,.16,-1.52],[.06,.34,.24]);
+        // LEFT HAND: Military Crest Tower Shield
+        const lHand=rig.arms[0].userData.lower;
+        part(lHand,armorM,[-.16,-.28,-.10],[.09,.84,.54]);
+        part(lHand,accentM,[-.21,-.28,-.10],[.05,.68,.40]);
+        shape(lHand,gem,p.light,-.25,-.28,-.10,.05,.18,.12);
+        return;
+      }
+      if(citizenForms[form]){
+        const hip=.84,sh=1.56;
+        const robeM=form==="lightCitizen"?p.cloth:form==="villagerArtisan"?p.cloth:p.cloth||p.dark;
+        const trimM=p.trim||p.brass||p.gold||p.bone||p.lightSoft;
+        const skinM=form==="dragonkinKeeper"?p.scale:p.flesh||p.ivory||p.bone||p.cloth;
+        rig.body=part(g,robeM,[0,1.20,0],[.66,.78,.42]);
+        part(g,trimM,[0,1.22,-.22],[.28,.64,.05]);
+        const hem=part(g,robeM,[0,.58,0],[.70,.64,.44]);rig.factionHem=hem;
+        const head=pivot(g,0,1.82,0);rig.head=head;
+        part(head,skinM,[0,.02,0],[.36,.38,.36]);
+        eyes(head,p.light,.04,-.19,.08,.06,.04);
+        if(form==="scourgeAcolyte"||form==="druidHerbalist"){
+          part(head,robeM,[0,.18,.04],[.44,.26,.44]); // Pointed hood
+        }else if(form==="dragonkinKeeper"){
+          part(head,p.scale,[0,-.03,-.24],[.24,.18,.26]);
+          for(const s of [-1,1])curvedHorn(head,p.bone,null,[s*.14,.18,.04],s,.34,.9);
+          const tail=pivot(g,0,.84,.24);rig.tails.push(tail);
+          beam(tail,p.scale,[0,0,0],[0,-.20,.58],.11);
+        }else if(form==="alchemistScholar"||form==="felTinker"){
+          part(head,trimM,[0,.06,-.19],[.36,.10,.08]); // Brass spectacles / goggles!
+        }else{
+          part(head,trimM,[0,.22,0],[.42,.12,.42]); // Warm cap / circlet
+        }
+        for(const s of [-1,1]){
+          jointLeg(g,rig,s*.18,0,hip,hip+.02,.18,p.dark,robeM,s>0?Math.PI:0);
+          jointArm(g,rig,s*.44,sh,0,robeM,skinM,.70,.17);
+        }
+        // RIGHT HAND: Glowing Lantern / Botanical Lamp / Catalyst Flask
+        const rHand=rig.arms[1].userData.lower;
+        const lan=pivot(rHand,0,-.38,-.10);
+        beam(lan,trimM,[0,0,0],[0,-.24,0],.024);
+        part(lan,trimM,[0,-.26,0],[.18,.05,.18]);
+        part(lan,trimM,[0,-.46,0],[.18,.05,.18]);
+        shape(lan,gem,p.light,0,-.36,0,.085,.11,.085);
+        // LEFT HAND: Codex / Bread-Herb Basket / Tool Satchel
+        const lHand=rig.arms[0].userData.lower;
+        part(lHand,trimM,[-.08,-.32,-.14],[.24,.28,.14],[.18,.24,0]);
+        part(lHand,p.light,[-.08,-.32,-.22],[.08,.10,.03]);
         return;
       }
 
@@ -2118,6 +2447,16 @@ globalThis.QuimiCraftFactionModels={
         const ang=t*o.speed*(1+charge*.9)+phase+o.phase;
         o.mesh.position.set(o.cx+Math.cos(ang)*o.r,o.cy+Math.sin(ang*1.7)*.09,o.cz+Math.sin(ang)*o.r);
         o.mesh.rotation.y=ang*1.6;
+      }
+      if(a.motes)for(const m of a.motes){
+        const pos=m.pts.geometry.attributes.position,s=m.seeds;
+        for(let i=0;i<m.count;i++){
+          const life=(s[i*3+2]+t*(.22+charge*.16))%1;
+          const ang=s[i*3]+t*(.72+charge*.6)+life*2.2;
+          const r=s[i*3+1]*(1-life*.24);
+          pos.setXYZ(i,Math.cos(ang)*r,life*m.height,Math.sin(ang)*r);
+        }
+        pos.needsUpdate=true;
       }
     }
     return {build,pose};

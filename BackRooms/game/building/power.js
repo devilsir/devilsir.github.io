@@ -57,6 +57,7 @@ export class BuildPower {
         }, 2.6);
         break;
       default:
+        this._craftSpawn(piece); // fogueira, forja, bancada, gerador, holofote (crafting.js)
         break;
     }
   }

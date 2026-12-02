@@ -345,6 +345,7 @@ export class Level {
 
   /** Descarrega tudo da GPU / áudio. */
   dispose(game) {
+    game.jerry?.despawn(this);
     for (const e of this.entities) e.dispose();
     for (const n of this.npcs) n.dispose?.();
     for (const l of this.loops) l?.stop();

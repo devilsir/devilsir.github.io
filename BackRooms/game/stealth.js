@@ -311,7 +311,7 @@ export function addHideSpots(ctx, count, style, wallMat, { height, uMeters }) {
       facing: 0.4,
       label: () => `Esconder-se no ${S.label}`,
       action: (g) => g.player.hide(spot),
-      enabled: () => !ctx.game.player.hidden,
+      enabled: () => !ctx.game.player.hidden && !spot.occupant, // ocupado por um NPC/amigo com medo (game/npc/fear.js)
     });
   }
   return spots;

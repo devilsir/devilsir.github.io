@@ -80,12 +80,15 @@ function fallbackVisualGroup(region,role) {
 
 function pickGroup(region,role,seed,{exclude=null,fallback=null}={}) {
   const groups=groupVisualAssets(region,role).filter((group)=>group.key!==exclude);
-  const selected=choose(groups,`${seed}|grupo|${region}|${role}`)||fallback||fallbackVisualGroup(region,role);
+  const seamlessGroups=groups.filter((group)=>group.assets.some((asset)=>asset.width===256&&asset.height===256));
+  const selected=choose(seamlessGroups.length?seamlessGroups:groups,`${seed}|grupo|${region}|${role}`)||fallback||fallbackVisualGroup(region,role);
   if(!selected)return null;
   if(!selected.assets)return{...selected,key:selected.role===role?selected.key:`${selected.key}:${role}`,role};
-  const quality=(asset)=>(asset.visibleFill||0)-(asset.seamRisk||0)*.62-Math.max(0,(asset.variationIndex||1)-2)*.045+(role==="hazard"?(asset.blueRatio||0)*.22:0);
+  const quality=(asset)=>{const seamlessBonus=(asset.width===256&&asset.height===256)?3.5:0;return seamlessBonus+(asset.visibleFill||0)-(asset.seamRisk||0)*.62-Math.max(0,(asset.variationIndex||1)-2)*.045+(role==="hazard"?(asset.blueRatio||0)*.22:0);};
   const ranked=[...selected.assets].sort((a,b)=>quality(b)-quality(a)||a.id.localeCompare(b.id));
-  const primary=choose(ranked.slice(0,Math.min(3,ranked.length)),`${seed}|asset|${region}|${role}|${selected.key}`)||ranked[0];
+  const topSeamless=ranked.filter((asset)=>asset.width===256&&asset.height===256);
+  const pool=topSeamless.length?topSeamless:ranked.slice(0,Math.min(3,ranked.length));
+  const primary=choose(pool,`${seed}|asset|${region}|${role}|${selected.key}`)||ranked[0];
   return{
     key:`${region}:${selected.key}`,region,role,variantGroup:selected.key,
     visualFamily:primary?.visualFamily||`${region}:${selected.key}`,
@@ -218,7 +221,7 @@ export function createVisualTerrainPlan({seed,floorSeed,size,grid,rooms,edges,pa
   if(!hybrid&&secondary?.key===dominant?.key)secondary=alternateSpec(dominant,`${visualSeed}|secundario`);
   const hasSecondary=Boolean(secondary&&dominant&&secondary.key!==dominant.key);
   const hazardPrimary=pickGroup(family.folder,"hazard",`${visualSeed}|risco`,{fallback:dominant}),hazardSecondary=hybrid?pickGroup(hybrid.folder,"hazard",`${visualSeed}|risco-hibrido`,{fallback:secondary||hazardPrimary}):hazardPrimary;
-  const pathGroup=pickGroup(family.folder,"path",`${visualSeed}|caminho`),path={key:pathGroup?.key||`procedural:${family.id}`,region:family.folder,role:"path",variantGroup:pathGroup?.variantGroup||`caminho-${family.id}`,visualFamily:pathGroup?.visualFamily||`${family.id}:procedural-path`,assetId:pathGroup?.assetId||null,assetPath:pathGroup?.assetPath||null,assetName:pathGroup?.assetName||"caminho procedural conectado",variants:pathGroup?.variants||[],canRotate:Boolean(pathGroup?.canRotate)};
+  const pathGroup=pickGroup(family.folder,"path",`${visualSeed}|caminho`),path={key:pathGroup?.key||`procedural:${family.id}`,region:family.folder,role:"path",variantGroup:pathGroup?.variantGroup||`caminho-${family.id}`,visualFamily:pathGroup?.visualFamily||`${family.id}:procedural-path`,assetId:pathGroup?.assetId||null,assetPath:pathGroup?.assetPath||null,pathTexture:`./assets/pixel/torre_core/paths/${family.folder}_path.webp`,assetName:pathGroup?.assetName||"caminho pavimentado conectado",variants:pathGroup?.variants||[],canRotate:Boolean(pathGroup?.canRotate)};
   const palette=paletteFor(family,hybrid,{dominant:dominant||{key:`procedural:${family.id}:base`,role:"base"},secondary:secondary||dominant||{key:`procedural:${family.id}:secondary`,role:"base"},hazardPrimary:hazardPrimary||dominant||{key:`procedural:${family.id}:hazard`,role:"hazard"},hazardSecondary:hazardSecondary||hazardPrimary||secondary||dominant||{key:`procedural:${family.id}:hazard-secondary`,role:"hazard"},path});
   const {roomGrid,zones}=buildRoomAndZoneGrids(size,grid,rooms,edges,visualSeed,hasSecondary,hybrid),patches=buildPatchGrid(size,grid,zones),visualPathSet=buildVisualPathSet(grid,rooms,edges,pathCells,props),bridgeLookup=new Set((bridgeCells||[]).map(([x,y])=>pointKey(x,y)));
   const hazardComponents=connectedComponents(size,(x,y)=>grid[y]?.[x]===2?"hazard":null),hazardSizes=new Map();for(const component of hazardComponents)for(const point of component.points)hazardSizes.set(pointKey(point.x,point.y),component.points.length);

@@ -57,6 +57,12 @@ export function scanSubjects(game, level) {
     out.push({ key, kind: 'entity', score, ref: e });
     if (e.state === 'chase') out.push({ key: 'chase', kind: 'situation', score: Math.min(1, score + 0.25) });
   }
+  // Jerry (Entidade 7) — não é uma entidade "caçadora", mas é documentável
+  const j = level.jerry;
+  if (j?.visible) {
+    const f = inFrame(cam, j.pos.x, j.state === 'perch' ? 0.85 : j.pos.y, j.pos.z);
+    if (f && f.dist < 20 && seeable(j.pos.x, j.pos.z)) out.push({ key: 'Jerry', kind: 'entity', score: frameScore(f, 1.2) * (0.35 + 0.65 * lightOn(game, level, j.pos.x, 1, j.pos.z)) });
+  }
   // alucinação (evento)
   const ph = game.events?.phantom;
   if (ph?.fig) {

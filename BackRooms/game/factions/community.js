@@ -13,6 +13,7 @@ import * as P from '../props/index.js';
 import { createNPC } from '../npc/index.js';
 import { FACTIONS } from './data.js';
 import { makeController } from './behavior.js';
+import { jerryShrineKind, buildJerryShrine } from '../jerry/shrine.js';
 
 const ROSTER = {
   meg: ['guard', 'guard', 'trader', 'sitter', 'patrol', 'worker', 'sitter'],
@@ -20,11 +21,12 @@ const ROSTER = {
   errantes: ['trader', 'sitter', 'worker', 'sitter', 'worker', 'patrol'],
   culto: ['ritual', 'ritual', 'ritual', 'trader', 'ritual', 'worker'],
   saqueadores: ['guard', 'guard', 'trader', 'patrol', 'sitter', 'guard'],
+  jerry: ['ritual', 'ritual', 'worker', 'patrol', 'ritual', 'sitter'],
   independentes: ['worker', 'sitter'],
 };
 
 /** Escolhe a área do acampamento: maior sala longe do spawn (ou célula aberta). */
-function pickCampArea(ctx, dist, maxDist) {
+export function pickCampArea(ctx, dist, maxDist) {
   const { maze, rng } = ctx;
   const W = maze.W;
   const rooms = (maze.rooms || [])
@@ -54,8 +56,12 @@ function pickCampArea(ctx, dist, maxDist) {
   return { center: { x: cc.x, z: cc.z }, r: maze.cell * 0.45, cells: [c], room: null };
 }
 
-function spawnMember(ctx, faction, role, x, z, yaw, home, idx) {
+export function spawnMember(ctx, faction, role, x, z, yaw, home, idx) {
   const { game, rng, level } = ctx;
+  // destino de quem já foi recrutado/convertido nesta seção (não duplica ao voltar)
+  const fate = game.factions.fates?.[`${level.id}:${level.seed}:${idx}`];
+  if (fate === 'party' || fate === 'gone') return null;
+  if (fate === 'jerry') faction = 'jerry';
   const F = FACTIONS[faction];
   const sitting = role === 'sitter';
   const npc = createNPC(F.kind === 'member' ? 'member' : F.kind, { rng, faction, name: F.names[Math.floor(rng() * F.names.length)], sitting }, game);
@@ -130,8 +136,14 @@ export function populateCommunities(ctx, nav) {
     return pool.length ? pool[Math.floor(rng() * pool.length)] : null;
   };
 
+  // Sala do Jerry (níveis-casa ou andar dominado pelos Seguidores) — game/jerry/shrine.js
+  const shrine = jerryShrineKind(ctx);
+  if (shrine && buildJerryShrine(ctx, nav, shrine)) {
+    const js = level.jerryShrine;
+    if (fl.owner === 'jerry') level.community = { faction: 'jerry', center: js.center, r: js.r };
+  }
   // acampamento do dono
-  const owner = fl.owner || (rng() < 0.4 ? 'errantes' : null);
+  const owner = fl.owner === 'jerry' ? null : fl.owner || (rng() < 0.4 ? 'errantes' : null);
   if (owner) {
     const area = pickCampArea(ctx, nav.dist, nav.maxDist);
     if (area) {

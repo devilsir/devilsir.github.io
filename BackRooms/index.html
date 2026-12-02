@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>The Backrooms — Exploração Livre</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="game/catalog/catalog.css" />
     <!-- Three.js r187 + addons oficiais via importmap (sem bundler) -->
     <script type="importmap">
       {
@@ -93,10 +94,11 @@
           <div><kbd>F</kbd> lanterna · <kbd>V</kbd> ligar/desligar a câmera</div>
           <div><kbd>clique</kbd> foto · <kbd>R</kbd> gravar vídeo · <kbd>roda</kbd> zoom</div>
           <div><kbd>B</kbd> construir (clique, roda/<kbd>1</kbd>–<kbd>9</kbd>, <kbd>Z</kbd>/<kbd>X</kbd> categoria, <kbd>R</kbd> girar, <kbd>G</kbd> desmontar)</div>
-          <div><kbd>Q</kbd> controlar outro amigo · <kbd>H</kbd> grupo segue / espera</div>
+          <div><kbd>Q</kbd> controlar outro amigo · <kbd>H</kbd> grupo segue / espera · <kbd>G</kbd> grupo ataca / desvia</div>
           <div><kbd>T</kbd> câmera 1ª / 3ª pessoa</div>
           <div><kbd>Tab</kbd> mochila · <kbd>J</kbd> diário</div>
-          <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> pilha / água / ração</div>
+          <div><kbd>1</kbd>–<kbd>6</kbd> pilha / água / ração / barra / sinalizador / molotov</div>
+          <div><kbd>X</kbd> trocar arma · <kbd>clique</kbd> golpe/tiro (câmera abaixada) · <kbd>L</kbd> isqueiro/fósforo</div>
           <div><kbd>F5</kbd> salvar · <kbd>F9</kbd> carregar · <kbd>Esc</kbd> pausar</div>
           <div><kbd>'</kbd> / <kbd>F1</kbd> console (modo criativo)</div>
         </div>
@@ -110,6 +112,7 @@
         </div>
         <button id="enter-btn" class="primary">Entrar no Nível 0</button>
         <button id="load-btn">Carregar jogo</button>
+        <button id="catalog-btn" type="button">Catálogo 3D</button>
         <p class="warn">Use fones de ouvido. Contém luzes piscando e sustos.</p>
       </div>
       <div id="loading">Gerando o nível…</div>
@@ -119,6 +122,53 @@
     <div id="modal"><div id="modal-body" class="modal-body"></div></div>
 
     <!-- Pausa -->
+    <dialog id="catalog" aria-labelledby="catalog-title">
+      <header class="catalog-header">
+        <div>
+          <h2 id="catalog-title">Catálogo 3D</h2>
+          <p>Entidades, lugares e equipamentos das Backrooms</p>
+        </div>
+        <button id="catalog-close" type="button">Voltar ao menu</button>
+      </header>
+      <div class="catalog-layout">
+        <aside class="catalog-sidebar" aria-label="Itens do catálogo">
+          <label class="catalog-search">
+            <span>Buscar no catálogo</span>
+            <input type="search" id="catalog-search" placeholder="Jerry, alçapão, corda…" autocomplete="off" />
+          </label>
+          <nav id="catalog-sections" aria-label="Categorias"></nav>
+          <ul id="catalog-results" class="catalog-results" aria-label="Resultados"></ul>
+        </aside>
+        <main class="catalog-main">
+          <div class="catalog-view">
+            <div id="catalog-stage"></div>
+            <p id="catalog-status" role="status" hidden></p>
+            <span class="catalog-gesture">Arraste para olhar · Role para aproximar</span>
+          </div>
+          <div class="catalog-toolbar" aria-label="Controles da prévia">
+            <label id="catalog-animation-label" hidden>Animação
+              <select id="catalog-animation"></select>
+            </label>
+            <label id="catalog-seed-label" hidden>Semente
+              <select id="catalog-seed"></select>
+            </label>
+            <label id="catalog-room-label" hidden>Ambiente
+              <select id="catalog-room"></select>
+            </label>
+            <button type="button" id="catalog-pause" hidden>Pausar</button>
+            <button type="button" id="catalog-speak" hidden>Ouvir fala</button>
+            <button type="button" id="catalog-home">Reenquadrar</button>
+          </div>
+          <article class="catalog-info" aria-labelledby="catalog-name">
+            <p id="catalog-kind"></p>
+            <h3 id="catalog-name"></h3>
+            <p id="catalog-story"></p>
+            <dl id="catalog-details"></dl>
+          </article>
+        </main>
+      </div>
+    </dialog>
+
     <div id="pause" class="overlay">
       <div class="panel-center">
         <h3>PAUSADO</h3>

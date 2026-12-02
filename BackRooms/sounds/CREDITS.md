@@ -74,3 +74,80 @@ sob **Creative Commons 0 (domínio público)** — uso livre, sem atribuição o
 
 `manifest.json` agrupa os arquivos por chave (ex.: `scream`, `fluor_hum`) — é o que `engine/audio/samples.js` carrega.
 Para trocar um som: coloque o novo arquivo aqui e edite a lista da chave no manifest.
+| `fall_wind_1.mp3` | Wind Howling, Synthesized | Qvantor | https://freesound.org/people/Qvantor/sounds/877970/ |
+| `deep_whoosh_1.mp3` | bass rumble - deepwhoosh 1 | Logicogonist | https://freesound.org/people/Logicogonist/sounds/807976/ |
+| `body_fall_1.mp3` | Body fall_01.wav | deleted_user_2104797 | https://freesound.org/people/deleted_user_2104797/sounds/346695/ |
+| `body_fall_2.mp3` | BODY FALL - V HVY - DIRT | leonelmail | https://freesound.org/people/leonelmail/sounds/504626/ |
+| `land_1.mp3` | Human Impact on Ground | alegemaate | https://freesound.org/people/alegemaate/sounds/364690/ |
+| `land_2.mp3` | Landing_Stone_1.wav | KieranKeegan | https://freesound.org/people/KieranKeegan/sounds/422753/ |
+| `servo_1.mp3` | Servo 9 | JoontheFloof | https://freesound.org/people/JoontheFloof/sounds/740247/ |
+| `servo_2.mp3` | MOTRSrvo_Robotic Servo Short Arm Movement | harrisonlace | https://freesound.org/people/harrisonlace/sounds/875419/ |
+| `servo_3.mp3` | Tank Turret Rotate | KieranKeegan | https://freesound.org/people/KieranKeegan/sounds/418881/ |
+| `mg_burst_1.mp3` | Clean Machine Gun Burst | qubodup | https://freesound.org/people/qubodup/sounds/482122/ |
+| `mg_burst_2.mp3` | Machine Gun Burst | qubodup | https://freesound.org/people/qubodup/sounds/482121/ |
+| `flame_loop_1.mp3` | Flamethrower (loop) | raphavpires | https://freesound.org/people/raphavpires/sounds/867029/ |
+| `flame_ignite_1.mp3` | Blast + Flamethrower cooldown | Breviceps | https://freesound.org/people/Breviceps/sounds/447941/ |
+| `furniture_break_1.mp3` | Weak table crash, break.wav | issalcake | https://freesound.org/people/issalcake/sounds/115917/ |
+| `furniture_break_3.mp3` | Smash.ogg | egomassive | https://freesound.org/people/egomassive/sounds/536777/ |
+| `furniture_break_2.mp3` | Chairs Break, Crash, pieces move.wav | issalcake | https://freesound.org/people/issalcake/sounds/115919/ |
+| `wood_crack_1.mp3` | SFX_wood_cracking.wav | EricsSoundschmiede | https://freesound.org/people/EricsSoundschmiede/sounds/669457/ |
+| `monster_bite_1.mp3` | monster bite | LucasDuff | https://freesound.org/people/LucasDuff/sounds/467701/ |
+| `monster_attack_1.mp3` | Various growls & roars for monster or beast enemies attacking or taking damage in CRPG game | randbsoundbites | https://freesound.org/people/randbsoundbites/sounds/868444/ |
+| `flesh_hit_1.mp3` | Pound of Flesh 1 | magnuswaker | https://freesound.org/people/magnuswaker/sounds/522091/ |
+| `flesh_hit_2.mp3` | squelch_2 | QuantumFellow | https://freesound.org/people/QuantumFellow/sounds/734835/ |
+| `horror_hit_1.mp3` | Impact 1b | MathewHenry | https://freesound.org/people/MathewHenry/sounds/636880/ |
+| `horror_hit_2.mp3` | Dramatic Hit | qubodup | https://freesound.org/people/qubodup/sounds/222517/ |
+| `horror_hit_3.mp3` | Boom with Rumble | Qvantor | https://freesound.org/people/Qvantor/sounds/879263/ |
+| `horror_sting_1.mp3` | Plucked Horror Stinger | zombieallen | https://freesound.org/people/zombieallen/sounds/725225/ |
+| `horror_sting_2.mp3` | Horror Stinger/Impacts | waffle.guy | https://freesound.org/people/waffle.guy/sounds/867757/ |
+| `horror_sting_3.mp3` | Stingers and Stabs 004 | OverlookHotelRecords | https://freesound.org/people/OverlookHotelRecords/sounds/840810/ |
+| `piano_sting_1.mp3` | Dissonant Piano Sting 8 | nomiqbomi | https://freesound.org/people/nomiqbomi/sounds/578358/ |
+| `piano_tension_1.mp3` | Dark Piano Tension | Werra | https://freesound.org/people/Werra/sounds/231562/ |
+| `sub_drop_1.mp3` | Subterranean Deep Sub-Bass Rumble Drop | brktkrgll | https://freesound.org/people/brktkrgll/sounds/856174/ |
+| `tinnitus_1.mp3` | Ear Ringing Long (Extended Falloff) | deleted_user_9482149 | https://freesound.org/people/deleted_user_9482149/sounds/456698/ |
+| `dark_bed_1.mp3` | Dark Atmospheric Drone (Time-Stretched, Seamless Loop) | kkenny101 | https://freesound.org/people/kkenny101/sounds/865550/ |
+| `dark_bed_2.mp3` | Dark Myst Horror Thriller Mood Drone Atmo Atmosphere Cinematic Film Movie Surround.wav | szegvari | https://freesound.org/people/szegvari/sounds/631650/ |
+| `dark_bed_3.mp3` | Dark Planet - Dark Horror Thriller Atmo Drone Sound Amb Surround.wav | szegvari | https://freesound.org/people/szegvari/sounds/609149/ |
+| `dark_bed_4.mp3` | Dark Unexpected Texture with Glitches, Wind Voices and Background Drone | bassimat | https://freesound.org/people/bassimat/sounds/863952/ |
+| `dark_bed_5.mp3` | Drone Dark Ambient Horror | NachtmahrTV | https://freesound.org/people/NachtmahrTV/sounds/553211/ |
+| `creepy_amb_1.mp3` | creepy ambient sounds.wav | rsellick | https://freesound.org/people/rsellick/sounds/545554/ |
+| `metal_creak_1.mp3` | metallic creak with reverb.wav | whalesofjupiter | https://freesound.org/people/whalesofjupiter/sounds/322249/ |
+| `music_box_1.mp3` | Music Box Creepy | composingatnight | https://freesound.org/people/composingatnight/sounds/693725/ |
+| `whisper_swarm_1.mp3` | Unreal Whispers | IENBA | https://freesound.org/people/IENBA/sounds/698722/ |
+| `whisper_scream_1.mp3` | whispers and screams | Fyodore | https://freesound.org/people/Fyodore/sounds/211872/ |
+| `distant_clang_1.mp3` | Clangs Distant Creepy | AVstudent | https://freesound.org/people/AVstudent/sounds/732772/ |
+| `distant_clang_2.mp3` | Four quiet distant clangs.aiff | Danjocross | https://freesound.org/people/Danjocross/sounds/507465/ |
+| `rumble_1.mp3` | Monster Low Rumble 2.wav | ecfike | https://freesound.org/people/ecfike/sounds/132873/ |
+| `rumble_2.mp3` | Low Rumbling Sound.wav | MTJohnson | https://freesound.org/people/MTJohnson/sounds/444422/ |
+| `fall_scream_1.mp3` | Female Falling Screams | IENBA | https://freesound.org/people/IENBA/sounds/713549/ |
+| `screech_1.mp3` | Monster screech | Khrinx | https://freesound.org/people/Khrinx/sounds/565024/ |
+| `screech_2.mp3` | Monster screech | Elth2010 | https://freesound.org/people/Elth2010/sounds/807383/ |
+| `screech_3.mp3` | alien screech.wav | jvmyka@gmail.com | https://freesound.org/people/jvmyka@gmail.com/sounds/556535/ |
+| `demon_growl_1.mp3` | demon.growl.wav | jvmyka@gmail.com | https://freesound.org/people/jvmyka@gmail.com/sounds/580771/ |
+| `demon_growl_2.mp3` | Demon Growl for Halloween Spooky Creepy Scary Monster Ghoul Ghost Sounds | Voices_Of_Marz | https://freesound.org/people/Voices_Of_Marz/sounds/444445/ |
+| `demon_growl_3.mp3` | Demon/Monster Awoken | Mr_KeybOred | https://freesound.org/people/Mr_KeybOred/sounds/414498/ |
+| `jumpscare_3.mp3` | Zombie Demon Scream | Wakerone | https://freesound.org/people/Wakerone/sounds/435651/ |
+| `jumpscare_4.mp3` | Monster Zombie Scream.wav | lolamadeus | https://freesound.org/people/lolamadeus/sounds/179345/ |
+| `jerry_squawk_1.mp3` | Parrots - Blue-and-Gold Macaw, Squawk | TheKingOfGeeks360 | https://freesound.org/people/TheKingOfGeeks360/sounds/879960/ |
+| `jerry_squawk_2.mp3` | Macaw Screech | loganzsound | https://freesound.org/people/loganzsound/sounds/875521/ |
+| `jerry_wings_1.mp3` | Flapping wings of a bird | Raclure | https://freesound.org/people/Raclure/sounds/405552/ |
+| `jerry_wings_2.mp3` | Whoosh Flutter Wings | Qvantor | https://freesound.org/people/Qvantor/sounds/877979/ |
+| `jerry_wings_3.mp3` | Light Wing Flap | TurboFool | https://freesound.org/people/TurboFool/sounds/561009/ |
+| `jerry_chant_1.mp3` | Dark Chanting.mp3 | SnowFightStudios | https://freesound.org/people/SnowFightStudios/sounds/669797/ |
+| `paper_1.mp3` | rustling paper.wav | keweldog | https://freesound.org/people/keweldog/sounds/181774/ |
+
+## Vozes do Jerry, dos Seguidores e dos amigos (`voices/jerry/`)
+
+Geradas por síntese de voz (TTS) com `tools/voices/gen_jerry_voices.py`, com os mesmos motores e licenças da
+tabela abaixo (Kokoro-82M: `pm_alex`, `am_puck`, `pm_santa`, `pf_dora`, `af_nicole`; Piper: vozes pt-BR dos
+amigos). A voz do Jerry passa por um efeito próprio (tom acima, equalização "de bico" e aspereza). Nenhuma
+gravação de pessoa real.
+
+## Vozes da introdução (`voices/intro/`)
+
+Geradas por síntese de voz (TTS) com `tools/voices/gen_intro_voices.py`; nenhuma gravação de pessoa real.
+
+| Motor | Vozes | Licença |
+| --- | --- | --- |
+| **Kokoro-82M** (hexgrad, via `kokoro-onnx`): https://huggingface.co/hexgrad/Kokoro-82M | `pm_alex`, `pf_dora` (+ misturas com `if_sara`, `ef_dora`) | Apache 2.0 |
+| **Piper** (rhasspy): https://github.com/rhasspy/piper · vozes https://huggingface.co/rhasspy/piper-voices | `pt_BR-faber-medium`, `pt_BR-cadu-medium`, `pt_BR-jeff-medium` | Piper: MIT; dados das três vozes: CC0 (OHF-Voice/voice-datasets) |

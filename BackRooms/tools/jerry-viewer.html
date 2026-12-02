@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Jerry — visualizador</title>
+    <script type="importmap">
+      { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }
+    </script>
+    <style>
+      html, body { margin: 0; height: 100%; background: #101722; overflow: hidden; font: 14px system-ui, sans-serif; color: #f4f7fb; }
+      canvas { display: block; }
+      form { position: absolute; bottom: 16px; left: 16px; right: 16px; display: flex; flex-wrap: wrap; align-items: end; gap: 10px; pointer-events: none; }
+      form[hidden] { display: none; }
+      label { display: grid; gap: 4px; }
+      select, button { min-height: 36px; border: 1px solid #526076; border-radius: 6px; color: inherit; background: #182537; padding: 0 10px; font: inherit; pointer-events: auto; }
+      button { cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <form aria-label="Controles da prévia">
+      <label>Movimento
+        <select id="motion">
+          <option value="perch">No poleiro</option>
+          <option value="flight">Voo</option>
+          <option value="cycle">Decolagem e pouso</option>
+          <option value="talk">Fala</option>
+          <option value="mouth">Bico aberto</option>
+        </select>
+      </label>
+      <label>Ângulo
+        <select id="angle">
+          <option value="three">Três quartos</option>
+          <option value="side">Perfil</option>
+          <option value="front">Frente</option>
+          <option value="back">Dorso</option>
+          <option value="face">Rosto</option>
+          <option value="feet">Pés</option>
+        </select>
+      </label>
+      <label>Velocidade
+        <select id="speed">
+          <option value="1">Normal</option>
+          <option value=".35">Câmera lenta</option>
+        </select>
+      </label>
+      <button id="pause" type="button">Pausar</button>
+      <button id="capture" type="button">Baixar captura</button>
+    </form>
+    <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+      import { buildJerryModel, PERCH_BIRD_Y } from '../game/jerry/model.js';
+
+      const q = new URLSearchParams(location.search);
+      const motion = document.getElementById('motion');
+      const angle = document.getElementById('angle');
+      const speed = document.getElementById('speed');
+      const pause = document.getElementById('pause');
+      const capture = document.getElementById('capture');
+      document.querySelector('form').hidden = q.get('ui') === '0';
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.shadowMap.enabled = true;
+      document.body.appendChild(renderer.domElement);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(q.get('bg') === 'light' ? 0x83939c : 0x172230);
+      const pm = new THREE.PMREMGenerator(renderer);
+      scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = .48;
+      const key = new THREE.DirectionalLight(0xfff3e5, 2.85);
+      key.position.set(1.25, 1.65, 1.55);
+      key.castShadow = true;
+      Object.assign(key.shadow.camera, { left: -.63, right: .63, top: .57, bottom: -.55, near: .5, far: 4.6 });
+      key.shadow.mapSize.set(1024, 1024);
+      key.shadow.normalBias = .0008;
+      key.shadow.bias = -.0001;
+      const rim = new THREE.DirectionalLight(0xb4d7fc, 1.25);
+      rim.position.set(-.85, .9, -1.55);
+      scene.add(key, rim, new THREE.HemisphereLight(0xe2edff, 0x51463f, .66));
+
+      // o Jerry de verdade, no poleiro (a ave fica na origem)
+      const jm = buildJerryModel();
+      jm.group.position.y = -PERCH_BIRD_Y;
+      scene.add(jm.group);
+
+      const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 20);
+      const ctl = new OrbitControls(cam, renderer.domElement);
+      const views = {
+        side: [1.30, .10, .04], front: [0, .17, 1.26], three: [.98, .11, .86],
+        back: [-.60, .34, -1.09], face: [.39, .075, .37], feet: [.25, .02, .33],
+      };
+      const flyViews = { three: [1.05, .50, .95], back: [-.53, .44, -1.16], side: [1.24, .23, .45], front: [0, .33, 1.49] };
+      const requestedView = q.get('view');
+      angle.value = requestedView in views ? requestedView : 'three';
+      motion.value = q.get('talk') === '1' ? 'talk' : Number(q.get('fly')) > .5 ? 'flight' : 'perch';
+      if (['perch', 'flight', 'cycle', 'talk', 'mouth'].includes(q.get('motion'))) motion.value = q.get('motion');
+      let still = q.get('still') === '1' || q.has('phase');
+      const fixedPhase = q.has('phase') ? Number(q.get('phase')) : undefined;
+      let time = 0;
+      let previous = 0;
+
+      function reframe() {
+        const flying = ['flight', 'cycle'].includes(motion.value);
+        const view = angle.value;
+        const target = view === 'face' ? [0, .165, .070] : view === 'feet' ? [0, -.117, 0] : [0, flying ? .045 : -.076, flying ? -.058 : -.082];
+        ctl.target.set(...target);
+        cam.position.set(...((flying && flyViews[view]) || views[view])).multiplyScalar(flying ? Math.max(1, 1.05 / cam.aspect) : 1).add(ctl.target);
+        ctl.update();
+      }
+
+      function pose(dt) {
+        time += dt;
+        const cycle = motion.value === 'cycle';
+        const stage = time % 6;
+        const airborne = cycle && stage > 1 && stage < 4.45;
+        const height = airborne ? .22 * THREE.MathUtils.smoothstep(stage, 1, 1.6) * (1 - THREE.MathUtils.smoothstep(stage, 3.82, 4.55)) : 0;
+        jm.bird.position.y = PERCH_BIRD_Y + height;
+        jm.perch.visible = motion.value !== 'flight';
+        jm.animate(dt, {
+          fly: +(motion.value === 'flight' || airborne),
+          land: +(cycle && stage > 3.8 && stage < 4.45),
+          look: motion.value === 'flight' ? 0 : Math.sin(time * .78) * .29,
+          talk: motion.value === 'talk',
+          gape: motion.value === 'mouth' ? .64 : 0,
+          t: time,
+          phase: fixedPhase,
+        });
+      }
+
+      angle.addEventListener('change', reframe);
+      motion.addEventListener('change', () => {
+        if (motion.value === 'cycle') time = 0;
+        if (still) for (let i = 0; i < 36; i++) pose(1 / 60);
+        reframe();
+      });
+      pause.textContent = still ? 'Reproduzir' : 'Pausar';
+      pause.addEventListener('click', () => {
+        still = !still;
+        pause.textContent = still ? 'Reproduzir' : 'Pausar';
+      });
+      capture.addEventListener('click', () => {
+        renderer.render(scene, cam);
+        renderer.domElement.toBlob((blob) => {
+          if (!blob) return;
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = `jerry-${motion.value}-${angle.value}.jpg`;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        }, 'image/jpeg', .95);
+      });
+      addEventListener('resize', () => {
+        renderer.setSize(innerWidth, innerHeight);
+        cam.aspect = innerWidth / innerHeight;
+        cam.updateProjectionMatrix();
+        reframe();
+      });
+      reframe();
+      for (let i = 0; i < 60; i++) pose(1 / 60);
+      renderer.setAnimationLoop((now) => {
+        const dt = Math.min(.05, (now - (previous || now)) / 1000);
+        previous = now;
+        if (!still) pose(dt * Number(speed.value));
+        ctl.update();
+        renderer.render(scene, cam);
+      });
+    </script>
+  </body>
+</html>

@@ -33,6 +33,12 @@ export class UIInput {
     if (d.sell) return this._shop('sell', d.sell);
     if (d.sellclip !== undefined) return this._shop('clip', d.sellclip);
     if (d.use) {
+      const it = ITEMS[d.use];
+      if (it.weapon || it.quick >= 5) {
+        this.close(); // empunhar/arremessar: volta para o jogo
+        useItem(g, d.use);
+        return;
+      }
       useItem(g, d.use);
       return this.openInventory();
     }

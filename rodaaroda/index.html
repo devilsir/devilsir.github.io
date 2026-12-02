@@ -21,7 +21,7 @@
   <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/roda-a-roda.jpg">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/rodaaroda/#webpage","url":"https://devilsir.github.io/rodaaroda/","name":"Roda a Roda — Jogo educativo de palavras e vocabulário","description":"Gire a roda, descubra letras e resolva enigmas de palavras usando pistas. Pratique vocabulário e raciocínio sozinho ou em grupo.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/roda-a-roda.jpg"}}</script>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./styles.css?v=20261003-clean3">
+  <link rel="stylesheet" href="./styles.css?v=20261201-bank2">
   <script type="importmap">
   {
     "imports": {
@@ -95,7 +95,7 @@
   </section>
 
   <main class="game-shell is-setup">
-    <div class="show-tools" aria-label="Controles gerais"><button id="centralButton" type="button">CENTRAL</button><button id="fullscreenButton" type="button">TELA CHEIA</button><button id="muteButton" type="button" aria-pressed="false" aria-label="Silenciar áudio">MUDO</button><label class="volume-control"><span>VOLUME</span><input id="volumeControl" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Volume geral"></label></div>
+    <div class="show-tools" aria-label="Controles gerais"><button id="centralButton" type="button">CENTRAL</button><button id="historyButton" data-open-platform="history" type="button">HISTÓRICO</button><button id="fullscreenButton" type="button">TELA CHEIA</button><button id="muteButton" type="button" aria-pressed="false" aria-label="Silenciar áudio">MUDO</button><label class="volume-control"><span>VOLUME</span><input id="volumeControl" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Volume geral"></label></div>
     <header class="show-header" aria-label="Placar do jogo">
       <div class="score-card">
         <span id="playerDisplay">JOGADOR 1</span>
@@ -191,7 +191,7 @@
         <div id="scoreFeedback" class="score-feedback" aria-live="polite"></div>
 
         <div class="solve-panel" id="solvePanel" hidden>
-          <input id="solveInput" type="text" placeholder="Digite a frase inteira" autocomplete="off">
+          <input id="solveInput" type="text" placeholder="Digite a palavra ou expressão inteira" autocomplete="off">
           <button id="confirmSolveButton" class="game-button game-button--confirm" type="button">CONFIRMAR</button>
         </div>
 
@@ -232,15 +232,15 @@
   </main>
 
   <script>
-    window.RODA_A_RODA_BUILD = '20261003-clean3';
+    window.RODA_A_RODA_BUILD = '20261201-bank2';
     try {
       navigator.serviceWorker?.getRegistrations?.().then((registrations) => {
         registrations.forEach((registration) => registration.unregister());
       }).catch(() => {});
     } catch (_) {}
   </script>
-  <script src="./config.js?v=20261003-clean3"></script>
-  <script type="module" src="./app.js?v=20261003-clean3"></script>
+  <script src="./config.js?v=20261201-bank2"></script>
+  <script type="module" src="./app.js?v=20261201-bank2"></script>
 <!-- Informações sobre o projeto: painel editorial acessível, independente da lógica do jogo. -->
 <!-- DS-PROJECT-INFO-MODAL:v2 -->
 <dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">

@@ -11,6 +11,7 @@ import { BuildPlacement } from './placement.js';
 import { BuildPieces } from './pieces.js';
 import { BuildDefenses } from './defenses.js';
 import { BuildPower } from './power.js';
+import { BuildCraft } from './crafting.js';
 
 export class BuildSystem {
   constructor(game) {
@@ -84,6 +85,7 @@ export class BuildSystem {
 
   /** Reconstrói a base salva deste nível. */
   onLevelLoad(level) {
+    for (const p of this.live || []) p.fireSnd?.stop(0.1); // sons em loop das peças do nível anterior
     this.level = level;
     this.live = [];
     this.ghost = null;
@@ -196,7 +198,7 @@ export class BuildSystem {
       .join('');
     const res = free
       ? '<span class="res free">Modo criativo: recursos infinitos</span>'
-      : RESOURCE_IDS.map((id) => `<span class="res ${cur.cost[id] && inv.count(id) < cur.cost[id] ? 'lack' : ''}"><i style="background:${ITEMS[id].color}"></i>${ITEMS[id].short || ITEMS[id].name} ${inv.count(id)}</span>`).join('');
+      : RESOURCE_IDS.filter((id) => cur.cost[id] || inv.count(id) > 0).map((id) => `<span class="res ${cur.cost[id] && inv.count(id) < cur.cost[id] ? 'lack' : ''}"><i style="background:${ITEMS[id].color}"></i>${ITEMS[id].short || ITEMS[id].name} ${inv.count(id)}</span>`).join('');
     this.hud.innerHTML = `<div class="bb-head"><b>CONSTRUÇÃO</b><span class="bb-keys"><kbd>Z</kbd><kbd>X</kbd> categoria</span></div>
       <div class="bb-tabs">${tabs}</div>
       <div class="pieces">${list}</div>
@@ -223,7 +225,7 @@ export class BuildSystem {
         p.group.position.x = geo.cx;
       }
       if (p.door) {
-        const near = Math.hypot(pp.x - p.center.x, pp.z - p.center.z) < 1.9 && !g.player.hidden;
+        const near = (Math.hypot(pp.x - p.center.x, pp.z - p.center.z) < 1.9 && !g.player.hidden) || (g.party?.members || []).some((m) => m.visible && Math.hypot(m.pos.x - p.center.x, m.pos.z - p.center.z) < 1.9); // amigos também abrem
         if (near !== p.door.open) {
           p.door.open = near;
           g.audio.slide(p.center);
@@ -243,6 +245,7 @@ export class BuildSystem {
       }
     }
     this._powerUpdate(dt);
+    this._craftUpdate(dt, level);
     if (this.active) this.updateGhost();
   }
 
@@ -252,8 +255,8 @@ export class BuildSystem {
     const G = this.grid();
     const gx = Math.floor(x / G);
     const gz = Math.floor(z / G);
-    return this.live.some((p) => p.def.id === 'floor' && p.rec.gx === gx && p.rec.gz === gz) ? 0 : null;
+    return this.live.some((p) => (p.def.id === 'floor' || p.def.id === 'stonefloor') && p.rec.gx === gx && p.rec.gz === gz) ? 0 : null;
   }
 }
 
-applyMixins(BuildSystem, BuildPlacement, BuildPieces, BuildDefenses, BuildPower);
+applyMixins(BuildSystem, BuildPlacement, BuildPieces, BuildDefenses, BuildPower, BuildCraft);

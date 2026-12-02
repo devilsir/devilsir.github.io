@@ -1946,3 +1946,16 @@ body.intro-paused #pause-save-btn {
 body.intro-paused #pause .intro-only {
   display: block;
 }
+
+/* grupo: amigo ferido (game/party/party.js) */
+#party .pm b.hurt {
+  color: #ff6a55;
+  font-size: 0.8em;
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+/* diário → grupos: aliado / neutro / inimigo */
+.side-aliado { color: #7dffa0; }
+.side-neutro { color: #c9c3b0; }
+.side-inimigo { color: #ff6a5a; }

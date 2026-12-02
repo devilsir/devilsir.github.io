@@ -130,6 +130,17 @@ export class GameUI {
     hidePause() {
         this.hideElement("pause-menu");
     }
+    get gameplayInputBlocked() {
+        return this.tacticalQuestionOpen || this.finaleOverlayOpen ||
+            this.root.querySelector(".screen:not(.hidden)") !== null;
+    }
+    closeSettingsOrTips() {
+        const close = this.root.querySelector("#settings-screen:not(.hidden) [data-settings-close], #tips-screen:not(.hidden) #tips-close");
+        if (!close)
+            return false;
+        close.click();
+        return true;
+    }
     showInventory(items, onClose) {
         this.get("inventory-count").textContent = `${items.length} ${items.length === 1 ? "item" : "itens"}`;
         const list = this.get("inventory-list");
@@ -150,6 +161,9 @@ export class GameUI {
     showSettings(settings, callbacks, accessibilityOnly = false) {
         this.currentSettings = settings;
         const panel = this.get("settings-screen");
+        const previousFocus = document.activeElement;
+        const menus = this.root.querySelectorAll("#main-menu:not(.hidden), #pause-menu:not(.hidden)");
+        menus.forEach((menu) => { menu.inert = true; });
         panel.classList.remove("hidden");
         panel.querySelector("[data-settings-title]").textContent = accessibilityOnly
             ? "ACESSIBILIDADE"
@@ -175,6 +189,11 @@ export class GameUI {
         const saveButton = panel.querySelector("[data-settings-save]");
         const resetButton = panel.querySelector("[data-settings-reset]");
         const closeButton = panel.querySelector("[data-settings-close]");
+        const close = () => {
+            this.hideElement("settings-screen");
+            menus.forEach((menu) => { menu.inert = false; });
+            previousFocus?.focus({ preventScroll: true });
+        };
         saveButton.onclick = () => {
             const next = {};
             fields.forEach((field) => {
@@ -189,13 +208,15 @@ export class GameUI {
                 next[key] = value;
             });
             callbacks.onSave(next);
-            this.hideElement("settings-screen");
+            close();
         };
         resetButton.onclick = callbacks.onReset;
         closeButton.onclick = () => {
-            this.hideElement("settings-screen");
+            close();
             callbacks.onClose();
         };
+        panel.querySelector(".panel").scrollTop = 0;
+        panel.querySelector("[data-setting-row]:not(.hidden) [data-setting]")?.focus();
     }
     get finaleOverlayOpen() {
         return this.root.querySelector("#final-credits-overlay[open], #post-credits-overlay[open]") !== null;
@@ -225,8 +246,7 @@ export class GameUI {
         <h2>${this.escape(stats.ending)}</h2>
         <div class="credits-gap"></div>
         <h3>UMA PRODUÇÃO PROCEDURAL</h3>
-        <p>Direção criativa e conceito: Timbó</p>
-        <p>Desenvolvimento, sistemas e integração: OpenAI · GPT-5.6 Thinking</p>
+        <p>Direção criativa e conceito: Lucas Xavier Nardelli</p>
         <p>Motor: Babylon.js · TypeScript · Vite</p>
         <p>Materiais, cenários, personagens e áudio: gerados em tempo de execução</p>
         <div class="credits-gap"></div>
@@ -328,6 +348,8 @@ export class GameUI {
     }
     setInteractionPrompt(text) {
         const prompt = this.get("interaction-prompt");
+        if (prompt.textContent === (text ?? "") && prompt.hidden === !text)
+            return;
         prompt.textContent = text ?? "";
         prompt.classList.toggle("hidden", !text);
         prompt.toggleAttribute("hidden", !text);
@@ -416,37 +438,6 @@ export class GameUI {
         this.documentCloseHandler = onClose ?? null;
         this.showElement("document-viewer");
         this.get("document-close").onclick = () => this.closeDocument();
-    }
-    /**
-     * Closes the top-most piece of readable gameplay text. Returning true lets
-     * the input layer consume E/Escape instead of also triggering another
-     * interaction or opening the pause menu on the same key press.
-     */
-    dismissGameplayText() {
-        const documentViewer = this.get("document-viewer");
-        if (!documentViewer.classList.contains("hidden")) {
-            this.closeDocument();
-            return true;
-        }
-        const subtitle = this.get("subtitle");
-        if (!subtitle.classList.contains("hidden")) {
-            window.clearTimeout(this.subtitleTimer);
-            subtitle.classList.add("hidden");
-            return true;
-        }
-        const toast = this.get("toast");
-        if (!toast.classList.contains("hidden")) {
-            window.clearTimeout(this.toastTimer);
-            toast.classList.add("hidden");
-            return true;
-        }
-        const caption = this.get("sound-caption");
-        if (!caption.classList.contains("hidden")) {
-            window.clearTimeout(this.captionTimer);
-            caption.classList.add("hidden");
-            return true;
-        }
-        return false;
     }
     playOpeningFilm(onSkip, onCue) {
         return playIllustratedOpening(this.get("cinematic"), this.currentSettings, onSkip, onCue);
@@ -623,11 +614,12 @@ export class GameUI {
     closeDocument() {
         const viewer = this.get("document-viewer");
         if (viewer.classList.contains("hidden"))
-            return;
+            return false;
         this.hideElement("document-viewer");
         const handler = this.documentCloseHandler;
         this.documentCloseHandler = null;
         handler?.();
+        return true;
     }
     showElement(id) {
         this.get(id).classList.remove("hidden");
@@ -687,6 +679,7 @@ export class GameUI {
             <button class="ui-button primary" data-menu-action="new">NOVO JOGO</button>
             <button class="ui-button" data-menu-action="continue">CONTINUAR</button>
             <button class="ui-button" data-menu-action="load">CARREGAR</button>
+            <button class="ui-button" data-menu-action="catalog">CATÁLOGO DE ASSETS</button>
             <button class="ui-button" data-menu-action="tips">DICAS</button>
             <button class="ui-button" data-menu-action="settings">CONFIGURAÇÕES</button>
             <button class="ui-button" data-menu-action="accessibility">ACESSIBILIDADE</button>
@@ -735,7 +728,7 @@ export class GameUI {
           </div>
           <ol id="tips-list" class="tips-list"></ol>
           <div class="tips-controls">
-            <strong>CONTROLES:</strong> WASD andar · Mouse olhar · E interagir · Clique esquerdo atacar/usar · Botão direito golpe pesado · F tocha · H guia luminoso · Tab inventário · Shift correr · C agachar · Esc pausar
+            <strong>CONTROLES:</strong> WASD andar · Mouse olhar · Arraste para olhar se o navegador não capturar o ponteiro · E interagir · Clique esquerdo atacar/usar · Botão direito golpe pesado · F tocha · H guia luminoso · Tab inventário · Shift correr · C agachar · Esc pausar
           </div>
           <div class="settings-actions">
             <button class="ui-button primary" id="tips-close">VOLTAR</button>
@@ -783,7 +776,7 @@ export class GameUI {
         <div class="panel">
           <div class="kicker">Créditos</div>
           <h2>ATRAÇÃO FINAL</h2>
-          <p>Direção criativa e conceito: Timbó.</p>
+          <p>Direção criativa e conceito: Lucas Xavier Nardelli.</p>
           <p>Campanha procedural. As faixas abaixo foram recortadas e adaptadas para reprodução local no jogo.</p>
           <div class="kicker">Trilha sonora</div>
           <ul>
@@ -805,21 +798,27 @@ export class GameUI {
       </div>
 
       <div id="hud" class="hidden">
-        <div id="objective"></div>
-        <div id="interaction-prompt" class="hidden" role="status" aria-live="polite"></div>
-        <div id="crosshair"></div>
-        <div id="status">
-          <div class="meter"><div class="meter-label">VIDA</div><div class="meter-track"><div id="health-fill" class="meter-fill"></div></div></div>
-          <div class="meter"><div class="meter-label">TOCHA</div><div class="meter-track"><div id="fuel-fill" class="meter-fill"></div></div></div>
-          <div class="meter compact"><div class="meter-label">ARMADURA</div><div class="meter-track"><div id="armor-fill" class="meter-fill"></div></div></div>
-          <div class="meter compact"><div class="meter-label">FÔLEGO</div><div class="meter-track"><div id="stamina-fill" class="meter-fill"></div></div></div>
-          <div id="lives-count">VIDAS 3</div>
-          <div id="inventory-mini"></div>
+        <div class="hud-top">
+          <div id="objective"></div>
+          <div id="sound-caption" class="hidden"></div>
         </div>
-        <div id="subtitle" class="hidden"></div>
-        <div id="sound-caption" class="hidden"></div>
-        <div id="noise-indicator" class="hidden"><span>RUÍDO</span><div class="noise-track"><div id="noise-fill"></div></div></div>
-        <div id="toast" class="hidden"></div>
+        <div id="crosshair"></div>
+        <div class="hud-bottom">
+          <div id="subtitle" class="hidden"></div>
+          <div id="interaction-prompt" class="hidden" role="status" aria-live="polite"></div>
+          <div class="hud-notices">
+            <div id="toast" class="hidden"></div>
+            <div id="noise-indicator" class="hidden"><span>RUÍDO</span><div class="noise-track"><div id="noise-fill"></div></div></div>
+          </div>
+          <div id="status">
+            <div class="meter"><div class="meter-label">VIDA</div><div class="meter-track"><div id="health-fill" class="meter-fill"></div></div></div>
+            <div class="meter"><div class="meter-label">TOCHA</div><div class="meter-track"><div id="fuel-fill" class="meter-fill"></div></div></div>
+            <div class="meter compact"><div class="meter-label">ARMADURA</div><div class="meter-track"><div id="armor-fill" class="meter-fill"></div></div></div>
+            <div class="meter compact"><div class="meter-label">FÔLEGO</div><div class="meter-track"><div id="stamina-fill" class="meter-fill"></div></div></div>
+            <div id="lives-count">VIDAS 3</div>
+            <div id="inventory-mini"></div>
+          </div>
+        </div>
         <div id="damage-vignette" class="damage-vignette"></div>
         <div id="flash" class="flash"></div>
         <div id="corruption-overlay" class="corruption-overlay"></div>
@@ -847,13 +846,9 @@ export class GameUI {
 
       <dialog id="cinematic" class="screen hidden" aria-label="Filme de abertura">
         <div class="opening-frame">
-          <div class="opening-copy" role="status" aria-live="polite" aria-atomic="true">
-            <p class="opening-marker"></p>
-            <h1 class="opening-title"></h1>
-            <p class="opening-detail"></p>
-          </div>
-          <p class="opening-subtitle"></p>
-          <span class="opening-progress" aria-hidden="true"></span>
+          <canvas class="opening-painting" width="1152" height="648" aria-hidden="true"></canvas>
+          <h1 class="opening-title" hidden></h1>
+          <p class="opening-subtitle" role="status" aria-live="polite" aria-atomic="true" hidden></p>
         </div>
         <button id="skip-film" class="ui-button" aria-label="Pular filme de abertura">PULAR</button>
       </dialog>

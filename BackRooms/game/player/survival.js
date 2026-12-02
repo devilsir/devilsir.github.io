@@ -53,7 +53,8 @@ export class PlayerSurvival {
     // nível de luz percebido
     const LC = biome.lights;
     const fixtureLight = smooth(LC.distance * 0.9 * LIGHT_RANGE, 1.0, level.nearestLit) * level.nearestLevel;
-    const light = Math.min(1, fixtureLight + (this.flashOn && this.flashlight.intensity > 1 ? 0.35 : 0) + biome.hemi.intensity * 0.12);
+    const fire = (g.gear?.flameLight || 0) + (g.build?.fireLight?.(this.pos) || 0); // isqueiro/fósforo, fogueira, forja
+    const light = Math.min(1, fixtureLight + (this.flashOn && this.flashlight.intensity > 1 ? 0.35 : 0) + fire + biome.hemi.intensity * 0.12);
     this.fixtureLight = fixtureLight;
     const dark = 1 - light;
     let drain = biome.sanityDrain * (0.4 + dark * 1.6);
@@ -90,6 +91,7 @@ export class PlayerSurvival {
   toggleFlashlight() {
     const g = this.game;
     if (this.hidden) return;
+    if (this.flashBlocked > 0) return g.audio.flashlightClick(true); // susto: a lanterna "morreu" (game/scares.js)
     if (this.battery <= 0.02 && !this.flashOn) {
       g.audio.flashlightClick(true);
       g.toast('Sem bateria…');

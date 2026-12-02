@@ -19,7 +19,6 @@ export class HorrorLightingSystem {
     glow;
     pipeline;
     elapsed = 0;
-    scanAccumulator = 0;
     editorMode = false;
     editorFill;
     editorKey;
@@ -34,8 +33,8 @@ export class HorrorLightingSystem {
         this.scene.fogDensity = safeMode ? 0.014 : 0.019;
         this.scene.ambientColor = new Color3(0.012, 0.014, 0.02);
         const image = this.scene.imageProcessingConfiguration;
-        image.contrast = 1.38;
-        image.exposure = 0.78;
+        image.contrast = 1.16;
+        image.exposure = 0.90;
         image.toneMappingEnabled = true;
         image.vignetteEnabled = true;
         image.vignetteWeight = 2.6;
@@ -195,14 +194,13 @@ export class HorrorLightingSystem {
         this.elapsed += deltaSeconds;
         if (this.editorMode)
             return;
-        this.scanAccumulator += deltaSeconds;
-        if (this.scanAccumulator > 1.5) {
-            this.scanAccumulator = 0;
-            this.rescanLights();
-        }
-        for (const tracked of this.tracked.values()) {
+        for (const [id, tracked] of this.tracked) {
             const light = tracked.light;
-            if (!light || light.isDisposed?.())
+            if (light.isDisposed()) {
+                this.tracked.delete(id);
+                continue;
+            }
+            if (!light.isEnabled())
                 continue;
             // Chapter logic may change a light after the horror pass. When that happens,
             // treat the new value as the authored source intensity instead of overriding it.

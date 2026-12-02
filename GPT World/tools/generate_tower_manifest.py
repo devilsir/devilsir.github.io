@@ -62,13 +62,13 @@ ALWAYS_HAZARD_SOURCES = {
     "agua tropical", "agua subterranea", "lago cristalino", "agua arcana",
 }
 MIXED_HAZARD_SOURCES = {
-    "areia e agua", "beira mar", "rocha costeira", "terreno campestre", "plantacao irrigada",
+    "beira mar", "rocha costeira", "terreno campestre", "plantacao irrigada",
     "palafita sombria", "ruina do cemiterio", "vortice arcano", "plataforma arcana",
 }
 TRANSITION_SOURCES = {
     "margem gelada", "beira mar", "rocha costeira", "penhasco com musgo", "penhasco musgoso",
-    "penhasco gelado", "penhasco rochoso", "penhasco vulcanico", "agua tropical", "rio de lava",
-    "lago cristalino", "cachoeira da floresta", "cachoeira tropical", "ilha flutuante", "palafita sombria",
+    "penhasco gelado", "penhasco rochoso", "penhasco vulcanico",
+    "cachoeira da floresta", "cachoeira tropical", "ilha flutuante", "palafita sombria",
 }
 PATH_ASSET_ALLOWLIST: set[str] = set()
 ROLE_OVERRIDES = {
@@ -112,33 +112,36 @@ def infer_presentation(
     text = normalized(f"{name} {csv_category}")
     bx, by, bw, bh = bounds
     scale_class = infer_scale_class(text, semantics["category"], semantics["building"], semantics["wall"])
-    class_height = {"tiny": 38, "small": 64, "medium": 100, "large": 154, "architecture": 224}[scale_class]
+    class_height = {"tiny": 32, "small": 50, "medium": 78, "large": 112, "architecture": 144}[scale_class]
 
-    # A few semantic families need stronger silhouettes than their source-file
-    # dimensions suggest. These are class rules, not per-file hand placement.
+    # Balanced world-space heights relative to the 82px player sprite.
     if has_phrase(text, ("arvore", "pinheiro", "palmeira")):
-        class_height = 168
+        class_height = 122
     elif has_phrase(text, ("cristal", "obelisco")):
-        class_height = 126 if scale_class != "large" else 158
-    elif has_phrase(text, ("placa", "poste")):
-        class_height = 72
+        class_height = 94 if scale_class != "large" else 114
+    elif has_phrase(text, ("placa", "poste", "lanterna")):
+        class_height = 66
     elif has_phrase(text, ("rocha", "pedra")):
-        class_height = 86 if scale_class != "large" else 136
+        class_height = 66 if scale_class != "large" else 96
     elif semantics["altar"]:
-        class_height = 132
+        class_height = 94
     elif semantics["building"]:
-        class_height = 230
-        if has_phrase(text, ("castelo", "fortaleza", "templo", "torre", "mausoleu")):
-            class_height = 270
+        class_height = 136
+        if has_phrase(text, ("castelo", "fortaleza", "templo", "torre", "mausoleu", "arco", "farol")):
+            class_height = 148
         elif has_phrase(text, ("cabana", "tenda", "mercado")):
-            class_height = 204
+            class_height = 122
 
     aspect = bw / max(1, bh)
-    if scale_class == "architecture" and aspect > 1.8:
-        class_height *= 0.88
+    if scale_class == "architecture" and aspect > 1.5:
+        class_height *= 0.85
     if scale_class in {"tiny", "small"} and aspect < 0.48:
-        class_height *= 1.08
-    recommended = round(clamp_number(class_height, 28, 330), 1)
+        class_height *= 1.05
+    # Cap both upscaling (<= 1.65x natural pixels) and visual width (<= 156px) so no sprite becomes giant or blurry
+    max_crisp_height = max(28.0, bh * (1.45 if scale_class in {"large", "architecture"} else 1.65))
+    max_width_height = 156.0 / max(0.35, aspect)
+    class_height = min(class_height, max_crisp_height, max_width_height)
+    recommended = round(clamp_number(class_height, 26, 148), 1)
     random_range = {"tiny": (.94, 1.06), "small": (.95, 1.06), "medium": (.95, 1.05), "large": (.97, 1.04), "architecture": (1, 1)}[scale_class]
     allows_random = scale_class != "architecture" and not semantics["altar"]
     minimum = round(recommended * random_range[0], 1)
@@ -299,9 +302,13 @@ def infer_semantics(
     weight = 1
     if category == "terrain": weight = 6
     elif category == "decoration": weight = 5
-    elif category == "prop": weight = 3
+    elif category == "prop": weight = 4
     elif category == "path": weight = 4
-    elif category == "structure": weight = 2
+    elif category == "structure": weight = 3
+    if bw >= 110 and bh >= 110 and category in {"structure", "prop", "decoration"}:
+        weight += 3
+    if any(tag in normalized(name) for tag in ("099", "arco glacial", "arco coralino", "farol costeiro", "obelisco sombrio", "coluna runica", "lanterna outonal", "coluna outonal")):
+        weight += 8
     if width > 320 or height > 320: weight = max(1, weight - 1)
 
     radius = 0
@@ -604,7 +611,11 @@ def harmonize_presentations(assets: list[dict]) -> None:
         target = float(median(float(entry.get("recommendedWorldHeight", 64)) for entry in entries))
         for entry in entries:
             previous = max(1, float(entry.get("recommendedWorldHeight", target)))
-            harmonized = round(clamp_number(previous, target * .9, target * 1.1), 1)
+            bounds = entry.get("bounds") or [0, 0, 64, 64]
+            bw, bh = max(1, float(bounds[2])), max(1, float(bounds[3]))
+            max_crisp = min(148.0, bh * 1.65, 156.0 * (bh / bw))
+            harmonized = round(min(max_crisp, clamp_number(previous, target * .93, target * 1.07)), 1)
+            harmonized = max(24.0, harmonized)
             factor = harmonized / previous
             entry["recommendedWorldHeight"] = harmonized
             scale_range = entry.get("randomScaleRange", [1, 1])

@@ -17,6 +17,20 @@ const ROLE = { guard: 'guarda M.E.G.', trader: 'comerciante B.N.T.G.', survivor:
 const SILENT = /^(voltar|\[)/i; // opções "de menu": não viram fala do jogador
 
 export class UIDialogue {
+  updateJerryPortrait(dt) {
+    if (this.phase !== 'npc' || this.npc.kind !== 'jerry') return;
+    this._jerryPortraitT = (this._jerryPortraitT || 0) - dt;
+    if (this._jerryPortraitT > 0) return;
+    this._jerryPortraitT = .11;
+    const image = document.querySelector('.rs-npc .rs-head img');
+    const talking = this.npc.talkT > 0 || this.npc.voices.speaking('jerry');
+    if (image && (talking || this._jerryPortraitWasTalking)) {
+      const frame = safe(() => renderPortrait(this.game, this.npc));
+      if (frame) image.src = frame;
+    }
+    this._jerryPortraitWasTalking = talking;
+  }
+
   openDialogue(npc, node = null) {
     if (this.npc !== npc || this.kind !== 'dialogue') {
       this._faces = { npc: safe(() => renderPortrait(this.game, npc)), me: safe(() => renderPlayerPortrait(this.game)) };

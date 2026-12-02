@@ -20,6 +20,7 @@ export class AudioSamples {
         this.sampleManifest = manifest;
         const jobs = [];
         for (const [key, files] of Object.entries(manifest)) {
+          if (key.startsWith('stream_')) continue; // trilhas longas: streaming (sfx-horror.js)
           for (const f of files) {
             jobs.push(
               fetch(BASE + f)

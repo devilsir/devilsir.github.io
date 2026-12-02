@@ -1,7 +1,19 @@
 "use strict";
 
 globalThis.QuimiCraftDivineModels={
-  create(THREE,part,jointLeg,jointArm){
+  create(THREE,part,rawJointLeg,rawJointArm){
+    const jointLeg=(parent,rig,x,z,hipY,total,thick,mat,footMat,phase=0)=>{
+      const upper=rawJointLeg(parent,rig,x,z,hipY,total,thick,mat,footMat,phase);
+      const foot=upper.userData.lower?.children[1];
+      if(foot)foot.position.z*=-1;
+      return upper;
+    };
+    const jointArm=(parent,rig,x,y,z,mat,handMat,total=.68,thick=.2)=>{
+      const upper=rawJointArm(parent,rig,x,y,z,mat,handMat,total,thick);
+      const hand=upper.userData.lower?.children[1];
+      if(hand)hand.position.z*=-1;
+      return upper;
+    };
     const gem=new THREE.OctahedronGeometry(1);
     const shard=new THREE.IcosahedronGeometry(1);
     const spike=new THREE.ConeGeometry(.5,1,5);
@@ -273,6 +285,42 @@ globalThis.QuimiCraftDivineModels={
           strut(arm.userData.lower,metal,[0,-.20,.36],[0,.16,.20],.045);
           strut(arm.userData.lower,bone,[0,-.60,.21],[0,.16,.20],.016);
         }
+        if(role==="soldier"){
+          // Dedicated Divine Soldier gear: heavy armor pauldron + crested war-helm + sigil tower shield + temple pike!
+          shape(arm,shard,metal,[side*.08,.06,0],[.26,.24,.24],[0,0,-side*.22]);
+          if(side===1){
+            strut(arm.userData.lower,shadow,[0,-.55,.15],[0,.78,.15],.065);
+            shape(arm.userData.lower,spike,metal,[0,.98,.15],[.14,.42,.10]);
+            luminous(arm.userData.lower,glyph,metal,[0,.74,.17],.095);
+          }else{
+            part(arm.userData.lower,metal,[0,-.22,.24],[.38,.66,.085]);
+            part(arm.userData.lower,cloth,[0,-.22,.29],[.28,.52,.04]);
+            if(data.aspect)rankSeal(arm.userData.lower,data.aspect,glyph,metal,[0,-.22,.33],.14);
+          }
+        }
+        if(role==="citizen"){
+          // Dedicated Divine Citizen gear: warm shoulder satchel + glowing temple lantern!
+          if(side===1){
+            const h=arm.userData.lower;
+            strut(h,metal,[0,-.28,.16],[0,-.50,.16],.028);
+            part(h,metal,[0,-.52,.16],[.16,.04,.16]);
+            part(h,metal,[0,-.68,.16],[.16,.04,.16]);
+            shape(h,gem,glyph,[0,-.60,.16],[.075,.095,.075]);
+          }else{
+            part(arm.userData.lower,cloth,[0,-.24,.16],[.22,.24,.14]);
+            part(arm.userData.lower,metal,[0,-.15,.22],[.18,.04,.04]);
+          }
+        }
+      }
+      if(role==="soldier"){
+        // Crested soldier war-helm & armored chest cuirass
+        part(body,metal,[0,1.24,.22],[width*.86,.52,.16]);
+        part(head,metal,[0,.24,.02],[headWidth*2.1,.16,.34]);
+        shape(head,spike,glyph,[0,.44,.02],[.10,.28,.16],[-.14,0,0]);
+      }else if(role==="citizen"){
+        // Civilian hooded shawl & woven supply pack
+        part(body,cloth,[0,1.42,-.24],[width*.84,.24,.24]);
+        part(body,detail,[0,1.10,-.30],[.34,.42,.22]);
       }
       if(scaled){
         for(let i=0;i<5;i++)shape(head,spike,detail,[0,.44-i*.042,.18-i*.095],[.11,.19,.14],[-.35,0,0]);
@@ -566,21 +614,39 @@ globalThis.QuimiCraftDivineModels={
         shape(body,shard,armor,[side*2.35,8.30,-.13],[1.34,1.24,1.19]);
         shape(body,gem,copper,[side*2.61,8.5,.77],[.79,1.02,.45],[0,0,side*.20]);
         shape(body,spike,shadow,[side*2.84,9.53,-.43],[1.04,2.15,1.03],[0,0,-side*.33]);
+        shape(body,gem,flame,[side*2.84,10.72,-.43],[.44,.72,.44]); // Glowing shoulder braziers!
+        // Broken forge-chains draping dramatically from each shoulder & wrist!
+        for(let c=0;c<4;c++){
+          shape(body,ring,copper,[side*(2.65+c*.16),7.25-c*.68,.48],[.34,.34,.55],[0,c%2?Math.PI/2:0,side*.2]);
+        }
         const horn=[[side*.91,.44,0],[side*1.38,1.33,-.19],[side*1.55,2.25,-.29],[side*1.36,2.83,-.36]];
         for(let i=1;i<horn.length;i++)strut(head,i===3?copper:shadow,horn[i-1],horn[i],.69-i*.15);
         for(let i=0;i<3;i++)strut(body,copper,[side*.35,6.48+i*.62,.93],[side*1.68,6.77+i*.68,.83],.29,.18);
         if(side===1){
+          // Colossal Runed Insurgent Greatsword!
           const grip=arm.userData.lower;
-          strut(grip,copper,[0,-2.77,.55],[0,1.09,.55],.28);
-          shape(grip,gem,flame,[0,-3.07,.55],[.66,1.44,.24]);
-          for(const side of sides)strut(grip,armor,[0,-2.5,.55],[side*.73,-2.12,.55],.35);
+          strut(grip,copper,[0,-2.95,.55],[0,1.25,.55],.32);
+          part(grip,copper,[0,-2.45,.55],[1.82,.38,.44]);
+          shape(grip,gem,flame,[0,-3.95,.55],[.82,2.45,.26]);
+          shape(grip,gem,copper,[0,-2.45,.72],[.46,.52,.22]);
+          for(const s of sides)strut(grip,armor,[0,-2.5,.55],[s*.88,-2.05,.55],.38);
+        }else{
+          // Left Hand: Molten Broken-Crown Chain Flail!
+          const grip=arm.userData.lower;
+          for(let c=0;c<4;c++)shape(grip,ring,copper,[0,-2.2-c*.48,.55],[.30,.30,.50],[0,c%2?Math.PI/2:0,0]);
+          shape(grip,shard,armor,[0,-4.35,.55],[.78,.78,.78]);
+          shape(grip,gem,flame,[0,-4.35,.55],[.96,.96,.38]);
         }
       }
       part(body,armor,[0,6.55,0],[3.9,4.5,2.19]);
       for(const y of [4.82,5.40,5.97])part(body,shadow,[0,y,.86],[3.12,.37,.66]);
-      luminous(body,flame,copper,[0,7.48,1.21],.96);
+      // Burning chest furnace vents & glowing core
+      for(const s of sides)part(body,flame,[s*1.28,7.38,1.16],[.38,1.12,.14],[0,0,-s*.16]);
+      luminous(body,flame,copper,[0,7.48,1.21],1.12);
       part(head,shadow,[0,.15,0],[2.08,1.82,1.72]);
       part(head,copper,[0,.55,.79],[1.72,.48,.22]);
+      // Shattered Insurgent Crown diadem floating on brow!
+      for(let k=-2;k<=2;k++)shape(head,spike,k===0?flame:copper,[k*.42,1.38,.45],[.28,.88-Math.abs(k)*.12,.28],[-.12,0,-k*.18]);
       for(let i=0;i<5;i++){
         const x=(i-2)*.53,p=pivot(body,x,8.76-Math.abs(x)*.42,-.97);
         rig.factionAnim.floaters.push({pivot:p,baseY:p.position.y,amp:.14,speed:2.1+i*.18});
@@ -596,30 +662,59 @@ globalThis.QuimiCraftDivineModels={
         shape(body,ring,gold,[0,y-.42,0],[w,w,d],[Math.PI/2,0,0]);
       }
       shape(body,shard,enamel,[0,7.12,0],[2.39,2.59,1.66]);
-      luminous(body,light,gold,[0,7.43,1.71],1.01);
+      luminous(body,light,gold,[0,7.43,1.71],1.15);
+      // Cathedral stained-glass shoulder collar & articulated Sovereign Arms!
+      for(const side of sides){
+        const arm=jointArm(g,rig,side*2.32,8.48,.10,enamel,gold,4.1,1.02);
+        shape(body,shard,gold,[side*2.36,8.74,0],[1.06,1.18,.96],[0,0,-side*.22]);
+        shape(body,gem,light,[side*2.72,9.45,.15],[.46,.92,.36],[0,0,-side*.34]);
+        if(side===1){
+          // Grand Beacon Scepter topped with orbiting Lantern Star!
+          const grip=arm.userData.lower;
+          strut(grip,gold,[0,-3.2,.68],[0,3.8,.68],.28);
+          shape(grip,ring,gold,[0,4.55,.68],[1.12,1.12,.42]);
+          const star=shape(grip,gem,light,[0,4.55,.68],[.66,1.04,.66]);
+          rig.factionAnim.spinners.push({mesh:star,axis:"y",speed:1.4});
+        }else{
+          // Open Illuminated Tome of Vows floating above left palm!
+          const grip=arm.userData.lower;
+          const tome=pivot(grip,0,-1.8,.88);
+          rig.factionAnim.floaters.push({pivot:tome,baseY:-1.8,amp:.20,speed:1.9});
+          part(tome,gold,[-.52,0,0],[1.04,1.32,.14],[0,.32,0]);
+          part(tome,gold,[.52,0,0],[1.04,1.32,.14],[0,-.32,0]);
+          part(tome,light,[0,0,.18],[.88,1.10,.08]);
+        }
+      }
       const head=rig.head=pivot(g,0,10.55,.13);
       shape(head,gem,gold,[0,0,0],[1.24,1.42,1.07]);
       part(head,enamel,[0,.05,.74],[1.30,1.27,.37]);
+      // Tall Gilded Basilica Mitre Crown!
+      shape(head,spike,gold,[0,1.72,0],[1.05,1.88,.88]);
+      shape(head,gem,light,[0,1.42,.62],[.42,.64,.24]);
       for(const side of sides){
         strut(head,gold,[side*.66,.45,.65],[side*1.01,1.48,.42],.20,.23);
         for(let i=0;i<3;i++){
-          const x=side*(2.7+i*.73),y=5.55+i*1.88;
-          const tower=pivot(body,x,y,-.42-i*.18);
+          const x=side*(3.0+i*.78),y=5.65+i*1.92;
+          const tower=pivot(body,x,y,-.48-i*.20);
           rig.factionAnim.floaters.push({pivot:tower,baseY:y,amp:.24,speed:1.55+i*.2});
-          shape(tower,gem,enamel,[0,0,0],[.63,1.45,.56]);
-          shape(tower,gem,light,[0,.23,.29],[.32,.76,.29]);
-          part(tower,gold,[0,-.59,.13],[.72,.15,.72]);
-          shape(tower,spike,gold,[0,1.24,0],[.42,.68,.48]);
+          shape(tower,gem,enamel,[0,0,0],[.66,1.52,.58]);
+          shape(tower,gem,light,[0,.23,.29],[.34,.82,.30]);
+          part(tower,gold,[0,-.59,.13],[.76,.16,.76]);
+          shape(tower,spike,gold,[0,1.28,0],[.44,.74,.50]);
         }
       }
-      orbit(body,rig,10.35,-.93,2.68,gold,light,8,.24);
+      orbit(body,rig,10.45,-.98,2.92,gold,light,8,.24);
+      orbit(body,rig,10.45,-.98,2.08,light,gold,6,-.36);
     }
 
     function drumGod(g,rig,[stone,bronze,core]){
       const body=rig.body=pivot(g,0,0,0),head=rig.head=pivot(g,0,8.10,1.28);
       shape(body,shard,stone,[0,5.34,-.34],[3.06,3.19,2.12]);
       shape(body,drum,bronze,[0,6.44,1.60],[1.63,.84,1.63],[Math.PI/2,0,0]);
-      shape(body,ring,core,[0,6.44,2.09],[1.30,1.30,.77]);
+      shape(body,ring,core,[0,6.44,2.09],[1.34,1.34,.77]);
+      // Glowing carved bronze clan-belt & dorsal monolith ridge!
+      part(body,bronze,[0,3.62,.58],[3.62,.76,2.12]);
+      luminous(body,core,bronze,[0,3.62,1.68],.62);
       for(let i=0;i<7;i++){
         const a=i*tau/7;
         part(body,bronze,[Math.cos(a)*1.48,6.44+Math.sin(a)*1.48,2.04],[.30,.44,.21],[0,0,a-Math.PI/2]);
@@ -628,14 +723,28 @@ globalThis.QuimiCraftDivineModels={
         jointLeg(g,rig,side*1.24,0,2.98,3.03,1.86,stone,shadow,side===1?Math.PI:0);
         const arm=jointArm(g,rig,side*2.83,7.27,.07,stone,shadow,5.12,1.69);
         shape(body,shard,stone,[side*2.76,7.57,-.24],[1.92,2.06,1.69]);
+        // Riveted magma-bronze clan shoulder armor plates!
+        part(body,bronze,[side*2.88,7.92,.94],[1.42,1.18,.44],[0,side*.24,0]);
+        luminous(body,core,bronze,[side*2.96,7.92,1.22],.48);
         for(let i=0;i<3;i++)shape(body,gem,i===1?bronze:stone,
           [side*(1.83+i*.51),8.87+Math.sin(i)*.53,-.84],[.58,1.73-i*.16,.66],[0,0,-side*.35]);
         shape(head,spike,bone,[side*.71,-.48,.88],[.31,1.01,.34],[0,0,-side*.30]);
+        // Braided bronze war-beard plates & horned stone-bronze war-brow!
+        shape(head,spike,bronze,[side*.92,.88,.24],[.42,1.22,.42],[.15,0,-side*.48]);
+        part(head,bronze,[side*.48,-1.04,.84],[.36,1.14,.32],[0,0,-side*.12]);
         if(side===1){
+          // Colossal Seven-Clans Runed Dual-Headed Warhammer!
           const grip=arm.userData.lower;
-          strut(grip,bronze,[0,-1.75,.85],[0,2.47,.85],.39);
-          part(grip,stone,[0,2.48,.85],[1.93,.97,1.45]);
-          part(grip,core,[0,2.48,1.56],[.77,.40,.13]);
+          strut(grip,bronze,[0,-2.15,.85],[0,2.78,.85],.44);
+          part(grip,stone,[0,2.68,.85],[2.42,1.18,1.64]);
+          part(grip,bronze,[0,2.68,.85],[2.62,.36,1.76]);
+          part(grip,core,[0,2.68,1.68],[1.05,.52,.18]);
+          for(const hs of sides)shape(grip,spike,bronze,[hs*1.48,2.68,.85],[.58,.72,.58],[0,0,-hs*Math.PI/2]);
+        }else{
+          // Left Forearm: Resonant War-Drum Buckler Shield!
+          const grip=arm.userData.lower;
+          shape(grip,drum,bronze,[-.52,-1.45,.92],[1.24,.48,1.24],[0,0,Math.PI/2]);
+          shape(grip,ring,core,[-.78,-1.45,.92],[.96,.96,.55],[0,Math.PI/2,0]);
         }
       }
       shape(head,shard,stone,[0,0,0],[1.38,1.13,1.03]);
@@ -645,37 +754,76 @@ globalThis.QuimiCraftDivineModels={
     function antlerGod(g,rig,[bark,moss,seeds]){
       const body=rig.body=pivot(g,0,0,0);
       shape(body,shard,bark,[0,5.1,-.66],[2.25,1.98,3.28]);
+      // Ceremonial woven jade-and-bark chest barding + glowing root mane!
+      part(body,moss,[0,5.42,1.12],[2.68,1.68,.88]);
+      for(let r=0;r<4;r++)shape(body,gem,seeds,[0,6.2+r*.54,1.38+r*.18],[.42,.56,.34],[.28,0,0]);
       const head=rig.head=pivot(g,0,8.11,2.11);
       strut(body,bark,[0,4.67,.67],[0,7.99,2.13],1.71,1.65);
       shape(head,gem,bark,[0,.14,.28],[1.11,1.26,1.42]);
       shape(head,gem,moss,[0,-.43,1.26],[.69,.50,.58]);
-      luminous(body,seeds,moss,[0,5.23,1.61],.83);
+      luminous(body,seeds,moss,[0,5.23,1.66],.96);
       for(const side of sides){
         for(const z of [-2.52,1.05]){
           const leg=jointLeg(g,rig,side*1.48,z,4.18,4.28,1.00,bark,shadow,(side===1)===(z>0)?Math.PI:0);
           part(leg,moss,[0,-.73,0],[1.13,.62,1.16]);
+          shape(leg,gem,seeds,[0,-.73,.62],[.28,.44,.22]);
         }
         const points=[[side*.70,.64,0],[side*1.51,1.70,-.47],[side*2.32,2.84,-.65],[side*2.31,4.20,-.68],[side*1.92,5.00,-.65]];
         for(let i=1;i<points.length;i++){
           strut(head,bark,points[i-1],points[i],.64-i*.105);
           const [x,y,z]=points[i],leaf=[x+side*.80,y+.58,z+.31];
           strut(head,moss,points[i],leaf,.20);
-          shape(head,gem,seeds,leaf,[.28,.39,.26]);
+          shape(head,gem,seeds,leaf,[.34,.46,.32]);
+          // Hanging luminous Boundary-Rune Lantern suspended beneath the cathedral antlers!
+          if(i===2||i===3){
+            strut(head,moss,points[i],[x,y-.92,z],.09);
+            shape(head,gem,seeds,[x,y-1.15,z],[.32,.48,.32]);
+          }
         }
         for(let i=0;i<4;i++)shape(body,shard,moss,[side*(1.02+Math.sin(i)*.49),6.37+i%2*.41,-2.35+i*1.13],[.91,.62,.84]);
+        // Floating Boundary Pact Menhir Stones flanking Iriom!
+        for(let m=0;m<2;m++){
+          const stone=pivot(body,side*(3.2+m*.4),5.6+m*1.8,-.8+m*1.6);
+          rig.factionAnim.floaters.push({pivot:stone,baseY:5.6+m*1.8,amp:.26,speed:1.3+m*.3});
+          shape(stone,shard,bark,[0,0,0],[.56,1.34,.44]);
+          shape(stone,gem,seeds,[0,.22,.28],[.24,.52,.18]);
+        }
       }
-      orbit(body,rig,7.28,-1.75,2.16,moss,seeds,6,-.17);
+      orbit(body,rig,7.28,-1.75,2.42,moss,seeds,6,-.17);
     }
 
     function windGod(g,rig,[blue,silver,air]){
       const body=rig.body=pivot(g,0,0,0),head=rig.head=pivot(g,0,10.20,.52);
       shape(body,shard,blue,[0,6.8,-.28],[2.13,2.76,1.36]);
-      luminous(body,air,silver,[0,7.43,1.33],.74);
+      luminous(body,air,silver,[0,7.43,1.38],.88);
       shape(head,shard,silver,[0,0,0],[1.13,1.31,1.18]);
       shape(head,gem,blue,[0,-.38,1.02],[.51,.42,1.09]);
+      // Winged Silver Tribunal Diadem Crown!
+      shape(head,ring,silver,[0,.92,.10],[1.18,1.18,.42],[Math.PI/2,0,0]);
+      shape(head,gem,air,[0,1.42,.56],[.38,.74,.26]);
       for(const side of sides){
         jointLeg(g,rig,side*.81,0,4.45,4.31,1.04,blue,silver,side===1?Math.PI:0);
-        jointArm(g,rig,side*1.82,8.17,-.13,blue,silver,3.49,.91);
+        const arm=jointArm(g,rig,side*1.82,8.17,-.13,blue,silver,3.49,.91);
+        shape(body,shard,silver,[side*1.92,8.46,0],[.92,.96,.84],[0,0,-side*.22]);
+        if(side===1){
+          // Right Hand: Towering Sky-Glaive of the Gale!
+          const grip=arm.userData.lower;
+          strut(grip,silver,[0,-2.65,.62],[0,4.25,.62],.26);
+          shape(grip,gem,air,[0,4.95,.62],[.64,1.92,.22]);
+          shape(grip,ring,silver,[0,3.65,.62],[.82,.82,.30]);
+        }else{
+          // Left Hand: Golden Scales of Wind-Judgment (twin balanced glowing pans!)
+          const grip=arm.userData.lower;
+          const scale=pivot(grip,0,-1.85,.78);
+          rig.factionAnim.floaters.push({pivot:scale,baseY:-1.85,amp:.18,speed:1.7});
+          strut(scale,silver,[0,-.8,0],[0,1.45,0],.16);
+          strut(scale,silver,[-1.45,1.25,0],[1.45,1.25,0],.14);
+          for(const ps of sides){
+            strut(scale,silver,[ps*1.38,1.25,0],[ps*1.38,.12,0],.07);
+            shape(scale,drum,silver,[ps*1.38,0,0],[.66,.22,.66]);
+            shape(scale,gem,air,[ps*1.38,.36,0],[.34,.42,.34]);
+          }
+        }
         for(let i=0;i<3;i++)shape(head,gem,i===1?air:silver,[side*(.28+i*.34),1.38-i*.14,-.25-i*.13],[.35,1.28-i*.11,.27],[.28,0,-side*.37]);
         for(let tier=0;tier<2;tier++){
           const fan=pivot(body,side*(1.17-tier*.24),8.75-tier*3.40,-.91-tier*.47);
@@ -690,12 +838,14 @@ globalThis.QuimiCraftDivineModels={
           rig.factionAnim.wings.push(wing(fan,side,.075,tier?-.18:.15,1.48+tier*.12));
         }
       }
-      orbit(body,rig,10.47,-.64,2.34,silver,air,7,.19);
+      orbit(body,rig,10.47,-.64,2.62,silver,air,8,.19);
+      orbit(body,rig,5.20,0,3.15,air,silver,6,-.28);
     }
 
     const gods={ember:emberGod,lantern:lanternGod,drum:drumGod,antler:antlerGod,wing:windGod};
     return (data,group,rig,order)=>{
       const g=pivot(group,0,0,0);g.rotation.y=Math.PI;
+      rig.flipForward=true;
       const color=channels=>channels[0]<<16|channels[1]<<8|channels[2];
       const palette=[material(color(order.body)),material(color(order.accent),"metal"),material(color(order.accent),"glow")];
       rig.factionAnim={wings:[],spinners:[],jaws:[],floaters:[],tentacles:[],chimes:[],orbits:[]};

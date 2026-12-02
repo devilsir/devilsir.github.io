@@ -1,7 +1,9 @@
+import { Ray } from "@babylonjs/core/Culling/ray";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { fittedMesh, joinDetails, sculpt, taperedLimb } from "./HorrorMesh.js";
 export class MimicBoss {
     state = "not-started";
     phase = 0;
@@ -30,6 +32,8 @@ export class MimicBoss {
     roundEvidence = new Set();
     roundIndex = 0;
     attackClock = 0;
+    pendingStrike = null;
+    nextAttack = 0;
     stateClock = 0;
     weaknessWindow = 0;
     tacticalWindow = 0;
@@ -102,6 +106,9 @@ export class MimicBoss {
         this.mimic.setPosition(this.arenaCenter.add(new Vector3(0, 0, 7)), Math.PI);
         this.stateClock = 0;
         this.attackClock = 0;
+        this.pendingStrike = null;
+        this.nextAttack = 0;
+        this.charging = false;
         this.ui.showBossUI("THE MIMIC");
         this.ui.setBossHealth(this.health);
         if (restoredState === "not-started" || restoredState === "identities")
@@ -127,6 +134,8 @@ export class MimicBoss {
     }
     stopForWorldDisable() {
         this.active = false;
+        this.pendingStrike = null;
+        this.charging = false;
         this.ui.hideBossUI();
     }
     update(deltaSeconds) {
@@ -404,90 +413,94 @@ export class MimicBoss {
         }
     }
     updateTrueBodyPhase(deltaSeconds) {
-        if (this.charging) {
-            this.chargeProgress = Math.min(1, this.chargeProgress + deltaSeconds * 1.75);
-            const eased = this.chargeProgress * this.chargeProgress;
-            this.mimic.getRoot().position.copyFrom(Vector3.Lerp(this.chargeStart, this.chargeTarget, eased));
-            if (this.chargeProgress >= 1) {
-                this.charging = false;
-                if (Vector3.Distance(this.player.collider.position, this.mimic.getRoot().position) < 2.4 && this.tacticalWindow <= 0) {
-                    this.callbacks.onPlayerDamaged(18, "o impacto pesado atravessa a barreira");
+        const root = this.mimic.getRoot();
+        const player = this.player.collider.position;
+        if (Vector3.DistanceSquared(player, this.arenaCenter) > 25 ** 2) {
+            this.pendingStrike = null;
+            this.charging = false;
+            this.attackClock = 1.2;
+            return;
+        }
+        if (this.pendingStrike) {
+            const strike = this.pendingStrike;
+            strike.remaining -= deltaSeconds;
+            const tense = Math.max(0, Math.min(1, 1 - strike.remaining / strike.duration));
+            this.mimic.head.rotation.z = -tense * 0.24;
+            this.mimic.torso.rotation.z = tense * 0.14;
+            for (const part of this.trueBodyParts) {
+                if (part.name.includes("support")) part.rotation.x = -tense * 0.45;
+            }
+            if (strike.remaining <= 0) {
+                const facing = strike.facing;
+                const offset = player.subtract(root.position);
+                const toward = Math.hypot(offset.x, offset.z);
+                const inArc = offset.x * Math.sin(facing) + offset.z * Math.cos(facing) >= toward * 0.58;
+                this.pendingStrike = null;
+                this.mimic.head.rotation.z = 0;
+                this.mimic.torso.rotation.z = 0;
+                if (strike.charge) {
+                    this.charging = true;
+                    this.chargeStart.copyFrom(root.position);
+                    this.chargeTarget.copyFrom(root.position.add(new Vector3(Math.sin(facing), 0, Math.cos(facing)).scale(Math.min(9, strike.reach))));
+                    this.chargeProgress = 0;
+                } else if (toward <= strike.reach && inArc && Math.abs(offset.y) < 2.2
+                    && this.tacticalWindow <= 0 && !this.arenaCover(root.position, player)) {
+                    this.callbacks.onPlayerDamaged(strike.damage, strike.caption);
                 }
-                this.attackClock = 2.2;
+                this.audio.impact(0.57);
+            }
+            return;
+        }
+        if (this.charging) {
+            this.chargeProgress = Math.min(1, this.chargeProgress + deltaSeconds * 1.65);
+            const next = Vector3.Lerp(this.chargeStart, this.chargeTarget, this.chargeProgress ** 2);
+            const blocked = this.arenaCover(root.position, next);
+            if (!blocked) root.position.copyFrom(next);
+            const hitsPlayer = !blocked && Vector3.DistanceSquared(root.position, player) < 2.15 ** 2
+                && this.tacticalWindow <= 0 && !this.arenaCover(root.position, player);
+            if (hitsPlayer) this.callbacks.onPlayerDamaged(18, "o impacto pesado atravessa a plataforma");
+            if (blocked || hitsPlayer || this.chargeProgress >= 1) {
+                this.charging = false;
+                this.attackClock = blocked ? 2.9 : 2.1;
+                if (blocked) this.ui.showSoundCaption("o corpo composto choca-se contra a cobertura");
             }
             return;
         }
         this.repositionTowardPlayer(deltaSeconds, 1.1);
-        if (this.attackClock > 0)
-            return;
-        const pattern = Math.floor(this.stateClock / 4) % 6;
-        if (pattern === 0)
-            this.performBodySweep();
-        else if (pattern === 1)
-            this.performBodyGrab();
-        else if (pattern === 2)
-            this.performMannequinStillness();
-        else if (pattern === 3)
-            this.performJesseLimbStrike();
-        else if (pattern === 4)
-            this.performCharge();
-        else
+        if (this.attackClock > 0) return;
+        const pattern = this.nextAttack++ % 6;
+        const attacks = [
+            [0.9, 5.1, 14, "os braços se abrem para varrer a plataforma"],
+            [0.83, 4.2, 15, "quatro mãos se abrem antes de tentar agarrar"],
+            null,
+            [1.08, 7.4, 16, "uma nota de caixa de música antecede o braço estendido"],
+            [1.05, 8.6, 18, "os apoios metálicos travam antes da investida"]
+        ];
+        if (pattern === 2) {
+            this.callbacks.onArenaEvent("darkness");
+            this.ui.showSoundCaption("as luzes apagam; juntas plásticas se movem no escuro");
+            this.spawnAfterimages(3);
+        } else if (pattern === 5) {
             this.performDarknessReposition();
-        this.attackClock = 4.2 - Math.min(1.2, (100 - this.health) * 0.015);
-    }
-    performBodySweep() {
-        this.ui.showSoundCaption("quatro membros cortam o ar em sequência");
-        this.audio.impact(0.7);
-        const distance = Vector3.Distance(this.player.collider.position, this.mimic.getRoot().position);
-        if (distance < 5.4 && this.tacticalWindow <= 0)
-            this.callbacks.onPlayerDamaged(14, "os braços varrem a plataforma");
+        } else {
+            const [seconds, reach, damage, caption] = attacks[pattern];
+            const duration = seconds * this.extendedWindowMultiplier;
+            this.pendingStrike = { duration, remaining: duration, reach, damage, caption, facing: root.rotation.y, charge: pattern === 4 };
+            if (pattern === 3) this.audio.playJesseFalseCue(root.position);
+            this.ui.showSoundCaption(caption, Math.round(duration * 1000));
+        }
         this.offerEnvironmentWindow();
+        this.attackClock = 4.2 - Math.min(1.0, (100 - this.health) * 0.014);
     }
-    performBodyGrab() {
-        this.ui.showSoundCaption("quatro mãos se abrem antes de tentar agarrar");
-        this.audio.impact(0.52);
-        const initialDistance = Vector3.Distance(this.player.collider.position, this.mimic.getRoot().position);
-        window.setTimeout(() => {
-            const currentDistance = Vector3.Distance(this.player.collider.position, this.mimic.getRoot().position);
-            if (initialDistance < 5.8 && currentDistance < 4.2 && this.tacticalWindow <= 0) {
-                this.callbacks.onPlayerDamaged(15, "as mãos prendem seus braços por um instante");
-                this.player.teleport(this.player.collider.position.add(this.player.forward().scale(-1.6)), this.player.camera.rotation.y);
-            }
-        }, Math.round(760 * this.extendedWindowMultiplier));
-        this.offerEnvironmentWindow();
-    }
-    performMannequinStillness() {
-        this.mimic.getRoot().rotation.set(0, this.mimic.getRoot().rotation.y, 0);
-        this.callbacks.onArenaEvent("darkness");
-        this.ui.showSoundCaption("as luzes apagam; juntas plásticas se movem no escuro");
-        this.spawnAfterimages(3);
-        window.setTimeout(() => {
-            const offset = this.player.forward().scale(-4.2);
-            this.mimic.getRoot().position.copyFrom(this.player.collider.position.add(offset));
-            if (Vector3.Distance(this.player.collider.position, this.mimic.getRoot().position) < 4.8 && this.tacticalWindow <= 0) {
-                this.callbacks.onPlayerDamaged(11, "algo se reposiciona durante a escuridão");
-            }
-        }, this.settings.reducedFlashing ? 950 : 620);
-        this.offerEnvironmentWindow();
-    }
-    performJesseLimbStrike() {
-        this.audio.startJesseMelody("danger", this.mimic.getRoot().position);
-        this.ui.showSoundCaption("uma nota de caixa de música antecede o membro estendido");
-        const distance = Vector3.Distance(this.player.collider.position, this.mimic.getRoot().position);
-        window.setTimeout(() => {
-            this.audio.stopMusicBoxTheme();
-            if (distance < 8.5 && this.tacticalWindow <= 0)
-                this.callbacks.onPlayerDamaged(16, "um braço impossível desce do alto");
-        }, Math.round(900 * this.extendedWindowMultiplier));
-        this.offerEnvironmentWindow();
-    }
-    performCharge() {
-        this.ui.showSoundCaption("apoios metálicos travam; o corpo se prepara para avançar");
-        this.chargeStart.copyFrom(this.mimic.getRoot().position);
-        this.chargeTarget.copyFrom(this.player.collider.position.add(this.player.forward().scale(-1.2)));
-        this.chargeProgress = 0;
-        this.charging = true;
-        this.offerEnvironmentWindow();
+    arenaCover(from, to) {
+        const origin = from.add(new Vector3(0, 1.12, 0));
+        const offset = to.add(new Vector3(0, 1.12, 0)).subtract(origin);
+        const length = offset.length();
+        if (length <= 0.005) return false;
+        const ray = new Ray(origin, offset.scale(1 / length), length);
+        const pick = this.scene.pickWithRay(ray, mesh => mesh.checkCollisions && mesh.isEnabled()
+            && mesh !== this.player.collider && !mesh.isDescendantOf(this.mimic.getRoot()));
+        return Boolean(pick?.hit && pick.distance < length - 0.03);
     }
     performDarknessReposition() {
         this.callbacks.onArenaEvent("afterimages");
@@ -508,6 +521,8 @@ export class MimicBoss {
     }
     beginCollapsePhase() {
         this.state = "collapse";
+        this.pendingStrike = null;
+        this.charging = false;
         this.phase = 3;
         this.health = Math.max(34, this.health);
         this.stateClock = 0;
@@ -563,6 +578,8 @@ export class MimicBoss {
     }
     beginPostDefeat() {
         this.state = "post-defeat";
+        this.pendingStrike = null;
+        this.charging = false;
         this.phase = 4;
         this.health = 0;
         this.postDefeatClock = 0;
@@ -613,40 +630,66 @@ export class MimicBoss {
             root.rotation.y = Math.atan2(toward.x, toward.z);
     }
     buildTrueBodyFoundation() {
-        const wetSkin = this.materials.solid("mimic-wet-skin", new Color3(0.29, 0.14, 0.12), 0.48);
-        wetSkin.metallic = 0.02;
-        const scar = this.materials.solid("mimic-scar", new Color3(0.34, 0.08, 0.07), 0.82);
-        const cable = this.materials.solid("mimic-cable", new Color3(0.09, 0.1, 0.11), 0.35);
-        cable.metallic = 0.78;
-        const plastic = this.materials.get("plastic", 12);
-        const cloth = this.materials.get("plush", 12);
-        for (let index = 0; index < 8; index += 1) {
-            const support = MeshBuilder.CreateCylinder(`mimic-support-${index}`, { height: 1.5 + (index % 3) * 0.4, diameter: 0.12 + (index % 2) * 0.04, tessellation: 8 }, this.scene);
+        const wetSkin = this.materials.solid("mimic-wet-skin", new Color3(0.37, 0.21, 0.18), 0.43, 0.02);
+        const scar = this.materials.solid("mimic-scar", new Color3(0.32, 0.105, 0.11), 0.78);
+        const cable = this.materials.solid("mimic-cable", new Color3(0.16, 0.145, 0.15), 0.52, 0.61);
+        const mask = this.materials.solid("mimic-borrowed-mask", new Color3(0.6, 0.53, 0.46), 0.59);
+        const hollow = this.materials.solid("mimic-hollow", new Color3(0.028, 0.013, 0.022), 0.9);
+        const ribs = [];
+        for (let index = 0; index < 6; index += 1) {
+            const rib = taperedLimb("mimic-chest-brace", this.scene, 0.73 + index % 3 * 0.2, 0.085, 6);
+            rib.position.set((index % 2 ? 1 : -1) * 0.37, 3.13 + index * 0.25, 0.46);
+            rib.rotation.z = (index % 2 ? 1 : -1) * (0.51 + index * 0.14);
+            ribs.push(rib);
+        }
+        joinDetails("mimic-splayed-ribs", ribs, this.trueBodyRoot, cable);
+        for (const side of [-1, 1]) {
+            const support = taperedLimb(`mimic-support-${side}`, this.scene, side < 0 ? 2.42 : 2.66, 0.17);
             support.parent = this.trueBodyRoot;
-            support.position = new Vector3((index % 2 ? 1 : -1) * (0.42 + (index % 4) * 0.11), 2.1 + (index % 4) * 0.72, (index % 3 - 1) * 0.25);
-            support.rotation.z = (index % 2 ? 1 : -1) * (0.35 + index * 0.045);
-            support.material = index % 3 === 0 ? cable : index % 3 === 1 ? plastic : wetSkin;
+            support.position.set(side * 1.14, side < 0 ? 4.14 : 4.36, -0.24);
+            support.rotation.z = side * (side < 0 ? 0.98 : 1.19);
+            support.material = wetSkin;
             support.isPickable = false;
             this.trueBodyParts.push(support);
+            const outer = taperedLimb("mimic-elbow-blade", this.scene, side < 0 ? 1.63 : 1.94, 0.13);
+            fittedMesh(outer, support, scar, side * -0.52, -0.94, 0.16);
+            outer.rotation.z = side * -1.03;
+            const hook = taperedLimb("mimic-limb-hook", this.scene, 0.72, 0.09, 6);
+            fittedMesh(hook, outer, mask, side * 0.13, -0.72, 0.13);
+            hook.rotation.set(0.52, 0, side * 0.54);
         }
-        for (let index = 0; index < 6; index += 1) {
-            const patch = MeshBuilder.CreateSphere(`mimic-victim-patch-${index}`, { diameter: 0.48 + (index % 2) * 0.14, segments: 10 }, this.scene);
+        for (let index = 0; index < 4; index += 1) {
+            const patch = taperedLimb(`mimic-victim-patch-${index}`, this.scene, 0.72, 0.27, 7);
             patch.parent = this.trueBodyRoot;
-            patch.position = new Vector3((index % 2 ? 1 : -1) * (0.28 + index * 0.045), 2.55 + index * 0.43, -0.48 - (index % 3) * 0.03);
-            patch.scaling = new Vector3(1.1, 0.48, 0.26);
-            patch.material = index % 2 ? scar : cloth;
+            patch.position.set((index % 2 ? 1 : -1) * (0.38 + index * 0.07), 2.55 + index * 0.49, 0.36);
+            patch.rotation.z = index % 2 ? 0.97 : -0.71;
+            patch.material = scar;
             patch.isPickable = false;
             this.trueBodyParts.push(patch);
         }
-        for (let index = 0; index < 4; index += 1) {
-            const face = MeshBuilder.CreateSphere(`mimic-moving-face-${index}`, { diameter: 0.55, segments: 12, slice: 0.72 }, this.scene);
+        for (let index = 0; index < 3; index += 1) {
+            const face = sculpt(`mimic-moving-face-${index}`, this.scene, [
+                [-0.36, 0, 0], [-0.30, 0.12, 0.075, 0.05], [-0.09, 0.19, 0.13],
+                [0.11, 0.25, 0.12, -0.03], [0.25, 0.16, 0.065, -0.04], [0.3, 0, 0]
+            ], 8, 1);
             face.parent = this.trueBodyRoot;
-            face.position = new Vector3((index - 1.5) * 0.38, 3.15 + (index % 2) * 0.62, -0.62);
-            face.scaling.z = 0.32;
-            face.material = wetSkin;
+            face.position.set((index - 1) * 0.40, 3.14 + (index % 2) * 0.68, 0.62);
+            face.rotation.z = (index - 1) * 0.46;
+            face.material = mask;
             face.isPickable = false;
+            const openings = [];
+            for (const side of [-1, 1]) {
+                const eye = MeshBuilder.CreateSphere("mimic-mask-empty-eye", { diameter: 0.12, segments: 6 }, this.scene);
+                eye.position.set(side * 0.107, 0.087 + side * 0.02, 0.109);
+                eye.scaling.set(0.75, 1.2, 0.45);
+                openings.push(eye);
+            }
+            const mouth = MeshBuilder.CreateSphere("mimic-mask-empty-mouth", { diameter: 0.15, segments: 6 }, this.scene);
+            mouth.position.set(0.02, -0.146, 0.126);
+            mouth.scaling.set(0.65, 1.35, 0.44);
+            openings.push(mouth);
+            joinDetails(`mimic-mask-cavities-${index}`, openings, face, hollow);
             this.faces.push(face);
-            this.trueBodyParts.push(face);
         }
     }
     setTrueBodyVisible(visible) {
@@ -664,7 +707,7 @@ export class MimicBoss {
         });
         this.faces.forEach((face, index) => {
             face.rotation.y = Math.sin(time * 0.7 + index) * 0.25;
-            face.position.z = -0.62 - Math.sin(time * 1.2 + index) * 0.035;
+            face.position.z = 0.62 + Math.sin(time * 1.2 + index) * 0.035;
         });
         if (this.state === "post-defeat")
             this.trueBodyRoot.rotation.y += deltaSeconds * 0.01;
@@ -676,7 +719,7 @@ export class MimicBoss {
             const angle = (index / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.5;
             root.position.copyFrom(this.arenaCenter.add(new Vector3(Math.sin(angle) * (5 + index), 0, Math.cos(angle) * (5 + index))));
             const parts = [];
-            const torso = MeshBuilder.CreateCapsule(`mimic-after-torso-${index}`, { height: 2.8, radius: 0.44, tessellation: 8 }, this.scene);
+            const torso = taperedLimb(`mimic-after-torso-${index}`, this.scene, 2.8, 0.48);
             torso.parent = root;
             torso.position.y = 3;
             torso.material = this.materials.get("glass", index + 14);

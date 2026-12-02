@@ -7,6 +7,7 @@ import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import { GizmoManager } from "@babylonjs/core/Gizmos/gizmoManager";
 import { PointerEventTypes } from "@babylonjs/core/Events/pointerEvents";
 import { Ray } from "@babylonjs/core/Culling/ray";
+import { addContactShadow, addMannequinFracture, joinDetails, mannequinHead, mannequinTorso, sculpt, taperedLimb } from "../entities/HorrorMesh.js";
 const STORAGE_KEY = "atracao-final-construction-layout-v2";
 const DEG = Math.PI / 180;
 export class ConstructionMode {
@@ -58,6 +59,7 @@ export class ConstructionMode {
         this.gizmos.usePointerToAttachGizmos = false;
         this.gizmos.clearGizmoOnEmptyPointerEvent = false;
         this.ui = this.createUI();
+        this.ui.root.inert = true;
         this.bindUI();
         this.bindScenePicking();
         this.bindKeyboard();
@@ -73,8 +75,10 @@ export class ConstructionMode {
         if ((active && this.callbacks.canOpen?.() === false) || this.active === active)
             return;
         this.active = active;
+        this.ui.root.inert = !active;
         this.ui.root.classList.toggle("is-open", active);
         this.ui.launcher.classList.toggle("is-active", active);
+        this.ui.launcher.setAttribute("aria-expanded", String(active));
         this.ui.launcher.textContent = active ? "FECHAR CONSTRUÇÃO · F2" : "MODO CONSTRUÇÃO · F2";
         this.gizmos.attachToNode(null);
         this.selected = null;
@@ -192,12 +196,16 @@ export class ConstructionMode {
                 continue;
             runtime.root.position.copyFrom(runtime.mob.spawn);
             runtime.mob.damageCooldown = 0;
+            runtime.mob.windup = 0;
+            runtime.mob.returning = false;
         }
     }
     createUI() {
         const launcher = document.createElement("button");
         launcher.id = "construction-launcher";
         launcher.type = "button";
+        launcher.setAttribute("aria-controls", "construction-editor");
+        launcher.setAttribute("aria-expanded", "false");
         launcher.textContent = "MODO CONSTRUÇÃO · F2";
         document.body.appendChild(launcher);
         const root = document.createElement("div");
@@ -813,17 +821,72 @@ export class ConstructionMode {
         const plush = record.type === "mob-plush";
         const body = node(MeshBuilder.CreateCapsule(`editor-mob-body-${record.id}`, { height: mannequin ? 2.1 : 1.55, radius: mannequin ? 0.34 : 0.48, tessellation: 10 }, this.scene));
         body.position.y = mannequin ? 1.05 : 0.78;
-        body.material = this.materials.get(plush ? "plush" : mannequin ? "plastic" : "burned", 4);
+        body.isVisible = false;
+        body.isPickable = false;
         body.checkCollisions = true;
-        const head = node(MeshBuilder.CreateSphere(`editor-mob-head-${record.id}`, { diameter: mannequin ? 0.62 : 0.82, segments: 10 }, this.scene));
-        head.position.y = mannequin ? 2.16 : 1.72;
-        head.material = body.material;
-        const eyeMaterial = this.materials.emissive(`editor-mob-eye-${record.id}`, plush ? new Color3(0.95, 0.08, 0.03) : new Color3(0.55, 0.75, 1), 1.8);
+        const shell = mannequin ? this.materials.solid("mannequin-editor-porcelain", new Color3(0.51, 0.44, 0.36), 0.58)
+            : plush ? this.materials.get("plush", 4)
+                : this.materials.solid("editor-creature-charred-shell", new Color3(0.20, 0.17, 0.195), 0.81);
+        const torso = node(mannequin ? mannequinTorso(`editor-mob-torso-${record.id}`, this.scene) : sculpt(
+            `editor-mob-torso-${record.id}`, this.scene, [
+                [-0.65, 0, 0], [-0.48, 0.33, 0.22], [-0.05, 0.43, 0.31, 0.06],
+                [0.31, plush ? 0.47 : 0.62, 0.33, -0.06], [0.55, 0.31, 0.21, -0.14], [0.66, 0, 0, -0.14]
+            ], 10, 1));
+        torso.position.y = mannequin ? 1.26 : 0.85;
+        torso.material = shell;
+        if (!mannequin && !plush) {
+            torso.rotation.x = 0.28;
+            torso.scaling.set(0.84, 1.13, 1.18);
+        }
+        const head = node(mannequin ? mannequinHead(`editor-mob-head-${record.id}`, this.scene) : sculpt(
+            `editor-mob-head-${record.id}`, this.scene, [
+                [-0.39, 0, 0], [-0.29, 0.24, 0.27, 0.08, 0.05], [-0.05, 0.35, 0.4, 0.055],
+                [0.21, 0.39, 0.32, -0.055], [0.34, 0.26, 0.28, -0.1], [0.4, 0, 0, -0.15]
+            ], 10, 1));
+        head.position.set(0.02, mannequin ? 2.16 : plush ? 1.66 : 1.61, mannequin ? 0.04 : plush ? 0.13 : 0.21);
+        head.rotation.z = mannequin ? 0.11 : -0.17;
+        head.material = shell;
+        if (!mannequin && !plush)
+            head.scaling.set(0.79, 1.16, 1.03);
+        const limbs = [];
         for (const side of [-1, 1]) {
-            const eye = node(MeshBuilder.CreateSphere(`editor-mob-eye-${side}-${record.id}`, { diameter: 0.09, segments: 6 }, this.scene));
+            const arm = taperedLimb("editor-mob-arm", this.scene, mannequin ? 1.14 : plush ? 0.82 : 1.43, mannequin ? 0.11 : 0.17);
+            arm.position.set(side * (mannequin ? 0.38 : 0.52), mannequin ? 1.26 : 0.91, plush ? 0.13 : 0);
+            arm.rotation.set(plush ? -0.48 : side * 0.19, 0, side * (plush ? 0.49 : 0.37));
+            const leg = taperedLimb("editor-mob-leg", this.scene, mannequin ? 1.03 : 0.68, 0.14);
+            leg.position.set(side * 0.21, mannequin ? 0.49 : 0.28, 0);
+            limbs.push(arm, leg);
+        }
+        node(joinDetails(`editor-mob-limbs-${record.id}`, limbs, root, shell));
+        if (mannequin) {
+            addMannequinFracture(head, this.materials);
+        } else {
+            const cavities = [];
+            const silhouette = [];
+            for (const side of [-1, 1]) {
+                const spike = taperedLimb(plush ? "editor-mob-ripped-ear" : "editor-mob-horn", this.scene,
+                    plush ? (side < 0 ? 0.54 : 0.31) : (side < 0 ? 0.77 : 0.51), 0.105, 6);
+                spike.position.set(side * 0.25, side < 0 ? 0.39 : 0.28, -0.01);
+                spike.rotation.set(plush ? -0.21 : -0.43, 0, -side * (side < 0 ? 0.54 : 0.7));
+                if (!plush) spike.rotation.y = Math.PI;
+                silhouette.push(spike);
+                const socket = MeshBuilder.CreateSphere("editor-mob-eye-socket", { diameter: 0.23, segments: 7 }, this.scene);
+                socket.position.set(side * 0.15, side < 0 ? 0.07 : 0.105, 0.329);
+                socket.scaling.set(1, 0.85, 0.54);
+                cavities.push(socket);
+            }
+            const mouth = MeshBuilder.CreateSphere("editor-mob-torn-mouth", { diameter: 0.38, segments: 7 }, this.scene);
+            mouth.position.set(0.043, -0.18, 0.363);
+            mouth.scaling.set(1, plush ? 0.36 : 0.58, 0.43);
+            mouth.rotation.z = -0.2;
+            cavities.push(mouth);
+            joinDetails(`editor-mob-silhouette-${record.id}`, silhouette, head, shell);
+            joinDetails(`editor-mob-cavities-${record.id}`, cavities, head,
+                this.materials.solid("editor-mob-hollows", new Color3(0.025, 0.012, 0.022), 0.94));
+            const eye = MeshBuilder.CreateSphere(`editor-mob-eye-${record.id}`, { diameter: plush ? 0.062 : 0.083, segments: 7 }, this.scene);
             eye.parent = head;
-            eye.position = new Vector3(side * 0.14, 0.06, -0.35);
-            eye.material = eyeMaterial;
+            eye.position.set(-0.15, 0.07, 0.392);
+            eye.material = this.materials.emissive("editor-mob-eye", plush ? new Color3(0.92, 0.28, 0.1) : new Color3(0.31, 0.66, 0.67), 0.49);
             eye.isPickable = false;
         }
         runtime.mob = {
@@ -831,9 +894,12 @@ export class ConstructionMode {
             maxHealth: Number(record.properties.health ?? (mannequin ? 90 : 70)),
             speed: Number(record.properties.speed ?? (mannequin ? 1.35 : 1.8)),
             damageCooldown: 0,
+            windup: 0,
+            returning: false,
             spawn: root.position.clone(),
             dead: Boolean(record.properties.dead)
         };
+        addContactShadow(root, mannequin ? 1.6 : 2, 1.5);
         if (runtime.mob.dead)
             root.setEnabled(false);
     }
@@ -905,22 +971,66 @@ export class ConstructionMode {
             const position = runtime.root.position;
             const toPlayer = playerPosition.subtract(position);
             const distance = toPlayer.length();
-            if (distance > 24 || distance < 0.001)
+            const outOfRange = Vector3.DistanceSquared(playerPosition, mob.spawn) > 19 ** 2
+                || Vector3.DistanceSquared(position, mob.spawn) > 15 ** 2;
+            if (outOfRange) {
+                mob.returning = true;
+                mob.windup = 0;
+            }
+            if (mob.returning) {
+                const home = mob.spawn.subtract(position);
+                home.y = 0;
+                const remaining = home.length();
+                if (remaining < 0.26) {
+                    mob.returning = false;
+                    mob.damageCooldown = 1.5;
+                    runtime.root.rotation.x = 0;
+                } else if (distance < 30) {
+                    this.moveCustomMobSafely(runtime, home.scale(Math.min(remaining, mob.speed * deltaSeconds) / remaining));
+                    runtime.root.rotation.y = Math.atan2(home.x, home.z);
+                } else {
+                    position.copyFrom(mob.spawn);
+                }
                 continue;
+            }
+            if (distance > 17 || distance < 0.001 || Math.abs(toPlayer.y) > 1.4) continue;
             const direction = toPlayer.normalize();
             const repelled = this.fire.isTorchThreatNear(position);
-            const speed = mob.speed * (repelled ? -2.35 : distance < 1.2 ? 0 : 1);
-            const movement = direction.scale(speed * deltaSeconds);
-            movement.y = 0;
-            this.moveCustomMobSafely(runtime, movement);
-            runtime.root.rotation.y = Math.atan2(direction.x, direction.z);
-            if (!repelled && distance < 1.25 && mob.damageCooldown <= 0) {
-                this.player.damage(10);
-                mob.damageCooldown = 1.15;
-                if (this.player.health <= 0)
-                    this.callbacks.onPlayerDeath();
+            if (repelled) mob.windup = 0;
+            if (mob.windup > 0) {
+                mob.windup = Math.max(0, mob.windup - deltaSeconds);
+                runtime.root.rotation.x = -0.24 * (1 - mob.windup / 0.55);
+                if (mob.windup === 0) {
+                    runtime.root.rotation.x = 0;
+                    mob.damageCooldown = 1.4;
+                    const yaw = runtime.root.rotation.y;
+                    const inArc = direction.x * Math.sin(yaw) + direction.z * Math.cos(yaw) > 0.6;
+                    if (distance < 1.6 && inArc && this.customMobHasLine(runtime, playerPosition)) {
+                        this.player.damage(10);
+                        if (this.player.health <= 0) this.callbacks.onPlayerDeath();
+                    }
+                }
+                continue;
             }
+            runtime.root.rotation.x = 0;
+            runtime.root.rotation.y = Math.atan2(direction.x, direction.z);
+            if (!repelled && distance < 1.5 && mob.damageCooldown <= 0 && this.customMobHasLine(runtime, playerPosition)) {
+                mob.windup = 0.55;
+                continue;
+            }
+            const speed = mob.speed * (repelled ? -2.2 : distance < 1.25 || mob.damageCooldown > 0.95 ? 0 : 1);
+            this.moveCustomMobSafely(runtime, direction.scale(speed * deltaSeconds));
         }
+    }
+    customMobHasLine(runtime, target) {
+        const origin = runtime.root.position.add(new Vector3(0, 0.9, 0));
+        const offset = target.add(new Vector3(0, 0.9, 0)).subtract(origin);
+        const distance = offset.length();
+        if (distance < 0.05) return true;
+        const pick = this.scene.pickWithRay(new Ray(origin, offset.scale(1 / distance), distance), mesh =>
+            mesh.checkCollisions && mesh.isEnabled() && mesh !== this.player.collider
+            && mesh.metadata?.editorObjectId !== runtime.record.id);
+        return !pick?.hit || pick.distance > distance - 0.05;
     }
     moveCustomMobSafely(runtime, movement) {
         const horizontal = movement.clone();
@@ -1418,7 +1528,8 @@ export class ConstructionMode {
             return;
         runtime.interactions.forEach((mesh) => this.interaction.unregister(mesh));
         runtime.light?.dispose?.();
-        runtime.root.dispose(false, true);
+        // Mob prefabs use shared materials from ProceduralMaterials.
+        runtime.root.dispose(false, !runtime.mob);
         this.custom.delete(id);
     }
     exportLayout() {

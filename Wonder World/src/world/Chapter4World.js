@@ -1,3 +1,4 @@
+import { buildConnectedLayout, section } from "./ConnectedLayout.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -15,6 +16,11 @@ export const CHAPTER4_ITEMS = {
     evidenceTag: { id: "evidenceTag", name: "Etiqueta de evidência", description: "Etiqueta do depósito prisional marcada com o número do protagonista." },
     archivePass: { id: "archivePass", name: "Passe dos arquivos", description: "Chave analógica para os níveis centrais de registro." }
 };
+const FRAGILE_TILE_SIZE = 4;
+const FRAGILE_TILE_COUNT = 6;
+const FRAGILE_MIN_X = -12;
+const FRAGILE_MIN_Z = 1192;
+
 export class Chapter4World {
     checkpoints = {
         prisonCell: new Vector3(0, 0.12, 1062),
@@ -441,21 +447,30 @@ export class Chapter4World {
         const concrete = this.materials.get("concrete", 31);
         const tile = this.materials.get("tile", 24);
         const metal = this.materials.get("metal", 28);
-        this.createRoomShell("prison-cell-shell", new Vector3(0, 0, 1062), 12, 14, 5.4, concrete, tile, ["north"]);
-        this.createCorridor("observation-corridor-shell", new Vector3(0, 0, 1090), 8, 42, concrete, concrete);
-        this.createRoomShell("interrogation-shell", new Vector3(-16, 0, 1118), 22, 20, 5.8, concrete, tile, ["east"]);
-        this.createRoomShell("medical-shell", new Vector3(16, 0, 1142), 24, 24, 6.2, concrete, tile, ["west"]);
-        this.createRoomShell("guard-station-shell", new Vector3(0, 0, 1165), 28, 22, 6.2, concrete, concrete, ["south", "north"]);
-        this.createCorridor("floor-access-shell", new Vector3(0, 0, 1183), 8, 22, concrete, metal);
-        this.createRoomShell("fragile-floor-shell", new Vector3(0, -0.25, 1205), 30, 34, 9, concrete, concrete, ["south", "north"]);
-        this.createCorridor("choice-spine-shell", new Vector3(0, 0, 1242), 10, 34, concrete, tile);
-        this.createCorridor("equipment-route-shell", new Vector3(-22, 0, 1282), 9, 58, concrete, metal);
-        this.createCorridor("blood-route-shell", new Vector3(22, 0, 1282), 9, 58, concrete, tile);
-        this.createRoomShell("identity-testing-shell", new Vector3(0, 0, 1332), 42, 28, 7.2, concrete, tile, ["south", "north", "east", "west"]);
-        this.createCorridor("boss-access-shell", new Vector3(0, 0, 1354), 10, 24, concrete, metal);
-        this.createRoomShell("mimic-arena-shell", new Vector3(0, 0, 1388), 48, 48, 11, concrete, metal, ["south", "north"]);
-        this.createCorridor("archive-route-shell", new Vector3(0, 0, 1425), 10, 36, concrete, concrete);
-        this.createRoomShell("archive-threshold-shell", new Vector3(0, 0, 1450), 24, 20, 6.4, concrete, tile, ["south", "north"]);
+        buildConnectedLayout(this.scene, this.root, [
+            section("prison-cell-shell", -6, 6, 1055, 1069, 5.4, tile),
+            section("observation-corridor-shell", -4, 4, 1069, 1154, 5.8, concrete),
+            section("interrogation-access", -5, -4, 1115, 1121, 5.4, tile),
+            section("interrogation-shell", -27, -5, 1108, 1128, 5.8, tile),
+            section("medical-access", 4, 5, 1139, 1145, 5.4, tile),
+            section("medical-shell", 5, 28, 1130, 1154, 6.2, tile),
+            section("guard-station-shell", -14, 14, 1154, 1176, 6.2, concrete),
+            section("floor-access-shell", -4, 4, 1176, 1187, 5.8, metal),
+            section("fragile-floor-entry", -12, 12, 1187, 1192, 9, metal),
+            section("fragile-floor-shell", -12, 12, 1192, 1216, 9, concrete, { floor: false, wallBase: -8.25 }),
+            section("fragile-floor-landing", -12, 12, 1216, 1222, 9, concrete),
+            section("choice-spine-shell", -5, 5, 1222, 1250, 5.8, tile),
+            section("choice-junction", -26.5, 26.5, 1250, 1258, 5.8, tile),
+            section("equipment-route-shell", -26.5, -17.5, 1258, 1316, 5.8, metal),
+            section("blood-route-shell", 17.5, 26.5, 1258, 1316, 5.8, tile),
+            section("equipment-exit", -26.5, 2, 1316, 1325, 5.8, metal),
+            section("identity-testing-shell", -21, 21, 1325, 1346, 7.2, tile),
+            section("boss-access-shell", -5, 5, 1346, 1366, 7.2, metal),
+            section("mimic-arena-shell", -24, 24, 1366, 1412, 11, metal),
+            section("archive-route-shell", -5, 5, 1412, 1440, 6.4, concrete),
+            section("archive-threshold-shell", -12, 12, 1440, 1460, 6.4, tile),
+            section("archive-exit-hall", -4, 4, 1460, 1478, 5.4, tile)
+        ], concrete, this.materials);
         this.createProceduralSign("prison-sign", "SETOR DE VISITANTES PERMANENTES", new Vector3(0, 3.7, 1080), Math.PI, 6.8, 1.25, true);
         this.createProceduralSign("floor-sign", "TESTE DE CARGA · NÃO CONFIAR NA PRIMEIRA LEITURA", new Vector3(-9.5, 3.5, 1190), Math.PI / 2, 5.8, 1.05, true);
         this.createProceduralSign("choice-sign-a", "EVIDÊNCIAS / EQUIPAMENTO APREENDIDO", new Vector3(-5.4, 2.8, 1250), Math.PI / 2, 5.2, 0.9, false);
@@ -626,15 +641,9 @@ export class Chapter4World {
     }
     createFragileFloorPuzzle() {
         const tileMaterial = this.materials.get("tile", 32);
-        const hiddenBase = this.scene.meshes.find((mesh) => mesh.name === "fragile-floor-shell-floor");
-        if (hiddenBase) {
-            hiddenBase.position.y = -10;
-            hiddenBase.checkCollisions = false;
-            hiddenBase.isVisible = false;
-        }
-        const pit = MeshBuilder.CreateBox("fragile-floor-pit", { width: 30, height: 0.5, depth: 34 }, this.scene);
+        const pit = MeshBuilder.CreateBox("fragile-floor-pit", { width: 24, height: 0.5, depth: 24 }, this.scene);
         pit.parent = this.root;
-        pit.position = new Vector3(0, -8.5, 1205);
+        pit.position = new Vector3(0, -8.5, 1204);
         pit.material = this.materials.get("concrete", 132);
         pit.checkCollisions = true;
         pit.isPickable = false;
@@ -646,14 +655,12 @@ export class Chapter4World {
             "triangle", "cross", "circle", "triangle", "circle", "triangle",
             "cross", "triangle", "circle", "circle", "circle", "circle"
         ];
-        const startX = -10;
-        const startZ = 1194;
-        for (let row = 0; row < 6; row += 1) {
-            for (let column = 0; column < 6; column += 1) {
-                const index = row * 6 + column;
-                const mesh = MeshBuilder.CreateBox(`fragile-floor-tile-${index}`, { width: 3.2, height: 0.28, depth: 3.2 }, this.scene);
+        for (let row = 0; row < FRAGILE_TILE_COUNT; row++) {
+            for (let column = 0; column < FRAGILE_TILE_COUNT; column++) {
+                const index = row * FRAGILE_TILE_COUNT + column;
+                const mesh = MeshBuilder.CreateBox(`fragile-floor-tile-${index}`, { width: FRAGILE_TILE_SIZE, height: 0.28, depth: FRAGILE_TILE_SIZE }, this.scene);
                 mesh.parent = this.root;
-                mesh.position = new Vector3(startX + column * 4, 0, startZ + row * 4);
+                mesh.position = new Vector3(FRAGILE_MIN_X + (column + 0.5) * FRAGILE_TILE_SIZE, -0.14, FRAGILE_MIN_Z + (row + 0.5) * FRAGILE_TILE_SIZE);
                 mesh.material = tileMaterial;
                 mesh.checkCollisions = true;
                 const symbol = symbols[index] ?? "cross";
@@ -662,8 +669,8 @@ export class Chapter4World {
             }
         }
         const cluePositions = [
-            { text: "O RESULTADO CORRE DA DIREITA PARA A ESQUERDA NO VIDRO.", position: new Vector3(-13.9, 3.2, 1198), rotation: Math.PI / 2 },
-            { text: "CÍRCULOS SUPORTAM. TRIÂNGULOS AVISAM. CRUZES NÃO ESPERAM.", position: new Vector3(13.9, 3.2, 1205), rotation: -Math.PI / 2 },
+            { text: "O RESULTADO CORRE DA DIREITA PARA A ESQUERDA NO VIDRO.", position: new Vector3(-11.75, 3.2, 1198), rotation: Math.PI / 2 },
+            { text: "CÍRCULOS SUPORTAM. TRIÂNGULOS AVISAM. CRUZES NÃO ESPERAM.", position: new Vector3(11.75, 3.2, 1205), rotation: -Math.PI / 2 },
             { text: "A CRIANÇA DESENHOU O CAMINHO COMO VIA NO ESPELHO.", position: new Vector3(0, 4.5, 1219), rotation: 0 }
         ];
         cluePositions.forEach((clue, index) => this.createProceduralSign(`floor-clue-${index}`, clue.text, clue.position, clue.rotation, 7.5, 1.1, false));
@@ -675,7 +682,8 @@ export class Chapter4World {
         this.createDoor("equipment-route-door", new Vector3(-22, 2.3, 1310), new Vector3(4.4, 0, 0));
         this.equipmentLocker = MeshBuilder.CreateBox("evidence-equipment-locker", { width: 4.6, height: 4.2, depth: 1.3 }, this.scene);
         this.equipmentLocker.parent = this.root;
-        this.equipmentLocker.position = new Vector3(-22, 2.1, 1303);
+        this.equipmentLocker.position = new Vector3(-25.3, 2.1, 1303);
+        this.equipmentLocker.rotation.y = Math.PI / 2;
         this.equipmentLocker.material = metal;
         this.equipmentLocker.checkCollisions = true;
         this.interaction.register(this.equipmentLocker, {
@@ -686,7 +694,7 @@ export class Chapter4World {
         for (let index = 0; index < 7; index += 1) {
             const crate = MeshBuilder.CreateBox(`evidence-crate-${index}`, { width: 2.1, height: 1.2 + (index % 2) * 0.4, depth: 1.5 }, this.scene);
             crate.parent = this.root;
-            crate.position = new Vector3(-25 + (index % 3) * 3.3, 0.7, 1262 + Math.floor(index / 3) * 8.5);
+            crate.position = new Vector3(index % 2 === 0 ? -25.15 : -18.85, 0.7, 1262 + Math.floor(index / 2) * 5.5);
             crate.material = index % 2 ? this.materials.get("wood", 31 + index) : metal;
             crate.checkCollisions = true;
         }
@@ -929,8 +937,12 @@ export class Chapter4World {
             return;
         this.floorCheckTimer = 0.08;
         const position = this.player.collider.position;
-        const tile = this.floorTiles.find((entry) => !entry.collapsed && Math.abs(entry.mesh.position.x - position.x) < 1.6 && Math.abs(entry.mesh.position.z - position.z) < 1.6);
-        if (!tile)
+        const column = Math.floor((position.x - FRAGILE_MIN_X) / FRAGILE_TILE_SIZE);
+        const row = Math.floor((position.z - FRAGILE_MIN_Z) / FRAGILE_TILE_SIZE);
+        if (column < 0 || column >= FRAGILE_TILE_COUNT || row < 0 || row >= FRAGILE_TILE_COUNT)
+            return;
+        const tile = this.floorTiles[row * FRAGILE_TILE_COUNT + column];
+        if (tile.collapsed)
             return;
         if (tile.index === this.floorSafeIndex)
             return;
@@ -1020,8 +1032,12 @@ export class Chapter4World {
         if (this.arenaMirrorRefreshClock > 0)
             return;
         this.arenaMirrorRefreshClock = 0.3;
-        const distance = Vector3.Distance(this.player.collider.position, this.checkpoints.mimicArena);
-        this.mirrors.forEach((mirror) => mirror.refreshRate = distance < 34 ? (this.settings.performancePreset === "performance" ? 3 : 1) : 0);
+        const near = Vector3.DistanceSquared(this.player.collider.position, this.checkpoints.mimicArena) < 34 * 34;
+        const rate = near ? (this.settings.performancePreset === "performance" ? 3 : 1) : 0;
+        for (const mirror of this.mirrors) {
+            if (mirror.refreshRate !== rate)
+                mirror.refreshRate = rate;
+        }
     }
     updateAreaProgression() {
         const position = this.player.collider.position;
@@ -1264,72 +1280,6 @@ export class Chapter4World {
         }
         else if (event === "fire") {
             this.fire.igniteAt(this.checkpoints.mimicArena.add(new Vector3((Math.random() - 0.5) * 18, 0.1, (Math.random() - 0.5) * 18)), 5, false);
-        }
-    }
-    createRoomShell(name, center, width, depth, height, wallMaterial, floorMaterial, openings = []) {
-        const floor = MeshBuilder.CreateBox(`${name}-floor`, { width, height: 0.22, depth }, this.scene);
-        floor.parent = this.root;
-        floor.position = center.add(new Vector3(0, -0.12, 0));
-        floor.material = floorMaterial;
-        floor.checkCollisions = true;
-        const ceiling = MeshBuilder.CreateBox(`${name}-ceiling`, { width, height: 0.22, depth }, this.scene);
-        ceiling.parent = this.root;
-        ceiling.position = center.add(new Vector3(0, height, 0));
-        ceiling.material = wallMaterial;
-        ceiling.checkCollisions = true;
-        const thickness = 0.32;
-        const wallSpecs = [
-            { side: "north", position: center.add(new Vector3(0, height / 2, depth / 2)), wallWidth: width, wallDepth: thickness },
-            { side: "south", position: center.add(new Vector3(0, height / 2, -depth / 2)), wallWidth: width, wallDepth: thickness },
-            { side: "east", position: center.add(new Vector3(width / 2, height / 2, 0)), wallWidth: thickness, wallDepth: depth },
-            { side: "west", position: center.add(new Vector3(-width / 2, height / 2, 0)), wallWidth: thickness, wallDepth: depth }
-        ];
-        for (const spec of wallSpecs) {
-            if (openings.includes(spec.side)) {
-                const horizontal = spec.side === "north" || spec.side === "south";
-                const segmentLength = ((horizontal ? width : depth) - 4.2) / 2;
-                for (const sign of [-1, 1]) {
-                    const wall = MeshBuilder.CreateBox(`${name}-${spec.side}-${sign}`, {
-                        width: horizontal ? segmentLength : thickness,
-                        height,
-                        depth: horizontal ? thickness : segmentLength
-                    }, this.scene);
-                    wall.parent = this.root;
-                    wall.position = spec.position.add(horizontal ? new Vector3(sign * (2.1 + segmentLength / 2), 0, 0) : new Vector3(0, 0, sign * (2.1 + segmentLength / 2)));
-                    wall.material = wallMaterial;
-                    wall.checkCollisions = true;
-                }
-            }
-            else {
-                const wall = MeshBuilder.CreateBox(`${name}-${spec.side}`, { width: spec.wallWidth, height, depth: spec.wallDepth }, this.scene);
-                wall.parent = this.root;
-                wall.position = spec.position;
-                wall.material = wallMaterial;
-                wall.checkCollisions = true;
-            }
-        }
-    }
-    createCorridor(name, center, width, depth, wallMaterial, floorMaterial, rotationY = 0) {
-        const shell = new TransformNode(name, this.scene);
-        shell.parent = this.root;
-        shell.position.copyFrom(center);
-        shell.rotation.y = rotationY;
-        const floor = MeshBuilder.CreateBox(`${name}-floor`, { width, height: 0.2, depth }, this.scene);
-        floor.parent = shell;
-        floor.position.y = -0.1;
-        floor.material = floorMaterial;
-        floor.checkCollisions = true;
-        const ceiling = MeshBuilder.CreateBox(`${name}-ceiling`, { width, height: 0.2, depth }, this.scene);
-        ceiling.parent = shell;
-        ceiling.position.y = 5.8;
-        ceiling.material = wallMaterial;
-        ceiling.checkCollisions = true;
-        for (const side of [-1, 1]) {
-            const wall = MeshBuilder.CreateBox(`${name}-wall-${side}`, { width: 0.28, height: 5.8, depth }, this.scene);
-            wall.parent = shell;
-            wall.position = new Vector3(side * width / 2, 2.9, 0);
-            wall.material = wallMaterial;
-            wall.checkCollisions = true;
         }
     }
     createDoor(name, position, slide) {

@@ -18,7 +18,7 @@ export class StalkerNavigation {
 
   /** Barulho externo (passos, coleta, construção, tiros). radius em metros. */
   hearNoise(x, z, radius = 10) {
-    if (!this.active || this.state === 'chase' || this.o.hunter) return;
+    if (!this.active || this.ignoringPlayer || this.possessed || this.state === 'chase' || this.state === 'hunt' || this.o.hunter) return;
     const d = Math.hypot(x - this.pos.x, z - this.pos.z);
     let r = radius * this.o.hearing;
     if (r !== Infinity && this.collision.segmentBlocked(this.pos.x, this.pos.z, x, z)) r *= 0.6;
@@ -80,17 +80,20 @@ export class StalkerNavigation {
     const d = Math.hypot(dx, dz);
     if (d < 0.2) return true;
     const step = Math.min(d, speed * dt);
-    const p = { x: this.pos.x + (dx / d) * step, z: this.pos.z + (dz / d) * step };
+    // desviando de um móvel: o passo ganha um empurrão lateral (obstacles.js)
+    const dir = this._detourDir(dx / d, dz / d, dt) || { x: dx / d, z: dz / d };
+    const p = { x: this.pos.x + dir.x * step, z: this.pos.z + dir.z * step };
     this.collision.resolveCircle(p, 0.3);
-    // bateu numa estrutura construída: ataca
+    // bateu numa estrutura construída: ataca (caçando, o ataque fica em prey.js)
     const hit = this.collision.lastHit;
-    if (hit?.piece && this._build) {
+    if (hit?.piece && this._build && hit.piece !== this.prey?.ref) {
       this.attackT -= dt;
       if (this.attackT <= 0) {
         this.attackT = 0.9;
+        this.lungeT = 0.3;
         this._build.damage(hit.piece, this.o.breakDmg, this);
       }
-    }
+    } else if (hit?.furn) this._obstacle(hit, dt, dx, dz); // móvel: contorna ou arrebenta
     this.pos.x = p.x;
     this.pos.z = p.z;
     this._turnTo(Math.atan2(dx, dz), dt);
