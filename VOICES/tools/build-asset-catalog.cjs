@@ -127,7 +127,7 @@ function build() {
     'interior-candomble': 'Ilê da Memória Viva',
     'interior-botica': 'Botica Raízes'
   };
-  const apartmentPlaces = { 2: 'Edifício Horizonte', 17: 'Banheiro do apartamento 304 · Edifício Horizonte', 19: 'Sala do apartamento 303 · Edifício Horizonte' };
+  const apartmentPlaces = { 2: 'Sala do apartamento 204 · Edifício Horizonte', 17: 'Banheiro do apartamento 304 · Edifício Horizonte', 19: 'Sala do apartamento 303 · Edifício Horizonte' };
   const apartmentSheet = V.CommunityFurnitureData.sheets.apartments;
   for (const sprite of sprites) {
     const { path: src, category, role, frameNames, rowNames } = sprite;
@@ -153,8 +153,8 @@ function build() {
           Math.round(value / (i % 2 ? sheet.height : sheet.width) * 1e6) / 1e6) } : indexedFrame(file, index, cols, rows);
         add({ id: `${id}-${index}`, name, category: furniture ? 'furniture' : 'culture', art,
           description: item?.description || (furniture ? 'Peça de ambientação de interiores.' : sprite.name), place,
-          story: apartment && apartmentPlaces[index] ? `É possível encontrar esta peça no ${place}. Ela também está no catálogo de móveis.`
-            : storyPlace ? `Pode ser examinado durante a visita a ${place}.`
+          story: apartment && apartmentPlaces[index] ? 'Peça disponível para examinar no apartamento e no catálogo de móveis.'
+            : storyPlace ? 'O objeto tem uma ficha interativa dentro da casa.'
             : furniture ? 'Faz parte das coleções de mobiliário usadas nos interiores da cidade.' : `Faz parte da coleção ${sprite.name}.` });
       });
       continue;
@@ -197,7 +197,7 @@ function build() {
     expanded: ['expanded-props.png', 8, 8]
   };
   const packArt = new Map(sprites.filter(sprite => sprite.path.includes('voices-cultural-items/'))
-    .map(sprite => [Number(spriteId(sprite.path).split('_')[0]), sprite.path]));
+    .map(sprite => [Number(spriteId(sprite.path).split('_')[0]), spriteURL(sprite)]));
   const placements = new Map();
   for (const layouts of [V.cozyLayouts, V.regionalContent]) for (const [map, layout] of Object.entries(layouts)) {
     const register = (family, index, scene) => {

@@ -1,0 +1,134 @@
+/* Capítulos: painel de texto, cascata, templo, névoa verde, árvore, epílogo. */
+.chapter { min-height: 120vh; }
+
+/* a pincelada que liga as cenas (ink-link) invade só os 12vh de cima: o texto começa abaixo */
+.panel { position: relative; z-index: 8; max-width: 34rem; margin-left: 9vw; padding: 24vh 0 18vh; }
+/* Placa de papel atrás do texto: esconde galhos, raios e pinceladas que passam por trás,
+   com bordas que se dissolvem (máscara nas duas direções) em vez de um retângulo. */
+.panel::before {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  inset: calc(var(--pt, 24vh) - 6rem) -5rem calc(18vh - 5.5rem) -5rem;
+  background: rgba(238, 228, 202, var(--plate, 0.6));
+  --fx: 4rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fx), #000 calc(100% - var(--fx)), transparent), linear-gradient(180deg, transparent, #000 4rem, #000 calc(100% - 4rem), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fx), #000 calc(100% - var(--fx)), transparent), linear-gradient(180deg, transparent, #000 4rem, #000 calc(100% - 4rem), transparent);
+  mask-composite: intersect;
+}
+/* telas estreitas: o texto ocupa a largura toda e a arte passa por trás dele, então a placa fica mais opaca */
+@media (max-width: 1000px), (max-aspect-ratio: 5/4) { .panel { --plate: 0.97; } }
+.panel p { margin: 0 0 1.1rem; }
+.glyph {
+  position: absolute; top: 14vh; left: -4rem; z-index: -1;
+  font-family: var(--cjk); font-size: clamp(9rem, 16vw, 15rem); line-height: 1;
+  color: rgba(22, 19, 15, 0.08);
+  pointer-events: none;
+}
+.chapter-num { font-family: var(--display); font-weight: 600; font-size: 0.8rem !important; letter-spacing: 0.45em; text-transform: uppercase; color: var(--seal); margin-bottom: 0.4rem !important; }
+.panel h2 {
+  margin: 0 0 1.4rem;
+  font-family: var(--display); font-weight: 800;
+  font-size: clamp(2rem, 4vw, 3.7rem); line-height: 1.02;
+  text-transform: uppercase;
+  filter: url(#f-text);
+}
+blockquote {
+  margin: 1.6rem 0 0; padding: 0.2rem 0 0.2rem 1.4rem;
+  border-left: 5px solid var(--gold);
+  font-style: italic; font-size: 1.2em; line-height: 1.45;
+}
+
+/* I · cascata */
+.falls {
+  position: absolute; left: 58.6%; top: 7%; width: 3.4%; height: 80%;
+  clip-path: polygon(22% 0, 78% 0, 86% 40%, 100% 100%, 0 100%, 12% 45%);
+  background:
+    repeating-linear-gradient(97deg, transparent 0 9px, rgba(60, 50, 40, 0.18) 9px 10px, transparent 10px 17px),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0) 0 23px, rgba(255, 255, 255, 0.7) 23px 61px, rgba(255, 255, 255, 0) 61px 87px),
+    repeating-linear-gradient(180deg, rgba(200, 190, 170, 0) 0 41px, rgba(200, 190, 170, 0.45) 41px 52px, rgba(200, 190, 170, 0) 52px 131px),
+    linear-gradient(90deg, rgba(246, 241, 228, 0), #f1ebdc 20%, #fff 50%, #f1ebdc 80%, rgba(246, 241, 228, 0));
+  background-size: 100% 100%, 100% 174px, 100% 262px, 100% 100%;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 5%, #000 82%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 5%, #000 82%, transparent);
+  filter: url(#f-falls);
+  animation: falls 1.3s linear infinite;
+}
+@keyframes falls { to { background-position: 0 0, 0 174px, 0 262px, 0 0; } }
+.spray { position: absolute; left: 53%; bottom: 6%; width: 15%; height: 16%; }
+.spray i {
+  position: absolute; bottom: 0; width: 45%; aspect-ratio: 1.6; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(250, 247, 238, 0.95), rgba(250, 247, 238, 0));
+  animation: puff 3.2s ease-in-out infinite;
+}
+.spray i:nth-child(1) { left: 0; animation-delay: -0.4s; }
+.spray i:nth-child(2) { left: 20%; animation-delay: -1.1s; width: 55%; }
+.spray i:nth-child(3) { left: 45%; animation-delay: -2s; }
+.spray i:nth-child(4) { left: 30%; bottom: 25%; animation-delay: -2.6s; width: 35%; }
+.spray i:nth-child(5) { left: 60%; animation-delay: -1.6s; width: 38%; }
+@keyframes puff { 0%, 100% { transform: scale(0.85) translateY(0); opacity: 0.7; } 50% { transform: scale(1.15) translateY(-12%); opacity: 1; } }
+
+/* II · templo */
+.pagoda { right: 5vw; bottom: 2vh; width: min(44vw, 74vh); }
+.pagoda svg { display: block; width: 100%; height: auto; }
+.pagoda-glow {
+  position: absolute; left: 20%; top: 18%; width: 60%; height: 55%;
+  background: radial-gradient(closest-side, rgba(242, 195, 24, 0.28), transparent);
+  animation: breathe 6s ease-in-out infinite;
+}
+.lanterns { filter: drop-shadow(0 0 5px rgba(242, 195, 24, 0.9)); }
+/* luz de vela nas janelas: cada uma no seu ritmo (--fd) e fase (--d) */
+.lantern { animation: flicker var(--fd, 2.6s) ease-in-out var(--d, 0s) infinite; }
+@keyframes flicker {
+  0%, 100% { fill-opacity: 1; fill: #f2c318; }
+  22% { fill-opacity: 0.72; fill: #e8a514; }
+  38% { fill-opacity: 0.95; }
+  61% { fill-opacity: 0.6; fill: #d98c12; }
+  80% { fill-opacity: 0.9; fill: #f7d23c; }
+}
+@keyframes breathe { 0%, 100% { opacity: 0.7; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
+
+/* III · névoa verde (cena escura) */
+.dark {
+  min-height: 150vh;
+  color: var(--paper-light);
+  background:
+    radial-gradient(ellipse at 65% 70%, rgba(58, 50, 38, 0.95), rgba(18, 15, 11, 0.98) 70%),
+    var(--paper-tex);
+  background-size: auto, 512px;
+  background-blend-mode: multiply;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 16vh, #000 calc(100% - 16vh), transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 16vh, #000 calc(100% - 16vh), transparent);
+}
+.dark .panel { --pt: 34vh; padding-top: 34vh; }
+.dark .panel::before { background: rgba(14, 12, 9, max(0.75, var(--plate, 0.6))); }
+.dark .glyph { color: rgba(239, 228, 198, 0.07); }
+.dark .chapter-num { color: #8ee03a; }
+.blight { position: absolute; left: 0; bottom: 8vh; width: 100%; height: 100vh; pointer-events: none; }
+.blight-glow {
+  position: absolute; left: 35%; top: 35%; width: 75vw; height: 80vh;
+  background: radial-gradient(closest-side, rgba(134, 220, 47, 0.32), transparent);
+  opacity: 0; pointer-events: none;
+}
+
+/* IV · árvore */
+.big-tree { right: 1vw; bottom: 10vh; width: min(58vw, 92vh); }
+.big-tree svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* Epílogo */
+.epilogue { min-height: 115vh; }
+.panel.center { --pt: 22vh; margin: 0 auto; text-align: center; padding-top: 22vh; max-width: 40rem; }
+.motto {
+  margin-top: 1.8rem !important;
+  font-family: var(--display); font-weight: 800;
+  font-size: clamp(1.4rem, 2.4vw, 2.1rem);
+  text-transform: uppercase; letter-spacing: 0.06em;
+  filter: url(#f-text);
+}
+
+@media (max-width: 760px) {
+  .panel { --pt: 20vh; margin: 0 1.4rem; padding-top: 20vh; }
+  .panel::before { left: -1.4rem; right: -1.4rem; --fx: 1rem; }
+  .glyph { left: -1rem; }
+  .pagoda { width: 70vw; right: -6vw; opacity: 0.85; }
+  .big-tree { width: 95vw; right: -20vw; opacity: 0.9; }
+}

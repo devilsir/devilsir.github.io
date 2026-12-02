@@ -1,5 +1,6 @@
 const B = globalThis.BABYLON;
 if (!B) { throw new Error("Babylon.js não foi carregado. Verifique a conexão com o CDN."); }
+export const ArcRotateCamera = B.ArcRotateCamera;
 export const Color3 = B.Color3;
 export const Color4 = B.Color4;
 export const DirectionalLight = B.DirectionalLight;
@@ -23,7 +24,9 @@ export const PointLight = B.PointLight;
 export const Quaternion = B.Quaternion;
 export const Ray = B.Ray;
 export const Scene = B.Scene;
+export const ShaderMaterial = B.ShaderMaterial;
 export const SpotLight = B.SpotLight;
 export const StandardMaterial = B.StandardMaterial;
 export const TransformNode = B.TransformNode;
 export const Vector3 = B.Vector3;
+export const VertexData = B.VertexData;

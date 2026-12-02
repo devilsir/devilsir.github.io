@@ -3,6 +3,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { addContactShadow, fittedMesh, joinDetails, sculpt, taperedLimb } from "./HorrorMesh.js";
+import { JESSE_BOX_EMERGENCE_SECONDS, JESSE_BOX_EXIT_X } from "../world/JesseBox.js";
 export class JesseSystem {
     state = "dormant";
     enabled = false;
@@ -37,6 +38,9 @@ export class JesseSystem {
     playerHidden = false;
     stateElapsed = 0;
     gait = 0;
+    lastVisualX = NaN;
+    lastVisualZ = NaN;
+    visualStride = 0;
     emergence = 0;
     searchTimer = 0;
     listenTimer = 0;
@@ -65,7 +69,7 @@ export class JesseSystem {
         this.collider.ellipsoid = new Vector3(0.62, 2.25, 0.62);
         this.root = new TransformNode("jesse-root", scene);
         this.root.parent = this.collider;
-        this.root.position.y = -2.35;
+        this.root.position.y = -0.72;
         const cloth = materials.get("plush", 4);
         const brace = materials.solid("jesse-oxidized-brace", new Color3(0.25, 0.20, 0.17), 0.57, 0.48);
         const skin = materials.solid("jesse-cracked-mask", new Color3(0.65, 0.55, 0.44), 0.61);
@@ -84,8 +88,10 @@ export class JesseSystem {
         this.chest.position.y = 5.15;
         this.chest.material = cloth;
         this.neck = sculpt("jesse-neck", scene, [
-            [-0.69, 0, 0], [-0.52, 0.24, 0.18], [-0.29, 0.15, 0.11, -0.06],
-            [0.12, 0.125, 0.09, 0.085], [0.44, 0.22, 0.135, 0.1], [0.58, 0, 0, 0.16]
+            [-1.15, 0, 0, -.07, -.07], [-1.00, .31, .21, -.046, -.025],
+            [-.83, .28, .23, -.02], [-.63, .225, .176, -.03], [-.47, .16, .118, -.06],
+            [-.29, .152, .122, -.02], [.12, .129, .104, .06, .045],
+            [.35, .174, .148, .08, .08], [.52, .202, .144, .12, .112], [.64, 0, 0, .13, .135]
         ], 8, 1);
         this.neck.parent = this.root;
         this.neck.position.y = 6.6;
@@ -104,6 +110,7 @@ export class JesseSystem {
         this.leftLeg = this.createLimb("jesse-left-leg", -1, false, 3.25, cloth, brace);
         this.rightLeg = this.createLimb("jesse-right-leg", 1, false, 3.25, cloth, brace);
         this.createClothingDetails(cloth, brace);
+        this.createSpringAndHarness(brace);
         addContactShadow(this.collider, 3.65, 2.25, 0);
         this.debugTarget = MeshBuilder.CreateSphere("jesse-debug-target", { diameter: 0.55, segments: 8 }, scene);
         this.debugTarget.material = materials.emissive("jesse-debug-target-material", new Color3(0.95, 0.15, 0.08), 1.1);
@@ -125,10 +132,11 @@ export class JesseSystem {
         this.collider.rotation.y = Math.PI;
         this.emergence = 0;
         this.setState("emerging");
-        this.setFoldedPose(1);
+        this.applyVisualPose(0, "emerging", 0, 0);
         this.audio.startJesseMelody("slow", position);
     }
     startChase(route, checkpoint = 0) {
+        if (this.state === "emerging") this.completeBoxExit();
         this.enabled = true;
         this.activeSearch = false;
         this.chaseRoute = route.map((point) => point.clone());
@@ -261,11 +269,9 @@ export class JesseSystem {
         this.audio.startJesseMelody(perceived > 0.7 ? "danger" : "distant", this.collider.position);
     }
     updateEmergence(deltaSeconds) {
-        this.emergence = Math.min(1, this.emergence + deltaSeconds / 3.2);
-        const eased = 1 - Math.pow(1 - this.emergence, 3);
-        this.setFoldedPose(1 - eased);
-        this.root.position.y = -2.35 + Math.sin(eased * Math.PI) * 0.35;
+        this.emergence = Math.min(1, this.emergence + deltaSeconds / JESSE_BOX_EMERGENCE_SECONDS);
         if (this.emergence >= 1) {
+            this.completeBoxExit();
             this.ui.showSoundCaption("molas estalam como ossos compridos");
             this.setState("chasing");
             this.audio.stopJesseMelody();
@@ -326,7 +332,6 @@ export class JesseSystem {
     }
     updateSearch(deltaSeconds) {
         this.searchTimer -= deltaSeconds;
-        this.root.rotation.y += Math.sin(this.stateElapsed * 2.8) * deltaSeconds * 0.12;
         if (this.playerHidden && this.hiddenSpot && Vector3.Distance(this.collider.position, this.hiddenSpot) < 4.4) {
             this.listenTimer = 2.2;
             this.setState("listening");
@@ -345,7 +350,6 @@ export class JesseSystem {
     }
     updateListening(deltaSeconds) {
         this.listenTimer -= deltaSeconds;
-        this.head.rotation.z = Math.sin(this.stateElapsed * 4) * 0.18;
         if (!this.playerHidden) {
             this.setState("searching");
             return;
@@ -365,9 +369,6 @@ export class JesseSystem {
     updateReaching(deltaSeconds) {
         if (this.hiddenSpot) {
             this.faceToward(this.hiddenSpot, deltaSeconds * 7);
-            const reach = Math.min(1, this.stateElapsed / 1.7);
-            this.rightArm.root.rotation.x = -0.7 - reach * 1.25;
-            this.rightArm.lower.rotation.x = -0.4 - reach;
         }
         if (!this.playerHidden) {
             this.setState("searching");
@@ -430,21 +431,104 @@ export class JesseSystem {
         this.collider.rotation.y += delta * Math.min(1, amount);
     }
     animateRig(deltaSeconds) {
-        const running = this.state === "chasing" || this.state === "investigating" || this.state === "retreating";
-        const amplitude = running ? 0.72 : 0.16;
-        const wave = Math.sin(this.gait);
-        const counter = Math.sin(this.gait + Math.PI);
-        if (this.state !== "emerging" && this.state !== "reaching") {
-            this.leftArm.root.rotation.x += ((wave * amplitude - 0.1) - this.leftArm.root.rotation.x) * Math.min(1, deltaSeconds * 9);
-            this.rightArm.root.rotation.x += ((counter * amplitude - 0.1) - this.rightArm.root.rotation.x) * Math.min(1, deltaSeconds * 9);
-            this.leftLeg.root.rotation.x += ((counter * amplitude * 0.7) - this.leftLeg.root.rotation.x) * Math.min(1, deltaSeconds * 9);
-            this.rightLeg.root.rotation.x += ((wave * amplitude * 0.7) - this.rightLeg.root.rotation.x) * Math.min(1, deltaSeconds * 9);
+        const { x, z } = this.collider.position;
+        const dx = x - this.lastVisualX, dz = z - this.lastVisualZ;
+        const distance = Math.sqrt(dx * dx + dz * dz);
+        const stride = Number.isFinite(distance) && distance < 1.6
+            ? Math.min(1, distance / Math.max(0.001, deltaSeconds * 4.4)) : 0;
+        this.lastVisualX = x;
+        this.lastVisualZ = z;
+        const blend = 1 - Math.exp(-deltaSeconds * 15);
+        this.visualStride += (stride - this.visualStride) * blend;
+        if (this.state === "emerging") {
+            this.applyVisualPose(this.stateElapsed, this.state, this.gait, this.emergence);
+        } else {
+            const strength = this.state === "reaching" && this.hiddenSpot ? Math.min(1, this.stateElapsed / 1.7) : this.visualStride;
+            this.applyVisualPose(this.stateElapsed, this.state, this.gait, strength, blend);
         }
-        const spring = running ? Math.abs(Math.sin(this.gait * 0.5)) * 0.16 : Math.sin(this.stateElapsed * 1.8) * 0.025;
-        this.root.position.y += ((-2.35 + spring) - this.root.position.y) * Math.min(1, deltaSeconds * 8);
-        this.torso.rotation.z = Math.sin(this.gait * 0.5) * (running ? 0.08 : 0.015);
-        this.head.rotation.y = Math.sin(this.stateElapsed * 1.2) * 0.09;
-        this.jaw.rotation.x = this.state === "chasing" ? 0.25 + Math.abs(Math.sin(this.gait)) * 0.22 : Math.sin(this.stateElapsed * 0.8) * 0.04;
+    }
+    completeBoxExit() {
+        // Only the visual rig is lifted through the opening. Re-anchor its
+        // existing collider at the landing spot before normal chase collisions.
+        this.applyVisualPose(this.stateElapsed, "emerging", 0, 1);
+        const side = this.root.position.x;
+        const heading = this.collider.rotation.y;
+        this.collider.position.x += side * Math.cos(heading);
+        this.collider.position.z -= side * Math.sin(heading);
+        this.root.position.x = 0;
+    }
+    applyBoxEmergence(progress) {
+        const ramp = (start, end) => {
+            const p = Math.min(1, Math.max(0, (progress - start) / (end - start)));
+            return p * p * (3 - 2 * p);
+        };
+        const rise = ramp(0.10, 0.53);
+        const across = ramp(0.54, 0.80);
+        const descend = ramp(0.78, 0.97);
+        const extend = ramp(0.82, 1);
+        const carry = Math.sin(across * Math.PI);
+        this.setFoldedPose(1 - extend);
+        // Sideways motion waits until the compact figure is entirely above the rim.
+        this.root.position.x = across > 0 ? JESSE_BOX_EXIT_X * across : 0;
+        this.root.position.y = -1.08 + 0.36 * extend + 4.82 * rise * (1 - descend);
+        const widen = ramp(0.89, 1);
+        this.root.scaling.x = 0.55 + 0.45 * widen;
+        this.root.scaling.z = 0.54 + 0.46 * widen;
+        const elbowTuck = 0.2 + (1 - extend) * (1 - ramp(0.75, 0.86)) * 1.15;
+        this.leftArm.root.rotation.z = -elbowTuck;
+        this.rightArm.root.rotation.z = elbowTuck;
+        this.root.rotation.set(0.08 * (1 - extend) - carry * 0.12, carry * -0.18, carry * -0.20);
+        this.torso.rotation.z = carry * 0.13;
+        this.head.rotation.y = carry * 0.28;
+        this.head.rotation.z = (1 - extend) * 0.12;
+        this.jaw.rotation.x = Math.sin(rise * Math.PI * 0.75) * (1 - extend) * 0.40;
+        this.leftLeg.extremity.rotation.x = 0;
+        this.rightLeg.extremity.rotation.x = 0;
+    }
+    applyVisualPose(time, state = "searching", gaitPhase = time * 8.5, strength = 1, blend = 1) {
+        const weight = Math.min(1, Math.max(0, strength));
+        const animate = (node, key, target) => { node[key] += (target - node[key]) * blend; };
+        if (state === "emerging") {
+            this.applyBoxEmergence(weight);
+            return;
+        }
+        const chase = state === "chasing";
+        const retreat = state === "retreating";
+        const locomotion = chase || retreat || state === "investigating";
+        const listening = state === "listening";
+        const reaching = state === "reaching";
+        const step = locomotion ? Math.sin(gaitPhase) * weight : 0;
+        const stride = locomotion ? weight : 0;
+        const reach = reaching ? weight * weight * (3 - 2 * weight) : 0;
+        const jerk = Math.sin(time * 3.5);
+        this.root.position.x = 0;
+        animate(this.root.scaling, "x", 1);
+        animate(this.root.scaling, "y", 1);
+        animate(this.root.scaling, "z", 1);
+        animate(this.root.position, "y", -0.72 + (locomotion ? Math.abs(step) * 0.19 : Math.sin(time * 2.4) * 0.02) - reach * 0.12);
+        animate(this.root.rotation, "x", (chase ? 0.23 : retreat ? 0.13 : 0.025) + reach * 0.25);
+        animate(this.root.rotation, "y", step * 0.13 + reach * 0.28);
+        animate(this.root.rotation, "z", -step * 0.047 - reach * 0.11);
+        animate(this.torso.rotation, "z", step * 0.10 + (listening ? -0.09 : reach * -0.11));
+        animate(this.head.rotation, "x", chase ? -0.24 : listening ? 0.12 : -0.15 * reach);
+        animate(this.head.rotation, "y", listening ? 0.26 + jerk * 0.055 : locomotion ? -step * 0.16 : Math.sin(time * 1.35) * 0.25);
+        animate(this.head.rotation, "z", listening ? 0.30 + jerk * 0.083 : reach * -0.18 + step * -0.085);
+        animate(this.jaw.rotation, "x", chase ? 0.28 + Math.abs(step) * 0.34 : reach * 0.42 + 0.035 + jerk * 0.025);
+
+        const armSwing = step * (chase ? 0.78 : 0.43);
+        animate(this.leftArm.root.rotation, "x", 0.08 + armSwing - reach * 0.36);
+        animate(this.rightArm.root.rotation, "x", -0.13 - armSwing - reach * 1.62);
+        animate(this.leftArm.root.rotation, "z", -0.20 - stride * 0.11 - reach * 0.36);
+        animate(this.rightArm.root.rotation, "z", 0.20 + stride * 0.16 - reach * 0.20);
+        animate(this.leftArm.joint.rotation, "x", -0.21 - Math.max(0, -step) * 0.81 - reach * 0.47);
+        animate(this.rightArm.joint.rotation, "x", -0.37 - Math.max(0, step) * 0.73 - reach * 0.21);
+        const legSwing = step * (chase ? 0.78 : 0.48);
+        animate(this.leftLeg.root.rotation, "x", -legSwing - stride * 0.11);
+        animate(this.rightLeg.root.rotation, "x", legSwing - stride * 0.11);
+        animate(this.leftLeg.joint.rotation, "x", 0.06 + Math.max(0, -step) * 0.92 + stride * 0.18);
+        animate(this.rightLeg.joint.rotation, "x", 0.06 + Math.max(0, step) * 0.92 + stride * 0.18);
+        animate(this.leftLeg.extremity.rotation, "x", -0.11 + Math.max(0, step) * 0.30);
+        animate(this.rightLeg.extremity.rotation, "x", -0.11 + Math.max(0, -step) * 0.30);
     }
     setState(state) {
         if (this.state === state)
@@ -512,18 +596,18 @@ export class JesseSystem {
         root.parent = this.root;
         root.position = new Vector3(side * (arm ? 0.72 : 0.32), baseY, 0);
         root.rotation.z = side * (arm ? 0.2 : 0.04);
-        const upper = taperedLimb(`${name}-upper`, this.scene, arm ? 2.65 : 2.5, arm ? 0.25 : 0.28);
+        const upper = taperedLimb(`${name}-upper`, this.scene, arm ? 2.39 : 1.31, arm ? 0.28 : 0.27);
         upper.parent = root;
-        upper.position.y = -(arm ? 1.18 : 1.15);
+        upper.position.y = -(arm ? 1.06 : 0.60);
         upper.material = cloth;
         const joint = MeshBuilder.CreatePolyhedron(`${name}-joint`, { type: 1, size: arm ? 0.24 : 0.28 }, this.scene);
         joint.parent = root;
-        joint.position.y = -(arm ? 2.35 : 2.25);
+        joint.position.y = -(arm ? 2.08 : 1.19);
         joint.material = brace;
-        const lower = taperedLimb(`${name}-lower`, this.scene, arm ? 2.85 : 2.7, arm ? 0.19 : 0.23);
+        const lower = taperedLimb(`${name}-lower`, this.scene, arm ? 2.20 : 1.33, arm ? 0.20 : 0.215);
         lower.parent = joint;
-        lower.position.y = -(arm ? 1.28 : 1.2);
-        lower.rotation.x = arm ? -0.12 : 0.08;
+        lower.position.y = -(arm ? 1.06 : 0.60);
+        joint.rotation.x = arm ? -0.12 : 0.08;
         lower.material = cloth;
         const extremity = arm ? taperedLimb(`${name}-hand`, this.scene, 0.84, 0.26)
             : sculpt(`${name}-foot`, this.scene, [
@@ -531,7 +615,7 @@ export class JesseSystem {
                 [0.13, 0.18, 0.22], [0.18, 0, 0]
             ], 8, 1);
         extremity.parent = lower;
-        extremity.position.y = arm ? -1.58 : -1.42;
+        extremity.position.y = arm ? -1.05 : -0.57;
         extremity.position.z = arm ? 0.08 : 0.32;
         extremity.material = brace;
         if (arm) {
@@ -544,7 +628,7 @@ export class JesseSystem {
             }
             joinDetails(`${name}-hooks`, fingers, extremity, brace);
         }
-        return { root, upper, lower, extremity, side, baseY };
+        return { root, upper, joint, lower, extremity, side, baseY };
     }
     createClothingDetails(cloth, brace) {
         const collar = sculpt("jesse-torn-ruff", this.scene, [
@@ -561,6 +645,44 @@ export class JesseSystem {
             ribs.push(rib);
         }
         joinDetails("jesse-exposed-braces", ribs, this.chest, brace);
+        const binding = this.materials.solid("jesse-ruff-binding", new Color3(0.39, 0.22, 0.19), 0.95);
+        const strips = [];
+        for (const [x, y, z, height, tilt] of [[-0.54, -0.19, 0.29, 0.40, -0.45], [-0.26, -0.22, 0.35, 0.59, 0.20], [0.13, -0.16, 0.35, 0.37, -0.13], [0.40, -0.16, 0.29, 0.29, 0.46]]) {
+            const strip = MeshBuilder.CreateBox("jesse-ruff-strip", { width: 0.13, height, depth: 0.052 }, this.scene);
+            strip.position.set(x, y, z);
+            strip.rotation.z = tilt;
+            strips.push(strip);
+        }
+        joinDetails("jesse-frayed-ruff-binding", strips, collar, binding);
+    }
+    createSpringAndHarness(brace) {
+        const springs = [];
+        for (let i = 0; i < 7; i += 1) {
+            const coil = MeshBuilder.CreateTorus("jesse-neck-spring-loop", {
+                diameter: 0.39 + Math.abs(i - 3) * 0.033, thickness: 0.045, tessellation: 8
+            }, this.scene);
+            coil.position.set((i - 3) * 0.013, -0.51 + i * 0.125, 0.02 + i * 0.009);
+            coil.rotation.x = -0.30;
+            springs.push(coil);
+        }
+        joinDetails("jesse-crushed-clockwork-spring", springs, this.neck, brace);
+        const harness = this.materials.solid("jesse-showman-oxblood", new Color3(0.41, 0.13, 0.135), 0.92);
+        const straps = [];
+        for (const [x, y, z, length, tilt] of [[-0.31, 0.08, 0.37, 1.15, -0.41], [0.24, 0.07, 0.38, 1.19, 0.31], [0, -0.52, 0.23, 0.66, 1.42]]) {
+            const strap = MeshBuilder.CreateBox("jesse-rotted-harness-strap", { width: 0.18, height: length, depth: 0.08 }, this.scene);
+            strap.position.set(x, y, z);
+            strap.rotation.z = tilt;
+            straps.push(strap);
+        }
+        joinDetails("jesse-frayed-showman-harness", straps, this.chest, harness);
+        const chips = [];
+        for (const [x, y, z, tilt] of [[-0.086, 0.55, 0.37, -0.12], [0.065, 0.48, 0.39, 0.53], [0.117, 0.38, 0.42, -0.33], [0.35, 0.06, 0.29, -0.63], [0.27, -0.045, 0.38, 0.46]]) {
+            const seam = MeshBuilder.CreateBox("jesse-mask-fault", { width: 0.03, height: 0.17, depth: 0.023 }, this.scene);
+            seam.position.set(x, y, z);
+            seam.rotation.z = tilt;
+            chips.push(seam);
+        }
+        joinDetails("jesse-split-harlequin-mask", chips, this.head, harness);
     }
     buildMask(skin) {
         const cavities = [];
@@ -578,6 +700,15 @@ export class JesseSystem {
         cavities.push(mouth);
         joinDetails("jesse-mask-cavities", cavities, this.head,
             this.materials.solid("jesse-mask-black", new Color3(0.025, 0.009, 0.014), 0.94));
+        const clasps = [];
+        for (const [x, y, z, tilt] of [[-0.31, 0.394, 0.28, -0.34], [-0.37, 0.295, 0.28, -0.56], [0.35, -0.12, 0.29, 0.51]]) {
+            const clasp = MeshBuilder.CreateBox("jesse-mask-clasp", { width: 0.13, height: 0.045, depth: 0.059 }, this.scene);
+            clasp.position.set(x, y, z);
+            clasp.rotation.z = tilt;
+            clasps.push(clasp);
+        }
+        joinDetails("jesse-mismatched-mask-clasps", clasps, this.head,
+            this.materials.solid("jesse-mask-fastener", new Color3(0.39, 0.32, 0.23), 0.64, .37));
         const lens = MeshBuilder.CreateSphere("jesse-one-good-eye", { diameter: 0.095, segments: 7 }, this.scene);
         fittedMesh(lens, this.head, this.materials.emissive("jesse-eye-pin", new Color3(0.87, 0.25, 0.13), 0.51), 0.158, 0.157, 0.443);
         this.jaw = fittedMesh(sculpt("jesse-jaw", this.scene, [
@@ -599,12 +730,12 @@ export class JesseSystem {
         this.rightArm.root.rotation.x = -2.55 * amount;
         this.leftArm.root.rotation.z = -0.2 - amount * 1.15;
         this.rightArm.root.rotation.z = 0.2 + amount * 1.15;
-        this.leftArm.lower.rotation.x = -2.2 * amount;
-        this.rightArm.lower.rotation.x = -2.05 * amount;
+        this.leftArm.joint.rotation.x = -2.2 * amount;
+        this.rightArm.joint.rotation.x = -2.05 * amount;
         this.leftLeg.root.rotation.x = 1.85 * amount;
         this.rightLeg.root.rotation.x = 2.15 * amount;
-        this.leftLeg.lower.rotation.x = -2.25 * amount;
-        this.rightLeg.lower.rotation.x = -2.05 * amount;
+        this.leftLeg.joint.rotation.x = 2.25 * amount;
+        this.rightLeg.joint.rotation.x = 2.05 * amount;
         this.head.rotation.x = -0.72 * amount;
     }
 }

@@ -1045,9 +1045,9 @@ export function withBareCheek(mat, fluff = false) {
       varying vec2 vJerrySurfaceUv;
       // Área da cavidade do bico + lóbulo mandibular (recorta penugem limpa na junção)
       float jerryBeakClearMask(vec2 tex) {
-        float h = (tex.y - 0.790) / 0.100;
+        float h = (tex.y - 0.842) / 0.108;
         float angle = min(tex.x, 1.0 - tex.x) * 6.2831853;
-        float w = 0.64 * (1.0 - 0.25 * clamp(h, -1.0, 1.0));
+        float w = 0.62 * (1.0 - 0.25 * clamp(h, -1.0, 1.0));
         float edge = length(vec2(angle / w, h));
         return 1.0 - smoothstep(0.76, 1.02, edge);
       }

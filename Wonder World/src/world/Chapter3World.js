@@ -13,8 +13,208 @@ import { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture"
 import { Plane } from "@babylonjs/core/Maths/math.plane";
 import { NoiseSystem } from "../systems/NoiseSystem.js";
 import { JesseSystem } from "../entities/JesseSystem.js";
+import { buildJesseBox, JESSE_BOX_EMERGENCE_SECONDS } from "./JesseBox.js";
 import { MimicEntity } from "../entities/MimicEntity.js";
-import { addContactShadow, fittedMesh, joinDetails, sculpt, taperedLimb } from "../entities/HorrorMesh.js";
+import { addContactShadow, fittedMesh, joinDetails, sculpt } from "../entities/HorrorMesh.js";
+
+const easeRig = (value) => {
+    const t = Math.min(1, Math.max(0, value));
+    return t * t * (3 - 2 * t);
+};
+
+export function createMaintenanceExperimentRig(scene, materials, root) {
+    const canvas = materials.solid("experiment-weathered-safety-canvas", new Color3(0.38, 0.302, 0.147), 0.97);
+    const soot = materials.solid("experiment-collapsed-rubber", new Color3(0.082, 0.084, 0.071), 0.89);
+    const steel = materials.solid("experiment-oxidized-spring-steel", new Color3(0.32, 0.295, 0.24), 0.56, 0.48);
+    const warning = materials.solid("experiment-faded-ochre", new Color3(0.71, 0.52, 0.14), 0.87);
+    const sight = materials.emissive("experiment-amber-optics", new Color3(0.77, 0.49, 0.145), 0.52);
+
+    function pivot(name, parent, x, y, z) {
+        const node = new TransformNode("experiment-" + name, scene);
+        node.parent = parent;
+        node.position.set(x, y, z);
+        return node;
+    }
+    function arrange(piece, x, y, z, rx = 0, ry = 0, rz = 0) {
+        piece.position.set(x, y, z);
+        piece.rotation.set(rx, ry, rz);
+        return piece;
+    }
+    const box = (name, w, h, d, x, y, z, rx, ry, rz) =>
+        arrange(MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene), x, y, z, rx, ry, rz);
+    const cylinder = (name, h, top, bottom, x, y, z, rx, ry, rz, sides = 8) =>
+        arrange(MeshBuilder.CreateCylinder(name, { height: h, diameterTop: top, diameterBottom: bottom, tessellation: sides }, scene), x, y, z, rx, ry, rz);
+    const tube = (name, points, radius, sides = 7) => MeshBuilder.CreateTube(name, {
+        path: points.map(([x, y, z]) => new Vector3(x, y, z)), radius, tessellation: sides
+    }, scene);
+    function skin(name, parent, material, rows, x = 0, y = 0, z = 0, sides = 9) {
+        return fittedMesh(sculpt("experiment-" + name, scene, rows, sides, 1), parent, material, x, y, z);
+    }
+    function metalBatch(name, pieces, parent, material = steel) {
+        return joinDetails("experiment-" + name, pieces, parent, material);
+    }
+
+    const trunk = pivot("trunk-joint", root, 0.04, -0.055, 0);
+    const waist = skin("belt-and-waist", root, soot, [
+        [-0.24, 0.13, 0.15], [-0.16, 0.47, 0.28], [0.055, 0.53, 0.30, -0.025], [0.14, 0.18, 0.22]
+    ], 0, -0.08, 0);
+    const jacket = skin("pressure-jacket", trunk, canvas, [
+        [-0.20, 0, 0], [-0.09, 0.48, 0.31], [0.16, 0.56, 0.39, 0.05], [0.42, 0.66, 0.43, 0.06],
+        [0.75, 0.79, 0.45, -0.03], [1.02, 0.81, 0.41, -0.11], [1.22, 0.61, 0.33, -0.16],
+        [1.36, 0.41, 0.26, -0.21], [1.43, 0, 0, -0.22]
+    ], 0, 0, 0, 11);
+    metalBatch("webbing-and-bellows", [
+        box("seat-belt", 0.13, 1.17, 0.055, -0.41, 0.66, 0.388, 0, 0, -0.23),
+        box("seat-belt", 0.14, 1.10, 0.055, 0.41, 0.61, 0.402, 0, 0, 0.31),
+        box("lower-harness", 0.99, 0.13, 0.06, 0.018, 0.13, 0.391, 0, 0, -0.05),
+        box("torn-flap", 0.36, 0.30, 0.069, 0.31, 0.35, 0.423, 0, -0.15, -0.16),
+        tube("breather-interior-return", [
+            [-0.11, 1.19, 0.50], [-0.47, 0.98, 0.65], [-0.77, 0.78, 0.55], [-0.88, 0.82, 0.14],
+            [-0.84, 0.95, -0.31], [-0.55, 1.02, -0.52]
+        ], 0.095),
+        tube("thin-hydraulic-return", [
+            [-0.39, 1.21, -0.50], [-0.77, 1.32, -0.29], [-0.92, 1.20, 0.14], [-0.81, 1.07, 0.31]
+        ], 0.042)
+    ], trunk, soot);
+    metalBatch("pressure-pack", [
+        cylinder("large-tank", 1.42, 0.37, 0.49, -0.32, 0.63, -0.45, -0.17, 0, -0.12),
+        cylinder("small-tank", 0.97, 0.26, 0.32, 0.11, 0.65, -0.44, 0.02, 0, 0.11),
+        cylinder("tank-valve", 0.18, 0.17, 0.20, -0.37, 1.41, -0.55, -0.17, 0, 0.09),
+        box("pressure-box", 0.47, 0.38, 0.15, -0.08, 0.61, 0.472, 0, 0, 0.09),
+        cylinder("gauge-bezel", 0.10, 0.25, 0.27, -0.07, 0.65, 0.56, Math.PI / 2),
+        box("chest-buckle", 0.24, 0.115, 0.064, 0.09, 0.16, 0.446, 0, 0, -0.05)
+    ], trunk);
+    metalBatch("pressure-pack-labels", [
+        box("yellow-tank-saddle", 0.39, 0.18, 0.07, -0.34, 0.75, -0.71, -0.18, 0, -0.11),
+        box("right-shoulder-label", 0.22, 0.085, 0.06, 0.52, 0.94, 0.328, 0, 0, -0.3),
+        box("diagonal-plate-stripe", 0.28, 0.071, 0.022, -0.06, 0.481, 0.557, 0, 0, 0.12),
+        cylinder("instrument-paper", 0.016, 0.196, 0.196, -0.07, 0.65, 0.615, Math.PI / 2)
+    ], trunk, warning);
+    const needlePivot = pivot("pressure-needle-joint", trunk, -0.07, 0.65, 0.625);
+    fittedMesh(MeshBuilder.CreateBox("experiment-pressure-needle", {width: 0.019, height: 0.081, depth: 0.012}, scene), needlePivot, soot, 0, 0.035, 0);
+
+    const neck = pivot("neck-joint", trunk, -0.14, 1.37, 0.15);
+    const hood = skin("reinforced-hood", neck, soot, [
+        [-0.10, 0, 0], [-0.02, 0.33, 0.30, 0.03], [0.18, 0.43, 0.41, 0.035],
+        [0.38, 0.49, 0.47, -0.015], [0.58, 0.48, 0.42, -0.065],
+        [0.72, 0.33, 0.33, -0.13], [0.81, 0.19, 0.23, -0.15], [0.855, 0, 0, -0.19]
+    ], 0, 0, 0, 11);
+    metalBatch("mask-hardware", [
+        cylinder("rivet-left-thick-rim", 0.25, 0.43, 0.48, -0.226, 0.448, 0.375, Math.PI / 2, -0.1),
+        cylinder("rivet-right-small-rim", 0.20, 0.34, 0.38, 0.227, 0.413, 0.348, Math.PI / 2, 0.18),
+        cylinder("breathing-regulator", 0.34, 0.40, 0.46, 0.065, 0.147, 0.445, -1.54, 0, 0),
+        cylinder("dead-side-filter", 0.25, 0.24, 0.30, 0.315, 0.16, 0.197, 0.12, 0.1, -1.22),
+        box("brow-gap", 0.22, 0.057, 0.057, -0.28, 0.65, 0.388, 0, -0.13, -0.31),
+        box("mask-reinforcement", 0.065, 0.28, 0.069, -0.103, 0.235, 0.395, 0, -0.1, 0.39)
+    ], neck);
+    const maskInset = metalBatch("mask-inset-and-grille", [
+        cylinder("regulator-inset", 0.04, 0.31, 0.31, 0.065, 0.141, 0.624, Math.PI / 2),
+        box("fractured-right-lens-tape", 0.18, 0.036, 0.028, 0.235, 0.396, 0.465, 0, 0.08, -0.52),
+        box("filter-smudge", 0.12, 0.021, 0.028, 0.07, 0.205, 0.641, 0, 0, -0.02)
+    ], neck, soot);
+    maskInset.renderOutline = false;
+    metalBatch("mask-optics", [
+        cylinder("large-amber-lens", 0.026, 0.32, 0.32, -0.226, 0.448, 0.52, Math.PI / 2, -0.10),
+        cylinder("small-amber-lens", 0.023, 0.238, 0.238, 0.227, 0.413, 0.462, Math.PI / 2, 0.18)
+    ], neck, sight);
+
+    const heavy = pivot("actuator-shoulder", trunk, -0.68, 1.02, -0.035);
+    const offhand = pivot("glove-shoulder", trunk, 0.64, 0.90, 0.015);
+    const heavyElbow = pivot("actuator-elbow", heavy, -0.09, -0.72, 0.018);
+    const clothElbow = pivot("glove-elbow", offhand, 0.065, -0.65, 0.012);
+    const leftSleeve = skin("heavy-sleeve", heavy, canvas, [
+        [-0.82, 0.11, 0.14, -0.10], [-0.72, 0.22, 0.19, -0.09], [-0.55, 0.26, 0.245, -0.08],
+        [-0.35, 0.29, 0.29, -0.04], [-0.08, 0.39, 0.31, -0.06], [0.10, 0.30, 0.23, -0.09], [0.22, 0, 0, -0.08]
+    ], 0, 0, 0);
+    const rightSleeve = skin("torn-counter-sleeve", offhand, canvas, [
+        [-0.73, 0.14, 0.143, 0.07], [-0.60, 0.202, 0.194, 0.072], [-0.46, 0.186, 0.176, 0.02],
+        [-0.22, 0.25, 0.23, 0.02], [0.05, 0.294, 0.256, 0.035], [0.16, 0, 0, 0.025]
+    ], 0, 0, 0);
+    const rightGlove = skin("counter-hand", clothElbow, soot, [
+        [-0.73, 0, 0, 0.07, 0.16], [-0.61, 0.156, 0.126, 0.06, 0.106],
+        [-0.46, 0.172, 0.141, 0.04, 0.044], [-0.28, 0.12, 0.134], [-0.10, 0.185, 0.186], [0.09, 0.116, 0.122]
+    ]);
+    metalBatch("shoulder-plate", [
+        box("shoulder-shell", 0.62, 0.27, 0.53, -0.15, 0.079, 0.038, -0.10, 0.08, 0.16),
+        box("angled-plastron", 0.40, 0.34, 0.09, -0.20, 0.012, 0.301, -0.15, 0.08, 0.12),
+        cylinder("repair-rivet", 0.07, 0.099, 0.11, -0.325, 0.11, 0.334, Math.PI / 2),
+        cylinder("repair-rivet", 0.065, 0.091, 0.094, -0.009, 0.103, 0.357, Math.PI / 2)
+    ], heavy);
+    const ram = metalBatch("clamp-actuator", [
+        cylinder("arm-brace", 0.61, 0.47, 0.48, -0.033, -0.31, 0.012, 0, 0, -0.08),
+        cylinder("parallel-piston", 0.65, 0.12, 0.155, -0.25, -0.27, 0.13, -0.08, 0, -0.08),
+        cylinder("parallel-piston", 0.66, 0.13, 0.166, 0.166, -0.26, 0.18, -0.08, 0, -0.08),
+        box("clamp-palm", 0.49, 0.19, 0.39, -0.065, -0.62, 0.048, 0, 0, -0.09)
+    ], heavyElbow);
+    metalBatch("actuator-hazard-stripes", [
+        box("safety-band-one", 0.26, 0.095, 0.045, -0.053, -0.31, 0.254, 0.01, -0.1, -0.38),
+        box("safety-band-two", 0.26, 0.072, 0.045, -0.053, -0.43, 0.255, 0.01, -0.1, -0.38)
+    ], heavyElbow, warning);
+    const clampOuter = pivot("clamp-outer-joint", heavyElbow, -0.225, -0.665, 0.102);
+    const clampInner = pivot("clamp-inner-joint", heavyElbow, 0.091, -0.665, 0.118);
+    const outerPincer = metalBatch("outer-clamp-jaw", [
+        box("fork-prong", 0.128, 0.29, 0.15, -0.04, -0.123, 0.025, -0.38, 0, -0.15),
+        box("fork-hook", 0.119, 0.20, 0.168, 0.012, -0.245, 0.098, -0.18, 0, 0.71)
+    ], clampOuter);
+    const innerPincer = metalBatch("inner-clamp-jaw", [
+        box("fork-prong", 0.105, 0.25, 0.14, 0.023, -0.117, 0.033, -0.38, 0, 0.15),
+        box("fork-hook", 0.105, 0.19, 0.156, -0.025, -0.229, 0.096, -0.20, 0, -0.69)
+    ], clampInner);
+
+    function boot(side) {
+        const hip = pivot("hip-" + side, root, side * 0.35, -0.16, 0);
+        const knee = pivot("knee-" + side, hip, side * 0.045, -0.63, 0.047);
+        const thigh = skin("trouser-" + side, hip, canvas, [
+            [-0.72, 0.106, 0.115], [-0.62, 0.204, 0.174, side * 0.037, 0.03], [-0.46, 0.238, 0.21, side * 0.03],
+            [-0.25, 0.247, 0.25, side * 0.02, -0.04], [-0.03, 0.272, 0.263], [0.12, 0.147, 0.17]
+        ]);
+        const bootShell = skin("shield-boot-" + side, knee, soot, [
+            [-0.71, 0.14, 0.30, side * 0.025, 0.135], [-0.63, 0.257, 0.355, side * 0.022, 0.14],
+            [-0.49, 0.216, 0.307, side * 0.019, 0.12], [-0.35, 0.191, 0.204], [-0.13, 0.216, 0.196], [0.035, 0.17, 0.16]
+        ]);
+        metalBatch("toe-and-brace-" + side, [
+            box("ankle-cross-bar", 0.38, 0.12, 0.087, side * 0.026, -0.32, 0.218, -0.17, 0, 0.08 * side),
+            box("toe-guard", 0.42, 0.085, 0.236, side * 0.022, -0.595, 0.335, -0.19, 0, 0.025 * side),
+            cylinder("brace-bolt", 0.086, 0.138, 0.154, side * 0.177, -0.123, 0.194, Math.PI / 2)
+        ], knee);
+        return { hip, knee, thigh, bootShell };
+    }
+    const left = boot(-1);
+    const right = boot(1);
+    const hitMeshes = [waist, jacket, hood, leftSleeve, rightSleeve, rightGlove, ram, outerPincer, innerPincer,
+        left.thigh, left.bootShell, right.thigh, right.bootShell];
+    for (const mesh of hitMeshes) mesh.isPickable = true;
+    return { trunk, neck, heavy, offhand, heavyElbow, clothElbow, clampOuter, clampInner, left, right, needlePivot, hitMeshes };
+}
+
+export function poseMaintenanceExperimentRig(rig, time, { windup = 0, recovery = 0, stride = 0, stagger = 0, death = 0 } = {}) {
+    const brace = easeRig(windup / 0.34);
+    const cock = easeRig((windup - 0.21) / 0.63);
+    const strike = recovery > 0 ? 1 - easeRig(((1 - recovery) - 0.08) / 0.82) : 0;
+    const fall = easeRig(death);
+    const breath = Math.sin(time * 2.5);
+    const gait = Math.sin(time * 7.8) * stride;
+    const weight = Math.cos(time * 7.8) * stride;
+    const flinch = Math.sin(time * 17) * stagger;
+    rig.trunk.position.y = -0.055 - brace * 0.12 - strike * 0.15 - fall * 0.68 + Math.abs(weight) * 0.075;
+    rig.trunk.rotation.x = 0.08 + breath * 0.025 - cock * 0.20 + strike * 0.49 + fall * 1.15;
+    rig.trunk.rotation.y = -0.07 - cock * 0.47 + strike * 0.42;
+    rig.trunk.rotation.z = 0.045 - cock * 0.2 + strike * 0.21 + gait * 0.055 + flinch * 0.13 - fall * 0.55;
+    rig.neck.rotation.set(-0.13 + cock * 0.27 - strike * 0.18 + flinch * 0.08, 0.06 + cock * 0.36 - strike * 0.28 + gait * 0.05, -0.09 + cock * 0.12 - fall * 0.32);
+    rig.heavy.rotation.set(0.12 + gait * 0.26 + cock * 0.62 - strike * 1.66 + fall * 0.72, -0.18 - cock * 0.21 + strike * 0.35, -0.29 - cock * 0.77 + strike * 0.21);
+    rig.heavyElbow.rotation.x = -0.32 - cock * 0.88 + strike * 0.23 - fall * 0.39;
+    rig.offhand.rotation.set(-0.12 - gait * 0.38 - brace * 0.46 - strike * 0.65, -cock * 0.27, 0.24 + brace * 0.18 + strike * 0.22 + fall * 0.55);
+    rig.clothElbow.rotation.x = -0.18 - brace * 0.53 - strike * 0.46;
+    const jaw = 0.065 + breath * 0.025 + cock * 0.43 - strike * 0.085 + fall * 0.17;
+    rig.clampOuter.rotation.z = -jaw;
+    rig.clampInner.rotation.z = jaw * 0.92;
+    rig.left.hip.rotation.set(-gait * 0.27 - brace * 0.32 - strike * 0.3 + fall * 0.91, 0, -0.10 - brace * 0.08);
+    rig.right.hip.rotation.set(gait * 0.28 + brace * 0.25 + strike * 0.17 + fall * 0.46, 0, 0.12 + brace * 0.08 + fall * 0.27);
+    rig.left.knee.rotation.x = 0.08 + Math.max(gait, 0) * 0.39 + brace * 0.38 + fall * 0.41;
+    rig.right.knee.rotation.x = 0.06 + Math.max(-gait, 0) * 0.43 + brace * 0.20 + fall * 0.54;
+    rig.needlePivot.rotation.z = 0.37 + breath * 0.12 - cock * 1.52 + strike * 0.77 + flinch * 0.28;
+}
+
 export const CHAPTER3_ITEMS = {
     metalClub: { id: "metalClub", name: "Porrete de metal", description: "Pesado, barulhento e útil somente a curta distância." },
     replacementTorch: { id: "replacementTorch", name: "Nova tocha", description: "Uma tocha de manutenção com reservatório parcialmente cheio." },
@@ -130,8 +330,9 @@ export class Chapter3World {
     gasBreath = 8;
     torchDisabledByChapter = false;
     jackBoxRoot;
-    jackLid;
+    jackBoxRig;
     jackCrank;
+    jackCrankReleaseAngle = 0;
     jackSequence = -1;
     chaseCheckpoint = 0;
     chaseStarted = false;
@@ -282,6 +483,7 @@ export class Chapter3World {
         else
             this.phase = "generators";
         this.applyRestoredState();
+        this.jackBoxRig.poseRelease(this.phase === "chase" || this.chaseComplete ? JESSE_BOX_EMERGENCE_SECONDS : 0);
         const destination = this.destinationForCheckpoint(checkpoint);
         this.player.teleport(destination, Math.PI);
         this.player.setEnabled(!this.chapterComplete);
@@ -297,9 +499,6 @@ export class Chapter3World {
             this.objective.set("watch-jack-box", "ENCONTRE A ORIGEM DA MELODIA.");
         }
         else if (this.phase === "chase") {
-            this.jackLid.rotation.x = -1.4;
-            this.jackLid.position.y += 1.2;
-            this.jackLid.checkCollisions = false;
             this.chaseStarted = true;
             this.objective.set("escape-jesse", "CORRA ATÉ O ELEVADOR DE SERVIÇO.");
             this.jesse.startChase(this.chaseRoute, this.chaseCheckpoint);
@@ -459,6 +658,7 @@ export class Chapter3World {
             this.miniboss.attackCooldown = 2;
             this.miniboss.stagger = 0;
             this.miniboss.stateElapsed = 0;
+            this.miniboss.motionClock = 0;
             this.miniboss.root.rotation.z = 0;
             this.poseMiniboss(0, 0, 0);
             this.miniboss.root.setEnabled(this.gasEntered);
@@ -606,6 +806,8 @@ export class Chapter3World {
     }
     startJesseIntroduction() {
         this.enableForDebug();
+        this.jesse.stop();
+        this.jackBoxRig.poseRelease(0);
         this.player.teleport(this.checkpoints.jackChamber.clone(), Math.PI);
         this.phase = "jack";
         this.jackSequence = 0;
@@ -639,6 +841,9 @@ export class Chapter3World {
         this.enableForDebug();
         this.miniboss.health = 100;
         this.miniboss.stateElapsed = 0;
+        this.miniboss.motionClock = 0;
+        this.miniboss.deathElapsed = null;
+        for (const mesh of this.miniboss.rig.hitMeshes) mesh.isPickable = true;
         this.miniboss.attackCooldown = 0;
         this.miniboss.root.rotation.z = 0;
         this.miniboss.collider.checkCollisions = true;
@@ -745,57 +950,11 @@ export class Chapter3World {
         this.createProceduralSign("music-department-sign", "DEPARTAMENTO DE MÚSICA E RESPOSTA", new Vector3(0, 3.6, 548), Math.PI, 5.8, 1.25);
     }
     createJackChamber() {
-        this.jackBoxRoot = new TransformNode("giant-jack-box", this.scene);
-        this.jackBoxRoot.parent = this.root;
-        this.jackBoxRoot.position = new Vector3(0, 0, 598);
-        const wood = this.materials.get("wood", 12);
-        const metal = this.materials.get("metal", 14);
-        const plastic = this.materials.get("plastic", 11);
-        const base = MeshBuilder.CreateBox("jack-box-base", { width: 4.4, height: 3.2, depth: 4.4 }, this.scene);
-        base.parent = this.jackBoxRoot;
-        base.position.y = 1.6;
-        base.material = wood;
-        base.checkCollisions = true;
-        for (let side = 0; side < 4; side += 1) {
-            const reinforcement = MeshBuilder.CreateBox(`jack-reinforcement-${side}`, side < 2
-                ? { width: 0.22, height: 3.35, depth: 4.58 }
-                : { width: 4.58, height: 3.35, depth: 0.22 }, this.scene);
-            reinforcement.parent = this.jackBoxRoot;
-            reinforcement.position = side === 0 ? new Vector3(-2.18, 1.62, 0)
-                : side === 1 ? new Vector3(2.18, 1.62, 0)
-                    : side === 2 ? new Vector3(0, 1.62, -2.18) : new Vector3(0, 1.62, 2.18);
-            reinforcement.material = metal;
-            reinforcement.checkCollisions = true;
-        }
-        this.jackLid = MeshBuilder.CreateBox("jack-box-lid", { width: 4.7, height: 0.35, depth: 4.7 }, this.scene);
-        this.jackLid.parent = this.jackBoxRoot;
-        this.jackLid.position = new Vector3(0, 3.4, 1.95);
-        this.jackLid.material = wood;
-        this.jackLid.checkCollisions = true;
-        this.jackCrank = new TransformNode("jack-crank-root", this.scene);
-        this.jackCrank.parent = this.jackBoxRoot;
-        this.jackCrank.position = new Vector3(2.7, 1.6, 0);
-        const axle = MeshBuilder.CreateCylinder("jack-crank-axle", { height: 1.1, diameter: 0.34, tessellation: 12 }, this.scene);
-        axle.parent = this.jackCrank;
-        axle.rotation.z = Math.PI / 2;
-        axle.material = metal;
-        const arm = MeshBuilder.CreateBox("jack-crank-arm", { width: 0.22, height: 1.65, depth: 0.22 }, this.scene);
-        arm.parent = this.jackCrank;
-        arm.position.y = -0.75;
-        arm.material = metal;
-        const handle = MeshBuilder.CreateCylinder("jack-crank-handle", { height: 0.8, diameter: 0.28, tessellation: 12 }, this.scene);
-        handle.parent = arm;
-        handle.position = new Vector3(0, -0.85, -0.35);
-        handle.rotation.x = Math.PI / 2;
-        handle.material = plastic;
-        this.createProceduralSign("jack-panel-clown", "JESSE\nSORRIA PARA O SUSTO", new Vector3(0, 1.85, 595.76), 0, 2.5, 1.8, true);
-        for (let index = 0; index < 8; index += 1) {
-            const scratch = MeshBuilder.CreateBox(`jack-inside-scratch-${index}`, { width: 0.05, height: 1.6 + index * 0.08, depth: 0.02 }, this.scene);
-            scratch.parent = this.jackBoxRoot;
-            scratch.position = new Vector3(-1.4 + index * 0.4, 2, -2.23);
-            scratch.rotation.z = (index - 4) * 0.05;
-            scratch.material = this.materials.emissive(`jack-scratch-material-${index}`, new Color3(0.2, 0.05, 0.04), 0.12);
-        }
+        this.jackBoxRig = buildJesseBox(this.scene, this.materials, this.root, new Vector3(0, 0, 598), { collidable: true });
+        this.jackBoxRoot = this.jackBoxRig.root;
+        this.jackBoxRoot.rotation.y = Math.PI;
+        this.jackCrank = this.jackBoxRig.crank;
+        this.createProceduralSign("jack-panel-clown", "JESSE\nSORRIA PARA O SUSTO", new Vector3(0, 2.46, 595.61), 0, 2.43, 0.56, true);
         const chamberSpot = new SpotLight("jack-chamber-spot", new Vector3(0, 7.8, 591), new Vector3(0, -0.7, 0.8), Math.PI / 3, 2, this.scene);
         chamberSpot.parent = this.root;
         chamberSpot.diffuse = new Color3(0.8, 0.64, 0.42);
@@ -1424,10 +1583,8 @@ export class Chapter3World {
             return;
         this.jackSequence += deltaSeconds;
         const t = this.jackSequence;
-        if (t < 4.2) {
-            const slow = t > 2.2 ? 0.7 : 2.1;
-            this.jackCrank.rotation.x += deltaSeconds * slow;
-            this.jackBoxRoot.rotation.y = Math.sin(t * 5) * 0.012;
+        if (t <= 4.15) {
+            this.jackBoxRoot.rotation.y = Math.PI + Math.sin(t * 5) * 0.012;
         }
         if (t > 2.2 && t - deltaSeconds <= 2.2) {
             this.audio.stopJesseMelody();
@@ -1435,13 +1592,15 @@ export class Chapter3World {
             this.ui.showSoundCaption("a melodia desacelera");
         }
         if (t > 4.15 && t - deltaSeconds <= 4.15) {
+            this.jackCrankReleaseAngle = this.jackCrank.rotation.x;
+            this.jackBoxRoot.rotation.y = Math.PI;
             this.audio.springRelease(this.jackBoxRoot.position);
-            this.jackLid.rotation.x = -1.4;
-            this.jackLid.position.y += 1.2;
-            this.jackLid.checkCollisions = false;
             this.ui.flashLightning();
             this.jesse.startIntroduction(this.jackBoxRoot.position.add(new Vector3(0, 0, 0.3)));
             this.ui.showSubtitle("Protagonista", "Não. Não, não, não...", 2600);
+        }
+        if (t > 4.15 && t - deltaSeconds < 4.15 + JESSE_BOX_EMERGENCE_SECONDS) {
+            this.jackBoxRig.poseRelease(t - 4.15, this.jackCrankReleaseAngle);
         }
         if (t > 7.4 && !this.chaseStarted) {
             this.chaseStarted = true;
@@ -1585,7 +1744,17 @@ export class Chapter3World {
     }
     updateMiniboss(deltaSeconds) {
         const enemy = this.miniboss;
-        if (!enemy || enemy.state === "dead" || enemy.state === "dormant" || !enemy.root.isEnabled()) return;
+        if (!enemy || enemy.state === "dormant" || !enemy.root.isEnabled()) return;
+        enemy.motionClock += deltaSeconds;
+        if (enemy.state === "dead") {
+            if (enemy.deathElapsed === null) return;
+            enemy.deathElapsed += deltaSeconds;
+            const death = Math.min(1, enemy.deathElapsed / 0.72);
+            poseMaintenanceExperimentRig(enemy.rig, enemy.motionClock, { death });
+            enemy.root.rotation.z = easeRig(death) * 0.72;
+            if (enemy.deathElapsed >= 1.14) enemy.root.setEnabled(false);
+            return;
+        }
 
         const windupSeconds = this.settings.extendedPuzzleWindows ? 1.2 : 0.88;
         const recoverySeconds = 1.3;
@@ -1622,8 +1791,7 @@ export class Chapter3World {
 
         if (enemy.state === "staggered") {
             enemy.stagger -= deltaSeconds;
-            enemy.root.rotation.z = Math.sin(enemy.stateElapsed * 15) * 0.12;
-            this.poseMiniboss(0, 0, 0);
+            this.poseMiniboss(0, 0, 0, Math.min(1, enemy.stagger * 2));
             if (enemy.stagger <= 0) {
                 enemy.root.rotation.z = 0;
                 enemy.state = "stalking";
@@ -1647,8 +1815,8 @@ export class Chapter3World {
         }
 
         if (enemy.state === "windup") {
-            const raised = Math.min(1, 0.25 + enemy.stateElapsed / windupSeconds);
-            this.poseMiniboss(raised, 0, 0);
+            const charge = Math.min(1, enemy.stateElapsed / windupSeconds);
+            this.poseMiniboss(charge, 0, 0);
             if (enemy.stateElapsed < windupSeconds) return;
             // Facing remains committed throughout the tell; a sidestep or cover beats the sweep.
             const facing = enemy.root.rotation.y;
@@ -1680,7 +1848,7 @@ export class Chapter3World {
                 if (distanceSquared > 0.04) enemy.root.rotation.y = Math.atan2(dx, dz);
                 enemy.state = "windup";
                 enemy.stateElapsed = 0;
-                this.poseMiniboss(0.25, 0, 0);
+                this.poseMiniboss(0, 0, 0);
                 this.audio.springRelease(position);
                 this.ui.showSoundCaption("as molas do traje rangem antes do golpe", Math.ceil(windupSeconds * 1000));
                 return;
@@ -1697,16 +1865,9 @@ export class Chapter3World {
         }
     }
 
-    poseMiniboss(raised, followThrough, stride) {
-        const { root, parts, stateElapsed } = this.miniboss;
-        const gait = Math.sin(stateElapsed * 7) * 0.19 * stride;
-        root.rotation.x = -raised * 0.12 + followThrough * 0.34;
-        parts[1].rotation.z = -raised * 0.17 + gait * 0.35;
-        parts[1].rotation.x = -raised * 0.31 + followThrough * 0.24;
-        parts[2].rotation.x = gait - raised * 1.3 + followThrough * 0.65;
-        parts[3].rotation.x = -gait - raised * 1.17 + followThrough * 0.49;
-        parts[4].rotation.x = -gait;
-        parts[5].rotation.x = gait;
+    poseMiniboss(windup, recovery, stride, stagger = 0) {
+        const enemy = this.miniboss;
+        poseMaintenanceExperimentRig(enemy.rig, enemy.motionClock, { windup, recovery, stride, stagger });
     }
 
     isMinibossSwingBlocked(target) {
@@ -2286,76 +2447,16 @@ export class Chapter3World {
         collider.ellipsoid = new Vector3(0.7, 1.45, 0.7);
         const root = new TransformNode("gas-miniboss-root", this.scene);
         root.parent = collider;
-        root.position.y = -1.5;
-        const parts = [];
         root.metadata = { gasMiniboss: true };
-        const lining = this.materials.solid("gas-suit-lining", new Color3(0.12, 0.115, 0.082), 0.98);
-        const rubber = this.materials.solid("gas-mask-perished-rubber", new Color3(0.046, 0.045, 0.038), 0.8);
-        const metal = this.materials.solid("gas-mask-tarnished-alloy", new Color3(0.35, 0.28, 0.16), 0.49, 0.47);
-        const lens = this.materials.emissive("gas-mask-amber-lens", new Color3(0.62, 0.42, 0.08), 0.44);
-        const torso = sculpt("gas-miniboss-torso", this.scene, [
-            [-1.03, 0, 0], [-0.87, 0.48, 0.31], [-0.48, 0.54, 0.37, 0.06],
-            [-0.13, 0.67, 0.4, 0.11], [0.47, 0.83, 0.46, -0.045],
-            [0.79, 0.59, 0.32, -0.19], [1.04, 0, 0, -0.22]
-        ], 10, 1);
-        torso.parent = root;
-        torso.position.y = 2.15;
-        torso.material = lining;
-        torso.metadata = { gasMiniboss: true };
-        parts.push(torso);
-        const helmet = sculpt("gas-miniboss-helmet", this.scene, [
-            [-0.64, 0, 0], [-0.45, 0.32, 0.35, 0.1, 0.13], [-0.13, 0.5, 0.55, 0.04, 0.04],
-            [0.18, 0.56, 0.48, -0.034], [0.47, 0.37, 0.37, -0.075],
-            [0.57, 0.22, 0.23, -0.15], [0.64, 0, 0, -0.16]
-        ], 10, 1);
-        helmet.parent = root;
-        helmet.position.y = 3.55;
-        helmet.position.z = 0.14;
-        helmet.material = rubber;
-        helmet.metadata = { gasMiniboss: true };
-        parts.push(helmet);
-        const fittings = [];
-        for (const side of [-1, 1]) {
-            const socket = MeshBuilder.CreateCylinder("gas-mask-goggle-rim", { height: 0.17, diameter: side < 0 ? 0.38 : 0.32, tessellation: 8 }, this.scene);
-            socket.position.set(side * 0.219 - 0.04, side < 0 ? 0.133 : 0.11, 0.418);
-            socket.rotation.x = Math.PI / 2;
-            fittings.push(socket);
-        }
-        const respirator = MeshBuilder.CreateCylinder("gas-mask-respirator", { height: 0.31, diameterTop: 0.32, diameterBottom: 0.51, tessellation: 8 }, this.scene);
-        respirator.position.set(0.09, -0.25, 0.49);
-        respirator.rotation.x = -Math.PI / 2.4;
-        fittings.push(respirator);
-        joinDetails("gas-mask-metal-fittings", fittings, helmet, metal);
-        const lenses = [];
-        for (const side of [-1, 1]) {
-            const glass = MeshBuilder.CreateCylinder("gas-mask-lens", { height: 0.023, diameter: side < 0 ? 0.285 : 0.223, tessellation: 8 }, this.scene);
-            glass.position.set(side * 0.219 - 0.04, side < 0 ? 0.133 : 0.11, 0.51);
-            glass.rotation.x = Math.PI / 2;
-            lenses.push(glass);
-        }
-        joinDetails("gas-mask-lenses", lenses, helmet, lens);
-        for (let index = 0; index < 4; index += 1) {
-            const limb = taperedLimb(`gas-miniboss-limb-${index}`, this.scene, index < 2 ? 1.62 : 1.75, index === 0 ? 0.33 : 0.23);
-            limb.parent = root;
-            limb.position = new Vector3(index % 2 ? 0.8 : -0.8, index < 2 ? 2.35 : 0.95, 0);
-            limb.rotation.z = (index % 2 ? 1 : -1) * (index < 2 ? 0.55 : 0.16);
-            limb.material = index === 0 ? metal : lining;
-            limb.metadata = { gasMiniboss: true };
-            parts.push(limb);
-        }
-        const hose = MeshBuilder.CreateTube("gas-miniboss-breathing-hose", {
-            path: [
-                new Vector3(0.05, 3.21, 0.72), new Vector3(-0.27, 2.97, 0.77),
-                new Vector3(-0.68, 2.78, 0.64), new Vector3(-0.89, 2.85, 0.33),
-                new Vector3(-0.88, 2.97, -0.24), new Vector3(-0.57, 2.93, -0.47)
-            ], radius: 0.108, tessellation: 7
-        }, this.scene);
-        fittedMesh(hose, root, rubber, 0, 0, 0).isPickable = true;
-        const tank = MeshBuilder.CreateCylinder("gas-miniboss-pressure-tank", { height: 1.34, diameterTop: 0.37, diameterBottom: 0.49, tessellation: 8 }, this.scene);
-        fittedMesh(tank, torso, metal, -0.34, 0.22, -0.4).rotation.z = -0.25;
-        addContactShadow(root, 2.9, 2.25, 0);
+        const rig = createMaintenanceExperimentRig(this.scene, this.materials, root);
+        const shadowAnchor = new TransformNode("experiment-floor-reference", this.scene);
+        shadowAnchor.parent = root;
+        shadowAnchor.position.y = -1.5;
+        addContactShadow(shadowAnchor, 2.9, 2.25, 0);
+        poseMaintenanceExperimentRig(rig, 0);
         root.setEnabled(false);
-        return { root, collider, parts, home: position.clone(), health: 100, state: "dormant", stateElapsed: 0, attackCooldown: 0, stagger: 0 };
+        return { root, collider, rig, home: position.clone(), health: 100, state: "dormant", stateElapsed: 0,
+            motionClock: 0, attackCooldown: 0, stagger: 0, deathElapsed: null };
     }
     isMinibossMesh(mesh) {
         let current = mesh;
@@ -2381,8 +2482,9 @@ export class Chapter3World {
             this.miniboss.state = "dead";
             this.minibossDefeated = true;
             this.miniboss.collider.checkCollisions = false;
-            this.miniboss.root.rotation.z = 1.35;
-            this.miniboss.root.setEnabled(false);
+            this.miniboss.deathElapsed = 0;
+            // Leave the fall visible without letting the corpse intercept other interactions.
+            for (const mesh of this.miniboss.rig.hitMeshes) mesh.isPickable = false;
             this.audio.mannequinBreak(this.miniboss.collider.position);
             this.emitNoise("impact", 1.1, "metal", this.miniboss.collider.position, 2.8);
             this.ui.showSoundCaption("o traje de manutenção desaba e libera gás preso");
@@ -2480,9 +2582,6 @@ export class Chapter3World {
         }
         this.documentMeshes.forEach((mesh, id) => mesh.setEnabled(!this.collectedDocuments.has(id)));
         if (this.chaseComplete) {
-            this.jackLid.rotation.x = -1.4;
-            this.jackLid.position.y += 1.2;
-            this.jackLid.checkCollisions = false;
             this.chaseStarted = true;
         }
         if (this.minibossDefeated) {

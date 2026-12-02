@@ -805,6 +805,11 @@ body:has(#settings-screen:not(.hidden), #tips-screen:not(.hidden)) #construction
 .catalog-copy p { margin: 0; color: #b9ab94; font-size: 13px; line-height: 1.4; }
 .catalog-controls { display: grid; grid-template-columns: repeat(3,auto); gap: 5px; }
 .catalog-controls label, .catalog-controls select { grid-column: 1 / -1; }
+.catalog-timeline { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(70px, 1fr) auto; align-items: center; gap: 4px 8px; }
+.catalog-timeline[hidden] { display: none; }
+.catalog-timeline label { grid-column: 1 / -1; }
+.catalog-timeline input { width: 100%; min-width: 0; margin: 0; accent-color: #c3915d; }
+.catalog-timeline output { font-size: 11px; white-space: nowrap; color: #c8bba9; font-variant-numeric: tabular-nums; }
 body:has(#asset-catalog:not(.hidden)) #construction-launcher { display: none; }
 @media (max-width: 680px) {
   .catalog-header { padding: 10px 12px; }

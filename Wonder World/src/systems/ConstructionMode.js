@@ -8,6 +8,9 @@ import { GizmoManager } from "@babylonjs/core/Gizmos/gizmoManager";
 import { PointerEventTypes } from "@babylonjs/core/Events/pointerEvents";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { addContactShadow, addMannequinFracture, joinDetails, mannequinHead, mannequinTorso, sculpt, taperedLimb } from "../entities/HorrorMesh.js";
+import { attachPickupModel, hasCatalogItem } from "../ui/CatalogItemModels.js";
+import { dressMetalBarrel, dressSpotlight, dressCheckpoint, dressPointFixture, sampleLampFlicker } from "../world/SceneryFixtures.js";
+import { buildChestDetails, setChestLidOpen } from "../world/ChestDetails.js";
 const STORAGE_KEY = "atracao-final-construction-layout-v2";
 const DEG = Math.PI / 180;
 export class ConstructionMode {
@@ -588,6 +591,7 @@ export class ConstructionMode {
             barrel.position.y = 0.775;
             barrel.material = this.materials.get("metal", 4);
             barrel.checkCollisions = true;
+            dressMetalBarrel(barrel,this.materials);
         }
         else if (record.type === "door") {
             this.buildDoor(runtime, solid, node);
@@ -615,6 +619,18 @@ export class ConstructionMode {
         }
         return runtime;
     }
+    addHardware(runtime, parent, label, positions, color) {
+        const parts = positions.map(([w,h,d,x,y,z,angle=0]) => {
+            const mesh = MeshBuilder.CreateBox(label,{width:w,height:h,depth:d},this.scene);
+            mesh.position.set(x,y,z);
+            mesh.rotation.z=angle;
+            return mesh;
+        });
+        const metal = this.materials.solid("editor-"+label,new Color3(...color),.71,.21);
+        const batch = joinDetails(label+"-"+runtime.record.id,parts,parent,metal.clone(label+"-finish-"+runtime.record.id));
+        batch.metadata = { editorObjectId: runtime.record.id, editorCustom: true };
+        runtime.nodes.push(batch);
+    }
     buildDoor(runtime, solid, node) {
         const { record, root } = runtime;
         solid("door-frame-left", 0.24, 3.15, 0.42, new Vector3(-1.62, 1.575, 0), "metal");
@@ -629,6 +645,17 @@ export class ConstructionMode {
         leaf.parent = hinge;
         leaf.position = new Vector3(1.475, 1.43, 0);
         leaf.material = this.materials.get("metal", 6);
+        this.addHardware(runtime, root, "door-jamb-iron", [
+            [.12,2.86,.12,-1.565,1.43,-.18],[.12,2.86,.12,1.565,1.43,-.18],
+            [3.23,.10,.12,0,2.93,-.18]
+        ], [.22,.215,.21]);
+        this.addHardware(runtime, hinge, "door-leaf-iron", [
+            [.23,.31,.046,2.63,1.28,-.106],[.12,.075,.135,2.65,1.32,-.14],
+            [.31,.059,.084,2.535,1.32,-.207],
+            [2.79,.27,.048,1.475,.22,-.10], [2.78,.092,.055,1.475,2.68,-.104],
+            [.16,.27,.073,.065,.54,-.093],[.16,.27,.073,.065,2.35,-.093],
+            [.071,.23,.13,.008,.54,-.11],[.071,.23,.13,.008,2.35,-.11]
+        ], [.33,.29,.235]);
         const apply = () => {
             const open = Boolean(record.properties.open);
             hinge.rotation.y = open ? -Math.PI * 0.52 : 0;
@@ -657,15 +684,20 @@ export class ConstructionMode {
         const front = solid("chest-front", 1.8, 0.72, 0.12, new Vector3(0, 0.42, -0.5), "wood");
         const hinge = new TransformNode(`chest-hinge-${record.id}`, this.scene);
         hinge.parent = root;
-        hinge.position = new Vector3(0, 0.8, 0.5);
+        hinge.position = new Vector3(0, 0.81, 0.56);
         hinge.metadata = { editorObjectId: record.id, editorCustom: true };
         runtime.nodes.push(hinge);
         const lid = node(MeshBuilder.CreateBox(`chest-lid-${record.id}`, { width: 1.86, height: 0.14, depth: 1.14 }, this.scene));
         lid.parent = hinge;
-        lid.position = new Vector3(0, 0, -0.57);
+        lid.position = new Vector3(0, 0.045, -0.56);
         lid.material = this.materials.get("wood", 3);
-        const apply = () => { hinge.rotation.x = Boolean(record.properties.open) ? -Math.PI * 0.62 : 0; };
-        apply();
+        const details = buildChestDetails("chest-" + record.id, root, hinge, lid, this.materials, { width: 1.8, depth: 1.12, height: 0.78, lidThickness: 0.14 });
+        for (const mesh of details) {
+            mesh.metadata = { editorObjectId: record.id, editorCustom: true };
+            runtime.nodes.push(mesh);
+        }
+        const apply = (animate = true) => setChestLidOpen(hinge, Boolean(record.properties.open), animate);
+        apply(false);
         this.interaction.register(front, {
             prompt: () => this.containerPrompt(record, "baú"),
             maxDistance: 3,
@@ -696,6 +728,10 @@ export class ConstructionMode {
         solid("cabinet-top", 2.15, 0.14, 0.9, new Vector3(0, 3.03, 0), "metal");
         solid("cabinet-bottom", 2.15, 0.14, 0.9, new Vector3(0, 0.07, 0), "metal");
         solid("cabinet-shelf", 1.9, 0.08, 0.78, new Vector3(0, 1.45, 0.02), "metal", false);
+        this.addHardware(runtime, root, "cabinet-shelf-braces", [
+            [1.97,.064,.080,0,1.46,-.341],[1.94,.184,.063,0,.12,-.417],
+            [.071,2.93,.081,-1.003,1.53,-.425],[.071,2.93,.081,1.003,1.53,-.425]
+        ], [.24,.22,.19]);
         const pivots = [];
         const doors = [];
         for (const side of [-1, 1]) {
@@ -707,6 +743,14 @@ export class ConstructionMode {
             door.parent = pivot;
             door.position = new Vector3(-side * 0.48, 1.53, 0);
             door.material = this.materials.get("metal", 5);
+            const x = -side*.48, handle = -side*.78;
+            this.addHardware(runtime, pivot, "cabinet-leaf-"+side, [
+                [.73,.065,.033,x,2.80,-.055],[.73,.065,.033,x,.26,-.055],
+                [.17,.33,.055,handle,1.56,-.068],[.066,.22,.11,handle,1.56,-.12],
+                [.12,.078,.06,-side*.055,.49,-.057],[.12,.078,.06,-side*.055,2.62,-.057],
+                [.47,.036,.043,x,2.23,-.057],[.47,.036,.043,x,2.31,-.057],
+                [.47,.036,.043,x,2.39,-.057],[.40,.13,.042,x,1.84,-.059]
+            ], [.263,.239,.201]);
             door.checkCollisions = true;
             pivots.push(pivot);
             doors.push(door);
@@ -753,6 +797,7 @@ export class ConstructionMode {
             light.range = 24;
             light.diffuse = color;
             runtime.light = light;
+            dressSpotlight(root,bulb,this.materials);
         }
         else {
             const light = new PointLight(`editor-point-${record.id}`, Vector3.Zero(), this.scene);
@@ -760,6 +805,7 @@ export class ConstructionMode {
             light.range = 15;
             light.diffuse = color;
             runtime.light = light;
+            runtime.fixture=dressPointFixture(root,bulb,this.materials,record.type==="flicker-light");
         }
         runtime.light.intensity = Number(record.properties.intensity ?? 3.2);
     }
@@ -771,7 +817,9 @@ export class ConstructionMode {
             ? node(MeshBuilder.CreateCylinder(`editor-item-${record.id}`, { height: 0.72, diameter: 0.42, tessellation: 12 }, this.scene))
             : node(MeshBuilder.CreateBox(`editor-item-${record.id}`, { size: 0.48 }, this.scene));
         mesh.position.y = 0.42;
-        mesh.material = this.materials.emissive(`editor-item-${record.id}`, new Color3(0.95, 0.42, 0.12), 1.3);
+        mesh.material=this.materials.emissive(`editor-item-${record.id}`,new Color3(.95,.42,.12),1.3);
+        const modelId=lootId.toLowerCase().includes("fuel")?"fuel":item.id;
+        if(hasCatalogItem(modelId)) attachPickupModel(mesh,modelId,this.materials,.56);
         this.interaction.register(mesh, {
             prompt: () => record.properties.looted ? "Item já coletado" : `Coletar ${item.name}`,
             maxDistance: 3,
@@ -796,10 +844,9 @@ export class ConstructionMode {
         const { record, root } = runtime;
         const base = node(MeshBuilder.CreateCylinder(`editor-checkpoint-${record.id}`, { height: 0.22, diameter: 1.4, tessellation: 24 }, this.scene));
         base.position.y = 0.11;
-        base.material = this.materials.emissive(`editor-checkpoint-${record.id}`, new Color3(0.12, 0.72, 0.86), 1.8);
-        const ring = node(MeshBuilder.CreateTorus(`editor-checkpoint-ring-${record.id}`, { diameter: 1.1, thickness: 0.08, tessellation: 24 }, this.scene));
-        ring.position.y = 0.24;
-        ring.material = base.material;
+        const ring=node(MeshBuilder.CreateTorus(`editor-checkpoint-ring-${record.id}`,{diameter:1.07,thickness:.037,tessellation:24},this.scene));
+        ring.material=this.materials.emissive(`editor-checkpoint-${record.id}`,new Color3(.16,.68,.66),.76);
+        dressCheckpoint(root,base,ring,this.materials);
         const light = new PointLight(`editor-checkpoint-light-${record.id}`, new Vector3(0, 0.65, 0), this.scene);
         light.parent = root;
         light.diffuse = new Color3(0.12, 0.72, 0.86);
@@ -849,6 +896,22 @@ export class ConstructionMode {
         if (!mannequin && !plush)
             head.scaling.set(0.79, 1.16, 1.03);
         const limbs = [];
+        // The model still uses the same collision capsule. Mesh overlaps hide
+        // the old daylight between sculpted shells, not add collision zones.
+        const joint = (name, rings, x, y, z, tilt=0) => {
+            const mesh = sculpt(name,this.scene,rings,8,1);
+            mesh.position.set(x,y,z);
+            mesh.rotation.z=tilt;
+            limbs.push(mesh);
+        };
+        const neckY = mannequin ? 1.89 : plush ? 1.36 : 1.38;
+        joint("editor-mob-neck", [
+            [-.27,0,0],[-.17,.18,.14],[.03,mannequin ? .107 : .19,mannequin ? .106 : .156],
+            [.22,mannequin ? .107 : .173,.127],[.32,0,0]
+        ],.015,neckY,mannequin ? .027 : plush ? .08 : .176);
+        if (mannequin) joint("editor-mob-pelvis",[
+            [-.26,0,0],[-.19,.24,.112],[-.05,.27,.153],[.12,.21,.112],[.24,0,0]
+        ],0,.72,0);
         for (const side of [-1, 1]) {
             const arm = taperedLimb("editor-mob-arm", this.scene, mannequin ? 1.14 : plush ? 0.82 : 1.43, mannequin ? 0.11 : 0.17);
             arm.position.set(side * (mannequin ? 0.38 : 0.52), mannequin ? 1.26 : 0.91, plush ? 0.13 : 0);
@@ -856,6 +919,14 @@ export class ConstructionMode {
             const leg = taperedLimb("editor-mob-leg", this.scene, mannequin ? 1.03 : 0.68, 0.14);
             leg.position.set(side * 0.21, mannequin ? 0.49 : 0.28, 0);
             limbs.push(arm, leg);
+            const shoulder = mannequin ? .314 : plush ? .405 : .435;
+            joint("editor-mob-shoulder",[
+                [-.225,0,0],[-.173,.116,.104],[-.027,.157,.129],[.112,.143,.124],[.17,0,0]
+            ],side*shoulder,mannequin ? 1.55 : plush ? 1.18 : 1.39,plush ? .065 : 0,side*.5);
+            joint("editor-mob-foot",[
+                [0,.113,.177,0,.062],[.035,.142,.179,0,.064],[.099,.125,.151,0,.047],
+                [.175,.092,.078,0,.001],[.235,0,0]
+            ],side*.21,0,0,side*.035);
         }
         node(joinDetails(`editor-mob-limbs-${record.id}`, limbs, root, shell));
         if (mannequin) {
@@ -866,7 +937,7 @@ export class ConstructionMode {
             for (const side of [-1, 1]) {
                 const spike = taperedLimb(plush ? "editor-mob-ripped-ear" : "editor-mob-horn", this.scene,
                     plush ? (side < 0 ? 0.54 : 0.31) : (side < 0 ? 0.77 : 0.51), 0.105, 6);
-                spike.position.set(side * 0.25, side < 0 ? 0.39 : 0.28, -0.01);
+                spike.position.set(side * (plush ? .219 : .183), side < 0 ? .318 : .243, -0.034);
                 spike.rotation.set(plush ? -0.21 : -0.43, 0, -side * (side < 0 ? 0.54 : 0.7));
                 if (!plush) spike.rotation.y = Math.PI;
                 silhouette.push(spike);
@@ -885,7 +956,7 @@ export class ConstructionMode {
                 this.materials.solid("editor-mob-hollows", new Color3(0.025, 0.012, 0.022), 0.94));
             const eye = MeshBuilder.CreateSphere(`editor-mob-eye-${record.id}`, { diameter: plush ? 0.062 : 0.083, segments: 7 }, this.scene);
             eye.parent = head;
-            eye.position.set(-0.15, 0.07, 0.392);
+            eye.position.set(-0.15, 0.07, 0.364);
             eye.material = this.materials.emissive("editor-mob-eye", plush ? new Color3(0.92, 0.28, 0.1) : new Color3(0.31, 0.66, 0.67), 0.49);
             eye.isPickable = false;
         }
@@ -956,9 +1027,10 @@ export class ConstructionMode {
             if (!runtime.light)
                 continue;
             const intensity = Number(runtime.record.properties.intensity ?? 3.2);
-            runtime.light.intensity = runtime.record.type === "flicker-light"
-                ? intensity * (0.72 + Math.random() * 0.28) * (Math.sin(now * 1.7 + runtime.record.id.length) > 0.94 ? 0.28 : 1)
-                : intensity;
+            const amount=runtime.record.type==="flicker-light"
+                ? sampleLampFlicker(now,false,runtime.record.id.length*.42) : 1;
+            runtime.light.intensity=intensity*amount;
+            runtime.fixture?.glow(amount);
         }
     }
     updateCustomMobs(deltaSeconds) {

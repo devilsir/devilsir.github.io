@@ -25,8 +25,8 @@ const neckBase = v(0, 0.076, 0.004);
 const headBase = v(0, 0.146, 0.019);
 
 // [altura y, meia largura, profundidade frente (+Z), profundidade dorso (-Z), eixo Z]
-// Testa e bochechas projetadas à frente para uma transição contínua e natural no bico,
-// sem degrau artificial entre cabeça e cume; queixo cheio abraçando a base da mandíbula.
+// Cabeça larga e baixa de arara-azul real (Fotos 1, 2 e 3): bochechas cheias e largas,
+// occipício alongado para trás e coroa suavemente achatada logo acima dos olhos (sem formato de ovo!).
 const profile = [
   [-0.150, 0.001, 0.002, 0.002, -0.044],
   [-0.140, 0.018, 0.020, 0.024, -0.040],
@@ -35,17 +35,16 @@ const profile = [
   [-0.046, 0.057, 0.071, 0.056, -0.013],
   [-0.006, 0.062, 0.079, 0.061, -0.007],
   [0.032, 0.059, 0.073, 0.059, -0.002],
-  [0.064, 0.051, 0.059, 0.054, 0.003],
-  [0.092, 0.043, 0.045, 0.048, 0.009],
-  [0.116, 0.041, 0.043, 0.048, 0.014],
-  [0.136, 0.043, 0.048, 0.051, 0.018],
-  [0.156, 0.045, 0.053, 0.054, 0.020],
-  [0.178, 0.046, 0.057, 0.056, 0.021],
-  [0.198, 0.043, 0.055, 0.052, 0.020], // curva suave da testa fluindo tangente ao cume do bico (Foto 2)
-  [0.215, 0.037, 0.046, 0.044, 0.017],
-  [0.227, 0.027, 0.033, 0.031, 0.014],
-  [0.234, 0.015, 0.018, 0.017, 0.011],
-  [0.237, 0.001, 0.001, 0.001, 0.009],
+  [0.064, 0.053, 0.059, 0.055, 0.002],
+  [0.092, 0.048, 0.047, 0.053, 0.005],
+  [0.116, 0.050, 0.046, 0.056, 0.008],
+  [0.136, 0.054, 0.051, 0.059, 0.011], // bochechas baixas e queixo cheio abraçando a mandíbula
+  [0.156, 0.057, 0.056, 0.063, 0.013], // bochechas largas e fofas (Foto 1!)
+  [0.174, 0.055, 0.060, 0.066, 0.014], // têmporas largas + occipício cheio (Foto 2 e 3!)
+  [0.190, 0.049, 0.061, 0.062, 0.014], // linha dos olhos e testa fluindo tangente ao cume do bico
+  [0.203, 0.039, 0.051, 0.050, 0.012], // coroa baixa e suavemente horizontal
+  [0.211, 0.025, 0.034, 0.033, 0.009],
+  [0.215, 0.001, 0.001, 0.001, 0.006],
 ];
 
 function plumageGeometry() {
@@ -79,7 +78,7 @@ function plumageGeometry() {
     const f = front.getPoint(t).y;
     const b = back.getPoint(t).y;
     const z = axis.getPoint(t).y;
-    const headBand = smoothstep(y, 0.132, 0.165) * (1 - smoothstep(y, 0.220, 0.237));
+    const headBand = smoothstep(y, 0.128, 0.158) * (1 - smoothstep(y, 0.200, 0.215));
     const chestBand = smoothstep(y, -0.095, -0.025) * (1 - smoothstep(y, 0.045, 0.095));
 
     for (let j = 0; j <= sides; j++) {
@@ -91,45 +90,45 @@ function plumageGeometry() {
       const dorsalFactor = Math.max(-c, 0);
       const frontAngle = Math.acos(clamp(c, -1, 1)); // 0 na frente (+Z), pi atrás (-Z)
 
-      const neck = smoothstep(y, 0.044, 0.138 - face * 0.022);
-      const head = smoothstep(y, 0.092 - face * 0.016, 0.166 - face * 0.040);
+      const neck = smoothstep(y, 0.044, 0.132 - face * 0.020);
+      const head = smoothstep(y, 0.090 - face * 0.016, 0.158 - face * 0.036);
 
-      // 1. Afunilamento das bochechas/loros abraçando a largura do bico (junção suave sem degrau)
-      const cheekTaper = 1 - 0.14 * headBand * Math.pow(face, 1.45);
-      // 2. Transição suave da testa para o cume (sem aba saltada)
-      const hood = smoothstep(y, 0.194, 0.208) * (1 - smoothstep(y, 0.214, 0.228)) * Math.pow(face, 2.0) * 0.0014;
-      // 3. Rebaixo interno profundo da cavidade oral (empurra a malha azul bem atrás da faringe!)
-      const mouthZoneY = smoothstep(y, 0.118, 0.136) * (1 - smoothstep(y, 0.188, 0.202));
-      const mouthZoneA = 1 - smoothstep(frontAngle, 0.42, 0.70);
-      const oralRecess = -0.040 * mouthZoneY * mouthZoneA;
-      // 4. Sutil borda empenada contornando os loros e bochecha na junção do bico
-      const loreRim = smoothstep(y, 0.158, 0.190) * (1 - smoothstep(y, 0.200, 0.218)) *
-        Math.exp(-Math.pow((frontAngle - 0.58) / 0.19, 2)) * 0.0022;
+      // 1. Bochechas largas e fofas nas laterais/trás, afinando suavemente nos loros até a largura do bico (Foto 1)
+      const cheekFull = smoothstep(y, 0.126, 0.158) * (1 - smoothstep(y, 0.180, 0.202)) * Math.pow(absS, 1.4) * (1 - 0.35 * face) * 0.0042;
+      const cheekTaper = 1 - 0.26 * headBand * Math.pow(face, 1.65);
+      // 2. Testa larga e contínua descendo direto na raiz do bico superior (sem degrau nem aba)
+      const foreheadFlow = smoothstep(y, 0.184, 0.197) * (1 - smoothstep(y, 0.204, 0.214)) * Math.pow(face, 1.8) * 0.0022;
+      // 3. Rebaixo interno estritamente atrás da abertura da boca (sem marcar a testa nem a bochecha!)
+      const mouthZoneY = smoothstep(y, 0.124, 0.138) * (1 - smoothstep(y, 0.164, 0.178));
+      const mouthZoneA = 1 - smoothstep(frontAngle, 0.24, 0.46);
+      const oralRecess = -0.038 * mouthZoneY * mouthZoneA;
+      // 4. Sutil borda empenada dos loros abraçando a lateral do bico
+      const loreRim = smoothstep(y, 0.154, 0.184) * (1 - smoothstep(y, 0.192, 0.206)) *
+        Math.exp(-Math.pow((frontAngle - 0.56) / 0.18, 2)) * 0.0020;
       // 5. Quilha peitoral e leve depressão escapular
       const keel = chestBand * (0.0032 * Math.pow(face, 2.6) - 0.0018 * Math.pow(dorsalFactor, 3.0));
-      // 6. Arcada superciliar + cavidade orbital ajustada à nova posição dos olhos
-      const brow = smoothstep(y, 0.188, 0.207) * (1 - smoothstep(y, 0.213, 0.231)) *
-        (0.32 * face * face + 0.68 * Math.pow(absS, 1.35) * Math.max(c + 0.25, 0)) * 0.0036;
-      const eyeY = (y - 0.189) / 0.016;
-      const eyeA = (frontAngle - 1.08) / 0.34;
+      // 6. Arcada superciliar baixa + cavidade orbital alinhada ao olho alto (Foto 2 e 3)
+      const brow = smoothstep(y, 0.188, 0.200) * (1 - smoothstep(y, 0.205, 0.214)) *
+        (0.28 * face * face + 0.72 * Math.pow(absS, 1.35) * Math.max(c + 0.25, 0)) * 0.0028;
+      const eyeY = (y - 0.184) / 0.015;
+      const eyeA = (frontAngle - 1.02) / 0.34;
       const socket = -0.0022 * Math.exp(-(eyeY * eyeY + eyeA * eyeA));
-      // 7. Coroa suavemente arqueada (sem pinça no polo)
-      const crownFlat = -0.0018 * smoothstep(y, 0.212, 0.233) * smoothstep(w.y, 0.008, 0.026) * Math.pow(face, 1.3);
+      // 7. Coroa horizontalmente mais plana (elimina completamente o topo pontudo de ovo!)
+      const crownFlat = -0.0026 * smoothstep(y, 0.196, 0.213) * smoothstep(w.y, 0.008, 0.030);
 
-      const px = (w.y * cheekTaper + socket * 0.85 + brow * 0.42 + loreRim * 0.6) * sn;
+      const px = (w.y * cheekTaper + cheekFull + socket * 0.85 + brow * 0.40 + loreRim * 0.5) * sn;
       const py = y + crownFlat;
-      const pz = z + c * lerp(b, f, (c + 1) * 0.5) + keel + hood + oralRecess + loreRim + brow * 0.65 + socket * 0.32;
+      const pz = z + c * lerp(b, f, (c + 1) * 0.5) + keel + foreheadFlow + oralRecess + loreRim + brow * 0.55 + socket * 0.30;
 
       positions.push(px, py, pz);
       uv.push(j / sides, (y - yMin) / ySpan);
       joints.push(0, 1, 2, 0);
       weights.push(1 - neck, neck * (1 - head), neck * head, 0);
 
-      // Máscara regional de penugem: densa no peito/nuca/flancos/bochecha posterior,
-      // suavemente recortada ao redor do bico, pele amarela e olhos.
-      let fl = lerp(0.95, 0.54, smoothstep(y, 0.118, 0.195));
-      fl *= 1 - 0.14 * smoothstep(y, 0.215, 0.237);
-      const beakZone = smoothstep(y, 0.118, 0.136) * (1 - smoothstep(y, 0.196, 0.212)) * (1 - smoothstep(frontAngle, 0.52, 0.78));
+      // Penugem densa nas bochechas, nuca e peito; curta na coroa; limpa na raiz do bico e olhos
+      let fl = lerp(0.95, 0.62, smoothstep(y, 0.125, 0.192));
+      fl *= 1 - 0.18 * smoothstep(y, 0.198, 0.215);
+      const beakZone = smoothstep(y, 0.118, 0.135) * (1 - smoothstep(y, 0.188, 0.204)) * (1 - smoothstep(frontAngle, 0.50, 0.76));
       const eyeZone = Math.exp(-(eyeY * eyeY * 0.72 + eyeA * eyeA * 0.72));
       fl *= clamp(1 - Math.max(beakZone, eyeZone * 0.94), 0, 1);
       fluff.push(fl);
@@ -137,8 +136,8 @@ function plumageGeometry() {
       color.copy(backColor).lerp(chestColor, smoothstep(c, -0.72, 0.72));
       color.lerp(bellyColor, (1 - smoothstep(y, -0.095, -0.010)) * (0.4 + 0.6 * face));
       color.lerp(rumpColor, 1 - smoothstep(y, -0.135, -0.055));
-      color.lerp(throatColor, smoothstep(y, 0.068, 0.125) * (1 - smoothstep(y, 0.152, 0.195)) * (0.42 + 0.58 * face));
-      color.lerp(crownColor, smoothstep(y, 0.145, 0.222) * (0.72 + 0.28 * face));
+      color.lerp(throatColor, smoothstep(y, 0.068, 0.120) * (1 - smoothstep(y, 0.145, 0.185)) * (0.42 + 0.58 * face));
+      color.lerp(crownColor, smoothstep(y, 0.142, 0.204) * (0.72 + 0.28 * face));
       colors.push(color.r, color.g, color.b);
 
       if (i === rings || j === sides) continue;
@@ -173,7 +172,7 @@ function plumageGeometry() {
 // Bico superior OCO (casca abobadada com articulação procinética na testa)
 // e mandíbula inferior OCA em concha alta com encaixe 100% vedado.
 // ---------------------------------------------------------------------------
-const BILL_PIVOT = v(0, 0.049, 0.052);
+const BILL_PIVOT = v(0, 0.044, 0.052);
 const JAW_PIVOT = v(0, 0.002, 0.036);
 
 /** Constrói uma casca oca de 2 grupos de material (0 = queratina externa + borda, 1 = abóbada interna). */
@@ -260,30 +259,30 @@ function buildHollowShell(stations, outerPts, innerPts, flipWinding = false) {
   return g;
 }
 
-/** Bico superior oco em abóbada (maxila), no espaço local de `BILL_PIVOT` (articulação procinética real). */
+/** Bico superior oco em abóbada (maxila), emergindo tangente da testa baixa da arara (Fotos 1-3). */
 function upperBeakGeometry() {
   const seg = 46;
   const cols = 21;
   const toBill = (x, y, z) => v(x, y - BILL_PIVOT.y, z - BILL_PIVOT.z);
 
   const topCurve = new THREE.CatmullRomCurve3([
-    toBill(0, 0.056, 0.034), // raiz profunda sob a testa curva (sem degrau!)
-    toBill(0, 0.050, 0.056), // emerge tangente à curva da testa (Foto 2!)
-    toBill(0, 0.031, 0.077), // arco frontal poderoso
-    toBill(0, 0.004, 0.089),
-    toBill(0, -0.025, 0.089),
-    toBill(0, -0.044, 0.083),
-    toBill(0, -0.054, 0.075), // ponta adunca afiada
+    toBill(0, 0.048, 0.035), // raiz profunda sob a testa
+    toBill(0, 0.045, 0.056), // emerge contínuo e tangente à testa baixa (Foto 2!)
+    toBill(0, 0.029, 0.078), // arco frontal poderoso
+    toBill(0, 0.004, 0.092), // frente ampla cobrindo o bico inferior curvado para cima
+    toBill(0, -0.023, 0.091),
+    toBill(0, -0.040, 0.084),
+    toBill(0, -0.051, 0.075), // ponta adunca afiada
   ], false, 'centripetal');
 
-  // Borda lateral cortante (tomia) onde a mandíbula inferior veda por dentro sem frestas
+  // Borda lateral cortante (tomia) abraçando rente o bico inferior curvado para cima (Foto 1 e 2)
   const edgeCurve = new THREE.CatmullRomCurve3([
-    toBill(0.0252, 0.004, 0.032),
-    toBill(0.0250, 0.012, 0.049),
-    toBill(0.0222, 0.006, 0.063),
-    toBill(0.0158, -0.012, 0.071),
-    toBill(0.0074, -0.034, 0.074),
-    toBill(0.0004, -0.054, 0.075),
+    toBill(0.0254, 0.002, 0.033),
+    toBill(0.0252, 0.009, 0.048),
+    toBill(0.0226, 0.005, 0.063),
+    toBill(0.0168, -0.009, 0.075), // encaixa rente ao contorno frontal da mandíbula arrebitada
+    toBill(0.0085, -0.031, 0.078),
+    toBill(0.0004, -0.051, 0.075),
   ], false, 'centripetal');
 
   const outerPts = [];
@@ -336,33 +335,33 @@ function upperBeakGeometry() {
 }
 
 /**
- * Mandíbula inferior OCA em concha alta (gnatoteca), em coordenadas locais do pivô `JAW_PIVOT`.
- * Quando fechada (rotation.x = 0), suas bordas sobem ~5 mm POR DENTRO das bordas cortantes
- * do bico superior, vedando 100% sem nenhuma fresta lateral ou frontal (Fotos 1 e 2).
+ * Mandíbula inferior OCA em concha alta CURVADA PARA CIMA (Fotos 1, 2 e 3):
+ *   o queixo (gonys) avança horizontal e curva fortemente para cima em proa/colher,
+ *   enquanto a borda cortante forma uma leve sela lateral e sobe em ponta em formão
+ *   que encaixa por dentro do arco do bico superior (fechando 100% sem frestas e
+ *   mantendo a curva ascendente característica quando a boca abre!).
  */
 function lowerMandibleGeometry() {
-  const seg = 38;
-  const cols = 21; // u = -1 (borda esq) → 0 (quilha do queixo / gonys) → +1 (borda dir)
-
-  // Pontos definidos primeiro no espaço da cabeça e convertidos para o espaço do pivô `JAW_PIVOT`
+  const seg = 42;
+  const cols = 21;
   const toJaw = (x, y, z) => v(x, y - JAW_PIVOT.y, z - JAW_PIVOT.z);
 
-  // Borda superior cortante da mandíbula: encaixa firmemente POR DENTRO de `edgeCurve` do bico superior!
+  // Borda superior cortante: sela côncava lateral e subida pronunciada na ponta em colher (Foto 3!)
   const rimCurve = new THREE.CatmullRomCurve3([
-    toJaw(0.0208, 0.008, 0.030), // raiz atrás do lóbulo amarelo
-    toJaw(0.0222, 0.017, 0.047), // parede lateral alta dentro da abóbada superior
-    toJaw(0.0196, 0.012, 0.061), // acompanha a curva do entalhe tomial por dentro
-    toJaw(0.0135, -0.001, 0.071), // ombro anterior subindo ao bico-concha
-    toJaw(0.0068, -0.005, 0.076), // borda anterior em forma de formão/concha (Foto 3!)
+    toJaw(0.0218, 0.008, 0.031), // raiz dentro da comissura
+    toJaw(0.0226, 0.012, 0.045), // parede lateral alta atrás do lóbulo amarelo
+    toJaw(0.0204, 0.008, 0.058), // sela côncava lateral
+    toJaw(0.0154, 0.012, 0.069), // parede frontal subindo firme!
+    toJaw(0.0082, 0.015, 0.075), // borda frontal alta curvada para cima (Fotos 1, 2 e 3!)
   ], false, 'centripetal');
 
-  // Quilha inferior do queixo (gonys): profunda e forte, saindo direto das penas do queixo
+  // Quilha inferior (gonys): base forte sob o queixo que CURVA MARCANTEMENTE PARA CIMA em proa!
   const botCurve = new THREE.CatmullRomCurve3([
-    toJaw(0, -0.024, 0.028),
-    toJaw(0, -0.027, 0.046),
+    toJaw(0, -0.024, 0.031),
+    toJaw(0, -0.027, 0.048),
     toJaw(0, -0.023, 0.063),
-    toJaw(0, -0.014, 0.073),
-    toJaw(0, -0.005, 0.076),
+    toJaw(0, -0.008, 0.073), // curva ascendente nítida!
+    toJaw(0, 0.012, 0.076),  // fecha no lábio superior curvado para cima
   ], false, 'centripetal');
 
   const outerPts = [];
@@ -377,8 +376,8 @@ function lowerMandibleGeometry() {
     rimCurve.getPointAt(t, ptRim);
     botCurve.getPointAt(t, ptBot);
 
-    const thick = lerp(0.0032, 0.0016, t);
-    const trough = lerp(0.68, 0.14, Math.pow(t, 2.2)); // concha funda para acomodar a língua
+    const thick = lerp(0.0032, 0.0017, t);
+    const trough = lerp(0.70, 0.22, Math.pow(t, 2.0));
     const oRow = [];
     const iRow = [];
 
@@ -389,25 +388,23 @@ function lowerMandibleGeometry() {
       const c = Math.cos(theta);
       const sgn = s < 0 ? -1 : 1;
 
-      // Na ponta frontal (t → 1), arredonda o lábio em U largo (borda cortante de arara)
-      const tipRound = smoothstep(t, 0.82, 1.0);
-      const ox = ptRim.x * sgn * Math.pow(Math.abs(s), lerp(0.72, 0.92, tipRound));
-      const oy = lerp(ptRim.y, ptBot.y, Math.pow(c, 0.80));
-      const oz = lerp(ptRim.z, ptBot.z, Math.pow(c, 0.72)) + tipRound * c * 0.0022;
+      const tipRound = smoothstep(t, 0.80, 1.0);
+      const ox = ptRim.x * sgn * Math.pow(Math.abs(s), lerp(0.72, 0.90, tipRound));
+      const oy = lerp(ptRim.y, ptBot.y, Math.pow(c, 0.82));
+      const oz = lerp(ptRim.z, ptBot.z, Math.pow(c, 0.74)) + tipRound * c * 0.0018;
       oRow.push(v(ox, oy, oz));
 
-      const inW = Math.max(0.0005, ptRim.x - thick);
-      const ix = inW * sgn * Math.pow(Math.abs(s), 0.80);
+      const inW = Math.max(0.0006, ptRim.x - thick);
+      const ix = inW * sgn * Math.pow(Math.abs(s), 0.82);
       const floorY = lerp(ptRim.y, ptBot.y, trough);
       const floorZ = lerp(ptRim.z, ptBot.z, trough);
-      const iy = lerp(ptRim.y - thick * 0.25, floorY, Math.pow(c, 0.84));
-      const iz = lerp(ptRim.z - thick * 0.28, floorZ, Math.pow(c, 0.80));
+      const iy = lerp(ptRim.y - thick * 0.22, floorY, Math.pow(c, 0.84));
+      const iz = lerp(ptRim.z - thick * 0.30, floorZ, Math.pow(c, 0.80));
       iRow.push(v(ix, iy, iz));
     }
     outerPts.push(oRow);
     innerPts.push(iRow);
   }
-  // flipWinding = true porque a concha abre para CIMA (+Y), invertendo a orientação da normal externa
   return buildHollowShell(stations, outerPts, innerPts, true);
 }
 
@@ -614,10 +611,10 @@ function buildEyes(head, g, M) {
     face.scale.x = side;
     head.add(face);
 
-    // Olho sob a arcada superciliar com anel ocular amendoado amarelo-ouro (ponta voltada para trás)
+    // Olho alto sob a coroa baixa, assentado na têmpora larga (Fotos 1, 2 e 3)
     const eye = new THREE.Group();
-    eye.position.set(0.0384, 0.0435, 0.0262);
-    eye.rotation.set(-0.12, 1.08, -0.06);
+    eye.position.set(0.0442, 0.0385, 0.0255);
+    eye.rotation.set(-0.10, 1.04, -0.05);
     face.add(eye);
     const ring = mesh(g.eyeRing, M.skin, eye);
     ring.castShadow = false;
@@ -697,28 +694,28 @@ function mouthCorners(head, lappetMat, gapeMat) {
         for (let r = 0; r <= rows; r++) {
           const vFrac = r / rows; // 0 = canto sob o bico superior → 1 = ponta inferior no queixo
           // Contorno anterior ancorado à borda traseira da mandíbula inferior
-          const jawRimY = lerp(0.011, -0.025, vFrac);
+          const jawRimY = lerp(0.010, -0.025, vFrac);
           const jawRimZ = lerp(0.015, 0.002, vFrac) + Math.sin(vFrac * Math.PI) * 0.004;
-          const jawRimX = sign * lerp(0.0218, 0.0135, Math.pow(vFrac, 1.45));
+          const jawRimX = sign * lerp(0.0226, 0.0145, Math.pow(vFrac, 1.45));
           jawPt.set(jawRimX, jawRimY, jawRimZ).applyMatrix4(jaw.matrix);
 
           // Âncora na borda posterior do bico superior (em coordenadas de `billGroup`)
           upperPt.set(
-            sign * lerp(0.0244, 0.0226, vFrac),
-            lerp(0.014, 0.007, vFrac) - BILL_PIVOT.y,
-            lerp(0.056, 0.044, vFrac) - BILL_PIVOT.z,
+            sign * lerp(0.0250, 0.0230, vFrac),
+            lerp(0.012, 0.006, vFrac) - BILL_PIVOT.y,
+            lerp(0.055, 0.044, vFrac) - BILL_PIVOT.z,
           ).applyMatrix4(billGroup.matrix);
 
           // Quando aberto, o topo estica até o bico superior e a base acompanha a mandíbula (Foto 3!)
           const upperBlend = Math.pow(1 - vFrac, lerp(2.1, 1.85, clamp(openFrac, 0, 1))) * lerp(0.32, 0.96, clamp(openFrac, 0, 1));
           front.copy(jawPt).lerp(upperPt, upperBlend);
 
-          // Borda posterior em crescente elegante: fina quando fechada, alarga suavemente na abertura
+          // Borda posterior em crescente elegante mergulhando nas bochechas largas
           const crescent = Math.sin(vFrac * Math.PI);
-          const stripBack = lerp(0.0038, 0.0112, Math.pow(crescent, 0.72)) * (1 + openFrac * 0.36);
-          const backY = lerp(0.017, -0.027 - openFrac * 0.008, vFrac);
+          const stripBack = lerp(0.0042, 0.0118, Math.pow(crescent, 0.72)) * (1 + openFrac * 0.36);
+          const backY = lerp(0.016, -0.027 - openFrac * 0.008, vFrac);
           const backZ = front.z - stripBack;
-          const backX = sign * (lerp(0.0265, 0.0175, Math.pow(vFrac, 1.35)) + crescent * (0.0068 + openFrac * 0.0014));
+          const backX = sign * (lerp(0.0305, 0.0205, Math.pow(vFrac, 1.35)) + crescent * (0.0072 + openFrac * 0.0014));
           back.set(backX, backY, backZ);
 
           for (let c = 0; c <= cols; c++) {

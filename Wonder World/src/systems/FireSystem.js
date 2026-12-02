@@ -1,4 +1,5 @@
 import { makeTorchHand } from "../entities/PlayerHand.js";
+import { joinDetails, sculpt } from "../entities/HorrorMesh.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { SpotLight } from "@babylonjs/core/Lights/spotLight";
@@ -6,6 +7,9 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { animateTorchFlame, makeTorchFlame } from "./TorchFlame.js";
+
+const HELD_X = 0.46, HELD_Y = -0.195, HELD_Z = 0.9;
+const HELD_SCALE = 0.78;
 export class FireSystem {
     fuel = 0;
     torchLit = false;
@@ -24,6 +28,8 @@ export class FireSystem {
     torchSeconds = 0;
     heldSway = 0;
     heldBob = 0;
+    heldPitch = 0;
+    heldSeconds = 0;
     torchLightingActive = false;
     burnables = new Map();
     fires = [];
@@ -41,7 +47,9 @@ export class FireSystem {
         this.materials = materials;
         this.torchRoot = new TransformNode("torch-root", scene);
         this.torchRoot.parent = camera;
-        this.torchRoot.position = new Vector3(0.28, -0.44, 0.78);
+        // Frame the hand and the wick together instead of leaving the grip below the camera.
+        this.torchRoot.position = new Vector3(HELD_X, HELD_Y, HELD_Z);
+        this.torchRoot.scaling.setAll(HELD_SCALE);
         this.torchLight = new PointLight("torch-light", new Vector3(0.05, 0.2, 0), scene);
         this.torchLight.parent = this.torchRoot;
         this.torchLight.diffuse = new Color3(1, 0.57, 0.26);
@@ -237,17 +245,28 @@ export class FireSystem {
         this.syncTorchLights(lightingActive);
         if (this.torchAvailable) {
             const yaw = this.camera.rotation.y;
+            const pitch = this.camera.rotation.x;
             const yawDiff = yaw - (this.previousYaw ?? yaw);
-            this.previousYaw = yaw;
             const turn = Math.atan2(Math.sin(yawDiff), Math.cos(yawDiff));
+            const tilt = pitch - (this.previousPitch ?? pitch);
+            this.previousYaw = yaw;
+            this.previousPitch = pitch;
+            this.heldSeconds += deltaSeconds;
             const blend = 1 - Math.exp(-deltaSeconds * 12);
-            const stride = Math.min(1, this.player.velocity.length() / 5.7);
-            const targetSway = Math.max(-0.16, Math.min(0.16, turn / deltaSeconds * 0.052));
+            const animate = this.player.enabled && !this.player.settings.reducedHeadBob;
+            const stride = animate ? this.player.bobWeight : 0;
+            const step = this.player.bobTime;
+            const targetSway = animate && Math.abs(turn) < 0.65 ? Math.max(-0.135, Math.min(0.135, turn / deltaSeconds * 0.044)) : 0;
+            const targetPitch = animate && Math.abs(tilt) < 0.45 ? Math.max(-0.07, Math.min(0.07, tilt / deltaSeconds * 0.021)) : 0;
             this.heldSway += (targetSway - this.heldSway) * blend;
-            const targetBob = this.player.settings.reducedHeadBob ? 0 : Math.sin(this.player.bobTime) * stride * 0.023;
+            this.heldPitch += (targetPitch - this.heldPitch) * blend;
+            const breathe = animate ? Math.sin(this.heldSeconds * 2.15) * 0.005 * (1 - stride) : 0;
+            const targetBob = breathe + Math.sin(step) * stride * 0.017;
             this.heldBob += (targetBob - this.heldBob) * blend;
-            this.torchRoot.position.set(0.28 - this.heldSway * 0.15, -0.44 + this.heldBob, 0.78);
-            this.torchRoot.rotation.z = this.heldSway * 0.45;
+            const gait = Math.sin(step * 0.5) * stride;
+            this.torchRoot.position.set(HELD_X - this.heldSway * 0.11 + gait * 0.010, HELD_Y + this.heldBob, HELD_Z);
+            this.torchRoot.rotation.x = -this.heldPitch * 0.5;
+            this.torchRoot.rotation.z = this.heldSway * 0.41 + gait * 0.020;
         }
         if (lightingActive) {
             const fuel = this.infiniteFuel ? 1 : this.fuel / 100;
@@ -258,7 +277,7 @@ export class FireSystem {
             this.torchLight.intensity = flicker * (0.38 + fuel * 0.25);
             this.torchBeam.intensity = flicker * (6 + fuel * 4);
             this.torchBeam.range = 11 + fuel * 7;
-            animateTorchFlame(this.torchFlame, t, this.heldSway);
+            animateTorchFlame(this.torchFlame, t, this.heldSway, fuel);
         }
         this.updateAccumulator += deltaSeconds;
         for (let index = this.fires.length - 1; index >= 0; index -= 1) {
@@ -310,27 +329,61 @@ export class FireSystem {
         }
     }
     createTorchVisuals() {
-        const handle = MeshBuilder.CreateCylinder("torch-handle", { height: 0.72, diameter: 0.055, tessellation: 8 }, this.scene);
+        const angle = -0.26;
+        const rigFlags = { constructionLocked: true, torchRig: true };
+        const accessory = mesh => {
+            mesh.isPickable = false;
+            mesh.alwaysSelectAsActiveMesh = true;
+            mesh.metadata = { ...rigFlags };
+            return mesh;
+        };
+        const handle = accessory(sculpt("torch-handle", this.scene, [
+            [-0.351, 0, 0], [-0.338, 0.027, 0.024, -0.003, 0.004],
+            [-0.279, 0.030, 0.024, -0.003, 0.003], [-0.190, 0.030, 0.025, 0.001, 0.002],
+            [-0.090, 0.027, 0.025], [0.025, 0.029, 0.024, 0.001, -0.002],
+            [0.145, 0.026, 0.023, 0.001, -0.004], [0.230, 0.030, 0.024, -0.002, -0.002],
+            [0.309, 0.027, 0.023, -0.002], [0.352, 0.026, 0.024], [0.362, 0, 0]
+        ], 9));
         this.torchHandle = handle;
         handle.parent = this.torchRoot;
-        handle.rotation.z = -0.3;
+        handle.rotation.z = angle;
         handle.position.y = -0.18;
         handle.material = this.materials.get("wood", 1);
-        handle.isPickable = false;
-        handle.alwaysSelectAsActiveMesh = true;
-        handle.metadata = { constructionLocked: true, torchRig: true };
-        const wrap = MeshBuilder.CreateCylinder("torch-wrap", { height: 0.12, diameterTop: 0.104, diameterBottom: 0.073, tessellation: 8 }, this.scene);
+
+        // Linen winds around the same axis as the wood; the top darkens under a tighter tie.
+        const wrap = accessory(sculpt("torch-wrap", this.scene, [
+            [-0.065, 0.023, 0.024], [-0.052, 0.036, 0.033], [-0.038, 0.041, 0.037, -0.003],
+            [-0.015, 0.043, 0.038], [0.005, 0.046, 0.040, 0.002], [0.025, 0.046, 0.041],
+            [0.046, 0.041, 0.038, -0.002], [0.066, 0.038, 0.035], [0.077, 0.031, 0.027], [0.084, 0, 0]
+        ], 12));
         wrap.parent = this.torchRoot;
-        wrap.position.set(0.05, 0.149, 0);
-        wrap.rotation.z = handle.rotation.z;
-        wrap.material = this.materials.solid("torch-wrap-material", new Color3(0.18, 0.067, 0.03), 0.94);
-        wrap.isPickable = false;
-        wrap.alwaysSelectAsActiveMesh = true;
-        wrap.metadata = { constructionLocked: true, torchRig: true };
+        wrap.position.set(0.088, 0.153, 0);
+        wrap.rotation.z = angle;
+        wrap.material = this.materials.solid("torch-wound-linen", new Color3(0.36, 0.30, 0.215), 0.98);
+        const char = sculpt("torch-charred-head", this.scene, [
+            [0.038, 0.031, 0.028], [0.052, 0.038, 0.036, -0.001],
+            [0.070, 0.036, 0.032, 0.002], [0.081, 0.028, 0.028, -0.003],
+            [0.091, 0.019, 0.020, -0.002], [0.099, 0, 0]
+        ], 10);
+        const bands = [-0.033, -0.016, 0.009].map((y, i) => {
+            const radius = [0.039, 0.042, 0.045][i];
+            const tie = sculpt("torch-wire", this.scene, [
+                [-0.003, radius - 0.002, radius - 0.004],
+                [-0.001, radius + 0.002, radius - 0.001],
+                [0.002, radius + 0.001, radius - 0.001],
+                [0.004, radius - 0.002, radius - 0.004]
+            ], 12);
+            tie.position.y = y;
+            tie.rotation.x = i === 1 ? -0.13 : 0.085;
+            tie.rotation.z = 0.1;
+            return tie;
+        });
+        const charDetails = accessory(joinDetails("torch-char-and-binding", [char, ...bands], wrap,
+            this.materials.solid("torch-char-and-binding", new Color3(0.135, 0.097, 0.071), 0.81)));
         this.torchWrap = wrap;
         this.torchHand?.dispose();
         this.torchHand = this.torchRoot.parent ? makeTorchHand(this.scene, this.materials, this.torchRoot) : null;
-        this.torchLight.includedOnlyMeshes = [handle, wrap, ...(this.torchHand?.getChildMeshes() ?? [])];
+        this.torchLight.includedOnlyMeshes = [handle, wrap, charDetails, ...(this.torchHand?.getChildMeshes() ?? [])];
         this.torchFlame = makeTorchFlame(this.scene, this.torchRoot);
     }
     createScorchMark(position) {

@@ -202,81 +202,128 @@ export class ProceduralMaterials {
         return { base: this.clamp01(base), damage: this.clamp01(damage), wet: this.clamp01(wet) };
     }
     drawAuthoredDetails(context, kind, variant, random) {
+        // The mark dimensions are fractions of the canvas, so small presets
+        // carry the same readable detail without large blobs or another texture.
+        const unit = this.size;
+        const family = (this.hash(kind + "/" + variant) >>> 11) % 3;
+        const rect = (color, x, y, w, h) => {
+            context.fillStyle = color;
+            context.fillRect(x * unit, y * unit, w * unit, h * unit);
+        };
+        const line = (color, weight, points) => {
+            context.strokeStyle = color;
+            context.lineWidth = Math.max(0.7, unit * weight);
+            context.beginPath();
+            context.moveTo(points[0][0] * unit, points[0][1] * unit);
+            for (let index = 1; index < points.length; index++)
+                context.lineTo(points[index][0] * unit, points[index][1] * unit);
+            context.stroke();
+        };
+        const oval = (color, x, y, rx, ry, turn = 0) => {
+            context.fillStyle = color;
+            context.beginPath();
+            context.ellipse(x * unit, y * unit, rx * unit, ry * unit, turn, 0, Math.PI * 2);
+            context.fill();
+        };
         context.save();
         if (kind === "concrete") {
-            context.strokeStyle = "rgba(48,42,37,.38)";
-            context.lineWidth = 2;
-            for (let i = 0; i < 7; i += 1) {
-                let x = random() * this.size;
-                let y = random() * this.size * 0.6;
-                context.beginPath();
-                context.moveTo(x, y);
-                for (let j = 0; j < 9; j += 1) {
-                    x += (random() - 0.5) * 34;
-                    y += random() * 24;
-                    context.lineTo(x, y);
+            const bottom = context.createLinearGradient(0, 0, 0, unit);
+            bottom.addColorStop(0, "rgba(0,0,0,0)");
+            bottom.addColorStop(0.62, "rgba(23,31,26,.03)");
+            bottom.addColorStop(1, "rgba(31,46,39,.24)");
+            context.fillStyle = bottom;
+            context.fillRect(0, 0, unit, unit);
+            if (family !== 1) {
+                const seam = family === 0 ? 0.34 : 0.7;
+                line("rgba(33,36,31,.19)", 0.006, [[0, seam], [1, seam]]);
+                line("rgba(201,190,156,.16)", 0.004, [[0, seam + 0.008], [1, seam + 0.008]]);
+            }
+            for (let index = 0; index < 6; index++) {
+                const x = 0.04 + random() * 0.9, y = 0.08 + random() * 0.75;
+                const turn = (random() - 0.5) * 0.13;
+                line("rgba(42,40,34,.30)", 0.0036,
+                    [[x, y], [x + turn * 0.5, y + 0.037], [x + turn, y + 0.078], [x + turn * 0.8, y + 0.11]]);
+                if (index < 3) {
+                    const drip = context.createLinearGradient(0, y * unit, 0, (y + 0.18) * unit);
+                    drip.addColorStop(0, "rgba(45,49,35,.25)");
+                    drip.addColorStop(1, "rgba(45,49,35,0)");
+                    rect(drip, x - 0.012, y, 0.024, 0.18);
                 }
-                context.stroke();
             }
-            const gradient = context.createLinearGradient(0, 0, 0, this.size);
-            gradient.addColorStop(0, "rgba(0,0,0,0)");
-            gradient.addColorStop(1, "rgba(35,47,42,.42)");
-            context.fillStyle = gradient;
-            context.fillRect(0, 0, this.size, this.size);
-        }
-        if (kind === "metal") {
-            context.fillStyle = "rgba(96,42,20,.48)";
-            const boltPositions = [[52, 52], [this.size - 52, 52], [52, this.size - 52], [this.size - 52, this.size - 52]];
-            for (const [x, y] of boltPositions) {
-                context.beginPath();
-                context.arc(x, y, 19, 0, Math.PI * 2);
-                context.fill();
-                context.fillRect(x - 5, y, 10, 90 + random() * 80);
+        } else if (kind === "metal") {
+            const panel = family === 0 ? 0.5 : family === 1 ? 0.28 : 0.72;
+            rect("rgba(29,26,24,.22)", panel - 0.006, 0, 0.012, 1);
+            rect("rgba(237,222,186,.16)", panel + 0.006, 0, 0.004, 1);
+            for (const [x, y] of [[0.095, 0.093], [0.905, 0.093], [0.095, 0.91], [0.905, 0.91]]) {
+                rect("rgba(111,53,26,.27)", x - 0.009, y, 0.018, 0.033 + random() * 0.079);
+                oval("rgba(120,53,27,.39)", x, y, 0.024, 0.025);
+                oval("rgba(36,34,30,.59)", x, y, 0.015, 0.015);
+                line("rgba(196,185,159,.38)", 0.004, [[x - 0.007, y + 0.006], [x + 0.006, y - 0.007]]);
             }
-            context.strokeStyle = "rgba(235,225,202,.16)";
-            for (let i = 0; i < 16; i += 1) {
-                context.beginPath();
-                context.moveTo(random() * this.size, random() * this.size);
-                context.lineTo(random() * this.size, random() * this.size);
-                context.stroke();
+            for (let index = 0; index < 12; index++) {
+                const x = random(), y = random();
+                line(index % 3 ? "rgba(228,214,181,.18)" : "rgba(52,39,31,.27)", 0.0027,
+                    [[x, y], [x + 0.025 + random() * 0.073, y + (random() - 0.5) * 0.037]]);
             }
-        }
-        if (kind === "plush") {
-            context.strokeStyle = "rgba(40,20,18,.55)";
-            context.lineWidth = 3;
-            context.setLineDash([5, 6]);
-            context.beginPath();
-            context.moveTo(this.size / 2, 0);
-            context.lineTo(this.size / 2 + Math.sin(variant) * 15, this.size);
-            context.stroke();
-            context.setLineDash([]);
-            if (variant % 3 === 2) {
-                context.fillStyle = "rgba(245,234,208,.7)";
-                context.beginPath();
-                context.ellipse(this.size * 0.72, this.size * 0.63, 55, 22, -0.4, 0, Math.PI * 2);
-                context.fill();
+        } else if (kind === "plush") {
+            const x = [0.5, 0.36, 0.62][family];
+            const skew = (random() - 0.5) * 0.07;
+            line("rgba(31,20,18,.31)", 0.009, [[x, 0], [x + skew, 1]]);
+            for (let stitch = 0; stitch < 10; stitch++) {
+                if ((stitch + family * 2) % 7 === 6) continue;
+                const y = 0.046 + stitch * 0.096;
+                const at = x + skew * y;
+                line("rgba(218,187,145,.32)", 0.006, [[at - 0.012, y + 0.008], [at + 0.012, y - 0.007]]);
             }
-        }
-        if (kind === "plastic") {
-            context.strokeStyle = "rgba(255,255,255,.28)";
-            context.lineWidth = 2;
-            for (let i = 0; i < 22; i += 1) {
-                const x = random() * this.size;
-                const y = random() * this.size;
-                context.beginPath();
-                context.moveTo(x, y);
-                context.lineTo(x + 10 + random() * 45, y + (random() - 0.5) * 10);
-                context.stroke();
+            if (family === 2) {
+                oval("rgba(218,189,145,.23)", 0.69, 0.57, 0.1, 0.057, -0.4);
+                line("rgba(47,28,22,.34)", 0.005, [[0.62, 0.587], [0.704, 0.572], [0.758, 0.54]]);
             }
-        }
-        if (kind === "glass") {
-            context.strokeStyle = "rgba(255,255,255,.18)";
-            context.lineWidth = 4;
-            for (let i = 0; i < 5; i += 1) {
-                context.beginPath();
-                context.moveTo(0, random() * this.size);
-                context.bezierCurveTo(this.size * 0.3, random() * this.size, this.size * 0.7, random() * this.size, this.size, random() * this.size);
-                context.stroke();
+        } else if (kind === "plastic") {
+            const lip = family === 0 ? 0.23 : family === 1 ? 0.71 : 0.49;
+            line("rgba(53,44,34,.20)", 0.006, [[lip, 0.09], [lip, 0.91]]);
+            line("rgba(233,219,183,.23)", 0.004, [[lip + 0.01, 0.1], [lip + 0.01, 0.91]]);
+            for (let index = 0; index < 11; index++) {
+                const x = random(), y = random();
+                line("rgba(239,228,206,.21)", 0.003,
+                    [[x, y], [x + 0.025 + random() * 0.052, y + (random() - 0.5) * 0.038]]);
+            }
+        } else if (kind === "tile") {
+            for (let index = 0; index < 6; index++) {
+                const cellX = Math.floor(random() * 8), cellY = Math.floor(random() * 8);
+                const x = (cellX + 0.48) / 8, y = (cellY + 0.5) / 8;
+                oval(index % 2 ? "rgba(56,75,64,.11)" : "rgba(151,123,78,.1)", x, y, 0.043, 0.021, random() * Math.PI);
+                if (index < 3) {
+                    line("rgba(56,50,43,.28)", 0.003,
+                        [[x - 0.047, y - 0.028], [x - 0.018, y - 0.006], [x - 0.008, y + 0.023], [x + 0.03, y + 0.04]]);
+                }
+            }
+        } else if (kind === "wood") {
+            const span = family === 1 ? 3 : 4;
+            for (let panel = 1; panel < span; panel++) {
+                const x = panel / span;
+                line("rgba(46,22,13,.25)", 0.005, [[x, 0], [x, 1]]);
+                line("rgba(215,158,92,.17)", 0.003, [[x + 0.007, 0], [x + 0.007, 1]]);
+            }
+            for (let knot = 0; knot < 3; knot++) {
+                const x = 0.07 + random() * 0.86, y = 0.07 + random() * 0.86;
+                oval("rgba(54,25,14,.26)", x, y, 0.019, 0.051, 0.11);
+                oval("rgba(52,25,16,.31)", x + 0.003, y, 0.007, 0.023, 0.11);
+            }
+        } else if (kind === "glass") {
+            const glare = [0.22, 0.55, 0.73][family];
+            line("rgba(233,240,231,.11)", 0.018, [[glare - 0.12, 0], [glare + 0.14, 1]]);
+            line("rgba(237,241,230,.07)", 0.007, [[glare - 0.093, 0], [glare + 0.165, 1]]);
+            for (let index = 0; index < 5; index++) {
+                const x = random(), y = random();
+                line("rgba(234,231,214,.15)", 0.0025,
+                    [[x, y], [x + 0.05, y + 0.015], [x + 0.105, y + 0.023]]);
+            }
+        } else if (kind === "burned") {
+            for (let index = 0; index < 7; index++) {
+                const x = random(), y = random();
+                line("rgba(130,74,43,.29)", 0.005,
+                    [[x, y], [x + 0.033, y - 0.026], [x + 0.044, y - 0.016], [x + 0.079, y - 0.046]]);
             }
         }
         context.restore();

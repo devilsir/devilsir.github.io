@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { buildBird, FEET_Y, BAR_R } from './bird.js';
 import { birdMaterials, sweep, lathe } from './bird-parts.js';
+import { hasModel, createRig } from '../models.js';
 
 /** Altura do galho do poleiro (centro). */
 const BAR_Y = 0.64;
@@ -95,16 +96,238 @@ function perchStand() {
   return group;
 }
 
-/** Monta o Jerry com o poleiro e a ave articulada. */
-export function buildJerryModel() {
+const { lerp, clamp } = THREE.MathUtils;
+const damp = (value, target, rate, dt) => (dt > 0 ? lerp(value, target, 1 - Math.exp(-rate * dt)) : target);
+
+/** Monta o Jerry procedural original (mantido como reserva e para exportação .glb). */
+export function buildProceduralJerryModel() {
   const group = new THREE.Group();
   const perch = perchStand();
   group.add(perch);
   const bird = buildBird();
   bird.root.position.y = PERCH_BIRD_Y;
   group.add(bird.root);
-  return { group, perch, bird: bird.root, head: bird.head, animate: bird.animate, dispose() {
-    bird.dispose();
-    perch.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
-  } };
+  return {
+    group,
+    perch,
+    bird: bird.root,
+    head: bird.head,
+    animate: bird.animate,
+    dispose() {
+      bird.dispose();
+      perch.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
+    },
+  };
+}
+
+// Alinhamento preciso de models/arara_azul.glb (medido do rig Blender → Three.js Y-up):
+//   • Nas animações no poleiro, os pés ficam em y ≈ 0.496, z ≈ -0.044 → encaixam direto em FEET_Y (-0.128), z = 0.
+//   • Nas animações de voo/rasante, o tronco (Root) fica em y ≈ 1.05 → centraliza em y = 0.
+//   • Nas animações no chão, os pés ficam em y ≈ 0.008, z ≈ -0.043 → apoiam em y = 0.
+const GLB_PERCH_OFFSET = new THREE.Vector3(0, FEET_Y - 0.498, 0.043);
+const GLB_FLIGHT_OFFSET = new THREE.Vector3(0, -1.05, 0);
+const GLB_GROUND_OFFSET = new THREE.Vector3(0, -0.008, 0.043);
+const GROUND_CLIPS = new Set(['walk', 'groundIdle']);
+const FLIGHT_CLIPS = new Set(['flight', 'glide', 'swoop']);
+
+function buildGlbJerryModel() {
+  const group = new THREE.Group();
+  const perch = perchStand();
+  group.add(perch);
+
+  const bird = new THREE.Group();
+  bird.position.y = PERCH_BIRD_Y;
+  group.add(bird);
+
+  const rig = createRig('jerry');
+  rig.root.position.copy(GLB_PERCH_OFFSET);
+  bird.add(rig.root);
+
+  const vfxMeshes = [];
+  const seedMeshes = [];
+  rig.root.traverse((o) => {
+    if (!o.isMesh) return;
+    const isVfx = /^VFX_/i.test(o.name);
+    const isSeed = /Sunflower_Seed/i.test(o.name);
+    const isCornea = /Cornea/i.test(o.name);
+    if (isVfx) {
+      o.castShadow = false;
+      o.receiveShadow = false;
+      o.renderOrder = 4;
+      vfxMeshes.push(o);
+    } else if (isCornea) {
+      o.castShadow = false;
+      o.receiveShadow = false;
+      o.renderOrder = 2;
+    } else {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+    if (isSeed) seedMeshes.push(o);
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (!m) continue;
+      if (/Mat_VFX_Psychic_/i.test(m.name)) {
+        m.transparent = true;
+        m.depthWrite = false;
+        m.side = THREE.DoubleSide;
+        m.blending = THREE.AdditiveBlending;
+        m.color.setHex(0x26005e);
+        m.emissive.setHex(/Eye/i.test(m.name) ? 0xa81cff : 0x7b08ff);
+        m.emissiveIntensity = /Eye/i.test(m.name) ? 2.2 : /Core/i.test(m.name) ? 1.15 : 0.85;
+        m.opacity = /Eye/i.test(m.name) ? 0.90 : /Core/i.test(m.name) ? 0.52 : 0.34;
+        m.needsUpdate = true;
+      } else if (/Mat_Eye_Cornea/i.test(m.name)) {
+        m.transparent = true;
+        m.depthWrite = false;
+        m.opacity = 0.16;
+        m.roughness = 0.02;
+        m.needsUpdate = true;
+      } else if (/Mat_Plumage_Cobalt|Mat_Feather_Cobalt_Top/i.test(m.name)) {
+        m.roughness = /Feather/i.test(m.name) ? 0.38 : 0.50;
+        m.needsUpdate = true;
+      }
+    }
+  });
+
+  // Marcador na cabeça (retrato da conversa / câmera) e luz roxa psíquica dinâmica
+  const headBone = rig.bone('Head');
+  const neckBone = rig.bone('Neck_Upper');
+  const jawBone = rig.bone('Jaw_Lower');
+  const tongueBase = rig.bone('Tongue_Base');
+  const tongueTip = rig.bone('Tongue_Tip');
+  const haloBone = rig.bone('VFX_Aura_Halo');
+  const seedBone = rig.bone('Seed_Hold');
+
+  const headMarker = new THREE.Object3D();
+  if (headBone) {
+    headMarker.position.set(0, 0.048, 0.014);
+    headBone.add(headMarker);
+  } else {
+    headMarker.position.set(0, 0.19, 0.03);
+    bird.add(headMarker);
+  }
+
+  const psychicLight = new THREE.PointLight(0x9a1cff, 0, 4.2, 1.5);
+  psychicLight.castShadow = false;
+  if (headBone) {
+    psychicLight.position.set(0, 0.22, 0.01);
+    headBone.add(psychicLight);
+  } else {
+    psychicLight.position.set(0, 0.24, 0.22);
+    bird.add(psychicLight);
+  }
+
+  const state = {
+    look: 0,
+    bank: 0,
+    gape: 0,
+    clip: 'idle',
+  };
+  const targetOffset = new THREE.Vector3().copy(GLB_PERCH_OFFSET);
+
+  function pickClip(o) {
+    if (o.mode) {
+      if (o.mode === 'mouth') return 'idle';
+      if (o.mode === 'strike') return 'attack';
+      if (o.mode === 'land') return o.fly > 0.5 ? 'flight' : 'idle';
+      if (rig.has(o.mode)) return o.mode;
+    }
+    if (o.mindControl) return 'mindControl';
+    if (o.eat) return 'eat';
+    if (o.grab) return 'grab';
+    if (o.walk) return 'walk';
+    if (o.groundIdle) return 'groundIdle';
+    if ((o.fly ?? 0) > 0.5) {
+      if ((o.strike || 0) > 0.08 || o.swoop) return 'swoop';
+      if (o.glide) return 'glide';
+      return 'flight';
+    }
+    if ((o.strike || 0) > 0.08) return 'attack';
+    if (o.talk) return 'talk';
+    if (o.squawk) return 'squawk';
+    return 'idle';
+  }
+
+  function animate(dt, o = {}) {
+    const t = o.t ?? 0;
+    const clip = pickClip(o);
+    let timeScale = 1;
+    if (clip === 'flight') timeScale = 0.85 + (o.flap ?? 1) * 0.42 + (o.land || 0) * 0.25;
+    else if (clip === 'swoop') timeScale = 1.05;
+    else if (clip === 'attack') timeScale = 1.35;
+
+    const fade = dt > 0 ? (clip === 'attack' || clip === 'swoop' ? 0.12 : 0.22) : 0;
+    if (rig.currentName !== clip) {
+      rig.play(clip, { fade, timeScale });
+      state.clip = clip;
+    } else if (rig.current) {
+      rig.current.timeScale = timeScale;
+    }
+
+    rig.update(dt);
+
+    // Offset suave do rig conforme o tipo de animação (poleiro / voo / chão)
+    if (GROUND_CLIPS.has(clip)) targetOffset.copy(GLB_GROUND_OFFSET);
+    else if (FLIGHT_CLIPS.has(clip)) targetOffset.copy(GLB_FLIGHT_OFFSET);
+    else targetOffset.copy(GLB_PERCH_OFFSET);
+
+    const rate = dt > 0 ? 1 - Math.exp(-10 * dt) : 1;
+    rig.root.position.lerp(targetOffset, rate);
+
+    // Inclinação lateral suave (bank) durante o voo
+    const targetBank = FLIGHT_CLIPS.has(clip) ? clamp(o.bank || 0, -0.6, 0.6) * 0.55 : 0;
+    state.bank = damp(state.bank, targetBank, 8, dt);
+    rig.root.rotation.z = state.bank;
+
+    // Acompanhamento sutil de olhar na cabeça (quando pousado)
+    const allowLook = !FLIGHT_CLIPS.has(clip) && !GROUND_CLIPS.has(clip) && clip !== 'eat' && clip !== 'attack' && clip !== 'mindControl';
+    const targetLook = allowLook ? clamp(o.look || 0, -0.95, 0.95) : 0;
+    state.look = damp(state.look, targetLook, 8, dt);
+    if (Math.abs(state.look) > 0.002) {
+      if (neckBone) neckBone.rotateZ(state.look * 0.30);
+      if (headBone) headBone.rotateZ(state.look * 0.70);
+    }
+
+    // Modo de inspeção da boca aberta e língua (gape > 0)
+    const targetGape = o.mode === 'mouth' ? 0.72 : clamp(o.gape || 0, 0, 1);
+    state.gape = damp(state.gape, targetGape, 16, dt);
+    if (state.gape > 0.01 && jawBone) {
+      jawBone.rotateX(-state.gape * 0.78);
+      if (tongueBase) tongueBase.rotateX(state.gape * (0.20 + 0.08 * Math.sin(t * 4.5)));
+      if (tongueTip) tongueTip.rotateX(-state.gape * (0.14 + 0.12 * Math.sin(t * 6.0)));
+    }
+
+    // Visibilidade limpa dos efeitos roxos + luz psíquica e da semente de girassol
+    const haloScale = haloBone ? Math.max(0, haloBone.scale.x) : 0;
+    const showVfx = clip === 'mindControl' || haloScale > 0.015;
+    for (const vm of vfxMeshes) vm.visible = showVfx;
+    psychicLight.intensity = showVfx ? Math.max(0.4, haloScale) * (2.6 + 0.7 * Math.sin(t * 9.0)) : 0;
+
+    const seedScale = seedBone ? Math.max(0, seedBone.scale.x) : 0;
+    const showSeed = clip === 'eat' || seedScale > 0.02;
+    for (const sm of seedMeshes) sm.visible = showSeed;
+  }
+
+  animate(0, { t: 0 });
+
+  return {
+    group,
+    perch,
+    bird,
+    head: headMarker,
+    isGlb: true,
+    rig,
+    animate,
+    dispose() {
+      rig.dispose();
+      perch.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
+    },
+  };
+}
+
+/** Monta o Jerry com o poleiro sagrado e a arara-azul 3D (.glb, com reserva procedural). */
+export function buildJerryModel() {
+  if (hasModel('jerry')) return buildGlbJerryModel();
+  return buildProceduralJerryModel();
 }

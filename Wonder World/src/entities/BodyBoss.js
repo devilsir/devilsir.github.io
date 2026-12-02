@@ -23,6 +23,13 @@ export class BodyBoss {
     nose;
     seam;
     arms = [];
+    elbows = [];
+    palms = [];
+    jaw;
+    hat;
+    costumeBow;
+    visualClock = 0;
+    visualRecovery = null;
     projectiles = [];
     debris = [];
     attackTimer = 0;
@@ -90,6 +97,9 @@ export class BodyBoss {
         ], 10);
         fittedMesh(hat, this.head, materials.get("plastic", 1), -0.43, 1.32, -0.04);
         hat.rotation.z = 0.26;
+        this.hat = hat;
+        this.buildCostumeHardware(hat);
+        this.buildMascotRepairs(bellyPatch);
         this.createArms();
         this.createLegs();
         this.createStitches();
@@ -128,6 +138,75 @@ export class BodyBoss {
         });
         scene.onBeforeRenderObservable.add(() => this.update(scene.metadata?.wonderWorldFrameSeconds ?? scene.getEngine().getDeltaTime() / 1000));
     }
+    buildCostumeHardware(hat) {
+        const brass = this.materials.solid("Body-aged-fastener", new Color3(0.58, 0.40, 0.23), 0.63, 0.45);
+        const canvas = this.materials.solid("Body-patched-canvas", new Color3(0.34, 0.23, 0.29), 0.96);
+        const band = MeshBuilder.CreateTorus("Body-hat-band", { diameter: 1.25, thickness: 0.075, tessellation: 10 }, this.scene);
+        fittedMesh(band, hat, canvas, -0.06, -0.075, 0);
+        band.scaling.z = 0.83;
+        const badge = MeshBuilder.CreateCylinder("Body-hat-medallion", { height: 0.065, diameter: 0.31, tessellation: 6 }, this.scene);
+        fittedMesh(badge, hat, brass, -0.15, 0.055, 0.54);
+        badge.rotation.x = Math.PI / 2;
+        const buttons = [];
+        for (const [x, y, z, diameter] of [[-0.09, 1.07, 1.78, 0.26], [-0.03, 0.63, 2.08, 0.28], [-0.11, 0.19, 2.10, 0.23]]) {
+            const button = MeshBuilder.CreateCylinder("Body-costume-button", { height: 0.09, diameter, tessellation: 7 }, this.scene);
+            button.position.set(x, y, z);
+            button.rotation.x = Math.PI / 2;
+            buttons.push(button);
+        }
+        joinDetails("Body-rusted-costume-buttons", buttons, this.torso, brass);
+        const velvet = this.materials.solid("Body-faded-ringmaster-velvet",new Color3(.45,.14,.128),.91);
+        const scraps=[];
+        for (const side of [-1,1]) {
+            const flap=sculpt("Body-bow-flap",this.scene,[
+                [-.46,0,0,side*.16],[-.33,.07,.045,side*.12],[-.15,.20,.077,side*.20],
+                [.07,.31,.09,side*.24],[.24,.24,.066,side*.15],[.36,0,0,side*.13]
+            ],8,1);
+            flap.position.set(side*.29,-.06,0);
+            flap.rotation.z=side*(side>0?.55:.72);
+            scraps.push(flap);
+        }
+        const knot=sculpt("Body-bow-knot",this.scene,[
+            [-.15,0,0],[-.11,.11,.07],[0,.16,.095],[.105,.125,.084],[.15,0,0]
+        ],8,1);
+        knot.position.z=.073;
+        scraps.push(knot);
+        this.costumeBow=joinDetails("Body-ragged-ringmaster-bow",scraps,this.torso,velvet);
+        this.costumeBow.position.set(.07,1.50,1.48);
+
+    }
+    buildMascotRepairs(bellyPatch) {
+        const thread = this.materials.solid("Body-ticket-thread", new Color3(0.67, 0.44, 0.24), 0.9);
+        const rubber = this.materials.solid("Body-stage-leather", new Color3(0.25, 0.11, 0.13), 0.76);
+        const seams = [];
+        for (let i = 0; i < 9; i += 1) {
+            const staple = MeshBuilder.CreateBox("Body-front-staple", { width: 0.32, height: 0.055, depth: 0.07 }, this.scene);
+            const y = -0.78 + i * 0.19;
+            staple.position.set(0.23 + Math.sin(i * 0.73) * 0.24, y, 0.19 + Math.sin(i / 8 * Math.PI) * 0.08);
+            staple.rotation.z = (i % 2 ? -1 : 1) * 0.37;
+            seams.push(staple);
+        }
+        joinDetails("Body-front-repaired-applique", seams, bellyPatch, thread);
+        const shapes = [];
+        const cheeks = [];
+        for (const side of [-1, 1]) {
+            const lapel = sculpt("Body-ringmaster-lapel", this.scene, [
+                [-0.67, 0, 0, side * -0.24], [-0.37, 0.21, 0.10], [0.14, 0.37, 0.12, side * 0.16],
+                [0.56, 0.45, 0.12, side * 0.21], [0.63, 0, 0, side * 0.10]
+            ], 7, 1);
+            lapel.position.set(side * 0.94, 1.10, 1.47);
+            lapel.rotation.z = side * -0.54;
+            shapes.push(lapel);
+            for (let i = 0; i < 2; i += 1) {
+                const cheekPatch = MeshBuilder.CreateBox("Body-mask-scar-strap", { width: 0.40 - 0.06 * i, height: 0.092, depth: 0.08 }, this.scene);
+                cheekPatch.position.set(side * (1.04 - i * 0.05), -0.14 - i * 0.22, 1.0 + i * 0.08);
+                cheekPatch.rotation.set(0, side * 0.43, side * (0.22 + i * 0.13));
+                cheeks.push(cheekPatch);
+            }
+        }
+        joinDetails("Body-ringmaster-tailored-lapels", shapes, this.torso, rubber);
+        joinDetails("Body-mask-repair-straps", cheeks, this.head, rubber);
+    }
     buildFace() {
         const cavities = [];
         const porcelain = [];
@@ -138,6 +217,15 @@ export class BodyBoss {
             eye.rotation.z = -side * 0.32;
             cavities.push(eye);
         }
+        this.jaw = new TransformNode("Body-jaw-hinge", this.scene);
+        this.jaw.parent = this.head;
+        this.jaw.position.set(0.07, -0.57, 1.08);
+        const oldVelvet = this.materials.solid("Body-muzzle-velvet",new Color3(.34,.20,.17),.89);
+        fittedMesh(sculpt("Body-collapsing-lower-muzzle",this.scene,[
+            [-.56,0,0,.08,-.04],[-.49,.32,.105,.065,.027],[-.37,.60,.16,.035,.07],
+            [-.28,.63,.14,-.01,.08],[-.20,.48,.08,-.035,.05],[-.165,0,0,-.045,.026]
+        ],11,1),this.jaw,oldVelvet,0,0,.091);
+
         const mouth = MeshBuilder.CreateSphere("Body-torn-mouth", { diameter: 1.62, segments: 10 }, this.scene);
         mouth.position.set(0.07, -0.65, 1.17);
         mouth.scaling.set(1, 0.44, 0.28);
@@ -151,6 +239,15 @@ export class BodyBoss {
             porcelain.push(tooth);
         }
         joinDetails("Body-broken-teeth", porcelain, this.head, this.materials.solid("Body-porcelain", new Color3(0.68, 0.56, 0.39), 0.65));
+        const lower = [];
+        for (let i = 0; i < 5; i += 1) {
+            const shard = MeshBuilder.CreateCylinder("Body-jaw-peg", { height: 0.13 + i % 2 * 0.09, diameterTop: 0.09, diameterBottom: 0.15, tessellation: 5 }, this.scene);
+            shard.position.set((i - 2) * 0.19, -0.25 + Math.abs(i - 2) * 0.035, 0.24);
+            shard.rotation.z = (i - 2) * 0.16;
+            lower.push(shard);
+        }
+        joinDetails("Body-hinged-lower-teeth", lower, this.jaw,
+            this.materials.solid("Body-porcelain", new Color3(0.68, 0.56, 0.39), 0.65));
         const ember = MeshBuilder.CreateSphere("Body-ember-eye", { diameter: 0.21, segments: 8 }, this.scene);
         fittedMesh(ember, this.head, this.materials.emissive("Body-amber-eye", new Color3(0.96, 0.35, 0.085), 0.5), -0.59, 0.42, 1.43);
         ember.scaling.set(0.85, 1.18, 0.56);
@@ -190,6 +287,7 @@ export class BodyBoss {
         this.stunned = false;
         this.charging = false;
         this.pendingAttack = null;
+        this.visualRecovery = null;
         this.seam.setEnabled(this.phase >= 2);
         if (this.phase === 2) {
             this.callbacks.onHint("Redirecione dois refletores e ataque as costuras nas costas.");
@@ -292,6 +390,7 @@ export class BodyBoss {
             }
             this.head.rotation.x = this.stunned ? -0.45 : 0;
             this.pendingAttack = null;
+            this.visualRecovery = null;
             this.charging = false;
             this.attackTimer = 1.25;
             for (const projectile of this.projectiles) projectile.mesh.dispose();
@@ -380,12 +479,6 @@ export class BodyBoss {
     updateWindup(dt) {
         const attack = this.pendingAttack;
         attack.remaining -= dt;
-        const anticipation = Math.min(1, 1 - attack.remaining / attack.seconds);
-        this.head.rotation.x = attack.type === "charge" ? anticipation * 0.25 : -anticipation * 0.13;
-        this.arms.forEach((arm, index) => {
-            arm.rotation.x = anticipation * (attack.type === "sweep" ? -0.96 + index % 2 * 0.48 : -0.57);
-            if (attack.type === "sweep") arm.rotation.z += (index < 2 ? -1 : 1) * anticipation * 0.32;
-        });
         if (attack.remaining > 0) return;
         this.pendingAttack = null;
         this.head.rotation.x = 0;
@@ -394,14 +487,19 @@ export class BodyBoss {
             this.chargeTarget.copyFrom(attack.target);
             this.charging = true;
         } else if (attack.type === "volley") {
+            this.visualRecovery = { type: "volley", elapsed: 0, duration: 0.62 };
             this.spawnProjectileVolley(this.phase === 1 ? 3 : this.phase === 2 ? 4 : 6);
+            this.applyVisualPose(this.visualClock, "volley", 1, "strike");
         } else {
+            this.visualRecovery = { type: "sweep", elapsed: 0, duration: 0.58 };
             this.fourArmStrike(attack.direction);
+            this.applyVisualPose(this.visualClock, "sweep", 1, "strike");
         }
     }
     finishCharge(blocked) {
         this.charging = false;
         this.attackTimer = blocked ? 2.65 : 1.4;
+        this.visualRecovery = { type: "charge", elapsed: 0, duration: blocked ? 0.96 : 0.52 };
         this.audio.impact(blocked ? 1.4 : 0.72);
         if (blocked) {
             this.callbacks.onArenaDamage(1);
@@ -428,9 +526,6 @@ export class BodyBoss {
     }
     fourArmStrike(direction) {
         this.audio.impact(0.8);
-        this.arms.forEach((arm, index) => {
-            arm.rotation.x = index % 2 ? -1.2 : 1.2;
-        });
         const player = this.player.collider.position;
         const offset = player.subtract(this.root.position);
         const horizontal = Math.hypot(offset.x, offset.z);
@@ -571,15 +666,83 @@ export class BodyBoss {
         window.setTimeout(() => this.callbacks.onDefeated(), 1800);
     }
     animateBody(deltaSeconds) {
-        const time = performance.now() * 0.001;
-        this.torso.scaling.y = 1.12 + Math.sin(time * 2.2) * 0.035;
-        this.head.rotation.z = Math.sin(time * 1.4) * 0.045;
-        this.arms.forEach((arm, index) => {
-            const speed = this.phase === 3 ? 4.4 : 2.1;
-            const rest = (index < 2 ? -1 : 1) * (index % 2 ? 0.38 : 0.66);
-            arm.rotation.x += (Math.sin(time * speed + index * 1.4) * 0.3 - arm.rotation.x) * Math.min(1, deltaSeconds * 5);
-            arm.rotation.z += (rest + Math.cos(time * speed * 0.8 + index) * 0.13 - arm.rotation.z) * Math.min(1, deltaSeconds * 4);
-        });
+        this.visualClock += deltaSeconds;
+        const attack = this.pendingAttack;
+        if (this.stunned) {
+            this.applyVisualPose(this.visualClock, "stunned", 0);
+        } else if (attack) {
+            this.applyVisualPose(this.visualClock, attack.type,
+                1 - Math.max(0, attack.remaining - deltaSeconds) / attack.seconds);
+        } else if (this.charging) {
+            this.applyVisualPose(this.visualClock, "charge", 1, "strike");
+        } else if (this.visualRecovery) {
+            const recovery = this.visualRecovery;
+            recovery.elapsed += deltaSeconds;
+            this.applyVisualPose(this.visualClock, recovery.type, recovery.elapsed / recovery.duration, "recover");
+            if (recovery.elapsed >= recovery.duration) this.visualRecovery = null;
+        } else {
+            this.applyVisualPose(this.visualClock);
+        }
+    }
+    applyVisualPose(time, type = "idle", progress = 0, stage = "windup") {
+        const p = Math.min(1, Math.max(0, progress));
+        const ease = p * p * (3 - 2 * p);
+        const load = stage === "windup" ? ease : 0;
+        const release = stage === "strike" ? 1 : stage === "recover" ? (1 - ease) : 0;
+        const sway = Math.sin(time * 2.1);
+        const churn = type === "charge" && stage === "strike" ? Math.sin(time * 11.2) : 0;
+        const sweep = type === "sweep";
+        const charge = type === "charge";
+        const volley = type === "volley";
+        const blind = type === "stunned";
+        this.torso.scaling.y = 1.12 + sway * 0.028 - (charge ? load * 0.065 : 0);
+        this.torso.rotation.z = sway * 0.027 + (sweep ? 0.09 * load - 0.14 * release : churn * 0.065);
+        this.head.rotation.set(blind ? -0.46 : charge ? 0.22 * load - 0.28 * release : volley ? -0.28 * load + release * 0.16 : 0,
+            sweep ? -0.14 * load + 0.18 * release : 0, blind ? 0.14 + sway * 0.065 : sway * 0.039);
+        this.jaw.rotation.x = blind ? 0.04 : volley ? 0.19 * load + 0.58 * release : 0.08 + Math.abs(sway) * 0.065 + release * 0.11;
+        // Light cloth and hat settle after the heavy shoulder pose. No timing,
+        // camera or hitbox is derived from these secondary rotations.
+        const ringing = stage === "recover" ? Math.sin(p * Math.PI * 2) * (1-p) : 0;
+        this.hat.rotation.x = .07*load + (volley?.14:-.11)*release - .073*ringing;
+        this.hat.rotation.z = .26 + sway*.041 + (sweep?.21:.08)*load - .11*release + .12*ringing;
+        this.costumeBow.rotation.x = -.10*load - .24*release + ringing*.23;
+        this.costumeBow.rotation.z = -.065 + sway*.045 - (sweep?.13:.04)*load + .13*release + ringing*.19;
+
+
+        for (let i = 0; i < this.arms.length; i += 1) {
+            const shoulder = this.arms[i];
+            const elbow = this.elbows[i];
+            const side = i < 2 ? -1 : 1;
+            const upper = i % 2 === 0;
+            const baseline = side * (upper ? 0.66 : 0.38);
+            let x = Math.sin(time * (this.phase === 3 ? 3.7 : 2.1) + i * 1.4) * 0.12;
+            let z = baseline + sway * 0.053, y = 0, bend = upper ? -0.19 : -0.38;
+            if (sweep) {
+                z += side * ((upper ? 0.78 : 0.68) * load - (upper ? 1.01 : 0.74) * release);
+                x -= (upper ? 0.28 : 0.51) * load + (upper ? 1.12 : 0.88) * release;
+                y = side * (load * 0.27 - release * 0.52);
+                bend -= load * 0.61 - release * 0.22;
+            } else if (charge) {
+                z += side * (-0.20 * load + 0.19 * release);
+                x += (upper ? 0.59 : 0.83) * load - (upper ? 1.02 : 0.61) * release;
+                x += (i % 2 ? -1 : 1) * side * churn * 0.24;
+                bend -= load * 0.53 + release * 0.19;
+            } else if (volley) {
+                z += side * ((upper ? 0.34 : 0.18) * load - 0.21 * release);
+                x -= (upper ? 1.59 : 0.96) * load + (upper ? 0.91 : 0.65) * release;
+                bend -= load * 0.56 - release * 0.37;
+            } else if (blind) {
+                z -= side * (upper ? 0.77 : 0.17);
+                y = side * -0.32;
+                x = upper ? -1.43 : -0.68;
+                bend = upper ? -1.18 : -0.72;
+            }
+            shoulder.rotation.set(x, y, z);
+            elbow.rotation.x = bend;
+            elbow.rotation.z = (upper ? -1 : 1) * 0.17;
+            this.palms[i].rotation.set(.13*load - .23*release + ringing*.27,
+                side*(.08*load-.17*release), side*(.04+sway*.041));
+        }
     }
     createArms() {
         const positions = [
@@ -600,19 +763,24 @@ export class BodyBoss {
             upper.material = this.fabric;
             upper.checkCollisions = true;
             const forearm = taperedLimb(`Body-forearm-${index}`, this.scene, 2.35, index % 2 ? 0.48 : 0.38);
-            forearm.parent = pivot;
-            forearm.position = new Vector3(0, -2.35, -0.1);
+            const elbow = new TransformNode(`Body-elbow-${index}`, this.scene);
+            elbow.parent = pivot;
+            elbow.position.set(0, -1.62, -0.06);
+            forearm.parent = elbow;
+            forearm.position.set(0, -0.73, -0.04);
             forearm.rotation.z = index % 2 ? 0.28 : -0.28;
             forearm.material = this.fabric;
             const hand = sculpt(`Body-hand-${index}`, this.scene, [
                 [-0.7, 0, 0], [-0.5, 0.38, 0.34, 0.19], [-0.15, 0.61, 0.53, 0.1],
                 [0.28, 0.54, 0.51], [0.49, 0.29, 0.29], [0.57, 0, 0]
             ], 8);
-            hand.parent = pivot;
-            hand.position = new Vector3(index % 2 ? 0.35 : -0.35, -3.55, -0.08);
+            hand.parent = elbow;
+            hand.position.set(index % 2 ? 0.35 : -0.35, -1.93, -0.02);
             hand.scaling = new Vector3(0.85, 1.15, 0.65);
             hand.material = this.fabric;
             this.arms.push(pivot);
+            this.elbows.push(elbow);
+            this.palms.push(hand);
         });
     }
     createLegs() {

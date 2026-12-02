@@ -1,0 +1,209 @@
+/* Clima cinematográfico: névoa volumétrica, névoa que atravessa a câmera, raios de luz,
+   nuvens auspiciosas, lanternas no céu, poeira nos raios, câmera de grua, letreiros,
+   tarjas de cinema, moldura, templo distante, botão de som. */
+
+/* Névoa em camadas (textura gerada em js/fog.js), deslizando devagar */
+.fog {
+  position: absolute; left: 0; width: 100%;
+  bottom: var(--b, 0); height: var(--h, 34vh);
+  opacity: var(--o, 0.8);
+  pointer-events: none; will-change: transform;
+}
+.fog i {
+  /* cada ladrilho (ruído + espelho) tem 2x a largura da névoa; o laço anda um ladrilho inteiro */
+  position: absolute; top: 0; left: 0; width: 400%; height: 100%;
+  background-size: 50% 100%; background-repeat: repeat-x;
+  animation: fog-drift calc(var(--dur, 140s) * 2) linear infinite;
+  will-change: transform;
+}
+.fog.rev i { animation-direction: reverse; }
+@keyframes fog-drift { to { transform: translateX(-50%); } }
+.fog.breathe { animation: fog-breathe 18s ease-in-out infinite alternate; }
+@keyframes fog-breathe { from { opacity: calc(var(--o, 0.8) * 0.55); } to { opacity: var(--o, 0.8); } }
+
+/* Bancos de névoa que passam NA FRENTE da câmera nas transições (posição/opacidade via inklink.js) */
+.ink-link .fog { --h: 60vh; top: 5vh; bottom: auto; opacity: 0; left: -15%; width: 130%; z-index: 0; }
+/* o segundo banco passa NA FRENTE da pincelada, mais ralo para não lavar a tinta */
+.ink-link .fog + .fog { top: 20vh; z-index: 2; }
+.ink-link svg { z-index: 1; }
+
+/* Raios de sol atravessando a névoa: duas camadas de feixes girando em sentidos opostos,
+   em velocidades diferentes, e cintilando — os feixes parecem se mover entre a névoa */
+.rays {
+  position: absolute; left: var(--x, 65%); top: var(--y, 20%);
+  width: 130vmax; height: 130vmax; translate: -50% -50%;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(circle, #000 0 5%, rgba(0, 0, 0, 0.5) 22%, transparent 50%);
+  mask-image: radial-gradient(circle, #000 0 5%, rgba(0, 0, 0, 0.5) 22%, transparent 50%);
+  mix-blend-mode: screen;
+  opacity: var(--o, 0.5);
+  animation: rays-breathe 8s ease-in-out infinite alternate;
+}
+.rays::before, .rays::after { content: ''; position: absolute; inset: 0; border-radius: 50%; }
+.rays::before {
+  background: repeating-conic-gradient(from 8deg, rgba(255, 238, 190, 0) 0deg 5deg, rgba(255, 238, 190, 0.5) 7deg 8deg, rgba(255, 238, 190, 0) 10deg 17deg);
+  animation: rays 46s ease-in-out infinite alternate;
+}
+.rays::after {
+  background: repeating-conic-gradient(from 0deg, rgba(255, 228, 160, 0) 0deg 9deg, rgba(255, 228, 160, 0.4) 11deg 13deg, rgba(255, 228, 160, 0) 15deg 23deg);
+  animation: rays-b 29s ease-in-out infinite alternate, rays-flick 4.3s ease-in-out infinite alternate;
+}
+@keyframes rays { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+@keyframes rays-b { from { transform: rotate(6deg); } to { transform: rotate(-7deg); } }
+@keyframes rays-flick { 0% { opacity: 1; } 35% { opacity: 0.45; } 60% { opacity: 0.9; } 100% { opacity: 0.6; } }
+@keyframes rays-breathe { from { opacity: calc(var(--o, 0.5) * 0.7); } to { opacity: var(--o, 0.5); } }
+.rays.warm { mix-blend-mode: soft-light; }
+
+/* Halo dourado atrás do sol */
+.sun::after {
+  content: ''; position: absolute; inset: -120%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 226, 160, 0.55), rgba(255, 226, 160, 0.15) 45%, transparent);
+  animation: breathe 9s ease-in-out infinite;
+}
+
+/* Nuvens auspiciosas */
+.xiangyun { position: absolute; left: 0; right: 0; bottom: var(--b, 0); height: var(--h, 30vh); pointer-events: none; }
+.cloud { position: absolute; opacity: var(--co, 0.92); animation: cloud-sway var(--dur) ease-in-out var(--delay) infinite alternate; }
+.cloud svg { display: block; width: 100%; height: auto; overflow: visible; filter: url(#f-rough) drop-shadow(0 6px 10px rgba(80, 55, 20, 0.18)); }
+@keyframes cloud-sway { from { transform: translateX(calc(var(--sway) * -1)); } to { transform: translateX(var(--sway)); } }
+
+/* Lanternas de papel subindo ao céu (js/lights.js) */
+.sky-lanterns { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.sky-lantern {
+  position: absolute; bottom: -6%; width: var(--sz); aspect-ratio: 0.78;
+  opacity: 0; animation: lantern-rise var(--dur) linear var(--delay) infinite;
+}
+.sky-lantern::before {
+  content: ''; position: absolute; inset: 0; border-radius: 38% 38% 30% 30% / 30% 30% 22% 22%;
+  background: radial-gradient(ellipse at 50% 70%, #fff2b8 0 18%, #ffc35a 45%, #e0782a 85%);
+  box-shadow: 0 0 calc(var(--sz) * 0.9) calc(var(--sz) * 0.25) rgba(255, 180, 70, 0.55);
+  animation: lantern-sway var(--sdur) ease-in-out infinite alternate;
+}
+@keyframes lantern-rise {
+  0% { transform: translateY(0); opacity: 0; }
+  8% { opacity: var(--o); }
+  80% { opacity: var(--o); }
+  100% { transform: translateY(-115vh); opacity: 0; }
+}
+@keyframes lantern-sway { from { transform: translateX(calc(var(--sway) * -1)) rotate(-4deg); } to { transform: translateX(var(--sway)) rotate(4deg); } }
+
+/* Poeira dourada flutuando dentro dos raios de sol */
+.motes {
+  position: absolute; left: var(--x, 65%); top: var(--y, 20%); width: 70vmax; height: 70vmax; translate: -50% -50%;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 62%);
+  mask-image: radial-gradient(circle, #000 10%, transparent 62%);
+}
+.motes i {
+  position: absolute; width: var(--s); height: var(--s); border-radius: 50%;
+  background: radial-gradient(circle, #fff8d8, rgba(255, 214, 120, 0.6) 45%, transparent 70%);
+  animation: mote var(--dur) ease-in-out var(--delay) infinite alternate;
+}
+@keyframes mote {
+  0% { transform: translate(0, 0); opacity: 0; }
+  30% { opacity: 0.9; }
+  70% { opacity: 0.35; }
+  100% { transform: translate(var(--dx), var(--dy)); opacity: 0.8; }
+}
+
+/* Câmera de grua: ao entrar numa cena, a paisagem desce devagar e assenta (escala/translate
+   separados do transform da paralaxe, então os dois somam) */
+.scene .layer, .scene .obj { transform-origin: 50% 100%; }
+.scene .layer, .scene .obj, .scene .xiangyun {
+  scale: 1.07; translate: 0 4vh;
+  transition: scale 5s cubic-bezier(0.2, 0.6, 0.1, 1), translate 5s cubic-bezier(0.2, 0.6, 0.1, 1);
+}
+.scene.painted .layer, .scene.painted .obj, .scene.painted .xiangyun { scale: 1; translate: 0 0; }
+
+/* Número do capítulo: filetes dourados se estendem dos lados, como num letreiro de filme */
+.chapter-num::after {
+  content: ''; display: inline-block; vertical-align: middle; margin-left: 0.9em;
+  width: 0; height: 1px; background: linear-gradient(90deg, var(--gold), transparent);
+  transition: width 1.8s cubic-bezier(0.3, 0, 0.2, 1) 0.5s;
+}
+.panel.is-in .chapter-num::after { width: 7rem; }
+.panel.center .chapter-num::before {
+  content: ''; display: inline-block; vertical-align: middle; margin-right: 0.9em;
+  width: 0; height: 1px; background: linear-gradient(270deg, var(--gold), transparent);
+  transition: width 1.8s cubic-bezier(0.3, 0, 0.2, 1) 0.5s;
+}
+.panel.center.is-in .chapter-num::before { width: 7rem; }
+
+/* Templos distantes no alto dos picos */
+.pg-sil { opacity: 0; transition: opacity 2.5s ease calc(var(--pd, 0s) + 2s); }
+.painted .pg-sil { opacity: 0.88; }
+.pg-sil .lanterns { filter: drop-shadow(0 0 6px rgba(242, 195, 24, 1)); }
+
+/* O pinheiro só nasce depois que o penhasco foi pintado */
+.layer .tree .tree-ink path { transition-delay: calc(var(--delay) + 2.6s), calc(var(--delay) + 2.6s); }
+.layer .tree .foliage { transition-delay: calc(var(--delay) + 2.6s); }
+
+/* Título da abertura: brilho dourado que respira atrás das letras */
+.hero-title h1 { text-shadow: 0 0 40px rgba(255, 226, 150, 0.55), 0 0 90px rgba(255, 226, 150, 0.35); }
+.hero-title::after {
+  content: ''; position: absolute; left: 50%; top: 42%; width: min(1100px, 100vw); height: 60%;
+  translate: -50% -50%; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(255, 232, 170, 0.5), transparent 65%);
+  animation: breathe 7s ease-in-out infinite;
+}
+
+/* Tarjas de cinema: fecham durante as transições (--lb vem de inklink.js) e abrem no fim */
+.letterbox::before, .letterbox::after {
+  content: ''; position: fixed; left: 0; right: 0; z-index: 49; pointer-events: none;
+  height: calc(var(--lb, 0) * 5.5vh + var(--lb0, 0vh));
+  background: #0c0a07;
+  transition: height 2.2s cubic-bezier(0.45, 0, 0.25, 1);
+}
+.letterbox::before { top: 0; box-shadow: 0 1px 0 rgba(184, 134, 11, 0.35); }
+.letterbox::after { bottom: 0; box-shadow: 0 -1px 0 rgba(184, 134, 11, 0.35); }
+/* na abertura do filme as tarjas começam fechadas e se abrem devagar */
+html.intro-lock { --lb0: 10vh; }
+body:not(.ready) { --lb0: 10vh; }
+
+/* Moldura de pergaminho: cantos com greca dourada */
+.frame-corners { position: fixed; inset: 14px; z-index: 48; pointer-events: none; opacity: 0; transition: opacity 2s 1s; }
+body.ready .frame-corners { opacity: 0.55; }
+.frame-corners i {
+  position: absolute; width: 64px; height: 64px;
+  border: 2px solid rgba(184, 134, 11, 0.8);
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><path d='M6 58 V6 H58 M14 50 V14 H50 M14 22 H34 V40 H22 V30' fill='none' stroke='%23b8860b' stroke-width='2.4'/></svg>") no-repeat;
+  border-width: 0;
+}
+.frame-corners i:nth-child(1) { top: 0; left: 0; }
+.frame-corners i:nth-child(2) { top: 0; right: 0; transform: scaleX(-1); }
+.frame-corners i:nth-child(3) { bottom: 0; left: 0; transform: scaleY(-1); }
+.frame-corners i:nth-child(4) { bottom: 0; right: 0; transform: scale(-1, -1); }
+
+/* Botão de som */
+.sound-btn {
+  position: fixed; left: 26px; bottom: 24px; z-index: 50;
+  display: flex; align-items: center; gap: 10px;
+  padding: 0; border: 0; background: none; color: var(--ink);
+  font-family: var(--display); font-size: 0.66rem; letter-spacing: 0.25em; text-transform: uppercase;
+  opacity: 0; transition: opacity 1s 1.2s, color 0.6s;
+}
+body.ready .sound-btn { opacity: 0.85; }
+body.on-dark .sound-btn { color: var(--paper-light); }
+.sound-btn .ico {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  border: 2px solid currentColor; filter: url(#f-rough);
+  font-family: var(--cjk); font-size: 18px;
+}
+.sound-btn .bars { display: flex; gap: 3px; align-items: flex-end; height: 14px; }
+.sound-btn .bars b { width: 3px; height: 3px; background: currentColor; border-radius: 1px; }
+.sound-btn.on .ico { background: var(--gold); color: var(--ink); border-color: var(--ink); }
+.sound-btn.on .bars b { animation: eq 1.1s ease-in-out infinite alternate; }
+.sound-btn.on .bars b:nth-child(2) { animation-delay: -0.4s; }
+.sound-btn.on .bars b:nth-child(3) { animation-delay: -0.8s; }
+@keyframes eq { from { height: 3px; } to { height: 14px; } }
+
+@media (max-width: 760px) {
+  .frame-corners { display: none; }
+  .panel.is-in .chapter-num::after, .panel.center.is-in .chapter-num::before { width: 3rem; }
+  .sound-btn .label { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene .layer, .scene .obj, .scene .xiangyun { scale: 1; translate: 0 0; transition: none; }
+  .sky-lanterns, .motes { display: none; }
+}

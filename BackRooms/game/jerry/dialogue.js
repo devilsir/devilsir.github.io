@@ -49,6 +49,7 @@ export function jerryDialogue(j) {
         run: () => {
           g.inventory.remove('sunflower_seeds');
           sys.tame('sementes de girassol');
+          j.eatT = 3.8;
           return { text: `Jerry quebra as sementes com o bico, uma por uma. Depois inclina a cabeça e te encara.\n\n${say(j, SPEECH.seeds)}`, options: [back, bye] };
         },
       });

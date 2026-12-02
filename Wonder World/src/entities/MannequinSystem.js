@@ -5,9 +5,60 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { addContactShadow, addMannequinFracture, mannequinHead, mannequinTorso, taperedLimb } from "./HorrorMesh.js";
+import { addContactShadow, addMannequinFracture, mannequinHead, mannequinTorso, sculpt, taperedLimb } from "./HorrorMesh.js";
 
 const RAYCAST_CELL_DEPTH = 12;
+const STRIKE_POSE_SECONDS = 0.24;
+// A forward toe, flared ankle and hooked knee read more clearly in silhouette.
+// This replaces the leg geometry rather than adding two foot meshes per actor.
+function mannequinLeg(name, scene, sides = 8) {
+    return sculpt(name, scene, [
+        [-0.62, 0, 0, 0, 0.045], [-0.60, 0.113, 0.18, 0, 0.083],
+        [-0.50, 0.11, 0.16, -0.008, 0.064], [-0.39, 0.087, 0.103, -0.014, 0.003],
+        [-0.12, 0.12, 0.12, 0.015, -0.009], [0.14, 0.126, 0.101, 0.007, 0.016],
+        [0.35, 0.144, 0.13, -0.012, 0], [0.56, 0.111, 0.10, 0, -0.006], [0.63, 0, 0]
+    ], sides, 1);
+}
+
+function mannequinCastArm(name, scene, sides = 8) {
+    // One cast piece: tapered mitten, flanged wrist and uneven cast shoulder.
+    return sculpt(name, scene, [
+        [-0.575, 0, 0, 0.02, 0.065], [-0.52, 0.072, 0.065, 0.017, 0.056],
+        [-0.42, 0.099, 0.059, 0.011, 0.05], [-0.31, 0.073, 0.075, -0.013, 0.025],
+        [-0.19, 0.096, 0.09, -0.006, 0.015], [0.02, 0.113, 0.102, 0.025, -0.006],
+        [0.22, 0.107, 0.104, 0.014, -0.016], [0.42, 0.14, 0.132, -0.002],
+        [0.52, 0.111, 0.11, -0.015], [0.575, 0, 0]
+    ], sides, 1);
+}
+
+const DISPLAY_POSES = [
+    [0.03, -0.10, 0.02, 0.04, 0.01],
+    [0.24, -0.19, 0.12, -0.07, -0.07],
+    [-0.24, 0.16, -0.10, 0.10, 0.05],
+    [0.15, -0.34, 0.06, -0.11, -0.04],
+    [-0.06, 0.28, 0.23, 0.15, 0.07],
+    [-0.35, 0.03, -0.19, -0.03, -0.06]
+];
+
+// Bake wear into the existing porcelain vertices. No textures or extra draw pass.
+function tintPorcelain(mesh, bias, face = false) {
+    const positions = mesh.getVerticesData("position");
+    if (!positions) return;
+    const colors = new Float32Array(positions.length / 3 * 4);
+    for (let i = 0, c = 0; i < positions.length; i += 3, c += 4) {
+        const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+        const edge = Math.max(0, (Math.abs(y + bias) - 0.22) * 0.34);
+        const fleck = (0.5 + 0.5 * Math.sin(x * 37.3 + y * 27.1 - z * 16.9 + bias * 5)) ** 3;
+        const crazing = Math.max(0, Math.sin(x * 46 + z * 19 + y * 13) - 0.82) * 0.15;
+        const grime = face && z > 0 ? Math.max(0, 1 - Math.abs(y - 0.06 + x * 0.13) / 0.09) * 0.12 : 0;
+        const shade = 1 - edge - fleck * 0.13 - crazing - grime;
+        colors[c] = shade;
+        colors[c + 1] = shade * (1 - fleck * 0.055 - grime * 0.3);
+        colors[c + 2] = shade * (1 - fleck * 0.12 - grime * 0.55);
+        colors[c + 3] = 1;
+    }
+    mesh.setVerticesData("color", colors);
+}
 
 export class MannequinSystem {
     scene;
@@ -59,14 +110,14 @@ export class MannequinSystem {
         const torso = mannequinTorso("mannequin-lod-torso", scene, 6);
         torso.position.y = 1.25;
         const head = mannequinHead("mannequin-lod-head", scene, 6);
-        head.position.y = 2.08;
+        head.position.y = 2.12;
         const pieces = [torso, head];
         for (const side of [-1, 1]) {
             const arm = taperedLimb("mannequin-lod-arm", scene, 1.18, 0.102, 6);
             arm.position.set(side * 0.40, 1.22, 0);
             arm.rotation.z = side * 0.2;
-            const leg = taperedLimb("mannequin-lod-leg", scene, 1.12, 0.135, 6);
-            leg.position.set(side * 0.17, 0.49, 0);
+            const leg = mannequinLeg("mannequin-lod-leg", scene, 5);
+            leg.position.set(side * 0.17, 0.62, 0);
             pieces.push(arm, leg);
         }
         const silhouette = Mesh.MergeMeshes(pieces, true);
@@ -93,6 +144,7 @@ export class MannequinSystem {
                 activeSlot: -1,
                 enabled: spawn.enabled ?? true,
                 anticipation: 0,
+                strikePoseClock: 0,
                 health: 100,
                 lastJointCue: 0,
                 movePhase: index * 0.73
@@ -262,6 +314,8 @@ export class MannequinSystem {
             record.position.copyFrom(record.home);
             record.state = "dormant";
             record.anticipation = 0;
+            record.strikePoseClock = 0;
+            record.movePhase = record.id * 0.73;
             record.observed = false;
             record.observedUntil = 0;
         }
@@ -403,13 +457,15 @@ export class MannequinSystem {
             raySamples.push({ from: view.position.clone(), to: target, blocked });
         return observed || now < record.observedUntil;
     }
+    ignoresObservation(record) {
+        return this.rulesCollapsed > 0.68
+            || (this.rulesCollapsed > 0.2 && record.id % 5 === 0)
+            || (this.rulesCollapsed > 0.48 && record.id % 2 === 0);
+    }
     updateRecord(record, deltaSeconds, now, distanceToPlayer) {
         if (record.state === "crushed" || record.state === "inactive")
             return;
-        const ignoresObservation = this.rulesCollapsed > 0.68
-            || (this.rulesCollapsed > 0.2 && record.id % 5 === 0)
-            || (this.rulesCollapsed > 0.48 && record.id % 2 === 0);
-        const frozen = record.observed && !ignoresObservation;
+        const frozen = record.observed && !this.ignoresObservation(record);
         const playerPosition = this.player.collider.position;
         const homeDistance = Vector3.DistanceSquared(record.home, record.position);
         const wrongFloor = Math.abs(playerPosition.y - record.position.y) > 1.8;
@@ -426,7 +482,6 @@ export class MannequinSystem {
                     const direction = home.scale(1 / distance);
                     this.moveRecordSafely(record, this.navigationDirection(record, direction).scale(Math.min(distance, deltaSeconds * 1.7)));
                     record.rotationY = Math.atan2(direction.x, direction.z);
-                    record.movePhase += deltaSeconds * 4;
                 }
             }
             return;
@@ -477,6 +532,7 @@ export class MannequinSystem {
             }
             if (record.anticipation >= 1) {
                 this.onDamage(this.rulesCollapsed > 0.65 ? 18 : 11);
+                record.strikePoseClock = STRIKE_POSE_SECONDS;
                 record.anticipation = 0;
                 const retreat = record.position.subtract(this.player.collider.position).normalize().scale(2.2);
                 this.moveRecordSafely(record, retreat);
@@ -497,7 +553,6 @@ export class MannequinSystem {
         const navigated = this.navigationDirection(record, desired);
         record.rotationY = Math.atan2(navigated.x, navigated.z);
         this.moveRecordSafely(record, navigated.scale(speed * deltaSeconds));
-        record.movePhase += deltaSeconds * speed * 3;
         if (now - record.lastJointCue > (record.state === "running" ? 0.7 : 1.8) && Math.random() < 0.12) {
             record.lastJointCue = now;
             this.audio.mannequinJoint(record.position, record.state === "running" ? 0.65 : 0.32);
@@ -596,12 +651,15 @@ export class MannequinSystem {
             const origins = [base, base.add(side), base.subtract(side)];
             return origins.every((origin) => !this.rayBlocked(origin, direction, distance + 0.42, distance + 0.3, true));
         };
+        const gaitRate = record.state === "crawler" ? 4.45 : record.state === "running" ? 3.1 : 5.05;
         if (canMove(horizontal)) {
             record.position.addInPlace(horizontal);
+            record.movePhase = (record.movePhase ?? 0) + horizontal.length() * gaitRate;
             return true;
         }
         const axes = [new Vector3(horizontal.x, 0, 0), new Vector3(0, 0, horizontal.z)]
             .sort((a, b) => b.lengthSquared() - a.lengthSquared());
+        const fromX = record.position.x, fromZ = record.position.z;
         let moved = false;
         for (const axis of axes) {
             if (axis.lengthSquared() > 0.000001 && canMove(axis)) {
@@ -609,6 +667,8 @@ export class MannequinSystem {
                 moved = true;
             }
         }
+        if (moved) record.movePhase = (record.movePhase ?? 0)
+            + Math.hypot(record.position.x - fromX, record.position.z - fromZ) * gaitRate;
         return moved;
     }
     navigationDirection(record, desired) {
@@ -648,12 +708,16 @@ export class MannequinSystem {
             actor.root.position.copyFrom(entry.record.position);
             actor.root.rotation.y = entry.record.rotationY;
             actor.gaitPhase = entry.record.movePhase;
+            actor.stride = 0;
+            actor.lookYaw = 0;
+            actor.poseReady = false;
             actor.root.setEnabled(true);
         }
     }
     animateActors(deltaSeconds) {
-        const now = performance.now() * 0.001;
         const blend = 1 - Math.exp(-deltaSeconds * 17);
+        const lookBlend = 1 - Math.exp(-deltaSeconds * 7);
+        const playerPosition = this.player.collider.position;
         for (const actor of this.actors) {
             if (actor.recordId < 0)
                 continue;
@@ -663,28 +727,36 @@ export class MannequinSystem {
                 actor.recordId = -1;
                 continue;
             }
-            const moving = !record.observed || this.rulesCollapsed > 0.68;
-            if (!moving || Vector3.DistanceSquared(actor.root.position, record.position) > 9)
-                actor.root.position.copyFrom(record.position);
-            else
-                Vector3.LerpToRef(actor.root.position, record.position, blend, actor.root.position);
-            const yaw = record.rotationY - actor.root.rotation.y;
-            actor.root.rotation.y += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * (moving ? blend : 1);
-            actor.root.scaling.y = record.state === "crawler" ? 0.48 : 1;
-            actor.root.rotation.x = record.state === "crawler" ? Math.PI / 2.35 : 0;
-            actor.gaitPhase += (record.movePhase - actor.gaitPhase) * blend;
-            const gait = moving ? Math.sin(actor.gaitPhase) : 0;
-            const tell = record.anticipation;
-            actor.leftArm.rotation.x = gait * 0.7 + (record.pose % 3) * 0.12 - tell * 0.92;
-            actor.rightArm.rotation.x = -gait * 0.7 - (record.pose % 2) * 0.15 - tell * 0.72;
-            actor.torso.rotation.x = -tell * 0.17;
-            actor.leftLeg.rotation.x = -gait * 0.58;
-            actor.rightLeg.rotation.x = gait * 0.58;
-            const headTarget = this.player.collider.position.subtract(record.position);
-            const headYaw = Math.atan2(headTarget.x, headTarget.z) - actor.root.rotation.y - actor.head.rotation.y;
-            actor.head.rotation.y += Math.atan2(Math.sin(headYaw), Math.cos(headYaw)) * (1 - Math.exp(-deltaSeconds * 4.5));
-            actor.head.rotation.z = record.pose === 4 ? 0.26 : record.pose === 5 ? -0.21 : Math.sin(now * 0.4 + record.id) * 0.025;
-            const skinKey = this.observationVisualization ? String(record.observed) : record.id % 2;
+            const frozen = record.observed && !this.ignoresObservation(record);
+            if (!frozen || !actor.poseReady) {
+                if (!actor.poseReady || Vector3.DistanceSquared(actor.root.position, record.position) > 9)
+                    actor.root.position.copyFrom(record.position);
+                else
+                    Vector3.LerpToRef(actor.root.position, record.position, blend, actor.root.position);
+                const yaw = record.rotationY - actor.root.rotation.y;
+                actor.root.rotation.y += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * (actor.poseReady ? blend : 1);
+            }
+
+            // Sight locks the last pose, including its head, instead of visibly snapping to idle.
+            // Returning slots still receive one pose, so they don't inherit the previous actor's stance.
+            if (!frozen || !actor.poseReady) {
+                const active = !frozen && this.movementEnabled && record.state !== "dormant";
+                const phaseDelta = record.movePhase - actor.gaitPhase;
+                actor.gaitPhase += phaseDelta * blend;
+                actor.stride += ((active ? Math.min(1, Math.abs(phaseDelta) * 5) : 0) - actor.stride) * blend;
+                const dx = playerPosition.x - record.position.x;
+                const dz = playerPosition.z - record.position.z;
+                const target = Math.atan2(dx, dz) - actor.root.rotation.y;
+                const headYaw = active ? Math.atan2(Math.sin(target), Math.cos(target)) : 0;
+                actor.lookYaw += (Math.max(-0.68, Math.min(0.68, headYaw)) - actor.lookYaw) * lookBlend;
+                const headPitch = active ? Math.max(-0.22, Math.min(0.28, (record.position.y + 0.55 - playerPosition.y) / Math.max(1.5, Math.hypot(dx, dz)))) : 0;
+                const impact = active ? (record.strikePoseClock ?? 0) / STRIKE_POSE_SECONDS : 0;
+                record.strikePoseClock = Math.max(0, (record.strikePoseClock ?? 0) - deltaSeconds);
+                this.poseActor(actor, record.pose, record.state, actor.gaitPhase, actor.stride,
+                    active ? record.anticipation : 0, actor.lookYaw, headPitch, impact);
+                actor.poseReady = true;
+            }
+            const skinKey = this.observationVisualization ? String(record.observed) : (record.id + record.group) % 3;
             if (actor.skinKey !== skinKey) {
                 actor.skinKey = skinKey;
                 const material = !this.observationVisualization ? this.porcelain(skinKey) :
@@ -693,6 +765,51 @@ export class MannequinSystem {
                 for (const mesh of actor.skinMeshes)
                     mesh.material = material;
             }
+        }
+    }
+    poseActor(actor, poseIndex, state, gaitPhase, stride, anticipation, lookYaw = 0, lookPitch = 0, impact = 0) {
+        const pose = DISPLAY_POSES[poseIndex % DISPLAY_POSES.length] ?? DISPLAY_POSES[0];
+        const gait = Math.sin(gaitPhase) * stride;
+        const weightShift = Math.cos(gaitPhase) * stride;
+        const tell = Math.min(1, Math.max(0, anticipation));
+        const crawl = state === "crawler";
+        const run = state === "running";
+        // Out-of-phase swing and contact: the unloaded leg lifts; the other
+        // stays at the plant height. Gait distance advances only on real movement.
+        const leftLift = Math.max(0, weightShift);
+        const rightLift = Math.max(0, -weightShift);
+        // The shoulder moves first, then one hand locks into the strike lane.
+        // These visual beats use the existing anticipation and damage clock.
+        const brace = Math.min(1, tell / 0.48) * (1 - impact);
+        const cock = Math.max(0, (tell - 0.30) / 0.70) * (1 - impact);
+        const lead = poseIndex % 2 === 0 ? -1 : 1;
+        actor.body.position.y = crawl ? 0.19 + Math.abs(gait) * 0.042 : Math.abs(gait) * (run ? 0.042 : 0.016);
+        actor.body.scaling.y = crawl ? 0.62 : 1;
+        actor.body.scaling.x = 1 + pose[4] * 1.12;
+        actor.body.rotation.x = crawl ? 1.15 + weightShift * 0.047 - impact * 0.16
+            : (run ? 0.20 : 0.02) + pose[4] - brace * 0.22 + impact * 0.25;
+        actor.body.rotation.z = gait * (crawl ? 0.085 : run ? 0.055 : 0.036) - impact * 0.05;
+        actor.torso.rotation.y = gait * (run ? 0.13 : 0.05) - lead * cock * 0.18 + lead * impact * 0.21;
+        actor.torso.rotation.x = brace * 0.12 + cock * 0.08;
+        actor.leftLeg.position.y = 0.62 + leftLift * (crawl ? 0.055 : run ? 0.16 : 0.10);
+        actor.rightLeg.position.y = 0.62 + rightLift * (crawl ? 0.055 : run ? 0.16 : 0.10);
+
+        if (crawl) {
+            actor.leftArm.rotation.set(-1.05 + gait * 0.68 - tell * 0.34 - impact * 0.31, -0.11, -0.23 - leftLift * 0.09);
+            actor.rightArm.rotation.set(-1.05 - gait * 0.68 - tell * 0.29 - impact * 0.39, 0.11, 0.23 + rightLift * 0.09);
+            actor.leftLeg.rotation.x = 0.15 - gait * 0.29;
+            actor.rightLeg.rotation.x = 0.15 + gait * 0.29;
+            actor.head.rotation.set(-0.58 + lookPitch, lookYaw * 0.65, pose[2] + gait * 0.046);
+        } else {
+            const swing = gait * (run ? 0.78 : 0.43) * (1 - tell * 0.75);
+            const leftLead = lead < 0;
+            actor.leftArm.rotation.set(pose[0] + swing - brace * 0.31 - cock * (leftLead ? 0.49 : 0.19) - impact * (leftLead ? 1.65 : 0.84),
+                -0.06 - tell * 0.08, -0.12 - cock * (leftLead ? 0.33 : 0.17));
+            actor.rightArm.rotation.set(pose[1] - swing - brace * 0.27 - cock * (leftLead ? 0.16 : 0.52) - impact * (leftLead ? 0.84 : 1.65),
+                0.06 + tell * 0.04, 0.12 + cock * (leftLead ? 0.17 : 0.33));
+            actor.leftLeg.rotation.x = -gait * (run ? 0.69 : 0.36);
+            actor.rightLeg.rotation.x = gait * (run ? 0.69 : 0.36);
+            actor.head.rotation.set(pose[3] + lookPitch - tell * 0.13 - (run ? 0.11 : 0), lookYaw, pose[2] - gait * 0.038 - tell * 0.14);
         }
     }
     refreshThinInstances(force) {
@@ -717,45 +834,58 @@ export class MannequinSystem {
         if (this.chapterEnabled) this.lowDetailSource.thinInstanceRefreshBoundingInfo();
     }
     porcelain(variant) {
-        return this.materials.solid("mannequin-weathered-porcelain", variant ? new Color3(0.45, 0.4, 0.33)
-            : new Color3(0.58, 0.55, 0.46), 0.57, 0.03);
+        return this.materials.solid("mannequin-weathered-porcelain",
+            variant === 2 ? new Color3(0.45, 0.47, 0.44) :
+            variant === 1 ? new Color3(0.51, 0.44, 0.36) : new Color3(0.62, 0.58, 0.51),
+            0.63, 0.025);
     }
     createActor(index) {
         const root = new TransformNode(`mannequin-actor-${index}`, this.scene);
+        const body = new TransformNode('mannequin-pose-' + index, this.scene);
+        body.parent = root;
         const torso = mannequinTorso(`mannequin-torso-${index}`, this.scene);
-        torso.parent = root;
+        torso.parent = body;
         torso.position.y = 1.25;
+        tintPorcelain(torso, 0.1);
         const head = mannequinHead(`mannequin-head-${index}`, this.scene, 12);
-        head.parent = root;
-        head.position.y = 2.18;
+        head.parent = body;
+        head.position.y = 2.13;
+        head.setPivotPoint(new Vector3(0, -0.24, 0));
+        tintPorcelain(head, 0.04, true);
         const fracture = addMannequinFracture(head, this.materials);
         fracture.metadata = { mannequinVisual: true };
-        const leftArm = taperedLimb(`mannequin-arm-l-${index}`, this.scene, 1.15, 0.128);
-        leftArm.parent = root;
-        leftArm.position = new Vector3(-0.39, 1.25, 0);
+        const leftArm = mannequinCastArm(`mannequin-arm-l-${index}`, this.scene);
+        leftArm.parent = body;
+        leftArm.position.set(-0.38, 1.26, 0);
+        leftArm.setPivotPoint(new Vector3(0, 0.43, 0));
+        tintPorcelain(leftArm, 0.2);
         const rightArm = leftArm.clone(`mannequin-arm-r-${index}`);
-        rightArm.parent = root;
-        rightArm.position.x = 0.39;
-        const leftLeg = taperedLimb(`mannequin-leg-l-${index}`, this.scene, 1.28, 0.15);
-        leftLeg.parent = root;
-        leftLeg.position = new Vector3(-0.17, 0.38, 0);
+        rightArm.parent = body;
+        rightArm.position.x = 0.38;
+        rightArm.setPivotPoint(new Vector3(0, 0.43, 0));
+        const leftLeg = mannequinLeg(`mannequin-leg-l-${index}`, this.scene);
+        leftLeg.parent = body;
+        leftLeg.position.set(-0.16, 0.62, 0);
+        leftLeg.setPivotPoint(new Vector3(0, 0.45, 0));
+        tintPorcelain(leftLeg, -0.23);
         const rightLeg = leftLeg.clone(`mannequin-leg-r-${index}`);
-        rightLeg.parent = root;
-        rightLeg.position.x = 0.17;
+        rightLeg.parent = body;
+        rightLeg.position.x = 0.16;
+        rightLeg.setPivotPoint(new Vector3(0, 0.45, 0));
         const skinMeshes = [torso, head, leftArm, rightArm, leftLeg, rightLeg];
         for (const mesh of skinMeshes) {
-            mesh.material = this.porcelain(index % 2);
+            mesh.material = this.porcelain(index % 3);
             mesh.isPickable = false;
             mesh.checkCollisions = false;
             mesh.metadata = { mannequinVisual: true };
         }
         const joints = [];
         for (const [jointIndex, position] of [
-            new Vector3(-0.39, 1.67, 0), new Vector3(0.39, 1.67, 0),
-            new Vector3(-0.17, 0.9, 0), new Vector3(0.17, 0.9, 0)
+            new Vector3(-0.38, 1.69, 0), new Vector3(0.38, 1.69, 0),
+            new Vector3(-0.16, 1.05, 0), new Vector3(0.16, 1.05, 0)
         ].entries()) {
             const joint = this.jointSources[jointIndex].createInstance(`mannequin-joint-${index}-${jointIndex}`);
-            joint.parent = root;
+            joint.parent = body;
             joint.position.copyFrom(position);
             joint.isVisible = true;
             joint.isPickable = false;
@@ -764,7 +894,8 @@ export class MannequinSystem {
         }
         root.setEnabled(false);
         addContactShadow(root, 1.65, 1.35, 0);
-        return { root, head, torso, leftArm, rightArm, leftLeg, rightLeg, joints, skinMeshes, fracture, recordId: -1 };
+        return { root, body, head, torso, leftArm, rightArm, leftLeg, rightLeg, joints, skinMeshes, fracture,
+            recordId: -1, gaitPhase: 0, stride: 0, lookYaw: 0, poseReady: false };
     }
     updateRearWarning(now) {
         const rearDistance = this.getNearestRearDistance();

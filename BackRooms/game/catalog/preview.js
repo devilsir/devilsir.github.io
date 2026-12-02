@@ -42,25 +42,58 @@ function ownedModel(group) {
 function previewEntity(entry, stage) {
   if (entry.id === 'jerry') {
     const j = buildJerryModel();
+    const glbAnims = [
+      ['idle', 'No poleiro'],
+      ['squawk', 'Grasnar e bater asas'],
+      ['flight', 'Voo'],
+      ['glide', 'Planando'],
+      ['land', 'Decolagem e pouso'],
+      ['talk', 'Fala'],
+      ['mouth', 'Interior da boca e língua'],
+      ['eat', 'Comendo sementes (garra)'],
+      ['grab', 'Tentando segurar (garra)'],
+      ['strike', 'Ataque (bicada)'],
+      ['swoop', 'Ataque rasante (voo)'],
+      ['mindControl', 'Controle mental (roxo)'],
+      ['walk', 'Andando no chão'],
+      ['groundIdle', 'Idle no chão'],
+    ];
+    const fallbackAnims = [['idle', 'No poleiro'], ['flight', 'Voo'], ['land', 'Decolagem e pouso'], ['talk', 'Fala'], ['mouth', 'Interior da boca'], ['strike', 'Bicada']];
     return {
       group: j.group, target: new THREE.Vector3(0, .69, -.06),
-      animations: [['idle', 'No poleiro'], ['flight', 'Voo'], ['land', 'Decolagem e pouso'], ['talk', 'Fala'], ['mouth', 'Interior da boca'], ['strike', 'Bicada']],
+      animations: j.isGlb ? glbAnims : fallbackAnims,
       frame(dt, t, mode) {
         const stage = t % 5;
         const cycle = mode === 'land';
-        const fly = mode === 'flight' || (cycle && stage > .7 && stage < 3.7);
-        j.perch.visible = mode !== 'flight';
-        j.bird.position.y = PERCH_BIRD_Y + (cycle ? .27 * THREE.MathUtils.smoothstep(stage, .73, 1.55) * (1 - THREE.MathUtils.smoothstep(stage, 3.05, 3.86)) : 0);
-        j.animate(dt, { t, fly: Number(fly), land: Number(cycle && stage > 3 && stage < 3.8),
-          talk: mode === 'talk', gape: mode === 'mouth' ? .64 : 0,
+        const isGround = mode === 'walk' || mode === 'groundIdle';
+        const isAir = mode === 'flight' || mode === 'glide' || mode === 'swoop';
+        const fly = isAir || (cycle && stage > .7 && stage < 3.7);
+        j.perch.visible = !isAir && !isGround;
+        if (isGround) {
+          j.bird.position.y = 0;
+        } else {
+          j.bird.position.y = PERCH_BIRD_Y + (cycle ? .27 * THREE.MathUtils.smoothstep(stage, .73, 1.55) * (1 - THREE.MathUtils.smoothstep(stage, 3.05, 3.86)) : 0);
+        }
+        j.animate(dt, {
+          t,
+          mode: j.isGlb ? mode : undefined,
+          fly: Number(fly),
+          land: Number(cycle && stage > 3 && stage < 3.8),
+          talk: mode === 'talk',
+          gape: mode === 'mouth' ? .72 : 0,
           strike: mode === 'strike' ? Math.max(0, Math.sin((t % 1.25) / .34 * Math.PI)) * Number(t % 1.25 < .34) : 0,
-          look: mode === 'idle' ? Math.sin(t * .83) * .36 : 0 });
+          look: mode === 'idle' ? Math.sin(t * .83) * .36 : 0,
+        });
       },
       frameView(mode) {
-        if (mode === 'mouth') return { target: new THREE.Vector3(0, .945, .089), distance: .42, angle: .93, rise: .10 };
-        if (mode === 'talk') return { target: new THREE.Vector3(0, .925, .056), distance: .55, angle: .72, rise: .12 };
-        if (mode === 'flight' || mode === 'land') return { target: new THREE.Vector3(0, .83, -.07), distance: 1.42, angle: .58, rise: .28 };
-        return { target: new THREE.Vector3(0, .78, -.048), distance: 1.04, angle: .72, rise: .14 };
+        if (mode === 'mouth') return { target: new THREE.Vector3(0, .945, .135), distance: .42, angle: .92, rise: .08 };
+        if (mode === 'talk') return { target: new THREE.Vector3(0, .925, .105), distance: .54, angle: .72, rise: .10 };
+        if (mode === 'eat' || mode === 'grab') return { target: new THREE.Vector3(0, .82, .06), distance: .76, angle: .68, rise: .14 };
+        if (mode === 'mindControl') return { target: new THREE.Vector3(0, .84, .03), distance: 1.26, angle: .50, rise: .14 };
+        if (mode === 'swoop') return { target: new THREE.Vector3(0, .90, .06), distance: 1.75, angle: .62, rise: .22 };
+        if (mode === 'flight' || mode === 'glide' || mode === 'land') return { target: new THREE.Vector3(0, .83, -.04), distance: 1.48, angle: .58, rise: .28 };
+        if (mode === 'walk' || mode === 'groundIdle') return { target: new THREE.Vector3(0, .24, -.04), distance: 1.05, angle: .76, rise: .22 };
+        return { target: new THREE.Vector3(0, .78, -.03), distance: 1.06, angle: .72, rise: .14 };
       },
       dispose: j.dispose,
     };

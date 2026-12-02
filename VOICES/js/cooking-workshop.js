@@ -736,7 +736,7 @@
     const dish = A.dish.bind(A);
     A.dish = function(id, size = 48) {
       const index = V.CookingData.recipes.findIndex((r) => r.output === id);
-      if (index < 0) return dish(id, size);
+      if (index < 0 || window.VoicesSpriteRecuts?.dishes[index]) return dish(id, size);
       return '<span class="cooking-dish-art cooking-prepared-dish-art adv-icon" aria-hidden="true" style="--dish-size:' + Math.max(16, Number(size) || 48) + "px;--dish-x:" + index % 4 + ";--dish-y:" + Math.floor(index / 4) + `;background-image:url('assets/cooking/workshop/finished-plates.webp?v=20261102-workshop1')"></span>`;
     };
     V.AssetLoader.addGroupRule("cooking-workshop:group:1", function(key) {

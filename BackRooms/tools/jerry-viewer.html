@@ -22,10 +22,19 @@
       <label>Movimento
         <select id="motion">
           <option value="perch">No poleiro</option>
+          <option value="squawk">Grasnar e bater asas</option>
           <option value="flight">Voo</option>
+          <option value="glide">Planando</option>
           <option value="cycle">Decolagem e pouso</option>
           <option value="talk">Fala</option>
           <option value="mouth">Bico aberto</option>
+          <option value="eat">Comendo sementes</option>
+          <option value="grab">Tentando segurar</option>
+          <option value="attack">Ataque (bicada)</option>
+          <option value="swoop">Ataque rasante</option>
+          <option value="mindControl">Controle mental</option>
+          <option value="walk">Andando no chão</option>
+          <option value="groundIdle">Idle no chão</option>
         </select>
       </label>
       <label>Ângulo
@@ -52,6 +61,7 @@
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
       import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       import { buildJerryModel, PERCH_BIRD_Y } from '../game/jerry/model.js';
+      import { loadSingleModel } from '../game/models.js';
 
       const q = new URLSearchParams(location.search);
       const motion = document.getElementById('motion');
@@ -82,7 +92,8 @@
       rim.position.set(-.85, .9, -1.55);
       scene.add(key, rim, new THREE.HemisphereLight(0xe2edff, 0x51463f, .66));
 
-      // o Jerry de verdade, no poleiro (a ave fica na origem)
+      // carrega models/arara_azul.glb antes de montar Jerry
+      await loadSingleModel('jerry');
       const jm = buildJerryModel();
       jm.group.position.y = -PERCH_BIRD_Y;
       scene.add(jm.group);
@@ -97,16 +108,17 @@
       const requestedView = q.get('view');
       angle.value = requestedView in views ? requestedView : 'three';
       motion.value = q.get('talk') === '1' ? 'talk' : Number(q.get('fly')) > .5 ? 'flight' : 'perch';
-      if (['perch', 'flight', 'cycle', 'talk', 'mouth'].includes(q.get('motion'))) motion.value = q.get('motion');
+      if (['perch', 'squawk', 'flight', 'glide', 'cycle', 'talk', 'mouth', 'eat', 'grab', 'attack', 'swoop', 'mindControl', 'walk', 'groundIdle'].includes(q.get('motion'))) motion.value = q.get('motion');
       let still = q.get('still') === '1' || q.has('phase');
       const fixedPhase = q.has('phase') ? Number(q.get('phase')) : undefined;
       let time = 0;
       let previous = 0;
 
       function reframe() {
-        const flying = ['flight', 'cycle'].includes(motion.value);
+        const flying = ['flight', 'glide', 'swoop', 'cycle'].includes(motion.value);
+        const ground = ['walk', 'groundIdle'].includes(motion.value);
         const view = angle.value;
-        const target = view === 'face' ? [0, .165, .070] : view === 'feet' ? [0, -.117, 0] : [0, flying ? .045 : -.076, flying ? -.058 : -.082];
+        const target = view === 'face' ? [0, .165, .105] : view === 'feet' ? [0, -.117, 0] : ground ? [0, -PERCH_BIRD_Y + .24, -.04] : [0, flying ? .045 : -.04, flying ? -.03 : -.03];
         ctl.target.set(...target);
         cam.position.set(...((flying && flyViews[view]) || views[view])).multiplyScalar(flying ? Math.max(1, 1.05 / cam.aspect) : 1).add(ctl.target);
         ctl.update();
@@ -115,17 +127,21 @@
       function pose(dt) {
         time += dt;
         const cycle = motion.value === 'cycle';
+        const isGround = motion.value === 'walk' || motion.value === 'groundIdle';
+        const isAir = ['flight', 'glide', 'swoop'].includes(motion.value);
         const stage = time % 6;
         const airborne = cycle && stage > 1 && stage < 4.45;
         const height = airborne ? .22 * THREE.MathUtils.smoothstep(stage, 1, 1.6) * (1 - THREE.MathUtils.smoothstep(stage, 3.82, 4.55)) : 0;
-        jm.bird.position.y = PERCH_BIRD_Y + height;
-        jm.perch.visible = motion.value !== 'flight';
+        jm.bird.position.y = isGround ? 0 : PERCH_BIRD_Y + height;
+        jm.perch.visible = !isAir && !isGround;
+        const modeMap = { perch: 'idle', cycle: airborne ? 'flight' : 'idle' };
         jm.animate(dt, {
-          fly: +(motion.value === 'flight' || airborne),
+          mode: modeMap[motion.value] || motion.value,
+          fly: +(isAir || airborne),
           land: +(cycle && stage > 3.8 && stage < 4.45),
-          look: motion.value === 'flight' ? 0 : Math.sin(time * .78) * .29,
+          look: motion.value === 'perch' ? Math.sin(time * .78) * .29 : 0,
           talk: motion.value === 'talk',
-          gape: motion.value === 'mouth' ? .64 : 0,
+          gape: motion.value === 'mouth' ? .72 : 0,
           t: time,
           phase: fixedPhase,
         });

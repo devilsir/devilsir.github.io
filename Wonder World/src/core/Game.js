@@ -238,7 +238,8 @@ export class Game {
             if (!idle && !this.construction.active && !this.chapterTransitionStarted && elapsedMs < 250)
                 this.sceneBudget.sample(elapsedMs, quality.fps);
             if (this.assetCatalog?.active) {
-                this.assetCatalog.render(deltaSeconds);
+                // Gallery motion uses elapsed time, not the simulation cap.
+                this.assetCatalog.render(Math.min(.25, elapsedMs / 1000));
                 return;
             }
             if (!loading) {
@@ -506,6 +507,12 @@ export class Game {
         this.debugEnabled = new URLSearchParams(location.search).get("debug") === "1";
     }
     async handleMenuAction(action) {
+        if (action === "catalog") {
+            // The catalog is visual; a suspended AudioContext must not block opening it.
+            void this.audio.unlock().then(() => this.audio.uiClick()).catch(() => {});
+            await this.openAssetCatalog();
+            return;
+        }
         const startsLoading = action === "new" || action === "continue" || action === "load";
         if (startsLoading && this.menuActionBusy)
             return;
@@ -534,9 +541,6 @@ export class Game {
                     await this.loadGame(save);
                 else
                     this.ui.toast("Nenhum jogo salvo foi encontrado.");
-            }
-            else if (action === "catalog") {
-                await this.openAssetCatalog();
             }
             else if (action === "tips") {
                 this.openTips(true);

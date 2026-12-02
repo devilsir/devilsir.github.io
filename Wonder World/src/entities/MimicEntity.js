@@ -5,10 +5,33 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { addContactShadow, fittedMesh, joinDetails, sculpt, taperedLimb } from "./HorrorMesh.js";
+import { createMimicStageRig, poseMimicStageEmergence } from "./MimicBoss.js";
+const MID_FRAME = 5.65;
+export const MIMIC_REVEAL_SECONDS = 5.6;
+const rangeEase = (p,a,b) => {
+    const t = Math.min(1,Math.max(0,(p-a)/(b-a)));
+    return t*t*(3-2*t);
+};
+
+const FACE_TRANSITIONS = [[.34,"daniel"],[.50,"child"],[.66,"employee"],[.80,"composite"]];
+function blendSkin(from,to,t) {
+    const a=Number.parseInt(from.slice(1),16), b=Number.parseInt(to.slice(1),16);
+    const channel=(shift) => {
+        const low=(a>>shift)&255,high=(b>>shift)&255;
+        return Math.round(low+(high-low)*t);
+    };
+    return "rgb("+channel(16)+","+channel(8)+","+channel(0)+")";
+}
+
 export class MimicEntity {
     identity = "maya";
     revealProgress = 0;
     revealing = false;
+    previewRevealActive = false;
+    stageRig = null;
+    revealBaseIdentity = "maya";
+    revealLeadPose = null;
+    revealCalm = false;
     visible = false;
     scene;
     materials;
@@ -120,9 +143,16 @@ export class MimicEntity {
         this.torso.parent = this.root;
         this.torso.position.y = 3.55;
         this.torso.material = lining;
-        this.neck = MeshBuilder.CreateCylinder("mimic-neck", { height: 0.52, diameterTop: 0.34, diameterBottom: 0.42, tessellation: 10 }, scene);
+        // Anchor at the clavicles: stretching the neck during the reveal
+        // should follow the rising jaw, not open a gap beneath the head.
+        this.neck = sculpt("mimic-neck", scene, [
+            [0,0,0,0,-.04],[.08,.28,.208,0,-.035],[.19,.23,.183,0,-.01],
+            [.30,.159,.135,.017,-.04],[.40,.189,.131,.03,-.049],
+            [.54,.145,.129,.02,-.031],[.63,.18,.153,0,.005],
+            [.77,.179,.174,.015,.061],[.84,.149,.144,.019,.085],[.88,0,0,.03,.09]
+        ], 10, 1);
         this.neck.parent = this.root;
-        this.neck.position.y = 4.95;
+        this.neck.position.y = 4.48;
         this.neck.material = materials.solid("mimic-neck-brace", new Color3(0.32, 0.27, 0.24), 0.68);
         this.faceTexture = new DynamicTexture("mimic-face-texture", 256, scene, false);
         this.faceMaterial = new PBRMaterial("mimic-face-material", scene);
@@ -135,7 +165,7 @@ export class MimicEntity {
             [0.32, 0.42, 0.46, -0.032], [0.48, 0.28, 0.35, -0.05], [0.56, 0, 0, -0.06]
         ], 16, 1);
         this.head.parent = this.root;
-        this.head.position.y = 5.65;
+        this.head.position.y = MID_FRAME;
         this.head.material = this.faceMaterial;
         this.hair = sculpt("mimic-hair", scene, [
             [-0.31, 0, 0, 0, -0.43], [-0.21, 0.34, 0.28, -0.12, -0.21],
@@ -145,23 +175,44 @@ export class MimicEntity {
         this.hair.parent = this.head;
         this.hair.position.y = 0.25;
         this.hair.material = materials.solid("mimic-hair-material", new Color3(0.07, 0.055, 0.065), 0.86);
-        const maskShards = [];
-        for (const [x, y, z, length, tilt] of [
-            [-0.31, 0.06, 0.29, 0.55, 0.53],
-            [0.31, -0.045, 0.34, 0.45, -0.39],
-            [-0.19, -0.33, 0.31, 0.29, 1.23]
+        const maskShards = [[],[]];
+        for (const [x,y,z,length,width,tilt] of [
+            [-.24,.11,.344,.57,.151,.49],
+            [.32,-.035,.360,.45,.126,-.43],
+            [-.189,-.292,.331,.31,.11,1.21],
+            [.177,.28,.376,.29,.083,-.72]
         ]) {
-            const shard = taperedLimb("mimic-mask-shard", scene, length, 0.094, 6);
-            shard.position.set(x, y, z);
-            shard.scaling.z = 0.58;
+            const shard = sculpt("mimic-inset-mask-shard", scene, [
+                [-length*.50,0,0],[-length*.39,width*.43,.019,-width*.14],
+                [-length*.22,width*.71,.037,-width*.07],[.04*length,width,.040,width*.10],
+                [.28*length,width*.75,.031,-width*.08],[.43*length,width*.50,.023,-width*.16],[.5*length,0,0,-width*.24]
+            ], 7, 1);
+            shard.position.set(x,y,z);
             shard.rotation.z = tilt;
-            maskShards.push(shard);
+            maskShards[x<0?0:1].push(shard);
         }
-        this.maskShell = joinDetails("mimic-mask-shards", maskShards, this.head,
-            materials.solid("mimic-split-porcelain", new Color3(0.55, 0.44, 0.4), 0.55));
+        this.maskShell = new TransformNode("mimic-mask-shards",scene);
+        this.maskShell.parent = this.head;
+        const split = materials.solid("mimic-split-porcelain",new Color3(.55,.44,.40),.55);
+        this.revealShells = maskShards.map((pieces,index) => {
+            const hinge = new TransformNode("mimic-face-hinge-" + index,scene);
+            hinge.parent = this.maskShell;
+            joinDetails("mimic-face-porcelain-" + index,pieces,hinge,split);
+            return hinge;
+        });
         this.maskShell.setEnabled(false);
         fittedMesh(MeshBuilder.CreateSphere("mimic-corrupted-eye", { diameter: 0.057, segments: 6 }, scene), this.maskShell,
             materials.emissive("mimic-pin-light", new Color3(0.75, 0.28, 0.27), 0.31), -0.22, 0.06, 0.407);
+        // The disguise stays unchanged: these splinters inherit corrupt-mask visibility.
+        const pins = [];
+        for (const [x, y, z, length, tilt] of [[-0.29, 0.19, 0.365, 0.18, -1.2], [-0.33, 0.035, 0.344, 0.16, -0.85], [0.33, -0.04, 0.38, 0.19, 0.92], [0.28, -0.16, 0.38, 0.15, 1.2]]) {
+            const pin = MeshBuilder.CreateBox("mimic-mask-tension-pin", { width: 0.036, height: length, depth: 0.034 }, scene);
+            pin.position.set(x, y, z);
+            pin.rotation.z = tilt;
+            pins.push(pin);
+        }
+        joinDetails("mimic-mask-tension-pins", pins, this.maskShell,
+            materials.solid("mimic-mask-blackened-steel", new Color3(0.12, 0.115, 0.145), 0.58, 0.38));
         this.limbs = this.createLimbs(lining);
         this.createClothing();
         this.createVictimFragments();
@@ -198,12 +249,53 @@ export class MimicEntity {
             this.reflectedIdentity = identity;
         }
     }
+    resetRevealPose() {
+        this.revealing = false;
+        this.previewRevealActive = false;
+        this.revealProgress = 0;
+        this.onRevealComplete = null;
+        this.revealLeadPose = null;
+        this.stageRig?.root.setEnabled(false);
+        this.root.scaling.y = this.neck.scaling.y = 1;
+        this.head.position.set(0,MID_FRAME,0);
+        this.neck.position.set(0,4.48,0);
+        this.torso.position.set(0,3.55,0);
+        this.head.rotation.x = this.head.rotation.z = this.torso.rotation.z = this.torso.rotation.x = 0;
+        for (const hinge of this.revealShells) {
+            hinge.position.set(0,0,0);
+            hinge.rotation.set(0,0,0);
+            hinge.scaling.setAll(1);
+        }
+        const { leftArm, rightArm, leftLeg, rightLeg } = this.limbs;
+        for (const part of [leftArm,rightArm,leftLeg,rightLeg]) {
+            part.rotation.x = part.rotation.z = 0;
+            part.scaling.y = this.currentPreset.limbScale;
+        }
+        for (const fragment of this.victimFragments) {
+            fragment.isVisible = false;
+            fragment.visibility = 1;
+        }
+        this.clothing.forEach((piece,index) => {
+            piece.scaling.x = 1;
+            this.resetCostumePiece(piece,index);
+        });
+    }
+    getStageRig() {
+        if (!this.stageRig) this.stageRig = createMimicStageRig(this.scene,this.materials,this.root);
+        return this.stageRig;
+    }
     startReveal(onComplete) {
+        const identity = this.identity === "composite" ? "maya" : this.identity;
+        const lead = [this.torso.rotation.z,this.head.rotation.z,this.limbs.leftArm.rotation.z,
+            this.limbs.rightArm.rotation.z,this.limbs.leftLeg.rotation.z,this.limbs.rightLeg.rotation.z];
+        this.resetRevealPose();
+        this.getStageRig();
+        this.revealBaseIdentity = identity;
+        this.revealLeadPose = lead;
+        this.revealCalm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
         this.setVisible(true);
         this.revealing = true;
-        this.revealProgress = 0;
         this.onRevealComplete = onComplete;
-        this.setIdentity("composite");
         this.audio.mimicVoice();
     }
     update(deltaSeconds) {
@@ -212,10 +304,14 @@ export class MimicEntity {
         this.expressionClock += deltaSeconds;
         this.identityClock += deltaSeconds;
         this.reflectionOverrideTimer = Math.max(0, this.reflectionOverrideTimer - deltaSeconds);
+        if (this.revealing) {
+            this.updateReveal(deltaSeconds);
+            return;
+        }
         const identityBlend = Math.min(1, this.identityClock / 1.15);
         this.applyPreset(identityBlend);
         if (this.identityClock > this.targetPreset.expressionDelay && this.expressionClock > this.targetPreset.expressionDelay) {
-            this.redrawFace(this.identity, this.revealing ? this.revealProgress : 0);
+            this.redrawFace(this.identity, 0);
             this.expressionClock = 0;
         }
         if (this.reflectionOverrideTimer <= 0 && this.identityClock > this.reflectionDelay && this.reflectedIdentity !== this.identity) {
@@ -223,10 +319,7 @@ export class MimicEntity {
             const preset = this.presets[this.reflectedIdentity];
             this.reflectionHead.scaling.copyFrom(preset.headScale);
         }
-        if (this.revealing)
-            this.updateReveal(deltaSeconds);
-        else
-            this.updateIdle(deltaSeconds);
+        this.updateIdle(deltaSeconds);
     }
     previewIdentity(identity) {
         this.setVisible(true);
@@ -256,42 +349,113 @@ export class MimicEntity {
         return `mimic identity=${this.identity} revealing=${this.revealing} progress=${this.revealProgress.toFixed(2)} reflection=${this.reflectedIdentity}`;
     }
     updateReveal(deltaSeconds) {
-        this.revealProgress = Math.min(1, this.revealProgress + deltaSeconds / 5.6);
-        const p = this.revealProgress;
-        const unfold = 1 - Math.pow(1 - p, 3);
-        this.root.scaling.y = 1 + unfold * 0.28;
-        this.neck.scaling.y = 1 + unfold * 2.8;
-        this.head.position.y = 5.65 + unfold * 1.15;
-        this.limbs.leftArm.scaling.y = 1 + unfold * 0.78;
-        this.limbs.rightArm.scaling.y = 1 + unfold * 1.04;
-        this.limbs.leftLeg.scaling.y = 1 + unfold * 0.55;
-        this.limbs.rightLeg.scaling.y = 1 + unfold * 0.72;
-        this.limbs.leftArm.rotation.z = -0.2 - unfold * 0.48;
-        this.limbs.rightArm.rotation.z = 0.2 + unfold * 0.66;
-        this.head.rotation.z = Math.sin(p * Math.PI * 7) * 0.11 * p;
-        this.torso.rotation.z = Math.sin(p * Math.PI * 4) * 0.08;
-        this.victimFragments.forEach((fragment, index) => {
-            fragment.isVisible = p > 0.28 + index * 0.035;
-            fragment.visibility = Math.min(1, (p - 0.25 - index * 0.035) * 4);
-            fragment.position.z = 0.45 + Math.sin(p * 5 + index) * 0.12;
-        });
-        this.clothing.forEach((piece, index) => {
-            piece.scaling.x = 1 + unfold * (0.08 + (index % 3) * 0.06);
-            piece.rotation.z = Math.sin(p * 7 + index) * 0.06 * unfold;
-        });
-        if (p > 0.34 && p < 0.43 && this.identity !== "daniel")
-            this.setIdentity("daniel");
-        if (p > 0.5 && p < 0.59 && this.identity !== "child")
-            this.setIdentity("child");
-        if (p > 0.66 && p < 0.75 && this.identity !== "employee")
-            this.setIdentity("employee");
-        if (p > 0.8 && this.identity !== "composite")
-            this.setIdentity("composite");
-        if (p >= 1) {
+        const step = Number.isFinite(deltaSeconds) ? Math.max(0,deltaSeconds) : 0;
+        this.revealProgress = Math.min(1, this.revealProgress + step / MIMIC_REVEAL_SECONDS);
+        // Avoid a one-frame callback delay at decimal frame intervals.
+        if (this.revealProgress >= 1-1e-8) this.revealProgress = 1;
+        this.sampleRevealPose(this.revealProgress,this.revealBaseIdentity,this.revealCalm);
+        if (this.revealProgress >= 1) {
             this.revealing = false;
-            this.onRevealComplete?.();
+            this.currentPreset = this.clonePreset(this.presets.composite);
+            this.targetPreset = this.clonePreset(this.presets.composite);
+            const complete = this.onRevealComplete;
             this.onRevealComplete = null;
+            complete?.();
         }
+    }
+    poseRevealPreview(seconds, calm = false) {
+        const time = Number.isFinite(seconds) ? seconds : 0;
+        this.previewRevealActive = true;
+        if (!this.visible) this.setVisible(true);
+        this.revealProgress = Math.min(1,Math.max(0,time/MIMIC_REVEAL_SECONDS));
+        this.sampleRevealPose(this.revealProgress,"maya",calm);
+    }
+    resetCostumePiece(piece,index) {
+        piece.position.set((index%3-1)*.32,2.7 + Math.floor(index/3)*.52,.31 + (index%2)*.035);
+        piece.rotation.set(0,0,(index%2?1:-1)*.08);
+    }
+    sampleRevealPose(p, from, calm) {
+        const brace = rangeEase(p,.05,.31)*(1-rangeEase(p,.35,.68));
+        const splitting = rangeEase(p,.25,.48);
+        const rising = rangeEase(p,.49,.94);
+        const twist = (calm ? .31 : 1) * rangeEase(p,.23,.43)*(1-rangeEase(p,.56,.90));
+        const jaw = rangeEase(p,.22,.45)*(1-rangeEase(p,.63,.95));
+        const finalPose = rangeEase(p,.82,1);
+        const identity = p<=.34?from:p<=.50?"daniel":p<=.66?"child":p<=.80?"employee":"composite";
+        if (this.identity !== identity) this.setIdentity(identity);
+        const lead = this.revealLeadPose;
+        const inherit = lead && !this.previewRevealActive ? 1-rangeEase(p,0,.27) : 0;
+        const withLead = (v,i) => v*(1-inherit) + (lead?.[i] ?? 0)*inherit;
+        // The body never scales like rubber; the neck, spine and shoulders rotate together.
+        this.root.scaling.y = 1;
+        this.torso.position.y = 3.55-.21*brace;
+        this.torso.position.z = -.13*brace + .02*rising;
+        this.torso.rotation.set(-.28*brace+.08*twist,-.20*twist,withLead(-.10*twist,0));
+        this.neck.position.set(0,4.48-.25*brace-.20*twist,.05*brace);
+        this.neck.scaling.y = 1 - .21*brace + .22*twist;
+        this.head.position.set(.08*twist,MID_FRAME-.43*brace,.11*brace);
+        this.head.rotation.set(.36*brace-.16*jaw,.47*twist,withLead(.13*jaw+.062*twist,1));
+
+        const original = this.presets[from] ?? this.presets.maya;
+        const next = this.presets.composite;
+        const blend = rangeEase(p,.33,.89);
+        const head = this.head.scaling;
+        const torso = this.torso.scaling;
+        head.set(original.headScale.x+(next.headScale.x-original.headScale.x)*blend,
+            original.headScale.y+(next.headScale.y-original.headScale.y)*blend,
+            original.headScale.z+(next.headScale.z-original.headScale.z)*blend);
+        torso.set(original.torsoScale.x+(next.torsoScale.x-original.torsoScale.x)*blend,
+            original.torsoScale.y+(next.torsoScale.y-original.torsoScale.y)*blend,
+            original.torsoScale.z+(next.torsoScale.z-original.torsoScale.z)*blend);
+        const { leftArm, rightArm, leftLeg, rightLeg } = this.limbs;
+        const reach = original.limbScale+(next.limbScale-original.limbScale)*blend;
+        leftArm.scaling.y = reach;
+        rightArm.scaling.y = reach + .10*twist*(1-finalPose);
+        const legScale = original.limbScale+(1.18-original.limbScale)*rangeEase(p,.06,.30);
+        leftLeg.scaling.y = rightLeg.scaling.y = legScale;
+        leftLeg.rotation.set(-.09*brace,0,withLead(-.09*brace*(1-rising),4));
+        rightLeg.rotation.set(.045*brace,0,withLead(.07*brace*(1-rising),5));
+        leftArm.rotation.set(-.83*brace-.15*twist, -.15*jaw,withLead(-.09-.27*splitting+.15*finalPose,2));
+        rightArm.rotation.set(-1.03*brace+.09*twist, .14*jaw,withLead(.11+.36*splitting-.17*finalPose,3));
+
+        // Two physical halves unseat before the borrowed face changes underneath.
+        const stageScale = .15+.85*rangeEase(p,.14,.29);
+        this.maskShell.setEnabled(p>.14);
+        for (const [index,hinge] of this.revealShells.entries()) {
+            const side = index === 0 ? -1 : 1;
+            const open = rangeEase(p,.22+index*.04,.47+index*.03)*(1-rangeEase(p,.59,.95));
+            hinge.position.set(side*.18*open,-.049*open,.065*open);
+            hinge.rotation.set(.09*open,side*.68*open,side*.34*open);
+            hinge.scaling.setAll(stageScale);
+        }
+        this.clothing.forEach((piece,index) => {
+            this.resetCostumePiece(piece,index);
+            const side = index%3 === 2 ? 1 : -1;
+            const lifted = rangeEase(p,.29+(index%3)*.048,.66)*(1-.36*finalPose);
+            piece.isVisible = index<2 || index%6 === this.presets[identity].clothingVariant;
+            piece.position.x += side*.19*lifted;
+            piece.position.z -= .18*lifted;
+            piece.rotation.y = side*.48*lifted;
+            piece.rotation.z += side*.20*lifted;
+        });
+        this.victimFragments.forEach((fragment,index) => {
+            const born = rangeEase(p,.33+index*.021,.61+index*.027);
+            fragment.isVisible = born>.002;
+            fragment.visibility = born;
+            fragment.position.z = .23+.24*born -.20*finalPose;
+        });
+        let beforeFace = from, nextFace = null, shade = 0;
+        for (const [mark,key] of FACE_TRANSITIONS) {
+            if (p < mark-.034) break;
+            if (p < mark+.043) {
+                nextFace = key;
+                shade = Math.round(rangeEase(p,mark-.034,mark+.043)*12)/12;
+                break;
+            }
+            beforeFace = key;
+        }
+        this.redrawFace(beforeFace, Math.floor(p*10)/10*.82,nextFace,shade);
+        poseMimicStageEmergence(this.getStageRig(),p,calm);
     }
     updateIdle(deltaSeconds) {
         const breathing = Math.sin(performance.now() * 0.0017) * 0.025;
@@ -306,26 +470,62 @@ export class MimicEntity {
         this.head.scaling.copyFrom(this.currentPreset.headScale);
         this.torso.scaling.copyFrom(this.currentPreset.torsoScale);
         const limbScale = this.currentPreset.limbScale;
-        [this.limbs.leftArm, this.limbs.rightArm, this.limbs.leftLeg, this.limbs.rightLeg].forEach((root) => root.scaling.y = limbScale);
+        this.limbs.leftArm.scaling.y = this.limbs.rightArm.scaling.y = limbScale;
+        this.limbs.leftLeg.scaling.y = this.limbs.rightLeg.scaling.y = Math.min(1.18,limbScale);
         this.clothing.forEach((piece, index) => piece.isVisible = index % 6 === this.targetPreset.clothingVariant || index < 2);
     }
-    redrawFace(identity, corruption) {
-        if (identity === "composite")
-            corruption = Math.max(corruption, 0.78);
-        if (identity === this.drawnIdentity && corruption === this.drawnCorruption)
-            return;
+    redrawFace(identity, corruption, toward = null, mix = 0) {
+        if (identity === "composite") corruption = Math.max(corruption,.78);
+        if (identity === this.drawnIdentity && corruption === this.drawnCorruption &&
+            toward === this.drawnToward && mix === this.drawnMix) return;
         this.drawnIdentity = identity;
         this.drawnCorruption = corruption;
+        this.drawnToward = toward;
+        this.drawnMix = mix;
         const context = this.faceTexture.getContext();
         const preset = this.presets[identity];
-        const gradient = context.createRadialGradient(133, 89, 22, 128, 122, 125);
-        gradient.addColorStop(0, preset.skin);
-        gradient.addColorStop(0.52, preset.skin);
+        const target = this.presets[toward];
+        const tone = target ? blendSkin(preset.skin,target.skin,mix) : preset.skin;
+        const porcelain = identity === "composite" ? 1 : toward === "composite" ? mix : 0;
+        const gradient = context.createRadialGradient(129, 93, 16, 127, 123, 131);
+        gradient.addColorStop(0, tone);
+        gradient.addColorStop(.52, tone);
         gradient.addColorStop(1, "#463136");
         context.fillStyle = gradient;
         context.fillRect(0, 0, 256, 256);
+        if (porcelain > 0) {
+            context.save();
+            context.globalAlpha = porcelain;
+            context.fillStyle = "#a88d77";
+            context.beginPath();
+            context.moveTo(130,14);
+            context.bezierCurveTo(180,23,195,90,173,153);
+            context.bezierCurveTo(158,183,164,203,129,242);
+            context.bezierCurveTo(148,176,126,185,145,124);
+            context.bezierCurveTo(125,102,142,64,130,14);
+            context.fill();
+            context.strokeStyle = "#38262b";
+            context.lineWidth = 2.2;
+            context.stroke();
+            context.restore();
+        }
         if (identity !== "blank") {
-            const spacing = preset.eyeSpacing * 82;
+            const bridge = context.createRadialGradient(131,128,0,129,130,19);
+            bridge.addColorStop(0, identity === "composite" ? "#5c3736" : "#805b4e");
+            bridge.addColorStop(1,"#5b423e00");
+            context.fillStyle = bridge;
+            context.fillRect(109,109,41,43);
+            context.strokeStyle = "rgba(62,38,42,0.44)";
+            context.lineWidth = 1.5;
+            context.beginPath();
+            context.moveTo(120,128);
+            context.quadraticCurveTo(116,140,126,141);
+            context.moveTo(132,141);
+            context.quadraticCurveTo(141,139,138,135);
+            context.stroke();
+        }
+        if (identity !== "blank") {
+            const spacing = (preset.eyeSpacing + (target ? (target.eyeSpacing-preset.eyeSpacing)*mix : 0))*82;
             for (const side of [-1, 1]) {
                 const x = 128 + side * spacing;
                 const y = 105 + side * corruption * 11;
@@ -338,10 +538,16 @@ export class MimicEntity {
                 context.beginPath();
                 context.ellipse(x, y, 10 + corruption * 4, 4 + corruption * 8, side * corruption * 0.34, 0, Math.PI * 2);
                 context.fill();
-                context.fillStyle = "#171216";
+                context.fillStyle = identity === "composite" && side > 0 ? "#361615" : "#171216";
                 context.beginPath();
                 context.ellipse(x + side * corruption * 4, y + 0.7, 4, 5 + corruption, 0, 0, Math.PI * 2);
                 context.fill();
+                context.strokeStyle = corruption > 0.5 ? "#241720" : "#594138";
+                context.lineWidth = 2.35 + corruption;
+                context.beginPath();
+                context.moveTo(x - 13,y-5);
+                context.quadraticCurveTo(x-2,y-12-side*3,x+12,y-6);
+                context.stroke();
             }
             context.strokeStyle = corruption > 0.5 ? "#291018" : "#694347";
             context.lineWidth = 3.5 + corruption * 9;
@@ -352,7 +558,7 @@ export class MimicEntity {
         }
         context.strokeStyle = "rgba(42,24,29,0.6)";
         context.lineWidth = 1 + corruption * 1.8;
-        const fissures = 3 + Math.floor(corruption * 8);
+        const fissures = identity === "blank" ? 2 : 2 + Math.floor(corruption * 9);
         for (let index = 0; index < fissures; index += 1) {
             const x = 83 + index * 9;
             const y = index % 2 ? 185 - index * 5 : 62 + index * 4;
@@ -380,9 +586,14 @@ export class MimicEntity {
             let parent = root;
             const lengths = arm ? [1.25, 1.15, 0.46] : [1.35, 1.25, 0.62];
             lengths.forEach((length, index) => {
-                const mesh = index < 2
-                    ? taperedLimb(`${name}-${index}`, this.scene, length, arm ? 0.17 : 0.21)
-                    : MeshBuilder.CreateBox(`${name}-${index}`, arm ? { width: 0.34, height: 0.48, depth: 0.18 } : { width: 0.38, height: 0.24, depth: 0.68 }, this.scene);
+                const mesh = index < 2 ? taperedLimb(name + "-" + index, this.scene, length, arm ? .17 : .21)
+                    : arm ? sculpt(name + "-hand", this.scene, [
+                        [-.24,0,0,-.045,.035],[-.205,.103,.048,-.04,.019],[-.124,.151,.065,-.026,.025],
+                        [.016,.161,.087,.014,.021],[.13,.11,.067,.021],[.23,0,0,.015]
+                    ], 8, 1) : sculpt(name + "-boot", this.scene, [
+                        [-.14,0,0,0,.10],[-.127,.151,.262,0,.092],[-.064,.18,.303,0,.093],
+                        [.019,.17,.270,0,.08],[.091,.138,.206,0,.045],[.16,.12,.138],[.20,0,0]
+                    ], 9, 1);
                 mesh.parent = parent;
                 mesh.position.y = -length * 0.52;
                 if (!arm && index === 2)
@@ -414,7 +625,7 @@ export class MimicEntity {
             piece.position = new Vector3((index % 3 - 1) * 0.32, 2.7 + Math.floor(index / 3) * 0.52, 0.31 + (index % 2) * 0.035);
             piece.scaling.z = 0.25;
             piece.rotation.z = (index % 2 ? 1 : -1) * 0.08;
-            piece.material = this.materials.solid("mimic-victim-fabric", colors[index % 6], 0.92);
+            piece.material = this.materials.solid("mimic-victim-fabric-" + index % 6, colors[index % 6], 0.92);
             this.clothing.push(piece);
         }
     }

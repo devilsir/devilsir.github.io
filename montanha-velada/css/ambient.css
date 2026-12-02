@@ -1,0 +1,67 @@
+/* Pequenas animações de ambiente: rajadas de vento, ondas no poço da cascata,
+   fumaça verde e janelas da cidade do capítulo III. (Raios de sol: css/cinema.css) */
+
+/* Rajadas de vento (js/wind.js): um trecho claro corre pelo traço e termina no caracol */
+.wind { position: absolute; left: 0; right: 0; top: var(--t, 12%); height: var(--h, 56%); pointer-events: none; }
+.wind svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.gust path {
+  fill: none; stroke-linecap: round;
+  stroke-dasharray: 0.3 1.6; stroke-dashoffset: 0.3;
+  animation: gust var(--dur) cubic-bezier(0.45, 0, 0.3, 1) var(--delay) infinite;
+}
+.gust .g-ink { stroke: rgba(40, 32, 24, 0.16); stroke-width: 6; }
+.gust .g-air { stroke: #fbf8ef; stroke-width: 2.4; }
+@keyframes gust {
+  0% { stroke-dashoffset: 0.3; opacity: 0; }
+  5% { opacity: 1; }
+  30% { opacity: 0.9; }
+  38% { stroke-dashoffset: -1; opacity: 0; }
+  100% { stroke-dashoffset: -1; opacity: 0; }
+}
+
+/* Água ao pé da cascata (js/water.js) */
+.pool {
+  position: absolute; pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 45%, #000 35%, transparent 70%);
+  mask-image: radial-gradient(ellipse at 50% 45%, #000 35%, transparent 70%);
+}
+.pool svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.wave-row {
+  fill: none; stroke: rgba(40, 33, 25, 0.65); stroke-width: 2.6; stroke-linecap: round;
+  animation: wave var(--dur) linear infinite;
+}
+.wave-row:nth-child(odd) { stroke: #fdfaf2; stroke-width: 3; }
+@keyframes wave { to { transform: translateX(calc(var(--len) * var(--dir) * 1px)); } }
+.ripple {
+  fill: none; stroke: #fdfaf2; stroke-width: 3;
+  transform-box: fill-box; transform-origin: center;
+  animation: ripple 3.6s ease-out var(--delay) infinite;
+}
+@keyframes ripple { from { transform: scale(0.12); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+
+/* Fumaça verde (js/smoke.js): baforadas que sobem e se abrem; força segue a névoa (--amount) */
+.green-smoke {
+  position: absolute; inset: 0; pointer-events: none;
+  opacity: var(--amount, 0); transition: opacity 0.8s;
+  mix-blend-mode: screen;
+}
+.green-smoke i {
+  position: absolute; width: var(--sz); aspect-ratio: 1.5; border-radius: 50%;
+  margin-left: calc(var(--sz) / -2);
+  background: radial-gradient(closest-side, rgba(160, 235, 70, 0.5), rgba(110, 200, 40, 0.22) 55%, transparent);
+  animation: smoke var(--dur) cubic-bezier(0.2, 0.5, 0.4, 1) var(--delay) infinite;
+}
+@keyframes smoke {
+  0% { transform: translate(0, 0) scale(0.25); opacity: 0; }
+  20% { opacity: 0.95; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.7); opacity: 0; }
+}
+
+/* Janelas da cidade: tremulam e se apagam quando a névoa chega (classe .out via js/blight.js) */
+.city-lights rect { animation: flicker var(--fd) ease-in-out var(--d) infinite; transition: opacity 1.4s ease; }
+.city-lights rect.out { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gust path, .wave-row, .ripple, .green-smoke i, .city-lights rect { animation: none; }
+  .gust path { opacity: 0; }
+}

@@ -99,7 +99,26 @@ const SOURCES = {
     rename: (n) => n.replace(/^mixamorig:?/, ''),
     material: { metalness: 0 },
   },
-  // Jerry (Entidade 7) é procedural: game/jerry/bird.js (os .glb antigos não são mais carregados).
+  // Jerry (Entidade 7): arara-azul-grande esculpida e animada (Blender → GLB com 12 clipes).
+  jerry: {
+    url: new URL('../models/arara_azul.glb', import.meta.url).href,
+    unitScale: 1.0,
+    rawOrigin: true,
+    clips: {
+      idle: '01_Perched_Idle',
+      squawk: '02_Perched_Squawk_Flap',
+      flight: '03_Flight_Cycle',
+      glide: '04_Flight_Glide',
+      eat: '05_Eat_Seeds_Claw',
+      grab: '06_Grab_Reach_Claw',
+      talk: '07_Talking',
+      attack: '08_Attack_Lunge',
+      mindControl: '09_Mind_Control_Purple',
+      swoop: '10_Attack_Swoop_Dive',
+      walk: '11_Ground_Walk',
+      groundIdle: '12_Ground_Idle',
+    },
+  },
 };
 
 /**
@@ -307,7 +326,52 @@ function retarget(key, fromKey = templates.get(key)?.src.clipsFrom, names = RETA
 }
 
 const templates = new Map();
+const readyResolvers = new Map();
+const readyPromises = new Map();
 let loadPromise = null;
+
+function markReady(key) {
+  const resolve = readyResolvers.get(key);
+  if (resolve) {
+    resolve(templates.has(key));
+    readyResolvers.delete(key);
+  }
+}
+
+/** Promessa resolvida assim que o modelo `key` termina de carregar (antes dos outros). */
+export function whenModelReady(key) {
+  if (templates.has(key)) return Promise.resolve(true);
+  if (!SOURCES[key]) return Promise.resolve(false);
+  if (!readyPromises.has(key)) {
+    readyPromises.set(key, new Promise((resolve) => readyResolvers.set(key, resolve)));
+  }
+  if (!loadPromise) loadSingleModel(key);
+  return readyPromises.get(key);
+}
+
+/** Carrega apenas um modelo GLB avulso (útil para visualizadores sem baixar todos os NPCs). */
+export function loadSingleModel(key) {
+  if (templates.has(key)) return Promise.resolve(true);
+  const src = SOURCES[key];
+  if (!src || src.fbx) return loadModels().then(() => templates.has(key));
+  if (!readyPromises.has(key)) {
+    readyPromises.set(key, new Promise((resolve) => readyResolvers.set(key, resolve)));
+  }
+  const loader = makeLoader();
+  loader.load(
+    src.url,
+    (gltf) => {
+      try { prepare(key, gltf); } catch (e) { console.warn(`[models] falha ao preparar ${key}:`, e); }
+      markReady(key);
+    },
+    undefined,
+    (err) => {
+      console.warn(`[models] não foi possível carregar ${key} (${src.url}):`, err);
+      markReady(key);
+    }
+  );
+  return readyPromises.get(key);
+}
 
 /** GLTFLoader + suporte mínimo a KHR_materials_pbrSpecularGlossiness (removido do three.js). */
 function makeLoader() {
@@ -404,30 +468,34 @@ function prepare(key, gltf) {
   const holder = new THREE.Group();
   holder.add(scene);
   if (src.turn) scene.rotation.y += src.turn;
-  // pose de repouso como veio no arquivo (T-pose): o retarget precisa dela depois da medição
-  const rest = [];
-  scene.traverse((o) => o.isBone && rest.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]));
-  let mixer = null;
-  if (clips.idle) {
-    mixer = new THREE.AnimationMixer(scene);
-    mixer.clipAction(clips.idle).play();
-    mixer.update(0);
-  }
-  const box = measure(holder);
-  const size = box.getSize(new THREE.Vector3());
-  const s = src.unitScale || (src.fitSize ? src.fitSize / Math.max(size.x, size.y, size.z) : src.height / size.y);
-  scene.scale.multiplyScalar(s);
-  const center = box.getCenter(new THREE.Vector3()).multiplyScalar(s);
-  scene.position.multiplyScalar(s);
-  scene.position.x -= center.x;
-  scene.position.z -= center.z;
-  scene.position.y -= src.fitSize ? center.y : box.min.y * s;
-  mixer?.stopAllAction();
-  mixer?.uncacheRoot(scene);
-  for (const [o, p, q, sc] of rest) {
-    o.position.copy(p);
-    o.quaternion.copy(q);
-    o.scale.copy(sc);
+  if (src.rawOrigin) {
+    if (src.unitScale && src.unitScale !== 1) scene.scale.multiplyScalar(src.unitScale);
+  } else {
+    // pose de repouso como veio no arquivo (T-pose): o retarget precisa dela depois da medição
+    const rest = [];
+    scene.traverse((o) => o.isBone && rest.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]));
+    let mixer = null;
+    if (clips.idle) {
+      mixer = new THREE.AnimationMixer(scene);
+      mixer.clipAction(clips.idle).play();
+      mixer.update(0);
+    }
+    const box = measure(holder);
+    const size = box.getSize(new THREE.Vector3());
+    const s = src.unitScale || (src.fitSize ? src.fitSize / Math.max(size.x, size.y, size.z) : src.height / size.y);
+    scene.scale.multiplyScalar(s);
+    const center = box.getCenter(new THREE.Vector3()).multiplyScalar(s);
+    scene.position.multiplyScalar(s);
+    scene.position.x -= center.x;
+    scene.position.z -= center.z;
+    scene.position.y -= src.fitSize ? center.y : box.min.y * s;
+    mixer?.stopAllAction();
+    mixer?.uncacheRoot(scene);
+    for (const [o, p, q, sc] of rest) {
+      o.position.copy(p);
+      o.quaternion.copy(q);
+      o.scale.copy(sc);
+    }
   }
   const gait = { ...DEFAULT_GAIT, ...(src.rocketbox ? rbSpeed[src.rocketbox] : {}), ...(src.gait || {}) };
   templates.set(key, { root: holder, clips, src, gait, gltfClips: gltf.animations });
@@ -468,6 +536,7 @@ export function loadModels(onProgress = () => {}) {
                 console.warn(`[models] falha ao preparar ${key}:`, e);
               }
               progress[key] = 1;
+              markReady(key);
               report();
               resolve();
             },
@@ -478,6 +547,7 @@ export function loadModels(onProgress = () => {}) {
             (err) => {
               console.warn(`[models] não foi possível carregar ${key} (${SOURCES[key].url}) — usando modelo procedural.`, err);
               progress[key] = 1;
+              markReady(key);
               report();
               resolve();
             }

@@ -4,6 +4,186 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { fittedMesh, joinDetails, sculpt, taperedLimb } from "./HorrorMesh.js";
+const clamp01 = (value) => Math.max(0, Math.min(1, value));
+const smooth = (value) => { const t = clamp01(value); return t * t * (3 - 2 * t); };
+const ATTACK_VISUALS = ["sweep", "grab", null, "hook", "charge"];
+
+export function createMimicStageRig(scene, materials, parent) {
+    const body = new TransformNode("mimic-boss-true-body", scene);
+    body.parent = parent;
+    const trueBodyParts = [], supportRigs = [], faces = [];
+    const cartilage = materials.solid("mimic-cured-leather", new Color3(.27, .127, .124), .78);
+    const char = materials.solid("mimic-charcoal-iron", new Color3(.16, .161, .177), .64, .50);
+    const brass = materials.solid("mimic-pitted-brass", new Color3(.46, .34, .18), .65, .58);
+    const porcelain = [
+        materials.solid("mimic-mask-faded-cream", new Color3(.76, .67, .52), .67),
+        materials.solid("mimic-mask-grey-porcelain", new Color3(.60, .63, .56), .63),
+        materials.solid("mimic-mask-aged-amber", new Color3(.66, .49, .36), .73)
+    ];
+    const hollow = materials.solid("mimic-mask-socket", new Color3(.036, .023, .033), .92);
+    const glass = materials.emissive("mimic-sealed-pilot-glass", new Color3(.70, .32, .11), .30);
+    const makeTube = (name, coords, radius, tessellation = 6) => MeshBuilder.CreateTube(name, {
+        path: coords.map(([x,y,z]) => new Vector3(x,y,z)), radius, tessellation, cap: 3
+    }, scene);
+    const node = (name, parent, x, y, z) => {
+        const root = new TransformNode(name, scene);
+        root.parent = parent;
+        root.position.set(x,y,z);
+        return root;
+    };
+    const inner = fittedMesh(sculpt("mimic-open-chest-recess", scene, [
+        [-1.38, 0, 0], [-1.18,.43,.32],[-.82,.54,.40],[-.32,.71,.49],[.16,.78,.52],[.61,.70,.38],
+        [.89,.50,.24,-.13],[1.05,.24,.19,-.24],[1.14,0,0,-.28]
+    ], 10, 1), body, hollow, 0, 3.38, .08);
+    trueBodyParts.push(inner);
+    const ribs = [], shunts = [];
+    for (const side of [-1, 1]) {
+        for (let row = 0; row < 4; row++) {
+            const y = 2.5 + row * .41 + (side > 0 ? .14 : 0);
+            const length = .67 + row * .095 + (side > 0 ? .10 : 0);
+            ribs.push(makeTube("mimic-arch-rib", [
+                [side*.13,y-.09,.55], [side*.42,y,.64],
+                [side*length,y+.12,.52], [side*(length+.05),y+.25,.19],
+                [side*(length-.07),y+.30,-.29]
+            ], .058 + row*.008));
+        }
+        ribs.push(makeTube("mimic-dorsal-carriage", [
+            [side*.24,2.14,-.33],[side*.62,3.04,-.49],[side*.84,3.96,-.54],
+            [side*1.20,4.75,-.51],[side*(side<0?1.26:1.01),5.51,-.48],
+            [side*(side<0?.88:.71),6.12,-.41],[side*.44,6.27,-.32]
+        ], side < 0 ? .092 : .074, 7));
+        shunts.push(makeTube("mimic-open-neck-piston", [
+            [side*.34,3.0,-.46],[side*.50,3.8,-.65],[side*.61,4.48,-.59],
+            [side*.42,5.17,-.39],[side*.25,5.49,-.18]
+        ], .047));
+    }
+    joinDetails("mimic-stage-cage", ribs, body, char);
+    joinDetails("mimic-dorsal-shunts", shunts, body, brass);
+    const plates = [];
+    for (const [x,y,z,width,tilt] of [[0,2.74,-.45,.54,.16],[.04,3.2,-.56,.68,-.15],[-.02,3.71,-.61,.78,.07],
+        [-.08,4.18,-.61,.69,-.23],[-.13,4.56,-.55,.52,.32],[.06,4.66,.47,.78,-.15]]) {
+        const plate = MeshBuilder.CreateBox("mimic-marked-armature", { width, height: .17, depth: .11 }, scene);
+        plate.position.set(x,y,z);
+        plate.rotation.z = tilt;
+        plates.push(plate);
+    }
+    joinDetails("mimic-reclaimed-harness", plates, body, brass);
+    const signals = [];
+    for (const x of [-.19, -.06, .11]) {
+        const lamp = MeshBuilder.CreateSphere("mimic-indicator-lens", { diameter: .077, segments: 6 }, scene);
+        lamp.position.set(x, 4.65 - x*.13, .542);
+        lamp.scaling.z = .60;
+        signals.push(lamp);
+    }
+    const lens = joinDetails("mimic-steady-amber-indicator", signals, body, glass);
+
+    for (const side of [-1, 1]) {
+        const long = side > 0;
+        const shoulder = node("mimic-stage-wing-" + side, body, side * .79, long ? 4.52 : 4.35, -.18);
+        const upperLength = long ? 1.73 : 1.46;
+        fittedMesh(sculpt("mimic-wing-upper-" + side, scene, [
+            [-upperLength-.17,0,0],[-upperLength-.04,.18,.15,side*.08,.03],
+            [-upperLength*.77,.17,.16,side*.09,-.07],[-upperLength*.44,.22,.20,side*.10,-.03],
+            [-.18,.25,.24,side*.06,-.02],[.12,.21,.18,0,.03],[.31,0,0]
+        ], 8, 1), shoulder, cartilage, 0, 0, 0);
+        const elbow = node("mimic-stage-hook-joint-" + side, shoulder, side*.07, -upperLength, .07);
+        const foreLength = long ? 1.72 : 1.27;
+        const forearm = fittedMesh(sculpt("mimic-wing-hook-" + side, scene, [
+            [-foreLength-.07,0,0],[-foreLength+.04,.11,.12,-side*.11,.16],[-foreLength*.66,.13,.14,-side*.04,.09],
+            [-foreLength*.32,.17,.14,side*.08,.03],[-.20,.18,.16,side*.05,.01],[.04,.19,.16],[.19,0,0]
+        ], 8, 1), elbow, char, 0, 0, 0);
+        const hingePlate = MeshBuilder.CreateCylinder("mimic-hook-indexed-bearing", {height:.09,diameter:.46,tessellation:8},scene);
+        fittedMesh(hingePlate,elbow,brass,side*.162,.052,.010);
+        hingePlate.rotation.z = Math.PI*.5;
+        const hook = node("mimic-hook-finger-pivot-"+side,elbow,0,-foreLength,.10);
+        const teeth = [];
+        for (let tooth = 0; tooth < 3; tooth++) {
+            const tine = taperedLimb("mimic-finger-tine", scene, (long?.72:.60) - tooth*.10, .072-tooth*.012, 6);
+            tine.position.set(side*(-.14 + tooth*.09), -.11-tooth*.035, .10+tooth*.11);
+            tine.rotation.set(-.38-tooth*.16, 0, side*(.19+tooth*.19));
+            teeth.push(tine);
+        }
+        joinDetails("mimic-wing-three-hooks-" + side, teeth, hook, porcelain[long ? 1 : 2]);
+        trueBodyParts.push(forearm);
+        supportRigs.push({ side, shoulder, elbow, hook });
+    }
+
+    for (let index = 0; index < 3; index++) {
+        const plate = [
+            [-.50,3.31,.66,-.47,1.02],
+            [.15,3.94,.75,.16,.96],
+            [.52,2.95,.65,.49,.88]
+        ][index];
+        const [x,y,z,roll,scale] = plate;
+        const face = fittedMesh(sculpt("mimic-moving-face-" + index, scene, [
+            [-.376,0,0,.018,.032],[-.32,.126,.071,.012,.03],[-.16,.187,.130,-.011,.016],
+            [.015,.211,.143,-.021,.019],[.135,.238,.136,-.018,.012],
+            [.265,.192,.092,-.031],[.339,.096,.061,-.031,-.015],[.37,0,0,-.042,-.03]
+        ], 12, 1), body, porcelain[index], x,y,z);
+        face.scaling.setAll(scale);
+        face.rotation.z = roll;
+        const openings = [];
+        for (const side of [-1, 1]) {
+            const eye = MeshBuilder.CreateSphere("mimic-mask-deep-socket", { diameter: .14, segments: 6 }, scene);
+            eye.position.set(side*.096, .095+side*(index === 1?.016:.025), .136);
+            eye.scaling.set(.85, index === 1?.57:.80, .44);
+            eye.rotation.z = side*(index === 1?.15:.37);
+            openings.push(eye);
+        }
+        const mouth = MeshBuilder.CreateSphere("mimic-mask-hollow-voice", { diameter: .16, segments: 6 }, scene);
+        mouth.position.set(.014,-.157,.14);
+        mouth.scaling.set(index === 1?.91:.52,index === 1?.46:1.12,.40);
+        mouth.rotation.z = index===1?-.25:.15;
+        openings.push(mouth);
+        const crack = MeshBuilder.CreateBox("mimic-mask-crazing", { width: .020, height: .22, depth: .028 }, scene);
+        crack.position.set(index === 1 ? -.132 : .132,index===2?-.097:.158,.123);
+        crack.rotation.z = index===1?-.56:.65;
+        openings.push(crack);
+        joinDetails("mimic-mask-cavities-" + index, openings, face, hollow);
+        const jaw = index === 1 ? node("mimic-central-mask-jaw-hinge", face, .012, -.17, .108) : null;
+        if (jaw) {
+            fittedMesh(sculpt("mimic-central-fissured-chin",scene,[
+                [-.17,0,0,.02,.02],[-.12,.063,.036,.012,.026],[-.068,.108,.049,.007,.029],
+                [-.018,.12,.035,.01,.019],[.027,.079,.016,0,.011],[.039,0,0]
+            ],8,1),jaw,porcelain[index],0,0,0);
+        }
+        faces.push({ face,z,roll,scale,side: index-1,jaw });
+    }
+
+    body.setEnabled(false);
+    return { root:body, trueBodyParts, supportRigs, faces, lens };
+}
+// Same scaffold in the chapel reveal, the arena and the catalogue.
+// The struts are behind the intact costume first; individually pivot to the
+// exact idle angles used in the arena, avoiding a second boss at the handoff.
+export function poseMimicStageEmergence(rig, progress, calm = false) {
+    const p = clamp01(Number.isFinite(progress) ? progress : 0);
+    const frame = smooth((p-.29)/.60);
+    const { root, supportRigs, faces, lens } = rig;
+    root.setEnabled(p>.29);
+    root.scaling.set(.44 + frame*.56, .85 + frame*.15, .49 + frame*.51);
+    root.position.set(0,.23*(1-frame),-.33*(1-frame));
+    for (const { side, shoulder, elbow, hook } of supportRigs) {
+        const right = side > 0;
+        const opening = smooth((p-(right?.49:.42))/(right?.44:.43));
+        const weight = calm ? 0 : Math.sin(opening*Math.PI)*.09;
+        shoulder.rotation.set((1-opening)*.67 + weight, 0,
+            side*((right?1.04:.78)*opening+(1-opening)*.07));
+        elbow.rotation.set(.17-(1-opening)*.78,side*.12,-side*(right?.84:.64)*opening);
+        hook.rotation.set((1-opening)*.39,0,0);
+    }
+    for (const { face, z, roll, scale, side, jaw } of faces) {
+        const mounted = smooth((p-(.49+(side+1)*.043))/.31);
+        face.setEnabled(mounted > .001);
+        face.scaling.setAll(scale*(.53+.47*mounted));
+        face.rotation.set((1-mounted)*.61,side*(1-mounted)*.44,roll);
+        face.position.z=z-.31*(1-mounted);
+        if (jaw) jaw.rotation.x=mounted*(1-mounted)*(calm?.11:.46);
+    }
+    lens.setEnabled(p>.57);
+    lens.visibility = smooth((p-.57)/.22);
+}
+
 export class MimicBoss {
     state = "not-started";
     phase = 0;
@@ -27,6 +207,10 @@ export class MimicBoss {
     trueBodyRoot;
     trueBodyParts = [];
     faces = [];
+    supportRigs = [];
+    foundationTime = 0;
+    strikeEcho = 0;
+    strikeVisual = "sweep";
     afterimages = [];
     discoveredEvidence = new Set();
     roundEvidence = new Set();
@@ -87,9 +271,12 @@ export class MimicBoss {
         this.settings = settings;
         this.arenaCenter = arenaCenter.clone();
         this.callbacks = callbacks;
-        this.trueBodyRoot = new TransformNode("mimic-boss-true-body", scene);
-        this.trueBodyRoot.parent = this.mimic.getRoot();
-        this.buildTrueBodyFoundation();
+        this.stageRig = this.mimic.getStageRig?.() ?? createMimicStageRig(scene, materials, this.mimic.getRoot());
+        this.trueBodyRoot = this.stageRig.root;
+        this.supportRigs = this.stageRig.supportRigs;
+        this.trueBodyParts = this.stageRig.trueBodyParts;
+        this.faces = this.stageRig.faces;
+        this.lens = this.stageRig.lens;
         this.setTrueBodyVisible(false);
     }
     applySettings(settings) {
@@ -146,7 +333,6 @@ export class MimicBoss {
         this.weaknessWindow = Math.max(0, this.weaknessWindow - deltaSeconds);
         this.tacticalWindow = Math.max(0, this.tacticalWindow - deltaSeconds);
         this.mimic.update(deltaSeconds);
-        this.animateTrueBody(deltaSeconds);
         this.updateAfterimages(deltaSeconds);
         if (this.state === "identities")
             this.updateIdentityPhase(deltaSeconds);
@@ -156,6 +342,7 @@ export class MimicBoss {
             this.updateCollapsePhase(deltaSeconds);
         else if (this.state === "post-defeat")
             this.updatePostDefeat(deltaSeconds);
+        this.animateTrueBody(deltaSeconds);
     }
     revealEvidence(evidence) {
         this.discoveredEvidence.add(evidence);
@@ -394,6 +581,7 @@ export class MimicBoss {
         this.health = Math.min(100, Math.max(52, this.health));
         this.stateClock = 0;
         this.attackClock = 2.2;
+        this.strikeEcho = 0;
         this.mimic.setIdentity("composite", true);
         this.mimic.setPosition(this.arenaCenter.add(new Vector3(0, 0, 7)), Math.PI);
         this.setTrueBodyVisible(true);
@@ -424,20 +612,14 @@ export class MimicBoss {
         if (this.pendingStrike) {
             const strike = this.pendingStrike;
             strike.remaining -= deltaSeconds;
-            const tense = Math.max(0, Math.min(1, 1 - strike.remaining / strike.duration));
-            this.mimic.head.rotation.z = -tense * 0.24;
-            this.mimic.torso.rotation.z = tense * 0.14;
-            for (const part of this.trueBodyParts) {
-                if (part.name.includes("support")) part.rotation.x = -tense * 0.45;
-            }
             if (strike.remaining <= 0) {
                 const facing = strike.facing;
                 const offset = player.subtract(root.position);
                 const toward = Math.hypot(offset.x, offset.z);
                 const inArc = offset.x * Math.sin(facing) + offset.z * Math.cos(facing) >= toward * 0.58;
                 this.pendingStrike = null;
-                this.mimic.head.rotation.z = 0;
-                this.mimic.torso.rotation.z = 0;
+                this.strikeVisual = strike.visual ?? "sweep";
+                this.strikeEcho = strike.charge ? 0 : .68;
                 if (strike.charge) {
                     this.charging = true;
                     this.chargeStart.copyFrom(root.position);
@@ -461,6 +643,8 @@ export class MimicBoss {
             if (hitsPlayer) this.callbacks.onPlayerDamaged(18, "o impacto pesado atravessa a plataforma");
             if (blocked || hitsPlayer || this.chargeProgress >= 1) {
                 this.charging = false;
+                this.strikeEcho = .86;
+                this.strikeVisual = "charge";
                 this.attackClock = blocked ? 2.9 : 2.1;
                 if (blocked) this.ui.showSoundCaption("o corpo composto choca-se contra a cobertura");
             }
@@ -485,7 +669,7 @@ export class MimicBoss {
         } else {
             const [seconds, reach, damage, caption] = attacks[pattern];
             const duration = seconds * this.extendedWindowMultiplier;
-            this.pendingStrike = { duration, remaining: duration, reach, damage, caption, facing: root.rotation.y, charge: pattern === 4 };
+            this.pendingStrike = { duration, remaining: duration, reach, damage, caption, facing: root.rotation.y, charge: pattern === 4, visual: ATTACK_VISUALS[pattern] };
             if (pattern === 3) this.audio.playJesseFalseCue(root.position);
             this.ui.showSoundCaption(caption, Math.round(duration * 1000));
         }
@@ -629,88 +813,95 @@ export class MimicBoss {
         if (distance > 0.1)
             root.rotation.y = Math.atan2(toward.x, toward.z);
     }
-    buildTrueBodyFoundation() {
-        const wetSkin = this.materials.solid("mimic-wet-skin", new Color3(0.37, 0.21, 0.18), 0.43, 0.02);
-        const scar = this.materials.solid("mimic-scar", new Color3(0.32, 0.105, 0.11), 0.78);
-        const cable = this.materials.solid("mimic-cable", new Color3(0.16, 0.145, 0.15), 0.52, 0.61);
-        const mask = this.materials.solid("mimic-borrowed-mask", new Color3(0.6, 0.53, 0.46), 0.59);
-        const hollow = this.materials.solid("mimic-hollow", new Color3(0.028, 0.013, 0.022), 0.9);
-        const ribs = [];
-        for (let index = 0; index < 6; index += 1) {
-            const rib = taperedLimb("mimic-chest-brace", this.scene, 0.73 + index % 3 * 0.2, 0.085, 6);
-            rib.position.set((index % 2 ? 1 : -1) * 0.37, 3.13 + index * 0.25, 0.46);
-            rib.rotation.z = (index % 2 ? 1 : -1) * (0.51 + index * 0.14);
-            ribs.push(rib);
-        }
-        joinDetails("mimic-splayed-ribs", ribs, this.trueBodyRoot, cable);
-        for (const side of [-1, 1]) {
-            const support = taperedLimb(`mimic-support-${side}`, this.scene, side < 0 ? 2.42 : 2.66, 0.17);
-            support.parent = this.trueBodyRoot;
-            support.position.set(side * 1.14, side < 0 ? 4.14 : 4.36, -0.24);
-            support.rotation.z = side * (side < 0 ? 0.98 : 1.19);
-            support.material = wetSkin;
-            support.isPickable = false;
-            this.trueBodyParts.push(support);
-            const outer = taperedLimb("mimic-elbow-blade", this.scene, side < 0 ? 1.63 : 1.94, 0.13);
-            fittedMesh(outer, support, scar, side * -0.52, -0.94, 0.16);
-            outer.rotation.z = side * -1.03;
-            const hook = taperedLimb("mimic-limb-hook", this.scene, 0.72, 0.09, 6);
-            fittedMesh(hook, outer, mask, side * 0.13, -0.72, 0.13);
-            hook.rotation.set(0.52, 0, side * 0.54);
-        }
-        for (let index = 0; index < 4; index += 1) {
-            const patch = taperedLimb(`mimic-victim-patch-${index}`, this.scene, 0.72, 0.27, 7);
-            patch.parent = this.trueBodyRoot;
-            patch.position.set((index % 2 ? 1 : -1) * (0.38 + index * 0.07), 2.55 + index * 0.49, 0.36);
-            patch.rotation.z = index % 2 ? 0.97 : -0.71;
-            patch.material = scar;
-            patch.isPickable = false;
-            this.trueBodyParts.push(patch);
-        }
-        for (let index = 0; index < 3; index += 1) {
-            const face = sculpt(`mimic-moving-face-${index}`, this.scene, [
-                [-0.36, 0, 0], [-0.30, 0.12, 0.075, 0.05], [-0.09, 0.19, 0.13],
-                [0.11, 0.25, 0.12, -0.03], [0.25, 0.16, 0.065, -0.04], [0.3, 0, 0]
-            ], 8, 1);
-            face.parent = this.trueBodyRoot;
-            face.position.set((index - 1) * 0.40, 3.14 + (index % 2) * 0.68, 0.62);
-            face.rotation.z = (index - 1) * 0.46;
-            face.material = mask;
-            face.isPickable = false;
-            const openings = [];
-            for (const side of [-1, 1]) {
-                const eye = MeshBuilder.CreateSphere("mimic-mask-empty-eye", { diameter: 0.12, segments: 6 }, this.scene);
-                eye.position.set(side * 0.107, 0.087 + side * 0.02, 0.109);
-                eye.scaling.set(0.75, 1.2, 0.45);
-                openings.push(eye);
-            }
-            const mouth = MeshBuilder.CreateSphere("mimic-mask-empty-mouth", { diameter: 0.15, segments: 6 }, this.scene);
-            mouth.position.set(0.02, -0.146, 0.126);
-            mouth.scaling.set(0.65, 1.35, 0.44);
-            openings.push(mouth);
-            joinDetails(`mimic-mask-cavities-${index}`, openings, face, hollow);
-            this.faces.push(face);
-        }
-    }
     setTrueBodyVisible(visible) {
-        this.trueBodyRoot.setEnabled(visible);
+        if (visible) poseMimicStageEmergence(this.stageRig,1);
+        else this.trueBodyRoot.setEnabled(false);
     }
     animateTrueBody(deltaSeconds) {
-        if (!this.trueBodyRoot.isEnabled())
+        if (!this.trueBodyRoot.isEnabled() || this.mimic.revealing || this.mimic.previewRevealActive) return;
+        this.foundationTime += Math.max(0, deltaSeconds);
+        const down = this.state === "post-defeat" || this.state === "stopped" || this.state === "complete";
+        const openingClock = this.state === "true-body" ? clamp01(this.stateClock/1.35) : 1;
+        if (openingClock < 1 && !this.pendingStrike && !this.charging) {
+            poseMimicStageEmergence(this.stageRig,.43 + .57*openingClock,Boolean(this.settings.reducedCameraShake));
             return;
-        const time = performance.now() * 0.001;
-        this.trueBodyParts.forEach((part, index) => {
-            if (part.name.includes("support"))
-                part.rotation.x = Math.sin(time * (1.1 + index * 0.08) + index) * 0.11;
-            if (part.name.includes("patch"))
-                part.scaling.z = 0.24 + Math.sin(time * 1.8 + index) * 0.025;
-        });
-        this.faces.forEach((face, index) => {
-            face.rotation.y = Math.sin(time * 0.7 + index) * 0.25;
-            face.position.z = 0.62 + Math.sin(time * 1.2 + index) * 0.035;
-        });
-        if (this.state === "post-defeat")
-            this.trueBodyRoot.rotation.y += deltaSeconds * 0.01;
+        }
+        const opening = 1;
+        const strike = this.pendingStrike;
+        if (strike) {
+            this.poseStrike(this.foundationTime, strike.visual ?? "sweep",
+                smooth(1 - strike.remaining / strike.duration), 0, opening, down);
+        } else if (this.charging) {
+            this.poseStrike(this.foundationTime, "charge", .44, .82, opening, down);
+        } else if (this.strikeEcho > 0 && !down) {
+            this.strikeEcho = Math.max(0,this.strikeEcho - deltaSeconds);
+            const recovery = this.strikeEcho / (this.strikeVisual === "charge" ? .86 : .68);
+            this.poseStrike(this.foundationTime, this.strikeVisual, 0, smooth(recovery), opening, down);
+        } else {
+            this.poseStrike(this.foundationTime, "sweep", 0, 0, opening, down);
+        }
+    }
+    poseCombatPreview(time, mode = "sweep") {
+        const pattern = mode === "recover" ? "charge" : mode;
+        if (mode === "recover") {
+            this.poseStrike(time, pattern, 0, smooth(1 - (time % 2.7) / 1.1), 1, false);
+            return;
+        }
+        const p = time % 3.3;
+        this.poseStrike(time, pattern, p < 1.25 ? smooth((p - .33) / .92) : 0,
+            p >= 1.25 ? smooth(1 - (p - 1.25) / .91) : 0, 1, false);
+    }
+    poseStrike(time, mode, windup, release, opened, down) {
+        const breathe = Math.sin(time * 1.35) * (down ? .009 : .04);
+        for (const { side, shoulder, elbow, hook } of this.supportRigs) {
+            const right = side > 0;
+            let lift = 0, opening = 0, fold = 0, reach = 0;
+            if (mode === "sweep") {
+                opening = .59*windup - .30*release;
+                lift = -.23*windup - .68*release;
+                fold = -side*.28*windup + side*.15*release;
+                reach = -.30*release;
+            } else if (mode === "grab") {
+                opening = .24*windup - .52*release;
+                lift = -.40*windup - .67*release;
+                fold = side*.42*windup - side*.16*release;
+                reach = -.54*release;
+            } else if (mode === "hook") {
+                opening = (right?.52:-.12)*windup + (right?.15:-.10)*release;
+                lift = (right?-.60:.08)*windup - (right?.92:.22)*release;
+                fold = (right?.62:-.11)*windup;
+                reach = (right?-.72:-.13)*release;
+            } else {
+                opening = -.21*windup + .18*release;
+                lift = .34*windup - .84*release;
+                fold = side*.21*windup;
+                reach = -.48*release;
+            }
+            shoulder.rotation.set(lift + breathe + (1-opened)*.64, 0,
+                side*((right?1.04:.78)*opened + opening + (down?-.28:0)));
+            elbow.rotation.set(.17 + reach - (1-opened)*.45,
+                side*(.12+.18*release),
+                -side*((right?.84:.64)*opened) + fold);
+            const pinch = mode === "grab" ? .30*windup - .43*release : .17*windup - .27*release;
+            hook.rotation.set(pinch, side*.07*release, side*.10*windup);
+        }
+        for (const { face, z, roll, side, jaw } of this.faces) {
+            const phase = time * 1.1 + side * 1.4;
+            face.rotation.y = Math.sin(phase) * (down?.033:.19) + side*(.19*windup-.21*release);
+            face.rotation.x = .13*windup - .25*release + (1-opened)*.55;
+            face.rotation.z = roll + Math.sin(phase * .78) * (down?.013:.07);
+            face.position.z = z + (opened-1)*.15 + breathe + .10*release;
+            if (jaw) jaw.rotation.x = down ? -.026 : -.18*windup + .31*release + breathe*.44;
+        }
+        if (this.mimic.identity === "composite" && !this.mimic.revealing && !down) {
+            const hook = mode === "hook";
+            this.mimic.head.rotation.z = (hook ? .22 : -.17)*windup + .13*release + breathe;
+            this.mimic.torso.rotation.z = -.1*windup + .12*release;
+            this.mimic.limbs.leftArm.rotation.z = -.21 - .48*windup + .12*release;
+            this.mimic.limbs.rightArm.rotation.z = .30 + (hook?.60:.47)*windup - .15*release;
+            this.mimic.limbs.leftArm.rotation.x = -.22*windup - .54*release;
+            this.mimic.limbs.rightArm.rotation.x = -.39*windup - (hook?.92:.61)*release;
+        }
     }
     spawnAfterimages(count) {
         this.clearAfterimages();

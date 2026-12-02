@@ -11,6 +11,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { MannequinSystem } from "../entities/MannequinSystem.js";
+import { buildJesseBox } from "./JesseBox.js";
 export const CHAPTER2_ITEMS = {
     energyCell1: { id: "energyCell1", name: "Célula de energia I", description: "Célula cerâmica retirada da sala de espelhos." },
     energyCell2: { id: "energyCell2", name: "Célula de energia II", description: "Célula industrial recuperada no depósito de manequins." },
@@ -1286,24 +1287,16 @@ export class Chapter2World {
         musicBoxMarker.parent = this.root;
         musicBoxMarker.position = new Vector3(2.5, 0.4, 518);
         musicBoxMarker.material = this.materials.get("wood", 1);
+        const backdrop = buildJesseBox(this.scene, this.materials, this.root, new Vector3(0, 0, 540),
+            { name: "chapter3-jack-box-foreshadowing" });
+        backdrop.root.rotation.y = Math.PI;
+        backdrop.root.scaling.set(11 / 4.58, 8 / 3.295, 9 / 4.58);
         const jackBox = MeshBuilder.CreateBox("chapter3-jack-box-silhouette", { width: 11, height: 8, depth: 9 }, this.scene);
         jackBox.parent = this.root;
-        jackBox.position = new Vector3(0, 4, 540);
-        jackBox.material = this.materials.get("wood", 0);
+        jackBox.position.set(0, 4, 540);
+        jackBox.isVisible = false;
+        jackBox.isPickable = false;
         jackBox.checkCollisions = true;
-        for (let stripeIndex = 0; stripeIndex < 6; stripeIndex += 1) {
-            const stripe = MeshBuilder.CreateBox(`jack-box-stripe-${stripeIndex}`, { width: 11.1, height: 0.8, depth: 0.08 }, this.scene);
-            stripe.parent = this.root;
-            stripe.position = new Vector3(0, 0.7 + stripeIndex * 1.25, 535.45);
-            stripe.material = stripeIndex % 2 === 0
-                ? this.materials.solid("jack-red", new Color3(0.36, 0.035, 0.025), 0.75)
-                : this.materials.solid("jack-cream", new Color3(0.55, 0.48, 0.32), 0.82);
-        }
-        const lid = MeshBuilder.CreateBox("chapter3-jack-box-lid", { width: 12, height: 0.7, depth: 10 }, this.scene);
-        lid.parent = this.root;
-        lid.position = new Vector3(0, 8.3, 540);
-        lid.rotation.x = -0.35;
-        lid.material = this.materials.get("wood", 1);
     }
     createDocuments() {
         this.createDocument("modeling-shift", "BANCADA 02 | LIVRO DE TURNO", "23h10. No primeiro molde, o rosto saiu liso. No segundo, reconheci a menina da ficha M-04 antes de conferir o número. Ela pediu que eu ficasse olhando enquanto o outro funcionário fechava a porta. No formulário, marquei: peça fora de medida.", new Vector3(0.95, 1.045, 247.15));

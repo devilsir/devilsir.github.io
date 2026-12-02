@@ -1,4 +1,7 @@
+import { createParkingCar, poseParkingCarTrunk, setParkingCarHeadlights } from "./ParkingCar.js";
+import { attachPickupModel } from "../ui/CatalogItemModels.js";
 import { createInteriorProp } from "./InteriorDressing.js";
+import { buildChestDetails, CHEST_OPEN_ANGLE, setChestLidOpen } from "./ChestDetails.js";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -514,7 +517,8 @@ export class WorldBuilder {
         for (const [id, rig] of this.lootContainerRigs) {
             const opened = this.openedLootContainers.has(id);
             const looted = this.lootedContainers.has(id);
-            rig.hinge.rotation.copyFrom(opened ? rig.openRotation : Vector3.Zero());
+            if (rig.kind === "chest") setChestLidOpen(rig.hinge, opened, false);
+            else rig.hinge.rotation.copyFrom(opened ? rig.openRotation : Vector3.Zero());
             rig.door.checkCollisions = !opened;
             rig.contents.forEach((mesh) => mesh.setEnabled(opened && !looted));
         }
@@ -985,20 +989,8 @@ export class WorldBuilder {
             return;
         const token = ++this.carHeadlightFlashToken;
         const selected = this.carHeadlightSets[Math.floor(Math.random() * this.carHeadlightSets.length)];
-        const setEnabled = (enabled) => {
-            selected.material.emissiveColor = enabled
-                ? new Color3(1, 0.72, 0.32)
-                : new Color3(0.015, 0.012, 0.008);
-            selected.material.emissiveIntensity = enabled ? 3.8 : 0.05;
-            selected.lights.forEach((light) => {
-                light.intensity = enabled ? 28 : 0;
-            });
-        };
-        this.carHeadlightSets.forEach((set) => {
-            set.material.emissiveColor = new Color3(0.015, 0.012, 0.008);
-            set.material.emissiveIntensity = 0.05;
-            set.lights.forEach((light) => { light.intensity = 0; });
-        });
+        const setEnabled = (enabled) => setParkingCarHeadlights(selected, enabled);
+        this.carHeadlightSets.forEach((set) => setParkingCarHeadlights(set, false));
         setEnabled(true);
         window.setTimeout(() => {
             if (token !== this.carHeadlightFlashToken)
@@ -1020,96 +1012,20 @@ export class WorldBuilder {
         const positions = [new Vector3(-18, 0, 8), new Vector3(-5, 0, 17), new Vector3(12, 0, 8), new Vector3(22, 0, 19)];
         const emptyTrunkDescriptions = [
             "Há apenas um pneu murcho, jornais apodrecidos e um cheiro forte de mofo.",
-            "O forro foi rasgado. Restaram ferramentas enferrujadas que não servem para nada.",
-            "Cobertores úmidos e brinquedos quebrados ocupam o fundo do porta-malas.",
+            "Na caçamba riscada só restaram ferramentas enferrujadas que não servem para nada.",
+            "Cobertores úmidos e brinquedos quebrados ocupam o fundo do bagageiro.",
             "Caixas vazias deslizam pelo metal. Nada aqui pode ajudar você."
         ];
         positions.forEach((position, index) => {
-            const root = new TransformNode(`car-${index}`, this.scene);
+            const vehicle = createParkingCar(this.scene, this.materials, index);
+            const { root, headlights, variant } = vehicle;
+            const cargoTitle = variant.luggage.toUpperCase();
+            const cargoArticle = variant.id === "pickup" ? "A" : "O";
             root.position.copyFrom(position);
             root.rotation.y = index % 2 ? 0.12 : -0.08;
-            // Build the car body from separate panels. A single solid box previously
-            // occupied the entire trunk volume, so opening the lid revealed solid metal.
-            const carPaint = this.materials.get("metal", index);
-            const trunkLining = this.materials.solid(`car-trunk-lining-${index}`, new Color3(0.035, 0.038, 0.04), 0.96);
-            const bodyParts = [];
-            const addBodyPart = (name, size, position, material = carPaint) => {
-                const part = MeshBuilder.CreateBox(`${name}-${index}`, size, this.scene);
-                part.parent = root;
-                part.position.copyFrom(position);
-                part.material = material;
-                part.checkCollisions = true;
-                bodyParts.push(part);
-                return part;
-            };
-            addBodyPart("car-front-body", { width: 3.7, height: 1.1, depth: 4.55 }, new Vector3(0, 0.9, -1.28));
-            addBodyPart("car-rear-sill-left", { width: 0.42, height: 1.05, depth: 2.45 }, new Vector3(-1.64, 0.88, 2.35));
-            addBodyPart("car-rear-sill-right", { width: 0.42, height: 1.05, depth: 2.45 }, new Vector3(1.64, 0.88, 2.35));
-            addBodyPart("car-trunk-floor", { width: 3.0, height: 0.16, depth: 2.45 }, new Vector3(0, 0.43, 2.35), trunkLining);
-            addBodyPart("car-trunk-back", { width: 3.0, height: 1.05, depth: 0.18 }, new Vector3(0, 0.92, 3.52), trunkLining);
-            addBodyPart("car-trunk-front-wall", { width: 3.0, height: 0.86, depth: 0.18 }, new Vector3(0, 0.88, 1.16), trunkLining);
-            const cabin = MeshBuilder.CreateBox(`car-cabin-${index}`, { width: 3.25, height: 1.45, depth: 3.4 }, this.scene);
-            cabin.parent = root;
-            cabin.position = new Vector3(0, 1.95, -0.2);
-            cabin.scaling.x = 0.9;
-            cabin.material = this.materials.get("glass", index);
-            cabin.checkCollisions = true;
-            // Keep the original collision volume; only reshape the visible roof and windows.
-            cabin.visibility = 0;
-            cabin.isPickable = false;
-            const roof = MeshBuilder.CreateCylinder(`car-roofline-${index}`, { height: 1.25, diameterTop: 0.72, diameterBottom: 1, tessellation: 4 }, this.scene);
-            roof.bakeTransformIntoVertices(Matrix.RotationY(Math.PI / 4));
-            roof.parent = root;
-            roof.position = new Vector3(0, 1.95, -0.2);
-            roof.scaling = new Vector3(4.14, 1, 4.81);
-            roof.material = this.materials.solid("car-weathered-glass", new Color3(0.065, 0.083, 0.091), 0.39, 0.22);
-            roof.isPickable = false;
-            for (const side of [-1, 1]) {
-                for (const z of [-2.35, 2.35]) {
-                    const wheel = MeshBuilder.CreateCylinder(`car-wheel-${index}-${side}-${z}`, { height: 0.38, diameter: 0.82, tessellation: 12 }, this.scene);
-                    wheel.parent = root;
-                    wheel.position = new Vector3(side * 1.82, 0.55, z);
-                    wheel.rotation.z = Math.PI / 2;
-                    wheel.material = this.materials.solid("rubber", new Color3(0.025, 0.025, 0.024), 0.95);
-                }
-            }
-            const headlightMaterial = this.materials
-                .solid(`car-headlight-glass-${index}`, new Color3(0.22, 0.2, 0.14), 0.18, 0.08)
-                .clone(`car-headlight-material-${index}`);
-            headlightMaterial.emissiveColor = new Color3(0.015, 0.012, 0.008);
-            headlightMaterial.emissiveIntensity = 0.05;
-            const bulbs = [];
-            const lights = [];
-            for (const side of [-1, 1]) {
-                const bulb = MeshBuilder.CreateSphere(`car-headlight-bulb-${index}-${side}`, { diameter: 0.52, segments: 12 }, this.scene);
-                bulb.parent = root;
-                bulb.position = new Vector3(side * 1.08, 1.02, -3.62);
-                bulb.scaling = new Vector3(1, 0.7, 0.28);
-                bulb.material = headlightMaterial;
-                bulb.isPickable = false;
-                bulbs.push(bulb);
-                const light = new SpotLight(`car-headlight-beam-${index}-${side}`, new Vector3(side * 1.08, 1.02, -3.76), new Vector3(0, -0.07, -1), Math.PI / 3.3, 18, this.scene);
-                light.parent = root;
-                light.diffuse = new Color3(1, 0.78, 0.46);
-                light.specular = new Color3(1, 0.72, 0.38);
-                light.range = 26;
-                light.intensity = 0;
-                lights.push(light);
-            }
-            this.carHeadlightSets.push({ bulbs, lights, material: headlightMaterial });
-            // Every vehicle has a real, visible trunk lid and a generous invisible
-            // interaction volume behind the car. The large hotspot prevents the
-            // player from having to aim at the thin lid mesh.
-            const trunk = MeshBuilder.CreateBox(`car-trunk-lid-${index}`, { width: 3.35, height: 0.18, depth: 1.5 }, this.scene);
-            trunk.parent = root;
-            trunk.position = new Vector3(0, 1.55, 2.7);
-            trunk.material = this.materials.get("metal", index);
-            trunk.checkCollisions = false;
-            const trunkHandle = MeshBuilder.CreateBox(`car-trunk-handle-${index}`, { width: 0.72, height: 0.12, depth: 0.16 }, this.scene);
-            trunkHandle.parent = root;
-            trunkHandle.position = new Vector3(0, 1.47, 3.47);
-            trunkHandle.material = this.materials.solid(`car-trunk-handle-material-${index}`, new Color3(0.045, 0.045, 0.043), 0.65);
-            trunkHandle.isPickable = false;
+            this.carHeadlightSets.push(headlights);
+            // Keep a generous invisible interaction volume behind the car rather
+            // than requiring the player to aim at the thin lid mesh.
             const interactionZone = MeshBuilder.CreateBox(`car-trunk-interaction-${index}`, { width: 4.2, height: 2.6, depth: 2.8 }, this.scene);
             interactionZone.parent = root;
             interactionZone.position = new Vector3(0, 1.25, 3.45);
@@ -1150,10 +1066,10 @@ Pressione E novamente ou Esc para fechar.`);
             this.interaction.register(interactionZone, {
                 prompt: () => {
                     if (!this.openedCarTrunks.has(index))
-                        return "[E] ABRIR O PORTA-MALAS";
+                        return "[E] ABRIR " + cargoArticle + " " + cargoTitle;
                     if (index === this.fuelCarIndex && !this.fuelTaken)
                         return "[E] PEGAR O COMBUSTÍVEL";
-                    return "[E] EXAMINAR O PORTA-MALAS";
+                    return "[E] EXAMINAR " + cargoArticle + " " + cargoTitle;
                 },
                 maxDistance: 5.4,
                 priority: -1,
@@ -1161,19 +1077,14 @@ Pressione E novamente ou Esc para fechar.`);
                 onInteract: () => {
                     if (!this.openedCarTrunks.has(index)) {
                         this.openedCarTrunks.add(index);
-                        trunk.rotation.x = -1.18;
-                        trunk.position.y += 0.82;
-                        trunk.position.z -= 0.18;
-                        trunkHandle.rotation.x = -1.18;
-                        trunkHandle.position.y += 0.82;
-                        trunkHandle.position.z -= 0.18;
+                        poseParkingCarTrunk(vehicle, 1);
                         this.audio.impact(0.45);
                         if (index === this.fuelCarIndex && !this.fuelTaken) {
                             fuelParts.forEach((part) => part.setEnabled(true));
-                            showTrunkText("PORTA-MALAS", "Um galão de combustível está preso entre os objetos no fundo.");
+                            showTrunkText(cargoTitle, "Um galão de combustível está preso entre os objetos no fundo.");
                         }
                         else {
-                            showTrunkText("PORTA-MALAS", emptyTrunkDescriptions[index] ?? "Não há nada útil aqui.");
+                            showTrunkText(cargoTitle, emptyTrunkDescriptions[index] ?? "Não há nada útil aqui.");
                         }
                         return;
                     }
@@ -1188,7 +1099,7 @@ Pressione E novamente ou Esc para fechar.`);
                         return;
                     }
                     const alreadyEmpty = index === this.fuelCarIndex && this.fuelTaken;
-                    showTrunkText("PORTA-MALAS", alreadyEmpty ? "Só restaram marcas do galão e o cheiro de gasolina." : (emptyTrunkDescriptions[index] ?? "Não há nada útil aqui."));
+                    showTrunkText(cargoTitle, alreadyEmpty ? "Só restaram marcas do galão e o cheiro de gasolina." : (emptyTrunkDescriptions[index] ?? "Não há nada útil aqui."));
                 }
             });
         });
@@ -1496,6 +1407,7 @@ Pressione E novamente ou Esc para fechar.`);
         const key = MeshBuilder.CreateBox("electrical-panel-key", { width: 0.12, height: 0.03, depth: 0.55 }, this.scene);
         key.position = new Vector3(-16, 1.22, 68.9);
         key.material = this.materials.get("metal", 1);
+        attachPickupModel(key,"panelKey",this.materials,.55,Math.PI/2);
         this.interaction.register(key, {
             prompt: "[E] PEGAR CHAVE DO QUADRO ELÉTRICO",
             onInteract: () => {
@@ -1559,6 +1471,7 @@ Pressione E novamente ou Esc para fechar.`);
         crank.position = new Vector3(19.7, 1.4, 71.3);
         crank.rotation.z = Math.PI / 2;
         crank.material = this.materials.get("metal", 0);
+        attachPickupModel(crank,"crank",this.materials,.67);
         this.interaction.register(crank, {
             prompt: "[E] SOLTAR A MANIVELA DA MÁQUINA",
             onInteract: () => {
@@ -1659,6 +1572,7 @@ Pressione E novamente ou Esc para fechar.`);
         fuseVisual.position = new Vector3(0.28, 1.66, -0.12);
         fuseVisual.rotation.z = Math.PI / 2;
         fuseVisual.material = this.materials.solid("fuse-locker-fuse-material", new Color3(0.78, 0.66, 0.34), 0.38, 0.18);
+        attachPickupModel(fuseVisual,"fuse",this.materials,.73);
         fuseVisual.setEnabled(false);
         this.interaction.register(lockerDoor, {
             prompt: () => this.lockerOpened ? (this.fuseTaken ? "[E] EXAMINAR ARMÁRIO VAZIO" : "[E] RETIRAR O FUSÍVEL") : "[E] ABRIR ARMÁRIO EMPERRADO",
@@ -1688,6 +1602,7 @@ Pressione E novamente ou Esc para fechar.`);
         bandage.position = new Vector3(-10.8, 0.34, 82.2);
         bandage.rotation.y = 0.35;
         bandage.material = this.materials.solid("clean-bandage", new Color3(0.72, 0.69, 0.57), 0.92);
+        attachPickupModel(bandage,"bandage",this.materials,.61,Math.PI*.34);
         this.interaction.register(bandage, {
             prompt: "[E] PEGAR CURATIVO IMPROVISADO",
             onInteract: () => {
@@ -2175,13 +2090,14 @@ Pressione E novamente ou Esc para fechar.`);
             makePart("right", { width: 0.16, height: 0.82, depth: 1.5 }, new Vector3(1.17, 0.5, 0));
             hinge = new TransformNode(`${id}-hinge`, this.scene);
             hinge.parent = root;
-            hinge.position = new Vector3(0, 0.9, 0.75);
+            hinge.position = new Vector3(0, 0.94, 0.82);
             door = MeshBuilder.CreateBox(`${id}-door`, { width: 2.5, height: 0.18, depth: 1.65 }, this.scene);
             door.parent = hinge;
-            door.position = new Vector3(0, 0, -0.75);
+            door.position = new Vector3(0, 0.065, -0.82);
             door.material = shellMaterial;
             door.checkCollisions = true;
-            openRotation = new Vector3(1.28, 0, 0);
+            openRotation = new Vector3(CHEST_OPEN_ANGLE, 0, 0);
+            buildChestDetails(id, root, hinge, door, this.materials, { width: 2.5, depth: 1.65, height: 0.91, lidThickness: 0.18 });
             for (let index = 0; index < 3; index += 1) {
                 const loot = MeshBuilder.CreateBox(`${id}-loot-${index}`, { width: 0.45 + index * 0.12, height: 0.22, depth: 0.34 }, this.scene);
                 loot.parent = root;
@@ -2220,11 +2136,13 @@ Pressione E novamente ou Esc para fechar.`);
                 contents.push(loot);
             }
         }
-        const handle = MeshBuilder.CreateBox(`${id}-handle`, { width: 0.36, height: 0.13, depth: 0.14 }, this.scene);
-        handle.parent = door;
-        handle.position = kind === "chest" ? new Vector3(0, -0.12, -0.78) : new Vector3(0.48, 0, -0.1);
-        handle.material = this.materials.solid(`${id}-handle-material`, new Color3(0.4, 0.29, 0.11), 0.42, 0.42);
-        handle.isPickable = false;
+        if (kind !== "chest") {
+            const handle = MeshBuilder.CreateBox(`${id}-handle`, { width: 0.36, height: 0.13, depth: 0.14 }, this.scene);
+            handle.parent = door;
+            handle.position = new Vector3(0.48, 0, -0.1);
+            handle.material = this.materials.solid(`${id}-handle-material`, new Color3(0.4, 0.29, 0.11), 0.42, 0.42);
+            handle.isPickable = false;
+        }
         const hotspot = MeshBuilder.CreateBox(`${id}-interaction`, {
             width: kind === "chest" ? 3.2 : 2.5,
             height: kind === "chest" ? 2.2 : 3.8,
@@ -2235,7 +2153,7 @@ Pressione E novamente ou Esc para fechar.`);
         hotspot.visibility = 0;
         hotspot.checkCollisions = false;
         hotspot.metadata = { interactionHotspot: true, lootContainer: id };
-        this.lootContainerRigs.set(id, { hinge, door, contents, openRotation });
+        this.lootContainerRigs.set(id, { kind, hinge, door, contents, openRotation });
         this.interaction.register(hotspot, {
             prompt: () => this.lootedContainers.has(id)
                 ? "[E] EXAMINAR RECIPIENTE VAZIO"
@@ -2248,7 +2166,8 @@ Pressione E novamente ou Esc para fechar.`);
             onInteract: () => {
                 if (!this.openedLootContainers.has(id)) {
                     this.openedLootContainers.add(id);
-                    hinge.rotation.copyFrom(openRotation);
+                    if (kind === "chest") setChestLidOpen(hinge, true);
+                    else hinge.rotation.copyFrom(openRotation);
                     door.checkCollisions = false;
                     contents.forEach((mesh) => mesh.setEnabled(!this.lootedContainers.has(id)));
                     this.audio.impact(kind === "chest" ? 0.48 : 0.36);

@@ -1,126 +1,152 @@
-import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 
-const COLUMNS = 8;
-const ROWS = 6;
-const WIDTH = 64;
-const HEIGHT = 128;
-const CYCLE_SECONDS = 1.62;
-const TAU = Math.PI * 2;
+// Closed, tapered tongues with real depth. One low-poly mesh and one material;
+// no sprite sheet, camera-facing quad, texture upload or per-frame geometry.
+const vertex = `
+precision highp float;
+attribute vec3 position;
+attribute vec3 normal;
+attribute vec2 uv;
+uniform mat4 worldViewProjection;
+uniform mat4 world;
+uniform float flameTime;
+uniform float flameSway;
+uniform float flameFuel;
+varying vec3 vNormal;
+varying vec3 vWorld;
+varying vec3 vLocal;
+varying vec2 vFlame;
 
-function drawFrame(ctx, phase) {
-    const wave = (shift) => Math.sin(phase + shift);
-    const lean = wave(0.25) * 6 + Math.sin(phase * 2 - 0.8) * 4;
-    const height = 21 + wave(1.15) * 9 + Math.sin(phase * 3) * 4;
-    const root = 107;
-    const halo = ctx.createRadialGradient(32, 78, 4, 32, 78, 29);
-    halo.addColorStop(0, "rgba(255,90,7,0.28)");
-    halo.addColorStop(0.55, "rgba(255,69,0,0.10)");
-    halo.addColorStop(1, "rgba(255,45,0,0)");
-    ctx.fillStyle = halo;
-    ctx.fillRect(2, 49, 60, 59);
+void main() {
+    float h = uv.y;
+    float layer = uv.x;
+    float phase = layer * 6.9;
+    float t = flameTime;
+    float top = h * h;
+    vec3 p = position;
+    float spiral = atan(position.z + .0001, position.x + .0001);
+    float breath = sin(t * 10.0 - h * 9.0 + phase);
+    float ripple = sin(t * 16.8 - h * 13.0 + spiral * 3.0 + phase);
+    p.xz *= 1.0 + (breath * .16 + ripple * .055) * (.25 + h * .75);
+    p.y *= (0.83 + flameFuel * .17) * (1.0 + .12 * sin(t * 9.1 + phase) + .065 * sin(t * 17.9 + phase));
+    p.x += top * (.045 * sin(t * 7.7 - h * 5.3 + phase) - flameSway * .37);
+    p.z += top * (.032 * sin(t * 6.5 - h * 4.7 + phase));
+    vNormal = normalize(mat3(world) * normal);
+    vWorld = (world * vec4(p, 1.0)).xyz;
+    vLocal = p;
+    vFlame = uv;
+    gl_Position = worldViewProjection * vec4(p, 1.0);
+}
+`;
+const fragment = `
+precision highp float;
+uniform vec3 cameraPosition;
+uniform float flameTime;
+varying vec3 vNormal;
+varying vec3 vWorld;
+varying vec3 vLocal;
+varying vec2 vFlame;
 
-    const smoke = ctx.createLinearGradient(0, 74, 0, 4);
-    smoke.addColorStop(0, "rgba(97,50,35,0)");
-    smoke.addColorStop(0.45, "rgba(105,79,69,0.075)");
-    smoke.addColorStop(1, "rgba(100,90,90,0)");
-    ctx.fillStyle = smoke;
-    ctx.beginPath();
-    ctx.moveTo(28, 76);
-    ctx.bezierCurveTo(42, 50, 17 + lean, 40, 25 - lean, 6);
-    ctx.bezierCurveTo(37 - lean, 17, 31 + lean, 41, 36, 75);
-    ctx.closePath();
-    ctx.fill();
+void main() {
+    float h = vLocal.y;
+    float height = vFlame.y;
+    float layer = vFlame.x;
+    float t = flameTime;
+    vec3 viewDir = normalize(cameraPosition - vWorld);
+    float face = abs(dot(normalize(vNormal), viewDir));
+    float curl = sin(vLocal.x * 49.0 + vLocal.z * 33.0 - h * 38.0 + t * 13.0);
+    float crease = sin(vLocal.x * 67.0 - vLocal.z * 51.0 + h * 45.0 - t * 9.0);
+    float detail = 0.50 + .23 * curl + .12 * crease;
+    float hot = (1.0 - smoothstep(.072, .233, h)) * (.69 + .19 * face + detail * .14);
+    vec3 ember = vec3(1.0, .165, .025);
+    vec3 orange = vec3(1.0, .45, .075);
+    vec3 gold = vec3(1.0, .74, .30);
+    vec3 cream = vec3(1.0, .94, .72);
+    vec3 color = mix(ember, orange, smoothstep(.16, .77, detail + face * .16));
+    color = mix(color, gold, hot);
+    float core = (1.0 - smoothstep(.02, .17, h)) * smoothstep(.18, .84, face);
+    if (layer > .78) core = max(core, .82 * (1.0 - smoothstep(.06, .18, h)));
+    color = mix(color, cream, core);
+    float foot = smoothstep(-.018, .028, h);
+    float tip = 1.0 - smoothstep(.70, 1.0, height);
+    float alpha = foot * tip * (.21 + .68 * smoothstep(.04, .91, face)) * (.79 + .21 * detail);
+    if (layer > .78) alpha *= 1.08;
+    gl_FragColor = vec4(color, alpha);
+}
+`;
 
-    function tongue(center, width, tip, tilt, palette) {
-        const shade = ctx.createLinearGradient(0, root, 0, tip);
-        for (const [offset, color] of palette) shade.addColorStop(offset, color);
-        ctx.beginPath();
-        ctx.moveTo(center - width * 0.46, root);
-        ctx.bezierCurveTo(center - width * 1.12, root - 17, center + tilt - width * 0.95, tip + 37, center + tilt, tip);
-        ctx.bezierCurveTo(center + tilt - width * 0.15, tip + 30, center + width * 1.62, root - 26, center + width * 0.45, root - 2);
-        ctx.quadraticCurveTo(center, root + 4, center - width * 0.46, root);
-        ctx.fillStyle = shade;
-        ctx.fill();
+const tongues = [
+    { tag: 0.01, angle: 0.05, height: 0.346, width: 0.062, bend: 0.062, phase: 0.9 },
+    { tag: 0.30, angle: 2.07, height: 0.259, width: 0.042, bend: 0.081, phase: 3.8 },
+    { tag: 0.61, angle: 4.05, height: 0.220, width: 0.037, bend: 0.079, phase: 2.0 },
+    { tag: 0.90, angle: 4.9, height: 0.194, width: 0.037, bend: 0.030, phase: 1.4 },
+];
+const ringRadius = [0.37, 0.80, 1.00, 0.89, 0.67, 0.49, 0.31, 0.17, 0.02];
+const ringHeight = [0, 0.055, 0.151, 0.278, 0.419, 0.567, 0.715, 0.855, 1];
+const segments = 10;
+
+function makeFlameSurface() {
+    const positions = [], indices = [], uvs = [], normals = [];
+    for (const shape of tongues) {
+        const first = positions.length / 3;
+        for (let row = 0; row < ringRadius.length; row++) {
+            const h = ringHeight[row];
+            const radius = shape.width * ringRadius[row];
+            const outward = shape.bend * h * h;
+            const centerX = Math.cos(shape.angle) * outward;
+            const centerZ = Math.sin(shape.angle) * outward;
+            for (let col = 0; col < segments; col++) {
+                const a = col * Math.PI * 2 / segments + h * 1.35 + shape.phase;
+                const pinch = 1.0 + .13 * Math.cos(a * 3.0 + h * 9.0 + shape.phase);
+                positions.push(centerX + Math.cos(a) * radius * pinch, shape.height * h - 0.012,
+                    centerZ + Math.sin(a) * radius * pinch * .78);
+                uvs.push(shape.tag, h);
+            }
+        }
+        for (let row = 0; row < ringRadius.length - 1; row++) {
+            for (let col = 0; col < segments; col++) {
+                const a = first + row * segments + col;
+                const b = first + row * segments + (col + 1) % segments;
+                indices.push(a, a + segments, b, b, a + segments, b + segments);
+            }
+        }
+        const end = first + (ringRadius.length - 1) * segments;
+        for (let col = 1; col < segments - 1; col++) indices.push(first, first+col, first+col+1, end, end+col+1, end+col);
     }
-
-    tongue(28, 15, height + 14, -10 + wave(2.8) * 6, [
-        [0, "#8e2209"], [0.22, "#ef5516"], [0.61, "rgba(247,65,6,0.9)"], [1, "rgba(204,35,0,0)"]
-    ]);
-    tongue(34, 14 + wave(4.3) * 2.1, height, lean, [
-        [0, "#ce4112"], [0.26, "#ff8525"], [0.54, "#ffb549"], [0.78, "rgba(254,89,23,0.79)"], [1, "rgba(255,67,0,0)"]
-    ]);
-    tongue(35, 6.3 + wave(4) * 1.1, 45 + height * 0.56, lean * 0.46 + 2, [
-        [0, "#eb5535"], [0.29, "#ffbc5e"], [0.48, "#ffe6ae"], [0.8, "rgba(255,155,52,0.78)"], [1, "rgba(255,121,29,0)"]
-    ]);
-
-    for (let i = 0; i < 7; i += 1) {
-        const life = (phase / TAU + i / 7) % 1;
-        const x = 33 + (i - 3) * life * 5 + Math.sin(phase + i * 2) * 3;
-        const y = 95 - life * (66 + i * 2.5);
-        const size = (1 - life) * 1.35 + 0.3;
-        const alpha = Math.sin(Math.PI * life) * (0.95 - i * 0.065);
-        ctx.strokeStyle = "rgba(255,135,33," + alpha * 0.54 + ")";
-        ctx.lineWidth = size;
-        ctx.beginPath();
-        ctx.moveTo(x, y + size * 3);
-        ctx.lineTo(x + 0.6, y);
-        ctx.stroke();
-        ctx.fillStyle = "rgba(255,218,133," + alpha + ")";
-        ctx.beginPath();
-        ctx.arc(x + 0.6, y, size * 0.6, 0, TAU);
-        ctx.fill();
-    }
+    VertexData.ComputeNormals(positions, indices, normals);
+    return { positions, indices, uvs, normals };
 }
 
-export function makeTorchFlame(scene, parent, material) {
-    // One canvas upload for the life of the torch, then UV changes only.
-    if (!material) {
-        const atlas = new DynamicTexture("torch-flame-atlas", { width: WIDTH * COLUMNS, height: HEIGHT * ROWS }, scene, false);
-        const ctx = atlas.getContext();
-        for (let frame = 0; frame < COLUMNS * ROWS; frame += 1) {
-            ctx.save();
-            ctx.translate(frame % COLUMNS * WIDTH, Math.floor(frame / COLUMNS) * HEIGHT);
-            drawFrame(ctx, frame / (COLUMNS * ROWS) * TAU);
-            ctx.restore();
-        }
-        atlas.update(true);
-        atlas.hasAlpha = true;
-        atlas.wrapU = atlas.wrapV = 0; // Clamp to the edge, never wrap a frame.
-        atlas.uScale = (WIDTH - 2) / (WIDTH * COLUMNS);
-        atlas.vScale = (HEIGHT - 2) / (HEIGHT * ROWS);
-        material = new StandardMaterial("torch-flame-material", scene);
-        material.disableLighting = true;
-        material.backFaceCulling = false;
-        material.diffuseColor = Color3.Black();
-        material.specularColor = Color3.Black();
-        material.emissiveColor = new Color3(0.94, 0.44, 0.24);
-        material.emissiveTexture = atlas;
-        material.opacityTexture = atlas;
-    }
-    const flame = MeshBuilder.CreatePlane("torch-flame", { width: 0.27, height: 0.38 }, scene);
+export function makeTorchFlame(scene, parent) {
+    const flame = new Mesh("torch-flame-3d", scene);
+    const geometry = new VertexData();
+    Object.assign(geometry, makeFlameSurface());
+    geometry.applyToMesh(flame);
+    const material = new ShaderMaterial("torch-flame-3d-material", scene, { vertexSource: vertex, fragmentSource: fragment }, {
+        attributes: ["position", "normal", "uv"],
+        uniforms: ["world", "worldViewProjection", "cameraPosition", "flameTime", "flameSway", "flameFuel"],
+        needAlphaBlending: true
+    });
+    material.backFaceCulling = false;
     flame.material = material;
     flame.parent = parent;
-    flame.position.set(0.054, 0.343, -0.035);
+    flame.position.set(0.104, 0.233, 0.001);
     flame.isPickable = false;
     flame.alwaysSelectAsActiveMesh = true;
-    flame.metadata = { constructionLocked: true, torchRig: true, atlasFrame: -1 };
+    flame.metadata = { constructionLocked: true, torchRig: true };
+    material.onBindObservable.add(() => {
+        if (scene.activeCamera) material.setVector3("cameraPosition", scene.activeCamera.globalPosition);
+    });
+    animateTorchFlame(flame, 0);
     flame.setEnabled(false);
     return flame;
 }
 
-export function animateTorchFlame(flame, seconds, sway) {
-    const frame = Math.floor((seconds % CYCLE_SECONDS) / CYCLE_SECONDS * COLUMNS * ROWS);
-    if (frame !== flame.metadata.atlasFrame) {
-        flame.metadata.atlasFrame = frame;
-        const atlas = flame.material.emissiveTexture;
-        atlas.uOffset = (frame % COLUMNS * WIDTH + 1) / (WIDTH * COLUMNS);
-        atlas.vOffset = 1 - ((Math.floor(frame / COLUMNS) + 1) * HEIGHT - 1) / (HEIGHT * ROWS);
-    }
-    const stretch = 1 + Math.sin(seconds * 4.8) * 0.08 + Math.sin(seconds * 10.3) * 0.035;
-    flame.scaling.set(1.05 - (stretch - 1) * 0.45, stretch, 1);
-    flame.position.y = 0.343 + (stretch - 1) * 0.128;
-    flame.rotation.z = sway * 1.25 + Math.sin(seconds * 4.4) * 0.048;
+export function animateTorchFlame(flame, seconds, sway = 0, fuel = 1) {
+    flame.material.setFloat("flameTime", seconds);
+    flame.material.setFloat("flameSway", sway);
+    // Keep a visible pilot flame even near empty; only its geometry shrinks.
+    flame.material.setFloat("flameFuel", Math.max(0.15, Math.min(1, fuel * 4)));
 }

@@ -95,8 +95,8 @@ export const CinematicOverlay = ({ appMode, activeStanza, poemProgress, poemDire
         ? metrics.phaseIndex === 3
             ? {
                 badge: 'Fase 4 · Filtragem Óptica (Vidro de Cobalto)',
-                text: 'Os íons Co²⁺ no vidro azul absorvem o dubleto amarelo do Na⁺ (589 nm), isolando a transição 4p → 4s violeta-lilás do K⁺ (766 nm).',
-                footerStatus: 'Filtro Co²⁺ ativo · Bloqueia 589 nm / Transmite 766 nm',
+                text: 'O vidro de cobalto atenua o amarelo do Na neutro (~589 nm), deixando mais visíveis as linhas violetas do K neutro (404,4 e 404,7 nm; transição 5p → 4s).',
+                footerStatus: 'Filtro de cobalto ativo · Atenua ~589 nm',
             }
             : metrics.phaseIndex === 4
                 ? {
@@ -106,7 +106,7 @@ export const CinematicOverlay = ({ appMode, activeStanza, poemProgress, poemDire
                 }
                 : {
                     badge: 'Fase 3 · Excitação Térmica (Teste de Chama)',
-                    text: 'Os sais coletados no vidro de relógio vaporizam na chama oxidante; o salto quântico 3p → 3s do Na⁺ emite intensa luz amarela (589 nm).',
+                    text: 'Os sais coletados no vidro de relógio vaporizam na chama oxidante; átomos neutros de Na emitem luz amarela (~589 nm) na transição 3p → 3s.',
                     footerStatus: 'Excitação Térmica · Transição Eletrônica 3p → 3s',
                 }
         : metrics.phaseIndex === 0
@@ -316,7 +316,7 @@ export const CinematicOverlay = ({ appMode, activeStanza, poemProgress, poemDire
                 showCobaltButton &&
                 (isPoemMode
                     ? !poemDirectives?.cue.useCobaltGlass
-                    : !(activeStage.groupNumber === 5 && metrics.phaseIndex === 3)) && (React.createElement("div", { "data-testid": "cobalt-filter-notice", className: "mb-2 px-3.5 py-1 rounded-lg bg-indigo-950/95 border border-indigo-400/55 text-[11px] font-mono text-indigo-100 text-center shadow-lg" }, "Vidro de Cobalto ativo \u2014 absorve o amarelo do Na\u207A (589 nm) e revela o violeta-lil\u00E1s do K\u207A (766 nm).")),
+                    : !(activeStage.groupNumber === 5 && metrics.phaseIndex === 3)) && (React.createElement("div", { "data-testid": "cobalt-filter-notice", className: "mb-2 px-3.5 py-1 rounded-lg bg-indigo-950/95 border border-indigo-400/55 text-[11px] font-mono text-indigo-100 text-center shadow-lg" }, "Vidro de cobalto ativo: atenua o amarelo do Na (~589 nm) e facilita a observação do violeta do K (~404 nm).")),
             React.createElement("section", { "aria-label": isPoemMode
                     ? 'Versos do Poema da Marcha dos Cátions e Nota Química'
                     : 'Legendas Educativas e Equação Química', className: "w-full max-w-4xl text-center mb-2.5 px-3", style: { textShadow: '0 2px 10px rgba(4, 7, 14, 0.96)' } }, isPoemMode && poemDirectives ? (React.createElement(React.Fragment, null,

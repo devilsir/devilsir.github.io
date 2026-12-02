@@ -708,7 +708,7 @@
     },
     {
       "id": "cooking-workshop",
-      "src": "js/cooking-workshop.js?v=20261110-design1",
+      "src": "js/cooking-workshop.js?v=asset-recuts1",
       "requires": [
         "cooking-workshop-art-data",
         "cooking-workshop-data",
@@ -776,7 +776,7 @@
     },
     {
       "id": "cultural-pack",
-      "src": "js/cultural-pack.js?v=20261113-carga1",
+      "src": "js/cultural-pack.js?v=chita-opacity1",
       "requires": [
         "cultural-pack-content"
       ]
@@ -2429,7 +2429,7 @@
     },
     {
       "id": "sprite-editor-data",
-      "src": "js/sprite-editor-data.js?v=20261113-elenco2",
+      "src": "js/sprite-editor-data.js?v=chita-opacity1",
       "requires": []
     },
     {

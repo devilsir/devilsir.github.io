@@ -1,0 +1,40 @@
+/* Abertura em tinta preta com moldura dourada; abre com um borrão de tinta (máscara). */
+@property --s { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+#intro {
+  position: fixed; inset: 0; z-index: 100;
+  display: grid; place-items: center;
+  background: #0e0c09;
+  color: var(--paper-light);
+  --s: 0px;
+}
+#intro.open {
+  -webkit-mask: var(--blot) center / var(--s) var(--s) no-repeat, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: var(--blot) center / var(--s) var(--s) no-repeat, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: blot-open 1.4s cubic-bezier(0.7, 0, 0.3, 1) forwards;
+}
+@keyframes blot-open { to { --s: 340vmax; } }
+
+.intro-frame {
+  position: absolute; inset: 4vmin;
+  border: 2px solid rgba(184, 134, 11, 0.55);
+  outline: 1px solid rgba(184, 134, 11, 0.3); outline-offset: 7px;
+  pointer-events: none;
+}
+.intro-center { text-align: center; }
+.intro-mark { width: 120px; height: 120px; overflow: visible; }
+.intro-mark path {
+  fill: none; stroke: var(--gold); stroke-width: 12; stroke-linecap: round;
+  stroke-dasharray: 1 2; stroke-dashoffset: 1;
+  filter: url(#f-rough);
+  animation: mark 1.4s cubic-bezier(0.6, 0, 0.2, 1) 0.2s forwards;
+}
+.intro-mark .m2 { stroke-width: 6; animation-delay: 0.9s; animation-duration: 0.8s; }
+@keyframes mark { to { stroke-dashoffset: 0; } }
+.intro-eyebrow, .intro-title { margin: 0; opacity: 0; animation: intro-text 1.2s ease forwards; }
+.intro-eyebrow { margin-top: 0.8rem; font-family: var(--display); font-weight: 600; font-size: 0.8rem; letter-spacing: 0.6em; text-transform: uppercase; color: #c9382a; animation-delay: 0.9s; }
+.intro-title { font-style: italic; font-size: clamp(1.4rem, 2.6vw, 2.1rem); color: #e8d49a; animation-delay: 1.3s; }
+@keyframes intro-text { from { opacity: 0; filter: blur(8px); transform: translateY(8px); } to { opacity: 1; filter: blur(0); transform: none; } }
+.intro-skip { position: absolute; bottom: 7vmin; margin: 0; font-size: 0.75rem; letter-spacing: 0.3em; text-transform: uppercase; color: rgba(239, 228, 198, 0.35); }

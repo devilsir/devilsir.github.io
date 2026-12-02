@@ -129,7 +129,10 @@ export class Jerry {
     this.squawkT -= dt;
     if (this.squawkT <= 0) {
       this.squawkT = 8 + Math.random() * 14;
-      if (g.player.pos.distanceTo(this.pos) < 25) g.audio.jerrySquawk?.(this.pos);
+      if (g.player.pos.distanceTo(this.pos) < 25) {
+        g.audio.jerrySquawk?.(this.pos);
+        if (this.state === 'perch') this.squawkAnimT = 1.6;
+      }
     }
     if (sys.tamed && !['follow', 'hover', 'perch', 'back'].includes(this.state)) this.returnHome();
     if (sys.tamed && sys.following && this.state !== 'follow') this.state = 'follow';
@@ -398,8 +401,22 @@ export class Jerry {
     const bank = onSupport ? 0 : THREE.MathUtils.clamp(turn + (this.state === 'piloted' ? this.manualBank || 0 : 0), -.55, .55);
     this.talkT = Math.max(0, (this.talkT || 0) - dt);
     this.peckT = Math.max(0, (this.peckT || 0) - dt);
-    m.animate(dt, { fly: onSupport ? 0 : 1, flap: this.state === 'follow' ? .83 : this.state === 'piloted' ? this.manualSpeed : 1,
-      land, bank, strike: Math.sin(Math.PI * this.peckT / .29), talk: this.talkT > 0 || this.voices.speaking('jerry'), look, t: this.t });
+    this.eatT = Math.max(0, (this.eatT || 0) - dt);
+    this.squawkAnimT = Math.max(0, (this.squawkAnimT || 0) - dt);
+    const mindControl = this.state === 'shoulder' || this.stareT > 1.8 || Boolean(this.game.jerry.control.host);
+    m.animate(dt, {
+      fly: onSupport ? 0 : 1,
+      flap: this.state === 'follow' ? .83 : this.state === 'piloted' ? this.manualSpeed : 1,
+      land,
+      bank,
+      strike: Math.sin(Math.PI * this.peckT / .29),
+      talk: this.talkT > 0 || this.voices.speaking('jerry'),
+      eat: this.eatT > 0,
+      squawk: this.squawkAnimT > 0,
+      mindControl,
+      look,
+      t: this.t,
+    });
   }
 
   dispose() {

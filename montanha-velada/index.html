@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="pt-BR" class="intro-lock">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Montanha Velada — Prelúdio</title>
+<meta name="description" content="Uma fábula pintada em tinta e névoa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/layers.css">
+<link rel="stylesheet" href="css/hero.css">
+<link rel="stylesheet" href="css/chapters.css">
+<link rel="stylesheet" href="css/effects.css">
+<link rel="stylesheet" href="css/intro.css">
+<link rel="stylesheet" href="css/paint.css">
+<link rel="stylesheet" href="css/cinema.css">
+<link rel="stylesheet" href="css/ambient.css">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+
+<!-- Filtros de tinta usados pela página inteira -->
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- borda irregular de pincel -->
+    <filter id="f-rough" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- texto com tinta "comida" pelo papel -->
+    <filter id="f-text" x="-5%" y="-10%" width="110%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="6" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- pincel seco: listras de cerdas -->
+    <filter id="f-dry" x="-5%" y="-40%" width="110%" height="180%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.006 0.11" numOctaves="3" seed="8" result="streak"/>
+      <feColorMatrix in="streak" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 2.6 -0.5" result="mask"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="2" result="n2"/>
+      <feDisplacementMap in="SourceGraphic" in2="n2" scale="22" xChannelSelector="R" yChannelSelector="G" result="disp"/>
+      <feComposite in="disp" in2="mask" operator="in"/>
+    </filter>
+    <!-- água da cascata: bordas bem irregulares -->
+    <filter id="f-falls" x="-60%" y="-5%" width="220%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06 0.012" numOctaves="3" seed="21" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="18" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- respingos que se fundem -->
+    <filter id="f-goo" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="g"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="5" result="n"/>
+      <feDisplacementMap in="g" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- a névoa verde -->
+    <filter id="f-blight" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="14" result="b"/>
+      <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 26 -10" result="g"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="3" seed="11" result="n"/>
+      <feDisplacementMap in="g" in2="n" scale="44" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <linearGradient id="g-wing" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#f6f1e4"/><stop offset=".55" stop-color="#ece4d2"/><stop offset="1" stop-color="#16130f"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div id="intro" aria-hidden="true">
+  <div class="intro-frame"></div>
+  <div class="intro-center">
+    <svg class="intro-mark" viewBox="0 0 200 200">
+      <path pathLength="1" d="M100,172 C58,150 48,108 80,80 C106,56 142,72 131,101 C122,124 92,118 97,97"/>
+      <path pathLength="1" class="m2" d="M64,62 C92,38 124,34 156,46"/>
+    </svg>
+    <p class="intro-eyebrow">Prelúdio</p>
+    <p class="intro-title">A Visão do Andarilho</p>
+  </div>
+  <p class="intro-skip">clique para pular</p>
+</div>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="splashes" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="letterbox" aria-hidden="true"></div>
+<div class="frame-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<button class="sound-btn" type="button" aria-pressed="false" aria-label="Ligar ou desligar a trilha ambiente"><span class="ico">樂</span><span class="bars" aria-hidden="true"><b></b><b></b><b></b></span><span class="label">Som</span></button>
+
+<header class="brand">
+  <a href="#hero"><span class="seal">墨</span><span class="brand-name">A Montanha Velada</span></a>
+</header>
+<nav class="chapter-nav" aria-label="Capítulos"></nav>
+
+<main>
+
+  <!-- ABERTURA -->
+  <section id="hero" class="scene hero" data-nav="序" data-label="Prelúdio">
+    <div class="sky"></div>
+    <div class="sun" data-depth=".05"></div>
+    <div class="rays" style="--x:calc(63% + 10vmin);--y:calc(13% + 10vmin);--o:.55"></div>
+    <div class="motes" data-seed="3" data-count="26" style="--x:calc(63% + 10vmin);--y:calc(13% + 10vmin)"></div>
+    <div class="layer" data-mtn="hero-far" data-depth=".1" style="--bottom:24vh"></div>
+    <div class="sky-lanterns" data-seed="6" data-count="5" data-depth=".12"></div>
+    <div class="fog breathe" data-depth=".15" style="--b:18vh;--h:30vh;--o:.7;--dur:170s"></div>
+    <div class="mist" style="--b:20vh;--h:24vh"></div>
+    <div class="layer" data-mtn="hero-mid" data-depth=".3" style="--bottom:6vh">
+      <svg class="in-layer pg-sil" data-pagoda-sil data-color="#5d4e38" aria-hidden="true" style="left:56.3%;bottom:82%;width:4.4%"></svg>
+    </div>
+    <div class="xiangyun" data-seed="2" data-count="4" style="--b:6vh;--h:26vh"></div>
+    <div class="fog rev" data-kind="dense" data-depth=".4" style="--b:-2vh;--h:36vh;--o:.85;--dur:120s"></div>
+    <div class="mist" style="--b:2vh;--h:20vh"></div>
+    <div class="birds" aria-hidden="true"></div>
+    <div class="wind" data-seed="4" data-count="3" data-depth=".5" style="--t:30%;--h:50%"></div>
+    <div class="layer" data-mtn="hero-near" data-depth="1" style="--bottom:-4vh">
+      <svg class="in-layer" data-tree="hero-pine" style="left:8%;bottom:80%;width:17%"></svg>
+    </div>
+    <div class="fog breathe" data-depth="1.2" style="--b:-10vh;--h:30vh;--o:.75;--dur:80s"></div>
+    <div class="hero-title" data-depth="1.6" data-fade>
+      <p class="eyebrow reveal-up">Prelúdio</p>
+      <h1 class="ink-title">A Montanha Velada</h1>
+      <svg class="underline draw" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true">
+        <path pathLength="1" d="M12,26 C140,8 320,34 588,14"/>
+      </svg>
+      <p class="subtitle reveal-up">Uma fábula pintada em tinta e névoa</p>
+    </div>
+    <a class="scroll-cue" href="#c1"><span></span>Siga o fio dourado</a>
+  </section>
+
+  <!-- I -->
+  <div class="ink-link" data-seed="3" aria-hidden="true">
+    <div class="fog" data-kind="dense" data-max=".95" style="--dur:70s"></div>
+    <div class="fog rev" data-max=".45" style="--dur:90s"></div>
+  </div>
+
+  <section id="c1" class="scene chapter" data-nav="一" data-label="A Cascata">
+    <div class="layer" data-mtn="c1-far" data-depth=".15" style="--bottom:22vh"></div>
+    <div class="fog" data-depth=".2" style="--b:12vh;--h:32vh;--o:.7;--dur:150s"></div>
+    <div class="mist" style="--b:16vh;--h:22vh"></div>
+    <div class="layer" data-mtn="c1-cliffs" data-depth=".45" style="--bottom:-6vh">
+      <div class="falls"></div>
+      <div class="spray"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="pool" data-fall="50" style="left:47.3%;bottom:25%;width:26%;height:11%"></div>
+    </div>
+    <div class="wind" data-seed="9" data-count="3" data-depth=".6" style="--t:30%;--h:45%;left:50%"></div>
+    <div class="fog rev breathe" data-kind="dense" data-depth="1.1" style="--b:-8vh;--h:34vh;--o:.85;--dur:95s"></div>
+    <div class="mist" style="--b:-4vh;--h:26vh"></div>
+    <article class="panel">
+      <span class="glyph" aria-hidden="true">一</span>
+      <p class="chapter-num reveal-up">Capítulo I</p>
+      <h2 class="ink-title">A Cascata</h2>
+      <p class="reveal-up">Antes de haver caminho, havia a água. Ela caía da montanha sem pressa e sem medo, e o andarilho aprendeu com ela a primeira lição: <em>o que desce com humildade chega a todos os lugares.</em></p>
+      <p class="reveal-up">Ali, entre pedras e garças, encontrou um fio dourado preso a um galho. Não sabia de onde vinha. Sabia apenas que, quando o tocava, o mundo inteiro parecia respirar mais devagar.</p>
+    </article>
+  </section>
+
+  <!-- II -->
+  <div class="ink-link" data-seed="5" aria-hidden="true">
+    <div class="fog" data-kind="dense" data-max=".95" style="--dur:70s"></div>
+    <div class="fog rev" data-max=".45" style="--dur:90s"></div>
+  </div>
+
+  <section id="c2" class="scene chapter" data-nav="二" data-label="O Templo">
+    <div class="layer" data-mtn="c2-far" data-depth=".15" style="--bottom:26vh"></div>
+    <div class="fog breathe" data-depth=".2" style="--b:18vh;--h:30vh;--o:.7;--dur:160s"></div>
+    <div class="mist" style="--b:20vh;--h:22vh"></div>
+    <div class="rays warm" style="--x:76%;--y:38%;--o:.45"></div>
+    <div class="sky-lanterns" data-seed="12" data-count="10" data-depth=".25"></div>
+    <div class="layer" data-mtn="c2-mid" data-depth=".35" style="--bottom:0"></div>
+    <div class="obj pagoda" data-depth=".6">
+      <div class="pagoda-glow"></div>
+      <svg data-pagoda viewBox="0 0 1000 1100" aria-hidden="true"></svg>
+    </div>
+    <div class="xiangyun" data-seed="5" data-count="3" style="--b:-2vh;--h:24vh;left:44%"></div>
+    <div class="fog rev" data-kind="dense" data-depth="1.1" style="--b:-10vh;--h:34vh;--o:.85;--dur:100s"></div>
+    <div class="mist" style="--b:-6vh;--h:24vh"></div>
+    <article class="panel">
+      <span class="glyph" aria-hidden="true">二</span>
+      <p class="chapter-num reveal-up">Capítulo II</p>
+      <h2 class="ink-title">O Templo das Mil Lanternas</h2>
+      <p class="reveal-up">No alto do penhasco, um templo guardava lanternas que nunca se apagavam. Cada chama era uma memória da terra: uma colheita, um nome, uma canção esquecida.</p>
+      <p class="reveal-up">Os monges diziam que o fio dourado era feito dessa mesma luz. — Quem o carrega — disse o mais velho — carrega também o peso de lembrar.</p>
+    </article>
+  </section>
+
+  <!-- III -->
+  <div class="ink-link" data-seed="7" aria-hidden="true">
+    <div class="fog" data-kind="dense" data-max=".95" style="--dur:70s"></div>
+    <div class="fog rev" data-max=".45" style="--dur:90s"></div>
+  </div>
+
+  <section id="c3" class="scene chapter dark" data-nav="三" data-label="A Névoa Verde">
+    <div class="blight-glow"></div>
+    <div class="fog breathe" data-kind="green" data-depth=".3" style="--b:20vh;--h:46vh;--o:.6;--dur:110s"></div>
+    <svg class="blight" data-blight aria-hidden="true"></svg>
+    <div class="green-smoke" data-seed="13" data-count="14"></div>
+    <div class="fog rev" data-kind="dark" data-depth="1.1" style="--b:2vh;--h:34vh;--o:.9;--dur:90s"></div>
+    <article class="panel">
+      <span class="glyph" aria-hidden="true">三</span>
+      <p class="chapter-num reveal-up">Capítulo III</p>
+      <h2 class="ink-title">A Névoa Verde</h2>
+      <p class="reveal-up">Então veio o sonho. Uma névoa verde subia dos vales, devorando telhados e pontes, apagando as lanternas uma a uma. Não era fogo nem água: era o esquecimento, faminto, espalhando-se como tinta derramada.</p>
+      <p class="reveal-up">O andarilho acordou com o fio dourado apertado entre os dedos. Entendeu que a visão não era um aviso. <em>Era um pedido.</em></p>
+    </article>
+  </section>
+
+  <!-- IV -->
+  <div class="ink-link" data-seed="9" aria-hidden="true">
+    <div class="fog" data-kind="dense" data-max=".95" style="--dur:70s"></div>
+    <div class="fog rev" data-max=".45" style="--dur:90s"></div>
+  </div>
+
+  <section id="c4" class="scene chapter" data-nav="四" data-label="A Árvore Nua">
+    <div class="layer" data-mtn="c4-far" data-depth=".15" style="--bottom:14vh"></div>
+    <div class="fog breathe" data-depth=".2" style="--b:8vh;--h:30vh;--o:.7;--dur:150s"></div>
+    <div class="mist" style="--b:8vh;--h:22vh"></div>
+    <div class="obj big-tree" data-depth=".7">
+      <svg data-tree="c4-dead" aria-hidden="true"></svg>
+    </div>
+    <div class="wind" data-seed="17" data-count="4" data-depth=".8" style="--t:34%;--h:50%;left:50%"></div>
+    <div class="fog rev" data-kind="dense" data-depth="1.1" style="--b:-8vh;--h:30vh;--o:.8;--dur:100s"></div>
+    <article class="panel">
+      <span class="glyph" aria-hidden="true">四</span>
+      <p class="chapter-num reveal-up">Capítulo IV</p>
+      <h2 class="ink-title">A Árvore Nua</h2>
+      <p class="reveal-up">Sob a árvore sem folhas, deixou para trás tudo o que não podia carregar: o orgulho, a dúvida, o medo de não ser suficiente.</p>
+      <blockquote class="reveal-up">Um fardo não fica mais leve quando o ignoramos. Fica mais leve quando sabemos por que o carregamos.</blockquote>
+    </article>
+  </section>
+
+  <!-- EPÍLOGO -->
+  <div class="ink-link" data-seed="11" aria-hidden="true">
+    <div class="fog" data-kind="dense" data-max=".95" style="--dur:70s"></div>
+    <div class="fog rev" data-max=".45" style="--dur:90s"></div>
+  </div>
+
+  <section id="epilogo" class="scene epilogue" data-nav="五" data-label="O Primeiro Passo">
+    <div class="sun small" data-depth=".05"></div>
+    <div class="rays" style="--x:calc(22% + 6.5vmin);--y:calc(16% + 6.5vmin);--o:.5"></div>
+    <div class="motes" data-seed="21" data-count="22" style="--x:calc(22% + 6.5vmin);--y:calc(16% + 6.5vmin)"></div>
+    <div class="sky-lanterns" data-seed="15" data-count="8" data-depth=".15"></div>
+    <div class="layer" data-mtn="epi-far" data-depth=".12" style="--bottom:18vh">
+      <svg class="in-layer pg-sil" data-pagoda-sil data-color="#8c7b5d" aria-hidden="true" style="left:76.4%;bottom:84%;width:3.2%"></svg>
+    </div>
+    <div class="fog breathe" data-depth=".2" style="--b:12vh;--h:32vh;--o:.75;--dur:170s"></div>
+    <div class="mist" style="--b:12vh;--h:22vh"></div>
+    <div class="xiangyun" data-seed="8" data-count="4" style="--b:4vh;--h:24vh"></div>
+    <div class="wind" data-seed="23" data-count="3" data-depth=".4" style="--t:22%;--h:45%"></div>
+    <div class="layer" data-mtn="epi-mid" data-depth=".5" style="--bottom:-2vh">
+      <svg class="in-layer" data-wanderer aria-hidden="true" style="left:60.6%;bottom:47%;width:2.6%"></svg>
+    </div>
+    <div class="fog rev breathe" data-kind="dense" data-depth="1.1" style="--b:-10vh;--h:30vh;--o:.8;--dur:95s"></div>
+    <article class="panel center">
+      <p class="chapter-num reveal-up">Epílogo</p>
+      <h2 class="ink-title">O Primeiro Passo</h2>
+      <p class="reveal-up">A montanha continua velada. A névoa ainda espera nos vales. Mas há um fio dourado atravessando a paisagem — e alguém disposto a segui-lo.</p>
+      <p class="motto reveal-up">Cada passo é uma pincelada.</p>
+      <button type="button" class="ink-btn play-btn reveal-up">Experimente essa experiência</button>
+    </article>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="meander" aria-hidden="true"></div>
+  <p>Paisagens, árvores, templo e tinta gerados com SVG e Canvas · nenhuma imagem externa</p>
+  <!-- aparece só quando a faixa de audio/tema.mp3 é tocada (exigência da licença CC BY 4.0) -->
+  <p class="music-credit" hidden>Música: <a href="https://www.silvermansound.com/free-music/imperial-china-cinematic" target="_blank" rel="noopener">Imperial China Cinematic</a> de Shane Ivers — silvermansound.com · <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+</footer>
+
+<div id="game" class="game" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -14,7 +14,7 @@ export const FLAME_TEST_ELEMENTS = [
         id: 'K',
         elementName: 'POTÁSSIO',
         symbol: 'K⁺',
-        wavelength: '766 nm',
+        wavelength: '404,4 / 404,7 nm',
         colorHex: '#C084FC',
         baseColorHex: '#7C3AED',
         colorNamePt: 'Violeta-Lilás',
@@ -355,7 +355,7 @@ export const CATION_MARCH_STAGES = [
         groupNumber: 5,
         shortLabel: 'Grupo V (Solúveis & Chama)',
         title: 'Grupo V — Fosfato de Magnésio & Espectro de Chama',
-        subtitle: 'Precipitação de MgNH₄PO₄, liberação de NH₃, chama de Na⁺ (589 nm) e filtro de Vidro de Cobalto para K⁺ (766 nm)',
+        subtitle: 'Precipitação de MgNH₄PO₄, liberação de NH₃, emissão de Na (~589 nm) e de K (~404 nm) com vidro de cobalto',
         tubeIndex: 4,
         groupReagentFormula: 'Na₂HPO₄ + Chama',
         bottleShortLabel: 'Na₂HPO₄',
@@ -388,8 +388,8 @@ export const CATION_MARCH_STAGES = [
         defaultCameraPreset: 'cinema',
         ions: [
             { symbol: 'Mg²⁺', name: 'Íon Magnésio', colorHex: '#A5B4FC', radius: 0.85, charge: '+2', role: 'cation' },
-            { symbol: 'Na⁺', name: 'Íon Sódio (589 nm)', colorHex: '#F59E0B', radius: 1.1, charge: '+1', role: 'cation' },
-            { symbol: 'K⁺', name: 'Íon Potássio (766 nm)', colorHex: '#C084FC', radius: 1.38, charge: '+1', role: 'cation' },
+            { symbol: 'Na⁺', name: 'Íon Sódio', colorHex: '#F59E0B', radius: 1.1, charge: '+1', role: 'cation' },
+            { symbol: 'K⁺', name: 'Íon Potássio', colorHex: '#C084FC', radius: 1.38, charge: '+1', role: 'cation' },
             { symbol: 'PO₄³⁻', name: 'Íon Fosfato', colorHex: '#38BDF8', radius: 1.55, charge: '-3', role: 'reagent_anion' },
         ],
         cues: [
@@ -412,18 +412,18 @@ export const CATION_MARCH_STAGES = [
             {
                 startProgress: 0.40,
                 endProgress: 0.60,
-                phaseTitle: '3. Teste de Chama Direto — Emissão do Sódio (Na⁺ · 589 nm)',
+                phaseTitle: '3. Teste de Chama Direto — Emissão do Sódio (Na · ~589 nm)',
                 narrationText: 'Agora, sem interferência da pipeta, a alça de platina coleta os sais no vidro de relógio e os leva à chama. O sódio domina com brilho amarelo-ouro intenso até o pó vaporizar e a chama voltar ao azul.',
-                molecularMechanism: 'A excitação térmica promove elétrons 3s → 3p no Na⁺; ao decaírem, emitem fótons amarelos (589 nm) tão intensos que mascaram o potássio.',
+                molecularMechanism: 'Átomos neutros de sódio são excitados na chama. Na transição 3p → 3s, emitem o dubleto amarelo (589,0 e 589,6 nm), que pode mascarar a emissão do potássio.',
                 chemicalEquation: 'Na*(3p¹) → Na(3s¹) + hν (Amarelo-Ouro · 589 nm)'
             },
             {
                 startProgress: 0.60,
                 endProgress: 0.80,
-                phaseTitle: '4. Filtro de Vidro de Cobalto — Isolamento do Potássio (K⁺ · 766 nm)',
-                narrationText: 'Para revelar o potássio oculto pelo sódio, o vidro de cobalto azul posiciona-se à frente da chama. Ele absorve a radiação amarela de 589 nanômetros e permite ver claramente a chama violeta-lilás do potássio.',
-                molecularMechanism: 'Os íons Co²⁺ no vidro azul absorvem seletivamente a faixa amarela (589 nm), transmitindo a emissão violeta-lilás (766 nm e 404 nm) do K⁺.',
-                chemicalEquation: 'Filtro Co²⁺ absorve Na⁺ (589 nm)   |   K*(4p¹) → K(4s¹) + hν (Violeta · 766 nm)'
+                phaseTitle: '4. Filtro de Vidro de Cobalto — Emissão do Potássio (K · ~404 nm)',
+                narrationText: 'Para revelar o potássio oculto pelo sódio, o vidro de cobalto azul posiciona-se à frente da chama. Ele atenua o amarelo do sódio perto de 589 nanômetros e facilita a observação da chama lilás do potássio.',
+                molecularMechanism: 'O vidro azul de cobalto atenua o amarelo do Na neutro. As linhas violetas do K neutro ficam em 404,4 e 404,7 nm. O filtro altera a luz que chega ao observador, não a emissão da chama.',
+                chemicalEquation: 'K*(5p¹) → K(4s¹) + hν (Violeta · 404,4 e 404,7 nm)'
             },
             {
                 startProgress: 0.80,
@@ -504,7 +504,7 @@ export function getFlameSpectrumState(elapsedSec, excitation) {
             blendAlpha: 0,
         };
     }
-    // 8-second cycle: 4s Sodium (Na+, golden-yellow 589 nm), 4s Potassium (K+, lilac-violet 766 nm)
+    // 8-second cycle: 4s Sodium (Na, yellow ~589 nm), 4s Potassium (K, violet ~404 nm)
     const cyclePeriod = 8.0;
     const phase = ((elapsedSec % cyclePeriod) + cyclePeriod) % cyclePeriod;
     const isSodium = phase < 4.0;
@@ -532,7 +532,7 @@ export function getFlameSpectrumState(elapsedSec, excitation) {
         elementId: 'K',
         elementName: 'POTÁSSIO',
         symbol: 'K⁺',
-        wavelength: '766 nm',
+        wavelength: '404,4 / 404,7 nm',
         colorHex: '#C084FC',
         baseColorHex: '#7C3AED',
         blendAlpha: Math.min(1, excitation * edgeFade),
@@ -623,7 +623,7 @@ export function getSceneLightingMood(stage, phaseIndex) {
     };
 }
 function buildFlameChoreoResult(phase, phaseT, saltOnLoop, emissionIntensity, sampleElement, cobaltFilterOn) {
-    // Cobalt Blue Glass absorbs 589 nm Na+ yellow light, revealing 766 nm K+ violet-lilac!
+    // Cobalt glass attenuates yellow light from Na (~589 nm), making the violet K lines (~404 nm) easier to see.
     const filteredByCobalt = cobaltFilterOn &&
         emissionIntensity > 0.04 &&
         (sampleElement === 'Na' || sampleElement === 'K');
@@ -736,8 +736,8 @@ export const GROUP5_OTHER_FLAME_ELEMENTS = ['Ca', 'Ba', 'Sr', 'Cu', 'Li'];
 /**
  * Deterministic 5-phase sequential choreography for Group V:
  *  - 0.00 - 0.40: Tube precipitation & translucent settling ONLY (flame strictly idle blue, rod parked!)
- *  - 0.40 - 0.60: Direct Flame Test (watch-glass dip -> yellow Na+ 589 nm burn-off -> return to blue)
- *  - 0.60 - 0.80: Cobalt Blue Glass Filter stage (glass glides in front of flame -> Na+ absorbed -> violet K+ 766 nm revealed -> blue)
+ *  - 0.40 - 0.60: Direct Flame Test (watch-glass dip -> yellow Na emission near 589 nm -> return to blue)
+ *  - 0.60 - 0.80: Cobalt Blue Glass Filter stage (glass glides in front of flame -> yellow Na light attenuated -> violet K light near 404 nm revealed -> blue)
  *  - 0.80 - 1.00: Comparative Flame Spectrum across Ca²⁺, Ba²⁺, Sr²⁺, Cu²⁺, and Li⁺ (Cobalt glass parked on stand!)
  */
 export function getGroup5FlameTimelineState(rawProgress, manualCobaltOverride, selectedElement = 'auto') {

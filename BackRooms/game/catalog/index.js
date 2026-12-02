@@ -1,6 +1,7 @@
 import { CATALOG, SECTIONS } from './data.js';
 import { JerryVoices } from '../jerry/voice.js';
 import { LINES } from '../jerry/data.js';
+import { whenModelReady } from '../models.js';
 
 const normalize = (text) => text.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
 const SEEDS = [0x0b4c, 0x5a314, 0x98cf3];
@@ -111,6 +112,10 @@ export function bindCatalog(game, setState) {
           const { CatalogPreview } = await import('./preview.js');
           if (!dialog.open || current !== job) return;
           preview = new CatalogPreview(el('stage'), game);
+        }
+        if (entry.id === 'jerry') {
+          await whenModelReady('jerry');
+          if (!dialog.open || current !== job) return;
         }
         const model = preview.show(entry, Number(seed.value));
         if (!model) return showStatus('Modelo indisponível. Se o jogo ainda estiver carregando, selecione este registro novamente.');

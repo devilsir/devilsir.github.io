@@ -7,6 +7,7 @@
   (function() {
     "use strict";
     const V = window.V, C = V.Cozy, E = V.SceneEditor;
+    const atlas = "assets/tilesets/voices-cultural-pack.png?v=chita-opacity1";
     const previous = { load: V.Assets.load.bind(V.Assets), prop: C.prop.bind(C), place: E.place.bind(E) };
     V.Hooks.around(V.Assets, "load", "cultural-pack:load:1", () => async function() {
       await Promise.all([previous.load(), new Promise((resolve) => {
@@ -20,7 +21,7 @@
           this.errors.push("assets/tilesets/voices-cultural-pack.png");
           resolve();
         };
-        img.src = "assets/tilesets/voices-cultural-pack.png";
+        img.src = atlas;
         V.AssetLoader.register(img, resolve);
       })]);
       return this.errors;

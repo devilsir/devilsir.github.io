@@ -51,6 +51,11 @@ export class AssetCatalog {
                     <button class="ui-button" data-play>Pausar</button>
                     <button class="ui-button" data-restart>Reiniciar</button>
                     <button class="ui-button" data-turn>Girar</button>
+                    <div class="catalog-timeline" hidden>
+                      <label for="catalog-seek">Progresso da animação</label>
+                      <input id="catalog-seek" type="range" min="0" max="1" step="any" value="0">
+                      <output aria-hidden="true"></output>
+                    </div>
                   </div>
                 </div>
               </article>
@@ -67,18 +72,37 @@ export class AssetCatalog {
         this.play = get("[data-play]");
         this.restart = get("[data-restart]");
         this.turn = get("[data-turn]");
+        this.timeline = get(".catalog-timeline");
+        this.seek = get("#catalog-seek");
+        this.timeLabel = this.timeline.querySelector("output");
         this.closeButton = get("[data-close]");
         this.name = get("h3");
         this.description = get(".catalog-copy p");
         this.resize = new ResizeObserver(() => this.resizePreview());
         this.closeButton.onclick = () => this.close();
         this.category.onchange = this.search.oninput = () => this.filter();
-        this.motion.onchange = this.restart.onclick = () => { this.elapsed = 0; this.rig?.reset?.(); this.dirty = true; };
-        this.play.onclick = () => { this.playing = !this.playing; this.controls(); };
+        this.motion.onchange = () => this.rewind(true);
+        this.restart.onclick = () => this.rewind(false);
+        this.play.onclick = () => {
+            if (this.ended) {
+                this.rewind(false);
+                this.playing = true;
+            } else this.playing = !this.playing;
+            this.controls();
+        };
+        this.seek.oninput = () => {
+            const duration=this.duration();
+            if (!duration) return;
+            this.playing=false;
+            this.elapsed=Math.max(0,Math.min(duration,this.seek.valueAsNumber || 0));
+            this.ended=this.elapsed >= duration;
+            this.dirty=true;
+            this.controls();
+        };
         this.turn.onclick = () => { if (this.camera) this.camera.alpha += Math.PI / 4; };
         this.root.addEventListener("keydown", event => {
             if (event.key !== "Tab") return;
-            const controls = [...this.root.querySelectorAll("button:not(:disabled), input, select:not(:disabled)")];
+            const controls = [...this.root.querySelectorAll("button:not(:disabled), input:not(:disabled), select:not(:disabled)")];
             const first = controls[0], last = controls.at(-1);
             if (event.shiftKey && document.activeElement === first) {
                 last?.focus();
@@ -92,7 +116,9 @@ export class AssetCatalog {
 
     open() {
         this.active = true;
-        this.playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        this.reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        this.playing=!this.reduceMotion;
+        this.ended=false;
         this.root.classList.remove("hidden");
         this.quality = GRAPHICS_QUALITY[this.safeMode ? "lite" : this.settings.value.performancePreset];
         try {
@@ -153,10 +179,12 @@ export class AssetCatalog {
     }
 
     select(asset) {
-        this.selected = asset;
+        this.selected=asset;
         this.markSelected();
-        this.elapsed = 0;
-        this.dirty = true;
+        if (this.ended && !this.reduceMotion) this.playing=true;
+        this.ended=false;
+        this.elapsed=0;
+        this.dirty=true;
         this.name.textContent = asset?.name ?? "";
         this.description.textContent = asset?.description ?? "";
         this.motion.replaceChildren(...(asset?.clips ?? []).map(name => new Option(name)));
@@ -194,33 +222,128 @@ export class AssetCatalog {
         camera.wheelPrecision = 125 / height;
         camera.attachControl(this.canvas, true);
         const fill = new HemisphericLight("catalog-fill", new Vector3(0, 1, 0), scene);
-        fill.intensity = 0.52;
-        fill.groundColor = new Color3(0.22, 0.25, 0.33);
+        fill.intensity = 0.47;
+        fill.groundColor = new Color3(0.25, 0.28, 0.33);
         const key = new DirectionalLight("catalog-key", new Vector3(0.35, -0.8, -front * 0.7), scene);
-        key.diffuse = new Color3(0.91, 0.75, 0.59);
-        key.intensity = 1.25;
+        key.diffuse = new Color3(0.98, 0.87, 0.76);
+        key.intensity = 1.36;
         const rim = new DirectionalLight("catalog-rim", new Vector3(-0.8, -0.17, front * 0.45), scene);
-        rim.diffuse = new Color3(0.44, 0.54, 0.75);
+        rim.diffuse = new Color3(0.59, 0.68, 0.83);
         rim.intensity = 0.63;
         const pedestal = MeshBuilder.CreateCylinder("catalog-base",
             { height: height * 0.055, diameter: height * 1.06, tessellation: 24 }, scene);
         pedestal.position.y = -height * 0.029;
-        pedestal.material = materials.solid("catalog-plinth", new Color3(0.16, 0.125, 0.13), 0.82);
-        this.rig = asset.build(scene, materials);
+        pedestal.material = materials.solid("catalog-plinth", new Color3(0.125, 0.121, 0.13), 0.82);
+        this.rig = asset.build(scene,materials,{reduceMotion:this.reduceMotion});
+        // Apply frame zero even when reduced motion starts the preview paused.
+        this.rig.pose?.(0, this.motion.value);
+        // Inventory maquettes and wall fixtures are built on different design
+        // baselines. Fit their display to the actual bounds, not an arbitrary
+        // floor at y=0; the Coletar clip can still lift off its base.
+        if (asset.id !== "torch-model" && (asset.category === "Itens" || !asset.clips.length || this.rig.fitOnBase)) {
+            const meshes = scene.meshes.filter(mesh => mesh !== pedestal && mesh.isEnabled()
+                && mesh.isVisible && mesh.visibility > 0 && mesh.getTotalVertices() > 0
+                && !mesh.name.includes("contact-shadow"));
+            if (meshes.length) {
+                const min = new Vector3(Infinity, Infinity, Infinity);
+                const max = new Vector3(-Infinity, -Infinity, -Infinity);
+                for (const mesh of meshes) {
+                    mesh.computeWorldMatrix(true);
+                    const box = mesh.getBoundingInfo().boundingBox;
+                    min.minimizeInPlace(box.minimumWorld);
+                    max.maximizeInPlace(box.maximumWorld);
+                }
+                const center = min.add(max).scale(.5);
+                const size = max.subtract(min);
+                if (Number.isFinite(size.length())) {
+                    const stage = Math.max(size.y, size.x * .72, size.z * .72, .2);
+                    // Move the subject and its plinth together; wide shelf
+                    // pieces still fit with some breathing room on small screens.
+                    camera.setTarget(center);
+                    camera.radius = stage * (this.canvas.clientWidth < 480 ? 2.35 : 2.05);
+                    camera.lowerRadiusLimit = stage * .86;
+                    camera.upperRadiusLimit = stage * 4.2;
+                    camera.wheelPrecision = 105 / stage;
+                    pedestal.position.set(center.x, min.y - height * .028 - .003, center.z);
+                }
+            }
+        }
+        const {cameraTargetX,cameraTargetZ}=this.rig;
+        if(Number.isFinite(cameraTargetX)||Number.isFinite(cameraTargetZ)){
+            const target=camera.target.clone();
+            if(Number.isFinite(cameraTargetX))target.x+=cameraTargetX;
+            if(Number.isFinite(cameraTargetZ))target.z+=cameraTargetZ;
+            camera.setTarget(target);
+        }
+        if (Number.isFinite(this.rig.cameraRadiusScale)) camera.radius*=this.rig.cameraRadiusScale;
+        if (Number.isFinite(this.rig.cameraAlpha)) camera.alpha=this.rig.cameraAlpha;
+        if (Number.isFinite(this.rig.cameraBeta)) {
+            camera.upperBetaLimit=Math.max(camera.upperBetaLimit,2.4);
+            camera.beta=this.rig.cameraBeta;
+        }
+        if (this.rig.hideBase) pedestal.setEnabled(false);
+        if (this.rig.lightUnderside) {
+            const bounce=new DirectionalLight("catalog-underside",new Vector3(.18,1,.25),scene);
+            bounce.intensity=.82;
+            bounce.diffuse=new Color3(.87,.87,.92);
+        }
+    }
+
+    duration() {
+        const t=this.rig?.duration?.(this.motion.value) ?? 0;
+        return Number.isFinite(t) && t>0 ? t : 0;
+    }
+
+    rewind(resumeIfEnded) {
+        if (resumeIfEnded && this.ended && !this.reduceMotion) this.playing=true;
+        this.ended=false;
+        this.elapsed=0;
+        this.rig?.reset?.();
+        this.dirty=true;
+        this.controls();
+    }
+
+    syncTimeline(duration) {
+        if (!duration) return;
+        this.seek.value=String(this.elapsed);
+        const format=(s)=>s.toFixed(1).replace(".",",");
+        const current=format(this.elapsed)+" s";
+        const total=format(duration)+" s";
+        const value=current+" / "+total;
+        if (this.timeLabel.value!==value) {
+            this.timeLabel.value=value;
+            this.seek.setAttribute("aria-valuetext",current+" de "+total);
+        }
     }
 
     controls() {
-        const animated = Boolean(this.rig?.pose && this.selected?.clips.length);
-        this.motion.disabled = this.play.disabled = this.restart.disabled = !animated;
-        this.turn.disabled = !this.camera;
-        this.play.textContent = this.playing ? "Pausar" : "Reproduzir";
+        const animated=Boolean(this.rig?.pose && this.selected?.clips.length);
+        this.motion.disabled=this.play.disabled=this.restart.disabled=!animated;
+        this.turn.disabled=!this.camera;
+        this.play.textContent=this.playing?"Pausar":"Reproduzir";
+        const duration=this.duration();
+        this.timeline.hidden=!duration;
+        this.seek.disabled=!duration;
+        if(duration) {
+            this.seek.max=String(duration);
+            this.syncTimeline(duration);
+        }
     }
 
     render(dt) {
         if (!this.scene || !this.rig) return;
-        if (this.playing) this.elapsed += dt;
-        if (this.motion.value && (this.playing || this.dirty)) this.rig.pose?.(this.elapsed, this.motion.value);
-        this.dirty = false;
+        const clip=this.motion.value;
+        const duration=this.duration();
+        if (this.playing && clip) this.elapsed+=dt;
+        const reachedEnd=Boolean(this.playing && duration && this.elapsed>=duration);
+        if (reachedEnd) this.elapsed=duration;
+        if (clip && (this.playing || this.dirty)) this.rig.pose?.(this.elapsed,clip);
+        if (reachedEnd) {
+            this.ended=true;
+            this.playing=false;
+            this.controls();
+        } else if(this.playing || this.dirty) this.syncTimeline(duration);
+        this.dirty=false;
         this.scene.render();
     }
 }

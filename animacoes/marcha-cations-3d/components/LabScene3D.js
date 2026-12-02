@@ -1859,9 +1859,9 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
         // Floating Color-Matched Element Name Sprites Directly Above the Bunsen Flame (All 7 Cations + Cobalt K+)
         const flameLabelTextures = {};
         FLAME_TEST_ELEMENTS.forEach((el) => {
-            flameLabelTextures[el.id] = createFlameElementLabelTexture(el.elementName, el.symbol, el.wavelength, el.colorHex);
+            flameLabelTextures[el.id] = createFlameElementLabelTexture(el.elementName, el.id === 'Na' || el.id === 'K' ? el.id : el.symbol, el.wavelength, el.colorHex);
         });
-        const flameKCobaltLabelTex = createFlameElementLabelTexture('POTÁSSIO', 'K⁺', '766 nm · Filtro Cobalto', '#C084FC');
+        const flameKCobaltLabelTex = createFlameElementLabelTexture('POTÁSSIO', 'K', '~404 nm · Filtro de cobalto', '#C084FC');
         const flameAmmoniumLabelTex = createFlameElementLabelTexture('AMÔNIO', 'NH₄⁺', 'Sem emissão · Chama Azul', '#60A5FA');
         const flameLabelSpriteMat = new THREE.SpriteMaterial({
             map: flameLabelTextures.Na,
@@ -2060,7 +2060,7 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
         const cobaltStandSlotBack = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.055, 0.05), rackBrassMat);
         cobaltStandSlotBack.position.set(0, 0.145, -0.075);
         cobaltStandGroup.add(cobaltStandSlotBack);
-        const cobaltPlaqueTex = createSmallBenchPlaqueTexture('VIDRO DE COBALTO', 'Filtra Na⁺ · Revela K⁺');
+        const cobaltPlaqueTex = createSmallBenchPlaqueTexture('VIDRO DE COBALTO', 'Atenua amarelo · Destaca violeta');
         const cobaltPlaque = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.34), new THREE.MeshBasicMaterial({ map: cobaltPlaqueTex, transparent: true }));
         cobaltPlaque.position.set(0, 0.12, 0.44);
         cobaltPlaque.rotation.x = -Math.PI / 3.4;

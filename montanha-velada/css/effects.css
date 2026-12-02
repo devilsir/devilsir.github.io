@@ -1,0 +1,66 @@
+/* Animações de revelação, pinceladas, árvores, garças, andarilho e respingos. */
+
+/* Título letra a letra: a tinta "assenta" no papel */
+.ink-title .w { display: inline-block; white-space: nowrap; }
+.ink-title .l {
+  display: inline-block;
+  opacity: 0;
+  filter: blur(10px);
+  transform: translateY(0.18em) scale(1.18);
+  transition: opacity 0.9s ease, filter 1.3s ease, transform 1.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(var(--i) * 45ms + 0.1s);
+}
+.is-in .ink-title .l, .ink-title.is-in .l { opacity: 1; filter: blur(0); transform: none; }
+
+/* Parágrafos */
+.reveal-up { opacity: 0; transform: translateY(26px); filter: blur(5px); transition: opacity 1.1s ease, transform 1.1s ease, filter 1.1s ease; }
+.panel.is-in .reveal-up, .hero-title.is-in .reveal-up, .reveal-up.is-in { opacity: 1; transform: none; filter: blur(0); }
+.panel .reveal-up:nth-of-type(2) { transition-delay: 0.5s; }
+.panel .reveal-up:nth-of-type(3) { transition-delay: 0.8s; }
+.panel .reveal-up:nth-of-type(4) { transition-delay: 1.1s; }
+.panel .reveal-up:nth-of-type(5) { transition-delay: 1.3s; }
+.panel blockquote.reveal-up { transition-delay: 1.1s; }
+.hero-title .subtitle { transition-delay: 1.2s; }
+
+/* Pinceladas que se desenham (pathLength = 1) */
+.draw path { stroke-dasharray: 1 2; stroke-dashoffset: 1; transition: stroke-dashoffset 1.4s cubic-bezier(0.6, 0, 0.2, 1) var(--delay, 0.6s); }
+.draw.is-in path { stroke-dashoffset: 0; }
+
+/* Árvores: galhos crescem do tronco às pontas */
+.tree .tree-ink path {
+  stroke-dasharray: 1 2; stroke-dashoffset: 1; opacity: 0;
+  transition: stroke-dashoffset var(--dur) ease-out var(--delay), opacity 0s linear var(--delay);
+}
+.tree.is-in .tree-ink path { stroke-dashoffset: 0; opacity: 1; }
+.tree .foliage { opacity: 0; transition: opacity 1.4s ease var(--delay); }
+.tree.is-in .foliage { opacity: 0.92; }
+
+/* Garças */
+.crane {
+  position: absolute; left: 0; top: var(--y);
+  width: calc(110px * var(--scale));
+  animation: fly var(--dur) linear var(--delay) infinite;
+}
+.crane.rtl { animation-name: fly-rtl; }
+.crane.rtl svg { transform: scaleX(-1); }
+.crane svg { display: block; width: 100%; overflow: visible; animation: bob 3.4s ease-in-out infinite alternate; }
+.crane .wing { transform-box: fill-box; transform-origin: 85% 100%; animation: flap var(--flap) ease-in-out infinite; }
+.crane .wing.far { animation-delay: -0.08s; }
+@keyframes fly { from { transform: translateX(-20vw); } to { transform: translateX(120vw); } }
+@keyframes fly-rtl { from { transform: translateX(120vw); } to { transform: translateX(-20vw); } }
+@keyframes bob { from { translate: 0 -6px; } to { translate: 0 8px; } }
+@keyframes flap { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(-0.55); } }
+
+/* Andarilho */
+.wanderer .scarf { transform-box: fill-box; transform-origin: 100% 40%; animation: scarf 2.2s ease-in-out infinite alternate; }
+@keyframes scarf { from { transform: skewY(-8deg) scaleX(0.92); } to { transform: skewY(9deg) scaleX(1.1); } }
+
+/* Respingo de tinta ao clicar */
+.splash { position: absolute; width: 260px; height: 260px; pointer-events: none; animation: splat 3.2s ease-out forwards; }
+@keyframes splat {
+  0% { transform: scale(0.15); opacity: 1; }
+  10% { transform: scale(1.06); }
+  18% { transform: scale(1); }
+  65% { opacity: 0.85; }
+  100% { transform: scale(1.05); opacity: 0; }
+}
