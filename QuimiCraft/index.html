@@ -25,9 +25,7 @@
 <link rel="stylesheet" href="styles/alchemy.css?v=2">
 <link rel="stylesheet" href="styles/vehicles.css?v=3">
 <link rel="stylesheet" href="styles/catalog.css?v=14">
-<link rel="stylesheet" href="styles/exploration-map.css?v=3">
-  <link rel="stylesheet" href="../project-info-modal.css?v=2">
-  <script defer src="../project-info-modal.js?v=2"></script>
+<link rel="stylesheet" href="styles/exploration-map.css?v=5">
 </head>
 <body>
 <div id="game"></div>
@@ -119,6 +117,7 @@
     <div id="chemHud" class="chem-hud">DESCOBERTAS 0 / 47</div>
     <div class="hud-right-actions">
       <button id="factionHudBtn" class="history-hud-button faction-hud-button" type="button" aria-label="Abrir painel de Aliança e Facções">Aliança</button>
+      <button id="conclaveHudBtn" class="history-hud-button faction-hud-button" type="button">Clã e Conclave</button>
       <button id="gridHudBtn" class="history-hud-button" type="button" aria-label="Grade de construção (H)" aria-pressed="false"><b>H</b> Grade</button>
       <button id="summonHudBtn" class="history-hud-button summon-hud-button" type="button" aria-label="Abrir Grimório de Invocações (K)"><b>K</b> Invocar</button>
       <button id="historyHudBtn" class="history-hud-button" type="button" aria-label="Abrir Histórico de mensagens">Histórico</button>
@@ -169,6 +168,7 @@
       </div>
       <small id="vehicleControls" class="vehicle-controls"></small>
     </section>
+    <section id="formSkills" aria-label="Poderes da transformação" hidden><strong id="formActiveName"></strong><div id="formSkillButtons"><button type="button"></button><button type="button"></button><button type="button"></button><button type="button"></button><button type="button"></button></div></section>
     <div id="controls"><kbd>WASD</kbd> mover <kbd>CTRL</kbd> alternar corrida <kbd>ESPAÇO</kbd> nadar/subir <kbd>CLIQUE</kbd> atacar/quebrar <kbd>DIR.</kbd> usar/colocar <kbd>E</kbd> interagir <kbd>J</kbd> jogar item <kbd>K</kbd> invocar <kbd>H</kbd> grade <kbd>B</kbd> mochila <kbd>/</kbd> comandos <kbd>TAB</kbd> inventário <kbd>V</kbd> veículos</div>
     <div id="interaction" class="interaction"></div>
     <div id="combatChip" class="combat-chip">Cajado do Vento · clique para conjurar</div>
@@ -188,7 +188,7 @@
 </div>
 <div id="mobileControls" class="mobile-controls" aria-label="Controles móveis">
   <div class="mobile-move"><button type="button" data-mobile-key="KeyW" aria-label="Mover para frente">▲</button><button type="button" data-mobile-key="KeyA" aria-label="Mover para esquerda">◀</button><button type="button" data-mobile-key="KeyS" aria-label="Mover para trás">▼</button><button type="button" data-mobile-key="KeyD" aria-label="Mover para direita">▶</button></div>
-  <div class="mobile-actions"><button type="button" data-mobile-action="jump" aria-label="Pular ou subir">↑</button><button type="button" id="mountDescend" data-mobile-key="ShiftLeft" aria-label="Descer com o dragão" hidden>↓</button><button type="button" data-mobile-action="attack" aria-label="Atacar ou quebrar">⚔</button><button type="button" id="offhandAction" data-mobile-action="focus" aria-label="Conjurar com a mão secundária" hidden>✧</button><button type="button" data-mobile-action="use" aria-label="Usar ou colocar">◆</button><button type="button" data-mobile-action="interact" aria-label="Interagir">E</button><button type="button" data-mobile-action="sample" aria-label="Coletar amostra">G</button><button type="button" data-mobile-key="ControlLeft" data-drive aria-label="Frear veículo" hidden>Freio</button><button type="button" data-mobile-key="ShiftLeft" data-drive aria-label="Ativar nitro" hidden>Nitro</button><button type="button" data-mobile-action="vehicle" aria-label="Equipar ou recolher veículo">V</button><button type="button" data-mobile-action="inventory" aria-label="Abrir inventário">▦</button></div>
+  <div class="mobile-actions"><button type="button" data-mobile-action="jump" aria-label="Pular ou subir">↑</button><button type="button" id="mountDescend" data-mobile-key="ShiftLeft" aria-label="Descer com o dragão" hidden>↓</button><button type="button" id="formDescend" data-mobile-key="ShiftLeft" aria-label="Descer em voo" hidden>↓</button><button type="button" data-mobile-action="attack" aria-label="Atacar ou quebrar">⚔</button><button type="button" id="offhandAction" data-mobile-action="focus" aria-label="Conjurar com a mão secundária" hidden>✧</button><button type="button" data-mobile-action="use" aria-label="Usar ou colocar">◆</button><button type="button" data-mobile-action="interact" aria-label="Interagir">E</button><button type="button" data-mobile-action="sample" aria-label="Coletar amostra">G</button><button type="button" data-mobile-key="ControlLeft" data-drive aria-label="Frear veículo" hidden>Freio</button><button type="button" data-mobile-key="ShiftLeft" data-drive aria-label="Ativar nitro" hidden>Nitro</button><button type="button" data-mobile-action="vehicle" aria-label="Equipar ou recolher veículo">V</button><button type="button" data-mobile-action="inventory" aria-label="Abrir inventário">▦</button></div>
 </div>
 <div id="waterOverlay" class="water-overlay" aria-hidden="true"><span class="water-caustics"></span><span id="breathWarning" class="breath-warning">FÔLEGO BAIXO</span></div><div id="climateOverlay" class="climate-overlay" aria-hidden="true"></div><div id="lavaOverlay" class="lava-overlay" aria-hidden="true"><span></span><span></span></div><div id="damage" class="damage"></div>
 <div id="petrificationOverlay" class="petrification-overlay" aria-hidden="true"></div>
@@ -468,6 +468,7 @@
           <button id="mapCenter" class="secondary" type="button">Minha posição</button>
         </div>
       </div>
+      <div class="map-sidebar">
       <section class="map-waypoints" aria-labelledby="mapWaypointTitle">
         <header><h3 id="mapWaypointTitle">Marcadores</h3><button id="mapWaypointNew" class="secondary" type="button">Novo marcador</button></header>
         <label for="mapWaypointSelect">Destino</label>
@@ -486,11 +487,55 @@
           </div>
         </form>
       </section>
+      <section class="map-waypoints portal-panel" aria-labelledby="portalTitle">
+        <h3 id="portalTitle">Viagem rápida</h3>
+        <label for="portalSelect">Teleporte de destino</label>
+        <select id="portalSelect"></select>
+        <p id="portalStatus" role="status"></p>
+        <div class="map-waypoint-actions">
+          <button id="portalTravel" class="primary" type="button">Viajar</button>
+          <button id="portalCenter" class="secondary" type="button">Mostrar</button>
+        </div>
+      </section>
+      </div>
     </div>
     <footer class="map-footer">
       <div class="map-legend"><span><i class="map-player"></i>Você</span><span><i class="map-water"></i>Água</span><span><i class="map-fog"></i>Área inexplorada</span><span id="mapExtent"></span></div>
       <p class="map-help">Arraste para mover · M para fechar</p>
     </footer>
+  </div>
+</section>
+<section id="conclaveModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="conclaveTitle" aria-hidden="true">
+  <div class="modal-card conclave-card">
+    <header class="modal-head">
+      <div><h2 id="conclaveTitle" class="modal-title">Clã e Conclave Morto</h2><p id="conclaveEnergy" class="modal-sub"></p></div>
+      <button id="conclaveClose" class="close" type="button" aria-label="Fechar painel">×</button>
+    </header>
+    <div class="conclave-layout">
+      <section class="conclave-section" aria-labelledby="clanNameDisplay">
+        <h3 id="clanNameDisplay">Fundar um clã</h3>
+        <form id="clanFounder">
+          <label for="clanName">Nome do clã</label>
+          <input id="clanName" type="text" maxlength="40" required autocomplete="off">
+          <small>4 pepitas de ouro · 6 tábuas</small>
+          <button class="primary" type="submit">Fundar clã</button>
+        </form>
+        <div id="clanCandidate" class="conclave-note"></div>
+        <div id="clanRecruitList"></div>
+        <h3 class="form-section-title">Transformações</h3>
+        <div id="formChoices"></div>
+        <button id="arminothTrack" class="secondary" type="button">Rastrear o Templo de Arminoth</button>
+      </section>
+      <section class="conclave-section" aria-labelledby="conclaveStoryTitle">
+        <h3 id="conclaveStoryTitle">Limiar Polar</h3>
+        <p id="conclaveStory"></p>
+        <button id="conclaveTrack" class="secondary" type="button">Rastrear a gruta</button>
+        <button id="conclaveChallenge" class="secondary" type="button" hidden>Desafiar Varkel</button>
+        <div id="conclaveRites"></div>
+        <div id="conclaveServants"></div>
+      </section>
+    </div>
+    <div id="conclaveFeedback" role="status"></div>
   </div>
 </section>
 <section id="devMenu" class="modal" aria-hidden="true"><div class="modal-card dev-card">
@@ -621,13 +666,15 @@
 <script src="js/character-customization.js"></script>
 <script src="js/quimicraft-systems.js"></script>
 <script src="js/field-laboratory.js?v=7"></script>
-<script src="js/arsenal.js?v=17"></script>
+<script src="js/arsenal.js?v=19"></script>
 <script src="js/science-core.js?v=4"></script>
 <script src="js/science-ui.js?v=3"></script>
 <script src="js/frontier.js?v=3"></script>
 <script src="js/regions.js?v=2"></script>
 <script src="js/habitats.js"></script>
-<script src="js/extermination.js?v=2"></script>
+<script src="js/extermination.js?v=3"></script>
+<script src="js/conclave.js?v=2"></script>
+<script src="js/transformations.js"></script>
 <script src="js/settlements.js?v=5"></script>
 <script src="js/workshops.js?v=3"></script>
 <script src="js/professions.js?v=3"></script>
@@ -640,8 +687,8 @@
 <script src="js/player-input.js"></script>
 <script src="js/inventory-transaction.js?v=4"></script>
 <script src="js/world-storage.js?v=3"></script>
-<script src="js/player-models.js?v=36"></script>
-<script src="js/biome-fauna.js?v=24"></script>
+<script src="js/player-models.js?v=38"></script>
+<script src="js/biome-fauna.js?v=25"></script>
 <script src="js/dragons.js?v=9"></script>
 <script src="js/creature-poses.js?v=22"></script>
 <script src="js/expeditions.js?v=9"></script>
@@ -679,7 +726,7 @@
 <script src="js/spectral.js?v=3"></script>
 <script src="js/screamer.js"></script>
 <script src="js/survival.js?v=4"></script>
-<script src="js/exploration-map.js?v=4"></script>
+<script src="js/exploration-map.js?v=5"></script>
 <script src="js/faction-routines.js?v=4"></script>
 <script src="js/ancients.js?v=12"></script>
 <script src="js/ancient-models.js?v=6"></script>
@@ -693,22 +740,8 @@
 <script src="js/summon-magic.js?v=3"></script>
 <script src="js/commands.js?v=12"></script>
 <script src="js/build-grid.js?v=2"></script>
-<script src="js/game.js?v=106"></script>
-<!-- DS-PROJECT-INFO-MODAL:v2 -->
-<dialog id="ds-project-info-modal" aria-labelledby="ds-project-info-modal-label" aria-modal="true">
-  <div class="ds-project-info-modal-head">
-    <span id="ds-project-info-modal-label" class="ds-project-info-modal-label">Sobre o projeto</span>
-    <button type="button" id="ds-project-info-close" aria-label="Fechar informações do projeto" autofocus>Fechar ×</button>
-  </div>
-  <div class="ds-project-info__content">
-    <h2>QuimiCraft — Sobreviv&#234;ncia, constru&#231;&#227;o e Qu&#237;mica</h2>
-    <p>Um mundo voxel que integra explora&#231;&#227;o, sobreviv&#234;ncia, constru&#231;&#227;o e miss&#245;es educativas de Qu&#237;mica. Escolha uma experi&#234;ncia livre ou comece com a pr&#225;tica guiada.</p>
-    <section class="ds-project-info-extra">
-      <h3>O que você encontra</h3>
-      <p>Personalize o personagem, consulte o cat&#225;logo ilustrado e explore os recursos e constru&#231;&#245;es do mundo. A experi&#234;ncia permite salvar, exportar e restaurar mundos; as configura&#231;&#245;es de dist&#226;ncia de renderiza&#231;&#227;o, &#225;gua, sombras e criaturas ajudam a adaptar o desempenho ao dispositivo.</p>
-    </section>
-    <p><a href="../">Voltar à Central de Projetos</a></p>
-  </div>
-</dialog>
+<script src="js/conclave-play.js?v=2"></script>
+<script src="js/transformations-play.js"></script>
+<script src="js/game.js?v=108"></script>
 </body>
 </html>

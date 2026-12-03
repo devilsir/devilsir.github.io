@@ -295,6 +295,16 @@ globalThis.QuimiCraftArsenal=(()=>{
       protections:{fire:.12,thermal:.10},
       ingredients:[["dragon_hide",2],["hide",2]],repair:[["dragon_hide",1]],
       detail:"Botas forradas de couro dracônico que protegem contra fogo e temperaturas extremas."},
+    ...Object.fromEntries([
+      ["necromancer_hood","Capuz do Conclave","head",.06,{manaDiscount:.07}],
+      ["necromancer_robe","Veste do Conclave","chest",.17,{magicPower:.12}],
+      ["necromancer_leggings","Calças do Conclave","legs",.10,{manaRegen:.14}],
+      ["necromancer_boots","Botas do Conclave","feet",.06,{fall:.88}]
+    ].map(([id,name,slot,armor,stats])=>[id,{
+      name,slot,role:"Necromante",color:"#262238",trim:"#85dfd4",finish:"cloth",durability:420,
+      stats:{armor,...stats},ingredients:[["wool",slot==="chest"?5:3],["death_rune",2],["ectoplasm",1]],
+      repair:[["wool",1],["death_rune",1]],detail:"Traje do Conclave Morto. Uma peça equipada permite firmar o domínio permanente de um cadáver."
+    }])),
     ...metalApparel
   });
   const gauntlets=[
@@ -302,6 +312,8 @@ globalThis.QuimiCraftArsenal=(()=>{
     ["magma","Magma","#3f2c34","#ff724b",23,.59,"MAGMA_ROCK","Espalha respingos de magma e queima mais tempo."],
     ["stone","Pedra","#63625e","#d1af85",20,.48,"STONE","Empurra e atordoa com uma pancada de fragmentos."],
     ["ice","Gelo","#4e87a6","#aeeaff",14,.35,"ICE","Desacelera o alvo e solta estilhaços de gelo."],
+    ["water","Água","#225c83","#72dbff",15,.36,"purified_water","Amortece o movimento com uma pancada de água pressurizada."],
+    ["wind","Vento","#366b63","#bef8d9",14,.29,"wind_essence","Empurra o alvo com uma rajada curta."],
     ["lightning","Raio","#514b7a","#f3e790",17,.30,"voltaic_cell","Solta faíscas e atordoa brevemente."],
     ["venom","Veneno","#354b38","#b7ee68",13,.29,"venom","Aplica veneno em contato e solta gotas verdes."]
   ];
@@ -325,11 +337,26 @@ globalThis.QuimiCraftArsenal=(()=>{
     repair:[["corrupted_ingot",1],["corrupted_shard",1]],
     detail:"Manoplas vivas cravejadas de olhos e garras. Golpes rápidos de 25 de dano drenam 2 PV e despertam sussurros antigos."
   };
+  weapons.limiar_polar={
+    family:"sword",style:"limiarPolar",name:"Limiar Polar",damage:31,reach:3.65,cooldown:.54,
+    color:"#203349",trim:"#91f5ff",spectralWeapon:true,slow:1.8,durability:820,
+    repair:[["crystal_shard",1],["death_rune",1]],detail:"Espada do Conclave Morto. Encontrada na Gruta do Silêncio. Desperta os ritos de ressurreição e domínio."
+  };
+  weapons.arminoth_dawn={
+    family:"sword",style:"arminothDawn",glaive:true,spectralWeapon:true,name:"Glaive da Aurora de Arminoth",
+    damage:26,reach:3.4,cooldown:.43,color:"#263b33",trim:"#b9f87c",durability:710,
+    repair:[["fel_ember",1],["bronze_ingot",1]],detail:"Glaive da câmara oeste do Templo de Arminoth. A inscrição verde pulsa a cada golpe."
+  };
+  weapons.arminoth_dusk={
+    family:"sword",style:"arminothDusk",glaive:true,spectralWeapon:true,name:"Glaive do Ocaso de Arminoth",
+    damage:29,reach:3.55,cooldown:.49,color:"#402c26",trim:"#ffb55f",durability:710,
+    repair:[["fel_ember",1],["bronze_ingot",1]],detail:"Glaive da câmara leste do Templo de Arminoth. Reunida à Aurora, libera a forma Demon Stealer."
+  };
   const melee=weapon=>Number.isFinite(weapon?.reach)&&weapon.family!=="staff";
   const entries=Object.entries(weapons),variants=entries.filter(([,w])=>w.style);
   const blockId=(id,B)=>Object.hasOwn(B,id)?B[id]:id;
   function recipes(B){
-    return variants.map(([id,w])=>recipe(B,id,w));
+    return variants.filter(([,w])=>w.ingredients).map(([id,w])=>recipe(B,id,w));
   }
   const recipe=(B,id,item)=>({name:item.name,need:item.ingredients.map(([k,n])=>[blockId(k,B),n]),out:[id,1]});
   function shieldRecipes(B){

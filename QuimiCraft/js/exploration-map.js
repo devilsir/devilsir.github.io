@@ -107,7 +107,7 @@ globalThis.QuimiCraftExplorationMap=(()=>{
     return {angle:Math.atan2(Math.sin(turn),Math.cos(turn)),distance:Math.hypot(dx,dz),heading};
   }
 
-  function createView(root,survey,{position,surface,landmarks,waypoints,onWaypointChange}){
+  function createView(root,survey,{position,surface,landmarks,waypoints,onWaypointChange,portals=()=>[],onPortalSelect=()=>{}}){
     const canvas=root.querySelector("canvas"),context=canvas.getContext("2d"),frame=canvas.parentElement;
     const location=root.querySelector("#mapLocation"),extent=root.querySelector("#mapExtent"),scale=root.querySelector("#mapScale");
     const waypointSelect=root.querySelector("#mapWaypointSelect"),newWaypoint=root.querySelector("#mapWaypointNew");
@@ -115,7 +115,7 @@ globalThis.QuimiCraftExplorationMap=(()=>{
     const waypointStatus=root.querySelector("#mapWaypointStatus"),waypointActions=root.querySelector("#mapWaypointActions");
     const waypointForm=root.querySelector("#mapWaypointForm"),waypointName=root.querySelector("#mapWaypointName");
     const fog="#182c35",cache=new Map();
-    let x=0,z=0,zoom=18,drag=null,open=false,width=0,height=0,placing=false,draft=null,displayedPoints=[];
+    let x=0,z=0,zoom=18,drag=null,open=false,width=0,height=0,placing=false,draft=null,displayedPoints=[],displayedPortals=[];
 
     function syncWaypoints(){
       const current=waypoints.current();
@@ -147,6 +147,8 @@ globalThis.QuimiCraftExplorationMap=(()=>{
     function markHere(px,py){
       if(draft)return;
       if(!placing){
+        const portal=displayedPortals.find(point=>Math.hypot(px-point.px,py-point.py)<11);
+        if(portal){onPortalSelect(portal.id);draw();return}
         const hit=displayedPoints.find(point=>Math.hypot(px-point.px,py-point.py)<15);
         if(hit)changeDestination(hit.id);
         return;
@@ -237,6 +239,15 @@ globalThis.QuimiCraftExplorationMap=(()=>{
       }
       for(const point of [...displayedPoints].reverse())drawPin(point.px,point.py+6,point.id===current?.id);
       if(draft)drawPin((draft.x/cellSize-left)*zoom,(draft.z/cellSize-top)*zoom,true);
+      displayedPortals=[];
+      for(const portal of portals()){
+        const px=(portal.x/cellSize-left)*zoom,py=(portal.z/cellSize-top)*zoom;
+        if(px<-12||py<-12||px>width+12||py>height+12)continue;
+        displayedPortals.push({id:portal.id,px,py});
+        context.beginPath();context.moveTo(px,py-9);context.lineTo(px+8,py);context.lineTo(px,py+9);context.lineTo(px-8,py);context.closePath();
+        context.fillStyle=portal.selected?"#fff4c2":"#9f92ff";context.fill();
+        context.lineWidth=2;context.strokeStyle="#251d49";context.stroke();
+      }
       context.save();
       context.translate(playerX,playerY);
       context.rotate(-player.yaw);
@@ -344,6 +355,8 @@ globalThis.QuimiCraftExplorationMap=(()=>{
         syncWaypoints();center();canvas.focus();
       },
       cancelPlacement,
+      refresh(){cache.clear();draw()},
+      centerPoint(px,pz){x=px/cellSize;z=pz/cellSize;draw()},
       close(){open=false;drag=null;cancelPlacement()}
     };
   }

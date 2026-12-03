@@ -86,6 +86,8 @@ BLOCK.GLOW_FERN=721;
 BDEF[BLOCK.GLOW_FERN]={name:"Samambaia Fosforescente",solid:false,tex:208,hard:.15,icon:"#4effa6",plant:true};
 BLOCK.STAR_SHROOM=722;
 BDEF[BLOCK.STAR_SHROOM]={name:"Cogumelo-Estrela",solid:false,tex:208,hard:.18,icon:"#be78ff",plant:true};
+BLOCK.TELEPORT=723;
+BDEF[BLOCK.TELEPORT]={name:"Bloco de teleporte",solid:true,tex:[319,318,318],hard:1.35,icon:"#b291ff"};
 const CROP_DEFS=QuimiCraftFrontier.crops(BLOCK);
 const CROP_BLOCKS=new Map(CROP_DEFS.flatMap(crop=>[crop.wild,...crop.stages].map(id=>[id,crop])));
 const PLANTING_ITEMS=new Map(CROP_DEFS.map(crop=>[crop.seed,crop]));
@@ -184,6 +186,11 @@ function textureAtlas(){
     else if(id>QuimiCraftHabitats.firstBlock)[r,g,b,a]=QuimiCraftHabitats.paint(id,px,py,hash);
     else if(id>=96)[r,g,b,a]=QuimiCraftRegions.paint(id,px,py,hash);
     else if(id>=64)[r,g,b,a]=QuimiCraftFrontier.paint(id,px,py,hash);
+    if(id===318||id===319){
+      const pxCenter=Math.abs(15.5-px),pyCenter=Math.abs(15.5-py),ring=pxCenter+pyCenter,frame=Math.max(pxCenter,pyCenter);
+      const inlay=ring>=10&&ring<=13||ring<=3||id===319&&Math.min(pxCenter,pyCenter)<1.6&&frame<12;
+      [r,g,b]=inlay?[135+grain,226+grain,252]:frame>13?[100+grain,77+grain,143+grain]:[43+grain,30+grain,80+grain];a=255;
+    }
     const gx=(id%COLS)*S+px,gy=Math.floor(id/COLS)*S+py,o=(gy*c.width+gx)*4;img.data[o]=clamp(r,0,255);img.data[o+1]=clamp(g,0,255);img.data[o+2]=clamp(b,0,255);img.data[o+3]=a;
   }
   x.putImageData(img,0,0);const tex=new THREE.CanvasTexture(c);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipMapLinearFilter;tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;tex.encoding=THREE.sRGBEncoding;tex.generateMipmaps=true;return {texture:tex,canvas:c,cols:COLS,rows:ROWS,size:S};
@@ -317,6 +324,7 @@ let riding=null,mountClock=0;
 const placementsWithLight=new Map([
   [BLOCK.TORCH,{color:0xffb35c,range:17,intensity:2.4,height:.74}],
   [BLOCK.SPECTRAL,{color:0x66f5d4,range:20,intensity:2.5,height:.50}],
+  [BLOCK.TELEPORT,{color:0xa795ff,range:15,intensity:2.2,height:1.06,steady:true}],
   [BLOCK.MYCELIUM_LAMP,{color:0x7cf5c4,range:21,intensity:2.6,height:.45,steady:true}],
   [BLOCK.GLOWSTONE,{color:0xffe296,range:19,intensity:2.35,height:.55,steady:true}],
   [BLOCK.FIRE,{color:0xff953b,range:18,intensity:2.45,height:.62}],
@@ -378,9 +386,10 @@ function villageGround(x,z){if(!legacyVillageArea(x,z))return 0;const rx=Math.ab
 function villageBlock(x,y,z){const local=villages.blockAt(x,y,z);if(local!==BLOCK.AIR)return local;if(!legacyVillageArea(x,z))return BLOCK.AIR;const b=villageCell(x,z);if(!b)return BLOCK.AIR;const dx=x-b.x,dz=z-b.z,ly=y-VILLAGE.base,edge=Math.abs(dx)===3||Math.abs(dz)===3,front=dz===-3,door=front&&dx===0,window=ly===2&&((Math.abs(dx)===3&&Math.abs(dz)<=1)||(Math.abs(dz)===3&&Math.abs(dx)===2));if(ly===0&&Math.abs(dx)<=3&&Math.abs(dz)<=3)return b.kind==="shop"?BLOCK.VILLAGE_BRICK:BLOCK.PLANK;if(ly>=1&&ly<=3&&edge){if(door&&ly<=2)return BLOCK.AIR;if(window)return BLOCK.GLASS;const shopWall={food:BLOCK.CHERRY_LOG,armor:BLOCK.SLATE,solid:BLOCK.ALCHEMY_BRICK,liquid:BLOCK.CERAMIC,trinket:BLOCK.MARBLE}[b.shop?.shop];return shopWall||[BLOCK.PLANK,BLOCK.CHERRY_LOG,BLOCK.LIMESTONE,BLOCK.VILLAGE_BRICK][b.variant]}
   if(ly===4&&Math.abs(dx)<=4&&Math.abs(dz)<=4)return b.kind==="shop"?({food:BLOCK.CHERRY_LEAVES,armor:BLOCK.SLATE,solid:BLOCK.ALCHEMY_BRICK,liquid:BLOCK.GLASS,trinket:BLOCK.AMETHYST}[b.shop.shop]):[BLOCK.VILLAGE_BRICK,BLOCK.CHERRY_LEAVES,BLOCK.SLATE,BLOCK.PLANK][b.variant];if(ly===5&&Math.abs(dx)<=2&&Math.abs(dz)<=2)return b.kind==="shop"?BLOCK.VILLAGE_BRICK:[BLOCK.VILLAGE_BRICK,BLOCK.CHERRY_LEAVES,BLOCK.SLATE,BLOCK.PLANK][b.variant];
   if(b.kind==="shop"&&ly===1&&dz===2&&Math.abs(dx)<=2)return b.shop.shop==="liquid"?BLOCK.GLASS:b.shop.shop==="solid"?BLOCK.LAB:BLOCK.PLANK;if(b.kind==="house"&&ly===1&&dx===2&&dz===2)return b.variant===2?BLOCK.CERAMIC:BLOCK.PLANK;if(ly>=1&&ly<=2&&dx===-2&&dz===2&&b.variant===0)return BLOCK.GLOWSTONE;return BLOCK.AIR}
-const {noise, biomeAt, terrainHeight, remoteSiteAt, remoteStructureBlock,remoteDestination}=QuimiCraftTerrain.create({
+const {noise, biomeAt:baseBiomeAt, terrainHeight, remoteSiteAt, remoteStructureBlock,remoteDestination}=QuimiCraftTerrain.create({
   WORLD_SEED, VILLAGE, BLOCK, MAX_Y, WATER_LEVEL, inVillage, ckey, hash, clamp, lerp, smooth, settleSurface:villages.surface,depths
 });
+const biomeAt=(x,z)=>transformations.desertAt(x,z)?"deserto":baseBiomeAt(x,z);
 const habitats=QuimiCraftHabitats.create({
   B:BLOCK,hash,noise,seed:WORLD_SEED,biomeAt,waterLevel:WATER_LEVEL,
   excluded:(x,z)=>labBoundsContains(x,z,LAB_PROTECTION_MARGIN+1)||inVillage(x,z,1)||!!remoteSiteAt(x,z)
@@ -585,6 +594,7 @@ function plantSunlit(x,y,z){
   }
   return true;
 }
+const expansionColumn=(x,z)=>conclave.column(x,z)??transformations.column(x,z);
 function getBlock(x,y,z){
   x=Math.floor(x);y=Math.floor(y);z=Math.floor(z);
   const authored=laboratoryBlockAt(x,y,z);
@@ -595,6 +605,8 @@ function getBlock(x,y,z){
     const cx=Math.floor(x/CHUNK),cz=Math.floor(z/CHUNK),owner=chunks.get(ckey(cx,cz))?.vox;
     if(owner)return owner[voxelIndex(x-cx*CHUNK+1,y,z-cz*CHUNK+1)];
   }
+  const expansionBlock=expansionColumn(x,z)?.blocks[y];
+  if(expansionBlock!==undefined)return expansionBlock;
   const office=alchemyColumnAt(x,z);
   if(office&&y>=office.low)return y<=office.top?office.blocks[y-office.low]:BLOCK.AIR;
   const villageBlockId=villageBlock(x,y,z);
@@ -623,11 +635,13 @@ function canFloodColumn(x,z,h){
   return h<WATER_LEVEL&&!labBoundsContains(x,z,1)&&!inVillage(x,z,1);
 }
 function editVoxel(x,y,z,id,dirty){
-  mods.set(key3(x,y,z),id);
+  const key=key3(x,y,z),wasPortal=mods.get(key)===BLOCK.TELEPORT;
+  mods.set(key,id);
+  if(wasPortal||id===BLOCK.TELEPORT)conclave.portalChanged(x,y,z,id);
   recordColumnEdit(x,y,z,id);
   notifyFluidChange(x,y,z,id);
   const cx=Math.floor(x/CHUNK),cz=Math.floor(z/CHUNK),lx=x-cx*CHUNK,lz=z-cz*CHUNK;
-  const emissions=chunks.get(ckey(cx,cz))?.spawnLights,power=spawnLightPowers[id],key=key3(x,y,z);
+  const emissions=chunks.get(ckey(cx,cz))?.spawnLights,power=spawnLightPowers[id];
   if(emissions){
     if(power)emissions.set(key,{x:x+.5,y:y+.54,z:z+.5,power});
     else emissions.delete(key);
@@ -792,7 +806,7 @@ const UV_CORNERS=[[0,0],[0,1],[1,1],[1,0]], TRI=[0,1,2,0,2,3];
 const blockModels=QuimiCraftBlockModels.create(BLOCK,FACES,BDEF);
 const blockModelGeometry=new Map();
 function texFor(id,fi){const t=BDEF[id].tex;if(!Array.isArray(t))return t;return fi===2?t[0]:fi===3?t[2]:t[1]}
-function solidAt(x,y,z){const b=getBlock(x,y,z);return !labDoor.isCell(Math.floor(x),Math.floor(y),Math.floor(z))&&!!BDEF[b]?.solid}
+function solidAt(x,y,z){const b=getBlock(x,y,z);return !labDoor.isCell(Math.floor(x),Math.floor(y),Math.floor(z))&&(!!BDEF[b]?.solid||b===BLOCK.WATER&&transformations.iceAt(x,y,z))}
 function faceOccludes(id){const d=BDEF[id];return !!(d?.solid&&!d.alpha&&!d.partial&&!d.plant&&!d.station&&!d.detail&&!blockModels.models.has(id))}
 function vertexAO(x,y,z,f,corner){
   const uv=UV_CORNERS[corner],su=uv[0]?1:-1,sv=uv[1]?1:-1,n=f.n,u=f.u,w=f.w;
@@ -1144,7 +1158,8 @@ function fillVoxelColumn(build,i){
   const x=build.cx*CHUNK+i%GRID-1,z=build.cz*CHUNK+Math.floor(i/GRID)-1;
   const h=terrainHeight(x,z),office=alchemyColumnAt(x,z),offset=i*MAX_Y;
   const expedition=expeditions.column(x,z),ancient=ancients.column(x,z,h),fortress=factionWorld.column(x,z),erift=elementalWorld.column(x,z);
-  const top=Math.max(columnGenerationTop(x,z,h),office?.top??0,expedition?.top??0,ancient?.top??0,fortress?.top??0,erift?.top??0);
+  const expansion=expansionColumn(x,z);
+  const top=Math.min(MAX_Y-1,Math.max(columnGenerationTop(x,z,h),office?.top??0,expedition?.top??0,ancient?.top??0,fortress?.top??0,erift?.top??0,expansion?.top??0));
   if(office)alchemyWorld.remember(office.site);
   const cx=Math.floor(x/CHUNK),cz=Math.floor(z/CHUNK),owner=chunks.get(ckey(cx,cz))?.vox;
   const ownerOffset=voxelIndex(x-cx*CHUNK+1,0,z-cz*CHUNK+1);
@@ -1169,6 +1184,11 @@ function fillVoxelColumn(build,i){
     }
     if(owner){
       build.vox[offset+y]=owner[ownerOffset+y];
+      continue;
+    }
+    const expansionBlock=expansion?.blocks[y];
+    if(expansionBlock!==undefined){
+      build.vox[offset+y]=expansionBlock;
       continue;
     }
     if(office&&y>=office.low){
@@ -1844,7 +1864,7 @@ const avatarViews=QuimiCraftAvatarPreview.create(THREE,playerBody,renderer);
 
 let playerActivity=null,fishingActivity=null;
 let heldId;
-let heldLiquid;
+let heldLiquid,heldPair=null;
 let firstWeaponModel=null;
 let thirdWeaponModel=null;
 function weaponModel(id,first=false){
@@ -1855,9 +1875,10 @@ function weaponModel(id,first=false){
 function refreshHeldItem(){
   const slot=invSlots[state.selected];
   const id=vehicles.current()||riding?null:playerActivity?.prop??slot?.id,liquid=playerActivity?.liquid?.id??(playerActivity?null:slot?.liquid?.id);
-  if(id===heldId&&liquid===heldLiquid)return;
+  const pair=transformations.offhand(id);
+  if(id===heldId&&liquid===heldLiquid&&pair===heldPair)return;
   heldId=id;
-  heldLiquid=liquid;
+  heldLiquid=liquid;heldPair=pair;
   heldFirst.clear();
   heldThird.clear();
   gloveFirst.clear();
@@ -1871,6 +1892,9 @@ function refreshHeldItem(){
   if(QuimiCraftArsenal.weapons[id]?.family==="gauntlet"){
     gloveFirst.add(playerModels.item(id,"first"));
     gloveThird.add(playerModels.item(id,"third"));
+  }else if(pair){
+    gloveFirst.add(playerModels.item(pair,"first"));
+    gloveThird.add(playerModels.item(pair,"third"));
   }
   if(player.petrified>0)updatePetrifiedAppearance();
 }
@@ -1933,7 +1957,7 @@ state.attackAnim=Math.max(0,state.attackAnim-dt);
   const activeOffhand=!!equipmentDefinition("offhand")&&!riding&&!ride;
   firstShield.visible=heldOffFirst.visible=activeOffhand;
   leftWrist.visible=activeOffhand||shieldLift>.05;
-  playerRig.animate({dt:player.petrified>0?0:dt,now,motion:player.petrified>0?0:motionScale,moving,sprint:player.sprint,crouch:player.crouch,offhand:activeOffhand,offhandAction,shieldLift,shieldRecoil:recoil,
+  playerRig.animate({dt:player.petrified>0?0:dt,now,motion:player.petrified>0?0:motionScale,moving,sprint:player.sprint,crouch:player.crouch,offhand:activeOffhand,offhandAction,shieldLift,shieldRecoil:recoil,paired:!!heldPair,magicPose:transformations.pose(),
     swim:player.inWater,airborne:!player.onGround&&state.playing,pitch:player.pitch,action,firstType:heldId,punchHand:player.punchHand,
     activity:ride?{kind:"ride",vehicle:true,steer:ride.steer,pedaling:ride.pedaling,
       cadence:ride.rig.pedals?-ride.rig.pedals.rotation.x:ride.rig.cadence}:
@@ -2213,6 +2237,7 @@ function waterCurrentAt(x,z,atY=player.pos.y+.12){
   return {x:Math.cos(angle)*strength,z:Math.sin(angle)*strength};
 }
 function updatePhysics(dt){
+  transformations.movement(dt);
   if(updateSleep(dt))return;
   if(player.petrified>0){
     player.petrified=Math.max(0,player.petrified-dt);
@@ -2226,7 +2251,8 @@ function updatePhysics(dt){
   const reloading=player.crossbowArmed&&player.attackCooldown>0;
   player.attackCooldown=Math.max(0,player.attackCooldown-dt);player.dragonSlow=Math.max(0,player.dragonSlow-dt);
   if(reloading&&!player.attackCooldown&&selectedItem()==="crossbow")updateCrossbowHint();
-  const wasInWater=player.inWater,wasHeadUnderwater=player.headUnderwater;player.inWater=isInWater();player.crouch=!dev.fly&&!player.inWater&&!!keys.ShiftLeft;
+  const magicalFlight=transformations.flying();
+  const wasInWater=player.inWater,wasHeadUnderwater=player.headUnderwater;player.inWater=isInWater();player.crouch=!dev.fly&&!magicalFlight&&!player.inWater&&!!keys.ShiftLeft;
   player.sprint=sprintMode&&!player.crouch&&!player.inWater;
   player.headUnderwater=isHeadUnderwater();player.mana=Math.min(100,player.mana+dt*(player.inWater?5:9)*(countItem("prism_pendant")?1.28:1)*(1+equipmentStat("manaRegen"))*(1-felExposure*.01));
   updateLavaBurn(dt);
@@ -2236,7 +2262,7 @@ function updatePhysics(dt){
   const len=Math.hypot(fwd,side)||1,survivalSlow=(player.hunger<=15||player.thirst<=15)?.72:1;
   const waterGear=scienceSnapshot?.modifiers?.waterSpeed||1,scienceMove=scienceSnapshot?.modifiers?.movement||1;
   const corruptionSlow=corruptionExposure>=45&&!dev.fly?.8:1;
-  const speed=(dev.fly?(player.sprint?11:6):player.inLava?1.55:player.inWater?2.75*waterGear:player.crouch?2.1:player.sprint?7.2:4.4)*
+  const speed=(magicalFlight?8:dev.fly?(player.sprint?11:6):player.inLava?1.55:player.inWater?2.75*waterGear:player.crouch?2.1:player.sprint?7.2:4.4)*
     dev.speed*survivalSlow*scienceMove*corruptionSlow*(player.dragonSlow>0&&!dev.fly?.66:1);
   const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
   let dx=(side*cy-fwd*sy)/len*speed*dt,dz=(-side*sy-fwd*cy)/len*speed*dt;
@@ -2247,6 +2273,16 @@ function updatePhysics(dt){
   }
   if(!dev.fly&&player.inWater&&!immobilized){const current=waterCurrentAt(player.pos.x,player.pos.z),currentResistance=clamp((scienceSnapshot?.protections?.protection?.pressure||0)*.35,0,.3);dx+=current.x*dt*(1-currentResistance);dz+=current.z*dt*(1-currentResistance)}
   forwardChunks=horizon.movementDirection(dx,dz);
+  if(magicalFlight){
+    player.vel.set(0,0,0);player.fallStart=player.pos.y;player.onGround=false;
+    if(!immobilized){
+      moveAxis("x",dx);moveAxis("z",dz);
+      const dy=((keys.Space?1:0)-(keys.ShiftLeft||keys.ShiftRight?1:0))*5.6*dt;
+      const safeDy=clamp(player.pos.y+dy,1.1,MAX_Y-2)-player.pos.y;
+      moveAxis("y",safeDy);
+    }
+    updatePlayerCamera(dt,moving);updateVitals();return;
+  }
   if(dev.fly){
     player.vel.set(0,0,0);player.fallStart=player.pos.y;
     const dy=((keys.Space?1:0)-(keys.ShiftLeft?1:0))*speed*dt;
@@ -2269,7 +2305,7 @@ function updatePhysics(dt){
     else player.swimExitBoost=.45;
   }
   player.swimExitBoost=Math.max(0,(player.swimExitBoost||0)-dt);
-  if(player.inWater){const surface=waterSurfaceAt(player.pos.x,player.pos.z),depth=Math.max(0,surface-player.pos.y),submersion=clamp(depth/1.72,0,1),lookSwim=fwd*Math.sin(player.pitch)*3.15,manual=immobilized?0:(keys.Space?4.85:0)-(keys.ShiftLeft?2.8:0),buoyancy=(submersion-.52)*2.15,targetY=clamp(lookSwim+manual+buoyancy,-3.2,5.4),blend=1-Math.exp(-5.8*dt);player.vel.y=player.swimExitBoost>0?Math.max(player.vel.y,5.0):lerp(player.vel.y,targetY,blend);player.fallStart=player.pos.y;player.pressureDamageClock=Math.max(0,(player.pressureDamageClock||0)-dt);const pressureProtection=scienceSnapshot?.protections?.protection?.pressure||0,effectiveDepth=depth*(1-pressureProtection);if(effectiveDepth>7&&player.pressureDamageClock<=0){player.pressureDamageClock=2.6;damagePlayer(Math.ceil((effectiveDepth-5)/3),"pressão da água","pressure");if(isEquipped("depth_gauge"))toast(`Profundidade ${depth.toFixed(1)} m · pressão ${Math.round(effectiveDepth/7*100)}%`)}}else{player.vel.y-=18.5*dt;player.vel.y=Math.max(player.vel.y,-28)}player.onGround=false;moveAxis("y",player.vel.y*dt);
+  if(player.inWater){const surface=waterSurfaceAt(player.pos.x,player.pos.z),depth=Math.max(0,surface-player.pos.y),submersion=clamp(depth/1.72,0,1),lookSwim=fwd*Math.sin(player.pitch)*3.15,manual=immobilized?0:(keys.Space?4.85:0)-(keys.ShiftLeft?2.8:0),buoyancy=(submersion-.52)*2.15,targetY=clamp(lookSwim+manual+buoyancy,-3.2,5.4),blend=1-Math.exp(-5.8*dt);player.vel.y=player.swimExitBoost>0?Math.max(player.vel.y,5.0):lerp(player.vel.y,targetY,blend);player.fallStart=player.pos.y;player.pressureDamageClock=Math.max(0,(player.pressureDamageClock||0)-dt);const pressureProtection=scienceSnapshot?.protections?.protection?.pressure||0,effectiveDepth=depth*(1-pressureProtection);if(effectiveDepth>7&&player.pressureDamageClock<=0){player.pressureDamageClock=2.6;damagePlayer(Math.ceil((effectiveDepth-5)/3),"pressão da água","pressure");if(isEquipped("depth_gauge"))toast(`Profundidade ${depth.toFixed(1)} m · pressão ${Math.round(effectiveDepth/7*100)}%`)}}else{player.vel.y-=18.5*dt;player.vel.y=Math.max(player.vel.y,transformations.glide()?-5.4:-28);if(transformations.glide())player.fallStart=player.pos.y}player.onGround=false;moveAxis("y",player.vel.y*dt);
   if((Math.abs(dx)+Math.abs(dz))>.001&&(player.onGround||player.inWater)){player.step+=dt*speed;if(player.step>.42){player.step=0;sound(player.inWater?"splash":"step",.34);if(!player.crouch)wakeNearbyScreamers(player.pos,player.sprint?7:3.4)}}
   if(!player.onGround&&player.vel.y<-.2&&!player.inWater)player.fallStart=Math.max(player.fallStart,player.pos.y-player.vel.y*.02);
   if(player.inWater!==wasInWater){sound("splash",.72);const splashY=waterSurfaceAt(player.pos.x,player.pos.z);if(Number.isFinite(splashY))dustBurst(new THREE.Vector3(player.pos.x,splashY,player.pos.z),5);player.fallStart=player.pos.y}if(wasHeadUnderwater&&!player.headUnderwater)sound("splash",.35);
@@ -2310,7 +2346,7 @@ function startFieldwork(){
   advanceFieldwork(1,null);
 }
 
-function respawn(){dismissAllSummons();endSleep();addFel(-100);setPetrified(0);player.lavaBurn=player.lavaClock=0;gasExposure=gasBlackout=0;playerVenom=null;updateFieldAir(0);updateAfflictions(0);leaveMount(true);leaveVehicle(true);const bed=bedReturnPosition();if(bed){player.pos.copy(bed);player.vel.set(0,0,0);player.onGround=false}else if(!syncPlayerToSafeGround(spawn.x,spawn.z)){player.pos.set(spawn.x,spawn.y,spawn.z);player.vel.set(0,0,0)}player.fallStart=player.pos.y;player.health=100;player.mana=100;player.hunger=80;player.thirst=80;player.breath=playerBreathMax();player.sanity=100;clearHallucinations(false);player.survivalDamageClock=0;player.breathDamageClock=0;closeModals();forwardChunks={x:0,z:0};ensureChunks(true);updateVitals();saveWorldState();requestPointer()}
+function respawn(){transformations.reset();dismissAllSummons();endSleep();addFel(-100);setPetrified(0);player.lavaBurn=player.lavaClock=0;gasExposure=gasBlackout=0;playerVenom=null;updateFieldAir(0);updateAfflictions(0);leaveMount(true);leaveVehicle(true);const bed=bedReturnPosition();if(bed){player.pos.copy(bed);player.vel.set(0,0,0);player.onGround=false}else if(!syncPlayerToSafeGround(spawn.x,spawn.z)){player.pos.set(spawn.x,spawn.y,spawn.z);player.vel.set(0,0,0)}player.fallStart=player.pos.y;player.health=100;player.mana=100;player.hunger=80;player.thirst=80;player.breath=playerBreathMax();player.sanity=100;clearHallucinations(false);player.survivalDamageClock=0;player.breathDamageClock=0;closeModals();forwardChunks={x:0,z:0};ensureChunks(true);updateVitals();saveWorldState();requestPointer()}
 
 let switchingWorld=false;
 let importingWorld=false;
@@ -2461,6 +2497,8 @@ function setPetrified(seconds){
   }
 }
 function applyPlayerDamage(amount,source){
+  const formReduction=transformations.reduction();
+  if(amount>0&&formReduction<1)amount=Math.max(1,Math.ceil(amount*formReduction));
   player.health=Math.max(0,player.health-amount);flashDamage();updateVitals();
   if(player.health<=0){chatMessage("SISTEMA",`Você foi derrotado por ${source}. Retornando ao laboratório…`);setTimeout(respawn,260)}
   else if(amount>=8)toast(`−${amount} vida · ${source}`)
@@ -2599,11 +2637,11 @@ function requiredPick(blockId){
 function miningLevel(){
   const id=selectedItem();
   if(scienceSystem?.equipmentCondition(id)?.broken)return 0;
-  return {stone_pickaxe:1,copper_pickaxe:2,iron_pickaxe:3}[id]||0;
+  return exterminationTools[id]?.miningLevel??({stone_pickaxe:1,copper_pickaxe:2,iron_pickaxe:3}[id]||0);
 }
 function selectedMiningSpeed(blockId){
   const id=selectedItem();
-  const def=EQUIPMENT_DEFS[id];
+  const def=EQUIPMENT_DEFS[id]??exterminationTools[id];
   if(!def?.miningSpeed||!PICKAXE_STONE.has(blockId)||scienceSystem?.equipmentCondition(id)?.broken)return 1;
   return def.miningSpeed;
 }
@@ -2888,6 +2926,7 @@ function useOrPlace(){
   if(deckTarget?.kind==="deck"){
     const id=selectedItem();
     if(typeof id!=="number")return toast("Selecione um bloco e mire um espaço livre do piso.");
+    if(id===BLOCK.TELEPORT)return toast("Coloque o bloco de teleporte em terra firme.");
     if(grove.giants.has(id))return toast("Instale as peças gigantes das Copas em terra firme.");
     const built=vehicles.buildOnDeck(deckTarget,id,()=>dev.infinite||isCreative()||transactInventory([[id,1]],[]).ok);
     if(built)sound("place",.52);
@@ -2895,6 +2934,7 @@ function useOrPlace(){
   }
   if(vehicles.current())return vehicles.operate(state.target);
   if(gridBuild.active()&&typeof selectedItem()==="number"&&!grove.giants.has(selectedItem()))return gridBuild.use();
+  if(selectedItem()===BLOCK.TELEPORT)return placeSelected();
   const vehicleItem=selectedItem();
   if(Object.hasOwn(exterminationTools,vehicleItem))return useExterminationTool(vehicleItem);
   if(activeHuntUtilities.has(vehicleItem))return useHuntUtility(vehicleItem);
@@ -3387,6 +3427,7 @@ const creatureAfflictions=new Map();
 let playerVenom=null;
 const meleeElements={
   fire:{burn:3.4,trim:"#ffc174",style:"fire"},magma:{burn:6.2,trim:"#ff724b",style:"magma"},
+  water:{slow:1.7,trim:"#72dbff",style:"water"},wind:{trim:"#bef8d9",style:"wind"},
   stone:{stun:.65,trim:"#d1af85",style:"stone"},ice:{slow:3.8,trim:"#aeeaff",style:"ice"},
   lightning:{stun:.95,trim:"#fff192",style:"lightning"},venom:{venom:true,trim:"#a5e674",style:"venom"},
   spectral:{trim:"#89ffe9",style:"vapor"},void:{slow:1.6,trim:"#f082ff",style:"void"}
@@ -3636,6 +3677,7 @@ function shootArrow(w){
 }
 function meleeAttack(w){
   if(player.attackCooldown>0)return;
+  if(w.glaive&&transformations.offhand(selectedItem()))w={...w,damage:w.damage*1.24,targets:2,arc:.25};
   player.attackCooldown=w.cooldown;state.attackAnim=.3;sound(w.family==="mace"?"land":"sword",w.twoHanded?.99:.7);wakeNearbyScreamers(player.pos,5);
   const dir=aimDirection(),eye=attackOrigin();
   const damage=w.damage*(1+equipmentStat("meleePower"));
@@ -3658,7 +3700,7 @@ function meleeAttack(w){
   let landed=0;
   for(const {entity,point} of hits){
     if(!combatSegmentClear(eye,point))continue;
-    if(!hitEntity(entity,damage,w.name,point.clone().sub(eye).setY(0).normalize().multiplyScalar(w.knockback??(w.element==="stone"?8:w.style==="obsidian"?5.5:4)),playerActor,w))continue;
+    if(!hitEntity(entity,damage,w.name,point.clone().sub(eye).setY(0).normalize().multiplyScalar(w.knockback??(["stone","wind"].includes(w.element)?8:w.style==="obsidian"?5.5:4)),playerActor,w))continue;
     slowCreature(entity,w.slow);
     if(element){
       afflictCreature(entity,element);
@@ -3769,12 +3811,17 @@ function updateMobDamageFlashes(now,dt){
 }
 
 const vulnerableToFinisher=e=>e.hp<=Math.floor(e.maxHp*QuimiCraftBiomeFauna.finishFraction);
+function compatibleFinishers(type){
+  const finisher=regionalFauna[type]?.finisher;
+  return finisher?[finisher,...Object.keys(exterminationTools).filter(id=>exterminationTools[id].targets?.includes(type))]:[];
+}
 function useExterminationTool(id){
   if(labSafe())return toast("Combate desativado no Laboratório Carbono.");
   const e=aimedEntity(),from=attackOrigin();
   if(!e||e.dead||entityAimPoint(e).distanceTo(from)>3.25)return toast("Aproxime-se e mire na criatura.");
-  const finisher=regionalFauna[e.type]?.finisher;
-  if(finisher!==id)return toast(finisher?e.name+" exige "+itemName(finisher)+".":"Este equipamento é para criaturas de extermínio.");
+  const finishers=compatibleFinishers(e.type);
+  if(!finishers.includes(id))return toast(finishers.length?e.name+" · use "+finishers.map(itemName).join(", ")+".":"Este equipamento é para criaturas de extermínio.");
+  if(scienceSystem?.equipmentCondition(id)?.broken)return toast(itemName(id)+" está quebrado.");
   if(!vulnerableToFinisher(e))return toast("Enfraqueça "+e.name+" até 20% de vida.");
   if(player.attackCooldown>0)return;
   const tool=exterminationTools[id];
@@ -3784,12 +3831,14 @@ function useExterminationTool(id){
     saveInventory();renderInventory();
   }
   player.attackCooldown=.55;state.attackAnim=.33;
+  if(QuimiCraftArsenal.weapons[id])scienceSystem?.damageEquipment(id,1,"extermínio");
   combatParticles(entityAimPoint(e),tool.color,14,tool.effect);
   sound(tool.consumable?"hit":id==="echo_fork"?"magic":"land",.68);
   e.hp=0;killEntity(e,itemName(id),playerActor);
 }
 function hitEntity(e,damage,source="ataque",knock=null,attacker=playerActor,attack=null){
   if(!e||e.persistent||e.dead||e.factionRetreat||e.playerSummon&&(attacker===playerActor||attacker?.playerSummon))return false;
+  if(attacker===playerActor)damage*=conclave.damage();
   const wildHunt=source==="caça natural";
   if(!spectral.canHurt(e,attack)){
     if(attacker===playerActor&&(!e.spectralHint||performance.now()-e.spectralHint>1750)){
@@ -3868,7 +3917,8 @@ function hitEntity(e,damage,source="ataque",knock=null,attacker=playerActor,atta
   e.hp=Math.max(willResist?Math.min(1,e.hp):0,e.hp-damage);
   if(e.playerSummon)updateSummonHud();
   if(willResist&&attacker===playerActor&&performance.now()-(e.finishHint??-Infinity)>2200){
-    e.finishHint=performance.now();toast("Use "+itemName(finisher)+" para finalizar.");
+    const ready=compatibleFinishers(e.type).find(id=>countItem(id)>0&&!scienceSystem?.equipmentCondition(id)?.broken)??finisher;
+    e.finishHint=performance.now();toast("Use "+itemName(ready)+" para finalizar.");
   }
   if(attacker===playerActor){state.combatTarget=e;state.combatTargetTime=2.8}
   combatParticles(entityAimPoint(e),e.hostile?0xff766c:0xdce8bd,7);
@@ -3907,6 +3957,7 @@ function killEntity(e,source,attacker){
   const leader=factionLeader(e);
   if(leader&&!canFinishFactionLeader(e))return retreatFactionLeader(e,attacker);
   e.dead=true;
+  conclave.recordDeath(e,attacker);
   if(e.plantKey)harvestedScreamers.add(e.plantKey);
   if(e.spectral)spawnDrop("ectoplasm",1+(Math.random()<.36?1:0),entityAimPoint(e),{mob:true});
   if(e.corruptedBy&&source!=="caça natural"){
@@ -4384,7 +4435,7 @@ try{
     const legacyOffhand=savedEquipment.offhand;if(!equipped.back&&legacyOffhand&&EQUIPMENT_DEFS[legacyOffhand.id]?.slot==="back")equipped.back={id:legacyOffhand.id,count:1}
   }
 }catch(e){console.warn("[QuimiCraft][Equipamentos] Migração segura aplicada.",e)}equipmentReady=true;
-function twoHandedWeapon(){return !!QuimiCraftArsenal.weapons[selectedItem()]?.twoHanded}
+function twoHandedWeapon(){const id=selectedItem();return !!(QuimiCraftArsenal.weapons[id]?.twoHanded||transformations.offhand(id))}
 function equipmentDefinition(slot){const item=equipped[slot];return item&&(slot!=="offhand"||!twoHandedWeapon())?EQUIPMENT_DEFS[item.id]||null:null}
 function isEquipped(id){return EQUIPMENT_SLOTS.some(slot=>equipped[slot]?.id===id)}
 function equippedItemIds(){return EQUIPMENT_SLOTS.filter(slot=>equipmentDefinition(slot)).map(slot=>equipped[slot].id)}
@@ -4696,7 +4747,9 @@ function updateCombatHint(){
     fruit?itemName(id)+" · use para comer":id==="candle"?"Vela · segure para iluminar ou arraste sobre um elmo compatível":id===BLOCK.TORCH?"Tocha · segure para iluminar ou clique direito para posicionar":id==="petrifying_vial"?"Frasco petrificante · use para lançar":id==="venom"?"Veneno · no inventário, combine com uma arma corpo a corpo":id==="silver_bath"?"Banho de prata · arraste sobre uma arma, cajado, flecha ou virote":"";
   const utilityTip=activeHuntUtilities.has(id)?{quartz_whetstone:"Use para afiar a picareta mais gasta da barra",
     soot_filter:"Use para renovar o filtro da máscara equipada",vein_probe:"Use para sondar minérios num raio de 12 m"}[id]:null;
-  const primary=weaponTip||tips[id]||(exterminationTools[id]&&itemName(id)+" · use ao mirar na criatura enfraquecida")||utilityTip||itemTip||`${itemName(id??BLOCK.AIR)} · clique para quebrar`;
+  const huntTool=exterminationTools[id];
+  const huntTip=huntTool?`${weaponTip||itemName(id)}${huntTool.miningLevel?" · mineração":""} · usar para finalizar alvos enfraquecidos`:null;
+  const primary=huntTip||weaponTip||tips[id]||utilityTip||itemTip||`${itemName(id??BLOCK.AIR)} · clique para quebrar`;
   const enabled=!!focus&&!weapon?.twoHanded&&!riding&&!vehicles.current();
   $("offhandAction").hidden=!enabled;
   $("combatChip").textContent=primary+(invSlots[state.selected]?.silvered?" · Banho de prata":"")+(enabled?" · "+(state.focusCooldown?"Foco em recarga":(touchInput?"✧":"X")+" · "+focus.special):"");
@@ -4812,6 +4865,7 @@ function renderInventory(){
 }
 
 const recipes=[
+  {name:"Bloco de teleporte",desc:"Coloque o bloco no mundo e viaje pelo mapa",need:[[BLOCK.STONE,4],["crystal_shard",2],["copper_ingot",1]],out:[BLOCK.TELEPORT,1]},
   ...survival.recipes(BLOCK),
   ...grove.recipes(BLOCK),
   {name:"Solução tampão",desc:"Reserva alcalina que amortece o dano de ácidos",
@@ -5184,14 +5238,14 @@ function renderExtermination(){
   const nameOf=type=>regionalFauna[type].name;
   if(assignment){
     const {type,kills}=assignment,data=regionalFauna[type],{count,points:reward,xp:killXp}=exterminationContracts[type],ready=kills===count;
-    const tool=itemName(data.finisher),recipe=recipes.find(row=>row.out[0]===data.finisher);
+    const tools=compatibleFinishers(type).map(itemName).join(" · "),recipe=recipes.find(row=>row.out[0]===data.finisher);
     $("exterminationContracts").innerHTML=`<div class="extermination-active">
       <h3>${nameOf(type)}</h3>
       <p>${kills} de ${count} abates · ${killXp} XP por abate · ${countLabel(reward,"ponto","pontos")} na entrega</p>
       <progress max="${count}" value="${kills}" aria-label="Abates da tarefa"></progress>
       ${ready?'<p>Gael pode registrar a tarefa e entregar os pontos.</p><button type="button" class="primary" data-hunt="claim">Entregar tarefa</button>':
         `<p>Procure à noite ou em cavernas de ${data.regions.join(", ")}.</p>
-        <p>Finalize com <strong>${tool}</strong>. Receita na mochila · ${recipeNeedsLabel(recipe)}.</p>
+        <p>Finalizadores compatíveis · <strong>${tools}</strong>. Receita de ${itemName(data.finisher)} · ${recipeNeedsLabel(recipe)}.</p>
         <button type="button" class="secondary danger" data-hunt="abandon">Abandonar tarefa</button>`}
     </div>`;
   }else{
@@ -5205,11 +5259,11 @@ function renderExtermination(){
           <small>${count} abates · ${killXp} XP por abate · ${reward} pontos</small><small>${regions.join(", ")}</small></span></button>`;
       }).join("")}</div>`;
   }
-  $("exterminationStock").innerHTML=Object.entries(exterminationStock).map(([id,{points:price,count}])=>{
+  $("exterminationStock").innerHTML=Object.entries(exterminationStock).map(([id,{points:price,count,level:required=1}])=>{
     const item=exterminationTools[id]||huntBadge;
-    return `<button type="button" class="shop-item" data-reward="${id}" ${price>points?"disabled":""}>
+    return `<button type="button" class="shop-item" data-reward="${id}" ${price>points||level<required?"disabled":""}>
       <span class="shop-icon" aria-hidden="true">${itemIconMarkup(id)}</span><span><strong>${itemName(id)} ×${count}</strong>
-      <small>${countLabel(price,"ponto","pontos")}</small><small>${item.detail}</small></span></button>`;
+      <small>${countLabel(price,"ponto","pontos")} · Nível ${required}</small><small>${item.detail}</small></span></button>`;
   }).join("");
 }
 function showExterminationTab(rewards){
@@ -6757,6 +6811,7 @@ function hitAquatic(f,damage,attacker,knock,natural=false){
     return;
   }
   f.dead=true;
+  conclave.recordDeath(f,attacker);
   f.death={elapsed:0,roll:f.group.rotation.z,pitch:f.group.rotation.x};
   if(f.spectral)spawnDrop("ectoplasm",1,f.group.position.clone(),{mob:true});
   if(f.profile.drop&&!natural)spawnDrop(f.profile.drop,1,f.group.position.clone(),{mob:true});
@@ -8441,6 +8496,8 @@ function factionLeader(e){
 }
 function canFinishFactionLeader(e){
   if(factionLeader(e)?.deathless)return false;
+  const event=factionWar.activeEvent;
+  if(e.type==="lich_king"&&event?.conclave&&e.factionSquad?.eventId===event.id)return true;
   if(!factionWorld.isLeaderHome(e)||e.factionSquad?.invasionId||e.factionSquad?.skirmishId||e.factionSquad?.eventId)return false;
   const invasion=factionWar.activeInvasion;
   return !(invasion&&invasion.site===e.factionSite&&invasion.defenderOrder===e.faction.order);
@@ -8731,7 +8788,7 @@ function startFortressInvasion(site,attackerOrder=null,teleportPlayer=false){
   toast(msg);chatMessage("GUERRA DE FACÇÕES",msg,{category:"discovery"});
   return {ok:true,msg};
 }
-function startFactionOwnEvent(preferredOrder=null){
+function startFactionOwnEvent(preferredOrder=null,conclaveEvent=false){
   if(!settings.mobs)return {ok:false,msg:"Ative criaturas nas configurações para iniciar eventos de facção."};
   const order=preferredOrder&&leaderSpecials.factionEvents[preferredOrder]?preferredOrder:ALL_FACTION_ORDERS[Math.floor(Math.random()*ALL_FACTION_ORDERS.length)];
   const ev=leaderSpecials.factionEvents[order];
@@ -8756,6 +8813,7 @@ function startFactionOwnEvent(preferredOrder=null){
   const rivalOrder=ev.rival&&factions.orders[ev.rival]?ev.rival:ALL_FACTION_ORDERS.find(o=>o!==order);
   const mainUnits=[ev.leader,ev.champion,...ev.escort].filter(Boolean);
   let mainCount=0,rivalCount=0;
+  const mainActors=[];
   for(let i=0;i<mainUnits.length;i++){
     const type=mainUnits[i];
     const spread=(i-2.5)*2.2,back=i===0?0:3.5;
@@ -8765,7 +8823,11 @@ function startFactionOwnEvent(preferredOrder=null){
     })||spawnFactionSquadMember(type,cx+(i-2)*1.8,cz+(i%2?2:-2),{
       kind:"factionEvent",eventId,order,side:"main",goal:{x:cx,y:cy,z:cz},expiresAt
     });
-    if(e)mainCount++;
+    if(e){mainCount++;mainActors.push(e)}
+  }
+  if(conclaveEvent&&!mainActors.some(actor=>actor.type==="lich_king")){
+    for(const actor of mainActors)removeEntity(actor);
+    return {ok:false,msg:"Procure um terreno mais aberto para que Varkel possa aparecer."};
   }
   const rivalRoster=factions.patrolRosters[rivalOrder]||[];
   for(let i=0;i<5&&rivalRoster.length;i++){
@@ -8780,7 +8842,8 @@ function startFactionOwnEvent(preferredOrder=null){
   }
   if(!mainCount)return {ok:false,msg:"Sem espaço livre suficiente para iniciar "+ev.title+"."};
   factionWar.activeEvent={
-    id:eventId,order,rivalOrder,title:ev.title,sub:ev.sub,color:ev.color,rep:ev.rep||36,
+    id:eventId,order,rivalOrder,title:conclaveEvent?"A Reivindicação de Varkel":ev.title,
+    sub:conclaveEvent?"Derrote Varkel para consolidar o Conclave Morto.":ev.sub,color:ev.color,rep:ev.rep||36,conclave:conclaveEvent,
     totalMain:mainCount,defeatedMain:0,totalRival:rivalCount,defeatedRival:0,
     x:cx,y:cy,z:cz,expiresAt,playerHelped:null
   };
@@ -8790,7 +8853,7 @@ function startFactionOwnEvent(preferredOrder=null){
   }
   sound("magic",.68);
   updateFactionHud();
-  toast(`${ev.title}!`);
+  toast(`${factionWar.activeEvent.title}!`);
   chatMessage("EVENTO DE FACÇÃO",ev.banner,{category:"discovery"});
   return {ok:true,msg:`${ev.title} iniciado (${mainCount} × ${factions.orderMeta[order].short} vs ${rivalCount} × ${factions.orderMeta[rivalOrder].short}).`};
 }
@@ -9600,7 +9663,7 @@ function syncFactionActors(dt){
     if(!site.routineRooms)factionWorld.column(site.x,site.z);
     const crew=factionRoutine.assignments(site,site.layout.order);
     for(const spec of site.actors){
-      if((factionRetreatUntil.get(spec.id)||0)>performance.now()||defeatedSiteActors.has(spec.id)||bondedMounts.has(spec.id)||
+      if((factionRetreatUntil.get(spec.id)||0)>performance.now()||defeatedSiteActors.has(spec.id)||bondedMounts.has(spec.id)||conclave.recruited(spec.id)||
         entities.some(e=>e.siteActor===spec.id)||felMeteors.some(m=>m.siteActor===spec.id))continue;
       const assignment=crew.get(spec.id),isGrove=site.layout.order===grove.order;
       const spawn=isGrove?findGroveResidentSpot(spec,48,22):siteActorSpawn(spec,assignment,48,22);
@@ -9797,7 +9860,7 @@ function updateDruidShapeshift(e,dt){
 let selectedSummonSpell=summonMagic.spells[0].id,activeSummonCategory="all";
 const allyRingGeo=new THREE.RingGeometry(.48,.62,20);
 allyRingGeo.rotateX(-Math.PI/2);
-function activePlayerSummons(){return entities.filter(e=>!e.dead&&e.playerSummon)}
+function activePlayerSummons(){return entities.filter(e=>!e.dead&&e.playerSummon&&!e.companionId&&!["conclave_raise","conclave_command"].includes(e.summonSpellId))}
 function pendingPlayerSummons(){return felMeteors.filter(m=>m.opts.playerSummon&&!m.impacted)}
 function summonCanFight(ally,target){
   return target&&target!==ally&&target!==playerActor&&!target.dead&&!target.playerSummon&&!target.persistent&&!target.bonded&&
@@ -9837,7 +9900,7 @@ function applyPlayerSummonProps(e,spell){
   updateSummonHud();
 }
 function dismissAllSummons(){
-  const pending=discardPendingSummons(),list=activePlayerSummons();
+  const pending=discardPendingSummons(),list=entities.filter(e=>!e.dead&&e.playerSummon&&!e.companionId);
   for(const e of list){
     combatParticles(new THREE.Vector3(e.x,e.y+1.0,e.z),0x7af5e8,14,"vapor");
     removeEntity(e);
@@ -9940,6 +10003,8 @@ function closeSummonModal(resume=true){
   if(resume&&state.started)requestPointer();
 }
 function updateEntities(dt,now){
+  conclave.tick(dt);
+  transformations.tick(dt);
   updateVillageResidents(dt);
   alchemyPlay.updateLife(dt);
   updateOffspring(dt);
@@ -9972,8 +10037,10 @@ function updateEntities(dt,now){
     }
     const dist=QuimiCraftAI.range(e,playerActor);
     if(e.playerSummon){
-      e.summonRemaining-=dt;
-      if(e.summonRemaining<=0){removeEntity(e);continue}
+      if(!e.companionId){
+        e.summonRemaining-=dt;
+        if(e.summonRemaining<=0){removeEntity(e);continue}
+      }
       if(dist>34&&!labSafe()){
         const spot=summonPlacement(e);
         if(spot){
@@ -10710,6 +10777,8 @@ function interactionAction(){
   if(t&&BDEF[t.id]?.bed)return {kind:"bed",value:t,label:"Dormir ou marcar ponto de retorno"};
   const ride=vehicles.current();
   if(ride)return {kind:"vehicleExit",label:ride.flying||ride.airborne||ride.climb?"Aguarde o pouso":"Desmontar"};
+  const conclaveAction=transformations.interaction()??conclave.interaction();
+  if(conclaveAction)return conclaveAction;
   const nearbyVehicle=vehicleInteractable();
   if(nearbyVehicle)return {kind:"vehicleMount",value:nearbyVehicle,label:"Montar · "+QuimiCraftVehicles.types[nearbyVehicle.kind].name};
   if(t?.id===BLOCK.SIGN)return {kind:"sign",value:t,label:"Editar placa"};
@@ -10784,6 +10853,10 @@ function interact(action=interactionAction()){
   if(player.petrified>0||gasBlackout>0||sleeping)return;
   if(!action)return;
   switch(action.kind){
+    case "arminothRelic":return transformations.claimRelic(action.value);
+    case "conclaveBlade":return conclave.claimBlade();
+    case "conclaveCorpse":return conclave.cast(conclave.usesRite(),action.value);
+    case "conclaveRecruit":return conclave.openPanel(action.value);
     case "folklore":{
       const e=action.value,option=folkloreInteraction(e);
       if(!option||!visibleActor(playerActor,e)||option.consume&&!isCreative()&&!removeItem(option.consume,1))return;
@@ -11425,6 +11498,8 @@ function parseWorldState(){
   if(saved.gamemode==="creative"||saved.gamemode==="survival"){state.gamemode=saved.gamemode;if(state.gamemode==="creative")dev.fly=true}
   explorationSurvey.load(saved.explorationMap);
   explorationWaypoints.load(saved.explorationWaypoints);
+  conclave.load(saved.conclave);
+  transformations.load(saved.transformations);
   if(saved.science){try{scienceSystem?.importState(saved.science)}catch(error){console.warn("[QuimiCraft][Ciência] Estado científico inválido; usando valores padrão sem alterar o save original.",error);messageCenter?.add({category:"system",speaker:"SALVAMENTO",text:"Os dados científicos deste mundo não puderam ser migrados. O restante do mundo foi carregado normalmente."})}}
   if(sourceVersion<70)messageCenter?.add({category:"system",speaker:"SALVAMENTO",text:"Mundo anterior carregado com migração segura para o sistema científico v7.0."});
   return saved
@@ -11446,6 +11521,8 @@ function saveWorldState(){
   data.harvestedScreamers=[...harvestedScreamers];
   data.explorationMap=explorationSurvey.save();
   data.explorationWaypoints=explorationWaypoints.save();
+  data.conclave=conclave.save();
+  data.transformations=transformations.save();
   data.gamemode=state.gamemode;
   if(switchingWorld)return false;
   alchemyProgress.persist();
@@ -11531,6 +11608,9 @@ async function startWorldLoading(){
     ancients.initialize(worldBoot.loadedState?.ancientSites);
     factionWorld.initialize(worldBoot.loadedState?.factionSites);
     elementalWorld.initialize(worldBoot.loadedState?.elementalSites);
+    conclave.prepareCave();
+    transformations.prepare();
+    conclave.restorePortals();
     await runBootStage("loading-assets",async()=>{const materialReady=atlas.texture&&terrainMat&&waterMat&&lavaMat,systemsReady=window.QuimiCraftSystems&&PERIODIC_ELEMENTS.length===118;if(!materialReady||!systemsReady)throw new Error("texturas, materiais ou sistemas essenciais indisponíveis");atlas.texture.needsUpdate=true;await nextRenderFrame()});
     await runBootStage("generating-terrain",()=>waitForBootChunks("generating-terrain",playerAreaDescriptors()));
     await runBootStage("generating-laboratory",async()=>{
@@ -11604,7 +11684,7 @@ const explorationMapView=QuimiCraftExplorationMap.createView(explorationMapModal
   position:()=>({x:player.pos.x,z:player.pos.z,yaw:player.yaw,biome:biomeAt(player.pos.x,player.pos.z)}),
   surface(x,z){
     const height=terrainHeight(x,z),biome=biomeAt(x,z);
-    const structure=factionWorld.column(x,z)||elementalWorld.column(x,z);
+    const structure=expansionColumn(x,z)||factionWorld.column(x,z)||elementalWorld.column(x,z);
     if(structure){
       for(let y=structure.top;y>=Math.max(1,height-22);y--){
         const id=getBlock(x,y,z),hex=BDEF[id]?.icon;
@@ -11625,7 +11705,7 @@ const explorationMapView=QuimiCraftExplorationMap.createView(explorationMapModal
     }
     return {height,color:mapBiomeColors[biome]??[126,149,102],wet:false};
   },
-  landmarks:()=>[{x:LAB_LAYOUT.cx,z:LAB_LAYOUT.cz,name:"Laboratório Carbono"},
+  landmarks:()=>[...[conclave.landmark(),transformations.landmark()].filter(Boolean),{x:LAB_LAYOUT.cx,z:LAB_LAYOUT.cz,name:"Laboratório Carbono"},
     {x:VILLAGE.x,z:VILLAGE.z,name:"Vila dos Elementos"},
     ...ancients.list().filter(site=>discoveredSites.has(site.id)).map(site=>({
       ...site.mouth,name:site.profile.cave+(defeatedSiteActors.has(site.actors[0].id)?" · Purificada":"")
@@ -11636,10 +11716,12 @@ const explorationMapView=QuimiCraftExplorationMap.createView(explorationMapModal
     ...factionWorld.lairs().filter(site=>discoveredSites.has(site.id)).map(site=>({...site.mouth,name:site.layout.name})),
     ...elementalWorld.list().filter(site=>discoveredSites.has(site.id)).map(site=>({...site.mouth,name:site.layout.name}))],
   waypoints:explorationWaypoints,
+  portals:conclave.mapPortals,
+  onPortalSelect:conclave.selectPortal,
   onWaypointChange(){if(initialReady)saveWorldState()}
 });
 function updateMapGuide(){
-  const target=explorationWaypoints.current();
+  const target=explorationWaypoints.current()||transformations.guide()||conclave.guide();
   const visible=!!(target&&state.started&&!state.paused&&!uiBlocking());
   if(mapGuide.hidden===visible)mapGuide.hidden=!visible;
   if(!visible)return;
@@ -11663,6 +11745,7 @@ function openExplorationMap(){
   explorationMapModal.classList.add("open");explorationMapModal.setAttribute("aria-hidden","false");
   document.exitPointerLock?.();
   explorationMapView.open();
+  conclave.renderTravel();
 }
 function closeExplorationMap(resume=true){
   if(!state.map)return;
@@ -11672,7 +11755,7 @@ function closeExplorationMap(resume=true){
 }
 $("mapHudBtn").onclick=openExplorationMap;
 $("mapClose").onclick=()=>closeExplorationMap();
-function uiBlocking(){return state.map||state.catalog||state.alchemyWorkshop||state.frontierWorkshop||state.loading||state.awaitingEntry||state.inventory||state.signEditor||state.summonModal||state.gridBuildModal||state.chemistry||state.periodic||state.shop||state.extermination||state.character||state.chat||state.devOpen||state.graphics||state.history||state.factionModal||state.professor||state.scientificNotebook||state.researchTree||state.scienceStation}
+function uiBlocking(){return state.map||state.conclave||state.catalog||state.alchemyWorkshop||state.frontierWorkshop||state.loading||state.awaitingEntry||state.inventory||state.signEditor||state.summonModal||state.gridBuildModal||state.chemistry||state.periodic||state.shop||state.extermination||state.character||state.chat||state.devOpen||state.graphics||state.history||state.factionModal||state.professor||state.scientificNotebook||state.researchTree||state.scienceStation}
 const playerInput=QuimiCraftInput.create({
   canvas:renderer.domElement,
   document,
@@ -11987,7 +12070,7 @@ for(let si=0;si<4;si++){
   });
 }
 function closeInventory(){closeBoatCargo();closeWorldChest();touchInventoryIndex=-1;state.inventory=false;$("inventory").classList.remove("open");$("inventory").setAttribute("aria-hidden","true");if(state.started)requestPointer()}
-function closeModals(){gridBuild.close(false);gridBuild.cancel();closeSummonModal(false);closeExplorationMap(false);closeBoatCargo();closeWorldChest();closeSignEditor(false,false);catalog.close();alchemyUI.close(false);closeFrontierWorkshop(false);closeExtermination(false);state.inventory=state.signEditor=state.chemistry=state.periodic=state.shop=state.character=state.chat=state.devOpen=state.graphics=state.history=state.factionModal=state.professor=state.scientificNotebook=state.researchTree=state.scienceStation=false;state.paused=false;for(const id of ["inventory","signModal","chemistry","periodicTable","shop","character","devMenu","graphics","professor","messageHistory","factionModal","scientificNotebook","researchTree","scienceStation","pause"])$(id).classList.remove("open");$("chat").classList.remove("open");chatCmdUI?.reset();devCmdUI?.reset()}
+function closeModals(){conclave.closePanel(false);gridBuild.close(false);gridBuild.cancel();closeSummonModal(false);closeExplorationMap(false);closeBoatCargo();closeWorldChest();closeSignEditor(false,false);catalog.close();alchemyUI.close(false);closeFrontierWorkshop(false);closeExtermination(false);state.inventory=state.signEditor=state.chemistry=state.periodic=state.shop=state.character=state.chat=state.devOpen=state.graphics=state.history=state.factionModal=state.professor=state.scientificNotebook=state.researchTree=state.scienceStation=false;state.paused=false;for(const id of ["inventory","signModal","chemistry","periodicTable","shop","character","devMenu","graphics","professor","messageHistory","factionModal","scientificNotebook","researchTree","scienceStation","pause"])$(id).classList.remove("open");$("chat").classList.remove("open");chatCmdUI?.reset();devCmdUI?.reset()}
 function openScienceModal(id){
   const flags={scientificNotebook:"scientificNotebook",researchTree:"researchTree",scienceStation:"scienceStation",alchemyWorkshop:"alchemyWorkshop"},flag=flags[id],modal=$(id);if(!flag||!modal)return false;
   state[flag]=true;state.playing=false;state.left=false;state.right=false;modal.classList.add("open");modal.setAttribute("aria-hidden","false");document.exitPointerLock?.();return true
@@ -12658,6 +12741,7 @@ document.addEventListener("keydown",e=>{
     if(state.alchemyWorkshop){alchemyUI.close();return;}
     if(state.frontierWorkshop){closeFrontierWorkshop();return}
     if(state.extermination)return closeExtermination();
+    if(state.conclave)return conclave.closePanel();
     if(state.signEditor)return closeSignEditor(false);if(state.scientificNotebook)return closeScienceModal("scientificNotebook");if(state.researchTree)return closeScienceModal("researchTree");if(state.scienceStation)return closeScienceModal("scienceStation");if(state.history)return closeMessageHistory();if(state.factionModal)return closeFactionModal();if(state.professor)return closeProfessor();if(state.periodic)return closePeriodicTable();if(state.inventory)return closeInventory();if(state.chemistry)return closeChemistry();if(state.shop)return closeShop();if(state.character)return closeCharacter();if(state.devOpen)return closeDev();if(state.graphics)return closeGraphics();if(state.paused){state.paused=false;$("pause").classList.remove("open");return requestPointer()}if(state.started)return showPause()
   }
   if((e.key==="/"||e.code==="KeyT"||e.code==="Enter")&&state.started&&!uiBlocking()&&!state.paused){e.preventDefault();e.stopPropagation();return openChat(e.key==="/"?"/":"")}
@@ -12684,6 +12768,9 @@ if(e.code==="KeyE"&&activeChest&&!e.repeat){e.preventDefault();return closeInven
   if(e.code==="KeyR"&&state.started&&!uiBlocking()&&!state.paused){e.preventDefault();return scienceUI?.openResearch()}
   if(e.code==="KeyG"&&state.playing&&!e.repeat&&!vehicles.current()&&!riding){e.preventDefault();return collectScientificSample()}
   if(e.code==="KeyV"&&state.playing&&!e.repeat){e.preventDefault();return vehicleQuickAction()}
+  if(state.playing&&transformations.active()&&e.shiftKey&&/^Digit[1-5]$/.test(e.code)){
+    e.preventDefault();if(!e.repeat)transformations.cast(Number(e.code.slice(5))-1);return;
+  }
   if(e.code==="KeyX"&&state.playing&&!e.repeat){e.preventDefault();return useOffhandFocus()}
   if(sleeping)return;
   if(e.code==="KeyJ"&&state.playing&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();return throwSelectedItem()}
@@ -13037,6 +13124,7 @@ function animate(now){
   if(state.playing){updateFieldAir(dt);updateAfflictions(dt);if(!gasBlackout)playerInput.turn(keys,dt);updateLabDecor(now,Math.min(.28,elapsed));updatePhysics(dt);updateQueuedPlacement(dt);updateFluids(dt);alchemyPlay.tick(dt);tickPlayerActivities(dt);professions.update(dt);updateFish(dt,now);ensureChunks();updateTarget(dt);updateEntities(dt,now);updateProjectiles(dt);updateDragonBursts(dt);updateDrops(dt,now);updateEnemyHud(dt);updateInteraction();const nearLab=labBoundsContains(player.pos.x,player.pos.z,3);if(nearLab&&!wasNearLaboratory)verifyLaboratoryOnEntry();wasNearLaboratory=nearLab;bubbleClock+=dt;if(player.inWater&&bubbleClock>.17){bubbleClock=0;bubble(player.pos)}if(now-lastWorldSaveAt>10000){lastWorldSaveAt=now;saveWorldState()}}else if(!state.started)updateMenu(now);else updatePlayerCamera(dt,false);
   gridBuild.update(dt);
   updateMobDamageFlashes(now,dt);
+  transformations.animate(dt,now);
   if(state.playing)explorationSurvey.reveal(player.pos.x,player.pos.z);
   syncMobileControls();updateVehicleHud();updateMapGuide();updateGameplayFPS(now);updateCycle(dt,now);frontierFx.update(dt);aquaticFx.update(dt);updateParticles(dt);updateHud();
   if(!state.started&&!state.loading&&menuBackdrop){
@@ -13273,6 +13361,7 @@ function vehicleQuickAction(){
   toast("Selecione um kit ou se aproxime de um veículo para recolhê-lo.");
 }
 function jumpOrGlide(){
+  if(transformations.flying())return;
   if(player.petrified>0)return;
   if(riding)return;
   if(vehicles.current())return;
@@ -13863,7 +13952,8 @@ function catalogEntries(){
   const weaponRecipes=new Map(QuimiCraftArsenal.recipes(BLOCK).map(row=>[row.out[0],row]));
   for(const [id,w] of Object.entries(QuimiCraftArsenal.weapons)){
     const recipe=weaponRecipes.get(id);
-    const detail=w.detail||w.special||w.damage+" de dano.";
+    const tool=exterminationTools[id];
+    const detail=(w.detail||w.special||w.damage+" de dano.")+(tool?" Extermínio · "+tool.detail+" Use com o alvo a 20% de vida ou menos.":"");
     track("weapon",id,w.name,recipe?detail+" "+recipeNeedsLabel(recipe):detail,()=>{
       const model=playerModels.item(id,"catalog");
       playerModels.animateItem(model,600,0,1,false);
@@ -13873,7 +13963,7 @@ function catalogEntries(){
         clips:w.family==="bow"?clips("idle","draw","bowShot"):w.family==="crossbow"?clips("idle","reload","boltShot"):w.family==="gauntlet"?clips("idle","glow"):clips("idle","orbit","glow"),
         animate:playCatalogItem
       }:{}),
-      alias:id==="iron_sword"?"espada de ferro":id==="greatsword"?"espada de 2 mãos":id==="mace"?"maça clava":null,
+      extermination:!!tool,alias:tool?"equipamento de extermínio":id==="iron_sword"?"espada de ferro":id==="greatsword"?"espada de 2 mãos":id==="mace"?"maça clava":null,
       factionGroup:w.corrupted?"ancient":w.school==="light"?"light":w.school==="scourge"?"scourge":w.school==="fel"?"fel":itemFactionGroup(id),
       loreData:{family:w.family,element:w.element},fallback:()=>playerModels.icon(id)
     });
@@ -13895,8 +13985,9 @@ function catalogEntries(){
     soot_filter:0x5ef0a8,vein_probe:0xffc64a,refractory_boots:0xff7b28
   };
   for(const [id,tool] of Object.entries(exterminationTools)){
+    if(QuimiCraftArsenal.weapons[id])continue;
     const recipe=fieldRecipes.find(row=>row.out[0]===id);
-    track("weapon",id,tool.name,tool.detail+" Selecione na barra rápida e use a até 3,25 m quando o alvo estiver com 20% de vida ou menos. "+recipeNeedsLabel(recipe)+".",
+    track("weapon",id,tool.name,tool.detail+" Selecione na barra rápida e use a até 3,25 m quando o alvo estiver com 20% de vida ou menos. "+(recipe?recipeNeedsLabel(recipe)+".":"Disponível com Mestre Gael."),
       ()=>playerModels.item(id,"catalog"),blockAngle,{
         extermination:true,alias:"equipamento de extermínio",fallback:()=>playerModels.icon(id),
         lighting:{ambient:.44,key:1.30,fill:.78,rim:extermGlow[id]||0x8ce8ff},
@@ -14288,6 +14379,7 @@ for(const id of ["catalogTitleBtn","catalogPauseBtn"])$(id).onclick=()=>{
   catalog.open($(id));
 };
 
+conclave.wire();transformations.wire();
 applyCharacterStyle();applyEquipmentVisuals();updateMissionHud();updateExterminationTracker();updateGamemodeHud();updateFactionHud();saveInventory();saveEquipment();renderInventory();updateChemHud();updateVitals();window.addEventListener("pagehide",()=>{if(initialReady&&!switchingWorld)saveWorldState()});
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden){clearInput();if(initialReady&&!switchingWorld)saveWorldState()}

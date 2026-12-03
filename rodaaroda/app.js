@@ -3098,7 +3098,7 @@ function forceLocalRoundWin() {
 
 // Secret code works even while an input has focus.
 window.addEventListener('keydown', (event) => {
-  if (event.ctrlKey || event.metaKey || event.altKey || document.body.classList.contains('has-platform-modal') || document.querySelector('#ds-project-info-modal[open]')) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || document.body.classList.contains('has-platform-modal')) return;
   if (/^[a-zA-Z]$/.test(event.key)) {
     cheatBuffer = (cheatBuffer + event.key.toLowerCase()).slice(-24);
     if (cheatBuffer.endsWith('souosilvio')) {
@@ -3109,7 +3109,7 @@ window.addEventListener('keydown', (event) => {
   }
 
   const tag = document.activeElement?.tagName;
-  if (document.body.classList.contains('has-platform-modal') || document.querySelector('#ds-project-info-modal[open]') || !game.puzzle || game.finale || game.wardrobeActive || !modeMenu?.classList.contains('is-hidden')) return;
+  if (document.body.classList.contains('has-platform-modal') || !game.puzzle || game.finale || game.wardrobeActive || !modeMenu?.classList.contains('is-hidden')) return;
   if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(tag) || document.activeElement?.isContentEditable) return;
   if (/^[a-zA-Z]$/.test(event.key) && game.phase === 'letter') {
     guessLetter(event.key.toUpperCase());

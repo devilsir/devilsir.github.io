@@ -83,6 +83,7 @@ self.addEventListener("install", (event) => {
         label: "Salvando interface e módulos do app…"
       });
 
+      // Reload the complete shell on startup-interface updates.
       for (const path of APP_SHELL) {
         await cacheAsset(cache, path);
         done++;

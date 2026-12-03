@@ -7103,7 +7103,6 @@ function openMainMenu(){
           ${hasSave ? '<button class="btn" id="editCharacter" type="button">Editar personagem</button>' : ''}
           <button class="btn" id="menuSaves" type="button">Partidas</button>
           <button class="btn" id="menuAudio" type="button">Áudio</button>
-          <button class="btn" id="aboutGame" type="button">Sobre o jogo</button>
         </div>
         <label class="row" for="reducedMotionSetting">
           <input id="reducedMotionSetting" name="reduced_motion" type="checkbox" ${state.settings.reducedMotion ? 'checked' : ''}>
@@ -7119,9 +7118,6 @@ function openMainMenu(){
       document.getElementById('editCharacter')?.addEventListener('click',() => openCharacterCreator(null,true));
       document.getElementById('menuSaves').addEventListener('click',() => openCampaignArchive());
       document.getElementById('menuAudio').addEventListener('click',openSoundSettings);
-      document.getElementById('aboutGame').addEventListener('click',() => {
-        document.getElementById('ds-project-info-modal').showModal();
-      });
       document.getElementById('reducedMotionSetting').addEventListener('change',event => {
         state.settings.reducedMotion = event.target.checked;
         applySettings();
@@ -7313,7 +7309,7 @@ const movementKeys = new Set(['w','a','s','d','arrowup','arrowleft','arrowdown',
 
 window.addEventListener('keydown',event => {
   const key = event.key.toLowerCase();
-  if(event.defaultPrevented || document.getElementById('ds-project-info-modal')?.open) return;
+  if(event.defaultPrevented) return;
   if(key === 'escape'){
     if(panelOpen() && activePanelKind !== 'menu') hidePanel();
     return;

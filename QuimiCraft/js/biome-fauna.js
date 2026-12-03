@@ -83,6 +83,16 @@ globalThis.QuimiCraftBiomeFauna=(()=>{
     return m;
   }
   const exterminationTools={
+    gauntlets_fire:{name:"Luvas de Fogo",color:"#ffc174",effect:"fire",targets:["glass_mycelium"],detail:"Queimam as hifas da Colônia Micelial Vítrea."},
+    gauntlets_ice:{name:"Luvas de Gelo",color:"#aeeaff",effect:"ice",targets:["ember_salamander","furnace_weaver"],detail:"Resfriam a Salamandra de Brasa e a Tecelã de Fornalha."},
+    gauntlets_water:{name:"Luvas de Água",color:"#72dbff",effect:"water",targets:["ember_salamander","soot_weaver"],detail:"Apagam as brasas da salamandra e lavam a fuligem da tecelã."},
+    gauntlets_wind:{name:"Luvas de Vento",color:"#bef8d9",effect:"wind",targets:["soot_weaver","glass_mycelium"],detail:"Dispersam a fuligem da tecelã e os esporos da colônia."},
+    gauntlets_magma:{name:"Luvas de Magma",color:"#ff724b",effect:"magma",targets:["fractured_sentinel","resonant_burrower"],detail:"Fragmentam a Sentinela de Travertino e a carapaça do Escavador Ressonante por choque térmico."},
+    hunt_resonance_pick:{name:"Picareta de Ressonância",color:"#c697ff",effect:"lightning",targets:["echo_burrower","resonant_burrower"],miningLevel:3,miningSpeed:2.8,detail:"Perfura a carapaça dos escavadores no ponto de ressonância. Também minera pedra e minérios."},
+    hunt_travertine_pick:{name:"Picareta de Travertino",color:"#e5cca1",effect:"stone",targets:["fractured_sentinel","furnace_weaver"],miningLevel:2,miningSpeed:2.25,detail:"Desmonta as placas da sentinela e as juntas da Tecelã de Fornalha. Também funciona como picareta."},
+    hunt_brine_harpoon:{name:"Arpão de Salmoura",color:"#86e3f0",effect:"water",targets:["tide_ooze"],detail:"Injeta salmoura no núcleo da Gosma da Maré."},
+    hunt_spore_lantern:{name:"Lanterna de Esporos",color:"#d0ff9f",effect:"vapor",targets:["glass_mycelium","soot_weaver"],detail:"Concentra luz para fechar o micélio vítreo e expõe as juntas da tecelã."},
+    hunt_ceramic_wedge:{name:"Cunha Refratária",color:"#f7ae7d",effect:"stone",targets:["furnace_weaver"],detail:"Abre a armadura da Tecelã de Fornalha sem derreter."},
     fracture_hammer:{name:"Martelo de Fratura",color:"#8295a1",detail:"Rompe a placa carbonática da Sentinela de Travertino Fendido. O martelo é reutilizável."},
     osmotic_salt:{name:"Sachê Osmótico",color:"#e6dec3",consumable:true,detail:"Retira água do Limo de Maré por osmose. Consome um sachê por finalização."},
     brine_cold_pack:{name:"Bolsa de Gelo Salino",color:"#75c7e2",consumable:true,effect:"vapor",detail:"Resfria a Salamandra de Brasa. Consome uma bolsa por finalização."},

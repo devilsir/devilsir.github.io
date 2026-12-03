@@ -178,27 +178,6 @@
     });
   }
 
-  function afterProjectInfo(callback){
-    let called=false;
-    const proceed=()=>{
-      if(called)return;
-      called=true;
-      const dialog=document.getElementById('ds-project-info-modal');
-      if(dialog&&dialog.open){
-        dialog.addEventListener('close',callback,{once:true});
-      }else{
-        callback();
-      }
-    };
-    const dialog=document.getElementById('ds-project-info-modal');
-    if(document.readyState==='complete'||(document.readyState!=='loading'&&dialog?.dataset.dsModalReady)){
-      proceed();
-    }else{
-      document.addEventListener('DOMContentLoaded',proceed,{once:true});
-      window.addEventListener('load',proceed,{once:true});
-    }
-  }
-
   async function start(options){
     if(started)return;
     started=true;
@@ -239,22 +218,18 @@
       if(finished||finishRequested)return;
       finishRequested=true;
       hideActions();
-      const dialog=document.getElementById('ds-project-info-modal');
-      if(dialog?.open)update('Tudo pronto! Feche Sobre o projeto para iniciar.');
-      afterProjectInfo(()=>{
-        if(finished)return;
-        finished=true;
-        assignAudio(options?.audioBindings,assets);
-        const reveal=()=>{
-          if(loader)loader.remove();
-          document.body.classList.remove('startupLoading');
-          if(typeof options?.onReady==='function')options.onReady();
-        };
-        if(loader){
-          loader.classList.add('startupFinished');
-          setTimeout(reveal,350);
-        }else{reveal()}
-      });
+      if(finished)return;
+      finished=true;
+      assignAudio(options?.audioBindings,assets);
+      const reveal=()=>{
+        if(loader)loader.remove();
+        document.body.classList.remove('startupLoading');
+        if(typeof options?.onReady==='function')options.onReady();
+      };
+      if(loader){
+        loader.classList.add('startupFinished');
+        setTimeout(reveal,350);
+      }else{reveal()}
     };
 
     async function loadBatch(items,retry){

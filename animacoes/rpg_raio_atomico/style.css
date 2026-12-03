@@ -601,36 +601,6 @@ body{
   .touch-actions{transform-origin:bottom right}
 }
 
-/* The shared project dialog also uses the game's palette on this page. */
-dialog#ds-project-info-modal{
-  border-color:var(--edge) !important;
-  background:var(--panel) !important;
-  color:var(--ink) !important;
-}
-dialog#ds-project-info-modal::backdrop{background:var(--overlay) !important}
-#ds-project-info-modal .ds-project-info-modal-head{
-  border-color:var(--line) !important;
-  background:linear-gradient(115deg,var(--surface-raised),var(--recess)) !important;
-}
-#ds-project-info-modal .ds-project-info-modal-label{color:var(--gold) !important}
-#ds-project-info-modal #ds-project-info-close{
-  border-color:var(--edge) !important;
-  background:var(--button) !important;
-  color:var(--ink) !important;
-}
-#ds-project-info-modal #ds-project-info-close:hover{background:var(--action) !important}
-#ds-project-info-modal .ds-project-info__content{scrollbar-color:var(--edge) var(--panel)}
-#ds-project-info-modal .ds-project-info__content,
-#ds-project-info-modal .ds-project-info__content :is(h1,h2,h3,p,li){
-  color:var(--ink) !important;
-}
-#ds-project-info-modal .ds-project-info-extra{
-  border-color:var(--line) !important;
-  background:var(--surface) !important;
-}
-#ds-project-info-modal .ds-project-info__content a{color:var(--accent) !important}
-#ds-project-info-modal .ds-project-info__content a:hover{color:var(--gold) !important}
-
 /* Viewport and crisp labels above the pixel-art canvas. */
 #wrap{position:fixed;inset:0;display:block;width:100%;height:100%;padding:0}
 #game{

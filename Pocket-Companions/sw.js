@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pocket-companions-v66-pandora-large-pet-collision';
+const CACHE_NAME = 'pocket-companions-v67-startup';
 const LOCAL_ASSETS = [
   './',
   './index.html',

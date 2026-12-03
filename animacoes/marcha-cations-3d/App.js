@@ -26,21 +26,7 @@ export default function App() {
     const [poemProgress, setPoemProgress] = useState(0.02);
     const [poemSheetOpen, setPoemSheetOpen] = useState(false);
     // Shared playback, audio & camera controls
-    const [introWasOpen] = useState(() => Boolean(document.getElementById('ds-project-info-modal')?.open));
-    const [isPlaying, setIsPlaying] = useState(!introWasOpen);
-    // Keep the original autoplay behaviour, starting after the site's introductory dialog.
-    useEffect(() => {
-        if (!introWasOpen)
-            return;
-        const dialog = document.getElementById('ds-project-info-modal');
-        const resume = () => setIsPlaying(true);
-        if (!dialog?.open) {
-            resume();
-            return;
-        }
-        dialog.addEventListener('close', resume, { once: true });
-        return () => dialog.removeEventListener('close', resume);
-    }, [introWasOpen]);
+    const [isPlaying, setIsPlaying] = useState(true);
     const [playbackSpeed, setPlaybackSpeed] = useState(1);
     const [autoAdvance, setAutoAdvance] = useState(false);
     const [voiceEnabled, setVoiceEnabled] = useState(true);

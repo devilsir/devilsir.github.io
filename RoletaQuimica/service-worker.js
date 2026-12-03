@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'roleta-quimica-cafe-';
-const CACHE_NAME = CACHE_PREFIX + 'v44-cone-beam';
+const CACHE_NAME = CACHE_PREFIX + 'v45-startup';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',

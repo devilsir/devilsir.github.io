@@ -22,7 +22,17 @@ globalThis.QuimiCraftExtermination=(()=>{
     copper_ampoule:{count:4,points:5},
     echo_fork:{count:1,points:6},
     sealing_cartridge:{count:4,points:5},
-    hunt_badge:{count:1,points:28}
+    hunt_badge:{count:1,points:28},
+    gauntlets_fire:{count:1,points:12,level:2},
+    gauntlets_ice:{count:1,points:12,level:3},
+    gauntlets_water:{count:1,points:12,level:3},
+    gauntlets_wind:{count:1,points:14,level:5},
+    gauntlets_magma:{count:1,points:20,level:9},
+    hunt_brine_harpoon:{count:1,points:8},
+    hunt_spore_lantern:{count:1,points:10,level:2},
+    hunt_travertine_pick:{count:1,points:17,level:9},
+    hunt_resonance_pick:{count:1,points:20,level:12},
+    hunt_ceramic_wedge:{count:1,points:16,level:16}
   };
   const starter=[["fracture_hammer",1],["osmotic_salt",3],["brine_cold_pack",3]];
   const whole=value=>Number.isSafeInteger(value)&&value>=0?value:0;
@@ -67,7 +77,7 @@ globalThis.QuimiCraftExtermination=(()=>{
       return true;
     }
     function buy(id,grant){
-      if(!known(stock,id)||points<stock[id].points)return false;
+      if(!known(stock,id)||points<stock[id].points||progress().level<(stock[id].level??1))return false;
       const {count,points:cost}=stock[id];
       if(!grant([[id,count]]))return false;
       points-=cost;
