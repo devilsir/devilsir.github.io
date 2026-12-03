@@ -153,6 +153,7 @@ const superBosses=[
 ]
 
 Content.install(unitDefs,enemyDefs,waves,lessons,questions,imageMap)
+imageMap.sun='reference/sun_core_gold.png'
 for(const [i,key] of ['binarySuper','bossComet','boss','bossSolar','bossSerpent'].entries())superBosses[i].img='enemy_'+key
 imageMap.energy=imageMap.miniSun
 const requiredImages=new Set(['sun','energy',...Object.values(unitDefs).map(u=>u.img),...Object.values(enemyDefs).map(e=>e.img),...superBosses.map(b=>b.img)])
@@ -979,10 +980,51 @@ function drawImageContain(img,x,y,w,h,alpha=1,flip=false){
  ctx.save();ctx.globalAlpha=alpha;if(flip){ctx.translate(x,0);ctx.scale(-1,1);ctx.drawImage(img,-dw/2,y-dh/2,dw,dh)}else ctx.drawImage(img,x-dw/2,y-dh/2,dw,dh);ctx.restore()
 }
 
+let sunSurface=null
+function getSunSurface(){
+ if(sunSurface)return sunSurface
+ const img=imgs.sun
+ if(!img?.complete||!img.naturalWidth)return null
+ const sprite=document.createElement('canvas')
+ const x=sprite.width=img.naturalWidth,y=sprite.height=img.naturalHeight
+ const paint=sprite.getContext('2d')
+ const halo=paint.createRadialGradient(x*.49,y*.52,0,x*.49,y*.52,Math.min(x,y)*.48)
+ halo.addColorStop(.45,'#ffa84873');halo.addColorStop(.82,'#ef5f2628');halo.addColorStop(1,'#ef5f2600')
+ paint.fillStyle=halo;paint.fillRect(0,0,x,y);paint.drawImage(img,0,0)
+ // Blend only the thin outer corona, where exported sprite boundaries would make hard seams.
+ paint.globalCompositeOperation='destination-in'
+ for(const axis of ['x','y']){
+  const n=axis==='x'?x:y,m=axis==='x'?paint.createLinearGradient(0,0,x,0):paint.createLinearGradient(0,0,0,y)
+  const fade=Math.min(20,n*.08)/n
+  m.addColorStop(0,'#0000');m.addColorStop(fade,'#000');m.addColorStop(1-fade,'#000');m.addColorStop(1,'#0000')
+  paint.fillStyle=m;paint.fillRect(0,0,x,y)
+ }
+ // Fade the restored corona radially, not at the square sprite boundaries.
+ const coronaRadius=Math.min(x,y)*.49,corona=paint.createRadialGradient(x/2,y/2,coronaRadius*.67,x/2,y/2,coronaRadius)
+ corona.addColorStop(0,'#000');corona.addColorStop(.38,'#0009');corona.addColorStop(.74,'#0003');corona.addColorStop(1,'#0000')
+ paint.fillStyle=corona;paint.fillRect(0,0,x,y)
+ // Keep the solar sprite in a warm palette, including translucent corona pixels.
+ const pixels=paint.getImageData(0,0,x,y),data=pixels.data
+ for(let i=0;i<data.length;i+=4){
+  if(data[i+3]===0)continue
+  const r=data[i],edge=data[i+3]<220
+  data[i+1]=Math.min(data[i+1],edge?Math.min(r,Math.round(r*.91+8)):r)
+  data[i+2]=Math.min(data[i+2],data[i+1])
+ }
+ paint.putImageData(pixels,0,0)
+ sunSurface=sprite
+ return sunSurface
+}
+
 function drawSun(){
  if(!gameStarted||sunAppear<=0){ctx.strokeStyle='#cc9fff33';ctx.lineWidth=1;ctx.beginPath();ctx.arc(sun.x,sun.y,60,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#ad92bf';ctx.textAlign='center';ctx.font='10px system-ui';ctx.fillText('NÚCLEO EM REPOUSO',sun.x,sun.y+90);ctx.textAlign='left';return}
  const ease=1-Math.pow(1-sunAppear,3),pulse=Progress.data.settings.reduced?1:1+Math.sin(simTime*2)*.025
- ctx.save();ctx.globalAlpha=running?ease:.45;ctx.shadowColor='#ffbf38';ctx.shadowBlur=running?20:0;drawImageContain(imgs.sun,sun.x,sun.y,175*pulse,175*pulse);ctx.restore();ctx.fillStyle='#f2ce92';ctx.textAlign='center';ctx.font='10px system-ui';ctx.fillText('SOL · NÚCLEO',sun.x,sun.y+112);ctx.textAlign='left'
+ const sprite=getSunSurface()
+ if(sprite){
+  const w=Math.min(204*pulse,2*(sun.x-5),2*(W-sun.x-5)),h=w*sprite.height/sprite.width
+  ctx.save();ctx.globalAlpha=running?ease:.45;ctx.drawImage(sprite,sun.x-w/2,sun.y-h/2,w,h);ctx.restore()
+ }
+ ctx.fillStyle='#f2ce92';ctx.textAlign='center';ctx.font='10px system-ui';ctx.fillText('SOL · NÚCLEO',sun.x,sun.y+112);ctx.textAlign='left'
 }
 
 function drawDefenders(){
