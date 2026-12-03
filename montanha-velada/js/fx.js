@@ -30,16 +30,19 @@ export function createFx(canvas, gust = () => 0) {
     return out;
   };
   const parts = createParticles();
-  let last = performance.now();
+  let last = performance.now(), rects = null;
 
   return {
+    // mede os textos antes das escritas do quadro (main.js); step usa essa medida
+    measure() { rects = textRects(); },
     step(now) {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const t = now / 1000;
       ctx.clearRect(0, 0, W, H);
       parts.update(dt, t, W, H, gust(t));
-      ribbon.update(dt, t, W, H, textRects());
+      ribbon.update(dt, t, W, H, rects || textRects());
+      rects = null;
       ribbon.draw(ctx, t);
       parts.draw(ctx, t);
     },

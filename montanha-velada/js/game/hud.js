@@ -1,6 +1,7 @@
 // Interface do jogo em HTML (para usar as fontes e o estilo da página): vida em lanternas,
 // barra do Fio Dourado, provérbios, cartões de capítulo, nome dos inimigos, barra do chefe,
-// texto da cinemática, cortina de tinta, pausa, tela final e botões de toque.
+// legendas das cinemáticas (com quem fala), título central, contador de golpes encadeados,
+// cortina de tinta, pausa, tela final e botões de toque.
 
 const LANTERN = '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M3 9 Q12 3 21 9 L19 23 Q12 27 5 23 Z"/><path d="M8 3 H16 M12 0 V3 M9 27 H15" stroke-width="2" fill="none"/></svg>';
 
@@ -20,7 +21,9 @@ export function createHud(root, input) {
     <div class="g-card"><span class="num"></span><p class="chap"></p><h2></h2><i class="u"></i><p class="line"></p></div>
     <div class="g-hint"></div>
     <div class="g-boss"><span></span><i><b></b></i></div>
-    <div class="g-cine"></div>
+    <div class="g-say"><p class="who"></p><p class="txt"></p></div>
+    <div class="g-title"><h2></h2><p></p></div>
+    <div class="g-combo"><b></b><span>連</span><i></i></div>
     <div class="g-wipe"></div>
     <div class="g-loading">Preparando a tinta…</div>
     <div class="g-menu g-pause">
@@ -29,10 +32,12 @@ export function createHud(root, input) {
       <button type="button" data-act="exit">Sair da jornada</button>
       <dl>
         <dt>← → / A D</dt><dd>caminhar</dd>
-        <dt>↑ / W / Espaço</dt><dd>saltar</dd>
-        <dt>J / Z / clique</dt><dd>golpear (combo de 3)</dd>
-        <dt>K / X / Shift</dt><dd>esquivar</dd>
-        <dt>L / C / botão direito</dt><dd>Fio Dourado (barra cheia)</dd>
+        <dt>↑ / W / Espaço</dt><dd>saltar · no ar, de novo: salto mortal</dd>
+        <dt>J / Z / clique</dt><dd>cajado (4 golpes) · ↓+J: lança ao ar · no ar: giro, ↓+J queda</dd>
+        <dt>K / X</dt><dd>chute (3 golpes) · ↓+K: rasteira · no ar: mergulho · rolando: voadora</dd>
+        <dt>L / Shift</dt><dd>rolar · para trás: mortal · no ar: arranque · na hora exata: o tempo para</dd>
+        <dt>C / Q / botão direito</dt><dd>Fio Dourado (barra cheia)</dd>
+        <dt>Enter</dt><dd>pular cinemática</dd>
       </dl>
     </div>
     <div class="g-menu g-end">
@@ -45,14 +50,17 @@ export function createHud(root, input) {
     <div class="g-touch">
       <button type="button" data-k="left">◀</button><button type="button" data-k="right">▶</button>
       <span></span>
-      <button type="button" data-k="jump">跳</button><button type="button" data-k="dash">避</button>
-      <button type="button" data-k="attack" class="big">擊</button><button type="button" data-k="thread">線</button>
+      <button type="button" data-k="down">▼</button>
+      <span></span>
+      <button type="button" data-k="dash">避</button><button type="button" data-k="jump">跳</button>
+      <button type="button" data-k="kick">踢</button><button type="button" data-k="attack" class="big">棍</button><button type="button" data-k="thread">線</button>
     </div>`;
 
   const $ = (s) => root.querySelector(s);
   const life = $('.g-life'), thread = $('.g-thread'), prov = $('.g-proverb'), foe = $('.g-foe');
-  const card = $('.g-card'), hint = $('.g-hint'), boss = $('.g-boss'), cine = $('.g-cine'), wipeEl = $('.g-wipe');
-  let provTimer, foeTimer, lastHp = -1, lastMax = -1, queue = [], showing = false;
+  const card = $('.g-card'), hint = $('.g-hint'), boss = $('.g-boss'), wipeEl = $('.g-wipe');
+  const sayEl = $('.g-say'), titleEl = $('.g-title'), comboEl = $('.g-combo');
+  let provTimer, foeTimer, cardTimer, lastHp = -1, lastMax = -1, queue = [], showing = false, lastCombo = 0;
 
   // toque: segura = held; solta = libera
   root.querySelectorAll('.g-touch button').forEach((b) => {
@@ -110,20 +118,37 @@ export function createHud(root, input) {
       card.querySelector('h2').textContent = stage.name;
       card.querySelector('.line').textContent = stage.line;
       card.classList.remove('on'); void card.offsetWidth; card.classList.add('on');
-      return new Promise((r) => setTimeout(() => { card.classList.remove('on'); r(); }, 5200));
+      clearTimeout(cardTimer);
+      return new Promise((r) => { cardTimer = setTimeout(() => { card.classList.remove('on'); r(); }, 5600); });
+    },
+    // legenda: some (esmaece) antes de trocar o texto; quem fala aparece em dourado
+    say(text, who) {
+      if (!text) { sayEl.classList.remove('on'); return; }
+      sayEl.querySelector('.who').textContent = who ?? '';
+      sayEl.querySelector('.txt').textContent = text;
+      sayEl.classList.toggle('has-who', !!who);
+      sayEl.classList.remove('on'); void sayEl.offsetWidth; sayEl.classList.add('on');
+    },
+    title(big, small) {
+      if (!big) { titleEl.classList.remove('on'); return; }
+      titleEl.querySelector('h2').textContent = big;
+      titleEl.querySelector('p').textContent = small ?? '';
+      titleEl.classList.remove('on'); void titleEl.offsetWidth; titleEl.classList.add('on');
+    },
+    combo(n) {
+      if (n === lastCombo) return;
+      comboEl.classList.toggle('on', n >= 3);
+      if (n >= 3) {
+        comboEl.querySelector('b').textContent = n;
+        comboEl.querySelector('i').textContent = n >= 30 ? 'Mestre do Cajado' : n >= 20 ? 'Tempestade' : n >= 12 ? 'Vendaval' : n >= 6 ? 'Brisa forte' : '';
+        comboEl.classList.remove('pop'); void comboEl.offsetWidth; comboEl.classList.add('pop');
+      }
+      lastCombo = n;
     },
     hint(text) { hint.textContent = text ?? ''; hint.classList.toggle('on', !!text); },
     boss(name, frac) {
       boss.classList.toggle('on', !!name);
       if (name) { boss.querySelector('span').textContent = name; boss.style.setProperty('--f', Math.max(0, frac).toFixed(3)); }
-    },
-    cine(text, big) {
-      cine.classList.remove('on');
-      if (!text) return;
-      cine.innerHTML = text;
-      cine.classList.toggle('big', !!big);
-      void cine.offsetWidth;
-      cine.classList.add('on');
     },
     bars(v) { root.style.setProperty('--bars', v); },
     // cortina de tinta: true = cobre, false = abre

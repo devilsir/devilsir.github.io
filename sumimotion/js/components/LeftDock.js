@@ -179,57 +179,17 @@ const LeftDock = memo(function LeftDock2({
     "aside",
     {
       "aria-label": "Biblioteca de presets, efeitos visuais e camadas",
-      className: "w-full lg:w-[296px] shrink-0 bg-[#181614] border-b lg:border-b-0 lg:border-r border-[#2A2622] flex flex-col min-h-0",
+      className: "studio-library w-full lg:w-[296px] shrink-0 bg-[#181614] border-b lg:border-b-0 lg:border-r border-[#2A2622] flex flex-col min-h-0",
       children: [
-        /* @__PURE__ */ jsx("div", { className: "p-2.5 border-b border-[#2A2622]", children: /* @__PURE__ */ jsxs(
-          "div",
-          {
-            role: "tablist",
-            "aria-label": "Se\xE7\xF5es da biblioteca",
-            className: "grid grid-cols-3 gap-1 p-1 bg-[#121110] rounded-md border border-[#26221E]",
-            children: [
-              /* @__PURE__ */ jsx(
-                "button",
-                {
-                  type: "button",
-                  role: "tab",
-                  "aria-selected": tab === "presets",
-                  onClick: () => setTab("presets"),
-                  className: `px-2 py-1.5 text-[11px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${tab === "presets" ? "bg-[#26221E] text-[#F5EFE2]" : "text-[#9E9485] hover:text-[#ECE5D8]"}`,
-                  children: "Presets"
-                }
-              ),
-              /* @__PURE__ */ jsx(
-                "button",
-                {
-                  type: "button",
-                  role: "tab",
-                  "aria-selected": tab === "fx",
-                  onClick: () => setTab("fx"),
-                  className: `px-2 py-1.5 text-[11px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${tab === "fx" ? "bg-[#26221E] text-[#F5EFE2]" : "text-[#9E9485] hover:text-[#ECE5D8]"}`,
-                  children: "Biblioteca FX"
-                }
-              ),
-              /* @__PURE__ */ jsxs(
-                "button",
-                {
-                  type: "button",
-                  role: "tab",
-                  "aria-selected": tab === "layers",
-                  onClick: () => setTab("layers"),
-                  className: `px-2 py-1.5 text-[11px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${tab === "layers" ? "bg-[#26221E] text-[#F5EFE2]" : "text-[#9E9485] hover:text-[#ECE5D8]"}`,
-                  children: [
-                    "Camadas (",
-                    activeScene.layers.length,
-                    ")"
-                  ]
-                }
-              )
-            ]
-          }
-        ) }),
+        jsxs("header", { className: "studio-panel-head", children: [
+          jsx("h2", { children: "Biblioteca" }),
+          jsx("div", { className: "studio-panel-switch", role: "group", "aria-label": "Biblioteca", children: [["presets","Modelos"],["visual","Recursos visuais"]].map(([id,label]) => jsx("button", { type:"button", "aria-pressed":id === "presets" ? tab === id : tab !== "presets", onClick:()=>setTab(id === "visual" ? "layers" : id), children:label }, id)) }),
+          tab !== "presets" && jsx("div", { className: "studio-sub-switch", role: "group", "aria-label": "Recursos visuais", children: [["layers","Camadas (" + activeScene.layers.length + ")"],["fx","Efeitos prontos"]].map(([id,label]) => jsx("button", { type:"button", "aria-pressed":tab===id, onClick:()=>setTab(id), children:label }, id)) })
+        ] }),
         /* @__PURE__ */ jsxs("div", { className: "flex-1 overflow-y-auto p-3 space-y-3", children: [
           tab === "presets" && /* @__PURE__ */ jsxs(Fragment, { children: [
+            jsx("p", { className:"studio-panel-note", children:"Comece com um modelo e edite a cena à direita." }),
+            jsxs("details", { className:"studio-disclosure", children:[jsx("summary",{children:"Salvar ou importar modelo"}),jsx("div",{className:"studio-disclosure-body",children:
             /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-2 gap-1.5", children: [
               /* @__PURE__ */ jsxs(
                 "button",
@@ -239,7 +199,7 @@ const LeftDock = memo(function LeftDock2({
                   className: "inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-[11px] font-semibold text-[#FAF6EE] bg-[#29231E] hover:bg-[#352D26] border border-[#443A31] rounded-md transition-colors whitespace-nowrap cursor-pointer",
                   children: [
                     /* @__PURE__ */ jsx(BookmarkPlus, { className: "w-3.5 h-3.5 text-[#D3B266]", "aria-hidden": "true" }),
-                    "Salvar Preset"
+                    "Salvar modelo"
                   ]
                 }
               ),
@@ -251,7 +211,7 @@ const LeftDock = memo(function LeftDock2({
                   className: "inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-[11px] font-medium text-[#E4DCCD] hover:text-[#FAF6EE] bg-[#1F1C19] hover:bg-[#2A2521] border border-[#322D28] rounded-md transition-colors whitespace-nowrap cursor-pointer",
                   children: [
                     /* @__PURE__ */ jsx(Upload, { className: "w-3.5 h-3.5 text-[#B89B62]", "aria-hidden": "true" }),
-                    "Importar JSON"
+                    "Importar modelo"
                   ]
                 }
               ),
@@ -270,11 +230,12 @@ const LeftDock = memo(function LeftDock2({
                   }
                 }
               )
-            ] }),
+            ] })
+            })] }),
             customPresetPreviews.length > 0 && /* @__PURE__ */ jsxs("div", { className: "space-y-2.5 pt-1", children: [
               /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between", children: [
                 /* @__PURE__ */ jsxs("span", { className: "text-[11px] font-semibold text-[#D3B266]", children: [
-                  "Meus Templates (",
+                  "Meus modelos (",
                   customPresetPreviews.length,
                   ")"
                 ] }),
@@ -391,6 +352,7 @@ const LeftDock = memo(function LeftDock2({
                   })
                 }
               ),
+              jsxs("details",{className:"studio-disclosure",children:[jsx("summary",{children:"Carregar episódio completo"}),jsx("div",{className:"studio-disclosure-body",children:
               /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-2 gap-1", children: [
                 /* @__PURE__ */ jsxs(
                   "button",
@@ -488,7 +450,8 @@ const LeftDock = memo(function LeftDock2({
                     ]
                   }
                 )
-              ] }),
+              ] })
+              })]}),
               /* @__PURE__ */ jsx("div", { className: "space-y-2.5", children: filteredPresetPreviews.map(({ preset, previewScene }) => {
                 const isActive = activeScene.presetId === preset.id;
                 return /* @__PURE__ */ jsxs(

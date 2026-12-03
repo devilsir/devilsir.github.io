@@ -7,7 +7,7 @@ const GROUND = 600;
 let rand = Math.random;
 
 export function createEffects() {
-  const slashes = [], drops = [], stains = [], rings = [], seals = [], petals = [], threads = [];
+  const slashes = [], drops = [], stains = [], rings = [], seals = [], petals = [], threads = [], puffs = [], stars = [], sparks = [];
   let shake = 0, stop = 0;
 
   return {
@@ -25,7 +25,7 @@ export function createEffects() {
       for (let i = 0; i < n; i++) {
         const a = -Math.PI / 2 + (rand() - 0.5) * Math.PI * 1.6;
         const v = (200 + rand() * 520) * power;
-        drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 2 + rand() * 6, color, life: 1.4 });
+        drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 1.5 + rand() * 3.8, color, life: 1.4 });
       }
     },
     ring(x, y, r = 120, color = 'rgba(16,13,10,.8)', w = 10) { rings.push({ x, y, r, color, w, t: 0 }); },
@@ -40,6 +40,18 @@ export function createEffects() {
     // petalas que caem do céu (ambiente da fase)
     ambientPetal(x, y) { const p = newPetal(rand, x, y); p.size *= 1.5; petals.push(p); },
     thread(x, y, r) { threads.push({ x, y, r, t: 0 }); },
+    // poeira de tinta clara levantada do chão (pouso, golpe no chão)
+    dust(x, y, n = 8) {
+      for (let i = 0; i < n; i++) {
+        const side = i % 2 ? 1 : -1;
+        puffs.push({ x: x + side * rand() * 20, y: y - 4, vx: side * (60 + rand() * 220), vy: -30 - rand() * 90, r: 8 + rand() * 12, t: 0, life: 0.5 + rand() * 0.4 });
+      }
+    },
+    // estrela de impacto: pinceladas que explodem do ponto atingido
+    impact(x, y, heavy) { stars.push({ x, y, t: 0, r: heavy ? 70 : 46, rot: rand() * Math.PI, n: heavy ? 9 : 6 }); },
+    spark(x, y) {
+      for (let i = 0; i < 8; i++) { const a = rand() * Math.PI * 2, v = 200 + rand() * 300; sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, t: 0 }); }
+    },
 
     update(dt, t, wind = 1) {
       shake = Math.max(0, shake - dt * 40);
@@ -53,6 +65,12 @@ export function createEffects() {
       for (const s of seals) s.t += dt;
       for (const p of petals) { stepPetal(p, dt, t, wind); p.life = (p.life ?? 9) - dt; }
       for (const th of threads) th.t += dt;
+      for (const q of puffs) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= Math.pow(0.05, dt); q.vy *= Math.pow(0.2, dt); }
+      for (const q of stars) q.t += dt;
+      for (const q of sparks) { q.t += dt; q.vy += 1400 * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
+      prune(puffs, (q) => q.t < q.life);
+      prune(stars, (q) => q.t < 0.22);
+      prune(sparks, (q) => q.t < 0.4);
       prune(slashes, (s) => s.t < s.dur + 0.2);
       prune(drops, (d) => d.life > 0);
       prune(stains, (s) => s.life > 0);
@@ -75,6 +93,13 @@ export function createEffects() {
     },
 
     draw(ctx, t) {
+      for (const q of puffs) {
+        const k = q.t / q.life;
+        ctx.globalAlpha = (1 - k) * 0.5;
+        ctx.fillStyle = '#d9ceb4';
+        ctx.beginPath(); ctx.arc(q.x, q.y, q.r * (0.6 + k), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
       for (const th of threads) drawThread(ctx, th);
       for (const s of slashes) drawSlash(ctx, s);
       for (const d of drops) {
@@ -94,6 +119,26 @@ export function createEffects() {
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
+      for (const q of stars) {
+        const k = q.t / 0.22;
+        ctx.save();
+        ctx.translate(q.x, q.y);
+        ctx.rotate(q.rot);
+        ctx.globalAlpha = 1 - k;
+        for (let i = 0; i < q.n; i++) {
+          const a = (i / q.n) * Math.PI * 2, r0 = q.r * (0.15 + k * 0.5), r1 = q.r * (0.5 + k * 0.7) * (i % 2 ? 0.7 : 1);
+          ctx.fillStyle = i % 2 ? '#f7f2e6' : '#100d0a';
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a - 0.12) * r0, Math.sin(a - 0.12) * r0);
+          ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+          ctx.lineTo(Math.cos(a + 0.12) * r0, Math.sin(a + 0.12) * r0);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      ctx.fillStyle = '#fff3b0';
+      for (const q of sparks) { ctx.globalAlpha = 1 - q.t / 0.4; ctx.fillRect(q.x - 2, q.y - 2, 4, 4); }
+      ctx.globalAlpha = 1;
       for (const p of petals) drawPetal(ctx, p, t, Math.min(1, p.life));
       for (const s of seals) {
         const k = s.t / 1.4;
@@ -112,7 +157,7 @@ export function createEffects() {
       }
       ctx.globalAlpha = 1;
     },
-    clear() { [slashes, drops, stains, rings, seals, petals, threads].forEach((a) => (a.length = 0)); shake = 0; stop = 0; },
+    clear() { [slashes, drops, stains, rings, seals, petals, threads, puffs, stars, sparks].forEach((a) => (a.length = 0)); shake = 0; stop = 0; },
   };
 }
 

@@ -77,16 +77,26 @@ export function buildBlight(svg, glow, onGrow) {
       `<path pathLength="1" d="${d}" stroke="#f4efe4" stroke-width="${sw.toFixed(0)}"/>`;
   }
 
+  const city = skyline(rand, wins); // preenche wins (mesma ordem de sorteio de antes)
+  const lightsMarkup = `<g class="city-lights" fill="#f2c318">${wins.map((w, i) =>
+    `<rect x="${w.x.toFixed(0)}" y="${w.y.toFixed(0)}" width="9" height="13" rx="2" style="--d:${(-(i * 0.37) % 3).toFixed(2)}s;--fd:${(1.8 + (i % 5) * 0.45).toFixed(2)}s"/>`).join('')}</g>`;
   svg.innerHTML =
     `<g filter="url(#f-blight)" fill="#8ee03a">${light}</g>` +
     `<g filter="url(#f-blight)" fill="#2f7a0e" opacity=".85">${deep}</g>` +
     `<g class="bolts" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#f-rough)">${bolts}</g>` +
-    `<g fill="#0b0907" filter="url(#f-rough)">${skyline(rand, wins)}</g>` +
-    `<g class="city-lights" fill="#f2c318">${wins.map((w, i) =>
-      `<rect x="${w.x.toFixed(0)}" y="${w.y.toFixed(0)}" width="9" height="13" rx="2" style="--d:${(-(i * 0.37) % 3).toFixed(2)}s;--fd:${(1.8 + (i % 5) * 0.45).toFixed(2)}s"/>`).join('')}</g>`;
+    `<g fill="#0b0907" filter="url(#f-rough)">${city}</g>`;
+  // janelas (piscam o tempo todo) num SVG irmão, idêntico e por cima, com camada própria:
+  // assim a névoa com filtros pesados não é redesenhada a cada quadro
+  const top = document.createElementNS(svg.namespaceURI, 'svg');
+  top.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  top.setAttribute('preserveAspectRatio', 'xMidYMax slice');
+  top.setAttribute('aria-hidden', 'true');
+  top.setAttribute('class', 'blight blight-lights');
+  top.innerHTML = lightsMarkup;
+  svg.after(top);
 
   const circles = [...svg.querySelectorAll('circle')];
-  const winEls = [...svg.querySelectorAll('.city-lights rect')];
+  const winEls = [...top.querySelectorAll('.city-lights rect')];
   const winOff = wins.map((w) => 0.35 + clamp(Math.abs(w.cx - 1080) / 700) * 0.62);
   const boltEls = [...svg.querySelectorAll('.bolts path')];
   let last = -1;

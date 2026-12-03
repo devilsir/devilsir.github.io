@@ -58,31 +58,55 @@ Depois abra `http://localhost:8080`.
 | `js/intro.js` | Sequência de abertura |
 | `js/rng.js` | Aleatório com semente, ruído e utilitários |
 
-## O jogo: “A Jornada do Andarilho”
+## O jogo: “A Jornada do Monge”
 
 No fim da página, o botão **Experimente essa experiência** abre o jogo em tela cheia (carregado só quando pedido).
-Uma cinemática curta abre a história (pule com **Pular** ou Enter) e seguem seis fases que recontam a fábula:
-Prelúdio → A Cascata → O Templo das Mil Lanternas → A Névoa Verde (chefe: *O Esquecimento*) → A Árvore Nua
-(o andarilho enfrenta a si mesmo: Orgulho, Dúvida e Medo) → O Primeiro Passo. O foco é a paisagem: o combate é curto,
-em arenas, e pelo caminho há pedras com inscrições que mostram provérbios (Lao-Tsé, Confúcio, Sun Tzu, Marco Aurélio, ditados).
+O herói é um monge com cajado. A abertura é uma cinemática no mosteiro nas nuvens (a câmera desce do sol como uma grua,
+o mestre entrega o fio dourado, o monge faz um kata) e seguem nove fases, cada uma com cinemática de entrada:
+Prelúdio (O Mosteiro nas Nuvens) → A Cascata → **O Bambuzal ao Luar** (lago com a lua, vaga-lumes, corvos) →
+O Templo das Mil Lanternas (com o **Buda de pedra** no penhasco) → **O Mar de Nuvens** (ponte de corda ao pôr do sol, garças) →
+A Névoa Verde (chefe: *O Esquecimento*) → **Os Degraus do Céu** (picos nevados, portais, chefe: *O Guardião do Portão*) →
+A Árvore Nua (o monge enfrenta Orgulho, Dúvida e Medo) → Epílogo (o topo ao nascer do sol e o reencontro com o mestre).
+Pelo caminho há “vistas” (pequenas cinemáticas), pedras com provérbios e lanternas de pedra que devolvem vida.
+Todas as cinemáticas podem ser puladas (**Pular** ou Enter).
 
-**Controles:** ← → / A D andar · ↑ / W / Espaço saltar · J / Z / clique golpear (combo de 3) · K / X / Shift esquivar ·
-L / C / botão direito Fio Dourado (barra cheia) · Esc / P pausa. Em telas de toque aparecem botões.
-Lanternas de pedra acesas com o cajado devolvem vida.
+**Controles:**
+
+| Tecla | Ação |
+| --- | --- |
+| ← → / A D | andar |
+| ↑ / W / Espaço | saltar · no ar, de novo: salto mortal |
+| J / Z / clique | (com o mouse, o golpe sai para o lado do clique) cajado em 4 tempos (estocada, varrida ascendente, molinete, golpe da montanha) · ↓+J: cajado ascendente (lança o inimigo ao ar) · no ar: giro do cajado · no ar ↓+J: queda com onda de choque |
+| K / X | chutes em 3 tempos (frontal, chute alto, mortal com chute de machado) · ↓+K: rasteira · no ar: chute em mergulho (quica no inimigo) · rolando ou correndo: voadora |
+| L / Shift | rolar · para trás: mortal para trás · no ar: arranque · esquivar no instante do golpe para o tempo (“o olhar do monge”) |
+| C / Q / botão direito | Fio Dourado (barra cheia) |
+| Esc / P | pausa |
+
+O cajado do monge é um **pincel**: a ponta tem um tufo de pelos bege, manchado de tinta, que enverga com o golpe; cada golpe molha o pincel numa cor
+(vermelhão, índigo, jade, ocre, ameixa, azurita, pêssego — dourado com o Fio Dourado cheio; lista `PALETTE` em `js/game/player.js`).
+O rastro (em degradê, da cor cheia junto da arma até a tinta diluída na cauda, sumindo da cauda para a ponta), os respingos no chão e as manchas no corpo dos inimigos saem nessa cor e desbotam em alguns segundos.
+Cajado e chute se encadeiam entre si; o contador 連 mostra os golpes seguidos. Em telas de toque aparecem botões.
+Inimigos: borrões, sombras de lâmina, rastejantes, **corvos** (voam e mergulham), **guardas de lança e escudo**
+(bloqueiam o cajado pela frente: chute, golpe pesado ou ataque pelas costas quebram a guarda) e os chefes.
 
 | Arquivo | O que faz |
 | --- | --- |
-| `js/game/game.js` | Laço do jogo, câmera, cinemática de abertura, arenas e ondas, pedras e lanternas, morte e volta, troca de fase e final |
-| `js/game/stages.js` | **As fases e os provérbios** (`Q`): céu, sol, camadas, peças, pedras, lanternas, dicas e arenas de cada fase — edite aqui |
-| `js/game/scene.js` | Desenha o cenário: céu e papel, sol com raios, montanhas e névoas em paralaxe, cascata, relâmpagos, chão de tinta, capim |
-| `js/game/art.js` | Reaproveita a arte da página (montanhas, névoas, árvores, templo, cidade) como imagens para o canvas |
-| `js/game/player.js` | O andarilho: movimento, combo de cajado, esquiva, Fio Dourado e o desenho a tinta com lenço dourado |
-| `js/game/enemies.js` | Borrões, sombras, rastejantes, o chefe e os três inimigos interiores, com suas IAs e desenhos |
-| `js/game/effects.js` | Cortes de pincel, respingos e manchas no chão, anéis, selos vermelhos, pétalas, tremor e pausa de impacto |
-| `js/game/hud.js` / `css/game.css` | Interface: vida em lanternas, barra do Fio Dourado, provérbios, cartões de capítulo, chefe, legendas, pausa, final, toque |
+| `js/game/game.js` | Laço do jogo, câmera com zoom, arenas e ondas, vistas, dicas, pedras e lanternas, morte e volta, troca de fase e final |
+| `js/game/stages.js` | **As fases e os provérbios** (`Q`): céu, sol/lua, raios, camadas, peças, chão, clima, cinemáticas, arenas — edite aqui |
+| `js/game/cinema.js` | Diretor das cinemáticas: câmera (posição e zoom), legendas, títulos, caminhadas, poses; “Pular” leva tudo ao estado final |
+| `js/game/cines.js` | **Os roteiros das cinemáticas** (abertura, entradas, vistas, chefes, árvore, final) |
+| `js/game/monk.js` | Esqueleto do monge (pernas, braços por IK, cajado preso às mãos), poses e o desenho em pinceladas: mangas largas, faixa açafrão, faixa de pano com nó (também o mestre e as sombras) |
+| `js/game/brush.js` | **Traço de pincel** para o canvas (linha que engrossa e afina, toques ovalados) e a asa de ave usada nas garças e nos corvos |
+| `js/game/player.js` | O monge jogável: movimento, acrobacias, golpes de cajado e chutes (quadros-chave, janelas de acerto), rastro do golpe |
+| `js/game/scene.js` | Cenário: céu, sol, lua, estrelas, raios, garças, vaga-lumes, neve, lago, montanhas e névoas em paralaxe, ponte de corda, chão |
+| `js/game/art.js` | Arte da página reaproveitada (montanhas, névoas, árvores, templo, cidade) + arte pintada em canvas (bambuzal, cordilheira nevada, mar de nuvens, Buda, portal, salão, sino, rochas e arbustos ao pé do caminho, faixas de chão). Toda a arte de canvas passa por `inkify()`, o mesmo filtro de tinta das montanhas (bordas comidas pelo papel e pincel seco); faixas que se repetem levam os vizinhos no filtro para não deixar emenda |
+| `js/game/enemies.js` | Inimigos e chefes, suas IAs, atordoamento, lançamento e rasteira, desenhos |
+| `js/game/effects.js` | Cortes de pincel, respingos e manchas, anéis, selos vermelhos, poeira, estrelas de impacto, faíscas, pétalas, tremor e pausa de impacto |
+| `js/game/hud.js` / `css/game.css` | Interface: vida em lanternas, Fio Dourado, provérbios, cartões de capítulo, legendas com quem fala, título, combo, chefe, pausa, final, toque |
 | `js/game/input.js` | Teclado, mouse e botões de toque |
 
-Para testar uma fase direto, abra a página com `?gdebug` e use `__mv.beginStage(n, false)` no console.
+Para testar: abra a página com `?gdebug` (expõe `__mv` no console; `__mv.beginStage(n, false)` vai para a fase n e
+`await __mv.step(quadros)` avança o jogo à mão) ou com `?gstage=n` para começar o jogo direto na fase n.
 
 ## Trilha sonora
 
@@ -103,3 +127,16 @@ quando o arquivo existe. Se trocar a faixa, troque também esse crédito no `ind
 - **Mais névoa:** `<div class="fog" data-kind="dense" data-depth=".5" style="--b:10vh;--h:40vh;--o:.7;--dur:120s">` dentro de uma cena.
 - **Profundidade:** `data-depth` 0 = bem ao fundo, 1 = acompanha a página, >1 = à frente.
 - Respeita `prefers-reduced-motion` (sem abertura, partículas paradas).
+
+## Desempenho (para não reintroduzir travadas na rolagem)
+
+- **Nada de variável CSS mudando a cada quadro no `:root`/`body`**: recalcula o estilo da página inteira.
+  Coloque-a no elemento que a usa (ex.: `--lb` fica no `.letterbox`).
+- **No laço de animação, primeiro todas as leituras** (`getBoundingClientRect`), **depois as escritas** (`style.*`):
+  `main.js` chama `links.measure()` e `fx.measure()` antes de `tick()`.
+- Cenas longe da tela ganham `.off` e pausam as animações CSS (`css/layers.css`).
+- O que anima **por cima de arte com filtros SVG** precisa de camada própria (`will-change: transform`), senão
+  a arte de baixo é redesenhada a cada quadro: cascata, poço, `.in-layer`, lanternas do templo (`.pg-lights`)
+  e janelas da cidade (`.blight-lights`) ficam em SVGs/camadas separados por isso.
+- A pincelada entre cenas é rasterizada uma vez em bitmap (`bake` em `js/inklink.js`), pois os filtros dela
+  seriam refeitos a cada quadro em que a máscara avança.

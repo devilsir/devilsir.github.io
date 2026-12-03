@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vozes e licenças | SumiMotion</title>
+  <link rel="stylesheet" href="../../css/index.css">
+  <style>
+    body { background: #121110; color: #f5ede0; padding: clamp(1rem, 5vw, 3rem); }
+    main { max-width: 45rem; margin: 0 auto; }
+    h1 { font-family: var(--font-display); font-size: 1.8rem; font-weight: 700; }
+    h2 { font-size: 1.1rem; font-weight: 700; margin-top: 1.8rem; }
+    p, li { margin-top: .65rem; line-height: 1.6; }
+    ul { list-style: disc; padding-left: 1.3rem; }
+    a { color: #f0cb83; text-decoration: underline; text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid #f0cb83; outline-offset: 3px; }
+    code { font-size: .9em; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Vozes e licenças</h1>
+    <p>As três vozes de português brasileiro usam o Kokoro 82M v1.0, de hexgrad.
+    Cada voz tem um arquivo de timbre próprio. O controle de tom transpõe a voz selecionada.</p>
+
+    <h2>Vozes Kokoro</h2>
+    <ul>
+      <li><strong>Dora</strong> (<code>pf_dora</code>), voz feminina, Apache-2.0.
+        <a href="https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/pf_dora.bin">Arquivo de origem</a></li>
+      <li><strong>Alex</strong> (<code>pm_alex</code>), voz masculina, Apache-2.0.
+        <a href="https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/pm_alex.bin">Arquivo de origem</a></li>
+      <li><strong>Santa</strong> (<code>pm_santa</code>), voz masculina, Apache-2.0.
+        <a href="https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/blob/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/pm_santa.bin">Arquivo de origem</a></li>
+    </ul>
+    <p>O modelo quantizado ONNX, o vocabulário e os três arquivos binários vêm da
+      <a href="https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231">conversão da ONNX Community</a>
+      e ocupam 93.931.333 bytes. Os dados foram copiados sem alterações.
+      <a href="./Apache-2.0.txt">Licença Apache-2.0</a> ·
+      <a href="./Kokoro-model-card.md">Ficha e créditos do modelo</a> ·
+      <a href="./Kokoro-voices.md">Catálogo de vozes de hexgrad</a></p>
+
+    <h2>Componentes do navegador</h2>
+    <ul>
+      <li><strong>ONNX Runtime Web 1.22.0</strong>, Microsoft e colaboradores, MIT.
+        <a href="../../vendor/voice/onnxruntime-LICENSE.txt">Licença</a> ·
+        <a href="../../vendor/voice/onnxruntime-ThirdPartyNotices.txt">Avisos de terceiros</a> ·
+        <a href="https://www.npmjs.com/package/onnxruntime-web/v/1.22.0">Pacote original</a></li>
+      <li><strong>eSpeak NG</strong>, compilação Emscripten da Echogarden, GPL-3.0.
+        A transcrição usa o idioma <code>pt-br</code>.
+        <a href="../../vendor/voice/espeak-ng-COPYING.txt">Licença</a> ·
+        <a href="../../vendor/voice/espeak-ng-source.tar.gz" download>Código-fonte e scripts de compilação</a> ·
+        <a href="../../vendor/voice/espeak-ng-UPSTREAM.md">Instruções de compilação</a> ·
+        <a href="https://github.com/echogarden-project/espeak-ng-emscripten/tree/1e8ad5dd0cde36e56352b010a2247ba15b459c9a">Binários da distribuição</a> ·
+        <a href="https://github.com/echogarden-project/espeak-ng/tree/9a550bef455f03b459f51796e3482833aab7fbc0">Revisão do código-fonte</a></li>
+      <li><strong>Tipografia</strong>, Fontsource 5.3.0, SIL OFL 1.1.
+        <a href="../fonts/plus-jakarta-sans-OFL.txt">Plus Jakarta Sans</a> ·
+        <a href="../fonts/cinzel-OFL.txt">Cinzel</a> ·
+        <a href="../fonts/cormorant-garamond-OFL.txt">Cormorant Garamond</a> ·
+        <a href="../fonts/jetbrains-mono-OFL.txt">JetBrains Mono</a></li>
+    </ul>
+
+    <h2>Como o editor usa os arquivos</h2>
+    <p>Sirva a pasta do SumiMotion por HTTP ou HTTPS. O navegador carrega os arquivos de síntese
+      na primeira geração de voz. O motor e os dados necessários à síntese ocupam 124.914.244 bytes.
+      O código-fonte do eSpeak acompanha o projeto como arquivo separado de 18.689.115 bytes.</p>
+    <p>Ao usar a narração ou uma fala existente, o editor preenche o texto e sugere o início na cena.
+      O clipe guarda o WAV gerado e seu próprio tempo de início. O JSON do projeto inclui o áudio dos clipes.</p>
+  </main>
+</body>
+</html>

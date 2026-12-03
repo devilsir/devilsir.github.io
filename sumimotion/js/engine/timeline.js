@@ -272,61 +272,43 @@ function formatTimecode(seconds) {
   const tenths = Math.floor(safe * 10 % 10);
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${tenths}`;
 }
-function resolveActiveDialogueCue(textConfig, localTime, duration) {
-  const validLines = (textConfig.dialogue ?? []).map((line) => ({
+function getDialogueTimings(textConfig, duration) {
+  const validLines = (textConfig.dialogue ?? []).map((line, index) => ({
+    index,
     speaker: line.speaker?.trim() ?? "",
     text: line.text.trim()
   })).filter((line) => line.text.length > 0);
-  if (validLines.length === 0) {
-    const fallback = textConfig.subtitle.trim();
-    if (!fallback) return null;
-    return {
-      speaker: "",
-      text: fallback,
-      cueAlpha: 1,
-      cueIndex: 0,
-      totalCues: 1
-    };
-  }
-  if (validLines.length === 1) {
-    return {
-      speaker: validLines[0].speaker,
-      text: validLines[0].text,
-      cueAlpha: 1,
-      cueIndex: 0,
-      totalCues: 1
-    };
-  }
-  const safeDur = Math.max(1.5, duration);
-  const clampedTime = clamp(localTime, 0, safeDur);
-  const weights = validLines.map((l) => Math.max(24, l.text.length + 14));
-  const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+  const safeDuration = Math.max(1.5, duration);
+  const weights = validLines.map((line) => Math.max(24, line.text.length + 14));
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
   let cursor = 0;
-  for (let i = 0; i < validLines.length; i += 1) {
-    const segDur = weights[i] / totalWeight * safeDur;
-    const isLast = i === validLines.length - 1;
-    if (clampedTime < cursor + segDur || isLast) {
-      const segLocal = clamp(clampedTime - cursor, 0, segDur);
-      const fadeWindow = Math.min(0.22, segDur * 0.14);
-      const fadeIn = i === 0 ? 1 : clamp(segLocal / Math.max(0.05, fadeWindow), 0, 1);
-      const fadeOut = isLast ? 1 : clamp((segDur - segLocal) / Math.max(0.05, fadeWindow), 0, 1);
-      return {
-        speaker: validLines[i].speaker,
-        text: validLines[i].text,
-        cueAlpha: easeInOutCubic(Math.min(fadeIn, fadeOut)),
-        cueIndex: i,
-        totalCues: validLines.length
-      };
-    }
-    cursor += segDur;
+  return validLines.map((line, index) => {
+    const start = cursor;
+    cursor += weights[index] / totalWeight * safeDuration;
+    return { ...line, start, end: cursor };
+  });
+}
+function resolveActiveDialogueCue(textConfig, localTime, duration) {
+  const cues = getDialogueTimings(textConfig, duration);
+  if (cues.length <= 1) {
+    const text = cues[0]?.text ?? textConfig.subtitle.trim();
+    return text ? { speaker: cues[0]?.speaker ?? "", text, cueAlpha: 1, cueIndex: 0, totalCues: 1 } : null;
   }
-  const last = validLines[validLines.length - 1];
+  const time = clamp(localTime, 0, Math.max(1.5, duration));
+  const lastIndex = cues.length - 1;
+  const index = cues.findIndex((cue, i) => time < cue.end || i === lastIndex);
+  const cue = cues[index];
+  const segmentDuration = cue.end - cue.start;
+  const segmentTime = clamp(time - cue.start, 0, segmentDuration);
+  const fadeWindow = Math.max(0.05, Math.min(0.22, segmentDuration * 0.14));
+  const fadeIn = index === 0 ? 1 : clamp(segmentTime / fadeWindow, 0, 1);
+  const fadeOut = index === lastIndex ? 1 : clamp((segmentDuration - segmentTime) / fadeWindow, 0, 1);
   return {
-    speaker: last.speaker,
-    text: last.text,
-    cueAlpha: 1,
-    cueIndex: validLines.length - 1,
-    totalCues: validLines.length
+    speaker: cue.speaker,
+    text: cue.text,
+    cueAlpha: easeInOutCubic(Math.min(fadeIn, fadeOut)),
+    cueIndex: index,
+    totalCues: cues.length
   };
 }
 export {
@@ -342,6 +324,7 @@ export {
   easeInOutCubic,
   easeOutQuart,
   formatTimecode,
+  getDialogueTimings,
   getSceneStartTime,
   getTotalDuration,
   removeSceneFromStoryboard,

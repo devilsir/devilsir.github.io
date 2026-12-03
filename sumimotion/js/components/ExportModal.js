@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Download, Film, X } from "lucide-react";
 import { downloadBlob, recordVideoWebM } from "../engine/exporter.js";
 import { renderSceneWithTransition, renderSingleScene } from "../engine/renderer.js";
+import { voiceClips } from "../engine/sceneAudio.js";
 import {
   formatTimecode,
   getTotalDuration,
@@ -16,6 +17,7 @@ function ExportModal({
 }) {
   const [scope, setScope] = useState("scene");
   const [resolution, setResolution] = useState("720p");
+  const [includeVoices, setIncludeVoices] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const [progress, setProgress] = useState(0);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -23,8 +25,11 @@ function ExportModal({
   const abortRef = useRef(null);
   if (!open) return null;
   const activeScene = scenes[activeSceneIndex] ?? scenes[0];
+  const exportScenes = scope === "sequence" ? scenes : [activeScene];
+  const hasVoices = exportScenes.some((scene) => voiceClips(scene).some((clip) => clip.start < Math.max(1, scene.duration)));
   const durationSeconds = scope === "sequence" ? getTotalDuration(scenes) : Math.max(1, activeScene.duration);
   const handleStartExport = async () => {
+    if (abortRef.current) return;
     setIsExporting(true);
     setProgress(0);
     setErrorMsg(null);
@@ -39,6 +44,7 @@ function ExportModal({
         width: dims.width,
         height: dims.height,
         signal: controller.signal,
+        voiceScenes: hasVoices && includeVoices ? exportScenes : [],
         onProgress: (ratio) => setProgress(ratio),
         renderAtTime: (ctx, w, h, tSec) => {
           if (scope === "sequence") {
@@ -63,7 +69,7 @@ function ExportModal({
       downloadBlob(blob, filename);
       setCompletedMsg(`Arquivo ${filename} baixado com sucesso.`);
     } catch (err) {
-      if (err.message !== "Exporta\xE7\xE3o cancelada.") {
+      if (err.name !== "AbortError") {
         setErrorMsg(err.message || "N\xE3o foi poss\xEDvel exportar o v\xEDdeo.");
       }
     } finally {
@@ -84,7 +90,7 @@ function ExportModal({
       role: "dialog",
       "aria-modal": "true",
       "aria-labelledby": "export-modal-title",
-      className: "fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4",
+      className: "studio-export-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4",
       children: /* @__PURE__ */ jsxs("div", { className: "w-full max-w-md rounded-lg bg-[#1A1816] border border-[#302B26] shadow-2xl overflow-hidden", children: [
         /* @__PURE__ */ jsxs("div", { className: "px-5 py-4 border-b border-[#2A2622] flex items-center justify-between", children: [
           /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2", children: [
@@ -137,7 +143,7 @@ function ExportModal({
                   onClick: () => setScope("sequence"),
                   className: `px-3 py-2.5 rounded-md border text-left transition-colors cursor-pointer ${scope === "sequence" ? "border-[#C84332] bg-[#261F1C]" : "border-[#2D2823] bg-[#141210] hover:border-[#423B34]"}`,
                   children: [
-                    /* @__PURE__ */ jsx("div", { className: "text-xs font-semibold text-[#F4EFE4]", children: "Storyboard Completo" }),
+                    /* @__PURE__ */ jsx("div", { className: "text-xs font-semibold text-[#F4EFE4]", children: "Todas as cenas" }),
                     /* @__PURE__ */ jsxs("div", { className: "text-[11px] text-[#9E9485] tabular-nums mt-0.5", children: [
                       formatTimecode(getTotalDuration(scenes)),
                       " \xB7 ",
@@ -165,6 +171,13 @@ function ExportModal({
               },
               opt.id
             )) })
+          ] }),
+          jsxs("div", { className:"studio-export-voice", children:[
+            jsxs("label", { className: "studio-export-audio", children: [
+              jsx("input", { type: "checkbox", checked: hasVoices && includeVoices, disabled: isExporting || !hasVoices, "aria-describedby":hasVoices ? undefined : "studio-export-no-voices", onChange: (event) => setIncludeVoices(event.target.checked) }),
+              "Incluir vozes no WebM"
+            ] }),
+            !hasVoices && jsx("p",{id:"studio-export-no-voices",children:"Não há áudio de voz nas cenas selecionadas. Adicione-o em Texto e vozes."})
           ] }),
           isExporting && /* @__PURE__ */ jsxs("div", { className: "space-y-1.5 pt-1", children: [
             /* @__PURE__ */ jsxs("div", { className: "flex justify-between text-xs", children: [

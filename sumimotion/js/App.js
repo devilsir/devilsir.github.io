@@ -7,6 +7,8 @@ import { SavePresetModal } from "./components/SavePresetModal.js";
 import { StageViewport } from "./components/StageViewport.js";
 import { StoryboardTimeline } from "./components/StoryboardTimeline.js";
 import { TopBar } from "./components/TopBar.js";
+import { VoiceStudio } from "./components/VoiceStudio.js";
+import { voiceClips } from "./engine/sceneAudio.js";
 import { downloadBlob, exportProjectJson, parseProjectJson } from "./engine/exporter.js";
 import {
   createDefaultStoryboard,
@@ -41,7 +43,7 @@ function slugifyFilename(name) {
 function App() {
   const [scenes, setScenes] = useState(() => createDefaultStoryboard());
   const [activeSceneIndex, setActiveSceneIndex] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [playMode, setPlayMode] = useState("scene");
   const [seekState, setSeekState] = useState({ version: 0, seconds: 0 });
   const [exportOpen, setExportOpen] = useState(false);
@@ -52,6 +54,8 @@ function App() {
   const [hoveredFx, setHoveredFx] = useState(null);
   const [pinnedFx, setPinnedFx] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [voiceSource, setVoiceSource] = useState(null);
+  const [mobilePanel, setMobilePanel] = useState("stage");
   const safeActiveIndex = Math.min(activeSceneIndex, Math.max(0, scenes.length - 1));
   const activeScene = scenes[safeActiveIndex];
   const activePreviewFx = hoveredFx ?? pinnedFx;
@@ -71,9 +75,8 @@ function App() {
   }, []);
   useEffect(() => {
     const onKeyDown = (e) => {
-      const target = e.target;
-      const isEditing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT");
-      if (isEditing || exportOpen || savePresetOpen) return;
+      if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || exportOpen || savePresetOpen || voiceSource !== null) return;
+      if (e.target instanceof Element && e.target.closest("input, textarea, select, button, a, summary, [contenteditable]")) return;
       if (e.code === "Space") {
         e.preventDefault();
         setIsPlaying((p) => !p);
@@ -83,7 +86,7 @@ function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [exportOpen, savePresetOpen, pinnedFx]);
+  }, [exportOpen, savePresetOpen, pinnedFx, voiceSource]);
   const updateActiveScene = useCallback(
     (updater) => {
       setScenes(
@@ -96,7 +99,7 @@ function App() {
     (preset) => {
       const fresh = preset.createScene();
       setScenes(
-        (prev) => prev.map((s, idx) => idx === safeActiveIndex ? { ...fresh, id: s.id } : s)
+        (prev) => prev.map((s, idx) => idx === safeActiveIndex ? { ...fresh, id: s.id, ...(s.voiceClips && { voiceClips: s.voiceClips }) } : s)
       );
       setPinnedFx(null);
       seekTo(playMode === "sequence" ? getSceneStartTime(scenes, safeActiveIndex) : 0);
@@ -366,18 +369,28 @@ function App() {
     },
     [updateActiveScene]
   );
-  return /* @__PURE__ */ jsxs("div", { className: "h-screen w-screen overflow-hidden flex flex-col bg-[#121110] text-[#ECE5D8]", children: [
+  const openVoiceStudio = useCallback((source = "free") => {
+    setPinnedFx(null);
+    setHoveredFx(null);
+    setVoiceSource(source);
+  }, []);
+  const changeVoiceClips = (update) => updateActiveScene((scene) => ({ ...scene, voiceClips: update(voiceClips(scene)) }));
+  return /* @__PURE__ */ jsxs("div", { className: "studio-shell", children: [
     /* @__PURE__ */ jsx(
       TopBar,
       {
         onResetProject: handleResetProject,
         onSaveProject: handleSaveProject,
         onLoadProjectFile: handleLoadProjectFile,
-        onPlayFullSequence: handlePlayFullSequence,
         onOpenExport: handleOpenExport
       }
     ),
-    /* @__PURE__ */ jsxs("main", { className: "flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden", children: [
+    jsx("nav", { className: "studio-mobile-nav", "aria-label": "Áreas do estúdio", children: [
+      ["stage", "Cenas"], ["library", "Biblioteca"], ["inspector", "Editar cena"]
+    ].map(([panel, label]) => jsx("button", {
+      type: "button", "aria-pressed": mobilePanel === panel, onClick: () => setMobilePanel(panel), children: label
+    }, panel)) }),
+    /* @__PURE__ */ jsxs("main", { className: "studio-workspace", "data-panel": mobilePanel, children: [
       /* @__PURE__ */ jsx(
         LeftDock,
         {
@@ -401,7 +414,7 @@ function App() {
           onRemoveLayer: handleRemoveLayer
         }
       ),
-      /* @__PURE__ */ jsxs("div", { className: "flex-1 min-w-0 min-h-0 flex flex-col", children: [
+      /* @__PURE__ */ jsxs("div", { className: "studio-stage-column flex-1 min-w-0 min-h-0 flex flex-col", children: [
         /* @__PURE__ */ jsx(
           StageViewport,
           {
@@ -410,11 +423,12 @@ function App() {
             nextSceneForPreview,
             previewFx: activePreviewFx,
             isPreviewPinned: pinnedFx !== null,
-            isPlaying,
+            isPlaying: isPlaying && voiceSource === null && !exportOpen && !savePresetOpen,
             playMode,
             seekVersion: seekState.version,
             seekTargetSeconds: seekState.seconds,
             onTogglePlay: handleTogglePlay,
+            onPlayFullSequence: handlePlayFullSequence,
             onChangePlayMode: handleChangePlayMode,
             onSelectSceneIndex: setActiveSceneIndex,
             onScrubTime: seekTo,
@@ -442,7 +456,8 @@ function App() {
           activeScene,
           onUpdateScene: handleUpdateScenePatch,
           onUpdateEffects: handleUpdateEffects,
-          onUpdateText: handleUpdateText
+          onUpdateText: handleUpdateText,
+          onOpenVoice: openVoiceStudio
         }
       )
     ] }),
@@ -455,6 +470,12 @@ function App() {
         children: notice
       }
     ),
+    voiceSource !== null && jsx(VoiceStudio, {
+      scene: activeScene,
+      initialSource: voiceSource,
+      onClose: () => setVoiceSource(null),
+      onClipsChange: changeVoiceClips
+    }, activeScene.id),
     /* @__PURE__ */ jsx(
       SavePresetModal,
       {

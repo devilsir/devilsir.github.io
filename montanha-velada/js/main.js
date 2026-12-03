@@ -2,7 +2,7 @@
 import { applyPaper } from './paper.js';
 import { applyPaintMask } from './paintmask.js';
 import { mountLayers } from './mountains.js';
-import { buildPagoda, buildPagodaSilhouettes } from './pagoda.js';
+import { buildPagoda, buildPagodaSilhouettes, liftLanterns } from './pagoda.js';
 import { buildFog } from './fog.js';
 import { buildClouds } from './clouds.js';
 import { buildSkyLanterns, buildMotes } from './lights.js';
@@ -31,7 +31,7 @@ buildTrees();
 buildWanderers();
 buildBirds(document.querySelector('.birds'), 6);
 const pagoda = document.querySelector('svg[data-pagoda]');
-if (pagoda) buildPagoda(pagoda);
+if (pagoda) { buildPagoda(pagoda); liftLanterns(pagoda); }
 buildPagodaSilhouettes();
 buildFog();
 buildClouds();
@@ -56,10 +56,21 @@ const nav = initNav(document.querySelector('.chapter-nav'));
 const fx = createFx(document.getElementById('fx'), gust);
 initSplash(document.getElementById('splashes'));
 
+// Cenas longe da tela pausam as animações CSS (.off em css/layers.css): o navegador deixa de
+// recalcular e repintar névoas, lanternas, ondas etc. que ninguém está vendo. A margem de meia
+// tela faz tudo voltar a andar antes de aparecer.
+const offscreen = new IntersectionObserver((entries) => {
+  for (const e of entries) e.target.classList.toggle('off', !e.isIntersecting);
+}, { rootMargin: '50% 0px' });
+document.querySelectorAll('.scene, .ink-link').forEach((el) => offscreen.observe(el));
+
 const still = reduceMotion();
 const tick = () => { nav.setActive(parallax.update()); links.update(); };
 function frame(now) {
   if (!document.body.classList.contains('game-on')) {
+    // todas as leituras de layout primeiro, depois as escritas
+    links.measure();
+    fx.measure();
     tick();
     fx.step(now);
   }

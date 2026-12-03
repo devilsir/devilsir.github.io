@@ -23,15 +23,17 @@ export function createParallax() {
       smy += (my - smy) * 0.05;
       const vh = innerHeight;
       let active = null;
-      for (const s of scenes) {
-        const r = s.el.getBoundingClientRect();
+      // lê todas as posições ANTES de escrever qualquer transform (evita recálculo forçado de estilo/layout a cada cena)
+      const rects = scenes.map((s) => s.el.getBoundingClientRect());
+      const t = performance.now() / 1000;
+      for (let si = 0; si < scenes.length; si++) {
+        const s = scenes[si], r = rects[si];
         if (r.top <= vh / 2 && r.bottom >= vh / 2) active = s.el;
         if (r.bottom < -vh * 0.2 || r.top > vh * 1.2) continue;
         s.progress = clamp((vh - r.top) / (r.height + vh));
         s.watchers.forEach((fn) => fn(s.progress));
         if (still) continue;
         const c = r.top + r.height / 2 - vh / 2;
-        const t = performance.now() / 1000;
         for (const it of s.items) {
           const d1 = Math.min(it.d, 1);
           // câmera flutuando: deriva lenta e contínua, maior nos planos da frente

@@ -35,11 +35,11 @@ const StoryboardTimeline = memo(function StoryboardTimeline2({
     "section",
     {
       "aria-label": "Storyboard e sequ\xEAncia de cenas",
-      className: "h-[178px] shrink-0 bg-[#151311] border-t border-[#2A2622] flex flex-col",
+      className: "studio-storyboard h-[178px] shrink-0 bg-[#151311] border-t border-[#2A2622] flex flex-col",
       children: [
         /* @__PURE__ */ jsxs("div", { className: "px-4 py-1.5 border-b border-[#24201C] flex items-center justify-between gap-4", children: [
           /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2 text-xs text-[#A89E8E]", children: [
-            /* @__PURE__ */ jsx("span", { className: "font-semibold text-[#E8DFCE]", children: "Storyboard" }),
+            /* @__PURE__ */ jsx("span", { className: "font-semibold text-[#E8DFCE]", children: "Cenas" }),
             /* @__PURE__ */ jsx("span", { "aria-hidden": "true", children: "\xB7" }),
             /* @__PURE__ */ jsxs("span", { "data-testid": "scene-count", className: "tabular-nums", children: [
               scenes.length,
@@ -60,7 +60,7 @@ const StoryboardTimeline = memo(function StoryboardTimeline2({
               className: "inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#F2ECE0] bg-[#24201C] hover:bg-[#302B26] border border-[#38322C] rounded transition-colors whitespace-nowrap cursor-pointer",
               children: [
                 /* @__PURE__ */ jsx(Plus, { className: "w-3.5 h-3.5 text-[#D1A95A]", "aria-hidden": "true" }),
-                "Nova Cena"
+                "Nova cena"
               ]
             }
           )
@@ -109,7 +109,7 @@ const StoryboardTimeline = memo(function StoryboardTimeline2({
                         ]
                       }
                     ),
-                    /* @__PURE__ */ jsxs("div", { className: "px-1.5 py-1 bg-[#141210] border-t border-[#26221E] flex items-center justify-between gap-1", children: [
+                    isSelected && /* @__PURE__ */ jsxs("div", { className: "px-1.5 py-1 bg-[#141210] border-t border-[#26221E] flex items-center justify-between gap-1", children: [
                       /* @__PURE__ */ jsx(
                         "select",
                         {

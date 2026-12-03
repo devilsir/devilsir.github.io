@@ -70,6 +70,8 @@ blockquote {
 /* II · templo */
 .pagoda { right: 5vw; bottom: 2vh; width: min(44vw, 74vh); }
 .pagoda svg { display: block; width: 100%; height: auto; }
+/* lanternas num SVG irmão, exatamente por cima (js/pagoda.js) */
+.pagoda .pg-lights { position: absolute; left: 0; top: 0; }
 .pagoda-glow {
   position: absolute; left: 20%; top: 18%; width: 60%; height: 55%;
   background: radial-gradient(closest-side, rgba(242, 195, 24, 0.28), transparent);

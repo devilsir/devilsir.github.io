@@ -13,6 +13,7 @@ import {
   X
 } from "lucide-react";
 import { captureCanvasPng } from "../engine/exporter.js";
+import { createSceneVoicePlayer, voiceClips } from "../engine/sceneAudio.js";
 import { renderSceneWithTransition, renderSingleScene } from "../engine/renderer.js";
 import {
   formatTimecode,
@@ -31,13 +32,18 @@ function StageViewport({
   seekVersion,
   seekTargetSeconds,
   onTogglePlay,
+  onPlayFullSequence,
   onChangePlayMode,
   onSelectSceneIndex,
   onScrubTime,
   onApplyPreviewFx,
   onCancelPreviewFx
 }) {
+  const stageRef = useRef(null);
   const canvasRef = useRef(null);
+  const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const timecodeRef = useRef(null);
   const scrubberRef = useRef(null);
   const [mouseParallax, setMouseParallax] = useState(true);
@@ -98,6 +104,18 @@ function StageViewport({
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
+    const voicePlayer = createSceneVoicePlayer();
+    let stageVisible = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      stageVisible = entry.isIntersecting;
+      if (!stageVisible) voicePlayer.clear();
+      else forceRedrawRef.current = true;
+    });
+    observer.observe(stageRef.current);
+    Promise.all([document.fonts.load('700 20px "Cinzel"'), document.fonts.load('italic 600 20px "Cormorant Garamond"')])
+      .then(() => { forceRedrawRef.current = true; }).catch(() => {});
+    const handleVisibility = () => { if (document.hidden) voicePlayer.clear(); };
+    document.addEventListener("visibilitychange", handleVisibility);
     let lastHudUpdate = 0;
     let lastDrawnSceneRef = null;
     let lastDrawnPreviewId = null;
@@ -112,13 +130,16 @@ function StageViewport({
       const idx = Math.min(activeIndexRef.current, Math.max(0, list.length - 1));
       const activeScene2 = list[idx];
       const activePreview = previewFxRef.current;
-      if (!activeScene2) return;
+      if (!activeScene2 || !stageVisible || document.hidden) return;
       const totalDur = mode === "sequence" ? getTotalDuration(list) : Math.max(1, activeScene2.duration);
       if (isPlayingRef.current && !activePreview) {
         currentTimeRef.current = (currentTimeRef.current + dt) % totalDur;
       } else if (currentTimeRef.current > totalDur) {
         currentTimeRef.current = totalDur;
       }
+      const frame = mode === "sequence" && !activePreview ? resolvePlaybackFrame(list, currentTimeRef.current) : null;
+      voicePlayer.sync(frame ? list[frame.sceneIndex] : activeScene2, frame?.localTime ?? currentTimeRef.current,
+        isPlayingRef.current && !mutedRef.current && !activePreview);
       const target = mouseParallaxRef.current ? mouseTargetRef.current : { x: 0, y: 0 };
       const prevMouseX = mouseSmoothRef.current.x;
       const prevMouseY = mouseSmoothRef.current.y;
@@ -174,7 +195,7 @@ function StageViewport({
             lastDrawnMode = mode;
             lastDrawnTime = currentTimeRef.current;
             if (mode === "sequence") {
-              const res = resolvePlaybackFrame(list, currentTimeRef.current);
+              const res = frame;
               const curScene = list[res.sceneIndex];
               const nextScene = res.nextSceneIndex !== null ? list[res.nextSceneIndex] : null;
               lastDrawnSceneRef = curScene;
@@ -221,7 +242,12 @@ function StageViewport({
       }
     };
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibility);
+      voicePlayer.clear();
+    };
   }, []);
   const activeScene = scenes[activeSceneIndex] ?? scenes[0];
   const displayDuration = playMode === "sequence" ? getTotalDuration(scenes) : Math.max(1, activeScene?.duration ?? 6);
@@ -254,14 +280,16 @@ function StageViewport({
     "section",
     {
       "aria-label": "Palco de visualiza\xE7\xE3o da anima\xE7\xE3o",
-      className: "flex-1 min-w-0 min-h-0 flex flex-col bg-[#0F0E0D]",
+      ref: stageRef,
+      className: "studio-stage flex-1 min-w-0 min-h-0 flex flex-col bg-[#0F0E0D]",
       children: [
-        /* @__PURE__ */ jsx("div", { className: "flex-1 min-h-0 flex items-center justify-center p-4 lg:p-5 overflow-hidden", children: /* @__PURE__ */ jsxs(
+        jsx("h2", { className: "studio-scene-heading", children: activeScene?.name }),
+        /* @__PURE__ */ jsx("div", { className: "studio-stage-frame flex-1 min-h-0 flex items-center justify-center p-4 lg:p-5 overflow-hidden", children: /* @__PURE__ */ jsxs(
           "div",
           {
             onMouseMove: handleMouseMove,
             onMouseLeave: handleMouseLeave,
-            className: "relative w-full max-w-[960px] max-h-full aspect-video rounded-md overflow-hidden border border-[#2C2824] bg-[#0B0A09] shadow-2xl",
+            className: "studio-canvas-wrap relative w-full max-w-[960px] max-h-full aspect-video rounded-md overflow-hidden border border-[#2C2824] bg-[#0B0A09] shadow-2xl",
             children: [
               /* @__PURE__ */ jsx(
                 "canvas",
@@ -336,7 +364,7 @@ function StageViewport({
             ]
           }
         ) }),
-        /* @__PURE__ */ jsxs("div", { className: "shrink-0 bg-[#161412] border-t border-[#2A2622] px-4 py-2.5 space-y-2", children: [
+        /* @__PURE__ */ jsxs("div", { className: "studio-transport shrink-0 bg-[#161412] border-t border-[#2A2622] px-4 py-2.5 space-y-2", children: [
           /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-3", children: [
             /* @__PURE__ */ jsx(
               "input",
@@ -372,6 +400,7 @@ function StageViewport({
           ] }),
           /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap items-center justify-between gap-3", children: [
             /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-1.5", children: [
+                jsx("button",{type:"button",className:"studio-play-all",onClick:onPlayFullSequence,children:"Reproduzir tudo"}),
               /* @__PURE__ */ jsx(
                 "button",
                 {
@@ -421,7 +450,13 @@ function StageViewport({
                 }
               )
             ] }),
-            /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2 text-xs", children: [
+            /* @__PURE__ */ jsxs("div", { className: "flex items-center flex-wrap gap-2 text-xs", children: [
+              (playMode === "sequence" ? scenes.some((scene) => voiceClips(scene).length > 0) : voiceClips(activeScene).length > 0) && jsx("button", {
+                type: "button", className: "studio-button", onClick: () => setMuted((value) => !value),
+                "aria-label": "Silenciar vozes no palco", "aria-pressed": muted,
+                title: muted ? "Ouvir vozes" : "Silenciar vozes",
+                children: muted ? "Som mudo" : "Som ligado"
+              }),
               /* @__PURE__ */ jsxs("div", { className: "flex items-center p-0.5 bg-[#11100F] border border-[#282420] rounded-md", children: [
                 /* @__PURE__ */ jsxs(
                   "button",

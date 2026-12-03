@@ -80,3 +80,16 @@ export function buildPagoda(svg) {
     `<g class="lanterns" fill="#f2c318">${lights}</g>`;
   svg.classList.add('paint');
 }
+
+// Na página: as lanternas (que piscam o tempo todo) vão para um SVG irmão, exatamente por cima,
+// com camada própria; assim o templo com filtros não é redesenhado a cada quadro. O jogo usa o SVG inteiro.
+export function liftLanterns(svg) {
+  const g = svg.querySelector('.lanterns');
+  if (!g) return;
+  const top = document.createElementNS(svg.namespaceURI, 'svg');
+  top.setAttribute('viewBox', svg.getAttribute('viewBox'));
+  top.setAttribute('aria-hidden', 'true');
+  top.setAttribute('class', 'paint pg-lights');
+  top.append(g);
+  svg.after(top);
+}

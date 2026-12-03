@@ -29,16 +29,40 @@ function brushFilter(seed, streak) {
   </filter>`;
 }
 
+// O traço (com filtros de turbulência e desfoque) é fixo; só a máscara anda. Como <image> SVG, o
+// navegador refaz os filtros a cada quadro em que a máscara muda. Por isso, depois de montado, ele é
+// rasterizado UMA vez num bitmap do tamanho exato que ocupa na tela (x devicePixelRatio): mesmo desenho,
+// sem refazer filtros. Um de cada vez, em tempo ocioso, para não travar a abertura nem a rolagem.
+let bakeQueue = Promise.resolve();
+const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 2000 }) : setTimeout(r, 60)));
+function bake(url, w, h) {
+  const job = bakeQueue.then(idle).then(async () => {
+    const dpr = devicePixelRatio || 1;
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(w * dpr);
+    c.height = Math.ceil(h * dpr);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r));
+    return blob ? URL.createObjectURL(blob) : null;
+  });
+  bakeQueue = job.catch(() => {});
+  return job.catch(() => null);
+}
+
 function makeLink(el, index) {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('aria-hidden', 'true');
   el.append(svg);
   const seed = +el.dataset.seed || index + 1;
-  let masks = [], last = -1;
+  let masks = [], last = -1, gen = 0, baked = [];
 
   function build() {
     const w = el.clientWidth, h = el.clientHeight;
     if (!w || !h) return;
+    const my = ++gen;
     const rand = rng(seed);
     const nEdge = noise1D(rand), nCore = noise1D(rand), nPress = noise1D(rand);
     const dir = rand() < 0.5 ? 1 : -1;
@@ -115,6 +139,17 @@ function makeLink(el, index) {
       `<image href="${white}" x="0" y="0" width="${w}" height="${h}" mask="url(#${id}w)"/>`;
     masks = [...svg.querySelectorAll('mask path')];
     last = -1;
+
+    // troca o SVG pelo bitmap quando ficar pronto (se não der, fica o SVG)
+    const images = svg.querySelectorAll('image');
+    baked.forEach((u) => URL.revokeObjectURL(u));
+    baked = [];
+    [black, white].forEach((url, i) => bake(url, w, h).then((u) => {
+      if (!u) return;
+      if (my !== gen) { URL.revokeObjectURL(u); return; }
+      images[i].setAttribute('href', u);
+      baked.push(u);
+    }));
   }
 
   // bancos de névoa que passam na frente da câmera durante a transição
@@ -131,12 +166,12 @@ function makeLink(el, index) {
   build();
   return {
     build,
+    el,
     // devolve a "força" da transição (0..1) para as tarjas de cinema
-    update(vh) {
+    update(vh, r = el.getBoundingClientRect()) {
       const now = performance.now();
       const dt = Math.min(0.1, (now - prev) / 1000);
       prev = now;
-      const r = el.getBoundingClientRect();
       if (r.bottom < -vh || r.top > vh * 2) { cur = r.top > 0 ? 0 : 1; }
       const target = clamp((vh - (r.top + r.height * 0.5)) / (vh * 0.75));
       cur += (target - cur) * (1 - Math.exp(-dt * 3.2));
@@ -161,13 +196,18 @@ export function buildInkLinks() {
   const links = [...document.querySelectorAll('.ink-link')].map(makeLink);
   let t;
   addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => links.forEach((l) => l.build()), 250); });
-  const root = document.documentElement.style;
-  let lastBars = -1;
+  // --lb vai só no .letterbox (único que o usa): na raiz, cada mudança recalcularia o estilo da página inteira
+  const root = (document.querySelector('.letterbox') || document.documentElement).style;
+  let lastBars = -1, rects = null;
   return {
+    // mede antes de qualquer escrita do quadro (main.js), para não forçar recálculo de estilo no meio
+    measure() { rects = links.map((l) => l.el.getBoundingClientRect()); },
     update() {
       const vh = innerHeight;
+      const rs = rects || links.map((l) => l.el.getBoundingClientRect());
+      rects = null;
       let bars = 0;
-      links.forEach((l) => { bars = Math.max(bars, l.update(vh) || 0); });
+      links.forEach((l, i) => { bars = Math.max(bars, l.update(vh, rs[i]) || 0); });
       // tarjas de cinema fecham um pouco durante as transições
       if (Math.abs(bars - lastBars) > 0.004) { root.setProperty('--lb', bars.toFixed(3)); lastBars = bars; }
     },
