@@ -15,13 +15,13 @@ import { FOLLOWER } from '../jerry/data.js';
 import { speak, followerVoice } from '../jerry/voice.js';
 
 const LOOT_DROP = {
-  meg: ['battery', 'almond_water', 'tape'],
-  bntg: ['part', 'record', 'tape'],
-  errantes: ['ration', 'wood'],
-  culto: ['almond_water', 'part'],
-  saqueadores: ['scrap', 'fuel', 'battery'],
+  meg: ['battery', 'almond_water', 'tape', 'ammo', 'flare', 'cereal_bar'],
+  bntg: ['part', 'record', 'tape', 'lighter', 'rope', 'cereal_bar'],
+  errantes: ['ration', 'wood', 'matches', 'rope', 'cereal_bar', 'bat'],
+  culto: ['almond_water', 'part', 'matches', 'lighter'],
+  saqueadores: ['scrap', 'fuel', 'battery', 'pipe', 'crowbar', 'ammo', 'molotov'],
   jerry: ['jerry_pamphlet', 'sunflower_seeds', 'almond_water'],
-  independentes: ['ration'],
+  independentes: ['ration', 'cereal_bar', 'matches', 'rope'],
 };
 
 function los(level, a, b) {

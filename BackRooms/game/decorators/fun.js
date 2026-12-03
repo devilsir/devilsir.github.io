@@ -90,7 +90,9 @@ export function decorateFun(ctx) {
       const r = rng();
       const p = ctx.corner(c.x, c.y, k, 0.75);
       if (room && r < 0.18) {
-        ctx.addBox(P.partyTable(batch, M, p.x, p.z, rng), { sight: false });
+        ctx.breakable({ name: 'mesa de festa', yields: { wood: 2 }, x: p.x, z: p.z, w: 1.3, d: 1.3, h: 0.85 }, (it) => {
+          it.box = ctx.addBox(P.partyTable(batch, M, p.x, p.z, rng), { sight: false });
+        });
         if (rng() < 0.6) ctx.lootSpots.push(new THREE.Vector3(p.x - 0.25, 0.79, p.z + 0.2));
       } else if (r < (room ? 0.45 : 0.15)) P.balloons(batch, M, p.x, p.z, rng, 3 + Math.floor(rng() * 4), maze.height);
       else if (r < (room ? 0.6 : 0.2)) P.present(batch, M, p.x, p.z, rng);

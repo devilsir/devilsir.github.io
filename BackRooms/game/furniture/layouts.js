@@ -117,6 +117,7 @@ const PILE_POOL = [
 export function pileAt(L, cx, cz, n = 10, radius = 1.1) {
   const { rng } = L;
   const placed = [];
+  const items = [];
   let top = 0;
   for (let i = 0; i < n; i++) {
     const [model, base] = pick(rng, PILE_POOL);
@@ -134,22 +135,26 @@ export function pileAt(L, cx, cz, n = 10, radius = 1.1) {
     const tilt = rng() < 0.55;
     const flip = rng() < 0.12;
     const t = { x, z, y: flip ? y + d.h : y, ry: rng() * TAU, rx: tilt ? (rng() - 0.5) * 1.6 : 0, rz: flip ? Math.PI : tilt ? (rng() - 0.5) * 1.1 : 0 };
-    L.add({ model, opts, t, collide: 'none' });
+    items.push(L.add({ model, opts, t, collide: 'none' }));
     placed.push({ x, z, y, h: d.h, w: Math.max(d.w, d.d) });
     top = Math.max(top, y + d.h);
   }
   const R = radius + 0.45;
-  L.box({ minX: cx - R, maxX: cx + R, minZ: cz - R, maxZ: cz + R }, top > 1.6);
+  const box = L.box({ minX: cx - R, maxX: cx + R, minZ: cz - R, maxZ: cz + R }, top > 1.6);
+  const groupBox = { box, remaining: items.length };
+  for (const it of items) it.groupBox = groupBox;
 }
 
 export function pile(L) {
   const { rng } = L;
+  const rad = Math.min(1.0, L.cell * 0.34);
+  const clear = Math.min(1.4, rad + 0.35);
   // no centro da sala ou encostado numa parede
   const m = rng() < 0.4 ? walls(L)[0] : null;
-  const cx = m ? m.x + m.nx * 1.4 : L.center.x + (rng() - 0.5) * 0.5;
-  const cz = m ? m.z + m.nz * 1.4 : L.center.z + (rng() - 0.5) * 0.5;
-  if (!L.isFree(cx, cz, 1.4)) return;
-  pileAt(L, cx, cz, 9 + Math.floor(rng() * 7), 1.0);
+  const cx = m ? m.x + m.nx * clear : L.center.x + (rng() - 0.5) * 0.5;
+  const cz = m ? m.z + m.nz * clear : L.center.z + (rng() - 0.5) * 0.5;
+  if (!L.isFree(cx, cz, clear)) return;
+  pileAt(L, cx, cz, 8 + Math.floor(rng() * 7), rad);
 }
 
 // ---------------------------------------------------------------------------
@@ -219,14 +224,15 @@ export function giant(L) {
   const dark = rng() < 0.7;
   const tw = 0.9;
   const td = 0.6;
-  L.add({ model: 'table', opts: { w: tw, d: td, dark }, t: { x: c.x, z: c.z, ry, s }, collide: 'none' });
+  const table = L.add({ model: 'table', opts: { w: tw, d: td, dark }, t: { x: c.x, z: c.z, ry, s }, collide: 'none' });
   // pernas da mesa colidem (dá para passar por baixo!)
+  table.boxes = [];
   for (const lx of [-1, 1]) for (const lz of [-1, 1]) {
     const px = (lx * (tw / 2 - 0.08)) * s;
     const pz = (lz * (td / 2 - 0.08)) * s;
     const wx = c.x + Math.cos(ry) * px + Math.sin(ry) * pz;
     const wz = c.z - Math.sin(ry) * px + Math.cos(ry) * pz;
-    L.box({ minX: wx - 0.08, maxX: wx + 0.08, minZ: wz - 0.08, maxZ: wz + 0.08 }, false);
+    table.boxes.push(L.box({ minX: wx - 0.08, maxX: wx + 0.08, minZ: wz - 0.08, maxZ: wz + 0.08 }, false));
   }
   const n = 2 + Math.floor(rng() * 2);
   for (let i = 0; i < n; i++) {
@@ -340,8 +346,8 @@ export function corridorOddity(L, m) {
   } else if (r < 0.6) {
     const x = m.x + m.nx * 0.1;
     const z = m.z + m.nz * 0.1;
-    L.add({ model: 'sofa', opts: { seats: 2, fabric: fabric(L) }, t: { x, z, ry: ry + Math.PI / 2, rz: (rng() - 0.5) * 0.2 }, collide: 'none' });
-    L.box({ minX: x + m.nx * 0.25 - 0.3, maxX: x + m.nx * 0.25 + 0.3, minZ: z + m.nz * 0.25 - 0.3, maxZ: z + m.nz * 0.25 + 0.3 }, false);
+    const sofa = L.add({ model: 'sofa', opts: { seats: 2, fabric: fabric(L) }, t: { x, z, ry: ry + Math.PI / 2, rz: (rng() - 0.5) * 0.2 }, collide: 'none' });
+    sofa.box = L.box({ minX: x + m.nx * 0.25 - 0.3, maxX: x + m.nx * 0.25 + 0.3, minZ: z + m.nz * 0.25 - 0.3, maxZ: z + m.nz * 0.25 + 0.3 }, false);
   } else if (r < 0.8) {
     const x = m.x + m.nx * 0.4;
     const z = m.z + m.nz * 0.4;
@@ -350,6 +356,27 @@ export function corridorOddity(L, m) {
     const x = m.x + m.nx * 0.45;
     const z = m.z + m.nz * 0.45;
     if (L.isFree(x, z, 0.35)) for (let k = 0; k < 2 + Math.floor(rng() * 2); k++) L.add({ model: 'cardboardBox', opts: { size: 0.4 + rng() * 0.25 }, t: { x: x + (rng() - 0.5) * 0.3, z: z + (rng() - 0.5) * 0.3, y: k * 0.36, ry: rng() * TAU }, collide: k === 0 ? 'box' : 'none' });
+  }
+}
+
+/** Móvel abandonado num espaço aberto (ruas, praças, calçadas do Subúrbio). */
+export function openOddity(L, cx, cz) {
+  const { rng } = L;
+  const r = rng();
+  if (r < 0.28) {
+    if (L.isFree(cx, cz, 0.9)) L.add({ model: rng() < 0.5 ? 'sofa' : 'armchair', opts: { seats: 2, fabric: fabric(L) }, t: { x: cx, z: cz, ry: rng() * TAU }, collide: 'box' });
+  } else if (r < 0.52) {
+    if (L.isFree(cx, cz, 0.8)) {
+      L.add({ model: 'table', opts: { w: 1.0, d: 0.65, dark: rng() < 0.5 }, t: { x: cx, z: cz, ry: rng() * TAU }, collide: 'box' });
+      const a = rng() * TAU;
+      if (L.isFree(cx + Math.cos(a) * 0.85, cz + Math.sin(a) * 0.85, 0.35)) L.add({ model: 'woodChair', opts: {}, t: { x: cx + Math.cos(a) * 0.85, z: cz + Math.sin(a) * 0.85, ry: rng() * TAU }, collide: 'box' });
+    }
+  } else if (r < 0.72) {
+    if (L.isFree(cx, cz, 0.45)) L.add({ model: pick(rng, ['crtTV', 'dresser', 'bookshelf']), opts: {}, t: { x: cx, z: cz, ry: rng() * TAU }, collide: 'box' });
+  } else if (r < 0.88) {
+    if (L.isFree(cx, cz, 0.45)) for (let k = 0; k < 2 + Math.floor(rng() * 3); k++) L.add({ model: 'cardboardBox', opts: { size: 0.42 + rng() * 0.24 }, t: { x: cx + (rng() - 0.5) * 0.4, z: cz + (rng() - 0.5) * 0.4, y: k * 0.38, ry: rng() * TAU }, collide: k === 0 ? 'box' : 'none' });
+  } else if (L.isFree(cx, cz, 1.35)) {
+    pileAt(L, cx, cz, 6 + Math.floor(rng() * 4), 0.9);
   }
 }
 

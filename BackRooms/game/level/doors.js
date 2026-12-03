@@ -246,7 +246,7 @@ export function buildDoors(plan, o) {
       g2.audio.doorOpen?.(pos, 'wood');
       g2.makeNoise(pos.x, pos.z, 14);
       leaf.hinge.rotation.y = 0.5;
-      const loot = ['scrap', 'battery', 'ration', 'almond_water', 'matches', 'cereal_bar', 'rope', 'ammo', 'iron', 'copper', 'tape'];
+      const loot = ['scrap', 'battery', 'ration', 'almond_water', 'matches', 'lighter', 'cereal_bar', 'rope', 'flare', 'ammo', 'iron', 'copper', 'tape', 'pipe', 'bat'];
       const id = loot[Math.floor(Math.random() * loot.length)];
       if (level.addPickup) level.addPickup(id, pos.clone().setY(0.01));
       g2.toast('A fechadura estoura. Atrás da porta, só um vão raso — e alguma coisa largada no chão.', 3.5);

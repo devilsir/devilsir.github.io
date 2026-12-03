@@ -269,6 +269,18 @@ export function createPickupModel(id) {
       m(geo.box, mat.box, 0, 0.1, 0, 0, 0.2);
       m(geo.tape, mat.tape, 0, 0.1, 0, 0, 0.2);
       break;
+    case 'tape':
+      mat.vhs ||= new THREE.MeshStandardMaterial({ color: 0x202226, roughness: 0.55 });
+      mat.vhsLabel ||= new THREE.MeshStandardMaterial({ color: 0xe6dec8, roughness: 0.85 });
+      if (!geo.vhs) {
+        geo.vhs = new THREE.BoxGeometry(0.19, 0.026, 0.105);
+        geo.vhs.userData.keep = true;
+        geo.vhsLbl = new THREE.BoxGeometry(0.11, 0.002, 0.05);
+        geo.vhsLbl.userData.keep = true;
+      }
+      m(geo.vhs, mat.vhs, 0, 0.013, 0, 0, 0.35);
+      m(geo.vhsLbl, mat.vhsLabel, 0, 0.027, 0, 0, 0.35);
+      break;
     case 'note':
       m(geo.paper, mat.paper, 0, 0.005, 0, -Math.PI / 2, 0, 0.3);
       break;

@@ -89,7 +89,7 @@ export function grantSurvivorReward() {
     g.flags.journalTips.add('Passagem rara: corredor vermelho de hospital (Nível !). Corra até a porta EXIT; ela leva ao Hub.');
     return 'Se um dia as luzes ficarem vermelhas e a sirene tocar… corra até a porta do fim. Não pare.';
   }
-  const pool = [{ battery: 2 }, { ration: 2 }, { part: 2 }, { record: 1, battery: 1 }, { tape: 2 }];
+  const pool = [{ battery: 2 }, { ration: 2 }, { part: 2 }, { record: 1, battery: 1 }, { tape: 2 }, { cereal_bar: 2, matches: 1 }, { rope: 1, flare: 1 }];
   const items = pool[Math.floor(Math.random() * pool.length)];
   for (const [id, n] of Object.entries(items)) g.inventory.add(id, n);
   return `Tome, é o que eu tenho: ${Object.entries(items).map(([id, n]) => `${n}× ${ITEMS[id].name}`).join(', ')}.`;

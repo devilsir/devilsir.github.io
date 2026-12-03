@@ -71,7 +71,7 @@ export class GearThrow {
           pr.vel.x *= -0.25;
           pr.vel.z *= -0.25;
         }
-        const floor = 0.03;
+        const floor = (level.floorAt?.(m.position.x, m.position.z) ?? 0) + 0.03;
         if (m.position.y <= floor || (hitWall && pr.id === 'molotov')) {
           m.position.y = Math.max(floor, m.position.y);
           this._land(pr, level);
@@ -113,7 +113,7 @@ export class GearThrow {
     if (pr.id === 'flare') {
       pr.burn = 40;
       m.rotation.set(0, m.rotation.y, Math.PI / 2);
-      m.position.y = 0.02;
+      m.position.y = (level.floorAt?.(m.position.x, m.position.z) ?? 0) + 0.02;
       pr.fire.group.position.set(0, 0.2, 0);
       pr.hiss = g.audio.sampleLoop?.('flame_loop', { pos: m.position, gain: 0.35, rate: 1.8 }) || null;
       g.audio.playSample?.('land', { pos: m.position, gain: 0.3, rate: 1.6 });

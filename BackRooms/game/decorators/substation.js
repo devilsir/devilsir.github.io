@@ -19,8 +19,10 @@ export function decorateSubstation(ctx) {
     if (room && rng() < 0.45) {
       const k = Math.floor(rng() * 4);
       const p = ctx.corner(c.x, c.y, k, 0.75);
-      ctx.addBox(P.transformer(batch, M, p.x, p.z, Math.floor(rng() * 2) * (Math.PI / 2)));
-      ctx.lootSpots.push(new THREE.Vector3(p.x + (rng() - 0.5) * 0.4, 0.01, p.z + 0.75));
+      ctx.breakable({ name: 'transformador', yields: { copper: 2, iron: 1, part: 1 }, x: p.x, z: p.z, w: 1.3, d: 1.2, h: 2.0, sturdy: true, entityBreak: false }, (it) => {
+        it.box = ctx.addBox(P.transformer(batch, M, p.x, p.z, Math.floor(rng() * 2) * (Math.PI / 2)));
+      });
+      ctx.lootSpots.push(new THREE.Vector3(p.x + (rng() - 0.5) * 0.4, 0.01, p.z + (k & 2 ? -0.75 : 0.75)));
     }
     // eletrocalha no teto
     if (rng() < 0.5) batch.add(P.UNIT.box, M.metal, P.xf(cc.x, h - 0.2, cc.z, rng() < 0.5 ? 0 : Math.PI / 2, maze.cell, 0.06, 0.3));

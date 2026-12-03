@@ -24,6 +24,7 @@ import { buildVertical, verticalEdgeKeys } from './lifts.js';
 import { populateCommunities } from '../factions/community.js';
 import { makeController } from '../factions/behavior.js';
 import { furnishLevel } from '../furniture/index.js';
+import { registerBreakables } from '../furniture/breakable.js';
 import { tameEmissive, LIGHT_POWER, LIGHT_RANGE, addMacroVariation, edgeKeyFor, falseWallMaterial, farCell, fixtureGeometry, makeLayout, projectWallUVs, straightRun, tmpColor } from './helpers.js';
 
 // ---------------------------------------------------------------------------
@@ -355,6 +356,7 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
   }
 
   // ---- Contexto do decorador ----------------------------------------------------
+  const decorBreakables = [];
   const ctx = {
     game,
     maze,
@@ -403,6 +405,32 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
     addPortal: (spec) => addPortal(spec),
     addInteractable: (i) => level.interactables.push(i),
     onUpdate: (fn) => level.updates.push(fn),
+    breakable: (meta, fn) => {
+      const item = {
+        t: { x: meta.x, y: meta.y || 0, z: meta.z, s: meta.s || 1 },
+        d: { w: meta.w || 1, d: meta.d || 1, h: meta.h || 0.8 },
+        name: meta.name,
+        yields: meta.yields,
+        box: meta.box ?? null,
+        boxes: meta.boxes || null,
+        groupBox: meta.groupBox || null,
+        sturdy: meta.sturdy,
+        entityBreak: meta.entityBreak,
+        radius: meta.radius,
+        facing: meta.facing,
+        onBreak: meta.onBreak,
+      };
+      const prev = batch.tag;
+      batch.tag = item;
+      let res;
+      try {
+        res = fn(item);
+      } finally {
+        batch.tag = prev;
+      }
+      decorBreakables.push(item);
+      return { item, res };
+    },
   };
 
   // ---- Portais -------------------------------------------------------------------
@@ -610,16 +638,22 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
 
   // ---- Loot, notas, rádios --------------------------------------------------------
   const lootRng = Math.random;
+  const dryOpen = floorY ? openCells.filter((c) => floorY[c.y * maze.W + c.x] >= -0.05) : openCells;
+  const placePool = dryOpen.length ? dryOpen : openCells;
   const placeFloor = () => {
-    for (let tries = 0; tries < 30; tries++) {
-      const c = openCells[Math.floor(lootRng() * openCells.length)];
+    for (let tries = 0; tries < 40; tries++) {
+      const c = placePool[Math.floor(lootRng() * placePool.length)];
       if (reserved.has(key(c.x, c.y)) && lootRng() < 0.8) continue;
       const sides = ctx.mounts(c.x, c.y);
       const cc = cellCenter(maze, c.x, c.y);
       const y = (floorY ? floorY[c.y * maze.W + c.x] : 0) + 0.01;
       let v;
-      if (!sides.length) v = new THREE.Vector3(cc.x + (lootRng() - 0.5), y, cc.z + (lootRng() - 0.5));
-      else {
+      if (!sides.length) {
+        if (L.type === 'city') {
+          const off = cell * 0.28;
+          v = new THREE.Vector3(cc.x + (lootRng() < 0.5 ? -off : off) + (lootRng() - 0.5) * 0.9, y, cc.z + (lootRng() < 0.5 ? -off : off) + (lootRng() - 0.5) * 0.9);
+        } else v = new THREE.Vector3(cc.x + (lootRng() - 0.5), y, cc.z + (lootRng() - 0.5));
+      } else {
         const m = sides[Math.floor(lootRng() * sides.length)];
         const t = (lootRng() - 0.5) * cell * 0.5;
         v = new THREE.Vector3(m.x + m.nx * 0.35 - m.nz * t, y, m.z + m.nz * 0.35 + m.nx * t);
@@ -629,7 +663,9 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
     }
     return null;
   };
-  const spots = [...ctx.lootSpots].sort(() => lootRng() - 0.5);
+  const spots = [...ctx.lootSpots]
+    .filter((s) => s && (s.y >= 0.05 || !collision.overlaps(s.x, s.z, 0.2)))
+    .sort(() => lootRng() - 0.5);
   const nextSpot = () => (spots.length && lootRng() < 0.6 ? spots.pop() : placeFloor());
   const addPickup = (itemId, pos, extra = {}) => {
     if (!pos) return null;
@@ -696,9 +732,9 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
   if (!level.safe && biome.id !== 'emergency' && lootRng() < 0.25) {
     const pos = placeFloor();
     if (pos) {
-      P.radioModel(batch, M, pos.x, 0, pos.z, lootRng() * 6);
+      P.radioModel(batch, M, pos.x, Math.max(0, pos.y - 0.01), pos.z, lootRng() * 6);
       const msg = RADIO_MESSAGES[Math.floor(lootRng() * RADIO_MESSAGES.length)];
-      level.interactables.push({ position: pos.clone().setY(0.3), radius: 1.6, facing: 0.3, label: () => 'Sintonizar o rádio', action: (g) => g.ui.openRadio(msg, pos) });
+      level.interactables.push({ position: pos.clone().setY(pos.y + 0.29), radius: 1.6, facing: 0.3, label: () => 'Sintonizar o rádio', action: (g) => g.ui.openRadio(msg, pos) });
     }
   }
 
@@ -711,7 +747,7 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
     else if (sp.kind === 'signal') {
       const pos = placeFloor();
       if (!pos) continue;
-      P.radioModel(batch, M, pos.x, 0, pos.z, 0);
+      P.radioModel(batch, M, pos.x, Math.max(0, pos.y - 0.01), pos.z, 0);
       const emitter = game.audio.createEmitter(pos.x, 0.5, pos.z, 2, 1.2);
       let t = 0;
       level.updates.push((dt, g) => {
@@ -820,6 +856,10 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
     level.spawn = { x: sc.x, z: sc.z, yaw: DIR_YAW[dir] };
 
     batch.build(group);
+    if (!preview && decorBreakables.length) {
+      registerBreakables(game, level, batch, decorBreakables, `${level.id}:${level.seed}:dec`);
+      level.furnitureCount = (level.furnitureCount || 0) + decorBreakables.length;
+    }
     game.scene.add(group);
     return level;
   }

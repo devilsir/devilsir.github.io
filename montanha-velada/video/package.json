@@ -1,0 +1,24 @@
+{
+  "name": "montanha-velada-video",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A Montanha Velada — Parte I (Remotion), com a mesma arte do jogo",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render ParteI out/montanha-velada-parte-1.mp4",
+    "render2": "remotion render ParteII out/montanha-velada-parte-2.mp4",
+    "render3": "remotion render ParteIII out/montanha-velada-parte-3.mp4",
+    "still": "remotion still ParteI out/still.png"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "@remotion/google-fonts": "^4.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "typescript": "^5.5.0"
+  }
+}

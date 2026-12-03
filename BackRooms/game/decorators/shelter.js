@@ -50,7 +50,7 @@ export function decorateShelter(ctx) {
       action: (g) => {
         if (stock.n <= 0) return g.toast('Já não sobrou nada aqui.');
         stock.n--;
-        const pool = ['ration', 'ration', 'almond_water', 'battery'];
+        const pool = ['ration', 'ration', 'almond_water', 'battery', 'cereal_bar', 'cereal_bar', 'matches', 'rope', 'flare', 'ammo'];
         const id = pool[Math.floor(Math.random() * pool.length)];
         g.giveItem(id, 1);
       },

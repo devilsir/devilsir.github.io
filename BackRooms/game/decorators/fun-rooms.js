@@ -280,7 +280,10 @@ const THEMES = {
     const { batch, M } = ctx;
     const foams = Object.values(PM.foam);
     tableRows(ctx, room, rng, {}, (t) => {
-      ctx.addBox(longTable(batch, M, PM.cloth, t.x, t.z, t.ry, t.len), { sight: false });
+      ctx.breakable({ name: 'mesa de festa', yields: { wood: 3, scrap: 1 }, x: t.x, z: t.z, w: t.along ? t.len : 0.95, d: t.along ? 0.95 : t.len, h: 0.8, sturdy: true }, (it) => {
+        it.box = ctx.addBox(longTable(batch, M, PM.cloth, t.x, t.z, t.ry, t.len), { sight: false });
+        if (rng() < 0.4) cake(batch, M, PM, t.x, 0.76, t.z, rng);
+      });
       // cubinhos coloridos dos dois lados (as "cadeiras" das crianças)
       const n = Math.floor(t.len / 0.75);
       for (let i = 0; i < n; i++) {
@@ -289,10 +292,11 @@ const THEMES = {
           if (rng() < 0.3) continue;
           const px = t.along ? t.x + o : t.x + s * 0.72;
           const pz = t.along ? t.z + s * 0.72 : t.z + o;
-          cubeStool(batch, foams[Math.floor(rng() * foams.length)], px, pz, (rng() - 0.5) * 0.5);
+          ctx.breakable({ name: 'cubo de assento', yields: { wood: 1 }, x: px, z: pz, w: 0.4, d: 0.4, h: 0.4 }, () => {
+            cubeStool(batch, foams[Math.floor(rng() * foams.length)], px, pz, (rng() - 0.5) * 0.5);
+          });
         }
       }
-      if (rng() < 0.4) cake(batch, M, PM, t.x, 0.76, t.z, rng);
       if (rng() < 0.6) ctx.lootSpots.push(new THREE.Vector3(t.x + (rng() - 0.5) * t.len * 0.6 * (t.along ? 1 : 0), 0.78, t.z + (rng() - 0.5) * t.len * 0.6 * (t.along ? 0 : 1)));
     });
     // balão vermelho solto, com o barbante até o chão
@@ -308,8 +312,10 @@ const THEMES = {
   birthday(ctx, PM, room, rng, busyMount) {
     const { batch, M, maze } = ctx;
     tableRows(ctx, room, rng, { gap: 2.6 }, (t) => {
-      ctx.addBox(longTable(batch, M, PM.whiteCloth, t.x, t.z, t.ry, t.len), { sight: false });
-      tableSetting(batch, PM, t.x, t.z, t.ry, t.len, 0.9, rng);
+      ctx.breakable({ name: 'mesa de festa', yields: { wood: 3, scrap: 1 }, x: t.x, z: t.z, w: t.along ? t.len : 0.95, d: t.along ? 0.95 : t.len, h: 0.8, sturdy: true }, (it) => {
+        it.box = ctx.addBox(longTable(batch, M, PM.whiteCloth, t.x, t.z, t.ry, t.len), { sight: false });
+        tableSetting(batch, PM, t.x, t.z, t.ry, t.len, 0.9, rng);
+      });
       const n = Math.floor(t.len / 0.6);
       for (let i = 0; i < n; i++) {
         const o = -t.len / 2 + (i + 0.5) * (t.len / n);
@@ -318,7 +324,9 @@ const THEMES = {
           const px = t.along ? t.x + o : t.x + s * 0.7;
           const pz = t.along ? t.z + s * 0.7 : t.z + o;
           const face = t.along ? (s > 0 ? Math.PI : 0) : s > 0 ? -Math.PI / 2 : Math.PI / 2;
-          kidChair(batch, PM.chairBlue, px, pz, face + (rng() - 0.5) * 0.3);
+          ctx.breakable({ name: 'cadeirinha', yields: { wood: 1 }, x: px, z: pz, w: 0.45, d: 0.45, h: 0.85 }, () => {
+            kidChair(batch, PM.chairBlue, px, pz, face + (rng() - 0.5) * 0.3);
+          });
         }
       }
       if (rng() < 0.5) ctx.lootSpots.push(new THREE.Vector3(t.x, 0.78, t.z));
@@ -336,15 +344,18 @@ const THEMES = {
       const x = m.x + m.nx * 0.6;
       const z = m.z + m.nz * 0.6;
       if (room.freeAt(x, z)) {
-        ctx.addBox(longTable(batch, M, PM.whiteCloth, x, z, Math.abs(m.nx) > 0.5 ? Math.PI / 2 : 0, 1.6, 0.7), { sight: false });
-        for (let i = 0; i < 5; i++) {
-          const s = 0.18 + rng() * 0.16;
-          const o = (rng() - 0.5) * 1.2;
-          const px = x + (Math.abs(m.nx) > 0.5 ? 0 : o) + (rng() - 0.5) * 0.2;
-          const pz = z + (Math.abs(m.nx) > 0.5 ? o : 0) + (rng() - 0.5) * 0.2;
-          batch.add(P.UNIT.box, M.balloons[Math.floor(rng() * M.balloons.length)], P.xf(px, 0.77 + s / 2, pz, 0, s, s, s));
-          batch.add(P.UNIT.box, M.ribbon, P.xf(px, 0.77 + s / 2, pz, 0, s + 0.01, s + 0.01, 0.035));
-        }
+        const alongZ = Math.abs(m.nx) > 0.5;
+        ctx.breakable({ name: 'mesa de presentes', yields: { wood: 2, scrap: 1 }, x, z, w: alongZ ? 0.75 : 1.65, d: alongZ ? 1.65 : 0.75, h: 0.9, sturdy: true }, (it) => {
+          it.box = ctx.addBox(longTable(batch, M, PM.whiteCloth, x, z, alongZ ? Math.PI / 2 : 0, 1.6, 0.7), { sight: false });
+          for (let i = 0; i < 5; i++) {
+            const s = 0.18 + rng() * 0.16;
+            const o = (rng() - 0.5) * 1.2;
+            const px = x + (alongZ ? 0 : o) + (rng() - 0.5) * 0.2;
+            const pz = z + (alongZ ? o : 0) + (rng() - 0.5) * 0.2;
+            batch.add(P.UNIT.box, M.balloons[Math.floor(rng() * M.balloons.length)], P.xf(px, 0.77 + s / 2, pz, 0, s, s, s));
+            batch.add(P.UNIT.box, M.ribbon, P.xf(px, 0.77 + s / 2, pz, 0, s + 0.01, s + 0.01, 0.035));
+          }
+        });
       }
     }
     // cachos de balões nos cantos
@@ -410,9 +421,11 @@ const THEMES = {
       const x = m.x + m.nx * 0.65;
       const z = m.z + m.nz * 0.65;
       const ry = Math.abs(m.nx) > 0.5 ? Math.PI / 2 : 0;
-      ctx.addBox(longTable(batch, M, rng() < 0.5 ? PM.cloth : PM.whiteCloth, x, z, ry, 2.0, 0.8), { sight: false });
-      hatRow(batch, PM, x, z, ry, 1.7, rng);
-      if (rng() < 0.5) cake(batch, M, PM, x, 0.76, z, rng);
+      ctx.breakable({ name: 'mesa de festa', yields: { wood: 3, scrap: 1 }, x, z, w: ry ? 0.85 : 2.05, d: ry ? 2.05 : 0.85, h: 0.9, sturdy: true }, (it) => {
+        it.box = ctx.addBox(longTable(batch, M, rng() < 0.5 ? PM.cloth : PM.whiteCloth, x, z, ry, 2.0, 0.8), { sight: false });
+        hatRow(batch, PM, x, z, ry, 1.7, rng);
+        if (rng() < 0.5) cake(batch, M, PM, x, 0.76, z, rng);
+      });
       tables++;
     }
     for (const c of room.dry) if (rng() < 0.4) {
@@ -435,7 +448,9 @@ const THEMES = {
     const spot = room.freeAt(cx, cz) ? { x: cx, z: cz } : room.dry[0] && ctx.cellCenter(room.dry[0].x, room.dry[0].y);
     if (!spot) return;
     const ry = rng() < 0.5 ? 0 : Math.PI / 2;
-    ctx.addBox(foldingSet(batch, M, PM, spot.x, spot.z, ry, rng, 2 + Math.floor(rng() * 3)), { sight: false });
+    ctx.breakable({ name: 'mesa dobrável', yields: { wood: 2, scrap: 2 }, x: spot.x, z: spot.z, w: ry ? 0.9 : 1.4, d: ry ? 1.4 : 0.9, h: 0.8 }, (it) => {
+      it.box = ctx.addBox(foldingSet(batch, M, PM, spot.x, spot.z, ry, rng, 2 + Math.floor(rng() * 3)), { sight: false });
+    });
     balloonBunch(batch, M, spot.x + 0.1, spot.z, 0.76, rng, { n: 4, top: Math.min(ctx.maze.height - 0.35, 2.35), color: 0 });
     ctx.lootSpots.push(new THREE.Vector3(spot.x - 0.3, 0.77, spot.z + 0.1));
   },

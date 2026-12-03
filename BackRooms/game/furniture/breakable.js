@@ -26,11 +26,38 @@ export const FURN_INFO = {
 };
 
 const yieldsOf = (item) => {
-  const base = FURN_INFO[item.model]?.yields || { wood: 1 };
-  const s = Math.max(1, Math.min(3, Math.round(item.t.s || 1))); // móveis gigantes rendem mais
+  const base = item.yields || FURN_INFO[item.model]?.yields || { wood: 1 };
+  const s = Math.max(1, Math.min(3, Math.round(item.t?.s || 1))); // móveis gigantes rendem mais
   return Object.fromEntries(Object.entries(base).map(([k, n]) => [k, n * s]));
 };
 const yieldText = (y) => Object.entries(y).map(([k, n]) => `+${n} ${ITEMS[k]?.short || ITEMS[k]?.name || k}`).join(' ');
+
+/** Libera as caixas de colisão de um móvel (simples, múltiplas ou caixa compartilhada de pilha). */
+function releaseBoxes(level, item) {
+  if (item.box !== undefined && item.box !== null) level.collision.removeBox(item.box);
+  if (item.boxes) for (const idx of item.boxes) if (idx !== undefined && idx !== null) level.collision.removeBox(idx);
+  if (item.groupBox) {
+    item.groupBox.remaining--;
+    if (item.groupBox.remaining <= 0 && !item.groupBox.removed) {
+      item.groupBox.removed = true;
+      level.collision.removeBox(item.groupBox.box);
+    }
+  }
+}
+
+/** Derruba no chão coletáveis que estavam apoiados em cima do móvel desmontado. */
+function dropSupportedPickups(level, item, s) {
+  const rad = Math.max(item.d?.w || 1, item.d?.d || 1) * s * 0.65 + 0.35;
+  for (const pk of level.pickups || []) {
+    if (!pk.alive || !pk.model) continue;
+    if (Math.hypot(pk.position.x - item.t.x, pk.position.z - item.t.z) > rad) continue;
+    const gy = (level.floorAt?.(pk.position.x, pk.position.z) ?? 0) + 0.01;
+    if (pk.model.position.y > gy + 0.05) {
+      pk.model.position.y = gy;
+      pk.position.y = gy + 0.15;
+    }
+  }
+}
 
 /** Some com os vértices do móvel (triângulos degenerados). */
 function collapse(ranges) {
@@ -60,28 +87,30 @@ export function registerBreakables(game, level, batch, items, idPrefix) {
     const ranges = batch.ranges.get(item);
     if (!ranges?.length) return;
     const id = idPrefix ? `${idPrefix}${i}` : null;
+    const s = item.t.s || 1;
+    const h = (item.d?.h || 0.8) * s;
+    const y = (item.t.y || 0) + Math.min(1.4, h * 0.55);
+    const info = item.name ? { name: item.name } : FURN_INFO[item.model] || { name: 'móvel' };
+    const yields = yieldsOf(item);
     const remove = () => {
       collapse(ranges);
-      if (item.box !== undefined && item.box !== null) level.collision.removeBox(item.box);
+      releaseBoxes(level, item);
+      dropSupportedPickups(level, item, s);
+      item.onBreak?.(level);
       const k = level.interactables.indexOf(it);
       if (k >= 0) level.interactables.splice(k, 1);
       item.broken = true;
     };
-    const s = item.t.s || 1;
-    const h = (item.d?.h || 0.8) * s;
-    const y = (item.t.y || 0) + Math.min(1.4, h * 0.55);
-    const info = FURN_INFO[item.model] || { name: 'móvel' };
-    const yields = yieldsOf(item);
     const it = {
       position: new THREE.Vector3(item.t.x, y, item.t.z),
-      // medido do olho (1,6 m): precisa cobrir a distância até móveis baixos
-      radius: Math.max(2.4, Math.min(3.6, Math.max(item.d?.w || 1, item.d?.d || 1) * s * 0.7 + 1.5)),
-      facing: 0.55,
+      // medido do olho (1,6 m): precisa cobrir a distância até móveis baixos ou largos
+      radius: item.radius ?? Math.max(2.4, Math.min(4.2, Math.max(item.d?.w || 1, item.d?.d || 1) * s * 0.65 + 1.5)),
+      facing: item.facing ?? 0.55,
       furniture: true,
       label: () => `Desmontar ${info.name} (${yieldText(yields)})`,
       enabled: () => !item.broken && !game.build?.active,
       action: (g) => {
-        remove();
+        remove(false);
         if (id) g.flags.looted.add(id);
         for (const [k, n] of Object.entries(yields)) g.inventory.add(k, n);
         g.audio.breakPiece?.(it.position);
@@ -90,19 +119,19 @@ export function registerBreakables(game, level, batch, items, idPrefix) {
       },
     };
     if (id && game.flags.looted.has(id)) {
-      item.broken = true;
-      collapse(ranges);
-      if (item.box !== undefined && item.box !== null) level.collision.removeBox(item.box);
+      remove(true);
       return;
     }
     // caixa de colisão: altura (pular por cima / subir — game/player/jump.js) e
     // pancadas das entidades (engine/entity/obstacles.js)
-    const cbox = item.box !== undefined && item.box !== null ? level.collision.boxes[item.box] : null;
-    if (cbox) {
+    const boxIndices = [];
+    if (item.box !== undefined && item.box !== null) boxIndices.push(item.box);
+    if (item.boxes) for (const idx of item.boxes) if (idx !== undefined && idx !== null) boxIndices.push(idx);
+    if (boxIndices.length) {
       const tilted = Math.abs(item.t.rx || 0) > 0.3 || Math.abs(item.t.rz || 0) > 0.3;
-      cbox.top = (item.t.y || 0) + (tilted ? h * 0.6 : h);
-      const sturdy = /dresser|bookshelf|table|tvStand/.test(item.model);
-      cbox.furn = {
+      const topY = (item.t.y || 0) + (tilted ? h * 0.6 : h);
+      const sturdy = item.sturdy ?? /dresser|bookshelf|table|tvStand/.test(item.model || '');
+      const furn = {
         sturdy,
         hp: (sturdy ? 110 : 60) * Math.min(2, s),
         get broken() {
@@ -110,18 +139,27 @@ export function registerBreakables(game, level, batch, items, idPrefix) {
         },
         hit: (dmg) => {
           if (item.broken) return;
-          cbox.furn.hp -= dmg;
+          furn.hp -= dmg;
           game.audio.furnitureCrack?.(it.position);
           game.makeNoise(it.position.x, it.position.z, 10);
-          if (cbox.furn.hp > 0) return;
-          remove();
+          if (furn.hp > 0) return;
+          remove(false);
           if (id) game.flags.looted.add(id);
           game.audio.furnitureBreak?.(it.position);
           game.shake = Math.max(game.shake || 0, it.position.distanceTo(game.player.pos) < 6 ? 0.25 : 0);
-          // sobra madeira no chão às vezes
-          if (Math.random() < 0.5 && level.addPickup) level.addPickup(Object.keys(yields)[0] || 'wood', it.position.clone().setY(0.01));
+          // sobra recurso no chão às vezes
+          if (Math.random() < 0.5 && level.addPickup) {
+            const gy = (level.floorAt?.(it.position.x, it.position.z) ?? 0) + 0.01;
+            level.addPickup(Object.keys(yields)[0] || 'wood', it.position.clone().setY(gy));
+          }
         },
       };
+      for (const idx of boxIndices) {
+        const cbox = level.collision.boxes[idx];
+        if (!cbox) continue;
+        if (cbox.top === undefined) cbox.top = topY;
+        if (item.entityBreak !== false) cbox.furn = furn;
+      }
     }
     level.interactables.push(it);
     level.breakables.push(it);

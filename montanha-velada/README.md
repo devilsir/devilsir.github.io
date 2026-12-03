@@ -140,3 +140,21 @@ quando o arquivo existe. Se trocar a faixa, troque também esse crédito no `ind
   e janelas da cidade (`.blight-lights`) ficam em SVGs/camadas separados por isso.
 - A pincelada entre cenas é rasterizada uma vez em bitmap (`bake` em `js/inklink.js`), pois os filtros dela
   seriam refeitos a cada quadro em que a máscara avança.
+
+## Vídeo: “A Montanha Velada — Parte I: O Fio Dourado” (Remotion, 5 min)
+
+Em `video/` há um projeto [Remotion](https://www.remotion.dev) que conta a primeira parte da história
+(mosteiro nas nuvens → A Cascata → O Bambuzal ao Luar → o Templo ao longe) com **o mesmo código de arte do jogo**:
+`video/src/engine/sim.js` importa `js/game/*` e roda as fases quadro a quadro, de forma determinística
+(passos fixos de 1/60 s e aleatório com semente em `engine/seed.js`). As lutas são do próprio motor, com um
+lutador automático apertando os botões. Os roteiros (falas, câmera, lutas, tempos) ficam em `video/src/engine/script.js` (Parte I) e `script2.js` (Parte II: templo, mar de nuvens, Névoa Verde e O Esquecimento);
+legendas, cartões e provérbios em `video/src/Video.tsx` / `styles.css`. A trilha é `audio/tema.mp3` (crédito no cartão final).
+
+```powershell
+cd video; npm install
+npm run studio   # pré-visualizar
+npm run render   # Parte I  → out/montanha-velada-parte-1.mp4 (1920×1080, 30 fps)
+npm run render2  # Parte II → out/montanha-velada-parte-2.mp4
+```
+
+`node scripts/stills.mjs [ParteII] 30 95 130` gera quadros de conferência em `out/check-<parte>/` (os tempos das lutas aparecem no console).

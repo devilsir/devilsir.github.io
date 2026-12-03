@@ -365,10 +365,13 @@ export function decoratePoolrooms(ctx) {
   for (const c of ctx.openCells) {
     if (ctx.isReserved(c.x, c.y) || fy[c.y * W + c.x] < 0) continue;
     const room = maze.isRoom[c.y * W + c.x];
-    if (room && rng() < 0.1) {
+    if (room && rng() < 0.18) {
       const k = Math.floor(rng() * 4);
       const p = ctx.corner(c.x, c.y, k, 0.9);
-      ctx.addBox(P.deckChair(batch, M, p.x, p.z, rng() * Math.PI), { sight: false });
+      const ry = rng() * Math.PI;
+      ctx.breakable({ name: 'espreguiçadeira', yields: { scrap: 2, wood: 1 }, x: p.x, z: p.z, w: 0.7, d: 1.3, h: 0.75 }, (it) => {
+        it.box = ctx.addBox(P.deckChair(batch, M, p.x, p.z, ry), { sight: false });
+      });
     }
   }
 }

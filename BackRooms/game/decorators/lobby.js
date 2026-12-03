@@ -38,9 +38,11 @@ export function decorateLobby(ctx) {
       const x = cc.x + (rng() - 0.5) * cell * 0.6;
       const z = cc.z + (rng() - 0.5) * cell * 0.6;
       const fallen = rng() < 0.22;
-      if (fallen) P.chair(batch, M, x, 0.2, z, rng() * 6.3, rng() < 0.5 ? Math.PI / 2 : 0, rng() < 0.5 ? 0 : Math.PI / 2);
-      else P.chair(batch, M, x, 0, z, rng() * 6.3);
-      ctx.addBox({ minX: x - 0.25, maxX: x + 0.25, minZ: z - 0.25, maxZ: z + 0.25 }, { sight: false });
+      ctx.breakable({ name: 'cadeira', yields: { wood: 2 }, x, y: fallen ? 0.2 : 0, z, w: 0.48, d: 0.48, h: fallen ? 0.45 : 0.95 }, (it) => {
+        if (fallen) P.chair(batch, M, x, 0.2, z, rng() * 6.3, rng() < 0.5 ? Math.PI / 2 : 0, rng() < 0.5 ? 0 : Math.PI / 2);
+        else P.chair(batch, M, x, 0, z, rng() * 6.3);
+        it.box = ctx.addBox({ minX: x - 0.25, maxX: x + 0.25, minZ: z - 0.25, maxZ: z + 0.25 }, { sight: false });
+      });
     }
   }
   // pilha de cadeiras encostada num canto (como nas fotos)
@@ -48,6 +50,8 @@ export function decorateLobby(ctx) {
     const c = rooms.pop();
     ctx.reserve(c.x, c.y);
     const corner = ctx.corner(c.x, c.y, Math.floor(rng() * 4), 0.75);
+    const pileBox = ctx.addBox({ minX: corner.x - 0.7, maxX: corner.x + 0.7, minZ: corner.z - 0.7, maxZ: corner.z + 0.7 }, { sight: false });
+    const groupBox = { box: pileBox, remaining: 0 };
     // base: cadeiras no chão; depois camadas cada vez mais tortas e menores
     const layers = [[4, 0, 0.75, 0], [3, 0.42, 0.55, 0.5], [3, 0.78, 0.45, 0.9], [2, 1.12, 0.35, 1.2], [1, 1.42, 0.2, 1.4]];
     for (const [n, y, spread, tiltAmt] of layers) {
@@ -55,10 +59,12 @@ export function decorateLobby(ctx) {
         const x = corner.x + (rng() - 0.5) * spread;
         const z = corner.z + (rng() - 0.5) * spread;
         const flip = y > 0 && rng() < 0.3 ? Math.PI : 0; // de pernas para o ar
-        P.chair(batch, M, x, y + (flip ? 0.95 : 0), z, rng() * 6.3, (rng() - 0.5) * tiltAmt, (rng() - 0.5) * tiltAmt * 0.6 + flip);
+        groupBox.remaining++;
+        ctx.breakable({ name: 'cadeira', yields: { wood: 2 }, x, y, z, w: 0.48, d: 0.48, h: 0.9, groupBox }, () => {
+          P.chair(batch, M, x, y + (flip ? 0.95 : 0), z, rng() * 6.3, (rng() - 0.5) * tiltAmt, (rng() - 0.5) * tiltAmt * 0.6 + flip);
+        });
       }
     }
-    ctx.addBox({ minX: corner.x - 0.7, maxX: corner.x + 0.7, minZ: corner.z - 0.7, maxZ: corner.z + 0.7 }, { sight: false });
   }
   // recorte de papelão: vira para você quando você não está olhando
   const cut = createStatic('caveman');

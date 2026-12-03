@@ -19,18 +19,30 @@ export function decorateWarehouse(ctx) {
       if (rng() > (room ? 0.42 : 0.12)) continue;
       const p = ctx.corner(c.x, c.y, k, inset + 0.2);
       if (rng() < 0.75) {
-        const s = P.crateStack(batch, M, p.x, p.z, rng);
-        ctx.addBox(s.box);
-        if (rng() < 0.3) ctx.lootSpots.push(new THREE.Vector3(p.x, s.top + 0.01, p.z));
-      } else ctx.addBox(P.pallet(batch, M, p.x, p.z, Math.floor(rng() * 4) * (Math.PI / 2)), { sight: false });
+        ctx.breakable({ name: 'caixotes de madeira', yields: { wood: 2 }, x: p.x, z: p.z, w: 1.1, d: 1.1, h: 1.2, sturdy: true }, (it) => {
+          const s = P.crateStack(batch, M, p.x, p.z, rng);
+          it.d.h = s.top;
+          it.yields = s.top > 1.7 ? { wood: 3, scrap: 1 } : { wood: 2 };
+          it.box = ctx.addBox(s.box);
+          if (rng() < 0.3 && s.top <= 1.55) ctx.lootSpots.push(new THREE.Vector3(p.x, s.top + 0.01, p.z));
+        });
+      } else {
+        ctx.breakable({ name: 'palete de madeira', yields: { wood: 2 }, x: p.x, z: p.z, w: 1.2, d: 1.2, h: 0.16 }, (it) => {
+          it.box = ctx.addBox(P.pallet(batch, M, p.x, p.z, Math.floor(rng() * 4) * (Math.PI / 2)), { sight: false });
+        });
+      }
     }
     // estantes encostadas nas paredes dos corredores
     if (!room) {
       for (const m of ctx.mounts(c.x, c.y)) {
         if (rng() > 0.22) continue;
-        const r = P.rack(batch, M, m, maze.cell * 0.55, 3.2, rng);
-        ctx.addBox(r.box);
-        ctx.lootSpots.push(...r.spots);
+        const rx = m.x + m.nx * 0.45;
+        const rz = m.z + m.nz * 0.45;
+        ctx.breakable({ name: 'estante metálica', yields: { scrap: 3, iron: 1 }, x: rx, z: rz, w: maze.cell * 0.55, d: 0.9, h: 3.2, sturdy: true }, (it) => {
+          const r = P.rack(batch, M, m, maze.cell * 0.55, 3.2, rng);
+          it.box = ctx.addBox(r.box);
+          ctx.lootSpots.push(...r.spots);
+        });
       }
     }
   }

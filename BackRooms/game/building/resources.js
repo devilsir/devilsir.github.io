@@ -124,9 +124,11 @@ export function spawnResourceNodes(game, level, biome, placeFloor, rng) {
     copper: new THREE.MeshStandardMaterial({ color: 0xc8743a, roughness: 0.3, metalness: 0.95 }),
   };
   level.disposables.push(...Object.values(mats));
+  // seções sem fim são maiores (helpers.SECTION_SCALE): acompanha o multiplicador de loot
+  const mul = level.section && biome.layout?.type === 'maze' ? 1.5 : 1;
   let i = 0;
   for (const [kind, [lo, hi]] of Object.entries(cfg)) {
-    const n = lo + Math.floor(rng() * (hi - lo + 1));
+    const n = Math.round((lo + Math.floor(rng() * (hi - lo + 1))) * mul);
     for (let k = 0; k < n; k++, i++) {
       const id = `${level.id}:${level.seed}:res${i}`;
       if (game.flags.looted.has(id)) continue;

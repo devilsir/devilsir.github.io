@@ -9,7 +9,7 @@
 import { PropBatch, cylinderBetween } from '../props/index.js';
 import * as THREE from 'three';
 import { MODELS, rootMatrix, makePut } from './models.js';
-import { LAYOUTS, corridorOddity } from './layouts.js';
+import { LAYOUTS, corridorOddity, openOddity } from './layouts.js';
 import { furnitureMaterials } from './materials.js';
 import { FURNITURE } from './config.js';
 import { registerBreakables } from './breakable.js';
@@ -81,7 +81,7 @@ function makeL(env, room, bounds, mounts) {
       return item;
     },
     box(b, sight) {
-      env.addBox(b, sight);
+      return env.addBox(b, sight);
     },
     cable(pts) {
       for (let i = 1; i < pts.length; i++) {
@@ -141,14 +141,27 @@ export function furnishLevel(ctx) {
     total += L.count;
     if (L.count) rooms.push({ mode, x: L.center.x, z: L.center.z });
   }
-  // "erros" soltos pelos corredores
+  // "erros" soltos pelos corredores (e calçadas/praças no Subúrbio)
+  const isCity = ctx.biome.layout.type === 'city';
   const corridors = ctx.openCells.filter((cc) => !maze.isRoom[cc.y * maze.W + cc.x] && !ctx.isReserved(cc.x, cc.y));
-  for (let i = 0; i < (cfg.oddities || 0) && corridors.length; i++) {
+  const oddCount = Math.round((cfg.oddities || 0) * (level.section && !isCity ? 1.5 : 1));
+  for (let i = 0; i < oddCount && corridors.length; i++) {
     const cc = corridors[Math.floor(rng() * corridors.length)];
+    const bounds = { minX: cc.x * maze.cell, maxX: (cc.x + 1) * maze.cell, minZ: cc.y * maze.cell, maxZ: (cc.y + 1) * maze.cell };
+    if (isCity) {
+      const L = makeL(env, { x0: cc.x, y0: cc.y, w: 1, h: 1 }, bounds, []);
+      const c = ctx.cellCenter(cc.x, cc.y);
+      const off = maze.cell * 0.28;
+      const px = c.x + (rng() < 0.5 ? -off : off) + (rng() - 0.5) * 0.8;
+      const pz = c.z + (rng() < 0.5 ? -off : off) + (rng() - 0.5) * 0.8;
+      openOddity(L, px, pz);
+      total += L.count;
+      continue;
+    }
     const ms = ctx.mounts(cc.x, cc.y);
     if (!ms.length) continue;
     const m = ms[Math.floor(rng() * ms.length)];
-    const L = makeL(env, { x0: cc.x, y0: cc.y, w: 1, h: 1 }, { minX: cc.x * maze.cell, maxX: (cc.x + 1) * maze.cell, minZ: cc.y * maze.cell, maxZ: (cc.y + 1) * maze.cell }, ms);
+    const L = makeL(env, { x0: cc.x, y0: cc.y, w: 1, h: 1 }, bounds, ms);
     corridorOddity(L, m);
     total += L.count;
   }

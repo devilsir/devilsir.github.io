@@ -67,7 +67,12 @@ export function decorateSuburbs(ctx) {
       if (rng() < 0.12 && !ctx.isReserved(x, y)) {
         const along = isStreet(x, y - 1) || isStreet(x, y + 1);
         const off = cell * 0.28 * (rng() < 0.5 ? -1 : 1);
-        ctx.addBox(P.car(batch, M, cc.x + (along ? off : 0), cc.z + (along ? 0 : off), along ? 0 : Math.PI / 2, rng));
+        const cx = cc.x + (along ? off : 0);
+        const cz = cc.z + (along ? 0 : off);
+        const ry = along ? 0 : Math.PI / 2;
+        ctx.breakable({ name: 'carro abandonado', yields: { scrap: 3, iron: 2, fuel: 1 }, x: cx, z: cz, w: along ? 1.9 : 4.3, d: along ? 4.3 : 1.9, h: 1.4, sturdy: true, entityBreak: false }, (it) => {
+          it.box = ctx.addBox(P.car(batch, M, cx, cz, ry, rng));
+        });
       }
     }
   }
