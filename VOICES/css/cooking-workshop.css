@@ -5,14 +5,19 @@
 }
 .cooking-finished-plate {
   display: block;
-  width: min(100%, 310px);
+  width: min(100%, 260px);
   height: auto;
-  margin: 0 auto 8px;
+  margin: 0 auto 4px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 56%, rgba(246, 224, 170, 0.35), rgba(34, 70, 58, 0.08));
   image-rendering: pixelated;
 }
 .cooking-playing #pg-controls {
-  gap: 7px;
+  gap: 8px;
   flex-wrap: wrap;
+}
+.cooking-playing #pg-controls .primary {
+  box-shadow: 0 0 0 2px rgba(247, 212, 114, 0.45);
 }
 .cooking-playing #cook-place {
   max-width: 340px;
@@ -21,6 +26,16 @@
 .cooking-playing #cook-undo {
   font-size: 12px;
   opacity: .9;
+}
+.cooking-playing .cook-transition {
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(34, 92, 66, 0.92);
+  border: 1.5px solid #9de8b2;
+  color: #ecffef;
+  font-weight: 700;
+  font-size: 13.5px;
 }
 .cooking-playing .pg-result {
   overflow: visible;

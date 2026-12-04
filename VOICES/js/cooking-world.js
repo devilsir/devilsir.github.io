@@ -8,11 +8,96 @@
     "use strict";
     const V = window.V, K = V.Cooking, D = V.CookingData, A = V.CookingArt, W = V.World, C = V.Cozy, S = V.SceneDesign, F = V.FastTravel, M = V.Markets, T = 48, esc = V.escape, copy = (x) => JSON.parse(JSON.stringify(x));
     const kitchen = M.kitchen.bind(M);
-    K.book = function(filter = "all") {
-      const records = V.Playground.ensure().stageRecords[D.id] || {}, items = D.recipes.map((recipe, index) => ({ recipe, index })).filter(({ recipe }) => filter === "all" || filter === "br" && /Brasil/.test(recipe.region) || filter === "africa" && !/Brasil/.test(recipe.region));
-      V.UI.modal("Cozinha dos Saberes", D.recipes.length + " RECEITAS \xB7 CADA GESTO TRANSFORMA O PRATO", `<p>A oficina fornece os ingredientes para praticar. Ao concluir a receita, voc\xEA recebe uma por\xE7\xE3o na mochila. S\xE3o adapta\xE7\xF5es para jogar: as dura\xE7\xF5es e medidas na tela pertencem ao desafio.</p><nav class="market-filters" aria-label="Receitas"><button class="secondary" data-cook-filter="all" aria-pressed="${filter === "all"}">Todas</button><button class="secondary" data-cook-filter="br" aria-pressed="${filter === "br"}">Brasil</button><button class="secondary" data-cook-filter="africa" aria-pressed="${filter === "africa"}">Regi\xF5es africanas</button></nav><div class="cooking-recipes">${items.map(({ recipe: r, index: i }) => `<article class="cooking-recipe">${V.Progress.icon(r.output, 76)}<div><small>${esc(r.region)} ${records[i]?.completed ? "\xB7 \u2713 Preparada" : ""}</small><h3>${esc(r.name)}</h3><p>${esc(r.context)}</p><details><summary>${r.steps.length} etapas \xB7 ingredientes e preparo</summary><p>${esc(r.ingredients)}</p><ol>${r.steps.map((s) => `<li>${esc(s.title)}</li>`).join("")}</ol></details><button class="primary" data-cook-recipe="${i}">Preparar ${esc(r.name)}</button></div></article>`).join("")}</div>`, `<button id="cooking-references" class="secondary">Hist\xF3rias e refer\xEAncias</button><button id="cooking-inventory-recipes" class="secondary">Usar ingredientes da mochila</button>`, true);
-      V.$$("[data-cook-recipe]").forEach((b) => b.onclick = () => K.entry(+b.dataset.cookRecipe));
-      V.$$("[data-cook-filter]").forEach((b) => b.onclick = () => K.book(b.dataset.cookFilter));
+    K.book = function(filter = "all", query = "") {
+      window.VoicesApp?.loadFeature("cooking-art").catch(() => {});
+      A.load?.();
+      V.CookingWorkshop?.load?.();
+      const records = V.Playground.ensure().stageRecords[D.id] || {};
+      const total = D.recipes.length;
+      const completedCount = D.recipes.filter((_, i) => records[i]?.completed).length;
+      const totalStars = D.recipes.reduce((sum, _, i) => sum + (records[i]?.stars || 0), 0);
+      const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const q = norm(query).trim();
+      const filters = [
+        ["all", "Todas (" + total + ")"],
+        ["br", "Brasil"],
+        ["africa", "Regi\xF5es africanas"],
+        ["salgado", "Salgados"],
+        ["doce", "Doces"],
+        ["todo", "Faltam (" + (total - completedCount) + ")"]
+      ];
+      const matches = (recipe, index) => {
+        if (filter === "br" && !(recipe.area === "br" || /Brasil|Bahia|Nordeste|Minas|Sert\xE3o/.test(recipe.region))) return false;
+        if (filter === "africa" && (recipe.area === "br" || /Brasil|Bahia|Nordeste|Minas|Sert\xE3o/.test(recipe.region))) return false;
+        if (filter === "salgado" && recipe.category === "doce") return false;
+        if (filter === "doce" && recipe.category !== "doce") return false;
+        if (filter === "todo" && records[index]?.completed) return false;
+        if (q && !norm([recipe.name, recipe.region, recipe.ingredients, recipe.technique, recipe.context, ...(recipe.english || [])].join(" ")).includes(q)) return false;
+        return true;
+      };
+      const items = D.recipes.map((recipe, index) => ({ recipe, index })).filter(({ recipe, index }) => matches(recipe, index));
+      const diffName = (d) => ["F\xE1cil", "Intermedi\xE1ria", "Elaborada"][(d || 2) - 1];
+      const renderCards = (list) => list.map(({ recipe: r, index: i }) => {
+        const rec = records[i], done = !!rec?.completed, stars = rec?.stars || 0;
+        const item = V.AdventureData.items[r.output];
+        return `<article class="cooking-recipe ${done ? "is-done" : ""}">` +
+          `<div class="cooking-recipe-media">${V.Progress.icon(r.output, 78)}${done ? `<span class="cooking-recipe-stars" aria-label="${stars} de 3 estrelas">${"\u2605".repeat(stars)}${"\u2606".repeat(3 - stars)}</span>` : '<span class="cooking-recipe-new">Nova</span>'}</div>` +
+          `<div>` +
+          `<div class="cooking-recipe-badges">` +
+          `<span class="badge-region">${esc(r.region)}</span>` +
+          `<span class="badge-diff badge-diff-${r.difficulty || 2}">${esc(diffName(r.difficulty))}</span>` +
+          (r.category ? `<span class="badge-cat">${r.category === "doce" ? "Doce" : "Salgado"}</span>` : "") +
+          (r.technique ? `<span class="badge-tech">${esc(r.technique)}</span>` : "") +
+          `</div>` +
+          `<h3>${esc(r.name)}</h3>` +
+          `<p>${esc(r.context)}</p>` +
+          (r.tip ? `<p class="cooking-recipe-tip"><strong>Dica:</strong> ${esc(r.tip)}</p>` : "") +
+          (r.english?.length ? `<p class="cooking-recipe-en"><span>PIX</span> ${esc(r.english.join(" \xB7 "))}</p>` : "") +
+          `<details><summary>${r.steps.length} etapas \xB7 ingredientes${item?.nutrition ? " \xB7 +" + item.nutrition + " nutri\xE7\xE3o" : ""}</summary><p><strong>Ingredientes:</strong> ${esc(r.ingredients)}</p><ol>${r.steps.map((s) => `<li>${esc(s.title)}</li>`).join("")}</ol></details>` +
+          `<button class="primary" data-cook-recipe="${i}">${done ? "Preparar novamente \xB7 " + esc(r.name) : "Preparar " + esc(r.name)}</button>` +
+          `</div></article>`;
+      }).join("") || '<p class="cooking-empty">Nenhuma receita corresponde a este filtro. Tente limpar a busca ou escolher Todas.</p>';
+
+      V.UI.modal(
+        "Cozinha dos Saberes",
+        total + " RECEITAS \xB7 CADA GESTO TRANSFORMA O PRATO",
+        `<div class="cooking-book-hero">` +
+        `<div><strong>Caderno da oficina: ${completedCount} de ${total} receitas preparadas</strong><p>A oficina fornece os ingredientes para praticar. Ao concluir, o prato vai para a mochila. Os tempos e medidas pertencem ao desafio.</p></div>` +
+        `<div class="cooking-book-meter"><span class="cooking-book-stars">\u2605 ${totalStars}/${total * 3}</span><progress max="${total}" value="${completedCount}" aria-label="Receitas preparadas"></progress></div>` +
+        `</div>` +
+        `<div class="cooking-book-tools">` +
+        `<label class="cooking-book-search"><span>Buscar receita</span><input id="cooking-book-search" type="search" autocomplete="off" placeholder="Ex.: acaraj\xE9, banana, coco, Bahia, Angola\u2026" value="${esc(query)}"></label>` +
+        `<nav class="market-filters cooking-filters" aria-label="Filtrar receitas">${filters.map(([key, label]) => `<button class="secondary" data-cook-filter="${key}" aria-pressed="${filter === key}">${label}</button>`).join("")}</nav>` +
+        `</div>` +
+        `<p id="cooking-book-count" class="cooking-book-count" role="status">${items.length} receita${items.length === 1 ? "" : "s"} exibida${items.length === 1 ? "" : "s"}</p>` +
+        `<div id="cooking-recipes-grid" class="cooking-recipes">${renderCards(items)}</div>`,
+        `<button id="cooking-train" class="secondary">Treinar gestos com PIX</button><button id="cooking-references" class="secondary">Hist\xF3rias e refer\xEAncias</button><button id="cooking-inventory-recipes" class="secondary">Usar ingredientes da mochila</button>`,
+        true
+      );
+      const bindRecipes = () => {
+        V.$$("[data-cook-recipe]").forEach((b) => b.onclick = () => K.entry(+b.dataset.cookRecipe));
+      };
+      bindRecipes();
+      V.$$("[data-cook-filter]").forEach((b) => b.onclick = () => K.book(b.dataset.cookFilter, V.$("#cooking-book-search")?.value || ""));
+      const searchEl = V.$("#cooking-book-search");
+      if (searchEl) {
+        searchEl.oninput = (e) => {
+          const nextQ = norm(e.target.value).trim();
+          const filtered = D.recipes.map((recipe, index) => ({ recipe, index })).filter(({ recipe, index }) => {
+            if (filter === "br" && !(recipe.area === "br" || /Brasil|Bahia|Nordeste|Minas|Sert\xE3o/.test(recipe.region))) return false;
+            if (filter === "africa" && (recipe.area === "br" || /Brasil|Bahia|Nordeste|Minas|Sert\xE3o/.test(recipe.region))) return false;
+            if (filter === "salgado" && recipe.category === "doce") return false;
+            if (filter === "doce" && recipe.category !== "doce") return false;
+            if (filter === "todo" && records[index]?.completed) return false;
+            if (nextQ && !norm([recipe.name, recipe.region, recipe.ingredients, recipe.technique, recipe.context, ...(recipe.english || [])].join(" ")).includes(nextQ)) return false;
+            return true;
+          });
+          V.$("#cooking-book-count").textContent = filtered.length + " receita" + (filtered.length === 1 ? "" : "s") + " exibida" + (filtered.length === 1 ? "" : "s");
+          V.$("#cooking-recipes-grid").innerHTML = renderCards(filtered);
+          bindRecipes();
+        };
+      }
+      V.$("#cooking-train").onclick = () => V.Playground.train(D.id, { restart: true });
       V.$("#cooking-references").onclick = () => K.references();
       V.$("#cooking-inventory-recipes").onclick = () => kitchen();
     };

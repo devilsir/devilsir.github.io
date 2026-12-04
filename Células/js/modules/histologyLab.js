@@ -2,7 +2,7 @@ import * as T from 'three';
 import { v } from '../core/geometry.js';
 import { tissues, stains, tissueOptions, compatibleStains } from '../data/tissues.js?v=24';
 import { paintPreview, onBeePhotoLoad } from '../core/histofield.js?v=24';
-import { buildHistologyBench } from './histologyBench3d.js?v=31';
+import { buildHistologyBench } from './histologyBench3d.js?v=35';
 import { insectAnimals, insectTissues } from '../data/insectSpecimens.js?v=2';
 import { insectReference } from '../core/insectReference.js?v=1';
 import { node, button, select, range, heading, card, note, row, showTooltip, hideTooltip } from '../core/ui.js?v=9';
@@ -766,7 +766,8 @@ export function histologyLab({ scene, lights, engine, toolbar, guide, label, ove
     }
 
     // Update 3D station configurations according to active protocol & stage!
-    b.specimen.material.color.set(tissue.color);
+    b.setTissueShape(draft.tissue, draft.freeMode && resin.embedded ? resin.embedded : draft.tissue);
+    b.setSpecimenColor(tissue.color);
     b.paraffin.visible = !resinMode && (draft.freeMode ? bench.mounted : done('embed') || key === 'embed' || done('section'));
     b.resinHolder.visible = resinMode && (draft.freeMode ? bench.mounted
       : done('bee_wood') || key === 'bee_wood' || done('bee_section') || key === 'bee_section');
@@ -857,7 +858,7 @@ export function histologyLab({ scene, lights, engine, toolbar, guide, label, ove
 
   function animateStep(animKey, view = steps[animKey].view, sound = 'click') {
     const reagentColor = steps[animKey]?.color || '#6ea8dc';
-    const duration = isCutStep(animKey) ? (isMicrotomeStep(animKey) ? 1.25 : 2.1) : 1.15;
+    const duration = Object.hasOwn(bathMap, animKey) ? 2.25 : isCutStep(animKey) ? (isMicrotomeStep(animKey) ? 1.25 : 2.1) : 1.15;
     animation = { key: animKey, start: time, color: reagentColor, duration };
     if (isMicrotomeStep(animKey)) {
       animation.crankStart = rotation;
@@ -1619,20 +1620,46 @@ export function histologyLab({ scene, lights, engine, toolbar, guide, label, ove
       }
 
       // 3) STATION 1 — REAGENT BOTTLES, SPECIMEN DIPPING, 9-WELL MOLD & WOOD BLOCK PULSE
+
+      // Open, dip, withdraw and reseat the cap, in that order.
       const bathIndex = bathMap[stageKey] ?? -1;
+      const dipping = bathIndex >= 0 && active;
+      const dippingBee = dipping && b.bathVentricle.visible;
+      const phase = (start, end) => easeMotion(T.MathUtils.clamp((p - start) / (end - start), 0, 1));
+      const lidOpen = dipping ? phase(0, .20) * (1 - phase(.80, 1)) : 0;
+      const dipDepth = dipping ? phase(.22, .45) * (1 - phase(.56, .78)) : 0;
+      function stageCap(i, cap) {
+        if (!cap.userData.histologyCapRest) cap.userData.histologyCapRest = {
+          position: cap.position.clone(), yaw: cap.rotation.y
+        };
+        const rest = cap.userData.histologyCapRest;
+        const k = bathIndex === i ? lidOpen : 0;
+        const ease = (a, v) => easeMotion(T.MathUtils.clamp((k - a) / (v - a), 0, 1));
+        const slide = ease(.21, .67), lift = ease(0, .27), restOnRack = ease(.64, 1);
+        cap.visible = true;
+        cap.position.copy(rest.position);
+        cap.position.x += .16 * slide;
+        cap.position.y += .19 * lift - 1.04 * restOnRack;
+        cap.position.z += .50 * slide;
+        cap.rotation.y = rest.yaw + .9 * lift;
+      }
       for (const [i, bottle] of b.bottles.entries()) {
         bottle.liquid.emissiveIntensity = bathIndex === i ? 0.15 + 0.07 * Math.sin(time * 5.2) : 0.035;
+        for (const cap of bottle.capMeshes) stageCap(i, cap);
       }
 
       const showLooseSpecimen = !resinMode && !active && (draft.freeMode ? !bench.mounted : draft.cursor === 0);
-      b.specimen.visible = showLooseSpecimen || (bathIndex >= 0 && active);
+      b.specimen.visible = showLooseSpecimen || dipping;
       if (b.specimen.visible) {
+        // Tilt the long ventricle end-first as it crosses the mouth, keeping its scale unchanged.
+        b.bathVentricle.rotation.z = dipping ? 0.88 + dipDepth * 0.64 : 0;
         b.specimen.position.set(
-          bathIndex >= 0 && active ? b.bottles[bathIndex].x : -5.51,
-          bathIndex >= 0 && active ? 1.78 - Math.sin(p * Math.PI) * 0.94 : 0.13,
-          bathIndex >= 0 && active ? 0.52 : 2.73
+          dipping ? b.bottles[bathIndex].x : -5.51,
+          dipping ? 1.78 - dipDepth * (dippingBee ? 1.22 : 0.94) : 0.13,
+          dipping ? 0.52 : 2.73
         );
       }
+
 
       const mixing = active && key === 'resin_mix';
       b.resinStirrer.rotation.y = mixing ? p * Math.PI * 4 : 0;

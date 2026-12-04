@@ -449,6 +449,7 @@ globalThis.QuimiCraftModels = (() => {
         }
       }
       bar(root,leather,[-.116,.009,.145],[.116,.009,.145],.057);
+      root.userData.grip=new THREE.Vector3(0,.009,.145);
       for(const [y,size] of [[.411,1],[-.447,.91]]){
         mesh(root,globe,gold,[0,y,-.104],[.089*size,.131*size,.032]);
         mesh(root,globe,silver,[0,y,-.124],[.057*size,.084*size,.022]);
@@ -578,6 +579,7 @@ globalThis.QuimiCraftModels = (() => {
       }
       mesh(root,round,rim,[0,-.437,-.057],[.041,.041,.034]);
       bar(root,leather,[-.124,.016,.122],[.124,.016,.122],.047);
+      root.userData.grip=new THREE.Vector3(0,.016,.122);
     }
     function shield(root,s,view){
       if(s.shape==="sacred"){sacredShield(root,view);return}
@@ -679,6 +681,7 @@ globalThis.QuimiCraftModels = (() => {
         glowHalo(root,root,0xffbe54,[0,0,-.162],.48,.52);
       }
       bar(root,leather,[-.130,.015,.153],[.130,.015,.153],.060);
+      root.userData.grip=new THREE.Vector3(0,.015,.153);
     }
     const mirrorGeometry=new THREE.CircleGeometry(1,48);
     const mirrorEdgeGeometry=new THREE.TorusGeometry(1,.034,10,48);
@@ -2818,10 +2821,13 @@ globalThis.QuimiCraftModels = (() => {
       const {skin, skinLight, skinShade, sleeve, coat, coatShade, pants, hair, boot} = p;
       const root = new THREE.Group();
       root.name = "Explorador do QuimiCraft";
+      const bodyPose=new THREE.Group();
+      bodyPose.name="Raiz visual da passada";
+      root.add(bodyPose);
       const torso = new THREE.Group();
       const hipHeight=.838;
       torso.position.y = 1.14;
-      root.add(torso);
+      bodyPose.add(torso);
       bevel(torso,coat,[0,0,0],[.55,.66,.33]);
       const feminineChest=new THREE.Group();
       feminineChest.name="Caimento do busto";
@@ -2877,8 +2883,8 @@ globalThis.QuimiCraftModels = (() => {
 
       const head = new THREE.Group();
       head.position.y=1.74;
-      root.add(head);
-      bevel(root,skinShade,[0,1.49,0],[.172,.186,.177]);
+      bodyPose.add(head);
+      bevel(bodyPose,skinShade,[0,1.49,0],[.172,.186,.177]);
       bevel(head,skin,[0,.007,0],[.421,.405,.407]);
       bevel(head,skinShade,[0,-.125,.037],[.374,.151,.321]);
       bevel(head,skin,[0,-.127,-.117],[.31,.132,.164]);
@@ -3036,7 +3042,7 @@ globalThis.QuimiCraftModels = (() => {
         const elbow = new THREE.Group();
         const wrist = new THREE.Group();
         shoulder.position.set(side*.365,1.406,.03);
-        root.add(shoulder);
+        bodyPose.add(shoulder);
         bevel(shoulder,coat,[0,-.115,0],[.194,.285,.237],[0,0,side*.074]);
         bevel(shoulder,sleeve,[side*.04,-.039,-.03],[.134,.117,.204]);
         shoulderPanels.push(bevel(shoulder,coatShade,[side*.027,-.055,-.025],[.209,.164,.258],[0,0,side*.1]));
@@ -3054,7 +3060,8 @@ globalThis.QuimiCraftModels = (() => {
         const hip = new THREE.Group();
         const knee = new THREE.Group();
         hip.position.set(side*.148,hipHeight,0);
-        root.add(hip);
+        bodyPose.add(hip);
+        hip.rotation.order="ZXY";
         bevel(hip,pants,[0,-.183,0],[.257,.426,.264]);
         bevel(hip,coatShade,[side*.097,-.136,.022],[.066,.171,.158]);
         knee.position.y=-.374;
@@ -3062,7 +3069,11 @@ globalThis.QuimiCraftModels = (() => {
         bevel(knee,pants,[0,-.124,.004],[.213,.285,.217]);
         const styles=Array.from({length:5},()=>new THREE.Group());
         const [standard,sneaker,hiker,formal,sandals]=styles;
-        styles.forEach((group,index)=>{group.name="Calçado "+index;knee.add(group)});
+        const ankle=new THREE.Group(),footModels=new THREE.Group();
+        ankle.name=side<0?"Pé esquerdo":"Pé direito";
+        ankle.position.y=-.365;footModels.position.y=.365;
+        knee.add(ankle);ankle.add(footModels);
+        styles.forEach((group,index)=>{group.name="Calçado "+index;footModels.add(group)});
         footwear.push(styles);
         for(const group of styles)box(group,group===sneaker?thread:dark,[0,-.407,-.051],[.246,.049,.334]);
         bevel(standard,boot,[0,-.291,-.047],[.24,.209,.324]);
@@ -3077,11 +3088,11 @@ globalThis.QuimiCraftModels = (() => {
         bevel(formal,brass,[0,-.275,-.105],[.131,.02,.047]);
         bevel(sandals,skin,[0,-.359,-.056],[.217,.083,.287]);
         for(const z of [-.129,.023])bevel(sandals,leather,[0,-.329,z],[.229,.046,.047],[0,side*.17,0]);
-        shoes.push(bevel(knee,shoeMat,[0,-.301,-.066],[.258,.251,.357]));
+        shoes.push(bevel(footModels,shoeMat,[0,-.301,-.066],[.258,.251,.357]));
         const thighFit=new THREE.Group(),shinFit=new THREE.Group(),bootFit=new THREE.Group();
         thighFit.name="Equipamento da coxa";shinFit.name="Equipamento da canela";bootFit.name="Bota equipada";
-        hip.add(thighFit);knee.add(shinFit,bootFit);
-        return {hip,knee,thighFit,shinFit,bootFit,side};
+        hip.add(thighFit);knee.add(shinFit);footModels.add(bootFit);
+        return {hip,knee,ankle,thighFit,shinFit,bootFit,side};
       }
       const arms=[arm(-1),arm(1)];
       const legs=[leg(-1),leg(1)];
@@ -3112,7 +3123,7 @@ globalThis.QuimiCraftModels = (() => {
       const leftWrist = new THREE.Group();
       arms[0].wrist.add(leftWrist);
       const gear = new THREE.Group();
-      root.add(gear);
+      bodyPose.add(gear);
 
       const marks=emblemColors.map((_,index)=>emblem(torso,index,[-.151,.152,-.212]));
       const pick=(list,value)=>list[Number(value)]?Number(value):0;
@@ -3187,17 +3198,30 @@ globalThis.QuimiCraftModels = (() => {
         pack.visible=!backId;
       }
 
-      function animate({dt, now, motion, moving, sprint, crouch, swim, airborne, pitch, action, firstType, offhand=false,offhandAction=0,punchHand=1,
+      let gaitPhase=0,walkBlend=0,walkDirection=0,walkSide=0,walkStride=.63;
+      function animate({dt, now, motion, moving, travelSpeed=null, moveForward=0, moveRight=0, sprint, crouch, swim, airborne, pitch, action, firstType, offhand=false,offhandShield=false,offhandAction=0,punchHand=1,
         shieldLift=0,shieldRecoil=0,activity=null,paired=false,magicPose=null,aspect = 16/9}) {
         const aura=marks[currentBadge].userData.aura;
         const halo=.39+Math.sin(now*.003)*.026*motion;
         aura.scale.set(halo,halo,1);
         const ease = 1-Math.exp(-dt*14);
         const mix = THREE.MathUtils.lerp;
-        const bob = (moving ? Math.sin(now*(sprint?.015:.01))*.026 : Math.sin(now*.0025)*.005)*motion;
-        const gait = Math.sin(now*(sprint?.0128:crouch?.0065:.009));
-        const swing = moving ? gait*(sprint?.68:crouch?.26:.43)*motion : 0;
         const mounted=activity?.kind==="ride",driver=mounted&&activity.vehicle,pedal=mounted&&activity.pedaling;
+        const grounded=!mounted&&!swim&&!airborne;
+        const pace=travelSpeed??(moving?(sprint?7.2:crouch?2.1:4.4):0);
+        const walking=grounded&&moving&&pace>.035;
+        const transition=1-Math.exp(-dt*12);
+        walkBlend=mix(walkBlend,walking?1:0,transition);
+        if(walking){
+          const dirLen=Math.hypot(moveForward,moveRight);
+          walkDirection=mix(walkDirection,dirLen>.00001?moveForward/dirLen:1,transition);
+          walkSide=mix(walkSide,dirLen>.00001?moveRight/dirLen:0,transition);
+          walkStride=mix(walkStride,mix(.57,sprint?2.70:crouch?1.38:1.99,Math.min(1,pace/(sprint?7.2:crouch?2.1:4.4))),transition);
+          gaitPhase=(gaitPhase+pace*dt/Math.max(.45,walkStride))%1;
+        }
+        const gait = Math.sin(gaitPhase*Math.PI*2);
+        const swing = grounded?gait*walkBlend*(sprint?.40:crouch?.19:.29)*motion:swim&&moving?Math.sin(now*.009)*.22*motion:0;
+        const bob = grounded?((Math.cos(gaitPhase*Math.PI*4)-.5)*.015*walkBlend+Math.sin(now*.0025)*.004*(1-walkBlend))*motion:0;
         const steer=driver?(activity.steer||0):0;
         const breath = Math.sin(now*.0023)*.012*motion;
         const hems=chestFit.children[0]?.userData.hems;
@@ -3224,6 +3248,7 @@ globalThis.QuimiCraftModels = (() => {
         const right=hands[1].group,left=hands[0].group;
         const weapon=globalThis.QuimiCraftArsenal?.weapons[firstType];
         const boxing=weapon?.family==="gauntlet",twoHanded=weapon?.twoHanded&&!boxing;
+        const twoHandPose=twoHanded&&!offhandShield;
         const magic=(magicPose?.weight??0)*motion,gather=["absorb","channel","bind","raise","transform"].includes(magicPose?.kind),cross=magicPose?.kind==="glaive";
         const reachAcross=magic*(gather?.23:cross?.30:.09);
         right.position.x=mix(right.position.x,((twoHanded?.31:.55)-(taste?.28:work?.12:0)*envelope-action*(paired?.19:0)-reachAcross)*screenWidth,ease);
@@ -3231,9 +3256,9 @@ globalThis.QuimiCraftModels = (() => {
         right.position.z=mix(right.position.z,-1.03+(taste?.33:0)*envelope-magic*(gather?.14:.26),ease);
         const blocking=1-Math.exp(-dt*34);
         const handEase=shieldLift>.05?blocking:ease;
-        left.position.x=mix(left.position.x,((twoHanded?.24:-.58+offhandAction*.19+shieldLift*.31)+reachAcross+action*(paired?.22:0))*screenWidth-shieldRecoil*.059,handEase);
-        left.position.y=mix(left.position.y,(twoHanded?-.785-action*.022:-.67+offhandAction*.27+shieldLift*.39)-shieldRecoil*.057+magic*.27+action*(paired?.11:0),handEase);
-        left.position.z=mix(left.position.z,(twoHanded?-1.08:-1.1-offhandAction*.10+shieldLift*.19)+shieldRecoil*.14-magic*(gather?.16:.28),handEase);
+        left.position.x=mix(left.position.x,((twoHandPose?.24:-.56+offhandAction*.19+shieldLift*.29)+reachAcross+action*(paired?.22:0))*screenWidth-shieldRecoil*.059,handEase);
+        left.position.y=mix(left.position.y,(twoHandPose?-.785-action*.022:-.656+offhandAction*.27+shieldLift*.375)-shieldRecoil*.057+magic*.27+action*(paired?.11:0),handEase);
+        left.position.z=mix(left.position.z,(twoHandPose?-1.08:-1.02-offhandAction*.10+shieldLift*.095)+shieldRecoil*.14-magic*(gather?.16:.28),handEase);
         left.rotation.x=mix(left.rotation.x,-.35-swing*.25-(fishing?.38:work?.35:0)*motion-action*(twoHanded?.86:0)-offhandAction*.63,ease);
         left.rotation.z=mix(left.rotation.z,(twoHanded?-.31+action*.12:-.15)+magic*(cross?.88:.31)+action*(paired?.39:0),ease);
         right.rotation.x=mix(right.rotation.x,-.32+swing*.17-action*.94-lift,ease);
@@ -3241,6 +3266,7 @@ globalThis.QuimiCraftModels = (() => {
         left.rotation.y=mix(left.rotation.y,0,ease);
         right.rotation.y=mix(right.rotation.y,0,ease);
         if(boxing)for(const [index,{group:hand}] of hands.entries()){
+          if(index===0&&offhandShield)continue;
           const side=index?1:-1,punch=punchHand===side?action:0,guard=(1-punch)*.08;
           hand.position.set(side*(.47-punch*.19)*screenWidth,-.49+guard+punch*.17,-1.04-punch*.43);
           hand.rotation.set(-.18+swing*.14-punch*.37,side*(.17-punch*.10),side*(.14-punch*.08));
@@ -3253,36 +3279,69 @@ globalThis.QuimiCraftModels = (() => {
         heldThird.rotation.set(isBlock?.10:work?.16:-.13,0,-.10);
         const holding=firstType!=null;
         hands[1].fingers.flex(holding?(isBlock?.43:.94):action*.52,dt);
-        hands[0].fingers.flex((twoHanded||boxing||paired)?.90:fishing||work||offhand?.64:.12,dt);
+        hands[0].fingers.flex(offhandShield?.88:(twoHanded||boxing||paired)?.90:fishing||work||offhand?.64:.12,dt);
         torso.rotation.x = mix(torso.rotation.x,mounted?-.18:swim?-.36:crouch?-.23:sprint?-.14:0,ease);
         torso.rotation.z = mix(torso.rotation.z,driver?steer*.07:-swing*.07,ease);
         head.rotation.x = mix(head.rotation.x,Math.max(-.31,Math.min(.31,pitch*.42)),ease);
         const blink = (now/1000)%4.7;
         for (const eye of eyes) eye.scale.y = blink>4.52?Math.max(.09,Math.abs(blink-4.61)*10):1;
-        arms.forEach(({shoulder,elbow,fingers},index)=>{
+        arms.forEach(({shoulder,elbow,wrist,fingers},index)=>{
           const side = index===0?-1:1;
-          const guarding=side===-1?shieldLift:0,kick=side===-1?shieldRecoil:0,armEase=guarding>.05?blocking:ease;
+          const holdingShield=side===-1&&offhandShield;
+          const guarding=holdingShield?shieldLift:0,kick=holdingShield?shieldRecoil:0,armEase=guarding>.05?blocking:ease;
           const effect=(side===1?lift:(work||fishing?envelope*.41:0)+offhandAction*.81)+magic*.83;
           const strike=boxing?(punchHand===side?action:0):side===1?action:twoHanded?action*.88+.18:paired?action*.82:0;
-          const shoulderRest=mounted?.69:boxing?.66+strike*.68:swing*side+(swim?.65:0)+strike*1.16+effect*.79;
-          const elbowRest=mounted?.65:boxing?.98-strike*.91:.14+Math.abs(swing)*.29+strike*.68+effect*(taste?1.22:.72);
-          shoulder.rotation.x=mix(shoulder.rotation.x,mix(shoulderRest+steer*side*.19,.78,guarding)-kick*.23,armEase);
-          elbow.rotation.x=mix(elbow.rotation.x,mix(elbowRest-steer*side*.14,1.18,guarding)+kick*.28,armEase);
-          shoulder.rotation.y=mix(shoulder.rotation.y,steer*.11-.31*guarding+kick*.15,armEase);
-          fingers.flex(mounted?.64:side===1?(holding?(isBlock?.43:.94):action*.51):(twoHanded||boxing||paired)?.92:fishing||work||offhand?.64:.12,dt);
-          shoulder.rotation.z = twoHanded&&side===-1?.34+action*.16:side*(.07+Math.abs(swing)*.075+breath)+guarding*.24;
+          const shoulderRest=mounted?.69:holdingShield?.14+swing*side*.22:boxing?.66+strike*.68:swing*side+(swim?.65:0)+strike*1.16+effect*.79;
+          const elbowRest=mounted?.65:holdingShield?.29:boxing?.98-strike*.91:.14+Math.abs(swing)*.29+strike*.68+effect*(taste?1.22:.72);
+          shoulder.rotation.x=mix(shoulder.rotation.x,mix(shoulderRest+steer*side*.19,.67,guarding)-kick*.19,armEase);
+          elbow.rotation.x=mix(elbow.rotation.x,mix(elbowRest-steer*side*.14,1.23,guarding)+kick*.25,armEase);
+          shoulder.rotation.y=mix(shoulder.rotation.y,steer*.11-(holdingShield?.13:0)-.27*guarding+kick*.12,armEase);
+          wrist.rotation.set(holdingShield?-.06-.12*guarding:0,holdingShield?mix(.24,-.13,guarding):0,holdingShield?-.08+.12*guarding:0);
+          fingers.flex(mounted?.64:side===1?(holding?(isBlock?.43:.94):action*.51):holdingShield?.88:(twoHanded||boxing||paired)?.92:fishing||work||offhand?.64:.12,dt);
+          shoulder.rotation.z = twoHandPose&&side===-1?.34+action*.16:side*(.07+Math.abs(swing)*.075+breath)+guarding*.24;
         });
-        legs.forEach(({hip,knee},index)=>{
-          const step = swing*(index===0?1:-1);
-          const stroke=pedal?Math.sin((activity.cadence??now*.008)+index*Math.PI)*.18:0;
-          hip.rotation.x = mix(hip.rotation.x,driver?2.06-stroke:mounted?1.19:step+(crouch?.32:airborne?(index===0?.29:-.36):0),ease);
-          knee.rotation.x = mix(knee.rotation.x,driver?-1.43+stroke:mounted?-1.28:-Math.max(0,-step)*.59-(crouch?.36:airborne?.36:0),ease);
-        });
+        if(grounded){
+          const reach=.736, thigh=.374, shin=.365, stance=sprint?.49:.57;
+          const amount=walkBlend*motion, amplitude=Math.min(.50,walkStride*stance*.47)*amount;
+          const footPose=legs.map((_,i)=>{
+            const cycle=(gaitPhase+i*.5)%1, planted=cycle<stance;
+            const flight=planted?0:(cycle-stance)/(1-stance);
+            const track=planted?1-2*cycle/stance:-1+2*flight*flight*(3-2*flight);
+            const height=Math.pow(Math.sin(flight*Math.PI),1.45)*(sprint?.16:crouch?.065:.105)*amount;
+            return {forward:track*amplitude*walkDirection+(crouch?.055:0),side:track*Math.min(amplitude,.16)*walkSide, height};
+          });
+          const span=Math.max(...footPose.map(({forward,side,height})=>height<.014?Math.hypot(forward,side):0));
+          const drop=Math.max(0,.728-Math.sqrt(reach*reach-span*span)-(crouch?.12:0));
+          bodyPose.position.y=mix(bodyPose.position.y,-drop,blocking);
+          legs.forEach(({hip,knee,ankle},i)=>{
+            const target=footPose[i],down=Math.max(.4,.728-(crouch?.12:0)-drop-target.height),radial=Math.hypot(down,target.side);
+            const d=Math.min(reach,Math.hypot(radial,target.forward));
+            const bend=-Math.acos(THREE.MathUtils.clamp((d*d-thigh*thigh-shin*shin)/(2*thigh*shin),-1,1));
+            const hipX=Math.atan2(target.forward,radial)+Math.acos(THREE.MathUtils.clamp((thigh*thigh+d*d-shin*shin)/(2*thigh*d),-1,1));
+            const hipZ=Math.atan2(target.side,down);
+            hip.rotation.x=mix(hip.rotation.x,hipX,blocking);
+            hip.rotation.z=mix(hip.rotation.z,hipZ,blocking);
+            knee.rotation.x=mix(knee.rotation.x,bend,blocking);
+            ankle.rotation.x=-hip.rotation.x-knee.rotation.x;
+            ankle.rotation.z=-hip.rotation.z;
+          });
+        }else{
+          bodyPose.position.y=mix(bodyPose.position.y,0,ease);
+          legs.forEach(({hip,knee,ankle},index)=>{
+            const step=swing*(index===0?1:-1);
+            const stroke=pedal?Math.sin((activity.cadence??now*.008)+index*Math.PI)*.18:0;
+            hip.rotation.x=mix(hip.rotation.x,driver?2.06-stroke:mounted?1.19:step+(airborne?(index===0?.29:-.36):0),ease);
+            hip.rotation.z=mix(hip.rotation.z,0,ease);
+            knee.rotation.x=mix(knee.rotation.x,driver?-1.43+stroke:mounted?-1.28:-Math.max(0,-step)*.59-(airborne?.36:0),ease);
+            ankle.rotation.x=mix(ankle.rotation.x,0,ease);
+            ankle.rotation.z=mix(ankle.rotation.z,0,ease);
+          });
+        }
       }
 
       setAppearance({});
       setEquipment();
-      return {root,first,heldFirst,heldOffFirst,heldThird,leftWrist,headGear,gear,chestFit,backFit,hairStyles,hipHeight,animate,setEquipment,setAppearance};
+      return {root,first,heldFirst,heldOffFirst,heldThird,leftWrist,headGear,gear,chestFit,backFit,hairStyles,hipHeight,feet:legs.map(l=>l.ankle),animate,setEquipment,setAppearance};
     }
 
     function helmetCandle(parent, headId) {

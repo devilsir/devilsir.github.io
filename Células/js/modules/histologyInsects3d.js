@@ -64,6 +64,62 @@ function makeOrgans(parent, species, radius) {
   return organs;
 }
 
+/** Thin membrane and veins share a thorax-local pivot: no detached ellipsoid or veins. */
+export function buildHingedWing(parent, side, root, { membrane, vein, joint, length, width, lift = 0.012 }) {
+  const wing = group(parent, ...root);
+  wing.name = 'thorax-wing-hinge';
+  const outline = new T.Shape();
+  outline.moveTo(0, 0);
+  outline.bezierCurveTo(-length * 0.20, side * width * 0.44, -length * 0.59, side * width * 1.09, -length * 0.83, side * width);
+  outline.bezierCurveTo(-length * 1.02, side * width * 0.88, -length * 1.04, side * width * 0.54, -length * 0.88, side * width * 0.37);
+  outline.bezierCurveTo(-length * 0.61, side * width * 0.05, -length * 0.29, -side * width * 0.12, 0, 0);
+  const geometry = new T.ShapeGeometry(outline, 11);
+  geometry.rotateX(Math.PI / 2);
+  const positions = geometry.attributes.position;
+  for (let k = 0; k < positions.count; k++) {
+    positions.setY(k, lift * Math.sin(Math.PI * Math.max(0, -positions.getX(k) / length)));
+  }
+  geometry.computeVertexNormals();
+  membrane.side = T.DoubleSide;
+  const leaf = mesh(wing, geometry, membrane);
+  leaf.name = 'wing-membrane';
+  const at = (x, z) => v(-length * x, 0.0015 + lift * Math.sin(Math.PI * x), side * width * z);
+  tube(wing, vein, [at(0, 0), at(0.29, 0.28), at(0.58, 0.59), at(0.88, 0.77)], 0.00175, false, 13, 5);
+  tube(wing, vein, [at(0.28, 0.27), at(0.53, 0.23), at(0.82, 0.41)], 0.00115, false, 10, 5);
+  const socket = sphere(wing, joint, 0.023, 0.014, 0.020, -0.007, 0.001, side * 0.005, 12);
+  socket.name = 'wing-socket';
+  return wing;
+}
+
+// An elytron is a half-shell over the dorsal abdomen. The seam and front hinge stay on the body.
+function beetleWingCover(parent, side, mat, radius) {
+  const [rx, ry, rz] = radius;
+  const positions = [], index = [];
+  const longitudinal = 18, across = 10;
+  for (let i = 0; i <= longitudinal; i++) {
+    const xUnit = -0.97 + 1.84 * i / longitudinal;
+    const span = Math.sqrt(1 - xUnit * xUnit);
+    for (let j = 0; j <= across; j++) {
+      const angle = 0.035 + (Math.PI / 2 - 0.10) * j / across;
+      const rim = 0.006 * Math.sin(Math.PI * i / longitudinal);
+      positions.push(rx * xUnit, (ry + rim) * span * Math.cos(angle) - 0.003,
+        side * (rz + rim) * span * Math.sin(angle));
+      if (i && j) {
+        const n = i * (across + 1) + j, prev = n - across - 1;
+        if (side > 0) index.push(prev - 1, prev, n, prev - 1, n, n - 1);
+        else index.push(prev - 1, n, prev, prev - 1, n - 1, n);
+      }
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  const cover = mesh(parent, geo, mat);
+  cover.name = 'attached-elytron';
+  return cover;
+}
+
 export function buildInsect(parent, species) {
   const profile = profiles[species];
   const body = group(parent);
@@ -83,12 +139,15 @@ export function buildInsect(parent, species) {
   const shellDetails = group(abdomen);
   if (species === 'copris') {
     for (const side of [-1, 1]) {
-      const elytron = sphere(shellDetails, cuticle, rx * 0.97, ry * 0.47, rz * 0.51, 0, ry * 0.67, rz * side * 0.49, 24);
-      elytron.rotation.y = side * 0.047;
-      for (const stripe of [0.18, 0.48, 0.73]) {
-        tube(shellDetails, shade, [v(-rx * 0.84, ry * 0.67, side * rz * stripe),
-          v(-rx * 0.34, ry * 1.01, side * rz * stripe), v(rx * 0.46, ry * 1.01, side * rz * stripe),
-          v(rx * 0.76, ry * 0.73, side * rz * stripe)], 0.004, false, 16, 6);
+      beetleWingCover(shellDetails, side, cuticle, profile.abdomen);
+      for (const theta of [0.25, 0.55, 0.84]) {
+        const points = Array.from({ length: 13 }, (_, i) => {
+          const u = -0.91 + 1.73 * i / 12;
+          const span = Math.sqrt(1 - u * u);
+          return v(rx * u, (ry + 0.006) * span * Math.cos(theta) - 0.002,
+            side * (rz + 0.006) * span * Math.sin(theta));
+        });
+        tube(shellDetails, shade, points, 0.0025, false, 18, 5);
       }
     }
   } else {
@@ -121,12 +180,16 @@ export function buildInsect(parent, species) {
       isFly ? 0.007 : 0.013, false, 12, 7);
     }
     if (isFly) {
-      const wing = sphere(body, gelMaterial('#d5e6e4', { opacity: 0.47, roughness: 0.18 }),
-        0.208, 0.008, 0.075, -0.07, 0.114, side * 0.15, 20);
-      wing.rotation.y = side * 0.51;
-      const vein = gelMaterial('#9bb5b1', { opacity: 0.58 });
-      tube(body, vein, [v(0.088, 0.113, side * 0.069), v(-0.063, 0.121, side * 0.154),
-        v(-0.223, 0.116, side * 0.222)], 0.0043, false, 14, 6);
+      const wing = buildHingedWing(body, side, [0.096, 0.092, side * 0.051], {
+        membrane: gelMaterial('#d5e6e4', { opacity: 0.47, roughness: 0.18 }),
+        vein: gelMaterial('#9bb5b1', { opacity: 0.61 }), joint: shade, length: 0.34, width: 0.137
+      });
+      wing.rotation.set(-side * 0.11, side * 0.29, -0.025);
+    } else if (isPupa) {
+      // Developing pupa wing pads wrap onto the thorax (not free adult wings).
+      const pad = sphere(body, cuticle, 0.118, 0.027, 0.044, 0.058, 0.073, side * 0.097, 18);
+      pad.name = 'thorax-wing-pad';
+      pad.rotation.set(side * 0.64, side * 0.20, 0.10);
     }
   }
 

@@ -1851,13 +1851,14 @@ const playerRig=playerModels.avatar({
   coatShade:pCoatShadeMat,pants:pPantsMat,hair:pHairMat,boot:bootMat
 });
 const {root:playerBody,first:firstHands,gear:equipmentVisualRoot,headGear,leftWrist,heldFirst,heldOffFirst,heldThird,chestFit,backFit}=playerRig;
-const firstShield=new THREE.Group();firstShield.position.set(-.44,-.50,-.79);firstShield.rotation.set(-.21,.23,-.14);firstHands.add(firstShield);
+const firstShield=new THREE.Group();firstShield.name="Suporte do escudo na mão esquerda";heldOffFirst.parent.add(firstShield);
 const gloveFirst=new THREE.Group(),gloveThird=new THREE.Group();
 gloveFirst.position.copy(heldFirst.position);
 gloveFirst.scale.x=gloveThird.scale.x=-1;
 heldOffFirst.parent.add(gloveFirst);leftWrist.parent.add(gloveThird);
-const shieldDown=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI*.49);
+const playerShieldContact=new THREE.Vector3(0,-.059,-.070);
 const shieldWrist=new THREE.Quaternion(),shieldFront=new THREE.Quaternion(),shieldTilt=new THREE.Quaternion();
+const shieldCarryEuler=new THREE.Euler(),shieldGripOffset=new THREE.Vector3();
 scene.add(camera,playerBody);
 camera.add(firstHands);
 const avatarViews=QuimiCraftAvatarPreview.create(THREE,playerBody,renderer);
@@ -1899,7 +1900,7 @@ function refreshHeldItem(){
   if(player.petrified>0)updatePetrifiedAppearance();
 }
 function cameraClear(from,to){const steps=12;for(let i=2;i<=steps;i++){const p=from.clone().lerp(to,i/steps);if(solidAt(p.x,p.y,p.z))return from.clone().lerp(to,(i-2)/steps)}return to}
-function updatePlayerCamera(dt,moving){
+function updatePlayerCamera(dt,moving,travel=null){
   const now=performance.now(),reducedMotion=document.documentElement.classList.contains("reduced-motion"),motionScale=reducedMotion ? .18 : 1,eye=new THREE.Vector3(player.pos.x,player.pos.y+(player.crouch?1.1:1.57),player.pos.z),dir=new THREE.Vector3(-Math.sin(player.yaw)*Math.cos(player.pitch),Math.sin(player.pitch),-Math.cos(player.yaw)*Math.cos(player.pitch));camera.fov=lerp(camera.fov,reducedMotion?73:player.sprint?82:73,1-Math.pow(.002,dt));camera.updateProjectionMatrix();playerBody.position.set(player.pos.x,player.pos.y-(player.crouch?.12:0),player.pos.z);playerBody.rotation.set(0,player.yaw,0);playerBody.visible=state.started&&state.cameraMode!==0;firstHands.visible=state.started&&state.cameraMode===0;
   const ride=vehicles.current();
   if(riding){
@@ -1955,14 +1956,18 @@ state.attackAnim=Math.max(0,state.attackAnim-dt);
   const guard=dragonShield?dragonGuardPose:mirrorShield?mirrorGuardPose:null;
   const shieldLift=guard?.lift??0,recoil=guard?shieldLift*(guard.impact/.18)**2*(reducedMotion?.38:1):0;
   const activeOffhand=!!equipmentDefinition("offhand")&&!riding&&!ride;
+  const offhandShield=activeOffhand&&(equipped.offhand?.id==="shield"||!!QuimiCraftArsenal.shields[equipped.offhand?.id]);
+  const travelSpeed=travel?Math.hypot(travel.dx,travel.dz)/Math.max(dt,1e-6):null;
+  const moveForward=travel?-Math.sin(player.yaw)*travel.dx-Math.cos(player.yaw)*travel.dz:0;
+  const moveRight=travel?Math.cos(player.yaw)*travel.dx-Math.sin(player.yaw)*travel.dz:0;
   firstShield.visible=heldOffFirst.visible=activeOffhand;
   leftWrist.visible=activeOffhand||shieldLift>.05;
-  playerRig.animate({dt:player.petrified>0?0:dt,now,motion:player.petrified>0?0:motionScale,moving,sprint:player.sprint,crouch:player.crouch,offhand:activeOffhand,offhandAction,shieldLift,shieldRecoil:recoil,paired:!!heldPair,magicPose:transformations.pose(),
+  playerRig.animate({dt:player.petrified>0?0:dt,now,motion:player.petrified>0?0:motionScale,moving,travelSpeed,moveForward,moveRight,sprint:player.sprint,crouch:player.crouch,offhand:activeOffhand,offhandShield,offhandAction,shieldLift,shieldRecoil:recoil,paired:!!heldPair,magicPose:transformations.pose(),
     swim:player.inWater,airborne:!player.onGround&&state.playing,pitch:player.pitch,action,firstType:heldId,punchHand:player.punchHand,
     activity:ride?{kind:"ride",vehicle:true,steer:ride.steer,pedaling:ride.pedaling,
       cadence:ride.rig.pedals?-ride.rig.pedals.rotation.x:ride.rig.cadence}:
       riding?{kind:"ride"}:playerActivity?{kind:playerActivity.kind,phase:clamp(1-playerActivity.left/playerActivity.life,0,1)}:fishingActivity,aspect:camera.aspect});
-  if(guard)poseGuardShield(guard,shieldLift,recoil);
+  if(offhandShield||guard)poseGuardShield(guard,offhandShield?shieldLift:0,recoil);
   const family=QuimiCraftArsenal.weapons[heldId]?.family;
   const hasArrow=family==="crossbow"?player.crossbowArmed&&player.attackCooldown<=0:
     family!=="bow"||dev.infinite||isCreative()||countItem("arrow")+countItem("venom_arrow")>0;
@@ -1982,19 +1987,26 @@ state.attackAnim=Math.max(0,state.attackAnim-dt);
     if(model?.userData.reel)model.userData.reel.rotation.y=now*.019*motionScale;
   }
 }
+function anchorPlayerShield(model,axis,lift,recoil,first){
+  if(!model?.userData.grip||!model.parent)return;
+  const hand=model.parent;
+  // Orient the face independently, but solve translation around the grip rather than the plate center.
+  hand.getWorldQuaternion(shieldWrist).invert();
+  axis.getWorldQuaternion(shieldFront);
+  shieldCarryEuler.set(
+    first?lerp(-.14,.055,lift)-recoil*.22:lerp(-.11,.08,lift)-recoil*.24,
+    first?lerp(.27,-.045,lift):lerp(1.23,-.09,lift),
+    first?lerp(-.15,.09,lift)+recoil*.09:lerp(-.17,.12,lift)+recoil*.09
+  );
+  shieldTilt.setFromEuler(shieldCarryEuler);
+  model.quaternion.copy(shieldWrist.multiply(shieldFront).multiply(shieldTilt));
+  shieldGripOffset.copy(model.userData.grip).multiply(model.scale).applyQuaternion(model.quaternion);
+  model.position.copy(playerShieldContact).sub(shieldGripOffset);
+}
 function poseGuardShield(guard,lift,recoil){
-  firstShield.position.set(lerp(-.44,-.18,lift)-recoil*.032,lerp(-.50,-.17,lift)-recoil*.04,lerp(-.79,-.81,lift)+recoil*.14);
-  firstShield.rotation.set(lerp(-.21,.045,lift)-recoil*.19,lerp(.23,-.045,lift),lerp(-.14,.09,lift)+recoil*.09);
-  const worn=leftWrist.children[0];
-  if(worn){
-    worn.position.set(lerp(-.17,.022,lift),lerp(.065,.104,lift),lerp(-.083,-.135,lift));
-    leftWrist.getWorldQuaternion(shieldWrist);
-    playerBody.getWorldQuaternion(shieldFront);
-    shieldTilt.setFromEuler(new THREE.Euler(.08-recoil*.24,-.09,.12));
-    shieldWrist.invert().multiply(shieldFront).multiply(shieldTilt);
-    worn.quaternion.copy(shieldDown).slerp(shieldWrist,lift);
-  }
-  const impact=guard.sparks;
+  anchorPlayerShield(firstShield.children[0],firstHands,lift,recoil,true);
+  anchorPlayerShield(leftWrist.children[0],playerBody,lift,recoil,false);
+  const impact=guard?.sparks;
   if(impact){
     guard.sparks=null;
     const shield=guardShieldMesh();
@@ -2309,7 +2321,8 @@ function updatePhysics(dt){
   if((Math.abs(dx)+Math.abs(dz))>.001&&(player.onGround||player.inWater)){player.step+=dt*speed;if(player.step>.42){player.step=0;sound(player.inWater?"splash":"step",.34);if(!player.crouch)wakeNearbyScreamers(player.pos,player.sprint?7:3.4)}}
   if(!player.onGround&&player.vel.y<-.2&&!player.inWater)player.fallStart=Math.max(player.fallStart,player.pos.y-player.vel.y*.02);
   if(player.inWater!==wasInWater){sound("splash",.72);const splashY=waterSurfaceAt(player.pos.x,player.pos.z);if(Number.isFinite(splashY))dustBurst(new THREE.Vector3(player.pos.x,splashY,player.pos.z),5);player.fallStart=player.pos.y}if(wasHeadUnderwater&&!player.headUnderwater)sound("splash",.35);
-  updatePlayerCamera(dt,Math.abs(dx)+Math.abs(dz)>.001);updateVitals();
+  const travel={dx:player.pos.x-oldX,dz:player.pos.z-oldZ};
+  updatePlayerCamera(dt,Math.hypot(travel.dx,travel.dz)>dt*.025,travel);updateVitals();
 }
 let fieldwork={step:0,sample:null};
 try {
@@ -4563,8 +4576,8 @@ function applyEquipmentVisuals(){
   if(APPAREL[back])backFit.add(playerModels.classApparel(new THREE.Group(),APPAREL[back]));
   else if(back==="oxygen_tank"||back==="reinforced_oxygen_tank"){const reinforced=back==="reinforced_oxygen_tank",tankMat=new THREE.MeshStandardMaterial({color:reinforced?0x527a8d:0x6b9faa,roughness:.3,metalness:.5});for(const x of reinforced?[-.18,.18]:[.2]){part(equipmentVisualRoot,tankMat,[x,1.18,.49],[reinforced ? .15 : .18,.54,.16]);part(equipmentVisualRoot,metalMat,[x,1.52,.49],[.1,.07,.1])}}
   if(offhand==="shield"||QuimiCraftArsenal.shields[offhand]){
-    const shield=playerModels.item(offhand,"third");shield.scale.setScalar(.70);shield.position.set(-.17,.065,-.083);shield.rotation.y=Math.PI*.49;leftWrist.add(shield);
-    const first=playerModels.item(offhand,"first");first.scale.setScalar(.57);firstShield.add(first);
+    const shield=playerModels.item(offhand,"third");shield.scale.setScalar(.70);leftWrist.add(shield);anchorPlayerShield(shield,playerBody,0,0,false);
+    const first=playerModels.item(offhand,"first");first.scale.setScalar(.57);firstShield.add(first);anchorPlayerShield(first,firstHands,0,0,true);
   }
   else if(QuimiCraftArsenal.focuses[offhand]){
     const focus=playerModels.item(offhand,"third");

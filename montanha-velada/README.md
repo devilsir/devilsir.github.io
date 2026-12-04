@@ -147,7 +147,7 @@ Em `video/` há um projeto [Remotion](https://www.remotion.dev) que conta a prim
 (mosteiro nas nuvens → A Cascata → O Bambuzal ao Luar → o Templo ao longe) com **o mesmo código de arte do jogo**:
 `video/src/engine/sim.js` importa `js/game/*` e roda as fases quadro a quadro, de forma determinística
 (passos fixos de 1/60 s e aleatório com semente em `engine/seed.js`). As lutas são do próprio motor, com um
-lutador automático apertando os botões. Os roteiros (falas, câmera, lutas, tempos) ficam em `video/src/engine/script.js` (Parte I) e `script2.js` (Parte II: templo, mar de nuvens, Névoa Verde e O Esquecimento);
+lutador automático apertando os botões. Os roteiros (falas, câmera, lutas, tempos) ficam em `video/src/engine/script.js` (Parte I) `script2.js` (Parte II: templo, mar de nuvens, Névoa Verde e O Esquecimento) e `script3.js` (Parte III: degraus nevados e O Guardião do Portão, a árvore nua com Orgulho, Dúvida e Medo, e o epílogo com o mestre);
 legendas, cartões e provérbios em `video/src/Video.tsx` / `styles.css`. A trilha é `audio/tema.mp3` (crédito no cartão final).
 
 ```powershell
@@ -155,6 +155,7 @@ cd video; npm install
 npm run studio   # pré-visualizar
 npm run render   # Parte I  → out/montanha-velada-parte-1.mp4 (1920×1080, 30 fps)
 npm run render2  # Parte II → out/montanha-velada-parte-2.mp4
+npm run render3  # Parte III → out/montanha-velada-parte-3.mp4
 ```
 
 `node scripts/stills.mjs [ParteII] 30 95 130` gera quadros de conferência em `out/check-<parte>/` (os tempos das lutas aparecem no console).

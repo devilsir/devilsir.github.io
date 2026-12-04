@@ -1,11 +1,70 @@
 import * as T from 'three';
-import { buildBeeOrgans, buildInsect } from './histologyInsects3d.js?v=3';
+import { buildBeeOrgans, buildHingedWing, buildInsect } from './histologyInsects3d.js?v=4';
 import {
   v, group, mesh, box, sphere, cylinder, capsule, lathe, torus, rod, tube,
   material, glow, platform, labelSprite, organicDisplace, tintGeometry,
   glassMaterial, frostedGlassMaterial, gelMaterial, proteinMaterial,
   metalMaterial, enamelMaterial, anodizedMaterial, organelleMaterial
 } from '../core/geometry.js';
+
+const profiles = {
+  // Simplified profiles of the fragment, not the microscopic cellular structure.
+  epithelial: { points: [[-1,-.32],[-.69,-.59],[-.24,-.57],[.13,-.37],[.55,-.37],[.93,-.58],[1,-.23],[.68,.15],[.28,.24],[-.12,.10],[-.53,.06],[-.92,.30]], size: [1,.40,.84] },
+  connective: { points: [[-1,-.16],[-.71,-.65],[-.31,-.52],[.06,-.77],[.51,-.62],[.85,-.28],[.61,.06],[1,.36],[.54,.64],[.12,.48],[-.28,.71],[-.70,.49]], size: [1,.63,.91] },
+  muscle: { points: [[-1,-.36],[-.65,-.54],[-.10,-.48],[.68,-.43],[1,-.21],[.94,.19],[.61,.42],[.08,.37],[-.54,.58],[-.92,.31]], size: [1.04,.78,.77] },
+  nervous: { points: [[-.96,-.42],[-.62,-.76],[-.13,-.63],[.27,-.73],[.67,-.50],[.98,-.15],[.77,.35],[.41,.69],[.04,.52],[-.27,.71],[-.64,.52],[-.96,.13]], size: [.92,.72,.95] },
+  cartilage: { points: [[-1,-.12],[-.72,-.53],[-.35,-.77],[.18,-.80],[.65,-.58],[1,-.20],[.74,.20],[.41,-.05],[.08,-.17],[-.25,-.15],[-.59,.01],[-.77,.29]], size: [1,.70,.94] },
+  liver: { points: [[-.95,-.47],[-.37,-.70],[.26,-.53],[.70,-.19],[1,.37],[.80,.65],[.21,.63],[-.47,.45],[-.88,.20]], size: [1,.85,.99] },
+  leaf: { points: [[-1,.04],[-.65,-.52],[-.13,-.66],[.42,-.47],[1,.02],[.54,.28],[.03,.63],[-.49,.53]], size: [1.03,.18,1] },
+  blood: { points: [[-1,-.29],[-.77,-.60],[-.30,-.54],[.35,-.39],[1,-.20],[.90,.05],[.34,.19],[-.23,.43],[-.68,.55],[-.94,.30]], size: [1,.10,.93] },
+  bacteria: { points: [[-1,-.18],[-.72,-.58],[-.24,-.47],[.20,-.68],[.72,-.43],[1,-.04],[.78,.39],[.35,.52],[-.13,.38],[-.61,.62],[-.89,.22]], size: [.85,.10,.88] },
+  bee: { points: [[-1,-.19],[-.77,-.42],[-.48,-.36],[-.30,-.58],[.04,-.63],[.32,-.37],[.56,-.49],[.83,-.33],[1,.05],[.82,.38],[.51,.42],[.24,.29],[-.08,.52],[-.45,.47],[-.72,.20],[-.98,.13]], size: [1,.69,.86] },
+  beeTubules: { points: [[-1,-.58],[-.62,-.57],[-.20,-.28],[.46,-.44],[.89,-.18],[1,.08],[.77,.49],[.45,.40],[.43,.08],[.05,.15],[-.42,.57],[-.92,.41],[-.75,.09],[-.38,.16],[-.18,-.03],[-.63,-.22]], size: [.98,.48,.92] },
+  flyMidgut: { points: [[-1,.38],[-.82,.07],[-.47,-.04],[-.30,-.52],[-.01,-.74],[.48,-.63],[.88,-.37],[1,.02],[.76,.35],[.53,.09],[.53,-.17],[.11,-.29],[-.06,-.04],[-.21,.33],[-.66,.55]], size: [.91,.59,.93] },
+  flyTrachea: { points: [[-1,-.09],[-.96,-.37],[-.54,-.32],[-.29,-.04],[.12,-.17],[.48,-.69],[.71,-.58],[.53,-.16],[.95,-.30],[1,-.02],[.55,.17],[.62,.54],[.37,.64],[.14,.24],[-.25,.33],[-.62,.02]], size: [.96,.37,.95] },
+  coprisMidgut: { points: [[-1,-.15],[-.79,-.50],[-.42,-.65],[-.06,-.42],[.18,-.49],[.67,-.68],[.97,-.46],[.99,-.04],[.77,.28],[.39,.26],[.10,.52],[-.38,.61],[-.81,.42]], size: [1,.81,.97] },
+  coprisTubules: { points: [[-1,.41],[-.86,.08],[-.51,-.10],[-.88,-.34],[-.59,-.64],[-.10,-.31],[.20,-.34],[.54,-.70],[.80,-.53],[.62,-.16],[1,-.02],[.87,.32],[.46,.20],[.12,.13],[-.21,.52],[-.55,.40],[-.48,.13],[-.78,.30]], size: [.94,.48,.88] },
+  tenebrioMidgut: { points: [[-1,-.17],[-.78,-.51],[-.35,-.53],[-.03,-.30],[.26,-.35],[.54,-.63],[.86,-.51],[1,-.18],[.87,.20],[.50,.40],[.13,.57],[-.25,.40],[-.52,.20],[-.87,.20]], size: [1,.63,.82] }
+};
+
+function tissueFragmentGeometry(id, w, h, d, face = false) {
+  const { points, size } = profiles[id] ?? profiles.connective;
+  const shape = new T.Shape();
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  shape.moveTo(...mid(points.at(-1), points[0]));
+  for (let i = 0; i < points.length; i++) {
+    shape.quadraticCurveTo(...points[i], ...mid(points[i], points[(i + 1) % points.length]));
+  }
+  shape.closePath();
+  const height = h * size[1];
+  const bevel = Math.min(0.075, height / 5);
+  const geo = new T.ExtrudeGeometry(shape, {
+    depth: Math.max(0.002, height - 2 * bevel),
+    bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 1.6,
+    bevelSegments: 2, curveSegments: 3
+  });
+  geo.scale(w * size[0] / 2, d * size[2] / 2, 1);
+  geo.center();
+  if (!face) geo.rotateX(-Math.PI / 2);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function tissueFragment(parent, mat, id, w, h, d, x, y, z, face = false) {
+  const fragment = mesh(parent, tissueFragmentGeometry(id, w, h, d, face), mat, x, y, z);
+  fragment.userData.tissueProfile = id;
+  fragment.userData.tissueSize = [w, h, d, face];
+  return fragment;
+}
+
+function updateTissueFragment(fragment, id) {
+  if (fragment.userData.tissueProfile === id) return;
+  const previous = fragment.geometry;
+  fragment.geometry = tissueFragmentGeometry(id, ...fragment.userData.tissueSize);
+  fragment.userData.tissueProfile = id;
+  previous.dispose();
+}
 
 function roundedSlab(parent, mat, w, d, h, r, bevel = 0.038, x = 0, y = 0, z = 0) {
   const hw = w / 2, hd = d / 2, cr = Math.min(r, hw * 0.48, hd * 0.48);
@@ -301,8 +360,8 @@ function makeReagentBottle(parent, x, z, liquidHex, labelText, { height = 1.04, 
     vertices.setZ(i, vertices.getZ(i) * ridge);
   }
   ribs.computeVertexNormals();
-  mesh(jar, ribs, capMaterial, 0, capBase + 0.018 + ribHeight / 2, 0);
-  lathe(jar, capMaterial, [
+  const capRibs = mesh(jar, ribs, capMaterial, 0, capBase + 0.018 + ribHeight / 2, 0);
+  const capTop = lathe(jar, capMaterial, [
     [radius * 0.54, capBase], [capRadius * 0.95, capBase], [capRadius, capBase + 0.008],
     [capRadius, capBase + 0.024], [capRadius * 0.93, capBase + 0.031],
     [capRadius * 0.93, capBase + 0.127], [capRadius, capBase + 0.136],
@@ -317,7 +376,7 @@ function makeReagentBottle(parent, x, z, liquidHex, labelText, { height = 1.04, 
   const tag = labelSprite(labelText, { scale: 0.29, border: liquidHex, color: '#eef7fa' });
   tag.position.set(0, height + 0.42 + tagYOffset, 0.05);
   jar.add(tag);
-  return { jar, liquid, tag };
+  return { jar, liquid, tag, capMeshes: [capRibs, capTop] };
 }
 
 // Sculpted 3D Worker Bee model (head, compound eyes, antennae, striped thorax/abdomen, translucent wings & legs!)
@@ -391,12 +450,12 @@ function makeBee(parent) {
   // Pair of translucent iridescent veined wings
   const wings = [];
   for (const s of [-1, 1]) {
-    const wing = group(bee, 0.06, 0.095, s * 0.05);
+    const wing = buildHingedWing(bee, s, [0.052, 0.088, s * 0.052], {
+      membrane: wingMat, vein: gelMaterial('#a5beca', { opacity: 0.64 }),
+      joint: darkChitin, length: 0.34, width: 0.145
+    });
     wings.push({ wing, side: s });
-    wing.rotation.set(s * 0.18, s * 0.42, 0.14);
-    const wGeo = new T.SphereGeometry(1, 14, 10);
-    const wm = mesh(wing, wGeo, wingMat, -0.14, 0, s * 0.12);
-    wm.scale.set(0.22, 0.008, 0.078);
+    wing.rotation.set(-s * 0.13, s * 0.36, -0.05);
     // 3 jointed insect legs per side
     for (let l = 0; l < 3; l++) {
       const lx = 0.13 - l * 0.08;
@@ -410,8 +469,9 @@ function makeBee(parent) {
     openAbd.visible = open;
     for (const [region, organ] of Object.entries(organs)) organ.visible = mode === 'active' && !removed?.has(region);
     for (const { wing, side } of wings) {
-      wing.position.z = side * (open ? 0.135 : 0.05);
-      wing.rotation.y = side * (open ? 0.94 : 0.42);
+      // Open the wings without translating their sockets off the thorax.
+      wing.rotation.x = side * (open ? -0.24 : -0.13);
+      wing.rotation.y = side * (open ? 0.82 : 0.36);
     }
   };
   return bee;
@@ -639,13 +699,10 @@ export function buildHistologyBench(scene, renderer, stockSamples) {
     [id, arrangeInsectSamples(insectDish, animal.dissectionOrgans)]));
   insectDish.visible = false;
 
-  const beeOrgan = group(lupaStation, 0, 0.4, 0.55);
-  const orgMat = proteinMaterial('#d8cf4a', { emissive: '#8f8414', emissiveIntensity: 0.42, clearcoat: 0.88 });
-  tube(beeOrgan, orgMat, [v(-0.14, 0, 0.04), v(-0.04, 0.03, -0.02), v(0.06, 0.01, 0.04), v(0.14, 0.02, -0.01)], 0.028, false, 18, 8);
-  for (let m = 0; m < 4; m++) {
-    const a = m * 1.5;
-    tube(beeOrgan, glow('#f0ea6e', 0.55), [v(0.02, 0.01, 0), v(0.02 + Math.cos(a) * 0.09, 0.02, Math.sin(a) * 0.1)], 0.008, false, 8, 5);
-  }
+  // Reuse the same geometry and material as the ventricle exposed in the bee.
+  const beeOrgan = bee.dissectionOrgans.gut.clone();
+  lupaStation.add(beeOrgan);
+  beeOrgan.position.set(0, 0.4, 0.55);
   beeOrgan.visible = false;
 
   // Realistic Sculpted Dumont #5 Stainless-Steel Entomological Tweezers for Lupa 01 Dissection!
@@ -691,8 +748,8 @@ export function buildHistologyBench(scene, renderer, stockSamples) {
   ];
   const bottles = bathSpecs.map(([name, dye, isAmber], index) => {
     const x = (index - 2) * 0.78;
-    const { jar, liquid, tag } = makeReagentBottle(rack, x, 0, dye, name, { height: 1.02, radius: 0.27, amber: isAmber });
-    return { x: x - 3.55, name, jar, liquid, tag };
+    const { jar, liquid, tag, capMeshes } = makeReagentBottle(rack, x, 0, dye, name, { height: 1.02, radius: 0.27, amber: isAmber });
+    return { x: x - 3.55, name, jar, liquid, tag, capMeshes };
   });
 
   // White 9-Well Polyethylene Historesin Embedding Mold Tray (EXACT match to Photo 10!)
@@ -712,7 +769,7 @@ export function buildHistologyBench(scene, renderer, stockSamples) {
   resinMold.add(moldTag);
 
   const prepSampleMat = tissueMat.clone();
-  const moldSample = sphere(resinMold, tissueMat.clone(), 0.072, 0.029, 0.052, 0, 0.188, 0, 12);
+  const moldSample = tissueFragment(resinMold, tissueMat.clone(), 'bee', 0.144, 0.058, 0.104, 0, 0.188, 0);
   moldSample.visible = false;
 
   const resinMixer = group(rack, -1.92, 0.02, 1.59);
@@ -729,7 +786,7 @@ export function buildHistologyBench(scene, renderer, stockSamples) {
   const paperMat = enamelMaterial('#f4f4f0', { roughness: 0.72 });
   const redTape = material('#d9383a', { roughness: 0.55 });
 
-  function resinCube(parent, x, y, z, tape, sampleMat) {
+  function resinCube(parent, x, y, z, tape, sampleMat, tissue = 'bee') {
     const cube = group(parent, x, y, z);
     roundedSlab(cube, woodMat, 0.52, 0.52, 0.56, 0.03, 0.015, 0, 0.28, 0);
     box(cube, paperMat, 0.54, 0.26, 0.54, 0, 0.26, 0);
@@ -738,11 +795,11 @@ export function buildHistologyBench(scene, renderer, stockSamples) {
     }
     const tip = group(cube);
     cylinder(tip, resinBlockMat, 0.14, 0.21, 0.24, 0, 0.68, 0, 4).rotation.y = Math.PI / 4;
-    sphere(tip, sampleMat, 0.078, 0.039, 0.060, 0, 0.67, 0, 12);
-    return { cube, tip };
+    const tissueMesh = tissueFragment(tip, sampleMat, tissue, 0.156, 0.078, 0.12, 0, 0.67, 0);
+    return { cube, tip, tissueMesh };
   }
 
-  const { cube: woodBlockPreview, tip: woodResinTip } = resinCube(rack, 1.15, 0.02, 1.62, redTape, prepSampleMat);
+  const { cube: woodBlockPreview, tip: woodResinTip, tissueMesh: woodTissue } = resinCube(rack, 1.15, 0.02, 1.62, redTape, prepSampleMat);
   const woodTag = labelSprite('Suporte de madeira', { scale: 0.21, border: '#d98c5a', color: '#ffe8d4' });
   woodTag.position.set(0, 1.03, 0);
   woodBlockPreview.add(woodTag);
@@ -754,7 +811,7 @@ export function buildHistologyBench(scene, renderer, stockSamples) {
     const tape = material(color, { roughness: 0.65 });
     const sample = tissueMat.clone();
     sample.color.set(color);
-    const { cube } = resinCube(resinTray, (index - (stockSamples.length - 1) / 2) * 0.96, 0.16, 0, tape, sample);
+    const { cube } = resinCube(resinTray, (index - (stockSamples.length - 1) / 2) * 0.96, 0.16, 0, tape, sample, id);
     cube.scale.setScalar(0.82);
     const tag = labelSprite(label, { scale: 0.15, border: color, color: '#f7fbff' });
     tag.position.set(0, 0.24, 0.31);
@@ -762,8 +819,13 @@ export function buildHistologyBench(scene, renderer, stockSamples) {
     return { id, cube };
   });
 
-  // Biopsy specimen floating/dipping into baths
-  const specimen = sphere(scene, tissueMat, 0.26, 0.14, 0.2, -3.9, 0.22, 2.0, 18);
+  // The extracted bee ventricle keeps its curved, tapered shape and its real size in every bath.
+  const specimen = group(scene, -3.9, 0.22, 2.0);
+  const specimenFragment = tissueFragment(specimen, tissueMat, 'epithelial', 0.52, 0.28, 0.40, 0, 0, 0);
+  const bathVentricle = bee.dissectionOrgans.gut.clone();
+  bathVentricle.position.set(0, 0, 0);
+  bathVentricle.visible = false;
+  specimen.add(bathVentricle);
 
   interactives.set('baths', {
     object: rack, view: 'baths', title: 'Banhos químicos, Álcoois e Historesina',
@@ -861,7 +923,7 @@ export function buildHistologyBench(scene, renderer, stockSamples) {
   const paraffin = group(jawGroup, 0, 0, 0.12);
   roundedSlab(paraffin, enamel, 0.60, 0.12, 0.48, 0.03, 0.012, 0, 0, -0.14);
   roundedSlab(paraffin, waxMat, 0.56, 0.38, 0.44, 0.03, 0.015, 0, 0, 0.08);
-  box(paraffin, tissueMat, 0.34, 0.22, 0.028, 0, 0, 0.275);
+  const paraffinTissue = tissueFragment(paraffin, tissueMat, 'epithelial', 0.34, 0.022, 0.25, 0, 0, 0.275, true);
 
   // 2) Wooden support cube + transparent Historesin pyramid block gripped tightly in jaws (frame 1 & 3!)
   const resinHolder = group(jawGroup, 0, 0, 0.14);
@@ -871,7 +933,7 @@ export function buildHistologyBench(scene, renderer, stockSamples) {
   const resinPrism = cylinder(resinHolder, resinBlockMat, 0.12, 0.20, 0.28, 0, 0, 0.28, 4);
   resinPrism.rotation.x = Math.PI / 2;
   resinPrism.rotation.y = Math.PI / 4;
-  sphere(resinHolder, prepSampleMat, 0.058, 0.042, 0.042, 0, 0, 0.33, 12);
+  const resinTissue = tissueFragment(resinHolder, prepSampleMat, 'bee', 0.116, 0.078, 0.09, 0, 0, 0.33, true);
   resinHolder.visible = false;
 
   // =========================================================================
@@ -1133,8 +1195,8 @@ export function buildHistologyBench(scene, renderer, stockSamples) {
   const patch = group(slide, 0.14, 0.032, 0);
   const roundSections = group(patch);
   for (const [px, pz, sx, sz] of [[-0.22, 0.06, 0.22, 0.16], [0.06, -0.09, 0.24, 0.17], [0.28, 0.1, 0.21, 0.16]]) {
-    const secGeo = organicDisplace(new T.CylinderGeometry(0.11, 0.11, 0.014, 16), 0.08, 6, px * 15);
-    mesh(roundSections, secGeo, patchMat, px, 0, pz).scale.set(sx / 0.22, 1, sz / 0.16);
+    tissueFragment(roundSections, patchMat, 'bee', sx, 0.014, sz, px, 0, pz);
+
   }
   const paraffinSections = group(patch);
   for (let i = 0; i < ribbonSlices.length; i++) {
@@ -1170,7 +1232,17 @@ export function buildHistologyBench(scene, renderer, stockSamples) {
     lupaStation, lupaMonitor, updateLupaLive, dispose: () => ccdTarget.dispose(),
     bee, animals, insectDish, insectSamples, petri, petriComb, beeOrgan, forceps, iceChamber, iceCrystals, waxDish, salineDrop,
     rack, bottles, resinMold, moldWells, moldSample, prepSampleMat, woodBlockPreview, woodResinTip,
-    resinMixer, resinMixLiquid, resinStirrer, resinTray, stockBlocks, specimen,
+    resinMixer, resinMixLiquid, resinStirrer, resinTray, stockBlocks, specimen, bathVentricle,
+    setSpecimenColor(color) { specimenFragment.material.color.set(color); },
+    setTissueShape(id, embeddedId = id) {
+      bathVentricle.visible = id === 'bee';
+      specimenFragment.visible = id !== 'bee';
+      if (specimenFragment.visible) updateTissueFragment(specimenFragment, id);
+      for (const fragment of [paraffinTissue, woodTissue, resinTissue, ...roundSections.children]) {
+        updateTissueFragment(fragment, id);
+      }
+      updateTissueFragment(moldSample, embeddedId);
+    },
     micro, feeder, paraffin, resinHolder, setResinKnife, glassEdge, steelEdge, crank, ribbon, ribbonSlices,
     blackCup, cupWater, cupRipple, cupRippleMat, microForceps, transferFilm,
     updateMicrotomeLED: ledPanel.update,

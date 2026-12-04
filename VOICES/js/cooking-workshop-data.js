@@ -26,7 +26,21 @@ const plans={
  malva:{vessel:'plate',parts:[part('sweet-7',-49,1,119),part('sweet-7',48,9,119),part('sweet-8',0,0,90,{after:[0,1],sauce:true})]},
  muamba:pieces('sweet-9')
 };
-V.CookingWorkshopData={foods,plans,revision:2};
+const materials={
+ 'moqueca-layer':[{sheet:'complete-preparation',frame:1,label:'Postas de peixe'},{sheet:'complete-preparation',frame:3,label:'Cebola picada'},{sheet:'complete-preparation',frame:15,label:'Tomate e pimentão'}],
+ 'cuscuz-layer':[{sheet:'additional',row:1,col:1,label:'Flocos hidratados'},{sheet:'additional',row:1,col:1,label:'Camada de milho'},{sheet:'additional',row:1,col:1,label:'Topo soltinho'}],
+ 'bobotie-layer':[{sheet:'sweets',row:0,col:1,label:'Carne temperada'},{sheet:'sweets',row:0,col:1,label:'Recheio aromático'},{sheet:'sweets',row:0,col:1,label:'Camada nivelada'}],
+ 'calulu-layer':[{sheet:'complete-preparation',frame:1,label:'Postas de peixe'},{sheet:'extras',row:0,col:2,label:'Quiabo em rodelas'},{sheet:'prepared-sweets-tools',frame:10,label:'Folhas e temperos'}],
+ 'geelrys-layer':[{sheet:'extras',row:1,col:1,label:'Arroz dourado'},{sheet:'prepared-sweets-tools',frame:6,label:'Passas e especiarias'},{sheet:'complete-preparation',frame:3,label:'Manteiga e sal'}],
+ 'malva-layer':[{sheet:'new-prep',row:2,col:0,label:'Massa com damasco'},{sheet:'new-prep',row:2,col:0,label:'Segunda concha'},{sheet:'new-prep',row:2,col:0,label:'Nivelar a forma'}],
+ 'muamba-layer':[{sheet:'new-prep',row:3,col:1,label:'Galinha refogada'},{sheet:'extras',row:0,col:2,label:'Quiabo cortado'},{sheet:'complete-preparation',frame:15,label:'Tomate e temperos'}],
+ 'acaraje-shape':[{sheet:'batter',row:0,col:3,label:'Massa aerada'},{sheet:'batter',row:0,col:3,label:'Segundo bolinho'},{sheet:'batter',row:0,col:3,label:'Terceiro bolinho'}],
+ 'cocada-shape':[{sheet:'sweets',row:1,col:2,label:'Doce de coco'},{sheet:'sweets',row:1,col:2,label:'Segunda colherada'},{sheet:'sweets',row:1,col:2,label:'Terceira porção'}],
+ 'amagwinya-shape':[{sheet:'complete-preparation',frame:11,label:'Massa crescida'},{sheet:'complete-preparation',frame:11,label:'Segunda porção'},{sheet:'complete-preparation',frame:11,label:'Terceira porção'}],
+ 'koesister-shape':[{sheet:'extras',row:3,col:3,label:'Massa perfumada'},{sheet:'extras',row:3,col:3,label:'Porção oval'},{sheet:'extras',row:3,col:3,label:'Terceira porção'}],
+ 'angu-shape':[{sheet:'new-prep',row:0,col:2,label:'Angu cremoso'},{sheet:'new-prep',row:0,col:2,label:'Segunda concha'},{sheet:'new-prep',row:0,col:2,label:'Alisar o topo'}]
+};
+V.CookingWorkshopData={foods,plans,materials,revision:3};
 })();
 
 });
