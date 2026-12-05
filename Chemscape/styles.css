@@ -50,3 +50,7 @@ body{min-height:100dvh;display:grid;place-items:center;background:#030713;overfl
 #waypoint{position:absolute;z-index:12;bottom:116px;left:50%;transform:translateX(-50%);padding:7px 14px;border-radius:11px;background:#061c26de;color:#d0ffeb;border:1px solid #8ae5cb77;font:600 12px/1.4 system-ui,sans-serif;letter-spacing:.03em;pointer-events:none;max-width:340px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 7px 25px #00151a7e}#waypoint.hidden{display:none}@media(max-width:740px){#waypoint{bottom:154px;max-width:75%;font-size:11px}}
 
 #game.veiled{filter:none}#worldveil{opacity:.07;animation:none}#shade{background:linear-gradient(180deg,rgba(2,7,12,.32),transparent 13%,transparent 87%,rgba(2,7,12,.3))}
+
+.menu-extras{display:flex;flex-wrap:wrap;gap:10px}
+.menu-extras a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.menu-extras a:hover,.menu-extras a:focus-visible{border-color:var(--accent)}

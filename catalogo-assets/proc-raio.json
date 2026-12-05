@@ -1,0 +1,807 @@
+[
+  {
+    "id": "scenery:lodge",
+    "name": "Alojamento",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:greenhouse",
+    "name": "Estufa",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:dome",
+    "name": "Cúpula do observatório",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:cabin",
+    "name": "Cabana",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:bridgehouse",
+    "name": "Casa da ponte",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:arch",
+    "name": "Arco",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:pinetree",
+    "name": "Pinheiro",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:bush",
+    "name": "Arbusto",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:lantern",
+    "name": "Lanterna",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:banner",
+    "name": "Bandeira",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:lily",
+    "name": "Vitória-régia",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:cairn",
+    "name": "Monte de pedras",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:tram",
+    "name": "Bonde",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:field",
+    "name": "Campo energético",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:institute",
+    "name": "Instituto",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:archiveHall",
+    "name": "Arquivo",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:nursery",
+    "name": "Viveiro",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:doorMarker",
+    "name": "Porta",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:windowFrame",
+    "name": "Janela",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:bookcase",
+    "name": "Estante de livros",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:specimenCase",
+    "name": "Mostruário de amostras",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:instrument",
+    "name": "Instrumento de laboratório",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:planter",
+    "name": "Vaso",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:rug",
+    "name": "Tapete",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:coatStand",
+    "name": "Cabide",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:mapTable",
+    "name": "Mesa de mapas",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:fireplace",
+    "name": "Lareira",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:herbTable",
+    "name": "Mesa de ervas",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:pottingBench",
+    "name": "Bancada de cultivo",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:cistern",
+    "name": "Cisterna",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:boatRack",
+    "name": "Suporte de barco",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:fountain",
+    "name": "Fonte",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:flowerBed",
+    "name": "Canteiro",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:stoneWall",
+    "name": "Mureta de pedra",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:indexCard",
+    "name": "Ficha de arquivo",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:lockBox",
+    "name": "Caixa trancada",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:starDrawer",
+    "name": "Gaveta estelar",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:seedDrawer",
+    "name": "Gaveta de sementes",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:radioDial",
+    "name": "Mostrador do rádio",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:tideBoard",
+    "name": "Régua da maré",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:lampDesk",
+    "name": "Luminária de mesa",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:longCounter",
+    "name": "Bancada longa",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:readingDesk",
+    "name": "Mesa de leitura",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:seedChest",
+    "name": "Baú de sementes",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:climbingVine",
+    "name": "Trepadeira",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:waterTray",
+    "name": "Bandeja de água",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:radioSet",
+    "name": "Rádio",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:ropeCoil",
+    "name": "Corda enrolada",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:lifeRing",
+    "name": "Boia salva-vidas",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:armillary",
+    "name": "Esfera armilar",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:starMap",
+    "name": "Mapa celeste",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "scenery:specimenShelf",
+    "name": "Prateleira de amostras",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [],
+    "family": "scenery",
+    "kind": "2D"
+  },
+  {
+    "id": "wildlife:butterfly",
+    "name": "Borboleta",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [
+      "Voo"
+    ],
+    "family": "wildlife",
+    "kind": "2D"
+  },
+  {
+    "id": "wildlife:bird",
+    "name": "Pássaro",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [
+      "Voo"
+    ],
+    "family": "wildlife",
+    "kind": "2D"
+  },
+  {
+    "id": "wildlife:rabbit",
+    "name": "Coelho",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [
+      "Saltos"
+    ],
+    "family": "wildlife",
+    "kind": "2D"
+  },
+  {
+    "id": "wildlife:frog",
+    "name": "Sapo",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [
+      "Movimento"
+    ],
+    "family": "wildlife",
+    "kind": "2D"
+  },
+  {
+    "id": "wildlife:deer",
+    "name": "Cervo",
+    "source": "animacoes/rpg_raio_atomico/campus-art.js",
+    "clips": [
+      "Passos"
+    ],
+    "family": "wildlife",
+    "kind": "2D"
+  },
+  {
+    "id": "wildlife:firefly",
+    "name": "Vagalumes",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Brilho"
+    ],
+    "family": "wildlife",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:prof_dalton",
+    "name": "Prof. Dalton",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:lina",
+    "name": "Lina",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:bento",
+    "name": "Bento",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:icaro",
+    "name": "Ícaro",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:maya",
+    "name": "Maya",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:dra_nobre",
+    "name": "Dra. Nobre",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:celia",
+    "name": "Dona Célia",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:ines",
+    "name": "Inês",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:rosa",
+    "name": "Rosa",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:caio",
+    "name": "Caio",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:noa",
+    "name": "Noa",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:tomas",
+    "name": "Tomás",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "npc:bia",
+    "name": "Bia",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [
+      "Caminhada",
+      "Frente",
+      "Perfil",
+      "Costas"
+    ],
+    "family": "npc",
+    "kind": "2D"
+  },
+  {
+    "id": "item:atomic_sample",
+    "name": "Cápsula de amostra atômica",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:positive_ion_sample",
+    "name": "Amostra de íon positivo",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:negative_ion_sample",
+    "name": "Amostra de íon negativo",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:electron_scanner",
+    "name": "Scanner de Elétrons",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:charge_manipulator",
+    "name": "Manipulador de Cargas",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:spectroscopy_lens",
+    "name": "Lente de espectroscopia",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:lab_keycard",
+    "name": "Cartão do laboratório",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:maintenance_keycard",
+    "name": "Cartão de manutenção perdido",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:replacement_fuse",
+    "name": "Fusível de reposição",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:conductive_wire",
+    "name": "Fio condutor",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:charge_stabilizer",
+    "name": "Estabilizador de carga",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:research_notebook",
+    "name": "Caderno de Pesquisa",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:research_notes",
+    "name": "Notas de blindagem",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:shielding_sensor",
+    "name": "Sensor de blindagem",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:portable_battery",
+    "name": "Bateria portátil",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:periodic_fragment",
+    "name": "Fragmento periódico",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:stable_core_piece",
+    "name": "Peça de núcleo estável",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:noble_gas_core",
+    "name": "Núcleo de gás nobre",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:research_log",
+    "name": "Registro de pesquisa",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  },
+  {
+    "id": "item:campus_emblem",
+    "name": "Emblema secreto",
+    "source": "animacoes/rpg_raio_atomico/script.js",
+    "clips": [],
+    "family": "item",
+    "kind": "2D"
+  }
+]

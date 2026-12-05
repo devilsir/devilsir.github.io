@@ -241,6 +241,11 @@ function itemIconMarkup(id){
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc5e5);scene.fog=new THREE.Fog(0x8bc5e5,192,200.32);
 const camera=new THREE.PerspectiveCamera(73,innerWidth/innerHeight,.07,520);camera.rotation.order="YXZ";
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance",alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;$("game").appendChild(renderer.domElement);
+renderer.shadowMap.autoUpdate=false;
+renderer.domElement.addEventListener("webglcontextrestored",()=>{
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
+});
 const hemi=new THREE.HemisphereLight(0xbbe0ff,0x3a422c,.65);scene.add(hemi);
 const sunLight=new THREE.DirectionalLight(0xfff1cf,1.2);sunLight.castShadow=true;sunLight.shadow.mapSize.set(2048,2048);sunLight.shadow.camera.left=-55;sunLight.shadow.camera.right=55;sunLight.shadow.camera.top=55;sunLight.shadow.camera.bottom=-55;sunLight.shadow.camera.near=.1;sunLight.shadow.camera.far=150;sunLight.shadow.bias=-.00045;scene.add(sunLight,sunLight.target);
 
@@ -1384,6 +1389,10 @@ function finalizeChunk(b){
     wm.renderOrder=2;wm.receiveShadow=settings.shadows>0;group.add(wm);
   }
   group.visible=chunkWithinFog(b.cx,b.cz,terrainVisibility);
+  group.traverse(node=>{
+    node.updateMatrix();
+    node.matrixAutoUpdate=false;
+  });
   scene.add(group);
   chunks.set(b.k,{group,mesh,glass,cx:b.cx,cz:b.cz,vox:b.vox,lights:b.lights,spawnLights:b.spawnLights});
   if(!previous){
@@ -1487,6 +1496,7 @@ function beginGame(){
 function enterLoadedWorld(guided=false){
   if(!state.started||state.loading||!state.awaitingEntry)return;
   ensureChunks(true);
+  state.frames=0;state.fpsTime=performance.now();
   state.awaitingEntry=false;state.paused=false;if(guided)startFieldwork();renderFieldwork();$("loaderReady").hidden=true;$("loading").classList.add("hidden");$("hud").classList.add("visible");setTimeout(()=>$("controls").classList.add("hide"),12000);requestPointer({notify:true})
 }
 function sortChunkQueue(){
@@ -1547,6 +1557,7 @@ function ensureChunks(force=false){
 function processChunks(){
   if(activeBuild&&!wantedChunks.has(activeBuild.k))activeBuild=null;
   if(queueChanged)sortChunkQueue();
+  if(!activeBuild&&!pending.length&&!worldBoot.running)return;
   const start=performance.now();
   const urgent=pending[0]?.priority<-500||activeBuild?.priority<-500;
   const budget=worldBoot.running?15:urgent?state.fps>47?9:5.2:state.fps>56?5.2:state.fps>47?3.4:1.6;
@@ -1901,7 +1912,13 @@ function refreshHeldItem(){
 }
 function cameraClear(from,to){const steps=12;for(let i=2;i<=steps;i++){const p=from.clone().lerp(to,i/steps);if(solidAt(p.x,p.y,p.z))return from.clone().lerp(to,(i-2)/steps)}return to}
 function updatePlayerCamera(dt,moving,travel=null){
-  const now=performance.now(),reducedMotion=document.documentElement.classList.contains("reduced-motion"),motionScale=reducedMotion ? .18 : 1,eye=new THREE.Vector3(player.pos.x,player.pos.y+(player.crouch?1.1:1.57),player.pos.z),dir=new THREE.Vector3(-Math.sin(player.yaw)*Math.cos(player.pitch),Math.sin(player.pitch),-Math.cos(player.yaw)*Math.cos(player.pitch));camera.fov=lerp(camera.fov,reducedMotion?73:player.sprint?82:73,1-Math.pow(.002,dt));camera.updateProjectionMatrix();playerBody.position.set(player.pos.x,player.pos.y-(player.crouch?.12:0),player.pos.z);playerBody.rotation.set(0,player.yaw,0);playerBody.visible=state.started&&state.cameraMode!==0;firstHands.visible=state.started&&state.cameraMode===0;
+  const now=performance.now(),reducedMotion=document.documentElement.classList.contains("reduced-motion"),motionScale=reducedMotion ? .18 : 1,eye=new THREE.Vector3(player.pos.x,player.pos.y+(player.crouch?1.1:1.57),player.pos.z),dir=new THREE.Vector3(-Math.sin(player.yaw)*Math.cos(player.pitch),Math.sin(player.pitch),-Math.cos(player.yaw)*Math.cos(player.pitch));
+  const targetFov=reducedMotion?73:player.sprint?82:73;
+  if(camera.fov!==targetFov){
+    camera.fov=Math.abs(camera.fov-targetFov)<.01?targetFov:lerp(camera.fov,targetFov,1-Math.pow(.002,dt));
+    camera.updateProjectionMatrix();
+  }
+  playerBody.position.set(player.pos.x,player.pos.y-(player.crouch?.12:0),player.pos.z);playerBody.rotation.set(0,player.yaw,0);playerBody.visible=state.started&&state.cameraMode!==0;firstHands.visible=state.started&&state.cameraMode===0;
   const ride=vehicles.current();
   if(riding){
     const mount=riding.actor,anchor=eye.clone().add(new THREE.Vector3(0,.42,0));
@@ -1972,16 +1989,13 @@ state.attackAnim=Math.max(0,state.attackAnim-dt);
   const hasArrow=family==="crossbow"?player.crossbowArmed&&player.attackCooldown<=0:
     family!=="bow"||dev.infinite||isCreative()||countItem("arrow")+countItem("venom_arrow")>0;
   const itemMotion=family==="gauntlet"&&settings.particles===0?0:motionScale;
-  playerModels.animateItem(firstWeaponModel,now,hit,itemMotion,hasArrow);
-  playerModels.animateItem(thirdWeaponModel,now,hit,itemMotion,hasArrow);
-  playerModels.animateItem(gloveFirst.children[0],now,hit,itemMotion);
-  playerModels.animateItem(gloveThird.children[0],now,hit,itemMotion);
+  const firstPerson=firstHands.visible;
+  playerModels.animateItem(firstPerson?firstWeaponModel:thirdWeaponModel,now,hit,itemMotion,hasArrow);
+  playerModels.animateItem((firstPerson?gloveFirst:gloveThird).children[0],now,hit,itemMotion);
   if(activeOffhand&&QuimiCraftArsenal.focuses[equipped.offhand?.id]){
-    playerModels.animateItem(heldOffFirst.children[0],now,offhandAction,motionScale);
-    playerModels.animateItem(leftWrist.children[0],now,offhandAction,motionScale);
+    playerModels.animateItem((firstPerson?heldOffFirst:leftWrist).children[0],now,offhandAction,motionScale);
   }else if(activeOffhand&&(equipped.offhand?.id==="shield"||QuimiCraftArsenal.shields[equipped.offhand?.id])){
-    playerModels.animateItem(firstShield.children[0],now,shieldLift,motionScale);
-    playerModels.animateItem(leftWrist.children[0],now,shieldLift,motionScale);
+    playerModels.animateItem((firstPerson?firstShield:leftWrist).children[0],now,shieldLift,motionScale);
   }
   if(playerActivity?.kind==="reel")for(const model of [firstWeaponModel,thirdWeaponModel]){
     if(model?.userData.reel)model.userData.reel.rotation.y=now*.019*motionScale;
@@ -2518,12 +2532,23 @@ function applyPlayerDamage(amount,source){
 }
 function updateVitals(){
   const maxBreath=playerBreathMax(),values=[["health",player.health,100],["mana",player.mana,100],["hunger",player.hunger,100],["thirst",player.thirst,100],["sanity",player.sanity,100],["breath",player.breath,maxBreath]];
-  for(const [id,value,max] of values){const fill=$(id+"Fill"),num=$(id+"Num"),pct=clamp(value/max*100,0,100);if(fill){fill.style.width=pct+"%";fill.classList.toggle("critical",pct<=15);if(id==="sanity")fill.classList.toggle("low",pct<40)}if(num)num.textContent=id==="breath"?`${Math.ceil(value)}/${max}`:Math.ceil(value)}const row=$("breathRow");if(row)row.classList.toggle("show",player.inWater||player.headUnderwater||player.breath<maxBreath-.5);
+  for(const [id,value,max] of values){
+    const fill=$(id+"Fill"),num=$(id+"Num"),pct=clamp(value/max*100,0,100);
+    const width=Math.round(pct*10)/10+"%",text=id==="breath"?`${Math.ceil(value)}/${max}`:String(Math.ceil(value));
+    if(fill){
+      if(fill.style.width!==width)fill.style.width=width;
+      fill.classList.toggle("critical",pct<=15);
+      if(id==="sanity")fill.classList.toggle("low",pct<40);
+    }
+    if(num&&num.textContent!==text)num.textContent=text;
+  }
+  const row=$("breathRow");if(row)row.classList.toggle("show",player.inWater||player.headUnderwater||player.breath<maxBreath-.5);
   const sanOverlay=$("sanityOverlay");
   if(sanOverlay){
     const strain=clamp((65-player.sanity)/65,0,1);
     sanOverlay.classList.toggle("active",strain>.02);
-    sanOverlay.style.setProperty("--sanity-strain",strain.toFixed(3));
+    const intensity=strain.toFixed(3);
+    if(sanOverlay.style.getPropertyValue("--sanity-strain")!==intensity)sanOverlay.style.setProperty("--sanity-strain",intensity);
   }
 }
 
@@ -2592,7 +2617,22 @@ function targetBlock(range=6){
   }
   return target;
 }
-function aimedEntity(){const eye=attackOrigin(),dir=aimDirection();return attackableActors().filter(e=>!e.dead).map(e=>{const v=entityAimPoint(e).sub(eye),d=v.length();return {e,d,dot:v.normalize().dot(dir)}}).filter(q=>q.d<22&&q.dot>1-clamp(.24/q.d,.012,.12)).sort((a,b)=>b.dot-a.dot||a.d-b.d).find(q=>combatSegmentClear(eye,entityAimPoint(q.e)))?.e||null}
+function aimedEntity(){
+  const eye=attackOrigin(),dir=aimDirection(),candidates=[];
+  for(const e of attackableActors()){
+    if(e.dead)continue;
+    const point=hasExtendedCombatBody(e)?playerCombatPoint(e,eye,dir):null;
+    const {x,y,z}=point??(e.aquatic?e.group.position:e);
+    const dx=x-eye.x,dz=z-eye.z,horizontalSq=dx*dx+dz*dz;
+    if(horizontalSq>=22*22)continue;
+    const dy=(point||e.aquatic?y:entityAimHeight(e))-eye.y,d=Math.sqrt(horizontalSq+dy*dy);
+    if(d===0||d>=22)continue;
+    const dot=(dx*dir.x+dy*dir.y+dz*dir.z)/d;
+    if(dot>1-clamp(.24/d,.012,.12))candidates.push({e,d,dot,point});
+  }
+  candidates.sort((a,b)=>b.dot-a.dot||a.d-b.d);
+  return candidates.find(q=>combatSegmentClear(eye,q.point??entityAimPoint(q.e)))?.e||null;
+}
 function updateTarget(dt){
   if(player.petrified>0||gasBlackout>0){
     state.left=false;state.gridTarget=state.target=state.aimEntity=state.deckTarget=null;state.breakKey="";state.breakTime=0;
@@ -3445,7 +3485,7 @@ const meleeElements={
   lightning:{stun:.95,trim:"#fff192",style:"lightning"},venom:{venom:true,trim:"#a5e674",style:"venom"},
   spectral:{trim:"#89ffe9",style:"vapor"},void:{slow:1.6,trim:"#f082ff",style:"void"}
 };
-function afflictCreature(e,effect,attacker=playerActor){
+function afflictCreature(e,effect,attacker=playerActor,attack=effect){
   if(!effect||e.dead||e.persistent)return;
   if(effect.slow)slowCreature(e,effect.slow);
   if(effect.stun)e.stunned=Math.max(e.stunned||0,effect.stun);
@@ -3466,7 +3506,7 @@ function afflictCreature(e,effect,attacker=playerActor){
   if(effect.venom||effect.burn){
     const statuses=creatureAfflictions.get(e)??{};
     const id=effect.venom?"venom":"burn",left=effect.venom?6.4:effect.burn;
-    statuses[id]={left,next:statuses[id]?.next??.7,attacker};
+    statuses[id]={left,next:statuses[id]?.next??.7,attacker,attack};
     creatureAfflictions.set(e,statuses);
   }
 }
@@ -3501,7 +3541,7 @@ function updateAfflictions(dt){
         dose.next+=1.05;
         const tint=id==="venom"?meleeElements.venom:meleeElements.fire;
         combatParticles(entityAimPoint(e),tint.trim,4,tint.style);
-        hitEntity(e,id==="venom"?2:3,id==="venom"?"veneno":"queimadura",new THREE.Vector3(),dose.attacker);
+        hitEntity(e,id==="venom"?2:3,id==="venom"?"veneno":"queimadura",new THREE.Vector3(),dose.attacker,dose.attack);
       }
       if(dose.left<=0)delete statuses[id];
     }
@@ -3543,7 +3583,7 @@ function castStaff(w,alt){
         let drained=0;
         for(const e of attackableActors()){
           if(e.dead||e.bonded||!(e.hostile||e.ai?.engagement?.target===playerActor))continue;
-          const point=entityAimPoint(e),delta=point.clone().sub(from);
+          const point=playerCombatPoint(e,from),delta=point.clone().sub(from);
           if(delta.length()>6.4||!combatSegmentClear(from,point))continue;
           const hp=e.hp;
           if(hitEntity(e,19*power,w.special,delta.setY(0).normalize().multiplyScalar(3.2),playerActor,w)){
@@ -3564,7 +3604,7 @@ function castStaff(w,alt){
       }
       for(const e of attackableActors()){
         if(e.dead||e.bonded||!(e.hostile||e.ai?.engagement?.target===playerActor))continue;
-        const point=entityAimPoint(e),delta=point.clone().sub(from);
+        const point=playerCombatPoint(e,from),delta=point.clone().sub(from);
         if(delta.length()>6||!combatSegmentClear(from,point))continue;
         const hp=e.hp;
         if(hitEntity(e,(holy?15:21)*power,w.special,delta.setY(0).normalize().multiplyScalar(2),playerActor,w)&&!holy){
@@ -3591,7 +3631,7 @@ function castStaff(w,alt){
     combatParticles(player.pos.clone().add(new THREE.Vector3(0,1,0)),frost||lunar?w.color:0x8cecf5,22);
     for(const e of attackableActors()){
       if(e.dead)continue;
-      const dx=e.x-player.pos.x,dz=e.z-player.pos.z,d=Math.hypot(dx,dz),point=entityAimPoint(e);
+      const point=playerCombatPoint(e,from),dx=point.x-from.x,dz=point.z-from.z,d=Math.hypot(dx,dz);
       if(d>=radius||Math.abs(point.y-from.y)>3.6||!combatSegmentClear(from,point))continue;
       const push=new THREE.Vector3(dx,0,dz).normalize().multiplyScalar(frost?3:focus?11:8);
       if(hitEntity(e,(lunar?20:frost?5:focus?10:6)*power,w.special,push,playerActor,w))slowCreature(e,w.slow);
@@ -3626,10 +3666,10 @@ function useOffhandFocus(){
     combatParticles(player.pos.clone().add(new THREE.Vector3(0,1.0,0)),0xffe896,28,"vapor");
     combatParticles(player.pos.clone().add(new THREE.Vector3(0,1.15,0)),0x9cf0ff,20);
     for(const e of attackableActors()){
-      const point=entityAimPoint(e),delta=point.clone().sub(from);
-      if(e.dead||e.bonded||e.faction?.order==="light"||Math.abs(delta.y)>3.6||delta.length()>focus.reach||!combatSegmentClear(from,point))continue;
+      const point=playerCombatPoint(e,from),delta=point.clone().sub(from);
+      if(e.dead||e.bonded||e.faction?.order==="light"&&!e.corruptedBy||Math.abs(delta.y)>3.6||delta.length()>focus.reach||!combatSegmentClear(from,point))continue;
       const bonus=(e.ancient||e.corruptedBy||e.faction?.order==="scourge"||e.faction?.order==="fel")?1.45:1;
-      if(hitEntity(e,Math.round(damage*bonus),focus.special,delta.setY(0).normalize().multiplyScalar(5.8))){
+      if(hitEntity(e,Math.round(damage*bonus),focus.special,delta.setY(0).normalize().multiplyScalar(5.8),playerActor,focus)){
         slowCreature(e,focus.slow);
       }
     }
@@ -3643,9 +3683,9 @@ function useOffhandFocus(){
     combatParticles(player.pos.clone().add(new THREE.Vector3(0,.75,0)),focus.trim,26,focus.corrupted?"void":"");
     let drained=0;
     for(const e of attackableActors()){
-      const point=entityAimPoint(e),delta=point.clone().sub(from);
+      const point=playerCombatPoint(e,from),delta=point.clone().sub(from);
       if(e.dead||e.bonded||Math.abs(delta.y)>3.1||delta.length()>focus.reach||!combatSegmentClear(from,point))continue;
-      if(hitEntity(e,damage,focus.special,delta.setY(0).normalize().multiplyScalar(4.6))){
+      if(hitEntity(e,damage,focus.special,delta.setY(0).normalize().multiplyScalar(4.6),playerActor,focus)){
         slowCreature(e,focus.slow);
         if(focus.corrupted)drained+=3;
       }
@@ -3701,12 +3741,7 @@ function meleeAttack(w){
     combatParticles(eye.clone().addScaledVector(dir,.94),element.trim,8,element.style);
   }
   const hits=attackableActors().filter(e=>!e.dead).map(entity=>{
-    const point=entityAimPoint(entity);
-    if(entity.faction?.god){
-      point.y=clamp(eye.y,entity.y+.24,entity.y+entityHeight(entity)*.78);
-      const towardEye=eye.clone().sub(point).setY(0),gap=towardEye.length();
-      if(gap>.25)point.addScaledVector(towardEye,Math.min(entityRadius(entity)*.77,gap-.25)/gap);
-    }
+    const point=playerCombatPoint(entity,eye,dir);
     const reach=point.clone().sub(eye);
     return {entity,point,distance:reach.length(),dot:reach.normalize().dot(dir)};
   }).filter(hit=>hit.distance<w.reach&&hit.dot>(w.arc??.48)).sort((a,b)=>a.distance-b.distance);
@@ -3716,11 +3751,11 @@ function meleeAttack(w){
     if(!hitEntity(entity,damage,w.name,point.clone().sub(eye).setY(0).normalize().multiplyScalar(w.knockback??(["stone","wind"].includes(w.element)?8:w.style==="obsidian"?5.5:4)),playerActor,w))continue;
     slowCreature(entity,w.slow);
     if(element){
-      afflictCreature(entity,element);
+      afflictCreature(entity,element,playerActor,w);
       combatParticles(point,element.trim,15,element.style);
     }
     if(coating){
-      afflictCreature(entity,meleeElements.venom);
+      afflictCreature(entity,meleeElements.venom,playerActor,w);
       combatParticles(point,meleeElements.venom.trim,6,"venom");
     }
     if(++landed>=(w.targets??1))break;
@@ -3879,7 +3914,7 @@ function hitEntity(e,damage,source="ataque",knock=null,attacker=playerActor,atta
   if(attacker===playerActor&&natureFolk[e.type])provokeGrove(e.x,e.y,e.z,e);
   if(attacker===playerActor&&DRAGONS[e.type]&&!e.bonded){e.trust=0;e.feedingPause=0}
   const order=e.faction?.order;
-  if(attacker===playerActor&&order){
+  if(attacker===playerActor&&order&&!e.corruptedBy){
     if(playerFaction.ally===order){
       playerFaction.betrayWarnings++;
       damage*=0.4;
@@ -3970,6 +4005,7 @@ function killEntity(e,source,attacker){
   const leader=factionLeader(e);
   if(leader&&!canFinishFactionLeader(e))return retreatFactionLeader(e,attacker);
   e.dead=true;
+  if(e.plant){e.scream=0;e.screamPulse=0}
   conclave.recordDeath(e,attacker);
   if(e.plantKey)harvestedScreamers.add(e.plantKey);
   if(e.spectral)spawnDrop("ectoplasm",1+(Math.random()<.36?1:0),entityAimPoint(e),{mob:true});
@@ -4193,7 +4229,7 @@ function updateProjectiles(dt){
         if(Math.abs(target.x-sample.x)>reach||Math.abs(target.z-sample.z)>reach)continue;
         const center=entityAimPoint(target);
         if(natureFolk[target.type])center.y=clamp(sample.y,target.y+.45,target.y+7.75);
-        if(target.faction?.god)center.y=clamp(sample.y,target.y+.65,target.y+entityHeight(target)*.78);
+        else if(hasExtendedCombatBody(target))center.y=clamp(sample.y,target.y+.24,target.y+entityHeight(target)*.82);
         if(sample.distanceToSquared(center)>reach**2)continue;
         if(isEnemyShot){
           if(target===playerActor){
@@ -4243,17 +4279,19 @@ function updateProjectiles(dt){
   }
 }
 const MOB_STATUS = {stone:"PETRIFICADO",stun:"ATORDOADO",windup:"PREPARANDO ATAQUE",breathCharge:"CARREGANDO RAJADA",breath:"CANALIZANDO RAJADA",flee:"EM FUGA",chase:"PERSEGUINDO",search:"PROCURANDO",kite:"RECUANDO",evade:"RETORNANDO"};
-function updateEnemyHud(dt){
+function updateEnemyHud(){
   const aimed=state.aimEntity&&!state.aimEntity.dead&&!state.aimEntity.factionRetreat?state.aimEntity:null;
-  if(state.combatTargetTime>0)state.combatTargetTime-=dt;
   const e=aimed||(state.combatTargetTime>0&&state.combatTarget&&!state.combatTarget.dead?state.combatTarget:null);
   $("enemyHud").classList.toggle("show",!!e);
   if(!e)return;
   const finisher=regionalFauna[e.type]?.finisher;
   const status=finisher&&vulnerableToFinisher(e)?"Use "+itemName(finisher):MOB_STATUS[e.ai.mode];
-  $("enemyName").textContent=e.name.toUpperCase()+(status?" · "+status:"");
-  $("enemyHp").textContent=`${Math.ceil(e.hp)} / ${e.maxHp}`;
-  $("enemyFill").style.width=clamp(e.hp/e.maxHp*100,0,100)+"%";
+  const name=$("enemyName"),hp=$("enemyHp"),fill=$("enemyFill");
+  const label=e.name.toUpperCase()+(status?" · "+status:""),health=`${Math.ceil(e.hp)} / ${e.maxHp}`;
+  const width=clamp(e.hp/e.maxHp*100,0,100).toFixed(1)+"%";
+  if(name.textContent!==label)name.textContent=label;
+  if(hp.textContent!==health)hp.textContent=health;
+  if(fill.style.width!==width)fill.style.width=width;
 }
 
 const torchLights=[];
@@ -6569,6 +6607,20 @@ function entityAimPoint(target){
   if(target.aquatic)return target.group.position.clone();
   return new THREE.Vector3(target.x,entityAimHeight(target),target.z);
 }
+function hasExtendedCombatBody(e){
+  return !e.aquatic&&(!!e.faction?.god||!!e.ancient?.anchored||!!(e.ancient||e.corruptedBy)&&entityHeight(e)>=2.6);
+}
+function playerCombatPoint(e,eye,dir=null){
+  const point=entityAimPoint(e);
+  if(!hasExtendedCombatBody(e))return point;
+  const dx=eye.x-point.x,dz=eye.z-point.z,gap=Math.hypot(dx,dz);
+  const offset=Math.min(entityRadius(e)*.77,Math.max(0,gap-.25));
+  if(offset>0){point.x+=dx*offset/gap;point.z+=dz*offset/gap}
+  const horizontal=dir?Math.hypot(dir.x,dir.z):0;
+  const y=horizontal>.01?eye.y+dir.y*(gap-offset)/horizontal:eye.y;
+  point.y=clamp(y,e.y+.24,e.y+entityHeight(e)*.82);
+  return point;
+}
 function entityProjectileRadius(actor){
   if(actor.aquatic)return Math.max(.29,actor.profile.extent*.73);
   return actor===playerActor?.59:Math.max(.39,entityRadius(actor)+.13);
@@ -6586,6 +6638,48 @@ const entityTraversal=QuimiCraftAI.createTraversal({
       (!e.persistent&&labBoundsContains(x,z,.75)&&y<LAB_LAYOUT.y+4.2);
   }
 });
+function nearbyMobStandingSpot(e,bx,by,bz){
+  const radius=entityRadius(e);
+  const standingAt=(x,z)=>{
+    if(!hasChunk(Math.floor(x/CHUNK),Math.floor(z/CHUNK)))return null;
+    const y=entityTraversal.standing(e,x,z,by+2.1,by-2.1,radius);
+    return y===null?null:{x,y,z};
+  };
+  const direct=standingAt(bx,bz);
+  if(direct)return direct;
+  for(let ring=1;ring<=2;ring++)for(let dz=-ring;dz<=ring;dz++)for(let dx=-ring;dx<=ring;dx++){
+    if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
+    const spot=standingAt(Math.floor(bx)+dx+.5,Math.floor(bz)+dz+.5);
+    if(spot)return spot;
+  }
+  return null;
+}
+function checkMobTerrain(e,dt){
+  if(e.hop)return false;
+  e.stuckCheck=(e.stuckCheck??(.25+e.phase*.23))-dt;
+  if(e.stuckCheck>0)return !!e.terrainTrapped;
+  e.stuckCheck=1.55+e.phase*.12;
+  if(!loadedForRoutine(e))return !!e.terrainTrapped;
+  if(e.y>=1&&!entityCollidesWorld(e,e.x,e.z)){
+    e.terrainTrapped=false;
+    return false;
+  }
+  const a=e.ai,home=e.birth||a.home;
+  const safe=e.groveSpawnSpec&&!e.bonded?findGroveResidentSpot(e.groveSpawnSpec,65,28,e):
+    nearbyMobStandingSpot(e,e.x,e.y,e.z)??(loadedForRoutine(home)&&validMobPlacement(e,home.x,home.z,home.y)?home:null);
+  a.swing=null;
+  closeDragonBurst(e);
+  if(safe){
+    Object.assign(e,{x:safe.x,y:safe.y,z:safe.z,vx:0,vy:0,vz:0,onGround:true,terrainTrapped:false});
+    if(e.groveSpawnSpec&&!e.bonded)a.home={...safe};
+    Object.assign(a,{goal:null,route:[],routeGoal:null,stalled:0,sidestepTimer:0,sidestepRetry:0});
+    e.group.position.set(e.x,e.y,e.z);
+    if(e.routine)factionRoutine.interrupt(e.routine);
+  }else if(e.persistent||e.birth||e.bonded||e.playerSummon||e.summoned||e.siteActor||e.faction||e.ancient||e.factionSquad){
+    e.terrainTrapped=true;
+  }else removeEntity(e);
+  return true;
+}
 function entityTerrainLimits(e){
   if(e.type==="mountain_goat"||e.type==="scoria_ram")return {up:2,down:3};
   const type=FAUNA_VARIANTS[e.type]?.model??e.type;
@@ -6605,7 +6699,7 @@ function moveEntityWithCollision(e,dx,dz,goal=null){
       continue;
     }
     const ground=entityTraversal.standing(e,x,z,e.y+.10,e.y-limits.down-.12,radius);
-    if(ground!==null&&!entityCollidesWorld(e,x,z)){e.x=x;e.z=z;return true}
+    if(ground!==null&&(ground===e.y||!entityCollidesWorld(e,x,z))){e.x=x;e.z=z;return true}
     if(!e.onGround||e.jumpCooldown>.02)continue;
     const probe=radius+.64;
     const from={x:e.x,y:e.y,z:e.z};
@@ -6643,16 +6737,15 @@ function requestEntityJump(e,urgent=false){
 function updateEntityVerticalMotion(e,dt){
   if(e.flying)return;
   const r=entityRadius(e);
-  const ground=entityTraversal.standing(e,e.x,e.z,e.y+.09,e.y-2.65,r,false)??-Infinity;
-  if(e.y<=ground+.045&&(e.vy||0)<=0){e.y=ground;e.vy=0;e.onGround=true}
-  if(!Number.isFinite(ground))e.onGround=false;
-  if(!e.onGround||(e.vy||0)!==0||e.y>ground+.045){
-    e.vy=Math.max(-28,(e.vy||0)-18.5*dt);
-    const nextY=e.y+e.vy*dt;
-    if(e.vy>0&&entityCollidesWorld(e,e.x,e.z,nextY)){e.vy=0;e.onGround=false}
-    else if(e.vy<=0&&nextY<=ground){e.y=ground;e.vy=0;e.onGround=true}
-    else{e.y=nextY;e.onGround=false}
-  }else e.y=ground
+  if(e.onGround&&!e.vy&&entityTraversal.supports(e.x,e.y,e.z,r))return;
+  const velocity=Math.max(-28,(e.vy||0)-18.5*dt),nextY=e.y+velocity*dt;
+  if(velocity<=0){
+    const ground=entityTraversal.standing(e,e.x,e.z,e.y+.09,nextY-.045,r,false);
+    if(ground!==null){e.y=ground;e.vy=0;e.onGround=true;return}
+  }
+  // A blocked standing position, such as a pillar overlapping one side, can still have solid ground below.
+  if(entityCollidesWorld(e,e.x,e.z,nextY)){e.vy=0;e.onGround=velocity<=0;return}
+  e.y=nextY;e.vy=velocity;e.onGround=false;
 }
 const fishRoot=new THREE.Group();scene.add(fishRoot);
 const fishSchool=[];let fishSpawnClock=0;
@@ -7275,13 +7368,13 @@ function visibleActor(a,b){
   return Math.abs(a.y-b.y)<(a.flying||b.flying||DRAGONS[a.type]||DRAGONS[b.type]?8.5:5.2)&&combatSegmentClear(entityAimPoint(a),entityAimPoint(b));
 }
 function nearbyActor(origin,candidates,maxDistance,filter){
-  let winner=null,dist=maxDistance;
+  let winner=null,distanceSq=maxDistance*maxDistance;
   for(const candidate of candidates){
-    const distance=QuimiCraftAI.range(origin,candidate);
-    if(distance>=dist||!filter(candidate)||!visibleActor(origin,candidate))continue;
-    winner=candidate;dist=distance;
+    const dx=origin.x-candidate.x,dz=origin.z-candidate.z,squared=dx*dx+dz*dz;
+    if(squared>=distanceSq||!filter(candidate)||!visibleActor(origin,candidate))continue;
+    winner=candidate;distanceSq=squared;
   }
-  return winner ? {actor:winner,dist,visible:true} : null;
+  return winner?{actor:winner,dist:Math.sqrt(distanceSq),visible:true}:null;
 }
 function combatTargetAvailable(target){
   if(target===playerActor)return !labSafe()&&!isCreative();
@@ -7585,7 +7678,7 @@ function planEntityRoute(e,goal,matchHeight){
   const a=e.ai;
   if(!e.onGround||a.routeDelay>0||entityPathBudget<=0)return;
   entityPathBudget--;
-  a.routeDelay=.44+Math.random()*.37;
+  a.routeDelay=.70+Math.random()*.40;
   const limits=entityTerrainLimits(e),radius=entityRadius(e);
   a.routeGoal={x:goal.x,y:goal.y,z:goal.z};
   a.route=QuimiCraftAI.findPath(e,goal,(px,pz,h,from)=>entityTraversal.edge(e,from,px,pz,limits,radius),66,matchHeight);
@@ -7600,7 +7693,7 @@ function steerEntity(e,behavior,dt){
   a.pace=lerp(a.pace,behavior.speed*mobMoveMultiplier*(e.frostTime>0?.52:1),ease);
   const goal=behavior.goal;
   const tracking=["chase","search"].includes(a.mode)&&["chase","search"].includes(previousMode);
-  if(!goal||previousMode!==a.mode&&!tracking){a.route=[];a.stalled=0;a.sidestepTimer=0}
+  if(!goal||previousMode!==a.mode&&!tracking){if(a.route.length)a.route=[];a.stalled=0;a.sidestepTimer=0;a.sidestepRetry=0}
   const matchHeight=!!goal&&!e.flying&&["chase","search","return","evade","courtship","follow","routineWalk"].includes(behavior.mode);
   if(goal&&a.routeGoal&&(QuimiCraftAI.range(a.routeGoal,goal)>2.3||matchHeight&&Math.abs(a.routeGoal.y-goal.y)>1.2))a.route=[];
   const radius=entityRadius(e),wpReach=Math.max(.34,radius*.82);
@@ -7636,10 +7729,11 @@ function steerEntity(e,behavior,dt){
   const progress=(e.x-x)*Math.sin(originalAngle)+(e.z-z)*Math.cos(originalAngle);
   const stalled=!moved||progress<pace*dt*.34;
   a.sidestepTimer=Math.max(0,(a.sidestepTimer||0)-dt);
+  a.sidestepRetry=Math.max(0,(a.sidestepRetry||0)-dt);
   if(stalled&&goal&&a.pace>.12){
     a.stalled+=dt;
     if(a.stalled>.12)planEntityRoute(e,goal,matchHeight);
-    if(!moved&&!a.route.length){
+    if(!moved&&!a.route.length&&!a.sidestepRetry){
       if(!a.sidestepDir||a.sidestepTimer<=0){
         a.sidestepDir=a.sidestepDir?-a.sidestepDir:(Math.sin(e.phase)>0?1:-1);
         a.sidestepTimer=.75+Math.random()*.35;
@@ -7652,6 +7746,7 @@ function steerEntity(e,behavior,dt){
           moved=true;break;
         }
       }
+      if(!moved)a.sidestepRetry=.16;
     }
   }else if(moved)a.stalled=Math.max(0,a.stalled-dt);
   if(a.stalled>1.9&&(a.mode==="wander"||a.mode==="patrol")){
@@ -7801,6 +7896,7 @@ function wakeNearbyScreamers(origin,range){
   }
 }
 function updateScreamer(e,dt,now){
+  if(e.dead||e.hp<=0)return;
   e.screamRest=Math.max(0,(e.screamRest||0)-dt);
   if(e.scream>0){
     const s=screamer.sound;
@@ -7809,9 +7905,9 @@ function updateScreamer(e,dt,now){
       e.screamPulse-=dt;
       if(e.screamPulse<=0){
         e.screamPulse=s.pulse;
-        const at=new THREE.Vector3(e.x,e.y+1.04,e.z),distance=at.distanceTo(entityAimPoint(playerActor));
+        const at=new THREE.Vector3(e.x,e.y+1.04,e.z),target=entityAimPoint(playerActor),distance=at.distanceTo(target);
         combatParticles(at,e.plant.light,13,"vapor");
-        if(distance<=s.range&&!labSafe()&&!isCreative()){
+        if(distance<=s.range&&!labSafe()&&!isCreative()&&combatSegmentClear(at,target)){
           const protection=equipmentStat("hearingProtection");
           screamerSound((1-distance/s.range*.57)*(1-protection*.78));
           damagePlayer(s.damage,"grito do Gritador","sonic");
@@ -7913,7 +8009,7 @@ function updateFolklore(e,dt,now,dist){
 const corruptionStatus=$("corruptionStatus"),felStatus=$("felStatus");
 const ancientWhisperEl=$("ancientWhisper"),ancientWhisperSpeaker=$("ancientWhisperSpeaker"),ancientWhisperText=$("ancientWhisperText"),whisperVignette=$("whisperVignette");
 let corruptionExposure=0,corruptionTick=0,ancientSpawnClock=0,ancientSpreadClock=0,ancientOreSpreadClock=0;
-let whisperClock=14,whisperLastAt=0,whisperLastText="",whisperHideTimer=null,whisperVignetteTimer=null;
+let whisperClock=35,whisperLastAt=-Infinity,whisperLastText="",whisperHideTimer=null,whisperVignetteTimer=null;
 const corruptibleSurfaceBlocks=new Set([BLOCK.GRASS,BLOCK.DIRT,BLOCK.SAND,BLOCK.RED_SAND,BLOCK.SNOW,BLOCK.MOSS,BLOCK.PEAT,BLOCK.FROSTED_SOIL,BLOCK.STONE,BLOCK.DEEPSTONE,BLOCK.SLATE,BLOCK.LIMESTONE,BLOCK.BASALT]);
 
 function equippedCorruptedSummary(){
@@ -7929,7 +8025,7 @@ function equippedCorruptedSummary(){
 }
 const hallucinationRoot=new THREE.Group();scene.add(hallucinationRoot);
 const hallucinationMobs=[],hallucinationBlocks=[];
-let visionMobClock=4,visionBlockClock=3,sanityToastAt=0;
+let visionMobClock=8,visionBlockClock=11,sanityToastAt=0;
 
 function nearestFriendlyNaaru(maxDist=26){
   let best=null,bestD=maxDist;
@@ -8191,12 +8287,12 @@ function updateSanity(dt,now){
     const maxBlocks=player.sanity<30?12:player.sanity<48?7:4;
     visionMobClock-=dt;
     if(visionMobClock<=0){
-      visionMobClock=lerp(13,4.2,severity)+Math.random()*3;
+      visionMobClock=lerp(24,11,severity)+Math.random()*5;
       if(hallucinationMobs.length<maxMobs)spawnHallucinationMob();
     }
     visionBlockClock-=dt;
     if(visionBlockClock<=0){
-      visionBlockClock=lerp(11,3.5,severity)+Math.random()*3;
+      visionBlockClock=lerp(28,14,severity)+Math.random()*5;
       if(hallucinationBlocks.length<maxBlocks)spawnHallucinationBlocks();
     }
   }
@@ -8253,7 +8349,7 @@ function updateSanity(dt,now){
 
 function triggerAncientWhisper(context="ambient",profileId=null,force=false){
   if(!state.started&&!state.playing)return {blocked:false,drain:0};
-  const now=performance.now(),minGap=force?1400:6500;
+  const now=performance.now(),minGap=force?1400:30000;
   if(now-whisperLastAt<minGap)return {blocked:false,drain:0};
   whisperLastAt=now;
   const ward=playerLightSanityWard();
@@ -8288,8 +8384,8 @@ function triggerAncientWhisper(context="ambient",profileId=null,force=false){
   const drain=Math.max(1,Math.round(baseDrain*(1-ward)));
   adjustSanity(-drain);
   if(player.sanity<60){
-    visionMobClock=Math.min(visionMobClock,2.4);
-    visionBlockClock=Math.min(visionBlockClock,1.8);
+    visionMobClock=Math.min(visionMobClock,8);
+    visionBlockClock=Math.min(visionBlockClock,11);
   }
   ancientWhisperSound(.85+Math.min(.65,equippedCorruptedSummary().count*.16));
   chatMessage(chosen.speaker,`“${chosen.text}” (−${drain} sanidade)`,{category:"dialogue"});
@@ -8298,15 +8394,20 @@ function triggerAncientWhisper(context="ambient",profileId=null,force=false){
 function updateAncientWhispers(dt){
   const summary=equippedCorruptedSummary();
   if(whisperVignette)whisperVignette.classList.toggle("ambient",summary.count>=2||corruptionExposure>=35||player.sanity<40);
-  if(summary.count===0&&corruptionExposure<25){whisperClock=Math.min(whisperClock,18);return}
+  if(summary.count===0&&corruptionExposure<25){whisperClock=Math.min(whisperClock,35);return}
   if((whisperClock-=dt)>0)return;
-  const base=summary.count>0?Math.max(24,50-summary.count*5.5):36;
-  whisperClock=base+Math.random()*14;
+  const base=summary.count>0?Math.max(60,105-summary.count*7):85;
+  whisperClock=base+Math.random()*25;
   const site=ancients.at(player.pos.x,player.pos.z,45);
   triggerAncientWhisper("ambient",site&&!defeatedSiteActors.has(site.actors[0].id)?site.profile.id:null);
 }
+function canCorruptMob(e){
+  return !e.dead&&!e.factionRetreat&&!e.persistent&&!e.ancient&&!e.corruptedBy&&!e.bonded&&!e.plant&&
+    !e.young&&!e.aquatic&&!e.faction?.anchored&&!e.playerSummon&&!e.spectral;
+}
+let nextCorruptionNoticeAt=0;
 function corruptNearbyMob(e,profile){
-  if(e.dead||e.persistent||e.ancient||e.corruptedBy||e.bonded||e.plant||e.young||e.aquatic||e.faction?.anchored)return false;
+  if(!canCorruptMob(e))return false;
   const oldProfile=e.profile;
   const boostedHp=Math.round((e.maxHp||oldProfile.hp||24)*1.65);
   const boostedStrike=oldProfile.strike
@@ -8324,11 +8425,14 @@ function corruptNearbyMob(e,profile){
   e.maxHp=boostedHp;
   e.hp=Math.min(boostedHp,Math.max(1,Math.round(e.hp*1.65)));
   e.hostile=true;
+  e.provokedByPlayer=true;
   e.corruptedBy=profile.id;
   if(!e.name.includes("Corrompido"))e.name+=" · Corrompido";
   ancientModels.corruptEntity(e,profile);
   combatParticles(entityAimPoint(e),ancientLore.colorNumber(profile.accent),14,"void");
-  if(Math.hypot(e.x-player.pos.x,e.z-player.pos.z)<24&&Math.random()<.55){
+  const now=performance.now();
+  if(now>=nextCorruptionNoticeAt&&Math.hypot(e.x-player.pos.x,e.z-player.pos.z)<24){
+    nextCorruptionNoticeAt=now+24000;
     toast(`${e.name} foi fortalecido pela corrupção!`);
   }
   return true;
@@ -8412,22 +8516,21 @@ function bloomSculkCorruption(cx,cy,cz,strength=14,notify=false){
 }
 function updateAncientSpread(dt){
   if(!state.playing)return;
+  ancientSpreadClock-=dt;
+  ancientOreSpreadClock-=dt;
+  if(ancientSpreadClock>0&&ancientOreSpreadClock>0)return;
   const sources=activeAncientSources();
-  if(!sources.length)return;
-  // 1. Corrupt & empower nearby mobs
-  if((ancientSpreadClock-=dt)<=0){
-    ancientSpreadClock=1.35;
-    let corrupted=0;
-    for(const src of sources){
+  if(!sources.length){ancientSpreadClock=ancientOreSpreadClock=.6;return}
+  if(ancientSpreadClock<=0){
+    ancientSpreadClock=6;
+    corruptOne: for(const src of sources){
       for(const e of entities){
-        if(e.dead||e.persistent||e.ancient||e.corruptedBy||e.bonded||e.plant||e.young||e.aquatic||e.faction?.anchored)continue;
-        const dist=Math.hypot(e.x-src.x,e.z-src.z);
+        if(!canCorruptMob(e))continue;
         const nearMouth=src.mouth&&Math.hypot(e.x-src.mouth.x,e.z-src.mouth.z)<22;
-        if(dist<=src.radius||nearMouth){
-          if(corruptNearbyMob(e,src.profile)&&++corrupted>=2)break;
+        if(nearMouth||Math.hypot(e.x-src.x,e.z-src.z)<=src.radius){
+          if(corruptNearbyMob(e,src.profile))break corruptOne;
         }
       }
-      if(corrupted>=2)break;
     }
     // Subtle dark particles rising from already-corrupted mobs
     if(settings.particles>0){
@@ -8438,9 +8541,8 @@ function updateAncientSpread(dt){
       }
     }
   }
-  // 2. Spread corruption to nearby ores & organic Sculk tendrils/crusts around Old Gods
-  if((ancientOreSpreadClock-=dt)<=0){
-    ancientOreSpreadClock=1.75;
+  if(ancientOreSpreadClock<=0){
+    ancientOreSpreadClock=5;
     const dirty=new Map();
     let changed=0,lightPlaced=false;
     for(const src of sources){
@@ -8502,7 +8604,8 @@ const PEACEFUL_ORDERS=new Set(["light","druid","alchemist","villager",grove.orde
 let felExposure=0,felTick=0,felRecovery=0,factionSpawnClock=0,elementalRiftClock=0;
 const playerFaction={ally:null,rep:Object.fromEntries(ALL_FACTION_ORDERS.map(order=>[order,0])),betrayWarnings:0};
 const factionRetreatUntil=new Map();
-const factionWar={patrolClock:240,invasionClock:420,eventClock:300,activeInvasion:null,activeSkirmish:null,activeEvent:null,pendingInvasion:null,squadCounter:0};
+const factionEventRest=10*60;
+const factionWar={autoEventClock:8*60,activeInvasion:null,activeSkirmish:null,activeEvent:null,pendingInvasion:null,squadCounter:0};
 function factionLeader(e){
   const leader=factions.leaders[e.faction?.order];
   return leader?.type===e.type&&!e.playerSummon?leader:null;
@@ -8968,6 +9071,7 @@ function factionSquadBehavior(e,behavior){
 }
 function updateFactionWar(dt,now){
   if(!state.playing||!settings.mobs)return;
+  const busy=factionWar.pendingInvasion||factionWar.activeInvasion||factionWar.activeSkirmish||factionWar.activeEvent;
   if(factionWar.pendingInvasion&&now>=factionWar.pendingInvasion.nextAt){
     const pend=factionWar.pendingInvasion;
     pend.tries++;
@@ -8993,32 +9097,19 @@ function updateFactionWar(dt,now){
     factionWar.activeEvent=null;
     updateFactionHud();
   }
-  if(!factionWar.activeInvasion){
-    factionWar.invasionClock-=dt;
-    if(factionWar.invasionClock<=0){
-      factionWar.invasionClock=540+Math.random()*300;
-      const nearSite=factionWorld.nearby(player.pos.x,player.pos.z,82)[0];
-      if(nearSite)startFortressInvasion(nearSite,null,false);
-    }
+  if(busy){
+    factionWar.autoEventClock=Math.max(factionWar.autoEventClock,factionEventRest);
+    return;
   }
-  if(!factionWar.activeEvent&&!factionWar.activeInvasion&&!factionWar.activeSkirmish){
-    factionWar.eventClock-=dt;
-    if(factionWar.eventClock<=0){
-      factionWar.eventClock=420+Math.random()*260;
-      if(!labBoundsContains(player.pos.x,player.pos.z,24)&&!inVillage(player.pos.x,player.pos.z,18)&&!player.inWater&&terrainHeight(player.pos.x,player.pos.z)>=WATER_LEVEL+1){
-        startFactionOwnEvent();
-      }
-    }
+  if((factionWar.autoEventClock-=dt)>0)return;
+  const {x,z}=player.pos;
+  if(player.inWater||labBoundsContains(x,z,24)||inVillage(x,z,18)||terrainHeight(x,z)<WATER_LEVEL+1){
+    factionWar.autoEventClock=45;
+    return;
   }
-  if(!factionWar.activeSkirmish&&!factionWar.activeInvasion&&!factionWar.activeEvent){
-    factionWar.patrolClock-=dt;
-    if(factionWar.patrolClock<=0){
-      factionWar.patrolClock=360+Math.random()*240;
-      if(!labBoundsContains(player.pos.x,player.pos.z,24)&&!inVillage(player.pos.x,player.pos.z,18)&&!player.inWater&&terrainHeight(player.pos.x,player.pos.z)>=WATER_LEVEL+1){
-        spawnFactionPatrol();
-      }
-    }
-  }
+  const roll=Math.random(),site=roll<.30?factionWorld.nearby(x,z,82)[0]:null;
+  const result=site?startFortressInvasion(site):roll<.65?startFactionOwnEvent():spawnFactionPatrol();
+  factionWar.autoEventClock=result.ok?factionEventRest+Math.random()*4*60:60;
 }
 function updateFactionHud(){
   const btn=$("factionHudBtn");
@@ -10077,12 +10168,14 @@ function updateEntities(dt,now){
       continue;
     }
     if(e.birth&&dist>Math.min(60,settings.render*CHUNK*1.4)){removeEntity(e);continue}
-    if(!e.persistent&&(!e.playerSummon&&dist>settings.render*CHUNK*1.5||e.y<1||labBoundsContains(e.x,e.z,1)&&e.y<=LAB_LAYOUT.y+4)){
+    if(!e.persistent&&(!e.playerSummon&&dist>settings.render*CHUNK*1.5||labBoundsContains(e.x,e.z,1)&&e.y<=LAB_LAYOUT.y+4)){
       removeEntity(e);continue;
     }
     if((e.ancientSite||e.factionSite||e.elementalRiftSite||e.dragonLair)&&(!settings.mobs||Math.hypot(dist,e.y-player.pos.y)>(e.ancientSite?45:e.factionSite||e.dragonLair?63:53))){
       removeEntity(e);continue;
     }
+    if(!e.meteorRise&&!e.ancient?.anchored&&!e.faction?.anchored&&
+      (dist<=72||!e.persistent)&&checkMobTerrain(e,dt))continue;
     if(stepCreatureStun(e,dt)){
       if(e.routine)factionRoutine.interrupt(e.routine);
       clearAncientAttack(e);clearElementalPower(e);if(!e.stoneSkin)moveMobAfterHit(e,dt);continue
@@ -10151,31 +10244,6 @@ function updateEntities(dt,now){
     e.group.rotation.z=lerp(e.group.rotation.z,0,Math.min(1,8*dt));
     e.jumpCooldown=Math.max(0,e.jumpCooldown-dt);
     e.frostTime=Math.max(0,(e.frostTime||0)-dt);
-    e.stuckCheck=(e.stuckCheck??1.8)-dt;
-    if(e.stuckCheck<=0&&!e.flying&&!e.hop){
-      e.stuckCheck=1.8+Math.random()*.5;
-      if(e.y<1||entityCollidesWorld(e,e.x,e.z)){
-        // The stuck-recovery path must also avoid teleporting village Arvorosos onto roofs.
-        if(e.groveSpawnSpec&&!e.bonded){
-          const safe=findGroveResidentSpot(e.groveSpawnSpec,65,28,e);
-          if(!safe){removeEntity(e);continue}
-          Object.assign(e,safe,{vy:0,vx:0,vz:0,onGround:true,hop:null});
-          a.home={...safe};e.group.position.set(e.x,e.y,e.z);
-          if(e.routine)factionRoutine.interrupt(e.routine);
-          continue;
-        }
-        const h=e.alchemy?e.ai.home.y:findStandingY(e.x,e.z,Math.max(2,e.y+2));
-        if(validMobPlacement(e,e.x,e.z,h)){
-          e.y=h;e.vy=0;e.onGround=true;
-        }else if(e.persistent)Object.assign(e,a.home,{vy:0,vx:0,vz:0,onGround:true});
-        else if(e.birth)Object.assign(e,{x:e.birth.x,y:e.birth.y,z:e.birth.z,vy:0,vx:0,vz:0,onGround:true});
-        else if(e.summoned||e.faction||e.ancient||e.factionSquad||e.factionSite||e.ancientSite){
-          const safe=findSafeMobSpot(e,e.x,e.z,e.y,false,4);
-          if(safe){e.x=safe.x;e.y=safe.y;e.z=safe.z;e.vy=0;e.vx=0;e.vz=0;e.onGround=true}
-          else{e.y=Math.max(h,e.y+.5);e.vy=0;e.onGround=true}
-        }else{removeEntity(e);continue}
-      }
-    }
     if(e.bonded&&!e.hostile&&!a.returnTo){
       if(DRAGONS[e.type]){
         steerDragon(e,{mode:"idle",speed:0,rest:true},dt);
@@ -10228,7 +10296,9 @@ function updateEntities(dt,now){
     e.group.position.set(e.x,visualY,e.z);
     e.group.rotation.y=DRAGONS[e.type]?e.angle+Math.PI:
       turnToward(e.group.rotation.y,e.angle+Math.PI,1-Math.exp(-dt*(behavior.aim?18:pace>.07?10.5:6)));
-    animateEntityRig(e,dt,now,pace);
+    e.poseElapsed=(e.poseElapsed||0)+dt;
+    const poseInterval=dist>48?.12:dist>28?.065:0;
+    if(e.poseElapsed>=poseInterval){animateEntityRig(e,e.poseElapsed,now,pace);e.poseElapsed=0}
     if(e.routine?.action==="workshop"&&settings.particles>0&&dist<22&&Math.random()<dt*1.7){
       const focus=e.routine.room.focus||e;
       const tint=regionalFauna[e.type]?.glow??(e.faction?parseInt((factions.orderMeta[e.faction.order]?.color||"#ffbe55").slice(1),16):0xbb7bff);
@@ -10859,7 +10929,8 @@ function updateInteraction(){
   const held=selectedItem();
   const prefix=touchInput?"Interagir":action?.kind.startsWith("vehicle")||QuimiCraftAlchemy.potions[held]||exterminationTools[held]||activeHuntUtilities.has(held)?"E":"E ou botão direito";
   const deck=state.deckTarget,build=deck?.kind==="deck"?"Colocar no piso do barco":deck?.kind==="deckBlock"?"Quebrar bloco do convés":null;
-  el.textContent=build?(touchInput?"Usar":deck.kind==="deck"?"Botão direito":"F ou clique")+" · "+build:action?prefix+" · "+action.label:"";
+  const text=build?(touchInput?"Usar":deck.kind==="deck"?"Botão direito":"F ou clique")+" · "+build:action?prefix+" · "+action.label:"";
+  if(el.textContent!==text)el.textContent=text;
   el.classList.toggle("show",!!action||!!build);
 }
 function interact(action=interactionAction()){
@@ -11253,11 +11324,11 @@ addBox(root,labDoor.minX-.42,y+1.62,front+.12,.26,3.24,.42,metal);
   root.traverse(object=>{if(object.isMesh){object.castShadow=settings.shadows>0;object.receiveShadow=settings.shadows>0;object.visible=true;if(object.material&&!Array.isArray(object.material)&&!object.material.transparent){object.material.opacity=1;object.material.depthWrite=true;object.material.depthTest=true;object.material.colorWrite=true}}})
 }
 function updateLabDecor(now,dt){
-  if(labAtomRoot){
+  if(labDecorRoot?.visible&&labAtomRoot){
     labAtomRoot.rotation.y=now*.00035;
-    labAtomRoot.children.slice(1).forEach((r,i)=>r.rotation.z+=(.12+i*.048)*dt);
+    for(let i=1;i<labAtomRoot.children.length;i++)labAtomRoot.children[i].rotation.z+=(.12+(i-1)*.048)*dt;
   }
-  if(labCryoCore){
+  if(labDecorRoot?.visible&&labCryoCore){
     labCryoCore.rotation.y=now*.0007;
     labCryoCore.scale.setScalar(1+Math.sin(now*.003)*.06);
   }
@@ -12385,8 +12456,9 @@ function movePlayerToTeleport(dest){
   if(riding)leaveMount(true);
   if(vehicles.current())leaveVehicle(true);
   player.pos.set(dest.x,dest.y,dest.z);player.vel.set(0,0,0);player.fallStart=player.pos.y;player.onGround=false;
-  if(dest.look){player.yaw=Math.atan2(dest.x-dest.look.x-.5,dest.z-dest.look.z-.5);player.pitch=-.12}
+  if(dest.look){player.yaw=Math.atan2(dest.x-dest.look.x-.5,dest.z-dest.look.z-.5);player.pitch=dest.pitch??-.12}
   forwardChunks={x:0,z:0};ensureChunks(true);
+  renderer.shadowMap.needsUpdate=true;
 }
 const commandEngine=QuimiCraftCommands.create({
   buildRegistries:buildCommandRegistries,
@@ -12462,6 +12534,23 @@ const commandEngine=QuimiCraftCommands.create({
     return {ok:true,msg:`Teleportado para ${x.toFixed(1)}, ${player.pos.y.toFixed(1)}, ${z.toFixed(1)}`};
   },
   teleportNamed(place){
+    const templeRelic=["glaives","glaive_aurora","glaive_ocaso"].includes(place);
+    const caveRelic=place==="conclave"||place==="limiar_polar";
+    if(templeRelic||caveRelic){
+      const dest=templeRelic?transformations.teleportDestination(place):conclave.teleportDestination(place);
+      if(!dest)return {ok:false,msg:"O local dessa relíquia está indisponível nesta semente."};
+      const {y}=dest,arrival=new THREE.Vector3();
+      for(const [dx,dz] of [[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]){
+        const x=dest.x+dx,z=dest.z+dz;
+        if(!solidAt(x,y-.1,z))continue;
+        const feet=getBlock(x,y,z),head=getBlock(x,y+1,z);
+        if(BDEF[feet]?.liquid||BDEF[head]?.liquid||feet===BLOCK.FIRE||head===BLOCK.FIRE)continue;
+        if(collides(arrival.set(x,y,z),1.72))continue;
+        movePlayerToTeleport({...dest,x,z});
+        return {ok:true,msg:`Teleportado para ${dest.label} (${Math.floor(x)}, ${y}, ${Math.floor(z)})`};
+      }
+      return {ok:false,msg:`A área de chegada de ${dest.label} está obstruída.`};
+    }
     const ancient=ancientLore.profiles.some(profile=>profile.id===place);
     const site=ancient&&ancients.list().find(site=>site.profile.id===place);
     if(ancient&&!site)return {ok:false,msg:"A entrada dessa caverna está indisponível nesta semente."};
@@ -12848,6 +12937,7 @@ function syncMobileControls(){
   if(!touchInput)return;const visible=!!(state.playing&&!uiBlocking());if(visible===mobileControlsVisible)return;mobileControlsVisible=visible;$("mobileControls")?.classList.toggle("active",visible)
 }
 const colorNight=new THREE.Color(0x071326),colorDawn=new THREE.Color(0xd8795c),colorDay=new THREE.Color(0x8bc8e7),colorFog=new THREE.Color(),waterTint=new THREE.Color();
+const winterFog=new THREE.Color(0xc2d4e4),autumnFog=new THREE.Color(0xb78b69),rainFog=new THREE.Color(0x465a74),snowFog=new THREE.Color(0xb5c8d5),sunPos=new THREE.Vector3();
 const climateGroup=new THREE.Group();scene.add(climateGroup);
 const precipMax=230,precipPositions=new Float32Array(precipMax*6),snowPositions=new Float32Array(precipMax*3);
 const rainGeo=new THREE.BufferGeometry(),snowGeo=new THREE.BufferGeometry();
@@ -12939,7 +13029,8 @@ function updateClimateState(dt,now){
     climateState.season=season;if(initialReady){for(const ch of chunks.values())rebuildChunk(ch.cx,ch.cz);toast(`Nova estação: ${SEASONS[season]}`)}
   }
   const weather=currentWeather();if(weather!==climateState.lastWeather){climateState.lastWeather=weather;const txt={clear:"Céu aberto",rain:"Chuva",snow:"Neve",storm:"Tempestade elétrica"}[weather];if(initialReady)toast(`Clima: ${txt}`)}
-  const badge=$("climateBadge");if(badge&&state.started&&labSafe())badge.textContent="Laboratório Carbono · Área segura";else if(badge)badge.textContent=`${SEASONS[season]} · ${{clear:"Ensolarado",rain:"Chuva",snow:"Neve",storm:"Tempestade"}[weather]}`;
+  const badge=$("climateBadge"),label=labSafe()?"Laboratório Carbono · Área segura":`${SEASONS[season]} · ${{clear:"Ensolarado",rain:"Chuva",snow:"Neve",storm:"Tempestade"}[weather]}`;
+  if(badge.textContent!==label)badge.textContent=label;
   if(state.started)updatePrecipitation(dt,now,weather);
   return weather
 }
@@ -12972,6 +13063,7 @@ function updateTerrainVisibility(fogDistance){
   terrainVisibility={x,z,range};
   for(const ch of chunks.values())ch.group.visible=chunkWithinFog(ch.cx,ch.cz,terrainVisibility);
 }
+let nextClockRefresh=0;
 function updateCycle(dt,now){
   if(!state.paused){
     state.day+=dt/DAY_SECONDS;
@@ -12986,13 +13078,13 @@ function updateCycle(dt,now){
   }
   const weather=updateClimateState(dt,now),season=currentSeason();
   const ang=state.day*TAU,solar=Math.sin(ang),day=clamp((solar+.12)/.32,0,1),dusk=Math.pow(1-Math.abs(clamp(solar,-1,1)),6),cx=state.started?player.pos.x:spawn.x,cz=state.started?player.pos.z:spawn.z;
-  const sunPos=new THREE.Vector3(Math.cos(ang)*105,solar*105,Math.sin(ang*.73)*55);sunOrb.position.set(cx+sunPos.x,player.pos.y+sunPos.y,cz+sunPos.z);moonOrb.position.set(cx-sunPos.x,player.pos.y-sunPos.y,cz-sunPos.z);
+  sunPos.set(Math.cos(ang)*105,solar*105,Math.sin(ang*.73)*55);sunOrb.position.set(cx+sunPos.x,player.pos.y+sunPos.y,cz+sunPos.z);moonOrb.position.set(cx-sunPos.x,player.pos.y-sunPos.y,cz-sunPos.z);
   sunLight.position.set(cx+(solar>=-.06?sunPos.x:-sunPos.x),player.pos.y+Math.abs(sunPos.y)+18,cz+(solar>=-.06?sunPos.z:-sunPos.z));sunLight.target.position.set(cx,player.pos.y,cz);sunLight.target.updateMatrixWorld();sunLight.intensity=lerp(.16,1.35,day);sunLight.color.set(day>.3?0xffedce:0x8ca9d8);hemi.intensity=lerp(.19,.72,day);hemi.color.set(day>.3?0xbde4ff:0x324a78);hemi.groundColor.set(day>.25?0x3a422c:0x11172a);
   colorFog.copy(colorNight).lerp(colorDay,day);if(dusk>.05)colorFog.lerp(colorDawn,dusk*.56);renderer.toneMappingExposure=lerp(.69,1.08,day);
-  if(season===3)colorFog.lerp(new THREE.Color(0xc2d4e4),day*.26);
-  if(season===2)colorFog.lerp(new THREE.Color(0xb78b69),day*.16);
-  if(weather==="rain"||weather==="storm"){colorFog.lerp(new THREE.Color(0x465a74),.38);renderer.toneMappingExposure*=.84}
-  if(weather==="snow"){colorFog.lerp(new THREE.Color(0xb5c8d5),.2);}
+  if(season===3)colorFog.lerp(winterFog,day*.26);
+  if(season===2)colorFog.lerp(autumnFog,day*.16);
+  if(weather==="rain"||weather==="storm"){colorFog.lerp(rainFog,.38);renderer.toneMappingExposure*=.84}
+  if(weather==="snow")colorFog.lerp(snowFog,.2);
   sky.position.copy(camera.position);skyMat.uniforms.uTime.value=state.day;
   const overcast=weather==="storm"?.94:weather==="rain"?.64:weather==="snow"?.58:0;
   skyMat.uniforms.uOvercast.value=lerp(skyMat.uniforms.uOvercast.value,overcast,Math.min(1,dt*3.3));
@@ -13044,7 +13136,8 @@ function updateCycle(dt,now){
   const waterFog=cameraSubmerged?fluidFlow.blendWaterFog(camera.position.x,camera.position.z,waterFogProfile):null;
   submergedSeconds=cameraSubmerged?submergedSeconds+(state.playing?dt:0):0;
   sky.visible=!cameraSubmerged&&!cameraInLava;
-  stars.visible=cloudGroup.visible=sky.visible&&settings.clouds;
+  cloudGroup.visible=sky.visible&&settings.clouds;
+  stars.visible=cloudGroup.visible&&nightVis>0;
   if(lightningMesh)lightningMesh.visible=sky.visible;
   if(cameraInLava){
     sunOrb.visible=moonOrb.visible=fakeMoonA.visible=fakeMoonB.visible=rainVisual.visible=snowVisual.visible=false;
@@ -13069,7 +13162,12 @@ function updateCycle(dt,now){
   updateUnderwaterUI(clarity,colorFog);
   const fog=cameraInLava?{near:.18,far:2.8}:horizon.fogRange(visibleRenderRange(dt),CHUNK,weather,clarity,submergedSeconds,waterFog?.visibility);
   scene.fog.near=fog.near;scene.fog.far=fog.far;
-  if(state.started)updateTerrainVisibility(cameraInLava?CHUNK*2:fog.far);
+  updateTerrainVisibility(cameraInLava?CHUNK*2:fog.far);
+  if(labDecorRoot){
+    const projection=camera.projectionMatrix.elements;
+    const fogRadius=fog.far*Math.hypot(1,1/projection[0],1/projection[5]);
+    labDecorRoot.visible=labBoundsContains(camera.position.x,camera.position.z,Math.max(fogRadius+8,settings.shadows?84:0));
+  }
   scene.fog.color.copy(colorFog);scene.background.copy(colorFog);
   skyMat.uniforms.uHorizon.value.copy(colorFog);
   for(const material of [waterMat,lavaMat]){
@@ -13077,7 +13175,17 @@ function updateCycle(dt,now){
     material.uniforms.uFogNear.value=fog.near;
     material.uniforms.uFogFar.value=fog.far;
   }
-  const hours=(state.day*24+6)%24,hh=Math.floor(hours),mm=Math.floor((hours-hh)*60);$("timeLabel").textContent=`${String(hh).padStart(2,"0")}:${String(mm).padStart(2,"0")}`;$("dayLabel").textContent=`DIA ${state.dayCount}`;const arcX=clamp((Math.cos(ang-Math.PI)+1)*50,4,96),arcY=Math.max(0,Math.abs(solar)*17);$("orb").style.left=arcX+"%";$("orb").style.bottom=(arcY-4)+"px";$("orb").style.background=solar>=0?"#ffd77a":"#d9eaff";$("orb").style.boxShadow=`0 0 10px ${solar>=0?"#ffd77a":"#d9eaff"}`;
+  if(now>=nextClockRefresh){
+    nextClockRefresh=now+100;
+    const hours=(state.day*24+6)%24,hh=Math.floor(hours),mm=Math.floor((hours-hh)*60);
+    const time=`${String(hh).padStart(2,"0")}:${String(mm).padStart(2,"0")}`,dayLabel=`DIA ${state.dayCount}`,orb=$("orb");
+    if($("timeLabel").textContent!==time)$("timeLabel").textContent=time;
+    if($("dayLabel").textContent!==dayLabel)$("dayLabel").textContent=dayLabel;
+    orb.style.left=clamp((Math.cos(ang-Math.PI)+1)*50,4,96)+"%";
+    orb.style.bottom=(Math.abs(solar)*17-4)+"px";
+    orb.style.background=solar>=0?"#ffd77a":"#d9eaff";
+    orb.style.boxShadow=`0 0 10px ${solar>=0?"#ffd77a":"#d9eaff"}`;
+  }
   lightClock+=dt;
   if(state.started&&lightClock>1.2){
     lightClock=0;
@@ -13131,19 +13239,54 @@ function verifyLaboratoryOnEntry(){
   return report.valid
 }
 function bubble(pos){if(settings.particles===0)return;const m=new THREE.Mesh(new THREE.SphereGeometry(.035+Math.random()*.045,6,5),new THREE.MeshBasicMaterial({color:0xa7eaff,transparent:true,opacity:.48,wireframe:true}));m.position.set(pos.x+(Math.random()-.5)*.55,pos.y+.4+Math.random(),pos.z+(Math.random()-.5)*.55);m.userData.v=new THREE.Vector3((Math.random()-.5)*.08,.38+Math.random()*.3,(Math.random()-.5)*.08);m.userData.life=.7+Math.random()*.8;particleGroup.add(m);particles.push(m)}
+let nextMenuFrame=0,nextHudRefresh=0,lastShadowFrame=-Infinity;
 function animate(now){
-  requestAnimationFrame(animate);const elapsed=Math.max(0,(now-state.lastFrame)/1000),dt=clamp(elapsed,.001,.035);state.lastFrame=now;processChunks();
+  requestAnimationFrame(animate);
+  const elapsed=Math.max(0,(now-state.lastFrame)/1000),dt=clamp(elapsed,.001,.035);
+  state.lastFrame=now;
+  if(state.started||worldBoot.running)processChunks();
+  updateGameplayFPS(now);
   if(state.catalog)return;
-  if(state.playing){updateFieldAir(dt);updateAfflictions(dt);if(!gasBlackout)playerInput.turn(keys,dt);updateLabDecor(now,Math.min(.28,elapsed));updatePhysics(dt);updateQueuedPlacement(dt);updateFluids(dt);alchemyPlay.tick(dt);tickPlayerActivities(dt);professions.update(dt);updateFish(dt,now);ensureChunks();updateTarget(dt);updateEntities(dt,now);updateProjectiles(dt);updateDragonBursts(dt);updateDrops(dt,now);updateEnemyHud(dt);updateInteraction();const nearLab=labBoundsContains(player.pos.x,player.pos.z,3);if(nearLab&&!wasNearLaboratory)verifyLaboratoryOnEntry();wasNearLaboratory=nearLab;bubbleClock+=dt;if(player.inWater&&bubbleClock>.17){bubbleClock=0;bubble(player.pos)}if(now-lastWorldSaveAt>10000){lastWorldSaveAt=now;saveWorldState()}}else if(!state.started)updateMenu(now);else updatePlayerCamera(dt,false);
+  // The opaque loader covers the canvas until the player enters the world.
+  if(state.loading||state.awaitingEntry)return;
+  if(!state.started){
+    if(now<nextMenuFrame)return;
+    nextMenuFrame=now+32;
+    updateMenu(now);
+    renderer.toneMappingExposure=1.02;
+    renderer.render(menuBackdrop.scene,menuBackdrop.camera);
+    return;
+  }
+  const refreshHud=now>=nextHudRefresh;
+  if(state.playing){
+    updateFieldAir(dt);updateAfflictions(dt);
+    if(!gasBlackout)playerInput.turn(keys,dt);
+    updateLabDecor(now,Math.min(.28,elapsed));
+    updatePhysics(dt);updateQueuedPlacement(dt);updateFluids(dt);alchemyPlay.tick(dt);tickPlayerActivities(dt);professions.update(dt);
+    updateFish(dt,now);ensureChunks();updateTarget(dt);updateEntities(dt,now);updateProjectiles(dt);updateDragonBursts(dt);updateDrops(dt,now);
+    if(state.combatTargetTime>0)state.combatTargetTime-=dt;
+    if(refreshHud){updateInteraction();updateEnemyHud()}
+    const nearLab=labBoundsContains(player.pos.x,player.pos.z,3);
+    if(nearLab&&!wasNearLaboratory)verifyLaboratoryOnEntry();
+    wasNearLaboratory=nearLab;
+    bubbleClock+=dt;
+    if(player.inWater&&bubbleClock>.17){bubbleClock=0;bubble(player.pos)}
+    if(now-lastWorldSaveAt>10000){lastWorldSaveAt=now;saveWorldState()}
+    explorationSurvey.reveal(player.pos.x,player.pos.z);
+  }else updatePlayerCamera(dt,false);
   gridBuild.update(dt);
   updateMobDamageFlashes(now,dt);
   transformations.animate(dt,now);
-  if(state.playing)explorationSurvey.reveal(player.pos.x,player.pos.z);
-  syncMobileControls();updateVehicleHud();updateMapGuide();updateGameplayFPS(now);updateCycle(dt,now);frontierFx.update(dt);aquaticFx.update(dt);updateParticles(dt);updateHud();
-  if(!state.started&&!state.loading&&menuBackdrop){
-    renderer.toneMappingExposure=1.02;
-    renderer.render(menuBackdrop.scene,menuBackdrop.camera);
-  }else renderer.render(scene,camera);
+  syncMobileControls();
+  if(refreshHud||vehicles.current()!==shownVehicle)updateVehicleHud();
+  if(refreshHud){nextHudRefresh=now+80;updateMapGuide()}
+  updateCycle(dt,now);frontierFx.update(dt);aquaticFx.update(dt);updateParticles(dt);updateHud();
+  const shadowInterval=settings.shadows===1?72:48;
+  if(settings.shadows&&(renderer.shadowMap.needsUpdate||now-lastShadowFrame>=shadowInterval)){
+    renderer.shadowMap.needsUpdate=true;
+    lastShadowFrame=now;
+  }
+  renderer.render(scene,camera);
 }
 const alchemyExchange=(need,out)=>transactInventory(need,out,LIQUID_REAGENT_PROFILES);
 const alchemyProgress=QuimiCraftAlchemy.createProgress({

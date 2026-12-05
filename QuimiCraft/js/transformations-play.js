@@ -53,6 +53,13 @@ const transformations=(()=>{
       combatSegmentClear(eye,new THREE.Vector3(relic.x+.5,relic.y+.35,relic.z+.5)));
   }
 
+  function teleportDestination(place){
+    if(!temple)return null;
+    if(place==="glaives")return {...temple.mouth,x:temple.mouth.x+.5,z:temple.mouth.z+.5,label:rules.templeName,look:temple.site};
+    const relic=temple.relics[place==="glaive_aurora"?0:1];
+    return {x:relic.x+.5,y:relic.y-1,z:relic.z+2.5,label:itemName(relic.id),look:relic,pitch:.27};
+  }
+
   function claimRelic(relic){
     if(!relic||nearbyRelic()?.id!==relic.id)return;
     if(settings.mobs&&!defeatedSiteActors.has(temple.guards[relic.index].id))return toast("Derrote o guardião desta câmara.");
@@ -74,13 +81,15 @@ const transformations=(()=>{
       const old=relicModels.get(relic.id);
       if(old&&(claimed.has(relic.id)||dist>=48)){scene.remove(old);relicModels.delete(relic.id)}
       if(dist>=48||claimed.has(relic.id)||relicModels.has(relic.id))continue;
-      const model=playerModels.item(relic.id,"drop");model.scale.setScalar(1.36);
-      model.position.set(relic.x+.5,relic.y+.4,relic.z+.5);scene.add(model);relicModels.set(relic.id,model);
+      const model=playerModels.item(relic.id,"drop");model.scale.setScalar(.88);
+      model.position.set(relic.x+.5,relic.y+1.37,relic.z+.5);scene.add(model);relicModels.set(relic.id,model);
     }
     if(!settings.mobs||dist>42||Math.abs(player.pos.y-mouth.y)>14)return;
     for(const guard of guards){
       if(defeatedSiteActors.has(guard.id)||entities.some(actor=>actor.siteActor===guard.id)||!loadedForRoutine(guard))continue;
-      const actor=createEntity(guard.type,guard.x+.5,guard.z+.5,false,{y:guard.y},false,false);
+      const spot=nearbyMobStandingSpot({type:guard.type,dimensions:factions.creatures[guard.type]},guard.x+.5,guard.y,guard.z+.5);
+      if(!spot)continue;
+      const actor=createEntity(guard.type,spot.x,spot.z,false,{y:spot.y},false,false);
       actor.siteActor=guard.id;actor.provokedByPlayer=true;actor.hostile=true;
     }
   }
@@ -327,7 +336,7 @@ const transformations=(()=>{
     [...$("formSkillButtons").children].forEach((button,i)=>button.onclick=()=>cast(i));
   }
 
-  return {prepare,load,save:()=>({claimed:[...claimed],temple:templeSite}),wire,panel,cast,reset,tick,animate,movement,syncTemple,absorb,riteFx,claimRelic,
+  return {prepare,load,save:()=>({claimed:[...claimed],temple:templeSite}),wire,panel,cast,reset,tick,animate,movement,syncTemple,absorb,riteFx,claimRelic,teleportDestination,
     interaction:()=>{const relic=nearbyRelic();return relic?{kind:"arminothRelic",label:"Retirar "+itemName(relic.id),value:relic}:null},
     column:(x,z)=>temple?.column(x,z),desertAt:(x,z)=>!!templeSite&&Math.hypot(x-templeSite.x,z-templeSite.z)<=30,
     landmark:()=>temple&&discoveredSites.has("arminoth:temple")?{...temple.mouth,name:rules.templeName}:null,

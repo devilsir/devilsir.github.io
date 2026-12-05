@@ -1,0 +1,1711 @@
+[
+  {
+    "id": "br-native:entity:jerry",
+    "key": "jerry",
+    "type": "entity",
+    "name": "Jerry",
+    "category": "Entidades",
+    "source": "BackRooms/models/arara_azul.glb",
+    "clips": [
+      "No poleiro",
+      "Grasnar e bater asas",
+      "Voo",
+      "Planando",
+      "Decolagem e pouso",
+      "Fala",
+      "Interior da boca e língua",
+      "Comendo sementes (garra)",
+      "Tentando segurar (garra)",
+      "Ataque (bicada)",
+      "Ataque rasante (voo)",
+      "Controle mental (roxo)",
+      "Andando no chão",
+      "Idle no chão"
+    ],
+    "hasMotion": true,
+    "note": "Entidade 7: parece uma pequena arara-azul, mas fala, pensa como gente e atravessa níveis.\n\nQuem TOCA em Jerry sem domá-lo antes sofre lavagem cerebral irreversível e vira Seguidor.\n\nOfereça sementes de girassol (ou Água de Amêndoas) ANTES de qualquer contato: domado, ele vira seu amigo. Sem isso, afaste-se em silêncio e não fale mal dele."
+  },
+  {
+    "id": "br-native:entity:clark",
+    "key": "clark",
+    "type": "entity",
+    "name": "Capitão Clark",
+    "category": "Entidades",
+    "source": "BackRooms/models/gmod_captain_clark_pill_pack_model.glb",
+    "clips": [
+      "Em repouso",
+      "Patrulha",
+      "Perseguição",
+      "Bote"
+    ],
+    "hasMotion": true,
+    "note": "Pirata perdido no Nível 0. Manca numa perna de pau (é lento: dá pra fugir andando) e assobia uma cantiga quando patrulha.\n\nEnxerga e ouve bem. A cantiga denuncia onde ele está; quando o assobio para, ele te viu.\n\nNão confere esconderijos se não te viu entrar. Desligar a câmera tira a luz do REC que te denuncia."
+  },
+  {
+    "id": "br-native:entity:watcher",
+    "key": "watcher",
+    "type": "entity",
+    "name": "O Observado",
+    "category": "Entidades",
+    "source": "BackRooms/engine/entity/stalker.js",
+    "clips": [
+      "Em repouso",
+      "Patrulha",
+      "Perseguição",
+      "Bote",
+      "Congelar sob observação"
+    ],
+    "hasMotion": true,
+    "note": "Figura pálida dos Escritórios e dos Arquivos.\n\nSó se move quando ninguém está olhando para ele. No escuro, ele anda.\n\nRecue encarando. Lanterna acesa sobre ele = estátua."
+  },
+  {
+    "id": "br-native:entity:lightseer",
+    "key": "lightseer",
+    "type": "entity",
+    "name": "Mariposa",
+    "category": "Entidades",
+    "source": "BackRooms/engine/entity/stalker.js",
+    "clips": [
+      "Em repouso",
+      "Patrulha",
+      "Perseguição",
+      "Bote"
+    ],
+    "hasMotion": true,
+    "note": "Vulto de olhos enormes no Depósito e na Subestação.\n\nSó enxerga no claro: luminárias e a sua lanterna.\n\nLanterna e câmera desligadas, pelas sombras: ela passa direto."
+  },
+  {
+    "id": "br-native:entity:listener",
+    "key": "listener",
+    "type": "entity",
+    "name": "O Ouvinte",
+    "category": "Entidades",
+    "source": "BackRooms/engine/entity/stalker.js",
+    "clips": [
+      "Em repouso",
+      "Patrulha",
+      "Perseguição",
+      "Bote"
+    ],
+    "hasMotion": true,
+    "note": "Criatura cega de cabeça achatada. Túneis, Hotel e Arquivos.\n\nCaça só pelo som. Correr é morte; agachado você quase não existe.\n\nBarulho longe (construir, coletar, tiros) o atrai para outro lado."
+  },
+  {
+    "id": "br-native:entity:Isso não é a lua",
+    "key": "Isso não é a lua",
+    "type": "entity",
+    "name": "Isso não é a lua",
+    "category": "Entidades",
+    "source": "BackRooms/models/that_isnt_the_moon_by_micheal_ramstead.glb",
+    "clips": [
+      "Em repouso",
+      "Patrulha",
+      "Perseguição",
+      "Bote"
+    ],
+    "hasMotion": true,
+    "note": "A \"lua\" sobre o Subúrbio. Não é a lua.\n\nEnxerga longe nas ruas abertas.\n\nAnde junto às casas e não pare sob o céu."
+  },
+  {
+    "id": "br-native:entity:Os Convidados",
+    "key": "Os Convidados",
+    "type": "entity",
+    "name": "Os Convidados",
+    "category": "Entidades",
+    "source": "BackRooms/engine/entity/stalker.js",
+    "clips": [
+      "Em repouso",
+      "Patrulha",
+      "Perseguição",
+      "Bote"
+    ],
+    "hasMotion": true,
+    "note": "Sorrisos amarelos do Level Fun. Dormem até alguém mexer nas coisas.\n\nPegar itens pode acordá-los. =)\n\nSe acordarem, não corra em linha reta: eles são rápidos no aberto."
+  },
+  {
+    "id": "br-native:entity:O Perseguidor",
+    "key": "O Perseguidor",
+    "type": "entity",
+    "name": "O Perseguidor",
+    "category": "Entidades",
+    "source": "BackRooms/engine/entity/stalker.js",
+    "clips": [
+      "Em repouso",
+      "Patrulha",
+      "Perseguição",
+      "Bote"
+    ],
+    "hasMotion": true,
+    "note": "Algo corre atrás de você no corredor vermelho do Nível !.\n\nNunca desiste. Só a porta EXIT salva.\n\nA adrenalina faz o fôlego durar mais aqui. Não olhe para trás."
+  },
+  {
+    "id": "br-native:entity:A Sombra",
+    "key": "A Sombra",
+    "type": "entity",
+    "name": "A Sombra",
+    "category": "Entidades",
+    "source": "BackRooms/engine/entity/stalker.js",
+    "clips": [
+      "Em repouso",
+      "Patrulha",
+      "Perseguição",
+      "Bote"
+    ],
+    "hasMotion": true,
+    "note": "Silhueta negra de olhos vermelhos.\n\nPatrulha, investiga barulhos e persegue quem vê.\n\nPainéis ocos e armários te escondem — se não te viram entrar."
+  },
+  {
+    "id": "br-native:room:lobby",
+    "key": "lobby",
+    "type": "room",
+    "name": "O Saguão",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "O primeiro andar de quem cai da realidade. O carpete úmido atravessa salões amarelos, divisórias e escritórios deslocados. O assobio do Capitão Clark às vezes é o único ruído além dos fluorescentes."
+  },
+  {
+    "id": "br-native:room:warehouse",
+    "key": "warehouse",
+    "type": "room",
+    "name": "Zona Habitável — Depósito",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "O chamado Nível 1 cresceu entre paletes, estantes de carga e trechos habitados. Um dos primeiros santuários dos Seguidores foi montado aqui, entre corredores que a Mariposa evita quando escurecem."
+  },
+  {
+    "id": "br-native:room:pipes",
+    "key": "pipes",
+    "type": "room",
+    "name": "Túneis de Tubulação",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "O Nível 2 corre pelas entranhas das Backrooms. Tubulações e galerias de serviço carregam ruídos de longe. Perto das penas azuis, os Seguidores guardam outra entrada para a Sala do Jerry."
+  },
+  {
+    "id": "br-native:room:substation",
+    "key": "substation",
+    "type": "room",
+    "name": "Subestação Elétrica",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Transformadores, cabos e chaves pesadas alimentam equipamentos de destino desconhecido. As interrupções espalham escuridão pelo setor, alterando como as entidades caçam."
+  },
+  {
+    "id": "br-native:room:office",
+    "key": "office",
+    "type": "room",
+    "name": "Escritório Liminal",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Mesas, copiadoras e salas de conferência parecem prontas para um expediente interrompido. A figura pálida conhecida como O Observado circula entre os postos vazios."
+  },
+  {
+    "id": "br-native:room:hotel",
+    "key": "hotel",
+    "type": "room",
+    "name": "Hotel Clássico",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Papel de parede, móveis clássicos e portas numeradas marcam corredores que imitam um hotel antigo. Ouve-se alguém batendo do outro lado de algumas portas, mesmo quando atrás delas há só parede."
+  },
+  {
+    "id": "br-native:room:suburbs",
+    "key": "suburbs",
+    "type": "room",
+    "name": "Subúrbio Noturno",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Ruas residenciais e casas escuras se repetem sob um céu que não amanhece. Os registros avisam que a figura luminosa acima das ruas acompanha quem fica exposto."
+  },
+  {
+    "id": "br-native:room:poolrooms",
+    "key": "poolrooms",
+    "type": "room",
+    "name": "Poolrooms",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [
+      "Em repouso",
+      "Ondulação da água"
+    ],
+    "hasMotion": true,
+    "note": "Azulejos claros refletem água e luz entre colunas, passagens e salas alagadas. Alguns ralos conduzem a outros andares. É um dos poucos setores sem entidade hostil própria."
+  },
+  {
+    "id": "br-native:room:fun",
+    "key": "fun",
+    "type": "room",
+    "name": "Sala da Festa  =)",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Balões, presentes e brinquedos foram deixados para uma festa sem fim. Os Convidados podem acordar quando alguém recolhe pertences daqui."
+  },
+  {
+    "id": "br-native:room:archives",
+    "key": "archives",
+    "type": "room",
+    "name": "Estantes Infinitas",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Estantes, mesas de leitura e registros de outros níveis se acumulam sem ordem conhecida. O Ouvinte e O Observado obrigam visitantes a escolher entre silêncio e vigilância."
+  },
+  {
+    "id": "br-native:room:hub",
+    "key": "hub",
+    "type": "room",
+    "name": "Entroncamento de Portas",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "O Entroncamento é um corredor de portas numeradas que volta a ligar setores distantes. As rotas comuns abrem livremente. Outras foram travadas com chave ou código."
+  },
+  {
+    "id": "br-native:room:shelter:meg",
+    "key": "shelter:meg",
+    "type": "room",
+    "name": "Posto Avançado · M.E.G.",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Um posto mantido por exploradores. A M.E.G. oferece orientação e abrigo, enquanto a B.N.T.G. usa seus postos para compra, venda e coleta de registros."
+  },
+  {
+    "id": "br-native:room:shelter:bntg",
+    "key": "shelter:bntg",
+    "type": "room",
+    "name": "Posto Avançado · B.N.T.G.",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Um posto mantido por exploradores. A M.E.G. oferece orientação e abrigo, enquanto a B.N.T.G. usa seus postos para compra, venda e coleta de registros."
+  },
+  {
+    "id": "br-native:room:emergency",
+    "key": "emergency",
+    "type": "room",
+    "name": "CORRA.",
+    "category": "Salas e níveis",
+    "source": "BackRooms/game/level/build.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Quando as lâmpadas mudam para vermelho, o corredor vira uma corrida pela sobrevivência. O Perseguidor aparece atrás do visitante e a porta EXIT marca a rota de fuga."
+  },
+  {
+    "id": "br-native:door:wood",
+    "key": "wood",
+    "type": "door",
+    "name": "Porta de madeira",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Este acabamento também aparece em passagens fora de contexto que levam a Subúrbio Noturno. Uma porta comum com a mesma folha pode abrir para outra sala ou estar trancada."
+  },
+  {
+    "id": "br-native:door:hotel",
+    "key": "hotel",
+    "type": "door",
+    "name": "Porta de hotel",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Este acabamento também aparece em passagens fora de contexto que levam a Hotel Clássico. Uma porta comum com a mesma folha pode abrir para outra sala ou estar trancada."
+  },
+  {
+    "id": "br-native:door:party",
+    "key": "party",
+    "type": "door",
+    "name": "Porta da festa",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Este acabamento também aparece em passagens fora de contexto que levam a Sala da Festa  =). Uma porta comum com a mesma folha pode abrir para outra sala ou estar trancada."
+  },
+  {
+    "id": "br-native:door:office",
+    "key": "office",
+    "type": "door",
+    "name": "Porta de escritório",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Este acabamento também aparece em passagens fora de contexto que levam a Escritório Liminal. Uma porta comum com a mesma folha pode abrir para outra sala ou estar trancada."
+  },
+  {
+    "id": "br-native:door:metal",
+    "key": "metal",
+    "type": "door",
+    "name": "Porta metálica",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Este acabamento também aparece em passagens fora de contexto que levam a Zona Habitável — Depósito. Uma porta comum com a mesma folha pode abrir para outra sala ou estar trancada."
+  },
+  {
+    "id": "br-native:door:reinforced",
+    "key": "reinforced",
+    "type": "door",
+    "name": "Porta reforçada",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Este acabamento também aparece em passagens fora de contexto que levam a Subestação Elétrica. Uma porta comum com a mesma folha pode abrir para outra sala ou estar trancada."
+  },
+  {
+    "id": "br-native:door:hospital",
+    "key": "hospital",
+    "type": "door",
+    "name": "Porta hospitalar",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Folha lavável usada nos corredores de azulejo. É encontrada entre salas e em vãos lacrados."
+  },
+  {
+    "id": "br-native:door:hub:00",
+    "key": "hub:00",
+    "type": "door",
+    "name": "Porta 00 do Entroncamento",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Rota registrada para O Saguão. A passagem é de livre acesso."
+  },
+  {
+    "id": "br-native:door:hub:01",
+    "key": "hub:01",
+    "type": "door",
+    "name": "Porta 01 do Entroncamento",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Rota registrada para Zona Habitável — Depósito. A passagem é de livre acesso."
+  },
+  {
+    "id": "br-native:door:hub:02",
+    "key": "hub:02",
+    "type": "door",
+    "name": "Porta 02 do Entroncamento",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Rota registrada para Túneis de Tubulação. A fechadura exige a chave correspondente."
+  },
+  {
+    "id": "br-native:door:hub:03",
+    "key": "hub:03",
+    "type": "door",
+    "name": "Porta 03 do Entroncamento",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Rota registrada para Subestação Elétrica. O teclado exige um código encontrado nos registros."
+  },
+  {
+    "id": "br-native:door:hub:04",
+    "key": "hub:04",
+    "type": "door",
+    "name": "Porta 04 do Entroncamento",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Rota registrada para Escritório Liminal. A passagem é de livre acesso."
+  },
+  {
+    "id": "br-native:door:hub:05",
+    "key": "hub:05",
+    "type": "door",
+    "name": "Porta 05 do Entroncamento",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Rota registrada para Hotel Clássico. A fechadura exige a chave correspondente."
+  },
+  {
+    "id": "br-native:door:hub:09",
+    "key": "hub:09",
+    "type": "door",
+    "name": "Porta 09 do Entroncamento",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Rota registrada para Subúrbio Noturno. O teclado exige um código encontrado nos registros."
+  },
+  {
+    "id": "br-native:door:hub:37",
+    "key": "hub:37",
+    "type": "door",
+    "name": "Porta 37 do Entroncamento",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Rota registrada para Poolrooms. A fechadura exige a chave correspondente."
+  },
+  {
+    "id": "br-native:door:hub:FUN",
+    "key": "hub:FUN",
+    "type": "door",
+    "name": "Porta FUN do Entroncamento",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Rota registrada para Sala da Festa  =). O teclado exige um código encontrado nos registros."
+  },
+  {
+    "id": "br-native:door:hub:ARQ",
+    "key": "hub:ARQ",
+    "type": "door",
+    "name": "Porta ARQ do Entroncamento",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Rota registrada para Estantes Infinitas. A fechadura exige a chave correspondente."
+  },
+  {
+    "id": "br-native:door:drain",
+    "key": "drain",
+    "type": "door",
+    "name": "Ralo de passagem",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Os ralos anômalos da piscina descem além do que a profundidade da sala permite."
+  },
+  {
+    "id": "br-native:door:manhole",
+    "key": "manhole",
+    "type": "door",
+    "name": "Bueiro",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Uma das rotas de serviço do Subúrbio. O poço pode levar aos Túneis de Tubulação."
+  },
+  {
+    "id": "br-native:door:trapdoor",
+    "key": "trapdoor",
+    "type": "door",
+    "name": "Alçapão",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Uma tampa disfarçada no piso da festa. Atrás dela há uma descida anômala."
+  },
+  {
+    "id": "br-native:door:elevator",
+    "key": "elevator",
+    "type": "door",
+    "name": "Elevador de passagem",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "A cabine pode cruzar para outro setor quando instalada como passagem anômala. Prefira os indicadores fixos para viajar entre andares do mesmo nível."
+  },
+  {
+    "id": "br-native:door:exit",
+    "key": "exit",
+    "type": "door",
+    "name": "Saída de emergência",
+    "category": "Portas e passagens",
+    "source": "BackRooms/game/level/doors.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "A porta EXIT encerra a perseguição do Nível !. Luzes vermelhas e sirenes indicam que a rota deve ser percorrida sem parar."
+  },
+  {
+    "id": "br-native:build:wall",
+    "key": "wall",
+    "type": "build",
+    "name": "Parede",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Bloqueia passagem e visão."
+  },
+  {
+    "id": "br-native:build:window",
+    "key": "window",
+    "type": "build",
+    "name": "Janela",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Parede com vidro: dá para vigiar."
+  },
+  {
+    "id": "br-native:build:floor",
+    "key": "floor",
+    "type": "build",
+    "name": "Piso",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Também serve de ponte sobre a água."
+  },
+  {
+    "id": "br-native:build:ceiling",
+    "key": "ceiling",
+    "type": "build",
+    "name": "Teto",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Cobre a célula."
+  },
+  {
+    "id": "br-native:build:gate",
+    "key": "gate",
+    "type": "build",
+    "name": "Portão",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Abre e fecha com E."
+  },
+  {
+    "id": "br-native:build:fence",
+    "key": "fence",
+    "type": "build",
+    "name": "Cerca",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Barreira baixa e barata."
+  },
+  {
+    "id": "br-native:build:masonry",
+    "key": "masonry",
+    "type": "build",
+    "name": "Muro",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "O mais resistente."
+  },
+  {
+    "id": "br-native:build:bars",
+    "key": "bars",
+    "type": "build",
+    "name": "Grade",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Resistente, mas dá para ver através."
+  },
+  {
+    "id": "br-native:build:stonewall",
+    "key": "stonewall",
+    "type": "build",
+    "name": "Parede de pedra",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Blocos de pedra assentados. Bem mais forte que madeira."
+  },
+  {
+    "id": "br-native:build:stonefloor",
+    "key": "stonefloor",
+    "type": "build",
+    "name": "Piso de pedra",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Lajes de pedra. Também serve de ponte."
+  },
+  {
+    "id": "br-native:build:barricade",
+    "key": "barricade",
+    "type": "build",
+    "name": "Barricada de pedras",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Monte de pedras até a cintura: entidades batem, você pula por cima."
+  },
+  {
+    "id": "br-native:build:irongate",
+    "key": "irongate",
+    "type": "build",
+    "name": "Portão de ferro",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Grades de ferro com pontas. Abre e fecha com E."
+  },
+  {
+    "id": "br-native:build:armorwall",
+    "key": "armorwall",
+    "type": "build",
+    "name": "Parede blindada",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Chapa de aço rebitada sobre pedra. A mais resistente."
+  },
+  {
+    "id": "br-native:build:autodoor",
+    "key": "autodoor",
+    "type": "build",
+    "name": "Porta automática",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Abrir e fechar"
+    ],
+    "hasMotion": true,
+    "note": "Abre sozinha para você; entidades batem."
+  },
+  {
+    "id": "br-native:build:turret",
+    "key": "turret",
+    "type": "build",
+    "name": "Metralhadora automática",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Rastrear alvo"
+    ],
+    "hasMotion": true,
+    "note": "Rajadas curtas em entidades até 13 m. Elas vêm destruí-la."
+  },
+  {
+    "id": "br-native:build:flamer",
+    "key": "flamer",
+    "type": "build",
+    "name": "Lança-chamas automático",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Rastrear alvo"
+    ],
+    "hasMotion": true,
+    "note": "Curto alcance (4,6 m). Superaquece e precisa esfriar."
+  },
+  {
+    "id": "br-native:build:spikes",
+    "key": "spikes",
+    "type": "build",
+    "name": "Estacas de ferro",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Entidade que pisa se fere e fica lenta (e vem quebrar as estacas). Você passa por cima."
+  },
+  {
+    "id": "br-native:build:alarm",
+    "key": "alarm",
+    "type": "build",
+    "name": "Alarme de latas",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Alarme"
+    ],
+    "hasMotion": true,
+    "note": "Latas numa corda: chacoalham quando algo passa. Você é avisado."
+  },
+  {
+    "id": "br-native:build:anchor",
+    "key": "anchor",
+    "type": "build",
+    "name": "Marco da base",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Ativar"
+    ],
+    "hasMotion": true,
+    "note": "Você é \"lembrado\" aqui ao morrer."
+  },
+  {
+    "id": "br-native:build:bed",
+    "key": "bed",
+    "type": "build",
+    "name": "Cama",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "E: dormir (recupera sanidade e energia)."
+  },
+  {
+    "id": "br-native:build:radio",
+    "key": "radio",
+    "type": "build",
+    "name": "Rádio",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Girar manivela / pedalar"
+    ],
+    "hasMotion": true,
+    "note": "E: liga/desliga. Precisa de energia."
+  },
+  {
+    "id": "br-native:build:campfire",
+    "key": "campfire",
+    "type": "build",
+    "name": "Fogueira",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Ativar"
+    ],
+    "hasMotion": true,
+    "note": "E: acender (isqueiro/fósforo) e pôr lenha. Luz, calor (+sanidade) e queima entidades."
+  },
+  {
+    "id": "br-native:build:forge",
+    "key": "forge",
+    "type": "build",
+    "name": "Forja",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Ativar"
+    ],
+    "hasMotion": true,
+    "note": "E: funde 3 Sucata + 1 Madeira em 2 Barras de ferro (precisa de fogo)."
+  },
+  {
+    "id": "br-native:build:workbench",
+    "key": "workbench",
+    "type": "build",
+    "name": "Bancada de trabalho",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "E: fabricar armas, munição, molotov, sinalizador, corda; recarregar o isqueiro."
+  },
+  {
+    "id": "br-native:build:crank",
+    "key": "crank",
+    "type": "build",
+    "name": "Carregador a manivela",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Girar manivela / pedalar"
+    ],
+    "hasMotion": true,
+    "note": "E: girar a manivela (+carga, cansa pouco)."
+  },
+  {
+    "id": "br-native:build:pedal",
+    "key": "pedal",
+    "type": "build",
+    "name": "Bicicleta geradora",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "E: pedalar (+muita carga, cansa e faz barulho)."
+  },
+  {
+    "id": "br-native:build:battery",
+    "key": "battery",
+    "type": "build",
+    "name": "Bateria",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Guarda a energia da rede (100)."
+  },
+  {
+    "id": "br-native:build:lamp",
+    "key": "lamp",
+    "type": "build",
+    "name": "Lâmpada",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Pendurada no teto. Acende com energia."
+  },
+  {
+    "id": "br-native:build:generator",
+    "key": "generator",
+    "type": "build",
+    "name": "Gerador a diesel",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Ativar"
+    ],
+    "hasMotion": true,
+    "note": "E: abastecer (1 Combustível = 2 min). Carrega a rede sozinho, mas faz barulho."
+  },
+  {
+    "id": "br-native:build:floodlight",
+    "key": "floodlight",
+    "type": "build",
+    "name": "Holofote",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [
+      "Em repouso",
+      "Ativar"
+    ],
+    "hasMotion": true,
+    "note": "Luz forte numa direção (gire com R). Gasta bastante energia."
+  },
+  {
+    "id": "br-native:build:cable",
+    "key": "cable",
+    "type": "build",
+    "name": "Cabo de rede",
+    "category": "Construções",
+    "source": "BackRooms/game/building/pieces.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Liga as peças de energia (células vizinhas)."
+  },
+  {
+    "id": "br-native:item:battery",
+    "key": "battery",
+    "type": "item",
+    "name": "Pilha",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Recarrega 50% da bateria da lanterna."
+  },
+  {
+    "id": "br-native:item:almond_water",
+    "key": "almond_water",
+    "type": "item",
+    "name": "Água de Amêndoas",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/models/almond_water_from_backrooms.glb",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Líquido levemente adocicado. Acalma a mente (+35% sanidade) e hidrata (+15% energia)."
+  },
+  {
+    "id": "br-native:item:ration",
+    "key": "ration",
+    "type": "item",
+    "name": "Ração enlatada",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Lata sem rótulo. Restaura 40% de energia."
+  },
+  {
+    "id": "br-native:item:sunflower_seeds",
+    "key": "sunflower_seeds",
+    "type": "item",
+    "name": "Sementes de girassol",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Um saquinho de sementes torradas. Dizem que é a única coisa que acalma Jerry, a arara-azul — ofereça ANTES de qualquer toque. Comer: +10% energia."
+  },
+  {
+    "id": "br-native:item:jerry_pamphlet",
+    "key": "jerry_pamphlet",
+    "type": "item",
+    "name": "Panfleto de Jerry",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Papel azul fotocopiado. Use para ler. Os Seguidores espalham estes panfletos para atrair exploradores."
+  },
+  {
+    "id": "br-native:item:part",
+    "key": "part",
+    "type": "item",
+    "name": "Peça eletrônica",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Relés, capacitores e fios da Subestação. Moeda de troca e componente de portas automáticas e defesas."
+  },
+  {
+    "id": "br-native:item:wood",
+    "key": "wood",
+    "type": "item",
+    "name": "Madeira",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Tábuas e cadeiras desmontadas. Paredes, pisos, tetos, janelas, cercas. Muita no Nível 0, no Hotel e nos Arquivos."
+  },
+  {
+    "id": "br-native:item:scrap",
+    "key": "scrap",
+    "type": "item",
+    "name": "Sucata de metal",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Chapas, canos e parafusos. Grades, portões, portas e defesas. Depósito, Túneis e Subestação."
+  },
+  {
+    "id": "br-native:item:brick",
+    "key": "brick",
+    "type": "item",
+    "name": "Tijolos e azulejos",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Para erguer muros resistentes. Poolrooms, Depósito, Subestação e Subúrbio."
+  },
+  {
+    "id": "br-native:item:fuel",
+    "key": "fuel",
+    "type": "item",
+    "name": "Combustível",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Galões de diesel. Alimenta o lança-chamas automático. Túneis e Subúrbio."
+  },
+  {
+    "id": "br-native:item:tape",
+    "key": "tape",
+    "type": "item",
+    "name": "Fita VHS",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Cada vídeo gravado com a câmera (tecla R) usa uma fita. Fotos (clique) são de graça. Comerciantes vendem."
+  },
+  {
+    "id": "br-native:item:record",
+    "key": "record",
+    "type": "item",
+    "name": "Registro antigo",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Pasta de documentos dos Arquivos. Comerciantes e postos pagam bem."
+  },
+  {
+    "id": "br-native:item:package",
+    "key": "package",
+    "type": "item",
+    "name": "Pacote lacrado",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Entrega entre abrigos. Leve até um comerciante B.N.T.G. no Escritório."
+  },
+  {
+    "id": "br-native:item:diary",
+    "key": "diary",
+    "type": "item",
+    "name": "Diário perdido",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Diário encharcado de um explorador. Entregue a um guarda M.E.G."
+  },
+  {
+    "id": "br-native:item:key_hub_02",
+    "key": "key_hub_02",
+    "type": "item",
+    "name": "Chave do Hub — 02",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Abre a porta 02 do Hub (Túneis de Tubulação)."
+  },
+  {
+    "id": "br-native:item:key_hub_05",
+    "key": "key_hub_05",
+    "type": "item",
+    "name": "Chave do Hub — 05",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Abre a porta 05 do Hub (Hotel)."
+  },
+  {
+    "id": "br-native:item:key_hub_37",
+    "key": "key_hub_37",
+    "type": "item",
+    "name": "Chave do Hub — 37",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Abre a porta 37 do Hub (Poolrooms)."
+  },
+  {
+    "id": "br-native:item:key_hub_arq",
+    "key": "key_hub_arq",
+    "type": "item",
+    "name": "Chave do Hub — ARQ",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Abre a porta ARQ do Hub (Arquivos)."
+  },
+  {
+    "id": "br-native:item:stone",
+    "key": "stone",
+    "type": "item",
+    "name": "Pedra",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Blocos de concreto e pedras soltas. Paredes de pedra, barricadas, piso, fogueira e forja. Túneis, Depósito, Subúrbio e entulho de paredes quebradas."
+  },
+  {
+    "id": "br-native:item:iron",
+    "key": "iron",
+    "type": "item",
+    "name": "Barra de ferro",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Vergalhões e barras. Portão de ferro, parede blindada, estacas, bancada, gerador. Funda 3 Sucata na Forja para fazer 2."
+  },
+  {
+    "id": "br-native:item:copper",
+    "key": "copper",
+    "type": "item",
+    "name": "Fio de cobre",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Bobinas arrancadas de painéis. Gerador a diesel e holofote. Subestação e Túneis."
+  },
+  {
+    "id": "br-native:item:ammo",
+    "key": "ammo",
+    "type": "item",
+    "name": "Munição .38",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Balas para o revólver. Faça mais na Bancada (2 Sucata + 1 Peça = 6)."
+  },
+  {
+    "id": "br-native:item:lighter",
+    "key": "lighter",
+    "type": "item",
+    "name": "Isqueiro",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [
+      "Em repouso",
+      "Demonstração de chama"
+    ],
+    "hasMotion": true,
+    "note": "Tecla L: acende/apaga uma chama pequena (luz quente, acalma um pouco). Acende fogueiras, a forja e o pavio do molotov. Gasta fluido; recarregue com 1 Combustível na Bancada."
+  },
+  {
+    "id": "br-native:item:matches",
+    "key": "matches",
+    "type": "item",
+    "name": "Fósforos",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [
+      "Em repouso",
+      "Demonstração de chama"
+    ],
+    "hasMotion": true,
+    "note": "Cada um queima ~12 s (tecla L sem isqueiro). Acende fogueiras e a forja. Uma caixa traz 8."
+  },
+  {
+    "id": "br-native:item:flare",
+    "key": "flare",
+    "type": "item",
+    "name": "Sinalizador",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [
+      "Em repouso",
+      "Demonstração de chama"
+    ],
+    "hasMotion": true,
+    "note": "Tecla 5: arremessa. Queima vermelho por 40 s e chia alto — entidades vão investigar o barulho (distração). Ilumina bem."
+  },
+  {
+    "id": "br-native:item:molotov",
+    "key": "molotov",
+    "type": "item",
+    "name": "Coquetel molotov",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [
+      "Em repouso",
+      "Demonstração de chama"
+    ],
+    "hasMotion": true,
+    "note": "Tecla 6: acende o pavio e arremessa (precisa de isqueiro ou fósforo). Fogo por 7 s que queima entidades. Bancada: 1 Combustível + 1 Corda."
+  },
+  {
+    "id": "br-native:item:cereal_bar",
+    "key": "cereal_bar",
+    "type": "item",
+    "name": "Barra de cereais",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Tecla 4. Doce e crocante: +25% energia, fôlego cheio e +5% sanidade."
+  },
+  {
+    "id": "br-native:item:rope",
+    "key": "rope",
+    "type": "item",
+    "name": "Corda",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Corda de náilon (10 m). Na borda de um buraco para o andar de baixo: E para descer sem se machucar. Também vai no molotov e no alarme de latas."
+  },
+  {
+    "id": "br-native:item:bat",
+    "key": "bat",
+    "type": "item",
+    "name": "Bastão de beisebol",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [
+      "Em repouso",
+      "Demonstração de golpe"
+    ],
+    "hasMotion": true,
+    "note": "X: empunhar. Clique: golpe que atordoa entidades (dano 22). Cansa um pouco a cada golpe."
+  },
+  {
+    "id": "br-native:item:nailbat",
+    "key": "nailbat",
+    "type": "item",
+    "name": "Bastão com pregos",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [
+      "Em repouso",
+      "Demonstração de golpe"
+    ],
+    "hasMotion": true,
+    "note": "O bastão com pregos de sucata. Golpe pesado (dano 34). Bancada: Bastão + 2 Sucata."
+  },
+  {
+    "id": "br-native:item:pipe",
+    "key": "pipe",
+    "type": "item",
+    "name": "Cano de metal",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [
+      "Em repouso",
+      "Demonstração de golpe"
+    ],
+    "hasMotion": true,
+    "note": "Pesado e barulhento (dano 26). Bancada: 1 Ferro + 1 Sucata."
+  },
+  {
+    "id": "br-native:item:crowbar",
+    "key": "crowbar",
+    "type": "item",
+    "name": "Pé de cabra",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [
+      "Em repouso",
+      "Demonstração de golpe"
+    ],
+    "hasMotion": true,
+    "note": "Arma (dano 24, rápida) e ferramenta: arromba portas trancadas (E) — às vezes há suprimentos atrás. Bancada: 2 Ferro."
+  },
+  {
+    "id": "br-native:item:pistol",
+    "key": "pistol",
+    "type": "item",
+    "name": "Revólver .38",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [
+      "Em repouso",
+      "Demonstração de recuo"
+    ],
+    "hasMotion": true,
+    "note": "X: empunhar. Clique: atira (dano 55, longe). MUITO barulhento — tudo no andar escuta. Usa Munição .38."
+  },
+  {
+    "id": "br-native:item:camcorder",
+    "key": "camcorder",
+    "type": "item",
+    "name": "Filmadora VHS",
+    "category": "Ferramentas e itens",
+    "source": "BackRooms/game/items.js",
+    "clips": [
+      "Em repouso",
+      "Gravando"
+    ],
+    "hasMotion": true,
+    "note": "Nando levou a filmadora ao jantar e a usou no corredor antes da queda. Nas Backrooms ela fotografa, grava fitas e documenta entidades e situações para o diário."
+  },
+  {
+    "id": "br-native:furniture:sofa",
+    "key": "sofa",
+    "type": "furniture",
+    "name": "Sofá",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Sofá encontrado em salas mobiliadas pelo gerador. Pode aparecer em conjuntos coerentes, isolado em corredores ou fora de escala em arranjos anômalos."
+  },
+  {
+    "id": "br-native:furniture:armchair",
+    "key": "armchair",
+    "type": "furniture",
+    "name": "Poltrona",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Poltrona encontrado em salas mobiliadas pelo gerador. Pode aparecer em conjuntos coerentes, isolado em corredores ou fora de escala em arranjos anômalos."
+  },
+  {
+    "id": "br-native:furniture:woodChair",
+    "key": "woodChair",
+    "type": "furniture",
+    "name": "Cadeira de madeira",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Cadeira de madeira encontrado em salas mobiliadas pelo gerador. Pode aparecer em conjuntos coerentes, isolado em corredores ou fora de escala em arranjos anômalos."
+  },
+  {
+    "id": "br-native:furniture:stool",
+    "key": "stool",
+    "type": "furniture",
+    "name": "Banqueta",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Banqueta encontrado em salas mobiliadas pelo gerador. Pode aparecer em conjuntos coerentes, isolado em corredores ou fora de escala em arranjos anômalos."
+  },
+  {
+    "id": "br-native:furniture:officeChair",
+    "key": "officeChair",
+    "type": "furniture",
+    "name": "Cadeira de escritório",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Cadeira de escritório encontrado em salas mobiliadas pelo gerador. Pode aparecer em conjuntos coerentes, isolado em corredores ou fora de escala em arranjos anômalos."
+  },
+  {
+    "id": "br-native:furniture:table",
+    "key": "table",
+    "type": "furniture",
+    "name": "Mesa",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Mesa encontrado em salas mobiliadas pelo gerador. Pode aparecer em conjuntos coerentes, isolado em corredores ou fora de escala em arranjos anômalos."
+  },
+  {
+    "id": "br-native:furniture:coffeeTable",
+    "key": "coffeeTable",
+    "type": "furniture",
+    "name": "Mesa de centro",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Mesa de centro encontrado em salas mobiliadas pelo gerador. Pode aparecer em conjuntos coerentes, isolado em corredores ou fora de escala em arranjos anômalos."
+  },
+  {
+    "id": "br-native:furniture:crtTV",
+    "key": "crtTV",
+    "type": "furniture",
+    "name": "Televisão de tubo",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "A tela de tubo sobrevive em salas de estar, depósitos e montagens impossíveis. Em certos arranjos a TV foi empilhada com móveis de outros setores."
+  },
+  {
+    "id": "br-native:furniture:floorLamp",
+    "key": "floorLamp",
+    "type": "furniture",
+    "name": "Abajur de chão",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Abajur de chão encontrado em salas mobiliadas pelo gerador. Pode aparecer em conjuntos coerentes, isolado em corredores ou fora de escala em arranjos anômalos."
+  },
+  {
+    "id": "br-native:furniture:dresser",
+    "key": "dresser",
+    "type": "furniture",
+    "name": "Cômoda",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Cômoda encontrado em salas mobiliadas pelo gerador. Pode aparecer em conjuntos coerentes, isolado em corredores ou fora de escala em arranjos anômalos."
+  },
+  {
+    "id": "br-native:furniture:bookshelf",
+    "key": "bookshelf",
+    "type": "furniture",
+    "name": "Estante",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "As estantes dos Arquivos servem de divisória e de esconderijo visual para o que anda além delas."
+  },
+  {
+    "id": "br-native:furniture:cardboardBox",
+    "key": "cardboardBox",
+    "type": "furniture",
+    "name": "Caixa de papelão",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Volumes vazios reaparecem no Depósito e nos Escritórios. Caixas acumuladas podem estreitar um corredor."
+  },
+  {
+    "id": "br-native:furniture:mattress",
+    "key": "mattress",
+    "type": "furniture",
+    "name": "Colchão",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Colchões largados dão sinais de ocupação antiga em cômodos e abrigos improvisados."
+  },
+  {
+    "id": "br-native:furniture:tvStand",
+    "key": "tvStand",
+    "type": "furniture",
+    "name": "Rack de televisão",
+    "category": "Mobília",
+    "source": "BackRooms/game/furniture/models.js",
+    "clips": [],
+    "hasMotion": false,
+    "note": "Rack de televisão encontrado em salas mobiliadas pelo gerador. Pode aparecer em conjuntos coerentes, isolado em corredores ou fora de escala em arranjos anômalos."
+  },
+  {
+    "id": "br-native:character:nando",
+    "key": "nando",
+    "type": "character",
+    "name": "Nando",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/etb_animated_use_animation_dropdown_to_see_all.glb",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Levou a câmera ao jantar e tropeçou no tapete enquanto testava uma cena de terror. É o primeiro do grupo a acordar no Saguão."
+  },
+  {
+    "id": "br-native:character:bia",
+    "key": "bia",
+    "type": "character",
+    "name": "Bia",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/michelle.glb",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Roteirista do filme improvisado. Caiu no Nível 0 com Nando e reconhece as situações que lembram seu roteiro."
+  },
+  {
+    "id": "br-native:character:caio",
+    "key": "caio",
+    "type": "character",
+    "name": "Caio",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/rocketbox/Male_Adult_09/Male_Adult_09.fbx",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Responsável pelo som. Estava no corredor no momento da queda e acompanha o grupo nos primeiros níveis."
+  },
+  {
+    "id": "br-native:character:duda",
+    "key": "duda",
+    "type": "character",
+    "name": "Duda",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/rocketbox/Female_Adult_11/Female_Adult_11.fbx",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Cuidava da iluminação. A queda levou Duda para o Saguão junto de Bia, Caio e Nando."
+  },
+  {
+    "id": "br-native:character:rafa",
+    "key": "rafa",
+    "type": "character",
+    "name": "Rafa",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/readyplayer_me.glb",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Cozinhou para o jantar. Estava na casa antes de o teste da filmadora levar o grupo ao corredor."
+  },
+  {
+    "id": "br-native:character:lia",
+    "key": "lia",
+    "type": "character",
+    "name": "Lia",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/rocketbox/Female_Adult_13/Female_Adult_13.fbx",
+    "clips": [],
+    "hasMotion": true,
+    "note": "A cética do grupo. Participou do jantar na casa onde começa a gravação."
+  },
+  {
+    "id": "br-native:character:tiago",
+    "key": "tiago",
+    "type": "character",
+    "name": "Tiago",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/rocketbox/Male_Adult_12/Male_Adult_12.fbx",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Dono da casa que recebeu o jantar e a filmagem. O tapete de seu corredor marcou a passagem para o Saguão."
+  },
+  {
+    "id": "br-native:character:faction:meg",
+    "key": "faction:meg",
+    "type": "character",
+    "name": "M.E.G.",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/rocketbox/Military_Male_01/Military_Male_01.fbx",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Exploradores organizados. Mapeiam níveis, mantêm postos e protegem sobreviventes. Odeiam saqueadores e desconfiam do Culto."
+  },
+  {
+    "id": "br-native:character:faction:bntg",
+    "key": "faction:bntg",
+    "type": "character",
+    "name": "B.N.T.G.",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/rocketbox/Male_Adult_05/Male_Adult_05.fbx",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Comerciantes. Compram e vendem de tudo, inclusive gravações de entidades — quanto mais rara, melhor."
+  },
+  {
+    "id": "br-native:character:faction:errantes",
+    "key": "faction:errantes",
+    "type": "character",
+    "name": "Os Errantes",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/rocketbox/Male_Adult_04/Male_Adult_04.fbx",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Nômades que vivem andando entre níveis. Trocam mapas, rações e histórias. Neutros com quase todos."
+  },
+  {
+    "id": "br-native:character:faction:culto",
+    "key": "faction:culto",
+    "type": "character",
+    "name": "Culto da Lâmpada",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/rocketbox/Male_Adult_04/Male_Adult_04.fbx",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Seita que venera as luzes e as entidades. Não fogem delas. Inimigos da M.E.G., hostis com quem filma seus rituais."
+  },
+  {
+    "id": "br-native:character:faction:saqueadores",
+    "key": "faction:saqueadores",
+    "type": "character",
+    "name": "Saqueadores do Cano",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/rocketbox/Male_Adult_04/Male_Adult_04.fbx",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Gangue armada que domina túneis e subestações. Atacam quem entra no território sem pagar pedágio."
+  },
+  {
+    "id": "br-native:character:faction:jerry",
+    "key": "faction:jerry",
+    "type": "character",
+    "name": "Seguidores de Jerry",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/rocketbox/Male_Adult_04/Male_Adult_04.fbx",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Exploradores que tocaram em Jerry (Entidade 7) e tiveram a mente reescrita. Veneram a arara-azul como um deus, espalham panfletos falsos e capturam gente para levar até ele. Odeiam a M.E.G."
+  },
+  {
+    "id": "br-native:character:faction:independentes",
+    "key": "faction:independentes",
+    "type": "character",
+    "name": "Sem grupo",
+    "category": "Personagens e facções",
+    "source": "BackRooms/models/rocketbox/Male_Adult_04/Male_Adult_04.fbx",
+    "clips": [],
+    "hasMotion": true,
+    "note": "Gente sem bandeira. Neutros para todos os grupos."
+  }
+]

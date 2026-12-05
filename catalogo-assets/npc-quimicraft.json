@@ -1,0 +1,224 @@
+{
+  "options": {
+    "skin": [
+      "#f1c7a6",
+      "#d99a73",
+      "#b87550",
+      "#986044",
+      "#754532",
+      "#4e3026"
+    ],
+    "hair": [
+      "#17181b",
+      "#382921",
+      "#6d432d",
+      "#a86b3d",
+      "#d0aa70",
+      "#6a2f38",
+      "#31596c",
+      "#dad9d0"
+    ],
+    "coat": [
+      "#e7ece8",
+      "#2f7c72",
+      "#446b94",
+      "#7a526f",
+      "#9b6548",
+      "#4c5c45",
+      "#d1b052",
+      "#3b3e49"
+    ],
+    "accent": [
+      "#2f7c72",
+      "#56a4a8",
+      "#b66d4f",
+      "#8d6bb1",
+      "#c49c48",
+      "#55774d",
+      "#bf5262",
+      "#e5e7e2"
+    ],
+    "pants": [
+      "#273e49",
+      "#20242d",
+      "#4e443a",
+      "#344d41",
+      "#4a3a56",
+      "#5c6670"
+    ],
+    "hairStyle": [
+      "Curto",
+      "Longo",
+      "Coque",
+      "Moicano",
+      "Crespo",
+      "Tranças",
+      "Rente",
+      "Chanel",
+      "Rabo de cavalo",
+      "Repartido",
+      "Afro",
+      "Locs",
+      "Raspado"
+    ],
+    "silhouette": [
+      "Masculina",
+      "Feminina"
+    ],
+    "badge": [
+      "Expedição",
+      "Laboratório",
+      "Trilha",
+      "Prisma"
+    ],
+    "outfit": [
+      "Uniforme",
+      "Colete de campo",
+      "Avental",
+      "Lenço nômade",
+      "Manto alquímico",
+      "Jaqueta de trilha"
+    ],
+    "beard": [
+      "Sem barba",
+      "Bigode",
+      "Por fazer",
+      "Cavanhaque",
+      "Cheia",
+      "Trançada"
+    ],
+    "shoes": [
+      "Botinas",
+      "Tênis",
+      "Botas de trilha",
+      "Sapatos sociais",
+      "Sandálias"
+    ]
+  },
+  "types": {
+    "explorer": {
+      "name": "Explorador",
+      "base": {}
+    },
+    "npc_villager": {
+      "name": "Morador da vila",
+      "base": {
+        "coat": 4,
+        "accent": 4,
+        "skin": 2,
+        "hair": 1,
+        "outfit": 0
+      }
+    },
+    "npc_farmer": {
+      "name": "Ari do Campo",
+      "base": {
+        "coat": 5,
+        "accent": 4,
+        "skin": 3,
+        "hair": 1,
+        "outfit": 3
+      }
+    },
+    "npc_miner": {
+      "name": "Nilo Ardósia",
+      "base": {
+        "coat": 5,
+        "accent": 4,
+        "skin": 4,
+        "hair": 0,
+        "outfit": 1
+      }
+    },
+    "npc_teacher": {
+      "name": "Prof. Íon",
+      "base": {
+        "coat": 2,
+        "accent": 7,
+        "skin": 2,
+        "hair": 1,
+        "outfit": 0
+      }
+    },
+    "npc_cartographer": {
+      "name": "Cartógrafo",
+      "base": {
+        "coat": 3,
+        "accent": 4,
+        "skin": 2,
+        "hair": 1,
+        "outfit": 5
+      }
+    },
+    "npc_alchemist": {
+      "name": "Alquimista",
+      "base": {
+        "coat": 3,
+        "accent": 1,
+        "skin": 2,
+        "hair": 1,
+        "outfit": 4
+      }
+    },
+    "npc_lab_hydrologist": {
+      "name": "Iara Maré",
+      "base": {
+        "coat": 2,
+        "accent": 7,
+        "skin": 3,
+        "hair": 0,
+        "outfit": 2
+      }
+    },
+    "npc_lab_mineralogist": {
+      "name": "Noemi Cristal",
+      "base": {
+        "coat": 4,
+        "accent": 4,
+        "skin": 1,
+        "hair": 5,
+        "outfit": 2
+      }
+    },
+    "npc_lab_ecologist": {
+      "name": "Maya Musgo",
+      "base": {
+        "coat": 5,
+        "accent": 4,
+        "skin": 4,
+        "hair": 1,
+        "outfit": 2
+      }
+    },
+    "npc_gardener": {
+      "name": "Jardineira",
+      "base": {
+        "coat": 5,
+        "accent": 3,
+        "skin": 3,
+        "hair": 1,
+        "outfit": 3
+      }
+    },
+    "npc_smith": {
+      "name": "Fundidor",
+      "base": {
+        "coat": 2,
+        "accent": 4,
+        "skin": 2,
+        "hair": 1,
+        "outfit": 2
+      }
+    },
+    "npc_cook": {
+      "name": "Cozinheira",
+      "base": {
+        "coat": 4,
+        "accent": 4,
+        "skin": 3,
+        "hair": 1,
+        "outfit": 2
+      }
+    }
+  }
+}

@@ -34,3 +34,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:650px){#maps,#journal,#paused,#death,#loading,#story,#dialogue{position:fixed;inset:0;width:100vw;height:100dvh}.dialogue-panel{max-height:90vh;overflow:auto}body{overflow-x:hidden}}
 
 #toast{z-index:26000}
+
+.cs-menu-small #menuCatalog { grid-column: 1 / -1; }
+@media (max-height: 650px) {
+  .cs-menu-small { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .cs-menu-small button { grid-column: span 2; }
+  .cs-menu-small button:nth-child(-n+2) { grid-column: span 3; }
+  .cs-menu-small #menuCatalog { grid-column: span 2; }
+}

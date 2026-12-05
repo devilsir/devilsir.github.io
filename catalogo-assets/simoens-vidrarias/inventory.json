@@ -1,0 +1,400 @@
+[
+  {
+    "id": "t1-r",
+    "name": "Béquer",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Aquecimento",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t1-q",
+    "name": "Erlenmeyer",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Aquecimento",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t1-k",
+    "name": "Kitasato",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Gás",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t1-b",
+    "name": "Balão de Fundo Redondo",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Aquecimento",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t1-n",
+    "name": "Proveta",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t1-p",
+    "name": "Tubo de Ensaio",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Aquecimento",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t2-k",
+    "name": "Balão Volumétrico",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t2-q",
+    "name": "Funil de Separação",
+    "clips": [
+      "Líquido",
+      "Gás",
+      "Despejar (Abrir)",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t2-b",
+    "name": "Bureta",
+    "clips": [
+      "Líquido",
+      "Gás",
+      "Despejar (Abrir)",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t2-n",
+    "name": "Pipeta Graduada",
+    "clips": [
+      "Líquido",
+      "Gás",
+      "Despejar (Abrir)",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t2-r",
+    "name": "Cristalizador",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Aquecimento",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t2-p",
+    "name": "Vial de Amostra",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Gás",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t3-q",
+    "name": "Balão de Destilação",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Aquecimento",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t3-b",
+    "name": "Condensador Liebig",
+    "clips": [
+      "Líquido",
+      "Gás",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t3-k",
+    "name": "Dessecador",
+    "clips": [
+      "Abrir/Fechar"
+    ]
+  },
+  {
+    "id": "t3-r",
+    "name": "Frasco de Reagente (Âmbar)",
+    "clips": [
+      "Líquido",
+      "Gás",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t3-n",
+    "name": "Pipeta Pasteur",
+    "clips": [
+      "Líquido",
+      "Gás",
+      "Despejar (Abrir)",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t3-p",
+    "name": "Tubo de Nessler",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Gás",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t4-k",
+    "name": "Frasco de Drechsel",
+    "clips": [
+      "Líquido",
+      "Gás",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t4-q",
+    "name": "Coluna de Vigreux",
+    "clips": [
+      "Líquido",
+      "Gás",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t4-b",
+    "name": "Condensador Allihn",
+    "clips": [
+      "Líquido",
+      "Gás",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t4-n",
+    "name": "Pipeta Volumétrica",
+    "clips": [
+      "Líquido",
+      "Gás",
+      "Despejar (Abrir)",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t4-r",
+    "name": "Cuba Cromatográfica",
+    "clips": [
+      "Líquido",
+      "Gás",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t4-p",
+    "name": "Tubo de Cultura",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Gás",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t5-p",
+    "name": "Frasco de Plástico P.A.",
+    "clips": [
+      "Líquido",
+      "Agitação",
+      "Gás",
+      "Bolhas"
+    ]
+  },
+  {
+    "id": "t6-bunsen",
+    "name": "Bico de Bunsen",
+    "clips": [
+      "Chama"
+    ]
+  },
+  {
+    "id": "t6-mufla",
+    "name": "Forno Mufla",
+    "clips": [
+      "Abrir/Fechar",
+      "Aquecimento"
+    ]
+  },
+  {
+    "id": "t6-estufa",
+    "name": "Estufa de Secagem",
+    "clips": [
+      "Abrir/Fechar",
+      "Aquecimento"
+    ]
+  },
+  {
+    "id": "t6-rota",
+    "name": "Evaporador Rotativo (Rotaevaporador)",
+    "clips": [
+      "Líquido",
+      "Rotação"
+    ]
+  },
+  {
+    "id": "t6-fusao",
+    "name": "Aparelho de Ponto de Fusão",
+    "clips": []
+  },
+  {
+    "id": "t6-capela",
+    "name": "Capela de Exaustão",
+    "clips": []
+  },
+  {
+    "id": "t6-balanca",
+    "name": "Balança Analítica",
+    "clips": []
+  },
+  {
+    "id": "t6-condutivimetro",
+    "name": "Condutivímetro",
+    "clips": []
+  },
+  {
+    "id": "t6-phmetro",
+    "name": "pHmetro",
+    "clips": []
+  },
+  {
+    "id": "t6-chapa",
+    "name": "Chapa de Aquecimento e Agitação",
+    "clips": []
+  },
+  {
+    "id": "t6-manta",
+    "name": "Manta de Aquecimento",
+    "clips": []
+  },
+  {
+    "id": "t7-peixe",
+    "name": "Peixinho Magnético",
+    "clips": [
+      "Rotação"
+    ]
+  },
+  {
+    "id": "t7-tripe",
+    "name": "Tripé com Tela de Amianto",
+    "clips": []
+  },
+  {
+    "id": "t7-cadinho",
+    "name": "Cadinho de Porcelana",
+    "clips": []
+  },
+  {
+    "id": "t7-funil_vidro",
+    "name": "Funil de Vidro",
+    "clips": []
+  },
+  {
+    "id": "t7-buchner",
+    "name": "Funil de Büchner",
+    "clips": []
+  },
+  {
+    "id": "t7-escova",
+    "name": "Escova de Limpeza",
+    "clips": []
+  },
+  {
+    "id": "t7-pisseta",
+    "name": "Pisseta Automática",
+    "clips": [
+      "Líquido"
+    ]
+  },
+  {
+    "id": "t7-suporte",
+    "name": "Suporte Universal com Garra",
+    "clips": []
+  },
+  {
+    "id": "t7-pinca_metal",
+    "name": "Pinça Metálica Bico Curvo",
+    "clips": []
+  },
+  {
+    "id": "t7-pinca_madeira",
+    "name": "Pinça de Madeira",
+    "clips": []
+  },
+  {
+    "id": "t7-filtro",
+    "name": "Filtro de Papel",
+    "clips": []
+  },
+  {
+    "id": "t7-borracha_vacuo",
+    "name": "Borracha para Filtração",
+    "clips": []
+  },
+  {
+    "id": "t6-bomba_vacuo",
+    "name": "Bomba a Vácuo",
+    "clips": [
+      "Trabalho"
+    ]
+  },
+  {
+    "id": "t7-vidro_relogio",
+    "name": "Vidro de Relógio",
+    "clips": []
+  },
+  {
+    "id": "t7-espatulas",
+    "name": "Conjunto de Espátulas",
+    "clips": []
+  },
+  {
+    "id": "t6-centrifuga",
+    "name": "Centrífuga",
+    "clips": [
+      "Rotação"
+    ]
+  },
+  {
+    "id": "t8-bancada",
+    "name": "Bancada de Laboratório",
+    "clips": []
+  }
+]

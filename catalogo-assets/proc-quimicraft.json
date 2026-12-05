@@ -1,0 +1,169 @@
+[
+  {
+    "id": "cart",
+    "name": "Carrinho de Engenhocas",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Dirigir",
+      "Virar",
+      "Pular",
+      "Impulso"
+    ]
+  },
+  {
+    "id": "drill",
+    "name": "Escavadeira de Broca",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Dirigir",
+      "Virar",
+      "Pular",
+      "Impulso",
+      "Broca"
+    ]
+  },
+  {
+    "id": "bucket",
+    "name": "Escavadeira de Caçamba",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Dirigir",
+      "Virar",
+      "Pular",
+      "Impulso",
+      "Caçamba"
+    ]
+  },
+  {
+    "id": "glider",
+    "name": "14-bis de Campo",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Decolar",
+      "Voar",
+      "Pousar"
+    ]
+  },
+  {
+    "id": "dinghy",
+    "name": "Bote",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Navegar",
+      "Virar",
+      "Vela aberta",
+      "Abrir compartimento"
+    ]
+  },
+  {
+    "id": "boat",
+    "name": "Barco médio",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Navegar",
+      "Virar",
+      "Vela aberta",
+      "Abrir compartimento"
+    ]
+  },
+  {
+    "id": "ship",
+    "name": "Barco grande",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Navegar",
+      "Virar",
+      "Vela aberta",
+      "Abrir compartimento"
+    ]
+  },
+  {
+    "id": "speedboat",
+    "name": "Lancha",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Navegar",
+      "Virar",
+      "Vela aberta",
+      "Abrir compartimento"
+    ]
+  },
+  {
+    "id": "dinghy_tractor",
+    "name": "Bote com rodas de trator",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Navegar",
+      "Virar",
+      "Vela aberta",
+      "Abrir compartimento",
+      "Rodas de trator"
+    ]
+  },
+  {
+    "id": "boat_tractor",
+    "name": "Barco médio com rodas de trator",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Navegar",
+      "Virar",
+      "Vela aberta",
+      "Abrir compartimento",
+      "Rodas de trator"
+    ]
+  },
+  {
+    "id": "ship_tractor",
+    "name": "Barco grande com rodas de trator",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Navegar",
+      "Virar",
+      "Vela aberta",
+      "Abrir compartimento",
+      "Rodas de trator"
+    ]
+  },
+  {
+    "id": "speedboat_tractor",
+    "name": "Lancha com rodas de trator",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Navegar",
+      "Virar",
+      "Vela aberta",
+      "Abrir compartimento",
+      "Rodas de trator"
+    ]
+  },
+  {
+    "id": "glider_motor",
+    "name": "14-bis de Campo motorizado",
+    "source": "QuimiCraft/js/vehicle-models.js",
+    "clips": [
+      "Repouso",
+      "Pedalar",
+      "Decolar",
+      "Voar",
+      "Pousar"
+    ]
+  },
+  {
+    "id": "pedal_drive",
+    "name": "Módulo de Pedal e Correia",
+    "source": "QuimiCraft/js/player-models.js",
+    "clips": []
+  }
+]

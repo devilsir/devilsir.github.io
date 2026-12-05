@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#121c20">
+  <title>Catálogo de assets · Chemscape</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="asset_library.css?v=21">
+</head>
+<body>
+  <header class="catalog-header">
+    <a class="catalog-home" href="index.html" aria-label="Chemscape, voltar ao menu principal"><span>Cs</span> CHEMSCAPE</a>
+    <a class="catalog-back" href="index.html">← Menu principal</a>
+  </header>
+  <main class="library">
+    <h1>Catálogo de assets</h1>
+    <div class="library-filters" role="search" aria-label="Filtros do catálogo">
+      <label class="library-search">Buscar
+        <input id="asset-search" type="search" placeholder="Nome, ID ou caminho do arquivo" autocomplete="off">
+      </label>
+      <label>Coleção
+        <select id="asset-scope">
+          <option value="">Todas</option>
+          <option value="game">Assets do jogo</option>
+          <option value="sequence">Sequências de quadros</option>
+          <option value="file">Arquivos da pasta assets</option>
+        </select>
+      </label>
+      <label>Categoria <select id="asset-category"><option value="">Todas</option></select></label>
+      <label>Tipo
+        <select id="asset-type">
+          <option value="">Todos</option>
+          <option value="animated">Animações</option>
+          <option value="image">Imagens</option>
+          <option value="audio">Áudio</option>
+          <option value="other">Outros arquivos</option>
+        </select>
+      </label>
+      <label>Licença
+        <select id="asset-license">
+          <option value="">Todas</option>
+          <option value="open">CC0 confirmada</option>
+          <option value="open-derived">Base CC0 · adaptações</option>
+          <option value="woods">Mystic Woods · uso não comercial</option>
+          <option value="sample">Amostras premium</option>
+          <option value="unknown">Não verificada</option>
+        </select>
+      </label>
+    </div>
+    <div class="library-bar">
+      <p id="asset-results" role="status">Carregando catálogo…</p>
+      <label class="library-motion"><input id="asset-autoplay" type="checkbox"> Animar prévias</label>
+    </div>
+    <ul class="asset-grid" id="asset-grid"></ul>
+    <nav class="library-pages" aria-label="Paginação do catálogo" hidden>
+      <button id="asset-prev" type="button">← Anterior</button>
+      <span id="asset-page"></span>
+      <button id="asset-next" type="button">Próxima →</button>
+    </nav>
+    <noscript>Ative o JavaScript para carregar o catálogo.</noscript>
+  </main>
+  <dialog class="asset-dialog" id="asset-dialog" aria-labelledby="asset-title">
+    <header class="asset-detail-header">
+      <div><p id="asset-category-label"></p><h2 id="asset-title"></h2></div>
+      <form method="dialog"><button aria-label="Fechar detalhes" class="asset-close" autofocus>×</button></form>
+    </header>
+    <div class="asset-detail-preview" id="asset-preview"></div>
+    <div class="asset-detail-controls" id="asset-controls" hidden>
+      <label>Animação <select id="asset-animation"></select></label>
+      <div class="asset-timeline" id="asset-timeline">
+        <button type="button" id="asset-play">Pausar</button>
+        <input id="asset-frame" type="range" min="1" value="1" aria-label="Quadro da animação">
+        <output id="asset-frame-label" for="asset-frame"></output>
+      </div>
+    </div>
+    <footer class="asset-detail-footer">
+      <p id="asset-path"></p>
+      <a id="asset-original" target="_blank" rel="noopener">Abrir arquivo original ↗</a>
+      <div class="asset-detail-license">
+        <p id="asset-license-title"></p>
+        <p id="asset-license-terms" hidden></p>
+        <a id="asset-license-source" target="_blank" rel="noopener" hidden>Licença e página do autor ↗</a>
+      </div>
+    </footer>
+  </dialog>
+  <script defer src="asset_library_files.js?v=18"></script>
+  <script defer src="asset_paths.js?v=17-20261015"></script>
+  <script defer src="scene_data.js?v=17-20261015"></script>
+  <script defer src="expansion_data.js?v=17-20261015"></script>
+  <script defer src="level_data.js?v=17-20261015"></script>
+  <script defer src="asset_catalog.js?v=17-20261015"></script>
+  <script defer src="visual_data.js?v=17-20261015"></script>
+  <script defer src="rpg_data.js?v=17-20261015"></script>
+  <script defer src="expedition_data.js?v=17-20261015"></script>
+  <script defer src="chapter_data.js?v=17-20261015"></script>
+  <script defer src="biome_assets.js?v=17-20261015"></script>
+  <script defer src="biome_data.js?v=17-20261015"></script>
+  <script defer src="sprite_repairs.js?v=17-20261015"></script>
+  <script defer src="legends_data.js?v=17-20261015"></script>
+  <script defer src="professions_data.js?v=17-20261015"></script>
+  <script defer src="science_data.js?v=17-20261015"></script>
+  <script defer src="sprite_frames.js?v=18"></script>
+  <script defer src="sprite_art.js?v=18"></script>
+  <script defer src="creature_motion.js?v=17-20261015"></script>
+  <script defer src="asset_edits.js?v=17-20261015"></script>
+  <script defer src="sprite_store.js?v=17-20261015"></script>
+  <script defer src="asset_provenance.js?v=21"></script>
+  <script defer src="asset_library_data.js?v=20"></script>
+  <script defer src="asset_library.js?v=20"></script>
+</body>
+</html>

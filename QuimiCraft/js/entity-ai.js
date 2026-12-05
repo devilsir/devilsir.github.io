@@ -176,7 +176,7 @@ globalThis.QuimiCraftAI = (() => {
     if (returning) return {mode: "evade", goal: returning, speed: chaseSpeed(p) * .88};
 
     if ((a.think -= dt) <= 0) {
-      a.think = a.engagement ? .07 + random() * .05 : .17 + random() * .11;
+      a.think = a.engagement ? .14 + random() * .07 : .30 + random() * .16;
       a.vision = sense(a.engagement?.target);
       const {enemy, threat} = a.vision;
       if (p.strike && enemy?.visible && canFight(enemy.actor)) {

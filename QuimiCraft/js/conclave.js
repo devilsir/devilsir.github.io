@@ -5,7 +5,7 @@ globalThis.QuimiCraftConclave=(()=>{
   const limits={recruits:5,thralls:4,essence:100};
   const rites={raise:{name:"Ressurreição",essence:12,mana:24},bind:{name:"Domínio permanente",essence:24,mana:35},
     channel:{name:"Canalizar energia",essence:18,mana:0}};
-  const guardians=[{type:"scourge_vanguard",u:-2,v:8},{type:"scourge_necromancer",u:2,v:13}];
+  const guardians=[{type:"scourge_vanguard",u:-2,v:9},{type:"scourge_necromancer",u:2,v:13}];
   const coord=value=>Number.isSafeInteger(value)&&Math.abs(value)<8_000_000;
   const title=(value,fallback="")=>typeof value==="string"?value.trim().slice(0,40)||fallback:fallback;
   const portalId=({x,y,z})=>`${x}|${y}|${z}`;
@@ -92,9 +92,9 @@ globalThis.QuimiCraftConclave=(()=>{
         columns.set(pos.x+","+pos.z,{blocks,top});
       }
     }
-    const mouth=world(0,-1,y+1),altar=world(0,15,floor(15)+2);
+    const mouth=world(0,-1,y+1),altar=world(0,15,floor(15)+2),approach=world(0,13,floor(13)+1);
     const guards=guardians.map(({u,v,type},index)=>({...world(u,v,floor(v)+1),type,id:"conclave:guard:"+index}));
-    return {mouth,altar,guards,column:(x,z)=>columns.get(x+","+z)};
+    return {mouth,altar,approach,guards,column:(x,z)=>columns.get(x+","+z)};
   }
 
   return {create,createCave,caveName,sword,limits,rites,portalId};

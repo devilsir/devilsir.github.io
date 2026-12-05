@@ -68,7 +68,7 @@
   padding: 7px;
   border: 7px solid #886644;
   outline: 2px solid #c3a46f;
-  border-radius: 55px 55px 8px 8px;
+  border-radius: 28px 28px 8px 8px;
   overflow: hidden;
   background: #dfe3d5;
   box-shadow: 6px 8px 0 #9f927333;
@@ -92,7 +92,7 @@
 }
 .salon-mirror .salon-preview-note {
   font-size: 10px;
-  color: #77806a;
+  color: #4e5f50;
   min-height: 0;
 }
 .salon-turn {
@@ -135,15 +135,15 @@
   min-height: 40px;
   padding: 8px;
   background: #f7efdf;
-  color: #536650;
-  border: 1px solid #b0b497;
+  color: #3f5545;
+  border: 1px solid #a8ae90;
   border-radius: 7px;
   font-size: 12px;
 }
 .salon-tabs button[aria-pressed=true] {
-  background: #577660;
-  color: #fff0d1;
-  border-color: #577660;
+  background: #43604c;
+  color: #fff5df;
+  border-color: #43604c;
 }
 .salon-options h3 {
   font: 500 25px Georgia, serif;
@@ -214,7 +214,7 @@
   font-size: 16px;
 }
 .salon-palette > button[aria-pressed=true] {
-  outline: 2px solid #8b5f72;
+  outline: 2px solid #78445a;
   outline-offset: 2px;
   border-color: #eee4ce;
 }
@@ -285,7 +285,7 @@
 .salon-accessory-options button > b {
   margin-left: auto;
   font-size: 10px;
-  color: #9b6276;
+  color: #78445a;
   white-space: nowrap;
 }
 .salon-accessory-options .salon-color-group {
@@ -943,8 +943,8 @@
 }
 @media (max-width: 600px) {
   .salon-editor-modal .salon-mirror {
-    grid-template-columns: minmax(100px, 40%) minmax(0, 1fr);
-    gap: 5px 12px;
+    grid-template-columns: minmax(100px, 44%) minmax(0, 1fr);
+    gap: 5px 10px;
   }
   .salon-editor-modal .salon-mirror .salon-preview-frame {
     grid-column: 1;
@@ -1001,8 +1001,8 @@
     min-height: 36px;
   }
   .salon-editor-modal .salon-mirror .toggle {
-    font-size: 10px;
-    min-height: 32px;
+    font-size: 11px;
+    min-height: 34px;
   }
 }
 @media (max-height: 520px) and (min-width: 601px) {

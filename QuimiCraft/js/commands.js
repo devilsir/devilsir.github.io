@@ -277,6 +277,13 @@ globalThis.QuimiCraftCommands = (() => {
       makeEntry({ token: "vila", name: "Vila dos Elementos", badge: "Local", aliases: ["village", "aldeia"], priority: 2 }),
       makeEntry({ token: "spawn", name: "Ponto inicial", badge: "Local", aliases: ["inicio", "origem"], priority: 3 }),
       ...[
+        ["glaives","Templo de Arminoth",["arminoth","templo_de_arminoth","cacador_de_demonio","cacador_de_demonios","demon_stealer"]],
+        ["glaive_aurora","Glaive da Aurora · Câmara Oeste",["arminoth_dawn","aurora"]],
+        ["glaive_ocaso","Glaive do Ocaso · Câmara Leste",["arminoth_dusk","ocaso"]],
+        ["conclave","Gruta do Silêncio",["conclave_morto","gruta_do_silencio"]],
+        ["limiar_polar","Limiar Polar · Câmara do Altar",["espada_do_conclave","espada_runica"]]
+      ].map(([token,name,aliases])=>makeEntry({token,name,aliases,badge:"Relíquia",priority:4})),
+      ...[
         ["vila_regional","Vila regional mais próxima",["vilas","povoado"]],
         ["vila_alquimista","Vila alquimista mais próxima",["aldeia_alquimista","vila_dos_alquimistas"]],
         ["covil_draconico","Covil dracônico mais próximo",["covil","dragao"]],

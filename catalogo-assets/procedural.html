@@ -1,0 +1,51 @@
+<!doctype html><html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Prévia procedural</title>
+<style>
+:root{color-scheme:dark;font:15px/1.45 system-ui;background:#23262d;color:#f4f1e9}*{box-sizing:border-box}body{margin:0;min-height:100vh}main{min-width:0}p[role=status]{margin:12px}
+.hidden,.catalog-header,.catalog-index,.catalog-copy,.catalog-status[hidden],.catalog-timeline[hidden]{display:none!important}
+.catalog-body,.catalog-panel,.catalog-record{min-width:0}.catalog-frame{position:relative}.catalog-status{position:absolute;top:.5rem;left:.5rem}
+canvas{width:100%;height:clamp(150px,calc(100vh - 96px),470px);display:block;touch-action:none;outline-offset:-3px}
+.catalog-controls,.proc-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px}
+.catalog-timeline{display:flex;flex-wrap:wrap;gap:.4rem}.catalog-timeline input{width:min(160px,44vw)}
+button,select{font:inherit;background:#292b31;border:1px solid #5d6068;color:inherit;border-radius:5px;padding:5px 8px;min-height:30px}button{cursor:pointer}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:solid 2px #ffce77}
+.poster canvas{width:192px;height:132px}.poster .catalog-controls,.poster .proc-controls{display:none}
+</style><script type="importmap">{
+  "imports": {
+    "@babylonjs/core/Cameras/arcRotateCamera": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Cameras/camera": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Cameras/freeCamera": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Events/pointerEvents": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Gizmos/gizmoManager": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Collisions/collisionCoordinator": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Culling/ray": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Engines/engine": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Layers/highlightLayer": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Layers/glowLayer": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Lights/directionalLight": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Lights/hemisphericLight": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Lights/pointLight": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Lights/spotLight": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Materials/PBR/pbrMaterial": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Materials/Textures/dynamicTexture": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Materials/Textures/mirrorTexture": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Materials/standardMaterial": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Materials/shaderMaterial": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Maths/math.color": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Maths/math.plane": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Maths/math.vector": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Meshes/abstractMesh": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Meshes/instancedMesh": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Meshes/mesh": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Meshes/mesh.vertexData": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Meshes/meshBuilder": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Meshes/thinInstanceMesh": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Meshes/transformNode": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/Particles/particleSystem": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline": "../Wonder%20World/babylon-shim.js",
+    "@babylonjs/core/scene": "../Wonder%20World/babylon-shim.js",
+    "three": "../Pocket-Companions/vendor/three.module.js"
+  }
+}</script>
+<script type="module" src="procedural.mjs"></script>
+</head><body><main id="stage"><p role="status">Preparando o modelo do projeto…</p></main></body></html>

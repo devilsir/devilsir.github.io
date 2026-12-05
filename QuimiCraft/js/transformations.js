@@ -69,7 +69,7 @@ globalThis.QuimiCraftTransformations=(()=>{
     }
     return {site,mouth:{...make(0,11),y:Math.min(y,terrain(x,z+11))+1},
       relics:relics.map((id,i)=>({id,index:i,...make(i?5:-5,-6),y:y+2})),
-      guards:["fel_guard","fel_inquisitor"].map((type,i)=>({id:"arminoth:guard:"+i,type,...make(i?5:-5,-3),y:y+1})),
+      guards:["fel_guard","fel_inquisitor"].map((type,i)=>({id:"arminoth:guard:"+i,type,...make(i?5:-5,-1),y:y+1})),
       column(px,pz){return Math.abs(px-x)<=9&&pz>=z-9&&pz<=z+13?columns.get(`${px},${pz}`):undefined}};
   }
 

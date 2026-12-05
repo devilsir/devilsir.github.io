@@ -30,20 +30,26 @@ const conclave=(()=>{
   function syncRelic(){
     if(!cave)return;
     if(progress.bladeFound){if(relic){scene.remove(relic);relic=null}return}
-    if(!relic&&Math.hypot(player.pos.x-cave.altar.x,player.pos.z-cave.altar.z)<42){
+    const distance=Math.hypot(player.pos.x-cave.altar.x,player.pos.z-cave.altar.z);
+    if(relic&&distance>=48){scene.remove(relic);relic=null}
+    if(!relic&&distance<42){
       relic=playerModels.item(rules.sword,"drop");
-      relic.position.set(cave.altar.x+.5,cave.altar.y+.4,cave.altar.z+.5);
-      relic.rotation.z=Math.PI;relic.scale.setScalar(1.4);scene.add(relic);
+      const angle=Math.atan2(cave.mouth.x-cave.altar.x,cave.mouth.z-cave.altar.z);
+      relic.position.set(cave.altar.x+.5,cave.altar.y+1.84,cave.altar.z+.5);
+      relic.rotation.set(0,angle,Math.PI);relic.scale.setScalar(.93);scene.add(relic);
     }
     if(Math.hypot(player.pos.x-cave.mouth.x,player.pos.z-cave.mouth.z)<14&&!discoveredSites.has("conclave:cave")){
       discoveredSites.add("conclave:cave");
       notices(rules.caveName+" · os guardiões do Flagelo vigiam uma espada enterrada no gelo.");
       saveWorldState();
     }
-    if(!settings.mobs||Math.hypot(player.pos.x-cave.altar.x,player.pos.z-cave.altar.z)>34)return;
+    if(!settings.mobs||distance>34)return;
     for(const guard of cave.guards){
       if(defeatedSiteActors.has(guard.id)||entities.some(e=>e.siteActor===guard.id)||!loadedForRoutine(guard))continue;
-      const actor=createEntity(guard.type,guard.x+.5,guard.z+.5,false,{y:guard.y},false,false);
+      const body={type:guard.type,dimensions:factions.creatures[guard.type]};
+      const spot=nearbyMobStandingSpot(body,guard.x+.5,guard.y,guard.z+.5);
+      if(!spot)continue;
+      const actor=createEntity(guard.type,spot.x,spot.z,false,{y:spot.y},false,false);
       actor.siteActor=guard.id;
     }
   }
@@ -61,6 +67,12 @@ const conclave=(()=>{
     if(!cave||progress.bladeFound)return false;
     const {x,y,z}=cave.altar,point=new THREE.Vector3(x+.5,y+.25,z+.5);
     return point.distanceTo(attackOrigin())<=3.2&&combatSegmentClear(attackOrigin(),point);
+  }
+
+  function teleportDestination(place){
+    if(!cave)return null;
+    const entrance=place==="conclave",point=entrance?cave.mouth:cave.approach;
+    return {x:point.x+.5,y:point.y,z:point.z+.5,label:entrance?rules.caveName:itemName(rules.sword),look:cave.altar,pitch:entrance?-.12:.41};
   }
 
   function spawnCompanion(member,spot=summonPlacement(member.type)){
@@ -410,7 +422,7 @@ const conclave=(()=>{
   }
 
   return {prepareCave,load,save:()=>({...progress.save(),portalVersion:2}),wire,tick,recordDeath,interaction,claimBlade,openPanel,closePanel,
-    devour,commandDead,portalChanged,restorePortals,bladeDiscovered:()=>progress.bladeFound,stopTracking:()=>{tracking=false},
+    devour,commandDead,portalChanged,restorePortals,teleportDestination,bladeDiscovered:()=>progress.bladeFound,stopTracking:()=>{tracking=false},
     usesRite:()=>rite,cast,damage:()=>surge>0?1.15:1,
     recruited:id=>progress.companions.has(id),column:(x,z)=>cave?.column(x,z),
     landmark:()=>cave&&discoveredSites.has("conclave:cave")?{...cave.mouth,name:rules.caveName}:null,

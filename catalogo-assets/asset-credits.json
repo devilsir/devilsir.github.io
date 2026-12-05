@@ -1,0 +1,1307 @@
+[
+  {
+    "prefix": "animacoes/hotel-alchy/script.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/animacoes/hotel-alchy/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "animacoes/rpg_raio_atomico/campus-art.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/animacoes/rpg_raio_atomico/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "animacoes/rpg_raio_atomico/script.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/animacoes/rpg_raio_atomico/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "BackRooms/engine/entity/stalker.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/BackRooms/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "BackRooms/models/almond_water_from_backrooms.glb",
+    "author": "pedrohmm123",
+    "source": "https://sketchfab.com/3d-models/almond-water-from-backrooms-c4d96c6f79cc4eabb1f2c758312baf15",
+    "license": "CC BY 4.0",
+    "note": "Crédito registrado nos metadados do modelo original."
+  },
+  {
+    "prefix": "BackRooms/models/arara_azul.blend",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/BackRooms/",
+    "license": "",
+    "note": "Arara Jerry, versão autoral/procedural do BackRooms; não confundir com os modelos externos Macaw e Flying Parrot."
+  },
+  {
+    "prefix": "BackRooms/models/arara_azul.glb",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/BackRooms/",
+    "license": "",
+    "note": "Arara Jerry, versão autoral/procedural do BackRooms; não confundir com os modelos externos Macaw e Flying Parrot."
+  },
+  {
+    "prefix": "BackRooms/models/backrooms_movie_caveman_cutout.glb",
+    "author": "Larpsolete Gaming",
+    "source": "https://sketchfab.com/3d-models/backrooms-movie-caveman-cutout-584da99200914c7eadac552ec57df7ae",
+    "license": "CC BY-NC 4.0",
+    "note": "Crédito registrado nos metadados do modelo original."
+  },
+  {
+    "prefix": "BackRooms/models/etb_animated_use_animation_dropdown_to_see_all.glb",
+    "author": "Royaleyourdad",
+    "source": "https://sketchfab.com/3d-models/etb-animated-use-animation-dropdown-to-see-all-6795caee22124716bab954326306d3e3",
+    "license": "CC BY 4.0",
+    "note": "Crédito registrado nos metadados do modelo original."
+  },
+  {
+    "prefix": "BackRooms/models/gmod_captain_clark_pill_pack_model.glb",
+    "author": "The reuploader (PRIME)",
+    "source": "https://sketchfab.com/3d-models/gmod-captain-clark-pill-pack-model-036058127dbd469aa6ac8e641bb94876",
+    "license": "CC BY 4.0",
+    "note": "Publicador indicado no arquivo. A autoria original do personagem não foi verificada."
+  },
+  {
+    "prefix": "BackRooms/models/jerry_flying.glb",
+    "author": "Google Data Arts Team",
+    "source": "https://poly.pizza/m/3wCiMpao0L",
+    "license": "CC BY 3.0",
+    "note": "Flying Parrot. Recolorido para BackRooms."
+  },
+  {
+    "prefix": "BackRooms/models/jerry_macaw.glb",
+    "author": "Poly by Google",
+    "source": "https://poly.pizza/m/frVFwZAW6z3",
+    "license": "CC BY 3.0",
+    "note": "Macaw, modelo anterior de Jerry."
+  },
+  {
+    "prefix": "BackRooms/models/jerry_procedural.glb",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/BackRooms/",
+    "license": "",
+    "note": "Arara Jerry, versão autoral/procedural do BackRooms; não confundir com os modelos externos Macaw e Flying Parrot."
+  },
+  {
+    "prefix": "BackRooms/models/michelle.glb",
+    "author": "Mixamo (Adobe)",
+    "source": "https://github.com/mrdoob/three.js/blob/r170/examples/models/gltf/Michelle.glb",
+    "license": "",
+    "note": "Personagem fornecido no exemplo oficial do Three.js, com origem Mixamo indicada pelo projeto; licença do modelo não confirmada."
+  },
+  {
+    "prefix": "BackRooms/models/readyplayer_me.glb",
+    "author": "Ready Player Me",
+    "source": "https://github.com/mrdoob/three.js/blob/r170/examples/models/gltf/readyplayer.me.glb",
+    "license": "",
+    "note": "Avatar distribuído como exemplo no Three.js; autoria indicada no GLB. Licença específica do modelo não confirmada."
+  },
+  {
+    "prefix": "BackRooms/models/rocketbox/",
+    "author": "Microsoft Rocketbox Avatar Library",
+    "source": "https://github.com/microsoft/Microsoft-Rocketbox",
+    "license": "MIT",
+    "note": "Avatares do Rocketbox, texturas e clipes. Copyright Microsoft; adaptação local para BackRooms."
+  },
+  {
+    "prefix": "BackRooms/models/that_isnt_the_moon_by_micheal_ramstead.glb",
+    "author": "stevo3d.art",
+    "source": "https://sketchfab.com/3d-models/that-isnt-the-moon-by-micheal-ramstead-d71341da10ed4815a383ad3f86732095",
+    "license": "CC BY 4.0",
+    "note": "Crédito de publicação do modelo. “Micheal Ramstead” faz parte do título original, não substitui o crédito do modelo."
+  },
+  {
+    "prefix": "BackRooms/sounds/body_fall_1.mp3",
+    "author": "deleted_user_2104797",
+    "source": "https://freesound.org/people/deleted_user_2104797/sounds/346695/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Body fall_01.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/body_fall_2.mp3",
+    "author": "leonelmail",
+    "source": "https://freesound.org/people/leonelmail/sounds/504626/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: BODY FALL - V HVY - DIRT."
+  },
+  {
+    "prefix": "BackRooms/sounds/bulb_pop_1.mp3",
+    "author": "sandb1ns",
+    "source": "https://freesound.org/people/sandb1ns/sounds/558969/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Fluorescent Lightbulb Break.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/camcorder_1.mp3",
+    "author": "hanneswannerberger",
+    "source": "https://freesound.org/people/hanneswannerberger/sounds/275631/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Tape machine button press metal."
+  },
+  {
+    "prefix": "BackRooms/sounds/camera_shutter_1.mp3",
+    "author": "pooky1",
+    "source": "https://freesound.org/people/pooky1/sounds/431588/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: iPhone Camera Capture.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/camera_shutter_2.mp3",
+    "author": "roachpowder",
+    "source": "https://freesound.org/people/roachpowder/sounds/170229/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Camera Shutter."
+  },
+  {
+    "prefix": "BackRooms/sounds/cash_1.mp3",
+    "author": "Zott820",
+    "source": "https://freesound.org/people/Zott820/sounds/209578/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Cash Register Purchase."
+  },
+  {
+    "prefix": "BackRooms/sounds/coins_1.mp3",
+    "author": "Jace",
+    "source": "https://freesound.org/people/Jace/sounds/17502/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Coin dropping.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/creature_breath_1.mp3",
+    "author": "Nox_Sound",
+    "source": "https://freesound.org/people/Nox_Sound/sounds/554907/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Male_Breath_Fast_Loop_Stereo.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/creature_breath_2.mp3",
+    "author": "999999990",
+    "source": "https://freesound.org/people/999999990/sounds/320345/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Dino Hiss Dragon Roar."
+  },
+  {
+    "prefix": "BackRooms/sounds/creepy_amb_1.mp3",
+    "author": "rsellick",
+    "source": "https://freesound.org/people/rsellick/sounds/545554/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: creepy ambient sounds.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/creepy_laugh_1.mp3",
+    "author": "scotcampbell",
+    "source": "https://freesound.org/people/scotcampbell/sounds/263708/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: clown laugh."
+  },
+  {
+    "prefix": "BackRooms/sounds/creepy_laugh_2.mp3",
+    "author": "NinjaSharkStudios",
+    "source": "https://freesound.org/people/NinjaSharkStudios/sounds/646307/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Evil Laugh_1.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/crowd_1.mp3",
+    "author": "SpliceSound",
+    "source": "https://freesound.org/people/SpliceSound/sounds/260124/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Indoor adult murmur, couple.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/crying_1.mp3",
+    "author": "Samusasi",
+    "source": "https://freesound.org/people/Samusasi/sounds/364481/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Mujer_Llorando_s.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/dark_ambient_1.mp3",
+    "author": "onderwish",
+    "source": "https://freesound.org/people/onderwish/sounds/470504/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Emergency Siren."
+  },
+  {
+    "prefix": "BackRooms/sounds/dark_bed_1.mp3",
+    "author": "kkenny101",
+    "source": "https://freesound.org/people/kkenny101/sounds/865550/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Dark Atmospheric Drone (Time-Stretched, Seamless Loop)."
+  },
+  {
+    "prefix": "BackRooms/sounds/dark_bed_2.mp3",
+    "author": "szegvari",
+    "source": "https://freesound.org/people/szegvari/sounds/631650/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Dark Myst Horror Thriller Mood Drone Atmo Atmosphere Cinematic Film Movie Surround.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/dark_bed_3.mp3",
+    "author": "szegvari",
+    "source": "https://freesound.org/people/szegvari/sounds/609149/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Dark Planet - Dark Horror Thriller Atmo Drone Sound Amb Surround.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/dark_bed_4.mp3",
+    "author": "bassimat",
+    "source": "https://freesound.org/people/bassimat/sounds/863952/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Dark Unexpected Texture with Glitches, Wind Voices and Background Drone."
+  },
+  {
+    "prefix": "BackRooms/sounds/dark_bed_5.mp3",
+    "author": "NachtmahrTV",
+    "source": "https://freesound.org/people/NachtmahrTV/sounds/553211/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Drone Dark Ambient Horror."
+  },
+  {
+    "prefix": "BackRooms/sounds/deep_whoosh_1.mp3",
+    "author": "Logicogonist",
+    "source": "https://freesound.org/people/Logicogonist/sounds/807976/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: bass rumble - deepwhoosh 1."
+  },
+  {
+    "prefix": "BackRooms/sounds/demon_growl_1.mp3",
+    "author": "jvmyka@gmail.com",
+    "source": "https://freesound.org/people/jvmyka@gmail.com/sounds/580771/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: demon.growl.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/demon_growl_2.mp3",
+    "author": "Voices_Of_Marz",
+    "source": "https://freesound.org/people/Voices_Of_Marz/sounds/444445/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Demon Growl for Halloween Spooky Creepy Scary Monster Ghoul Ghost Sounds."
+  },
+  {
+    "prefix": "BackRooms/sounds/demon_growl_3.mp3",
+    "author": "Mr_KeybOred",
+    "source": "https://freesound.org/people/Mr_KeybOred/sounds/414498/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Demon/Monster Awoken."
+  },
+  {
+    "prefix": "BackRooms/sounds/distant_bang_1.mp3",
+    "author": "NenadSimic",
+    "source": "https://freesound.org/people/NenadSimic/sounds/149966/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Muffled Distant Explosion."
+  },
+  {
+    "prefix": "BackRooms/sounds/distant_bang_2.mp3",
+    "author": "Osiruswaltz",
+    "source": "https://freesound.org/people/Osiruswaltz/sounds/457742/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Low Pitch Knocking 1.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/distant_clang_1.mp3",
+    "author": "AVstudent",
+    "source": "https://freesound.org/people/AVstudent/sounds/732772/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Clangs Distant Creepy."
+  },
+  {
+    "prefix": "BackRooms/sounds/distant_clang_2.mp3",
+    "author": "Danjocross",
+    "source": "https://freesound.org/people/Danjocross/sounds/507465/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Four quiet distant clangs.aiff."
+  },
+  {
+    "prefix": "BackRooms/sounds/door_creak_1.mp3",
+    "author": "JarredGibb",
+    "source": "https://freesound.org/people/JarredGibb/sounds/219499/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Door - Creak.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/door_creak_2.mp3",
+    "author": "Mafon2",
+    "source": "https://freesound.org/people/Mafon2/sounds/377552/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Wooden Creak."
+  },
+  {
+    "prefix": "BackRooms/sounds/door_slam_1.mp3",
+    "author": "coolguy244e",
+    "source": "https://freesound.org/people/coolguy244e/sounds/266915/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Door slam - Gun shot.mp3."
+  },
+  {
+    "prefix": "BackRooms/sounds/door_slam_2.mp3",
+    "author": "wjtaylor",
+    "source": "https://freesound.org/people/wjtaylor/sounds/266682/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: door_close."
+  },
+  {
+    "prefix": "BackRooms/sounds/drone_1.mp3",
+    "author": "janbezouska",
+    "source": "https://freesound.org/people/janbezouska/sounds/397091/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Soft Tonal Wind_01."
+  },
+  {
+    "prefix": "BackRooms/sounds/drone_2.mp3",
+    "author": "janbezouska",
+    "source": "https://freesound.org/people/janbezouska/sounds/397092/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Soft Tonal Wind_02."
+  },
+  {
+    "prefix": "BackRooms/sounds/drone_3.mp3",
+    "author": "BurghRecords",
+    "source": "https://freesound.org/people/BurghRecords/sounds/415278/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Cinematic Impact Climax Intro SFX."
+  },
+  {
+    "prefix": "BackRooms/sounds/drone_low_2.mp3",
+    "author": "burning-mir",
+    "source": "https://freesound.org/people/burning-mir/sounds/155139/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Action music loop with dark ambient drones."
+  },
+  {
+    "prefix": "BackRooms/sounds/fall_scream_1.mp3",
+    "author": "IENBA",
+    "source": "https://freesound.org/people/IENBA/sounds/713549/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Female Falling Screams."
+  },
+  {
+    "prefix": "BackRooms/sounds/fall_wind_1.mp3",
+    "author": "Qvantor",
+    "source": "https://freesound.org/people/Qvantor/sounds/877970/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Wind Howling, Synthesized."
+  },
+  {
+    "prefix": "BackRooms/sounds/flame_ignite_1.mp3",
+    "author": "Breviceps",
+    "source": "https://freesound.org/people/Breviceps/sounds/447941/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Blast + Flamethrower cooldown."
+  },
+  {
+    "prefix": "BackRooms/sounds/flame_loop_1.mp3",
+    "author": "raphavpires",
+    "source": "https://freesound.org/people/raphavpires/sounds/867029/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Flamethrower (loop)."
+  },
+  {
+    "prefix": "BackRooms/sounds/flesh_hit_1.mp3",
+    "author": "magnuswaker",
+    "source": "https://freesound.org/people/magnuswaker/sounds/522091/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Pound of Flesh 1."
+  },
+  {
+    "prefix": "BackRooms/sounds/flesh_hit_2.mp3",
+    "author": "QuantumFellow",
+    "source": "https://freesound.org/people/QuantumFellow/sounds/734835/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: squelch_2."
+  },
+  {
+    "prefix": "BackRooms/sounds/fluor_flicker_1.mp3",
+    "author": "TemperMode",
+    "source": "https://freesound.org/people/TemperMode/sounds/484157/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: fluorescent light flickering 1.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/fluor_flicker_2.mp3",
+    "author": "jashngooyen",
+    "source": "https://freesound.org/people/jashngooyen/sounds/556765/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Desk Lamp Switch On."
+  },
+  {
+    "prefix": "BackRooms/sounds/fluor_hum_1.mp3",
+    "author": "mmaruska",
+    "source": "https://freesound.org/people/mmaruska/sounds/232447/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Lights Flicker On.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/fluor_hum_2.mp3",
+    "author": "LudwigMueller",
+    "source": "https://freesound.org/people/LudwigMueller/sounds/202612/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: FXLM neon lights flicker bathroom.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/footsteps_run_1.mp3",
+    "author": "Topschool",
+    "source": "https://freesound.org/people/Topschool/sounds/443218/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: running."
+  },
+  {
+    "prefix": "BackRooms/sounds/furniture_break_1.mp3",
+    "author": "issalcake",
+    "source": "https://freesound.org/people/issalcake/sounds/115917/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Weak table crash, break.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/furniture_break_2.mp3",
+    "author": "issalcake",
+    "source": "https://freesound.org/people/issalcake/sounds/115919/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Chairs Break, Crash, pieces move.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/furniture_break_3.mp3",
+    "author": "egomassive",
+    "source": "https://freesound.org/people/egomassive/sounds/536777/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Smash.ogg."
+  },
+  {
+    "prefix": "BackRooms/sounds/glass_break_1.mp3",
+    "author": "avrahamy",
+    "source": "https://freesound.org/people/avrahamy/sounds/141563/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Glass Break."
+  },
+  {
+    "prefix": "BackRooms/sounds/growl_1.mp3",
+    "author": "JoelAudio",
+    "source": "https://freesound.org/people/JoelAudio/sounds/85568/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: DRAGON_ROAR.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/growl_2.mp3",
+    "author": "punisherman",
+    "source": "https://freesound.org/people/punisherman/sounds/370036/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Grunt.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/growl_3.mp3",
+    "author": "Miselaineous",
+    "source": "https://freesound.org/people/Miselaineous/sounds/63668/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: elaine-growl.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/gunshot_1.mp3",
+    "author": "Brokenphono",
+    "source": "https://freesound.org/people/Brokenphono/sounds/344142/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Gunshot_002.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/gunshot_2.mp3",
+    "author": "mahecic",
+    "source": "https://freesound.org/people/mahecic/sounds/803497/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Pocket Pistol gunshot 2 (Outside of room)."
+  },
+  {
+    "prefix": "BackRooms/sounds/heartbeat_1.mp3",
+    "author": "Lunardrive",
+    "source": "https://freesound.org/people/Lunardrive/sounds/22440/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Single Heartbeat Clean HQ_BeatSmith.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/horror_amb_2.mp3",
+    "author": "HunteR4708",
+    "source": "https://freesound.org/people/HunteR4708/sounds/329866/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Creepy Vocal Ambience."
+  },
+  {
+    "prefix": "BackRooms/sounds/horror_hit_1.mp3",
+    "author": "MathewHenry",
+    "source": "https://freesound.org/people/MathewHenry/sounds/636880/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Impact 1b."
+  },
+  {
+    "prefix": "BackRooms/sounds/horror_hit_2.mp3",
+    "author": "qubodup",
+    "source": "https://freesound.org/people/qubodup/sounds/222517/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Dramatic Hit."
+  },
+  {
+    "prefix": "BackRooms/sounds/horror_hit_3.mp3",
+    "author": "Qvantor",
+    "source": "https://freesound.org/people/Qvantor/sounds/879263/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Boom with Rumble."
+  },
+  {
+    "prefix": "BackRooms/sounds/horror_sting_1.mp3",
+    "author": "zombieallen",
+    "source": "https://freesound.org/people/zombieallen/sounds/725225/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Plucked Horror Stinger."
+  },
+  {
+    "prefix": "BackRooms/sounds/horror_sting_2.mp3",
+    "author": "waffle.guy",
+    "source": "https://freesound.org/people/waffle.guy/sounds/867757/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Horror Stinger/Impacts."
+  },
+  {
+    "prefix": "BackRooms/sounds/horror_sting_3.mp3",
+    "author": "OverlookHotelRecords",
+    "source": "https://freesound.org/people/OverlookHotelRecords/sounds/840810/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Stingers and Stabs 004."
+  },
+  {
+    "prefix": "BackRooms/sounds/hum_loop_1.mp3",
+    "author": "JoeDinesSound",
+    "source": "https://freesound.org/people/JoeDinesSound/sounds/72091/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Low Frequency Humming Noise."
+  },
+  {
+    "prefix": "BackRooms/sounds/hum_loop_2.mp3",
+    "author": "Nox_Sound",
+    "source": "https://freesound.org/people/Nox_Sound/sounds/553075/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Foley_Mechanism_Light_Buzz_Short_Loop_Mono_DR05.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/jerry_chant_1.mp3",
+    "author": "SnowFightStudios",
+    "source": "https://freesound.org/people/SnowFightStudios/sounds/669797/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Dark Chanting.mp3."
+  },
+  {
+    "prefix": "BackRooms/sounds/jerry_squawk_1.mp3",
+    "author": "TheKingOfGeeks360",
+    "source": "https://freesound.org/people/TheKingOfGeeks360/sounds/879960/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Parrots - Blue-and-Gold Macaw, Squawk."
+  },
+  {
+    "prefix": "BackRooms/sounds/jerry_squawk_2.mp3",
+    "author": "loganzsound",
+    "source": "https://freesound.org/people/loganzsound/sounds/875521/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Macaw Screech."
+  },
+  {
+    "prefix": "BackRooms/sounds/jerry_wings_1.mp3",
+    "author": "Raclure",
+    "source": "https://freesound.org/people/Raclure/sounds/405552/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Flapping wings of a bird."
+  },
+  {
+    "prefix": "BackRooms/sounds/jerry_wings_2.mp3",
+    "author": "Qvantor",
+    "source": "https://freesound.org/people/Qvantor/sounds/877979/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Whoosh Flutter Wings."
+  },
+  {
+    "prefix": "BackRooms/sounds/jerry_wings_3.mp3",
+    "author": "TurboFool",
+    "source": "https://freesound.org/people/TurboFool/sounds/561009/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Light Wing Flap."
+  },
+  {
+    "prefix": "BackRooms/sounds/jumpscare_1.mp3",
+    "author": "dangthaiduy007",
+    "source": "https://freesound.org/people/dangthaiduy007/sounds/341670/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Jump scare sound 3."
+  },
+  {
+    "prefix": "BackRooms/sounds/jumpscare_2.mp3",
+    "author": "zombyKlr",
+    "source": "https://freesound.org/people/zombyKlr/sounds/712416/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Jumpscare 1."
+  },
+  {
+    "prefix": "BackRooms/sounds/jumpscare_3.mp3",
+    "author": "Wakerone",
+    "source": "https://freesound.org/people/Wakerone/sounds/435651/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Zombie Demon Scream."
+  },
+  {
+    "prefix": "BackRooms/sounds/jumpscare_4.mp3",
+    "author": "lolamadeus",
+    "source": "https://freesound.org/people/lolamadeus/sounds/179345/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Monster Zombie Scream.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/knock_1.mp3",
+    "author": "Macif",
+    "source": "https://freesound.org/people/Macif/sounds/194365/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Door knocking (Angry).wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/land_1.mp3",
+    "author": "alegemaate",
+    "source": "https://freesound.org/people/alegemaate/sounds/364690/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Human Impact on Ground."
+  },
+  {
+    "prefix": "BackRooms/sounds/land_2.mp3",
+    "author": "KieranKeegan",
+    "source": "https://freesound.org/people/KieranKeegan/sounds/422753/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Landing_Stone_1.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/light_switch_1.mp3",
+    "author": "Cloud-10",
+    "source": "https://freesound.org/people/Cloud-10/sounds/648174/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Turning the TV off."
+  },
+  {
+    "prefix": "BackRooms/sounds/metal_bang_1.mp3",
+    "author": "qubodup",
+    "source": "https://freesound.org/people/qubodup/sounds/332057/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Fast Collision Reverb."
+  },
+  {
+    "prefix": "BackRooms/sounds/metal_bang_2.mp3",
+    "author": "newagesoup",
+    "source": "https://freesound.org/people/newagesoup/sounds/348246/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: PUNCH-BOXING-05-REVERB.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/metal_creak_1.mp3",
+    "author": "whalesofjupiter",
+    "source": "https://freesound.org/people/whalesofjupiter/sounds/322249/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: metallic creak with reverb.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/mg_burst_1.mp3",
+    "author": "qubodup",
+    "source": "https://freesound.org/people/qubodup/sounds/482122/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Clean Machine Gun Burst."
+  },
+  {
+    "prefix": "BackRooms/sounds/mg_burst_2.mp3",
+    "author": "qubodup",
+    "source": "https://freesound.org/people/qubodup/sounds/482121/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Machine Gun Burst."
+  },
+  {
+    "prefix": "BackRooms/sounds/monster_attack_1.mp3",
+    "author": "randbsoundbites",
+    "source": "https://freesound.org/people/randbsoundbites/sounds/868444/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Various growls & roars for monster or beast enemies attacking or taking damage in CRPG game."
+  },
+  {
+    "prefix": "BackRooms/sounds/monster_bite_1.mp3",
+    "author": "LucasDuff",
+    "source": "https://freesound.org/people/LucasDuff/sounds/467701/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: monster bite."
+  },
+  {
+    "prefix": "BackRooms/sounds/monster_breath_2.mp3",
+    "author": "EricsSoundschmiede",
+    "source": "https://freesound.org/people/EricsSoundschmiede/sounds/463721/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Burp Monster Zombie groan moan."
+  },
+  {
+    "prefix": "BackRooms/sounds/mumble_1.mp3",
+    "author": "davidou",
+    "source": "https://freesound.org/people/davidou/sounds/88462/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Grognement.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/music_box_1.mp3",
+    "author": "composingatnight",
+    "source": "https://freesound.org/people/composingatnight/sounds/693725/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Music Box Creepy."
+  },
+  {
+    "prefix": "BackRooms/sounds/paper_1.mp3",
+    "author": "keweldog",
+    "source": "https://freesound.org/people/keweldog/sounds/181774/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: rustling paper.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/piano_sting_1.mp3",
+    "author": "nomiqbomi",
+    "source": "https://freesound.org/people/nomiqbomi/sounds/578358/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Dissonant Piano Sting 8."
+  },
+  {
+    "prefix": "BackRooms/sounds/piano_tension_1.mp3",
+    "author": "Werra",
+    "source": "https://freesound.org/people/Werra/sounds/231562/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Dark Piano Tension."
+  },
+  {
+    "prefix": "BackRooms/sounds/punch_1.mp3",
+    "author": "thefsoundman",
+    "source": "https://freesound.org/people/thefsoundman/sounds/118513/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Punch_02.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/punch_2.mp3",
+    "author": "dave.des",
+    "source": "https://freesound.org/people/dave.des/sounds/127197/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: fast simple chop 5.aif."
+  },
+  {
+    "prefix": "BackRooms/sounds/radio_static_1.mp3",
+    "author": "Jace",
+    "source": "https://freesound.org/people/Jace/sounds/17804/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Static.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/radio_static_2.mp3",
+    "author": "cognito perceptu",
+    "source": "https://freesound.org/people/cognito perceptu/sounds/33685/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: fm flip.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/rumble_1.mp3",
+    "author": "ecfike",
+    "source": "https://freesound.org/people/ecfike/sounds/132873/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Monster Low Rumble 2.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/rumble_2.mp3",
+    "author": "MTJohnson",
+    "source": "https://freesound.org/people/MTJohnson/sounds/444422/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Low Rumbling Sound.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/scream_1.mp3",
+    "author": "nick121087",
+    "source": "https://freesound.org/people/nick121087/sounds/333832/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Demonic Woman Scream.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/scream_2.mp3",
+    "author": "claracarpintero",
+    "source": "https://freesound.org/people/claracarpintero/sounds/219856/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Scream."
+  },
+  {
+    "prefix": "BackRooms/sounds/scream_3.mp3",
+    "author": "tomattka",
+    "source": "https://freesound.org/people/tomattka/sounds/400183/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Girl Screaming_01.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/scream_far_1.mp3",
+    "author": "esmayorga",
+    "source": "https://freesound.org/people/esmayorga/sounds/356313/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Grito-hombre.aif."
+  },
+  {
+    "prefix": "BackRooms/sounds/scream_far_2.mp3",
+    "author": "DavidKronberg",
+    "source": "https://freesound.org/people/DavidKronberg/sounds/789680/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Haunted 1."
+  },
+  {
+    "prefix": "BackRooms/sounds/screech_1.mp3",
+    "author": "Khrinx",
+    "source": "https://freesound.org/people/Khrinx/sounds/565024/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Monster screech."
+  },
+  {
+    "prefix": "BackRooms/sounds/screech_2.mp3",
+    "author": "Elth2010",
+    "source": "https://freesound.org/people/Elth2010/sounds/807383/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Monster screech."
+  },
+  {
+    "prefix": "BackRooms/sounds/screech_3.mp3",
+    "author": "jvmyka@gmail.com",
+    "source": "https://freesound.org/people/jvmyka@gmail.com/sounds/556535/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: alien screech.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/servo_1.mp3",
+    "author": "JoontheFloof",
+    "source": "https://freesound.org/people/JoontheFloof/sounds/740247/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Servo 9."
+  },
+  {
+    "prefix": "BackRooms/sounds/servo_2.mp3",
+    "author": "harrisonlace",
+    "source": "https://freesound.org/people/harrisonlace/sounds/875419/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: MOTRSrvo_Robotic Servo Short Arm Movement."
+  },
+  {
+    "prefix": "BackRooms/sounds/servo_3.mp3",
+    "author": "KieranKeegan",
+    "source": "https://freesound.org/people/KieranKeegan/sounds/418881/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Tank Turret Rotate."
+  },
+  {
+    "prefix": "BackRooms/sounds/stinger_1.mp3",
+    "author": "DianneLaChauveSouris",
+    "source": "https://freesound.org/people/DianneLaChauveSouris/sounds/460042/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Piano Shock Impact."
+  },
+  {
+    "prefix": "BackRooms/sounds/stinger_2.mp3",
+    "author": "TheTVBunny",
+    "source": "https://freesound.org/people/TheTVBunny/sounds/753746/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: JumpscareSound_Remake_Freesound.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/stinger_3.mp3",
+    "author": "zombieallen",
+    "source": "https://freesound.org/people/zombieallen/sounds/725225/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Plucked Horror Stinger."
+  },
+  {
+    "prefix": "BackRooms/sounds/sub_drop_1.mp3",
+    "author": "brktkrgll",
+    "source": "https://freesound.org/people/brktkrgll/sounds/856174/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Subterranean Deep Sub-Bass Rumble Drop."
+  },
+  {
+    "prefix": "BackRooms/sounds/suspense_1.mp3",
+    "author": "OverlookHotelRecords",
+    "source": "https://freesound.org/people/OverlookHotelRecords/sounds/271187/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Glissando Tremolo Vibes.wav."
+  },
+  {
+    "prefix": "BackRooms/sounds/suspense_2.mp3",
+    "author": "askeseverin",
+    "source": "https://freesound.org/people/askeseverin/sounds/376617/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Piano and violin dramatic/sad 30 seconds."
+  },
+  {
+    "prefix": "BackRooms/sounds/tape_rewind_1.mp3",
+    "author": "simplewave",
+    "source": "https://freesound.org/people/simplewave/sounds/372876/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Tape recorder rewind (Fanmade)."
+  },
+  {
+    "prefix": "BackRooms/sounds/tinnitus_1.mp3",
+    "author": "deleted_user_9482149",
+    "source": "https://freesound.org/people/deleted_user_9482149/sounds/456698/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Ear Ringing Long (Extended Falloff)."
+  },
+  {
+    "prefix": "BackRooms/sounds/voices_1.mp3",
+    "author": "Breviceps",
+    "source": "https://freesound.org/people/Breviceps/sounds/465699/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Busy Room Ambience / People talking in background #2."
+  },
+  {
+    "prefix": "BackRooms/sounds/voices_2.mp3",
+    "author": "Breviceps",
+    "source": "https://freesound.org/people/Breviceps/sounds/457043/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Busy Room Ambience / Small crowd / People talking in background."
+  },
+  {
+    "prefix": "BackRooms/sounds/whisper_1.mp3",
+    "author": "RaspberryTickle",
+    "source": "https://freesound.org/people/RaspberryTickle/sounds/234044/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Creepy Whispering."
+  },
+  {
+    "prefix": "BackRooms/sounds/whisper_2.mp3",
+    "author": "Fyodore",
+    "source": "https://freesound.org/people/Fyodore/sounds/211872/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: whispers and screams."
+  },
+  {
+    "prefix": "BackRooms/sounds/whisper_3.mp3",
+    "author": "pjhodson",
+    "source": "https://freesound.org/people/pjhodson/sounds/223412/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: \"Behind you\" whisper."
+  },
+  {
+    "prefix": "BackRooms/sounds/whisper_scream_1.mp3",
+    "author": "Fyodore",
+    "source": "https://freesound.org/people/Fyodore/sounds/211872/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: whispers and screams."
+  },
+  {
+    "prefix": "BackRooms/sounds/whisper_swarm_1.mp3",
+    "author": "IENBA",
+    "source": "https://freesound.org/people/IENBA/sounds/698722/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: Unreal Whispers."
+  },
+  {
+    "prefix": "BackRooms/sounds/wood_crack_1.mp3",
+    "author": "EricsSoundschmiede",
+    "source": "https://freesound.org/people/EricsSoundschmiede/sounds/669457/",
+    "license": "CC0 1.0",
+    "note": "Crédito original: SFX_wood_cracking.wav."
+  },
+  {
+    "prefix": "catalogo-assets/simoens-vidrarias/assets/vidrarias-native.js",
+    "author": "Lucas Xavier Nardelli e equipe SiMoEns / Química Visual (UFV)",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/Animacao/catalogo-de-vidrarias-animado/",
+    "license": "",
+    "note": "Catálogo de Vidrarias criado por Lucas Xavier Nardelli em colaboração com a equipe SiMoEns. A prévia foi adaptada neste catálogo local."
+  },
+  {
+    "prefix": "Noctis Eclipse/js/character-art.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/Noctis%20Eclipse/",
+    "license": "",
+    "note": "Código de personagem e personalização do projeto original."
+  },
+  {
+    "prefix": "Noctis Eclipse/js/data.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/Noctis%20Eclipse/",
+    "license": "",
+    "note": "Código de personagem e personalização do projeto original."
+  },
+  {
+    "prefix": "Noctis Eclipse/js/portrait-presets.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/Noctis%20Eclipse/",
+    "license": "",
+    "note": "Código de personagem e personalização do projeto original."
+  },
+  {
+    "prefix": "Pocket-Companions/assets/models/animated_butterfly.glb",
+    "author": "GAMICO",
+    "source": "https://sketchfab.com/3d-models/animated-butterfly-animated-3d-model-ef1f2b9ac9b54fcfaf7a87605cabc6be",
+    "license": "CC BY 4.0",
+    "note": "Crédito registrado nos metadados do modelo original."
+  },
+  {
+    "prefix": "Pocket-Companions/assets/models/rabbit_rigged.glb",
+    "author": "FourthGreen",
+    "source": "https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5",
+    "license": "CC BY 4.0",
+    "note": "Crédito registrado nos metadados do modelo original."
+  },
+  {
+    "prefix": "Pocket-Companions/assets/models/robot_dog_unitree_go1.glb",
+    "author": "C. Yamahata",
+    "source": "https://sketchfab.com/3d-models/robot-dog-unitree-go1-926627f69b194b6da4fbf8a31df49303",
+    "license": "CC BY 4.0",
+    "note": "Crédito registrado nos metadados do modelo original."
+  },
+  {
+    "prefix": "Pocket-Companions/assets/models/robotic_cat.glb",
+    "author": "Mylom",
+    "source": "https://sketchfab.com/3d-models/robotic-cat-2c431ae89970491b93de61c475a50b1d",
+    "license": "CC BY 4.0",
+    "note": "Crédito registrado nos metadados do modelo original."
+  },
+  {
+    "prefix": "Pocket-Companions/assets/models/ulysses_butterfly.glb",
+    "author": "eb78",
+    "source": "https://sketchfab.com/3d-models/ulysses-butterfly-1155effb97564974aa0553db3d5eed57",
+    "license": "CC BY-SA 4.0",
+    "note": "Crédito registrado nos metadados do modelo original."
+  },
+  {
+    "prefix": "QuimiCraft/js/game.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/QuimiCraft/",
+    "license": "",
+    "note": "Código de personagem e personalização do projeto original."
+  },
+  {
+    "prefix": "QuimiCraft/js/player-models.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/QuimiCraft/",
+    "license": "",
+    "note": "Código de personagem e personalização do projeto original."
+  },
+  {
+    "prefix": "QuimiCraft/js/vehicle-models.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/QuimiCraft/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "VOICES/assets/audio/",
+    "author": "Lucas Xavier Nardelli e Claudilene Alves Lopes",
+    "source": "https://devilsir.github.io/VOICES/",
+    "license": "MIT",
+    "note": "Créditos conforme a licença individual da pasta de áudio do VOICES."
+  },
+  {
+    "prefix": "Wonder World/arara_fly_embedded.glb",
+    "author": "ronedo",
+    "source": "https://sketchfab.com/3d-models/arara-fly-embedded-2db04870333c4b2f92e039a3cdf621fc",
+    "license": "CC BY 4.0",
+    "note": "Crédito registrado nos metadados do modelo original."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/chase.mp3",
+    "author": "Emma_MA",
+    "source": "https://opengameart.org/content/determined-pursuit-epic-orchestra-loop",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: Determined Pursuit (epic orchestra loop)."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/creature-breath.mp3",
+    "author": "qubodup",
+    "source": "https://opengameart.org/content/ghost-breath",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: Ghost breath."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/drips.mp3",
+    "author": "Independent.nu (publicado por qubodup)",
+    "source": "https://lpc.opengameart.org/content/dripping-water-loop",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: Dripping water loop."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/factory.mp3",
+    "author": "yd",
+    "source": "https://lpc.opengameart.org/content/factory-ambiance",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: Factory ambiance."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/fire-foley.mp3",
+    "author": "AntumDeluge (publicação)",
+    "source": "https://opengameart.org/content/fire-crackling",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: Fire Crackling."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/machine.mp3",
+    "author": "gmason",
+    "source": "https://opengameart.org/content/underwater-or-space-engine-rumble",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: underwater or space engine rumble."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/metal.mp3",
+    "author": "Brian MacIntosh (BMacZero; `bong1.wav` e `clink1.wav`)",
+    "source": "https://opengameart.org/content/metal-impact-sounds",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: Metal Impact Sounds."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/music-box-note.mp3",
+    "author": "rbnuser",
+    "source": "https://freesound.org/people/rbnuser/sounds/347414/",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: 00_d5.flac."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/music-box-waltz.mp3",
+    "author": "Aureolus_Omicron",
+    "source": "https://opengameart.org/node/136996",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: 4 Music Box Tracks."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/rain-bed.mp3",
+    "author": "kindland",
+    "source": "https://opengameart.org/content/rain-and-thunders",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: rain and thunders."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/step-close.mp3",
+    "author": "GboxMikeFozzy",
+    "source": "https://opengameart.org/content/footsteps-0",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: Footsteps."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/steps.mp3",
+    "author": "GboxMikeFozzy",
+    "source": "https://opengameart.org/content/footsteps-0",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: Footsteps."
+  },
+  {
+    "prefix": "Wonder World/assets/atmosphere/sting.mp3",
+    "author": "congusbongus",
+    "source": "https://opengameart.org/content/string-and-piano-horror-stings",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: String and piano horror stings."
+  },
+  {
+    "prefix": "Wonder World/assets/soundtrack/dread.mp3",
+    "author": "Kevin MacLeod",
+    "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100048",
+    "license": "CC BY 4.0",
+    "note": "Trecho local editado do original: The Dread."
+  },
+  {
+    "prefix": "Wonder World/assets/soundtrack/dream.mp3",
+    "author": "TokyoGeisha (Marcus Davies)",
+    "source": "https://opengameart.org/content/dream-2-ambience",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: Dream 2 Ambience."
+  },
+  {
+    "prefix": "Wonder World/assets/soundtrack/pursuit.mp3",
+    "author": "congusbongus",
+    "source": "https://opengameart.org/content/a-lurking-evil-horror-ambience",
+    "license": "CC0 1.0",
+    "note": "Trecho local editado do original: A lurking evil (horror ambience)."
+  },
+  {
+    "prefix": "Wonder World/src/ui/CatalogItemModels.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/Wonder%20World/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "Wonder World/src/ui/CatalogModels.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/Wonder%20World/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "Wonder World/src/ui/CatalogScenery.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/Wonder%20World/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "Wonder World/src/world/Chapter2World.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/Wonder%20World/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "Wonder World/src/world/Chapter3World.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/Wonder%20World/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "Wonder World/src/world/Chapter4World.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/Wonder%20World/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "Wonder World/src/world/Chapter5World.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/Wonder%20World/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "Wonder World/src/world/ParkingCar.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/Wonder%20World/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "Wonder World/src/world/WorldBuilder.js",
+    "author": "Lucas Xavier Nardelli",
+    "source": "https://devilsir.github.io/Wonder%20World/",
+    "license": "",
+    "note": "Modelo/arte procedural do projeto original."
+  },
+  {
+    "prefix": "effects/assets/models/devilsir_runescape.glb",
+    "author": "Jagex Limited",
+    "source": "https://legal.jagex.com/pt-br/docs/policies/fan-content-policy",
+    "note": "RuneScape: crédito da propriedade intelectual original; o arquivo local não é apresentado como um modelo oficial ou com licença aberta."
+  },
+  {
+    "prefix": "effects/assets/models/devilsir_runescape_run.glb",
+    "author": "Jagex Limited",
+    "source": "https://legal.jagex.com/pt-br/docs/policies/fan-content-policy",
+    "note": "RuneScape: crédito da propriedade intelectual original; o arquivo local não é apresentado como um modelo oficial ou com licença aberta."
+  },
+  {
+    "prefix": "effects/assets/models/devilsir_runescape_walk.glb",
+    "author": "Jagex Limited",
+    "source": "https://legal.jagex.com/pt-br/docs/policies/fan-content-policy",
+    "note": "RuneScape: crédito da propriedade intelectual original; o arquivo local não é apresentado como um modelo oficial ou com licença aberta."
+  },
+  {
+    "prefix": "effects/assets/models/devilsir_world_of_warcraft.glb",
+    "author": "Blizzard Entertainment",
+    "source": "https://www.blizzard.com/en-us/legal/9c9cb70b-d1ed-4e17-998a-16c6df46be7b/copyright-notices",
+    "note": "World of Warcraft: crédito da propriedade intelectual original; o arquivo local não é apresentado como um modelo oficial ou com licença aberta."
+  }
+]

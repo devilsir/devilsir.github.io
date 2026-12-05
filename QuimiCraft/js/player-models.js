@@ -1142,13 +1142,123 @@ globalThis.QuimiCraftModels = (() => {
     }
 
     const bladeProfiles=new Map();
+    function relicProfile(id,draw,depth,bevelSize=.008){
+      if(!bladeProfiles.has(id)){
+        const shape=new THREE.Shape();
+        draw(shape);
+        shape.closePath();
+        const geometry=new THREE.ExtrudeGeometry(shape,{depth,bevelThickness:bevelSize,bevelSize,bevelSegments:1,curveSegments:8});
+        geometry.translate(0,0,-depth/2);
+        bladeProfiles.set(id,geometry);
+      }
+      return bladeProfiles.get(id);
+    }
+    function polygon(shape,points){
+      shape.moveTo(...points[0]);
+      for(let i=1;i<points.length;i++)shape.lineTo(...points[i]);
+    }
+    function relicInlay(id,color){
+      if(!materialCache.has(id))materialCache.set(id,new THREE.MeshBasicMaterial({color,toneMapped:false}));
+      return materialCache.get(id);
+    }
+    function drawArminothBlade(shape){
+      shape.moveTo(-.15,.18);
+      shape.bezierCurveTo(-.54,.29,-.93,.53,-.98,.95);
+      shape.quadraticCurveTo(-1.01,1.29,-.69,1.56);
+      shape.bezierCurveTo(-.84,1.22,-.72,.98,-.48,.92);
+      shape.lineTo(-.28,.96);
+      shape.quadraticCurveTo(-.35,.81,-.18,.73);
+      shape.lineTo(-.06,.79);
+      shape.quadraticCurveTo(-.12,.60,.09,.48);
+      shape.lineTo(.17,.24);
+    }
+    function drawArminothEdge(shape){
+      shape.moveTo(-.21,.22);
+      shape.bezierCurveTo(-.58,.32,-.93,.56,-.97,.97);
+      shape.quadraticCurveTo(-.99,1.31,-.69,1.56);
+      shape.bezierCurveTo(-.88,1.29,-.87,1.11,-.83,.97);
+      shape.quadraticCurveTo(-.73,.65,-.51,.58);
+      shape.lineTo(-.60,.54);
+      shape.quadraticCurveTo(-.46,.43,-.31,.39);
+    }
+    function arminothGlaive(root,w){
+      const steel=alloyMat(w.style,w.color,.63,.35,0x132f20,.32);
+      const green=relicInlay("arminoth-cutting-edge",0x9aed27);
+      const gem=relicInlay(w.style+"-gem",w.trim);
+      const blade=relicProfile("arminoth-blade",drawArminothBlade,.093,.014);
+      const edge=relicProfile("arminoth-edge",drawArminothEdge,.069);
+      const socket=relicProfile("arminoth-socket",shape=>polygon(shape,[[-.24,.17],[-.32,.36],[-.12,.54],[.16,.46],[.30,.27],[.18,.15]]),.15,.014);
+      grip(root,.39);
+      root.userData.relicGems=[];
+      for(const side of [-1,1]){
+        const wing=new THREE.Group();
+        root.add(wing);
+        if(side<0)wing.rotation.z=Math.PI;
+        if(w.style==="arminothDusk")wing.scale.x=-1;
+        mesh(wing,blade,steel,[0,0,0],[1,1,1]);
+        for(const face of [-1,1]){
+          const cuttingEdge=mesh(wing,edge,green,[0,0,face*.021],[1,1,1]);
+          cuttingEdge.castShadow=false;cuttingEdge.userData.noShadow=true;
+        }
+        mesh(wing,socket,brass,[0,0,0],[1,1,1]);
+        bevel(wing,dark,[0,.31,0],[.30,.28,.23],[0,0,Math.PI/4]);
+        const jewel=mesh(wing,globe,gem,[0,.34,0],[.107,.106,.29]);
+        root.userData.relicGems.push({jewel,scale:jewel.scale.clone()});
+      }
+    }
+    const polarBladeOutline=[[0,2.04],[-.09,1.82],[-.148,1.08],[-.17,.81],[-.235,.75],[-.156,.73],[-.168,.62],[-.252,.54],[-.154,.52],[-.181,.31],[.184,.31],[.163,.68],[.215,.78],[.149,.83],[.11,1.41],[.075,1.83]];
+    const polarGlyphs=[
+      [[[-.045,.04],[0,-.06],[.045,.04]],[[0,-.06],[0,.067]],[[-.026,.017],[.026,.017]]],
+      [[[0,-.065],[0,.065],[.045,.012],[0,-.008]],[[-.04,.025],[0,.012],[-.04,-.036]]],
+      [[[-.04,-.06],[-.014,.01],[-.04,.055]],[[.04,.06],[.014,-.01],[.04,-.055]],[[-.014,.01],[.014,-.01]]],
+      [[[0,.068],[.042,.012],[0,-.047],[-.042,.012],[0,.068]],[[0,-.047],[0,-.073]]],
+      [[[-.045,.038],[0,-.01],[.045,.038]],[[0,.065],[0,-.062]],[[-.034,-.038],[0,-.062],[.034,-.038]]],
+      [[[-.034,.043],[.03,.052],[-.019,-.005],[.03,-.01],[-.028,-.054]]]
+    ];
+    function polarRuneGeometry(){
+      if(!bladeProfiles.has("polar-runes")){
+        const strokes=[];
+        for(const [index,glyph] of polarGlyphs.entries())for(const path of glyph)for(let i=1;i<path.length;i++){
+          const [ax,y1]=path[i-1],[bx,y2]=path[i],offset=.47+index*.204,ay=y1+offset,by=y2+offset;
+          const length=Math.hypot(bx-ax,by-ay),dx=(ay-by)*.009/length,dy=(bx-ax)*.009/length;
+          const stroke=new THREE.Shape();
+          polygon(stroke,[[ax+dx,ay+dy],[bx+dx,by+dy],[bx-dx,by-dy],[ax-dx,ay-dy]]);
+          stroke.closePath();strokes.push(stroke);
+        }
+        bladeProfiles.set("polar-runes",new THREE.ShapeGeometry(strokes));
+      }
+      return bladeProfiles.get("polar-runes");
+    }
+    function polarSword(root,w){
+      const steel=alloyMat("polar-steel",0x809ab5,.54,.34,0x253c54,.40);
+      const channel=alloyMat("polar-channel",w.color,.23,.55,0x213853,.38);
+      const ice=relicInlay("polar-rune",0x84eaff);
+      const blade=relicProfile("polar-blade",shape=>polygon(shape,polarBladeOutline),.064,.023);
+      const inlay=relicProfile("polar-inlay",shape=>polygon(shape,[[0,1.89],[-.059,1.45],[-.071,.60],[-.099,.35],[.099,.35],[.073,.68],[.058,1.45]]),.116,.003);
+      const guard=relicProfile("polar-guard",shape=>{
+        shape.moveTo(0,.17);
+        shape.quadraticCurveTo(.30,.16,.46,.01);
+        shape.quadraticCurveTo(.41,.19,.31,.28);
+        shape.lineTo(.37,.39);
+        shape.quadraticCurveTo(.18,.37,0,.30);
+        shape.quadraticCurveTo(-.18,.37,-.37,.39);
+        shape.lineTo(-.31,.28);
+        shape.quadraticCurveTo(-.41,.19,-.46,.01);
+        shape.quadraticCurveTo(-.30,.16,0,.17);
+      },.13,.018);
+      grip(root,.45);
+      bevel(root,steel,[0,-.29,0],[.125,.14,.115],[0,0,Math.PI/4]);
+      mesh(root,blade,steel,[0,0,0],[1,1,1]);
+      mesh(root,inlay,channel,[0,0,0],[1,1,1]);
+      mesh(root,guard,channel,[0,0,0],[1,1,1]);
+      bevel(root,steel,[0,.255,0],[.211,.222,.19],[0,0,Math.PI/4]);
+      mesh(root,globe,ice,[0,.272,0],[.092,.112,.239]);
+      for(const face of [-1,1]){
+        const runes=mesh(root,polarRuneGeometry(),ice,[0,0,face*.064],[1,1,1],[0,face<0?Math.PI:0,0]);
+        runes.castShadow=false;runes.userData.noShadow=true;
+      }
+    }
     const forgedBlades={
-      arminothDawn:{grip:.42,width:.17,guard:.29,fuller:[[.01,.22],[-.15,.56],[-.27,.84],[-.24,1.11]],
-        path:[[.17,1.51],[-.17,1.39],[-.43,1.17],[-.50,.80],[-.39,.54],[-.24,.50],[-.16,.20],[.08,.18],[.07,.53],[-.09,.71],[-.09,1.00],[.04,1.26]]},
-      arminothDusk:{grip:.43,width:.17,guard:.29,fuller:[[.02,.20],[.15,.50],[.31,.76],[.29,1.08]],
-        path:[[-.20,1.57],[.12,1.47],[.35,1.28],[.51,1.04],[.47,.75],[.35,.64],[.31,.44],[.18,.38],[.12,.22],[-.09,.18],[-.08,.50],[.04,.63],[.14,.89],[.11,1.14]]},
-      limiarPolar:{grip:.43,width:.19,guard:.31,fuller:[[0,.34],[-.03,.62],[.034,.88],[0,1.16],[-.03,1.47],[.04,1.79]],
-        path:[[.07,1.94],[-.094,1.73],[-.16,1.63],[-.102,1.09],[-.153,.94],[-.104,.82],[-.147,.49],[-.083,.27],[.086,.27],[.16,.53],[.108,.64],[.167,1.04],[.098,1.31],[.114,1.63]]},
       dagger:{grip:.25,width:.14,guard:.141,fuller:[[.01,.175],[.004,.60]],path:[[0,.805],[-.11,.49],[-.10,.178],[-.048,.15],[.049,.15],[.105,.195],[.106,.49]]},
       longsword:{grip:.36,width:.16,guard:.212,fuller:[[0,.27],[0,1.28]],path:[[0,1.56],[-.082,1.37],[-.12,.33],[-.059,.208],[.059,.208],[.12,.33],[.082,1.37]]},
       greatsword:{grip:.56,width:.20,guard:.31,fuller:[[0,.46],[0,1.74]],path:[[0,2.06],[-.095,1.92],[-.165,.85],[-.20,.61],[-.13,.52],[-.134,.31],[.134,.31],[.13,.52],[.20,.61],[.165,.85],[.095,1.92]]},
@@ -1162,8 +1272,8 @@ globalThis.QuimiCraftModels = (() => {
     };
     function forgedSword(root,w){
       const {grip:handle,width,guard,path,fuller}=forgedBlades[w.style];
-      const body=w.glaive?tint(w.style,w.color):w.spectralWeapon?spectralFinish(w.color,w.trim,.46,.54):w.corrupted?alloyMat("corrupt-blade",0x1c0b2b,.58,.30,0x2a0845,.28):tint(w.style,w.color);
-      const edgeTone=w.glaive?glowGemMat(w.style+"-edge",w.trim,w.trim,.65,.95):w.spectralWeapon?spectralFinish(w.trim,w.trim,.88):w.corrupted?glowGemMat("corrupt-edge",0xc74fff,0x9b24e8,.88,.95):tint(w.style+"-edge",w.trim);
+      const body=w.spectralWeapon?spectralFinish(w.color,w.trim,.46,.54):w.corrupted?alloyMat("corrupt-blade",0x1c0b2b,.58,.30,0x2a0845,.28):tint(w.style,w.color);
+      const edgeTone=w.spectralWeapon?spectralFinish(w.trim,w.trim,.88):w.corrupted?glowGemMat("corrupt-edge",0xc74fff,0x9b24e8,.88,.95):tint(w.style+"-edge",w.trim);
       const hilt=w.style==="scimitar"?brass:w.corrupted?dark:metal,guardY=handle*.49,two=w.twoHanded;
       grip(root,handle);
       bevel(root,hilt,[0,-handle*.52,0],[width*.98,.10,width*.76],[0,.20,Math.PI*.25]);
@@ -1188,15 +1298,8 @@ globalThis.QuimiCraftModels = (() => {
         bladeProfiles.set(w.style,geo);
       }
       mesh(root,bladeProfiles.get(w.style),[body,edgeTone],[0,0,0],[1,1,1]);
-      if(w.spectralWeapon&&!w.glaive)for(const y of [.51,.93,1.36]){
+      if(w.spectralWeapon)for(const y of [.51,.93,1.36]){
         QuimiCraftSpectral.halo(THREE,root,0x43e8d7,[0,y,-.046],.49,.85,.30);
-      }
-      if(w.glaive||w.style==="limiarPolar"){
-        const material=glowGemMat(w.style+"-rune",w.trim,w.trim,1.35,.95);
-        root.userData.relicRunes=fuller.map(([x,y],i)=>{
-          const rune=mesh(root,globe,material,[x,y,i%2?.060:-.060],[.028,.056,.024],[0,0,.62]);
-          return {rune,scale:rune.scale.clone(),y};
-        });
       }
       if(w.corrupted){
         const eyeGlow=glowGemMat("corrupt-sword-eye",0xffd4a2,0xff62dc,1.35,.95);
@@ -1814,6 +1917,8 @@ globalThis.QuimiCraftModels = (() => {
       }
       else if (weapon?.family==="mace") mace(root,weapon);
       else if (weapon?.style==="wand") wand(root,weapon);
+      else if (weapon?.glaive) arminothGlaive(root,weapon);
+      else if (weapon?.style==="limiarPolar") polarSword(root,weapon);
       else if (weapon&&forgedBlades[weapon.style]) forgedSword(root,weapon);
       else if (weapon?.family==="staff") staffVariant(root,weapon);
       else if (weapon?.family==="sword") swordVariant(root,weapon);
@@ -2154,11 +2259,9 @@ globalThis.QuimiCraftModels = (() => {
       if (!root) return;
       mirrorMaterial.uniforms.mirrorTime.value = now * .001 * motion;
       const {core,rings,string,bowTips,pulseHalos,waveRings,sacredHalo,sacredGlow,sacredSphere} = root.userData;
-      root.userData.relicRunes?.forEach(({rune,scale,y},i)=>{
+      root.userData.relicGems?.forEach(({jewel,scale},i)=>{
         const phase=now*.006*motion-i*.87;
-        rune.position.y=y+Math.sin(phase)*.019*motion;
-        rune.rotation.z=.62+phase*.49;
-        rune.scale.copy(scale).multiplyScalar(1+Math.sin(phase)*.17*motion+action*.85);
+        jewel.scale.copy(scale).multiplyScalar(1+Math.sin(phase)*.12*motion+action*.22);
       });
       if(sacredSphere){
         const aura=sacredSphere.userData,phase=now*.00058*motion;
@@ -2627,6 +2730,28 @@ globalThis.QuimiCraftModels = (() => {
         line([[19,46],[43,19]],weapon.color,3);
         tile([[44,8],[53,9],[56,17],[47,22],[42,17]],weapon.trim);
         for(const [x,y] of [[34,16],[50,29],[60,7]])line([[x-2,y],[x+2,y]],"#d6a88a",1.5);
+      } else if(weapon?.glaive){
+        ctx.save();ctx.translate(32,32);ctx.scale(18,-18);
+        if(weapon.style==="arminothDusk")ctx.scale(-1,1);
+        line([[0,-.27],[0,.27]],"#a68b58",.125);
+        for(let i=0;i<2;i++){
+          ctx.beginPath();drawArminothBlade(ctx);ctx.closePath();ctx.fillStyle=weapon.color;ctx.fill();
+          ctx.strokeStyle="#85946d";ctx.lineWidth=.035;ctx.stroke();
+          ctx.beginPath();drawArminothEdge(ctx);ctx.closePath();ctx.fillStyle="#a4ef32";ctx.fill();
+          tile([[-.20,.17],[-.28,.34],[-.10,.47],[.20,.39],[.19,.17]],"#a3905b");
+          tile([[-.1,.32],[0,.42],[.1,.32],[0,.22]],weapon.trim);
+          ctx.rotate(Math.PI);
+        }
+        ctx.restore();
+      } else if(weapon?.style==="limiarPolar"){
+        ctx.save();ctx.translate(16,47);ctx.rotate(Math.PI*.25);ctx.scale(23,-23);
+        line([[0,-.36],[0,.26]],"#526781",.135);
+        tile(polarBladeOutline,"#9cb4c8");
+        line([[0,.4],[0,1.62]],weapon.color,.12);
+        line([[-.36,.10],[-.25,.23],[0,.27],[.25,.23],[.36,.10]],weapon.color,.13);
+        for(const [i,glyph] of polarGlyphs.entries())for(const stroke of glyph)
+          line(stroke.map(([x,y])=>[x,y+.47+i*.204]),weapon.trim,.038);
+        ctx.restore();
       } else if(weapon&&forgedBlades[weapon.style]){
         if(weapon.corrupted)glowDisc(34,30,28,"#d962ff99","#d962ff00");
         const blade=forgedBlades[weapon.style],top=Math.max(...blade.path.map(([,y])=>y)),scale=36/top;

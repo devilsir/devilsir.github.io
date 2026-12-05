@@ -1766,7 +1766,7 @@
     },
     {
       "id": "player-appearance",
-      "src": "js/player-appearance.js?v=20261113-elenco1",
+      "src": "js/player-appearance.js?v=20261205-iris-art3",
       "requires": [
         "cape-region-world",
         "salon-culture-data"
@@ -2558,7 +2558,7 @@
         "salon-fit-data"
       ],
       "styles": [
-        "css/salon.css?v=20261029-fit1"
+        "css/salon.css?v=20261205-iris-fit2"
       ]
     },
     "scene-editor": {

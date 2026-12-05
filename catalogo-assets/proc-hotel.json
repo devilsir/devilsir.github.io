@@ -1,0 +1,1608 @@
+[
+  {
+    "id": "player_character",
+    "name": "Seu Cientista (Avatar)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Misturar",
+      "Aquecer",
+      "Analisar",
+      "Triturar",
+      "Estudar",
+      "Meditar",
+      "Exercitar",
+      "Dançar",
+      "Eureka!",
+      "Cozinhar",
+      "Digitar",
+      "Acenar",
+      "Beber",
+      "Comer",
+      "Sentar",
+      "Deitar",
+      "Banho",
+      "Lavar Mãos",
+      "Pular"
+    ]
+  },
+  {
+    "id": "pet_cat_orange",
+    "name": "Gato Laranja",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Correr",
+      "Brincar",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_cat_black",
+    "name": "Gato Preto",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Correr",
+      "Brincar",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_cat_white",
+    "name": "Gato Branco",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Correr",
+      "Brincar",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_cat_brown",
+    "name": "Gato Marrom",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Correr",
+      "Brincar",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_dog_brown",
+    "name": "Cachorro Caramelo",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Correr",
+      "Brincar",
+      "Comer",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_dog_gold",
+    "name": "Cachorro Dourado",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Correr",
+      "Brincar",
+      "Comer",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_dog_white",
+    "name": "Cachorro Branco",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Correr",
+      "Brincar",
+      "Comer",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_dog_dark",
+    "name": "Cachorro Escuro",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Correr",
+      "Brincar",
+      "Comer",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_owl_brown",
+    "name": "Coruja Marrom",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Pular",
+      "Voar",
+      "Comer",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_owl_white",
+    "name": "Coruja Branca",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Pular",
+      "Voar",
+      "Comer",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_mouse_white",
+    "name": "Camundongo Branco",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Correr",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_mouse_gray",
+    "name": "Camundongo Cinza",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Correr",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_sloth_standard",
+    "name": "Preguiça Padrão",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Escalar",
+      "Comer",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_sloth_dark",
+    "name": "Preguiça Escura",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Escalar",
+      "Comer",
+      "Dormir"
+    ]
+  },
+  {
+    "id": "pet_bed",
+    "name": "Cama para Pet",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "pet_bowl",
+    "name": "Pote de Comida/Água",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "pet_tree",
+    "name": "Árvore de Gatos",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "npc_scientist",
+    "name": "Cientista-Chefe",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Misturar",
+      "Aquecer",
+      "Analisar",
+      "Triturar",
+      "Estudar",
+      "Meditar",
+      "Exercitar",
+      "Dançar",
+      "Eureka!",
+      "Cozinhar",
+      "Digitar",
+      "Acenar",
+      "Beber",
+      "Comer",
+      "Sentar",
+      "Deitar",
+      "Banho",
+      "Lavar Mãos",
+      "Pular"
+    ]
+  },
+  {
+    "id": "npc_petshop",
+    "name": "Vendedor",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Parado",
+      "Andar",
+      "Misturar",
+      "Aquecer",
+      "Analisar",
+      "Triturar",
+      "Estudar",
+      "Meditar",
+      "Exercitar",
+      "Dançar",
+      "Eureka!",
+      "Cozinhar",
+      "Digitar",
+      "Acenar",
+      "Beber",
+      "Comer",
+      "Sentar",
+      "Deitar",
+      "Banho",
+      "Lavar Mãos",
+      "Pular"
+    ]
+  },
+  {
+    "id": "floor_tile",
+    "name": "Piso de Cerâmica",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "floor_wood",
+    "name": "Piso de Madeira",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "floor_hazard",
+    "name": "Piso de Risco",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "floor_concrete",
+    "name": "Piso de Concreto",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "dirt_floor",
+    "name": "Terra",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "sand_floor",
+    "name": "Areia",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "wall",
+    "name": "Parede Branca",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "wall_blue",
+    "name": "Parede Azul",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "wall_yellow",
+    "name": "Parede Amarela",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "wall_green",
+    "name": "Parede Verde",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "wall_double",
+    "name": "Parede Larga (2x1)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "wall_door",
+    "name": "Porta Branca",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "wall_door_wood",
+    "name": "Porta Madeira",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "wall_window",
+    "name": "Parede c/ Janela",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "wall_double_window",
+    "name": "Parede c/ Janela (2x1)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "lab_bench",
+    "name": "Bancada de Laboratório",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "whiteboard",
+    "name": "Quadro Branco",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "shelf",
+    "name": "Prateleira de Parede",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "extinguisher",
+    "name": "Extintor",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "table",
+    "name": "Bancada",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "graduated_cylinder",
+    "name": "Proveta",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "volumetric_flask",
+    "name": "Balão Volumétrico",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "centrifuge",
+    "name": "Centrífuga",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo",
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "hot_plate",
+    "name": "Chapa Aquecedora",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "magnetic_stirrer",
+    "name": "Agitador Magn. e Aquecedor",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "fume_hood",
+    "name": "Capela de Exaustão",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo",
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "incubator",
+    "name": "Incubadora BD",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "vortex",
+    "name": "Agitador Vortex",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "ph_meter",
+    "name": "Medidor de pH",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "spectrophotometer",
+    "name": "Espectrofotômetro",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "stool",
+    "name": "Banqueta",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "sink",
+    "name": "Pia",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "safety_shower",
+    "name": "Chuveiro de Emergência",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "cabinet",
+    "name": "Armário de Reagentes",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "wardrobe",
+    "name": "Guarda-Roupa",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "bookshelf",
+    "name": "Estante de Livros",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "biohazard_bin",
+    "name": "Lixeira Infectante",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "clock",
+    "name": "Relógio de Parede",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "poster_periodic",
+    "name": "Tabela Periódica",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "poster_safety",
+    "name": "Aviso de Segurança",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "plant",
+    "name": "Planta Decorativa",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "boxes",
+    "name": "Caixas de Papelão",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "laptop",
+    "name": "Laptop",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "desk_lamp",
+    "name": "Luminária",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "pipette",
+    "name": "Micropipeta",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "refrigerator",
+    "name": "Geladeira",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "gas_cylinder",
+    "name": "Cilindro de Gás",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "first_aid",
+    "name": "Primeiros Socorros",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "fire_blanket",
+    "name": "Manta Térmica",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "digital_clock",
+    "name": "Relógio Digital",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "ac_unit",
+    "name": "Ar Condicionado",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "bulletin_board",
+    "name": "Quadro de Avisos",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "poster_anatomy",
+    "name": "Pôster Anatomia",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "poster_space",
+    "name": "Pôster Espaço",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "wall_cabinet",
+    "name": "Armário de Parede",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "exit_sign",
+    "name": "Placa de Saída",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "fire_alarm",
+    "name": "Alarme de Incêndio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "light_switch",
+    "name": "Interruptor",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "thermostat",
+    "name": "Termostato",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "whiteboard_large",
+    "name": "Quadro Branco Ligeiro",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "certificate",
+    "name": "Certificado",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "key_cabinet",
+    "name": "Armário de Chaves",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "water_cooler",
+    "name": "Bebedouro",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "vending_machine",
+    "name": "Máquina de Lanches",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "sofa",
+    "name": "Sofá de Espera",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "coffee_table",
+    "name": "Mesa de Centro",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "potted_fern",
+    "name": "Samambaia",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "lockers",
+    "name": "Armários (Lockers)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "trash_can",
+    "name": "Lixeira",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "recycle_bin",
+    "name": "Lixeira Reciclável",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "coat_rack",
+    "name": "Cabideiro",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "desk_office",
+    "name": "Mesa de Escritório",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "office_chair",
+    "name": "Cadeira de Escritório",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "filing_cabinet",
+    "name": "Arquivo",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "server_rack",
+    "name": "Rack de Servidor",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "oxygen_tank",
+    "name": "Tanque de Oxigênio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "tool_cart",
+    "name": "Carrinho de Ferramentas",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "welding_station",
+    "name": "Estação de Solda",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "mop_bucket",
+    "name": "Balde e Esfregão",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "office_plant",
+    "name": "Planta de Escritório",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "vending_drinks",
+    "name": "Máquina de Bebidas",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "whiteboard_small",
+    "name": "Quadro Branco P.",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "lab_stool",
+    "name": "Banqueta de Laboratório",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "bed",
+    "name": "Cama Casal",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "toilet",
+    "name": "Vaso Sanitário",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "stove",
+    "name": "Fogão",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "tv",
+    "name": "Televisão",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Alternar mecanismo"
+    ]
+  },
+  {
+    "id": "shower_cabin",
+    "name": "Chuveiro",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "rug",
+    "name": "Tapete",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "painting",
+    "name": "Quadro Decorativo",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "nightstand",
+    "name": "Mesa de Cabeceira",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "kitchen_counter",
+    "name": "Bancada da Cozinha",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "tv_stand",
+    "name": "Rack da TV",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "vending_snacks",
+    "name": "Máquina de Lanches",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "microscope_advanced",
+    "name": "Microscópio Avançado",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "computer_desk",
+    "name": "Mesa de Computador",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "server_rack_large",
+    "name": "Rack de Servidor G",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "nuclear_reactor",
+    "name": "Reator Nuclear",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "robotic_arm",
+    "name": "Braço Robótico",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "chemical_barrel",
+    "name": "Barril Químico",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "laser_system",
+    "name": "Emissor de Laser",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "containment_chamber",
+    "name": "Câmara de Contenção",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "supercomputer",
+    "name": "Supercomputador",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "bio_capsule",
+    "name": "Cápsula Biológica",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "oscilloscope",
+    "name": "Osciloscópio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "pcr_machine",
+    "name": "Termociclador PCR",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "test_tube_empty",
+    "name": "Tubo de Ensaio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "funnel",
+    "name": "Funil Analítico",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "test_tube_blood",
+    "name": "Tubo c/ Sangue",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "test_tube_plasma",
+    "name": "Tubo c/ Plasma",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "park_bench",
+    "name": "Banco de Praça",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "fountain",
+    "name": "Chafariz",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "street_lamp",
+    "name": "Poste de Luz",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "tree_large",
+    "name": "Árvore Grande",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "tree_pine",
+    "name": "Pinheiro",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "flower_red",
+    "name": "Flores Vermelhas",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "flower_yellow",
+    "name": "Flores Amarelas",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "sandbox",
+    "name": "Parquinho de Areia",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "swing_set",
+    "name": "Balanço",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "bush",
+    "name": "Arbusto",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "park_bin",
+    "name": "Lixeira de Parque",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "hotdog_cart",
+    "name": "Carrinho de Hotdog",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "picnic_table",
+    "name": "Mesa de Piquenique",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "stone_path",
+    "name": "Caminho de Pedra",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "grass_floor",
+    "name": "Grama",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "beaker",
+    "name": "Béquer Vazio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "beaker_water",
+    "name": "Béquer c/ Água",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "beaker_acid",
+    "name": "Béquer c/ Ácido",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "beaker_base",
+    "name": "Béquer c/ Base",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "beaker_reaction",
+    "name": "Béquer (Reação)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "beaker_copper",
+    "name": "Béquer c/ Cobre",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "beaker_permanganate",
+    "name": "Béquer c/ Permanganato",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "flask",
+    "name": "Erlenmeyer Vazio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "flask_water",
+    "name": "Erlenmeyer c/ Água",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "flask_acid",
+    "name": "Erlenmeyer c/ Ácido",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "flask_reaction",
+    "name": "Erlenmeyer (Sintetizado)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "flask_ethanol",
+    "name": "Erlenmeyer c/ Etanol",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "burner",
+    "name": "Bico de Bunsen",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "scale",
+    "name": "Balança de Precisão",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "microscope",
+    "name": "Microscópio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "test_tube_rack",
+    "name": "Suporte de Tubos",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "petri_dish",
+    "name": "Placa de Petri",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "computer",
+    "name": "Computador",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "water_bottle",
+    "name": "Pisseta de Água",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "acid_bottle",
+    "name": "Frasco de Ácido",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "ethanol_bottle",
+    "name": "Frasco de Etanol",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "base_powder",
+    "name": "Pó Básico",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "erlenmeyer",
+    "name": "Erlenmeyer",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "separatory_funnel",
+    "name": "Funil de Separação",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "burette",
+    "name": "Bureta",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "autoclave",
+    "name": "Autoclave",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "vortex_mixer",
+    "name": "Agitador Vortex",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Ativar efeito"
+    ]
+  },
+  {
+    "id": "poster_biohazard",
+    "name": "Aviso de Risco Biológico",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "eyewash_station",
+    "name": "Lava-Olhos",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "lab_coat_rack",
+    "name": "Cabideiro p/ Jaleco",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "floor_warning",
+    "name": "Faixa de Aviso",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "salt",
+    "name": "Sódio Bruto",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "copper_sulfate",
+    "name": "Sulfato de Cobre",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "potassium_permanganate",
+    "name": "Permanganato de Potássio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "blood_sample",
+    "name": "Amostra de Sangue",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "iron_powder",
+    "name": "Pó de Ferro",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "sulfur_powder",
+    "name": "Pó de Enxofre",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "calcium_carbonate",
+    "name": "Carbonato de Cálcio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "magnesium_ribbon",
+    "name": "Fita de Magnésio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "zinc_dust",
+    "name": "Pó de Zinco",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "hydrogen_peroxide",
+    "name": "Peróxido de Hidrogênio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "iodine_crystals",
+    "name": "Cristais de Iodo",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "boiling_flask",
+    "name": "Balão de Fundo Chato",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "condenser",
+    "name": "Condensador",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "mortar_pestle",
+    "name": "Almofariz e Pistilo",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "flask_iron",
+    "name": "Erlenmeyer (Reação Ferro)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "flask_sulfur",
+    "name": "Erlenmeyer (Reação Enxofre)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "beaker_calcium",
+    "name": "Béquer (Cálcio)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "petri_dish_cultured",
+    "name": "Placa de Petri (Cultura)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "phenolphthalein",
+    "name": "Fenolftaleína (Indicador)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "sodium_bicarbonate",
+    "name": "Bicarbonato de Sódio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "agar_powder",
+    "name": "Ágar Nutritivo",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "silver_nitrate",
+    "name": "Nitrato de Prata",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "dna_primer",
+    "name": "Primer de DNA",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "uranium_pellet",
+    "name": "Pastilha de Isótopo",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "beaker_saline",
+    "name": "Solução Salina (NaCl)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "beaker_indicator",
+    "name": "Titulação Rosa (pH)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "beaker_effervescent",
+    "name": "Mistura Efervescente",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "flask_distilled",
+    "name": "Água Destilada Pura",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "flask_oxygen_cat",
+    "name": "Catálise de Oxigênio",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "beaker_iodine",
+    "name": "Tintura de Iodo (I₂)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "flask_precipitate",
+    "name": "Precipitado de Prata",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "beaker_buffer",
+    "name": "Solução Tampão pH 7",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "flask_ester",
+    "name": "Éster Aromático",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "petri_dish_sterile",
+    "name": "Placa de Ágar Estéril",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "flask_sulfide",
+    "name": "Sulfeto Ferroso (FeS)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "test_tube_dna",
+    "name": "DNA Amplificado (PCR)",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "test_tube_serum",
+    "name": "Soro Bioativo Puro",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": []
+  },
+  {
+    "id": "flask_isotope",
+    "name": "Isótopo Estabilizado",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  },
+  {
+    "id": "beaker_quantum",
+    "name": "Cristal Fotônico",
+    "source": "animacoes/hotel-alchy/script.js",
+    "clips": [
+      "Movimento ambiente"
+    ]
+  }
+]

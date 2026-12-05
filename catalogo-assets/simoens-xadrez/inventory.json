@@ -1,0 +1,314 @@
+[
+  {
+    "id": "jogo-1-p",
+    "name": "Tubo de Ensaio (Peão)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 1,
+    "piece": "p"
+  },
+  {
+    "id": "jogo-1-r",
+    "name": "Béquer (Torre)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 1,
+    "piece": "r"
+  },
+  {
+    "id": "jogo-1-n",
+    "name": "Proveta (Cavalo)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 1,
+    "piece": "n"
+  },
+  {
+    "id": "jogo-1-b",
+    "name": "Balão de Fundo Redondo (Bispo)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 1,
+    "piece": "b"
+  },
+  {
+    "id": "jogo-1-q",
+    "name": "Erlenmeyer (Rainha)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 1,
+    "piece": "q"
+  },
+  {
+    "id": "jogo-1-k",
+    "name": "Kitasato (Rei)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 1,
+    "piece": "k"
+  },
+  {
+    "id": "jogo-2-p",
+    "name": "Vial de Amostra (Peão)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 2,
+    "piece": "p"
+  },
+  {
+    "id": "jogo-2-r",
+    "name": "Cristalizador (Torre)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 2,
+    "piece": "r"
+  },
+  {
+    "id": "jogo-2-n",
+    "name": "Pipeta Graduada (Cavalo)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 2,
+    "piece": "n"
+  },
+  {
+    "id": "jogo-2-b",
+    "name": "Bureta (Bispo)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 2,
+    "piece": "b"
+  },
+  {
+    "id": "jogo-2-q",
+    "name": "Funil de Separação (Rainha)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 2,
+    "piece": "q"
+  },
+  {
+    "id": "jogo-2-k",
+    "name": "Balão Volumétrico (Rei)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 2,
+    "piece": "k"
+  },
+  {
+    "id": "jogo-3-p",
+    "name": "Tubo de Nessler (Peão)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 3,
+    "piece": "p"
+  },
+  {
+    "id": "jogo-3-r",
+    "name": "Frasco de Reagente (Torre)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 3,
+    "piece": "r"
+  },
+  {
+    "id": "jogo-3-n",
+    "name": "Pipeta Pasteur (Cavalo)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 3,
+    "piece": "n"
+  },
+  {
+    "id": "jogo-3-b",
+    "name": "Condensador Liebig (Bispo)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 3,
+    "piece": "b"
+  },
+  {
+    "id": "jogo-3-q",
+    "name": "Balão de Destilação (Rainha)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 3,
+    "piece": "q"
+  },
+  {
+    "id": "jogo-3-k",
+    "name": "Dessecador (Rei)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 3,
+    "piece": "k"
+  },
+  {
+    "id": "jogo-4-p",
+    "name": "Tubo de Cultura (Peão)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 4,
+    "piece": "p"
+  },
+  {
+    "id": "jogo-4-r",
+    "name": "Cuba Cromatográfica (Torre)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 4,
+    "piece": "r"
+  },
+  {
+    "id": "jogo-4-n",
+    "name": "Pipeta Volumétrica (Cavalo)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 4,
+    "piece": "n"
+  },
+  {
+    "id": "jogo-4-b",
+    "name": "Condensador Allihn (Bispo)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 4,
+    "piece": "b"
+  },
+  {
+    "id": "jogo-4-q",
+    "name": "Coluna de Vigreux (Rainha)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 4,
+    "piece": "q"
+  },
+  {
+    "id": "jogo-4-k",
+    "name": "Frasco de Drechsel (Rei)",
+    "clips": [
+      "Repouso e ondulação",
+      "Movimento e balanço do líquido",
+      "Captura: queda e derramamento"
+    ],
+    "kind": "3D procedural",
+    "source": "https://quimicavisualufv.github.io/Quimica-Visual/Ensino/jogo/xadrez-quimico/",
+    "theme": 4,
+    "piece": "k"
+  }
+]

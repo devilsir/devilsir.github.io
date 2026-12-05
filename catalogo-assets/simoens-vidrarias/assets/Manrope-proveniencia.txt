@@ -1,0 +1,8 @@
+0: Copyright 2019 The Manrope Project Authors (https://github.com/sharanda/manrope)
+1: Manrope
+8: Mikhail Sharanda
+9: Mikhail Sharanda
+11: http://gent.media
+12: http://gent.media
+13: This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
+14: http://scripts.sil.org/OFL

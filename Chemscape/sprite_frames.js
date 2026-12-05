@@ -6,6 +6,13 @@ for(const [id,rects]of Object.entries(crops))if(L.sprites[id])L.sprites[id].fram
 for(const [id,m]of Object.entries(animals)){Object.assign(L.sprites[id],m);window.CHEMSCAPE_ASSETS.register([m.file]);}
 const scenery={human:['tree_science','v7_tree_apple','plant','rock1','mushroom','human_vegetable_cart'],orc:['v6_forest_dead_tree','tree_alchemy','plant','rock2','bush','human_brazier'],goblin:['tree_altered','v7_tree_lemon','plant','crystal','bush','goblin_ore_cart'],troll:['tree_lunar','v7_tree_lunar','rock1','crystal','v6_lunar_mushroom_patch','troll_spirit_pole'],tauren:['v7_tree_amber','tree_alchemy','plant','rock2','bush','tauren_spirit_stone'],lunar:['tree_lunar','v7_tree_lunar','v6_lunar_mushroom_patch','plant','v6_forest_luminous_mushrooms','lunar_moonwell'],blood:['tree_blood','v7_tree_blood','v6_blood_crystal_garden','crystal','bush','v6_rupture_crystal_roots']};
 for(const [faction,ids]of Object.entries(scenery))ids.forEach((source,i)=>{const id='biome-'+faction+'-scenery-'+i,old=L.sprites[id],fallback=L.sprites[source];if(!old||!fallback)return;const m=clone(fallback),height=m.visualBounds?.[3]||m.sheet?.fh||m.cell?.[3]||m.h;m.scale=Math.min(7,(old.visualBounds?.[3]||150)*(old.scale||1)/height);L.sprites[id]=m;if(window.CHEMSCAPE_BIOME_ASSETS.sprites[id])window.CHEMSCAPE_BIOME_ASSETS.sprites[id]=m;if(M[id])M[id].thumb=window.CHEMSCAPE_ASSET_META[source]?.thumb||m.file;});
+// Match the observatory's replacement image while keeping its height on the map.
+Object.assign(L.sprites.v6_lunar_observatory, {
+  w: 1254, h: 1254, anchor: [627, 1240],
+  visualBounds: [0, 4, 1244, 1237], scale: 139 / 1240
+});
+delete M.v6_lunar_observatory.thumb;
+
 function cell(m,n=0){const s=m.sheet;return s?.cells?.[n]|| (s?[n%s.cols*s.fw,Math.floor(n/s.cols)*s.fh,s.fw,s.fh]:m.cell||[0,0,m.w,m.h]);}
 function anchor(m,n=0){const b=cell(m,n);return m.sheet?.anchors?.[n]||m.anchor||[b[2]/2,b[3]];}
 function clip(m,n=0){const b=cell(m,n);return m.frameCrops?.[n]||[0,0,b[2],b[3]];}
