@@ -207,8 +207,8 @@ async function make(id){
 function caption(){ $('caption').textContent=title($name.value)||model?.types[type]||''; }
 function redraw(){
  if(!model)return false;
- try{artFactory=model.preview($visual,type,style);$('art').disabled=!artFactory?.art;caption();return true;}
- catch(error){console.error(error);artFactory=null;$visual.replaceChildren(element('p','Prévia indisponível.'));$('art').disabled=true;
+ try{artFactory=model.preview($visual,type,style);caption();return true;}
+ catch(error){console.error(error);artFactory=null;$visual.replaceChildren(element('p','Prévia indisponível.'));
   $status.textContent=/WebGL|context/i.test(error.message)?'O navegador não conseguiu abrir a prévia 3D. Tente outro navegador ou escolha um jogo 2D.':('Não consegui abrir a prévia: '+error.message);
   $('retry').hidden=false;return false;}
 }
@@ -233,7 +233,7 @@ function controls(){
 }
 async function selectProject(id,kind='',values=null){
  const k=++serial;model?.release?.();model=null;artFactory=null;project=id;$('retry').hidden=true;
- $('fields').disabled=true;$kind.disabled=true;$('art').disabled=true;$('json').disabled=true;$('reset').disabled=true;$('shuffle').disabled=true;
+ $('fields').disabled=true;$kind.disabled=true;$('reset').disabled=true;$('shuffle').disabled=true;
  $('source').textContent='';$('mode').textContent='';$('angle-row').hidden=true;$kind.replaceChildren();$('choices').replaceChildren();$visual.replaceChildren(element('p','Carregando prévia…'));$status.textContent='Carregando modelos…';
  try{
    const m=await make(id);if(k!==serial)return false;
@@ -241,15 +241,9 @@ async function selectProject(id,kind='',values=null){
    style=values?m.normalize(type,values):m.defaults(type);
    $kind.replaceChildren(...Object.entries(m.types).map(([id,name])=>option(id,name)),option(randomType,'Aleatório'));$kind.value=type;
    $('mode').textContent=m.mode;$('source').textContent=m.source;$('angle-row').hidden=id!==ids.quimi;
-   $('fields').disabled=false;$kind.disabled=false;$('json').disabled=false;$('reset').disabled=false;$('shuffle').disabled=false;controls();if(redraw())$status.textContent='';return true;
+   $('fields').disabled=false;$kind.disabled=false;$('reset').disabled=false;$('shuffle').disabled=false;controls();if(redraw())$status.textContent='';return true;
  }catch(error){if(k===serial){$visual.replaceChildren(element('p','Prévia indisponível.'));$status.textContent=error.message;$('retry').hidden=false;}return false;}
 }
-function download(data,mime,name){
- const blob=data instanceof Blob?data:new Blob([data],{type:mime});
- const url=URL.createObjectURL(blob), a=element('a');a.href=url;a.download=name;
- document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
-}
-const baseName=()=>((title($name.value)||model?.types[type]||'npc').normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()||'npc');
 $project.onchange=()=>selectProject($project.value);
 function withPreviewDirection(next,previous){
  return previous?.direction===undefined?next:{...next,direction:previous.direction};
@@ -288,16 +282,6 @@ $('angle').oninput=e=>{angle=Number(e.target.value);artFactory?.draw?.();};
 $('retry').onclick=()=>selectProject(project,type,model?style:null);
 $('shuffle').onclick=()=>{if(model){style=rollAppearance(type,style);controls();if(redraw())$status.textContent='Nova aparência gerada.';}};
 $('reset').onclick=()=>{if(model){style=model.normalize(type,withPreviewDirection(model.defaults(type),style));controls();if(redraw())$status.textContent='Aparência padrão restaurada.';}};
-$('json').onclick=()=>{
- if(!model)return;
- const npc={format:'devilsir.catalog.npc',version:1,project,type,name:title($name.value)||model.types[type],appearance:style,visual:model.mode,previewAngle:angle};
- download(JSON.stringify(npc,null,2)+'\n','application/json',baseName()+'.npc.json');$status.textContent='Ficha JSON exportada.';
-};
-$('art').onclick=async()=>{
- if(!artFactory?.art)return;
- try{const res=await artFactory.art();if(!res?.data)throw Error('imagem vazia');download(res.data,res.mime,baseName()+'.'+res.ext);$status.textContent='Arte exportada.';}
- catch(error){$status.textContent='Não foi possível exportar a arte.';}
-};
 $('import').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
  try{

@@ -82,7 +82,7 @@
           c.clearRect(0, 0, 128, 128);
           const id = canvas.dataset.characterPreview, image = V.Assets.images["character-previews"];
           const index = V.PlayableCharacters.indexOf(id);
-          if (V.Assets.ready(image) && index >= 0) {
+          if (V.Assets.ready(image) && index >= 0 && id !== V.PersonalizedCharacter) {
             c.drawImage(image, index % 5 * 112, Math.floor(index / 5) * 112, 112, 112, 4, 4, 120, 120);
           } else V.Assets.sprite(c, id, 64, 116, 0, 0, 122);
         }
@@ -251,7 +251,10 @@
       },
       async load() {
         const ids = [...V.PlayableCharacters, "pix", "curator", "librarian", "scientist", "journalist", "resident", "student", "musician", "gardener", "vendor", "guide", "archivist", "technician", "teacher", "courier", "elder", "student2", "percussionist"];
-        const entries = ids.flatMap((id) => [[id, `assets/characters/${id}.png`], [id + "-portrait", `assets/characters/${id}-portrait.png`]]);
+        const entries = ids.flatMap((id) => {
+          const source = id === V.PersonalizedCharacter ? "nia" : id;
+          return [[id, `assets/characters/${source}.png`], [id + "-portrait", `assets/characters/${source}-portrait.png`]];
+        });
         ["djglitch", "eraser", "copycat", "clickbait", "wall", "bias"].forEach((id) => entries.push(["boss-" + id, `assets/characters/boss-${id}.png`]));
         entries.push(["animals", "assets/characters/animals.png"], ["tiles", "assets/tilesets/tiles.png"], ["icons", "assets/ui/icons.png"], ["badges", "assets/ui/badges.png"], ["effects", "assets/effects/effects.png"]);
         entries.push(["character-previews", "assets/characters/character-previews.webp"]);

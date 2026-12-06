@@ -6,7 +6,7 @@ const tabs=['2D','3D','Animados','Em código','Vídeo','Áudio','Projetos','Tudo
 function procURL(r,poster=false){
  const query=new URLSearchParams({project:r.project,asset:r.adapter});
  if(poster)query.set('poster','1');
- const path=(r.nativeBack?'./proc-backrooms-catalog.html':null)||(r.nativeQuimi?'./quimicraft-native/index.html':null)||(r.project==='BackRooms'&&r.adapter!=='stalker-fallback'?'./proc-backrooms.html':null)||{'simoens-vidrarias':'./simoens-vidrarias/preview.html','animacoes/hotel-alchy':'./proc-hotel.html','animacoes/rpg_raio_atomico':'./proc-raio.html','simoens-xadrez':'./simoens-xadrez/preview.html'}[r.project]||'./procedural.html';
+ const path=(r.nativeBack?'./proc-backrooms-catalog.html':null)||(r.nativeQuimi?'./quimicraft-native/index.html':null)||(r.project==='BackRooms'&&r.adapter!=='stalker-fallback'?'./proc-backrooms.html':null)||{'simoens-vidrarias':'./simoens-vidrarias/preview.html','animacoes/hotel-alchy':'./proc-hotel.html','animacoes/rpg_raio_atomico':'./proc-raio.html','simoens-xadrez':'./simoens-xadrez/preview.html','simoens-gemas':'./simoens-gemas/preview.html'}[r.project]||'./procedural.html';
  return path+'?'+query;
 }
 const modelFormats=new Set(['glb','gltf','fbx','blend']);
@@ -193,7 +193,7 @@ function render(){
  $('grid').replaceChildren(frag);
  $('more').hidden=rows.length<=limit;
 }
-const link=(txt,url,dl=false)=>{const a=make('a',txt);a.className='action';a.href=url;if(dl)a.download='';else{a.target='_blank';a.rel='noopener'}return a};
+const link=(txt,url)=>{const a=make('a',txt);a.className='action';a.href=url;a.target='_blank';a.rel='noopener';return a};
 async function show(r,isProject){
  const token=++epoch;cleanup();cleanup=()=>{};
  $('title').textContent=r.name;
@@ -217,15 +217,13 @@ async function show(r,isProject){
      const frame=make('iframe');frame.className='proc-frame';frame.title='Prévia de '+r.name;frame.src=procURL(r);p.append(frame);
      const retry=make('button','Recarregar prévia');retry.onclick=()=>{frame.src=procURL(r)+'&retry='+Date.now()};a.append(retry);
    }
-   p.append(make('p',r.note));if(r.assetUrl)a.append(link('Baixar original',r.assetUrl,true));const source=byId.get(r.project)?.url||r.url;if(source)a.append(link(byId.get(r.project)?.origin?'Abrir cópia local':'Abrir projeto de origem',source));return;
+   p.append(make('p',r.note));const source=byId.get(r.project)?.url||r.url;if(source)a.append(link(byId.get(r.project)?.origin?'Abrir cópia local':'Abrir projeto de origem',source));return;
  }
- a.append(link('Baixar original',r.url,true));
- const cp=make('button','Copiar caminho');cp.onclick=async()=>{try{await navigator.clipboard.writeText(r.path);cp.textContent='Copiado'}catch{cp.textContent=r.path}};a.append(cp);
  const origin=byId.get(r.project)?.url;if(origin)a.append(link('Abrir projeto',origin));
  if(r.note)p.append(make('p',r.note));
  if(r.kind==='2D'&&imageExt.has(r.format)){const im=make('img');im.alt=r.name;im.src=r.url;im.onerror=()=>p.append(make('p','Não consegui pré-visualizar este arquivo.'));p.append(im)}
  else if(['Vídeo','Áudio'].includes(r.kind)){
-   const el=make(r.kind==='Vídeo'?'video':'audio');el.controls=true;el.preload='metadata';el.src=r.url;el.onerror=()=>p.append(make('p','Formato não reproduzido neste navegador. Baixe o original.'));p.append(el);
+   const el=make(r.kind==='Vídeo'?'video':'audio');el.controls=true;el.setAttribute('controlslist','nodownload');el.preload='metadata';el.src=r.url;el.onerror=()=>p.append(make('p','Formato não reproduzido neste navegador.'));p.append(el);
  }
  else if(modelFormats.has(r.format)){
    const div=make('div');p.append(div);
@@ -235,7 +233,7 @@ async function show(r,isProject){
      const m=await import('./viewer.mjs');if(token!==epoch||controller.signal.aborted)return;
      await m.preview(div,r.previewModel||r.url,controller.signal);
    }catch(e){if(token===epoch&&!controller.signal.aborted){div.replaceChildren(make('p','Prévia indisponível: '+e.message));}}
- }else p.append(make('p','Formato inventariado. Abra o arquivo original no editor compatível.'));
+ }else p.append(make('p','Este formato não tem prévia neste catálogo.'));
 }
 $('detail').addEventListener('close',()=>{if(document.getElementById('detail').open)return;++epoch;cleanup();cleanup=()=>{};$('preview').replaceChildren();});
 $('more').onclick=()=>{limit+=72;render()};$('q').oninput=$('qc-category').onchange=()=>{limit=72;render()};
@@ -250,12 +248,8 @@ function setLoadingPercent(value){
 async function getCatalog(refresh){
  const query=refresh?'?refresh=1':'',signal=AbortSignal.timeout(180000);
  const options={cache:'no-store',signal};
- const res=await fetch('./api/catalogo-progresso'+query,options);
- if(res.status===404){
-   const old=await fetch('./api/catalogo'+query,options);
-   if(!old.ok)throw Error('Inventário indisponível');
-   return old.json();
- }
+ if(!['127.0.0.1','localhost','[::1]'].includes(location.hostname))throw Error('Abra o catálogo pelo iniciador local.');
+ const res=await fetch('/catalogo-assets/api/catalogo-progresso'+query,options);
  if(!res.ok||!res.body)throw Error('Inventário indisponível');
  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
  let buffer='',result;
@@ -289,7 +283,7 @@ function revealLoading(mode,refresh=false){
  contentAreas.forEach(n=>{n.inert=true});
  contentAreas[1].setAttribute('aria-busy',String(busy));
  $('loading-title').textContent=busy?(refresh?'Atualizando os projetos':'Carregando os projetos'):'Não foi possível carregar os projetos';
- $('loading-note').textContent=busy?(refresh?'Conferindo mudanças nas pastas.':'Lendo as pastas e preparando o catálogo.'):'Confira se o servidor foi aberto pelo iniciador do catálogo e tente novamente.';
+ $('loading-note').textContent=busy?(refresh?'Conferindo mudanças nas pastas.':'Lendo as pastas e preparando o catálogo.'):'Execute Abrir catálogo.cmd e abra a Central pelo endereço que aparecer.';
  $('loading-progress').hidden=!busy;
  if(busy)setLoadingPercent(0);
  $('loading-actions').hidden=busy;

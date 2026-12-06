@@ -81,15 +81,11 @@
         const root = document.createElement("section");
         root.id = "duo-root";
         root.setAttribute("aria-label", "Desafio em dupla \xB7 duas telas");
-        root.innerHTML = '<header class="duo-header"><strong>DUAS PESSOAS \xB7 ' + esc(g.title) + '</strong><div class="row"><button id="duo-pause" class="secondary">Pausar os dois \xB7 Esc</button><button id="duo-exit" class="secondary">Guardar e sair</button></div></header><div class="duo-views">' + players.map((id, i) => '<section class="duo-view" aria-label="Tela do jogador ' + (i + 1) + '"><header class="duo-player-head"><div><strong>J' + (i + 1) + " \xB7 " + esc(V.content.characters[id].name) + "</strong><br><small>" + (i ? "SETAS \xB7 ENTER \xB7 SHIFT DIREITO" : "WASD \xB7 ESPA\xC7O \xB7 E") + '</small></div><span class="duo-score" id="duo-score-' + i + '">Preparando\u2026</span></header><nav class="duo-sidebar" aria-label="Menu do jogador ' + (i + 1) + '"><button data-duo-info="' + i + '" title="Personagem e controles" aria-label="Controles do jogador ' + (i + 1) + '"><img src="assets/characters/' + id + '-portrait.png" alt="' + esc(V.content.characters[id].name) + '"></button><button data-duo-hint="' + i + '" title="Dica" aria-label="Dica para jogador ' + (i + 1) + '">?</button><button data-duo-translation="' + i + '" aria-pressed="true" title="Tradu\xE7\xE3o" aria-label="Alternar tradu\xE7\xE3o do jogador ' + (i + 1) + '">PT</button><button data-duo-pause="' + i + '" title="Pausar esta tela" aria-label="Pausar jogador ' + (i + 1) + '">\u2161</button><button data-duo-retry="' + i + '" title="Recome\xE7ar este desafio" aria-label="Recome\xE7ar jogador ' + (i + 1) + '">\u21BB</button></nav><iframe class="duo-frame" title="Desafio \xB7 jogador ' + (i + 1) + '" data-duo-frame="' + i + '" allow="autoplay"></iframe><div class="duo-loading" id="duo-loading-' + i + '"><strong>Preparando ' + esc(V.content.characters[id].name) + '\u2026</strong><p>As imagens s\xE3o carregadas conforme o desafio precisa.</p></div><aside class="duo-key-help" id="duo-help-' + i + '"><strong>Jogador ' + (i + 1) + "</strong><p>" + esc(this.controls(g.id, i)) + '</p><p>Nos tabuleiros: dire\xE7\xF5es selecionam; a a\xE7\xE3o escolhe; interagir confirma. Os bot\xF5es na tela tamb\xE9m funcionam.</p><button data-duo-help-close="' + i + '" class="primary">Entendi \xB7 jogar</button></aside><div class="duo-session-paused" id="duo-paused-' + i + '" hidden><strong>Tela pausada</strong><button data-duo-unpause="' + i + '" class="primary">Continuar jogador ' + (i + 1) + "</button></div></section>").join("") + "</div>";
+        root.innerHTML = '<header class="duo-header"><strong>DUAS PESSOAS \xB7 ' + esc(g.title) + '</strong><div class="row"><button id="duo-pause" class="secondary">Pausar os dois \xB7 Esc</button><button id="duo-exit" class="secondary">Guardar e sair</button></div></header><div class="duo-views">' + players.map((id, i) => '<section class="duo-view" aria-label="Tela do jogador ' + (i + 1) + '"><header class="duo-player-head"><div><strong>J' + (i + 1) + " \xB7 " + esc(V.content.characters[id].name) + "</strong><br><small>" + (i ? "SETAS \xB7 ENTER \xB7 SHIFT DIREITO" : "WASD \xB7 ESPA\xC7O \xB7 E") + '</small></div><span class="duo-score" id="duo-score-' + i + '">Preparando\u2026</span></header><nav class="duo-sidebar" aria-label="Menu do jogador ' + (i + 1) + '"><button data-duo-info="' + i + '" title="Personagem e controles" aria-label="Controles do jogador ' + (i + 1) + '"><canvas width="36" height="36" aria-label="' + esc(V.content.characters[id].name) + '"></canvas></button><button data-duo-hint="' + i + '" title="Dica" aria-label="Dica para jogador ' + (i + 1) + '">?</button><button data-duo-translation="' + i + '" aria-pressed="true" title="Tradu\xE7\xE3o" aria-label="Alternar tradu\xE7\xE3o do jogador ' + (i + 1) + '">PT</button><button data-duo-pause="' + i + '" title="Pausar esta tela" aria-label="Pausar jogador ' + (i + 1) + '">\u2161</button><button data-duo-retry="' + i + '" title="Recome\xE7ar este desafio" aria-label="Recome\xE7ar jogador ' + (i + 1) + '">\u21BB</button></nav><iframe class="duo-frame" title="Desafio \xB7 jogador ' + (i + 1) + '" data-duo-frame="' + i + '" allow="autoplay"></iframe><div class="duo-loading" id="duo-loading-' + i + '"><strong>Preparando ' + esc(V.content.characters[id].name) + '\u2026</strong><p>As imagens s\xE3o carregadas conforme o desafio precisa.</p></div><aside class="duo-key-help" id="duo-help-' + i + '"><strong>Jogador ' + (i + 1) + "</strong><p>" + esc(this.controls(g.id, i)) + '</p><p>Nos tabuleiros: dire\xE7\xF5es selecionam; a a\xE7\xE3o escolhe; interagir confirma. Os bot\xF5es na tela tamb\xE9m funcionam.</p><button data-duo-help-close="' + i + '" class="primary">Entendi \xB7 jogar</button></aside><div class="duo-session-paused" id="duo-paused-' + i + '" hidden><strong>Tela pausada</strong><button data-duo-unpause="' + i + '" class="primary">Continuar jogador ' + (i + 1) + "</button></div></section>").join("") + "</div>";
         document.body.append(root);
         this.frames = V.$$("[data-duo-frame]");
-        V.$$("[data-duo-info] img").forEach((img) => {
-          const i = +img.closest("[data-duo-info]").dataset.duoInfo, canvas = document.createElement("canvas");
-          canvas.width = 36;
-          canvas.height = 36;
-          canvas.setAttribute("aria-label", V.content.characters[players[i]].name);
-          img.replaceWith(canvas);
+        V.$$("[data-duo-info] canvas").forEach((canvas) => {
+          const i = +canvas.closest("[data-duo-info]").dataset.duoInfo;
           V.UI.drawPortrait(canvas, players[i]);
         });
         this.frames.forEach((frame, i) => {
@@ -308,7 +304,7 @@
       return { scale, x: area.x + (area.w - w * scale) / 2 - x * scale, y: area.y + (area.h - h * scale) / 2 - y * scale };
     };
     const token = params.get("voices-duo"), index = +params.get("player"), memory = {};
-    let booted = false, localPause = false, lastSnapshot = 0, started = false, clocked = false, randomSeed = null;
+    let booted = false, localPause = false, lastSnapshot = 0, started = false, clocked = false, parentTick = false, randomSeed = null;
     function resetRandom() {
       if (randomSeed === null) return;
       let n = randomSeed >>> 0;
@@ -424,7 +420,7 @@
       clearLocalInput();
     });
     V.Hooks.around(V.Game, "update", "duo-challenges:update:2", (nextHook) => function(dt) {
-      if (!clocked && !localPause) return nextHook(dt);
+      if (!localPause && (!clocked || parentTick)) return nextHook(dt);
     });
     V.Hooks.around(V.Game, "toTitle", "duo-challenges:toTitle:1", (toTitle) => function(...args) {
       if (booted) {
@@ -536,7 +532,13 @@
         if (Number.isFinite(m.time)) V.Engine.time = m.time;
       } else if (m.type === "tick" && clocked && booted && !localPause && Number.isFinite(m.dt) && m.dt >= 0 && m.dt <= 0.1) {
         if (Number.isFinite(m.time)) V.Engine.time = m.time;
-        update(m.dt);
+        // Keep the normal update hooks, with the host as the only simulation clock.
+        parentTick = true;
+        try {
+          V.Game.update(m.dt);
+        } finally {
+          parentTick = false;
+        }
       } else if (m.type === "input") input(m);
       else if (m.type === "command") {
         if (m.command === "clear") {

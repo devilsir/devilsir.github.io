@@ -200,11 +200,12 @@
           A.load();
           return this.overview(back);
         });
-        const stockOnly = V.NewPlayableCharacters.includes(V.state.character);
-        V.UI.modal("Seu visual", "SAL\xC3O \xCDRIS \xB7 ROUPAS, CABELOS E ACESS\xD3RIOS", `<article class="salon-overview"><canvas id="salon-overview-avatar" width="240" height="230" aria-label="Seu visual atual"></canvas><div><h3>${esc(V.state.name)}</h3><p>${esc(A.describe())}</p>${stockOnly ? "<p>Voc\xEA pode personalizar a cor do seu emblema.</p>" : '<p>Visite o Sal\xE3o \xCDris para experimentar penteados, roupas, turbantes, pinturas faciais e cores. Voc\xEA encontra a entrada no mercado e um acesso pela pra\xE7a.</p><p class="salon-free">Trocas gratuitas \xB7 cada perfil guarda seu visual</p>'}</div></article>`, `${stockOnly ? "" : `<button id="salon-overview-go" class="primary">${W.current?.salon ? "Experimentar visual" : "Visitar o sal\xE3o"}</button>`}<button id="salon-overview-emblem" class="secondary">Cor do emblema</button><button id="salon-overview-close" class="secondary">Voltar</button>`, true);
+        const personalized = V.PersonalizedAvatar.uses(V.state.character);
+        const label = personalized ? W.current?.salon ? "Editar visual" : "Visitar o salão" : "Experimentar visual personalizado";
+        V.UI.modal("Seu visual", "SALÃO ÍRIS · PERSONALIZAÇÃO", `<article class="salon-overview"><canvas id="salon-overview-avatar" width="240" height="230" aria-label="Seu visual atual"></canvas><div><h3>${esc(V.state.name)}</h3><p>${personalized ? "Visual personalizado" : esc(A.describe())}</p><p>O salão fica na praça e no mercado. Experimente as opções no provador e aplique o visual que quiser guardar.</p></div></article>`, `<button id="salon-overview-go" class="primary">${label}</button><button id="salon-overview-emblem" class="secondary">Cor do emblema</button><button id="salon-overview-close" class="secondary">Voltar</button>`, true);
         V.$(".modal").classList.add("salon-modal");
         A.draw(V.$("#salon-overview-avatar").getContext("2d"), V.state.character, A.look(), 120, 215, 160, 0, 0);
-        if (!stockOnly) V.$("#salon-overview-go").onclick = () => W.current?.salon ? A.open() : F.travel(id);
+        V.$("#salon-overview-go").onclick = () => W.current?.salon ? A.open() : F.travel(id);
         V.$("#salon-overview-emblem").onclick = () => A.emblem(() => this.overview(back));
         V.$("#salon-overview-close").onclick = () => {
           V.UI.close();
@@ -223,8 +224,29 @@
       },
       toolbar() {
         const active = V.Game.screen === "game" && !!W.current?.salon;
+        const exploring = V.Game.mode === "explore" && !V.SceneEditor.active;
+        const duo = V.DuoWorld, panels = V.DuoPanels;
+        let root = document.getElementById("salon-toolbar");
+        if (duo?.enabled() && panels) {
+          if (root) root.hidden = true;
+          document.body.classList.remove("salon-map");
+          duo.root?.querySelectorAll(".duo-world-scene").forEach((scene, i) => {
+            const inside = duo.context === i ? !!W.current?.salon : duo.actors[i]?.map === id;
+            let bar = scene.querySelector(".duo-salon-controls");
+            if (!bar && exploring && inside) {
+              bar = document.createElement("nav");
+              bar.className = "duo-salon-controls";
+              bar.setAttribute("aria-label", `Sal\xE3o \xCDris \xB7 jogador ${i + 1}`);
+              bar.innerHTML = '<button class="secondary">Meu visual</button><button class="secondary">Falar com \xCDris</button>';
+              bar.children[0].onclick = () => panels.withOwner(i, () => A.open());
+              bar.children[1].onclick = () => panels.withOwner(i, () => this.greet());
+              scene.append(bar);
+            }
+            if (bar) bar.hidden = !exploring || !inside;
+          });
+          return;
+        }
         document.body.classList.toggle("salon-map", active);
-        let root = V.$("#salon-toolbar");
         if (!root) {
           root = document.createElement("aside");
           root.id = "salon-toolbar";
@@ -233,7 +255,7 @@
           V.$("#salon-toolbar-look").onclick = () => A.open();
           V.$("#salon-toolbar-iris").onclick = () => this.greet();
         }
-        root.hidden = !active || V.Game.mode !== "explore" || V.SceneEditor.active;
+        root.hidden = !active || !exploring;
       },
       entry(map, facade) {
         const m = W.maps[map];
@@ -295,8 +317,8 @@
     };
     V.Hooks.around(V.Game, "update", "salon-world:update:1", (nextHook) => function(dt) {
       const r = nextHook(dt);
-      if (this.screen === "game" && this.mode === "explore" && !V.modal) {
-        Salon.clock += Math.min(0.08, dt);
+      if (this.screen === "game" && this.mode === "explore") {
+        if (!V.modal) Salon.clock += Math.min(0.08, dt);
         Salon.hudClock += dt;
         if (Salon.hudClock > 0.3) {
           Salon.hudClock = 0;

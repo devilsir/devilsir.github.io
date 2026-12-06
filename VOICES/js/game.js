@@ -340,7 +340,8 @@
       },
       updateHUD() {
         if (!V.state) return;
-        V.$("#hud-portrait").src = "assets/characters/" + V.state.character + "-portrait.png";
+        const portrait = V.state.character === V.PersonalizedCharacter ? "nia" : V.state.character;
+        V.$("#hud-portrait").src = "assets/characters/" + portrait + "-portrait.png";
         V.$("#player-name").textContent = V.state.name;
         V.$("#player-grade").textContent = "Forasteiro";
         V.$("#evidence-count").textContent = V.state.evidence.length + " registros";

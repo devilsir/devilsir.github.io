@@ -171,7 +171,7 @@
           this.busy = false;
         }
       },
-      async create(name, character, state = null, settings = null) {
+      async create(name, character, state = null, settings = null, personalizedLook = null) {
         if (this.busy) return false;
         this.busy = true;
         try {
@@ -195,6 +195,11 @@
             this.items.push(meta);
             V.Game.newState({ name: meta.name, character, cosmetic: "#27c8d8" });
             V.state.profileId = id;
+            if (settings?.playerCharacters?.includes(V.PersonalizedCharacter) && personalizedLook) {
+              V.state.personalizedLooks = {
+                [V.PersonalizedCharacter]: V.PersonalizedAvatar.normalized(personalizedLook)
+              };
+            }
             V.Game.startGame();
             V.Game.intro();
           }
@@ -210,12 +215,40 @@
           this.busy = false;
         }
       },
-      form() {
-        let selected = ["nia"];
+      form(draft = {}) {
+        let selected = draft.selected || ["nia"], personalizedLook = draft.look;
         V.UI.modal("Novo perfil", "UMA AVENTURA \xB7 AT\xC9 DOIS PERSONAGENS", `<label class="field">Nome do perfil<input id="profile-name" maxlength="30" autocomplete="off" placeholder="Seu nome ou nome da dupla"></label><label class="field">Modo de jogo<select id="profile-player-count"><option value="1">Uma pessoa</option><option value="2">Dupla \xB7 explora\xE7\xE3o e desafios com duas telas</option></select></label><p id="profile-character-help">Escolha o personagem do jogador 1.</p><div class="character-grid">${characters.map((id) => `<button class="character-card ${id === "nia" ? "selected" : ""}" data-profile-character="${id}" aria-pressed="${id === "nia"}">${V.UI.fullBody(id)}<b>${esc(V.content.characters[id].name)}</b><small data-profile-slot="${id}">${id === "nia" ? "Jogador 1 \xB7 WASD" : esc(V.content.characters[id].role)}</small></button>`).join("")}</div><p id="profile-form-feedback" role="status"></p>`, `<button id="profile-cancel" class="secondary">Meus perfis</button><button id="profile-create" class="primary">Criar e jogar</button>`);
         V.UI.paintCharacterPreviews();
+        const nameField = V.$("#profile-name"), playerCount = V.$("#profile-player-count");
+        nameField.value = draft.name || "";
+        playerCount.value = String(draft.count || 1);
+        const customize = document.createElement("button");
+        customize.id = "profile-personalize";
+        customize.type = "button";
+        customize.className = "secondary";
+        customize.textContent = "Personalizar visual";
+        V.$("#profile-form-feedback").before(customize);
+        customize.onclick = () => {
+          const savedDraft = {name:nameField.value, count:+playerCount.value, selected:[...selected], look:personalizedLook};
+          const returnToForm = () => {
+            if (V.Game.screen === "title" && !V.modal) this.form(savedDraft);
+          };
+          V.PersonalizedAvatar.open({
+            look:personalizedLook, title:"Personalize seu personagem",
+            apply:look => { savedDraft.look = look; returnToForm(); },
+            cancel:returnToForm
+          });
+        };
         const paint = () => {
           const count = +V.$("#profile-player-count").value;
+          customize.hidden = !selected.includes(V.PersonalizedCharacter);
+          const preview = V.$(`[data-character-preview="${V.PersonalizedCharacter}"]`);
+          const image = personalizedLook && V.PersonalizedArt.frame(0, 0, personalizedLook);
+          if (preview && image) {
+            const ctx = preview.getContext("2d");
+            ctx.clearRect(0, 0, preview.width, preview.height);
+            ctx.drawImage(image, 0, 0);
+          }
           V.$("#profile-character-help").textContent = count === 2 ? "Escolha dois personagens. A ordem de sele\xE7\xE3o define jogador 1 (WASD) e jogador 2 (setas). Clique de novo para desmarcar." : "Escolha o personagem do jogador 1.";
           V.$$("[data-profile-character]").forEach((b) => {
             const i = selected.indexOf(b.dataset.profileCharacter);
@@ -254,7 +287,7 @@
             return;
           }
           V.$("#profile-create").disabled = true;
-          this.create(name, selected[0], null, { playerCharacters: selected, challengePlayers: count });
+          this.create(name, selected[0], null, { playerCharacters: selected, challengePlayers: count }, personalizedLook);
         };
         paint();
       },

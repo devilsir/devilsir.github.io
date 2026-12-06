@@ -11,13 +11,7 @@
       pending: null,
       draft(id) {
         const preset = X.presets[id];
-        if (!preset) return null;
-        const draft = A.look();
-        draft.enabled = true;
-        for (const key2 of ["outfit", "hair", "headwear", "facepaint"]) if (preset[key2] !== void 0) draft[key2] = preset[key2];
-        Object.assign(draft.colors, preset.colors || {});
-        Object.assign(draft.accessories, preset.accessories || {});
-        return A.normalise(draft);
+        return preset ? V.PersonalizedAvatar.withPreset(preset) : null;
       },
       visit(tab = "hair", draft = null) {
         if (!V.state) return false;

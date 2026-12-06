@@ -7,9 +7,16 @@
 /* VOICES: content original. Historical records have named sources. */
 window.V = window.V || {};
 V.NewPlayableCharacters = Object.freeze(['iris','joca','malu','luiza','breno','caue','ayla','tadeu','davia']);
-V.PlayableCharacters = Object.freeze(['nia','leo','taina','sol', ...V.NewPlayableCharacters]);
+V.PersonalizedCharacter = 'personalizado';
+V.PlayableCharacters = Object.freeze(['nia','leo','taina','sol', ...V.NewPlayableCharacters, V.PersonalizedCharacter]);
 V.content = {
   "characters": {
+    "personalizado": {
+      "name": "Personalizado",
+      "role": "Monte seu próprio visual",
+      "quote": "Meu visual, minhas escolhas.",
+      "accent": "#27C8D8"
+    },
     "nia": {
       "name": "Nia",
       "role": "Programadora e investigadora",

@@ -1,0 +1,347 @@
+[
+  {
+    "id": "berilo",
+    "name": "Berilo",
+    "cut": "emerald",
+    "preview": "emerald",
+    "colors": [
+      {
+        "id": "pure",
+        "name": "Gochenita (puro)",
+        "color": "#ffffff"
+      },
+      {
+        "id": "emerald",
+        "name": "Esmeralda",
+        "color": "#059669"
+      },
+      {
+        "id": "aquamarine",
+        "name": "Água-marinha",
+        "color": "#7dd3fc"
+      },
+      {
+        "id": "heliodor",
+        "name": "Heliodoro",
+        "color": "#facc15"
+      },
+      {
+        "id": "morganite",
+        "name": "Morganita",
+        "color": "#f9a8d4"
+      },
+      {
+        "id": "maxixe",
+        "name": "Maxixe",
+        "color": "#2563eb"
+      }
+    ]
+  },
+  {
+    "id": "topazio",
+    "name": "Topázio",
+    "cut": "pear",
+    "preview": "blue",
+    "colors": [
+      {
+        "id": "imperial",
+        "name": "Topázio imperial / rosa",
+        "color": "#f43f5e"
+      },
+      {
+        "id": "blue",
+        "name": "Topázio azul",
+        "color": "#0ea5e9"
+      },
+      {
+        "id": "yellow_brown",
+        "name": "Topázio amarelo/marrom",
+        "color": "#b45309"
+      }
+    ]
+  },
+  {
+    "id": "turmalina",
+    "name": "Turmalina",
+    "cut": "tourmaline",
+    "preview": "paraiba",
+    "colors": [
+      {
+        "id": "green",
+        "name": "Turmalina verde/azul",
+        "color": "#064e3b"
+      },
+      {
+        "id": "paraiba",
+        "name": "Turmalina Paraíba",
+        "color": "#22d3ee"
+      },
+      {
+        "id": "rubellite",
+        "name": "Rubelita",
+        "color": "#be123c"
+      },
+      {
+        "id": "watermelon",
+        "name": "Turmalina watermelon",
+        "color": "#10b981"
+      }
+    ]
+  },
+  {
+    "id": "zoisita",
+    "name": "Zoisita / Tanzanita",
+    "cut": "cushion",
+    "preview": "tanzanite",
+    "colors": [
+      {
+        "id": "tanzanite",
+        "name": "Tanzanita",
+        "color": "#4f46e5"
+      }
+    ]
+  },
+  {
+    "id": "quartzo",
+    "name": "Quartzo",
+    "cut": "marquise",
+    "preview": "amethyst",
+    "colors": [
+      {
+        "id": "pure",
+        "name": "Quartzo puro",
+        "color": "#bae6fd"
+      },
+      {
+        "id": "amethyst",
+        "name": "Ametista",
+        "color": "#9333ea"
+      },
+      {
+        "id": "smoky",
+        "name": "Quartzo fumê",
+        "color": "#57534e"
+      },
+      {
+        "id": "citrine",
+        "name": "Citrino",
+        "color": "#d97706"
+      }
+    ]
+  },
+  {
+    "id": "diamante",
+    "name": "Diamante",
+    "cut": "diamond_brilliant",
+    "preview": "yellow",
+    "colors": [
+      {
+        "id": "pure",
+        "name": "Diamante puro",
+        "color": "#ffffff"
+      },
+      {
+        "id": "yellow",
+        "name": "Diamante amarelo",
+        "color": "#facc15"
+      },
+      {
+        "id": "blue",
+        "name": "Diamante azul",
+        "color": "#38bdf8"
+      },
+      {
+        "id": "green",
+        "name": "Diamante verde",
+        "color": "#22c55e"
+      },
+      {
+        "id": "pink_brown",
+        "name": "Diamante rosa/marrom",
+        "color": "#f472b6"
+      },
+      {
+        "id": "black",
+        "name": "Diamante preto",
+        "color": "#111827"
+      }
+    ]
+  },
+  {
+    "id": "opala",
+    "name": "Opala",
+    "cut": "cabochon",
+    "preview": "fire",
+    "colors": [
+      {
+        "id": "precious",
+        "name": "Opala preciosa clara",
+        "color": "#f8fafc",
+        "cut": "cabochon"
+      },
+      {
+        "id": "fire",
+        "name": "Opala de fogo (laranja)",
+        "color": "#ff7a1a",
+        "cut": "pear"
+      },
+      {
+        "id": "black",
+        "name": "Opala preta",
+        "color": "#0b0f17",
+        "cut": "cabochon"
+      }
+    ]
+  },
+  {
+    "id": "corindo",
+    "name": "Corindo / Rubi / Safira",
+    "cut": "oval",
+    "preview": "sapphire",
+    "colors": [
+      {
+        "id": "ruby",
+        "name": "Rubi",
+        "color": "#be123c"
+      },
+      {
+        "id": "sapphire",
+        "name": "Safira azul",
+        "color": "#1d4ed8"
+      },
+      {
+        "id": "yellow",
+        "name": "Safira amarela",
+        "color": "#facc15"
+      },
+      {
+        "id": "violet",
+        "name": "Safira violeta",
+        "color": "#7c3aed"
+      }
+    ]
+  },
+  {
+    "id": "granada",
+    "name": "Granada",
+    "cut": "princess",
+    "preview": "green",
+    "colors": [
+      {
+        "id": "almandine",
+        "name": "Almandina vermelha",
+        "color": "#9f1239"
+      },
+      {
+        "id": "green",
+        "name": "Granada verde",
+        "color": "#16a34a"
+      },
+      {
+        "id": "color_change",
+        "name": "Granada color-change",
+        "color": "#9333ea"
+      }
+    ]
+  },
+  {
+    "id": "chrysoberyl",
+    "name": "Crisoberilo / Alexandrita",
+    "cut": "radiant",
+    "preview": "alexandrite",
+    "colors": [
+      {
+        "id": "yellow_green",
+        "name": "Crisoberilo amarelo-verde",
+        "color": "#a3e635"
+      },
+      {
+        "id": "alexandrite",
+        "name": "Alexandrita",
+        "color": "#065f46"
+      },
+      {
+        "id": "cats_eye",
+        "name": "Olho-de-gato",
+        "color": "#d9f99d"
+      }
+    ]
+  },
+  {
+    "id": "diaspore",
+    "name": "Diásporo / Zultanite / Csarite",
+    "cut": "trillion",
+    "preview": "fe_ti",
+    "colors": [
+      {
+        "id": "zultanite",
+        "name": "Zultanite / Csarite",
+        "color": "#a3e635"
+      },
+      {
+        "id": "fe_ti",
+        "name": "Diásporo Fe–Ti",
+        "color": "#b45309"
+      }
+    ]
+  },
+  {
+    "id": "sodalita",
+    "name": "Hackmanita / Sodalita",
+    "cut": "hexagon",
+    "preview": "sodalite_blue",
+    "colors": [
+      {
+        "id": "hackmanite_uv",
+        "name": "Hackmanita UV",
+        "color": "#a78bfa"
+      },
+      {
+        "id": "sodalite_blue",
+        "name": "Sodalita azul",
+        "color": "#2563eb"
+      }
+    ]
+  },
+  {
+    "id": "escapolita",
+    "name": "Escapolita / Marialita",
+    "cut": "asscher",
+    "preview": "blue_violet",
+    "colors": [
+      {
+        "id": "yellow",
+        "name": "Escapolita amarela",
+        "color": "#fde68a"
+      },
+      {
+        "id": "blue_violet",
+        "name": "Escapolita azul/violeta",
+        "color": "#7c3aed"
+      },
+      {
+        "id": "tenebrescent",
+        "name": "Escapolita tenebrescente",
+        "color": "#6d28d9"
+      }
+    ]
+  },
+  {
+    "id": "fluorita",
+    "name": "Fluorita",
+    "cut": "briolette",
+    "preview": "frenkel",
+    "colors": [
+      {
+        "id": "f_center",
+        "name": "Fluorita roxa/azul",
+        "color": "#8b5cf6"
+      },
+      {
+        "id": "frenkel",
+        "name": "Defeito de Frenkel",
+        "color": "#22d3ee"
+      }
+    ]
+  }
+]

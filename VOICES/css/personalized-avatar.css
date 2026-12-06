@@ -1,0 +1,103 @@
+.personalized-editor {
+  display: grid;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+body:has(.personalized-modal, .salon-conversion) #guided-overlay {
+  visibility: hidden;
+}
+.duo-modal-root > .modal-backdrop:has(.personalized-modal, .salon-conversion) {
+  padding-block-start: 46px;
+}
+.duo-salon-controls {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  padding: 5px;
+  border: 1px solid #bc9b73;
+  border-radius: 10px;
+  background: #39594aec;
+}
+.duo-salon-controls button {
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.duo-salon-controls[hidden],
+.duo-world-view:has(.duo-modal-root .modal) .duo-salon-controls {
+  display: none;
+}
+.personalized-stage {
+  position: sticky;
+  top: 0;
+  padding: 12px;
+  border: 1px solid #8e797b;
+  border-radius: 12px;
+  background: #292431;
+  color: #f7ecdd;
+}
+.personalized-directions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.personalized-directions button { padding: 5px 9px; }
+.personalized-directions button[aria-pressed="true"] {
+  border-color: #e0b275;
+  color: #fff3da;
+  background: #51405a;
+}
+.personalized-stage .field {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  color: inherit;
+}
+.personalized-previews {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.personalized-previews figure {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 50% 64%, #493b52, #302738 74%);
+  text-align: center;
+}
+.personalized-previews figcaption { margin-top: 8px; font-size: .84rem; }
+.personalized-previews canvas {
+  display: block;
+  width: min(100%, 164px);
+  height: auto;
+  margin: auto;
+}
+#personalized-status:empty { display: none; }
+#personalized-status { margin: 8px 0 0; font-size: .85rem; }
+#personalized-fields fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 9px;
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 5px 9px 9px;
+  border: 1px solid #948878;
+  border-radius: 8px;
+}
+#personalized-fields legend { padding-inline: 4px; font-weight: 700; }
+#personalized-fields .field, #personalized-fields select { min-width: 0; width: 100%; }
+#personalized-fields .field { margin: 2px 0; }
+#profile-personalize { margin-top: 12px; }
+@media (max-width: 670px), (max-height: 650px) {
+  .personalized-editor { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .personalized-stage { position: static; }
+  .personalized-previews canvas { width: min(100%, 128px); }
+}

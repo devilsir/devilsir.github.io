@@ -5,6 +5,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from collections import Counter
 import argparse, json, os, re, shutil, stat, struct, threading, time, webbrowser
 
+CENTRAL_FILES={'index.html','index.css','index.js','pwa-install.js','private-assets-sw.js','manifest.webmanifest','favicon.ico'}
 APP=Path(__file__).resolve().parent
 ROOT=APP.parent
 SKIP={'.git','.github','node_modules','dist','__pycache__','tests','test','backups','backup','.venv','supabase'}
@@ -95,7 +96,7 @@ def enrich_credits(rows):
             x['credit']={k:picked[k] for k in ('author','source','license','note') if isinstance(picked.get(k),str)}
         elif x.get('project')=='simoens-vidrarias':
             x['credit']={'author':'Lucas Xavier Nardelli e equipe SiMoEns / Química Visual (UFV)','source':x['url'],'note':'Catálogo de Vidrarias criado por Lucas Xavier Nardelli em colaboração com a equipe SiMoEns.'}
-        elif x.get('project')=='simoens-xadrez':
+        elif x.get('project') in {'simoens-xadrez','simoens-gemas'}:
             x['credit']={'author':'Equipe SiMoEns / Química Visual (UFV)','source':x['url']}
         else:
             x['credit']={'author':'Lucas Xavier Nardelli'}
@@ -222,6 +223,16 @@ def inventory(report=None):
         roots[key]={'id':key,'name':'Vidrarias e Equipamentos · SiMoEns','url':source,'signals':{'3D por código':1}}
         for i in json.loads(demo.read_text(encoding='utf-8')):
             rows.append(dict(id=key+'#'+i['id'],name=i['name'],path='catalogo-assets/simoens-vidrarias/assets/vidrarias-native.js',url=source,project=key,kind='Em código',format='3D procedural SiMoEns',adapter=i['id'],clips=i['clips'],note='Modelo original do Catálogo de Vidrarias do SiMoEns, salvo localmente. Não é um arquivo GLB.'))
+    gems=APP/'simoens-gemas'/'gemas.json'
+    if gems.is_file() and plain(gems):
+        key='simoens-gemas'
+        source='https://quimicavisualufv.github.io/Quimica-Visual/Ensino/Animacao/gemviewer/'
+        roots[key]={'id':key,'name':'Gemas · SiMoEns','url':source,'signals':{'3D por código':1}}
+        for gem in json.loads(gems.read_text(encoding='utf-8')):
+            shades=gem['colors']
+            rows.append(dict(id=key+'#'+gem['id'],name=gem['name'],path='catalogo-assets/simoens-gemas/geometry.mjs',
+                             url=source,project=key,kind='3D',format='Gema procedural',adapter=gem['id'],
+                             alias=' '.join(v['name'] for v in shades),note=f"{len(shades)} cores / variedades do modelo original. Escolha uma no visualizador."))
     xadrez=APP/'simoens-xadrez'/'inventory.json'
     if xadrez.is_file() and plain(xadrez):
         key='simoens-xadrez'
@@ -379,6 +390,13 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header('Content-Type',('text/html' if key.endswith('.html') else 'text/javascript')+'; charset=utf-8')
             self.send_header('Content-Length',str(len(body)))
             self.end_headers(); self.wfile.write(body); return
+        if request.path=='/catalogo-assets/api/status':
+            body=b'{"catalog":"devilsir-local"}'
+            self.send_response(200)
+            self.send_header('Content-Type','application/json; charset=utf-8')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Length',str(len(body)))
+            self.end_headers(); self.wfile.write(body); return
         if request.path=='/catalogo-assets/api/catalogo-progresso':
             return self.catalog_stream(request.query=='refresh=1')
         if urlsplit(self.path).path=='/catalogo-assets/api/model-poster':
@@ -392,8 +410,9 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
     def translate_path(self,path):
         parts=unquote(urlsplit(path).path).strip('/').split('/')
+        if parts==['']: parts=['index.html']
         s='/'.join(parts)
-        public=(s in {'model.glb','favicon.ico'} or any(s==x or s.startswith(x+'/') for x in ('catalogo-assets','capas-projetos',*discover())))
+        public=(s in CENTRAL_FILES or s=='model.glb' or any(s==x or s.startswith(x+'/') for x in ('catalogo-assets','capas-projetos','pwa-icons',*discover())))
         if not public or not allowed_parts(parts): return str(APP/'.blocked')
         p=clean(parts)
         if not p or p.suffix.lower() in {'.py','.cmd','.ps1','.env'}: return str(APP/'.blocked')
@@ -410,7 +429,7 @@ if __name__=='__main__':
     try: srv=CatalogServer(('127.0.0.1',a.port),Handler)
     except OSError as err:
         print('Nao consegui abrir a porta:',err); raise SystemExit(1)
-    address=f'http://127.0.0.1:{srv.server_port}/catalogo-assets/'
+    address=f'http://127.0.0.1:{srv.server_port}/#catalogo-assets'
     print('Catalogo:',address,flush=True)
     if not a.no_browser: threading.Timer(.25,lambda:webbrowser.open(address)).start()
     try: srv.serve_forever()
