@@ -3,6 +3,7 @@
 // para o sistema de temas (malha/material) e animação orientada por estado (aoAtualizar) deste simulador.
 // Convenção: toda peça nasce apoiada com base em y = 0.
 import * as THREE from '../../vendor/three.module.js';
+import { etiquetaCurva } from './etiqueta3d.js';
 import { malha, material } from '../render/temas.js';
 import { grupo, aoAtualizar, caixa, cilindro, esfera, torno, liquidoTorno, visorTexto, botao3d, bolhas, vaporPluma, redemoinho, aquecimentoSimoens, V } from '../render/kit.js';
 
@@ -661,6 +662,12 @@ export function pisseta({ escala = 1, corLiquido = 0xcfe8ff, corTampa = 0x1d58c8
   const corpo = malha(new THREE.CylinderGeometry(r, r, h, 24), 'plasticoTranslucido');
   corpo.position.y = h / 2;
   g.add(corpo);
+  const alcool = /[áa]lcool/i.test(nome);
+  const adesivo = etiquetaCurva({ perfil:[[r,0],[r,h]],yMin:h*.22,yMax:h*.75,titulo:alcool ? 'ÁLCOOL' : 'ÁGUA',
+    subtitulo:alcool ? 'ETÍLICO' : 'DESTILADA',faixa:alcool ? '#963238' : '#24649b',escalaTitulo:.42 });
+  const verso = adesivo.clone();
+  verso.rotation.y = Math.PI;
+  g.add(adesivo,verso);
   const ombro = malha(new THREE.CylinderGeometry(r * 0.42, r, 0.025 * s, 24), 'plasticoTranslucido');
   ombro.position.y = h + 0.0125 * s;
   g.add(ombro);

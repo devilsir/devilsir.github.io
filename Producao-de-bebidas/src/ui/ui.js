@@ -27,7 +27,8 @@ export class UI {
     app.on((tipo, d) => this.evento(tipo, d));
     this.aplicarTemaInterface(localStorage.getItem('dtc.interfaceTema'));
     this.ligarNavegacao();
-    setInterval(() => this.atualizarVivos(), 250);
+    this.proximoVivos = 0;
+    app.aoQuadroUI = anim => this.atualizarVivos(anim);
     this.renderTudo();
   }
 
@@ -94,15 +95,14 @@ export class UI {
       if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) menuPrincipal.close();
     });
     document.getElementById('btRota').onclick = () => { menuPrincipal.close(); this.escolherRota(); };
-    document.getElementById('selLote').onchange = (e) => { menuPrincipal.close(); app.trocarLote(e.target.value); };
+    document.getElementById('selLote').onchange = (e) => { menuPrincipal.close(); app.jogo?.sairModo(); app.trocarLote(e.target.value); };
     document.getElementById('btDesafios').onclick = () => { menuPrincipal.close(); this.mudarModo('desafio'); };
-    document.getElementById('btCatalogoMenu').onclick = () => { menuPrincipal.close(); app.abrirCatalogo(); };
+    document.getElementById('btCatalogoMenu').onclick = () => { menuPrincipal.close(); app.jogo?.sairModo(); app.abrirCatalogo(); };
     menuPrincipal.querySelectorAll('[data-modo]').forEach((bt) => {
       bt.querySelector('.menu-modo-icone').replaceWith(icone({ guiado:'book', livre:'compass', jogo:'factory' }[bt.dataset.modo], 23, 'menu-modo-icone'));
       bt.onclick = () => {
         menuPrincipal.close();
         if (bt.dataset.modo === 'jogo') { app.jogo.abrir('gestao'); return; }
-        app.jogo?.encerrarVisita(false);
         this.mudarModo(bt.dataset.modo);
         if (!app.lote) this.escolherRota();
       };
@@ -139,7 +139,7 @@ export class UI {
       }
       if (menuPrincipal.open) return;
       if (!document.getElementById('modal').hidden) {
-        if (e.key === 'Escape') this.fecharModal();
+        if (e.key === 'Escape') { e.preventDefault(); this.fecharModal(); }
         return;
       }
       if (e.key === 'Escape' && this.app.local === 'lab' && this.app.lab3d?.st.segurando) {
@@ -170,7 +170,7 @@ export class UI {
 
   abrirMenuPrincipal() {
     const menu = document.getElementById('menuPrincipal');
-    const atual = this.app.jogo?.origem ? 'jogo' : this.app.lote ? this.app.modo : null;
+    const atual = this.app.jogo?.ativo ? 'jogo' : this.app.lote ? this.app.modo : null;
     for (const botao of menu.querySelectorAll('[data-modo]')) botao.setAttribute('aria-pressed', String(botao.dataset.modo === atual));
     this.atualizarLotes();
     if (!menu.open) menu.showModal();
@@ -199,7 +199,7 @@ export class UI {
   }
 
   mudarModo(m) {
-    if (this.app.jogo?.origem && m !== 'livre') this.app.jogo.encerrarVisita(false);
+    this.app.jogo?.sairModo();
     this.app.modo = m;
     if (m === 'desafio') this.listaDesafios();
     this.renderTudo();
@@ -219,19 +219,21 @@ export class UI {
   }
 
   async abrirLab(focoInstr = null, amostraId = null) {
+    if (this.app.local === 'mercado') return this.app.jogo.visitar('lab');
     if (this._trocandoLab) return;
     this._trocandoLab = true;
     try {
       if (focoInstr) this.lab.instr = focoInstr;
       if (amostraId) this.lab.selecionar(amostraId);
       await this.app.abrirLab();
-      if (focoInstr && this.app.local === 'lab') this.lab.focar();
+      if (focoInstr && this.app.local === 'lab' && !this.app.motor.temDestaqueGuia) this.lab.focar();
     } finally {
       this._trocandoLab = false;
     }
   }
 
   async alternarLab(focoInstr = null) {
+    if (this.app.local === 'mercado') return this.app.jogo.visitar('lab');
     if (focoInstr) return this.abrirLab(focoInstr);
     if (this._trocandoLab) return;
     this._trocandoLab = true;
@@ -245,10 +247,10 @@ export class UI {
   }
 
   menu(bt) { abrirMenuOpcoes(this, bt); }
-  escolherRota() { this.app.jogo?.encerrarVisita(false); modalEscolherRota(this); }
+  escolherRota() { this.app.jogo?.sairModo(); modalEscolherRota(this); }
   fimRota() { modalFimRota(this); }
-  modal(titulo, larga = false, subtitulo = '') { return abrirModal(titulo, larga, subtitulo); }
-  fecharModal() { fecharModal(); }
+  modal(titulo, larga = false, subtitulo = '', aoFechar) { return abrirModal(titulo, larga, subtitulo, aoFechar); }
+  fecharModal(navegando = false) { fecharModal(navegando); }
   ajuda() { modalAjuda(this); }
   listaDesafios() { return modalDesafios(this); }
   comparar() { modalComparar(this); }
@@ -294,6 +296,14 @@ export class UI {
   }
 
   renderTudo() {
+    if (this.app.modo !== 'guiado') this.app.motor.destacarGuia(null);
+    const emLoja = this.app.local === 'mercado';
+    document.body.classList.toggle('visita-mercado',emLoja);
+    if (emLoja) {
+      this.lab.sincronizarOverlays();
+      limpar(this.hud);
+      return;
+    }
     this.atualizarBadgesTopo();
     this.atualizarLotes();
     this.renderMapa();
@@ -536,10 +546,16 @@ export class UI {
     else { this.fimRota(); this.renderTudo(); }
   }
 
-  atualizarVivos() {
-    if (document.hidden) return;
-    if (this.app.local === 'catalogo') return;
-    if (this.app.local !== 'fabrica') { this.lab.atualizar(); return; }
+  atualizarVivos(anim) {
+    if (anim.frameFixo != null) { this.proximoVivos = 0; return; }
+    if (anim.t < this.proximoVivos) return;
+    this.proximoVivos = anim.t + .32;
+    if (this.app.local === 'lab') {
+      if (this.lab.zoom?.isConnected && this.lab.zoom.getClientRects().length) this.lab.atualizar();
+      else if (this.app.modo === 'guiado') this.lab.atualizarPassoGuiado();
+      return;
+    }
+    if (this.app.local !== 'fabrica' || !this.app.estacao) return;
     for (const f of this.vivos) { try { f(); } catch (e) { console.error(e); } }
     this.relogio();
   }
@@ -583,9 +599,13 @@ export class UI {
   }
 
   clique({ info, obj, ev }) {
-    if (this.app.local === 'catalogo') return;
+    if (this.app.local === 'catalogo' || this.app.local === 'mercado') return;
     const est = this.app.estacao;
     if (this.app.local === 'lab') { this.lab.cliqueInstrumento(info, obj, ev); return; }
+    if (this.clicarParcela && info.maquina?.startsWith('parcela:')) {
+      this.clicarParcela(Number(info.maquina.slice('parcela:'.length)));
+      return;
+    }
     const m = est?.maquinas.find((x) => x.id === info.maquina);
     if (!m) return;
     this.maqAberta.add(m.id);
@@ -593,7 +613,7 @@ export class UI {
       const c = m.controles().find((x) => x.id === info.controle);
       if (c && c.enabled !== false && c.tipo === 'toggle') c.acao(!c.valor);
     }
-    this.app.motor.focarObjeto(m.obj);
+    if (this.app.modo !== 'guiado' || !this.app.motor.temDestaqueGuia) this.app.motor.focarObjeto(m.obj);
     if (document.body.classList.contains('esq-fechado')) this.alternarPainelEsq(true);
     const det = this.esq.querySelector(`[data-maq="${CSS.escape(m.id)}"]`);
     if (det) {
@@ -601,7 +621,8 @@ export class UI {
       det.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       det.querySelector('summary')?.focus();
     }
-    this.abaMovel('painelEsq');
+    this.guiaEstacao?.();
+    if (!ev || !info.controle || this.app.modo !== 'guiado') this.abaMovel('painelEsq');
   }
 
   focarProxima() {

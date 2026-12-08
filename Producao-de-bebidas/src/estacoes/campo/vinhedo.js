@@ -459,6 +459,7 @@ export function vinhedo({
     });
 
     clicavel(pg, `parcela:${p}`, null, `Parcela ${p + 1}`);
+    (g.userData.parcelas ??= []).push(pg);
     g.add(pg);
   }
 

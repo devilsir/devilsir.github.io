@@ -2,6 +2,7 @@
 // pausa com aba oculta e modo de quadro fixo (para gravação/Remotion).
 import * as THREE from '../../vendor/three.module.js';
 import { atualizarArvore } from './kit.js';
+import { DetalheCena } from './detalhe.js';
 import { montarLuzes, gerarAmbienteReflexo, TEMAS, aplicarTema, definirTema, temaAtual, aplicarCorte } from './temas.js';
 
 export const QUALIDADE = {
@@ -34,6 +35,17 @@ export class Motor {
     this._hoverInfo = null;
     this._ultimoHoverMs = 0;
     this._posRotulo = new THREE.Vector3();
+    this._limitesGuia = new THREE.Box3();
+    this._caixaPecaGuia = new THREE.Box3();
+    this._centroGuia = new THREE.Vector3();
+    this._tamanhoGuia = new THREE.Vector3();
+    this._marcaGuia = new THREE.Box3Helper(this._limitesGuia, 0xffce66);
+    this._marcaGuia.material.depthTest = false;
+    this._marcaGuia.material.depthWrite = false;
+    this._marcaGuia.renderOrder = 20;
+    this._marcaGuia.visible = false;
+    this.cena.add(this._marcaGuia);
+    this._visivelNaCena = this._visivelNaCena.bind(this);
     this._holdTimer = null;
     this._holdInt = null;
     this._holdDisparou = false;
@@ -138,6 +150,7 @@ export class Motor {
   /** troca a estação ativa (carregada sob demanda) */
   montarEstacao(est, descartar = true) {
     this.definirPip3D(null);
+    this.destacarGuia(null);
     this.limparHover();
     this._cancelarSegurar();
     if (this.estacao && !descartar) this.cena.remove(this.estacao.grupo);
@@ -149,24 +162,12 @@ export class Motor {
     this.estacao = est;
     if (!est) { this.configurarVisual(); return; }
     this.cena.add(est.grupo);
+    est.grupo.updateMatrixWorld(true);
     this.configurarVisual();
     aplicarTema(est.grupo, temaAtual(), this.labEscuroAtivo);
     if (est.lab3d && !est.cacheRenderLab) {
-      const animacoes = [], rotulos = [], rotulosProximos = [], selecionaveis = [];
-      est.grupo.traverse((obj) => {
-        if (obj.userData.atualizar?.length) {
-          animacoes.push({ funcoes: obj.userData.atualizar, intervalo: obj.userData.intervaloLab ?? 0, proximo: 0 });
-        }
-        if (obj.userData.distanciaRotulo) rotulosProximos.push(obj);
-        else if (obj.userData.rotulo && obj.userData.escalaRotulo >= 0.05) rotulos.push(obj);
-        if (!obj.isMesh || obj.userData.ignorarRaio || obj.userData.rotulo) return;
-        for (let o = obj; o; o = o.parent) {
-          if (!o.userData.interacao && !o.userData.clique && !o.userData.maquina) continue;
-          selecionaveis.push(obj);
-          break;
-        }
-      });
-      est.cacheRenderLab = { animacoes, rotulos, rotulosProximos, selecionaveis, mostrarTitulos: null, proximoRotulo:0 };
+      est.cacheRenderLab = { animacoes:[], rotulos:[], rotulosProximos:[], selecionaveis:[], interacoes:new Map(), registrados:new WeakSet(), detalhe:new DetalheCena(), proximoRotulo:0 };
+      this.registrarSubcenaLab(est.grupo);
     }
     if (this.corte) aplicarCorte(est.grupo, true);
     if (est.camera) this.irPara(est.camera, true);
@@ -174,9 +175,21 @@ export class Motor {
   registrarSubcenaLab(raiz) {
     const cache = this.estacao?.cacheRenderLab;
     if (!cache) return;
+    cache.detalhe.registrar(raiz);
     raiz.traverse(obj => {
-      if (obj.userData.atualizar?.length) cache.animacoes.push({ funcoes: obj.userData.atualizar, intervalo: obj.userData.intervaloLab ?? 0, proximo: 0 });
-      if (obj.isMesh && obj.userData.interacao && !obj.userData.ignorarRaio && !obj.userData.rotulo) cache.selecionaveis.push(obj);
+      if (cache.registrados.has(obj)) return;
+      cache.registrados.add(obj);
+      const interacao = obj.userData.interacao;
+      if (interacao?.alvoDestaque === obj) cache.interacoes.set(interacao.id,obj);
+      if (obj.userData.atualizar?.length) cache.animacoes.push({ obj, funcoes:obj.userData.atualizar, intervalo:obj.userData.intervaloLab ?? 0, proximo:0 });
+      if (obj.userData.distanciaRotulo) cache.rotulosProximos.push(obj);
+      else if (obj.userData.rotulo && obj.userData.escalaRotulo >= .05) cache.rotulos.push(obj);
+      if (!obj.isMesh || obj.userData.ignorarRaio || obj.userData.rotulo) return;
+      for (let o = obj; o; o = o.parent) {
+        if (!o.userData.interacao && !o.userData.clique && !o.userData.maquina) continue;
+        cache.selecionaveis.push(obj);
+        break;
+      }
     });
     if (this.estacao.explorador?.ativo) this.estacao.explorador.registrarAlvos();
   }
@@ -193,6 +206,38 @@ export class Motor {
     const s = b.getSize(new THREE.Vector3()).length();
     this.irPara({ alvo: c, raio: Math.max(raio, s * 1.3) });
   }
+  objetoInterativo(id) {
+    const alvos = this.estacao?.cacheRenderLab?.interacoes;
+    const obj = alvos?.get(id);
+    return obj && this._visivelNaCena(obj) ? obj : null;
+  }
+  get temDestaqueGuia() { return this._marcaGuia.visible; }
+  atualizarMarcaGuia() {
+    const alvo = this._objGuia;
+    this._marcaGuia.visible = !!alvo && this._visivelNaCena(alvo);
+    if (!this._marcaGuia.visible) return;
+    this._limitesGuia.makeEmpty();
+    alvo.updateWorldMatrix(true,true);
+    alvo.traverseVisible(obj => {
+      if (!obj.isMesh || obj.userData.rotulo || obj.isInstancedMesh) return;
+      const geo = obj.geometry;
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      this._limitesGuia.union(this._caixaPecaGuia.copy(geo.boundingBox).applyMatrix4(obj.matrixWorld));
+    });
+    this._marcaGuia.visible = !this._limitesGuia.isEmpty();
+    if (this._marcaGuia.visible) this._limitesGuia.expandByScalar(.023);
+  }
+  destacarGuia(obj, { camera, forcar = false } = {}) {
+    if (obj === this._objGuia && !forcar) return;
+    this._objGuia = obj;
+    this.atualizarMarcaGuia();
+    if (!this._marcaGuia.visible || this.estacao?.explorador?.ativo) return;
+    this._limitesGuia.getCenter(this._centroGuia);
+    const tamanho = this._limitesGuia.getSize(this._tamanhoGuia).length();
+    const enquadramento = Math.max(1, 1 / this.camera.aspect);
+    const { theta, phi } = camera ?? this.estacao.camera ?? {};
+    this.irPara({ alvo:this._centroGuia, raio:Math.max(this.estacao.lab3d ? .88 : 1.65,tamanho*enquadramento*1.46),theta,phi });
+  }
   _visivelNaCena(o) {
     let cur = o;
     while (cur) {
@@ -203,13 +248,14 @@ export class Motor {
     return false;
   }
   escolherAlvo(clientX, clientY) {
-    if (!this.estacao?.grupo) return null;
+    if (!this.estacao?.grupo || this.estacao.mercado) return null;
     const r = this.renderer.domElement.getBoundingClientRect();
     if (!r.width || !r.height) return null;
     const m = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     this.raio.setFromCamera(m, this.camera);
-    const alvosLab = this.estacao.cacheRenderLab?.selecionaveis;
-    const hits = alvosLab ? this.raio.intersectObjects(alvosLab, false) : this.raio.intersectObject(this.estacao.grupo, true);
+    this.raio.far = this.estacao.explorador?.ativo ? 2.25 : Infinity;
+    const alvos = this.estacao.cacheRenderLab?.selecionaveis;
+    const hits = alvos ? this.raio.intersectObjects(alvos.filter(this._visivelNaCena), false) : this.raio.intersectObject(this.estacao.grupo, true);
     let fallback = null;
     for (const h of hits) {
       const mesh = h.object;
@@ -306,7 +352,7 @@ export class Motor {
     el.addEventListener('pointermove', (e) => {
       const p = ptrs.get(e.pointerId);
       if (!p) {
-        if (ptrs.size === 0 && this.aoHover && this.estacao) {
+        if (ptrs.size === 0 && this.aoHover && this.estacao && !this.estacao.explorador?.ativo) {
           const agora = performance.now();
           if (agora - this._ultimoHoverMs >= 28) {
             this._ultimoHoverMs = agora;
@@ -326,7 +372,8 @@ export class Motor {
         if (this._hoverAlvo || this._hoverInfo) this.limparHover();
       }
       if (ptrs.size === 1 && !this._holdDisparou) {
-        if ((e.buttons === 2 || e.shiftKey) && !this.estacao?.explorador?.ativo) this.panar(dx, dy);
+        if (this.estacao?.explorador?.ativo) this.estacao.explorador.olhar(dx,dy);
+        else if (e.buttons === 2 || e.shiftKey) this.panar(dx, dy);
         else { this.desejo.orb.theta -= dx * 0.006; this.desejo.orb.phi = Math.min(1.5, Math.max(0.15, this.desejo.orb.phi - dy * 0.005)); }
       } else if (ptrs.size === 2) {
         const [a, b] = [...ptrs.values()];
@@ -360,7 +407,10 @@ export class Motor {
       e.preventDefault();
     });
   }
-  zoom(f) { this.desejo.orb.raio = Math.min(60, Math.max(0.35, this.desejo.orb.raio * f)); }
+  zoom(f) {
+    if (this.estacao?.explorador?.ativo) this.estacao.explorador.aproximar(f);
+    else this.desejo.orb.raio = Math.min(60, Math.max(0.35, this.desejo.orb.raio * f));
+  }
   panar(dx, dy) {
     const s = this.orb.raio * 0.0015;
     const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
@@ -376,12 +426,19 @@ export class Motor {
     }
   }
   atualizarCamera(dt) {
+    if (this.estacao?.explorador?.ativo) return;
+    if (this.camera.zoom !== 1 || this.camera.fov !== 45) {
+      this.camera.zoom = 1;
+      this.camera.fov = 45;
+      this.camera.updateProjectionMatrix();
+    }
     const k = this.anim.frameFixo != null ? 1 : Math.min(1, dt * 6);
     this.alvo.lerp(this.desejo.alvo, k);
     for (const c of ['raio', 'theta', 'phi']) this.orb[c] += (this.desejo.orb[c] - this.orb[c]) * k;
     const { raio, theta, phi } = this.orb;
     this.camera.position.set(this.alvo.x + raio * Math.sin(phi) * Math.sin(theta), this.alvo.y + raio * Math.cos(phi), this.alvo.z + raio * Math.sin(phi) * Math.cos(theta));
     this.camera.lookAt(this.alvo);
+    this.camera.updateMatrixWorld();
   }
   quadro(dtReal) {
     const a = this.anim;
@@ -394,25 +451,44 @@ export class Motor {
       this.estacao.tick?.(a);
       const cacheLab = this.estacao.cacheRenderLab;
       if (cacheLab) {
+        const fixo = a.frameFixo != null;
+        const primeiraPessoa = !!this.estacao.explorador?.ativo;
+        const detalhe = cacheLab.detalhe;
+        detalhe.prepararCamera(this.camera);
+        detalhe.atualizar(this.camera, a.t, this.qualidade, this._visivelNaCena, !!this._pip3d, fixo);
         for (const entrada of cacheLab.animacoes) {
-          if (a.frameFixo == null && a.t < entrada.proximo) continue;
-          entrada.proximo = a.t + entrada.intervalo;
-          for (const atualizar of entrada.funcoes) atualizar(a);
+          if (!fixo && a.t < entrada.proximo) continue;
+          const { obj, intervalo } = entrada;
+          if (!this._visivelNaCena(obj.parent) || obj.userData.visor && (!obj.visible || !this._pip3d && !detalhe.frustum.intersectsObject(obj))) {
+            entrada.proximo = a.t + .2;
+            continue;
+          }
+          const d2 = this._posRotulo.setFromMatrixPosition(obj.matrixWorld).distanceToSquared(this.camera.position);
+          const min = obj.userData.atualizarCameraLab ? 0 : d2 > 64 ? .15 : d2 > 25 ? .067 : 0;
+          entrada.proximo = a.t + Math.max(intervalo,min);
+          const dt = fixo || entrada.ultimo == null ? a.dt : Math.min(.28, a.t - entrada.ultimo);
+          entrada.ultimo = a.t;
+          const passo = dt === a.dt ? a : { ...a, dt };
+          for (const atualizar of entrada.funcoes) atualizar(passo);
         }
-        const mostrar = this.orb.raio > 2.1;
+        const mostrar = !primeiraPessoa && this.orb.raio > 2.1;
         if (cacheLab.mostrarTitulos !== mostrar) {
           cacheLab.mostrarTitulos = mostrar;
           for (const rotulo of cacheLab.rotulos) rotulo.visible = mostrar;
         }
-        if (a.frameFixo != null || a.t >= cacheLab.proximoRotulo) {
+        if (fixo || a.t >= cacheLab.proximoRotulo) {
           cacheLab.proximoRotulo = a.t + .12;
           for (const rotulo of cacheLab.rotulosProximos) {
             rotulo.getWorldPosition(this._posRotulo);
             rotulo.visible = this._posRotulo.distanceToSquared(this.camera.position) <= rotulo.userData.distanciaRotulo ** 2;
           }
         }
-      } else atualizarArvore(this.estacao.grupo, a);
+      } else if (!this.estacao.explorador?.ativo) atualizarArvore(this.estacao.grupo, a);
       this.estacao.posTick?.(a);
+    }
+    if (this._objGuia && (a.frameFixo != null || a.t >= (this._proximaMarcaGuia ?? 0))) {
+      this._proximaMarcaGuia = a.t + .16;
+      this.atualizarMarcaGuia();
     }
     this.renderer.render(this.cena, this.camera);
     this._renderPip3D();
@@ -467,7 +543,9 @@ export class Motor {
     let ant = performance.now();
     const loop = (agora) => {
       if (!this.rodando) return;
-      this.quadro((agora - ant) / 1000); ant = agora;
+      const decorrido = agora - ant;
+      const labOrbital = this.estacao?.lab3d && !this.estacao.explorador?.ativo && !this._pip3d && this.qualidade !== 'alta';
+      if (!labOrbital || decorrido >= 31) { this.quadro(decorrido / 1000); ant = agora; }
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);

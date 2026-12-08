@@ -450,7 +450,7 @@ export function montarBancada(app, yb, lab3d) {
     },
     // Nicho 6 (Ponto de Fusão SiMoEns, Cuba CCD & Frascos Reagentes)
     () => {
-      const st6 = { pfOn: false, pfT: 25.0, ccdAb: false };
+      const st6 = { pfOn: false, pfT: 25.0, ccdAb: false, eluindo:false };
       const pfArm = aparelhoPontoFusao({ escala: 0.82, getTemp: () => st6.pfT, getAtivo: () => st6.pfOn });
       aoAtualizar(pfArm, (anim) => {
         const dt = anim?.dt ?? 0.016;
@@ -463,10 +463,10 @@ export function montarBancada(app, yb, lab3d) {
         som: 'clique',
         onClick: () => { st6.pfOn = !st6.pfOn; app?.lab?.avisar(st6.pfOn ? 'Ponto de Fusão (armário) ligado!' : 'Ponto de Fusão (armário) resfriando.'); },
       });
-      porNoNicho(6, 0, 0.24, 0.06, cubaCromatografica({ escala: 1.3, getAberto: () => st6.ccdAb }), {
+      porNoNicho(6, 0, 0.24, 0.06, cubaCromatografica({ escala: 1.3, getAberto: () => st6.ccdAb, getEluindo:() => st6.eluindo }), {
         titulo: () => `Cuba Cromatográfica CCD (${st6.ccdAb ? 'Aberta' : 'Fechada'})`,
         dica: 'Clique para abrir/fechar a tampa de vidro da cuba CCD',
-        onClick: () => { st6.ccdAb = !st6.ccdAb; },
+        onClick: () => { st6.ccdAb = !st6.ccdAb; st6.eluindo = !st6.ccdAb; },
       });
       porNoNicho(6, 1, -0.32, 0.06, frascoReagenteLiquido({ nome: 'Reagente Âmbar', formula: 'P.A. 500 mL', faixa: '#b45309', ambar: true, corLiquido: 0xfde68a, corTampa: 0x1d4ed8, escala: 1.15 }), { titulo: 'Frasco Reagente Âmbar GL45 500 mL' });
       porNoNicho(6, 1, -0.06, 0.06, frascoReagenteLiquido({ nome: 'Frasco Plástico P.A.', formula: 'HDPE 500 mL', faixa: '#0f766e', plastico: true, corLiquido: 0xdbeafe, corTampa: 0x0f766e, escala: 1.15 }), { titulo: 'Frasco Reagente HDPE P.A. 500 mL' });
@@ -795,9 +795,11 @@ export function montarBancada(app, yb, lab3d) {
     const yBase = yb + 1.1;
     obj.position.set(x, yBase, -1.73);
     g.add(obj);
-    const r = rotulo(tit, { escala: .105, destaque: item.cor, distancia: 4.35 });
-    r.position.set(0, .354, .06);
-    obj.add(r);
+    if (item.tipo !== 'agua') {
+      const r = rotulo(tit, { escala: .105, destaque: item.cor, distancia: 4.35 });
+      r.position.set(0, .354, .06);
+      obj.add(r);
+    }
 
     aoAtualizar(obj, (anim) => {
       const seg = lab3d.st.segurando;

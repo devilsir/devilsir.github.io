@@ -172,7 +172,7 @@ function texturaCartazLab(tipo) {
 
 /** Constrói cenário externo completo de área florestal: domo de céu em gradiente, sol radiante com halo,
  *  18 nuvens 3D volumétricas que se movem continuamente pelo céu, colinas verdes e ~340 árvores no horizonte! */
-export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = true } = {}) {
+export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = true, animar = true } = {}) {
   const g = grupo('Céu, Nuvens e Floresta');
   g.userData.ignorarRaio = true;
 
@@ -243,11 +243,11 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
     [0.72, 0.58, 0.2, 0.98, 0.75, 0.92],
     [2.3, -0.12, 0.1, 0.78, 0.52, 0.78],
   ];
-  const nNuvens = 22;
+  const nNuvens = animar ? 22 : 15;
   const nuvensInst = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), matNuvem, nNuvens * puffs.length);
   nuvensInst.name = 'Nuvens 3D';
   nuvensInst.castShadow = false;
-  nuvensInst.frustumCulled = false;
+  nuvensInst.frustumCulled = !animar;
   nuvensInst.userData.ignorarRaio = true;
   g.add(nuvensInst);
 
@@ -365,8 +365,8 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
   }
   const nCop = ptsCop.length;
   const copTr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.28, 2.4, 6), new THREE.MeshStandardMaterial({ color: 0x624429, roughness: 0.94 }), nCop);
-  const copFol = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.55, 1), new THREE.MeshStandardMaterial({ color: 0x3b7834, roughness: 0.88 }), nCop);
-  const copFol2 = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.12, 1), new THREE.MeshStandardMaterial({ color: 0x4c8e3c, roughness: 0.86 }), nCop);
+  const copFol = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.55, 0), new THREE.MeshStandardMaterial({ color: 0x3b7834, roughness: 0.88 }), nCop);
+  const copFol2 = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.12, 0), new THREE.MeshStandardMaterial({ color: 0x4c8e3c, roughness: 0.86 }), nCop);
   const cVerde1 = new THREE.Color(0x3a7633), cVerde2 = new THREE.Color(0x4b8d3c), cIpeAm = new THREE.Color(0xf2c22e), cIpeRs = new THREE.Color(0xe67eb0);
   [copTr, copFol, copFol2].forEach((im) => { im.userData.ignorarRaio = true; });
   ptsCop.forEach(({ x, z, sc, yaw, ipe }, i) => {
@@ -385,7 +385,7 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
   g.add(copTr, copFol, copFol2);
 
   // Movimento suave e contínuo das nuvens pelo céu + pulsação solar sutil!
-  aoAtualizar(g, (anim) => {
+  if (animar) aoAtualizar(g, (anim) => {
     const t = anim?.t ?? 0;
     atualizarNuvens(t);
     const pulse = 1 + Math.sin(t * 0.8) * 0.04;
@@ -716,6 +716,7 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
       raio: 145,
       excluir: { xMin: -hw - 2.8, xMax: hw + 2.8, zMin: zFundo - 2.8, zMax: zFrente + 3.2 },
       incluirChao: true,
+      animar: false,
     }));
 
     // Piso epóxi interno cobrindo toda a sala fechada + pequena calçada externa diante da porta dupla
@@ -958,7 +959,8 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
       }
     }
 
-    // Animação suave da porta dupla + ocultação inteligente de teto/paredes APENAS quando a câmera sai para fora da sala!
+    // A visibilidade das paredes precisa acompanhar a câmera mesmo na vista geral.
+    g.userData.atualizarCameraLab = true;
     aoAtualizar(g, (anim) => {
       const dt = anim?.dt ?? 0.016;
       angPortaLab += ((portaLabAberta ? 1.58 : 0) - angPortaLab) * Math.min(1, dt * 7.5);

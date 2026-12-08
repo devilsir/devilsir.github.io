@@ -33,7 +33,9 @@ export function bolhas({ raio = 0.4, altura = 1, getTaxa = () => 0, n = 40, chav
   const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(tam, 10, 8), material(chave, undefined, cor), n);
   inst.userData.matKey = chave;
   if (cor != null) inst.userData.cor = cor;
-  inst.frustumCulled = false;
+  inst.boundingSphere = new THREE.Sphere(new THREE.Vector3(0,altura/2,0), Math.hypot(raio,altura/2) + tam*1.3);
+  inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  inst.visible = false;
   inst.castShadow = false;
   inst.userData.ignorarRaio = true;
   g.add(inst);
@@ -45,6 +47,7 @@ export function bolhas({ raio = 0.4, altura = 1, getTaxa = () => 0, n = 40, chav
   aoAtualizar(g, (anim) => {
     const taxa = Math.max(0, Math.min(1, getTaxa()));
     const ativos = Math.round(n * taxa);
+    inst.visible = ativos > 0;
     inst.count = ativos;
     if (!ativos) return;
     const t = anim?.t ?? 0;

@@ -1,42 +1,65 @@
 import * as THREE from '../../../vendor/three.module.js';
-import { criarExplorador, EPIS } from '../explorador_quimicraft.js';
+import { EPIS } from '../explorador_quimicraft.js';
 
-const MOVIMENTO = { w: 'n', arrowup: 'n', s: 's', arrowdown: 's', a: 'o', arrowleft: 'o', d: 'l', arrowright: 'l' };
+const MOVIMENTO = new Set(['w','arrowup','s','arrowdown','a','arrowleft','d','arrowright','c','shift']);
 const MARGEM = .25;
 const POSICAO_INICIAL = [2.68, 0, 3.23];
 
 export class ExploracaoLab {
-  constructor(app, cena, bloqueios) {
+  constructor(app, cena, bloqueios, opcoes = {}) {
     this.app = app;
     this.cena = cena;
     this.bloqueios = bloqueios;
     this.ativo = false;
     this.comandos = new Set();
-    this.pos = new THREE.Vector3(...POSICAO_INICIAL);
+    this.opcoes = opcoes;
+    this.pos = new THREE.Vector3(...(opcoes.inicio ?? POSICAO_INICIAL));
     this.alvo = new THREE.Vector3();
     this.aux = new THREE.Vector3();
     this.registros = [];
     this.ultimoAlvo = '';
-    this.ultimoUso = -Infinity;
 
+    this.eventos = new AbortController();
+    const { signal } = this.eventos;
+    this.altura = 1.51;
+    this.salto = 0;
+    this.velY = 0;
+    this.zoom = 1;
     window.addEventListener('keydown', (e) => {
       if (!this.emCena() || e.target?.closest?.('input, select, textarea, [contenteditable]') || document.querySelector('dialog[open], #modal:not([hidden])')) return;
       const tecla = e.key.toLowerCase();
       if (e.ctrlKey || e.altKey || e.metaKey) return;
-      if (MOVIMENTO[tecla]) {
+      if (tecla === ' ' && e.target?.closest?.('button')) return;
+      if (MOVIMENTO.has(tecla)) {
         this.comandos.add(tecla);
-      } else if (tecla === 'e' && !e.repeat) this.usar();
+      } else if (tecla === ' ' && !e.repeat) this.pular();
+      else if (tecla === 'z' && !e.repeat) this.alternarZoom();
+      else if (tecla === 'e' && !e.repeat) this.usar();
+      else if (tecla === 'escape' && this.opcoes.sair) this.opcoes.sair();
       else if (tecla === 'escape' && !this.app.lab3d?.st.segurando) this.alternar(false);
       else return;
       e.preventDefault();
       e.stopPropagation();
-    }, true);
-    window.addEventListener('keyup', e => this.comandos.delete(e.key.toLowerCase()));
-    window.addEventListener('blur', () => this.comandos.clear());
-    document.addEventListener('visibilitychange', () => this.comandos.clear());
+    }, { capture:true, signal });
+    window.addEventListener('keyup', e => this.comandos.delete(e.key.toLowerCase()), { signal });
+    window.addEventListener('blur', () => this.comandos.clear(), { signal });
+    document.addEventListener('visibilitychange', () => this.comandos.clear(), { signal });
   }
 
-  emCena() { return this.ativo && this.app.local === 'lab'; }
+  emCena() { return this.ativo && this.app.local === (this.opcoes.local ?? 'lab'); }
+
+  descartar() { this.eventos.abort(); }
+
+  olhar(dx, dy) {
+    const orb = this.app.motor.desejo.orb;
+    orb.theta -= dx * .004 / this.zoom;
+    orb.phi = THREE.MathUtils.clamp(orb.phi - dy * .004 / this.zoom, .16, 2.95);
+  }
+
+  aproximar(fator) { this.zoom = THREE.MathUtils.clamp(this.zoom / fator, 1, 2.5); }
+  alternarZoom() { this.zoom = this.zoom > 1.1 ? 1 : 1.8; }
+  pular() { if (this.salto === 0 && !this.agachado) this.velY = 3.25; }
+  get agachado() { return this.comandos.has('c') || this.comandos.has('shift'); }
 
   alternar(ativo = !this.ativo, { focar = true } = {}) {
     if (this.ativo === ativo) return;
@@ -46,34 +69,21 @@ export class ExploracaoLab {
     this.ultimoAlvo = '';
     this.proximoAlvo = 0;
     if (ativo) {
-      if (!this.rig) {
-        this.rig = criarExplorador(this.app.jogo?.dados.personagem);
-        this.rig.root.scale.setScalar(.85);
-        this.rig.root.traverse(o => { if (o.isMesh) o.userData.ignorarRaio = true; });
-        this.cena.add(this.rig.root);
-      }
-      this.rig.root.visible = true;
-      this.rig.root.position.copy(this.pos);
-      Object.assign(motor.desejo.orb, this.visao ?? { theta: 0, phi: 1.03, raio: 3.45 });
-      this.rig.root.rotation.y = motor.desejo.orb.theta;
-      this.reverAparencia();
+      Object.assign(motor.desejo.orb, this.visao ?? this.opcoes.olharInicial ?? { theta:0, phi:1.61 });
       this.registrarAlvos();
       this.antesQuadro({ dt: 0, t: motor.anim.t });
-      motor.irPara({ alvo: motor.desejo.alvo, ...motor.desejo.orb }, true);
-      this.app.lab?.mudarExploracao();
+      if (!this.opcoes.local) this.app.lab?.mudarExploracao();
       if (focar) motor.renderer.domElement.focus({ preventScroll: true });
     } else {
       this.visao = { ...motor.desejo.orb };
-      if (this.rig) this.rig.root.visible = false;
       if (focar && this.app.local === 'lab') motor.irPara(this.app.lab3d.cameras.geral);
-      this.app.lab?.mudarExploracao();
+      if (!this.opcoes.local) this.app.lab?.mudarExploracao();
     }
-    motor.renderer.domElement.setAttribute('aria-label', ativo ? 'Laboratório em terceira pessoa. WASD ou setas para andar. E para usar o objeto próximo.' : 'Cena 3D da estação. Use as setas para girar, + e − para aproximar.');
+    motor.renderer.domElement.setAttribute('aria-label', ativo ? 'Visão em primeira pessoa. WASD para andar, E para usar, C para agachar, Espaço para pular, Z para aproximar.' : 'Cena 3D da estação. Use as setas para girar, + e − para aproximar.');
   }
 
-  reverAparencia() { this.rig?.aplicar(this.app.jogo?.dados.personagem); }
-
   registrarAlvos() {
+    if (this.opcoes.usar) return;
     const registros = [];
     this.cena.traverse(obj => {
       const inter = obj.userData.interacao;
@@ -100,7 +110,7 @@ export class ExploracaoLab {
   }
 
   procurarAlvo() {
-    const theta = this.rig.root.rotation.y;
+    const theta = this.app.motor.desejo.orb.theta;
     let melhor = null, pontuacao = 2.70;
     for (const { obj, inter } of this.registros) {
       if (!this.app.motor._visivelNaCena(obj)) continue;
@@ -120,43 +130,57 @@ export class ExploracaoLab {
   }
 
   usar() {
+    if (this.opcoes.usar) return this.opcoes.usar(this.pos);
+    const motor = this.app.motor;
+    const r = motor.renderer.domElement.getBoundingClientRect();
+    const centro = motor.escolherAlvo(r.left + r.width / 2, r.top + r.height / 2);
+    if (centro?.interacao) {
+      this.app.lab?.cliqueInstrumento(centro.info, centro.obj, { button:0 });
+      return;
+    }
     const alvo = this.procurarAlvo();
     if (!alvo) { this.app.lab?.avisar('Aproxime-se do equipamento ou do EPI e olhe para ele.'); return; }
-    this.ultimoUso = this.app.motor.anim.t;
     this.app.lab?.cliqueInstrumento({ interacao: alvo.inter }, alvo.obj, { button: 0 });
   }
 
   podeAndar(x, z) {
+    if (this.opcoes.podeAndar) return this.opcoes.podeAndar(x, z);
     return x > -8.48 && x < 8.48 && z > -3.87 && z < 6.22 && !this.bloqueios.some(([x0,x1,z0,z1]) =>
       x > x0 - MARGEM && x < x1 + MARGEM && z > z0 - MARGEM && z < z1 + MARGEM);
   }
 
   antesQuadro({ dt, t }) {
-    if (!this.emCena() || !this.rig) return;
+    if (!this.emCena()) return;
     const motor = this.app.motor;
     const orb = motor.desejo.orb;
     const theta = orb.theta;
-    if (Math.abs(theta - (this.anguloCamera ?? theta)) > .003) this.rig.root.rotation.y = theta;
-    this.anguloCamera = theta;
-    const dir = new Set([...this.comandos].map(t => MOVIMENTO[t]));
-    const lado = Number(dir.has('l')) - Number(dir.has('o'));
-    const frente = Number(dir.has('n')) - Number(dir.has('s'));
-    let velocidade = 0;
+    const lado = Number(this.comandos.has('d') || this.comandos.has('arrowright')) - Number(this.comandos.has('a') || this.comandos.has('arrowleft'));
+    const frente = Number(this.comandos.has('w') || this.comandos.has('arrowup')) - Number(this.comandos.has('s') || this.comandos.has('arrowdown'));
     if (lado || frente) {
-      const escala = 1.72 * dt / Math.hypot(lado, frente);
+      const escala = (this.agachado ? 1.05 : 2.75) * dt / Math.hypot(lado, frente);
       const dx = (lado * Math.cos(theta) - frente * Math.sin(theta)) * escala;
       const dz = (-lado * Math.sin(theta) - frente * Math.cos(theta)) * escala;
-      if (this.podeAndar(this.pos.x + dx, this.pos.z)) { this.pos.x += dx; velocidade += Math.abs(dx); }
-      if (this.podeAndar(this.pos.x, this.pos.z + dz)) { this.pos.z += dz; velocidade += Math.abs(dz); }
-      if (velocidade > 0) this.rig.root.rotation.y = Math.atan2(-dx,-dz);
+      if (this.podeAndar(this.pos.x + dx, this.pos.z)) this.pos.x += dx;
+      if (this.podeAndar(this.pos.x, this.pos.z + dz)) this.pos.z += dz;
     }
-    this.rig.root.position.copy(this.pos);
-    this.rig.animar(dt, t, dt ? velocidade / dt : 0, t - this.ultimoUso < .26);
-    this.alvo.set(this.pos.x - Math.sin(theta)*.47 + Math.cos(theta)*.37, 1.03, this.pos.z - Math.cos(theta)*.47 - Math.sin(theta)*.37);
-    motor.desejo.alvo.copy(this.alvo);
-    orb.raio = THREE.MathUtils.clamp(orb.raio, 1.52, 3.75);
-    orb.phi = THREE.MathUtils.clamp(orb.phi, .78, 1.38);
+    if (this.velY || this.salto) {
+      this.salto = Math.max(0, this.salto + this.velY * dt - 5 * dt * dt);
+      this.velY = this.salto > 0 ? this.velY - 10 * dt : 0;
+    }
+    this.pos.y = this.opcoes.piso?.(this.pos.x,this.pos.z) ?? 0;
+    this.pisoCamera = this.opcoes.suavizarPiso ? THREE.MathUtils.damp(this.pisoCamera ?? this.pos.y,this.pos.y,15,dt) : this.pos.y;
+    this.altura = THREE.MathUtils.damp(this.altura, this.agachado ? .99 : 1.51, 15, dt);
+    motor.camera.position.set(this.pos.x, this.pisoCamera + this.altura + this.salto, this.pos.z);
+    this.alvo.set(-Math.sin(orb.phi)*Math.sin(theta), -Math.cos(orb.phi), -Math.sin(orb.phi)*Math.cos(theta));
+    motor.camera.lookAt(this.alvo.add(motor.camera.position));
+    motor.camera.updateMatrixWorld();
+    if (motor.camera.zoom !== this.zoom || motor.camera.fov !== 60) {
+      motor.camera.fov = 60;
+      motor.camera.zoom = this.zoom;
+      motor.camera.updateProjectionMatrix();
+    }
 
+    if (this.opcoes.usar) return;
     if (t < (this.proximoAlvo ?? 0)) return;
     this.proximoAlvo = t + .15;
     const perto = this.procurarAlvo();

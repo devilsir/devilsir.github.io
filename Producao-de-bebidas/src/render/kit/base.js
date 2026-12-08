@@ -29,6 +29,7 @@ export function atualizarArvore(raiz, anim) {
 /** Marca a malha/grupo como clicável: abre controles da máquina e pode acionar um controle direto.
  *  Não sobrescreve sub-peças já marcadas com interativo() ou ignorarRaio. */
 export function clicavel(obj, maquina, controle = null, dica = '') {
+  if (controle != null) obj.userData.controle3D = { maquina, controle };
   obj.traverse((o) => {
     if (!o.isMesh || o.userData.ignorarRaio || o.userData.interacao) return;
     o.userData.clique = { maquina, controle, dica };

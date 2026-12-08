@@ -139,6 +139,7 @@ export const etapaMaturacaoVinho = {
       ambiente: 'adega',
       extras: [{ obj: adega }],
       fluxoMaturacao: {
+        recipiente3D: () => ler().barril === 'inox' ? objInox : objTonel,
         opcoes: opcoes.filter(([meses]) => meses >= st.meses),
         perfil: { ler, salvar, estilo:ctx.opcoes.tipo, campos:['barril','taca'] },
         definido: () => st.definido,

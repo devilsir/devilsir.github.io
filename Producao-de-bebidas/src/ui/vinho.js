@@ -91,6 +91,10 @@ export function montarFluxoVinhedo(ui, corpo, rodape, fluxo) {
     principal.disabled = acao === 'colher' && !linhas.some((linha) => linha.escolha.checked);
     marcarPasso(selecao, ui.app.modo === 'guiado' && principal.disabled);
     marcarPasso(principal, ui.app.modo === 'guiado' && !principal.disabled);
+    const parcela = linhas.findIndex(linha => linha.escolha.checked);
+    const falta = parcelas.findIndex(p => !p.amostra);
+    const foco = acao === 'coletar' ? fluxo.parcelas3D?.[falta] : acao === 'colher' && parcela >= 0 ? fluxo.parcelas3D?.[parcela] : null;
+    ui.app.motor.destacarGuia(ui.app.modo === 'guiado' ? foco : null);
     medirOpcional.hidden = !podeDecidir || medidas === parcelas.length;
     medirOpcional.textContent = faltaColeta ? textos.coletar[1] : textos.medir[1];
     esperar.hidden = !podeDecidir || atual >= limite;
@@ -100,6 +104,13 @@ export function montarFluxoVinhedo(ui, corpo, rodape, fluxo) {
     fluxo.coletar();
     atualizar();
   }
+
+  ui.clicarParcela = indice => {
+    if (!linhas[indice]) return;
+    if (acao === 'coletar') fluxo.coletar(indice);
+    else if (acao === 'colher') linhas[indice].escolha.checked = true;
+    atualizar(true);
+  };
 
   function abrirRefratometro() {
     const pendente = fluxo.estado().parcelas.find((p) => p.brix == null);
@@ -138,6 +149,7 @@ export function montarFluxoMaturacao(ui, corpo, rodape, fluxo) {
     instrucao.textContent = bt.disabled ? 'Confira o recipiente e escolha a duração, ou selecione Sem espera.' : 'Clique em Ir para análise final para confirmar a escolha.';
     marcarPasso(selecao, ui.app.modo === 'guiado' && bt.disabled);
     marcarPasso(bt, ui.app.modo === 'guiado' && !bt.disabled);
+    ui.app.motor.destacarGuia(ui.app.modo === 'guiado' ? fluxo.recipiente3D() : null);
   };
   if (!fluxo.definido() && fluxo.opcoes.length) {
     const opcoes = fluxo.opcoes.map(([meses, rotulo]) => h('label', { class: 'vinho-duracao' },
@@ -153,4 +165,5 @@ export function montarFluxoMaturacao(ui, corpo, rodape, fluxo) {
   }
   rodape.append(instrucao, bt);
   atualizar();
+  ui.vivos.push(atualizar);
 }

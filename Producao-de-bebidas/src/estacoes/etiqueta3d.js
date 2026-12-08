@@ -29,3 +29,17 @@ export function etiqueta3D({ largura, altura, titulo, subtitulo, faixa = '#225e5
   placa.userData.ignorarRaio = true;
   return placa;
 }
+
+export function etiquetaCurva({ perfil,yMin,yMax,escalaZ=1,angulo=2.2,...arte }) {
+  const pontos = [];
+  for (let i=0;i<=6;i++) {
+    const y = yMin+(yMax-yMin)*i/6;
+    const j = perfil.findIndex(([,altura]) => altura > y);
+    const [r0,y0] = perfil[j-1], [r1,y1] = perfil[j];
+    pontos.push(new THREE.Vector2(THREE.MathUtils.lerp(r0,r1,(y-y0)/(y1-y0))+.0008,y));
+  }
+  const placa = etiqueta3D({ largura:pontos[3].x*angulo,altura:yMax-yMin,...arte });
+  placa.geometry.dispose();
+  placa.geometry = new THREE.LatheGeometry(pontos,18,-angulo/2,angulo).scale(1,1,escalaZ);
+  return placa;
+}

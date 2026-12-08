@@ -1240,10 +1240,30 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   max-width: calc(100% - 24px);
+}
+.lab-dock-trilho {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
-.lab-dock3d::-webkit-scrollbar { display: none; }
+.lab-dock-trilho::-webkit-scrollbar { display: none; }
+.dock3d-seta {
+  flex: 0 0 28px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #e9f5fa;
+  border: 1px solid #ffffff24;
+  border-radius: 7px;
+  background: #243d4b;
+  cursor: pointer;
+}
+.dock3d-seta:disabled { opacity: .42; cursor: default; }
+.dock3d-seta:not(:disabled):hover { background: #385861; }
 .dock3d-bt {
   position: relative;
   display: inline-flex;

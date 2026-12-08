@@ -26,6 +26,7 @@ export function renderPainelEstacao(ui) {
   ui.vivos = [];
   ui.reqBox = null;
   ui.guiaEstacao = null;
+  ui.clicarParcela = null;
 
   if (!et) {
     ui.esq.append(
@@ -79,6 +80,7 @@ export function renderPainelEstacao(ui) {
 
   if (app.modo === 'guiado') {
     const painel = painelProximoPasso();
+    const pecasPorMaquina = new WeakMap();
     topo.append(painel.el);
     ui.guiaEstacao = () => {
       const reqs = app.requisitos();
@@ -111,7 +113,28 @@ export function renderPainelEstacao(ui) {
         atalho.hidden = !passo.instr;
         if (passo.instr) atalho.onclick = () => ui.abrirLab(passo.instr, passo.amostra);
       }
-      painel.atualizar(instrucao, alvo);
+      const maquina = est.maquinas.find(m => m.id === passo.maquina);
+      const idPonto = passo.ponto ?? reqs[passo.requisito]?.ponto;
+      const ponto = est.pontos.find(p => p.id === idPonto);
+      let objeto = maquina?.obj ?? (ponto?.vasoId ? est.spec?.objsCelula?.[ponto.vasoId] : ponto?.obj);
+      if (maquina?.obj && passo.id) {
+        let pecas = pecasPorMaquina.get(maquina.obj);
+        if (!pecas) {
+          pecas = new Map();
+          maquina.obj.traverse(obj => {
+            const info = obj.userData.controle3D;
+            if (info?.maquina === maquina.id) pecas.set(info.controle,obj);
+          });
+          pecasPorMaquina.set(maquina.obj,pecas);
+        }
+        objeto = pecas.get(passo.id) ?? objeto;
+      }
+      if (!objeto && app.rotaMod.id !== 'vinho' && pendente) objeto = est.maquinas.find(m => m.obj)?.obj;
+      app.motor.destacarGuia(objeto ?? null);
+      painel.atualizar(instrucao, alvo, objeto ? () => {
+        app.motor.destacarGuia(objeto,{forcar:true});
+        ui.abaMovel('cena');
+      } : null);
     };
   }
 

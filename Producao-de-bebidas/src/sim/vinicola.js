@@ -1,34 +1,70 @@
 import { BARRIS_VINHO, FECHAMENTOS_VINHO, GARRAFAS_VINHO, perfilVinho } from './vinho_perfis.js';
+import { AMPLIACOES_MERCADO, BEBIDAS, CAIXA_INICIAL, DECORACOES, efeitosDecoracao, EQUIPAMENTOS, SUPRIMENTOS, precoDecoracao, precoEquipamento } from './catalogo_jogo.js';
+import { POSICOES_MERCADO, posicaoDisponivel, posicaoDecoracao } from './layout_mercado.js';
 
 export const SETORES = {
-  campo: { nome: 'Vinhedo', cargo: 'Viticultor', entrada: 120, diaria: 36 },
+  campo: { nome: 'Plantação', cargo: 'Produtor rural', entrada: 120, diaria: 36 },
   cantina: { nome: 'Cantina', cargo: 'Operador de máquinas', entrada: 160, diaria: 47 },
   lab: { nome: 'Laboratório', cargo: 'Analista', entrada: 180, diaria: 55 },
-};
-
-export const MELHORIAS = {
-  campo: { nome: 'Irrigação monitorada', custo: 420, nota: 'Colha mais uvas por turno.' },
-  cantina: { nome: 'Segunda linha de produção', custo: 650, nota: 'Processe e engarrafe mais por turno.' },
-  lab: { nome: 'Bancada de qualidade', custo: 480, nota: 'Analise mais litros e reduza perdas.' },
-  mercado: { nome: 'Vitrine climatizada', custo: 380, nota: 'Atenda mais clientes por dia.' },
+  adega: { nome: 'Adega', cargo: 'Adegueiro', entrada: 100, diaria: 30 },
+  mercado: { nome: 'Mercado', cargo: 'Atendente', entrada: 125, diaria: 38 },
 };
 
 export const ESTILOS_VINICOLA = {
   tinto: { nome: 'Tinto', cor: 0x621b37 }, rose: { nome: 'Rosé', cor: 0xd86f81 }, branco: { nome: 'Branco', cor: 0xd7bf66 },
 };
 const CONTROLE = 'dtc.vinicola.v1';
+const ESTADOS_TUTORIAL = ['ativo','ignorado','concluido'];
 const MAX_PESSOAS = 4;
 const dinheiro = n => Math.round(n * 100) / 100;
 const inteiro = (n, max = 1e7) => Number.isFinite(n) ? Math.max(0, Math.min(max, Math.floor(n))) : 0;
-const nomes = ['Dani', 'Ravi', 'Lia', 'Cris'];
+const entre = (valor,min,max) => Math.max(min, Math.min(max,valor));
+const zerar = tabela => Object.fromEntries(Object.keys(tabela).map(id => [id,0]));
+const nomes = ['Dani', 'Ravi', 'Lia', 'Cris', 'Alex', 'Iara', 'Bia', 'Noa', 'Caio', 'Téo', 'Luz', 'Gui'];
+const sobrenomes = ['Reis', 'Lima', 'Alves', 'Costa', 'Rocha', 'Moraes', 'Melo', 'Lopes'];
+
+export const MAX_TREINAMENTO = 3;
+export const SEGUNDOS_DIA = 90;
+export const velocidadeFuncionario = ({ treino = 0 }) => 1+treino*.25;
+export const precoTreinamento = (id,pessoa) => (SETORES[id].entrada+60)*(1+pessoa.treino);
+
+function funcionario(semente, treino=0) {
+  return { semente, treino, pago:0, feitos:{}, trabalho:null,
+    nome:`${nomes[semente % nomes.length]} ${sobrenomes[Math.floor(semente / nomes.length) % sobrenomes.length]}` };
+}
+
+function recuperarFuncionario(dados,setor,dia,tempo) {
+  const pessoa = funcionario(dados.semente,inteiro(dados.treino,MAX_TREINAMENTO));
+  pessoa.pago = inteiro(dados.pago,dia);
+  for (const id of TAREFAS[setor]) pessoa.feitos[id] = inteiro(dados.feitos?.[id],dia);
+  const t = dados.trabalho;
+  if (t && TAREFAS[setor].includes(t.id) && Object.hasOwn(BEBIDAS,t.bebida) &&
+      [t.inicio,t.chegada,t.fim,t.volta,t.ritmo].every(Number.isFinite) &&
+      t.inicio >= 0 && t.inicio <= tempo+1 && t.inicio < t.chegada && t.chegada < t.fim &&
+      t.fim < t.volta && t.volta-t.inicio <= 30 && t.volta >= tempo) {
+    pessoa.trabalho = { id:t.id,bebida:t.bebida,ritmo:entre(t.ritmo,1,1.75),inicio:t.inicio,chegada:t.chegada,
+      fim:t.fim,volta:t.volta,pronto:!!t.pronto };
+  }
+  return pessoa;
+}
 
 export function novaVinicola(nome, tipo = 'tinto') {
+  const materia = zerar(BEBIDAS);
+  materia.vinho = 48;
   return {
     nome: nome.trim().slice(0, 48) || 'Minha vinícola', tipo: Object.hasOwn(ESTILOS_VINICOLA, tipo) ? tipo : 'tinto',
-    dia: 1, caixa: 1600, receita: 0, despesa: 0, vendidas: 0, reputacao: 0,
-    preco: 32, demanda: 0, uvas: 48, fermentando: [], liberando: [], pronto: [], garrafas: [],
-    equipe: { campo: 0, cantina: 0, lab: 0 }, melhorias: {}, turnos: {}, perfil: perfilVinho(),
-    diario: ['O vinhedo começou com 48 kg colhidos e o mercado está aberto.'],
+    versao:2, produto:'vinho', dia:1, tempo:0, caixa:CAIXA_INICIAL, receita:0, despesa:0, vendidas:0, reputacao:60, tutorial:'ativo', ampliacaoMercado:0,
+    precos:Object.fromEntries(Object.entries(BEBIDAS).map(([id,d]) => [id,d.preco])), demanda:0, materia,
+    plantio:zerar(BEBIDAS), suprimentos:zerar(SUPRIMENTOS), equipamentos:zerar(EQUIPAMENTOS),
+    decoracoes:{ ...zerar(DECORACOES),plantas:1,tapete:1,quadros:1 },
+    posicoesDecoracao:zerar(POSICOES_MERCADO),
+    higiene:90, fiscal:{ proxima:5, infracoes:0, suspenso:false }, eventos:[], ultimaOpiniao:0,
+    fermentando:[], paraAdega:[], liberando:[], pronto:[],
+    garrafas:[['bordalesa','casa'],['borgonha','botanic'],['renana','reserva'],['transparente','moderno']]
+      .map(([garrafa,rotulo]) => ({ ...perfilVinho({garrafa,rotulo}), bebida:'vinho', qtd:6, qualidade:76 })),
+    equipe: Object.fromEntries(Object.keys(SETORES).map(id => [id, 0])),
+    funcionarios: Object.fromEntries(Object.keys(SETORES).map(id => [id, []])), turnos:{}, ultimoTurno:{}, limpezaTarefas:{}, perfil:perfilVinho(),
+    diario:[`Você recebeu ${new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(CAIXA_INICIAL)}, 48 kg de uvas e 24 garrafas para começar as vendas.`],
   };
 }
 
@@ -47,23 +83,128 @@ function pagar(s, valor) {
 export function contratar(s, id) {
   const setor = SETORES[id];
   if (!setor || s.equipe[id] === MAX_PESSOAS || !pagar(s, setor.entrada)) return false;
+  const pessoa = funcionario(Math.floor(Math.random() * 0x7fffffff));
+  s.funcionarios[id].push(pessoa);
   s.equipe[id] += 1;
-  anotar(s, `${nomes[s.equipe[id] - 1]} entrou em ${setor.nome.toLowerCase()}.`);
+  anotar(s, `${pessoa.nome} entrou em ${setor.nome.toLowerCase()}.`);
   return true;
 }
 
-export function dispensar(s, id) {
-  if (!SETORES[id] || s.equipe[id] < 1) return false;
+export function dispensar(s, id, indice = s.equipe[id] - 1) {
+  if (!SETORES[id] || !s.funcionarios[id][indice]) return false;
+  const [pessoa] = s.funcionarios[id].splice(indice, 1);
   s.equipe[id] -= 1;
-  anotar(s, `Equipe de ${SETORES[id].nome.toLowerCase()}: ${s.equipe[id]} pessoa(s).`);
+  anotar(s, `${pessoa.nome} saiu da equipe de ${SETORES[id].nome.toLowerCase()}.`);
   return true;
 }
 
-export function melhorar(s, id) {
-  if (!MELHORIAS[id] || s.melhorias[id] || !pagar(s, MELHORIAS[id].custo)) return false;
-  s.melhorias[id] = true;
-  anotar(s, `Melhoria instalada: ${MELHORIAS[id].nome}.`);
+export function treinar(s,id,indice) {
+  const pessoa = s.funcionarios[id]?.[indice];
+  if (!pessoa || pessoa.treino >= MAX_TREINAMENTO || !pagar(s,precoTreinamento(id,pessoa))) return false;
+  pessoa.treino++;
+  anotar(s,`${pessoa.nome} concluiu o treinamento ${pessoa.treino}/${MAX_TREINAMENTO} em ${SETORES[id].nome.toLowerCase()}.`);
   return true;
+}
+
+export function ampliarMercado(s) {
+  const proxima = AMPLIACOES_MERCADO[s.ampliacaoMercado+1];
+  if (!proxima || !pagar(s,proxima.custo)) return false;
+  s.ampliacaoMercado++;
+  anotar(s,`${proxima.nome} inaugurado. O mercado agora tem ${proxima.area} m².`);
+  return true;
+}
+
+export function condicoesAdega(s) {
+  const { climatizador, circulador, higrometro } = s.equipamentos;
+  return { temperatura:climatizador ? 14+Math.max(0,2-climatizador) : 17+s.dia%4,
+    umidade:circulador ? 76-circulador*2 : 83+s.dia%4,
+    bonus:climatizador+circulador+Number(!!higrometro) };
+}
+
+export function comprarEquipamento(s, id) {
+  if (!EQUIPAMENTOS[id] || s.equipamentos[id] >= 3 || !pagar(s,precoEquipamento(s,id))) return false;
+  s.equipamentos[id]++;
+  anotar(s, `${EQUIPAMENTOS[id].nome} instalado · nível ${s.equipamentos[id]}.`);
+  return true;
+}
+
+export function comprarMaterial(s,id) {
+  const p = SUPRIMENTOS[id];
+  if (!p || !pagar(s,p.custo)) return false;
+  s.suprimentos[id] += p.qtd;
+  anotar(s,`Comprado: ${p.nome} (+${p.qtd}).`);
+  return true;
+}
+
+export function comprarInsumo(s,id) {
+  const p = BEBIDAS[id];
+  if (!p || !pagar(s,p.custo)) return false;
+  if (p.cultivo) s.plantio[id] += 2;
+  else s.materia[id] += 52;
+  anotar(s,`Comprado: ${p.pacote}.`);
+  return true;
+}
+
+export function comprarDecoracao(s,id) {
+  const p = DECORACOES[id];
+  if (!p || s.decoracoes[id] >= 3) return false;
+  const atual = s.posicoesDecoracao[id];
+  const destino = posicaoDisponivel(s,id,atual) ? atual : POSICOES_MERCADO[id].findIndex((_,i) => posicaoDisponivel(s,id,i));
+  if (destino < 0 || !pagar(s,precoDecoracao(s,id))) return false;
+  s.posicoesDecoracao[id] = destino;
+  s.decoracoes[id]++;
+  anotar(s,`${p.nome} · nível ${s.decoracoes[id]}.`);
+  return true;
+}
+
+export function moverDecoracao(s,id,indice) {
+  if (!s.decoracoes[id] || !Number.isInteger(indice) || !posicaoDisponivel(s,id,indice)) return false;
+  s.posicoesDecoracao[id] = indice;
+  anotar(s,`${DECORACOES[id].nome} · ${posicaoDecoracao(s,id).nome}.`);
+  return true;
+}
+
+function evento(s,tipo,titulo,nota,variacao = 0) {
+  s.reputacao = entre(dinheiro(s.reputacao + variacao),0,100);
+  s.eventos.unshift({ dia:s.dia, tipo, titulo, nota, variacao });
+  s.eventos.length = Math.min(s.eventos.length,24);
+  anotar(s,`${titulo}. ${nota}`);
+}
+
+export function higienizar(s) {
+  if (s.higiene >= 100 || (!s.suprimentos.limpeza && s.higiene >= 78)) return false;
+  if (s.suprimentos.limpeza) {
+    s.suprimentos.limpeza--;
+    s.higiene = Math.min(100,s.higiene+48);
+  } else s.higiene = Math.min(78,s.higiene+24);
+  anotar(s,`Higienização concluída · limpeza em ${s.higiene}%.`);
+  return true;
+}
+
+export function fiscalizar(s) {
+  const f = s.fiscal;
+  f.proxima = s.dia+4;
+  if (s.higiene >= 72) {
+    const retomou = f.suspenso;
+    f.suspenso = false;
+    f.infracoes = 0;
+    evento(s,'fiscal',retomou ? 'Mercado reaberto' : 'Inspeção aprovada','Higiene e organização aprovadas na simulação.',3);
+  } else {
+    f.infracoes++;
+    const grave = s.higiene < 35 || f.infracoes >= 2;
+    if (!grave) evento(s,'fiscal','Advertência sanitária','Higienize o estabelecimento antes da próxima inspeção.',-5);
+    else {
+      const multa = Math.min(s.caixa,s.higiene < 35 ? 240 : 160);
+      pagar(s,multa);
+      f.suspenso = true;
+      evento(s,'sancao','Interdição temporária',`Multa de R$ ${dinheiro(multa).toFixed(2).replace('.',',')}. Higienize e solicite a reinspeção para retomar as vendas.`,-12);
+    }
+  }
+  return true;
+}
+
+export function pedirReinspecao(s) {
+  return s.fiscal.suspenso && s.higiene >= 72 && fiscalizar(s);
 }
 
 export function trabalhar(s, setor) {
@@ -84,123 +225,394 @@ function retirar(lista, limite, operar) {
   return lista.filter(lote => lote.litros >= .01);
 }
 
-export function passarDia(s) {
-  s.dia += 1;
-  s.demanda = 0;
-  const turnos = Object.fromEntries(Object.entries(SETORES).map(([id, setor]) => {
-    const pagos = Math.min(s.equipe[id], Math.floor(s.caixa / setor.diaria));
-    pagar(s, pagos * setor.diaria);
-    if (pagos < s.equipe[id]) anotar(s, `Equipe reduzida em ${setor.nome.toLowerCase()} hoje por falta de caixa para a diária.`);
-    return [id, pagos + Number(!!s.turnos[id])];
-  }));
-  s.turnos = {};
+const TAREFAS = {
+  campo:['cultivar'], cantina:['preparar','envasar'], lab:['analisar'], adega:['guardar','lavar'], mercado:['atender'],
+};
+const ATIVIDADES = {
+  cultivar:{ local:'a plantação', nome:'Plantando', acao:'plantar', segundos:9 },
+  preparar:{ local:'as máquinas', nome:'Preparando a bebida', acao:'operar', segundos:8 },
+  envasar:{ local:'a envasadora', nome:'Engarrafando', acao:'envasar', segundos:8 },
+  analisar:{ local:'o laboratório', nome:'Analisando o lote', acao:'analisar', segundos:7 },
+  guardar:{ local:'os barris', nome:'Transferindo vinho para os barris', acao:'adega', segundos:7 },
+  lavar:{ local:'a estação de lavagem', nome:'Lavando a adega', acao:'lavar', segundos:5 },
+  atender:{ local:'o caixa', nome:'Atendendo clientes', acao:'atender', segundos:6 },
+};
+const CUSTO_HIGIENE = { preparar:6, analisar:3, envasar:5 };
 
-  const colhidas = turnos.campo * (s.melhorias.campo ? 48 : 34);
-  s.uvas += colhidas;
-  if (colhidas) anotar(s, `${colhidas} kg de uva colhidos.`);
+function cabeGarrafa(s) {
+  const volumes = new Map();
+  for (const lote of s.pronto) {
+    const chave = `${lote.bebida}:${lote.barril}`;
+    const litros = (volumes.get(chave) ?? 0)+lote.litros;
+    if (litros+.0001 >= BEBIDAS[lote.bebida].unidade) return true;
+    volumes.set(chave,litros);
+  }
+  return false;
+}
 
-  const maduras = s.liberando.filter(lote => lote.dia <= s.dia);
-  s.pronto.push(...maduras);
-  s.liberando = s.liberando.filter(lote => lote.dia > s.dia);
-  let revisados = 0;
-  const fermentou = s.fermentando.filter(lote => lote.dia <= s.dia);
-  const aguardando = s.fermentando.filter(lote => lote.dia > s.dia);
-  s.fermentando = aguardando.concat(retirar(fermentou, turnos.lab * (s.melhorias.lab ? 48 : 32), (lote, litros) => {
-    revisados += litros;
-    const barril = s.perfil.barril;
-    const novo = { litros: dinheiro(litros * (s.melhorias.lab ? .99 : .97)), dia: s.dia + (barril === 'inox' ? 0 : 2), barril,
-      qualidade: lote.qualidade + BARRIS_VINHO[barril].ganho + (s.melhorias.lab ? 6 : 0) };
-    (novo.dia > s.dia ? s.liberando : s.pronto).push(novo);
-    return litros;
-  }));
-  if (revisados) anotar(s, `${dinheiro(revisados)} L analisados e liberados para a adega.`);
+function impedimento(s,id,bebida,local) {
+  const eq = s.equipamentos, receita = BEBIDAS[bebida];
+  switch (id) {
+    case 'cultivar': return !receita.cultivo ? 'A bebida atual não usa plantação'
+      : !eq.cultivo ? 'Falta o kit de plantio' : !s.plantio[bebida] ? 'Aguardando mudas ou sementes' : '';
+    case 'preparar': return !eq[receita.equipamento] ? 'Falta o equipamento de preparo' : !s.materia[bebida] ? 'Aguardando matéria-prima' : '';
+    case 'analisar': return !eq.vidraria ? 'Falta a vidraria' : !s.suprimentos.analises ? 'Aguardando reagentes'
+      : !s.fermentando.some(l => l.dia <= s.dia) ? 'Aguardando o fim da fermentação' : '';
+    case 'guardar': return !eq.barris ? 'Faltam barris' : !s.paraAdega.length ? 'Aguardando vinho para maturação' : '';
+    case 'lavar': return !eq.lavagem ? 'Falta a estação de lavagem' : s.higiene >= 100 ? 'A adega está limpa' : '';
+    case 'envasar': return !eq.envase ? 'Falta a envasadora' : !s.suprimentos.embalagens ? 'Aguardando embalagens'
+      : !cabeGarrafa(s) ? 'Aguardando bebida liberada' : '';
+    case 'atender': return s.fiscal.suspenso ? 'Mercado interditado' : !eq.caixa ? 'Falta o caixa'
+      : !s.garrafas.length ? 'Aguardando estoque' : local ? 'No caixa, aguardando clientes' : '';
+  }
+}
 
+function guardarResultado(s,setor,mensagem) {
+  s.ultimoTurno[setor] = [s.ultimoTurno[setor],mensagem].filter(Boolean).join(' · ').slice(0,160);
+  anotar(s,mensagem);
+}
+
+function executarTarefa(s,setor,id,bebida,ritmo,local) {
+  if (impedimento(s,id,bebida,local)) return false;
+  const eq = s.equipamentos;
+  const receita = BEBIDAS[bebida];
+  let resultado;
+  switch (id) {
+    case 'cultivar': {
+      const colhidos = Math.floor(ritmo*(22+eq.cultivo*14));
+      s.plantio[bebida]--;
+      s.materia[bebida] += colhidos;
+      resultado = `1 plantio · ${colhidos} unidades colhidas`;
+      break;
+    }
+    case 'preparar': {
+      const nivel = eq[receita.equipamento];
+      const usados = Math.min(s.materia[bebida],Math.floor(ritmo*(35+nivel*17)));
+      const litros = dinheiro(usados*receita.rendimento);
+      s.materia[bebida] -= usados;
+      s.fermentando.push({ bebida,litros,dia:s.dia+receita.dias,qualidade:66+nivel*4+Math.floor(s.higiene/14) });
+      resultado = `${litros} L preparados · análise a partir do dia ${s.dia+receita.dias}`;
+      break;
+    }
+    case 'analisar': {
+      let revisados = 0;
+      const aguardando = s.fermentando.filter(lote => lote.dia > s.dia);
+      const analisar = s.fermentando.filter(lote => lote.dia <= s.dia);
+      s.fermentando = aguardando.concat(retirar(analisar,ritmo*(23+eq.vidraria*13),(lote,litros) => {
+        revisados += litros;
+        const barril = lote.bebida === 'vinho' ? s.perfil.barril : 'inox';
+        const liberado = { ...lote,litros:dinheiro(litros*.99),dia:s.dia,barril,
+          qualidade:Math.min(100,lote.qualidade+BARRIS_VINHO[barril].ganho+eq.vidraria*3) };
+        (barril === 'inox' ? s.pronto : s.paraAdega).push(liberado);
+        return litros;
+      }));
+      s.suprimentos.analises--;
+      resultado = `${dinheiro(revisados)} L analisados`;
+      break;
+    }
+    case 'guardar': {
+      let guardados = 0;
+      s.paraAdega = retirar(s.paraAdega,ritmo*eq.barris*45,(lote,litros) => {
+        guardados += litros;
+        s.liberando.push({ ...lote,litros,dia:s.dia+(BARRIS_VINHO[lote.barril].dias ?? 2) });
+        return litros;
+      });
+      resultado = `${dinheiro(guardados)} L colocados nos barris`;
+      break;
+    }
+    case 'lavar': {
+      const limpeza = Math.min(12,100-s.higiene,Math.floor(ritmo*eq.lavagem*4));
+      s.higiene += limpeza;
+      resultado = `Lavagem · +${limpeza}% de limpeza`;
+      break;
+    }
+    case 'envasar': {
+      const envasadas = envasarTurno(s,Math.floor(ritmo*(23+eq.envase*11)));
+      if (!envasadas) return false;
+      resultado = `${envasadas} garrafas envasadas`;
+      break;
+    }
+    case 'atender': {
+      const limite = Math.floor(ritmo*(8+eq.caixa*5))+Math.floor(efeitosDecoracao(s).conforto/3);
+      let vendidas = 0;
+      for (const bebida of Object.keys(BEBIDAS)) {
+        if (vendidas >= limite) break;
+        vendidas += vender(s,limite-vendidas,null,bebida) || 0;
+      }
+      if (!vendidas) return false;
+      resultado = `${vendidas} garrafas vendidas`;
+      break;
+    }
+  }
+  if (CUSTO_HIGIENE[id] && s.limpezaTarefas[id] !== s.dia) {
+    s.higiene = Math.max(0,s.higiene-CUSTO_HIGIENE[id]);
+    s.limpezaTarefas[id] = s.dia;
+  }
+  guardarResultado(s,setor,resultado);
+  return true;
+}
+
+function envasarTurno(s,capacidade) {
   const vasilhas = new Map();
   for (const lote of s.pronto) {
-    const id = `${lote.barril}:${lote.qualidade}`;
-    const anterior = vasilhas.get(id);
-    if (anterior) anterior.litros = dinheiro(anterior.litros + lote.litros);
-    else vasilhas.set(id, lote);
+    const chave = `${lote.bebida}:${lote.barril}`;
+    const anterior = vasilhas.get(chave);
+    if (!anterior) { vasilhas.set(chave,lote); continue; }
+    anterior.qualidade = Math.round((anterior.qualidade*anterior.litros+lote.qualidade*lote.litros)/(anterior.litros+lote.litros));
+    anterior.litros = dinheiro(anterior.litros+lote.litros);
   }
-  s.pronto = [...vasilhas.values()];
-
-  let capacidade = turnos.cantina * (s.melhorias.cantina ? 45 : 30);
-  const custo = GARRAFAS_VINHO[s.perfil.garrafa].custo + FECHAMENTOS_VINHO[s.perfil.fecho].custo;
   let envasadas = 0;
-  s.pronto = retirar(s.pronto, capacidade * .75, (lote, litros) => {
-    const qtd = Math.min(Math.floor((litros + 1e-5) / .75), Math.floor(s.caixa / custo), capacidade);
-    if (!qtd) return 0;
-    pagar(s, qtd * custo);
-    const estilo = { barril: lote.barril, garrafa: s.perfil.garrafa, fecho: s.perfil.fecho, qualidade: lote.qualidade };
-    const caixa = s.garrafas.find(g => Object.keys(estilo).every(key => g[key] === estilo[key]));
-    if (caixa) caixa.qtd += qtd;
-    else s.garrafas.push({ ...estilo, qtd });
+  for (const lote of vasilhas.values()) {
+    const { unidade } = BEBIDAS[lote.bebida];
+    const modelo = lote.bebida === 'vinho' ? s.perfil : perfilVinho();
+    const adicional = lote.bebida === 'vinho' ? Math.max(0,GARRAFAS_VINHO[modelo.garrafa].custo+FECHAMENTOS_VINHO[modelo.fecho].custo-5) : 0;
+    const qtd = Math.min(s.suprimentos.embalagens,capacidade-envasadas,Math.floor((lote.litros+.0001)/unidade),
+      adicional ? Math.floor(s.caixa/adicional) : Infinity);
+    if (!qtd) continue;
+    pagar(s,qtd*adicional);
+    s.suprimentos.embalagens -= qtd;
+    lote.litros = dinheiro(lote.litros-qtd*unidade);
+    const estilo = { ...modelo,bebida:lote.bebida,barril:lote.barril,qualidade:lote.qualidade };
+    const grupo = s.garrafas.find(g => Object.keys(estilo).every(chave => g[chave] === estilo[chave]));
+    if (grupo) grupo.qtd += qtd;
+    else s.garrafas.push({ ...estilo,qtd });
     envasadas += qtd;
-    capacidade -= qtd;
-    return qtd * .75;
-  });
-  if (envasadas) anotar(s, `${envasadas} garrafas disponíveis no mercado.`);
-
-  const kg = Math.min(s.uvas, capacidade * 2);
-  if (kg) {
-    s.uvas -= kg;
-    const litros = dinheiro(kg * .68);
-    const qualidade = (s.tipo === 'branco' ? 69 : 67) + (s.melhorias.campo ? 5 : 0);
-    s.fermentando.push({ litros, dia: s.dia + 2, qualidade });
-    anotar(s, `${litros} L entraram em fermentação. Análise disponível no dia ${s.dia + 2}.`);
   }
+  s.pronto = [...vasilhas.values()].filter(lote => lote.litros >= .01);
+  return envasadas;
 }
 
-export function cotarMercado(s) {
-  const estoque = s.garrafas.reduce((total, g) => total + g.qtd, 0);
-  const media = estoque ? s.garrafas.reduce((total, g) => total + g.qtd * g.qualidade, 0) / estoque : 0;
-  const precoReferencia = Math.round(25 + (media || 67) / 8 + Math.min(7, s.reputacao / 12));
-  const procura = Math.max(s.preco <= 90 ? 1 : 0, 27 + (s.dia % 4) * 3 + (s.melhorias.mercado ? 24 : 0)
-    + Math.min(16, Math.floor(s.reputacao / 3)) - Math.ceil(Math.max(0, s.preco - precoReferencia) * 1.65));
-  const disponivel = Math.max(0, procura - s.demanda);
-  return { estoque, disponivel, precoReferencia, qtd: Math.min(estoque, disponivel) };
+function abrirDia(s,local) {
+  s.dia++;
+  s.demanda = 0;
+  s.ultimoTurno = {};
+  s.higiene = Math.max(0,s.higiene-3);
+  const { bonus } = condicoesAdega(s);
+  s.pronto.push(...s.liberando.filter(l => l.dia <= s.dia).map(l => ({ ...l,qualidade:Math.min(100,l.qualidade+bonus) })));
+  s.liberando = s.liberando.filter(l => l.dia > s.dia);
+  for (const [setor,tarefas] of Object.entries(TAREFAS)) {
+    if (!s.turnos[setor]) continue;
+    for (const id of tarefas) executarTarefa(s,setor,id,s.produto,1,local);
+  }
+  s.turnos = {};
+  if (s.dia >= s.fiscal.proxima) fiscalizar(s);
 }
 
-export function vender(s) {
-  const { qtd } = cotarMercado(s);
+function atualizarEquipe(s,local) {
+  let mudou = false;
+  for (const [setor,tarefas] of Object.entries(TAREFAS)) {
+    for (const [i,pessoa] of s.funcionarios[setor].entries()) {
+      const trabalho = pessoa.trabalho;
+      if (trabalho) {
+        if (trabalho.id === 'atender' && local && !trabalho.pronto) {
+          pessoa.trabalho = null;
+          mudou = true;
+          continue;
+        }
+        if (!trabalho.pronto && s.tempo >= trabalho.fim) {
+          const completou = executarTarefa(s,setor,trabalho.id,trabalho.bebida,trabalho.ritmo,local);
+          if (completou) pessoa.feitos[trabalho.id] = s.dia;
+          if (!completou && trabalho.id === 'atender') pessoa.feitos[trabalho.id] = s.dia;
+          trabalho.pronto = true;
+          mudou = true;
+        }
+        if (s.tempo < trabalho.volta) continue;
+        pessoa.trabalho = null;
+        mudou = true;
+      }
+      if (setor === 'mercado' && local && mercadoAberto(s) && s.garrafas.length && pessoa.pago !== s.dia && pagar(s,SETORES[setor].diaria)) {
+        pessoa.pago = s.dia;
+        mudou = true;
+      }
+      const id = tarefas.find(tarefa => pessoa.feitos[tarefa] !== s.dia && !impedimento(s,tarefa,s.produto,local));
+      if (!id) continue;
+      if (pessoa.pago !== s.dia) {
+        if (!pagar(s,SETORES[setor].diaria)) continue;
+        pessoa.pago = s.dia;
+      }
+      const ritmo = velocidadeFuncionario(pessoa);
+      const inicio = s.tempo+.18*i, chegada = inicio+3.4/ritmo;
+      const fim = chegada+ATIVIDADES[id].segundos/ritmo;
+      pessoa.trabalho = { id,bebida:s.produto,ritmo,inicio,chegada,fim,volta:fim+2.8/ritmo,pronto:false };
+      mudou = true;
+    }
+  }
+  return mudou;
+}
+
+export function avancarVinicola(s,segundos,{ vendasNoLocal=false }={}) {
+  if (!Number.isFinite(segundos) || segundos <= 0) return false;
+  const destino = s.tempo+Math.min(segundos,SEGUNDOS_DIA);
+  let mudou = false;
+  do {
+    s.tempo = Math.min(destino,s.tempo+1);
+    if (s.tempo >= s.dia*SEGUNDOS_DIA) { abrirDia(s,vendasNoLocal); mudou = true; }
+    if (atualizarEquipe(s,vendasNoLocal)) mudou = true;
+  } while (s.tempo < destino);
+  return mudou;
+}
+
+export function passarDia(s,opcoes) {
+  return avancarVinicola(s,s.dia*SEGUNDOS_DIA-s.tempo,opcoes);
+}
+
+export function atividadeFuncionario(s,setor,pessoa,{ vendasNoLocal=false, atendendo=false }={}) {
+  const tarefa = pessoa.trabalho;
+  if (tarefa) {
+    const { inicio,chegada,fim,volta,id } = tarefa;
+    const atividade = ATIVIDADES[id];
+    if (s.tempo < chegada) return { fase:'ida',texto:`Indo para ${atividade.local}`,progresso:entre((s.tempo-inicio)/(chegada-inicio),0,1),acao:atividade.acao };
+    if (s.tempo < fim) {
+      const progresso = entre((s.tempo-chegada)/(fim-chegada),0,1);
+      const colhendo = id === 'cultivar' && progresso >= .55;
+      return { fase:'trabalho',texto:colhendo ? 'Colhendo' : atividade.nome,progresso,acao:colhendo ? 'colher' : atividade.acao };
+    }
+    return { fase:'volta',texto:'Voltando ao corredor',progresso:entre((s.tempo-fim)/(volta-fim),0,1),acao:atividade.acao };
+  }
+  if (setor === 'mercado' && vendasNoLocal && mercadoAberto(s)) {
+    if (pessoa.pago !== s.dia && s.garrafas.length && s.caixa < SETORES[setor].diaria) return { fase:'espera',texto:'Aguardando saldo para a diária',progresso:0 };
+    return { fase:atendendo ? 'trabalho' : 'posto',texto:atendendo ? 'Atendendo no balcão' : 'No caixa, aguardando clientes',progresso:0,acao:'atender' };
+  }
+  const pendentes = TAREFAS[setor].filter(id => pessoa.feitos[id] !== s.dia);
+  const motivos = pendentes.map(id => impedimento(s,id,s.produto,vendasNoLocal));
+  const texto = !pendentes.length ? 'Tarefas do dia concluídas'
+    : motivos.includes('') ? pessoa.pago !== s.dia && s.caixa < SETORES[setor].diaria ? 'Aguardando saldo para a diária' : 'Organizando o próximo trabalho'
+      : motivos[0];
+  return { fase:'espera',texto,progresso:0 };
+}
+
+export function mercadoAberto(s) {
+  return !!s.equipamentos.caixa && !s.fiscal.suspenso;
+}
+
+export function cotarMercado(s,bebida=null,envelhecido=null) {
+  const grupos = s.garrafas.filter(g => (!bebida || g.bebida === bebida) && (envelhecido == null || (g.barril !== 'inox') === envelhecido));
+  const estoque = grupos.reduce((n,g) => n+g.qtd,0);
+  const base = BEBIDAS[bebida ?? s.produto].preco;
+  const media = estoque ? grupos.reduce((n,g) => n+g.qtd*g.qualidade,0)/estoque : 74;
+  const precoReferencia = Math.round(base * (.85 + media / 500 + (envelhecido ? .12 : 0)));
+  const reputacao = Math.round(18+(s.reputacao-50)*.4);
+  const { atracao } = efeitosDecoracao(s);
+  const movimento = 20 + s.dia%4*3 + reputacao + atracao + s.equipamentos.vitrine*5 + s.equipamentos.caixa*3 + s.ampliacaoMercado*5;
+  const caro = bebida ? Math.max(0,s.precos[bebida]/precoReferencia-1.04) : 0;
+  const disponivel = mercadoAberto(s) ? Math.max(0,movimento-Math.ceil(caro*40)-s.demanda) : 0;
+  return { estoque,precoReferencia,disponivel,qtd:Math.min(estoque,disponivel) };
+}
+
+export function opinarEstoque(s,bebida) {
+  if (!mercadoAberto(s) || s.ultimaOpiniao === s.dia) return false;
+  const cotacao = cotarMercado(s,bebida);
+  if (cotacao.estoque ? s.precos[bebida] <= cotacao.precoReferencia*1.32 : s.dia < 3) return false;
+  const razao = cotacao.estoque ? 'O preço afastou um cliente.' : `Um cliente procurou ${BEBIDAS[bebida].nome.toLowerCase()} e encontrou a prateleira vazia.`;
+  s.ultimaOpiniao = s.dia;
+  evento(s,'reclamacao','Reclamação de cliente',razao,-3);
+  return true;
+}
+
+export function opinarDemora(s) {
+  if (!mercadoAberto(s) || s.ultimaOpiniao === s.dia) return false;
+  s.ultimaOpiniao = s.dia;
+  evento(s,'reclamacao','Reclamação de cliente','Um cliente deixou o balcão por causa da demora.',-3);
+  return true;
+}
+
+export function vender(s,limite=Infinity,envelhecido=null,bebida=s.produto,atendido=false,degustou=false) {
+  if (!BEBIDAS[bebida] || !mercadoAberto(s) || limite <= 0) return false;
+  const { qtd:disponivel,precoReferencia } = cotarMercado(s,bebida,envelhecido);
+  const qtd = Math.min(limite,disponivel);
   if (!qtd) return false;
-  let restante = qtd;
-  let pontos = 0;
+  let restante = qtd, pontos = 0;
   for (const grupo of s.garrafas) {
-    const venda = Math.min(grupo.qtd, restante);
+    if (grupo.bebida !== bebida || envelhecido != null && (grupo.barril !== 'inox') !== envelhecido) continue;
+    const venda = Math.min(grupo.qtd,restante);
     grupo.qtd -= venda;
     restante -= venda;
-    pontos += venda * grupo.qualidade / 100;
+    pontos += venda*grupo.qualidade;
     if (!restante) break;
   }
   s.garrafas = s.garrafas.filter(g => g.qtd > 0);
-  const total = dinheiro(qtd * s.preco);
-  s.caixa = dinheiro(s.caixa + total);
-  s.receita = dinheiro(s.receita + total);
+  const preco = s.precos[bebida];
+  const total = dinheiro(qtd*preco);
+  const opinar = s.vendidas === 0 || Math.floor(s.vendidas/4) < Math.floor((s.vendidas+qtd)/4);
+  s.caixa = dinheiro(s.caixa+total);
+  s.receita = dinheiro(s.receita+total);
   s.vendidas += qtd;
   s.demanda += qtd;
-  s.reputacao = inteiro(s.reputacao + Math.max(1, pontos / 8), 100);
-  anotar(s, `${qtd} garrafa(s) vendida(s) a R$ ${s.preco} cada.`);
-  return true;
+  anotar(s,`${qtd} · ${BEBIDAS[bebida].nome} vendidos por R$ ${preco} cada.`);
+  if (opinar) {
+    const qualidade = pontos/qtd;
+    const caro = preco > precoReferencia*1.27;
+    const { elogios } = efeitosDecoracao(s);
+    if (caro || s.higiene < 58) {
+      evento(s,'reclamacao','Reclamação de cliente',caro ? 'O preço ficou acima do valor percebido.' : 'O cliente reclamou da organização e limpeza da loja.',-4);
+    } else if (qualidade+(degustou ? 3 : 0) >= 75-Math.min(elogios,8) || atendido) {
+      const destaque = atendido ? 'O cliente elogiou o atendimento no balcão.'
+        : degustou ? `O cliente gostou de provar ${BEBIDAS[bebida].nome.toLowerCase()} antes da compra.`
+          : elogios > 0 ? 'O cliente elogiou a apresentação da loja.' : `O cliente elogiou a qualidade de ${BEBIDAS[bebida].nome.toLowerCase()}.`;
+      evento(s,'elogio','Elogio de cliente',destaque,2+Math.min(3,Math.floor(elogios/3)));
+    }
+  }
+  return qtd;
 }
 
 export function progressoValido(valor) {
   if (!valor || typeof valor.nome !== 'string' || !Number.isFinite(valor.caixa) || !Number.isInteger(valor.dia)) return null;
   const s = novaVinicola(valor.nome, valor.tipo);
-  for (const chave of ['dia', 'vendidas', 'reputacao', 'preco', 'demanda', 'uvas']) s[chave] = inteiro(valor[chave]);
+  s.tutorial = ESTADOS_TUTORIAL.includes(valor.tutorial) ? valor.tutorial : 'ignorado';
+  s.ampliacaoMercado = inteiro(valor.ampliacaoMercado,AMPLIACOES_MERCADO.length-1);
+  for (const chave of ['dia','vendidas','demanda','ultimaOpiniao']) s[chave] = inteiro(valor[chave]);
   s.dia = Math.max(1, s.dia);
-  s.preco = Math.max(12, Math.min(120, s.preco || 32));
+  const inicioDia = (s.dia-1)*SEGUNDOS_DIA;
+  s.tempo = Number.isFinite(valor.tempo) ? entre(valor.tempo,inicioDia,inicioDia+SEGUNDOS_DIA-.001) : inicioDia;
+  for (const id of Object.keys(CUSTO_HIGIENE)) s.limpezaTarefas[id] = inteiro(valor.limpezaTarefas?.[id],s.dia);
+  const legado = valor.versao !== 2;
+  s.produto = Object.hasOwn(BEBIDAS,valor.produto) ? valor.produto : 'vinho';
+  s.reputacao = legado ? entre(55+(Number(valor.reputacao)||0)*.4,55,95) : entre(Number(valor.reputacao)||0,0,100);
+  s.higiene = Number.isFinite(valor.higiene) ? inteiro(valor.higiene,100) : 90;
+  s.fiscal = { proxima:inteiro(valor.fiscal?.proxima) || s.dia+4,
+    infracoes:inteiro(valor.fiscal?.infracoes), suspenso:!!valor.fiscal?.suspenso };
+  s.eventos = Array.isArray(valor.eventos) ? valor.eventos.filter(e => e && typeof e.titulo === 'string' && typeof e.nota === 'string')
+    .slice(0,24).map(e => ({ dia:inteiro(e.dia), tipo:e.tipo, titulo:e.titulo, nota:e.nota, variacao:entre(Number(e.variacao)||0,-100,100) })) : [];
+  for (const [id,def] of Object.entries(BEBIDAS)) {
+    s.precos[id] = entre(inteiro(valor.precos?.[id] ?? (id === 'vinho' ? valor.preco : undefined)) || def.preco,4,200);
+    s.materia[id] = inteiro(valor.materia?.[id] ?? (id === 'vinho' ? valor.uvas : undefined));
+    s.plantio[id] = inteiro(valor.plantio?.[id]);
+  }
+  for (const id of Object.keys(EQUIPAMENTOS)) s.equipamentos[id] = inteiro(valor.equipamentos?.[id],3);
+  for (const id of Object.keys(DECORACOES)) s.decoracoes[id] = inteiro(valor.decoracoes?.[id],3);
+  for (const [id,locais] of Object.entries(POSICOES_MERCADO)) {
+    s.posicoesDecoracao[id] = inteiro(valor.posicoesDecoracao?.[id],locais.length-1);
+  }
+  for (const [id,locais] of Object.entries(POSICOES_MERCADO)) {
+    if (!s.decoracoes[id] || posicaoDisponivel(s,id,s.posicoesDecoracao[id])) continue;
+    const indice = locais.findIndex((_,i) => posicaoDisponivel(s,id,i));
+    if (indice >= 0) s.posicoesDecoracao[id] = indice;
+  }
+  for (const id of Object.keys(SUPRIMENTOS)) s.suprimentos[id] = inteiro(valor.suprimentos?.[id]);
+  if (legado) {
+    const m = valor.melhorias;
+    Object.assign(s.equipamentos,{ cultivo:m?.campo ? 2 : 1, prensa:m?.cantina ? 2 : 1,
+      vidraria:m?.lab ? 2 : 1, envase:m?.cantina ? 2 : 1, caixa:1, barris:1, vitrine:m?.mercado ? 1 : 0 });
+    Object.assign(s.suprimentos,{ analises:4, embalagens:30, limpeza:2 });
+    s.plantio.vinho = 2;
+  }
   for (const chave of ['caixa', 'receita', 'despesa']) s[chave] = Math.max(0, Math.min(1e9, Number(valor[chave]) || 0));
   s.perfil = perfilVinho(valor.perfil);
-  for (const id of Object.keys(SETORES)) {
+  for (const [pos, id] of Object.keys(SETORES).entries()) {
+    if (typeof valor.ultimoTurno?.[id] === 'string') s.ultimoTurno[id] = valor.ultimoTurno[id].slice(0,160);
     s.equipe[id] = inteiro(valor.equipe?.[id], MAX_PESSOAS);
     s.turnos[id] = !!valor.turnos?.[id];
+    s.funcionarios[id] = Array.from({ length:s.equipe[id] }, (_, i) => {
+      const pessoa = valor.funcionarios?.[id]?.[i];
+      if (Number.isInteger(pessoa?.semente) && pessoa.semente >= 0) return recuperarFuncionario(pessoa,id,s.dia,s.tempo);
+      return funcionario(61250 + pos * 4537 + i * 713);
+    });
   }
-  for (const id of Object.keys(MELHORIAS)) s.melhorias[id] = !!valor.melhorias?.[id];
-  for (const fase of ['fermentando', 'liberando', 'pronto']) s[fase] = (Array.isArray(valor[fase]) ? valor[fase] : []).filter(l => l && l.litros > 0 && Number.isFinite(l.litros)).slice(0, 500)
-    .map(l => ({ litros: l.litros, dia: inteiro(l.dia), qualidade: inteiro(l.qualidade, 100), barril: perfilVinho(l).barril }));
+  const bebida = lote => Object.hasOwn(BEBIDAS,lote.bebida) ? lote.bebida : 'vinho';
+  for (const fase of ['fermentando', 'paraAdega', 'liberando', 'pronto']) s[fase] = (Array.isArray(valor[fase]) ? valor[fase] : []).filter(l => l && l.litros > 0 && Number.isFinite(l.litros)).slice(0, 500)
+    .map(l => ({ bebida:bebida(l), litros:l.litros, dia:inteiro(l.dia), qualidade:inteiro(l.qualidade,100), barril:perfilVinho(l).barril }));
   s.garrafas = (Array.isArray(valor.garrafas) ? valor.garrafas : []).filter(g => g?.qtd > 0).slice(0, 500)
-    .map(g => ({ ...perfilVinho(g), qtd: inteiro(g.qtd), qualidade: inteiro(g.qualidade, 100) }));
+    .map(g => ({ ...perfilVinho(g), bebida:bebida(g), qtd:inteiro(g.qtd), qualidade:inteiro(g.qualidade,100) }));
   if (Array.isArray(valor.diario)) s.diario = valor.diario.filter(item => typeof item === 'string').slice(0, 24);
   return s;
 }

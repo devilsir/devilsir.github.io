@@ -5,8 +5,8 @@ import { grupo, aoAtualizar } from './base.js';
 
 const TAU = Math.PI * 2;
 
-export function visorTexto({ w = 0.6, h = 0.3, px = 384, fundo = '#091b16', cor = '#7CFFA5', linhas = () => [], tituloCor = '#c8ffd9' }) {
-  const res = Math.max(384, px);
+export function visorTexto({ w = 0.6, h = 0.3, px = 384, fundo = '#091b16', cor = '#7CFFA5', linhas = () => [], tituloCor = '#c8ffd9', dinamico = true }) {
+  const res = Math.max(128, px);
   const c = document.createElement('canvas');
   c.width = res;
   c.height = Math.max(96, Math.round((res * h) / w));
@@ -29,7 +29,7 @@ export function visorTexto({ w = 0.6, h = 0.3, px = 384, fundo = '#091b16', cor 
     }),
   );
   m.userData.visor = true;
-  m.userData.intervaloLab = 0.08;
+  m.userData.intervaloLab = .2;
   let ultimo = '';
   const desenhar = () => {
     const L = linhas();
@@ -77,7 +77,7 @@ export function visorTexto({ w = 0.6, h = 0.3, px = 384, fundo = '#091b16', cor 
     tex.needsUpdate = true;
   };
   desenhar();
-  m.userData.atualizar = [desenhar];
+  if (dinamico) m.userData.atualizar = [desenhar];
   return m;
 }
 

@@ -1566,7 +1566,7 @@ export function montarIodoCO2(app, yb, lab3d) {
   const garr = torno([[0, 0], [0.042, 0], [0.042, 0.15], [0.017, 0.205], [0.014, 0.245]], 'vidro', null, 20);
   garrafaG.add(garr);
   const garrL = cilindro(0.038, 0.038, 0.135, 'liquido', 0xf2bf42, 18); garrL.position.y = 0.072; garrafaG.add(garrL);
-  const bol = bolhas({ raio: 0.03, altura: 0.12, getTaxa: () => (lab3d.st.co2AgitaT > 0 ? 1.0 : (I.ultimoCO2?.pMan ?? 0) > 0.2 ? 0.8 : 0.2), n: 18, tam: 0.005 });
+  const bol = bolhas({ raio: 0.03, altura: 0.12, getTaxa: () => (lab3d.st.co2AgitaT > 0 ? 1.0 : 0), n: 18, tam: 0.005 });
   bol.position.y = 0.02; garrafaG.add(bol);
   const cab = cilindro(0.018, 0.018, 0.032, 'latao', null, 12); cab.position.y = 0.255; garrafaG.add(cab);
 

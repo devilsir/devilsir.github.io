@@ -791,7 +791,7 @@ export function envasadora({ getLigada, getCor, getContagem, getRotulo = () => n
 
   const variantesGarrafa = new Map(), variantesFecho = new Map();
   let embalagemAtual = '';
-  let larguraGarrafa = 1;
+  let larguraGarrafa = 1, alturaGarrafa = 1, lateralGarrafa = 1;
   if (getEmbalagem) aoAtualizar(g, () => {
     const { garrafa, fecho } = getEmbalagem();
     const chave = `${garrafa}:${fecho}`;
@@ -801,7 +801,9 @@ export function envasadora({ getLigada, getCor, getContagem, getRotulo = () => n
     if (!variantesFecho.has(fecho)) variantesFecho.set(fecho, geometriaFechoVinho(fecho));
     const vidro = GARRAFAS_VINHO[garrafa], tampa = FECHAMENTOS_VINHO[fecho];
     larguraGarrafa = vidro.largura;
-    const matFecho = { vidro:'vidro', cortica:'cortica', rosca:'aluminio', polimero:'plastico' }[tampa.tipo];
+    alturaGarrafa = vidro.altura ?? 1;
+    lateralGarrafa = vidro.lateral ?? 1;
+    const matFecho = { vidro:'vidro', rosca:'aluminio', polimero:'plastico' }[tampa.tipo] ?? 'cortica';
     for (const b of garrafas) {
       b.vidro.geometry = variantesGarrafa.get(garrafa);
       b.vidro.material = material('vidro',temaAtual(),vidro.cor);
@@ -810,7 +812,9 @@ export function envasadora({ getLigada, getCor, getContagem, getRotulo = () => n
       b.tp.material = material(matFecho,temaAtual(),tampa.cor);
       b.tp.userData.matKey = matFecho;
       b.tp.userData.cor = tampa.cor;
-      b.tp.position.y = .553;
+      b.tp.position.y = .553*alturaGarrafa;
+      b.tp.scale.z = lateralGarrafa;
+      b.rot.position.y = .177*alturaGarrafa;
     }
   });
 
@@ -943,7 +947,7 @@ export function envasadora({ getLigada, getCor, getContagem, getRotulo = () => n
       b.lq.visible = temProd && nivel > 0.015;
       if (b.lq.visible) {
         const hL = nivel * 0.36;
-        b.lq.scale.set(larguraGarrafa, Math.max(0.01, hL), larguraGarrafa);
+        b.lq.scale.set(larguraGarrafa, Math.max(0.01, hL)*alturaGarrafa, larguraGarrafa*lateralGarrafa);
       }
       b.espuma.visible = sBase === SLOT_ENCHE && enchendo && nivel > 0.15;
       if (b.espuma.visible) b.espuma.position.y = 0.015 + nivel * 0.36;
@@ -951,10 +955,10 @@ export function envasadora({ getLigada, getCor, getContagem, getRotulo = () => n
       b.tp.visible = temProd && (sBase > SLOT_TAMPA || (sBase === SLOT_TAMPA && u >= 0.34 && capAplicada));
       if (sBase > SLOT_ROTULO) {
         b.rot.visible = temProd || !!arte;
-        b.rot.scale.set(larguraGarrafa, 1, larguraGarrafa);
+        b.rot.scale.set(larguraGarrafa, alturaGarrafa, larguraGarrafa*lateralGarrafa);
       } else if (sBase === SLOT_ROTULO && u >= 0.34) {
         b.rot.visible = temProd && rotProg > 0.05;
-        b.rot.scale.set(larguraGarrafa, Math.max(0.05, rotProg), larguraGarrafa);
+        b.rot.scale.set(larguraGarrafa, Math.max(0.05, rotProg)*alturaGarrafa, larguraGarrafa*lateralGarrafa);
       } else {
         b.rot.visible = false;
       }

@@ -517,7 +517,7 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
   };
 
   // --- CAPELA 1: ANÁLISE ORGÂNICA (Bunsen + Tripé + Funil de Separação + Rotaevaporador + Armário Inferior Abrível!) ---
-  const capSt = { abertura: 0.62, luz: true, exaustor: true, armarioAberto: false, bunsen: false, ar: true, funilAberto: false, rotaGira: true, rotaElev: false, bequerFerve: false };
+  const capSt = { abertura: 0.62, luz: false, exaustor: false, armarioAberto: false, bunsen: false, ar: true, funilAberto: false, rotaGira: false, rotaElev: false };
   const cap = capelaExaustao({
     escala: 1.0,
     getAbertura: () => capSt.abertura,
@@ -669,7 +669,7 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
   cap.add(rCap);
 
   // --- CAPELA 2 (AO LADO DA CAPELA 1): DESTILAÇÃO FRACIONADA & SOLVENTES VOLÁTEIS + ARMÁRIO INFERIOR ABRÍVEL! ---
-  const cap2St = { abertura: 0.62, luz: true, exaustor: true, armarioAberto: false, destilando: true, agitando: true, aquecendo: false, coletado: 0.34 };
+  const cap2St = { abertura: 0.62, luz: false, exaustor: false, armarioAberto: false, destilando: false, agitando: false, aquecendo: false, coletado: 0 };
   const cap2 = capelaExaustao({
     escala: 1.0,
     getAbertura: () => cap2St.abertura,
@@ -752,23 +752,32 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
   const vig2 = colunaVigreux({ escala: 0.72, getVapor: () => cap2St.destilando });
   vig2.position.set(-0.12, balDest2.position.y + 0.16, 0.02);
   destCap2.add(vig2);
-  // Cabeçote curvo ligando o topo da Vigreux ao condensador Allihn inclinado sobre o Erlenmeyer receptor
-  const cabDest = tubo([
-    V(-0.12, vig2.position.y + 0.25, 0.02),
-    V(-0.08, vig2.position.y + 0.30, 0.02),
-    V(0.02, vig2.position.y + 0.26, 0.02),
-  ], { raio: 0.0085, chave: 'vidro', flanges: false });
-  destCap2.add(cabDest);
-  const allihn2 = condensadorAllihn({ escala: 0.64, getAgua: () => true, getVapor: () => cap2St.destilando });
-  allihn2.position.set(0.11, 0.33, 0.02);
-  allihn2.rotation.z = -1.04;
-  destCap2.add(allihn2);
+  const escalaAllihn = .66;
+  const entradaAllihn = V(.036, vig2.position.y + .271, .02);
+  const eixoAllihn = V(-.865, .5, 0).normalize();
+  const saidaAllihn = entradaAllihn.clone().addScaledVector(eixoAllihn, -.45 * escalaAllihn);
+  const allihn2 = condensadorAllihn({ escala: escalaAllihn, getAgua: () => cap2St.destilando, getVapor: () => cap2St.destilando });
+  allihn2.position.copy(saidaAllihn);
+  allihn2.quaternion.setFromUnitVectors(V(0, 1, 0), eixoAllihn);
+  const garraY = (entradaAllihn.y + saidaAllihn.y) / 2;
+  const suporteAllihn = suporteUniversal({ altura: garraY + .09, comGarra: false, lado: -1 });
+  suporteAllihn.position.set(.11, 0, -.12);
+  const garraAllihn = tubo([V(.195, garraY, -.165), V(.195, garraY, -.065), V(.164, garraY, .02)],
+    { raio:.007, chave:'inox', flanges:false });
+  const aroAllihn = new THREE.Mesh(new THREE.TorusGeometry(.0195,.003,6,14), material('inoxEscuro'));
+  aroAllihn.position.set(.164, garraY, .02);
+  aroAllihn.quaternion.setFromUnitVectors(V(0, 0, 1), eixoAllihn);
+  const cabDest = tubo([V(-.12, vig2.position.y + .298, .02), V(-.107, vig2.position.y + .343, .02),
+    V(-.047, vig2.position.y + .330, .02), entradaAllihn], { raio:.0085, chave:'vidro', flanges:false });
+  const prolongador = tubo([saidaAllihn, V(.30, saidaAllihn.y - .075, .02), V(.30, .136, .02)],
+    { raio:.0065, chave:'vidro', flanges:false });
+  destCap2.add(cabDest, allihn2, suporteAllihn, garraAllihn, aroAllihn, prolongador);
   const erlDest2 = erlenmeyer({
     escala: 0.68,
     getNivel: () => cap2St.coletado,
     getCor: () => 0xe0f2fe,
   });
-  erlDest2.position.set(0.24, 0.0, 0.02);
+  erlDest2.position.set(.30, 0, .02);
   destCap2.add(erlDest2);
   aoAtualizar(destCap2, (anim) => {
     if (cap2St.destilando && cap2St.coletado < 0.82) {
@@ -782,7 +791,7 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
     dica: () => 'Clique para ligar/desligar a manta de aquecimento · Botão dir.: esvaziar Erlenmeyer coletor',
     acao: (ev) => {
       if (ev?.button === 2) {
-        cap2St.coletado = 0.08;
+        cap2St.coletado = 0;
         lab3d.som.tocar('vidro');
         app.lab?.avisar('Erlenmeyer coletor da Capela 2 trocado.');
         return;
@@ -947,7 +956,7 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
 
   // Chapa aquecedora/agitadora na bancada auxiliar pronta para receber qualquer vidraria do armário!
   await progresso('Organizando vidrarias e equipamentos…');
-  const auxSt = { itemId: null, nivel: 0.6, aquecendo: false, agitando: false, aberto: false, estiloAlamb: 0, alambLigado: false };
+  const auxSt = { itemId: null, nivel: 0.6, aquecendo: false, agitando: false, aberto: false, eluindo:false, estiloAlamb: 0, alambLigado: false };
   const chapaAux = chapaAgitadora({ escala: 0.95, getAquecendo: () => auxSt.aquecendo, getAgitando: () => auxSt.agitando });
   lab3d.alimentar('auxiliar', chapaAux, () => { auxSt.aquecendo = auxSt.agitando = false; });
   chapaAux.position.set(-0.38, yb, 0.02);
@@ -980,7 +989,8 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
     { id: 'allihn', nome: 'Condensador Allihn (bolas)', prat: 2, x: 0.56, criar: (uso) => condensadorAllihn({ escala: 0.92, getAgua: () => true, getVapor: () => uso && auxSt.aquecendo }) },
     // Prateleira 1 (análise & secagem SiMoEns)
     { id: 'dessec', nome: 'Dessecador com Sílica Azul', prat: 1, x: -0.52, criar: (uso) => dessecador({ escala: 1.15, getAberto: () => uso && auxSt.aberto }) },
-    { id: 'cubaCcd', nome: 'Cuba Cromatográfica (CCD)', prat: 1, x: -0.1, criar: (uso) => cubaCromatografica({ escala: 1.25, getAberto: () => uso && auxSt.aberto }) },
+    { id: 'cubaCcd', nome: 'Cuba Cromatográfica (CCD)', prat: 1, x: -0.1, criar: (uso) => cubaCromatografica({ escala: 1.25,
+      getAberto: () => uso && auxSt.itemId === 'cubaCcd' && auxSt.aberto, getEluindo:() => uso && auxSt.itemId === 'cubaCcd' && auxSt.eluindo }) },
     { id: 'cristal', nome: 'Cristalizador 300 mL', prat: 1, x: 0.26, criar: (uso) => cristalizador({ escala: 1.35, getNivel: () => (uso ? auxSt.nivel : 0.35), getCor: corAtiva }) },
     { id: 'nessler', nome: 'Tubo de Nessler', prat: 1, x: 0.51, criar: (uso) => tuboNessler({ getNivel: () => uso ? auxSt.nivel : 0.4, getCor: corAtiva }) },
     { id: 'vial', nome: 'Vial de Amostra Âmbar', prat: 1, x: 0.63, criar: (uso) => vialAmostra({ escala: 1.2, ambar: true, getNivel: () => uso ? auxSt.nivel : 0.32 }) },
@@ -1031,6 +1041,7 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
           }
           if (['dessec', 'cubaCcd', 'cadinho'].includes(it.id)) {
             auxSt.aberto = !auxSt.aberto;
+            if (it.id === 'cubaCcd') auxSt.eluindo = !auxSt.aberto;
             lab3d.som.tocar('vidro');
             app.lab?.avisar(`${it.nome} ${auxSt.aberto ? 'aberto' : 'fechado'}.`);
           } else {
@@ -1341,7 +1352,7 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
   });
 
   // --- 4c) Condutivímetro HANNA (SiMoEns Oae com braço articulado, béquer e 4 botões!) & Aparelho de Ponto de Fusão (6 botões + resfriamento + lupa!) ---
-  const condSt = { ligado: true, val: 1416, imerso: false, hold: false };
+  const condSt = { ligado: false, val: 1416, imerso: false, hold: false };
   const condM = condutivimetro({
     escala: 0.94,
     getLigado: () => condSt.ligado,
@@ -1861,10 +1872,11 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
   // 8b) Estação central de Leveduras (10 embalagens comerciais, ativação espumante e cone de Lama!)
   const idsCepas = LISTA_CEPAS.map((c) => c.id);
   const idsConts = Object.keys(CONTAMINANTES);
+  let culturaAtiva = false;
   const levBench = estacaoLevedura3D({
     escala: 0.78,
     getCepa: () => app.inst?.micro?.dadosLamina()?.cepa?.id || 'ca11',
-    getAtiva: () => true,
+    getAtiva: () => culturaAtiva,
     getLama: () => (app.inst?.micro?.dadosLamina()?.geracao || 1) >= 1,
     getContaminada: () => (app.inst?.micro?.dadosLamina()?.contam || 0) > 0.12,
   });
@@ -1877,6 +1889,7 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
     dica: () => 'Clique: trocar cepa de cultura no microscópio · Botão dir.: simular contaminante (Lactobacillus/Acetobacter/Brett/Mofo)',
     acao: (ev) => {
       const m = app.inst.micro;
+      culturaAtiva = true;
       if (ev?.button === 2) {
         const idx = (idsConts.indexOf(m.contaminanteDemo) + 1) % idsConts.length;
         m.contaminanteDemo = idsConts[idx];

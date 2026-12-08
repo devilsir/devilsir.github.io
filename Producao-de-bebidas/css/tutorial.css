@@ -36,7 +36,9 @@
 .guia-proximo strong { color: var(--primaria); margin-right: 4px; }
 .guia-proximo .bt { flex: 0 0 auto; min-height: 30px; }
 .guia-lab-passos { margin: 5px 0; }
-.guia-lab-passos .bt { width: 100%; }
+.guia-lab-passos > .bt { width: 100%; }
+.guia-lab-passos .guia-proximo { flex-wrap: wrap; }
+.guia-lab-passos .guia-proximo span { flex-basis: 120px; }
 .guia-lab-passos .guia-alvo { border-radius: var(--raio-sm); }
 @keyframes girar-guia { to { --angulo-guia: 360deg; } }
 

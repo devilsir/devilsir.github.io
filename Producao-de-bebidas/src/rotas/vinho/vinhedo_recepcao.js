@@ -90,6 +90,7 @@ export const etapaVinhedo = {
       ambiente: 'campo',
       extras: [{ obj: ob }],
       fluxoVinhedo: {
+        parcelas3D: ob.userData.parcelas,
         tipos: Object.entries(TIPOS).map(([id, tipo]) => [id, tipo.nome]),
         adubos: ADUBOS_VINHEDO, niveis: NIVEIS_ADUBACAO,
         focarAdubos: () => app.motor.focarObjeto(ob.userData.adubos),
@@ -107,10 +108,12 @@ export const etapaVinhedo = {
           opcoes.tipo = tipo;
           app.lote.props.cor = TIPOS[tipo].uva === 'tinta' ? CORES.mostoTinto : CORES.mostoBranco;
         },
-        coletar() {
+        coletar(indice = null) {
           if (dados.parcela != null) return;
           dados.tipoFixado = true;
-          parcelasAtuais(app).forEach((p, i) => { if (!p.amostra) app.coletar(pontos[i]); });
+          parcelasAtuais(app).forEach((p, i) => {
+            if (!p.amostra && (indice == null || indice === i)) app.coletar(pontos[i]);
+          });
         },
         esperar() {
           if (!podeDecidir(parcelasAtuais(app)) || dados.dias >= FIM_SAFRA) return false;

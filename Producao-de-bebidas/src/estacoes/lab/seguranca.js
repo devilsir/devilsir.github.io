@@ -1,8 +1,8 @@
 import * as THREE from '../../../vendor/three.module.js';
-import { caixa, cilindro, grupo, interativo, rotulo, torno, tubo, V } from '../../render/kit.js';
+import { caixa, cilindro, grupo, interativo, torno, tubo, V } from '../../render/kit.js';
 import { malha } from '../../render/temas.js';
 import { ACOES_HIGIENE } from '../../sim/higiene.js';
-import { etiqueta3D } from '../etiqueta3d.js';
+import { etiqueta3D, etiquetaCurva } from '../etiqueta3d.js';
 
 export function montarSegurancaLab(app) {
   const posto = grupo('Equipamentos de proteção e higiene');
@@ -189,8 +189,8 @@ export function montarSegurancaLab(app) {
     const corpo = torno(perf, id === 'alcool' ? 'plasticoTranslucido' : 'plastico', plastico, 36);
     corpo.scale.z = id === 'alcool' ? .83 : .86;
     frasco.add(corpo);
-    const largura = id === 'sanitaria' ? .181 : id === 'sabao' ? .159 : .138;
-    placa(frasco, titulo, sub, largura, .129, .093, id === 'sanitaria' ? .086 : id === 'sabao' ? .076 : .061, cor);
+    frasco.add(etiquetaCurva({ perfil:perf,yMin:.027,yMax:id === 'sanitaria' ? .155 : .124,escalaZ:corpo.scale.z,
+      titulo,subtitulo:sub,faixa:cor,escalaTitulo:.41 }));
     const altura = perf.at(-1)[1];
     const tampa = cilindro(.038, .046, .031, 'plastico', id === 'sanitaria' ? 0xe4decf : 0xf1f6f5, 24);
     tampa.position.y = altura + .014;
@@ -217,10 +217,6 @@ export function montarSegurancaLab(app) {
       frasco.add(tubo([V(.048,.182,-.006), V(.112,.203,-.006), V(.114,.261,-.006), V(.047,.233,-.006)], { raio:.013,chave:'plastico',cor:0x345e83,flanges:false }));
     }
     const dica = ACOES_HIGIENE.find(([acao]) => acao === id)[1];
-    const tituloFlutuante = id === 'alcool' ? 'Álcool' : nome;
-    const etiqueta = rotulo(tituloFlutuante,{ escala:.084, destaque:cor, distancia:2.95 });
-    etiqueta.position.set(0,altura+.083,.068);
-    frasco.add(etiqueta);
     expor(frasco, nome, dica, [x, 1.022, .31], () => app.lab?.aplicarHigiene(id));
   }
 

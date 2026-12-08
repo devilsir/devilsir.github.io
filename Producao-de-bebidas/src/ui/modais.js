@@ -18,10 +18,14 @@ const CORES_ROTA = {
 };
 
 let backdropLigado = false;
+let fecharAtual;
+let focoAnterior;
 
-export function abrirModal(titulo, larga = false, subtitulo = '') {
+export function abrirModal(titulo, larga = false, subtitulo = '', aoFechar) {
   const m = document.getElementById('modal');
   const c = m.querySelector('.modal-caixa');
+  if (m.hidden) focoAnterior = document.activeElement;
+  fecharAtual = aoFechar;
   if (!backdropLigado) {
     m.addEventListener('click', (e) => { if (e.target === m) fecharModal(); });
     backdropLigado = true;
@@ -48,8 +52,18 @@ export function abrirModal(titulo, larga = false, subtitulo = '') {
   return c;
 }
 
-export function fecharModal() {
-  document.getElementById('modal').hidden = true;
+export function fecharModal(navegando = false) {
+  const modal = document.getElementById('modal');
+  if (modal.hidden) return;
+  modal.hidden = true;
+  const callback = fecharAtual;
+  fecharAtual = undefined;
+  const foco = focoAnterior;
+  focoAnterior = undefined;
+  if (navegando) return;
+  if (foco?.isConnected && !foco.closest('dialog:not([open])')) foco.focus({ preventScroll:true });
+  else document.getElementById('btMenuPrincipal')?.focus({ preventScroll:true });
+  callback?.();
 }
 
 export function abrirMenuOpcoes(ui, bt) {

@@ -59,7 +59,7 @@ export default async function montarLab({ app, progresso = async () => {} }) {
     cameras: lab3d.cameras,
     camera: lab3d.cameras.geral,
     tick: (anim) => lab3d.tick(anim),
-    posTick: () => lab3d.posTick(),
+    posTick: (anim) => lab3d.posTick(anim),
     ativo: () => false,
   };
 }

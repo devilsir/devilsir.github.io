@@ -1,15 +1,4 @@
-import * as THREE from '../../vendor/three.module.js';
 import { caixa, cilindro, esfera, grupo, torno } from '../render/kit.js';
-import { etiqueta3D } from './etiqueta3d.js';
-import { ESTILOS_VINICOLA } from '../sim/vinicola.js';
-import { FECHAMENTOS_VINHO, GARRAFAS_VINHO } from '../sim/vinho_perfis.js';
-import { geometriaFechoVinho, geometriaGarrafaVinho } from './vinho_apresentacao.js';
-
-const EQUIPE = {
-  campo: { cor:0x789464, pos:[[-1.7,1.8],[.5,3.4],[1.6,1.8],[-2.8,3.5]] },
-  cantina: { cor:0x7389a3, pos:[[-1.25,1.3],[-2.8,1.66],[.12,2.5],[-.43,1.47]] },
-  lab: { cor:0xe1eae3, pos:[[-1.55,.31],[-.08,.28],[1.48,.35],[3.74,.32]] },
-};
 
 export function mapaVinicola3D() {
   const mapa = grupo('Maquete da vinícola');
@@ -61,71 +50,4 @@ export function mapaVinicola3D() {
     peca(cilindro(.024,.024,.013,'plasticoAzul',0x3a7493,12),x,.418,.844);
   }
   return mapa;
-}
-
-export function equipe3D(setor, quantidade) {
-  const dados = EQUIPE[setor];
-  const raiz = grupo('Equipe da vinícola');
-  const bracos = [];
-  for (let i=0; i<quantidade; i++) {
-    const pessoa = grupo(['Dani','Ravi','Lia','Cris'][i]);
-    const pele = [0xc0815f,0x80513c,0xe5aa83,0xa06e4d][i];
-    const [x,z] = dados.pos[i];
-    pessoa.position.set(x,0,z);
-    pessoa.rotation.y = setor === 'campo' ? (i%2 ? 1.25 : -1.25) : -.28 + i*.19;
-    const camisa = caixa(.37,.48,.234,'tecido',dados.cor); camisa.position.y = 1.08;
-    const cabeca = caixa(.285,.297,.268,'tecido',pele); cabeca.position.y = 1.565;
-    const cabelo = caixa(.297,.103,.279,'tecido',i % 2 ? 0x342b26 : 0x67492f); cabelo.position.y = 1.707;
-    pessoa.add(camisa,cabeca,cabelo);
-    for (const lado of [-1,1]) {
-      const perna = caixa(.147,.59,.163,'tecido',0x3a4951); perna.position.set(lado*.092,.383,0);
-      const bota = caixa(.155,.123,.238,'borracha',0x272e2b); bota.position.set(lado*.092,.107,-.033);
-      const ombro = grupo('Braço');
-      ombro.position.set(lado*.223,1.29,.014);
-      const manga = caixa(.120,.254,.132,'tecido',dados.cor); manga.position.y = -.099;
-      const punho = caixa(.099,.183,.107,'tecido',pele); punho.position.y = -.303;
-      ombro.add(manga,punho);
-      pessoa.add(perna,bota,ombro);
-      bracos.push({ ombro,fase:i*2.4+lado*.38 });
-    }
-    if (setor === 'lab') {
-      const oculos = caixa(.30,.064,.042,'vidro',0xd4f2ef); oculos.position.set(0,1.585,-.138); pessoa.add(oculos);
-    }
-    raiz.add(pessoa);
-  }
-  raiz.traverse(o => { if (o.isMesh) { o.userData.ignorarRaio = true; o.castShadow = false; } });
-  return { raiz, animar(t) { for (const {ombro,fase} of bracos) ombro.rotation.x = -.36 + Math.sin(t*2.9+fase)*.25; } };
-}
-
-export function mercado3D(s) {
-  const g = grupo('Mercado da vinícola');
-  const add = (obj,x,y,z) => { obj.position.set(x,y,z); g.add(obj); return obj; };
-  add(caixa(2.15,.073,1.02,'madeiraClara',0xcfad81),0,0,0);
-  add(caixa(1.96,1.28,.065,'madeira',0xd6bd91),0,.638,.32);
-  for (const x of [-.99,.99]) add(caixa(.069,1.32,.51,'madeira',0x7e5c3e),x,.68,.095);
-  for (const y of [.22,.57,.92]) add(caixa(1.91,.029,.43,'madeiraClara',0xf0cca0),0,y,.07);
-  const faixa = etiqueta3D({ largura:1.55,altura:.17,titulo:s.nome,subtitulo:'MERCADO DA VINÍCOLA',faixa:'#294b39' });
-  add(faixa,0,1.18,-.031).rotation.y = Math.PI;
-
-  const geo = new Map(), tamps = new Map();
-  let exibidas = 0;
-  for (const {garrafa,fecho,qtd} of s.garrafas) {
-    if (exibidas >= 18) break;
-    if (!geo.has(garrafa)) geo.set(garrafa,geometriaGarrafaVinho(garrafa));
-    if (!tamps.has(fecho)) tamps.set(fecho,geometriaFechoVinho(fecho));
-    const vidro = new THREE.MeshStandardMaterial({color:GARRAFAS_VINHO[garrafa].cor,roughness:.21,metalness:.18});
-    const cap = new THREE.MeshStandardMaterial({color:FECHAMENTOS_VINHO[fecho].cor,roughness:.31});
-    for (let j=0; j<qtd && exibidas<18; j++,exibidas++) {
-      const gar = new THREE.Group();
-      gar.scale.setScalar(.50);
-      const forma = new THREE.Mesh(geo.get(garrafa),vidro);
-      const tampa = new THREE.Mesh(tamps.get(fecho),cap); tampa.position.y = .553;
-      const cinta = cilindro(.085*GARRAFAS_VINHO[garrafa].largura,.085*GARRAFAS_VINHO[garrafa].largura,.126,'papel',0xeee6c2,22);
-      cinta.position.y = .174;
-      const detalhe = torno([[.085,.198],[.087,.198],[.087,.21],[.085,.21]],'pintura',ESTILOS_VINICOLA[s.tipo].cor,18);
-      gar.add(forma,tampa,cinta,detalhe);
-      add(gar,(exibidas%9 - 4)*.203,exibidas < 9 ? .24 : .59,.04);
-    }
-  }
-  return g;
 }

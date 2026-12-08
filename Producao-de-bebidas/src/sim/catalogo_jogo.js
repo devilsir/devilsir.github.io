@@ -1,0 +1,70 @@
+import { ROTAS } from '../rotas/indice.js';
+
+const receitas = {
+  vinho:       { insumo:'Uvas', pacote:'Mudas de videira', cultivo:true, custo:90, equipamento:'prensa', dias:2, rendimento:.75, unidade:.75, preco:32, cor:0xb25e78 },
+  cerveja:     { insumo:'Cevada', pacote:'Sementes de cevada', cultivo:true, custo:60, equipamento:'brassagem', dias:2, rendimento:.85, unidade:.5, preco:15, cor:0xd7aa52 },
+  cachaca:     { insumo:'Cana-de-açúcar', pacote:'Mudas de cana', cultivo:true, custo:72, equipamento:'engenho', dias:2, rendimento:.65, unidade:.7, preco:34, cor:0xe4ce86 },
+  refrigerante:{ insumo:'Insumos de xarope', pacote:'Açúcar e concentrados', custo:62, equipamento:'misturador', dias:0, rendimento:1.1, unidade:.5, preco:11, cor:0xf17552 },
+  hidromel:    { insumo:'Mel', pacote:'Insumos do apiário', cultivo:true, custo:106, equipamento:'extrator', dias:3, rendimento:.80, unidade:.75, preco:39, cor:0xe3a056 },
+  uisque:      { insumo:'Cevada maltada', pacote:'Sementes para malte', cultivo:true, custo:88, equipamento:'alambique', dias:3, rendimento:.51, unidade:.7, preco:58, cor:0xc9814d },
+  vodca:       { insumo:'Base para vodca', pacote:'Base para vodca', custo:95, equipamento:'alambique', dias:1, rendimento:.76, unidade:.7, preco:36, cor:0xacd8ed },
+  gim:         { insumo:'Botânicos e base', pacote:'Mudas e insumos botânicos', cultivo:true, custo:96, equipamento:'alambique', dias:1, rendimento:.71, unidade:.7, preco:46, cor:0x93c8a6 },
+};
+
+export const BEBIDAS = Object.fromEntries(ROTAS.map(rota => [rota.id,{ ...receitas[rota.id], nome:rota.nome }]));
+
+export const EQUIPAMENTOS = {
+  cultivo:{ setor:'campo', nome:'Kit de plantio e irrigação', custo:230, efeito:'Permite cultivar. Cada nível aumenta a colheita.' },
+  prensa:{ setor:'cantina', nome:'Prensa e tanque de vinho', custo:390, efeito:'Prepara os lotes de vinho.' },
+  brassagem:{ setor:'cantina', nome:'Tina de brassagem', custo:410, efeito:'Prepara os lotes de cerveja.' },
+  engenho:{ setor:'cantina', nome:'Moenda e alambique de cana', custo:520, efeito:'Prepara os lotes de cachaça.' },
+  misturador:{ setor:'cantina', nome:'Misturador e carbonatador', custo:340, efeito:'Prepara os lotes de refrigerante.' },
+  extrator:{ setor:'cantina', nome:'Extrator e tanque de mel', custo:350, efeito:'Prepara os lotes de hidromel.' },
+  alambique:{ setor:'cantina', nome:'Linha de destilação', custo:600, efeito:'Prepara os lotes de uísque, vodca e gim.' },
+  vidraria:{ setor:'lab', nome:'Vidraria e bancada de análise', custo:240, efeito:'Libera análises e aumenta capacidade e qualidade por nível.' },
+  envase:{ setor:'cantina', nome:'Envasadora', custo:310, efeito:'Engarrafa bebidas liberadas.' },
+  barris:{ setor:'adega', nome:'Barris e estantes', custo:205, efeito:'Permite envelhecer vinho em madeira.' },
+  caixa:{ setor:'mercado', nome:'Caixa e leitor de códigos', custo:175, efeito:'Libera vendas. Melhorias reduzem a espera no caixa.' },
+  vitrine:{ setor:'mercado', nome:'Vitrine climatizada', custo:280, efeito:'Atrai clientes e melhora a conservação percebida.' },
+  circulador:{ setor:'adega', nome:'Circulador de ar', custo:410, efeito:'Mantém o ar em circulação e protege o vinho em maturação.' },
+  climatizador:{ setor:'adega', nome:'Climatizador de adega', custo:760, efeito:'Estabiliza a temperatura e protege o vinho em maturação.' },
+  higrometro:{ setor:'adega', nome:'Termo-higrômetro', custo:180, efeito:'Monitora a temperatura e a umidade e melhora o controle da maturação.' },
+  lavagem:{ setor:'adega', nome:'Estação de lavagem', custo:400, efeito:'A equipe da adega usa a estação para manter a higiene.' },
+};
+
+export const CAIXA_INICIAL = 15000;
+export const AMPLIACOES_MERCADO = [
+  { nome:'Loja original', custo:0, area:123 },
+  { nome:'Salão de vinhos', custo:2850, area:173 },
+  { nome:'Galeria de bebidas', custo:4200, area:223 },
+];
+
+export const SUPRIMENTOS = {
+  analises:{ nome:'Reagentes para análise', custo:48, qtd:4, unidade:'análises' },
+  embalagens:{ nome:'Garrafas, tampas e rótulos', custo:90, qtd:30, unidade:'unidades' },
+  limpeza:{ nome:'Kit de limpeza', custo:54, qtd:3, unidade:'limpezas' },
+};
+
+export const DECORACOES = {
+  plantas:{ nome:'Jardim de entrada', custo:85, atracao:2, conforto:0, elogios:1, efeito:'Comece com vasos e amplie com jardineiras e flores.' },
+  tapete:{ nome:'Tapete de entrada', custo:75, atracao:0, conforto:2, elogios:1, efeito:'Receba os clientes com um tapete que ganha acabamento a cada nível.' },
+  quadros:{ nome:'Galeria do salão', custo:130, atracao:2, conforto:0, elogios:1, efeito:'Acrescente quadros, molduras e uma galeria da produção.' },
+  pendentes:{ nome:'Luminárias pendentes', custo:125, atracao:1, conforto:1, elogios:1, efeito:'Ilumine o salão com cúpulas e pontos de luz decorativos.' },
+  banco:{ nome:'Banco de espera', custo:105, atracao:0, conforto:3, elogios:1, efeito:'Deixe a espera mais confortável com assentos, almofadas e uma mesa lateral.' },
+  degustacao:{ nome:'Mesa de degustação', custo:190, atracao:3, conforto:1, elogios:2, efeito:'Exponha garrafas e taças. A apresentação favorece elogios.' },
+  fachada:{ nome:'Letreiro da fachada', custo:145, atracao:4, conforto:0, elogios:0, efeito:'Destaque a entrada com moldura, placa de boas-vindas e iluminação.' },
+};
+
+export const precoEquipamento = (s,id) => EQUIPAMENTOS[id].custo * (1 + (s.equipamentos[id] || 0));
+export const precoDecoracao = (s,id) => DECORACOES[id].custo * (1 + (s.decoracoes[id] || 0));
+
+export function efeitosDecoracao(s) {
+  const efeitos = { atracao:0, conforto:0, elogios:0 };
+  for (const [id,d] of Object.entries(DECORACOES)) {
+    const nivel = s.decoracoes[id] || 0;
+    efeitos.atracao += d.atracao*nivel;
+    efeitos.conforto += d.conforto*nivel;
+    efeitos.elogios += d.elogios*nivel;
+  }
+  return efeitos;
+}

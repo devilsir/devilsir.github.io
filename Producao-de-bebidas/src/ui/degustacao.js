@@ -8,15 +8,16 @@ let previa;
 let modelo;
 let seq = 0;
 
-export function painelVinho({ ler, salvar, estilo = 'tinto', jogo = false, campos = ['barril','garrafa','fecho','taca'], tituloBotao }) {
+export function painelVinho({ ler, salvar, estilo = 'tinto', jogo = false, campos = ['barril','garrafa','fecho','taca','rotulo'], tituloBotao, marca }) {
   const perfil = perfilVinho(ler());
   const prefixo = `vinho-perfil-${++seq}`;
-  const rotulos = { barril:'Recipiente', garrafa:'Garrafa', fecho:'Fechamento', taca:'Taça' };
+  const rotulos = { barril:'Recipiente', garrafa:'Garrafa', fecho:'Fechamento', taca:'Taça',rotulo:'Rótulo' };
   const notas = h('div',{class:'vinho-notas'});
   const termometro = h('input',{id:`${prefixo}-temp`,name:'temperatura-prova',type:'range',min:6,max:24,value:estilo === 'tinto' ? 16 : 11});
   const temperatura = h('output',{for:termometro.id});
   const saida = h('p',{class:'jogo-texto','aria-live':'polite'});
   let girando = false;
+  let fase = 0;
   previa ||= previa3D('Mostruário em 3D de garrafa, fechamento, taça e barril. Arraste ou use as setas para girar.',{ alvo:.27,distancia:1.44,theta:Math.PI+.03 });
 
   function descreverProva() {
@@ -28,17 +29,27 @@ export function painelVinho({ ler, salvar, estilo = 'tinto', jogo = false, campo
 
   function desenhar() {
     const anterior = modelo;
-    modelo = mostruarioVinho(perfil,ESTILOS_VINICOLA[estilo]?.cor ?? 0x731a32,{ girando });
+    modelo = mostruarioVinho(perfil,ESTILOS_VINICOLA[estilo]?.cor ?? 0x731a32,marca);
     previa.mostrar(modelo);
+    animarTaca();
     const geos = new Set(), materiais = new Set();
     anterior?.traverse(obj => { if (obj.isMesh) { geos.add(obj.geometry); materiais.add(obj.material); } });
     for (const g of geos) g.dispose();
-    for (const m of materiais) m.dispose();
+    for (const m of materiais) { m.map?.dispose(); m.dispose(); }
+  }
+
+  function animarTaca() {
+    if (girando) previa.animar(dt => { fase += dt * 5.4; modelo.userData.girarTaca(fase); });
+    else {
+      previa.animar(null);
+      modelo.userData.girarTaca(null);
+      previa.desenhar();
+    }
   }
 
   function atualizar() {
-    const fichas = Object.entries(ESCOLHAS_VINHO).map(([id,grupo]) => {
-      const { nome, nota, aroma } = grupo[perfil[id]];
+    const fichas = campos.map(id => {
+      const { nome, nota, aroma } = ESCOLHAS_VINHO[id][perfil[id]];
       return h('p',{},h('strong',{},`${nome}. `),aroma ? `${aroma}. ${nota}` : nota);
     });
     limpar(notas).append(...fichas);
@@ -57,13 +68,13 @@ export function painelVinho({ ler, salvar, estilo = 'tinto', jogo = false, campo
     girar.setAttribute('aria-pressed',String(girando));
     girar.textContent = girando ? 'Repousar a taça' : 'Girar a taça';
     descreverProva();
-    desenhar();
+    animarTaca();
   }},'Girar a taça');
   atualizar();
   return h('div',{class:'degustacao'},
     h('div',{},previa.el,h('div',{class:'vinho-prova'},h('label',{for:termometro.id},'Temperatura de prova ',temperatura),termometro,girar,saida)),
     h('div',{},h('div',{class:'vinho-parametros'},camposUI),notas,
-      jogo && h('p',{class:'jogo-texto'},'O recipiente afeta o próximo vinho liberado. Garrafa e fechamento valem para o próximo envase.'),
+      jogo && h('p',{class:'jogo-texto'},'A madeira é aplicada aos próximos lotes analisados. A garrafa, o rótulo e o fechamento aparecem no próximo envase.'),
       h('button',{type:'button',class:'bt jogo-principal',onclick:() => { salvar(perfilVinho(perfil)); toast('Configuração de vinho aplicada.'); }},tituloBotao ?? 'Aplicar configuração')));
 }
 

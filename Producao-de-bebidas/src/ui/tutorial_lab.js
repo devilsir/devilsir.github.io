@@ -2,6 +2,32 @@ import { abvFatorDiluicao } from '../sim/chem.js';
 
 const passo = (id, texto, extra = {}) => ({ id, texto, ...extra });
 
+const ALVOS_3D = {
+  refrat:{ amostra:'refrat:pipeta' },
+  ph:{ b7:'ph:bequer:b7', b4:'ph:bequer:b4', amostra:'ph:bequer:amostra', retirar:'ph:braco', lavar:'ph:pisseta' },
+  at:{ encher:'bureta:encher', branco:'bureta:branco', pipetar:'bureta:erlen', fenol:'bureta:fenol',
+    descartar:'bureta:erlen', aliquota:'bureta:pipeta:5', ler_ini:'bureta:menisco', ler_fim:'bureta:menisco',
+    gota:'bureta:torneira', fluxo:'bureta:torneira' },
+  av:{ amostra:'av:borbulhador', agua:'av:gerador', destilar:'av:coletor', 'av-encher':'bureta:encher',
+    fenol:'bureta:fenol', 'av-inicio':'bureta:menisco', 'av-fim':'bureta:menisco',
+    'av-gota':'bureta:torneira', 'av-fluxo':'bureta:torneira' },
+  dens:{ esvaziar:'dens:proveta', homog:'dens:proveta', tipo:'dens:tipo:densidade', imergir:'dens:tipo:densidade', ler:'dens:fuso' },
+  abv:{ aquecer:'abv:oled', enxaguar:'abv:frasco', amostra:'abv:frasco', retirar:'abv:frasco',
+    temperar:'abv:frasco', acoplar:'abv:frasco', antiespuma:'abv:batfoam', esperar:'abv:air', ler:'abv:oled' },
+  picno:{ lavar:'picno:corpo', esvaziar:'picno:corpo', pesar_vazio:'bal:pesar', pesar:'bal:pesar', encher_agua:'picno:agua',
+    encher_amostra:'picno:corpo', 'picno-destilar':'picno:destilar', 'picno-completar':'picno:vol50', 'picno-calcular':'bal:calc' },
+  micro:{ montar:'micro:neubauer', objetiva:'micro:revolver', corar:'micro:neubauer', focar:'micro:foco', contar:'micro:oculares' },
+  espectro:{ camara:'espectro:close', ler:'espectro:start' },
+  iodo:{ iodo:'iodo:frasco' },
+  co2:{ 'medir-co2':'co2:ler', 'agitar-co2':'co2:agitar' },
+};
+
+export function alvoPassoLab(tipo, passo, I) {
+  if (tipo === 'abv' && passo.id === 'padrao') return `abv:padrao:${passo.padrao}`;
+  if (tipo === 'abv' && passo.id === 'pino') return `abv:pino:${I.abv.frasco?.valor}`;
+  return ALVOS_3D[tipo]?.[passo.id] ?? `${tipo}:${passo.id.split(':')[0]}`;
+}
+
 export function proximoPassoLab(k, I, a, { vinho, agitado } = {}) {
   if (!a && !['micro', 'espectro'].includes(k)) return null;
   switch (k) {

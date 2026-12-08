@@ -506,12 +506,9 @@ export class Lab3D {
 
     // 2) Recuo dos botões 3D
     for (const [obj, b] of this._botoes) {
-      if (b.t > 0) {
-        b.t = Math.max(0, b.t - dt * 6.5);
-        obj.position[b.eixo] = b.base + Math.sin(b.t * Math.PI) * b.delta;
-      } else {
-        obj.position[b.eixo] = b.base;
-      }
+      b.t = Math.max(0, b.t - dt * 6.5);
+      obj.position[b.eixo] = b.base + Math.sin(b.t * Math.PI) * b.delta;
+      if (!b.t) this._botoes.delete(obj);
     }
 
     // 3) Partículas sob gravidade real com colisão rígida no tampo da mesa e respingo ao atingir alvo
@@ -595,7 +592,9 @@ export class Lab3D {
   }
 
   /** Pós-atualização: impõe colisão física da mesa após todas as animações para nenhum objeto penetrar no tampo. */
-  posTick() {
+  posTick(anim) {
+    if (anim?.frameFixo == null && anim?.t < this._proximaColisao) return;
+    this._proximaColisao = (anim?.t ?? 0) + .042;
     for (const c of this._corposMesa) {
       if (!c.obj.visible) continue;
       const pisoY = c.getYMin ? c.getYMin() : this.yb;

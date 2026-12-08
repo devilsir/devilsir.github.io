@@ -2312,8 +2312,8 @@ export function aparelhoPontoFusao({
 export function capelaExaustao({
   escala = 1,
   getAbertura = () => 0.55,
-  getLuz = () => true,
-  getExaustor = () => true,
+  getLuz = () => false,
+  getExaustor = () => false,
   getArmarioAberto = () => false,
   tituloPlaca = 'CAPELA DE EXAUSTÃO QUÍMICA',
   subtituloPlaca = 'NBR 15767 · EXAUSTÃO CONTÍNUA',
@@ -2424,7 +2424,7 @@ export function capelaExaustao({
   const faixaCap = caixa(W - 0.06 * s, 0.11 * s, 0.014 * s, 'plasticoAzul', 0x0f293a);
   faixaCap.position.set(0, H - 0.14 * s, D / 2 + 0.005 * s); g.add(faixaCap);
   const placaCap = visorTexto({
-    w: 0.96 * s, h: 0.095 * s, px: 440, fundo: '#0f293a', cor: '#fef3c7',
+    w: 0.96 * s, h: 0.095 * s, px: 440, fundo: '#0f293a', cor: '#fef3c7', dinamico:false,
     linhas: () => [{ t: tituloPlaca, big: true }, { t: subtituloPlaca, cor: '#7dd3fc' }],
   });
   placaCap.position.set(0, H - 0.14 * s, D / 2 + 0.014 * s); g.add(placaCap);
@@ -2434,6 +2434,27 @@ export function capelaExaustao({
   barraLed.position.set(0, H - 0.29 * s, 0.04 * s); g.add(barraLed);
   const luzInterna = new THREE.PointLight(0xfff1d2, 1.85, 3.4, 1.5);
   luzInterna.position.set(0, H - 0.38 * s, 0.04 * s); g.add(luzInterna);
+  luzInterna.intensity = getLuz() ? 1.8 : 0;
+  luzInterna.visible = !!getLuz();
+  ledMat.color.setHex(getLuz() ? 0xfff5dc : 0x475569);
+
+  // Traços entram pelo vão frontal e convergem para o duto no teto da capela.
+  const correntes = 18, segmentos = 5;
+  const fluxoGeo = new THREE.BufferGeometry();
+  const fluxoPos = new THREE.BufferAttribute(new Float32Array(correntes * segmentos * 6), 3);
+  fluxoGeo.setAttribute('position', fluxoPos.setUsage(THREE.DynamicDrawUsage));
+  const cores = new Float32Array(fluxoPos.array.length);
+  for (let i = 0; i < cores.length / 3; i++) {
+    const brilho = Math.sin(Math.PI * (Math.floor((i % (segmentos * 2) + 1) / 2) + .2) / (segmentos + .4));
+    cores.set([.24 * brilho, .70 * brilho, brilho], i * 3);
+  }
+  fluxoGeo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
+  fluxoGeo.boundingSphere = new THREE.Sphere(V(0, 1.5 * s, .23 * s), 1.12 * s);
+  const fluxo = new THREE.LineSegments(fluxoGeo, new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, opacity:.88, depthWrite:false, blending:THREE.AdditiveBlending }));
+  fluxo.name = 'Correntes de ar da capela';
+  fluxo.visible = false;
+  fluxo.renderOrder = 4;
+  g.add(fluxo);
 
   // Vidro guilhotina (sash) deslizante com puxador aerodinâmico inox!
   const sashG = new THREE.Group();
@@ -2468,19 +2489,35 @@ export function capelaExaustao({
     g.add(reg);
   }
 
-  let curAb = getAbertura(), angArm = 0;
+  let curAb = getAbertura(), angArm = 0, tempoFluxo = 0;
   aoAtualizar(g, (anim) => {
     const dt = anim?.dt ?? 0.016;
     const k = Math.min(1, dt * 8);
     curAb += (Math.max(0.04, Math.min(0.88, getAbertura())) - curAb) * k;
     sashG.position.y = ySashBase + curAb * (hSash * 0.68);
     const luzOn = !!getLuz();
+    luzInterna.visible = luzOn;
     luzInterna.intensity = luzOn ? 1.8 : 0;
     ledMat.color.setHex(luzOn ? 0xfff5dc : 0x475569);
     const armAb = !!getArmarioAberto();
     angArm += ((armAb ? 1.66 : 0) - angArm) * k;
     for (const p of portasArm) p.piv.rotation.y = p.sx * angArm;
     armarioGrupo.visible = armAb || angArm > 0.015;
+    fluxo.visible = !!getExaustor();
+    if (!fluxo.visible) { tempoFluxo = 0; return; }
+    tempoFluxo += dt;
+    const vao = ySashBase + .026 * s + curAb * hSash * .34;
+    for (let i = 0; i < correntes; i++) {
+      const inicio = (tempoFluxo * (.61 + i % 4 * .05) + i * .618) % 1;
+      const x = (i % 9 - 4) * W * .102;
+      for (let v = 0; v < segmentos * 2; v++) {
+        const u = Math.max(0, inicio - (segmentos - Math.floor((v + 1) / 2)) * .018);
+        const y = vao + (i % 3) * .047 * s;
+        fluxoPos.setXYZ(i * segmentos * 2 + v, x * (1 - u * u),
+          THREE.MathUtils.lerp(y, H - .286 * s, u * u), THREE.MathUtils.lerp(D / 2 + .52 * s, -.095 * s, Math.sin(u * Math.PI / 2)));
+      }
+    }
+    fluxoPos.needsUpdate = true;
   });
   g.userData.yb = yb + 0.03 * s;
   g.userData.yArmBase = yBaseArm + 0.014 * s;

@@ -19,7 +19,7 @@ export class App {
     this.rota = null; this.rotaMod = null; this.etapaIdx = 0; this.lote = null;
     this.estados = new Map(); // estado persistente por lote
     this.estacao = null; // estação montada
-    this.local = 'fabrica'; // 'fabrica' | 'lab' | 'catalogo'
+    this.local = 'fabrica'; // 'fabrica' | 'lab' | 'catalogo' | 'mercado'
     this.localAnterior = 'fabrica';
     this.catalogoEstado = { busca: '', categoria: 'todos', modeloId: 'planta-cana', girar: false, valores: {} };
     this.desafio = null;
@@ -187,6 +187,7 @@ export class App {
   // ---------------- tempo ----------------
   quadro(anim) {
     this.jogo?.quadro(anim);
+    this.aoQuadroUI?.(anim);
     if (this.local !== 'fabrica' || !this.estacao) return;
     const ativo = this.estacao.ativo?.() ?? false;
     if (ativo && anim.dt > 0) {

@@ -14,7 +14,7 @@ export function fmtH(h) {
 
 /** ponto de coleta num vaso da célula */
 export function pontoVaso(cel, vasoId, id, label, { volumeML = 500, minL = 0.05, nota = '' } = {}) {
-  return { id, label, volumeML, nota, motivoVazio: `${cel.vasos[vasoId].nome} vazio.`, get: () => (cel.vasos[vasoId].vol > minL ? { ...cel.vasos[vasoId].props, volumeL: cel.vasos[vasoId].vol } : null) };
+  return { id, label, volumeML, nota, vasoId, motivoVazio: `${cel.vasos[vasoId].nome} vazio.`, get: () => (cel.vasos[vasoId].vol > minL ? { ...cel.vasos[vasoId].props, volumeL: cel.vasos[vasoId].vol } : null) };
 }
 /** ponto de coleta genérico */
 export const ponto = (id, label, get, extra = {}) => ({ id, label, get, volumeML: 500, ...extra });

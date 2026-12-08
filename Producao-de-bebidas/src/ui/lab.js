@@ -10,10 +10,11 @@ import { INSTR, metaInstrumento, instrumentosParaEnsaio } from './lab_catalogo.j
 import { desenharVistaInstrumento } from './lab_vistas.js';
 import { abrirOcularNeubauer } from './neubauer.js';
 import { criarControladorLupa3D } from './lupa3d.js';
+import { controlesPrimeiraPessoa } from './controle_primeira_pessoa.js';
 import { LISTA_CEPAS, CONTAMINANTES } from '../sim/leveduras.js';
 import { ACOES_HIGIENE, estadoHigiene, executarHigiene } from '../sim/higiene.js';
 import { marcarPasso } from './tutorial.js';
-import { proximoPassoLab } from './tutorial_lab.js';
+import { alvoPassoLab, proximoPassoLab } from './tutorial_lab.js';
 
 const ESTACOES_DOCK = [
   ['geral', 'Bancada'],
@@ -80,21 +81,25 @@ export class Lab {
     this.tipEl = h('div', { id: 'labTip', class: 'lab-tip', hidden: true, 'aria-hidden': 'true' });
     this.maoEl = h('div', { id: 'labMao', class: 'lab-mao', hidden: true, role: 'status', 'aria-live': 'polite' });
     this.dockEl = h('div', { id: 'labDock3d', class: 'lab-dock3d', hidden: true, role: 'toolbar', 'aria-label': 'Estações da bancada 3D' });
+    this.trilhoDock = h('div',{id:'labDockOpcoes',class:'lab-dock-trilho'});
+    const navegar = (direcao,rotulo) => h('button',{type:'button',class:'dock3d-seta','aria-label':rotulo,'aria-controls':this.trilhoDock.id,
+      onclick:() => this.trilhoDock.scrollBy({left:direcao*Math.max(100,this.trilhoDock.clientWidth-48),
+        behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})},
+      icone(direcao < 0 ? 'chevLeft' : 'chevRight',15));
+    this.dockAnterior = navegar(-1,'Mostrar estações anteriores');
+    this.dockProximo = navegar(1,'Mostrar próximas estações');
+    this.dockEl.append(this.dockAnterior,this.trilhoDock,this.dockProximo);
+    this.trilhoDock.addEventListener('scroll',() => this.atualizarSetasDock(),{passive:true});
+    new ResizeObserver(() => this.atualizarSetasDock()).observe(this.trilhoDock);
     this.resFloatEl = h('div', { id: 'labRes3d', class: 'lab-res3d', hidden: true, role: 'region', 'aria-label': 'Resultado obtido' });
     this.explorarBt = h('button', { class: 'bt mini', type: 'button', 'aria-pressed': 'false', onclick: () => this.alternarExploracao() }, 'Explorar a pé');
     this.explorarAlvo = h('span', { class: 'walk-target', 'aria-live': 'polite' });
     this.explorarHud = h('div', { class: 'walk-hud', hidden: true }, this.explorarBt,
       h('button', { class: 'bt mini', type: 'button', onclick: () => this.app.jogo?.abrir('personagem') }, 'Personagem'));
     this.explorarTeclas = h('div', { class: 'walk-controls', hidden: true },
-      h('span', { class: 'walk-instrucao' }, 'WASD ou setas para andar · Arraste para olhar · E ou clique para usar'),
+      h('span', { class: 'walk-instrucao' }, 'WASD · Arraste para olhar · E usar · C agachar · Espaço pular · Z zoom'),
       this.explorarAlvo,
-      h('div', { class: 'walk-pad', role: 'group', 'aria-label': 'Movimentação por toque' },
-        ...[['w','↑','Andar para frente'], ['a','←','Andar para a esquerda'], ['s','↓','Andar para trás'], ['d','→','Andar para a direita']].map(([tecla, simbolo, nome]) => {
-          const pressionar = (e) => { e.currentTarget.setPointerCapture?.(e.pointerId); this.lab3d?.explorador?.moverToque(tecla, true); };
-          const soltar = () => this.lab3d?.explorador?.moverToque(tecla, false);
-          return h('button', { class:'bt mini', type:'button', 'aria-label':nome, onpointerdown:pressionar, onpointerup:soltar, onpointercancel:soltar, onlostpointercapture:soltar }, simbolo);
-        }),
-        h('button', { class:'bt mini', type:'button', onclick:() => this.lab3d?.explorador?.usar() }, 'Usar')));
+      controlesPrimeiraPessoa(() => this.lab3d?.explorador));
     this.lupa3d = criarControladorLupa3D(this.app.motor);
     this.cenaEl.append(this.tipEl, this.maoEl, this.dockEl, this.resFloatEl, this.explorarHud, this.explorarTeclas);
   }
@@ -111,6 +116,7 @@ export class Lab {
     this.explorarBt.setAttribute('aria-pressed', String(ativo));
     this.explorarBt.textContent = ativo ? 'Câmera de bancada' : 'Explorar a pé';
     this.explorarTeclas.hidden = !ativo;
+    this.cenaEl.classList.toggle('primeira-pessoa-lab',ativo && this.app.local === 'lab');
     if (!ativo) this.atualizarAlvoExploracao('');
   }
 
@@ -435,7 +441,12 @@ export class Lab {
     const pedidos = this.instrumentosPedidos();
     const somOn = this.lab3d?.som?.ativo !== false;
 
-    limpar(this.dockEl).append(
+    const chave = `${this.dockAtivo}|${somOn}|${[...pedidos].join(',')}`;
+    this.dockEl.hidden = false;
+    if (this.trilhoDock.dataset.chave === chave) return;
+    this.trilhoDock.dataset.chave = chave;
+    const posicao = this.trilhoDock.scrollLeft;
+    limpar(this.trilhoDock).append(
       ...ESTACOES_DOCK.map(([id, rot]) => {
         const ativo = id === (this.dockAtivo || this.instr);
         const ped = pedidos.has(id);
@@ -448,13 +459,15 @@ export class Lab {
             onclick: () => {
               this.dockAtivo = id;
               const instrumento = id === 'abbemat' ? 'refrat' : id;
-              if (INSTR.some(([k]) => k === instrumento)) {
+              const selecionarInstr = INSTR.some(([k]) => k === instrumento);
+              this.focar(id);
+              if (selecionarInstr) {
                 this.instr = instrumento;
                 if (instrumento === 'refrat') this.I.refrat.modoLeitura = id === 'abbemat' ? 'digital' : 'optico';
                 this.pendente = null;
                 this.render();
               }
-              this.focar(id);
+              if (selecionarInstr && this.app.modo === 'guiado') this.atualizarPassoGuiado(true);
               this.renderDock3D();
             },
           },
@@ -478,7 +491,14 @@ export class Lab {
         somOn ? '🔊' : '🔇',
       ),
     );
-    this.dockEl.hidden = false;
+    this.trilhoDock.scrollLeft = posicao;
+    this.atualizarSetasDock();
+  }
+
+  atualizarSetasDock() {
+    const t = this.trilhoDock;
+    this.dockAnterior.disabled = t.scrollLeft <= 1;
+    this.dockProximo.disabled = t.scrollLeft+t.clientWidth >= t.scrollWidth-1;
   }
 
   renderResFlutuante() {
@@ -805,14 +825,14 @@ export class Lab {
     }
   }
 
-  atualizarPassoGuiado() {
+  atualizarPassoGuiado(forcarCamera = false) {
     const box = this.passoGuiadoBox;
     if (!box) return;
     const ativo = this.app.modo === 'guiado';
     const a = this.amostra();
     const r = this.pendente;
     const registrado = this.analiseGuiadaRegistrada?.id === a?.id && this.analiseGuiadaRegistrada?.instr === this.instr;
-    let texto, nome, executar;
+    let texto, nome, executar, passo;
     if (ativo && r && !['zero', 'branco'].includes(r.tipo)) {
       if (r.valido === false || r.erros?.length) {
         texto = `Corrija a leitura antes de registrar. ${r.erros?.[0] ?? ''}`;
@@ -832,7 +852,7 @@ export class Lab {
       nome = outra ? `Selecionar ${outra.id}` : 'Retomar a etapa';
       executar = outra ? () => { this.selecionar(outra.id); this.render(); } : () => this.app.voltarFabrica();
     } else if (ativo) {
-      const passo = proximoPassoLab(this.instr, this.I, a, { vinho: this.app.rotaMod?.id === 'vinho', agitado: this.agitado });
+      passo = proximoPassoLab(this.instr, this.I, a, { vinho: this.app.rotaMod?.id === 'vinho', agitado: this.agitado });
       if (passo) {
         texto = passo.texto;
         const seletor = `[data-guia-passo="${passo.id}"]`;
@@ -850,13 +870,24 @@ export class Lab {
         texto = 'Selecione uma amostra na bancada ou volte à estação para coletar.';
       }
     }
+    const motor = this.app.motor;
+    const est = this.app.estacaoLab;
+    const alvo = passo ? motor.objetoInterativo(alvoPassoLab(this.instr,passo,this.I)) ?? est?.focos?.[this.instr]
+      : ativo && !a && texto ? est?.focos?.amostras : null;
+    const camera = est?.cameras?.[passo ? this.instr : 'amostras'];
+    if (this.app.local === 'lab') motor.destacarGuia(alvo ?? null,{camera,forcar:forcarCamera});
     box.hidden = !texto;
-    const chave = `${texto ?? ''}|${nome ?? ''}|${a?.id ?? ''}|${this.instr}`;
+    const chave = `${texto ?? ''}|${nome ?? ''}|${a?.id ?? ''}|${this.instr}|${alvo?.id ?? ''}`;
     if (box.dataset.chave === chave) return;
     box.dataset.chave = chave;
     limpar(box);
     if (!texto) return;
-    box.append(h('div', { class: 'guia-proximo', role: 'status' }, h('strong', {}, 'Agora'), h('span', {}, texto)));
+    box.append(h('div', { class: 'guia-proximo', role: 'status' }, h('strong', {}, 'Agora'), h('span', {}, texto),
+      alvo && h('button',{class:'bt mini',type:'button',onclick:() => {
+        est?.explorador?.alternar(false,{focar:false});
+        motor.destacarGuia(alvo,{camera,forcar:true});
+        this.app.jogo?.ui.abaMovel('cena');
+      }},'Ver no 3D')));
     if (nome) {
       const bt = h('button', { class: 'bt', type: 'button', onclick: executar }, nome);
       marcarPasso(bt);
