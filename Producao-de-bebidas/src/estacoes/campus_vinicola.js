@@ -10,7 +10,8 @@ import { horaSolar } from '../sim/vinicola.js';
 import { FUNDOS_MERCADO } from '../sim/layout_mercado.js';
 import { posicaoEntrega,SETORES_MAPA,trajetoEntrega } from '../sim/mapa_vinicola.js';
 import { criarCaminhosArea,dentroArea } from './caminhos_mercado.js';
-import { equipe3D,pessoa3D } from './pessoas_vinicola.js';
+import { equipe3D,frenteEquipamento,pessoa3D } from './pessoas_vinicola.js';
+import { envasadora } from './maquinas/destilacao_envase.js';
 
 const verde = 0x354e43, carvalho = 0x96704e;
 const IDS = ['campo','cantina','lab'];
@@ -132,6 +133,14 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   const lab = locais.lab;
   const cantina = locais.cantina;
   const fabrica = {campo:campoInicial,cantina:cantinaInicial};
+  // A rota da cantina mostra a etapa de preparo, nÃ£o a linha de envase.
+  // Exibimos a envasadora instalada sem trocar a cena nem avanÃ§ar a simulaÃ§Ã£o.
+  let envaseAtivo = false;
+  const postoEnvase = envasadora({getLigada:() => envaseAtivo,getCor:() => 0x78394e,
+    getContagem:() => s.garrafas.filter(l => l.bebida === s.produto).reduce((n,l) => n+l.qtd,0)});
+  postoEnvase.name = 'Envasadora da cantina';
+  postoEnvase.scale.setScalar(.59);
+  add(cantina,postoEnvase,4.86,0,4.70);
   locais.campo.add(fabrica.campo.grupo);
   cantina.add(fabrica.cantina.grupo);
   let exibida = chaveInicial, carregando, descartado = false;
@@ -163,6 +172,8 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       if (obj.isMesh && obj.geometry?.type === 'PlaneGeometry') continue;
       organizacao.registrar(id,`${prefixo}-${i}`,obj.name === 'célula' ? 'Máquinas interligadas' : obj.name || (id === 'campo' ? 'Canteiro' : 'Equipamento'),obj);
     }
+    if (id === 'cantina') organizacao.registrar(id,'linha-envase','Envasadora da cantina',postoEnvase,
+      {disponivel:() => !!s.equipamentos.envase});
     organizacao.aplicar(id);
   }
   registrarSetor('campo',fabrica.campo);
@@ -288,6 +299,37 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     }
   }
   atualizarColisoes();
+  function atividade(id,acao,bebida,i,rotas) {
+    const origem = locais[id];
+    if (id === 'lab') {
+      const f = laboratorio.focos;
+      const instrumentos = [f.bureta,f.refrat,f.ph,f.dens,f.picno,f.abv].filter(obj => obj?.visible);
+      for (let n=0;n<instrumentos.length;n++) {
+        const alvo = frenteEquipamento(instrumentos[(i+n)%instrumentos.length],origem,i,rotas);
+        if (alvo) return alvo;
+      }
+      return null;
+    }
+    if (acao === 'envasar') return frenteEquipamento(postoEnvase,origem,i,rotas);
+    const estacao = fabrica[id];
+    if (id === 'campo') {
+      const parcelas = [];
+      estacao.grupo.traverse(obj => { if (obj.userData.parcelas) parcelas.push(...obj.userData.parcelas); });
+      for (let n=0;n<parcelas.length;n++) {
+        const alvo = frenteEquipamento(parcelas[(i+n)%parcelas.length],origem,i,rotas);
+        if (alvo) return alvo;
+      }
+    }
+    const maquinas = estacao.maquinas.filter(m => m.obj && m.obj !== estacao.grupo && m.obj.visible);
+    const prioridades = /prensa|moinh|moenda|mosto|tina|alambique|carbonat|ferment|desengac|extrat|mistur/i;
+    maquinas.sort((a,b) => Number(prioridades.test(b.id+' '+b.nome))-Number(prioridades.test(a.id+' '+a.nome)));
+    for (let n=0;n<maquinas.length;n++) {
+      const alvo = frenteEquipamento(maquinas[(i+n)%maquinas.length].obj,origem,i,rotas);
+      if (alvo) return alvo;
+    }
+    return null;
+  }
+
   function sincronizar() {
     if (laboratorio.atualizarEquipamentos(s.equipamentos)) colisoesLab = bloqueiosLab();
     atualizarColisoes();
@@ -299,7 +341,8 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       const chave = s.funcionarios[id].map(p => `${p.semente}:${p.treino}`).join('|');
       if (equipes.get(id)?.chave === chave) continue;
       equipes.get(id)?.modelo.dispose();
-      const modelo = equipe3D(id,s.funcionarios[id],{rotas:() => caminhosEquipes.get(id)?.rota});
+      const modelo = equipe3D(id,s.funcionarios[id],{rotas:() => caminhosEquipes.get(id)?.rota,
+        atividade:(...args) => atividade(id,...args)});
       locais[id].add(modelo.raiz);
       equipes.set(id,{chave,modelo});
     }
@@ -369,12 +412,18 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
         estacao.grupo.visible = distancia < 27**2;
         if (campus.visible && distancia < 17**2) atualizarArvore(estacao.grupo,anim);
       }
+      const suporteEnvase = postoEnvase.parent;
+      postoEnvase.visible = !!s.equipamentos.envase && (camera.x-cx)**2+(camera.z-cz)**2 < 27**2;
       const jogador = jogo.app.estacao?.explorador?.pos;
       for (const [id,{modelo}] of equipes) {
         const perto = jogador && dentroArea(jogador.x,jogador.z,SETORES_MAPA[id].area);
         const [x,z] = perto ? paraLocal(id,jogador.x,jogador.z) : [0,0];
         modelo.animar(anim,p => jogo.atividadeEquipe(s,id,p),perto ? [{x,y:jogador.y,z}] : []);
       }
+      if (postoEnvase.visible && suporteEnvase.visible && (camera.x-cx)**2+(camera.z-cz)**2 < 17**2) {
+        envaseAtivo = !!equipes.get('cantina')?.modelo.trabalhando('envasar');
+        atualizarArvore(postoEnvase,anim);
+      } else envaseAtivo = false;
       for (const e of s.entregas) {
         const c = cargas.get(e.id);
         if (!c) continue;
@@ -408,6 +457,9 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       bancoLab.removeFromParent();
       bancoLab.traverse(o => o.geometry?.dispose());
       Object.values(fabrica).forEach(estacao => estacao.dispose?.());
+      postoEnvase.traverse(o => { o.geometry?.dispose(); if (o.material?.map && !o.userData.matKey) {
+        o.material.map.dispose(); o.material.dispose();
+      } });
       equipes.forEach(({modelo}) => modelo.dispose());
       cargas.forEach(c => {
         c.npc.dispose();

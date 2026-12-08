@@ -20,7 +20,7 @@ export function ocupacaoAdega(s,local) {
 }
 
 export function chaveGarrafas(lote) {
-  return [lote.bebida,lote.safra ?? 0,lote.barril,lote.garrafa,lote.fecho,lote.rotulo,lote.variante ?? '',lote.qualidade].join('|');
+  return [lote.bebida,lote.safra ?? 0,lote.barril,lote.garrafa,lote.fecho,lote.rotulo,lote.variante ?? '',lote.qualidade,...(lote.origem === 'atacado' ? ['atacado'] : [])].join('|');
 }
 
 export function obstaculosModulosAdega(s) {

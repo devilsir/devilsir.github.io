@@ -46,7 +46,7 @@ export function criarCaminhosArea(materiais,dentroMercado,margem=.19) {
   }
 
   return {
-    origemLivre,livre,
+    origemLivre,livre,contido:dentroMercado,
     buscar(origem, destino) {
       if (livre(origem,destino)) return [destino];
       const custo = cantos.map(p => livre(origem,p) ? distancia(origem,p) : Infinity);

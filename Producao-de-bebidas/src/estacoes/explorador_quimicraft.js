@@ -722,7 +722,9 @@ function avatar(p) {
     const emocao = pose.emocao;
     const batida = Math.sin(t*8);
     bodyPose.position.y = THREE.MathUtils.lerp(Math.sin(t * 2.4) * .006 + Math.abs(arco) * (correndo ? .07 : .029),alturaBanco-hipHeight,sentado);
-    const inclinacao = gesto === 'plantar' || gesto === 'colher' ? -.26-Math.sin(t*5)*.10 : correndo ? -.21 : gesto === 'pegar' ? -.13 : 0;
+    const inclinacao = gesto === 'plantar' || gesto === 'colher' ? -.26-Math.sin(t*5)*.10
+      : correndo ? -.21 : gesto === 'pegar' || gesto === 'alinharFrasco' ? -.13
+      : gesto === 'examinar' || gesto === 'pipetar' || gesto === 'lavar' ? -.09 : 0;
     bodyPose.rotation.x = THREE.MathUtils.lerp(bodyPose.rotation.x,inclinacao,lerp);
     const gole = pose.gole ?? 0;
     arms.forEach(({ shoulder, elbow, fingers }, i) => {
@@ -734,6 +736,22 @@ function avatar(p) {
       else if (i && gesto === 'acenar') { ombro = .55; fora = 2.12+batida*.29; dobra = .52; }
       else if (i && gesto === 'pegar') { ombro = 1.12+.34*(pose.acaoProgresso ?? 0); dobra = .16; fechar = .84; }
       else if (i && gesto === 'pensar') { ombro = .66; dobra = 1.68; fora = -.24; fechar = .37; }
+      else if (gesto === 'examinar') {
+        if (i) { ombro = .77+batida*.03; dobra = 1.44; fora = -.13; fechar = .63; }
+      } else if (gesto === 'pipetar') {
+        ombro = i ? .89+Math.sin(t*6)*.14 : .53; fora = -lado*.16; dobra = i ? .64 : .87; fechar = .68;
+      } else if (gesto === 'conferir') {
+        ombro = i ? .27 : .52; fora = -lado*.19; dobra = i ? .69 : 1.06; fechar = .29;
+      } else if (gesto === 'ajustarPainel' || gesto === 'regularValvula') {
+        if (i) {
+          ombro = (gesto === 'ajustarPainel' ? .96 : .78)+Math.max(0,batida)*.21; dobra = .42+batida*.16;
+          fora = -.13+Math.cos(t*7)*.13; fechar = gesto === 'regularValvula' ? .72 : .27;
+        }
+      } else if (gesto === 'guardarCaixa' || gesto === 'alinharFrasco' || gesto === 'enxaguar') {
+        const amp = Math.sin(t*5+i*.44);
+        ombro = (gesto === 'guardarCaixa' ? .51 : .85)+amp*.19; dobra = .69-amp*.21;
+        fora = -lado*.20; fechar = .75;
+      }
       else if (gesto === 'confuso') { ombro = .50; fora = lado*(.75+batida*.06); dobra = .95; }
       else if (gesto === 'abrir' || gesto === 'servir') {
         ombro = .80+batida*(i ? .09 : .035); fora = -lado*.19; dobra = i ? .97 : .78; fechar = .76;
@@ -763,8 +781,10 @@ function avatar(p) {
     for (const olho of eyes) olho.scale.y = olho.userData.altura*piscada*(emocao === 'feliz' ? .78 : 1);
     const bocaAtiva = emocao === 'feliz' ? 1 : emocao === 'triste' ? 2 : gesto === 'confuso' ? 5 : bocaPadrao;
     bocas.forEach((b,i) => { b.visible = i === bocaAtiva; });
-    head.rotation.x = THREE.MathUtils.lerp(head.rotation.x,emocao === 'triste' ? -.21 : gole*.31,lerp);
-    head.rotation.y = THREE.MathUtils.lerp(head.rotation.y,gesto === 'pensar' || gesto === 'confuso' ? Math.sin(t*2.5)*.37 : 0,lerp);
+    const lendo = gesto === 'conferir' || gesto === 'examinar' || gesto === 'pipetar';
+    const olhar = pose.postura == null ? 0 : Math.sin(t*.91+pose.postura*4)*.12;
+    head.rotation.x = THREE.MathUtils.lerp(head.rotation.x,emocao === 'triste' ? -.21 : lendo ? .24+Math.sin(t*4)*.06 : gole*.31,lerp);
+    head.rotation.y = THREE.MathUtils.lerp(head.rotation.y,gesto === 'pensar' || gesto === 'confuso' ? Math.sin(t*2.5)*.37 : olhar,lerp);
     head.rotation.z = THREE.MathUtils.lerp(head.rotation.z,gesto === 'confuso' ? .16 : emocao === 'triste' ? -.085 : 0,lerp);
     sobrancelhas.forEach((b,i) => { b.rotation.z = b.userData.angulo+(gesto === 'confuso' ? (i ? -.27 : -.10) : 0); });
   }

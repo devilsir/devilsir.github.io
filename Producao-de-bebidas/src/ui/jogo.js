@@ -9,14 +9,14 @@ import { passoInicial } from './guia_jogo.js';
 import { marcarPasso } from './tutorial.js';
 import { chaveGarrafas, MODULOS_ADEGA, ocupacaoAdega, POSICOES_ADEGA } from '../sim/adega.js';
 import { BARRIS_VINHO, GARRAFAS_VINHO } from '../sim/vinho_perfis.js';
-import { AMPLIACOES_MERCADO, BEBIDAS, CAIXA_INICIAL, DECORACOES, efeitosDecoracao, EQUIPAMENTOS, GARRAFAS_INICIAIS,
+import { AMPLIACOES_MERCADO, BEBIDAS, BEBIDAS_ATACADO, CAIXA_INICIAL, DECORACOES, efeitosDecoracao, EQUIPAMENTOS, GARRAFAS_INICIAIS,
   precoDecoracao, precoEquipamento, SUPRIMENTOS } from '../sim/catalogo_jogo.js';
 import { POSICOES_MERCADO, posicaoBalcao,posicaoDecoracao } from '../sim/layout_mercado.js';
 import { SETORES_MAPA, TIPOS_CARGA } from '../sim/mapa_vinicola.js';
 import { QUALIDADE } from '../render/motor.js';
 import { AREAS_ORGANIZACAO,montarOrganizador3D } from './organizador_3d.js';
 import { aceitaMadeira, BASES_MISTA, CULTURAS, LEVEDURAS, METODOS_CAFE, tituloReceita, usaCultura, UVAS } from '../sim/receitas_jogo.js';
-import { atividadeFuncionario, avancarVinicola, ampliarMercado, capacidadeMistura, comprarDecoracao, comprarEquipamento, comprarInsumo, comprarMaterial, configurarReceita, condicoesAdega, contratar, cotarMercado, dispensar,
+import { atividadeFuncionario, avancarVinicola, ampliarMercado, capacidadeMistura, comprarBebidaAtacado, comprarDecoracao, comprarEquipamento, comprarInsumo, comprarMaterial, configurarReceita, condicoesAdega, contratar, cotarMercado, dispensar,
   ESTILOS_VINICOLA, gravarVinicola, higienizar, lerVinicola, mercadoAberto, moverDecoracao, novaVinicola, opinarDemora, opinarEstoque, passarDia,
   instalarModuloAdega, MAX_TREINAMENTO, moverModuloAdega, pedirReinspecao, precoTreinamento, progressoValido, receitaAtiva,
   prepararAmostrasMesa, retirarAmostrasMesa, horaSolar, HORA_ABERTURA, SETORES, trabalhar, transferirSafra, treinar, vender } from '../sim/vinicola.js';
@@ -30,7 +30,7 @@ const CAMPOS_VISITA = ['lotes','estados','amostras','ensaios','decisoes','log','
 const ICONES = { gestao:'chart', compras:'cube', receitas:'clipboard', equipe:'people', mercado:'market', eventos:'flag', adega:'barrel', vinho:'bottle', personagem:'compass', saves:'clipboard', campo:'grape', cantina:'factory', lab:'flask',relatorios:'chart',degustacao:'bottle',terminal:'market',graficos:'gear',organizar:'cube' };
 const NAVEGACAO = { gestao:'Visão geral', compras:'Compras', equipe:'Equipe', mercado:'Mercado', personagem:'Personagem',
   receitas:'Receitas',adega:'Adega', eventos:'Eventos', vinho:'Perfil do vinho', saves:'Partidas',relatorios:'Relatórios',degustacao:'Degustação',terminal:'Computador do caixa',graficos:'Gráficos',organizar:'Organizar espaços' };
-const ABAS_COMPRAS = { equipamentos:'Equipamentos', insumos:'Insumos', decoracao:'Decoração' };
+const ABAS_COMPRAS = { equipamentos:'Equipamentos', insumos:'Insumos', atacado:'Atacado', decoracao:'Decoração' };
 const MENU_GESTAO = [
   {id:'gestao',nome:'Visão geral',abas:[['gestao','Resumo'],['relatorios','Relatórios'],['eventos','Inspeções e avaliações']]},
   {id:'receitas',nome:'Produção',abas:[['receitas','Receitas'],['adega','Adega'],['vinho','Perfil do vinho']]},
@@ -425,7 +425,7 @@ export class Jogo {
     const tipo = h('select',{id:'estilo-vinicola',name:'estilo'},...Object.entries(ESTILOS_VINICOLA).map(([id,d]) => h('option',{value:id},d.nome)));
     form.append(h('p',{class:'jogo-espaco-label'},`Espaço ${i+1}`),h('h3',{},'Abra sua vinícola'),
       anterior ? texto(`Ao começar, você substitui a partida ${anterior.jogo.nome} neste espaço.`) :
-        texto('Abra a loja, venda seu estoque e produza o primeiro lote com ajuda do tutorial.'),
+        texto('O caixa básico já está instalado. Comece vendendo o vinho da casa e produza o primeiro lote com ajuda do tutorial.'),
       h('div',{class:'jogo-estoque-inicial'},dado('Caixa',reais(CAIXA_INICIAL)),dado('Vinho',`${GARRAFAS_INICIAIS} garrafas`),dado('Uvas','48 kg')),
       h('details',{class:'jogo-config-inicio'},h('summary',{},'Configurar partida'),
         h('div',{class:'jogo-form'},h('label',{for:nome.id},'Nome da vinícola',nome),h('label',{for:tipo.id},'Primeiro vinho',tipo))),
@@ -633,10 +633,23 @@ export class Jogo {
         this.render();
         this.focar(`categoria-${id}`);
       },{ 'aria-pressed':String(categoria === id),'data-jogo-foco':`categoria-${id}` })));
-    const item = (id,nome,descricao,status,botao) => h('article',{class:'jogo-item-compra'},miniaturaCompra(id),
+    const item = (id,nome,descricao,status,botao) => h('article',{class:'jogo-item-compra'},id ? miniaturaCompra(id) :
+      h('div',{class:'jogo-miniatura-compra','aria-hidden':'true',style:'display:grid;place-items:center'},icone('bottle',40)),
       h('div',{class:'jogo-compra-info'},h('h4',{},nome),h('p',{},descricao)),
       h('small',{class:'jogo-compra-status'},status),botao);
     if (categoria === 'decoracao') return h('div',{class:'jogo-pilha'},categorias,this.decoracoes(s));
+    if (categoria === 'atacado') {
+      return h('div',{class:'jogo-pilha'},categorias,section('Bebidas de atacado',
+        texto('Compre caixas prontas para repor a loja sem produzir. Elas custam menos por garrafa, mas têm menos procura e agradam menos que as bebidas da casa. O preço de venda é ajustado em Loja → Vendas e preços.'),
+        h('div',{class:'jogo-catalogo-compras'},...Object.entries(BEBIDAS_ATACADO).map(([id,p]) => {
+          const nome = BEBIDAS[id].nome, {estoqueAtacado} = cotarMercado(s,id);
+          return item(null,nome,`Caixa de ${p.qtd} garrafas · ${reais(p.custo/p.qtd)} por unidade`,`${estoqueAtacado} de atacado à venda`,
+            bt(`Comprar caixa · ${reais(p.custo)}`,() => {
+              if (this.acao(() => comprarBebidaAtacado(s,id))) toast(`${p.qtd} garrafas de ${nome.toLowerCase()} adicionadas à loja.`);
+              this.focar(`atacado-${id}`);
+            },{disabled:s.caixa < p.custo,'aria-label':`Comprar caixa de ${nome}`,'data-jogo-foco':`atacado-${id}`}));
+        }))));
+    }
     if (categoria === 'insumos') {
       const receita = BEBIDAS[s.produto];
       const quantidade = receita.cultivo ? `${s.plantio[s.produto]} plantios disponíveis` : `${s.materia[s.produto]} em estoque`;
@@ -737,7 +750,7 @@ export class Jogo {
 
   precosMercado(s) {
     const id = this.bebidaPreco ?? s.produto;
-    const {estoque,precoReferencia} = cotarMercado(s,id);
+    const {estoque,estoqueAtacado,precoReferencia} = cotarMercado(s,id);
     const bebida = h('select',{id:'jogo-bebida-preco','data-jogo-foco':'bebida-preco',onchange:e => {
       this.bebidaPreco = e.target.value;
       this.render(); this.focar('bebida-preco');
@@ -748,7 +761,7 @@ export class Jogo {
       if (this.acao(() => { s.precos[id] = preco.valueAsNumber; })) toast('Preço atualizado.');
     }},h('label',{for:bebida.id},'Bebida',bebida),h('label',{for:preco.id},'Preço (R$)',preco),
     h('button',{type:'submit',class:'bt jogo-principal','data-jogo-foco':'salvar-preco'},'Salvar preço'));
-    return section('Preços de venda',form,texto(`${estoque} garrafas em estoque · Preço de referência ${reais(precoReferencia)}`));
+    return section('Preços de venda',form,texto(`${estoque} garrafas em estoque${estoqueAtacado ? ` (${estoqueAtacado} de atacado)` : ''} · Preço de referência ${reais(precoReferencia)}`));
   }
 
   adega(s) {

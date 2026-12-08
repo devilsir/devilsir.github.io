@@ -14,6 +14,54 @@ const postos = {
 };
 const corredores = { campo:5.0, cantina:3.55, lab:2.65, mercado:-4.65, adega:-2.42 };
 
+const caixaAlvo = new THREE.Box3(), centroAlvo = new THREE.Vector3();
+const margemOperador = .48;
+
+// Mede o objeto montado, inclusive quando o jogador move ou gira o equipamento.
+export function frenteEquipamento(objeto, origem, i, rotas, preferencia = 'frente') {
+  if (!objeto) return null;
+  for (let pai=objeto; pai && pai !== origem; pai=pai.parent) if (!pai.visible) return null;
+  objeto.updateWorldMatrix(true,false);
+  caixaAlvo.setFromObject(objeto).getCenter(centroAlvo);
+  if (caixaAlvo.isEmpty()) return null;
+  const a = origem.worldToLocal(new THREE.Vector3(caixaAlvo.min.x,0,caixaAlvo.min.z));
+  const b = origem.worldToLocal(new THREE.Vector3(caixaAlvo.max.x,0,caixaAlvo.max.z));
+  const minX = Math.min(a.x,b.x), maxX = Math.max(a.x,b.x);
+  const minZ = Math.min(a.z,b.z), maxZ = Math.max(a.z,b.z);
+  origem.worldToLocal(centroAlvo);
+  const {x,z} = centroAlvo;
+  const faixaX = Math.min(.84,(maxX-minX)*.36), faixaZ = Math.min(.75,(maxZ-minZ)*.36);
+  const desvio = [0,-1,1,-.52][i%4];
+  const lados = [[x+faixaX*desvio,maxZ+margemOperador],[x+faixaX*desvio,minZ-margemOperador],
+    [minX-margemOperador,z+faixaZ*desvio],[maxX+margemOperador,z+faixaZ*desvio]];
+  const ordem = preferencia === 'costas' ? [1,0,2,3] : preferencia === 'lateral' ? [3,2,0,1] : [0,2,3,1];
+  for (const k of ordem) {
+    const ponto = lados[k];
+    if (rotas?.contido && !rotas.contido(ponto)) continue;
+    const livre = rotas?.origemLivre(ponto) ?? ponto;
+    if (Math.hypot(livre[0]-ponto[0],livre[1]-ponto[1]) > .54) continue;
+    return [...livre,Math.atan2(livre[0]-x,livre[1]-z)];
+  }
+  return null;
+}
+
+const variar = (semente, ritmo) => ((Math.imul(semente ^ (ritmo+1429),1664525)+1013904223) >>> 0)/0x100000000;
+const gestos = {
+  plantar:['plantar','plantar','conferir','plantar'],
+  colher:['colher','colher','guardarCaixa','colher'],
+  analisar:['analisar','pipetar','examinar','analisar'],
+  operar:['ajustarPainel','operar','conferir','operar'],
+  envasar:['envasar','alinharFrasco','examinar','envasar'],
+  adega:['adega','regularValvula','conferir','adega'],
+  lavar:['lavar','lavar','enxaguar','lavar'],
+  atender:['atender','atender','conferir','atender'],
+  pegar:['pegar','alinharFrasco','pegar','conferir'],
+};
+const ferramentaEm = {
+  plantar:'plantar',colher:'colher',guardarCaixa:'colher',analisar:'analisar',pipetar:'analisar',examinar:'analisar',
+  envasar:'envasar',alinharFrasco:'envasar',adega:'adega',lavar:'lavar',enxaguar:'lavar',
+};
+
 function ferramenta(tarefa) {
   const objeto = grupo(tarefa);
   if (tarefa === 'plantar') {
@@ -111,7 +159,9 @@ export function pessoa3D(pessoa, setor) {
         assentoDistante = THREE.MathUtils.damp(assentoDistante,Number(altura != null),12,dt);
         simples.position.y = (alturaBanco-.838)*assentoDistante;
         membros.forEach(({ braco,quadril,joelho }, i) => {
-          braco.rotation.x = THREE.MathUtils.lerp(i && acao ? -.7 + Math.sin(t * 6)*.15 : i ? passo : -passo,.33,assentoDistante);
+          const doisBracos = ['lavar','enxaguar','adega','guardarCaixa','operar','envasar','alinharFrasco','atender'].includes(acao);
+          const trabalho = acao && (i || doisBracos) ? -.60 + Math.sin(t*(acao === 'atender' ? 12 : 5)+i)*.17 : i ? passo : -passo;
+          braco.rotation.x = THREE.MathUtils.lerp(trabalho,.33,assentoDistante);
           quadril.rotation.x = THREE.MathUtils.lerp(i ? -passo : passo,1.28,assentoDistante);
           joelho.rotation.x = -1.31*assentoDistante;
         });
@@ -129,28 +179,42 @@ export function equipe3D(setor, nomes, opcoes={}) {
     const modelo = pessoa3D(pessoa,setor);
     raiz.add(modelo.raiz);
     modelo.raiz.position.set(x,setor === 'adega' ? -2.82 : 0,opcoes.corredor ?? corredores[setor]);
-    return { pessoa,modelo,x,z,i,ritmo:velocidadeFuncionario(pessoa),ferramentas:new Map(),trajeto:[] };
+    return { pessoa,modelo,x,z,i,ritmo:velocidadeFuncionario(pessoa),ferramentas:new Map(),trajeto:[], desvio:variar(pessoa.semente,9) };
   });
   const mao = new THREE.Vector3();
   return {
     raiz,
     posicoes:() => equipe.filter(p => p.modelo.raiz.visible).map(p => p.modelo.raiz.position),
+    trabalhando:acao => equipe.some(p => p.acaoAtiva === acao),
     animar(anim, obterAtividade, externos=[]) {
       const ocupantes = [...externos,...equipe.filter(p => p.modelo.raiz.visible).map(p => p.modelo.raiz.position)];
       for (const posto of equipe) {
         const { pessoa,modelo,x,z,i,ritmo,ferramentas } = posto;
         const {fase,progresso,acao,bebida} = obterAtividade(pessoa);
+        posto.acaoAtiva = null;
         modelo.raiz.visible = fase !== 'entrega';
         if (!modelo.raiz.visible) continue;
         const pos = modelo.raiz.position;
         const corredor = opcoes.corredor ?? corredores[setor];
-        const ronda = Math.floor((anim.t+i*1.55)/8)%2;
-        const indo = ['ida','trabalho','posto'].includes(fase) || fase === 'espera' && ronda;
-        const alvo = opcoes.atividade?.(acao,bebida,i);
-        const destino = indo ? alvo?.slice(0,2) ?? (acao === 'lavar' ? [-4.22+i*.62,-3.31] : [x,z]) : [x,corredor+(i%2)*.62];
         const rotas = opcoes.rotas?.();
+        const ciclo = anim.t+posto.desvio*15;
+        const intervalo = 11+posto.desvio*5;
+        const ronda = Math.floor(ciclo/intervalo);
+        const circulando = fase === 'espera' && ciclo%intervalo > intervalo*.63;
+        const emServico = fase === 'ida' || fase === 'trabalho' || fase === 'posto';
+        const chaveAlvo = emServico && acao ? acao+':'+bebida : '';
+        if (chaveAlvo && (posto.chaveAlvo !== chaveAlvo || rotas !== posto.rotas || !posto.alvo && anim.t > (posto.reverAlvo ?? 0))) {
+          posto.alvo = opcoes.atividade?.(acao,bebida,i,rotas);
+          posto.chaveAlvo = chaveAlvo;
+          posto.reverAlvo = anim.t+1.25+posto.desvio;
+        }
+        if (!chaveAlvo) { posto.alvo = null; posto.chaveAlvo = ''; }
+        const alvo = posto.alvo;
+        const pausa = [x,corredor+(i%2)*.42];
+        const passeio = [x+(variar(pessoa.semente,ronda)-.5)*1.55,corredor+(i%2)*.42-.84];
+        const destino = emServico ? alvo?.slice(0,2) ?? [x,z] : circulando ? passeio : pausa;
         const chave = destino.join(',');
-        if (chave !== posto.destino || rotas !== posto.rotas || !posto.trajeto.length && anim.t > (posto.rever ?? 0)) {
+        if (chave !== posto.destino || rotas !== posto.rotas || !posto.temRota && anim.t > (posto.rever ?? 0)) {
           const origem = [pos.x,pos.z];
           const livre = rotas?.origemLivre(destino) ?? destino;
           const pontoLivre = rotas?.origemLivre(origem) ?? origem;
@@ -165,22 +229,33 @@ export function equipe3D(setor, nomes, opcoes={}) {
         const proximo = posto.trajeto[0];
         const xAntes = pos.x, zAntes = pos.z;
         if (proximo && Math.hypot(proximo[0]-pos.x,proximo[1]-pos.z) < .06) posto.trajeto.shift();
-        else if (proximo) passoPessoa(pos,proximo,1.72*ritmo*anim.dt,ocupantes,rotas);
+        else if (proximo) {
+          const passo = emServico ? 1.85+posto.desvio*.32 : .96+posto.desvio*.29;
+          passoPessoa(pos,proximo,passo*ritmo*anim.dt,ocupantes,rotas);
+        }
         const dx = pos.x-xAntes, dz = pos.z-zAntes;
         const velocidade = anim.dt ? Math.hypot(dx,dz)/anim.dt : 0;
-        const virada = alvo?.[2] ?? (setor === 'mercado' && i < 2 ? Math.PI : acao === 'lavar' ? Math.PI/2 : -.05);
-        if (velocidade > .05) modelo.raiz.rotation.y = Math.atan2(-dx,-dz);
-        else if (indo) modelo.raiz.rotation.y = virada;
-        const tarefa = fase === 'trabalho' && posto.temRota && !posto.trajeto.length && acao;
-        const pulso = modelo.animar({ ...anim,t:anim.t*ritmo },velocidade,tarefa,{acaoProgresso:progresso});
-        const mostraFerramenta = pulso && ['plantar','colher','analisar','adega','envasar','lavar'].includes(tarefa);
-        if (mostraFerramenta && !ferramentas.has(tarefa)) {
-          const acessorio = ferramenta(tarefa);
-          ferramentas.set(tarefa,acessorio);
+        const virada = alvo?.[2] ?? (setor === 'mercado' && i < 2 ? Math.PI : -.05);
+        const rot = modelo.raiz.rotation.y;
+        const desejo = velocidade > .05 ? Math.atan2(-dx,-dz) : emServico ? virada : Math.sin(ciclo*.62)*.42;
+        const giro = Math.atan2(Math.sin(desejo-rot),Math.cos(desejo-rot));
+        modelo.raiz.rotation.y += giro*(1-Math.exp(-13*anim.dt));
+        const tarefa = fase === 'trabalho' && posto.temRota && !posto.trajeto.length && velocidade < .08 && acao;
+        const tempoPose = anim.t*ritmo+posto.desvio*9;
+        posto.acaoAtiva = tarefa;
+        const variantes = tarefa ? gestos[tarefa] : null;
+        const gesto = variantes ? variantes[Math.floor(tempoPose/(1.05+posto.desvio*.31))%variantes.length] :
+          !emServico && velocidade < .05 && ciclo%17 < .95 ? 'conferir' : tarefa;
+        const pulso = modelo.animar({ ...anim,t:tempoPose },velocidade,gesto,
+          {acaoProgresso:progresso, postura:posto.desvio});
+        const idFerramenta = tarefa && (gesto === 'examinar' ? ferramentaEm[tarefa] : ferramentaEm[gesto]);
+        if (pulso && idFerramenta && !ferramentas.has(idFerramenta)) {
+          const acessorio = ferramenta(idFerramenta);
+          ferramentas.set(idFerramenta,acessorio);
           modelo.raiz.add(acessorio);
         }
         for (const [id,acessorio] of ferramentas) {
-          acessorio.visible = !!(mostraFerramenta && id === tarefa);
+          acessorio.visible = !!(pulso && id === idFerramenta);
           if (acessorio.visible) acessorio.position.copy(modelo.raiz.worldToLocal(pulso.getWorldPosition(mao)));
         }
       }

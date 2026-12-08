@@ -48,12 +48,19 @@ export const EQUIPAMENTOS = {
 };
 
 export const CAIXA_INICIAL = 15000;
+// A loja original começa com vinho suficiente para todo o movimento dos dias 1 a 3.
 export const ESTOQUE_INICIAL_VINHO = [
-  {garrafa:'bordalesa',rotulo:'casa',qtd:3},
-  {garrafa:'borgonha',rotulo:'botanic',qtd:3},
-  {garrafa:'renana',rotulo:'reserva',qtd:2},
-  {garrafa:'transparente',rotulo:'moderno',qtd:2},
+  {garrafa:'bordalesa',rotulo:'casa',qtd:60},
+  {garrafa:'borgonha',rotulo:'botanic',qtd:60},
+  {garrafa:'renana',rotulo:'reserva',qtd:60},
+  {garrafa:'transparente',rotulo:'moderno',qtd:60},
 ];
+export const BEBIDAS_ATACADO = {
+  vinho:{qtd:12,custo:204,qualidade:57},
+  cerveja:{qtd:24,custo:192,qualidade:61},
+  cachaca:{qtd:12,custo:216,qualidade:55},
+  refrigerante:{qtd:24,custo:144,qualidade:63},
+};
 export const GARRAFAS_INICIAIS = ESTOQUE_INICIAL_VINHO.reduce((total,{qtd}) => total+qtd,0);
 export const AMPLIACOES_MERCADO = [
   { nome:'Loja original', custo:0, area:123 },

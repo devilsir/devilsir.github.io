@@ -1,5 +1,5 @@
 import { BARRIS_VINHO, FECHAMENTOS_VINHO, GARRAFAS_VINHO, perfilVinho } from './vinho_perfis.js';
-import { AMPLIACOES_MERCADO, BEBIDAS, CAIXA_INICIAL, DECORACOES, efeitosDecoracao, EQUIPAMENTOS, ESTOQUE_INICIAL_VINHO, GARRAFAS_INICIAIS,
+import { AMPLIACOES_MERCADO, BEBIDAS, BEBIDAS_ATACADO, CAIXA_INICIAL, DECORACOES, efeitosDecoracao, EQUIPAMENTOS, ESTOQUE_INICIAL_VINHO, GARRAFAS_INICIAIS,
   SUPRIMENTOS, precoDecoracao, precoEquipamento } from './catalogo_jogo.js';
 import { normalizarOrganizacao } from './organizacao_vinicola.js';
 import { POSICOES_MERCADO, posicaoDisponivel, posicaoDecoracao,posicaoBalcao } from './layout_mercado.js';
@@ -76,7 +76,7 @@ export function novaVinicola(nome, tipo = 'tinto') {
     versao:4, produto:'vinho', dia:1, tempo:0, caixa:CAIXA_INICIAL, receita:0, despesa:0, vendidas:0, reputacao:60, tutorial:'ativo', ampliacaoMercado:0,
     movimentoDia:novoMovimentoDia(CAIXA_INICIAL),relatorios:[],amostrasMesa:[],
     precos:Object.fromEntries(Object.entries(BEBIDAS).map(([id,d]) => [id,d.preco])), demanda:0, materia,
-    plantio:zerar(BEBIDAS), suprimentos:zerar(SUPRIMENTOS), equipamentos:zerar(EQUIPAMENTOS),
+    plantio:zerar(BEBIDAS), suprimentos:zerar(SUPRIMENTOS), equipamentos:{...zerar(EQUIPAMENTOS),caixa:1},
     decoracoes:{ ...zerar(DECORACOES),plantas:1,tapete:1,quadros:1,degustacao:1 },
     posicoesDecoracao:zerar(POSICOES_MERCADO),organizacao:{},
     higiene:90, fiscal:{ proxima:5, infracoes:0, suspenso:false }, eventos:[], ultimaOpiniao:0,
@@ -86,7 +86,7 @@ export function novaVinicola(nome, tipo = 'tinto') {
       ({...perfilVinho({garrafa,rotulo}),bebida:'vinho',qtd,qualidade:76,safra:1})),
     equipe: Object.fromEntries(Object.keys(SETORES).map(id => [id, 0])),
     funcionarios: Object.fromEntries(Object.keys(SETORES).map(id => [id, []])), turnos:{}, ultimoTurno:{}, limpezaTarefas:{}, perfil:perfilVinho(),
-    diario:[`Você recebeu ${new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(CAIXA_INICIAL)}, 48 kg de uvas e ${GARRAFAS_INICIAIS} garrafas na loja para começar as vendas.`],
+    diario:[`Você recebeu ${new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(CAIXA_INICIAL)}, 48 kg de uvas e ${GARRAFAS_INICIAIS} garrafas de vinho na loja, além do caixa básico já instalado.`],
   };
 }
 
@@ -244,6 +244,18 @@ export function comprarInsumo(s,id) {
   if (p.cultivo) s.plantio[id] += 2;
   else s.materia[id] += 52;
   anotar(s,`Comprado: ${p.pacote}.`);
+  return true;
+}
+
+export function comprarBebidaAtacado(s,id) {
+  if (!Object.hasOwn(BEBIDAS_ATACADO,id)) return false;
+  const oferta = BEBIDAS_ATACADO[id], nome = BEBIDAS[id].nome;
+  if (!pagar(s,oferta.custo,'Compras',`Atacado · ${nome}`)) return false;
+  somarGarrafas(s.garrafas,{
+    ...perfilVinho({rotulo:'moderno',fecho:'rosca'}),
+    bebida:id,qualidade:oferta.qualidade,safra:0,origem:'atacado',variante:'Linha de atacado',
+  },oferta.qtd);
+  anotar(s,`Atacado: ${oferta.qtd} garrafas de ${nome.toLowerCase()} adicionadas à loja.`);
   return true;
 }
 
@@ -717,14 +729,17 @@ export function cotarMercado(s,bebida=null,envelhecido=null) {
   const estoque = grupos.reduce((n,g) => n+g.qtd,0);
   const base = BEBIDAS[bebida ?? s.produto].preco;
   const media = estoque ? grupos.reduce((n,g) => n+g.qtd*g.qualidade,0)/estoque : 74;
-  const precoReferencia = Math.round(base * (.85 + media / 500 + (envelhecido ? .12 : 0)));
+  const estoqueAtacado = grupos.reduce((n,g) => n+(g.origem === 'atacado' ? g.qtd : 0),0);
+  const proporcaoAtacado = estoque ? estoqueAtacado/estoque : 0;
+  const precoReferencia = Math.round(base * (.85 + media / 500 + (envelhecido ? .12 : 0)) * (1-.10*proporcaoAtacado));
   const reputacao = Math.round(18+(s.reputacao-50)*.4);
   const { atracao } = efeitosDecoracao(s);
   const vitrine = s.organizacao?.['mercado:vitrine']?.guardado ? 0 : s.equipamentos.vitrine;
   const movimento = 20 + s.dia%4*3 + reputacao + atracao + vitrine*5 + s.equipamentos.caixa*3 + s.ampliacaoMercado*5;
   const caro = bebida ? Math.max(0,s.precos[bebida]/precoReferencia-1.04) : 0;
-  const disponivel = mercadoAberto(s) ? Math.max(0,movimento-Math.ceil(caro*40)-s.demanda) : 0;
-  return { estoque,precoReferencia,disponivel,qtd:Math.min(estoque,disponivel) };
+  const procura = Math.floor(movimento*(1-.30*proporcaoAtacado));
+  const disponivel = mercadoAberto(s) ? Math.max(0,procura-Math.ceil(caro*40)-s.demanda) : 0;
+  return { estoque,estoqueAtacado,precoReferencia,disponivel,qtd:Math.min(estoque,disponivel) };
 }
 
 export function opinarEstoque(s,bebida) {
@@ -749,13 +764,16 @@ export function vender(s,limite=Infinity,envelhecido=null,bebida=s.produto,atend
   const { qtd:disponivel,precoReferencia } = cotarMercado(s,bebida,envelhecido);
   const qtd = Math.min(limite,disponivel);
   if (!qtd) return false;
-  let restante = qtd, pontos = 0;
-  for (const grupo of s.garrafas) {
+  let restante = qtd, pontos = 0, unidadesAtacado = 0;
+  // Dê preferência aos lotes da casa; a revenda serve para completar o estoque.
+  const ordem = [...s.garrafas].sort((a,b) => Number(a.origem === 'atacado')-Number(b.origem === 'atacado'));
+  for (const grupo of ordem) {
     if (grupo.bebida !== bebida || envelhecido != null && (grupo.barril !== 'inox') !== envelhecido) continue;
     const venda = Math.min(grupo.qtd,restante);
     grupo.qtd -= venda;
     restante -= venda;
     pontos += venda*grupo.qualidade;
+    if (grupo.origem === 'atacado') unidadesAtacado += venda;
     if (!restante) break;
   }
   s.garrafas = s.garrafas.filter(g => g.qtd > 0);
@@ -775,6 +793,8 @@ export function vender(s,limite=Infinity,envelhecido=null,bebida=s.produto,atend
     const { elogios } = efeitosDecoracao(s);
     if (caro || s.higiene < 58) {
       evento(s,'reclamacao','Reclamação de cliente',caro ? 'O preço ficou acima do valor percebido.' : 'O cliente reclamou da organização e limpeza da loja.',-4);
+    } else if (unidadesAtacado*2 >= qtd) {
+      evento(s,'reclamacao','Avaliação da linha comum','O cliente achou a bebida de atacado comum e disse preferir as bebidas da casa.',-1);
     } else if (qualidade+(degustou ? 3 : 0) >= 75-Math.min(elogios,8) || atendido) {
       const destaque = atendido ? 'O cliente elogiou o atendimento no balcão.'
         : degustou ? `O cliente gostou de provar ${BEBIDAS[bebida].nome.toLowerCase()} antes da compra.`
@@ -859,7 +879,8 @@ export function progressoValido(valor) {
       disponivelEm:Number.isFinite(l.disponivelEm) ? Math.max(0,l.disponivelEm*escalaDia) : undefined,
       barril:Object.hasOwn(BARRIS_VINHO,l.barril) ? l.barril : undefined,idade:inteiro(l.idade,5) || undefined,variante:variante(l) }));
   const garrafas = lista => (Array.isArray(lista) ? lista : []).filter(l => l?.qtd > 0).slice(0,500)
-    .map(l => ({ ...perfilVinho(l),...qtde(l),qualidade:inteiro(l.qualidade,100),variante:variante(l),safra:inteiro(l.safra,s.dia) }));
+    .map(l => ({ ...perfilVinho(l),...qtde(l),qualidade:inteiro(l.qualidade,100),variante:variante(l),
+      safra:inteiro(l.safra,s.dia),...(l.origem === 'atacado' ? {origem:'atacado'} : {}) }));
   for (const fase of ['fermentando','paraAdega','liberando','pronto']) {
     s[fase] = lotes(valor[fase]);
     if (fase !== 'fermentando') for (const lote of s[fase]) lote.barril ??= 'inox';

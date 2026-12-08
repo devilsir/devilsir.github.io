@@ -5,13 +5,13 @@ import { DECORACOES,efeitosDecoracao } from '../sim/catalogo_jogo.js';
 import { CORPO_BALCAO_MERCADO, ENTRADA_MERCADO as ENTRADA, ESCADA_ADEGA as ESCADA, FUNDOS_MERCADO,
   MOVEIS_MERCADO, PROFUNDIDADE_ADEGA as PROFUNDIDADE, distribuirGarrafasMercado, obstaculosAmpliacao, pontoDecoracao,
   posicaoBalcao,posicaoDecoracao,posicaoDecoracaoOriginal } from '../sim/layout_mercado.js';
-import { chaveGarrafas,obstaculosModulosAdega } from '../sim/adega.js';
+import { chaveGarrafas,obstaculosModulosAdega,POSICOES_ADEGA } from '../sim/adega.js';
 import { SETORES_MAPA } from '../sim/mapa_vinicola.js';
 import { montarCampus } from './campus_vinicola.js';
 import { acabamentoAdega, acabamentoEscada, acabamentoLoja, montarAmpliacoes, OBSTACULOS_ADEGA } from './ambiente_mercado.js';
 import { garrafasMercado } from './garrafas_mercado.js';
 import { montarEstocagemAdega } from './estocagem_adega.js';
-import { criarCaminhosMercado, dentroArea } from './caminhos_mercado.js';
+import { criarCaminhosArea, criarCaminhosMercado, dentroArea } from './caminhos_mercado.js';
 import { criarClientesMercado } from './clientes_mercado.js';
 import { montarDecoracoesMercado } from './decoracoes_mercado.js';
 import { etiqueta3D } from './etiqueta3d.js';
@@ -258,7 +258,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     return {...item.pos,angulo:giroOriginal+item.pos.giro*Math.PI/2};
   };
   let tempoMercado = 0, abertura = 0, chaveEquipe = '', chaveEstoque, equipes = [];
-  let layout, beneficios, caminhos, obstaculos = [], alas = [], modulosNoPorao = [];
+  let layout, beneficios, caminhos, caminhosAdega, chaveCaminhosAdega, obstaculos = [], alas = [], modulosNoPorao = [];
   const clientes = criarClientesMercado({ s,jogo,cena:g,mercado,rotas:() => caminhos,frasco:lote => garrafas.frasco(lote),atualizarMesa });
   const explorador = new ExploracaoLab(app,g,[],{
     local:'mercado', inicio:SETORES_MAPA[chegada].inicio,
@@ -339,6 +339,13 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     }
     equipamentosAdega.atualizar(s.equipamentos);
     modulosNoPorao = obstaculosModulosAdega(s);
+    const obstaculosAdega = [...modulosNoPorao,
+      ...OBSTACULOS_ADEGA.filter((_,i) => s.equipamentos[i === 0 ? 'lavagem' : 'climatizador'])];
+    const novoMapaAdega = JSON.stringify(obstaculosAdega);
+    if (novoMapaAdega !== chaveCaminhosAdega) {
+      chaveCaminhosAdega = novoMapaAdega;
+      caminhosAdega = criarCaminhosArea(obstaculosAdega,([x,z]) => x > -5.78 && x < 5.80 && z > -5.26 && z < .98);
+    }
     armazenamentoAdega(s);
     vitrine.visible = !!s.equipamentos.vitrine;
     caixaLoja.sincronizar();
@@ -363,7 +370,12 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
       }
       const pos = posicaoBalcao(s);
       return pos.guardado ? null : [...pontoDecoracao(pos,i ? -.61 : .51,-1.02),pos.angulo+Math.PI];
-    }} : {}));
+    }} : {rotas:() => caminhosAdega,atividade:(acao,bebida,i) => {
+      if (acao === 'lavar') return [-4.13,-3.12+(i%3)*.39,Math.PI/2];
+      const barris = Object.keys(s.modulosAdega).filter(id => s.modulosAdega[id].tipo === 'barris');
+      const pos = POSICOES_ADEGA[barris[i%barris.length]];
+      return pos ? [...pontoDecoracao(pos,[0,-.46,.49,-.83][i%4],.88),pos.angulo] : null;
+    }}));
     g.add(...equipes.map(equipe => equipe.raiz));
   }
 
