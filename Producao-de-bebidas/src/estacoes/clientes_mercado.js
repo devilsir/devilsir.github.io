@@ -5,9 +5,10 @@ import { cotarMercado, mercadoAberto, servirAmostraMesa, velocidadeFuncionario }
 import { chaveGarrafas } from '../sim/adega.js';
 import { caixa, grupo, torno } from '../render/kit.js';
 import { pessoa3D } from './pessoas_vinicola.js';
+import { passoPessoa } from './caminhos_mercado.js';
 
 const nomes = ['Marina','Ivo','Sara','João','Dandara','Miguel','Helena','Luan'];
-const filaEmPe = [[2.78,.84],[2.05,1.15],[3.34,1.65],[2.07,2.43]];
+const filaEmPe = [[2.78,.84],[2.05,1.15],[3.34,1.65],[2.07,2.43],[3.35,2.60],[2.05,3.22]];
 const saida = [1.94,8.17];
 const perfilTaca = [[0,0],[.041,0],[.041,.01],[.008,.013],[.008,.06],[.028,.073],[.048,.108],[.042,.163]];
 const smooth = THREE.MathUtils.smoothstep;
@@ -45,7 +46,8 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
     const pos = c.npc.raiz.position;
     const origem = caminhos.origemLivre([pos.x,pos.z]);
     pos.set(origem[0],0,origem[1]);
-    c.trajeto = caminhos.buscar(origem,c.destino) ?? [];
+    c.trajeto = caminhos.buscar(origem,c.destino);
+    c.reverCaminho = tempoAtual+1;
   }
 
   function chegar() {
@@ -79,7 +81,7 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
     const estante = mercado.pontoEstante(sala,sala ? Number(c.envelhecido) : Number(central),x,z);
     if (!estante) { c.frentePrateleira = posicaoBalcao(s).angulo; ir(c,'prateleira',destinoCaixa()); return; }
     c.frentePrateleira = estante.angulo;
-    ir(c,'prateleira',pontoDecoracao(estante,0,.88));
+    ir(c,'prateleira',pontoDecoracao(estante,(c.numero%3-1)*.52,.88));
   }
 
   function reservarMesa(c) {
@@ -286,7 +288,7 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
     }
   }
 
-  function atualizar(anim,beneficios,explorador) {
+  function atualizar(anim,beneficios,explorador,funcionarios=[]) {
     const { t,dt } = anim;
     tempoAtual = t;
     proximaChegada ??= t + .7;
@@ -296,18 +298,25 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
       const vitrine = s.organizacao?.['mercado:vitrine']?.guardado ? 0 : s.equipamentos.vitrine;
       proximaChegada = t + Math.max(2.7,9-s.reputacao*.05-vitrine*.45-s.equipamentos.caixa*.3-beneficios.atracao*.11);
     }
+    const ocupantes = [explorador.pos,...funcionarios,...pessoas.map(c => c.npc.raiz.position)];
     for (let i=pessoas.length-1;i>=0;i--) {
       const c = pessoas[i], { raiz } = c.npc, pos = raiz.position;
-      raiz.visible = explorador.pos.y < -.24 || Math.hypot(explorador.pos.x-pos.x,explorador.pos.z-pos.z) >= .36;
+      if (!c.trajeto && t >= c.reverCaminho) ir(c,c.fase,c.destino);
+      if (!c.trajeto) { animar(c,anim,0); continue; }
       const alvo = c.trajeto[0];
       let velocidade = 0;
       if (alvo) {
         const dx = alvo[0]-pos.x, dz = alvo[1]-pos.z, d = Math.hypot(dx,dz);
         const corrida = pos.z > 5.5 && (c.fase === 'entrando' && c.numero%4 === 2 || c.fase === 'saindo' && c.emocao === 'triste');
         const passo = (c.fase === 'sentando' || c.fase === 'levantando' ? .85 : corrida ? 3.05 : 1.65)*dt;
-        if (d <= passo+.015) { pos.set(alvo[0],0,alvo[1]); c.trajeto.shift(); }
-        else { pos.x += dx/d*passo; pos.z += dz/d*passo; velocidade = passo/dt; }
-        raiz.rotation.y = c.fase === 'sentando' ? c.anguloBanco : Math.atan2(-dx,-dz);
+        const x = pos.x, z = pos.z;
+        const acessoAssento = c.fase === 'sentando' || c.fase === 'levantando';
+        if (d <= .016) { c.trajeto.shift(); c.paradoDesde = null; }
+        else if (passoPessoa(pos,alvo,passo,ocupantes,acessoAssento ? null : rotas()) && dt) {
+          c.paradoDesde = null;
+          velocidade = Math.hypot(pos.x-x,pos.z-z)/dt;
+          raiz.rotation.y = c.fase === 'sentando' ? c.anguloBanco : Math.atan2(x-pos.x,z-pos.z);
+        } else if (!acessoAssento && t-(c.paradoDesde ??= t) > 2) { c.paradoDesde = null; ir(c,c.fase,c.destino); }
       } else if (c.fase === 'saindo') {
         descartar(c); pessoas.splice(i,1); continue;
       } else avancar(c,t);
@@ -370,7 +379,7 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
           if (mercado.pedido === c) mercado.pedido = null;
           ir(c,'caixa',destino);
         }
-        else if (c.trajeto.length) ir(c,c.fase,c.destino);
+        else if (c.trajeto?.length || !c.trajeto) ir(c,c.fase,c.destino);
       }
     },
     dispose() { pessoas.forEach(descartar); },

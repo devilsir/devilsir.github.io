@@ -9,7 +9,7 @@ import { montarCeuEFloresta,plantarArvore } from './ambiente.js';
 import { horaSolar } from '../sim/vinicola.js';
 import { FUNDOS_MERCADO } from '../sim/layout_mercado.js';
 import { posicaoEntrega,SETORES_MAPA,trajetoEntrega } from '../sim/mapa_vinicola.js';
-import { dentroArea } from './caminhos_mercado.js';
+import { criarCaminhosArea,dentroArea } from './caminhos_mercado.js';
 import { equipe3D,pessoa3D } from './pessoas_vinicola.js';
 
 const verde = 0x354e43, carvalho = 0x96704e;
@@ -136,6 +136,12 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   cantina.add(fabrica.cantina.grupo);
   let exibida = chaveInicial, carregando, descartado = false;
   let colisoesMoveis = [];
+  const caminhosEquipes = new Map();
+  const paraLocal = (id,x,z) => {
+    const [ox,oz] = SETORES_MAPA[id].origem;
+    const sinal = id === 'campo' ? 1 : -1;
+    return [(x-ox)*sinal,(z-oz)*sinal];
+  };
   function registrarSetor(id,estacao) {
     organizacao.remover(id);
     const prefixo = estacao.grupo.name.replace(/[^\w:-]/g,'');
@@ -269,6 +275,17 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   function atualizarColisoes() {
     if (laboratorio.grupo.parent === lab) organizacao.aplicar('lab');
     colisoesMoveis = IDS.flatMap(organizacao.obstaculos);
+    for (const id of IDS) {
+      const local = ([a,b,c,d]) => {
+        const p = paraLocal(id,a,c), q = paraLocal(id,b,d);
+        return [Math.min(p[0],q[0]),Math.max(p[0],q[0]),Math.min(p[1],q[1]),Math.max(p[1],q[1])];
+      };
+      const areas = [...(id === 'lab' ? colisoesLab : []),...organizacao.obstaculos(id)].map(local);
+      const chave = JSON.stringify(areas);
+      if (caminhosEquipes.get(id)?.chave === chave) continue;
+      const limite = local(SETORES_MAPA[id].area);
+      caminhosEquipes.set(id,{chave,rota:criarCaminhosArea(areas,([x,z]) => dentroArea(x,z,limite,-.23))});
+    }
   }
   atualizarColisoes();
   function sincronizar() {
@@ -282,7 +299,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       const chave = s.funcionarios[id].map(p => `${p.semente}:${p.treino}`).join('|');
       if (equipes.get(id)?.chave === chave) continue;
       equipes.get(id)?.modelo.dispose();
-      const modelo = equipe3D(id,s.funcionarios[id]);
+      const modelo = equipe3D(id,s.funcionarios[id],{rotas:() => caminhosEquipes.get(id)?.rota});
       locais[id].add(modelo.raiz);
       equipes.set(id,{chave,modelo});
     }
@@ -352,13 +369,21 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
         estacao.grupo.visible = distancia < 27**2;
         if (campus.visible && distancia < 17**2) atualizarArvore(estacao.grupo,anim);
       }
-      for (const [id,{modelo}] of equipes) modelo.animar(anim,p => jogo.atividadeEquipe(s,id,p));
+      const jogador = jogo.app.estacao?.explorador?.pos;
+      for (const [id,{modelo}] of equipes) {
+        const perto = jogador && dentroArea(jogador.x,jogador.z,SETORES_MAPA[id].area);
+        const [x,z] = perto ? paraLocal(id,jogador.x,jogador.z) : [0,0];
+        modelo.animar(anim,p => jogo.atividadeEquipe(s,id,p),perto ? [{x,y:jogador.y,z}] : []);
+      }
       for (const e of s.entregas) {
         const c = cargas.get(e.id);
         if (!c) continue;
         const volta = s.tempo >= e.fim;
         const fracao = volta ? (e.retorno-s.tempo)/(e.retorno-e.fim) : (s.tempo-e.inicio)/(e.fim-e.inicio);
-        const {x,y,z,angulo} = posicaoEntrega(c.trajeto,fracao);
+        let {x,y,z,angulo} = posicaoEntrega(c.trajeto,fracao);
+        if (Math.abs(y) < .06 && Math.abs(z-10) < .04) {
+          z += volta ? -.55 : .55;
+        }
         const pos = c.npc.raiz.position;
         const passo = c.iniciada ? 1-Math.exp(-12*anim.dt) : 1;
         pos.set(pos.x+(x-pos.x)*passo,pos.y+(y-pos.y)*passo,pos.z+(z-pos.z)*passo);

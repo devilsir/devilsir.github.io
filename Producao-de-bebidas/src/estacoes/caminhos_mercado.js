@@ -22,10 +22,13 @@ function cruzaArea(a,b,area) {
 
 export function criarCaminhosMercado(decoracoes,nivel=0,moveis=MOVEIS_MERCADO.map(movel => movel.area),alas=obstaculosAmpliacao(nivel)) {
   const dentroMercado = ([x,z]) => x >= -5.83 && x <= 5.88 && z >= -FUNDOS_MERCADO[nivel]+.17 && z <= 8.28;
-  const margem = .22;
   const materiais = [...moveis,...decoracoes,...alas,
     [-6.25,-1.12,ENTRADA_MERCADO-.10,ENTRADA_MERCADO+.10],
     [1.12,6.25,ENTRADA_MERCADO-.10,ENTRADA_MERCADO+.10]];
+  return criarCaminhosArea(materiais,dentroMercado,.22);
+}
+
+export function criarCaminhosArea(materiais,dentroMercado,margem=.19) {
   const areas = materiais.map(([a,b,c,d]) => [a-margem,b+margem,c-margem,d+margem]);
   const livre = (a,b) => !areas.some(area => cruzaArea(a,b,area));
   const e = .027;
@@ -43,7 +46,7 @@ export function criarCaminhosMercado(decoracoes,nivel=0,moveis=MOVEIS_MERCADO.ma
   }
 
   return {
-    origemLivre,
+    origemLivre,livre,
     buscar(origem, destino) {
       if (livre(origem,destino)) return [destino];
       const custo = cantos.map(p => livre(origem,p) ? distancia(origem,p) : Infinity);
@@ -69,4 +72,24 @@ export function criarCaminhosMercado(decoracoes,nivel=0,moveis=MOVEIS_MERCADO.ma
       return trajeto;
     },
   };
+}
+
+export function passoPessoa(pos,alvo,distancia,ocupantes,rota) {
+  const dx = alvo[0]-pos.x, dz = alvo[1]-pos.z, falta = Math.hypot(dx,dz);
+  if (falta < .005 || distancia <= 0) return 0;
+  const passo = Math.min(distancia,falta), ux = dx/falta, uz = dz/falta;
+  const origem = [pos.x,pos.z];
+  for (const desvio of [0,.80,-.80,Math.PI/2,-Math.PI/2]) {
+    const c = Math.cos(desvio), s = Math.sin(desvio);
+    const x = pos.x+passo*(ux*c-uz*s), z = pos.z+passo*(uz*c+ux*s);
+    if (rota && !rota.livre(origem,[x,z])) continue;
+    const impedido = ocupantes.some(outro => {
+      if (outro === pos || Math.abs(outro.y-pos.y) > .6) return false;
+      const antes = Math.hypot(pos.x-outro.x,pos.z-outro.z);
+      const depois = Math.hypot(x-outro.x,z-outro.z);
+      return depois < .53 && depois < antes-.0001;
+    });
+    if (!impedido) { pos.x=x; pos.z=z; return passo; }
+  }
+  return 0;
 }

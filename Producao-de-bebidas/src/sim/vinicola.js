@@ -692,6 +692,12 @@ export function atividadeFuncionario(s,setor,pessoa,{ vendasNoLocal=false, atend
   }
   if (setor === 'mercado' && vendasNoLocal && mercadoAberto(s)) {
     if (pessoa.pago !== s.dia && s.garrafas.length && s.caixa < SETORES[setor].diaria) return { fase:'espera',texto:'Aguardando saldo para a diária',progresso:0 };
+    const indice = s.funcionarios.mercado.indexOf(pessoa);
+    if (indice > 0) {
+      const repondo = s.garrafas.length && Math.floor((s.tempo+indice*2.15)/6)%2;
+      return repondo ? {fase:'trabalho',texto:'Organizando as prateleiras',progresso:0,acao:'pegar'}
+        : {fase:'espera',texto:'Circulando pela loja',progresso:0};
+    }
     return { fase:atendendo ? 'trabalho' : 'posto',texto:atendendo ? 'Atendendo no balcão' : 'No caixa, aguardando clientes',progresso:0,acao:'atender' };
   }
   const pendentes = TAREFAS[setor].filter(id => pessoa.feitos[id] !== s.dia);

@@ -31,6 +31,14 @@ const ICONES = { gestao:'chart', compras:'cube', receitas:'clipboard', equipe:'p
 const NAVEGACAO = { gestao:'Visão geral', compras:'Compras', equipe:'Equipe', mercado:'Mercado', personagem:'Personagem',
   receitas:'Receitas',adega:'Adega', eventos:'Eventos', vinho:'Perfil do vinho', saves:'Partidas',relatorios:'Relatórios',degustacao:'Degustação',terminal:'Computador do caixa',graficos:'Gráficos',organizar:'Organizar espaços' };
 const ABAS_COMPRAS = { equipamentos:'Equipamentos', insumos:'Insumos', decoracao:'Decoração' };
+const MENU_GESTAO = [
+  {id:'gestao',nome:'Visão geral',abas:[['gestao','Resumo'],['relatorios','Relatórios'],['eventos','Inspeções e avaliações']]},
+  {id:'receitas',nome:'Produção',abas:[['receitas','Receitas'],['adega','Adega'],['vinho','Perfil do vinho']]},
+  {id:'compras',nome:'Compras',abas:[['compras','Compras']]},
+  {id:'equipe',nome:'Equipe',abas:[['equipe','Equipe']]},
+  {id:'mercado',nome:'Loja',abas:[['mercado','Vendas e preços'],['degustacao','Degustação'],['terminal','Caixa'],['organizar','Organizar em 3D']]},
+  {id:'saves',nome:'Opções',abas:[['saves','Partidas'],['personagem','Personagem'],['graficos','Gráficos']]},
+];
 const EDITOR_PERSONAGEM = {
   'Rosto': { rosto:'Formato do rosto', olhos:'Formato dos olhos', iris:'Cor dos olhos', pele:'Tom de pele',
     sobrancelha:'Formato das sobrancelhas', nariz:'Formato do nariz', boca:'Expressão da boca', labios:'Formato dos lábios', marcas:'Marcas faciais' },
@@ -136,6 +144,7 @@ export class Jogo {
 
   irTab(tab, foco) {
     if (tab === 'organizar') { this.abrirOrganizacao(); return; }
+    if (tab === 'equipe' && foco?.startsWith('contratar-')) this.filtroEquipe = foco.slice('contratar-'.length);
     this.tab = tab;
     this.render();
     this.focar(foco ?? `nav-${tab}`);
@@ -186,15 +195,15 @@ export class Jogo {
     const diarioAberto = !!this.corpo.querySelector('.jogo-diario-card[open]');
     const s = this.dados.atual;
     if (this.tab === 'novo') { limpar(this.corpo).append(this.inicio(this.slotNovo)); return; }
-    const principais = s ? ['gestao','receitas','compras','equipe','mercado','personagem'] : ['saves','personagem'];
-    const outras = ['adega','degustacao','relatorios','eventos','vinho','organizar','graficos','saves'];
-    const aba = (id,nome=NAVEGACAO[id]) => bt([icone(ICONES[id],16),nome], () => this.irTab(id), {
-      tipo:id === this.tab ? 'jogo-ativa' : '', 'aria-current':id === this.tab ? 'page' : null, 'data-jogo-foco':`nav-${id}`,
-    });
-    const mais = s && h('details',{class:'jogo-mais'},h('summary',{class:'bt','data-jogo-foco':outras.includes(this.tab) ? `nav-${this.tab}` : null},
-      outras.includes(this.tab) ? NAVEGACAO[this.tab] : 'Mais'),h('div',{class:'jogo-mais-opcoes'},...outras.map(id => aba(id))));
-    limpar(this.corpo).append(h('nav',{class:'jogo-tabs','aria-label':'Áreas da vinícola'},
-      ...principais.map(id => aba(id)),mais));
+    const grupo = MENU_GESTAO.find(g => g.abas.some(([id]) => id === this.tab));
+    const aba = (id,nome,ativo,principal=false) => bt([principal && icone(id === 'saves' && s ? 'gear' : ICONES[id],16),nome],
+      () => this.irTab(id),{tipo:ativo ? 'jogo-ativa' : '', 'aria-current':ativo ? (principal && id !== this.tab ? 'true' : 'page') : null,
+        'data-jogo-foco':principal && s && grupo?.id === id && grupo.abas.length > 1 ? null : `nav-${id}`});
+    const topo = s ? MENU_GESTAO.map(({id,nome}) => aba(id,nome,id === grupo?.id,true)) :
+      ['saves','personagem'].map(id => aba(id,NAVEGACAO[id],this.tab === id,true));
+    limpar(this.corpo).append(h('div',{class:'jogo-navegacao'},h('nav',{class:'jogo-tabs','aria-label':'Áreas da vinícola'},...topo),
+      s && grupo?.abas.length > 1 && h('nav',{class:'jogo-subnav','aria-label':grupo.nome},
+        ...grupo.abas.map(([id,nome]) => aba(id,nome,this.tab === id)))));
     if (this.tab === 'personagem') { this.corpo.append(this.personagem()); return; }
     if (this.tab === 'saves') { this.corpo.append(this.partidas()); return; }
     if (this.tab === 'graficos') { this.corpo.append(this.graficos()); return; }
@@ -202,7 +211,7 @@ export class Jogo {
 
     this.corpo.append(h('section',{ class:'jogo-resumo','aria-label':'Resumo da vinícola' },
       h('div',{},h('h3',{},s.nome),h('p',{},this.relogioJogo(),` · ${BEBIDAS[s.produto].nome}`)),
-      dado('Caixa',reais(s.caixa)),this.tab === 'gestao' && bt('Avançar 1 dia',() => this.avancarDia(s),{'data-jogo-foco':'avancar-dia'})));
+      dado('Caixa',reais(s.caixa)),this.tab === 'gestao' && bt('Avançar 1 dia',() => this.avancarDia(s),{tipo:'mini','data-jogo-foco':'avancar-dia'})));
     const exibirGuia = this.tab === 'gestao' || s.tutorial === 'ativo' && ['compras','equipe','mercado'].includes(this.tab);
     if (exibirGuia) this.corpo.append(this.guia(s));
     if (this.tab === 'equipe') this.corpo.append(this.equipe(s));
@@ -487,7 +496,7 @@ export class Jogo {
           : cantinaPronta ? 'Visitar cantina' : 'Ver equipe da cantina',proximoLote],
       feito:['Você iniciou sua vinícola','As primeiras garrafas foram vendidas e o lote está em andamento. Quando estiver pronto para análise, use vidraria, reagentes e um turno no laboratório. Depois, compre a envasadora e as embalagens para engarrafar.',
         'Concluir tutorial',() => { this.acao(() => { s.tutorial = 'concluido'; }); this.focar('reabrir-guia'); }],
-      concluido:['Próximos passos','Acompanhe o lote na Visão geral. Use Compras para equipar as próximas etapas, Equipe para delegar turnos e Mercado para visitar a loja e ajustar os preços.',
+      concluido:['Próximos passos','Acompanhe o lote na Visão geral. Use Compras para equipar as próximas etapas, Equipe para delegar turnos e Loja para ajustar os preços.',
         'Fechar guia',() => { this.exibirGuiaCompleto = false; this.render(); this.focar('reabrir-guia'); }],
     };
     const [titulo,instrucao,acao,clicar] = passos[passo];
@@ -546,19 +555,25 @@ export class Jogo {
         h('ol',{class:'jogo-fluxo'},...fases.map(([ic,titulo,quantidade,ativo]) => h('li',{class:ativo ? 'com-estoque' : ''},
         icone(ic,19),h('span',{},titulo),h('strong',{},quantidade)))),
         proximo && s.tutorial !== 'ativo' && h('div',{class:'jogo-proximo'},texto(proximo[0]),bt(proximo[1],proximo[2],{tipo:'mini'}))),
-      section('Mapa da vinícola',texto('As áreas se conectam pelo pátio central. Siga as placas ou use um dos atalhos.'),
+      section('Visitas e turnos',
         h('div',{class:'jogo-setores'},...setores)),
       s.entregas.some(e => !e.entregue) && section('Entregas em trânsito',h('ul',{class:'jogo-diario'},...s.entregas.filter(e => !e.entregue).map(e =>
         h('li',{},`${e.nome} · ${TIPOS_CARGA[e.tipo]} · ${SETORES_MAPA[e.origem].nome} → ${SETORES_MAPA[e.destino].nome}`)))),
-      Object.values(s.equipe).some(Boolean) && section('Equipe em atividade',h('div',{class:'jogo-equipe-ao-vivo'},
+      Object.values(s.equipe).some(Boolean) && h('details',{class:'jogo-card jogo-diario-card'},h('summary',{},'Equipe em atividade'),h('div',{class:'jogo-equipe-ao-vivo'},
         ...Object.entries(s.funcionarios).flatMap(([id,pessoas]) => pessoas.map(pessoa => h('article',{},
           h('strong',{},pessoa.nome),h('small',{},SETORES[id].nome),this.linhaAtividade(s,id,pessoa)))))),
       h('details',{class:'jogo-card jogo-diario-card',open:diarioAberto},h('summary',{},'Diário da vinícola'),h('ul',{class:'jogo-diario'},...s.diario.map(x => h('li',{},x)))));
   }
 
   equipe(s) {
-    return section('Equipe e treinamento',texto('A equipe usa os equipamentos e insumos disponíveis a cada dia. Cada nível de treinamento aumenta o ritmo de trabalho em 25%.'),
-      ...Object.entries(SETORES).map(([id,setor]) => h('div',{class:'jogo-funcionarios'},h('div',{class:'jogo-linha'},
+    const area = this.filtroEquipe ?? 'todos';
+    const seletor = h('select',{id:'jogo-filtro-equipe','data-jogo-foco':'filtro-equipe',onchange:e => {
+      this.filtroEquipe = e.target.value;
+      this.render(); this.focar('filtro-equipe');
+    }},h('option',{value:'todos',selected:area === 'todos'},'Todas as áreas'),
+    ...Object.entries(SETORES).map(([id,setor]) => h('option',{value:id,selected:area === id},setor.nome)));
+    return section('Equipe e treinamento',h('div',{class:'jogo-filtros'},h('label',{for:seletor.id},'Área',seletor)),
+      ...Object.entries(SETORES).filter(([id]) => area === 'todos' || area === id).map(([id,setor]) => h('div',{class:'jogo-funcionarios'},h('div',{class:'jogo-linha'},
         h('div',{},h('strong',{},setor.nome),h('p',{},`${setor.cargo} · ${s.equipe[id]}/4 · ${reais(setor.diaria)}/dia por pessoa`)),
         bt(`Contratar · ${reais(setor.entrada)}`,() => this.acao(() => contratar(s,id)),{disabled:s.equipe[id]>=4 || s.caixa < setor.entrada,
           'aria-label':`Contratar em ${setor.nome.toLowerCase()}`,'data-jogo-foco':`contratar-${id}`})),
@@ -568,7 +583,8 @@ export class Jogo {
           h('div',{class:'jogo-acoes'},bt(p.treino === MAX_TREINAMENTO ? 'Treinamento completo' : `Treinar · ${reais(precoTreinamento(id,p))}`,
             () => this.acao(() => treinar(s,id,i)),{tipo:'mini','aria-label':`Treinar ${p.nome}`,'data-jogo-foco':`treino-${id}-${i}`,
               disabled:p.treino >= MAX_TREINAMENTO || s.caixa < precoTreinamento(id,p)}),
-          bt('Dispensar',() => this.acao(() => dispensar(s,id,i)),{tipo:'mini','aria-label':`Dispensar ${p.nome}` })))))));
+          h('details',{class:'jogo-acoes-funcionario'},h('summary',{},'Mais ações'),
+            bt('Dispensar',() => this.acao(() => dispensar(s,id,i)),{tipo:'mini','aria-label':`Dispensar ${p.nome}`}))))))));
   }
 
   receitas(s) {
@@ -707,27 +723,32 @@ export class Jogo {
           bt('Decorar loja',() => this.abrirCompras('decoracao')),
           !s.equipamentos.caixa && bt('Comprar caixa',() => this.abrirCompras('equipamentos','mercado','equip-caixa')),
           s.fiscal.suspenso && bt('Ver interdição',() => this.irTab('eventos'))),
-        texto(s.fiscal.suspenso ? 'As vendas estão suspensas até a reinspeção.' : mercadoAberto(s)
-          ? 'Os clientes compram na loja ou são atendidos por funcionários ao avançar o dia.'
-          : 'Compre o caixa e leitor de códigos para começar a vender.')),
+        s.fiscal.suspenso && texto('As vendas estão suspensas até a reinspeção.')),
+      this.precosMercado(s),
       section('Ampliação da loja',h('div',{class:'jogo-linha'},
         h('div',{},h('strong',{},`${ala.nome} · ${ala.area} m²`),h('p',{},proxima
           ? `Próxima ampliação: ${proxima.nome}. Abre mais ${proxima.area-ala.area} m² e acrescenta prateleiras e espaço para clientes.`
           : 'O salão de vinhos e a galeria já estão abertos.')),
         proxima && bt(`Ampliar · ${reais(proxima.custo)}`,() => this.acao(() => ampliarMercado(s)),
           {tipo:'jogo-principal',disabled:s.caixa < proxima.custo,'aria-label':'Ampliar mercado','data-jogo-foco':'ampliar-mercado'}))),
-      h('details',{class:'jogo-card jogo-diario-card'},h('summary',{},'Preços e estoque por bebida'),...Object.entries(BEBIDAS).map(([id,b]) => {
-        const { estoque,precoReferencia } = cotarMercado(s,id);
-        const campo = h('input',{id:`preco-${id}`,type:'number',value:s.precos[id],min:4,max:200,step:1});
-        campo.onchange = () => {
-          s.precos[id] = Math.max(4,Math.min(200,Math.round(Number(campo.value) || s.precos[id])));
-          campo.value = s.precos[id];
-          this.persistir();
-        };
-        return h('div',{class:'jogo-linha jogo-preco'},h('div',{},h('strong',{},b.nome),h('p',{},`${estoque} em estoque · Referência ${reais(precoReferencia)}`)),
-          h('label',{for:campo.id},'Preço (R$)',campo));
-      })),
-      section('Balanço',h('div',{class:'jogo-indicadores'},dado('Receita',reais(s.receita)),dado('Despesa',reais(s.despesa)),dado('Vendas acumuladas',`${s.vendidas} garrafas`))));
+      h('details',{class:'jogo-card jogo-diario-card'},h('summary',{},'Balanço acumulado'),
+        h('div',{class:'jogo-indicadores'},dado('Receita',reais(s.receita)),dado('Despesa',reais(s.despesa)),dado('Vendas',`${s.vendidas} garrafas`))));
+  }
+
+  precosMercado(s) {
+    const id = this.bebidaPreco ?? s.produto;
+    const {estoque,precoReferencia} = cotarMercado(s,id);
+    const bebida = h('select',{id:'jogo-bebida-preco','data-jogo-foco':'bebida-preco',onchange:e => {
+      this.bebidaPreco = e.target.value;
+      this.render(); this.focar('bebida-preco');
+    }},...Object.entries(BEBIDAS).map(([val,b]) => h('option',{value:val,selected:id === val},b.nome)));
+    const preco = h('input',{id:'jogo-preco-venda',type:'number',value:s.precos[id],min:4,max:200,step:1,required:true});
+    const form = h('form',{class:'jogo-form jogo-form-preco',onsubmit:e => {
+      e.preventDefault();
+      if (this.acao(() => { s.precos[id] = preco.valueAsNumber; })) toast('Preço atualizado.');
+    }},h('label',{for:bebida.id},'Bebida',bebida),h('label',{for:preco.id},'Preço (R$)',preco),
+    h('button',{type:'submit',class:'bt jogo-principal','data-jogo-foco':'salvar-preco'},'Salvar preço'));
+    return section('Preços de venda',form,texto(`${estoque} garrafas em estoque · Preço de referência ${reais(precoReferencia)}`));
   }
 
   adega(s) {
@@ -736,18 +757,24 @@ export class Jogo {
     const lotes = [...s.paraAdega.map(lote => ({ lote, estado:'Aguardando turno' })),
       ...s.liberando.map(lote => ({ lote, estado:`${POSICOES_ADEGA[lote.modulo]?.nome ?? 'Barris'} · pronto no dia ${lote.dia}` }))];
     const guardadas = Object.values(s.modulosAdega).reduce((n,m) => n+m.estoque.reduce((q,l) => q+l.qtd,0),0);
+    const painel = this.painelAdega ?? 'lotes';
+    const abas = h('div',{class:'jogo-compras-tabs',role:'group','aria-label':'Gestão da adega'},
+      ...[['lotes','Maturação'],['armazenamento','Armazenamento'],['clima','Clima e manutenção']].map(([id,rotulo]) =>
+        bt(rotulo,() => { this.painelAdega = id; this.render(); this.focar(`adega-${id}`); },
+          {'aria-pressed':String(painel === id),'data-jogo-foco':`adega-${id}`})));
     return h('div',{class:'jogo-pilha'},
       section('Adega do mercado',h('div',{class:'jogo-indicadores'},dado('Vinhos comuns',`${comuns} garrafas`),
         dado('Em maturação',L(s.liberando)),dado('Safras guardadas',`${guardadas} garrafas`)),
         h('div',{class:'jogo-acoes jogo-acoes-adega'},bt('Descer à adega',() => this.visitar('adega'),{tipo:'jogo-principal'}),
           bt(s.turnos.adega ? 'Turno reservado' : 'Assumir turno na adega',() => this.acao(() => trabalhar(s,'adega')),
             {disabled:!!s.turnos.adega || Object.values(s.turnos).filter(Boolean).length >= 2}))),
-      section('Clima e manutenção',h('div',{class:'jogo-indicadores'},
+      abas,
+      painel === 'clima' && section('Clima e manutenção',h('div',{class:'jogo-indicadores'},
         dado(s.equipamentos.higrometro ? 'Temperatura' : 'Temperatura estimada',`${temperatura} °C`),dado('Umidade',`${umidade}%`),
         dado('Bônus na maturação',`+${bonus} qualidade`)),
         h('div',{class:'jogo-acoes jogo-acoes-adega'},bt('Equipar adega',() => this.abrirCompras('equipamentos','adega')))),
-      this.organizarAdega(s),
-      section('Lotes de maturação',lotes.length ? lotes.map(({lote,estado}) => h('div',{class:'jogo-linha'},
+      painel === 'armazenamento' && this.organizarAdega(s),
+      painel === 'lotes' && section('Lotes de maturação',lotes.length ? lotes.map(({lote,estado}) => h('div',{class:'jogo-linha'},
         h('strong',{},BARRIS_VINHO[lote.barril].nome),h('span',{},lote.safra ? `Safra do dia ${lote.safra} · ${L([lote])}` : L([lote])),h('span',{},estado)))
         : texto('Os lotes escolhidos para amadurecer em madeira passam pela adega depois da análise.')));
   }
@@ -983,6 +1010,9 @@ export class Jogo {
     this.atualizarEm = null;
     this.categoriaCompras = 'equipamentos';
     this.filtroCompras = 'todos';
+    this.filtroEquipe = 'todos';
+    this.bebidaPreco = null;
+    this.painelAdega = 'lotes';
     this.exibirGuiaCompleto = false;
     this.diaRelatorio = null;
     this.abrir('gestao');

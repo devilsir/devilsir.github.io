@@ -3,6 +3,7 @@ import { caixa, cilindro, esfera, grupo } from '../render/kit.js';
 import { velocidadeFuncionario } from '../sim/vinicola.js';
 import { CORPO_BALCAO_MERCADO } from '../sim/layout_mercado.js';
 import { criarExplorador, OPCOES_PERSONAGEM } from './explorador_quimicraft.js';
+import { passoPessoa } from './caminhos_mercado.js';
 
 const postos = {
   campo: [[-1.7,1.7],[.3,1.65],[1.7,1.65],[-2.9,1.7]],
@@ -127,35 +128,51 @@ export function equipe3D(setor, nomes, opcoes={}) {
     const [x,z] = (opcoes.postos ?? postos[setor])[i];
     const modelo = pessoa3D(pessoa,setor);
     raiz.add(modelo.raiz);
-    return { pessoa,modelo,x,z,i,ritmo:velocidadeFuncionario(pessoa),ferramentas:new Map(),inicializado:false };
+    modelo.raiz.position.set(x,setor === 'adega' ? -2.82 : 0,opcoes.corredor ?? corredores[setor]);
+    return { pessoa,modelo,x,z,i,ritmo:velocidadeFuncionario(pessoa),ferramentas:new Map(),trajeto:[] };
   });
   const mao = new THREE.Vector3();
   return {
     raiz,
-    animar(anim, obterAtividade) {
+    posicoes:() => equipe.filter(p => p.modelo.raiz.visible).map(p => p.modelo.raiz.position),
+    animar(anim, obterAtividade, externos=[]) {
+      const ocupantes = [...externos,...equipe.filter(p => p.modelo.raiz.visible).map(p => p.modelo.raiz.position)];
       for (const posto of equipe) {
         const { pessoa,modelo,x,z,i,ritmo,ferramentas } = posto;
         const {fase,progresso,acao,bebida} = obterAtividade(pessoa);
         modelo.raiz.visible = fase !== 'entrega';
         if (!modelo.raiz.visible) continue;
-        const trabalhando = fase === 'trabalho';
         const pos = modelo.raiz.position;
         const corredor = opcoes.corredor ?? corredores[setor];
-        const caminho = fase === 'ida' ? progresso : fase === 'volta' ? 1-progresso : fase === 'espera' ? 0 : 1;
+        const ronda = Math.floor((anim.t+i*1.55)/8)%2;
+        const indo = ['ida','trabalho','posto'].includes(fase) || fase === 'espera' && ronda;
         const alvo = opcoes.atividade?.(acao,bebida,i);
-        const xPosto = alvo?.[0] ?? (acao === 'lavar' ? -4.47+i*.14 : x);
-        const xAlvo = THREE.MathUtils.lerp(x+(i%2 ? .44 : -.44),xPosto,Math.min(1,caminho*2));
-        const zPosto = alvo?.[1] ?? (acao === 'lavar' ? -3.2+i*.16 : z);
-        const zAlvo = THREE.MathUtils.lerp(corredor,zPosto,Math.max(0,caminho*2-1));
-        const dx = xAlvo-pos.x, dz = zAlvo-pos.z;
-        const caminhando = posto.inicializado && (fase === 'ida' || fase === 'volta') && Math.hypot(dx,dz) > .04;
-        const passo = posto.inicializado ? 1-Math.exp(-9*anim.dt) : 1;
-        pos.set(pos.x+dx*passo,setor === 'adega' ? -2.82 : 0,pos.z+dz*passo);
-        posto.inicializado = true;
+        const destino = indo ? alvo?.slice(0,2) ?? (acao === 'lavar' ? [-4.22+i*.62,-3.31] : [x,z]) : [x,corredor+(i%2)*.62];
+        const rotas = opcoes.rotas?.();
+        const chave = destino.join(',');
+        if (chave !== posto.destino || rotas !== posto.rotas || !posto.trajeto.length && anim.t > (posto.rever ?? 0)) {
+          const origem = [pos.x,pos.z];
+          const livre = rotas?.origemLivre(destino) ?? destino;
+          const pontoLivre = rotas?.origemLivre(origem) ?? origem;
+          if (pontoLivre !== origem) pos.set(pontoLivre[0],pos.y,pontoLivre[1]);
+          posto.trajeto = rotas ? rotas.buscar(pontoLivre,livre) : [livre];
+          posto.temRota = !!posto.trajeto;
+          posto.trajeto ??= [];
+          posto.destino = chave;
+          posto.rotas = rotas;
+          posto.rever = anim.t+1.5;
+        }
+        const proximo = posto.trajeto[0];
+        const xAntes = pos.x, zAntes = pos.z;
+        if (proximo && Math.hypot(proximo[0]-pos.x,proximo[1]-pos.z) < .06) posto.trajeto.shift();
+        else if (proximo) passoPessoa(pos,proximo,1.72*ritmo*anim.dt,ocupantes,rotas);
+        const dx = pos.x-xAntes, dz = pos.z-zAntes;
+        const velocidade = anim.dt ? Math.hypot(dx,dz)/anim.dt : 0;
         const virada = alvo?.[2] ?? (setor === 'mercado' && i < 2 ? Math.PI : acao === 'lavar' ? Math.PI/2 : -.05);
-        modelo.raiz.rotation.y = caminhando ? Math.atan2(-dx,-dz) : virada;
-        const tarefa = trabalhando && acao;
-        const pulso = modelo.animar({ ...anim,t:anim.t*ritmo },caminhando ? .85*ritmo : 0,tarefa);
+        if (velocidade > .05) modelo.raiz.rotation.y = Math.atan2(-dx,-dz);
+        else if (indo) modelo.raiz.rotation.y = virada;
+        const tarefa = fase === 'trabalho' && posto.temRota && !posto.trajeto.length && acao;
+        const pulso = modelo.animar({ ...anim,t:anim.t*ritmo },velocidade,tarefa,{acaoProgresso:progresso});
         const mostraFerramenta = pulso && ['plantar','colher','analisar','adega','envasar','lavar'].includes(tarefa);
         if (mostraFerramenta && !ferramentas.has(tarefa)) {
           const acessorio = ferramenta(tarefa);

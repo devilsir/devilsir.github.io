@@ -354,8 +354,13 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     if (chaveEquipe === chaveFuncionarios) return;
     chaveEquipe = chaveFuncionarios;
     equipes.forEach(equipe => equipe.dispose());
-    equipes = ['mercado','adega'].map(id => equipe3D(id,s.funcionarios[id],id === 'mercado' ? {atividade:(acao,bebida,i) => {
-      if (i > 1) return null;
+    equipes = ['mercado','adega'].map(id => equipe3D(id,s.funcionarios[id],id === 'mercado' ? {rotas:() => caminhos,atividade:(acao,bebida,i) => {
+      if (i !== 0) {
+        if (acao !== 'pegar') return null;
+        const central = i === 2;
+        const estante = mercado.pontoEstante(0,Number(central),...(central ? [-.14,-.96] : [-3.90,-.38]));
+        return estante ? [...pontoDecoracao(estante,i === 1 ? -.95 : .93,.78),estante.angulo] : null;
+      }
       const pos = posicaoBalcao(s);
       return pos.guardado ? null : [...pontoDecoracao(pos,i ? -.61 : .51,-1.02),pos.angulo+Math.PI];
     }} : {}));
@@ -429,11 +434,11 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
       abertura = THREE.MathUtils.damp(abertura,Number(portaAberta),7,dt);
       portas.forEach((folha,i) => { folha.position.x = (i*2-1)*(.62 + abertura*1.33); });
       if (mercado.manual && (!mercado.proximoBalcao() || !mercadoAberto(s))) mercado.liberarBalcao();
-      clientes.atualizar({ ...anim,t:tempoMercado },beneficios,explorador);
+      clientes.atualizar({ ...anim,t:tempoMercado },beneficios,explorador,equipes[0].posicoes());
       campus.tick(anim,porao.visible,y < -1.98);
       if (mercado.setor() === 'lab') laboratorio.tick(anim);
-      equipes[0].animar(anim,pessoa => jogo.atividadeEquipe(s,'mercado',pessoa));
-      if (porao.visible) equipes[1].animar(anim,pessoa => jogo.atividadeEquipe(s,'adega',pessoa));
+      equipes[0].animar(anim,pessoa => jogo.atividadeEquipe(s,'mercado',pessoa),[explorador.pos,...clientes.pessoas.map(c => c.npc.raiz.position)]);
+      if (porao.visible) equipes[1].animar(anim,pessoa => jogo.atividadeEquipe(s,'adega',pessoa),[explorador.pos]);
       const area = mercado.proximoBalcao() ? 'balcao' : mercado.setor();
       if (mercado.area !== area) { mercado.area = area; jogo.renderVisita(); }
     },
