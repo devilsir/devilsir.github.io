@@ -1,0 +1,528 @@
+// Materiais, luzes e câmeras substituíveis SEM alterar o processo simulado.
+// Cada malha guarda userData.matKey (papel semântico) e opcionalmente userData.cor; o tema reconstrói o material.
+import * as THREE from '../../vendor/three.module.js';
+
+const texCache = new Map();
+function texCanvas(id, w, h, desenhar, repX = 1, repY = 1) {
+  if (typeof document === 'undefined') return null;
+  if (texCache.has(id)) return texCache.get(id);
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  desenhar(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repX, repY);
+  t.anisotropy = 8;
+  texCache.set(id, t);
+  return t;
+}
+
+function texAzulejoLab() {
+  return texCanvas('azulejoLab', 512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#dde5ec';
+    ctx.fillRect(0, 0, w, h);
+    const cols = 4, rows = 8;
+    const cw = w / cols, ch = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * (cw * 0.5);
+      for (let c = -1; c <= cols; c++) {
+        const x = c * cw + off;
+        const y = r * ch;
+        const v = 244 + ((r * 7 + c * 13) & 7);
+        const grad = ctx.createLinearGradient(x, y, x, y + ch);
+        grad.addColorStop(0, `rgb(${v},${v + 2},${v + 4})`);
+        grad.addColorStop(1, `rgb(${v - 6},${v - 4},${v - 1})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(x + 2.5, y + 2.5, cw - 5, ch - 5);
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 3.5, y + 3.5, cw - 7, ch - 7);
+      }
+    }
+  }, 8, 2);
+}
+
+function texPisoLab() {
+  return texCanvas('pisoLab', 512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#cfd7de';
+    ctx.fillRect(0, 0, w, h);
+    const n = 4, s = w / n;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const shade = (r + c) % 2 === 0 ? '#dce3e9' : '#d5dde4';
+        ctx.fillStyle = shade;
+        ctx.fillRect(c * s + 2, r * s + 2, s - 4, s - 4);
+      }
+    }
+    // Micro-granulação epóxi antiderrapante
+    for (let i = 0; i < 650; i++) {
+      const x = ((i * 73) % w);
+      const y = ((i * 197 + Math.floor(i / 7) * 19) % h);
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.35)' : 'rgba(90,105,120,0.16)';
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }, 10, 10);
+}
+
+function texBancadaEpoxi() {
+  return texCanvas('bancadaEpoxi', 512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#1f2b34';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) {
+      const x = (i * 97 + (i % 13) * 17) % w;
+      const y = (i * 131 + (i % 19) * 23) % h;
+      const lum = i % 5 === 0 ? 'rgba(180,205,220,0.09)' : i % 3 === 0 ? 'rgba(10,16,22,0.22)' : 'rgba(110,135,150,0.08)';
+      ctx.fillStyle = lum;
+      ctx.fillRect(x, y, 2.2, 2.2);
+    }
+  }, 6, 1.5);
+}
+
+function texMadeira(clara = false) {
+  return texCanvas(clara ? 'madeiraClara' : 'madeira', 512, 512, (ctx, w, h) => {
+    ctx.fillStyle = clara ? '#c9a374' : '#7f522e';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 3) {
+      const n = Math.sin(y * 0.08) * 10 + Math.sin(y * 0.27) * 5;
+      ctx.fillStyle = clara
+        ? `rgba(${155 + n}, ${112 + n * 0.7}, ${68 + n * 0.4}, 0.24)`
+        : `rgba(${85 + n}, ${48 + n * 0.5}, ${22 + n * 0.3}, 0.28)`;
+      ctx.fillRect(0, y, w, 2.5);
+    }
+    for (let i = 0; i < 18; i++) {
+      ctx.strokeStyle = clara ? 'rgba(120,78,38,0.16)' : 'rgba(42,22,8,0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const y0 = (i / 18) * h;
+      ctx.moveTo(0, y0);
+      ctx.bezierCurveTo(w * 0.33, y0 + Math.sin(i * 1.7) * 14, w * 0.66, y0 - Math.cos(i * 1.3) * 14, w, y0);
+      ctx.stroke();
+    }
+  }, 2, 1);
+}
+
+function texCobreMartelado() {
+  return texCanvas('cobreMartelado', 512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#cf6d34';
+    ctx.fillRect(0, 0, w, h);
+    // Padrão martelado artesanal de alambique de cobre
+    const step = 32;
+    for (let y = 0; y < h; y += step) {
+      const off = ((y / step) % 2) * (step / 2);
+      for (let x = -step; x < w + step; x += step) {
+        const cx = x + off + (((x * 7 + y * 13) % 7) - 3);
+        const cy = y + (((x * 11 + y * 5) % 7) - 3);
+        const r = step * 0.62;
+        const g = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, 2, cx, cy, r);
+        g.addColorStop(0, 'rgba(255,214,172,0.52)');
+        g.addColorStop(0.55, 'rgba(205,108,52,0.12)');
+        g.addColorStop(1, 'rgba(92,38,14,0.42)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }, 3, 3);
+}
+
+function texTijolo() {
+  return texCanvas('tijolo', 512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#bfb6a8';
+    ctx.fillRect(0, 0, w, h);
+    const cols = 4, rows = 8;
+    const cw = w / cols, ch = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * (cw * 0.5);
+      for (let c = -1; c <= cols; c++) {
+        const x = c * cw + off;
+        const y = r * ch;
+        const dr = ((r * 19 + c * 31) % 24) - 12;
+        ctx.fillStyle = `rgb(${156 + dr},${72 + Math.round(dr * 0.5)},${46 + Math.round(dr * 0.35)})`;
+        ctx.fillRect(x + 4, y + 4, cw - 8, ch - 8);
+        ctx.fillStyle = 'rgba(0,0,0,0.12)';
+        ctx.fillRect(x + 4, y + ch - 10, cw - 8, 6);
+      }
+    }
+  }, 3, 2);
+}
+
+function texInoxEscovado() {
+  return texCanvas('inoxEscovado', 512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#dce4ec';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) {
+      const a = 0.04 + ((y * 17) % 10) * 0.008;
+      ctx.fillStyle = y % 4 === 0 ? `rgba(255,255,255,${a})` : `rgba(80,96,112,${a})`;
+      ctx.fillRect(0, y, w, 1.5);
+    }
+  }, 2, 2);
+}
+
+const BASE = {
+  // Metais industriais e de laboratório (calibrados para reflexos PMREM e DoubleSide sem falhas de ângulo)
+  inox: { color: 0xe2e8ee, metalness: 0.84, roughness: 0.2, envMapIntensity: 1.25 },
+  inoxEscovado: { color: 0xffffff, metalness: 0.84, roughness: 0.24, mapa: 'inoxEscovado', envMapIntensity: 1.25 },
+  inoxEscuro: { color: 0x7a8592, metalness: 0.78, roughness: 0.34, envMapIntensity: 1.05 },
+  aluminio: { color: 0xd0d9e2, metalness: 0.8, roughness: 0.26, envMapIntensity: 1.15 },
+  cobre: { color: 0xd0713a, metalness: 0.86, roughness: 0.22, fisico: true, clearcoat: 0.3, envMapIntensity: 1.3 },
+  cobrePolido: { color: 0xe68b50, metalness: 0.92, roughness: 0.14, fisico: true, clearcoat: 0.45, envMapIntensity: 1.4 },
+  cobreMartelado: { color: 0xffffff, metalness: 0.88, roughness: 0.2, fisico: true, clearcoat: 0.4, mapa: 'cobreMartelado', envMapIntensity: 1.45 },
+  latao: { color: 0xe2bd52, metalness: 0.88, roughness: 0.22, envMapIntensity: 1.3 },
+  ouro: { color: 0xf0c24b, metalness: 0.92, roughness: 0.16, envMapIntensity: 1.4 },
+  ferro: { color: 0x3a424c, metalness: 0.65, roughness: 0.48, envMapIntensity: 0.9 },
+
+  // Pinturas, revestimentos e polímeros
+  pintura: { color: 0x2a6696, metalness: 0.22, roughness: 0.38, fisico: true, clearcoat: 0.35 },
+  pinturaVerde: { color: 0x1e824c, metalness: 0.18, roughness: 0.34, fisico: true, clearcoat: 0.45 },
+  pinturaVermelha: { color: 0xc0322a, metalness: 0.18, roughness: 0.36, fisico: true, clearcoat: 0.4 },
+  pinturaAmarela: { color: 0xf0be26, metalness: 0.14, roughness: 0.32, fisico: true, clearcoat: 0.45 },
+  borracha: { color: 0x1b1e23, metalness: 0.02, roughness: 0.86 },
+  borrachaVermelha: { color: 0xb8382e, metalness: 0.02, roughness: 0.82 },
+  tecido: { color: 0xe7e7e0, metalness: 0, roughness: 0.92 },
+  plastico: { color: 0xf1f4f8, metalness: 0.02, roughness: 0.34, fisico: true, clearcoat: 0.3 },
+  plasticoEscuro: { color: 0x20262e, metalness: 0.08, roughness: 0.42, fisico: true, clearcoat: 0.2 },
+  plasticoAzul: { color: 0x1d58c8, metalness: 0.05, roughness: 0.32, fisico: true, clearcoat: 0.4 },
+  plasticoVermelho: { color: 0xd63228, metalness: 0.05, roughness: 0.34, fisico: true, clearcoat: 0.4 },
+  plasticoAmarelo: { color: 0xebb41a, metalness: 0.05, roughness: 0.34, fisico: true, clearcoat: 0.4 },
+  plasticoTranslucido: { color: 0xedf4fa, metalness: 0, roughness: 0.28, transparent: true, opacity: 0.78, fisico: true, clearcoat: 0.45 },
+  ceramica: { color: 0xf7f9fc, metalness: 0, roughness: 0.14, fisico: true, clearcoat: 0.9, clearcoatRoughness: 0.1, envMapIntensity: 1.2 },
+  porcelana: { color: 0xffffff, metalness: 0, roughness: 0.1, fisico: true, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.3 },
+  azulejoLab: { color: 0xffffff, metalness: 0.02, roughness: 0.18, fisico: true, clearcoat: 0.8, clearcoatRoughness: 0.12, mapa: 'azulejoLab', envMapIntensity: 1.1 },
+  teflon: { color: 0xf8fafc, metalness: 0, roughness: 0.26 },
+  cortica: { color: 0xb98752, metalness: 0, roughness: 0.92 },
+  tijolo: { color: 0xffffff, metalness: 0, roughness: 0.88, mapa: 'tijolo' },
+  cimento: { color: 0x8b9096, metalness: 0, roughness: 0.94 },
+
+  // Vidraria borossilicato com brilho especular cristalino e reflexo ambiental
+  vidro: {
+    color: 0xe6f4ff,
+    emissive: 0x7cb0e0,
+    emissiveIntensity: 0.07,
+    metalness: 0.05,
+    roughness: 0.04,
+    fisico: true,
+    ior: 1.47,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.03,
+    reflectivity: 1.0,
+    envMapIntensity: 1.6,
+    transparent: true,
+    opacity: 0.31,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  },
+  vidroAmbar: {
+    color: 0xb8560b,
+    emissive: 0x6e3106,
+    emissiveIntensity: 0.08,
+    metalness: 0.05,
+    roughness: 0.05,
+    fisico: true,
+    ior: 1.48,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 1.45,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  },
+  vidroFosco: {
+    color: 0xdbe6ef,
+    metalness: 0,
+    roughness: 0.48,
+    fisico: true,
+    clearcoat: 0.25,
+    transparent: true,
+    opacity: 0.6,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  },
+  liquido: {
+    color: 0xd9c27a,
+    metalness: 0.02,
+    roughness: 0.028,
+    fisico: true,
+    ior: 1.333,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    reflectivity: 1.0,
+    envMapIntensity: 1.55,
+    transparent: true,
+    opacity: 0.84,
+    side: THREE.DoubleSide,
+  },
+  mel: {
+    color: 0xd9921e,
+    metalness: 0.02,
+    roughness: 0.08,
+    fisico: true,
+    ior: 1.49,
+    clearcoat: 1.0,
+    envMapIntensity: 1.35,
+    transparent: true,
+    opacity: 0.88,
+  },
+
+  // Madeiras, arquitetura e terreno com texturas procedurais
+  madeira: { color: 0xffffff, metalness: 0, roughness: 0.68, mapa: 'madeira' },
+  madeiraClara: { color: 0xffffff, metalness: 0, roughness: 0.62, mapa: 'madeiraClara' },
+  casca: { color: 0x5c422c, metalness: 0, roughness: 0.95 },
+  piso: { color: 0x9aa3aa, metalness: 0.05, roughness: 0.86 },
+  pisoLab: { color: 0xffffff, metalness: 0.04, roughness: 0.36, fisico: true, clearcoat: 0.35, clearcoatRoughness: 0.28, mapa: 'pisoLab', envMapIntensity: 0.9 },
+  parede: { color: 0xedf1f4, metalness: 0, roughness: 0.9 },
+  bancada: { color: 0xffffff, metalness: 0.08, roughness: 0.28, fisico: true, clearcoat: 0.55, clearcoatRoughness: 0.22, mapa: 'bancadaEpoxi', envMapIntensity: 1.1 },
+  solo: { color: 0x624329, metalness: 0, roughness: 1 },
+  grama: { color: 0x578436, metalness: 0, roughness: 0.96 },
+
+  // Botânica e culturas agrícolas
+  folha: { color: 0x3a8734, metalness: 0, roughness: 0.7, side: THREE.DoubleSide },
+  folhaJovem: { color: 0x67b642, metalness: 0, roughness: 0.62, side: THREE.DoubleSide },
+  folhaSeca: { color: 0xa68d54, metalness: 0, roughness: 0.92, side: THREE.DoubleSide },
+  colmo: { color: 0x96ae46, metalness: 0, roughness: 0.56 },
+  ceraCana: { color: 0xdfe3cf, metalness: 0, roughness: 0.72 },
+  palha: { color: 0xd9bf72, metalness: 0, roughness: 0.86 },
+  uvaTinta: { color: 0x3b184a, metalness: 0.02, roughness: 0.34, fisico: true, clearcoat: 0.35 },
+  uvaBranca: { color: 0xb8c85e, metalness: 0.02, roughness: 0.3, fisico: true, clearcoat: 0.35 },
+  podridao: { color: 0x7a766c, metalness: 0, roughness: 0.98 },
+  flor: { color: 0xf4df4e, metalness: 0, roughness: 0.66, side: THREE.DoubleSide },
+  zimbro: { color: 0x283254, metalness: 0.04, roughness: 0.46, fisico: true, clearcoat: 0.25 },
+
+  // Reagentes sólidos, espumas, gases e emissivos
+  poBranco: { color: 0xf6f7fa, metalness: 0, roughness: 0.94 },
+  cristal: { color: 0xf2f8ff, metalness: 0.04, roughness: 0.08, fisico: true, ior: 1.55, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.65 },
+  carvao: { color: 0x1c1f24, metalness: 0.05, roughness: 0.94 },
+  levedura: { color: 0xdcc696, metalness: 0, roughness: 0.88 },
+  espuma: { color: 0xf8f5ec, metalness: 0, roughness: 0.72, transparent: true, opacity: 0.92 },
+  painel: { color: 0x101418, metalness: 0.22, roughness: 0.34 },
+  led: { color: 0x22dd66, emissive: 0x22dd66, emissiveIntensity: 1.4 },
+  ledOff: { color: 0x224433, roughness: 0.45 },
+  brasa: { color: 0xff5a1f, emissive: 0xff4500, emissiveIntensity: 1.8, roughness: 0.38 },
+  vapor: { color: 0xffffff, transparent: true, opacity: 0.36, depthWrite: false },
+  co2: { color: 0xeaf7ff, transparent: true, opacity: 0.72, depthWrite: false, fisico: true, clearcoat: 1.0, roughness: 0.05 },
+  corte: { color: 0xff7a3d, metalness: 0, roughness: 0.6 },
+  papel: { color: 0xf5f2ea, metalness: 0, roughness: 0.94 },
+};
+
+export const TEMAS = {
+  realista: { nome: 'Realista', fundo: 0xbfd3e0, neblina: [0xbfd3e0, 40, 120] },
+  ilustrado: { nome: 'Ilustrado (toon)', fundo: 0xf3e9d2, neblina: [0xf3e9d2, 45, 130] },
+  blueprint: { nome: 'Blueprint', fundo: 0x0d3b66, neblina: null },
+  giz: { nome: 'Lousa', fundo: 0x24382c, neblina: null },
+};
+
+let gradTex = null;
+function gradiente() {
+  if (gradTex) return gradTex;
+  const c = new Uint8Array([70, 140, 210, 255]);
+  gradTex = new THREE.DataTexture(c, 4, 1, THREE.RedFormat);
+  gradTex.minFilter = gradTex.magFilter = THREE.NearestFilter;
+  gradTex.needsUpdate = true;
+  return gradTex;
+}
+
+const cache = new Map();
+let TEMA = 'realista';
+export const temaAtual = () => TEMA;
+export const definirTema = (t) => { TEMA = TEMAS[t] ? t : 'realista'; return TEMA; };
+
+export function material(chave, tema = TEMA, cor = null) {
+  const id = `${tema}|${chave}|${cor ?? ''}`;
+  if (cache.has(id)) return cache.get(id);
+  const b = { ...(BASE[chave] || BASE.plastico) };
+  const usarFisico = !!b.fisico;
+  const mapaChave = b.mapa;
+  delete b.fisico;
+  delete b.mapa;
+  if (cor != null) b.color = cor;
+  if (tema === 'realista' && mapaChave) {
+    const map = mapaChave === 'azulejoLab' ? texAzulejoLab()
+      : mapaChave === 'pisoLab' ? texPisoLab()
+      : mapaChave === 'bancadaEpoxi' ? texBancadaEpoxi()
+      : mapaChave === 'madeira' ? texMadeira(false)
+      : mapaChave === 'madeiraClara' ? texMadeira(true)
+      : mapaChave === 'cobreMartelado' ? texCobreMartelado()
+      : mapaChave === 'tijolo' ? texTijolo()
+      : mapaChave === 'inoxEscovado' ? texInoxEscovado() : null;
+    if (map) b.map = map;
+  }
+  // Garante DoubleSide em todos os sólidos/cascas/tornos para NENHUMA peça ficar transparente dependendo do ângulo!
+  if (b.side == null) b.side = THREE.DoubleSide;
+  let m;
+  if (tema === 'ilustrado') {
+    m = new THREE.MeshToonMaterial({
+      color: b.color,
+      gradientMap: gradiente(),
+      transparent: !!b.transparent,
+      opacity: b.opacity ?? 1,
+      depthWrite: b.depthWrite ?? true,
+      emissive: b.emissive ?? 0x000000,
+      side: b.side ?? THREE.FrontSide,
+    });
+  } else if (tema === 'blueprint' || tema === 'giz') {
+    const linha = tema === 'blueprint' ? 0xbfe3ff : 0xf2f2e6;
+    const liquido = chave === 'liquido' || chave === 'mel' || chave === 'vapor' || chave === 'co2' || chave === 'espuma';
+    const vidro = chave === 'vidro' || chave === 'vidroAmbar' || chave === 'vidroFosco';
+    m = new THREE.MeshBasicMaterial({
+      color: liquido ? (tema === 'blueprint' ? 0x58c4ff : 0xffe28a) : chave === 'led' || chave === 'brasa' ? 0xffffff : linha,
+      wireframe: !liquido && !vidro && !['led', 'papel', 'brasa'].includes(chave),
+      transparent: true,
+      opacity: liquido ? 0.55 : vidro ? 0.25 : 0.78,
+      depthWrite: !liquido && !vidro,
+      side: b.side ?? THREE.FrontSide,
+    });
+  } else if (usarFisico) {
+    m = new THREE.MeshPhysicalMaterial(b);
+  } else {
+    m = new THREE.MeshStandardMaterial(b);
+  }
+  m.userData.chave = chave;
+  cache.set(id, m);
+  return m;
+}
+
+/** cria malha com papel semântico e ordenação correta de transparência (líquidos antes do vidro) */
+export function malha(geo, chave, cor = null, tema = TEMA) {
+  const m = new THREE.Mesh(geo, material(chave, tema, cor));
+  m.userData.matKey = chave;
+  if (cor != null) m.userData.cor = cor;
+  const transparente = BASE[chave]?.transparent;
+  m.castShadow = !transparente;
+  m.receiveShadow = true;
+  if (chave === 'liquido' || chave === 'mel') m.renderOrder = 1;
+  else if (chave === 'vidro' || chave === 'vidroAmbar' || chave === 'vidroFosco') m.renderOrder = 2;
+  else if (chave === 'vapor' || chave === 'co2' || chave === 'espuma') m.renderOrder = 3;
+  return m;
+}
+
+/** reaplica tema em toda a cena (não toca no estado do processo) */
+const CORES_LAB_ESCURAS = {
+  parede: 0x263844,
+  azulejoLab: 0x526978,
+  pisoLab: 0x61727c,
+  bancada: 0x566571,
+  madeiraClara: 0x64727b,
+};
+
+export function aplicarTema(raiz, tema, labEscuro = false) {
+  raiz.traverse((o) => {
+    if (o.isMesh && o.userData.matKey) {
+      const corte = o.userData.cutaway;
+      const chave = o.userData.matKey;
+      const cor = labEscuro ? CORES_LAB_ESCURAS[chave] ?? o.userData.cor : o.userData.cor;
+      const novo = material(chave, tema, cor ?? null);
+      o.material = novo;
+      o.userData.matOriginal = novo;
+      if (corte) aplicarCorteMesh(o, true);
+    }
+  });
+}
+
+// ---- cortes e transparências: carcaças marcadas com userData.casca = true ----
+export function aplicarCorteMesh(o, ligado) {
+  o.userData.cutaway = ligado;
+  if (!o.userData.matOriginal) o.userData.matOriginal = o.material;
+  if (ligado) {
+    const m = o.userData.matOriginal.clone();
+    m.transparent = true; m.opacity = 0.16; m.depthWrite = false;
+    o.material = m;
+  } else o.material = o.userData.matOriginal;
+}
+export function aplicarCorte(raiz, ligado) {
+  raiz.traverse((o) => { if (o.isMesh && o.userData.casca) aplicarCorteMesh(o, ligado); });
+}
+
+// ---- conjuntos de luzes substituíveis ----
+export const LUZES = {
+  estudio: { nome: 'Estúdio' },
+  sol: { nome: 'Sol da manhã' },
+  noite: { nome: 'Noite / turno' },
+};
+export function montarLuzes(cena, nome = 'estudio', sombras = true) {
+  const g = new THREE.Group(); g.name = 'luzes';
+  if (nome === 'laboratorio') {
+    g.add(new THREE.HemisphereLight(0xc7deec, 0x303d46, 0.74));
+    const frente = new THREE.DirectionalLight(0xfff2dc, 1.48);
+    frente.position.set(2, 8, 5);
+    frente.castShadow = sombras;
+    if (sombras) ajustarSombra(frente);
+    g.add(frente);
+    const lateral = new THREE.DirectionalLight(0x9bc3ed, 0.57);
+    lateral.position.set(-7, 5, -5);
+    g.add(lateral);
+  } else if (nome === 'noite') {
+    g.add(new THREE.HemisphereLight(0x6389c2, 0x161822, 0.72));
+    const s = new THREE.SpotLight(0xfff0d0, 145, 42, Math.PI / 3.4, 0.45); s.position.set(4, 10, 6); s.castShadow = sombras; g.add(s, s.target);
+    const r = new THREE.DirectionalLight(0x8bb0e8, 0.55); r.position.set(-8, 6, -6); g.add(r);
+  } else if (nome === 'sol') {
+    g.add(new THREE.HemisphereLight(0xd8eeff, 0x6f5d42, 0.95));
+    const d = new THREE.DirectionalLight(0xffe6bd, 2.35); d.position.set(-12, 16, 8); d.castShadow = sombras; ajustarSombra(d); g.add(d);
+    const r = new THREE.DirectionalLight(0xa8c8ff, 0.55); r.position.set(10, 5, -8); g.add(r);
+  } else {
+    // Iluminação laboratorial levemente amarelada (~4000 K), acolhedora e com alto contraste óptico
+    g.add(new THREE.HemisphereLight(0xfff4dc, 0x6b6050, 0.96));
+    const d = new THREE.DirectionalLight(0xffefd0, 1.82); d.position.set(6, 13, 9); d.castShadow = sombras; ajustarSombra(d); g.add(d);
+    const f = new THREE.DirectionalLight(0xffe7bc, 0.68); f.position.set(-9, 7, 5); g.add(f);
+    const rim = new THREE.DirectionalLight(0xffeac4, 0.56); rim.position.set(0, 6, -11); g.add(rim);
+    // Luzes pontuais suaves levemente amareladas ao longo das bancadas
+    for (const lx of [-3.2, 0.2, 3.4, 5.8]) {
+      const p = new THREE.PointLight(0xffedc6, 1.45, 9.5, 1.55);
+      p.position.set(lx, 3.25, -0.7);
+      g.add(p);
+    }
+  }
+  for (const luz of g.children) if (luz.isLight) luz.layers.enable(1);
+  const velho = cena.getObjectByName('luzes');
+  if (velho) cena.remove(velho);
+  cena.add(g);
+  return g;
+}
+
+/** Gera mapa de ambiente procedural (PMREM) com softboxes de laboratório para reflexos realistas em vidro, inox e líquidos. */
+export function gerarAmbienteReflexo(renderer, nome = 'estudio') {
+  if (!renderer) return null;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const envCena = new THREE.Scene();
+
+  const fundo = nome === 'noite' ? 0x101824 : nome === 'sol' ? 0xd9e2ec : 0xd6cfc0;
+  envCena.background = new THREE.Color(fundo);
+
+  const corSoft = nome === 'noite' ? 0xc8ddff : nome === 'sol' ? 0xfff3d6 : 0xfff3d8;
+  const intSoft = nome === 'noite' ? 2.4 : 4.2;
+  const matTeto = new THREE.MeshBasicMaterial({ color: new THREE.Color(corSoft).multiplyScalar(intSoft) });
+  // Luminárias lineares de teto do laboratório (geram faixas especulares quentes nos vidros curvos!)
+  for (const x of [-4, 0, 4]) {
+    const faixa = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.65), matTeto);
+    faixa.position.set(x, 4.6, -0.5);
+    envCena.add(faixa);
+  }
+  // Janela lateral clara levemente dourada e faixa de recorte quente no fundo
+  const matJan = new THREE.MeshBasicMaterial({ color: new THREE.Color(nome === 'sol' ? 0xffe4b8 : 0xffefd2).multiplyScalar(nome === 'noite' ? 1.0 : 2.8) });
+  const jan = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.8, 4.5), matJan);
+  jan.position.set(7.5, 2.2, 0.5);
+  envCena.add(jan);
+
+  const matRim = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe8bf).multiplyScalar(nome === 'noite' ? 1.2 : 1.9) });
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(10, 1.4, 0.15), matRim);
+  rim.position.set(0, 2.6, 7.5);
+  envCena.add(rim);
+
+  const chao = new THREE.Mesh(new THREE.BoxGeometry(16, 0.2, 16), new THREE.MeshBasicMaterial({ color: nome === 'noite' ? 0x0b1018 : 0x3a4854 }));
+  chao.position.y = -2.8;
+  envCena.add(chao);
+
+  const rt = pmrem.fromScene(envCena, 0.035);
+  pmrem.dispose();
+  return rt;
+}
+
+function ajustarSombra(d) {
+  d.shadow.mapSize.set(2048, 2048);
+  const c = d.shadow.camera; c.left = -12; c.right = 12; c.top = 12; c.bottom = -12; c.near = 1; c.far = 45;
+  d.shadow.bias = -0.0003;
+  d.shadow.normalBias = 0.015;
+}

@@ -1,0 +1,486 @@
+// Renderizador, câmera orbital com foco animado, seleção por clique/toque, qualidade gráfica,
+// pausa com aba oculta e modo de quadro fixo (para gravação/Remotion).
+import * as THREE from '../../vendor/three.module.js';
+import { atualizarArvore } from './kit.js';
+import { montarLuzes, gerarAmbienteReflexo, TEMAS, aplicarTema, definirTema, temaAtual, aplicarCorte } from './temas.js';
+
+export const QUALIDADE = {
+  baixa: { nome: 'Baixa', px: 0.75, sombras: false, aa: false },
+  media: { nome: 'Média', px: 1, sombras: true, aa: true },
+  alta: { nome: 'Alta', px: 2, sombras: true, aa: true },
+};
+
+export class Motor {
+  constructor(container) {
+    this.container = container;
+    this.cena = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(45, 1, 0.05, 300);
+    this.alvo = new THREE.Vector3(0, 1, 0);
+    this.orb = { raio: 9, theta: 0.6, phi: 1.05 };
+    this.desejo = { alvo: this.alvo.clone(), orb: { ...this.orb } };
+    this.anim = { t: 0, dt: 0.016, frameFixo: null };
+    this.qualidade = localStorage.getItem('dtc.qualidade') || 'media';
+    this.luzes = 'estudio';
+    this.labEscuro = localStorage.getItem('dtc.labTema') !== 'claro';
+    this.corte = false;
+    this.estacao = null;
+    this.rodando = false;
+    this.aoClicar = null;
+    this.aoHover = null;
+    this.aoSegurar = null;
+    this.aoQuadro = null;
+    this._hoverAlvo = null;
+    this._hoverMats = new Map();
+    this._hoverInfo = null;
+    this._ultimoHoverMs = 0;
+    this._posRotulo = new THREE.Vector3();
+    this._holdTimer = null;
+    this._holdInt = null;
+    this._holdDisparou = false;
+    this._envRT = null;
+    this._pip3d = null;
+    this._pipCam = new THREE.PerspectiveCamera(22, 1, 0.002, 6);
+    this._pipCam.layers.set(1);
+    this._pipFundo = new THREE.Color(0x14262e);
+    this._pipV = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scl: new THREE.Vector3(), off: new THREE.Vector3() };
+    this.criarRenderer();
+    this.cena.background = new THREE.Color(TEMAS[temaAtual()].fundo);
+    montarLuzes(this.cena, this.luzes, QUALIDADE[this.qualidade].sombras);
+    this.atualizarReflexos();
+    this.raio = new THREE.Raycaster();
+    this.ligarEntrada();
+    new ResizeObserver(() => this.redimensionar()).observe(container);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.parar(); else this.iniciar(); });
+  }
+  criarRenderer() {
+    const q = QUALIDADE[this.qualidade];
+    if (this.renderer) { this.renderer.dispose(); this.renderer.domElement.remove(); }
+    this.renderer = new THREE.WebGLRenderer({ antialias: q.aa, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.px));
+    this.renderer.shadowMap.enabled = q.sombras;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.domElement.setAttribute('aria-label', 'Cena 3D da estação. Use as setas para girar, + e − para aproximar.');
+    this.renderer.domElement.tabIndex = 0;
+    this.container.prepend(this.renderer.domElement);
+    this.redimensionar();
+  }
+  atualizarReflexos() {
+    if (this._envRT) { this._envRT.dispose(); this._envRT = null; }
+    if (temaAtual() === 'realista') {
+      this._envRT = gerarAmbienteReflexo(this.renderer, this.luzes);
+      this.cena.environment = this._envRT?.texture || null;
+    } else {
+      this.cena.environment = null;
+    }
+  }
+  definirQualidade(q) {
+    if (!QUALIDADE[q]) return;
+    this.qualidade = q; localStorage.setItem('dtc.qualidade', q);
+    this.criarRenderer(); this.ligarEntrada();
+    this.configurarVisual(true);
+    this.atualizarReflexos();
+  }
+  definirTema(t) {
+    this.limparHover();
+    definirTema(t);
+    this.configurarVisual();
+    aplicarTema(this.cena, t, this.labEscuroAtivo);
+    this.atualizarReflexos();
+    if (this.corte) aplicarCorte(this.cena, true);
+  }
+  definirLuzes(n) {
+    this.luzes = n;
+    this.configurarVisual(true);
+    this.atualizarReflexos();
+  }
+  get labEscuroAtivo() {
+    return !!this.estacao?.lab3d && this.labEscuro && temaAtual() === 'realista';
+  }
+  definirTemaLab(escuro) {
+    this.labEscuro = escuro;
+    localStorage.setItem('dtc.labTema', escuro ? 'escuro' : 'claro');
+    if (!this.estacao?.lab3d) return;
+    this.limparHover();
+    this.configurarVisual();
+    aplicarTema(this.estacao.grupo, temaAtual(), this.labEscuroAtivo);
+  }
+  configurarVisual(forcarLuzes = false) {
+    const emLab = !!this.estacao?.lab3d;
+    const escuro = this.labEscuroAtivo;
+    const luz = escuro ? 'laboratorio' : this.luzes;
+    const sombras = emLab ? this.qualidade === 'alta' : QUALIDADE[this.qualidade].sombras;
+    const assinatura = `${luz}:${sombras}`;
+    if (forcarLuzes || this._perfilLuz !== assinatura) {
+      montarLuzes(this.cena, luz, sombras);
+      this._perfilLuz = assinatura;
+    }
+    this.renderer.shadowMap.enabled = sombras;
+    this.renderer.toneMappingExposure = escuro ? 0.77 : 1.06;
+    this.renderer.transmissionResolutionScale = emLab ? 0.5 : 1;
+    this.cena.environmentIntensity = escuro ? 0.42 : 1;
+    this.cena.background = new THREE.Color(escuro ? 0x132531 : TEMAS[temaAtual()].fundo);
+  }
+  alternarCorte(v = !this.corte) { this.corte = v; aplicarCorte(this.cena, v); return v; }
+  redimensionar() {
+    const w = this.container.clientWidth || 800, h = this.container.clientHeight || 600;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+  }
+  /** Define ou remove uma janela 3D macro (picture-in-picture real renderizada pelo mesmo WebGLRenderer). */
+  definirPip3D(cfg) {
+    if (this._pip3d && this._pip3d !== cfg) this._pip3d.onDesconectar?.();
+    this._pip3d = cfg || null;
+    cfg?.alvoObj.traverse((o) => o.layers.enable(1));
+  }
+  /** troca a estação ativa (carregada sob demanda) */
+  montarEstacao(est, descartar = true) {
+    this.definirPip3D(null);
+    this.limparHover();
+    this._cancelarSegurar();
+    if (this.estacao && !descartar) this.cena.remove(this.estacao.grupo);
+    else if (this.estacao) {
+      this.cena.remove(this.estacao.grupo);
+      this.estacao.grupo.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material?.map) o.material.map.dispose(); });
+      this.estacao.dispose?.();
+    }
+    this.estacao = est;
+    if (!est) { this.configurarVisual(); return; }
+    this.cena.add(est.grupo);
+    this.configurarVisual();
+    aplicarTema(est.grupo, temaAtual(), this.labEscuroAtivo);
+    if (est.lab3d && !est.cacheRenderLab) {
+      const animacoes = [], rotulos = [], rotulosProximos = [], selecionaveis = [];
+      est.grupo.traverse((obj) => {
+        if (obj.userData.atualizar?.length) {
+          animacoes.push({ funcoes: obj.userData.atualizar, intervalo: obj.userData.intervaloLab ?? 0, proximo: 0 });
+        }
+        if (obj.userData.distanciaRotulo) rotulosProximos.push(obj);
+        else if (obj.userData.rotulo && obj.userData.escalaRotulo >= 0.05) rotulos.push(obj);
+        if (!obj.isMesh || obj.userData.ignorarRaio || obj.userData.rotulo) return;
+        for (let o = obj; o; o = o.parent) {
+          if (!o.userData.interacao && !o.userData.clique && !o.userData.maquina) continue;
+          selecionaveis.push(obj);
+          break;
+        }
+      });
+      est.cacheRenderLab = { animacoes, rotulos, rotulosProximos, selecionaveis, mostrarTitulos: null, proximoRotulo:0 };
+    }
+    if (this.corte) aplicarCorte(est.grupo, true);
+    if (est.camera) this.irPara(est.camera, true);
+  }
+  registrarSubcenaLab(raiz) {
+    const cache = this.estacao?.cacheRenderLab;
+    if (!cache) return;
+    raiz.traverse(obj => {
+      if (obj.userData.atualizar?.length) cache.animacoes.push({ funcoes: obj.userData.atualizar, intervalo: obj.userData.intervaloLab ?? 0, proximo: 0 });
+      if (obj.isMesh && obj.userData.interacao && !obj.userData.ignorarRaio && !obj.userData.rotulo) cache.selecionaveis.push(obj);
+    });
+    if (this.estacao.explorador?.ativo) this.estacao.explorador.registrarAlvos();
+  }
+  irPara({ alvo, raio, theta, phi }, instantaneo = false) {
+    if (alvo) this.desejo.alvo.copy(alvo);
+    if (raio != null) this.desejo.orb.raio = raio;
+    if (theta != null) this.desejo.orb.theta = theta;
+    if (phi != null) this.desejo.orb.phi = phi;
+    if (instantaneo) { this.alvo.copy(this.desejo.alvo); Object.assign(this.orb, this.desejo.orb); }
+  }
+  focarObjeto(obj, raio = 2.5) {
+    const b = new THREE.Box3().setFromObject(obj);
+    const c = b.getCenter(new THREE.Vector3());
+    const s = b.getSize(new THREE.Vector3()).length();
+    this.irPara({ alvo: c, raio: Math.max(raio, s * 1.3) });
+  }
+  _visivelNaCena(o) {
+    let cur = o;
+    while (cur) {
+      if (!cur.visible) return false;
+      if (cur === this.estacao?.grupo) return true;
+      cur = cur.parent;
+    }
+    return false;
+  }
+  escolherAlvo(clientX, clientY) {
+    if (!this.estacao?.grupo) return null;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    const m = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.raio.setFromCamera(m, this.camera);
+    const alvosLab = this.estacao.cacheRenderLab?.selecionaveis;
+    const hits = alvosLab ? this.raio.intersectObjects(alvosLab, false) : this.raio.intersectObject(this.estacao.grupo, true);
+    let fallback = null;
+    for (const h of hits) {
+      const mesh = h.object;
+      if (mesh.userData.rotulo || mesh.userData.ignorarRaio || !this._visivelNaCena(mesh)) continue;
+      let o = mesh;
+      while (o && !o.userData.interacao && !o.userData.clique && !o.userData.maquina) o = o.parent;
+      if (!o) continue;
+      if (o.userData.interacao) {
+        if (mesh.userData.atravessavelSeAlvo) {
+          if (!fallback) fallback = { info: { interacao: o.userData.interacao, maquina: o.userData.clique?.maquina || o.userData.maquina }, obj: o, interacao: o.userData.interacao };
+          continue;
+        }
+        return { info: { interacao: o.userData.interacao, maquina: o.userData.clique?.maquina || o.userData.maquina }, obj: o, interacao: o.userData.interacao };
+      }
+      if (!fallback) {
+        fallback = { info: o.userData.clique || { maquina: o.userData.maquina }, obj: o, interacao: null };
+      }
+      // Se bateu numa parede transparente atravessável, continua procurando sub-peças interativas atrás dela.
+      if (!mesh.userData.atravessavelSeAlvo) return fallback;
+    }
+    return fallback;
+  }
+  limparHover() {
+    for (const [mesh, matAnt] of this._hoverMats) {
+      if (mesh.material && mesh.material !== matAnt) mesh.material.dispose?.();
+      mesh.material = matAnt;
+    }
+    this._hoverMats.clear();
+    this._hoverAlvo = null;
+    this._hoverInfo = null;
+    if (this.renderer?.domElement) this.renderer.domElement.style.cursor = 'grab';
+    this.aoHover?.(null, null, null);
+  }
+  definirHover(res, ev) {
+    const inter = res?.interacao || null;
+    const alvoDest = inter ? (inter.alvoDestaque || res.obj) : null;
+    if (alvoDest !== this._hoverAlvo) {
+      for (const [mesh, matAnt] of this._hoverMats) {
+        if (mesh.material && mesh.material !== matAnt) mesh.material.dispose?.();
+        mesh.material = matAnt;
+      }
+      this._hoverMats.clear();
+      this._hoverAlvo = alvoDest;
+      if (alvoDest) {
+        alvoDest.traverse((o) => {
+          if (!o.isMesh || o.userData.rotulo || o.userData.visor || o.userData.ignorarRaio || !o.material) return;
+          if (Array.isArray(o.material)) return;
+          const orig = o.material;
+          if (!orig.emissive) return;
+          const cl = orig.clone();
+          cl.emissive = new THREE.Color(inter.corDestaque ?? 0x168078);
+          cl.emissiveIntensity = Math.max(orig.emissiveIntensity || 0, 0.42);
+          this._hoverMats.set(o, orig);
+          o.material = cl;
+        });
+      }
+    }
+    this._hoverInfo = res;
+    if (this.renderer?.domElement) {
+      this.renderer.domElement.style.cursor = res ? 'pointer' : 'grab';
+    }
+    this.aoHover?.(res?.info || null, res?.obj || null, ev);
+  }
+  _cancelarSegurar() {
+    if (this._holdTimer) { clearTimeout(this._holdTimer); this._holdTimer = null; }
+    if (this._holdInt) { clearInterval(this._holdInt); this._holdInt = null; }
+  }
+  ligarEntrada() {
+    const el = this.renderer.domElement;
+    el.style.cursor = 'grab';
+    const ptrs = new Map();
+    let arrastou = false, ultimoPinch = 0;
+    el.addEventListener('pointerdown', (e) => {
+      try { el.setPointerCapture(e.pointerId); } catch { /* ponteiro sintético */ }
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, button: e.button });
+      arrastou = false;
+      this._holdDisparou = false;
+      this._cancelarSegurar();
+      if (ptrs.size === 1 && e.button === 0 && this.aoSegurar) {
+        const alvo = this.escolherAlvo(e.clientX, e.clientY);
+        if (alvo?.interacao?.segurar) {
+          this._holdTimer = setTimeout(() => {
+            if (arrastou || ptrs.size !== 1) return;
+            this._holdDisparou = true;
+            this.aoSegurar?.(alvo.info, alvo.obj, { clientX: e.clientX, clientY: e.clientY });
+            this._holdInt = setInterval(() => {
+              if (arrastou || ptrs.size !== 1) { this._cancelarSegurar(); return; }
+              this.aoSegurar?.(alvo.info, alvo.obj, { clientX: e.clientX, clientY: e.clientY });
+            }, alvo.interacao.intervaloSegurar || 220);
+          }, 300);
+        }
+      }
+    });
+    el.addEventListener('pointermove', (e) => {
+      const p = ptrs.get(e.pointerId);
+      if (!p) {
+        if (ptrs.size === 0 && this.aoHover && this.estacao) {
+          const agora = performance.now();
+          if (agora - this._ultimoHoverMs >= 28) {
+            this._ultimoHoverMs = agora;
+            this.definirHover(this.escolherAlvo(e.clientX, e.clientY), e);
+          } else if (this._hoverInfo) {
+            this.aoHover(this._hoverInfo.info, this._hoverInfo.obj, e);
+          }
+        }
+        return;
+      }
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (Math.abs(e.clientX - p.x0) + Math.abs(e.clientY - p.y0) > 6) {
+        arrastou = true;
+        this._cancelarSegurar();
+        el.style.cursor = 'grabbing';
+        if (this._hoverAlvo || this._hoverInfo) this.limparHover();
+      }
+      if (ptrs.size === 1 && !this._holdDisparou) {
+        if ((e.buttons === 2 || e.shiftKey) && !this.estacao?.explorador?.ativo) this.panar(dx, dy);
+        else { this.desejo.orb.theta -= dx * 0.006; this.desejo.orb.phi = Math.min(1.5, Math.max(0.15, this.desejo.orb.phi - dy * 0.005)); }
+      } else if (ptrs.size === 2) {
+        const [a, b] = [...ptrs.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (ultimoPinch) this.zoom(ultimoPinch / d);
+        ultimoPinch = d;
+      }
+    });
+    const fim = (e) => {
+      const p = ptrs.get(e.pointerId);
+      const segurou = this._holdDisparou;
+      this._cancelarSegurar();
+      this._holdDisparou = false;
+      ptrs.delete(e.pointerId); if (ptrs.size < 2) ultimoPinch = 0;
+      if (p && !arrastou && !segurou && e.type === 'pointerup') this.clique(e);
+      if (ptrs.size === 0) el.style.cursor = this._hoverInfo ? 'pointer' : 'grab';
+    };
+    el.addEventListener('pointerup', fim); el.addEventListener('pointercancel', fim);
+    el.addEventListener('pointerleave', () => { if (ptrs.size === 0) this.limparHover(); });
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
+    el.addEventListener('keydown', (e) => {
+      const k = e.key;
+      if (k === 'ArrowLeft') this.desejo.orb.theta += 0.12;
+      else if (k === 'ArrowRight') this.desejo.orb.theta -= 0.12;
+      else if (k === 'ArrowUp') this.desejo.orb.phi = Math.max(0.15, this.desejo.orb.phi - 0.08);
+      else if (k === 'ArrowDown') this.desejo.orb.phi = Math.min(1.5, this.desejo.orb.phi + 0.08);
+      else if (k === '+' || k === '=') this.zoom(0.88);
+      else if (k === '-' || k === '_') this.zoom(1.12);
+      else return;
+      e.preventDefault();
+    });
+  }
+  zoom(f) { this.desejo.orb.raio = Math.min(60, Math.max(0.35, this.desejo.orb.raio * f)); }
+  panar(dx, dy) {
+    const s = this.orb.raio * 0.0015;
+    const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
+    const dir2 = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+    this.desejo.alvo.addScaledVector(dir2, -dx * s);
+    this.desejo.alvo.y += dy * s;
+  }
+  clique(e) {
+    if (!this.estacao || !this.aoClicar) return;
+    const alvo = this.escolherAlvo(e.clientX, e.clientY);
+    if (alvo) {
+      this.aoClicar(alvo.info, alvo.obj, { button: e.button, shiftKey: e.shiftKey, clientX: e.clientX, clientY: e.clientY });
+    }
+  }
+  atualizarCamera(dt) {
+    const k = this.anim.frameFixo != null ? 1 : Math.min(1, dt * 6);
+    this.alvo.lerp(this.desejo.alvo, k);
+    for (const c of ['raio', 'theta', 'phi']) this.orb[c] += (this.desejo.orb[c] - this.orb[c]) * k;
+    const { raio, theta, phi } = this.orb;
+    this.camera.position.set(this.alvo.x + raio * Math.sin(phi) * Math.sin(theta), this.alvo.y + raio * Math.cos(phi), this.alvo.z + raio * Math.sin(phi) * Math.cos(theta));
+    this.camera.lookAt(this.alvo);
+  }
+  quadro(dtReal) {
+    const a = this.anim;
+    if (a.frameFixo == null) { a.dt = Math.min(0.1, dtReal); a.t += a.dt; }
+    this.estacao?.explorador?.antesQuadro(a);
+    this.atualizarCamera(a.dt);
+    a.camera = this.camera;
+    this.aoQuadro?.(a);
+    if (this.estacao) {
+      this.estacao.tick?.(a);
+      const cacheLab = this.estacao.cacheRenderLab;
+      if (cacheLab) {
+        for (const entrada of cacheLab.animacoes) {
+          if (a.frameFixo == null && a.t < entrada.proximo) continue;
+          entrada.proximo = a.t + entrada.intervalo;
+          for (const atualizar of entrada.funcoes) atualizar(a);
+        }
+        const mostrar = this.orb.raio > 2.1;
+        if (cacheLab.mostrarTitulos !== mostrar) {
+          cacheLab.mostrarTitulos = mostrar;
+          for (const rotulo of cacheLab.rotulos) rotulo.visible = mostrar;
+        }
+        if (a.frameFixo != null || a.t >= cacheLab.proximoRotulo) {
+          cacheLab.proximoRotulo = a.t + .12;
+          for (const rotulo of cacheLab.rotulosProximos) {
+            rotulo.getWorldPosition(this._posRotulo);
+            rotulo.visible = this._posRotulo.distanceToSquared(this.camera.position) <= rotulo.userData.distanciaRotulo ** 2;
+          }
+        }
+      } else atualizarArvore(this.estacao.grupo, a);
+      this.estacao.posTick?.(a);
+    }
+    this.renderer.render(this.cena, this.camera);
+    this._renderPip3D();
+  }
+  _renderPip3D() {
+    const pip = this._pip3d;
+    if (!pip?.alvoObj || !this.renderer) return;
+    // Verifica se o alvo 3D ainda pertence à cena ativa
+    let cur = pip.alvoObj, naCena = false;
+    while (cur) { if (cur === this.cena) { naCena = true; break; } cur = cur.parent; }
+    if (!naCena) { this._pip3d = null; return; }
+    const rect = pip.getRect?.();
+    const W = this.container.clientWidth || 800, H = this.container.clientHeight || 600;
+    if (!rect || rect.vw < 12 || rect.vh < 12) return;
+
+    const { pos, quat, scl, off } = this._pipV;
+    pip.alvoObj.matrixWorld.decompose(pos, quat, scl);
+    const ws = Math.max(0.05, (scl.x + scl.y + scl.z) / 3);
+    const ang = pip.getAngulo?.() || {};
+    const theta = ang.theta ?? 0.25;
+    const phi = ang.phi ?? 0.56;
+    const zoom = Math.max(0.5, ang.zoom ?? 1);
+    const dist = (0.095 * ws) / zoom;
+    off.set(
+      dist * Math.sin(phi) * Math.sin(theta),
+      dist * Math.cos(phi),
+      dist * Math.sin(phi) * Math.cos(theta),
+    ).applyQuaternion(quat);
+
+    this._pipCam.aspect = rect.vw / rect.vh;
+    this._pipCam.near = Math.max(0.001, dist * 0.08);
+    this._pipCam.far = Math.max(2, dist * 25);
+    this._pipCam.position.copy(pos).add(off);
+    this._pipCam.up.set(0, 1, 0);
+    this._pipCam.lookAt(pos);
+    this._pipCam.updateProjectionMatrix();
+
+    const fundo = this.cena.background;
+    this.cena.background = this._pipFundo;
+    this.renderer.setScissorTest(true);
+    this.renderer.setScissor(rect.vx, rect.vy, rect.vw, rect.vh);
+    this.renderer.setViewport(rect.vx, rect.vy, rect.vw, rect.vh);
+    this.renderer.render(this.cena, this._pipCam);
+    this.cena.background = fundo;
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, W, H);
+    pip.onHud?.();
+  }
+  iniciar() {
+    if (this.rodando || document.hidden || this.anim.frameFixo != null) return;
+    this.rodando = true;
+    let ant = performance.now();
+    const loop = (agora) => {
+      if (!this.rodando) return;
+      this.quadro((agora - ant) / 1000); ant = agora;
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+  parar() { this.rodando = false; cancelAnimationFrame(this.raf); }
+  /** controle por quadro: congela o relógio de animação e renderiza exatamente o quadro pedido */
+  definirQuadro(frame, fps = 30) {
+    this.parar();
+    const a = this.anim;
+    const tNovo = frame / fps;
+    a.dt = a.frameFixo == null ? 1 / fps : Math.max(0, tNovo - a.t);
+    a.frameFixo = frame; a.t = tNovo;
+    this.quadro(0);
+  }
+  liberarQuadro() { this.anim.frameFixo = null; this.iniciar(); }
+}

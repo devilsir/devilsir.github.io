@@ -1,14 +1,17 @@
 (() => {
 const base = new URL('./', self.location.href);
 const cachePrefix = 'devilsir-central-';
-const cacheName = cachePrefix + 'v2';
+const cacheName = cachePrefix + 'v4';
 const home = base.href;
 const index = new URL('./index.html', base).pathname;
+const contact = new URL('./contato.html', base);
 const covers = new URL('./capas-projetos/', base).pathname;
 const shell = [
   './',
   './index.css',
   './index.js',
+  './contato.js',
+  './contato.html',
   './pwa-install.js',
   './manifest.webmanifest',
   './pwa-icons/central-180.png',
@@ -60,6 +63,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  if (request.mode === 'navigate' && url.pathname === contact.pathname) {
+    event.respondWith(fetchOrCache(request, contact.href, !url.search));
+    return;
+  }
   if (request.mode === 'navigate') return;
   url.search = '';
   const isCover = request.destination === 'image' &&

@@ -1,0 +1,45 @@
+@property --angulo-guia {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.guia-alvo { position: relative; }
+.guia-alvo::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 3px;
+  background: conic-gradient(from var(--angulo-guia), #a45cf2, #2e8ff0, #0fbdad, #59c867, #f5bc40, #e75577, #a45cf2);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: girar-guia 2.8s linear infinite;
+}
+.guia-alvo:focus-visible { outline-offset: 6px; }
+.guia-proximo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  margin: 4px 0 0;
+  border: 1px solid var(--primaria-borda);
+  border-radius: var(--raio-sm);
+  background: var(--primaria2);
+  color: var(--texto);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.guia-proximo span { flex: 1; min-width: 0; }
+.guia-proximo strong { color: var(--primaria); margin-right: 4px; }
+.guia-proximo .bt { flex: 0 0 auto; min-height: 30px; }
+.guia-lab-passos { margin: 5px 0; }
+.guia-lab-passos .bt { width: 100%; }
+.guia-lab-passos .guia-alvo { border-radius: var(--raio-sm); }
+@keyframes girar-guia { to { --angulo-guia: 360deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .guia-alvo::after { animation: none; }
+}

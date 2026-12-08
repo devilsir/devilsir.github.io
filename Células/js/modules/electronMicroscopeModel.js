@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { drawEdsSpectrum } from './edsSpectrum.js?v=1';
 import {
   v, group, mesh, box, sphere, cylinder, lathe, torus, rod,
   material, glow, enamelMaterial, metalMaterial, anodizedMaterial, glassMaterial
@@ -157,6 +158,14 @@ function makeRaynyLogoTexture() {
 }
 
 // Authentic Shimadzu Rayny EDX-720 curved trapezoidal 4-button front panel (Green START, Blue CLOSE/OPEN, Red STOP!)
+const raynyIndicators = ['POWER', 'X-RAY', 'SHUTTER', 'READY', 'LOCK', 'EDX ON'];
+const raynyButtons = [
+  [116, '#2bb673', 'START', 'Inicia a leitura com a câmara fechada.'],
+  [208, '#3b74c8', 'CLOSE', 'Fecha a câmara. Aguarde o indicador READY.'],
+  [304, '#3b74c8', 'OPEN', 'Interrompe a leitura e abre a câmara.'],
+  [396, '#d94854', 'STOP', 'Interrompe a leitura sem abrir a câmara.']
+];
+
 function makeRaynyPanelTexture() {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 192;
@@ -168,25 +177,18 @@ function makeRaynyPanelTexture() {
   ctx.strokeRect(8, 8, 496, 176);
 
   // 6 status indicator LEDs along top strip
-  const leds = ['POWER', 'X-RAY', 'SHUTTER', 'READY', 'VACUUM', 'EDS ON'];
-  for (let i = 0; i < leds.length; i++) {
+  for (let i = 0; i < raynyIndicators.length; i++) {
     const lx = 48 + i * 82;
-    ctx.fillStyle = i === 1 || i === 5 ? '#f59e0b' : '#22c55e';
+    ctx.fillStyle = '#343e44';
     ctx.beginPath(); ctx.arc(lx, 34, 7, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#31363c';
     ctx.font = '700 11px Consolas, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(leds[i], lx, 56);
+    ctx.fillText(raynyIndicators[i], lx, 56);
   }
   // 4 iconic colored circular tactile buttons (Green START, Blue CLOSE, Blue OPEN, Red STOP!)
-  const btns = [
-    [116, '#2bb673', 'START'],
-    [208, '#3b74c8', 'CLOSE'],
-    [304, '#3b74c8', 'OPEN'],
-    [396, '#d94854', 'STOP']
-  ];
-  for (const [bx, col, lbl] of btns) {
-    ctx.fillStyle = col;
+  for (const [bx, , lbl] of raynyButtons) {
+    ctx.fillStyle = '#28333d';
     ctx.beginPath(); ctx.arc(bx, 126, 26, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3;
@@ -209,57 +211,28 @@ function makeGridMonitorTexture() {
   const tex = new T.CanvasTexture(c);
   tex.colorSpace = T.SRGBColorSpace;
 
-  function draw(panX = 0, panY = 0, mag = 1000, kv = 100, beamOn = true, mode = 'TEM', edsActive = false, elements = null) {
+  function draw(panX = 0, panY = 0, mag = 1000, kv = 100, beamOn = true, mode = 'TEM', edsActive = false, elements = null, raynyAcquiring = false, selected = 'all') {
     ctx.fillStyle = '#0e1928';
     ctx.fillRect(0, 0, 512, 320);
     ctx.fillStyle = '#172840';
     ctx.fillRect(0, 0, 512, 34);
     ctx.fillStyle = edsActive ? '#fbbf24' : '#7ce4f5';
     ctx.font = '700 14px Consolas, monospace';
-    ctx.fillText(edsActive ? 'RAYNY EDX-720 / SDD-EDS · ESPECTRO RAIOS X (keV)' : 'HITACHI HT7800 · STAGE MAP (GRADE Cu 3 mm)', 14, 22);
+    if (raynyAcquiring) {
+      ctx.fillText('RAYNY EDX-720 · LEITURA EM CURSO', 14, 22);
+      ctx.fillStyle = '#91f6bd';
+      ctx.font = '700 23px Consolas, monospace';
+      ctx.fillText('ADQUIRINDO ESPECTRO', 32, 132);
+      ctx.fillStyle = '#9bb3c7';
+      ctx.font = '16px Consolas, monospace';
+      ctx.fillText('CÂMARA TRAVADA · RAIOS X ATIVOS', 32, 171);
+      tex.needsUpdate = true;
+      return;
+    }
+    ctx.fillText(edsActive ? 'SDD-EDS · ESPECTRO SIMULADO DE RAIOS X' : 'HITACHI HT7800 · GRADE DE COBRE (3 mm)', 14, 22);
 
     if (edsActive && elements && elements.length) {
-      // Live mini X-Ray Spectrum right on the 3D desk LCD monitor!
-      const ox = 36, oy = 270, pw = 452, ph = 205, maxKev = 8.0;
-      ctx.strokeStyle = 'rgba(130, 175, 210, 0.28)';
-      ctx.lineWidth = 1;
-      for (let g = 0; g <= 4; g++) {
-        const y = oy - (g / 4) * ph;
-        ctx.beginPath(); ctx.moveTo(ox, y); ctx.lineTo(ox + pw, y); ctx.stroke();
-      }
-      ctx.beginPath();
-      ctx.moveTo(ox, oy);
-      for (let px = 0; px <= pw; px += 2) {
-        const e = (px / pw) * maxKev;
-        // Bremsstrahlung continuum + Gaussian characteristic Kα/Mα peaks!
-        let yv = beamOn ? Math.max(0.02, 0.16 * Math.exp(-e * 0.42) * Math.min(1, e * 3.5)) : 0;
-        if (beamOn) {
-          for (const el of elements) {
-            const d = (e - el.kev) / 0.14;
-            yv += (el.wt / 46) * Math.exp(-0.5 * d * d);
-          }
-        }
-        ctx.lineTo(ox + px, oy - Math.min(1, yv) * (ph - 18));
-      }
-      ctx.strokeStyle = '#60f0ff';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      for (const el of elements) {
-        const ex = ox + (el.kev / maxKev) * pw;
-        const eh = Math.min(0.95, 0.14 + el.wt / 46) * (ph - 18);
-        ctx.fillStyle = el.color;
-        ctx.fillRect(ex - 2, oy - eh, 4, eh);
-        ctx.font = '700 12px Consolas, monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(el.symbol, ex, oy - eh - 6);
-      }
-      ctx.fillStyle = '#9db5ca';
-      ctx.font = '600 11px Consolas, monospace';
-      for (let k = 0; k <= 8; k += 2) {
-        ctx.fillText(k + ' keV', ox + (k / maxKev) * pw, oy + 18);
-      }
-      ctx.textAlign = 'left';
+      drawEdsSpectrum(ctx, { elements, beamOn, selected, x: 8, y: 36, w: 496, h: 278 });
       tex.needsUpdate = true;
       return;
     }
@@ -430,7 +403,7 @@ export function buildElectronMicroscope(scene, liveMonitorCanvas) {
     subtitle: 'Controlam coerência do feixe de elétrons e contraste de difração TEM', color: '#c4d8e6'
   });
   interactives.set('goniometer', {
-    object: goniometer, title: 'Goniômetro Lateral e Porta-amostra (Grade Cu 3 mm)',
+    object: goniometer, title: 'Goniômetro Lateral e Porta-amostra (Grade de cobre (3 mm))',
     subtitle: 'Clique para simular troca da grade de cobre no sistema de pré-vácuo', color: '#4ef59e'
   });
 
@@ -447,17 +420,70 @@ export function buildElectronMicroscope(scene, liveMonitorCanvas) {
 
   // Rayny EDX-720 main unit seated cleanly atop the granite bench (y = 1.66)
   const rayny = group(edxBench, 0, 1.66, 0.05);
-  // Twin iconic vertical curved white side wing towers flanking the cylindrical chamber!
-  roundedSlab(rayny, raynyWhite, 0.44, 1.38, 1.48, 0.09, 0.03, -0.84, 0.76, -0.04);
-  roundedSlab(rayny, raynyWhite, 0.44, 1.38, 1.48, 0.09, 0.03, 0.84, 0.76, -0.04);
-  // Rear spine housing
-  roundedSlab(rayny, raynyWhite, 1.42, 0.46, 1.44, 0.08, 0.025, 0, 0.74, -0.48);
+  // Continuous U-shaped shell: the sides join the rear without crossing the chamber.
+  const shellOutline = new T.Shape();
+  const shellCorners = [
+    [-1.18, -1.105], [1.18, -1.105], [1.18, 0.69], [0.915, 0.69],
+    [0.915, -0.81], [-0.915, -0.81], [-0.915, 0.69], [-1.18, 0.69]
+  ];
+  shellCorners.forEach(([x, z], i) => i === 0 ? shellOutline.moveTo(x, -z) : shellOutline.lineTo(x, -z));
+  shellOutline.closePath();
+  const shellGeo = new T.ExtrudeGeometry(shellOutline, {
+    depth: 1.57, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 4
+  });
+  shellGeo.rotateX(-Math.PI / 2);
+  shellGeo.computeVertexNormals();
+  mesh(rayny, shellGeo, raynyWhite, 0, 0.03, 0).name = 'rayny-connected-housing';
 
   // Curved semi-cylindrical white front lower apron pedestal + iconic trapezoidal 4-button panel!
   cylinder(rayny, raynyWhite, 0.86, 0.88, 0.66, 0, 0.33, 0.14, 32);
-  const panelPlane = mesh(rayny, new T.PlaneGeometry(0.92, 0.34),
-    new T.MeshStandardMaterial({ map: makeRaynyPanelTexture(), roughness: 0.34 }), 0, 0.665, 0.82);
-  panelPlane.rotation.x = -0.68;
+  // Mount the controls on a sloped housing outside the chamber and apron.
+  const panelMount = group(rayny, 0, 0.69, 1.005);
+  panelMount.rotation.x = -0.68;
+  box(panelMount, raynyWhite, 0.97, 0.37, 0.18, 0, 0, -0.09);
+  const panelPlane = mesh(panelMount, new T.PlaneGeometry(0.92, 0.34),
+    new T.MeshStandardMaterial({ map: makeRaynyPanelTexture(), roughness: 0.34 }), 0, 0, 0.004);
+  panelPlane.name = 'rayny-control-panel';
+  panelPlane.castShadow = false;
+  panelMount.userData.pickKey = 'rayny-panel';
+  interactives.set('rayny-panel', {
+    title: 'Painel Rayny EDX-720',
+    subtitle: 'CLOSE fecha a câmara; START inicia a leitura quando READY acender.',
+    color: '#3b82f6'
+  });
+  const panelX = x => (x / 512 - 0.5) * 0.92;
+  const panelY = y => (0.5 - y / 192) * 0.34;
+  const ledMats = raynyIndicators.map((_, i) => {
+    const hue = i === 1 || i === 2 ? '#fbbf24' : '#4ade80';
+    const mat = glow(hue, 0);
+    mat.color.set('#263039');
+    const lens = sphere(panelMount, mat, 0.011, 0.011, 0.004, panelX(48 + i * 82), panelY(34), 0.008, 12);
+    lens.name = 'rayny-led-' + raynyIndicators[i];
+    lens.castShadow = false;
+    return { mat, hue };
+  });
+  const raynyCaps = new Map();
+  for (const [bx, color, label, subtitle] of raynyButtons) {
+    const key = 'rayny-' + label.toLowerCase();
+    const cap = cylinder(panelMount, enamelMaterial(color, { roughness: 0.38 }), 0.041, 0.044, 0.016,
+      panelX(bx), panelY(126), 0.017, 24);
+    cap.rotation.x = Math.PI / 2;
+    cap.name = cap.userData.pickKey = key;
+    raynyCaps.set(key, cap);
+    interactives.set(key, { object: cap, title: label, subtitle, color });
+  }
+  let lastLedMask = -1;
+  function setRaynyLeds(mask) {
+    if (mask === lastLedMask) return;
+    lastLedMask = mask;
+    ledMats.forEach(({ mat, hue }, i) => {
+      const lit = Boolean(mask & (1 << i));
+      mat.color.set(lit ? hue : '#263039');
+      mat.emissiveIntensity = lit ? 1.4 : 0;
+    });
+  }
+  setRaynyLeds(1);
+
 
   // Gleaming mirror-polished stainless-steel cylindrical X-ray chamber bowl inside!
   cylinder(rayny, chrome, 0.76, 0.76, 0.24, 0, 0.66, 0.08, 32);
@@ -575,7 +601,7 @@ export function buildElectronMicroscope(scene, liveMonitorCanvas) {
   return {
     root, tem, column, beamMat, beamStrip, apertures, goniometer, sampleRod, vacLedMat,
     sddDetector, sddLedMat, xrayConeMat,
-    edxBench, rayny, raynyDome, raynyTurret, xrayRays, emitBeams,
+    edxBench, rayny, raynyDome, raynyTurret, xrayRays, emitBeams, raynyCaps, setRaynyLeds,
     desk, estop, estopCap, monitors, liveTex, updateGridMonitor: gridMonitor.update,
     consoleGroup, interactives
   };

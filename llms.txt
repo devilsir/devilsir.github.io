@@ -10,6 +10,7 @@ Este catálogo contém apenas projetos públicos. Consulte a Central de Projetos
 ## Química, física e visualização
 
 - [Café Lab](https://devilsir.github.io/animacoes/cafe_lab/): Simulador de preparo de café, extração, concentração, diluição e titulação.
+- [Da Terra ao Copo — Simulador 3D de produção de bebidas](https://devilsir.github.io/Producao-de-bebidas/): Explore as rotas de vinho, cerveja, cachaça, refrigerante, hidromel, uísque, vodca e gim. Compare o manejo no vinhedo e as fermentações alcoólica e malolática. Opere equipamentos e interprete medições simuladas de °Brix, pH, acidez e teor alcoólico para avaliar o lote.
 - [Cargas & Atração](https://devilsir.github.io/animacoes/cargas_atracao/): Posicione cargas, condutores e isolantes para visualizar forças, linhas de campo e potencial elétrico. Explore a eletrização por atrito e indução.
 - [Geometria Molecular 3D — Simulador VSEPR](https://devilsir.github.io/animacoes/geometria-3d/): Explore modelos de geometrias lineares, angulares, tetraédricas e outras. Gire as estruturas, compare os ângulos de referência e observe a influência dos pares não ligantes.
 - [Hotel Alchy — Laboratório de Química 3D](https://devilsir.github.io/animacoes/hotel-alchy/): Monte um laboratório com bancadas, vidrarias e equipamentos de segurança. Prepare misturas, teste combinações de reagentes e cumpra encomendas para liberar itens.

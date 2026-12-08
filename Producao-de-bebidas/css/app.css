@@ -1,0 +1,9 @@
+/* Folha de entrada única (sem etapa de build): importa os módulos CSS por responsabilidade. */
+@import './tokens.css';
+@import './layout.css';
+@import './componentes.css';
+@import './modais.css';
+@import './modos.css';
+@import './tutorial.css';
+@import './jogo.css';
+@import './menu_principal.css';

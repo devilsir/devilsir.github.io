@@ -2,7 +2,8 @@ import * as T from 'three';
 import { group } from '../core/geometry.js';
 import { deviceProfile } from '../core/deviceProfile.js?v=23';
 import { emSpecimens, emSpecimenOptions } from '../data/emSpecimens.js?v=23';
-import { buildElectronMicroscope } from './electronMicroscopeModel.js?v=14';
+import { buildElectronMicroscope } from './electronMicroscopeModel.js?v=18';
+import { drawEdsSpectrum } from './edsSpectrum.js?v=1';
 import { node, button, select, toggle, range, row, card, heading, note, metric, showTooltip, hideTooltip } from '../core/ui.js?v=9';
 
 const clamp = (val, lo, hi) => Math.max(lo, Math.min(hi, val));
@@ -383,7 +384,7 @@ export function electronMicroscope3d({ scene, lights, engine, toolbar, guide, la
 
   const model = buildElectronMicroscope(scene, canvas);
   const DEFAULT_CAM = [[-1.35, 4.45, 16.2], [-0.45, 2.85, -0.2]];
-  const EDX_CAM = [[-5.7, 3.6, 5.4], [-5.9, 2.35, 0.35]];
+  const EDX_CAM = [[-5.35, 3.55, 4.95], [-4.35, 2.78, 0.4]];
   engine.view(DEFAULT_CAM[0], DEFAULT_CAM[1], true);
 
   const settings = {
@@ -405,6 +406,9 @@ export function electronMicroscope3d({ scene, lights, engine, toolbar, guide, la
 
   let time = 0, loadAnim = 0, domeLift = 1, drag = null, hoveredKey = null, locked = false, focusedEdx = false, rangeHint = '';
 
+  let raynyAcquiring = false, pressedRayny = '', pressedUntil = 0;
+  const raynySealed = () => !settings.chamberOpen && domeLift <= 0.015;
+
   const titleEl = node('div', { className: 'ocular-title' });
   const statusEl = node('div', { className: 'ocular-status', role: 'status' });
   const monitorLoaderTxt = node('span', {}, 'Carregando micrografia eletrônica e mapa EDS...');
@@ -418,7 +422,7 @@ export function electronMicroscope3d({ scene, lights, engine, toolbar, guide, la
   const infoHost = node('div');
   const metricsHost = node('div', { className: 'metrics' });
   const edsCardHost = node('div', { className: 'eds-card' });
-  const specCanvas = node('canvas', { width: 320, height: 152, className: 'eds-spectrum' });
+  const specCanvas = node('canvas', { width: 480, height: 270, className: 'eds-spectrum', role: 'img', 'aria-label': 'Espectro simulado de raios X' });
   const specCtx = specCanvas.getContext('2d');
 
   // Magnification preset buttons (200x -> 600.000x!)
@@ -522,11 +526,38 @@ export function electronMicroscope3d({ scene, lights, engine, toolbar, guide, la
     dirty = true;
   });
 
-  function toggleChamber() {
-    settings.chamberOpen = !settings.chamberOpen;
-    chamberBtn.textContent = settings.chamberOpen ? 'Fechar câmara EDX' : 'Abrir câmara EDX';
-    chamberBtn.setAttribute('aria-pressed', String(settings.chamberOpen));
+  function setRaynyAcquisition(active) {
+    if (raynyAcquiring === active) return;
+    raynyAcquiring = active;
+    dirty = true;
+  }
+
+  function setChamber(open) {
+    if (open) setRaynyAcquisition(false);
+    settings.chamberOpen = open;
+    chamberBtn.textContent = open ? 'Fechar câmara EDX' : 'Abrir câmara EDX';
+    chamberBtn.setAttribute('aria-pressed', String(open));
     audio.play('click');
+  }
+
+  function toggleChamber() { setChamber(!settings.chamberOpen); }
+
+  function useRaynyButton(key, event) {
+    pressedRayny = key;
+    pressedUntil = time + 0.17;
+    if (key === 'rayny-open' || key === 'rayny-close') {
+      setChamber(key === 'rayny-open');
+      return;
+    }
+    audio.play('click');
+    if (key === 'rayny-stop') {
+      setRaynyAcquisition(false);
+    } else if (raynySealed()) {
+      setRaynyAcquisition(true);
+    } else {
+      showTooltip(tooltip, viewport, event.clientX, event.clientY, 'Aguardando a câmara',
+        'Use CLOSE e aguarde READY acender antes de iniciar.', '#fbbf24');
+    }
   }
 
   function setEdsMode(nextMode) {
@@ -607,61 +638,15 @@ export function electronMicroscope3d({ scene, lights, engine, toolbar, guide, la
   }
 
   function drawSpectrumPanel(spec) {
-    const W = specCanvas.width, H = specCanvas.height;
-    const c = specCtx;
-    c.fillStyle = '#09111b';
-    c.fillRect(0, 0, W, H);
-
-    const ox = 24, oy = H - 24, pw = W - 36, ph = H - 40, maxKev = 8.0;
-    c.strokeStyle = 'rgba(130, 175, 210, 0.16)';
-    c.lineWidth = 1;
-    for (let g = 0; g <= 3; g++) {
-      const y = oy - (g / 3) * ph;
-      c.beginPath(); c.moveTo(ox, y); c.lineTo(ox + pw, y); c.stroke();
-    }
-
-    // Bremsstrahlung continuous X-ray spectrum + characteristic Kα/Mα Gaussian emission peaks
-    c.beginPath();
-    c.moveTo(ox, oy);
-    for (let px = 0; px <= pw; px += 2) {
-      const e = (px / pw) * maxKev;
-      let yv = settings.beamOn ? Math.max(0.02, 0.14 * Math.exp(-e * 0.42) * Math.min(1, e * 3.5)) : 0;
-      if (settings.beamOn) {
-        for (const el of spec.elements) {
-          const d = (e - el.kev) / 0.12;
-          const dim = settings.edsMode !== 'off' && settings.edsMode !== 'all' && settings.edsMode !== el.symbol ? 0.25 : 1;
-          yv += (el.wt / 46) * Math.exp(-0.5 * d * d) * dim;
-        }
-      }
-      c.lineTo(ox + px, oy - Math.min(1, yv) * (ph - 12));
-    }
-    c.lineTo(ox + pw, oy);
-    c.closePath();
-    c.fillStyle = 'rgba(75, 199, 216, 0.15)';
-    c.fill();
-    c.strokeStyle = '#62e8f5';
-    c.lineWidth = 1.6;
-    c.stroke();
-
-    // Colored element markers right on each characteristic peak!
-    c.font = '700 10px Consolas, monospace';
-    c.textAlign = 'center';
-    for (const el of spec.elements) {
-      const ex = ox + (el.kev / maxKev) * pw;
-      const active = settings.edsMode === 'all' || settings.edsMode === el.symbol;
-      const eh = Math.min(0.94, 0.14 + el.wt / 46) * (ph - 12);
-      c.globalAlpha = active ? 1 : 0.3;
-      c.fillStyle = el.color;
-      c.fillRect(ex - 1.5, oy - eh, 3, eh);
-      c.fillText(el.symbol, ex, Math.max(12, oy - eh - 4));
-    }
-    c.globalAlpha = 1;
-    c.fillStyle = '#8aa3b8';
-    c.font = '600 9px Consolas, monospace';
-    for (let k = 0; k <= 8; k += 2) {
-      c.fillText(k + ' keV', ox + (k / maxKev) * pw, H - 7);
-    }
-    c.textAlign = 'left';
+    drawEdsSpectrum(specCtx, {
+      elements: spec.elements, beamOn: settings.beamOn, selected: settings.edsMode,
+      w: specCanvas.width, h: specCanvas.height
+    });
+    const lines = spec.elements.map(e =>
+      e.symbol + ' ' + e.line + ' ' + e.kev.toLocaleString('pt-BR', {minimumFractionDigits: 3}) + ' keV');
+    specCanvas.setAttribute('aria-label', settings.beamOn
+      ? 'Espectro de raios X simulado. Linhas: ' + lines.join('; ') + '.'
+      : 'Espectro de raios X: feixe desligado, sem sinal.');
   }
 
   function updateGuide() {
@@ -743,7 +728,7 @@ export function electronMicroscope3d({ scene, lights, engine, toolbar, guide, la
     infoHost,
     note('Mapeamento químico (EDS): o feixe primário excita átomos da amostra, que emitem raios X característicos (Kα / Mα em keV) captados pelo detector SDD-EDS ou pelo Shimadzu Rayny EDX-720, gerando mapas elementares coloridos (C, O, P, Fe, Os, Au) sobre a imagem em cinza.')
   );
-  help.textContent = 'Arraste o monitor · Role para ampliar até 600.000× · Clique no Rayny EDX-720 para abrir/fechar a câmara';
+  help.textContent = 'Arraste o monitor · Role para ampliar até 600.000× · No Rayny: CLOSE → READY → START; STOP interrompe a leitura';
 
   // Canvas Pan & Zoom interactions up to 600.000x
   canvas.addEventListener('pointerdown', e => {
@@ -795,6 +780,7 @@ export function electronMicroscope3d({ scene, lights, engine, toolbar, guide, la
     if (e.buttons || e.pointerType === 'touch') { hideTooltip(tooltip, viewport); return; }
     const key = pickPart(e);
     hoveredKey = key;
+    stageCanvas.style.cursor = model.raynyCaps.has(key) ? 'pointer' : '';
     if (key) {
       const info = model.interactives.get(key);
       showTooltip(tooltip, viewport, e.clientX, e.clientY, info.title, info.subtitle, info.color);
@@ -802,11 +788,13 @@ export function electronMicroscope3d({ scene, lights, engine, toolbar, guide, la
       hideTooltip(tooltip, viewport);
     }
   }, { signal });
-  stageCanvas.addEventListener('pointerleave', () => { hoveredKey = null; hideTooltip(tooltip, viewport); }, { signal });
+  stageCanvas.addEventListener('pointerleave', () => { hoveredKey = null; stageCanvas.style.cursor = ''; hideTooltip(tooltip, viewport); }, { signal });
+  stageCanvas.addEventListener('pointercancel', () => { down3d = null; }, { signal });
   stageCanvas.addEventListener('pointerup', e => {
     if (down3d && Math.hypot(down3d[0] - e.clientX, down3d[1] - e.clientY) < 7) {
       const key = pickPart(e);
-      if (key === 'estop') toggleBeam();
+      if (model.raynyCaps.has(key)) useRaynyButton(key, e);
+      else if (key === 'estop') toggleBeam();
       else if (key === 'rayny') toggleChamber();
       else if (key === 'edsDetector') setEdsMode(settings.edsMode === 'off' ? 'all' : 'off');
       else if (key === 'goniometer') {
@@ -938,7 +926,7 @@ export function electronMicroscope3d({ scene, lights, engine, toolbar, guide, la
       ctx.textAlign = 'left';
       drawDataBar(W, H, viewH, spec);
       model.liveTex.needsUpdate = true;
-      model.updateGridMonitor(settings.panX, settings.panY, settings.mag, 0, false, spec.mode, settings.edsMode !== 'off', spec.elements);
+      model.updateGridMonitor(settings.panX, settings.panY, settings.mag, 0, false, spec.mode, settings.edsMode !== 'off', spec.elements, raynyAcquiring, settings.edsMode);
       statusEl.className = 'ocular-status danger';
       statusEl.textContent = 'Feixe cortado (E-STOP) · 0 kV';
       monitorWrap.classList.remove('is-focused');
@@ -1091,7 +1079,7 @@ export function electronMicroscope3d({ scene, lights, engine, toolbar, guide, la
           : 'Fora de foco · ajuste o Foco Obj. para 0,0';
 
     model.liveTex.needsUpdate = true;
-    model.updateGridMonitor(settings.panX, settings.panY, settings.mag, settings.kv, true, spec.mode, settings.edsMode !== 'off', spec.elements);
+    model.updateGridMonitor(settings.panX, settings.panY, settings.mag, settings.kv, true, spec.mode, settings.edsMode !== 'off', spec.elements, raynyAcquiring, settings.edsMode);
   }
 
   function drawDataBar(W, H, viewH, spec) {
@@ -1156,13 +1144,14 @@ export function electronMicroscope3d({ scene, lights, engine, toolbar, guide, la
       const targetLift = settings.chamberOpen ? 1 : 0;
       domeLift += (targetLift - domeLift) * (1 - Math.exp(-dt * 5.5));
       model.raynyDome.position.y = 0.66 + domeLift * 0.86;
-      model.raynyTurret.rotation.y += dt * (edsActive ? 0.55 : 0.16);
-      model.xrayRays.visible = edsActive && domeLift > 0.35;
-      if (model.xrayRays.visible) {
-        const pulse = 0.6 + Math.sin(time * 7.5) * 0.32;
-        for (let i = 0; i < model.emitBeams.length; i++) {
-          model.emitBeams[i].material.opacity = pulse;
-        }
+      const sealed = raynySealed();
+      const measuring = sealed && raynyAcquiring;
+      model.raynyTurret.rotation.y += measuring ? dt * 0.55 : 0;
+      model.xrayRays.visible = measuring;
+      // POWER stays on while the simulated instrument is available.
+      model.setRaynyLeds(1 | (measuring ? 2 | 4 | 32 : 0) | (sealed ? 16 : 0) | (sealed && !measuring ? 8 : 0));
+      for (const [key, cap] of model.raynyCaps) {
+        cap.position.z = key === pressedRayny && time < pressedUntil ? 0.011 : 0.017;
       }
 
       // 3) Side-entry goniometer sample rod slide animation

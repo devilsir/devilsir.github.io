@@ -1,0 +1,131 @@
+/* Modo apresentação (Remotion/gravação), responsividade e preferências de movimento reduzido. */
+#tabsMovel { display: none; }
+
+body.apresentacao #mapa,
+body.apresentacao #painelEsq,
+body.apresentacao #painelDir,
+body.apresentacao #rodape,
+body.apresentacao #toast,
+body.apresentacao #tabsMovel,
+body.apresentacao #cenaHud,
+body.apresentacao #labTip,
+body.apresentacao #labMao,
+body.apresentacao #labDock3d,
+body.apresentacao #labRes3d,
+body.apresentacao .pular { display: none !important; }
+body.apresentacao #palco { top: 0; bottom: 0; }
+body.apresentacao #cena { left: 0 !important; right: 0 !important; }
+body.apresentacao #lupa { right: 16px; }
+
+@media (max-width: 1240px) {
+  :root { --esq: 344px; --dir: 292px; }
+  .rodape-atalhos { display: none; }
+}
+
+@media (max-width: 1320px) {
+  .hud-dica-cam { display: none; }
+}
+
+@media (max-width: 900px) {
+  :root { font-size: 14.5px; }
+  body.esq-fechado #painelEsq,
+  body.dir-fechado #painelDir { transform: none; pointer-events: auto; }
+
+  #cena,
+  #painelEsq,
+  #painelDir {
+    left: 0 !important;
+    right: 0 !important;
+    width: auto !important;
+    bottom: 52px;
+  }
+  #painelEsq, #painelDir { display: none; z-index: 8; }
+  #palco[data-aba="painelEsq"] #painelEsq,
+  #palco[data-aba="painelDir"] #painelDir { display: flex; }
+
+  #tabsMovel {
+    display: flex;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 52px;
+    background: var(--superficie);
+    border-top: 1px solid var(--borda);
+    z-index: 10;
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  #tabsMovel button {
+    flex: 1;
+    border: 0;
+    border-radius: var(--raio-sm);
+    background: transparent;
+    color: var(--sutil);
+    font-weight: 600;
+    font-size: 13px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+  #tabsMovel button[aria-selected="true"] {
+    background: var(--primaria);
+    color: #fff;
+  }
+
+  #toast { top: 10px; bottom: auto; }
+  #lupa { right: 10px !important; top: 10px; width: 164px; }
+  .rotas { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[hidden] { display: none !important; }
+/* A abertura do laboratório pode atravessar várias etapas de montagem. */
+.lab-carregando {
+  position: fixed;
+  z-index: 98;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(10, 22, 30, 0.94);
+  color: #eff8fc;
+}
+.lab-carregando-cartao {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  min-width: min(100%, 290px);
+  padding: 27px;
+  border: 1px solid #3a5664;
+  border-radius: var(--raio);
+  background: #1a303c;
+  text-align: center;
+  box-shadow: var(--sombra-lg);
+}
+.lab-carregando-cartao strong { font-size: 17px; }
+#labCarregandoEtapa { color: #b0c9d6; }
+.lab-carregando-giro {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #3b5c67;
+  border-top-color: #71dfcc;
+  border-radius: 50%;
+  animation: lab-giro .8s linear infinite;
+}
+@keyframes lab-giro { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .lab-carregando-giro { animation: none; } }
+.lab-circuito { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 8px 10px; }
+.lab-circuito select { flex: 1 1 170px; min-width: 0; max-width: 100%; }
+

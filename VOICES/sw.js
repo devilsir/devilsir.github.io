@@ -1,7 +1,7 @@
 const DEPLOYMENT = 'source';
 const APP = new URL('./', self.registration.scope);
 const PREFIX = 'voices-pwa-' + encodeURIComponent(APP.pathname) + '-';
-const VERSION = PREFIX + '3-' + DEPLOYMENT;
+const VERSION = PREFIX + '4-' + DEPLOYMENT;
 const SHELL = PREFIX + '4-' + DEPLOYMENT + '-shell';
 const FILES = VERSION + '-files';
 const MEDIA = VERSION + '-media';

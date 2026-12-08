@@ -47,7 +47,7 @@
         const im = M.props, cell = im.naturalWidth / 8, sx = index % 8 * cell, sy = Math.floor(index / 8) * cell;
         V.SceneShadows.cast(c, im, x + size / 2, y + size * 0.9, size, size, { frame: [sx, sy, cell, cell], alpha: 0.13 });
         c.save();
-        c.imageSmoothingEnabled = true;
+        c.imageSmoothingEnabled = index !== 8 && index !== 34;
         c.drawImage(im, sx, sy, cell, cell, Math.round(x), Math.round(y), size, size);
         c.restore();
         return;

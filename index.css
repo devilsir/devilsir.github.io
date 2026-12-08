@@ -526,3 +526,62 @@ h1 em {
   .install-app { padding-inline: 9px; font-size: .78rem; }
   .install-help { margin-inline: 0; }
 }
+
+/* Contato: a mesma paleta e tipografia da Central de Projetos. */
+.central-contact-link { color: var(--gold); white-space: nowrap; text-decoration: none; }
+.central-contact-link:hover { text-decoration: underline; }
+.central-contact { max-width: 860px; margin: 0 auto clamp(2.75rem, 7vw, 6rem); }
+.central-contact-heading {
+  padding-block: clamp(2.4rem, 5vw, 4.5rem) clamp(1.4rem, 4vw, 2.25rem);
+}
+.central-contact-kicker { margin: 0 0 .6rem; color: var(--gold); font-size: .76rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+.central-contact-heading h1 { margin: 0; font: 700 clamp(2.4rem, 7vw, 5.1rem)/1.02 var(--serif); letter-spacing: -.045em; }
+.central-contact-heading h1 em { color: var(--gold); -webkit-text-stroke: 0; font-kerning: auto; letter-spacing: normal; }
+.central-contact-intro { margin: 1rem 0 0; max-width: 60ch; color: var(--muted); line-height: 1.6; }
+.central-contact-card {
+  min-width: 0;
+  padding: clamp(1rem, 5vw, 2.25rem);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--ivory);
+}
+.central-contact-fields { display: grid; gap: 1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.central-contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.central-contact-fields label { display: block; min-width: 0; font-weight: 650; }
+.central-contact-fields small { color: var(--muted); font-weight: 400; }
+.central-contact-fields input, .central-contact-fields textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: .35rem;
+  padding: .7rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--black);
+  color: var(--ivory);
+  font: inherit;
+  font-weight: 400;
+}
+.central-contact-fields textarea { resize: vertical; }
+.central-contact-fields input[type=file] { padding: .45rem; overflow: hidden; font-size: .86rem; }
+.central-contact-fields input::file-selector-button {
+  margin-right: .5rem; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--gold); font: inherit; cursor: pointer;
+}
+.central-contact-send button {
+  min-height: 46px; padding: .65rem 1.2rem;
+  background: var(--gold); color: var(--black); border: 1px solid transparent; border-radius: 999px; font-weight: 750; cursor: pointer;
+}
+.central-contact-send button:hover:not(:disabled) { background: var(--ivory); }
+.central-contact-send button:disabled { opacity: .65; cursor: default; }
+.central-contact-note, .central-contact-status { margin: 0; font-size: .89rem; line-height: 1.55; overflow-wrap: anywhere; }
+.central-contact-note { color: var(--muted); }
+.central-contact-status:not(:empty) { margin-top: 1rem; font-weight: 650; }
+.central-contact-status[data-kind="error"] { color: #ffc0bd; }
+.central-contact-status[data-kind="success"] { color: #aee3bf; }
+@media (max-width: 620px) {
+  .central-contact-grid { grid-template-columns: minmax(0, 1fr); }
+  .central-contact-send button { width: 100%; }
+}

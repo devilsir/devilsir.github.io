@@ -1,0 +1,11 @@
+{
+  "name": "da-terra-ao-copo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Simulador educacional 3D de fermentação e produção de bebidas (Three.js, sem etapa de build).",
+  "scripts": {
+    "start": "node servidor.mjs",
+    "matriz": "node ferramentas/gerar-matriz.mjs"
+  }
+}

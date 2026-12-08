@@ -12,7 +12,7 @@ const modules = {
   divisao: ['Divisão Celular', 'Mitose, meiose e ciclo celular', 'Explore interfase (G1, S, G2), divisão equacional, meiose I/II e crossing-over em 3D.', () => import('./modules/cellDivision3d.js?v=23').then(module => module.cellDivision3d), 'Preparando cromossomos, fuso mitótico e quiasmas...'],
   histotecnica: ['Histotécnica', 'Preparação de lâminas', 'Processe o tecido, faça o corte no Leica RM2255 e escolha uma coloração na bancada virtual.', () => import('./modules/histologyLab.js?v=45').then(module => module.histologyLab), 'Montando estereomicroscópio, micrótomo Leica RM2255 e banhos...'],
   microscopio: ['Óptico', 'Microscopia óptica binocular', 'Ajuste aumento até 1000×, iluminação e foco para explorar suas lâminas na ocular.', () => import('./modules/microscope3d.js?v=27').then(module => module.microscope3d), 'Calibrando microscópio óptico binocular e ocular até 1000×...'],
-  eletronico: ['Eletrônico', 'Microscopia eletrônica (Hitachi HT7800 · EDS)', 'Opere o TEM/SEM até 600.000× e explore o mapeamento químico EDS com o Shimadzu Rayny EDX-720.', () => import('./modules/electronMicroscope3d.js?v=26').then(module => module.electronMicroscope3d), 'Inicializando coluna Hitachi HT7800, detector EDS e micrografias...']
+  eletronico: ['Eletrônico', 'Microscopia eletrônica (Hitachi HT7800 · EDS)', 'Opere o TEM/SEM até 600.000× e explore o mapeamento químico EDS com o Shimadzu Rayny EDX-720.', () => import('./modules/electronMicroscope3d.js?v=30').then(module => module.electronMicroscope3d), 'Inicializando coluna Hitachi HT7800, detector EDS e micrografias...']
 };
 
 const byId = id => document.getElementById(id);

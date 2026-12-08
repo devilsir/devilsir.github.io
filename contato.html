@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090909">
+  <title>Contato | Central de Projetos</title>
+  <meta name="description" content="Envie dúvidas, sugestões ou relatos de problemas da Central de Projetos.">
+  <link rel="icon" href="./favicon.ico?v=2" type="image/x-icon" sizes="any">
+  <link rel="stylesheet" href="./index.css">
+  <script src="./contato.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#contato">Pular para o formulário</a>
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="./index.html" aria-label="Página inicial da Central de Projetos"><span class="brand-mark" aria-hidden="true"></span>devilsir.github.io</a>
+      <a class="author-link central-contact-link" href="./index.html"><span aria-hidden="true">←</span> Voltar à Central</a>
+    </header>
+    <main class="central-contact" id="contato" tabindex="-1">
+      <div class="central-contact-heading">
+        <p class="central-contact-kicker">Central de Projetos</p>
+        <h1>Entre em <em>contato</em></h1>
+        <p class="central-contact-intro">Envie dúvidas, sugestões ou relatos de problemas da Central de Projetos.</p>
+      </div>
+      <div class="central-contact-card">
+        <form id="central-contact-form">
+          <fieldset class="central-contact-fields" id="central-contact-fields" disabled>
+            <legend class="visually-hidden">Dados da mensagem</legend>
+            <div class="central-contact-grid">
+              <label for="contato-nome">Nome
+                <input id="contato-nome" name="name" type="text" autocomplete="name" required maxlength="120">
+              </label>
+              <label for="contato-email">E-mail para resposta
+                <input id="contato-email" name="email" type="email" autocomplete="email" required maxlength="254">
+              </label>
+            </div>
+            <label for="contato-mensagem">Mensagem
+              <textarea id="contato-mensagem" name="textarea" rows="5" required maxlength="3000"></textarea>
+            </label>
+            <div class="central-contact-grid">
+              <label for="contato-imagem">Imagem <small>(opcional)</small>
+                <input id="contato-imagem" name="Imagem" type="file" accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif" aria-describedby="contato-limite">
+              </label>
+              <label for="contato-video">Vídeo <small>(opcional)</small>
+                <input id="contato-video" name="Vídeo" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" aria-describedby="contato-limite">
+              </label>
+            </div>
+            <p class="central-contact-note" id="contato-limite">Até 1 MB por arquivo. Imagem: JPG, PNG, WebP ou GIF. Vídeo: MP4, WebM ou MOV.</p>
+            <label for="contato-link">Link de vídeo ou imagem maior <small>(opcional)</small>
+              <input id="contato-link" name="link" type="url" inputmode="url" placeholder="https://" maxlength="1000">
+            </label>
+            <div class="central-contact-send">
+              <button id="contato-enviar" type="submit">Mande uma mensagem</button>
+            </div>
+          </fieldset>
+          <p id="contato-status" class="central-contact-status" role="status" aria-live="polite" aria-atomic="true"></p>
+        </form>
+      </div>
+    </main>
+    <footer class="footer">
+      <span>Central de Projetos · Nardelli</span>
+    </footer>
+  </div>
+</body>
+</html>

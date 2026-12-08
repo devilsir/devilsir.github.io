@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Da Terra ao Copo – simulador de produção de bebidas</title>
+  <meta name="description" content="Simule a produção de bebidas em 3D. Opere equipamentos, acompanhe as etapas e analise °Brix, pH e teor alcoólico no laboratório virtual." />
+  <link rel="canonical" href="https://devilsir.github.io/Producao-de-bebidas/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:site_name" content="Central de Projetos" />
+  <meta property="og:title" content="Da Terra ao Copo – Simulador de produção de bebidas" />
+  <meta property="og:description" content="Simule a produção de bebidas em 3D. Opere equipamentos, acompanhe as etapas e analise °Brix, pH e teor alcoólico no laboratório virtual." />
+  <meta property="og:url" content="https://devilsir.github.io/Producao-de-bebidas/" />
+  <meta property="og:image" content="https://devilsir.github.io/capas-projetos/producao-de-bebidas.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="675" />
+  <meta property="og:image:alt" content="Interior do laboratório 3D de Da Terra ao Copo, com bancadas, vidrarias e instrumentos de análise." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧪</text></svg>" />
+</head>
+<body>
+  <a class="pular" href="#painelEsq">Pular para os controles da estação</a>
+  <nav id="mapa" aria-label="Mapa da rota"></nav>
+
+  <main id="palco">
+    <div id="cena" aria-label="Visualização 3D">
+      <div id="cenaHud" aria-label="Atalhos da cena 3D"></div>
+    </div>
+    <aside id="painelEsq" aria-label="Controles da estação" tabindex="-1"></aside>
+    <aside id="painelDir" aria-label="Ficha do lote"></aside>
+    <div id="lupa" hidden aria-label="Lupa microscópica"><canvas width="300" height="300"></canvas><div class="lupa-leg"></div></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="labCarregando" class="lab-carregando" hidden>
+      <div class="lab-carregando-cartao" role="status">
+        <span class="lab-carregando-giro" aria-hidden="true"></span>
+        <strong>Carregando laboratório</strong>
+        <span id="labCarregandoEtapa">Preparando a bancada 3D…</span>
+      </div>
+    </div>
+    <div id="tabsMovel" role="tablist" aria-label="Painéis">
+      <button role="tab" data-painel="painelEsq" aria-selected="true">Estação</button>
+      <button role="tab" data-painel="cena" aria-selected="false">Cena 3D</button>
+      <button role="tab" data-painel="painelDir" aria-selected="false">Lote</button>
+    </div>
+  </main>
+
+  <footer id="rodape">
+    <nav class="rodape-nav" aria-label="Navegação do simulador">
+      <button id="btMenuPrincipal" class="bt-rodape" type="button" aria-haspopup="dialog" aria-controls="menuPrincipal" aria-expanded="false">Início</button>
+      <button id="btLab" class="bt-rodape lab-cta" type="button" aria-pressed="false" title="Alternar entre estação e laboratório (L)">Laboratório</button>
+      <button id="btToggleDir" class="bt-rodape ativo" type="button" aria-pressed="true">Ficha <span id="badgeFicha" class="pill-cont"></span></button>
+    </nav>
+    <div id="relogio" aria-live="off"></div>
+    <div id="logLinha" aria-live="polite"></div>
+    <div class="rodape-atalhos" aria-hidden="true">
+      <span><kbd>L</kbd> Lab</span>
+      <span><kbd>C</kbd> Corte</span>
+      <span><kbd>F</kbd> Máquina</span>
+      <span><kbd>?</kbd> Ajuda</span>
+    </div>
+  </footer>
+
+  <dialog id="menuPrincipal" class="menu-principal" aria-labelledby="menuPrincipalTitulo">
+    <header class="menu-principal-topo">
+      <div><p>Da Terra ao Copo</p><h1 id="menuPrincipalTitulo">Escolha o modo</h1></div>
+      <button id="btFecharMenuPrincipal" class="bt icone-so" type="button" aria-label="Fechar menu">×</button>
+    </header>
+    <div class="menu-modos" aria-label="Modos do simulador">
+      <button class="menu-modo guia" type="button" data-modo="guiado"><span class="menu-modo-icone" aria-hidden="true"></span><strong>Guia</strong><span>Siga uma rota do campo ao envase com instruções e análises do lote.</span></button>
+      <button class="menu-modo livre" type="button" data-modo="livre"><span class="menu-modo-icone" aria-hidden="true"></span><strong>Livre</strong><span>Visite qualquer etapa e experimente os equipamentos no seu ritmo.</span></button>
+      <button class="menu-modo jogo" type="button" data-modo="jogo"><span class="menu-modo-icone" aria-hidden="true"></span><strong>Jogo</strong><span>Gerencie a vinícola, contrate equipes e venda no seu mercado.</span></button>
+    </div>
+    <div class="menu-atalhos">
+      <button id="btRota" class="bt" type="button">Escolher rota</button>
+      <label for="selLote">Lote ativo<select id="selLote"></select></label>
+      <button id="btDesafios" class="bt" type="button">Desafios</button>
+      <button id="btCatalogoMenu" class="bt" type="button">Catálogo 3D</button>
+      <button id="btMenu" class="bt" type="button" aria-controls="menu" aria-expanded="false">Opções</button>
+    </div>
+    <section id="menu" class="menu" hidden aria-label="Opções do simulador"></section>
+  </dialog>
+  <div id="modal" class="modal" hidden role="dialog" aria-modal="true"><div class="modal-caixa" tabindex="-1"></div></div>
+  <noscript>Este simulador precisa de JavaScript e WebGL.</noscript>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

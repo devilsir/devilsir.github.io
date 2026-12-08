@@ -131,6 +131,7 @@ function build() {
   const apartmentSheet = V.CommunityFurnitureData.sheets.apartments;
   for (const sprite of sprites) {
     const { path: src, category, role, frameNames, rowNames } = sprite;
+    if (src === 'assets/optimized/ui/art-preview.webp') continue;
     const id = spriteId(src);
     const cols = Math.floor(sprite.width / sprite.frameWidth);
     const rows = Math.floor(sprite.height / sprite.frameHeight);

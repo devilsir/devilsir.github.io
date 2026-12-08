@@ -66,6 +66,7 @@ O catálogo da [página inicial](https://devilsir.github.io/) reúne **37 projet
 | Projeto | Área ou tipo | Descrição | Estado |
 | --- | --- | --- | --- |
 | [**Café Lab**](./animacoes/cafe_lab/) | Química | Simulador de preparo de café, extração, concentração, diluição e titulação. | Listado no catálogo |
+| [**Da Terra ao Copo**](./Producao-de-bebidas/) | Química e Biologia | Simulador 3D de produção de bebidas, fermentação e controle de qualidade com laboratório virtual e gestão de vinícola. | Listado no catálogo |
 | [**Cargas & Atração**](./animacoes/cargas_atracao/) | Física | Simulador de eletrostática com cargas, forças, campos elétricos, indução e atrito. | Listado no catálogo |
 | [**Geometria Molecular 3D**](./animacoes/geometria-3d/) | Química | Visualização de estruturas moleculares, ângulos de ligação e pares de elétrons. | Listado no catálogo |
 | [**Hotel Alchy**](./animacoes/hotel-alchy/) | Química | Jogo de construção e gestão de um laboratório 3D, com equipamentos, misturas e encomendas. | Em construção |
