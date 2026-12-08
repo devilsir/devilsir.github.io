@@ -65,9 +65,9 @@ export class UI {
     } else if (tipo === 'clique') {
       this.clique(d);
     } else if (tipo === 'hover') {
-      if (this.app.local === 'lab') this.lab.hoverInstrumento(d);
+      if (this.noLaboratorio()) this.lab.hoverInstrumento(d);
     } else if (tipo === 'segurar') {
-      if (this.app.local === 'lab') this.lab.segurarInstrumento(d.info, d.obj, d.ev);
+      if (this.noLaboratorio()) this.lab.segurarInstrumento(d.info, d.obj, d.ev);
     }
   }
 
@@ -128,6 +128,7 @@ export class UI {
     this.abaMovel('painelEsq');
 
     window.addEventListener('keydown', (e) => {
+      if (this.app.motor.editorCena || this.app.motor.pausaCena && document.getElementById('modal').hidden) return;
       const alvo = e.target instanceof Element ? e.target : null;
       const m = document.getElementById('menu');
       if (e.key === 'Escape' && m && !m.hidden) {
@@ -233,6 +234,7 @@ export class UI {
   }
 
   async alternarLab(focoInstr = null) {
+    if (this.app.jogo?.campusPausado) return this.app.jogo.voltarCampus();
     if (this.app.local === 'mercado') return this.app.jogo.visitar('lab');
     if (focoInstr) return this.abrirLab(focoInstr);
     if (this._trocandoLab) return;
@@ -274,7 +276,7 @@ export class UI {
     bl.setAttribute('aria-pressed', String(emLab));
     limpar(bl).append(
       icone(emLab ? 'arrowLeft' : 'flask', 15),
-      h('span', {}, emLab ? 'Voltar à estação' : 'Laboratório'),
+      h('span', {}, emLab ? app.jogo?.campusPausado ? 'Voltar ao mapa' : 'Voltar à estação' : 'Laboratório'),
       !emLab && nAm > 0 ? h('span', { class: 'pill-cont', title: `${nAm} amostra(s) coletada(s)` }, String(nAm)) : '',
     );
 
@@ -299,12 +301,12 @@ export class UI {
     if (this.app.modo !== 'guiado') this.app.motor.destacarGuia(null);
     const emLoja = this.app.local === 'mercado';
     document.body.classList.toggle('visita-mercado',emLoja);
+    this.atualizarBadgesTopo();
     if (emLoja) {
       this.lab.sincronizarOverlays();
       limpar(this.hud);
       return;
     }
-    this.atualizarBadgesTopo();
     this.atualizarLotes();
     this.renderMapa();
     this.renderHud();
@@ -599,9 +601,9 @@ export class UI {
   }
 
   clique({ info, obj, ev }) {
+    if (this.noLaboratorio()) { this.lab.cliqueInstrumento(info, obj, ev); return; }
     if (this.app.local === 'catalogo' || this.app.local === 'mercado') return;
     const est = this.app.estacao;
-    if (this.app.local === 'lab') { this.lab.cliqueInstrumento(info, obj, ev); return; }
     if (this.clicarParcela && info.maquina?.startsWith('parcela:')) {
       this.clicarParcela(Number(info.maquina.slice('parcela:'.length)));
       return;
@@ -623,6 +625,11 @@ export class UI {
     }
     this.guiaEstacao?.();
     if (!ev || !info.controle || this.app.modo !== 'guiado') this.abaMovel('painelEsq');
+  }
+
+  noLaboratorio() {
+    const {local,estacao} = this.app;
+    return local === 'lab' || local === 'mercado' && estacao?.mercado.setor() === 'lab';
   }
 
   focarProxima() {

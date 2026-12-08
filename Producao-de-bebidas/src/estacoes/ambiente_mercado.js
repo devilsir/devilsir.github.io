@@ -5,10 +5,14 @@ import { FUNDOS_MERCADO,PRATELEIRAS_AMPLIACAO } from '../sim/layout_mercado.js';
 const bronze = 0xac8c64, verde = 0x234a40, ferro = 0x32413f, creme = 0xf4e9d2, pedra = 0xbea184;
 const corMadeira = 0x856045, carvalho = 0xb9956c;
 
-function quadro(pai,{ add,bloco },x,y,z,angulo,w,h,entardecer=false) {
+export function quadro(pai,{ add,bloco },x,y,z,angulo,w,h,entardecer=false) {
   const moldura = add(pai,grupo('Paisagem da vinícola'),x,y,z);
   moldura.rotation.y = angulo;
   bloco(moldura,w,h,.059,0,0,0,'madeiraClara',carvalho);
+  for (const lado of [-1,1]) {
+    bloco(moldura,w,.026,.022,0,lado*(h/2-.025),.038,'latao',bronze);
+    bloco(moldura,.026,h-.054,.022,lado*(w/2-.025),0,.038,'latao',bronze);
+  }
   const tela = document.createElement('canvas');
   tela.width = 384; tela.height = 224;
   const ctx = tela.getContext('2d');
@@ -45,15 +49,17 @@ function ferragem(pai,add,inicio,fim,raio,cor=ferro) {
 }
 
 export function acabamentoLoja(loja,{ add,bloco,placa,entrada }) {
+  const vigas = [];
   for (const x of [-5.88,5.88]) {
-    for (const z of [-4.8,-1.72,1.37,4.36]) {
+    const pilares = x < 0 ? [-4.88,2.32,4.36] : [-5.13,-1.96,3.03,4.36];
+    for (const z of pilares) {
       bloco(loja,.14,2.32,.17,x,1.18,z,'madeiraClara',carvalho);
       bloco(loja,.18,.15,.24,x,.14,z,'madeira',corMadeira);
     }
   }
   for (const z of [-4.85,-2.84,-.84,1.16,3.17]) {
     bloco(loja,10.05,.015,.018,-.77,.007,z,'madeiraClara',bronze);
-    bloco(loja,11.80,.12,.14,0,3.082,z,'madeira',corMadeira);
+    vigas.push(bloco(loja,11.80,.12,.14,0,3.082,z,'madeira',corMadeira));
   }
   const frente = entrada+.14;
   bloco(loja,11.97,.095,.30,0,2.674,frente+.075,'madeira',corMadeira);
@@ -71,6 +77,7 @@ export function acabamentoLoja(loja,{ add,bloco,placa,entrada }) {
     bloco(loja,.057,.50,1.01,5.90,2.15,z,'madeira',corMadeira);
     placa(loja,.93,.40,5.86,2.15,z,z<0 ? 'NOSSA ADEGA' : 'VINÍCOLA',z<0 ? 'ACESSO PELA ESCADA' : 'SELEÇÃO DA CASA',-Math.PI/2);
   }
+  return vigas;
 }
 
 export function montarAmpliacoes(loja,{ add,bloco,placa,estante }) {
@@ -81,7 +88,7 @@ export function montarAmpliacoes(loja,{ add,bloco,placa,estante }) {
     const sala = grupo(i === 1 ? 'Salão de vinhos' : 'Galeria de bebidas');
     loja.add(sala);
     bloco(sala,12.1,.16,largura+.013,0,-.08,centro,'cimento',0xc0ac90);
-    bloco(sala,12.4,.20,largura+.014,0,3.25,centro,'pintura',verde);
+    const teto = [bloco(sala,12.4,.20,largura+.014,0,3.25,centro,'pintura',verde)];
     const parede = grupo('Parede do fundo');
     sala.add(parede);
     bloco(parede,12.0,3.2,.16,0,1.60,fundo,'pintura',creme);
@@ -94,8 +101,8 @@ export function montarAmpliacoes(loja,{ add,bloco,placa,estante }) {
       bloco(sala,.14,.06,largura,lado*5.92,.83,centro,'madeiraClara',carvalho);
       bloco(sala,4.57,3.20,.16,lado*3.805,1.60,frente,'pintura',creme);
       bloco(sala,.16,2.50,.34,lado*1.58,1.24,frente,'madeiraClara',carvalho);
-      bloco(sala,2.64,.22,.36,lado*3.56,3.04,centro,'madeira',corMadeira);
-      bloco(sala,1.42,.051,.19,lado*3.56,2.923,centro,'papel',creme);
+      teto.push(bloco(sala,2.64,.22,.36,lado*3.56,3.04,centro,'madeira',corMadeira),
+        bloco(sala,1.42,.051,.19,lado*3.56,2.923,centro,'papel',creme));
       placa(sala,1.48,.35,lado*5.86,1.83,centro,i === 1 ? 'RESERVA DA CASA' : 'BEBIDAS DA ROTA',null,-lado*Math.PI/2);
     }
     bloco(sala,3.04,.71,.17,0,2.843,frente,'pintura',creme);
@@ -108,7 +115,7 @@ export function montarAmpliacoes(loja,{ add,bloco,placa,estante }) {
       placa(prateleira,2.12,.23,0,1.94,.20,i === 1 ? ['VINHOS DA CASA','RESERVAS'][pos] : ['DA PRODUÇÃO','DESTAQUES'][pos]);
       return prateleira;
     });
-    salas.push({ sala,parede,estantes });
+    salas.push({ sala,parede,estantes,teto });
   }
   return salas;
 }
@@ -131,7 +138,7 @@ function materialPedra() {
   textura.colorSpace = THREE.SRGBColorSpace;
   textura.wrapS = textura.wrapT = THREE.RepeatWrapping;
   textura.repeat.set(6,4);
-  return new THREE.MeshStandardMaterial({map:textura,roughness:.93});
+  return new THREE.MeshStandardMaterial({color:0x94836f,map:textura,roughness:.93});
 }
 
 export const OBSTACULOS_ADEGA = [[-5.88,-4.66,-3.55,-2.45],[4.00,5.62,-5.29,-4.68]];

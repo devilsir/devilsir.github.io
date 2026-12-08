@@ -172,7 +172,13 @@ function texturaCartazLab(tipo) {
 
 /** Constrói cenário externo completo de área florestal: domo de céu em gradiente, sol radiante com halo,
  *  18 nuvens 3D volumétricas que se movem continuamente pelo céu, colinas verdes e ~340 árvores no horizonte! */
-export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = true, animar = true } = {}) {
+export function plantarArvore(pontos,x,z,copa) {
+  if (pontos.some(p => (p.x-x)**2+(p.z-z)**2 < (p.copa+copa+.35)**2)) return false;
+  pontos.push({x,z,copa});
+  return true;
+}
+
+export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = true, animar = true, sol = [18,13.8,-96], haloSuave = false, ciclo = false } = {}) {
   const g = grupo('Céu, Nuvens e Floresta');
   g.userData.ignorarRaio = true;
 
@@ -204,7 +210,7 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
 
   // 2) Sol radiante com núcleo luminoso e dois halos atmosféricos dourados visível pelas janelas panorâmicas e ao ar livre
   const solG = new THREE.Group();
-  solG.position.set(18, 13.8, -96);
+  solG.position.set(...sol);
   g.add(solG);
   const solCore = new THREE.Mesh(
     new THREE.SphereGeometry(4.4, 20, 14),
@@ -224,6 +230,24 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
   );
   halo2.userData.ignorarRaio = true;
   solG.add(halo2);
+  if (haloSuave && typeof document !== 'undefined') {
+    halo1.visible = halo2.visible = false;
+    const tela = document.createElement('canvas');
+    tela.width = tela.height = 128;
+    const ctx = tela.getContext('2d');
+    const luz = ctx.createRadialGradient(64,64,5,64,64,64);
+    luz.addColorStop(0,'#fff4d9bb');
+    luz.addColorStop(.38,'#ffedc65e');
+    luz.addColorStop(.68,'#ffe6a923');
+    luz.addColorStop(1,'#ffe6a900');
+    ctx.fillStyle = luz;
+    ctx.fillRect(0,0,128,128);
+    const tex = new THREE.CanvasTexture(tela);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthWrite:false,toneMapped:false}));
+    halo.scale.set(35,35,1);
+    solG.add(halo);
+  }
 
   // 3) 22 Nuvens 3D volumétricas fofas (132 flocos em 1 única InstancedMesh!) em duas camadas deslizando continuamente!
   const matNuvem = new THREE.MeshStandardMaterial({
@@ -235,6 +259,64 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
     transparent: true,
     opacity: 0.93,
   });
+  if (ciclo) {
+    const tela = document.createElement('canvas');
+    tela.width = tela.height = 128;
+    const ctx = tela.getContext('2d');
+    const luz = ctx.createRadialGradient(48,40,5,64,64,60);
+    luz.addColorStop(0,'#fff8e2');
+    luz.addColorStop(.72,'#e1e1d5');
+    luz.addColorStop(1,'#9aabbe');
+    ctx.beginPath(); ctx.arc(64,64,58,0,Math.PI*2); ctx.fillStyle = luz; ctx.fill(); ctx.clip();
+    for (const [x,y,r] of [[43,40,12],[79,30,8],[71,64,16],[33,76,11],[83,91,12],[53,101,6],[97,61,7]]) {
+      const cratera = ctx.createRadialGradient(x,y,0,x,y,r);
+      cratera.addColorStop(0,'#697c955c'); cratera.addColorStop(1,'#7789a000');
+      ctx.fillStyle = cratera; ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
+    const mapa = new THREE.CanvasTexture(tela);
+    mapa.colorSpace = THREE.SRGBColorSpace;
+    const lua = new THREE.Sprite(new THREE.SpriteMaterial({map:mapa,depthWrite:false,toneMapped:false,fog:false}));
+    lua.name = 'Lua'; lua.scale.set(6.3,6.3,1); g.add(lua);
+    const pontos = [];
+    for (let i=0;i<255;i++) {
+      const y = .06+.93*(i+.5)/255, a = i*2.399963, h = Math.sqrt(1-y*y);
+      pontos.push(raio*.96*h*Math.cos(a),raio*.96*y,raio*.96*h*Math.sin(a));
+    }
+    const geometria = new THREE.BufferGeometry();
+    geometria.setAttribute('position',new THREE.Float32BufferAttribute(pontos,3));
+    const estrelas = new THREE.Points(geometria,new THREE.PointsMaterial({color:0xc9d9f5,size:1.45,sizeAttenuation:false,transparent:true,depthWrite:false,fog:false,toneMapped:false}));
+    g.add(estrelas);
+    const dia = new THREE.Color(0xffffff), noite = new THREE.Color(0x263b65), crepusculo = new THREE.Color(0xffb092);
+    const luzDia = new THREE.Color(0xfff1db), luzNoite = new THREE.Color(0x9cbbef);
+    const solAlto = new THREE.Color(0xffefd0), solBaixo = new THREE.Color(0xff9b64);
+    g.userData.atualizarCeu = (fracao,luzes) => {
+      const fase = (fracao-.25)*2*Math.PI;
+      const altura = Math.sin(fase);
+      const diaVisivel = THREE.MathUtils.smoothstep(altura,-.22,.22);
+      const ouro = Math.max(0,1-Math.abs(altura)/.32);
+      solG.position.set(-105*Math.cos(fase),78*altura,-37);
+      solG.visible = altura > -.09;
+      lua.position.set(108*Math.cos(fase),73*-altura,-48);
+      lua.visible = altura < -.015;
+      lua.material.opacity = 1-diaVisivel*.88;
+      estrelas.visible = diaVisivel < .96;
+      estrelas.material.opacity = (1-diaVisivel)**2*.75;
+      matCeu.color.copy(noite).lerp(dia,diaVisivel).lerp(crepusculo,ouro*diaVisivel*.42);
+      matNuvem.color.copy(luzNoite).lerp(dia,diaVisivel);
+      matNuvem.emissiveIntensity = .018+diaVisivel*.39;
+      const ambiente = luzes?.getObjectByName('Luz ambiente da vinícola');
+      const astro = luzes?.getObjectByName('Sol da vinícola');
+      if (!ambiente || !astro) return;
+      ambiente.intensity = .69+diaVisivel*.58;
+      ambiente.color.copy(luzNoite).lerp(luzDia,diaVisivel);
+      astro.color.copy(altura > 0 ? solBaixo : luzNoite);
+      if (altura > 0) astro.color.lerp(solAlto,THREE.MathUtils.smoothstep(altura,0,.62));
+      astro.intensity = altura > 0 ? .14+2.12*THREE.MathUtils.smoothstep(altura,0,.7) : .14+(-altura)*.19;
+      const posicao = altura >= 0 ? solG.position : lua.position;
+      astro.position.copy(posicao); astro.position.y = Math.max(7,posicao.y);
+      if (astro.castShadow) astro.shadow.needsUpdate = true;
+    };
+  }
   const puffs = [
     [0, 0.25, 0, 1.55, 0.95, 1.2],
     [-1.35, 0.0, 0.15, 1.15, 0.72, 1.0],
@@ -323,10 +405,13 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
 
   // 5) Floresta 3D densa no entorno e no horizonte (Pinheiros em 3 camadas + Árvores de copa frondosa + Ipês floridos!)
   const OBJ = new THREE.Object3D();
-  const fora = (x, z) => {
+  const fora = (x,z,copa) => {
     if (!excluir) return Math.hypot(x, z) > 16;
-    return x < excluir.xMin || x > excluir.xMax || z < excluir.zMin || z > excluir.zMax;
+    const dx = Math.max(excluir.xMin-x,0,x-excluir.xMax);
+    const dz = Math.max(excluir.zMin-z,0,z-excluir.zMax);
+    return dx*dx+dz*dz > (copa+.2)**2;
   };
+  const arvoredo = [];
 
   // Pinheiros / Coníferas (190 árvores)
   const ptsPin = [];
@@ -335,8 +420,9 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
     const rad = 11.5 + Math.sqrt(i / 420) * 68;
     const x = Math.cos(a) * rad * 1.15;
     const z = Math.sin(a) * rad * 0.98 - 8;
-    if (!fora(x, z)) continue;
-    ptsPin.push({ x, z, sc: 0.72 + ((i * 19) % 10) * 0.085, yaw: (i * 1.3) % 6.28 });
+    const sc = .72+((i*19)%10)*.085;
+    if (!fora(x,z,1.45*sc) || !plantarArvore(arvoredo,x,z,1.45*sc)) continue;
+    ptsPin.push({ x, z, sc, yaw: (i * 1.3) % 6.28 });
   }
   const nPin = ptsPin.length;
   const pinTr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.24, 2.2, 6), new THREE.MeshStandardMaterial({ color: 0x5b3d24, roughness: 0.95 }), nPin);
@@ -360,8 +446,9 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
     const rad = 12.5 + Math.sqrt(i / 360) * 64;
     const x = Math.cos(a) * rad * 1.12;
     const z = Math.sin(a) * rad * 0.96 - 6;
-    if (!fora(x, z)) continue;
-    ptsCop.push({ x, z, sc: 0.78 + ((i * 23) % 10) * 0.085, yaw: i * 0.9, ipe: i % 17 === 0 ? 1 : i % 29 === 0 ? 2 : 0 });
+    const sc = .78+((i*23)%10)*.085;
+    if (!fora(x,z,1.79*sc) || !plantarArvore(arvoredo,x,z,1.79*sc)) continue;
+    ptsCop.push({ x, z, sc, yaw: i * 0.9, ipe: i % 17 === 0 ? 1 : i % 29 === 0 ? 2 : 0 });
   }
   const nCop = ptsCop.length;
   const copTr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.28, 2.4, 6), new THREE.MeshStandardMaterial({ color: 0x624429, roughness: 0.94 }), nCop);
@@ -682,19 +769,23 @@ function montarChuveiroEmergencia(lab3d = null) {
   return ch;
 }
 
-export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = null } = {}) {
+export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = null, integrado = false } = {}) {
   const g = grupo(`ambiente:${tipo}`);
 
   if (tipo === 'campo') {
-    g.add(piso(90, 'grama'));
-    g.add(montarCeuEFloresta({ raio: 145, excluir: { xMin: -18, xMax: 18, zMin: -14, zMax: 14 }, incluirChao: false }));
-    for (let i = -5; i <= 5; i++) {
+    if (!integrado) {
+      g.add(piso(90, 'grama'));
+      g.add(montarCeuEFloresta({ raio: 145, excluir: { xMin: -18, xMax: 18, zMin: -14, zMax: 14 }, incluirChao: false }));
+    }
+    const fimCerca = integrado ? 3 : 5;
+    const vaoCerca = integrado ? 2.68 : 2.6;
+    for (let i = -fimCerca; i <= fimCerca; i++) {
       const p = cilindro(0.06, 0.07, 1.15, 'madeira', null, 6);
-      p.position.set(i * 2.6, 0.57, -7.2);
+      p.position.set(i * vaoCerca, 0.57, -7.2);
       g.add(p);
     }
     for (const y of [0.42, 0.88]) {
-      const trav = caixa(26.2, 0.055, 0.04, 'madeira');
+      const trav = caixa(2*fimCerca*vaoCerca+.18,0.055,0.04,'madeira');
       trav.position.set(0, y, -7.2);
       g.add(trav);
     }
@@ -712,12 +803,13 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
     const hw = largura / 2;
 
     // Cenário florestal externo ao redor de todo o laboratório fechado: céu em gradiente, sol, nuvens e mata!
-    g.add(montarCeuEFloresta({
+    const paisagem = montarCeuEFloresta({
       raio: 145,
       excluir: { xMin: -hw - 2.8, xMax: hw + 2.8, zMin: zFundo - 2.8, zMax: zFrente + 3.2 },
       incluirChao: true,
       animar: false,
-    }));
+    });
+    g.add(paisagem);
 
     // Piso epóxi interno cobrindo toda a sala fechada + pequena calçada externa diante da porta dupla
     const pisoInt = caixa(largura + 0.4, 0.06, profTotal + 1.6, 'pisoLab');
@@ -866,6 +958,7 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
     // 2 Folhas articuladas da Porta Dupla de Laboratório (com visor de vidro oco real, barra antipânico e dobradiças!)
     let portaLabAberta = false;
     let angPortaLab = 0;
+    let passagemMapa = null;
     const folhasPorta = [];
     for (const sx of [-1, 1]) {
       const wF = wPortaVao / 2 - 0.055, hF = hPortaVao - 0.05;
@@ -960,13 +1053,27 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
     }
 
     // A visibilidade das paredes precisa acompanhar a câmera mesmo na vista geral.
+    const tonsMapa = {parede:0x566261,azulejoLab:0x71827e,pisoLab:0x798784};
+    g.userData.integrarAoMapa = passagem => {
+      passagemMapa = passagem;
+      paisagem.visible = !passagem;
+      tetoG.visible = parFrenteG.visible = latEsqG.visible = latDirG.visible = true;
+      g.traverse(o => {
+        const chave = o.userData.matKey;
+        if (!tonsMapa[chave]) return;
+        if (!Object.hasOwn(o.userData,'corOriginalLab')) o.userData.corOriginalLab = o.userData.cor;
+        o.userData.cor = passagem ? tonsMapa[chave] : o.userData.corOriginalLab;
+        o.material = material(chave,undefined,o.userData.cor);
+      });
+    };
+    g.userData.portaLivre = () => angPortaLab > .93;
     g.userData.atualizarCameraLab = true;
     aoAtualizar(g, (anim) => {
       const dt = anim?.dt ?? 0.016;
-      angPortaLab += ((portaLabAberta ? 1.58 : 0) - angPortaLab) * Math.min(1, dt * 7.5);
+      angPortaLab += (((passagemMapa ? passagemMapa() : portaLabAberta) ? 1.58 : 0) - angPortaLab) * Math.min(1, dt * 7.5);
       for (const f of folhasPorta) f.piv.rotation.y = f.sx * angPortaLab;
       const cam = anim?.camera?.position;
-      if (cam) {
+      if (cam && !passagemMapa) {
         tetoG.visible = cam.y < h - 0.12;
         parFrenteG.visible = cam.z < zFrente - 0.16;
         latEsqG.visible = cam.x > -hw + 0.16;
@@ -1037,31 +1144,36 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
   }
 
   const chave = tipo === 'adega' ? 'cimento' : 'piso';
-  g.add(piso(Math.max(largura, prof) * 2.2, chave));
+  if (integrado) {
+    const pisoLocal = caixa(largura,.12,prof,'pedraVinicola',0x9c8f7a);
+    pisoLocal.position.y = -.06;
+    g.add(pisoLocal);
+  } else g.add(piso(Math.max(largura, prof) * 2.2, chave));
   if (tipo === 'fabrica') {
-    g.add(montarCeuEFloresta({
+    if (!integrado) g.add(montarCeuEFloresta({
       raio: 145,
       excluir: { xMin: -largura / 2 - 4, xMax: largura / 2 + 4, zMin: -prof / 2 - 4, zMax: prof / 2 + 6 },
       incluirChao: false,
     }));
   }
 
-  const corPar = tipo === 'adega' ? 'tijolo' : 'parede';
-  const parede = caixa(largura, h, 0.22, corPar);
+  const corPar = tipo === 'adega' ? 'tijolo' : integrado ? 'rebocoVinicola' : 'parede';
+  const tinta = integrado ? 0x65726c : null;
+  const parede = caixa(largura, h, 0.22, corPar,tinta);
   parede.position.set(0, h / 2, -prof / 2);
   parede.castShadow = false;
   g.add(parede);
-  const lat = caixa(0.22, h, prof, corPar);
+  const lat = caixa(0.22, h, prof, corPar,tinta);
   lat.position.set(-largura / 2, h / 2, 0);
   lat.castShadow = false;
   g.add(lat);
 
   if (tipo === 'fabrica') {
-    const dadoF = caixa(largura - 0.1, 1.65, 0.04, 'ceramica', 0xf3f6f8);
+    const dadoF = caixa(largura - 0.1, 1.65, 0.04, 'ceramica', integrado ? 0x626e66 : 0xf3f6f8);
     dadoF.position.set(0, 0.825, -prof / 2 + 0.12);
     dadoF.castShadow = false;
     g.add(dadoF);
-    const dadoL = caixa(0.04, 1.65, prof - 0.1, 'ceramica', 0xf3f6f8);
+    const dadoL = caixa(0.04, 1.65, prof - 0.1, 'ceramica', integrado ? 0x626e66 : 0xf3f6f8);
     dadoL.position.set(-largura / 2 + 0.12, 0.825, 0);
     dadoL.castShadow = false;
     g.add(dadoL);

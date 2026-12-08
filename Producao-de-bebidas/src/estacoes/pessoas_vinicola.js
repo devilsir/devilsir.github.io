@@ -1,16 +1,17 @@
 import * as THREE from '../../vendor/three.module.js';
 import { caixa, cilindro, esfera, grupo } from '../render/kit.js';
 import { velocidadeFuncionario } from '../sim/vinicola.js';
+import { CORPO_BALCAO_MERCADO } from '../sim/layout_mercado.js';
 import { criarExplorador, OPCOES_PERSONAGEM } from './explorador_quimicraft.js';
 
 const postos = {
   campo: [[-1.7,1.7],[.3,1.65],[1.7,1.65],[-2.9,1.7]],
   cantina: [[-1.25,1.3],[-2.8,1.66],[.12,2.5],[-.43,1.47]],
   lab: [[-1.55,.31],[-.08,.28],[1.48,.35],[3.74,.32]],
-  mercado: [[3.16,-2.67],[4.37,-2.67],[-.65,-.01],[-3.22,-.92]],
+  mercado: [[CORPO_BALCAO_MERCADO.x+.51,CORPO_BALCAO_MERCADO.z-1.02],[CORPO_BALCAO_MERCADO.x-.61,CORPO_BALCAO_MERCADO.z-1.02],[-.65,-.01],[-3.22,-.92]],
   adega: [[1.55,-3.68],[2.82,-3.56],[-3.42,-3.88],[-4.42,-2.94]],
 };
-const corredores = { campo:5.0, cantina:3.55, lab:2.65, mercado:-3.64, adega:-2.42 };
+const corredores = { campo:5.0, cantina:3.55, lab:2.65, mercado:-4.65, adega:-2.42 };
 
 function ferramenta(tarefa) {
   const objeto = grupo(tarefa);
@@ -89,9 +90,10 @@ export function pessoa3D(pessoa, setor) {
   let qualidade = false, assentoDistante = 0, alturaBanco = .55;
   return {
     raiz,
-    animar({ dt, t, camera }, velocidade, acao, pose = {}) {
-      const d2 = pos.setFromMatrixPosition(raiz.matrixWorld).distanceToSquared(camera.position);
-      const perto = pose.gole != null || d2 < (qualidade ? 26 : 20);
+    get maoEsquerda() { return qualidade ? rig.maoEsquerda : null; },
+    animar({ dt, t, camera, raioDetalheNPC = 8 }, velocidade, acao, pose = {}) {
+      const d2 = raiz.getWorldPosition(pos).distanceToSquared(camera.position);
+      const perto = raioDetalheNPC > 0 && d2 <= raioDetalheNPC ** 2;
       if (perto !== qualidade) {
         qualidade = perto;
         if (perto) {
@@ -103,7 +105,7 @@ export function pessoa3D(pessoa, setor) {
       const altura = pose.assento == null ? undefined : pose.assento/raiz.scale.y;
       if (perto) rig.animar(dt,t,velocidade,acao,{ ...pose, assento:altura });
       else {
-        const passo = velocidade ? Math.sin(t * 9) * .46 : 0;
+        const passo = velocidade ? Math.sin(t * (velocidade > 2.25 ? 15 : 9)) * (velocidade > 2.25 ? .69 : .46) : 0;
         if (altura != null) alturaBanco = altura;
         assentoDistante = THREE.MathUtils.damp(assentoDistante,Number(altura != null),12,dt);
         simples.position.y = (alturaBanco-.838)*assentoDistante;
@@ -119,10 +121,10 @@ export function pessoa3D(pessoa, setor) {
   };
 }
 
-export function equipe3D(setor, nomes) {
+export function equipe3D(setor, nomes, opcoes={}) {
   const raiz = grupo(`Equipe da ${setor}`);
   const equipe = nomes.map((pessoa, i) => {
-    const [x,z] = postos[setor][i];
+    const [x,z] = (opcoes.postos ?? postos[setor])[i];
     const modelo = pessoa3D(pessoa,setor);
     raiz.add(modelo.raiz);
     return { pessoa,modelo,x,z,i,ritmo:velocidadeFuncionario(pessoa),ferramentas:new Map(),inicializado:false };
@@ -133,21 +135,24 @@ export function equipe3D(setor, nomes) {
     animar(anim, obterAtividade) {
       for (const posto of equipe) {
         const { pessoa,modelo,x,z,i,ritmo,ferramentas } = posto;
-        const {fase,progresso,acao} = obterAtividade(pessoa);
+        const {fase,progresso,acao,bebida} = obterAtividade(pessoa);
+        modelo.raiz.visible = fase !== 'entrega';
+        if (!modelo.raiz.visible) continue;
         const trabalhando = fase === 'trabalho';
         const pos = modelo.raiz.position;
-        const corredor = corredores[setor];
+        const corredor = opcoes.corredor ?? corredores[setor];
         const caminho = fase === 'ida' ? progresso : fase === 'volta' ? 1-progresso : fase === 'espera' ? 0 : 1;
-        const xPosto = acao === 'lavar' ? -4.47+i*.14 : x;
+        const alvo = opcoes.atividade?.(acao,bebida,i);
+        const xPosto = alvo?.[0] ?? (acao === 'lavar' ? -4.47+i*.14 : x);
         const xAlvo = THREE.MathUtils.lerp(x+(i%2 ? .44 : -.44),xPosto,Math.min(1,caminho*2));
-        const zPosto = acao === 'lavar' ? -3.2+i*.16 : z;
+        const zPosto = alvo?.[1] ?? (acao === 'lavar' ? -3.2+i*.16 : z);
         const zAlvo = THREE.MathUtils.lerp(corredor,zPosto,Math.max(0,caminho*2-1));
         const dx = xAlvo-pos.x, dz = zAlvo-pos.z;
         const caminhando = posto.inicializado && (fase === 'ida' || fase === 'volta') && Math.hypot(dx,dz) > .04;
         const passo = posto.inicializado ? 1-Math.exp(-9*anim.dt) : 1;
         pos.set(pos.x+dx*passo,setor === 'adega' ? -2.82 : 0,pos.z+dz*passo);
         posto.inicializado = true;
-        const virada = setor === 'mercado' && i < 2 ? Math.PI : acao === 'lavar' ? Math.PI/2 : -.05;
+        const virada = alvo?.[2] ?? (setor === 'mercado' && i < 2 ? Math.PI : acao === 'lavar' ? Math.PI/2 : -.05);
         modelo.raiz.rotation.y = caminhando ? Math.atan2(-dx,-dz) : virada;
         const tarefa = trabalhando && acao;
         const pulso = modelo.animar({ ...anim,t:anim.t*ritmo },caminhando ? .85*ritmo : 0,tarefa);

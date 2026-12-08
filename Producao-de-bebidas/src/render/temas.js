@@ -44,6 +44,53 @@ function texAzulejoLab() {
   }, 8, 2);
 }
 
+function texVinicola(tipo) {
+  return texCanvas(tipo,512,512,(ctx,w,h) => {
+    const r = i => ((i*1741+97) % 9973)/9973;
+    const graos = (n,cores,tamanho) => {
+      for (let i=0;i<n;i++) {
+        ctx.fillStyle = cores[i%cores.length];
+        const x = r(i*7)*w, y = r(i*43)*h, d = 1+r(i*17)*tamanho;
+        ctx.fillRect(x,y,d,d*(.35+r(i*83)*.6));
+      }
+    };
+    if (tipo === 'pedraVinicola' || tipo === 'passeioVinicola') {
+      const tijolo = tipo === 'passeioVinicola', largura = 128, altura = tijolo ? 64 : 74;
+      ctx.fillStyle = tijolo ? '#655044' : '#6f685c'; ctx.fillRect(0,0,w,h);
+      const tons = tijolo ? ['#a45b43','#b76b4e','#a85c45','#c3845d','#92503d','#b46d50'] : ['#b1a893','#ada18e','#9a9282','#beb4a0','#a49d90','#afa996'];
+      for (let fila=0;fila<h/altura;fila++) for (let i=-1;i<w/largura;i++) {
+        const x = i*largura+(fila%2)*largura/2, y = fila*altura;
+        ctx.fillStyle = tons[(fila*5+i+12)%tons.length];
+        ctx.beginPath(); ctx.roundRect(x+2,y+2,largura-4,altura-4,tijolo ? 5 : 2); ctx.fill();
+        ctx.fillStyle = '#ffffff24'; ctx.fillRect(x+7,y+3,largura-14,2);
+        ctx.fillStyle = '#322d252b'; ctx.fillRect(x+7,y+altura-5,largura-14,2);
+      }
+      graos(2600,['#332c251c','#fff9e918','#3c373218'],3);
+    } else if (tipo === 'gramaVinicola') {
+      ctx.fillStyle = '#687f47'; ctx.fillRect(0,0,w,h);
+      for (let i=1;i<=38;i++) {
+        const x = r(i*31)*w, y = r(i*61)*h, raio = 24+r(i*73)*70;
+        const mancha = ctx.createRadialGradient(x,y,0,x,y,raio);
+        mancha.addColorStop(0,i%2 ? '#aeb86a60' : '#35582d68');
+        mancha.addColorStop(1,'#687f4700');
+        ctx.fillStyle = mancha; ctx.fillRect(x-raio,y-raio,raio*2,raio*2);
+      }
+      graos(7400,['#9caa6f66','#3b542966','#b3ad6955','#708d4caa','#52663d88'],6);
+      for (let i=0;i<1400;i++) {
+        const x = r(i*93)*w, y = r(i*187)*h, comp = 2+r(i*31)*6;
+        ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+comp*.38,y-comp);
+        ctx.strokeStyle = i%3 ? '#94a76e66' : '#394f2d77'; ctx.stroke();
+      }
+    } else if (tipo === 'saibroVinicola') {
+      ctx.fillStyle = '#b8a27c'; ctx.fillRect(0,0,w,h);
+      graos(4800,['#76654c55','#eee0b177','#937f6255','#69584544'],4);
+    } else {
+      ctx.fillStyle = '#c2bcb1'; ctx.fillRect(0,0,w,h);
+      graos(3600,['#eeeae02b','#5b574c22','#85807422'],6);
+    }
+  });
+}
+
 function texPisoLab() {
   return texCanvas('pisoLab', 512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#cfd7de';
@@ -277,6 +324,11 @@ const BASE = {
   bancada: { color: 0xffffff, metalness: 0.08, roughness: 0.28, fisico: true, clearcoat: 0.55, clearcoatRoughness: 0.22, mapa: 'bancadaEpoxi', envMapIntensity: 1.1 },
   solo: { color: 0x624329, metalness: 0, roughness: 1 },
   grama: { color: 0x578436, metalness: 0, roughness: 0.96 },
+  gramaVinicola: { color:0xffffff, roughness:.96, mapa:'gramaVinicola' },
+  saibroVinicola: { color:0xffffff, roughness:1, mapa:'saibroVinicola' },
+  pedraVinicola: { color:0xffffff, roughness:.88, mapa:'pedraVinicola' },
+  passeioVinicola: { color:0xffffff, roughness:.91, mapa:'passeioVinicola' },
+  rebocoVinicola: { color:0xffffff, roughness:.94, mapa:'rebocoVinicola' },
 
   // Botânica e culturas agrícolas
   folha: { color: 0x3a8734, metalness: 0, roughness: 0.7, side: THREE.DoubleSide },
@@ -346,7 +398,8 @@ export function material(chave, tema = TEMA, cor = null) {
       : mapaChave === 'madeiraClara' ? texMadeira(true)
       : mapaChave === 'cobreMartelado' ? texCobreMartelado()
       : mapaChave === 'tijolo' ? texTijolo()
-      : mapaChave === 'inoxEscovado' ? texInoxEscovado() : null;
+      : mapaChave === 'inoxEscovado' ? texInoxEscovado()
+      : mapaChave.endsWith('Vinicola') ? texVinicola(mapaChave) : null;
     if (map) b.map = map;
   }
   // Garante DoubleSide em todos os sólidos/cascas/tornos para NENHUMA peça ficar transparente dependendo do ângulo!
@@ -457,6 +510,26 @@ export function montarLuzes(cena, nome = 'estudio', sombras = true) {
     g.add(new THREE.HemisphereLight(0x6389c2, 0x161822, 0.72));
     const s = new THREE.SpotLight(0xfff0d0, 145, 42, Math.PI / 3.4, 0.45); s.position.set(4, 10, 6); s.castShadow = sombras; g.add(s, s.target);
     const r = new THREE.DirectionalLight(0x8bb0e8, 0.55); r.position.set(-8, 6, -6); g.add(r);
+  } else if (nome === 'vinicola') {
+    const ambiente = new THREE.HemisphereLight(0xfff1db,0x84806c,1.32);
+    ambiente.name = 'Luz ambiente da vinícola';
+    g.add(ambiente);
+    const sol = new THREE.DirectionalLight(0xffe1af,2.25);
+    sol.name = 'Sol da vinícola';
+    sol.position.set(-37,35,-48);
+    sol.target.position.set(0,0,8);
+    sol.castShadow = sombras;
+    if (sombras) {
+      ajustarSombra(sol);
+      const cam = sol.shadow.camera;
+      Object.assign(cam,{left:-39,right:39,top:38,bottom:-38,far:185});
+      cam.updateProjectionMatrix();
+      sol.shadow.normalBias = .035;
+      sol.shadow.radius = 2;
+      sol.shadow.autoUpdate = false;
+      sol.shadow.needsUpdate = true;
+    }
+    g.add(sol,sol.target);
   } else if (nome === 'sol') {
     g.add(new THREE.HemisphereLight(0xd8eeff, 0x6f5d42, 0.95));
     const d = new THREE.DirectionalLight(0xffe6bd, 2.35); d.position.set(-12, 16, 8); d.castShadow = sombras; ajustarSombra(d); g.add(d);

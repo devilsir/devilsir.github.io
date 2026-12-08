@@ -13,7 +13,7 @@ export function celulaAtiva(cel) {
 export default async function montarEstacao(ctx, et) {
   const s = await et.montar(ctx);
   const g = grupo(`estação:${et.id}`);
-  g.add(ambiente(s.ambiente || 'fabrica', s.ambienteOpts));
+  g.add(ambiente(s.ambiente || 'fabrica', { ...s.ambienteOpts, integrado:ctx.mapa }));
   const maquinas = [];
   if (s.celula) {
     const c = montarCelula(s.celula, s.layout || { vasos: {} }, { app: ctx.app, corDe: s.corDe });

@@ -310,6 +310,7 @@ export class Lab {
   focar(chave = null) {
     const k = chave || this.instr;
     const est = this.app.estacao;
+    if (est?.mercado || this.lab3d?.equipDisponivel?.(k) === false) return;
     if (est?.explorador?.ativo) est.explorador.alternar(false, { focar: false });
     if (est?.cameras?.[k]) {
       this.app.motor.irPara(est.cameras[k]);
@@ -441,13 +442,14 @@ export class Lab {
     const pedidos = this.instrumentosPedidos();
     const somOn = this.lab3d?.som?.ativo !== false;
 
-    const chave = `${this.dockAtivo}|${somOn}|${[...pedidos].join(',')}`;
+    const disponiveis = ESTACOES_DOCK.filter(([id]) => this.lab3d?.equipDisponivel?.(id) !== false);
+    const chave = `${this.dockAtivo}|${somOn}|${[...pedidos].join(',')}|${disponiveis.length}`;
     this.dockEl.hidden = false;
     if (this.trilhoDock.dataset.chave === chave) return;
     this.trilhoDock.dataset.chave = chave;
     const posicao = this.trilhoDock.scrollLeft;
     limpar(this.trilhoDock).append(
-      ...ESTACOES_DOCK.map(([id, rot]) => {
+      ...disponiveis.map(([id, rot]) => {
         const ativo = id === (this.dockAtivo || this.instr);
         const ped = pedidos.has(id);
         return h(
@@ -900,6 +902,7 @@ export class Lab {
   render() {
     const app = this.app;
     this._vincularLab3d();
+    if (this.lab3d?.equipDisponivel?.(this.instr) === false) this.instr = 'refrat';
     const scrollAnt = this.esq.querySelector('.painel-corpo')?.scrollTop || 0;
     limpar(this.esq);
 
@@ -928,7 +931,8 @@ export class Lab {
         h(
           'div',
           { class: 'lab-vazio', style: { marginTop: '6px' } },
-          h('div', {}, 'Nenhuma amostra coletada ainda. Você pode pesar reagentes sólidos na balança 3D ou voltar à estação para coletar uma amostra.'),
+          h('div', {}, this.lab3d?.equipDisponivel?.('picno') === false ? 'Nenhuma amostra coletada. A bancada inicial tem refratômetro óptico, vidraria básica, água destilada e EPIs.'
+            : 'Nenhuma amostra coletada ainda. Você pode pesar reagentes sólidos na balança 3D ou voltar à estação para coletar uma amostra.'),
           h('button', { type: 'button', class: 'bt cobre mini', onclick: () => app.voltarFabrica() }, icone('arrowLeft', 14), 'Voltar à estação para coletar'),
         ),
       );
@@ -951,7 +955,7 @@ export class Lab {
     const abas = h(
       'div',
       { class: 'lab-grid', role: 'tablist', 'aria-label': 'Instrumentos da bancada 3D' },
-      ...INSTR.map(([id, nome, , curto, sub]) => {
+      ...INSTR.filter(([id]) => this.lab3d?.equipDisponivel?.(id) !== false).map(([id, nome, , curto, sub]) => {
         const ped = pedidos.has(id);
         return h(
           'button',
@@ -1053,11 +1057,13 @@ export class Lab {
   painelEnergia() {
     const lab = this.lab3d;
     if (!lab?.circuitos.size) return null;
+    const circuitos = [...lab.circuitos].filter(([id]) => lab.circuitoDisponivel?.(id) !== false);
+    if (!circuitos.length) { this.energia = null; return null; }
     const selecao = h('select', { name: 'circuito-laboratorio', 'aria-label': 'Tomada da bancada', onchange: () => {
       this.circuitoSelecionado = selecao.value;
       this.atualizarEnergia();
-    } }, ...Array.from(lab.circuitos, ([id, c]) => h('option', { value: id }, `${c.titulo.replace(/^Tomada /, '')} · ${c.tensao}`)));
-    selecao.value = this.circuitoSelecionado ?? lab.circuitos.keys().next().value;
+    } }, ...circuitos.map(([id,c]) => h('option', {value:id},`${c.titulo.replace(/^Tomada /,'')} · ${c.tensao}`)));
+    selecao.value = circuitos.some(([id]) => id === this.circuitoSelecionado) ? this.circuitoSelecionado : circuitos[0][0];
     const comando = h('button', { type: 'button', class: 'bt mini', onclick: () => lab.alternarCircuito(selecao.value) });
     this.energia = { selecao, comando };
     this.atualizarEnergia(false);

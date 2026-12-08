@@ -1,9 +1,37 @@
 export const ENTRADA_MERCADO = 4.7;
-export const BALCAO_MERCADO = [3.12,-.46];
+export const PROFUNDIDADE_ADEGA = 2.82;
+export const ESCADA_ADEGA = { x:5.05,minX:4.27,maxX:5.83,inicio:3.7,fim:-1.92,degraus:15 };
+export const CORPO_BALCAO_MERCADO = {x:3.08,z:-3.23,largura:3.18,profundidade:1.06};
+const {x:balcaoX,z:balcaoZ,largura:balcaoL,profundidade:balcaoP} = CORPO_BALCAO_MERCADO;
+export const BALCAO_MERCADO = [balcaoX,balcaoZ+1.22];
+export function posicaoBalcao(estado) {
+  const pos = estado.organizacao?.['mercado:balcao'];
+  return pos ? {...pos,angulo:pos.giro*Math.PI/2} : {x:balcaoX,z:balcaoZ,angulo:0,guardado:false};
+}
 export const FUNDOS_MERCADO = [5.5,9.7,13.9];
 export const PRATELEIRAS_AMPLIACAO = [
   [], [[-3.56,-8.88],[3.56,-8.88]], [[-3.56,-13.08],[3.56,-13.08]],
 ];
+export const CAPACIDADE_PRATELEIRA_MERCADO = 27;
+
+export function distribuirGarrafasMercado(lotes,secoes) {
+  const prateleiras = secoes.map(tipos => ({tipos,ocupacao:0,garrafas:new Map()}));
+  for (const lote of lotes) {
+    const tipo = lote.bebida !== 'vinho' ? 'bebida' : lote.barril === 'inox' ? 'vinho' : 'reserva';
+    for (let i=0;i<lote.qtd;i++) {
+      let melhor, custo = Infinity;
+      for (const estante of prateleiras) {
+        if (!estante.tipos || estante.ocupacao >= CAPACIDADE_PRATELEIRA_MERCADO) continue;
+        const prioridade = estante.ocupacao + (estante.tipos.includes(tipo) ? 0 : CAPACIDADE_PRATELEIRA_MERCADO);
+        if (prioridade < custo) { melhor = estante; custo = prioridade; }
+      }
+      if (!melhor) break;
+      melhor.ocupacao++;
+      melhor.garrafas.set(lote,(melhor.garrafas.get(lote) ?? 0)+1);
+    }
+  }
+  return prateleiras.map(({garrafas}) => [...garrafas].map(([lote,qtd]) => ({...lote,qtd})));
+}
 
 export function obstaculosAmpliacao(nivel) {
   const barreiras = [];
@@ -18,7 +46,7 @@ export function obstaculosAmpliacao(nivel) {
 export const MOVEIS_MERCADO = [
   { nome:'Prateleira', area:[-4.20,-3.61,-2.16,1.4] },
   { nome:'Prateleira', area:[-1.28,1,-1.29,-.66] },
-  { nome:'Balcão', area:[1.62,4.78,-2.27,-1.29] },
+  { nome:'Balcão', area:[balcaoX-balcaoL/2,balcaoX+balcaoL/2,balcaoZ-balcaoP/2,balcaoZ+balcaoP/2] },
   { nome:'Escada', area:[4.21,5.89,-1.93,3.71] },
 ];
 
@@ -28,7 +56,7 @@ export const POSICOES_MERCADO = {
     local('Fachada',0,5.28), local('Dentro das vitrines',0,3.7), local('Calçada',0,6.62),
   ],
   tapete:[
-    local('Entrada',0,3.72), local('Corredor',-1.62,1.78), local('Frente do balcão',3.01,.82),
+    local('Entrada',0,3.72), local('Corredor',-1.62,1.78), local('Frente do balcão',...BALCAO_MERCADO),
   ],
   quadros:[
     local('Parede do fundo',-2.7,-5.37), local('Parede esquerda',-5.88,-2.77,Math.PI/2), local('Parede direita',5.88,-3.64,-Math.PI/2),
@@ -56,6 +84,12 @@ const reservas = {
 };
 
 export function posicaoDecoracao(estado,id) {
+  const pos = estado.organizacao?.[`mercado:decoracao-${id}`];
+  if (pos) return {...pos,angulo:pos.giro*Math.PI/2,nome:pos.guardado ? 'Depósito' : 'Posição personalizada'};
+  return posicaoDecoracaoOriginal(estado,id);
+}
+
+export function posicaoDecoracaoOriginal(estado,id) {
   const locais = POSICOES_MERCADO[id];
   return locais[estado.posicoesDecoracao?.[id]] ?? locais[0];
 }
@@ -74,14 +108,17 @@ function areasDecoracao(id,pos) {
 }
 
 export function obstaculosDecoracao(estado) {
-  return Object.keys(reservas).flatMap(id => estado.decoracoes[id] ? areasDecoracao(id,posicaoDecoracao(estado,id)) : []);
+  return Object.keys(reservas).flatMap(id => {
+    const pos = posicaoDecoracao(estado,id);
+    return estado.decoracoes[id] && !pos.guardado ? areasDecoracao(id,pos) : [];
+  });
 }
 
 export function posicaoDisponivel(estado,id,indice) {
   const pos = POSICOES_MERCADO[id]?.[indice];
   if (!pos) return false;
   const areas = areasDecoracao(id,pos);
-  const ocupadas = Object.keys(reservas).filter(outro => outro !== id && estado.decoracoes[outro])
+  const ocupadas = Object.keys(reservas).filter(outro => outro !== id && estado.decoracoes[outro] && !posicaoDecoracao(estado,outro).guardado)
     .flatMap(outro => areasDecoracao(outro,posicaoDecoracao(estado,outro)));
   return !areas.some(([x0,x1,z0,z1]) => ocupadas.some(([a,b,c,d]) => x0 < b+.18 && x1 > a-.18 && z0 < d+.18 && z1 > c-.18));
 }

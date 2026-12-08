@@ -20,10 +20,10 @@ function cruzaArea(a,b,area) {
   return saida > entrada;
 }
 
-export function criarCaminhosMercado(decoracoes,nivel=0) {
+export function criarCaminhosMercado(decoracoes,nivel=0,moveis=MOVEIS_MERCADO.map(movel => movel.area),alas=obstaculosAmpliacao(nivel)) {
   const dentroMercado = ([x,z]) => x >= -5.83 && x <= 5.88 && z >= -FUNDOS_MERCADO[nivel]+.17 && z <= 8.28;
   const margem = .22;
-  const materiais = [...MOVEIS_MERCADO.map(movel => movel.area),...decoracoes,...obstaculosAmpliacao(nivel),
+  const materiais = [...moveis,...decoracoes,...alas,
     [-6.25,-1.12,ENTRADA_MERCADO-.10,ENTRADA_MERCADO+.10],
     [1.12,6.25,ENTRADA_MERCADO-.10,ENTRADA_MERCADO+.10]];
   const areas = materiais.map(([a,b,c,d]) => [a-margem,b+margem,c-margem,d+margem]);

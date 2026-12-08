@@ -1991,5 +1991,5 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
   rMi.position.set(0, yb + 0.72, 0);
   microBenchG.add(rMi);
 
-  return { expansao: raiz, capela: cap, capela2: cap2, armario: armG, bancadaEq: eqG, alambiqueLab: alambBenchG, descarte: desc, gcms: gcmsBenchG, microBench: microBenchG, micro: microM, espectro: espM };
+  return { expansao: raiz, baiaCaps, bancAux, capela: cap, capela2: cap2, armario: armG, bancadaEq: eqG, alambiqueLab: alambBenchG, descarte: desc, gcms: gcmsBenchG, microBench: microBenchG, micro: microM, espectro: espM };
 }

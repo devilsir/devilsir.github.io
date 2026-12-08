@@ -1,22 +1,26 @@
 import * as THREE from '../../vendor/three.module.js';
-import { caixa, cilindro, grupo, torno } from '../render/kit.js';
-import { material } from '../render/temas.js';
+import { caixa, grupo } from '../render/kit.js';
 import { condicoesAdega, mercadoAberto } from '../sim/vinicola.js';
-import { efeitosDecoracao } from '../sim/catalogo_jogo.js';
-import { BALCAO_MERCADO as BALCAO, ENTRADA_MERCADO as ENTRADA, FUNDOS_MERCADO, MOVEIS_MERCADO, obstaculosAmpliacao, obstaculosDecoracao } from '../sim/layout_mercado.js';
-import { BARRIS_VINHO } from '../sim/vinho_perfis.js';
+import { DECORACOES,efeitosDecoracao } from '../sim/catalogo_jogo.js';
+import { CORPO_BALCAO_MERCADO, ENTRADA_MERCADO as ENTRADA, ESCADA_ADEGA as ESCADA, FUNDOS_MERCADO,
+  MOVEIS_MERCADO, PROFUNDIDADE_ADEGA as PROFUNDIDADE, distribuirGarrafasMercado, obstaculosAmpliacao, pontoDecoracao,
+  posicaoBalcao,posicaoDecoracao,posicaoDecoracaoOriginal } from '../sim/layout_mercado.js';
+import { chaveGarrafas,obstaculosModulosAdega } from '../sim/adega.js';
+import { SETORES_MAPA } from '../sim/mapa_vinicola.js';
+import { montarCampus } from './campus_vinicola.js';
 import { acabamentoAdega, acabamentoEscada, acabamentoLoja, montarAmpliacoes, OBSTACULOS_ADEGA } from './ambiente_mercado.js';
 import { garrafasMercado } from './garrafas_mercado.js';
+import { montarEstocagemAdega } from './estocagem_adega.js';
 import { criarCaminhosMercado, dentroArea } from './caminhos_mercado.js';
 import { criarClientesMercado } from './clientes_mercado.js';
 import { montarDecoracoesMercado } from './decoracoes_mercado.js';
 import { etiqueta3D } from './etiqueta3d.js';
 import { ExploracaoLab } from './lab/exploracao.js';
 import { equipe3D } from './pessoas_vinicola.js';
+import { criarOrganizacao } from './organizacao_3d.js';
+import { caixaArredondada,montarCaixaMercado } from './caixa_mercado.js';
 
-const PROFUNDIDADE = 2.82;
-const ESCADA = { x:5.05, minX:4.27, maxX:5.83, inicio:3.7, fim:-1.92, degraus:15 };
-const moveis = MOVEIS_MERCADO.filter(movel => movel.nome !== 'Escada');
+const escadaFixa = MOVEIS_MERCADO[3].area;
 
 const perto = (pos,x,z,dist) => (pos.x-x)**2 + (pos.z-z)**2 < dist**2;
 const naEscada = (x,z) => x > ESCADA.minX && x < ESCADA.maxX && z > ESCADA.fim && z < ESCADA.inicio;
@@ -27,16 +31,32 @@ function piso(x,z,anterior) {
   return anterior < -.1 ? -PROFUNDIDADE : 0;
 }
 
-export function montarMercado(app, jogo, diretoAdega) {
+export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   const s = jogo.dados.atual;
+  const mercado = { manual:false, pedido:null };
+  const organizacao = criarOrganizacao(s,{mercado:() => [-5.8,5.8,-FUNDOS_MERCADO[s.ampliacaoMercado]+.18,4.48],
+    campo:() => [-27.70,-8.3,-4.96,7.2],cantina:() => [-18.7,-3.3,15.12,26.47],
+    lab:() => [6.42,23.58,15.10,25.27]});
+  mercado.organizacao = organizacao;
   const g = grupo('Mercado e adega da vinícola');
   const loja = grupo('Loja');
   const porao = grupo('Porão');
   porao.position.y = -PROFUNDIDADE;
   g.add(loja,porao);
-  const madeira = 0x7e5238, dourado = 0xcbbb8e, parede = 0xe7decb, verde = 0x29493e, ferro = 0x2b3934;
+  const madeira = 0x7e5238, dourado = 0xcbbb8e, parede = 0x6d7971, verde = 0x293d37, ferro = 0x2b3934;
   const add = (pai,obj,x,y,z) => { obj.position.set(x,y,z); pai.add(obj); return obj; };
-  const bloco = (pai,w,h,d,x,y,z,chave='pintura',cor=parede) => add(pai,caixa(w,h,d,chave,cor),x,y,z);
+  const bloco = (pai,w,h,d,x,y,z,chave='pintura',cor=parede) => {
+    const obj = add(pai,caixa(w,h,d,chave,cor),x,y,z);
+    if (chave.endsWith('Vinicola')) {
+      const uv = obj.geometry.attributes.uv;
+      const faces = [[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
+      for (const [i,[a,b]] of faces.entries()) for (let j=0;j<4;j++) {
+        const indice = i*4+j;
+        uv.setXY(indice,uv.getX(indice)*a*.56,uv.getY(indice)*b*.56);
+      }
+    }
+    return obj;
+  };
   const matVidro = new THREE.MeshStandardMaterial({ color:0xc1e1d5,roughness:.13,metalness:.08,transparent:true,opacity:.18,depthWrite:false });
   const vidro = (pai,w,h,x,y,z) => add(pai,new THREE.Mesh(new THREE.BoxGeometry(w,h,.035),matVidro),x,y,z);
   const placa = (pai,w,h,x,y,z,titulo,subtitulo,rot=0) => {
@@ -44,27 +64,26 @@ export function montarMercado(app, jogo, diretoAdega) {
     obj.rotation.y = rot;
     return obj;
   };
+  const campus = await montarCampus(g,{s,jogo,add,bloco,placa,laboratorio,organizacao});
+  const olhar = id => id === 'adega' ? {theta:.94,phi:1.61} : {theta:['lab','cantina'].includes(id) ? Math.PI : 0,phi:1.61};
 
   // A laje ao redor da escada deixa a abertura livre entre os dois níveis.
-  bloco(loja,10.43,.16,10.3,-.945,-.08,-.45,'cimento',0xbdb39d);
-  bloco(loja,1.78,.16,3.68,5.16,-.08,-3.76,'cimento',0xbdb39d);
-  bloco(loja,1.78,.16,1,5.16,-.08,4.2,'cimento',0xbdb39d);
-  bloco(loja,12.25,.16,3.7,0,-.082,6.55,'cimento',0xc4b6a1);
-  // O terreno externo termina nas paredes e deixa a caixa da escada livre.
-  bloco(loja,19,.1,6.18,0,-.23,7.80,'solo',0x68836c);
-  for (const x of [-7.82,7.82]) bloco(loja,3.36,.1,10.21,x,-.23,-.39,'solo',0x68836c);
+  bloco(loja,10.43,.16,10.3,-.945,-.08,-.45,'pedraVinicola',0x8e8a7c);
+  bloco(loja,1.78,.16,3.68,5.16,-.08,-3.76,'pedraVinicola',0x8e8a7c);
+  bloco(loja,1.78,.16,1,5.16,-.08,4.2,'pedraVinicola',0x8e8a7c);
+  bloco(loja,12.25,.16,3.7,0,-.082,6.55,'pedraVinicola',0xe4dbc2);
   bloco(loja,.10,2.66,ESCADA.inicio-ESCADA.fim,ESCADA.minX-.065,-1.45,(ESCADA.inicio+ESCADA.fim)/2,'pintura',parede);
-  bloco(loja,12.4,.20,10.64,0,3.25,-.46,'pintura',verde);
-  const paredeFundos = bloco(loja,12.37,3.2,.18,0,1.6,-FUNDOS_MERCADO[0],'pintura',parede);
+  const tetoLoja = bloco(loja,12.4,.20,10.64,0,3.25,-.46,'pintura',verde);
+  const paredeFundos = bloco(loja,12.37,3.2,.18,0,1.6,-FUNDOS_MERCADO[0],'rebocoVinicola',parede);
   bloco(loja,12.37,.52,.18,0,2.96,ENTRADA,'pintura',verde);
-  for (const x of [-6.05,6.05]) bloco(loja,.18,3.2,10.15,x,1.6,-.45,'pintura',parede);
+  for (const x of [-6.05,6.05]) bloco(loja,.18,3.2,10.15,x,1.6,-.45,'rebocoVinicola',parede);
   for (const x of [-5.92,5.92]) {
     bloco(loja,.081,.68,9.98,x,.342,-.47,'pintura',verde);
     bloco(loja,.094,.055,9.98,x,.69,-.47,'madeiraClara',madeira);
   }
   bloco(loja,11.87,.68,.076,0,.34,-5.37,'pintura',verde);
   bloco(loja,11.87,.06,.098,0,.699,-5.36,'madeiraClara',madeira);
-  bloco(loja,5.18,.04,9.72,-.37,.009,-.33,'cimento',0xa99d89);
+  bloco(loja,5.18,.04,9.72,-.37,.009,-.33,'pedraVinicola',0xb4aa92);
   for (const x of [-2.96,2.22]) bloco(loja,.035,.012,9.72,x,.033,-.33,'pintura',0xa88957);
   for (const x of [-5.94,-1.27,1.27,5.94]) bloco(loja,.105,2.68,.105,x,1.34,ENTRADA,'pintura',ferro);
   for (const x of [-3.62,3.62]) {
@@ -74,6 +93,9 @@ export function montarMercado(app, jogo, diretoAdega) {
   const letreiro = placa(loja,3.7,.44,0,2.97,ENTRADA+.097,s.nome,'MERCADO DA VINÍCOLA');
   bloco(loja,1.60,.30,.09,ESCADA.x,2.58,3.73,'madeiraClara',madeira);
   placa(loja,1.32,.20,ESCADA.x,2.58,3.781,'ADEGA ↓');
+  for (const x of [.63,1.57]) bloco(loja,.026,.55,.029,x,2.87,3.09,'inoxEscuro',ferro);
+  bloco(loja,1.24,.27,.05,1.1,2.56,3.09,'madeiraClara',madeira);
+  placa(loja,1.18,.23,1.1,2.56,3.119,'RECEBIMENTO');
 
   const portas = [-1,1].map(lado => {
     const folha = add(loja,grupo('Porta automática de vidro'),lado*.62,0,ENTRADA-.07);
@@ -83,8 +105,8 @@ export function montarMercado(app, jogo, diretoAdega) {
     return folha;
   });
   bloco(loja,2.62,.066,.14,0,2.60,ENTRADA-.067,'pintura',ferro);
-  const atualizarDecoracoes = montarDecoracoesMercado(loja,{ add,bloco,placa,entrada:ENTRADA,letreiro });
-  acabamentoLoja(loja,{add,bloco,placa,entrada:ENTRADA});
+  const decoracoes = montarDecoracoesMercado(loja,{ add,bloco,placa,entrada:ENTRADA,letreiro });
+  const vigasLoja = acabamentoLoja(loja,{add,bloco,placa,entrada:ENTRADA});
   placa(loja,2.65,.33,-3.03,2.74,-5.39,'SELEÇÃO DA CASA','BEBIDAS DA VINÍCOLA');
 
   const prateleiras = [];
@@ -92,19 +114,27 @@ export function montarMercado(app, jogo, diretoAdega) {
     const movel = add(pai,grupo('Prateleira de vinhos'),x,0,z);
     movel.rotation.y = angulo;
     movel.userData.largura = l;
-    bloco(movel,l,1.61,.063,0,.813,-.265,'madeiraClara',cor);
+    bloco(movel,l,1.61,.063,0,.813,-.265,'madeira',0x574030);
+    const divisorias = Math.ceil(l/.28);
+    for (let i=1;i<divisorias;i++) bloco(movel,.009,1.54,.014,(i/divisorias-.5)*l,.85,-.228,'madeiraClara',cor);
     for (const lado of [-1,1]) {
-      bloco(movel,.062,1.62,.54,l*.49*lado,.81,0,'madeiraClara',cor);
-      bloco(movel,.061,1.64,.047,l*.487*lado,.82,.277,'madeiraClara',0xd1ae82);
+      bloco(movel,.075,1.62,.54,l*.487*lado,.81,0,'madeiraClara',cor);
+      bloco(movel,.074,1.66,.061,l*.486*lado,.83,.264,'madeiraClara',0xcba878);
+      bloco(movel,.088,.131,.067,l*.486*lado,.08,.265,'inoxEscuro',ferro);
     }
     bloco(movel,l,.121,.551,0,.070,0,'madeira',0x66472f);
-    bloco(movel,l+.055,.091,.59,0,1.65,0,'madeiraClara',0xc59c6e);
+    bloco(movel,l+.055,.063,.59,0,1.648,0,'madeiraClara',0xc59c6e);
+    bloco(movel,l+.022,.027,.575,0,1.696,0,'madeiraClara',cor);
     for (const y of [.14,.60,1.06,1.60]) {
       bloco(movel,l,.055,.55,0,y,0,'madeiraClara',cor);
-      bloco(movel,l-.12,.028,.017,0,y+.013,.278,'pintura',bronzeEscuro);
+      bloco(movel,l-.12,.04,.017,0,y+.013,.278,'madeira',0x493f32);
+      bloco(movel,l-.13,.009,.019,0,y+.026,.291,'latao',bronzeEscuro);
+      if (y > .14) bloco(movel,l-.20,.011,.036,0,y-.042,.183,'papel',0xffdfaa);
     }
-    for (const y of [.15,.61,1.07]) for (const x of [-l*.26,0,l*.26])
-      bloco(movel,.105,.034,.013,x,y,.291,'papel',0xe9dab0);
+    for (const y of [.15,.61,1.07]) for (const x of [-l*.26,0,l*.26]) {
+      bloco(movel,.141,.044,.012,x,y,.298,'latao',bronzeEscuro);
+      bloco(movel,.109,.026,.013,x,y,.305,'papel',0xe9dab0);
+    }
     return movel;
   }
   const bronzeEscuro = 0x9d794c;
@@ -112,22 +142,40 @@ export function montarMercado(app, jogo, diretoAdega) {
   placa(prateleiras[0],2.20,.235,0,1.92,.25,'VINHOS DA CASA','TINTOS, ROSÉS E BRANCOS');
   placa(prateleiras[1],1.78,.235,0,1.92,.25,'SELEÇÃO DA LOJA','BEBIDAS ARTESANAIS');
   const ampliacoes = montarAmpliacoes(loja,{ add,bloco,placa,estante });
-  bloco(loja,3.00,.92,.83,3.19,.46,-1.77,'madeiraClara',madeira);
-  bloco(loja,3.10,.073,.95,3.19,.99,-1.77,'madeiraClara',0xd3bc93);
-  bloco(loja,2.83,.05,.055,3.19,.75,-1.34,'pintura',dourado);
-  bloco(loja,2.80,.50,.048,3.19,.42,-1.339,'pintura',verde);
-  for (const x of [1.86,2.05,2.24,4.09,4.28,4.47]) bloco(loja,.038,.47,.018,x,.42,-1.307,'madeiraClara',0xa98a62);
-  placa(loja,1.40,.30,3.16,.42,-1.30,'BALCÃO');
-  const caixaLoja = grupo('Terminal de pagamento');
-  bloco(caixaLoja,.25,.23,.12,4.19,1.14,-1.64,'pintura',ferro);
-  bloco(caixaLoja,.21,.144,.018,4.19,1.158,-1.572,'pintura',0x739b81);
-  const leitor = bloco(caixaLoja,.24,.065,.20,3.78,1.055,-1.62,'pintura',0x355755);
-  const tela = bloco(caixaLoja,.34,.29,.055,3.08,1.20,-1.86,'pintura',0x557c67);
-  loja.add(caixaLoja);
-  for (const x of [2.65,3.67]) bloco(loja,.026,.92,.029,x,2.69,-2.00,'inoxEscuro',ferro);
-  bloco(loja,1.23,.28,.05,3.16,2.22,-2.00,'madeiraClara',madeira);
-  placa(loja,1.14,.22,3.16,2.22,-1.969,'PAGAMENTO');
-  placa(loja,.76,.17,4.18,.84,-1.332,'AUTOATENDIMENTO');
+  const {x:balcaoX,z:balcaoZ,largura:balcaoL,profundidade:balcaoP} = CORPO_BALCAO_MERCADO;
+  const balcao = add(loja,grupo('Balcão de atendimento'),balcaoX,0,balcaoZ);
+  const frenteBalcao = balcaoP/2-.05;
+  add(balcao,caixaArredondada(balcaoL-.15,.88,balcaoP-.12,.11,'madeiraClara',madeira),0,.48,0);
+  bloco(balcao,balcaoL-.09,.12,balcaoP-.10,0,.08,0,'madeira',0x473526);
+  add(balcao,caixaArredondada(balcaoL+.035,.074,balcaoP+.05,.12,'madeira',0x604831),0,.96,0);
+  add(balcao,caixaArredondada(balcaoL,.052,balcaoP+.02,.12,'pedraVinicola',0xcabea5),0,1.018,0);
+  bloco(balcao,balcaoL-.28,.67,.048,0,.51,frenteBalcao,'pintura',verde);
+  for (let i=0;i<28;i++) {
+    const x = (i/27-.5)*(balcaoL-.34);
+    bloco(balcao,.054,.50,.027,x,.46,frenteBalcao+.026,'madeiraClara',i%3 ? 0x9d7550 : 0xc09669);
+  }
+  for (const y of [.223,.735]) bloco(balcao,balcaoL-.18,.027,.023,0,y,frenteBalcao+.047,'latao',dourado);
+  bloco(balcao,1.35,.31,.055,0,.50,frenteBalcao+.06,'madeira',0x493f32);
+  placa(balcao,1.28,.25,0,.50,frenteBalcao+.093,'BALCÃO','PAGAMENTO E RETIRADA');
+  for (const x of [-1.20,.87]) {
+    bloco(balcao,.66,.20,.022,x,.70,-frenteBalcao,'madeira',0x654632);
+    bloco(balcao,.20,.027,.029,x,.70,-frenteBalcao-.021,'latao',dourado);
+    bloco(balcao,.66,.41,.026,x,.37,-frenteBalcao-.010,'madeiraClara',madeira);
+    bloco(balcao,.37,.026,.023,x,.49,-frenteBalcao-.029,'madeira',0x5d4030);
+  }
+  for (const lado of [-1,1]) {
+    const x = lado*(balcaoL/2-.075);
+    bloco(balcao,.031,.71,.71,x,.51,0,'madeira',0x614331);
+    for (const z of [-.28,.28]) bloco(balcao,.035,.67,.031,x+lado*.023,.51,z,'latao',dourado);
+  }
+  const caixaLoja = montarCaixaMercado(balcao,{add,bloco,placa,s,mercado});
+  const bandeja = add(balcao,grupo('Bandeja de retirada'),-.83,1.055,.14);
+  bloco(bandeja,.62,.026,.35,0,0,0,'madeira',0x4c3530);
+  for (const z of [-.164,.164]) bloco(bandeja,.62,.034,.024,0,.022,z,'madeiraClara',madeira);
+  for (const x of [-.296,.296]) bloco(bandeja,.025,.034,.33,x,.022,0,'madeiraClara',madeira);
+  for (const x of [-.55,.55]) bloco(balcao,.025,.91,.027,x,2.63,-.08,'inoxEscuro',ferro);
+  bloco(balcao,1.20,.27,.055,0,2.22,-.08,'madeiraClara',madeira);
+  placa(balcao,1.12,.21,0,2.22,-.047,'PAGAMENTO');
   const vitrine = grupo('Vitrine climatizada');
   bloco(vitrine,1.94,.91,.62,-2.4,.56,-4.94,'pintura',ferro);
   vidro(vitrine,1.89,.65,-2.40,.72,-4.61);
@@ -140,71 +188,125 @@ export function montarMercado(app, jogo, diretoAdega) {
   for (const z of [3.65,2.20,.80,-.52,-1.87]) bloco(loja,.064,1,.064,ESCADA.minX,.50,z,'pintura',ferro);
   bloco(loja,1.77,1.03,.08,5.14,.51,-1.92,'pintura',ferro);
 
-  bloco(porao,12.25,.15,10.26,0,-.076,-.44,'cimento',0xa58a6c);
+  bloco(porao,12.25,.15,10.26,0,-.076,-.44,'pedraVinicola',0x8f8275);
   const paredesAdega = [
     ...[-6,6].map(x => bloco(porao,.18,2.74,10.27,x,1.36,-.44,'cimento',0xb49678)),
     ...[-5.55,4.68].map(z => bloco(porao,12.0,2.74,.17,0,1.36,z,'cimento',0xb49678)),
     bloco(porao,10.3,2.72,.13,-.91,1.36,1.28,'cimento',0xb49678),
   ];
   const equipamentosAdega = acabamentoAdega(porao,{ add,bloco,placa,paredes:paredesAdega,medir:() => condicoesAdega(s) });
-  const adegas = [estante(porao,-3.52,-.75,Math.PI,3.44,madeira), estante(porao,-3.52,-4.83,0,3.44,madeira)];
-  placa(porao,2.62,.35,-3.52,1.97,-1.06,'GARRAFAS COMUNS',null,Math.PI);
-  placa(porao,2.62,.35,-3.52,1.97,-4.51,'GARRAFAS ENVELHECIDAS');
-  placa(porao,2.06,.35,1.5,2.03,-5.34,'BARRIS EM MATURAÇÃO');
   bloco(porao,.044,.29,.93,5.875,1.71,-1.76,'madeiraClara',madeira);
   placa(porao,.85,.22,5.847,1.71,-1.76,'SAÍDA ↑',null,-Math.PI/2);
+  placa(porao,2.30,.40,5.87,2.22,-3.18,'ADEGA','MATURAÇÃO E GUARDA DE SAFRAS',-Math.PI/2);
 
-  const barris = [];
-  for (const y of [.022,.85]) bloco(porao,4.02,.08,1.04,1.51,y,-4.78,'madeira',madeira);
-  for (const x of [-.50,.86,2.15,3.52]) for (const z of [-5.23,-4.32]) {
-    bloco(porao,.09,1.79,.09,x,.895,z,'madeira',0x5f4837);
-  }
-  for (const x of [.22,1.51,2.80]) for (const y of [.49,1.32]) {
-    const tonel = add(porao,grupo('Barril de envelhecimento'),x,y,-4.76);
-    const corpo = add(tonel,torno([[0,-.45],[.34,-.45],[.405,-.24],[.427,0],[.405,.24],[.34,.45],[0,.45]],'madeira',0xb38155,14),0,0,0);
-    corpo.rotation.x = Math.PI / 2;
-    for (const z of [-.30,.30]) add(tonel,cilindro(.395,.395,.045,'inoxEscuro',ferro,14),0,0,z).rotation.x = Math.PI / 2;
-    bloco(tonel,.047,.025,.11,0,.414,-.065,'cortica',0x9b724a);
-    barris.push({ corpo,selo:bloco(tonel,.14,.092,.018,0,.11,.456,'pintura',0xd5ba73) });
-  }
-  for (const z of [-3.8,-.25,3.15]) for (const x of [-3.7,2.1]) bloco(loja,1.60,.04,.20,x,3.12,z,'papel',0xffebc2);
-  for (const x of [-3.6,1.2]) {
+  for (const z of [-3.75,.05,3.15]) for (const x of [-3.55,2.1])
+    vigasLoja.push(bloco(loja,1.60,.04,.20,x,3.12,z,'papel',0xffdfae));
+  add(loja,new THREE.PointLight(0xffdfa9,32,8,1.65),-1.85,2.82,-1.4);
+  add(loja,new THREE.PointLight(0xffdfa9,24,8,1.65),2.65,2.82,1.4);
+  for (const x of [-3.85,2.8]) {
     bloco(porao,.53,.048,.20,x,2.67,-3.20,'papel',0xffd894);
-    add(porao,new THREE.PointLight(0xffc886,8,7,1.65),x,2.48,-3.2);
+    add(porao,new THREE.PointLight(0xffcc94,11,6.6,1.65),x,2.34,-3.2);
   }
 
   const garrafas = garrafasMercado(s);
-  const volumes = [...prateleiras,...adegas].map((prateleira,i) => garrafas.estante(prateleira,i >= 2));
-  const estoquesAmpliacao = ampliacoes.map(({estantes}) => estantes.map(prateleira => garrafas.estante(prateleira)));
+  const mesaAmostras = grupo('Amostras de vinho na mesa');
+  loja.add(mesaAmostras);
+  let ultimaMesa;
+  function atualizarMesa() {
+    const pos = posicaoDecoracao(s,'degustacao');
+    const rotulo = `${pos.x}:${pos.z}:${pos.angulo}:${!!pos.guardado}:`+s.amostrasMesa.map(a => chaveGarrafas(a.lote)).join('\n');
+    if (rotulo === ultimaMesa) return;
+    ultimaMesa = rotulo;
+    mesaAmostras.clear();
+    if (!s.decoracoes.degustacao || pos.guardado) return;
+    s.amostrasMesa.forEach(({lote},i) => {
+      const [x,z] = pontoDecoracao(pos,-.48+i*.36,-.17);
+      const garrafa = add(mesaAmostras,garrafas.frasco(lote),x,1.032,z);
+      garrafa.rotation.y = pos.angulo;
+    });
+  }
+  const armazenamentoAdega = montarEstocagemAdega(porao,{add,bloco,placa,estante,garrafas});
+  const tiposPrateleiras = [[['vinho'],['vinho','bebida','reserva']], [['vinho'],['reserva']], [['bebida'],['vinho','reserva','bebida']]];
+  const expositores = [prateleiras,...ampliacoes.map(a => a.estantes)].flatMap((estantes,sala) => estantes.map((prateleira,i) => ({
+    sala,id:`mercado:estante-${sala}-${i}`,tipos:tiposPrateleiras[sala][i],mostrar:garrafas.estante(prateleira),
+  })));
+  const paredesDasAlas = () => obstaculosAmpliacao(s.ampliacaoMercado).filter((_,i) => i%4 < 2);
+  organizacao.reservar('mercado',() => [escadaFixa,...paredesDasAlas(),[-1.12,1.12,3.22,4.72]]);
+  organizacao.registrar('mercado','balcao','Balcão de atendimento',balcao,{base:{x:balcaoX,z:balcaoZ,giro:0},
+    medidas:[-balcaoL/2,balcaoL/2,-balcaoP/2,balcaoP/2],folga:[-balcaoL/2,balcaoL/2,-1.36,1.53]});
+  for (const [sala,estantes] of [prateleiras,...ampliacoes.map(a => a.estantes)].entries()) {
+    estantes.forEach((obj,i) => organizacao.registrar('mercado',`estante-${sala}-${i}`,
+      sala ? `Prateleira da ala ${sala} · ${i+1}` : ['Estante de vinhos','Estante de bebidas'][i],obj,
+      {disponivel:() => s.ampliacaoMercado >= sala}));
+  }
+  organizacao.registrar('mercado','vitrine','Vitrine climatizada',vitrine,{disponivel:() => !!s.equipamentos.vitrine});
+  for (const [id,medidas] of Object.entries({banco:[-.27,.26,-1.42,.85],degustacao:[-.93,.93,-.39,.70],
+    tapete:[-1.09,1.09,-.55,.55],plantas:[-4.2,4.2,-.34,.34]})) {
+    organizacao.registrar('mercado',`decoracao-${id}`,DECORACOES[id].nome,null,{
+      base:() => { const {x,z,angulo} = posicaoDecoracaoOriginal(s,id); return {x,z,giro:(Math.round(angulo/(Math.PI/2))+4)%4}; },
+      medidas,disponivel:() => !!s.decoracoes[id],semColisao:id === 'tapete',
+      objeto:decoracoes.suporte(id),aplicar:pos => decoracoes.aplicar(s,id,{...pos,angulo:pos.giro*Math.PI/2}),
+      limite:id === 'plantas' ? () => [-5.9,5.9,-FUNDOS_MERCADO[s.ampliacaoMercado]+.18,8.10] : undefined,
+      passagem:id === 'plantas' ? [[-4.2,-1.75,-.34,.34],[1.75,4.2,-.34,.34]] : undefined,
+    });
+  }
+  mercado.pontoEstante = (sala,i,x,z) => {
+    const item = organizacao.listar('mercado').find(m => m.chave === `mercado:estante-${sala}-${i}`);
+    if (!item || item.pos.guardado) return null;
+    const giroOriginal = !sala && i === 0 ? Math.PI/2 : 0;
+    if (!s.organizacao[item.chave]) return {x,z,angulo:giroOriginal};
+    return {...item.pos,angulo:giroOriginal+item.pos.giro*Math.PI/2};
+  };
   let tempoMercado = 0, abertura = 0, chaveEquipe = '', chaveEstoque, equipes = [];
-  let layout, beneficios, caminhos, obstaculos = [], alas = [];
-  const mercado = { manual:false, pedido:null };
-  const clientes = criarClientesMercado({ s,jogo,cena:g,mercado,rotas:() => caminhos,frasco:lote => garrafas.frasco(lote) });
+  let layout, beneficios, caminhos, obstaculos = [], alas = [], modulosNoPorao = [];
+  const clientes = criarClientesMercado({ s,jogo,cena:g,mercado,rotas:() => caminhos,frasco:lote => garrafas.frasco(lote),atualizarMesa });
   const explorador = new ExploracaoLab(app,g,[],{
-    local:'mercado', inicio:diretoAdega ? [4.68,-PROFUNDIDADE,-2.25] : [0,0,7.73],
-    olharInicial:diretoAdega ? {theta:1.21,phi:1.45} : {theta:0,phi:1.65},
+    local:'mercado', inicio:SETORES_MAPA[chegada].inicio,
+    olharInicial:olhar(chegada),
     podeAndar(x,z) {
       const pos = explorador.pos;
-      if (x <= -5.81 || x >= 5.85 || z <= -FUNDOS_MERCADO[s.ampliacaoMercado]+.19 || z >= 8.2) return false;
       if (pos.y < -.12 && !naEscada(pos.x,pos.z)) {
-        if (x > -.71 && x < 3.73 && z < -4.08 || x < -1.61 && z < -4.36 || x < -1.61 && z > -1.18) return false;
-        const bloqueado = z < -5.30 || OBSTACULOS_ADEGA.some((area,i) => s.equipamentos[i === 0 ? 'lavagem' : 'climatizador'] && dentroArea(x,z,area,.12));
-        return !bloqueado && z < -.57 && (!naEscada(x,z) || pos.z <= ESCADA.fim);
+        if (x <= -5.81 || x >= 5.85 || z < -5.30 || z >= 1.04) return false;
+        const bloqueado = OBSTACULOS_ADEGA.some((area,i) => s.equipamentos[i === 0 ? 'lavagem' : 'climatizador'] && dentroArea(x,z,area,.12)) ||
+          modulosNoPorao.some(area => dentroArea(x,z,area,.14) && !dentroArea(pos.x,pos.z,area,.14));
+        return !bloqueado && (!naEscada(x,z) || pos.z <= ESCADA.fim);
       }
       if (naEscada(pos.x,pos.z) && pos.y < 0 || naEscada(x,z)) {
         if (naEscada(x,z)) return naEscada(pos.x,pos.z) || pos.z >= ESCADA.inicio || pos.y < -.12;
         return z <= ESCADA.fim || z >= ESCADA.inicio;
       }
-      if (z > 4.43 && z < 4.92 && Math.abs(x) >= Math.max(.14, abertura*1.08)) return false;
-      return !obstaculos.some(area => dentroArea(x,z,area,.13)) && !alas.some(area => dentroArea(x,z,area,.13)) &&
-        !moveis.some(movel => dentroArea(x,z,movel.area,.13));
+      const fundo = -FUNDOS_MERCADO[s.ampliacaoMercado];
+      const lateral = Math.abs(x);
+      if (lateral > 5.81 && lateral < 6.31 && z > fundo-.21 && z < 4.9) return false;
+      if (lateral < 6.25 && z > fundo-.23 && z < fundo+.18) return false;
+      if (lateral < 6.25 && z > 4.43 && z < 4.92 && lateral >= Math.max(.14, abertura*1.08)) return false;
+      if (!campus.podeAndar(x,z)) return false;
+      return !obstaculos.some(area => dentroArea(x,z,area,.13)) && !alas.some(area => dentroArea(x,z,area,.13));
     },
-    piso:(x,z) => piso(x,z,explorador.pos.y), suavizarPiso:true, usar:pos => usar(pos), sair:() => jogo.encerrarVisita(),
+    piso:(x,z) => piso(x,z,explorador.pos.y), suavizarPiso:true, usar:pos => usar(pos), alvos:laboratorio.grupo,
+    sair:() => jogo.encerrarVisita(),
   });
 
   function usar(pos) {
+    const id = mercado.setor();
+    if (id === 'cantina') { jogo.abrir('receitas'); return; }
+    if (id === 'lab') {
+      const motor = app.motor;
+      const r = motor.renderer.domElement.getBoundingClientRect();
+      const proximo = explorador.vista === 2 ? explorador.procurarAlvo() : null;
+      if (proximo) { app.lab.cliqueInstrumento({interacao:proximo.inter},proximo.obj,{button:0}); return; }
+      const alvo = explorador.vista === 2 ? null : motor.escolherAlvo(r.left+r.width/2,r.top+r.height/2);
+      if (alvo?.interacao) app.lab.cliqueInstrumento(alvo.info,alvo.obj,{button:0});
+      else app.lab.avisar('Aproxime-se do instrumento e olhe para ele.');
+      return;
+    }
+    if (id === 'campo') { jogo.abrir('equipe'); return; }
     if (pos.y < -2.4) { jogo.abrir('adega'); return; }
-    if (!perto(pos,...BALCAO,1.8)) return;
+    if (id === 'mercado' && s.decoracoes.degustacao) {
+      const mesa = posicaoDecoracao(s,'degustacao');
+      if (!mesa.guardado && perto(pos,mesa.x,mesa.z,1.34)) { jogo.abrir('degustacao'); return; }
+    }
+    if (!mercado.proximoBalcao()) return;
     if (!mercadoAberto(s)) { jogo.abrir(s.fiscal.suspenso ? 'eventos' : 'compras'); return; }
     if (!mercado.manual) mercado.manual = true;
     else if (mercado.pedido) mercado.concluir();
@@ -212,19 +314,22 @@ export function montarMercado(app, jogo, diretoAdega) {
   }
 
   function sincronizar() {
-    const chave = [s.ampliacaoMercado,...Object.entries(s.decoracoes).map(([id,nivel]) => `${nivel}:${s.posicoesDecoracao[id]}`)].join('|');
+    campus.sincronizar();
+    const chave = [s.ampliacaoMercado,s.equipamentos.vitrine,...Object.entries(s.decoracoes).map(([id,nivel]) => `${nivel}:${s.posicoesDecoracao[id]}`),
+      JSON.stringify(s.organizacao)].join('|');
     if (chave !== layout) {
       layout = chave;
-      atualizarDecoracoes(s);
+      organizacao.aplicar('mercado');
+      decoracoes.atualizar(s);
       beneficios = efeitosDecoracao(s);
-      obstaculos = obstaculosDecoracao(s);
-      alas = obstaculosAmpliacao(s.ampliacaoMercado);
+      obstaculos = organizacao.obstaculos('mercado');
+      alas = paredesDasAlas();
       paredeFundos.visible = !s.ampliacaoMercado;
       ampliacoes.forEach(({sala,parede},i) => {
         sala.visible = s.ampliacaoMercado > i;
         parede.visible = s.ampliacaoMercado === i+1;
       });
-      caminhos = criarCaminhosMercado(obstaculos,s.ampliacaoMercado);
+      caminhos = criarCaminhosMercado(obstaculos,s.ampliacaoMercado,[escadaFixa],alas);
       clientes.reorganizar();
       const { x,y,z } = explorador.pos;
       if (y > -.12 && obstaculos.some(area => dentroArea(x,z,area,.13))) {
@@ -233,39 +338,27 @@ export function montarMercado(app, jogo, diretoAdega) {
       }
     }
     equipamentosAdega.atualizar(s.equipamentos);
+    modulosNoPorao = obstaculosModulosAdega(s);
+    armazenamentoAdega(s);
     vitrine.visible = !!s.equipamentos.vitrine;
-    caixaLoja.visible = !!s.equipamentos.caixa;
-    leitor.visible = s.equipamentos.caixa >= 2;
-    tela.visible = s.equipamentos.caixa >= 3;
-    const estoque = [s.ampliacaoMercado,...s.garrafas.map(g => `${g.bebida}:${g.barril}:${g.garrafa}:${g.fecho}:${g.rotulo}:${g.qtd}`)].join('|');
+    caixaLoja.sincronizar();
+    atualizarMesa();
+    const secoes = expositores.map(({id,sala,tipos}) => sala <= s.ampliacaoMercado && !s.organizacao[id]?.guardado ? tipos : null);
+    const estoque = [secoes.map(Boolean).join(','),...s.garrafas.map(g => `${g.bebida}:${g.barril}:${g.garrafa}:${g.fecho}:${g.rotulo}:${g.variante}:${g.qtd}`)].join('|');
     if (estoque !== chaveEstoque) {
       chaveEstoque = estoque;
-      const comuns = s.garrafas.filter(g => g.bebida === 'vinho' && g.barril === 'inox');
-      const especiais = s.garrafas.filter(g => g.bebida === 'vinho' && g.barril !== 'inox');
-      const outros = s.garrafas.filter(g => g.bebida !== 'vinho');
-      [comuns,[...outros,...especiais,...comuns],comuns,especiais].forEach((lotes,i) => volumes[i](lotes));
-      if (s.ampliacaoMercado >= 1) {
-        estoquesAmpliacao[0][0](comuns);
-        estoquesAmpliacao[0][1](especiais);
-      }
-      if (s.ampliacaoMercado >= 2) {
-        estoquesAmpliacao[1][0](outros.length ? outros : comuns);
-        estoquesAmpliacao[1][1]([...especiais,...outros,...comuns]);
-      }
+      distribuirGarrafasMercado(s.garrafas,secoes).forEach((lotes,i) => expositores[i].mostrar(lotes));
     }
-    barris.forEach(({corpo,selo},i) => {
-      const lote = s.liberando[i];
-      selo.visible = !!lote;
-      const cor = lote ? BARRIS_VINHO[lote.barril].cor : 0xb38155;
-      corpo.userData.cor = cor;
-      corpo.material = material('madeira',undefined,cor);
-    });
     const funcionarios = [...s.funcionarios.mercado,...s.funcionarios.adega];
     const chaveFuncionarios = `${s.equipe.mercado}|${funcionarios.map(p => `${p.semente}:${p.treino}`).join(',')}`;
     if (chaveEquipe === chaveFuncionarios) return;
     chaveEquipe = chaveFuncionarios;
     equipes.forEach(equipe => equipe.dispose());
-    equipes = ['mercado','adega'].map(id => equipe3D(id,s.funcionarios[id]));
+    equipes = ['mercado','adega'].map(id => equipe3D(id,s.funcionarios[id],id === 'mercado' ? {atividade:(acao,bebida,i) => {
+      if (i > 1) return null;
+      const pos = posicaoBalcao(s);
+      return pos.guardado ? null : [...pontoDecoracao(pos,i ? -.61 : .51,-1.02),pos.angulo+Math.PI];
+    }} : {}));
     g.add(...equipes.map(equipe => equipe.raiz));
   }
 
@@ -273,34 +366,84 @@ export function montarMercado(app, jogo, diretoAdega) {
   mercado.emAtendimento = () => !mercado.manual && clientes.emAtendimento();
   mercado.liberarBalcao = () => { mercado.manual = false; mercado.pedido = null; jogo.renderVisita(); };
   mercado.usar = () => usar(explorador.pos);
-  mercado.proximoBalcao = () => explorador.pos.y > -.12 && perto(explorador.pos,...BALCAO,1.8);
+  mercado.proximoBalcao = () => {
+    const pos = posicaoBalcao(s);
+    return !pos.guardado && explorador.pos.y > -.12 && (perto(explorador.pos,...pontoDecoracao(pos,0,1.22),1.5) ||
+      perto(explorador.pos,...pontoDecoracao(pos,0,-1),1.15));
+  };
   mercado.naAdega = () => explorador.pos.y < -2.4 && !naEscada(explorador.pos.x,explorador.pos.z);
+  mercado.setor = () => {
+    const {x,y,z} = explorador.pos;
+    return mercado.naAdega() ? 'adega' : y < -.15 || Math.abs(x) < 6.2 && z <= 7.2 && z > -FUNDOS_MERCADO[s.ampliacaoMercado] ? 'mercado'
+      : campus.setor(x,z) ?? 'campus';
+  };
+  mercado.irPara = id => {
+    mercado.manual = false;
+    mercado.pedido = null;
+    explorador.comandos.clear();
+    explorador.pos.set(...SETORES_MAPA[id].inicio);
+    explorador.pisoCamera = explorador.pos.y;
+    Object.assign(app.motor.desejo.orb,olhar(id));
+    explorador.antesQuadro({dt:0,t:app.motor.anim.t});
+    app.motor.renderer.domElement.focus({preventScroll:true});
+  };
   mercado.sincronizar = sincronizar;
+  mercado.atualizarCeu = () => campus.atualizarCeu(app.motor.anim,true);
+  mercado.abrirDia = () => {
+    mercado.manual = false;
+    mercado.pedido = null;
+    clientes.reiniciarDia();
+    mercado.atualizarCeu();
+  };
+  mercado.prepararOrganizacao = setor => {
+    const restaurarCampus = campus.prepararOrganizacao(setor);
+    const tetos = [tetoLoja,...vigasLoja,...ampliacoes.flatMap(a => a.teto),decoracoes.suporte('pendentes')];
+    const visibilidades = tetos.map(teto => teto.visible);
+    const amostrasVisiveis = mesaAmostras.visible;
+    if (setor === 'mercado') for (const teto of tetos) teto.visible = false;
+    mesaAmostras.visible = false;
+    mercado.atualizarCeu();
+    return () => {
+      restaurarCampus();
+      tetos.forEach((teto,i) => { teto.visible = visibilidades[i]; });
+      mesaAmostras.visible = amostrasVisiveis;
+      mercado.atualizarCeu();
+    };
+  };
+  mercado.recolocarLab = campus.recolocarLab;
+  mercado.separarLab = campus.separarLab;
   sincronizar();
 
   return {
-    grupo:g, maquinas:[], pontos:[], explorador, mercado,
+    grupo:g, maquinas:[], pontos:[], explorador, mercado, raizLab:laboratorio.grupo, atualizarLab:campus.atualizarLab,
     tick(anim) {
       const { dt } = anim;
-      if (!explorador.emCena() || mercado.manual && (!document.getElementById('modal').hidden || document.getElementById('menuPrincipal').open)) return;
+      if (!explorador.emCena()) return;
       tempoMercado += dt;
+      caixaLoja.animar(tempoMercado);
       const { x,y } = explorador.pos;
-      porao.visible = y < -.02 || x > ESCADA.minX-.7;
+      porao.visible = y < -.02 || Math.abs(x) < 6.2 && explorador.pos.z > -FUNDOS_MERCADO[s.ampliacaoMercado] && explorador.pos.z < 4.52;
       equipamentosAdega.animar(dt,s.equipamentos,y < -.70);
-      const portaAberta = [explorador.pos,...clientes.pessoas.map(c => c.npc.raiz.position)].some(pos => pos.y > -.12 && perto(pos,0,ENTRADA,2.1));
+      const portaAberta = campus.pertoDaPorta(ENTRADA) ||
+        [explorador.pos,...clientes.pessoas.map(c => c.npc.raiz.position)].some(pos => pos.y > -.12 && perto(pos,0,ENTRADA,2.1));
       abertura = THREE.MathUtils.damp(abertura,Number(portaAberta),7,dt);
       portas.forEach((folha,i) => { folha.position.x = (i*2-1)*(.62 + abertura*1.33); });
       if (mercado.manual && (!mercado.proximoBalcao() || !mercadoAberto(s))) mercado.liberarBalcao();
       clientes.atualizar({ ...anim,t:tempoMercado },beneficios,explorador);
+      campus.tick(anim,porao.visible,y < -1.98);
+      if (mercado.setor() === 'lab') laboratorio.tick(anim);
       equipes[0].animar(anim,pessoa => jogo.atividadeEquipe(s,'mercado',pessoa));
       if (porao.visible) equipes[1].animar(anim,pessoa => jogo.atividadeEquipe(s,'adega',pessoa));
-      const area = mercado.naAdega() ? 'adega' : mercado.proximoBalcao() ? 'balcao' : '';
+      const area = mercado.proximoBalcao() ? 'balcao' : mercado.setor();
       if (mercado.area !== area) { mercado.area = area; jogo.renderVisita(); }
     },
+    posTick(anim) { if (mercado.setor() === 'lab') laboratorio.posTick(anim); },
     dispose() {
       explorador.descartar();
       equipes.forEach(equipe => equipe.dispose());
       clientes.dispose();
+      campus.dispose();
+      caixaLoja.descartar();
       matVidro.dispose();
       garrafas.dispose();
       const materiaisLocais = new Set();

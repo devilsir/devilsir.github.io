@@ -2,6 +2,7 @@
 // Funciona 100% offline sem fontes externas ou dependências.
 
 const PATHS = {
+  gear: '<path d="m9.4 3-.6 2.3-2 1.2-2.3-.6-1.9 3.2 1.7 1.7v2.4l-1.7 1.7 1.9 3.2 2.3-.6 2 1.2.6 2.3h5.2l.6-2.3 2-1.2 2.3.6 1.9-3.2-1.7-1.7v-2.4l1.7-1.7-1.9-3.2-2.3.6-2-1.2-.6-2.3z"/><circle cx="12" cy="12" r="3"/>',
   logo: '<path d="M10 3v5.2L5.2 16.5A2 2 0 0 0 6.9 19.5h10.2a2 2 0 0 0 1.7-3L14 8.2V3"/><path d="M8.5 3h7"/><path d="M7.5 14h9"/>',
   flask: '<path d="M10 2v7.31L4.72 18.2A2 2 0 0 0 6.45 21h11.1a2 2 0 0 0 1.73-2.8L14 9.31V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
   factory: '<path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/>',

@@ -198,6 +198,8 @@ export function caboForca(pEquip, pTomada, yBancada, { dirTomada = V(0, 0, 1), f
 
 export function montarBancada(app, yb, lab3d) {
   const g = grupo('Bancada');
+  let equipamentos = null;
+  const itensTomadas = [];
 
   // --- Tampo em epóxi escuro COM RECORTE REAL para a cuba oca da pia em x ∈ [-4.32, -3.48], z ∈ [-1.36, -0.84] ---
   const espT = 0.08;
@@ -234,11 +236,15 @@ export function montarBancada(app, yb, lab3d) {
   for (const cfg of tomadasMain) {
     const tor = torretaTomadas({ ...cfg, lab3d });
     tor.position.set(cfg.x, yb + 0.145, zFaceFrontao);
+    const pecas = [tor];
     g.add(tor);
     for (const [idxSck, pEq] of cfg.cabos) {
       const pTom = tor.userData.soquetes[idxSck].clone().add(tor.position);
-      g.add(caboForca(pEq, pTom, yb));
+      const cabo = caboForca(pEq, pTom, yb);
+      pecas.push(cabo);
+      g.add(cabo);
     }
+    itensTomadas.push({id:cfg.circuito,pecas});
   }
 
   // --- GABINETE INFERIOR MODULAR VERDADEIRAMENTE OCO COM 8 PORTAS ARTICULADAS + PRATELEIRAS + ITENS SiMoEns! ---
@@ -502,8 +508,10 @@ export function montarBancada(app, yb, lab3d) {
     },
   ];
   const nichoCarregado = Array(8).fill(false);
+  const compraNicho = [null,'vidraria','vidraria','labPreparo','labPreparo','labMetodos','labPh','labPreparo'];
+  const nichoDisponivel = idx => !equipamentos || !compraNicho[idx] || !!equipamentos[compraNicho[idx]];
   const garantirConteudoNicho = (idx) => {
-    if (nichoCarregado[idx]) return;
+    if (nichoCarregado[idx] || !nichoDisponivel(idx)) return;
     nichoCarregado[idx] = true;
     montadoresNicho[idx]?.();
     app?.motor?.registrarSubcenaLab?.(conteudosNicho[idx]);
@@ -550,7 +558,7 @@ export function montarBancada(app, yb, lab3d) {
       interativo(piv, {
         id: `bancada:armario:${i}`,
         instr: null,
-        titulo: () => `${nomesNichos[i]} (${stP.aberta ? 'Aberto' : 'Fechado'})`,
+        titulo: () => `${nichoDisponivel(i) ? nomesNichos[i] : `Armário ${i+1} · sem estoque`} (${stP.aberta ? 'Aberto' : 'Fechado'})`,
         dica: () => (stP.aberta ? 'Clique na porta para fechar este armário' : 'Clique para ABRIR o armário e ver as vidrarias e equipamentos SiMoEns guardados!'),
         acao: () => {
           stP.aberta = !stP.aberta;
@@ -565,11 +573,11 @@ export function montarBancada(app, yb, lab3d) {
   aoAtualizar(gabG, (anim) => {
     const dt = anim?.dt ?? 0.016;
     const k = Math.min(1, dt * 9);
-    for (const p of portasBanc) {
+    for (const [i,p] of portasBanc.entries()) {
       const alvo = p.aberta ? -p.dir * 1.68 : 0;
       p.ang += (alvo - p.ang) * k;
       p.piv.rotation.y = p.ang;
-      p.conteudo.visible = p.aberta || Math.abs(p.ang) > 0.015;
+      p.conteudo.visible = nichoDisponivel(i) && (p.aberta || Math.abs(p.ang) > 0.015);
     }
   });
 
@@ -953,5 +961,16 @@ export function montarBancada(app, yb, lab3d) {
     }
   });
   clicavel(est, 'inst:amostras', null, 'Estante de amostras');
-  return { bancada: g, estante: est, pia: piaG };
+  function atualizarEstoque(eq) {
+    equipamentos = eq;
+    const compraTomada = { ph:'labPh',agitador:'labPh',av:'labMetodos',balanca:'labBalanca',banho:'labBalanca',abv:'labMetodos' };
+    for (const {id,pecas} of itensTomadas) for (const obj of pecas) obj.visible = !eq || !!eq[compraTomada[id]];
+    const compraReagente = { at:'vidraria',ph:'labPh',picno:'labBalanca',abv:'labMetodos',iodo:'labMetodos' };
+    for (const {obj,focoSugerido} of prateleiraItens) obj.visible = !eq || !focoSugerido || !!eq[compraReagente[focoSugerido]];
+    portasBanc.forEach((p,i) => {
+      p.conteudo.visible = p.aberta && nichoDisponivel(i);
+      if (p.conteudo.visible) garantirConteudoNicho(i);
+    });
+  }
+  return { bancada: g, estante: est, pia: piaG, atualizarEstoque };
 }

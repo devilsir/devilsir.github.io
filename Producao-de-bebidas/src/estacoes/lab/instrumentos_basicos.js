@@ -547,6 +547,7 @@ export function montarRefratometro(app, yb, lab3d) {
   });
   lab3d.registrarAlvo(bP.poco, { raio: 0.04, y: 0.015, aceita: (seg) => benchSt.tampaAberta && ['amostra', 'agua'].includes(seg.tipo) });
   rf.userData.abbemat = {
+    grupo: benchM,
     aplicar() { if (!benchSt.tampaAberta) toggleTampaBench(); aplicarDigital(); },
     medir: medirDigital,
   };

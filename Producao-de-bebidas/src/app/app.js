@@ -86,6 +86,13 @@ export class App {
     this.emitir('etapa', { etapa: et });
     return true;
   }
+  async prepararLab(progresso = async () => {}) {
+    if (this.estacaoLab) return this.estacaoLab;
+    if (!this._preparandoLab) this._preparandoLab = import('../estacoes/laboratorio.js').then(({default:montarLab}) =>
+      montarLab({app:this,progresso}));
+    try { return this.estacaoLab = await this._preparandoLab; }
+    finally { this._preparandoLab = null; }
+  }
   async abrirLab() {
     if (this.local === 'lab') return;
     if (this._abrindoLab) return this._abrindoLab;
@@ -103,8 +110,7 @@ export class App {
       await progresso(this.estacaoLab ? 'Abrindo a bancada 3D…' : 'Preparando a bancada 3D…');
       if (!this.estacaoLab) {
         try {
-          const { default: montarLab } = await import('../estacoes/laboratorio.js');
-          this.estacaoLab = await montarLab({ app: this, progresso });
+          await this.prepararLab(progresso);
         } catch (erro) {
           this.lab3d = null;
           this.emitir('aviso', { texto: 'O laboratório não carregou. Tente abrir novamente.' });
@@ -131,6 +137,7 @@ export class App {
     }
   }
   async voltarFabrica() {
+    if (this.jogo?.campusPausado) return this.jogo.voltarCampus();
     if (this.local !== 'lab') return;
     this.estacaoLab.explorador?.alternar(false, { focar: false });
     this.local = 'fabrica';
