@@ -173,9 +173,10 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   bloco(bandeja,.62,.026,.35,0,0,0,'madeira',0x4c3530);
   for (const z of [-.164,.164]) bloco(bandeja,.62,.034,.024,0,.022,z,'madeiraClara',madeira);
   for (const x of [-.296,.296]) bloco(bandeja,.025,.034,.33,x,.022,0,'madeiraClara',madeira);
-  for (const x of [-.55,.55]) bloco(balcao,.025,.91,.027,x,2.63,-.08,'inoxEscuro',ferro);
-  bloco(balcao,1.20,.27,.055,0,2.22,-.08,'madeiraClara',madeira);
-  placa(balcao,1.12,.21,0,2.22,-.047,'PAGAMENTO');
+  const letreiroCaixa = add(balcao,grupo('Letreiro suspenso do caixa'),0,0,0);
+  for (const x of [-.55,.55]) bloco(letreiroCaixa,.025,.91,.027,x,2.63,-.08,'inoxEscuro',ferro);
+  bloco(letreiroCaixa,1.20,.27,.055,0,2.22,-.08,'madeiraClara',madeira);
+  placa(letreiroCaixa,1.12,.21,0,2.22,-.047,'PAGAMENTO');
   const vitrine = grupo('Vitrine climatizada');
   bloco(vitrine,1.94,.91,.62,-2.4,.56,-4.94,'pintura',ferro);
   vidro(vitrine,1.89,.65,-2.40,.72,-4.61);
@@ -209,20 +210,16 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   }
 
   const garrafas = garrafasMercado(s);
-  const mesaAmostras = grupo('Amostras de vinho na mesa');
-  loja.add(mesaAmostras);
+  const mesaAmostras = add(decoracoes.suporte('degustacao'),grupo('Amostras de vinho na mesa'),0,0,0);
   let ultimaMesa;
   function atualizarMesa() {
-    const pos = posicaoDecoracao(s,'degustacao');
-    const rotulo = `${pos.x}:${pos.z}:${pos.angulo}:${!!pos.guardado}:`+s.amostrasMesa.map(a => chaveGarrafas(a.lote)).join('\n');
+    const rotulo = `${!!s.decoracoes.degustacao}:`+s.amostrasMesa.map(a => chaveGarrafas(a.lote)).join('\n');
     if (rotulo === ultimaMesa) return;
     ultimaMesa = rotulo;
     mesaAmostras.clear();
-    if (!s.decoracoes.degustacao || pos.guardado) return;
+    if (!s.decoracoes.degustacao) return;
     s.amostrasMesa.forEach(({lote},i) => {
-      const [x,z] = pontoDecoracao(pos,-.48+i*.36,-.17);
-      const garrafa = add(mesaAmostras,garrafas.frasco(lote),x,1.032,z);
-      garrafa.rotation.y = pos.angulo;
+      add(mesaAmostras,garrafas.frasco(lote),-.48+i*.36,1.032,-.17);
     });
   }
   const armazenamentoAdega = montarEstocagemAdega(porao,{add,bloco,placa,estante,garrafas});
@@ -402,16 +399,13 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   };
   mercado.prepararOrganizacao = setor => {
     const restaurarCampus = campus.prepararOrganizacao(setor);
-    const tetos = [tetoLoja,...vigasLoja,...ampliacoes.flatMap(a => a.teto),decoracoes.suporte('pendentes')];
+    const tetos = [tetoLoja,...vigasLoja,...ampliacoes.flatMap(a => a.teto),decoracoes.suporte('pendentes'),letreiroCaixa];
     const visibilidades = tetos.map(teto => teto.visible);
-    const amostrasVisiveis = mesaAmostras.visible;
     if (setor === 'mercado') for (const teto of tetos) teto.visible = false;
-    mesaAmostras.visible = false;
     mercado.atualizarCeu();
     return () => {
       restaurarCampus();
       tetos.forEach((teto,i) => { teto.visible = visibilidades[i]; });
-      mesaAmostras.visible = amostrasVisiveis;
       mercado.atualizarCeu();
     };
   };

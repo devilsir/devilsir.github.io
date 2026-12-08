@@ -203,7 +203,8 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
       case 'escolhendo':
         if (t-c.inicio < 1.10) break;
         c.inicio = t;
-        if (!cotarMercado(s,c.bebida,c.envelhecido).qtd) {
+        if (!mercadoAberto(s)) c.fase = 'confuso';
+        else if (!cotarMercado(s,c.bebida,c.envelhecido).qtd) {
           jogo.registrarFalta(c.bebida);
           c.fase = 'confuso';
         } else c.fase = 'pegando';
@@ -293,7 +294,7 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
     tempoAtual = t;
     proximaChegada ??= t + .7;
     const aberto = mercadoAberto(s);
-    if (aberto && t >= proximaChegada && pessoas.length < 3+s.ampliacaoMercado+Number(beneficios.atracao >= 12)) {
+    if (!s.fiscal.suspenso && t >= proximaChegada && pessoas.length < 3+s.ampliacaoMercado+Number(beneficios.atracao >= 12)) {
       chegar();
       const vitrine = s.organizacao?.['mercado:vitrine']?.guardado ? 0 : s.equipamentos.vitrine;
       proximaChegada = t + Math.max(2.7,9-s.reputacao*.05-vitrine*.45-s.equipamentos.caixa*.3-beneficios.atracao*.11);
@@ -322,14 +323,16 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
       } else avancar(c,t);
       animar(c,anim,velocidade);
     }
-    if (!atendimento && fila.length) {
+    if (!aberto) {
+      if (atendimento) partir(atendimento,false);
+      for (const c of fila.splice(0)) partir(c,false);
+    } else if (!atendimento && fila.length) {
       const c = fila[0];
       if (c.fase === 'sentado' && t-c.inicio >= 3 || c.fase === 'esperando' && t-c.inicio >= .45) chamar(c);
     }
     if (atendimento?.fase === 'atendimento') {
       const c = atendimento;
-      if (!aberto) partir(c,false);
-      else if (mercado.manual) {
+      if (mercado.manual) {
         if (t-c.inicio >= 18+beneficios.conforto) { jogo.registrarDemora(); partir(c,false); }
         else if (mercado.pedido !== c) { mercado.pedido = c; jogo.renderVisita(); }
       } else if (t-c.inicio >= Math.max(.65,2-s.equipamentos.caixa*.36)/Math.max(1,...s.funcionarios.mercado.map(velocidadeFuncionario))) {
@@ -363,11 +366,6 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
     emAtendimento() { return atendimento?.fase === 'atendimento'; },
     concluir() { if (mercado.pedido) partir(mercado.pedido,!!jogo.venderPedido(mercado.pedido)); },
     reorganizar() {
-      if (posicaoBalcao(s).guardado) {
-        atendimento = null; mercado.pedido = null; fila.length = 0;
-        for (const c of pessoas) { c.mesa = c.banco = null; ir(c,'saindo',saida); }
-        return;
-      }
       for (const c of pessoas) { c.mesa = null; c.banco = null; }
       for (const c of fila) mandarParaEspera(c);
       const destino = destinoCaixa();

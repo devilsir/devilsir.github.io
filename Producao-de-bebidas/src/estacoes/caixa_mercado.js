@@ -83,14 +83,14 @@ export function montarCaixaMercado(balcao,{add,bloco,placa,s,mercado}) {
   let ultimaVenda = s.vendidas, fimLeitura = 0;
   return {
     sincronizar() {
-      raiz.visible = !!s.equipamentos.caixa;
-      leitor.visible = s.equipamentos.caixa >= 2;
-      tela.visible = s.equipamentos.caixa >= 3;
-      if (raiz.visible) for (const visor of [visorOperador,visorCliente]) visor.userData.atualizar[0]();
+      for (const visor of [visorOperador,visorCliente]) {
+        visor.visible = s.equipamentos.caixa > 0;
+        if (visor.visible) visor.userData.atualizar[0]();
+      }
     },
     animar(t) {
       if (s.vendidas !== ultimaVenda) { ultimaVenda = s.vendidas; fimLeitura = t+.38; }
-      feixe.visible = leitor.visible && t < fimLeitura;
+      feixe.visible = s.equipamentos.caixa >= 2 && t < fimLeitura;
       if (feixe.visible) feixe.position.z = .018+.055*Math.sin((fimLeitura-t)*16);
     },
     descartar() { botoes.material.dispose(); feixe.material.dispose(); },
