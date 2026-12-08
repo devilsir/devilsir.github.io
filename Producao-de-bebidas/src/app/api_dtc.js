@@ -95,6 +95,6 @@ export async function aplicarParametrosURL(api, app, ui) {
   if (q.get('catalogo') === '1') await api.catalogo(q.get('modelo') || null);
   if (q.get('apresentacao') === '1') api.apresentacao(true);
   if (q.get('quadro') != null) api.quadro(Number(q.get('quadro')), Number(q.get('fps') || 30));
-  if (q.get('modo') === 'jogo') app.jogo.abrir('gestao');
+  if (q.get('modo') === 'jogo') app.jogo.abrir('saves');
   else if (!q.get('rota') && q.get('catalogo') !== '1' && q.get('lab') !== '1' && q.get('apresentacao') !== '1') ui.abrirMenuPrincipal();
 }

@@ -102,7 +102,7 @@ export class UI {
       bt.querySelector('.menu-modo-icone').replaceWith(icone({ guiado:'book', livre:'compass', jogo:'factory' }[bt.dataset.modo], 23, 'menu-modo-icone'));
       bt.onclick = () => {
         menuPrincipal.close();
-        if (bt.dataset.modo === 'jogo') { app.jogo.abrir('gestao'); return; }
+        if (bt.dataset.modo === 'jogo') { app.jogo.abrir('saves'); return; }
         this.mudarModo(bt.dataset.modo);
         if (!app.lote) this.escolherRota();
       };

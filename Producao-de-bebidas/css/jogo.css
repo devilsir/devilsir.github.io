@@ -182,6 +182,14 @@ body:not(.interface-clara) .jogo-eventos li[data-evento="reclamacao"] strong,bod
 .jogo-inicio { margin:0; align-self:center; padding:clamp(14px,2vw,22px); border:1px solid var(--jogo-linha); border-radius:10px; background:var(--jogo-papel); }
 .jogo-boas-vindas { display:grid; grid-template-columns:minmax(0,1.18fr) minmax(0,1fr); align-items:center; gap:clamp(10px,2.4vw,24px); }
 .jogo-inicio h3 { font-family:Georgia,serif; font-size:33px; margin:6px 0; }
+.jogo-espacos-save { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr)); gap:10px; margin-top:13px; }
+.jogo-espaco-save { display:flex; flex-direction:column; align-items:flex-start; min-width:0; padding:13px; border:1px solid var(--jogo-linha); border-radius:9px; background:var(--jogo-sec); }
+.jogo-espaco-save header { display:flex; width:100%; align-items:baseline; justify-content:space-between; gap:5px; }
+.jogo-espaco-label,.jogo-espaco-save header small { color:var(--jogo-acento); font-size:12px; }
+.jogo-espaco-label { margin:0; font-weight:700; }
+.jogo .jogo-espaco-save h4 { margin:8px 0 4px; font-size:16px; overflow-wrap:anywhere; }
+.jogo-espaco-save p,.jogo-espaco-save time { margin:0 0 5px; color:var(--jogo-aux); font-size:12px; }
+.jogo-espaco-save .jogo-acoes { margin-top:auto; padding-top:9px; }
 .jogo-estoque-inicial { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:12px 0; }
 .jogo-estoque-inicial .jogo-dado strong { font-size:clamp(13px,1.65vw,17px); }
 .jogo-config-inicio { margin:0 0 12px; }

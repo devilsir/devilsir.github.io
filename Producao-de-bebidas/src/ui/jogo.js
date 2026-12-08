@@ -23,6 +23,7 @@ import { atividadeFuncionario, avancarVinicola, ampliarMercado, capacidadeMistur
 
 const dinheiro = new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL', maximumFractionDigits:2 });
 const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits:1 });
+const dataSave = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'});
 const L = lotes => `${decimal.format(lotes.reduce((s,l) => s + l.litros, 0))} L`;
 const CAMPOS_VISITA = ['lotes','estados','amostras','ensaios','decisoes','log','tSim','acel','processoAtivo','rota','rotaMod',
   'etapaIdx','lote','modo','local','localAnterior','desafio','estacao','estacaoFabrica','camFabrica'];
@@ -54,7 +55,7 @@ export class Jogo {
     this.ui = ui;
     this.dados = lerVinicola();
     this.dados.personagem = normalizarPersonagem(this.dados.personagem);
-    this.tab = 'gestao';
+    this.tab = 'saves';
     this.ativo = false;
     this.atualizarEm = null;
     this.ultimoSaveTempo = 0;
@@ -76,8 +77,8 @@ export class Jogo {
     window.addEventListener('pagehide',salvarTempo);
   }
 
-  persistir() {
-    const gravou = gravarVinicola(this.dados);
+  persistir(dados = this.dados, opcoes) {
+    const gravou = gravarVinicola(dados,undefined,opcoes);
     if (!gravou) toast('O navegador não conseguiu gravar o progresso local.');
     return gravou;
   }
@@ -98,7 +99,8 @@ export class Jogo {
   abrir(tab = this.tab) {
     this.ativo = true;
     this.tab = tab;
-    const caixa = this.ui.modal('Minha vinícola',true,this.dados.atual ? 'Jogo pausado' : '',() => this.fecharGestao());
+    const titulo = !this.dados.atual && tab === 'saves' ? 'Partidas da vinícola' : 'Minha vinícola';
+    const caixa = this.ui.modal(titulo,true,this.dados.atual ? 'Jogo pausado' : '',() => this.fecharGestao());
     caixa.classList.add('modal-vinicola');
     this.corpo = h('div', { class:'jogo' });
     caixa.append(this.corpo);
@@ -129,6 +131,7 @@ export class Jogo {
     this.ativo = false;
     this.atualizarEm = null;
     this.encerrarVisita(false);
+    this.dados.atual = this.dados.slotAtual = null;
   }
 
   irTab(tab, foco) {
@@ -182,7 +185,8 @@ export class Jogo {
     this.miniaturas?.limpar();
     const diarioAberto = !!this.corpo.querySelector('.jogo-diario-card[open]');
     const s = this.dados.atual;
-    const principais = s ? ['gestao','receitas','compras','equipe','mercado','personagem'] : ['gestao','personagem','saves'];
+    if (this.tab === 'novo') { limpar(this.corpo).append(this.inicio(this.slotNovo)); return; }
+    const principais = s ? ['gestao','receitas','compras','equipe','mercado','personagem'] : ['saves','personagem'];
     const outras = ['adega','degustacao','relatorios','eventos','vinho','organizar','graficos','saves'];
     const aba = (id,nome=NAVEGACAO[id]) => bt([icone(ICONES[id],16),nome], () => this.irTab(id), {
       tipo:id === this.tab ? 'jogo-ativa' : '', 'aria-current':id === this.tab ? 'page' : null, 'data-jogo-foco':`nav-${id}`,
@@ -190,11 +194,11 @@ export class Jogo {
     const mais = s && h('details',{class:'jogo-mais'},h('summary',{class:'bt','data-jogo-foco':outras.includes(this.tab) ? `nav-${this.tab}` : null},
       outras.includes(this.tab) ? NAVEGACAO[this.tab] : 'Mais'),h('div',{class:'jogo-mais-opcoes'},...outras.map(id => aba(id))));
     limpar(this.corpo).append(h('nav',{class:'jogo-tabs','aria-label':'Áreas da vinícola'},
-      ...principais.map(id => aba(id,!s && id === 'gestao' ? 'Início' : undefined)),mais));
+      ...principais.map(id => aba(id)),mais));
     if (this.tab === 'personagem') { this.corpo.append(this.personagem()); return; }
     if (this.tab === 'saves') { this.corpo.append(this.partidas()); return; }
     if (this.tab === 'graficos') { this.corpo.append(this.graficos()); return; }
-    if (!s) { this.corpo.append(this.inicio()); return; }
+    if (!s) { this.corpo.append(this.partidas()); return; }
 
     this.corpo.append(h('section',{ class:'jogo-resumo','aria-label':'Resumo da vinícola' },
       h('div',{},h('h3',{},s.nome),h('p',{},this.relogioJogo(),` · ${BEBIDAS[s.produto].nome}`)),
@@ -405,28 +409,26 @@ export class Jogo {
     return h('figure',{class:'jogo-maquete'},this.maqueteVista.el,leg);
   }
 
-  inicio() {
+  inicio(i) {
+    const anterior = this.dados.slots[i];
     const form = h('form',{class:'jogo-inicio'});
     const nome = h('input',{id:'nome-vinicola',name:'nome',maxlength:48,placeholder:'Minha vinícola'});
     const tipo = h('select',{id:'estilo-vinicola',name:'estilo'},...Object.entries(ESTILOS_VINICOLA).map(([id,d]) => h('option',{value:id},d.nome)));
-    form.append(h('h3',{},'Abra sua vinícola'),texto('Abra a loja, venda seu estoque e produza o primeiro lote com ajuda do tutorial.'),
+    form.append(h('p',{class:'jogo-espaco-label'},`Espaço ${i+1}`),h('h3',{},'Abra sua vinícola'),
+      anterior ? texto(`Ao começar, você substitui a partida ${anterior.jogo.nome} neste espaço.`) :
+        texto('Abra a loja, venda seu estoque e produza o primeiro lote com ajuda do tutorial.'),
       h('div',{class:'jogo-estoque-inicial'},dado('Caixa',reais(CAIXA_INICIAL)),dado('Vinho',`${GARRAFAS_INICIAIS} garrafas`),dado('Uvas','48 kg')),
       h('details',{class:'jogo-config-inicio'},h('summary',{},'Configurar partida'),
         h('div',{class:'jogo-form'},h('label',{for:nome.id},'Nome da vinícola',nome),h('label',{for:tipo.id},'Primeiro vinho',tipo))),
-      h('div',{class:'jogo-acoes'},h('button',{type:'submit',class:'bt jogo-principal'},'Começar com tutorial'),
-        h('button',{type:'submit',value:'sem-tutorial',class:'bt'},'Começar sem tutorial')));
+      h('div',{class:'jogo-acoes'},h('button',{type:'submit',class:'bt jogo-principal','data-jogo-foco':'comecar-partida'},
+        anterior ? 'Substituir e começar com tutorial' : 'Começar com tutorial'),
+        h('button',{type:'submit',value:'sem-tutorial',class:'bt'},anterior ? 'Substituir e começar sem tutorial' : 'Começar sem tutorial'),
+        bt('Voltar às partidas',() => this.irTab('saves',`novo-slot-${i}`))));
     form.onsubmit = (event) => {
       event.preventDefault();
-      this.encerrarVisita(false);
-      this.dados.atual = novaVinicola(nome.value,tipo.value);
-      this.atualizarEm = null;
-      if (event.submitter?.value === 'sem-tutorial') this.dados.atual.tutorial = 'ignorado';
-      this.tab = 'gestao';
-      this.categoriaCompras = 'equipamentos';
-      this.filtroCompras = 'todos';
-      this.exibirGuiaCompleto = false;
-      this.acao(() => true);
-      this.focar(this.dados.atual.tutorial === 'ativo' ? 'tutorial' : 'nav-gestao');
+      const jogo = novaVinicola(nome.value,tipo.value);
+      if (event.submitter?.value === 'sem-tutorial') jogo.tutorial = 'ignorado';
+      if (this.ativarSlot(i,jogo,this.dados.personagem)) this.focar(jogo.tutorial === 'ativo' ? 'tutorial' : 'nav-gestao');
     };
     return h('div',{class:'jogo-boas-vindas'},form,this.maquete());
   }
@@ -915,40 +917,76 @@ export class Jogo {
   }
 
   partidas() {
-    const s = this.dados.atual;
-    return h('div',{class:'jogo-pilha'},section('Partidas salvas',texto('O progresso atual é salvo neste navegador. Use um dos três espaços para voltar a um ponto específico.'),
-      ...this.dados.slots.map((slot,i) => h('div',{class:'jogo-linha'},
-        h('div',{},h('strong',{},`Espaço ${i+1} · ${slot?.jogo.nome || 'Vazio'}`),slot && h('p',{},`Dia ${slot.jogo.dia} · ${reais(slot.jogo.caixa)}`)),
-        h('div',{class:'jogo-acoes'},bt(slot ? 'Atualizar save' : 'Salvar partida',() => this.salvarSlot(i),{disabled:!s,'aria-label':`Salvar partida no espaço ${i+1}`}),
-          bt('Carregar',() => this.carregarSlot(i),{disabled:!slot,'aria-label':`Carregar partida do espaço ${i+1}`}))))),
-    section('Nova partida',texto('Guarde a partida atual em um espaço se quiser retomá-la depois.'),bt('Criar outra vinícola',() => {
-      this.tab = 'gestao';
-      limpar(this.corpo).append(this.inicio());
-    },{disabled:!s}),!s && bt('Criar primeira partida',() => { this.tab = 'gestao'; this.render(); })));
+    const {atual,slotAtual,slots,legado} = this.dados;
+    const espacos = slots.map((slot,i) => {
+      const emJogo = i === slotAtual;
+      const data = slot?.data && new Date(slot.data);
+      return h('article',{class:'jogo-espaco-save'},
+        h('header',{},h('span',{class:'jogo-espaco-label'},`Espaço ${i+1}`),emJogo && h('small',{},'Partida atual')),
+        h('h4',{},slot?.jogo.nome ?? 'Vazio'),
+        slot && h('p',{},`Dia ${slot.jogo.dia} · ${reais(slot.jogo.caixa)}`),
+        data && Number.isFinite(data.getTime()) && h('time',{datetime:data.toISOString()},`Salvo em ${dataSave.format(data)}`),
+        h('div',{class:'jogo-acoes'},
+          slot && bt(emJogo ? 'Continuar' : 'Carregar',() => emJogo ? this.ui.fecharModal() : this.carregarSlot(i),
+            {tipo:'jogo-principal','aria-label':`${emJogo ? 'Continuar' : 'Carregar'} partida do espaço ${i+1}`}),
+          bt('Novo jogo',() => { this.slotNovo = i; this.irTab('novo','comecar-partida'); },
+            {tipo:slot ? '' : 'jogo-principal','data-jogo-foco':`novo-slot-${i}`,'aria-label':`Novo jogo no espaço ${i+1}`}),
+          atual && !emJogo && bt('Salvar cópia',() => this.salvarSlot(i),{'aria-label':`Salvar cópia no espaço ${i+1}`})));
+    });
+    return h('div',{class:'jogo-pilha'},section('Escolha uma partida',
+      texto('Carregue uma partida ou comece um novo jogo. O progresso é salvo automaticamente no espaço escolhido.'),
+      h('div',{class:'jogo-espacos-save'},...espacos)),
+    legado && section('Salvamento automático anterior',texto(`Recupere ${legado.jogo.nome} substituindo um dos espaços.`),
+      h('div',{class:'jogo-acoes'},...slots.map((_,i) => bt(`Recuperar no espaço ${i+1}`,() => this.recuperarSlot(i))))));
+  }
+
+  confirmarSlot(i,descricao,confirmar) {
+    const anterior = this.dados.slots[i];
+    if (!anterior) { confirmar(); return; }
+    this.render();
+    const botao = bt('Substituir partida',confirmar,{tipo:'jogo-principal'});
+    this.corpo.append(section(`Substituir o espaço ${i+1}?`,texto(`${anterior.jogo.nome} será substituída ${descricao}.`),
+      h('div',{class:'jogo-acoes'},botao,bt('Cancelar',() => this.irTab('saves')))));
+    botao.focus();
   }
 
   salvarSlot(i) {
-    if (!this.dados.atual) return;
-    if (this.dados.slots[i] && !this.corpo.querySelector(`[data-confirmar-slot="${i}"]`)) {
-      this.corpo.append(section(`Atualizar o espaço ${i+1}?`,texto('A versão deste espaço será substituída pelo progresso atual.'),
-        bt('Atualizar espaço',() => this.salvarSlot(i),{'data-confirmar-slot':i}),bt('Cancelar',() => this.render())));
-      this.corpo.querySelector(`[data-confirmar-slot="${i}"]`)?.focus();
-      return;
-    }
-    this.dados.slots[i] = { jogo:structuredClone(this.dados.atual), personagem:structuredClone(this.dados.personagem), data:new Date().toISOString() };
-    if (this.acao(() => true)) toast(`Partida salva no espaço ${i+1}.`);
+    const {atual,slotAtual,personagem} = this.dados;
+    if (!atual || i === slotAtual) return;
+    this.confirmarSlot(i,'por uma cópia da partida atual',() => {
+      const partida = {jogo:structuredClone(atual),personagem:structuredClone(personagem),data:new Date().toISOString()};
+      if (!this.persistir(this.dados,{copia:{i,partida}})) return;
+      this.render();
+      toast(`Cópia salva no espaço ${i+1}.`);
+    });
   }
 
   carregarSlot(i) {
     const slot = this.dados.slots[i];
+    if (slot && this.ativarSlot(i,progressoValido(slot.jogo),slot.personagem)) toast(`Partida do espaço ${i+1} carregada.`);
+  }
+
+  recuperarSlot(i) {
+    const slot = this.dados.legado;
     if (!slot) return;
+    this.confirmarSlot(i,'pelo salvamento automático anterior',() => {
+      if (this.ativarSlot(i,progressoValido(slot.jogo),slot.personagem,true)) toast(`Partida recuperada no espaço ${i+1}.`);
+    });
+  }
+
+  ativarSlot(i,jogo,personagem,recuperarLegado = false) {
+    if (!jogo || !Number.isInteger(i) || i < 0 || i >= this.dados.slots.length) return false;
+    const dados = {...this.dados,atual:jogo,slotAtual:i,personagem:normalizarPersonagem(personagem)};
+    if (!this.persistir(dados,{recuperarLegado})) return false;
     this.encerrarVisita(false);
-    this.dados.atual = progressoValido(slot.jogo);
+    this.dados = dados;
     this.atualizarEm = null;
-    this.ajustarPersonagem(normalizarPersonagem(slot.personagem));
-    this.tab = 'gestao';
-    this.acao(() => true);
-    toast(`Partida do espaço ${i+1} carregada.`);
+    this.categoriaCompras = 'equipamentos';
+    this.filtroCompras = 'todos';
+    this.exibirGuiaCompleto = false;
+    this.diaRelatorio = null;
+    this.abrir('gestao');
+    return true;
   }
 
   async abrirExploracao() {
@@ -1114,6 +1152,11 @@ export class Jogo {
     app.emitir('local');
     if (origem.modoCaminhada) app.estacaoLab.explorador.alternar(true);
     if (abrirGestao && !app.lote) this.abrir('gestao');
-    else if (abrirGestao) { this.ativo = false; this.atualizarEm = null; this.persistir(); }
+    else if (abrirGestao) {
+      this.ativo = false;
+      this.atualizarEm = null;
+      this.persistir();
+      this.dados.atual = this.dados.slotAtual = null;
+    }
   }
 }

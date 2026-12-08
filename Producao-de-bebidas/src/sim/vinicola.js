@@ -20,6 +20,7 @@ export const ESTILOS_VINICOLA = {
   tinto: { nome: 'Tinto', cor: 0x621b37 }, rose: { nome: 'Rosé', cor: 0xd86f81 }, branco: { nome: 'Branco', cor: 0xd7bf66 },
 };
 const CONTROLE = 'dtc.vinicola.v1';
+export const MAX_PARTIDAS = 3;
 const ESTADOS_TUTORIAL = ['ativo','ignorado','concluido'];
 const MAX_PESSOAS = 4;
 const dinheiro = n => Math.round(n * 100) / 100;
@@ -896,18 +897,55 @@ export function progressoValido(valor) {
   return s;
 }
 
-export function lerVinicola(storage = localStorage) {
-  try {
-    const d = JSON.parse(storage.getItem(CONTROLE) || '{}');
-    return { atual: progressoValido(d.atual), personagem: d.personagem ?? {}, slots: [0, 1, 2].map(i => {
-      const slot = d.slots?.[i];
-      const jogo = progressoValido(slot?.jogo);
-      return jogo ? { jogo, personagem: slot.personagem ?? {}, data: slot.data } : null;
-    }) };
-  } catch { return { atual: null, personagem: {}, slots: [null, null, null] }; }
+function lerPartida(slot) {
+  const jogo = progressoValido(slot?.jogo);
+  return jogo ? {jogo,personagem:slot.personagem ?? {},data:slot.data ?? null} : null;
 }
 
-export function gravarVinicola(dados, storage = localStorage) {
-  try { storage.setItem(CONTROLE, JSON.stringify(dados)); return true; }
+export function lerVinicola(storage = localStorage) {
+  const vazio = () => ({atual:null,slotAtual:null,personagem:{},slots:Array(MAX_PARTIDAS).fill(null),legado:null});
+  try {
+    const d = JSON.parse(storage.getItem(CONTROLE) || '{}');
+    const dados = vazio();
+    dados.personagem = d.personagem ?? {};
+    dados.slots = dados.slots.map((_,i) => lerPartida(d.slots?.[i]));
+    const antigo = lerPartida(d.legado ?? {jogo:d.atual,personagem:d.personagem});
+    if (antigo) {
+      const identico = dados.slots.some(slot => slot && JSON.stringify(slot.jogo) === JSON.stringify(antigo.jogo) &&
+        JSON.stringify(slot.personagem) === JSON.stringify(antigo.personagem));
+      if (!identico) {
+        const livre = dados.slots.indexOf(null);
+        if (livre === -1) dados.legado = antigo;
+        else dados.slots[livre] = antigo;
+      }
+    }
+    return dados;
+  } catch { return vazio(); }
+}
+
+export function gravarVinicola(dados, storage = localStorage, {copia,recuperarLegado = false} = {}) {
+  try {
+    const {atual,slotAtual,personagem} = dados;
+    const bruto = storage.getItem(CONTROLE);
+    let salvo;
+    try { salvo = JSON.parse(bruto ?? '{}'); } catch { salvo = null; }
+    const formatoAtual = Array.isArray(salvo?.slots) && !Object.hasOwn(salvo,'atual');
+    const slots = Array.from({length:MAX_PARTIDAS},(_,i) => {
+      const local = dados.slots[i] ?? null;
+      if (!formatoAtual) return local;
+      const remoto = salvo.slots[i];
+      if (local && remoto && local.data === remoto.data && local.data) return local;
+      return lerPartida(remoto);
+    });
+    if (copia && Number.isInteger(copia.i) && copia.i >= 0 && copia.i < MAX_PARTIDAS) slots[copia.i] = copia.partida;
+    if (atual && Number.isInteger(slotAtual) && slotAtual >= 0 && slotAtual < MAX_PARTIDAS) {
+      slots[slotAtual] = {jogo:atual,personagem,data:new Date().toISOString()};
+    }
+    const legado = recuperarLegado ? null : formatoAtual ? salvo.legado ?? null : dados.legado;
+    storage.setItem(CONTROLE,JSON.stringify({slots,personagem,legado}));
+    dados.slots = slots;
+    dados.legado = legado;
+    return true;
+  }
   catch { return false; }
 }
