@@ -1,35 +1,38 @@
 import * as THREE from '../../vendor/three.module.js';
 import { BEBIDAS } from '../sim/catalogo_jogo.js';
 import { CAPACIDADE_PRATELEIRA_MERCADO } from '../sim/layout_mercado.js';
-import { FECHAMENTOS_VINHO,GARRAFAS_VINHO,perfilVinho } from '../sim/vinho_perfis.js';
-import { geometriaFechoVinho,geometriaGarrafaVinho,geometriaRotuloVinho,texturaRotuloVinho } from './vinho_apresentacao.js';
-
-const formatos = {
-  cerveja:['renana','rosca','botanic'], cachaca:['licor','bartop','casa'], refrigerante:['espumante','rosca','moderno'],
-  hidromel:['borgonha','tecnica','botanic'], uisque:['flet','bartop','reserva'], vodca:['imperial','rosca','moderno'], gim:['transparente','vidro','botanic'],
-  kombucha:['renana','rosca','botanic'], cafe:['licor','rosca','casa'], mista:['transparente','rosca','moderno'],
-};
+import { FECHAMENTOS_VINHO,GARRAFAS_VINHO,perfilEmbalagem } from '../sim/vinho_perfis.js';
+import { alturaBoca,geometriaFechoVinho,geometriaGarrafaVinho,geometriaRotuloVinho,texturaRotuloVinho,dadosRotuloBebida,materialGarrafa } from './vinho_apresentacao.js';
+import { liquidoGarrafa } from './embalagens_geometria.js';
 
 export function garrafasMercado(s) {
-  const kits = new Map(), rotulos = new Map();
+  const kits = new Map(), rotulos = new Map(), formas = new Map();
   const transformacao = new THREE.Object3D();
   function kit(lote) {
     const bebida = lote.bebida;
-    const vinho = perfilVinho(lote);
-    const [garrafa,fecho,rotulo] = formatos[bebida] ?? [vinho.garrafa,vinho.fecho,vinho.rotulo];
-    const variante = lote.variante ?? '';
-    const chave = `${bebida}:${garrafa}:${fecho}:${rotulo}:${variante}`;
+    const {garrafa,fecho,rotulo}=perfilEmbalagem(bebida,lote);
+    const dados=dadosRotuloBebida(bebida,lote,s.nome);
+    const idRotulo = rotulo==='sem_rotulo' ? '' : JSON.stringify([rotulo,dados]);
+    const chave = JSON.stringify([bebida,garrafa,fecho,idRotulo]);
     if (kits.has(chave)) return kits.get(chave);
-    const perfil = GARRAFAS_VINHO[garrafa], tampa = FECHAMENTOS_VINHO[fecho];
-    const cor = new THREE.Color(perfil.cor).lerp(new THREE.Color(BEBIDAS[bebida].cor),garrafa === 'transparente' ? .5 : .22);
-    const idRotulo = `${bebida}:${rotulo}:${variante}`;
-    if (!rotulos.has(idRotulo)) rotulos.set(idRotulo,new THREE.MeshBasicMaterial({map:texturaRotuloVinho(rotulo,BEBIDAS[bebida].nome,variante || s.nome)}));
-    const partes = [
-      { geo:geometriaGarrafaVinho(garrafa,12), mat:new THREE.MeshStandardMaterial({color:cor,roughness:.29,metalness:.13}) },
-      { geo:geometriaFechoVinho(fecho,10).scale(1,1,perfil.lateral ?? 1).translate(0,.554*(perfil.altura ?? 1),0),
-        mat:new THREE.MeshStandardMaterial({color:tampa.cor,roughness:tampa.tipo === 'rosca' ? .35 : .70}) },
-      { geo:geometriaRotuloVinho(garrafa), mat:rotulos.get(idRotulo) },
-    ];
+    const chaveForma=JSON.stringify([bebida,garrafa,fecho]);
+    if(!formas.has(chaveForma)){
+      const perfil=GARRAFAS_VINHO[garrafa], tampa=FECHAMENTOS_VINHO[fecho];
+      const cor=new THREE.Color(BEBIDAS[bebida]?.cor ?? 0x824452).lerp(new THREE.Color(perfil.cor),.18);
+      formas.set(chaveForma,{
+        corpo:{geo:geometriaGarrafaVinho(garrafa,24),mat:materialGarrafa(garrafa)},
+        fecho:{geo:geometriaFechoVinho(fecho,16,garrafa).translate(0,alturaBoca(garrafa),0),
+           mat:new THREE.MeshStandardMaterial({color:tampa.cor,roughness:tampa.tipo==='rosca'?.35:.70})},
+        liquido:{geo:liquidoGarrafa(garrafa,22),mat:new THREE.MeshStandardMaterial({color:cor,roughness:.23})},
+        rotulo:geometriaRotuloVinho(garrafa,24),
+      });
+    }
+    const forma=formas.get(chaveForma);
+    const partes=[forma.corpo,forma.fecho,forma.liquido];
+    if(idRotulo){
+      if(!rotulos.has(idRotulo))rotulos.set(idRotulo,new THREE.MeshStandardMaterial({map:texturaRotuloVinho(rotulo,null,null,dados),roughness:.72}));
+      partes.push({geo:forma.rotulo,mat:rotulos.get(idRotulo)});
+    }
     kits.set(chave,partes);
     return partes;
   }
@@ -65,7 +68,8 @@ export function garrafasMercado(s) {
         indices.forEach((i,j) => {
           if (nichos) transformacao.position.set(...nichos[i]);
           else transformacao.position.set((i%9-4)*(tamanho-.26)/9,.184+Math.floor(i/9)*.46+(deitado ? .059 : 0),deitado ? -.19 : .048);
-          transformacao.rotation.set(deitado ? Math.PI/2 : 0,0,deitado ? 0 : (i%5-2)*.045);
+          // Keep bases flush to the shelf; vary yaw, not roll. Lay-down racks keep the label facing up.
+          transformacao.rotation.set(deitado ? Math.PI/2 : 0,deitado ? Math.PI : (i%5-2)*.046,0);
           transformacao.scale.setScalar(.65);
           transformacao.updateMatrix();
           for (const mesh of instancias) mesh.setMatrixAt(j,transformacao.matrix);
@@ -86,7 +90,10 @@ export function garrafasMercado(s) {
       return raiz;
     },
     dispose() {
-      for (const partes of kits.values()) for (const {geo,mat} of partes) { geo.dispose(); if (!mat.map) mat.dispose(); }
+      for(const forma of formas.values()){
+        for(const {geo,mat} of [forma.corpo,forma.fecho,forma.liquido]){geo.dispose();mat.dispose();}
+        forma.rotulo.dispose();
+      }
       for (const material of rotulos.values()) { material.map.dispose(); material.dispose(); }
     },
   };

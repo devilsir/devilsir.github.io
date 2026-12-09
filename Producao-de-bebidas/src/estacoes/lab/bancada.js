@@ -4,7 +4,7 @@
 // - Prateleira suspensa com 10 reagentes líquidos e sólidos clicáveis;
 // - Estante de madeira furada (ExtrudeGeometry com 10 furos circulares reais!) para 10 tubos de ensaio individuais.
 import * as THREE from '../../../vendor/three.module.js';
-import { grupo, aoAtualizar, clicavel, interativo, caixa, cilindro, esfera, tubo, visorTexto, rotulo, V } from '../../render/kit.js';
+import { grupo, grupoOcultavel, aoAtualizar, clicavel, interativo, caixa, cilindro, esfera, tubo, visorTexto, rotulo, V } from '../../render/kit.js';
 import { malha, material } from '../../render/temas.js';
 import { corLiquido } from '../../sim/cores.js';
 import { descricaoVidraria } from './descricao_vidrarias.js';
@@ -291,7 +291,7 @@ export function montarBancada(app, yb, lab3d) {
 
   // Um subgrupo por nicho (invisível enquanto a porta está fechada + sem castShadow interno → 0 draw calls fechados!)
   const conteudosNicho = Array.from({ length: 8 }, (_, idx) => {
-    const ng = grupo(`Conteúdo Nicho ${idx}`);
+    const ng = grupoOcultavel(`Conteúdo Nicho ${idx}`);
     ng.visible = false;
     gabG.add(ng);
     return ng;
@@ -812,7 +812,7 @@ export function montarBancada(app, yb, lab3d) {
     aoAtualizar(obj, (anim) => {
       const seg = lab3d.st.segurando;
       const ativo = seg && seg.tipo === item.tipo && (seg.reagente == null || seg.reagente === item.reagente);
-      const alvoY = ativo ? yBase + 0.048 + Math.sin((anim?.t ?? 0) * 5) * 0.008 : yBase;
+      const alvoY = ativo ? yBase + .048 : yBase;
       obj.position.y += (alvoY - obj.position.y) * Math.min(1, (anim?.dt ?? 0.016) * 12);
     });
 

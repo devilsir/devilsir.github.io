@@ -270,10 +270,10 @@ function inferirFichaReagente(opts = {}) {
     catalogCode: cod,
     volumeLabel: vol,
     casNumber: cas,
-    chemicalNameLine1: nome.toUpperCase().slice(0, 26),
-    chemicalNameLine2: (opts.sub || 'P.A. - ACS').toUpperCase().slice(0, 28),
+    chemicalNameLine1: nome.toUpperCase(),
+    chemicalNameLine2: (opts.sub || 'P.A. - ACS').toUpperCase(),
     gradeLabel: 'P.A. - ACS',
-    formulaDisplay: formula || nome.slice(0, 12),
+    formulaDisplay: formula || nome,
     molarMassLabel: pm,
     ghsPictograms: ghs,
     nfpa,
@@ -300,13 +300,9 @@ function drawTextFit(ctx, text, x, y, maxW, size, weight = '800', family = '"Seg
     ctx.font = `${weight} ${sz}px ${family}`;
     w = ctx.measureText(str).width;
   }
-  let out = str;
-  if (w > maxW && out.length > 3) {
-    while (out.length > 3 && ctx.measureText(`${out}…`).width > maxW) out = out.slice(0, -1);
-    out = `${out}…`;
-  }
-  if (stroke) ctx.strokeText(out, x, y);
-  ctx.fillText(out, x, y);
+  if(w > maxW && w > 0) ctx.font = `${weight} ${Math.max(2, Math.floor(sz*(maxW/w)))}px ${family}`;
+  if (stroke) ctx.strokeText(str, x, y, maxW);
+  ctx.fillText(str, x, y, maxW);
 }
 
 function drawExodoWrapLabel(ctx, sheet, W = 2048, H = 768) {
@@ -595,7 +591,7 @@ function drawDinamicaWrapLabel(ctx, sheet, W = 2048, H = 768) {
 function texturaRotuloQuimico(opts = {}, aspect = 2048 / 768) {
   const sheet = inferirFichaReagente(opts);
   const aspQ = Math.round(Math.max(2.0, Math.min(4.4, aspect)) * 25) / 25;
-  const key = `${sheet.brand}|${sheet.chemicalNameLine1}|${sheet.formulaDisplay}|${sheet.volumeLabel}|${aspQ}`;
+  const key = `${sheet.brand}|${sheet.chemicalNameLine1}|${sheet.chemicalNameLine2}|${sheet.formulaDisplay}|${sheet.volumeLabel}|${aspQ}`;
   if (cacheRotulos.has(key)) return cacheRotulos.get(key);
   const H = 768;
   const W = Math.round(H * aspQ);
@@ -615,7 +611,7 @@ function texturaRotuloQuimico(opts = {}, aspect = 2048 / 768) {
 /** Gera rótulo frontal paisagem 1:1 (sem esticamento!) dedicado à Bombona Industrial 20 L. */
 function texturaRotuloBombona(opts = {}, aspect = 0.21 / 0.145) {
   const sheet = inferirFichaReagente({ ...opts, marca: 'exodo' });
-  const key = `bombona|${sheet.chemicalNameLine1}|${sheet.formulaDisplay}|${sheet.volumeLabel}|${aspect.toFixed(2)}`;
+  const key = `bombona|${sheet.chemicalNameLine1}|${sheet.chemicalNameLine2}|${sheet.formulaDisplay}|${sheet.volumeLabel}|${aspect.toFixed(2)}`;
   if (cacheRotulos.has(key)) return cacheRotulos.get(key);
   const W = 1024;
   const H = Math.round(W / aspect);
@@ -769,10 +765,12 @@ function texturaLacreExodo() {
 
 /** Rótulo cilíndrico envolvente 360° com proporção 1:1 exata (frente u=0.25 voltada para +Z, verso técnico em -Z). */
 function envoltorioRotulo({ raio, altura, y, opts }) {
-  const rEf = raio + 0.0012;
+  // O rótulo é independente da tampa e não toca as facetas do recipiente.
+  const rEf = raio + Math.max(.0015,raio*.031);
   const aspect = (TAU * rEf) / Math.max(1e-4, altura);
   const geo = new THREE.CylinderGeometry(rEf, rEf, altura, 44, 1, true, -Math.PI / 2, TAU);
   const tex = texturaRotuloQuimico(opts, aspect);
+  tex.anisotropy=8;
   const mat = new THREE.MeshStandardMaterial({
     color: 0xe6e8ec,
     map: tex,

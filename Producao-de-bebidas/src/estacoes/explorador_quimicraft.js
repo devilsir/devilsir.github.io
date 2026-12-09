@@ -24,25 +24,33 @@ const aroRedondo = new THREE.TorusGeometry(.058,.008,5,18);
 const cilindroAcessorio = new THREE.CylinderGeometry(.5,.5,1,12);
 const formasRosto = [
   [1,1,1,1,1], [1.04,.94,1.06,.98,.91], [.93,1.07,.86,.78,1.10], [.99,.97,1.10,1.14,.99],
-  [1.10,1.03,.90,.77,.97], [.97,1.10,1.03,1.02,1.13], [.91,1.03,.98,1.20,.92], [1.05,.95,.94,.80,.88],
+  [1.10,1.03,.90,.77,.97], [.97,1.10,1.03,1.02,1.13], [.91,1.03,.98,1.20,.92], [1.05,.95,.94,.80,.88], [1.08,.99,1.04,.95,.93], [.90,1.12,.83,.90,1.12],
 ];
 const formasOlhos = [
   [1,1,.00,.088], [.89,1.25,.08,.088], [1.09,.72,-.10,.088], [1.14,.91,.16,.088],
-  [.86,1.13,-.17,.10], [1.28,.82,-.02,.10], [.93,1.05,.22,.079], [1.15,1.17,.02,.095],
+  [.86,1.13,-.17,.10], [1.28,.82,-.02,.10], [.93,1.05,.22,.079], [1.15,1.17,.02,.095], [1.20,.78,.10,.083], [.93,1.11,-.07,.108],
 ];
 const formasNariz = [
   [.059,.087,.056,-.026], [.087,.071,.067,-.026], [.048,.073,.072,-.026], [.065,.117,.084,-.026],
-  [.097,.066,.058,-.027], [.052,.118,.073,-.009], [.082,.086,.094,-.042], [.064,.070,.047,-.031],
+  [.097,.066,.058,-.027], [.052,.118,.073,-.009], [.082,.086,.094,-.042], [.064,.070,.047,-.031], [.075,.109,.103,-.019], [.093,.080,.066,-.039],
 ];
 const formasSobrancelha = [
   [1,1,.09,.104], [1.06,.88,.27,.113], [1.14,1.47,.10,.105], [1.08,.71,0,.094],
-  [1.20,.58,-.05,.108], [.91,1.18,.36,.121], [.84,1.57,.25,.093], [1.18,1.22,-.12,.110],
+  [1.20,.58,-.05,.108], [.91,1.18,.36,.121], [.84,1.57,.25,.093], [1.18,1.22,-.12,.110], [.83,.62,.19,.116], [1.23,1.26,.30,.103],
 ];
-const formasLabios = [[1,1],[1.12,.72],[.85,1.37],[1.28,1.08],[.82,.89],[1.05,1.29]];
+const formasLabios = [[1,1],[1.12,.72],[.85,1.37],[1.28,1.08],[.82,.89],[1.05,1.29],[.92,1.53],[1.21,.81]];
 const silhuetas = [
   [1,1,.365,.148,1,1], [.923,1.045,.333,.164,.95,1.012], [1.108,1.045,.402,.148,1,1],
-  [.865,.91,.314,.137,1,1], [1.06,1.095,.381,.175,.98,1], [.995,.975,.355,.183,.965,1], [1.15,1.12,.413,.188,1.02,.99],
+  [.865,.91,.314,.137,1,1], [1.06,1.095,.381,.175,.98,1], [.995,.975,.355,.183,.965,1], [1.15,1.12,.413,.188,1.02,.99], [.806,.878,.302,.121,.952,1.018], [1.265,1.305,.428,.202,1.049,.975],
 ];
+const ESCALAS_ALTURA=[1,.91,1.09,.96,1.04];
+export function escalaAlturaPersonagem(config) {return ESCALAS_ALTURA[Number(config?.altura)]??1;}
+export function dimensoesPersonagem(config){
+  const [torsoX,torsoZ,ombros,quadril,cabecaX,cabecaY]=silhuetas[Number(config?.silhueta)]??silhuetas[0];
+  const estilo=Number(config?.silhueta)||0;
+  return {torsoX,torsoZ,ombros,quadril,cabecaX,cabecaY,altura:escalaAlturaPersonagem(config),
+    membros:estilo===7?.84:estilo===8?1.17:1};
+}
 function mesh(parent, geometry, mat, xyz, size, rotation = [0,0,0]) {
   const node = new THREE.Mesh(geometry, mat);
   node.position.set(...xyz);
@@ -69,7 +77,8 @@ function avatar(p) {
   root.name = "Explorador do QuimiCraft";
   const bodyPose=new THREE.Group();
   bodyPose.name="Raiz visual da passada";
-  root.add(bodyPose);
+  const proporcoes=new THREE.Group();
+  proporcoes.name="Altura natural do personagem";root.add(proporcoes);proporcoes.add(bodyPose);
   const torso = new THREE.Group();
   const hipHeight=.838;
   torso.position.y = 1.14;
@@ -90,7 +99,7 @@ function avatar(p) {
   }
   const outfits=Array.from({length:OPCOES_PERSONAGEM.roupa.length},()=>new THREE.Group());
   outfits.slice(1).forEach((group,index)=>{group.name="Traje "+(index+1);torso.add(group)});
-  const [,field,workshop,nomad,mystic,hiker,terno,moletom,suspensor,polo,pluvial,festa,jardineira,jeans,xadrez,blazer,sueter]=outfits;
+  const [,field,workshop,nomad,mystic,hiker,terno,moletom,suspensor,polo,pluvial,festa,jardineira,jeans,xadrez,blazer,sueter,macacao,cardiga]=outfits;
   for(const side of [-1,1]){
     bevel(field,sleeve,[side*.192,.035,-.196],[.178,.308,.085]);
     bevel(field,brass,[side*.193,.082,-.246],[.132,.025,.012]);
@@ -153,6 +162,17 @@ function avatar(p) {
   const shoulderPanels=[];
   const trajeExplorador = new THREE.Group();
   torso.add(trajeExplorador);
+  bevel(macacao,coatShade,[0,-.045,-.186],[.358,.573,.075]);
+  bevel(macacao,sleeve,[0,-.111,-.234],[.242,.171,.062]);
+  bar(macacao,metal,[0,.224,-.233],[0,-.244,-.224],.014);
+  for(const lado of [-1,1]){
+    bar(macacao,thread,[lado*.081,.232,-.226],[lado*.118,-.215,-.231],.009);
+    bevel(macacao,brass,[lado*.117,.091,-.251],[.032,.042,.017],[0,0,lado*.15]);
+    bevel(cardiga,sleeve,[lado*.158,-.034,-.194],[.218,.586,.084],[0,0,lado*.074]);
+    bar(cardiga,thread,[lado*.043,.244,-.217],[lado*.084,-.256,-.237],.023);
+    bevel(cardiga,coatShade,[lado*.163,-.166,-.249],[.108,.083,.028]);
+  }
+  for(const y of [-.157,-.058,.040])bevel(cardiga,brass,[.050,y,-.251],[.024,.024,.014]);
   bevel(trajeExplorador,coatShade,[0,-.205,0],[.49,.24,.32]);
   for (const side of [-1,1]) {
     bevel(trajeExplorador,sleeve,[side*.217,.202,-.015],[.126,.208,.331],[0,0,side*.13]);
@@ -169,7 +189,24 @@ function avatar(p) {
   const mochila = new THREE.Group(), mochilaLeve = new THREE.Group();
   mochila.name = 'Mochila de trilha';
   mochilaLeve.name = 'Mochila leve';
-  torso.add(mochila,mochilaLeve);
+  const mochilaCampo=new THREE.Group(),bolsaTiracolo=new THREE.Group();
+  mochilaCampo.name='Mochila de campo com correias';bolsaTiracolo.name='Bolsa a tiracolo';
+  torso.add(mochila,mochilaLeve,mochilaCampo,bolsaTiracolo);
+  bevel(mochilaCampo,leather,[0,-.009,.243],[.398,.438,.233]);
+  bevel(mochilaCampo,coatShade,[0,.159,.327],[.345,.118,.161]);
+  bevel(mochilaCampo,sleeve,[0,-.105,.366],[.282,.185,.072]);
+  for(const k of [-1,1]){
+    bar(mochilaCampo,dark,[k*.144,.184,.341],[k*.129,-.192,.359],.031);
+    bevel(mochilaCampo,brass,[k*.138,-.046,.398],[.066,.055,.018]);
+    bar(mochilaCampo,leather,[k*.169,.248,.198],[k*.215,.158,-.139],.032);
+  }
+  bevel(bolsaTiracolo,leather,[.194,-.230,.141],[.218,.267,.213],[0,-.21,.12]);
+  bevel(bolsaTiracolo,coatShade,[.214,-.159,.202],[.203,.092,.129],[0,-.21,.12]);
+  bevel(bolsaTiracolo,brass,[.219,-.187,.266],[.056,.045,.022]);
+  bar(bolsaTiracolo,leather,[-.168,.261,.153],[.205,-.159,.240],.029);
+  bar(bolsaTiracolo,leather,[-.168,.261,.136],[-.202,.205,-.157],.029);
+  bar(bolsaTiracolo,leather,[-.202,.205,-.169],[.245,-.213,-.166],.028);
+  bar(bolsaTiracolo,leather,[.245,-.213,-.166],[.259,-.172,.142],.028);
   bevel(mochila,dark,[0,.027,.252],[.366,.409,.196]);
   bevel(mochila,leather,[0,.011,.324],[.283,.281,.095]);
   bevel(mochila,brass,[0,.054,.378],[.175,.061,.018]);
@@ -255,6 +292,38 @@ function avatar(p) {
   const nariz = bevel(head,skinLight,[0,-.026,-.209],[.059,.087,.056]);
   bevel(bocas[0],skinShade,[0,-.119,-.203],[.091,.026,.015]);
   bevel(bocas[4],edge,[0,-.119,-.221],[.128,.015,.009]);
+  for(const lado of [-1,1]){
+    bar(bocas[8],boca,[0,-.117,-.211],[lado*.084,-.109,-.210],.010,.009);
+    bevel(bocas[9],boca,[lado*.030,-.118,-.211],[.061,.043,.022],[0,0,lado*.27]);
+    box(sinais[8],marcas,[lado*.064,-.147,-.212],[.012,.013,.011]);
+    bar(sinais[9],skinShade,[lado*.079,.046,-.223],[lado*.059,.021,-.225],.008,.006);
+    bevel(brincos[4],brass,[lado*.244,-.014,-.023],[.022,.051,.041],[0,0,lado*.25]);
+    bar(brincos[5],metal,[lado*.250,-.089,-.028],[lado*.248,-.146,-.034],.010);
+    bevel(brincos[5],crystal,[lado*.252,-.152,-.036],[.037,.037,.015],[0,0,Math.PI/4]);
+    bevel(acessorios[8],lenteCasual,[lado*.091,.041,-.252],[.142,.066,.011]);
+    bar(acessorios[8],dark,[lado*.021,.076,-.258],[lado*.161,.073,-.254],.013);
+    bar(acessorios[8],metal,[lado*.163,.074,-.255],[lado*.216,.060,-.028],.012);
+  }
+  bar(acessorios[8],metal,[-.031,.062,-.261],[.031,.062,-.261],.011);
+  mesh(acessorios[9],aroRedondo,brass,[.091,.039,-.252],[.94,.91,1]);
+  bevel(acessorios[9],lenteCasual,[.091,.039,-.258],[.129,.100,.009]);
+  bar(acessorios[9],brass,[.142,.003,-.250],[.190,-.110,-.205],.008);
+  bevel(bocas[9],skinShade,[0,-.142,-.212],[.079,.015,.014]);
+  const idadeMadura=new THREE.Group(),idadeIdosa=new THREE.Group(),idadeJovem=new THREE.Group();
+  idadeMadura.name='Linhas de expressão · maduro';idadeIdosa.name='Linhas de expressão · idoso';idadeJovem.name='Volume facial · jovem adulto';
+  head.add(idadeMadura,idadeIdosa,idadeJovem);
+  for(const k of [-1,1]){
+    bar(idadeMadura,skinShade,[k*.136,-.031,-.205],[k*.177,-.048,-.189],.009,.007);
+    bar(idadeMadura,skinShade,[k*.065,-.056,-.225],[k*.093,-.093,-.214],.008,.007);
+    for(let i=0;i<3;i++){
+      bar(idadeIdosa,skinShade,[k*(.135+i*.006),.028-i*.024,-.211],[k*(.183-i*.005),.010-i*.020,-.190],.009,.008);
+    }
+    bar(idadeIdosa,skinShade,[k*.068,-.052,-.226],[k*.104,-.111,-.213],.010,.009);
+    bar(idadeIdosa,skinShade,[k*.090,-.117,-.210],[k*.125,-.153,-.196],.009,.008);
+    bevel(idadeIdosa,skinLight,[k*.105,-.050,-.200],[.088,.021,.030],[0,0,k*.17]);
+    bevel(idadeJovem,skinLight,[k*.138,-.074,-.193],[.102,.044,.036],[0,0,k*.23]);
+  }
+  for(const y of [.108,.130])bar(idadeIdosa,skinShade,[-.066,y,-.205],[.065,y+.003,-.205],.008,.007);
   for (const g of bocas) { g.position.y = -.12; g.userData.expressaoAnimavel = true; }
   for (const g of bocas) for (const peca of g.children) peca.position.y += .12;
   mesh(chapeus[1],cilindroAcessorio,coatShade,[0,.248,.003],[.465,.162,.459]);
@@ -271,17 +340,42 @@ function avatar(p) {
   bevel(chapeus[4],thread,[0,.371,0],[.084,.074,.086]);
   mesh(chapeus[5],cilindroAcessorio,coatShade,[0,.178,.000],[.473,.064,.468]);
   bevel(chapeus[5],sleeve,[0,.168,-.258],[.404,.036,.244],[.09,0,0]);
+  mesh(chapeus[6],cilindroAcessorio,coatShade,[0,.205,.003],[.641,.045,.597]);
+  mesh(chapeus[6],cilindroAcessorio,dark,[0,.281,.004],[.456,.153,.431]);
+  mesh(chapeus[6],cilindroAcessorio,sleeve,[0,.230,.003],[.468,.039,.447]);
+  bevel(chapeus[6],brass,[.109,.237,-.215],[.079,.035,.015]);
+  bevel(chapeus[7],sleeve,[0,.237,.006],[.473,.243,.461],[0,0,.06]);
+  mesh(chapeus[7],cilindroAcessorio,coatShade,[0,.159,.006],[.480,.101,.455]);
+  for(let i=-3;i<=3;i++)bar(chapeus[7],thread,[i*.043,.119,-.221],[i*.043,.190,-.225],.008,.006);
   const headGear = new THREE.Group();
   head.add(headGear);
   const hairStyles=[];
   for (const style of ['short','long','bun','mohawk','coils','braids','buzz','bob','pony','side','afro','locks','shaved',
-    'franja','undercut','cacheado','coques','trancas-laterais','ondas']) {
+    'franja','undercut','cacheado','coques','trancas-laterais','ondas','coque-baixo','cacheado-alto']) {
     const group=new THREE.Group();
     group.name="Cabelo "+style;
     group.visible=style==="short";
     head.add(group);
     hairStyles.push(group);
     if(style==="shaved")continue;
+    if(style==="coque-baixo"||style==="cacheado-alto"){
+      bevel(group,hair,[0,.149,.026],[.431,.161,.413]);
+      bevel(group,hair,[0,.057,.174],[.378,.208,.105]);
+      if(style==="coque-baixo"){
+        for(const k of [-1,1]){
+          bevel(group,hair,[k*.165,.051,.046],[.121,.205,.332],[0,k*.15,k*.11]);
+          bar(group,hair,[k*.147,.167,-.121],[k*.111,.017,.141],.035);
+        }
+        bevel(group,sleeve,[0,-.021,.191],[.126,.046,.082]);
+        bevel(group,hair,[0,-.071,.222],[.230,.175,.152],[.15,.16,.08]);
+      }else{
+        for(let j=0;j<12;j++){
+          const a=j*2.4, r=j%3===0?.078:.149;
+          bevel(group,hair,[Math.cos(a)*r,.234+j%4*.031,Math.sin(a)*r],[.133,.143,.142],[a,.21,a*.3]);
+        }
+      }
+      continue;
+    }
     if (['franja','undercut','cacheado','coques','trancas-laterais','ondas'].includes(style)) {
       bevel(group,hair,[0,.163,.011],[.43,.139,.426]);
       bevel(group,hair,[0,.071,.176],[.382,.162,.085]);
@@ -378,7 +472,7 @@ function avatar(p) {
   bevel(tied,hair,[0,-.068,.191],[.281,.244,.084]);
   bevel(tied,sleeve,[0,-.147,.211],[.091,.037,.054]);
   bevel(tied,hair,[0,-.208,.208],[.118,.131,.078],[.15,0,.12]);
-  const beards=Array.from({length:10},()=>new THREE.Group());
+  const beards=Array.from({length:OPCOES_PERSONAGEM.barba.length},()=>new THREE.Group());
   beards.forEach((group,i)=>{group.name="Barba "+i;head.add(group)});
   for(const side of [-1,1]){
     bevel(beards[1],hair,[side*.047,-.074,-.211],[.083,.024,.037],[0,0,-side*.19]);
@@ -401,6 +495,13 @@ function avatar(p) {
   bevel(beards[7],hair,[0,-.157,-.188],[.163,.058,.073]);
   bevel(beards[7],hair,[0,-.193,-.164],[.114,.064,.081]);
 
+  for(const lado of [-1,1]){
+    bevel(beards[10],hair,[lado*.126,-.129,-.168],[.127,.100,.096],[0,0,lado*.43]);
+    bar(beards[11],hair,[lado*.009,-.081,-.232],[lado*.088,-.091,-.215],.018,.013);
+    for(let i=0;i<3;i++)bevel(beards[11],hair,[lado*(.081+i*.030),-.162+i*.012,-.181+i*.014],[.031,.024,.024]);
+  }
+  bevel(beards[10],hair,[0,-.185,-.178],[.224,.099,.091]);
+  bevel(beards[11],hair,[0,-.181,-.190],[.082,.052,.045]);
   const gloves=[];
   const shoes=[];
   const footwear=[];
@@ -480,8 +581,8 @@ function avatar(p) {
     knee.position.y=-.374;
     hip.add(knee);
     bevel(knee,pants,[0,-.124,.004],[.213,.285,.217]);
-    const styles=Array.from({length:7},()=>new THREE.Group());
-    const [standard,sneaker,hiker,formal,sandals,galocha,camurca]=styles;
+    const styles=Array.from({length:OPCOES_PERSONAGEM.calcado.length},()=>new THREE.Group());
+    const [standard,sneaker,hiker,formal,sandals,galocha,camurca,botaAlta,mocassim]=styles;
     const ankle=new THREE.Group(),footModels=new THREE.Group();
     ankle.name=side<0?"Pé esquerdo":"Pé direito";
     ankle.position.y=-.365;footModels.position.y=.365;
@@ -506,6 +607,13 @@ function avatar(p) {
     box(galocha,sleeve,[0,-.121,-.072],[.198,.023,.052]);
     bevel(camurca,boot,[0,-.346,-.068],[.232,.121,.316]);
     bevel(camurca,thread,[0,-.306,-.158],[.154,.022,.064]);
+    calcadoColorido(botaAlta,leather,[0,-.276,-.045],[.237,.283,.319]);
+    bevel(botaAlta,boot,[0,-.344,-.128],[.231,.117,.223]);
+    for(const y of [-.181,-.235])bevel(botaAlta,thread,[0,y,-.167],[.122,.022,.039]);
+    bevel(botaAlta,brass,[side*.103,-.215,-.117],[.034,.041,.042]);
+    calcadoColorido(mocassim,leather,[0,-.353,-.049],[.226,.097,.319]);
+    bevel(mocassim,boot,[0,-.334,-.117],[.168,.071,.197]);
+    bevel(mocassim,brass,[0,-.293,-.160],[.124,.021,.039]);
     shoes.push(bevel(footModels,shoeMat,[0,-.301,-.066],[.258,.251,.357]));
     const thighFit=new THREE.Group(),shinFit=new THREE.Group(),bootFit=new THREE.Group();
     thighFit.name="Equipamento da coxa";shinFit.name="Equipamento da canela";bootFit.name="Bota equipada";
@@ -640,10 +748,10 @@ function avatar(p) {
     hairStyles.forEach((grupo, i) => { grupo.visible = !ajustarCabelo && i === penteado; });
     tucked.visible = ajustarCabelo && penteado !== 12;
     tuckedFront.visible = sobChapeu && !cabeloPreso;
-    tied.visible = [1, 2, 5, 7, 8, 11, 17, 18].includes(penteado);
+    tied.visible = [1, 2, 5, 7, 8, 11, 17, 18, 19].includes(penteado);
     beards.forEach((grupo, i) => { grupo.visible = !bocaCoberta && i === barba; });
     acessorios.forEach((grupo,i) => {
-      const permitido = i === 3 ? !brinco : i >= 6 ? !bocaCoberta : !protecaoOlhos;
+      const permitido=i===3?!brinco:i===6||i===7?!bocaCoberta:!protecaoOlhos;
       grupo.visible = i === acessorio && permitido;
     });
     chapeus.forEach((grupo,i) => { grupo.visible = sobChapeu && i === chapeu; });
@@ -669,13 +777,13 @@ function avatar(p) {
     mandibula.scale.x = .374*larguraMaxilar;
     queixo.scale.set(.31*larguraQueixo,.132*alturaQueixo,.164);
     const narizId = Number(config.nariz) || 0;
-    const [larguraNariz,alturaNariz,prof,yNariz] = formasNariz[narizId];
+    const [larguraNariz,alturaNariz,prof,yNariz] = formasNariz[narizId]??formasNariz[0];
     nariz.scale.set(larguraNariz,alturaNariz,prof);
     nariz.position.y = yNariz;
     nariz.position.z = -.209-(prof-.056)*.23;
-    ponteNariz.visible = narizId === 3 || narizId === 5 || narizId === 6;
+    ponteNariz.visible = [3,5,6,8].includes(narizId);
     lateraisNariz.forEach((lateral,i) => {
-      lateral.visible = narizId === 1 || narizId === 4 || narizId === 6;
+      lateral.visible = [1,4,6,9].includes(narizId);
       lateral.position.set((i*2-1)*larguraNariz*.43,yNariz-.025,nariz.position.z-.014);
     });
     const [larguraOlho,alturaOlho,anguloOlho,espacoOlhos] = formasOlhos[config.olhos] ?? formasOlhos[0];
@@ -697,43 +805,118 @@ function avatar(p) {
     trajeExplorador.visible = (config.roupa ?? 0) < 12;
     mochila.visible = config.mochila === 1;
     mochilaLeve.visible = config.mochila === 2;
+    mochilaCampo.visible=config.mochila===3;
+    bolsaTiracolo.visible=config.mochila===4;
     for (const styles of footwear) styles.forEach((g, i) => { g.visible = i === pick(styles, config.calcado); });
     for (const { obj,material } of pecasColoridas) obj.material = config.corCalcado ? boot : material;
     shoulderPanels.forEach(g => { g.visible = config.roupa > 0; });
-    const busto = Number(config.silhueta) === 1;
-    const [larguraTorso,profTorso,ombros,quadril,larguraCabeca,alturaCabeca] = silhuetas[config.silhueta] ?? silhuetas[0];
-    feminineChest.visible = busto;
-    torso.scale.set(larguraTorso,1,profTorso);
-    head.scale.set(larguraCabeca,alturaCabeca,1);
-    arms.forEach(({ shoulder }, i) => { shoulder.position.x = (i ? 1 : -1) * ombros; });
-    legs.forEach(({ hip }, i) => { hip.position.x = (i ? 1 : -1) * quadril; });
+    const dim=dimensoesPersonagem(config), idade=Number(config.idade)||0;
+    feminineChest.visible=Number(config.silhueta)===1;
+    proporcoes.scale.y=dim.altura;
+    torso.scale.set(dim.torsoX,1,dim.torsoZ);
+    head.scale.set(dim.cabecaX*(idade===1?1.025:1),dim.cabecaY*(idade===2?.985:1),1);
+    idadeJovem.visible=idade===1;
+    idadeIdosa.visible=idade===2;
+    idadeMadura.visible=idade===3;
+    arms.forEach(({shoulder,elbow},i)=>{
+      shoulder.position.x=(i?1:-1)*dim.ombros;
+      for(const g of [shoulder,elbow])for(const a of g.children)if(a.isMesh){
+        a.userData.larguraOriginal??=a.scale.clone();
+        a.scale.x=a.userData.larguraOriginal.x*dim.membros;
+        a.scale.z=a.userData.larguraOriginal.z*dim.membros;
+      }
+    });
+    legs.forEach(({hip,knee},i)=>{
+      hip.position.x=(i?1:-1)*dim.quadril;
+      for(const g of [hip,knee])for(const a of g.children)if(a.isMesh){
+        a.userData.larguraOriginal??=a.scale.clone();
+        a.scale.x=a.userData.larguraOriginal.x*dim.membros;
+        a.scale.z=a.userData.larguraOriginal.z*dim.membros;
+      }
+    });
   }
 
   let fase = 0, passada = 0, sentado = 0, alturaBanco = .55;
+  const peApoio=new THREE.Vector3(), rotacaoTronco=new THREE.Euler();
+  const repousoPe=legs[0].hip.position.y+legs[0].knee.position.y+legs[0].ankle.position.y;
+  function contatoPe(hip,knee,ankle,tronco){
+    const h=hip.rotation.x,k=knee.rotation.x;
+    peApoio.set(0,ankle.position.y,ankle.position.z).applyAxisAngle(eixoPose,h+k);
+    peApoio.y+=knee.position.y*Math.cos(h)-knee.position.z*Math.sin(h);
+    peApoio.z+=knee.position.y*Math.sin(h)+knee.position.z*Math.cos(h);
+    peApoio.applyAxisAngle(eixoAbertura,hip.rotation.z).add(hip.position).applyEuler(tronco);
+    return peApoio.y;
+  }
+  const eixoPose=new THREE.Vector3(1,0,0),eixoAbertura=new THREE.Vector3(0,0,1);
   function animar(dt, t, velocidade, usando = false, pose = {}) {
     const lerp = 1 - Math.exp(-12 * dt);
     if (pose.assento != null) alturaBanco = pose.assento;
-    sentado = THREE.MathUtils.lerp(sentado,Number(pose.assento != null),lerp);
-    passada = THREE.MathUtils.lerp(passada, Math.min(1, velocidade / 1.65), lerp);
-    fase += velocidade * dt * 5.4;
-    const arco = Math.sin(fase) * passada;
+    const perfilPasso=pose.npcPasso, perfilAssento=pose.npcAssento, refeicao=pose.comer, social=pose.npcSocial;
+    sentado=THREE.MathUtils.lerp(sentado,Number(pose.assento!=null),perfilAssento?(1-Math.exp(-perfilAssento.vel*dt)):lerp);
+    passada=pose.npcMovimento??THREE.MathUtils.lerp(passada,Math.min(1,velocidade/1.65),lerp);
+    fase=pose.npcFase??(fase+velocidade*dt*5.4*(pose.cadencia??1));
+    const arco=(perfilPasso?.passo??Math.sin(fase))*passada;
     const correndo = velocidade > 2.25;
     const gesto = pose.gesto ?? usando;
     const emocao = pose.emocao;
     const batida = Math.sin(t*8);
+    const versao = pose.versao ?? 0;
+    const peso = pose.maneira == null ? 0 : Math.sin(t*1.52+pose.maneira*6.28)*.04 * (1-passada) * (1-sentado);
+    const pulso = Math.sin(Math.PI * (pose.acaoProgresso ?? 0));
+    const pendor=perfilPasso ? THREE.MathUtils.lerp(peso+arco*perfilPasso.balanco,perfilAssento.pendor,sentado):peso;
+    bodyPose.rotation.z=THREE.MathUtils.lerp(bodyPose.rotation.z,pendor+(social?.pender??0),lerp);
     bodyPose.position.y = THREE.MathUtils.lerp(Math.sin(t * 2.4) * .006 + Math.abs(arco) * (correndo ? .07 : .029),alturaBanco-hipHeight,sentado);
     const inclinacao = gesto === 'plantar' || gesto === 'colher' ? -.26-Math.sin(t*5)*.10
       : correndo ? -.21 : gesto === 'pegar' || gesto === 'alinharFrasco' ? -.13
-      : gesto === 'examinar' || gesto === 'pipetar' || gesto === 'lavar' ? -.09 : 0;
-    bodyPose.rotation.x = THREE.MathUtils.lerp(bodyPose.rotation.x,inclinacao,lerp);
+      : gesto === 'examinar' || gesto === 'pipetar' || gesto === 'lavar' || gesto === 'lerRotulo' ? -.09
+      : gesto === 'checarPainel' ? -.15 : gesto === 'erguerCaixa' ? -.19*pulso : gesto === 'alongar' ? .06*pulso : 0;
+    const baseTronco=perfilPasso&&(!gesto||correndo)?perfilPasso.inclinacao*passada:inclinacao;
+    const alvoTronco=perfilAssento?THREE.MathUtils.lerp(baseTronco,perfilAssento.inclinacao,sentado):baseTronco;
+    bodyPose.rotation.x=THREE.MathUtils.lerp(bodyPose.rotation.x,alvoTronco-(refeicao?.mordida??0)*.078+(social?.inclinar??0),lerp);
     const gole = pose.gole ?? 0;
     arms.forEach(({ shoulder, elbow, fingers }, i) => {
       const lado = i ? 1 : -1;
-      let ombro = THREE.MathUtils.lerp(arco*lado*(correndo ? .75 : .46),.31,sentado);
-      let fora = lado*.07, dobra = THREE.MathUtils.lerp(.11+Math.abs(arco)*(correndo ? .8 : .17),.55,sentado), fechar = 0;
-      if (!i && pose.cesto) { ombro = .30; fora = -.22; dobra = .36; fechar = .75; }
-      if (i && pose.gole != null) { ombro = .49+gole*.64; fora = .04-gole*.75; dobra = .54+gole*.58; fechar = .68; }
+      const balanco=perfilPasso?.braco??(correndo?.75:.46);
+      let ombro=THREE.MathUtils.lerp(arco*lado*balanco,perfilAssento?.braco??.31,sentado);
+      const dobraAndar=perfilPasso ? .11+Math.abs(arco)*perfilPasso.cotovelo+perfilPasso.corrida*.42*passada
+        : .11+Math.abs(arco)*(correndo?.8:.17);
+      let fora=lado*(.07+((perfilAssento?.abertura??0)*.44-(perfilAssento?.maoCentro??0))*sentado);
+      let dobra=THREE.MathUtils.lerp(dobraAndar,perfilAssento?.cotovelo??.55,sentado),fechar=0;
+      if(!i&&pose.cesto){ombro=.30;fora=-.22;dobra=.36;fechar=.75;}
+      if(refeicao&&(i||refeicao.perfil.segundo)){
+        const b=refeicao.mordida,k=refeicao.perfil;
+        if(i){
+          ombro=THREE.MathUtils.lerp(k.ombro,k.ombroBoca+.054*sentado,b);
+          fora=THREE.MathUtils.lerp(.01,-k.fecharLado+(k.segundo?.034*sentado:0)-(shoulder.position.x-.365)*2.10,b);
+          dobra=THREE.MathUtils.lerp(.46,k.cotoveloBoca,b);fechar=.74;
+        }
+        else {ombro=.28+b*.17;fora=.06+b*.23;dobra=.56+b*.43;fechar=.28;}
+      }
+      else if (i && pose.gole != null) { ombro = .49+gole*.64; fora = .04-gole*.75; dobra = .54+gole*.58; fechar = .68; }
+      else if(social){
+        const livre=i?social.ativaD:social.ativaE;
+        const reservada=pose.maoOcupada==='ambas'||pose.maoOcupada===(i?'direita':'esquerda');
+        if(livre){
+          ombro=i?social.dx:social.ex;fora=i?social.dz:social.ez;
+          dobra=i?social.de:social.ee;fechar=i?social.dg:social.eg;
+        }else if(reservada&&!(pose.cesto&&!i)){
+          // A second prop keeps a resting hand instead of joining the animation.
+          ombro=.25;fora=lado*.09;dobra=.29;fechar=.73;
+        }
+      }
       else if (i && gesto === 'acenar') { ombro = .55; fora = 2.12+batida*.29; dobra = .52; }
+      else if (i && gesto === 'mostrar') { ombro = .83+.19*pulso; fora = .25+batida*.08; dobra = .36; fechar = .18; }
+      else if (i && gesto === 'pagar') { ombro = .78+.67*pulso; fora = .08; dobra = .33-.22*pulso; fechar = .56; }
+      else if (i && gesto === 'lerRotulo') { ombro = .92; fora = -.31+Math.sin(t*3)*.07; dobra = 1.56; fechar = .51; }
+      else if (i && gesto === 'consultarHora') { ombro = .60; fora = -.34; dobra = 1.23; fechar = .36; }
+      else if (i && gesto === 'limparTesta') { ombro = .90; fora = .29+Math.cos(t*5)*.19; dobra = 1.74; fechar = .22; }
+      else if (i && gesto === 'agradecer') { ombro = .62; fora = -.32; dobra = .87; fechar = .24; }
+      else if (gesto === 'alongar' && !(pose.cesto && !i)) { ombro = -.23*pulso; fora = lado*(.12+.77*pulso); dobra = .19; }
+      else if ((gesto === 'carregarUvas' || gesto === 'erguerCaixa') && !(pose.cesto && !i)) {
+        ombro = .55+.31*pulso; fora = -lado*.21; dobra = .88+.12*Math.sin(t*3); fechar = .82;
+      } else if (gesto === 'checarPainel' && i) {
+        ombro = .86+Math.max(0,Math.sin(t*5.1))*.27; fora = -.10; dobra = .49-.24*batida; fechar = .15;
+      }
       else if (i && gesto === 'pegar') { ombro = 1.12+.34*(pose.acaoProgresso ?? 0); dobra = .16; fechar = .84; }
       else if (i && gesto === 'pensar') { ombro = .66; dobra = 1.68; fora = -.24; fechar = .37; }
       else if (gesto === 'examinar') {
@@ -756,7 +939,7 @@ function avatar(p) {
       else if (gesto === 'abrir' || gesto === 'servir') {
         ombro = .80+batida*(i ? .09 : .035); fora = -lado*.19; dobra = i ? .97 : .78; fechar = .76;
       } else if (gesto === 'carregar') { ombro = .68; dobra = .83; fechar = .73; }
-      else if (gesto && !(pose.cesto && !i)) {
+      else if (gesto && gesto !== 'assentir' && gesto !== 'comparar' && gesto !== 'olharAoRedor' && !(pose.cesto && !i)) {
         const ambos = ['lavar','colher','adega','operar','envasar','atender'].includes(gesto);
         if (i || ambos) {
           const movimento = Math.sin(t*(gesto === 'atender' ? 13 : 6)+i*2.4);
@@ -770,22 +953,51 @@ function avatar(p) {
       elbow.rotation.x = THREE.MathUtils.lerp(elbow.rotation.x,dobra,lerp);
       fingers.flex(fechar,dt);
     });
-    legs.forEach(({ hip, knee, ankle }, i) => {
-      const passo = arco * (i ? -.46 : .46);
-      hip.rotation.x = THREE.MathUtils.lerp(passo*(correndo ? 1.55 : 1),1.28,sentado);
-      knee.rotation.x = THREE.MathUtils.lerp(-Math.max(0,passo)*(correndo ? 1.48 : .59),-1.31,sentado);
-      ankle.rotation.x = -hip.rotation.x - knee.rotation.x;
+    let alturaApoio=Infinity;
+    rotacaoTronco.copy(bodyPose.rotation);
+    legs.forEach(({hip,knee,ankle},i)=>{
+      const lado=i?-1:1, passo=arco*lado*(perfilPasso?.quadril??.46);
+      if(perfilPasso){
+        const coxaSentada=perfilAssento.coxa+lado*perfilAssento.abertura*.65;
+        hip.rotation.x=THREE.MathUtils.lerp(passo,coxaSentada,sentado);
+        hip.rotation.z=-lado*perfilAssento.abertura*sentado;
+        const coxaNoMundo=coxaSentada+bodyPose.rotation.x;
+        const joelhoMundo=alturaBanco+hip.position.x*Math.sin(bodyPose.rotation.z)+knee.position.y*Math.cos(coxaNoMundo);
+        const delta=Math.max(.02,joelhoMundo-repousoPe);
+        // Bend the planted shin to reach the floor without lowering the pelvis off the bench.
+        const canelaNoMundo=-Math.acos(THREE.MathUtils.clamp(delta/(-ankle.position.y),.12,1));
+        const joelhoSentado=canelaNoMundo-coxaNoMundo;
+        knee.rotation.x=THREE.MathUtils.lerp(-Math.max(0,perfilPasso.transicao*lado)*perfilPasso.joelho*passada,joelhoSentado,sentado);
+        ankle.rotation.x=-hip.rotation.x-knee.rotation.x-bodyPose.rotation.x;
+        ankle.rotation.z=-hip.rotation.z-bodyPose.rotation.z;
+        alturaApoio=Math.min(alturaApoio,contatoPe(hip,knee,ankle,rotacaoTronco));
+      }else{
+        hip.rotation.x=THREE.MathUtils.lerp(passo*(correndo?1.55:1),1.28,sentado);
+        knee.rotation.x=THREE.MathUtils.lerp(-Math.max(0,passo)*(correndo?1.48:.59),-1.31,sentado);
+        ankle.rotation.x=-hip.rotation.x-knee.rotation.x;
+      }
     });
-    const tempo = t % 4.6;
-    const piscada = tempo < 4.48 ? 1 : Math.max(.11, Math.min(1,Math.abs(tempo - 4.54) * 16));
-    for (const olho of eyes) olho.scale.y = olho.userData.altura*piscada*(emocao === 'feliz' ? .78 : 1);
-    const bocaAtiva = emocao === 'feliz' ? 1 : emocao === 'triste' ? 2 : gesto === 'confuso' ? 5 : bocaPadrao;
+    if(perfilPasso){
+      // Lowest ankle determines stance height; seating still snaps to the actual chair's level.
+      const contracao=Math.max(-.17,Math.min(.095,repousoPe-alturaApoio));
+      const assento=alturaBanco-hipHeight*Math.cos(bodyPose.rotation.x)*Math.cos(bodyPose.rotation.z);
+      bodyPose.position.y=THREE.MathUtils.lerp(contracao,assento,sentado);
+    }
+    const periodo = 4.6 + (pose.maneira ?? 0)*1.7;
+    const tempo = t % periodo;
+    const piscada = tempo < periodo-.12 ? 1 : Math.max(.11, Math.min(1,Math.abs(tempo - periodo+.06) * 16));
+    for(const olho of eyes)olho.scale.y=olho.userData.altura*piscada*(emocao==='feliz'||social?.sorrir ? .75 : 1);
+    const bocaAtiva=social?.boca?(social.sorrir?3:5):social?.sorrir||emocao==='feliz'?1:emocao==='triste'?2:gesto==='confuso'?5:bocaPadrao;
     bocas.forEach((b,i) => { b.visible = i === bocaAtiva; });
-    const lendo = gesto === 'conferir' || gesto === 'examinar' || gesto === 'pipetar';
+    const lendo = gesto === 'conferir' || gesto === 'examinar' || gesto === 'pipetar' || gesto === 'lerRotulo' || gesto === 'consultarHora';
+    const acenoCabeca = gesto === 'assentir' || gesto === 'agradecer' ? -Math.sin(t*(versao ? 5.8 : 7.5))*.18 : 0;
+    const olharAoRedor = gesto === 'olharAoRedor' || gesto === 'comparar' ? Math.sin(t*(gesto === 'comparar' ? 2.7 : 1.8))*.55 : 0;
     const olhar = pose.postura == null ? 0 : Math.sin(t*.91+pose.postura*4)*.12;
-    head.rotation.x = THREE.MathUtils.lerp(head.rotation.x,emocao === 'triste' ? -.21 : lendo ? .24+Math.sin(t*4)*.06 : gole*.31,lerp);
-    head.rotation.y = THREE.MathUtils.lerp(head.rotation.y,gesto === 'pensar' || gesto === 'confuso' ? Math.sin(t*2.5)*.37 : olhar,lerp);
-    head.rotation.z = THREE.MathUtils.lerp(head.rotation.z,gesto === 'confuso' ? .16 : emocao === 'triste' ? -.085 : 0,lerp);
+    const mastigar=refeicao?.mastigar??0;
+    const cabecear=refeicao?refeicao.mordida*refeicao.perfil.cabeca+mastigar*.045:(emocao==='triste'?-.21:lendo?.24+Math.sin(t*4)*.06:gole*.31);
+    head.rotation.x=THREE.MathUtils.lerp(head.rotation.x,cabecear+acenoCabeca+(social?.assentir??0),lerp);
+    head.rotation.y = THREE.MathUtils.lerp(head.rotation.y,gesto === 'pensar' || gesto === 'confuso' ? Math.sin(t*2.5)*.37 : (pose.olhar ?? olhar)+olharAoRedor,lerp);
+    head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,social?.inclinarCabeca??(gesto==='confuso'?.16:emocao==='triste'?-.085:0),lerp);
     sobrancelhas.forEach((b,i) => { b.rotation.z = b.userData.angulo+(gesto === 'confuso' ? (i ? -.27 : -.10) : 0); });
   }
 
@@ -797,33 +1009,35 @@ function avatar(p) {
 
 export const EPIS = { jaleco: 'Jaleco', luvas: 'Luvas nitrílicas', oculos: 'Óculos de proteção', viseira: 'Viseira', pff: 'Máscara PFF', mascara: 'Máscara simples', touca: 'Touca' };
 export const OPCOES_PERSONAGEM = {
-  pele: ['#f1c7a6','#d99a73','#b87550','#986044','#754532','#4e3026','#ffe0c9','#e8b599','#cb9272','#a8795b','#663f33','#382420'],
+  pele: ['#f1c7a6','#d99a73','#b87550','#986044','#754532','#4e3026','#ffe0c9','#e8b599','#cb9272','#a8795b','#663f33','#382420', '#d3a083', '#672f25'],
   cabelo: ['#17181b','#382921','#6d432d','#a86b3d','#d0aa70','#6a2f38','#31596c','#dad9d0',
-    '#bf582f','#e3c98b','#908b8e','#58377d','#42a593','#ae4d79','#5273c2','#aebe56'],
+    '#bf582f','#e3c98b','#908b8e','#58377d','#42a593','#ae4d79','#5273c2','#aebe56', '#e8e3d1', '#623c47'],
   uniforme: ['#e7ece8','#2f7c72','#446b94','#7a526f','#9b6548','#4c5c45','#d1b052','#3b3e49',
-    '#a7464a','#d78363','#24365b','#0583a0','#a48bc4','#67915b','#2b292b','#e4b3ae'],
-  calca: ['#273e49','#20242d','#4e443a','#344d41','#4a3a56','#5c6670','#85a1b5','#a78667','#807e58','#572f40','#e0cbb2','#185e5c'],
+    '#a7464a','#d78363','#24365b','#0583a0','#a48bc4','#67915b','#2b292b','#e4b3ae', '#708d81', '#b86f51'],
+  calca: ['#273e49','#20242d','#4e443a','#344d41','#4a3a56','#5c6670','#85a1b5','#a78667','#807e58','#572f40','#e0cbb2','#185e5c', '#374a6a', '#7c6957'],
   cabeloEstilo: ['Curto','Longo','Coque','Moicano','Crespo','Tranças','Rente','Chanel','Rabo de cavalo','Repartido','Afro','Locs','Raspado',
-    'Franja lateral','Laterais baixas','Cacheado curto','Dois coques','Tranças laterais','Ondulado nos ombros'],
-  silhueta: ['Reta','Acinturada','Ombros largos','Esbelta','Atlética','Quadris largos','Robusta'],
+    'Franja lateral','Laterais baixas','Cacheado curto','Dois coques','Tranças laterais','Ondulado nos ombros', 'Coque baixo', 'Cacheado alto'],
+  silhueta: ['Reta','Acinturada','Ombros largos','Esbelta','Atlética','Quadris largos','Robusta', 'Longilínea', 'Corpulenta'],
   roupa: ['Uniforme','Colete de campo','Avental','Lenço','Manto','Jaqueta de trilha','Terno e gravata','Moletom com capuz','Suspensórios',
-    'Camisa polo','Capa de chuva','Colete de festa','Jardineira','Jaqueta jeans','Camisa xadrez','Blazer aberto','Suéter de gola alta'],
-  barba: ['Sem barba','Bigode','Por fazer','Cavanhaque','Cheia','Trançada','Curta desenhada','Balbo','Bigode curvado','Costeletas'],
-  calcado: ['Botinas','Tênis','Botas de trilha','Sapatos formais','Sandálias','Galochas','Sapatos de camurça'],
-  iris: ['#49342e','#785232','#ad752f','#53663a','#678a52','#4589ad','#697982','#724d92','#3caca8','#25232a'],
-  detalheRoupa: ['#2f7c72','#e3bf89','#b85744','#2b425e','#b5c062','#7862a0','#ece2c9','#c24b76','#225c51','#e6aa37','#92b6ce','#262630'],
-  corCalcado: ['#20282b','#5f3e31','#787a5c','#dee2e0','#7c3a40','#406977','#ad906f','#3d694d','#92758c'],
-  rosto: ['Clássico','Arredondado','Alongado','Maxilar marcado','Coração','Retangular','Triangular','Oval curto'],
-  olhos: ['Neutros','Abertos','Estreitos','Amendoados','Cantos caídos','Alongados','Cantos levantados','Redondos'],
-  sobrancelha: ['Naturais','Arqueadas','Grossas','Retas','Finas','Arco alto','Curtas e densas','Inclinadas'],
-  nariz: ['Reto','Largo','Arrebitado','Comprido','Base larga','Ponte alta','Convexo','Pequeno'],
-  boca: ['Neutra','Sorriso','Séria','Lábios cheios','Sorriso aberto','Sorriso de canto','Arco do cupido','Repouso discreto'],
-  labios: ['Naturais','Finos','Volumosos','Largos','Curtos','Cheios no contorno'],
-  marcas: ['Sem marcas','Sardas','Pinta','Cicatriz','Rubor','Sardas nas bochechas','Cicatriz na sobrancelha','Covinhas'],
-  acessorio: ['Sem acessório','Óculos redondos','Óculos retangulares','Brincos de argola','Óculos escuros','Óculos aviador','Argola no nariz','Piercing no lábio'],
-  brincos: ['Sem brincos','Pontos de luz','Argolas finas','Pingentes'],
-  chapeu: ['Sem chapéu','Boné','Boina','Chapéu de palha','Gorro','Viseira esportiva'],
-  mochila: ['Sem mochila','Mochila de trilha','Mochila leve'],
+    'Camisa polo','Capa de chuva','Colete de festa','Jardineira','Jaqueta jeans','Camisa xadrez','Blazer aberto','Suéter de gola alta', 'Macacão de oficina', 'Cardigã de bolsos'],
+  barba: ['Sem barba','Bigode','Por fazer','Cavanhaque','Cheia','Trançada','Curta desenhada','Balbo','Bigode curvado','Costeletas', 'Barba curta arredondada', 'Bigode com barba rala'],
+  calcado: ['Botinas','Tênis','Botas de trilha','Sapatos formais','Sandálias','Galochas','Sapatos de camurça', 'Bota alta com fivela', 'Mocassim com detalhe'],
+  iris: ['#49342e','#785232','#ad752f','#53663a','#678a52','#4589ad','#697982','#724d92','#3caca8','#25232a', '#9c754d', '#55767e'],
+  detalheRoupa: ['#2f7c72','#e3bf89','#b85744','#2b425e','#b5c062','#7862a0','#ece2c9','#c24b76','#225c51','#e6aa37','#92b6ce','#262630', '#8b6c50', '#527695'],
+  corCalcado: ['#20282b','#5f3e31','#787a5c','#dee2e0','#7c3a40','#406977','#ad906f','#3d694d','#92758c', '#98907a', '#2f4462'],
+  rosto: ['Clássico','Arredondado','Alongado','Maxilar marcado','Coração','Retangular','Triangular','Oval curto', 'Redondo e queixo suave', 'Estreito e queixo alto'],
+  olhos: ['Neutros','Abertos','Estreitos','Amendoados','Cantos caídos','Alongados','Cantos levantados','Redondos', 'Amêndoas estreitas', 'Abertos e afastados'],
+  sobrancelha: ['Naturais','Arqueadas','Grossas','Retas','Finas','Arco alto','Curtas e densas','Inclinadas', 'Curtas e finas', 'Arco marcado'],
+  nariz: ['Reto','Largo','Arrebitado','Comprido','Base larga','Ponte alta','Convexo','Pequeno', 'Ponte alta e projetada', 'Base arredondada'],
+  boca: ['Neutra','Sorriso','Séria','Lábios cheios','Sorriso aberto','Sorriso de canto','Arco do cupido','Repouso discreto', 'Sorriso discreto', 'Lábios abertos'],
+  labios: ['Naturais','Finos','Volumosos','Largos','Curtos','Cheios no contorno', 'Curtos e carnudos', 'Largos e finos'],
+  marcas: ['Sem marcas','Sardas','Pinta','Cicatriz','Rubor','Sardas nas bochechas','Cicatriz na sobrancelha','Covinhas', 'Pintas no queixo', 'Cicatrizes no nariz'],
+  acessorio: ['Sem acessório','Óculos redondos','Óculos retangulares','Brincos de argola','Óculos escuros','Óculos aviador','Argola no nariz','Piercing no lábio', 'Óculos meia-armação', 'Monóculo'],
+  brincos: ['Sem brincos','Pontos de luz','Argolas finas','Pingentes', 'Ear cuff', 'Pingentes geométricos'],
+  chapeu: ['Sem chapéu','Boné','Boina','Chapéu de palha','Gorro','Viseira esportiva', 'Chapéu de feltro', 'Touca de malha'],
+  mochila: ['Sem mochila','Mochila de trilha','Mochila leve', 'Mochila de campo', 'Bolsa a tiracolo'],
+  altura:['Média','Baixa','Alta','Média-baixa','Média-alta'],
+  idade:['Adulto','Jovem adulto','Idoso','Maduro'],
 };
 
 export function normalizarPersonagem(config = {}) {
@@ -838,7 +1052,7 @@ export function criarExplorador(config, { fixo = false } = {}) {
   const mats = { skin: lambert(0xb87550), skinLight: lambert(0xd79a73), skinShade: lambert(0x9e5d43), sleeve: lambert(0x2f7c72),
     coat: lambert(0xe7ece8), coatShade: lambert(0xbccbc5), pants: lambert(0x273e49), hair: lambert(0x382921), boot: lambert(0x20282b),
     iris:lambert(0x49342e), boca:lambert(0x7c483f), marcas:lambert(0x81422f) };
-  const matizBoca = new THREE.Color(0x883f52);
+  const matizBoca = new THREE.Color(0x883f52), matizGrisalho=new THREE.Color(0xbcb8ad);
   const rig = avatar(mats);
   function aplicar(entrada) {
     const p = normalizarPersonagem(entrada);
@@ -846,6 +1060,8 @@ export function criarExplorador(config, { fixo = false } = {}) {
     mats.skinLight.color.copy(mats.skin.color).lerp(new THREE.Color(0xffd4b0), .25);
     mats.skinShade.color.copy(mats.skin.color).multiplyScalar(.78);
     mats.hair.color.set(OPCOES_PERSONAGEM.cabelo[p.cabelo]);
+    if(p.idade===2)mats.hair.color.lerp(matizGrisalho,.49);
+    else if(p.idade===3)mats.hair.color.lerp(matizGrisalho,.16);
     mats.iris.color.set(OPCOES_PERSONAGEM.iris[p.iris]);
     mats.boot.color.set(OPCOES_PERSONAGEM.corCalcado[p.corCalcado]);
     mats.sleeve.color.set(OPCOES_PERSONAGEM.detalheRoupa[p.detalheRoupa]);

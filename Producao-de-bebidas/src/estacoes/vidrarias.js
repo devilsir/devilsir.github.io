@@ -60,32 +60,30 @@ export function bequer({ escala = 1, raio = 0.075, altura = 0.19, getNivel = () 
   const r = raio * escala, h = altura * escala;
   const yBase = 0.005 * escala;
 
-  // Perfil contínuo oco com fundo arredondado e borda ligeiramente acampanada
-  const perfilVidro = [
-    [0, 0],
-    [r * 0.88, 0],
-    [r * 0.97, 0.004 * escala],
-    [r, 0.014 * escala],
-    [r, h - 0.006 * escala],
-    [r * 1.045, h + 0.003 * escala],
-  ];
-  g.add(torno(perfilVidro, 'vidro', null, 34));
-  const borda = malha(new THREE.TorusGeometry(r * 1.04, 0.004 * escala, 10, 34), 'vidro');
-  borda.rotation.x = Math.PI / 2;
-  borda.position.y = h + 0.003 * escala;
-  g.add(borda);
-  // Bico vertedor sutil na borda superior
-  const bico = malha(new THREE.ConeGeometry(r * 0.15, r * 0.24, 12, 1, true, -Math.PI * 0.45, Math.PI * 0.9), 'vidro');
-  bico.rotation.z = -Math.PI / 2 - 0.18;
-  bico.position.set(r * 1.03, h - 0.002 * escala, 0);
-  g.add(bico);
+  // Uma só malha para base, paredes e bico. A borda nunca briga com um toro
+  // transparente; o bico acompanha as duas faces da mesma parede.
+  const perfilVidro = [[0,0],[r*.87,0],[r*.974,.004*escala],[r,.014*escala],
+    [r,h*.81],[r*1.015,h-.005*escala],[r*1.037,h],[r*1.020,h+.004*escala],
+    [r*.969,h+.004*escala],[r*.955,h-.001*escala],[r*.951,h*.81],
+    [r*.95,.020*escala],[r*.89,.0075*escala],[0,.0075*escala]];
+  const vidro=torno(perfilVidro,'vidro',null,40);
+  const pos=vidro.geometry.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),d=Math.hypot(x,z);
+    if(d<r*.7||y<h*.81)continue;
+    const lobo=THREE.MathUtils.smoothstep(x/d,.89,.999);
+    const alto=THREE.MathUtils.smoothstep(y,h*.81,h);
+    pos.setXYZ(i,x+r*.195*lobo*alto,y+(.027*h)*lobo*alto,z*(1-.085*lobo*alto));
+  }
+  pos.needsUpdate=true;vidro.geometry.computeVertexNormals();
+  vidro.name='Béquer inteiro com bico vertedor incorporado';vidro.castShadow=false;g.add(vidro);
 
   if (graduado) g.add(graduacoes({ raio: r, altura: h * 0.68, y0: h * 0.16, n: 6 }));
 
   const perfilLiq = [
     [r * 0.92, yBase],
-    [r * 0.985, 0.015 * escala],
-    [r * 0.985, h * 0.96],
+    [r * 0.976, 0.017 * escala],
+    [r * 0.976, h * 0.96],
   ];
   const liq = liquidoTorno(
     perfilLiq,
@@ -620,13 +618,32 @@ export function frascoDrechsel({ escala = 1, getNivel = () => 0.45, getCor = () 
 /** Vidro de relógio côncavo (SiMoEns Zae). */
 export function vidroRelogio({ raio = 0.072, getCorGota = () => 0x6a3a1a, getVisivel = () => true, nome = 'Vidro de relógio' } = {}) {
   const g = grupo(nome);
-  const rEsf = raio * 2.1;
-  const prato = malha(new THREE.SphereGeometry(rEsf, 28, 14, 0, TAU, Math.PI * 0.85, Math.PI * 0.15), 'vidro');
-  prato.position.y = rEsf + 0.002;
+  // Perfil único e fechado: base externa, parede côncava, borda polida e face interna.
+  // A base não é coplanar ao tampo; a pequena marca de apoio fica abaixo do centro.
+  const concavidade = raio * .221, esp = raio*.034, apoio = raio*.018;
+  const curva = r => apoio + concavidade * (r / raio)**2;
+  const perfil = [[0, apoio], [raio*.17, apoio]];
+  for(let i=3;i<=13;i++){
+    const r = raio * i/13;
+    perfil.push([r,curva(r)-esp*.29]);
+  }
+  perfil.push([raio + esp*.20,curva(raio)+esp*.20],[raio-esp*.22,curva(raio)+esp*.82]);
+  for(let i=12;i>=0;i--){
+    const r=raio*i/13;
+    perfil.push([r,curva(r)+esp]);
+  }
+  const prato = torno(perfil,'vidro',null,36);
+  prato.name='Casca contínua do vidro de relógio';
+  prato.castShadow=false;
+  prato.receiveShadow=false;
   g.add(prato);
-  const gota = esfera(raio * 0.28, 'liquido', getCorGota());
-  gota.scale.y = 0.28;
-  gota.position.y = 0.007;
+  g.userData.alturaBorda = curva(raio)+esp;
+  const rGota = raio*.29, pisoGota = r => curva(r)+esp+.0007;
+  const perfilGota=[[0,pisoGota(0)],[rGota*.83,pisoGota(rGota*.83)],[rGota,pisoGota(rGota)+.0006],
+    [rGota*.92,pisoGota(rGota)+.003],[rGota*.62,pisoGota(rGota)+.0048],[0,pisoGota(rGota)+.0055]];
+  const gota = torno(perfilGota,'liquido',getCorGota(),22);
+  gota.name='Amostra dentro da concavidade';
+  gota.visible=!!getVisivel();gota.castShadow=false;
   g.add(gota);
   let corAnt = getCorGota();
   aoAtualizar(g, () => {
@@ -641,52 +658,57 @@ export function vidroRelogio({ raio = 0.072, getCorGota = () => 0x6a3a1a, getVis
 export function funilVidro({ escala = 1, nome = 'Funil de vidro' } = {}) {
   const g = grupo(nome);
   const s = escala;
-  const haste = malha(new THREE.CylinderGeometry(0.007 * s, 0.0055 * s, 0.095 * s, 14, 1, true), 'vidro');
-  haste.position.y = 0.048 * s;
-  g.add(haste);
-  const cone = malha(new THREE.CylinderGeometry(0.056 * s, 0.007 * s, 0.075 * s, 24, 1, true), 'vidro');
-  cone.position.y = 0.132 * s;
-  g.add(cone);
-  const borda = malha(new THREE.TorusGeometry(0.056 * s, 0.003 * s, 8, 24), 'vidro');
-  borda.rotation.x = Math.PI / 2;
-  borda.position.y = 0.17 * s;
-  g.add(borda);
+  const perfil=[[.0056,0],[.0063,.003],[.0070,.079],[.0079,.097],[.0147,.109],
+    [.0542,.167],[.0571,.171],[.0564,.174],[.0531,.174],[.0513,.170],
+    [.0125,.111],[.00515,.097],[.0050,.080],[.0045,.003],[.0046,0],[.0056,0]];
+  const conico=torno(perfil.map(([r,y])=>[r*s,y*s]),'vidro',null,30);
+  conico.name='Corpo contínuo do funil com haste e boca abertas';conico.castShadow=false;g.add(conico);
   return g;
 }
 
 /** Pisseta / frasco lavador LDPE translúcido com bico curvo (SiMoEns Hae). */
 export function pisseta({ escala = 1, corLiquido = 0xcfe8ff, corTampa = 0x1d58c8, nome = 'Pisseta (água destilada)' } = {}) {
-  const g = grupo(nome);
-  const s = escala;
-  const r = 0.042 * s, h = 0.155 * s;
-  const corpo = malha(new THREE.CylinderGeometry(r, r, h, 24), 'plasticoTranslucido');
-  corpo.position.y = h / 2;
-  g.add(corpo);
+  const g = grupo(nome), s = escala, r = .042 * s, h = .155 * s;
+  const perfil=[[0,.001*s],[r*.82,.001*s],[r*.95,.005*s],[r,.012*s],[r,h*.89],
+    [r*.966,h],[r*.84,h+.009*s],[r*.45,h+.022*s],[r*.43,h+.031*s],[r*.36,h+.031*s]];
+  const corpo = torno(perfil,'plasticoTranslucido',0xf1f6f9,32);
+  corpo.name='Corpo LDPE moldado em uma peça';
+  corpo.castShadow=false;g.add(corpo);
   const alcool = /[áa]lcool/i.test(nome);
-  const adesivo = etiquetaCurva({ perfil:[[r,0],[r,h]],yMin:h*.22,yMax:h*.75,titulo:alcool ? 'ÁLCOOL' : 'ÁGUA',
-    subtitulo:alcool ? 'ETÍLICO' : 'DESTILADA',faixa:alcool ? '#963238' : '#24649b',escalaTitulo:.42 });
+  const adesivo = etiquetaCurva({ perfil,yMin:h*.245,yMax:h*.729,titulo:alcool ? 'ÁLCOOL' : 'ÁGUA',
+    subtitulo:alcool ? 'ETÍLICO' : 'DESTILADA',faixa:alcool ? '#963238' : '#24649b',
+    fundo:alcool?'#fff0e9':'#eef6fb',escalaTitulo:.42, folga:.00155*s });
   const verso = adesivo.clone();
   verso.rotation.y = Math.PI;
   g.add(adesivo,verso);
-  const ombro = malha(new THREE.CylinderGeometry(r * 0.42, r, 0.025 * s, 24), 'plasticoTranslucido');
-  ombro.position.y = h + 0.0125 * s;
-  g.add(ombro);
-  const tampa = malha(new THREE.CylinderGeometry(r * 0.45, r * 0.45, 0.024 * s, 18), 'plasticoAzul', corTampa);
-  tampa.position.y = h + 0.036 * s;
-  g.add(tampa);
-  const liq = malha(new THREE.CylinderGeometry(r * 0.9, r * 0.9, h * 0.72, 20), 'liquido', corLiquido);
-  liq.position.y = h * 0.38;
-  liq.castShadow = false;
-  g.add(liq);
-  // Tubo pescador + bico dispensador curvo (CatmullRomCurve3 como SiMoEns Hae)
-  const curva = new THREE.CatmullRomCurve3([
-    V(0, 0.015 * s, 0),
-    V(0, h + 0.045 * s, 0),
-    V(0.008 * s, h + 0.095 * s, 0),
-    V(0.055 * s, h + 0.115 * s, 0),
-    V(0.092 * s, h + 0.088 * s, 0),
-  ]);
-  g.add(malha(new THREE.TubeGeometry(curva, 22, 0.0038 * s, 8, false), 'plasticoTranslucido'));
+  const tampada=torno([[0,h+.025*s],[r*.44,h+.025*s],[r*.49,h+.028*s],[r*.49,h+.046*s],
+    [r*.44,h+.049*s],[0,h+.049*s]],'plasticoAzul',corTampa,28);
+  tampada.name='Tampa rosqueada da pisseta';g.add(tampada);
+  const crista=new THREE.BoxGeometry(.00165*s,.014*s,.0025*s), t = new THREE.Object3D();
+  const friso = new THREE.InstancedMesh(crista,tampada.material,14);
+  for(let i=0;i<14;i++){
+    const a=i*TAU/14;
+    t.position.set(Math.sin(a)*r*.49,h+.037*s,Math.cos(a)*r*.49);
+    t.rotation.y=a;t.updateMatrix();friso.setMatrixAt(i,t.matrix);
+  }
+  friso.name='Ranhuras da tampa';friso.userData.matKey='plasticoAzul';friso.userData.cor=corTampa;
+  g.add(friso);
+  const liq=torno([[0,.009*s],[r*.81,.009*s],[r*.91,.021*s],
+    [r*.91,h*.693],[r*.89,h*.707],[r*.75,h*.69],[0,h*.683]],'liquido',corLiquido,24);
+  liq.name='Nível de líquido, sem atravessar o corpo';liq.castShadow=false;g.add(liq);
+  // O tubo começa dentro da tampa e tem uma saída própria; não há união coplanar com o plástico LDPE.
+  const pontos=[
+    V(0,h+.043*s,0),V(.002*s,h+.074*s,0),V(.022*s,h+.105*s,0),
+    V(.057*s,h+.108*s,0),V(.092*s,h+.088*s,0),
+  ];
+  const curva=new THREE.CatmullRomCurve3(pontos);
+  const bico=malha(new THREE.TubeGeometry(curva,22,.0041*s,9,false),'plasticoTranslucido',0xf0f4eb);
+  bico.name='Bico contínuo da pisseta';bico.castShadow=false;g.add(bico);
+  const corte=malha(new THREE.TorusGeometry(.00315*s,.0010*s,6,12),'plasticoTranslucido',0xdfe8e5);
+  corte.quaternion.setFromUnitVectors(V(0,0,1),curva.getTangent(1));
+  corte.position.copy(pontos.at(-1));g.add(corte);
+  const tubo=cilindro(.0026*s,.0026*s,h*.88,'plasticoTranslucido',0xe8f6ed,10);
+  tubo.name='Tubo interno de captação';tubo.castShadow=false;tubo.position.y=h*.562;g.add(tubo);
   return g;
 }
 
@@ -712,18 +734,23 @@ export function suporteUniversal({ altura = 0.85, comGarra = true, yGarra = 0.58
     parf.rotation.z = Math.PI / 2;
     parf.position.x = -0.022 * lado;
     gr.add(parf);
-    // Haste da garra até o eixo da bureta/balão
-    const br = cilindro(0.005, 0.005, 0.1, 'inox', null, 8);
-    br.rotation.z = Math.PI / 2;
-    br.rotation.y = -0.45 * lado;
-    br.position.set(0.045 * lado, 0, 0.022);
-    gr.add(br);
-    // Dedos da garra com revestimento azul antiderrapante (SiMoEns nI)
-    for (const ang of [-0.45, 0.45]) {
-      const dedo = caixa(0.042, 0.012, 0.01, 'plasticoAzul');
-      dedo.position.set(0.095 * lado, 0, 0.048 + ang * 0.028);
-      dedo.rotation.y = ang;
-      gr.add(dedo);
+    // Haste ligada ao fulcro em coordenadas locais; dedos saem da mesma articulação.
+    const raizHaste=V(.014*lado,0,.006), destino=V(.084*lado,0,.045);
+    const d=destino.clone().sub(raizHaste);
+    const br=cilindro(.006,.006,d.length()+.004,'inox',null,10);
+    br.position.copy(raizHaste).addScaledVector(d,.5);
+    br.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());
+    br.name='Haste da mufa até o pivô da garra';gr.add(br);
+    const eixoGarra=cilindro(.0125,.0125,.022,'inoxEscuro',null,12);
+    eixoGarra.position.copy(destino);eixoGarra.name='Pivô da garra';gr.add(eixoGarra);
+    for (const sign of [-1, 1]) {
+      const trilha=new THREE.CatmullRomCurve3([
+        V(.081*lado,0,.045+sign*.005),V(.105*lado,0,.045+sign*.016),V(.129*lado,0,.045+sign*.014)]);
+      const dedo=malha(new THREE.TubeGeometry(trilha,8,.0055,7,false),'inox');
+      dedo.name='Braço curvo da garra';gr.add(dedo);
+      const mordente=caixa(.021,.015,.010,'plasticoAzul');
+      mordente.name='Mordente de proteção';
+      mordente.position.set(.126*lado,0,.045+sign*.012);mordente.rotation.y=-sign*.17*lado;gr.add(mordente);
     }
   }
   return g;

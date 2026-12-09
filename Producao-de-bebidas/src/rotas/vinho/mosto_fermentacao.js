@@ -136,7 +136,7 @@ export const etapaDescuba = {
       leituras: () => [{ label: 'Curso', valor: `${Math.round(cursoPrensa() * 100)} %`, estado: 'info' }],
     };
     return {
-      celula: cel, layout: { vasos: { cuba: { x: -2, z: 0, raio: 0.7, altura: 1.2 }, pipa: { x: 2, z: 0, raio: 0.6, altura: 1.3, conico: true } } },
+      celula: cel, layout: { vasos: { cuba: { x: -2, z: 0, raio: 0.7, altura: 1.2 }, pipa: { x: 2, z: 0, raio: 0.6, altura: 1.3, conico: true, suspiro: true } } },
       extras: comPrensa ? [{ obj: pr, maquina: controlePrensa }] : [],
       pontos: [pontoVaso(cel, 'pipa', 'vinho-pipa', 'Vinho na pipa')],
       tempo: { titulo: 'Fermentação na pipa', botoes: [24, 48] },

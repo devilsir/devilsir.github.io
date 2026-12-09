@@ -1,0 +1,49 @@
+.tempo-icone {
+  --tempo-tamanho: 3.05rem;
+  --tempo-fundo: #162724;
+  --tempo-contraste: #95afa8;
+  flex: 0 0 auto;
+  inline-size: var(--tempo-tamanho);
+  block-size: var(--tempo-tamanho);
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  border: 1px solid color-mix(in srgb,var(--tempo-contraste) 48%,transparent);
+  border-radius: .72rem;
+  background: radial-gradient(circle at 22% 18%,color-mix(in srgb,var(--tempo-contraste) 18%,transparent),transparent 74%),var(--tempo-fundo);
+}
+.tempo-icone[data-compacto] { --tempo-tamanho: 1.96rem; border-radius:.55rem; }
+.tempo-icone[data-tempo="aberto"],.tempo-icone[data-tempo="calor"] { --tempo-contraste:#ecc480; }
+.tempo-icone[data-tempo="estiagem"] { --tempo-contraste:#e6ac7b; --tempo-fundo:#32251e; }
+.tempo-icone[data-tempo="chuva"] { --tempo-contraste:#a1d8f0; --tempo-fundo:#122b38; }
+.tempo-icone[data-tempo="temporal"] { --tempo-contraste:#c8baef; --tempo-fundo:#22283a; }
+.tempo-icone > svg, .agro-previsao .tempo-icone > svg {
+  display: block;
+  inline-size: 100%; block-size: 100%;
+  overflow: visible;
+}
+.agro-previsao .tempo-icone { --tempo-tamanho:2.05rem; opacity:1; }
+.tempo-sol { stroke:#ffdb91; }
+.tempo-sol-miolo { fill:#bd8244; fill-opacity:.52; }
+.tempo-brisa { stroke:#90cbbc; opacity:.72; }
+.tempo-quente,.tempo-terra { stroke:#efaa75; }
+.tempo-nuvem { fill:#405a70; stroke:#b7d5e7; }
+[data-tempo="temporal"] .tempo-nuvem { fill:#505172; stroke:#cec9f1; }
+.tempo-agua { stroke:#83d4f5; }
+.tempo-raio { fill:#ead496; stroke:#fff0b5; stroke-width:.72; }
+.tempo-estacao { --tempo-estacao-cor:#f0c078; }
+[data-estacao="outono"] .tempo-estacao { --tempo-estacao-cor:#eabd97; }
+[data-estacao="inverno"] .tempo-estacao { --tempo-estacao-cor:#c7e8fe; }
+[data-estacao="primavera"] .tempo-estacao { --tempo-estacao-cor:#bbebac; }
+.tempo-estacao-fundo { fill:#1b2a28; stroke:var(--tempo-estacao-cor); stroke-opacity:.7; stroke-width:.78; }
+.tempo-estacao-sinal { stroke:var(--tempo-estacao-cor); stroke-width:.93; }
+@media (prefers-reduced-motion:no-preference) {
+  .tempo-icone[data-animado] .tempo-raios { transform-box:fill-box; transform-origin:center; animation:tempo-girar 24s linear infinite; }
+  .tempo-icone[data-animado] .tempo-ondas { animation:tempo-ondular 2.7s ease-in-out infinite alternate; }
+  .tempo-icone[data-animado] .tempo-gotas { animation:tempo-pingar 1.8s ease-in-out infinite alternate; }
+  .tempo-icone[data-animado] .tempo-raio { animation:tempo-energia 3.2s ease-in-out infinite alternate; }
+}
+@keyframes tempo-girar { to { transform:rotate(360deg); } }
+@keyframes tempo-ondular { from { transform:translateX(-.65px); } to { transform:translateX(.65px); } }
+@keyframes tempo-pingar { from { opacity:.64; transform:translateY(-.65px); } to { opacity:1; transform:translateY(.7px); } }
+@keyframes tempo-energia { from { opacity:.8; } to { opacity:1; } }

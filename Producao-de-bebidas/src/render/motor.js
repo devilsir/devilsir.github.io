@@ -3,6 +3,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { atualizarArvore } from './kit.js';
 import { DetalheCena } from './detalhe.js';
+import {adaptarResolucao,desempenhoEfetivo,gravarDesempenho,lerDesempenho,normalizarDesempenho,proximoQuadro} from './desempenho.js';
 import { montarLuzes, gerarAmbienteReflexo, TEMAS, aplicarTema, definirTema, temaAtual, aplicarCorte } from './temas.js';
 
 export const QUALIDADE = {
@@ -23,6 +24,11 @@ export class Motor {
     const qualidade = localStorage.getItem('dtc.qualidade');
     this.qualidade = Object.hasOwn(QUALIDADE,qualidade) ? qualidade : 'media';
     this.definirRaioDetalheNPC(localStorage.getItem('dtc.raioDetalheNPC') ?? 8);
+    this.desempenho=lerDesempenho();
+    this._escala3d=null;
+    this._amostra3d={n:0,dt:0,cpu:0,desde:0};
+    this._rendAtual=null;
+    this._ultimoSombra=-Infinity;
     this.luzes = 'estudio';
     this.labEscuro = localStorage.getItem('dtc.labTema') !== 'claro';
     this.corte = false;
@@ -59,7 +65,7 @@ export class Motor {
     this._pipV = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scl: new THREE.Vector3(), off: new THREE.Vector3() };
     this.criarRenderer();
     this.cena.background = new THREE.Color(TEMAS[temaAtual()].fundo);
-    montarLuzes(this.cena, this.luzes, QUALIDADE[this.qualidade].sombras);
+    this.configurarVisual();
     this.atualizarReflexos();
     this.raio = new THREE.Raycaster();
     this.ligarEntrada();
@@ -74,7 +80,8 @@ export class Motor {
       this.renderer.domElement.remove();
     }
     this.renderer = new THREE.WebGLRenderer({ antialias: q.aa, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.px));
+    this._escala3d=null;this._tamanhoRender='';
+    this.aplicarResolucao(this.visualEfetivo().resolucao);
     this.renderer.shadowMap.enabled = q.sombras;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -87,27 +94,68 @@ export class Motor {
   }
   atualizarReflexos() {
     if (this._envRT) { this._envRT.dispose(); this._envRT = null; }
-    if (temaAtual() === 'realista') {
+    if (temaAtual() === 'realista' && this.visualEfetivo().reflexos) {
       this._envRT = gerarAmbienteReflexo(this.renderer, this.luzes);
       this.cena.environment = this._envRT?.texture || null;
     } else {
       this.cena.environment = null;
     }
   }
+  visualEfetivo() {
+    return desempenhoEfetivo(this.qualidade,this.desempenho,{lab:!!this.estacao?.lab3d,
+      orbital:!this.estacao?.explorador?.ativo,pip:!!this._pip3d,dpr:window.devicePixelRatio||1});
+  }
+  aplicarResolucao(valor) {
+    if(this._escala3d===valor)return;
+    this._escala3d=valor;
+    this.renderer.setPixelRatio(valor);
+    this.invalidarQuadroMenu();
+  }
+  redefinirMedicao() {
+    this._escalaPendente=null;
+    this._amostra3d={n:0,dt:0,cpu:0,desde:performance.now()};
+    this._rendAtual=null;
+  }
   definirQualidade(q) {
-    if (!Object.hasOwn(QUALIDADE,q) || q === this.qualidade) return;
-    const recriar = QUALIDADE[this.qualidade].aa !== QUALIDADE[q].aa;
-    this.qualidade = q; localStorage.setItem('dtc.qualidade', q);
-    if (recriar) {
-      this.criarRenderer();
-      this.ligarEntrada();
-      this.atualizarReflexos();
-    } else {
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,QUALIDADE[q].px));
-      this.redimensionar();
-    }
+    if(!Object.hasOwn(QUALIDADE,q)||q===this.qualidade)return;
+    // Não recria o canvas: interação, captura e joystick permanecem conectados.
+    // Antialias nativo é próprio do contexto e segue o perfil na próxima abertura.
+    this.qualidade=q;localStorage.setItem('dtc.qualidade',q);
+    this.aplicarResolucao(this.visualEfetivo().resolucao);
     this.configurarVisual();
-    this.estacao?.explorador?.rotularCamera();
+    this.redefinirMedicao();
+  }
+  definirDesempenho(opcoes) {
+    const anterior=this.desempenho;
+    this.desempenho=normalizarDesempenho(opcoes==null?null:{...anterior,...opcoes});
+    gravarDesempenho(this.desempenho);
+    const antigo=desempenhoEfetivo(this.qualidade,anterior,{dpr:window.devicePixelRatio||1});
+    const visual=this.visualEfetivo();
+    this.aplicarResolucao(visual.resolucao);
+    this.configurarVisual();
+    if(antigo.reflexos!==visual.reflexos)this.atualizarReflexos();
+    this.redefinirMedicao();
+  }
+  diagnostico3D() {
+    return this._rendAtual?{...this._rendAtual}:null;
+  }
+  medirRender(tempo,visual) {
+    const a=this.anim,m=this._amostra3d;
+    if(a.frameFixo!=null||a.dt<=0)return;
+    m.n++;m.dt+=Math.max(a.dt,this._dtQuadroReal||0);m.cpu+=tempo;
+    const agora=performance.now();
+    if(!m.desde)m.desde=agora;
+    if(agora-m.desde<1250||m.n<4)return;
+    const {render,memory}=this.renderer.info,canvas=this.renderer.domElement;
+    this._rendAtual={fps:m.n/m.dt,submissaoMs:m.cpu/m.n,desenhos:render.calls,triangulos:render.triangles,
+      texturas:memory.textures,geometrias:memory.geometries,largura:canvas.width,altura:canvas.height,
+      escala:this._escala3d,sombras:visual.sombras};
+    if(visual.adaptavel){
+      const alvo=visual.resolucao,meta=1000/(visual.fps||60);
+      const proxima=adaptarResolucao(this._escala3d,alvo,m.dt*1000/m.n,meta);
+      if(proxima!==this._escala3d)this._escalaPendente=proxima;
+    }
+    this._amostra3d={n:0,dt:0,cpu:0,desde:agora};
   }
   definirRaioDetalheNPC(valor) {
     const raio = Number(valor);
@@ -140,18 +188,22 @@ export class Motor {
   }
   configurarVisual(forcarLuzes = false) {
     this.invalidarQuadroMenu();
-    const emLab = !!this.estacao?.lab3d;
     const escuro = this.labEscuroAtivo;
     const luz = this.estacao?.mercado ? 'vinicola' : escuro ? 'laboratorio' : this.luzes;
-    const sombras = emLab ? this.qualidade === 'alta' : QUALIDADE[this.qualidade].sombras;
-    const assinatura = `${luz}:${sombras}`;
+    const vis=this.visualEfetivo(),sombras=vis.sombras!=='off';
+    const assinatura=luz+':'+vis.sombras;
     if (forcarLuzes || this._perfilLuz !== assinatura) {
       montarLuzes(this.cena, luz, sombras);
-      this._perfilLuz = assinatura;
+      this._perfilLuz=assinatura;
+      const mapa=vis.sombras==='leve'?1024:2048;
+      this.cena.getObjectByName('luzes')?.traverse(o=>{if(o.castShadow&&o.shadow)o.shadow.mapSize.set(mapa,mapa);});
+      this._ultimoSombra=-Infinity;
+      this.renderer.shadowMap.needsUpdate=true;
     }
-    this.renderer.shadowMap.enabled = sombras;
+    this.renderer.shadowMap.enabled=sombras;
+    this.renderer.shadowMap.autoUpdate=vis.sombras==='detalhe';
     this.renderer.toneMappingExposure = escuro ? 0.77 : 1.06;
-    this.renderer.transmissionResolutionScale = emLab ? 0.5 : 1;
+    this.renderer.transmissionResolutionScale=vis.vidro;
     this.cena.environmentIntensity = escuro ? 0.42 : 1;
     this.cena.background = new THREE.Color(escuro ? 0x132531 : TEMAS[temaAtual()].fundo);
   }
@@ -159,8 +211,12 @@ export class Motor {
   redimensionar() {
     this.invalidarQuadroMenu();
     const w = this.container.clientWidth || 800, h = this.container.clientHeight || 600;
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    const tamanho=w+'x'+h,dpr=window.devicePixelRatio||1;
+    if(this._ultimoDpr!==dpr){this._ultimoDpr=dpr;this.aplicarResolucao(this.visualEfetivo().resolucao);}
+    if(tamanho!==this._tamanhoRender){
+      this._tamanhoRender=tamanho;this.renderer.setSize(w,h,false);
+      this.camera.aspect=w/h;this.camera.updateProjectionMatrix();
+    }
   }
   /** Define ou remove uma janela 3D macro (picture-in-picture real renderizada pelo mesmo WebGLRenderer). */
   definirPip3D(cfg) {
@@ -181,6 +237,7 @@ export class Motor {
       this.estacao.dispose?.();
     }
     this.estacao = est;
+    this.redefinirMedicao();
     if (!est) { this.configurarVisual(); return; }
     this.cena.add(est.grupo);
     est.grupo.updateMatrixWorld(true);
@@ -416,6 +473,7 @@ export class Motor {
       if (ptrs.size === 0) el.style.cursor = this._hoverInfo ? 'pointer' : 'grab';
     };
     el.addEventListener('pointerup', fim); el.addEventListener('pointercancel', fim);
+    el.addEventListener('lostpointercapture',e=>{if(ptrs.has(e.pointerId))fim(e);});
     el.addEventListener('pointerleave', () => { if (ptrs.size === 0) this.limparHover(); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
@@ -469,7 +527,7 @@ export class Motor {
     const a = this.anim;
     const menuAberto = this.pausaPorMenu?.();
     if (menuAberto && !this._menuPausado) {
-      this.estacao?.explorador?.comandos.clear();
+      this.estacao?.explorador?.limparMovimento?.();
       this._cancelarSegurar();
       this.invalidarQuadroMenu();
     }
@@ -488,7 +546,10 @@ export class Motor {
     this.estacao?.explorador?.antesQuadro(a);
     this.atualizarCamera(a.dt);
     a.camera = this.camera;
-    a.raioDetalheNPC = this.raioDetalheNPC;
+    const visual=this.visualEfetivo();
+    a.raioDetalheNPC=this.raioDetalheNPC;
+    a.efeitos=visual.efeitos;
+    this._dtQuadroReal=dtReal;
     this.aoQuadro?.(a);
     if (this.pausaCena) { this.renderer.render(this.cena,this.camera); return; }
     if (this.estacao) {
@@ -523,6 +584,7 @@ export class Motor {
         if (fixo || a.t >= cacheLab.proximoRotulo) {
           cacheLab.proximoRotulo = a.t + .12;
           for (const rotulo of cacheLab.rotulosProximos) {
+            if (!this._visivelNaCena(rotulo.parent)) continue;
             rotulo.getWorldPosition(this._posRotulo);
             rotulo.visible = this._posRotulo.distanceToSquared(this.camera.position) <= rotulo.userData.distanciaRotulo ** 2;
           }
@@ -534,7 +596,17 @@ export class Motor {
       this._proximaMarcaGuia = a.t + .16;
       this.atualizarMarcaGuia();
     }
-    this.renderer.render(this.cena, this.camera);
+    if(this._escalaPendente!=null){
+      if(a.frameFixo==null&&visual.adaptavel)this.aplicarResolucao(this._escalaPendente);
+      this._escalaPendente=null;
+    }
+    if(visual.sombras==='leve'&&(a.frameFixo!=null||a.t-this._ultimoSombra>=.05)){
+      this.renderer.shadowMap.needsUpdate=true;
+      this._ultimoSombra=a.t;
+    }
+    const medir=performance.now();
+    this.renderer.render(this.cena,this.camera);
+    this.medirRender(performance.now()-medir,visual);
     this._renderPip3D();
   }
   _renderPip3D() {
@@ -571,26 +643,43 @@ export class Motor {
     this._pipCam.updateProjectionMatrix();
 
     const fundo = this.cena.background;
-    this.cena.background = this._pipFundo;
-    this.renderer.setScissorTest(true);
-    this.renderer.setScissor(rect.vx, rect.vy, rect.vw, rect.vh);
-    this.renderer.setViewport(rect.vx, rect.vy, rect.vw, rect.vh);
-    this.renderer.render(this.cena, this._pipCam);
-    this.cena.background = fundo;
-    this.renderer.setScissorTest(false);
-    this.renderer.setViewport(0, 0, W, H);
+    const atualizarCena = this.cena.matrixWorldAutoUpdate;
+    const sombras = this.renderer.shadowMap;
+    const sombrasAuto = sombras.autoUpdate, sombrasPendentes = sombras.needsUpdate;
+    // A vista principal já atualizou as matrizes e sombras. A macro só muda
+    // de câmera/layers; não precisa repetir a preparação da cena inteira.
+    try {
+      this.cena.background = this._pipFundo;
+      this.cena.matrixWorldAutoUpdate = false;
+      sombras.autoUpdate = sombras.needsUpdate = false;
+      this.renderer.setScissorTest(true);
+      this.renderer.setScissor(rect.vx, rect.vy, rect.vw, rect.vh);
+      this.renderer.setViewport(rect.vx, rect.vy, rect.vw, rect.vh);
+      this.renderer.render(this.cena, this._pipCam);
+    } finally {
+      this.cena.background = fundo;
+      this.cena.matrixWorldAutoUpdate = atualizarCena;
+      sombras.autoUpdate = sombrasAuto;
+      sombras.needsUpdate = sombrasPendentes;
+      this.renderer.setScissorTest(false);
+      this.renderer.setViewport(0, 0, W, H);
+    }
     pip.onHud?.();
   }
   iniciar() {
     if (this.rodando || document.hidden || this.anim.frameFixo != null) return;
     this.rodando = true;
-    let ant = performance.now();
-    const loop = (agora) => {
-      if (!this.rodando) return;
-      const decorrido = agora - ant;
-      const labOrbital = this.estacao?.lab3d && !this.estacao.explorador?.ativo && !this._pip3d && this.qualidade !== 'alta';
-      if (!labOrbital || decorrido >= 31) { this.quadro(decorrido / 1000); ant = agora; }
-      this.raf = requestAnimationFrame(loop);
+    let ant=performance.now(),prazo=ant,modo=-1;
+    const loop=(agora)=>{
+      if(!this.rodando)return;
+      const visual=this.visualEfetivo();
+      const menu=this.pausaPorMenu?.()&&!this.editorCena;
+      const novo=menu?20:visual.fps;
+      if(novo!==modo){modo=novo;prazo=agora;}
+      const gatilho=proximoQuadro(novo,agora,prazo);
+      prazo=gatilho.prazo;
+      if(gatilho.rodar){this.quadro(Math.max(0,agora-ant)/1000);ant=agora;}
+      this.raf=requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -602,6 +691,7 @@ export class Motor {
     const tNovo = frame / fps;
     a.dt = a.frameFixo == null ? 1 / fps : Math.max(0, tNovo - a.t);
     a.frameFixo = frame; a.t = tNovo;
+    this.aplicarResolucao(this.visualEfetivo().resolucao);
     this.quadro(0);
   }
   liberarQuadro() { this.anim.frameFixo = null; this.iniciar(); }

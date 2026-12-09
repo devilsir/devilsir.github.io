@@ -549,7 +549,10 @@ export function montarLuzes(cena, nome = 'estudio', sombras = true) {
   }
   for (const luz of g.children) if (luz.isLight) luz.layers.enable(1);
   const velho = cena.getObjectByName('luzes');
-  if (velho) cena.remove(velho);
+  if (velho) {
+    velho.traverse(obj=>obj.shadow?.dispose());
+    cena.remove(velho);
+  }
   cena.add(g);
   return g;
 }
@@ -558,7 +561,6 @@ export function montarLuzes(cena, nome = 'estudio', sombras = true) {
 export function gerarAmbienteReflexo(renderer, nome = 'estudio') {
   if (!renderer) return null;
   const pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
   const envCena = new THREE.Scene();
 
   const fundo = nome === 'noite' ? 0x101824 : nome === 'sol' ? 0xd9e2ec : 0xd6cfc0;
@@ -588,8 +590,15 @@ export function gerarAmbienteReflexo(renderer, nome = 'estudio') {
   chao.position.y = -2.8;
   envCena.add(chao);
 
-  const rt = pmrem.fromScene(envCena, 0.035);
-  pmrem.dispose();
+  const geometrias=new Set(),materiais=new Set();
+  envCena.traverse(o=>{if(o.isMesh){geometrias.add(o.geometry);materiais.add(o.material);}});
+  let rt;
+  try {rt=pmrem.fromScene(envCena,0.035);}
+  finally {
+    pmrem.dispose();
+    for(const g of geometrias)g.dispose();
+    for(const m of materiais)m.dispose();
+  }
   return rt;
 }
 

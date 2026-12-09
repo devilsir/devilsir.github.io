@@ -178,7 +178,7 @@ export function plantarArvore(pontos,x,z,copa) {
   return true;
 }
 
-export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = true, animar = true, sol = [18,13.8,-96], haloSuave = false, ciclo = false } = {}) {
+export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = true, animar = true, sol = [18,13.8,-96], haloSuave = false, ciclo = false, recuarRelevo = false } = {}) {
   const g = grupo('Céu, Nuvens e Floresta');
   g.userData.ignorarRaio = true;
 
@@ -388,20 +388,62 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
     [-64, 38, 26, 8.5, 0x4a763a],
     [0, 74, 36, 10.5, 0x4e7940],
     // Cadeia de montanhas distantes em perspectiva atmosférica azulada
-    [-62, -96, 46, 22, 0x5c8470],
-    [18, -104, 52, 26, 0x567d70],
-    [88, -74, 48, 23, 0x608876],
+    [-62, -96, 46, 22, 0x5c8470, true],
+    [18, -104, 52, 26, 0x567d70, true],
+    [88, -74, 48, 23, 0x608876, true],
   ];
-  for (const [hx, hz, hr, hh, cor] of colinas) {
+  const terrenos = [];
+  for (const [origemX, origemZ, hr, hh, cor, distante = false] of colinas) {
+    let hx = origemX, hz = origemZ;
+    if (recuarRelevo && excluir) {
+      const rx = hr*1.45, rz = hr*.95, folga = 1.8;
+      const [x0,x1,z0,z1] = [excluir.xMin-folga,excluir.xMax+folga,excluir.zMin-folga,excluir.zMax+folga];
+      const dx = (hx-THREE.MathUtils.clamp(hx,x0,x1))/rx;
+      const dz = (hz-THREE.MathUtils.clamp(hz,z0,z1))/rz;
+      if (dx*dx+dz*dz < 1) {
+        // Recuar o horizonte, sem recortar a malha nem deixar a plantação entrar na encosta.
+        const opcoes = [[x0-rx,hz],[x1+rx,hz],[hx,z0-rz],[hx,z1+rz]];
+        [hx,hz] = opcoes.sort(([a,b],[c,d])=>Math.abs(a-hx)+Math.abs(b-hz)-Math.abs(c-hx)-Math.abs(d-hz))[0];
+      }
+    }
     const colM = new THREE.Mesh(
       new THREE.SphereGeometry(hr, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2),
       new THREE.MeshStandardMaterial({ color: cor, roughness: 0.96, metalness: 0 }),
     );
     colM.scale.set(1.45, hh / hr, 0.95);
     colM.position.set(hx, -0.35, hz);
+    colM.name = distante ? 'Montanha distante' : 'Colina arborizável';
+    colM.userData.neveSuperficie='colina';
     colM.userData.ignorarRaio = true;
     g.add(colM);
+    colM.updateMatrixWorld(true);
+    terrenos.push({x:hx,z:hz,rx:colM.scale.x*hr,rz:colM.scale.z*hr,altura:hh,base:colM.position.y,distante,malha:colM});
   }
+
+  // O elipsoide circunscreve a malha: serve de limite conservador para o volume da copa.
+  // A altura exata do tronco vem da própria malha triangulada, para não flutuar nas encostas.
+  const qTerreno = (t,x,z,margem) =>
+    (Math.max(0,Math.abs(x-t.x)-margem)/t.rx)**2 + (Math.max(0,Math.abs(z-t.z)-margem)/t.rz)**2;
+  const raioSolo = new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
+  const intersecoes = [];
+  const baseDaArvore = (x,z,copa,escala,folhagemMinima) => {
+    let y = 0, vizinhaMaisAlta = 0, bordaDoTronco = 0;
+    for (const t of terrenos) {
+      const qCopa = qTerreno(t,x,z,copa+.15);
+      if (qCopa >= 1) continue;
+      if (t.distante) return null;
+      vizinhaMaisAlta = Math.max(vizinhaMaisAlta,t.base+t.altura*Math.sqrt(1-qCopa));
+      const qTronco = qTerreno(t,x,z,.28*escala);
+      if (qTronco < 1) bordaDoTronco = Math.max(bordaDoTronco,t.base+t.altura*Math.sqrt(1-qTronco));
+      if (qTerreno(t,x,z,0) >= 1) continue;
+      raioSolo.ray.origin.set(x,40,z);
+      intersecoes.length = 0;
+      raioSolo.intersectObject(t.malha,false,intersecoes);
+      if (intersecoes.length) y = Math.max(y,intersecoes[0].point.y);
+    }
+    if (vizinhaMaisAlta > y+folhagemMinima || bordaDoTronco > y+.55*escala) return null;
+    return y;
+  };
 
   // 5) Floresta 3D densa no entorno e no horizonte (Pinheiros em 3 camadas + Árvores de copa frondosa + Ipês floridos!)
   const OBJ = new THREE.Object3D();
@@ -421,8 +463,11 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
     const x = Math.cos(a) * rad * 1.15;
     const z = Math.sin(a) * rad * 0.98 - 8;
     const sc = .72+((i*19)%10)*.085;
-    if (!fora(x,z,1.45*sc) || !plantarArvore(arvoredo,x,z,1.45*sc)) continue;
-    ptsPin.push({ x, z, sc, yaw: (i * 1.3) % 6.28 });
+    const copa = 1.45*sc;
+    if (!fora(x,z,copa)) continue;
+    const y = baseDaArvore(x,z,copa,sc,1.22*sc);
+    if (y === null || !plantarArvore(arvoredo,x,z,copa)) continue;
+    ptsPin.push({ x, y, z, sc, yaw: (i * 1.3) % 6.28 });
   }
   const nPin = ptsPin.length;
   const pinTr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.24, 2.2, 6), new THREE.MeshStandardMaterial({ color: 0x5b3d24, roughness: 0.95 }), nPin);
@@ -430,12 +475,14 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
   const pinC2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.12, 2.5, 7), new THREE.MeshStandardMaterial({ color: 0x2d6433, roughness: 0.86 }), nPin);
   const pinC3 = new THREE.InstancedMesh(new THREE.ConeGeometry(0.75, 2.0, 7), new THREE.MeshStandardMaterial({ color: 0x39783c, roughness: 0.85 }), nPin);
   [pinTr, pinC1, pinC2, pinC3].forEach((im) => { im.userData.ignorarRaio = true; });
-  ptsPin.forEach(({ x, z, sc, yaw }, i) => {
-    OBJ.position.set(x, 1.05 * sc, z); OBJ.rotation.set(0, yaw, 0); OBJ.scale.setScalar(sc); OBJ.updateMatrix();
+  pinTr.name = 'Troncos das coníferas';
+  for(const folha of [pinC1,pinC2,pinC3])folha.userData.neveSuperficie='copa';
+  ptsPin.forEach(({ x, y, z, sc, yaw }, i) => {
+    OBJ.position.set(x, y + 1.05 * sc, z); OBJ.rotation.set(0, yaw, 0); OBJ.scale.setScalar(sc); OBJ.updateMatrix();
     pinTr.setMatrixAt(i, OBJ.matrix);
-    OBJ.position.set(x, 2.75 * sc, z); OBJ.updateMatrix(); pinC1.setMatrixAt(i, OBJ.matrix);
-    OBJ.position.set(x, 4.15 * sc, z); OBJ.updateMatrix(); pinC2.setMatrixAt(i, OBJ.matrix);
-    OBJ.position.set(x, 5.35 * sc, z); OBJ.updateMatrix(); pinC3.setMatrixAt(i, OBJ.matrix);
+    OBJ.position.set(x, y + 2.75 * sc, z); OBJ.updateMatrix(); pinC1.setMatrixAt(i, OBJ.matrix);
+    OBJ.position.set(x, y + 4.15 * sc, z); OBJ.updateMatrix(); pinC2.setMatrixAt(i, OBJ.matrix);
+    OBJ.position.set(x, y + 5.35 * sc, z); OBJ.updateMatrix(); pinC3.setMatrixAt(i, OBJ.matrix);
   });
   g.add(pinTr, pinC1, pinC2, pinC3);
 
@@ -447,8 +494,11 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
     const x = Math.cos(a) * rad * 1.12;
     const z = Math.sin(a) * rad * 0.96 - 6;
     const sc = .78+((i*23)%10)*.085;
-    if (!fora(x,z,1.79*sc) || !plantarArvore(arvoredo,x,z,1.79*sc)) continue;
-    ptsCop.push({ x, z, sc, yaw: i * 0.9, ipe: i % 17 === 0 ? 1 : i % 29 === 0 ? 2 : 0 });
+    const copa = 1.79*sc;
+    if (!fora(x,z,copa)) continue;
+    const y = baseDaArvore(x,z,copa,sc,1.66*sc);
+    if (y === null || !plantarArvore(arvoredo,x,z,copa)) continue;
+    ptsCop.push({ x, y, z, sc, yaw: i * 0.9, ipe: i % 17 === 0 ? 1 : i % 29 === 0 ? 2 : 0 });
   }
   const nCop = ptsCop.length;
   const copTr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.28, 2.4, 6), new THREE.MeshStandardMaterial({ color: 0x624429, roughness: 0.94 }), nCop);
@@ -456,12 +506,14 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
   const copFol2 = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.12, 0), new THREE.MeshStandardMaterial({ color: 0x4c8e3c, roughness: 0.86 }), nCop);
   const cVerde1 = new THREE.Color(0x3a7633), cVerde2 = new THREE.Color(0x4b8d3c), cIpeAm = new THREE.Color(0xf2c22e), cIpeRs = new THREE.Color(0xe67eb0);
   [copTr, copFol, copFol2].forEach((im) => { im.userData.ignorarRaio = true; });
-  ptsCop.forEach(({ x, z, sc, yaw, ipe }, i) => {
-    OBJ.position.set(x, 1.15 * sc, z); OBJ.rotation.set(0, yaw, 0); OBJ.scale.setScalar(sc); OBJ.updateMatrix();
+  copTr.name = 'Troncos das árvores de copa larga';
+  for(const folha of [copFol,copFol2])folha.userData.neveSuperficie='copa';
+  ptsCop.forEach(({ x, y, z, sc, yaw, ipe }, i) => {
+    OBJ.position.set(x, y + 1.15 * sc, z); OBJ.rotation.set(0, yaw, 0); OBJ.scale.setScalar(sc); OBJ.updateMatrix();
     copTr.setMatrixAt(i, OBJ.matrix);
-    OBJ.position.set(x, 3.15 * sc, z); OBJ.scale.set(sc * 1.15, sc * 0.9, sc * 1.1); OBJ.updateMatrix();
+    OBJ.position.set(x, y + 3.15 * sc, z); OBJ.scale.set(sc * 1.15, sc * 0.9, sc * 1.1); OBJ.updateMatrix();
     copFol.setMatrixAt(i, OBJ.matrix);
-    OBJ.position.set(x + Math.cos(yaw) * 0.7 * sc, 3.85 * sc, z + Math.sin(yaw) * 0.7 * sc); OBJ.scale.setScalar(sc * 0.9); OBJ.updateMatrix();
+    OBJ.position.set(x + Math.cos(yaw) * 0.7 * sc, y + 3.85 * sc, z + Math.sin(yaw) * 0.7 * sc); OBJ.scale.setScalar(sc * 0.9); OBJ.updateMatrix();
     copFol2.setMatrixAt(i, OBJ.matrix);
     const colA = ipe === 1 ? cIpeAm : ipe === 2 ? cIpeRs : (i % 2 === 0 ? cVerde1 : cVerde2);
     copFol.setColorAt(i, colA);
@@ -1010,6 +1062,7 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
     const lajeTeto = caixa(largura + 0.45, 0.16, profTotal + 0.45, 'parede');
     lajeTeto.position.set(0, h + 0.08, zMid);
     lajeTeto.castShadow = false;
+    lajeTeto.userData.neveSuperficie='telhado';
     tetoG.add(lajeTeto);
     // Perfis longitudinais e transversais do forro modular acústico + 3 grelhas de insuflamento HVAC
     for (let gx = -6; gx <= 6; gx += 3) {

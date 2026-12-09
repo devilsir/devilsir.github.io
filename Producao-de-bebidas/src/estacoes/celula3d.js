@@ -5,6 +5,7 @@ import { tanque, bomba, valvula, tubo, manometro, agitador, queimador, visorText
 import { round } from '../sim/chem.js';
 import { corLiquido } from '../sim/cores.js';
 import { frascoReagenteSolido, frascoReagenteLiquido, sacoInsumo, tigelaBotanicos } from './reagentes.js';
+import { tampaComSuspiro } from './maquinas/suspiro_fermentacao.js';
 
 /** Cria uma pequena bancada lateral com reagentes/insumos reais (sólidos/líquidos) quando o vaso possui dosagens. */
 function propsDosagem(v, raio, x, z) {
@@ -71,12 +72,19 @@ export function montarCelula(cel, layout, { app, corDe = corLiquido } = {}) {
     if (L.oculto) continue;
     const raio = L.raio ?? 0.6;
     const altura = L.altura ?? 1.5;
-    const t = tanque({ nome: v.nome, raio, altura, conico: L.conico, aberto: v.aberto || L.aberto, chave: L.chave ?? 'inox', pernas: L.pernas ?? true, getNivel: () => cel.nivel(id), getCor: () => corDe(v.props, v), maquina: `vaso:${id}` });
+    const aberto = !!(v.aberto || L.aberto);
+    const temSuspiro = !!L.suspiro && !aberto;
+    const t = tanque({ nome: v.nome, raio, altura, conico: L.conico, aberto, tampa: !temSuspiro, chave: L.chave ?? 'inox', pernas: L.pernas ?? true, getNivel: () => cel.nivel(id), getCor: () => corDe(v.props, v), maquina: `vaso:${id}` });
+    if (temSuspiro) {
+      const tampa = tampaComSuspiro({raio,getAtividade:()=>v.vol>.1 ? v.taxaCO2??0 : 0});
+      tampa.position.y = t.userData.topo;
+      t.add(tampa);
+    }
     t.position.set(L.x ?? 0, 0, L.z ?? 0);
     raiz.add(t);
     clicavel(t, `vaso:${id}`, null, v.nome);
     const r = rotulo(v.nome, { escala: Math.min(0.22, 0.08 + raio * 0.16) });
-    r.position.set(0, t.userData.topo + 0.36, 0);
+    r.position.set(0, t.userData.topo + (temSuspiro ? .56 : .36), 0);
     t.add(r);
 
     // Painel digital do vaso: volume e temperatura simulados

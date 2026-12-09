@@ -1,6 +1,6 @@
 import { PointLight } from '../../../vendor/three.module.js';
-import { aoAtualizar, caixa, cilindro, grupo, interativo, rotulo, torno, tubo, V, visorTexto } from '../../render/kit.js';
-import { etiqueta3D } from '../etiqueta3d.js';
+import { aoAtualizar, caixa, cilindro, grupo, grupoOcultavel, interativo, rotulo, torno, tubo, V, visorTexto } from '../../render/kit.js';
+import { etiqueta3D, etiquetaCurva } from '../etiqueta3d.js';
 
 const ITENS_FRIOS = [
   { rotulo:'Pectinase', tipo:'ENZIMA', descricao:'Preparação pectinolítica usada para ajudar na clarificação. O rótulo do frasco indica armazenamento de 2 a 8 °C.', vidro:'vidroAmbar', cor:0x8f542d, tampa:0x17364a, faixa:'#ce945b', raio:.070, altura:.182, gargalo:.037 },
@@ -46,7 +46,7 @@ export function montarGeladeira(app) {
   const tela = visorTexto({ w:.29, h:.12, fundo:'#0f262d', cor:'#96f0d9', linhas: () => ['4,0 °C', 'Câmara de reagentes'] });
   tela.position.set(.45,.47,.101); porta.add(tela);
 
-  const interior = grupo('Prateleiras refrigeradas');
+  const interior = grupoOcultavel('Prateleiras refrigeradas');
   g.add(interior);
   for (const y of [.43,.87,1.31]) {
     peca(interior,[.797,.014,.566],[0,y,-.02],'vidroFosco',0xc8e4eb);
@@ -60,7 +60,8 @@ export function montarGeladeira(app) {
   for (const [i, produto] of ITENS_FRIOS.entries()) {
     const { rotulo:nome, tipo, descricao, cor, faixa, vidro, tampa, raio:r, altura:h, gargalo:b } = produto;
     const item = grupo(nome);
-    const vaso = torno([[0,0],[r*.86,0],[r,.014],[r,h-.059],[b,h-.031],[b,h-.01],[b*.92,h-.01]],vidro, vidro === 'vidro' ? 0xcde7e8 : cor,26);
+    const perfil=[[0,0],[r*.86,0],[r,.014],[r,h-.059],[b,h-.031],[b,h-.01],[b*.92,h-.01]];
+    const vaso = torno(perfil,vidro, vidro === 'vidro' ? 0xcde7e8 : cor,30);
     const amostra = torno([[0,.010],[r*.84,.01],[r*.91,.023],[r*.91,h*.45],[0,h*.45]],'liquido',cor,24);
     const cap = cilindro(b+.005,b+.007,.028,'plastico',tampa,26);
     cap.position.y = h-.002;
@@ -72,8 +73,8 @@ export function montarGeladeira(app) {
       const friso = peca(item,[.003,.019,.003],[(b+.006)*Math.sin(a),h-.001,(b+.006)*Math.cos(a)],'plastico',tampa);
       friso.rotation.y = a;
     }
-    const txt = etiqueta3D({ largura:r*1.86,altura:.072,titulo:nome,subtitulo:tipo,faixa,escalaTitulo:.40 });
-    txt.position.set(0,.078,r+.002);
+    const txt = etiquetaCurva({perfil,yMin:h*.239,yMax:h*.616,angulo:2.30,
+      titulo:nome,subtitulo:tipo,faixa,escalaTitulo:.43});
     const flutuante = rotulo(produto.rotuloFlutuante ?? nome,{ escala:.086, destaque:faixa, distancia:3.45 });
     flutuante.position.set(0,h+.086,.03);
     item.add(txt,flutuante);

@@ -812,9 +812,11 @@ export function montarPHmetro(app, yb, lab3d) {
 
   // Pisseta de enxágue do eletrodo atrás do pHmetro
   const pis = pisseta({ escala: 0.82 });
-  pis.position.set(-0.18, 0, -0.14);
+  // A pose guiada já preserva o apoio; não deixar a colisão amostrada a 24 Hz
+  // reescrever a altura depois que a animação a posiciona a cada quadro.
+  const pisoPis = .002;
+  pis.position.set(-0.18, pisoPis, -0.14);
   ph.add(pis);
-  lab3d.registrarCorpoMesa(pis, { margem: 0.002 });
   interativo(pis, {
     id: 'ph:pisseta',
     instr: 'ph',
@@ -845,10 +847,10 @@ export function montarPHmetro(app, yb, lab3d) {
     // Inclinação animada da pisseta ao lavar
     if (lab3d.st.phJatoT > 0) {
       const u = Math.sin((lab3d.st.phJatoT / 0.85) * Math.PI);
-      pis.position.set(-0.18 + u * 0.2, u * 0.18, -0.14 + u * 0.16);
+      pis.position.set(-0.18 + u * 0.2, pisoPis + u * 0.18, -0.14 + u * 0.16);
       pis.rotation.z = -u * 0.65;
     } else {
-      pis.position.set(-0.18, 0, -0.14);
+      pis.position.set(-0.18, pisoPis, -0.14);
       pis.rotation.z = 0;
     }
   });
@@ -1445,9 +1447,9 @@ export function montarIodoCO2(app, yb, lab3d) {
   pe.add(vr);
 
   const frIodo = frascoReagenteLiquido({ nome: 'Iodo', formula: 'I₂ / KI', faixa: '#92400e', ambar: true, contaGotas: true, corLiquido: 0x6a3210, escala: 0.65 });
-  frIodo.position.set(0.11, 0, -0.04);
+  const pisoIodo=.002;
+  frIodo.position.set(0.11, pisoIodo, -0.04);
   pe.add(frIodo);
-  lab3d.registrarCorpoMesa(frIodo, { margem: 0.002 });
 
   const executarIodo = () => {
     const a = app.lab?.amostra();
@@ -1464,7 +1466,7 @@ export function montarIodoCO2(app, yb, lab3d) {
     }, 'iodo');
   };
 
-  lab3d.registrarAlvo(vr, { raio: 0.08, y: 0.01, aceita: (seg) => seg.tipo === 'iodo' || seg.tipo === 'amostra' });
+  lab3d.registrarAlvo(vr, { raio: 0.095, y: vr.userData.alturaBorda + .006, aceita: (seg) => seg.tipo === 'iodo' || seg.tipo === 'amostra' });
 
   interativo(vr, {
     id: 'iodo:placa',
@@ -1484,10 +1486,10 @@ export function montarIodoCO2(app, yb, lab3d) {
   aoAtualizar(pe, () => {
     if (lab3d.st.iodoGotaT > 0) {
       const u = Math.sin((lab3d.st.iodoGotaT / 0.85) * Math.PI);
-      frIodo.position.set(0.11 - u * 0.1, u * 0.12, -0.04 + u * 0.04);
+      frIodo.position.set(0.11 - u * 0.1, pisoIodo + u * 0.12, -0.04 + u * 0.04);
       frIodo.rotation.z = u * 0.55;
     } else {
-      frIodo.position.set(0.11, 0, -0.04);
+      frIodo.position.set(0.11, pisoIodo, -0.04);
       frIodo.rotation.z = 0;
     }
   });

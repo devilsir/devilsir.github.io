@@ -1,6 +1,7 @@
+import { mudouProjecao,projetarOrganizacao } from '../sim/projecoes_cena.js';
 import * as THREE from '../../vendor/three.module.js';
 import { App } from '../app/app.js';
-import { atualizarArvore,cilindro,esfera,grupo } from '../render/kit.js';
+import { cilindro,esfera,grupo } from '../render/kit.js';
 import { ROTAS } from '../rotas/indice.js';
 import { aplicarDemo } from '../rotas/demos.js';
 import { Lot } from '../sim/lot.js';
@@ -12,12 +13,31 @@ import { posicaoEntrega,SETORES_MAPA,trajetoEntrega } from '../sim/mapa_vinicola
 import { criarCaminhosArea,dentroArea } from './caminhos_mercado.js';
 import { equipe3D,frenteEquipamento,pessoa3D } from './pessoas_vinicola.js';
 import { envasadora } from './maquinas/destilacao_envase.js';
+import { balanca } from './maquinas/recepcao_preparo.js';
+import { montarFabricaFermentados } from './fabrica_fermentados.js';
+import { montarVisitantesFarmacia } from './visitantes_farmacia.js';
+import { montarPracaFermentados } from './praca_fermentados.js';
+import { montarFarmacia } from './farmacia.js';
+import { montarExpansaoCampo } from './expansao_campo.js';
+import { montarEquipesSetoresNovos } from './equipe_setores_novos.js';
+import { portaDeCorrer } from './portas_campus.js';
+import { montarDecoracaoCantina } from './decoracao_cantina.js';
+import { criarPulsoVisual } from './pulso_visual.js';
+import { criarVisibilidadeInteriores,pausarMatrizesOcultas } from './visibilidade_interiores.js';
+import {montarSalaoFestas,AREA_SALAO,AREA_PISCINA_SALAO} from './salao_festas.js';
+import {montarDecoracaoSazonal} from './decoracao_sazonal.js';
+import {montarInvernoVisual} from './inverno_visual.js';
+import {AREA_BIBLIOTECA,montarBibliotecaVinicola} from './biblioteca_vinicola.js';
+import {montarPavilhaoConcurso,AREA_CONCURSO} from './pavilhao_concurso.js';
+import {montarEstufaCultivo,AREA_ESTUFA} from './estufa_cultivo.js';
+import { montarClimaCultivo3D } from './clima_cultivo_3d.js';
 
 const verde = 0x354e43, carvalho = 0x96704e;
 const IDS = ['campo','cantina','lab'];
+const VISITAVEIS = [...IDS,'fabrica','praca','farmacia','estufa','concurso','salao','biblioteca'];
 const ETAPA_PRODUCAO = { vinho:2,cerveja:4,cachaca:2,refrigerante:4,hidromel:2,uisque:7,vodca:1,gim:2 };
 
-async function montarSetorDaRota({produto,tipo},id) {
+async function montarSetorDaRota({produto,tipo},id,{motorDesengace} = {}) {
   const vinho = ROTAS.find(r => r.id === 'vinho');
   const meta = ROTAS.find(r => r.id === produto) ?? vinho;
   let rota = (await meta.carregar()).default;
@@ -31,7 +51,7 @@ async function montarSetorDaRota({produto,tipo},id) {
   app.estados.set(app.lote.id,{etapa:app.etapaIdx,concluidas:new Set(),opcoes,dados:{}});
   aplicarDemo(app,rota.id,app.etapa.id);
   const {default:montar} = await app.etapa.estacao();
-  const estacao = await montar({...app.contexto(),mapa:true},app.etapa);
+  const estacao = await montar({...app.contexto(),mapa:true,motorDesengace:produto === 'vinho' ? motorDesengace : null},app.etapa);
   app.estacao = estacao;
   return estacao;
 }
@@ -56,29 +76,92 @@ const campoLayout = SETORES_MAPA.campo;
 export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,organizacao}) {
   const chaveRota = () => s.produto+':'+s.tipo;
   const chaveInicial = chaveRota();
-  const [campoInicial,cantinaInicial] = await Promise.all([montarSetorDaRota(s,'campo'),montarSetorDaRota(s,'cantina')]);
+  let desengaceAtivo = false;
+  const automacaoCantina = {motorDesengace:() => desengaceAtivo};
+  const [campoInicial,cantinaInicial] = await Promise.all([montarSetorDaRota(s,'campo'),montarSetorDaRota(s,'cantina',automacaoCantina)]);
   const campus = grupo('Complexo da vinícola'), base = grupo('Terreno e caminhos');
   raiz.add(campus);
+  pausarMatrizesOcultas(campus);
+  const interiores=criarVisibilidadeInteriores();
+  let organizacaoEmVista=null;
   campus.add(base);
-  const paisagem = montarCeuEFloresta({raio:165,excluir:{xMin:-33,xMax:33,zMin:-19,zMax:34},incluirChao:false,haloSuave:true,ciclo:true});
+  const paisagem = montarCeuEFloresta({raio:165,excluir:{xMin:-38,xMax:42,zMin:-19,zMax:37},incluirChao:false,haloSuave:true,ciclo:true,recuarRelevo:true});
   base.add(paisagem);
+  const inverno=montarInvernoVisual(raiz,paisagem);
+  const chuvaAmbiente = montarClimaCultivo3D(campus,paisagem,{s,coberto:({x,y,z}) => y < -.1 ||
+    [cantinaLayout.area,labLayout.area,SETORES_MAPA.fabrica.area,SETORES_MAPA.farmacia.area,AREA_BIBLIOTECA,AREA_CONCURSO,[24.82,34.34,14.57,27.43],
+      [-6.35,6.35,-FUNDOS_MERCADO.at(-1)-.15,4.95]].some(area=>dentroArea(x,z,area,-.08)) ||
+    (s.cultivoAvancado?.equip?.includes('cobertura')&&dentroArea(x,z,AREA_ESTUFA,-.08))
+  });
   let proximoCeu = 0;
+  const contextoSetor = {s,add,bloco,placa,
+    podeVenderPraca:() => jogo.pracaComVisitantes() && !jogo.menuAberto&&!s.concursos?.ativo&&!s.salaoFestas?.ativo,
+    jogadorPraca:() => jogo.app.estacao?.explorador?.pos,
+    aoVenderPraca:() => { jogo.persistir(); jogo.renderVisita(); },
+  };
+  const campoExtra = montarExpansaoCampo(campus,contextoSetor);
+  const estufaCultivo=montarEstufaCultivo(campus,contextoSetor);
+  const pavilhaoConcurso=montarPavilhaoConcurso(campus,contextoSetor);
+  const festasCampus=montarDecoracaoSazonal(base,{...contextoSetor,
+    coberturas:[cantinaLayout.area,labLayout.area,SETORES_MAPA.fabrica.area,SETORES_MAPA.farmacia.area,AREA_BIBLIOTECA,
+      AREA_CONCURSO,[24.82,34.34,14.57,27.43],[-6.35,6.35,-FUNDOS_MERCADO.at(-1)-.15,4.95],AREA_ESTUFA]});
+  const salaoFestas=montarSalaoFestas(campus,contextoSetor);
+  const biblioteca=montarBibliotecaVinicola(campus,contextoSetor);
+  let aberturaBiblioteca=0;
+  const fabricaNova = montarFabricaFermentados(campus,contextoSetor);
+  const farmaciaNova = montarFarmacia(campus,contextoSetor);
+  const equipesNovas = montarEquipesSetoresNovos(campus,{s,fabrica:fabricaNova,farmacia:farmaciaNova,estufa:estufaCultivo,pavilhao:pavilhaoConcurso,
+    jogador:() => jogo.app.estacao?.explorador?.pos});
+  const pracaNova=montarPracaFermentados(campus,contextoSetor);
+  const novosSetores = [fabricaNova,pracaNova,farmaciaNova,campoExtra,equipesNovas,estufaCultivo,pavilhaoConcurso,festasCampus,salaoFestas,biblioteca];
   const colisoes = [];
-  const piso = (w,d,x,z) => bloco(base,w,.018,d,x,-.038,z,'passeioVinicola',0xe9d9c5);
-  for (const lado of [-1,1]) bloco(base,78,.14,113,lado*45,-.13,6,'gramaVinicola',0xf6eed2);
-  bloco(base,12.06,.14,54,0,-.13,31.73,'gramaVinicola',0xe3e2c1);
-  const terrenoFundo = bloco(base,12.06,.14,1,0,-.13,0,'gramaVinicola',0xe9e1c1);
-  bloco(base,16,.14,43,0,-.14,-38.4,'gramaVinicola',0xe1e6c7);
+  for(const setor of novosSetores)pausarMatrizesOcultas(setor.raiz);
+  if(biblioteca.interior)pausarMatrizesOcultas(biblioteca.interior);
+  const {raiz:raizFarmacia}=farmaciaNova;
+  const interiorFarmacia=raizFarmacia?.children.find(o=>o.name.startsWith('Interior detalhado'));
+  pausarMatrizesOcultas(interiorFarmacia);
+  const pulsoVisual = criarPulsoVisual();
+  const mascaras = new WeakMap();
+  function detalhe(obj,mostrar) {
+    let d = mascaras.get(obj);
+    if (!d) {
+      if (mostrar) return;
+      const lista=[];
+      obj.traverse(o=>{if((o.isMesh||o.isSprite||o.isLine)&&o.layers)lista.push([o,o.layers.mask]);});
+      d={lista,mostrar:true};
+      mascaras.set(obj,d);
+      pausarMatrizesOcultas(obj,()=>d.mostrar);
+    }
+    if (d.mostrar === mostrar) return;
+    d.mostrar = mostrar;
+    for(const [o,mask] of d.lista)o.layers.mask=mostrar ? mask : (1<<29);
+  }
+  const portas = [
+    portaDeCorrer(campus,{nome:'Porta da cantina',x:-11,z:14.82,largura:2.24,altura:3.04,cor:0x435b50}),
+    portaDeCorrer(campus,{nome:'Porta da oficina',x:-24.2,z:.21+16,largura:2.55,altura:3.07,cor:0x79583f}),
+    portaDeCorrer(campus,{nome:'Porta lateral da horta',x:-29.04,z:22.545,largura:2.07,altura:3.09,giro:Math.PI/2,cor:0x79583f}),
+    portaDeCorrer(campus,{nome:'Porta da farmácia',x:24.5,z:-7.90,largura:2.10,altura:2.58,tema:'pintura',cor:0x567769}),
+  ];
+  const superficial=(o,t)=>{o.userData.neveSuperficie=t;return o;};
+  const piso = (w,d,x,z) => superficial(bloco(base,w,.018,d,x,-.038,z,'passeioVinicola',0xe9d9c5),'passagem');
+  superficial(bloco(base,78,.14,113,-45,-.13,6,'gramaVinicola',0xf6eed2),'terreno');
+  // A grama termina na borda do tanque para não cobrir a lâmina de água.
+  const [px1,px2,pz1,pz2]=AREA_PISCINA_SALAO;
+  for(const [x1,x2,z1,z2] of [[6,px1,-50.5,62.5],[px2,84,-50.5,62.5],[px1,px2,-50.5,pz1],[px1,px2,pz2,62.5]])
+    superficial(bloco(base,x2-x1,.14,z2-z1,(x1+x2)/2,-.13,(z1+z2)/2,'gramaVinicola',0xf6eed2),'terreno');
+  superficial(bloco(base,12.06,.14,54,0,-.13,31.73,'gramaVinicola',0xe3e2c1),'terreno');
+  const terrenoFundo = superficial(bloco(base,12.06,.14,1,0,-.13,0,'gramaVinicola',0xe9e1c1),'terreno');
+  superficial(bloco(base,16,.14,43,0,-.14,-38.4,'gramaVinicola',0xe1e6c7),'terreno');
 
   const pontos = [], uv = [], indices = [];
-  for (let i=0;i<=30;i++) {
+  for (let i=0;i<=34;i++) {
     const x = -28+i*1.85, centro = 10.22+.21*Math.sin(i*.34)+.12*Math.sin(i*.91);
     const meia = 2.03+.24*Math.cos(i*.44);
     for (const lado of [-1,1]) {
       const z = centro+lado*meia;
       pontos.push(x,-.023,z); uv.push(x*.65,z*.65);
     }
-    if (i < 30) indices.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);
+    if (i < 34) indices.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);
   }
   const caminho = new THREE.BufferGeometry();
   caminho.setAttribute('position',new THREE.Float32BufferAttribute(pontos,3));
@@ -87,11 +170,21 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   caminho.computeVertexNormals();
   const passeio = malha(caminho,'passeioVinicola',0xe4d4c3);
   passeio.castShadow = false;
-  base.add(passeio);
+  base.add(superficial(passeio,'passagem'));
   piso(3.75,3.75,0,7.95);
+  piso(2.55,4.15,32,12.59);
+  piso(2.85,4.1,1.87,13.05);
   piso(3.30,3.86,cantinaLayout.entrada[0],13.07);
   piso(3.30,3.86,labLayout.entrada[0],13.07);
+  piso(2.63,5.24,-24.2,13.5);
+  piso(2.68,2.04,25.4,8.96);
+  piso(2.26,17.35,19.55,1.10);
+  piso(5.45,1.66,22.45,-6.90);
+  piso(6.25,1.46,16.52,-4.37);
+  piso(2.12,1.28,13.35,-4.92);
   piso(3.1,3.2,-18,7.8);
+  piso(1.22,18.65,-7.67,-.52);
+  piso(.70,1.95,-8.52,-9.55);
   for (const x of [-22,-13,-4.6,4.6,13,22]) {
     bloco(base,.12,2.42,.12,x,1.21,12.86,'madeira',carvalho);
     bloco(base,.29,.15,.25,x,2.39,12.86,'papel',0xffe3a8);
@@ -104,14 +197,14 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     bloco(base,1.85,.45,.075,x,1.74,z,'madeira',carvalho);
     placa(base,1.67,.35,x,1.74,z+(z < 10 ? .047 : -.047),titulo,sub,rot);
   }
-  const construcoes = [[-6.35,6.35,-FUNDOS_MERCADO.at(-1)-.15,4.95],cantinaLayout.area,labLayout.area];
+  const construcoes = [[-6.35,6.35,-FUNDOS_MERCADO.at(-1)-.15,4.95],cantinaLayout.area,labLayout.area,SETORES_MAPA.fabrica.area,SETORES_MAPA.praca.area,SETORES_MAPA.farmacia.area,AREA_BIBLIOTECA,[-35.6,-28,-5.2,8.4]];
   const livreParaVegetacao = (x,z,raio) => !construcoes.some(area => dentroArea(x,z,area,raio));
   const arvores = [];
-  for (const [x,z] of [[-29,1],[-25,13.7],[-24,23.6],[-11,-6],[22,6],[27,20],[27.8,15.3],[23,-2],[18,-9],[-21,-9]]) {
-    if (!livreParaVegetacao(x,z,2.11) || !plantarArvore(arvores,x,z,2.08)) continue;
+  for (const [x,z] of [[-29,1],[-29.4,13.1],[-11,-6],[22,6],[27,20],[27.8,15.3],[23,-2],[18,-9],[-21,-9]]) {
+    if ((dentroArea(x,z,AREA_ESTUFA,2.30)||dentroArea(x,z,AREA_SALAO,2.30)) || !livreParaVegetacao(x,z,2.11) || !plantarArvore(arvores,x,z,2.08)) continue;
     add(base,cilindro(.12,.24,2.4,'casca',0x765d3e,8),x,1.18,z);
     for (const [a,y,b,cor] of [[-.58,2.14,.35,0x5d7841],[.49,2.64,-.27,0x638651],[.02,3.53,.16,0x708d4f],[.22,2.88,.72,0x465f36]]) {
-      add(base,esfera(1.12,'folha',cor,10),x+a,y,z+b).scale.set(1.18,.91,1.17);
+      superficial(add(base,esfera(1.12,'folha',cor,10),x+a,y,z+b),'copa').scale.set(1.18,.91,1.17);
     }
     colisoes.push([x-.30,x+.30,z-.29,z+.29]);
   }
@@ -120,7 +213,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     if (!livreParaVegetacao(x,z,.8)) continue;
     for (const [dx,dz,escala] of [[-.34,.13,.74],[0,-.24,1.05],[.31,.25,.88]]) {
       const moita = add(base,esfera(.43,'folha',escala > 1 ? 0x627b48 : 0x526b40,8),x+dx,.22,z+dz);
-      moita.scale.set(1.1*escala,.66*escala,escala);
+      superficial(moita,'copa').scale.set(1.1*escala,.66*escala,escala);
     }
   }
 
@@ -132,6 +225,11 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   }));
   const lab = locais.lab;
   const cantina = locais.cantina;
+  const decorCantina = montarDecoracaoCantina(cantina,{placa,s});
+  const [xCantina,zCantina] = cantinaLayout.origem;
+  const pipaX=xCantina-6.58,pipaZ=zCantina+3.43;
+  const bloqueioPipa=[pipaX-.64,pipaX+.64,pipaZ-.64,pipaZ+.64];
+  colisoes.push(bloqueioPipa);
   const fabrica = {campo:campoInicial,cantina:cantinaInicial};
   // A rota da cantina mostra a etapa de preparo, nÃ£o a linha de envase.
   // Exibimos a envasadora instalada sem trocar a cena nem avanÃ§ar a simulaÃ§Ã£o.
@@ -139,8 +237,15 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   const postoEnvase = envasadora({getLigada:() => envaseAtivo,getCor:() => 0x78394e,
     getContagem:() => s.garrafas.filter(l => l.bebida === s.produto).reduce((n,l) => n+l.qtd,0)});
   postoEnvase.name = 'Envasadora da cantina';
-  postoEnvase.scale.setScalar(.59);
-  add(cantina,postoEnvase,4.86,0,4.70);
+  postoEnvase.scale.setScalar(.83);
+  add(cantina,postoEnvase,5.05,0,4.55);
+  const cargasBalanca = {vinho:'uvas',cachaca:'cana',gim:'sacos',cerveja:'sacos',uisque:'sacos',vodca:'sacos',cafe:'sacos',refrigerante:'sacos',kombucha:'sacos'};
+  // Só conta a matéria-prima já recebida, não entregas ainda em trânsito.
+  const postoPesagem = balanca({getKg:() => Object.hasOwn(cargasBalanca,s.produto) ? s.materia[s.produto] ?? 0 : 0,
+    getCarga:() => s.produto === 'vinho' && s.tipo === 'branco' ? 'uvas_brancas' : cargasBalanca[s.produto] ?? 'sacos'});
+  postoPesagem.name = 'Balança de recebimento';
+  postoPesagem.rotation.y = Math.PI;
+  add(cantina,postoPesagem,-5.8,0,4.05);
   locais.campo.add(fabrica.campo.grupo);
   cantina.add(fabrica.cantina.grupo);
   let exibida = chaveInicial, carregando, descartado = false;
@@ -152,6 +257,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     return [(x-ox)*sinal,(z-oz)*sinal];
   };
   function registrarSetor(id,estacao) {
+    pausarMatrizesOcultas(estacao.grupo);
     organizacao.remover(id);
     const prefixo = estacao.grupo.name.replace(/[^\w:-]/g,'');
     for (const [i,obj] of [...estacao.grupo.children].entries()) {
@@ -172,8 +278,10 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       if (obj.isMesh && obj.geometry?.type === 'PlaneGeometry') continue;
       organizacao.registrar(id,`${prefixo}-${i}`,obj.name === 'célula' ? 'Máquinas interligadas' : obj.name || (id === 'campo' ? 'Canteiro' : 'Equipamento'),obj);
     }
-    if (id === 'cantina') organizacao.registrar(id,'linha-envase','Envasadora da cantina',postoEnvase,
-      {disponivel:() => !!s.equipamentos.envase});
+    if (id === 'cantina') {
+      organizacao.registrar(id,'linha-envase','Envasadora da cantina',postoEnvase,{disponivel:() => !!s.equipamentos.envase});
+      organizacao.registrar(id,'balanca-recebimento',postoPesagem.name,postoPesagem);
+    }
     organizacao.aplicar(id);
   }
   registrarSetor('campo',fabrica.campo);
@@ -183,7 +291,8 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     const chave = chaveRota();
     if (chave === exibida || carregando) return;
     carregando = true;
-    Promise.all([montarSetorDaRota(s,'campo'),montarSetorDaRota(s,'cantina')]).then(([campo,producao]) => {
+    desengaceAtivo = false;
+    Promise.all([montarSetorDaRota(s,'campo'),montarSetorDaRota(s,'cantina',automacaoCantina)]).then(([campo,producao]) => {
       if (descartado || chave !== chaveRota()) {
         [campo,producao].forEach(descartarSetor);
         return;
@@ -211,11 +320,22 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   const [cx,cz] = cantinaLayout.origem;
   const altura = 5.2, fachada = cantinaLayout.entrada[1];
   bloco(base,.22,altura,12,cx-8,altura/2,cz,'rebocoVinicola',0x65726c);
-  const tetoCantina = bloco(base,16.24,.16,12.25,cx,altura+.08,cz,'rebocoVinicola',0x434c47);
+  const tetoCantina = superficial(bloco(base,16.24,.16,12.25,cx,altura+.08,cz,'rebocoVinicola',0x434c47),'telhado');
   for (const lado of [-1,1]) bloco(base,6.85,altura,.22,cx+lado*4.575,altura/2,fachada,'rebocoVinicola',0x65726c);
   bloco(base,2.30,2.12,.22,cx,4.14,fachada,'rebocoVinicola',0x65726c);
-  for (const x of [cx-3.8,cx+3.8]) {
-    bloco(base,1.75,.06,.18,x,4.81,20.6,'papel',0xffdeaa);
+  // Instalações e sinalização da sala, sem obstáculos novos no corredor.
+  for (const x of [cx-4.1,cx,cx+4.1]) for (const z of [18.3,23.4]) {
+    bloco(base,.18,.38,.13,x,5.01,z,'inoxEscuro',0x46524e);
+    bloco(base,2.18,.12,.30,x,4.77,z,'inoxEscuro',0x46524e);
+    bloco(base,2.02,.023,.20,x,4.699,z,'papel',0xffebc5);
+  }
+  for (const [x,texto,sub] of [[-5.8,'RECEBIMENTO','TRIAGEM E PESAGEM'],[5.05,'ENVASE','GARRAFAS E EMBALAGENS']]) {
+    bloco(cantina,3.55,.46,.075,x,2.95,5.83,'inoxEscuro',0x2c4338);
+    placa(cantina,3.35,.37,x,2.95,5.775,texto,sub,Math.PI);
+  }
+  for (const x of [-1.25,1.25]) for (let i=0;i<8;i++) {
+    const marca = bloco(cantina,.035,.006,.42,x,.008,1.1+i*.56,'pintura',0xd8aa57);
+    marca.castShadow = false;
   }
   add(base,new THREE.PointLight(0xffe2bb,56,12,1.8),cx,4.2,20.6);
   add(base,new THREE.PointLight(0xffeddc,52,13,1.9),labLayout.origem[0],4.42,labLayout.origem[1]-.6);
@@ -224,6 +344,9 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
 
   const [lx,lz] = labLayout.origem;
   const {sala,conteudo} = laboratorio;
+  pausarMatrizesOcultas(conteudo);
+  pausarMatrizesOcultas(decorCantina.raiz);
+  pausarMatrizesOcultas(postoEnvase);
   const limiteLab = [
     [lx-8.93,lx-8.65,14.67,25.66],[lx+8.65,lx+8.93,14.67,25.66],[lx-8.93,lx+8.93,25.46,25.68],
     [lx-8.93,lx-1.09,14.67,14.93],[lx+1.09,lx+8.93,14.67,14.93],
@@ -238,7 +361,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   let colisoesLab = bloqueiosLab();
   colisoes.push(...limiteLab,...limiteCantina,[campoLayout.origem[0]-8.14,campoLayout.origem[0]+8.14,-5.27,-5.11]);
   organizacao.reservar('campo',() => [[-19.1,-16.9,6.32,8.42]]);
-  organizacao.reservar('cantina',() => [[cx-1.16,cx+1.16,14.67,17.65]]);
+  organizacao.reservar('cantina',() => [[cx-1.16,cx+1.16,14.67,17.65],bloqueioPipa]);
   organizacao.reservar('lab',() => [...colisoesLab,[lx-1.10,lx+1.10,14.7,17.60]]);
 
   function naPortaDoLab(pos) {
@@ -283,22 +406,33 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   bloco(bancoLab,.40,.078,.40,0,.62,0,'plasticoEscuro',0x3b5450);
   for (const x of [-.15,.15]) for (const z of [-.15,.15]) bloco(bancoLab,.032,.58,.032,x,.29,z,'inox',0xaebbb8);
   organizacao.registrar('lab','banqueta',bancoLab.name,bancoLab);
-  function atualizarColisoes() {
+  let ultimaProjecaoColisoes;
+  function atualizarColisoes(forcar=true) {
+    const valores=[laboratorio.grupo.parent,fabrica.campo,fabrica.cantina,colisoesLab,
+      s.equipamentos.labFrio,s.equipamentos.labPreparo,s.equipamentos.labCromato,s.equipamentos.labOptica];
+    for(const a of campoExtra.colisoes??[])valores.push(...a);
+    projetarOrganizacao(s.organizacao,IDS,valores);
+    if(!forcar&&!mudouProjecao(ultimaProjecaoColisoes,valores))return;
+    ultimaProjecaoColisoes=valores;
     if (laboratorio.grupo.parent === lab) organizacao.aplicar('lab');
-    colisoesMoveis = IDS.flatMap(organizacao.obstaculos);
+    const moveis=Object.fromEntries(IDS.map(id=>[id,organizacao.obstaculos(id)]));
+    colisoesMoveis=IDS.flatMap(id=>moveis[id]);
     for (const id of IDS) {
       const local = ([a,b,c,d]) => {
         const p = paraLocal(id,a,c), q = paraLocal(id,b,d);
         return [Math.min(p[0],q[0]),Math.max(p[0],q[0]),Math.min(p[1],q[1]),Math.max(p[1],q[1])];
       };
-      const areas = [...(id === 'lab' ? colisoesLab : []),...organizacao.obstaculos(id)].map(local);
-      const chave = JSON.stringify(areas);
-      if (caminhosEquipes.get(id)?.chave === chave) continue;
+      const extras = id === 'lab' ? colisoesLab : id === 'campo' ? campoExtra.colisoes ?? [] : id === 'cantina' ? [bloqueioPipa] : [];
+      const areas = [...extras,...moveis[id]].map(local);
+      const chave = areas.flat();
+      if (!mudouProjecao(caminhosEquipes.get(id)?.chave,chave)) continue;
       const limite = local(SETORES_MAPA[id].area);
       caminhosEquipes.set(id,{chave,rota:criarCaminhosArea(areas,([x,z]) => dentroArea(x,z,limite,-.23))});
     }
   }
   atualizarColisoes();
+  const visitantesFarmacia=montarVisitantesFarmacia(campus,{s,farmacia:farmaciaNova,
+    jogador:()=>jogo.app.estacao?.explorador?.pos,podeVisitar:()=>!jogo.menuAberto});
   function atividade(id,acao,bebida,i,rotas) {
     const origem = locais[id];
     if (id === 'lab') {
@@ -312,11 +446,17 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     }
     if (acao === 'envasar') return frenteEquipamento(postoEnvase,origem,i,rotas);
     const estacao = fabrica[id];
+    if (id === 'cantina' && acao === 'desengacar') {
+      if (exibida !== chaveRota()) return null;
+      const maquina = estacao.maquinas.find(m => m.id === 'desengacadeira');
+      return frenteEquipamento(maquina?.obj,origem,i,rotas);
+    }
     if (id === 'campo') {
       const parcelas = [];
       estacao.grupo.traverse(obj => { if (obj.userData.parcelas) parcelas.push(...obj.userData.parcelas); });
+      for (const parcela of campoExtra.parcelas ?? []) if (!parcela.userData.cultivoManual && parcela.parent?.visible && parcela.visible) parcelas.push(parcela);
       for (let n=0;n<parcelas.length;n++) {
-        const alvo = frenteEquipamento(parcelas[(i+n)%parcelas.length],origem,i,rotas);
+        const alvo = frenteEquipamento(parcelas[(i+n+s.dia-1)%parcelas.length],origem,i,rotas);
         if (alvo) return alvo;
       }
     }
@@ -331,8 +471,9 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   }
 
   function sincronizar() {
+    for (const setor of novosSetores) setor.sincronizar?.();
     if (laboratorio.atualizarEquipamentos(s.equipamentos)) colisoesLab = bloqueiosLab();
-    atualizarColisoes();
+    atualizarColisoes(false);
     const fundo = FUNDOS_MERCADO[s.ampliacaoMercado];
     terrenoFundo.scale.z = 17-fundo;
     terrenoFundo.position.z = -(17+fundo)/2;
@@ -373,11 +514,16 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   function atualizarCeu(anim,forcar = false) {
     if (!forcar && (!campus.visible || anim.t < proximoCeu)) return;
     proximoCeu = anim.t+.12;
-    paisagem.userData.atualizarCeu(horaSolar(s,!!s.fechamentoPendente)/24,jogo.app.motor.cena.getObjectByName('luzes'));
+    const luzes = jogo.app.motor.cena.getObjectByName('luzes');
+    paisagem.userData.atualizarCeu(horaSolar(s,!!s.fechamentoPendente)/24,luzes);
+    inverno.sincronizar(festasCampus.natal,festasCampus.vila);
+    if(festasCampus.natal)inverno.sombrear(luzes);else chuvaAmbiente.sombrear(luzes);
     if (!forcar) for (const atualizar of paisagem.userData.atualizar) atualizar(anim);
   }
 
   function prepararOrganizacao(setor) {
+    const vistaAnterior=organizacaoEmVista;
+    organizacaoEmVista=setor;
     const tetoLab = sala.getObjectByName('Teto do Laboratório');
     const estado = [[campus,campus.visible],[conteudo,conteudo.visible],[tetoLab,tetoLab.visible],[tetoCantina,tetoCantina.visible],
       ...Object.values(fabrica).map(estacao => [estacao.grupo,estacao.grupo.visible])];
@@ -386,44 +532,146 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     if (setor === 'lab') tetoLab.visible = false;
     if (setor === 'cantina') tetoCantina.visible = false;
     for (const estacao of Object.values(fabrica)) estacao.grupo.visible = true;
-    return () => { for (const [obj,visivel] of estado) obj.visible = visivel; };
+    return () => {
+      organizacaoEmVista=vistaAnterior;
+      for (const [obj,visivel] of estado) obj.visible = visivel;
+    };
   }
 
   return {
     sincronizar,
     prepararOrganizacao,atualizarCeu,
+    audioSalao:{ativo:()=>salaoFestas.audioAtivo?.()??false,
+      ligar:()=>salaoFestas.liberarAudio?.()??false,desligar:()=>salaoFestas.pausarAudio?.()},
     recolocarLab,separarLab,
-    atualizarLab:() => conteudo.visible,
-    podeAndar(x,z) {
-      if (x < -29.7 || x > 29.7 || z < -15.8 || z > 29.5) return false;
-      if (Math.abs(x-lx) < 1.09 && Math.abs(z-labLayout.entrada[1]) < .24 && !sala.userData.portaLivre()) return false;
-      return ![colisoes,colisoesLab,colisoesMoveis].some(areas => areas.some(a => dentroArea(x,z,a,.17)));
+    postoFermentados(pos) {
+      const [fabrica] = novosSetores;
+      const perto = coords => Math.hypot(pos.x-coords[0],pos.z-coords[2]) < 1.65;
+      const canteiros = Object.entries(fabrica.canteiros ?? {});
+      const horta = canteiros.filter(([,p])=>perto(p)).sort(([,a],[,b])=>
+        Math.hypot(pos.x-a[0],pos.z-a[2])-Math.hypot(pos.x-b[0],pos.z-b[2]))[0];
+      if (horta) return {canteiro:horta[0]};
+      const estacao = Object.entries(fabrica.postos ?? {}).find(([,p])=>perto(p));
+      return estacao ? {maquina:estacao[0]} : {};
     },
-    setor(x,z) { return IDS.find(id => dentroArea(x,z,SETORES_MAPA[id].area)); },
+    talhaoPerto(pos) {
+      return Object.entries(campoExtra.postos ?? {}).find(([,p])=>Math.hypot(pos.x-p[0],pos.z-p[2])<1.85)?.[0] ?? null;
+    },
+    alvos(id) { return id === 'farmacia' ? farmaciaNova.botoes??[] : id === 'biblioteca' ? biblioteca.botoes??[] : id === 'fabrica' ? fabricaNova.botoes ?? [] : id === 'cantina' ? decorCantina.botoes : id==='estufa'?estufaCultivo.botoes:id==='concurso'&&pavilhaoConcurso.posto?[pavilhaoConcurso.posto]:id==='salao'&&salaoFestas.posto?[salaoFestas.posto]:[]; },
+    destacarLivro(id){biblioteca.destacarLivro?.(id);},
+    acionar(item) {
+      if (item.acao === 'abrirFarmacia') {
+        jogo.abrirFarmacia(item.equipamento);
+        return true;
+      }
+      if (item.acao === 'demonstrarFarmacia') {
+        return !!farmaciaNova.acionar && farmaciaNova.acionar(item)!==false;
+      }
+      const abrirAcervo=item.acao??item.obj?.userData.acao;
+      if (abrirAcervo==='abrirBiblioteca'||abrirAcervo==='abrirLivroBiblioteca') {
+        const prateleira=item.prateleira??item.obj?.userData.prateleira??'computador';
+        const livro=item.livro??item.obj?.userData.livro??null;
+        const pedido=++aberturaBiblioteca;
+        if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+          jogo.abrirBiblioteca(prateleira,livro);
+        } else {
+          if(livro)biblioteca.ativarLivro?.(livro);
+          else biblioteca.ativar?.(prateleira);
+          // Deixa o livro deslizar para fora antes de abrir a ficha.
+          setTimeout(()=>{
+            if (pedido===aberturaBiblioteca&&app.local==='mercado'&&!jogo.menuAberto&&
+                app.estacao?.mercado?.setor()==='biblioteca') jogo.abrirBiblioteca(prateleira,livro);
+          },livro?230:180);
+        }
+        return true;
+      }
+      if (item.acao === 'abrirSalaoFestas') { jogo.abrir('salao'); return true; }
+      if (item.acao === 'abrirConcurso') { jogo.abrir('concursos'); return true; }
+      if (item.acao === 'preparoEstufa') { jogo.abrir('agro'); jogo.focar('preparo-estufa'); return true; }
+      if (item.acao === 'armario') return decorCantina.acionar();
+      if (item.acao === 'tampa' && fabricaNova.acionarBotao?.(item)) return true;
+      if (item.maquina) { jogo.abrirFabrica({maquina:item.maquina}); return true; }
+      return false;
+    },
+    atualizarLab:() => conteudo.visible,
+    podeAndar(x,z,{ignorarPiscina=false}={}) {
+      const oeste = z > 15.65 || z >= -5.35 && z <= 8.65;
+      const fundoHorta = x < -19.4 && z > 28;
+      const limiteLeste=z>=8.84&&z<=AREA_SALAO[3]+.08?39.65:29.7;
+      if (x < (oeste ? -35.6 : -29.7) || x > limiteLeste || z < -15.8 || z > (fundoHorta ? 34.4 : 29.5)) return false;
+      if (Math.abs(x-lx) < 1.09 && Math.abs(z-labLayout.entrada[1]) < .24 && !sala.userData.portaLivre()) return false;
+      if (portas.some(p=>p.bloqueia(x,z))) return false;
+      return ![colisoes,colisoesLab,colisoesMoveis,...novosSetores.map(setor => setor.colisoes ?? [])].some(areas => areas.some(a => !(ignorarPiscina&&a[0]===px1&&a[1]===px2&&a[2]===pz1&&a[3]===pz2)&&dentroArea(x,z,a,.17)));
+    },
+    setor(x,z) {
+      return VISITAVEIS.find(id => {
+        const area = SETORES_MAPA[id].area;
+        const limites = id === 'praca' ? [area[0],area[1],1-3.52*(s.fermentados?.praca.nivel ?? 0),area[3]]
+          : id === 'campo' && !(campoExtra.colisoes?.length) ? [-28,...area.slice(1)] : area;
+        return dentroArea(x,z,limites);
+      });
+    },
     tick(anim,mostrarPorao,noPorao) {
       const camera = anim.camera.position;
+      interiores.preparar(anim.camera);
       campus.visible = !noPorao;
+      const jogador = jogo.app.estacao?.explorador?.pos;
+      const agentesPorta = jogador ? [jogador,...visitantesFarmacia.posicoes()] : visitantesFarmacia.posicoes();
+      for (const {npc,iniciada} of cargas.values()) if (iniciada) agentesPorta.push(npc.raiz.position);
+      if (campus.visible) for(const p of portas)p.tick(anim.dt,agentesPorta);
       atualizarCeu(anim);
-      conteudo.visible = camera.y > -.05 && dentroArea(camera.x,camera.z,labLayout.area,2.4);
+      if(festasCampus.natal)chuvaAmbiente.chuva.visible=false;else chuvaAmbiente.tick(anim);
+      const mostrarFabrica=campus.visible&&interiores.ver(SETORES_MAPA.fabrica.area,{proximo:3.35,remoto:27,alto:5.5});
+      const mostrarFarmacia=campus.visible&&interiores.ver(SETORES_MAPA.farmacia.area,{proximo:2.85,remoto:26,alto:4});
+      for(const o of Object.values(fabricaNova.locais ?? {})) detalhe(o,mostrarFabrica);
+      farmaciaNova.detalhes?.(mostrarFarmacia);
+      const mostrarBiblioteca=campus.visible&&interiores.ver(AREA_BIBLIOTECA,{proximo:3,remoto:23,alto:4.5});
+      if(biblioteca.detalhes)biblioteca.detalhes(mostrarBiblioteca);
+      else if(biblioteca.interior)biblioteca.interior.visible=mostrarBiblioteca;
+      pracaNova.tick(anim,campus.visible);
+      visitantesFarmacia.tick(anim,campus.visible);
+      if (campus.visible) for (const setor of novosSetores) {
+        if(setor!==pracaNova)setor.tick?.(anim,setor===fabricaNova ? mostrarFabrica : setor===estufaCultivo ? dentroArea(camera.x,camera.z,AREA_ESTUFA,12) : setor===biblioteca ? mostrarBiblioteca : true);
+      }
+      conteudo.visible=campus.visible&&interiores.ver(labLayout.area,{proximo:2.4,remoto:30,
+        sempre:organizacaoEmVista==='lab'||!!jogador&&jogador.y>-.15&&dentroArea(jogador.x,jogador.z,labLayout.area,.10)});
       if (!conteudo.visible) for (const atualizar of sala.userData.atualizar) atualizar(anim);
+      const pertoEquipCantina=campus.visible&&interiores.ver(cantinaLayout.area,{proximo:3,remoto:27,alto:5.3,
+        sempre:organizacaoEmVista==='cantina'});
       for (const [id,estacao] of Object.entries(fabrica)) {
         const [x,z] = SETORES_MAPA[id].origem;
         const distancia = (camera.x-x)**2+(camera.z-z)**2;
-        estacao.grupo.visible = distancia < 27**2;
-        if (campus.visible && distancia < 17**2) atualizarArvore(estacao.grupo,anim);
+        estacao.grupo.userData.visualDormindo = id==="cantina" ? !campus.visible : distancia >= 27**2;
+        estacao.grupo.visible = !estacao.grupo.userData.visualDormindo;
+        if (id !== 'cantina') pulsoVisual(estacao.grupo,anim,{ativo:campus.visible&&distancia<17**2,hz:distancia>11**2?15:0});
+        else for(const o of estacao.grupo.children) {
+          if(o.name.startsWith('ambiente:')) continue;
+          detalhe(o,pertoEquipCantina);
+        }
       }
       const suporteEnvase = postoEnvase.parent;
-      postoEnvase.visible = !!s.equipamentos.envase && (camera.x-cx)**2+(camera.z-cz)**2 < 27**2;
-      const jogador = jogo.app.estacao?.explorador?.pos;
+      postoEnvase.visible = !!s.equipamentos.envase;
+      // O recinto e o piso da cantina nunca ficam atrás do culling de equipamentos.
+      detalhe(postoEnvase,pertoEquipCantina);
+      detalhe(postoPesagem,pertoEquipCantina);
+      decorCantina.raiz.visible = pertoEquipCantina;
+      if(pertoEquipCantina)decorCantina.tick(anim);
+      pulsoVisual(decorCantina.marcadorFermentacao,anim,{ativo:pertoEquipCantina,hz:24});
       for (const [id,{modelo}] of equipes) {
         const perto = jogador && dentroArea(jogador.x,jogador.z,SETORES_MAPA[id].area);
         const [x,z] = perto ? paraLocal(id,jogador.x,jogador.z) : [0,0];
         modelo.animar(anim,p => jogo.atividadeEquipe(s,id,p),perto ? [{x,y:jogador.y,z}] : []);
       }
-      if (postoEnvase.visible && suporteEnvase.visible && (camera.x-cx)**2+(camera.z-cz)**2 < 17**2) {
-        envaseAtivo = !!equipes.get('cantina')?.modelo.trabalhando('envasar');
-        atualizarArvore(postoEnvase,anim);
-      } else envaseAtivo = false;
+      const pertoCantina = pertoEquipCantina && (camera.x-cx)**2+(camera.z-cz)**2 < 17**2;
+      const equipeCantina = equipes.get('cantina')?.modelo;
+      const desengacadeira = fabrica.cantina.maquinas.find(m => m.id === 'desengacadeira')?.obj;
+      desengaceAtivo = s.produto === 'vinho' && exibida === chaveRota() &&
+        !!desengacadeira?.parent?.visible && !!equipeCantina?.trabalhando('desengacar');
+      envaseAtivo = !!(postoEnvase.visible && suporteEnvase.visible && equipeCantina?.trabalhando('envasar'));
+      const frequencia = (camera.x-cx)**2+(camera.z-cz)**2>9**2?24:0;
+      pulsoVisual(fabrica.cantina.grupo,anim,{ativo:pertoCantina,hz:frequencia});
+      pulsoVisual(postoPesagem,anim,{ativo:pertoCantina&&postoPesagem.parent.visible,hz:frequencia||30});
+      pulsoVisual(postoEnvase,anim,{ativo:pertoCantina&&suporteEnvase.visible,hz:frequencia});
       for (const e of s.entregas) {
         const c = cargas.get(e.id);
         if (!c) continue;
@@ -452,14 +700,22 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     },
     dispose() {
       descartado = true;
+      for(const p of portas)p.dispose();
+      decorCantina.dispose();
+      inverno.dispose();
+      chuvaAmbiente.dispose();
+      visitantesFarmacia.dispose();
+      for (const setor of novosSetores) setor.dispose?.();
       separarLab();
       organizacao.remover('lab');
       bancoLab.removeFromParent();
       bancoLab.traverse(o => o.geometry?.dispose());
       Object.values(fabrica).forEach(estacao => estacao.dispose?.());
-      postoEnvase.traverse(o => { o.geometry?.dispose(); if (o.material?.map && !o.userData.matKey) {
-        o.material.map.dispose(); o.material.dispose();
-      } });
+      for (const posto of [postoEnvase,postoPesagem]) posto.traverse(o => {
+        if (o.isInstancedMesh) o.dispose();
+        o.geometry?.dispose();
+        if (o.material?.map && !o.userData.matKey) { o.material.map.dispose(); o.material.dispose(); }
+      });
       equipes.forEach(({modelo}) => modelo.dispose());
       cargas.forEach(c => {
         c.npc.dispose();

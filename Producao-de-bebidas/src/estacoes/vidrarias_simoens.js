@@ -5,7 +5,7 @@
 // Equipamentos: Bico de Bunsen, Forno Mufla, Estufa de Secagem, Rotaevaporador, Ponto de Fusão, Capela de Exaustão,
 // Condutivímetro, Bomba a Vácuo (vacuômetro analógico -1..0 bar) e Centrífuga (tampa + rotor 6 tubos).
 import * as THREE from '../../vendor/three.module.js';
-import { grupo, aoAtualizar, botao3d, caixa, cilindro, esfera, torno, liquidoTorno, tubo, visorTexto, manometro, bolhas, vaporPluma, redemoinho, V } from '../render/kit.js';
+import { grupo, grupoOcultavel, aoAtualizar, botao3d, caixa, cilindro, esfera, torno, liquidoTorno, tubo, visorTexto, manometro, bolhas, vaporPluma, redemoinho, V } from '../render/kit.js';
 import { malha, material } from '../render/temas.js';
 import { graduacoes } from './vidrarias.js';
 
@@ -2345,7 +2345,7 @@ export function capelaExaustao({
   g.add(pratArm);
 
   // Grupo interno para estocar frascos/bandejas/EPIs dentro do armário da capela (visível ao abrir!)
-  const armarioGrupo = grupo('Interior Armário da Capela');
+  const armarioGrupo = grupoOcultavel('Interior Armário da Capela');
   armarioGrupo.visible = false;
   g.add(armarioGrupo);
 

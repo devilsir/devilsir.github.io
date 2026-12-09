@@ -2,8 +2,9 @@ import * as THREE from '../../vendor/three.module.js';
 import { caixa, cilindro, esfera, grupo } from '../render/kit.js';
 import { velocidadeFuncionario } from '../sim/vinicola.js';
 import { CORPO_BALCAO_MERCADO } from '../sim/layout_mercado.js';
-import { criarExplorador, OPCOES_PERSONAGEM } from './explorador_quimicraft.js';
+import { criarExplorador, dimensoesPersonagem, OPCOES_PERSONAGEM } from './explorador_quimicraft.js';
 import { passoPessoa } from './caminhos_mercado.js';
+import { perfilAnimacaoNPC, amostrarPassoNPC, gestoComerNPC, gestoSocialNPC } from './animacoes_npc.js';
 
 const postos = {
   campo: [[-1.7,1.7],[.3,1.65],[1.7,1.65],[-2.9,1.7]],
@@ -20,7 +21,7 @@ const margemOperador = .48;
 // Mede o objeto montado, inclusive quando o jogador move ou gira o equipamento.
 export function frenteEquipamento(objeto, origem, i, rotas, preferencia = 'frente') {
   if (!objeto) return null;
-  for (let pai=objeto; pai && pai !== origem; pai=pai.parent) if (!pai.visible) return null;
+  for (let pai=objeto; pai && pai !== origem; pai=pai.parent) if (!pai.visible && !pai.userData.visualDormindo) return null;
   objeto.updateWorldMatrix(true,false);
   caixaAlvo.setFromObject(objeto).getCenter(centroAlvo);
   if (caixaAlvo.isEmpty()) return null;
@@ -47,20 +48,41 @@ export function frenteEquipamento(objeto, origem, i, rotas, preferencia = 'frent
 
 const variar = (semente, ritmo) => ((Math.imul(semente ^ (ritmo+1429),1664525)+1013904223) >>> 0)/0x100000000;
 const gestos = {
-  plantar:['plantar','plantar','conferir','plantar'],
-  colher:['colher','colher','guardarCaixa','colher'],
-  analisar:['analisar','pipetar','examinar','analisar'],
-  operar:['ajustarPainel','operar','conferir','operar'],
-  envasar:['envasar','alinharFrasco','examinar','envasar'],
-  adega:['adega','regularValvula','conferir','adega'],
-  lavar:['lavar','lavar','enxaguar','lavar'],
-  atender:['atender','atender','conferir','atender'],
-  pegar:['pegar','alinharFrasco','pegar','conferir'],
+  plantar:[['plantar',2.10],['examinar',1.05],['plantar',1.75],['limparTesta',.90]],
+  colher:[['colher',1.85],['erguerCaixa',1.30],['guardarCaixa',1.22]],
+  analisar:[['pipetar',1.63],['examinar',1.40],['conferir',1.30]],
+  operar:[['ajustarPainel',1.26],['operar',1.82],['checarPainel',1.33],['assentir',.65]],
+  desengacar:[['checarPainel',1.37],['regularValvula',1.98],['ajustarPainel',1.22],['conferir',1.08]],
+  envasar:[['alinharFrasco',1.56],['envasar',1.83],['lerRotulo',1.30]],
+  adega:[['regularValvula',1.45],['carregarUvas',1.28],['examinar',1.18]],
+  lavar:[['lavar',2.23],['enxaguar',1.86],['examinar',1.02]],
+  atender:[['atender',1.42],['mostrar',1.13],['conferir',1.15],['agradecer',1.00]],
+  pegar:[['pegar',1.12],['alinharFrasco',1.42],['lerRotulo',1.43]],
 };
+const repousos = {
+  campo:['limparTesta','olharAoRedor','alongar'], cantina:['conferir','alongar','consultarHora'],
+  lab:['conferir','consultarHora','olharAoRedor'], mercado:['olharAoRedor','conferir','alongar'],
+  adega:['alongar','consultarHora','olharAoRedor'],
+};
+// Toma um trecho inteiro antes de mudar o gesto; a cadência e a sequência variam por pessoa.
+function escolherGesto(atividade,tempo,indice) {
+  const duracao = atividade.reduce((soma,[,d]) => soma+d,0);
+  let cursor = Math.max(0,tempo)%duracao;
+  for (let i=0;i<atividade.length;i++) {
+    const [gesto,d] = atividade[(indice+i)%atividade.length];
+    if (cursor < d) return [gesto,cursor/d];
+    cursor -= d;
+  }
+  return [atividade[0][0],0];
+}
 const ferramentaEm = {
-  plantar:'plantar',colher:'colher',guardarCaixa:'colher',analisar:'analisar',pipetar:'analisar',examinar:'analisar',
-  envasar:'envasar',alinharFrasco:'envasar',adega:'adega',lavar:'lavar',enxaguar:'lavar',
+  plantar:'plantar',colher:'colher',guardarCaixa:'colher',erguerCaixa:'colher',analisar:'analisar',pipetar:'analisar',
+  envasar:'envasar',alinharFrasco:'envasar',lerRotulo:'envasar',adega:'adega',carregarUvas:'adega',lavar:'lavar',enxaguar:'lavar',
 };
+const nosDoisBracos = new Set(['lavar','enxaguar','adega','guardarCaixa','operar','envasar','alinharFrasco','atender','carregar','carregarUvas','erguerCaixa','alongar','abrir','servir']);
+const alturaGesto = {acenar:-1.58,mostrar:-.91,pegar:-1.22,pagar:-1.03,pensar:-.48,lerRotulo:-.89,consultarHora:-.74,limparTesta:-1.38,agradecer:-.71,checarPainel:-.95,alongar:-.13,erguerCaixa:-.71,carregarUvas:-.75};
+const gestosDeOlhar = new Set(['olharAoRedor','comparar','assentir']);
+const gestosDeLeitura = new Set(['lerRotulo','conferir','examinar','consultarHora']);
 
 function ferramenta(tarefa) {
   const objeto = grupo(tarefa);
@@ -106,43 +128,77 @@ export function pessoa3D(pessoa, setor) {
     numero = (Math.imul(numero,16807) + 11) >>> 0;
     return [chave, Math.floor(numero / 0x100000000 * opcoes.length)];
   }));
+  // Physical variety stays tied to this resident independent of job, animation and LOD.
+  let variador=(pessoa.semente??0)^0x6cbaa1a9;
+  variador=Math.imul(variador^(variador>>>16),0x7feb352d);
+  variador=Math.imul(variador^(variador>>>15),0x846ca68b);
+  variador=(variador^(variador>>>16))>>>0;
+  const idades=[0,1,0,3,1,0,2,0,1,3,0,1,0,2,3,0];
+  const alturas=[0,1,3,2,0,4,1,0,2,3,0,4,1,2,0,4];
+  const silhuetas=[0,3,1,6,4,7,8,5,2,7,1,8,4,6,5,0];
+  config.idade=idades[(variador>>>4)&15];
+  config.altura=alturas[(variador>>>12)&15];
+  config.silhueta=silhuetas[(variador>>>22)&15];
+  for(const chave of ['idade','altura','silhueta']){
+    const i=pessoa.aparencia?.[chave];
+    if(i!=null&&OPCOES_PERSONAGEM[chave][Number(i)]!==undefined)config[chave]=Number(i);
+  }
   if (setor !== 'cliente' || pessoa.semente%3 !== 0) config.mochila = 0;
+  if (setor === 'cliente' && pessoa.aparencia?.semBarba === true) config.barba = 0;
   if (setor === 'lab') config.epis = { jaleco:true, oculos:true, luvas:true };
-  const raiz = grupo(pessoa.nome);
+  const dim=dimensoesPersonagem(config);
+  const raiz=grupo(pessoa.nome);
   raiz.scale.setScalar(.85);
-  const simples = grupo('Pessoa à distância');
-  const cor = id => Number.parseInt(OPCOES_PERSONAGEM[id][config[id]].slice(1),16);
+  raiz.userData.perfilVisual={idade:config.idade,altura:config.altura,silhueta:config.silhueta};
+  const simples=grupo('Pessoa à distância');
+  simples.scale.y=dim.altura;
+  const cor=id=>Number.parseInt(OPCOES_PERSONAGEM[id][config[id]].slice(1),16);
+  const cabeloLonge=new THREE.Color(cor('cabelo'));
+  if(config.idade===2)cabeloLonge.lerp(new THREE.Color(0xbcb8ad),.49);
+  else if(config.idade===3)cabeloLonge.lerp(new THREE.Color(0xbcb8ad),.16);
   const peca = (d,x,y,z,color) => {
     const m = caixa(...d,'tecido',color);
     m.position.set(x,y,z);
     simples.add(m);
     return m;
   };
-  peca([.51,.61,.29],0,1.13,0,setor === 'lab' ? 0xe7ece8 : cor('uniforme'));
-  peca([.34,.37,.30],0,1.66,-.012,cor('pele'));
-  peca([.355,.13,.33],0,1.807,0,cor('cabelo'));
+  peca([.51*dim.torsoX,.61,.29*dim.torsoZ],0,1.13,0,setor==='lab'?0xe7ece8:cor('uniforme'));
+  const cabeca=grupo('Cabeça ao longe');cabeca.position.y=1.65;
+  const adultoJovem=config.idade===1?1.025:1, adultoIdoso=config.idade===2?.985:1;
+  cabeca.add(peca([.34*dim.cabecaX*adultoJovem,.37*dim.cabecaY*adultoIdoso,.30],0,.01,-.012,cor('pele')));
+  if(config.cabeloEstilo!==12)cabeca.add(peca([.355*dim.cabecaX,.13,.33],0,.157,0,cabeloLonge.getHex()));
+  simples.add(cabeca);
   const membros = [-1,1].map(lado => {
-    const braco = peca([.16,.53,.18],lado*.337,1.10,0,cor('uniforme'));
+    const braco=grupo('Ombro ao longe');braco.position.set(lado*(dim.ombros-.028),1.35,0);
+    braco.add(peca([.16*dim.membros,.53,.18*dim.membros],0,-.25,0,cor('uniforme')));
+    simples.add(braco);
+    const mao=new THREE.Group();
+    mao.name=lado<0?'Mão distante esquerda':'Mão distante direita';
+    mao.position.set(0,-.52,-.015);braco.add(mao);
     const quadril = grupo('Quadril'), joelho = grupo('Joelho');
-    quadril.position.set(lado*.126,.838,0);
+    quadril.position.set(lado*(dim.quadril-.022),.838,0);
     joelho.position.y = -.374;
     simples.add(quadril);
     quadril.add(joelho);
-    quadril.add(peca([.192,.36,.19],0,-.19,0,cor('calca')));
-    joelho.add(peca([.18,.395,.18],0,-.205,0,cor('calca')));
-    return { braco,quadril,joelho };
+    quadril.add(peca([.192*dim.membros,.36,.19*dim.membros],0,-.19,0,cor('calca')));
+    joelho.add(peca([.18*dim.membros,.395,.18*dim.membros],0,-.205,0,cor('calca')));
+    return { braco,quadril,joelho,mao };
   });
   simples.traverse(o => { o.userData.ignorarRaio = true; o.castShadow = false; });
   raiz.add(simples);
   let rig;
   const pos = new THREE.Vector3();
-  let qualidade = false, assentoDistante = 0, alturaBanco = .55;
+  const perfilAnimacao=perfilAnimacaoNPC(pessoa.semente), passoNPC={}, refeicaoNPC={}, socialNPC={};
+  let qualidade = false, assentoDistante = 0, alturaBanco = .55, faseDistante = 0, passoDistante = 0;
   return {
-    raiz,
+    raiz,perfilAnimacao,
+    gestoComer(tempo){return gestoComerNPC(tempo,perfilAnimacao.comer,refeicaoNPC);},
     get maoEsquerda() { return qualidade ? rig.maoEsquerda : null; },
+    get ancoraMaoEsquerda(){return qualidade?rig.maoEsquerda:membros[0].mao;},
+    get ancoraMaoDireita(){return qualidade?rig.maoDireita:membros[1].mao;},
     animar({ dt, t, camera, raioDetalheNPC = 8 }, velocidade, acao, pose = {}) {
       const d2 = raiz.getWorldPosition(pos).distanceToSquared(camera.position);
-      const perto = raioDetalheNPC > 0 && d2 <= raioDetalheNPC ** 2;
+      const perto = raioDetalheNPC > 0 && d2 <= (raioDetalheNPC+(qualidade ? .65 : 0)) ** 2;
       if (perto !== qualidade) {
         qualidade = perto;
         if (perto) {
@@ -151,19 +207,37 @@ export function pessoa3D(pessoa, setor) {
           raiz.remove(simples).add(rig.root);
         } else raiz.remove(rig.root).add(simples);
       }
-      const altura = pose.assento == null ? undefined : pose.assento/raiz.scale.y;
-      if (perto) rig.animar(dt,t,velocidade,acao,{ ...pose, assento:altura });
+      const altura=pose.assento==null?undefined:pose.assento/(raiz.scale.y*dim.altura);
+      amostrarPassoNPC(perfilAnimacao,velocidade,faseDistante,passoNPC,velocidade*dt*5.4*(pose.cadencia??1));
+      faseDistante=passoNPC.fase;
+      passoDistante=THREE.MathUtils.damp(passoDistante,Math.min(1,velocidade/1.65),11,dt);
+      const gesto=pose.gesto??acao;
+      const ocupada=pose.cesto ? pose.maoOcupada==='direita'?'ambas':pose.maoOcupada??'esquerda' : pose.maoOcupada;
+      const social=d2<23**2 ? (pose.animacaoFesta??gestoSocialNPC(gesto,perfilAnimacao,t,pose.acaoProgresso,socialNPC,ocupada,!perto)):null;
+      if(perto)rig.animar(dt,t,velocidade,acao,{...pose,assento:altura,npcPasso:passoNPC,npcSocial:social,
+        npcAssento:perfilAnimacao.sentar,npcFase:faseDistante,npcMovimento:passoDistante});
       else {
-        const passo = velocidade ? Math.sin(t * (velocidade > 2.25 ? 15 : 9)) * (velocidade > 2.25 ? .69 : .46) : 0;
+        const passo=passoNPC.passo*passoDistante*passoNPC.quadril;
         if (altura != null) alturaBanco = altura;
-        assentoDistante = THREE.MathUtils.damp(assentoDistante,Number(altura != null),12,dt);
-        simples.position.y = (alturaBanco-.838)*assentoDistante;
-        membros.forEach(({ braco,quadril,joelho }, i) => {
-          const doisBracos = ['lavar','enxaguar','adega','guardarCaixa','operar','envasar','alinharFrasco','atender'].includes(acao);
-          const trabalho = acao && (i || doisBracos) ? -.60 + Math.sin(t*(acao === 'atender' ? 12 : 5)+i)*.17 : i ? passo : -passo;
-          braco.rotation.x = THREE.MathUtils.lerp(trabalho,.33,assentoDistante);
-          quadril.rotation.x = THREE.MathUtils.lerp(i ? -passo : passo,1.28,assentoDistante);
-          joelho.rotation.x = -1.31*assentoDistante;
+        assentoDistante = THREE.MathUtils.damp(assentoDistante,Number(altura != null),perfilAnimacao.sentar.vel,dt);
+        simples.position.y=((alturaBanco-.838)*assentoDistante+Math.abs(passo)*.027*(1-assentoDistante))*dim.altura;
+        cabeca.rotation.y = THREE.MathUtils.damp(cabeca.rotation.y,gestosDeOlhar.has(gesto) ? Math.sin(t*2.7)*.43 : pose.olhar ?? 0,10,dt);
+        cabeca.rotation.x=THREE.MathUtils.damp(cabeca.rotation.x,social?.assentir??(gesto==='assentir'?Math.sin(t*6)*.24:gestosDeLeitura.has(gesto)?.26:0),10,dt);
+        cabeca.rotation.z=THREE.MathUtils.damp(cabeca.rotation.z,social?.inclinarCabeca??0,10,dt);
+        membros.forEach(({braco,quadril,joelho},i)=>{
+          const aplicavel=gesto&&!social&&gesto!=='conversar'&&gesto!=='escutar'&&gesto!=='rir'&&gesto!=='comprar'&&!gestosDeOlhar.has(gesto)&&(i||nosDoisBracos.has(gesto));
+          const socialAtivo=i?social?.ativaD:social?.ativaE;
+          const reservada=ocupada==='ambas'||ocupada===(i?'direita':'esquerda');
+          const trabalho=!i&&pose.cesto?-.30:i&&pose.comer?.mordida!=null ? .45+pose.comer.mordida*.89:
+            i&&pose.gole!=null?-.55-pose.gole*.68:socialAtivo?(i?social.dx:social.ex):reservada&&social ? .27:aplicavel?
+            (alturaGesto[gesto]??-.60)+Math.sin(t*(gesto==='atender'?12:5)+i)*.17:
+            THREE.MathUtils.lerp((i?passo:-passo)*passoNPC.braco,perfilAnimacao.sentar.braco,assentoDistante);
+          braco.rotation.x=THREE.MathUtils.damp(braco.rotation.x,trabalho,12,dt);
+          braco.rotation.z=THREE.MathUtils.damp(braco.rotation.z,socialAtivo?(i?social.dz:social.ez):gesto==='alongar'?(i ? .72 : -.72):gesto==='mostrar'&&i ? .36:0,10,dt);
+          const lado=i?-1:1;
+          quadril.rotation.x=THREE.MathUtils.lerp(passo*lado,perfilAnimacao.sentar.coxa,assentoDistante);
+          joelho.rotation.x=THREE.MathUtils.lerp(-Math.max(0,passoNPC.transicao*lado)*passoDistante*passoNPC.joelho*.63,
+            perfilAnimacao.sentar.joelho,assentoDistante);
         });
       }
       return perto ? rig.maoDireita : null;
@@ -179,7 +253,8 @@ export function equipe3D(setor, nomes, opcoes={}) {
     const modelo = pessoa3D(pessoa,setor);
     raiz.add(modelo.raiz);
     modelo.raiz.position.set(x,setor === 'adega' ? -2.82 : 0,opcoes.corredor ?? corredores[setor]);
-    return { pessoa,modelo,x,z,i,ritmo:velocidadeFuncionario(pessoa),ferramentas:new Map(),trajeto:[], desvio:variar(pessoa.semente,9) };
+    return { pessoa,modelo,x,z,i,ritmo:velocidadeFuncionario(pessoa),ferramentas:new Map(),trajeto:[],
+      desvio:variar(pessoa.semente,9),maneira:variar(pessoa.semente,21),versao:pessoa.semente%3 };
   });
   const mao = new THREE.Vector3();
   return {
@@ -240,14 +315,20 @@ export function equipe3D(setor, nomes, opcoes={}) {
         const desejo = velocidade > .05 ? Math.atan2(-dx,-dz) : emServico ? virada : Math.sin(ciclo*.62)*.42;
         const giro = Math.atan2(Math.sin(desejo-rot),Math.cos(desejo-rot));
         modelo.raiz.rotation.y += giro*(1-Math.exp(-13*anim.dt));
-        const tarefa = fase === 'trabalho' && posto.temRota && !posto.trajeto.length && velocidade < .08 && acao;
+        const maquinaObrigatoria = acao === 'desengacar' || acao === 'envasar';
+        const tarefa = fase === 'trabalho' && posto.temRota && !posto.trajeto.length && velocidade < .08 &&
+          (!maquinaObrigatoria || alvo && Math.hypot(alvo[0]-pos.x,alvo[1]-pos.z) < .22) && acao;
         const tempoPose = anim.t*ritmo+posto.desvio*9;
+        if (tarefa && tarefa !== posto.ultimaTarefa) posto.inicioGesto = anim.t;
+        posto.ultimaTarefa = tarefa;
         posto.acaoAtiva = tarefa;
         const variantes = tarefa ? gestos[tarefa] : null;
-        const gesto = variantes ? variantes[Math.floor(tempoPose/(1.05+posto.desvio*.31))%variantes.length] :
-          !emServico && velocidade < .05 && ciclo%17 < .95 ? 'conferir' : tarefa;
+        const tempoPausa = ciclo%(5.8+posto.desvio*3.2);
+        const repouso = repousos[setor] ?? repousos.cantina;
+        const [gesto,andamento] = variantes ? escolherGesto(variantes,(anim.t-posto.inicioGesto)*ritmo,posto.versao%variantes.length) :
+          !emServico && velocidade < .05 && tempoPausa < 1.45 ? [repouso[(Math.floor(ciclo/(5.8+posto.desvio*3.2))+posto.versao)%repouso.length],tempoPausa/1.45] : [tarefa,progresso];
         const pulso = modelo.animar({ ...anim,t:tempoPose },velocidade,gesto,
-          {acaoProgresso:progresso, postura:posto.desvio});
+          {acaoProgresso:andamento, postura:posto.desvio, maneira:posto.maneira, versao:posto.versao, cadencia:.92+posto.desvio*.18});
         const idFerramenta = tarefa && (gesto === 'examinar' ? ferramentaEm[tarefa] : ferramentaEm[gesto]);
         if (pulso && idFerramenta && !ferramentas.has(idFerramenta)) {
           const acessorio = ferramenta(idFerramenta);

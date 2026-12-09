@@ -13,6 +13,20 @@ export function grupo(nome, maquina = null) {
   return g;
 }
 
+/**
+ * Subárvore de interior fechado: Three.js não envia a geometria invisível à GPU,
+ * mas normalmente ainda visita suas matrizes. Ao reabrir, a atualização normal
+ * recalcula a hierarquia a partir da posição atual do móvel.
+ */
+export function grupoOcultavel(nome, visivel = false) {
+  const g = grupo(nome);
+  g.visible = visivel;
+  g.updateMatrixWorld = function (forcar) {
+    if (this.visible) THREE.Group.prototype.updateMatrixWorld.call(this, forcar);
+  };
+  return g;
+}
+
 /** Registra função de atualização no grupo (chamada a cada quadro com anim). */
 export function aoAtualizar(g, fn) {
   (g.userData.atualizar ||= []).push(fn);

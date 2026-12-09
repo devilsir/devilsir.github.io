@@ -1,5 +1,7 @@
 import * as THREE from '../../../vendor/three.module.js';
-import { criarExplorador, EPIS } from '../explorador_quimicraft.js';
+import * as avatares from '../explorador_quimicraft.js';
+import { NIVEL_PISCINA, poseNado } from '../piscina_exploracao.js';
+const {criarExplorador,EPIS}=avatares;
 
 const MOVIMENTO = new Set(['w','arrowup','s','arrowdown','a','arrowleft','d','arrowright','c','shift']);
 const MARGEM = .25;
@@ -13,6 +15,9 @@ export class ExploracaoLab {
     this.bloqueios = bloqueios;
     this.ativo = false;
     this.comandos = new Set();
+    this.modoCorrida=false;
+    this.toque = new THREE.Vector2();
+    this.cancelarJoystick=null;
     this.opcoes = opcoes;
     this.pos = new THREE.Vector3(...(opcoes.inicio ?? POSICAO_INICIAL));
     this.alvo = new THREE.Vector3();
@@ -26,13 +31,18 @@ export class ExploracaoLab {
     this.altura = 1.51;
     this.salto = 0;
     this.velY = 0;
+    this.mergulhando=false;
+    this.poseAquatica={ativaD:true,ativaE:true};
+    this.parametrosNado={npcSocial:this.poseAquatica};
     this.zoom = 1;
     window.addEventListener('keydown', (e) => {
       if (!this.emCena() || e.target?.closest?.('input, select, textarea, [contenteditable]') || document.querySelector('dialog[open], #modal:not([hidden])')) return;
       const tecla = e.key.toLowerCase();
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (tecla === ' ' && e.target?.closest?.('button')) return;
-      if (MOVIMENTO.has(tecla)) {
+      if(tecla==='shift'&&this.corridaDisponivel){
+        if(!e.repeat)this.alternarCorrida();
+      } else if (MOVIMENTO.has(tecla)) {
         this.comandos.add(tecla);
       } else if (tecla === ' ' && !e.repeat) this.pular();
       else if (tecla === 'z' && !e.repeat) this.alternarZoom();
@@ -45,8 +55,8 @@ export class ExploracaoLab {
       e.stopPropagation();
     }, { capture:true, signal });
     window.addEventListener('keyup', e => this.comandos.delete(e.key.toLowerCase()), { signal });
-    window.addEventListener('blur', () => this.comandos.clear(), { signal });
-    document.addEventListener('visibilitychange', () => this.comandos.clear(), { signal });
+    window.addEventListener('blur', () => this.limparMovimento(), { signal });
+    document.addEventListener('visibilitychange', () => this.limparMovimento(), { signal });
   }
 
   emCena() {
@@ -55,9 +65,11 @@ export class ExploracaoLab {
   }
 
   descartar() {
+    this.limparMovimento();
     this.eventos.abort();
     this.avatar?.root.removeFromParent();
     this.avatar?.dispose();
+    this.app.jogo?.atualizarNadoHud?.('');
   }
 
   olhar(dx, dy) {
@@ -86,17 +98,31 @@ export class ExploracaoLab {
 
   rotularCamera() {
     this.app.motor.renderer.domElement.setAttribute('aria-label',this.ativo
-      ? `${this.nomeCamera}. WASD para andar, V para alternar câmera, E para usar, C para agachar, Espaço para pular, Z para aproximar.`
+      ? `${this.nomeCamera}. WASD para andar, ${this.corridaDisponivel ? 'Shift alterna corrida, ' : ''}V para alternar câmera, E para usar, C para agachar, Espaço para ${this.modoNado ? (this.modoNado==='submerso'?'subir à superfície':'mergulhar') : 'pular'}, Z para aproximar.`
       : 'Cena 3D da estação. Use as setas para girar, + e − para aproximar.');
   }
-  pular() { if (this.salto === 0 && !this.agachado) this.velY = 3.25; }
-  get agachado() { return this.comandos.has('c') || this.comandos.has('shift'); }
+  pular() {
+    if(this.opcoes.agua?.(this.pos.x,this.pos.z)?.nado){this.mergulhando=!this.mergulhando;return;}
+    if (this.salto === 0 && !this.agachado) this.velY = 3.25;
+  }
+  get corridaDisponivel() { return this.opcoes.local === 'mercado'; }
+  get agachado() { return this.comandos.has('c') || (!this.corridaDisponivel && this.comandos.has('shift')); }
+  get correndo() {
+    return this.corridaDisponivel && !this.agachado &&
+      (this.modoCorrida || this.comandos.has('corrida'));
+  }
+  alternarCorrida(ativa=!this.modoCorrida) {
+    if(!this.corridaDisponivel)return;
+    this.modoCorrida=!!ativa;
+    this.app.jogo?.atualizarCorridaHud?.(this.modoCorrida);
+  }
 
   alternar(ativo = !this.ativo, { focar = true } = {}) {
     if (this.ativo === ativo) return;
     const { motor } = this.app;
     this.ativo = ativo;
-    this.comandos.clear();
+    this.limparMovimento();
+    if(!ativo){this.alternarCorrida(false);this.mergulhando=false;if(this.opcoes.agua)this.app.jogo?.atualizarNadoHud?.('');}
     this.ultimoAlvo = '';
     this.proximoAlvo = 0;
     if (ativo) {
@@ -125,8 +151,21 @@ export class ExploracaoLab {
     this.registros = registros;
   }
 
+  limparMovimento() {
+    this.comandos.clear();this.toque.set(0,0);
+    const cancelar=this.cancelarJoystick;this.cancelarJoystick=null;cancelar?.();
+    const cancelarCorrida=this.cancelarCorridaToque;this.cancelarCorridaToque=null;cancelarCorrida?.();
+  }
+
+  moverJoystick(lado,frente) {
+    if(!Number.isFinite(lado)||!Number.isFinite(frente)){this.toque.set(0,0);return;}
+    if((lado||frente)&&!this.emCena())return;
+    const m=Math.max(1,Math.hypot(lado,frente));
+    this.toque.set(lado/m,frente/m);
+  }
+
   moverToque(tecla, pressionado) {
-    if (pressionado) this.comandos.add(tecla);
+    if (pressionado && this.emCena()) this.comandos.add(tecla);
     else this.comandos.delete(tecla);
   }
 
@@ -176,8 +215,8 @@ export class ExploracaoLab {
     this.app.lab?.cliqueInstrumento({ interacao: alvo.inter }, alvo.obj, { button: 0 });
   }
 
-  podeAndar(x, z) {
-    if (this.opcoes.podeAndar) return this.opcoes.podeAndar(x, z);
+  podeAndar(x, z, visada=false) {
+    if (this.opcoes.podeAndar) return this.opcoes.podeAndar(x, z, visada);
     return x > -8.48 && x < 8.48 && z > -3.87 && z < 6.22 && !this.bloqueios.some(([x0,x1,z0,z1]) =>
       x > x0 - MARGEM && x < x1 + MARGEM && z > z0 - MARGEM && z < z1 + MARGEM);
   }
@@ -187,24 +226,49 @@ export class ExploracaoLab {
     const motor = this.app.motor;
     const orb = motor.desejo.orb;
     const theta = orb.theta;
-    const lado = Number(this.comandos.has('d') || this.comandos.has('arrowright')) - Number(this.comandos.has('a') || this.comandos.has('arrowleft'));
-    const frente = Number(this.comandos.has('w') || this.comandos.has('arrowup')) - Number(this.comandos.has('s') || this.comandos.has('arrowdown'));
-    let andando = false;
-    if (lado || frente) {
-      const escala = (this.agachado ? 1.05 : 2.75) * dt / Math.hypot(lado, frente);
-      const dx = (lado * Math.cos(theta) - frente * Math.sin(theta)) * escala;
-      const dz = (-lado * Math.sin(theta) - frente * Math.cos(theta)) * escala;
-      if (Math.abs(dx) > .00001 && this.podeAndar(this.pos.x + dx, this.pos.z)) { this.pos.x += dx; andando = true; }
-      if (Math.abs(dz) > .00001 && this.podeAndar(this.pos.x, this.pos.z + dz)) { this.pos.z += dz; andando = true; }
+    const tecladoX=Number(this.comandos.has('d')||this.comandos.has('arrowright'))-Number(this.comandos.has('a')||this.comandos.has('arrowleft'));
+    const tecladoY=Number(this.comandos.has('w')||this.comandos.has('arrowup'))-Number(this.comandos.has('s')||this.comandos.has('arrowdown'));
+    const lado=tecladoX||tecladoY?tecladoX:this.toque.x;
+    const frente=tecladoX||tecladoY?tecladoY:this.toque.y;
+    const forca=Math.min(1,Math.hypot(lado,frente));
+    const nadoInicial=!!this.opcoes.agua?.(this.pos.x,this.pos.z)?.nado;
+    const emCorrida=this.correndo&&!nadoInicial;
+    let movido=0;
+    if (forca && dt>0) {
+      const escala=(nadoInicial ? (this.mergulhando?1.42:1.72) : this.agachado ? 1.05 : emCorrida ? 4.25 : 2.75)*dt/Math.max(1,Math.hypot(lado,frente));
+      const dx=(lado*Math.cos(theta)-frente*Math.sin(theta))*escala;
+      const dz=(-lado*Math.sin(theta)-frente*Math.cos(theta))*escala;
+      const nx=this.pos.x,nz=this.pos.z;
+      // Em corrida um quadro longo não pode pular paredes finas nem balcões.
+      const passos=emCorrida||this.opcoes.agua?Math.max(1,Math.ceil(Math.hypot(dx,dz)/.125)):1;
+      const sx=dx/passos,sz=dz/passos;
+      for(let i=0;i<passos;i++){
+        if(Math.abs(sx)>.00001&&this.podeAndar(this.pos.x+sx,this.pos.z))this.pos.x+=sx;
+        if(Math.abs(sz)>.00001&&this.podeAndar(this.pos.x,this.pos.z+sz))this.pos.z+=sz;
+      }
+      movido=Math.min(1,Math.hypot(this.pos.x-nx,this.pos.z-nz)/(Math.hypot(dx,dz)||1));
+    }
+    const agua=this.opcoes.agua?.(this.pos.x,this.pos.z);
+    const nadando=!!agua?.nado;
+    if(!nadando)this.mergulhando=false;
+    else this.salto=this.velY=0;
+    const modoNado=nadando?(this.mergulhando?'submerso':'superficie'):'';
+    if(this.opcoes.agua&&modoNado!==this.modoNado){
+      this.modoNado=modoNado;this.app.jogo?.atualizarNadoHud?.(modoNado);this.rotularCamera();
     }
     if (this.velY || this.salto) {
       this.salto = Math.max(0, this.salto + this.velY * dt - 5 * dt * dt);
       this.velY = this.salto > 0 ? this.velY - 10 * dt : 0;
     }
     this.pos.y = this.opcoes.piso?.(this.pos.x,this.pos.z) ?? 0;
-    this.pisoCamera = this.opcoes.suavizarPiso ? THREE.MathUtils.damp(this.pisoCamera ?? this.pos.y,this.pos.y,15,dt) : this.pos.y;
-    this.altura = THREE.MathUtils.damp(this.altura, this.agachado ? .99 : 1.51, 15, dt);
-    motor.camera.position.set(this.pos.x, this.pisoCamera + this.altura + this.salto, this.pos.z);
+    const pisoVisual=nadando?NIVEL_PISCINA-(this.mergulhando ? .37 : 0):agua?.piso??this.pos.y;
+    this.pisoCamera = this.opcoes.suavizarPiso && dt>0 ? THREE.MathUtils.damp(this.pisoCamera ?? pisoVisual,pisoVisual,8.5,dt) : pisoVisual;
+    const escalaAvatar=avatares.escalaAlturaPersonagem?.(this.app.jogo?.dados?.personagem)??1;
+    this.altura = THREE.MathUtils.damp(this.altura, (this.agachado ? .99 : 1.51)*escalaAvatar, 15, dt);
+    const olhos=nadando?(this.mergulhando ? .09 : .21)+Math.sin(t*4.2)*.017:this.altura+this.salto;
+    const yCamera=this.pisoCamera+olhos;
+    this.olhosCamera=dt>0?THREE.MathUtils.damp(this.olhosCamera??yCamera,yCamera,8.6,dt):yCamera;
+    motor.camera.position.set(this.pos.x,this.olhosCamera,this.pos.z);
     this.alvo.set(-Math.sin(orb.phi)*Math.sin(theta), -Math.cos(orb.phi), -Math.sin(orb.phi)*Math.cos(theta));
     if (this.terceiraPessoa && this.avatar) {
       const frontal = this.vista === 2;
@@ -212,20 +276,26 @@ export class ExploracaoLab {
       const dx = Math.sin(theta)*ladoCamera, dz = Math.cos(theta)*ladoCamera;
       let distancia = 0;
       for (let recuo=.17;recuo <= 2.72/Math.sqrt(this.zoom);recuo+=.17) {
-        if (!this.podeAndar(this.pos.x+dx*recuo,this.pos.z+dz*recuo)) break;
+        if (!this.podeAndar(this.pos.x+dx*recuo,this.pos.z+dz*recuo,true)) break;
         distancia = recuo;
       }
       const config = this.app.jogo?.dados.personagem;
       if (config && config !== this.aparencia) { this.avatar.aplicar(config); this.aparencia = config; }
       this.avatar.root.visible = distancia > .58;
-      this.avatar.root.position.set(this.pos.x,this.pisoCamera+this.salto,this.pos.z);
-      this.avatar.root.rotation.y = theta;
-      this.avatar.root.scale.y = this.altura/1.51;
-      this.avatar.animar(dt,t,andando ? (this.agachado ? .9 : 2.1) : 0);
+      const batida=forca*movido;
+      const raiz=this.avatar.root;
+      raiz.rotation.set(nadando?-1.48:0,theta,0,'YXZ');
+      raiz.scale.y=nadando?1:this.altura/(1.51*escalaAvatar);
+      const recuo=nadando ? .96*escalaAvatar : 0;
+      raiz.position.set(this.pos.x+Math.sin(theta)*recuo,nadando?this.pisoCamera-.12+Math.sin(t*4.2)*.023:this.pisoCamera+this.salto,this.pos.z+Math.cos(theta)*recuo);
+      if(nadando){
+        poseNado(t,batida,this.mergulhando,this.poseAquatica);
+        this.avatar.animar(dt,t,batida*.65,false,this.parametrosNado);
+      }else this.avatar.animar(dt,t,(this.agachado ? .9 : emCorrida ? 3.08 : 2.1)*batida);
       motor.camera.position.x += distancia*dx;
       motor.camera.position.z += distancia*dz;
       motor.camera.position.y += distancia*.25;
-      this.aux.set(this.pos.x,this.pisoCamera+this.altura+this.salto-(frontal ? .30 : .54),this.pos.z);
+      this.aux.set(this.pos.x,nadando?this.pisoCamera+.11:this.pisoCamera+this.altura+this.salto-(frontal ? .30 : .54)*escalaAvatar,this.pos.z);
       if (frontal && distancia > .58) motor.camera.lookAt(this.aux);
       else if (frontal) motor.camera.lookAt(this.alvo.add(motor.camera.position));
       else motor.camera.lookAt(this.alvo.multiplyScalar(2.6).add(this.aux));

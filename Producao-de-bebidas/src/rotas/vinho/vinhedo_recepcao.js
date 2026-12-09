@@ -179,7 +179,7 @@ export const etapaRecepcaoVinho = {
 export const etapaDesengace = {
   id: 'desengace', titulo: 'Desengace e esmagamento (prensa no branco)', local: 'cantina',
   objetivo: 'Separar o engaço e romper as bagas. No TINTO e no ROSÉ, mosto e bagaço seguem juntos para a cuba. No BRANCO, o esmagado vai direto à prensa e só o mosto segue (deburbagem).',
-  dica: 'No branco, prense as uvas esmagadas e deixe o mosto decantar antes de seguir.',
+  dica: 'A calha aberta da desengaçadeira conduz o mosto para a cuba de coleta. No branco, prense as uvas esmagadas e deixe o mosto decantar antes de seguir.',
   estacao: estacaoPadrao,
   montar(ctx) {
     const { lote, dados, opcoes } = ctx;
@@ -189,7 +189,7 @@ export const etapaDesengace = {
     const brix = dados.brixColheita ?? brixUva(1, 7);
     const base = { ...PROPS_AGUA, ...lote.props, brix, naoFermentaveisGL: acucarGLPorBrix(brix) * NF, cor: CORES.mostoBranco, turbidez: 60, o2mgL: 6, tempC: 20, volumeL: 0 };
     const cel = new Celula({ vasos: { cuba: { nome: branco ? 'Tanque de deburbagem' : 'Cuba de fermentação (mosto + bagaço)', cap: lote.props.massaKg * 1.1, vol: 0, props: base, aberto: true, extra: { decanta: branco } } }, linhas: [] });
-    const de = desengacadeira({ getLigada: () => st.liga && st.kgRest > 0, getCorUva: () => corUva }); de.position.set(-2.4, 0, 0);
+    const de = desengacadeira({ getLigada: () => ctx.mapa ? !!ctx.motorDesengace?.() : st.liga && st.kgRest > 0, getCorUva: () => corUva }); de.position.set(-2.4, 0, 0);
     const pr = prensa({ getCurso: () => st.prensaCurso, getAtiva: () => st.prensando && st.esmagado > 0, getCor: () => 0xd7d08a }); pr.position.set(0, 0, -1.6); pr.visible = branco;
     let decantH = 0;
     return {

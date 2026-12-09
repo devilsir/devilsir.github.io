@@ -49,5 +49,15 @@ export function mapaVinicola3D() {
     peca(cilindro(.023,.031,.095,'vidro',0x81c5c7,12),x,.368,.844);
     peca(cilindro(.024,.024,.013,'plasticoAzul',0x3a7493,12),x,.418,.844);
   }
+  // As duas áreas novas também aparecem na miniatura da gestão.
+  peca(caixa(.48,.31,.34,'pintura',0x52665f),-1.46,.235,-.94);
+  peca(caixa(.52,.046,.39,'pintura',0x415850),-1.46,.412,-.94);
+  peca(caixa(.49,.025,.31,'cimento',0xc4a575),1.41,.08,.235);
+  peca(caixa(.42,.30,.31,'pintura',0x658d83),1.53,.23,-.69);
+  peca(caixa(.47,.044,.35,'pintura',0x3b665d),1.53,.404,-.69);
+  for(const x of [1.29,1.53]) {
+    peca(cilindro(.011,.011,.18,'madeira',0x9d7452,8),x,.177,.235);
+    peca(cilindro(.014,.096,.045,'pintura',0xb97351,12),x,.27,.235);
+  }
   return mapa;
 }

@@ -54,6 +54,7 @@ export function criarOrganizacao(estado,limites) {
   const listar = setor => [...itens.values()].filter(i => i.setor === setor && i.disponivel())
     .map(i => ({...i,pos:posicao(i),area:areaOrganizada(i.medidas,posicao(i))}));
   const fixos = setor => reserva.get(setor)?.() ?? [];
+  const areasDoItem = (item,pos) => (item.folga ? [item.folga] : item.passagem ?? [item.medidas]).map(a=>areaOrganizada(a,pos));
   const aplicar = setor => {
     for (const item of itens.values()) if (!setor || setor === item.setor) item.ajustar?.(posicao(item));
   };
@@ -70,13 +71,13 @@ export function criarOrganizacao(estado,limites) {
     if (!pos.guardado) {
       if (![pos.x,pos.z].every(Number.isFinite) || !Number.isInteger(pos.giro) || pos.giro < 0 || pos.giro > 3) return 'Posição inválida.';
       const {setor,chave} = item;
-      const area = areaOrganizada(item.folga ?? item.medidas,pos);
+      const areas = areasDoItem(item,pos);
       const [x1,x2,z1,z2] = item.limite?.() ?? limites[setor]();
-      if (area[0] < x1 || area[1] > x2 || area[2] < z1 || area[3] > z2) return 'Escolha um espaço dentro da área de montagem.';
+      if (areas.some(area=>area[0] < x1 || area[1] > x2 || area[2] < z1 || area[3] > z2)) return 'Escolha um espaço dentro da área de montagem.';
       const obstaculos = [...fixos(setor),...listar(setor).filter(i => i.chave !== chave && !i.pos.guardado && !i.semColisao)
-        .flatMap(i => i.folga ? [areaOrganizada(i.folga,i.pos)] : [i.area])];
-      if (!item.semColisao && obstaculos.some(b => sobrepoe(area,b))) return 'Há um móvel ou passagem reservada nesse ponto.';
-      if (!item.semColisao && jogador?.y > -.15 && sobrepoe(areaOrganizada(item.medidas,pos),[jogador.x-.22,jogador.x+.22,jogador.z-.22,jogador.z+.22])) return 'Afaste o personagem desse ponto para posicionar o móvel.';
+        .flatMap(i => areasDoItem(i,i.pos))];
+      if (!item.semColisao && areas.some(area=>obstaculos.some(b => sobrepoe(area,b)))) return 'Há um móvel ou passagem reservada nesse ponto.';
+      if (!item.semColisao && jogador?.y > -.15 && (item.passagem ?? [item.medidas]).some(a=>sobrepoe(areaOrganizada(a,pos),[jogador.x-.22,jogador.x+.22,jogador.z-.22,jogador.z+.22]))) return 'Afaste o personagem desse ponto para posicionar o móvel.';
     }
     return null;
   }

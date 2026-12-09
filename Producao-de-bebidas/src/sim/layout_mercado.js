@@ -1,3 +1,4 @@
+import { areaOrganizada,sobrepoe } from './organizacao_vinicola.js';
 export const ENTRADA_MERCADO = 4.7;
 export const PROFUNDIDADE_ADEGA = 2.82;
 export const ESCADA_ADEGA = { x:5.05,minX:4.27,maxX:5.83,inicio:3.7,fim:-1.92,degraus:15 };
@@ -16,9 +17,11 @@ export const CAPACIDADE_PRATELEIRA_MERCADO = 27;
 
 export function distribuirGarrafasMercado(lotes,secoes) {
   const prateleiras = secoes.map(tipos => ({tipos,ocupacao:0,garrafas:new Map()}));
+  let livres=prateleiras.reduce((n,e)=>n+(e.tipos?CAPACIDADE_PRATELEIRA_MERCADO:0),0);
   for (const lote of lotes) {
+    if(livres===0)break;
     const tipo = lote.bebida !== 'vinho' ? 'bebida' : lote.barril === 'inox' ? 'vinho' : 'reserva';
-    for (let i=0;i<lote.qtd;i++) {
+    for (let i=0;i<lote.qtd&&livres>0;i++) {
       let melhor, custo = Infinity;
       for (const estante of prateleiras) {
         if (!estante.tipos || estante.ocupacao >= CAPACIDADE_PRATELEIRA_MERCADO) continue;
@@ -26,7 +29,7 @@ export function distribuirGarrafasMercado(lotes,secoes) {
         if (prioridade < custo) { melhor = estante; custo = prioridade; }
       }
       if (!melhor) break;
-      melhor.ocupacao++;
+      melhor.ocupacao++; livres--;
       melhor.garrafas.set(lote,(melhor.garrafas.get(lote) ?? 0)+1);
     }
   }
@@ -77,10 +80,10 @@ export const POSICOES_MERCADO = {
 };
 
 // Reservas incluem os acessórios que aparecem ao subir de nível.
-const reservas = {
+const reservasDecoracao = {
   plantas:[[-4.20,-1.75,-.32,.34],[1.75,4.20,-.32,.34]],
   banco:[[-.27,.26,-1.42,.85]],
-  degustacao:[[-.92,.92,-.38,.38]],
+  degustacao:[[-.93,.93,-.39,.70]],
 };
 
 export function posicaoDecoracao(estado,id) {
@@ -100,7 +103,7 @@ export function pontoDecoracao(pos,x,z) {
 }
 
 function areasDecoracao(id,pos) {
-  return (reservas[id] ?? []).map(([x0,x1,z0,z1]) => {
+  return (reservasDecoracao[id] ?? []).map(([x0,x1,z0,z1]) => {
     const cantos = [[x0,z0],[x0,z1],[x1,z0],[x1,z1]].map(([x,z]) => pontoDecoracao(pos,x,z));
     const xs = cantos.map(([x]) => x), zs = cantos.map(([,z]) => z);
     return [Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)];
@@ -108,17 +111,123 @@ function areasDecoracao(id,pos) {
 }
 
 export function obstaculosDecoracao(estado) {
-  return Object.keys(reservas).flatMap(id => {
+  return Object.keys(reservasDecoracao).flatMap(id => {
     const pos = posicaoDecoracao(estado,id);
     return estado.decoracoes[id] && !pos.guardado ? areasDecoracao(id,pos) : [];
   });
 }
 
-export function posicaoDisponivel(estado,id,indice) {
-  const pos = POSICOES_MERCADO[id]?.[indice];
-  if (!pos) return false;
-  const areas = areasDecoracao(id,pos);
-  const ocupadas = Object.keys(reservas).filter(outro => outro !== id && estado.decoracoes[outro] && !posicaoDecoracao(estado,outro).guardado)
-    .flatMap(outro => areasDecoracao(outro,posicaoDecoracao(estado,outro)));
-  return !areas.some(([x0,x1,z0,z1]) => ocupadas.some(([a,b,c,d]) => x0 < b+.18 && x1 > a-.18 && z0 < d+.18 && z1 > c-.18));
+const limitesMercado = (s,fora=false) => [-5.9,5.9,-(FUNDOS_MERCADO[s.ampliacaoMercado]??FUNDOS_MERCADO[0])+.18,fora?8.1:4.48];
+const giroPos = p => ({x:p.x,z:p.z,giro:((Math.round(p.angulo/(Math.PI/2))%4)+4)%4});
+const centroArea = ([a,b,c,d]) => ({x:(a+b)/2,z:(c+d)/2,giro:0});
+const medidasArea = ([a,b,c,d]) => [-(b-a)/2,(b-a)/2,-(d-c)/2,(d-c)/2];
+export const VITRINE_BASE_MERCADO={x:-2.4,z:-4.905,giro:0};
+export const VITRINE_MEDIDAS_MERCADO=[-.99,.99,-.36,.36];
+
+export function reservasFixasMercado(s) {
+  const n=s.ampliacaoMercado??0;
+  const reservas=[MOVEIS_MERCADO[3].area,[-1.12,1.12,3.22,4.72]];
+  for(let i=0;i<n;i++) {
+    const z=-FUNDOS_MERCADO[i];
+    reservas.push([-6.05,-1.52,z-.1,z+.1],[1.52,6.05,z-.1,z+.1],[-1.37,1.37,z-.68,z+.74]);
+  }
+  return reservas;
+}
+
+export function ocupacaoMercado(s,excluir='') {
+  const areas=reservasFixasMercado(s);
+  const org=s.organizacao??{};
+  function inserir(id,base,medidas) {
+    if(id===excluir)return;
+    const pos=org['mercado:'+id]??base;
+    if(!pos.guardado)areas.push(areaOrganizada(medidas,pos));
+  }
+  inserir('balcao',{x:balcaoX,z:balcaoZ,giro:0},[-balcaoL/2,balcaoL/2,-1.36,1.53]);
+  for(let sala=0;sala<=(s.ampliacaoMercado??0);sala++) {
+    if(sala===0) {
+      for(let i=0;i<2;i++) {
+        const area=MOVEIS_MERCADO[i].area;
+        // O pivô do organizador é o centro real do expositor, inclusive em giros.
+        inserir('estante-0-'+i,centroArea(area),medidasArea(area));
+      }
+    } else for(const [i,[x,z]] of (PRATELEIRAS_AMPLIACAO[sala]??[]).entries()) {
+      inserir('estante-'+sala+'-'+i,{x,z,giro:0},[-1.41,1.41,-.29,.31]);
+    }
+  }
+  if(s.equipamentos?.vitrine)inserir('vitrine',VITRINE_BASE_MERCADO,VITRINE_MEDIDAS_MERCADO);
+  for(const id of Object.keys(reservasDecoracao)) {
+    if(excluir==='decoracao-'+id||!s.decoracoes?.[id]) continue;
+    const pos=posicaoDecoracao(s,id);
+    if(!pos.guardado)areas.push(...areasDecoracao(id,pos));
+  }
+  return areas;
+}
+
+function livre(areas,ocupadas,limite) {
+  return areas.every(q=>q[0]>=limite[0]&&q[1]<=limite[1]&&q[2]>=limite[2]&&q[3]<=limite[3]&&
+    !ocupadas.some(b=>sobrepoe(q,b,.10)));
+}
+
+export function posicaoDisponivel(s,id,indice) {
+  const pos=POSICOES_MERCADO[id]?.[indice];
+  return !!pos&&livre(areasDecoracao(id,pos),ocupacaoMercado(s,'decoracao-'+id),limitesMercado(s,id==='plantas'));
+}
+
+function gradePosicoes(limite) {
+  const ps=[];
+  for(let z=limite[3]-.6;z>limite[2]+.25;z-=.62) {
+    for(const x of [-5.43,5.42,-4.72,4.7,-3.34,3.35,-2.02,2.07,-.62,.64,0]) {
+      for(const giro of [0,1,2,3]) ps.push({x,z:Math.round(z*100)/100,giro});
+    }
+  }
+  return ps;
+}
+
+export function encaixarDecoracao(s,id,{respeitarDeposito=true}={}) {
+  const locais=POSICOES_MERCADO[id];
+  if(!locais)return null;
+  const indice=s.posicoesDecoracao?.[id]??0,original=locais[indice]??locais[0];
+  const chave='mercado:decoracao-'+id,atual=s.organizacao?.[chave];
+  if(atual?.guardado&&respeitarDeposito)return {indice,pos:atual};
+  const limite=limitesMercado(s,id==='plantas'), ocupadas=ocupacaoMercado(s,'decoracao-'+id);
+  const cabe=pos=>livre(areasDecoracao(id,{...pos,angulo:pos.giro*Math.PI/2}),ocupadas,limite);
+  if(atual&&!atual.guardado&&cabe(atual))return {indice,pos:atual};
+  for(const i of new Set([indice,...locais.keys()])) {
+    if(locais[i]&&livre(areasDecoracao(id,locais[i]),ocupadas,limite)) return {indice:i,pos:null};
+  }
+  const pos=gradePosicoes(limite).find(cabe);
+  return {indice,pos:pos??{...giroPos(original),guardado:true}};
+}
+
+export function encaixarVitrineMercado(s,{respeitarDeposito=true}={}) {
+  const atual=s.organizacao?.['mercado:vitrine'];
+  if(atual?.guardado&&respeitarDeposito)return atual;
+  const limite=limitesMercado(s),ocupadas=ocupacaoMercado(s,'vitrine');
+  const cabe=pos=>livre([areaOrganizada(VITRINE_MEDIDAS_MERCADO,pos)],ocupadas,limite);
+  if(atual&&!atual.guardado&&cabe(atual))return atual;
+  if(cabe(VITRINE_BASE_MERCADO))return null;
+  return gradePosicoes(limite).find(cabe)??{...VITRINE_BASE_MERCADO,guardado:true};
+}
+
+function salvarPosicao(s,chave,pos) {
+  s.organizacao??={};
+  if(pos)s.organizacao[chave]=pos; else delete s.organizacao[chave];
+}
+
+export function atualizarEncaixeDecoracao(s,id,plano=encaixarDecoracao(s,id)) {
+  if(!plano)return;
+  s.posicoesDecoracao[id]=plano.indice;
+  salvarPosicao(s,'mercado:decoracao-'+id,plano.pos);
+}
+
+export function atualizarEncaixeVitrine(s,plano=encaixarVitrineMercado(s)) {
+  salvarPosicao(s,'mercado:vitrine',plano);
+}
+
+export function reconciliarPosicoesMercado(s) {
+  // Posições manuais válidas têm precedência sobre móveis que ainda estavam no padrão.
+  const ids=Object.keys(reservasDecoracao).filter(id=>s.decoracoes?.[id]);
+  for(const id of ids.filter(id=>!s.organizacao?.['mercado:decoracao-'+id]))atualizarEncaixeDecoracao(s,id);
+  if(s.equipamentos?.vitrine)atualizarEncaixeVitrine(s);
+  for(const id of ids.filter(id=>s.organizacao?.['mercado:decoracao-'+id]))atualizarEncaixeDecoracao(s,id);
 }

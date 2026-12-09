@@ -318,6 +318,41 @@ function texPerfDeseng() {
   return tex;
 }
 
+/** Casco de chapa dobrada: a garganta inferior também é vazada e encaixa no dreno. */
+function tremonhaMosto() {
+  const g = grupo('Tremonha coletora aberta');
+  const arr = [];
+  const anel = (x,z,y,cz) => arr.push(-x,y,cz-z, x,y,cz-z, x,y,cz+z, -x,y,cz+z);
+  anel(.602,.304,.540,.005);
+  anel(.127,.073,.397,.160);
+  anel(.111,.057,.397,.160);
+  anel(.585,.287,.540,.005);
+  const faces = [];
+  const quad = (a,b,c,d) => faces.push(a,b,c,a,c,d);
+  for (let i=0;i<4;i++) {
+    const n=(i+1)%4;
+    quad(i,n,n+4,i+4);       // faces externas
+    quad(i+12,i+8,n+8,n+12); // faces internas
+    quad(i,i+12,n+12,n);     // borda superior, sem travessa sobre a cavidade
+    quad(i+4,n+4,n+8,i+8);   // borda da garganta
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));
+  geo.setIndex(faces);
+  const casco = geo.toNonIndexed();
+  geo.dispose();
+  casco.computeVertexNormals();
+  const corpo = malha(casco,'inox',0xa7b8bf);
+  corpo.name = 'Casco vazado da calha do mosto';
+  g.add(corpo);
+  for (const sx of [-1,1]) for (const sz of [-1,1]) {
+    const fixador = caixa(.110,.034,.064,'inoxEscuro');
+    fixador.position.set(sx*.613,.516,sz*.259);
+    g.add(fixador);
+  }
+  return g;
+}
+
 /** Desengaçadeira-esmagadora vitivinícola refinada: tremonha com rosca sem-fim, tambor perfurado contrarrotativo visível sob capô com visor,
  *  eixo batedor helicoidal com pontas emborrachadas, par de rolos esmagadores, cuba de mosto com visor de fluxo e ejeção animada de engaços em caixa! */
 export function desengacadeira({ getLigada, getCorUva = () => 0x3b1846, maquina = 'desengacadeira' }) {
@@ -412,27 +447,42 @@ export function desengacadeira({ getLigada, getCorUva = () => 0x3b1846, maquina 
   rolosEsmag.rotation.y = Math.PI / 2;
   g.add(rolosEsmag);
 
-  // Bandeja coletora funilada com piscina de mosto ondulante + manifold sanitário com visor de vidro
-  const bandeja = caixa(1.36, 0.14, 0.74, 'inox'); bandeja.position.y = 0.45; g.add(bandeja);
-  const mostoPisc = caixa(1.28, 0.05, 0.66, 'liquido', getCorUva());
-  mostoPisc.position.y = 0.505; g.add(mostoPisc);
-  const bicaMosto = cilindro(0.048, 0.048, 0.24, 'inox', null, 14);
-  bicaMosto.rotation.x = Math.PI / 2; bicaMosto.position.set(0, 0.44, 0.46); g.add(bicaMosto);
-  const visorFluxo = cilindro(0.052, 0.052, 0.14, 'vidro', null, 16);
-  visorFluxo.rotation.x = Math.PI / 2; visorFluxo.position.set(0, 0.44, 0.58); g.add(visorFluxo);
-  const fluxoInt = cilindro(0.036, 0.036, 0.16, 'liquido', getCorUva(), 12);
-  fluxoInt.rotation.x = Math.PI / 2; fluxoInt.position.set(0, 0.44, 0.58); g.add(fluxoInt);
-  const cotovMosto = cilindro(0.046, 0.042, 0.1, 'inox', null, 14);
-  cotovMosto.position.set(0, 0.41, 0.67); g.add(cotovMosto);
+  // A saída dos rolos cai dentro da calha; só depois o mosto segue pelo tubo à cuba aberta.
+  g.add(tremonhaMosto());
+  const mostoPisc = cilindro(.127,.127,.009,'liquido',getCorUva(),18);
+  mostoPisc.scale.z = .545;
+  mostoPisc.position.set(0,.423,.144);
+  mostoPisc.name = 'Mosto na garganta da calha';
+  mostoPisc.visible = false;
+  g.add(mostoPisc);
+  const dreno = caixa(.26,.044,.160,'inoxEscuro');
+  dreno.position.set(0,.38,.160); g.add(dreno);
+  const bicaMosto = cilindro(.047,.047,.277,'inox',null,14);
+  bicaMosto.rotation.x = Math.PI/2; bicaMosto.position.set(0,.376,.362); g.add(bicaMosto);
+  const visorFluxo = cilindro(.052,.052,.146,'vidro',null,16);
+  visorFluxo.rotation.x = Math.PI/2; visorFluxo.position.set(0,.376,.568); g.add(visorFluxo);
+  const fluxoInt = cilindro(.033,.033,.135,'liquido',getCorUva(),12);
+  fluxoInt.rotation.x = Math.PI/2; fluxoInt.position.set(0,.376,.568); fluxoInt.visible=false; g.add(fluxoInt);
+  const cotovMosto = malha(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+    V(0,.376,.633),V(0,.373,.671),V(0,.357,.688)
+  ]),8,.044,10,false),'inox');
+  g.add(cotovMosto);
+  const flocos = gotejamento({de:V(0,.582,.016),ate:V(0,.428,.136),getAtivo:getLigada,getCor:getCorUva,n:12,nome:'Material dos rolos → calha aberta'});
+  g.add(flocos);
 
   // Cuba inox coletora de mosto esmagado com anel de ondulação animado
   const cubaMosto = torno([[0, 0.004], [0.24, 0.004], [0.28, 0.34], [0.265, 0.34], [0.228, 0.018], [0, 0.018]], 'inox', null, 26);
-  cubaMosto.position.set(0, 0, 0.72); g.add(cubaMosto);
-  const liqCubaM = cilindro(0.245, 0.225, 0.18, 'liquido', getCorUva(), 22);
-  liqCubaM.position.set(0, 0.11, 0.72); g.add(liqCubaM);
-  const ondaCubaM = malha(new THREE.TorusGeometry(0.05, 0.005, 6, 20), 'liquido', 0xfce7f3);
-  ondaCubaM.rotation.x = Math.PI / 2; ondaCubaM.position.set(0, 0.205, 0.72); ondaCubaM.userData.ignorarRaio = true; g.add(ondaCubaM);
-  g.add(gotejamento({ de: V(0, 0.38, 0.67), ate: V(0, 0.2, 0.72), getAtivo: getLigada, getCor: getCorUva, n: 10 }));
+  cubaMosto.name = 'Cuba de coleta aberta';
+  cubaMosto.position.set(0,0,.756); g.add(cubaMosto);
+  const liqCubaM = cilindro(.245,.225,.18,'liquido',getCorUva(),22);
+  liqCubaM.name = 'Nível de mosto na cuba de coleta';
+  liqCubaM.position.set(0,.11,.756); g.add(liqCubaM);
+  const ondaCubaM = malha(new THREE.TorusGeometry(.05,.005,6,20),'liquido',0xfce7f3);
+  ondaCubaM.rotation.x = Math.PI/2; ondaCubaM.position.set(0,.205,.696);
+  ondaCubaM.userData.ignorarRaio=true; ondaCubaM.visible=false; g.add(ondaCubaM);
+  let hCubaM = .11+.48*.14;
+  const fimGotasCuba = V(0,.022+hCubaM,.698);
+  g.add(gotejamento({de:V(0,.344,.698),ate:fimGotasCuba,getAtivo:getLigada,getCor:getCorUva,n:10,nome:'Mosto da bica → cuba de coleta'}));
 
   // 5) Motor elétrico aletado + protetor de correia + pedestal apoiado ao piso
   const motor = cilindro(0.14, 0.14, 0.34, 'pintura', 0x1e5686, 18);
@@ -585,19 +635,20 @@ export function desengacadeira({ getLigada, getCorUva = () => 0x3b1846, maquina 
 
     // Ondulação do mosto + elevação suave na cuba coletora
     fluxoInt.visible = on;
+    mostoPisc.visible = on;
     ondaCubaM.visible = on;
     if (on) {
       nivelMosto = Math.min(1, nivelMosto + dt * 0.05);
       const uO = (t * 1.4) % 1;
       ondaCubaM.scale.setScalar(0.45 + uO * 2.8);
-      mostoPisc.position.y = 0.505 + Math.sin(t * 7) * 0.004;
+      mostoPisc.position.y = .423 + Math.sin(t*7)*.003;
     }
-    const hCubaM = 0.11 + nivelMosto * 0.14;
+    hCubaM = .11+nivelMosto*.14;
+    fimGotasCuba.y = .022+hCubaM;
     liqCubaM.scale.y = hCubaM / 0.18;
     liqCubaM.position.y = 0.02 + hCubaM / 2;
     ondaCubaM.position.y = 0.025 + hCubaM;
   });
-  g.add(gotejamento({ de: V(0, 0.74, 0), ate: V(0, 0.52, 0), getAtivo: getLigada, getCor: getCorUva, n: 12 }));
   clicavel(g, maquina, null, 'Desengaçadeira');
   return g;
 }

@@ -46,6 +46,10 @@ const PATHS = {
   award: '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+  tag: '<path d="M3 4h9l9 9-8 8-9-9V4z"/><circle cx="8" cy="8" r=".8"/>',
+  wineGlass: '<path d="M7 3h10l1 6a6 6 0 0 1-12 0l1-6zM6.4 8h11.2M12 15v6M8.5 21h7"/>',
+  cup: '<path d="M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 9h2a2 2 0 0 1 0 4h-2M3 21h16M8 5l1-2m4 2 1-2"/>',
+  register: '<path d="M3 12h18v8H3zM5 12V5h12l2 7M7 8h5m-6 8h3m3 0h1m3 0h1"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
 };
 

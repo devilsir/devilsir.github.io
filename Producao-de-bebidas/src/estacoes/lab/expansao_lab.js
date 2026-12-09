@@ -6,7 +6,7 @@
 // 3) Mini Alambique de Bancada (alternável entre Cobre Martelado, Inox e Vidro + Cobre);
 // 4) Bancada de Equipamentos SiMoEns: Bomba a Vácuo + Kitasato/Büchner (filtração real!), Centrífuga, Estufa, Mufla, Condutivímetro e Ponto de Fusão.
 import * as THREE from '../../../vendor/three.module.js';
-import { grupo, aoAtualizar, interativo, caixa, cilindro, torno, tubo, visorTexto, rotulo, V } from '../../render/kit.js';
+import { grupo, grupoOcultavel, aoAtualizar, interativo, caixa, cilindro, torno, tubo, visorTexto, rotulo, V } from '../../render/kit.js';
 import { malha, material } from '../../render/temas.js';
 import { corLiquido } from '../../sim/cores.js';
 import { descricaoVidraria } from './descricao_vidrarias.js';
@@ -894,11 +894,14 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
   const aFundo = caixa(aW - espA * 2, aH - 0.1, 0.024, 'madeiraClara'); aFundo.position.set(0, aH / 2, -aD / 2 + 0.012); armG.add(aFundo);
   const aEsq = caixa(espA, aH - 0.08, aD, 'madeira'); aEsq.position.set(-aW / 2 + espA / 2, aH / 2, 0); armG.add(aEsq);
   const aDir = caixa(espA, aH - 0.08, aD, 'madeira'); aDir.position.set(aW / 2 - espA / 2, aH / 2, 0); armG.add(aDir);
+  const interiorArm = grupoOcultavel('Prateleiras e vidrarias do armário', true);
+  const camArm = V(0, 0, 0);
+  armG.add(interiorArm);
   const yPrat = [0.09, 0.58, 1.08, 1.56];
   for (const yp of yPrat.slice(1)) {
     const p = caixa(aW - espA * 2, 0.024, aD - 0.05, 'madeiraClara');
     p.position.set(0, yp - 0.012, -0.01);
-    armG.add(p);
+    interiorArm.add(p);
   }
 
   // Portas duplas articuladas com moldura de madeira, vidro transparente e puxadores inox (ABREM ao clicar!)
@@ -938,6 +941,11 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
     angArm += ((portasAbertas ? 1.85 : 0) - angArm) * Math.min(1, (anim?.dt ?? 0.016) * 8);
     portaArmE.rotation.y = -angArm;
     portaArmD.rotation.y = angArm;
+    // O vidro frontal continua mostrando o estoque. Só oculta o interior
+    // fechado quando a câmera está atrás do fundo opaco (nunca no modo corte).
+    const camera = anim?.camera;
+    const porTras = camera && armG.worldToLocal(camera.getWorldPosition(camArm)).z < -aD / 2 - .04;
+    interiorArm.visible = portasAbertas || angArm > .015 || app.motor?.corte || !porTras;
   });
 
   // Bancada auxiliar de trabalho ao lado do armário (onde o usuário USA as vidrarias retiradas do armário!)
@@ -1012,7 +1020,7 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
     const objPrat = it.criar(false);
     objPrat.position.set(it.x, yPrat[it.prat], 0.02);
     objPrat.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-    armG.add(objPrat);
+    interiorArm.add(objPrat);
 
     // Versão utilizável criada sob demanda no primeiro clique (economiza ~150 malhas e texturas na carga!)
     const parItem = { objPrat, objUso: null, it };

@@ -1,11 +1,30 @@
+import {climaDaFazenda,manejoCampo,normalizarAgro,registrarSafra,receberSafra,consumirSafra,atualizarFermentacaoClima,usaClimaNaFermentacao,atualizarEstufa} from './agro_vinicola.js';
+import {normalizarCultivoAvancado,atualizarCultivoAvancado} from './cultivo_avancado.js';
+import {normalizarEventosGestao,atualizarEventosGestao,bonusProcuraGestao,eventoGestaoPendente} from './eventos_gestao.js';
+import { normalizarInfraestrutura } from './infraestrutura.js';
+import { normalizarSalaoFestas } from './salao_festas.js';
+import { normalizarEmbalagensLoja } from './embalagens_loja.js';
+import { cancelarSafraProgramada,criarPlanoSafra,efeitoCopoSafra,efeitoEmbalagemSafra,enfileirarSafra,listarSafras,metaLoteSafra,normalizarSafrasProgramadas,recuperarPlanoSafra,registrarInicioSafra,reservaSafra,safraJaIniciada } from './safras_programadas.js';
+import { ajustePermiteEnvase,ajustePodeIrAoLab,normalizarAjusteLote,normalizarContadorAjustes,validarAjusteNoLab } from './ajustes_lote.js';
+export { ajustarLote,listarLotesAjustaveis,preverCustoAjuste,reavaliarLoteAjustado } from './ajustes_lote.js';
+export { cancelarSafraProgramada,listarSafras };
+import { normalizarConcursos,atualizarConcursos } from './concursos.js';
+import { SEGUNDOS_CANONICOS_DIA,aplicarDuracaoDiaPendente,escalaJornada,normalizarDuracaoDia,segundosCanonicos,valorDiarioNaJornada } from './tempo_vinicola.js';
+export { DURACOES_DIA_MIN,configurarDuracaoDia,duracaoDiaVinicola,HORA_ABERTURA,HORA_FECHAMENTO,horaSolar } from './tempo_vinicola.js';
 import { BARRIS_VINHO, FECHAMENTOS_VINHO, GARRAFAS_VINHO, perfilVinho } from './vinho_perfis.js';
+import { normalizarFermentados,atualizarFermentados } from './fermentados.js';
+import { normalizarFarmacia,atualizarFarmacia } from './farmacia.js';
+import { normalizarEquipeSetoresNovos,atualizarEquipeSetoresNovos,atividadeFuncionarioNovo } from './equipe_setores_novos.js';
+import { normalizarExpansaoPlantacao,bonusColheitaPlantacao } from './expansao_plantacao.js';
 import { AMPLIACOES_MERCADO, BEBIDAS, BEBIDAS_ATACADO, CAIXA_INICIAL, DECORACOES, efeitosDecoracao, EQUIPAMENTOS, ESTOQUE_INICIAL_VINHO, GARRAFAS_INICIAIS,
   SUPRIMENTOS, precoDecoracao, precoEquipamento } from './catalogo_jogo.js';
 import { normalizarOrganizacao } from './organizacao_vinicola.js';
-import { POSICOES_MERCADO, posicaoDisponivel, posicaoDecoracao,posicaoBalcao } from './layout_mercado.js';
+import { POSICOES_MERCADO, posicaoDisponivel, posicaoDecoracao, encaixarDecoracao, atualizarEncaixeDecoracao, encaixarVitrineMercado, atualizarEncaixeVitrine, reconciliarPosicoesMercado } from './layout_mercado.js';
 import { SETORES_MAPA, TIPOS_CARGA, trajetoEntrega } from './mapa_vinicola.js';
 import { GANHO_CULTURA, receitaJogo, RENDIMENTO_UVA, tituloReceita } from './receitas_jogo.js';
+import { avaliarCompra,registrarAvaliacaoCliente } from './avaliacoes_clientes.js';
 import { chaveGarrafas,MODULOS_ADEGA,ocupacaoAdega,POSICOES_ADEGA } from './adega.js';
+import { CAMPANHAS_LOJA,POSTOS_CAIXA_LOJA,PRATELEIRAS_LOJA,campanhaLoja,estoqueLoja,normalizarProgressaoLoja,postosCaixaLoja } from './progressao_loja.js';
 import { fecharMovimentoDia,novoMovimentoDia,registrarDespesa,registrarProducao,validarMovimentoDia } from './relatorios_vinicola.js';
 
 export const SETORES = {
@@ -14,6 +33,12 @@ export const SETORES = {
   lab: { nome: 'Laboratório', cargo: 'Analista', entrada: 180, diaria: 55 },
   adega: { nome: 'Adega', cargo: 'Adegueiro', entrada: 100, diaria: 30 },
   mercado: { nome: 'Mercado', cargo: 'Atendente', entrada: 125, diaria: 38 },
+  fabrica: { nome:'Fábrica de fermentados',cargo:'Operador de alimentos',entrada:130,diaria:38,novo:true },
+  praca: { nome:'Praça de alimentação',cargo:'Atendente e repositor',entrada:115,diaria:32,novo:true },
+  farmacia: { nome:'Farmácia de biotecnologia',cargo:'Monitor do acervo',entrada:110,diaria:24,novo:true },
+  estufa: { nome:'Estufa',cargo:'Cultivo protegido',entrada:140,diaria:44,novo:true },
+  pavilhao: { nome:'Pavilhão',cargo:'Apoio a eventos',entrada:145,diaria:46,novo:true },
+  salao: { nome:'Salão de festas',cargo:'Anfitrião do salão',entrada:145,diaria:46,novo:true },
 };
 
 export const ESTILOS_VINICOLA = {
@@ -31,13 +56,8 @@ const nomes = ['Dani', 'Ravi', 'Lia', 'Cris', 'Alex', 'Iara', 'Bia', 'Noa', 'Cai
 const sobrenomes = ['Reis', 'Lima', 'Alves', 'Costa', 'Rocha', 'Moraes', 'Melo', 'Lopes'];
 
 export const MAX_TREINAMENTO = 3;
-export const SEGUNDOS_DIA = 300;
-export const HORA_ABERTURA = 8;
-export const HORA_FECHAMENTO = 20;
-export function horaSolar(s,encerrado = false) {
-  const parte = encerrado ? 1 : (s.tempo%SEGUNDOS_DIA)/SEGUNDOS_DIA;
-  return HORA_ABERTURA+(HORA_FECHAMENTO-HORA_ABERTURA)*parte;
-}
+export const SEGUNDOS_DIA = SEGUNDOS_CANONICOS_DIA;
+export const diariaFuncionario = (s,setor) => valorDiarioNaJornada(s,SETORES[setor]?.diaria??0);
 const disponivelNoTempo = (s,lote) => s.tempo >= (lote.disponivelEm ?? (lote.dia-1)*SEGUNDOS_DIA);
 const fimDeEtapa = (s,dias) => {
   const disponivelEm = s.tempo+dias*SEGUNDOS_DIA;
@@ -51,7 +71,7 @@ function funcionario(semente, treino=0) {
     nome:`${nomes[semente % nomes.length]} ${sobrenomes[Math.floor(semente / nomes.length) % sobrenomes.length]}` };
 }
 
-function recuperarFuncionario(dados,setor,dia,tempo,deslocamento) {
+function recuperarFuncionario(dados,setor,dia,tempo,deslocamento,s) {
   const pessoa = funcionario(dados.semente,inteiro(dados.treino,MAX_TREINAMENTO));
   pessoa.pago = inteiro(dados.pago,dia);
   for (const id of TAREFAS[setor]) pessoa.feitos[id] = inteiro(dados.feitos?.[id],dia);
@@ -63,7 +83,14 @@ function recuperarFuncionario(dados,setor,dia,tempo,deslocamento) {
       t.inicio >= 0 && t.inicio <= tempo+1 && t.inicio < t.chegada && t.chegada < t.fim &&
       t.fim < t.volta && t.volta-t.inicio <= 180 && t.volta >= tempo) {
     pessoa.trabalho = { id:t.id,bebida:t.bebida,ritmo:entre(t.ritmo,1,1.75),inicio:t.inicio,chegada:t.chegada,
-      fim:t.fim,volta:t.volta,pronto:!!t.pronto,receita:t.receita ? receitaJogo(t.bebida,t.receita) : undefined };
+      fim:t.fim,volta:t.volta,pronto:!!t.pronto,receita:t.receita ? receitaJogo(t.bebida,t.receita) : undefined,
+      plano:setor==='cantina' && t.id==='preparar' && t.plano?.bebida===t.bebida ? recuperarPlanoSafra(s,t.plano) : null };
+  }
+  if(dados.etapasDia?.dia===dia) {
+    pessoa.etapasDia={dia,analisar:inteiro(dados.etapasDia.analisar,6),guardar:inteiro(dados.etapasDia.guardar,6),envasar:inteiro(dados.etapasDia.envasar,6)};
+  }
+  if(setor==='cantina' && dados.lotesDia?.dia===dia) {
+    pessoa.lotesDia={dia,quantidade:inteiro(dados.lotesDia.quantidade,6)};
   }
   return pessoa;
 }
@@ -71,7 +98,7 @@ function recuperarFuncionario(dados,setor,dia,tempo,deslocamento) {
 export function novaVinicola(nome, tipo = 'tinto') {
   const materia = zerar(BEBIDAS);
   materia.vinho = 48;
-  return {
+  const estado = {
     nome: nome.trim().slice(0, 48) || 'Minha vinícola', tipo: Object.hasOwn(ESTILOS_VINICOLA, tipo) ? tipo : 'tinto',
     versao:4, produto:'vinho', dia:1, tempo:0, caixa:CAIXA_INICIAL, receita:0, despesa:0, vendidas:0, reputacao:60, tutorial:'ativo', ampliacaoMercado:0,
     movimentoDia:novoMovimentoDia(CAIXA_INICIAL),relatorios:[],amostrasMesa:[],
@@ -88,6 +115,22 @@ export function novaVinicola(nome, tipo = 'tinto') {
     funcionarios: Object.fromEntries(Object.keys(SETORES).map(id => [id, []])), turnos:{}, ultimoTurno:{}, limpezaTarefas:{}, perfil:perfilVinho(),
     diario:[`Você recebeu ${new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(CAIXA_INICIAL)}, 48 kg de uvas e ${GARRAFAS_INICIAIS} garrafas de vinho na loja, além do caixa básico já instalado.`],
   };
+  normalizarDuracaoDia(estado);
+  normalizarFermentados(estado);
+  normalizarFarmacia(estado);
+  normalizarEquipeSetoresNovos(estado);
+  normalizarProgressaoLoja(estado);
+  normalizarExpansaoPlantacao(estado);
+  normalizarCultivoAvancado(estado);
+  normalizarEventosGestao(estado);
+  normalizarConcursos(estado);
+  normalizarSafrasProgramadas(estado);
+  normalizarContadorAjustes(estado);
+  normalizarInfraestrutura(estado);
+  normalizarSalaoFestas(estado);
+  normalizarEmbalagensLoja(estado);
+  normalizarAgro(estado);
+  return estado;
 }
 
 function anotar(s, mensagem) {
@@ -133,7 +176,37 @@ export function ampliarMercado(s) {
   const proxima = AMPLIACOES_MERCADO[s.ampliacaoMercado+1];
   if (!proxima || !pagar(s,proxima.custo,'Compras',proxima.nome)) return false;
   s.ampliacaoMercado++;
+  reconciliarPosicoesMercado(s);
   anotar(s,`${proxima.nome} inaugurado. O mercado agora tem ${proxima.area} m².`);
+  return true;
+}
+
+export function melhorarPrateleirasLoja(s) {
+  const p = s.progressaoLoja ?? normalizarProgressaoLoja(s);
+  const proxima = PRATELEIRAS_LOJA[p.prateleiras+1];
+  if (!proxima || !pagar(s,proxima.custo,'Compras',proxima.nome)) return false;
+  p.prateleiras++;
+  anotar(s,`${proxima.nome}: ${proxima.capacidade} garrafas de capacidade total.`);
+  return true;
+}
+
+export function comprarPostoCaixaLoja(s) {
+  const p = s.progressaoLoja ?? normalizarProgressaoLoja(s);
+  const proximo = POSTOS_CAIXA_LOJA[p.caixas+1];
+  if (!s.equipamentos.caixa || !proximo || !pagar(s,proximo.custo,'Compras',proximo.nome)) return false;
+  p.caixas++;
+  anotar(s,`${proximo.nome} instalado. A equipe pode atender em mais de um balcão.`);
+  return true;
+}
+
+export function contratarCampanhaLoja(s,id) {
+  if (!Object.hasOwn(CAMPANHAS_LOJA,id) || campanhaLoja(s)) return false;
+  const d = CAMPANHAS_LOJA[id];
+  if (!pagar(s,d.custo,'Publicidade',d.nome)) return false;
+  const p = s.progressaoLoja ?? normalizarProgressaoLoja(s);
+  const ateTempo = s.tempo+d.dias*SEGUNDOS_DIA;
+  p.campanha = {id,ateTempo,ateDia:Math.floor(ateTempo/SEGUNDOS_DIA)+1};
+  anotar(s,`Publicidade: ${d.nome} por ${d.dias} dias de jogo.`);
   return true;
 }
 
@@ -152,6 +225,11 @@ export function comprarEquipamento(s, id) {
   const def = EQUIPAMENTOS[id];
   if (!def || s.equipamentos[id] >= (def.max ?? 3) || !pagar(s,precoEquipamento(s,id),'Compras',def.nome)) return false;
   s.equipamentos[id]++;
+  if(id==='vitrine') {
+    const plano=encaixarVitrineMercado(s,{respeitarDeposito:true});
+    atualizarEncaixeVitrine(s,plano);
+    if(plano?.guardado) { anotar(s,'Vitrine no depósito: libere um local e coloque-a pelo Organizador 3D.'); return true; }
+  }
   anotar(s, `${EQUIPAMENTOS[id].nome} instalado · nível ${s.equipamentos[id]}.`);
   return true;
 }
@@ -250,7 +328,7 @@ export function comprarInsumo(s,id) {
 export function comprarBebidaAtacado(s,id) {
   if (!Object.hasOwn(BEBIDAS_ATACADO,id)) return false;
   const oferta = BEBIDAS_ATACADO[id], nome = BEBIDAS[id].nome;
-  if (!pagar(s,oferta.custo,'Compras',`Atacado · ${nome}`)) return false;
+  if (estoqueLoja(s).livres < oferta.qtd || !pagar(s,oferta.custo,'Compras',`Atacado · ${nome}`)) return false;
   somarGarrafas(s.garrafas,{
     ...perfilVinho({rotulo:'moderno',fecho:'rosca'}),
     bebida:id,qualidade:oferta.qualidade,safra:0,origem:'atacado',variante:'Linha de atacado',
@@ -262,11 +340,14 @@ export function comprarBebidaAtacado(s,id) {
 export function comprarDecoracao(s,id) {
   const p = DECORACOES[id];
   if (!p || s.decoracoes[id] >= 3) return false;
-  const atual = s.posicoesDecoracao[id];
-  const destino = posicaoDisponivel(s,id,atual) ? atual : POSICOES_MERCADO[id].findIndex((_,i) => posicaoDisponivel(s,id,i));
-  if (destino < 0 || !pagar(s,precoDecoracao(s,id),'Compras',p.nome)) return false;
-  s.posicoesDecoracao[id] = destino;
+  const plano = encaixarDecoracao(s,id);
+  if (!plano || !pagar(s,precoDecoracao(s,id),'Compras',p.nome)) return false;
+  atualizarEncaixeDecoracao(s,id,plano);
   s.decoracoes[id]++;
+  if(plano.pos?.guardado) {
+    anotar(s,p.nome+' ficou no depósito. Use o Organizador 3D para colocar quando houver espaço.');
+    return true;
+  }
   anotar(s,`${p.nome} · nível ${s.decoracoes[id]}.`);
   return true;
 }
@@ -342,6 +423,7 @@ function retirar(lista, limite, operar) {
 
 const TAREFAS = {
   campo:['cultivar'], cantina:['preparar','envasar'], lab:['analisar'], adega:['guardar','lavar'], mercado:['atender'],
+  fabrica:[],praca:[],farmacia:[],estufa:[],pavilhao:[],salao:[],
 };
 const ATIVIDADES = {
   cultivar:{ local:'a plantação', nome:'Plantando', acao:'plantar', segundos:9 },
@@ -365,6 +447,53 @@ export function configurarReceita(s,id,novo) {
   return true;
 }
 
+export function programarSafra(s,bebida,opcoes={}) {
+  return enfileirarSafra(s,bebida,opcoes);
+}
+
+function equipamentoEmPreparo(s,bebida) {
+  const id=BEBIDAS[bebida]?.equipamento;
+  return s.funcionarios.cantina.some(p=>p.trabalho?.id==='preparar'&&!p.trabalho.pronto&&BEBIDAS[p.trabalho.bebida]?.equipamento===id);
+}
+function ordemPreparo(s,local,pessoa=null) {
+  const fila=s.safrasProgramadas?.fila??[];
+  const pode=plano=>!reservaSafra(s,plano.id)&&!equipamentoEmPreparo(s,plano.bebida)&&
+    !impedimento(s,'preparar',plano.bebida,local,plano.receita);
+  if (fila.length) {
+    if(pessoa?.lotesDia?.dia===s.dia && pessoa.lotesDia.quantidade>=Math.max(1,Math.floor(3*escalaJornada(s))))return null;
+    return fila.find(pode)??null;
+  }
+  if(pessoa?.feitos.preparar===s.dia || !pode({bebida:s.produto}))return null;
+  return {bebida:s.produto};
+}
+export function diagnosticoFilaSafras(s,id) {
+  const p=s.safrasProgramadas?.fila?.find(o=>o.id===id);
+  if(!p)return '';
+  if(reservaSafra(s,id))return 'Em preparo pela equipe';
+  const motivo=impedimento(s,'preparar',p.bebida,false,p.receita);
+  if(motivo)return motivo;
+  if(equipamentoEmPreparo(s,p.bebida))return 'Equipamento em uso por outra safra';
+  return 'Pronta para o próximo operador ou turno';
+}
+const ETAPAS_REPETIVEIS = ['analisar','guardar','envasar'];
+function etapaRepetivelDisponivel(s,pessoa,tarefa) {
+  if(!ETAPAS_REPETIVEIS.includes(tarefa))return pessoa.feitos[tarefa]!==s.dia;
+  if(pessoa.etapasDia?.dia!==s.dia)return pessoa.feitos[tarefa]!==s.dia;
+  return (pessoa.etapasDia[tarefa]??0)<Math.max(1,Math.floor(2*escalaJornada(s)));
+}
+function capacidadeLinha(s,tarefa) {
+  if(tarefa==='analisar')return Math.max(1,s.equipamentos.vidraria);
+  if(tarefa==='envasar')return Math.max(1,s.equipamentos.envase);
+  if(tarefa==='guardar')return Math.max(1,s.equipamentos.barris);
+  return Infinity;
+}
+function linhaOcupada(s,setor,tarefa) {
+  return s.funcionarios[setor].filter(p=>p.trabalho?.id===tarefa&&!p.trabalho.pronto).length>=capacidadeLinha(s,tarefa);
+}
+
+const chaveVolumeSafra = lote => (lote.loteId ? `lote:${lote.loteId}`
+  : `${lote.bebida}:${lote.barril}:${lote.safra ?? 0}:${lote.variante ?? ''}`)+':'+(lote.ajuste?.revisao??0)+':'+Number(ajustePermiteEnvase(lote));
+
 function enviarCarga(s,origem,destino,tipo,itens,pessoa=null) {
   if (!itens.length) return;
   // Um funcionário leva uma carga por vez. Se o laboratório separar destinos, a segunda sai com apoio.
@@ -381,7 +510,7 @@ function entregarCargas(s) {
   for (const entrega of s.entregas) {
     if (entrega.entregue || s.tempo < entrega.fim) continue;
     const {tipo,itens} = entrega;
-    if (tipo === 'insumo') for (const item of itens) s.materia[item.bebida] += item.qtd;
+    if (tipo === 'insumo') for (const item of itens) receberSafra(s,item);
     else if (tipo === 'garrafas') {
       for (const lote of itens) somarGarrafas(s.garrafas,lote,lote.qtd);
     } else s[tipo].push(...itens);
@@ -397,15 +526,31 @@ function entregarCargas(s) {
 }
 
 export function capacidadeMistura(s,r=receitaAtiva(s,'mista')) {
-  const volume = id => s.pronto.reduce((n,l) => n+(l.bebida === id ? l.litros : 0),0);
+  // A receita básica usa bases sem tratamento; não junta inadvertidamente porções com ajustes diferentes.
+  const volume = id => s.pronto.reduce((n,l) => n+(l.bebida === id && !l.ajuste ? l.litros : 0),0);
   return Math.floor(Math.min(volume(r.baseA)*100/r.proporcao,volume(r.baseB)*100/(100-r.proporcao))+.00001);
 }
 
-function reservadaParaMistura(s,bebida) {
-  if (!s.reservarBases && s.produto !== 'mista') return false;
-  const {baseA,baseB} = receitaAtiva(s,'mista');
-  return bebida === baseA || bebida === baseB;
+function reservaBasesEnvase(s) {
+  const operador=s.funcionarios.cantina.find(p=>p.trabalho?.id==='preparar'&&p.trabalho.bebida==='mista'&&!p.trabalho.pronto);
+  const fila=s.safrasProgramadas?.fila??[];
+  const planejamento=operador?.trabalho.plano??fila.find(p=>p.bebida==='mista');
+  if(!planejamento && !s.reservarBases && (s.produto!=='mista'||fila.length))return null;
+  if(!s.equipamentos.misturador&&!s.reservarBases)return null;
+  const r=planejamento?.receita??receitaAtiva(s,'mista');
+  const equipe=s.funcionarios.cantina;
+  const maiorRitmo=equipe.reduce((r,p)=>Math.max(r,velocidadeFuncionario(p)),1);
+  const ritmo=operador ? velocidadeFuncionario(operador) : maiorRitmo;
+  const lote=Math.floor(ritmo*escalaJornada(s)*(35+Math.max(1,s.equipamentos.misturador)*17));
+  const livres=new Map();
+  for(const [id,fracao] of [[r.baseA,r.proporcao/100],[r.baseB,1-r.proporcao/100]]){
+    const existente=s.pronto.reduce((n,l)=>n+(l.bebida===id&&!l.ajuste?l.litros:0),0);
+    livres.set(id,Math.max(0,dinheiro(existente-lote*fracao)));
+  }
+  return livres;
 }
+const litrosParaEnvase=(lote,livres,litros=lote.litros)=>
+  !lote.ajuste&&livres?.has(lote.bebida)?Math.min(litros,livres.get(lote.bebida)):litros;
 
 function misturar(s,r,limite) {
   const litros = Math.min(limite,capacidadeMistura(s,r));
@@ -414,7 +559,7 @@ function misturar(s,r,limite) {
   for (const [id,parte] of [[r.baseA,r.proporcao],[r.baseB,100-r.proporcao]]) {
     let restante = dinheiro(litros*parte/100);
     for (const lote of s.pronto) {
-      if (lote.bebida !== id || !restante) continue;
+      if (lote.bebida !== id || !restante || lote.ajuste) continue;
       const usados = Math.min(restante,lote.litros);
       lote.litros = dinheiro(lote.litros-usados);
       restante = dinheiro(restante-usados);
@@ -426,12 +571,12 @@ function misturar(s,r,limite) {
 }
 
 function cabeGarrafa(s) {
-  const volumes = new Map();
+  const volumes = new Map(), livres=reservaBasesEnvase(s);
   for (const lote of s.pronto) {
-    if (reservadaParaMistura(s,lote.bebida)) continue;
-    const chave = `${lote.bebida}:${lote.barril}:${lote.safra ?? 0}:${lote.variante ?? ''}`;
+    if (!ajustePermiteEnvase(lote)) continue;
+    const chave = chaveVolumeSafra(lote);
     const litros = (volumes.get(chave) ?? 0)+lote.litros;
-    if (litros+.0001 >= BEBIDAS[lote.bebida].unidade) return true;
+    if (litrosParaEnvase(lote,livres,litros)+.0001 >= BEBIDAS[lote.bebida].unidade) return true;
     volumes.set(chave,litros);
   }
   return false;
@@ -445,12 +590,13 @@ function impedimento(s,id,bebida,local,r) {
     case 'preparar': return !eq[receita.equipamento] ? 'Falta o equipamento de preparo' : bebida === 'mista'
       ? capacidadeMistura(s,r) < 1 ? 'Aguardando as duas bases liberadas' : '' : !s.materia[bebida] ? 'Aguardando matéria-prima' : '';
     case 'analisar': return !eq.vidraria ? 'Falta a vidraria' : !s.suprimentos.analises ? 'Aguardando reagentes'
-      : !s.fermentando.some(l => disponivelNoTempo(s,l)) ? 'Aguardando lote pronto para análise' : '';
+      : !s.fermentando.some(l => disponivelNoTempo(s,l)&&ajustePodeIrAoLab(s,l)) ? 'Aguardando lote pronto para análise ou estabilização do ajuste' : '';
     case 'guardar': return !eq.barris ? 'Faltam barris' : !s.paraAdega.length ? 'Aguardando lote para maturação'
       : espacosBarris(s).some(({livre}) => livre >= .01) ? '' : 'Barris ocupados';
     case 'lavar': return !eq.lavagem ? 'Falta a estação de lavagem' : s.higiene >= 100 ? 'A adega está limpa' : '';
     case 'envasar': return !eq.envase ? 'Falta a envasadora' : !s.suprimentos.embalagens ? 'Aguardando embalagens'
-      : !cabeGarrafa(s) ? 'Aguardando bebida liberada' : '';
+      : !estoqueLoja(s).livres ? 'Estoque de garrafas cheio' : !cabeGarrafa(s) ?
+        s.pronto.some(l=>!ajustePermiteEnvase(l)) ? 'Lote ajustado: nova avaliação antes do envase' : 'Aguardando bebida liberada' : '';
     case 'atender': return s.fiscal.suspenso ? 'Mercado interditado' : !eq.caixa ? 'Falta o caixa'
       : !s.garrafas.length ? 'Aguardando estoque' : local ? 'No caixa, aguardando clientes' : '';
   }
@@ -461,17 +607,22 @@ function guardarResultado(s,setor,mensagem) {
   anotar(s,mensagem);
 }
 
-function executarTarefa(s,setor,id,bebida,ritmo,local,pessoa=null) {
-  const r = pessoa?.trabalho?.receita ?? receitaAtiva(s,bebida);
+function executarTarefa(s,setor,id,bebida,ritmo,local,pessoa=null,ordem=null) {
+  ritmo *= escalaJornada(s);
+  const plano = id==='preparar' ? pessoa?.trabalho?.plano ?? ordem ?? criarPlanoSafra(s,bebida) : null;
+  if(id==='preparar' && (!plano||safraJaIniciada(s,plano.id)))return false;
+  const r = plano?.receita ?? pessoa?.trabalho?.receita ?? receitaAtiva(s,bebida);
   if (impedimento(s,id,bebida,local,r)) return false;
   const eq = s.equipamentos;
   const receita = BEBIDAS[bebida];
   let resultado;
   switch (id) {
     case 'cultivar': {
-      const colhidos = Math.floor(ritmo*(22+eq.cultivo*14));
+      const efeitos=manejoCampo(s,bebida);
+      const colhidos = Math.max(1,Math.round(efeitos.multiplicadorRendimento*bonusColheitaPlantacao(s,Math.floor(ritmo*(22+eq.cultivo*14)))));
+      const safra=registrarSafra(s,bebida,colhidos,efeitos);
       s.plantio[bebida]--;
-      enviarCarga(s,'campo','cantina','insumo',[{bebida,qtd:colhidos}],pessoa);
+      enviarCarga(s,'campo','cantina','insumo',[{bebida,qtd:colhidos,...safra}],pessoa);
       registrarProducao(s,'un.',`Colheita · ${receita.insumo}`,colhidos);
       resultado = `1 plantio · ${colhidos} unidades colhidas para entrega`;
       break;
@@ -486,25 +637,32 @@ function executarTarefa(s,setor,id,bebida,ritmo,local,pessoa=null) {
       } else {
         const usados = Math.min(s.materia[bebida],limite);
         const rendimento = receita.rendimento*(bebida === 'vinho' ? RENDIMENTO_UVA[r.uva] : bebida === 'cafe' && r.metodo === 'expresso' ? .8 : 1);
-        lote = {litros:dinheiro(usados*rendimento),qualidade:66+nivel*4+Math.floor(s.higiene/14)+GANHO_CULTURA[r.levedura]};
+        const origem=consumirSafra(s,bebida,usados);
+        const qualidade=entre(66+nivel*4+Math.floor(s.higiene/14)+GANHO_CULTURA[r.levedura]+origem.qualidade,35,100);
+        lote = {litros:dinheiro(usados*rendimento),qualidade,
+          ...(origem.brix==null ? {} : {brixMosto:origem.brix})};
         s.materia[bebida] -= usados;
       }
       const dias = ['cafe','refrigerante'].includes(bebida) ? 0 : r.dias;
       const prazo = fimDeEtapa(s,dias);
-      enviarCarga(s,'cantina','lab','fermentando',[{ ...lote,...prazo,bebida,safra:s.dia,barril:r.barril,idade:r.idade,variante:tituloReceita(bebida,r) }],pessoa);
+      const meta = {loteId:plano.id,nomeSafra:plano.nome,perfil:plano.perfil,copo:plano.copo,estilo:plano.estilo};
+      enviarCarga(s,'cantina','lab','fermentando',[{ ...lote,...prazo,...meta,bebida,climaAtivo:dias>0&&usaClimaNaFermentacao(bebida),safra:s.dia,barril:r.barril,idade:r.idade,variante:tituloReceita(bebida,r) }],pessoa);
+      registrarInicioSafra(s,plano);
+      if(pessoa) pessoa.lotesDia={dia:s.dia,quantidade:(pessoa.lotesDia?.dia===s.dia?pessoa.lotesDia.quantidade:0)+1};
       registrarProducao(s,'L',`Preparo · ${receita.nome}`,lote.litros);
       resultado = `${lote.litros} L preparados · análise a partir do dia ${prazo.dia}`;
       break;
     }
     case 'analisar': {
       let revisados = 0;
-      const aguardando = s.fermentando.filter(lote => !disponivelNoTempo(s,lote));
-      const analisar = s.fermentando.filter(lote => disponivelNoTempo(s,lote));
+      const podeAnalisar=lote=>disponivelNoTempo(s,lote)&&ajustePodeIrAoLab(s,lote);
+      const aguardando = s.fermentando.filter(lote => !podeAnalisar(lote));
+      const analisar = s.fermentando.filter(podeAnalisar);
       const liberar = [], amadurecer = [];
       s.fermentando = aguardando.concat(retirar(analisar,ritmo*(23+eq.vidraria*13),(lote,litros) => {
         revisados += litros;
         const barril = lote.barril ?? (lote.bebida === 'vinho' ? s.perfil.barril : 'inox');
-        const liberado = { ...lote,litros:dinheiro(litros*.99),dia:s.dia,barril,
+        const liberado = { ...lote,...(lote.ajuste?{ajuste:validarAjusteNoLab(s,lote)}:{}),litros:dinheiro(litros*.99),dia:s.dia,barril,
           qualidade:Math.min(100,lote.qualidade+BARRIS_VINHO[barril].ganho+eq.vidraria*3) };
         (barril === 'inox' ? liberar : amadurecer).push(liberado);
         return litros;
@@ -565,28 +723,35 @@ function executarTarefa(s,setor,id,bebida,ritmo,local,pessoa=null) {
 }
 
 function envasarTurno(s,capacidade,pessoa) {
+  capacidade = Math.min(capacidade,estoqueLoja(s).livres);
+  if (capacidade <= 0) return 0;
   const vasilhas = new Map();
   for (const lote of s.pronto) {
-    const chave = `${lote.bebida}:${lote.barril}:${lote.safra ?? 0}:${lote.variante ?? ''}`;
+    const chave = chaveVolumeSafra(lote);
     const anterior = vasilhas.get(chave);
     if (!anterior) { vasilhas.set(chave,lote); continue; }
     anterior.qualidade = Math.round((anterior.qualidade*anterior.litros+lote.qualidade*lote.litros)/(anterior.litros+lote.litros));
     anterior.litros = dinheiro(anterior.litros+lote.litros);
   }
   let envasadas = 0;
-  const caixas = [];
+  const caixas = [], livres = reservaBasesEnvase(s);
   for (const lote of vasilhas.values()) {
-    if (reservadaParaMistura(s,lote.bebida)) continue;
+    if (!ajustePermiteEnvase(lote)) continue;
     const { unidade } = BEBIDAS[lote.bebida];
-    const modelo = lote.bebida === 'vinho' ? s.perfil : perfilVinho();
-    const adicional = lote.bebida === 'vinho' ? Math.max(0,GARRAFAS_VINHO[modelo.garrafa].custo+FECHAMENTOS_VINHO[modelo.fecho].custo-5) : 0;
-    const qtd = Math.min(s.suprimentos.embalagens,capacidade-envasadas,Math.floor((lote.litros+.0001)/unidade),
+    const modelo = lote.perfil ?? (lote.bebida === 'vinho' ? s.perfil : perfilVinho());
+    const adicional = lote.loteId ? efeitoEmbalagemSafra(lote).custo
+      : lote.bebida === 'vinho' ? Math.max(0,GARRAFAS_VINHO[modelo.garrafa].custo+FECHAMENTOS_VINHO[modelo.fecho].custo-5) : 0;
+    const qtd = Math.min(s.suprimentos.embalagens,capacidade-envasadas,Math.floor((litrosParaEnvase(lote,livres)+.0001)/unidade),
       adicional ? Math.floor(s.caixa/adicional) : Infinity);
     if (!qtd) continue;
     pagar(s,qtd*adicional,'Operação','Acabamento de garrafas');
     s.suprimentos.embalagens -= qtd;
     lote.litros = dinheiro(lote.litros-qtd*unidade);
-    caixas.push({ ...modelo,bebida:lote.bebida,barril:lote.barril,qualidade:lote.qualidade,variante:lote.variante ?? '',safra:lote.safra ?? 0,qtd });
+    if(!lote.ajuste&&livres?.has(lote.bebida))livres.set(lote.bebida,Math.max(0,dinheiro(livres.get(lote.bebida)-qtd*unidade)));
+    caixas.push({ ...modelo,...(lote.loteId?{loteId:lote.loteId,nomeSafra:lote.nomeSafra,copo:lote.copo,estilo:lote.estilo}:{}),
+      ...(lote.ajuste?{ajuste:{...lote.ajuste}}:{}),
+      bebida:lote.bebida,barril:lote.barril,qualidade:entre(lote.qualidade+(lote.ajuste?.notaSensorial??0),0,100),
+      variante:lote.variante ?? '',safra:lote.safra ?? 0,qtd });
     registrarProducao(s,'garrafas',`Envase · ${BEBIDAS[lote.bebida].nome}`,qtd);
     envasadas += qtd;
   }
@@ -609,12 +774,26 @@ function abrirDia(s,local) {
   s.ultimoTurno = {};
   for (const [setor,tarefas] of Object.entries(TAREFAS)) {
     if (!s.turnos[setor]) continue;
-    for (const id of tarefas) executarTarefa(s,setor,id,s.produto,1,local);
+    for (const id of tarefas) {
+      if (id!=='preparar') {
+        const vezes = ETAPAS_REPETIVEIS.includes(id)?Math.max(1,Math.floor(2*escalaJornada(s))):1;
+        for(let i=0;i<vezes;i++){
+          if(linhaOcupada(s,setor,id)||!executarTarefa(s,setor,id,s.produto,1,local))break;
+        }
+        continue;
+      }
+      const qtd = s.safrasProgramadas?.fila?.length ? Math.max(1,Math.floor(2*escalaJornada(s))) : 1;
+      for(let i=0;i<qtd;i++){
+        const ordem=ordemPreparo(s,local);
+        if(!ordem || i>0&&!ordem.id || !executarTarefa(s,setor,id,ordem.bebida,1,local,null,ordem.id?ordem:null))break;
+      }
+    }
   }
   fecharMovimentoDia(s);
   s.dia++;
   s.demanda = 0;
-  s.higiene = Math.max(0,s.higiene-3);
+  s.higiene = Math.max(0,s.higiene-Math.round(3*escalaJornada(s)));
+  aplicarDuracaoDiaPendente(s);
   s.turnos = {};
   if (s.dia >= s.fiscal.proxima) fiscalizar(s);
 }
@@ -632,7 +811,13 @@ function atualizarEquipe(s,local) {
         }
         if (!trabalho.pronto && s.tempo >= trabalho.fim) {
           const completou = executarTarefa(s,setor,trabalho.id,trabalho.bebida,trabalho.ritmo,local,pessoa);
-          if (completou) pessoa.feitos[trabalho.id] = s.dia;
+          if (completou) {
+            pessoa.feitos[trabalho.id] = s.dia;
+            if(ETAPAS_REPETIVEIS.includes(trabalho.id)){
+              if(pessoa.etapasDia?.dia!==s.dia)pessoa.etapasDia={dia:s.dia};
+              pessoa.etapasDia[trabalho.id]=(pessoa.etapasDia[trabalho.id]??0)+1;
+            }
+          }
           if (!completou && trabalho.id === 'atender') pessoa.feitos[trabalho.id] = s.dia;
           trabalho.pronto = true;
           mudou = true;
@@ -643,43 +828,71 @@ function atualizarEquipe(s,local) {
       }
       if (s.entregas.some(e => e.origem === setor && e.semente === pessoa.semente)) continue;
       if (setor === 'mercado' && local && mercadoAberto(s) && s.garrafas.length && pessoa.pago !== s.dia &&
-          pagar(s,SETORES[setor].diaria,'Equipe',`Diária · ${SETORES[setor].nome}`)) {
+          pagar(s,diariaFuncionario(s,setor),'Equipe',`Diária · ${SETORES[setor].nome}`)) {
         pessoa.pago = s.dia;
         mudou = true;
       }
-      const id = tarefas.find(tarefa => pessoa.feitos[tarefa] !== s.dia && !impedimento(s,tarefa,s.produto,local));
+      const ordem=setor==='cantina'?ordemPreparo(s,local,pessoa):null;
+      const tarefasOrdenadas=setor==='cantina'&&pessoa.feitos.preparar===s.dia?['envasar','preparar']:tarefas;
+      const id = tarefasOrdenadas.find(tarefa => tarefa==='preparar'?!!ordem:
+        etapaRepetivelDisponivel(s,pessoa,tarefa)&&!linhaOcupada(s,setor,tarefa)&&!impedimento(s,tarefa,s.produto,local));
       if (!id) continue;
       if (pessoa.pago !== s.dia) {
-        if (!pagar(s,SETORES[setor].diaria,'Equipe',`Diária · ${SETORES[setor].nome}`)) continue;
+        if (!pagar(s,diariaFuncionario(s,setor),'Equipe',`Diária · ${SETORES[setor].nome}`)) continue;
         pessoa.pago = s.dia;
       }
       const ritmo = velocidadeFuncionario(pessoa);
       const inicio = s.tempo+.18*i, chegada = inicio+3.4/ritmo;
-      const fim = chegada+ATIVIDADES[id].segundos/ritmo;
-      pessoa.trabalho = { id,bebida:s.produto,ritmo,inicio,chegada,fim,volta:fim+2.8/ritmo,pronto:false,receita:receitaAtiva(s) };
+      const fator = id==='cultivar' ? manejoCampo(s,s.produto).multiplicadorTempo : 1;
+      const fim = chegada+ATIVIDADES[id].segundos*fator/ritmo;
+      const plano=id==='preparar' ? ordem.id?ordem:criarPlanoSafra(s,ordem.bebida) : null;
+      const bebida=plano?.bebida??s.produto;
+      pessoa.trabalho = { id,bebida,ritmo,inicio,chegada,fim,volta:fim+2.8/ritmo,pronto:false,receita:plano?.receita??receitaAtiva(s),plano };
       mudou = true;
     }
   }
   return mudou;
 }
 
-export function avancarVinicola(s,segundos,{ vendasNoLocal=false,pararNoFechamento=false }={}) {
-  if (!Number.isFinite(segundos) || segundos <= 0) return false;
+export function avancarVinicola(s,segundos,{ vendasNoLocal=false,pararNoFechamento=false,pracaLocal=false,pausarEmEvento=false }={}) {
+  if (!Number.isFinite(segundos) || segundos <= 0 || (pausarEmEvento&&eventoGestaoPendente(s))) return false;
   const fim = s.dia*SEGUNDOS_DIA;
-  const destino = Math.min(pararNoFechamento ? fim : Infinity,s.tempo+Math.min(segundos,SEGUNDOS_DIA));
+  const alvo = s.tempo+Math.min(segundos,SEGUNDOS_DIA);
+  const destino = Math.abs(alvo-fim)<1e-7 ? fim : Math.min(pararNoFechamento ? fim : Infinity,alvo);
   let mudou = false;
   do {
+    const anterior=s.tempo,clima=climaDaFazenda(s);
     s.tempo = Math.min(destino,s.dia*SEGUNDOS_DIA,s.tempo+1);
+    const dt=s.tempo-anterior;
+    if (atualizarCultivoAvancado(s,{clima})) mudou=true;
+    atualizarEstufa(s,dt,clima);
+    atualizarFermentacaoClima(s,dt,clima);
+    if (atualizarEventosGestao(s)) mudou=true;
     if (entregarCargas(s)) mudou = true;
     if (recolherMaturados(s)) mudou = true;
+    if (s.progressaoLoja?.campanha && !campanhaLoja(s)) {
+      anotar(s,`Campanha encerrada: ${CAMPANHAS_LOJA[s.progressaoLoja.campanha.id]?.nome ?? 'publicidade'}.`);
+      s.progressaoLoja.campanha = null;
+      mudou = true;
+    }
+    if (atualizarFermentados(s,{pracaLocal})) mudou = true;
+    if (atualizarFarmacia(s)) mudou = true;
+    if (atualizarEquipeSetoresNovos(s,{salarios:SETORES,pracaLocal})) mudou = true;
     if (s.tempo >= s.dia*SEGUNDOS_DIA) {
       abrirDia(s,vendasNoLocal);
+      atualizarConcursos(s);
+      atualizarCultivoAvancado(s,{clima:climaDaFazenda(s)});
       mudou = true;
       if (pararNoFechamento) { s.fechamentoPendente = s.dia-1; break; }
     }
     if (atualizarEquipe(s,vendasNoLocal)) mudou = true;
+    if (pausarEmEvento&&eventoGestaoPendente(s)) break;
   } while (s.tempo < destino);
   return mudou;
+}
+
+export function avancarVinicolaTempoReal(s,segundosReais,opcoes) {
+  return avancarVinicola(s,segundosCanonicos(s,segundosReais),{pausarEmEvento:true,...opcoes});
 }
 
 export function passarDia(s,opcoes) {
@@ -687,13 +900,16 @@ export function passarDia(s,opcoes) {
 }
 
 export function atividadeFuncionario(s,setor,pessoa,{ vendasNoLocal=false, atendendo=false }={}) {
+  const novo = atividadeFuncionarioNovo(s,setor,pessoa);
+  if (novo) return novo;
   const entrega = s.entregas.find(e => e.origem === setor && e.semente === pessoa.semente);
   if (entrega) return { fase:'entrega',texto:entrega.entregue ? `Voltando de ${SETORES_MAPA[entrega.destino].nome}`
     : `Levando ${TIPOS_CARGA[entrega.tipo]} → ${SETORES_MAPA[entrega.destino].nome}`,progresso:0 };
   const tarefa = pessoa.trabalho;
   if (tarefa) {
     const { inicio,chegada,fim,volta,id,bebida } = tarefa;
-    const atividade = ATIVIDADES[id];
+    const desengacando = setor === 'cantina' && id === 'preparar' && bebida === 'vinho';
+    const atividade = desengacando ? {local:'a desengaçadeira',nome:'Desengaçando e esmagando as uvas',acao:'desengacar'} : ATIVIDADES[id];
     if (s.tempo < chegada) return { fase:'ida',texto:`Indo para ${atividade.local}`,progresso:entre((s.tempo-inicio)/(chegada-inicio),0,1),acao:atividade.acao,bebida };
     if (s.tempo < fim) {
       const progresso = entre((s.tempo-chegada)/(fim-chegada),0,1);
@@ -703,7 +919,7 @@ export function atividadeFuncionario(s,setor,pessoa,{ vendasNoLocal=false, atend
     return { fase:'volta',texto:'Voltando ao corredor',progresso:entre((s.tempo-fim)/(volta-fim),0,1),acao:atividade.acao,bebida };
   }
   if (setor === 'mercado' && vendasNoLocal && mercadoAberto(s)) {
-    if (pessoa.pago !== s.dia && s.garrafas.length && s.caixa < SETORES[setor].diaria) return { fase:'espera',texto:'Aguardando saldo para a diária',progresso:0 };
+    if (pessoa.pago !== s.dia && s.garrafas.length && s.caixa < diariaFuncionario(s,setor)) return { fase:'espera',texto:'Aguardando saldo para a diária',progresso:0 };
     const indice = s.funcionarios.mercado.indexOf(pessoa);
     if (indice > 0) {
       const repondo = s.garrafas.length && Math.floor((s.tempo+indice*2.15)/6)%2;
@@ -712,16 +928,23 @@ export function atividadeFuncionario(s,setor,pessoa,{ vendasNoLocal=false, atend
     }
     return { fase:atendendo ? 'trabalho' : 'posto',texto:atendendo ? 'Atendendo no balcão' : 'No caixa, aguardando clientes',progresso:0,acao:'atender' };
   }
-  const pendentes = TAREFAS[setor].filter(id => pessoa.feitos[id] !== s.dia);
+  if(setor==='cantina' && s.safrasProgramadas?.fila?.length && pessoa.feitos.envasar===s.dia) {
+    const ordem=ordemPreparo(s,vendasNoLocal,pessoa);
+    if(ordem)return {fase:'espera',texto:'Organizando o próximo lote da fila',progresso:0};
+    const restantes=s.safrasProgramadas.fila.filter(p=>!reservaSafra(s,p.id));
+    const texto=restantes.length?'Fila aguardando insumos, equipamento ou o próximo turno':'Os lotes da fila já foram atribuídos';
+    return {fase:'espera',texto,progresso:0};
+  }
+  const pendentes = TAREFAS[setor].filter(id => etapaRepetivelDisponivel(s,pessoa,id));
   const motivos = pendentes.map(id => impedimento(s,id,s.produto,vendasNoLocal));
   const texto = !pendentes.length ? 'Tarefas do dia concluídas'
-    : motivos.includes('') ? pessoa.pago !== s.dia && s.caixa < SETORES[setor].diaria ? 'Aguardando saldo para a diária' : 'Organizando o próximo trabalho'
+    : motivos.includes('') ? pessoa.pago !== s.dia && s.caixa < diariaFuncionario(s,setor) ? 'Aguardando saldo para a diária' : 'Organizando o próximo trabalho'
       : motivos[0];
   return { fase:'espera',texto,progresso:0 };
 }
 
 export function mercadoAberto(s) {
-  return !!s.equipamentos.caixa && !s.fiscal.suspenso && !posicaoBalcao(s).guardado;
+  return postosCaixaLoja(s)>0 && !s.fiscal.suspenso;
 }
 
 export function cotarMercado(s,bebida=null,envelhecido=null) {
@@ -731,48 +954,60 @@ export function cotarMercado(s,bebida=null,envelhecido=null) {
   const media = estoque ? grupos.reduce((n,g) => n+g.qtd*g.qualidade,0)/estoque : 74;
   const estoqueAtacado = grupos.reduce((n,g) => n+(g.origem === 'atacado' ? g.qtd : 0),0);
   const proporcaoAtacado = estoque ? estoqueAtacado/estoque : 0;
-  const precoReferencia = Math.round(base * (.85 + media / 500 + (envelhecido ? .12 : 0)) * (1-.10*proporcaoAtacado));
+  const bonusEmbalagem=estoque?grupos.reduce((n,g)=>n+g.qtd*efeitoEmbalagemSafra(g).preco,0)/estoque:0;
+  const precoReferencia = Math.round(base * (.85 + media / 500 + (envelhecido ? .12 : 0)) * (1-.10*proporcaoAtacado) * (1+bonusEmbalagem));
   const reputacao = Math.round(18+(s.reputacao-50)*.4);
   const { atracao } = efeitosDecoracao(s);
   const vitrine = s.organizacao?.['mercado:vitrine']?.guardado ? 0 : s.equipamentos.vitrine;
   const movimento = 20 + s.dia%4*3 + reputacao + atracao + vitrine*5 + s.equipamentos.caixa*3 + s.ampliacaoMercado*5;
   const caro = bebida ? Math.max(0,s.precos[bebida]/precoReferencia-1.04) : 0;
-  const procura = Math.floor(movimento*(1-.30*proporcaoAtacado));
-  const disponivel = mercadoAberto(s) ? Math.max(0,procura-Math.ceil(caro*40)-s.demanda) : 0;
+  const escala = escalaJornada(s);
+  const procura = Math.floor(movimento*escala*(1-.30*proporcaoAtacado)*(1+(campanhaLoja(s)?.bonus ?? 0))*(1+bonusProcuraGestao(s)));
+  const disponivel = mercadoAberto(s) ? Math.max(0,procura-Math.ceil(caro*40*escala)-s.demanda) : 0;
   return { estoque,estoqueAtacado,precoReferencia,disponivel,qtd:Math.min(estoque,disponivel) };
 }
 
-export function opinarEstoque(s,bebida) {
-  if (!mercadoAberto(s) || s.ultimaOpiniao === s.dia) return false;
-  const cotacao = cotarMercado(s,bebida);
-  if (cotacao.estoque ? s.precos[bebida] <= cotacao.precoReferencia*1.32 : s.dia < 3) return false;
-  const razao = cotacao.estoque ? 'O preço afastou um cliente.' : `Um cliente procurou ${BEBIDAS[bebida].nome.toLowerCase()} e encontrou a prateleira vazia.`;
-  s.ultimaOpiniao = s.dia;
-  evento(s,'reclamacao','Reclamação de cliente',razao,-3);
-  return true;
+export function opinarEstoque(s,bebida,motivo='estoque') {
+  if (!Object.hasOwn(BEBIDAS,bebida)||!mercadoAberto(s)||s.ultimaOpiniao===s.dia) return false;
+  const cotacao=cotarMercado(s,bebida);
+  const caro=motivo==='preço'||cotacao.estoque&&s.precos[bebida]>cotacao.precoReferencia*1.23;
+  if(!caro&&motivo!=='lote'&&(cotacao.estoque||s.dia<3))return false;
+  const produto=BEBIDAS[bebida].nome.toLowerCase();
+  const detalhe=caro?'Um cliente desistiu pelo preço de '+produto+'. Reveja a faixa indicada no balcão.':
+    motivo==='lote'?'O lote escolhido acabou antes de passar no caixa. Reponha a opção se houver mais no estoque.':
+      'Um cliente procurou '+produto+' e não encontrou. Reponha ou varie a seleção.';
+  const mudou=registrarAvaliacaoCliente(s,'loja',{titulo:caro?'Preço afastou cliente':'Produto em falta',detalhe,variacao:caro?-2:-1});
+  if(mudou)s.ultimaOpiniao=s.dia;
+  return mudou;
 }
 
 export function opinarDemora(s) {
   if (!mercadoAberto(s) || s.ultimaOpiniao === s.dia) return false;
-  s.ultimaOpiniao = s.dia;
-  evento(s,'reclamacao','Reclamação de cliente','Um cliente deixou o balcão por causa da demora.',-3);
-  return true;
+  const mudou=registrarAvaliacaoCliente(s,'loja',{titulo:'Desistência na fila',detalhe:'Um cliente deixou o caixa por causa da demora. Use um atendente disponível ou assuma o balcão.',variacao:-2});
+  if(mudou)s.ultimaOpiniao=s.dia;
+  return mudou;
 }
 
-export function vender(s,limite=Infinity,envelhecido=null,bebida=s.produto,atendido=false,degustou=false) {
-  if (!BEBIDAS[bebida] || !mercadoAberto(s) || limite <= 0) return false;
+export function vender(s,limite=Infinity,envelhecido=null,bebida=s.produto,atendido=false,degustou=false,chavePreferida=null,afinidade=null,visita=null) {
+  if (!Object.hasOwn(BEBIDAS,bebida) || !mercadoAberto(s) || !(limite>0)) return false;
   const { qtd:disponivel,precoReferencia } = cotarMercado(s,bebida,envelhecido);
-  const qtd = Math.min(limite,disponivel);
+  const exato=chavePreferida!==null;
+  const preferido=exato?s.garrafas.find(g=>g.bebida===bebida && chaveGarrafas(g)===chavePreferida &&
+    (envelhecido==null||(g.barril!=='inox')===envelhecido)):null;
+  if(exato&&!preferido)return false;
+  const qtd = Math.min(Math.floor(limite),disponivel,preferido?.qtd??Infinity);
   if (!qtd) return false;
   let restante = qtd, pontos = 0, unidadesAtacado = 0;
-  // Dê preferência aos lotes da casa; a revenda serve para completar o estoque.
-  const ordem = [...s.garrafas].sort((a,b) => Number(a.origem === 'atacado')-Number(b.origem === 'atacado'));
+  const paladar=preferido?.ajuste&&Number.isFinite(afinidade?.nivel)?entre(afinidade.nivel,-2,2):0;
+  const comentario=typeof afinidade?.texto==='string'?afinidade.texto.trim().slice(0,180):'';
+  // Sem pedido exato, dê preferência aos lotes da casa e use a revenda para completar estoque.
+  const ordem = preferido?[preferido]:[...s.garrafas].sort((a,b) => Number(a.origem === 'atacado')-Number(b.origem === 'atacado'));
   for (const grupo of ordem) {
     if (grupo.bebida !== bebida || envelhecido != null && (grupo.barril !== 'inox') !== envelhecido) continue;
     const venda = Math.min(grupo.qtd,restante);
     grupo.qtd -= venda;
     restante -= venda;
-    pontos += venda*grupo.qualidade;
+    pontos += venda*(grupo.qualidade+efeitoEmbalagemSafra(grupo).apresentacao+(degustou?efeitoCopoSafra(grupo):0));
     if (grupo.origem === 'atacado') unidadesAtacado += venda;
     if (!restante) break;
   }
@@ -787,20 +1022,11 @@ export function vender(s,limite=Infinity,envelhecido=null,bebida=s.produto,atend
   s.vendidas += qtd;
   s.demanda += qtd;
   anotar(s,`${qtd} · ${BEBIDAS[bebida].nome} vendidos por R$ ${preco} cada.`);
-  if (opinar) {
+  if (opinar || visita?.espera>=14) {
     const qualidade = pontos/qtd;
-    const caro = preco > precoReferencia*1.27;
     const { elogios } = efeitosDecoracao(s);
-    if (caro || s.higiene < 58) {
-      evento(s,'reclamacao','Reclamação de cliente',caro ? 'O preço ficou acima do valor percebido.' : 'O cliente reclamou da organização e limpeza da loja.',-4);
-    } else if (unidadesAtacado*2 >= qtd) {
-      evento(s,'reclamacao','Avaliação da linha comum','O cliente achou a bebida de atacado comum e disse preferir as bebidas da casa.',-1);
-    } else if (qualidade+(degustou ? 3 : 0) >= 75-Math.min(elogios,8) || atendido) {
-      const destaque = atendido ? 'O cliente elogiou o atendimento no balcão.'
-        : degustou ? `O cliente gostou de provar ${BEBIDAS[bebida].nome.toLowerCase()} antes da compra.`
-          : elogios > 0 ? 'O cliente elogiou a apresentação da loja.' : `O cliente elogiou a qualidade de ${BEBIDAS[bebida].nome.toLowerCase()}.`;
-      evento(s,'elogio','Elogio de cliente',destaque,2+Math.min(3,Math.floor(elogios/3)));
-    }
+    registrarAvaliacaoCliente(s,'loja',avaliarCompra({qualidade,higiene:s.higiene,preco:preco/Math.max(1,precoReferencia),
+      espera:visita?.espera,paladar,comentario,atacado:unidadesAtacado/qtd,atendido,degustou,ambiente:elogios}));
   }
   return qtd;
 }
@@ -841,11 +1067,7 @@ export function progressoValido(valor) {
   for (const [id,locais] of Object.entries(POSICOES_MERCADO)) {
     s.posicoesDecoracao[id] = inteiro(valor.posicoesDecoracao?.[id],locais.length-1);
   }
-  for (const [id,locais] of Object.entries(POSICOES_MERCADO)) {
-    if (!s.decoracoes[id] || posicaoDisponivel(s,id,s.posicoesDecoracao[id])) continue;
-    const indice = locais.findIndex((_,i) => posicaoDisponivel(s,id,i));
-    if (indice >= 0) s.posicoesDecoracao[id] = indice;
-  }
+  reconciliarPosicoesMercado(s);
   for (const id of Object.keys(SUPRIMENTOS)) s.suprimentos[id] = inteiro(valor.suprimentos?.[id]);
   if (legado) {
     const m = valor.melhorias;
@@ -866,21 +1088,24 @@ export function progressoValido(valor) {
     s.turnos[id] = !!valor.turnos?.[id];
     s.funcionarios[id] = Array.from({ length:s.equipe[id] }, (_, i) => {
       const pessoa = valor.funcionarios?.[id]?.[i];
-      if (Number.isInteger(pessoa?.semente) && pessoa.semente >= 0) return recuperarFuncionario(pessoa,id,s.dia,s.tempo,deslocamento);
+      if (Number.isInteger(pessoa?.semente) && pessoa.semente >= 0) return recuperarFuncionario(pessoa,id,s.dia,s.tempo,deslocamento,s);
       return funcionario(61250 + pos * 4537 + i * 713);
     });
   }
   const bebida = lote => Object.hasOwn(BEBIDAS,lote.bebida) ? lote.bebida : 'vinho';
   const variante = l => typeof l.variante === 'string' ? l.variante.slice(0,100) : '';
   const qtde = l => ({bebida:bebida(l),qtd:inteiro(l.qtd)});
+  const safraInsumo=l=>({...qtde(l),ajusteBrix:entre(Number(l.ajusteBrix)||0,-5,5),ajusteSensorial:entre(Number(l.ajusteSensorial)||0,-24,24)});
   const lotes = lista => (Array.isArray(lista) ? lista : []).filter(l => l && l.litros > 0 && Number.isFinite(l.litros)).slice(0,500)
-    .map(l => ({ bebida:bebida(l),litros:l.litros,dia:inteiro(l.dia),qualidade:inteiro(l.qualidade,100),safra:inteiro(l.safra,s.dia),
+    .map(l => ({ bebida:bebida(l),litros:l.litros,dia:inteiro(l.dia),qualidade:Number.isFinite(l.qualidade)?entre(l.qualidade,0,100):0,safra:inteiro(l.safra,s.dia),
       modulo:Object.hasOwn(POSICOES_ADEGA,l.modulo) ? l.modulo : undefined,
+      climaAtivo:l.climaAtivo===true&&usaClimaNaFermentacao(l.bebida),
+      brixMosto:Number.isFinite(l.brixMosto)&&l.bebida==='vinho'?entre(l.brixMosto,10,34):undefined,
       disponivelEm:Number.isFinite(l.disponivelEm) ? Math.max(0,l.disponivelEm*escalaDia) : undefined,
-      barril:Object.hasOwn(BARRIS_VINHO,l.barril) ? l.barril : undefined,idade:inteiro(l.idade,5) || undefined,variante:variante(l) }));
-  const garrafas = lista => (Array.isArray(lista) ? lista : []).filter(l => l?.qtd > 0).slice(0,500)
+      barril:Object.hasOwn(BARRIS_VINHO,l.barril) ? l.barril : undefined,idade:inteiro(l.idade,5) || undefined,variante:variante(l),...metaLoteSafra(s,l),ajuste:normalizarAjusteLote(l,s) }));
+  const garrafas = lista => (Array.isArray(lista) ? lista : []).filter(l => l?.qtd > 0)
     .map(l => ({ ...perfilVinho(l),...qtde(l),qualidade:inteiro(l.qualidade,100),variante:variante(l),
-      safra:inteiro(l.safra,s.dia),...(l.origem === 'atacado' ? {origem:'atacado'} : {}) }));
+      safra:inteiro(l.safra,s.dia),...metaLoteSafra(s,l),ajuste:normalizarAjusteLote(l,s),...(l.origem === 'atacado' ? {origem:'atacado'} : {}) }));
   for (const fase of ['fermentando','paraAdega','liberando','pronto']) {
     s[fase] = lotes(valor[fase]);
     if (fase !== 'fermentando') for (const lote of s[fase]) lote.barril ??= 'inox';
@@ -908,19 +1133,50 @@ export function progressoValido(valor) {
     s.equipamentos.barris = Math.max(1,s.equipamentos.barris);
     for (const lote of s.liberando) if (!barris.includes(lote.modulo)) lote.modulo = barris[0];
   }
-  for (const anterior of (Array.isArray(valor.entregas) ? valor.entregas : []).slice(0,128)) {
+  const entregasSalvas = Array.isArray(valor.entregas) ? valor.entregas : [];
+  for (const [i,anterior] of entregasSalvas.entries()) {
     const e = anterior && { ...anterior,inicio:anterior.inicio+deslocamento,fim:anterior.fim+deslocamento,retorno:anterior.retorno+deslocamento };
-    if (!e || !Object.hasOwn(TIPOS_CARGA,e.tipo) || !Object.hasOwn(SETORES_MAPA,e.origem) || !Object.hasOwn(SETORES_MAPA,e.destino) ||
-        e.origem === e.destino || ![e.inicio,e.fim,e.retorno].every(Number.isFinite) || e.inicio >= e.fim || e.fim >= e.retorno ||
-        e.retorno <= s.tempo || e.inicio > s.tempo || !Array.isArray(e.itens)) continue;
-    const itens = e.tipo === 'insumo' ? e.itens.filter(l => l?.qtd > 0).slice(0,500).map(qtde)
+    if (!e || i>=128 && e.tipo!=='garrafas' || !Object.hasOwn(TIPOS_CARGA,e.tipo) || !Object.hasOwn(SETORES_MAPA,e.origem) ||
+        !Object.hasOwn(SETORES_MAPA,e.destino) || e.origem === e.destino || !Array.isArray(e.itens)) continue;
+    if (![e.inicio,e.fim,e.retorno].every(Number.isFinite) || e.inicio >= e.fim || e.fim >= e.retorno ||
+        e.retorno <= s.tempo || e.inicio > s.tempo) {
+      // Se um save antigo terminou com uma carga já envasada sem janela de viagem válida, receba-a em vez de perdê-la.
+      if (e.tipo==='garrafas' && !e.entregue)
+        for (const lote of garrafas(e.itens)) somarGarrafas(s.garrafas,lote,lote.qtd);
+      continue;
+    }
+    const itens = e.tipo === 'insumo' ? e.itens.filter(l => l?.qtd > 0).slice(0,500).map(safraInsumo)
       : e.tipo === 'garrafas' ? garrafas(e.itens) : lotes(e.itens);
     if (!itens.length) continue;
     s.entregas.push({ ...e,id:inteiro(e.id),semente:Number.isInteger(e.semente) ? e.semente : null,
       nome:typeof e.nome === 'string' ? e.nome.slice(0,48) : 'Entregador',itens,entregue:!!e.entregue });
   }
-  s.proximaEntrega = Math.max(inteiro(valor.proximaEntrega),1,...s.entregas.map(e => e.id+1));
+  s.proximaEntrega = s.entregas.reduce((maior,e) => Math.max(maior,e.id+1),Math.max(inteiro(valor.proximaEntrega),1));
   if (Array.isArray(valor.diario)) s.diario = valor.diario.filter(item => typeof item === 'string').slice(0, 24);
+  normalizarDuracaoDia(s,valor);
+  s.fermentados = valor.fermentados;
+  s.farmacia = valor.farmacia;
+  s.expansaoPlantacao = valor.expansaoPlantacao;
+  normalizarFermentados(s);
+  normalizarFarmacia(s);
+  s.operacaoNovos = valor.operacaoNovos;
+  normalizarEquipeSetoresNovos(s);
+  s.progressaoLoja = valor.progressaoLoja;
+  normalizarProgressaoLoja(s);
+  normalizarExpansaoPlantacao(s);
+  s.cultivoAvancado=valor.cultivoAvancado;
+  normalizarCultivoAvancado(s);
+  s.eventosGestao=valor.eventosGestao;
+  normalizarEventosGestao(s);
+  s.concursos = valor.concursos;
+  normalizarConcursos(s);
+  s.safrasProgramadas=valor.safrasProgramadas;
+  normalizarSafrasProgramadas(s);
+  normalizarContadorAjustes(s,valor);
+  normalizarInfraestrutura(s,valor.infraestrutura);
+  normalizarSalaoFestas(s,valor.salaoFestas);
+  normalizarEmbalagensLoja(s,valor.embalagensLoja);
+  normalizarAgro(s,valor);
   return s;
 }
 
