@@ -1,0 +1,5 @@
+# Esses projetos têm seus próprios sites GitHub Pages.
+# Os arquivos continuam disponíveis no checkout para o Catálogo de Assets local.
+exclude:
+  - effects
+  - Chemscape
