@@ -310,7 +310,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
       return !obstaculos.some(area => dentroArea(x,z,area,.13)) && !alas.some(area => dentroArea(x,z,area,.13));
     },
     agua:piscinaSalao.estado,
-    piso:(x,z) => piso(x,z,explorador.pos.y), suavizarPiso:true, usar:pos => usar(pos), alvos:laboratorio.grupo,
+    piso:(x,z) => campus.pisoSalao(x,z)??piso(x,z,explorador.pos.y), suavizarPiso:true, usar:pos => usar(pos), alvos:laboratorio.grupo,
     sair:() => jogo.encerrarVisita(),
   });
 

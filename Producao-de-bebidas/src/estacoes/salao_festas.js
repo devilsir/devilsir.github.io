@@ -2,6 +2,8 @@ import * as THREE from '../../vendor/three.module.js';
 import { grupo } from '../render/kit.js';
 import { agruparMalhasEstaticas } from './lotes_campus.js';
 import { montarConvidadosSalao } from './salao_convidados.js';
+import { pisoPalco,colisoesPalco,montarPortasSalao } from './geometria_salao.js';
+export { pisoPalco,PORTAS_SALAO,BASE_PALCO_SALAO } from './geometria_salao.js';
 
 const X=32,Z=21;
 export const AREA_SALAO=[24.7,39.92,14.45,29.42];
@@ -113,6 +115,7 @@ export function montarSalaoFestas(pai,{s,add,bloco,placa}){
   frame(-7.10,-1.38,-6.37);frame(1.38,2.28,-6.37);
   frame(-7.1,2.28,fundoSala);frame(-6.37,fundoSala,-7.10,1);
   frame(-6.37,-5.13,2.28,1);frame(-2.30,2.82,2.28,1);frame(5.29,fundoSala,2.28,1);
+  const portasSalao=montarPortasSalao(predio,{add,caixa,mMadeira,mFerro,mCobre,mVidro:vidro,mLuz:mLanterna,x0:X,z0:Z});
   for(const x of [-7.05,2.23])for(const z of [-6.30,-3.95,-1.95,.23,2.69,5.14,6.29,8.18]){
     if(x>0&&z===-3.95)continue;
     ins(predio,cubo,mMadeira,x,1.52,z,.155,3.04,.18);obst(x-.093,x+.093,z-.093,z+.093);
@@ -377,7 +380,8 @@ export function montarSalaoFestas(pai,{s,add,bloco,placa}){
   for(let i=0;i<6;i++){const a=i*Math.PI/3,x=.085*Math.sin(a),z=.085*Math.cos(a);ins(bolo,cil,matTecido[i],x,.268,z,.009,.094,.009);ins(bolo,bola,mLanterna,x,.322,z,.009,.020,.009)}
   const palco=add(predio,grupo('Palco com som e plantas'),-2.63,0,6.46);
   const deckPalco=mat(0x71503e,{roughness:.62}),tabuasPalco=[0x795645,0x805b46,0x88604a,0x755242].map(c=>mat(c));
-  b(palco,7.12,.32,2.60,0,.16,0,'madeiraClara',0x59443b);obst(-6.19,.93,5.16,7.76);
+  b(palco,7.12,.32,2.60,0,.16,0,'madeiraClara',0x59443b);
+  colisoes.push(...colisoesPalco());
   for(let j=0;j<24;j++){
     const x=-3.41+j*.296;
     ins(palco,cubo,tabuasPalco[(j*7)%4],x,.338,0,.291,.043,2.55);
@@ -390,7 +394,10 @@ export function montarSalaoFestas(pai,{s,add,bloco,placa}){
     ins(palco,cubo,deckPalco,ax,.121,-1.497,.76,.241,.230);
     ins(palco,cubo,mCobre,ax,.127,-1.731,.769,.018,.042);
     ins(palco,cubo,mCobre,ax,.247,-1.585,.769,.018,.044);
-    obst(-2.63+ax-.385,-2.63+ax+.385,4.705,5.16);
+    for(const q of [-1,1]){
+      ins(palco,cubo,mCobre,ax+q*.351,.135,-1.62,.016,.013,.19);
+      ins(palco,cubo,mCobre,ax+q*.351,.254,-1.48,.016,.013,.20);
+    }
   }
   for(const x of [-3.05,3.05]){
     caixa(palco,mFerro,x,.80,.40,.46,.84,.39);
@@ -401,23 +408,78 @@ export function montarSalaoFestas(pai,{s,add,bloco,placa}){
     }
     vaso(palco,x*.91,.36,1.09);
   }
-  const som=add(palco,grupo('Mesa de som e toca-discos'),-.91,0,1.02);
-  const mesaSom=caixa(som,mFerro,0,.815,0,1.16,.102,.41);
-  mesaSom.name='Tampo da mesa de som';
-  for(const x of [-.34,.34]){
-    ins(som,cil,mCobre,x,.882,-.08,.193,.03,.193);
-    ins(som,cil,mFerro,x,.905,-.078,.164,.020,.164);
-    ins(som,cil,mCobre,x,.922,-.078,.037,.014,.037);
+  // Console de DJ apoiado no tablado; fica atrás da banda, e não no corredor do palco.
+  const som=add(palco,grupo('Mesa profissional de DJ'),-1.30,0,.88);
+  const djCasco=mat(0x303c40,{metalness:.40,roughness:.41}),djApoio=mat(0x465657,{roughness:.6});
+  const djBorracha=mat(0x25292a,{roughness:.85}),djPrato=mat(0x7c8680,{metalness:.58,roughness:.37});
+  const djVinil=mat(0x242529,{roughness:.39}),djSulco=mat(0x3e4044,{roughness:.45});
+  const djLeds=mat(0x66ac89,{emissive:0x66e1ab,emissiveIntensity:.18,roughness:.4});
+  const djLeds2=mat(0xdf9856,{emissive:0xf0a260,emissiveIntensity:.11,roughness:.44});
+  const djSulcos=parte('sulcos-vinil',()=>new THREE.TorusGeometry(1,.011,5,27));
+  caixa(som,djCasco,0,1.003,0,1.355,.095,.474).name='Tampo e estrutura do console';
+  caixa(som,djApoio,0,1.053,0,1.32,.020,.441);
+  caixa(som,mFerro,0,.939,-.008,1.275,.044,.103);
+  for(const x of [-.579,.579]){
+    for(const z of [-.163,.163]){
+      ins(som,cubo,djCasco,x,.658,z,.061,.502,.067);
+      ins(som,cubo,djBorracha,x,.377,z,.115,.038,.103);
+      ins(som,cubo,djApoio,x,.924,z,.077,.065,.082);
+    }
   }
-  for(let i=0;i<5;i++)for(let j=0;j<3;j++)ins(som,cubo,i%2?mCobre:mFerro,-.15+i*.075,.885,.10-j*.061,.034,.011,.031);
+  for(const z of [-.129,.129])ins(som,cubo,djApoio,0,.492,z,1.152,.048,.054);
+  for(const x of [-.563,.563])ins(som,cubo,djApoio,x,.552,0,.052,.052,.34);
+  for(const z of [-.175,.175])ins(som,cubo,djCasco,0,.564,z,.620,.066,.039);
+  ins(som,cubo,djCasco,0,.596,0,.647,.074,.337);
+  for(let k=0;k<4;k++){
+    ins(som,cubo,mFerro,0,.589+k*.018,-.173,.465,.008,.019);
+    ins(som,bola,k%2?djLeds:mCobre,.257,.596+k*.016,-.190,.006,.006,.005);
+  }
+  viga(som,mFerro,-.591,1.005,.179,-.590,.792,.221,.010);
+  viga(som,mFerro,-.590,.792,.221,-.581,.488,.182,.011);
+  viga(som,mFerro,.114,.627,.15,.200,.404,.185,.014);
+  for(const x of [-.455,.455]){
+    caixa(som,djCasco,x,1.103,-.008,.398,.079,.385);
+    caixa(som,djApoio,x,1.150,-.009,.376,.016,.363);
+    ins(som,cil,djPrato,x,1.162,-.015,.155,.030,.155);
+    ins(som,cil,djVinil,x,1.184,-.015,.147,.016,.147);
+    for(const r of [.087,.105,.122,.138])ins(som,djSulcos,djSulco,x,1.193,-.015,r,r,.125,0,Math.PI/2);
+    ins(som,cil,x<0?mVerde:mTinto,x,1.193,-.015,.045,.006,.045);
+    ins(som,cil,djPrato,x,1.203,-.015,.009,.021,.009);
+    const lado=x<0?-1:1, braço=x+lado*.141;
+    ins(som,cil,djPrato,braço,1.185,.111,.031,.036,.031);
+    viga(som,djPrato,braço,1.209,.111,braço-lado*.054,1.211,.036,.012);
+    viga(som,djPrato,braço-lado*.054,1.211,.036,x+lado*.017,1.209,-.012,.012);
+    ins(som,cubo,djBorracha,x+lado*.018,1.199,-.012,.032,.020,.034,.31);
+    for(let j=0;j<3;j++)ins(som,cubo,j===1?djLeds:djBorracha,x+lado*(.098+.027*j),1.157,-.160,.018,.010,.020);
+    ins(som,cubo,djCasco,x-lado*.163,1.158,.050,.026,.009,.151);
+    ins(som,cubo,djPrato,x-lado*.163,1.170,.102,.035,.018,.047);
+  }
+  caixa(som,djCasco,0,1.112,-.008,.391,.105,.410);
+  caixa(som,djBorracha,0,1.170,-.009,.371,.015,.397);
+  for(const x of [-.132,-.049,.046,.129]){
+    for(let j=0;j<3;j++){
+      ins(som,cil,djBorracha,x,1.190,.130-j*.058,.018,.036,.018);
+      ins(som,cubo,mPapel,x+.002,1.211,.138-j*.058,.005,.005,.016);
+    }
+    ins(som,cubo,djCasco,x,1.179,-.086,.011,.005,.110);
+    ins(som,cubo,djPrato,x,1.187,-.112+(x+.15)*.198,.025,.019,.031);
+  }
+  for(let j=0;j<6;j++)for(let k=0;k<2;k++)
+    ins(som,cubo,j>3?djLeds2:djLeds,-.018+k*.028,1.181,.149-j*.030,.016,.004,.016);
+  for(const x of [-.041,.041])ins(som,cubo,djLeds2,x,1.185,-.162,.027,.008,.023);
+  ins(som,cubo,djApoio,0,1.178,-.169,.144,.006,.011);
+  ins(som,cubo,djPrato,.032,1.188,-.170,.029,.019,.025);
+
+  obst(-4.62,-3.25,7.09,7.58); // console e estrutura
+  obst(-3.40,-2.25,6.18,6.58); // teclado e estante
+  obst(-1.76,-.16,6.13,7.42); // bateria, pedestais e assento
+  obst(-5.88,-5.44,6.66,7.06);obst(.2,.64,6.66,7.06); // caixas de som
   caixa(palco,mVerdeEscuro,0,1.75,1.23,5.58,2.57,.035);
   for(let j=0;j<=34;j++){
     const x=-2.68+j*.156;
     ins(palco,cubo,j%2?mVerde:mVerdeEscuro,x,1.75,1.20,.075,2.56,.037);
   }
   placaDoSalao(palco,1.48,.365,0,2.54,1.17,'CASA DA VINHA','MÚSICA AO VIVO',Math.PI);
-  for(const x of [-.49,.49])caixa(som,mFerro,x,.58,0,.07,.47,.063);
-  for(let i=0;i<8;i++)ins(som,cil,i%2?mCobre:mFesta,-.43+i*.125,.882,0,.025,.03,.025);
   const instrumentos=add(palco,grupo('Bateria, violão e microfone do palco'),0,0,0);
   const bateria=add(instrumentos,grupo('Bateria acústica com pratos e ferragem'),.29,0,-.05);
   const caixaTambor=mat(0x743c43,{roughness:.46,metalness:.19});
@@ -447,7 +509,7 @@ export function montarSalaoFestas(pai,{s,add,bloco,placa}){
     ins(bateria,bola,mCobre,x,h+.021,z,.059,.027,.058);
     for(let k=0;k<3;k++){const a=k*2.094;viga(bateria,mFerro,x,.52,z,x+.138*Math.sin(a),.366,z+.138*Math.cos(a),.019)}
   }
-  const viola=add(instrumentos,grupo('Violão apoiado no suporte'),-1.96,.36,.58);viola.rotation.z=-.14;
+  const viola=add(instrumentos,grupo('Violão apoiado no suporte') ,-2.22,.36,.72);viola.rotation.z=-.14;
   const moldeV=new THREE.Shape();
   moldeV.moveTo(0,.56);moldeV.bezierCurveTo(.16,.58,.198,.46,.151,.362);
   moldeV.bezierCurveTo(.118,.311,.139,.283,.181,.25);moldeV.bezierCurveTo(.27,.159,.212,.024,0,.024);
@@ -477,7 +539,7 @@ export function montarSalaoFestas(pai,{s,add,bloco,placa}){
     ins(viola,cil,mCobre,(k<3?-1:1)*.052,.873+k%3*.037,-.005,.014,.013,.014,0,0,Math.PI/2);
   }
   for(let k=0;k<10;k++)ins(viola,cubo,mCobre,0,.466+k*.037,-.058,.052,.003,.003);
-  const suporteViolao=add(instrumentos,grupo('Suporte do violão'),-1.96,.36,.58);
+  const suporteViolao=add(instrumentos,grupo('Suporte do violão'),-2.22,.36,.72);
   for(const dir of [-1,1]){
     viga(suporteViolao,mFerro,0,.295,.072,dir*.174,.025,-.138,.024);
     viga(suporteViolao,mFerro,0,.295,.072,dir*.132,.025,.171,.024);
@@ -795,7 +857,7 @@ void main(){
     if(reserva){
       mFesta.color.setHex(FESTAS[reserva.id]?.cor??0xffb371);
       mSuco.color.setHex(CORES_BEBIDAS[typeof reserva.bebida==='string'?reserva.bebida:reserva.bebida?.id]??0x8c2743);
-    }else mFesta.color.setHex(0xcaa975);
+    }else {mFesta.color.setHex(0xcaa975);djLeds.emissiveIntensity=.18;djLeds2.emissiveIntensity=.11;}
     for(const n of fuma)n.visible=Boolean(reserva);
   }
   let passoMusical=-1;
@@ -845,7 +907,8 @@ void main(){
     const d=Number(reserva.duracao)||26,r=Number(reserva.restante);
     return Number.isFinite(r)?limite(1-r/d,0,1):limite(relogio/d,0,1);
   }
-  function tick(anim,mostrar=true){
+  function tick(anim,mostrar=true,agentesPorta){
+    portasSalao.tick(anim,agentesPorta);
     const pos=anim.camera?.position,dist=pos?Math.hypot(pos.x-X,pos.z-Z):0;
     raiz.visible=mostrar&&dist<43;
     if(!raiz.visible){atualizarSom(Infinity,0);return}
@@ -870,6 +933,8 @@ void main(){
       const agora=Math.floor(compasso*24);
       if(passoMusical!==agora){
         passoMusical=agora;washMat.color.copy(mFesta.color);washMat.opacity=.11+.21*batida;
+        djLeds.emissiveIntensity=.23+.95*batida;
+        djLeds2.emissiveIntensity=.12+.38*batida;
         for(let i=0;i<16;i++){
           const h=.034+(.06+.18*batida)*(.21+.79*Math.abs(Math.sin(i*.57+compasso*2.7)));
           matrixMusica.position.set(-.885+i*.115,.062+h/2,-1.368);
@@ -907,7 +972,7 @@ void main(){
     for(const g of geometrias)g.dispose();
     raiz.removeFromParent();
   }
-  const aderecosFesta={palco,violao:viola,bateria,teclado,microfone:mic,balcao:tabua,braseiro:brasas};
-  return {raiz,colisoes,posto,sincronizar,tick,dispose,liberarAudio,pausarAudio,audioAtivo,aderecosFesta};
+  const aderecosFesta={palco,violao:viola,bateria,teclado,microfone:mic,mesaDj:som,balcao:tabua,braseiro:brasas};
+  return {raiz,colisoes,posto,sincronizar,tick,dispose,liberarAudio,pausarAudio,audioAtivo,aderecosFesta,pisoPalco,portaBloqueia:portasSalao.bloqueia};
 }
 

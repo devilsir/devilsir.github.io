@@ -15,10 +15,11 @@ const TIPOS=[
 ];
 const tinta=n=>'#'+n.toString(16).padStart(6,'0');
 const grupo=(p,n,x=0,y=0,z=0)=>{const g=new T.Group();g.name=n;g.position.set(x,y,z);p.add(g);return g;};
+const SEGMENTOS_FRASCOS=20;
 
 export function criarModelosFarmacia(){
   const formas={
-    cubo:new T.BoxGeometry(1,1,1),cil:new T.CylinderGeometry(.5,.5,1,20),
+    cubo:new T.BoxGeometry(1,1,1),cil:new T.CylinderGeometry(.5,.5,1,SEGMENTOS_FRASCOS),
     esfera:new T.SphereGeometry(.5,14,10),anel:new T.TorusGeometry(.45,.050,7,28),
     bisel:new T.CylinderGeometry(.39,.5,1,20),
   };
@@ -85,18 +86,36 @@ export function criarModelosFarmacia(){
 
   function produtos(g,layout,nome='Embalagens de exposição fictícias'){
     const caixas=[],frascos=[],pontas=[],etq=[],uv=[],idx=[];
-    const letra=(x,y,z,w,h,i)=>{
-      const x0=x-w/2,x1=x+w/2,y0=y-h/2,y1=y+h/2,a=etq.length/3;
-      etq.push(x0,y0,z,x1,y0,z,x1,y1,z,x0,y1,z);
+    const faixa=(y,h,i,colunas,ponto)=>{
       const l=i%4/4+.002,r=(i%4+1)/4-.002,t=1-Math.floor(i/4)/2-.004,b=t-.492;
-      uv.push(l,b,r,b,r,t,l,t);idx.push(a,a+1,a+2,a,a+2,a+3);
+      const y0=y-h/2,y1=y+h/2;
+      for(let j=0;j<colunas.length;j++){
+        const u=l+(r-l)*colunas[j], a=etq.length/3, [x,z]=ponto(colunas[j]);
+        etq.push(x,y0,z,x,y1,z);uv.push(u,b,u,t);
+        if(j)idx.push(a-2,a,a+1,a-2,a+1,a-1);
+      }
+    };
+    const plana=(x,y,z,w,h,i)=>faixa(y,h,i,[0,1],u=>[x+w*(u-.5),z]);
+    const curva=(x,y,z,raio,h,i,s)=>{
+      // Cortar nos vértices reais do cilindro mantém toda a faixa sobre as faces, não apenas as pontas.
+      const passo=2*Math.PI/SEGMENTOS_FRASCOS, arco=2.24, inicio=-arco/2, fim=arco/2;
+      const colunas=[0];
+      for(let ang=Math.ceil(inicio/passo)*passo;ang<fim;ang+=passo)colunas.push((ang-inicio)/arco);
+      colunas.push(1);
+      const apotema=(raio+.00042*s)*Math.cos(passo/2);
+      faixa(y,h,i,colunas,u=>{
+        const ang=inicio+arco*u;
+        const centro=(Math.floor(ang/passo)+.5)*passo;
+        const r=apotema/Math.cos(ang-centro);
+        return [x+r*Math.sin(ang),z+r*Math.cos(ang)];
+      });
     };
     for(const [x,y,z,s,id] of layout){
       const i=((id%TIPOS.length)+TIPOS.length)%TIPOS.length,t=TIPOS[i];
       if(t.forma===0){
         const w=.163*s,h=(.197+(i%3)*.024)*s,d=.145*s;
         caixas.push([x,y+h/2,z,w,h,d,t.cor],[x,y+h-.013*s,z,w+.008*s,.019*s,d+.007*s,t.tinta]);
-        letra(x,y+h*.473,z+d/2+.0014,w*.932,h*.851,i);
+        plana(x,y+h*.473,z+d/2+.00034*s,w*.932,h*.851,i);
       }else{
         const w=.124*s,h=(t.forma===1?.164:.205)*s;
         frascos.push([x,y+h/2,z,w,h,w,t.cor]);
@@ -107,7 +126,7 @@ export function criarModelosFarmacia(){
           frascos.push([x,y+h+.052*s,z,w*.55,.056*s,w*.55,t.tinta]);
           pontas.push([x,y+h+.086*s,z,w*.36,.020*s,w*.36,t.tinta]);
         }
-        letra(x,y+h*.48,z+w/2+.0015,w*.69,h*.65,i);
+        curva(x,y+h*.48,z,w/2,h*.68,i,s);
       }
     }
     inst(g,'cubo',caixas,nome+' · caixas');

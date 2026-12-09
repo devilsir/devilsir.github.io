@@ -594,13 +594,14 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       return false;
     },
     atualizarLab:() => conteudo.visible,
+    pisoSalao:(x,z)=>salaoFestas.pisoPalco?.(x,z)??null,
     podeAndar(x,z,{ignorarPiscina=false}={}) {
       const oeste = z > 15.65 || z >= -5.35 && z <= 8.65;
       const fundoHorta = x < -19.4 && z > 28;
       const limiteLeste=z>=8.84&&z<=AREA_SALAO[3]+.08?39.65:29.7;
       if (x < (oeste ? -35.6 : -29.7) || x > limiteLeste || z < -15.8 || z > (fundoHorta ? 34.4 : 29.5)) return false;
       if (Math.abs(x-lx) < 1.09 && Math.abs(z-labLayout.entrada[1]) < .24 && !sala.userData.portaLivre()) return false;
-      if (portas.some(p=>p.bloqueia(x,z))) return false;
+      if (portas.some(p=>p.bloqueia(x,z))||salaoFestas.portaBloqueia?.(x,z,.17)) return false;
       return ![colisoes,colisoesLab,colisoesMoveis,...novosSetores.map(setor => setor.colisoes ?? [])].some(areas => areas.some(a => !(ignorarPiscina&&a[0]===px1&&a[1]===px2&&a[2]===pz1&&a[3]===pz2)&&dentroArea(x,z,a,.17)));
     },
     setor(x,z) {
@@ -631,7 +632,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       pracaNova.tick(anim,campus.visible);
       visitantesFarmacia.tick(anim,campus.visible);
       if (campus.visible) for (const setor of novosSetores) {
-        if(setor!==pracaNova)setor.tick?.(anim,setor===fabricaNova ? mostrarFabrica : setor===estufaCultivo ? dentroArea(camera.x,camera.z,AREA_ESTUFA,12) : setor===biblioteca ? mostrarBiblioteca : true);
+        if(setor!==pracaNova)setor.tick?.(anim,setor===fabricaNova ? mostrarFabrica : setor===estufaCultivo ? dentroArea(camera.x,camera.z,AREA_ESTUFA,12) : setor===biblioteca ? mostrarBiblioteca : true,setor===salaoFestas?agentesPorta:undefined);
       }
       conteudo.visible=campus.visible&&interiores.ver(labLayout.area,{proximo:2.4,remoto:30,
         sempre:organizacaoEmVista==='lab'||!!jogador&&jogador.y>-.15&&dentroArea(jogador.x,jogador.z,labLayout.area,.10)});

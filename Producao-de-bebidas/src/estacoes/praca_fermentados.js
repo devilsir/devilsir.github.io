@@ -358,6 +358,36 @@ export function montarPracaFermentados(pai,{s,add,bloco,placa,podeVenderPraca,ao
   placa(loja,1.24,.215,0,1.950,.431,'QUIOSQUE','ATENDIMENTO EXTRA');
   obstaculo(bloqueiosQuiosque,-3.15,5.64,.83,1.55);
 
+  const serviçoQuiosque=add(loja,grupo('Sugestões servidas no quiosque'),0,.959,.005);
+  const peçasServiço=new Map();
+  const escolhasQuiosque=[
+    ['sanduiche_queijo','sanduiche_picles','pao_integral','baguete','pao'],
+    ['queijo_fresco','queijo_curado','queijo','picles','chucrute'],
+    ['iogurte_morango','iogurte_amora','iogurte','kefir','leite_fermentado','refri_limao','refri_guarana',
+      'licor_jabuticaba','licor_amora','licor_acerola','licor_jambu'],
+  ];
+  for(const x of [-.41,0,.41]){
+    peca(serviçoQuiosque,.265,.005,.270,x,.0025,0,'tecido',0xccc0a0,false);
+  }
+  let serviçoAnterior='';
+  function destacarServiço(prateleira,ativo){
+    serviçoQuiosque.visible=ativo;
+    if(!ativo)return;
+    const ids=escolhasQuiosque.map(grupo=>grupo.find(id=>Number(prateleira?.[id])>0));
+    const chave=ids.join(':');if(chave===serviçoAnterior)return;serviçoAnterior=chave;
+    for(const obj of peçasServiço.values())obj.visible=false;
+    for(const [i,id] of ids.entries()){
+      if(!id)continue;
+      let obj=peçasServiço.get(id);
+      if(!obj) {
+        obj=mostruario.produto(id,{servir:true});
+        add(serviçoQuiosque,obj,0,.005,0);
+        peçasServiço.set(id,obj);
+      }
+      obj.position.x=(i-1)*.41;obj.rotation.y=(i-1)*.10;obj.visible=true;
+    }
+  }
+
   // Lanternas de baixo custo. Instâncias emissivas sem sombra e sem luzes extras por pixel.
   function lanternas(g,listaZ) {
     const ferragens=[],vidros=[],nucleos=[];
@@ -405,6 +435,7 @@ export function montarPracaFermentados(pai,{s,add,bloco,placa,podeVenderPraca,ao
       const qtd = Number(f?.vitrine?.[id])||0;
       for (const [i,item] of itens.entries()) item.visible=qtd>i;
     }
+    destacarServiço(f?.vitrine,Boolean(dec.quiosque));
     visitantes.sincronizarEquipe();
   }
 

@@ -210,7 +210,8 @@ export function miniaturaProdutoPraca(id){
     ];
     cache.set(id,svg(elementos.join('')));
   }
-  return h('span',{class:'praca-miniatura','data-miniatura-menu':id,'aria-hidden':'true',html:cache.get(id)});
+  // A arte da Praça é própria; o observador 3D dos atalhos não deve substituir este SVG.
+  return h('span',{class:'praca-miniatura','data-arte-produto-praca':id,'aria-hidden':'true',html:cache.get(id)});
 }
 const icones={
   repor:'M3 8h14v9H3zM3 12h14M10 2v7m-3-3 3 3 3-3',
