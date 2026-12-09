@@ -59,9 +59,9 @@ O uso de IA varia entre os projetos e **não representa um processo exclusivamen
 
 ## Catálogo de projetos
 
-O catálogo da [página inicial](https://devilsir.github.io/) reúne **37 projetos e experiências**: 33 no catálogo geral e 4 de acesso restrito. A relação abaixo segue os títulos e caminhos da página inicial do repositório. Os projetos sinalizados como **Em construção** mantêm o estado informado no portal.
+O catálogo da [página inicial](https://devilsir.github.io/) reúne **42 projetos e experiências**: 38 no catálogo geral e 4 de acesso restrito. A relação abaixo segue os títulos e caminhos da página inicial do repositório. Os projetos sinalizados como **Em construção** mantêm o estado informado no portal.
 
-### Catálogo geral (33)
+### Catálogo geral (38)
 
 | Projeto | Área ou tipo | Descrição | Estado |
 | --- | --- | --- | --- |
@@ -73,7 +73,8 @@ O catálogo da [página inicial](https://devilsir.github.io/) reúne **37 projet
 | [**Íons 3D**](./animacoes/ions-3d-visualizador/) | Química | Visualizador de átomos, cátions e ânions, com modelos eletrônicos tridimensionais. | Listado no catálogo |
 | [**Lab 3D de Neutralização**](./animacoes/lab-3d-de-neutralizacao/) | Química | Laboratório virtual de titulação ácido-base, indicadores e curvas de pH. | Listado no catálogo |
 | [**Marcha dos Cátions**](./animacoes/marcha-cations-poema/) | Química | Poema interativo sobre análise qualitativa, precipitação e identificação de cátions. | Listado no catálogo |
-| [**RPG Raio Atômico**](./animacoes/rpg_raio_atomico/) | Química | Aventura educativa sobre tendências periódicas, raios atômicos e iônicos. | Em construção |
+| [**Marcha dos Cátions 3D**](./animacoes/marcha-cations-3d/) | Química | Laboratório 3D dos cinco grupos de cátions, com precipitação, testes de chama, lente molecular e poema narrado. | Listado no catálogo |
+| [**RPG Raio Atômico**](./animacoes/rpg_raio_atomico/) | Química | Aventura educativa sobre tendências periódicas, raios atômicos e iônicos. | Listado no catálogo |
 | [**Visualizador de Raio**](./animacoes/visualizador_raio/) | Química | Comparação de raios de átomos e íons em escala, com atividades guiadas. | Listado no catálogo |
 | [**Quebra-Cabeça Iônico & Covalente**](./animacoes/quebra-cabeca-ionico-covalente/) | Química | Desafios de montagem de compostos iônicos e moléculas covalentes. | Listado no catálogo |
 | [**Chora Timbó**](./choratimbo/) | Experiência 3D | Experiência autoral de humor, animação e som em 3D. | Listado no catálogo |
@@ -84,6 +85,7 @@ O catálogo da [página inicial](https://devilsir.github.io/) reúne **37 projet
 | [**Sobre o autor**](./Sobre/) | Portfólio | Portfólio profissional interativo com retrato 3D e apresentação dos trabalhos. | Listado no catálogo |
 | [**GPT World: A Voz Partida**](./GPT%20World/) | RPG | RPG narrativo de fantasia centrado em fragmentos de uma entidade e na disputa pela realidade. | Em construção |
 | [**Wonder World: Atração Final**](./Wonder%20World/) | Terror | Terror em primeira pessoa e exploração de um complexo de entretenimento abandonado. | Em construção |
+| [**THE BACKROOMS**](./BackRooms/) | Terror e sobrevivência | Exploração de ambientes liminares com câmera, construção, gestão de recursos e três companheiros. | Em construção |
 | [**O Pequeno Museu da Lilith**](./Pequeno%20Museu%20da%20Lilith/) | Memorial 3D | Memorial tridimensional interativo com fotografias, objetos e lembranças. | Listado no catálogo |
 | [**QuimiCraft**](./QuimiCraft/) | Química | Mundo voxel de exploração, construção e missões educativas de Química. | Em construção |
 | [**Lexicon Aegis**](./LEXICON-AEGIS/) | Inglês | Plataforma gamificada de Inglês do 6º ao 9º ano, com missões e relatórios docentes. | Em construção |
@@ -94,11 +96,13 @@ O catálogo da [página inicial](https://devilsir.github.io/) reúne **37 projet
 | [**NOCTIS ECLIPSE**](./Noctis%20Eclipse/) | RPG | RPG de fantasia sombria com vampiros, lobisomens, personalização e combates. | Em construção |
 | [**Scanner de Gabarito**](./Gabarito%20scanner/) | Ferramenta docente | Ferramenta docente de reconhecimento de marcações em folhas de respostas, com revisão de resultados. | Listado no catálogo |
 | [**Leitor de Livros**](./Leitor-Livros/) | Acessibilidade | Reconhecimento de texto em páginas fotografadas e leitura em voz alta com ajustes de áudio. | Listado no catálogo |
-| [**Roda a Roda**](./rodaaroda/) | Jogo de palavras | Jogo de palavras, enigmas e vocabulário para uso individual ou coletivo. | Em construção |
+| [**Roda a Roda**](./rodaaroda/) | Jogo de palavras | Jogo de palavras, enigmas e vocabulário para uso individual ou coletivo. | Listado no catálogo |
 | [**ORBITAL! Defense**](./orbital-defense/) | Física e Astronomia | Jogo de defesa orbital que explora gravidade, trajetórias e leis de Kepler. | Listado no catálogo |
 | [**VOICES: Reboot the Story**](./VOICES/) | Inglês e História | RPG de Inglês que aborda histórias e culturas negras, ancestralidade, diversidade e racismo. | Em construção |
 | [**CHAT CHAOS: Survive the Internet**](./CHAT_CHAOS/) | Inglês | Jogo cooperativo de compreensão de gírias, abreviações e mensagens em inglês na internet. | Em construção |
 | [**CHEMSCAPE: Duas Leis**](./Chemscape/) | Química | RPG de ciência e fantasia que integra catálise, precipitação e outros conceitos químicos à aventura. | Em construção |
+| [**A Montanha Velada**](./montanha-velada/) | Jogo narrativo | Fábula interativa em tinta e névoa, seguida de uma aventura de plataforma em seis fases. | Listado no catálogo |
+| [**SumiMotion**](./sumimotion/) | Ferramenta de animação | Editor de animação 2.5D em estilo pergaminho e tinta, com storyboard, câmera, camadas e exportação em WebM. | Listado no catálogo |
 
 ### Acesso restrito (4)
 
