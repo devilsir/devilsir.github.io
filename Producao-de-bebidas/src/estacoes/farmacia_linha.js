@@ -20,8 +20,8 @@ const grupos = [
   ]],
   ['purificacao', criarModeloDownstream, [
     ['centrifuga-discos','Centrífuga industrial de discos','Abrir tampa da centrífuga','A tampa superior é de metal, não de vidro. Abra para ver o conjunto de discos em corte.'],
-    ['homogeneizador','Homogeneizador de alta pressão','Abrir proteção dos pistões','A proteção frontal é uma tampa metálica. Abra para inspecionar os pistões em uma demonstração visual.'],
-    ['filtracao-tff','Filtração tangencial (TFF)','Demonstrar roletes e membranas','O conjunto representa membranas de microfiltração ou ultrafiltração e os fluxos separados.'],
+    ['homogeneizador','Homogeneizador de alta pressão','Abrir proteção dos pistões','A tampa de inox abre para o lado e dá acesso à vista didática dos pistões.'],
+    ['filtracao-tff','Filtração tangencial (TFF)','Abrir portinha de vidro','A caixa de vidro protege a maquete dos módulos de membrana. Abra a portinha para inspecionar os roletes, os módulos e as conexões.'],
     ['cromatografia-industrial','Cromatografia industrial','Demonstrar atuadores das colunas','Colunas com leitos ilustrativos e um painel integrado representam a separação cromatográfica.'],
     ['cristalizador','Reator de cristalização e precipitação','Abrir tampa de inspeção','Tanque em corte para visualizar a formação de uma fase sólida. Algumas rotas terminam assim; outras não.'],
   ]],

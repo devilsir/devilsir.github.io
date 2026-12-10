@@ -344,7 +344,7 @@ const linhaFarmacia=EQUIPAMENTOS_LINHA_FARMACIA.map((item)=>({
     :temPortaFarmacia(item.id)
       ?(pausaAoAbrirFarmacia(item.id)?'A demonstração funciona com a porta fechada. A inspeção pausa o ciclo.':'A demonstração também funciona com a porta fechada.')
       :'Este modelo não tem porta móvel. O botão controla a animação.',
-  distanciaCamera:item.id==='liofilizador-industrial'?2.06:1.90,
+  distanciaCamera:item.id==='filtracao-tff'?2.31:item.id==='liofilizador-industrial'?2.06:1.90,
   padrao:{aberta:false,ligada:true},
   controles:[toggle('ligada',item.animacao),...(temPortaFarmacia(item.id)
     ?[{...toggle('aberta',item.controle),rotuloLigado:'Aberto',rotuloDesligado:'Fechado'}]:[])],

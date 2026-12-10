@@ -229,8 +229,8 @@ export function criarModeloDownstream(id) {
     atualizarPainel=painel(-.365,.595,.239,.349,.128);
     const corpo=steel(g,'Bloco metálico triplex',.367,.555,-.095,.59,.385,.34);
     steel(g,'Frente aparafusada do cabeçote',.367,.544,.068,.574,.227,.042,C.white);
-    const gauge=manometro(g,.363,.708,.161,.059);
-    cyl(g,'Pescoço do mostrador',.363,.651,.150,.016,.069,C.frost);
+    const gauge=manometro(g,.363,.778,.218,.052);
+    cyl(g,'Pescoço do mostrador apoiado na travessa',.363,.738,.211,.016,.040,C.frost);
     box(g,'Apoio do bloco',.367,.286,-.096,.57,.282,.41,C.ink);
     for(const x of [.169,.369,.569]){
       horizontal(g,'Camisa de pistão',x,.542,.149,.064,.202,C.trim,'z');
@@ -255,18 +255,39 @@ export function criarModeloDownstream(id) {
       for(let n=0;n<3;n++)horizontal(haste,'Anel indicador de curso',0,0,.041+n*.017,.034,.005,C.trim,'z');
       return haste;
     });
-    for(const x of [.070,.666]){
-      box(g,'Batente estrutural preso ao bloco',x,.550,.221,.047,.342,.289,C.trim);
+    // A tampa ocupa apenas o cabeçote, sem invadir o gabinete lateral.
+    for(const x of [.070,.665]){
+      steel(g,'Ombreira presa ao cabeçote',x,.536,.220,.052,.372,.294,C.trim);
     }
-    box(g,'Travessa inferior do batente',.368,.371,.244,.596,.035,.225,C.trim);
-    box(g,'Contrafecho do puxador',.666,.551,.355,.048,.088,.034,C.ink);
-    const porta=guarda(.070,.551,.388,.604,.338,1,'chapa');
+    for(const y of [.360,.712]){
+      steel(g,'Travessa fixa da proteção dos pistões',.367,y,.269,.600,.037,.200,C.trim);
+    }
+    box(g,'Contrafecho da tampa',.093,.539,.370,.046,.082,.030,C.ink);
+    const porta=obj(g,'Tampa frontal do homogeneizador',.655,.536,.391);
+    porta.userData.tipoProtecao='Tampa metálica articulada à direita';
+    steel(porta,'Chapa inteiriça rebatida',-.287,0,-.004,.567,.327,.036,C.frost);
+    for(const y of [-.153,.153]){
+      box(porta,'Dobra da chapa junto ao batente',-.284,y,-.020,.550,.016,.027,C.trim);
+    }
+    for(const y of [-.109,.109]){
+      box(g,'Aba fixa da dobradiça no cabeçote',.669,.536+y,.356,.075,.057,.059,C.trim);
+      cyl(g,'Pino vertical da dobradiça da tampa',.655,.536+y,.391,.019,.069,C.frost);
+      box(porta,'Aba móvel aparafusada na tampa',-.037,y,.013,.075,.044,.022,C.trim);
+      bolt(porta,'Parafuso da aba móvel',-.053,y,.027,.009,.009,C.white,true);
+    }
+    steel(porta,'Plaqueta de segurança rente à chapa',-.285,0,.019,.166,.077,.009,C.ink);
+    for(let i=0;i<4;i++){
+      const faixa=box(porta,'Marca âmbar da tampa',-.285+(i-1.5)*.031,0,.026,.014,.051,.003,C.safety);
+      faixa.rotation.z=-.38;
+    }
+    for(const y of [-.047,.047])box(porta,'Base do puxador embutida na chapa',-.510,y,.022,.047,.029,.022,C.trim);
+    box(porta,'Puxador da tampa',-.510,0,.047,.025,.123,.024,C.bronze);
     corpo.userData.rotuloDidatico='Bloco mecânico em vista de inspeção';
     horizontal(g,'Corpo da bomba auxiliar',.360,.230,-.251,.068,.350,C.trim);
     for(let i=0;i<4;i++)horizontal(g,'Nervura da bomba auxiliar',.244+i*.047,.230,-.251,.073,.012,C.frost);
     curva(g,'Curva integrada do skid',.022,[[.535,.230,-.251],[.599,.233,-.251],[.632,.299,-.206],[.632,.397,-.143]]);
     demonstrar=(v,t,a,efeitos)=>{
-      porta.rotation.y=-1.62*v;
+      porta.rotation.y=1.64*v;
       for(const [i,haste] of hastes.entries()){
         const fase=.5+.5*Math.sin(t*5.2+i*2.09);
         if(a)haste.position.z=.193+.012*fase;
@@ -280,7 +301,7 @@ export function criarModeloDownstream(id) {
     for(const x of [-.62,.62])box(g,'Montante do skid',x,.595,-.265,.078,.92,.131,C.ink);
     box(g,'Travessa de suporte superior',0,1.057,-.277,1.36,.083,.143,C.ink);
     steel(g,'Console inclinado com moldura inox',-.323,.941,-.117,.48,.194,.201,C.frost);
-    atualizarPainel=painel(-.323,.939,-.003,.401,.148,false);
+    atualizarPainel=painel(-.323,.939,-.003,.401,.148);
     const roletes=[];
     for(const x of [.139,.422]){
       horizontal(g,'Cabeçote em painel',x,.937,-.185,.116,.119,C.trim,'z');
@@ -315,8 +336,35 @@ export function criarModeloDownstream(id) {
       for(const x of [-.454,.454])pipe(g,'Ligação curva de um módulo',[[x*.94,y,.069],[x,y,.068],[x*1.12,y,.021],[x*1.12,y,-.061]],.026,x<0?C.blue:C.jade);
     }
     for(const x of [-.51,.51])cyl(g,'Coletor vertical',x,.505,-.065,.036,.512,x<0?C.blue:C.jade);
-    // As membranas são montadas no quadro aberto. Só os dois cabeçotes têm
-    // visor circular integrado: não há uma vitrine atravessando as tubulações.
+    // Caixa cenográfica de vidro, com os painéis fora do volume das mangueiras.
+    const vidroCaixa=mat(0xb9e4e8,'vidro').clone();
+    vidroCaixa.opacity=.14;
+    const painelVidro=(p,n,x,y,z,w,h,d)=>{
+      const painel=mesh(p,n,boxGeo,x,y,z,w,h,d,vidroCaixa);
+      painel.renderOrder=4;return painel;
+    };
+    const lateral=.636,frente=.271,fundo=-.312,alto=1.107,baixo=.146,meio=(alto+baixo)/2;
+    for(const x of [-lateral,lateral]){
+      box(g,'Montante frontal da caixa',x,meio,frente,.037,alto-baixo,.042,C.ink);
+      for(const y of [baixo,alto])box(g,'Travessa lateral da caixa',x,y,(fundo+frente)/2,.038,.031,.610,C.trim);
+      painelVidro(g,'Vidro lateral fixo',x,meio,(fundo+frente)/2,.011,alto-baixo-.029,.577);
+    }
+    for(const y of [baixo,alto])box(g,'Travessa frontal da caixa',0,y,frente,1.28,.030,.039,C.ink);
+    box(g,'Travessa traseira do teto',0,alto,fundo,1.28,.030,.039,C.ink);
+    painelVidro(g,'Vidro superior fixo',0,alto,(fundo+frente)/2,1.250,.011,.575);
+    const porta=obj(g,'Portinha envidraçada da TFF',-.620,meio,frente+.012);
+    porta.userData.tipoProtecao='Porta frontal de vidro articulada';
+    const w=1.240,h=alto-baixo-.041;
+    for(const y of [-h/2,h/2])box(porta,'Travessa da portinha',w/2,y,0,w,.024,.025,C.trim);
+    for(const x of [.009,w-.009])box(porta,'Montante da portinha',x,0,0,.024,h,.025,C.trim);
+    painelVidro(porta,'Vidro frontal da portinha',w/2,0,0,w-.026,h-.023,.010).renderOrder=5;
+    for(const y of [-.285,.285]){
+      box(g,'Aba fixa da portinha',-.650,meio+y,frente+.016,.049,.060,.036,C.trim);
+      cyl(g,'Pino vertical da portinha da TFF',-.620,meio+y,frente+.012,.016,.071,C.frost);
+      box(porta,'Aba móvel presa à moldura',.030,y,.009,.062,.043,.030,C.trim);
+    }
+    for(const y of [-.048,.048])box(porta,'Apoio do puxador da TFF',w-.041,y,.018,.065,.023,.031,C.trim);
+    box(porta,'Puxador da portinha da TFF',w-.041,0,.044,.022,.122,.025,C.bronze);
     const ledsMembranas=[];
     for(const [i,y] of [.294,.489,.687].entries()){
       const c=[C.blue,C.jade,C.safety][i];
@@ -329,6 +377,7 @@ export function criarModeloDownstream(id) {
       }
     }
     demonstrar=(v,t,a,efeitos)=>{
+      porta.rotation.y=-1.56*v;
       const emVisualizacao=a;
       if(emVisualizacao)for(const [i,o] of roletes.entries())o.rotation.z=t*(i===0?2.8:-2.25);
       for(const [i,led] of ledsMembranas.entries()){
