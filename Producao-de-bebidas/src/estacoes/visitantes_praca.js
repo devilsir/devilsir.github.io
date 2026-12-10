@@ -109,7 +109,8 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
   const pessoas=[], equipe=[];
   let id=0, tempo=0, proximaChegada=.55, mapa, chaveMapa=-1, ultimaEquipe='', dia=s.dia;
   const maoMundo = new THREE.Vector3();
-  const alturaPe = .445;
+  // The character model faces local -Z; each seat faces its own tabletop.
+  const rumoAssento = ({lugar,mesa}) => Math.atan2(lugar[0]-mesa[0],lugar[1]-mesa[1]);
 
   function rotas(){
     const atual=s.fermentados?.praca;
@@ -237,16 +238,25 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
           else levarMesa(c);
         }
         break;
-      case 'mesa': ir(c,'sentando',c.assento.lugar,true);break;
-      case 'sentando': fase(c,'consumindo');break;
+      case 'mesa': ir(c,'encaixando',c.assento.lugar,true);break;
+      case 'encaixando': fase(c,'alinhando');break;
+      case 'alinhando':
+        if(dura>=.34)fase(c,'sentando');
+        break;
+      case 'sentando':
+        if(dura>=.55)fase(c,'consumindo');
+        break;
       case 'consumoEmPe': fase(c,'consumindo');break;
       case 'consumindo':
         if(dura>6.1+(c.n%3)*.58){
-          if(c.assento)ir(c,'levantando',c.assento.aproximar,true);
+          if(c.assento)fase(c,'levantando');
           else iniciarDescarte(c);
         }
         break;
-      case 'levantando': c.assento=null;iniciarDescarte(c);break;
+      case 'levantando':
+        if(dura>=.55)ir(c,'saindoMesa',c.assento.aproximar,true);
+        break;
+      case 'saindoMesa': c.assento=null;iniciarDescarte(c);break;
       case 'lixeira': fase(c,'descartando');break;
       case 'descartando': {
         const giro=alvoDescarte(c.descarte);
@@ -272,9 +282,9 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
     if(c.fase==='pagando')gesto='pagar';
     if(c.fase==='retirando')gesto='comprar';
     if(c.fase==='indisponivel')gesto='confuso';
-    if(c.fase==='mesa'||c.fase==='consumoEmPe')gole=0;
+    if(['mesa','encaixando','alinhando','consumoEmPe'].includes(c.fase))gole=0;
     if(c.fase==='sentando'||c.fase==='consumindo'){
-      assento=c.assento?alturaPe:undefined;
+      assento=c.assento?.altura;
       if(c.fase==='consumindo'){
         if(bebendo){
           const ciclo=(t+.18)%2.08;
@@ -294,7 +304,7 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
     const descartando=c.fase==='descartando';
     if(descartando)gesto=c.descarte?.lixeira?'comprar':'pegar';
     const levaSacola=!!c.sacola&&(['lixeira','descartando','saindo'].includes(c.fase)||c.viagem&&c.fase==='retirando'&&t>.42);
-    const levaAnterior=!!c.sacolaAnterior&&!['sentando','consumindo','levantando'].includes(c.fase);
+    const levaAnterior=!!c.sacolaAnterior&&!['alinhando','sentando','consumindo','levantando'].includes(c.fase);
     const pulso=c.npc.animar(anim,vel,false,{gesto,gole,assento,emocao,comer,
       acaoProgresso:suave(t,0,c.fase==='retirando'?.75:.90),versao:c.n%2,maneira:(c.n*149%1000)/1000,cadencia:.94+(c.n%3)*.08,
       ...conversa,maoOcupada:!descartando&&levaSacola&&levaAnterior?'ambas':levaSacola||levaAnterior?'esquerda':undefined});
@@ -309,7 +319,7 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
     if(descartando)animarDescarte(c.descarte,t);
     c.cartao.visible=c.fase==='pagando';
     if(c.cartao.visible)segurar(c,c.cartao,pulso,.014,.1);
-    c.prop.visible=c.comprou&&!c.viagem&&['retirando','mesa','sentando','consumoEmPe','consumindo'].includes(c.fase);
+    c.prop.visible=c.comprou&&!c.viagem&&['retirando','mesa','encaixando','alinhando','sentando','consumoEmPe','consumindo'].includes(c.fase);
     if(c.prop.visible){
       const grau=bebendo?gole??0:comer?.mordida??0;
       if(bebendo||!pulso)segurar(c,c.prop,pulso,bebendo?.028:.016,bebendo?grau*.72:-grau*.34);
@@ -331,7 +341,7 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
   }
   function orientarCliente(c,dt,vel,antX,antZ){
     const pos=c.npc.raiz.position;
-    if (c.assento&&['sentando','consumindo','levantando'].includes(c.fase)) return orientar(c,c.assento.angulo,dt);
+    if (c.assento&&['alinhando','sentando','consumindo','levantando'].includes(c.fase)) return orientar(c,rumoAssento(c.assento),dt);
     if (vel>.04) return orientar(c,Math.atan2(antX-pos.x,antZ-pos.z),dt);
     if(c.fase==='observando')orientar(c,c.produto.startsWith('licor_')?Math.PI/2:-Math.PI/2,dt);
     if(['pagando','retirando','indisponivel'].includes(c.fase))orientar(c,-Math.PI/2,dt);

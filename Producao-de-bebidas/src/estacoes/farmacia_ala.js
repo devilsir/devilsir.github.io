@@ -67,11 +67,13 @@ export function montarAlaFarmacia({raiz,internos,add,peca,painel,janela,ob,fixos
       peca(area,.087,.008,Math.abs(salaFim-marco),lado*1.50,.009,(marco+salaFim)/2,'pintura',zona.cor);
     }
     const naParede=zona.id==='cultivo';
-    if(naParede) painel(area,2.49,.31,-BORDA+.123,2.63,marco-.96,zona.nome,zona.sub,Math.PI/2)
+    // Letreiro de setor em uma faixa superior separada das placas das maquinas.
+    const centroLetreiro=-16.56-(linha+.5)*PASSO;
+    if(naParede) painel(area,2.49,.31,-BORDA+.123,3.17,centroLetreiro,zona.nome,zona.sub,Math.PI/2)
       .name='Letreiro lateral do cultivo e da fermentação';
     else painel(area,3.19,.35,0,3.02,marco+.032,zona.nome,zona.sub);
     const faixa=naParede
-      ? peca(area,.030,.019,2.51,-BORDA+.122,2.438,marco-.96,'pintura',zona.cor)
+      ? peca(area,.030,.019,2.51,-BORDA+.122,2.979,centroLetreiro,'pintura',zona.cor)
       : peca(area,3.18,.026,.06,0,2.81,marco+.13,'pintura',zona.cor);
     faixa.name='Faixa de identificação da ala';
 

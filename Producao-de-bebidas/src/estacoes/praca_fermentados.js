@@ -143,7 +143,7 @@ export function montarPracaFermentados(pai,{s,add,bloco,placa,podeVenderPraca,ao
     for(const lado of [-1,1]){
       const bancoZ=z+lado*(redonda ? .73 : .69);
       assentos.push({idMesa:id,nivel,lugar:[x,bancoZ],aproximar:[x-Math.sign(x)*(r+.31),bancoZ],
-        angulo:lado>0?0:Math.PI});
+        mesa:[x,z],altura:redonda?.443:.457});
     }
   }
 

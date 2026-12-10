@@ -394,7 +394,7 @@ export function etapaFermentacao(cfg) {
       dados.planilhaFerm ||= [];
       return {
         celula: cel,
-        layout: { vasos: { ferm: { x: 0, z: 0, raio: raioV, altura: cfg.altura ?? 1.8, conico: !cfg.aberto, aberto: !!cfg.aberto } } },
+        layout: { vasos: { ferm: { x: 0, z: 0, raio: raioV, altura: cfg.altura ?? 1.8, conico: !cfg.aberto, aberto: !!cfg.aberto, ladoDosagem: 1 } } },
         extras,
         aposMontar() {
           const t = this.objsCelula?.ferm;
@@ -451,7 +451,7 @@ export function etapaFermentacao(cfg) {
           lote.props = { ...v.props, volumeL: v.vol };
           lote.ponto(ctx.app.tSim + h);
         },
-        camera: { alvo: { x: -0.35, y: 1.15, z: 0 }, raio: 5.8, theta: 0.45, phi: 1.08 },
+        camera: { alvo: { x: -0.12, y: 1.12, z: 0 }, raio: 6.0, theta: 0.31, phi: 1.08 },
         concluir() { lote.props = { ...v.props, volumeL: v.vol }; return { ok: true }; },
       };
     },
