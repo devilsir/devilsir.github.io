@@ -112,7 +112,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   const campoExtra = montarExpansaoCampo(campus,contextoSetor);
   const estufaCultivo=montarEstufaCultivo(campus,contextoSetor);
   const pavilhaoConcurso=montarPavilhaoConcurso(campus,contextoSetor);
-  const festasCampus=montarDecoracaoSazonal(base,{...contextoSetor,
+  const festasCampus=montarDecoracaoSazonal(base,{...contextoSetor,ampliarMapa:true,
     habilitada:()=>jogo.app.motor.desempenho?.decoracoesSazonais!=='off',
     coberturas:[cantinaLayout.area,labLayout.area,SETORES_MAPA.limpeza.area,SETORES_MAPA.fabrica.area,SETORES_MAPA.farmacia.area,AREA_BIBLIOTECA,
       AREA_CONCURSO,[24.82,34.34,14.57,27.43],[-6.35,6.35,-FUNDOS_MERCADO.at(-1)-.15,4.95],AREA_ESTUFA]});

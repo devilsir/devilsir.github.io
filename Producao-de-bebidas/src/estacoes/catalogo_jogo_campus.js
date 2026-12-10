@@ -16,6 +16,9 @@ import { montarEstufaCultivo } from './estufa_cultivo.js';
 import { montarPiaAdega } from './pia_adega.js';
 import { modeloArmarioVinhos, montarDecoracoesAdega } from './moveis_vinho_decorativos.js';
 import { montarDecoracaoSazonal } from './decoracao_sazonal.js';
+import { montarVitrineFestiva } from './vitrine_festiva.js';
+import { montarNatalCampus } from './natal_campus.js';
+import { pascoaGregoriana } from '../sim/calendario_festas.js';
 import { criarPlacaPlano } from './placas_proporcionais.js';
 
 const noop=()=>{};
@@ -52,7 +55,54 @@ export const CATEGORIAS_JOGO=[
 
 const modelo=(id,nome,categoria,descricao,criar,padrao={},controles=[])=>({id,nome,categoria,descricao,criar,padrao,controles,tags:['modo jogo',CATEGORIAS_JOGO.find(c=>c.id===categoria)?.nome??'cenário']});
 
+// O calendário do jogo continua real. As vitrines têm uma data isolada
+// para cada festa e não dependem do mês atual nem da partida.
+const pascoaPreview=pascoaGregoriana(2026);
+const enfeites=[
+  ['ano-novo','Ano Novo',new Date(Date.UTC(2026,0,2,12)),'Estrado da virada com taças, garrafa, lanternas acesas e fogos cenográficos animados.'],
+  ['carnaval','Carnaval',new Date(pascoaPreview.getTime()-47*86400000),'Bloco da colheita com tablado, máscara vazada de plumas, tambores, bandeirolas e confetes animados.'],
+  ['pascoa','Páscoa',pascoaPreview,'Jardim da colheita com coelho decorativo, cesta de vime, ovos pintados e flores que balançam.'],
+  ['halloween','Halloween',new Date(Date.UTC(2026,9,31,12)),'Pátio das abóboras com portal iluminado, caminho de pedras, morcegos e abóboras esculpidas.'],
+  ['natal','Natal',new Date(Date.UTC(2026,11,25,12)),'Placa de boas festas da vinícola. A árvore, o trenó e as renas estão na ficha Vila de Natal.'],
+];
+const animacaoFestiva=[{id:'animar',tipo:'toggle',label:'Animação da decoração'}];
+export const MODELOS_FESTAS_SAZONAIS=[
+  ...enfeites.map(([id,nome,data,descricao])=>{
+    const ficha=modelo('jogo-cena-decoracao-de-'+id+'-'+id,'Decoração de '+nome,'jogo-salao',descricao,st=>{
+      if(id!=='natal')return montarVitrineFestiva(id,st);
+      const g=grupo('Expositor · '+nome);
+      const festa=montarDecoracaoSazonal(g,{add,bloco,placa,agora:()=>data,incluirVilaNatal:false});
+      // As coordenadas da vinícola só dizem onde o cenário vai no jogo.
+      // Na vitrine ele é centralizado e jamais ocultado pela câmera da partida.
+      festa.raiz.position.set(0,0,0);
+      aoAtualizar(g,a=>festa.tick({...a,t:st.animar===false?0:a.t,camera:null}));
+      g.userData.descartarCatalogo=()=>festa.dispose();
+      return g;
+    },id==='natal'?{}:{animar:true},id==='natal'?[]:animacaoFestiva);
+    ficha.tags.push('decoração sazonal',nome);
+    ficha.categoriasExtras=['jogo-cenario'];
+    ficha.distanciaCamera=id==='natal'?1.15:1.13;
+    if(id!=='natal')ficha.anguloCamera={theta:.24,phi:1.15};
+    return ficha;
+  }),
+  {
+    ...modelo('jogo-cena-vila-de-natal-arvore-treno-e-renas','Vila de Natal · árvore, trenó e renas','jogo-salao',
+      'A vila natalina do jogo, com árvore, laços, presentes, trenó, renas de LED, neve e bengalas. As bengalas foram reunidas na vitrine para não deixar o conjunto minúsculo.',
+      st=>{
+        const g=grupo('Expositor · Vila de Natal'), vila=montarNatalCampus(g,{expositor:true});
+        aoAtualizar(g,a=>vila.tick({...a,t:st.animar===false?0:a.t,camera:null}));
+        g.userData.descartarCatalogo=()=>vila.dispose();
+        return g;
+      },{animar:true},animacaoFestiva),
+    tags:['modo jogo','decoração sazonal','Natal','árvore','presentes','trenó','renas','neve','pisca-pisca'],
+    categoriasExtras:['jogo-cenario'],
+    distanciaCamera:1.23,
+    anguloCamera:{theta:-.24,phi:1.22},
+  },
+];
+
 export const MODELOS_FIXOS_JOGO=[
+  ...MODELOS_FESTAS_SAZONAIS,
   modelo('jogo-estufa-operavel','Estufa de cultivo · irrigação, hidroponia e aeroponia','jogo-cultivo',
     'Demonstração isolada da estufa original: compare os sistemas e ligue a circulação visual.',
     st=>{
@@ -141,6 +191,7 @@ laboratorio ambiente-lab escorredor-de-vidrarias chuveiro-e-lava-olhos-de-emerge
 ampliacoes-da-plantacao talhao-adicional-1 climatizador-e-ventilacao hidroponia-calhas-nft aeroponia-camara-de-raizes bancada-de-cultivo-em-solo-oeste bancada-de-preparo-de-nutrientes plantacao estacao-vinhedo vinhedo fases-fenologicas-bbch adubos-do-vinhedo npk composto bombona-de-adubo-liquido campo-de-cevada escala-zadoks-cevada canavial viveiro-de-fases-fenologicas apiario colmeia-1 flor-melifera zimbro
 `.trim().split(/\s+/));
 const destinoEspecial=new Map(Object.entries({
+  'purificador-de-ar-da-farmacia':'jogo-farmacia-purificador-ar',
   'balcao-de-atendimento-da-farmacia':'jogo-farmacia-caixa',
   'caixa-cenografico-e-dispensador-de-comprovante':'jogo-farmacia-caixa',
   'estufa-e-cultivo-de-precisao':'jogo-estufa-operavel',
@@ -232,6 +283,9 @@ function indexar(root,filtro='jogo-cenario',sufixo=''){
     // sequestram a categoria (por exemplo, "caixa" no interior da farmácia).
     const c=nivel<=2?setor(nome,cat):cat;
     const chaveNome=slug(nome);
+    // Os temas sazonais têm vitrines próprias em Salão e eventos. A cena
+    // completa do campus preserva a decoração do mês na subárvore visual.
+    if(chaveNome==='decoracao-sazonal-da-vinicola'||chaveNome==='vila-de-natal-arvore-treno-e-renas')return;
     const idProduto=o.userData.produtoPraca??(o.children.find(f=>f.userData.produtoPraca)?.userData.produtoPraca);
     const especial=destinoEspecial.get(chaveNome)??(idProduto?'jogo-praca-'+idProduto:null);
     const manter=!especial&&ehCompleto(chaveNome,nivel===0);
@@ -282,15 +336,6 @@ export function carregarModelosDoCampus(){
         campo.grupo.name='Campo · '+nome;
         entries.push(...indexar(campo.grupo,'jogo-cultivo',nome));
       }
-    }
-    // O mapa usa só a data atual: também disponibiliza os cenários das
-    // outras festas pela mesma função que o jogo usa.
-    for(const [mes,nome] of [[0,'Ano Novo'],[1,'Carnaval'],[3,'Páscoa'],[9,'Halloween'],[11,'Natal']]){
-      const grupoFesta=grupo('Decoração de '+nome);
-      const data=new Date(2026,mes,mes===0?2:mes===1?16:mes===3?5:mes===9?31:25,12);
-      const f=montarDecoracaoSazonal(grupoFesta,{add,bloco,placa,agora:()=>data});
-      f.tick({t:0,dt:.016});
-      entries.push(...indexar(grupoFesta,'jogo-salao',nome));
     }
     return entries;
   })().catch(e=>{aguardando=null;throw e;});

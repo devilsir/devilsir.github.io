@@ -31,6 +31,45 @@ const nomes = tabela => Object.entries(tabela).map(([id,{nome}]) => [id,nome]);
 const estadoVidro = cor => vidroEmbalagem(cor, .31);
 const origens = {mercado:'Loja',praca:'Praça de alimentação',farmacia:'Farmácia',feira:'Feira'};
 
+
+function colocarFichaForaDoProduto(modelo) {
+  // Ficha de vitrine é diferente de um rótulo colado na embalagem.
+  const ficha=modelo.children.find(m=>m.name==='rotulo'&&!m.userData.rotuloCurvo);
+  if(!ficha)return;
+  const corpo=new THREE.Box3();
+  for(const parte of modelo.children)if(parte!==ficha&&parte.isMesh)corpo.expandByObject(parte);
+  if(corpo.isEmpty())return;
+  const geo=ficha.geometry;
+  geo.computeBoundingBox();
+  const centro=geo.boundingBox.getCenter(new THREE.Vector3());
+  const tamanho=geo.boundingBox.getSize(new THREE.Vector3());
+  const angulo=.40, largura=tamanho.x, profundidade=tamanho.z;
+  // Preserva a textura, mas deixa toda a placa à frente da silhueta do produto.
+  ficha.geometry=geo.clone().translate(-centro.x,-centro.y,-centro.z);
+  geo.dispose(); // esta geometria é exclusiva do mostruário da ficha do catálogo
+  const x=(corpo.min.x+corpo.max.x)/2;
+  const z=corpo.max.z+.012+profundidade*.5*Math.cos(angulo);
+  const y=Math.max(0,corpo.min.y)+.007+profundidade*.5*Math.sin(angulo);
+  ficha.name='Ficha expositora fora do produto';
+  ficha.position.set(x,y,z);
+  ficha.rotation.x=angulo;
+  const suporte=new THREE.Mesh(new THREE.BoxGeometry(largura+.005,.004,profundidade+.006),
+    new THREE.MeshStandardMaterial({color:0x4d3930,roughness:.73}));
+  suporte.name='Suporte inclinado da ficha expositora';
+  suporte.rotation.x=angulo;
+  suporte.position.copy(ficha.position).add(new THREE.Vector3(0,-.0025,-.001));
+  modelo.add(suporte);
+  const pe=new THREE.Mesh(new THREE.BoxGeometry(largura+.012,.006,profundidade*.9),suporte.material);
+  pe.name='Base apoiada da ficha expositora';
+  pe.position.set(x,Math.max(0,corpo.min.y)+.003,z);
+  modelo.add(pe);
+  const altura=.018;
+  const apoio=new THREE.Mesh(new THREE.BoxGeometry(largura*.76,altura,.010),suporte.material);
+  apoio.name='Apoio traseiro da ficha expositora';
+  apoio.position.set(x,Math.max(0,corpo.min.y)+.006+altura/2,z-profundidade*.39);
+  modelo.add(apoio);
+}
+
 const pratos = PRODUTOS_3D_PRACA.map(id => {
   const def=PRODUTOS_FERMENTADOS[id];
   const [embalagem,servico]=SERVICOS_3D_PRACA[id];
@@ -49,6 +88,7 @@ const pratos = PRODUTOS_3D_PRACA.map(id => {
     criar(st){
       const kit=criarMostruarioPraca();
       const vitrine=kit.produto(id,{servir:false}), porcao=kit.produto(id,{servir:true});
+      colocarFichaForaDoProduto(vitrine);
       const raiz=colocar(grupo(def?.nome ?? id),vitrine,porcao);
       function exibir(){
         vitrine.visible=!st.servir;
@@ -367,17 +407,17 @@ const purificadorFarmacia={
   nome:'Purificador de ar da farmácia',
   aliases:['jogo-cena-purificador-de-ar-da-farmacia'],
   categoria:FARM, tags:['farmácia','ar','purificador','filtro','ventilação'],
-  descricao:'Unidade mural de recirculação. As grelhas de entrada e saída e o conjunto filtrante fazem parte do mesmo modelo 3D usado na farmácia.',
-  padrao:{ligado:false},
-  controles:[toggle('ligado','Ventiladores e fluxo de ar')],
+  descricao:'Unidade mural de recirculação usada na farmácia. Setas âmbar mostram o ar entrando pela grelha inferior; setas turquesa mostram a descarga pela grelha superior. As setas são ilustrativas.',
+  padrao:{ligado:true,fluxo:true},
+  controles:[toggle('ligado','Ligar purificador'),toggle('fluxo','Mostrar setas do ar')],
   criar(st){
     const raiz=grupo('Unidade mural de recirculação'),
       modelo=criarPurificadorFarmacia(raiz);
     modelo.sincronizar(true);
-    modelo.configurar({ligado:!!st.ligado,fluxo:true});
+    modelo.configurar({ligado:!!st.ligado,fluxo:!!st.fluxo});
     aoAtualizar(raiz,a=>{
       const nivel=a?.efeitos??'normal';
-      modelo.configurar({ligado:!!st.ligado,fluxo:true});
+      modelo.configurar({ligado:!!st.ligado,fluxo:!!st.fluxo});
       modelo.tick({...a,nivel,efeitos:nivel!=='baixo'});
     });
     return raiz;

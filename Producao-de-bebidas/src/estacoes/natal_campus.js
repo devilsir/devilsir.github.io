@@ -64,7 +64,7 @@ function copaNatal(){
   g.computeBoundingSphere();
   return g;
 }
-export function montarNatalCampus(pai,{coberturas=coberturasFallback}={}){
+export function montarNatalCampus(pai,{coberturas=coberturasFallback,expositor=false}={}){
   const raiz=new T.Group();raiz.name='Vila de Natal • árvore, trenó e renas';pai.add(raiz);
   const material=(dados={})=>new T.MeshStandardMaterial({roughness:.78,...dados});
   const registros=new Map(), recursos=new Set(), mundo=new T.Vector3();
@@ -208,7 +208,8 @@ export function montarNatalCampus(pai,{coberturas=coberturasFallback}={}){
     presente(x-.29,z+.09,.35,.24,.542,4);presente(x+.26,z+.08,.39,.30,.542,1);
   }
   // Renas em arame de LED; as quatro patas tocam o chão.
-  for(const [i,[x,z]] of renas.entries()){
+  const renasVisiveis=expositor?[[9.76,4.25],[10.08,5.88]]:renas;
+  for(const [i,[x,z]] of renasVisiveis.entries()){
     const esc=i?.86:1;
     const junta=([a,b,c])=>[x+a*esc,.01+b*esc,z+c*esc];
     function fio(lista,brilho=0xffe2ab){
@@ -233,7 +234,10 @@ export function montarNatalCampus(pai,{coberturas=coberturasFallback}={}){
     cx(x-.32,.014,z,.22,.028,.47,0x655c55);cx(x+.34,.014,z,.22,.028,.47,0x655c55);
   }
   const doceMat=material({vertexColors:true});recursos.add(doceMat);
-  for(const [i,[x,z]] of BENGALAS_NATAL.entries()){
+  // No expositor as mesmas oito peças formam uma fileira, sem o espaço
+  // entre as dezenas de metros onde aparecem no mapa da partida.
+  const bengalas=expositor?BENGALAS_NATAL.map((_,i)=>[9.6+i*.87,7.48]):BENGALAS_NATAL;
+  for(const [i,[x,z]] of bengalas.entries()){
     const S=.82+(i%3)*.12, Y=-.037;
     const pts=[[x,Y+.10,z]];
     for(let j=0;j<=18;j++){const a=Math.PI*(1-j/18);pts.push([x+.18*S+Math.cos(a)*.18*S,Y+.88*S+Math.sin(a)*.18*S,z]);}

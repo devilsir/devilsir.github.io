@@ -2,13 +2,14 @@ import * as THREE from '../../vendor/three.module.js';
 import {grupo,cilindro,esfera,torno} from '../render/kit.js';
 import {festaNoMes,FESTAS_CAMPUS} from '../sim/calendario_festas.js';
 import { montarNatalCampus } from './natal_campus.js';
+import { montarFestaNoMapa } from './festa_no_mapa.js';
 import { agruparMalhasEstaticas } from './lotes_campus.js';
 
 const raizLocal=[5.91,13.25]; // canteiro ao sul: não ocupa a faixa dos entregadores nem a entrada do pavilhão
 const cintas = [0xd18d45,0xc1a464,0xecd28f];
-export function montarDecoracaoSazonal(pai,{add,bloco,placa,coberturas=[],agora=()=>new Date(),habilitada=()=>true}){
+export function montarDecoracaoSazonal(pai,{add,bloco,placa,coberturas=[],agora=()=>new Date(),habilitada=()=>true,incluirVilaNatal=true,ampliarMapa=false}){
   const raiz=add(pai,grupo('Decoração sazonal da vinícola'),raizLocal[0],0,raizLocal[1]);
-  let atual=null,verEm=-1,cenario=null,vilaNatal=null,luzes=[],mats=[],loteLuzes=null,ultimaLuz=-1,ultimaPreferencia=null;
+  let atual=null,verEm=-1,cenario=null,vilaNatal=null,festaNoMapa=null,luzes=[],mats=[],loteLuzes=null,ultimaLuz=-1,ultimaPreferencia=null;
   const tinta=new THREE.Color();
   const colisoes=[];
   const ap=(p,o,x,y,z)=>{const q=add(p,o,x,y,z);q.castShadow=false;return q;};
@@ -133,7 +134,7 @@ export function montarDecoracaoSazonal(pai,{add,bloco,placa,coberturas=[],agora=
     verEm=t+60000;
     const k=ligada?festaNoMes(data):null;
     if(k===atual)return atual;
-    descartar(cenario);cenario=null;vilaNatal?.dispose();vilaNatal=null;atual=k;
+    descartar(cenario);cenario=null;vilaNatal?.dispose();vilaNatal=null;festaNoMapa?.dispose();festaNoMapa=null;atual=k;
     raiz.userData.festa=k;
     colisoes.length=0;
     if(!k){raiz.visible=false;return atual;}
@@ -142,8 +143,13 @@ export function montarDecoracaoSazonal(pai,{add,bloco,placa,coberturas=[],agora=
     cenario=add(raiz,grupo('Tema festivo: '+k),0,0,0);
     cartaz(cenario,d);
     colisoes.push([raizLocal[0]-.84,raizLocal[0]+.82,raizLocal[1]-.12,raizLocal[1]+.13]);
+    if(ampliarMapa){
+      festaNoMapa=montarFestaNoMapa(pai,k);
+      colisoes.push(...festaNoMapa.colisoes);
+    }
     if(k==='natal'){
       combinarCenario(cenario);
+      if(!incluirVilaNatal)return atual;
       vilaNatal=montarNatalCampus(pai,{coberturas});
       colisoes.push(...vilaNatal.obstaculos);
       return atual;
@@ -157,6 +163,7 @@ export function montarDecoracaoSazonal(pai,{add,bloco,placa,coberturas=[],agora=
   const tick=anim=>{
     sincronizar();
     vilaNatal?.tick(anim);
+    festaNoMapa?.tick(anim);
     const pos=anim.camera?.position;
     raiz.visible=!!cenario&&(!pos||Math.hypot(pos.x-raizLocal[0],pos.z-raizLocal[1])<30);
     if(!raiz.visible||!loteLuzes)return;
@@ -167,5 +174,5 @@ export function montarDecoracaoSazonal(pai,{add,bloco,placa,coberturas=[],agora=
     loteLuzes.instanceColor.needsUpdate=true;
   };
   sincronizar(true);
-  return {raiz,tick,colisoes,sincronizar,get natal(){return atual==='natal';},get vila(){return vilaNatal?.raiz;},dispose(){descartar(cenario);vilaNatal?.dispose();raiz.removeFromParent();}};
+  return {raiz,tick,colisoes,sincronizar,get natal(){return atual==='natal';},get vila(){return vilaNatal?.raiz;},dispose(){descartar(cenario);vilaNatal?.dispose();festaNoMapa?.dispose();raiz.removeFromParent();}};
 }

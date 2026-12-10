@@ -63,16 +63,39 @@ export function criarPurificadorFarmacia(pai){
   cx(item,.342,-.231,.175,.028,.018,.015,lampada).name='Indicador do purificador';
 
   const fx=fixo(item,'Trajetórias didáticas do ar',0,0,0);
-  const marcasGeo=new T.IcosahedronGeometry(.012,0);
-  const matPart=(color)=>new T.MeshBasicMaterial({color,transparent:true,opacity:.73,depthWrite:false,toneMapped:false});
-  const entradaFx=new T.InstancedMesh(marcasGeo,matPart(0xe6b176),9);
-  const saidaFx=new T.InstancedMesh(marcasGeo,matPart(0x83ecd5),9);
-  for(const [i,m] of [entradaFx,saidaFx].entries()){
-    m.name=i?'Ar de saída (turquesa)':'Ar de entrada (âmbar)';
-    m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;fx.add(m);
+  // Trilhas contínuas com pulsos cônicos: o movimento diferencia captação e descarga.
+  fx.userData.efeitoOpcional=true;
+  const eixo=new T.Vector3(0,1,0), pontoFx=new T.Vector3(), rumo=new T.Vector3();
+  const corpoPulso=new T.CylinderGeometry(.0042,.0018,1,7);
+  const pontaPulso=new T.ConeGeometry(.011,.022,10);
+  const trilhas=[
+    {nome:'Ar de entrada (âmbar)',cor:0xd17c26,tracos:0xad550e,curvas:[]},
+    {nome:'Ar de saída (turquesa)',cor:0x11a996,tracos:0x087b77,curvas:[]},
+  ];
+  for(const [lado,trilha] of trilhas.entries()){
+    trilha.linhas=fixo(fx,'Traçado do '+trilha.nome,0,0,0);
+    const rastroMat=new T.MeshBasicMaterial({
+      color:trilha.tracos,transparent:true,opacity:lado?.38:.34,depthWrite:false,toneMapped:false,
+    });
+    for(let f=-1;f<=1;f++){
+      const pontos=lado
+        ? [[-.10+f*.148,.135,.124],[-.08+f*.154,.165,.31],[.11+f*.198,.39,.54],[.24+f*.23,.50,.71]]
+        : [[-.31+f*.176,-.41,.66],[-.30+f*.172,-.39,.51],[-.12+f*.150,-.184,.26],[-.11+f*.147,-.166,.130]];
+      const curva=new T.CubicBezierCurve3(...pontos.map(p=>new T.Vector3(...p)));
+      trilha.curvas.push(curva);
+      trilha.linhas.add(new T.Mesh(new T.TubeGeometry(curva,20,lado?.0036:.0032,5),rastroMat));
+    }
+    const mat=new T.MeshBasicMaterial({color:trilha.cor,transparent:true,opacity:.89,depthWrite:false,toneMapped:false});
+    trilha.corpo=new T.InstancedMesh(corpoPulso,mat,12);
+    trilha.ponta=new T.InstancedMesh(pontaPulso,mat,12);
+    trilha.corpo.name=trilha.nome;
+    trilha.ponta.name='Pontas dos pulsos: '+trilha.nome;
+    for(const m of [trilha.corpo,trilha.ponta]){
+      m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;fx.add(m);
+    }
   }
   raiz.traverse(o=>{o.userData.ignorarRaio=o!==botao;});
-  let instalado=false,ligado=true,fluxo=true,visAnt=null,fase=0,vez=0;
+  let instalado=false,ligado=true,fluxo=true,visAnt=null,fase=0,vez=0,passoFx=-1;
   function refletir(){
     const on=instalado&&ligado;
     const atual=instalado?(on?'ligado':'pausado'):'indisponível';
@@ -80,31 +103,53 @@ export function criarPurificadorFarmacia(pai){
     botao.userData.ativo=on;
     if(visAnt!==atual){
       visAnt=atual;
-      visor.exibir(on?'Ligado':'Pausado',on?'Entrada e saída':'Toque para ligar',on?'ativo':'normal');
+      visor.exibir(on?'Ligado':'Pausado',on?'Captação / saída':'Toque para ligar',on?'ativo':'normal');
       lampada.color.set(on?0x74d8b1:0x87968b);lampada.emissive.set(on?0x65d7ac:0x475f53);
       lampada.emissiveIntensity=on?.72:.12;
+      lblMaterial.color.setHex(on?0xa9ffde:0x89968d);
     }
     item.visible=instalado;
     fx.visible=false;
   }
   function animar(anim){
-    if(!item.visible||!ligado)return;
+    if(!item.visible||!ligado){fx.visible=false;return;}
     const dt=T.MathUtils.clamp(anim?.dt??.016,0,.10);
-    rotor.rotation.z=(rotor.rotation.z-dt*7.6)%(Math.PI*2);
+    const t=anim?.t??0, fixo=anim?.frameFixo!=null;
+    rotor.rotation.z=fixo?-t*5.4:(rotor.rotation.z-dt*5.4)%(Math.PI*2);
+    lampada.emissiveIntensity=.79+.12*Math.sin(t*3.2);
+    lblMaterial.color.setHex(Math.sin(t*3.2)>=0?0xa9ffde:0x68c9b1);
     const cam=anim?.camera;
     const perto=!cam||raiz.getWorldPosition(mundo).distanceToSquared(cam.position)<8**2;
-    fx.visible=fluxo&&perto&&anim?.efeitos!==false&&anim?.nivel!=='baixo';
+    const enxuto=anim?.nivel==='baixo';
+    const eraVisivel=fx.visible;
+    fx.visible=fluxo&&perto&&(anim?.efeitos!==false||enxuto);
     if(!fx.visible)return;
-    vez+=dt;if(vez<.027)return;
-    fase=(fase+vez*.97)%1;vez=0;
-    for(const [i,m] of [entradaFx,saidaFx].entries()){
-      for(let q=0;q<m.count;q++){
-        const a=(fase+Math.floor(q/3)*.333)%1,j=q%3,abertura=.82+.18*Math.sin(Math.PI*a);
-        pos.position.set(-.105+(j-1)*.139+(i?.053*a:-.028*(1-a)),
-          i?.14+.21*a*a:-.17-.22*(1-a)**2,i?.139+.452*a:.140+.425*(1-a));
-        pos.scale.setScalar(abertura*(.8+.2*Math.sin(Math.PI*a)));pos.updateMatrix();m.setMatrixAt(q,pos.matrix);
+    vez+=dt;
+    const amostra=Math.floor(t*(enxuto?16:28));
+    if(eraVisivel&&(fixo?amostra===passoFx:vez<(enxuto?.060:.031)))return;
+    passoFx=amostra;
+    fase=fixo?(t*.91)%25:(fase+vez*.91)%25;vez=0;
+    for(const [lado,trilha] of trilhas.entries()){
+      const pistas=enxuto?2:3, pulsos=enxuto?2:3;
+      trilha.linhas.visible=!enxuto;
+      trilha.corpo.count=trilha.ponta.count=pistas*pulsos;
+      for(let q=0;q<trilha.corpo.count;q++){
+        const faixa=q%pistas;
+        const curva=trilha.curvas[enxuto?faixa*2:faixa];
+        const a=(fase*(lado?1.12:1)+Math.floor(q/pistas)/pulsos+faixa*.061)%1;
+        curva.getPoint(a,pontoFx);curva.getTangent(a,rumo);
+        const pulso=.19+.81*Math.sin(Math.PI*a)**.48;
+        const largura=pulso*(lado?1.32:1);
+        const comprimento=(lado?.092:.078)*pulso;
+        pos.quaternion.setFromUnitVectors(eixo,rumo);
+        pos.position.copy(pontoFx).addScaledVector(rumo,-comprimento*.45);
+        pos.scale.set(largura,comprimento,largura);
+        pos.updateMatrix();trilha.corpo.setMatrixAt(q,pos.matrix);
+        pos.position.copy(pontoFx);
+        pos.scale.set(largura,largura,largura);
+        pos.updateMatrix();trilha.ponta.setMatrixAt(q,pos.matrix);
       }
-      m.instanceMatrix.needsUpdate=true;
+      trilha.corpo.instanceMatrix.needsUpdate=trilha.ponta.instanceMatrix.needsUpdate=true;
     }
   }
   const mundo=new T.Vector3();
@@ -112,7 +157,7 @@ export function criarPurificadorFarmacia(pai){
   return {
     raiz,item,botao,
     sincronizar(on){const novo=!!on;if(novo!==instalado){instalado=novo;refletir();}},
-    configurar(st={}){const anterior=ligado;if('ligado' in st)ligado=!!st.ligado;if('fluxo' in st)fluxo=!!st.fluxo;if(ligado!==anterior)refletir();},
+    configurar(st={}){const anterior=ligado;if('ligado' in st)ligado=!!st.ligado;if('fluxo' in st){fluxo=!!st.fluxo;if(!fluxo)fx.visible=false;}if(ligado!==anterior)refletir();},
     alternar(){if(!instalado)return false;ligado=!ligado;refletir();return true;},
     tick:animar,
   };
