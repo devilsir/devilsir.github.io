@@ -151,30 +151,44 @@ const ACOES_EQUIPE = {
 };
 const ACOES_SETORES_NOVOS = {
   fabrica:[['checarPainel','Operar forno/fermentador'],['regularValvula','Regular válvula'],['lavar','Lavar conservas'],['lerRotulo','Ler rótulo']],
-  estufa:[['examinar','Monitorar estufa'],['regularValvula','Regular válvula'],['erguerCaixa','Colher']],
+  estufa:[['examinar','Monitorar estufa'],['regularValvula','Regular válvula'],['colher','Colher']],
   farmacia:[['conferir','Conferir fichas'],['mostrar','Organizar exposição'],['checarPainel','Acompanhar demonstração']],
   pavilhao:[['alinharFrasco','Preparar bancada'],['acenar','Receber participantes'],['conferir','Julgar amostra']],
   praca:[['mostrar','Apresentar pedido'],['pegar','Repor vitrine'],['atender','Atender']],
+  salao:[['acenar','Recepcionar convidados'],['servir','Servir bebida'],['atender','Conferir reserva']],
 };
-const EQUIPE_TIPO={fabrica:'cantina',estufa:'plantacao',farmacia:'lab',pavilhao:'concurso'};
+const LOCOMOCAO_EQUIPE={andar:1.57,correr:3.05,parado:0};
 const equipe = Object.entries({...ACOES_EQUIPE,...ACOES_SETORES_NOVOS}).map(([setor,acoes],i)=>catalogar(
   'equipe-'+setor,'Equipe · '+(SETORES[setor]?.nome??setor),
-  'src/estacoes/pessoas_vinicola.js → equipe3D(), pessoa3D()',
-  ACOES_EQUIPE[setor] ? 'Funcionário do setor usando o ciclo de trabalho e os acessórios reais do jogo.' : 'Funcionário do setor usando o modelo e os gestos da rotina no jogo.',
-  ['equipe','npc','funcionário','trabalho',setor],{acao:acoes[0][0],visual:0},
-  [escolha('acao','Rotina',[...acoes,['andar','Andar'],['correr','Correr'],['parado','Em espera']]),escolhaVisual],
+  'src/estacoes/pessoas_vinicola.js → equipe3D()',
+  'Funcionário com o uniforme do setor, rotinas e ferramentas do jogo. Andar e correr são vistos no lugar para manter o personagem enquadrado.',
+  ['equipe','npc','funcionário','trabalho',setor],{acao:acoes[0][0],visual:0,animar:true},
+  [escolha('acao','Rotina',[...acoes,['andar','Andar'],['correr','Correr'],['parado','Em espera']]),escolhaVisual,toggle('animar','Reproduzir animação')],
   st=>{
-    const pessoa={nome:'Funcionário de prévia',semente:21510+i*18325,aparencia:corpo(st.visual)};
-    if(ACOES_EQUIPE[setor]?.some(([a])=>a===st.acao)){
-      const eq=equipe3D(setor,[pessoa],{postos:[[0,0]],corredor:0,atividade:()=>[0,0,0]});
-      const g=palcoAnimado('Ciclo do funcionário',(dt,t)=>eq.animar({t,dt,camera:perto,raioDetalheNPC:12},()=>
-        ({fase:'trabalho',progresso:((t/1.7)%1),acao:st.acao,bebida:'vinho'})),()=>eq.dispose());
-      if(setor==='adega')eq.raiz.position.y=2.82;
-      g.add(eq.raiz);return g;
-    }
-    const npc=pessoa3D(pessoa,EQUIPE_TIPO[setor]??setor);
-    const g=palcoAnimado('Prévia do funcionário',(dt,t)=>animarPessoa(npc,st.acao,dt,t),()=>npc.dispose());
-    g.add(npc.raiz);return g;
+    const g=grupo('Ciclo do funcionário');
+    let eq,visual,acao,tempo=0;
+    aoAtualizar(g,({dt=1/60,t=0,frameFixo}={})=>{
+      const novoVisual=Number(st.visual)||0, novaAcao=st.acao??acoes[0][0];
+      const trocarModelo=!eq||visual!==novoVisual, trocarRotina=acao!==novaAcao;
+      if(trocarModelo){
+        eq?.dispose();visual=novoVisual;
+        const pessoa={nome:'Funcionário de prévia',semente:21510+i*18325,aparencia:corpo(visual)};
+        eq=equipe3D(setor,[pessoa],{previa:true,postos:[[0,0]],corredor:0,atividade:()=>[0,0,0]});
+        if(setor==='adega')eq.raiz.position.y=2.82;
+        g.add(eq.raiz);
+      }
+      if(trocarRotina){acao=novaAcao;tempo=0;}
+      if(st.animar===false&&!trocarModelo&&!trocarRotina)return;
+      const passo=THREE.MathUtils.clamp(dt||1/60,1/120,.05);
+      const instante=frameFixo!=null?Math.max(0,t):(tempo+=passo);
+      const loc=Object.hasOwn(LOCOMOCAO_EQUIPE,acao);
+      eq.animar({t:instante,dt:passo,camera:perto,raioDetalheNPC:12},()=>({
+        fase:loc?'ensaio':'trabalho',progresso:(instante/1.7)%1,
+        acao:loc?null:acao,bebida:'vinho',velocidadePrevia:loc?LOCOMOCAO_EQUIPE[acao]:0,
+      }));
+    });
+    g.userData.descartarCatalogo=()=>eq?.dispose();
+    return g;
   }));
 
 const nomesFesta = {

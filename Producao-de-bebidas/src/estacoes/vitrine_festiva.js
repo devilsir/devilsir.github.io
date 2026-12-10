@@ -1,6 +1,7 @@
 
 import * as T from '../../vendor/three.module.js';
 import { grupo, aoAtualizar } from '../render/kit.js';
+import { criarPlacaPlano } from './placas_proporcionais.js';
 
 const Y=new T.Vector3(0,1,0);
 const TAU=Math.PI*2;
@@ -38,16 +39,10 @@ export function montarVitrineFestiva(id, estado) {
     c(g,'Borda do diorama',faixa,0,.05,0,2.36,.10).scale.z=2.02;
     c(g,'Superfície cenográfica',cor,0,.109,0,2.30,.026).scale.z=1.97;
   }
-  function placaTexto(p,titulo,subtitulo,x,y,z,r=.64) {
-    b(p,'Placa de madeira',0x43322e,x,y,z,r,.35,.08);
-    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=272;
-    const ctx=canvas.getContext('2d');ctx.fillStyle='#251e24';ctx.fillRect(0,0,512,272);
-    ctx.lineWidth=6;ctx.strokeStyle='#e6b977';ctx.strokeRect(14,14,484,244);
-    ctx.font='bold 55px Georgia';ctx.textAlign='center';ctx.fillStyle='#fff5dd';ctx.fillText(titulo,256,123,448);
-    ctx.font='bold 27px Arial';ctx.fillStyle='#eed2a2';ctx.fillText(subtitulo,256,185,428);
-    const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
-    const m=new T.Mesh(new T.PlaneGeometry(r-.025,.325),new T.MeshBasicMaterial({map:tex}));
-    m.position.set(x,y,z+.041);p.add(m);
+  function placaTexto(p,titulo,subtitulo,x,y,z,largura) {
+    b(p,'Placa de madeira',0x43322e,x,y,z,largura,.35,.08);
+    const face=criarPlacaPlano({largura:largura-.05,altura:.30,titulo,subtitulo,estilo:'festa'});
+    face.position.set(x,y,z+.043);p.add(face);
   }
   function bandeiras(p,y,z,cores,span=3.1){
     const cv=cordao(p,'Cordão de bandeirolas',0x805b43,[[-span/2,y,z],[-span/4,y-.18,z+.01],[0,y-.26,z+.02],[span/4,y-.18,z+.01],[span/2,y,z]],.012);
@@ -71,6 +66,7 @@ export function montarVitrineFestiva(id, estado) {
     }
     pontosLuz(g,'Fio de luz violeta',0xf28af2,Array.from({length:17},(_,i)=>arco.getPoint((i+2)/20).add(new T.Vector3(0,0,.12)).toArray()));
     placaTexto(g,'HALLOWEEN','PÁTIO DAS ABÓBORAS',0,1.55,-.65,1.22);
+    for(const x of [-.32,.32])haste(g,'Suspensão da placa',0x52434b,[x,1.70,-.66],[x,2.04,-.71],.011);
     const pumpkin=(x,z,r,rot)=>{
       const p=sub(g,'Abóbora esculpida',x,.125,z);
       const o=e(p,'Casca da abóbora',0xf97f27,0,r*.79,0,r,r*.79,r);
@@ -92,7 +88,7 @@ export function montarVitrineFestiva(id, estado) {
     pumpkin(-1.49,.48,.31,.25);pumpkin(-.91,.74,.20,-.12);
     pumpkin(1.29,.37,.37,-.18);pumpkin(1.73,.64,.22,-.35);
     const bat=[[-.31,.055],[-.21,-.01],[-.12,.01],[-.066,-.08],[0,-.028],[.066,-.08],[.12,.01],[.21,-.01],[.31,.055],[.14,.055],[.05,.072],[.03,.027],[-.03,.027],[-.05,.072],[-.14,.055]];
-    for(const [i,x] of [-.79,.75].entries()){
+    for(const [i,x] of [-.93,.92].entries()){
       const morcego=forma(g,'Morcego pendurado no arco',bat,0x32223a,x,1.58+i*.14,-.46,.015);
       haste(g,'Suporte para morcego',0x484052,[x,1.87+i*.14,-.64],[x,1.61+i*.14,-.46],.006);
       anim.push(t=>{morcego.rotation.y=.15*Math.sin(t*1.5+i);});
@@ -107,6 +103,7 @@ export function montarVitrineFestiva(id, estado) {
     }
     bandeiras(g,1.92,-.80,[0xf5cb68,0xe89ab2,0x86bfb7,0xc4a4df],2.7);
     placaTexto(g,'PÁSCOA','JARDIM DA COLHEITA',0,1.22,-.79,1.15);
+    b(g,'Travessa da placa',0xb4926f,0,1.22,-.835,2.72,.065,.055);
     const cesta=sub(g,'Cesta trançada grande',-.67,.126,.19);
     const perf=[[0,0],[.42,0],[.45,.04],[.57,.37],[.57,.42],[.525,.42],[.51,.33],[.407,.055],[0,.055]].map(a=>new T.Vector2(...a));
     mesh(cesta,'Cesto oco',new T.LatheGeometry(perf,30),0xba8955,0,0,0);
@@ -188,8 +185,9 @@ export function montarVitrineFestiva(id, estado) {
       c(g,'Lanterna do mirante',0xf7d388,x,1.67,-.88,.074,.16,.84);
       c(g,'Tampa de lanterna',0x4d5863,x,1.77,-.88,.094,.046);
     }
-    placaTexto(g,'NOVA SAFRA','BRINDE À VIRADA',0,1.22,-.85,1.23);
-    const cv=cordao(g,'Guirlanda dourada',0xb39462,[[-1.16,1.63,-.78],[-.55,1.51,-.78],[0,1.49,-.78],[.55,1.51,-.78],[1.16,1.63,-.78]],.012);
+    placaTexto(g,'NOVA SAFRA','BRINDE À VIRADA',0,1.63,-.85,1.23);
+    b(g,'Travessa da placa',0x657988,0,1.58,-.898,2.40,.065,.055);
+    const cv=cordao(g,'Guirlanda dourada',0xb39462,[[-1.16,1.52,-.78],[-.55,1.39,-.78],[0,1.37,-.78],[.55,1.39,-.78],[1.16,1.52,-.78]],.012);
     pontosLuz(g,'Luzes de Ano Novo',0xffd981,Array.from({length:15},(_,i)=>cv.getPoint(i/14).toArray()),.023);
     for(const x of [-.47,.47])b(g,'Base de mesa do brinde',0x77594f,x,.519,.50,.13,.79,.48);
     b(g,'Tampo de mesa do brinde',0xa78265,0,.94,.50,1.47,.08,.70);

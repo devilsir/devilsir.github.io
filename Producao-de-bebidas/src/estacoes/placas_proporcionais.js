@@ -7,6 +7,7 @@ const CORES={
   pavilhao:{fundo:'#273b34',borda:'#ac8359',titulo:'#f4e2ba',sub:'#d4c1a4',ponto:'#ac8359'},
   campus:{fundo:'#f7f0dd',borda:'#31594c',titulo:'#1b332c',sub:'#3a5249',ponto:'#9c7648'},
   informacao:{fundo:'#fffbe8',borda:'#7a5a1a',titulo:'#2a2210',sub:'#554629',ponto:'#92703c'},
+  festa:{fundo:'#251e24',borda:'#e6b977',titulo:'#fff5dd',sub:'#eed2a2',ponto:'#e6b977'},
   evento:{fundo:'#f4e8c6',borda:'#50614d',titulo:'#284238',sub:'#63513c',ponto:'#9e744c'},
 };
 

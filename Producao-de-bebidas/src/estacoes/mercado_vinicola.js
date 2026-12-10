@@ -15,7 +15,7 @@ import { montarCampus } from './campus_vinicola.js';
 import { AREA_PISCINA_SALAO } from './salao_festas.js';
 import { criarPercursoPiscina } from './piscina_exploracao.js';
 const piscinaSalao=criarPercursoPiscina(AREA_PISCINA_SALAO);
-import { acabamentoAdega, acabamentoEscada, acabamentoLoja, montarAmpliacoes, OBSTACULOS_ADEGA } from './ambiente_mercado.js';
+import { acabamentoAdega, acabamentoEscada, acabamentoLoja, construtorAcabamentoLoja, montarAmpliacoes, OBSTACULOS_ADEGA } from './ambiente_mercado.js';
 import { garrafasMercado } from './garrafas_mercado.js';
 import { montarEstocagemAdega } from './estocagem_adega.js';
 import { criarCaminhosArea, criarCaminhosMercado, dentroArea } from './caminhos_mercado.js';
@@ -71,6 +71,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     }
     return obj;
   };
+  const casco = construtorAcabamentoLoja(bloco);
   const matVidro = new THREE.MeshStandardMaterial({ color:0xc1e1d5,roughness:.13,metalness:.08,transparent:true,opacity:.18,depthWrite:false });
   const vidro = (pai,w,h,x,y,z) => add(pai,new THREE.Mesh(new THREE.BoxGeometry(w,h,.035),matVidro),x,y,z);
   const placa = (pai,w,h,x,y,z,titulo,subtitulo,rot=0) => {
@@ -82,9 +83,9 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   const olhar = id => id === 'estufa' ? {theta:Math.PI/2,phi:1.65} : id === 'adega' ? {theta:.94,phi:1.61} : {theta:['lab','cantina','fabrica','concurso','salao'].includes(id) ? Math.PI : 0,phi:1.61};
 
   // A laje ao redor da escada deixa a abertura livre entre os dois níveis.
-  bloco(loja,10.43,.16,10.3,-.945,-.08,-.45,'pedraVinicola',0x8e8a7c);
-  bloco(loja,1.78,.16,3.68,5.16,-.08,-3.76,'pedraVinicola',0x8e8a7c);
-  bloco(loja,1.78,.16,1,5.16,-.08,4.2,'pedraVinicola',0x8e8a7c);
+  casco(loja,10.43,.16,10.3,-.945,-.08,-.45,'piso');
+  casco(loja,1.78,.16,3.68,5.16,-.08,-3.76,'piso');
+  casco(loja,1.78,.16,1,5.16,-.08,4.2,'piso');
   bloco(loja,12.25,.16,3.7,0,-.082,6.55,'pedraVinicola',0xe4dbc2);
   const eixoDegraus=(ESCADA.inicio+ESCADA.fim)/2, comprimentoDegraus=ESCADA.inicio-ESCADA.fim;
   const tetoSobLaje=PROFUNDIDADE-.121, baseCasco=-.026;
@@ -93,24 +94,24 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     ESCADA.minX-.069,(tetoSobLaje+baseCasco)/2,eixoDegraus,'pintura',parede);
   paredeFosso.name='Fechamento oeste contínuo da escada';
   const larguraOmbreira=5.960-ESCADA.maxX;
-  const ombreira=bloco(loja,larguraOmbreira,.16,comprimentoDegraus,
-    ESCADA.maxX+larguraOmbreira/2,-.08,eixoDegraus,'pedraVinicola',0x8e8a7c);
+  const ombreira=casco(loja,larguraOmbreira,.16,comprimentoDegraus,
+    ESCADA.maxX+larguraOmbreira/2,-.08,eixoDegraus,'piso');
   ombreira.name='Arremate da laje na lateral leste da escada';
-  const tetoLoja = bloco(loja,12.4,.20,10.64,0,3.25,-.46,'pintura',verde);
+  const tetoLoja = casco(loja,12.4,.20,10.64,0,3.25,-.46,'cobertura');
   tetoLoja.userData.neveSuperficie='telhado';
   // O pano e o lambril pertencem ao mesmo fechamento: os dois saem quando abre o portal.
   const paredeFundos = grupo('Fechamento original da loja');
   loja.add(paredeFundos);
-  bloco(paredeFundos,12.37,3.2,.18,0,1.6,-FUNDOS_MERCADO[0],'rebocoVinicola',parede);
+  casco(paredeFundos,12.37,3.2,.18,0,1.6,-FUNDOS_MERCADO[0],'parede');
   bloco(paredeFundos,11.87,.68,.076,0,.34,-5.37,'pintura',verde);
   bloco(paredeFundos,11.87,.06,.098,0,.699,-5.36,'madeiraClara',madeira);
   bloco(loja,12.37,.52,.18,0,2.96,ENTRADA,'pintura',verde);
-  for (const x of [-6.05,6.05]) bloco(loja,.18,3.2,10.15,x,1.6,-.45,'rebocoVinicola',parede);
+  for (const x of [-6.05,6.05]) casco(loja,.18,3.2,10.15,x,1.6,-.45,'parede');
   for (const x of [-5.92,5.92]) {
     bloco(loja,.081,.68,9.98,x,.342,-.47,'pintura',verde);
     bloco(loja,.094,.055,9.98,x,.69,-.47,'madeiraClara',madeira);
   }
-  bloco(loja,5.18,.04,9.72,-.37,.009,-.33,'pedraVinicola',0xb4aa92);
+  casco(loja,5.18,.04,9.72,-.37,.009,-.33,'corredor');
   for (const x of [-2.96,2.22]) bloco(loja,.035,.012,9.72,x,.033,-.33,'pintura',0xa88957);
   for (const x of [-5.94,-1.27,1.27,5.94]) bloco(loja,.105,2.68,.105,x,1.34,ENTRADA,'pintura',ferro);
   for (const x of [-3.62,3.62]) {
@@ -135,7 +136,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   const decoracoes = montarDecoracoesMercado(loja,{ add,bloco,placa,entrada:ENTRADA,letreiro });
   const vigasLoja = acabamentoLoja(loja,{add,bloco,placa,entrada:ENTRADA});
   const detalhesLoja = montarDetalhesLoja(loja,{add,bloco,placa});
-  placa(loja,2.65,.33,-3.03,2.74,-5.39,'SELEÇÃO DA CASA','BEBIDAS DA VINÍCOLA');
+  placa(paredeFundos,2.65,.33,-3.03,2.74,-5.39,'SELEÇÃO DA CASA','BEBIDAS DA VINÍCOLA');
 
   const prateleiras = [];
   function estante(pai,x,z,angulo,l,cor) {
@@ -169,8 +170,8 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   prateleiras.push(estante(loja,-3.90,-.38,Math.PI/2,3.5,madeira), estante(loja,-.14,-.96,0,2.26,madeira));
   placa(prateleiras[0],2.20,.235,0,1.92,.25,'VINHOS DA CASA','TINTOS, ROSÉS E BRANCOS');
   placa(prateleiras[1],1.78,.235,0,1.92,.25,'SELEÇÃO DA LOJA','BEBIDAS ARTESANAIS');
-  const ampliacoes = montarAmpliacoes(loja,{ add,bloco,placa,estante });
-  for(const a of ampliacoes)for(const teto of a.teto)teto.userData.neveSuperficie='telhado';
+  const ampliacoes = montarAmpliacoes(loja,{ add,bloco,placa,estante,casco });
+  for(const a of ampliacoes)a.teto[0].userData.neveSuperficie='telhado';
   for(const {sala,parede} of ampliacoes) {
     pausarMatrizesOcultas(sala);
     pausarMatrizesOcultas(parede);

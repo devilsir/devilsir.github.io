@@ -158,6 +158,8 @@ async function montarDemonstracao(){
   app.jogo=jogo;
   const lab=await app.prepararLab();lab.lab3d.som.ativo=false;
   const e=await montarMercado(app,jogo,'mercado',lab);
+  // Sol ao meio-dia para as vitrines; a Lua não fica no centro antes do primeiro tick da partida.
+  e.grupo.getObjectByName('Céu, Nuvens e Floresta')?.userData.atualizarCeu?.(.50);
   // As portas criam o conteúdo sob demanda. Só as cópias da demonstração
   // são acionadas aqui; nenhum objeto, áudio ou save da partida real é usado.
   const portas=[];
@@ -271,6 +273,14 @@ const medir=o=>{
   }
   visitar(o,true);return {n,visiveis,animado};
 };
+// Recortes em coordenadas do jogo. O domo e o terreno de fundo continuam
+// visíveis, mas não entram no cálculo do enquadramento dessas fichas.
+const PERFIS_CENARIO={
+  'mercado-e-adega-da-vinicola':{limites:[[-7.15,-2.98,-14.15],[7.15,3.55,8.62]],theta:.37,phi:1.01,raioMinimo:3},
+  'complexo-da-vinicola':{limites:[[-36,-.22,-37.2],[42.2,7.4,34.7]],theta:.35,phi:.83,raioMinimo:13},
+  'terreno-e-caminhos':{limites:[[-32,-.15,-9.6],[39,4.5,18.5]],theta:.22,phi:.79,raioMinimo:8},
+  'ceu-nuvens-e-floresta':{olhar:[0,8,-26],raio:43,theta:.22,phi:1.53,raioMinimo:5,raioMaximo:104},
+};
 function indexar(root,filtro='jogo-cenario',sufixo=''){
   const entries=[], vistos=new Set(), counts=new Map();
   function visita(o,cat,pais,nivel,dono=null){
@@ -311,7 +321,7 @@ function indexar(root,filtro='jogo-cenario',sufixo=''){
         entry.tags.push(pais);
         if(animado) entry.tags.push('animação');
         if(/^amostra de (jabuticaba|acerola|jambu|amora)$/i.test(nome)) entry.macro=true;
-        if (/^(Mercado e adega|Complexo da vinícola|Terreno e caminhos)/.test(nome)) entry.distanciaCamera=1.25;
+        if(c==='jogo-cenario'&&PERFIS_CENARIO[chaveNome])entry.perfilCenario=PERFIS_CENARIO[chaveNome];
         entries.push(entry);
         }
       }

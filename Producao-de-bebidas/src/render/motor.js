@@ -228,7 +228,17 @@ export class Motor {
     if(this._ultimoDpr!==dpr){this._ultimoDpr=dpr;this.aplicarResolucao(this.visualEfetivo().resolucao);}
     if(tamanho!==this._tamanhoRender){
       this._tamanhoRender=tamanho;this.renderer.setSize(w,h,false);
-      this.camera.aspect=w/h;this.camera.updateProjectionMatrix();
+      this.camera.aspect=w/h;
+      if(this.estacao?.ajustarEnquadramento){
+        const anterior=this.estacao.camera.raio;
+        this.estacao.ajustarEnquadramento(this.camera.aspect);
+        const fator=this.estacao.camera.raio/anterior;
+        const ajustar=r=>THREE.MathUtils.clamp(r*fator,this.estacao.raioMinimo,this.estacao.raioMaximo);
+        this.desejo.orb.raio=ajustar(this.desejo.orb.raio);
+        this.orb.raio=ajustar(this.orb.raio);
+        this.camera.far=this.estacao.alcanceCamera;
+      }
+      this.camera.updateProjectionMatrix();
     }
   }
   /** Define ou remove uma janela 3D macro (picture-in-picture real renderizada pelo mesmo WebGLRenderer). */
@@ -250,6 +260,9 @@ export class Motor {
       this.estacao.dispose?.();
     }
     this.estacao = est;
+    est?.ajustarEnquadramento?.(this.camera.aspect);
+    const alcance=est?.alcanceCamera??300;
+    if(this.camera.far!==alcance){this.camera.far=alcance;this.camera.updateProjectionMatrix();}
     if(this._lotesLab && this._lotesLab.raiz!==(est?.raizLab??(est?.lab3d?est.grupo:null)))this.descartarLotesLab();
     this.redefinirMedicao();
     if (!est) { this.configurarVisual(); return; }
@@ -505,7 +518,7 @@ export class Motor {
   }
   zoom(f) {
     if (this.estacao?.explorador?.ativo) this.estacao.explorador.aproximar(f);
-    else this.desejo.orb.raio = Math.min(60, Math.max(this.estacao?.raioMinimo ?? .35, this.desejo.orb.raio * f));
+    else this.desejo.orb.raio = Math.min(this.estacao?.raioMaximo ?? 60, Math.max(this.estacao?.raioMinimo ?? .35, this.desejo.orb.raio * f));
   }
   panar(dx, dy) {
     const s = this.orb.raio * 0.0015;

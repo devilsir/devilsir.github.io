@@ -6,6 +6,34 @@ import { montarPiaAdega } from './pia_adega.js';
 const bronze = 0xac8c64, verde = 0x234a40, ferro = 0x32413f, creme = 0xf4e9d2, pedra = 0xbea184;
 const corMadeira = 0x856045, carvalho = 0xb9956c;
 
+// O corpo original e as salas novas usam a mesma paleta e a mesma origem de textura.
+export const ACABAMENTO_LOJA = {
+  piso:['pedraVinicola',0x8e8a7c],
+  corredor:['pedraVinicola',0xb4aa92],
+  parede:['rebocoVinicola',0x6d7971],
+  cobertura:['pintura',0x293d37],
+  lambril:['pintura',0x293d37],
+  arremate:['madeiraClara',0x7e5238],
+};
+
+export function construtorAcabamentoLoja(bloco) {
+  return (pai,w,h,d,x,y,z,tipo)=>{
+    const o=bloco(pai,w,h,d,x,y,z,...ACABAMENTO_LOJA[tipo]);
+    o.userData.acabamentoLoja=tipo;
+    if(tipo==='piso'||tipo==='corredor'||tipo==='parede'){
+      const {position,uv}=o.geometry.attributes;
+      const eixos=[[-3,2],[3,2],[1,-3],[1,3],[1,2],[-1,2]];
+      const centros=[x,y,z];
+      const coord=(i,eixo)=>Math.sign(eixo)*(position.array[i*3+Math.abs(eixo)-1]+centros[Math.abs(eixo)-1])*.56;
+      for(const [f,[u,v]] of eixos.entries()) for(let j=0;j<4;j++){
+        const i=f*4+j;uv.setXY(i,coord(i,u),coord(i,v));
+      }
+      uv.needsUpdate=true;
+    }
+    return o;
+  };
+}
+
 export function quadro(pai,{ add,bloco },x,y,z,angulo,w,h,entardecer=false) {
   const moldura = add(pai,grupo('Paisagem da vinícola'),x,y,z);
   moldura.rotation.y = angulo;
@@ -81,36 +109,42 @@ export function acabamentoLoja(loja,{ add,bloco,placa,entrada }) {
   return vigas;
 }
 
-export function montarAmpliacoes(loja,{ add,bloco,placa,estante }) {
+export function montarAmpliacoes(loja,{ add,bloco,placa,estante,casco=construtorAcabamentoLoja(bloco) }) {
   const salas = [];
   for (let i=1;i<FUNDOS_MERCADO.length;i++) {
     const frente = -FUNDOS_MERCADO[i-1], fundo = -FUNDOS_MERCADO[i], centro = (frente+fundo)/2;
     const largura = frente-fundo;
     const sala = grupo(i === 1 ? 'Salão de vinhos' : 'Galeria de bebidas');
     loja.add(sala);
-    bloco(sala,12.1,.16,largura+.013,0,-.08,centro,'cimento',0xc0ac90);
-    const teto = [bloco(sala,12.4,.20,largura+.014,0,3.25,centro,'pintura',verde)];
+    // Mantém a laje no mesmo nível e continua o beiral, sem faces coplanares.
+    casco(sala,12.05,.16,largura,0,-.08,centro-.10,'piso');
+    const teto = [casco(sala,12.4,.20,largura,0,3.25,centro-.28,'cobertura')];
     const parede = grupo('Parede do fundo');
     sala.add(parede);
-    bloco(parede,12.0,3.2,.16,0,1.60,fundo,'pintura',creme);
-    bloco(parede,11.86,.68,.08,0,.34,fundo+.12,'pintura',verde);
-    bloco(parede,11.86,.058,.10,0,.708,fundo+.138,'madeiraClara',carvalho);
+    casco(parede,12.37,3.2,.18,0,1.60,fundo,'parede');
+    casco(parede,11.87,.68,.076,0,.34,fundo+.13,'lambril');
+    casco(parede,11.87,.06,.098,0,.699,fundo+.14,'arremate');
     quadro(parede,{add,bloco},0,1.85,fundo+.12,0,2.03,1.10,i === 2);
     for (const lado of [-1,1]) {
-      bloco(sala,.18,3.2,largura,lado*6.05,1.60,centro,'pintura',creme);
-      bloco(sala,.10,.81,largura,lado*5.94,.42,centro,'pintura',verde);
-      bloco(sala,.14,.06,largura,lado*5.92,.83,centro,'madeiraClara',carvalho);
-      bloco(sala,4.57,3.20,.16,lado*3.805,1.60,frente,'pintura',creme);
+      casco(sala,.18,3.2,largura,lado*6.05,1.60,centro-.025,'parede');
+      casco(sala,.081,.68,largura,lado*5.92,.342,centro+.04,'lambril');
+      casco(sala,.094,.055,largura,lado*5.92,.69,centro+.04,'arremate');
+      casco(sala,4.57,3.20,.16,lado*3.805,1.60,frente,'parede');
+      casco(sala,4.49,.68,.076,lado*3.805,.34,frente+.119,'lambril');
+      casco(sala,4.49,.68,.076,lado*3.805,.34,frente-.119,'lambril');
       bloco(sala,.16,2.50,.34,lado*1.58,1.24,frente,'madeiraClara',carvalho);
       teto.push(bloco(sala,2.64,.22,.36,lado*3.56,3.04,centro,'madeira',corMadeira),
         bloco(sala,1.42,.051,.19,lado*3.56,2.923,centro,'papel',creme));
       placa(sala,1.48,.35,lado*5.86,1.83,centro,i === 1 ? 'RESERVA DA CASA' : 'BEBIDAS DA ROTA',null,-lado*Math.PI/2);
     }
-    bloco(sala,3.04,.71,.17,0,2.843,frente,'pintura',creme);
+    casco(sala,3.04,.71,.17,0,2.843,frente,'parede');
     bloco(sala,3.22,.22,.34,0,2.51,frente,'madeira',corMadeira);
     placa(sala,2.17,.29,0,2.74,frente+.112,sala.name);
-    bloco(sala,2.70,.014,largura-.20,0,.012,centro,'tecido',verde);
-    for (const x of [-1.32,1.32]) bloco(sala,.037,.015,largura-.22,x,.023,centro,'tecido',bronze);
+    const fimCorredor = fundo+.31;
+    const inicioCorredor = frente+.31;
+    const centroCorredor = (fimCorredor+inicioCorredor)/2;
+    casco(sala,5.18,.04,largura,-.37,.009,centroCorredor,'corredor');
+    for(const x of [-2.96,2.22]) bloco(sala,.035,.012,largura,x,.033,centroCorredor,'pintura',0xa88957);
     const estantes = PRATELEIRAS_AMPLIACAO[i].map(([x,z],pos) => {
       const prateleira = estante(sala,x,z,0,2.82,corMadeira);
       placa(prateleira,2.12,.23,0,1.94,.20,i === 1 ? ['VINHOS DA CASA','RESERVAS'][pos] : ['DA PRODUÇÃO','DESTAQUES'][pos]);

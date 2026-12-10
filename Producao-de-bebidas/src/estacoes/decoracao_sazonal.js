@@ -4,10 +4,11 @@ import {festaNoMes,FESTAS_CAMPUS} from '../sim/calendario_festas.js';
 import { montarNatalCampus } from './natal_campus.js';
 import { montarFestaNoMapa } from './festa_no_mapa.js';
 import { agruparMalhasEstaticas } from './lotes_campus.js';
+import { criarPlacaPlano } from './placas_proporcionais.js';
 
 const raizLocal=[5.91,13.25]; // canteiro ao sul: não ocupa a faixa dos entregadores nem a entrada do pavilhão
 const cintas = [0xd18d45,0xc1a464,0xecd28f];
-export function montarDecoracaoSazonal(pai,{add,bloco,placa,coberturas=[],agora=()=>new Date(),habilitada=()=>true,incluirVilaNatal=true,ampliarMapa=false}){
+export function montarDecoracaoSazonal(pai,{add,bloco,coberturas=[],agora=()=>new Date(),habilitada=()=>true,incluirVilaNatal=true,ampliarMapa=false}){
   const raiz=add(pai,grupo('Decoração sazonal da vinícola'),raizLocal[0],0,raizLocal[1]);
   let atual=null,verEm=-1,cenario=null,vilaNatal=null,festaNoMapa=null,luzes=[],mats=[],loteLuzes=null,ultimaLuz=-1,ultimaPreferencia=null;
   const tinta=new THREE.Color();
@@ -22,11 +23,14 @@ export function montarDecoracaoSazonal(pai,{add,bloco,placa,coberturas=[],agora=
   };
   function descartar(p){
     if(!p)return;
+    const geometrias=new Set(),materiais=new Set();
     p.traverse(o=>{
       if(o.isInstancedMesh)o.dispose();
-      if(o.geometry)o.geometry.dispose();
-      if(o.material?.map&&!o.userData.matKey){o.material.map.dispose();o.material.dispose();}
+      if(o.geometry)geometrias.add(o.geometry);
+      if(o.material?.map&&!o.userData.matKey)materiais.add(o.material);
     });
+    geometrias.forEach(g=>g.dispose());
+    materiais.forEach(m=>{m.map.dispose();m.dispose();});
     mats.forEach(m=>m.dispose());mats=[];luzes=[];loteLuzes=null;ultimaLuz=-1;p.removeFromParent();
   }
   function lampada(p,x,y,z,cor,i) {
@@ -49,14 +53,17 @@ export function montarDecoracaoSazonal(pai,{add,bloco,placa,coberturas=[],agora=
     p.add(loteLuzes);
   }
   function cartaz(p,d) {
-    for(const x of [-.71,.71]){
-      b(p,.075,1.7,.070,x,.85,0,'madeira',0x634f3b);
+    for(const x of [-.775,.775]){
+      b(p,.055,1.7,.070,x,.85,0,'madeira',0x634f3b);
       b(p,.18,.085,.21,x,.043,0,'pedraVinicola',0xae9c7d);
     }
     b(p,1.63,.42,.088,0,1.52,0,'madeira',d.cores[0]);
-    placa(p,1.49,.34,0,1.52,-.051,d.titulo,d.linha,Math.PI);
-    placa(p,1.49,.34,0,1.52,.051,d.titulo,d.linha,0);
-    for(const x of [-.56,.56])for(const z of [-.055,.055])e(p,.021,x,1.52,z,'latao',0xc19b59);
+    const frente=criarPlacaPlano({largura:1.49,altura:.34,titulo:d.titulo,subtitulo:d.linha});
+    const verso=frente.clone();
+    ap(p,frente,0,1.52,.047);
+    ap(p,verso,0,1.52,-.047).rotation.y=Math.PI;
+    // Os rebites ficam na moldura, não sobre as linhas de texto.
+    for(const x of [-.78,.78])for(const z of [-.047,.047])e(p,.015,x,1.52,z,'latao',0xc19b59);
   }
   function motivo(p,nome,pontos,x,y,z,cor,angulo=0) {
     const esc=new THREE.Shape();
@@ -67,7 +74,7 @@ export function montarDecoracaoSazonal(pai,{add,bloco,placa,coberturas=[],agora=
   }
   function halloween(p,d){
     const morcego=[[-.28,.08],[-.21,-.055],[-.125,.011],[-.075,-.082],[0,-.03],[.075,-.082],[.125,.011],[.21,-.055],[.28,.08],[.14,.051],[.074,.018],[.048,.07],[.025,.031],[-.025,.031],[-.048,.07],[-.074,.018],[-.14,.051]];
-    for(const x of [-.40,.40]){haste(p,[x,1.64,.075],[x,1.92,.075],.012,0x5f4b45);motivo(p,'Morcego ornamental',morcego,x,1.923,.062,0x322335);}
+    for(const x of [-.40,.40]){haste(p,[x,1.724,.033],[x,1.92,.075],.012,0x5f4b45);motivo(p,'Morcego ornamental',morcego,x,1.923,.062,0x322335);}
     for(let i=0;i<3;i++){
       const r=.14+(i%2)*.045,x=.93+i*.28,z=.08+(i%2)*.17;
       const a=e(p,r,x,r*.77,z,'pintura',d.cores[1]);a.scale.set(1,.79,1);

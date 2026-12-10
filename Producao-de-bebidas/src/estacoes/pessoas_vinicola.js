@@ -290,7 +290,8 @@ export function equipe3D(setor, nomes, opcoes={}) {
       const ocupantes = [...externos,...equipe.filter(p => p.modelo.raiz.visible).map(p => p.modelo.raiz.position)];
       for (const posto of equipe) {
         const { pessoa,modelo,x,z,i,ritmo,ferramentas } = posto;
-        const {fase,progresso,acao,bebida,chavePosto,olharPara} = obterAtividade(pessoa);
+        const {fase,progresso,acao,bebida,chavePosto,olharPara,velocidadePrevia=0} = obterAtividade(pessoa);
+        const previa=opcoes.previa===true;
         posto.acaoAtiva = null;
         modelo.raiz.visible = fase !== 'entrega';
         if (!modelo.raiz.visible) continue;
@@ -300,7 +301,7 @@ export function equipe3D(setor, nomes, opcoes={}) {
         const ciclo = anim.t+posto.desvio*15;
         const intervalo = 11+posto.desvio*5;
         const ronda = Math.floor(ciclo/intervalo);
-        const circulando = fase === 'espera' && ciclo%intervalo > intervalo*.63;
+        const circulando = !previa && fase === 'espera' && ciclo%intervalo > intervalo*.63;
         const emServico = fase === 'ida' || fase === 'trabalho' || fase === 'posto';
         const chaveAlvo = emServico && acao ? acao+':'+bebida+(chavePosto ? ':'+chavePosto : '') : '';
         if (chaveAlvo && (posto.chaveAlvo !== chaveAlvo || rotas !== posto.rotas || !posto.alvo && anim.t > (posto.reverAlvo ?? 0))) {
@@ -334,7 +335,8 @@ export function equipe3D(setor, nomes, opcoes={}) {
           passoPessoa(pos,proximo,passo*ritmo*anim.dt,ocupantes,rotas);
         }
         const dx = pos.x-xAntes, dz = pos.z-zAntes;
-        const velocidade = anim.dt ? Math.hypot(dx,dz)/anim.dt : 0;
+        // A prévia caminha no próprio lugar; não precisa de uma rota do mapa.
+        const velocidade = previa ? velocidadePrevia : anim.dt ? Math.hypot(dx,dz)/anim.dt : 0;
         let virada = alvo?.[2] ?? (setor === 'mercado' && i < 2 ? Math.PI : -.05);
         if (olharPara && alvo && Math.hypot(alvo[0]-pos.x,alvo[1]-pos.z)<.52) {
           const angulo = Math.atan2(pos.x-olharPara.x,pos.z-olharPara.z)-virada;
@@ -342,7 +344,7 @@ export function equipe3D(setor, nomes, opcoes={}) {
           virada += THREE.MathUtils.clamp(ajuste,-.52,.52);
         }
         const rot = modelo.raiz.rotation.y;
-        const desejo = velocidade > .05 ? Math.atan2(-dx,-dz) : emServico ? virada : Math.sin(ciclo*.62)*.42;
+        const desejo = previa ? 0 : velocidade > .05 ? Math.atan2(-dx,-dz) : emServico ? virada : Math.sin(ciclo*.62)*.42;
         const giro = Math.atan2(Math.sin(desejo-rot),Math.cos(desejo-rot));
         modelo.raiz.rotation.y += giro*(1-Math.exp(-13*anim.dt));
         const maquinaObrigatoria = acao === 'desengacar' || acao === 'envasar';
@@ -355,10 +357,11 @@ export function equipe3D(setor, nomes, opcoes={}) {
         const variantes = tarefa ? gestos[tarefa] : null;
         const tempoPausa = ciclo%(5.8+posto.desvio*3.2);
         const repouso = repousos[setor] ?? repousos.cantina;
-        const [gesto,andamento] = variantes ? escolherGesto(variantes,(anim.t-posto.inicioGesto)*ritmo,posto.versao%variantes.length) :
-          !emServico && velocidade < .05 && tempoPausa < 1.45 ? [repouso[(Math.floor(ciclo/(5.8+posto.desvio*3.2))+posto.versao)%repouso.length],tempoPausa/1.45] : [tarefa,progresso];
+        const [gesto,andamento] = variantes ? escolherGesto(variantes,(anim.t-posto.inicioGesto)*ritmo,previa?0:posto.versao%variantes.length) :
+          !previa && !emServico && velocidade < .05 && tempoPausa < 1.45 ? [repouso[(Math.floor(ciclo/(5.8+posto.desvio*3.2))+posto.versao)%repouso.length],tempoPausa/1.45] : [tarefa,progresso];
         const pulso = modelo.animar({ ...anim,t:tempoPose },velocidade,gesto,
-          {acaoProgresso:andamento, postura:posto.desvio, maneira:posto.maneira, versao:posto.versao, cadencia:.92+posto.desvio*.18});
+          {acaoProgresso:andamento, postura:posto.desvio, maneira:posto.maneira, versao:posto.versao, cadencia:.92+posto.desvio*.18,
+            ...(previa&&setor==='farmacia'&&acao==='checarPainel'?{areaTecnica:true}:{})});
         const idFerramenta = tarefa && (gesto === 'examinar' ? ferramentaEm[tarefa] : ferramentaEm[gesto]);
         if (pulso && idFerramenta && !ferramentas.has(idFerramenta)) {
           const acessorio = ferramenta(idFerramenta);

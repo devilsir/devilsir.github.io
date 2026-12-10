@@ -1636,19 +1636,47 @@ export function completarCatalogoJogo(){
   }).catch(erro=>{cargaDoCampus=null;throw erro;});
 }
 
+// Distância para encaixar as oito quinas com margem mesmo em telas estreitas.
+function enquadrarAmbiente(perfil,aspecto){
+  const {theta,phi}=perfil;
+  const a=Math.max(.40,Number.isFinite(aspecto)?aspecto:1);
+  if(perfil.olhar)return {alvo:new THREE.Vector3(...perfil.olhar),raio:perfil.raio,theta,phi};
+  const [min,max]=perfil.limites, alvo=new THREE.Vector3(...min).lerp(new THREE.Vector3(...max),.5);
+  const direcao=new THREE.Vector3(Math.sin(phi)*Math.sin(theta),Math.cos(phi),Math.sin(phi)*Math.cos(theta));
+  const horizontal=new THREE.Vector3(Math.cos(theta),0,-Math.sin(theta));
+  const vertical=new THREE.Vector3().crossVectors(direcao,horizontal);
+  const tangente=Math.tan(Math.PI/8)*.86, canto=new THREE.Vector3();
+  let raio=perfil.raioMinimo;
+  for(const x of [min[0],max[0]])for(const y of [min[1],max[1]])for(const z of [min[2],max[2]]){
+    canto.set(x,y,z).sub(alvo);
+    raio=Math.max(raio,canto.dot(direcao)+Math.max(
+      Math.abs(canto.dot(horizontal))/(tangente*a),Math.abs(canto.dot(vertical))/tangente));
+  }
+  return {alvo,raio,theta,phi};
+}
+
 /** Monta a cena de vitrine 3D do catálogo com pedestal estático (giro opcional), enquadramento automático e telemetria. */
 export function montarCenaCatalogo(item, st, { getGirar = () => false } = {}) {
   const g = grupo(`Catálogo: ${item.nome}`);
-  // Piso discreto de estúdio + pedestal circular giratório
-  const chao = piso(50, 'pisoLab');
-  chao.position.y = -0.08;
-  g.add(chao);
+  const perfil=item.perfilCenario;
+  // Nas fichas de mapa, a base original já faz parte da paisagem. Na ficha
+  // de céu, o cenário veio do campus sem o chão — complete a vista local.
+  if(!perfil||perfil.olhar){
+    const chao = piso(perfil?330:50, perfil?'gramaVinicola':'pisoLab');
+    chao.position.y = -0.08;
+    g.add(chao);
+  }
 
   const palco = new THREE.Group();
   g.add(palco);
 
   const modelo = item.criar(st);
   palco.add(modelo);
+  if(perfil?.limites&&perfil.phi<.90){
+    // Na vista aérea, a camada de nuvens baixas cobria o caminho e telhados.
+    const ambiente=modelo.getObjectByName('Céu, Nuvens e Floresta');
+    ambiente?.children.find(o=>o.isInstancedMesh&&o.geometry.type==='SphereGeometry'&&o.material.transparent)?.layers.disable(0);
+  }
 
   // Aplica o estado inicial antes de medir a bounding box (evita folga/sombra deslocada ou zoom distante em mudas)
   atualizarArvore(modelo, { t: 0, dt: 0.016, frameFixo: 0 });
@@ -1666,27 +1694,29 @@ export function montarCenaCatalogo(item, st, { getGirar = () => false } = {}) {
   if (box.isEmpty()) box.setFromObject(modelo);
   const centro = box.getCenter(new THREE.Vector3());
   const tam = box.getSize(new THREE.Vector3());
-  if (Number.isFinite(centro.x)) {
+  if (!perfil && Number.isFinite(centro.x)) {
     modelo.position.x -= centro.x;
     modelo.position.z -= centro.z;
     modelo.position.y -= box.min.y;
   }
 
-  const rPed = item.macro ? Math.max(.058,Math.hypot(tam.x,tam.z)*.64+.016) : Math.max(0.42, Math.min(9.5, Math.hypot(tam.x, tam.z) * 0.62 + 0.18));
-  const alturaPedestal=item.macro?.024:.08;
-  const ped = cilindro(rPed, rPed * 1.04, alturaPedestal, 'inoxEscuro', 0x4b5563, 40);
-  ped.material = ped.material.clone();
-  ped.material.polygonOffset = true;
-  ped.material.polygonOffsetFactor = 2;
-  ped.material.polygonOffsetUnits = 2;
-  ped.position.y = -alturaPedestal/2;
-  ped.receiveShadow = true;
-  ped.castShadow = false;
-  palco.add(ped);
-  const aro = malha(new THREE.TorusGeometry(rPed, Math.min(0.03, rPed * 0.018), 8, 48), 'inox');
-  aro.rotation.x = Math.PI / 2;
-  aro.position.y = -0.002;
-  palco.add(aro);
+  if(!perfil){
+    const rPed = item.macro ? Math.max(.058,Math.hypot(tam.x,tam.z)*.64+.016) : Math.max(0.42, Math.min(9.5, Math.hypot(tam.x, tam.z) * 0.62 + 0.18));
+    const alturaPedestal=item.macro?.024:.08;
+    const ped = cilindro(rPed, rPed * 1.04, alturaPedestal, 'inoxEscuro', 0x4b5563, 40);
+    ped.material = ped.material.clone();
+    ped.material.polygonOffset = true;
+    ped.material.polygonOffsetFactor = 2;
+    ped.material.polygonOffsetUnits = 2;
+    ped.position.y = -alturaPedestal/2;
+    ped.receiveShadow = true;
+    ped.castShadow = false;
+    palco.add(ped);
+    const aro = malha(new THREE.TorusGeometry(rPed, Math.min(0.03, rPed * 0.018), 8, 48), 'inox');
+    aro.rotation.x = Math.PI / 2;
+    aro.position.y = -0.002;
+    palco.add(aro);
+  }
 
   // Função auxiliar para reenquadrar câmera dinamicamente (ex.: após arrastar o slider de muda → madura)
   const reenquadrar = () => {
@@ -1735,7 +1765,7 @@ export function montarCenaCatalogo(item, st, { getGirar = () => false } = {}) {
     ...item.anguloCamera,
   };
 
-  return {
+  const cena = {
     grupo: g,
     maquinas: [],
     pontos: [],
@@ -1750,4 +1780,16 @@ export function montarCenaCatalogo(item, st, { getGirar = () => false } = {}) {
       triangulos,
     },
   };
+  if(perfil){
+    cena.raioMinimo=perfil.raioMinimo;
+    cena.ajustarEnquadramento=aspecto=>{
+      cena.camera=enquadrarAmbiente(perfil,aspecto);
+      cena.raioMaximo=perfil.raioMaximo??Math.max(62,cena.camera.raio*1.65);
+      // Mantém horizonte e edifícios visíveis até o limite do zoom desta ficha.
+      cena.alcanceCamera=Math.max(300,cena.raioMaximo+185);
+    };
+    cena.ajustarEnquadramento(1);
+    cena.reenquadrar=()=>cena.camera;
+  }
+  return cena;
 }
