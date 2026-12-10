@@ -10,7 +10,7 @@ const TAU = Math.PI * 2;
 
 /** Moenda de cana de 3 rolos em triângulo com volante de inércia, protetor amarelo de correia,
  *  colmos segmentados com nós cerosos, peneira cônica e descarga de bagaço (fiel ao slide 26 UFV). */
-export function moenda({ getLigada, getAlimentando, getCor = () => 0xb9b04a, maquina = 'moenda' }) {
+export function moenda({ getLigada, getAlimentando, getNivel, getCor = () => 0xb9b04a, maquina = 'moenda' }) {
   const g = grupo('Moenda de 3 rolos', maquina);
   // Base estrutural e laterais em ferro fundido verde industrial
   const base = caixa(2.25, 0.52, 1.44, 'pinturaVerde', 0x2c5d3f); base.position.y = 0.26; g.add(base);
@@ -90,7 +90,51 @@ export function moenda({ getLigada, getAlimentando, getCor = () => 0xb9b04a, maq
     g.add(peP);
   }
   g.add(gotejamento({ de: V(0, 0.78, 0), ate: V(0, 0.58, 0), getAtivo: () => getLigada() && getAlimentando(), getCor }));
-  g.add(gotejamento({ de: V(0, 0.48, 0.92), ate: V(0, 0.2, 0.92), getAtivo: () => getLigada() && getAlimentando(), getCor, n: 5 }));
+
+  // Cuba baixa de inox: fundo fechado, parede dupla no bordo e abertura sob a peneira.
+  const coletor = grupo('Recipiente coletor de caldo');
+  coletor.position.z = 0.92;
+  const perfil = [[0, .012], [.126, .012], [.143, .022], [.171, .171], [.178, .184],
+    [.177, .196], [.168, .2], [.159, .194], [.153, .177], [.127, .037], [0, .037]];
+  const cuba = malha(new THREE.LatheGeometry(perfil.map(([x, y]) => new THREE.Vector2(x, y)), 28), 'inox');
+  cuba.name = 'Cuba de caldo aberta e oca';
+  coletor.add(cuba);
+  const apoio = cilindro(.129, .127, .017, 'inoxEscuro', null, 24);
+  apoio.position.y = .0085;
+  coletor.add(apoio);
+  for (const x of [-.167, .167]) {
+    const pega = malha(new THREE.TorusGeometry(.034, .007, 7, 16), 'inoxEscuro');
+    pega.position.set(x, .139, 0);
+    pega.rotation.y = Math.PI / 2;
+    coletor.add(pega);
+  }
+  const caldo = cilindro(1, 1, 1, 'liquido', getCor(), 24);
+  caldo.name = 'Caldo de cana coletado';
+  caldo.castShadow = false;
+  caldo.userData.ignorarRaio = true;
+  caldo.visible = false;
+  coletor.add(caldo);
+  clicavel(coletor, 'vaso:caixa', null, 'Recipiente coletor de caldo');
+  g.add(coletor);
+  const alvoCaldo = V(0, .039, .92);
+  let corCaldo = getCor();
+  aoAtualizar(coletor, (anim) => {
+    const nivel = Math.max(0, Math.min(1, getNivel ? getNivel() :
+      (getLigada() && getAlimentando() ? .18 + .62 * Math.min(1, (anim?.t ?? 0) / 5) : 0)));
+    const altura = .135 * nivel;
+    caldo.visible = altura > .001;
+    caldo.position.y = .039 + altura / 2;
+    const raio = .122 + .027 * nivel;
+    caldo.scale.set(raio, Math.max(altura, .001), raio);
+    alvoCaldo.y = .039 + altura;
+    const cor = getCor();
+    if (cor !== corCaldo) {
+      corCaldo = cor;
+      caldo.userData.cor = cor;
+      caldo.material = material('liquido', undefined, cor);
+    }
+  });
+  g.add(gotejamento({ nome: 'Gotas da peneira ao coletor', de: V(0, .226, .92), ate: alvoCaldo, getAtivo: () => getLigada() && getAlimentando(), getCor, n: 5 }));
 
   // Bica de saída (+X) com abas laterais + colmos AMASSADOS/esmagados fibrosos saindo do outro lado!
   const bicaBag = caixa(1.04, 0.05, 0.98, 'inoxEscuro'); bicaBag.position.set(0.92, 0.8, 0); bicaBag.rotation.z = -0.35; g.add(bicaBag);
@@ -154,9 +198,123 @@ export function moenda({ getLigada, getAlimentando, getCor = () => 0xb9b04a, maq
     bag.add(b);
   }
 
-  // Motor elétrico lateral com base metálica apoiada no piso (zero motor flutuando!)
-  const pedMotor = caixa(0.54, 0.56, 0.58, 'ferro'); pedMotor.position.set(0.72, 0.28, 0.95); g.add(pedMotor);
-  const motor = cilindro(0.22, 0.22, 0.52, 'pintura', 0x265b8c, 18); motor.rotation.x = Math.PI / 2; motor.position.set(0.72, 0.76, 0.95); g.add(motor);
+
+  // Motor aletado, com pés aparafusados e correia carenada até o rolo inferior.
+  const acionamento = grupo('Acionamento lateral da moenda');
+  g.add(acionamento);
+  const mx = .83, my = .64, mz = 1.035, rx = .212, ry = .94, tz = .80;
+  const azul = 0x24688a, azulEscuro = 0x17435c, amarelo = 0xd9a62c;
+  function blocoDrive(nome, w, h, d, x, y, z, chave, cor) {
+    const m = caixa(w, h, d, chave, cor);
+    m.name = nome; m.position.set(x, y, z); acionamento.add(m); return m;
+  }
+  function discoDrive(nome, r1, r2, d, x, y, z, chave, cor = null, seg = 28) {
+    const m = cilindro(r1, r2, d, chave, cor, seg);
+    m.name = nome; m.position.set(x, y, z); m.rotation.x = Math.PI / 2; acionamento.add(m); return m;
+  }
+
+  // Cavalete de perfil metálico: base no piso, travessas e pés do próprio motor na chapa.
+  blocoDrive('Placa de piso', .52,.044,.53, mx,.022,mz, 'ferro',0x39474b);
+  blocoDrive('Chapa de montagem do motor', .48,.05,.43,mx,.385,mz, 'ferro',0x506165);
+  for (const sx of [-1,1]) {
+    const x = mx + sx*.17;
+    for (const sz of [-1,1]) {
+      const z = mz + sz*.172;
+      blocoDrive('Pé do cavalete', .061,.326,.065,x,.185,z,'ferro',0x344247);
+      const chumbador=cilindro(.019,.019,.014,'inoxEscuro',null,6);
+      chumbador.name='Chumbador do cavalete'; chumbador.position.set(mx+sx*.215,.05,mz+sz*.208); acionamento.add(chumbador);
+      blocoDrive('Pé fundido do motor', .102,.153,.083,x,.479,mz+sz*.118,'pintura',azulEscuro);
+      const porca=cilindro(.017,.017,.018,'inox',null,6);
+      porca.position.set(mx+sx*.195,.418,mz+sz*.118); acionamento.add(porca);
+    }
+    blocoDrive('Travessa lateral do cavalete', .046,.053,.378,x,.17,mz,'ferro',0x415256);
+  }
+  blocoDrive('Travamento com o chassi da moenda', .25,.062,.27,mx,.28,.745,'ferro',0x3e4d52);
+
+  discoDrive('Carcaça aletada', .166,.166,.304,mx,my,mz,'pintura',azul);
+  for (let i=0;i<16;i++) {
+    const a=i*TAU/16;
+    const aleta=blocoDrive('Aleta longitudinal',.022,.035,.287,mx-Math.sin(a)*.166,my+Math.cos(a)*.166,mz,'pintura',i%2?azul:azulEscuro);
+    aleta.rotation.z=a;
+  }
+  discoDrive('Flange dianteira', .177,.177,.049,mx,my,.874,'pintura',azulEscuro);
+  discoDrive('Mancal do motor', .087,.087,.044,mx,my,.849,'inoxEscuro');
+  discoDrive('Eixo do motor', .034,.034,.117,mx,my,.833,'inox');
+  blocoDrive('Caixa de ligação elétrica',.173,.104,.157,mx,.826,mz-.012,'pintura',azulEscuro);
+  blocoDrive('Tampa da caixa elétrica',.188,.025,.169,mx,.886,mz-.012,'pintura',azul);
+  blocoDrive('Plaqueta de identificação',.085,.028,.12,mx+.112,.768,mz+.02,'inox');
+  discoDrive('Centro do ventilador',.131,.131,.024,mx,my,1.203,'borracha');
+  discoDrive('Coroa da tampa traseira',.177,.177,.074,mx,my,1.19,'pintura',azulEscuro);
+  discoDrive('Fundo escuro da grelha',.135,.135,.012,mx,my,1.23,'borracha');
+  const vent = grupo('Ventoinha do motor');
+  vent.position.set(mx,my,1.241); acionamento.add(vent);
+  for(let i=0;i<6;i++){
+    const a=i*TAU/6;
+    const pa=caixa(.069,.026,.012,'pintura',0x6995a8);
+    pa.position.set(Math.cos(a)*.063,Math.sin(a)*.063,0); pa.rotation.z=a+.48; vent.add(pa);
+  }
+  const aroVent = malha(new THREE.TorusGeometry(.141,.013,8,28),'pintura',azul);
+  aroVent.position.set(mx,my,1.25); acionamento.add(aroVent);
+  for(let i=-3;i<=3;i++){
+    const y=i*.034;
+    const largura=2*Math.sqrt(.137*.137-y*y);
+    blocoDrive('Grelha de proteção do ventilador',largura,.009,.012,mx,my+y,1.253,'ferro',0x4f646c);
+  }
+  for (const sx of [-1,1]) for (const sy of [-1,1]) {
+    discoDrive('Parafuso da tampa traseira',.014,.014,.012,mx+sx*.107,my+sy*.107,1.238,'inox',null,6);
+  }
+
+  discoDrive('Prolongamento do eixo do rolo inferior', .056,.056,.146,rx,ry,.746,'inox');
+  const ang = Math.atan2(my-ry,mx-rx);
+  function contorno(ra, rb, invertido = false) {
+    const dist = Math.hypot(mx-rx,my-ry);
+    const beta = Math.acos((ra-rb)/dist);
+    const pts=[];
+    for (let i=0;i<=18;i++) {
+      const a=ang+beta+(TAU-2*beta)*i/18;
+      pts.push(new THREE.Vector2(rx+ra*Math.cos(a), ry+ra*Math.sin(a)));
+    }
+    for (let i=0;i<=18;i++) {
+      const a=ang-beta+2*beta*i/18;
+      pts.push(new THREE.Vector2(mx+rb*Math.cos(a), my+rb*Math.sin(a)));
+    }
+    return invertido ? pts.reverse() : pts;
+  }
+  function perfilDrive(nome, externo, interno, z, profundidade, chave, cor) {
+    const shape=new THREE.Shape(contorno(...externo));
+    if(interno) shape.holes.push(new THREE.Path(contorno(...interno,true)));
+    const mesh=malha(new THREE.ExtrudeGeometry(shape,{depth:profundidade,bevelEnabled:false}),chave,cor);
+    mesh.name=nome; mesh.position.z=z; acionamento.add(mesh); return mesh;
+  }
+  perfilDrive('Fundo da proteção da transmissão',[.169,.143],null,.747,.016,'ferro',0x354146);
+  perfilDrive('Moldura amarela da proteção da correia',[.175,.149],[.149,.123],.762,.084,'pinturaAmarela',amarelo);
+  perfilDrive('Correia entre motor e rolo',[.135,.087],[.116,.068],tz-.017,.033,'borracha',0x263038);
+
+  const polias = [[rx,ry,.12],[mx,my,.072]].map(([x,y,rp],i)=>{
+    const polia=grupo(i?'Polia do motor':'Polia do rolo'); polia.position.set(x,y,tz); acionamento.add(polia);
+    const flange=cilindro(rp,rp,.041,'inoxEscuro',0x728386,24);
+    flange.rotation.x=Math.PI/2; polia.add(flange);
+    for(let j=0;j<3;j++){
+      const a=j*TAU/3;
+      const p=caixa(rp*.59,rp*.18,.009,'pintura',0x283d43);
+      p.position.set(Math.cos(a)*rp*.53,Math.sin(a)*rp*.53,.023);p.rotation.z=a;polia.add(p);
+    }
+    const porca=cilindro(.028,.028,.023,'inox',null,6); porca.position.z=.026;porca.rotation.x=Math.PI/2;polia.add(porca);
+    return polia;
+  });
+  // Visor fechado deixa legível o caminho da correia sem deixar partes móveis expostas.
+  const visor = malha(new THREE.ShapeGeometry(new THREE.Shape(contorno(.151,.126))),'vidro',0xb4d3d2);
+  visor.name='Visor de inspeção da transmissão'; visor.position.z=.845; acionamento.add(visor);
+  for (const [x,y,rp] of [[rx,ry,.158],[mx,my,.135]]) for (const s of [-1,1]) {
+    const a=ang+s*Math.PI*.55;
+    discoDrive('Fixador do visor',.012,.012,.01,x+rp*Math.cos(a),y+rp*Math.sin(a),.851,'inoxEscuro',null,6);
+  }
+  aoAtualizar(acionamento, ()=>{
+    const fase = r.children[1].rotation.z;
+    polias[0].rotation.z=fase;
+    polias[1].rotation.z=fase*.12/.072;
+    vent.rotation.z=polias[1].rotation.z;
+  });
   let faseV = 0;
   let bagNivel = 0.45;
   aoAtualizar(g, (anim) => {

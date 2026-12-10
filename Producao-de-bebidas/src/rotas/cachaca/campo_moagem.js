@@ -2,6 +2,7 @@
 import { Celula, PROPS_AGUA } from '../../sim/celula.js';
 import { round, clamp, RENDIMENTO_CANA } from '../../sim/chem.js';
 import { CORES } from '../../sim/cores.js';
+import { controlesVaso, leiturasVaso } from '../../estacoes/celula3d.js';
 import { estacaoPadrao, pontoVaso, ponto, ultimoValido, ultimo, linhaDado, req, fmtH } from '../comum.js';
 import { canavial } from '../../estacoes/campo.js';
 import { moenda, balanca } from '../../estacoes/maquinas.js';
@@ -124,7 +125,7 @@ export const etapaMoagemCana = {
     const { app, lote } = ctx;
     const st = { ligada: false, alimentando: false, kgRest: lote.props.massaKg };
     const cel = new Celula({ vasos: { caixa: { nome: 'Caixa de caldo', cap: Math.max(100, lote.props.massaKg * 0.65), vol: 0, props: { ...PROPS_AGUA, ...lote.props, cor: CORES.caldoCana, volumeL: 0, o2mgL: 6, tempC: 26 }, aberto: true } }, linhas: [] });
-    const obj = moenda({ getLigada: () => st.ligada, getAlimentando: () => st.alimentando && st.kgRest > 0, getCor: () => 0xb9b04a });
+    const obj = moenda({ getLigada: () => st.ligada, getAlimentando: () => st.alimentando && st.kgRest > 0, getNivel: () => cel.nivel('caixa'), getCor: () => 0xb9b04a });
     obj.position.set(-1.8, 0, 0);
     const maq = {
       id: 'moenda', nome: 'Moenda de 3 rolos',
@@ -134,11 +135,17 @@ export const etapaMoagemCana = {
       ],
       leituras: () => [{ label: 'Cana a moer', valor: `${round(st.kgRest, 0)} kg`, estado: 'info' }, { label: 'Rolos', valor: st.ligada ? 'girando' : 'parados', estado: st.ligada ? 'ok' : 'info' }],
     };
+    const coletor = obj.getObjectByName('Recipiente coletor de caldo');
     return {
-      celula: cel, layout: { vasos: { caixa: { x: 1.4, z: 0.2, raio: 0.6, altura: 1.0, pernas: false } } },
-      extras: [{ obj, maquina: maq }],
+      celula: cel, layout: { vasos: { caixa: { oculto: true } } },
+      extras: [{ obj, maquina: maq }, { maquina: {
+        id: 'vaso:caixa', nome: 'Caixa de caldo', tipo: 'vaso', obj: coletor,
+        controles: () => controlesVaso(cel, 'caixa', app),
+        leituras: () => leiturasVaso(cel, 'caixa'),
+      } }],
+      aposMontar() { this.objsCelula.caixa = coletor; },
       pontos: [pontoVaso(cel, 'caixa', 'caldo-bruto', 'Caldo bruto (caixa da moenda)')],
-      camera: { alvo: { x: 0, y: 0.9, z: 0 }, raio: 6, theta: 0.6, phi: 1.1 },
+      camera: { alvo: { x: -1.45, y: 0.9, z: 0.32 }, raio: 5.6, theta: 0.6, phi: 1.1 },
       ativo: () => st.ligada,
       passo(dtMin) {
         if (!(st.ligada && st.alimentando && st.kgRest > 0)) return;

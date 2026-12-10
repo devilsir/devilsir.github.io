@@ -964,19 +964,77 @@ export function mantaAquecimento({ escala = 1, getAquecendo = () => false, nome 
   brilhoNinho.position.y = 0.132 * s;
   brilhoNinho.userData.ignorarRaio = true;
   g.add(brilhoNinho);
-  // Painel frontal com dial de potência e LED piloto
-  const painelG = new THREE.Group();
-  g.add(painelG);
-  const painel = caixa(0.112 * s, 0.052 * s, 0.022 * s, 'plasticoEscuro');
-  painel.position.set(0, 0.055 * s, 0.145 * s);
+
+  // Placa frontal com comando rotativo de duas posições e piloto de aquecimento separado.
+  const painelG = grupo('Painel de comando da manta');
+  const painel = caixa(.151 * s, .081 * s, .040 * s, 'plasticoEscuro', 0x243440);
+  painel.position.set(0, .064 * s, .138 * s);
   painelG.add(painel);
-  const dial = cilindro(0.018 * s, 0.02 * s, 0.02 * s, 'plasticoVermelho', 0xd97706, 16);
-  dial.rotation.x = Math.PI / 2;
-  dial.position.set(-0.024 * s, 0.055 * s, 0.16 * s);
+  const moldura = caixa(.145 * s, .077 * s, .008 * s, 'inoxEscuro');
+  moldura.position.set(0, .064 * s, .158 * s);
+  painelG.add(moldura);
+
+  const arte = document.createElement('canvas');
+  arte.width = 768; arte.height = 414;
+  const ctx = arte.getContext('2d');
+  const px = (x) => 384 + x * 768 / .140;
+  const py = (y) => 207 - (y - .064) * 414 / .075;
+  ctx.fillStyle = '#18252f';
+  ctx.fillRect(0, 0, 768, 414);
+  ctx.strokeStyle = '#607d8a'; ctx.lineWidth = 3;
+  ctx.strokeRect(8, 8, 752, 398);
+  ctx.fillStyle = '#e5f0f3'; ctx.textAlign = 'center';
+  ctx.font = '700 35px sans-serif';
+  ctx.fillText('AQUECIMENTO', px(0), py(.089));
+  ctx.font = '700 31px sans-serif';
+  ctx.fillText('0', px(-.047), py(.038));
+  ctx.fillText('I', px(.004), py(.071));
+  ctx.font = '700 27px sans-serif';
+  ctx.fillStyle = '#f2bd75';
+  ctx.fillText('PILOTO', px(.039), py(.040));
+  const dialX = -.025, dialY = .060, off = 2.15, on = -1.20;
+  for (const ang of [off, on]) {
+    const reach = (r) => [px(dialX - Math.sin(ang)*r), py(dialY + Math.cos(ang)*r)];
+    ctx.strokeStyle = '#f0f5f5'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(...reach(.0165)); ctx.lineTo(...reach(.0195)); ctx.stroke();
+  }
+  const textura = new THREE.CanvasTexture(arte);
+  textura.colorSpace = THREE.SRGBColorSpace;
+  textura.anisotropy = 4;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(.140*s,.075*s),new THREE.MeshBasicMaterial({map:textura}));
+  face.name = 'Legendas do painel da manta';
+  face.position.set(0,.064*s,.1622*s);
+  face.userData.ignorarRaio = true;
+  painelG.add(face);
+
+  function discoPainel(nome, r1, r2, h, x, y, z, chave, cor, lados=24) {
+    const obj = cilindro(r1*s,r2*s,h*s,chave,cor,lados);
+    obj.name = nome;
+    obj.rotation.x = Math.PI/2;
+    obj.position.set(x*s,y*s,z*s);
+    return obj;
+  }
+  for (const x of [-.063,.063]) for (const y of [.034,.093])
+    painelG.add(discoPainel('Parafuso da placa',.003,.003,.002,x,y,.163,'inoxEscuro',null,6));
+  painelG.add(discoPainel('Aro fixo do seletor',.0148,.0148,.004,dialX,dialY,.165,'inoxEscuro'));
+  const dial = grupo('Seletor rotativo 0/I da manta');
+  dial.position.set(dialX*s,dialY*s,.166*s);
   painelG.add(dial);
-  const led = esfera(0.008 * s, 'ledOff');
-  led.position.set(0.03 * s, 0.055 * s, 0.16 * s);
+  const corpoDial = discoPainel('Manopla cinza estriada',.0115,.013,.012,0,0,.006,'plasticoEscuro',0x39444d);
+  dial.add(corpoDial);
+  for (let i=0;i<12;i++) {
+    const a=i*TAU/12;
+    const friso=caixa(.0022*s,.0025*s,.009*s,'plasticoEscuro',0x667782);
+    friso.position.set(Math.cos(a)*.0117*s,Math.sin(a)*.0117*s,.0055*s);
+    friso.rotation.z=a;
+    dial.add(friso);
+  }
+  const ponteiro=caixa(.0025*s,.010*s,.0012*s,'papel',0xf7fbff);
+  ponteiro.position.set(0,.005*s,.0125*s); dial.add(ponteiro);
+  painelG.add(discoPainel('Aro fixo do piloto de aquecimento',.010,.010,.004,.039,.063,.165,'inoxEscuro'));
+  const led = discoPainel('Piloto âmbar do aquecimento',.005,.007,.004,.039,.063,.168,'ledOff',null);
   painelG.add(led);
+  g.add(painelG);
 
   let aqGain = 0;
   aoAtualizar(g, (anim) => {
@@ -985,9 +1043,12 @@ export function mantaAquecimento({ escala = 1, getAquecendo = () => false, nome 
     const on = !!getAquecendo();
     aqGain += ((on ? 1 : 0) - aqGain) * Math.min(1, dt * 3.5);
     const pulso = 0.88 + Math.sin(t * 4.2) * 0.18;
-    dial.rotation.z = on ? 1.4 : 0;
-    led.material = material(on ? 'brasa' : 'ledOff');
-    led.userData.matKey = on ? 'brasa' : 'ledOff';
+    dial.rotation.z = on ? -1.20 : off;
+    const chaveLed = on ? 'brasa' : 'ledOff';
+    if (led.userData.matKey !== chaveLed) {
+      led.material = material(chaveLed);
+      led.userData.matKey = chaveLed;
+    }
     resistMat.emissiveIntensity = 2.2 * aqGain * pulso;
     resistMat.color.setHex(aqGain > 0.25 ? 0xd94816 : 0x3b424c);
     brilhoNinho.visible = aqGain > 0.02;
