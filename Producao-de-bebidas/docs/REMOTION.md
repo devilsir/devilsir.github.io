@@ -33,6 +33,8 @@ Animações (bolhas, gotas, rotores, partículas nos tubos) usam o relógio de a
 import { AbsoluteFill, IFrame, useCurrentFrame, useVideoConfig, delayRender, continueRender } from 'remotion';
 import { useEffect, useRef, useState } from 'react';
 
+const estiloIframe: React.CSSProperties = { width: '100%', height: '100%', border: 0 };
+
 export const CenaAlambique: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -47,7 +49,7 @@ export const CenaAlambique: React.FC = () => {
   }, [frame]);
   return (
     <AbsoluteFill>
-      <IFrame ref={ref} src="http://localhost:8765/?rota=cachaca&etapa=6&apresentacao=1&tema=ilustrado&luzes=sol" style={{ width: '100%', height: '100%', border: 0 }} />
+      <IFrame ref={ref} src="http://localhost:8765/?rota=cachaca&etapa=6&apresentacao=1&tema=ilustrado&luzes=sol" style={estiloIframe} />
     </AbsoluteFill>
   );
 };
