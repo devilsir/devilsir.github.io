@@ -83,7 +83,7 @@ O catálogo da [página inicial](https://devilsir.github.io/) reúne **42 projet
 | [**Células**](./C%C3%A9lulas/) | Biologia | CitoLab 3D: organelas, divisão celular, metabolismo, histologia e microscopia virtual. | Listado no catálogo |
 | [**Roleta Química**](./RoletaQuimica/) | Ciências e Inglês | Quiz gamificado com conteúdos de Química, Física, Biologia e Inglês. | Listado no catálogo |
 | [**Sobre o autor**](./Sobre/) | Portfólio | Portfólio profissional interativo com retrato 3D e apresentação dos trabalhos. | Listado no catálogo |
-| [**GPT World: A Voz Partida**](./GPT%20World/) | RPG | RPG narrativo de fantasia centrado em fragmentos de uma entidade e na disputa pela realidade. | Em construção |
+| [**GPT World: A Voz Partida**](https://devilsir.github.io/gpt-world/) | RPG | RPG narrativo de fantasia centrado em fragmentos de uma entidade e na disputa pela realidade. | Em construção |
 | [**Wonder World: Atração Final**](./Wonder%20World/) | Terror | Terror em primeira pessoa e exploração de um complexo de entretenimento abandonado. | Em construção |
 | [**THE BACKROOMS**](./BackRooms/) | Terror e sobrevivência | Exploração de ambientes liminares com câmera, construção, gestão de recursos e três companheiros. | Em construção |
 | [**O Pequeno Museu da Lilith**](./Pequeno%20Museu%20da%20Lilith/) | Memorial 3D | Memorial tridimensional interativo com fotografias, objetos e lembranças. | Listado no catálogo |
@@ -206,3 +206,5 @@ Projetos educacionais, desenvolvimento web, jogos, modelagem 3D, programação e
 <div align="center">
   Desenvolvido para transformar conteúdo, tecnologia e experimentação visual em experiências interativas acessíveis pelo navegador.
 </div>
+
+Leitor de Livros, VOICES, GPT World e BackRooms têm seus próprios repositórios e sites GitHub Pages. As pastas originais permanecem neste repositório para uso local e não entram na publicação da Central.
