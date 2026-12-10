@@ -160,8 +160,15 @@ export class App {
     await this.selecionarModeloCatalogo(modeloId || this.catalogoEstado.modeloId, { emitirLocal: entrou });
   }
   async selecionarModeloCatalogo(modeloId, { emitirLocal = false } = {}) {
-    const { CATALOGO_MODELOS, montarCenaCatalogo } = await import('../estacoes/catalogo3d.js');
-    const item = CATALOGO_MODELOS.find((m) => m.id === modeloId) || CATALOGO_MODELOS[0];
+    const { CATALOGO_MODELOS, montarCenaCatalogo, completarCatalogoJogo } = await import('../estacoes/catalogo3d.js');
+    const corresponde=(m)=>m.id===modeloId||m.aliases?.includes(modeloId);
+    if (modeloId?.startsWith('jogo-cena-') && !CATALOGO_MODELOS.some(corresponde)) await completarCatalogoJogo();
+    const achado=CATALOGO_MODELOS.find(m=>m.id===modeloId)||CATALOGO_MODELOS.find(corresponde);
+    if(!achado&&modeloId&&!emitirLocal&&this.estacao?.meta){
+      this.emitir('aviso',{texto:'Esse modelo não foi encontrado no catálogo.'});
+      return false;
+    }
+    const item = achado || CATALOGO_MODELOS[0];
     this.catalogoEstado.modeloId = item.id;
     this.catalogoEstado.valores = { ...(item.padrao || {}) };
     const descartarAnt = this.estacao !== this.estacaoFabrica && this.estacao !== this.estacaoLab;
@@ -169,6 +176,8 @@ export class App {
     this.estacao = cena;
     this.motor.montarEstacao(cena, descartarAnt);
     this.emitir(emitirLocal ? 'local' : 'catalogoModelo', { modeloId: item.id });
+    if(!achado&&modeloId) this.emitir('aviso',{texto:'O modelo do link não foi encontrado. Escolha outro na lista.'});
+    return !!achado||!modeloId;
   }
   async voltarCatalogo() {
     if (this.local !== 'catalogo') return;

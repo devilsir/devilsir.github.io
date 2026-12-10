@@ -1,3 +1,5 @@
+import { montarHigieneVisual } from './higiene_visual.js';
+import { estadoHigieneSetor } from '../sim/higiene_setores.js';
 import { mudouProjecao,projetarOrganizacao } from '../sim/projecoes_cena.js';
 import * as THREE from '../../vendor/three.module.js';
 import { caixa, grupo } from '../render/kit.js';
@@ -8,6 +10,7 @@ import { CORPO_BALCAO_MERCADO, ENTRADA_MERCADO as ENTRADA, ESCADA_ADEGA as ESCAD
   posicaoBalcao,posicaoDecoracao,posicaoDecoracaoOriginal,reservasFixasMercado,VITRINE_BASE_MERCADO,VITRINE_MEDIDAS_MERCADO } from '../sim/layout_mercado.js';
 import { chaveGarrafas,obstaculosModulosAdega,POSICOES_ADEGA } from '../sim/adega.js';
 import { SETORES_MAPA } from '../sim/mapa_vinicola.js';
+import {montarRobosMercado} from './robos_campus.js';
 import { montarCampus } from './campus_vinicola.js';
 import { AREA_PISCINA_SALAO } from './salao_festas.js';
 import { criarPercursoPiscina } from './piscina_exploracao.js';
@@ -18,8 +21,9 @@ import { montarEstocagemAdega } from './estocagem_adega.js';
 import { criarCaminhosArea, criarCaminhosMercado, dentroArea } from './caminhos_mercado.js';
 import { criarClientesMercado } from './clientes_mercado.js';
 import { montarDecoracoesMercado } from './decoracoes_mercado.js';
+import { montarDecoracoesAdega, COLISAO_MOVEIS_DECORATIVOS_ADEGA } from './moveis_vinho_decorativos.js';
 import { montarDetalhesLoja } from './detalhes_loja.js';
-import { etiqueta3D } from './etiqueta3d.js';
+import { criarPlacaPlano } from './placas_proporcionais.js';
 import { ExploracaoLab } from './lab/exploracao.js';
 import { equipe3D } from './pessoas_vinicola.js';
 import { criarOrganizacao } from './organizacao_3d.js';
@@ -48,8 +52,11 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   const g = grupo('Mercado e adega da vinícola');
   const loja = grupo('Loja');
   const porao = pausarMatrizesOcultas(grupo('Porão'));
-  porao.position.y = -PROFUNDIDADE;
-  g.add(loja,porao);
+  const cascoAdega = grupo('Estrutura da adega e da escada');
+  porao.position.y = cascoAdega.position.y = -PROFUNDIDADE;
+  // Paredes, lajes e degraus não são decoração: ficam visíveis nos dois níveis.
+  // Só a mobília e os efeitos do porão são podados quando ficam fora da vista.
+  g.add(loja,cascoAdega,porao);
   const madeira = 0x7e5238, dourado = 0xcbbb8e, parede = 0x6d7971, verde = 0x293d37, ferro = 0x2b3934;
   const add = (pai,obj,x,y,z) => { obj.position.set(x,y,z); pai.add(obj); return obj; };
   const bloco = (pai,w,h,d,x,y,z,chave='pintura',cor=parede) => {
@@ -67,7 +74,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   const matVidro = new THREE.MeshStandardMaterial({ color:0xc1e1d5,roughness:.13,metalness:.08,transparent:true,opacity:.18,depthWrite:false });
   const vidro = (pai,w,h,x,y,z) => add(pai,new THREE.Mesh(new THREE.BoxGeometry(w,h,.035),matVidro),x,y,z);
   const placa = (pai,w,h,x,y,z,titulo,subtitulo,rot=0) => {
-    const obj = add(pai,etiqueta3D({ largura:w,altura:h,titulo,subtitulo,faixa:'#31594c' }),x,y,z);
+    const obj = add(pai,criarPlacaPlano({ largura:w,altura:h,titulo,subtitulo }),x,y,z);
     obj.rotation.y = rot;
     return obj;
   };
@@ -79,18 +86,30 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   bloco(loja,1.78,.16,3.68,5.16,-.08,-3.76,'pedraVinicola',0x8e8a7c);
   bloco(loja,1.78,.16,1,5.16,-.08,4.2,'pedraVinicola',0x8e8a7c);
   bloco(loja,12.25,.16,3.7,0,-.082,6.55,'pedraVinicola',0xe4dbc2);
-  bloco(loja,.10,2.66,ESCADA.inicio-ESCADA.fim,ESCADA.minX-.065,-1.45,(ESCADA.inicio+ESCADA.fim)/2,'pintura',parede);
+  const eixoDegraus=(ESCADA.inicio+ESCADA.fim)/2, comprimentoDegraus=ESCADA.inicio-ESCADA.fim;
+  const tetoSobLaje=PROFUNDIDADE-.121, baseCasco=-.026;
+  // Separe as faces que se sobrepõem sob a laje: coplanares, cintilam no rasante.
+  const paredeFosso=bloco(cascoAdega,.13,tetoSobLaje-baseCasco,comprimentoDegraus+.048,
+    ESCADA.minX-.069,(tetoSobLaje+baseCasco)/2,eixoDegraus,'pintura',parede);
+  paredeFosso.name='Fechamento oeste contínuo da escada';
+  const larguraOmbreira=5.960-ESCADA.maxX;
+  const ombreira=bloco(loja,larguraOmbreira,.16,comprimentoDegraus,
+    ESCADA.maxX+larguraOmbreira/2,-.08,eixoDegraus,'pedraVinicola',0x8e8a7c);
+  ombreira.name='Arremate da laje na lateral leste da escada';
   const tetoLoja = bloco(loja,12.4,.20,10.64,0,3.25,-.46,'pintura',verde);
   tetoLoja.userData.neveSuperficie='telhado';
-  const paredeFundos = bloco(loja,12.37,3.2,.18,0,1.6,-FUNDOS_MERCADO[0],'rebocoVinicola',parede);
+  // O pano e o lambril pertencem ao mesmo fechamento: os dois saem quando abre o portal.
+  const paredeFundos = grupo('Fechamento original da loja');
+  loja.add(paredeFundos);
+  bloco(paredeFundos,12.37,3.2,.18,0,1.6,-FUNDOS_MERCADO[0],'rebocoVinicola',parede);
+  bloco(paredeFundos,11.87,.68,.076,0,.34,-5.37,'pintura',verde);
+  bloco(paredeFundos,11.87,.06,.098,0,.699,-5.36,'madeiraClara',madeira);
   bloco(loja,12.37,.52,.18,0,2.96,ENTRADA,'pintura',verde);
   for (const x of [-6.05,6.05]) bloco(loja,.18,3.2,10.15,x,1.6,-.45,'rebocoVinicola',parede);
   for (const x of [-5.92,5.92]) {
     bloco(loja,.081,.68,9.98,x,.342,-.47,'pintura',verde);
     bloco(loja,.094,.055,9.98,x,.69,-.47,'madeiraClara',madeira);
   }
-  bloco(loja,11.87,.68,.076,0,.34,-5.37,'pintura',verde);
-  bloco(loja,11.87,.06,.098,0,.699,-5.36,'madeiraClara',madeira);
   bloco(loja,5.18,.04,9.72,-.37,.009,-.33,'pedraVinicola',0xb4aa92);
   for (const x of [-2.96,2.22]) bloco(loja,.035,.012,9.72,x,.033,-.33,'pintura',0xa88957);
   for (const x of [-5.94,-1.27,1.27,5.94]) bloco(loja,.105,2.68,.105,x,1.34,ENTRADA,'pintura',ferro);
@@ -162,6 +181,15 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   const {x:balcaoX,z:balcaoZ,largura:balcaoL,profundidade:balcaoP} = CORPO_BALCAO_MERCADO;
   const balcao = add(loja,grupo('Balcão de atendimento'),balcaoX,0,balcaoZ);
   const frenteBalcao = balcaoP/2-.05;
+  const higieneLoja=montarHigieneVisual(loja,{simulacao:s,locais:[
+    {setor:'loja',ancora:balcao,superficies:[
+      {x:-.61,y:1.044,z:.08,largura:1.01,profundidade:.65},
+    ]},
+    {setor:'loja',ancora:loja,superficies:[
+      {x:-.67,y:.035,z:2.59,largura:2.10,profundidade:1.38,tipo:'piso'},
+    ],apoio:{x:1.83,y:.018,z:2.71,tipo:'carrinho',funcionario:{x:-.60,z:.24,giro:0}}},
+  ]});
+
   add(balcao,caixaArredondada(balcaoL-.15,.88,balcaoP-.12,.11,'madeiraClara',madeira),0,.48,0);
   bloco(balcao,balcaoL-.09,.12,balcaoP-.10,0,.08,0,'madeira',0x473526);
   add(balcao,caixaArredondada(balcaoL+.035,.074,balcaoP+.05,.12,'madeira',0x604831),0,.96,0);
@@ -205,12 +233,15 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   for (const z of [3.65,2.20,.80,-.52,-1.87]) bloco(loja,.064,1,.064,ESCADA.minX,.50,z,'pintura',ferro);
   bloco(loja,1.77,1.03,.08,5.14,.51,-1.92,'pintura',ferro);
 
-  bloco(porao,12.25,.15,10.26,0,-.076,-.44,'pedraVinicola',0x8f8275);
-  const paredesAdega = [
-    ...[-6,6].map(x => bloco(porao,.18,2.74,10.27,x,1.36,-.44,'cimento',0xb49678)),
-    ...[-5.55,4.68].map(z => bloco(porao,12.0,2.74,.17,0,1.36,z,'cimento',0xb49678)),
-    bloco(porao,10.3,2.72,.13,-.91,1.36,1.28,'cimento',0xb49678),
+  bloco(cascoAdega,12.25,.15,10.26,0,-.076,-.44,'pedraVinicola',0x8f8275).name='Piso estrutural da adega';
+  const alturaAteLoja=PROFUNDIDADE+.021, paredesAdega = [
+    bloco(cascoAdega,.18,2.74,10.27,-6,1.36,-.44,'cimento',0xb49678),
+    // A parede leste alcança a de cima: uma junta de 9 cm ficava exposta no vão.
+    bloco(cascoAdega,.226,alturaAteLoja-baseCasco,10.27,6.023,(alturaAteLoja+baseCasco)/2,-.44,'cimento',0xb49678),
+    ...[-5.55,4.68].map(z => bloco(cascoAdega,12.0,2.74,.17,0,1.36,z,'cimento',0xb49678)),
+    bloco(cascoAdega,10.3,2.74,.13,-.91,1.355,1.28,'cimento',0xb49678),
   ];
+  ['Parede oeste da adega','Parede leste unida à loja','Parede do fundo da adega','Parede dianteira da adega','Divisória da adega'].forEach((n,i)=>paredesAdega[i].name=n);
   const equipamentosAdega = acabamentoAdega(porao,{ add,bloco,placa,paredes:paredesAdega,medir:() => condicoesAdega(s) });
   bloco(porao,.044,.29,.93,5.875,1.71,-1.76,'madeiraClara',madeira);
   placa(porao,.85,.22,5.847,1.71,-1.76,'SAÍDA ↑',null,-Math.PI/2);
@@ -242,6 +273,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
       garrafa.rotation.y = pos.angulo;
     });
   }
+  montarDecoracoesAdega(porao);
   const armazenamentoAdega = montarEstocagemAdega(porao,{add,bloco,placa,estante,garrafas});
   const tiposPrateleiras = [[['vinho'],['vinho','bebida','reserva']], [['vinho'],['reserva']], [['bebida'],['vinho','reserva','bebida']]];
   const expositores = [prateleiras,...ampliacoes.map(a => a.estantes)].flatMap((estantes,sala) => estantes.map((prateleira,i) => ({
@@ -281,9 +313,19 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   let tempoMercado = 0, abertura = 0, chaveEquipe = '', chaveEstoque, equipes = [];
   let layout, beneficios, caminhos, caminhosAdega, chaveCaminhosAdega, obstaculos = [], alas = [], modulosNoPorao = [];
   const clientes = criarClientesMercado({ s,jogo,cena:g,mercado,rotas:() => caminhos,frasco:lote => garrafas.frasco(lote),atualizarMesa });
+  function postoDoFuncionario(i,postos=clientes.postosComEquipe()) {
+    const proprio=postos.find(p=>p.operador===i);
+    if(proprio)return proprio;
+    // Durante a interdição, o repositor pode aguardar junto ao titular, sem
+    // dividir seu ponto de trabalho nem virar de costas para o salão.
+    const principal=postos.find(p=>p.id==='principal'&&p.operador===0);
+    return i===1&&s.fiscal.suspenso&&principal
+      ? {...principal,id:'apoio-principal',operador:1,lateralOperador:-.73}:null;
+  }
   mercado.caixaPronto = posto => {
-    const [x,z]=pontoDecoracao(posto,0,posto.distanciaOperador);
-    return (equipes[0]?.posicoes()??[]).some(p=>perto(p,x,z,.52));
+    const [x,z]=pontoDecoracao(posto,posto.lateralOperador??0,posto.distanciaOperador);
+    const operador=equipes[0]?.posicaoFuncionario(s.funcionarios.mercado[posto.operador]);
+    return !!operador&&perto(operador,x,z,.52);
   };
   const explorador = new ExploracaoLab(app,g,[],{
     local:'mercado', inicio:SETORES_MAPA[chegada].inicio,
@@ -297,7 +339,12 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
         return !bloqueado && (!naEscada(x,z) || pos.z <= ESCADA.fim);
       }
       if (naEscada(pos.x,pos.z) && pos.y < 0 || naEscada(x,z)) {
-        if (naEscada(x,z)) return naEscada(pos.x,pos.z) || pos.z >= ESCADA.inicio || pos.y < -.12;
+        if (naEscada(x,z)) {
+          // A câmera não encosta na face interna e corta a parede pelo near plane.
+          const margem=.10;
+          if(x<ESCADA.minX+margem||x>ESCADA.maxX-margem)return false;
+          return naEscada(pos.x,pos.z) || pos.z >= ESCADA.inicio || pos.y < -.12;
+        }
         return z <= ESCADA.fim || z >= ESCADA.inicio;
       }
       const fundo = -FUNDOS_MERCADO[s.ampliacaoMercado];
@@ -319,7 +366,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   const ponteiroCampus = new THREE.Vector2(), pecaCampus = new THREE.Vector3();
   let cliqueCampus, ponteiroLivro=null, livroEmFoco=null, proximoFocoLivro=0;
   function acharBotaoCampus(x,y,id=mercado.setor()) {
-    const alvos=campus.alvos(id);
+    const alvos=id==='adega' ? equipamentosAdega.botoes : campus.alvos(id);
     if(!alvos.length||jogo.menuAberto)return null;
     const r=telaCampus.getBoundingClientRect();
     if(r.width<=0||r.height<=0||x<r.left||x>r.right||y<r.top||y>r.bottom)return null;
@@ -349,8 +396,13 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     const c=cliqueCampus;cliqueCampus=null;
     if(!c||c.id!==e.pointerId||Math.hypot(c.x-e.clientX,c.y-e.clientY)>6||!explorador.emCena())return;
     const item=acharBotaoCampus(e.clientX,e.clientY);
-    if(item){ if(item.acao==='abrirLivroBiblioteca')limparPonteiroCampus();campus.acionar(item); }
+    if(item) acionarBotao3D(item);
   };
+  function acionarBotao3D(item) {
+    if(item.acao==='torneiraAdega')return equipamentosAdega.acionar();
+    if(item.acao==='abrirLivroBiblioteca')limparPonteiroCampus();
+    return campus.acionar(item);
+  }
   const moverPonteiroCampus=e=>{
     if(e.pointerType==='touch'||!explorador.emCena()||mercado.setor()!=='biblioteca')return;
     ponteiroLivro={x:e.clientX,y:e.clientY,arrastando:!!e.buttons};
@@ -377,11 +429,12 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   telaCampus.addEventListener('pointerup',fimCliqueCampus);
   function usar(pos) {
     const id = mercado.setor();
-    if (['cantina','fabrica','estufa','concurso','salao','biblioteca','farmacia'].includes(id)) {
+    if (['cantina','fabrica','estufa','concurso','salao','biblioteca','farmacia','adega','limpeza'].includes(id)) {
       const r=telaCampus.getBoundingClientRect();
       const alvo=acharBotaoCampus(r.left+r.width*.5,r.top+r.height*.5);
-      if(alvo && campus.acionar(alvo))return;
+      if(alvo && acionarBotao3D(alvo))return;
     }
+    if (id === 'limpeza') { jogo.abrir('higiene'); return; }
     if (id === 'cantina') { jogo.abrir('receitas'); return; }
     if (id === 'fabrica') { jogo.abrirFabrica(campus.postoFermentados(pos)); return; }
     if (id === 'estufa') { jogo.abrir('agro'); return; }
@@ -454,7 +507,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     const novoMapaAdega=[!!s.equipamentos.lavagem,!!s.equipamentos.climatizador,...Object.keys(s.modulosAdega)];
     if(mudouProjecao(chaveCaminhosAdega,novoMapaAdega)) {
       chaveCaminhosAdega=novoMapaAdega;
-      modulosNoPorao=obstaculosModulosAdega(s);
+      modulosNoPorao=[...obstaculosModulosAdega(s),...COLISAO_MOVEIS_DECORATIVOS_ADEGA];
       const obstaculosAdega=[...modulosNoPorao,...OBSTACULOS_ADEGA.filter((_,i) => s.equipamentos[i===0?'lavagem':'climatizador'])];
       caminhosAdega=criarCaminhosArea(obstaculosAdega,([x,z]) => x>-5.78&&x<5.80&&z>-5.26&&z<.98);
     }
@@ -464,7 +517,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     atualizarMesa();
     const secoes = expositores.map(({id,sala,tipos,extra}) => (extra ? !!extra.posicao : sala <= s.ampliacaoMercado && !s.organizacao[id]?.guardado) ? tipos : null);
     const estoque=secoes.map(Boolean);
-    for(const g of s.garrafas)estoque.push(g.bebida,g.barril,g.garrafa,g.fecho,g.rotulo,g.variante,g.qtd);
+    for(const g of s.garrafas)estoque.push(g.bebida,g.barril,g.garrafa,g.fecho,g.rotulo,g.variante,g.estilo,g.qtd);
     if(mudouProjecao(chaveEstoque,estoque)) {
       chaveEstoque = estoque;
       distribuirGarrafasMercado(s.garrafas,secoes).forEach((lotes,i) => expositores[i].mostrar(lotes));
@@ -475,16 +528,17 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     chaveEquipe = chaveFuncionarios;
     equipes.forEach(equipe => equipe.dispose());
     equipes = ['mercado','adega'].map(id => equipe3D(id,s.funcionarios[id],id === 'mercado' ? {rotas:() => caminhos,atividade:(acao,bebida,i) => {
-      const posto=clientes.postosAbertos().find(p=>p.operador===i&&p.id!=='principal');
-      if (acao==='atender'&&posto) return [...pontoDecoracao(posto,0,posto.distanciaOperador),posto.angulo+Math.PI];
+      if(acao==='atender') {
+        const posto=postoDoFuncionario(i);
+        return posto ? [...pontoDecoracao(posto,posto.lateralOperador??0,posto.distanciaOperador),posto.angulo+Math.PI]:null;
+      }
       if (i !== 0) {
         if (acao !== 'pegar') return null;
         const central = i === 2;
         const estante = mercado.pontoEstante(0,Number(central),...(central ? [-.14,-.96] : [-3.90,-.38]));
         return estante ? [...pontoDecoracao(estante,i === 1 ? -.95 : .93,.78),estante.angulo] : null;
       }
-      const pos = posicaoBalcao(s);
-      return pos.guardado ? null : [...pontoDecoracao(pos,i ? -.61 : .51,-1.02),pos.angulo+Math.PI];
+      return null;
     }} : {rotas:() => caminhosAdega,atividade:(acao,bebida,i) => {
       if (acao === 'lavar') return [-4.13,-3.12+(i%3)*.39,Math.PI/2];
       const barris = Object.keys(s.modulosAdega).filter(id => s.modulosAdega[id].tipo === 'barris');
@@ -546,12 +600,24 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     };
   };
   mercado.audioSalao = campus.audioSalao;
+  mercado.recarregarInverno=campus.recarregarInverno;
   mercado.recolocarLab = campus.recolocarLab;
   mercado.separarLab = campus.separarLab;
   sincronizar();
+  const robosMercado=montarRobosMercado({loja,porao,s,
+    obstaculosLoja:()=>[...obstaculos,...alas,escadaFixa],
+    obstaculosAdega:()=>[...modulosNoPorao,...OBSTACULOS_ADEGA.filter((_,i)=>s.equipamentos[i===0?'lavagem':'climatizador'])]});
 
   return {
     grupo:g, maquinas:[], pontos:[], explorador, mercado, raizLab:laboratorio.grupo, atualizarLab:campus.atualizarLab,
+    renderizarVisiveis(render,camera){
+      // O casco opaco fica fora deste corte; só o interior decorado é ocultado.
+      // Não mude a lógica de estoque nem a visibilidade dos atores no tick.
+      const p=camera.position,q=explorador.pos, estava=porao.visible;
+      const juntoDaEscada=v=>v.x>=ESCADA.minX-2.0&&v.x<=ESCADA.maxX+2.0&&v.z>=ESCADA.fim-2.8&&v.z<=ESCADA.inicio+2.8;
+      if(!app.motor.editorCena&&camera===app.motor.camera&&p.y>=0&&q.y>=-.10&&!juntoDaEscada(p)&&!juntoDaEscada(q))porao.visible=false;
+      try{campus.renderizarVisiveis(render);}finally{porao.visible=estava;}
+    },
     tick(anim) {
       const { dt } = anim;
       if (!explorador.emCena()) return;
@@ -559,7 +625,6 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
       caixaLoja.animar(tempoMercado);
       const { x,y } = explorador.pos;
       porao.visible = y < -.02 || Math.abs(x) < 6.2 && explorador.pos.z > -FUNDOS_MERCADO[s.ampliacaoMercado] && explorador.pos.z < 4.52;
-      equipamentosAdega.animar(dt,s.equipamentos,y < -.70);
       const portaAberta = campus.pertoDaPorta(ENTRADA) ||
         [explorador.pos,...clientes.pessoas.map(c => c.npc.raiz.position)].some(pos => pos.y > -.12 && perto(pos,0,ENTRADA,2.1));
       abertura = THREE.MathUtils.damp(abertura,Number(portaAberta),7,dt);
@@ -568,15 +633,28 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
       if(!s.concursos?.ativo&&!s.salaoFestas?.ativo)clientes.atualizar({ ...anim,t:tempoMercado },beneficios,explorador,equipes[0].posicoes());
       const postos=clientes.postosAbertos();
       expansao3D.animar(postos);
+      const camHigiene=anim.camera?.position??explorador.pos;
+      higieneLoja.atualizar(anim,{loja:{...estadoHigieneSetor(s,'loja'),
+        visivel:y>-.8&&Math.abs(camHigiene.x)<15&&camHigiene.z>-18&&camHigiene.z<14}});
+      robosMercado.tick(anim,{jogador:explorador.pos,ativo:!jogo.menuAberto&&!s.concursos?.ativo&&!s.salaoFestas?.ativo,
+        mostrar:{loja:y>-.12,adega:porao.visible}});
       campus.tick(anim,porao.visible,y < -1.98);
       if (mercado.setor() === 'lab') laboratorio.tick(anim);
+      const equipeCaixas=clientes.postosComEquipe(),vendasAbertas=mercadoAberto(s);
       equipes[0].animar(anim,pessoa => {
         const i=s.funcionarios.mercado.indexOf(pessoa);
-        const posto=postos.find(p=>p.operador===i&&p.id!=='principal');
-        if (!posto) return jogo.atividadeEquipe(s,'mercado',pessoa);
-        return {fase:clientes.atendimentos.get(posto.id)?.fase==='atendimento'?'trabalho':'posto',progresso:0,acao:'atender'};
+        const posto=postoDoFuncionario(i,equipeCaixas);
+        if (!posto) {
+          const atividade=jogo.atividadeEquipe(s,'mercado',pessoa);
+          return atividade.acao==='atender'?{fase:'espera',progresso:0}:atividade;
+        }
+        const cliente=vendasAbertas?clientes.atendimentos.get(posto.id):null;
+        const atendendo=cliente?.fase==='atendimento';
+        return {fase:atendendo?'trabalho':'posto',progresso:0,acao:'atender',chavePosto:posto.id,
+          olharPara:atendendo?cliente.npc.raiz.position:null};
       },[explorador.pos,...clientes.pessoas.map(c => c.npc.raiz.position)]);
       if (porao.visible) equipes[1].animar(anim,pessoa => jogo.atividadeEquipe(s,'adega',pessoa),[explorador.pos]);
+      equipamentosAdega.animar(dt,s.equipamentos,y < -.70,equipes[1].trabalhando('lavar'));
       const area = mercado.proximoBalcao() ? 'balcao' : mercado.setor();
       if (mercado.area !== area) { mercado.area = area; jogo.renderVisita(); }
     },
@@ -591,6 +669,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
       explorador.descartar();
       equipes.forEach(equipe => equipe.dispose());
       clientes.dispose();
+      robosMercado.dispose();
       campus.dispose();
       caixaLoja.descartar();
       detalhesLoja.descartar();

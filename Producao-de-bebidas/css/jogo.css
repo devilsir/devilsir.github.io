@@ -472,3 +472,17 @@ body:not(.interface-clara) .jogo {
 @media(max-width:480px){
   .jogo-miniatura-funcionario { flex-basis:49px; width:49px; height:49px; }
 }
+
+.jogo-higiene-setores { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:10px; }
+.jogo-higiene-setores .jogo-card h4 { margin-top:0; margin-bottom:8px; }
+.jogo-higiene-setores progress { width:100%; accent-color:#44bba3; margin-block:8px; }
+.jogo-higiene input[type=number] { width:6.5rem; }
+
+.jogo-verba-setor input[type=range] { display:block; width:100%; margin:7px 0 10px; accent-color:#44bba3; }
+.jogo-verba-setor output { color:#90dfcd; font-weight:700; }
+
+.jogo-residuo-compra { display:grid; gap:6px; margin-top:7px; }
+.jogo-residuo-compra select { width:100%; min-width:0; }
+.jogo-residuo-lista { display:grid; gap:6px; padding:0; margin:7px 0; list-style:none; }
+.jogo-residuo-lista li { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.jogo-residuo-lista li span { opacity:.85; }

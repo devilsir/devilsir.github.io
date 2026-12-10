@@ -140,7 +140,7 @@ export const DOCS_PRODUCAO = [
         ['Iogurte','Culturas específicas, acidificação e estrutura do gel'],['Leite fermentado','Acidificação de um produto lácteo que pode ter outra composição e consistência'],
         ['Kefir de leite','Comunidade de bactérias e leveduras; a atividade também pode gerar gás'],['Queijo','Coagulação de proteínas e separação de parte do soro; maturação varia por tipo'],
       ])),
-      sec('No jogo','A linha de laticínios ocupa uma máquina compartilhada. Cultura, espera e rendimento da interface são peças de um modelo, não um método sanitário para fazer alimentos.'),
+      sec('No jogo','Na Oficina, a linha tem pasteurizador, cuba com pás, prensa, câmara de maturação e envasadora. Nem todo produto passa por todas as máquinas: a prensa e a câmara exemplificam etapas do queijo, enquanto a envasadora mostra o acondicionamento dos lácteos. Cultura, espera e rendimento do jogo não são instruções de preparo ou validação sanitária.'),
     ],[F.leite,F.queijo]),
   doc('paes-vegetais','Pão, picles fermentados e chucrute','Compare formação de gás, estrutura da massa e acidificação de vegetais.','tecnicas',
     ['pão','panificação','glúten','fermento','picles','pepino','chucrute','repolho','vegetais fermentados','vinagre','conservas'],

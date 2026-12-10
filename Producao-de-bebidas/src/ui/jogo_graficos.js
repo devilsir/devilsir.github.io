@@ -13,12 +13,12 @@ const CAMPOS=[
    ['perfil','Pelo perfil e pela tela'],['60','60%'],['75','75%'],['90','90%'],['100','100%'],['125','125%'],['150','150%'],['200','200%']]],
  ['adaptavel','Resolução adaptativa','Reduz temporariamente a resolução se o 3D não acompanha a meta; depois tenta recuperar nitidez.',[
    ['off','Desativada'],['on','Ativada']]],
- ['sombras','Sombras','Leves usam mapa menor e atualizam até 20 vezes por segundo. Desligar é o ajuste que mais reduz o custo das sombras.',[
+ ['sombras','Sombras','Leves usam mapa menor e atualizam menos vezes. Desligar também evita o passe extra de sombra.',[
    ['perfil','Pelo perfil'],['off','Sem sombras'],['leve','Leves'],['detalhe','Detalhadas']]],
  ['vidro','Detalhe através do vidro','Reduz a resolução do que aparece por trás de vidros refrativos, sem esconder objetos.',[
    ['perfil','Pelo perfil'],['leve','Leve'],['cheio','Resolução cheia']]],
- ['efeitos','Partículas ambientais','Controla a quantidade de neve, chuva e fumaça decorativas, sem alterar o clima da simulação.',[
-   ['perfil','Pelo perfil'],['baixo','Reduzidas'],['normal','Completas']]],
+ ['efeitos','Efeitos visuais','Ajusta neve, chuva e efeitos de calor, ar e fluxo nos equipamentos da farmácia. Portas, visores e movimentos principais continuam funcionando.',[
+   ['perfil','Pelo perfil'],['baixo','Reduzidos'],['normal','Completos'],['alto','Mais alcance']]],
  ['reflexos','Reflexos do ambiente','Pode dispensar a textura usada pelos reflexos metálicos e vítreos no tema realista.',[
    ['perfil','Pelo tema'],['off','Desativados']]],
 ];
@@ -55,12 +55,22 @@ export function painelGraficos(motor){
   const campos=CAMPOS.map(([k,t,desc,opcoes])=>{
     const id='jogo-graf-'+k,descricao=id+'-descricao';
     const c=h('select',{id,name:id,'aria-describedby':descricao,onchange:e=>{motor.definirDesempenho({[k]:e.target.value});refletir();}},
-      ...opcoes.map(([id,nome])=>h('option',{value:id,selected:id===motor.desempenho[k]||k==='efeitos'&&id==='normal'&&motor.desempenho[k]==='alto'},nome)));
+      ...opcoes.map(([id,nome])=>h('option',{value:id,selected:id===motor.desempenho[k]},nome)));
     seletores.set(k,c);
     return h('div',{},h('label',{for:id},t,c),h('small',{id:descricao,class:'jogo-texto'},desc));
   });
+  const aplicarDecoracao=()=>{
+    motor.estacao?.mercado?.atualizarCeu();
+  };
+  const decoracao=h('select',{id:'jogo-decoracoes-sazonais',name:'decoracoes-sazonais',
+    'aria-describedby':'jogo-decoracoes-sazonais-descricao','data-jogo-foco':'decoracoes-sazonais',onchange:ev=>{
+      motor.definirDesempenho({decoracoesSazonais:ev.target.value});aplicarDecoracao();
+    }},
+    h('option',{value:'on',selected:motor.desempenho.decoracoesSazonais!=='off'},'Ativadas'),
+    h('option',{value:'off',selected:motor.desempenho.decoracoesSazonais==='off'},'Desativadas'));
   const restaurar=h('button',{type:'button',class:'bt mini','data-jogo-foco':'graf-restaurar',onclick:()=>{
     motor.definirQualidade('media');motor.definirDesempenho(null);motor.definirRaioDetalheNPC(8);
+    decoracao.value=motor.desempenho.decoracoesSazonais;aplicarDecoracao();
     qualidade.value=motor.qualidade;raio.value=motor.raioDetalheNPC;raioOut.value=motor.raioDetalheNPC+' m';
     for(const [k,c] of seletores)c.value=motor.desempenho[k];
     dicas.textContent=PERFIS[motor.qualidade];refletir();
@@ -79,6 +89,10 @@ export function painelGraficos(motor){
       h('div',{class:'jogo-form jogo-config-grafica'},h('label',{for:'jogo-qualidade'},'Perfil gráfico',qualidade),
         h('label',{for:'jogo-raio-npc'},'Distância de detalhe dos NPCs',raio,raioOut)),dicas,resumo,
       h('div',{class:'jogo-acoes'},iniciarLeve,restaurar)),
+    h('section',{class:'jogo-card'},graf('Ambientação'),
+      h('div',{class:'jogo-form jogo-config-grafica'},
+        h('label',{for:'jogo-decoracoes-sazonais'},'Decorações de datas especiais',decoracao)),
+      h('p',{id:'jogo-decoracoes-sazonais-descricao',class:'jogo-texto'},'Desliga enfeites, luzes festivas e a neve de Natal. Não muda o clima normal nem os eventos da partida.')),
     h('details',{class:'jogo-card'},h('summary',{},'Ajustes avançados'),h('div',{class:'jogo-form jogo-config-grafica'},...campos)),
     h('details',{class:'jogo-card'},h('summary',{},'Diagnóstico da última visita'),zona,
       h('button',{type:'button',class:'bt mini',onclick:refletir},'Atualizar leitura')));

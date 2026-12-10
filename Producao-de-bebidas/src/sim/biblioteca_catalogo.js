@@ -1,6 +1,8 @@
 import { CONTEXTO_BIBLIOTECA,secoesDeContexto } from './biblioteca_contexto.js';
 import {DOCS_LAB} from './biblioteca_laboratorio.js';
+import {DOCS_BIOSSEGURANCA,REL_BIOSSEGURANCA} from './biblioteca_biosseguranca.js';
 import {DOCS_PRODUCAO} from './biblioteca_producao.js';
+import {DOCS_OFICINA,REL_OFICINA} from './biblioteca_oficina.js';
 import {DOCS_FONTES_GERAIS,FONTES_POR_FICHA,FICHAS_RELACIONADAS,REF_BIB} from './biblioteca_fontes.js';
 
 const fonte=(nome,url,tipo=url.includes('oiv.int')?'método de referência':'fabricante')=>({nome,url,tipo});
@@ -79,7 +81,7 @@ const DOCS_REFERENCIAS=[
       secao('O que fazer quando um lote para','Veja a fila de Safras ou a bancada correspondente. Confira primeiro matéria-prima e equipe; depois equipamento, etapa, insumos, capacidade e aprovação. A máquina de outra linha não substitui uma análise pendente.')],
     [fonte('OIV · compêndio de análise para comparar medições reais',OIV)]),
 ];
-const baseDocumental=[...DOCS_PRODUCAO,...DOCS_LAB,...DOCS_REFERENCIAS,...DOCS_FONTES_GERAIS];
+const baseDocumental=[...DOCS_PRODUCAO,...DOCS_LAB,...DOCS_BIOSSEGURANCA,...DOCS_OFICINA,...DOCS_REFERENCIAS,...DOCS_FONTES_GERAIS];
 const porId=new Map(baseDocumental.map(f=>[f.id,f]));
 export const DOCUMENTOS=baseDocumental.map(f=>{
   const contexto=CONTEXTO_BIBLIOTECA[f.id];
@@ -88,7 +90,7 @@ export const DOCUMENTOS=baseDocumental.map(f=>{
   for(const ref of [...(FONTES_POR_FICHA[f.id]??[]),...(f.fontes??[]),...(contexto?.fontes??[])]){
     if(ref.url&&!fontes.has(ref.url))fontes.set(ref.url,ref);
   }
-  const relacionados=(FICHAS_RELACIONADAS[f.id]??[]).map(id=>porId.get(id)).filter(Boolean)
+  const relacionados=[...new Set([...(FICHAS_RELACIONADAS[f.id]??[]),...(REL_BIOSSEGURANCA[f.id]??[]),...(REL_OFICINA[f.id]??[])])].map(id=>porId.get(id)).filter(Boolean)
     .map(({id,titulo})=>({id,titulo}));
   return {...f,fontes:[...fontes.values()],...(contexto?{secoes:[...(f.secoes??[]),...secoesDeContexto(contexto)]}:{}),...(relacionados.length?{relacionados}:{})};
 });

@@ -49,7 +49,7 @@ export class DetalheCena {
     this.frustum.setFromProjectionMatrix(this.projecao.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   }
 
-  atualizar(camera, t, nivel, visivel, macro = false, fixo = false) {
+  atualizar(camera, t, nivel, visivel, macro = false, fixo = false, mapa = false) {
     if (!fixo && t < this.proximo) return;
     this.proximo = t + .14;
     const limite = nivel === 'alta' ? 43 : nivel === 'baixa' ? 19 : 29;
@@ -62,7 +62,7 @@ export class DetalheCena {
       const detalhe = macro && obj.layers.isEnabled(1) || distancia < 2.25 || distancia < (this.esfera.radius * limite * camera.zoom) ** 2;
       if (detalhe) obj.geometry = original;
       else if (criar) obj.geometry = peca.simples ??= criar();
-      if (vidro) this.ajustarVidro(obj, detalhe || distancia < (4 * camera.zoom) ** 2);
+      if (vidro) this.ajustarVidro(obj, !mapa||nivel==='alta' ? detalhe || distancia < (4 * camera.zoom) ** 2 : macro || distancia < 4);
     }
   }
 

@@ -6,8 +6,24 @@ export const OPCOES_DESEMPENHO=Object.freeze({
   efeitos:['perfil','baixo','normal','alto'],
   reflexos:['perfil','off','on'],
   adaptavel:['off','on'],
+  decoracoesSazonais:['on','off'],
 });
 const CHAVE='dtc.desempenho.v1';
+// Heurística conservadora: viewport estreito não transforma desktop em celular.
+// Valores ausentes (por privacidade do navegador) não implicam dispositivo lento.
+export function qualidadeInicial(salva,{nav=globalThis.navigator,match=globalThis.matchMedia?.bind(globalThis)}={}) {
+  if(['baixa','media','alta'].includes(salva))return salva;
+  const ua=nav?.userAgent??'', toque=Number(nav?.maxTouchPoints)||0;
+  const movel=nav?.userAgentData?.mobile===true||/Android|iPhone|iPad|iPod|Windows Phone|Mobile/i.test(ua)
+    ||(toque>1&&/Macintosh/.test(ua)&&!!match?.('(pointer: coarse)').matches);
+  const memoria=Number(nav?.deviceMemory), nucleos=Number(nav?.hardwareConcurrency);
+  const chrome=ua.match(/(?:Chrome|Chromium|CriOS|Edg|EdgA)\/(\d+)/);
+  const firefox=ua.match(/(?:Firefox|FxiOS)\/(\d+)/);
+  const safari=ua.includes('Safari/')&&ua.match(/Version\/(\d+)(?:\.(\d+))?/);
+  // Estes limites são a política visual do jogo, não uma matriz de suporte.
+  const antigo=chrome ? Number(chrome[1])<110 : firefox ? Number(firefox[1])<116 : safari ? (Number(safari[1])<16||Number(safari[1])===16&&Number(safari[2]??0)<4) : false;
+  return movel||antigo||memoria>0&&memoria<=4||nucleos>0&&nucleos<=4 ? 'baixa' : 'media';
+}
 export function normalizarDesempenho(valor) {
   return Object.fromEntries(Object.entries(OPCOES_DESEMPENHO).map(([k,op])=>[k,op.includes(valor?.[k])?valor[k]:op[0]]));
 }
@@ -17,12 +33,12 @@ export function lerDesempenho() {
 export function gravarDesempenho(valor) {
   try{localStorage.setItem(CHAVE,JSON.stringify(normalizarDesempenho(valor)));}catch{/* restrição do navegador */}
 }
-export function desempenhoEfetivo(perfil,config,{lab=false,orbital=false,pip=false,dpr=1}={}) {
+export function desempenhoEfetivo(perfil,config,{lab=false,jogo=false,orbital=false,pip=false,dpr=1}={}) {
   const baixa=perfil==='baixa',alta=perfil==='alta';
   const sombras=config.sombras==='perfil'?(baixa?'off':alta?'detalhe':lab?'off':'leve'):config.sombras;
-  const fps=config.fps==='automatico'?(baixa||lab&&orbital&&!pip&&!alta?30:0):config.fps==='tela'?0:Number(config.fps);
+  const fps=config.fps==='automatico'?(baixa||lab&&orbital&&!pip&&!alta?30:jogo?60:0):config.fps==='tela'?0:Number(config.fps);
   const resolucao=config.resolucao==='perfil'?Math.min(dpr,baixa?.75:alta?2:1):Number(config.resolucao)/100;
-  const vidro=config.vidro==='cheio'?1:config.vidro==='leve'?.35:lab?.50:baixa?.5:1;
+  const vidro=config.vidro==='cheio'?1:config.vidro==='leve'?.35:(lab||jogo&&!alta||baixa)?.50:1;
   const efeitos=config.efeitos==='perfil'?(baixa?'baixo':'normal'):config.efeitos;
   return {sombras,fps,resolucao,vidro,efeitos,reflexos:config.reflexos!=='off',adaptavel:config.adaptavel==='on'};
 }

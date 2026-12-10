@@ -1,3 +1,4 @@
+import {custoOperacionalSetor} from '../sim/verba_setores.js';
 import { h } from './dom.js';
 import { comprarExpansaoPlantacao, EXPANSOES_PLANTACAO, nivelExpansaoPlantacao } from '../sim/expansao_plantacao.js';
 import { talhoesCampoAtivos, OPCOES_TALHAO_CAMPO, plantarTalhaoCampo, colherTalhaoCampo, rendimentoTalhao } from '../sim/talhoes_plantacao.js';
@@ -22,9 +23,9 @@ function painelTalhoes(jogo,s) {
       const n=rendimentoTalhao(s,id,ativo?.cultura ?? escolhido);
       const uva = escolhasUva[id]??s.receitas?.vinho?.uva??'padrao';
       const exigeKit=!s.equipamentos.cultivo;
-      const acao = h('button',{type:'button',class:'bt mini',disabled:ativo?!pronto:exigeKit||s.caixa<cultivo.custo,
+      const acao = h('button',{type:'button',class:'bt mini',disabled:ativo?!pronto:exigeKit||s.caixa<custoOperacionalSetor(s,'campo',cultivo.custo),
         'data-jogo-foco':'acao-'+id,onclick:()=>jogo.acao(()=>ativo?colherTalhaoCampo(s,id):plantarTalhaoCampo(s,id,escolhido,{uva}),
-          'Confira o kit de plantio, espaço no estoque, saldo e tempo de cultivo.')},ativo?'Colher '+cultivo.insumo:'Plantar · '+dinheiro.format(cultivo.custo));
+          'Confira o kit de plantio, espaço no estoque, saldo e tempo de cultivo.')},ativo?'Colher '+cultivo.insumo:'Plantar · '+dinheiro.format(custoOperacionalSetor(s,'campo',cultivo.custo)));
       return h('article',{tabindex:'-1','data-jogo-foco':'talhao-'+id},h('strong',{},'Talhão adicional '+numero),
         ativo ? h('small',{},[cultivo.nome,ativo.uva&&UVAS[ativo.uva],pronto?'pronto para colher':'colheita em cerca de '+duracaoReal(ativo.prontoEm-s.tempo)].filter(Boolean).join(' · ')) :
           h('label',{for:'escolher-'+id},'Escolha a cultura',h('select',{id:'escolher-'+id,name:'escolher-'+id,autocomplete:'off',

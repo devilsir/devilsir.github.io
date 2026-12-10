@@ -1,4 +1,5 @@
 import { registrarDespesa } from './relatorios_vinicola.js';
+import { higienizarSetoresLegado,indiceVistoriaHigiene } from './higiene_setores.js';
 
 export const DIA_GESTAO = 300;
 const CADUCA_EM = 1.5*DIA_GESTAO;
@@ -26,7 +27,7 @@ export const EVENTOS_GESTAO = {
     titulo:'Visita educativa da vigilância sanitária',tipo:'Boas práticas',
     texto:'Uma equipe simulada propôs revisar com você a identificação dos lotes e a organização do depósito. Este cenário não é uma inspeção oficial da Anvisa nem orientação regulatória.',
     opcoes:[
-      escolha('revisar','Reservar um turno de revisão','Use parte do orçamento para reorganizar registros e treinar a equipe.',por(-150,5,.08,2)),
+      escolha('revisar','Reservar um turno de revisão','Use parte do orçamento para reorganizar registros, treinar a equipe e melhorar a limpeza do setor mais crítico no jogo.',por(-150,5,.08,2)),
       escolha('guiada','Participar da conversa orientada','Discuta os registros existentes e deixe a melhoria física para outro momento.',por(0,2)),
     ],
   },
@@ -201,6 +202,7 @@ export function resolverEventoGestao(s,opcaoId) {
     s.receita=moeda((s.receita??0)+caixa);
     if(s.movimentoDia)s.movimentoDia.entradas=moeda((s.movimentoDia.entradas??0)+caixa);
   }
+  if(p.id==='vigilancia'&&o.id==='revisar')higienizarSetoresLegado(s,15,100,indiceVistoriaHigiene(s).setorCritico);
   const antiga=Number.isFinite(s.reputacao)?s.reputacao:60;
   s.reputacao=clamp(antiga+reputacao,0,100);
   const n=dados(s), t=relogio(s);

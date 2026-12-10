@@ -75,6 +75,7 @@ export const etapaVinhedo = {
     const adubacao = (dados.adubacao ??= { adubo: 'granulado', nivel: 'normal' });
     const perfil = (i) => perfilParcela(i, dados.dias, { ...adubacao, tipo: opcoes.tipo });
     const ob = vinhedo({
+      mapa: !!ctx.mapa,
       getMaturacao: (i) => clamp((perfil(i).brix - 14) / 9, 0, 1),
       getTinta: () => TIPOS[opcoes.tipo].uva === 'tinta',
       getCultivar: () => (opcoes.tipo === 'branco' ? 'chardonnay' : opcoes.tipo === 'rose' ? 'rose' : 'merlot'),

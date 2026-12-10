@@ -1,3 +1,5 @@
+import {prepararDescarte,alvoDescarte,soltarDescarte,animarDescarte,guardarDescarte} from './descarte_visitantes.js';
+import {criarCaminhosArea,passoPessoa} from './caminhos_mercado.js';
 import * as THREE from '../../vendor/three.module.js';
 import { grupo } from '../render/kit.js';
 import { pessoa3D } from './pessoas_vinicola.js';
@@ -28,12 +30,12 @@ const coresComida={pao:0xb67b43,iogurte:0xe5d3cc,queijo:0xe0b96a,picles:0x849b55
 const fixo=(n,min,max)=>Math.max(min,Math.min(max,n));
 const onda=(n,p=0)=>.5+.5*Math.sin(n+p);
 
-export function montarConvidadosSalao(pai,{s,postos=POSTOS_CONVIDADOS_SALAO,visivel=null}={}){
+export function montarConvidadosSalao(pai,{s,postos=POSTOS_CONVIDADOS_SALAO,visivel=null,colisoes=[]}={}){
   const pontos={...POSTOS_CONVIDADOS_SALAO,...postos};
   const raiz=grupo('Convidados e músicos animados do salão');
   raiz.visible=false;pai.add(raiz);
   const tabela=[],geos=[],materiais=[],pos=new THREE.Vector3(),dist=new THREE.Vector3();
-  let chave=null,tempoEvento=null;
+  let chave=null,tempoEvento=null,mapaDescarte=null;
   const geo={box:new THREE.BoxGeometry(1,1,1),bola:new THREE.SphereGeometry(1,10,7),cil:new THREE.CylinderGeometry(1,1,1,12)};
   geos.push(...Object.values(geo));
   const mat=(cor,op={})=>{const x=new THREE.MeshStandardMaterial({color:cor,roughness:.64,...op});materiais.push(x);return x;};
@@ -139,6 +141,7 @@ export function montarConvidadosSalao(pai,{s,postos=POSTOS_CONVIDADOS_SALAO,visi
   }
   function limpar(){
     for(const a of tabela){
+      guardarDescarte(a.descarte);
       a.mao?.removeFromParent();a.esquerda?.removeFromParent();a.instrumento?.removeFromParent();
       a.marola?.forEach(r=>r.removeFromParent());a.lote.descartar();a.npc.dispose();a.pivo.removeFromParent();
     }
@@ -272,6 +275,58 @@ export function montarConvidadosSalao(pai,{s,postos=POSTOS_CONVIDADOS_SALAO,visi
     if(modelo>0)[filhos[0],filhos[modelo]]=[filhos[modelo],filhos[0]];
     a.lote.aplicar();
   }
+  function circularDescarte(a,anim,t,res){
+    // Só o convidado que já tomou sua bebida: os demais mantêm os papéis originais.
+    if(a.acao!=='beber'||a.descarteFeito||t<14+a.i*.21)return false;
+    if(!mapaDescarte){
+      const o=raiz.getWorldPosition(dist);
+      const locais=colisoes.map(([x1,x2,z1,z2])=>[x1-o.x,x2-o.x,z1-o.z,z2-o.z]);
+      mapaDescarte=criarCaminhosArea(locais,([x,z])=>x>-6.8&&x<3.0&&z>-5.65&&z<4.30,.19);
+    }
+    const {pivo,npc}=a,p=pivo.position;
+    if(!a.descarte){
+      a.descarte=prepararDescarte(s,'festas',npc,{tipos:['copo'],semente:hash(chave,92+a.i),
+        mapa:mapaDescarte,chave:'festa:'+chave+':'+a.id,base:raiz,posicao:p,orientacao:pivo.rotation});
+      if(!a.descarte){a.descarteFeito=true;return false;}
+      a.descarteDesde=t;
+      a.caminho=a.descarte.lixeira?.trajeto??[];
+      a.parteDescarte=a.caminho.length?'ir':'descartar';
+    }
+    let vel=0,gesto=null,progresso=0;
+    if(a.parteDescarte==='ir'&&t-a.descarteDesde>5){
+      a.descarte.lixeira=null;a.caminho=[];a.parteDescarte='descartar';
+    }
+    if(a.parteDescarte==='ir'||a.parteDescarte==='voltar'){
+      const destino=a.caminho?.[0],x=p.x,z=p.z;
+      if(destino&&Math.hypot(destino[0]-x,destino[1]-z)<.075)a.caminho.shift();
+      else if(destino){
+        passoPessoa(p,destino,Math.min(anim.dt,.08)*1.37,tabela.map(g=>g.pivo.position),mapaDescarte);
+        const dx=p.x-x,dz=p.z-z;vel=Math.hypot(dx,dz)/Math.max(.001,anim.dt);
+        if(vel>.05)pivo.rotation.y=Math.atan2(-dx,-dz);
+      }else if(a.parteDescarte==='voltar'){a.descarteFeito=true;return false;}
+      else{a.parteDescarte='descartar';a.soltarDesde=t;}
+    }
+    if(a.parteDescarte==='descartar'){
+      const ciclo=t-(a.soltarDesde??=t);
+      const yaw=alvoDescarte(a.descarte);
+      if(yaw!=null)pivo.rotation.y=yaw;
+      gesto=a.descarte.lixeira?'comprar':'pegar';progresso=fixo(ciclo/.96,0,1);
+      if(ciclo>=.63)soltarDescarte(a.descarte);
+      if(ciclo>=1.03){
+        guardarDescarte(a.descarte);
+        a.caminho=mapaDescarte.buscar([p.x,p.z],[a.ponto[0],a.ponto[2]])??[];
+        a.parteDescarte='voltar';a.voltaDesde=t;
+      }
+    }
+    if(a.parteDescarte==='voltar'&&t-a.voltaDesde>5){a.descarteFeito=true;return false;}
+    if(a.mao)a.mao.visible=false;
+    npc.animar(anim,vel,false,{gesto,acaoProgresso:progresso});
+    if(a.parteDescarte==='descartar')animarDescarte(a.descarte,progresso);
+    const filhos=npc.raiz.children,modelo=filhos.findIndex(o=>o!==a.mao&&o.name!=='Resíduo sendo descartado'&&o.name!=='Malhas reunidas do convidado');
+    if(modelo>0)[filhos[0],filhos[modelo]]=[filhos[modelo],filhos[0]];
+    a.lote.aplicar();
+    return true;
+  }
   function tick(anim){
     const res=sincronizar();
     if(!res||!anim?.camera?.position)return;
@@ -281,7 +336,7 @@ export function montarConvidadosSalao(pai,{s,postos=POSTOS_CONVIDADOS_SALAO,visi
     if(!noCampo||!(anim.dt>0))return;
     if(tempoEvento===null)tempoEvento=anim.t;
     const t=anim.t-tempoEvento;
-    for(const a of tabela)atuar(a,anim,t);
+    for(const a of tabela)if(!circularDescarte(a,anim,t,res))atuar(a,anim,t);
   }
   return {raiz,sincronizar,tick,dispose(){
     limpar();

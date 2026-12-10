@@ -1024,7 +1024,7 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
   color: var(--sutil);
   pointer-events: none;
 }
-.cat-busca {
+.cat-busca-wrap .cat-busca {
   width: 100%;
   padding: 7px 10px 7px 32px;
   border-radius: var(--raio-sm);
@@ -1032,6 +1032,13 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
   font-size: 13.5px;
   background: var(--superficie);
 }
+.cat-busca-wrap.cat-busca-editando .cat-busca,
+.cat-busca-wrap .cat-busca:focus,
+.cat-busca-wrap .cat-busca:not(:placeholder-shown) { padding-left: 10px; }
+.cat-busca-wrap.cat-busca-editando .ic-svg,
+.cat-busca-wrap:focus-within .ic-svg,
+.cat-busca:focus + .ic-svg,
+.cat-busca:not(:placeholder-shown) + .ic-svg { visibility: hidden; }
 .cat-filtros { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
 .cat-cont { margin: 4px 0 8px; font-weight: 600; font-size: 12px; color: var(--sutil); }
 .cat-lista { display: grid; gap: 6px; }

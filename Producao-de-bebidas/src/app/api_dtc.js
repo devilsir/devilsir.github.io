@@ -56,7 +56,7 @@ export function instalarApiDTC(app, motor, ui) {
     },
     avancar(h) { app.avancarTempo(h); },
     capturar() {
-      motor.renderer.render(motor.cena, motor.camera);
+      motor.renderizar();
       return motor.renderer.domElement.toDataURL('image/png');
     },
     estado() {

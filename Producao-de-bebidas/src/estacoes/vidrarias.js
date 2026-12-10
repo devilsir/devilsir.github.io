@@ -677,7 +677,7 @@ export function pisseta({ escala = 1, corLiquido = 0xcfe8ff, corTampa = 0x1d58c8
   const alcool = /[áa]lcool/i.test(nome);
   const adesivo = etiquetaCurva({ perfil,yMin:h*.245,yMax:h*.729,titulo:alcool ? 'ÁLCOOL' : 'ÁGUA',
     subtitulo:alcool ? 'ETÍLICO' : 'DESTILADA',faixa:alcool ? '#963238' : '#24649b',
-    fundo:alcool?'#fff0e9':'#eef6fb',escalaTitulo:.42, folga:.00155*s });
+    fundo:alcool?'#fff0e9':'#eef6fb',escalaTitulo:.42, segmentos:32,folga:.00036*s });
   const verso = adesivo.clone();
   verso.rotation.y = Math.PI;
   g.add(adesivo,verso);

@@ -1,3 +1,4 @@
+import {prepararDescarte,alvoDescarte,soltarDescarte,animarDescarte,guardarDescarte} from './descarte_visitantes.js';
 import * as THREE from '../../vendor/three.module.js';
 import { caixa, cilindro, esfera, grupo, torno } from '../render/kit.js';
 import { malha } from '../render/temas.js';
@@ -141,6 +142,7 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
     descartarSacolaNPC(c.sacolaAnterior);
     c.companhia.forEach(a=>a.modelo.dispose());
     if(c.sacola)descartarSacolaNPC(c.sacola);
+    guardarDescarte(c.descarte);
     descartarAdereco(c.prop);descartarAdereco(c.cartao);c.npc.dispose();
   }
   function limpar(){
@@ -189,6 +191,14 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
     if(c.assento) ir(c,'mesa',c.assento.aproximar);
     else ir(c,'consumoEmPe',parteEmPe[c.n%parteEmPe.length]);
   }
+  function iniciarDescarte(c) {
+    const tipos=c.viagem?['papel','guardanapo']:c.produto.startsWith('licor_')?['copo','guardanapo']:['prato_restos','prato_restos','guardanapo','embalagem'];
+    c.descarte=prepararDescarte(s,'praca',c.npc,{chance:c.viagem?.26:.85,tipos,semente:c.visita.lider.semente,mapa:rotas()});
+    if(!c.descarte){ir(c,'saindo',saida);return;}
+    c.descarteInicio=tempo;
+    if(c.descarte.lixeira)ir(c,'lixeira',c.descarte.lixeira.alvo);
+    else {c.trajeto=[];fase(c,'descartando');}
+  }
   function avancar(c,atendimentoAberto) {
     const dura=tempo-c.inicio;
     switch(c.fase){
@@ -223,7 +233,7 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
         break;
       case 'retirando':
         if(dura>=.76){
-          if(c.viagem)ir(c,'saindo',saida);
+          if(c.viagem)iniciarDescarte(c);
           else levarMesa(c);
         }
         break;
@@ -233,10 +243,18 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
       case 'consumindo':
         if(dura>6.1+(c.n%3)*.58){
           if(c.assento)ir(c,'levantando',c.assento.aproximar,true);
-          else ir(c,'saindo',saida);
+          else iniciarDescarte(c);
         }
         break;
-      case 'levantando': c.assento=null;ir(c,'saindo',saida);break;
+      case 'levantando': c.assento=null;iniciarDescarte(c);break;
+      case 'lixeira': fase(c,'descartando');break;
+      case 'descartando': {
+        const giro=alvoDescarte(c.descarte);
+        if(giro!=null)orientar(c,giro);
+        if(dura>=.63)soltarDescarte(c.descarte);
+        if(dura>=1.02){guardarDescarte(c.descarte);ir(c,'saindo',saida);}
+        break;
+      }
     }
   }
   function segurar(c,obj,mao,abaixo,inclinacao=0) {
@@ -273,11 +291,13 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
     const conversa=vel<.05 && (c.fase==='observando'&&t>.58||c.fase==='consumindo'&&t>4.60)?conversaPossivel:null;
     if(conversa&&c.fase==='consumindo'){comer=undefined;gole=0;}
     c.npc.raiz.userData.gestoSocial=conversa?.gesto??null;
-    const levaSacola=!!c.sacola&&(c.fase==='saindo'||c.viagem&&c.fase==='retirando'&&t>.42);
+    const descartando=c.fase==='descartando';
+    if(descartando)gesto=c.descarte?.lixeira?'comprar':'pegar';
+    const levaSacola=!!c.sacola&&(['lixeira','descartando','saindo'].includes(c.fase)||c.viagem&&c.fase==='retirando'&&t>.42);
     const levaAnterior=!!c.sacolaAnterior&&!['sentando','consumindo','levantando'].includes(c.fase);
     const pulso=c.npc.animar(anim,vel,false,{gesto,gole,assento,emocao,comer,
       acaoProgresso:suave(t,0,c.fase==='retirando'?.75:.90),versao:c.n%2,maneira:(c.n*149%1000)/1000,cadencia:.94+(c.n%3)*.08,
-      ...conversa,maoOcupada:levaSacola&&levaAnterior?'ambas':levaSacola||levaAnterior?'esquerda':undefined});
+      ...conversa,maoOcupada:!descartando&&levaSacola&&levaAnterior?'ambas':levaSacola||levaAnterior?'esquerda':undefined});
     if(c.sacolaAnterior){
       c.sacolaAnterior.visible=levaAnterior;
       if(levaAnterior)posicionarSacolaNPC(c.npc,c.sacolaAnterior,anim,vel,'esquerda');
@@ -286,6 +306,7 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
       c.sacola.visible=levaSacola;
       if(levaSacola)posicionarSacolaNPC(c.npc,c.sacola,anim,vel,levaAnterior?'direita':'esquerda');
     }
+    if(descartando)animarDescarte(c.descarte,t);
     c.cartao.visible=c.fase==='pagando';
     if(c.cartao.visible)segurar(c,c.cartao,pulso,.014,.1);
     c.prop.visible=c.comprou&&!c.viagem&&['retirando','mesa','sentando','consumoEmPe','consumindo'].includes(c.fase);
@@ -392,6 +413,7 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
     for(let i=pessoas.length-1;i>=0;i--){
       const c=pessoas[i], pos=c.npc.raiz.position;
       if(!aberto&&statusInicial.has(c.fase)&&!c.comprou)ir(c,'saindo',saida);
+      if(c.fase==='lixeira'&&tempo-c.descarteInicio>9){c.descarte.lixeira=null;c.trajeto=[];fase(c,'descartando');}
       if(!c.trajeto&&tempo>=c.recalcular){
         c.trajeto=rotas().buscar([pos.x,pos.z],c.alvo); c.recalcular=tempo+1.4;
       }

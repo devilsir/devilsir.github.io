@@ -4,6 +4,7 @@ import { colherEstufa,estadoCicloEstufa as dadosCiclo } from './agro_vinicola.js
 import { agendaConcursos } from './concursos.js';
 import { registrarDespesa } from './relatorios_vinicola.js';
 import { valorDiarioNaJornada } from './tempo_vinicola.js';
+import {fatorOperacional} from './verba_setores.js';
 
 const SETORES_NOVOS = ['fabrica','praca','farmacia','estufa','pavilhao','salao'];
 const CARGOS = {fabrica:'Produção',praca:'Atendimento da praça',farmacia:'Apoio didático',estufa:'Cultivo protegido',pavilhao:'Apoio a eventos',salao:'Anfitrião do salão'};
@@ -211,7 +212,7 @@ export function atualizarEquipeSetoresNovos(s,{salarios=SALARIOS,pracaLocal=fals
       }
       const proxima = atender ? {acao:'atenderPraca',produto:venda.produto,segundos:2.5} : proximasTarefas(s,setor,pessoa,op);
       if (!proxima || !garantirDiaria(s,setor,pessoa,salarios)) continue;
-      const ritmo = 1+.25*(pessoa.treino ?? 0), inicio = s.tempo;
+      const ritmo = (1+.25*(pessoa.treino ?? 0))*fatorOperacional(s,setor), inicio = s.tempo;
       const chegada = inicio+(atender && pracaLocal ? 1.25 : 3)/ritmo;
       const fim = chegada+proxima.segundos/ritmo;
       op.abertas.set(chave,{...proxima,inicio,chegada,fim,volta:fim+2.5/ritmo,pronto:false});

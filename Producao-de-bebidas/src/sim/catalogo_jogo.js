@@ -47,7 +47,7 @@ export const EQUIPAMENTOS = {
   lavagem:{ setor:'adega', nome:'Estação de lavagem', custo:400, efeito:'A equipe da adega usa a estação para manter a higiene.' },
 };
 
-export const CAIXA_INICIAL = 15000;
+export const CAIXA_INICIAL = 11_000;
 // A loja original começa com vinho suficiente para todo o movimento dos dias 1 a 3.
 export const ESTOQUE_INICIAL_VINHO = [
   {garrafa:'bordalesa',rotulo:'casa',qtd:60},
@@ -75,6 +75,7 @@ export const SUPRIMENTOS = {
 };
 
 export const DECORACOES = {
+  cristaleira:{nome:'Cristaleira de vinhos',custo:160,atracao:1,conforto:0,elogios:2,efeito:'Armário suspenso de madeira e fundo verde. Melhore para expor taças e abrir a bandeja basculante.'},
   plantas:{ nome:'Jardim de entrada', custo:85, atracao:2, conforto:0, elogios:1, efeito:'Comece com vasos e amplie com jardineiras e flores.' },
   tapete:{ nome:'Tapete de entrada', custo:75, atracao:0, conforto:2, elogios:1, efeito:'Receba os clientes com um tapete que ganha acabamento a cada nível.' },
   quadros:{ nome:'Galeria do salão', custo:130, atracao:2, conforto:0, elogios:1, efeito:'Acrescente quadros, molduras e uma galeria da produção.' },

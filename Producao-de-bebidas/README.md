@@ -10,9 +10,9 @@ Simulador educacional 3D, em português, de fermentação e produção de bebida
 ## Sumário
 
 1. [Princípios de arquitetura](#1-princípios-de-arquitetura)
-2. [Execução, testes e ferramentas](#2-execução-testes-e-ferramentas)
+2. [Execução e verificação local](#2-execução-e-verificação-local)
 3. [Fluxo de dados entre camadas](#3-fluxo-de-dados-entre-camadas)
-4. [Mapa completo de arquivos (arquivo por arquivo)](#4-mapa-completo-de-arquivos-arquivo-por-arquivo)
+4. [Mapa técnico de arquivos](#4-mapa-técnico-de-arquivos)
 5. [Contratos internos principais](#5-contratos-internos-principais)
 6. [Roteiros de manutenção ("Onde mexer para…")](#6-roteiros-de-manutenção-onde-mexer-para)
 7. [Guia para assistentes de IA (invariantes e regras de ouro)](#7-guia-para-assistentes-de-ia-invariantes-e-regras-de-ouro)
@@ -22,42 +22,52 @@ Simulador educacional 3D, em português, de fermentação e produção de bebida
 ## 1. Princípios de arquitetura
 
 - **Zero build / zero bundler**: HTML + ES Modules nativos (`type="module"`) + CSS com `@import` nativo + Three.js local em `vendor/three.module.js`. Basta servir os arquivos com `node servidor.mjs`.
-- **Simulação desacoplada de 3D e DOM (`src/sim/`)**: toda química, balanço de massa, cinética de processo, lotes, amostras e máquinas de estado dos instrumentos vivem em `src/sim/`, sem qualquer dependência de `window`, `document` ou `THREE`. Isso permite testar tudo diretamente em Node (`npm test`).
+- **Simulação desacoplada de 3D e DOM (`src/sim/`)**: toda química, balanço de massa, cinética de processo, lotes, amostras e máquinas de estado dos instrumentos vivem em `src/sim/`, sem qualquer dependência de `window`, `document` ou `THREE`. Os módulos puros podem ser importados diretamente em Node para verificações pontuais.
 - **Lote vivo × Amostra congelada**: o `Lot` guarda o estado verdadeiro em evolução no processo; ao coletar, cria-se uma `Sample` com cópia congelada (`snapshot`) das propriedades naquele instante. Os instrumentos leem **sempre a amostra**, nunca o tanque.
 - **Nada de "cola" química na interface**: propriedades químicas do lote só aparecem na *Ficha do lote* depois que o aluno coleta e registra um ensaio válido (ou inválido, sinalizado com `⚠`) no laboratório.
 - **3D dirigido por estado (getters)**: nenhuma peça 3D anima "por conta própria". Cada malha/grupo registra callbacks em `aoAtualizar(g, fn)` que leem getters do estado da simulação (bomba ligada, nível, fluxo, temperatura, posição da tampa, menisco etc.).
 - **Temas e luzes puramente visuais**: trocar tema (`realista`, `ilustrado`, `blueprint`, `giz`), iluminação ou modo corte (`userData.casca = true`) nunca altera variáveis do processo.
-- **Rastreabilidade de fontes**: toda etapa, equipamento, ensaio e fórmula está mapeada em `src/data/matriz.js` com classificação `REF` (referência), `DID` (aproximação didática), `LAC` (lacuna) ou `APOIO`, validada automaticamente por `tests/matriz.test.mjs`.
-- **Fachadas de compatibilidade (barrels)**: módulos grandes foram divididos em subpastas (`src/sim/instrumentos/`, `src/render/kit/`, `src/estacoes/campo/`, `src/estacoes/maquinas/`, `src/estacoes/lab/`, `src/rotas/etapas/`, `src/rotas/cervejaria/`, `src/rotas/cachaca/`, `src/rotas/vinho/`, `src/rotas/refrigerante/`), mantendo os arquivos de entrada originais como fachadas/manifestos para não quebrar imports existentes nem testes E2E.
+- **Rastreabilidade de fontes**: toda etapa, equipamento, ensaio e fórmula está mapeada em `src/data/matriz.js` com classificação `REF` (referência), `DID` (aproximação didática), `LAC` (lacuna) ou `APOIO`, com checagem fornecida pela própria matriz e geração em `npm run matriz`.
+- **Fachadas de compatibilidade (barrels)**: módulos grandes foram divididos em subpastas (`src/sim/instrumentos/`, `src/render/kit/`, `src/estacoes/campo/`, `src/estacoes/maquinas/`, `src/estacoes/lab/`, `src/rotas/etapas/`, `src/rotas/cervejaria/`, `src/rotas/cachaca/`, `src/rotas/vinho/`, `src/rotas/refrigerante/`), mantendo os arquivos de entrada originais como fachadas/manifestos para não quebrar imports existentes.
 - **Catálogo interativo de modelos 3D** pelo menu **Opções → Catálogo de modelos 3D** (ou `?catalogo=1`), com busca por nome ou tag e controles para inspecionar as peças.
 
 ---
 
-## 2. Execução, testes e ferramentas
+## 2. Execução e verificação local
 
 Requer apenas **Node.js** (testado em v24). Não há `npm install`.
 
 | Comando | O que faz |
 |---|---|
 | `npm start` ou `node servidor.mjs 8765` | Sobe o servidor estático local em `http://localhost:8765` (escuta apenas `127.0.0.1`). |
-| `npm test` | Roda os 29 testes unitários em Node (`calculos`, `instrumentos` e `matriz`). |
 | `npm run matriz` | Regenera `docs/MATRIZ_FONTES.md` a partir de `src/data/matriz.js` (fonte única). |
 
-### Testes ponta a ponta (E2E no navegador)
+### Verificação rápida no navegador
 
-Com o app aberto no navegador, execute no DevTools Console:
+- **Rotas**: entre em `/?rota=vinho&etapa=0`, opere um controle e troque de etapa. Em modo guiado, confira se o requisito bloqueia o avanço antes da ação correspondente. Em `/?lab=1&foco=abv` verifique o foco e uma leitura válida/uma inválida; mudar o lote não altera uma amostra coletada.
+- **Jogo**: em `/?modo=jogo`, use uma partida de verificação em perfil separado. Visite loja, cantina, oficina, praça, farmácia, biblioteca e a Casa de Limpeza. Teste uma compra sem saldo e outra válida; recarregue e confira estoques/progresso. Compre uma lixeira, observe descarte numa visita e conclua uma limpeza para conferir coleta e consumo do insumo.
+- **Catálogo**: em `/?catalogo=1`, aguarde a coleta assíncrona de modelos do campus; busque com/sem acento e abra um equipamento ou uma animação. Confira enquadramento, filtros e prévia sem gravar nenhum estado de partida.
+- **Desempenho**: repita em qualidade baixa e tela estreita; compare a mesma situação do jogo em ambos os níveis gráficos. Confira console e rede, não apenas a presença do canvas.
+- Use `node --check caminho/arquivo.js` nos módulos JavaScript modificados e `git diff --check` para o diff. Esta cópia não inclui suíte automatizada; não recrie arquivos de verificação versionados.
+
+Inspeção local pelo DevTools (como apoio à verificação pelos menus reais):
 
 ```js
-const T = await import('/tests/e2e/auxiliar.js');
-await T.rodar('cachaca'); // ou: cerveja, vinho, refrigerante, hidromel, uisque, vodca, gim
-await T.rodar('vinho', { tipo: 'branco' }); // ou { tipo: 'rose' }
+await DTC.carregar('vinho', 0);
+console.log(DTC.estado());
+await DTC.lab('abv');
+await DTC.catalogo();
+const { completarCatalogoJogo } = await import('./src/estacoes/catalogo3d.js');
+const modelos = await completarCatalogoJogo();
+console.log(modelos.length, new Set(modelos.map(modelo => modelo.id)).size);
 ```
 
 ### Parâmetros de URL úteis (depuração e gravação Remotion)
 
 - `?rota=cachaca&etapa=6` — abre a etapa (índice 0-based) em modo livre com lote de demonstração (`src/rotas/demos.js`).
 - `?catalogo=1&modelo=planta-cana` — abre diretamente o **Catálogo de modelos 3D** (opcionalmente já focado em um modelo pelo `id`).
-- `?lab=1&foco=abv` — abre diretamente o **Laboratório 3D** (opcionalmente focado em um instrumento: `refrat`, `ph`, `bureta`, `av`, `picno`, `abv`, `dens`, `iodo`, `co2`).
+- `?lab=1&foco=abv` — abre diretamente o **Laboratório 3D** (opcionalmente focado em um instrumento: `refrat`, `ph`, `at`, `av`, `picno`, `abv`, `dens`, `iodo`, `co2`).
+- `?modo=jogo` - abre a entrada do jogo e a seleção de partidas.
 - `&modo=guiado` — força modo guiado mesmo ao abrir por URL.
 - `&tema=blueprint` (`realista` | `ilustrado` | `blueprint` | `giz`) e `&luzes=noite` (`estudio` | `sol` | `noite`).
 - `&apresentacao=1` — esconde toda a UI (tecla `H` alterna).
@@ -97,14 +107,14 @@ flowchart TD
 
 ---
 
-## 4. Mapa completo de arquivos (arquivo por arquivo)
+## 4. Mapa técnico de arquivos
 
-### Raiz do projeto (`app/`)
+### Raiz do projeto
 
 | Arquivo | O que faz | Quando editar |
 |---|---|---|
 | `index.html` | Casca HTML semântica: cabeçalho (`#topo`), mapa (`#mapa`), palco 3D (`#cena`), painéis (`#painelEsq`, `#painelDir`), lupa, toast, abas móveis, rodapé, menu e modal. Carrega `css/app.css` e `src/main.js`. | Ao adicionar regiões estruturais globais ou elementos raiz de acessibilidade. |
-| `package.json` | Metadados do projeto (`"type": "module"`) e scripts `start`, `test`, `matriz`. Sem dependências externas. | Ao adicionar novos scripts de CLI ou novos arquivos de teste Node. |
+| `package.json` | Metadados do projeto (`"type": "module"`) e scripts `start` e `matriz`. Sem dependências externas. | Ao alterar os comandos de CLI documentados. |
 | `servidor.mjs` | Servidor HTTP estático mínimo em Node (apenas `127.0.0.1`, `cache-control: no-cache`, bloqueio de path traversal). | Se precisar adicionar novos tipos MIME ou ajustar a porta padrão. |
 | `README.md` | Este guia técnico de arquitetura, mapa de arquivos e instruções para manutenção e IA. | Sempre que criar/mover módulos ou alterar contratos arquiteturais. |
 | `LEIAME.md` | Manual de uso pedagógico: instruções de execução, tabela de rotas, instrumentos, desafios e limites conhecidos. | Ao alterar funcionalidades visíveis ao aluno/professor. |
@@ -113,7 +123,7 @@ flowchart TD
 
 | Arquivo | O que faz | Quando editar |
 |---|---|---|
-| `css/app.css` | Folha de entrada única vinculada no `index.html`; apenas faz `@import` dos 5 módulos CSS abaixo. | Ao adicionar um novo arquivo CSS modular. |
+| `css/app.css` | Folha de entrada única vinculada no `index.html`; apenas faz `@import` dos módulos CSS, incluindo as folhas do jogo, tempo visual e biblioteca. | Ao adicionar um novo arquivo CSS modular. |
 | `css/tokens.css` | Variáveis CSS (`:root`), reset global, utilitários de acessibilidade (`.vh`, `.pular`, `:focus-visible`) e estilos base de botões (`.bt`). | Ao ajustar paleta de cores, tipografia ou tamanhos globais de painéis. |
 | `css/layout.css` | Posicionamento fixo do `#topo`, `#mapa` (chips de etapa), `#palco` (3 colunas), `#cena`, `#painelEsq`, `#painelDir` e `#rodape`. | Ao alterar o layout principal da tela. |
 | `css/componentes.css` | Cartões, acordeão `.maq`, controles `.ctl`/`.tg`, leituras `.leit` (com ícones de status), requisitos `.req`, tabelas, gráfico, passos do laboratório, `.zoom`, `.res`, `.diag` e `.abas`. | Ao estilizar componentes dos painéis da estação, ficha ou laboratório. |
@@ -125,15 +135,15 @@ flowchart TD
 | Arquivo | O que faz / Exports | Quando editar |
 |---|---|---|
 | `src/main.js` | Bootstrap enxuto (~20 linhas): cria `Motor`, `App`, `criarInstrumentos()`, `Lab`, `UI`, inicia o loop 3D e instala a API `window.DTC` + parâmetros de URL. | Raramente; apenas ao adicionar um subsistema global de topo. |
-| `src/app/app.js` | Classe `App` e `tipoBate`: núcleo do estado da sessão — gerencia `lotes`, `amostras`, `ensaios`, `decisoes`, `log`, `tSim`, `acel`, troca de rota/lote/etapa, entrada/saída do laboratório e do catálogo 3D (`abrirCatalogo`, `selecionarModeloCatalogo`, `voltarCatalogo`), verificação de requisitos e conclusão de etapas. | Ao mudar regras de progressão, coleta, registro de ensaios, tempo simulado ou alternância de modos (`fabrica` / `lab` / `catalogo`). |
-| `src/app/api_dtc.js` | `instalarApiDTC(app, motor, ui)` e `aplicarParametrosURL(...)`: expõe `window.DTC` (controle programático de rota, câmera, tema, quadro fixo, captura PNG, operação de máquinas, `catalogo()` e `lab()`) e listener `postMessage` para Remotion/iframe. | Ao adicionar comandos para automação, testes E2E ou gravação em vídeo. |
+| `src/app/app.js` | Classe `App` e `tipoBate`: núcleo do estado da sessão — gerencia `lotes`, `amostras`, `ensaios`, `decisoes`, `log`, `tSim`, `acel`, troca de rota/lote/etapa, entrada/saída do laboratório e do catálogo 3D (`abrirCatalogo`, `selecionarModeloCatalogo`, `voltarCatalogo`), verificação de requisitos e conclusão de etapas. | Ao mudar regras de progressão, coleta, registro de ensaios, tempo simulado ou alternância de contextos (fábrica, laboratório, catálogo e jogo). |
+| `src/app/api_dtc.js` | `instalarApiDTC(app, motor, ui)` e `aplicarParametrosURL(...)`: expõe `window.DTC` (controle programático de rota, câmera, tema, quadro fixo, captura PNG, operação de máquinas, `catalogo()` e `lab()`) e listener `postMessage` para Remotion/iframe. | Ao adicionar comandos para automação, inspeção local ou gravação em vídeo. |
 | `src/app/desafios.js` | Array `DESAFIOS` com os 4 desafios do modo Desafios (`vinho-parcela`, `cerveja-mostura`, `cachaca-fracoes`, `refri-meta`), preparação de amostras ocultas e gabaritos. | Ao criar novos desafios ou ajustar os cenários investigativos existentes. |
 
 ### Núcleo de simulação sem 3D/DOM (`src/sim/`)
 
 | Arquivo | O que faz / Exports | Quando editar |
 |---|---|---|
-| `src/sim/chem.js` | Funções puras de química e tabelas das fontes: `round`, `clamp`, `interp`, `diluir`, `aguaParaDiluir`, `volumeCachaca`, `eficienciaDestilacao`, `acidezVolatil`, `acidezVolatilAlcoolAnidro`, `acidezTitulavelMeqL`, `acidezEmGL`, `densidadePicnometro`, `alcoolPorDensidade`, `densidadePorAlcool`, `rhoAgua`, `chaptalizacao`, `baboPorBrix`, `correcaoBabo`, `abvPorDensidades`, `priming`, `bebidaBrixPorXarope`, `volumesCO2`, `brixMistura`, `rhoSolucaoAcucar`, `acucarGLPorBrix`, `brixPorAcucarGL`, `etanolGL`, `co2PorEtanol`, `brixAparente`, `densidadeBebida`, `abvFatorDiluicao`, `RENDIMENTO_CANA`. | Ao adicionar/corrigir fórmulas físico-químicas ou tabelas de referência (sempre acompanhar de teste em `tests/calculos.test.mjs`). |
+| `src/sim/chem.js` | Funções puras de química e tabelas das fontes: `round`, `clamp`, `interp`, `diluir`, `aguaParaDiluir`, `volumeCachaca`, `eficienciaDestilacao`, `acidezVolatil`, `acidezVolatilAlcoolAnidro`, `acidezTitulavelMeqL`, `acidezEmGL`, `densidadePicnometro`, `alcoolPorDensidade`, `densidadePorAlcool`, `rhoAgua`, `chaptalizacao`, `baboPorBrix`, `correcaoBabo`, `abvPorDensidades`, `priming`, `bebidaBrixPorXarope`, `volumesCO2`, `brixMistura`, `rhoSolucaoAcucar`, `acucarGLPorBrix`, `brixPorAcucarGL`, `etanolGL`, `co2PorEtanol`, `brixAparente`, `densidadeBebida`, `abvFatorDiluicao`, `RENDIMENTO_CANA`. | Ao adicionar/corrigir fórmulas físico-químicas ou tabelas de referência (conferir valores com as fontes e verificar por importação em Node). |
 | `src/sim/tabela_densidade_alcool.js` | `DENSIDADE_ALCOOL` (Tabela 5.3: `% v/v` × massa específica a 20 °C de 0 a 100 %) e `CORRECOES_TABELA_5_3` (registro das 8 correções tipográficas feitas na tabela da fonte). | Apenas para revisão de dados tabulados de picnometria. |
 | `src/sim/lot.js` | `PROPS_PADRAO`, `Lot` (lote vivo com histórico, série temporal e derivação de sublotes), `Sample` (cópia congelada da coleta com consumo de volume), `snapshot`, `resetSeq`. | Ao adicionar novas propriedades físico-químicas padrão aos lotes/amostras. |
 | `src/sim/process.js` | Modelos cinéticos didáticos: `PERFIS_FERMENTACAO`, `passoFermentacao`, `passoMostura`, `teorVapor`, `temperaturaEbulicao`, `passoDestilacao`, `acumular`, `novoReceptor`, `passoCarbonatacao`, `volumesTotais`. | Ao recalibrar curvas de fermentação, mostura, destilação ou carbonatação. |
@@ -179,7 +189,7 @@ flowchart TD
 | `src/estacoes/campo/apiario_zimbro.js` | `colmeiaLangstroth` (assoalho/alvado, ninho, melgueiras com quadros de favos, tampa metálica e enxame animado), `florCampo` (broto → florada), `apiario`, `arbustoZimbro` (*Juniperus communis* com mudas, gálbulas verdes e maduras) e `zimbral`. | Ao editar colmeias, abelhas, flores melíferas ou arbustos de zimbro. |
 | `src/estacoes/vidrarias.js` | Biblioteca procedural de vidrarias e equipamentos laboratoriais reaproveitados/adaptados de `catalogo-assets/simoens-vidrarias` (SiMoEns/UFV): `graduacoes`, `bequer`, `erlenmeyer`, `balaoFundoRedondo`, `balaoVolumetrico`, `proveta`, `tuboEnsaio`, `buretaVidro`, `pipeta`, `condensadorLiebig`, `frascoDrechsel`, `vidroRelogio`, `funilVidro`, `pisseta`, `suporteUniversal`, `chapaAgitadora`, `mantaAquecimento`, `peixinhoMagnetico`, `espatula`, `balancaAnalitica`, `phmetroBancada`. | Ao criar ou refinar qualquer vidraria ou equipamento reutilizável do laboratório. |
 | `src/estacoes/reagentes.js` | Reagentes 3D nos 3 estados físicos com rótulos químicos/GHS em Canvas: sólidos (`frascoReagenteSolido` com cristais/grânulos instanciados, `sacoInsumo`, `tigelaBotanicos`), líquidos (`frascoReagenteLiquido` HDPE/âmbar/conta-gotas, `bombonaLiquido`) e gasosos (`cilindroGas` CO₂/N₂ com regulador de 2 manômetros, `plumaGasosa`). | Ao editar ou adicionar reagentes sólidos, líquidos, gasosos ou insumos de processo. |
-| `src/estacoes/catalogo3d.js` | `CATEGORIAS_CATALOGO`, `CATALOGO_MODELOS` (registro de todos os 59 modelos 3D com arquivo-fonte, tags e controles vivos) e `montarCenaCatalogo(item, st)` (vitrine com pedestal giratório, enquadramento automático e contagem de malhas/triângulos). | Sempre que criar um novo modelo 3D ou quiser expor novos controles de pré-visualização no catálogo. |
+| `src/estacoes/catalogo3d.js` | `CATEGORIAS_CATALOGO`, `CATALOGO_MODELOS` (registro de modelos base e entradas dinâmicas com arquivo-fonte, tags e controles vivos) e `montarCenaCatalogo(item, st)` (vitrine com pedestal giratório, enquadramento automático e contagem de malhas/triângulos). | Sempre que criar um novo modelo 3D ou quiser expor novos controles de pré-visualização no catálogo. |
 | `src/estacoes/maquinas.js` | **Fachada** que reexporta todas as máquinas especiais de `src/estacoes/maquinas/`. | Ao adicionar uma nova máquina 3D especial. |
 | `src/estacoes/maquinas/recepcao_preparo.js` | `moenda` (3 rolos, volante raiado, protetor amarelo, colmos com nós, peneira e bagaço), `moinho` (com manípulos e saco de malte), `desengacadeira`, `prensa` (cesto de carvalho + catraca), `balanca` e `decantador` (peneira inclinada + 3 chicanas). | Ao editar modelos 3D de recepção, moagem, prensagem ou decantação. |
 | `src/estacoes/maquinas/termica_fermentacao.js` | `trocador` (18 placas corrugadas + 4 tirantes), `airlock` (3 peças pulsante), `barris` (6 arcos + batoque + torneira), `tambor` (roletes trunnion) e `estufa` (chaminé + pluma quente). | Ao editar trocador de calor, filtro de placas, airlock, tonéis ou equipamentos de maltaria. |
@@ -188,6 +198,27 @@ flowchart TD
 | `src/estacoes/lab/bancada.js` | `montarBancada`: bancada com armários/puxadores, pia/torneira, prateleira com reagentes líquidos e sólidos 3D (HDPE, âmbar, conta-gotas, pisseta e cristais) e estante de 10 tubos de ensaio SiMoEns. | Ao alterar mobiliário, reagentes ou exibição de tubos de amostra. |
 | `src/estacoes/lab/instrumentos_basicos.js` | `PERFIL_ERLEN`, `PERFIL_BALAO`, `montarRefratometro` (+ pipeta Pasteur), `montarPHmetro` (SiMoEns + 4 béqueres + pisseta), `montarBureta` (suporte + chapa agitadora + erlenmeyer com peixinho + fenolftaleína), `montarDensimetro` (proveta hexagonal azul) e `montarIodoCO2` (vidro de relógio + afrômetro). | Ao alterar modelos 3D desses instrumentos na bancada. |
 | `src/estacoes/lab/instrumentos_analise.js` | `montarAcidezVolatil` (Cazenave-Ferré TE-0871 com manta, borbulhador e condensador Liebig), `montarPicnometro` (balança analítica SiMoEns 0,0001 g + picnômetro Gay-Lussac + banho 20 °C + microdestilador Fig. 5.1) e `montarABValuer` (LT2203 com OLED, 5 furos de calibração, frasco GL45 250 mL, pedra difusora e Batfoam SB1). | Ao alterar modelos 3D do Cazenave-Ferré, picnômetro/balança ou ABValuer. |
+
+### Modo Jogo: mapa, economia e operação
+
+O modo Jogo partilha o motor 3D com as rotas, não o estado pedagógico. `src/ui/jogo.js` é a entrada de partida, gestão, HUD e persistência. Em `src/sim/vinicola.js` ficam `novaVinicola`, `avancarVinicola`, `avancarVinicolaTempoReal`, `progressoValido`, `lerVinicola` e `gravarVinicola`; `src/sim/tempo_vinicola.js` trata a jornada, e `src/estacoes/campus_vinicola.js` monta os setores 3D. O relógio da jornada, os segundos de animação e o tempo acelerado das rotas são conceitos distintos.
+
+| Onde mexer | Módulos e cuidados |
+|---|---|
+| Cantina, adega, produção e loja | `src/sim/vinicola.js`, `src/sim/receitas_jogo.js`, `src/sim/safras_programadas.js` e `src/sim/adega.js`; visuais e operação em `src/estacoes/vinicola_cenas.js` e `src/estacoes/mercado_vinicola.js`. Lote, análise/liberação, estoque do depósito e vitrine são coisas diferentes. Alterar uma receita não reescreve lotes iniciados. |
+| Campo, estufa e clima | `src/sim/talhoes_plantacao.js`, `src/sim/agro_vinicola.js`, `src/sim/cultivo_avancado.js` e `src/sim/clima_cultivo.js`; `src/estacoes/estufa_cultivo.js` e `src/estacoes/clima_cultivo_3d.js`. Separe clima/crescimento efetivos de céu, partículas e ícones. |
+| Oficina, horta e Praça | `src/sim/fermentados.js` guarda insumos, lotes, compras, estoques, reposição e vendas; `src/ui/jogo_fermentados.js` é a gestão. `src/estacoes/fabrica_fermentados.js`, `src/estacoes/oficina_predio.js` e `src/estacoes/praca_fermentados.js` montam os ambientes. Revenda não entra na fila de produção. |
+| Farmácia | `src/sim/farmacia.js`, `src/ui/jogo_farmacia.js` e `src/estacoes/farmacia.js`; `src/estacoes/farmacia_upstream.js`, `src/estacoes/farmacia_downstream.js`, `src/estacoes/farmacia_utilidades.js` e `src/estacoes/farmacia_modelos.js` são maquetes didáticas, não instruções para produção, formulação ou uso clínico. |
+| Biblioteca | `src/sim/biblioteca_catalogo.js` e `src/sim/biblioteca_busca.js` agregam o acervo; `src/estacoes/biblioteca_vinicola.js` e `src/ui/jogo_biblioteca.js` cuidam da visita e da leitura. Preserve termos pesquisáveis e fontes. A biblioteca não é centro de custo. |
+| Higiene, resíduos e verba | `src/sim/higiene_setores.js` mede higiene, rotinas e vistoria fictícia; `src/sim/residuos_setores.js` guarda lixeiras, lixo no chão e insumos de limpeza; `src/sim/verba_setores.js` define a verba setorial aplicada na abertura da jornada. A gestão está em `src/ui/jogo_higiene.js`, `src/ui/jogo_residuos.js` e `src/ui/jogo_verbas.js`. A Casa de Limpeza (`src/estacoes/casa_limpeza.js`) é um prédio independente no extremo leste, com entrada pelo passeio principal, com lavatório, cuba de utensílios e depósito. Acesse a pé ou por **Limpeza e manutenção → Visitar a Casa de Limpeza**; compartilha o estoque e as rotinas existentes, sem orçamento ou caixa independente. A área de lavagem da Oficina é mantida. `src/sim/logistica_limpeza.js` liga a retirada de material, o atendimento no setor e a entrega de resíduos; as fases e a carga são salvas, sem recalcular o estoque ao recarregar. A Casa mostra o mesmo estoque da Gestão e o total entregue. |
+| Equipe e visitantes | `src/sim/equipe_setores_novos.js` e `src/sim/avaliacoes_clientes.js`; `src/estacoes/clientes_mercado.js`, `src/estacoes/roteiros_clientes.js`, `src/estacoes/visitantes_praca.js`, `src/estacoes/visitantes_farmacia.js` e `src/estacoes/descarte_visitantes.js`. A animação acompanha a compra, consumo ou descarte efetivos; não aplique a transação a cada quadro. |
+| Eventos, festas e relatórios | `src/sim/eventos_gestao.js`, `src/sim/concursos.js`, `src/sim/salao_festas.js`, `src/sim/progressao_loja.js` e `src/sim/relatorios_vinicola.js`. Custos, receitas e estoques pertencem à partida e ao livro-caixa comuns. |
+| Robôs de limpeza | `src/estacoes/robos_campus.js` instala as patrulhas complementares. Loja e Oficina começam com robôs; os demais são adquiridos em **Limpeza e manutenção → Robôs de limpeza** e persistidos por local. O lixo inicial é criado somente na nova partida, pela criação do estado, não pelo carregamento; `src/estacoes/higiene_ambientes.js` e `src/estacoes/robo_percurso.js` definem rota e coleta. Nas áreas com controle de higiene, o robô só retira lixo leve e ajuda a conservar o piso; não substitui lavagem, equipe nem orçamento. |
+| Sinalização, rótulos e ambientação | `src/estacoes/placas_proporcionais.js` desenha placas planas na proporção física; `src/estacoes/etiqueta3d.js` cuida de embalagens e perfis curvos. Em **Configurações → Ambientação**, a preferência de decorações é salva no navegador; desliga o tema de calendário e seus obstáculos, sem mudar o clima nem interromper eventos do jogo. |
+| Desempenho e visual | `src/render/motor.js`, `src/render/desempenho.js`, `src/render/detalhe.js` e `src/estacoes/visibilidade_interiores.js`. Resolução, iluminação, sombras, efeitos e detalhamento de modelos não mudam a produção, prazos, custos nem estoques. Ocultar objetos de um interior não equivale a descartar a cena lógica, a colisão ou a operação fora da vista. |
+| Catálogo unificado | `src/estacoes/catalogo3d.js` junta fontes fixas e a coleta de `src/estacoes/catalogo_jogo_campus.js`; os módulos por família e `src/estacoes/catalogo_limpeza.js` registram produtos, personagens, equipamentos e animações. `src/ui/catalogo_ui.js` filtra o índice unificado. Preserve IDs, aliases, função de montagem, procedência e controles. Não mantenha total fixo no README: consulte o índice depois da carga. |
+
+**Persistência:** campos novos precisam de padrão tanto na criação da partida quanto em `progressoValido`. Prefira migração aditiva, preservando estoque, ID, preferências e ações em andamento. Não use saves reais para criar condições artificiais; adote uma partida de verificação ou uma cópia em memória.
 
 ### Rotas de bebidas (`src/rotas/`)
 
@@ -238,21 +269,15 @@ flowchart TD
 | `src/ui/grafico.js` | `desenharGrafico(cv, ensaios, titulo)`: gráfico 2D em Canvas dos ensaios medidos ao longo do tempo (pontos válidos preenchidos, inválidos vazados com `⚠`, formas distintas por ponto de coleta). | Ao melhorar visualização, escalas ou legendas do gráfico de ensaios. |
 | `src/ui/lupa.js` | `iniciar(app)` e `parar()`: lupa microscópica esquemática (açúcar, etanol, leveduras e bolhas de CO₂ proporcionais ao vaso). | Ao alterar a representação esquemática microscópica. |
 
-### Dados, ferramentas, testes, documentação e bibliotecas (`src/data/`, `ferramentas/`, `tests/`, `docs/`, `vendor/`)
+### Dados, ferramentas, documentação e bibliotecas (`src/data/`, `ferramentas/`, `docs/`, `vendor/`)
 
 | Arquivo | O que faz | Quando editar |
 |---|---|---|
 | `src/data/fontes.js` | `FONTES`: catálogo das referências bibliográficas usadas no projeto. | Ao incluir uma nova fonte bibliográfica. |
-| `src/data/matriz.js` | `MATRIZ` (fonte única da matriz de rastreabilidade) e `verificarMatriz()` (valida se toda linha aponta para uma etapa existente e se toda etapa tem linha). | **Sempre** que adicionar, renomear ou remover uma etapa ou ponto de coleta (depois rodar `npm run matriz` e `npm test`). |
+| `src/data/matriz.js` | `MATRIZ` (fonte única da matriz de rastreabilidade) e `verificarMatriz()` (valida se toda linha aponta para uma etapa existente e se toda etapa tem linha). | **Sempre** que adicionar, renomear ou remover uma etapa ou ponto de coleta (depois rodar `npm run matriz`). |
 | `ferramentas/gerar-matriz.mjs` | Script Node que gera `docs/MATRIZ_FONTES.md` a partir de `src/data/matriz.js`, `fontes.js`, `tabela_densidade_alcool.js` e `indice.js`. | Ao mudar o formato do Markdown da matriz. |
-| `tests/calculos.test.mjs` | Testes unitários de todas as fórmulas de `src/sim/chem.js` contra valores das fontes. | Ao adicionar ou alterar fórmulas em `chem.js`. |
-| `tests/instrumentos.test.mjs` | Testes unitários de amostra congelada e de procedimentos certos × errados dos instrumentos. | Ao adicionar ou alterar instrumentos em `src/sim/instrumentos/`. |
-| `tests/matriz.test.mjs` | Testes de integridade entre `MATRIZ`, etapas carregadas nas rotas e pontos de coleta no código. | Ao mudar a estrutura de pastas de `src/rotas/` ou regras de auditoria da matriz. |
-| `tests/e2e/auxiliar.js` | Harness de testes E2E no navegador (`operar`, `coletar`, `processar`, `decidir`, procedimentos completos de cada instrumento, `rodar(rota)`). | Ao adicionar novos instrumentos ou utilitários de teste E2E. |
-| `tests/e2e/rota_*.js` | 8 roteiros E2E completos do início ao envase (`cachaca`, `cerveja`, `vinho`, `refrigerante`, `hidromel`, `uisque`, `vodca`, `gim`). | Sempre que alterar requisitos, controles ou decisões de uma rota. |
 | `docs/MATRIZ_FONTES.md` | Documento gerado automaticamente por `npm run matriz` (não editar manualmente). | Regenerar com `npm run matriz`. |
 | `docs/REMOTION.md` | Guia de integração do simulador em composições Remotion via `window.DTC` e `postMessage`. | Ao alterar a API `src/app/api_dtc.js`. |
-| `docs/TESTES.md` | Registro dos cenários testados em Node e no navegador e limitações conhecidas. | Ao rodar novas baterias E2E. |
 | `vendor/three.module.js` | Three.js r169 (ES module) + `vendor/LICENSE-three.txt`. | Não editar manualmente. |
 
 ---
@@ -338,14 +363,14 @@ Os `controles()` de cada máquina retornam objetos com `id`, `tipo`, `label`, `e
 1. Edite o módulo correspondente da rota (ex.: `src/rotas/cachaca/caldo_fermentacao.js`, `src/rotas/vinho/acabamento.js`, `src/rotas/cerveja.js`).
 2. Se alterou `id` da etapa ou `id` de algum ponto de coleta (`ponto(...)` / `pontoVaso(...)`), atualize `src/data/matriz.js` e rode `npm run matriz`.
 3. Se a rota estiver em `src/rotas/demos.js`, mantenha o estado de demonstração coerente.
-4. Rode `npm test` (verifica matriz + pontos de coleta) e o E2E correspondente (`T.rodar('...')`).
+4. Verifique a etapa em modo livre e guiado. Colete uma amostra e confira tanto a leitura válida quanto o bloqueio do requisito diante de ensaio inválido.
 
 ### Criar uma nova rota de bebida
 1. Crie `src/rotas/<id>.js` (e, se tiver muitas etapas, subpasta `src/rotas/<id>/`). Reutilize `src/rotas/etapas.js` e `src/rotas/cervejaria.js` sempre que o equipamento for compartilhado.
 2. Cadastre a nova rota em `ROTAS` no arquivo `src/rotas/indice.js` (e remova de `LACUNAS_BEBIDAS` se estava listada lá).
 3. Cadastre todas as etapas da rota em `src/data/matriz.js` e execute `npm run matriz`.
-4. (Opcional) Adicione lotes de salto livre em `src/rotas/demos.js` e um roteiro E2E em `tests/e2e/rota_<id>.js`.
-5. Execute `npm test`.
+4. Adicione lotes coerentes de salto livre em `src/rotas/demos.js` quando a rota der suporte a saltos.
+5. Abra a rota pelo menu e revise começo, requisitos intermediários e conclusão no navegador.
 
 ### Adicionar uma nova máquina ou modelo 3D
 1. Implemente a peça no módulo temático correspondente (`src/estacoes/campo/`, `src/estacoes/maquinas/`, `src/estacoes/vidrarias.js` ou `src/estacoes/reagentes.js`) usando `src/render/kit.js` e `src/render/temas.js`.
@@ -355,10 +380,10 @@ Os `controles()` de cada máquina retornam objetos com `id`, `tipo`, `label`, `e
 
 ### Adicionar um novo instrumento de laboratório
 1. **Simulação**: crie `src/sim/instrumentos/<novo>.js` herdando `InstrumentoBase`, exporte em `src/sim/instrumentos/indice.js` (e instancie em `criarInstrumentos()`) e reexporte em `src/sim/instruments.js`.
-2. **Testes**: adicione testes de procedimento certo × errado em `tests/instrumentos.test.mjs`.
+2. **Verificação**: use amostras distintas e confira um procedimento válido, outro inválido e a imutabilidade do snapshot.
 3. **Bancada 3D**: adicione o construtor em `src/estacoes/lab/` e registre em `src/estacoes/laboratorio.js` (incluindo `focos`).
 4. **Interface do Lab**: registre em `src/ui/lab_catalogo.js`, adicione o renderizador 2D em `src/ui/lab_vistas.js` e (se precisar de UI customizada de passos) ajuste `src/ui/lab.js`.
-5. **Matriz**: adicione a linha de método em `src/data/matriz.js` e rode `npm run matriz` + `npm test`.
+5. **Matriz**: adicione a linha de método em `src/data/matriz.js` e rode `npm run matriz`.
 
 ### Adicionar um novo desafio no modo Desafios
 1. Adicione um item em `DESAFIOS` em `src/app/desafios.js`.
@@ -370,15 +395,15 @@ Os `controles()` de cada máquina retornam objetos com `id`, `tipo`, `label`, `e
 
 Ao modificar este repositório com auxílio de IA, inclua este arquivo no contexto e respeite rigorosamente os invariantes abaixo:
 
-1. **Nunca importe `THREE`, `document` ou `window` dentro de `src/sim/`**: todos os arquivos em `src/sim/` devem rodar em Node puro (`npm test`).
-2. **Mantenha as fachadas (barrels) sincronizadas**: `src/sim/instruments.js`, `src/render/kit.js`, `src/estacoes/campo.js`, `src/estacoes/maquinas.js`, `src/rotas/etapas.js`, `src/rotas/cervejaria.js` e os manifestos de rota (`cachaca.js`, `vinho.js`, `refrigerante.js`) preservam a API pública para testes e E2E.
-3. **Nunca exiba propriedades químicas não medidas do lote na UI**: o aluno só vê `brix`, `abv`, `pH`, `taMeqL`, `avG100`, `amido` e `CO₂` após coletar amostra e realizar o ensaio no laboratório. Sensores permitidos na estação são apenas os físicos de painel (volume, temperatura, pressão, vazão, O₂ dissolvido em linha, turbidez/aparência visual).
+1. **Nunca importe `THREE`, `document` ou `window` dentro de `src/sim/`**: todos os arquivos em `src/sim/` devem poder ser importados em Node puro; passe armazenamento isolado explicitamente ao chamar APIs que usam o armazenamento do navegador por padrão.
+2. **Mantenha as fachadas (barrels) sincronizadas**: `src/sim/instruments.js`, `src/render/kit.js`, `src/estacoes/campo.js`, `src/estacoes/maquinas.js`, `src/rotas/etapas.js`, `src/rotas/cervejaria.js` e os manifestos de rota (`cachaca.js`, `vinho.js`, `refrigerante.js`) preservam a API usada pelos consumidores dos módulos.
+3. **Nunca exiba propriedades químicas não medidas na ficha das rotas didáticas**: o aluno só vê `brix`, `abv`, `pH`, `taMeqL`, `avG100`, `amido` e `CO₂` após coletar amostra e realizar o ensaio no laboratório. Sensores permitidos na estação são apenas os físicos de painel (volume, temperatura, pressão, vazão, O₂ dissolvido em linha, turbidez/aparência visual).
 4. **Amostras são imutáveis quanto às propriedades químicas**: `Sample.props` é congelado na coleta; alterações posteriores no tanque/lote nunca podem alterar amostras já coletadas.
-5. **Nenhuma animação 3D solta**: qualquer movimento em `src/render/` ou `src/estacoes/` deve depender de getters da simulação dentro de `aoAtualizar(g, fn)` e respeitar `anim.dt` / `anim.t` (para manter o determinismo de `DTC.quadro(frame, fps)`).
+5. **A imagem não substitui o estado**: movimento funcional reflete a fonte de estado; animações decorativas usam o relógio visual. Respeite anim.dt/anim.t nos callbacks de aoAtualizar e não avance a jornada ao inspecionar um modelo.
 6. **Acessibilidade obrigatória**: nunca indique estado apenas por cor — combine sempre ícones (`✓ ⚠ ✖ ○ ◉ 🔒`) e texto; todo botão desabilitado deve explicar o motivo (`motivo`).
 7. **Sincronismo com a Matriz de Fontes**: qualquer etapa nova/renomeada ou ponto de coleta novo/renomeado exige atualização em `src/data/matriz.js` e execução de `npm run matriz`.
 8. **Sem etapa de build e sem dependências npm**: use apenas ES Modules relativos com extensão explícita (`.js`/`.mjs`) e CSS nativo.
 9. **Validação obrigatória após qualquer alteração**:
-   - Execute `npm test` (todos os 29+ testes devem passar).
+   - Rode `node --check` nos módulos alterados e verifique os contratos de simulação com cenários isolados, se aplicável.
    - Se alterou `src/data/matriz.js`, execute `npm run matriz`.
-   - Verifique se nenhum import relativo quebrou e, ao mexer em rotas/UI/3D, rode o teste E2E correspondente no navegador (`T.rodar('<rota>')`).
+   - Confira os imports e reproduza a alteração pelo menu real no navegador; confira console e rede. No jogo, uma partida antiga e outra nova são casos distintos.

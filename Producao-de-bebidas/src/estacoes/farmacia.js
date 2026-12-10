@@ -2,6 +2,13 @@ import { infraestruturaVisual } from './acabamento_infra.js';
 import * as THREE from '../../vendor/three.module.js';
 import { cilindro, esfera, grupo } from '../render/kit.js';
 import { criarModelosFarmacia } from './farmacia_modelos.js';
+import { estadoOperacaoFarmacia } from './farmacia_operacao.js';
+import { montarAlaFarmacia,FUNDO_ALA_FARMACIA } from './farmacia_ala.js';
+import { montarHigiene } from './higiene_ambientes.js';
+import { roboLimpezaInstalado } from '../sim/robos_limpeza.js';
+import { criarServicoRobo, RAIO_ROBO } from './robo_percurso.js';
+import { HIGIENE_PONTOS_LIXEIRA } from './higiene_utensilios.js';
+import { visualFarmacia, detalheEquipamentoFarmacia } from './farmacia_perfil_visual.js';
 
 const centro = 24.5, fundo = -14.98, fachada = -7.82;
 const marfim = 0xebeadc, salvia = 0x648273, verde = 0x2d5349, pinho = 0xac8a60, ferro = 0x485e58, bronze = 0xc3a475;
@@ -11,7 +18,7 @@ const murais = [
   ['O PRODUTO É AVALIADO','Processo, embalagem e conservação'],
 ];
 
-export function montarFarmacia(pai,{s,add,bloco,placa}) {
+export function montarFarmacia(pai,{s,add,bloco,placa,portasParaRobo=[],roboAtivo=()=>true}) {
   const raiz = add(pai,grupo('Farmácia e galeria farmacêutica'),centro,0,0);
   const fixos=[],plantasColisao=[],vitrineColisao=[],colisoes=[],botoes=[];
   const kit=criarModelosFarmacia(),pecasExpostas=new Map();
@@ -21,12 +28,16 @@ export function montarFarmacia(pai,{s,add,bloco,placa}) {
   };
   const internos=add(raiz,grupo("Interior detalhado da farmácia"),0,0,0);
   const purificador=infraestruturaVisual(internos,{add,bloco,placa},'purificadorFarmacia',1.95,2.56,fundo+.236);
+  if(purificador.botao)registro(purificador.botao,'demonstrarFarmacia','purificador-ar',1.95,fundo+1.03,'Ligar ou desligar a demonstração do purificador');
   const vidro=new THREE.MeshPhysicalMaterial({color:0xd7e5dd,roughness:.14,transparent:true,
     opacity:.135,depthWrite:false,clearcoat:.30,side:THREE.DoubleSide});
   const glase=new THREE.MeshBasicMaterial({color:0xf3fff5,transparent:true,opacity:.105,depthWrite:false,toneMapped:false});
   const luz = new THREE.MeshBasicMaterial({color:0xffeac1,toneMapped:false});
+  const luzGaleria = new THREE.MeshBasicMaterial({color:0xece6cf,toneMapped:false});
+  const forroGaleria = new THREE.MeshBasicMaterial({color:0xd5dcd3});
   const ledOff = new THREE.MeshBasicMaterial({color:0x737e74,toneMapped:false});
   const ledOn = new THREE.MeshBasicMaterial({color:0x83e3bd,toneMapped:false});
+  const ledPausa = new THREE.MeshBasicMaterial({color:0xe2b263,toneMapped:false});
   let feedbackCaixa=0,mostrando=null;
   const pinturaInst = new THREE.MeshStandardMaterial({roughness:.76});
   const formaCubo = new THREE.BoxGeometry(1,1,1);
@@ -83,6 +94,11 @@ export function montarFarmacia(pai,{s,add,bloco,placa}) {
   // Capa em madeira e reboco; vãos da fachada continuam desobstruídos.
   peca(raiz,9.08,.16,7.29,0,3.30,-11.40,'rebocoVinicola',verde);
   peca(raiz,9.20,.055,7.40,0,3.353,-11.40,'inoxEscuro',ferro).userData.neveSuperficie='telhado';
+  const inicioForro=fachada-.024, fimForro=fundo+.069;
+  const forro = add(raiz,new THREE.Mesh(new THREE.PlaneGeometry(8.71,inicioForro-fimForro),forroGaleria),
+    0,3.208,(inicioForro+fimForro)*.5);
+  forro.name='Forro claro contínuo da galeria farmacêutica';
+  forro.rotation.x=Math.PI/2;
   peca(raiz,8.95,.08,.19,0,2.77,fachada+.118,'madeiraClara',pinho);
   peca(raiz,2.82,.12,.63,0,2.61,fachada+.27,'pintura',verde,true);
   peca(raiz,2.84,.038,.029,0,2.604,fachada+.597,'inox',bronze);
@@ -100,8 +116,14 @@ export function montarFarmacia(pai,{s,add,bloco,placa}) {
     peca(raiz,.03,.052,7.03,x-Math.sign(x)*.14,.48,-11.40,'madeiraClara',pinho);
     ob(fixos,x,-11.40,.16,7.20);
   }
-  peca(raiz,8.94,3.24,.16,0,1.62,fundo,'rebocoVinicola',marfim,true);
-  ob(fixos,0,fundo,8.94,.16);
+  // Dois vãos ladeiam a câmara fria da galeria já existente.
+  for(const [x,w] of [[-3.46,1.96],[0,.92],[3.46,1.96]]){
+    peca(raiz,w,3.24,.16,x,1.62,fundo,'rebocoVinicola',marfim,true);
+    ob(fixos,x,fundo,w,.16);
+  }
+  peca(raiz,5.0,.45,.18,0,3.015,fundo,'pintura',verde,true).name='Verga das duas portas da farmácia';
+  for(const x of [-2.48,-.48,.48,2.48])peca(raiz,.055,2.77,.205,x,1.385,fundo,'inoxEscuro',ferro);
+  for(const x of [-1.32,1.32])peca(raiz,1.58,.009,.63,x,.005,fundo,'pintura',0x8baca0);
   peca(raiz,8.94,.43,.20,0,3.005,fachada,'pintura',verde,true);
   for (const lado of [-1,1]) {
     const x = lado*2.74;
@@ -122,9 +144,10 @@ export function montarFarmacia(pai,{s,add,bloco,placa}) {
     cubos(raiz,[[x,2.33,fachada+.078,.105,.38,.021,0xa2c6ae],
       [x,2.33,fachada+.080,.38,.105,.021,0xa2c6ae]]);
   }
+  const geoDifusorGaleria=new THREE.BoxGeometry(4.05,.015,.144);
   for(const z of [-8.91,-10.63,-12.44,-14.15]){
-    peca(raiz,4.45,.082,.26,0,3.15,z,'pintura',ferro);
-    add(raiz,new THREE.Mesh(new THREE.BoxGeometry(4.24,.023,.156),luz),0,3.098,z);
+    peca(raiz,4.21,.060,.22,0,3.176,z,'pintura',0x75867c).name='Perfil embutido da iluminação da galeria';
+    add(raiz,new THREE.Mesh(geoDifusorGaleria,luzGaleria),0,3.141,z).name='Difusor fosco da galeria';
   }
 
   function estante(x,z) {
@@ -153,18 +176,13 @@ export function montarFarmacia(pai,{s,add,bloco,placa}) {
   }
   estante(-3.56,-9.55);
 
-  const caixa=add(internos,grupo('Balcão de atendimento da farmácia'),2.64,0,-9.94);
+  const caixaDetalhe=kit.balcaoFarmacia(internos);
+  const caixa=caixaDetalhe.raiz;
+  caixa.position.set(2.64,0,-9.94);
   caixa.rotation.y=-Math.PI/2;
-  peca(caixa,2.08,.92,.80,0,.465,0,'pintura',verde,true);
-  peca(caixa,2.15,.068,.868,0,.958,0,'pedraVinicola',marfim,true);
-  peca(caixa,2.09,.104,.066,0,.126,.405,'madeiraClara',pinho);
-  cubos(caixa,Array.from({length:11},(_,i)=>[(i-5)*.178,.461,.418,.051,.54,.026,pinho]));
-  for(const [x,y] of [[-.911,.166],[.911,.166],[-.911,.767],[.911,.767]])
-    kit.cx(caixa,x,y,.444,.055,.055,.022,bronze,'metal');
-  painel(caixa,1.45,.185,0,.767,.439,'ATENDIMENTO','ITENS DE EXIBIÇÃO');
-  const caixaDetalhe=kit.caixaFarmacia(caixa);
+  caixaDetalhe.atualizar(0,0);
   registro(caixaDetalhe.abrir,'abrirFarmacia','caixa',1.63,-9.94,'Abrir atendimento da farmácia');
-  ob(fixos,2.64,-9.94,.88,2.17);
+  ob(fixos,2.64,-9.94,.94,2.17);
 
   // Sala expositiva separada por painéis, com passagem central de 2,38 m.
   for(const lado of [-1,1]){
@@ -176,11 +194,15 @@ export function montarFarmacia(pai,{s,add,bloco,placa}) {
     ob(fixos,x,-11.36,3.25,.14);
   }
   painel(raiz,2.13,.30,0,2.68,-11.30,'GALERIA FARMACÊUTICA','MODELOS DIDÁTICOS');
-  painel(raiz,2.38,.31,0,2.78,fundo+.104,'CIÊNCIA, QUALIDADE E CUIDADO','EXPOSIÇÃO EM ESCALA SIMPLIFICADA');
+  // Uma face por circulação, abaixo do forro e acima da verga móvel das portas.
+  painel(raiz,3.44,.252,0,3.002,fundo+.119,'ALA DE PRODUÇÃO FARMACÊUTICA','CULTIVO · PURIFICAÇÃO · UTILIDADES')
+    .name='Letreiro do acesso à produção farmacêutica';
+  painel(raiz,3.44,.252,0,3.002,fundo-.119,'VOLTA À GALERIA','FARMÁCIA · ATENDIMENTO',Math.PI)
+    .name='Letreiro do retorno à galeria farmacêutica';
 
   const exposicoes=[
     {x:-2.80,z:-12.29,id:'biorreator',titulo:'Biorreator',sub:'Volumetria em corte'},
-    {x:-2.80,z:-13.99,id:'purificacao',titulo:'Filtração',sub:'Cartuchos cenográficos'},
+    {x:-3.00,z:-13.99,id:'purificacao',titulo:'Filtração',sub:'Cartuchos cenográficos'},
     {x:2.80,z:-12.29,id:'liofilizador',titulo:'Liofilização',sub:'Câmara ilustrativa'},
     {x:2.80,z:-13.99,id:'controle',titulo:'Controle de qualidade',sub:'Bandeja ilustrativa'},
     {x:0,z:-14.35,id:'frio',titulo:'Câmara fria',sub:'Vitrine didática fechada'},
@@ -194,13 +216,18 @@ export function montarFarmacia(pai,{s,add,bloco,placa}) {
     painel(g,1.22,.207,0,.221,.374,titulo,sub);
     const o=kit.dispositivo(g,id);
     const visor=kit.painel(g,0,.667,.424,.322,.114,'VITRINE DIDÁTICA');
-    const interagir=kit.botao(g,.527,.679,.445,0x9bbda0,'Inspecionar · '+titulo,.121);
+    kit.cx(g,.451,.625,.398,.390,.151,.109,ferro,'metal').name='Caixa dos comandos da vitrine';
+    kit.cx(g,.451,.548,.368,.288,.090,.148,ferro,'metal').name='Suporte preso à bancada';
+    const interagir=kit.botao(g,.553,.679,.445,0xd6a662,'Inspecionar · '+titulo,.118);
+    const operar=kit.botao(g,.350,.679,.445,0x68b79d,'Demonstração visual · '+titulo,.118);
     const sinal=kit.por(g,'esfera',-.554,.674,.446,.063,.058,.026,ledOff);
     sinal.name='Indicador da vitrine · '+titulo;
     const recuo=id==='purificacao'?1.61:id==='liofilizador'?1.26:1.12;
     registro(interagir,'demonstrarFarmacia',id,
-      x===0?.49:x-Math.sign(x)*recuo,x===0?z+1.54:z+(x<0?-.37:.37),'Inspecionar '+titulo);
-    pecasExpostas.set(id,{o,visor,interagir,sinal,v:0,ultimo:''});
+      x===0?.553:x-Math.sign(x)*recuo,x===0?z+1.54:z+(x<0?-.55:.55),'Abrir ou fechar: '+titulo);
+    registro(operar,'demonstrarFarmacia','operar-'+id,
+      x===0?.35:x-Math.sign(x)*recuo,x===0?z+1.54:z+(x<0?-.35:.35),'Ligar ou desligar a demonstração: '+titulo);
+    pecasExpostas.set(id,{o,visor,interagir,operar,sinal,v:0,ultimo:'',ligada:true,distanciaX:centro+x,distanciaZ:z});
     // Side displays reserve the full visible sweep of the doors. The main corridor is >2 m wide.
     if(id==='frio')ob(fixos,.0,z+.402,1.44,1.61);
     else if(id==='purificacao')ob(fixos,x+.480,z,1.54,1.48);
@@ -209,10 +236,46 @@ export function montarFarmacia(pai,{s,add,bloco,placa}) {
     else ob(fixos,x+.167,z,1.18,1.48);
   }
 
+  const ala=montarAlaFarmacia({raiz,internos,add,peca,painel,janela,ob,fixos,kit,registro,pecasExpostas,ledOff,inicio:fundo});
+  const acoesHigiene=new Map();
+  for(const [x,z,d] of [[3.42,-25.78,1.02],[3.4,-31.3,.94]])ob(fixos,x,z,.66,d);
+  const binsRobo=HIGIENE_PONTOS_LIXEIRA.farmacia.map(({x,z,alcance:r})=>[x-r,x+r,z-r,z+r]);
+  const pisoLivre=(x,z)=>{
+    const em=([a,b,c,d])=>x>a-RAIO_ROBO&&x<b+RAIO_ROBO&&z>c-RAIO_ROBO&&z<d+RAIO_ROBO;
+    // Nas duas passagens técnicas o robô muda de faixa fora do curso das folhas.
+    const naSoleira=Math.abs(z+21.03)<.44||Math.abs(z+26.55)<.44;
+    return (!naSoleira||Math.abs(x-centro)<.77)&&!fixos.some(em)&&!binsRobo.some(em)
+      &&!(s.farmacia?.decoracoes?.plantas&&plantasColisao.some(em))&&!(s.farmacia?.decoracoes?.vitrine&&vitrineColisao.some(em));
+  };
+  const podeAtravessar=(x,z)=>!portasParaRobo.some(p=>
+    p.bloqueia(x,z)||p.bloqueia(x,z-.115)||p.bloqueia(x,z+.115));
+  const servicoRobo=criarServicoRobo(s,'farmacia',{ativo:roboAtivo});
+  const zonasRobo=[
+    {idRobo:'farmacia-recepcao',nome:'Robô da recepção e galeria da farmácia',grade:{limites:[-3.96,3.96,-14.49,-8.19],base:[-.11,-8.83],passo:.49,livre:pisoLivre}},
+    {idRobo:'farmacia-tecnica',nome:'Robô da ala técnica farmacêutica',grade:{limites:[-3.96,3.96,-32.64,-15.17],base:[.14,-30.46],passo:.45,livre:pisoLivre}},
+    {idRobo:'farmacia-biologica',nome:'Robô dedicado à área biológica',grade:{limites:[-3.96,3.96,-36.09,-33.39],base:[.26,-35.77],livre:pisoLivre}},
+  ].map(cfg=>({...cfg,instalado:()=>roboLimpezaInstalado(s,cfg.idRobo),aoPassar:servicoRobo}));
+  const higiene=montarHigiene(internos,{nome:'Higiene da ala farmacêutica',offsetX:centro,
+    pontos:[
+      {id:'filtro-hepa',pos:[0,3.34,-17.55]},
+      {id:'filtro-hepa',pos:[0,3.34,-23.03]},
+      {id:'filtro-hepa',pos:[0,3.34,-28.54]},
+      {id:'posto-higiene',pos:[3.42,0,-25.78],giro:-Math.PI/2,rotulo:'Usar posto de higienização'},
+      {id:'cabine-uv',pos:[3.40,0,-31.30],giro:-Math.PI/2,rotulo:'Abrir ou fechar cabine UV'},
+    ],
+    patrulhas:zonasRobo,podePassar:podeAtravessar,
+    registrar(obj,cfg,acionar){
+      if(!cfg.rotulo)return;
+      const id='higiene-'+cfg.id;
+      registro(obj,'demonstrarFarmacia',id,1.81,cfg.pos[2],cfg.rotulo);
+      acoesHigiene.set(id,acionar);
+    },
+  });
+
   const paineis=add(raiz,grupo('Decoração da farmácia · Painéis'),0,0,0);
   for(const [i,[titulo,sub]] of murais.entries()){
-    const x=i===0?-4.308:i===1?4.308:0;
-    const z=i===2?fundo+.11:-11.70;
+    const x=i===0?-4.308:i===1?4.308:2.85;
+    const z=i===2?-11.24:-11.70;
     const rot=i===0?Math.PI/2:i===1?-Math.PI/2:0;
     painel(paineis,1.85,.44,x,2.40,z,titulo,sub,rot);
   }
@@ -244,23 +307,23 @@ export function montarFarmacia(pai,{s,add,bloco,placa}) {
   let ultimaChave='',tAnterior=null,estadoUltimo=null;
   function atualizarPaineis(){
     const atual=s.farmacia??{},casos=Object.values(atual.lotes??{});
-    const obs=casos.filter(l=>l.fase==='observacao').length,ql=casos.filter(l=>l.fase==='qualidade').length;
     const fila=casos.filter(l=>l.fase==='fila').length;
-    const instalados=[...pecasExpostas.keys()].map(id=>+Boolean(atual.equipamentos?.[id])).join('');
-    const assinatura=[obs,ql,fila,instalados,mostrando,feedbackCaixa>.08].join('|');
-    if(estadoUltimo===assinatura)return;
-    estadoUltimo=assinatura;
-    const statusCaixa=feedbackCaixa>.08?'Consulta solicitada':fila?'Fila no acervo':'Atendimento da galeria';
-    caixaDetalhe.tela.exibir(statusCaixa,casos.length===1?'1 caso didático no painel':casos.length+' casos didáticos no painel',feedbackCaixa>.08?'ativo':'normal');
-    let i=0;
-    for(const [id,b] of pecasExpostas){
-      const ligado=instalados[i++]==='1',ativo=ligado&&((obs>0&&id==='biorreator')||(ql>0&&id==='controle'));
-      b.ativo=ativo;
-      const aberto=mostrando===id;
-      b.visor.exibir(aberto?'Inspeção aberta':ativo?'Indicador ativo':ligado?'Modelo instalado':'Em exposição',
-        'Toque para alternar a vista',aberto?'aberto':ativo?'ativo':'normal');
-      b.sinal.material=aberto||ativo||ligado?ledOn:ledOff;
+    const assinatura=[casos.length,fila,feedbackCaixa>.08].join('|');
+    if(estadoUltimo!==assinatura){
+      estadoUltimo=assinatura;
+      const statusCaixa=feedbackCaixa>.08?'Consulta solicitada':fila?'Fila no acervo':'Atendimento da galeria';
+      caixaDetalhe.tela.exibir(statusCaixa,casos.length===1?'1 caso didático no painel':casos.length+' casos didáticos no painel',feedbackCaixa>.08?'ativo':'normal');
     }
+    for(const [id,b] of pecasExpostas)atualizarPainelMaquina(id,b);
+  }
+  function atualizarPainelMaquina(id,b){
+    const {rodando,inspecao,bloqueio}=estadoOperacaoFarmacia(id,b.v,b.ligada,mostrando===id);
+    const instalado=Boolean(s.farmacia?.equipamentos?.[id]);
+    const estado=rodando?'ativo':inspecao?'aberto':'normal';
+    const texto=bloqueio?'Pausa na inspeção':rodando?'Demonstração ativa':inspecao?'Inspeção aberta':instalado?'Modelo instalado':'Demonstração desligada';
+    if(texto===b.ultimo)return; b.ultimo=texto;
+    b.visor.exibir(texto,b.sub??'Verde: demonstração · Âmbar: inspeção',estado);
+    b.sinal.material=bloqueio||inspecao&&!rodando?ledPausa:rodando||instalado?ledOn:ledOff;
   }
   function sincronizar(){
     purificador.sincronizar(s.infraestrutura?.purificadorFarmacia);
@@ -284,42 +347,77 @@ export function montarFarmacia(pai,{s,add,bloco,placa}) {
       feedbackCaixa=1;caixaDetalhe.atualizar(1,tAnterior??0);atualizarPaineis();return true;
     }
     if(item?.acao==='abrirFarmacia'&&id==='catalogo')return true;
-    if(!pecasExpostas.has(id)||item?.acao&&item.acao!=='demonstrarFarmacia')return false;
-    mostrando=mostrando===id?null:id;
-    const b=pecasExpostas.get(id);
-    b.interagir.position.z=b.interagir.userData.zOriginal-.013;
+    if(id==='purificador-ar')return purificador.alternar?.()??false;
+    if(acoesHigiene.has(id))return acoesHigiene.get(id)();
+    if(id==='area-biosseguranca')return ala.salaBio.acionar('visor');
+    if(id==='operar-area-biosseguranca')return ala.salaBio.acionar('operacao');
+    if(typeof id!=='string'||item?.acao&&item.acao!=='demonstrarFarmacia')return false;
+    const operacao=id.startsWith('operar-'), chave=operacao?id.slice(7):id;
+    const b=pecasExpostas.get(chave);
+    if(!b||(!operacao&&!b.interagir))return false;
+    if(operacao)b.ligada=!b.ligada;
+    else mostrando=mostrando===id?null:id;
+    const botao=operacao?b.operar:b.interagir;
+    if(botao)botao.position.z=botao.userData.zOriginal-.013;
+    b.proximo=0;
     atualizarPaineis();return true;
   }
   sincronizar();
   return {
     raiz,colisoes,botoes,acionar,sincronizar,
+    robosHigiene:higiene.robos,roboHigiene:higiene.buscarRobo,agentesRobos:()=>higiene.robos.map(o=>o.agente),
     detalhes(mostrar){internos.visible=mostrar;},
-    tick(anim){
+    tick(anim,visual=visualFarmacia(anim),jogador){
       if(!anim?.camera)return;
       const p=anim.camera.position,t=anim.t??0;
-      raiz.visible=(p.x-centro)**2+(p.z+11.4)**2<34**2;
+      raiz.visible=(p.x-centro)**2+(p.z-Math.max(FUNDO_ALA_FARMACIA,Math.min(-7.8,p.z)))**2<34**2;
       const dt=Math.max(0,Math.min(.10,anim.dt??(tAnterior==null?0:t-tAnterior)));
       tAnterior=t;
+      higiene.tickRobos(anim,jogador,roboAtivo());
       if(!raiz.visible||!internos.visible)return;
+      ala.atualizarVisibilidade(p.z,visual.perfil.alcanceZona);
+      higiene.tick(anim,jogador,{atualizarRobos:false});
+      ala.salaBio.tick(anim);
       if(feedbackCaixa>.002){
         feedbackCaixa=Math.max(0,feedbackCaixa-dt*1.37);
         caixaDetalhe.atualizar(feedbackCaixa,t);
         if(feedbackCaixa<=.08)atualizarPaineis();
       }
+      const pertoPurificador=(p.x-(centro+1.95))**2+(p.z-fundo)**2;
+      purificador.tick?.({...anim,...detalheEquipamentoFarmacia(visual,pertoPurificador)});
       for(const [id,b] of pecasExpostas){
-        const alvo=mostrando===id?1:0;
-        if(Math.abs(b.v-alvo)>.001||b.ativo){
-          b.v=THREE.MathUtils.lerp(b.v,alvo,1-Math.exp(-7.5*dt));
-          if(Math.abs(b.v-alvo)<.002)b.v=alvo;
-          b.o.atualizar(b.v,t,b.ativo);
-          b.sinal.scale.set(.063*(b.ativo?1+.12*Math.sin(t*4):1),.058,.026);
+        if(b.grupoZona?.visible===false){
+          b.proximo=0;b.ultimoT=null;
+          continue;
         }
-        const z=b.interagir.userData.zOriginal;
-        if(b.interagir.position.z!==z)b.interagir.position.z=Math.min(z,b.interagir.position.z+dt*.085);
+        const alvo=mostrando===id?1:0;
+        const distancia=(p.x-b.distanciaX)**2+(p.z-b.distanciaZ)**2;
+        const opt=detalheEquipamentoFarmacia(visual,distancia);
+        const deveAnimar=b.ligada&&distancia<=(visual.perfil.alcanceZona+2.9)**2;
+        const mudou=b.perfilFx!==opt.efeitos||b.nivelFx!==opt.nivel||b.ligadaAnterior!==deveAnimar||b.acessoAnterior!==alvo;
+        const estado=estadoOperacaoFarmacia(id,b.v,deveAnimar,alvo===1);
+        const pendente=Math.abs(b.v-alvo)>.001||estado.rodando||mudou;
+        if(pendente&&(mudou||!opt.hz||t>=(b.proximo??0))){
+          const passo=b.ultimoT==null?dt:Math.max(dt,Math.min(.24,t-b.ultimoT));
+          b.ultimoT=t;b.proximo=opt.hz?t+1/opt.hz:0;b.perfilFx=opt.efeitos;b.nivelFx=opt.nivel;
+          b.ligadaAnterior=deveAnimar;b.acessoAnterior=alvo;
+          b.v=THREE.MathUtils.lerp(b.v,alvo,1-Math.exp(-7.5*passo));
+          if(Math.abs(b.v-alvo)<.002)b.v=alvo;
+          b.o.atualizar(b.v,t,deveAnimar,{...opt,abrindo:alvo===1});
+          atualizarPainelMaquina(id,b);
+          const pulso=estado.rodando&&opt.efeitos?1+.12*Math.sin(t*4):1;
+          b.sinal.scale.set((b.didatico?.039:.063)*pulso,b.didatico?.039:.058,b.didatico?.020:.026);
+        }
+        for(const tecla of [b.interagir,b.operar]){
+          if(!tecla)continue;
+          const z=tecla.userData.zOriginal;
+          if(tecla.position.z!==z)tecla.position.z=Math.min(z,tecla.position.z+dt*.085);
+        }
       }
     },
     dispose(){
-      const geo=new Set(), mats=new Set([vidro,glase,luz,ledOn,ledOff,pinturaInst]);
+      higiene.dispose();
+      const geo=new Set(), mats=new Set([vidro,glase,luz,luzGaleria,forroGaleria,ledOn,ledPausa,ledOff,pinturaInst]);
       raiz.traverse(o=>{
         if(o.isInstancedMesh) o.dispose();
         if(o.geometry) geo.add(o.geometry);

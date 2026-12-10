@@ -295,10 +295,10 @@ export function bomba({ getLigada = () => false, getVazao = () => 0, maquina = n
   return g;
 }
 
-export function tubo(pontos, { raio = 0.035, getFluxo = () => 0, getCor = () => 0xd9c27a, chave = 'inox', nParticulas = 22, nome = 'Tubo', vidro = false, flanges = true } = {}) {
+export function tubo(pontos, { raio = 0.035, getFluxo = null, getCor = () => 0xd9c27a, chave = 'inox', nParticulas = 22, nome = 'Tubo', vidro = false, flanges = true, segmentos = Math.max(18,pontos.length*14), lados = 12 } = {}) {
   const g = grupo(nome);
   const curva = new THREE.CatmullRomCurve3(pontos, false, 'catmullrom', 0.06);
-  const t = malha(new THREE.TubeGeometry(curva, Math.max(18, pontos.length * 14), raio, 12, false), vidro ? 'vidro' : chave);
+  const t = malha(new THREE.TubeGeometry(curva, segmentos, raio, lados, false), vidro ? 'vidro' : chave);
   t.userData.casca = !vidro;
   g.add(t);
   if (flanges && !vidro && raio >= 0.02) {
@@ -312,12 +312,17 @@ export function tubo(pontos, { raio = 0.035, getFluxo = () => 0, getCor = () => 
       g.add(fl);
     }
   }
+  g.userData.curva = curva;
+  // Peças estáticas nunca têm fluxo. Não crie uma malha de partículas para
+  // elas: de longe, antes do primeiro tick, as instâncias ficavam na origem.
+  if (!getFluxo || nParticulas <= 0) return g;
   const geo = new THREE.SphereGeometry(raio * 0.56, 8, 6);
   const inst = new THREE.InstancedMesh(geo, material('liquido', undefined, getCor()), nParticulas);
   inst.userData.matKey = 'liquido';
   inst.userData.cor = getCor();
   inst.frustumCulled = false;
   inst.castShadow = false;
+  inst.visible = false;
   g.add(inst);
   const m4 = new THREE.Matrix4();
   const p = new THREE.Vector3();
@@ -341,7 +346,6 @@ export function tubo(pontos, { raio = 0.035, getFluxo = () => 0, getCor = () => 
     }
     inst.instanceMatrix.needsUpdate = true;
   });
-  g.userData.curva = curva;
   return g;
 }
 

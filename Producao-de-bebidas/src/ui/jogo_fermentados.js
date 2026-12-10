@@ -1,3 +1,4 @@
+import {custoOperacionalSetor} from '../sim/verba_setores.js';
 
 import {h} from './dom.js';
 import {CSS_VITRINE_PRACA,iconeAcaoPraca,miniaturaProdutoPraca} from './jogo_fermentados_visuais.js';
@@ -76,20 +77,21 @@ function produzir(jogo,s,f) {
       (pendente?'A estação está ocupada. O próximo lote espera na fila; os insumos são reservados agora.':'A estação está livre.')),
     linha(btn(pendente?'Colocar na fila':'Iniciar lote',acao(jogo,()=>iniciarLoteFermentado(s,id),
       'Confira os insumos, a estação, o estoque e a fila.'),'iniciar-'+id,!plano.pode)),
-    h('hr',{}),h('h4',{},'Lotes da fábrica'),
+    h('hr',{}),h('h4',{},'Lotes da oficina'),
     trabalhos.length?grade(...trabalhos):p('Nenhum lote ativo nem em espera. O tempo avança durante a visita, não no menu de gestão.'),
     linha(btn('Ver estoques da praça',()=>jogo.irTab('praca'),'ver-praca')));
 }
 function equipar(jogo,s,f) {
-  return card('Equipamentos da fábrica',p('Cada estação opera um lote por vez e tem sua própria fila. Estações diferentes trabalham ao mesmo tempo.'),
+  const modelos={padaria:'padaria-forno',laticinios:'laticinios-cuba',vegetais:'lavadora-vegetais',macerador:'macerador-licores'};
+  return card('Equipamentos da oficina',p('Cada estação opera um lote por vez e tem sua própria fila. Estações diferentes trabalham ao mesmo tempo.'),
     grade(...Object.entries(M).map(([id,d])=>item(d.nome,d.descricao,
-      btn(f.maquinas[id]?'Instalado':'Instalar · '+dinheiro(d.custo),acao(jogo,()=>comprarMaquinaFermentados(s,id),'Não foi possível instalar a estação.'),'maquina-'+id,
-        !!f.maquinas[id]||s.caixa<d.custo)))));
+      linha(btn(f.maquinas[id]?'Instalado':'Instalar · '+dinheiro(d.custo),acao(jogo,()=>comprarMaquinaFermentados(s,id),'Não foi possível instalar a estação.'),'maquina-'+id,
+        !!f.maquinas[id]||s.caixa<d.custo),h('a',{class:'bt mini',href:'?catalogo=1&modelo=jogo-oficina-'+modelos[id],target:'_blank',rel:'noopener'},'Ver modelo 3D'))))));
 }
 function insumos(jogo,s,f) {
   return card('Comprar insumos',grade(...Object.entries(I).map(([id,d])=>item(d.nome,
     falta(f.ingredientes[id]??0,'unidade em estoque','unidades em estoque'),
-    btn('Comprar '+d.quantidade+' · '+dinheiro(d.preco),acao(jogo,()=>comprarIngredienteFermentado(s,id),'Não foi possível comprar este insumo.'),'insumo-fermentado-'+id,s.caixa<d.preco)))));
+    btn('Comprar '+d.quantidade+' · '+dinheiro(custoOperacionalSetor(s,'fabrica',d.preco)),acao(jogo,()=>comprarIngredienteFermentado(s,id),'Não foi possível comprar este insumo.'),'insumo-fermentado-'+id,s.caixa<custoOperacionalSetor(s,'fabrica',d.preco))))));
 }
 function horta(jogo,s,f) {
   const beds = canteirosHorta(s), cultivos = f.cultivos;
@@ -104,7 +106,7 @@ function horta(jogo,s,f) {
       linha(h('label',{for:'horta-cultura'},'O que plantar?',h('select',{id:'horta-cultura',name:'horta-cultura',autocomplete:'off','data-jogo-foco':'horta-cultura',
         onchange:e=>{escolhas[foco.id]=e.target.value;jogo.render();jogo.focar('horta-cultura');}},
         ...Object.entries(I).filter(([,d])=>d.cultivo).map(([id,d])=>h('option',{value:id,selected:id===escolhido},d.nome)))),
-      btn('Plantar · '+dinheiro(d.cultivo.custo),acao(jogo,()=>plantarIngrediente(s,foco.id,escolhido),'Confira o saldo e se o canteiro está livre.'),'plantar-'+foco.id,s.caixa<d.cultivo.custo)),
+      btn('Plantar · '+dinheiro(custoOperacionalSetor(s,'fabrica',d.cultivo.custo)),acao(jogo,()=>plantarIngrediente(s,foco.id,escolhido),'Confira o saldo e se o canteiro está livre.'),'plantar-'+foco.id,s.caixa<custoOperacionalSetor(s,'fabrica',d.cultivo.custo))),
     p(bonusColheitaPlantacao(s,d.cultivo.rendimento,'horta')+' un. por colheita · '+relogio(d.cultivo.duracao,0)+' de cultivo no jogo.'),
     grade(...beds.map(b=>{
       const c=cultivos[b.id], ativo=b.id===foco.id;
@@ -116,14 +118,31 @@ function horta(jogo,s,f) {
 export function painelFabrica(jogo,s) {
   const f=s.fermentados;
   const aba=jogo.filtroFermentados??'lotes';
-  return h('div',{class:'jogo-pilha'},card('Fábrica de fermentados',
+  return h('div',{class:'jogo-pilha'},card('Oficina de fermentados',
     p('Pães, laticínios, vegetais de fermentação láctica e licores por maceração. Os processos são simulados, não são receitas para preparo real.'),
-    linha(btn('Visitar fábrica em 3D',()=>jogo.visitar('fabrica'),'visitar-fabrica'))),
-    h('div',{class:'jogo-compras-tabs',role:'group','aria-label':'Áreas da fábrica'},
-      botaoAba(jogo,'Produção','lotes'),botaoAba(jogo,'Insumos e cultivos','insumos'),botaoAba(jogo,'Equipamentos','maquinas')),
+    linha(btn('Visitar a oficina em 3D',()=>jogo.visitar('fabrica'),'visitar-fabrica'),btn('Limpeza da oficina',()=>{jogo.irTab('higiene');jogo.focar('higiene-manual-oficina');},'ir-limpeza-oficina'))),
+    h('div',{class:'jogo-compras-tabs',role:'group','aria-label':'Áreas da oficina'},
+      botaoAba(jogo,'Produção','lotes'),botaoAba(jogo,'Insumos e cultivos','insumos'),botaoAba(jogo,'Equipamentos','maquinas'),botaoAba(jogo,'Referências','referencias')),
     aba==='insumos'?painelExpansaoPlantacao(jogo,s,'horta'):null,
     aba==='insumos'?horta(jogo,s,f):null,
-    aba==='insumos'?insumos(jogo,s,f):aba==='maquinas'?equipar(jogo,s,f):produzir(jogo,s,f));
+    aba==='insumos'?insumos(jogo,s,f):aba==='maquinas'?equipar(jogo,s,f):aba==='referencias'?referenciasOficina():produzir(jogo,s,f));
+}
+const fontesOficina=[
+  ['Padaria','Amassar, porcionar e assar. Os sanduíches são montados com ingredientes já produzidos.',
+    ['MIWE · Forno profissional','https://www.miwe.de/us-en/produkte/produktion/backoefen/stikken-wagenbackoefen/miwe-roll-in-eplus-3-0.php'],
+    ['Esmach · Amassadeiras e divisoras','https://www.esmach.com/en/about/']],
+  ['Laticínios','Fermentados lácteos, separação da coalhada e maturação de queijos.',
+    ['Tetra Pak · Produtos lácteos fermentados','https://dairyprocessinghandbook.tetrapak.com/chapter/fermented-milk-products'],
+    ['Tetra Pak · Cuba de queijo fresco','https://www.tetrapak.com/pt-br/solutions/integrated-solutions-equipment/processing-equipment/curd-making/Fresh-Cheese-Vat-Paddles']],
+  ['Conservas','Preparar os vegetais e usar a linha de potes. No jogo, picles e chucrute são fermentados.',
+    ['KRONEN · Lavagem e preparo de vegetais','https://www.kronen.eu/en/press-information/a-traditional-company-uses-kronen-machines-for-efficient-fresh-cut-processes']],
+  ['Licores','Macerar frutas ou jambú em base já pronta, filtrar e engarrafar. Não se produz álcool nessa linha.',
+    ['Tenco · Envasadora para bebidas e licores','https://www.tenco.it/en/macchina/enolmatic_/']],
+];
+function referenciasOficina(){
+  return card('Referências da oficina',p('As fotos são dos fabricantes e serviram de referência. As máquinas do jogo são modelos 3D próprios. Não use os tempos ou ajustes da simulação como instrução de produção.'),
+    grade(...fontesOficina.map(([nome,nota,...links])=>item(nome,nota,h('div',{class:'jogo-acoes'},
+      ...links.map(([texto,url])=>h('a',{class:'bt mini',href:url,target:'_blank',rel:'noopener noreferrer'},texto)))))));
 }
 function produtoVitrine(jogo,s,status,id,d) {
   const f=s.fermentados;
@@ -137,7 +156,7 @@ function produtoVitrine(jogo,s,status,id,d) {
         h('span',{},(d.revenda?'Depósito: ':'Fábrica: '),h('b',{},pronto)),h('span',{},'Vitrine: ',h('b',{},exposto))),
       h('small',{class:'praca-produto-preco'},porUnidade)),
     h('div',{class:'praca-produto-comandos'},
-      d.revenda&&btn('Comprar '+d.revenda.qtd+' · '+dinheiro(d.revenda.custo),
+      d.revenda&&btn('Comprar '+d.revenda.qtd+' · '+dinheiro(custoOperacionalSetor(s,'praca',d.revenda.custo)),
         acao(jogo,()=>comprarBebidaPraca(s,id),'Confira o saldo e o espaço do depósito da Praça.'),
         'fornecedor-praca-'+id,!podeComprarBebidaPraca(s,id),'fornecedor'),
       linha(btn('Repor '+(qtdRepor||'vitrine'),acao(jogo,()=>reporPraca(s,id,qtdRepor),'O estoque acabou ou a vitrine está cheia.'),'repor-praca-'+id,!qtdRepor,'repor'),

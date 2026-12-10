@@ -1,5 +1,7 @@
 import { avaliarCompra,registrarAvaliacaoCliente } from './avaliacoes_clientes.js';
 import {duracaoOficina} from './infraestrutura.js';
+import {custoOperacionalSetor,fatorOperacional} from './verba_setores.js';
+import { estadoHigieneSetor,impactoHigieneSetor,sujarSetor } from './higiene_setores.js';
 import {manejoCampo,somarInsumoOficina,injetarQualidade,retirarQualidade} from './agro_vinicola.js';
 import { registrarDespesa, registrarProducao } from './relatorios_vinicola.js';
 import { bonusColheitaPlantacao,nivelExpansaoPlantacao } from './expansao_plantacao.js';
@@ -35,10 +37,10 @@ export const INGREDIENTES_FERMENTADOS = {
 };
 
 export const MAQUINAS_FERMENTADOS = {
-  padaria:{nome:'Linha de panificação',custo:390,descricao:'Misturadora e forno para preparar e assar a massa fermentada.'},
-  laticinios:{nome:'Linha de laticínios',custo:620,descricao:'Cuba para bebidas lácteas e iogurte ou para coagulação e dessoragem do queijo.'},
-  vegetais:{nome:'Linha de vegetais',custo:340,descricao:'Bancada de preparo e recipientes de fermentação láctica dos vegetais.'},
-  macerador:{nome:'Linha de maceração',custo:520,descricao:'Recipientes de infusão para extrair cor, aroma e sabor de frutos e ervas.'},
+  padaria:{nome:'Linha de panificação',custo:390,descricao:'Linha de preparo da massa, divisão em porções e assamento. Inclui posto de montagem para sanduíches.'},
+  laticinios:{nome:'Linha de laticínios',custo:620,descricao:'Equipamentos de preparo, cuba, dessoragem e acabamento de iogurtes, kefir, leite fermentado e queijo.'},
+  vegetais:{nome:'Linha de vegetais',custo:340,descricao:'Recepção e lavagem dos vegetais, bancada de preparo e linha de potes para picles e chucrute.'},
+  macerador:{nome:'Linha de maceração',custo:520,descricao:'Infusão de frutas e ervas, filtração e envase. Usa a base alcoólica pronta, sem destilação.'},
 };
 
 export const CATEGORIAS_PRODUTOS_PRACA = Object.freeze({
@@ -130,7 +132,7 @@ const inteiro = (n,max=MAX_ESTOQUE) => Number.isFinite(n) ? Math.max(0,Math.min(
 const moeda = n => Math.round(n*100)/100;
 const hoje = s => Math.max(1,inteiro(s.dia,1e8));
 const limite = (s,p) => Math.max(1,Math.floor(escalaJornada(s)*(AMPLIACOES_PRACA[p.nivel].limiteDiario +
-  Object.entries(DECORACOES_PRACA).reduce((bonus,[id,d]) => bonus+(p.decoracoes[id] ? d.bonus : 0),0))));
+  Object.entries(DECORACOES_PRACA).reduce((bonus,[id,d]) => bonus+(p.decoracoes[id] ? d.bonus : 0),0))*fatorOperacional(s,'praca')));
 const relogio = s => Math.max(0,Number.isFinite(s.tempo) ? s.tempo : 0);
 export const CANTEIROS_HORTA = ['trigo','pepino','repolho','jambu','jabuticaba','amora','acerola',
   'trigo','pepino','repolho','jabuticaba','acerola','jambu'].map((sugestao,i)=>({
@@ -252,7 +254,7 @@ export function estadoPraca(s) {
 
 export function comprarIngredienteFermentado(s,id) {
   const f = dados(s), d = item(INGREDIENTES_FERMENTADOS,id);
-  if (!d || f.ingredientes[id]+d.quantidade > MAX_ESTOQUE || !pagar(s,d.preco,d.nome)) return false;
+  if (!d || f.ingredientes[id]+d.quantidade > MAX_ESTOQUE || !pagar(s,custoOperacionalSetor(s,'fabrica',d.preco),d.nome)) return false;
   f.ingredientes[id] += d.quantidade;
   return true;
 }
@@ -261,7 +263,7 @@ export function plantarIngrediente(s,id,cultura=id) {
   const f = dados(s), leito = item(porCanteiro,id) ?? item(porCanteiro,leitoInicial(id));
   const d = item(INGREDIENTES_FERMENTADOS,cultura);
   if (!leito || leito.nivel>nivelExpansaoPlantacao(s,'horta') || !d?.cultivo || f.cultivos[leito.id] ||
-    !pagar(s,d.cultivo.custo,`Plantio · ${d.nome} (canteiro ${leito.numero})`)) return false;
+    !pagar(s,custoOperacionalSetor(s,'fabrica',d.cultivo.custo),`Plantio · ${d.nome} (canteiro ${leito.numero})`)) return false;
   f.cultivos[leito.id] = {cultura,prontoEm:relogio(s)+d.cultivo.duracao*manejoCampo(s,cultura).multiplicadorTempo};
   return true;
 }
@@ -271,7 +273,7 @@ export function colherIngrediente(s,id) {
   if (!leito || leito.nivel>nivelExpansaoPlantacao(s,'horta')) return false;
   const cultivo = f.cultivos[leito.id], d = item(INGREDIENTES_FERMENTADOS,cultivo?.cultura);
   if (!d?.cultivo || (!novoId && cultivo.cultura!==id) || cultivo.prontoEm > relogio(s)) return false;
-  const unidades = Math.max(1,Math.round(bonusColheitaPlantacao(s,d.cultivo.rendimento,'horta')*manejoCampo(s,cultivo.cultura).multiplicadorRendimento));
+  const unidades = Math.max(1,Math.round(bonusColheitaPlantacao(s,d.cultivo.rendimento,'horta')*manejoCampo(s,cultivo.cultura).multiplicadorRendimento*fatorOperacional(s,'fabrica')));
   if (f.ingredientes[cultivo.cultura]+unidades > MAX_ESTOQUE) return false;
   somarInsumoOficina(f,cultivo.cultura,unidades,manejoCampo(s,cultivo.cultura).ajusteSensorial);
   delete f.cultivos[leito.id];
@@ -324,7 +326,8 @@ export function iniciarLoteFermentado(s,id) {
     peso+=qtd;
     f.estoque[componente]-=qtd;
   }
-  const pedido={id,duracao:duracaoOficina(s,id,d.duracao),qualidade:qualidadeLote(peso?qualidade/peso:0)};
+  const manutencao=1+impactoHigieneSetor(s,'oficina').atrasoManutencao;
+  const pedido={id,duracao:Math.ceil(duracaoOficina(s,id,d.duracao)*manutencao/fatorOperacional(s,'fabrica')),qualidade:qualidadeLote(peso?qualidade/peso:0)};
   if(plano.ativo||plano.fila.length) {
     f.filas??={};
     (f.filas[d.maquina]??=[]).push(pedido);
@@ -341,13 +344,13 @@ function iniciarProximo(f,maquina,quando) {
 
 export function podeComprarBebidaPraca(s,id) {
   const f=dados(s),revenda=item(PRODUTOS_FERMENTADOS,id)?.revenda;
-  return !!revenda && Number.isFinite(s.caixa) && s.caixa>=revenda.custo && f.estoque[id]+revenda.qtd<=MAX_ESTOQUE;
+  return !!revenda && Number.isFinite(s.caixa) && s.caixa>=custoOperacionalSetor(s,'praca',revenda.custo) && f.estoque[id]+revenda.qtd<=MAX_ESTOQUE;
 }
 
 export function comprarBebidaPraca(s,id) {
   if(!podeComprarBebidaPraca(s,id))return false;
   const f=dados(s),d=PRODUTOS_FERMENTADOS[id],{qtd,custo}=d.revenda;
-  if(!pagar(s,custo,'Revenda da praça: '+d.nome+' ('+qtd+' garrafas)'))return false;
+  if(!pagar(s,custoOperacionalSetor(s,'praca',custo),'Revenda da praça: '+d.nome+' ('+qtd+' garrafas)'))return false;
   f.estoque[id]+=qtd;
   return true;
 }
@@ -379,12 +382,13 @@ export function venderPraca(s,id,visita=null) {
   f.vitrine[id]--;
   p.atendidos++;
   p.vendidos[id]++;
+  sujarSetor(s,'praca',.0045);
   p.receita = moeda(p.receita+d.preco);
   vendasRecentes.set(s,{id:(ultimaVendaPraca(s)?.id ?? 0)+1,produto:id,tempo:relogio(s),preco:d.preco});
   s.caixa = moeda(s.caixa+d.preco);
   s.receita = moeda((s.receita ?? 0)+d.preco);
   if(p.atendidos%4===1||visita?.espera>=12) {
-    const base=avaliarCompra({canal:'praca',qualidade:75+qualidade,higiene:s.higiene,espera:visita?.espera,
+    const base=avaliarCompra({canal:'praca',qualidade:75+qualidade,higiene:estadoHigieneSetor(s,'praca').qualidade,espera:visita?.espera,
       ambiente:Object.values(p.decoracoes??{}).filter(Boolean).length*2});
     registrarAvaliacaoCliente(s,'praca',{...base,detalhe:d.nome+': '+base.detalhe});
   }
@@ -424,7 +428,9 @@ export function atualizarFermentados(s,{pracaLocal=false}={}) {
       if(lote.prontoEm>tempo||f.estoque[id]+d.rendimento>MAX_ESTOQUE)break;
       delete f.lotes[id];
       f.estoque[id]+=d.rendimento;
-      injetarQualidade(f.qualidadeEstoque??={},id,d.rendimento,lote.qualidade);
+      const penalidade=impactoHigieneSetor(s,'oficina').penalidadeQualidade;
+      injetarQualidade(f.qualidadeEstoque??={},id,d.rendimento,qualidadeLote((lote.qualidade??0)+penalidade));
+      sujarSetor(s,'oficina',.028);
       if(Array.isArray(s.movimentoDia?.producao))registrarProducao(s,'porções',d.nome,d.rendimento);
       anotar(s,d.nome+' pronto: '+d.rendimento+' porções no estoque da fábrica.');
       mudou=true;

@@ -49,7 +49,7 @@ function montarFormulario(jogo,s) {
     const tipos={cerveja:0xc18b2d,refrigerante:0xca612f,cachaca:0xddc897,hidromel:0xc88731,uisque:0xbd6f26,vodca:0xe0e7db,gim:0xc3d4c7,cafe:0x673d27};
     const tinta=id==='vinho'?vinicola.ESTILOS_VINICOLA[receita.querySelector('[name="estilo"]')?.value]?.cor:tipos[id];
     const anterior=amostraAtiva;
-    amostraAtiva=mostruarioVinho(perfil,tinta??0x8b4259,s.nome,id,{nomeSafra:nome.value.trim(),safra:s.dia});
+    amostraAtiva=mostruarioVinho(perfil,tinta??0x8b4259,s.nome,id,{nomeSafra:nome.value.trim(),safra:s.dia,estilo:id==='vinho'?receita.querySelector('[name="estilo"]')?.value:undefined});
     limpar(vista).append(previaAtiva.el);
     previaAtiva.mostrar(amostraAtiva);
     const geometria=new Set(), materiais=new Set();

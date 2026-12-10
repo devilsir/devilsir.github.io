@@ -4,7 +4,8 @@ import * as THREE from '../../vendor/three.module.js';
 import { grupo, aoAtualizar, atualizarArvore, piso, cilindro, tanque, valvula, bomba, agitador, queimador } from '../render/kit.js';
 import { malha } from '../render/temas.js';
 import { plantaCana, canavial, videira, vinhedo, plantaCevada, cevada, colmeiaLangstroth, florCampo, apiario, arbustoZimbro, zimbral, plantaLupulo, plantaAgave, mudaFrutifera } from './campo.js';
-import { moenda, moinho, desengacadeira, prensa, balanca, decantador, trocador, airlock, barris, tambor, estufa, alambique, coluna, carbonatador, envasadora } from './maquinas.js';
+import { moenda, moinho, desengacadeira, prensa, balanca, decantador, trocador, airlock, barris, tambor, estufa, alambique, coluna, carbonatador } from './maquinas.js';
+import { montarEnvasadoraCantina } from './maquinas/destilacao_envase.js';
 import { bequer, erlenmeyer, balaoFundoRedondo, balaoVolumetrico, proveta, tuboEnsaio, buretaVidro, pipeta, condensadorLiebig, frascoDrechsel, vidroRelogio, funilVidro, pisseta, suporteUniversal, chapaAgitadora, mantaAquecimento, peixinhoMagnetico, espatula, balancaAnalitica, phmetroBancada, refratometroBancada } from './vidrarias.js';
 import {
   kitasato, funilSeparacao, cristalizador, vialAmostra, dessecador, tuboNessler,
@@ -20,12 +21,25 @@ import { estacaoDescarte } from './lab/expansao_lab.js';
 import { ESCALA_NEUBAUER_MM, camaraNeubauer3D, microscopioOptico3D, espectrometroEDX, estacaoLevedura3D, celulasLevedura3D } from './micro_espectro.js';
 import { LISTA_CEPAS, CONTAMINANTES, elementosEDXParaAmostra } from '../sim/leveduras.js';
 
+import { CATEGORIAS_JOGO, MODELOS_FIXOS_JOGO, carregarModelosDoCampus, LINKS_CAMPUS } from './catalogo_jogo_campus.js';
+import { MODELOS_ANIMACOES_JOGO } from './catalogo_jogo_animacoes.js';
+import { MODELOS_LIVROS_JOGO } from './catalogo_jogo_livros.js';
+
+import { MODELOS_PRODUTOS_JOGO } from './catalogo_jogo_produtos.js';
+import { MODELOS_PERSONAGENS_JOGO } from './catalogo_jogo_personagens.js';
+
+import { MODELOS_OFICINA } from './catalogo_oficina.js';
+import { MODELOS_LIMPEZA } from './catalogo_limpeza.js';
+import { MODELOS_HORTA_JOGO } from './catalogo_jogo_horta.js';
+
 export const CATEGORIAS_CATALOGO = [
   { id: 'todos', nome: 'Todos', icone: '🧊' },
   { id: 'plantas', nome: 'Plantas & Mudas', icone: '🌱' },
   { id: 'equipamentos', nome: 'Equipamentos', icone: '⚙' },
-  { id: 'vidrarias', nome: 'Vidrarias & Lab', icone: '🧪' },
+  { id: 'vidrarias', nome: 'Laboratório e vidrarias', icone: '🧪' },
   { id: 'reagentes', nome: 'Reagentes (S/L/G)', icone: '⚗' },
+  { id: 'limpeza', nome: 'Limpeza', icone: '🧹' },
+  ...CATEGORIAS_JOGO.filter(({ id }) => id !== 'jogo-lab'),
 ];
 
 /** Cria estado mock completo dos instrumentos e controlador Lab3D para pré-visualização no catálogo. */
@@ -659,15 +673,19 @@ export const CATALOGO_MODELOS = [
   },
   {
     id: 'envasadora',
-    nome: 'Envasadora linear com garrafas',
-    categoria: 'equipamentos',
-    tags: ['envasadora', 'esteira', 'garrafa', 'envase', 'tampador'],
-    arquivo: 'src/estacoes/maquinas/destilacao_envase.js → envasadora()',
-    descricao: 'Linha de envase inox com esteira, guias laterais, bico enchedor, cabeçote tampador e garrafas rotuladas.',
-    padrao: { ligada: true },
-    controles: [{ id: 'ligada', tipo: 'toggle', label: 'Linha em operação' }],
+    aliases: ['jogo-cena-envasadora-da-cantina'],
+    nome: 'Envasadora da cantina',
+    categoria: 'jogo-producao',
+    tags: ['envasadora', 'esteira', 'garrafa', 'envase', 'tampador', 'rotuladora', 'cantina', 'modo jogo'],
+    arquivo: 'src/estacoes/maquinas/destilacao_envase.js → montarEnvasadoraCantina()',
+    descricao: 'A própria linha da cantina no modo jogo. A esteira transporta as garrafas pelas etapas de enchimento, fechamento e rotulagem.',
+    padrao: { ligada: true, contagem: 48 },
+    controles: [
+      { id: 'ligada', tipo: 'toggle', label: 'Linha em operação' },
+      { id: 'contagem', tipo: 'slider', label: 'Garrafas no visor', min: 0, max: 120, passo: 1 },
+    ],
     rotulador: true,
-    criar: (st) => envasadora({ getLigada: () => st.ligada, getCor: () => 0xd99b2e, getContagem: () => 48, getRotulo: () => st.rotulo }),
+    criar: (st) => montarEnvasadoraCantina({ getLigada: () => st.ligada, getContagem: () => st.contagem, getRotulo: () => st.rotulo }),
   },
 
   // ===================== VIDRARIAS E INSTRUMENTOS DE LABORATÓRIO (SiMoEns) =====================
@@ -1594,6 +1612,30 @@ export const CATALOGO_MODELOS = [
   },
 ];
 
+const idsLimpeza = new Set(['jogo-pia-adega','jogo-farmacia-purificador-ar']);
+const categoriaUnificada = item => item.id.startsWith('jogo-higiene-')||idsLimpeza.has(item.id)
+  ? {...item,categoriasExtras:['limpeza']} : item.categoria==='jogo-lab' ? {...item,categoria:'vidrarias'} : item;
+
+CATALOGO_MODELOS.push(...[...MODELOS_FIXOS_JOGO,...MODELOS_OFICINA,...MODELOS_LIMPEZA,...MODELOS_PRODUTOS_JOGO,...MODELOS_PERSONAGENS_JOGO,...MODELOS_HORTA_JOGO,...MODELOS_ANIMACOES_JOGO,...MODELOS_LIVROS_JOGO.map(m=>({...m,aliases:[...new Set([...(m.aliases??[]),m.idLegado].filter(Boolean))]}))].map(categoriaUnificada));
+
+let cargaDoCampus;
+export function completarCatalogoJogo(){
+  return cargaDoCampus??=carregarModelosDoCampus().then(entradas=>{
+    const ids=new Set(CATALOGO_MODELOS.map(x=>x.id));
+    const nomesOficina=new Set(MODELOS_OFICINA.map(x=>x.nome));
+    for(const item of entradas)if(!ids.has(item.id)&&!nomesOficina.has(item.nome)){ids.add(item.id);CATALOGO_MODELOS.push(categoriaUnificada(item));}
+    const porId=new Map(CATALOGO_MODELOS.map(x=>[x.id,x]));
+    const aliasesInscritos=new Set(CATALOGO_MODELOS.flatMap(x=>x.aliases??[]));
+    for(const [antigo,id] of LINKS_CAMPUS){
+      const alvo=porId.get(id);
+      if(alvo&&!porId.has(antigo)&&!aliasesInscritos.has(antigo)){
+        alvo.aliases=[...(alvo.aliases??[]),antigo];aliasesInscritos.add(antigo);
+      }
+    }
+    return CATALOGO_MODELOS;
+  }).catch(erro=>{cargaDoCampus=null;throw erro;});
+}
+
 /** Monta a cena de vitrine 3D do catálogo com pedestal estático (giro opcional), enquadramento automático e telemetria. */
 export function montarCenaCatalogo(item, st, { getGirar = () => false } = {}) {
   const g = grupo(`Catálogo: ${item.nome}`);
@@ -1630,13 +1672,14 @@ export function montarCenaCatalogo(item, st, { getGirar = () => false } = {}) {
     modelo.position.y -= box.min.y;
   }
 
-  const rPed = Math.max(0.42, Math.min(9.5, Math.hypot(tam.x, tam.z) * 0.62 + 0.18));
-  const ped = cilindro(rPed, rPed * 1.04, 0.08, 'inoxEscuro', 0x4b5563, 40);
+  const rPed = item.macro ? Math.max(.058,Math.hypot(tam.x,tam.z)*.64+.016) : Math.max(0.42, Math.min(9.5, Math.hypot(tam.x, tam.z) * 0.62 + 0.18));
+  const alturaPedestal=item.macro?.024:.08;
+  const ped = cilindro(rPed, rPed * 1.04, alturaPedestal, 'inoxEscuro', 0x4b5563, 40);
   ped.material = ped.material.clone();
   ped.material.polygonOffset = true;
   ped.material.polygonOffsetFactor = 2;
   ped.material.polygonOffsetUnits = 2;
-  ped.position.y = -0.04;
+  ped.position.y = -alturaPedestal/2;
   ped.receiveShadow = true;
   ped.castShadow = false;
   palco.add(ped);
@@ -1661,8 +1704,8 @@ export function montarCenaCatalogo(item, st, { getGirar = () => false } = {}) {
     if (b2.isEmpty()) return null;
     const s2 = b2.getSize(new THREE.Vector3());
     return {
-      alvo: new THREE.Vector3(0, Math.max(0.14, s2.y * 0.48), 0),
-      raio: Math.max(0.65, s2.length() * (item.distanciaCamera ?? 1.55)),
+      alvo: new THREE.Vector3(0, Math.max(item.macro ? .015 : .14, s2.y * .48), 0),
+      raio: Math.max(item.macro ? .15 : .65, s2.length() * (item.distanciaCamera ?? 1.55)),
       ...item.anguloCamera,
     };
   };
@@ -1683,10 +1726,10 @@ export function montarCenaCatalogo(item, st, { getGirar = () => false } = {}) {
     if (getGirar()) palco.rotation.y += (anim?.dt ?? 0.016) * 0.42;
   });
 
-  const diag = Math.max(0.55, tam.length());
+  const diag = Math.max(item.macro ? .09 : .55, tam.length());
   const camera = {
-    alvo: new THREE.Vector3(0, Math.max(0.18, tam.y * 0.48), 0),
-    raio: diag * (item.distanciaCamera ?? 1.55),
+    alvo: new THREE.Vector3(0, Math.max(item.macro ? .015 : .18, tam.y * .48), 0),
+    raio: Math.max(item.macro ? .15 : 0,diag * (item.distanciaCamera ?? 1.55)),
     theta: 0.58,
     phi: 1.12,
     ...item.anguloCamera,
@@ -1698,6 +1741,8 @@ export function montarCenaCatalogo(item, st, { getGirar = () => false } = {}) {
     pontos: [],
     camera,
     reenquadrar,
+    raioMinimo:item.macro?.13:undefined,
+    dispose: () => { modelo.userData.descartarModeloCatalogo?.(); modelo.userData.descartarCatalogo?.(); },
     ativo: () => false,
     meta: {
       dim: { x: tam.x, y: tam.y, z: tam.z },

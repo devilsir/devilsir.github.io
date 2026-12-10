@@ -2342,11 +2342,9 @@ export function capelaExaustao({
   g.add(divCentro);
   const pratArm = caixa(W - espA * 2 - 0.01 * s, 0.022 * s, D - 0.12 * s, 'plastico', 0xeef2f6);
   pratArm.position.set(0, yBaseArm + hArm * 0.5, -0.02 * s);
-  g.add(pratArm);
-
-  // Grupo interno para estocar frascos/bandejas/EPIs dentro do armário da capela (visível ao abrir!)
+  // Prateleira, frascos e EPIs só aparecem com este armário aberto.
   const armarioGrupo = grupoOcultavel('Interior Armário da Capela');
-  armarioGrupo.visible = false;
+  armarioGrupo.add(pratArm);
   g.add(armarioGrupo);
 
   // 2 Portas articuladas do armário inferior com puxadores inox e venezianas de ventilação
@@ -2500,8 +2498,12 @@ export function capelaExaustao({
     luzInterna.intensity = luzOn ? 1.8 : 0;
     ledMat.color.setHex(luzOn ? 0xfff5dc : 0x475569);
     const armAb = !!getArmarioAberto();
-    angArm += ((armAb ? 1.66 : 0) - angArm) * k;
-    for (const p of portasArm) p.piv.rotation.y = p.sx * angArm;
+    const alvoArm = armAb ? 1.66 : 0;
+    if (angArm !== alvoArm) {
+      angArm += (alvoArm - angArm) * k;
+      if (Math.abs(alvoArm - angArm) < .008) angArm = alvoArm;
+      for (const p of portasArm) p.piv.rotation.y = p.sx * angArm;
+    }
     armarioGrupo.visible = armAb || angArm > 0.015;
     fluxo.visible = !!getExaustor();
     if (!fluxo.visible) { tempoFluxo = 0; return; }

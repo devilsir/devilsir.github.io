@@ -2,12 +2,14 @@
 import { h, limpar } from './dom.js';
 import { abrirRotulador } from './rotulador.js';
 import { icone } from './icones.js';
-import { CATALOGO_MODELOS, CATEGORIAS_CATALOGO } from '../estacoes/catalogo3d.js';
+import { CATALOGO_MODELOS, CATEGORIAS_CATALOGO, completarCatalogoJogo } from '../estacoes/catalogo3d.js';
 import { desenharVistaInstrumento } from './lab_vistas.js';
 import { criarControladorLupa3D } from './lupa3d.js';
 import { Microscopio, Espectrometro } from '../sim/instrumentos/microbiologia.js';
 
 let catVistaRaf = 0;
+let estadoCampus = 'pendente';
+let promessaCampus;
 let catLupa3d = null;
 
 function normalizar(txt) {
@@ -17,7 +19,7 @@ function normalizar(txt) {
 export function filtrarCatalogo(busca = '', categoria = 'todos') {
   const q = normalizar(busca);
   return CATALOGO_MODELOS.filter((item) => {
-    if (categoria !== 'todos' && item.categoria !== categoria) return false;
+    if (categoria !== 'todos' && item.categoria !== categoria && !item.categoriasExtras?.includes(categoria)) return false;
     if (!q) return true;
     const alvo = normalizar(`${item.nome} ${item.id} ${(item.tags || []).join(' ')} ${item.descricao || ''}`);
     return q.split(/\s+/).every((tok) => alvo.includes(tok));
@@ -63,17 +65,60 @@ export function renderCatalogoEsq(ui, { preservarRolagem = true } = {}) {
     class: 'cat-busca',
     placeholder: 'Buscar modelo 3D…',
     value: cat.busca,
+    autocomplete: 'off',
     'aria-label': 'Filtrar modelos 3D por nome',
   });
+
+  const lupa = icone('search', 14);
+  const busca = h('div', { class: 'cat-busca-wrap' }, inp, lupa);
+  function destacarBusca(editando=false) {
+    busca.classList.toggle('cat-busca-editando', editando || document.activeElement === inp || inp.value.length > 0);
+  }
+  inp.addEventListener('focus', () => destacarBusca(true));
+  inp.addEventListener('pointerdown', () => destacarBusca(true));
+  inp.addEventListener('blur', () => destacarBusca());
+  inp.addEventListener('input', () => destacarBusca());
+  inp.addEventListener('search', () => destacarBusca());
+  destacarBusca();
 
   const contEl = h('div', { class: 'cat-cont' });
   const listaEl = h('div', { class: 'cat-lista', role: 'listbox', 'aria-label': 'Lista de modelos 3D' });
 
+  const carregarCampus = () => {
+    if (estadoCampus === 'carregado') return;
+    if (!promessaCampus) {
+      estadoCampus = 'carregando';
+      promessaCampus = completarCatalogoJogo().then(() => {
+        estadoCampus = 'carregado';
+      }, erro => {
+        console.error('Carregamento do catálogo 3D', erro);
+        estadoCampus = 'erro';
+        promessaCampus = null;
+      });
+    }
+    atualizarFiltros();
+    renderLista();
+    promessaCampus.then(() => {
+      if (root.contains(listaEl)) { atualizarFiltros(); renderLista(); }
+    });
+  };
   const renderLista = () => {
-    const itens = filtrarCatalogo(cat.busca, cat.categoria);
-    contEl.textContent = `Exibindo ${itens.length} de ${CATALOGO_MODELOS.length} modelos 3D`;
+    const pendente=estadoCampus==='carregando';
+    const definitivo=estadoCampus==='carregado';
+    // Limpeza já nasce com todos os modelos locais; os demais resultados só
+    // aparecem após a indexação para não reorganizar uma lista parcial.
+    const itens=pendente && cat.categoria!=='limpeza' ? [] : filtrarCatalogo(cat.busca,cat.categoria);
+    contEl.textContent=definitivo?`Exibindo ${itens.length} de ${CATALOGO_MODELOS.length} modelos 3D`:
+      pendente?'Carregando catálogo 3D…':`Exibindo ${itens.length} modelos disponíveis`;
+    contEl.setAttribute('role','status');
+    listaEl.setAttribute('aria-busy',String(pendente && cat.categoria!=='limpeza'));
+    const anterior=listaEl.scrollTop;
     limpar(listaEl);
+    if(estadoCampus==='erro'){
+      listaEl.append(h('button',{type:'button',class:'bt mini',onclick:carregarCampus},'Tentar carregar o catálogo novamente'));
+    }
     if (!itens.length) {
+      if (estadoCampus === 'carregando') return;
       listaEl.append(h('div', { class: 'vazio-box' }, 'Nenhum modelo encontrado para esse filtro.'));
       return;
     }
@@ -91,7 +136,7 @@ export function renderCatalogoEsq(ui, { preservarRolagem = true } = {}) {
             'aria-selected': String(ativo),
             onclick: () => app.selecionarModeloCatalogo(item.id),
           },
-          h('span', { class: 'cat-ic', 'aria-hidden': 'true' }, icPorCat[item.categoria] || '🧊'),
+          h('span', { class: 'cat-ic', 'aria-hidden': 'true' }, icPorCat[cat.categoria==='todos'?item.categoria:cat.categoria] || '🧊'),
           h(
             'span',
             { class: 'cat-txt' },
@@ -100,33 +145,40 @@ export function renderCatalogoEsq(ui, { preservarRolagem = true } = {}) {
         ),
       );
     }
+    listaEl.scrollTop=anterior;
   };
 
   inp.oninput = (e) => {
     cat.busca = e.target.value;
     renderLista();
+    listaEl.scrollTop=0;
   };
 
-  const filtros = h(
-    'div',
-    { class: 'cat-filtros' },
-    ...CATEGORIAS_CATALOGO.map((c) => {
-      const qtd = c.id === 'todos' ? CATALOGO_MODELOS.length : CATALOGO_MODELOS.filter((m) => m.categoria === c.id).length;
-      return h(
-        'button',
-        {
-          type: 'button',
-          class: `bt mini ${cat.categoria === c.id ? 'destaque' : ''}`,
-          onclick: () => {
-            cat.categoria = c.id;
-            renderCatalogoEsq(ui, { preservarRolagem: false });
-          },
-        },
-        `${c.icone} ${c.nome} (${qtd})`,
-      );
-    }),
-  );
-
+  const botoesFiltros = new Map();
+  const filtros = h('div', { class: 'cat-filtros', role: 'group', 'aria-label': 'Categorias do catálogo' });
+  for (const c of CATEGORIAS_CATALOGO) {
+    const botao = h('button', {
+      type: 'button',
+      class: 'bt mini',
+      'data-cat-filtro': c.id,
+      onclick: () => {
+        cat.categoria = c.id;
+        atualizarFiltros();
+        renderLista();
+        listaEl.scrollTop = 0;
+        corpoEl.scrollTop = 0;
+      },
+    },`${c.icone} ${c.nome}`);
+    botoesFiltros.set(c.id, botao);
+    filtros.append(botao);
+  }
+  const atualizarFiltros = () => {
+    for (const [id,botao] of botoesFiltros) {
+      const ativo=cat.categoria===id;
+      botao.classList.toggle('destaque',ativo);
+      botao.setAttribute('aria-pressed',String(ativo));
+    }
+  };
   const corpoEl = h('div', { class: 'painel-corpo' }, contEl, listaEl);
   root.append(
     h(
@@ -139,12 +191,13 @@ export function renderCatalogoEsq(ui, { preservarRolagem = true } = {}) {
         btVoltar,
       ),
       h('h2', {}, 'Catálogo 3D'),
-      h('div', { class: 'cat-busca-wrap' }, icone('search', 14), inp),
+      busca,
       filtros,
     ),
     corpoEl,
   );
-  renderLista();
+  if (estadoCampus === 'pendente' || estadoCampus === 'carregando') carregarCampus();
+  else { atualizarFiltros(); renderLista(); }
   if (preservarRolagem) {
     root.scrollTop = prevRootScroll;
     corpoEl.scrollTop = prevCorpoScroll;
@@ -227,7 +280,7 @@ export function renderCatalogoDir(ui, { preservarRolagem = true } = {}) {
               renderCatalogoDir(ui);
             },
           },
-          st[c.id] ? 'Ligado' : 'Desligado',
+          st[c.id] ? (c.rotuloLigado ?? 'Ligado') : (c.rotuloDesligado ?? 'Desligado'),
         );
         secCtrl.append(h('div', { class: 'ctl' }, h('span', {}, c.label), bt));
       } else if (c.tipo === 'escolha') {
@@ -267,6 +320,8 @@ export function renderCatalogoDir(ui, { preservarRolagem = true } = {}) {
       }
     }
   }
+
+  if (item.notaControle) secCtrl.append(h('p', { class: 'fonte', style: { margin: '6px 0 0' } }, item.notaControle));
 
   if (item.rotulador) {
     secCtrl.append(h('button', { type: 'button', class: 'bt mini', onclick: () => abrirRotulador(ui, {
@@ -411,7 +466,11 @@ export function renderCatalogoDir(ui, { preservarRolagem = true } = {}) {
     catVistaRaf = requestAnimationFrame(loopEsp);
   }
 
-  const corpoDir = h('div', { class: 'painel-corpo' }, secInfo, secVista || '', secCtrl, secTags);
+  const secRef = item.referenciaVisual ? h('section', { class: 'secao' },
+    h('h3', {}, 'Referência visual'),
+    h('a', { class: 'bt mini', href: item.referenciaVisual[1], target: '_blank', rel: 'noopener noreferrer' },
+      item.referenciaVisual[0])) : '';
+  const corpoDir = h('div', { class: 'painel-corpo' }, secInfo, secVista || '', secCtrl, secRef, secTags);
   root.append(topo, corpoDir);
   if (preservarRolagem) {
     root.scrollTop = prevRootScroll;

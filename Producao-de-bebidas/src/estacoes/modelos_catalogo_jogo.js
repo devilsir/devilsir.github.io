@@ -14,7 +14,10 @@ export function materiaisCatalogoJogo() {
       opacity,transparent:opacity < 1,depthWrite:opacity === 1})]));
 }
 
+import { modeloArmarioVinhos } from './moveis_vinho_decorativos.js';
+
 export function modeloCatalogoJogo(id,materiais) {
+  if (id==='cristaleira') return modeloArmarioVinhos();
   const raiz = new THREE.Group();
   const peca = (geo,x,y,z,mat) => {
     const obj = new THREE.Mesh(geo,materiais[mat]);

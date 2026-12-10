@@ -112,16 +112,22 @@ export function montarBibliotecaVinicola(pai,{s,add=posicionar}={}){
   }
   // The portal remains an actual gap; all collision walls follow the pillars.
   const frente=3.56,fundo=-3.31,lado=3.994,H=2.84;
+  const janelaFrente={travessa:2.152,espessura:.118};
+  const janelaLado={travessa:2.143,espessura:.084};
+  // A verga entra um pouco no caixilho para vedar o vão também em ângulo oblíquo.
+  const inicioVerga=({travessa,espessura})=>travessa+espessura/2-.022;
+  const vergaLateral=inicioVerga(janelaLado),vergaFrontal=inicioVerga(janelaFrente);
   const pano=(x,y,z,w,h,d)=>cx(mParede,x,y,z,w,h,d,0xc8b79b);
   pano(0,H/2,fundo,8.12,H,.158);
   for(const k of [-1,1]){
     const x=k*lado;
     pano(x,H*.5,-1.14,.167,H,4.33);
     pano(x,.456,2.298,.167,.912,2.55);
-    pano(x,2.584,2.298,.167,.512,2.55);
-    for(const z of [1.01,3.52])pano(x,1.474,z,.167,1.34,.143);
+    pano(x,(H+vergaLateral)/2,2.298,.167,H-vergaLateral,2.55);
+    const topoOmbreira=vergaLateral+.022,baseOmbreira=.804;
+    for(const z of [1.01,3.52])pano(x,(topoOmbreira+baseOmbreira)/2,z,.165,topoOmbreira-baseOmbreira,.143);
     pano(k*2.58,.450,frente,3.04,.90,.170);
-    pano(k*2.58,2.571,frente,3.04,.54,.170);
+    pano(k*2.58,(H+vergaFrontal)/2,frente,3.04,H-vergaFrontal,.170);
     for(const xx of [1.11,3.98])pano(k*xx,1.46,frente,.172,1.48,.179);
     cx(madeira,k*2.49,.100,frente+.10,2.92,.145,.060,E);
     cx(madeira,x,.109,.130,.064,.135,6.78,E);
@@ -145,11 +151,11 @@ export function montarBibliotecaVinicola(pai,{s,add=posicionar}={}){
   for(const k of [-1,1]){
     const xx=k*2.55,x=k*3.99;
     cx(mVidro,xx,1.526,frente,2.73,1.21,.030,0xc3e4da);
-    for(const y of [.923,2.152])cx(madeira,xx,y,frente,2.76,.118,.285,C);
+    for(const y of [.923,janelaFrente.travessa])cx(madeira,xx,y,frente,2.76,janelaFrente.espessura,.285,C);
     for(const m of [-1,0,1])cx(madeira,xx+m*1.342,1.532,frente,.082,1.20,.211,E);
     cx(madeira,xx,1.538,frente,2.69,.052,.178,B);
     cx(mVidro,x,1.542,2.296,.032,1.196,2.36,0xc3e4da);
-    for(const y of [.935,2.143])cx(madeira,x,y,2.296,.26,.084,2.43,C);
+    for(const y of [.935,janelaLado.travessa])cx(madeira,x,y,2.296,.26,janelaLado.espessura,2.43,C);
     for(const z of [1.114,2.295,3.477])cx(madeira,x,1.541,z,.202,1.21,.086,B);
     cx(madeira,x,1.547,2.296,.170,.052,2.39,E);
     // External supports, brass lantern visible from the central path.
@@ -272,7 +278,7 @@ export function montarBibliotecaVinicola(pai,{s,add=posicionar}={}){
     }
     peca(madeira,0,2.155,0,1.728,.164,.648,E);
     peca(latão,0,2.244,.315,1.69,.024,.052,info.cor);
-    const [a,b]=ponto(0,.341),[ax,bz]=ponto(0,1.014);
+    const [a,b]=ponto(0,.329),[ax,bz]=ponto(0,1.014);
     const etiqueta=quadro({x:a,y:2.153,z:b,w:1.581,h:.152,titulo:info.titulo,nota:info.nota,tom:info.cor,ry,botao:id,px:ax,pz:bz});
     sinais.set(id,{etiqueta,inicio:.14,aberto:0,impulso:0});
     const [clickX,clickZ]=ponto(0,.244);

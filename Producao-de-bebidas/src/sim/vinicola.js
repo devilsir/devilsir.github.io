@@ -3,6 +3,10 @@ import {normalizarCultivoAvancado,atualizarCultivoAvancado} from './cultivo_avan
 import {normalizarEventosGestao,atualizarEventosGestao,bonusProcuraGestao,eventoGestaoPendente} from './eventos_gestao.js';
 import { normalizarInfraestrutura } from './infraestrutura.js';
 import { normalizarSalaoFestas } from './salao_festas.js';
+import { abrirDiaVerbaSetores,custoOperacionalSetor,fatorOperacional,normalizarVerbaSetores } from './verba_setores.js';
+import { atualizarHigieneSetores,estadoHigieneSetor,higienizarSetoresLegado,impactoHigieneSetor,indiceVistoriaHigiene,
+  normalizarHigieneSetores,registrarVistoriaHigiene,SETORES_HIGIENE,sujarSetor } from './higiene_setores.js';
+import { normalizarResiduosSetores,semearResiduosIniciais } from './residuos_setores.js';
 import { normalizarEmbalagensLoja } from './embalagens_loja.js';
 import { cancelarSafraProgramada,criarPlanoSafra,efeitoCopoSafra,efeitoEmbalagemSafra,enfileirarSafra,listarSafras,metaLoteSafra,normalizarSafrasProgramadas,recuperarPlanoSafra,registrarInicioSafra,reservaSafra,safraJaIniciada } from './safras_programadas.js';
 import { ajustePermiteEnvase,ajustePodeIrAoLab,normalizarAjusteLote,normalizarContadorAjustes,validarAjusteNoLab } from './ajustes_lote.js';
@@ -95,7 +99,7 @@ function recuperarFuncionario(dados,setor,dia,tempo,deslocamento,s) {
   return pessoa;
 }
 
-export function novaVinicola(nome, tipo = 'tinto') {
+export function novaVinicola(nome, tipo = 'tinto', {semearResiduos=true}={}) {
   const materia = zerar(BEBIDAS);
   materia.vinho = 48;
   const estado = {
@@ -128,6 +132,10 @@ export function novaVinicola(nome, tipo = 'tinto') {
   normalizarContadorAjustes(estado);
   normalizarInfraestrutura(estado);
   normalizarSalaoFestas(estado);
+  normalizarVerbaSetores(estado);
+  normalizarResiduosSetores(estado);
+  if(semearResiduos)semearResiduosIniciais(estado);
+  normalizarHigieneSetores(estado);
   normalizarEmbalagensLoja(estado);
   normalizarAgro(estado);
   return estado;
@@ -310,7 +318,8 @@ function espacosBarris(s) {
 
 export function comprarMaterial(s,id) {
   const p = SUPRIMENTOS[id];
-  if (!p || !pagar(s,p.custo,'Compras',p.nome)) return false;
+  const setor={analises:'lab',embalagens:'cantina',limpeza:'adega'}[id];
+  if (!p || !pagar(s,setor?custoOperacionalSetor(s,setor,p.custo):p.custo,'Compras',p.nome)) return false;
   s.suprimentos[id] += p.qtd;
   anotar(s,`Comprado: ${p.nome} (+${p.qtd}).`);
   return true;
@@ -318,7 +327,7 @@ export function comprarMaterial(s,id) {
 
 export function comprarInsumo(s,id) {
   const p = BEBIDAS[id];
-  if (!p?.pacote || !pagar(s,p.custo,'Compras',p.pacote)) return false;
+  if (!p?.pacote || !pagar(s,custoOperacionalSetor(s,p.cultivo?'campo':'cantina',p.custo),'Compras',p.pacote)) return false;
   if (p.cultivo) s.plantio[id] += 2;
   else s.materia[id] += 52;
   anotar(s,`Comprado: ${p.pacote}.`);
@@ -328,7 +337,7 @@ export function comprarInsumo(s,id) {
 export function comprarBebidaAtacado(s,id) {
   if (!Object.hasOwn(BEBIDAS_ATACADO,id)) return false;
   const oferta = BEBIDAS_ATACADO[id], nome = BEBIDAS[id].nome;
-  if (estoqueLoja(s).livres < oferta.qtd || !pagar(s,oferta.custo,'Compras',`Atacado · ${nome}`)) return false;
+  if (estoqueLoja(s).livres < oferta.qtd || !pagar(s,custoOperacionalSetor(s,'mercado',oferta.custo),'Compras',`Atacado · ${nome}`)) return false;
   somarGarrafas(s.garrafas,{
     ...perfilVinho({rotulo:'moderno',fecho:'rosca'}),
     bebida:id,qualidade:oferta.qualidade,safra:0,origem:'atacado',variante:'Linha de atacado',
@@ -370,9 +379,9 @@ function evento(s,tipo,titulo,nota,variacao = 0) {
 export function higienizar(s) {
   if (s.higiene >= 100 || (!s.suprimentos.limpeza && s.higiene >= 78)) return false;
   if (s.suprimentos.limpeza) {
+    if(!higienizarSetoresLegado(s,48))return false;
     s.suprimentos.limpeza--;
-    s.higiene = Math.min(100,s.higiene+48);
-  } else s.higiene = Math.min(78,s.higiene+24);
+  } else if(!higienizarSetoresLegado(s,24,78))return false;
   anotar(s,`Higienização concluída · limpeza em ${s.higiene}%.`);
   return true;
 }
@@ -380,27 +389,31 @@ export function higienizar(s) {
 export function fiscalizar(s) {
   const f = s.fiscal;
   f.proxima = s.dia+4;
-  if (s.higiene >= 72) {
+  const {nota,setorCritico}=indiceVistoriaHigiene(s), nome=SETORES_HIGIENE[setorCritico].nome;
+  if (nota >= 72) {
     const retomou = f.suspenso;
     f.suspenso = false;
     f.infracoes = 0;
-    evento(s,'fiscal',retomou ? 'Mercado reaberto' : 'Inspeção aprovada','Higiene e organização aprovadas na simulação.',3);
+    registrarVistoriaHigiene(s,'aprovada');
+    evento(s,'fiscal',retomou ? 'Mercado reaberto' : 'Vistoria simulada aprovada',
+      'Setor mais exigente: '+nome+' ('+nota+'% de limpeza no jogo).',3);
   } else {
     f.infracoes++;
-    const grave = s.higiene < 35 || f.infracoes >= 2;
-    if (!grave) evento(s,'fiscal','Advertência sanitária','Higienize o estabelecimento antes da próxima inspeção.',-5);
+    const grave = nota < 35 || f.infracoes >= 2;
+    registrarVistoriaHigiene(s,grave?'interdicao':'advertencia');
+    if (!grave) evento(s,'fiscal','Advertência na vistoria simulada','Limpe o setor '+nome+' ('+nota+'%) antes da próxima vistoria.',-5);
     else {
-      const multa = Math.min(s.caixa,s.higiene < 35 ? 240 : 160);
-      pagar(s,multa,'Multas','Vigilância sanitária');
+      const multa = Math.min(s.caixa,nota < 35 ? 240 : 160);
+      pagar(s,multa,'Multas','Vistoria simulada');
       f.suspenso = true;
-      evento(s,'sancao','Interdição temporária',`Multa de R$ ${dinheiro(multa).toFixed(2).replace('.',',')}. Higienize e solicite a reinspeção para retomar as vendas.`,-12);
+      evento(s,'sancao','Interdição simulada temporária',`Setor crítico: ${nome} (${nota}%). Multa do jogo: R$ ${dinheiro(multa).toFixed(2).replace('.',',')}. Higienize e solicite a reinspeção para retomar as vendas.`,-12);
     }
   }
   return true;
 }
 
 export function pedirReinspecao(s) {
-  return s.fiscal.suspenso && s.higiene >= 72 && fiscalizar(s);
+  return s.fiscal.suspenso && indiceVistoriaHigiene(s).nota >= 72 && fiscalizar(s);
 }
 
 export function trabalhar(s, setor) {
@@ -435,6 +448,7 @@ const ATIVIDADES = {
   atender:{ local:'o caixa', nome:'Atendendo clientes', acao:'atender', segundos:6 },
 };
 const CUSTO_HIGIENE = { preparar:6, analisar:3, envasar:5 };
+const SETOR_TAREFA_HIGIENE={preparar:'cantina',envasar:'cantina',analisar:'lab'};
 
 export function receitaAtiva(s,id=s.produto) {
   return receitaJogo(id,s.receitas[id],id === 'vinho' ? s.perfil.barril : 'inox');
@@ -593,7 +607,7 @@ function impedimento(s,id,bebida,local,r) {
       : !s.fermentando.some(l => disponivelNoTempo(s,l)&&ajustePodeIrAoLab(s,l)) ? 'Aguardando lote pronto para análise ou estabilização do ajuste' : '';
     case 'guardar': return !eq.barris ? 'Faltam barris' : !s.paraAdega.length ? 'Aguardando lote para maturação'
       : espacosBarris(s).some(({livre}) => livre >= .01) ? '' : 'Barris ocupados';
-    case 'lavar': return !eq.lavagem ? 'Falta a estação de lavagem' : s.higiene >= 100 ? 'A adega está limpa' : '';
+    case 'lavar': return !eq.lavagem ? 'Falta a estação de lavagem' : estadoHigieneSetor(s,'cantina').qualidade >= 100 ? 'A área de lavagem está limpa' : '';
     case 'envasar': return !eq.envase ? 'Falta a envasadora' : !s.suprimentos.embalagens ? 'Aguardando embalagens'
       : !estoqueLoja(s).livres ? 'Estoque de garrafas cheio' : !cabeGarrafa(s) ?
         s.pronto.some(l=>!ajustePermiteEnvase(l)) ? 'Lote ajustado: nova avaliação antes do envase' : 'Aguardando bebida liberada' : '';
@@ -608,7 +622,7 @@ function guardarResultado(s,setor,mensagem) {
 }
 
 function executarTarefa(s,setor,id,bebida,ritmo,local,pessoa=null,ordem=null) {
-  ritmo *= escalaJornada(s);
+  ritmo *= escalaJornada(s)*fatorOperacional(s,setor);
   const plano = id==='preparar' ? pessoa?.trabalho?.plano ?? ordem ?? criarPlanoSafra(s,bebida) : null;
   if(id==='preparar' && (!plano||safraJaIniciada(s,plano.id)))return false;
   const r = plano?.receita ?? pessoa?.trabalho?.receita ?? receitaAtiva(s,bebida);
@@ -638,11 +652,12 @@ function executarTarefa(s,setor,id,bebida,ritmo,local,pessoa=null,ordem=null) {
         const usados = Math.min(s.materia[bebida],limite);
         const rendimento = receita.rendimento*(bebida === 'vinho' ? RENDIMENTO_UVA[r.uva] : bebida === 'cafe' && r.metodo === 'expresso' ? .8 : 1);
         const origem=consumirSafra(s,bebida,usados);
-        const qualidade=entre(66+nivel*4+Math.floor(s.higiene/14)+GANHO_CULTURA[r.levedura]+origem.qualidade,35,100);
+        const qualidade=entre(66+nivel*4+Math.floor(estadoHigieneSetor(s,'cantina').qualidade/14)+GANHO_CULTURA[r.levedura]+origem.qualidade,35,100);
         lote = {litros:dinheiro(usados*rendimento),qualidade,
           ...(origem.brix==null ? {} : {brixMosto:origem.brix})};
         s.materia[bebida] -= usados;
       }
+      lote.qualidade=entre(lote.qualidade+impactoHigieneSetor(s,'cantina').penalidadeQualidade,35,100);
       const dias = ['cafe','refrigerante'].includes(bebida) ? 0 : r.dias;
       const prazo = fimDeEtapa(s,dias);
       const meta = {loteId:plano.id,nomeSafra:plano.nome,perfil:plano.perfil,copo:plano.copo,estilo:plano.estilo};
@@ -663,7 +678,7 @@ function executarTarefa(s,setor,id,bebida,ritmo,local,pessoa=null,ordem=null) {
         revisados += litros;
         const barril = lote.barril ?? (lote.bebida === 'vinho' ? s.perfil.barril : 'inox');
         const liberado = { ...lote,...(lote.ajuste?{ajuste:validarAjusteNoLab(s,lote)}:{}),litros:dinheiro(litros*.99),dia:s.dia,barril,
-          qualidade:Math.min(100,lote.qualidade+BARRIS_VINHO[barril].ganho+eq.vidraria*3) };
+          qualidade:entre(lote.qualidade+BARRIS_VINHO[barril].ganho+eq.vidraria*3+impactoHigieneSetor(s,'lab').penalidadeQualidade,0,100) };
         (barril === 'inox' ? liberar : amadurecer).push(liberado);
         return litros;
       }));
@@ -691,8 +706,8 @@ function executarTarefa(s,setor,id,bebida,ritmo,local,pessoa=null,ordem=null) {
       break;
     }
     case 'lavar': {
-      const limpeza = Math.min(12,100-s.higiene,Math.floor(ritmo*eq.lavagem*4));
-      s.higiene += limpeza;
+      const limpeza = Math.min(12,100-estadoHigieneSetor(s,'cantina').qualidade,Math.floor(ritmo*eq.lavagem*4));
+      higienizarSetoresLegado(s,limpeza,100,'cantina');
       resultado = `Lavagem · +${limpeza}% de limpeza`;
       break;
     }
@@ -714,8 +729,9 @@ function executarTarefa(s,setor,id,bebida,ritmo,local,pessoa=null,ordem=null) {
       break;
     }
   }
-  if (CUSTO_HIGIENE[id] && s.limpezaTarefas[id] !== s.dia) {
-    s.higiene = Math.max(0,s.higiene-CUSTO_HIGIENE[id]);
+  if (CUSTO_HIGIENE[id]) {
+    const primeira=s.limpezaTarefas[id]!==s.dia;
+    sujarSetor(s,SETOR_TAREFA_HIGIENE[id],CUSTO_HIGIENE[id]/100*(primeira?1:.33));
     s.limpezaTarefas[id] = s.dia;
   }
   guardarResultado(s,setor,resultado);
@@ -792,8 +808,9 @@ function abrirDia(s,local) {
   fecharMovimentoDia(s);
   s.dia++;
   s.demanda = 0;
-  s.higiene = Math.max(0,s.higiene-Math.round(3*escalaJornada(s)));
+  atualizarHigieneSetores(s,0,{agendar:false});
   aplicarDuracaoDiaPendente(s);
+  abrirDiaVerbaSetores(s);
   s.turnos = {};
   if (s.dia >= s.fiscal.proxima) fiscalizar(s);
 }
@@ -843,7 +860,8 @@ function atualizarEquipe(s,local) {
       }
       const ritmo = velocidadeFuncionario(pessoa);
       const inicio = s.tempo+.18*i, chegada = inicio+3.4/ritmo;
-      const fator = id==='cultivar' ? manejoCampo(s,s.produto).multiplicadorTempo : 1;
+      const fator = id==='cultivar' ? manejoCampo(s,s.produto).multiplicadorTempo
+        : SETOR_TAREFA_HIGIENE[id]?1+impactoHigieneSetor(s,SETOR_TAREFA_HIGIENE[id]).atrasoManutencao:1;
       const fim = chegada+ATIVIDADES[id].segundos*fator/ritmo;
       const plano=id==='preparar' ? ordem.id?ordem:criarPlanoSafra(s,ordem.bebida) : null;
       const bebida=plano?.bebida??s.produto;
@@ -864,6 +882,7 @@ export function avancarVinicola(s,segundos,{ vendasNoLocal=false,pararNoFechamen
     const anterior=s.tempo,clima=climaDaFazenda(s);
     s.tempo = Math.min(destino,s.dia*SEGUNDOS_DIA,s.tempo+1);
     const dt=s.tempo-anterior;
+    if (atualizarHigieneSetores(s,dt,{agendar:s.tempo<s.dia*SEGUNDOS_DIA})) mudou=true;
     if (atualizarCultivoAvancado(s,{clima})) mudou=true;
     atualizarEstufa(s,dt,clima);
     atualizarFermentacaoClima(s,dt,clima);
@@ -962,7 +981,7 @@ export function cotarMercado(s,bebida=null,envelhecido=null) {
   const movimento = 20 + s.dia%4*3 + reputacao + atracao + vitrine*5 + s.equipamentos.caixa*3 + s.ampliacaoMercado*5;
   const caro = bebida ? Math.max(0,s.precos[bebida]/precoReferencia-1.04) : 0;
   const escala = escalaJornada(s);
-  const procura = Math.floor(movimento*escala*(1-.30*proporcaoAtacado)*(1+(campanhaLoja(s)?.bonus ?? 0))*(1+bonusProcuraGestao(s)));
+  const procura = Math.floor(movimento*escala*(1-.30*proporcaoAtacado)*(1+(campanhaLoja(s)?.bonus ?? 0))*(1+bonusProcuraGestao(s))*fatorOperacional(s,'mercado'));
   const disponivel = mercadoAberto(s) ? Math.max(0,procura-Math.ceil(caro*40*escala)-s.demanda) : 0;
   return { estoque,estoqueAtacado,precoReferencia,disponivel,qtd:Math.min(estoque,disponivel) };
 }
@@ -1021,11 +1040,12 @@ export function vender(s,limite=Infinity,envelhecido=null,bebida=s.produto,atend
   s.movimentoDia.vendidas += qtd;
   s.vendidas += qtd;
   s.demanda += qtd;
+  sujarSetor(s,'loja',Math.min(.05,qtd*.0019));
   anotar(s,`${qtd} · ${BEBIDAS[bebida].nome} vendidos por R$ ${preco} cada.`);
   if (opinar || visita?.espera>=14) {
     const qualidade = pontos/qtd;
     const { elogios } = efeitosDecoracao(s);
-    registrarAvaliacaoCliente(s,'loja',avaliarCompra({qualidade,higiene:s.higiene,preco:preco/Math.max(1,precoReferencia),
+    registrarAvaliacaoCliente(s,'loja',avaliarCompra({qualidade,higiene:estadoHigieneSetor(s,'loja').qualidade,preco:preco/Math.max(1,precoReferencia),
       espera:visita?.espera,paladar,comentario,atacado:unidadesAtacado/qtd,atendido,degustou,ambiente:elogios}));
   }
   return qtd;
@@ -1033,7 +1053,7 @@ export function vender(s,limite=Infinity,envelhecido=null,bebida=s.produto,atend
 
 export function progressoValido(valor) {
   if (!valor || typeof valor.nome !== 'string' || !Number.isFinite(valor.caixa) || !Number.isInteger(valor.dia)) return null;
-  const s = novaVinicola(valor.nome, valor.tipo);
+  const s = novaVinicola(valor.nome, valor.tipo, {semearResiduos:false});
   s.tutorial = ESTADOS_TUTORIAL.includes(valor.tutorial) ? valor.tutorial : 'ignorado';
   s.ampliacaoMercado = inteiro(valor.ampliacaoMercado,AMPLIACOES_MERCADO.length-1);
   s.reservarBases = !!valor.reservarBases;
@@ -1175,6 +1195,9 @@ export function progressoValido(valor) {
   normalizarContadorAjustes(s,valor);
   normalizarInfraestrutura(s,valor.infraestrutura);
   normalizarSalaoFestas(s,valor.salaoFestas);
+  normalizarVerbaSetores(s,valor.verbaSetores??null);
+  normalizarResiduosSetores(s,valor.residuosSetores??null);
+  normalizarHigieneSetores(s,valor.higieneSetores??null);
   normalizarEmbalagensLoja(s,valor.embalagensLoja);
   normalizarAgro(s,valor);
   return s;

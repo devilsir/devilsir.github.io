@@ -2,6 +2,7 @@ import {manejoCampo,registrarSafra,receberSafra} from './agro_vinicola.js';
 import { UVAS } from './receitas_jogo.js';
 import { EXPANSOES_PLANTACAO,nivelExpansaoPlantacao } from './expansao_plantacao.js';
 import { registrarDespesa,registrarProducao } from './relatorios_vinicola.js';
+import {custoOperacionalSetor,fatorOperacional} from './verba_setores.js';
 
 export const TALHOES_CAMPO = [1,2,3,4,5,6].map(numero=>({id:'campo-extra-'+numero,numero}));
 export const OPCOES_TALHAO_CAMPO = {
@@ -31,16 +32,17 @@ export function rendimentoTalhao(s,id,cultura) {
   const op=OPCOES_TALHAO_CAMPO[cultura];
   if (!op) return 0;
   const base=id==='campo-extra-1' && nivelExpansaoPlantacao(s,'campo')>=2 ? Math.floor(op.qtd*1.23) : op.qtd;
-  return Math.max(1,Math.round(base*manejoCampo(s,cultura).multiplicadorRendimento));
+  return Math.max(1,Math.round(base*manejoCampo(s,cultura).multiplicadorRendimento*fatorOperacional(s,'campo')));
 }
 export function plantarTalhaoCampo(s,id,cultura,{uva}={}) {
   const d=Object.hasOwn(OPCOES_TALHAO_CAMPO,cultura) ? OPCOES_TALHAO_CAMPO[cultura] : null;
   const f=s.fermentados;
-  if (!f || !d || !s.equipamentos?.cultivo || !talhoesCampoAtivos(s).some(t=>t.id===id) || f.talhoes?.[id] || !Number.isFinite(s.caixa) || s.caixa<d.custo) return false;
+  const custo=d?custoOperacionalSetor(s,'campo',d.custo):0;
+  if (!f || !d || !s.equipamentos?.cultivo || !talhoesCampoAtivos(s).some(t=>t.id===id) || f.talhoes?.[id] || !Number.isFinite(s.caixa) || s.caixa<custo) return false;
   (f.talhoes??={})[id]={cultura,prontoEm:agora(s)+d.duracao*manejoCampo(s,cultura).multiplicadorTempo,...(cultura==='vinho'?{uva:Object.hasOwn(UVAS,uva)?uva:vinhoUva(s)}:{})};
-  s.caixa=dinheiro(s.caixa-d.custo);
-  s.despesa=dinheiro((s.despesa??0)+d.custo);
-  if (Array.isArray(s.movimentoDia?.saidas)) registrarDespesa(s,'Cultivo no talhão',d.nome,d.custo);
+  s.caixa=dinheiro(s.caixa-custo);
+  s.despesa=dinheiro((s.despesa??0)+custo);
+  if (Array.isArray(s.movimentoDia?.saidas)) registrarDespesa(s,'Cultivo no talhão',d.nome,custo);
   return true;
 }
 export function colherTalhaoCampo(s,id) {

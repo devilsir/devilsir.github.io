@@ -1,3 +1,4 @@
+import {custoOperacionalSetor} from '../sim/verba_setores.js';
 
 import {h} from './dom.js';
 import {icone} from './icones.js';
@@ -19,9 +20,10 @@ function material(jogo,s,tipo,tabela,titulo) {
   return section(titulo,grid(...Object.entries(tabela).map(([id,d])=>{
     const f=s.farmacia;
     const tem=tipo!=='insumos'&&f[tipo][id];
+    const preco=tipo==='insumos'?custoOperacionalSetor(s,'farmacia',d.preco):d.preco;
     const texto=d.descricao??(tipo==='insumos'?f.insumos[id]+' no estoque · pacote com '+d.qtd:'Decoração para a construção 3D');
-    return item(d.nome,texto,button(tem?'Instalado':(tipo==='insumos'?'Comprar':'Instalar')+' · '+money(d.preco),
-      ()=>jogo.acao(()=>comprarFarmacia(s,tipo,id),'Esta compra não está disponível.'),'farmacia-'+id,tem||s.caixa<d.preco),idFarmaciaMiniatura(tipo,id));
+    return item(d.nome,texto,button(tem?'Instalado':(tipo==='insumos'?'Comprar':'Instalar')+' · '+money(preco),
+      ()=>jogo.acao(()=>comprarFarmacia(s,tipo,id),'Esta compra não está disponível.'),'farmacia-'+id,tem||s.caixa<preco),idFarmaciaMiniatura(tipo,id));
   })));
 }
 function postos(jogo,s) {

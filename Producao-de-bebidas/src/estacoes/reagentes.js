@@ -3,6 +3,7 @@
 // hi-DPI (frente comercial + 5 pictogramas GHS / diamante NFPA 704 + ficha técnica completa no verso) e lacre termoencolhível
 // adaptados de animacoes/marcha-cations-3d, além de sacos de insumos encorpados, botânicos/lúpulos esculpidos e cilindros.
 import * as THREE from '../../vendor/three.module.js';
+import { geometriaEtiquetaCurva } from './etiqueta3d.js';
 import { malha, material } from '../render/temas.js';
 import { grupo, aoAtualizar, caixa, cilindro, esfera, torno, liquidoTorno, manometro, bolhas, vaporPluma, V } from '../render/kit.js';
 import { espatula } from './vidrarias.js';
@@ -764,11 +765,12 @@ function texturaLacreExodo() {
 }
 
 /** Rótulo cilíndrico envolvente 360° com proporção 1:1 exata (frente u=0.25 voltada para +Z, verso técnico em -Z). */
-function envoltorioRotulo({ raio, altura, y, opts }) {
-  // O rótulo é independente da tampa e não toca as facetas do recipiente.
-  const rEf = raio + Math.max(.0015,raio*.031);
-  const aspect = (TAU * rEf) / Math.max(1e-4, altura);
-  const geo = new THREE.CylinderGeometry(rEf, rEf, altura, 44, 1, true, -Math.PI / 2, TAU);
+function envoltorioRotulo({ raio, altura, y, segmentos, opts }) {
+  // Frente do atlas permanece em u=.25, mas o papel copia as facetas reais.
+  const geo=geometriaEtiquetaCurva({perfil:[[raio,-altura/2],[raio,altura/2]],
+    yMin:-altura/2,yMax:altura/2,segmentos,angulo:TAU,centro:Math.PI/2,
+    folga:Math.min(.00048,raio*.0062)});
+  const aspect=geo.userData.etiquetaCurva.largura/Math.max(1e-4,altura);
   const tex = texturaRotuloQuimico(opts, aspect);
   tex.anisotropy=8;
   const mat = new THREE.MeshStandardMaterial({
@@ -784,8 +786,11 @@ function envoltorioRotulo({ raio, altura, y, opts }) {
     polygonOffsetUnits: -1,
   });
   const m = new THREE.Mesh(geo, mat);
+  m.name='Rótulo de '+opts.nome+' aderido ao corpo';
   m.position.y = y;
   m.castShadow = false;
+  m.userData.rotuloCurvo=true;
+  m.userData.ignorarRaio=true;
   return m;
 }
 
@@ -918,7 +923,7 @@ export function frascoReagenteSolido({
   g.add(envoltorioRotulo({
     raio: r,
     altura: h * 0.74,
-    y: h * 0.51,
+    y: h * 0.51, segmentos:36,
     opts: { nome, formula, sub, faixa, perigo, plastico: usaHdpe, marca: brandFinal, solido: true },
   }));
 
@@ -994,11 +999,13 @@ export function sacoInsumo({ nome = 'Malte Pilsen', corSaco = 0xc9a87a, corGrao 
   }
   // Rótulo estêncil impresso na barriga frontal do saco
   const rotSaco = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.382 * s, 0.382 * s, 0.25 * s, 24, 1, true, -0.52, 1.04),
+    geometriaEtiquetaCurva({perfil,yMin:.125*s,yMax:.375*s,segmentos:30,
+      angulo:1.04,escalaX:saco.scale.x,escalaZ:saco.scale.z,folga:.00040*s}),
     new THREE.MeshStandardMaterial({ map: texturaSacoStencil(nome), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1 }),
   );
-  rotSaco.scale.set(1.12, 1, 0.94);
-  rotSaco.position.y = 0.25 * s;
+  rotSaco.name='Estêncil que acompanha a barriga do saco';
+  rotSaco.userData.rotuloCurvo=true;
+  rotSaco.userData.ignorarRaio=true;
   g.add(rotSaco);
 
   // Amarração dupla de corda sisal trançada + pontas do nó na frente do gargalo
@@ -1328,7 +1335,7 @@ export function frascoReagenteLiquido({
     g.add(envoltorioRotulo({
       raio: r,
       altura: h * 0.72,
-      y: h * 0.51,
+      y: h * 0.51, segmentos:38,
       opts: { nome, formula, sub, faixa, perigo, plastico: true, marca: brandFinal },
     }));
     return g;
@@ -1425,7 +1432,7 @@ export function frascoReagenteLiquido({
   g.add(envoltorioRotulo({
     raio: r,
     altura: h * 0.68,
-    y: h * 0.5,
+    y: h * 0.5, segmentos:38,
     opts: { nome, formula, sub, faixa, perigo, plastico: false, marca: brandFinal, volumeLabel: contaGotas ? '100 mL' : '500 mL' },
   }));
 
@@ -1486,7 +1493,7 @@ export function bombonaLiquido({ nome = 'Álcool base', formula = 'C₂H₅OH 96
     new THREE.PlaneGeometry(wRotB, hRotB),
     new THREE.MeshStandardMaterial({ map: texB, roughness: 0.82 }),
   );
-  rot.position.set(0, 0.17 * s, 0.107 * s);
+  rot.position.set(0, 0.17 * s, 0.10535 * s);
   g.add(rot);
   // Faixa lateral translúcida graduada de nível
   const visorMold = caixa(0.012 * s, 0.248 * s, 0.034 * s, 'plastico', 0xe2e8f0);
@@ -1538,7 +1545,7 @@ export function cilindroGas({
   g.add(envoltorioRotulo({
     raio: r,
     altura: 0.3 * s,
-    y: h * 0.64,
+    y: h * 0.64, segmentos:28,
     opts: { nome: `Gás ${gas}`, formula: gas, sub: `${descGas} · ${sub}`, faixa: '#15803d', perigo: '2.2', volumeLabel: '10 kg' },
   }));
 

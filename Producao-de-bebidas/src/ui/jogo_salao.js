@@ -1,3 +1,4 @@
+import {custoOperacionalSetor} from '../sim/verba_setores.js';
 import {h,limpar,toast} from './dom.js';
 import {anfitriaoSalao,FESTAS_SALAO,opcoesSalaoFestas,reservarSalaoFestas} from '../sim/salao_festas.js';
 import {BEBIDAS} from '../sim/catalogo_jogo.js';
@@ -40,7 +41,7 @@ export function painelSalao(jogo,s){
  const menu=h('div',{class:'lote-card'});
  function mostrar(){
    const d=FESTAS_SALAO[evento.value],o=opcoesSalaoFestas(s,evento.value),host=anfitriaoSalao(s);
-   const custo=d.custo+(host?.diaria??0);
+   const custo=custoOperacionalSetor(s,'salao',d.custo)+(host?.diaria??0);
    const escolher=(id,nome,lista,min)=>{
      const sel=h('select',{id,name:id},h('option',{value:''},'Selecione'),
        ...lista.map(x=>h('option',{value:x.id,disabled:x.estoque<min},x.nome+' · '+x.estoque+' disponíveis')));

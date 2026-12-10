@@ -1,5 +1,6 @@
 
 import * as T from '../../vendor/three.module.js';
+import { estadoOperacaoFarmacia } from './farmacia_operacao.js';
 
 const COL={verde:0x345d55,salvia:0x729287,escuro:0x314944,aluminio:0xb4c3bc,aro:0x748e84,
   madeira:0xb08b62,marfim:0xf0e8d6,cobre:0xc29967,violaceo:0x8f8b9a};
@@ -13,6 +14,7 @@ const TIPOS=[
   {nome:'ROSA',linha:'Edição ilustrativa',cor:0xd8bbc5,tinta:0x825f71,forma:0},
   {nome:'ALVA',linha:'Item cenográfico',cor:0xe3e0c9,tinta:0x7b8061,forma:2},
 ];
+export const COLECAO_FARMACIA_3D = Object.freeze(TIPOS.map(({nome,linha})=>Object.freeze({nome,linha})));
 const tinta=n=>'#'+n.toString(16).padStart(6,'0');
 const grupo=(p,n,x=0,y=0,z=0)=>{const g=new T.Group();g.name=n;g.position.set(x,y,z);p.add(g);return g;};
 const SEGMENTOS_FRASCOS=20;
@@ -175,32 +177,111 @@ export function criarModelosFarmacia(){
     return tecla;
   }
 
-  function caixaFarmacia(g){
-    const a=grupo(g,'Caixa cenográfico e dispensador de comprovante');
-    cx(a,-.134,1.011,-.091,.471,.039,.311,COL.aro,'metal');
-    cx(a,-.134,1.102,-.119,.075,.172,.075,COL.escuro,'metal');
-    const tela=painel(a,-.134,1.265,-.136,.468,.251,'ATENDIMENTO DIGITAL');
-    const abrir=botao(a,-.133,1.074,.190,0x729f87,'Abrir painel da farmácia',.155);
-    cx(a,.534,1.059,-.106,.259,.153,.202,COL.escuro);
-    cx(a,.534,1.077,.003,.188,.027,.051,COL.aro,'metal');
-    const comprovante=cx(a,.534,1.087,.012,.158,.018,.179,COL.marfim);
-    comprovante.rotation.x=-.055;comprovante.name='Comprovante de vitrine retrátil';
-    cx(a,-.712,1.017,.119,.228,.041,.188,COL.escuro);
-    cx(a,-.712,1.055,.118,.183,.051,.162,COL.aro,'metal');
-    for(const x of [-.771,-.712,-.653])for(const z of [.077,.112,.149])cx(a,x,1.088,z,.024,.008,.022,0xa4b7a7);
-    tubo(a,[[-.720,1.042,.027],[-.707,1.011,-.137],[-.537,1.010,-.174],[-.294,1.011,-.174]],.010,COL.escuro);
-    const scanner=cx(a,.328,1.017,.158,.212,.028,.186,COL.escuro,'metal');
-    const luzScan=cx(a,.323,1.036,.141,.147,.007,.026,0xae745e,'led');
+  // Dimensões e origem do balcão são as mesmas no campus e na vitrine 3D.
+  function balcaoFarmacia(p){
+    const g=grupo(p,'Balcão de atendimento da farmácia');
+    const corpo=0x345b50, moldura=0x5a7263, madeira=0xb38c62, bronze=0xc6a477, marfim=0xe5dec9;
+    const topo=.992;
+    const pe=cx(g,0,.057,0,2.012,.114,.730,0x304440);
+    pe.name='Rodapé recuado';
+    const carca=cx(g,0,.512,0,2.070,.796,.784,corpo);
+    carca.name='Carcaça do balcão';
+    cx(g,0,.897,0,2.094,.058,.809,moldura);
+    const tampo=cx(g,0,.956,0,2.148,.072,.866,marfim);
+    tampo.name='Tampo do caixa';
+    cx(g,0,.914,0,2.146,.018,.861,0xb9ad91);
+    // Moldura com o painel de madeira todo contido entre frisos.
+    cx(g,0,.419,.404,1.894,.501,.035,0x6c5240);
+    for(const y of [.171,.671])cx(g,0,y,.431,1.93,.039,.028,madeira);
+    for(const x of [-.949,.949])cx(g,x,.42,.430,.046,.492,.028,madeira);
+    inst(g,'cubo',Array.from({length:17},(_,i)=>[(i-8)*.107,.422,.432,.060,.456,.026,i%3===0?0xc39b6b:madeira]),'Ripas fixadas ao painel do balcão');
+    const frente=painel(g,0,.773,.433,1.20,.119,'ATENDIMENTO');
+    frente.exibir('FARMÁCIA','GALERIA DIDÁTICA');
+    // Atrás, gavetas embutidas do lado do operador. Não atravessam o tampo.
+    for(const x of [-.527,.527]) {
+      cx(g,x,.508,-.397,.975,.604,.024,moldura);
+      for(const y of [.356,.651]){
+        cx(g,x,y,-.417,.916,.252,.031,0x6f8a78);
+        cx(g,x,y+.043,-.444,.184,.022,.030,bronze,'metal');
+        for(const dx of [-.066,.066])cx(g,x+dx,y+.043,-.430,.019,.024,.036,bronze,'metal');
+      }
+    }
+    return {raiz:g,...caixaFarmacia(g,topo)};
+  }
+
+  function caixaFarmacia(g,topo=.992){
+    const a=grupo(g,'Caixa cenográfico e dispensador de comprovante',0,topo,0);
+    const metal=COL.aro, grafite=0x34413f, cobre=0xbd9868, vidro=0x385a52;
+    // Monitor + braço fixados a uma base, com passagens de cabo nos pés.
+    const baseTela=cx(a,-.363,.026,-.167,.423,.052,.322,grafite,'metal');
+    baseTela.name='Base do monitor apoiada no tampo';
+    cx(a,-.363,.063,-.171,.190,.045,.160,metal,'metal');
+    cx(a,-.363,.145,-.178,.097,.148,.091,grafite,'metal');
+    cx(a,-.363,.212,-.192,.190,.074,.102,metal,'metal');
+    const inclinacao=grupo(a,'Monitor com moldura',-.363,.313,-.153);
+    inclinacao.rotation.x=-.122;
+    cx(inclinacao,0,0,-.020,.558,.312,.054,grafite);
+    const tela=painel(inclinacao,0,.006,.015,.493,.253,'ATENDIMENTO DIGITAL');
+    cx(inclinacao,.221,-.137,.018,.022,.008,.006,0x78b697,'led');
+    tubo(a,[[-.353,.221,-.217],[-.407,.107,-.232],[-.490,.025,-.270],[-.583,.017,-.303]],.007,grafite).name='Cabo do monitor ancorado';
+
+    // Impressora: o papel passa pelo vão entre duas abas, sem atravessar a tampa.
+    const pr=grupo(a,'Impressora térmica com boca de saída',.590,0,-.177);
+    cx(pr,0,.012,0,.276,.024,.252,metal,'metal');
+    cx(pr,0,.056,-.006,.268,.084,.246,grafite);
+    cx(pr,0,.141,-.018,.268,.053,.227,0x577064);
+    for(const x of [-.117,.117])cx(pr,x,.109,.104,.028,.035,.041,grafite);
+    cx(pr,0,.087,.117,.219,.020,.020,metal,'metal');
+    cx(pr,0,.125,.118,.221,.012,.022,grafite);
+    cx(pr,.090,.172,-.043,.029,.006,.016,0x83b99d,'led');
+    const comprovante=cx(pr,0,.105,.13,.166,.005,.03,COL.marfim);
+    comprovante.name='Comprovante de vitrine retrátil';
+    const tinta=grupo(pr,'Linhas do comprovante',0,.109,0);
+    for(let i=0;i<5;i++)cx(tinta,0,0,0,i===0?.106:.085,.001,.003,0x768175);
+
+    const pin=grupo(a,'Maquininha de cartão apoiada',-.774,0,.210);
+    cx(pin,0,.017,0,.252,.034,.212,grafite);
+    const teclado=grupo(pin,'Painel de pagamento inclinado',0,.068,-.008);
+    teclado.rotation.x=.22;
+    cx(teclado,0,-.011,0,.220,.082,.195,metal,'metal');
+    cx(teclado,0,.032,-.046,.172,.010,.074,vidro);
+    cx(teclado,0,.038,-.049,.099,.003,.010,0x99c4aa,'led');
+    for(const x of [-.055,0,.055])for(const [i,z] of [.004,.032,.060].entries())
+      cx(teclado,x,.033,z,.027,.007,.017,i===2?0x92ac8d:0xbac9b8);
+    tubo(a,[[-.785,.039,.106],[-.778,.014,-.006],[-.68,.012,-.213],[-.551,.021,-.249]],.006,grafite).name='Cabo da maquininha';
+
+    const coluna=grupo(a,'Comando fixado ao balcão',-.049,0,.245);
+    cx(coluna,0,.015,0,.239,.030,.183,grafite,'metal');
+    cx(coluna,0,.078,-.031,.184,.116,.098,0x495e56);
+    const abrir=botao(coluna,0,.096,.018,0x729f87,'Abrir painel da farmácia',.144);
+
+    const scanner=grupo(a,'Leitor com vidro embutido',.245,0,.199);
+    cx(scanner,0,.016,0,.229,.032,.201,grafite,'metal');
+    cx(scanner,0,.031,0,.170,.012,.152,vidro);
+    for(const x of [-.095,.095])cx(scanner,x,.034,0,.018,.017,.187,metal,'metal');
+    const luzScan=cx(scanner,0,.040,.015,.135,.004,.010,0xce7466,'led');
     luzScan.name='Iluminação visual do leitor';luzScan.visible=false;
-    produtos(a,[[.843,1.002,.204,.74,3]],'Exemplo sobre o balcão');
+
+    const amostra=grupo(a,'Bandeja e frasco de demonstração',.847,0,.219);
+    cx(amostra,0,.011,0,.269,.022,.276,0x60766d);
+    for(const x of [-.123,.123])cx(amostra,x,.030,0,.023,.025,.276,metal,'metal');
+    for(const z of [-.127,.127])cx(amostra,0,.030,z,.232,.025,.023,metal,'metal');
+    produtos(amostra,[[0,.022,0,.71,3]],'Exemplo sobre o balcão');
     return {
       abrir,tela,
       atualizar(v,t){
+        t=Number.isFinite(t)?t:0;
         abrir.position.z=abrir.userData.zOriginal-.012*v;
-        comprovante.scale.z=.103+.101*v;
-        comprovante.position.z=.052+.054*v;
+        const extra=.015+.160*v;
+        comprovante.scale.z=extra;
+        comprovante.position.z=.122+extra/2;
+        tinta.children.forEach((linha,i)=>{
+          const z=.037+i*.026;
+          linha.visible=z<extra-.008;
+          linha.position.z=.122+z;
+        });
         luzScan.visible=v>.035;
-        if(luzScan.visible)luzScan.position.z=.150+.061*Math.sin(t*7)*v;
+        if(luzScan.visible)luzScan.position.z=.052*Math.sin(t*8)*v;
       },
     };
   }
@@ -208,101 +289,253 @@ export function criarModelosFarmacia(){
   function dispositivo(p,id){
     const g=grupo(p,'Cenografia interna · '+id,0,.537,0);
     let mover=null,efeito=null;
+    const grafite=0x263e3b, escovado=0x9aada7, borracha=0x34453f;
+    const nomes={
+      biorreator:['SEÇÃO','Proteção aberta','Vista da câmara'],
+      purificacao:['CARTUCHOS','Módulos visíveis','Vista dos módulos'],
+      liofilizador:['CÂMARA','Câmara aberta','Vista da câmara'],
+      controle:['AMOSTRAS','Bandeja aberta','Vista das amostras'],
+      frio:['VITRINE','Porta aberta','Vista dos frascos'],
+    };
+    function encaixes(pai, pontos, nome){
+      inst(pai,'cil',pontos.map(([x,y,z])=>[x,y,z,.026,.012,.026,escovado]),nome);
+    }
+    function pega(pai,x,y,z,w,vertical=false){
+      const metal=COL.cobre;
+      for(const lado of [-1,1]){
+        cx(pai,x+(vertical?0:lado*w*.35),y+(vertical?lado*w*.35:0),z-.025,
+          vertical?.030:.025,vertical?.025:.029,.056,metal,'metal');
+      }
+      const h=cx(pai,x,y,z,vertical?.026:w,vertical?w:.026,.029,metal,'metal');
+      h.name='Puxador preso à moldura';
+    }
+    function consoleLocal(x,y,z,w=.260,h=.112){
+      const [nome]=nomes[id];
+      const conjunto=grupo(g,'Console de exposição · '+nome,x,y,z);
+      const tela=painel(conjunto,0,0,0,w,h,nome);
+      const piloto=new T.MeshStandardMaterial({color:0x437764,emissive:0x6ebf9c,emissiveIntensity:.12,roughness:.36});
+      const led=cx(conjunto,-w*.34,-h*.68,-.005,.022,.012,.009,piloto);
+      led.name='Piloto do equipamento';
+      const sinais=[];
+      for(let i=0;i<5;i++){
+        const l=new T.MeshStandardMaterial({color:0x6d8277,emissive:0x77cea9,emissiveIntensity:0,roughness:.38});
+        cx(conjunto,(i-2)*w*.103,-h*.68,.009,.017,.012,.012,l).name='Segmento de andamento';
+        sinais.push(l);
+      }
+      return {tela,piloto,sinais};
+    }
+    let status=null,agitador=null;
     const esp=COL.aluminio,frio=COL.aro;
     const metalInterno=()=>new T.MeshStandardMaterial({color:frio,roughness:.38,metalness:.44,side:T.DoubleSide});
-    const janela=(pai,x,y,z,w,h,raio=false)=>raio
-      ?cil(pai,x,y,z,w,.025,h,0xbacfd2,'vidro',Math.PI/2)
-      :por(pai,new T.PlaneGeometry(w,h),x,y,z,1,1,1,0xb9d2ca,'vidro');
+    const janela=(pai,x,y,z,w,h)=>por(pai,new T.PlaneGeometry(w,h),x,y,z,1,1,1,0xb9d2ca,'vidro');
     if(id==='biorreator'){
-      // A stylized display case: the contents are inert sculptural pieces and there are no settings.
+      // Corte didático: parede traseira, partes mecânicas ilustrativas e sem controles de processo.
       cx(g,0,.047,-.014,1.119,.094,.546,COL.escuro,'metal');
-      const meia=new T.CylinderGeometry(.280,.280,.633,36,1,true,Math.PI*.44,Math.PI*1.12);
-      por(g,meia,-.127,.438,-.073,1,1,1,metalInterno());
-      for(const y of [.113,.780]){
-        cil(g,-.127,y,-.073,.572,.074,.566,esp,'metal');
-        anel(g,-.127,y-.021,-.073,.613,.613,.280,frio,'metal',Math.PI/2);
+      encaixes(g,[[-.502,.098,.201],[.501,.098,.201],[-.502,.098,-.233],[.501,.098,-.233]],'Fixações no chassi');
+      cx(g,.364,.339,-.041,.290,.487,.416,grafite,'metal');
+      cx(g,.364,.588,-.040,.292,.020,.416,frio,'metal');
+      status=consoleLocal(.363,.484,.190,.226,.133);
+      inst(g,'cubo',Array.from({length:5},(_,i)=>[.363,.197+i*.028,.172,.206,.010,.019,0x789b90]),'Grelha rebaixada do console');
+      const eixo=-.127, centroZ=-.073;
+      const meia=new T.CylinderGeometry(.280,.280,.615,36,1,true,Math.PI/2,Math.PI);
+      por(g,meia,eixo,.442,centroZ,1,1,1,metalInterno()).name='Câmara traseira do biorreator em corte';
+      for(const [y,h,d,cor] of [[.119,.039,.574,frio],[.146,.020,.574,esp],[.748,.020,.578,frio],[.768,.023,.598,esp]]){
+        cil(g,eixo,y,centroZ,d,h,d,cor,'metal').name='Flange assentada no corpo';
       }
-      for(const x of [-.361,.108])cx(g,x,.423,.061,.046,.601,.078,frio,'metal');
-      cil(g,-.127,.838,-.073,.177,.095,.172,COL.escuro,'metal');
-      mover=grupo(g,'Porta de inspeção didática',-.386,.432,.193);
-      janela(mover,.247,0,.009,.505,.605);
-      for(const y of [-.302,.302])cx(mover,.250,y,.008,.527,.026,.051,COL.aro,'metal');
-      cx(mover,.511,0,.009,.024,.606,.049,COL.aro,'metal');
-      cx(mover,.478,.002,.045,.032,.171,.026,COL.cobre,'metal');
-      const a=grupo(g,'Peças inertes em exposição',-.127,.310,-.071);
-      cil(a,0,-.117,0,.336,.039,.293,COL.marfim);
-      for(const [i,x] of [-.092,.003,.088].entries())por(a,'esfera',x,-.042+i*.032,.033,.167,.129,.146,[0x8cb0a5,0xc49b78,0x84a1a6][i]);
-      efeito=por(g,'esfera',-.127,.661,-.069,.260,.071,.260,0xc3db99,'led');efeito.visible=false;
+      const perfilTampa=[[0,.778],[.289,.778],[.286,.797],[.257,.818],[.204,.835],[.146,.843],[.065,.850],[0,.850]];
+      const calota=new T.LatheGeometry(perfilTampa.map(([r,y])=>new T.Vector2(r,y)),40);
+      por(g,calota,eixo,0,centroZ,1,1,1,esp,'metal').name='Tampa superior abaulada com encaixe na flange';
+      for(let i=0;i<8;i++){
+        const ang=(i+.5)*Math.PI/4,x=eixo+Math.sin(ang)*.280,z=centroZ+Math.cos(ang)*.280;
+        cil(g,x,.799,z,.022,.030,.022,frio,'metal').name='Fixador da tampa superior';
+      }
+      for(const x of [eixo-.273,eixo+.273]){
+        cx(g,x,.446,centroZ,.024,.581,.037,frio,'metal').name='Perfil vertical da borda do corte';
+      }
+      cil(g,eixo,.855,centroZ,.205,.030,.205,frio,'metal').name='Colar de apoio do cabeçote';
+      cil(g,eixo,.904,centroZ,.154,.071,.154,COL.escuro,'metal').name='Cabeçote superior encaixado na tampa';
+      cil(g,eixo,.944,centroZ,.146,.014,.146,escovado,'metal').name='Acabamento do cabeçote';
+      cil(g,eixo,.746,centroZ,.105,.055,.105,grafite,'metal').name='Fixação interna do eixo';
+      const a=grupo(g,'Agitador ilustrativo preso ao cabeçote',eixo,.150,centroZ);
+      cil(a,0,.290,0,.041,.585,.041,escovado,'metal').name='Eixo central contínuo';
+      for(const y of [.197,.382]){
+        cil(a,0,y,0,.090,.043,.090,frio,'metal').name='Cubo preso ao eixo';
+        for(let i=0;i<3;i++){
+          const pá=grupo(a,'Braço do agitador',0,y,0);pá.rotation.y=i*2*Math.PI/3;
+          cx(pá,.099,0,0,.148,.024,.064,escovado,'metal').rotation.x=.34;
+        }
+      }
+      agitador=a;
+      // A proteção acompanha o semicírculo frontal. Ao abrir, moldura,
+      // visor e puxador saem juntos pela dobradiça presa ao batente.
+      const r=.289,px=eixo-r,py=.448;
+      mover=grupo(g,'Porta de inspeção didática',px,py,centroZ);
+      const arco=(raio,altura)=>new T.CylinderGeometry(raio,raio,altura,36,1,true,-Math.PI/2,Math.PI);
+      const visorCurvo=por(mover,arco(r,.540),r,.004,0,1,1,1,0xa9cac7,'vidro');
+      visorCurvo.name='Visor curvo da proteção frontal';visorCurvo.renderOrder=3;
+      const arosBorda=new Map();
+      for(const [y,h,c,n] of [[-.280,.035,frio,'Aro inferior curvo'],[-.258,.013,borracha,'Vedação inferior curva'],[.283,.033,frio,'Aro superior curvo'],[.262,.012,borracha,'Vedação superior curva']]){
+        por(mover,arco(r+.007,h),r,y,0,1,1,1,material(c,'metal')).name=n;
+        // A pequena dobra metálica dá espessura visível ao aro aberto.
+        if(!arosBorda.has(c))arosBorda.set(c,new T.MeshStandardMaterial({color:c,roughness:.4,metalness:.4,side:T.DoubleSide}));
+        por(mover,new T.RingGeometry(r-.012,r+.007,36,1,0,Math.PI),r,y,0,1,1,1,arosBorda.get(c),'metal',Math.PI/2).name='Borda dobrada do aro';
+      }
+      for(const x of [0,r*2])
+        cx(mover,x,0,.008,.023,.562,.037,frio,'metal').name='Montante da proteção curva';
+      for(const y of [-.182,.185]){
+        cx(g,px+.010,py+y,-.029+centroZ,.047,.071,.079,grafite,'metal').name='Dobradiça fixada ao batente';
+        cil(g,px,py+y,centroZ,.028,.074,.028,escovado,'metal').name='Eixo fixo da dobradiça';
+        cx(mover,.017,y,.012,.039,.037,.052,frio,'metal').name='Aba móvel da dobradiça';
+      }
+      cx(g,eixo+r-.004,py-.027,centroZ-.014,.055,.093,.052,grafite,'metal').name='Batente do fecho';
+      for(const y of [-.054,.050]){
+        cx(mover,.557,y,.059,.035,.031,.092,frio,'metal').name='Montante do puxador preso ao visor';
+      }
+      cx(mover,.557,-.002,.105,.026,.133,.026,COL.cobre,'metal').name='Puxador da proteção curva';
+      tubo(g,[[.222,.132,-.113],[.144,.135,-.119],[.103,.163,-.119],[.090,.220,-.119]],.014,escovado).name='Conexão presa ao corpo e ao console';
+      cil(g,eixo,.713,centroZ,.299,.026,.299,frio,'metal').name='Aro interno da iluminação';
+      efeito=cil(g,eixo,.697,centroZ,.243,.010,.243,0xc3db99,'led');
+      efeito.name='Luz superior da câmara';efeito.visible=false;
     }else if(id==='purificacao'){
       cx(g,0,.055,0,1.125,.108,.590,COL.escuro,'metal');
       cx(g,0,.435,-.211,1.064,.727,.062,COL.aro,'metal');
       cx(g,0,.791,-.029,1.047,.069,.391,esp,'metal');
+      cx(g,0,.840,-.031,1.098,.029,.404,grafite,'metal');
+      cx(g,0,.868,.109,.718,.064,.129,frio,'metal');
+      status=consoleLocal(0,.880,.182,.375,.066);
+      encaixes(g,[[-.48,.827,.111],[.48,.827,.111]],'Fixações da tampa dos cartuchos');
+      for(const y of [.156,.517,.705])cx(g,-.548,y,.247,.048,.060,.097,grafite,'metal');
       for(const x of [-.521,.521])cx(g,x,.440,0,.048,.709,.530,COL.aro,'metal');
+      const paredeCartucho=new T.CylinderGeometry(.071,.071,.517,24,1,true);
       for(const [i,x] of [-.310,.006,.318].entries()){
-        cil(g,x,.418,.031,.142,.517,.142,0xbac8b8,'vidro');
+        por(g,paredeCartucho,x,.418,.031,1,1,1,0xbac8b8,'vidro').name='Camisa transparente do cartucho '+(i+1);
         for(const y of [.143,.687])cil(g,x,y,.030,.171,.061,.173,esp,'metal');
         for(let j=0;j<6;j++)cil(g,x,.246+j*.059,.033,.109,.019,.109,[0x91aaa0,0xbabf98,0xbfa989][i]);
+        cil(g,x,.114,.030,.198,.022,.200,grafite,'metal');
+        cx(g,x,.421,-.138,.078,.272,.115,grafite,'metal');
+        for(const y of [.254,.591])cx(g,x,y,-.056,.101,.020,.081,escovado,'metal');
+        for(const y of [.255,.591])
+          anel(g,x,y,.031,.168,.168,.105,escovado,'metal',Math.PI/2);
+        const guia=tubo(g,[[x,.712,.030],[x,.744,.030],[x,.757,-.046],[x,.757,-.135]],.018,escovado);
+        guia.name='Conexão superior do cartucho '+(i+1);
+        cx(g,x,.751,-.145,.051,.042,.077,frio,'metal');
       }
       mover=grupo(g,'Proteção transparente dos módulos',-.550,.438,.272);
-      janela(mover,.548,0,.003,1.062,.660);
+      // O fechamento é uma grade leve, não outra camada de vidro sobre os cartuchos.
       for(const y of [-.325,.325])cx(mover,.54,y,.014,1.090,.032,.049,frio,'metal');
-      cx(mover,1.054,0,.048,.024,.147,.047,COL.cobre,'metal');
+      for(const x of [.015,1.071])cx(mover,x,0,.011,.029,.641,.039,frio,'metal');
+      for(const x of [.207,.516,.828])cx(mover,x,0,.013,.016,.635,.023,escovado,'metal');
+      cx(mover,.54,-.061,.015,1.051,.016,.023,escovado,'metal').name='Travessa da grade de retenção';
+      pega(mover,1.071,0,.054,.155,true);
       efeito=cx(g,0,.741,.109,.865,.014,.125,0x92c4aa,'led');efeito.visible=false;
     }else if(id==='liofilizador'){
       cx(g,0,.052,0,1.082,.103,.581,COL.escuro,'metal');
       cx(g,-.110,.348,-.239,.748,.611,.112,esp,'metal');
+      for(const x of [-.386,.167])cx(g,x,.158,-.020,.061,.135,.376,grafite,'metal');
+      cx(g,-.109,.675,-.102,.748,.045,.307,frio,'metal');
+      for(const x of [-.389,.171])cx(g,x,.620,-.176,.090,.071,.145,grafite,'metal');
+      cx(g,.366,.613,-.015,.283,.046,.412,grafite,'metal');
+      status=consoleLocal(.366,.498,.211,.224,.128);
+      for(const y of [.232,.500])cx(g,-.413,y,.231,.055,.068,.068,grafite,'metal');
       const tubo=new T.CylinderGeometry(.288,.288,.455,40,1,true);
       por(g,tubo,-.122,.371,-.040,1,1,1,metalInterno(), 'metal',Math.PI/2);
       for(const z of [-.260,.205])anel(g,-.122,.369,z,.672,.672,.501,esp,'metal');
-      for(const y of [.241,.353,.464])cx(g,-.122,y,-.015,.423,.034,.366,COL.marfim);
-      produtos(g,[[-.220,.368,-.041,.44,4],[-.061,.368,-.046,.44,0]],'Peças cenográficas na câmara');
+      for(const y of [.241,.353,.464]){
+        cx(g,-.122,y,-.015,.423,.026,.366,COL.marfim);
+        for(const x of [-.327,.083])cx(g,x,y+.013,-.015,.014,.028,.367,escovado,'metal');
+        cx(g,-.122,y+.013,.167,.423,.019,.016,frio,'metal');
+      }
+      produtos(g,[[-.220,.366,.083,.31,4],[-.061,.366,.095,.33,0]],'Peças cenográficas na câmara');
       mover=grupo(g,'Porta circular de inspeção',-.415,.367,.257);
-      cil(mover,.293,0,0,.610,.032,.614,0xbed9d8,'vidro',Math.PI/2);
+      cil(mover,.293,0,0,.598,.017,.599,0xbed9d8,'vidro',Math.PI/2).name='Visor circular selado da câmara';
       anel(mover,.292,0,.021,.667,.671,.591,esp,'metal');
-      cx(mover,.519,.005,.050,.052,.206,.058,COL.escuro,'metal');
+      pega(mover,.559,0,.052,.172,true);
       cx(g,.368,.355,-.018,.268,.514,.398,COL.verde,'metal');
-      for(const y of [.269,.363,.457])cx(g,.368,y,.188,.140,.048,.029,COL.aro);
+      inst(g,'cubo',Array.from({length:6},(_,i)=>[.366,.250+i*.019,.184,.192,.008,.022,0x72948a]),'Ventilação frontal do gabinete');
       efeito=cil(g,-.122,.369,-.254,.427,.020,.431,0xabd9bd,'led',Math.PI/2);efeito.visible=false;
     }else if(id==='controle'){
       cx(g,0,.046,0,1.072,.094,.547,COL.escuro,'metal');
       for(const x of [-.423,.426])cx(g,x,.240,-.100,.085,.330,.366,frio,'metal');
       cx(g,0,.389,-.113,.903,.096,.326,esp,'metal');
+      cx(g,0,.420,-.015,.886,.041,.151,grafite,'metal');
+      status=consoleLocal(.156,.421,.071,.295,.094);
+      for(const x of [-.333,.333]){
+        cx(g,x,.129,.075,.049,.033,.428,frio,'metal');
+        cx(g,x,.148,.075,.016,.022,.439,escovado,'metal');
+      }
       cx(g,0,.289,-.255,.849,.343,.060,frio,'metal');
       mover=grupo(g,'Bandeja de amostras cenográficas',0,.166,.072);
       cx(mover,0,.047,0,.839,.066,.373,COL.marfim);
+      cx(mover,0,.065,.190,.838,.045,.035,frio,'metal');
+      for(const x of [-.407,.407])cx(mover,x,.081,0,.021,.034,.373,escovado,'metal');
+      pega(mover,0,.058,.240,.212);
       for(const x of [-.268,-.092,.083,.268]){
-        cil(mover,x,.116,.043,.119,.093,.119,0xbccec3);
-        cil(mover,x,.166,.044,.123,.028,.122,COL.verde,'metal');
+        cil(mover,x,.084,.043,.144,.014,.144,borracha);
+        cil(mover,x,.126,.043,.110,.083,.110,0xbccec3);
+        cil(mover,x,.179,.043,.123,.027,.122,COL.verde,'metal');
+        for(const [i,y] of [.106,.128,.150].entries())cx(mover,x+.009,y,.098,i===1?.030:.021,.004,.002,0x608174);
       }
-      efeito=cx(g,0,.341,.093,.772,.016,.041,0x94c2b3,'led');efeito.visible=false;
+      cx(g,0,.347,.093,.789,.020,.074,grafite,'metal');
+      efeito=cx(g,0,.333,.094,.772,.010,.036,0x94c2b3,'led');efeito.visible=false;
     }else{
       cx(g,0,.052,0,.868,.103,.574,COL.escuro,'metal');
       cx(g,0,.698,-.262,.855,1.292,.035,frio,'metal');
       for(const x of [-.411,.411])cx(g,x,.704,-.016,.067,1.330,.541,esp,'metal');
       for(const y of [.104,1.345])cx(g,0,y,-.014,.868,.073,.541,esp,'metal');
+      cx(g,0,1.415,-.013,.884,.083,.541,grafite,'metal');
+      status=consoleLocal(.135,1.417,.268,.330,.062);
+      inst(g,'cubo',Array.from({length:5},(_,i)=>[-.244,1.391+i*.012,.262,.157,.005,.010,frio]),'Grelha acima da porta');
       const layout=[];
       for(const [i,y] of [.209,.531,.871,1.171].entries()){
         cx(g,0,y-.018,-.056,.755,.035,.451,COL.marfim);
+        cx(g,0,y-.007,.172,.761,.021,.022,frio,'metal');
+        for(const x of [-.343,.343])cx(g,x,y-.030,-.053,.048,.032,.435,borracha);
         for(const [j,x] of [-.252,-.086,.085,.253].entries())
           layout.push([x,y,.011,.620,(j+i*3)%TIPOS.length]);
       }
       produtos(g,layout,'Produtos inertes dentro da vitrine');
       mover=grupo(g,'Porta envidraçada do armário',-.441,.715,.252);
-      janela(mover,.439,0,.003,.773,1.167);
+      janela(mover,.439,0,.003,.773,1.167).name='Vidro encaixado na porta da vitrine fria';
       for(const y of [-.599,.599])cx(mover,.445,y,.008,.873,.064,.067,esp,'metal');
       for(const x of [0,.864])cx(mover,x,0,.007,.057,1.239,.064,esp,'metal');
-      cx(mover,.794,-.061,.058,.045,.335,.067,frio,'metal');
+      pega(mover,.860,-.061,.065,.308,true);
+      for(const y of [-.405,.415]){
+        cx(g,-.429,.715+y,.222,.059,.080,.093,borracha,'metal');
+        cx(mover,-.018,y,-.006,.051,.079,.074,frio,'metal');
+      }
+      for(const x of [-.292,.294])cx(g,x,.012,0,.108,.023,.443,borracha);
       efeito=cx(g,-.359,.700,.088,.017,1.098,.017,0x9ec7bc,'led');efeito.visible=false;
     }
-    return {
-      g,mover,
-      atualizar(v,t,ativo){
-        if(id==='controle')mover.position.z=.072+.221*v;
-        else mover.rotation.y=-v*(id==='frio'?1.18:id==='purificacao'?1.06:1.25);
-        if(efeito)efeito.visible=!!ativo||v>.035;
-      },
-    };
+    const [,nomeAberto,nota]=nomes[id];
+    let ultimo='';
+    efeito.material=efeito.material.clone();
+    function atualizar(v,t,ativo,{abrindo=false,efeitos=true}={}){
+      const {rodando,bloqueio,inspecao:aberto}=estadoOperacaoFarmacia(id,v,ativo,abrindo);
+      if(id==='controle')mover.position.z=.072+.221*v;
+      else mover.rotation.y=-v*(id==='biorreator'?1.28:id==='frio'?1.18:id==='purificacao'?1.06:1.25);
+      if(rodando&&agitador)agitador.rotation.y=2.8*t;
+      efeito.visible=rodando||aberto;
+      efeito.material.emissiveIntensity=rodando?.73+(efeitos?.20*Math.sin(t*3):0):.17;
+      const estado=rodando?'ativo':aberto?'aberto':'normal';
+      const assinatura=estado+(bloqueio?'|pausa':'');
+      if(assinatura!==ultimo){
+        ultimo=assinatura;
+        status.tela.exibir(bloqueio?'Pausa na inspeção':rodando?'Demonstração ativa':aberto?nomeAberto:'Em exposição',nota,estado);
+        status.piloto.color.set(aberto?0xba9258:0x437764);
+        status.piloto.emissive.set(aberto?0xffbc72:0x6ebf9c);
+        g.userData.estadoVisual=estado;
+      }
+      status.piloto.emissiveIntensity=bloqueio?.34:rodando?.72+.25*Math.sin((t??0)*4):.12;
+      const etapa=((Math.floor(t*5)%5)+5)%5;
+      status.sinais.forEach((m,i)=>{
+        m.color.setHex(bloqueio?0xb69060:rodando?0x76b59c:0x556f64);
+        m.emissiveIntensity=rodando?(i===etapa?1.31:.28):0;
+      });
+      g.userData.estadoOperacao=bloqueio?'pausada':rodando?'ligada':aberto?'inspecao':'desligada';
+    }
+    atualizar(0,0,false);
+    return {g,mover,atualizar};
   }
-  return {COL,cx,cil,anel,por,tubo,inst,produtos,painel,botao,caixaFarmacia,dispositivo};
+  return {COL,cx,cil,anel,por,tubo,inst,produtos,painel,botao,balcaoFarmacia,caixaFarmacia,dispositivo};
 }
 

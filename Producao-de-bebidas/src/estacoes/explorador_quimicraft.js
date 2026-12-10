@@ -1,5 +1,6 @@
 /* Modelo do explorador reaproveitado de QuimiCraft/js/player-models.js. */
 import * as THREE from '../../vendor/three.module.js';
+import { instanciarAvatar } from './avatar_instancias.js';
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 const yAxis = new THREE.Vector3(0, 1, 0);
 const cut = .065;
@@ -18,6 +19,8 @@ const leather = new THREE.MeshLambertMaterial({color:0x49342e});
 const thread = new THREE.MeshLambertMaterial({color:0xd8c4a8});
 const crystal = new THREE.MeshStandardMaterial({color:0x78f0e4, emissive:0x28b8ad, emissiveIntensity:.42});
 const lenteCasual = new THREE.MeshBasicMaterial({color:0xaad3d9,transparent:true,opacity:.22,depthWrite:false});
+const tecidoPrope = new THREE.MeshLambertMaterial({color:0x9bdddb});
+const costuraPrope = new THREE.MeshLambertMaterial({color:0x559c9b});
 const lenteEscura = new THREE.MeshLambertMaterial({color:0x27393a});
 const palha = new THREE.MeshLambertMaterial({color:0xca9e60});
 const aroRedondo = new THREE.TorusGeometry(.058,.008,5,18);
@@ -614,11 +617,20 @@ function avatar(p) {
     calcadoColorido(mocassim,leather,[0,-.353,-.049],[.226,.097,.319]);
     bevel(mocassim,boot,[0,-.334,-.117],[.168,.071,.197]);
     bevel(mocassim,brass,[0,-.293,-.160],[.124,.021,.039]);
+    const prope=new THREE.Group();
+    prope.name='Propé descartável';
+    prope.visible=false;
+    prope.userData.epiDinamico=true;
+    footModels.add(prope);
+    bevel(prope,tecidoPrope,[0,-.376,-.064],[.267,.114,.37]);
+    bevel(prope,tecidoPrope,[0,-.341,-.15],[.249,.100,.203]);
+    bevel(prope,costuraPrope,[0,-.294,-.101],[.242,.022,.148]);
+    bevel(prope,costuraPrope,[0,-.422,-.064],[.264,.020,.369]);
     shoes.push(bevel(footModels,shoeMat,[0,-.301,-.066],[.258,.251,.357]));
     const thighFit=new THREE.Group(),shinFit=new THREE.Group(),bootFit=new THREE.Group();
     thighFit.name="Equipamento da coxa";shinFit.name="Equipamento da canela";bootFit.name="Bota equipada";
     hip.add(thighFit);knee.add(shinFit);footModels.add(bootFit);
-    return {hip,knee,ankle,thighFit,shinFit,bootFit,side};
+    return {hip,knee,ankle,thighFit,shinFit,bootFit,prope,side};
   }
   const arms=[arm(-1),arm(1)];
   const legs=[leg(-1),leg(1)];
@@ -938,7 +950,21 @@ function avatar(p) {
       else if (gesto === 'confuso') { ombro = .50; fora = lado*(.75+batida*.06); dobra = .95; }
       else if (gesto === 'abrir' || gesto === 'servir') {
         ombro = .80+batida*(i ? .09 : .035); fora = -lado*.19; dobra = i ? .97 : .78; fechar = .76;
-      } else if (gesto === 'carregar') { ombro = .68; dobra = .83; fechar = .73; }
+      }        else if (gesto==='limpar'||gesto==='varrer') {
+        const fase=(pose.acaoProgresso??(t*.85%1))*Math.PI*2;
+        const arco=Math.sin(fase);
+        if(gesto==='limpar') {
+          ombro=i?.89+Math.cos(fase)*.12:.25;
+          dobra=i?.58+arco*.15:.38;
+          fora=i?-.23+arco*.30:.10;
+        } else {
+          ombro=(i?.64:.52)+arco*.15;
+          dobra=(i?.72:1.00)+Math.cos(fase)*.12;
+          fora=(i?-.20:.18)+arco*.15;
+        }
+        fechar=.69;
+      }
+else if (gesto === 'carregar') { ombro = .68; dobra = .83; fechar = .73; }
       else if (gesto && gesto !== 'assentir' && gesto !== 'comparar' && gesto !== 'olharAoRedor' && !(pose.cesto && !i)) {
         const ambos = ['lavar','colher','adega','operar','envasar','atender'].includes(gesto);
         if (i || ambos) {
@@ -1004,7 +1030,7 @@ function avatar(p) {
   shoes.forEach(g => { g.visible = false; });
   vestir();
   personalizar({});
-  return { root, personalizar, vestir, animar, maoDireita:arms[1].wrist, maoEsquerda:arms[0].wrist };
+  return { root, personalizar, vestir, animar, mostrarPropes(ativo){for(const {prope} of legs)prope.visible=!!ativo;}, maoDireita:arms[1].wrist, maoEsquerda:arms[0].wrist };
 }
 
 export const EPIS = { jaleco: 'Jaleco', luvas: 'Luvas nitrílicas', oculos: 'Óculos de proteção', viseira: 'Viseira', pff: 'Máscara PFF', mascara: 'Máscara simples', touca: 'Touca' };
@@ -1047,7 +1073,7 @@ export function normalizarPersonagem(config = {}) {
     epis: Object.fromEntries(Object.keys(EPIS).map(id => [id, !!config?.epis?.[id]])) };
 }
 
-export function criarExplorador(config, { fixo = false } = {}) {
+export function criarExplorador(config, { fixo = false, propesDinamicos = false } = {}) {
   const lambert = cor => new THREE.MeshLambertMaterial({ color: cor });
   const mats = { skin: lambert(0xb87550), skinLight: lambert(0xd79a73), skinShade: lambert(0x9e5d43), sleeve: lambert(0x2f7c72),
     coat: lambert(0xe7ece8), coatShade: lambert(0xbccbc5), pants: lambert(0x273e49), hair: lambert(0x382921), boot: lambert(0x20282b),
@@ -1078,9 +1104,12 @@ export function criarExplorador(config, { fixo = false } = {}) {
   const dispose = () => { for (const mat of Object.values(mats)) mat.dispose(); };
   if (!fixo) return { ...rig, aplicar, dispose };
   const ocultos = [];
-  rig.root.traverse(obj => { if (!obj.visible && !obj.userData.expressaoAnimavel) ocultos.push(obj); });
+  rig.root.traverse(obj => { if (!obj.visible && !obj.userData.expressaoAnimavel && !(propesDinamicos && obj.userData.epiDinamico)) ocultos.push(obj); });
   for (const obj of ocultos) obj.removeFromParent();
-  return { root:rig.root, animar:rig.animar, maoDireita:rig.maoDireita, maoEsquerda:rig.maoEsquerda, dispose };
+  const lote=instanciarAvatar(rig.root);
+  return { root:rig.root, animar(...args){rig.animar(...args);lote.atualizar();},
+    maoDireita:rig.maoDireita, maoEsquerda:rig.maoEsquerda, mostrarPropes:rig.mostrarPropes,
+    dispose(){lote.descartar();dispose();} };
 }
 
 

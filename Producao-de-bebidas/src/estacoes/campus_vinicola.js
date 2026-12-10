@@ -1,3 +1,7 @@
+import { montarEquipeCasaLimpeza } from './equipe_casa_limpeza.js';
+import { montarHigieneVisual, marcarTampoHigiene } from './higiene_visual.js';
+import { estadoHigieneSetor } from '../sim/higiene_setores.js';
+import { roboLimpezaInstalado } from '../sim/robos_limpeza.js';
 import { mudouProjecao,projetarOrganizacao } from '../sim/projecoes_cena.js';
 import * as THREE from '../../vendor/three.module.js';
 import { App } from '../app/app.js';
@@ -12,15 +16,21 @@ import { FUNDOS_MERCADO } from '../sim/layout_mercado.js';
 import { posicaoEntrega,SETORES_MAPA,trajetoEntrega } from '../sim/mapa_vinicola.js';
 import { criarCaminhosArea,dentroArea } from './caminhos_mercado.js';
 import { equipe3D,frenteEquipamento,pessoa3D } from './pessoas_vinicola.js';
-import { envasadora } from './maquinas/destilacao_envase.js';
+import { montarEnvasadoraCantina } from './maquinas/destilacao_envase.js';
 import { balanca } from './maquinas/recepcao_preparo.js';
 import { montarFabricaFermentados } from './fabrica_fermentados.js';
+import { PORTAS_OFICINA,POSICOES_OFICINA,ORIGEM_OFICINA,ZONAS_OFICINA } from './oficina_predio.js';
 import { montarVisitantesFarmacia } from './visitantes_farmacia.js';
 import { montarPracaFermentados } from './praca_fermentados.js';
 import { montarFarmacia } from './farmacia.js';
+import { visualFarmacia } from './farmacia_perfil_visual.js';
+import {montarRobosCampus} from './robos_campus.js';
+import { montarCasaLimpeza,PORTA_CASA_LIMPEZA } from './casa_limpeza.js';
+import { montarHigiene } from './higiene_ambientes.js';
+import { criarServicoRobo, RAIO_ROBO } from './robo_percurso.js';
 import { montarExpansaoCampo } from './expansao_campo.js';
 import { montarEquipesSetoresNovos } from './equipe_setores_novos.js';
-import { portaDeCorrer } from './portas_campus.js';
+import { PORTAS_CAMPUS, PORTAS_FARMACIA_INTERNA, portaDeCorrer } from './portas_campus.js';
 import { montarDecoracaoCantina } from './decoracao_cantina.js';
 import { criarPulsoVisual } from './pulso_visual.js';
 import { criarVisibilidadeInteriores,pausarMatrizesOcultas } from './visibilidade_interiores.js';
@@ -34,10 +44,10 @@ import { montarClimaCultivo3D } from './clima_cultivo_3d.js';
 
 const verde = 0x354e43, carvalho = 0x96704e;
 const IDS = ['campo','cantina','lab'];
-const VISITAVEIS = [...IDS,'fabrica','praca','farmacia','estufa','concurso','salao','biblioteca'];
+const VISITAVEIS = [...IDS,'fabrica','praca','farmacia','estufa','concurso','salao','biblioteca','limpeza'];
 const ETAPA_PRODUCAO = { vinho:2,cerveja:4,cachaca:2,refrigerante:4,hidromel:2,uisque:7,vodca:1,gim:2 };
 
-async function montarSetorDaRota({produto,tipo},id,{motorDesengace} = {}) {
+export async function montarSetorDaRota({produto,tipo},id,{motorDesengace} = {}) {
   const vinho = ROTAS.find(r => r.id === 'vinho');
   const meta = ROTAS.find(r => r.id === produto) ?? vinho;
   let rota = (await meta.carregar()).default;
@@ -85,11 +95,11 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   const interiores=criarVisibilidadeInteriores();
   let organizacaoEmVista=null;
   campus.add(base);
-  const paisagem = montarCeuEFloresta({raio:165,excluir:{xMin:-38,xMax:42,zMin:-19,zMax:37},incluirChao:false,haloSuave:true,ciclo:true,recuarRelevo:true});
+  const paisagem = montarCeuEFloresta({raio:165,excluir:{xMin:-38,xMax:42,zMin:-38.2,zMax:37},incluirChao:false,haloSuave:true,ciclo:true,recuarRelevo:true});
   base.add(paisagem);
   const inverno=montarInvernoVisual(raiz,paisagem);
   const chuvaAmbiente = montarClimaCultivo3D(campus,paisagem,{s,coberto:({x,y,z}) => y < -.1 ||
-    [cantinaLayout.area,labLayout.area,SETORES_MAPA.fabrica.area,SETORES_MAPA.farmacia.area,AREA_BIBLIOTECA,AREA_CONCURSO,[24.82,34.34,14.57,27.43],
+    [cantinaLayout.area,labLayout.area,SETORES_MAPA.limpeza.area,SETORES_MAPA.fabrica.area,SETORES_MAPA.farmacia.area,AREA_BIBLIOTECA,AREA_CONCURSO,[24.82,34.34,14.57,27.43],
       [-6.35,6.35,-FUNDOS_MERCADO.at(-1)-.15,4.95]].some(area=>dentroArea(x,z,area,-.08)) ||
     (s.cultivoAvancado?.equip?.includes('cobertura')&&dentroArea(x,z,AREA_ESTUFA,-.08))
   });
@@ -103,17 +113,22 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   const estufaCultivo=montarEstufaCultivo(campus,contextoSetor);
   const pavilhaoConcurso=montarPavilhaoConcurso(campus,contextoSetor);
   const festasCampus=montarDecoracaoSazonal(base,{...contextoSetor,
-    coberturas:[cantinaLayout.area,labLayout.area,SETORES_MAPA.fabrica.area,SETORES_MAPA.farmacia.area,AREA_BIBLIOTECA,
+    habilitada:()=>jogo.app.motor.desempenho?.decoracoesSazonais!=='off',
+    coberturas:[cantinaLayout.area,labLayout.area,SETORES_MAPA.limpeza.area,SETORES_MAPA.fabrica.area,SETORES_MAPA.farmacia.area,AREA_BIBLIOTECA,
       AREA_CONCURSO,[24.82,34.34,14.57,27.43],[-6.35,6.35,-FUNDOS_MERCADO.at(-1)-.15,4.95],AREA_ESTUFA]});
   const salaoFestas=montarSalaoFestas(campus,contextoSetor);
   const biblioteca=montarBibliotecaVinicola(campus,contextoSetor);
   let aberturaBiblioteca=0;
   const fabricaNova = montarFabricaFermentados(campus,contextoSetor);
-  const farmaciaNova = montarFarmacia(campus,contextoSetor);
+  const casaLimpeza=montarCasaLimpeza(campus,contextoSetor);
+  const equipeLimpeza=montarEquipeCasaLimpeza(campus,s,(tipo,progresso)=>casaLimpeza.acionarLogistica?.(tipo,progresso));
+  const portasRobosFarmacia=[];
+  const roboAtivo=()=>!jogo.menuAberto&&!s.concursos?.ativo&&!s.salaoFestas?.ativo;
+  const farmaciaNova = montarFarmacia(campus,{...contextoSetor,portasParaRobo:portasRobosFarmacia,roboAtivo});
   const equipesNovas = montarEquipesSetoresNovos(campus,{s,fabrica:fabricaNova,farmacia:farmaciaNova,estufa:estufaCultivo,pavilhao:pavilhaoConcurso,
     jogador:() => jogo.app.estacao?.explorador?.pos});
   const pracaNova=montarPracaFermentados(campus,contextoSetor);
-  const novosSetores = [fabricaNova,pracaNova,farmaciaNova,campoExtra,equipesNovas,estufaCultivo,pavilhaoConcurso,festasCampus,salaoFestas,biblioteca];
+  const novosSetores = [fabricaNova,pracaNova,farmaciaNova,campoExtra,equipesNovas,estufaCultivo,pavilhaoConcurso,festasCampus,salaoFestas,biblioteca,casaLimpeza];
   const colisoes = [];
   for(const setor of novosSetores)pausarMatrizesOcultas(setor.raiz);
   if(biblioteca.interior)pausarMatrizesOcultas(biblioteca.interior);
@@ -121,7 +136,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   const interiorFarmacia=raizFarmacia?.children.find(o=>o.name.startsWith('Interior detalhado'));
   pausarMatrizesOcultas(interiorFarmacia);
   const pulsoVisual = criarPulsoVisual();
-  const mascaras = new WeakMap();
+  const mascaras = new WeakMap(), ocultosNoRender = new Set(), restaurarVisibilidade = [];
   function detalhe(obj,mostrar) {
     let d = mascaras.get(obj);
     if (!d) {
@@ -134,14 +149,15 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     }
     if (d.mostrar === mostrar) return;
     d.mostrar = mostrar;
+    if (mostrar) ocultosNoRender.delete(obj); else ocultosNoRender.add(obj);
     for(const [o,mask] of d.lista)o.layers.mask=mostrar ? mask : (1<<29);
   }
-  const portas = [
-    portaDeCorrer(campus,{nome:'Porta da cantina',x:-11,z:14.82,largura:2.24,altura:3.04,cor:0x435b50}),
-    portaDeCorrer(campus,{nome:'Porta da oficina',x:-24.2,z:.21+16,largura:2.55,altura:3.07,cor:0x79583f}),
-    portaDeCorrer(campus,{nome:'Porta lateral da horta',x:-29.04,z:22.545,largura:2.07,altura:3.09,giro:Math.PI/2,cor:0x79583f}),
-    portaDeCorrer(campus,{nome:'Porta da farmácia',x:24.5,z:-7.90,largura:2.10,altura:2.58,tema:'pintura',cor:0x567769}),
-  ];
+  const portas=[...PORTAS_CAMPUS,...PORTAS_FARMACIA_INTERNA,...PORTAS_OFICINA].map(def=>portaDeCorrer(campus,def));
+  const portaCasaLimpeza=portaDeCorrer(campus,PORTA_CASA_LIMPEZA);
+  const portasOficina=portas.slice(PORTAS_CAMPUS.length+PORTAS_FARMACIA_INTERNA.length);
+  const portaisRobosTecnicos=portas.slice(PORTAS_CAMPUS.length+2,PORTAS_CAMPUS.length+4);
+  portasRobosFarmacia.push(...portaisRobosTecnicos);
+  portas.push(portaCasaLimpeza);
   const superficial=(o,t)=>{o.userData.neveSuperficie=t;return o;};
   const piso = (w,d,x,z) => superficial(bloco(base,w,.018,d,x,-.038,z,'passeioVinicola',0xe9d9c5),'passagem');
   superficial(bloco(base,78,.14,113,-45,-.13,6,'gramaVinicola',0xf6eed2),'terreno');
@@ -183,6 +199,9 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   piso(6.25,1.46,16.52,-4.37);
   piso(2.12,1.28,13.35,-4.92);
   piso(3.1,3.2,-18,7.8);
+  // Acesso pelo lado leste do pátio, distinto do caminho da Oficina.
+  const [casaX,casaZ]=SETORES_MAPA.limpeza.entrada;
+  piso(2.10,3.28,casaX,casaZ+1.49);
   piso(1.22,18.65,-7.67,-.52);
   piso(.70,1.95,-8.52,-9.55);
   for (const x of [-22,-13,-4.6,4.6,13,22]) {
@@ -197,7 +216,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     bloco(base,1.85,.45,.075,x,1.74,z,'madeira',carvalho);
     placa(base,1.67,.35,x,1.74,z+(z < 10 ? .047 : -.047),titulo,sub,rot);
   }
-  const construcoes = [[-6.35,6.35,-FUNDOS_MERCADO.at(-1)-.15,4.95],cantinaLayout.area,labLayout.area,SETORES_MAPA.fabrica.area,SETORES_MAPA.praca.area,SETORES_MAPA.farmacia.area,AREA_BIBLIOTECA,[-35.6,-28,-5.2,8.4]];
+  const construcoes = [[-6.35,6.35,-FUNDOS_MERCADO.at(-1)-.15,4.95],cantinaLayout.area,labLayout.area,SETORES_MAPA.limpeza.area,SETORES_MAPA.fabrica.area,SETORES_MAPA.praca.area,SETORES_MAPA.farmacia.area,AREA_BIBLIOTECA,[-35.6,-28,-5.2,8.4]];
   const livreParaVegetacao = (x,z,raio) => !construcoes.some(area => dentroArea(x,z,area,raio));
   const arvores = [];
   for (const [x,z] of [[-29,1],[-29.4,13.1],[-11,-6],[22,6],[27,20],[27.8,15.3],[23,-2],[18,-9],[-21,-9]]) {
@@ -234,10 +253,12 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   // A rota da cantina mostra a etapa de preparo, nÃ£o a linha de envase.
   // Exibimos a envasadora instalada sem trocar a cena nem avanÃ§ar a simulaÃ§Ã£o.
   let envaseAtivo = false;
-  const postoEnvase = envasadora({getLigada:() => envaseAtivo,getCor:() => 0x78394e,
+  const postoEnvase = montarEnvasadoraCantina({getLigada:() => envaseAtivo,
+    getRose:() => {
+      const proximo=s.pronto.find(l=>l.litros>0);
+      return proximo ? proximo.bebida==='vinho'&&proximo.estilo==='rose' : s.produto==='vinho'&&s.tipo==='rose';
+    },
     getContagem:() => s.garrafas.filter(l => l.bebida === s.produto).reduce((n,l) => n+l.qtd,0)});
-  postoEnvase.name = 'Envasadora da cantina';
-  postoEnvase.scale.setScalar(.83);
   add(cantina,postoEnvase,5.05,0,4.55);
   const cargasBalanca = {vinho:'uvas',cachaca:'cana',gim:'sacos',cerveja:'sacos',uisque:'sacos',vodca:'sacos',cafe:'sacos',refrigerante:'sacos',kombucha:'sacos'};
   // Só conta a matéria-prima já recebida, não entregas ainda em trânsito.
@@ -298,6 +319,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
         return;
       }
       for (const [id,estacao] of [['campo',campo],['cantina',producao]]) {
+        fabrica[id].grupo.traverse(obj => ocultosNoRender.delete(obj));
         descartarSetor(fabrica[id]);
         fabrica[id] = estacao;
         locais[id].add(estacao.grupo);
@@ -358,7 +380,33 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   const mundoLab = ([x1,x2,z1,z2]) => [lx-x2,lx-x1,lz-z2,lz-z1];
   const bloqueiosLab = () => laboratorio.explorador.bloqueios.filter((a,i) => i < 3 || a[0] === 5.15).map(mundoLab);
   laboratorio.atualizarEquipamentos(s.equipamentos);
-  let colisoesLab = bloqueiosLab();
+  let colisoesLab = bloqueiosLab(), obstaculosMoveisRoboLab=[];
+  const higieneLab=montarHigiene(campus,{nome:'Higienização do laboratório',
+    pontos:[{id:'filtro-hepa',pos:[13.2,4.776,18.35]}],
+    patrulhas:[{idRobo:'lab',instalado:()=>roboLimpezaInstalado(s,'lab'),nome:'Robô do laboratório de bebidas',aoPassar:criarServicoRobo(s,'lab',{ativo:roboAtivo}),grade:{
+      limites:[6.65,23.38,15.25,25.16],base:[17.18,15.79],livre(x,z){
+        const perto=([a,b,c,d])=>x>a-RAIO_ROBO&&x<b+RAIO_ROBO&&z>c-RAIO_ROBO&&z<d+RAIO_ROBO;
+        return !limiteLab.some(perto)&&!colisoesLab.some(perto)&&!obstaculosMoveisRoboLab.some(perto);
+      },
+    }}],
+  });
+  const acoesHigieneOficina=[];
+  const areaLavagemOficina=[[-28.42,-27.29,30.31,30.92],[-28.30,-27.26,31.04,32.12],[-27.14,-26.23,31.84,32.33],[-27.20,-26.52,33.14,33.72]];
+  const higieneOficina=montarHigiene(campus,{nome:'Higienização da oficina de fermentados',
+    pontos:[{id:'posto-higiene',pos:POSICOES_OFICINA.higienizacao}],
+    patrulhas:[{idRobo:'oficina',instalado:()=>roboLimpezaInstalado(s,'oficina'),nome:'Robô do anexo de apoio da oficina',aoPassar:criarServicoRobo(s,'oficina',{ativo:roboAtivo}),
+      grade:{limites:[-28.55,-19.86,29.28,33.70],base:POSICOES_OFICINA.robot,livre(x,z){
+        const em=([a,b,c,d])=>x>a-RAIO_ROBO&&x<b+RAIO_ROBO&&z>c-RAIO_ROBO&&z<d+RAIO_ROBO;
+        return !fabricaNova.colisoes.some(em)&&!areaLavagemOficina.some(em);
+      }},
+    }],
+    registrar(obj,cfg,acionar){
+      obj.userData.acao='usarPiaHigiene';
+      acoesHigieneOficina.push({obj,acao:'usarPiaHigiene',posicao:[cfg.pos[0],0,cfg.pos[2]+.78],
+        rotulo:'Usar posto de higienização',executar:acionar});
+    },
+  });
+  colisoes.push(...areaLavagemOficina);
   colisoes.push(...limiteLab,...limiteCantina,[campoLayout.origem[0]-8.14,campoLayout.origem[0]+8.14,-5.27,-5.11]);
   organizacao.reservar('campo',() => [[-19.1,-16.9,6.32,8.42]]);
   organizacao.reservar('cantina',() => [[cx-1.16,cx+1.16,14.67,17.65],bloqueioPipa]);
@@ -368,7 +416,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     return pos && pos.y > -.12 && (pos.x-lx)**2+(pos.z-labLayout.entrada[1])**2 < 2.35**2;
   }
   function passagemLab() {
-    if (naPortaDoLab(jogo.app.estacao?.explorador?.pos)) return true;
+    if (naPortaDoLab(jogo.app.estacao?.explorador?.pos)||equipeLimpeza.posicoes.some(naPortaDoLab)) return true;
     for (const {npc,iniciada} of cargas.values()) if (iniciada && naPortaDoLab(npc.raiz.position)) return true;
     return false;
   }
@@ -407,6 +455,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   for (const x of [-.15,.15]) for (const z of [-.15,.15]) bloco(bancoLab,.032,.58,.032,x,.29,z,'inox',0xaebbb8);
   organizacao.registrar('lab','banqueta',bancoLab.name,bancoLab);
   let ultimaProjecaoColisoes;
+  let movelCantinaRobo=[];
   function atualizarColisoes(forcar=true) {
     const valores=[laboratorio.grupo.parent,fabrica.campo,fabrica.cantina,colisoesLab,
       s.equipamentos.labFrio,s.equipamentos.labPreparo,s.equipamentos.labCromato,s.equipamentos.labOptica];
@@ -417,6 +466,8 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     if (laboratorio.grupo.parent === lab) organizacao.aplicar('lab');
     const moveis=Object.fromEntries(IDS.map(id=>[id,organizacao.obstaculos(id)]));
     colisoesMoveis=IDS.flatMap(id=>moveis[id]);
+    obstaculosMoveisRoboLab=moveis.lab;
+    movelCantinaRobo=moveis.cantina;
     for (const id of IDS) {
       const local = ([a,b,c,d]) => {
         const p = paraLocal(id,a,c), q = paraLocal(id,b,d);
@@ -431,6 +482,53 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     }
   }
   atualizarColisoes();
+  const robosCampus=montarRobosCampus(campus,{s,biblioteca,pavilhaoConcurso,estufaCultivo,salaoFestas,casaLimpeza,
+    cantina:()=>[...limiteCantina,bloqueioPipa,...movelCantinaRobo]});
+  // Manchas em superfícies reais, desacopladas de colisão e dos modelos de higiene existentes.
+  const tampaFarmacia=raizFarmacia?.getObjectByName('Tampo do caixa');
+  if(tampaFarmacia)marcarTampoHigiene(tampaFarmacia,'farmacia',{margem:.83});
+  const balcaoPracaHigiene=pracaNova.raiz.getObjectByName('Balcão dos fermentados');
+  if(fabricaNova.interior?.tampo)marcarTampoHigiene(fabricaNova.interior.tampo,'oficina',{margem:.86});
+  const higieneOperacional=montarHigieneVisual(campus,{simulacao:s,locais:[
+    {setor:'cantina',ancora:postoPesagem,superficies:[
+      {x:-.38,y:.145,z:.28,largura:.53,profundidade:.63},
+    ]},
+    {setor:'cantina',superficies:[
+      {x:-10.22,y:.020,z:16.55,largura:1.50,profundidade:1.11,tipo:'piso'},
+    ],apoio:{x:-8.84,y:.010,z:16.56,tipo:'carrinho',funcionario:{x:-.56,z:.33,giro:-Math.PI/2},
+      lavagem:{x:.99,z:.18,funcionario:{x:1.03,z:.88,giro:0}},
+      lavadora:{x:-.67,z:-.21,nome:'Lavadora fechada da cantina'},
+    }},
+    {setor:'oficina',superficies:[
+      {x:-25.83,y:.034,z:32.15,largura:1.48,profundidade:1.09,tipo:'piso'},
+    ],apoio:{x:-26.70,y:.020,z:32.11,tipo:'carrinho',estacionado:true,funcionario:{x:1.05,y:.020,z:.27,giro:0},
+      lavagem:{x:-1.09,z:-.74,funcionario:{x:-1.05,z:-.04,giro:0}},
+      lavadora:{x:-.16,z:1.29,nome:'Lavadora fechada do anexo da oficina'},
+    }},
+    {setor:'farmacia',superficies:[
+      {x:24.02,y:.026,z:-9.08,largura:1.39,profundidade:1.34,tipo:'piso'},
+    ],apoio:{x:23.25,y:.011,z:-9.07,tipo:'carrinho',funcionario:{x:.55,z:-.37,giro:Math.PI}}},
+    // A bancada fixa usa a referência local do mapa, sem inserir etiquetas
+    // no laboratório portátil que sai desta cena ao trocar de modo.
+    {setor:'lab',ancora:lab,superficies:[
+      {x:.56,y:.92,z:-1.0,largura:7.32,profundidade:1.31},
+    ]},
+    {setor:'lab',superficies:[
+      {x:19.92,y:.020,z:18.38,largura:1.37,profundidade:1.10,tipo:'piso'},
+    ],apoio:{x:20.34,y:.008,z:18.18,tipo:'carrinho',funcionario:{x:-.65,z:.62,giro:Math.PI}}},
+    {setor:'praca',ancora:balcaoPracaHigiene||campus,superficies:balcaoPracaHigiene?[
+      {x:-.77,y:.952,z:.365,largura:.72,profundidade:.089},
+      {x:.69,y:1.547,z:-.07,largura:.70,profundidade:.207},
+    ]:[]},
+    {setor:'praca',superficies:[
+      {x:24.75,y:.032,z:6.00,largura:1.22,profundidade:1.46,tipo:'piso'},
+    ],apoio:{x:23.82,y:.013,z:6.60,tipo:'carrinho',funcionario:{x:.57,z:-.28,giro:Math.PI}}},
+    {setor:'festas',ancora:salaoFestas.raiz,superficies:[
+      {x:-5.71,y:.796,z:-4.49,largura:.68,profundidade:.68},
+      {x:-3.15,y:.796,z:-2.60,largura:.68,profundidade:.68},
+      {x:-2.78,y:.041,z:-4.40,largura:1.60,profundidade:1.31,tipo:'piso'},
+    ],apoio:{x:-2.75,y:.024,z:-4.42,tipo:'carrinho',funcionario:{x:-.56,z:.21,giro:0}}},
+  ]});
   const visitantesFarmacia=montarVisitantesFarmacia(campus,{s,farmacia:farmaciaNova,
     jogador:()=>jogo.app.estacao?.explorador?.pos,podeVisitar:()=>!jogo.menuAberto});
   function atividade(id,acao,bebida,i,rotas) {
@@ -516,6 +614,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     proximoCeu = anim.t+.12;
     const luzes = jogo.app.motor.cena.getObjectByName('luzes');
     paisagem.userData.atualizarCeu(horaSolar(s,!!s.fechamentoPendente)/24,luzes);
+    festasCampus.sincronizar(forcar);
     inverno.sincronizar(festasCampus.natal,festasCampus.vila);
     if(festasCampus.natal)inverno.sombrear(luzes);else chuvaAmbiente.sombrear(luzes);
     if (!forcar) for (const atualizar of paisagem.userData.atualizar) atualizar(anim);
@@ -540,7 +639,23 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
 
   return {
     sincronizar,
-    prepararOrganizacao,atualizarCeu,
+    prepararOrganizacao,atualizarCeu,recarregarInverno:inverno.recarregar,
+    renderizarVisiveis(render) {
+      // Poda a subárvore também na coleta de materiais do Three. A lógica
+      // e a seleção continuam vendo exatamente os estados anteriores.
+      try {
+        for (const obj of ocultosNoRender) {
+          if (!obj.parent) { ocultosNoRender.delete(obj); continue; }
+          if (!obj.visible) continue;
+          obj.visible = false;
+          restaurarVisibilidade.push(obj);
+        }
+        render();
+      } finally {
+        for (const obj of restaurarVisibilidade) obj.visible = true;
+        restaurarVisibilidade.length = 0;
+      }
+    },
     audioSalao:{ativo:()=>salaoFestas.audioAtivo?.()??false,
       ligar:()=>salaoFestas.liberarAudio?.()??false,desligar:()=>salaoFestas.pausarAudio?.()},
     recolocarLab,separarLab,
@@ -551,15 +666,22 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       const horta = canteiros.filter(([,p])=>perto(p)).sort(([,a],[,b])=>
         Math.hypot(pos.x-a[0],pos.z-a[2])-Math.hypot(pos.x-b[0],pos.z-b[2]))[0];
       if (horta) return {canteiro:horta[0]};
-      const estacao = Object.entries(fabrica.postos ?? {}).find(([,p])=>perto(p));
+      const estacao = Object.entries(fabrica.postos ?? {}).find(([id,p])=>{
+        const area=ZONAS_OFICINA[id]?.area;
+        return perto(p)&&(!area||dentroArea(pos.x-ORIGEM_OFICINA[0],pos.z-ORIGEM_OFICINA[1],area,.04));
+      });
       return estacao ? {maquina:estacao[0]} : {};
     },
     talhaoPerto(pos) {
       return Object.entries(campoExtra.postos ?? {}).find(([,p])=>Math.hypot(pos.x-p[0],pos.z-p[2])<1.85)?.[0] ?? null;
     },
-    alvos(id) { return id === 'farmacia' ? farmaciaNova.botoes??[] : id === 'biblioteca' ? biblioteca.botoes??[] : id === 'fabrica' ? fabricaNova.botoes ?? [] : id === 'cantina' ? decorCantina.botoes : id==='estufa'?estufaCultivo.botoes:id==='concurso'&&pavilhaoConcurso.posto?[pavilhaoConcurso.posto]:id==='salao'&&salaoFestas.posto?[salaoFestas.posto]:[]; },
+    alvos(id) { return id === 'limpeza' ? casaLimpeza.botoes : id === 'farmacia' ? farmaciaNova.botoes??[] : id === 'biblioteca' ? biblioteca.botoes??[] : id === 'fabrica' ? [...(fabricaNova.botoes??[]),...acoesHigieneOficina] : id === 'cantina' ? decorCantina.botoes : id==='estufa'?estufaCultivo.botoes:id==='concurso'&&pavilhaoConcurso.posto?[pavilhaoConcurso.posto]:id==='salao'&&salaoFestas.posto?[salaoFestas.posto]:[]; },
     destacarLivro(id){biblioteca.destacarLivro?.(id);},
     acionar(item) {
+      if(item.acao==='abrirCasaLimpeza'){jogo.abrir('higiene');return true;}
+      if(item.acao==='abrirArmarioLimpeza')return item.executar?.()??false;
+      if(item.acao==='abrirEstoqueLimpeza'){jogo.abrir('higiene');jogo.focar('higiene-estoque-casa');return true;}
+      if(item.acao==='usarPiaHigiene')return item.executar?.()??false;
       if (item.acao === 'abrirFarmacia') {
         jogo.abrirFarmacia(item.equipamento);
         return true;
@@ -589,7 +711,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       if (item.acao === 'abrirConcurso') { jogo.abrir('concursos'); return true; }
       if (item.acao === 'preparoEstufa') { jogo.abrir('agro'); jogo.focar('preparo-estufa'); return true; }
       if (item.acao === 'armario') return decorCantina.acionar();
-      if (item.acao === 'tampa' && fabricaNova.acionarBotao?.(item)) return true;
+      if (['tampa','controleOficina'].includes(item.acao) && fabricaNova.acionarBotao?.(item)) return true;
       if (item.maquina) { jogo.abrirFabrica({maquina:item.maquina}); return true; }
       return false;
     },
@@ -598,8 +720,8 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     podeAndar(x,z,{ignorarPiscina=false}={}) {
       const oeste = z > 15.65 || z >= -5.35 && z <= 8.65;
       const fundoHorta = x < -19.4 && z > 28;
-      const limiteLeste=z>=8.84&&z<=AREA_SALAO[3]+.08?39.65:29.7;
-      if (x < (oeste ? -35.6 : -29.7) || x > limiteLeste || z < -15.8 || z > (fundoHorta ? 34.4 : 29.5)) return false;
+      const limiteLeste=z>=1.74&&z<=11.2?42.0:z>=8.84&&z<=AREA_SALAO[3]+.08?39.65:29.7;
+      if (x < (oeste ? -35.6 : -29.7) || x > limiteLeste || (z < -15.8 && !dentroArea(x,z,SETORES_MAPA.farmacia.area)) || z > (fundoHorta ? 34.4 : 29.5)) return false;
       if (Math.abs(x-lx) < 1.09 && Math.abs(z-labLayout.entrada[1]) < .24 && !sala.userData.portaLivre()) return false;
       if (portas.some(p=>p.bloqueia(x,z))||salaoFestas.portaBloqueia?.(x,z,.17)) return false;
       return ![colisoes,colisoesLab,colisoesMoveis,...novosSetores.map(setor => setor.colisoes ?? [])].some(areas => areas.some(a => !(ignorarPiscina&&a[0]===px1&&a[1]===px2&&a[2]===pz1&&a[3]===pz2)&&dentroArea(x,z,a,.17)));
@@ -618,24 +740,43 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       campus.visible = !noPorao;
       const jogador = jogo.app.estacao?.explorador?.pos;
       const agentesPorta = jogador ? [jogador,...visitantesFarmacia.posicoes()] : visitantesFarmacia.posicoes();
+      const mostrarCasaLimpeza=campus.visible&&interiores.ver(SETORES_MAPA.limpeza.area,{proximo:3.35,remoto:25,alto:4.9});
+      equipeLimpeza.tick(anim,campus.visible,mostrarCasaLimpeza);
+      agentesPorta.push(...equipesNovas.posicoes('farmacia'),...equipeLimpeza.posicoes);
+      const tecnicoRobo=farmaciaNova.roboHigiene?.('farmacia-tecnica')?.agente;
       for (const {npc,iniciada} of cargas.values()) if (iniciada) agentesPorta.push(npc.raiz.position);
-      if (campus.visible) for(const p of portas)p.tick(anim.dt,agentesPorta);
+      const sensoresTecnicos=tecnicoRobo&&roboAtivo()?[...agentesPorta,tecnicoRobo]:agentesPorta;
+      const sensoresOficina=[...agentesPorta,...equipesNovas.posicoes('fabrica')];
+      if (campus.visible) for(const p of portas)p.tick(anim.dt,portaisRobosTecnicos.includes(p)?sensoresTecnicos:portasOficina.includes(p)?sensoresOficina:agentesPorta);
       atualizarCeu(anim);
       if(festasCampus.natal)chuvaAmbiente.chuva.visible=false;else chuvaAmbiente.tick(anim);
       const mostrarFabrica=campus.visible&&interiores.ver(SETORES_MAPA.fabrica.area,{proximo:3.35,remoto:27,alto:5.5});
-      const mostrarFarmacia=campus.visible&&interiores.ver(SETORES_MAPA.farmacia.area,{proximo:2.85,remoto:26,alto:4});
-      for(const o of Object.values(fabricaNova.locais ?? {})) detalhe(o,mostrarFabrica);
+      const perfilFarmacia=visualFarmacia(anim);
+      const dentroFarmacia=!!jogador&&dentroArea(jogador.x,jogador.z,SETORES_MAPA.farmacia.area,.36);
+      const mostrarFarmacia=campus.visible&&interiores.ver(SETORES_MAPA.farmacia.area,{proximo:2.85,
+        remoto:perfilFarmacia.perfil.visaoInterna,alto:4,sempre:dentroFarmacia});
+      fabricaNova.tick(anim,mostrarFabrica,[...equipesNovas.posicoes('fabrica'),...equipeLimpeza.posicoes]);
       farmaciaNova.detalhes?.(mostrarFarmacia);
       const mostrarBiblioteca=campus.visible&&interiores.ver(AREA_BIBLIOTECA,{proximo:3,remoto:23,alto:4.5});
       if(biblioteca.detalhes)biblioteca.detalhes(mostrarBiblioteca);
       else if(biblioteca.interior)biblioteca.interior.visible=mostrarBiblioteca;
       pracaNova.tick(anim,campus.visible);
       visitantesFarmacia.tick(anim,campus.visible);
+      const mostrarApoioOficina=mostrarFabrica&&fabricaNova.interior.interiores.get('apoio').visible;
+      higieneOficina.raiz.visible=mostrarApoioOficina;
+      if(campus.visible)higieneOficina.tickRobos(anim,jogador,roboAtivo());
+      if(mostrarApoioOficina)higieneOficina.tick(anim,jogador,{atualizarRobos:false});
+      if(campus.visible)farmaciaNova.tick(anim,perfilFarmacia,jogador);
+      robosCampus.tick(anim,{jogador,ativo:roboAtivo(),mostrar:campus.visible});
+      casaLimpeza.tick(anim,mostrarCasaLimpeza,jogador);
       if (campus.visible) for (const setor of novosSetores) {
-        if(setor!==pracaNova)setor.tick?.(anim,setor===fabricaNova ? mostrarFabrica : setor===estufaCultivo ? dentroArea(camera.x,camera.z,AREA_ESTUFA,12) : setor===biblioteca ? mostrarBiblioteca : true,setor===salaoFestas?agentesPorta:undefined);
+        if(setor!==pracaNova&&setor!==farmaciaNova&&setor!==fabricaNova&&setor!==casaLimpeza)setor.tick?.(anim,setor===estufaCultivo ? dentroArea(camera.x,camera.z,AREA_ESTUFA,12) : setor===biblioteca ? mostrarBiblioteca : true,setor===salaoFestas?agentesPorta:undefined);
       }
       conteudo.visible=campus.visible&&interiores.ver(labLayout.area,{proximo:2.4,remoto:30,
         sempre:organizacaoEmVista==='lab'||!!jogador&&jogador.y>-.15&&dentroArea(jogador.x,jogador.z,labLayout.area,.10)});
+      higieneLab.raiz.visible=conteudo.visible&&laboratorio.grupo.parent===lab;
+      if(campus.visible)higieneLab.tickRobos(anim,jogador,roboAtivo());
+      if(higieneLab.raiz.visible)higieneLab.tick(anim,jogador,{atualizarRobos:false});
       if (!conteudo.visible) for (const atualizar of sala.userData.atualizar) atualizar(anim);
       const pertoEquipCantina=campus.visible&&interiores.ver(cantinaLayout.area,{proximo:3,remoto:27,alto:5.3,
         sempre:organizacaoEmVista==='cantina'});
@@ -663,6 +804,18 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
         const [x,z] = perto ? paraLocal(id,jogador.x,jogador.z) : [0,0];
         modelo.animar(anim,p => jogo.atividadeEquipe(s,id,p),perto ? [{x,y:jogador.y,z}] : []);
       }
+      const verHigiene={
+        cantina:pertoEquipCantina,lab:conteudo.visible&&laboratorio.grupo.parent===lab,
+        oficina:mostrarApoioOficina,farmacia:mostrarFarmacia,
+        praca:campus.visible&&interiores.ver(SETORES_MAPA.praca.area,{proximo:3,remoto:22,alto:4.3}),
+        festas:campus.visible&&interiores.ver(AREA_SALAO,{proximo:3,remoto:21,alto:4.7}),
+      };
+      const estadoVisualHigiene={};
+      for(const setor of higieneOperacional.setores){
+        if(!verHigiene[setor])estadoVisualHigiene[setor]={visivel:false};
+        else estadoVisualHigiene[setor]=estadoHigieneSetor(s,setor);
+      }
+      higieneOperacional.atualizar(anim,estadoVisualHigiene);
       const pertoCantina = pertoEquipCantina && (camera.x-cx)**2+(camera.z-cz)**2 < 17**2;
       const equipeCantina = equipes.get('cantina')?.modelo;
       const desengacadeira = fabrica.cantina.maquinas.find(m => m.id === 'desengacadeira')?.obj;
@@ -693,6 +846,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       }
     },
     pertoDaPorta(z) {
+      if(equipeLimpeza.posicoes.some(p=>p.y>-.12&&p.x**2+(p.z-z)**2<2.1**2))return true;
       for (const {npc,iniciada} of cargas.values()) {
         const pos = npc.raiz.position;
         if (iniciada && pos.y > -.12 && pos.x**2+(pos.z-z)**2 < 2.1**2) return true;
@@ -706,6 +860,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       inverno.dispose();
       chuvaAmbiente.dispose();
       visitantesFarmacia.dispose();
+      equipeLimpeza.dispose();higieneLab.dispose();higieneOficina.dispose();robosCampus.dispose();
       for (const setor of novosSetores) setor.dispose?.();
       separarLab();
       organizacao.remover('lab');

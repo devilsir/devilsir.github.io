@@ -1,6 +1,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { cilindro,grupo,visorTexto } from '../render/kit.js';
 import { FUNDOS_MERCADO,PRATELEIRAS_AMPLIACAO } from '../sim/layout_mercado.js';
+import { montarPiaAdega } from './pia_adega.js';
 
 const bronze = 0xac8c64, verde = 0x234a40, ferro = 0x32413f, creme = 0xf4e9d2, pedra = 0xbea184;
 const corMadeira = 0x856045, carvalho = 0xb9956c;
@@ -141,7 +142,7 @@ function materialPedra() {
   return new THREE.MeshStandardMaterial({color:0x94836f,map:textura,roughness:.93});
 }
 
-export const OBSTACULOS_ADEGA = [[-5.88,-4.66,-3.55,-2.45],[4.00,5.62,-5.29,-4.68]];
+export const OBSTACULOS_ADEGA = [[-5.70,-4.64,-3.55,-2.43],[4.00,5.62,-5.29,-4.68]];
 
 export function acabamentoAdega(porao,{ add,bloco,placa,paredes,medir }) {
   const acabamento = materialPedra();
@@ -188,21 +189,20 @@ export function acabamentoAdega(porao,{ add,bloco,placa,paredes,medir }) {
   const [atualizarVisor] = visor.userData.atualizar;
   delete visor.userData.atualizar;
   add(termohigro,visor,-.057,0,0).rotation.y = -Math.PI/2;
-  const lavagem = add(porao,grupo('Estação de lavagem'),-5.30,0,-2.99);
-  bloco(lavagem,1.10,.84,.98,0,.42,0,'inoxEscuro',ferro);
-  bloco(lavagem,1.19,.075,1.04,0,.874,0,'aluminio',0xb7c9c1);
-  bloco(lavagem,.73,.011,.59,-.09,.923,.06,'inoxEscuro',ferro);
-  ferragem(lavagem,add,[.38,.89,-.21],[.38,1.25,-.21],.026);
-  ferragem(lavagem,add,[.38,1.25,-.21],[.10,1.25,-.21],.022);
-  ferragem(lavagem,add,[.10,1.25,-.21],[.10,1.16,-.21],.022);
-  placa(lavagem,.84,.20,0,.64,.509,'LAVAGEM');
-  const ativos = { circulador:ventilacao,climatizador:clima,higrometro:termohigro,lavagem };
+  const pia = montarPiaAdega({add,placa});
+  add(porao,pia.raiz,-5.17,0,-2.99);
+  const ativos = { circulador:ventilacao,climatizador:clima,higrometro:termohigro,lavagem:pia.raiz };
+  const botoes = [{obj:pia.torneira,acao:'torneiraAdega'}];
   return {
+    botoes, acionar:pia.acionar,
     atualizar(equip) {
       for (const [id,obj] of Object.entries(ativos)) obj.visible = !!equip[id];
       if (equip.higrometro) atualizarVisor();
     },
-    animar(dt,equip,perto) { if (perto && equip.circulador) ventoinha.rotation.x += dt*(3+equip.circulador*2); },
+    animar(dt,equip,perto,lavando) {
+      if (perto && equip.circulador) ventoinha.rotation.x += dt*(3+equip.circulador*2);
+      pia.animar(dt,perto,lavando);
+    },
   };
 }
 

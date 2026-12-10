@@ -1,6 +1,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { grupo, torno, cilindro } from '../render/kit.js';
 import { malha } from '../render/temas.js';
+import { criarPurificadorFarmacia } from './purificador_farmacia.js';
 
 const corta=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -26,9 +27,14 @@ export function linhaTecnica(p,pontos,raio,chave,cor){
   tubo.castShadow=false;tubo.name='Linha técnica fixada';p.add(tubo);return tubo;
 }
 export function infraestruturaVisual(pai,{add,bloco,placa},id,x,y,z,rot=0){
+  if(id==='purificadorFarmacia'){
+    const modelo=criarPurificadorFarmacia(pai);
+    modelo.raiz.position.set(x,y,z);
+    modelo.raiz.rotation.y=rot;
+    return modelo;
+  }
   const tipos={
     ventilacaoOficina:['Exaustão da oficina','EXAUSTÃO','VENTILAÇÃO DA OFICINA',1.13,.78,.32,0x668475],
-    purificadorFarmacia:['Purificador de ar da farmácia','AR DA SALA','PURIFICADOR DE AMBIENTE',.85,.63,.28,0xd6ddd0],
     geradorPavilhao:['Gerador de apoio do pavilhão','ENERGIA','APOIO DO PAVILHÃO',.98,.69,.57,0x946841],
   };
   const [nome,headline,sub,w,h,d,pintura]=tipos[id];

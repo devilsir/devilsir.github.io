@@ -496,8 +496,8 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
           },
         });
         gArm.add(obj);
-        app.motor.registrarSubcenaLab(obj);
       });
+      app.motor.registrarSubcenaLab(gArm);
     };
     const acaoPorta = () => {
       stObj.armarioAberto = !stObj.armarioAberto;
@@ -894,8 +894,7 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
   const aFundo = caixa(aW - espA * 2, aH - 0.1, 0.024, 'madeiraClara'); aFundo.position.set(0, aH / 2, -aD / 2 + 0.012); armG.add(aFundo);
   const aEsq = caixa(espA, aH - 0.08, aD, 'madeira'); aEsq.position.set(-aW / 2 + espA / 2, aH / 2, 0); armG.add(aEsq);
   const aDir = caixa(espA, aH - 0.08, aD, 'madeira'); aDir.position.set(aW / 2 - espA / 2, aH / 2, 0); armG.add(aDir);
-  const interiorArm = grupoOcultavel('Prateleiras e vidrarias do armário', true);
-  const camArm = V(0, 0, 0);
+  const interiorArm = grupoOcultavel('Prateleiras e vidrarias do armário');
   armG.add(interiorArm);
   const yPrat = [0.09, 0.58, 1.08, 1.56];
   for (const yp of yPrat.slice(1)) {
@@ -915,8 +914,8 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
     const moldD = caixa(0.055, hP, 0.026, 'madeira'); moldD.position.x = dir * (wP - 0.028); piv.add(moldD);
     const moldS = caixa(wP, 0.06, 0.026, 'madeira'); moldS.position.set(dir * (wP / 2), hP / 2 - 0.03, 0); piv.add(moldS);
     const moldI = caixa(wP, 0.06, 0.026, 'madeira'); moldI.position.set(dir * (wP / 2), -hP / 2 + 0.03, 0); piv.add(moldI);
-    const vid = caixa(wP - 0.11, hP - 0.12, 0.008, 'vidro'); vid.position.x = dir * (wP / 2);
-    vid.userData.atravessavelSeAlvo = true;
+    // Painel fosco: o conteúdo só aparece quando as portas se abrem.
+    const vid = caixa(wP - 0.11, hP - 0.12, 0.008, 'vidroFosco', 0xc6d6db); vid.position.x = dir * (wP / 2);
     piv.add(vid);
     const pux = cilindro(0.009, 0.009, 0.24, 'inox', null, 12); pux.position.set(dir * (wP - 0.045), 0, 0.032); piv.add(pux);
     armG.add(piv);
@@ -927,6 +926,7 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
       dica: () => (portasAbertas ? 'Clique nas portas para fechar · Ou clique em qualquer vidraria nas prateleiras para usar!' : 'Clique para abrir as portas e pegar béqueres grandes, balões, dessecador e vidrarias SiMoEns'),
       acao: () => {
         portasAbertas = !portasAbertas;
+        if (portasAbertas) garantirItensArmario();
         lab3d.som.tocar('vidro');
         app.lab?.avisar(portasAbertas ? 'Armário aberto! Clique em qualquer vidraria nas prateleiras para trazê-la à bancada e usar.' : 'Portas do armário fechadas.');
       },
@@ -938,14 +938,14 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
 
   let angArm = 0;
   aoAtualizar(armG, (anim) => {
-    angArm += ((portasAbertas ? 1.85 : 0) - angArm) * Math.min(1, (anim?.dt ?? 0.016) * 8);
-    portaArmE.rotation.y = -angArm;
-    portaArmD.rotation.y = angArm;
-    // O vidro frontal continua mostrando o estoque. Só oculta o interior
-    // fechado quando a câmera está atrás do fundo opaco (nunca no modo corte).
-    const camera = anim?.camera;
-    const porTras = camera && armG.worldToLocal(camera.getWorldPosition(camArm)).z < -aD / 2 - .04;
-    interiorArm.visible = portasAbertas || angArm > .015 || app.motor?.corte || !porTras;
+    const alvo = portasAbertas ? 1.85 : 0;
+    if (angArm !== alvo) {
+      angArm += (alvo - angArm) * Math.min(1, (anim?.dt ?? 0.016) * 8);
+      if (Math.abs(alvo - angArm) < .008) angArm = alvo;
+      portaArmE.rotation.y = -angArm;
+      portaArmD.rotation.y = angArm;
+    }
+    interiorArm.visible = portasAbertas || angArm > .015;
   });
 
   // Bancada auxiliar de trabalho ao lado do armário (onde o usuário USA as vidrarias retiradas do armário!)
@@ -1015,86 +1015,87 @@ export async function montarExpansaoLab(app, yb, lab3d, progresso) {
   bancAux.add(palcoUso);
   const mapasUso = new Map();
 
-  for (const it of itensArmario) {
-    // Versão na prateleira do armário (sem castShadow interno para manter 60 fps fluidos)
-    const objPrat = it.criar(false);
-    objPrat.position.set(it.x, yPrat[it.prat], 0.02);
-    objPrat.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-    interiorArm.add(objPrat);
+  let armarioCarregado = false;
+  function garantirItensArmario() {
+    if (armarioCarregado) return;
+    armarioCarregado = true;
+    for (const it of itensArmario) {
+      // Cada modelo de prateleira só é criado na primeira abertura.
+      const objPrat = it.criar(false);
+      objPrat.position.set(it.x, yPrat[it.prat], 0.02);
+      objPrat.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+      interiorArm.add(objPrat);
 
-    // Versão utilizável criada sob demanda no primeiro clique (economiza ~150 malhas e texturas na carga!)
-    const parItem = { objPrat, objUso: null, it };
-    mapasUso.set(it.id, parItem);
+      // Versão utilizável criada sob demanda no primeiro clique (economiza ~150 malhas e texturas na carga!)
+      const parItem = { objPrat, objUso: null, it };
+      mapasUso.set(it.id, parItem);
 
-    const garantirUso = () => {
-      if (parItem.objUso) return parItem.objUso;
-      const objUso = it.criar(true);
-      palcoUso.add(objUso);
-      parItem.objUso = objUso;
-      interativo(objUso, {
-        id: `aux:usar:${it.id}`,
+      const garantirUso = () => {
+        if (parItem.objUso) return parItem.objUso;
+        const objUso = it.criar(true);
+        palcoUso.add(objUso);
+        parItem.objUso = objUso;
+        interativo(objUso, {
+          id: `aux:usar:${it.id}`,
+          instr: null,
+          titulo: () => `${it.nome} (em uso na bancada)`,
+          descricao: descricaoVidraria(it.nome),
+          descricaoNoClique: false,
+          dica: () => 'Clique para encher/esvaziar ou abrir/fechar tampa · Botão dir.: guardar de volta no armário',
+          acao: (ev) => {
+            if (ev?.button === 2) {
+              objUso.visible = false;
+              objPrat.visible = true;
+              auxSt.itemId = null;
+              lab3d.som.tocar('vidro');
+              app.lab?.avisar(`${it.nome} devolvido ao armário.`);
+              return;
+            }
+            if (['dessec', 'cubaCcd', 'cadinho'].includes(it.id)) {
+              auxSt.aberto = !auxSt.aberto;
+              if (it.id === 'cubaCcd') auxSt.eluindo = !auxSt.aberto;
+              lab3d.som.tocar('vidro');
+              app.lab?.avisar(`${it.nome} ${auxSt.aberto ? 'aberto' : 'fechado'}.`);
+            } else {
+              auxSt.nivel = auxSt.nivel > 0.78 ? 0.0 : Math.min(0.85, auxSt.nivel + 0.28);
+              lab3d.som.tocar(auxSt.nivel > 0 ? 'jato' : 'vidro');
+              if (auxSt.nivel > 0) {
+                const d = worldPos(objUso, 0.16);
+                lab3d.emitirParticulas(d.clone().add(V(0.05, 0.12, 0)), d, { cor: corAtiva(), n: 8 });
+              }
+              app.lab?.avisar(auxSt.nivel > 0 ? `${it.nome} preenchido (${Math.round(auxSt.nivel * 100)} %).` : `${it.nome} esvaziado.`);
+            }
+          },
+        });
+        app.motor.registrarSubcenaLab(objUso);
+        return objUso;
+      };
+
+      interativo(objPrat, {
+        id: `armario:pegar:${it.id}`,
         instr: null,
-        titulo: () => `${it.nome} (em uso na bancada)`,
+        titulo: () => it.nome,
         descricao: descricaoVidraria(it.nome),
         descricaoNoClique: false,
-        dica: () => 'Clique para encher/esvaziar ou abrir/fechar tampa · Botão dir.: guardar de volta no armário',
-        acao: (ev) => {
-          if (ev?.button === 2) {
-            objUso.visible = false;
-            objPrat.visible = true;
-            auxSt.itemId = null;
-            lab3d.som.tocar('vidro');
-            app.lab?.avisar(`${it.nome} devolvido ao armário.`);
-            return;
+        dica: () => (portasAbertas ? 'Clique para levar esta vidraria à bancada auxiliar e usar!' : 'Abra as portas do armário primeiro para pegar'),
+        acao: () => {
+          if (!portasAbertas) return;
+          const usoAtual = garantirUso();
+          // Devolve a anterior (se houver) e coloca a escolhida sobre a chapa auxiliar
+          for (const [k, par] of mapasUso) {
+            par.objPrat.visible = k !== it.id;
+            if (par.objUso) par.objUso.visible = k === it.id;
           }
-          if (['dessec', 'cubaCcd', 'cadinho'].includes(it.id)) {
-            auxSt.aberto = !auxSt.aberto;
-            if (it.id === 'cubaCcd') auxSt.eluindo = !auxSt.aberto;
-            lab3d.som.tocar('vidro');
-            app.lab?.avisar(`${it.nome} ${auxSt.aberto ? 'aberto' : 'fechado'}.`);
-          } else {
-            auxSt.nivel = auxSt.nivel > 0.78 ? 0.0 : Math.min(0.85, auxSt.nivel + 0.28);
-            lab3d.som.tocar(auxSt.nivel > 0 ? 'jato' : 'vidro');
-            if (auxSt.nivel > 0) {
-              const d = worldPos(objUso, 0.16);
-              lab3d.emitirParticulas(d.clone().add(V(0.05, 0.12, 0)), d, { cor: corAtiva(), n: 8 });
-            }
-            app.lab?.avisar(auxSt.nivel > 0 ? `${it.nome} preenchido (${Math.round(auxSt.nivel * 100)} %).` : `${it.nome} esvaziado.`);
-          }
+          usoAtual.visible = true;
+          auxSt.itemId = it.id;
+          auxSt.nivel = app.lab?.amostra() ? 0.62 : 0.45;
+          auxSt.aberto = false;
+          lab3d.som.tocar('vidro');
+          app.lab?.avisar(`${it.nome} levado para a bancada auxiliar! Clique nele para encher/abrir ou na chapa para aquecer/agitar.`);
         },
       });
-      app.motor.registrarSubcenaLab(objUso);
-      return objUso;
-    };
-
-    interativo(objPrat, {
-      id: `armario:pegar:${it.id}`,
-      instr: null,
-      titulo: () => it.nome,
-      descricao: descricaoVidraria(it.nome),
-      descricaoNoClique: false,
-      dica: () => (portasAbertas ? 'Clique para levar esta vidraria à bancada auxiliar e usar!' : 'Abra as portas do armário primeiro para pegar'),
-      acao: () => {
-        if (!portasAbertas) {
-          portasAbertas = true;
-          lab3d.som.tocar('vidro');
-          app.lab?.avisar('Armário aberto! Clique novamente na vidraria para trazê-la à bancada.');
-          return;
-        }
-        const usoAtual = garantirUso();
-        // Devolve a anterior (se houver) e coloca a escolhida sobre a chapa auxiliar
-        for (const [k, par] of mapasUso) {
-          par.objPrat.visible = k !== it.id;
-          if (par.objUso) par.objUso.visible = k === it.id;
-        }
-        usoAtual.visible = true;
-        auxSt.itemId = it.id;
-        auxSt.nivel = app.lab?.amostra() ? 0.62 : 0.45;
-        auxSt.aberto = false;
-        lab3d.som.tocar('vidro');
-        app.lab?.avisar(`${it.nome} levado para a bancada auxiliar! Clique nele para encher/abrir ou na chapa para aquecer/agitar.`);
-      },
-    });
+    }
+    app.motor.registrarSubcenaLab(interiorArm);
   }
   const rArm = rotulo('Armário de Vidrarias (abre portas)', { escala: 0.075 });
   rArm.position.set(0, 2.28, 0);

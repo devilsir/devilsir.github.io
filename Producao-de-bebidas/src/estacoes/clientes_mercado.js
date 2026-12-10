@@ -1,3 +1,4 @@
+import {prepararDescarte,alvoDescarte,soltarDescarte,animarDescarte,guardarDescarte} from './descarte_visitantes.js';
 import * as THREE from '../../vendor/three.module.js';
 import { ENTRADA_MERCADO, pontoDecoracao,posicaoBalcao,posicaoDecoracao, PRATELEIRAS_AMPLIACAO } from '../sim/layout_mercado.js';
 import { cotarMercado, mercadoAberto, servirAmostraMesa, velocidadeFuncionario } from '../sim/vinicola.js';
@@ -8,6 +9,7 @@ import { passoPessoa } from './caminhos_mercado.js';
 import { campanhaLoja } from '../sim/progressao_loja.js';
 import { clienteEmTransito,entrarCliente,novoClientePrevisto,registrarCompraCliente,registrarIdentidadeCliente,terminarCliente } from './roteiros_clientes.js';
 import { embalagemLojaParaVenda } from '../sim/embalagens_loja.js';
+import { materialLiquidoApresentacao,COR_VINHO_ROSE,vinhoRosado } from './vinho_apresentacao.js';
 import { criarSacolaNPC,descartarSacolaNPC,posicionarSacolaNPC } from './sacolas_npc.js';
 import { afinidadeLote,animarCompanhia,gestoConversaGrupo,montarCompanhia,pedidoVisitante,perfilAceitaBebida,toleraPreco } from './convidados_mercado.js';
 
@@ -47,15 +49,18 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
   const pessoas = [], fila = [], atendimentos = new Map();
   let numero = 0, proximaChegada, atividade = '',tempoAtual = 0;
   const pontoMao = new THREE.Vector3();
-  const principal = () => ({...posicaoBalcao(s),id:'principal',operador:mercado.manual?-1:0,distanciaCliente:1.22});
+  let materialProvaRose;
+  const principal = () => ({...posicaoBalcao(s),id:'principal',operador:mercado.manual?-1:0,distanciaCliente:1.22,distanciaOperador:-1.02,lateralOperador:.51});
   const posExtra = () => mercado.postosExtras?.() ?? [];
-  const postosAbertos = () => {
-    if (!mercadoAberto(s)) return [];
+  // O fechamento suspende vendas, mas não muda onde os funcionários ficam.
+  const postosComEquipe = () => {
+    if(!s.equipamentos.caixa)return [];
     const base = principal();
     const inicio = mercado.manual || base.guardado ? 0 : 1;
     const n = Math.max(0,s.funcionarios.mercado.length-inicio);
     return [...(base.guardado?[]:[base]),...posExtra().slice(0,n).map((posto,i)=>({...posto,operador:inicio+i}))];
   };
+  const postosAbertos = () => mercadoAberto(s) ? postosComEquipe() : [];
   const postoDe = c => posExtra().find(p=>p.id===c?.posto) ?? principal();
   const destinoCaixa = c => {
     const posto=postoDe(c);
@@ -158,7 +163,14 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
     }
     const taca = grupo('Taça do cliente');
     const liquido = torno([[0,.08],[.025,.084],[.041,.113],[0,.113]],'liquido',0x913d56,12);
-    taca.add(torno(perfilTaca,'vidro',null,12),liquido);
+    const vidro=torno(perfilTaca,'vidro',null,12);
+    if(vinhoRosado(lote.bebida,lote)){
+      materialProvaRose??=materialLiquidoApresentacao(COR_VINHO_ROSE,{rose:true});
+      liquido.material=materialProvaRose;
+      delete liquido.userData.matKey;
+      vidro.renderOrder=1;
+    }
+    taca.add(vidro,liquido);
     liquido.visible = false;
     c.npc.raiz.add(taca);
     c.taca = taca;
@@ -222,8 +234,20 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
     c.emocao = comprou ? 'feliz' : 'triste';
     c.inicio = tempoAtual;
     if (comprou) c.fase = 'despedida';
+    else if(c.degustou) iniciarDescarte(c,tempoAtual);
     else ir(c,'saindo',saida);
     jogo.renderVisita();
+  }
+
+  function iniciarDescarte(c,t) {
+    c.descarte=prepararDescarte(s,'loja',c.npc,{
+      chance:c.degustou?.74:.49,tipos:c.degustou ? c.bebida==='vinho' ? ['garrafa_vinho'] : ['copo','guardanapo'] : ['papel','embalagem'],
+      semente:c.visita.lider.semente,mapa:rotas(),
+    });
+    if(!c.descarte){ir(c,'saindo',saida);return;}
+    c.descarteInicio=t;
+    if(c.descarte.lixeira)ir(c,'lixeira',c.descarte.lixeira.alvo);
+    else {c.fase='descartando';c.inicio=t;}
   }
 
   function avancar(c,t) {
@@ -281,8 +305,16 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
         mandarParaEspera(c);
         break;
       case 'despedida':
-        if (t-c.inicio >= .94) ir(c,'saindo',saida);
+        if (t-c.inicio >= .94) iniciarDescarte(c,t);
         break;
+      case 'lixeira': c.fase='descartando';c.inicio=t;break;
+      case 'descartando': {
+        const giro=alvoDescarte(c.descarte);
+        if(giro!=null)pos.rotation.y=giro;
+        if(t-c.inicio>=.63)soltarDescarte(c.descarte);
+        if(t-c.inicio>=1.02){guardarDescarte(c.descarte);ir(c,'saindo',saida);}
+        break;
+      }
       case 'banco': sentar(c,t); break;
       case 'sentando':
         pos.rotation.y = c.anguloBanco;
@@ -334,12 +366,15 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
     if (provando && t >= 2.1) gesto = c.numero%3 === 1 ? 'pensar' : 'assentir';
     const assento = c.fase === 'sentado' ? (s.decoracoes.banco >= 2 ? .553 : .475) : undefined;
     const olhando = velocidade > .05 ? Math.sin(anim.t*.86+c.maneira*6.28)*.17 : undefined;
-    const conversa = velocidade < .05 && gesto!=='comprar' ? gestoConversaGrupo(c,anim.t) : null;
+    const descartando=c.fase==='descartando';
+    if(descartando)gesto=c.descarte?.lixeira?'comprar':'pegar';
+    const conversa = !descartando && velocidade < .05 && gesto!=='comprar' ? gestoConversaGrupo(c,anim.t) : null;
     const cesto = !c.sacola&&!c.sacolaAnterior&&!c.provaGarrafa && c.fase !== 'saindo';
     const mao = c.npc.animar(anim,velocidade,false,{gesto:conversa?.gesto??gesto,emocao:c.emocao,gole,assento,cesto,
-      maoOcupada:c.sacola&&c.sacolaAnterior?'ambas':cesto||c.sacola||c.sacolaAnterior?'esquerda':undefined,
+      maoOcupada:!descartando&&c.sacola&&c.sacolaAnterior?'ambas':cesto||c.sacola||c.sacolaAnterior?'esquerda':undefined,
       acaoProgresso:conversa?.acaoProgresso??smooth(t,0,c.fase === 'atendimento' ? .76 : 1.02),
       maneira:c.maneira,versao:c.numero%2,cadencia:.93+c.maneira*.15,olhar:conversa?.olhar??olhando});
+    if(descartando)animarDescarte(c.descarte,t);
     const esquerda = c.npc.maoEsquerda;
     c.cesto.visible = cesto;
     if (cesto) segurar(c,c.cesto,c.npc.ancoraMaoEsquerda??esquerda,[-.36,assento ? .40 : .61,-.046],-.32);
@@ -399,6 +434,7 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
       const c = pessoas[i], { raiz } = c.npc, pos = raiz.position;
       const cam=anim.camera?.position;
       raiz.visible=!cam||(cam.x-pos.x)**2+(cam.z-pos.z)**2+(cam.y-pos.y)**2<36**2;
+      if(c.fase==='lixeira'&&t-c.descarteInicio>9){c.descarte.lixeira=null;c.fase='descartando';c.inicio=t;c.trajeto=[];}
       if (!c.trajeto && t >= c.reverCaminho) ir(c,c.fase,c.destino);
       if (!c.trajeto) { if(raiz.visible)animar(c,anim,0); continue; }
       const alvo = c.trajeto[0];
@@ -474,11 +510,12 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
     c.taca?.traverse(obj => obj.geometry?.dispose());
     c.cesto.traverse(obj => obj.geometry?.dispose());
     c.companhia.forEach(f=>f.modelo.dispose());
+    guardarDescarte(c.descarte);
     c.npc.dispose();
   }
 
   return {
-    pessoas, atualizar, postosAbertos, atendimentos,
+    pessoas, atualizar, postosAbertos, postosComEquipe, atendimentos,
     reiniciarDia() {
       for (const c of pessoas) descartar(c);
       pessoas.length = fila.length = 0;
@@ -507,6 +544,6 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
         else if (c.trajeto?.length || !c.trajeto) ir(c,c.fase,c.destino);
       }
     },
-    dispose() { pessoas.forEach(descartar); },
+    dispose() { pessoas.forEach(descartar);materialProvaRose?.dispose(); },
   };
 }

@@ -9,7 +9,7 @@ import { malha, material, temaAtual } from '../../render/temas.js';
 import { round } from '../../sim/chem.js';
 import { graduacoes } from '../vidrarias.js';
 import { cilindroGas } from '../reagentes.js';
-import { geometriaFechoVinho, geometriaGarrafaVinho } from '../vinho_apresentacao.js';
+import { COR_VINHO_ROSE, geometriaFechoVinho, geometriaGarrafaVinho, materialGarrafa, materialLiquidoApresentacao } from '../vinho_apresentacao.js';
 import { FECHAMENTOS_VINHO, GARRAFAS_VINHO } from '../../sim/vinho_perfis.js';
 
 const TAU = Math.PI * 2;
@@ -599,7 +599,7 @@ export function carbonatador({ getPressao, getTemp, getCO2On, getNivel, getCor, 
 
 /** Envasadora linear industrial inox com esteira de taliscas indexada, tanque pulmão, bico enchedor pneumático,
  *  tampador rotativo com calha de tampinhas, rotuladora e ciclo síncrono de 4 fases (avança → desce → enche/tampa → sobe). */
-export function envasadora({ getLigada, getCor, getContagem, getRotulo = () => null, getEmbalagem = null, maquina = 'envasadora' }) {
+export function envasadora({ getLigada, getCor, getContagem, getRotulo = () => null, getEmbalagem = null, getRose = () => false, maquina = 'envasadora' }) {
   const g = grupo('Envasadora', maquina);
 
   const PITCH = 0.48;
@@ -832,7 +832,8 @@ export function envasadora({ getLigada, getCor, getContagem, getRotulo = () => n
   };
 
   let tCiclo = 0;
-  let corAnt = null;
+  let corAnt = null, roseAnt = null, embalagemAnt = null;
+  let liquidoRose = null, vidroRose = null;
   const T_PER = 1.85; // 1 ciclo completo preciso a cada 1,85 s
 
   aoAtualizar(g, (anim) => {
@@ -857,15 +858,36 @@ export function envasadora({ getLigada, getCor, getContagem, getRotulo = () => n
     }
 
     const cor = getCor ? getCor() : 0xd99b2e;
-    if (cor !== corAnt) {
+    const rose = !!getRose();
+    if (cor !== corAnt || rose !== roseAnt || embalagemAtual !== embalagemAnt) {
       corAnt = cor;
+      roseAnt = rose;
+      embalagemAnt = embalagemAtual;
+      const idVidro = getEmbalagem?.().garrafa;
+      const corVidro = GARRAFAS_VINHO[idVidro]?.cor;
+      if (rose) {
+        liquidoRose ??= materialLiquidoApresentacao(cor,{rose:true,frasco:true});
+        liquidoRose.color.setHex(cor);
+        vidroRose ??= materialGarrafa(idVidro??'transparente',{rose:true});
+        vidroRose.color.setHex(corVidro??0xc5dadd).lerp(new THREE.Color(0xe7ebdf),.38);
+      }
+      const materialLiq = rose ? liquidoRose : material('liquido', undefined, cor);
       visorLiq.material = material('liquido', undefined, cor);
       visorLiq.userData.cor = cor;
       jatoMat.color.setHex(cor);
       jatoMat.emissive.setHex(cor);
       for (const b of garrafas) {
-        b.lq.material = material('liquido', undefined, cor);
+        b.lq.material = materialLiq;
         b.lq.userData.cor = cor;
+        b.vidro.material = rose ? vidroRose : material('vidro',temaAtual(),corVidro);
+        b.vidro.renderOrder = rose ? 1 : 0;
+        if (rose) {
+          delete b.lq.userData.matKey;
+          delete b.vidro.userData.matKey;
+        } else {
+          b.lq.userData.matKey = 'liquido';
+          b.vidro.userData.matKey = 'vidro';
+        }
       }
     }
 
@@ -966,4 +988,12 @@ export function envasadora({ getLigada, getCor, getContagem, getRotulo = () => n
   });
   clicavel(g, maquina, null, 'Envasadora');
   return g;
+}
+
+/** A instalação da cantina do modo jogo, também usada na prévia do catálogo. */
+export function montarEnvasadoraCantina({getLigada,getContagem,getRotulo,getRose=()=>false}) {
+  const posto=envasadora({getLigada,getContagem,getRotulo,getRose,getCor:()=>getRose()?COR_VINHO_ROSE:0x78394e});
+  posto.name='Envasadora da cantina';
+  posto.scale.setScalar(.83);
+  return posto;
 }

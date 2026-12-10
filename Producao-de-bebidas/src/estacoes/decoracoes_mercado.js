@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { cilindro, esfera, grupo, torno } from '../render/kit.js';
 import { POSICOES_MERCADO, posicaoDecoracao } from '../sim/layout_mercado.js';
 import { quadro } from './ambiente_mercado.js';
+import { modeloArmarioVinhos } from './moveis_vinho_decorativos.js';
 
 const madeira = 0x78543f;
 const bronze = 0xb89454;
@@ -134,11 +135,33 @@ export function montarDecoracoesMercado(loja, { add, bloco, placa, entrada, letr
     delete spot.userData.matKey;
   }
 
+  // Só monta a decoração comprada. Ao melhorar, troca de nível sem
+  // deixar modelos duplicados nem construir as três versões na entrada.
+  const armario=instalacoes.cristaleira.suporte;
+  let armarioNivel=0, armarioModelo;
+  function atualizarCristaleira(nivel) {
+    if (armarioNivel===nivel) return;
+    if (armarioModelo) {
+      armarioModelo.removeFromParent();
+      armarioModelo.traverse(o => {
+        if (o.isInstancedMesh) o.dispose();
+        o.geometry?.dispose();
+      });
+    }
+    armarioNivel=nivel;
+    armarioModelo=nivel ? modeloArmarioVinhos(nivel) : null;
+    if (armarioModelo) {
+      armarioModelo.position.y=.98;
+      armario.add(armarioModelo);
+    }
+  }
+
   function aplicar(estado,id,pos) {
     const {suporte} = instalacoes[id];
     suporte.position.set(pos.x,0,pos.z);
     suporte.rotation.y = pos.angulo;
     suporte.visible = !pos.guardado;
+    if (id==='cristaleira') atualizarCristaleira(suporte.visible ? estado.decoracoes[id] || 0 : 0);
     for (const item of grupos) if (item.id === id) item.raiz.visible = estado.decoracoes[id] >= item.nivel;
   }
   return {atualizar:estado => {

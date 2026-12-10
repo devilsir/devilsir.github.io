@@ -187,7 +187,7 @@ export function criarPoteConserva(tipo,r,h) {
   const parede=new THREE.Mesh(new THREE.LatheGeometry(perfil.map(v=>new THREE.Vector2(...v)),24),vidro);
   parede.name='Vidro oco — parede interna e externa';parede.userData.descartarMaterial=true;
   parede.renderOrder=3;raiz.add(parede);
-  const rotulo=etiquetaCurva({perfil,yMin:h*.30,yMax:h*.625,angulo:2.30,folga:Math.max(.0015,r*.007),
+  const rotulo=etiquetaCurva({perfil,yMin:h*.30,yMax:h*.625,angulo:2.30,segmentos:24,
     titulo:picles?'PICLES':'CHUCRUTE',subtitulo:picles?'PEPINO EM SALMOURA':'REPOLHO FERMENTADO',
     faixa:picles?'#43664a':'#815433',fundo:picles?'#eef2d9':'#fbf0d7',escalaTitulo:.38});
   raiz.add(rotulo); // Sempre no corpo, nunca na dobradiça/tampa.

@@ -57,42 +57,56 @@ export function montarGeladeira(app) {
   const luz = new PointLight(0xbfeaff,.32,1.7,2);
   luz.position.set(0,1.73,.235);
   interior.add(luz);
-  for (const [i, produto] of ITENS_FRIOS.entries()) {
-    const { rotulo:nome, tipo, descricao, cor, faixa, vidro, tampa, raio:r, altura:h, gargalo:b } = produto;
-    const item = grupo(nome);
-    const perfil=[[0,0],[r*.86,0],[r,.014],[r,h-.059],[b,h-.031],[b,h-.01],[b*.92,h-.01]];
-    const vaso = torno(perfil,vidro, vidro === 'vidro' ? 0xcde7e8 : cor,30);
-    const amostra = torno([[0,.010],[r*.84,.01],[r*.91,.023],[r*.91,h*.45],[0,h*.45]],'liquido',cor,24);
-    const cap = cilindro(b+.005,b+.007,.028,'plastico',tampa,26);
-    cap.position.y = h-.002;
-    const lacre = cilindro(b+.006,b+.006,.007,'plasticoEscuro',0x263d48,22);
-    lacre.position.y = h-.023;
-    item.add(vaso,amostra,cap,lacre);
-    for (let n=0;n<12;n++) {
-      const a = n*Math.PI/6;
-      const friso = peca(item,[.003,.019,.003],[(b+.006)*Math.sin(a),h-.001,(b+.006)*Math.cos(a)],'plastico',tampa);
-      friso.rotation.y = a;
+  let carregada = false;
+  function garantirItensFrios() {
+    if (carregada) return;
+    carregada = true;
+    for (const [i, produto] of ITENS_FRIOS.entries()) {
+      const { rotulo:nome, tipo, descricao, cor, faixa, vidro, tampa, raio:r, altura:h, gargalo:b } = produto;
+      const item = grupo(nome);
+      const perfil=[[0,0],[r*.86,0],[r,.014],[r,h-.059],[b,h-.031],[b,h-.01],[b*.92,h-.01]];
+      const vaso = torno(perfil,vidro, vidro === 'vidro' ? 0xcde7e8 : cor,30);
+      const amostra = torno([[0,.010],[r*.84,.01],[r*.91,.023],[r*.91,h*.45],[0,h*.45]],'liquido',cor,24);
+      const cap = cilindro(b+.005,b+.007,.028,'plastico',tampa,26);
+      cap.position.y = h-.002;
+      const lacre = cilindro(b+.006,b+.006,.007,'plasticoEscuro',0x263d48,22);
+      lacre.position.y = h-.023;
+      item.add(vaso,amostra,cap,lacre);
+      for (let n=0;n<12;n++) {
+        const a = n*Math.PI/6;
+        const friso = peca(item,[.003,.019,.003],[(b+.006)*Math.sin(a),h-.001,(b+.006)*Math.cos(a)],'plastico',tampa);
+        friso.rotation.y = a;
+      }
+      const txt = etiquetaCurva({perfil,yMin:h*.239,yMax:h*.616,angulo:2.30,segmentos:30,
+        titulo:nome,subtitulo:tipo,faixa,escalaTitulo:.43});
+      const flutuante = rotulo(produto.rotuloFlutuante ?? nome,{ escala:.086, destaque:faixa, distancia:3.45 });
+      flutuante.position.set(0,h+.086,.03);
+      item.add(txt,flutuante);
+      item.position.set(i % 2 ? .199 : -.204,i < 2 ? 1.325 : .885,.17);
+      interior.add(item);
+      interativo(item,{ id:`geladeira:item:${i}`, titulo:nome, descricao, descricaoNoClique:false, acao:() => app.lab?.avisar(`${nome} · ${descricao}`) });
     }
-    const txt = etiquetaCurva({perfil,yMin:h*.239,yMax:h*.616,angulo:2.30,
-      titulo:nome,subtitulo:tipo,faixa,escalaTitulo:.43});
-    const flutuante = rotulo(produto.rotuloFlutuante ?? nome,{ escala:.086, destaque:faixa, distancia:3.45 });
-    flutuante.position.set(0,h+.086,.03);
-    item.add(txt,flutuante);
-    item.position.set(i % 2 ? .199 : -.204,i < 2 ? 1.325 : .885,.17);
-    interior.add(item);
-    interativo(item,{ id:`geladeira:item:${i}`, titulo:nome, descricao, descricaoNoClique:false, acao:() => app.lab?.avisar(`${nome} · ${descricao}`) });
+    app.motor?.registrarSubcenaLab?.(interior);
   }
   let aberta = false;
-  interior.visible = false;
+  luz.visible = false;
   interativo(porta,{
     id:'geladeira:porta', descricaoNoClique: false, titulo:() => aberta ? 'Fechar geladeira de reagentes' : 'Abrir geladeira de reagentes',
     descricao:'Armário refrigerado da bancada. Os frascos indicam a temperatura de armazenamento.',
     ocultarDicaAposClique:true,
     corDestaque:0x2a4d54,
-    acao() { aberta = !aberta; app.lab?.avisar(aberta ? 'Geladeira aberta. Clique em um frasco para ler a etiqueta.' : 'Geladeira fechada.'); },
+    acao() {
+      aberta = !aberta;
+      if (aberta) garantirItensFrios();
+      app.lab?.avisar(aberta ? 'Geladeira aberta. Clique em um frasco para ler a etiqueta.' : 'Geladeira fechada.');
+    },
   });
   aoAtualizar(g, ({ dt }) => {
-    porta.rotation.y += ((aberta ? -1.73 : 0) - porta.rotation.y) * Math.min(1, dt * 9);
+    const alvo = aberta ? -1.73 : 0;
+    if (porta.rotation.y !== alvo) {
+      porta.rotation.y += (alvo - porta.rotation.y) * Math.min(1, dt * 9);
+      if (Math.abs(alvo - porta.rotation.y) < .008) porta.rotation.y = alvo;
+    }
     interior.visible = aberta || Math.abs(porta.rotation.y) > .16;
     luz.visible = aberta;
   });

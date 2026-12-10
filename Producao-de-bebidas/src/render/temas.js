@@ -3,6 +3,12 @@
 import * as THREE from '../../vendor/three.module.js';
 
 const texCache = new Map();
+let acabamentoLeve = false;
+export function definirAcabamentoLeve(valor) {
+  const mudou = acabamentoLeve!==valor;
+  acabamentoLeve=valor;
+  return mudou;
+}
 function texCanvas(id, w, h, desenhar, repX = 1, repY = 1) {
   if (typeof document === 'undefined') return null;
   if (texCache.has(id)) return texCache.get(id);
@@ -382,10 +388,13 @@ export const temaAtual = () => TEMA;
 export const definirTema = (t) => { TEMA = TEMAS[t] ? t : 'realista'; return TEMA; };
 
 export function material(chave, tema = TEMA, cor = null) {
-  const id = `${tema}|${chave}|${cor ?? ''}`;
+  const id = `${tema}|${chave}|${cor ?? ''}` + (acabamentoLeve ? ":leve" : "");
   if (cache.has(id)) return cache.get(id);
   const b = { ...(BASE[chave] || BASE.plastico) };
-  const usarFisico = !!b.fisico;
+  const usarFisico = !!b.fisico && (!acabamentoLeve || !!b.transmission);
+  if(!usarFisico && b.fisico) {
+    for(const k of ['clearcoat','clearcoatRoughness','ior','reflectivity']) delete b[k];
+  }
   const mapaChave = b.mapa;
   delete b.fisico;
   delete b.mapa;

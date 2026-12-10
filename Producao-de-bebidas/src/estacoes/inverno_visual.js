@@ -71,7 +71,10 @@ export function montarInvernoVisual(raiz,paisagem){
   function revestir(){
     raiz.traverse(o=>{
       const t=o.userData.neveSuperficie;
-      if(!o.isMesh||!TIPOS[t]||!o.material?.isMeshStandardMaterial||trocas.has(o))return;
+      if(!o.isMesh||!TIPOS[t])return;
+      const anterior=trocas.get(o);
+      if(anterior&&o.material===clones.get(anterior.uuid+':'+t))return;
+      if(!o.material?.isMeshStandardMaterial){trocas.delete(o);return;}
       const org=o.material, k=org.uuid+':'+t;
       if(!clones.has(k))clones.set(k,materialComNeve(org,t));
       trocas.set(o,org);o.material=clones.get(k);
@@ -102,5 +105,5 @@ export function montarInvernoVisual(raiz,paisagem){
     if(estrela){estrela.intensity*=.60;estrela.color.lerp(luzFria,.76);}
     if(amb){amb.intensity*=1.02;amb.color.lerp(luzFria,.60);}
   }
-  return {sincronizar,sombrear,dispose(){sincronizar(false,null);mapa?.dispose();},get ativos(){return trocas.size;}};
+  return {sincronizar,sombrear,recarregar(){if(ativo)revestir();},dispose(){sincronizar(false,null);mapa?.dispose();},get ativos(){return trocas.size;}};
 }

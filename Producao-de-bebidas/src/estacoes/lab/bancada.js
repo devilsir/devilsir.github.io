@@ -275,27 +275,26 @@ export function montarBancada(app, yb, lab3d) {
     div.position.set(dx, yPisoArm + hCav / 2, ext ? -0.99 : zCentroCav);
     gabG.add(div);
   }
+  // Um subgrupo por nicho (invisível enquanto a porta está fechada + sem castShadow interno → prateleiras e itens não são desenhados com a porta fechada)
+  const conteudosNicho = Array.from({ length: 8 }, (_, idx) => {
+    const ng = grupoOcultavel(`Conteúdo Nicho ${idx}`);
+    gabG.add(ng);
+    return ng;
+  });
+
   // Prateleira intermediária nos nichos 1..7 (nicho 0 fica livre em cima para a cuba oca da pia + sifão!)
   for (let i = 1; i < 8; i++) {
     const px = -3.85 + i * 1.1;
     const pratInt = caixa(1.06, 0.022, dCav - 0.06, 'madeiraClara');
     pratInt.position.set(px, yPratMeio, zCentroCav - 0.02);
-    gabG.add(pratInt);
+    conteudosNicho[i].add(pratInt);
   }
   // Sifão real em U descendo exatamente do ralo da pia oca (x = -3.9, z = -1.1) até a tubulação traseira (-1.48)!
   const sifaoPia = tubo(
     [V(-3.9, yb - 0.245, -1.1), V(-3.9, 0.47, -1.1), V(-3.9, 0.41, -1.18), V(-3.9, 0.48, -1.26), V(-3.9, 0.48, -1.47)],
     { raio: 0.022, chave: 'plastico', cor: 0xe2e8f0, flanges: false },
   );
-  gabG.add(sifaoPia);
-
-  // Um subgrupo por nicho (invisível enquanto a porta está fechada + sem castShadow interno → 0 draw calls fechados!)
-  const conteudosNicho = Array.from({ length: 8 }, (_, idx) => {
-    const ng = grupoOcultavel(`Conteúdo Nicho ${idx}`);
-    ng.visible = false;
-    gabG.add(ng);
-    return ng;
-  });
+  conteudosNicho[0].add(sifaoPia);
 
   // Helper para acomodar e tornar INTERATIVO/CLICÁVEL cada vidraria e equipamento dentro dos 8 armários sob a bancada!
   let idxItemArm = 0;
@@ -318,6 +317,7 @@ export function montarBancada(app, yb, lab3d) {
         descricaoNoClique: false,
         dica: () => (typeof dica === 'function' ? dica() : (dica || 'Clique para inspecionar / acionar este item guardado sob a bancada')),
         acao: (ev) => {
+          if (!portasBanc[nicho]?.aberta || !nichoDisponivel(nicho)) return;
           lab3d.som.tocar(som);
           if (onClick) {
             onClick(ev, obj);
@@ -575,9 +575,13 @@ export function montarBancada(app, yb, lab3d) {
     const k = Math.min(1, dt * 9);
     for (const [i,p] of portasBanc.entries()) {
       const alvo = p.aberta ? -p.dir * 1.68 : 0;
-      p.ang += (alvo - p.ang) * k;
-      p.piv.rotation.y = p.ang;
-      p.conteudo.visible = nichoDisponivel(i) && (p.aberta || Math.abs(p.ang) > 0.015);
+      if (p.ang !== alvo) {
+        p.ang += (alvo - p.ang) * k;
+        if (Math.abs(alvo - p.ang) < .008) p.ang = alvo;
+        p.piv.rotation.y = p.ang;
+      }
+      // Prateleira e sifão existem mesmo quando não há estoque neste nicho.
+      p.conteudo.visible = p.aberta || Math.abs(p.ang) > .015;
     }
   });
 
@@ -968,8 +972,7 @@ export function montarBancada(app, yb, lab3d) {
     const compraReagente = { at:'vidraria',ph:'labPh',picno:'labBalanca',abv:'labMetodos',iodo:'labMetodos' };
     for (const {obj,focoSugerido} of prateleiraItens) obj.visible = !eq || !focoSugerido || !!eq[compraReagente[focoSugerido]];
     portasBanc.forEach((p,i) => {
-      p.conteudo.visible = p.aberta && nichoDisponivel(i);
-      if (p.conteudo.visible) garantirConteudoNicho(i);
+      if (p.aberta) garantirConteudoNicho(i);
     });
   }
   return { bancada: g, estante: est, pia: piaG, atualizarEstoque };

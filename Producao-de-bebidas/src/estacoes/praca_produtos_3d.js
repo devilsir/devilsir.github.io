@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three.module.js';
+import { geometriaEtiquetaCurva } from './etiqueta3d.js';
 
 // Native lightweight presentation: one vertex-colored mesh and at most one
 // printed label mesh per product. The case and stock policy live in the Praça.
@@ -18,10 +19,10 @@ const receitas={
   chucrute:['CHUCRUTE','conserva','kraut',0xdaca8e,0x947241],
   sanduiche_queijo:['SANDUÍCHE','de queijo','sandwich',0xf7cf6b,0x9a6534],
   sanduiche_picles:['SANDUÍCHE','com picles','sandwich',0x769254,0x567144],
-  licor_jabuticaba:['LICOR','jabuticaba','liqueur',0x692a4f,0x74385d],
-  licor_amora:['LICOR','amora','liqueur',0x8b3249,0x913f5a],
-  licor_acerola:['LICOR','acerola','liqueur',0xd9713f,0x9c4437],
-  licor_jambu:['LICOR','jambu','liqueur',0x829b48,0x527849],
+  licor_jabuticaba:['LICOR','jabuticaba','liqueur',0x78254f,0x74385d],
+  licor_amora:['LICOR','amora','liqueur',0x9c304e,0x913f5a],
+  licor_acerola:['LICOR','acerola','liqueur',0xe27942,0x9c4437],
+  licor_jambu:['LICOR','jambu','liqueur',0x8da640,0x527849],
   refri_limao:['REFRIGERANTE','limão','soda',0xbecb62,0x4c7642],
   refri_guarana:['REFRIGERANTE','guaraná','soda',0xc78947,0x8d4d38],
 };
@@ -39,6 +40,21 @@ const ys=(p,height)=>{
   }
   return 0;
 };
+// O vidro e o conteúdo são volumes separados: a transparência da parede
+// não altera a cor do licor. Mantém um espaço de ar acima do menisco.
+function adicionarLicor(extras,perfil,cor,base,altura,folga,sx=1,sy=1){
+  const alturaMenisco=altura-.0015;
+  const alturas=[base,...perfil.map(([,y])=>y).filter(y=>y>base&&y<alturaMenisco),alturaMenisco];
+  const lateral=alturas.map(y=>[Math.max(.001,ys(perfil,y)-folga),y]);
+  const r=lateral.at(-1)[0];
+  const geo=bowl([[0,base],...lateral,[r*.94,altura],[r*.76,altura-.0008],[0,altura-.0008]],24);
+  geo.scale(sx,sy,sx);
+  const pos=geo.getAttribute('position'), cores=new Float32Array(pos.count*3);
+  const fundo=new T.Color(cor).multiplyScalar(.80), topo=new T.Color(cor).multiplyScalar(1.05), c=new T.Color();
+  for(let j=0;j<pos.count;j++)c.copy(fundo).lerp(topo,(pos.getY(j)/sy-base)/(altura-base)).toArray(cores,j*3);
+  geo.setAttribute('color',new T.BufferAttribute(cores,3));
+  extras.push(['liquidoLicor',geo]);
+}
 function rotulos(){
   if(typeof document==='undefined')return null;
   const c=document.createElement('canvas'); c.width=1024;c.height=1024;
@@ -79,19 +95,12 @@ function merge(peças){
   g.computeBoundingSphere();
   return g;
 }
-function faixa(perfil,i,y0,y1,span=1.99){
-  const verts=[],uv=[],index=[],line=14;
-  const alturas=[...new Set([y0,y1,...perfil.map(p=>p[1]).filter(y=>y>y0&&y<y1)])].sort((a,b)=>a-b);
-  const rows=alturas.length;
-  for(let j=0;j<=line;j++)for(let k=0;k<rows;k++){
-    const y=alturas[k],h=(y-y0)/(y1-y0),theta=(j/line-.5)*span,r=ys(perfil,y)+.00145;
-    verts.push(r*Math.sin(theta),y,r*Math.cos(theta));
-    uv.push(((i%4)*256+5+j/line*246)/1024,1-(Math.floor(i/4)*160+155-151*h)/1024);
-    if(j&&k){const b=j*rows+k-1,a=b-rows;index.push(a,b,a+1,a+1,b,b+1);}
-  }
-  const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  g.setIndex(index);g.computeVertexNormals();return g;
+function faixa(perfil,i,yMin,yMax,segmentos=16){
+  const g=geometriaEtiquetaCurva({perfil,yMin,yMax,segmentos,angulo:1.99,folga:.00036});
+  const uv=g.attributes.uv;
+  for(let j=0;j<uv.count;j++)uv.setXY(j,((i%4)*256+5+246*uv.getX(j))/1024,
+    1-(Math.floor(i/4)*160+155-151*uv.getY(j))/1024);
+  return g;
 }
 function etiquetaMesa(i,w=.105,depth=.067){
   const g=new T.PlaneGeometry(w,depth);
@@ -178,6 +187,8 @@ export function criarMostruarioPraca() {
     embalagem:new T.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.05}),
     vidro:new T.MeshStandardMaterial({color:0xcde4da,roughness:.24,transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide}),
     vidroClaro:new T.MeshStandardMaterial({color:0xe5eede,roughness:.12,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide}),
+    vidroLicor:new T.MeshStandardMaterial({color:0x8ea9a7,roughness:.24,transparent:true,opacity:.48,depthWrite:false}),
+    liquidoLicor:new T.MeshStandardMaterial({vertexColors:true,roughness:.34}),
     rotulo:new T.MeshStandardMaterial({map:textura,color:0xffffff,roughness:.82,polygonOffset:true,polygonOffsetFactor:-1,side:T.DoubleSide}),
   };
   const cache=new Map();
@@ -301,7 +312,7 @@ export function criarMostruarioPraca() {
       const tonal=yog?id==='iogurte_amora'?0x9b7ca4:yPote?0xcd8093:0xf1ebd7:tipo==='milk'?0xb4c8c0:soft?0xadc3b4:0xe1eddd;
       const sx=id==='licor_amora'?1.13:id==='licor_acerola'?.80:1, sy=id==='licor_acerola'?1.17:id==='licor_amora'?.89:1;
       if(liqueur||soft||tipo==='kefir'){
-        const geo=bowl(taza);geo.scale(sx,sy,sx);extras.push(['vidroClaro',geo]);
+        const geo=bowl(taza);geo.scale(sx,sy,sx);extras.push([liqueur?'vidroLicor':'vidroClaro',geo]);
       }else volta(taza,tonal,0,0,0,sx,sy,sx);
       if(yog){
         cil(cor,0,.045,0,.049,.015);
@@ -310,8 +321,12 @@ export function criarMostruarioPraca() {
           ovo(id==='iogurte'?0xf9f1d9:escuro,.032*Math.sin(a),.053,.029*Math.cos(a),.008,.005,.008,[0,a,.16]);
         }
         colher(.048,.062,-.027,.64);
+      }else if(liqueur){
+        const haste=taza===pratosCurvos.taca;
+        adicionarLicor(extras,haste?[[.010,.055],[.031,.069],[.043,.088],[.046,.109]]:
+          [[.029,.009],[.035,.035],[.037,.073]],cor,haste?.059:.013,haste?.091:.053,.0018,sx,sy);
       }else{
-        const h=(liqueur?(taza===pratosCurvos.taca?.081:.047):tipo==='kefir'?.052:.105)*sy;
+        const h=(tipo==='kefir'?.052:.105)*sy;
         const r=(taza===pratosCurvos.taca?.039:taza===pratosCurvos.dose?.036:.046)*sx;
         const base=taza===pratosCurvos.taca?.055*sy:.012;
         const boca=taza===pratosCurvos.taca?Math.min(r,(.014+((h-base)/sy)*.82)*sx):r;
@@ -341,7 +356,11 @@ export function criarMostruarioPraca() {
           const a=j*Math.PI/6,r=vegetal?.050:.053;ovo(vegetal?0xe0c284:0xcd9270,Math.sin(a)*r,top+.005,Math.cos(a)*r,.0023,.005,.0023);
         }
       }else{
-        volta(profile,cor);
+        if(tipo==='liqueur'){
+          extras.push(['vidroLicor',bowl(profile,24)]);
+          const alturas={licor_jabuticaba:.150,licor_amora:.125,licor_acerola:.161,licor_jambu:.112};
+          adicionarLicor(extras,profile,cor,.014,alturas[id],.0032);
+        }else volta(profile,cor);
         const pot=tipo==='yogurt', top=profile.at(-1)[1];
         const r=pot?(id==='iogurte_amora'?.049:.053):tipo==='milk'?.024:tipo==='kefir'?.026:.018;
         cil(escuro,0,top+.003,0,r*1.08,pot?.008:.016);
@@ -358,7 +377,7 @@ export function criarMostruarioPraca() {
       }
       const limits=tipo==='yogurt'?[.025,.071]:id==='refri_guarana'?[.070,.102]:tipo==='soda'?[.031,.062]:
         id==='licor_jambu'?[.035,.080]:tipo==='liqueur'?[.046,.102]:tipo==='milk'?[.029,.070]:[.041,.087];
-      if(textura)extras.push(['rotulo',faixa(profile,i,...limits)]);
+      if(textura)extras.push(['rotulo',faixa(profile,i,...limits,tipo==='liqueur'?24:16)]);
     }
     if(textura&&(prato||pao)&&!servir)extras.push(['rotulo',etiquetaMesa(i)]);
     const g=merge(peças);
@@ -375,7 +394,8 @@ export function criarMostruarioPraca() {
       if(!cache.has(chave))cache.set(chave,preparar(id,modo));
       for(const [key,geo] of cache.get(chave)){
         const m=new T.Mesh(geo,mats[key]);m.name=key;
-        m.receiveShadow=key==='corpo';if(key==='rotulo')m.renderOrder=2;
+        m.receiveShadow=key==='corpo';
+        if(key==='rotulo'){m.renderOrder=2;if(geo.userData.etiquetaCurva)m.userData.rotuloCurvo=true;}
         root.add(m);
       }
       return root;

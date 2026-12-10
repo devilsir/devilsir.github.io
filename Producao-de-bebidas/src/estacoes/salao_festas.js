@@ -840,7 +840,7 @@ void main(){
   flush();
   agruparMalhasEstaticas(estaticas,{bloquearRaio:true});estaticas.length=0;
 
-  const convidados=montarConvidadosSalao(festa,{s});
+  const convidados=montarConvidadosSalao(festa,{s,colisoes:[...colisoes,AREA_PISCINA_SALAO]});
   let reserva,relogio=0;
   // O anfitrião é o funcionário real da equipe do campus, não um hóspede replicado aqui.
   function sincronizar(){

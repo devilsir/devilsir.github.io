@@ -1,6 +1,7 @@
 import {climaDoDia,efeitosDoClima} from './clima_cultivo.js';
 import {efeitosCultivoAvancado} from './cultivo_avancado.js';
 import {registrarDespesa,registrarProducao} from './relatorios_vinicola.js';
+import {custoOperacionalSetor,fatorOperacional} from './verba_setores.js';
 
 const faixa=(v,a,b)=>Math.max(a,Math.min(b,Number(v)||0));
 const decimal=n=>Math.round(n*10)/10;
@@ -89,9 +90,11 @@ export function atualizarFermentacaoClima(s,dt,clima) {
 export function plantarEstufa(s,id) {
   const d=Object.hasOwn(CULTURAS_ESTUFA,id)?CULTURAS_ESTUFA[id]:null;
   const {sistema,nutrientes}=s.cultivoAvancado??{};
-  if(!d||s.cicloEstufa||!['solo','hidroponia','aeroponia'].includes(sistema)||sistema!=='solo'&&(!nutrientes||nutrientes.sistema!==sistema||nutrientes.validadeDia<=s.dia)||s.caixa<d.custo) return false;
-  s.caixa-=d.custo; s.despesa+=d.custo;
-  registrarDespesa(s,'Estufa',`Mudas · ${d.nome}`,d.custo);
+  const custo=d?custoOperacionalSetor(s,'estufa',d.custo):0;
+  if(!d||s.cicloEstufa||!['solo','hidroponia','aeroponia'].includes(sistema)||sistema!=='solo'&&(!nutrientes||nutrientes.sistema!==sistema||nutrientes.validadeDia<=s.dia)||s.caixa<custo) return false;
+  s.caixa=Math.round((s.caixa-custo)*100)/100;
+  s.despesa=Math.round((s.despesa+custo)*100)/100;
+  registrarDespesa(s,'Estufa',`Mudas · ${d.nome}`,custo);
   s.cicloEstufa={id,sistema,trabalho:0,sensorial:0};
   return true;
 }
@@ -103,7 +106,7 @@ export function estadoCicloEstufa(s,clima=climaDaFazenda(s)) {
   const abastecida=p.sistema==='solo'||nutriente?.sistema===p.sistema&&nutriente.validadeDia>s.dia;
   const e=efeitosCultivoAvancado(s,p.id,{clima,sistema:p.sistema});
   return {...p,...d,abastecida,pronto:p.trabalho>=d.duracao,progresso:faixa(p.trabalho/d.duracao,0,1),
-    rendimento:Math.max(1,Math.round(d.unidades*e.multiplicadorRendimento*(1+faixa(p.sensorial,-24,24)*.005)))};
+    rendimento:Math.max(1,Math.round(d.unidades*e.multiplicadorRendimento*(1+faixa(p.sensorial,-24,24)*.005)*fatorOperacional(s,'estufa')))};
 }
 export function atualizarEstufa(s,dt,clima) {
   if(!s.cicloEstufa) return;

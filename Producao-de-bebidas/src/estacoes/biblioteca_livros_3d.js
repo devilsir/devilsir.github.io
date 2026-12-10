@@ -19,6 +19,10 @@ export function volumesDaPrateleira(id){
   const p=PREFERIDOS[id]??[],ordem=new Map(p.map((v,i)=>[v,i]));
   return docs.sort((a,b)=>(ordem.get(a.id)??999)-(ordem.get(b.id)??999));
 }
+export function corVolumeBiblioteca(cat,numero){
+  const cores=CAPAS[cat]??CAPAS.conceitos;
+  return cores[(numero*7+Math.floor(numero/4))%cores.length];
+}
 
 const CX=128,CY=192,COLS=8;
 function montarAtlas(entradas){
@@ -82,8 +86,7 @@ export function criarVolumesInterativos(interior,botoes,recursos){
   contorno.name='Realce discreto de livro';contorno.visible=false;contorno.frustumCulled=false;contorno.renderOrder=4;
   interior.add(contorno);recursos.add(alvoLuz).add(linhaGeo);
   function incluir(doc,{cat,numero,x,y,z,ry,w,h,d,rz=0,posicao}){
-    const cores=CAPAS[cat]??CAPAS.conceitos;
-    const i=entradas.length,cor=cores[(numero*7+Math.floor(numero/4))%cores.length];
+    const i=entradas.length,cor=corVolumeBiblioteca(cat,numero);
     const pick=new T.Mesh(face,alvoMat);
     pick.name='Livro interativo · '+doc.titulo;
     Object.assign(pick.userData,{acao:'abrirLivroBiblioteca',livro:doc.id,prateleira:cat});

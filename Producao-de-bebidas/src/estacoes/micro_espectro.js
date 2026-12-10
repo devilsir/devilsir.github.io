@@ -4,6 +4,7 @@
 // 3) pacoteLevedura3D() & estacaoLevedura3D(): Embalagens comerciais 3D (CA-11, Fermoale AY3, EC-1118, Lalvin 71B, Red Star, Levulia, Viniferm, Pão, Caipira, Modificada), ativação/reidratação com espuma e cone de decantação da "lama" em 3 camadas;
 // 4) celulasLevedura3D(): Diorama macro 3D interativo das células de leveduras (brotamento, vacúolos, cicatrizes G1–G6, variação intra/inter-cepas) e contaminantes!
 import * as THREE from '../../vendor/three.module.js';
+import { geometriaEtiquetaCurva } from './etiqueta3d.js';
 import { grupo, aoAtualizar, botao3d, caixa, cilindro, esfera, torno, tubo, bolhas, V } from '../render/kit.js';
 import { malha, material } from '../render/temas.js';
 import { obterCepa, CONTAMINANTES, elementosEDXParaAmostra } from '../sim/leveduras.js';
@@ -782,10 +783,11 @@ function imprimirRotulo(geo, largura, altura, [titulo, topo, rodape, tinta, pape
 }
 
 function etiquetaCurva(raio, altura, arco, dados) {
-  return imprimirRotulo(
-    new THREE.CylinderGeometry(raio, raio, altura, 48, 1, true, -arco / 2, arco),
-    raio * arco, altura, dados,
-  );
+  const geo=geometriaEtiquetaCurva({perfil:[[raio,-altura/2],[raio,altura/2]],
+    yMin:-altura/2,yMax:altura/2,segmentos:48,angulo:arco});
+  const o=imprimirRotulo(geo,geo.userData.etiquetaCurva.largura,altura,dados);
+  o.userData.rotuloCurvo=true;
+  return o;
 }
 
 function anel(raio, espessura, chave, altura) {
@@ -809,7 +811,7 @@ export function pacoteLevedura3D(cepaId = 'ca11', { escala = 1 } = {}) {
     espuma.position.y = 0.074;
     const tampa = cilindro(0.043, 0.043, 0.012, 'aluminio', 0xa27636, 48);
     tampa.position.y = 0.101;
-    const papel = etiquetaCurva(0.047, 0.055, 2.02, dados);
+    const papel = etiquetaCurva(0.046, 0.055, 2.02, dados);
     papel.position.y = 0.051;
     const verso = papel.clone();
     verso.rotation.y = Math.PI;
@@ -914,7 +916,7 @@ export function estacaoLevedura3D({
   const frasco = torno([[0, 0.001], [0.024, 0.001], [0.027, 0.007], [0.027, 0.075], [0.021, 0.084], [0.018, 0.09]], 'plastico', 0xf0f2e9, 48);
   const tampa = cilindro(0.021, 0.021, 0.015, 'plasticoAzul', 0x1d5677, 40);
   tampa.position.y = 0.093;
-  const rotulo = etiquetaCurva(0.0274, 0.053, 2.35, ['YAN', 'NUTRIENTE', 'Levedura', '#215c75', '#edf5f4']);
+  const rotulo = etiquetaCurva(0.027, 0.053, 2.35, ['YAN', 'NUTRIENTE', 'Levedura', '#215c75', '#edf5f4']);
   rotulo.position.y = 0.042;
   nutrientes.add(frasco, tampa, rotulo, anel(0.0205, 0.0012, 'plasticoAzul', 0.087));
   const caipira = pacoteLevedura3D('caipira', { escala: 0.93 });

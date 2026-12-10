@@ -55,6 +55,10 @@ export const MOVEIS_MERCADO = [
 
 const local = (nome,x,z,angulo=0) => ({ nome,x,z,angulo });
 export const POSICOES_MERCADO = {
+  cristaleira:[
+    local('Parede esquerda ao fundo',-5.964,-3.75,Math.PI/2),
+    local('Parede direita ao fundo',5.964,-4.20,-Math.PI/2),
+  ],
   plantas:[
     local('Fachada',0,5.28), local('Dentro das vitrines',0,3.7), local('Calçada',0,6.62),
   ],

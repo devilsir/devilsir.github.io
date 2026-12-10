@@ -3,7 +3,7 @@ import {icone} from './icones.js';
 import {catalogoMenu} from './jogo_destinos.js';
 
 const norm=v=>String(v??'').normalize('NFD').replace(/\p{M}+/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-const parar=new Set(['a','o','as','os','um','uma','de','do','da','dos','das','no','na','nos','nas','em','para','por','com','e','como','eu','quero','onde','achar','encontrar','conseguir','posso','tem']);
+const parar=new Set(['a','o','as','os','um','uma','de','do','da','dos','das','no','na','nos','nas','em','para','por','com','e','como','eu','quero','onde','achar','encontrar','conseguir','posso','tem','vejo','veja','ve','ver','fica']);
 const tokens=v=>norm(v).split(' ').filter(Boolean);
 const semParar=palavras=>palavras.filter(p=>!parar.has(p));
 const variantes={
@@ -15,11 +15,19 @@ const variantes={
   performance:'desempenho',fps:'fps',lag:'travando',trava:'travando',travamento:'travando',
   armazem:'estoque',armazens:'estoque',armazenagem:'estoque',deposito:'estoque',
   computacional:'computador',npc:'npc',npcs:'npc',
+  desligo:'desativar',desligar:'desativar',desliga:'desativar',desativo:'desativar',remover:'tirar',retiro:'tirar',
+  limpo:'limpar',limpa:'limpar',higienizar:'limpar',higienizacao:'limpar',
+  robozinhos:'robo',robozinho:'robo',aspirador:'robo',aspiradores:'robo',
+  residuos:'lixo',residuo:'lixo',descartar:'descarte',jogar:'descarte',recolho:'recolher',
+  montadora:'montagem',envasadora:'envase',envase:'envase',garrafas:'garrafa',fermentado:'fermentado',
+  ornamento:'decoracao',ornamentos:'decoracao',enfeite:'decoracao',enfeites:'decoracao',sazonal:'sazonal',sazonais:'sazonal',
+  biorreatores:'biorreator',picles:'picles',
+
 };
 const forma=v=>variantes[v]??(v.length>4&&v.endsWith('s')?v.slice(0,-1):v);
 const frase=(texto,trecho)=>(' '+texto+' ').includes(' '+trecho+' ');
 const index=new WeakMap();
-const iniciais=['equipe:contratar','compras:equipamentos','compras:insumos','estrutura','graficos:desempenho','biblioteca','safras'];
+const iniciais=['equipe:contratar','compras:equipamentos','compras:insumos','estrutura','graficos:desempenho','higiene:robos','higiene:casa','biblioteca','safras'];
 function distUm(a,b) {
   if(a.length<5||b.length<4||Math.abs(a.length-b.length)>1)return false;
   if(a.length===b.length){const i=[];for(let x=0;x<a.length;x++)if(a[x]!==b[x])i.push(x);
@@ -31,7 +39,8 @@ function indiceMenu(grupos) {
   if(index.has(grupos))return index.get(grupos);
   const lista=catalogoMenu(grupos).map(item=>{
     const campos=[item.nome,item.termos,item.descricao,item.grupo.nome].map(x=>tokens(x));
-    return {item,campos,normalCampos:campos.map(f=>f.join(' ')),aliases:item.frases.map(x=>norm(x))};
+    const aliases=item.frases.flatMap(x=>[norm(x),semParar(tokens(x)).map(forma).join(' ')]);
+    return {item,campos,normalCampos:campos.map(f=>f.join(' ')),aliases};
   });
   index.set(grupos,lista);return lista;
 }
@@ -45,13 +54,13 @@ function palavraScore(f,p) {
 export function localizarNoMenu(grupos,consulta,limite=7){
   const original=tokens(String(consulta??'').slice(0,112)), selecionadas=semParar(original);
   const palavras=[...new Set(selecionadas.length?selecionadas:original)],busca=palavras.join(' ');
-  const exata=original.join(' ');
+  const exata=original.join(' '), normalBusca=palavras.map(forma).join(' ');
   const itens=[];
   for(const entrada of indiceMenu(grupos)) {
     const {item,campos,normalCampos,aliases}=entrada;
     if(!busca){if(iniciais.includes(item.chave))itens.push({...item,score:100-iniciais.indexOf(item.chave)});continue;}
     const tituloDireto=normalCampos[0]===exata||normalCampos[0]===busca;
-    const ativacao=aliases.includes(exata)||aliases.includes(busca);
+    const ativacao=aliases.includes(exata)||aliases.includes(busca)||aliases.includes(normalBusca);
     const tituloFrase=frase(normalCampos[0],exata)||frase(normalCampos[0],busca);
     let score=(tituloDireto?170:ativacao?122:tituloFrase?36:frase(normalCampos[1],busca)&&palavras.length>1?13:0)+(item.bonus??0);
     let valido=true,fortes=0;
@@ -76,7 +85,7 @@ export function localizarNoMenu(grupos,consulta,limite=7){
 
 export function montarBuscaGerenciar(grupos,onSelect,{aoRenderizar}={}){
   const campo=h('input',{id:'gestao-destino-busca',name:'gestao-destino-busca',type:'search',autocomplete:'off',maxlength:112,
-    placeholder:'Ex.: contratar, comprar insumos, FPS','aria-describedby':'gestao-destino-feedback','aria-controls':'gestao-destino-lista'});
+    placeholder:'Ex.: comprar robô, lixo, desligar Natal','aria-describedby':'gestao-destino-feedback','aria-controls':'gestao-destino-lista'});
   const lista=h('ul',{id:'gestao-destino-lista',class:'gestao-destinos'});
   const feedback=h('p',{id:'gestao-destino-feedback',class:'gestao-destino-feedback','aria-live':'polite'});
   const form=h('form',{class:'gestao-destino-form',role:'search',onsubmit:e=>{e.preventDefault();if(!e.isComposing)buttons[0]?.click();}},
@@ -95,7 +104,7 @@ export function montarBuscaGerenciar(grupos,onSelect,{aoRenderizar}={}){
   function atualizar(){
     const q=campo.value,items=localizarNoMenu(grupos,q);
     feedback.textContent=!q.trim()?'Atalhos úteis':items.length?
-      items.length+(items.length===1?' resultado':' resultados'):'Não encontrei esse destino. Tente “contratar”, “insumos” ou “FPS”.';
+      items.length+(items.length===1?' resultado':' resultados'):'Não encontrei esse destino. Tente “comprar robô”, “lixeira” ou “desligar Natal”.';
     buttons=items.map(item=>{
       const {id,chave,nome,grupo,destino,descricao,miniatura}=item;
       return h('button',{class:'bt gestao-destino',type:'button','data-destino':id,'data-resultado':chave,

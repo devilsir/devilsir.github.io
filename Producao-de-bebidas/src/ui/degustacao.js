@@ -24,10 +24,20 @@ export function efeitosPerfil(bebida,estilo,p,idade) {
     taca:prova?'Na degustação do jogo: +'+prova+' pt(s) de experiência neste estilo. Não altera o líquido.':'Na degustação do jogo: sem bônus para este estilo. Não altera o líquido.',
   };
 }
-export function painelVinho({ ler, salvar, estilo = 'tinto', jogo = false, lote, idade, somenteLeitura = false, campos = ['barril','garrafa','fecho','taca','rotulo'], tituloBotao, marca }) {
+export function painelVinho({ ler, salvar, estilo = 'tinto', jogo = false, lote, idade, somenteLeitura = false, campos = ['barril','garrafa','fecho','taca','rotulo'], tituloBotao, marca, escolherAmostra = false }) {
   const perfil = perfilEmbalagem('vinho',ler());
   const prefixo = `vinho-perfil-${++seq}`;
   const rotulos = CAMPOS_PERFIL;
+  let estiloAmostra = Object.hasOwn(ESTILOS_VINICOLA,estilo) ? estilo : 'tinto';
+  const escolher = escolherAmostra ? h('select',{
+    id:`${prefixo}-amostra`,name:'vinho-tipo-amostra',onchange:e=>{
+      estiloAmostra=e.target.value;termometro.value=estiloAmostra==='tinto'?16:11;atualizar();
+    }},
+    ...Object.entries(ESTILOS_VINICOLA).map(([id,d])=>h('option',{value:id,selected:estiloAmostra===id},d.nome))
+  ) : null;
+  const escolhaAmostra = escolher
+    ? h('label',{for:escolher.id},'Vinho na garrafa e na taça (prévia)',escolher)
+    : h('p',{class:'jogo-texto'},'Amostra: '+ESTILOS_VINICOLA[estiloAmostra].nome+'.');
   const notas = h('div',{class:'vinho-notas'});
   const termometro = h('input',{id:`${prefixo}-temp`,name:'temperatura-prova',type:'range',min:6,max:24,value:estilo === 'tinto' ? 16 : 11});
   const temperatura = h('output',{for:termometro.id});
@@ -45,7 +55,7 @@ export function painelVinho({ ler, salvar, estilo = 'tinto', jogo = false, lote,
 
   function desenhar() {
     const anterior = modelo;
-    modelo = mostruarioVinho(perfil,ESTILOS_VINICOLA[estilo]?.cor ?? 0x731a32,marca,'vinho',lote??perfil);
+    modelo = mostruarioVinho(perfil,ESTILOS_VINICOLA[estiloAmostra].cor,marca,'vinho',{...perfil,...lote,estilo:estiloAmostra});
     previa.mostrar(modelo);
     animarTaca();
     const geos = new Set(), materiais = new Set();
@@ -68,7 +78,7 @@ export function painelVinho({ ler, salvar, estilo = 'tinto', jogo = false, lote,
       const { nome, nota, aroma } = ESCOLHAS_VINHO[id][perfil[id]];
       return h('p',{},h('strong',{},`${nome}. `),aroma ? `${aroma}. ${nota}` : nota);
     });
-    const efeitos=efeitosPerfil('vinho',estilo,perfil,idade);
+    const efeitos=efeitosPerfil('vinho',estiloAmostra,perfil,idade);
     limpar(notas).append(...fichas,jogo&&h('div',{class:'agro-nota','aria-live':'polite'},
       h('strong',{},'Efeitos desta combinação no jogo'),
       ...['barril','embalagem','taca'].map(k=>efeitos[k]&&h('p',{class:'jogo-texto'},efeitos[k]))));
@@ -102,7 +112,7 @@ export function painelVinho({ ler, salvar, estilo = 'tinto', jogo = false, lote,
   atualizar();
   return h('div',{class:'degustacao'},
     h('div',{},previa.el,h('div',{class:'vinho-prova'},h('label',{for:termometro.id},'Temperatura de prova ',temperatura),termometro,girar,saida)),
-    h('div',{},h('div',{class:'vinho-parametros'},camposUI),notas,
+    h('div',{},h('div',{class:'vinho-parametros'},escolhaAmostra,...camposUI),notas,
       !somenteLeitura && h('button',{type:'button',class:'bt jogo-principal',onclick:() => {
         if(salvar(perfilEmbalagem('vinho',perfil))===false){toast('Esta safra já começou. O perfil em uso foi preservado.');return;}
         toast(jogo?'Perfil salvo.':'Configuração de vinho aplicada.');

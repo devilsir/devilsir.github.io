@@ -139,10 +139,29 @@ export function vidroEmbalagem(cor,opacity=.34,roughness=.16){
   });
 }
 const vidro=vidroEmbalagem;
-export function materialGarrafa(id){
+export const COR_VINHO_ROSE=0xd86f81;
+export function estiloVisualVinho(lote){
+  const normalizar=valor=>String(valor??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  const estilo=normalizar(lote?.estilo);
+  if(['tinto','branco','rose'].includes(estilo))return estilo;
+  return normalizar(lote?.variante).match(/\b(tinto|branco|rose)\b/)?.[1]??'tinto';
+}
+export function vinhoRosado(bebida,lote){return bebida==='vinho'&&estiloVisualVinho(lote)==='rose';}
+export function materialLiquidoApresentacao(cor,{rose=false,frasco=false,roughness=.24,metalness=.07}={}){
+  // Alpha is cheap enough for shelf instances, with no separate transmission pass.
+  return new THREE.MeshStandardMaterial(rose
+    ? {color:cor,roughness:.17,metalness:0,transparent:true,opacity:frasco?.40:.38,depthWrite:false,side:THREE.FrontSide}
+    : {color:cor,roughness,metalness});
+}
+export function materialGarrafa(id,{rose=false}={}){
   const g=GARRAFAS_VINHO[id]??GARRAFAS_VINHO.bordalesa;
+  if(rose){
+    // Mantém a escolha de cor e formato do vidro sem esconder o vinho.
+    const cor=new THREE.Color(g.cor).lerp(new THREE.Color(0xe7ebdf),.38);
+    return vidro(cor,.22,.17);
+  }
   const claro=['pet','claro'].includes(g.material)||['transparente','refrigerante_vidro','vodca_alta','cachaca_reta'].includes(id);
-  return vidro(g.cor,claro?.28:g.material==='fosco'?.51:.47,g.material==='fosco'?.42:g.material==='pet'?.22:.13);
+  return vidro(g.cor,id==='borgonha_rosada'?.18:claro?.28:g.material==='fosco'?.51:.47,g.material==='fosco'?.42:g.material==='pet'?.22:.13);
 }
 
 export function mostruarioVinho(valores, cor,titulo='Vinícola',bebida,lote = valores ?? {}) {
@@ -159,16 +178,24 @@ export function mostruarioVinho(valores, cor,titulo='Vinícola',bebida,lote = va
   const materialFecho = fecho.tipo === 'vidro' ? vidro(fecho.cor,.72) : new THREE.MeshStandardMaterial({
     color:fecho.cor,roughness:metal?.35:fecho.tipo==='rosca_pet'?.44:.78,metalness:metal?.62:.05,
   });
-  const bebidaMat = new THREE.MeshStandardMaterial({color:cor,roughness:.24,metalness:.07});
+  const rose=vinhoRosado(bebida,lote);
+  // Tipo do vinho, não a cor do vidro ou o formato da taça, define a amostra.
+  const tinta=rose?COR_VINHO_ROSE:cor;
+  const bebidaMat=materialLiquidoApresentacao(tinta,{rose});
+  if(rose)bebidaMat.opacity=.36;
   const frasco = new THREE.Group();
   frasco.position.set(.323,0,-.046);
   frasco.rotation.y = Math.PI;
   g.add(frasco);
-  const garrafaMat=materialGarrafa(perfil.garrafa);
-  colocar(frasco,geometriaGarrafaVinho(perfil.garrafa),garrafaMat);
-  const bebidaFrasco=bebidaMat.clone();
-  bebidaFrasco.color.lerp(new THREE.Color(garrafa.cor),perfil.garrafa==='transparente'?.06:.25);
-  colocar(frasco,liquidoGarrafa(perfil.garrafa),bebidaFrasco);
+  const garrafaMat=materialGarrafa(perfil.garrafa,{rose});
+  const casco=colocar(frasco,geometriaGarrafaVinho(perfil.garrafa),garrafaMat);
+  const bebidaFrasco=materialLiquidoApresentacao(tinta,{rose,frasco:true});
+  if(rose){
+    garrafaMat.opacity=.12;
+    bebidaFrasco.opacity=.32;
+  }
+  colocar(frasco,liquidoGarrafa(perfil.garrafa),bebidaFrasco).name='Vinho na garrafa';
+  if(rose)casco.renderOrder=1;
   const tampa=colocar(frasco,geometriaFechoVinho(perfil.fecho,28,perfil.garrafa),materialFecho,0,alturaBoca(perfil.garrafa),0);
   if(perfil.rotulo!=='sem_rotulo'){
     const dados=dadosRotuloBebida(bebida,lote,titulo);
@@ -176,13 +203,14 @@ export function mostruarioVinho(valores, cor,titulo='Vinícola',bebida,lote = va
     colocar(frasco,geometriaRotuloVinho(perfil.garrafa),etiqueta);
   }
 
-  const vidroTaca = vidro(0xe0f0ee,.31);
+  const vidroTaca = vidro(0xe0f0ee,rose?.20:.31);
   const taca = new THREE.Group();
   taca.position.set(-.015,0,-.15);
   g.add(taca);
   const forma=formasCopo(perfil.taca);
-  colocar(taca,forma.vidro,vidroTaca);
-  colocar(taca,forma.liquido,bebidaMat);
+  const tacaVazia=colocar(taca,forma.vidro,vidroTaca);
+  colocar(taca,forma.liquido,bebidaMat).name='Vinho na taça';
+  if(rose)tacaVazia.renderOrder=1;
   const vidroBorda=vidro(0xf0faf1,.65,.14);
   const aro=colocar(taca,new THREE.TorusGeometry(forma.borda.r,.00145,7,48),vidroBorda,0,forma.borda.y,0);
   aro.rotation.x=Math.PI/2;

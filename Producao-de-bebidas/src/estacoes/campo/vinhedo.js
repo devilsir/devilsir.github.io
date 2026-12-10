@@ -12,6 +12,7 @@ const TAU = Math.PI * 2;
 const GEO_FOLHA_UVA = geoFolhaVideira(0.118, 5);
 const GEO_BAGA = new THREE.SphereGeometry(0.032, 10, 8);
 GEO_BAGA.scale(0.95, 1.08, 0.95);
+const GEO_BAGA_MAPA = new THREE.SphereGeometry(.032,8,6).scale(.95,1.08,.95);
 
 const CULTIVARES_UVA = {
   merlot: { corMadura: 0x321245, matChave: 'uvaTinta', folhaJovem: 0x62b840, folhaMadura: 0x357c30, folhaOutono: 0x8a4826 },
@@ -72,11 +73,11 @@ function criarInflorescencia() {
 }
 
 /** Cacho cônico detalhado preso por pedúnculo curvo real a partir de (0, 0, 0) + engaço ramificado + 24 bagas ovoides. */
-function criarCacho(corInicial = 0x321245, zOff = 0.075) {
+function criarCacho(corInicial = 0x321245, zOff = 0.075, mapa = false) {
   const c = new THREE.Group();
   // Pedúnculo curvo que conecta fisicamente o sarmento/cordão (0, 0, 0) ao topo do engaço!
   c.add(tubo([V(0, 0, 0), V(0, 0.014, zOff * 0.55), V(0, -0.015, zOff)], {
-    raio: 0.0052, chave: 'casca', cor: 0x627c32, flanges: false,
+    raio: 0.0052, chave: 'casca', cor: 0x627c32, flanges: false, ...(mapa ? {segmentos:10,lados:6} : {}),
   }));
   const eng = cilindro(0.0055, 0.0028, 0.22, 'colmo', 0x627c32, 7);
   eng.position.set(0, -0.115, zOff);
@@ -93,19 +94,36 @@ function criarCacho(corInicial = 0x321245, zOff = 0.075) {
     [0.0, -0.228, 1, 0.86],
   ];
   let idxB = 0;
+  // No jogo a cor já é comum ao cacho inteiro. Um lote por cacho mantém
+  // as mesmas posições e o balanço independente, sem desenhar baga por baga.
+  const lote = mapa ? new THREE.InstancedMesh(GEO_BAGA_MAPA,material('uvaTinta',undefined,corInicial),
+    camadas.reduce((total,[,,qtd])=>total+qtd,0)) : null;
+  const pose = lote ? new THREE.Object3D() : null;
   camadas.forEach(([r, y, n, sc], li) => {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + li * 0.55;
-      const u = malha(GEO_BAGA, 'uvaTinta', corInicial);
+      const u = pose ?? malha(GEO_BAGA, 'uvaTinta', corInicial);
       const jitter = 0.9 + ((idxB * 17) % 5) * 0.05;
       u.scale.setScalar(sc * jitter);
       u.position.set(Math.cos(a) * r, y, zOff + Math.sin(a) * r);
-      u.userData.limiarVeraison = ((idxB * 29 + li * 13) % 100) / 100; // maturação individual baga-a-baga!
-      c.add(u);
-      bagas.push(u);
+      if (lote) {
+        u.updateMatrix();
+        lote.setMatrixAt(idxB,u.matrix);
+      } else {
+        u.userData.limiarVeraison = ((idxB * 29 + li * 13) % 100) / 100;
+        c.add(u);
+        bagas.push(u);
+      }
       idxB++;
     }
   });
+  if (lote) {
+    lote.castShadow = lote.receiveShadow = true;
+    lote.computeBoundingSphere();
+    lote.userData.matKey = 'uvaTinta'; lote.userData.cor = corInicial;
+    c.add(lote);
+    bagas.push(lote);
+  }
   c.userData.bagas = bagas;
   return c;
 }
@@ -349,6 +367,7 @@ export function videira({
  *  com sarmentos verticais REAIS em todas as fileiras (ZERO nuvens de folhas flutuando!) + viveiro BBCH. */
 export function vinhedo({
   parcelas = 3,
+  mapa = false,
   getMaturacao,
   getTinta = () => true,
   getCultivar = null,
@@ -421,7 +440,7 @@ export function vinhedo({
         }
 
         // Cacho preso diretamente no nó do cordão via pedúnculo curvo (ZERO flutuação!)
-        const cacho = criarCacho(0x321245, 0.085);
+        const cacho = criarCacho(0x321245, 0.085, mapa);
         cacho.position.set(x + 0.12, 0.86, z);
         pg.add(cacho);
         cachos.push(cacho);

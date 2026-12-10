@@ -1,3 +1,4 @@
+import {custoOperacionalSetor} from '../sim/verba_setores.js';
 import {iconeTempo} from './jogo_tempo_visual.js';
 import {h} from './dom.js';
 import {climaDaFazenda,ambienteFermentacao,manejoCampo,CULTURAS_ESTUFA,estadoCicloEstufa,plantarEstufa,colherEstufa} from '../sim/agro_vinicola.js';
@@ -89,7 +90,7 @@ export function painelAgro(jogo,s) {
       bt('Colher para a oficina',acaoEstufa,!ciclo.pronto,'colher-estufa')) :
       h('div',{class:'agro-lista'},...Object.entries(CULTURAS_ESTUFA).map(([id,d])=>desc(d.nome,
         'Vai para os insumos da oficina de fermentados após a colheita.',
-        bt('Plantar · '+reais(d.custo),acao(()=>plantarEstufa(s,id),'Confira o saldo e a solução nutritiva, se for cultivo sem solo.'),a.sistema!=='solo'&&!prontoNutr||s.caixa<d.custo,`plantar-estufa-${id}`)))));
+        bt('Plantar · '+reais(custoOperacionalSetor(s,'estufa',d.custo)),acao(()=>plantarEstufa(s,id),'Confira o saldo e a solução nutritiva, se for cultivo sem solo.'),a.sistema!=='solo'&&!prontoNutr||s.caixa<custoOperacionalSetor(s,'estufa',d.custo),`plantar-estufa-${id}`)))));
   return h('div',{class:'jogo-pilha agro-painel'},campo,pressao,hardware,viveiro,h('details',{class:'jogo-card agro-fontes'},h('summary',{},'Modelo didático e fontes'),
     p('O clima é inspirado em ciclos do Sudeste brasileiro. Cada estação dura 24 dias de jogo. As estações são comprimidas. Temperaturas, crescimento, °Brix e preços do jogo são ilustrativos, não recomendações de plantio, defensivos ou preparo de uma solução real.'),
     h('ul',{},...[

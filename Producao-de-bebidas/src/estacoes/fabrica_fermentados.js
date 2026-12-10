@@ -6,17 +6,20 @@ import { CANTEIROS_HORTA, INGREDIENTES_FERMENTADOS, PRODUTOS_FERMENTADOS } from 
 import { nivelExpansaoPlantacao } from '../sim/expansao_plantacao.js';
 import { criarPoteConserva, polirEquipamentoFermentados } from './acabamento_fermentados.js';
 import { etiquetaCurva } from './etiqueta3d.js';
-import { geoFolhaGraminea, geoFolhaOval3D, geoFolhaVideira, geoPetalaCurva } from './campo/comum.js';
+import { criarModeladorHorta, apresentarCrescimentoHorta } from './horta_modelos.js';
+import { construirOficinaInterna,ZONAS_OFICINA } from './oficina_predio.js';
+import { prepararLinhaOficina } from './oficina_instalacao.js';
+
 
 const X = -24.2, Z = 16;
 const ouro = 0xc29352, cobre = 0xaa6947, verde = 0x26483c, madeira = 0x81583e, inox = 0xaebdb4;
 const lotesPorMaquina = Object.groupBy(Object.keys(PRODUTOS_FERMENTADOS),id=>PRODUTOS_FERMENTADOS[id].maquina);
 
-export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
+export function montarFabricaFermentados(pai,{s,add,bloco,placa,somenteBancadas=false}) {
   const raiz = add(pai,grupo('Oficina de fermentados e pomar'),X,0,Z);
   const predio = add(raiz,grupo('Oficina de fermentados'),0,0,0);
   const jardim = add(raiz,grupo('Horta e pomar'),0,0,0);
-  const ventilacao=infraestruturaVisual(predio,{add,bloco,placa},'ventilacaoOficina',.08,3.73,12.58,Math.PI);
+  const ventilacao=somenteBancadas?null:infraestruturaVisual(predio,{add,bloco,placa},'ventilacaoOficina',.08,3.73,12.58,Math.PI);
   const colisoes = [], postos = {}, locais = {}, canteiros = {}, canteirosExtras = [], bancadas = [], culturas = [];
   const botoes = [], acoesTampa = new Map();
   const luzInterior = add(predio,new THREE.PointLight(0xffe7ca,39,12,1.75),0,3.8,6.4);
@@ -49,6 +52,7 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
     b(w*.92,.025,.21,x,y-.064,z,'led',0xffdca3,p).castShadow = false;
   };
 
+  if(!somenteBancadas){
   b(9.70,.12,12.9,0,-.06,6.4,'pedraVinicola',0xc4bfa5);
   b(2.92,.045,4.68,0,-.021,-2.32,'passeioVinicola',0xe6d4b3);
   b(2.72,.026,12.08,0,.014,6.42,'pedraVinicola',0xdfd0a4).castShadow = false;
@@ -81,9 +85,7 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
   }
   b(9.56,.44,.16,0,4.56,.015,'rebocoVinicola',0xbeb18f);
   b(9.56,.44,.16,0,4.56,12.79,'rebocoVinicola',0xbeb18f);
-  b(9.58,4.47,.18,0,2.235,12.78,'rebocoVinicola',0xcfc5a6);
-  b(9.52,.53,.125,0,.27,12.66,'pintura',verde);
-  col(-4.84,4.84,12.68,12.88);
+  for(const x of [-2.99,2.99])b(3.64,.81,.18,x,4.04,12.78,'rebocoVinicola',0xcfc5a6);
   for (const lado of [-1,1]) {
     const x = lado*3.05;
     b(3.43,.98,.19,x,.49,0,'pedraVinicola',0xb0a78b);
@@ -122,12 +124,18 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
       lampada(predio,x,4.01,z,1.33);
     }
   }
-  chapa(predio,4.80,.45,0,2.93,12.655,'Da terra à bancada','PÃO   •   LATICÍNIOS   •   CONSERVAS   •   MACERAÇÃO',Math.PI);
+  // Fecha a faixa sobre a porta do apoio. O letreiro amplo fica somente na fachada.
+  b(2.34,1.02,.20,0,4.075,12.785,'rebocoVinicola',0xcfc5a6);
+  // Forro contínuo no hall entre as salas; recobre também a junção com o anexo.
+  b(2.49,.105,12.96,0,3.59,6.33,'rebocoVinicola',0xd9e1d2);
+  for(const z of [1.8,5.8,9.5,11.45])lampada(predio,0,3.482,z,.91);
   for (const x of [-1.4,1.4]) {
     b(.260,.08,.54,x,.055,12.29,'inoxEscuro',0x7d8c7c);
     for (let i=0;i<6;i++) b(.115,.012,.026,x,.101,12.10+i*.073,'painel',0x26322c).castShadow = false;
   }
+  }
 
+  if(somenteBancadas){
   function baseMaquina(id,titulo,sub,x,z,lado) {
     const p = add(predio,grupo(titulo),x,0,z);
     p.rotation.y = lado*Math.PI/2;
@@ -304,7 +312,7 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
       const amostra=add(fila,grupo('Frasco de incubação '+(i*3+j+1)),x,0,0);
       c(amostra,.088,.078,.168,0,.086,0,'ceramica',0xe4d7bd,22);
       c(amostra,.094,.094,.022,0,.183,0,'pintura',i ? 0x5d7e69 : 0x89715d,18);
-      amostra.add(etiquetaCurva({perfil:[[.078,.002],[.088,.170]],yMin:.047,yMax:.119,angulo:2.16,
+      amostra.add(etiquetaCurva({perfil:[[.078,.002],[.088,.170]],yMin:.047,yMax:.119,angulo:2.16,segmentos:22,
         titulo:'AMOSTRA '+(i*3+j+1),subtitulo:'INCUBAÇÃO',faixa:i?'#486f60':'#775537',escalaTitulo:.37}));
     }
     potesIncubados.push(fila);
@@ -318,7 +326,7 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
     c(frasco,.099,.106,.24,0,.12,0,'papel',0xf5f1dc,12);
     c(frasco,.05,.096,.085,0,.276,0,'papel',0xf5f1dc,12);
     c(frasco,.053,.053,.042,0,.337,0,'pintura',cor,12);
-    frasco.add(etiquetaCurva({perfil:[[.106,0],[.099,.240]],yMin:.083,yMax:.174,angulo:2.28,
+    frasco.add(etiquetaCurva({perfil:[[.106,0],[.099,.240]],yMin:.083,yMax:.174,angulo:2.28,segmentos:12,
       titulo:id==='kefir'?'KEFIR DE LEITE':'LEITE FERMENTADO',subtitulo:'LATICÍNIOS',
       faixa:id==='kefir'?'#45644b':'#3f5487',escalaTitulo:.38}));
     bebidasLeite[id] = frasco;
@@ -341,7 +349,7 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
     c(g,r,r,h,0,h/2,0,'vidro',0xc6e3cd,28);
     c(g,r*.90,r*.90,h*.69,0,h*.385,0,'liquido',cor,22);
     c(g,r*1.02,r*1.02,.052,0,h+.025,0,'inoxEscuro',0x647a65,20);
-    g.add(etiquetaCurva({perfil:[[r,0],[r,h]],yMin:h*.30,yMax:h*.62,angulo:2.30,
+    g.add(etiquetaCurva({perfil:[[r,0],[r,h]],yMin:h*.30,yMax:h*.62,angulo:2.30,segmentos:28,
       titulo,subtitulo:'INFUSÃO',faixa,escalaTitulo:.41}));
     return g;
   }
@@ -430,13 +438,19 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
     infusao.scale.y = on ? 1+.012*Math.sin(t*.85) : 1;
   }});
 
+  return {raiz,locais,botoes,acionarBotao,dispose,animarModelo(id,tempo,ativo,progresso,produto){
+    for(const l of lampadas)if(l.id===id){l.on.visible=ativo;l.off.visible=!ativo;}
+    bancadas.find(m=>m.id===id)?.animar(tempo,ativo,progresso,produto,{comprado:true});
+  }};
+  }
+
+  const interior=construirOficinaInterna(predio,{add,bloco,placa,col});
+  botoes.push(...(interior.botoes??[]));
+  const linha=prepararLinhaOficina({add,bloco,placa,col,interiores:interior.interiores,botoes,postos,locais,montagem:interior.montagem});
+  const visiveis=new Map();
+
   // Plantas instanciadas por canteiro: frutos amadurecem sem centenas de draw calls.
-  const frutosGeo = new THREE.SphereGeometry(1,9,6);
-  const galhoGeo = new THREE.CylinderGeometry(1,1.19,1,6);
-  const folhaOval = geoFolhaOval3D(.057,.174,.032,5), folhaPepino = geoFolhaVideira(.152,3);
-  const folhaTrigo = geoFolhaGraminea(.032,.36,.10,6), folhaRepolho = geoPetalaCurva(.14,.28,.095,6);
-  const molde = new THREE.Object3D(), corInstancia = new THREE.Color();
-  const entreExtremos = new THREE.Vector3(), eixoVertical = new THREE.Vector3(0,1,0);
+  const {frutosGeo,inst,montarCultivo}=criarModeladorHorta(add);
   const distribuicao = [[-6.16,2.05],[-8.95,2.05],[-6.16,4.37],[-8.95,4.37],[-6.16,8.72],[-8.95,8.72],[-7.56,11.01],
     [-5.83,13.89],[-7.70,13.89],[-9.56,13.89],[-5.83,16.20],[-7.70,16.20],[-9.56,16.20]];
   b(5.67,.022,11.0,-7.59,-.031,6.62,'saibroVinicola',0xbea383,jardim).castShadow = false;
@@ -446,31 +460,6 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
   b(5.67,.03,1.72,-7.59,-.016,6.55,'passeioVinicola',0xcbbb9b,jardim).castShadow = false;
   b(1.31,.022,3.24,-7.55,-.018,.42,'passeioVinicola',0xcbbb9b,jardim).castShadow = false;
   chapa(jardim,3.03,.39,-7.57,1.32,1.02,'HORTA E POMAR','CULTIVO E COLHEITA',Math.PI);
-  function inst(geometria,pontos,p,chave) {
-    if (!pontos.length) return;
-    const obj = new THREE.InstancedMesh(geometria,material(chave,undefined,0xffffff),pontos.length);
-    obj.userData.matKey = chave; obj.userData.cor = 0xffffff;
-    obj.receiveShadow = true;
-    obj.userData.ignorarRaio = true;
-    pontos.forEach((pt,i) => {
-      if (pt.length === 3 && Array.isArray(pt[0])) {
-        const [a,b,rc] = pt;
-        entreExtremos.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
-        molde.position.set((a[0]+b[0])*.5,(a[1]+b[1])*.5,(a[2]+b[2])*.5);
-        molde.scale.set(rc[0],entreExtremos.length(),rc[0]);
-        molde.quaternion.setFromUnitVectors(eixoVertical,entreExtremos.normalize());
-        corInstancia.setHex(rc[1]);
-      } else {
-        const [x,y,z,sx,sy,sz,cor,rot=0,rx=0,rz=0] = pt;
-        molde.position.set(x,y,z); molde.scale.set(sx,sy,sz); molde.rotation.set(rx,rot,rz,'YXZ');
-        corInstancia.setHex(cor);
-      }
-      molde.updateMatrix();
-      obj.setMatrixAt(i,molde.matrix); obj.setColorAt(i,corInstancia);
-    });
-    obj.computeBoundingSphere(); p.add(obj);
-    return obj;
-  }
   for (const [indice,[x,z]] of distribuicao.entries()) {
     const {id,numero,nivel} = CANTEIROS_HORTA[indice];
     const p = add(jardim,grupo('Canteiro '+numero),x,0,z);
@@ -490,106 +479,6 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
     inst(frutosGeo,terra,p,'solo');
     culturas.push({id,p,x,z,nivel,posicao,culturaAtual:null,cultivo3D:null});
   }
-  function montarCultivo(p,id) {
-    const raizCultivo=add(p,grupo(INGREDIENTES_FERMENTADOS[id].nome),0,0,0);
-    const folhagem = add(raizCultivo,grupo('Caule e folhas'),0,.217,0), colheita = add(raizCultivo,grupo('Partes maduras'),0,.217,0);
-    const folhas = [], frutos = [], ramos = [], suporte = [];
-    const tipoFolha = id === 'trigo' ? folhaTrigo : id === 'repolho' ? folhaRepolho : id === 'pepino' ? folhaPepino : folhaOval;
-    const haste = (a,b,esp,cor=0x66884b,lista=ramos) => lista.push([a,b,[esp,cor]]);
-    const folha = (x,y,z,a,k,cor,rx=0) => folhas.push([x,y,z,k,k,k,cor,a,rx]);
-    if (id==='repolho') {
-      for (let i=0;i<6;i++) {
-        const cx=(i%3-1)*.61, cz=i<3 ? -.29 : .27;
-        for (let j=0;j<13;j++) {
-          const a = j*2.39+i*.88, interno=j>=7;
-          const cor = [0x567954,0x63855e,0x7a9a77,0x9ab186][j%4];
-          folha(cx,.026+(interno?.061:0),cz,a,interno?.67:.92,cor,interno ? -.69 : -.21);
-        }
-        frutos.push([cx,.107,cz,.134,.112,.128,0x9eae7c]);
-        frutos.push([cx+.026,.189,cz+.015,.091,.052,.090,0xb6c598]);
-      }
-    } else if (id==='trigo') {
-      for (let i=0;i<16;i++) {
-        const cx=(i%8-3.5)*.242, cz=i<8 ? -.24 : .23;
-        const altura=.40+(i%5)*.041, inclinacao=.026*Math.sin(i*2.62), topo=[cx+inclinacao,altura,cz];
-        haste([cx,0,cz],topo,.007,0xa19a55);
-        for (let j=0;j<3;j++) folha(cx+inclinacao*.5,.10+j*.078,cz,i*.8+j*2.08,.63,0x92934e,-.48-j*.18);
-        for (let j=0;j<4;j++) for (const lado of [-1,1]) {
-          const px=topo[0]+lado*(.014-j*.001);
-          frutos.push([px,altura+.025+j*.021,cz,.010,.025,.014,j%2?0xdbb66c:0xcfa25a,0,0,lado*.35]);
-        }
-      }
-    } else if (id==='pepino') {
-      for (const x of [-.89,0,.89]) haste([x,0,0],[x,.81,0],.029,0xa18151,suporte);
-      for (const y of [.31,.56,.76]) haste([-.89,y,0],[.89,y,0],.009,0x8d815b,suporte);
-      for (let i=0;i<6;i++) {
-        const cx=(i%3-1)*.58, cz=i<3 ? -.25 : .25, lado=Math.sign(cz);
-        const topo=[cx+.125*Math.sin(i),.727,cz*.24];
-        haste([cx,0,cz],[cx,.31,cz*.43],.012,0x56863b);
-        haste([cx,.31,cz*.43],topo,.010,0x5e863e);
-        for (let j=0;j<6;j++) {
-          const y=.19+j*.099, a=i*.73+j*1.61;
-          folha(cx+(topo[0]-cx)*j/6,y,cz*(.64-j*.079),a,1+(j%2)*.22,[0x4b843f,0x699b4d,0x7ca554][j%3],-.45+(j%3)*.26);
-        }
-        for (let j=0;j<2;j++) {
-          const x=cx+(j-.5)*.12,y=.52+j*.128,z=cz*.41+lado*.13;
-          haste([cx,y+.059,cz*.42],[x,y+.043,z],.007,0x678d43);
-          frutos.push([x,y-.044,z,.035,.112-j*.014,.039,j?0x416835:0x527b3f,0,lado*.13,.23-(i%4)*.14]);
-        }
-      }
-    } else if (id==='jambu') {
-      for (let i=0;i<10;i++) {
-        const cx=(i%5-2)*.35, cz=i<5 ? -.28 : .28;
-        for (let j=0;j<3;j++) {
-          const a=i*4.3+j*2.39, x=cx+Math.sin(a)*.082, z=cz+Math.cos(a)*.082, y=.22+(j%2)*.071+(i%3)*.024;
-          haste([cx,.004,cz],[x,y,z],.008,0x74844a);
-          folha(x*.75+cx*.25,y*.65,z*.75+cz*.25,a+.65,.85,0x497c36);
-          folha(x*.75+cx*.25,y*.65,z*.75+cz*.25,a-2.31,.79,0x649245);
-          frutos.push([x,y+.027,z,.032,.036,.031,0xe4bb3f]);
-          frutos.push([x,y+.046,z,.015,.016,.015,0xc3a34a]);
-        }
-      }
-    } else {
-      const n=id==='amora'?3:2;
-      for (let i=0;i<n;i++) {
-        const cx=(i/(n-1)-.5)*1.38, cz=Math.sin(i*2.63)*.11;
-        const jab=id==='jabuticaba', amora=id==='amora';
-        const y=amora?.41:.56, tronco=[cx+.035,y,cz];
-        haste([cx,0,cz],tronco,jab?.043:.031,jab?0x8b7562:0x876647);
-        for (let j=0;j<5;j++) {
-          const a=i*2.2+j*2.399, dx=Math.sin(a), dz=Math.cos(a), alt=y+(amora?.16:.28)+(j%2)*.084;
-          const ramo=[cx+dx*.25,alt,cz+dz*.25];
-          const base=[cx+.027,y-.15+(j%3)*.057,cz];
-          haste(base,ramo,amora?.012:.019,jab?0x99836a:0x826348);
-          for (let k=0;k<5;k++) {
-            const r=k/5;
-            folha(base[0]+(ramo[0]-base[0])*r,base[1]+(ramo[1]-base[1])*r,base[2]+(ramo[2]-base[2])*r,
-              a+(k%2===0?-.8:.86),jab?1.26:amora?.96:1.27,[0x42643b,0x598747,0x719950][k%3],-(k%3)*.39);
-          }
-          if (!jab) {
-            const x=ramo[0]-dx*.051, z=ramo[2]-dz*.051, fy=alt-.092;
-            haste([x,fy+.075,z],[x,fy,z],.005,0x608044);
-            const N=amora?9:3;
-            for (let k=0;k<N;k++) {
-              const v=k*2.399, r=amora?.021:.019;
-              frutos.push([x+Math.sin(v)*r,fy-(amora?(k%3)*.016:0),z+Math.cos(v)*r,
-                amora?.016:.032,amora?.017:.037,amora?.015:.030,amora?[0x392039,0x54213f,0x74374f][k%3]:[0xe96a4c,0xe35a43,0xc74531][k%3]]);
-            }
-          }
-        }
-        if (jab) for (let j=0;j<21;j++) {
-          const a=j*2.399, r=.041+(j%2)*.014, by=.19+j*.015;
-          frutos.push([cx+by*.05+Math.sin(a)*r,by,cz+Math.cos(a)*r,.034,.033,.034,[0x321e38,0x3e2747,0x51405a][j%3]]);
-        }
-      }
-    }
-    inst(tipoFolha,folhas,folhagem,'folha');
-    inst(galhoGeo,ramos,folhagem,'folhaJovem');
-    inst(galhoGeo,suporte,raizCultivo,'casca');
-    inst(frutosGeo,frutos,colheita, id==='acerola'||id==='jabuticaba'||id==='amora' ? 'uvaTinta' : 'folhaJovem');
-    return {raizCultivo,folhagem,colheita};
-  }
-
   const tamanhoFixoColisoes = colisoes.length;
   let nivelHortaVisto = -1;
   function ampliarHorta3D(nivel) {
@@ -610,7 +499,7 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
     }
   }
 
-  let marcadores = {}, tempoVisto = -1, corInfusao = 0x86436e;
+  let marcadores = {}, tempoVisto = -1;
   function sincronizar() {
     ventilacao.sincronizar(s.infraestrutura?.ventilacaoOficina);
     const f = s.fermentados;
@@ -631,12 +520,9 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
         c.culturaAtual = id ?? null;
       }
       if (!c.cultivo3D) continue;
-      const {folhagem,colheita} = c.cultivo3D;
       const fim = cultivo.prontoEm, duracao = INGREDIENTES_FERMENTADOS[id].cultivo.duracao;
       const proporcao = 1-THREE.MathUtils.clamp((fim-agora)/duracao,0,1);
-      folhagem.scale.y = .49 + proporcao*.51;
-      colheita.scale.y = folhagem.scale.y;
-      colheita.visible = fim <= agora;
+      apresentarCrescimentoHorta(c.cultivo3D,proporcao,fim<=agora);
     }
     marcadores = Object.fromEntries(Object.entries(lotesPorMaquina).map(([id,prods]) => {
       const produto = prods.find(p=>f?.lotes?.[p]?.prontoEm>agora);
@@ -644,31 +530,30 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
       const pronto = prods.some(p=>f?.lotes?.[p]?.prontoEm<=agora);
       return [id,{ativo:!!atual,pronto,comprado:!!f?.maquinas?.[id],fim:atual?.prontoEm,produto}];
     }));
-    const novaCor = PRODUTOS_FERMENTADOS[marcadores.macerador?.produto]?.cor ?? 0x86436e;
-    if (novaCor !== corInfusao) {
-      corInfusao = novaCor;
-      infusao.userData.cor = novaCor;
-      infusao.material = material('liquido',undefined,novaCor);
-    }
   }
-  function tick(anim,mostrarInterior=true) {
-    const tempo = anim.t ?? 0;
-    const perto = mostrarInterior && (!anim.camera || Math.hypot(anim.camera.position.x-X,anim.camera.position.z-Z-5)<22);
-    luzInterior.visible = perto;
-    const agora = Math.max(0,Number(s.tempo)||0);
-    if (Math.floor(agora) !== tempoVisto) sincronizar();
-    if (!perto) return;
-    for (const {id,on,off} of lampadas) {
-      const estado = marcadores[id];
-      on.visible = !!(estado?.ativo || estado?.pronto || estado?.comprado);
-      off.visible = !on.visible;
-      if (estado?.pronto && perto) on.visible = Math.sin(tempo*6)>.05;
+  function tick(anim,mostrarInterior=true,funcionarios=[]) {
+    const agora=Math.max(0,Number(s.tempo)||0);
+    if(Math.floor(agora)!==tempoVisto)sincronizar();
+    const p=anim.camera?.position, baixo=anim.efeitos==='baixo'||anim.efeitos===false;
+    const x=p?p.x-X:0,z=p?p.z-Z:5;
+    const dentro=mostrarInterior&&x>-4.86&&x<4.86&&z>-.19&&z<18.25;
+    const intensidade=baixo?3.05:6.35, alcance2=intensidade**2;
+    let destaque=null,melhor=Infinity;
+    for(const [id,q] of Object.entries(ZONAS_OFICINA)){
+      const [a,b,c,d]=q.area;
+      const dx=x<a?a-x:x>b?x-b:0,dz=z<c?c-z:z>d?z-d:0;
+      const distancia2=dx*dx+dz*dz;
+      const vis=mostrarInterior&&(p?distancia2<alcance2:true);
+      const interno=interior.interiores.get(id);
+      if(interno.visible!==vis)interno.visible=vis;
+      visiveis.set(id,vis);
+      const custo=(x-q.x)**2+(z-q.z)**2;
+      if(vis&&custo<melhor){melhor=custo;destaque=id;}
     }
-    for (const {id,animar} of bancadas) {
-      const estado = marcadores[id];
-      const progresso = estado?.ativo ? 1-THREE.MathUtils.clamp((estado.fim-agora)/PRODUTOS_FERMENTADOS[estado.produto].duracao,0,1) : 0;
-      animar(tempo,!!estado?.ativo,progresso,estado?.produto,estado??{});
-    }
+    luzInterior.visible=dentro&&!baixo&&melhor>7;
+    for(const [id,luz] of interior.luzes)luz.visible=dentro&&id===destaque&&!baixo;
+    interior.tick?.(anim,!!visiveis.get('apoio'));
+    linha.tick(anim,marcadores,visiveis,funcionarios);
   }
   function dispose() {
     raiz.removeFromParent();
@@ -684,11 +569,13 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa}) {
   }
   sincronizar();
   function acionarBotao(item) {
+    if(item?.acao==='controleOficina')return somenteBancadas?false:linha.acionar(item);
     if(item?.acao!=='tampa')return false;
     const acao=acoesTampa.get(item.maquina);
     if(!acao)return false;
     acao(item.alvo);
     return true;
   }
-  return {raiz,colisoes,postos,canteiros,locais,canteirosExtras,botoes,acionarBotao,sincronizar,tick,dispose};
+  return {raiz,colisoes,postos,canteiros,locais,canteirosExtras,botoes,acionarBotao,sincronizar,tick,dispose,
+    interior,linha,aguardarEquipamentos:linha.carregar};
 }

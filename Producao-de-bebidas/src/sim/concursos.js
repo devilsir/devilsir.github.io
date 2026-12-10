@@ -1,4 +1,5 @@
 import { registrarDespesa, registrarProducao } from './relatorios_vinicola.js';
+import {custoOperacionalSetor} from './verba_setores.js';
 
 // Os insumos, as leituras e os controles destas provas são cenográficos.
 // A pontuação não é uma validação de segurança do alimento nem uma receita real.
@@ -175,11 +176,11 @@ function anotar(s,msg) {
 export function iniciarConcurso(s,id) {
   if(!valido(id))return false;
   atualizarConcursos(s);
-  const f=dados(s),dia=diaJogo(s),d=CONCURSOS[id];
-  if(f.ativo||s.salaoFestas?.ativo||!agenda(id,dia)||f.inscricoes[id]===dia||!Number.isFinite(s.caixa)||s.caixa<d.entrada)return false;
-  s.caixa=dinheiro(s.caixa-d.entrada);
-  s.despesa=dinheiro((Number(s.despesa)||0)+d.entrada);
-  if(Array.isArray(s.movimentoDia?.saidas))registrarDespesa(s,'Concursos',d.nome,d.entrada);
+  const f=dados(s),dia=diaJogo(s),d=CONCURSOS[id],custo=custoOperacionalSetor(s,'pavilhao',d.entrada);
+  if(f.ativo||s.salaoFestas?.ativo||!agenda(id,dia)||f.inscricoes[id]===dia||!Number.isFinite(s.caixa)||s.caixa<custo)return false;
+  s.caixa=dinheiro(s.caixa-custo);
+  s.despesa=dinheiro((Number(s.despesa)||0)+custo);
+  if(Array.isArray(s.movimentoDia?.saidas))registrarDespesa(s,'Concursos',d.nome,custo);
   f.inscricoes[id]=dia;
   f.ativo={id,dia,respostas:[]};
   anotar(s,'Inscrição em '+d.nome+' confirmada.');

@@ -1,3 +1,4 @@
+import {custoOperacionalSetor} from '../sim/verba_setores.js';
 import {h} from './dom.js';
 import {CONCURSOS,agendaConcursos,iniciarConcurso,rodadaConcurso,responderConcurso,desistirConcurso} from '../sim/concursos.js';
 
@@ -161,8 +162,8 @@ export function painelConcursos(jogo,s) {
     h('div',{class:'concurso-agenda'},...agendaConcursos(s).map(a=>{
       const d=CONCURSOS[a.id], il=ilustracao(a.id);
       const status=a.disponivel?'Inscrições abertas hoje':a.jaParticipou&&a.hoje?'Participação registrada':`Próxima edição: dia ${a.proximoDia}`;
-      return h('article',{class:'concurso-edicao'},h('span',{class:'concurso-destaque'},status),il.svg,h('h4',{},a.nome),h('p',{},d?.subtitulo??''),h('strong',{},'Inscrição: '+moeda.format(a.entrada)),
-        bt('Participar',()=>jogo.acao(()=>{const ok=iniciarConcurso(s,a.id);if(ok)jogo.feedbackConcurso=null;return ok;},'Confira a inscrição ou o saldo.'),'inscrever-'+a.id,!naArena||!a.disponivel||!!round||!!s.salaoFestas?.ativo||s.caixa<a.entrada));
+      return h('article',{class:'concurso-edicao'},h('span',{class:'concurso-destaque'},status),il.svg,h('h4',{},a.nome),h('p',{},d?.subtitulo??''),h('strong',{},'Inscrição: '+moeda.format(custoOperacionalSetor(s,'pavilhao',a.entrada))),
+        bt('Participar',()=>jogo.acao(()=>{const ok=iniciarConcurso(s,a.id);if(ok)jogo.feedbackConcurso=null;return ok;},'Confira a inscrição ou o saldo.'),'inscrever-'+a.id,!naArena||!a.disponivel||!!round||!!s.salaoFestas?.ativo||s.caixa<custoOperacionalSetor(s,'pavilhao',a.entrada)));
     }))));
   return painel;
 }

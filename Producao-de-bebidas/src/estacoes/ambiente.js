@@ -1,3 +1,4 @@
+import { criarPlacaPlano } from './placas_proporcionais.js';
 // Cenários arquitetônicos e paisagísticos de fundo: fábrica sanitária, adega, laboratório detalhado e campo.
 // No laboratório: paredes azulejadas, luminárias LED suspensas, janela lateral, tabela periódica, escorredor de vidrarias
 // e chuveiro/lava-olhos de emergência oco (bacia e crivo com parede real + acionamento interativo de água).
@@ -258,6 +259,7 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
     metalness: 0,
     transparent: true,
     opacity: 0.93,
+    forceSinglePass: true,
   });
   if (ciclo) {
     const tela = document.createElement('canvas');
@@ -348,12 +350,19 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
     nuvens.push({ x0, y0, z0, vel, scBase, fase: i * 1.3 });
   }
   const OBJ_NUV = new THREE.Object3D();
-  const atualizarNuvens = (t) => {
+  const frustumNuvens = new THREE.Frustum(), vpNuvens = new THREE.Matrix4(), esferaNuvem = new THREE.Sphere();
+  const atualizarNuvens = (t,camera=null) => {
+    if(camera)frustumNuvens.setFromProjectionMatrix(vpNuvens.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     let idx = 0;
     for (const n of nuvens) {
       let x = n.x0 + t * n.vel;
       while (x > 118) x -= 236;
       const y = n.y0 + Math.sin(t * 0.35 + n.fase) * 0.35;
+      if(camera){
+        esferaNuvem.center.set(x,y,n.z0);
+        esferaNuvem.radius=n.scBase*3.8;
+        if(!frustumNuvens.intersectsSphere(esferaNuvem))continue;
+      }
       for (const [px, py, pz, sx, sy, sz] of puffs) {
         OBJ_NUV.position.set(x + px * n.scBase * 0.72, y + py * n.scBase * 0.72, n.z0 + pz * n.scBase * 0.72);
         OBJ_NUV.scale.set(sx * n.scBase, sy * n.scBase, sz * n.scBase);
@@ -361,6 +370,7 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
         nuvensInst.setMatrixAt(idx++, OBJ_NUV.matrix);
       }
     }
+    nuvensInst.count=idx;
     nuvensInst.instanceMatrix.needsUpdate = true;
   };
   atualizarNuvens(0);
@@ -526,7 +536,7 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
   // Movimento suave e contínuo das nuvens pelo céu + pulsação solar sutil!
   if (animar) aoAtualizar(g, (anim) => {
     const t = anim?.t ?? 0;
-    atualizarNuvens(t);
+    atualizarNuvens(t,recuarRelevo && anim?.qualidade!=='alta' ? anim?.camera : null);
     const pulse = 1 + Math.sin(t * 0.8) * 0.04;
     halo1.scale.setScalar(pulse);
     halo2.scale.setScalar(1 + Math.cos(t * 0.6) * 0.05);
@@ -1278,18 +1288,5 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
 
 /** Placa explicativa no cenário (ex.: “Esta rota começa no recebimento”). */
 export function placa(texto, { w = 3, h = 0.9 } = {}) {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#fffbe8'; ctx.fillRect(0, 0, c.width, c.height);
-  ctx.strokeStyle = '#7a5a1a'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, c.width - 10, c.height - 10);
-  ctx.fillStyle = '#2a2210'; ctx.font = 'bold 44px system-ui, sans-serif';
-  const palavras = texto.split(' '); let linha = '', y = 70;
-  for (const p of palavras) {
-    const t = linha + p + ' ';
-    if (ctx.measureText(t).width > c.width - 60) { ctx.fillText(linha, 30, y); y += 54; linha = p + ' '; } else linha = t;
-  }
-  ctx.fillText(linha, 30, y);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-  return m;
+  return criarPlacaPlano({largura:w,altura:h,titulo:texto,estilo:'informacao',faceDupla:true});
 }

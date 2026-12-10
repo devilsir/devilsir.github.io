@@ -3,6 +3,7 @@ import { caixa, cilindro, esfera, grupo } from '../render/kit.js';
 import { velocidadeFuncionario } from '../sim/vinicola.js';
 import { CORPO_BALCAO_MERCADO } from '../sim/layout_mercado.js';
 import { criarExplorador, dimensoesPersonagem, OPCOES_PERSONAGEM } from './explorador_quimicraft.js';
+import { UNIFORMES_NPC } from './uniformes_npc.js';
 import { passoPessoa } from './caminhos_mercado.js';
 import { perfilAnimacaoNPC, amostrarPassoNPC, gestoComerNPC, gestoSocialNPC } from './animacoes_npc.js';
 
@@ -79,8 +80,8 @@ const ferramentaEm = {
   plantar:'plantar',colher:'colher',guardarCaixa:'colher',erguerCaixa:'colher',analisar:'analisar',pipetar:'analisar',
   envasar:'envasar',alinharFrasco:'envasar',lerRotulo:'envasar',adega:'adega',carregarUvas:'adega',lavar:'lavar',enxaguar:'lavar',
 };
-const nosDoisBracos = new Set(['lavar','enxaguar','adega','guardarCaixa','operar','envasar','alinharFrasco','atender','carregar','carregarUvas','erguerCaixa','alongar','abrir','servir']);
-const alturaGesto = {acenar:-1.58,mostrar:-.91,pegar:-1.22,pagar:-1.03,pensar:-.48,lerRotulo:-.89,consultarHora:-.74,limparTesta:-1.38,agradecer:-.71,checarPainel:-.95,alongar:-.13,erguerCaixa:-.71,carregarUvas:-.75};
+const nosDoisBracos = new Set(['lavar','enxaguar','varrer','adega','guardarCaixa','operar','envasar','alinharFrasco','atender','carregar','carregarUvas','erguerCaixa','alongar','abrir','servir']);
+const alturaGesto = {limpar:-.86,varrer:-.72,acenar:-1.58,mostrar:-.91,pegar:-1.22,pagar:-1.03,pensar:-.48,lerRotulo:-.89,consultarHora:-.74,limparTesta:-1.38,agradecer:-.71,checarPainel:-.95,alongar:-.13,erguerCaixa:-.71,carregarUvas:-.75};
 const gestosDeOlhar = new Set(['olharAoRedor','comparar','assentir']);
 const gestosDeLeitura = new Set(['lerRotulo','conferir','examinar','consultarHora']);
 
@@ -122,7 +123,7 @@ function ferramenta(tarefa) {
   return objeto;
 }
 
-export function pessoa3D(pessoa, setor) {
+export function pessoa3D(pessoa, setor, {uniforme=setor} = {}) {
   let numero = pessoa.semente;
   const config = Object.fromEntries(Object.entries(OPCOES_PERSONAGEM).map(([chave, opcoes]) => {
     numero = (Math.imul(numero,16807) + 11) >>> 0;
@@ -145,11 +146,18 @@ export function pessoa3D(pessoa, setor) {
   }
   if (setor !== 'cliente' || pessoa.semente%3 !== 0) config.mochila = 0;
   if (setor === 'cliente' && pessoa.aparencia?.semBarba === true) config.barba = 0;
-  if (setor === 'lab') config.epis = { jaleco:true, oculos:true, luvas:true };
+  const uniformeNPC=UNIFORMES_NPC[uniforme];
+  if(uniformeNPC){
+    Object.assign(config,uniformeNPC);
+    config.chapeu=uniformeNPC.chapeu??0;
+    config.acessorio=0;
+    config.brincos=0;
+  }
   const dim=dimensoesPersonagem(config);
   const raiz=grupo(pessoa.nome);
   raiz.scale.setScalar(.85);
   raiz.userData.perfilVisual={idade:config.idade,altura:config.altura,silhueta:config.silhueta};
+  if(uniformeNPC)raiz.userData.uniformeNPC={id:uniforme,nome:uniformeNPC.nome,epis:Object.keys(uniformeNPC.epis??{})};
   const simples=grupo('Pessoa à distância');
   simples.scale.y=dim.altura;
   const cor=id=>Number.parseInt(OPCOES_PERSONAGEM[id][config[id]].slice(1),16);
@@ -162,15 +170,22 @@ export function pessoa3D(pessoa, setor) {
     simples.add(m);
     return m;
   };
-  peca([.51*dim.torsoX,.61,.29*dim.torsoZ],0,1.13,0,setor==='lab'?0xe7ece8:cor('uniforme'));
+  const corTronco=config.epis?.jaleco?0xe7ece8:cor('uniforme');
+  peca([.51*dim.torsoX,.61,.29*dim.torsoZ],0,1.13,0,corTronco);
+  if(uniformeNPC){
+    peca([.11,.071,.018],-.11,1.29,-.149*dim.torsoZ,cor('detalheRoupa'));
+    if(config.roupa===2)peca([.36,.51,.020],0,1.01,-.153*dim.torsoZ,cor('detalheRoupa'));
+  }
   const cabeca=grupo('Cabeça ao longe');cabeca.position.y=1.65;
   const adultoJovem=config.idade===1?1.025:1, adultoIdoso=config.idade===2?.985:1;
   cabeca.add(peca([.34*dim.cabecaX*adultoJovem,.37*dim.cabecaY*adultoIdoso,.30],0,.01,-.012,cor('pele')));
   if(config.cabeloEstilo!==12)cabeca.add(peca([.355*dim.cabecaX,.13,.33],0,.157,0,cabeloLonge.getHex()));
+  if(config.epis?.touca)cabeca.add(peca([.384*dim.cabecaX,.148,.35],0,.166,0,0xadc6c2));
+  else if(config.chapeu>0&&uniformeNPC)cabeca.add(peca([.48*dim.cabecaX,.040,.38],0,.159,-.079,cor('detalheRoupa')));
   simples.add(cabeca);
   const membros = [-1,1].map(lado => {
     const braco=grupo('Ombro ao longe');braco.position.set(lado*(dim.ombros-.028),1.35,0);
-    braco.add(peca([.16*dim.membros,.53,.18*dim.membros],0,-.25,0,cor('uniforme')));
+    braco.add(peca([.16*dim.membros,.53,.18*dim.membros],0,-.25,0,corTronco));
     simples.add(braco);
     const mao=new THREE.Group();
     mao.name=lado<0?'Mão distante esquerda':'Mão distante direita';
@@ -182,17 +197,20 @@ export function pessoa3D(pessoa, setor) {
     quadril.add(joelho);
     quadril.add(peca([.192*dim.membros,.36,.19*dim.membros],0,-.19,0,cor('calca')));
     joelho.add(peca([.18*dim.membros,.395,.18*dim.membros],0,-.205,0,cor('calca')));
-    return { braco,quadril,joelho,mao };
+    const prope=uniformeNPC?.propesDinamicos ? peca([.20*dim.membros,.11,.275],0,-.403,-.039,0x9bdddb) : null;
+    if(prope){prope.name='Propé distante';prope.visible=false;joelho.add(prope);}
+    return { braco,quadril,joelho,mao,prope };
   });
   simples.traverse(o => { o.userData.ignorarRaio = true; o.castShadow = false; });
   raiz.add(simples);
   let rig;
   const pos = new THREE.Vector3();
-  const perfilAnimacao=perfilAnimacaoNPC(pessoa.semente), passoNPC={}, refeicaoNPC={}, socialNPC={};
+  const perfilAnimacao=perfilAnimacaoNPC(pessoa.sementeAnimacao ?? pessoa.semente), passoNPC={}, refeicaoNPC={}, socialNPC={};
   let qualidade = false, assentoDistante = 0, alturaBanco = .55, faseDistante = 0, passoDistante = 0;
   return {
     raiz,perfilAnimacao,
     gestoComer(tempo){return gestoComerNPC(tempo,perfilAnimacao.comer,refeicaoNPC);},
+    get maoDireita() { return qualidade ? rig.maoDireita : null; },
     get maoEsquerda() { return qualidade ? rig.maoEsquerda : null; },
     get ancoraMaoEsquerda(){return qualidade?rig.maoEsquerda:membros[0].mao;},
     get ancoraMaoDireita(){return qualidade?rig.maoDireita:membros[1].mao;},
@@ -202,10 +220,16 @@ export function pessoa3D(pessoa, setor) {
       if (perto !== qualidade) {
         qualidade = perto;
         if (perto) {
-          rig ??= criarExplorador(config,{fixo:true});
+          rig ??= criarExplorador(config,{fixo:true,propesDinamicos:uniformeNPC?.propesDinamicos});
           rig.root.traverseVisible(o => { o.userData.ignorarRaio = true; o.castShadow = false; });
           raiz.remove(simples).add(rig.root);
         } else raiz.remove(rig.root).add(simples);
+      }
+      if(uniformeNPC?.propesDinamicos){
+        const tecnico=!!pose.areaTecnica;
+        raiz.userData.propes=tecnico;
+        if(perto)rig.mostrarPropes(tecnico);
+        else for(const {prope} of membros)prope.visible=tecnico;
       }
       const altura=pose.assento==null?undefined:pose.assento/(raiz.scale.y*dim.altura);
       amostrarPassoNPC(perfilAnimacao,velocidade,faseDistante,passoNPC,velocidade*dt*5.4*(pose.cadencia??1));
@@ -260,12 +284,13 @@ export function equipe3D(setor, nomes, opcoes={}) {
   return {
     raiz,
     posicoes:() => equipe.filter(p => p.modelo.raiz.visible).map(p => p.modelo.raiz.position),
+    posicaoFuncionario:pessoa => equipe.find(p => p.pessoa===pessoa&&p.modelo.raiz.visible)?.modelo.raiz.position,
     trabalhando:acao => equipe.some(p => p.acaoAtiva === acao),
     animar(anim, obterAtividade, externos=[]) {
       const ocupantes = [...externos,...equipe.filter(p => p.modelo.raiz.visible).map(p => p.modelo.raiz.position)];
       for (const posto of equipe) {
         const { pessoa,modelo,x,z,i,ritmo,ferramentas } = posto;
-        const {fase,progresso,acao,bebida} = obterAtividade(pessoa);
+        const {fase,progresso,acao,bebida,chavePosto,olharPara} = obterAtividade(pessoa);
         posto.acaoAtiva = null;
         modelo.raiz.visible = fase !== 'entrega';
         if (!modelo.raiz.visible) continue;
@@ -277,7 +302,7 @@ export function equipe3D(setor, nomes, opcoes={}) {
         const ronda = Math.floor(ciclo/intervalo);
         const circulando = fase === 'espera' && ciclo%intervalo > intervalo*.63;
         const emServico = fase === 'ida' || fase === 'trabalho' || fase === 'posto';
-        const chaveAlvo = emServico && acao ? acao+':'+bebida : '';
+        const chaveAlvo = emServico && acao ? acao+':'+bebida+(chavePosto ? ':'+chavePosto : '') : '';
         if (chaveAlvo && (posto.chaveAlvo !== chaveAlvo || rotas !== posto.rotas || !posto.alvo && anim.t > (posto.reverAlvo ?? 0))) {
           posto.alvo = opcoes.atividade?.(acao,bebida,i,rotas);
           posto.chaveAlvo = chaveAlvo;
@@ -310,7 +335,12 @@ export function equipe3D(setor, nomes, opcoes={}) {
         }
         const dx = pos.x-xAntes, dz = pos.z-zAntes;
         const velocidade = anim.dt ? Math.hypot(dx,dz)/anim.dt : 0;
-        const virada = alvo?.[2] ?? (setor === 'mercado' && i < 2 ? Math.PI : -.05);
+        let virada = alvo?.[2] ?? (setor === 'mercado' && i < 2 ? Math.PI : -.05);
+        if (olharPara && alvo && Math.hypot(alvo[0]-pos.x,alvo[1]-pos.z)<.52) {
+          const angulo = Math.atan2(pos.x-olharPara.x,pos.z-olharPara.z)-virada;
+          const ajuste = Math.atan2(Math.sin(angulo),Math.cos(angulo));
+          virada += THREE.MathUtils.clamp(ajuste,-.52,.52);
+        }
         const rot = modelo.raiz.rotation.y;
         const desejo = velocidade > .05 ? Math.atan2(-dx,-dz) : emServico ? virada : Math.sin(ciclo*.62)*.42;
         const giro = Math.atan2(Math.sin(desejo-rot),Math.cos(desejo-rot));

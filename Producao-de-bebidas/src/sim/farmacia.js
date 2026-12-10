@@ -1,5 +1,7 @@
 
 import {registrarDespesa} from './relatorios_vinicola.js';
+import {sujarSetor} from './higiene_setores.js';
+import {custoOperacionalSetor} from './verba_setores.js';
 
 export const MODOS_FARMACIA = {
   metabolito:'Substância produzida pelo microrganismo',
@@ -87,9 +89,10 @@ export function comprarFarmacia(s,tipo,id) {
   const tabela=tipo==='equipamentos'?EQUIPAMENTOS_FARMACIA:tipo==='insumos'?INSUMOS_FARMACIA:DECORACOES_FARMACIA;
   if(!tem(tabela,id)) return false;
   const f=estado(s),d=tabela[id];
-  if(!Number.isFinite(s.caixa)||s.caixa<d.preco || (tipo==='insumos'?f.insumos[id]+d.qtd>999:f[tipo][id]))return false;
-  s.caixa=Math.round((s.caixa-d.preco)*100)/100;s.despesa=Math.round(((s.despesa??0)+d.preco)*100)/100;
-  registrarDespesa(s,'Farmácia educativa',d.nome,d.preco);
+  const preco=tipo==='insumos'?custoOperacionalSetor(s,'farmacia',d.preco):d.preco;
+  if(!Number.isFinite(s.caixa)||s.caixa<preco || (tipo==='insumos'?f.insumos[id]+d.qtd>999:f[tipo][id]))return false;
+  s.caixa=Math.round((s.caixa-preco)*100)/100;s.despesa=Math.round(((s.despesa??0)+preco)*100)/100;
+  registrarDespesa(s,'Farmácia educativa',d.nome,preco);
   if(tipo==='insumos')f.insumos[id]+=d.qtd;
   else f[tipo][id]=true;
   return true;
@@ -169,6 +172,7 @@ export function encerrarCasoFarmacia(s,resposta,caso) {
   if(l?.fase!=='qualidade'||CASOS_FARMACIA[l.id]?.[2]!==resposta)return false;
   const id=l.id;
   f.casos[id]=true;delete f.lotes[id];
+  sujarSetor(s,'farmacia',.038);
   atualizarFoco(f);
   if(Array.isArray(s.diario)){
     s.diario.unshift('Dia '+s.dia+' · Caso didático conferido: '+CASOS_FARMACIA[id][0]+'.');

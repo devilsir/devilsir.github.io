@@ -189,7 +189,7 @@ export function montarSegurancaLab(app) {
     const corpo = torno(perf, id === 'alcool' ? 'plasticoTranslucido' : 'plastico', plastico, 36);
     corpo.scale.z = id === 'alcool' ? .83 : .86;
     frasco.add(corpo);
-    frasco.add(etiquetaCurva({ perfil:perf,yMin:.027,yMax:id === 'sanitaria' ? .155 : .124,escalaZ:corpo.scale.z,
+    frasco.add(etiquetaCurva({ perfil:perf,yMin:.027,yMax:id === 'sanitaria' ? .155 : .124,escalaZ:corpo.scale.z,segmentos:36,
       titulo,subtitulo:sub,faixa:cor,escalaTitulo:.41 }));
     const altura = perf.at(-1)[1];
     const tampa = cilindro(.038, .046, .031, 'plastico', id === 'sanitaria' ? 0xe4decf : 0xf1f6f5, 24);

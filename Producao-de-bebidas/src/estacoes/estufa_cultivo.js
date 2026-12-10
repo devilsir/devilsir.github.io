@@ -210,6 +210,7 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
     color:0xabe0ee,transparent:true,opacity:.61,depthWrite:false,toneMapped:false,
   }),emissores.length*12+gotejadores.length);
   gotas.name='Aspersores e gotejadores — gotas animadas';
+  gotas.visible=false;
   gotas.frustumCulled=false;gotas.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   irrigacao.add(gotas);
 
@@ -293,9 +294,8 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
     peca(tanque,.035,.180,.012,-.106,.190,.319,'pintura',azul);
     for(const y of [.13,.24,.34]) peca(tanque,.040,.008,.008,-.106,y,.325,'papel',creme);
     const tipo=nome.includes('NFT')?'RESERVATÓRIO NFT':'RESERVATÓRIO AEROPÔNICO';
-    const adesivo=etiquetaCurva({perfil,yMin:.152,yMax:.296,angulo:1.22,folga:.0017,
+    const adesivo=etiquetaCurva({perfil,yMin:.152,yMax:.296,angulo:1.22,segmentos:22,centro:.44,
       titulo:'SOLUÇÃO NUTRITIVA',subtitulo:tipo,faixa:'#365c5b',fundo:'#ecf0dc',escalaTitulo:.38});
-    adesivo.rotation.y=.44;
     tanque.add(adesivo);
     return tanque;
   }
@@ -402,7 +402,7 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
     const perf=[[0,0],[.066,0],[.073,.086],[.060,.158],[.039,.183],[.038,.206],[0,.206]];
     add(produto,torno(perf,'pintura',cor,24),0,0,0);
     cilindro(produto,.041,.041,.023,0,.217,0,'pintura',ferro,14);
-    produto.add(etiquetaCurva({perfil:perf,yMin:.036,yMax:.133,angulo:2.29,
+    produto.add(etiquetaCurva({perfil:perf,yMin:.036,yMax:.133,angulo:2.29,segmentos:24,
       titulo:'CONCENTRADO '+letra,subtitulo:'NUTRIENTES',faixa:['#745c37','#3e6551','#356477'][i],
       fundo:'#f3f4e9',escalaTitulo:.41}));
   }
@@ -477,7 +477,7 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
     sincronizar();
     // Mecanismos de demonstração sem mudar o estado agrícola.
     const efeitoPerto=!c||(c.x-X)**2+(c.z-Z)**2<22**2;
-    gotas.visible=!!atuais.irrigador&&efeitoPerto;
+    gotas.visible=!!atuais.irrigador&&efeitoPerto&&anim.irrigacaoLigada!==false;
     if(gotas.visible){
       let i=0;
       for(const [x,y,z] of emissores)for(let j=0;j<12;j++){

@@ -2,14 +2,35 @@
 import * as THREE from '../../vendor/three.module.js';
 import {caixa,grupo,cilindro} from '../render/kit.js';
 
-export function portaDeCorrer(pai,{nome,x,z,largura,altura=2.92,giro=0,tema='madeira',cor=0x567064,vidro=0xc0ded6}) {
+export const PORTAS_CAMPUS=Object.freeze([
+  {id:'cantina',nome:'Porta da cantina',x:-11,z:14.82,largura:2.24,altura:3.04,cor:0x435b50},
+  {id:'oficina',nome:'Porta da oficina',x:-24.2,z:16.21,largura:2.55,altura:3.07,cor:0x79583f},
+  {id:'horta',nome:'Porta lateral da horta',x:-29.04,z:22.545,largura:2.07,altura:3.09,giro:Math.PI/2,cor:0x79583f},
+  {id:'farmacia',nome:'Porta da farmácia',x:24.5,z:-7.90,largura:2.10,altura:2.58,tema:'pintura',cor:0x567769},
+].map(Object.freeze));
+
+export const PORTAS_FARMACIA_INTERNA=Object.freeze([
+  {id:'farmacia-ala-esq',nome:'Porta esquerda da ala farmacêutica',x:23.02,z:-14.81,largura:1.94,altura:2.70,sentidoUnico:-1},
+  {id:'farmacia-ala-dir',nome:'Porta direita da ala farmacêutica',x:25.98,z:-14.81,largura:1.94,altura:2.70,sentidoUnico:1},
+  {id:'farmacia-purificacao',nome:'Porta do setor de purificação',x:24.5,z:-21.03,largura:2.36,altura:2.70},
+  {id:'farmacia-utilidades',nome:'Porta do setor de utilidades',x:24.5,z:-26.55,largura:2.36,altura:2.70},
+  {id:'farmacia-sala-biologica',nome:'Porta da sala de proteção biológica',x:24.5,z:-32.96,largura:2.36,altura:2.70},
+].map(def=>Object.freeze({tema:'pintura',cor:0x59766e,vidro:0xc8e9e3,...def})));
+
+export function portaDeCorrer(pai,{nome,x,z,largura,altura=2.92,giro=0,tema='madeira',cor=0x567064,vidro=0xc0ded6,sentidoUnico=0}) {
   const raiz=grupo(nome);raiz.position.set(x,0,z);raiz.rotation.y=giro;pai.add(raiz);
-  const folha=largura*.50;
+  const outraPorta=!!sentidoUnico;
+  const folha=outraPorta?largura+.045:largura*.50;
   function box(p,w,h,d,x,y,z,k,c){
     const m=caixa(w,h,d,k,c);m.position.set(x,y,z);m.castShadow=false;p.add(m);return m;
   }
-  box(raiz,largura+.18,.118,.22,0,altura+.038,0,'inoxEscuro',0x4b6055);
-  const paineis=[-1,1].map(sinal=>{
+  const curso=outraPorta?largura*1.018:folha*.91;
+  const trilho=outraPorta?largura+curso+.095:largura+.18;
+  box(raiz,trilho,.118,.22,outraPorta?sentidoUnico*curso/2:0,altura+.038,0,'inoxEscuro',0x4b6055);
+  if(outraPorta){
+    box(raiz,trilho,.028,.098,sentidoUnico*curso/2,altura-.035,0,'inox',0x92a89d);
+  }
+  const paineis=(outraPorta?[sentidoUnico]:[-1,1]).map(sinal=>{
     const p=grupo(sinal<0?'Folha esquerda':'Folha direita');
     raiz.add(p);
     const pe=.08;
@@ -33,7 +54,7 @@ export function portaDeCorrer(pai,{nome,x,z,largura,altura=2.92,giro=0,tema='mad
   }
   function set(n){
     aberto=n;
-    for(const {p,sinal} of paineis)p.position.x=sinal*(folha/2+.014+aberto*folha*.91);
+    for(const {p,sinal} of paineis)p.position.x=sinal*((outraPorta?0:folha/2+.014)+aberto*curso);
   }
   set(0);
   return {
@@ -45,7 +66,9 @@ export function portaDeCorrer(pai,{nome,x,z,largura,altura=2.92,giro=0,tema='mad
     },
     bloqueia(px,pz) {
       const [d,h]=local(px,pz),adx=Math.abs(d);
-      return Math.abs(h)<.20&&adx<largura*.49&&adx+.20>aberto*folha*.91;
+      if(Math.abs(h)>=.20||adx>=largura*.5+.065)return false;
+      if(outraPorta)return d*sentidoUnico+.19>= -folha/2+aberto*curso;
+      return adx<largura*.49&&adx+.20>aberto*curso;
     },
     dispose(){raiz.removeFromParent();raiz.traverse(o=>o.geometry?.dispose());},
   };

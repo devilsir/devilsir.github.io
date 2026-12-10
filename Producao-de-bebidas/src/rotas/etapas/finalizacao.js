@@ -1,7 +1,7 @@
 // Etapas compartilhadas de finalização: descanso/envelhecimento em tonéis, padronização de destilados e envase.
 import { Celula, PROPS_AGUA } from '../../sim/celula.js';
 import { round } from '../../sim/chem.js';
-import { corLiquido } from '../../sim/cores.js';
+import { CORES, corLiquido } from '../../sim/cores.js';
 import { estacaoPadrao, pontoVaso, ponto, dosagem } from '../comum.js';
 import { envasadora, barris } from '../../estacoes/maquinas.js';
 import { grupo, aoAtualizar, tanque } from '../../render/kit.js';
@@ -48,7 +48,10 @@ export function etapaEnvase(cfg) {
           app.registrar(`Embalagem: ${GARRAFAS_VINHO[perfil.garrafa].nome} e ${FECHAMENTOS_VINHO[perfil.fecho].nome.toLowerCase()}`);
         },
       } : null;
-      const obj = envasadora({ getLigada: () => e.ligada && v.vol >= e.unidL, getCor: () => corLiquido(v.props), getContagem: () => e.cont, getRotulo: rotulador.ler, getEmbalagem: embalagem?.ler });
+      const rose=!!cfg.vinho&&ctx.opcoes.tipo==='rose';
+      const obj = envasadora({ getLigada: () => e.ligada && v.vol >= e.unidL,
+        getRose: () => rose, getCor: () => corLiquido(rose?{...v.props,cor:CORES.rose}:v.props),
+        getContagem: () => e.cont, getRotulo: rotulador.ler, getEmbalagem: embalagem?.ler });
       obj.position.set(2.2, 0, 0);
       let acum = 0;
       const maq = {
