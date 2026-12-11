@@ -254,6 +254,7 @@ function getBranch(d){if(!d.branch)return {};const row=Content.branches?.[d.type
 function currentDamageType(d){return getBranch(d).type||unitDefs[d.type].damageType}
 function addText(x,y,text,color){if(!Progress.data.settings.numbers)return;if(floatingTexts.length>70)floatingTexts.shift();floatingTexts.push({x,y,text,color,life:.85})}
 function saveRun(){
+ if(typeof Session!=='undefined'&&!Session.canSaveRun)return
  if(gameOver||phaseCompletePending)return
  Progress.data.chapter=Math.min(7,waveIndex)
  Progress.data.resume={version:2,waveIndex,energy,health,initialHealth,gameMode,endlessRound,randomModifier,orbitConfig,runStats,powerCharges,runKey,simTime,spawnQueue:[...spawnQueue],spawnTimer,waveSpawned,waveTotal,checkpointIndex,checkpointStates:[...checkpointStates],pendingSuperboss,penaltyBossActive,running,gameStarted,defenders:JSON.parse(JSON.stringify(defenders)),enemies:JSON.parse(JSON.stringify(enemies)),energyOrbs:JSON.parse(JSON.stringify(energyOrbs)),selected,tutorialStep,tutorialDone,nextEntityId,phaseStartAt:Date.now(),phaseElapsedMs:phaseElapsedMs+Math.max(0,Date.now()-phaseStartAt),quizSession:checkpointInProgress?quizSession:null,expansion:typeof Expansion!=='undefined'?Expansion.exportState():null}

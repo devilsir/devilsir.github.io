@@ -35,7 +35,8 @@ const Expansion=(()=>{
   d.orbitalClass={...defaults(),...d.orbitalClass}
   for(const id of ['questions','results','history'])if(!Array.isArray(d.orbitalClass[id]))d.orbitalClass[id]=[]
   if(!d.orbitalClass.records||typeof d.orbitalClass.records!=='object')d.orbitalClass.records={}
-  if(typeof TeacherConsole!=='undefined'){const config=TeacherConsole.settings();d.orbitalClass.assessment=config.assessment;d.orbitalClass.allowPenalty=config.allowPenalty;d.orbitalClass.questionMode=config.questionMode;d.orbitalClass.questions=[]}
+  if(Progress.anonymous){d.orbitalClass.assessment=false;d.orbitalClass.allowPenalty=false;d.orbitalClass.questionMode='original';d.orbitalClass.questions=[]}
+  else if(typeof TeacherConsole!=='undefined'){const config=TeacherConsole.settings();d.orbitalClass.assessment=config.assessment;d.orbitalClass.allowPenalty=config.allowPenalty;d.orbitalClass.questionMode=config.questionMode;d.orbitalClass.questions=[]}
   return d.orbitalClass
  }
  function reset(){chosen=[];physicsEffects=[];event={id:null,phase:'waiting',clock:0,next:22,index:0,hits:0};attempts={};stageSaved=false;offering=false;pendingPerks=0;invalidateUndo();updateEvent()}
@@ -136,7 +137,7 @@ const Expansion=(()=>{
  function attempt(cp){return Math.max(1,Number(attempts[cp]||1))}
  function nextAttempt(cp){attempts[cp]=attempt(cp)+1}
  function question(phase,cp){
-  const custom=typeof TeacherConsole!=='undefined'?TeacherConsole.questionFor(phase,cp):null
+  const custom=!Progress.anonymous&&typeof TeacherConsole!=='undefined'?TeacherConsole.questionFor(phase,cp):null
   if(custom)return {...custom,kind:'choice',skill:custom.skill||'Questão personalizada'}
   return questions[Math.min(7,phase)][cp]
  }

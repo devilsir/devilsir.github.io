@@ -3,15 +3,47 @@ const Session=(()=>{
  const fmt=n=>(Number(n)||0).toLocaleString('pt-BR'),sec=n=>`${(Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})}s`;
  let inMenu=true,previousPaused=true,authBusy=false,unlockedId=null;
  const scoreData=()=>Progress.data.phaseRecords||{};
- const player=()=>!!(unlockedId&&Progress.data.playerName&&Progress.data.profileId===unlockedId);
+ const player=()=>Progress.anonymous||!!(unlockedId&&Progress.data.playerName&&Progress.data.profileId===unlockedId);
  function total(){return Array.from({length:8},(_,i)=>Math.max(Number(scoreData()[i]?.bestScore)||0,Number(Progress.data.scores?.[i])||0)).reduce((a,b)=>a+b,0)}
  function countAnswers(){return (Progress.data.answerHistory||[]).length}
  function renderIntro(){
   $('frontMain').classList.remove('hidden');$('frontPanel').classList.add('hidden');$('frontPanelBody').replaceChildren();
   $('frontContinue').classList.toggle('hidden',!player());
+  const guest=$('frontGuest');
+  guest.querySelector('strong').textContent=Progress.anonymous?'Saves do modo anônimo':'Jogar em modo anônimo';
+  renderSyncStatus();
   $('frontMetrics').innerHTML=player()?`<span><b>${esc(Progress.data.playerName)}</b> Explorador</span><span><b>${fmt(total())}</b> Pontos no placar</span><span><b>${fmt(countAnswers())}</b> Respostas</span><span><b>◈ ${fmt(Arsenal.data().coins)}</b> Moedas</span>`:`<span><b>8</b> Capítulos</span><span><b>24</b> Descobertas</span><span><b>∞</b> Estratégias</span>`;
   $('frontNavigation').querySelectorAll('button').forEach(b=>{b.disabled=!player();b.title=player()?'':'Inicie ou carregue um jogo para acessar esta seção.'});
   $('frontScore').disabled=!player();$('frontArsenal').disabled=!player();
+ }
+ function renderSyncStatus(){
+  const state=OrbitalCloud.state;
+  $('cloudSyncStatus').textContent=Progress.anonymous?(Progress.available?`Modo anônimo · save ${Progress.anonymousSlot} · neste navegador`:'Modo anônimo · não foi possível salvar neste navegador'):state.student?(state.lastError?'☁ Pendência de sincronização':state.pending?'☁ Salvando progresso…':'☁ Progresso sincronizado'):'☁ Sincronização disponível com uma conta';
+ }
+ function viewAnonymous(){
+  if(authBusy)return;
+  const slots=Progress.anonymousSlots();
+  panel('SEM LOGIN · ATÉ 3 SAVES','Modo anônimo','Escolha um espaço. Cada campanha fica salva separadamente, só neste navegador.',`<div class="save-slot-list anonymous-slots">${slots.map(({slot,active,occupied,chapter,battle})=>`<article class="save-slot"><span class="save-slot-avatar" aria-hidden="true">${slot}</span><div><strong>Save ${slot}${active?' · em uso':''}</strong><small>${occupied?`Capítulo ${chapter} · ${battle?'Batalha salva':'Campanha salva'}`:'Espaço vazio'}</small></div><div class="anonymous-slot-actions"><button type="button" class="secondary-btn" data-anonymous-open="${slot}" aria-label="${occupied?'Continuar':'Começar'} no save ${slot}">${occupied?'Continuar':'Começar'}</button>${occupied?`<button type="button" class="danger-control" data-anonymous-delete="${slot}" aria-label="Excluir save ${slot}">Excluir</button>`:''}</div></article>`).join('')}</div><p class="front-hint" id="anonymousFeedback" role="status">Esses saves não são vinculados à conta nem enviados à nuvem.</p>`);
+  const body=$('frontPanelBody');
+  body.querySelectorAll('[data-anonymous-open]').forEach(b=>b.onclick=()=>playAnonymous(Number(b.dataset.anonymousOpen)));
+  body.querySelectorAll('[data-anonymous-delete]').forEach(b=>b.onclick=()=>{
+   const slot=Number(b.dataset.anonymousDelete);
+   if(!window.confirm(`Excluir o save ${slot}? Esta ação apaga apenas o progresso desse espaço.`))return;
+   if(!Progress.eraseAnonymous(slot)){$('anonymousFeedback').textContent='Não foi possível excluir o save neste navegador.';return}
+   renderSyncStatus();viewAnonymous();$('frontPanelBody').querySelector(`[data-anonymous-open="${slot}"]`)?.focus();
+   $('anonymousFeedback').textContent=`Save ${slot} excluído. O espaço pode ser usado de novo.`;
+  });
+ }
+ function playAnonymous(slot){
+  if(authBusy)return;
+  if(Progress.anonymousSlot===slot){enterPlay(true);if(!Progress.data.resume&&gameOver)startStage(Progress.data.chapter||0);return}
+  OrbitalCloud.logout();TeacherConsole.destroy();unlockedId=null;
+  Progress.openAnonymous(slot);TutorialGuide.resetForSave();Interface.applySettings();
+  modal.classList.add('hidden');quizModal.classList.add('hidden');labModal.classList.add('hidden');
+  const chapter=Progress.data.chapter||0;
+  previousPaused=false;
+  if(Progress.data.resume){resetGame(chapter);if(loadRun()){previousPaused=paused;enterPlay(true);TutorialGuide.scanUnlocks('campaign');TutorialGuide.resumeUnlocks()}else startStage(chapter)}else startStage(chapter);
+  if(!Progress.persist())showToast('O navegador não permitiu salvar. Você pode jogar, mas o progresso pode se perder ao fechar.');
  }
  function showMenu(){
   if(checkpointInProgress){showToast('Conclua a pergunta antes de abrir o menu.');return}
@@ -110,7 +142,7 @@ const Session=(()=>{
    const recover=document.createElement('button');recover.className='secondary-btn';recover.textContent='Recuperar progresso antigo sem nome';recover.onclick=()=>authorizeChange('Recuperar progresso antigo','Confirme a autorização para vincular um progresso antigo a um aluno.',password=>legacyRecovery(password));$('teacherStudentEditor').appendChild(recover);
   }
  }
- function legacyAvailable(){return !Progress.data.profileId&&(Progress.data.unlocked>1||Progress.data.research>0||Object.keys(Progress.data.scores||{}).length>0||Progress.data.resume)}
+ function legacyAvailable(){return !Progress.anonymous&&!Progress.data.profileId&&(Progress.data.unlocked>1||Progress.data.research>0||Object.keys(Progress.data.scores||{}).length>0||Progress.data.resume)}
  function legacyRecovery(teacherPassword){
   panel('RECUPERAÇÃO AUTORIZADA','Recuperar perfil antigo','O professor deve informar o nome do aluno e definir uma senha para proteger o progresso existente.',`<form id="legacyRecoveryForm" class="front-profile-form"><label>Nome do aluno<input id="legacyRecoveryName" maxlength="48" minlength="2" required></label><label>Senha do aluno<input id="legacyRecoveryPassword" type="password" minlength="4" maxlength="64" required></label><label>Repita a senha<input id="legacyRecoveryConfirm" type="password" minlength="4" maxlength="64" required></label><p id="legacyRecoveryError" class="profile-error" role="alert"></p><button class="primary-btn wide" type="submit">Vincular e proteger progresso</button></form>`);
   $('legacyRecoveryForm').onsubmit=async e=>{e.preventDefault();if(authBusy)return;const name=validation($('legacyRecoveryName'),$('legacyRecoveryError'));if(!name)return;
@@ -141,7 +173,7 @@ const Session=(()=>{
   const quote=v=>{let value=String(v??'');if(/^[=+\-@\t\r]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"'};const csv='\ufeff'+[label.map(quote).join(';'),...rows.map(a=>keys.map(k=>quote(k==='correct'?(a[k]?'Sim':'Não'):a[k])).join(';'))].join('\r\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`orbital-placar-${(Progress.data.playerName||'aluno').replace(/[^a-z0-9_-]+/gi,'_')}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
  }
- function viewScore(){if(!player())return viewNew();panel('PLACAR INDIVIDUAL',`Boletim de ${Progress.data.playerName}`,'Pontuação, respostas e evolução em cada capítulo. Os melhores resultados compõem o total.',scoring());$('scoreCsv').onclick=downloadScore}
+ function viewScore(){if(!player())return viewNew();panel(Progress.anonymous?'PLACAR LOCAL':'PLACAR INDIVIDUAL',Progress.anonymous?'Desempenho no modo anônimo':`Boletim de ${Progress.data.playerName}`,'Pontuação, respostas e evolução em cada capítulo. Os melhores resultados compõem o total.',scoring());$('scoreCsv').onclick=downloadScore}
  function sha256Local(input){
   const bytes=Array.from(new TextEncoder().encode(input)),bitLen=bytes.length*8,hi=Math.floor(bitLen/4294967296),lo=bitLen>>>0;
   bytes.push(128);while(bytes.length%64!==56)bytes.push(0);
@@ -196,17 +228,17 @@ const Session=(()=>{
  }
  function initialize(){
   const nav=document.querySelector('.main-nav');if(nav)$('frontNavigation').appendChild(nav);
-  $('frontNew').onclick=viewNew;$('frontLoad').onclick=viewLoad;$('frontContinue').onclick=()=>{if(!player())return viewLoad();enterPlay(true);if(!Progress.data.resume&&gameOver)startStage(Progress.data.chapter||0)};
+  $('frontNew').onclick=viewNew;$('frontLoad').onclick=viewLoad;$('frontGuest').onclick=viewAnonymous;$('frontContinue').onclick=()=>{if(!player())return viewLoad();enterPlay(true);if(!Progress.data.resume&&gameOver)startStage(Progress.data.chapter||0)};
   $('frontInstructions').onclick=instructions;$('frontCredits').onclick=credits;$('frontScore').onclick=viewScore;$('frontArsenal').onclick=()=>Arsenal.open();$('frontBack').onclick=()=>{TeacherConsole.destroy();OrbitalCloud.logoutTeacher();renderIntro()};
   $('frontTeacherAccess').textContent='Área do professor';
   $('frontTeacherAccess').onclick=()=>openTeacherConsole('');
   $('menuHomeBtn').onclick=showMenu;
   const scoreLink=document.createElement('button');scoreLink.id='navScoreBtn';scoreLink.textContent='Placar';scoreLink.onclick=viewScore;nav?.insertBefore(scoreLink,$('settingsBtn'));
   const back=document.createElement('button');back.id='navPlayBtn';back.textContent='▶ Jogar';back.className='nav-play';back.onclick=()=>enterPlay(true);nav?.insertBefore(back,nav.firstChild);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&OrbitalCloud.state.pending)OrbitalCloud.flush().catch(()=>{})});setInterval(()=>{const el=$('cloudSyncStatus');if(!el)return;const state=OrbitalCloud.state;el.textContent=state.student?(state.lastError?'☁ Pendência de sincronização':state.pending?'☁ Salvando progresso…':'☁ Progresso sincronizado'):'☁ Login obrigatório para sincronizar'},3000);window.addEventListener('pagehide',()=>{unlockedId=null;OrbitalCloud.logout()});
+  document.addEventListener('visibilitychange',()=>{if(!Progress.anonymous&&document.visibilityState==='hidden'&&OrbitalCloud.state.pending)OrbitalCloud.flush().catch(()=>{})});setInterval(renderSyncStatus,3000);window.addEventListener('pagehide',()=>{unlockedId=null;OrbitalCloud.logout()});
   window.addEventListener('pageshow',e=>{if(e.persisted)enforceLock()});
   $('frontMenu').classList.remove('hidden');document.body.classList.add('menu-visible');renderIntro();
  }
  initialize();
- return {showMenu,enterPlay,viewScore,fullscreen,authorizeChange,get authenticated(){return player()},get visible(){return inMenu}}
+ return {showMenu,enterPlay,viewScore,fullscreen,authorizeChange,get authenticated(){return player()},get canSaveRun(){return player()&&(!authBusy||!inMenu)},get visible(){return inMenu}}
 })();
