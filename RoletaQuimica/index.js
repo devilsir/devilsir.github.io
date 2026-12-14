@@ -261,7 +261,25 @@ function load(k,d){try{return JSON.parse(localStorage.getItem(k))||JSON.parse(JS
   const vv=window.visualViewport;
   return {w:vv?vv.width:innerWidth,h:vv?vv.height:innerHeight};
 }
+function fitCreditsPanel(){
+  const sec=$('#credits');
+  if(!sec)return;
+  const {w,h}=viewportSize();
+  const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
+  const mobile=sec.classList.contains('active')&&(w<=720||(touch&&Math.min(w,h)<=700));
+  if(mobile&&sec.parentElement!==document.body){
+    sec._stageAnchor=document.createComment('credits');
+    sec.before(sec._stageAnchor);
+    document.body.append(sec);
+  }else if(!mobile&&sec._stageAnchor){
+    sec._stageAnchor.replaceWith(sec);
+    sec._stageAnchor=null;
+  }
+  sec.classList.toggle('creditsMobilePanel',mobile);
+  document.body.classList.toggle('creditsMobile',mobile);
+}
 function fit(){
+  fitCreditsPanel();
   const {w,h}=viewportSize();
   const isTouch=matchMedia('(pointer: coarse)').matches||'ontouchstart'in window;
   const isPortrait=h>w;
@@ -338,7 +356,7 @@ function tagButtonAssetNames(){
 }
 tagButtonAssetNames();
 setTimeout(tagButtonAssetNames,300);
-function show(id){current=id;$$('.screen').forEach(s=>s.classList.toggle('active',s.id===id)); if(id==='home')renderHome(); if(id==='list')renderList(); if(id==='addedit')renderAddEdit(); if(id==='predef')renderPredef(); if(id==='history')renderHistory(); if(id==='credits')renderCredits();}
+function show(id){current=id;$$('.screen').forEach(s=>s.classList.toggle('active',s.id===id)); if(id==='home')renderHome(); if(id==='list')renderList(); if(id==='addedit')renderAddEdit(); if(id==='predef')renderPredef(); if(id==='history')renderHistory(); if(id==='credits')renderCredits();fitCreditsPanel();}
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2200)}function closePopup(){clearInterval(timer);timer=null;const ov=$('#overlay');ov.onclick=null;ov.classList.remove('show');$('#popupHost').innerHTML=''}function popup(html,w=820,h=520,bg='popup genérico HD.png',closeOnOutside=false){const host=$('#popupHost'),ov=$('#overlay');host.innerHTML=`<div class="popup" style="width:${w}px;height:${h}px;background-image:url('${A[bg]||''}')"><div class="popupInner">${html}</div></div>`;ov.onclick=closeOnOutside?e=>{if(e.target===ov)closePopup()}:null;ov.classList.add('show');return $('.popupInner',host)}
 function imgBtn(parent,id,name,x,y,w,h,cb,hover){const blank='./assets/embedded/transparent-pixel.gif';const b=document.createElement('button');b.id=id||'';b.className='kbtn';b.style.left=x+'px';b.style.bottom=y+'px';b.style.width=w+'px';b.style.height=h+'px';const im=document.createElement('img');im.src=A[name]||blank;b.appendChild(im);if(hover){b.onmouseenter=()=>im.src=A[hover]||A[name]||blank;b.onmouseleave=()=>im.src=A[name]||blank;b.onmousedown=()=>im.src=A[hover]||A[name]||blank;b.onmouseup=()=>im.src=A[hover]||A[name]||blank;}b.onclick=cb;parent.appendChild(b);return b}
 function textImgBtn(name,text,cb){return `<button class="stdBtn" style="background-image:url('${A[name]||''}');width:100%">${esc(text)}</button>`}
