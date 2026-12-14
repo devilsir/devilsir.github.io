@@ -99,7 +99,7 @@
   z-index: 50;
   display: grid;
   place-items: center;
-  padding: 20px;
+  padding: max(14px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
   animation: fadeModal .16s ease-out;
 }
 @keyframes fadeModal {
@@ -114,6 +114,7 @@
   max-width: 820px;
   width: 100%;
   max-height: 88vh;
+  max-height: calc(88dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow: auto;
   padding: 20px 24px 22px;
   box-shadow: var(--sombra-lg);

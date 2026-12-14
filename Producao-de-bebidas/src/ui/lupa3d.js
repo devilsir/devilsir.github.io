@@ -20,15 +20,34 @@ export function criarControladorLupa3D(motor) {
   let arrastando = false;
   let px0 = 0, py0 = 0;
 
+  const aplicarZoom = (novoZoom) => {
+    zoom = Math.max(0.75, Math.min(2.6, novoZoom));
+    btZoom.textContent = `${Math.round(zoom * 10)}×`;
+  };
+
+  const btZoomMenos = h('button', {
+    type: 'button',
+    class: 'bt mini sutil',
+    'aria-label': 'Diminuir zoom da lupa',
+    style: { padding: '2px 7px', fontSize: '13px', lineHeight: '1.1', minWidth: '28px' },
+    onclick: () => aplicarZoom(zoom * 0.85),
+  }, '−');
+
   const btZoom = h('button', {
     type: 'button',
     class: 'bt mini sutil',
+    'aria-label': 'Alternar zoom 10x / 20x',
     style: { padding: '2px 7px', fontSize: '11px', lineHeight: '1.2' },
-    onclick: () => {
-      zoom = zoom < 1.5 ? 1.85 : 1.0;
-      btZoom.textContent = zoom > 1.5 ? '20×' : '10×';
-    },
+    onclick: () => aplicarZoom(zoom < 1.5 ? 1.85 : 1.0),
   }, '10×');
+
+  const btZoomMais = h('button', {
+    type: 'button',
+    class: 'bt mini sutil',
+    'aria-label': 'Aumentar zoom da lupa',
+    style: { padding: '2px 7px', fontSize: '13px', lineHeight: '1.1', minWidth: '28px' },
+    onclick: () => aplicarZoom(zoom * 1.18),
+  }, '+');
 
   const btFechar = h('button', {
     type: 'button',
@@ -41,13 +60,13 @@ export function criarControladorLupa3D(motor) {
     'div',
     {
       style: {
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px',
-        padding: '6px 8px', background: 'rgba(11,18,28,0.95)', borderBottom: '1px solid rgba(148,163,184,0.22)',
-        color: '#e2e8f0', fontSize: '12px', fontWeight: 700, userSelect: 'none',
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px',
+        padding: '5px 7px', background: 'rgba(11,18,28,0.95)', borderBottom: '1px solid rgba(148,163,184,0.22)',
+        color: '#e2e8f0', fontSize: '11.5px', fontWeight: 700, userSelect: 'none', flexWrap: 'wrap',
       },
     },
-    h('span', {}, '🔍 Lupa 3D · Fusão'),
-    h('div', { style: { display: 'flex', alignItems: 'center', gap: '4px' } }, btZoom, btFechar),
+    h('span', {}, '🔍 Lupa 3D'),
+    h('div', { style: { display: 'flex', alignItems: 'center', gap: '3px' } }, btZoomMenos, btZoom, btZoomMais, btFechar),
   );
 
   // Janela transparente 236×206 sobre o viewport macro WebGL 3D com recorte circular SVG e arco de fusão!
@@ -86,7 +105,7 @@ export function criarControladorLupa3D(motor) {
     'div',
     {
       style: {
-        position: 'relative', width: `${W}px`, height: `${H}px`,
+        position: 'relative', width: '100%', aspectRatio: `${W} / ${H}`,
         background: 'transparent', cursor: 'grab', touchAction: 'none',
       },
     },
@@ -100,7 +119,7 @@ export function criarControladorLupa3D(motor) {
     arrastando = true;
     px0 = e.clientX; py0 = e.clientY;
     lenteWrap.style.cursor = 'grabbing';
-    lenteWrap.setPointerCapture?.(e.pointerId);
+    try { lenteWrap.setPointerCapture?.(e.pointerId); } catch {}
   });
   lenteWrap.addEventListener('pointermove', (e) => {
     if (!arrastando) return;
@@ -117,11 +136,11 @@ export function criarControladorLupa3D(motor) {
   };
   lenteWrap.addEventListener('pointerup', soltar);
   lenteWrap.addEventListener('pointercancel', soltar);
+  lenteWrap.addEventListener('lostpointercapture', soltar);
   lenteWrap.addEventListener('wheel', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    zoom = Math.max(0.75, Math.min(2.6, zoom * (e.deltaY > 0 ? 0.9 : 1.12)));
-    btZoom.textContent = `${Math.round(zoom * 10)}×`;
+    aplicarZoom(zoom * (e.deltaY > 0 ? 0.9 : 1.12));
   }, { passive: false });
 
   // Faixa inferior de telemetria em tempo real
@@ -146,7 +165,11 @@ export function criarControladorLupa3D(motor) {
       id: 'lupaPf3d',
       hidden: true,
       style: {
-        position: 'absolute', top: '62px', right: '14px', width: `${W}px`,
+        position: 'absolute',
+        top: 'max(50px, calc(env(safe-area-inset-top, 0px) + 46px))',
+        right: 'max(10px, env(safe-area-inset-right, 0px))',
+        width: 'min(236px, 52vw)',
+        maxWidth: 'calc(100% - 20px)',
         borderRadius: '13px', overflow: 'hidden',
         border: '1px solid rgba(148,163,184,0.38)', boxShadow: '0 12px 32px rgba(0,0,0,0.52)',
         zIndex: 26, pointerEvents: 'auto', background: 'transparent',

@@ -185,12 +185,25 @@ export function montarOrganizador3D({motor,estacao,area,aoSalvar,aoSair}) {
     if (x !== previa.x || z !== previa.z) prever({...previa,x,z});
   }
 
+  const toques = new Map();
+  let gestoDois = null;
   superficie.addEventListener('contextmenu',e => e.preventDefault(),{signal});
   superficie.addEventListener('wheel',e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.1 : .91); },{passive:false,signal});
   superficie.addEventListener('pointerdown',e => {
-    if (ponteiro || ![0,1,2].includes(e.button)) return;
+    if (![0,1,2].includes(e.button)) return;
     superficie.focus({preventScroll:true});
-    superficie.setPointerCapture(e.pointerId);
+    try { superficie.setPointerCapture(e.pointerId); } catch {}
+    if (e.pointerType !== 'mouse') {
+      toques.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if (toques.size >= 2) {
+        if (ponteiro?.inicio && previa) prever(ponteiro.inicio);
+        ponteiro = null;
+        const [a,b] = [...toques.values()];
+        gestoDois = {d:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)*.5,cy:(a.y+b.y)*.5};
+        return;
+      }
+    }
+    if (ponteiro) return;
     const camera = e.button === 1 || e.button === 2 && e.shiftKey ? 'mover' : e.button === 2 ? 'orbitar' : null;
     const item = camera ? null : escolher(e);
     if (!camera && item?.chave !== selecionado?.chave) selecionar(item);
@@ -199,6 +212,18 @@ export function montarOrganizador3D({motor,estacao,area,aoSalvar,aoSair}) {
       inicio:origem ? previa : null,dx:origem ? previa.x-origem.x : 0,dz:origem ? previa.z-origem.z : 0};
   },{signal});
   superficie.addEventListener('pointermove',e => {
+    if (toques.has(e.pointerId)) {
+      toques.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if (gestoDois && toques.size >= 2) {
+        const [a,b] = [...toques.values()];
+        const d = Math.hypot(a.x-b.x,a.y-b.y);
+        const cx = (a.x+b.x)*.5, cy = (a.y+b.y)*.5;
+        if (gestoDois.d > 1 && d > 1) zoom(gestoDois.d/d);
+        moverCamera(-(cx-gestoDois.cx)*distancia*.0018,-(cy-gestoDois.cy)*distancia*.0018);
+        gestoDois = {d,cx,cy};
+        return;
+      }
+    }
     if (ponteiro?.id === e.pointerId) {
       if (!ponteiro.moveu && Math.hypot(e.clientX-ponteiro.x,e.clientY-ponteiro.y) > 5) ponteiro.moveu = true;
       if (ponteiro.camera) {
@@ -213,6 +238,10 @@ export function montarOrganizador3D({motor,estacao,area,aoSalvar,aoSair}) {
     }
   },{signal});
   superficie.addEventListener('pointerup',e => {
+    if (toques.has(e.pointerId)) {
+      toques.delete(e.pointerId);
+      if (toques.size < 2) gestoDois = null;
+    }
     if (ponteiro?.id !== e.pointerId) return;
     const {inicio,moveu,dx,dz} = ponteiro;
     ponteiro = null;
@@ -227,6 +256,10 @@ export function montarOrganizador3D({motor,estacao,area,aoSalvar,aoSair}) {
     }
   },{signal});
   const cancelarArraste = e => {
+    if (toques.has(e.pointerId)) {
+      toques.delete(e.pointerId);
+      if (toques.size < 2) gestoDois = null;
+    }
     if (ponteiro?.id !== e.pointerId) return;
     if (ponteiro.inicio && previa) prever(ponteiro.inicio);
     ponteiro = null;

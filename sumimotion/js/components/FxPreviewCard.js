@@ -16,9 +16,13 @@ const FxPreviewCard = memo(function FxPreviewCard2({
   const cardRef = useRef(null);
   const canvasRef = useRef(null);
   const [isHovered, setIsHovered] = useState(false);
+  const [isTouchPlaying, setIsTouchPlaying] = useState(false);
   const [isInView, setIsInView] = useState(false);
   const previewScene = useMemo(() => item.applyToScene(baseScene), [item, baseScene]);
-  const isAnimating = isHovered;
+  const isAnimating = isHovered || isTouchPlaying;
+  useEffect(() => {
+    if (!isInView && isTouchPlaying) setIsTouchPlaying(false);
+  }, [isInView, isTouchPlaying]);
   useEffect(() => {
     const el = cardRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
@@ -92,16 +96,18 @@ const FxPreviewCard = memo(function FxPreviewCard2({
     {
       ref: cardRef,
       onMouseEnter: () => {
+        if (typeof window !== "undefined" && !window.matchMedia?.("(hover: hover)").matches) return;
         setIsHovered(true);
         onHoverStart(item);
       },
       onMouseLeave: () => {
+        if (typeof window !== "undefined" && !window.matchMedia?.("(hover: hover)").matches) return;
         setIsHovered(false);
         onHoverEnd(item);
       },
       className: `rounded-lg border transition-colors overflow-hidden ${isPinned ? "border-[#C84332] bg-[#221D1A]" : isHovered ? "border-[#4D4339] bg-[#201D1A]" : "border-[#2A2622] bg-[#1C1917]"}`,
       children: [
-        /* @__PURE__ */ jsx("div", { className: "p-2 pb-0", children: /* @__PURE__ */ jsxs("div", { className: "relative rounded overflow-hidden border border-[#2C2824] bg-[#121110]", children: [
+        /* @__PURE__ */ jsx("div", { className: "p-2 pb-0", children: /* @__PURE__ */ jsxs("div", { onClick: () => setIsTouchPlaying((v) => !v), title: "Toque para animar a pr\xE9via", className: "relative rounded overflow-hidden border border-[#2C2824] bg-[#121110] cursor-pointer", children: [
           /* @__PURE__ */ jsx(
             "canvas",
             {
@@ -138,7 +144,7 @@ const FxPreviewCard = memo(function FxPreviewCard2({
           /* @__PURE__ */ jsx("div", { className: "text-xs font-semibold text-[#F3ECE0] truncate", children: item.name }),
           /* @__PURE__ */ jsx("p", { className: "text-[11px] text-[#9E9485] leading-snug mt-0.5 line-clamp-2", children: item.summary })
         ] }),
-        /* @__PURE__ */ jsxs("div", { className: "px-2.5 pb-2 pt-1.5 flex items-center justify-between gap-1.5 border-t border-[#26221E]", children: [
+        /* @__PURE__ */ jsxs("div", { className: "studio-fx-actions px-2.5 pb-2 pt-1.5 flex items-center justify-between gap-1.5 border-t border-[#26221E]", children: [
           /* @__PURE__ */ jsxs(
             "button",
             {

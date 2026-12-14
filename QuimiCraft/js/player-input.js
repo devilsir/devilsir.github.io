@@ -101,7 +101,16 @@ globalThis.QuimiCraftInput = (() => {
       if (dx || dy) look(dx, dy, .0042);
     }
 
-    return {request, turn, clear: () => { drag = null; }, useDrag: activateFallback,
+    function useTouch() {
+      token++;
+      clearTimeout(timeout);
+      pending = false;
+      mode = "touch";
+      if (held()) document.exitPointerLock?.();
+      if (canPlay()) onPlay(mode);
+    }
+
+    return {request, turn, clear: () => { drag = null; }, useDrag: activateFallback, useTouch,
       retryLock() { mode = "lock"; request({notify: true}); },
       get mode() { return mode; }};
   }

@@ -97,3 +97,4 @@ game.saves = new SaveSystem(game, {
 });
 
 window.addEventListener('resize', () => game.postfx?.setSize(window.innerWidth, window.innerHeight));
+window.addEventListener('orientationchange', () => setTimeout(() => game.postfx?.setSize(window.innerWidth, window.innerHeight), 160));

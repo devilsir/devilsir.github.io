@@ -1,13 +1,13 @@
 html.mobile-mode body{
   background:radial-gradient(circle at 50% 28%,#1b2431 0%,#0c1119 54%,#05070b 100%);
   overscroll-behavior:none;
-  touch-action:none;
 }
+html.mobile-mode #app,
 html.mobile-mode #app canvas{touch-action:none}
 html.mobile-mode #fallingOverlay{display:none}
 html.mobile-mode .panel{
-  width:calc(100vw - 20px);
-  bottom:max(10px,env(safe-area-inset-bottom));
+  width:calc(100vw - max(20px,env(safe-area-inset-left) + env(safe-area-inset-right)));
+  bottom:calc(10px + env(safe-area-inset-bottom));
 }
 html.mobile-mode .panel-stack{width:100%;gap:8px}
 html.mobile-mode .main-cta{
@@ -19,6 +19,7 @@ html.mobile-mode .main-cta{
   -webkit-backdrop-filter:none;
   box-shadow:0 10px 28px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.18);
   transition:transform .12s ease,background .12s ease;
+  touch-action:manipulation;
 }
 html.mobile-mode .main-cta:hover{transform:none;box-shadow:0 10px 28px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.18)}
 html.mobile-mode .main-cta:active{transform:scale(.985)}
@@ -28,7 +29,9 @@ html.mobile-mode .export-modal{
   backdrop-filter:none;
   -webkit-backdrop-filter:none;
 }
-html.mobile-mode .toast{bottom:82px}
+html.mobile-mode .toast{
+  bottom:calc(100% + 10px);
+}
 html.mobile-mode #bigMessage{padding:20px}
 html.mobile-mode #bigMessage span{
   font-size:clamp(38px,13vw,76px);
@@ -59,16 +62,56 @@ html.mobile-mode #clubOverlay .disco-ball{
 }
 html.mobile-mode .export-modal{
   max-height:min(72vh,620px);
-  overflow:auto;
+  max-height:min(72dvh,620px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  -webkit-overflow-scrolling:touch;
   padding:12px;
 }
 html.mobile-mode .export-grid{gap:8px}
 html.mobile-mode .export-grid select,
-html.mobile-mode .export-grid input{padding:11px 12px}
+html.mobile-mode .export-grid input{padding:11px 12px;font-size:16px}
 
 @media (max-width:420px){
-  html.mobile-mode .main-cta{font-size:12px;line-height:1.2}
+  html.mobile-mode .main-cta{font-size:12px;line-height:1.25}
   html.mobile-mode #bigMessage span{font-size:clamp(34px,12vw,60px)}
+}
+
+@media (max-height:500px){
+  .panel,
+  html.mobile-mode .panel{
+    bottom:calc(8px + env(safe-area-inset-bottom));
+    width:min(520px,calc(100vw - max(24px,env(safe-area-inset-left) + env(safe-area-inset-right))));
+  }
+  .main-cta,
+  html.mobile-mode .main-cta{
+    min-height:44px;
+    padding:9px 14px;
+    font-size:12px;
+  }
+  #clubOverlay .ball-chain{
+    height:120px;
+  }
+  #clubOverlay .disco-ball,
+  html.mobile-mode #clubOverlay .disco-ball{
+    width:68px;
+    height:68px;
+  }
+  #bigMessage,
+  html.mobile-mode #bigMessage{
+    padding:12px;
+  }
+  #bigMessage span,
+  html.mobile-mode #bigMessage span{
+    font-size:clamp(26px,8.5vw,52px);
+  }
+  .export-modal,
+  html.mobile-mode .export-modal{
+    max-height:calc(100dvh - 82px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y:auto;
+    touch-action:pan-y;
+  }
 }
 
 @media (prefers-reduced-motion:reduce){

@@ -214,6 +214,22 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+body.touch-layout .af-toolbar {
+  bottom: calc(max(138px, var(--touch-zone, 138px)) + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100% - 20px);
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  body.touch-layout .af-toolbar,
+  .af-toolbar {
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    max-width: calc(100% - 24px);
+    padding: 4px 8px;
+  }
+  .af-toolbar button {
+    min-height: 38px;
+  }
+}
 @media (max-width: 700px) {
   .af-exhibit {
     grid-template-columns: 125px 1fr;
@@ -236,27 +252,29 @@
     font-size: .7rem;
   }
   .af-toolbar {
-    bottom: 6px;
-    max-width: calc(100% - 190px);
-    padding: 5px;
-    gap: 5px;
+    bottom: calc(max(138px, var(--touch-zone, 138px)) + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100% - 20px);
+    padding: 6px 8px;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
   .af-toolbar > span {
     display: none;
   }
   .af-toolbar button {
-    font-size: .72rem;
-    padding: 5px 7px;
-    min-height: 32px;
+    font-size: .78rem;
+    padding: 6px 10px;
+    min-height: 40px;
   }
   .af-capoeira-controls {
-    gap: 5px;
+    gap: 6px;
   }
   .af-capoeira-controls button {
-    min-width: 85px;
-    min-height: 41px;
-    padding: 4px 8px;
-    font-size: .75rem;
+    min-width: 88px;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: .78rem;
   }
   .af-guide-grid {
     gap: 8px;

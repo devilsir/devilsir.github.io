@@ -40,11 +40,29 @@ export function readWavDataUrl(blob) {
   });
 }
 
+let sharedUnlockCtx = null;
+
+export function unlockAudioEngine() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+      if (!sharedUnlockCtx) sharedUnlockCtx = new AudioCtx();
+      if (sharedUnlockCtx.state === "suspended") {
+        sharedUnlockCtx.resume().catch(() => {});
+      }
+    }
+  } catch {
+    // Ignore unlock failures on restricted browsers.
+  }
+}
+
 export function createSceneVoicePlayer() {
   let sceneId;
   let clips = emptyClips;
   let players = [];
   let previousTime = -1;
+  let audioUnlocked = false;
+  let lastSyncArgs = null;
 
   function clear() {
     for (const { audio } of players) {
@@ -55,15 +73,57 @@ export function createSceneVoicePlayer() {
     players = [];
     clips = emptyClips;
     previousTime = -1;
+    lastSyncArgs = null;
+  }
+
+  function ensureAudioElement(player) {
+    if (!player.audio) {
+      player.audio = new Audio(player.clip.wav);
+      player.audio.volume = clipGain;
+      player.audio.playsInline = true;
+      player.audio.setAttribute("playsinline", "");
+    }
+    return player.audio;
+  }
+
+  function tryPlay(player, audio) {
+    player.started = true;
+    player.blocked = false;
+    const promise = audio.play();
+    if (promise && typeof promise.then === "function") {
+      promise.then(() => {
+        audioUnlocked = true;
+        player.blocked = false;
+      }).catch(() => {
+        player.started = false;
+        player.blocked = true;
+      });
+    }
+  }
+
+  function unlock() {
+    unlockAudioEngine();
+    audioUnlocked = true;
+    for (const player of players) {
+      if (player.blocked && player.audio) {
+        player.blocked = false;
+        player.started = false;
+      }
+    }
+    if (lastSyncArgs && lastSyncArgs.playing) {
+      sync(lastSyncArgs.scene, lastSyncArgs.time, true);
+    }
   }
 
   function sync(scene, time, playing) {
+    lastSyncArgs = { scene, time, playing };
     const nextClips = voiceClips(scene);
     if (scene?.id !== sceneId || clips !== nextClips) {
       clear();
+      lastSyncArgs = { scene, time, playing };
       sceneId = scene?.id;
       clips = nextClips;
-      players = clips.map((clip) => ({ clip, audio: null, started: false }));
+      players = clips.map((clip) => ({ clip, audio: null, started: false, blocked: false }));
     }
     const jumped = time < previousTime || time - previousTime > 0.3;
     previousTime = time;
@@ -73,23 +133,26 @@ export function createSceneVoicePlayer() {
       if (!playing || offset < 0 || offset >= clip.duration) {
         if (player.started) player.audio?.pause();
         player.started = false;
+        player.blocked = false;
         continue;
       }
-      if (!player.audio) {
-        player.audio = new Audio(clip.wav);
-        player.audio.volume = clipGain;
+      if (player.blocked && !audioUnlocked && !jumped) {
+        continue;
       }
-      const audio = player.audio;
+      const audio = ensureAudioElement(player);
       if (!player.started || jumped || Math.abs(audio.currentTime - offset) > 0.25) {
-        audio.currentTime = offset;
+        try {
+          audio.currentTime = offset;
+        } catch {
+          // Ignore seek errors before metadata loads.
+        }
       }
       if (!player.started || jumped) {
-        player.started = true;
-        audio.play().catch(() => {});
+        tryPlay(player, audio);
       }
     }
   }
-  return { sync, clear };
+  return { sync, clear, unlock };
 }
 
 async function decodeWav(context, clip) {

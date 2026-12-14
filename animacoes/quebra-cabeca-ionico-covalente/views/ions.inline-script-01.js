@@ -125,6 +125,34 @@ const IONS = [
 const selectOne = (selector, root=document)=> root.querySelector(selector);
 const selectAll = (selector, root=document)=> [...root.querySelectorAll(selector)];
 const randomIntBetween = (a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const isCoarsePointer = () => Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
+function getSafeIonicSpawnPos(tileW = 132, tileH = 120){
+  const viewW = (boardViewport && boardViewport.clientWidth) || (boardSurface && boardSurface.clientWidth) || 320;
+  const viewH = (boardViewport && boardViewport.clientHeight) || 360;
+  const scrollL = (boardViewport && boardViewport.scrollLeft) || 0;
+  const scrollT = (boardViewport && boardViewport.scrollTop) || 0;
+  const padX = 20;
+  const padY = 24;
+  const maxX = Math.max(padX, Math.floor(viewW - tileW - padX));
+  const maxY = Math.max(padY, Math.floor(Math.min(viewH, 340) - tileH - padY));
+  const step = (tiles.length % 6);
+  const baseX = scrollL + padX + Math.round(((step * 47) % Math.max(1, maxX - padX + 1)));
+  const baseY = scrollT + padY + Math.round(((step * 39) % Math.max(1, maxY - padY + 1)));
+  return {
+    x: Math.max(padX, Math.min(scrollL + maxX, baseX)),
+    y: Math.max(padY, Math.min(scrollT + maxY, baseY)),
+  };
+}
+
+function scrollBoardIntoViewOnMobile(){
+  if(window.innerWidth <= 860 && boardViewport){
+    const rect = boardViewport.getBoundingClientRect();
+    if(rect.top > window.innerHeight * 0.65 || rect.bottom < 80){
+      boardViewport.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+}
 
 function chargeText(chargeValue){
   const s = Math.abs(chargeValue).toString() + (chargeValue>0?'+':'-');
@@ -285,7 +313,7 @@ function refreshLibrary(){
     const kind = ion.type==='cat' ? 'cat' : (ion.type==='an' ? 'an' : 'op');
     const portCount = (ion.type==='cat'||ion.type==='an') ? Math.abs(ion.charge) : 0;
     div.className = 'chip '+kind+' fam-'+(ion.family||'out') + (portCount ? ` ports-${portCount}` : '') + (neededIds.has(ion.id) ? ' challenge-needed' : '');
-    div.draggable=true; div.dataset.ion=ion.id;
+    div.draggable = !isCoarsePointer(); div.dataset.ion=ion.id;
     div.setAttribute('role', 'button');
     div.tabIndex = 0;
     div.setAttribute('aria-label', `${ion.name || ion.label}. Adicionar à mesa de montagem`);
@@ -296,11 +324,17 @@ function refreshLibrary(){
       <span class=\"val\">${ion.type==='cat'?'cátion': ion.type==='an'?'ânion':'símbolo'}</span>
     `;
     div.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain', ion.id); });
-    div.addEventListener('click',()=>placeIonTile(ion, randomIntBetween(40, 280), randomIntBetween(40, 220)));
+    div.addEventListener('click',()=>{
+      const pos = getSafeIonicSpawnPos();
+      placeIonTile(ion, pos.x, pos.y);
+      scrollBoardIntoViewOnMobile();
+    });
     div.addEventListener('keydown', event=>{
       if(event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
-      placeIonTile(ion, randomIntBetween(40, 280), randomIntBetween(40, 220)).selectOne.focus();
+      const pos = getSafeIonicSpawnPos();
+      placeIonTile(ion, pos.x, pos.y).selectOne.focus();
+      scrollBoardIntoViewOnMobile();
     });
     libraryPanel.appendChild(div);
   }
@@ -312,6 +346,18 @@ function refreshLibrary(){
 
 let tiles=[]; 
 let selected=null;
+
+boardSurface.addEventListener('dragover', e => { e.preventDefault(); });
+boardSurface.addEventListener('drop', e => {
+  e.preventDefault();
+  const ionId = (e.dataTransfer.getData('text/plain') || '').trim();
+  const ion = IONS.find(i => i.id === ionId);
+  if(!ion) return;
+  const rect = boardSurface.getBoundingClientRect();
+  const x = Math.max(12, Math.round(e.clientX - rect.left - 60));
+  const y = Math.max(12, Math.round(e.clientY - rect.top - 48));
+  placeIonTile(ion, x, y);
+});
 
 function placeIonTile(ion, x=60, y=60){
   const t = document.createElement('div');
@@ -693,7 +739,12 @@ function clearBoardState(){
 selectOne('#clearBoard').addEventListener('click', clearBoardState);
 
 
-function addOperatorSymbol(id){ const ion = IONS.find(i=>i.id===id); if(!ion) return; placeIonTile(ion, randomIntBetween(80, boardViewport.clientWidth-160), randomIntBetween(60, boardViewport.clientHeight-120)); }
+function addOperatorSymbol(id){
+  const ion = IONS.find(i=>i.id===id);
+  if(!ion) return;
+  const pos = getSafeIonicSpawnPos(84, 84);
+  placeIonTile(ion, pos.x, pos.y);
+}
 selectOne('#addPlus').addEventListener('click', ()=>addOperatorSymbol('PLUS'));
 selectOne('#addArrow').addEventListener('click', ()=>addOperatorSymbol('ARROW'));
 selectOne('#addEq').addEventListener('click', ()=>addOperatorSymbol('EQL'));
@@ -706,9 +757,9 @@ function showToast(msg, kind='info'){
   if(!t){
     t=document.createElement('div'); t.id='__toast';
     t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite');
-    Object.assign(t.style,{ position:'fixed', left:'50%', bottom:'18px', transform:'translateX(-50%)',
-      padding:'10px 14px', borderRadius:'10px', border:'1px solid var(--grid)',
-      background:'#fff', boxShadow:'0 10px 30px #00000018', zIndex:20, fontWeight:'700' });
+    Object.assign(t.style,{ position:'fixed', left:'50%', bottom:'calc(18px + env(safe-area-inset-bottom, 0px))', transform:'translateX(-50%)',
+      padding:'10px 14px', borderRadius:'10px', border:'1px solid var(--grid)', maxWidth:'calc(100vw - 24px)', textAlign:'center',
+      background:'#fff', boxShadow:'0 10px 30px #00000018', zIndex:40, fontWeight:'700' });
     document.body.appendChild(t);
   }
   t.className=''; t.textContent=msg;

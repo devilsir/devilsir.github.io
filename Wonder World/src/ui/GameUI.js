@@ -16,11 +16,154 @@ export class GameUI {
     loadingDepth = 0;
     loadingProgress = 0;
     loadingTimer = 0;
+    touchCallbacks = null;
+    touchJoyPointerId = null;
+    touchControlsVisible = false;
     constructor(root, settings) {
         this.root = root;
         this.currentSettings = settings;
         this.root.innerHTML = this.template();
         this.applySettings(settings);
+    }
+    isTouchDevice() {
+        return typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse), (hover: none)").matches);
+    }
+    bindTouchControls(callbacks) {
+        this.touchCallbacks = callbacks;
+        const wrap = this.root.querySelector("#ww-touch-controls");
+        const joy = this.root.querySelector("#ww-joystick");
+        const knob = this.root.querySelector("#ww-joystick-knob");
+        if (!wrap || !joy || !knob)
+            return;
+        const resetStick = () => {
+            this.touchJoyPointerId = null;
+            joy.classList.remove("is-active", "is-sprinting");
+            knob.style.transform = "translate3d(0px, 0px, 0px)";
+            callbacks.onMove?.(0, 0, false);
+        };
+        this.resetTouchJoystick = resetStick;
+        const updateStick = (clientX, clientY) => {
+            const rect = joy.getBoundingClientRect();
+            const cx = rect.left + rect.width * 0.5;
+            const cy = rect.top + rect.height * 0.5;
+            const maxR = Math.max(24, rect.width * 0.38);
+            const rawX = clientX - cx;
+            const rawY = clientY - cy;
+            const dist = Math.hypot(rawX, rawY);
+            const clamped = Math.min(dist, maxR);
+            const angle = dist > 0.001 ? Math.atan2(rawY, rawX) : 0;
+            const dx = Math.cos(angle) * clamped;
+            const dy = Math.sin(angle) * clamped;
+            const nx = dx / maxR;
+            const ny = -dy / maxR;
+            const autoSprint = dist >= maxR * 0.9 && ny > 0.45;
+            joy.classList.toggle("is-sprinting", autoSprint);
+            knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0px)`;
+            callbacks.onMove?.(nx, ny, autoSprint);
+        };
+        joy.addEventListener("pointerdown", (event) => {
+            if (this.touchJoyPointerId !== null)
+                return;
+            event.preventDefault();
+            event.stopPropagation();
+            this.touchJoyPointerId = event.pointerId;
+            joy.classList.add("is-active");
+            try {
+                joy.setPointerCapture(event.pointerId);
+            }
+            catch {
+                // Ignore synthetic capture failures.
+            }
+            updateStick(event.clientX, event.clientY);
+        });
+        joy.addEventListener("pointermove", (event) => {
+            if (event.pointerId !== this.touchJoyPointerId)
+                return;
+            event.preventDefault();
+            updateStick(event.clientX, event.clientY);
+        });
+        const releaseStick = (event) => {
+            if (event.pointerId !== this.touchJoyPointerId)
+                return;
+            resetStick();
+        };
+        joy.addEventListener("pointerup", releaseStick);
+        joy.addEventListener("pointercancel", releaseStick);
+        joy.addEventListener("lostpointercapture", releaseStick);
+        wrap.addEventListener("contextmenu", (event) => event.preventDefault());
+        wrap.querySelectorAll("[data-ww-action]").forEach((button) => {
+            button.addEventListener("pointerdown", (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                const action = button.dataset.wwAction;
+                if (action === "pause")
+                    callbacks.onPause?.();
+                else if (action === "inventory")
+                    callbacks.onInventory?.();
+                else if (action === "guide")
+                    callbacks.onGuide?.();
+                else if (action === "interact")
+                    callbacks.onInteract?.();
+                else if (action === "torch")
+                    callbacks.onTorch?.();
+                else if (action === "crouch")
+                    callbacks.onCrouch?.();
+                else if (action === "sprint")
+                    callbacks.onSprint?.();
+                else if (action === "context")
+                    callbacks.onContext?.();
+                else if (action === "primary")
+                    callbacks.onPrimary?.();
+                else if (action === "heavy")
+                    callbacks.onHeavy?.();
+                else if (action === "throw")
+                    callbacks.onThrow?.();
+                else if (action === "sound")
+                    callbacks.onSoundDevice?.();
+                else if (action === "door")
+                    callbacks.onRearDoor?.();
+            });
+        });
+        const prompt = this.get("interaction-prompt");
+        prompt.addEventListener("pointerdown", (event) => {
+            if (prompt.classList.contains("hidden"))
+                return;
+            event.preventDefault();
+            event.stopPropagation();
+            callbacks.onInteract?.();
+        });
+    }
+    syncTouchState(state) {
+        const wrap = this.root.querySelector("#ww-touch-controls");
+        if (!wrap)
+            return;
+        const show = Boolean(state.active) && !this.gameplayInputBlocked;
+        if (this.touchControlsVisible !== show) {
+            this.touchControlsVisible = show;
+            wrap.classList.toggle("hidden", !show);
+            if (!show && this.touchJoyPointerId !== null)
+                this.resetTouchJoystick?.();
+        }
+        if (!show)
+            return;
+        const setBtn = (action, { active = false, disabled = false, hidden = false, highlight = false } = {}) => {
+            const btn = wrap.querySelector(`[data-ww-action="${action}"]`);
+            if (!btn)
+                return;
+            btn.classList.toggle("is-active", Boolean(active));
+            btn.classList.toggle("is-highlight", Boolean(highlight));
+            btn.classList.toggle("is-disabled", Boolean(disabled));
+            btn.classList.toggle("hidden", Boolean(hidden));
+        };
+        const stage = state.stage || "";
+        setBtn("interact", { highlight: Boolean(state.hasPrompt) });
+        setBtn("torch", { active: Boolean(state.torchLit), disabled: !state.torchAvailable });
+        setBtn("sprint", { active: Boolean(state.sprinting) });
+        setBtn("crouch", { active: Boolean(state.crouching) });
+        setBtn("guide", { active: Boolean(state.guideEnabled) });
+        setBtn("throw", { hidden: !["chapter2", "chapter3", "chapter5"].includes(stage) });
+        setBtn("sound", { hidden: stage !== "chapter2" });
+        setBtn("door", { hidden: !["chapter2", "chapter3"].includes(stage) });
     }
     get isLoading() {
         return this.loadingDepth > 0;
@@ -330,7 +473,15 @@ export class GameUI {
         const list = this.get("tips-list");
         list.innerHTML = hints.length
             ? hints.map((hint) => `<li>${this.escape(hint)}</li>`).join("")
-            : "<li>Observe o ambiente, aproxime-se de objetos destacados e use E para interagir.</li>";
+            : this.isTouchDevice()
+                ? "<li>Observe o ambiente, aproxime-se de objetos destacados e toque em INTERAGIR ou no aviso na tela.</li>"
+                : "<li>Observe o ambiente, aproxime-se de objetos destacados e use E para interagir.</li>";
+        const controlsBox = this.root.querySelector("#tips-screen .tips-controls");
+        if (controlsBox) {
+            controlsBox.innerHTML = this.isTouchDevice()
+                ? "<strong>CONTROLES TOUCH:</strong> Analógico esquerdo andar (empurre ao máximo para correr) · Arraste a tela para olhar · Botões à direita para Interagir, Tocha, Ação, Usar/Golpe Pesado, Correr, Agachar e itens contextuais · Topo direito: Guia, Inventário e Pausa."
+                : "<strong>CONTROLES:</strong> WASD andar · Mouse olhar · Arraste para olhar se o navegador não capturar o ponteiro · E interagir · Clique esquerdo atacar/usar · Botão direito golpe pesado · F tocha · H guia luminoso · Tab inventário · Shift correr · C agachar · Esc pausar";
+        }
         this.showElement("tips-screen");
         this.get("tips-close").onclick = () => {
             this.hideElement("tips-screen");
@@ -817,6 +968,37 @@ export class GameUI {
             <div class="meter compact"><div class="meter-label">FÔLEGO</div><div class="meter-track"><div id="stamina-fill" class="meter-fill"></div></div></div>
             <div id="lives-count">VIDAS 3</div>
             <div id="inventory-mini"></div>
+          </div>
+        </div>
+        <div id="ww-touch-controls" class="ww-touch-controls hidden" data-touch-control="true" aria-label="Controles virtuais">
+          <div class="ww-touch-top">
+            <button type="button" class="ww-touch-btn ww-touch-pill" data-ww-action="guide" aria-label="Alternar luz-guia">🧭<span>GUIA</span></button>
+            <button type="button" class="ww-touch-btn ww-touch-pill" data-ww-action="inventory" aria-label="Abrir inventário">🎒<span>INV</span></button>
+            <button type="button" class="ww-touch-btn ww-touch-pill" data-ww-action="pause" aria-label="Pausar jogo">⏸<span>PAUSA</span></button>
+          </div>
+          <div class="ww-joystick-wrap">
+            <div class="ww-joystick-toggles">
+              <button type="button" class="ww-touch-btn ww-touch-mini" data-ww-action="sprint" aria-label="Correr">⚡<span>CORRER</span></button>
+              <button type="button" class="ww-touch-btn ww-touch-mini" data-ww-action="crouch" aria-label="Agachar">⬇<span>AGACHAR</span></button>
+            </div>
+            <div id="ww-joystick" class="ww-joystick-base" role="application" aria-label="Controle analógico de movimento">
+              <div class="ww-joystick-ring"></div>
+              <div id="ww-joystick-knob" class="ww-joystick-knob"></div>
+            </div>
+          </div>
+          <div class="ww-touch-actions">
+            <div class="ww-touch-extra">
+              <button type="button" class="ww-touch-btn ww-touch-mini hidden" data-ww-action="throw" aria-label="Arremessar objeto (G)">🪨<span>JOGAR</span></button>
+              <button type="button" class="ww-touch-btn ww-touch-mini hidden" data-ww-action="sound" aria-label="Dispositivo sonoro (Q)">🔊<span>SOM</span></button>
+              <button type="button" class="ww-touch-btn ww-touch-mini hidden" data-ww-action="door" aria-label="Fechar porta traseira (R)">🚪<span>PORTA</span></button>
+            </div>
+            <div class="ww-touch-main">
+              <button type="button" class="ww-touch-btn ww-touch-act ww-touch-interact" data-ww-action="interact" aria-label="Interagir (E)">✋<span>INTERAGIR</span></button>
+              <button type="button" class="ww-touch-btn ww-touch-act" data-ww-action="torch" aria-label="Lanterna / Tocha (F)">🔥<span>TOCHA</span></button>
+              <button type="button" class="ww-touch-btn ww-touch-act" data-ww-action="context" aria-label="Ação contextual (Espaço)">⬆<span>AÇÃO</span></button>
+              <button type="button" class="ww-touch-btn ww-touch-act" data-ww-action="primary" aria-label="Usar / Ataque primário">⚡<span>USAR</span></button>
+              <button type="button" class="ww-touch-btn ww-touch-act" data-ww-action="heavy" aria-label="Ataque pesado">💥<span>PESADO</span></button>
+            </div>
           </div>
         </div>
         <div id="damage-vignette" class="damage-vignette"></div>

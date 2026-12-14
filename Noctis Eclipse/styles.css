@@ -4,8 +4,8 @@
   --text:#f5f1e8;--muted:#aaa6aa;--red:#b6192e;--red2:#ff4860;--blue:#4b7ecf;--blue2:#8fb8ff;--gold:#c8a15c;--green:#70b77e;
   --danger:#e55353;--shadow:0 18px 50px rgba(0,0,0,.45);--radius:18px;--text-scale:1;
 }
-*{box-sizing:border-box}html{font-size:calc(16px * var(--text-scale));background:var(--bg);color:var(--text);scrollbar-color:#4a3a42 #111}
-body{margin:0;min-height:100vh;overflow:hidden;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(circle at 50% -10%,#2b1a2d 0,#0b0c13 42%,#06070b 100%);color:var(--text)}
+*{box-sizing:border-box}html{font-size:calc(16px * var(--text-scale));background:var(--bg);color:var(--text);scrollbar-color:#4a3a42 #111;overscroll-behavior:none}
+body{margin:0;min-height:100vh;min-height:100dvh;overflow:hidden;overscroll-behavior:none;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(circle at 50% -10%,#2b1a2d 0,#0b0c13 42%,#06070b 100%);color:var(--text)}
 button,input,select,textarea{font:inherit}button{color:inherit}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .is-hidden{display:none!important}.mobile-only{display:none!important}.noscript{padding:2rem;background:#300;color:white}.screen{display:none;position:absolute;inset:0}.screen.is-active{display:block}
 .boot-screen{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#07080d;z-index:9999;transition:.5s opacity}.boot-screen.done{opacity:0;pointer-events:none}
@@ -226,3 +226,61 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
 .hideout-main-visual{aspect-ratio:4/3;min-height:0}
 @media (max-width:980px){.hideout-main-visual{min-height:0}}
 @media (max-width:650px){.hideout-main-visual{min-height:0}}
+
+/* Mobile safe-area, 100dvh, sidebar backdrop, topbar, touch targets & short landscape */
+.app-shell{height:100vh;height:100dvh}
+.creator-grid{min-height:calc(100vh - 52px);min-height:calc(100dvh - 52px)}
+.topbar{height:calc(68px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(18px,env(safe-area-inset-right,0px)) 0 max(18px,env(safe-area-inset-left,0px))}
+.view-root{top:calc(68px + env(safe-area-inset-top,0px))}
+.modal{max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+.combat-overlay,.event-overlay{padding:max(18px,env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px))}
+.sidebar-backdrop{display:none;position:fixed;inset:0;background:rgba(3,4,9,.72);z-index:45;cursor:pointer}
+.sidebar-close-btn{position:absolute;top:10px;right:10px;z-index:3;width:42px;height:42px;font-size:1rem;line-height:1}
+
+@media (max-width:820px){
+  .topbar{left:0;height:calc(62px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px));gap:8px}
+  .top-resources{flex:1 1 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .top-resources::-webkit-scrollbar{display:none}
+  .top-actions{flex:0 0 auto;align-items:center}
+  .sidebar-backdrop.open{display:block}
+  .sidebar{top:calc(62px + env(safe-area-inset-top,0px));bottom:0;padding-left:env(safe-area-inset-left,0px);padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50}
+  .sidebar-profile{padding-right:58px}
+  .view-root{left:0;top:calc(62px + env(safe-area-inset-top,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px));padding:12px max(12px,env(safe-area-inset-right,0px)) 16px max(12px,env(safe-area-inset-left,0px))}
+  .mobile-nav{height:calc(64px + env(safe-area-inset-bottom,0px));padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+  .toast-root{top:calc(72px + env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px))}
+}
+
+@media (max-width:520px){
+  .topbar{gap:6px;padding:env(safe-area-inset-top,0px) max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+  .top-resources{margin-left:0;gap:5px}
+  .resource-chip{min-height:36px;padding:0 8px;gap:5px;font-size:.74rem}
+  .top-actions{gap:4px}
+  .top-actions .icon-btn{width:40px;height:40px;min-width:40px;min-height:40px}
+  .combat-overlay,.event-overlay{padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+  .view-root{padding:10px max(10px,env(safe-area-inset-right,0px)) 16px max(10px,env(safe-area-inset-left,0px))}
+}
+
+@media (pointer:coarse),(max-width:820px){
+  .btn-small{min-height:42px;padding:0 14px}
+  .tab{min-height:42px;padding:0 14px}
+  .icon-btn{min-width:42px;min-height:42px}
+}
+
+@media (pointer:coarse){
+  .glass-panel,.topbar,.combat-overlay,.event-overlay,.modal-backdrop,.structure-node,.hideout-main-stats>div{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .cloud,.fog{filter:none!important}
+}
+
+@media (max-height:500px){
+  .opening-screen{overflow-y:auto;padding:max(12px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+  .opening-screen.is-active{display:flex;align-items:flex-start;justify-content:center}
+  .opening-card{position:relative;left:auto;top:auto;transform:none;margin:auto;padding:18px 20px}
+  .opening-copy{margin:12px auto;font-size:.82rem;line-height:1.45}
+  .opening-actions{grid-template-columns:repeat(2,1fr);gap:8px}
+  .opening-footer{margin-top:12px}
+  .topbar{height:calc(52px + env(safe-area-inset-top,0px))}
+  .sidebar{top:calc(52px + env(safe-area-inset-top,0px))}
+  .view-root{top:calc(52px + env(safe-area-inset-top,0px));bottom:calc(54px + env(safe-area-inset-bottom,0px))}
+  .mobile-nav{height:calc(54px + env(safe-area-inset-bottom,0px))}
+  .mobile-nav button{height:46px}
+}

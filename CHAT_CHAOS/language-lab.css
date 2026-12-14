@@ -8,3 +8,7 @@
 @media(max-width:650px){.lab-detail{padding:20px}.lab-detail-head{flex-direction:column;gap:8px;padding-right:34px}.lab-modal{padding:2vh 2vw}.lab-sound{font-size:11px}.question-audio .lab-slow{margin-left:0}.glossary-grid{grid-template-columns:1fr!important}}
 
 .lab-audio-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+@media (pointer:coarse),(max-width:768px){
+  .lab-sound{min-height:44px;touch-action:manipulation}
+  .lab-modal{padding:calc(12px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+}

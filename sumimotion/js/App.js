@@ -198,8 +198,12 @@ function App() {
     setHoveredFx((cur) => cur?.id === item.id ? null : cur);
   }, []);
   const handleTogglePinFx = useCallback((item) => {
-    setPinnedFx((cur) => cur?.id === item.id ? null : item);
-  }, []);
+    const willPin = pinnedFx?.id !== item.id;
+    setPinnedFx(willPin ? item : null);
+    if (willPin && typeof window !== "undefined" && window.innerWidth < 1024) {
+      setMobilePanel("stage");
+    }
+  }, [pinnedFx]);
   const handleApplyFx = useCallback(
     (item) => {
       updateActiveScene((scene) => item.applyToScene(scene));
@@ -466,7 +470,7 @@ function App() {
       {
         role: "status",
         "aria-live": "polite",
-        className: "fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-md bg-[#24201C] border border-[#443C34] text-xs font-medium text-[#F5EFE2] shadow-lg",
+        className: "studio-toast fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-md bg-[#24201C] border border-[#443C34] text-xs font-medium text-[#F5EFE2] shadow-lg",
         children: notice
       }
     ),

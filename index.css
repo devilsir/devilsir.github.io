@@ -51,6 +51,10 @@ button, input { font: inherit; }
 .page {
   width: min(1240px, calc(100% - 48px));
   margin-inline: auto;
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
 }
 
 .topbar, .footer {
@@ -74,7 +78,9 @@ button, input { font: inherit; }
 
 .brand { text-transform: uppercase; letter-spacing: .12em; }
 .author-link { color: var(--gold); }
-.author-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (hover: hover) {
+  .author-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+}
 
 .brand-mark {
   position: relative;
@@ -202,7 +208,9 @@ h1 em {
   background: transparent;
 }
 
-.filter:hover { border-color: var(--gold); }
+@media (hover: hover) {
+  .filter:hover { border-color: var(--gold); }
+}
 .filter[aria-pressed="true"] { border-color: var(--gold); color: var(--black); background: var(--gold); }
 
 .results {
@@ -246,7 +254,10 @@ h1 em {
   transition: border-color .2s ease, background-color .2s ease;
 }
 
-.project:hover, .project:focus-within { border-color: var(--gold); background-color: #211a16; }
+.project:focus-within { border-color: var(--gold); background-color: #211a16; }
+@media (hover: hover) {
+  .project:hover { border-color: var(--gold); background-color: #211a16; }
+}
 
 .project-link {
   display: flex;
@@ -286,20 +297,27 @@ h1 em {
   font: 700 .85rem / 1 var(--serif);
 }
 
-.project-info:hover, .project-info[aria-expanded="true"] {
+.project-info[aria-expanded="true"] {
   border-color: var(--gold);
   color: var(--black);
   background: var(--gold);
 }
+@media (hover: hover) {
+  .project-info:hover {
+    border-color: var(--gold);
+    color: var(--black);
+    background: var(--gold);
+  }
+}
 
 .project .project-tooltip {
   position: absolute;
-  z-index: 1;
+  z-index: 3;
   top: 62px;
   right: 12px;
   width: min(29ch, calc(100% - 24px));
   margin: 0;
-  padding: 12px 14px;
+  padding: 12px 46px 12px 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
   color: var(--ivory);
@@ -307,6 +325,38 @@ h1 em {
   box-shadow: 0 8px 22px #0009;
   font-size: .88rem;
   line-height: 1.48;
+}
+
+.project-tooltip-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.project-tooltip-close:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  color: var(--ivory);
+}
+
+@media (hover: hover) {
+  .project-tooltip-close:hover {
+    border-color: var(--line);
+    color: var(--ivory);
+    background: #241d18;
+  }
 }
 
 .project .project-tooltip--bncc {
@@ -409,7 +459,10 @@ h1 em {
   font-weight: 700;
 }
 
-.project:hover .project-action, .project-link:focus-visible .project-action { border-color: var(--gold); color: var(--black); background: var(--gold); }
+.project-link:focus-visible .project-action { border-color: var(--gold); color: var(--black); background: var(--gold); }
+@media (hover: hover) {
+  .project:hover .project-action { border-color: var(--gold); color: var(--black); background: var(--gold); }
+}
 
 .empty { padding: 24px; border: 1px dashed var(--line); border-radius: 16px; color: var(--muted); }
 .empty p { margin: 0; }
@@ -467,10 +520,12 @@ h1 em {
   background: var(--panel);
 }
 
-.github-link:hover {
-  border-color: var(--gold);
-  color: var(--black);
-  background: var(--gold);
+@media (hover: hover) {
+  .github-link:hover {
+    border-color: var(--gold);
+    color: var(--black);
+    background: var(--gold);
+  }
 }
 
 .install-app {
@@ -488,10 +543,12 @@ h1 em {
   cursor: pointer;
 }
 
-.install-app:hover {
-  border-color: var(--gold);
-  color: var(--black);
-  background: var(--gold);
+@media (hover: hover) {
+  .install-app:hover {
+    border-color: var(--gold);
+    color: var(--black);
+    background: var(--gold);
+  }
 }
 
 .install-app:disabled {

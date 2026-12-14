@@ -111,3 +111,29 @@ button:disabled{cursor:not-allowed}
 .answer-edit-block .correct-radio{color:#b9afc9}
 .answer-edit-block .correct-radio:has(input:checked){color:var(--green)}
 @media(max-width:650px){.teacher-head{padding-right:40px}}
+
+/* Mobile dvh, iOS 16px inputs & touch targets */
+.cards-modal{
+  max-height:92vh;
+  max-height:calc(92dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+@media (pointer:coarse),(max-width:768px){
+  .academy-settings select,
+  .teacher-filters input,
+  .teacher-filters select,
+  .member-rows input{
+    font-size:16px;
+  }
+  .filter-chip,
+  .dict-tab,
+  .help-btn{
+    min-height:44px;
+    padding:10px 14px;
+    touch-action:manipulation;
+  }
+}
+@media (max-width:650px){
+  .teacher-head{
+    padding-right:52px;
+  }
+}

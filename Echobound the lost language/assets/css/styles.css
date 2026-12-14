@@ -588,3 +588,309 @@
   .region-scene .question-npc-marker,.region-scene .mob-marker{min-width:86px;padding:7px 9px}
   .region-scene .question-npc-marker strong,.region-scene .mob-marker strong{font-size:10px}
 }
+
+/* ============================================================
+   MOBILE, TABLET, SAFE-AREA & SHORT LANDSCAPE OVERRIDES
+   ============================================================ */
+
+/* Safe-area insets (no-op on desktop where env() resolves to 0px) */
+.game-hud{
+  height:calc(74px + env(safe-area-inset-top));
+  padding-top:env(safe-area-inset-top);
+  padding-left:max(clamp(14px,3vw,42px),env(safe-area-inset-left));
+  padding-right:max(clamp(14px,3vw,42px),env(safe-area-inset-right));
+}
+.exploration-stage{
+  top:calc(74px + env(safe-area-inset-top));
+}
+.region-objective{
+  top:calc(91px + env(safe-area-inset-top));
+  left:max(clamp(15px,3vw,42px),env(safe-area-inset-left));
+}
+.challenge-topbar,.boss-topbar,.battle-topbar,.profile-header,.arcade-header{
+  padding-top:env(safe-area-inset-top);
+  padding-left:max(clamp(14px,3vw,42px),env(safe-area-inset-left));
+  padding-right:max(clamp(14px,3vw,42px),env(safe-area-inset-right));
+}
+.title-settings{
+  top:calc(26px + env(safe-area-inset-top));
+  right:calc(28px + env(safe-area-inset-right));
+}
+.title-scoreboard{
+  top:calc(28px + env(safe-area-inset-top));
+  right:calc(74px + env(safe-area-inset-right));
+}
+.touch-controls{
+  bottom:calc(18px + env(safe-area-inset-bottom));
+  left:max(16px,env(safe-area-inset-left));
+  right:max(16px,env(safe-area-inset-right));
+}
+.touch-controls button{
+  touch-action:none;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+}
+.challenge-footer{
+  padding-bottom:calc(10px + env(safe-area-inset-bottom));
+  padding-left:max(clamp(15px,3vw,40px),env(safe-area-inset-left));
+  padding-right:max(clamp(15px,3vw,40px),env(safe-area-inset-right));
+}
+.scene-dialogue{
+  bottom:calc(28px + env(safe-area-inset-bottom));
+  left:max(clamp(20px,6vw,90px),env(safe-area-inset-left));
+  right:max(clamp(20px,6vw,90px),env(safe-area-inset-right));
+}
+.overlay-backdrop,.reward-backdrop,.journey-confirm-backdrop{
+  padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+.overlay-panel,.journey-confirm{
+  max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.game-toast{
+  bottom:calc(20px + env(safe-area-inset-bottom));
+  right:calc(20px + env(safe-area-inset-right));
+}
+
+/* Keep virtual touch controls visible on tablets, touch devices & landscape phones */
+@media (pointer:coarse),(hover:none),(max-width:760px){
+  .game-root{
+    overflow-x:hidden;
+    overflow-y:auto;
+  }
+  .touch-controls{
+    display:flex;
+  }
+  .explore-help{
+    display:none;
+  }
+  .scene-dialogue{
+    bottom:calc(82px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width:760px){
+  .game-hud{
+    height:calc(65px + env(safe-area-inset-top));
+    padding-left:max(10px,env(safe-area-inset-left));
+    padding-right:max(10px,env(safe-area-inset-right));
+  }
+  .exploration-stage{
+    top:calc(65px + env(safe-area-inset-top));
+  }
+  .region-objective{
+    top:calc(78px + env(safe-area-inset-top));
+    left:max(10px,env(safe-area-inset-left));
+  }
+  .title-settings{
+    top:calc(16px + env(safe-area-inset-top));
+    right:calc(16px + env(safe-area-inset-right));
+  }
+  .title-scoreboard{
+    top:calc(16px + env(safe-area-inset-top));
+    right:calc(67px + env(safe-area-inset-right));
+  }
+  .scene-dialogue{
+    bottom:calc(79px + env(safe-area-inset-bottom));
+    left:max(12px,env(safe-area-inset-left));
+    right:max(12px,env(safe-area-inset-right));
+  }
+  .overlay-backdrop,.reward-backdrop,.journey-confirm-backdrop{
+    padding:calc(9px + env(safe-area-inset-top)) calc(9px + env(safe-area-inset-right)) calc(9px + env(safe-area-inset-bottom)) calc(9px + env(safe-area-inset-left));
+  }
+  .hud-nav button{
+    min-width:42px;
+    width:42px;
+    min-height:44px;
+    height:44px;
+  }
+}
+
+/* Narrow phones: preserve compact mission marker pill and >=42px HUD nav buttons */
+@media (max-width:460px){
+  .hud-profile{
+    gap:7px;
+  }
+  .hud-avatar{
+    width:36px;
+    height:36px;
+  }
+  .hud-profile>div{
+    min-width:58px;
+  }
+  .hud-profile div>i{
+    width:54px;
+  }
+  .hud-nav{
+    gap:2px;
+    margin-left:2px;
+  }
+  .hud-nav button{
+    min-width:42px;
+    width:42px;
+    min-height:44px;
+    height:44px;
+  }
+  .mission-marker{
+    display:flex;
+    width:auto;
+    max-width:124px;
+    left:0;
+    bottom:112px;
+    transform:translateX(-50%);
+    padding:5px 8px;
+    gap:6px;
+    border-radius:999px;
+  }
+  .mission-marker>span{
+    width:22px;
+    height:22px;
+    flex:0 0 22px;
+    font-size:.65rem;
+  }
+  .mission-marker div{
+    max-width:84px;
+  }
+  .mission-marker small{
+    display:none;
+  }
+  .mission-marker strong{
+    font-size:.56rem;
+  }
+  .scene-dialogue{
+    bottom:calc(74px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Short landscape viewports (e.g. 844x390, 667x375): allow scrolling & prevent challenge clipping */
+@media (max-height:520px){
+  .game-root{
+    overflow-x:hidden;
+    overflow-y:auto;
+  }
+  .game-hud{
+    height:calc(54px + env(safe-area-inset-top));
+  }
+  .exploration-stage{
+    top:calc(54px + env(safe-area-inset-top));
+  }
+  .region-objective{
+    top:calc(62px + env(safe-area-inset-top));
+    min-width:210px;
+    padding:6px 10px;
+  }
+  .touch-controls{
+    bottom:calc(10px + env(safe-area-inset-bottom));
+  }
+  .touch-controls button{
+    height:46px;
+    min-height:44px;
+  }
+  .scene-dialogue{
+    min-height:auto;
+    padding:10px 14px;
+    bottom:calc(64px + env(safe-area-inset-bottom));
+  }
+  .challenge-screen,.beginner-challenge{
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+    height:auto;
+    min-height:100dvh;
+    overflow-x:hidden;
+    overflow-y:auto;
+  }
+  .challenge-topbar{
+    min-height:50px;
+    padding-block:6px;
+  }
+  .challenge-brief{
+    padding:6px 0;
+  }
+  .challenge-stage{
+    align-items:flex-start;
+    overflow:visible;
+    padding:6px 12px 14px;
+  }
+  .challenge-footer{
+    position:sticky;
+    bottom:0;
+    padding-top:6px;
+    padding-bottom:calc(6px + env(safe-area-inset-bottom));
+  }
+  .ability-dock button{
+    height:48px;
+  }
+  .search-scene,
+  .forge-machine,
+  .timeline-machine,
+  .conditional-board,
+  .detective-scene,
+  .signal-grove{
+    min-height:240px;
+    height:auto;
+    transform:none;
+  }
+  .search-scene{
+    min-height:280px;
+  }
+  .forge-machine{
+    padding:20px 14px 14px;
+  }
+  .forge-core{
+    margin-bottom:14px;
+    padding:8px 12px;
+  }
+  .sentence-track{
+    min-height:60px;
+    padding:10px;
+  }
+  .word-bank{
+    min-height:64px;
+    padding:10px 6px;
+  }
+  .timeline-machine,.conditional-board{
+    padding:14px;
+  }
+  .timeline-track{
+    margin:16px 0 12px;
+  }
+  .timeline-slot,.memory-bank button{
+    min-height:68px;
+  }
+  .clock-face{
+    display:none;
+  }
+  .future-preview{
+    position:relative;
+    top:auto;
+    left:auto;
+    transform:none;
+    margin:0 auto 10px;
+    height:56px;
+  }
+  .chain-columns{
+    margin-top:8px;
+  }
+  .chain-columns section button{
+    min-height:52px;
+    padding:7px 9px;
+  }
+  .boss-screen{
+    overflow-y:auto;
+  }
+  .boss-arena{
+    overflow-y:auto;
+    padding-bottom:calc(16px + env(safe-area-inset-bottom));
+  }
+  .boss-mechanic{
+    min-height:260px;
+    transform:none;
+  }
+  .boss-game{
+    min-height:260px;
+    padding:12px;
+  }
+  .warden{
+    transform-origin:top;
+    transform:translate(-50%) scale(.58);
+  }
+}

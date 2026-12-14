@@ -2628,6 +2628,7 @@
     cancelSubmenu() {
       this.closePanel();
       this.choosingTargets=false;
+      this.screen.classList.remove("choosing-targets");
       this.audio.cancel?.();
       this.render();
       if(this.battle?.current?.team==="party"&&!this.actionInProgress){
@@ -2649,7 +2650,7 @@
     }
 
     start(regionIndex,encounterType="normal",finalEnding=null) {
-      this.cancelPendingAuto();this.turnSerial=0;this.actionInProgress=false;this.choosingTargets=false;
+      this.cancelPendingAuto();this.turnSerial=0;this.actionInProgress=false;this.choosingTargets=false;this.screen.classList.remove("choosing-targets");
       this.battleMode="world";this.towerConfig=null;delete this.screen.dataset.battleMode;delete this.screen.dataset.towerMutation;
       this.region=REGIONS[regionIndex];
       this.encounterType=encounterType;
@@ -2673,7 +2674,7 @@
     }
 
     startTowerEncounter(config) {
-      this.cancelPendingAuto();this.turnSerial=0;this.actionInProgress=false;this.choosingTargets=false;this.battleMode="tower";this.towerConfig=config;
+      this.cancelPendingAuto();this.turnSerial=0;this.actionInProgress=false;this.choosingTargets=false;this.screen.classList.remove("choosing-targets");this.battleMode="tower";this.towerConfig=config;
       this.region=REGIONS[config.family?.region??config.enemyRegions?.[0]??0];
       this.encounterType=config.major?"towerBoss":config.elite?"towerElite":"tower";
       this.battle=this.createBattleState(null);
@@ -2841,7 +2842,7 @@
 
     async nextTurn() {
       if(this.battle.ended)return;
-      this.cancelPendingAuto();this.actionInProgress=false;this.choosingTargets=false;
+      this.cancelPendingAuto();this.actionInProgress=false;this.choosingTargets=false;this.screen.classList.remove("choosing-targets");
       const outcome=this.checkOutcome();if(outcome)return;
       if(!this.battle.queue.length)this.newRound();
       const actor=this.actorById(this.battle.queue.shift());
@@ -3208,13 +3209,14 @@
       if(!targets.length){if(!this.checkOutcome()&&this.battle.current?.team==="party"&&!this.actionInProgress)this.renderActionMenu(this.battle.current);return;}
       if(targets.length===1)return callback(targets[0]);
       this.choosingTargets=true;
+      this.screen.classList.add("choosing-targets");
       this.actions.querySelectorAll("button").forEach((button)=>button.disabled=true);
-      this.detail.innerHTML=`<small>SELECIONE O ALVO</small><p>Clique em um ${team==="enemy"?"inimigo":"aliado"} ou <button type="button" class="inline-cancel-btn" data-cancel-target>Cancelar [Esc]</button></p>`;
+      this.detail.innerHTML=`<small>SELECIONE O ALVO</small><p>Toque em um ${team==="enemy"?"inimigo":"aliado"} ou <button type="button" class="inline-cancel-btn" data-cancel-target>Cancelar [Esc]</button></p>`;
       this.detail.querySelector("[data-cancel-target]")?.addEventListener("click",()=>this.cancelSubmenu());
       const stage=team==="enemy"?this.enemyStage:this.partyStage;
       stage.querySelectorAll(".combatant").forEach((node)=>{
         const actor=this.actorById(node.dataset.id);if(!actor||actor.hp<=0)return;
-        node.classList.add("targetable");node.addEventListener("click",()=>{this.choosingTargets=false;this.render();callback(actor);},{once:true});
+        node.classList.add("targetable");node.addEventListener("click",()=>{this.choosingTargets=false;this.screen.classList.remove("choosing-targets");this.render();callback(actor);},{once:true});
       });
     }
 
@@ -3705,7 +3707,7 @@
 
     map() {
       const state=this.getState();
-      return `${this.header("Mapa-múndi",`Regiões descobertas: ${state.discoveredRegions.length}/10 • Comandos recuperados: ${state.primeCommands.length}/10`)}<div class="world-map-art" style="background-image:linear-gradient(rgba(5,3,10,.12),rgba(5,3,10,.12)),url('${asset("mapas/referencia/mapa_mundi_referencia_biomas.png")}')"><div class="teleport-layer">${REGIONS.map((region)=>{const unlocked=state.discoveredRegions.includes(region.id),completed=state.completedRegions.includes(region.id),current=state.regionIndex===region.id,[left,top]=WORLD_MARKERS[region.id];const status=current?"Região atual":completed?"Concluída":unlocked?"Descoberta":"Bloqueada";return`<button class="teleport-marker ${unlocked?"unlocked":"locked"} ${completed?"completed":""} ${current?"current":""}" style="--marker-left:${left}%;--marker-top:${top}%" data-travel="${region.id}" ${unlocked?"":"disabled"} title="${region.name} — Comando ${region.command} • Fraqueza: ${region.weakness}" aria-label="${region.name}, ${region.settlement}, ${status}"><strong>${region.name}</strong><span class="teleport-symbol" aria-hidden="true">${STAR_SVG}</span><small>${region.settlement}</small><em>${status}</em></button>`;}).join("")}${state.tower?.unlocked?`<button class="tower-map-marker" data-open-tower aria-label="Abrir a entrada da Torre da Carne"><strong>Torre da Carne</strong><span class="tower-map-symbol" aria-hidden="true">${TOWER_SIGIL_SVG}</span><small>Ferida entre os fragmentos</small><em>${state.gameMode==="tower"?"Incursão ativa":state.tower.activeRun?`Andar ${state.tower.activeRun.floor}`:"Disponível"}</em></button>`:""}</div><div class="map-legend"><span><i class="current"></i>Atual</span><span><i class="unlocked"></i>Descoberta</span><span><i class="completed"></i>Concluída</span><span><i class="locked"></i>Bloqueada</span>${state.tower?.unlocked?`<button class="small-action map-tower-option" data-open-tower>Entrar na Torre da Carne</button>`:""}</div></div>`;
+      return `${this.header("Mapa-múndi",`Regiões descobertas: ${state.discoveredRegions.length}/10 • Comandos recuperados: ${state.primeCommands.length}/10`)}<div class="world-map-scroll"><div class="world-map-art" style="background-image:linear-gradient(rgba(5,3,10,.12),rgba(5,3,10,.12)),url('${asset("mapas/referencia/mapa_mundi_referencia_biomas.png")}')"><div class="teleport-layer">${REGIONS.map((region)=>{const unlocked=state.discoveredRegions.includes(region.id),completed=state.completedRegions.includes(region.id),current=state.regionIndex===region.id,[left,top]=WORLD_MARKERS[region.id];const status=current?"Região atual":completed?"Concluída":unlocked?"Descoberta":"Bloqueada";return`<button class="teleport-marker ${unlocked?"unlocked":"locked"} ${completed?"completed":""} ${current?"current":""}" style="--marker-left:${left}%;--marker-top:${top}%" data-travel="${region.id}" ${unlocked?"":"disabled"} title="${region.name} — Comando ${region.command} • Fraqueza: ${region.weakness}" aria-label="${region.name}, ${region.settlement}, ${status}"><strong>${region.name}</strong><span class="teleport-symbol" aria-hidden="true">${STAR_SVG}</span><small>${region.settlement}</small><em>${status}</em></button>`;}).join("")}${state.tower?.unlocked?`<button class="tower-map-marker" data-open-tower aria-label="Abrir a entrada da Torre da Carne"><strong>Torre da Carne</strong><span class="tower-map-symbol" aria-hidden="true">${TOWER_SIGIL_SVG}</span><small>Ferida entre os fragmentos</small><em>${state.gameMode==="tower"?"Incursão ativa":state.tower.activeRun?`Andar ${state.tower.activeRun.floor}`:"Disponível"}</em></button>`:""}</div><div class="map-legend"><span><i class="current"></i>Atual</span><span><i class="unlocked"></i>Descoberta</span><span><i class="completed"></i>Concluída</span><span><i class="locked"></i>Bloqueada</span>${state.tower?.unlocked?`<button class="small-action map-tower-option" data-open-tower>Entrar na Torre da Carne</button>`:""}</div></div></div>`;
     }
 
     tower() {
@@ -7660,6 +7662,7 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
     currentScreen=id;
     screens.forEach((screen)=>screen.classList.toggle("active",screen.id===id));
     shell.dataset.screen=id.replace("-screen","");
+    if(id==="exploration-screen")requestAnimationFrame(()=>resizeWorldCanvas());
   }
 
   function setLoading(active,label="",progress=0) {
@@ -8265,7 +8268,7 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
   }
 
   function resizeWorldCanvas() {
-    const rect=worldCanvas.parentElement.getBoundingClientRect();if(rect.width<1||rect.height<1)return;const width=Math.max(640,Math.round(rect.width)),height=Math.max(360,Math.round(rect.height));if(worldCanvas.width!==width||worldCanvas.height!==height){worldCanvas.width=width;worldCanvas.height=height;const context=worldCanvas.getContext("2d",{alpha:false});context.imageSmoothingEnabled=false;exploration.ctx=context;towerEngine.ctx=context;}
+    const rect=worldCanvas.parentElement.getBoundingClientRect();if(rect.width<1||rect.height<1)return;const width=Math.max(1,Math.round(rect.width)),height=Math.max(1,Math.round(rect.height));if(worldCanvas.width!==width||worldCanvas.height!==height){worldCanvas.width=width;worldCanvas.height=height;const context=worldCanvas.getContext("2d",{alpha:false});context.imageSmoothingEnabled=false;exploration.ctx=context;towerEngine.ctx=context;}
   }
 
   function bindUI() {
@@ -8294,17 +8297,19 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
     document.querySelector('[data-action="back-title"]').addEventListener("click",()=>showTitle());
     document.querySelector('[data-action="pause"]').addEventListener("click",()=>pauseGame("status"));
     document.querySelectorAll(".game-toolbar [data-menu]").forEach((button)=>button.addEventListener("click",()=>pauseGame(button.dataset.menu)));
-    document.querySelector('[data-action="interact"]').addEventListener("click",()=>activeEngine().interact());
-    const run=document.querySelector('[data-action="run"]');run.addEventListener("pointerdown",(event)=>{event.preventDefault();run.setPointerCapture?.(event.pointerId);run.classList.add("active");run.setAttribute("aria-pressed","true");activeEngine().setSprint(true);});["pointerup","pointercancel","lostpointercapture"].forEach((type)=>run.addEventListener(type,()=>{run.classList.remove("active");run.setAttribute("aria-pressed","false");exploration.setSprint(false);towerEngine.setSprint(false);}));
+    const interactBtn=document.querySelector('[data-action="interact"]');interactBtn.addEventListener("click",()=>activeEngine().interact());interactBtn.addEventListener("contextmenu",(event)=>event.preventDefault());
+    interactionPrompt.addEventListener("click",()=>{if(!interactionPrompt.hidden)activeEngine().interact();});
+    const run=document.querySelector('[data-action="run"]');const releaseSprint=()=>{run.classList.remove("active");run.setAttribute("aria-pressed","false");exploration.setSprint(false);towerEngine.setSprint(false);};run.addEventListener("pointerdown",(event)=>{event.preventDefault();try{run.setPointerCapture?.(event.pointerId);}catch{}run.classList.add("active");run.setAttribute("aria-pressed","true");activeEngine().setSprint(true);});["pointerup","pointercancel","lostpointercapture"].forEach((type)=>run.addEventListener(type,releaseSprint));run.addEventListener("contextmenu",(event)=>event.preventDefault());
     document.querySelector('[data-action="tower-enter"]').addEventListener("click",()=>{audio.portal?.();startNewTowerRun();});
     document.querySelector('[data-action="tower-continue"]').addEventListener("click",()=>{audio.portal?.();continueTowerRun(true);});
     document.querySelector('[data-action="tower-abandon"]').addEventListener("click",()=>abandonTowerRun());
     document.querySelector('[data-action="tower-return"]').addEventListener("click",()=>returnToWorld());
     document.querySelector('[data-action="ending-title"]').addEventListener("click",()=>showTitle());
-    document.querySelectorAll("[data-dir]").forEach((button)=>{const direction=button.dataset.dir;button.addEventListener("pointerdown",(event)=>{event.preventDefault();activeEngine().setTouchDirection(direction,true);});["pointerup","pointercancel","pointerleave"].forEach((type)=>button.addEventListener(type,()=>{exploration.setTouchDirection(direction,false);towerEngine.setTouchDirection(direction,false);}));});
+    const clearTouchInputs=()=>{document.querySelectorAll("[data-dir]").forEach((btn)=>{btn.classList.remove("pressed");const d=btn.dataset.dir;exploration.setTouchDirection(d,false);towerEngine.setTouchDirection(d,false);});releaseSprint();};
+    document.querySelectorAll("[data-dir]").forEach((button)=>{const direction=button.dataset.dir;const release=()=>{button.classList.remove("pressed");exploration.setTouchDirection(direction,false);towerEngine.setTouchDirection(direction,false);};button.addEventListener("pointerdown",(event)=>{event.preventDefault();try{button.setPointerCapture?.(event.pointerId);}catch{}button.classList.add("pressed");activeEngine().setTouchDirection(direction,true);});["pointerup","pointercancel","lostpointercapture"].forEach((type)=>button.addEventListener(type,release));button.addEventListener("contextmenu",(event)=>event.preventDefault());});
     window.addEventListener("keydown",(event)=>{if(event.code==="Escape"&&currentScreen==="exploration-screen"&&modalLayer.hidden&&dialogueLayer.hidden)pauseGame("status");});
-    window.addEventListener("blur",()=>cancelVideoSkipHold());
-    document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelVideoSkipHold();});
+    window.addEventListener("blur",()=>{cancelVideoSkipHold();clearTouchInputs();});
+    document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelVideoSkipHold();clearTouchInputs();}});
     new ResizeObserver(()=>resizeWorldCanvas()).observe(worldCanvas.parentElement);
   }
 

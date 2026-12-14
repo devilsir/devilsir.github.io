@@ -35,6 +35,10 @@ export class PlayerController {
     pointerLockPending = false;
     dragLookEnabled = false;
     lookDrag = null;
+    touchMove = { x: 0, y: 0 };
+    touchSprint = false;
+    touchAutoSprint = false;
+    touchCrouch = false;
     constructor(scene, canvas, audio, settings, callbacks) {
         this.scene = scene;
         this.canvas = canvas;
@@ -72,7 +76,30 @@ export class PlayerController {
             this.velocity.setAll(0);
             this.verticalVelocity = 0;
             this.keys.clear();
+            this.resetTouchInput();
         }
+    }
+    setTouchMove(x, y, autoSprint = false) {
+        this.touchMove.x = Math.max(-1, Math.min(1, Number(x) || 0));
+        this.touchMove.y = Math.max(-1, Math.min(1, Number(y) || 0));
+        this.touchAutoSprint = Boolean(autoSprint);
+    }
+    toggleTouchSprint() {
+        this.touchSprint = !this.touchSprint;
+        if (this.touchSprint)
+            this.touchCrouch = false;
+        return this.touchSprint;
+    }
+    toggleTouchCrouch() {
+        this.touchCrouch = !this.touchCrouch;
+        if (this.touchCrouch)
+            this.touchSprint = false;
+        return this.touchCrouch;
+    }
+    resetTouchInput() {
+        this.touchMove.x = 0;
+        this.touchMove.y = 0;
+        this.touchAutoSprint = false;
     }
     applySettings(settings) {
         this.settings = settings;
@@ -131,7 +158,7 @@ export class PlayerController {
     }
     canUseGameplayInput(target) {
         return this.enabled && !this.callbacks.inputBlocked() &&
-            !(target instanceof Element && target.closest("button, a[href], input, select, textarea, [contenteditable]"));
+            !(target instanceof Element && target.closest("button, a[href], input, select, textarea, [contenteditable], .ww-touch-controls, #interaction-prompt, [data-touch-control]"));
     }
     turnCamera(x, y) {
         const sensitivity = Math.max(0.1, this.settings.mouseSensitivity) * 0.0055;
@@ -164,9 +191,10 @@ export class PlayerController {
         return this.velocity.lengthSquared() > 0.05;
     }
     isSprinting() {
-        if (this.stamina <= 0.05)
+        if (this.stamina <= 0.05 || this.isCrouching())
             return false;
-        return this.settings.sprintMode === "toggle" ? this.sprintToggled : this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");
+        const kbSprint = this.settings.sprintMode === "toggle" ? this.sprintToggled : this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");
+        return kbSprint || this.touchSprint || this.touchAutoSprint;
     }
     consumeStamina(amount) {
         if (this.stamina < amount)
@@ -175,7 +203,8 @@ export class PlayerController {
         return true;
     }
     isCrouching() {
-        return this.settings.crouchMode === "toggle" ? this.crouchToggled : this.keys.has("ControlLeft") || this.keys.has("KeyC");
+        const kbCrouch = this.settings.crouchMode === "toggle" ? this.crouchToggled : this.keys.has("ControlLeft") || this.keys.has("KeyC");
+        return kbCrouch || this.touchCrouch;
     }
     getDebugSnapshot() {
         const format = (value) => `${value.x.toFixed(2)}, ${value.y.toFixed(2)}, ${value.z.toFixed(2)}`;
@@ -257,7 +286,11 @@ export class PlayerController {
             desired.subtractInPlace(right);
         if (this.keys.has("KeyD") || this.keys.has("ArrowRight"))
             desired.addInPlace(right);
-        if (desired.lengthSquared() > 0)
+        if (Math.abs(this.touchMove.y) > 0.04)
+            desired.addInPlace(forward.scale(this.touchMove.y));
+        if (Math.abs(this.touchMove.x) > 0.04)
+            desired.addInPlace(right.scale(this.touchMove.x));
+        if (desired.lengthSquared() > 1)
             desired.normalize();
         const crouching = this.isCrouching();
         const sprinting = this.isSprinting();
@@ -365,19 +398,32 @@ export class PlayerController {
         window.addEventListener("keyup", (event) => this.keys.delete(event.code));
         this.canvas.addEventListener("contextmenu", (event) => event.preventDefault());
         this.canvas.addEventListener("pointerdown", (event) => {
-            if (!this.canUseGameplayInput(event.target) || !event.isPrimary || ![0, 2].includes(event.button))
+            if (!this.canUseGameplayInput(event.target))
                 return;
+            const isMouse = event.pointerType === "mouse";
+            if (isMouse) {
+                if (!event.isPrimary || ![0, 2].includes(event.button))
+                    return;
+            }
+            else if (this.lookDrag !== null) {
+                return;
+            }
             this.canvas.focus({ preventScroll: true });
-            if (document.pointerLockElement === this.canvas) {
+            if (isMouse && document.pointerLockElement === this.canvas) {
                 this.usePointerAction(event.button);
                 return;
             }
             this.lookDrag = {
-                id: event.pointerId, button: event.button, x: event.clientX, y: event.clientY,
-                moved: false, canAttack: this.dragLookEnabled || event.pointerType !== "mouse"
+                id: event.pointerId, button: isMouse ? event.button : 0, x: event.clientX, y: event.clientY,
+                moved: false, isTouch: !isMouse, canAttack: this.dragLookEnabled || !isMouse
             };
-            this.canvas.setPointerCapture(event.pointerId);
-            if (event.pointerType === "mouse")
+            try {
+                this.canvas.setPointerCapture(event.pointerId);
+            }
+            catch {
+                // Ignore capture failures on synthetic/cancelled pointers.
+            }
+            if (isMouse)
                 this.requestPointerLock();
         });
         document.addEventListener("mousemove", (event) => {
@@ -404,7 +450,8 @@ export class PlayerController {
             drag.moved = true;
             drag.x = event.clientX;
             drag.y = event.clientY;
-            this.turnCamera(x, y);
+            const mult = drag.isTouch ? 1.25 : 1;
+            this.turnCamera(x * mult, y * mult);
         });
         this.canvas.addEventListener("pointerup", (event) => {
             const drag = this.lookDrag;
@@ -414,6 +461,10 @@ export class PlayerController {
             if (!drag.moved && drag.canAttack && this.canUseGameplayInput(event.target))
                 this.usePointerAction(drag.button);
         });
+        this.canvas.addEventListener("pointercancel", (event) => {
+            if (this.lookDrag?.id === event.pointerId)
+                this.lookDrag = null;
+        });
         this.canvas.addEventListener("lostpointercapture", (event) => {
             if (this.lookDrag?.id === event.pointerId)
                 this.lookDrag = null;
@@ -421,6 +472,7 @@ export class PlayerController {
         window.addEventListener("blur", () => {
             this.keys.clear();
             this.lookDrag = null;
+            this.resetTouchInput();
         });
     }
     usePointerAction(button) {

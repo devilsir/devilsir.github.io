@@ -3,7 +3,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <title>Geometria Molecular 3D — Simulador de Química (VSEPR)</title>
 <meta name="description" content="Explore geometrias moleculares em 3D, ângulos de ligação, pares de elétrons não ligantes e arranjos VSEPR em um simulador interativo.">
 <link rel="canonical" href="https://devilsir.github.io/animacoes/geometria-3d/">
@@ -25,8 +25,11 @@
 </head>
 <body>
 <div class="app">
-<aside>
+<aside id="controlsPanel">
+<div class="panel-header">
 <h1>Geometria Molecular 3D</h1>
+<button aria-label="Fechar controles" class="panel-close" id="panelClose" type="button">✕</button>
+</div>
 <fieldset>
 <legend>Geometria (VSEPR)</legend>
 <label for="geom">Escolha um arranjo</label>
@@ -111,8 +114,10 @@
 <div class="small" id="infoIdeal" style="margin-top:6px">—</div>
 </fieldset>
 </aside>
+<div aria-hidden="true" class="drawer-backdrop" id="drawerBackdrop"></div>
 <main>
 <canvas id="gl"></canvas>
+<button aria-controls="controlsPanel" aria-expanded="false" class="drawer-toggle" id="drawerToggle" type="button">☰ Controles</button>
 <div class="hud" id="hud">—</div>
 </main>
 </div>

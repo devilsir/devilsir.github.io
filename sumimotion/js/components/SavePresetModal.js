@@ -61,15 +61,16 @@ function SavePresetModal({
     });
     onClose();
   };
+  const shouldAutoFocus = typeof window === "undefined" || !window.matchMedia?.("(pointer: coarse)").matches;
   return /* @__PURE__ */ jsx(
     "div",
     {
       role: "dialog",
       "aria-modal": "true",
       "aria-labelledby": "save-preset-title",
-      className: "fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4",
-      children: /* @__PURE__ */ jsxs("div", { className: "w-full max-w-[480px] rounded-xl bg-[#181614] border border-[#322D28] shadow-2xl overflow-hidden", children: [
-        /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between px-5 py-4 border-b border-[#2A2622]", children: [
+      className: "studio-preset-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4",
+      children: /* @__PURE__ */ jsxs("div", { className: "studio-preset-dialog max-h-[calc(100dvh-2rem)] flex flex-col w-full max-w-[480px] rounded-xl bg-[#181614] border border-[#322D28] shadow-2xl overflow-hidden", children: [
+        /* @__PURE__ */ jsxs("div", { className: "shrink-0 flex items-center justify-between px-5 py-4 border-b border-[#2A2622]", children: [
           /* @__PURE__ */ jsxs("div", { children: [
             /* @__PURE__ */ jsx(
               "h2",
@@ -92,7 +93,8 @@ function SavePresetModal({
             }
           )
         ] }),
-        /* @__PURE__ */ jsxs("form", { onSubmit: handleSubmit, noValidate: true, className: "p-5 space-y-4", children: [
+        /* @__PURE__ */ jsxs("form", { onSubmit: handleSubmit, noValidate: true, className: "flex-1 min-h-0 flex flex-col overflow-hidden", children: [
+          /* @__PURE__ */ jsxs("div", { className: "studio-preset-form-body flex-1 min-h-0 overflow-y-auto p-5 space-y-4", children: [
           /* @__PURE__ */ jsxs("label", { className: "block space-y-1", children: [
             /* @__PURE__ */ jsxs("span", { className: "text-xs font-medium text-[#DCD3C3]", children: [
               "Nome do Template ",
@@ -109,7 +111,7 @@ function SavePresetModal({
                 },
                 placeholder: "Ex.: Tempestade sobre Kun-Lai",
                 required: true,
-                autoFocus: true,
+                autoFocus: shouldAutoFocus,
                 className: "w-full bg-[#121110] border border-[#342F2A] rounded-md px-3 py-2 text-xs text-[#F5EFE2] placeholder-[#6F675C] focus-visible:outline-2 focus-visible:outline-[#C84332]"
               }
             ),
@@ -198,8 +200,9 @@ function SavePresetModal({
               /* @__PURE__ */ jsx("code", { className: "font-mono text-[#D3B266]", children: ".sumipreset.json" }),
               " para backup e compartilhamento"
             ] })
+          ] })
           ] }),
-          /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-end gap-2 pt-2 border-t border-[#2A2622]", children: [
+          /* @__PURE__ */ jsxs("div", { className: "shrink-0 px-5 py-3.5 bg-[#141210] flex items-center justify-end gap-2 border-t border-[#2A2622]", children: [
             /* @__PURE__ */ jsx(
               "button",
               {

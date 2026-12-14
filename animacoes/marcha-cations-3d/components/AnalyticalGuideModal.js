@@ -5,9 +5,9 @@ export const AnalyticalGuideModal = ({ isOpen, onClose, activeStageId, onSelectS
     const [activeTab, setActiveTab] = useState('marcha');
     if (!isOpen)
         return null;
-    return (React.createElement("div", { className: "fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 md:p-8 pointer-events-auto", role: "dialog", "aria-modal": "true", "aria-labelledby": "modal-guide-title" },
-        React.createElement("div", { className: "relative w-full max-w-5xl max-h-[86vh] flex flex-col rounded-xl bg-[#0B111E] border border-slate-800 shadow-2xl overflow-hidden" },
-            React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-b border-slate-800 bg-[#0F172A]" },
+    return (React.createElement("div", { className: "fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 md:p-8 pointer-events-auto marcha-modal-backdrop", role: "dialog", "aria-modal": "true", "aria-labelledby": "modal-guide-title" },
+        React.createElement("div", { className: "relative w-full max-w-5xl max-h-[86vh] flex flex-col rounded-xl bg-[#0B111E] border border-slate-800 shadow-2xl overflow-hidden marcha-modal-card" },
+            React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-b border-slate-800 bg-[#0F172A] marcha-modal-header" },
                 React.createElement("div", null,
                     React.createElement("p", { className: "text-xs text-sky-400/90 font-mono" }, "Refer\u00EAncia Cient\u00EDfica & Produ\u00E7\u00E3o 3D"),
                     React.createElement("h2", { id: "modal-guide-title", className: "text-xl md:text-2xl font-display font-semibold text-slate-100" }, activeTab === 'marcha'

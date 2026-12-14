@@ -1364,3 +1364,12 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
 }
 .lab-res3d-diag.ok { background: rgba(22, 163, 74, 0.22); color: #86efac; }
 .lab-res3d-diag.erro { background: rgba(225, 29, 72, 0.24); color: #fda4af; }
+
+@media (pointer: coarse), (any-pointer: coarse) and (max-width: 1024px) {
+  .maq-foco { width: 38px; height: 38px; }
+  .maq-cartao.com-foco .maq > summary { padding-right: 52px; }
+  .dock3d-bt { height: 38px; padding: 0 10px; font-size: 12.5px; }
+  .dock3d-seta { flex: 0 0 36px; height: 38px; }
+  .lab-res3d-fechar { min-width: 38px; min-height: 38px; display: inline-grid; place-items: center; }
+  .primeira-pessoa-lab .lab-dock3d { display: none !important; }
+}

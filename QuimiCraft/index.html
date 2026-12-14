@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1821">
 <title>QuimiCraft Voxel — Jogo educativo de Química e sobrevivência</title>
 <meta name="description" content="Explore um mundo em blocos, investigue reações e use a tabela periódica em missões de Química na Vila dos Elementos e no Laboratório Carbono.">
@@ -183,12 +183,23 @@
       <button id="fieldworkNotebook" class="secondary" type="button" hidden>Registrar no caderno</button>
     </section>
     <div class="field-air-hud"><span id="windStatus">Vento</span><span id="gasStatus" role="status" hidden>Tontura</span><span id="venomStatus" role="status" hidden>Envenenado</span></div>
-    <div id="viewChip" class="view-chip">C · 1ª PESSOA</div>
+    <button id="viewChip" class="view-chip" type="button" aria-label="Alternar câmera 1ª ou 3ª pessoa">C · 1ª PESSOA</button>
   </div>
 </div>
 <div id="mobileControls" class="mobile-controls" aria-label="Controles móveis">
-  <div class="mobile-move"><button type="button" data-mobile-key="KeyW" aria-label="Mover para frente">▲</button><button type="button" data-mobile-key="KeyA" aria-label="Mover para esquerda">◀</button><button type="button" data-mobile-key="KeyS" aria-label="Mover para trás">▼</button><button type="button" data-mobile-key="KeyD" aria-label="Mover para direita">▶</button></div>
-  <div class="mobile-actions"><button type="button" data-mobile-action="jump" aria-label="Pular ou subir">↑</button><button type="button" id="mountDescend" data-mobile-key="ShiftLeft" aria-label="Descer com o dragão" hidden>↓</button><button type="button" id="formDescend" data-mobile-key="ShiftLeft" aria-label="Descer em voo" hidden>↓</button><button type="button" data-mobile-action="attack" aria-label="Atacar ou quebrar">⚔</button><button type="button" id="offhandAction" data-mobile-action="focus" aria-label="Conjurar com a mão secundária" hidden>✧</button><button type="button" data-mobile-action="use" aria-label="Usar ou colocar">◆</button><button type="button" data-mobile-action="interact" aria-label="Interagir">E</button><button type="button" data-mobile-action="sample" aria-label="Coletar amostra">G</button><button type="button" data-mobile-key="ControlLeft" data-drive aria-label="Frear veículo" hidden>Freio</button><button type="button" data-mobile-key="ShiftLeft" data-drive aria-label="Ativar nitro" hidden>Nitro</button><button type="button" data-mobile-action="vehicle" aria-label="Equipar ou recolher veículo">V</button><button type="button" data-mobile-action="inventory" aria-label="Abrir inventário">▦</button></div>
+  <div class="mobile-top-bar" aria-label="Atalhos rápidos móveis">
+    <button type="button" id="mobilePauseBtn" class="mobile-pause-btn" data-mobile-action="pause" aria-label="Pausar jogo" title="Pausar">⏸</button>
+    <button type="button" id="mobileCameraBtn" data-mobile-action="camera" aria-label="Alternar câmera 1ª ou 3ª pessoa" title="Câmera (C)">👁</button>
+    <button type="button" id="mobileChatBtn" data-mobile-action="chat" aria-label="Abrir chat e comandos" title="Chat (/)">/</button>
+  </div>
+  <div class="mobile-move-cluster">
+    <div class="mobile-move-toggles">
+      <button type="button" id="mobileSprintBtn" data-mobile-action="sprint" aria-label="Alternar corrida" aria-pressed="false" title="Correr (Ctrl)">⚡</button>
+      <button type="button" id="mobileCrouchBtn" data-mobile-action="crouch" aria-label="Agachar ou descer" aria-pressed="false" title="Agachar (Shift)">⤓</button>
+    </div>
+    <div class="mobile-move"><button type="button" data-mobile-key="KeyW" aria-label="Mover para frente">▲</button><button type="button" data-mobile-key="KeyA" aria-label="Mover para esquerda">◀</button><button type="button" data-mobile-key="KeyS" aria-label="Mover para trás">▼</button><button type="button" data-mobile-key="KeyD" aria-label="Mover para direita">▶</button></div>
+  </div>
+  <div class="mobile-actions"><button type="button" data-mobile-action="jump" aria-label="Pular ou subir (toque duplo para voar no criativo)">↑</button><button type="button" id="mountDescend" data-mobile-key="ShiftLeft" aria-label="Descer com o dragão" hidden>↓</button><button type="button" id="formDescend" data-mobile-key="ShiftLeft" aria-label="Descer em voo" hidden>↓</button><button type="button" data-mobile-action="attack" aria-label="Atacar ou quebrar">⚔</button><button type="button" id="offhandAction" data-mobile-action="focus" aria-label="Conjurar com a mão secundária" hidden>✧</button><button type="button" data-mobile-action="use" aria-label="Usar ou colocar">◆</button><button type="button" data-mobile-action="interact" aria-label="Interagir">E</button><button type="button" data-mobile-action="sample" aria-label="Coletar amostra">G</button><button type="button" data-mobile-action="drop" aria-label="Jogar item selecionado">J</button><button type="button" data-mobile-key="ControlLeft" data-drive aria-label="Frear veículo" hidden>Freio</button><button type="button" data-mobile-key="ShiftLeft" data-drive aria-label="Ativar nitro" hidden>Nitro</button><button type="button" data-mobile-action="vehicle" aria-label="Equipar ou recolher veículo">V</button><button type="button" data-mobile-action="inventory" aria-label="Abrir inventário">▦</button></div>
 </div>
 <div id="waterOverlay" class="water-overlay" aria-hidden="true"><span class="water-caustics"></span><span id="breathWarning" class="breath-warning">FÔLEGO BAIXO</span></div><div id="climateOverlay" class="climate-overlay" aria-hidden="true"></div><div id="lavaOverlay" class="lava-overlay" aria-hidden="true"><span></span><span></span></div><div id="damage" class="damage"></div>
 <div id="petrificationOverlay" class="petrification-overlay" aria-hidden="true"></div>

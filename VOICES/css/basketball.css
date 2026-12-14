@@ -220,28 +220,33 @@
 }
 @media (max-width: 540px) {
   #playground-root #pg-controls .pg-basket-pad button {
-    width: clamp(29px, 9vw, 42px);
-    min-height: 35px;
+    width: clamp(38px, 11vw, 44px);
+    min-height: 40px;
   }
   #playground-root #pg-controls .pg-basket-actions button {
     min-width: 0;
-    padding-inline: 5px;
+    min-height: 40px;
+    padding-inline: 7px;
   }
   #playground-root #pg-controls .pg-basket-actions #pg-action {
-    min-width: 68px;
+    min-width: 72px;
   }
   #playground-root:is([data-game=basketball], [data-game=basketball-virada]) #pg-feedback {
-    bottom: 48px;
+    bottom: 54px;
     max-width: 66%;
   }
 }
 @media (max-height: 510px) and (orientation: landscape) {
   .pg-basket-pad {
-    display: flex;
+    display: grid;
+    gap: 3px;
   }
-  #playground-root #pg-controls .pg-basket-pad button,
+  #playground-root #pg-controls .pg-basket-pad button {
+    width: 38px;
+    min-height: 38px;
+  }
   #playground-root #pg-controls .pg-basket-actions button {
-    min-height: 32px;
+    min-height: 38px;
   }
   .pg-basket-strip {
     margin-bottom: 2px;
@@ -253,7 +258,12 @@
     font-size: 17px;
   }
   .pg-basket-meter {
-    height: 13px;
+    min-height: 24px;
+    height: auto;
+    padding: 4px 8px;
+  }
+  .pg-basket-meter > div {
+    height: 12px;
   }
 }
 .gym-live-court {

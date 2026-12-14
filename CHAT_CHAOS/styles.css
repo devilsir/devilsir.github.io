@@ -20,8 +20,191 @@
 .particle{position:absolute;width:7px;height:7px;background:var(--cyan);border-radius:2px;animation:particleFly .65s ease-out forwards}@keyframes particleFly{to{transform:translate(var(--dx),var(--dy)) rotate(180deg);opacity:0}}
 .team-mini .map-avatar{margin-right:7px}.podium-avatar{font-size:36px;margin-bottom:5px}
 @media(max-width:1050px){.avatar-grid{grid-template-columns:repeat(3,1fr)}.teacher-layout{grid-template-columns:1fr}.teacher-list-wrap{border-right:0;border-bottom:1px solid var(--line);padding-right:0;padding-bottom:14px}.teacher-list{max-height:230px}.cringe-hud{grid-template-columns:1fr}}
-@media(max-width:650px){.avatar-grid{grid-template-columns:repeat(2,1fr)}.character-preview{align-items:flex-start}.editor-grid,.answer-editor{grid-template-columns:1fr}.teacher-head{flex-direction:column}.cringe-hud small{display:none}.top-actions .icon-btn:nth-child(2),.top-actions .icon-btn:nth-child(3){display:none}}
+@media(max-width:650px){.avatar-grid{grid-template-columns:repeat(2,1fr)}.character-preview{align-items:flex-start}.editor-grid,.answer-editor{grid-template-columns:1fr}.teacher-head{flex-direction:column}.cringe-hud small{display:none}}
 
 /* v0.5 — estado do boss e Teacher Mode */
 .boss-round-status{color:var(--cyan);font-size:.78rem;letter-spacing:.055em;margin-top:.5rem;opacity:.85}
 #teacherStorageNote{min-height:2.4em}
+
+/* === Mobile, Tablet, Safe-Area & Short Landscape Fixes === */
+.screen{
+  min-height:100vh;
+  min-height:100dvh;
+  padding:calc(80px + env(safe-area-inset-top)) max(6vw,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(6vw,env(safe-area-inset-left));
+}
+.topbar{
+  height:calc(64px + env(safe-area-inset-top));
+  padding:env(safe-area-inset-top) max(4vw,env(safe-area-inset-right)) 0 max(4vw,env(safe-area-inset-left));
+}
+.modal{
+  padding:calc(4vh + env(safe-area-inset-top)) max(4vw,env(safe-area-inset-right)) calc(4vh + env(safe-area-inset-bottom)) max(4vw,env(safe-area-inset-left));
+}
+.modal-card{
+  max-height:90vh;
+  max-height:calc(90dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.toast{
+  bottom:calc(28px + env(safe-area-inset-bottom));
+}
+
+/* Prevent .feedback from covering options C/D on tablets, touch devices & landscape */
+@media (max-width:1024px),(pointer:coarse),(max-height:600px){
+  .feedback{
+    position:static;
+    flex-wrap:wrap;
+  }
+  .question-card,
+  .boss-question{
+    min-height:auto;
+  }
+}
+
+/* Prevent iOS auto-zoom and enlarge touch targets */
+@media (pointer:coarse),(max-width:768px){
+  input:not([type=checkbox]):not([type=radio]),
+  select,
+  textarea,
+  .teacher-editor input,
+  .teacher-editor textarea,
+  .teacher-editor select,
+  .search{
+    font-size:16px;
+  }
+  .icon-btn{
+    width:44px;
+    height:44px;
+    min-width:44px;
+    min-height:44px;
+    touch-action:manipulation;
+  }
+  .modal-x{
+    width:44px;
+    height:44px;
+    min-width:44px;
+    min-height:44px;
+    touch-action:manipulation;
+  }
+  .power{
+    min-height:44px;
+    padding:10px 14px;
+    touch-action:manipulation;
+  }
+  .btn,
+  .answer-btn,
+  .count-btn,
+  .avatar-team-tab{
+    touch-action:manipulation;
+  }
+}
+
+@media (max-width:650px){
+  .screen{
+    padding:calc(78px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(25px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  }
+  .mega-title{
+    font-size:clamp(30px,11vw,56px);
+    line-height:.9;
+  }
+  .topbar{
+    gap:8px;
+    padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));
+  }
+  .top-actions{
+    gap:5px;
+    flex-shrink:0;
+  }
+  .top-actions .icon-btn{
+    display:grid;
+    place-items:center;
+    width:42px;
+    height:42px;
+    min-width:42px;
+    min-height:42px;
+  }
+  .brand-mini{
+    min-width:0;
+  }
+  .brand-mini span{
+    font-size:clamp(12px,3.6vw,16px);
+    line-height:1.05;
+  }
+}
+
+@media (max-width:430px){
+  .topbar{
+    gap:6px;
+    padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));
+  }
+  .brand-mini span{
+    max-width:56px;
+    display:block;
+    font-size:12px;
+    letter-spacing:-.04em;
+    line-height:1;
+  }
+  .top-actions{
+    gap:3px;
+  }
+}
+
+@media (max-height:500px){
+  .topbar{
+    height:calc(52px + env(safe-area-inset-top));
+  }
+  .screen{
+    padding:calc(62px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  }
+  .mega-title{
+    font-size:clamp(30px,7vw,54px);
+    line-height:.88;
+  }
+  .subtitle{
+    margin:8px 0 12px;
+    font-size:14px;
+  }
+  .hero-buttons,.row-actions{
+    margin-top:14px;
+  }
+  .chat-head{
+    height:48px;
+    padding:0 14px;
+  }
+  .question-zone{
+    padding:14px 16px;
+  }
+  .question-zone h3{
+    font-size:18px;
+    margin:10px 0;
+  }
+  .chat-bubble{
+    padding:12px 14px;
+    font-size:16px;
+    margin-bottom:12px;
+  }
+  .answer-btn{
+    min-height:52px;
+    padding:10px 12px;
+  }
+  .boss-monster{
+    min-height:180px;
+  }
+  .boss-core{
+    width:110px;
+    height:110px;
+    font-size:56px;
+  }
+  .boss-question{
+    padding:16px;
+  }
+  .boss-question h3{
+    font-size:20px;
+    margin:10px 0 6px;
+  }
+  .modal{
+    padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  }
+  .modal-card{
+    padding:18px;
+    max-height:calc(94dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}

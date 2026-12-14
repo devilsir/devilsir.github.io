@@ -3,7 +3,7 @@
 // carregamento dos modelos glTF e o "boot" (Nível 0 de fundo no menu).
 // =============================================================================
 import { game } from './context.js';
-import { setupQuality } from './renderer.js';
+import { setupQuality, isTouch } from './renderer.js';
 import { rt, $ } from './runtime.js';
 import { newGame, resumeGame, goToMenu, setState, refreshMenuButtons, skipIntroFromPause } from './flow.js';
 import { respawn } from './death.js';
@@ -21,6 +21,9 @@ export function bindMenus() {
       document.querySelectorAll('[data-quality]').forEach((o) => o.classList.toggle('active', o === b));
     })
   );
+  if (isTouch()) {
+    document.querySelectorAll('[data-quality]').forEach((b) => b.classList.toggle('active', b.dataset.quality === 'low'));
+  }
   $('enter-btn').disabled = true;
   $('enter-btn').addEventListener('click', () => {
     if (!rt.modelsReady) return;

@@ -7,9 +7,32 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 import { flashlightCookie } from '../engine/textures/index.js';
 import { createPostFX } from '../engine/postprocessing.js';
 
+export const isTouch = () =>
+  typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse), (hover: none)').matches);
+
 export const QUALITY = {
-  low: { key: 'low', pixelRatio: 1, texSize: 384, shadowSize: 512, shadowType: THREE.BasicShadowMap, bloom: false, msaa: 0, poolLights: 6, anisotropy: 4 },
-  high: { key: 'high', pixelRatio: Math.min(window.devicePixelRatio || 1, 1.75), texSize: 768, shadowSize: 1024, shadowType: THREE.PCFShadowMap, bloom: true, msaa: 4, poolLights: 10, anisotropy: 16 },
+  low: {
+    key: 'low',
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 1.0),
+    texSize: 384,
+    shadowSize: 512,
+    shadowType: THREE.BasicShadowMap,
+    bloom: false,
+    msaa: 0,
+    poolLights: isTouch() ? 4 : 6,
+    anisotropy: 4,
+  },
+  high: {
+    key: 'high',
+    pixelRatio: Math.min(window.devicePixelRatio || 1, isTouch() ? 1.15 : 1.75),
+    texSize: 768,
+    shadowSize: isTouch() ? 512 : 1024,
+    shadowType: THREE.PCFShadowMap,
+    bloom: !isTouch(),
+    msaa: isTouch() ? 0 : 4,
+    poolLights: isTouch() ? 6 : 10,
+    anisotropy: isTouch() ? 4 : 16,
+  },
 };
 
 export const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -71,8 +94,22 @@ export function setupQuality(game, key) {
   game.postfx.setVHS(game.vhsOn);
 }
 
-window.addEventListener('resize', () => {
+const _touchEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+/** Rotação de câmera por toque (drag-to-look) sem PointerLock. */
+export function rotateLook(dx, dy) {
+  const sens = 0.0042 * (controls.pointerSpeed || 0.9);
+  _touchEuler.setFromQuaternion(lookPivot.quaternion, 'YXZ');
+  _touchEuler.y -= dx * sens;
+  _touchEuler.x = Math.max(-1.52, Math.min(1.52, _touchEuler.x - dy * sens));
+  lookPivot.quaternion.setFromEuler(_touchEuler);
+}
+
+function handleResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-});
+}
+
+window.addEventListener('resize', handleResize);
+window.addEventListener('orientationchange', () => setTimeout(handleResize, 160));

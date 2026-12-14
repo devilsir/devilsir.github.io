@@ -1,5 +1,8 @@
 const app = document.getElementById('app')
 const loading = document.getElementById('loading')
+const uiPanel = document.getElementById('ui')
+const uiToggleBtn = document.getElementById('ui-toggle')
+const hintEl = document.getElementById('hint')
 const modelSelect = document.getElementById('modelSelect')
 const animationSelect = document.getElementById('animationSelect')
 const searchInput = document.getElementById('search')
@@ -21,14 +24,47 @@ const speedRange = document.getElementById('speedRange')
 const currentAnimBadge = document.getElementById('currentAnimBadge')
 const currentFxBadge = document.getElementById('currentFxBadge')
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+const isTouchDevice = Boolean(
+  (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+  (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024)
+)
+const isMobile = isTouchDevice || window.innerWidth <= 900 || window.innerHeight <= 500
+
+function setUiCollapsed(collapsed) {
+  document.body.classList.toggle('ui-collapsed', collapsed)
+  if (uiPanel) uiPanel.setAttribute('aria-hidden', String(collapsed))
+  if (uiToggleBtn) {
+    uiToggleBtn.setAttribute('aria-expanded', String(!collapsed))
+    uiToggleBtn.textContent = collapsed ? '⚙ Controles' : '✕ Fechar'
+  }
+}
+
+if (uiToggleBtn) {
+  uiToggleBtn.addEventListener('click', () => {
+    setUiCollapsed(!document.body.classList.contains('ui-collapsed'))
+  })
+}
+setUiCollapsed(window.innerWidth <= 900 || window.innerHeight <= 500)
+if (isTouchDevice && hintEl) {
+  hintEl.textContent = 'Arraste para girar · Pinça para zoom. Toque em Controles para trocar personagem, cenário, iluminação e efeitos.'
+}
+
+function getTargetPixelRatio() {
+  const dpr = window.devicePixelRatio || 1
+  if (isMobile) return Math.min(dpr, performanceMode ? 1.0 : 1.15)
+  return Math.min(dpr, performanceMode ? 0.85 : 2)
+}
+
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, alpha: true, powerPreference: isMobile ? 'default' : 'high-performance' })
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 2))
 renderer.setSize(window.innerWidth, window.innerHeight)
 if ('outputEncoding' in renderer && THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding
 if ('toneMapping' in renderer && THREE.ACESFilmicToneMapping) renderer.toneMapping = THREE.ACESFilmicToneMapping
 if ('toneMappingExposure' in renderer) renderer.toneMappingExposure = 0.84
-renderer.shadowMap.enabled = true
+renderer.shadowMap.enabled = !isMobile
 renderer.shadowMap.type = THREE.PCFSoftShadowMap
+renderer.domElement.style.touchAction = 'none'
 app.appendChild(renderer.domElement)
 
 const scene = new THREE.Scene()
@@ -71,7 +107,10 @@ function resetCameraView() {
 
 function applyQualityMode(mode) {
   performanceMode = mode === 'performance'
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, performanceMode ? 0.85 : 2))
+  if (qualityModeSelect && qualityModeSelect.value !== (performanceMode ? 'performance' : 'normal')) {
+    qualityModeSelect.value = performanceMode ? 'performance' : 'normal'
+  }
+  renderer.setPixelRatio(getTargetPixelRatio())
   renderer.shadowMap.enabled = !performanceMode
   key.castShadow = !performanceMode
   if (!performanceMode) {
@@ -110,13 +149,40 @@ function stabilizeCharacterOnPlatform() {
   modelPivot.position.z -= tmpVecA.z
 }
 
+const activePointers = new Map()
+let pinchLastDist = 0
+
+function getTwoPointerDistance() {
+  const pts = [...activePointers.values()]
+  if (pts.length < 2) return 0
+  return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+}
+
 renderer.domElement.addEventListener('pointerdown', event => {
-  cameraControl.dragging = true
-  cameraControl.lastX = event.clientX
-  cameraControl.lastY = event.clientY
-  renderer.domElement.setPointerCapture(event.pointerId)
+  activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+  try { renderer.domElement.setPointerCapture(event.pointerId) } catch (e) {}
+  if (activePointers.size === 1) {
+    cameraControl.dragging = true
+    cameraControl.lastX = event.clientX
+    cameraControl.lastY = event.clientY
+    pinchLastDist = 0
+  } else if (activePointers.size >= 2) {
+    cameraControl.dragging = false
+    pinchLastDist = getTwoPointerDistance()
+  }
 })
 renderer.domElement.addEventListener('pointermove', event => {
+  if (!activePointers.has(event.pointerId)) return
+  activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+  if (activePointers.size >= 2) {
+    const dist = getTwoPointerDistance()
+    if (pinchLastDist > 0 && dist > 0) {
+      const scale = pinchLastDist / dist
+      cameraControl.targetDistance = Math.max(1.25, Math.min(7.8, cameraControl.targetDistance * scale))
+    }
+    pinchLastDist = dist
+    return
+  }
   if (!cameraControl.dragging) return
   const dx = event.clientX - cameraControl.lastX
   const dy = event.clientY - cameraControl.lastY
@@ -126,10 +192,26 @@ renderer.domElement.addEventListener('pointermove', event => {
   cameraControl.targetPitch -= dy * 0.0046
   cameraControl.targetPitch = Math.max(-0.52, Math.min(0.78, cameraControl.targetPitch))
 })
-renderer.domElement.addEventListener('pointerup', event => {
-  cameraControl.dragging = false
+function endPointerInteraction(event) {
+  activePointers.delete(event.pointerId)
   try { renderer.domElement.releasePointerCapture(event.pointerId) } catch (e) {}
-})
+  if (activePointers.size === 1) {
+    const remaining = [...activePointers.values()][0]
+    cameraControl.lastX = remaining.x
+    cameraControl.lastY = remaining.y
+    cameraControl.dragging = true
+    pinchLastDist = 0
+  } else if (activePointers.size >= 2) {
+    cameraControl.dragging = false
+    pinchLastDist = getTwoPointerDistance()
+  } else {
+    cameraControl.dragging = false
+    pinchLastDist = 0
+  }
+}
+renderer.domElement.addEventListener('pointerup', endPointerInteraction)
+renderer.domElement.addEventListener('pointercancel', endPointerInteraction)
+renderer.domElement.addEventListener('lostpointercapture', endPointerInteraction)
 renderer.domElement.addEventListener('wheel', event => {
   event.preventDefault()
   cameraControl.targetDistance += event.deltaY * 0.0021
@@ -2740,10 +2822,21 @@ function animationMatchesSearch(name, query) {
   return normalizeName(name).includes(query) || normalizeName(label).includes(query)
 }
 
+function getDefaultInitialModelKey() {
+  const catalog = getModelCatalog()
+  if (isMobile) {
+    if (catalog.some(entry => entry.key === 'devilsir_wow')) return 'devilsir_wow'
+    if (catalog.some(entry => entry.key === 'devilsir_runescape')) return 'devilsir_runescape'
+  }
+  if (catalog.some(entry => entry.key === 'lucas')) return 'lucas'
+  return catalog[0] ? catalog[0].key : 'lucas'
+}
+
 function populateModelSelect() {
   if (!modelSelect) return
   const catalog = getModelCatalog()
-  const previousValue = modelSelect.value || 'lucas'
+  const fallbackKey = getDefaultInitialModelKey()
+  const previousValue = modelSelect.value || fallbackKey
   modelSelect.innerHTML = ''
   for (const entry of catalog) {
     const option = document.createElement('option')
@@ -2753,8 +2846,8 @@ function populateModelSelect() {
   }
   if ([...modelSelect.options].some(option => option.value === previousValue)) {
     modelSelect.value = previousValue
-  } else if ([...modelSelect.options].some(option => option.value === 'lucas')) {
-    modelSelect.value = 'lucas'
+  } else if ([...modelSelect.options].some(option => option.value === fallbackKey)) {
+    modelSelect.value = fallbackKey
   }
 }
 
@@ -4639,15 +4732,41 @@ speedRange.addEventListener('input', () => {
   }
 })
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight
+function handleViewportResize() {
+  const w = window.innerWidth || 1
+  const h = window.innerHeight || 1
+  camera.aspect = w / h
   camera.updateProjectionMatrix()
-  renderer.setSize(window.innerWidth, window.innerHeight)
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, performanceMode ? 0.85 : 2))
+  renderer.setSize(w, h)
+  renderer.setPixelRatio(getTargetPixelRatio())
+}
+window.addEventListener('resize', handleViewportResize)
+window.addEventListener('orientationchange', () => {
+  handleViewportResize()
+  setTimeout(handleViewportResize, 160)
+})
+
+let animationFrameId = 0
+function scheduleAnimate() {
+  if (document.hidden || animationFrameId) return
+  animationFrameId = requestAnimationFrame(animate)
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (animationFrameId) {
+      cancelAnimationFrame(animationFrameId)
+      animationFrameId = 0
+    }
+  } else {
+    clock.getDelta()
+    scheduleAnimate()
+  }
 })
 
 function animate() {
-  requestAnimationFrame(animate)
+  animationFrameId = 0
+  if (document.hidden) return
+  scheduleAnimate()
   const dt = Math.min(clock.getDelta(), 0.05)
   if (mixer && playState) mixer.update(dt)
   updatePetAnimations(dt)
@@ -4670,8 +4789,9 @@ resetCameraView()
 applyEnvironmentScene(sceneModeSelect ? sceneModeSelect.value : 'studio')
 applyLightingMode(lightingModeSelect ? lightingModeSelect.value : 'auto')
 applyAmbienceMode(ambienceModeSelect ? ambienceModeSelect.value : 'full')
-applyQualityMode(qualityModeSelect ? qualityModeSelect.value : 'normal')
+const initialQualityMode = isMobile ? 'performance' : (qualityModeSelect ? qualityModeSelect.value : 'normal')
+applyQualityMode(initialQualityMode)
 applyPetMovementMode(petMovementModeSelect ? petMovementModeSelect.value : 'inPlace')
 updateModelSpecificControls()
-loadSelectedModel(modelSelect && modelSelect.value ? modelSelect.value : 'lucas')
-animate()
+loadSelectedModel(modelSelect && modelSelect.value ? modelSelect.value : getDefaultInitialModelKey())
+scheduleAnimate()

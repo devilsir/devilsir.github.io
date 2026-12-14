@@ -163,3 +163,125 @@
 #rpg.rs-skill-overlay .cs-panel-head>div{min-width:0}
 #rpg.rs-skill-overlay .cs-panel-head .cs-close{position:static;inset:auto;display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;margin:0;line-height:1;font:24px/1 Arial,sans-serif;touch-action:manipulation;overflow:hidden}
 #rpg.rs-skill-overlay .cs-panel-head .cs-close:hover{background:#76543a;color:#fff2c9}
+
+/* === Mobile Safe-Areas, Cascade Resolution, Touch Targets & Short Landscape === */
+html,body{overscroll-behavior:none}
+#game-shell{overflow:hidden!important}
+#topbar{
+  padding-top:env(safe-area-inset-top,0px);
+  padding-left:max(10px,env(safe-area-inset-left,0px));
+  padding-right:max(10px,env(safe-area-inset-right,0px));
+  height:calc(48px + env(safe-area-inset-top,0px));
+}
+#game-shell .right-tools{
+  min-width:0;
+  overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+#game-shell .right-tools::-webkit-scrollbar{display:none}
+#game-shell .right-tools button{flex:0 0 auto}
+#hud{top:calc(65px + env(safe-area-inset-top,0px));left:max(18px,env(safe-area-inset-left,0px))}
+#game-shell #mini{top:calc(66px + env(safe-area-inset-top,0px));right:env(safe-area-inset-right,0px)}
+#skillbar{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+#potion-tray{bottom:calc(18px + env(safe-area-inset-bottom,0px));left:max(12px,env(safe-area-inset-left,0px))}
+#game-shell.rs-talking #mobile{opacity:.2;pointer-events:none}
+
+@media(pointer:coarse),(hover:none),(max-width:760px){
+  #mobile{
+    display:flex!important;
+    left:max(10px,env(safe-area-inset-left,0px));
+    right:max(10px,env(safe-area-inset-right,0px));
+    bottom:calc(88px + env(safe-area-inset-bottom,0px));
+  }
+  #dialogueClose{width:40px;height:40px;font-size:22px;line-height:38px;top:4px;right:4px}
+  #quest{padding-right:44px}
+  #questFold{width:38px;height:38px;font-size:20px;right:4px;top:4px}
+  #maps .atlas-zoom button{width:42px;height:42px;min-width:42px;min-height:42px;font-size:20px}
+  #maps .atlas-close,.cs-panel-head .cs-close,#rpg.rs-skill-overlay .cs-panel-head .cs-close,.panel .close{
+    width:42px;height:42px;min-width:42px;min-height:42px;flex:0 0 42px;display:grid;place-items:center;
+  }
+  #arc-instance-panel{
+    top:calc(86px + env(safe-area-inset-top,0px));
+    bottom:auto;
+    right:max(8px,env(safe-area-inset-right,0px));
+  }
+}
+
+@media(max-width:760px){
+  #topbar{height:calc(52px + env(safe-area-inset-top,0px));gap:8px;padding:env(safe-area-inset-top,0px) max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+  #game-shell #rpg.rs-live.rs-skill-overlay{
+    top:calc(54px + env(safe-area-inset-top,0px));
+    bottom:calc(146px + env(safe-area-inset-bottom,0px));
+    right:env(safe-area-inset-right,0px);
+    width:min(272px,calc(100vw - 12px));
+    max-height:calc(100dvh - 204px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  }
+  #game-shell #dialogue{
+    bottom:calc(74px + env(safe-area-inset-bottom,0px))!important;
+    width:calc(100% - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))!important;
+  }
+  #game-shell #dialogue .dialogue-panel{padding-right:48px}
+}
+
+@media(max-width:700px){
+  #potion-tray{bottom:calc(76px + env(safe-area-inset-bottom,0px));left:max(8px,env(safe-area-inset-left,0px))}
+  #mobile{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
+}
+
+@media(max-width:650px){
+  #topbar{gap:6px}
+  #brand{flex:0 0 auto;font-size:10px}
+  #game-shell .right-tools{flex:1 1 auto;margin-left:auto;justify-content:flex-start;gap:4px;padding:2px 0}
+  #game-shell .right-tools button{min-width:34px;width:34px;height:34px;padding:4px!important;display:grid;place-items:center}
+  #game-shell .right-tools button#btnEditor{min-width:34px!important;width:34px;font-size:0!important;gap:0;padding:4px!important}
+  #game-shell #mini,#game-shell #mini:not(.hidden){display:none!important}
+  #hud{top:calc(54px + env(safe-area-inset-top,0px));left:max(6px,env(safe-area-inset-left,0px));transform:scale(.66);transform-origin:top left}
+  #quest{top:calc(132px + env(safe-area-inset-top,0px));left:max(6px,env(safe-area-inset-left,0px));max-width:min(240px,calc(100vw - 150px))}
+  #biome-climate{top:calc(56px + env(safe-area-inset-top,0px));right:max(6px,env(safe-area-inset-right,0px));max-width:min(130px,36vw)}
+  #skillbar{bottom:calc(8px + env(safe-area-inset-bottom,0px));left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px))}
+  #menu{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(18px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+  .cs-menu-copy{position:relative;left:auto;top:auto;width:100%;max-width:520px;margin:0 auto}
+  .cs-menu-footer{position:relative;left:auto;right:auto;bottom:auto;margin:20px auto 0;max-width:520px;flex-wrap:wrap;gap:8px}
+  #maps #atlas-interior{display:inline-flex!important;max-width:155px;min-height:36px}
+}
+
+@media(max-width:460px){
+  #maps .atlas-side{max-height:190px}
+  #maps #atlas-open-dest{grid-column:1/-1}
+}
+
+@media(max-width:440px){
+  #brand{display:none}
+}
+
+@media(max-height:500px){
+  #topbar{height:calc(40px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+  #game-shell .right-tools button{width:32px;height:32px;min-width:32px;padding:3px!important}
+  #hud{top:calc(42px + env(safe-area-inset-top,0px));transform:scale(.56);transform-origin:top left}
+  #quest{top:calc(104px + env(safe-area-inset-top,0px));transform:scale(.76);transform-origin:top left}
+  #biome-climate{top:calc(42px + env(safe-area-inset-top,0px));font-size:8px;padding:3px 7px}
+  #game-shell #mini,#game-shell #mini:not(.hidden){display:none!important}
+  #skillbar{bottom:calc(4px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) scale(.72);transform-origin:center bottom}
+  #potion-tray{bottom:calc(52px + env(safe-area-inset-bottom,0px));transform:scale(.78);transform-origin:bottom left}
+  #mobile{
+    bottom:calc(56px + env(safe-area-inset-bottom,0px))!important;
+    left:max(10px,env(safe-area-inset-left,0px));
+    right:max(10px,env(safe-area-inset-right,0px));
+  }
+  #mobile button{width:46px;height:44px;font-size:15px}
+  #arc-instance-panel{top:calc(44px + env(safe-area-inset-top,0px));bottom:auto;width:136px;padding:6px;font-size:9px}
+  #game-shell #rpg.rs-live.rs-skill-overlay{
+    top:calc(42px + env(safe-area-inset-top,0px));
+    bottom:calc(6px + env(safe-area-inset-bottom,0px));
+    max-height:calc(100dvh - 50px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  }
+  #game-shell #dialogue{bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}
+  #game-shell #dialogue .dialogue-panel{max-height:66dvh;min-height:112px}
+  #menu{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(12px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+  .cs-menu-copy{position:relative;left:auto;top:auto;width:min(540px,100%);margin:0}
+  .cs-menu-footer{position:relative;left:auto;right:auto;bottom:auto;margin-top:14px}
+  #maps .atlas-panel{max-height:calc(100dvh - 12px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+  #maps .atlas-header{padding:6px 12px}
+  #maps .atlas-tabs{padding:5px 8px}
+}

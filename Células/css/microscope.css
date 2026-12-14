@@ -282,10 +282,42 @@
 
 @media (max-width: 560px) {
   .ocular-wrap { width: 56%; right: 0.45rem; }
+  .viewport:has(.scene-heading.is-collapsed) .ocular-wrap { top: 0.65rem; }
   .em-screen-wrap { width: 48%; }
   .ocular-title, .ocular-status,
   .em-screen-wrap .ocular-title, .em-screen-wrap .ocular-status {
     font-size: 0.59rem;
     padding: 0.24rem 0.36rem;
+  }
+}
+
+@media (max-height: 500px) {
+  .ocular-wrap {
+    top: 0.45rem;
+    bottom: 0.45rem;
+    right: max(0.5rem, env(safe-area-inset-right));
+    width: min(44%, 260px);
+    gap: 0.2rem;
+  }
+  .ocular-wrap canvas {
+    max-height: calc(100% - 3.3rem);
+    border-width: 4px;
+  }
+  .em-screen-wrap {
+    top: 0.45rem;
+    bottom: 0.45rem;
+    width: min(44%, 280px);
+  }
+  .bench-preview {
+    top: auto;
+    bottom: 0.45rem;
+    right: max(0.5rem, env(safe-area-inset-right));
+    width: 132px;
+  }
+}
+
+@media (pointer: coarse) {
+  .lens-buttons button {
+    min-height: 40px;
   }
 }

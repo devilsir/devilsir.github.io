@@ -189,11 +189,11 @@ export class BuildSystem {
     const inv = this.game.inventory;
     const free = this.free;
     const cur = PIECES[this.sel];
-    const tabs = CATEGORIES.map((c) => `<span class="${c.id === cur.cat ? 'on' : ''}">${c.name}</span>`).join('');
+    const tabs = CATEGORIES.map((c) => `<span data-bb-cat="${c.id}" class="${c.id === cur.cat ? 'on' : ''}">${c.name}</span>`).join('');
     const list = this._catPieces()
       .map((p, k) => {
         const ok = free || inv.hasAll(p.cost);
-        return `<div class="piece ${p === cur ? 'sel' : ''} ${ok ? '' : 'poor'}"><kbd>${k + 1}</kbd><b>${p.name}</b><small>${free ? 'grátis' : costText(p.cost)}</small></div>`;
+        return `<div data-bb-idx="${k}" class="piece ${p === cur ? 'sel' : ''} ${ok ? '' : 'poor'}"><kbd>${k + 1}</kbd><b>${p.name}</b><small>${free ? 'grátis' : costText(p.cost)}</small></div>`;
       })
       .join('');
     const res = free
@@ -205,6 +205,25 @@ export class BuildSystem {
       <div class="bb-desc">${cur.desc || ''}</div>
       <div class="res-row">${res}</div>
       <div class="bb-help"><kbd>Clique</kbd> construir · <kbd>R</kbd> girar · <kbd>G</kbd> desmontar · <kbd>B</kbd> sair</div>`;
+    if (!this._hudTapBound) {
+      this._hudTapBound = true;
+      this.hud.addEventListener('pointerdown', (e) => {
+        const tab = e.target.closest('[data-bb-cat]');
+        if (tab) {
+          e.preventDefault();
+          e.stopPropagation();
+          const idx = PIECES.findIndex((p) => p.cat === tab.dataset.bbCat);
+          if (idx >= 0) this.select(idx);
+          return;
+        }
+        const piece = e.target.closest('[data-bb-idx]');
+        if (piece) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.selectInCat(Number(piece.dataset.bbIdx));
+        }
+      });
+    }
   }
 
   // ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 import { jsx, jsxs } from "react/jsx-runtime";
 import { useRef, useState } from "react";
 import { Download, Film, X } from "lucide-react";
-import { downloadBlob, recordVideoWebM } from "../engine/exporter.js";
+import { downloadBlob, getSupportedVideoFormat, recordVideoWebM } from "../engine/exporter.js";
 import { renderSceneWithTransition, renderSingleScene } from "../engine/renderer.js";
 import { voiceClips } from "../engine/sceneAudio.js";
 import {
@@ -28,6 +28,8 @@ function ExportModal({
   const exportScenes = scope === "sequence" ? scenes : [activeScene];
   const hasVoices = exportScenes.some((scene) => voiceClips(scene).some((clip) => clip.start < Math.max(1, scene.duration)));
   const durationSeconds = scope === "sequence" ? getTotalDuration(scenes) : Math.max(1, activeScene.duration);
+  const detectedFormat = getSupportedVideoFormat(hasVoices && includeVoices);
+  const formatLabel = detectedFormat?.label ?? "WebM";
   const handleStartExport = async () => {
     if (abortRef.current) return;
     setIsExporting(true);
@@ -65,7 +67,9 @@ function ExportModal({
           }
         }
       });
-      const filename = scope === "sequence" ? "sumimotion-historia-completa.webm" : `sumimotion-${activeScene.presetId}.webm`;
+      const isMp4 = (blob.type || detectedFormat?.mimeType || "").toLowerCase().includes("mp4");
+      const ext = isMp4 ? "mp4" : "webm";
+      const filename = scope === "sequence" ? `sumimotion-historia-completa.${ext}` : `sumimotion-${activeScene.presetId}.${ext}`;
       downloadBlob(blob, filename);
       setCompletedMsg(`Arquivo ${filename} baixado com sucesso.`);
     } catch (err) {
@@ -156,7 +160,7 @@ function ExportModal({
             ] })
           ] }),
           /* @__PURE__ */ jsxs("div", { className: "space-y-2", children: [
-            /* @__PURE__ */ jsx("span", { className: "text-xs font-medium text-[#CFC6B8]", children: "Resolu\xE7\xE3o (WebM \xB7 30 fps)" }),
+            /* @__PURE__ */ jsx("span", { className: "text-xs font-medium text-[#CFC6B8]", children: `Resolu\xE7\xE3o (${formatLabel} \xB7 30 fps)` }),
             /* @__PURE__ */ jsx("div", { className: "grid grid-cols-2 gap-2", children: [
               { id: "720p", label: "HD 1280 \xD7 720" },
               { id: "1080p", label: "Full HD 1920 \xD7 1080" }
@@ -175,7 +179,7 @@ function ExportModal({
           jsxs("div", { className:"studio-export-voice", children:[
             jsxs("label", { className: "studio-export-audio", children: [
               jsx("input", { type: "checkbox", checked: hasVoices && includeVoices, disabled: isExporting || !hasVoices, "aria-describedby":hasVoices ? undefined : "studio-export-no-voices", onChange: (event) => setIncludeVoices(event.target.checked) }),
-              "Incluir vozes no WebM"
+              `Incluir vozes no ${formatLabel}`
             ] }),
             !hasVoices && jsx("p",{id:"studio-export-no-voices",children:"Não há áudio de voz nas cenas selecionadas. Adicione-o em Texto e vozes."})
           ] }),

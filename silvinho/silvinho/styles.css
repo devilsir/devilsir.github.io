@@ -32,7 +32,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff35b; outline-
 .game-shell {
   width: min(1500px, 100%);
   margin: 0 auto;
-  padding: 12px 16px 18px;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
 .show-header {
@@ -138,7 +138,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff35b; outline-
 }
 .puzzle-board {
   display: grid;
-  grid-template-columns: repeat(14, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--puzzle-cols, 14), minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(68px, 1fr));
   gap: 4px;
   min-height: 224px;
@@ -405,6 +405,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff35b; outline-
   display: block;
   width: 100%;
   height: 100%;
+  cursor: pointer;
+  touch-action: manipulation;
   filter: drop-shadow(0 18px 15px rgba(0,0,0,.38));
 }
 .wheel-pointer {
@@ -437,8 +439,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff35b; outline-
   position: fixed;
   z-index: 30;
   left: 50%;
-  bottom: 22px;
+  bottom: max(18px, env(safe-area-inset-bottom));
   transform: translate(-50%, 16px);
+  max-width: calc(100vw - 24px);
+  text-align: center;
   opacity: 0;
   pointer-events: none;
   padding: 11px 17px;
@@ -462,20 +466,24 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff35b; outline-
   .wheel-stage { width: min(100%, 410px); margin-top: 0; align-self: center; }
 }
 @media (max-width: 760px) {
-  .game-shell { padding: 8px; }
+  .game-shell { padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
   .show-header { height: auto; grid-template-columns: 1fr 1fr; gap: 8px; }
   .show-logo { grid-column: 1 / -1; grid-row: 1; }
   .show-logo strong { font-size: 38px; }
   .round-lights { gap: 8px; }
   .round-light { width: 43px; height: 43px; }
-  .puzzle-board { grid-template-rows: repeat(3, minmax(46px, 1fr)); min-height: 170px; gap: 2px; padding: 7px; }
-  .puzzle-cell { font-size: 21px; }
-  .actions-row, .status-line, .solve-panel { grid-template-columns: 1fr; }
-  .keyboard { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-  .key { min-height: 38px; aspect-ratio: auto; }
+  .board-frame { padding: 10px 8px; border-width: 4px; }
+  .puzzle-board { grid-template-rows: repeat(3, minmax(40px, 1fr)); min-height: 140px; gap: 2px; padding: 5px; }
+  .puzzle-cell { font-size: clamp(11px, calc(70vw / var(--puzzle-cols, 14)), 21px); }
+  .status-line, .solve-panel { grid-template-columns: 1fr; }
+  .actions-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .actions-row .game-button--spin { grid-column: 1 / -1; }
+  body.is-multiplayer .actions-row .game-button--spin { grid-column: auto; }
+  .keyboard { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .key { min-height: 44px; aspect-ratio: auto; font-size: 15px; }
   .host-zone { grid-template-columns: 1fr; }
-  .host-stage { min-height: 390px; }
-  .wheel-stage { width: min(100%, 360px); }
+  .wheel-stage { width: min(100%, 340px); order: -1; }
+  .host-stage { min-height: clamp(260px, 42dvh, 360px); }
   .audio-orb { width: 92px; min-height: 102px; }
   .audio-orb img { width: 82px; height: 89px; }
   .audio-status { top: 109px; width: 96px; }
@@ -526,15 +534,20 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff35b; outline-
   position: fixed;
   z-index: 1000;
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   background: rgba(1, 17, 69, .82);
   backdrop-filter: blur(8px);
 }
 .player-setup.is-hidden { display: none; }
 .player-setup__card {
   width: min(560px, 100%);
+  margin: auto;
   padding: 28px;
   text-align: center;
   color: #102052;
@@ -677,14 +690,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff35b; outline-
   .viewer { inset: 46px 0 54px; }
 }
 @media (max-width: 760px) {
-  .player-count-grid { grid-template-columns: repeat(2, 1fr); }
+  .player-count-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .player-count-grid button { min-height: 82px; }
   .player-strip { justify-content: center; }
   .player-pill { min-width: calc(50% - 4px); }
-  .host-stage { min-height: 430px; }
+  .host-stage { min-height: clamp(260px, 42dvh, 360px); }
   .audio-orb { width: 86px; min-height: 94px; }
   .audio-orb img { width: 76px; height: 78px; }
-  .wheel-stage { width: min(100%, 350px); }
+  .wheel-stage { width: min(100%, 340px); }
 }
 
 /* V5 — audio orb alignment: label is mathematically centered over the orb. */
@@ -948,6 +961,7 @@ body.is-finale { overflow: hidden; }
   width: 100vw !important;
   max-width: none !important;
   height: 100vh !important;
+  height: 100dvh !important;
   margin: 0 !important;
   padding: 0 !important;
 }
@@ -1008,7 +1022,7 @@ body.is-finale { overflow: hidden; }
   inset: 42px 0 52px 0 !important;
 }
 @media (max-width: 1080px) {
-  .game-shell.is-wardrobe .host-stage { min-height: 540px !important; }
+  .game-shell.is-wardrobe .host-stage { min-height: clamp(260px, 44dvh, 380px) !important; height: clamp(260px, 44dvh, 380px) !important; }
 }
 
 /* V9 — guarda-roupa: menu compacto + preview 3D maior e sem esticar o canvas */
@@ -1090,10 +1104,11 @@ body.is-finale { overflow: hidden; }
 @media (max-width: 1080px) {
   .game-shell.is-wardrobe .host-zone {
     grid-template-columns: 1fr !important;
-    grid-template-rows: minmax(540px, 1fr) !important;
+    grid-template-rows: clamp(260px, 44dvh, 380px) !important;
   }
   .game-shell.is-wardrobe .host-stage {
-    min-height: 540px !important;
+    min-height: clamp(260px, 44dvh, 380px) !important;
+    height: clamp(260px, 44dvh, 380px) !important;
   }
 }
 
@@ -1267,13 +1282,41 @@ body.is-finale { overflow: hidden; }
 }
 
 @media (max-width: 760px) {
+  .wardrobe-edit-toggle {
+    min-height: 44px;
+  }
   .wardrobe-edit-targets,
   .wardrobe-edit-modes {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .wardrobe-edit-targets button,
+  .wardrobe-edit-modes button {
+    min-height: 44px;
+    font-size: 12px;
+    padding: 8px 10px;
+  }
   .wardrobe-edit-modes button.is-reset {
     margin-left: 0;
+  }
+  .game-shell.is-wardrobe .wardrobe-arrow {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .game-shell.is-wardrobe .wardrobe-picker {
+    grid-template-columns: 44px minmax(0, 1fr) 44px !important;
+  }
+}
+@media (pointer: coarse) {
+  .wardrobe-edit-targets button,
+  .wardrobe-edit-modes button {
+    min-height: 44px;
+    font-size: 12px;
+  }
+  .key {
+    min-height: 44px;
   }
 }
 
@@ -1284,15 +1327,20 @@ body.is-finale { overflow: hidden; }
   position: fixed;
   inset: 0;
   z-index: 120;
-  display: grid;
-  place-items: center;
-  padding: 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   background: rgba(0, 34, 112, .88);
   backdrop-filter: blur(8px);
 }
 .mode-menu.is-hidden { display: none; }
 .mode-menu__card {
   width: min(760px, 100%);
+  margin: auto;
   padding: 26px;
   color: #17316d;
   background: linear-gradient(180deg, #f7fbff 0%, #d6eaff 100%);
@@ -1371,7 +1419,7 @@ body.is-finale { overflow: hidden; }
 .multiplayer-server-field input {
   text-transform: none;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .multiplayer-connect__actions {
@@ -1395,11 +1443,12 @@ body.is-finale { overflow: hidden; }
 .multiplayer-connect__status.is-error { color: #b62536; }
 .mode-back {
   margin-top: 12px;
-  padding: 0;
+  min-height: 44px;
+  padding: 8px 4px;
   border: 0;
   color: #275392;
   background: transparent;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 1000;
   cursor: pointer;
 }
@@ -1655,5 +1704,108 @@ body.is-multiplayer.is-local-ready #wardrobeConfirmButton {
   .copy-invite-button {
     grid-column: 1 !important;
     justify-self: start !important;
+    min-height: 44px;
+    font-size: 11px;
+    padding: 8px 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  .board-frame {
+    padding: 8px 6px;
+    border-width: 3px;
+    clip-path: none;
+    box-shadow: inset 0 0 0 3px #8cc1ff, inset 0 0 0 6px #062e91, 0 6px 14px rgba(0,0,0,.22);
+  }
+  .puzzle-board {
+    grid-template-rows: repeat(3, minmax(34px, 1fr));
+    min-height: 116px;
+    gap: 1.5px;
+    padding: 4px;
+  }
+  .puzzle-cell {
+    font-size: clamp(11px, calc(70vw / var(--puzzle-cols, 14)), 19px);
+  }
+  .puzzle-cell.is-active {
+    border-width: 1px;
+  }
+  .mode-menu__card,
+  .player-setup__card {
+    padding: 18px 14px;
+  }
+  .mode-choice-grid > button {
+    min-height: 86px;
+    padding: 14px 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .player-count-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .player-count-grid button {
+    min-height: 74px;
+    font-size: 28px;
+  }
+}
+
+@media (max-height: 500px) {
+  .mode-menu,
+  .player-setup {
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+  .mode-menu__card,
+  .player-setup__card {
+    padding: 14px 16px;
+  }
+  .mode-menu__card h1,
+  .player-setup h1 {
+    margin: 8px 0 4px;
+    font-size: clamp(22px, 4.5vw, 34px);
+  }
+  .mode-menu__card > p,
+  .player-setup p {
+    margin: 0 0 12px;
+    font-size: 13px;
+  }
+  .mode-choice-grid > button {
+    min-height: 72px;
+    padding: 10px 12px;
+  }
+  .player-count-grid button {
+    min-height: 64px;
+    font-size: 24px;
+  }
+  .show-header {
+    height: auto;
+    padding: 6px 10px;
+    gap: 8px;
+  }
+  .show-logo strong {
+    font-size: 28px;
+  }
+  .round-light {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+  }
+  .puzzle-board {
+    grid-template-rows: repeat(3, minmax(34px, 1fr));
+    min-height: 112px;
+    padding: 5px;
+  }
+  .wheel-stage {
+    width: min(100%, 260px);
+  }
+  .host-stage {
+    min-height: clamp(200px, 52dvh, 290px);
+  }
+  .game-shell.is-wardrobe .host-zone {
+    grid-template-rows: clamp(210px, 54dvh, 300px) !important;
+  }
+  .game-shell.is-wardrobe .host-stage {
+    min-height: clamp(210px, 54dvh, 300px) !important;
+    height: clamp(210px, 54dvh, 300px) !important;
   }
 }

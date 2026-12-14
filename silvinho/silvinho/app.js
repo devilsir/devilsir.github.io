@@ -24,6 +24,7 @@ const solvePanel = $('#solvePanel');
 const solveInput = $('#solveInput');
 const confirmSolveButton = $('#confirmSolveButton');
 const wheelCanvas = $('#wheelCanvas');
+const wheelStage = $('.wheel-stage');
 const viewer = $('#viewer');
 const viewerHint = $('#viewerHint');
 const audioOrbButton = $('#audioOrbButton');
@@ -90,6 +91,28 @@ function setToast(message, kind = '') {
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+function isMobileDevice() {
+  return window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 760;
+}
+
+function isCompactViewport() {
+  return window.matchMedia('(max-width: 1080px)').matches;
+}
+
+function getRendererPixelRatio() {
+  return Math.min(window.devicePixelRatio || 1, isMobileDevice() ? 1.25 : 2);
+}
+
+function scrollWheelIntoViewIfMobile() {
+  if (!isCompactViewport() || !wheelStage || game.wardrobeActive || game.finale) return;
+  wheelStage.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function scrollBoardIntoViewIfMobile() {
+  if (!isCompactViewport() || !puzzleBoard || game.wardrobeActive || game.finale) return;
+  puzzleBoard.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // -----------------------------------------------------------------------------
@@ -1006,6 +1029,7 @@ function attachTransformToActiveAccessory() {
   if (!accessoryEditEnabled || !game.wardrobeActive) return;
   const object = equippedAccessories?.[activeEditCategory];
   if (!object) return;
+  updateTransformControlsSize();
   accessoryTransformControls.attach(object);
   accessoryTransformControls.setMode(activeTransformMode);
   accessoryTransformControls.setSpace(activeTransformMode === 'translate' ? 'world' : 'local');
@@ -1235,6 +1259,7 @@ function buildPuzzleBoard() {
 
   const cols = 14;
   const rows = 3;
+  puzzleBoard.style.setProperty('--puzzle-cols', String(cols));
   const lines = splitPhraseIntoLines(game.puzzle.phrase, cols, rows);
   const topPad = Math.max(0, Math.floor((rows - lines.length) / 2));
   const boardRows = Array.from({ length: rows }, () => Array(cols).fill(null));
@@ -1442,7 +1467,7 @@ function wheelSegments() {
 
 function drawWheel(angle = wheelAngle) {
   const segments = wheelSegments();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = getRendererPixelRatio();
   const cssSize = wheelCanvas.clientWidth || 340;
   const px = Math.max(320, Math.round(cssSize * dpr));
   if (wheelCanvas.width !== px || wheelCanvas.height !== px) {
@@ -1562,6 +1587,7 @@ function animateWheelSpin({
   wheelResult.textContent = 'girando...';
   phaseDisplay.textContent = sourcePlayerName ? `${sourcePlayerName}: girando a roleta` : 'segura!';
   syncControls();
+  scrollWheelIntoViewIfMobile();
 
   // Back-date the local animation when this event arrived late. This keeps
   // every browser at the same point of the spin instead of each starting at receipt time.
@@ -1679,37 +1705,103 @@ function finishWheelSpin(segment) {
     game.phase = 'letter';
     phaseDisplay.textContent = `vale ${segment.value} por letra`;
     setToast(`Vale ${segment.value} por letra`, 'good');
+    setTimeout(() => {
+      if (game.phase === 'letter' && !game.spinning) scrollBoardIntoViewIfMobile();
+    }, 550);
   }
 
   syncControls();
   pushMultiplayerSnapshot(segment.type === 'bankrupt' ? 'bankrupt' : segment.type === 'loseTurn' ? 'pass-turn' : 'wheel-value');
 }
 
-spinButton.addEventListener('click', spinWheel);
+spinButton.addEventListener('click', () => {
+  unlockMediaPlayback();
+  spinWheel();
+});
+wheelCanvas?.addEventListener('click', () => {
+  unlockMediaPlayback();
+  spinWheel();
+});
+wheelCanvas?.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.code === 'Space') {
+    event.preventDefault();
+    unlockMediaPlayback();
+    spinWheel();
+  }
+});
 
 // -----------------------------------------------------------------------------
 // Audio orb
 // -----------------------------------------------------------------------------
-let audio = null;
+const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+const sharedAudio = new Audio();
+sharedAudio.preload = 'none';
+sharedAudio.playsInline = true;
+let audio = sharedAudio;
 let lastAudioIndex = -1;
 let audioPlayToken = 0;
 let mediaUnlocked = false;
+let mediaUnlockPending = false;
+let unlockAudioCtx = null;
 
-function unlockMediaPlayback() {
-  if (mediaUnlocked) return;
-  mediaUnlocked = true;
-  // A tiny silent WAV is played during a real user gesture. This gives remote
-  // multiplayer audio a much better chance of being accepted later by autoplay policies.
-  try {
-    const silent = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
-    silent.volume = 0.001;
-    const promise = silent.play();
-    if (promise?.catch) promise.catch(() => {});
-  } catch (_) {}
+function detachMediaUnlockListeners() {
+  document.removeEventListener('touchend', unlockMediaPlayback, true);
+  document.removeEventListener('click', unlockMediaPlayback, true);
+  document.removeEventListener('pointerdown', unlockMediaPlayback, true);
+  document.removeEventListener('keydown', unlockMediaPlayback, true);
 }
 
-document.addEventListener('pointerdown', unlockMediaPlayback, { capture: true, once: true });
-document.addEventListener('keydown', unlockMediaPlayback, { capture: true, once: true });
+function unlockMediaPlayback() {
+  if (mediaUnlocked || mediaUnlockPending) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+      if (!unlockAudioCtx) unlockAudioCtx = new AudioCtx();
+      if (unlockAudioCtx.state === 'suspended') unlockAudioCtx.resume().catch(() => {});
+    }
+  } catch (_) {}
+
+  // If real audio is already playing, consider playback unlocked.
+  if (!sharedAudio.paused && sharedAudio.src && sharedAudio.src !== SILENT_WAV_DATA_URI) {
+    mediaUnlocked = true;
+    detachMediaUnlockListeners();
+    return;
+  }
+
+  mediaUnlockPending = true;
+  try {
+    const previousVolume = sharedAudio.volume;
+    sharedAudio.muted = true;
+    sharedAudio.volume = 0.001;
+    sharedAudio.src = SILENT_WAV_DATA_URI;
+    const promise = sharedAudio.play();
+    const onUnlocked = () => {
+      mediaUnlockPending = false;
+      mediaUnlocked = true;
+      detachMediaUnlockListeners();
+      if (sharedAudio.src !== SILENT_WAV_DATA_URI) return;
+      sharedAudio.pause();
+      try { sharedAudio.currentTime = 0; } catch (_) {}
+      sharedAudio.muted = false;
+      sharedAudio.volume = previousVolume > 0.01 ? previousVolume : 1;
+    };
+    const onFailed = () => {
+      mediaUnlockPending = false;
+      if (sharedAudio.src !== SILENT_WAV_DATA_URI) return;
+      sharedAudio.muted = false;
+      sharedAudio.volume = previousVolume > 0.01 ? previousVolume : 1;
+    };
+    if (promise?.then) promise.then(onUnlocked, onFailed);
+    else onUnlocked();
+  } catch (_) {
+    mediaUnlockPending = false;
+  }
+}
+
+document.addEventListener('touchend', unlockMediaPlayback, { capture: true });
+document.addEventListener('click', unlockMediaPlayback, { capture: true });
+document.addEventListener('pointerdown', unlockMediaPlayback, { capture: true });
+document.addEventListener('keydown', unlockMediaPlayback, { capture: true });
 
 function chooseAudioIndex(list) {
   if (list.length <= 1) return 0;
@@ -1738,17 +1830,16 @@ function playAudioSource(src, {
   const token = ++audioPlayToken;
   const absoluteSrc = new URL(src, window.location.href).href;
 
-  if (audio) {
-    audio.onended = null;
-    audio.onerror = null;
-    audio.pause();
-    try { audio.currentTime = 0; } catch (_) {}
-  }
-
-  audio = new Audio();
-  audio.preload = 'auto';
+  audio = sharedAudio;
+  mediaUnlockPending = false;
+  audio.onended = null;
+  audio.onerror = null;
+  audio.pause();
+  try { audio.currentTime = 0; } catch (_) {}
+  audio.muted = false;
+  audio.volume = 1;
+  audio.preload = 'none';
   audio.src = absoluteSrc;
-  audio.load();
 
   const who = sourcePlayerName || (sourcePlayerId ? multiplayerPlayerName(sourcePlayerId) : '');
   const label = prettyAudioName(src);
@@ -1758,8 +1849,11 @@ function playAudioSource(src, {
   impulseBoth(0.8);
 
   const started = audio.play();
-  if (started?.catch) {
-    started.catch((error) => {
+  if (started?.then) {
+    started.then(() => {
+      mediaUnlocked = true;
+      detachMediaUnlockListeners();
+    }).catch((error) => {
       if (token !== audioPlayToken) return;
       console.warn('[audio] reprodução bloqueada:', error);
       audioStatus.textContent = 'clique uma vez na página para liberar o áudio';
@@ -1848,7 +1942,7 @@ const renderer = new THREE.WebGLRenderer({
   stencil: true,
   powerPreference: 'high-performance',
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(getRendererPixelRatio());
 renderer.setClearColor(0x000000, 0);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1874,8 +1968,13 @@ controls.enableZoom = true;
 controls.minDistance = 0.9;
 controls.maxDistance = 4.2;
 
+function updateTransformControlsSize() {
+  if (!accessoryTransformControls) return;
+  accessoryTransformControls.setSize(isMobileDevice() ? 1.1 : 0.72);
+}
+
 accessoryTransformControls = new TransformControls(camera, renderer.domElement);
-accessoryTransformControls.setSize(0.72);
+updateTransformControlsSize();
 accessoryTransformControls.setMode(activeTransformMode);
 accessoryTransformControls.setSpace('world');
 scene.add(accessoryTransformControls.getHelper());
@@ -2035,8 +2134,9 @@ function resizeViewer({ refit = false } = {}) {
   const h = Math.max(1, Math.round(viewer.clientHeight));
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(getRendererPixelRatio());
   renderer.setSize(w, h, false);
+  updateTransformControlsSize();
 
   if (refit && modelRoot) {
     const bodyRoot = modelRoot.getObjectByName('ROOT') || modelRoot;
@@ -2218,8 +2318,31 @@ function rotateModelFromPointer(dx, dy, dtSeconds) {
   injectBreastPhysics(dx, dy, 1.45);
 }
 
+const activeViewerPointers = new Set();
+
+function cancelCustomViewerDrag() {
+  if (breastPointerDrag) {
+    try { renderer.domElement.releasePointerCapture?.(breastPointerDrag.pointerId); } catch (_) {}
+    breastPointerDrag = null;
+  }
+  if (modelRotationDrag) {
+    try { renderer.domElement.releasePointerCapture?.(modelRotationDrag.pointerId); } catch (_) {}
+    modelRotationDrag = null;
+  }
+  viewer.classList.remove('is-dragging');
+}
+
 function onPointerDown(event) {
-  if (event.button !== 0 || !modelRoot || accessoryEditEnabled || transformDragging) return;
+  if ((event.pointerType === 'mouse' && event.button !== 0) || !modelRoot || accessoryEditEnabled || transformDragging) return;
+  activeViewerPointers.add(event.pointerId);
+
+  // Two or more fingers: let OrbitControls handle native pinch-zoom without interference.
+  if (activeViewerPointers.size >= 2) {
+    cancelCustomViewerDrag();
+    controls.enabled = !transformDragging;
+    return;
+  }
+
   const hit = closestBreast(event);
   const now = performance.now();
 
@@ -2246,14 +2369,18 @@ function onPointerDown(event) {
     };
   }
 
-  controls.enabled = false;
+  // Keep OrbitControls enabled for touch so a 2nd finger can seamlessly start pinch-zoom
+  // (controls.enableRotate and controls.enablePan are already false).
+  if (event.pointerType === 'mouse') {
+    controls.enabled = false;
+  }
   viewer.classList.add('is-dragging');
   renderer.domElement.setPointerCapture?.(event.pointerId);
   event.preventDefault();
 }
 
 function onPointerMove(event) {
-  if (accessoryEditEnabled || transformDragging) return;
+  if (accessoryEditEnabled || transformDragging || activeViewerPointers.size >= 2) return;
   const now = performance.now();
 
   if (breastPointerDrag && event.pointerId === breastPointerDrag.pointerId) {
@@ -2288,12 +2415,18 @@ function onPointerMove(event) {
 }
 
 function finishDrag(event) {
+  if (event && event.pointerId !== undefined) {
+    activeViewerPointers.delete(event.pointerId);
+  } else {
+    activeViewerPointers.clear();
+  }
+
   if (breastPointerDrag && (!event || event.pointerId === breastPointerDrag.pointerId)) {
     const travel = Math.hypot(breastPointerDrag.totalX, breastPointerDrag.totalY);
     breastSim.energy = clamp(breastSim.energy + 0.20 + travel / 360, 0, 1.25);
     breastSim.releaseKick = Math.max(breastSim.releaseKick, 0.70 + Math.min(0.45, travel / 180));
     breastSim.targetEnergy = 0;
-    renderer.domElement.releasePointerCapture?.(breastPointerDrag.pointerId);
+    try { renderer.domElement.releasePointerCapture?.(breastPointerDrag.pointerId); } catch (_) {}
     breastPointerDrag = null;
   }
 
@@ -2303,12 +2436,12 @@ function finishDrag(event) {
     breastSim.energy = clamp(breastSim.energy + 0.18 + travel / 420 + angular * 0.02, 0, 1.25);
     breastSim.releaseKick = Math.max(breastSim.releaseKick, 0.65 + Math.min(0.5, travel / 190));
     breastSim.targetEnergy = 0;
-    renderer.domElement.releasePointerCapture?.(modelRotationDrag.pointerId);
+    try { renderer.domElement.releasePointerCapture?.(modelRotationDrag.pointerId); } catch (_) {}
     modelRotationDrag = null;
   }
 
-  controls.enabled = true;
-  viewer.classList.remove('is-dragging');
+  if (!transformDragging) controls.enabled = true;
+  if (!breastPointerDrag && !modelRotationDrag) viewer.classList.remove('is-dragging');
 }
 
 renderer.domElement.addEventListener('pointerdown', onPointerDown);
@@ -2577,7 +2710,7 @@ function startFinale({ remote = false } = {}) {
 
   if (audio) {
     audio.pause();
-    audio.currentTime = 0;
+    try { audio.currentTime = 0; } catch (_) {}
     audioOrbButton?.classList.remove('is-playing');
   }
 
@@ -2601,12 +2734,29 @@ function startFinale({ remote = false } = {}) {
     if (bodyRoot) fitCamera(bodyRoot);
   }, 120);
 
-  finalAudio = new Audio(config.finalAudio || '/private-media/silvinho/assets/audio/parabens-final.wav');
-  finalAudio.preload = 'auto';
+  finalAudio = sharedAudio;
+  finalAudio.onended = null;
+  finalAudio.onerror = null;
+  finalAudio.pause();
+  try { finalAudio.currentTime = 0; } catch (_) {}
+  finalAudio.muted = false;
+  finalAudio.volume = 1;
+  finalAudio.preload = 'none';
+  finalAudio.src = new URL(config.finalAudio || '/private-media/silvinho/assets/audio/parabens-final.wav', window.location.href).href;
   if (talkAction) talkAction.reset().play();
-  finalAudio.play().catch((error) => {
-    console.warn('Áudio final aguardando gesto do usuário:', error);
-  });
+  const tryPlayFinale = () => {
+    finalAudio.play().catch((error) => {
+      console.warn('Áudio final aguardando gesto do usuário:', error);
+      const resumeOnTap = () => {
+        document.removeEventListener('touchend', resumeOnTap, true);
+        document.removeEventListener('click', resumeOnTap, true);
+        finalAudio.play().catch(() => {});
+      };
+      document.addEventListener('touchend', resumeOnTap, { capture: true, once: true });
+      document.addEventListener('click', resumeOnTap, { capture: true, once: true });
+    });
+  };
+  tryPlayFinale();
   finalAudio.addEventListener('ended', () => talkAction?.stop(), { once: true });
 }
 const modelUrl = new URL(config.modelPath || '/private-media/silvinho/assets/model/silvio.glb', window.location.href).href;
@@ -2655,6 +2805,7 @@ loader.load(
 function renderLoop() {
   requestAnimationFrame(renderLoop);
   const dt = Math.min(clock.getDelta(), 1 / 20);
+  if (document.hidden) return;
 
   // Update the physics envelope first, then sample the authored jelly clips at
   // the current phase, then let the mixer evaluate Blink/Talk + chest together.

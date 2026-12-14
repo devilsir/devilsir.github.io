@@ -895,19 +895,33 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             gl.getExtension('WEBGL_lose_context')?.loseContext();
             return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
         })();
+        const isMobileDevice = (() => {
+            if (typeof window === 'undefined')
+                return false;
+            const coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+            const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+            return coarse || mobileUa || (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024);
+        })();
+        const isLowEndMobile = isMobileDevice &&
+            ((typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4) ||
+                (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 4));
+        const useKeyShadows = !isSoftwareGl && !isLowEndMobile;
+        const useSecondaryShadows = !isSoftwareGl && !isMobileDevice;
         const width = container.clientWidth || window.innerWidth;
         const height = container.clientHeight || window.innerHeight;
         const renderer = new THREE.WebGLRenderer({
-            antialias: !isSoftwareGl,
+            antialias: !isSoftwareGl && !isLowEndMobile,
             powerPreference: 'high-performance',
         });
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.18;
-        renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+        const dpr = window.devicePixelRatio || 1;
+        renderer.setPixelRatio(isSoftwareGl ? 1 : isMobileDevice ? Math.min(dpr, 1.25) : Math.min(dpr, 2));
         renderer.setSize(width, height);
-        renderer.shadowMap.enabled = !isSoftwareGl;
+        renderer.shadowMap.enabled = useKeyShadows;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.domElement.style.touchAction = 'none';
         container.innerHTML = '';
         container.appendChild(renderer.domElement);
         const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -938,9 +952,10 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
         scene.add(hemiLight);
         const keyLight = new THREE.DirectionalLight(0xfff0d1, 2.38);
         keyLight.position.set(6, 11, 7.5);
-        keyLight.castShadow = !isSoftwareGl;
-        keyLight.shadow.mapSize.width = 1024;
-        keyLight.shadow.mapSize.height = 1024;
+        keyLight.castShadow = useKeyShadows;
+        const keyShadowSize = isMobileDevice ? 512 : 1024;
+        keyLight.shadow.mapSize.width = keyShadowSize;
+        keyLight.shadow.mapSize.height = keyShadowSize;
         const d = 9;
         keyLight.shadow.camera.left = -d;
         keyLight.shadow.camera.right = d;
@@ -978,7 +993,7 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
         const stropheSpotLight = new THREE.SpotLight(0xfef3c7, 6.2, 22, Math.PI / 5.0, 0.68, 1.4);
         stropheSpotLight.position.set(0, 9.8, 3.6);
         stropheSpotLight.target = stropheSpotTarget;
-        stropheSpotLight.castShadow = !isSoftwareGl;
+        stropheSpotLight.castShadow = useSecondaryShadows;
         stropheSpotLight.shadow.mapSize.width = 1024;
         stropheSpotLight.shadow.mapSize.height = 1024;
         stropheSpotLight.shadow.bias = -0.0005;
@@ -986,10 +1001,10 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
         const flameLight = new THREE.PointLight(0xf59e0b, 1.6, 10, 2);
         flameLight.position.set(BUNSEN_X, 2.85, 0.2);
         scene.add(flameLight);
-        // Real Optical Depth-of-Field Post-Processing (BokehPass) on hardware GPUs (gracefully bypassed on Software WebGL)
+        // Real Optical Depth-of-Field Post-Processing (BokehPass) on desktop hardware GPUs (bypassed on Mobile & Software WebGL)
         let composer = null;
         let bokehPass = null;
-        if (!isSoftwareGl) {
+        if (!isSoftwareGl && !isMobileDevice) {
             composer = new EffectComposer(renderer);
             composer.addPass(new RenderPass(scene, camera));
             bokehPass = new BokehPass(scene, camera, {
@@ -2437,14 +2452,35 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
         if (!isSoftwareGl) {
             renderer.compile(scene, camera);
         }
-        // Raycasting for Tube / Bottle / Bunsen selection
+        // Raycasting for Tube / Bottle / Bunsen selection (primary pointer only; never fire on 2-finger pinch)
         const raycaster = new THREE.Raycaster();
         const pointer = new THREE.Vector2();
         let pointerDownPos = { x: 0, y: 0 };
+        let primaryPointerId = null;
+        let hadMultiTouch = false;
+        const activePointers = new Set();
         const onPointerDown = (e) => {
+            activePointers.add(e.pointerId);
+            if (activePointers.size > 1 || !e.isPrimary) {
+                hadMultiTouch = true;
+                return;
+            }
+            hadMultiTouch = false;
+            primaryPointerId = e.pointerId;
             pointerDownPos = { x: e.clientX, y: e.clientY };
         };
         const onPointerUp = (e) => {
+            activePointers.delete(e.pointerId);
+            const wasPrimary = e.isPrimary && primaryPointerId === e.pointerId;
+            if (activePointers.size === 0) {
+                primaryPointerId = null;
+            }
+            if (!wasPrimary || hadMultiTouch) {
+                if (activePointers.size === 0) {
+                    hadMultiTouch = false;
+                }
+                return;
+            }
             const dx = e.clientX - pointerDownPos.x;
             const dy = e.clientY - pointerDownPos.y;
             if (dx * dx + dy * dy > 36)
@@ -2461,33 +2497,70 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
                 }
             }
         };
+        const onPointerCancel = (e) => {
+            activePointers.delete(e.pointerId);
+            if (primaryPointerId === e.pointerId) {
+                primaryPointerId = null;
+            }
+            if (activePointers.size === 0) {
+                hadMultiTouch = false;
+            }
+        };
         renderer.domElement.addEventListener('pointerdown', onPointerDown);
         renderer.domElement.addEventListener('pointerup', onPointerUp);
+        renderer.domElement.addEventListener('pointercancel', onPointerCancel);
+        let orientationResizeTimer = null;
         const onResize = () => {
             if (!container)
                 return;
             const w = container.clientWidth || window.innerWidth;
             const h = container.clientHeight || window.innerHeight;
+            if (w <= 0 || h <= 0)
+                return;
+            const nextDpr = window.devicePixelRatio || 1;
+            renderer.setPixelRatio(isSoftwareGl ? 1 : isMobileDevice ? Math.min(nextDpr, 1.25) : Math.min(nextDpr, 2));
             camera.aspect = w / h;
             camera.updateProjectionMatrix();
             renderer.setSize(w, h);
             composer?.setSize(w, h);
         };
+        const onOrientationChange = () => {
+            onResize();
+            if (orientationResizeTimer !== null) {
+                window.clearTimeout(orientationResizeTimer);
+            }
+            orientationResizeTimer = window.setTimeout(onResize, 160);
+        };
         window.addEventListener('resize', onResize);
-        // Frame-Paced Render Loop
+        window.addEventListener('orientationchange', onOrientationChange);
+        // Frame-Paced Render Loop (pauses cleanly when tab/app is hidden)
         let frameId = 0;
         let isDisposed = false;
+        let isHiddenPaused = typeof document !== 'undefined' ? document.hidden : false;
         let lastTimeMs = performance.now();
         let elapsed = 0;
+        const onVisibilityChange = () => {
+            isHiddenPaused = document.hidden;
+            if (isHiddenPaused) {
+                cancelAnimationFrame(frameId);
+                clearTimeout(frameId);
+                frameId = 0;
+            }
+            else if (!isDisposed && !frameId) {
+                lastTimeMs = performance.now();
+                frameId = requestAnimationFrame(tick);
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
         function afterDraw(cb) {
-            if (isDisposed)
+            if (isDisposed || isHiddenPaused)
                 return;
             const gl = renderer.getContext();
             const sync = gl && gl.fenceSync ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null;
             if (gl && gl.flush)
                 gl.flush();
             const poll = () => {
-                if (isDisposed)
+                if (isDisposed || isHiddenPaused)
                     return;
                 const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
                 if (state === gl.UNSIGNALED) {
@@ -2502,7 +2575,7 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             frameId = window.setTimeout(poll, 5);
         }
         function tick() {
-            if (isDisposed)
+            if (isDisposed || isHiddenPaused)
                 return;
             const nowMs = performance.now();
             const dt = Math.min((nowMs - lastTimeMs) / 1000, 0.1);
@@ -3319,16 +3392,24 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
                 frameId = requestAnimationFrame(tick);
             }
         }
-        tick();
+        if (!isHiddenPaused) {
+            tick();
+        }
         return () => {
             isDisposed = true;
             cancelAnimationFrame(frameId);
             clearTimeout(frameId);
+            if (orientationResizeTimer !== null) {
+                window.clearTimeout(orientationResizeTimer);
+            }
             controls.removeEventListener('start', onControlStart);
             controls.dispose();
             window.removeEventListener('resize', onResize);
+            window.removeEventListener('orientationchange', onOrientationChange);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
             renderer.domElement.removeEventListener('pointerdown', onPointerDown);
             renderer.domElement.removeEventListener('pointerup', onPointerUp);
+            renderer.domElement.removeEventListener('pointercancel', onPointerCancel);
             composer?.dispose();
             renderer.dispose();
         };

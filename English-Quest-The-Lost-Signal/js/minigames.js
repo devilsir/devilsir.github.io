@@ -6,6 +6,7 @@
     const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]} return b;
   };
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const isCoarsePointer=()=>typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(pointer: coarse)').matches;
   class Runner{
     constructor(root,options){
       this.root=root; this.questions=options.questions||[]; this.meta=options.meta||{}; this.onComplete=options.onComplete||(()=>{});
@@ -33,7 +34,7 @@
       <p class="instruction">${this.instruction(q.type)}</p><h2 class="question">${esc(q.prompt)}</h2>
       ${s.portugueseSupport&&q.pt?`<p class="muted" lang="pt-BR">${esc(q.pt)}</p>`:''}`;
     }
-    instruction(type){return ({choice:'Choose the best answer.',sentence:'Build the sentence in the correct order.',match:'Connect each item to its pair.',order:'Put the events in the correct order.',room:'Drag the object to the correct place in the room.'})[type]||'Complete the challenge.'}
+    instruction(type){return ({choice:'Choose the best answer.',sentence:'Build the sentence in the correct order.',match:'Connect each item to its pair.',order:'Put the events in the correct order.',room:isCoarsePointer()?'Tap an object and tap a zone (or drag on desktop).':'Drag the object to the correct place in the room (or tap a zone).'})[type]||'Complete the challenge.'}
     render(){
       const q=this.current(); if(!q){this.complete();return}
       this.locked=false;this.feedback=null;this.questionState={};
@@ -92,10 +93,11 @@
       ];
       this.questionState.options=zones.map(zone=>zone.value);
       this.questionState.roomObject=object;
+      const coarse=isCoarsePointer();
       return `<div class="room-challenge">
         <div class="room-inventory">
-          <div><span class="kicker">Object to move</span><p class="muted tiny">Drag it or tap one of the marked areas.</p></div>
-          <button class="room-token" type="button" draggable="true" data-room-object aria-label="${esc(object.name)}. Drag to a marked area."><span class="room-object-icon" aria-hidden="true">${object.icon}</span><strong>${esc(object.name)}</strong></button>
+          <div><span class="kicker">Object to move</span><p class="muted tiny">${coarse?'Tap the object and tap one of the marked zones.':'Drag it or tap one of the marked areas.'}</p></div>
+          <button class="room-token" type="button" ${coarse?'':'draggable="true" '}data-room-object aria-label="${esc(object.name)}. ${coarse?'Tap a marked area to place it.':'Drag or tap a marked area.'}"><span class="room-object-icon" aria-hidden="true">${object.icon}</span><strong>${esc(object.name)}</strong></button>
         </div>
         <div class="room-scene" id="room-scene" aria-label="Interactive room with six marked positions">
           <div class="room-window furniture" aria-hidden="true"><span>window</span></div>
@@ -142,8 +144,10 @@
       });
       const roomObject=this.root.querySelector('[data-room-object]');
       if(roomObject){
-        roomObject.addEventListener('dragstart',event=>{event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain','room-object');roomObject.classList.add('dragging')});
-        roomObject.addEventListener('dragend',()=>roomObject.classList.remove('dragging'));
+        if(!isCoarsePointer()){
+          roomObject.addEventListener('dragstart',event=>{event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain','room-object');roomObject.classList.add('dragging')});
+          roomObject.addEventListener('dragend',()=>roomObject.classList.remove('dragging'));
+        }
         roomObject.addEventListener('click',()=>{if(this.locked||this.paused)return;roomObject.classList.toggle('armed')});
       }
       this.root.querySelectorAll('[data-token]').forEach(btn=>btn.addEventListener('click',()=>{

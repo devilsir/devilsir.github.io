@@ -77,7 +77,7 @@ const StoryboardTimeline = memo(function StoryboardTimeline2({
                 {
                   "data-testid": `storyboard-scene-${idx}`,
                   "data-active": isSelected ? "true" : "false",
-                  className: `w-[188px] shrink-0 rounded-md border flex flex-col overflow-hidden transition-colors ${isSelected ? "border-[#C84332] bg-[#221D1A]" : "border-[#2A2622] bg-[#1A1815] hover:border-[#423B34]"}`,
+                  className: `studio-storyboard-card w-[188px] shrink-0 rounded-md border flex flex-col overflow-hidden transition-colors ${isSelected ? "border-[#C84332] bg-[#221D1A]" : "border-[#2A2622] bg-[#1A1815] hover:border-[#423B34]"}`,
                   children: [
                     /* @__PURE__ */ jsxs(
                       "button",
@@ -109,7 +109,7 @@ const StoryboardTimeline = memo(function StoryboardTimeline2({
                         ]
                       }
                     ),
-                    isSelected && /* @__PURE__ */ jsxs("div", { className: "px-1.5 py-1 bg-[#141210] border-t border-[#26221E] flex items-center justify-between gap-1", children: [
+                    isSelected && /* @__PURE__ */ jsxs("div", { className: "studio-scene-controls px-1.5 py-1 bg-[#141210] border-t border-[#26221E] flex items-center justify-between gap-1", children: [
                       /* @__PURE__ */ jsx(
                         "select",
                         {
@@ -120,7 +120,7 @@ const StoryboardTimeline = memo(function StoryboardTimeline2({
                           children: TRANSITION_TYPES.map((tr) => /* @__PURE__ */ jsx("option", { value: tr.id, className: "bg-[#181614] text-[#ECE5D8]", children: tr.name }, tr.id))
                         }
                       ),
-                      /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-0.5 shrink-0", children: [
+                      /* @__PURE__ */ jsxs("div", { className: "studio-scene-controls-buttons flex items-center gap-0.5 shrink-0", children: [
                         /* @__PURE__ */ jsx(
                           "button",
                           {

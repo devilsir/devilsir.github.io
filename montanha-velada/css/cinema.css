@@ -176,9 +176,10 @@ body.ready .frame-corners { opacity: 0.55; }
 
 /* Botão de som */
 .sound-btn {
-  position: fixed; left: 26px; bottom: 24px; z-index: 50;
+  position: fixed; left: calc(26px + env(safe-area-inset-left)); bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 50;
   display: flex; align-items: center; gap: 10px;
   padding: 0; border: 0; background: none; color: var(--ink);
+  min-width: 44px; min-height: 44px; touch-action: manipulation;
   font-family: var(--display); font-size: 0.66rem; letter-spacing: 0.25em; text-transform: uppercase;
   opacity: 0; transition: opacity 1s 1.2s, color 0.6s;
 }
@@ -200,6 +201,7 @@ body.on-dark .sound-btn { color: var(--paper-light); }
 @media (max-width: 760px) {
   .frame-corners { display: none; }
   .panel.is-in .chapter-num::after, .panel.center.is-in .chapter-num::before { width: 3rem; }
+  .sound-btn { left: calc(14px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom)); }
   .sound-btn .label { display: none; }
 }
 

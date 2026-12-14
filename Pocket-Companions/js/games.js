@@ -286,17 +286,38 @@ export class MinigameManager {
       });
     };
 
+    let activePointerId = null;
     const movePointer = (event) => {
+      if (event.pointerType !== 'mouse') {
+        if (activePointerId !== null && event.pointerId !== activePointerId) return;
+        event.preventDefault();
+      }
       const rect = field.getBoundingClientRect();
       targetX = clamp(((event.clientX - rect.left) / rect.width) * 100, 8, 92);
+    };
+    const downPointer = (event) => {
+      if (event.pointerType !== 'mouse') event.preventDefault();
+      activePointerId = event.pointerId;
+      field.setPointerCapture?.(event.pointerId);
+      movePointer(event);
+    };
+    const upPointer = (event) => {
+      if (activePointerId === event.pointerId) activePointerId = null;
+      if (field.hasPointerCapture?.(event.pointerId)) field.releasePointerCapture(event.pointerId);
     };
     const keyDown = (event) => {
       if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') targetX = clamp(targetX - 10, 8, 92);
       if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') targetX = clamp(targetX + 10, 8, 92);
     };
+    field.addEventListener('pointerdown', downPointer);
     field.addEventListener('pointermove', movePointer);
+    field.addEventListener('pointerup', upPointer);
+    field.addEventListener('pointercancel', upPointer);
     window.addEventListener('keydown', keyDown);
+    this.register(() => field.removeEventListener('pointerdown', downPointer));
     this.register(() => field.removeEventListener('pointermove', movePointer));
+    this.register(() => field.removeEventListener('pointerup', upPointer));
+    this.register(() => field.removeEventListener('pointercancel', upPointer));
     this.register(() => window.removeEventListener('keydown', keyDown));
 
     const frame = (now) => {

@@ -155,6 +155,7 @@ function showScreen(id) {
   currentScreen=id;
   screens.forEach((screen)=>screen.classList.toggle("active",screen.id===id));
   shell.dataset.screen=id.replace("-screen","");
+  if(id==="exploration-screen")requestAnimationFrame(()=>resizeWorldCanvas());
 }
 
 function setLoading(active,label="",progress=0) {
@@ -760,7 +761,7 @@ function showEnding(endingId) {
 }
 
 function resizeWorldCanvas() {
-  const rect=worldCanvas.parentElement.getBoundingClientRect();if(rect.width<1||rect.height<1)return;const width=Math.max(640,Math.round(rect.width)),height=Math.max(360,Math.round(rect.height));if(worldCanvas.width!==width||worldCanvas.height!==height){worldCanvas.width=width;worldCanvas.height=height;const context=worldCanvas.getContext("2d",{alpha:false});context.imageSmoothingEnabled=false;exploration.ctx=context;towerEngine.ctx=context;}
+  const rect=worldCanvas.parentElement.getBoundingClientRect();if(rect.width<1||rect.height<1)return;const width=Math.max(1,Math.round(rect.width)),height=Math.max(1,Math.round(rect.height));if(worldCanvas.width!==width||worldCanvas.height!==height){worldCanvas.width=width;worldCanvas.height=height;const context=worldCanvas.getContext("2d",{alpha:false});context.imageSmoothingEnabled=false;exploration.ctx=context;towerEngine.ctx=context;}
 }
 
 function bindUI() {
@@ -789,17 +790,19 @@ function bindUI() {
   document.querySelector('[data-action="back-title"]').addEventListener("click",()=>showTitle());
   document.querySelector('[data-action="pause"]').addEventListener("click",()=>pauseGame("status"));
   document.querySelectorAll(".game-toolbar [data-menu]").forEach((button)=>button.addEventListener("click",()=>pauseGame(button.dataset.menu)));
-  document.querySelector('[data-action="interact"]').addEventListener("click",()=>activeEngine().interact());
-  const run=document.querySelector('[data-action="run"]');run.addEventListener("pointerdown",(event)=>{event.preventDefault();run.setPointerCapture?.(event.pointerId);run.classList.add("active");run.setAttribute("aria-pressed","true");activeEngine().setSprint(true);});["pointerup","pointercancel","lostpointercapture"].forEach((type)=>run.addEventListener(type,()=>{run.classList.remove("active");run.setAttribute("aria-pressed","false");exploration.setSprint(false);towerEngine.setSprint(false);}));
+  const interactBtn=document.querySelector('[data-action="interact"]');interactBtn.addEventListener("click",()=>activeEngine().interact());interactBtn.addEventListener("contextmenu",(event)=>event.preventDefault());
+  interactionPrompt.addEventListener("click",()=>{if(!interactionPrompt.hidden)activeEngine().interact();});
+  const run=document.querySelector('[data-action="run"]');const releaseSprint=()=>{run.classList.remove("active");run.setAttribute("aria-pressed","false");exploration.setSprint(false);towerEngine.setSprint(false);};run.addEventListener("pointerdown",(event)=>{event.preventDefault();try{run.setPointerCapture?.(event.pointerId);}catch{}run.classList.add("active");run.setAttribute("aria-pressed","true");activeEngine().setSprint(true);});["pointerup","pointercancel","lostpointercapture"].forEach((type)=>run.addEventListener(type,releaseSprint));run.addEventListener("contextmenu",(event)=>event.preventDefault());
   document.querySelector('[data-action="tower-enter"]').addEventListener("click",()=>{audio.portal?.();startNewTowerRun();});
   document.querySelector('[data-action="tower-continue"]').addEventListener("click",()=>{audio.portal?.();continueTowerRun(true);});
   document.querySelector('[data-action="tower-abandon"]').addEventListener("click",()=>abandonTowerRun());
   document.querySelector('[data-action="tower-return"]').addEventListener("click",()=>returnToWorld());
   document.querySelector('[data-action="ending-title"]').addEventListener("click",()=>showTitle());
-  document.querySelectorAll("[data-dir]").forEach((button)=>{const direction=button.dataset.dir;button.addEventListener("pointerdown",(event)=>{event.preventDefault();activeEngine().setTouchDirection(direction,true);});["pointerup","pointercancel","pointerleave"].forEach((type)=>button.addEventListener(type,()=>{exploration.setTouchDirection(direction,false);towerEngine.setTouchDirection(direction,false);}));});
+  const clearTouchInputs=()=>{document.querySelectorAll("[data-dir]").forEach((btn)=>{btn.classList.remove("pressed");const d=btn.dataset.dir;exploration.setTouchDirection(d,false);towerEngine.setTouchDirection(d,false);});releaseSprint();};
+  document.querySelectorAll("[data-dir]").forEach((button)=>{const direction=button.dataset.dir;const release=()=>{button.classList.remove("pressed");exploration.setTouchDirection(direction,false);towerEngine.setTouchDirection(direction,false);};button.addEventListener("pointerdown",(event)=>{event.preventDefault();try{button.setPointerCapture?.(event.pointerId);}catch{}button.classList.add("pressed");activeEngine().setTouchDirection(direction,true);});["pointerup","pointercancel","lostpointercapture"].forEach((type)=>button.addEventListener(type,release));button.addEventListener("contextmenu",(event)=>event.preventDefault());});
   window.addEventListener("keydown",(event)=>{if(event.code==="Escape"&&currentScreen==="exploration-screen"&&modalLayer.hidden&&dialogueLayer.hidden)pauseGame("status");});
-  window.addEventListener("blur",()=>cancelVideoSkipHold());
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelVideoSkipHold();});
+  window.addEventListener("blur",()=>{cancelVideoSkipHold();clearTouchInputs();});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelVideoSkipHold();clearTouchInputs();}});
   new ResizeObserver(()=>resizeWorldCanvas()).observe(worldCanvas.parentElement);
 }
 

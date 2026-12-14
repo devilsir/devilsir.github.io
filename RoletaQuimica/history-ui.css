@@ -281,3 +281,35 @@
 .hxRoundFilter button:hover{border-color:rgba(255,214,150,.6);color:#fff3dc}
 .hxRoundFilter button.on{background:rgba(255,214,150,.18);border-color:rgba(255,214,150,.7);color:#fff6e4}
 .historyDetailTable.onlyWrong tbody tr.isCorrect,.historyDetailTable.onlyRight tbody tr.isWrong{display:none}
+
+/* ---------- mobile / touch: evitar auto-zoom no iOS e ampliar alvos ---------- */
+@media (pointer:coarse), (max-width:900px){
+  #history .hxRoot{
+    padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+  }
+  #history .hxSearch{height:46px}
+  #history .hxSearch input{font-size:16px}
+  #history .hxSelect{height:46px;font-size:16px}
+  #history .hxBack{height:46px;padding:0 18px 0 14px;font-size:16px}
+  #history .hxBtn{height:44px;padding:0 16px;font-size:15px}
+  #history .hxIconBtn{width:44px;height:44px}
+  #history .hxRowMore{width:42px;height:42px;opacity:1}
+  #history .hxChip{height:36px;padding:0 14px;font-size:14px}
+  #history .hxTab{height:38px;padding:0 18px;font-size:14.5px}
+  #history .hxRow{padding:12px 12px 12px 16px}
+  .hxRoundFilter button{height:38px;padding:0 15px;font-size:14px}
+  .historyDetail .historyDetailBtn{height:44px;padding:0 15px;font-size:14px}
+}
+body.forcePortrait #history .hxRoot{
+  grid-template-rows:auto auto minmax(0,1fr);
+}
+body.forcePortrait #history .hxHeader{
+  flex-wrap:wrap;
+  gap:10px;
+}
+body.forcePortrait #history .hxWorkspace{
+  grid-template-columns:360px minmax(0,1fr);
+}
+body.isMobileLandscape #history .hxRoot{
+  padding:max(12px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+}

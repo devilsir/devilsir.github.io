@@ -232,7 +232,7 @@ export class CompanionScene extends EventTarget {
     this.defaultFurnitureObjects = [];
     this.currentRoomDimensions = null;
     this.buildCameraPan = new THREE.Vector2(0, 0);
-    this.buildViewportPointer = { x: 0, y: 0, inside: false };
+    this.buildViewportPointer = { x: 0, y: 0, inside: false, pointerType: 'mouse' };
     this.buildGizmo = null;
     this.buildGizmoEnabled = false;
     this.buildGizmoDragging = false;
@@ -250,17 +250,20 @@ export class CompanionScene extends EventTarget {
   }
 
   async init() {
+    const settings = this.settingsProvider();
+    const lowPerf = Boolean(settings.lowPerformanceMode);
+    const coarseMobile = this.isCoarsePointer() || this.isMobile();
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: !lowPerf,
       alpha: true,
-      preserveDrawingBuffer: true,
-      powerPreference: 'high-performance'
+      preserveDrawingBuffer: !(coarseMobile || lowPerf),
+      powerPreference: lowPerf ? 'default' : 'high-performance'
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !lowPerf;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
@@ -772,7 +775,14 @@ export class CompanionScene extends EventTarget {
   setReducedMotion() {
     if (!this.renderer) return;
     const settings = this.settingsProvider();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.reducedMotion || settings.lowPerformanceMode ? 1.05 : this.isMobile() ? 1.45 : 1.8));
+    const lowPerf = Boolean(settings.lowPerformanceMode);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.reducedMotion || lowPerf ? 1.05 : (this.isMobile() || this.isCoarsePointer()) ? 1.45 : 1.8));
+    const shadowsEnabled = !lowPerf;
+    if (this.renderer.shadowMap.enabled !== shadowsEnabled) {
+      this.renderer.shadowMap.enabled = shadowsEnabled;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    if (this.keyLight) this.keyLight.castShadow = shadowsEnabled;
   }
 
   animate = () => {
@@ -808,6 +818,11 @@ export class CompanionScene extends EventTarget {
 
   handleViewportPointerMove = (event) => {
     if (!this.canvas || !this.buildViewportPointer) return;
+    if (event.pointerType === 'touch') {
+      this.buildViewportPointer.inside = false;
+      this.buildViewportPointer.pointerType = 'touch';
+      return;
+    }
     if (this.isUiInteractionTarget?.(event.target)) {
       this.buildViewportPointer.inside = false;
       return;
@@ -816,6 +831,7 @@ export class CompanionScene extends EventTarget {
     const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
     this.buildViewportPointer.x = event.clientX;
     this.buildViewportPointer.y = event.clientY;
+    this.buildViewportPointer.pointerType = event.pointerType || 'mouse';
     this.buildViewportPointer.inside = inside;
   };
 
@@ -823,9 +839,46 @@ export class CompanionScene extends EventTarget {
     if (this.buildViewportPointer) this.buildViewportPointer.inside = false;
   };
 
+  handleViewportPointerEnd = (event) => {
+    if (event?.pointerType === 'touch' || event?.type === 'pointercancel') {
+      this.handleViewportPointerLeave();
+    }
+  };
+
   handlePointerDown = (event) => {
     if (this.petControlsLocked) {
-      this.selectBuildObjectAt?.(event);
+      if (this.buildGizmoDragging) return;
+      if (event.pointerType === 'mouse' && this.selectBuildObjectAt?.(event)) return;
+      if (event.pointerType !== 'mouse') {
+        event.preventDefault();
+        if (this.buildViewportPointer) this.buildViewportPointer.inside = false;
+      }
+      this.canvas.setPointerCapture?.(event.pointerId);
+      this.activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (this.activePointers.size > 1) {
+        const points = [...this.activePointers.values()];
+        this.pinchDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+        this.pointerState.down = true;
+        this.pointerState.dragged = true;
+        this.pointerState.multiTouch = true;
+        this.pointerState.cameraDrag = false;
+        this.pointerState.onPet = false;
+        return;
+      }
+      this.pointerState.down = true;
+      this.pointerState.dragged = false;
+      this.pointerState.multiTouch = false;
+      this.pointerState.cameraDrag = false;
+      this.pointerState.onPet = false;
+      this.pointerState.startX = event.clientX;
+      this.pointerState.startY = event.clientY;
+      this.pointerState.totalDx = 0;
+      this.pointerState.totalDy = 0;
+      this.pointerState.startedAt = performance.now();
+      this.pointerState.lastMoveAt = this.pointerState.startedAt;
+      this.pointerState.gestureSpeed = 0;
+      this.pointerState.x = event.clientX;
+      this.pointerState.y = event.clientY;
       return;
     }
     if (event.pointerType !== 'mouse') event.preventDefault();
@@ -868,7 +921,41 @@ export class CompanionScene extends EventTarget {
 
   handlePointerMove = (event) => {
     this.handleViewportPointerMove(event);
-    if (this.petControlsLocked) return;
+    if (this.petControlsLocked) {
+      if (this.buildGizmoDragging || !this.pointerState.down) return;
+      if (event.pointerType !== 'mouse') event.preventDefault();
+      this.activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (this.activePointers.size >= 2) {
+        const points = [...this.activePointers.values()];
+        const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+        if (this.pinchDistance) {
+          const pet = this.currentPet;
+          this.baseCamera.z = clamp(this.baseCamera.z - (distance - this.pinchDistance) * 0.012, 3.0, 13.5);
+          if (pet) this.baseCamera.y = clamp(this.baseCamera.y + (distance - this.pinchDistance) * -0.0035, Math.max(1.4, pet.size.y * 0.5), 7.4);
+        }
+        this.pinchDistance = distance;
+        this.pointerState.dragged = true;
+        this.pointerState.multiTouch = true;
+        this.pointerState.cameraDrag = false;
+        return;
+      }
+      if (this.pointerState.multiTouch) {
+        this.pointerState.dragged = true;
+        return;
+      }
+      const dx = event.clientX - this.pointerState.x;
+      const dy = event.clientY - this.pointerState.y;
+      this.pointerState.totalDx = event.clientX - this.pointerState.startX;
+      this.pointerState.totalDy = event.clientY - this.pointerState.startY;
+      if (Math.hypot(this.pointerState.totalDx, this.pointerState.totalDy) > 6) this.pointerState.dragged = true;
+      this.pointerState.x = event.clientX;
+      this.pointerState.y = event.clientY;
+      if (this.pointerState.dragged) {
+        this.panBuildCameraByDelta?.(dx, dy);
+        this.pointerState.cameraDrag = true;
+      }
+      return;
+    }
     if (!this.pointerState.down) return;
     if (event.pointerType !== 'mouse') event.preventDefault();
     this.activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -911,7 +998,7 @@ export class CompanionScene extends EventTarget {
       return;
     }
 
-    if (!this.pointerState.onPet && this.pointerState.dragged && this.isMobile() && ['home', 'photo'].includes(this.mode)) {
+    if (!this.pointerState.onPet && this.pointerState.dragged && (this.isMobile() || this.isCoarsePointer() || event.pointerType === 'touch') && ['home', 'photo'].includes(this.mode)) {
       this.cameraOrbitYaw = Math.atan2(Math.sin(this.cameraOrbitYaw - dx * 0.0065), Math.cos(this.cameraOrbitYaw - dx * 0.0065));
       this.cameraOrbitPitch = clamp(this.cameraOrbitPitch + dy * 0.005, -1.2, 1.8);
       this.pointerState.cameraDrag = true;
@@ -924,7 +1011,28 @@ export class CompanionScene extends EventTarget {
   };
 
   handlePointerUp = (event) => {
-    if (this.petControlsLocked) return;
+    if ((event.pointerType === 'touch' || event.type === 'pointercancel') && this.buildViewportPointer) {
+      this.buildViewportPointer.inside = false;
+    }
+    if (this.petControlsLocked) {
+      if (event.pointerType !== 'mouse') event.preventDefault();
+      const suppressAction = this.pointerState.multiTouch || this.activePointers.size > 1 || event.type === 'pointercancel' || this.buildGizmoDragging;
+      this.activePointers.delete(event.pointerId);
+      if (this.canvas.hasPointerCapture?.(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
+      if (this.activePointers.size < 2) this.pinchDistance = null;
+      if (!this.pointerState.down) return;
+      this.pointerState.down = this.activePointers.size > 0;
+      if (!suppressAction && !this.pointerState.dragged && event.pointerType !== 'mouse') {
+        this.selectBuildObjectAt?.(event);
+      }
+      if (!this.activePointers.size) {
+        this.pointerState.multiTouch = false;
+        this.pointerState.cameraDrag = false;
+        this.pointerState.onPet = false;
+        this.pointerState.dragged = false;
+      }
+      return;
+    }
     if (event.pointerType !== 'mouse') event.preventDefault();
     const suppressWorldAction = this.pointerState.multiTouch || this.activePointers.size > 1 || event.type === 'pointercancel';
     this.activePointers.delete(event.pointerId);
@@ -991,6 +1099,8 @@ export class CompanionScene extends EventTarget {
 
   isMobile() { return window.matchMedia('(max-width: 900px), (max-height: 560px) and (pointer: coarse)').matches; }
 
+  isCoarsePointer() { return Boolean(window.matchMedia?.('(pointer: coarse)')?.matches); }
+
   pause(value) { this.paused = Boolean(value); }
 
   disposeMaterial(material) {
@@ -1021,12 +1131,15 @@ export class CompanionScene extends EventTarget {
     cancelAnimationFrame(this.frameId);
     this.resizeObserver?.disconnect();
     window.removeEventListener('resize', this.resize);
+    window.removeEventListener('orientationchange', this.resize);
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
     this.canvas.removeEventListener('pointermove', this.handlePointerMove);
     this.canvas.removeEventListener('pointerup', this.handlePointerUp);
     this.canvas.removeEventListener('pointercancel', this.handlePointerUp);
     this.canvas.removeEventListener('pointerleave', this.handleViewportPointerLeave);
     window.removeEventListener('pointermove', this.handleViewportPointerMove);
+    window.removeEventListener('pointerup', this.handleViewportPointerEnd);
+    window.removeEventListener('pointercancel', this.handleViewportPointerEnd);
     window.removeEventListener('wheel', this.handleWheel, true);
     this.restoreFurnitureOcclusion?.(true);
     this.pets.forEach((record) => this.disposePetRecord(record));

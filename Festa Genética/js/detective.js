@@ -1695,16 +1695,18 @@ const Dossie46 = (() => {
           <button class="btn btn-small btn-ghost" id="d46-clear-scratch">Limpar rascunho</button>
         </div>
         <div class="sp-grid-area">
-          <table class="sp-table">
-            <thead>
-              <tr>
-                <th class="sp-corner mono">Mãe ╲ Pai</th>
-                <th>${gamSelect('col', 0, session.scratchCols[0])}</th>
-                <th>${gamSelect('col', 1, session.scratchCols[1])}</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHTML}</tbody>
-          </table>
+          <div class="table-scroll">
+            <table class="sp-table">
+              <thead>
+                <tr>
+                  <th class="sp-corner mono">Mãe ╲ Pai</th>
+                  <th>${gamSelect('col', 0, session.scratchCols[0])}</th>
+                  <th>${gamSelect('col', 1, session.scratchCols[1])}</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHTML}</tbody>
+            </table>
+          </div>
           <div class="sp-tally">${summaryHTML}</div>
         </div>
       </div>` : ''}

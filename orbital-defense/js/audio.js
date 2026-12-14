@@ -1,15 +1,39 @@
 const AudioSystem=(()=>{
- let context=null,master=null,music=null,sfx=null,next=0,step=0
+ let context=null,master=null,music=null,sfx=null,next=0,step=0,unlocked=false
  const settings=()=>Progress.data.settings
+ const unlockEvents=['touchstart','pointerdown','click','keydown']
+ function checkDetach(){
+  if(context&&context.state==='running'&&!unlocked){
+   unlocked=true
+   unlockEvents.forEach(ev=>document.removeEventListener(ev,unlock,true))
+   return true
+  }
+  return !!(context&&context.state==='running')
+ }
  function unlock(){
   try{
-   if(!context){context=new (window.AudioContext||window.webkitAudioContext)();master=context.createGain();music=context.createGain();sfx=context.createGain();music.connect(master);sfx.connect(master);master.connect(context.destination);volumes()}
-   if(context.state==='suspended')context.resume()
-  }catch(e){}
+   if(!context){
+    const AC=window.AudioContext||window.webkitAudioContext
+    if(!AC)return false
+    context=new AC();master=context.createGain();music=context.createGain();sfx=context.createGain();music.connect(master);sfx.connect(master);master.connect(context.destination);volumes()
+   }
+   if(context.state==='suspended'){
+    const p=context.resume()
+    if(p&&typeof p.then==='function')p.then(checkDetach).catch(()=>{})
+   }
+   return checkDetach()
+  }catch(e){return false}
  }
  function volumes(){if(!context)return;master.gain.setTargetAtTime(settings().master,context.currentTime,.03);music.gain.setTargetAtTime(settings().music,context.currentTime,.03);sfx.gain.setTargetAtTime(settings().sfx,context.currentTime,.03)}
  function tone(freq,duration=.1,type='sine',volume=.08,destination=sfx,delay=0,end=null){
-  if(!context||context.state!=='running')return
+  if(!context)unlock()
+  if(!context)return
+  if(context.state==='suspended'){
+   const p=context.resume()
+   if(p&&typeof p.then==='function')p.then(checkDetach).catch(()=>{})
+   return
+  }
+  if(context.state!=='running')return
   const t=context.currentTime+delay,o=context.createOscillator(),g=context.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);if(end)o.frequency.exponentialRampToValueAtTime(end,t+duration);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(destination);o.start(t);o.stop(t+duration+.03);o.onended=()=>{o.disconnect();g.disconnect()}
  }
  function play(name){
@@ -23,7 +47,6 @@ const AudioSystem=(()=>{
   const notes=[130.81,196,261.63,196,146.83,220,293.66,220]
   tone(notes[step++%notes.length],1.8,'sine',.07,music);if(step%4===0)tone(65.4,3.2,'sine',.1,music)
  }
- document.addEventListener('pointerdown',unlock,{once:true})
- document.addEventListener('keydown',unlock,{once:true})
+ unlockEvents.forEach(ev=>document.addEventListener(ev,unlock,{capture:true,passive:true}))
  return {unlock,play,tick,volumes}
 })()

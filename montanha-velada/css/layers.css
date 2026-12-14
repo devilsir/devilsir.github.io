@@ -1,5 +1,5 @@
 /* Cenas e camadas de paralaxe: montanhas, névoa, céu, sol, objetos. */
-.scene { position: relative; min-height: 100vh; overflow: hidden; isolation: isolate; }
+.scene { position: relative; min-height: 100vh; min-height: 100svh; min-height: 100dvh; overflow: hidden; isolation: isolate; }
 /* Pé de cada cena dissolve na névoa/papel: some o corte reto entre cenas */
 .scene:not(.dark)::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 24vh; z-index: 6; pointer-events: none;

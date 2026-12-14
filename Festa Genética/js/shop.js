@@ -852,27 +852,29 @@ const Floricultura = (() => {
       <div class="fd-rule-strip mono small">${ruleLegend}</div>
 
       <div class="fd-board">
-        <table class="fd-table" aria-label="Rascunho do Quadro de Punnett">
-          <thead>
-            <tr>
-              <th class="fd-corner mono"><span class="ca">A</span>╲<span class="cb">B</span></th>
-              <th>${gamBtn('B', 0)}</th>
-              <th>${gamBtn('B', 1)}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th>${gamBtn('A', 0)}</th>
-              ${cellBtn(0, 0)}
-              ${cellBtn(0, 1)}
-            </tr>
-            <tr>
-              <th>${gamBtn('A', 1)}</th>
-              ${cellBtn(1, 0)}
-              ${cellBtn(1, 1)}
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table class="fd-table" aria-label="Rascunho do Quadro de Punnett">
+            <thead>
+              <tr>
+                <th class="fd-corner mono"><span class="ca">A</span>╲<span class="cb">B</span></th>
+                <th>${gamBtn('B', 0)}</th>
+                <th>${gamBtn('B', 1)}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>${gamBtn('A', 0)}</th>
+                ${cellBtn(0, 0)}
+                ${cellBtn(0, 1)}
+              </tr>
+              <tr>
+                <th>${gamBtn('A', 1)}</th>
+                ${cellBtn(1, 0)}
+                ${cellBtn(1, 1)}
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <div class="fd-summary">
           ${wantedNote}

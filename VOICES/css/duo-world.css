@@ -153,7 +153,7 @@ body.duo-world-active .af-toolbar {
 }
 @media (max-width: 760px) {
   .duo-world-view {
-    grid-template-columns: 43px minmax(0, 1fr);
+    grid-template-columns: 48px minmax(0, 1fr);
     grid-template-rows: 58px minmax(0, 1fr);
   }
   .duo-world-head {
@@ -168,22 +168,22 @@ body.duo-world-active .af-toolbar {
     font-size: 9px;
   }
   .duo-world-menu {
-    padding: 7px 2px;
-    gap: 7px;
+    padding: 7px 3px;
+    gap: 6px;
   }
   .duo-world-menu button {
-    width: 34px;
-    height: 34px;
-    min-height: 34px;
-    flex-basis: 34px;
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+    flex-basis: 42px;
   }
   .duo-world-menu canvas {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
   }
   .duo-world-menu .ui-art {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
   }
   .duo-world-hint {
     font-size: 10px;
@@ -192,4 +192,9 @@ body.duo-world-active .af-toolbar {
     bottom: 7px;
     padding: 6px;
   }
+}
+.duo-world-scene canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }

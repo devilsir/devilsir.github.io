@@ -140,7 +140,7 @@ export class Game {
         });
         this.player = new PlayerController(this.scene, canvas, this.audio, this.settingsStore.value, {
             inputBlocked: () => this.ui.gameplayInputBlocked,
-            onDragLook: () => this.ui.toast("Arraste no cenário para olhar. Um clique curto usa a ação equipada.", 5200),
+            onDragLook: () => this.ui.toast(this.ui.isTouchDevice() ? "Arraste na tela para olhar · Use os controles virtuais para mover e agir." : "Arraste no cenário para olhar. Um clique curto usa a ação equipada.", 5200),
             onTorchToggle: () => this.toggleTorch(),
             onFireUse: () => this.usePrimaryAction(false),
             onThrow: () => this.throwObject(),
@@ -250,6 +250,7 @@ export class Game {
                 this.scene.render();
         });
         window.addEventListener("resize", () => this.resizeRendering());
+        window.addEventListener("orientationchange", () => window.setTimeout(() => this.resizeRendering(), 160));
         document.addEventListener("visibilitychange", () => {
             if (document.hidden) this.flushCampaignTiming();
             if (document.hidden && this.openingAudio) this.setOpeningCue(this.openingAudio);
@@ -438,6 +439,38 @@ export class Game {
     bindUI() {
         this.ui.bindMenu((action) => void this.handleMenuAction(action));
         this.ui.bindPauseButtons();
+        this.ui.bindTouchControls({
+            onMove: (x, y, autoSprint) => this.player.setTouchMove(x, y, autoSprint),
+            onPause: () => {
+                if (this.ui.closeDocument() || this.ui.closeSettingsOrTips())
+                    return;
+                this.togglePause();
+            },
+            onInventory: () => this.toggleInventory(),
+            onGuide: () => {
+                if (this.player.enabled && !this.ui.gameplayInputBlocked)
+                    this.toggleGuide();
+            },
+            onInteract: () => {
+                if (!this.ui.closeDocument() && this.player.enabled && !this.ui.gameplayInputBlocked)
+                    this.interaction.interact();
+            },
+            onTorch: () => this.toggleTorch(),
+            onCrouch: () => {
+                if (this.player.enabled && !this.ui.gameplayInputBlocked)
+                    this.player.toggleTouchCrouch();
+            },
+            onSprint: () => {
+                if (this.player.enabled && !this.ui.gameplayInputBlocked)
+                    this.player.toggleTouchSprint();
+            },
+            onContext: () => this.contextAction(),
+            onPrimary: () => this.usePrimaryAction(false),
+            onHeavy: () => this.usePrimaryAction(true),
+            onThrow: () => this.throwObject(),
+            onSoundDevice: () => this.deploySoundDevice(),
+            onRearDoor: () => this.closeRearDoor()
+        });
     }
     bindGlobalEvents() {
         const unlockAudio = () => {
@@ -500,7 +533,7 @@ export class Game {
                 this.saveSystem.write(this.currentSavePayload());
         }, { capture: true });
         document.addEventListener("pointerlockchange", () => {
-            if (this.player.enabled && !this.player.dragLookEnabled && document.pointerLockElement !== this.canvas) {
+            if (this.player.enabled && !this.player.dragLookEnabled && !this.ui.isTouchDevice() && document.pointerLockElement !== this.canvas) {
                 this.ui.toast("Clique no jogo para retomar o controle do mouse.", 1800);
             }
         });
@@ -660,7 +693,9 @@ export class Game {
             this.ui.hideLoading();
         }
         this.ui.showSubtitle("Protagonista", "Isso é uma péssima ideia. Eu vou esperar aqui fora.", 4300);
-        this.ui.toast("WASD para andar · Clique no cenário para olhar · E interage · F tocha · H guia · Tab inventário · Esc pausa", 6800);
+        this.ui.toast(this.ui.isTouchDevice()
+            ? "Analógico esquerdo anda · Arraste na tela para olhar · Use os botões à direita para interagir, tocha e ações"
+            : "WASD para andar · Clique no cenário para olhar · E interage · F tocha · H guia · Tab inventário · Esc pausa", 6800);
     }
     async loadGame(save) {
         this.horrorDirector.reset();
@@ -1500,6 +1535,17 @@ export class Game {
         this.updateBaseSector();
         const objective = this.objectives.get().id;
         const allowed = !this.paused && !this.inventoryOpen && !this.construction.active && !this.chapterTransitionStarted && this.player.enabled;
+        const promptEl = this.ui.root.querySelector("#interaction-prompt");
+        this.ui.syncTouchState({
+            active: allowed && this.stage !== "menu" && this.stage !== "campaign-complete",
+            stage: this.stage,
+            hasPrompt: Boolean(promptEl && !promptEl.classList.contains("hidden")),
+            torchAvailable: this.fire.torchAvailable,
+            torchLit: this.fire.torchLit,
+            sprinting: this.player.isSprinting(),
+            crouching: this.player.isCrouching(),
+            guideEnabled: this.guide.enabled
+        });
         this.horrorDirector.update(
             deltaSeconds, this.stage, this.player.collider.position, this.lastCheckpoint, objective, allowed, this.settingsStore.value
         );

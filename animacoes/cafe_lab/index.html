@@ -2,22 +2,22 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Café Lab — Simulador de concentração, diluição e titulação</title>
-  <meta name="description" content="Prepare cafés virtuais, explore dissolução e extração e investigue concentração, diluição e titulação em um simulador interativo de Química.">
+  <meta name="description" content="Compare dois preparos de café e investigue dissolução, extração e diluição. Use a titulação para estimar a acidez de uma amostra virtual.">
   <link rel="canonical" href="https://devilsir.github.io/animacoes/cafe_lab/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_BR">
   <meta property="og:site_name" content="Central de Projetos">
   <meta property="og:title" content="Café Lab — Simulador de concentração, diluição e titulação">
-  <meta property="og:description" content="Prepare cafés virtuais, explore dissolução e extração e investigue concentração, diluição e titulação em um simulador interativo de Química.">
+  <meta property="og:description" content="Compare dois preparos de café e investigue dissolução, extração e diluição. Use a titulação para estimar a acidez de uma amostra virtual.">
   <meta property="og:url" content="https://devilsir.github.io/animacoes/cafe_lab/">
   <meta property="og:image" content="https://devilsir.github.io/capas-projetos/cafe_lab.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Café Lab — Simulador de concentração, diluição e titulação">
-  <meta name="twitter:description" content="Prepare cafés virtuais, explore dissolução e extração e investigue concentração, diluição e titulação em um simulador interativo de Química.">
+  <meta name="twitter:description" content="Compare dois preparos de café e investigue dissolução, extração e diluição. Use a titulação para estimar a acidez de uma amostra virtual.">
   <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/cafe_lab.jpg">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/cafe_lab/#webpage","url":"https://devilsir.github.io/animacoes/cafe_lab/","name":"Café Lab — Simulador de concentração, diluição e titulação","description":"Prepare cafés virtuais, explore dissolução e extração e investigue concentração, diluição e titulação em um simulador interativo de Química.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/cafe_lab.jpg"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/cafe_lab/#webpage","url":"https://devilsir.github.io/animacoes/cafe_lab/","name":"Café Lab — Simulador de concentração, diluição e titulação","description":"Compare dois preparos de café e investigue dissolução, extração e diluição. Use a titulação para estimar a acidez de uma amostra virtual.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/cafe_lab.jpg"}}</script>
   <link rel="stylesheet" href="style.css">
   <script src="preparo-visual.js" defer></script>
   <script src="preparo.js" defer></script>
@@ -109,7 +109,7 @@
                 <p data-reading="totalAcucar"></p>
               </div>
             </div>
-            <div class="recipe-field agitation-choice">
+            <div class="recipe-field agitation-choice" data-nosnippet>
               <label data-label="agitacaoAcucar">Agitação da xícara</label>
               <select data-field="agitacaoAcucar">
                 <option value="com">Com agitação</option>
@@ -120,7 +120,7 @@
               <input type="checkbox" data-field="temperaturaLivre">
               Ajustar temperaturas
             </label>
-            <div class="range hot">
+            <div class="range hot" data-nosnippet>
               <label data-label="quente"><span data-reading="nome-quente">Água quente</span> <small data-reading="temp-quente">100 °C</small></label>
               <output data-reading="quente"></output>
               <input data-field="quente" type="range" min="0" max="1000" step="10">
@@ -130,7 +130,7 @@
               <output data-reading="temperaturaQuente"></output>
               <input data-field="temperaturaQuente" type="range" min="10" max="100" step="1">
             </div>
-            <div class="range cold">
+            <div class="range cold" data-nosnippet>
               <label data-label="fria"><span data-reading="nome-fria">Água fria</span> <small data-reading="temp-fria">20 °C</small></label>
               <output data-reading="fria"></output>
               <input data-field="fria" type="range" min="0" max="1000" step="10">
@@ -140,7 +140,7 @@
               <output data-reading="temperaturaFria"></output>
               <input data-field="temperaturaFria" type="range" min="10" max="100" step="1">
             </div>
-            <div class="pour-actions">
+            <div class="pour-actions" data-nosnippet>
               <button class="pour-button" type="button" data-pour="quente" aria-label="Despejar água quente">Quente</button>
               <button class="pour-button cold-button" type="button" data-pour="fria" aria-label="Despejar água fria">Fria</button>
             </div>
@@ -223,7 +223,75 @@
     </section>
     <a class="titration-jump" id="atalho-titulacao" href="#calculos-titulacao" hidden>Ver cálculo e legenda</a>
     <section id="outros-experimentos" hidden tabindex="0" aria-label="Experimentos de diluição e titulação">
-      <canvas id="c" width="1280" height="760" aria-label="Área do simulador"></canvas>
+      <div class="canvas-stage">
+        <canvas id="c" width="1280" height="760" aria-label="Área do simulador"></canvas>
+      </div>
+      <div class="canvas-touch-controls" id="controles-touch-canvas">
+        <div id="touch-diluicao" class="touch-panel card" hidden>
+          <div class="touch-panel-head">
+            <h3>Controles de diluição</h3>
+            <div class="segments touch-seg" role="group" aria-label="Unidade de concentração">
+              <button type="button" data-dili-unit="0" aria-pressed="true">g/L</button>
+              <button type="button" data-dili-unit="1" aria-pressed="false">mol/L</button>
+            </div>
+          </div>
+          <p class="control-hint">Use zero em C2 ou V2 para calcular esse valor.</p>
+          <div class="touch-sliders-grid">
+            <div class="range">
+              <label for="touch-dili-c1">C1 (inicial)</label>
+              <output id="touch-dili-c1-val"></output>
+              <input id="touch-dili-c1" type="range" min="0" max="300" step="1" value="80">
+            </div>
+            <div class="range">
+              <label for="touch-dili-v1">V1 (volume inicial)</label>
+              <output id="touch-dili-v1-val"></output>
+              <input id="touch-dili-v1" type="range" min="0" max="2000" step="10" value="200">
+            </div>
+            <div class="range">
+              <label for="touch-dili-c2">C2 (alvo)</label>
+              <output id="touch-dili-c2-val"></output>
+              <input id="touch-dili-c2" type="range" min="0" max="300" step="1" value="20">
+            </div>
+            <div class="range">
+              <label for="touch-dili-v2">V2 (volume final)</label>
+              <output id="touch-dili-v2-val"></output>
+              <input id="touch-dili-v2" type="range" min="0" max="4000" step="10" value="800">
+            </div>
+          </div>
+          <p id="touch-dili-resumo" class="touch-summary" role="status"></p>
+        </div>
+
+        <div id="touch-titulacao" class="touch-panel card" hidden>
+          <div class="touch-panel-head">
+            <h3>Controles da titulação</h3>
+            <output id="touch-titu-status" class="touch-badge"></output>
+          </div>
+          <div class="touch-titu-actions">
+            <button type="button" id="btn-gotejar-touch" class="pour-button touch-hold-btn">Segure para Gotejar</button>
+            <button type="button" id="btn-zerar-touch" class="ingredient-button touch-reset-btn">Zerar</button>
+          </div>
+          <div class="touch-sliders-grid">
+            <div class="range">
+              <label for="touch-titu-va">Volume da amostra Va</label>
+              <output id="touch-titu-va-val"></output>
+              <input id="touch-titu-va" type="range" min="10" max="200" step="1" value="25">
+            </div>
+            <div class="range">
+              <label for="touch-titu-mb">Concentração NaOH Mb</label>
+              <output id="touch-titu-mb-val"></output>
+              <input id="touch-titu-mb" type="range" min="0.001" max="0.010" step="0.0005" value="0.002">
+            </div>
+          </div>
+          <div class="recipe-field">
+            <label for="touch-titu-ind">Indicador</label>
+            <select id="touch-titu-ind">
+              <option value="0">Fenolftaleína</option>
+              <option value="1">Azul de bromotimol</option>
+              <option value="2">Alaranjado de metila</option>
+            </select>
+          </div>
+        </div>
+      </div>
     </section>
     <section id="calculos-titulacao" class="titration-guide" aria-labelledby="titulo-calculos-titulacao" tabindex="-1" hidden>
       <div class="titration-layout">

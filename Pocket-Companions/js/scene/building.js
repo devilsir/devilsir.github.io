@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.module.js';
+import { clamp } from '../utils.js';
 
 export const buildingMethods = {
   setBuildMode(enabled = false) {
@@ -113,6 +114,19 @@ export const buildingMethods = {
       cursor = cursor.parent;
     }
     return null;
+  },
+
+  panBuildCameraByDelta(dx = 0, dy = 0) {
+    if (!this.buildGizmoEnabled || !this.buildCameraPan) return;
+    const bounds = this.getWalkBounds?.(1.2) || { minX: -4, maxX: 4, minZ: -3, maxZ: 3 };
+    const centerX = (bounds.minX + bounds.maxX) * 0.5;
+    const centerZ = (bounds.minZ + bounds.maxZ) * 0.5;
+    const limitX = Math.max(0.85, (bounds.maxX - bounds.minX) * 0.34);
+    const limitZ = Math.max(0.85, (bounds.maxZ - bounds.minZ) * 0.34);
+    const rect = this.canvas?.getBoundingClientRect?.();
+    const scale = Math.max(0.006, (this.baseCamera?.z || 6.2) / Math.max(320, rect?.height || 640));
+    this.buildCameraPan.x = clamp(this.buildCameraPan.x - dx * scale * 1.15, centerX - limitX, centerX + limitX);
+    this.buildCameraPan.y = clamp(this.buildCameraPan.y - dy * scale * 1.15, centerZ - limitZ, centerZ + limitZ);
   },
 
   selectBuildObjectAt(event) {

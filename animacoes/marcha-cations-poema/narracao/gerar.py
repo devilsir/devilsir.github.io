@@ -1,0 +1,78 @@
+"""Gera a narração do poema (MP3) e tempos.js, com a duração e o instante de cada palavra.
+
+Uso:  pip install edge-tts  &&  python narracao/gerar.py
+Os versos são lidos dos próprios scene-N.html. Rode de novo se mudar um verso ou a voz.
+"""
+import asyncio, json, pathlib, re
+import edge_tts
+
+AQUI = pathlib.Path(__file__).resolve().parent
+VOZES = {
+    "antonio": dict(voice="pt-BR-AntonioNeural", rate="-16%", pitch="-9Hz"),
+    "thalita": dict(voice="pt-BR-ThalitaMultilingualNeural", rate="-12%", pitch="-3Hz"),
+}
+# O poema brinca com as fórmulas ditas em voz alta: a voz precisa soletrá-las.
+FALA = {"agaceele": "agá-cê-éle", "agadoiesse": "agá-dói-ésse", "mui garrida": "múi garrida"}
+ATOS = ["Ato primeiro", "Ato segundo", "Ato terceiro", "Ato quarto"]
+
+
+def textos():
+    falas = {}
+    for n in range(1, 5):
+        html = (AQUI.parent / "scenes" / f"scene-{n}.html").read_text("utf8")
+        titulo, epigrafe = (re.search(rf"{k}: '(.*?)'", html)[1] for k in ("titulo", "epigrafe"))
+        falas[f"{n}-ato"] = f"{ATOS[n - 1]}. {titulo}. {epigrafe}"
+        for i, v in enumerate(re.findall(r"\{ t: '(.*?)'", html)):
+            falas[f"{n}-{i}"] = v
+    falas["4-fim"] = "E a cor, enfim, disse o nome de cada metal."
+    return falas
+
+
+def pronuncia(t):
+    for a, b in FALA.items():
+        t = t.replace(a, b)
+    # vírgula no verso que continua no seguinte: a voz suspende em vez de encerrar
+    return t if t[-1] in ".,;:" else t + ","
+
+
+async def gerar(voz, chave, texto, fila):
+    async with fila:
+        for tentativa in range(4):
+            try:
+                som, palavras = b"", []
+                async for p in edge_tts.Communicate(pronuncia(texto), boundary="WordBoundary", **VOZES[voz]).stream():
+                    if p["type"] == "audio":
+                        som += p["data"]
+                    else:
+                        palavras.append((p["offset"] / 1e7, p["duration"] / 1e7))
+                break
+            except Exception:
+                if tentativa == 3:
+                    raise
+                await asyncio.sleep(2 * (tentativa + 1))
+    destino = AQUI / voz / f"{chave}.mp3"
+    destino.parent.mkdir(exist_ok=True)
+    destino.write_bytes(som)
+    fim = palavras[-1][0] + palavras[-1][1]
+    inicios = [round(p[0], 2) for p in palavras]
+    n = len(texto.split())
+    if len(inicios) != n:  # a pronúncia mudou a contagem: reparte pelo tamanho das palavras
+        tam, soma, inicios0 = [len(w) + 1 for w in texto.split()], 0, inicios[0]
+        inicios = []
+        for t in tam:
+            inicios.append(round(inicios0 + (fim - inicios0) * soma / sum(tam), 2)); soma += t
+    return chave, [round(fim, 2), inicios]
+
+
+async def main():
+    falas, fila, saida = textos(), asyncio.Semaphore(6), {}
+    for voz in VOZES:
+        saida[voz] = dict(await asyncio.gather(*(gerar(voz, k, t, fila) for k, t in falas.items())))
+        print(voz, len(saida[voz]), "falas,", round(sum(v[0] for v in saida[voz].values())), "s")
+    (AQUI / "tempos.js").write_text(
+        "// Gerado por gerar.py: por voz e fala, [duração, início de cada palavra] em segundos.\n"
+        f"window.FALAS = {json.dumps(saida, separators=(',', ':'))};\n"
+        f"window.VERSOS = {json.dumps({t: k for k, t in falas.items()}, ensure_ascii=False, separators=(',', ':'))};\n", "utf8", newline="\n")
+
+
+asyncio.run(main())

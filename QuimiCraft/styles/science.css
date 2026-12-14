@@ -1525,6 +1525,17 @@
   opacity: .22;
 }
 
+.mc-inventory-card .inv-slot.touch-selected {
+  outline: 3px solid #ffe27a;
+  outline-offset: -3px;
+  background: #a39362;
+  filter: brightness(1.12);
+}
+
+.mobile-controls {
+  display: none;
+}
+
 @media (hover: none), (pointer: coarse) {
   .mobile-controls {
     position: fixed;
@@ -1542,19 +1553,41 @@
     opacity: 1;
   }
 
-  .mobile-move,
-  .mobile-actions {
+  .mobile-top-bar {
     position: absolute;
-    bottom: 18px;
-    display: grid;
+    top: max(10px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .mobile-move-cluster {
+    position: absolute;
+    left: max(15px, env(safe-area-inset-left));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    pointer-events: none;
+  }
+
+  .mobile-move-toggles {
+    display: flex;
     gap: 6px;
     pointer-events: auto;
   }
 
   .mobile-move {
-    left: 15px;
+    position: relative;
+    display: grid;
+    gap: 6px;
     grid-template-areas: ". up ." "left down right";
     grid-template-columns: repeat(3, 45px);
+    pointer-events: auto;
   }
 
   .mobile-move button:nth-child(1) { grid-area: up; }
@@ -1563,8 +1596,13 @@
   .mobile-move button:nth-child(4) { grid-area: right; }
 
   .mobile-actions {
-    right: 15px;
+    position: absolute;
+    right: max(15px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    display: grid;
+    gap: 6px;
     grid-template-columns: repeat(3, 45px);
+    pointer-events: auto;
   }
 
   .mobile-controls button {
@@ -1573,19 +1611,26 @@
     width: 45px;
     height: 45px;
     padding: 0;
-    border: 1px solid rgba(220, 247, 241, .2);
+    border: 1px solid rgba(220, 247, 241, .24);
     border-radius: 14px;
-    background: rgba(3, 13, 17, .64);
-    color: rgba(236, 255, 250, .82);
-    font: 900 13px ui-monospace, monospace;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, .24);
+    background: rgba(3, 13, 17, .68);
+    color: rgba(236, 255, 250, .88);
+    font: 900 14px ui-monospace, monospace;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
     backdrop-filter: blur(10px);
     touch-action: none;
   }
 
+  .mobile-controls .mobile-pause-btn {
+    border-color: rgba(255, 214, 130, .52);
+    background: rgba(22, 34, 42, .84);
+    color: #fff2cc;
+    font-size: 16px;
+  }
+
   .mobile-controls button.pressed {
-    border-color: rgba(123, 227, 204, .62);
-    background: rgba(51, 151, 134, .48);
+    border-color: rgba(123, 227, 204, .72);
+    background: rgba(51, 151, 134, .56);
     transform: scale(.94);
   }
 
@@ -1597,35 +1642,384 @@
     pointer-events: auto;
   }
 
+  .hud-top-center {
+    top: calc(62px + env(safe-area-inset-top));
+  }
+
   .hud-bottom-left {
-    bottom: 122px;
+    bottom: calc(176px + env(safe-area-inset-bottom));
   }
 
   .hud-bottom-right {
-    bottom: 176px;
+    bottom: calc(224px + env(safe-area-inset-bottom));
+  }
+
+  .mc-close,
+  .mc-recipe-head button {
+    width: 40px;
+    height: 40px;
+    font-size: 20px;
+  }
+
+  .close {
+    min-width: 40px;
+    min-height: 40px;
+    font-size: 20px;
+  }
+
+  .history-hud-button {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 10.5px;
+  }
+
+  .science-hud-actions button {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 6px 8px;
+  }
+
+  #fieldworkClose {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .view-chip {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 10px;
+  }
+
+  .chat-box,
+  .sign-line,
+  .command-row input,
+  .grid-build-options select,
+  .grid-build-options input,
+  .map-waypoints input,
+  .map-waypoints select,
+  #clanName,
+  .catalog-tools input,
+  .setting select,
+  .fieldwork-form textarea {
+    font-size: 16px;
+  }
+}
+
+/* Suporte a dispositivos híbridos (touchscreen + mouse) ao tocar na tela */
+:where(body.touch-mode) .mobile-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: block;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease, visibility .18s ease;
+}
+
+:where(body.touch-mode) .mobile-controls.active {
+  visibility: visible;
+  opacity: 1;
+}
+
+:where(body.touch-mode) .mobile-top-bar {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+:where(body.touch-mode) .mobile-move-cluster {
+  position: absolute;
+  left: max(15px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+
+:where(body.touch-mode) .mobile-move-toggles {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+:where(body.touch-mode) .mobile-move {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  grid-template-areas: ". up ." "left down right";
+  grid-template-columns: repeat(3, 45px);
+  pointer-events: auto;
+}
+
+:where(body.touch-mode) .mobile-move button:nth-child(1) { grid-area: up; }
+:where(body.touch-mode) .mobile-move button:nth-child(2) { grid-area: left; }
+:where(body.touch-mode) .mobile-move button:nth-child(3) { grid-area: down; }
+:where(body.touch-mode) .mobile-move button:nth-child(4) { grid-area: right; }
+
+:where(body.touch-mode) .mobile-actions {
+  position: absolute;
+  right: max(15px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(3, 45px);
+  pointer-events: auto;
+}
+
+:where(body.touch-mode) .mobile-controls button {
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  padding: 0;
+  border: 1px solid rgba(220, 247, 241, .24);
+  border-radius: 14px;
+  background: rgba(3, 13, 17, .68);
+  color: rgba(236, 255, 250, .88);
+  font: 900 14px ui-monospace, monospace;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+  backdrop-filter: blur(10px);
+  touch-action: none;
+}
+
+:where(body.touch-mode) .mobile-controls .mobile-pause-btn {
+  border-color: rgba(255, 214, 130, .52);
+  background: rgba(22, 34, 42, .84);
+  color: #fff2cc;
+  font-size: 16px;
+}
+
+:where(body.touch-mode) .mobile-controls button.pressed {
+  border-color: rgba(123, 227, 204, .72);
+  background: rgba(51, 151, 134, .56);
+  transform: scale(.94);
+}
+
+:where(body.touch-mode) #controls {
+  display: none;
+}
+
+:where(body.touch-mode) .hotbar {
+  pointer-events: auto;
+}
+
+:where(body.touch-mode) .hud-top-center {
+  top: calc(62px + env(safe-area-inset-top));
+}
+
+:where(body.touch-mode) .hud-bottom-left {
+  bottom: calc(176px + env(safe-area-inset-bottom));
+}
+
+:where(body.touch-mode) .hud-bottom-right {
+  bottom: calc(224px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 760px) {
+  body.touch-mode .mobile-move-cluster {
+    left: max(10px, env(safe-area-inset-left));
+    bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+
+  body.touch-mode .mobile-actions {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+
+  body.touch-mode .hud-bottom-left {
+    bottom: calc(238px + env(safe-area-inset-bottom));
+  }
+
+  body.touch-mode .hud-bottom-right {
+    bottom: calc(286px + env(safe-area-inset-bottom));
   }
 }
 
 @media (hover: none) and (max-width: 760px), (pointer: coarse) and (max-width: 760px) {
-  .mobile-move,
-  .mobile-actions {
-    bottom: 98px;
-  }
-
-  .mobile-move {
-    left: 10px;
+  .mobile-move-cluster {
+    left: max(10px, env(safe-area-inset-left));
+    bottom: calc(82px + env(safe-area-inset-bottom));
   }
 
   .mobile-actions {
-    right: 10px;
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(82px + env(safe-area-inset-bottom));
   }
 
   .hud-bottom-left {
-    bottom: 204px;
+    bottom: calc(238px + env(safe-area-inset-bottom));
   }
 
   .hud-bottom-right {
-    bottom: 256px;
+    bottom: calc(286px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-height: 500px) {
+  .mobile-top-bar {
+    top: max(6px, env(safe-area-inset-top));
+    gap: 6px;
+  }
+
+  .mobile-top-bar button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .mobile-move-cluster,
+  body.touch-mode .mobile-move-cluster {
+    left: max(8px, env(safe-area-inset-left));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    gap: 4px;
+  }
+
+  .mobile-move,
+  body.touch-mode .mobile-move {
+    grid-template-columns: repeat(3, 40px);
+    gap: 4px;
+  }
+
+  .mobile-move-toggles {
+    gap: 4px;
+  }
+
+  .mobile-move-toggles button,
+  .mobile-move button,
+  body.touch-mode .mobile-move-toggles button,
+  body.touch-mode .mobile-move button {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    font-size: 13px;
+  }
+
+  .mobile-actions,
+  body.touch-mode .mobile-actions {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    grid-template-columns: repeat(3, 40px);
+    gap: 4px;
+  }
+
+  .mobile-actions button,
+  body.touch-mode .mobile-actions button {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    font-size: 13px;
+  }
+
+  .hud-top-left,
+  .hud-top-right {
+    top: max(6px, env(safe-area-inset-top));
+    gap: 4px;
+  }
+
+  .hud-top-left {
+    left: max(8px, env(safe-area-inset-left));
+    max-width: min(195px, 28vw);
+  }
+
+  .hud-top-right {
+    right: max(8px, env(safe-area-inset-right));
+    max-width: min(210px, 31vw);
+  }
+
+  .hud-top-center {
+    top: calc(54px + env(safe-area-inset-top));
+    max-width: min(320px, calc(100vw - 380px));
+  }
+
+  .hud-bottom-center {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    gap: 4px;
+  }
+
+  .hotbar {
+    gap: 3px;
+    padding: 4px;
+  }
+
+  .slot {
+    width: 38px;
+    height: 38px;
+  }
+
+  .hud-bottom-left,
+  body.touch-mode .hud-bottom-left {
+    left: max(8px, env(safe-area-inset-left));
+    bottom: calc(140px + env(safe-area-inset-bottom));
+    max-width: min(168px, 26vw);
+  }
+
+  .hud-bottom-right,
+  body.touch-mode .hud-bottom-right {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: calc(184px + env(safe-area-inset-bottom));
+    max-width: min(176px, 28vw);
+  }
+
+  #hud .vitals,
+  #hud .temperature-hud {
+    width: 146px;
+    padding: 5px 8px;
+  }
+
+  .vital-row {
+    margin: 2px 0;
+  }
+
+  #hud .vehicle-hud {
+    width: min(268px, calc(100vw - 290px));
+    padding: 5px 8px;
+    gap: 2px;
+  }
+
+  #hud .vehicle-dial {
+    height: 54px;
+  }
+
+  #hud .vehicle-dial svg {
+    width: 76px;
+  }
+
+  #hud .vehicle-controls {
+    display: none;
+  }
+
+  #hud:has(#vehicleHud:not([hidden])) .hud-bottom-left {
+    bottom: calc(140px + env(safe-area-inset-bottom));
+  }
+
+  #hud:has(#vehicleHud:not([hidden])) .hud-bottom-right {
+    bottom: calc(184px + env(safe-area-inset-bottom));
+  }
+
+  .stats {
+    padding: 5px 8px;
+    font-size: 9px;
+    line-height: 1.35;
+  }
+
+  .clock {
+    width: 92px;
+    padding: 6px 8px 5px;
+  }
+
+  .arc {
+    height: 16px;
+  }
+
+  .science-card {
+    height: calc(100dvh - 12px);
   }
 }
 
@@ -1633,6 +2027,7 @@
   .science-card {
     width: 100%;
     height: 96vh;
+    height: 96dvh;
     border-radius: 16px;
   }
 
@@ -1742,7 +2137,7 @@
   }
 
   .science-hud-actions button {
-    padding: 5px;
+    padding: 6px 8px;
   }
 
   .temperature-hud {
@@ -1751,13 +2146,6 @@
   }
 
   .left-hazard-stack {
-    max-height: 24vh;
-  }
-
-  .mc-inventory-card .inv-slot.touch-selected {
-    outline: 3px solid #ffe27a;
-    outline-offset: -3px;
-    background: #a39362;
-    filter: brightness(1.12);
+    max-height: 24dvh;
   }
 }

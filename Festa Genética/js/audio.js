@@ -178,7 +178,15 @@ const AudioEngine = (() => {
   syncFromState();
 
   return {
-    unlock() { syncFromState(); ensure(); },
+    unlock() {
+      syncFromState();
+      const c = ensure();
+      if (c && c.state === 'suspended') {
+        c.resume().catch(() => {});
+      }
+      return !!(c && c.state === 'running');
+    },
+    isUnlocked: () => !!(ctx && ctx.state === 'running'),
     isSfxEnabled: () => sfxEnabled,
     isAmbientEnabled: () => ambientEnabled,
     setSfx(on) {

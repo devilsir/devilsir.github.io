@@ -297,6 +297,7 @@ function fit(){
 
   const spacer=$('#mobileScrollSpacer');
   if(spacer){
+    if(viewport&&spacer.parentElement!==viewport)viewport.appendChild(spacer);
     spacer.style.width=shouldScroll?Math.ceil(contentW+padX*2)+'px':'1px';
     spacer.style.height=shouldScroll?Math.ceil(contentH+padY*2)+'px':'1px';
   }
@@ -1020,7 +1021,6 @@ function drawWheel(highlightSelected=true){
   updateWheelFallback();
 }
 function bright(c){return liquidColor(c,'light')}
-function bright(c){return liquidColor(c,'light')}
 
 const HANDLE_POINTER_DEG=0; // alça da caneca = lado direito da roleta
 function normDeg(a){return((a%360)+360)%360}
@@ -1074,6 +1074,7 @@ function finishSpin(targetAngle){
 }
 function spin(){
   if(!game||wheel.anim)return;
+  unlockMobileAudio();
   buildWheel();
   if(!wheel.segments.length||!game.areas_selected.some(a=>!SPECIAL.has(a))){
     msg('Fim das perguntas','Não há mais áreas com perguntas disponíveis.',endGame);
@@ -2862,13 +2863,67 @@ if(forcePortraitBtn){
 }
 const fullscreenMobileBtn=$('#fullscreenMobileBtn');
 if(fullscreenMobileBtn){
-  fullscreenMobileBtn.onclick=e=>{
-    e.preventDefault();e.stopPropagation();
-    document.documentElement.requestFullscreen?.();
-    setTimeout(fit,350);
-  };
+  const reqFs=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;
+  const canFs=!!(reqFs&&(document.fullscreenEnabled||document.webkitFullscreenEnabled));
+  if(!canFs){
+    fullscreenMobileBtn.style.display='none';
+  }else{
+    fullscreenMobileBtn.onclick=e=>{
+      e.preventDefault();e.stopPropagation();
+      try{
+        const res=reqFs.call(document.documentElement);
+        if(res&&typeof res.then==='function'){
+          res.then(()=>setTimeout(fit,350)).catch(()=>toast('Tela cheia indisponível neste navegador.'));
+        }else{
+          setTimeout(fit,350);
+        }
+      }catch(_){
+        toast('Tela cheia indisponível neste navegador.');
+      }
+    };
+  }
 }
-document.addEventListener('pointerdown',()=>{}, {once:true});
+let audioUnlocked=false;
+const audioUnlockState=new WeakMap();
+function primeAudioEl(el){
+  if(!el||audioUnlockState.get(el))return true;
+  if(!el.paused&&!el.ended){audioUnlockState.set(el,true);return true}
+  try{
+    const prevMuted=el.muted;
+    el.muted=true;
+    const p=el.play();
+    if(p&&typeof p.then==='function'){
+      p.then(()=>{
+        try{el.pause();el.currentTime=0;}catch(_){}
+        el.muted=prevMuted;
+        audioUnlockState.set(el,true);
+        if(audioUnlockState.get(okSound)&&audioUnlockState.get(errSound))audioUnlocked=true;
+      }).catch(()=>{el.muted=prevMuted;});
+    }else{
+      try{el.pause();el.currentTime=0;}catch(_){}
+      el.muted=prevMuted;
+      audioUnlockState.set(el,true);
+    }
+  }catch(_){}
+  return !!audioUnlockState.get(el);
+}
+function unlockMobileAudio(){
+  if(audioUnlocked)return true;
+  primeAudioEl(okSound);
+  primeAudioEl(errSound);
+  if(audioUnlockState.get(okSound)&&audioUnlockState.get(errSound)){
+    audioUnlocked=true;
+    return true;
+  }
+  return false;
+}
+const audioUnlockEvents=['touchstart','pointerdown','click'];
+const handleAudioUnlock=()=>{
+  if(unlockMobileAudio()){
+    audioUnlockEvents.forEach(ev=>document.removeEventListener(ev,handleAudioUnlock,true));
+  }
+};
+audioUnlockEvents.forEach(ev=>document.addEventListener(ev,handleAudioUnlock,{capture:true,passive:true}));
 function rouletteStartupFailure(error){
   console.warn('Nao foi possivel concluir o carregamento inicial:',error);
   const status=$('#startupStatus'),continueButton=$('#startupContinue'),retryButton=$('#startupRetry');

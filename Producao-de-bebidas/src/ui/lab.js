@@ -113,10 +113,12 @@ export class Lab {
 
   mudarExploracao() {
     const ativo = this.lab3d?.explorador?.ativo ?? false;
+    const emCaminhada = ativo && this.app.local === 'lab';
     this.explorarBt.setAttribute('aria-pressed', String(ativo));
     this.explorarBt.textContent = ativo ? 'Câmera de bancada' : 'Explorar a pé';
     this.explorarTeclas.hidden = !ativo;
-    this.cenaEl.classList.toggle('primeira-pessoa-lab',ativo && this.app.local === 'lab');
+    this.cenaEl.classList.toggle('primeira-pessoa-lab', emCaminhada);
+    document.body.classList.toggle('em-caminhada-lab', emCaminhada);
     if (!ativo) this.atualizarAlvoExploracao('');
   }
 
@@ -153,6 +155,8 @@ export class Lab {
       if (this.resFloatEl) this.resFloatEl.hidden = true;
       this.explorarHud.hidden = true;
       this.explorarTeclas.hidden = true;
+      this.cenaEl?.classList.remove('primeira-pessoa-lab');
+      document.body.classList.remove('em-caminhada-lab');
       this.fecharLupaPF();
       return;
     }
@@ -224,6 +228,7 @@ export class Lab {
 
   hoverInstrumento({ info, obj, ev } = {}) {
     if (!this.tipEl) return;
+    clearTimeout(this._tipTimer);
     if (this.app.local !== 'lab' || !info) {
       this.tipEl.hidden = true;
       return;
@@ -240,7 +245,7 @@ export class Lab {
       else if (inter.segurar) badge = 'SEGURE = FLUXO';
     } else if (info.dica) {
       titulo = info.dica;
-      dica = 'Clique para aproximar a câmera';
+      dica = 'Toque/clique para aproximar a câmera';
     }
     if (!titulo) { this.tipEl.hidden = true; return; }
 
@@ -259,6 +264,9 @@ export class Lab {
       const maxY = Math.max(12, r.height - this.tipEl.offsetHeight - 14);
       this.tipEl.style.left = `${Math.min(maxX, Math.max(12, x))}px`;
       this.tipEl.style.top = `${Math.min(maxY, Math.max(12, y))}px`;
+    }
+    if (ev?.pointerType !== 'mouse' && window.matchMedia('(pointer: coarse)').matches) {
+      this._tipTimer = setTimeout(() => { if (this.tipEl) this.tipEl.hidden = true; }, 4200);
     }
   }
 
@@ -293,6 +301,9 @@ export class Lab {
       return;
     }
     const k = (info.maquina || '').replace('inst:', '');
+    if (info.dica && Number.isFinite(ev?.clientX) && window.matchMedia('(pointer: coarse)').matches) {
+      this.hoverInstrumento({ info, obj, ev });
+    }
     if (k === 'amostras') { this.focar('amostras'); return; }
     if (k === 'bureta') this.instr = this.I.bureta.erlen?.origem === 'av' ? 'av' : 'at';
     else if (INSTR.some(([id]) => id === k)) this.instr = k;

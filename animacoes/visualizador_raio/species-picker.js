@@ -155,5 +155,6 @@ radiusLab.createSpeciesPicker = function createSpeciesPicker(applySpecies) {
     paintElements();
     paintCharges(species.reference && species.radius === null ? String(species.charge) : undefined);
     dialog.showModal();
+    if (!matchMedia('(pointer: coarse)').matches) search.focus();
   };
 };

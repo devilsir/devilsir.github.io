@@ -59,13 +59,10 @@ export class BuildModeController {
     document.querySelector('#build-close')?.addEventListener('click', () => this.close());
     document.querySelectorAll('[data-build-tab]').forEach((button) => button.addEventListener('click', () => this.setTab(button.dataset.buildTab)));
     document.querySelectorAll('[data-build-gizmo]').forEach((button) => {
-      const activate = (event) => {
-        event.preventDefault();
+      button.addEventListener('click', (event) => {
         event.stopPropagation();
         this.setGizmoMode(button.dataset.buildGizmo);
-      };
-      button.addEventListener('pointerdown', activate);
-      button.addEventListener('click', activate);
+      });
     });
     this.placedSelect?.addEventListener('change', () => this.selectPlaced(this.placedSelect.value));
     document.querySelector('#build-apply')?.addEventListener('click', () => this.applyTransform());

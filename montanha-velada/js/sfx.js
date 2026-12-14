@@ -78,6 +78,7 @@ const SOUNDS = {
 export function sfx(name) {
   const bus = audioBus();
   if (!bus || !bus.on) return;
+  if (bus.ctx.state === 'suspended') bus.ctx.resume?.().catch(() => {});
   const play = SOUNDS[name];
   if (play) play(bus.ctx, bus.out, bus.ctx.currentTime + 0.005);
 }

@@ -43,17 +43,26 @@ export async function startGame({ onExit } = {}) {
   const player = createPlayer(fx);
   const scene = createScene(ctx, art);
 
-  let W = 0, H = 0, k = 1, VW = 1280, offY = 0, dpr = 1;
+  let W = 0, H = 0, k = 1, VW = 1280, offY = 0, dpr = 1, orientTimer = 0;
   const resize = () => {
     dpr = Math.min(1.5, devicePixelRatio || 1);
-    W = innerWidth; H = innerHeight;
+    const vv = window.visualViewport;
+    W = Math.max(1, Math.round(root.clientWidth || vv?.width || innerWidth));
+    H = Math.max(1, Math.round(root.clientHeight || vv?.height || innerHeight));
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     k = Math.min(H / VH, W / 900);
     VW = W / k;
     offY = (H - VH * k) / 2;
   };
+  const onOrientation = () => {
+    resize();
+    clearTimeout(orientTimer);
+    orientTimer = setTimeout(resize, 160);
+  };
   resize();
   addEventListener('resize', resize);
+  addEventListener('orientationchange', onOrientation);
+  window.visualViewport?.addEventListener('resize', resize);
 
   // ---------- estado ----------
   // câmera: x = borda esquerda do quadro; zoom (>= 1) em volta do ponto do mundo (fx, fy)
@@ -109,6 +118,7 @@ export async function startGame({ onExit } = {}) {
     G.cineOn = true;
     player.control = false; player.auto = 0;
     input.clear();
+    hud.clearTouch();
     root.classList.add('cine');
     hud.skip(true); hud.hint(null);
     const ctx = { stage: G.stage, player, scene, enemies, fx, cam, arena, get VW() { return VW; } };
@@ -228,7 +238,11 @@ export async function startGame({ onExit } = {}) {
     cancelAnimationFrame(raf);
     running = null;
     input.destroy();
+    hud.destroy();
     removeEventListener('resize', resize);
+    removeEventListener('orientationchange', onOrientation);
+    window.visualViewport?.removeEventListener('resize', resize);
+    clearTimeout(orientTimer);
     root.hidden = true;
     root.innerHTML = '';
     root.className = 'game';
@@ -297,7 +311,13 @@ export async function startGame({ onExit } = {}) {
       for (const h of S.hints ?? []) {
         if (!G.shownHints.has(h) && player.x >= h.x && !G.arena && !G.cineOn) { G.shownHints.add(h); hud.hint(h.text); G.hintTimer = 9; }
       }
-      if (player.meter >= 1 && !G.metFull) { G.metFull = true; hud.hint('O Fio Dourado está pronto:  C,  Q  ou  botão direito'); G.hintTimer = 6; }
+      if (player.meter >= 1 && !G.metFull) {
+        G.metFull = true;
+        hud.hint(hud.isTouch()
+          ? 'O Fio Dourado está pronto: toque em 線 (Fio)'
+          : 'O Fio Dourado está pronto:  C,  Q  ou  botão direito');
+        G.hintTimer = 6;
+      }
       if (!G.arena && S.arenas.every((a) => a.done)) {
         if (S.final && player.x > S.length - 760) finish();
         else if (!S.final && player.x > S.length - 120) beginStage(G.stageI + 1);

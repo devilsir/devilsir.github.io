@@ -175,13 +175,47 @@
         V.$("#stage").append(root);
         this.root = root;
         root.querySelectorAll("[data-world-menu]").forEach((button) => button.onclick = () => this.menu(+button.dataset.worldPlayer, button.dataset.worldMenu));
-        root.querySelectorAll("[data-world-canvas]").forEach((canvas) => canvas.addEventListener("pointerdown", (e) => {
-          canvas.focus();
-          if (V.modal || V.Dialogue.active) return;
-          const i = +canvas.dataset.worldCanvas, b = canvas.getBoundingClientRect(), point = { x: (e.clientX - b.left) * canvas.width / b.width, y: (e.clientY - b.top) * canvas.height / b.height }, actor = this.actors[i];
-          const near = this.withActor(i, () => W.interactables().filter((o) => V.dist(o, P.data) < (o.interactionRange || 82)).map((o) => ({ o, d: Math.hypot(point.x - (o.x - actor.camera.x), point.y - (o.y - actor.camera.y - 24)) })).sort((a, b2) => a.d - b2.d)[0]);
-          if (near?.d < 64) this.use(i, near.o);
-        }));
+        this.touchVec = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+        this.touchDrags = [null, null];
+        const isCoarse = window.matchMedia?.("(pointer: coarse), (hover: none)")?.matches;
+        root.querySelectorAll("[data-world-canvas]").forEach((canvas) => {
+          const i = +canvas.dataset.worldCanvas;
+          const stopDrag = (pointerId) => {
+            const drag = this.touchDrags[i];
+            if (!drag || (pointerId != null && drag.id !== pointerId)) return;
+            this.touchDrags[i] = null;
+            this.touchVec[i] = { x: 0, y: 0 };
+          };
+          canvas.addEventListener("pointerdown", (e) => {
+            V.Audio?.unlock?.();
+            canvas.focus();
+            if (V.modal || V.Dialogue.active) return;
+            const b = canvas.getBoundingClientRect(), point = { x: (e.clientX - b.left) * canvas.width / b.width, y: (e.clientY - b.top) * canvas.height / b.height }, actor = this.actors[i];
+            const near = this.withActor(i, () => W.interactables().filter((o) => V.dist(o, P.data) < (o.interactionRange || 82)).map((o) => ({ o, d: Math.hypot(point.x - (o.x - actor.camera.x), point.y - (o.y - actor.camera.y - 24)) })).sort((a, b2) => a.d - b2.d)[0]);
+            if (near?.d < 64) {
+              this.use(i, near.o);
+              return;
+            }
+            if (e.pointerType !== "mouse" || isCoarse) {
+              try { canvas.setPointerCapture(e.pointerId); } catch {}
+              this.touchDrags[i] = { id: e.pointerId, ox: e.clientX, oy: e.clientY };
+              this.touchVec[i] = { x: 0, y: 0 };
+            }
+          });
+          canvas.addEventListener("pointermove", (e) => {
+            const drag = this.touchDrags[i];
+            if (!drag || drag.id !== e.pointerId) return;
+            if (V.modal || V.Dialogue.active) { stopDrag(e.pointerId); return; }
+            const dx = e.clientX - drag.ox, dy = e.clientY - drag.oy;
+            const d = Math.hypot(dx, dy);
+            if (d < 8) { this.touchVec[i] = { x: 0, y: 0 }; return; }
+            const mag = Math.min(1, d / 44);
+            this.touchVec[i] = { x: (dx / d) * mag, y: (dy / d) * mag };
+          });
+          canvas.addEventListener("pointerup", (e) => stopDrag(e.pointerId));
+          canvas.addEventListener("pointercancel", (e) => stopDrag(e.pointerId));
+          canvas.addEventListener("lostpointercapture", (e) => stopDrag(e.pointerId));
+        });
         this.observer?.disconnect();
         this.observer = new ResizeObserver(() => {
           this.resize();
@@ -257,7 +291,8 @@
           const near = this.withActor(i, () => P.nearest());
           actor.nearest = near;
           const hint = this.root.querySelector('[data-world-hint="' + i + '"]');
-          hint.textContent = near ? (i ? "Enter" : "E") + " \xB7 " + near.label : "Explore com " + (i ? "as setas" : "WASD");
+          const isTouchDevice = window.matchMedia?.("(pointer: coarse), (hover: none)")?.matches;
+          hint.textContent = near ? (isTouchDevice ? "Toque para interagir \xB7 " : (i ? "Enter" : "E") + " \xB7 ") + near.label : (isTouchDevice ? "Arraste na tela para andar" : "Explore com " + (i ? "as setas" : "WASD"));
           this.root.querySelector('[data-world-location="' + i + '"]').textContent = W.maps[actor.map].name;
           const button = this.root.querySelector('[data-world-menu="interact"][data-world-player="' + i + '"]');
           button.disabled = !near;
@@ -298,6 +333,11 @@
       if (V.DuoTutorial?.training(D.context === 1 ? 1 : 0)) return { x: 0, y: 0 };
       const second = D.context === 1, keys = second ? ["arrowleft", "arrowright", "arrowup", "arrowdown"] : ["a", "d", "w", "s"];
       let x = (this.down(keys[1]) ? 1 : 0) - (this.down(keys[0]) ? 1 : 0), y = (this.down(keys[3]) ? 1 : 0) - (this.down(keys[2]) ? 1 : 0);
+      const tv = D.touchVec?.[second ? 1 : 0];
+      if (tv) {
+        x += tv.x;
+        y += tv.y;
+      }
       if (!second) {
         x += this.touch.x + this.gamepad.x;
         y += this.touch.y + this.gamepad.y;

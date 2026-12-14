@@ -67,7 +67,7 @@
     </div>
     <h2 class="boardHeading"><span>Mesa molecular</span><span class="boardLegend"><i class="electronLegend"></i> elétron livre <i class="bondLegend"></i> ligação</span></h2>
     <div class="boardWrap" id="boardWrap"><div aria-label="Área de montagem do quebra-cabeça covalente" id="board" role="group"><div class="boardEmpty" id="boardEmpty"><b>Arraste os átomos para cá</b><span>Puxe elétrons para construir as pontes entre as peças.</span></div></div></div>
-    <div class="toolbar boardToolbar"><button class="primary challengeOnly" id="checkChallenge" type="button" hidden>✓ Conferir desafio</button><span class="microHint">Dica: ligações duplas e triplas usam mais de uma ponte entre o mesmo par de átomos.</span></div>
+    <div class="toolbar boardToolbar"><button class="bondModeBtn" id="bondModeBtn" type="button" aria-pressed="false">🔗 Ligar átomos</button><button class="danger" id="deleteSel" type="button">✕ Remover peça</button><button class="primary challengeOnly" id="checkChallenge" type="button" hidden>✓ Conferir desafio</button><span class="microHint">Dica: puxe um elétron ou use “Ligar átomos” (toque em A e depois em B) para criar ligações simples, duplas ou triplas.</span></div>
   </section>
 
   <section class="col readoutCol" id="side">
@@ -80,7 +80,7 @@
       <div class="formulaCard"><span>Espécies montadas</span><div class="big" id="formulaOut">—</div></div>
       <div class="note puzzleTip">
         <b>Como jogar</b>
-        <div>Os pontos azuis são elétrons disponíveis. Puxe um deles até outro átomo para compartilhar o par.</div>
+        <div>Os pontos azuis são elétrons disponíveis. Puxe um deles até outro átomo — ou ative “🔗 Ligar átomos” e toque em dois átomos para compartilhar um par.</div>
         <div>As pontes físicas mostram ligações simples, duplas ou triplas.</div>
       </div>
     </div>

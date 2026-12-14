@@ -1,5 +1,5 @@
 /* Capítulos: painel de texto, cascata, templo, névoa verde, árvore, epílogo. */
-.chapter { min-height: 120vh; }
+.chapter { min-height: 120vh; min-height: 120svh; }
 
 /* a pincelada que liga as cenas (ink-link) invade só os 12vh de cima: o texto começa abaixo */
 .panel { position: relative; z-index: 8; max-width: 34rem; margin-left: 9vw; padding: 24vh 0 18vh; }
@@ -92,6 +92,7 @@ blockquote {
 /* III · névoa verde (cena escura) */
 .dark {
   min-height: 150vh;
+  min-height: 150svh;
   color: var(--paper-light);
   background:
     radial-gradient(ellipse at 65% 70%, rgba(58, 50, 38, 0.95), rgba(18, 15, 11, 0.98) 70%),
@@ -117,7 +118,7 @@ blockquote {
 .big-tree svg { display: block; width: 100%; height: auto; overflow: visible; }
 
 /* Epílogo */
-.epilogue { min-height: 115vh; }
+.epilogue { min-height: 115vh; min-height: 115svh; }
 .panel.center { --pt: 22vh; margin: 0 auto; text-align: center; padding-top: 22vh; max-width: 40rem; }
 .motto {
   margin-top: 1.8rem !important;
@@ -128,9 +129,25 @@ blockquote {
 }
 
 @media (max-width: 760px) {
-  .panel { --pt: 20vh; margin: 0 1.4rem; padding-top: 20vh; }
+  .panel {
+    --pt: 20vh;
+    margin: 0 calc(3.2rem + env(safe-area-inset-right)) 0 calc(1.2rem + env(safe-area-inset-left));
+    padding-top: 20vh;
+  }
+  .panel.center {
+    margin: 0 auto;
+    padding-left: calc(2.8rem + env(safe-area-inset-left));
+    padding-right: calc(2.8rem + env(safe-area-inset-right));
+  }
   .panel::before { left: -1.4rem; right: -1.4rem; --fx: 1rem; }
   .glyph { left: -1rem; }
   .pagoda { width: 70vw; right: -6vw; opacity: 0.85; }
   .big-tree { width: 95vw; right: -20vw; opacity: 0.9; }
+}
+
+@media (max-height: 500px) {
+  .chapter { min-height: 100svh; }
+  .panel { --pt: 14vh; padding-top: 14vh; padding-bottom: 12vh; }
+  .dark .panel { --pt: 18vh; padding-top: 18vh; }
+  .panel.center { --pt: 14vh; padding-top: 14vh; }
 }

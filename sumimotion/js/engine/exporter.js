@@ -48,6 +48,25 @@ function parseProjectJson(rawText) {
     return null;
   }
 }
+function getSupportedVideoFormat(withAudio = false) {
+  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+    return null;
+  }
+  const webmCandidates = withAudio
+    ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+    : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+  const mp4Candidates = withAudio
+    ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=h264,aac", "video/mp4"]
+    : ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4"];
+  const mimeType = [...webmCandidates, ...mp4Candidates].find((mime) => MediaRecorder.isTypeSupported(mime));
+  if (!mimeType) return null;
+  const isMp4 = mimeType.toLowerCase().includes("mp4");
+  return {
+    mimeType,
+    extension: isMp4 ? "mp4" : "webm",
+    label: isMp4 ? "MP4" : "WebM"
+  };
+}
 async function recordVideoWebM(options) {
   const fps = options.fps ?? 30;
   const canvas = document.createElement("canvas");
@@ -56,7 +75,7 @@ async function recordVideoWebM(options) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Contexto 2D indisponível para exportação de vídeo.");
   if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
-    throw new Error("Seu navegador não suporta gravação de vídeo WebM.");
+    throw new Error("Seu navegador não suporta gravação de vídeo (WebM/MP4).");
   }
   const { signal } = options;
   signal?.throwIfAborted();
@@ -64,10 +83,9 @@ async function recordVideoWebM(options) {
   let stream;
   try {
     signal?.throwIfAborted();
-    const preferred = voice ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus"]
-      : ["video/webm;codecs=vp9", "video/webm;codecs=vp8"];
-    const mimeType = [...preferred, "video/webm"].find((mime) => MediaRecorder.isTypeSupported(mime));
-    if (!mimeType) throw new Error("O navegador não oferece codificação WebM.");
+    const format = getSupportedVideoFormat(Boolean(voice));
+    if (!format) throw new Error("O navegador não oferece codificação de vídeo compatível (WebM ou MP4).");
+    const { mimeType } = format;
     stream = canvas.captureStream(fps);
     if (voice) stream.addTrack(voice.track);
     const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_500_000 });
@@ -100,7 +118,7 @@ async function recordVideoWebM(options) {
       recorder.onstop = () => {
         clear();
         if (!chunks.length) reject(new Error("A gravação não gerou dados de vídeo."));
-        else resolve(new Blob(chunks, { type: recorder.mimeType }));
+        else resolve(new Blob(chunks, { type: recorder.mimeType || mimeType }));
       };
       signal?.addEventListener("abort", abort, { once: true });
 
@@ -140,6 +158,7 @@ export {
   captureCanvasPng,
   downloadBlob,
   exportProjectJson,
+  getSupportedVideoFormat,
   parseProjectJson,
   recordVideoWebM
 };

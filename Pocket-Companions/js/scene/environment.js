@@ -83,8 +83,10 @@ export const environmentMethods = {
 
     this.keyLight = new THREE.DirectionalLight(0xffe0b8, 3.0);
     this.keyLight.position.set(-4, 7, 5);
-    this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    const settings = this.settingsProvider?.() || {};
+    const shadowSize = (this.isCoarsePointer?.() || this.isMobile?.()) ? 512 : 1024;
+    this.keyLight.castShadow = !settings.lowPerformanceMode;
+    this.keyLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.keyLight.shadow.camera.left = -7;
     this.keyLight.shadow.camera.right = 7;
     this.keyLight.shadow.camera.top = 7;

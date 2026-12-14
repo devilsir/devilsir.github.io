@@ -6,20 +6,20 @@
   <meta name="theme-color" content="#07111f">
   <meta name="color-scheme" content="dark">
   <title>Cargas &amp; Atração — Simulador de eletrostática</title>
-  <meta name="description" content="Explore cargas elétricas, forças, campos e potencial elétrico. Experimente eletrização por atrito e indução com atividades e minijogos.">
+  <meta name="description" content="Posicione cargas e compare materiais para visualizar a força elétrica. Explore campos elétricos e teste a eletrização por atrito e indução.">
   <link rel="canonical" href="https://devilsir.github.io/animacoes/cargas_atracao/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_BR">
   <meta property="og:site_name" content="Central de Projetos">
   <meta property="og:title" content="Cargas &amp; Atração — Simulador de eletrostática">
-  <meta property="og:description" content="Explore cargas elétricas, forças, campos e potencial elétrico. Experimente eletrização por atrito e indução com atividades e minijogos.">
+  <meta property="og:description" content="Posicione cargas e compare materiais para visualizar a força elétrica. Explore campos elétricos e teste a eletrização por atrito e indução.">
   <meta property="og:url" content="https://devilsir.github.io/animacoes/cargas_atracao/">
   <meta property="og:image" content="https://devilsir.github.io/capas-projetos/cargas_atracao.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Cargas &amp; Atração — Simulador de eletrostática">
-  <meta name="twitter:description" content="Explore cargas elétricas, forças, campos e potencial elétrico. Experimente eletrização por atrito e indução com atividades e minijogos.">
+  <meta name="twitter:description" content="Posicione cargas e compare materiais para visualizar a força elétrica. Explore campos elétricos e teste a eletrização por atrito e indução.">
   <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/cargas_atracao.jpg">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/cargas_atracao/#webpage","url":"https://devilsir.github.io/animacoes/cargas_atracao/","name":"Cargas & Atração — Simulador de eletrostática","description":"Explore cargas elétricas, forças, campos e potencial elétrico. Experimente eletrização por atrito e indução com atividades e minijogos.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/cargas_atracao.jpg"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/cargas_atracao/#webpage","url":"https://devilsir.github.io/animacoes/cargas_atracao/","name":"Cargas & Atração — Simulador de eletrostática","description":"Posicione cargas e compare materiais para visualizar a força elétrica. Explore campos elétricos e teste a eletrização por atrito e indução.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/cargas_atracao.jpg"}}</script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -62,9 +62,9 @@
           <div>
             <span class="eyebrow">Laboratório livre</span>
             <h1 id="lab-title">Experimente forças invisíveis</h1>
-            <p>Monte cenas, compare materiais e veja a força elétrica ganhar forma.</p>
+            <p>Posicione cargas e compare materiais para visualizar a força elétrica. Explore campos elétricos e teste a eletrização por atrito e indução.</p>
           </div>
-          <div class="heading-actions">
+          <div class="heading-actions" data-nosnippet>
             <label class="select-field compact"><span>Experimento</span>
               <select id="preset-select" aria-label="Selecionar experimento guiado"></select>
             </label>
@@ -220,19 +220,19 @@
       </section>
 
       <section class="view" id="view-daily" data-view-name="daily" aria-labelledby="daily-title">
-        <div class="view-heading"><div><span class="eyebrow">Um desafio por dia</span><h1 id="daily-title">Desafio diário</h1><p>A mesma data gera a mesma atividade, totalmente offline.</p></div></div>
+        <div class="view-heading"><div><span class="eyebrow">Um desafio por dia</span><h1 id="daily-title">Desafio diário</h1><p>A mesma data gera a mesma atividade.</p></div></div>
         <div class="daily-layout"><article class="daily-hero"><span class="daily-date" id="daily-date"></span><div class="daily-icon" id="daily-icon">✦</div><span class="eyebrow" id="daily-type"></span><h2 id="daily-name"></h2><p id="daily-description"></p><div class="daily-stats"><div><small>Sequência atual</small><strong id="daily-current-streak">0 dias</strong></div><div><small>Melhor sequência</small><strong id="daily-best-streak">0 dias</strong></div><div><small>Melhor pontuação</small><strong id="daily-best-score">—</strong></div></div><button class="primary-btn" id="daily-start-btn">Começar desafio de hoje</button></article><aside class="panel-card"><h2>Calendário recente</h2><div class="daily-calendar" id="daily-calendar"></div><div class="science-note">Perdeu um dia? Sem drama. A sequência celebra constância, mas o laboratório continua aberto para você voltar quando quiser.</div></aside></div>
       </section>
 
       <section class="view" id="view-progress" data-view-name="progress" aria-labelledby="progress-title">
-        <div class="view-heading"><div><span class="eyebrow">Perfil local</span><h1 id="progress-title">Seu progresso científico</h1><p>Todos os dados ficam salvos apenas neste dispositivo.</p></div><div class="heading-actions"><button class="secondary-btn" id="export-save-btn">Exportar dados</button><label class="secondary-btn file-label">Importar dados<input id="import-save-input" type="file" accept="application/json"></label><button class="danger-btn" id="reset-progress-btn">Resetar progresso</button></div></div>
+        <div class="view-heading"><div><span class="eyebrow">Perfil local</span><h1 id="progress-title">Seu progresso científico</h1><p>Todos os dados ficam salvos apenas neste dispositivo.</p></div><div class="heading-actions" data-nosnippet><button class="secondary-btn" id="export-save-btn">Exportar dados</button><label class="secondary-btn file-label">Importar dados<input id="import-save-input" type="file" accept="application/json"></label><button class="danger-btn" id="reset-progress-btn">Resetar progresso</button></div></div>
         <div class="stats-grid" id="profile-stats"></div>
         <div class="progress-layout"><div class="panel-card"><div class="section-title"><span>Conceitos dominados</span></div><div id="concept-mastery" class="mastery-list"></div></div><div class="panel-card"><div class="section-title"><span>Conquistas</span><small id="achievement-count"></small></div><div id="achievement-grid" class="achievement-grid"></div></div></div>
       </section>
     </main>
 
     <nav class="mobile-nav" aria-label="Navegação móvel">
-      <button class="active" data-view="lab"><span>◉</span><small>Aprender</small></button><button data-view="campaign"><span>◇</span><small>Desafios</small></button><button data-view="minigames"><span>✦</span><small>Jogos</small></button><button data-view="quiz"><span>?</span><small>Quiz</small></button><button data-view="progress"><span>▰</span><small>Perfil</small></button>
+      <button class="active" data-view="lab"><span>◉</span><small>Aprender</small></button><button data-view="campaign"><span>◇</span><small>Desafios</small></button><button data-view="minigames"><span>✦</span><small>Jogos</small></button><button data-view="quiz"><span>?</span><small>Quiz</small></button><button data-view="daily"><span>☀</span><small>Diário</small></button><button data-view="progress"><span>▰</span><small>Perfil</small></button>
     </nav>
   </div>
 

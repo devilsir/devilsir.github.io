@@ -166,16 +166,17 @@ export class Player {
       return;
     }
 
-    const ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    const iz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
-    const moving = ix !== 0 || iz !== 0;
+    const ix = keys._touchActive ? keys._tx || 0 : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    const iz = keys._touchActive ? keys._tz || 0 : (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+    const mag = Math.hypot(ix, iz);
+    const moving = mag > 0.05;
     const tired = this.energy < 0.2;
     // agachar (C): mais lento e quase silencioso; obrigatório nos túneis baixos
     let crouch = !!keys.KeyC;
     if (!crouch && this.crouching && level.collision.overlaps(this.pos.x, this.pos.z, PLAYER.radius, { player: true, crouch: false })) crouch = true; // sem espaço para levantar
     this.crouching = crouch;
     this._jumpInput(dt, keys, crouch);
-    const wantsRun = (keys.ShiftLeft || keys.ShiftRight) && moving && iz >= 0 && this.energy > 0.02 && !crouch;
+    const wantsRun = (keys.ShiftLeft || keys.ShiftRight) && moving && iz >= -0.05 && this.energy > 0.02 && !crouch;
     const running = wantsRun && !this.exhausted && this.stamina > 0 && !this.swimming;
 
     // fôlego (Nível ! dá adrenalina: gasto reduzido)
@@ -200,7 +201,7 @@ export class Player {
     const water = this.swimming ? 0.5 : this.wading ? 0.78 : 1;
     const speed = (crouch ? PLAYER.crouch : running ? PLAYER.run : PLAYER.walk * (this.exhausted ? 0.8 : 1) * (tired ? 0.85 : 1)) * water * (1 - Math.min(0.12, fp.limp * 0.04)) * (g.creative?.speed || 1);
     _tmp.set(0, 0, 0);
-    if (moving) _tmp.addScaledVector(_fwd, iz).addScaledVector(_right, ix).normalize().multiplyScalar(speed);
+    if (moving) _tmp.addScaledVector(_fwd, iz).addScaledVector(_right, ix).normalize().multiplyScalar(speed * Math.min(1, mag));
     this.vel.lerp(_tmp, 1 - Math.exp(-dt * (moving ? 9 : 11)));
 
     const prevX = this.pos.x;

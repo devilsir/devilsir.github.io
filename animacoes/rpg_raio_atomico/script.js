@@ -7344,6 +7344,9 @@ window.addEventListener('keyup',event => {
 
 window.addEventListener('blur',clearMovement);
 
+const touchUi = document.getElementById('touchUi');
+touchUi?.addEventListener('contextmenu',event => event.preventDefault());
+
 const touchPad = document.querySelector('.touch-dpad');
 function touchDirectionAt(element){
   const button = element?.closest('[data-move]');
@@ -7376,6 +7379,7 @@ document.querySelectorAll('[data-action]').forEach(button => {
     const action = button.dataset.action;
     if(action === 'interact') tryInteract();
     if(action === 'scan') tryScan();
+    if(action === 'theory') openTheory();
     if(action === 'inventory') openInventory();
     if(action === 'missions') openMissionLog('active');
     if(action === 'map') openMap();
@@ -7384,6 +7388,9 @@ document.querySelectorAll('[data-action]').forEach(button => {
 
 objectiveEl.addEventListener('click',() => {
   if(gameStarted && !panelOpen()) openMissionLog('active');
+});
+document.getElementById('theoryBtn')?.addEventListener('click',() => {
+  if(gameStarted && !panelOpen()) openTheory();
 });
 mapBtn.addEventListener('click',() => {
   if(gameStarted && !panelOpen()) openMap();

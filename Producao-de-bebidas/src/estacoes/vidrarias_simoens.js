@@ -1832,25 +1832,57 @@ const SUBSTANCIAS_FUSAO = {
   sacarose: { nome: 'Sacarose Cristal', tIni: 184, tFim: 187.5 },
 };
 
-function bipeAlarmePF() {
+let _ctxAlarmePF = null;
+function obterAudioAlarmePF() {
   try {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!AC) return;
-    const ctx = new AC();
-    for (let k = 0; k < 3; k++) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = 1760;
-      const t0 = ctx.currentTime + k * 0.17;
-      gain.gain.setValueAtTime(0.001, t0);
-      gain.gain.exponentialRampToValueAtTime(0.09, t0 + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.12);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t0);
-      osc.stop(t0 + 0.13);
+    if (!AC) return null;
+    if (!_ctxAlarmePF || _ctxAlarmePF.state === 'closed') _ctxAlarmePF = new AC();
+    if (_ctxAlarmePF.state === 'suspended') _ctxAlarmePF.resume?.().catch?.(() => {});
+    return _ctxAlarmePF;
+  } catch {
+    return null;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  const desbloquearPF = () => {
+    const ctx = obterAudioAlarmePF();
+    if (ctx && ctx.state === 'running') {
+      window.removeEventListener('pointerdown', desbloquearPF, true);
+      window.removeEventListener('touchstart', desbloquearPF, true);
+      window.removeEventListener('keydown', desbloquearPF, true);
     }
-    setTimeout(() => ctx.close?.().catch?.(() => {}), 750);
+  };
+  window.addEventListener('pointerdown', desbloquearPF, { passive: true, capture: true });
+  window.addEventListener('touchstart', desbloquearPF, { passive: true, capture: true });
+  window.addEventListener('keydown', desbloquearPF, { passive: true, capture: true });
+}
+
+function bipeAlarmePF() {
+  try {
+    const ctx = obterAudioAlarmePF();
+    if (!ctx) return;
+    const disparar = () => {
+      for (let k = 0; k < 3; k++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 1760;
+        const t0 = ctx.currentTime + k * 0.17;
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.09, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.12);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.13);
+      }
+    };
+    if (ctx.state === 'suspended') {
+      ctx.resume?.().then(disparar).catch(() => {});
+    } else {
+      disparar();
+    }
   } catch { /* ambiente headless */ }
 }
 

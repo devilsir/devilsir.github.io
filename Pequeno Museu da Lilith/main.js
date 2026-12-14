@@ -21,7 +21,12 @@ const artworkCardDate = document.querySelector("#artwork-card-date");
 const starProgress = document.querySelector("#star-progress");
 const starCount = document.querySelector("#star-count");
 const interactionPrompt = document.querySelector("#interaction-prompt");
+const interactionKeycap = document.querySelector("#interaction-keycap");
 const interactionText = document.querySelector("#interaction-text");
+const hudActions = document.querySelector(".hud-actions");
+const imageLightbox = document.querySelector("#image-lightbox");
+const lightboxImage = document.querySelector("#lightbox-image");
+const closeLightboxButton = document.querySelector("#close-lightbox-button");
 const memoryReveal = document.querySelector("#memory-reveal");
 const memoryNumber = document.querySelector("#memory-number");
 const memoryTitle = document.querySelector("#memory-title");
@@ -71,7 +76,10 @@ const STORAGE = {
   language: "lilith-museum-language-v1"
 };
 
-const isTouch = window.matchMedia("(pointer: coarse)").matches;
+const isTouch = window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(hover: none)").matches;
+let touchMode = isTouch;
+if (touchMode) document.body.classList.add("touch-mode");
+const worldLabelsHidden = !worldLabelLayer || window.getComputedStyle(worldLabelLayer).display === "none";
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x17121d);
 scene.fog = new THREE.FogExp2(0x17111d, 0.011);
@@ -130,10 +138,7 @@ function refreshWorldLabels() {
 }
 
 function updateWorldLabels() {
-  if (!worldLabels.length || !started) {
-    worldLabels.forEach((label) => { label.el.style.opacity = '0'; });
-    return;
-  }
+  if (worldLabelsHidden || !worldLabels.length || !started) return;
   const halfW = innerWidth * .5;
   const halfH = innerHeight * .5;
   worldLabels.forEach((label) => {
@@ -432,11 +437,34 @@ function applyLanguage() {
   setHTML('#sky-message p', strings.skyMessage);
   setButtonText('#return-button', strings.returnBeginning);
   if (archiveRendered) archiveCount.textContent = strings.archiveCount((museumData.photoArchive || []).length);
+  if (fullscreenImageButton) fullscreenImageButton.textContent = strings.viewHighRes;
   if (currentArtwork) populateArtworkModal(currentArtwork);
   renderGardenMessages();
   refreshLocalizedCanvases();
   refreshWorldLabels();
+  updateTouchLabels();
   updateInteractionPrompt();
+}
+
+function updateTouchLabels() {
+  if (interactionKeycap) {
+    interactionKeycap.textContent = touchMode ? (currentLang === "pt" ? "Toque" : "Tap") : "E";
+  }
+  if (mobileInteract) {
+    const label = currentLang === "pt" ? "Ver" : "View";
+    mobileInteract.textContent = label;
+    mobileInteract.setAttribute("aria-label", currentLang === "pt" ? "Interagir ou ver memória" : "Interact or view memory");
+  }
+}
+
+function enableTouchMode() {
+  if (touchMode) return;
+  touchMode = true;
+  document.body.classList.add("touch-mode");
+  if (controls.isLocked) controls.unlock();
+  if (started && mobileControls) mobileControls.setAttribute("aria-hidden", "false");
+  reticle?.classList.remove("is-hidden");
+  updateTouchLabels();
 }
 
 
@@ -2411,6 +2439,11 @@ function showRoom(id, force = false) {
   roomDate.style.display = roomDate.textContent ? "block" : "none";
   roomCard.classList.add("is-visible");
   clearTimeout(roomCardTimer);
+  if (touchMode) {
+    roomCardTimer = setTimeout(() => {
+      roomCard.classList.remove("is-visible");
+    }, 4800);
+  }
   ambientAudio.setPurr(id === "thirteenth");
 }
 
@@ -2418,6 +2451,30 @@ function detectRoom() {
   const position = camera.position;
   const zone = roomZones.find((room) => position.x >= room.minX && position.x <= room.maxX && position.z >= room.minZ && position.z <= room.maxZ);
   if (zone) showRoom(zone.id);
+}
+
+function findInteractionAt(ndcX, ndcY, maxDistance = 6.2) {
+  if (modalOpen || finalSequenceStarted) return null;
+  const prevFar = raycaster.far;
+  raycaster.far = maxDistance;
+  try {
+    raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+    const intersections = raycaster.intersectObjects(interactionMeshes, false);
+    const visibleHit = intersections.find((hit) => hit.object.visible && hit.object.userData.interaction);
+    return visibleHit ? visibleHit.object.userData.interaction : null;
+  } finally {
+    raycaster.far = prevFar;
+  }
+}
+
+function handleCanvasTapInspect(clientX, clientY) {
+  if (!started || modalOpen || finalSequenceStarted) return;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+  const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
+  const tapped = findInteractionAt(ndcX, ndcY, 6.2);
+  if (tapped) handleInteraction(tapped);
 }
 
 function findInteraction() {
@@ -2452,8 +2509,9 @@ function placeInteractionPromptAboveArtwork() {
     return;
   }
   const cardRect = artworkCard.getBoundingClientRect();
-  const gap = 22;
-  const bottom = Math.ceil(window.innerHeight - cardRect.top + gap);
+  const gap = window.innerHeight <= 500 ? 10 : 18;
+  const vh = window.visualViewport?.height || window.innerHeight;
+  const bottom = Math.ceil(vh - cardRect.top + gap);
   interactionPrompt.style.bottom = `${bottom}px`;
 }
 
@@ -2476,6 +2534,7 @@ function updateArtworkCard() {
 function updateInteractionPrompt() {
   const found = findInteraction();
   activeInteraction = found;
+  mobileInteract?.classList.toggle("is-ready", Boolean(found));
   if (!found) {
     interactionPrompt.classList.remove("is-visible", "over-artwork");
     updateArtworkCard();
@@ -2500,9 +2559,9 @@ function updateInteractionPrompt() {
   else clearArtworkPromptOffset();
 }
 
-function handleInteraction() {
+function handleInteraction(overrideInteraction = null) {
   if (modalOpen) return;
-  const interaction = activeInteraction || findInteraction();
+  const interaction = overrideInteraction || activeInteraction || findInteraction();
   if (!interaction) return;
   if (interaction.type === "artwork") openArtwork(interaction);
   if (interaction.type === "memory-star") discoverStar(interaction);
@@ -2618,21 +2677,38 @@ function openArtwork(interaction) {
 
 function openModal(element) {
   modalOpen = true;
+  document.body.classList.add("modal-open");
+  clearTouchInputs();
   controls.unlock();
   element.classList.add("is-visible");
 }
 
 function openStandalone(element) {
   modalOpen = true;
+  document.body.classList.add("modal-open");
+  clearTouchInputs();
   controls.unlock();
   element.classList.add("is-visible");
 }
 
 function closeElement(element) {
   element.classList.remove("is-visible");
+  closeImageLightbox();
   modalOpen = false;
+  document.body.classList.remove("modal-open");
   stopCurrentAudio();
-  if (started && !isTouch && !finalSequenceStarted) controls.lock();
+  if (started && !touchMode && !finalSequenceStarted) controls.lock();
+}
+
+function openImageLightbox(src, alt = "") {
+  if (!imageLightbox || !lightboxImage || !src) return;
+  lightboxImage.src = src;
+  lightboxImage.alt = alt || "Lilith portrait";
+  imageLightbox.classList.add("is-visible");
+}
+
+function closeImageLightbox() {
+  imageLightbox?.classList.remove("is-visible");
 }
 
 function stopCurrentAudio() {
@@ -2701,6 +2777,8 @@ function animateFinalReveal(delta) {
 function startFinalSequence() {
   if (finalSequenceStarted) return;
   finalSequenceStarted = true;
+  document.body.classList.add("final-active");
+  clearTouchInputs();
   controls.unlock();
   finalOverlay.classList.add("is-visible");
   interactionPrompt.classList.remove("is-visible");
@@ -2741,8 +2819,8 @@ function lookAtSky() {
 
 function updateMovement(delta) {
   if (!started || modalOpen || finalSequenceStarted) return;
-  if (!isTouch && !controls.isLocked) return;
-  const speed = isTouch ? 3.0 : 3.65;
+  if (!touchMode && !controls.isLocked) return;
+  const speed = touchMode ? 3.0 : 3.65;
   const forward = new THREE.Vector3();
   camera.getWorldDirection(forward);
   forward.y = 0;
@@ -2938,6 +3016,10 @@ function startExperience() {
     return;
   }
   started = true;
+  document.body.classList.add("museum-started");
+  if (languageButton && hudActions && languageButton.parentElement !== hudActions) {
+    hudActions.prepend(languageButton);
+  }
   ambientAudio.start();
   intro.classList.add("is-leaving");
   hud.classList.remove("is-hidden");
@@ -2948,7 +3030,8 @@ function startExperience() {
     intro.classList.remove("is-leaving");
   }, 1600);
   showRoom("entrance", true);
-  if (!isTouch) controls.lock();
+  updateTouchLabels();
+  if (!touchMode) controls.lock();
   else mobileControls.setAttribute("aria-hidden", "false");
 }
 
@@ -2965,11 +3048,17 @@ function setKey(event, pressed) {
 
 enterButton.addEventListener("click", startExperience);
 canvas.addEventListener("click", () => {
-  if (started && !modalOpen && !finalSequenceStarted && !isTouch && !controls.isLocked) controls.lock();
+  if (started && !modalOpen && !finalSequenceStarted && !touchMode && !controls.isLocked) controls.lock();
 });
 controls.addEventListener("lock", () => reticle.classList.remove("is-hidden"));
-controls.addEventListener("unlock", () => reticle.classList.add("is-hidden"));
-window.addEventListener("keydown", (event) => setKey(event, true));
+controls.addEventListener("unlock", () => { if (!touchMode) reticle.classList.add("is-hidden"); });
+window.addEventListener("keydown", (event) => {
+  if (event.code === "Escape" && imageLightbox?.classList.contains("is-visible")) {
+    closeImageLightbox();
+    return;
+  }
+  setKey(event, true);
+});
 window.addEventListener("keyup", (event) => setKey(event, false));
 
 soundButton.addEventListener("click", () => ambientAudio.toggle());
@@ -2980,7 +3069,8 @@ brightnessButton?.addEventListener("click", () => {
   applyBrightness();
 });
 helpButton.addEventListener("click", () => openModal(helpModal));
-mobileInteract.addEventListener("click", handleInteraction);
+mobileInteract.addEventListener("click", () => handleInteraction());
+interactionPrompt?.addEventListener("click", () => { if (touchMode) handleInteraction(); });
 
 favoriteButton.addEventListener("click", () => {
   if (!currentArtwork) return;
@@ -2992,11 +3082,20 @@ favoriteButton.addEventListener("click", () => {
 });
 
 fullscreenImageButton.addEventListener("click", async () => {
-  try {
-    if (artworkImage.requestFullscreen) await artworkImage.requestFullscreen();
-  } catch (error) {
-    console.warn("Fullscreen mode was not available.", error);
+  const canNativeFs = !touchMode && Boolean(document.fullscreenEnabled) && typeof artworkImage?.requestFullscreen === "function";
+  if (canNativeFs) {
+    try {
+      await artworkImage.requestFullscreen();
+      return;
+    } catch (error) {
+      console.warn("Fullscreen mode was not available, opening lightbox fallback.", error);
+    }
   }
+  openImageLightbox(artworkImage?.src, artworkImage?.alt);
+});
+closeLightboxButton?.addEventListener("click", closeImageLightbox);
+imageLightbox?.addEventListener("click", (event) => {
+  if (event.target === imageLightbox) closeImageLightbox();
 });
 
 audioButton.addEventListener("click", () => {
@@ -3038,44 +3137,111 @@ renderGardenMessages();
 applyLanguage();
 
 const moveButtons = document.querySelectorAll("[data-move]");
+const movePointers = new Map();
+let touchLook = null;
+
+function clearTouchInputs() {
+  movePointers.clear();
+  keys.forward = false;
+  keys.backward = false;
+  keys.left = false;
+  keys.right = false;
+  moveButtons.forEach((btn) => btn.classList.remove("is-active"));
+  touchLook = null;
+}
+
 moveButtons.forEach((button) => {
   const direction = button.dataset.move;
-  const press = (event) => { event.preventDefault(); keys[direction] = true; };
-  const release = (event) => { event.preventDefault(); keys[direction] = false; };
-  button.addEventListener("pointerdown", press);
-  button.addEventListener("pointerup", release);
-  button.addEventListener("pointercancel", release);
-  button.addEventListener("pointerleave", release);
+  const release = (event) => {
+    const pid = event?.pointerId;
+    if (pid != null) movePointers.delete(pid);
+    let stillHeld = false;
+    for (const entry of movePointers.values()) {
+      if (entry.direction === direction) { stillHeld = true; break; }
+    }
+    if (!stillHeld) {
+      keys[direction] = false;
+      button.classList.remove("is-active");
+    }
+  };
+  button.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.pointerType === "touch") enableTouchMode();
+    try { button.setPointerCapture(event.pointerId); } catch {}
+    movePointers.set(event.pointerId, { direction, button });
+    keys[direction] = true;
+    button.classList.add("is-active");
+  });
+  button.addEventListener("pointerup", (event) => { event.preventDefault(); release(event); });
+  button.addEventListener("pointercancel", (event) => { event.preventDefault(); release(event); });
+  button.addEventListener("lostpointercapture", (event) => release(event));
+  button.addEventListener("contextmenu", (event) => event.preventDefault());
 });
 
-let touchLook = null;
 canvas.addEventListener("pointerdown", (event) => {
-  if (!isTouch || modalOpen || finalSequenceStarted) return;
-  touchLook = { x: event.clientX, y: event.clientY };
+  if (event.pointerType === "touch") enableTouchMode();
+  if (!touchMode || !started || modalOpen || finalSequenceStarted) return;
+  if (touchLook !== null) return;
+  event.preventDefault();
+  try { canvas.setPointerCapture(event.pointerId); } catch {}
+  touchLook = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    x: event.clientX,
+    y: event.clientY,
+    moved: false,
+    startTime: performance.now()
+  };
 });
 canvas.addEventListener("pointermove", (event) => {
-  if (!isTouch || !touchLook || modalOpen || finalSequenceStarted) return;
+  if (!touchMode || !touchLook || event.pointerId !== touchLook.pointerId || modalOpen || finalSequenceStarted) return;
+  event.preventDefault();
   const dx = event.clientX - touchLook.x;
   const dy = event.clientY - touchLook.y;
+  if (!touchLook.moved && Math.hypot(event.clientX - touchLook.startX, event.clientY - touchLook.startY) > 10) {
+    touchLook.moved = true;
+  }
   touchLook.x = event.clientX;
   touchLook.y = event.clientY;
-  camera.rotation.y -= dx * .004;
-  camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - dy * .003, -1.25, 1.25);
+  if (touchLook.moved) {
+    camera.rotation.y -= dx * .0042;
+    camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - dy * .0032, -1.25, 1.25);
+  }
 });
-canvas.addEventListener("pointerup", () => { touchLook = null; });
-canvas.addEventListener("pointercancel", () => { touchLook = null; });
+function endTouchLook(event, allowTap) {
+  if (!touchLook || event.pointerId !== touchLook.pointerId) return;
+  const tapInfo = touchLook;
+  touchLook = null;
+  try { canvas.releasePointerCapture(event.pointerId); } catch {}
+  if (allowTap && !tapInfo.moved && performance.now() - tapInfo.startTime < 450 && started && !modalOpen && !finalSequenceStarted) {
+    handleCanvasTapInspect(tapInfo.x, tapInfo.y);
+  }
+}
+canvas.addEventListener("pointerup", (event) => endTouchLook(event, true));
+canvas.addEventListener("pointercancel", (event) => endTouchLook(event, false));
+canvas.addEventListener("lostpointercapture", (event) => endTouchLook(event, false));
+window.addEventListener("blur", clearTouchInputs);
 
-window.addEventListener("resize", () => {
-  camera.aspect = innerWidth / innerHeight;
+function handleViewportResize() {
+  const vv = window.visualViewport;
+  const w = Math.max(1, Math.round(vv?.width || innerWidth));
+  const h = Math.max(1, Math.round(vv?.height || innerHeight));
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio, pixelRatioCap));
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(w, h);
+  if (artworkCard?.classList.contains("is-visible")) requestAnimationFrame(placeInteractionPromptAboveArtwork);
+}
+
+window.addEventListener("resize", handleViewportResize);
+window.addEventListener("orientationchange", () => {
+  handleViewportResize();
+  setTimeout(handleViewportResize, 160);
 });
+window.visualViewport?.addEventListener("resize", handleViewportResize);
 
 applyBrightness();
 buildMuseum();
 animate();
-
-window.addEventListener("resize", () => {
-  if (artworkCard?.classList.contains("is-visible")) requestAnimationFrame(placeInteractionPromptAboveArtwork);
-});

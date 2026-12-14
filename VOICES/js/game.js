@@ -82,6 +82,7 @@
         click("#mission-tracker", () => V.Quests.journal());
         const c = V.$("#world-canvas");
         c.onpointerdown = (e) => {
+          V.Audio?.unlock?.();
           const r = c.getBoundingClientRect();
           const scale = Math.min(r.width / 960, r.height / 540);
           const x = (e.clientX - r.left - (r.width - 960 * scale) / 2) / scale, y = (e.clientY - r.top - (r.height - 540 * scale) / 2) / scale;

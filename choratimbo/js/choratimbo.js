@@ -532,16 +532,26 @@ async function startFallingModels(){
     queue.filter(item=>item.key==="timboGordin").forEach(launch);
   },450);
 }
+let fittedModelSize=null;
+function computeFitDistance(size){
+  const maxDim=Math.max(size.x,size.y,size.z)||1;
+  const vFov=THREE.MathUtils.degToRad(camera.fov);
+  const aspect=Math.max(.3,camera.aspect||1);
+  const hFov=2*Math.atan(Math.tan(vFov/2)*aspect);
+  const distV=Math.abs(maxDim/Math.sin(vFov/2))*.72;
+  const horizSpan=Math.max(size.x,size.z)||maxDim;
+  const distH=(horizSpan/(2*Math.tan(hFov/2)))*1.18+horizSpan*.5;
+  const distance=Math.max(distV,distH);
+  return Number.isFinite(distance)&&distance>0?distance:6;
+}
 function fitCameraToObject(object){
   const box=new THREE.Box3().setFromObject(object);
   const size=new THREE.Vector3();
   const center=new THREE.Vector3();
   box.getSize(size);box.getCenter(center);
   object.position.sub(center);
-  const maxDim=Math.max(size.x,size.y,size.z)||1;
-  const fov=camera.fov*Math.PI/180;
-  let distance=Math.abs(maxDim/Math.sin(fov/2))*.72;
-  if(!isFinite(distance)||distance<=0)distance=6;
+  fittedModelSize=size.clone();
+  const distance=computeFitDistance(size);
   camera.position.set(0,size.y*.05,distance);
   camera.near=Math.max(.01,distance/1000);
   camera.far=Math.max(1000,distance*100);
@@ -551,6 +561,20 @@ function fitCameraToObject(object){
   controls.maxDistance=Math.max(10,distance*4.5);
   controls.update();
   ground.position.y=-size.y*.56;
+}
+function refitCameraOnResize(){
+  if(!fittedModelSize)return;
+  const distance=computeFitDistance(fittedModelSize);
+  const offset=camera.position.clone().sub(controls.target);
+  if(offset.lengthSq()<1e-6)offset.set(0,fittedModelSize.y*.02,1);
+  offset.setLength(distance);
+  camera.position.copy(controls.target).add(offset);
+  camera.near=Math.max(.01,distance/1000);
+  camera.far=Math.max(1000,distance*100);
+  camera.updateProjectionMatrix();
+  controls.minDistance=Math.max(.05,distance*.35);
+  controls.maxDistance=Math.max(10,distance*4.5);
+  controls.update();
 }
 async function loadMainModel(){
   const clean=String(mainModelUrl||"").split("?")[0].toLowerCase();
@@ -991,7 +1015,7 @@ function getExportConfig(){
     format:exportFormat.value,
     width,
     height,
-    fps:Number(exportFps.value),
+    fps:Number(exportFps.value)||12,
     quality:exportQuality.value,
     bg:exportBg.value,
     duration:8
@@ -1154,11 +1178,24 @@ exportPreset.addEventListener("change",()=>{syncCustomSizeVisibility(); if(expor
 [exportFormat,exportFps,exportQuality,exportBg,exportWidth,exportHeight].forEach(el=>el.addEventListener("change",()=>{if(exportUsagePreset.value!=="manual") exportUsagePreset.value="manual";}));
 syncCustomSizeVisibility();
 applyUsagePreset();
-addEventListener("resize",()=>{
-  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
-  fallingCamera.aspect=innerWidth/innerHeight;fallingCamera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);
-  if(fallingRenderer)fallingRenderer.setSize(innerWidth,innerHeight);
+function handleViewportResize(){
+  const w=Math.max(1,innerWidth);
+  const h=Math.max(1,innerHeight);
+  const nextDpr=MOBILE_MODE?MOBILE_CONFIG.pixelRatio:Math.min(devicePixelRatio||1,2);
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  fallingCamera.aspect=w/h;fallingCamera.updateProjectionMatrix();
+  renderer.setPixelRatio(nextDpr);
+  renderer.setSize(w,h);
+  if(fallingRenderer){
+    fallingRenderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+    fallingRenderer.setSize(w,h);
+  }
+  refitCameraOnResize();
+}
+addEventListener("resize",handleViewportResize);
+addEventListener("orientationchange",()=>{
+  handleViewportResize();
+  setTimeout(handleViewportResize,150);
 });
 
 function animateBrowserFavicon(){

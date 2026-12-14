@@ -224,11 +224,11 @@ export class WardrobeController {
 
   setEditorEnabled(enabled) {
     const active = Boolean(enabled);
-    this.scene.setAccessoryGizmoEnabled?.(this.isOpen && active);
+    const mobileUi = window.matchMedia('(max-width: 900px), (max-height: 560px) and (pointer: coarse)').matches;
+    this.scene.setAccessoryGizmoEnabled?.(this.isOpen && active && !mobileUi);
     this.gizmoButtons.forEach((button) => { button.disabled = !active; });
     document.querySelectorAll('#wardrobe-reset-current, #wardrobe-reset-all, .wardrobe-axis-grid input')
       .forEach((control) => { control.disabled = !active; });
-    const mobileUi = window.matchMedia('(max-width: 900px), (max-height: 560px) and (pointer: coarse)').matches;
     document.querySelectorAll('[data-wardrobe-view]').forEach((control) => { control.disabled = !active && !mobileUi; });
     if (this.linkScale) this.linkScale.disabled = !active;
     this.panel?.classList.toggle('wardrobe-is-empty', !active);
@@ -265,6 +265,10 @@ export class WardrobeController {
     window.addEventListener('pagehide', () => {
       this.captureCurrentSceneFit();
       this.persist();
+    });
+    const mobileQuery = window.matchMedia('(max-width: 900px), (max-height: 560px) and (pointer: coarse)');
+    mobileQuery.addEventListener?.('change', () => {
+      if (this.isOpen) this.setEditorEnabled(Boolean(this.accessoryId));
     });
   }
 

@@ -76,8 +76,39 @@
       })
       .join("");
 
+    var regionPills = regions
+      .map(function (r, idx) {
+        var unlocked = playerLevel >= r.level;
+        var selected = idx === selectedIndex;
+        var secretFound = !!flags["secret_" + r.id];
+        return (
+          '<button type="button" class="map-region-pill ' +
+          (unlocked ? "unlocked" : "locked") +
+          (selected ? " selected" : "") +
+          (secretFound ? " has-secret" : "") +
+          '" data-action="select-region" data-region="' +
+          idx +
+          '" aria-pressed="' +
+          (selected ? "true" : "false") +
+          '">' +
+          '<span class="pill-idx">' +
+          (unlocked ? idx + 1 : "✕") +
+          "</span>" +
+          '<span class="pill-name">' +
+          esc(r.name) +
+          "</span>" +
+          '<span class="pill-lvl">' +
+          (unlocked ? "Nv." + r.level + "+" : "Nv." + r.level) +
+          "</span>" +
+          (secretFound ? '<span class="pill-secret" aria-label="Segredo descoberto">★</span>' : "") +
+          "</button>"
+        );
+      })
+      .join("");
+
     return (
       '<div class="world-map-frame">' +
+      '<div class="world-map-scroll">' +
       '<svg class="world-map-svg" viewBox="0 0 1120 440" role="img" aria-label="Mapa Cartográfico do Eclipse Oco">' +
       "<defs>" +
       '<radialGradient id="wmParchment" cx="50%" cy="48%" r="64%"><stop offset="0%" stop-color="#1b1c28"/><stop offset="68%" stop-color="#11121a"/><stop offset="100%" stop-color="#08090e"/></radialGradient>' +
@@ -116,6 +147,10 @@
       routeSegments +
       pins +
       "</svg>" +
+      "</div>" +
+      '<div class="world-map-region-pills" role="group" aria-label="Selecionar região de caçada">' +
+      regionPills +
+      "</div>" +
       '<div class="world-map-legend">' +
       '<span><i class="legend-dot unlocked"></i>Região aberta</span>' +
       '<span><i class="legend-dot selected"></i>Selecionada</span>' +

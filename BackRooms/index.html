@@ -2,8 +2,9 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>The Backrooms — Exploração Livre</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>The Backrooms — Jogo de terror e exploração 3D</title>
+    <meta name="description" content="Explore os níveis dos Backrooms em primeira pessoa, fotografe os ambientes e encare as entidades em um jogo 3D com estética VHS." />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="game/catalog/catalog.css" />
     <!-- Three.js r187 + addons oficiais via importmap (sem bundler) -->
@@ -60,6 +61,50 @@
       <div id="money" title="Créditos"></div>
       <div id="party" title="Grupo"></div>
       <div id="keyhint"><kbd>Tab</kbd> mochila · <kbd>J</kbd> diário · <kbd>B</kbd> construir · <kbd>V</kbd> câmera · <kbd>Q</kbd> trocar amigo · <kbd>F5</kbd> salvar</div>
+      <!-- Controles virtuais mobile (visíveis apenas em telas touch durante o jogo) -->
+      <div id="br-touch-controls" class="br-touch-controls" aria-label="Controles virtuais">
+        <div class="br-touch-top">
+          <button type="button" class="br-tbtn br-top-btn" data-br-act="pause" aria-label="Pausar">⏸<span>Pausa</span></button>
+          <button type="button" class="br-tbtn br-top-btn" data-br-act="inventory" aria-label="Abrir mochila">🎒<span>Mochila</span></button>
+          <button type="button" class="br-tbtn br-top-btn" data-br-act="journal" aria-label="Abrir diário">📖<span>Diário</span></button>
+          <button type="button" class="br-tbtn br-top-btn" data-br-act="view" aria-label="Alternar câmera 1ª ou 3ª pessoa">👁<span>1ª/3ª</span></button>
+          <button type="button" class="br-tbtn br-top-btn" data-br-act="build" aria-label="Modo construir">🔨<span>Constr.</span></button>
+          <button type="button" class="br-tbtn br-top-btn" data-br-act="more" aria-label="Mais ações e grupo">⋯<span>Grupo</span></button>
+        </div>
+        <div id="br-touch-more" class="br-touch-more">
+          <button type="button" class="br-tbtn br-mini-btn" data-br-act="partyCycle" aria-label="Trocar amigo (Q)">🔄<span>Amigo</span></button>
+          <button type="button" class="br-tbtn br-mini-btn" data-br-act="partyOrders" aria-label="Grupo segue ou espera (H)">👣<span>Seguir</span></button>
+          <button type="button" class="br-tbtn br-mini-btn" data-br-act="partyStance" aria-label="Postura do grupo (G)">⚔<span>Postura</span></button>
+          <button type="button" class="br-tbtn br-mini-btn" data-br-act="gearCycle" aria-label="Trocar arma (X)">🗡<span>Arma</span></button>
+          <button type="button" class="br-tbtn br-mini-btn" data-br-act="flame" aria-label="Isqueiro ou fósforo (L)">🔥<span>Fogo</span></button>
+          <button type="button" class="br-tbtn br-mini-btn" data-br-act="zoomIn" aria-label="Aproximar zoom">➕<span>Zoom</span></button>
+          <button type="button" class="br-tbtn br-mini-btn" data-br-act="zoomOut" aria-label="Afastar zoom">➖<span>Zoom</span></button>
+        </div>
+        <div class="br-joystick-wrap">
+          <div class="br-move-toggles">
+            <button type="button" class="br-tbtn br-mini-btn" data-br-act="sprint" aria-label="Correr (Shift)">⚡<span>Correr</span></button>
+            <button type="button" class="br-tbtn br-mini-btn" data-br-act="crouch" aria-label="Agachar (C)">⬇<span>Agachar</span></button>
+          </div>
+          <div id="br-joystick" class="br-joystick-base" role="application" aria-label="Controle analógico de movimento">
+            <div class="br-joystick-ring"></div>
+            <div id="br-joystick-knob" class="br-joystick-knob"></div>
+          </div>
+        </div>
+        <div class="br-touch-actions">
+          <div class="br-touch-ctx">
+            <button type="button" class="br-tbtn br-mini-btn br-ctx-btn" data-br-act="record" aria-label="Gravar vídeo (R)">●<span>Gravar</span></button>
+            <button type="button" class="br-tbtn br-mini-btn br-ctx-btn" data-br-act="buildRotate" aria-label="Girar peça (R)">↻<span>Girar</span></button>
+            <button type="button" class="br-tbtn br-mini-btn br-ctx-btn" data-br-act="buildDemolish" aria-label="Desmontar peça (G)">🗑<span>Desm.</span></button>
+          </div>
+          <div class="br-touch-grid">
+            <button type="button" class="br-tbtn br-act-btn br-act-primary" data-br-act="primary" aria-label="Usar, fotografar ou atacar">📷<span id="br-primary-lbl">Usar</span></button>
+            <button type="button" class="br-tbtn br-act-btn br-act-interact" data-br-act="interact" aria-label="Interagir (E)">✋<span>Interagir</span></button>
+            <button type="button" class="br-tbtn br-act-btn" data-br-act="jump" aria-label="Pular (Espaço)">⬆<span>Pular</span></button>
+            <button type="button" class="br-tbtn br-act-btn" data-br-act="flashlight" aria-label="Lanterna (F)">🔦<span>Lanterna</span></button>
+            <button type="button" class="br-tbtn br-act-btn" data-br-act="camera" aria-label="Câmera VHS (V)">📹<span>VHS</span></button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Flash da foto -->

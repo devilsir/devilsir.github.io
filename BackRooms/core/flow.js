@@ -5,7 +5,7 @@
 // Novo jogo (normal ou criativo), carregar save, pausa, menu, descanso,
 // liga/desliga câmera e a ponte com a tela de slots.
 // =============================================================================
-import { renderer, setupQuality } from './renderer.js';
+import { renderer, setupQuality, isTouch } from './renderer.js';
 import { rt, $ } from './runtime.js';
 import { game } from './context.js';
 import { IntroCutscene } from '../game/cutscene/index.js';
@@ -16,13 +16,18 @@ import { BED_FOR } from '../game/sound-map.js';
 export function setState(s) {
   rt.state = s;
   game.state = s;
-  if (s === 'playing' && rt.pendingPause && !document.pointerLockElement) {
+  document.body.dataset.gameState = s;
+  if (s !== 'playing') {
+    for (const k in rt.keys) rt.keys[k] = false;
+  }
+  if (s === 'playing' && rt.pendingPause && !isTouch() && !document.pointerLockElement) {
     rt.pendingPause = false;
     pauseGame();
   }
 }
 
 export function requestLock() {
+  if (isTouch()) return;
   try {
     const r = renderer.domElement.requestPointerLock();
     if (r && r.catch) r.catch(() => {});
@@ -44,7 +49,7 @@ export function exitModal() {
 }
 
 function selectedQuality() {
-  return document.querySelector('[data-quality].active')?.dataset.quality || 'high';
+  return document.querySelector('[data-quality].active')?.dataset.quality || (isTouch() ? 'low' : 'high');
 }
 
 /** Zera todos os sistemas para uma partida nova (ou antes de carregar um save). */
@@ -131,7 +136,14 @@ export function beginPlay() {
   game.ui.showHUD(true);
   game.ui.titleCard(level.biome, true);
   setState('playing');
-  game.toast(game.creative.active ? "Modo criativo: ' (aspas) ou F1 abre o console. Digite ajuda." : 'Explore. Sobreviva. Clique fotografa · R grava · V liga/desliga a câmera · E interage.', 7);
+  game.toast(
+    game.creative.active
+      ? "Modo criativo: ' (aspas) ou F1 abre o console. Digite ajuda."
+      : isTouch()
+        ? 'Analógico esquerdo anda · Arraste a tela para olhar · Botões à direita para agir, interagir, lanterna e câmera VHS.'
+        : 'Explore. Sobreviva. Clique fotografa · R grava · V liga/desliga a câmera · E interage.',
+    7
+  );
 }
 
 export function endIntro() {

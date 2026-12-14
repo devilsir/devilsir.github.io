@@ -21,13 +21,16 @@
     populatePresets(){const select=document.getElementById('preset-select');select.innerHTML=C.data.presets.map(p=>`<option value="${p.id}">${p.title}</option>`).join('');},
     bindCanvas(){
       const canvas=this.stage.canvas;
-      canvas.addEventListener('pointerdown',event=>{event.preventDefault();C.audio.unlock();const point=this.stage.point(event);canvas.setPointerCapture?.(event.pointerId);this.pointerDown(point,event);});
+      canvas.addEventListener('pointerdown',event=>{event.preventDefault();C.audio.unlock();const point=this.stage.point(event);try{canvas.setPointerCapture?.(event.pointerId);}catch{}this.pointerDown(point,event);});
       canvas.addEventListener('pointermove',event=>{if(!this.drag)return;event.preventDefault();this.pointerMove(this.stage.point(event));});
-      canvas.addEventListener('pointerup',event=>{event.preventDefault();this.pointerUp();});
+      canvas.addEventListener('pointerup',event=>{event.preventDefault();try{if(canvas.hasPointerCapture?.(event.pointerId))canvas.releasePointerCapture(event.pointerId);}catch{}this.pointerUp();});
       canvas.addEventListener('pointercancel',()=>this.pointerUp());
+      canvas.addEventListener('lostpointercapture',()=>this.pointerUp());
+      window.addEventListener('blur',()=>this.pointerUp());
     },
-    pointerDown(point){
-      const hit=this.sim.hitTest(point);
+    pointerDown(point,event){
+      const minR=this.stage.touchHitRadius(event,0);
+      const hit=this.sim.hitTest(point,false,minR);
       if(this.activeTool==='eraser'){if(hit&&hit.type!=='test'){this.pushHistory();this.sim.selectedId=hit.id;this.sim.removeSelected();C.audio.tone('button');this.updateInspector();this.updateUi(true);}else C.ui.toast('Nada para apagar','Selecione uma carga ou material.');return;}
       if(this.activeTool==='measure'){if(!this.measureStart){this.measureStart=point;C.ui.toast('Primeiro ponto marcado','Toque no segundo ponto para medir a distância.');}else{const d=Math.hypot(point.x-this.measureStart.x,point.y-this.measureStart.y);C.ui.toast('Distância medida',`${Math.round(d)} unidades do laboratório.`);this.measureStart=null;}return;}
       if(['positive','negative','test','neutral','conductor','insulator'].includes(this.activeTool)){

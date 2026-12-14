@@ -30,7 +30,7 @@ export function createHud(root, input) {
       <h3>Pausa</h3>
       <button type="button" data-act="resume">Continuar</button>
       <button type="button" data-act="exit">Sair da jornada</button>
-      <dl>
+      <dl class="g-keys-desktop">
         <dt>← → / A D</dt><dd>caminhar</dd>
         <dt>↑ / W / Espaço</dt><dd>saltar · no ar, de novo: salto mortal</dd>
         <dt>J / Z / clique</dt><dd>cajado (4 golpes) · ↓+J: lança ao ar · no ar: giro, ↓+J queda</dd>
@@ -38,6 +38,15 @@ export function createHud(root, input) {
         <dt>L / Shift</dt><dd>rolar · para trás: mortal · no ar: arranque · na hora exata: o tempo para</dd>
         <dt>C / Q / botão direito</dt><dd>Fio Dourado (barra cheia)</dd>
         <dt>Enter</dt><dd>pular cinemática</dd>
+      </dl>
+      <dl class="g-keys-touch">
+        <dt>◀ ▶</dt><dd>caminhar</dd>
+        <dt>▼ Baixo</dt><dd>abaixar · combine com Cajado (lança/queda) ou Chute (rasteira)</dd>
+        <dt>跳 Saltar</dt><dd>saltar · toque de novo no ar para salto mortal</dd>
+        <dt>避 Esquiva</dt><dd>rolar · no ar: arranque · na hora exata: o tempo para</dd>
+        <dt>棍 Cajado</dt><dd>combo de cajado (4 golpes) · no ar: giro</dd>
+        <dt>踢 Chute</dt><dd>combo de chute (3 golpes) · rolando: voadora</dd>
+        <dt>線 Fio</dt><dd>Fio Dourado (quando a barra dourada encher)</dd>
       </dl>
     </div>
     <div class="g-menu g-end">
@@ -47,13 +56,27 @@ export function createHud(root, input) {
       <button type="button" data-act="exit">Voltar à página</button>
     </div>
     <button type="button" class="g-skip">Pular ›</button>
-    <div class="g-touch">
-      <button type="button" data-k="left">◀</button><button type="button" data-k="right">▶</button>
-      <span></span>
-      <button type="button" data-k="down">▼</button>
-      <span></span>
-      <button type="button" data-k="dash">避</button><button type="button" data-k="jump">跳</button>
-      <button type="button" data-k="kick">踢</button><button type="button" data-k="attack" class="big">棍</button><button type="button" data-k="thread">線</button>
+    <div class="g-touch" aria-label="Controles de toque">
+      <div class="g-touch-move">
+        <div class="g-touch-row">
+          <button type="button" data-k="left" aria-label="Andar para a esquerda" title="Esquerda"><b>◀</b></button>
+          <button type="button" data-k="right" aria-label="Andar para a direita" title="Direita"><b>▶</b></button>
+        </div>
+        <div class="g-touch-row g-touch-row-center">
+          <button type="button" data-k="down" aria-label="Abaixar ou golpe para baixo" title="Baixo"><b>▼</b><small>Baixo</small></button>
+        </div>
+      </div>
+      <div class="g-touch-actions">
+        <div class="g-touch-row">
+          <button type="button" data-k="dash" aria-label="Esquivar ou rolar" title="Esquiva"><b>避</b><small>Esquiva</small></button>
+          <button type="button" data-k="jump" aria-label="Saltar" title="Saltar"><b>跳</b><small>Saltar</small></button>
+          <button type="button" data-k="thread" aria-label="Fio Dourado" title="Fio Dourado"><b>線</b><small>Fio</small></button>
+        </div>
+        <div class="g-touch-row g-touch-row-end">
+          <button type="button" data-k="kick" aria-label="Chute" title="Chute"><b>踢</b><small>Chute</small></button>
+          <button type="button" data-k="attack" class="big" aria-label="Golpe de cajado" title="Cajado"><b>棍</b><small>Cajado</small></button>
+        </div>
+      </div>
     </div>`;
 
   const $ = (s) => root.querySelector(s);
@@ -62,17 +85,53 @@ export function createHud(root, input) {
   const sayEl = $('.g-say'), titleEl = $('.g-title'), comboEl = $('.g-combo');
   let provTimer, foeTimer, cardTimer, lastHp = -1, lastMax = -1, queue = [], showing = false, lastCombo = 0;
 
-  // toque: segura = held; solta = libera
+  // toque: usa setPointerCapture para não soltar o comando ao deslizar levemente o polegar
+  const activePointers = new Map();
+  const threadBtn = root.querySelector('.g-touch button[data-k="thread"]');
+  const releasePointer = (e, fallbackBtn, fallbackKey) => {
+    const pid = e?.pointerId;
+    const rec = pid != null ? activePointers.get(pid) : null;
+    const b = rec?.btn ?? fallbackBtn;
+    const k = rec?.k ?? fallbackKey;
+    if (pid != null) activePointers.delete(pid);
+    if (!k) return;
+    let stillHeld = false;
+    for (const entry of activePointers.values()) {
+      if (entry.k === k) { stillHeld = true; break; }
+    }
+    if (!stillHeld) {
+      input.release(k);
+      b?.classList.remove('on');
+    }
+  };
+  const clearTouchVisuals = () => {
+    activePointers.clear();
+    root.querySelectorAll('.g-touch button.on').forEach((b) => b.classList.remove('on'));
+  };
   root.querySelectorAll('.g-touch button').forEach((b) => {
     const k = b.dataset.k;
-    const down = (e) => { e.preventDefault(); input.press(k); b.classList.add('on'); };
-    const up = (e) => { e.preventDefault(); input.release(k); b.classList.remove('on'); };
-    b.addEventListener('pointerdown', down);
-    b.addEventListener('pointerup', up);
-    b.addEventListener('pointerleave', up);
-    b.addEventListener('pointercancel', up);
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.pointerType === 'touch') root.classList.add('touch');
+      try { b.setPointerCapture(e.pointerId); } catch {}
+      activePointers.set(e.pointerId, { btn: b, k });
+      input.press(k);
+      b.classList.add('on');
+    });
+    b.addEventListener('pointerup', (e) => { e.preventDefault(); releasePointer(e, b, k); });
+    b.addEventListener('pointercancel', (e) => { e.preventDefault(); releasePointer(e, b, k); });
+    b.addEventListener('lostpointercapture', (e) => releasePointer(e, b, k));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
-  if (matchMedia('(pointer: coarse)').matches) root.classList.add('touch');
+  if (matchMedia('(pointer: coarse)').matches || matchMedia('(hover: none)').matches) root.classList.add('touch');
+  const onFirstTouch = (e) => {
+    if (e.pointerType === 'touch') {
+      root.classList.add('touch');
+      root.removeEventListener('pointerdown', onFirstTouch);
+    }
+  };
+  root.addEventListener('pointerdown', onFirstTouch, { passive: true });
 
   function nextProverb() {
     if (!queue.length) { showing = false; return; }
@@ -99,7 +158,9 @@ export function createHud(root, input) {
     },
     setMeter(v) {
       thread.style.setProperty('--m', v.toFixed(3));
-      thread.classList.toggle('full', v >= 1);
+      const full = v >= 1;
+      thread.classList.toggle('full', full);
+      threadBtn?.classList.toggle('ready', full);
     },
     proverb(q, by) { queue.push([q, by]); if (!showing) nextProverb(); },
     hush() { queue = []; clearTimeout(provTimer); prov.classList.remove('on'); showing = false; },
@@ -160,7 +221,11 @@ export function createHud(root, input) {
       const m = $(`.g-${which}`);
       if (q) { m.querySelector('.q').textContent = q[0]; m.querySelector('.by').textContent = `— ${q[1]}`; }
       m.classList.toggle('on', on);
+      if (on) clearTouchVisuals();
     },
+    clearTouch: clearTouchVisuals,
+    isTouch: () => root.classList.contains('touch'),
+    destroy() { root.removeEventListener('pointerdown', onFirstTouch); },
     skip(on) { $('.g-skip').classList.toggle('on', on); },
     on(sel, fn) { root.querySelectorAll(sel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); fn(b.dataset.act, e); })); },
   };

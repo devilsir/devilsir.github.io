@@ -542,6 +542,22 @@ function nearestCell(p){
  for(let lane=0;lane<5;lane++)for(let col=0;col<gridX.length;col++){const x=gridX[col],y=curveY(lane,x),dist=Math.hypot((p.x-x),p.y-y);if(dist<distance&&Math.abs(p.x-x)<55&&Math.abs(p.y-y)<48){distance=dist;cell={lane,col,x,y}}}
  return cell
 }
+const enemyInspectCard=document.getElementById('enemyInspectCard')
+const enemyInspectBody=document.getElementById('enemyInspectBody')
+const enemyInspectClose=document.getElementById('enemyInspectClose')
+let enemyInspectTimer=0
+function hideEnemyInspect(){
+ clearTimeout(enemyInspectTimer)
+ if(enemyInspectCard)enemyInspectCard.classList.add('hidden')
+}
+function showEnemyInspect(hit){
+ if(!hit||!enemyInspectCard||!enemyInspectBody)return
+ enemyInspectBody.innerHTML=enemyTooltip(hit)
+ enemyInspectCard.classList.remove('hidden')
+ clearTimeout(enemyInspectTimer)
+ enemyInspectTimer=setTimeout(hideEnemyInspect,6500)
+}
+if(enemyInspectClose)enemyInspectClose.onclick=hideEnemyInspect
 function enemyTooltip(hit){
  const entries=Object.entries(hit.resist),weak=entries.reduce((a,b)=>b[1]>a[1]?b:a),strong=entries.reduce((a,b)=>b[1]<a[1]?b:a)
  return `<strong>${hit.name}</strong><br>HP ${Math.max(0,Math.ceil(hit.hp))}/${hit.maxHp} · ARM ${hit.armor}<br>Escudo ${Math.ceil(hit.shield)} · ${Math.round(hit.speed*laneSpeed[hit.lane])} px/s<br>↑ Eficaz: ${damageNames[weak[0]]} ×${weak[1].toFixed(2)}<br>↓ Resistido: ${damageNames[strong[0]]} ×${strong[1].toFixed(2)}<br>${behaviorLabel(hit.behavior)}<br><small>${Content.facts[hit.type]||'Anomalia ficcional de combate.'}</small>`
@@ -571,16 +587,17 @@ function placeAt(p){
  if(gameOver||checkpointInProgress)return
  if(tutorialPausedAction==='placement'&&typeof TutorialGuide!=='undefined'){const expected=TutorialGuide.expectedPlacementType();if(expected&&selected!==expected){showToast(`Selecione ${unitDefs[expected]?.name||'a construção indicada'} para continuar o tutorial.`);return}}
  if(tutorialPausedAction==='inspect'){
-  const hit=enemies.find(e=>Math.hypot(p.x-e.x,p.y-e.y)<e.size*.4)
+  const hit=enemies.find(e=>Math.hypot(p.x-e.x,p.y-e.y)<Math.max(30,e.size*.48))
   if(!hit)return
-  showToast(`${hit.name}: ${behaviorLabel(hit.behavior)}`);const guided=tutorialEvent('inspect');if(guided&&typeof TutorialGuide!=='undefined')TutorialGuide.afterEnemyInspect(hit);return
+  showEnemyInspect(hit);showToast(`${hit.name}: ${behaviorLabel(hit.behavior)}`);const guided=tutorialEvent('inspect');if(guided&&typeof TutorialGuide!=='undefined')TutorialGuide.afterEnemyInspect(hit);return
  }
  // Com pausa manual, somente a construção permanece interativa: poderes, coleta
  // e inspeção comum esperam a batalha voltar. Isso evita ganhar recursos/efeitos
  // enquanto o relógio do combate está congelado.
  if(!pausedBuildMode&&powerMode&&usePowerAt(p))return
  if(!pausedBuildMode&&tutorialPausedAction!=='placement')for(let i=energyOrbs.length-1;i>=0;i--){const o=energyOrbs[i];if(Math.hypot(p.x-o.x,p.y-o.y)<34){collectOrb(i);return}}
- if(!pausedBuildMode&&tutorialPausedAction!=='placement'){const hit=enemies.find(e=>Math.hypot(p.x-e.x,p.y-e.y)<e.size*.4);if(hit){showToast(`${hit.name}: ${behaviorLabel(hit.behavior)}`);const guided=tutorialEvent('inspect');if(guided&&typeof TutorialGuide!=='undefined')TutorialGuide.afterEnemyInspect(hit);return}}
+ if(!pausedBuildMode&&tutorialPausedAction!=='placement'){const hit=enemies.find(e=>Math.hypot(p.x-e.x,p.y-e.y)<Math.max(30,e.size*.48));if(hit){showEnemyInspect(hit);showToast(`${hit.name}: ${behaviorLabel(hit.behavior)}`);const guided=tutorialEvent('inspect');if(guided&&typeof TutorialGuide!=='undefined')TutorialGuide.afterEnemyInspect(hit);return}}
+ hideEnemyInspect()
  const cell=nearestCell(p);if(!cell){if(tutorialPausedAction!=='placement')hideTowerPanel();return}
  if(!waves[waveIndex].lanes.includes(cell.lane)||(randomModifier==='inner'&&cell.lane>1)){showToast('Esta rota está fechada nesta missão.');return}
  if(slotBlocked(cell)){showToast('Espaço distorcido pelo horizonte. Aguarde o pulso terminar.');return}

@@ -191,6 +191,10 @@
 .asset-catalog .catalog-play { flex: none; font-size: .87rem; }
 .catalog-details .catalog-static { margin-top: 5px; }
 
+@media (max-width: 720px), (pointer: coarse) {
+  .asset-catalog .catalog-animation-controls select { font-size: 16px; min-height: 44px; }
+  .asset-catalog .catalog-play { min-height: 44px; }
+}
 @media (max-width: 720px) {
   .asset-catalog { width: calc(100% - 16px); height: calc(100dvh - 16px); border-radius: 12px; }
   .catalog-header, .catalog-browse { padding: 11px 14px; }

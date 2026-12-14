@@ -54,7 +54,7 @@ const cPat = new T.Color(PATERNAL_HEX);
 const cMat2 = new T.Color('#61b6f5');
 const cPat2 = new T.Color('#f28c6b');
 
-export function cellDivision3d({ scene, lights, engine, label, toolbar, guide, viewport, tooltip, signal, audio, help }) {
+export function cellDivision3d({ scene, lights, engine, label, toolbar, guide, overlay, viewport, tooltip, signal, audio, help }) {
   // Rich 3-point bio-studio lighting with crisp shadows & luminous cellular rim!
   lights.rim.color.set('#6ae8fa');
   lights.rim.intensity = 2.15;
@@ -156,17 +156,58 @@ export function cellDivision3d({ scene, lights, engine, label, toolbar, guide, v
   const canvas = engine.renderer.domElement;
   const pickRoots = [...chromatids.flatMap(c => [c.a.root, c.b.root]), ...centrosomes, chiasma.group, cleaveMid, cleaveL, cleaveR];
 
-  canvas.addEventListener('pointermove', event => {
-    if (event.buttons || event.pointerType === 'touch') { hideTooltip(tooltip, viewport); return; }
+  function pickAt(event) {
     const bounds = canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return null;
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, 1 - (event.clientY - bounds.top) / bounds.height * 2);
     ray.setFromCamera(pointer, engine.camera);
-    let found = null;
     for (const hit of ray.intersectObjects(pickRoots, true)) {
       let obj = hit.object;
       while (obj && !obj.userData.pickKey) obj = obj.parent;
-      if (obj?.userData.pickKey) { found = obj.userData.pickKey; break; }
+      if (obj?.userData.pickKey) return obj.userData.pickKey;
     }
+    return null;
+  }
+
+  let inspectTimer = null;
+  const inspectDot = node('span', { className: 'tooltip-dot' });
+  const inspectTitle = node('strong', { className: 'inspect-toast-title' });
+  const inspectSub = node('p', { className: 'inspect-toast-sub' });
+  const inspectToast = node('div', {
+    className: 'inspect-toast',
+    role: 'status',
+    'aria-live': 'polite',
+    hidden: true
+  },
+    inspectDot,
+    node('div', { className: 'inspect-toast-body' }, inspectTitle, inspectSub),
+    button('×', () => hideInspect(), { className: 'quiet inspect-toast-close', 'aria-label': 'Fechar inspeção' })
+  );
+  overlay.append(inspectToast);
+
+  function hideInspect() {
+    if (inspectTimer) { clearTimeout(inspectTimer); inspectTimer = null; }
+    inspectToast.hidden = true;
+  }
+
+  function showInspect(key) {
+    const info = interactives.get(key);
+    if (!info) { hideInspect(); return; }
+    inspectDot.style.background = info.color;
+    inspectDot.style.color = info.color;
+    inspectToast.style.setProperty('--inspect-accent', info.color);
+    inspectTitle.textContent = info.title;
+    inspectSub.textContent = info.subtitle;
+    inspectToast.hidden = false;
+    if (inspectTimer) clearTimeout(inspectTimer);
+    inspectTimer = setTimeout(hideInspect, 7000);
+  }
+  signal.addEventListener('abort', () => { if (inspectTimer) clearTimeout(inspectTimer); }, { once: true });
+
+  let downPos = null;
+  canvas.addEventListener('pointermove', event => {
+    if (event.buttons || event.pointerType === 'touch') { hideTooltip(tooltip, viewport); return; }
+    const found = pickAt(event);
     hoveredKey = found;
     if (found) {
       const info = interactives.get(found);
@@ -174,6 +215,25 @@ export function cellDivision3d({ scene, lights, engine, label, toolbar, guide, v
     } else hideTooltip(tooltip, viewport);
   }, { signal });
   canvas.addEventListener('pointerleave', () => { hoveredKey = null; hideTooltip(tooltip, viewport); }, { signal });
+  canvas.addEventListener('pointerdown', event => {
+    if (!event.isPrimary) { downPos = null; return; }
+    downPos = [event.clientX, event.clientY, event.pointerType];
+  }, { signal });
+  canvas.addEventListener('pointercancel', () => { downPos = null; }, { signal });
+  canvas.addEventListener('pointerup', event => {
+    const orig = downPos;
+    downPos = null;
+    if (!orig || !event.isPrimary) return;
+    const threshold = orig[2] === 'touch' ? 12 : 7;
+    if (Math.hypot(orig[0] - event.clientX, orig[1] - event.clientY) > threshold) return;
+    const found = pickAt(event);
+    if (found) {
+      showInspect(found);
+      audio.play('click');
+    } else {
+      hideInspect();
+    }
+  }, { signal });
 
   // UI elements
   const stageBadge = node('p', { className: 'pill' });
@@ -298,9 +358,9 @@ export function cellDivision3d({ scene, lights, engine, label, toolbar, guide, v
       'Homólogos carregam genes para as mesmas características (alelos A/B/C maternos e a/b/c paternos). Na Meiose I (paquíteno), o nódulo de recombinação Rad51 troca segmentos entre cromátides não-irmãs gerando gametas recombinantes (A·B·c e a·b·C).'),
     card('Mitose × Meiose',
       'Mitose: células somáticas, divisão equacional, 1 célula 2n → 2 células-filhas 2n idênticas. Meiose: células germinativas, Meiose I reducional + Meiose II equacional, 1 célula 2n → 4 gametas haploides (n) geneticamente diversos.'),
-    note('Passe o cursor sobre os cromossomos, anéis de coesina, centríolos 9×3 ou anel contrátil para inspecionar cada complexo proteico, ou clique em “Zoom: Crossing-Over”.')
+    note('Toque ou passe o cursor sobre os cromossomos, anéis de coesina, centríolos 9×3 ou anel contrátil para inspecionar cada complexo proteico, ou clique em “Zoom: Crossing-Over”.')
   );
-  help.textContent = 'Arraste para orbitar · Passe o cursor sobre proteínas e organelas · Use “Zoom: Crossing-Over”';
+  help.textContent = 'Arraste para orbitar · Toque ou passe o cursor sobre proteínas e organelas · Use “Zoom: Crossing-Over”';
 
   rebuildStageButtons();
   updateStageUI();

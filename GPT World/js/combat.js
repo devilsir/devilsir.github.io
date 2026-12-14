@@ -79,6 +79,7 @@ export class CombatSystem {
   cancelSubmenu() {
     this.closePanel();
     this.choosingTargets=false;
+    this.screen.classList.remove("choosing-targets");
     this.audio.cancel?.();
     this.render();
     if(this.battle?.current?.team==="party"&&!this.actionInProgress){
@@ -100,7 +101,7 @@ export class CombatSystem {
   }
 
   start(regionIndex,encounterType="normal",finalEnding=null) {
-    this.cancelPendingAuto();this.turnSerial=0;this.actionInProgress=false;this.choosingTargets=false;
+    this.cancelPendingAuto();this.turnSerial=0;this.actionInProgress=false;this.choosingTargets=false;this.screen.classList.remove("choosing-targets");
     this.battleMode="world";this.towerConfig=null;delete this.screen.dataset.battleMode;delete this.screen.dataset.towerMutation;
     this.region=REGIONS[regionIndex];
     this.encounterType=encounterType;
@@ -124,7 +125,7 @@ export class CombatSystem {
   }
 
   startTowerEncounter(config) {
-    this.cancelPendingAuto();this.turnSerial=0;this.actionInProgress=false;this.choosingTargets=false;this.battleMode="tower";this.towerConfig=config;
+    this.cancelPendingAuto();this.turnSerial=0;this.actionInProgress=false;this.choosingTargets=false;this.screen.classList.remove("choosing-targets");this.battleMode="tower";this.towerConfig=config;
     this.region=REGIONS[config.family?.region??config.enemyRegions?.[0]??0];
     this.encounterType=config.major?"towerBoss":config.elite?"towerElite":"tower";
     this.battle=this.createBattleState(null);
@@ -292,7 +293,7 @@ export class CombatSystem {
 
   async nextTurn() {
     if(this.battle.ended)return;
-    this.cancelPendingAuto();this.actionInProgress=false;this.choosingTargets=false;
+    this.cancelPendingAuto();this.actionInProgress=false;this.choosingTargets=false;this.screen.classList.remove("choosing-targets");
     const outcome=this.checkOutcome();if(outcome)return;
     if(!this.battle.queue.length)this.newRound();
     const actor=this.actorById(this.battle.queue.shift());
@@ -659,13 +660,14 @@ export class CombatSystem {
     if(!targets.length){if(!this.checkOutcome()&&this.battle.current?.team==="party"&&!this.actionInProgress)this.renderActionMenu(this.battle.current);return;}
     if(targets.length===1)return callback(targets[0]);
     this.choosingTargets=true;
+    this.screen.classList.add("choosing-targets");
     this.actions.querySelectorAll("button").forEach((button)=>button.disabled=true);
-    this.detail.innerHTML=`<small>SELECIONE O ALVO</small><p>Clique em um ${team==="enemy"?"inimigo":"aliado"} ou <button type="button" class="inline-cancel-btn" data-cancel-target>Cancelar [Esc]</button></p>`;
+    this.detail.innerHTML=`<small>SELECIONE O ALVO</small><p>Toque em um ${team==="enemy"?"inimigo":"aliado"} ou <button type="button" class="inline-cancel-btn" data-cancel-target>Cancelar [Esc]</button></p>`;
     this.detail.querySelector("[data-cancel-target]")?.addEventListener("click",()=>this.cancelSubmenu());
     const stage=team==="enemy"?this.enemyStage:this.partyStage;
     stage.querySelectorAll(".combatant").forEach((node)=>{
       const actor=this.actorById(node.dataset.id);if(!actor||actor.hp<=0)return;
-      node.classList.add("targetable");node.addEventListener("click",()=>{this.choosingTargets=false;this.render();callback(actor);},{once:true});
+      node.classList.add("targetable");node.addEventListener("click",()=>{this.choosingTargets=false;this.screen.classList.remove("choosing-targets");this.render();callback(actor);},{once:true});
     });
   }
 

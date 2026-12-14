@@ -10,12 +10,83 @@
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.5);
 }
 
+.world-map-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .world-map-svg {
   width: 100%;
   height: auto;
   min-height: 290px;
   max-height: 430px;
   display: block;
+}
+
+.world-map-region-pills {
+  display: none;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--gothic-line, rgba(213, 178, 110, 0.16));
+  background: rgba(8, 9, 15, 0.92);
+}
+
+.map-region-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(16, 18, 28, 0.92);
+  color: #e9e2d8;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.map-region-pill .pill-idx {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(213, 178, 110, 0.14);
+  border: 1px solid var(--gothic-gold, #d5b26e);
+  color: #f6ebd4;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.map-region-pill .pill-lvl {
+  color: #a49fa9;
+  font-size: 0.66rem;
+  font-weight: 600;
+}
+
+.map-region-pill.selected {
+  border-color: #ffe4a3;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent, #ba2339) 42%, #171826), #12131e);
+  box-shadow: 0 0 0 1px rgba(255, 228, 163, 0.35);
+}
+
+.map-region-pill.selected .pill-idx {
+  background: var(--accent, #ba2339);
+  border-color: #ffe4a3;
+}
+
+.map-region-pill.locked {
+  opacity: 0.58;
+}
+
+.map-region-pill.has-secret .pill-secret {
+  color: #ffe08a;
+  font-size: 0.72rem;
 }
 
 .map-route {
@@ -496,12 +567,50 @@ body.reduced-motion .hideout-sparks {
   }
 }
 
+@media (pointer: coarse) {
+  .hideout-mist {
+    filter: none !important;
+  }
+  .world-map-region-pills {
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 760px) {
+  .world-map-svg {
+    min-width: 720px;
+    min-height: 240px;
+  }
+  .world-map-region-pills {
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .world-map-legend {
+    gap: 10px;
+    padding: 8px 12px;
+    font-size: 0.68rem;
+  }
+}
+
 @media (max-width: 640px) {
   .paperdoll-board {
-    grid-template-columns: 90px 1fr 90px;
-    gap: 6px;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .paperdoll-center {
+    order: -1;
   }
   .paperdoll-stage {
-    min-height: 300px;
+    min-height: 250px;
+  }
+  .paperdoll-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .paperdoll-col .equip-slot {
+    min-height: 86px;
   }
 }

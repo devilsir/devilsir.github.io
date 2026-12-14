@@ -27,9 +27,26 @@
     openProject = null;
   }
 
+  function ensureCloseButton(project) {
+    if (project.tooltip.querySelector('.project-tooltip-close')) return;
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'project-tooltip-close';
+    closeBtn.setAttribute('aria-label', 'Fechar detalhes');
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      closeDetails();
+      project.button.focus();
+    });
+    project.tooltip.prepend(closeBtn);
+  }
+
   function showDetails(project) {
     if (openProject === project) return;
     closeDetails();
+    ensureCloseButton(project);
     project.tooltip.hidden = false;
     project.button.setAttribute('aria-expanded', 'true');
     openProject = project;
@@ -86,7 +103,13 @@
   });
 
   grid.addEventListener('click', (event) => {
-    if (!event.target.closest('.project-link')) return;
+    const link = event.target.closest('.project-link');
+    if (!link) return;
+    if (openProject && openProject.element.contains(link)) {
+      event.preventDefault();
+      closeDetails();
+      return;
+    }
     history.replaceState({...history.state, centralProjetos: {query: search.value, active}}, '');
   });
 

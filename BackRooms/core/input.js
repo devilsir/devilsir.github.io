@@ -9,11 +9,83 @@
 //   ' ou F1 console do modo criativo · F5 salvar · F9 carregar · Esc pausa
 // =============================================================================
 import { game } from './context.js';
-import { renderer, controls } from './renderer.js';
-import { rt } from './runtime.js';
+import { renderer, controls, rotateLook, isTouch } from './renderer.js';
+import { rt, $ } from './runtime.js';
 import { endIntro, pauseGame, resumeGame, requestLock, toggleCamera } from './flow.js';
 import { respawn, endRemembering } from './death.js';
 import { useItem, ITEMS } from '../game/items.js';
+
+let touchJoyPointerId = null;
+let resetTouchJoy = null;
+let touchSprintOn = false;
+let touchCrouchOn = false;
+let touchMoreOpen = false;
+
+function triggerPrimaryAction() {
+  if (rt.state !== 'playing') return;
+  if (game.jerry.control.active) {
+    game.jerry.control.attack();
+    return;
+  }
+  if (game.build.active) {
+    game.build.place();
+    return;
+  }
+  if (!game.camOn && game.gear.equipped) game.gear.attack();
+  else game.footage.photo();
+}
+
+function triggerInteract() {
+  if (rt.state !== 'playing') return;
+  if (game.jerry.control.active) {
+    game.jerry.control.link();
+    return;
+  }
+  if (game.player.hidden) game.player.unhide();
+  else if (rt.interactTarget) rt.interactTarget.action(game);
+  else game.audio.deny();
+}
+
+export function syncTouchControls() {
+  const wrap = $('br-touch-controls');
+  if (!wrap) return;
+  const playing = rt.state === 'playing' && !game.ui.isOpen && !game.saves.open && !game.creative.open;
+  wrap.classList.toggle('show', playing);
+  if (!playing) {
+    if (touchJoyPointerId !== null) resetTouchJoy?.();
+    touchSprintOn = false;
+    touchCrouchOn = false;
+    if (touchMoreOpen) {
+      touchMoreOpen = false;
+      $('br-touch-more')?.classList.remove('show');
+    }
+    return;
+  }
+  const setFlag = (act, cls, on) => {
+    const b = wrap.querySelector(`[data-br-act="${act}"]`);
+    if (b) b.classList.toggle(cls, !!on);
+  };
+  const p = game.player;
+  const building = !!game.build.active;
+  const camOn = !!game.camOn;
+  const rec = !!game.footage.recording;
+  setFlag('interact', 'is-highlight', !!(rt.interactTarget || p.hidden));
+  setFlag('flashlight', 'is-active', !!p.flashOn);
+  setFlag('camera', 'is-active', camOn);
+  setFlag('build', 'is-active', building);
+  setFlag('view', 'is-active', !!p.thirdPerson);
+  setFlag('sprint', 'is-active', !!rt.keys.ShiftLeft);
+  setFlag('crouch', 'is-active', !!rt.keys.KeyC);
+  setFlag('more', 'is-active', touchMoreOpen);
+  setFlag('record', 'is-visible', camOn && !building);
+  setFlag('record', 'is-recording', rec);
+  setFlag('buildRotate', 'is-visible', building);
+  setFlag('buildDemolish', 'is-visible', building);
+  const primLbl = $('br-primary-lbl');
+  if (primLbl) {
+    primLbl.textContent = building ? 'Colocar' : !camOn && game.gear.equipped ? 'Atacar' : camOn ? 'Foto' : 'Usar';
+  }
+}
 
 function onKeyDown(e) {
   const g = game;
@@ -134,10 +206,7 @@ export function bindInput() {
       else if (e.button === 2) game.build.demolish();
       return;
     }
-    if (e.button === 0) {
-      if (!game.camOn && game.gear.equipped) game.gear.attack(); // arma na mão: golpe/tiro
-      else game.footage.photo();
-    }
+    if (e.button === 0) triggerPrimaryAction();
     else if (e.button === 2) game.footage.resetZoom();
   });
   document.addEventListener('contextmenu', (e) => {
@@ -154,6 +223,9 @@ export function bindInput() {
   );
   window.addEventListener('blur', () => {
     for (const k in rt.keys) rt.keys[k] = false;
+    touchSprintOn = false;
+    touchCrouchOn = false;
+    resetTouchJoy?.();
   });
 
   controls.addEventListener('lock', () => {
@@ -163,6 +235,7 @@ export function bindInput() {
   });
   controls.addEventListener('unlock', () => {
     for (const k in rt.keys) rt.keys[k] = false;
+    if (isTouch()) return;
     if (rt.state === 'intro') {
       pauseGame(); // a intro pausa onde está (não pula mais)
       return;
@@ -171,6 +244,250 @@ export function bindInput() {
     else if (['transition', 'resting', 'remembering'].includes(rt.state) && rt.lockedOnce) rt.pendingPause = true;
   });
   renderer.domElement.addEventListener('click', () => {
-    if (rt.state === 'playing' && !document.pointerLockElement) requestLock();
+    if (!isTouch() && rt.state === 'playing' && !document.pointerLockElement) requestLock();
   });
+
+  // Drag-to-look no canvas para dispositivos touch (independente do joystick esquerdo)
+  let lookDrag = null;
+  const dom = renderer.domElement;
+  dom.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    if (rt.state === 'remembering' && rt.rememberT > 1) {
+      endRemembering();
+      return;
+    }
+    if (rt.state !== 'playing' || game.ui.isOpen || game.saves.open || game.creative.open) return;
+    if (lookDrag !== null) return;
+    e.preventDefault();
+    lookDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try {
+      dom.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  });
+  dom.addEventListener('pointermove', (e) => {
+    if (!lookDrag || e.pointerId !== lookDrag.id) return;
+    if (rt.state !== 'playing') {
+      lookDrag = null;
+      return;
+    }
+    e.preventDefault();
+    const dx = e.clientX - lookDrag.x;
+    const dy = e.clientY - lookDrag.y;
+    lookDrag.x = e.clientX;
+    lookDrag.y = e.clientY;
+    rotateLook(dx, dy);
+  });
+  const endLook = (e) => {
+    if (lookDrag && e.pointerId === lookDrag.id) lookDrag = null;
+  };
+  dom.addEventListener('pointerup', endLook);
+  dom.addEventListener('pointercancel', endLook);
+  dom.addEventListener('lostpointercapture', endLook);
+
+  // Tocar em #skip-hint pula a introdução no touch
+  const skipEl = $('skip-hint');
+  if (skipEl) {
+    skipEl.addEventListener('pointerdown', (e) => {
+      if (rt.state !== 'intro') return;
+      e.preventDefault();
+      e.stopPropagation();
+      endIntro();
+    });
+  }
+
+  // Tocar em #prompt interage diretamente (equivalente a E)
+  const promptEl = $('prompt');
+  if (promptEl) {
+    promptEl.addEventListener('pointerdown', (e) => {
+      if (rt.state !== 'playing' || !promptEl.classList.contains('show')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      triggerInteract();
+    });
+  }
+
+  // Controles virtuais (.br-touch-controls)
+  const wrap = $('br-touch-controls');
+  const joy = $('br-joystick');
+  const knob = $('br-joystick-knob');
+  if (wrap && joy && knob) {
+    resetTouchJoy = () => {
+      touchJoyPointerId = null;
+      joy.classList.remove('is-active', 'is-sprinting');
+      knob.style.transform = 'translate3d(0px, 0px, 0px)';
+      rt.keys._touchActive = false;
+      rt.keys._tx = 0;
+      rt.keys._tz = 0;
+      rt.keys.KeyW = false;
+      rt.keys.KeyS = false;
+      rt.keys.KeyA = false;
+      rt.keys.KeyD = false;
+      rt.keys.ShiftLeft = touchSprintOn;
+    };
+    const updateJoy = (clientX, clientY) => {
+      const rect = joy.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = Math.max(24, rect.width * 0.38);
+      const rx = clientX - cx;
+      const ry = clientY - cy;
+      const dist = Math.hypot(rx, ry);
+      const clamped = Math.min(dist, maxR);
+      const ang = dist > 0.001 ? Math.atan2(ry, rx) : 0;
+      const dx = Math.cos(ang) * clamped;
+      const dy = Math.sin(ang) * clamped;
+      const nx = dx / maxR;
+      const nz = -dy / maxR;
+      const autoSprint = dist >= maxR * 0.9 && nz > 0.45 && !touchCrouchOn;
+      joy.classList.toggle('is-sprinting', autoSprint);
+      knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0px)`;
+      rt.keys._touchActive = true;
+      rt.keys._tx = nx;
+      rt.keys._tz = nz;
+      rt.keys.KeyW = nz > 0.35;
+      rt.keys.KeyS = nz < -0.35;
+      rt.keys.KeyD = nx > 0.35;
+      rt.keys.KeyA = nx < -0.35;
+      rt.keys.ShiftLeft = touchSprintOn || autoSprint;
+    };
+    joy.addEventListener('pointerdown', (e) => {
+      if (touchJoyPointerId !== null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      touchJoyPointerId = e.pointerId;
+      joy.classList.add('is-active');
+      try {
+        joy.setPointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
+      updateJoy(e.clientX, e.clientY);
+    });
+    joy.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== touchJoyPointerId) return;
+      e.preventDefault();
+      updateJoy(e.clientX, e.clientY);
+    });
+    const releaseJoy = (e) => {
+      if (e.pointerId !== touchJoyPointerId) return;
+      resetTouchJoy();
+    };
+    joy.addEventListener('pointerup', releaseJoy);
+    joy.addEventListener('pointercancel', releaseJoy);
+    joy.addEventListener('lostpointercapture', releaseJoy);
+
+    wrap.addEventListener('contextmenu', (e) => e.preventDefault());
+    wrap.querySelectorAll('[data-br-act]').forEach((btn) => {
+      const act = btn.dataset.brAct;
+      if (act === 'jump') {
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          rt.keys.Space = true;
+          try {
+            btn.setPointerCapture(e.pointerId);
+          } catch {
+            /* ignore */
+          }
+        });
+        const relJump = () => {
+          rt.keys.Space = false;
+        };
+        btn.addEventListener('pointerup', relJump);
+        btn.addEventListener('pointercancel', relJump);
+        btn.addEventListener('lostpointercapture', relJump);
+        return;
+      }
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (rt.state !== 'playing') return;
+        switch (act) {
+          case 'pause':
+            pauseGame();
+            break;
+          case 'inventory':
+            game.ui.openInventory();
+            break;
+          case 'journal':
+            game.ui.openJournal();
+            break;
+          case 'view':
+            game.player.toggleView();
+            break;
+          case 'build':
+            if (!game.player.hidden) game.build.toggle();
+            break;
+          case 'more':
+            touchMoreOpen = !touchMoreOpen;
+            $('br-touch-more')?.classList.toggle('show', touchMoreOpen);
+            break;
+          case 'partyCycle':
+            if (game.jerry.control.active) game.jerry.control.switchFriend();
+            else game.party.cycle();
+            break;
+          case 'partyOrders':
+            game.party.toggleOrders();
+            break;
+          case 'partyStance':
+            game.party.toggleStance();
+            break;
+          case 'gearCycle':
+            game.gear.cycle();
+            break;
+          case 'flame':
+            game.gear.toggleFlame();
+            break;
+          case 'zoomIn':
+            if (game.camOn) game.footage.setZoom(1);
+            break;
+          case 'zoomOut':
+            if (game.camOn) game.footage.setZoom(-1);
+            break;
+          case 'sprint':
+            touchSprintOn = !touchSprintOn;
+            if (touchSprintOn) {
+              touchCrouchOn = false;
+              rt.keys.KeyC = false;
+            }
+            rt.keys.ShiftLeft = touchSprintOn;
+            break;
+          case 'crouch':
+            touchCrouchOn = !touchCrouchOn;
+            if (touchCrouchOn) {
+              touchSprintOn = false;
+              rt.keys.ShiftLeft = false;
+            }
+            rt.keys.KeyC = touchCrouchOn;
+            break;
+          case 'primary':
+            triggerPrimaryAction();
+            break;
+          case 'interact':
+            triggerInteract();
+            break;
+          case 'flashlight':
+            game.player.toggleFlashlight();
+            break;
+          case 'camera':
+            toggleCamera();
+            break;
+          case 'record':
+            game.footage.toggleRecord();
+            break;
+          case 'buildRotate':
+            if (game.build.active) game.build.handleKey('KeyR');
+            break;
+          case 'buildDemolish':
+            if (game.build.active) game.build.demolish();
+            break;
+          default:
+            break;
+        }
+        syncTouchControls();
+      });
+    });
+  }
 }

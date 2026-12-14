@@ -181,6 +181,7 @@
           stick.style.transform = `translate(${x * 26}px,${y * 26}px)`;
         };
         joy.onpointerdown = (e) => {
+          V.Audio?.unlock?.();
           joy.setPointerCapture(e.pointerId);
           update(e);
         };
@@ -193,12 +194,15 @@
         };
         joy.onpointerup = end;
         joy.onpointercancel = end;
+        joy.onlostpointercapture = end;
         V.$("#touch-interact").onpointerdown = (e) => {
           e.preventDefault();
+          V.Audio?.unlock?.();
           this.pressed.add("e");
         };
         V.$("#touch-shield").onpointerdown = (e) => {
           e.preventDefault();
+          V.Audio?.unlock?.();
           this.pressed.add(" ");
         };
       },

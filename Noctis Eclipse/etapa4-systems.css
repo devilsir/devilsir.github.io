@@ -392,3 +392,31 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 520px) {
+  .lunar-chip {
+    padding: 5px 8px;
+    min-height: 40px;
+    gap: 5px;
+    font-size: 0.66rem;
+    max-width: 96px;
+  }
+  .lunar-chip #topLunarName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 440px) {
+  .lunar-chip {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .lunar-chip #topLunarName {
+    display: none;
+  }
+}

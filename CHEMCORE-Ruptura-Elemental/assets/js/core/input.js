@@ -21,11 +21,25 @@
     this.keys.add(code);
    };
    const up=e=>{this.keys.delete(e.code);this.released.add(e.code)};
-   const blur=()=>{for(const code of this.keys)this.released.add(code);this.keys.clear();for(const name of this.virtual)this.virtualReleased.add(name);this.virtual.clear()};
+   const blur=()=>{this.clearAll()};
+   const vis=()=>{if(document.hidden)this.clearAll()};
    window.addEventListener('keydown',down,{passive:false});
    window.addEventListener('keyup',up);
    window.addEventListener('blur',blur);
+   document.addEventListener('visibilitychange',vis);
    this.handlers.push(['keydown',down],['keyup',up],['blur',blur]);
+   this.docHandlers=[['visibilitychange',vis]];
+  }
+  clearVirtual(){
+   for(const name of this.virtual)this.virtualReleased.add(name);
+   this.virtual.clear();
+   this.virtualPressed.clear();
+  }
+  clearAll(){
+   for(const code of this.keys)this.released.add(code);
+   this.keys.clear();
+   this.pressed.clear();
+   this.clearVirtual();
   }
   codesForAction(){
    const codes=new Set(Object.values(this.save.data.settings.controls||{}));
@@ -61,7 +75,7 @@
    this.pressed.clear();this.released.clear();this.virtualPressed.clear();this.virtualReleased.clear();
    this.gamepadPressed.clear();this.gamepadReleased.clear();
   }
-  destroy(){for(const [t,h] of this.handlers)window.removeEventListener(t,h)}
+  destroy(){for(const [t,h] of this.handlers)window.removeEventListener(t,h);for(const [t,h] of (this.docHandlers||[]))document.removeEventListener(t,h)}
  }
  C.InputSystem=InputSystem;
 })();

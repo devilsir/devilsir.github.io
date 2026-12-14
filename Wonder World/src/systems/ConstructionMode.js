@@ -80,6 +80,12 @@ export class ConstructionMode {
         this.active = active;
         this.ui.root.inert = !active;
         this.ui.root.classList.toggle("is-open", active);
+        if (!active)
+            this.ui.root.classList.remove("is-collapsed");
+        else if (window.innerWidth <= 768)
+            this.ui.root.classList.remove("is-collapsed");
+        this.ui.drawerToggle.classList.toggle("is-visible", active);
+        this.syncDrawerToggleLabel();
         this.ui.launcher.classList.toggle("is-active", active);
         this.ui.launcher.setAttribute("aria-expanded", String(active));
         this.ui.launcher.textContent = active ? "FECHAR CONSTRUÇÃO · F2" : "MODO CONSTRUÇÃO · F2";
@@ -211,12 +217,22 @@ export class ConstructionMode {
         launcher.setAttribute("aria-expanded", "false");
         launcher.textContent = "MODO CONSTRUÇÃO · F2";
         document.body.appendChild(launcher);
+        const drawerToggle = document.createElement("button");
+        drawerToggle.id = "construction-drawer-toggle";
+        drawerToggle.type = "button";
+        drawerToggle.setAttribute("aria-controls", "construction-editor");
+        drawerToggle.setAttribute("aria-expanded", "true");
+        drawerToggle.textContent = "OCULTAR PAINEL";
+        document.body.appendChild(drawerToggle);
         const root = document.createElement("div");
         root.id = "construction-editor";
         root.innerHTML = `
       <div class="construction-editor__header">
         <div><strong>MODO CONSTRUÇÃO</strong><span>editor completo da cena</span></div>
-        <button type="button" data-editor-action="close" aria-label="Fechar">×</button>
+        <div class="construction-editor__header-actions">
+          <button type="button" data-editor-action="collapse" aria-label="Recolher painel" title="Ver cena 3D">▸</button>
+          <button type="button" data-editor-action="close" aria-label="Fechar">×</button>
+        </div>
       </div>
       <div class="construction-editor__toolbar">
         <button type="button" data-editor-mode="position" class="is-active">Mover <kbd>W</kbd></button>
@@ -295,6 +311,7 @@ export class ConstructionMode {
         return {
             root,
             launcher,
+            drawerToggle,
             objectName: byId("construction-name"),
             selectedLabel: byId("construction-selected"),
             sceneSearch: byId("construction-search"),
@@ -313,10 +330,29 @@ export class ConstructionMode {
             file: byId("construction-file")
         };
     }
+    toggleDrawerCollapsed() {
+        if (!this.active)
+            return;
+        this.ui.root.classList.toggle("is-collapsed");
+        this.syncDrawerToggleLabel();
+    }
+    syncDrawerToggleLabel() {
+        const collapsed = this.ui.root.classList.contains("is-collapsed");
+        this.ui.drawerToggle.setAttribute("aria-expanded", String(!collapsed));
+        this.ui.drawerToggle.textContent = collapsed ? "PAINEL ◂" : "VER CENA ▸";
+        this.ui.drawerToggle.classList.toggle("is-collapsed", collapsed);
+    }
     bindUI() {
         this.ui.launcher.addEventListener("click", () => this.toggle());
+        this.ui.drawerToggle.addEventListener("click", () => this.toggleDrawerCollapsed());
         this.ui.root.querySelectorAll("[data-editor-action]").forEach((button) => {
-            button.addEventListener("click", () => this.handleAction(button.dataset.editorAction ?? ""));
+            button.addEventListener("click", () => {
+                const action = button.dataset.editorAction ?? "";
+                if (action === "collapse")
+                    this.toggleDrawerCollapsed();
+                else
+                    this.handleAction(action);
+            });
         });
         this.ui.root.querySelectorAll("[data-editor-mode]").forEach((button) => {
             button.addEventListener("click", () => this.setMode(button.dataset.editorMode));
@@ -360,7 +396,7 @@ export class ConstructionMode {
             if (!this.active || info.type !== PointerEventTypes.POINTERDOWN)
                 return;
             const event = info.event;
-            if (event.button !== 0 || this.ui.root.contains(event.target) || this.ui.launcher.contains(event.target))
+            if (event.button !== 0 || this.ui.root.contains(event.target) || this.ui.launcher.contains(event.target) || this.ui.drawerToggle.contains(event.target))
                 return;
             const picked = info.pickInfo?.pickedMesh;
             if (!picked) {

@@ -92,6 +92,15 @@ const centralButton = $('#centralButton');
 const fullscreenButton = $('#fullscreenButton');
 const volumeControl = $('#volumeControl');
 const muteButton = $('#muteButton');
+const toggleHost3dButton = $('#toggleHost3dButton');
+const hostStage = viewer?.closest('.host-stage');
+const keyboardPanel = keyboard?.closest('.keyboard-panel');
+
+const isMobileDevice = window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(max-width: 760px)').matches;
+const defaultCharacterIndex = isMobileDevice ? 2 : 0;
+const maxRendererDpr = isMobileDevice ? 1.25 : 2;
+const isStackedMobileLayout = () => window.matchMedia('(max-width: 1080px)').matches;
+let host3dCollapsed = false;
 
 // -----------------------------------------------------------------------------
 // Helpers
@@ -260,7 +269,7 @@ let game = {
     name: 'Jogador 1',
     score: 0,
     roundScore: 0,
-    character: 0,
+    character: defaultCharacterIndex,
   }],
   currentPlayerIndex: 0,
   puzzle: null,
@@ -1116,7 +1125,7 @@ function setPlayerCount(count) {
     name: `Jogador ${index + 1}`,
     score: 0,
     roundScore: 0,
-    character: index % Math.max(1, characterList().length),
+    character: (defaultCharacterIndex + index) % Math.max(1, characterList().length),
   }));
   game.currentPlayerIndex = 0;
   game.round = 1;
@@ -1563,6 +1572,8 @@ function syncControls() {
   wheelStage?.classList.toggle('is-spinning', game.spinning);
   newRoundButton.disabled = !localTurn || game.spinning || multiplayer.active;
   spinButton.disabled = !localTurn || game.spinning || game.phase !== 'spin';
+  wheelStage?.classList.toggle('can-spin', !spinButton.disabled);
+  wheelCanvas?.setAttribute('aria-disabled', String(spinButton.disabled));
   solveButton.disabled = !localTurn || game.spinning || game.phase === 'solved';
   confirmSolveButton.disabled = !localTurn || game.spinning || game.phase === 'solved';
   if (hintButton) {
@@ -1857,7 +1868,7 @@ function wheelSegments() {
 
 function drawWheel(angle = wheelAngle, spinProgress = null) {
   const segments = wheelSegments();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.5 : 2);
   const cssSize = wheelCanvas.clientWidth || 340;
   const px = Math.max(320, Math.round(cssSize * dpr));
   if (wheelCanvas.width !== px || wheelCanvas.height !== px) {
@@ -2001,6 +2012,14 @@ function animateWheelSpin({
   phaseDisplay.textContent = sourcePlayerName ? `${sourcePlayerName}: girando a roleta` : 'segura!';
   syncControls();
 
+  if (isStackedMobileLayout() && wheelStage && !game.wardrobeActive && !game.finale) {
+    const rect = wheelStage.getBoundingClientRect();
+    const vh = window.visualViewport?.height || window.innerHeight;
+    if (rect.top < 24 || rect.bottom > vh - 24) {
+      wheelStage.scrollIntoView({ behavior: reduceWheelMotion.matches ? 'auto' : 'smooth', block: 'center' });
+    }
+  }
+
   // Back-date the local animation when this event arrived late. This keeps
   // every browser at the same point of the spin instead of each starting at receipt time.
   const safeElapsed = clamp(Number(elapsedMs) || 0, 0, Math.max(0, safeDuration - 1));
@@ -2135,9 +2154,32 @@ function finishWheelSpin(segment) {
   saveActiveSession();
   syncControls();
   pushMultiplayerSnapshot(segment.type === 'bankrupt' ? 'bankrupt' : segment.type === 'loseTurn' ? 'pass-turn' : 'wheel-value');
+
+  if (isStackedMobileLayout() && segment.type !== 'bankrupt' && segment.type !== 'loseTurn') {
+    const scrollTarget = keyboardPanel || puzzleBoard;
+    if (scrollTarget) {
+      setTimeout(() => {
+        if (game.phase !== 'letter' || game.spinning || game.finale) return;
+        const rect = scrollTarget.getBoundingClientRect();
+        const vh = window.visualViewport?.height || window.innerHeight;
+        if (rect.top < 0 || rect.bottom > vh) {
+          scrollTarget.scrollIntoView({ behavior: reduceWheelMotion.matches ? 'auto' : 'smooth', block: 'nearest' });
+        }
+      }, 650);
+    }
+  }
 }
 
 spinButton.addEventListener('click', spinWheel);
+wheelCanvas?.addEventListener('click', () => {
+  if (!spinButton.disabled) spinWheel();
+});
+wheelCanvas?.addEventListener('keydown', (event) => {
+  if ((event.key === 'Enter' || event.key === ' ') && !spinButton.disabled) {
+    event.preventDefault();
+    spinWheel();
+  }
+});
 
 // -----------------------------------------------------------------------------
 // Audio orb
@@ -2179,6 +2221,8 @@ muteButton?.addEventListener('click', () => {
 });
 syncMasterVolume();
 centralButton?.addEventListener('click', () => platformUI.open('content'));
+const canFullscreen = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+if (fullscreenButton && !canFullscreen) fullscreenButton.hidden = true;
 fullscreenButton?.addEventListener('click', async () => {
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
@@ -2186,21 +2230,72 @@ fullscreenButton?.addEventListener('click', async () => {
   } catch (error) { console.warn('[fullscreen]', error); }
 });
 
+toggleHost3dButton?.addEventListener('click', () => {
+  host3dCollapsed = !host3dCollapsed;
+  hostStage?.classList.toggle('is-collapsed', host3dCollapsed);
+  toggleHost3dButton.textContent = host3dCollapsed ? 'MOSTRAR 3D' : 'OCULTAR 3D';
+  toggleHost3dButton.setAttribute('aria-expanded', String(!host3dCollapsed));
+  if (!host3dCollapsed) {
+    scheduleViewerResize({ refit: true });
+  }
+});
+
+const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function ensureReusableAudio() {
+  if (!audio) {
+    audio = new Audio();
+    audio.preload = 'none';
+    audio.playsInline = true;
+    audio.setAttribute('playsinline', '');
+  }
+  return audio;
+}
+
+const unlockEvents = ['pointerdown', 'touchend', 'click', 'keydown'];
+function removeUnlockListeners() {
+  unlockEvents.forEach((evt) => document.removeEventListener(evt, unlockMediaPlayback, { capture: true }));
+}
+
 function unlockMediaPlayback() {
   if (mediaUnlocked) return;
-  mediaUnlocked = true;
-  // A tiny silent WAV is played during a real user gesture. This gives remote
-  // multiplayer audio a much better chance of being accepted later by autoplay policies.
+  // Prime the reusable <audio> element synchronously inside a real user gesture so iOS Safari
+  // allows subsequent game/multiplayer clips to play without blocking.
   try {
-    const silent = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
-    silent.volume = 0.001;
-    const promise = silent.play();
-    if (promise?.catch) promise.catch(() => {});
+    const el = ensureReusableAudio();
+    const isIdle = el.paused && !el.currentSrc;
+    if (isIdle) {
+      el.src = SILENT_WAV_DATA_URI;
+      el.volume = 0.001;
+      const promise = el.play();
+      if (promise && typeof promise.then === 'function') {
+        promise.then(() => {
+          el.pause();
+          el.volume = masterVolume;
+          mediaUnlocked = true;
+          removeUnlockListeners();
+        }).catch(() => {});
+      } else {
+        mediaUnlocked = true;
+        removeUnlockListeners();
+      }
+    } else {
+      const silent = new Audio(SILENT_WAV_DATA_URI);
+      silent.volume = 0.001;
+      const promise = silent.play();
+      if (promise && typeof promise.then === 'function') {
+        promise.then(() => {
+          mediaUnlocked = true;
+          removeUnlockListeners();
+        }).catch(() => {});
+      } else {
+        mediaUnlocked = true;
+        removeUnlockListeners();
+      }
+    }
   } catch (_) {}
 }
 
-document.addEventListener('pointerdown', unlockMediaPlayback, { capture: true, once: true });
-document.addEventListener('keydown', unlockMediaPlayback, { capture: true, once: true });
+unlockEvents.forEach((evt) => document.addEventListener(evt, unlockMediaPlayback, { capture: true }));
 
 function chooseAudioIndex(list) {
   if (list.length <= 1) return 0;
@@ -2229,18 +2324,16 @@ function playAudioSource(src, {
   const token = ++audioPlayToken;
   const absoluteSrc = new URL(src, window.location.href).href;
 
-  if (audio) {
-    audio.onended = null;
-    audio.onerror = null;
-    audio.pause();
-    try { audio.currentTime = 0; } catch (_) {}
-  }
+  const el = ensureReusableAudio();
+  el.onended = null;
+  el.onerror = null;
+  el.pause();
+  try { el.currentTime = 0; } catch (_) {}
 
-  audio = new Audio();
-  audio.preload = 'auto';
-  audio.volume = masterVolume;
-  audio.src = absoluteSrc;
-  audio.load();
+  el.preload = 'auto';
+  el.volume = masterVolume;
+  el.src = absoluteSrc;
+  el.load();
 
   const who = sourcePlayerName || (sourcePlayerId ? multiplayerPlayerName(sourcePlayerId) : '');
   const label = prettyAudioName(src);
@@ -2339,12 +2432,13 @@ const camera = new THREE.PerspectiveCamera(31, 1, 0.01, 100);
 camera.position.set(0, 0.35, 2.5);
 
 const renderer = new THREE.WebGLRenderer({
-  antialias: true,
+  antialias: !isMobileDevice,
   alpha: true,
   stencil: true,
-  powerPreference: 'high-performance',
+  powerPreference: isMobileDevice ? 'default' : 'high-performance',
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = false;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxRendererDpr));
 renderer.setClearColor(0x000000, 0);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2591,7 +2685,7 @@ function resizeViewer({ refit = false } = {}) {
   const h = Math.max(1, Math.round(viewer.clientHeight));
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxRendererDpr));
   renderer.setSize(w, h, false);
 
   if (refit && modelRoot) {
@@ -2774,8 +2868,32 @@ function rotateModelFromPointer(dx, dy, dtSeconds) {
   injectBreastPhysics(dx, dy, 1.45);
 }
 
+const activeViewerPointers = new Set();
+
+function cancelActiveSingleDrag() {
+  if (breastPointerDrag) {
+    try { renderer.domElement.releasePointerCapture?.(breastPointerDrag.pointerId); } catch (_) {}
+    breastPointerDrag = null;
+  }
+  if (modelRotationDrag) {
+    try { renderer.domElement.releasePointerCapture?.(modelRotationDrag.pointerId); } catch (_) {}
+    modelRotationDrag = null;
+  }
+  viewer.classList.remove('is-dragging');
+}
+
 function onPointerDown(event) {
-  if (event.button !== 0 || !modelRoot) return;
+  if (!modelRoot) return;
+  if (event.pointerType === 'touch') {
+    activeViewerPointers.add(event.pointerId);
+    // Preserve native OrbitControls 2-finger pinch-zoom by yielding immediately
+    if (activeViewerPointers.size >= 2) {
+      cancelActiveSingleDrag();
+      controls.enabled = true;
+      return;
+    }
+  }
+  if (event.pointerType !== 'touch' && event.button !== 0) return;
   const hit = closestBreast(event);
   const now = performance.now();
 
@@ -2802,9 +2920,12 @@ function onPointerDown(event) {
     };
   }
 
-  controls.enabled = false;
+  // Keep OrbitControls enabled on touch so a 2nd finger can transition seamlessly into pinch-zoom
+  if (event.pointerType !== 'touch') {
+    controls.enabled = false;
+    renderer.domElement.setPointerCapture?.(event.pointerId);
+  }
   viewer.classList.add('is-dragging');
-  renderer.domElement.setPointerCapture?.(event.pointerId);
   event.preventDefault();
 }
 
@@ -2843,12 +2964,13 @@ function onPointerMove(event) {
 }
 
 function finishDrag(event) {
+  if (event?.pointerId !== undefined) activeViewerPointers.delete(event.pointerId);
   if (breastPointerDrag && (!event || event.pointerId === breastPointerDrag.pointerId)) {
     const travel = Math.hypot(breastPointerDrag.totalX, breastPointerDrag.totalY);
     breastSim.energy = clamp(breastSim.energy + 0.20 + travel / 360, 0, 1.25);
     breastSim.releaseKick = Math.max(breastSim.releaseKick, 0.70 + Math.min(0.45, travel / 180));
     breastSim.targetEnergy = 0;
-    renderer.domElement.releasePointerCapture?.(breastPointerDrag.pointerId);
+    try { renderer.domElement.releasePointerCapture?.(breastPointerDrag.pointerId); } catch (_) {}
     breastPointerDrag = null;
   }
 
@@ -2858,12 +2980,12 @@ function finishDrag(event) {
     breastSim.energy = clamp(breastSim.energy + 0.18 + travel / 420 + angular * 0.02, 0, 1.25);
     breastSim.releaseKick = Math.max(breastSim.releaseKick, 0.65 + Math.min(0.5, travel / 190));
     breastSim.targetEnergy = 0;
-    renderer.domElement.releasePointerCapture?.(modelRotationDrag.pointerId);
+    try { renderer.domElement.releasePointerCapture?.(modelRotationDrag.pointerId); } catch (_) {}
     modelRotationDrag = null;
   }
 
   controls.enabled = true;
-  viewer.classList.remove('is-dragging');
+  if (!breastPointerDrag && !modelRotationDrag) viewer.classList.remove('is-dragging');
 }
 
 renderer.domElement.addEventListener('pointerdown', onPointerDown);
@@ -2921,8 +3043,11 @@ async function startFinale({ remote = false } = {}) {
   }, 120);
 
   if (config.finalAudio) {
-    finalAudio = new Audio(config.finalAudio);
-    finalAudio.preload = 'auto';
+    finalAudio = new Audio();
+    finalAudio.preload = 'none';
+    finalAudio.playsInline = true;
+    finalAudio.setAttribute('playsinline', '');
+    finalAudio.src = config.finalAudio;
     finalAudio.volume = masterVolume;
     if (talkAction) talkAction.reset().play();
     playRandomAudioAnimation();
@@ -3065,6 +3190,7 @@ loadCharacterForPlayer(currentPlayer());
 function renderLoop() {
   requestAnimationFrame(renderLoop);
   const dt = Math.min(clock.getDelta(), 1 / 20);
+  if (document.hidden || (host3dCollapsed && !game.wardrobeActive && !game.finale)) return;
 
   // Update the physics envelope first, then sample the authored jelly clips at
   // the current phase, then let the mixer evaluate Blink/Talk + chest together.
@@ -3080,10 +3206,16 @@ function renderLoop() {
   renderer.render(scene, camera);
 }
 
-window.addEventListener('resize', () => {
+const handleViewportResize = () => {
   scheduleViewerResize({ refit: game.wardrobeActive || game.finale });
   drawWheel(wheelAngle);
+};
+window.addEventListener('resize', handleViewportResize);
+window.addEventListener('orientationchange', () => {
+  handleViewportResize();
+  setTimeout(handleViewportResize, 160);
 });
+window.visualViewport?.addEventListener('resize', handleViewportResize);
 
 let cheatBuffer = '';
 function forceLocalRoundWin() {

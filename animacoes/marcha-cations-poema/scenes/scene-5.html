@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <title>Marcha dos Cátions — Fluxograma interativo</title>
 <style>
   :root{
@@ -70,6 +70,8 @@
   .legend-row{display:flex; align-items:center; gap:8px; font-size:12px; color:#cfd6ff}
   .legend-row button{margin-left:auto}
 </style>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..600&family=Jost:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="flowchart-enhance.css">
 </head>
 <body data-scene-index="4">
@@ -91,7 +93,7 @@
   <canvas id="canvas"></canvas>
 
   <aside class="side" id="side">
-    <h2 id="title">Clique num bloco ✨</h2>
+    <h2 id="title">Escolha um bloco</h2>
     <div class="muted" id="group"></div>
     <div class="detail" id="detail"></div>
     <div class="detail" id="versos"></div>
@@ -191,7 +193,7 @@ window.addEventListener('resize', resizeCanvas);
 
 function getCSS(prop){
   try{
-    const M={'--g0':'#ffffff','--g1':'#cdeafe','--g2':'#ffe7b9','--g3':'#d7f5d7','--g4':'#e8d5ff','--g5':'#ffd5e5'};
+    const M={'--g0':'#f4ecff','--g1':'#4df0d2','--g2':'#ffb13d','--g3':'#ff6fae','--g4':'#a98bff','--g5':'#ff6b5e'};
     if(M[prop]) return M[prop];
   } catch(e){}
   return getComputedStyle(document.documentElement).getPropertyValue(prop).trim();
@@ -293,8 +295,81 @@ function rebuildNodeGroupSelect(){
 }
 
 /* ========= data from uploaded layout ========= */
-let nodes = [{"id": "start", "x": -100, "y": -560, "w": 220, "h": 70, "r": 14, "group": "g0", "customColor": null, "title": "Sendo-vos dado um sal…", "detail": "Amostra inicial para análise qualitativa de cátions.", "versos": "Sendo-vos dado um sal a examinar"}, {"id": "soluvel", "x": -120, "y": -400, "w": 260, "h": 96, "r": 16, "group": "g0", "customColor": null, "title": "É solúvel em água?", "detail": "Primeiro passo: verificar se o sal dissolve.", "versos": "Primeiro indagar\nSe o sal em questão\nÉ solúvel ou não."}, {"id": "insol", "x": -772.6599256222602, "y": -263.87200724747424, "w": 320, "h": 100, "r": 14, "group": "g0", "customColor": null, "title": "Não solúvel", "detail": "Rota fora do escopo do poema (tratativas específicas para sais pouco solúveis).", "versos": "—"}, {"id": "hcl", "x": 266.32996281113014, "y": -274.6801487554794, "w": 300, "h": 104, "r": 16, "group": "g1", "customColor": null, "title": "Adicionar HCl (agaceele)", "detail": "Prova do grupo: cloretos pouco solúveis.", "versos": "Se for solúvel\nLançai sobre ele\nAlgumas gotas\nDe agaceele."}, {"id": "hcl_precip", "x": -224.3912462592175, "y": -137.73814507954808, "w": 400, "h": 160, "r": 16, "group": "g1", "customColor": null, "title": "Precipitado branco?", "detail": "Se sim: Grupo dos cloretos Ag⁺, Pb²⁺, Hg₂²⁺.\n• AgCl dissolve em NH₃\n• PbCl₂ permanece\n• Hg₂Cl₂ escurece com NH₃", "versos": "Se branco se formar precipitado\nChumbo, ou prata, ou mercúrio está detectado.\nE, enquanto que o de chumbo não se move\nO de prata na amônia se dissolve;\nE o de mercúrio à amônia percebendo,\nVai-se no mesmo instante enegrecendo."}, {"id": "h2s", "x": 700, "y": -40, "w": 390, "h": 176, "r": 16, "group": "g2", "customColor": null, "title": "Sem precipitado → borbulhar H₂S", "detail": "Sulfetos do grupo ácido.\n• Precipitado negro: Bi, Cu, Pb, Hg, Au, Pt\n• Laranja: Sb\n• Amarelo-acastanhado: Sn(II)\n• Amarelo: Cd, Sn(IV), As", "versos": "Se feito o tratamento precedente\nNenhum precipitado ali se desse,\nFaz-se no líquido passar uma corrente\nDe um gás denominado agadoiesse.\nBismuto, ouro, platina e mais o cobre…"}, {"id": "nh4_2s", "x": 700, "y": 300, "w": 400, "h": 180, "r": 16, "group": "g3", "customColor": null, "title": "Ainda nada? → (NH₄)₂S após neutralizar", "detail": "Precipitação de hidróxidos/sulfetos:\n• Preto: Fe, Ni, Co\n• Branco: Al, Zn\n• Verde-maçã: Cr\n• Rosa: Mn", "versos": "Sulfeto de amônia adicionai…\nFerro, níquel e cobalto (preto)\nAl ou Zn (branco)\nCr (verde maçã)\nMn (róseo)."}, {"id": "earth", "x": 699.4701456732548, "y": 713.0819716569581, "w": 400, "h": 180, "r": 16, "group": "g4", "customColor": null, "title": "Restam Sr, Ba, Ca, Mg", "detail": "Testes: carbonatos/sulfatos e chama.\n• Ba: chama esverdeada\n• Sr: muito avermelhada\n• Ca: alaranjada; CaSO₄ solúvel em água fria\n• Mg: “anomalia” com sulfatos", "versos": "Estrôncio, bário, cálcio e magnésio…\nNa chama: Ba verde, Sr vermelho, Ca laranja."}, {"id": "alkali", "x": 696.851596468736, "y": 1083.749276581282, "w": 400, "h": 188, "r": 16, "group": "g5", "customColor": null, "title": "Sem precipitar por nada: Na, K, Li, NH₄⁺", "detail": "• K: chama lilás; seletivo com H₂PtCl₆\n• NH₄⁺: sem cor na chama; também eliminado por H₂PtCl₆\n• Na: chama amarela; piroantimoniato de K\n• Li: “chama bonita” (poema)", "versos": "Por nenhum dos reagentes precedentes…\nO potássio na chama é lilás…\nO sódio cai na armadilha (amarela)."}, {"id": "fim", "x": -222.2057972448567, "y": 551.7677100388062, "w": 280, "h": 72, "r": 14, "group": "g0", "customColor": null, "title": "Identificação alcançada", "detail": "Fim do caminho para a(s) espécie(s) indicada(s).", "versos": "—"}];
-let edges = [{"from": "start", "to": "soluvel", "label": "", "ctrlYWorld": null}, {"from": "soluvel", "to": "insol", "label": "Não", "ctrlYWorld": null}, {"from": "soluvel", "to": "hcl", "label": "Sim", "ctrlYWorld": null}, {"from": "hcl", "to": "hcl_precip", "label": "forma ppt", "ctrlYWorld": null}, {"from": "hcl", "to": "h2s", "label": "Nada", "ctrlYWorld": null}, {"from": "h2s", "to": "nh4_2s", "label": "Sem precipitado", "ctrlYWorld": null}, {"from": "h2s", "to": "fim", "label": "Precipitado identificado", "ctrlYWorld": null}, {"from": "hcl_precip", "to": "fim", "label": "Ag⁺ / Pb²⁺ / Hg(I)", "ctrlYWorld": null}, {"from": "nh4_2s", "to": "earth", "label": "Supernatante limpo", "ctrlYWorld": null}, {"from": "nh4_2s", "to": "fim", "label": "Precipitado identificado", "ctrlYWorld": null}, {"from": "earth", "to": "alkali", "label": "Ainda não?", "ctrlYWorld": null}, {"from": "earth", "to": "fim", "label": "Chama / solubilidade", "ctrlYWorld": null}, {"from": "alkali", "to": "fim", "label": "Chama / seletivos", "ctrlYWorld": null}];
+// A marcha como o poema a conta: cada degrau é um reagente; abaixo dele, os cátions que ele revela.
+let nodes = [
+  {"id": "start", "x": -145.0, "y": 0, "w": 290, "h": 84, "r": 16, "group": "g0", "customColor": null, "title": "Um sal a examinar", "detail": "A amostra desconhecida.", "versos": "Sendo-vos dado um sal a examinar"},
+  {"id": "soluvel", "x": -145.0, "y": 150, "w": 290, "h": 84, "r": 16, "group": "g0", "customColor": null, "title": "É solúvel ou não?", "detail": "A primeira pergunta da marcha.", "versos": "Primeiro indagar\nSe o sal em questão\nÉ solúvel ou não."},
+  {"id": "insol", "x": -358.0, "y": 320, "w": 180, "h": 110, "r": 16, "group": "g0", "customColor": null, "title": "Não solúvel", "detail": "O poema não segue por aqui.", "versos": "—"},
+  {"id": "hcl", "x": -160.0, "y": 320, "w": 320, "h": 104, "r": 16, "group": "g1", "customColor": null, "title": "Gotas de agaceele", "detail": "HCl: separa os cloretos insolúveis.", "versos": "Se for solúvel\nLançai sobre ele\nAlgumas gotas\nDe agaceele."},
+  {"id": "hcl_precip", "x": -160.0, "y": 540, "w": 320, "h": 104, "r": 16, "group": "g1", "customColor": "#ffffff", "title": "Precipitado branco", "detail": "Chumbo, prata ou mercúrio. A amônia decide qual.", "versos": "Se branco se formar precipitado\nChumbo, ou prata, ou mercúrio está detectado."},
+  {"id": "pb", "x": -350.0, "y": 760, "w": 210, "h": 134, "r": 16, "group": "g1", "customColor": "#cfdcff", "title": "Chumbo", "detail": "Não se move. PbCl₂ resiste à amônia.", "versos": "E, enquanto que o de chumbo não se move"},
+  {"id": "ag", "x": -105.0, "y": 760, "w": 210, "h": 134, "r": 16, "group": "g1", "customColor": "#7be8ff", "title": "Prata", "detail": "Dissolve-se como [Ag(NH₃)₂]⁺.", "versos": "O de prata na amônia se dissolve;"},
+  {"id": "hg", "x": 140.0, "y": 760, "w": 210, "h": 134, "r": 16, "group": "g1", "customColor": "#8d7fc4", "title": "Mercúrio(I)", "detail": "Enegrece no mesmo instante.", "versos": "E o de mercúrio à amônia percebendo,\nVai-se no mesmo instante enegrecendo."},
+  {"id": "h2s", "x": 747.0, "y": 510, "w": 340, "h": 104, "r": 16, "group": "g2", "customColor": null, "title": "Corrente de agadoiesse", "detail": "H₂S em meio ácido: separa os sulfetos.", "versos": "Se feito o tratamento precedente\nNenhum precipitado ali se desse,\nFaz-se no líquido passar uma corrente\nDe um gás denominado agadoiesse."},
+  {"id": "negros", "x": 420.0, "y": 960, "w": 186, "h": 160, "r": 16, "group": "g2", "customColor": "#8d7fc4", "title": "Bi, Au, Pt, Cu", "detail": "Precipitado negro.", "versos": "Bismuto, ouro, platina e mais o cobre\nCada um por precipitado negro se descobre;"},
+  {"id": "tracos", "x": 622.0, "y": 960, "w": 186, "h": 160, "r": 16, "group": "g2", "customColor": "#b3a9cf", "title": "Pb, Hg", "detail": "Só traços: “o piolho na costura”.", "versos": "Também do chumbo e do mercúrio aqui figura\nComo só o piolho na costura."},
+  {"id": "sb", "x": 824.0, "y": 960, "w": 186, "h": 160, "r": 16, "group": "g2", "customColor": "#ff7a1f", "title": "Antimônio", "detail": "Sb₂S₃ alaranjado.", "versos": "Antimônio dá precipitado alaranjado,"},
+  {"id": "snii", "x": 1026.0, "y": 960, "w": 186, "h": 160, "r": 16, "group": "g2", "customColor": "#c98a3c", "title": "Estanoso", "detail": "SnS amarelo-acastanhado.", "versos": "Estanoso, amarelo-acastanhado;"},
+  {"id": "amarelos", "x": 1228.0, "y": 960, "w": 186, "h": 160, "r": 16, "group": "g2", "customColor": "#ffe733", "title": "Cd, Sn⁴⁺, As", "detail": "Amarelo vivo. O arsênio é o “raticida”.", "versos": "E é de cor amarela mui garrida\nDo cádmio, estânico e raticida."},
+  {"id": "amonio", "x": 747.0, "y": 1230, "w": 340, "h": 104, "r": 16, "group": "g3", "customColor": null, "title": "Sulfeto de amônio", "detail": "(NH₄)₂S, agora sobre o precipitado.", "versos": "O precipitado é muito solúvel\nNo sulfeto de amônio."},
+  {"id": "dissolvem", "x": 617.0, "y": 1440, "w": 280, "h": 134, "r": 16, "group": "g2", "customColor": "#ffc65c", "title": "Sn, Pt, Au, Sb, As", "detail": "Muito solúveis: passam à solução.", "versos": "Do estanho, platina e ouro\nAntimônio e mata-rato\nO precipitado é muito solúvel\nNo sulfeto de amônio."},
+  {"id": "ficam", "x": 937.0, "y": 1440, "w": 280, "h": 134, "r": 16, "group": "g2", "customColor": "#8d7fc4", "title": "Bi, Cu, Cd", "detail": "Não estão na lista do poema: ficam no fundo.", "versos": "—"},
+  {"id": "nh4_2s", "x": 1544.0, "y": 700, "w": 340, "h": 104, "r": 16, "group": "g3", "customColor": null, "title": "Sulfeto de amônia", "detail": "(NH₄)₂S no sobrenadante neutralizado.", "versos": "Se nem agaceele ou agadoiesse\nVos der ainda algum precipitado,\nSulfeto de amônia adicionai\nAo sobrenadante que tereis neutralizado.\nCromo, alumínio, ferro e mais o zinco,\nO níquel, o cobalto e o manganês,\nDesta fora, tratados com certeza,\nSerão precipitados desta vez."},
+  {"id": "fe", "x": 1484.0, "y": 920, "w": 210, "h": 134, "r": 16, "group": "g3", "customColor": "#8d7fc4", "title": "Fe, Ni, Co", "detail": "Precipitam em negro franco.", "versos": "Ferro, níquel e cobalto\nPrecipitam em negro franco;"},
+  {"id": "alzn", "x": 1734.0, "y": 920, "w": 210, "h": 134, "r": 16, "group": "g3", "customColor": "#ffffff", "title": "Al, Zn", "detail": "Precipitado branco.", "versos": "Do alumínio ou zinco,\nO precipitado é branco."},
+  {"id": "cr", "x": 1484.0, "y": 1110, "w": 210, "h": 134, "r": 16, "group": "g3", "customColor": "#8dff6a", "title": "Cromo", "detail": "Verde maçã.", "versos": "De cor verde maçã\nÉ do cromo;"},
+  {"id": "mn", "x": 1734.0, "y": 1110, "w": 210, "h": 134, "r": 16, "group": "g3", "customColor": "#ffa8bd", "title": "Manganês", "detail": "Cor rósea da pele.", "versos": "Porém, o do manganês\nÉ da cor rósea da pele."},
+  {"id": "earth", "x": 2184.0, "y": 890, "w": 340, "h": 104, "r": 16, "group": "g4", "customColor": null, "title": "Sr, Ba, Ca e Mg", "detail": "Mudos e quietos diante dos reagentes anteriores.", "versos": "Estrôncio, bário, cálcio e magnésio\nFicam mudos e quietos."},
+  {"id": "carbonatos", "x": 2014.0, "y": 1110, "w": 260, "h": 134, "r": 16, "group": "g4", "customColor": "#ffffff", "title": "Carbonatos e sulfatos", "detail": "Com eles, precipitam em branco.", "versos": "Porém, com os carbonatos alcalinos,\nOu sulfatos solúveis destas bases\nNão querem ter brinquedos."},
+  {"id": "mg", "x": 2434.0, "y": 1110, "w": 260, "h": 134, "r": 16, "group": "g4", "customColor": "#8ff5ff", "title": "Magnésio", "detail": "Com os sulfatos, fica em harmonia.", "versos": "Só o magnésio por anomalia,\nCom os sulfatos, fica em harmonia,"},
+  {"id": "ba", "x": 2004.0, "y": 1310, "w": 210, "h": 134, "r": 16, "group": "g4", "customColor": "#7dff5c", "title": "Bário", "detail": "Chama esverdeada.", "versos": "Na chama, a cor do bário esverdeada,"},
+  {"id": "sr", "x": 2249.0, "y": 1310, "w": 210, "h": 134, "r": 16, "group": "g4", "customColor": "#ff4353", "title": "Estrôncio", "detail": "Chama avermelhada.", "versos": "A do estrôncio, que é muito avermelhada."},
+  {"id": "ca", "x": 2494.0, "y": 1310, "w": 210, "h": 134, "r": 16, "group": "g4", "customColor": "#ff9a3d", "title": "Cálcio", "detail": "Chama alaranjada. Sulfato solúvel na água fria.", "versos": "O cálcio tem a chama alaranjada\nE o sulfato é solúvel na água fria."},
+  {"id": "alkali", "x": 2824.0, "y": 1080, "w": 340, "h": 104, "r": 16, "group": "g5", "customColor": null, "title": "Amônio, Na, K e Li", "detail": "Nenhum reagente anterior os precipita.", "versos": "Por nenhum dos reagentes precedentes,\nAmônia, ou sódio ou potássio precipita."},
+  {"id": "li", "x": 2764.0, "y": 1300, "w": 210, "h": 134, "r": 16, "group": "g5", "customColor": "#ff4f86", "title": "Lítio", "detail": "Chama carmim, “tão bonita”.", "versos": "E nem dos seus sais o lítio\nQue dá chama tão bonita."},
+  {"id": "k", "x": 3014.0, "y": 1300, "w": 210, "h": 134, "r": 16, "group": "g5", "customColor": "#b98aff", "title": "Potássio", "detail": "Cloreto de platina e chama lilás.", "versos": "Porém, o cloreto de platina,\nO potássio e a amônia elimina.\nO potássio na chama é cor lilás,"},
+  {"id": "nh4", "x": 2764.0, "y": 1490, "w": 210, "h": 134, "r": 16, "group": "g5", "customColor": "#7f9bff", "title": "Amônio", "detail": "Cloreto de platina. Na chama, nada faz.", "versos": "Porém, o cloreto de platina,\nO potássio e a amônia elimina.\nA amônio na chama nada faz."},
+  {"id": "na", "x": 3014.0, "y": 1490, "w": 210, "h": 134, "r": 16, "group": "g5", "customColor": "#ffd83d", "title": "Sódio", "detail": "Piroantimoniato e chama amarela.", "versos": "Com o piroantimoniato de potássio\nO sódio não quer graça\nE mesmo cai na armadilha\nPor ter a chama amarela."},
+  {"id": "fim", "x": 2824.0, "y": 1700, "w": 340, "h": 104, "r": 16, "group": "g0", "customColor": null, "title": "Fim da marcha", "detail": "E a cor, enfim, disse o nome de cada metal.", "versos": "E a cor, enfim, disse o nome de cada metal."}
+];
+let edges = [
+  {"from": "start", "to": "soluvel", "label": "", "ctrlYWorld": null},
+  {"from": "soluvel", "to": "insol", "label": "Não", "ctrlYWorld": null},
+  {"from": "soluvel", "to": "hcl", "label": "Sim", "ctrlYWorld": null},
+  {"from": "hcl", "to": "h2s", "label": "Sem precipitado", "ctrlYWorld": null},
+  {"from": "hcl", "to": "hcl_precip", "label": "Precipita", "ctrlYWorld": null},
+  {"from": "hcl_precip", "to": "pb", "label": "", "ctrlYWorld": null},
+  {"from": "hcl_precip", "to": "ag", "label": "Amônia", "ctrlYWorld": null},
+  {"from": "hcl_precip", "to": "hg", "label": "", "ctrlYWorld": null},
+  {"from": "h2s", "to": "nh4_2s", "label": "Sem precipitado", "ctrlYWorld": null},
+  {"from": "h2s", "to": "negros", "label": "", "ctrlYWorld": null},
+  {"from": "h2s", "to": "tracos", "label": "", "ctrlYWorld": null},
+  {"from": "h2s", "to": "sb", "label": "", "ctrlYWorld": null},
+  {"from": "h2s", "to": "snii", "label": "", "ctrlYWorld": null},
+  {"from": "h2s", "to": "amarelos", "label": "", "ctrlYWorld": null},
+  {"from": "negros", "to": "amonio", "label": "", "ctrlYWorld": null},
+  {"from": "sb", "to": "amonio", "label": "", "ctrlYWorld": null},
+  {"from": "snii", "to": "amonio", "label": "", "ctrlYWorld": null},
+  {"from": "amarelos", "to": "amonio", "label": "", "ctrlYWorld": null},
+  {"from": "amonio", "to": "dissolvem", "label": "Dissolve", "ctrlYWorld": null},
+  {"from": "amonio", "to": "ficam", "label": "Permanece", "ctrlYWorld": null},
+  {"from": "nh4_2s", "to": "earth", "label": "Sem precipitado", "ctrlYWorld": null},
+  {"from": "nh4_2s", "to": "fe", "label": "", "ctrlYWorld": null},
+  {"from": "nh4_2s", "to": "alzn", "label": "", "ctrlYWorld": null},
+  {"from": "nh4_2s", "to": "cr", "label": "", "ctrlYWorld": null},
+  {"from": "nh4_2s", "to": "mn", "label": "", "ctrlYWorld": null},
+  {"from": "earth", "to": "alkali", "label": "Sem precipitado", "ctrlYWorld": null},
+  {"from": "earth", "to": "carbonatos", "label": "", "ctrlYWorld": null},
+  {"from": "earth", "to": "mg", "label": "", "ctrlYWorld": null},
+  {"from": "earth", "to": "ba", "label": "", "ctrlYWorld": null},
+  {"from": "earth", "to": "sr", "label": "Na chama", "ctrlYWorld": null},
+  {"from": "earth", "to": "ca", "label": "", "ctrlYWorld": null},
+  {"from": "alkali", "to": "li", "label": "", "ctrlYWorld": null},
+  {"from": "alkali", "to": "k", "label": "", "ctrlYWorld": null},
+  {"from": "alkali", "to": "nh4", "label": "", "ctrlYWorld": null},
+  {"from": "alkali", "to": "na", "label": "", "ctrlYWorld": null},
+  {"from": "alkali", "to": "fim", "label": "", "ctrlYWorld": null}
+];
 
 /* ensure default properties exist */
 for(const n of nodes){
@@ -419,7 +494,7 @@ canvas.addEventListener('wheel', (e)=>{
   const { clientX:mx, clientY:my, deltaY } = e;
   const zoom = Math.exp(-deltaY * 0.0015);
   const before = screenToWorld(mx, my);
-  scale = clamp(scale * zoom, 0.4, 3.0);
+  scale = clamp(scale * zoom, 0.2, 3.0);
   const after = screenToWorld(mx, my);
   panX += (mx - after.x*scale) - (mx - before.x*scale);
   panY += (my - after.y*scale) - (my - before.y*scale);
@@ -458,21 +533,48 @@ function hitTestNode(wx, wy){
   }
   return null;
 }
-function hitTestEdgeHandle(sx, sy){
+function hitTestEdgeHandle(sx, sy, radius = 10){
+  let best = null, bestD2 = radius * radius;
   for(const ed of edges){
     const info = getEdgeGeom(ed);
     const hx = info.handleX, hy = info.handleY;
     const d2 = (sx - hx)*(sx - hx) + (sy - hy)*(sy - hy);
-    const R = 10;
-    if(d2 <= R*R) return {edge: ed, x:hx, y:hy};
+    if(d2 <= bestD2){
+      bestD2 = d2;
+      best = {edge: ed, x:hx, y:hy};
+    }
   }
-  return null;
+  return best;
+}
+function hitTestEdgeCurve(sx, sy, tolerance = 18){
+  let best = null, bestD2 = tolerance * tolerance;
+  for(const ed of edges){
+    const info = getEdgeGeom(ed);
+    const {A, B, BgapY, ctrlY, handleX, handleY} = info;
+    const labelD2 = (sx - handleX)*(sx - handleX) + (sy - (handleY - 12))*(sy - (handleY - 12));
+    if(ed.label && labelD2 <= (tolerance + 10)*(tolerance + 10) && labelD2 < bestD2){
+      bestD2 = labelD2;
+      best = {edge: ed, x: handleX, y: handleY};
+    }
+    for(let i = 1; i <= 15; i++){
+      const t = i / 16;
+      const mt = 1 - t;
+      const bx = mt*mt*mt*A.x + 3*mt*mt*t*A.x + 3*mt*t*t*B.x + t*t*t*B.x;
+      const by = mt*mt*mt*A.y + 3*mt*mt*t*ctrlY + 3*mt*t*t*ctrlY + t*t*t*BgapY;
+      const d2 = (sx - bx)*(sx - bx) + (sy - by)*(sy - by);
+      if(d2 <= bestD2){
+        bestD2 = d2;
+        best = {edge: ed, x: handleX, y: handleY};
+      }
+    }
+  }
+  return best;
 }
 
 /* ========= selection & editors ========= */
 function clearSelection(){
   selectedNode = null; selectedEdge = null;
-  titleEl.textContent = 'Clique num bloco ✨';
+  titleEl.textContent = 'Escolha um bloco';
   groupEl.textContent = ''; detailEl.textContent = ''; versosEl.textContent = '';
   nodeEditor.style.display = 'none'; edgeEditor.style.display = 'none';
   applyNodeBtn.style.display = 'none'; applyEdgeBtn.style.display = 'none';
@@ -527,8 +629,8 @@ applyNodeBtn.addEventListener('click', ()=>{
     selectedNode.customColor = nodeColorIn.value;
     selectedNode.group = '';
   }else{
+    if(selectedNode.group !== nodeGroupIn.value) selectedNode.customColor = null;
     selectedNode.group = nodeGroupIn.value;
-    selectedNode.customColor = null;
   }
   titleEl.textContent = selectedNode.title;
   const g = groups[selectedNode.group];
@@ -730,9 +832,10 @@ function drawEdge(e){
 
   // handle de edição (só quando em modo edição)
   if(e.edit){
+    const hr = window.matchMedia('(pointer: coarse)').matches ? 10 : 6;
     ctx.beginPath();
-    ctx.arc(handleX, handleY, 6, 0, Math.PI*2);
-    ctx.fillStyle = 'rgba(110,231,255,0.25)';
+    ctx.arc(handleX, handleY, hr, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(110,231,255,0.28)';
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#6ee7ff';
@@ -819,228 +922,6 @@ document.getElementById('resetBtn').addEventListener('click', ()=>{
   const vw = canvas.clientWidth, vh = canvas.clientHeight;
   panX = vw/2 - cx*scale; panY = vh/2 - cy*scale;
   draw();
-});
-
-
-
-document.getElementById('exportPngBtn').addEventListener('click', ()=>{
-  // ==== 1) Bounds em coordenadas de mundo ====
-  function computeBounds(){
-    if(!nodes || !nodes.length){
-      return {minX:0, minY:0, maxX:1000, maxY:600};
-    }
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for(const n of nodes){
-      minX = Math.min(minX, n.x);
-      minY = Math.min(minY, n.y);
-      maxX = Math.max(maxX, n.x + n.w);
-      maxY = Math.max(maxY, n.y + n.h);
-    }
-    for(const e of edges){
-      const a = nodes.find(n=>n.id===e.from);
-      const b = nodes.find(n=>n.id===e.to);
-      if(a && b){
-        const ax = a.x + a.w/2, ay = a.y + a.h;
-        const bx = b.x + b.w/2, by = b.y;
-        minX = Math.min(minX, ax, bx);
-        maxX = Math.max(maxX, ax, bx);
-        minY = Math.min(minY, ay, by);
-        maxY = Math.max(maxY, ay, by);
-        if(typeof e.ctrlYWorld === 'number'){
-          minY = Math.min(minY, e.ctrlYWorld);
-          maxY = Math.max(maxY, e.ctrlYWorld);
-        }
-      }
-    }
-    const pad = 60;
-    return {minX:minX-pad, minY:minY-pad, maxX:maxX+pad, maxY:maxY+pad};
-  }
-  const B = computeBounds();
-  const worldW = Math.max(1, B.maxX - B.minX);
-  const worldH = Math.max(1, B.maxY - B.minY);
-
-  // ==== 2) Canvas de export ====
-  const scaleExport = 2;
-  const exportCanvas = document.createElement('canvas');
-  exportCanvas.width  = Math.ceil(worldW * scaleExport);
-  exportCanvas.height = Math.ceil(worldH * scaleExport);
-  const ex = exportCanvas.getContext('2d');
-  ex.imageSmoothingEnabled = true;
-
-  // fundo
-  ex.fillStyle = getCSS('--bg') || '#0e0f12';
-  ex.fillRect(0,0,exportCanvas.width, exportCanvas.height);
-
-  // helpers locais
-  function w2sX(wx){ return (wx - B.minX) * scaleExport; }
-  function w2sY(wy){ return (wy - B.minY) * scaleExport; }
-  function rr(ctx, x,y,w,h,r){
-    const rr = Math.max(0, Math.min(r, Math.min(w,h)/2));
-    ctx.beginPath();
-    ctx.moveTo(x+rr, y);
-    ctx.arcTo(x+w, y, x+w, y+h, rr);
-    ctx.arcTo(x+w, y+h, x, y+h, rr);
-    ctx.arcTo(x, y+h, x, y, rr);
-    ctx.arcTo(x, y, x+w, y, rr);
-    ctx.closePath();
-  }
-  function drawGridExp(){
-    const step = 50 * scaleExport;
-    ex.save();
-    ex.beginPath();
-    for(let x=0; x<=exportCanvas.width; x+=step){ ex.moveTo(x, 0); ex.lineTo(x, exportCanvas.height); }
-    for(let y=0; y<=exportCanvas.height; y+=step){ ex.moveTo(0, y); ex.lineTo(exportCanvas.width, y); }
-    ex.strokeStyle = 'rgba(255,255,255,0.04)';
-    ex.lineWidth = 1;
-    ex.stroke();
-    ex.restore();
-  }
-  function drawArrowHeadExp(x, y, angle){
-    const s = 5; // mesmo ARROW_SIZE
-    ex.save();
-    ex.translate(x, y);
-    ex.rotate(angle);
-    ex.beginPath();
-    ex.moveTo(0,0); ex.lineTo(-s, -s); ex.lineTo(s, -s); ex.closePath();
-    ex.fillStyle = 'rgba(180,200,255,.9)';
-    ex.fill();
-    ex.restore();
-  }
-  function drawWrappedEllipsisExp(ctx, text, x, y, maxWidth, lineHeight, maxLines){
-    const rawLines = (text || '').toString().split(/\n+/);
-    let yy = y;
-    let lines = 0;
-    function trimToWidth(str, suffix=''){
-      let out = str;
-      while(out.length > 0 && ctx.measureText(out + suffix).width > maxWidth) out = out.slice(0, -1);
-      return out + suffix;
-    }
-    function commit(line, isLast=false){
-      if(lines >= maxLines) return false;
-      const safe = isLast ? trimToWidth(line.trim(), '…') : trimToWidth(line.trim(), '');
-      ctx.fillText(safe, x, yy);
-      yy += lineHeight;
-      lines += 1;
-      return lines < maxLines;
-    }
-    for(let blockIndex = 0; blockIndex < rawLines.length && lines < maxLines; blockIndex++){
-      const words = rawLines[blockIndex].split(/\s+/).filter(Boolean);
-      if(!words.length){
-        if(!commit('', false)) break;
-        continue;
-      }
-      let line = '';
-      for(let i = 0; i < words.length; i++){
-        const word = words[i];
-        const candidate = line ? `${line} ${word}` : word;
-        if(ctx.measureText(candidate).width <= maxWidth){
-          line = candidate;
-          continue;
-        }
-        if(!line){
-          const isLast = lines + 1 === maxLines;
-          commit(word, isLast);
-          line = '';
-        }else{
-          const isLast = lines + 1 === maxLines;
-          if(!commit(line, isLast)) return yy;
-          line = word;
-        }
-        if(lines >= maxLines) return yy;
-      }
-      if(line && lines < maxLines){
-        const isLast = blockIndex < rawLines.length - 1 || lines + 1 === maxLines;
-        if(!commit(line, isLast && (blockIndex < rawLines.length - 1 ? true : false))) return yy;
-      }
-    }
-    return yy;
-  }
-  function drawNodeExp(n){
-    const x = w2sX(n.x), y = w2sY(n.y);
-    const w = n.w * scaleExport, h = n.h * scaleExport;
-    const r = Math.max(8, (n.r||14) * scaleExport);
-
-    ex.save();
-    ex.translate(x, y);
-    ex.shadowColor = 'rgba(0,0,0,.35)';
-    ex.shadowBlur = 20; ex.shadowOffsetY = 8;
-
-    rr(ex, 0,0, w,h, r);
-    const g = groups[n.group];
-    ex.fillStyle = n.customColor || (g ? g.color : '#ffffff');
-    ex.fill();
-
-    ex.lineWidth = 1.5;
-    ex.strokeStyle = 'rgba(0,0,0,.25)';
-    ex.stroke();
-
-    // clipping do texto
-    ex.save();
-    rr(ex, 0,0, w,h, Math.max(0,r-2));
-    ex.clip();
-
-    const pad = 12 * scaleExport;
-    const lineTitle = Math.max(14, 15*scaleExport);
-    const lineBody  = Math.max(12, 13*scaleExport);
-
-    ex.fillStyle = '#10121a';
-    ex.font = `${Math.max(11, 12*scaleExport)}px Inter, system-ui`;
-    ex.textBaseline = 'top';
-    let yy = pad;
-    yy = drawWrappedEllipsisExp(ex, n.title || '', pad, yy, w - pad*2, lineTitle, 2);
-
-    yy += 5 * scaleExport;
-
-    ex.fillStyle = '#2b3249';
-    ex.font = `${Math.max(10, 11*scaleExport)}px Inter, system-ui`;
-    const preview = (n.detail||'').split('\n')[0];
-    const remaining = h - yy - pad;
-    const maxLines = Math.max(1, Math.min(2, Math.floor(remaining/lineBody)));
-    if(remaining > lineBody*0.5){
-      drawWrappedEllipsisExp(ex, preview, pad, yy, w - pad*2, lineBody, maxLines);
-    }
-
-    ex.restore(); // clip
-    ex.restore(); // translate
-  }
-  function drawEdgeExp(e){
-    const a = nodes.find(n=>n.id===e.from);
-    const b = nodes.find(n=>n.id===e.to);
-    if(!a || !b) return;
-    const Ax = w2sX(a.x + a.w/2), Ay = w2sY(a.y + a.h);
-    const Bx = w2sX(b.x + b.w/2), By = w2sY(b.y);
-    const BgapY = By - 12; // ARROW_GAP export
-
-    const defaultCtrlY = (Ay + BgapY)/2;
-    const ctrlY = (typeof e.ctrlYWorld === 'number') ? w2sY(e.ctrlYWorld) : defaultCtrlY;
-    const midX = (Ax + Bx)/2;
-
-    ex.save();
-    ex.beginPath();
-    ex.moveTo(Ax, Ay);
-    ex.bezierCurveTo(Ax, ctrlY, Bx, ctrlY, Bx, BgapY);
-    ex.lineWidth = 2;
-    ex.strokeStyle = 'rgba(180,200,255,.6)';
-    ex.stroke();
-
-    drawArrowHeadExp(Bx, BgapY, Math.PI/2);
-
-    if(e.label){
-      ex.font = '12px Inter, system-ui';
-      ex.fillStyle = '#c9d4ff';
-      ex.textAlign = 'center';
-      ex.fillText(e.label, midX, ctrlY - 8);
-    }
-    ex.restore();
-  }
-
-  // Render
-  drawGridExp();
-  for(const e of edges) drawEdgeExp(e);
-  for(const n of nodes) drawNodeExp(n);
-
-  const url = exportCanvas.toDataURL('image/png');
-  const a = document.createElement('a'); a.href = url; a.download = 'fluxograma_marcha_cations_full.png'; a.click();
 });
 
 

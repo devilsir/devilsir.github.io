@@ -54,28 +54,52 @@
   const COLORS = { accent:'#c08a64', accent2:'#f1b77d', cream:'#f6e7da' };
 
   // ---------- Input
-  const mouse = {x:0, y:0, pressX:0, pressY:0, down:false, justUp:false, justDown:false, pointerId:null};
+  const mouse = {x:0, y:0, pressX:0, pressY:0, down:false, justUp:false, justDown:false, pointerId:null, isTouch:false};
   let dragOwner = null;
+  let segurandoTouchBtn = false;
 
   function updateXY(e) {
     const bounds = canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
     mouse.x = (e.clientX - bounds.left) * W / bounds.width;
     mouse.y = (e.clientY - bounds.top) * H / bounds.height;
   }
-  function inBounds(px,py,x,y,w,h) {
-    return px>=x && px<=x+w && py>=y && py<=y+h;
+  function inBounds(px,py,x,y,w,h,pad=0) {
+    return px>=x-pad && px<=x+w+pad && py>=y-pad && py<=y+h+pad;
   }
-  function hit(x,y,w,h) {
-    return inBounds(mouse.x,mouse.y,x,y,w,h);
+  function hitPad() {
+    return mouse.isTouch ? 14 : 0;
   }
-  function pressedWithin(x,y,w,h) {
-    return inBounds(mouse.pressX,mouse.pressY,x,y,w,h);
+  function hit(x,y,w,h,pad=hitPad()) {
+    return inBounds(mouse.x,mouse.y,x,y,w,h,pad);
+  }
+  function pressedWithin(x,y,w,h,pad=hitPad()) {
+    return inBounds(mouse.pressX,mouse.pressY,x,y,w,h,pad);
+  }
+  function isInteractiveCanvasHit(px, py) {
+    const pad = 18;
+    if (State.tab === 1) {
+      return inBounds(px, py, togDili.x, togDili.y, togDili.w, togDili.h, pad) ||
+        [sC1, sV1, sC2, sV2].some(s => inBounds(px, py, s.x, s.y, s.w, s.h, pad));
+    }
+    if (State.tab === 2) {
+      return inBounds(px, py, togInd.x, togInd.y, togInd.w, togInd.h, pad) ||
+        [sVa, sMb].some(s => inBounds(px, py, s.x, s.y, s.w, s.h, pad)) ||
+        inBounds(px, py, btnZerar.x, btnZerar.y, btnZerar.w, btnZerar.h, pad) ||
+        inBounds(px, py, btnSegurar.x, btnSegurar.y, btnSegurar.w, btnSegurar.h, pad) ||
+        inBounds(px, py, 793 - 28, 86, 65, 273, pad);
+    }
+    return false;
   }
   canvas.addEventListener('pointerdown', e => {
-    if (mouse.pointerId !== null || e.button !== 0) return;
+    if (mouse.pointerId !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    mouse.isTouch = e.pointerType !== 'mouse';
     updateXY(e);
+    if (mouse.isTouch || isInteractiveCanvasHit(mouse.x, mouse.y)) {
+      e.preventDefault();
+    }
     Object.assign(mouse, {pressX:mouse.x, pressY:mouse.y, down:true, justDown:true, pointerId:e.pointerId});
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
   canvas.addEventListener('pointermove', e => {
     if (mouse.pointerId === e.pointerId || (mouse.pointerId === null && e.pointerType === 'mouse')) updateXY(e);
@@ -83,6 +107,7 @@
   canvas.addEventListener('pointerup', e => {
     if (mouse.pointerId !== e.pointerId) return;
     updateXY(e);
+    try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch {}
     Object.assign(mouse, {down:false, justUp:true, pointerId:null});
   });
   canvas.addEventListener('pointerleave', () => {
@@ -91,6 +116,7 @@
   function cancelPointer() {
     Object.assign(mouse, {down:false, justDown:false, justUp:false, pointerId:null});
     dragOwner = null;
+    pararGotejarTouch();
   }
   canvas.addEventListener('pointercancel', cancelPointer);
   canvas.addEventListener('lostpointercapture', () => {
@@ -440,6 +466,8 @@
   const navButtons = [...document.querySelectorAll('[data-tab]')];
   const painelTitulacao = document.getElementById('calculos-titulacao');
   const atalhoTitulacao = document.getElementById('atalho-titulacao');
+  const touchDiluicaoPanel = document.getElementById('touch-diluicao');
+  const touchTitulacaoPanel = document.getElementById('touch-titulacao');
   navButtons.forEach((button, index) => {
     button.addEventListener('click', () => {
       cancelPointer();
@@ -448,10 +476,15 @@
       button.setAttribute('aria-current', 'page');
       document.getElementById('concentracao').hidden = index !== 0;
       document.getElementById('outros-experimentos').hidden = index !== 1 && index !== 2;
+      if (touchDiluicaoPanel) touchDiluicaoPanel.hidden = index !== 1;
+      if (touchTitulacaoPanel) touchTitulacaoPanel.hidden = index !== 2;
       painelTitulacao.hidden = atalhoTitulacao.hidden = index !== 2;
       document.getElementById('quiz').hidden = index !== 3;
       if (index === 3 && !perguntaAtual) novoDesafio();
-      if (index === 1 || index === 2) iniciarCanvas();
+      if (index === 1 || index === 2) {
+        sincronizarControlesTouch();
+        iniciarCanvas();
+      }
     });
   });
 
@@ -677,7 +710,7 @@
     const buretteH = 244;
     const areaBureta = [buretteX - 20, buretteY, 49, buretteH + 29];
     const segurandoBureta = mouse.down && hit(...areaBureta) && pressedWithin(...areaBureta);
-    const holding = (torneira || segurandoBureta) && titu.Vb_mL < capacidadeBureta;
+    const holding = (torneira || segurandoBureta || segurandoTouchBtn) && titu.Vb_mL < capacidadeBureta;
     if (holding) titu.Vb_mL = Math.min(titu.Vb_mL + titu.flowRate_mLps * dt, capacidadeBureta);
     sVb.val = titu.Vb_mL;
     sVb.draw();
@@ -708,6 +741,118 @@
     yy += wrapText(`Concentração da amostra · ${molaridadeTitu.format(Ca_calc)} mol/L`, px+14, yy, pw-28, 20);
     yy += wrapText(`pH estimado ≈ ${volumeFormatado.format(pHmix)} · ${togInd.labels[ind]}`, px+14, yy, pw-28, 20);
     wrapText('O pH simula a primeira dissociação do 5-CQA isolado. O café também contém outros ácidos.', px+14, yy+6, pw-28, 18, 13, '#caa38b');
+  }
+
+  // ---------- Controles DOM acessíveis para toque (Diluição e Titulação)
+  const touchDiliUnitBtns = [...document.querySelectorAll('[data-dili-unit]')];
+  const touchDiliC1 = document.getElementById('touch-dili-c1');
+  const touchDiliV1 = document.getElementById('touch-dili-v1');
+  const touchDiliC2 = document.getElementById('touch-dili-c2');
+  const touchDiliV2 = document.getElementById('touch-dili-v2');
+  const touchDiliC1Val = document.getElementById('touch-dili-c1-val');
+  const touchDiliV1Val = document.getElementById('touch-dili-v1-val');
+  const touchDiliC2Val = document.getElementById('touch-dili-c2-val');
+  const touchDiliV2Val = document.getElementById('touch-dili-v2-val');
+  const touchDiliResumo = document.getElementById('touch-dili-resumo');
+
+  const btnGotejarTouch = document.getElementById('btn-gotejar-touch');
+  const btnZerarTouch = document.getElementById('btn-zerar-touch');
+  const touchTituVa = document.getElementById('touch-titu-va');
+  const touchTituMb = document.getElementById('touch-titu-mb');
+  const touchTituVaVal = document.getElementById('touch-titu-va-val');
+  const touchTituMbVal = document.getElementById('touch-titu-mb-val');
+  const touchTituInd = document.getElementById('touch-titu-ind');
+  const touchTituStatus = document.getElementById('touch-titu-status');
+  let touchHoldPointerId = null;
+
+  function pararGotejarTouch() {
+    segurandoTouchBtn = false;
+    touchHoldPointerId = null;
+    if (btnGotejarTouch) btnGotejarTouch.classList.remove('holding');
+  }
+
+  function setTextIfChanged(el, txt) {
+    if (el && el.textContent !== txt) el.textContent = txt;
+  }
+
+  function sincronizarControlesTouch() {
+    if (State.tab === 1) {
+      const dili = State.dili;
+      const emMols = dili.modo === 1;
+      const unidade = emMols ? 'mol/L' : 'g/L';
+      const mostrarConc = gL => roundSmart(emMols ? gL / massaMolarSacarose : gL, emMols ? 5 : 3) + ' ' + unidade;
+      touchDiliUnitBtns.forEach(btn => {
+        const expected = String(Number(btn.dataset.diliUnit) === dili.modo);
+        if (btn.getAttribute('aria-pressed') !== expected) btn.setAttribute('aria-pressed', expected);
+      });
+      if (touchDiliC1 && Number(touchDiliC1.value) !== dili.C1) touchDiliC1.value = String(dili.C1);
+      if (touchDiliV1 && Number(touchDiliV1.value) !== dili.V1_mL) touchDiliV1.value = String(dili.V1_mL);
+      if (touchDiliC2 && Number(touchDiliC2.value) !== dili.C2) touchDiliC2.value = String(dili.C2);
+      if (touchDiliV2 && Number(touchDiliV2.value) !== dili.V2_mL) touchDiliV2.value = String(dili.V2_mL);
+      setTextIfChanged(touchDiliC1Val, mostrarConc(dili.C1));
+      setTextIfChanged(touchDiliV1Val, `${roundSmart(dili.V1_mL, 0)} mL`);
+      setTextIfChanged(touchDiliC2Val, mostrarConc(dili.C2));
+      setTextIfChanged(touchDiliV2Val, `${roundSmart(dili.V2_mL, 0)} mL`);
+      const res = computeDilutionFlex();
+      setTextIfChanged(
+        touchDiliResumo,
+        res.erro
+          ? res.erro
+          : `Final: ${mostrarConc(res.concentracaoFinal)} · Água a adicionar: ${Math.round(Math.max(0, res.V2 - res.V1) * 1000)} mL`
+      );
+    } else if (State.tab === 2) {
+      const titu = State.titu;
+      if (touchTituVa && Number(touchTituVa.value) !== titu.Va_mL) touchTituVa.value = String(titu.Va_mL);
+      if (touchTituMb && Math.abs(Number(touchTituMb.value) - titu.Mb) > 1e-6) touchTituMb.value = String(titu.Mb);
+      setTextIfChanged(touchTituVaVal, `${roundSmart(titu.Va_mL, 0)} mL`);
+      setTextIfChanged(touchTituMbVal, `${roundSmart(titu.Mb, 4)} mol/L`);
+      if (touchTituInd && Number(touchTituInd.value) !== titu.ind) touchTituInd.value = String(titu.ind);
+      const conta = contaTitulacao || calcularTitulacao(titu);
+      setTextIfChanged(
+        touchTituStatus,
+        `Vb: ${volumeFormatado.format(titu.Vb_mL)} mL · pH ≈ ${volumeFormatado.format(conta.pHmix)}`
+      );
+    }
+  }
+
+  touchDiliUnitBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.diliUnit);
+      State.dili.modo = idx;
+      togDili.index = idx;
+      sincronizarControlesTouch();
+    });
+  });
+  touchDiliC1?.addEventListener('input', () => { State.dili.C1 = sC1.val = Number(touchDiliC1.value); sincronizarControlesTouch(); });
+  touchDiliV1?.addEventListener('input', () => { State.dili.V1_mL = sV1.val = Number(touchDiliV1.value); sincronizarControlesTouch(); });
+  touchDiliC2?.addEventListener('input', () => { State.dili.C2 = sC2.val = Number(touchDiliC2.value); sincronizarControlesTouch(); });
+  touchDiliV2?.addEventListener('input', () => { State.dili.V2_mL = sV2.val = Number(touchDiliV2.value); sincronizarControlesTouch(); });
+
+  touchTituVa?.addEventListener('input', () => { State.titu.Va_mL = sVa.val = Number(touchTituVa.value); sincronizarControlesTouch(); });
+  touchTituMb?.addEventListener('input', () => { State.titu.Mb = sMb.val = roundSmart(Number(touchTituMb.value), 4); sincronizarControlesTouch(); });
+  touchTituInd?.addEventListener('change', () => { State.titu.ind = togInd.index = Number(touchTituInd.value); sincronizarControlesTouch(); });
+  btnZerarTouch?.addEventListener('click', () => {
+    Object.assign(State.titu, { Vb_mL: 0, gotaEm: 0, drops: [], ripples: [] });
+    sincronizarControlesTouch();
+  });
+  if (btnGotejarTouch) {
+    btnGotejarTouch.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      touchHoldPointerId = e.pointerId;
+      segurandoTouchBtn = true;
+      btnGotejarTouch.classList.add('holding');
+      try { btnGotejarTouch.setPointerCapture(e.pointerId); } catch {}
+    });
+    const endHold = e => {
+      if (touchHoldPointerId !== null && e.pointerId !== undefined && e.pointerId !== touchHoldPointerId) return;
+      try { if (e.pointerId !== undefined && btnGotejarTouch.hasPointerCapture(e.pointerId)) btnGotejarTouch.releasePointerCapture(e.pointerId); } catch {}
+      pararGotejarTouch();
+    };
+    btnGotejarTouch.addEventListener('pointerup', endHold);
+    btnGotejarTouch.addEventListener('pointercancel', endHold);
+    btnGotejarTouch.addEventListener('lostpointercapture', pararGotejarTouch);
+    btnGotejarTouch.addEventListener('contextmenu', e => e.preventDefault());
   }
 
   // ---------- Quiz
@@ -836,7 +981,9 @@
   filtroQuiz.addEventListener('change', novoDesafio);
   document.getElementById('novo-desafio').addEventListener('click', () => {
     novoDesafio();
-    (alternativas.querySelector('input') ?? resposta).focus();
+    if (!matchMedia('(pointer: coarse)').matches) {
+      (alternativas.querySelector('input') ?? resposta).focus();
+    }
   });
   formulario.addEventListener('submit', evento => {
     evento.preventDefault();
@@ -885,6 +1032,7 @@
     text(State.tab === 1 ? 'Diluição' : 'Titulação', 32, 77, 32, COLORS.accent2, 'left', 'alphabetic', '800');
     if (State.tab === 1) drawDilution(dt);
     else drawTitulacao(dt);
+    sincronizarControlesTouch();
     if (mouse.justUp) dragOwner = null;
     mouse.justUp = false;
     mouse.justDown = false;

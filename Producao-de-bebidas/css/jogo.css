@@ -271,7 +271,7 @@ body:not(.interface-clara) .jogo-eventos li[data-evento="reclamacao"] strong,bod
   .jogo-estoque-inicial .jogo-dado { padding:7px 5px; }
   .jogo-tabs .ic-svg { display:none; }
 }
-@media(pointer:coarse) {
+@media (pointer:coarse), (any-pointer:coarse) and (max-width:1024px) {
   .walk-pad { display:flex; }
   .walk-instrucao { display:none; }
 }
@@ -330,7 +330,7 @@ body:not(.interface-clara) .jogo {
 
 /* Joystick analógico: só os controles recebem toque; o resto da camada deixa a câmera livre. */
 @media (pointer:coarse), (any-pointer:coarse) and (max-width:1024px) {
-  .walk-controls:has(.walk-mobile) { left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:max(82px,env(safe-area-inset-bottom));max-width:none;display:block;background:none;border:0;box-shadow:none;padding:0;pointer-events:none; }
+  .walk-controls:has(.walk-mobile) { left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:max(58px,calc(env(safe-area-inset-bottom) + 52px));max-width:none;display:block;background:none;border:0;box-shadow:none;padding:0;pointer-events:none; }
   .visita-mercado .walk-controls:has(.walk-mobile) { bottom:max(10px,env(safe-area-inset-bottom)); }
   .walk-controls:has(.walk-mobile)[hidden] { display:none; }
   .walk-controls:has(.walk-mobile) .walk-instrucao { display:none; }
@@ -350,15 +350,15 @@ body:not(.interface-clara) .jogo {
 .walk-mobile-acoes .bt[aria-label=Correr]{touch-action:none;user-select:none;-webkit-user-select:none}
   .walk-acao-icone{font-size:15px;color:#f4db9e;}
 }
-@media (pointer:coarse) and (max-height:450px) {
+@media (pointer:coarse) and (max-height:500px), (any-pointer:coarse) and (max-width:1024px) and (max-height:500px) {
   .walk-joystick{--joy:78px}
   .walk-mobile-acoes .bt{min-height:38px}
   .walk-touch-hint{display:none}
 }
 
-@media (pointer:coarse){.walk-mobile-acoes .bt:last-child{grid-column:1/-1;min-height:40px}}
-@media (pointer:coarse){.walk-com-corrida .walk-mobile-acoes .bt:last-child{grid-column:auto}}
-@media (pointer:coarse) and (max-height:450px){.walk-mobile-acoes{grid-template-columns:repeat(3,minmax(55px,1fr))}.walk-mobile-acoes .bt:last-child{grid-column:auto;min-height:38px}}
+@media (pointer:coarse), (any-pointer:coarse) and (max-width:1024px){.walk-mobile-acoes .bt:last-child{grid-column:1/-1;min-height:40px}}
+@media (pointer:coarse), (any-pointer:coarse) and (max-width:1024px){.walk-com-corrida .walk-mobile-acoes .bt:last-child{grid-column:auto}}
+@media (pointer:coarse) and (max-height:500px), (any-pointer:coarse) and (max-width:1024px) and (max-height:500px){.walk-mobile-acoes{grid-template-columns:repeat(3,minmax(54px,1fr))}.walk-mobile-acoes .bt:last-child{grid-column:auto;min-height:38px}.visita-mercado .jogo-visita-hud{top:max(6px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}.visita-mercado .walk-controls:has(.walk-mobile){bottom:max(6px,env(safe-area-inset-bottom))}}
 
 
 /* Gerenciar: navegação por áreas, atalhos e dados reais do turno. */

@@ -39,9 +39,15 @@ export const audioBus = () => shared;
 export function initAudio(btn) {
   if (!btn) return;
   let ctx, master, wet, noise, on = false, timer = null, mode = null, audioEl = null;
+  let hasTrack = null, windStarted = false, retryBound = false;
 
-  function base() {
-    ctx = new AudioContext();
+  // verifica existência da faixa em segundo plano (HEAD não baixa o MP3) sem bloquear o gesto do usuário
+  trackExists().then((ok) => { hasTrack = ok; });
+
+  function ensureBase() {
+    if (ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
     master = ctx.createGain();
     master.gain.value = 0;
     master.connect(ctx.destination);
@@ -56,6 +62,85 @@ export function initAudio(btn) {
     wet.gain.value = 0.55;
     wet.connect(verb).connect(master);
     noise = noiseBuffer(ctx);
+  }
+
+  function unlockContextSync() {
+    if (!ctx) return;
+    if (ctx.state !== 'running') {
+      try {
+        const b = ctx.createBuffer(1, 1, ctx.sampleRate);
+        const s = ctx.createBufferSource();
+        s.buffer = b;
+        s.connect(ctx.destination);
+        s.start(0);
+      } catch {}
+    }
+    ctx.resume?.().catch(() => {});
+  }
+
+  function switchToSynth() {
+    if (mode === 'synth') return;
+    mode = 'synth';
+    if (audioEl) {
+      try { audioEl.pause(); } catch {}
+    }
+    document.querySelector('.music-credit')?.setAttribute('hidden', '');
+    synthBed();
+    clearTimeout(timer);
+    if (on) timer = setTimeout(phrase, 400);
+  }
+
+  function ensureModeSync() {
+    if (mode !== null) return;
+    if (hasTrack === false) {
+      mode = 'synth';
+      synthBed();
+      return;
+    }
+    mode = 'track';
+    audioEl = new Audio();
+    audioEl.src = TRACK;
+    audioEl.loop = true;
+    audioEl.preload = 'none';
+    audioEl.playsInline = true;
+    audioEl.setAttribute('playsinline', '');
+    audioEl.addEventListener('error', () => {
+      hasTrack = false;
+      switchToSynth();
+    }, { once: true });
+    audioEl.addEventListener('playing', () => {
+      document.querySelector('.music-credit')?.removeAttribute('hidden');
+    }, { once: true });
+    const src = ctx.createMediaElementSource(audioEl);
+    const g = ctx.createGain(); g.gain.value = 0.85;
+    src.connect(g).connect(master);
+    if (!windStarted) { wind(0.025); windStarted = true; }
+  }
+
+  function bindRetryUnlock() {
+    if (retryBound) return;
+    retryBound = true;
+    const retry = (e) => {
+      if (e?.target?.closest?.('.sound-btn')) return;
+      if (!on) {
+        unbindRetry();
+        return;
+      }
+      unlockContextSync();
+      if (mode === 'track' && audioEl && audioEl.paused) {
+        audioEl.play().then(() => {
+          if (ctx?.state === 'running') unbindRetry();
+        }).catch(() => {});
+      } else if (ctx?.state === 'running') {
+        unbindRetry();
+      }
+    };
+    const unbindRetry = () => {
+      if (!retryBound) return;
+      retryBound = false;
+      ['pointerdown', 'touchend', 'click', 'keydown'].forEach((t) => removeEventListener(t, retry, true));
+    };
+    ['pointerdown', 'touchend', 'click', 'keydown'].forEach((t) => addEventListener(t, retry, true));
   }
 
   // vento: ruído marrom num passa-banda que varia (rajadas)
@@ -175,30 +260,13 @@ export function initAudio(btn) {
     timer = setTimeout(phrase, (t - ctx.currentTime) * 1000 + 1800 + Math.random() * 2600);
   }
 
-  async function setup() {
-    base();
-    if (await trackExists()) {
-      mode = 'track';
-      audioEl = new Audio(TRACK);
-      audioEl.loop = true;
-      const src = ctx.createMediaElementSource(audioEl);
-      const g = ctx.createGain(); g.gain.value = 0.85;
-      src.connect(g).connect(master);
-      wind(0.025);
-      document.querySelector('.music-credit')?.removeAttribute('hidden');
-    } else {
-      mode = 'synth';
-      synthBed();
-    }
-  }
-
-  let busy = false;
-  async function setOn(v) {
-    if (busy) return;
-    if (!ctx) { busy = true; await setup(); busy = false; }
+  function setOn(v) {
+    // cria AudioContext, retoma e inicia <audio> SINCRONAMENTE dentro do gesto do usuário (iOS Safari)
+    ensureBase();
+    if (v) unlockContextSync();
+    ensureModeSync();
     on = v;
     localStorage.setItem('mv-sound', on ? 'on' : 'off');
-    ctx.resume();
     const now = ctx.currentTime;
     for (const g of [master.gain, shared.out.gain]) {
       g.cancelScheduledValues(now);
@@ -210,9 +278,27 @@ export function initAudio(btn) {
     btn.setAttribute('aria-pressed', String(on));
     clearTimeout(timer);
     if (mode === 'track') {
-      if (on) audioEl.play().catch(() => {});
-      else timer = setTimeout(() => { if (!on) audioEl.pause(); }, 2500);
-    } else if (on) timer = setTimeout(phrase, 900);
+      if (on) {
+        const p = audioEl.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (ctx.state !== 'running') bindRetryUnlock();
+          }).catch((err) => {
+            if (err && (err.name === 'NotSupportedError' || err.name === 'AbortError')) {
+              hasTrack = false;
+              switchToSynth();
+            } else if (on) {
+              bindRetryUnlock();
+            }
+          });
+        }
+      } else {
+        timer = setTimeout(() => { if (!on) audioEl.pause(); }, 2500);
+      }
+    } else if (on) {
+      if (ctx.state !== 'running') bindRetryUnlock();
+      timer = setTimeout(phrase, 900);
+    }
   }
 
   // antes de começar, o botão mostra a preferência salva: clicar inverte o que está aceso
@@ -225,9 +311,16 @@ export function initAudio(btn) {
   if (wanted) {
     const first = (e) => {
       if (e.target.closest?.('.sound-btn')) return; // o próprio botão já decide
-      ['pointerdown', 'keydown', 'touchstart'].forEach((t) => removeEventListener(t, first, true));
       if (!ctx) setOn(true);
+      else if (on) {
+        unlockContextSync();
+        if (mode === 'track' && audioEl?.paused) audioEl.play().catch(() => {});
+      }
+      // só remove o listener inicial se o áudio realmente desbloqueou (ou usuário desligou)
+      if (!on || (ctx && ctx.state === 'running' && (mode !== 'track' || !audioEl?.paused))) {
+        ['pointerdown', 'touchend', 'click', 'keydown'].forEach((t) => removeEventListener(t, first, true));
+      }
     };
-    ['pointerdown', 'keydown', 'touchstart'].forEach((t) => addEventListener(t, first, true));
+    ['pointerdown', 'touchend', 'click', 'keydown'].forEach((t) => addEventListener(t, first, true));
   }
 }

@@ -75,6 +75,8 @@ function StageViewport({
   const appliedSeekVersionRef = useRef(seekVersion);
   const mouseTargetRef = useRef({ x: 0, y: 0 });
   const mouseSmoothRef = useRef({ x: 0, y: 0 });
+  const activeParallaxPointerRef = useRef(null);
+  const voicePlayerRef = useRef(null);
   const forceRedrawRef = useRef(true);
   if (appliedSeekVersionRef.current !== seekVersion) {
     appliedSeekVersionRef.current = seekVersion;
@@ -105,6 +107,12 @@ function StageViewport({
     let rafId = 0;
     let lastTs = performance.now();
     const voicePlayer = createSceneVoicePlayer();
+    voicePlayerRef.current = voicePlayer;
+    const handleFirstGesture = () => {
+      voicePlayer.unlock();
+    };
+    window.addEventListener("pointerdown", handleFirstGesture, { passive: true });
+    window.addEventListener("keydown", handleFirstGesture, { passive: true });
     let stageVisible = true;
     const observer = new IntersectionObserver(([entry]) => {
       stageVisible = entry.isIntersecting;
@@ -246,19 +254,57 @@ function StageViewport({
       cancelAnimationFrame(rafId);
       observer.disconnect();
       document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pointerdown", handleFirstGesture);
+      window.removeEventListener("keydown", handleFirstGesture);
       voicePlayer.clear();
+      voicePlayerRef.current = null;
     };
   }, []);
   const activeScene = scenes[activeSceneIndex] ?? scenes[0];
   const displayDuration = playMode === "sequence" ? getTotalDuration(scenes) : Math.max(1, activeScene?.duration ?? 6);
-  const handleMouseMove = (e) => {
-    if (!mouseParallax) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+  const updateParallaxFromClientPoint = (targetEl, clientX, clientY) => {
+    const rect = targetEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width - 0.5) * 2));
+    const ny = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height - 0.5) * 2));
     mouseTargetRef.current = { x: nx, y: ny };
   };
+  const handleMouseMove = (e) => {
+    if (!mouseParallax) return;
+    updateParallaxFromClientPoint(e.currentTarget, e.clientX, e.clientY);
+  };
   const handleMouseLeave = () => {
+    if (activeParallaxPointerRef.current === null) {
+      mouseTargetRef.current = { x: 0, y: 0 };
+    }
+  };
+  const handlePointerDown = (e) => {
+    voicePlayerRef.current?.unlock();
+    if (!mouseParallax || e.pointerType === "mouse") return;
+    if (e.target instanceof Element && e.target.closest("button, a, input, select")) return;
+    activeParallaxPointerRef.current = e.pointerId;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture errors on synthetic events.
+    }
+    updateParallaxFromClientPoint(e.currentTarget, e.clientX, e.clientY);
+  };
+  const handlePointerMove = (e) => {
+    if (!mouseParallax || e.pointerType === "mouse") return;
+    if (activeParallaxPointerRef.current !== e.pointerId) return;
+    updateParallaxFromClientPoint(e.currentTarget, e.clientX, e.clientY);
+  };
+  const handlePointerEnd = (e) => {
+    if (activeParallaxPointerRef.current !== e.pointerId) return;
+    activeParallaxPointerRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore release errors.
+    }
     mouseTargetRef.current = { x: 0, y: 0 };
   };
   const handleSnapshot = () => {
@@ -289,7 +335,12 @@ function StageViewport({
           {
             onMouseMove: handleMouseMove,
             onMouseLeave: handleMouseLeave,
-            className: "studio-canvas-wrap relative w-full max-w-[960px] max-h-full aspect-video rounded-md overflow-hidden border border-[#2C2824] bg-[#0B0A09] shadow-2xl",
+            onPointerDown: handlePointerDown,
+            onPointerMove: handlePointerMove,
+            onPointerUp: handlePointerEnd,
+            onPointerCancel: handlePointerEnd,
+            onLostPointerCapture: handlePointerEnd,
+            className: `studio-canvas-wrap relative w-full max-w-[960px] max-h-full aspect-video rounded-md overflow-hidden border border-[#2C2824] bg-[#0B0A09] shadow-2xl ${mouseParallax ? "touch-parallax-active" : ""}`,
             children: [
               /* @__PURE__ */ jsx(
                 "canvas",
@@ -400,7 +451,7 @@ function StageViewport({
           ] }),
           /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap items-center justify-between gap-3", children: [
             /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-1.5", children: [
-                jsx("button",{type:"button",className:"studio-play-all",onClick:onPlayFullSequence,children:"Reproduzir tudo"}),
+                jsx("button",{type:"button",className:"studio-play-all",onClick:()=>{voicePlayerRef.current?.unlock();onPlayFullSequence();},children:"Reproduzir tudo"}),
               /* @__PURE__ */ jsx(
                 "button",
                 {
@@ -415,7 +466,10 @@ function StageViewport({
                 "button",
                 {
                   type: "button",
-                  onClick: onTogglePlay,
+                  onClick: () => {
+                    voicePlayerRef.current?.unlock();
+                    onTogglePlay();
+                  },
                   "aria-label": isPlaying ? "Pausar anima\xE7\xE3o" : "Reproduzir anima\xE7\xE3o",
                   className: "inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#FAF6EE] bg-[#292420] hover:bg-[#352F2A] border border-[#3E3731] rounded-md transition-colors whitespace-nowrap cursor-pointer",
                   children: isPlaying ? /* @__PURE__ */ jsxs(Fragment, { children: [
@@ -452,7 +506,7 @@ function StageViewport({
             ] }),
             /* @__PURE__ */ jsxs("div", { className: "flex items-center flex-wrap gap-2 text-xs", children: [
               (playMode === "sequence" ? scenes.some((scene) => voiceClips(scene).length > 0) : voiceClips(activeScene).length > 0) && jsx("button", {
-                type: "button", className: "studio-button", onClick: () => setMuted((value) => !value),
+                type: "button", className: "studio-button", onClick: () => { voicePlayerRef.current?.unlock(); setMuted((value) => !value); },
                 "aria-label": "Silenciar vozes no palco", "aria-pressed": muted,
                 title: muted ? "Ouvir vozes" : "Silenciar vozes",
                 children: muted ? "Som mudo" : "Som ligado"
@@ -490,10 +544,10 @@ function StageViewport({
                   type: "button",
                   onClick: () => setMouseParallax((v) => !v),
                   "aria-pressed": mouseParallax,
-                  className: `hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${mouseParallax ? "border-[#54493C] bg-[#24201C] text-[#E8DFCE]" : "border-[#2A2622] bg-transparent text-[#8F8577] hover:text-[#DDD4C4]"}`,
+                  className: `inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${mouseParallax ? "border-[#54493C] bg-[#24201C] text-[#E8DFCE]" : "border-[#2A2622] bg-transparent text-[#8F8577] hover:text-[#DDD4C4]"}`,
                   children: [
                     /* @__PURE__ */ jsx(Compass, { className: "w-3.5 h-3.5", "aria-hidden": "true" }),
-                    "Parallax Mouse"
+                    "Parallax"
                   ]
                 }
               ),

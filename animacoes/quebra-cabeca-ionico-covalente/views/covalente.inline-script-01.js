@@ -67,6 +67,7 @@ const SYMBOLS = [
 
 
 const selectOne = (selector, root=document)=> root.querySelector(selector);
+const isCoarsePointer = () => Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 const atomsGrid = selectOne('#atomsGrid');
 const symbolsGrid = selectOne('#symbolsGrid');
 const boardWrapElement = selectOne('#boardWrap');
@@ -89,10 +90,41 @@ const challengeDifficultyFilter = selectOne('#challengeDifficultyFilter');
 const challengeSolvedOutput = selectOne('#challengeSolved');
 const challengeStreakOutput = selectOne('#challengeStreak');
 const checkChallengeButton = selectOne('#checkChallenge');
+const bondModeButton = selectOne('#bondModeBtn');
+const deleteSelButton = selectOne('#deleteSel');
 let gameMode = 'creation';
 let activeCovalentChallenge = null;
 let challengeSolvedCount = 0;
 let challengeStreakCount = 0;
+let tapBondMode = false;
+let tapBondSource = null;
+
+function getSafeCovalentSpawnPos(tileW = 112, tileH = 112){
+  const viewW = (boardWrapElement && boardWrapElement.clientWidth) || (boardSurface && boardSurface.clientWidth) || 320;
+  const viewH = (boardWrapElement && boardWrapElement.clientHeight) || 360;
+  const scrollL = (boardWrapElement && boardWrapElement.scrollLeft) || 0;
+  const scrollT = (boardWrapElement && boardWrapElement.scrollTop) || 0;
+  const padX = 20;
+  const padY = 24;
+  const maxX = Math.max(padX, Math.floor(viewW - tileW - padX));
+  const maxY = Math.max(padY, Math.floor(Math.min(viewH, 340) - tileH - padY));
+  const step = (tiles.length % 6);
+  const baseX = scrollL + padX + Math.round(((step * 53) % Math.max(1, maxX - padX + 1)));
+  const baseY = scrollT + padY + Math.round(((step * 43) % Math.max(1, maxY - padY + 1)));
+  return {
+    x: Math.max(padX, Math.min(scrollL + maxX, baseX)),
+    y: Math.max(padY, Math.min(scrollT + maxY, baseY)),
+  };
+}
+
+function scrollBoardIntoViewOnMobile(){
+  if(window.innerWidth <= 860 && boardWrapElement){
+    const rect = boardWrapElement.getBoundingClientRect();
+    if(rect.top > window.innerHeight * 0.65 || rect.bottom < 80){
+      boardWrapElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+}
 
 function getSymbolLabel(id){ const s = SYMBOLS.find(x=>x.id===id); return s? s.label : id; }
 
@@ -116,7 +148,7 @@ function refreshLibrary(){
     const showE = (ve<0? cap : ve);
     const div = document.createElement('div');
     div.className = 'chip' + (neededAtoms.has(sym) ? ' challenge-needed' : '');
-    div.draggable=true;
+    div.draggable = !isCoarsePointer();
     div.dataset.atom = sym;
     div.setAttribute('role', 'button');
     div.tabIndex = 0;
@@ -129,28 +161,40 @@ function refreshLibrary(){
       <span class="val">valência: ${showE}</span>
     `;
     div.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain', JSON.stringify({type:'atom', id:sym})); });
-    div.addEventListener('click',()=>placeAtomTile(sym, name, cap, showE, 50+Math.random()*240, 60+Math.random()*220));
+    div.addEventListener('click',()=>{
+      const pos = getSafeCovalentSpawnPos();
+      placeAtomTile(sym, name, cap, showE, pos.x, pos.y);
+      scrollBoardIntoViewOnMobile();
+    });
     div.addEventListener('keydown', event=>{
       if(event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
-      placeAtomTile(sym, name, cap, showE, 50+Math.random()*240, 60+Math.random()*220).element.focus();
+      const pos = getSafeCovalentSpawnPos();
+      placeAtomTile(sym, name, cap, showE, pos.x, pos.y).element.focus();
+      scrollBoardIntoViewOnMobile();
     });
     atomsGrid.appendChild(div);
   }
   
   symbolsGrid.innerHTML = '';
   for(const s of SYMBOLS){
-    const div = document.createElement('div'); div.className='chip symb'; div.draggable=true;
+    const div = document.createElement('div'); div.className='chip symb'; div.draggable = !isCoarsePointer();
     div.dataset.symbol = s.id;
     div.setAttribute('role', 'button'); div.tabIndex = 0;
     div.setAttribute('aria-label', `${s.name}. Adicionar à mesa de montagem`);
     div.innerHTML = `<span class="sym">${s.label}</span><span class="name">${s.name}</span>`;
     div.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain', JSON.stringify({type:'symbol', id:s.id})); });
-    div.addEventListener('click',()=>placeSymbolTile(s, 120+Math.random()*220, 140+Math.random()*220));
+    div.addEventListener('click',()=>{
+      const pos = getSafeCovalentSpawnPos(84, 84);
+      placeSymbolTile(s, pos.x, pos.y);
+      scrollBoardIntoViewOnMobile();
+    });
     div.addEventListener('keydown', event=>{
       if(event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
-      placeSymbolTile(s, 120+Math.random()*220, 140+Math.random()*220).element.focus();
+      const pos = getSafeCovalentSpawnPos(84, 84);
+      placeSymbolTile(s, pos.x, pos.y).element.focus();
+      scrollBoardIntoViewOnMobile();
     });
     symbolsGrid.appendChild(div);
   }
@@ -236,6 +280,7 @@ function prepareKeyboardTile(obj, label){
   element.addEventListener('keydown', event=>{
     const movement = { ArrowLeft:[-10,0], ArrowRight:[10,0], ArrowUp:[0,-10], ArrowDown:[0,10] }[event.key];
     if(event.key === 'Enter' || event.key === ' '){ event.preventDefault(); focusTile(obj); return; }
+    if(event.key === 'Delete' || event.key === 'Backspace'){ event.preventDefault(); focusTile(obj); removeFocusedTile(); return; }
     if((event.key === 'b' || event.key === 'B') && !obj.isSymbol){
       event.preventDefault();
       focusTile(obj);
@@ -259,7 +304,15 @@ function enableTileDragging(obj){
   let dragging=false, startMouseX=0, startMouseY=0; let dragCluster=[];
   obj.element.addEventListener('pointerdown',e=>{
     if(obj.type==='atom' && e.target && e.target.classList && e.target.classList.contains('e')) return;
-    dragging=true; obj.element.setPointerCapture(e.pointerId); obj.element.classList.add('dragging');
+    if(tapBondMode && !obj.isSymbol){
+      e.preventDefault();
+      focusTile(obj);
+      handleTapBondTile(obj);
+      return;
+    }
+    dragging=true;
+    try{ obj.element.setPointerCapture(e.pointerId); }catch(_){}
+    obj.element.classList.add('dragging');
     focusTile(obj); startMouseX=e.clientX; startMouseY=e.clientY; dragCluster = collectClusterTiles(obj);
     dragCluster.forEach(t=>{ t._startX=t.x; t._startY=t.y; });
   });
@@ -308,18 +361,45 @@ let bondDragState = null;
 const guideOverlay = selectOne('#guide');
 const guideCanvas = guideOverlay.querySelector('canvas');
 const guideCtx = guideCanvas.getContext('2d');
-const DRAG_SNAP_RADIUS = 46; 
+const DRAG_SNAP_RADIUS = 46;
+function getDragSnapRadius(){ return isCoarsePointer() ? 66 : DRAG_SNAP_RADIUS; }
+function resizeGuideCanvas(){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = window.innerWidth || 1;
+  const h = window.innerHeight || 1;
+  guideCanvas.width = Math.round(w * dpr);
+  guideCanvas.height = Math.round(h * dpr);
+  guideCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', ()=>{
+  if(guideOverlay.style.display === 'block') resizeGuideCanvas();
+  redrawAllBonds();
+});
+window.addEventListener('orientationchange', ()=>{
+  setTimeout(()=>{
+    if(guideOverlay.style.display === 'block') resizeGuideCanvas();
+    redrawAllBonds();
+  }, 140);
+});
 function bindElectronHandleEvents(tile, eEl){
   eEl.addEventListener('pointerdown', ev=>{
     ev.stopPropagation();
     ev.preventDefault();
-    beginBondDrag(tile, eEl, ev.clientX, ev.clientY);
+    if(tapBondMode){
+      focusTile(tile);
+      handleTapBondTile(tile);
+      return;
+    }
+    beginBondDrag(tile, eEl, ev.clientX, ev.clientY, ev.pointerId);
   });
 }
 
-function beginBondDrag(tile, eEl, clientX, clientY){
+function beginBondDrag(tile, eEl, clientX, clientY, pointerId){
   if(!atomCanBond(tile)){ pulseElectron(eEl); return; }
-  bondDragState = { tile, eEl, ghost:createGhostElectron(), targetEl:null, targetTile:null };
+  bondDragState = { tile, eEl, pointerId, ghost:createGhostElectron(), targetEl:null, targetTile:null };
+  if(pointerId !== undefined){
+    try{ eEl.setPointerCapture(pointerId); }catch(_){}
+  }
   eEl.classList.add('arm');
   toggleGuideOverlay(true);
   document.addEventListener('pointermove', handleBondDragMove);
@@ -336,6 +416,7 @@ function createGhostElectron(){
 
 function handleBondDragMove(e){
   if(!bondDragState) return;
+  if(bondDragState.pointerId !== undefined && e.pointerId !== bondDragState.pointerId) return;
   const px = e.clientX, py = e.clientY;
   bondDragState.ghost.style.left = (px - 6) + 'px'; bondDragState.ghost.style.top = (py - 6) + 'px';
   const hit = findNearestElectronOnOtherTile(px, py, bondDragState.tile);
@@ -355,17 +436,21 @@ function finishBondDrag(e){
   if(hit && canCreateBondBetween(bondDragState.tile, hit.tile)){
     createBondLink(bondDragState.tile, hit.tile);
   }else{
-    showToast('Solte sobre um elétron de outro átomo.','info');
+    showToast('Solte sobre um elétron de outro átomo ou use “Ligar átomos”.','info');
   }
   clearBondDragState();
 }
 
 function clearBondDragState(){
   if(!bondDragState) return;
+  if(bondDragState.pointerId !== undefined){
+    try{ bondDragState.eEl.releasePointerCapture(bondDragState.pointerId); }catch(_){}
+  }
   bondDragState.eEl.classList.remove('arm');
   bondDragState.ghost.remove(); bondDragState=null;
   clearBondTargetHighlights(); toggleGuideOverlay(false);
   document.removeEventListener('pointermove', handleBondDragMove);
+  document.removeEventListener('pointerup', finishBondDrag);
   document.removeEventListener('pointercancel', cancelBondDrag);
 }
 
@@ -381,7 +466,7 @@ function findNearestElectronOnOtherTile(px, py, tile){
       if(d < bestD){ bestD=d; best={tile:t, element:eEl, center:{x:cx, y:cy}}; }
     }
   }
-  return (best && bestD <= DRAG_SNAP_RADIUS)? best : null;
+  return (best && bestD <= getDragSnapRadius())? best : null;
 }
 
 function highlightBondTarget(hit){
@@ -394,15 +479,16 @@ function clearBondTargetHighlights(){ document.querySelectorAll('.e.target').for
 function toggleGuideOverlay(on){
   if(on){
     guideOverlay.style.display='block';
-    guideCanvas.width = window.innerWidth; guideCanvas.height = window.innerHeight;
+    resizeGuideCanvas();
   } else {
-    guideOverlay.style.display='none'; guideCtx.clearRect(0,0,guideCanvas.width,guideCanvas.height);
+    guideOverlay.style.display='none';
+    guideCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   }
 }
 function redrawGuideOverlay(px, py, target){
-  guideCtx.clearRect(0,0,guideCanvas.width,guideCanvas.height);
+  guideCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   if(!target) return;
-  guideCtx.lineWidth=2; guideCtx.strokeStyle='rgba(37,99,235,.35)';
+  guideCtx.lineWidth=2.5; guideCtx.strokeStyle='rgba(37,99,235,.45)';
   guideCtx.beginPath(); guideCtx.moveTo(px, py); guideCtx.lineTo(target.x, target.y); guideCtx.stroke();
 }
 function pulseElectron(node){ node.classList.add('target'); setTimeout(()=>node.classList.remove('target'), 280); }
@@ -458,6 +544,8 @@ function createBondLink(a,b){
   a.freeE -= 1; b.freeE -= 1;
   redrawElectrons(a); redrawElectrons(b);
   const bridge = document.createElement('i'); bridge.className='bondBridge';
+  const bondHit = document.createElement('span'); bondHit.className='bondHit';
+  bridge.appendChild(bondHit);
   const el1 = document.createElement('i'); el1.className='pairDot';
   const el2 = document.createElement('i'); el2.className='pairDot';
   boardSurface.appendChild(bridge); boardSurface.appendChild(el1); boardSurface.appendChild(el2);
@@ -641,9 +729,83 @@ function clearCovalentBoard(){
   bonds=[];
   tiles.forEach(t=>t.element.remove());
   tiles=[]; selected=null; keyboardBondSource=null;
+  clearTapBondSource();
+  setTapBondMode(false);
   setRemoveMode(false);
   refreshReadout();
 }
+function clearTapBondSource(){
+  if(tapBondSource){
+    tapBondSource.element.classList.remove('bond-source');
+    tapBondSource = null;
+  }
+}
+function setTapBondMode(on){
+  tapBondMode = Boolean(on);
+  if(tapBondMode) setRemoveMode(false);
+  if(!tapBondMode) clearTapBondSource();
+  document.body.classList.toggle('bonding', tapBondMode);
+  if(bondModeButton){
+    bondModeButton.classList.toggle('active', tapBondMode);
+    bondModeButton.setAttribute('aria-pressed', String(tapBondMode));
+  }
+  if(tapBondMode){
+    showToast('Modo ligar: toque no 1º átomo e depois no 2º para criar ou reforçar ligação.', 'info');
+  }
+}
+function handleTapBondTile(obj){
+  if(!obj || obj.isSymbol) return;
+  if(!tapBondSource){
+    if(!atomCanBond(obj)){
+      showToast(`${obj.sym} já atingiu todas as suas ligações.`, 'bad');
+      return;
+    }
+    tapBondSource = obj;
+    obj.element.classList.add('bond-source');
+    showToast(`${obj.sym} selecionado. Toque em outro átomo para ligar.`, 'info');
+    return;
+  }
+  if(tapBondSource === obj){
+    clearTapBondSource();
+    showToast('Seleção de ligação cancelada.', 'info');
+    return;
+  }
+  const source = tapBondSource;
+  clearTapBondSource();
+  if(canCreateBondBetween(source, obj)){
+    createBondLink(source, obj);
+  }else{
+    showToast('Não é possível criar outra ligação entre esses dois átomos.', 'bad');
+  }
+}
+function removeFocusedTile(){
+  if(!selected){
+    showToast('Toque em uma peça na mesa para removê-la.', 'info');
+    return;
+  }
+  const target = selected;
+  const attached = getBondsForTile(target);
+  attached.forEach(unit => {
+    unit.a.freeE += 1;
+    unit.b.freeE += 1;
+    unit.bridge?.remove();
+    unit.el1.remove();
+    unit.el2.remove();
+    bonds = bonds.filter(x => x !== unit);
+    const partner = unit.a === target ? unit.b : unit.a;
+    if(partner && partner !== target) redrawElectrons(partner);
+  });
+  if(tapBondSource === target) clearTapBondSource();
+  if(keyboardBondSource === target) keyboardBondSource = null;
+  target.element.remove();
+  tiles = tiles.filter(t => t !== target);
+  selected = null;
+  redrawAllBonds();
+  refreshReadout();
+  showToast('Peça removida.', 'info');
+}
+if(bondModeButton) bondModeButton.addEventListener('click', ()=> setTapBondMode(!tapBondMode));
+if(deleteSelButton) deleteSelButton.addEventListener('click', removeFocusedTile);
 const clearBoardButton=document.getElementById('clearBoard');
 if(clearBoardButton) clearBoardButton.addEventListener('click', clearCovalentBoard);
 
@@ -790,9 +952,10 @@ const btnRm = document.getElementById('rmBond');
 btnRm.addEventListener('click', ()=> setRemoveMode(!removeMode));
 function setRemoveMode(on){
   removeMode = on;
+  if(on && tapBondMode) setTapBondMode(false);
   document.body.classList.toggle('removing', on);
   btnRm.classList.toggle('active', on);
-  if(on) showToast('Clique em uma ligação para remover.', 'bad');
+  if(on) showToast('Toque ou clique em uma ligação para remover.', 'bad');
 }
 
 
@@ -803,9 +966,9 @@ function showToast(msg, kind='info'){
   if(!t){
     t=document.createElement('div'); t.id='__toast';
     t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite');
-    Object.assign(t.style,{ position:'fixed', left:'50%', bottom:'18px', transform:'translateX(-50%)',
-      padding:'10px 14px', borderRadius:'10px', border:'1px solid var(--grid)',
-      background:'#fff', boxShadow:'0 10px 30px #00000018', zIndex:30, fontWeight:'700' });
+    Object.assign(t.style,{ position:'fixed', left:'50%', bottom:'calc(18px + env(safe-area-inset-bottom, 0px))', transform:'translateX(-50%)',
+      padding:'10px 14px', borderRadius:'10px', border:'1px solid var(--grid)', maxWidth:'calc(100vw - 24px)', textAlign:'center',
+      background:'#fff', boxShadow:'0 10px 30px #00000018', zIndex:40, fontWeight:'700' });
     document.body.appendChild(t);
   }
   if(kind==='ok'){ t.style.color = '#065f46'; t.style.background = '#ecfdf5'; }

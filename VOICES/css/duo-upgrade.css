@@ -24,6 +24,7 @@
 }
 .dialogue-box {
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
 }
 .home-build-layout {
@@ -331,6 +332,7 @@ body.duo-child #modal-root .modal-backdrop {
 body.duo-child #modal-root .modal {
   width: 100%;
   max-height: 98vh;
+  max-height: 98dvh;
 }
 body.duo-child .modal-head {
   padding: 10px 12px;

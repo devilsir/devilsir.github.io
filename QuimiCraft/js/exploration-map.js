@@ -115,7 +115,8 @@ globalThis.QuimiCraftExplorationMap=(()=>{
     const waypointStatus=root.querySelector("#mapWaypointStatus"),waypointActions=root.querySelector("#mapWaypointActions");
     const waypointForm=root.querySelector("#mapWaypointForm"),waypointName=root.querySelector("#mapWaypointName");
     const fog="#182c35",cache=new Map();
-    let x=0,z=0,zoom=18,drag=null,open=false,width=0,height=0,placing=false,draft=null,displayedPoints=[],displayedPortals=[];
+    let x=0,z=0,zoom=18,drag=null,pinch=null,open=false,width=0,height=0,placing=false,draft=null,displayedPoints=[],displayedPortals=[];
+    const activePointers=new Map();
 
     function syncWaypoints(){
       const current=waypoints.current();
@@ -311,24 +312,59 @@ globalThis.QuimiCraftExplorationMap=(()=>{
       cancelPlacement();
       onWaypointChange();waypointSelect.focus();
     };
+    function pinchState(){
+      const pts=[...activePointers.values()];
+      if(pts.length<2)return null;
+      const [a,b]=pts;
+      return {dist:Math.hypot(b.x-a.x,b.y-a.y),midX:(a.x+b.x)/2,midY:(a.y+b.y)/2};
+    }
     canvas.addEventListener("pointerdown",event=>{
-      if(event.button!==0)return;
-      canvas.focus();canvas.setPointerCapture(event.pointerId);
-      drag={id:event.pointerId,x:event.clientX,z:event.clientY,moved:false};
+      if(event.button!==0&&event.pointerType==="mouse")return;
+      canvas.focus();canvas.setPointerCapture?.(event.pointerId);
+      activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      if(activePointers.size===2){
+        drag=null;
+        pinch=pinchState();
+      }else if(activePointers.size===1){
+        pinch=null;
+        drag={id:event.pointerId,x:event.clientX,z:event.clientY,moved:false};
+      }
     });
     canvas.addEventListener("pointermove",event=>{
+      if(activePointers.has(event.pointerId)){
+        activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      }
+      if(activePointers.size>=2){
+        const next=pinchState();
+        if(pinch&&next&&pinch.dist>8&&next.dist>8){
+          const rect=canvas.getBoundingClientRect();
+          const factor=next.dist/pinch.dist;
+          x+=(pinch.midX-next.midX)/zoom;
+          z+=(pinch.midY-next.midY)/zoom;
+          if(Math.abs(factor-1)>.005)magnify(factor,next.midX-rect.left,next.midY-rect.top);
+          else draw();
+        }
+        pinch=next;
+        return;
+      }
       if(drag?.id!==event.pointerId)return;
       if(!drag.moved&&Math.hypot(drag.x-event.clientX,drag.z-event.clientY)<5)return;
       drag.moved=true;
       x+=(drag.x-event.clientX)/zoom;z+=(drag.z-event.clientY)/zoom;
       drag.x=event.clientX;drag.z=event.clientY;draw();
     });
-    canvas.addEventListener("pointerup",event=>{
-      if(drag?.id!==event.pointerId||drag.moved)return;
-      const rect=canvas.getBoundingClientRect();
-      markHere(event.clientX-rect.left,event.clientY-rect.top);
-    });
-    canvas.addEventListener("lostpointercapture",()=>{drag=null});
+    function releasePointer(event,allowTap){
+      activePointers.delete(event.pointerId);
+      if(activePointers.size<2)pinch=null;
+      if(allowTap&&drag?.id===event.pointerId&&!drag.moved&&activePointers.size===0){
+        const rect=canvas.getBoundingClientRect();
+        markHere(event.clientX-rect.left,event.clientY-rect.top);
+      }
+      if(drag?.id===event.pointerId)drag=null;
+    }
+    canvas.addEventListener("pointerup",event=>releasePointer(event,true));
+    canvas.addEventListener("pointercancel",event=>releasePointer(event,false));
+    canvas.addEventListener("lostpointercapture",event=>releasePointer(event,false));
     canvas.addEventListener("wheel",event=>{
       event.preventDefault();magnify(event.deltaY<0?1.19:1/1.19,event.offsetX,event.offsetY);
     },{passive:false});
@@ -357,7 +393,7 @@ globalThis.QuimiCraftExplorationMap=(()=>{
       cancelPlacement,
       refresh(){cache.clear();draw()},
       centerPoint(px,pz){x=px/cellSize;z=pz/cellSize;draw()},
-      close(){open=false;drag=null;cancelPlacement()}
+      close(){open=false;drag=null;pinch=null;activePointers.clear();cancelPlacement()}
     };
   }
 

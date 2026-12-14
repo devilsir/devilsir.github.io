@@ -26,7 +26,7 @@ body.apresentacao #lupa { right: 16px; }
   .hud-dica-cam { display: none; }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 900px), (pointer: coarse) and (max-width: 1024px) and (max-height: 560px) {
   :root { font-size: 14.5px; }
   body.esq-fechado #painelEsq,
   body.dir-fechado #painelDir { transform: none; pointer-events: auto; }
@@ -53,7 +53,7 @@ body.apresentacao #lupa { right: 16px; }
     background: var(--superficie);
     border-top: 1px solid var(--borda);
     z-index: 10;
-    padding: 4px 8px;
+    padding: 4px max(8px, env(safe-area-inset-right, 0px)) 4px max(8px, env(safe-area-inset-left, 0px));
     gap: 6px;
   }
   #tabsMovel button {
@@ -79,6 +79,46 @@ body.apresentacao #lupa { right: 16px; }
   #toast { top: 10px; bottom: auto; }
   #lupa { right: 10px !important; top: 10px; width: 164px; }
   .rotas { grid-template-columns: 1fr; }
+}
+
+@media (max-height: 500px) {
+  :root { --mapaH: 36px; --rodapeH: 36px; }
+  #mapa { gap: 5px; }
+  .mapa-rota { padding: 2px 8px; font-size: 12px; }
+  .chip { min-height: 26px; padding: 2px 9px 2px 6px; font-size: 11.5px; }
+  .bt-rodape { min-height: 30px; padding: 4px 8px; font-size: 12px; }
+  #cenaHud { padding: 6px; }
+  .hud-pill { padding: 3px 9px; font-size: 11px; }
+  .hud-barra { padding: 2px; }
+  .hud-bt { height: 30px; padding: 0 8px; font-size: 11.5px; }
+  .lab-dock3d { bottom: 40px; padding: 2px; }
+  .dock3d-bt { height: 28px; padding: 0 7px; font-size: 11px; }
+  .dock3d-seta { flex: 0 0 28px; height: 28px; }
+  .lab-mao { top: 38px; padding: 3px 8px; font-size: 11.5px; }
+  .lab-res3d { bottom: 76px; right: 8px; padding: 7px 9px; width: min(240px, 46vw); }
+  .walk-hud { top: 38px; left: max(6px, env(safe-area-inset-left, 0px)); padding: 3px; }
+  .jogo-visita-hud,
+  .jogo-visita-hud.jogo-hud-lab { top: 38px; right: max(6px, env(safe-area-inset-right, 0px)); padding: 3px; }
+
+  body.em-caminhada-lab #mapa,
+  body.em-caminhada-lab #tabsMovel { display: none !important; }
+  body.em-caminhada-lab #palco { top: 0; }
+  body.em-caminhada-lab #cena { bottom: 0 !important; }
+  body.em-caminhada-lab .lab-dock3d,
+  body.em-caminhada-lab .hud-base { display: none !important; }
+  body.em-caminhada-lab .walk-hud { top: max(6px, env(safe-area-inset-top, 0px)); }
+  body.em-caminhada-lab .jogo-visita-hud,
+  body.em-caminhada-lab .jogo-visita-hud.jogo-hud-lab { top: max(6px, env(safe-area-inset-top, 0px)); }
+  body.em-caminhada-lab .lab-mao { top: calc(38px + env(safe-area-inset-top, 0px)); }
+  body.em-caminhada-lab .walk-controls:has(.walk-mobile) { bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (max-width: 900px) and (max-height: 500px), (pointer: coarse) and (max-width: 1024px) and (max-height: 500px) {
+  #cena,
+  #painelEsq,
+  #painelDir { bottom: 38px; }
+  #tabsMovel { height: 38px; padding: 3px max(8px, env(safe-area-inset-right, 0px)) 3px max(8px, env(safe-area-inset-left, 0px)); }
+  #tabsMovel button { min-height: 32px; font-size: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

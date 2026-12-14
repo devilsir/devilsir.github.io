@@ -5,27 +5,28 @@
   <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport">
   <meta name="theme-color" content="#191219">
   <title>RPG Raio Atômico — Jogo de propriedades periódicas</title>
-  <meta name="description" content="Resolva enigmas de Química em um RPG sobre raio atômico e iônico, camadas eletrônicas, blindagem e tendências da tabela periódica.">
+  <meta name="description" content="Explore o Campus Periodicum e resolva enigmas sobre raio atômico, raio iônico e tendências da tabela periódica em um RPG de Química.">
   <link rel="canonical" href="https://devilsir.github.io/animacoes/rpg_raio_atomico/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_BR">
   <meta property="og:site_name" content="Central de Projetos">
   <meta property="og:title" content="RPG Raio Atômico — Jogo de propriedades periódicas">
-  <meta property="og:description" content="Resolva enigmas de Química em um RPG sobre raio atômico e iônico, camadas eletrônicas, blindagem e tendências da tabela periódica.">
+  <meta property="og:description" content="Explore o Campus Periodicum e resolva enigmas sobre raio atômico, raio iônico e tendências da tabela periódica em um RPG de Química.">
   <meta property="og:url" content="https://devilsir.github.io/animacoes/rpg_raio_atomico/">
   <meta property="og:image" content="https://devilsir.github.io/capas-projetos/rpg_raio_atomico.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="RPG Raio Atômico — Jogo de propriedades periódicas">
-  <meta name="twitter:description" content="Resolva enigmas de Química em um RPG sobre raio atômico e iônico, camadas eletrônicas, blindagem e tendências da tabela periódica.">
+  <meta name="twitter:description" content="Explore o Campus Periodicum e resolva enigmas sobre raio atômico, raio iônico e tendências da tabela periódica em um RPG de Química.">
   <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/rpg_raio_atomico.jpg">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/rpg_raio_atomico/#webpage","url":"https://devilsir.github.io/animacoes/rpg_raio_atomico/","name":"RPG Raio Atômico — Jogo de propriedades periódicas","description":"Resolva enigmas de Química em um RPG sobre raio atômico e iônico, camadas eletrônicas, blindagem e tendências da tabela periódica.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/rpg_raio_atomico.jpg"}}</script>
-  <link href="style.css?v=20261203-startup" rel="stylesheet">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/rpg_raio_atomico/#webpage","url":"https://devilsir.github.io/animacoes/rpg_raio_atomico/","name":"RPG Raio Atômico — Jogo de propriedades periódicas","description":"Explore o Campus Periodicum e resolva enigmas sobre raio atômico, raio iônico e tendências da tabela periódica em um RPG de Química.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/rpg_raio_atomico.jpg"}}</script>
+  <link href="style.css?v=20261213-mobile" rel="stylesheet">
 </head>
 <body>
   <header class="hud" id="hud" aria-label="Informações do jogo">
-    <span class="badge">Santuários: <span id="done">0</span>/<span id="total">6</span></span>
-    <span class="badge research-badge"><span id="rank">Visitante do Laboratório</span> · <span id="rp">0</span> PR</span>
+    <span class="badge" data-nosnippet>Santuários: <span id="done">0</span>/<span id="total">6</span></span>
+    <span class="badge research-badge" data-nosnippet><span id="rank">Visitante do Laboratório</span> · <span id="rp">0</span> PR</span>
     <button class="badge btn objective-badge" id="objective" type="button" aria-label="Abrir diário de missões">Fale com o Prof. Dalton</button>
+    <button class="badge btn hud-btn theory-button" id="theoryBtn" type="button" aria-keyshortcuts="H">Teoria</button>
     <button class="badge btn hud-btn map-button" id="mapBtn" type="button">Mapa</button>
     <button class="badge btn hud-btn" id="muteBtn" type="button" aria-label="Silenciar todo o áudio" aria-pressed="false">🔊</button>
     <button class="badge btn hud-btn sound-button" id="audioBtn" type="button">Áudio</button>
@@ -62,11 +63,12 @@
       <button id="touchRight" class="touch-key right" type="button" aria-label="Mover para a direita" data-move="right">▶</button>
     </div>
     <div class="touch-actions">
-      <button id="touchInteract" class="touch-key action" type="button" data-action="interact">E</button>
-      <button id="touchScan" class="touch-key action" type="button" data-action="scan">Q</button>
-      <button id="touchInventory" class="touch-key small-action" type="button" data-action="inventory">I</button>
-      <button id="touchMissions" class="touch-key small-action" type="button" data-action="missions">J</button>
-      <button id="touchMap" class="touch-key small-action" type="button" data-action="map">M</button>
+      <button id="touchInteract" class="touch-key action" type="button" data-action="interact" aria-label="Interagir com personagem ou objeto" title="Interagir (E)">E</button>
+      <button id="touchScan" class="touch-key action" type="button" data-action="scan" aria-label="Usar scanner atômico" title="Scanner (Q)">Q</button>
+      <button id="touchTheory" class="touch-key small-action" type="button" data-action="theory" aria-label="Abrir ficha de teoria química" title="Teoria (H)">H</button>
+      <button id="touchInventory" class="touch-key small-action" type="button" data-action="inventory" aria-label="Abrir inventário" title="Inventário (I)">I</button>
+      <button id="touchMissions" class="touch-key small-action" type="button" data-action="missions" aria-label="Abrir diário de missões" title="Missões (J)">J</button>
+      <button id="touchMap" class="touch-key small-action" type="button" data-action="map" aria-label="Abrir mapa do campus" title="Mapa (M)">M</button>
     </div>
   </nav>
 
@@ -78,6 +80,6 @@
   <script src="campus-audio.js?v=cenas"></script>
   <script src="campus-life.js"></script>
   <script src="campus-saves.js"></script>
-  <script src="script.js?v=20261203-startup"></script>
+  <script src="script.js?v=20261213-mobile"></script>
 </body>
 </html>

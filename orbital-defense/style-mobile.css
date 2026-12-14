@@ -1,45 +1,74 @@
 #rotateNotice{display:none}
-body.mobile-portrait #rotateNotice{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;padding:24px;background:radial-gradient(circle at 50% 20%,#42245c,#10091a 62%,#08040e);color:#f8eaff;text-align:center;overflow:auto}
+body.show-rotate-notice #rotateNotice{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));background:radial-gradient(circle at 50% 20%,#42245c,#10091a 62%,#08040e);color:#f8eaff;text-align:center;overflow:auto}
 #rotateNotice .rotate-symbol{width:108px;height:108px;position:relative;border-radius:50%;border:1px solid #c6a3f25c;display:grid;place-items:center;background:#3f265832;box-shadow:0 0 50px #b074e429}
 #rotateNotice .rotate-symbol svg{width:70px;height:70px;color:#e0baff;transform:rotate(-90deg)}
 #rotateNotice h2{font-size:clamp(25px,6vw,35px);line-height:1.15;letter-spacing:-.035em}
 #rotateNotice p{max-width:350px;color:#c3b0d5;font-size:14px;line-height:1.65}
 #rotateNotice span{font-size:10px;letter-spacing:.2em;color:#d6aeff;font-weight:800}
-body.mobile-portrait{overflow:hidden;touch-action:none}
+#rotateNotice .rotate-bypass-btn{margin-top:6px;min-height:46px;padding:12px 22px;font-size:14px;border-radius:12px;border:1px solid #d6b2ff78;background:#2e1a44;color:#f6ebff}
+body.show-rotate-notice{overflow:hidden;touch-action:none}
+body.mobile-portrait .front-menu{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body.mobile-portrait .front-shell{padding:max(16px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+body.portrait-bypass{overflow-y:auto;touch-action:auto}
+body.portrait-bypass .app-shell{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+body.portrait-bypass .combat-layout{display:grid;grid-template-columns:1fr;gap:10px}
+body.portrait-bypass #gameCanvas{width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body.portrait-bypass .command-bar{flex-wrap:wrap;gap:8px;padding:10px 12px}
+body.portrait-bypass .hud{flex-wrap:wrap;gap:10px}
+body.portrait-bypass .play-controls button{min-width:40px;min-height:40px}
+body.portrait-bypass .combat-dock .card-deck{display:flex;flex-direction:row;gap:8px;overflow-x:auto;padding-bottom:6px;touch-action:pan-x}
+body.portrait-bypass .combat-dock .unit-card{min-width:112px;flex:0 0 112px}
+body.portrait-bypass .power-rail button{min-width:40px;min-height:40px}
+body.portrait-bypass .arsenal-game-btn{min-height:38px;font-size:12px;padding:6px 10px}
+
+/* Cartão de inspeção de inimigo no toque (substitui tooltip hover-only) */
+.enemy-inspect-card{position:absolute;top:8px;right:8px;z-index:25;width:min(268px,calc(100% - 16px));max-height:calc(100% - 56px);overflow-y:auto;padding:10px 42px 10px 12px;border-radius:11px;border:1px solid #d4b0ff78;background:rgba(16,9,28,.94);color:#f5ebff;font-size:12px;line-height:1.45;box-shadow:0 12px 34px rgba(0,0,0,.65);backdrop-filter:blur(8px)}
+.enemy-inspect-card.hidden{display:none!important}
+.enemy-inspect-body strong{display:inline-block;font-size:13.5px;color:#ffe2a4;margin-bottom:2px}
+.enemy-inspect-body small{display:block;margin-top:4px;color:#cbb8de;font-size:11px;line-height:1.35}
+.enemy-inspect-close{position:absolute;top:4px;right:4px;width:38px;height:38px;border-radius:9px;border:1px solid #c69ff355;background:#2a1740;color:#fff;font-size:20px;line-height:1;display:grid;place-items:center}
+
 body.mobile-landscape{width:100%;height:100dvh;overflow:hidden;overscroll-behavior:none}
-body.mobile-landscape .app-shell{height:100dvh;width:100%;padding:4px max(5px,env(safe-area-inset-right)) 3px max(5px,env(safe-area-inset-left));display:flex;flex-direction:column;overflow:hidden;max-width:none}
-body.mobile-landscape .topbar{position:fixed;z-index:24;right:max(5px,env(safe-area-inset-right));top:4px;width:auto;height:40px;min-height:0;margin:0;padding:0;pointer-events:none}
+body.mobile-landscape .app-shell{height:100dvh;width:100%;padding:max(4px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));display:flex;flex-direction:column;overflow:hidden;max-width:none}
+body.mobile-landscape .topbar{position:fixed;z-index:24;right:max(5px,env(safe-area-inset-right));top:max(4px,env(safe-area-inset-top));width:auto;height:40px;min-height:0;margin:0;padding:0;pointer-events:none}
 body.mobile-landscape .brand-wrap{display:none}
-body.mobile-landscape .menu-home-btn{pointer-events:auto;padding:0;width:39px;height:39px;display:grid;place-items:center;font-size:21px;border-radius:9px}
+body.mobile-landscape .menu-home-btn{pointer-events:auto;padding:0;width:40px;height:40px;display:grid;place-items:center;font-size:21px;border-radius:9px}
 body.mobile-landscape .menu-home-btn span{display:none}
 body.mobile-landscape .workspace,body.mobile-landscape .game-wrap{flex:1;min-height:0;gap:0}
 body.mobile-landscape .game-wrap{display:flex;flex-direction:column}
-body.mobile-landscape .command-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:clamp(3px,.8vw,9px);border-radius:9px 9px 0 0;padding:4px 49px 4px 7px;min-height:43px;flex:0 0 43px}
-body.mobile-landscape .mission-heading{min-width:0;max-width:none;flex:0 1 142px;overflow:hidden}
-body.mobile-landscape .mission-heading .panel-kicker{font-size:6.5px;letter-spacing:.07em}
+body.mobile-landscape .command-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:clamp(3px,.8vw,9px);border-radius:9px 9px 0 0;padding:4px 50px 4px 7px;min-height:44px;flex:0 0 44px}
+body.mobile-landscape .mission-heading{min-width:0;max-width:none;flex:0 1 132px;overflow:hidden}
+body.mobile-landscape .mission-heading .panel-kicker{font-size:7px;letter-spacing:.07em}
 body.mobile-landscape .mission-heading strong{font-size:11px;line-height:1.1;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body.mobile-landscape .hud{order:0;flex:1 1 auto;display:flex;justify-content:space-evenly;min-width:0;width:auto;gap:clamp(4px,.65vw,11px);padding:0;margin:0;border:0}
-body.mobile-landscape .hud-pill,body.mobile-landscape .energy-hud{min-width:0;display:grid;grid-template-columns:18px auto;grid-template-rows:19px 9px;column-gap:4px;flex:none}
-body.mobile-landscape .hud-pill img,body.mobile-landscape .hud-icon{grid-row:1/3;width:19px;height:19px;font-size:19px;line-height:19px}
-body.mobile-landscape .hud-pill>span:not(.hud-icon){font-size:17px;line-height:1.12}
+body.mobile-landscape .hud{order:0;flex:1 1 auto;display:flex;justify-content:space-evenly;min-width:0;width:auto;gap:clamp(4px,.65vw,10px);padding:0;margin:0;border:0}
+body.mobile-landscape .hud-pill,body.mobile-landscape .energy-hud{min-width:0;display:grid;grid-template-columns:18px auto;grid-template-rows:19px 9px;column-gap:3px;flex:none}
+body.mobile-landscape .hud-pill img,body.mobile-landscape .hud-icon{grid-row:1/3;width:18px;height:18px;font-size:18px;line-height:18px}
+body.mobile-landscape .hud-pill>span:not(.hud-icon){font-size:16px;line-height:1.12}
 body.mobile-landscape .hud-pill small{font-size:7px;white-space:nowrap;letter-spacing:0}
 body.mobile-landscape .checkpoint-pill{display:grid}
+body.mobile-landscape .coin-hud{display:grid}
 body.mobile-landscape .play-controls{margin:0;flex:0 0 auto;gap:5px}
-body.mobile-landscape .play-controls button{min-width:36px;min-height:36px;padding:5px 7px;font-size:11px;white-space:nowrap}
-body.mobile-landscape #startWaveBtn{max-width:132px;overflow:hidden;text-overflow:ellipsis}
+body.mobile-landscape .play-controls button{min-width:38px;min-height:38px;padding:6px 8px;font-size:11.5px;white-space:nowrap}
+body.mobile-landscape #startWaveBtn{max-width:136px;overflow:hidden;text-overflow:ellipsis}
 body.mobile-landscape #startWaveBtn span{display:none}
 body.mobile-landscape .mission-timeline{min-height:5px;height:5px;flex:0 0 5px;border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:0;padding:0 9px;gap:0}
 body.mobile-landscape .mission-timeline>span{display:none}
 body.mobile-landscape .mission-progress-wrap{width:100%}
-body.mobile-landscape .combat-layout{display:grid!important;grid-template-columns:minmax(0,1fr) clamp(172px,25vw,285px);gap:6px;align-items:stretch;flex:1;min-height:0;overflow:hidden}
+body.mobile-landscape .combat-layout{display:grid!important;grid-template-columns:minmax(0,1fr) clamp(176px,25.5vw,288px);gap:6px;align-items:stretch;flex:1;min-height:0;overflow:hidden}
 body.mobile-landscape .viewer-stack{display:flex;flex-direction:column;align-items:stretch;min-width:0;min-height:0;height:100%;overflow:hidden}
 body.mobile-landscape .game-stage{position:relative;align-self:center;flex:0 0 auto;aspect-ratio:16/9!important;min-height:0;border:1px solid #b78af338;border-radius:0 0 7px 7px;margin:0;overflow:hidden}
 body.mobile-landscape #gameCanvas{width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body.mobile-landscape .status-strip{flex:0 0 20px;min-height:0;max-height:20px;width:100%;padding:2px 5px;gap:8px;overflow:hidden}
 body.mobile-landscape .status-strip strong{font-size:10px;max-width:45vw;overflow:hidden;text-overflow:ellipsis}
 body.mobile-landscape .status-strip>span{display:none}
-body.mobile-landscape .undo-build{padding:3px 6px;font-size:9px;white-space:nowrap}
-body.mobile-landscape .wave-preview{display:none}
+body.mobile-landscape .undo-build{padding:3px 7px;font-size:10px;white-space:nowrap}
+body.mobile-landscape .wave-preview{display:flex;align-items:center;gap:6px;flex:0 0 auto;min-height:22px;max-height:26px;padding:2px 7px;margin-top:2px;border-radius:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+body.mobile-landscape .wave-preview::-webkit-scrollbar{display:none}
+body.mobile-landscape .wave-preview .panel-kicker{font-size:7px;letter-spacing:.08em;white-space:nowrap;flex:0 0 auto}
+body.mobile-landscape .wave-preview .incoming-enemies{display:flex;flex-wrap:nowrap;gap:5px;align-items:center}
+body.mobile-landscape .wave-preview .incoming-item{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;font-size:10px;white-space:nowrap;flex:0 0 auto}
+body.mobile-landscape .wave-preview .incoming-item img{width:14px;height:14px;object-fit:contain}
+body.mobile-landscape .wave-preview #laneInfo{font-size:9px;white-space:nowrap;margin-left:auto;color:#bda9cf}
 body.mobile-landscape .space-event{flex:0 0 auto;min-height:0;max-height:33px;padding:4px 7px;gap:6px;overflow:hidden}
 body.mobile-landscape .space-event .event-symbol{font-size:15px}
 body.mobile-landscape .space-event strong{font-size:10px;line-height:1.1}
@@ -56,23 +85,28 @@ body.mobile-landscape .combat-dock .card-deck{flex:1;min-height:0;display:grid!i
 body.mobile-landscape .combat-dock .unit-card{display:flex!important;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;height:80px!important;min-height:80px!important;width:100%!important;min-width:0!important;flex:none;padding:4px 4px 3px!important;border-radius:7px;text-align:center;touch-action:manipulation}
 body.mobile-landscape .combat-dock .unit-card img{display:block;flex:0 0 auto;width:38px!important;height:37px!important;margin:0!important;object-fit:contain}
 body.mobile-landscape .combat-dock .unit-info{width:100%;flex:0 0 auto;min-width:0}
-body.mobile-landscape .combat-dock .unit-card strong{font-size:10px!important;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+body.mobile-landscape .combat-dock .unit-card strong{font-size:10.5px!important;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 body.mobile-landscape .combat-dock .unit-meta{display:none}
 body.mobile-landscape .combat-dock .cost-stack{padding:0;margin:auto 0 0;gap:0;justify-content:center;width:100%;min-width:0}
-body.mobile-landscape .combat-dock .cost{font-size:9px!important;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.mobile-landscape .combat-dock .cost{font-size:9.5px!important;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.mobile-landscape .combat-dock .rate-chip{display:none}
-body.mobile-landscape .combat-dock .deck-foot{display:none!important}
+body.mobile-landscape .combat-dock .deck-foot{display:flex!important;flex-direction:column;flex:0 0 auto;margin-top:4px;padding:4px 1px 0;border-top:1px solid var(--line)}
+body.mobile-landscape .combat-dock .deck-foot .physics-card,
+body.mobile-landscape .combat-dock .deck-foot .science-game-caption{display:none!important}
+body.mobile-landscape .combat-dock #labBtn{width:100%;min-height:36px;padding:6px 8px;font-size:11px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+body.mobile-landscape .combat-dock #labBtn span{margin-left:4px}
 body.mobile-landscape .combat-dock .tower-panel{position:absolute;inset:0;z-index:30;width:100%!important;max-width:none;max-height:100%;height:100%;padding:9px 9px 12px;overflow-y:auto;box-shadow:none;border:1px solid #cba9f4b8;border-radius:8px;background:#140b22f7;overscroll-behavior:contain}
 body.mobile-landscape .combat-dock .tower-panel-head img{width:37px;height:37px}
 body.mobile-landscape .combat-dock .tower-panel-stats{margin-top:7px}
-body.mobile-landscape .combat-dock .tower-panel-stats>span{font-size:9px}
-body.mobile-landscape .combat-dock .tower-panel-actions button{min-height:36px}
-body.mobile-landscape .combat-dock .tower-panel-close{width:31px;height:31px}
-body.mobile-landscape .power-rail{right:7px;bottom:6px;gap:4px;max-width:85%;display:flex;flex-wrap:wrap;justify-content:end}
-body.mobile-landscape .power-rail button{min-width:30px;min-height:30px;padding:4px}
+body.mobile-landscape .combat-dock .tower-panel-stats>span{font-size:10px}
+body.mobile-landscape .combat-dock .tower-panel-actions button{min-height:40px}
+body.mobile-landscape .combat-dock .tower-panel-close{width:40px;height:40px;font-size:20px}
+body.mobile-landscape .power-rail{left:84px;right:4px;bottom:3px;flex-wrap:nowrap;max-width:none;overflow-x:auto;justify-content:flex-start;gap:5px}
+body.mobile-landscape .power-rail button{min-width:40px;min-height:40px;padding:6px;flex:0 0 auto}
 body.mobile-landscape .power-rail button small{display:none}
-body.mobile-landscape .toast{font-size:10px;padding:5px 8px;bottom:30px;max-width:68%}
+body.mobile-landscape .toast{font-size:11px;padding:6px 10px;bottom:48px;max-width:68%}
 body.mobile-landscape .tooltip{display:none!important}
+body.mobile-landscape .arsenal-game-btn{left:4px;bottom:3px;z-index:8;font-size:12px;min-height:40px;padding:6px 10px}
 
 
 
@@ -100,7 +134,7 @@ body.mobile-landscape .front-utilities{margin-top:7px}
 body.mobile-landscape .front-utilities button{padding:7px 12px}
 body.mobile-landscape .front-features{margin-top:10px;padding-top:8px}
 body.mobile-landscape .front-navigation .main-nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-body.mobile-landscape .front-navigation .main-nav button{padding:10px 4px;min-height:35px;font-size:10px}
+body.mobile-landscape .front-navigation .main-nav button{padding:10px 4px;min-height:38px;font-size:10.5px}
 body.mobile-landscape .front-small{font-size:9px;margin-top:6px}
 body.mobile-landscape .front-footer{display:none}
 body.mobile-landscape .front-panel{overflow:visible}
@@ -117,60 +151,65 @@ body.mobile-landscape .modal-card .mentor h2{font-size:17px;line-height:1.25}
 body.mobile-landscape .modal-card .mentor{gap:10px}
 body.mobile-landscape .quiz-topline{margin-bottom:5px}
 body.mobile-landscape .quiz-card .quiz-options{gap:5px}
-body.mobile-landscape .quiz-card .quiz-option{padding:9px 12px;min-height:37px;font-size:12px}
-body.mobile-landscape .quiz-card .quiz-feedback{padding:9px;font-size:11px}
+body.mobile-landscape .quiz-card .quiz-option{padding:9px 12px;min-height:40px;font-size:12px}
+body.mobile-landscape .quiz-card .quiz-feedback{padding:9px;font-size:11.5px}
 body.mobile-landscape .expansion-card,body.mobile-landscape .hub-card{width:min(900px,98vw);max-height:calc(100dvh - 10px)}
-body.mobile-landscape .tutorial-card{width:min(245px,35vw);max-height:calc(100dvh - 10px);padding:8px 10px;overflow-y:auto;border-radius:10px}
+body.mobile-landscape .tutorial-card{width:min(290px,44vw);max-height:calc(100dvh - 12px);padding:10px 12px;overflow-y:auto;border-radius:10px}
 body.mobile-landscape .tutorial-card:not(.centered){left:6px!important;right:auto!important;top:6px!important;bottom:auto!important}
-body.mobile-landscape .tutorial-card-head{gap:6px}
-body.mobile-landscape .tutorial-card-head img{width:28px;height:40px}
-body.mobile-landscape .tutorial-card-head h3{font-size:12px;margin-top:2px}
-body.mobile-landscape .tutorial-card p{font-size:9px;line-height:1.35;margin-top:5px}
-body.mobile-landscape .tutorial-instruction{font-size:9px;line-height:1.3;margin-top:6px;padding:6px}
-body.mobile-landscape .tutorial-actions{gap:5px;margin-top:6px}
-body.mobile-landscape .tutorial-actions button{min-height:30px;padding:6px;font-size:9px}
-body.mobile-landscape .tutorial-card.centered{width:min(380px,85vw);left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translate(-50%,-50%)!important}
+body.mobile-landscape .tutorial-card-head{gap:8px;padding-right:36px}
+body.mobile-landscape .tutorial-card-head img{width:30px;height:42px}
+body.mobile-landscape .tutorial-card-head h3{font-size:13.5px;margin-top:2px}
+body.mobile-landscape .tutorial-card p{font-size:12px;line-height:1.4;margin-top:6px}
+body.mobile-landscape .tutorial-instruction{font-size:12px;line-height:1.38;margin-top:6px;padding:7px 8px}
+body.mobile-landscape .tutorial-actions{gap:6px;margin-top:8px}
+body.mobile-landscape .tutorial-actions button{min-height:38px;padding:7px 10px;font-size:12px}
+body.mobile-landscape .tutorial-skip{width:38px;height:38px;font-size:20px}
+body.mobile-landscape .tutorial-card.centered{width:min(400px,88vw);left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translate(-50%,-50%)!important}
 body.mobile-landscape .tutorial-shade{backdrop-filter:none}
 body.mobile-landscape .tutorial-spotlight{border-radius:7px}
 body.mobile-landscape .large-ui .unit-card{min-width:0;min-height:80px}
 @media (max-height:380px) and (orientation:landscape){
- body.mobile-landscape .command-bar{flex-basis:39px;min-height:39px}
- body.mobile-landscape .menu-home-btn{height:35px;width:36px}
- body.mobile-landscape .combat-layout{grid-template-columns:minmax(0,1fr) clamp(154px,24.5vw,232px)}
+ body.mobile-landscape .command-bar{flex-basis:42px;min-height:42px}
+ body.mobile-landscape .menu-home-btn{height:38px;width:38px}
+ body.mobile-landscape .combat-layout{grid-template-columns:minmax(0,1fr) clamp(158px,24.5vw,236px)}
  body.mobile-landscape .hud-pill small{font-size:6px}
- body.mobile-landscape .hud-pill>span:not(.hud-icon){font-size:15px}
+ body.mobile-landscape .hud-pill>span:not(.hud-icon){font-size:14.5px}
  body.mobile-landscape .combat-dock .unit-card{height:72px!important;min-height:72px!important}
  body.mobile-landscape .combat-dock .unit-card img{width:32px!important;height:32px!important}
- body.mobile-landscape .combat-dock .unit-card strong{font-size:9px!important}
+ body.mobile-landscape .combat-dock .unit-card strong{font-size:9.5px!important}
  body.mobile-landscape .combat-dock .deck-heading h2{font-size:11px!important}
  body.mobile-landscape .status-strip{flex-basis:17px;max-height:17px}
+ body.mobile-landscape .wave-preview{min-height:20px;max-height:22px;padding:1px 5px}
+ body.mobile-landscape .wave-preview .panel-kicker{display:none}
 }
 @media (max-width:700px) and (orientation:landscape){
- body.mobile-landscape .mission-heading{flex-basis:100px}
- body.mobile-landscape .mission-heading strong{font-size:9px}
+ body.mobile-landscape .mission-heading{flex-basis:92px}
+ body.mobile-landscape .mission-heading strong{font-size:9.5px}
  body.mobile-landscape .hud-pill small{display:none}
  body.mobile-landscape .hud-pill{grid-template-rows:19px;align-items:center}
  body.mobile-landscape .hud-pill img,body.mobile-landscape .hud-icon{grid-row:1}
- body.mobile-landscape #startWaveBtn{max-width:95px;line-height:1.1;white-space:normal}
- body.mobile-landscape .play-controls button{padding:4px 5px;min-width:30px;font-size:9px}
- body.mobile-landscape .command-bar{padding-right:43px}
- body.mobile-landscape .menu-home-btn{width:35px}
+ body.mobile-landscape #startWaveBtn{max-width:104px;line-height:1.1;white-space:normal}
+ body.mobile-landscape .play-controls button{padding:5px 7px;min-width:38px;min-height:38px;font-size:11px}
+ body.mobile-landscape .command-bar{padding-right:46px}
+ body.mobile-landscape .menu-home-btn{width:38px;height:38px}
  body.mobile-landscape .combat-dock .unit-card{height:70px!important;min-height:70px!important}
  body.mobile-landscape .combat-dock .unit-card img{width:29px!important;height:29px!important}
- body.mobile-landscape .combat-dock .unit-card strong{font-size:8px!important}
+ body.mobile-landscape .combat-dock .unit-card strong{font-size:9px!important}
 }
 
 @media (orientation:landscape){
- body.mobile-tablet .combat-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) 136px;gap:5px}
+ body.mobile-tablet .combat-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) 138px;gap:5px}
  body.mobile-tablet .viewer-stack{width:100%}
- body.mobile-tablet .combat-dock{height:136px!important;width:100%}
- body.mobile-tablet .combat-dock .deck-heading{margin-bottom:2px}
+ body.mobile-tablet .combat-dock{height:138px!important;width:100%}
+ body.mobile-tablet .combat-dock .deck-heading{margin-bottom:2px;padding-right:156px}
+ body.mobile-tablet .combat-dock .deck-foot{position:absolute;top:4px;right:6px;margin:0;padding:0;border:0;width:auto}
+ body.mobile-tablet .combat-dock #labBtn{width:auto;min-height:34px;padding:5px 10px;font-size:11px}
  body.mobile-tablet .combat-dock .card-deck{display:flex!important;flex-direction:row;align-content:stretch;gap:7px;overflow-x:auto;overflow-y:hidden;padding:2px 4px 7px;touch-action:pan-x}
  body.mobile-tablet .combat-dock .unit-card{min-width:107px!important;width:107px!important;flex:0 0 107px;height:95px!important;min-height:95px!important}
  body.mobile-tablet .combat-dock .unit-card img{height:46px!important;width:52px!important}
  body.mobile-tablet .combat-dock .unit-card strong{font-size:11px!important}
  body.mobile-tablet .combat-dock .tower-panel{position:fixed;inset:auto max(10px,env(safe-area-inset-right)) 9px auto;width:320px!important;height:auto;max-height:min(70dvh,430px);overflow-y:auto;box-shadow:0 8px 40px #000b}
- body.mobile-tablet .tutorial-card:not(.centered){left:7px!important;top:7px!important;max-width:280px;width:26vw}
+ body.mobile-tablet .tutorial-card:not(.centered){left:7px!important;top:7px!important;max-width:300px;width:32vw}
 }
 @media (orientation:landscape){
  body.mobile-landscape .front-hero{min-height:112px;max-height:none}
@@ -181,8 +220,6 @@ body.mobile-landscape .large-ui .unit-card{min-width:0;min-height:80px}
  body.mobile-landscape .front-metrics{margin-top:6px;gap:10px}
  body.mobile-landscape .front-content{flex:0 0 auto}
 }
-
-body.mobile-landscape .arsenal-game-btn{left:4px;bottom:3px;z-index:8;font-size:9px;padding:5px 6px}
-body.mobile-landscape .power-rail{left:57px;right:4px;bottom:3px;flex-wrap:nowrap;max-width:none;overflow-x:auto;justify-content:flex-start;gap:4px}
-body.mobile-landscape .power-rail button{min-width:31px;flex:0 0 auto}
-body.mobile-landscape .coin-hud{display:none}
+@media (pointer:coarse), (max-width:900px){
+ .teacher-confirm-card input{font-size:16px}
+}

@@ -880,7 +880,7 @@ export const navigationMethods = {
       const marginY = rect ? Math.max(42, Math.min(96, rect.height * 0.08)) : 72;
       let inputX = 0;
       let inputZ = 0;
-      if (pointer.inside && rect) {
+      if (pointer.inside && pointer.pointerType !== 'touch' && rect && !this.buildGizmoDragging && !this.pointerState?.cameraDrag) {
         if (pointer.x <= rect.left + marginX) inputX = -clamp((rect.left + marginX - pointer.x) / marginX, 0, 1);
         else if (pointer.x >= rect.right - marginX) inputX = clamp((pointer.x - (rect.right - marginX)) / marginX, 0, 1);
         if (pointer.y <= rect.top + marginY) inputZ = -clamp((rect.top + marginY - pointer.y) / marginY, 0, 1);

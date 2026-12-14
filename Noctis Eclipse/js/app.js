@@ -136,6 +136,7 @@
   let particles = [];
   let particleFrame = 0;
   let audioCtx = null;
+  let userGestureUnlocked = false;
   let ambienceNodes = [];
   let lastLightning = 0;
   let creatorPortraitMode = "full";
@@ -567,6 +568,7 @@
       "game",
       "viewRoot",
       "sidebar",
+      "sidebarBackdrop",
       "sidebarProfile",
       "mainNav",
       "mobileNav",
@@ -630,9 +632,31 @@
         openStaticModal(btn.dataset.openModal),
       ),
     );
-    $("#menuToggle").addEventListener("click", () =>
-      dom.sidebar.classList.toggle("open"),
+    const unlockAudioOnGesture = () => {
+      userGestureUnlocked = true;
+      try {
+        ensureAudio();
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        if (
+          state &&
+          !state.settings.mute &&
+          !ambienceNodes.length &&
+          dom.game?.classList.contains("is-active")
+        ) {
+          startAmbience();
+        }
+      } catch {}
+    };
+    ["pointerdown", "touchstart", "keydown"].forEach((evt) =>
+      document.addEventListener(evt, unlockAudioOnGesture, { capture: true, once: true }),
     );
+    $("#menuToggle").addEventListener("click", () =>
+      setSidebarOpen(!dom.sidebar.classList.contains("open")),
+    );
+    $("#sidebarCloseBtn")?.addEventListener("click", () => setSidebarOpen(false));
+    dom.sidebarBackdrop?.addEventListener("click", () => setSidebarOpen(false));
     $("#manualSaveBtn").addEventListener("click", () => saveGame(true));
     $("#muteBtn").addEventListener("click", toggleMute);
     $("#muteBtnOpening").addEventListener("click", toggleMute);
@@ -656,20 +680,46 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeModal();
-        dom.sidebar.classList.remove("open");
+        setSidebarOpen(false);
+        dom.tooltip.classList.remove("show");
         if (dom.eventOverlay.classList.contains("active")) closeEvent();
       }
     });
+    let activeTooltipEl = null;
     document.addEventListener("pointerover", (e) => {
+      if (e.pointerType === "touch") return;
       const t = e.target.closest("[data-tooltip]");
-      if (t) showTooltip(t, e);
+      if (t) {
+        activeTooltipEl = t;
+        showTooltip(t, e);
+      }
     });
     document.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch") return;
       if (dom.tooltip.classList.contains("show")) positionTooltip(e);
     });
     document.addEventListener("pointerout", (e) => {
-      if (e.target.closest("[data-tooltip]"))
+      if (e.pointerType === "touch") return;
+      if (e.target.closest("[data-tooltip]")) {
+        activeTooltipEl = null;
         dom.tooltip.classList.remove("show");
+      }
+    });
+    document.addEventListener("click", (e) => {
+      const t = e.target.closest("[data-tooltip]");
+      if (t) {
+        if (activeTooltipEl === t && dom.tooltip.classList.contains("show")) {
+          activeTooltipEl = null;
+          dom.tooltip.classList.remove("show");
+        } else {
+          activeTooltipEl = t;
+          const rect = t.getBoundingClientRect();
+          showTooltip(t, { clientX: rect.left + rect.width / 2, clientY: rect.bottom });
+        }
+      } else if (dom.tooltip.classList.contains("show")) {
+        activeTooltipEl = null;
+        dom.tooltip.classList.remove("show");
+      }
     });
     window.addEventListener(
       "resize",
@@ -1391,16 +1441,22 @@
       )
       .join("");
   }
+  function setSidebarOpen(open) {
+    const isOpen = Boolean(open);
+    dom.sidebar?.classList.toggle("open", isOpen);
+    dom.sidebarBackdrop?.classList.toggle("open", isOpen);
+    $("#menuToggle")?.setAttribute("aria-expanded", String(isOpen));
+  }
   function handleNav(e) {
     const btn = e.target.closest("[data-view]");
     if (!btn) return;
     const v = btn.dataset.view;
     if (v === "more") {
-      dom.sidebar.classList.toggle("open");
+      setSidebarOpen(!dom.sidebar.classList.contains("open"));
       return;
     }
     navigate(v);
-    dom.sidebar.classList.remove("open");
+    setSidebarOpen(false);
   }
   function navigate(view) {
     if (!state) return;
@@ -5238,8 +5294,12 @@
     positionTooltip(e);
   }
   function positionTooltip(e) {
-    dom.tooltip.style.left = `${Math.min(innerWidth - 280, e.clientX + 14)}px`;
-    dom.tooltip.style.top = `${Math.min(innerHeight - 80, e.clientY + 14)}px`;
+    const tipWidth = dom.tooltip.offsetWidth || 240;
+    const tipHeight = dom.tooltip.offsetHeight || 64;
+    const left = Math.max(8, Math.min(innerWidth - tipWidth - 10, (e.clientX || 0) + 12));
+    const top = Math.max(8, Math.min(innerHeight - tipHeight - 10, (e.clientY || 0) + 12));
+    dom.tooltip.style.left = `${left}px`;
+    dom.tooltip.style.top = `${top}px`;
   }
 
   function setupParticles(reset = false) {
@@ -5283,7 +5343,9 @@
           lastLightning = time;
           dom.lightning.classList.add("flash");
           setTimeout(() => dom.lightning.classList.remove("flash"), 280);
-          sfx("thunder", 0.18);
+          if (userGestureUnlocked && audioCtx && audioCtx.state === "running") {
+            sfx("thunder", 0.18);
+          }
         }
       }
       particleFrame = requestAnimationFrame(draw);
@@ -5349,6 +5411,7 @@
     if (!state || state.settings.mute || ambienceNodes.length) return;
     try {
       ensureAudio();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
       const gain = audioCtx.createGain();
       gain.gain.value = state.settings.musicVolume * 0.06;
       const o1 = audioCtx.createOscillator(),

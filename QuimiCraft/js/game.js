@@ -1800,9 +1800,13 @@ function addLabStation(x,z,r=2.4,stationIds=["chemistry_workbench"],id=`station-
 function nearestLabStation(){if(Math.abs(player.pos.y-LAB_LAYOUT.y)>3.5)return null;return labStationZones.map(zone=>({zone,distance:Math.hypot(player.pos.x-zone.x,player.pos.z-zone.z)})).filter(entry=>entry.distance<entry.zone.r).sort((a,b)=>a.distance-b.distance)[0]?.zone||null}
 function nearLabStation(){return !!nearestLabStation()}
 const player={pos:new THREE.Vector3(spawn.x+.5,spawn.y,spawn.z+.5),vel:new THREE.Vector3(),yaw:-.65,pitch:-.12,onGround:false,crouch:false,sprint:false,inWater:false,headUnderwater:false,inLava:false,step:0,lastGroundY:spawn.y,fallStart:spawn.y,health:100,mana:100,hunger:100,thirst:100,breath:100,sanity:100,attackCooldown:0,crossbowArmed:false,dragonSlow:0,petrified:0,lavaClock:0,survivalDamageClock:0,breathDamageClock:0};
-const keys={},settings={preset:"high",render:horizon.presetRange.high,sense:.5,volume:.7,shadows:2,ao:2,water:2,particles:2,vegetation:2,resolution:1,clouds:true,mobs:2},state={playing:false,started:false,startQueued:false,loading:false,awaitingEntry:false,inventory:false,signEditor:false,summonModal:false,chemistry:false,periodic:false,shop:false,character:false,chat:false,devOpen:false,graphics:false,history:false,professor:false,scientificNotebook:false,researchTree:false,scienceStation:false,paused:false,gamemode:"survival",selected:0,left:false,right:false,target:null,breakKey:"",breakTime:0,cameraMode:0,day:.23,dayCount:1,lastFrame:performance.now(),fps:60,frames:0,fpsTime:0};
-let sprintMode=false,sprintTapPending=false;
-const touchInput=matchMedia("(hover: none), (pointer: coarse)").matches;
+let touchInput=matchMedia("(hover: none), (pointer: coarse)").matches||("ontouchstart" in window&&navigator.maxTouchPoints>0&&innerWidth<=1024);
+document.body.classList.toggle("touch-mode",touchInput);
+const keys={},settings=touchInput
+  ?{preset:"low",render:horizon.presetRange.low,sense:.5,volume:.7,shadows:0,ao:0,water:0,particles:0,vegetation:0,resolution:.65,clouds:false,mobs:1}
+  :{preset:"high",render:horizon.presetRange.high,sense:.5,volume:.7,shadows:2,ao:2,water:2,particles:2,vegetation:2,resolution:1,clouds:true,mobs:2},
+  state={playing:false,started:false,startQueued:false,loading:false,awaitingEntry:false,inventory:false,signEditor:false,summonModal:false,chemistry:false,periodic:false,shop:false,character:false,chat:false,devOpen:false,graphics:false,history:false,professor:false,scientificNotebook:false,researchTree:false,scienceStation:false,paused:false,gamemode:"survival",selected:0,left:false,right:false,target:null,breakKey:"",breakTime:0,cameraMode:0,day:.23,dayCount:1,lastFrame:performance.now(),fps:60,frames:0,fpsTime:0};
+let sprintMode=false,sprintTapPending=false,mobileCrouchToggle=false;
 state.attackAnim=0;state.offhandAnim=0;state.focusCooldown=0;state.combatTarget=null;state.combatTargetTime=0;
 const isCreative=()=>state.gamemode==="creative";
 let lastSpaceTapAt=0,creativeBreakCooldown=0;
@@ -1813,7 +1817,8 @@ function updateGamemodeHud(){
   chip.hidden=!creative;
   if(creative){
     chip.classList.toggle("flying",dev.fly);
-    chip.textContent=dev.fly?"CRIATIVO · Voando (Espaço×2 pousar)":"CRIATIVO · Espaço×2 voar";
+    const keyHint=touchInput?"↑×2":"Espaço×2";
+    chip.textContent=dev.fly?`CRIATIVO · Voando (${keyHint} pousar)`:`CRIATIVO · ${keyHint} voar`;
   }
 }
 function setGamemode(mode){
@@ -11874,9 +11879,17 @@ const playerInput=QuimiCraftInput.create({
   use:useOrPlace
 });
 function requestPointer(options){return playerInput.request(options)}
+function syncMobileToggles(){
+  const sprintBtn=$("mobileSprintBtn");
+  if(sprintBtn){sprintBtn.classList.toggle("pressed",!!sprintMode);sprintBtn.setAttribute("aria-pressed",String(!!sprintMode))}
+  const crouchBtn=$("mobileCrouchBtn");
+  if(crouchBtn){const active=!!mobileCrouchToggle||!!keys.ShiftLeft;crouchBtn.classList.toggle("pressed",active);crouchBtn.setAttribute("aria-pressed",String(active))}
+}
 function clearInput(){
   for(const key of Object.keys(keys))keys[key]=false;
   sprintTapPending=false;
+  mobileCrouchToggle=false;
+  syncMobileToggles();
   state.left=state.right=false;
   queuedPlacement=null;
   forwardChunks={x:0,z:0};
@@ -12905,6 +12918,7 @@ document.addEventListener("keyup",e=>{
   if(!isControlKey(e.code)||keys.ControlLeft||keys.ControlRight)return;
   if(sprintTapPending&&canToggleSprint()){
     sprintMode=!sprintMode;
+    syncMobileToggles();
     toast(sprintMode?"Modo corrida ativado":"Modo corrida desativado");
   }
   sprintTapPending=false;
@@ -12912,29 +12926,102 @@ document.addEventListener("keyup",e=>{
 document.addEventListener("mouseup",e=>{if(e.button===0&&!keys.KeyF)state.left=false});
 window.addEventListener("blur",clearInput);
 renderer.domElement.addEventListener("wheel",e=>{if(state.playing){e.preventDefault();chooseSlot(state.selected+(e.deltaY>0?1:-1))}},{passive:false});
+$("viewChip")?.addEventListener("click",()=>{if(state.playing&&!uiBlocking())cycleCamera()});
 document.querySelectorAll("[data-mobile-key]").forEach(button=>{
   const setPressed=pressed=>{keys[button.dataset.mobileKey]=pressed;button.classList.toggle("pressed",pressed)};
   button.addEventListener("pointerdown",event=>{event.preventDefault();button.setPointerCapture?.(event.pointerId);setPressed(true)});
   for(const eventName of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(eventName,()=>setPressed(false))
 });
 document.querySelectorAll("[data-mobile-action]").forEach(button=>{
-  const release=()=>{button.classList.remove("pressed");if(button.dataset.mobileAction==="attack")state.left=false;if(button.dataset.mobileAction==="jump")keys.Space=false};
+  const action=button.dataset.mobileAction;
+  const release=()=>{
+    if(action!=="sprint"&&action!=="crouch")button.classList.remove("pressed");
+    if(action==="attack")state.left=false;
+    if(action==="jump")keys.Space=false;
+    if(action==="crouch"&&button.dataset.holdMode==="true"){
+      button.dataset.holdMode="false";
+      keys.ShiftLeft=false;
+      syncMobileToggles();
+    }
+  };
   button.addEventListener("pointerdown",event=>{
-    event.preventDefault();if(!state.playing)return;button.classList.add("pressed");button.setPointerCapture?.(event.pointerId);
-    const action=button.dataset.mobileAction;
+    event.preventDefault();
+    if(action==="pause"){if(state.started&&!uiBlocking()&&!state.paused)showPause();return}
+    if(!state.playing)return;
+    if(action!=="sprint"&&action!=="crouch")button.classList.add("pressed");
+    button.setPointerCapture?.(event.pointerId);
     if(sleeping||(player.petrified>0||gasBlackout>0)&&action!=="inventory")return;
-    if(action==="jump"){keys.Space=true;jumpOrGlide()}
+    if(action==="jump"){
+      keys.Space=true;
+      if(isCreative()&&!riding&&!vehicles.current()){
+        const now=performance.now();
+        if(now-lastSpaceTapAt<350){
+          dev.fly=!dev.fly;lastSpaceTapAt=0;player.vel.y=0;player.fallStart=player.pos.y;
+          mobileCrouchToggle=false;keys.ShiftLeft=false;
+          updateGamemodeHud();syncMobileToggles();
+          toast(dev.fly?"Voo criativo ativado":"Voo criativo desativado");
+          return;
+        }
+        lastSpaceTapAt=now;
+      }
+      if(!dev.fly)jumpOrGlide();
+    }else if(action==="crouch"){
+      const holdDescend=dev.fly||transformations.flying()||player.inWater||riding||vehicles.current();
+      if(holdDescend){
+        mobileCrouchToggle=false;
+        button.dataset.holdMode="true";
+        keys.ShiftLeft=true;
+      }else{
+        mobileCrouchToggle=!mobileCrouchToggle;
+        keys.ShiftLeft=mobileCrouchToggle;
+        if(mobileCrouchToggle&&sprintMode)sprintMode=false;
+      }
+      syncMobileToggles();
+    }else if(action==="sprint"){
+      if(canToggleSprint()){
+        sprintMode=!sprintMode;
+        if(sprintMode&&mobileCrouchToggle){mobileCrouchToggle=false;keys.ShiftLeft=false}
+        syncMobileToggles();
+        toast(sprintMode?"Modo corrida ativado":"Modo corrida desativado");
+      }
+    }else if(action==="camera"){cycleCamera()}
+    else if(action==="chat"){openChat("")}
+    else if(action==="drop"){throwSelectedItem()}
     else if(action==="attack"){if(state.deckTarget?.kind==="deckBlock")breakDeckTarget();else if(riding)attackWithMount();else if(vehicles.current())vehicles.operate(state.target);else if(WEAPONS.has(selectedItem()))attackSelected(false);else state.left=true}
     else if(action==="use")useOrPlace();else if(action==="focus")useOffhandFocus();else if(action==="interact")interact();else if(action==="sample"&&!vehicles.current()&&!riding)collectScientificSample();else if(action==="vehicle")vehicleQuickAction();else if(action==="inventory")openInventory()
   });
   for(const eventName of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(eventName,release)
 });
 
-window.addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio*(+settings.resolution||1),1.6))});syncGraphicControls();applyGraphics();
+document.addEventListener("pointerdown",event=>{
+  if(event.pointerType!=="touch"||touchInput)return;
+  touchInput=true;
+  document.body.classList.add("touch-mode");
+  playerInput.useTouch?.();
+  syncMobileControls();
+  updateGamemodeHud();
+  updateCombatHint();
+},{capture:true,passive:true});
+
+function handleViewportResize(){
+  const w=innerWidth||1,h=innerHeight||1;
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  renderer.setSize(w,h);
+  renderer.setPixelRatio(Math.min(devicePixelRatio*(+settings.resolution||1),1.6));
+}
+window.addEventListener("resize",handleViewportResize);
+window.addEventListener("orientationchange",()=>{handleViewportResize();setTimeout(handleViewportResize,160)});
+if(window.visualViewport)window.visualViewport.addEventListener("resize",handleViewportResize);
+syncGraphicControls();applyGraphics();
 
 let bubbleClock=0,lastWorldSaveAt=0,wasNearLaboratory=false,mobileControlsVisible=false;
 function syncMobileControls(){
-  if(!touchInput)return;const visible=!!(state.playing&&!uiBlocking());if(visible===mobileControlsVisible)return;mobileControlsVisible=visible;$("mobileControls")?.classList.toggle("active",visible)
+  if(!touchInput)return;
+  const visible=!!(state.playing&&!uiBlocking());
+  if(visible===mobileControlsVisible)return;
+  mobileControlsVisible=visible;
+  $("mobileControls")?.classList.toggle("active",visible);
+  syncMobileToggles();
 }
 const colorNight=new THREE.Color(0x071326),colorDawn=new THREE.Color(0xd8795c),colorDay=new THREE.Color(0x8bc8e7),colorFog=new THREE.Color(),waterTint=new THREE.Color();
 const winterFog=new THREE.Color(0xc2d4e4),autumnFog=new THREE.Color(0xb78b69),rainFog=new THREE.Color(0x465a74),snowFog=new THREE.Color(0xb5c8d5),sunPos=new THREE.Vector3();

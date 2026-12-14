@@ -42,8 +42,18 @@ export class UIHud {
     const inv = this.game.inventory;
     this.el.quick.innerHTML = ['battery', 'almond_water', 'ration', 'cereal_bar', 'flare', 'molotov']
       .filter((id) => ITEMS[id].quick <= 3 || inv.count(id))
-      .map((id) => `<span class="${inv.count(id) ? '' : 'empty'}"><kbd>${ITEMS[id].quick}</kbd> ${ITEMS[id].name.split(' ')[0]} ×${inv.count(id)}</span>`)
+      .map((id) => `<span data-quick-id="${id}" class="${inv.count(id) ? '' : 'empty'}"><kbd>${ITEMS[id].quick}</kbd> ${ITEMS[id].name.split(' ')[0]} ×${inv.count(id)}</span>`)
       .join('');
+    if (!this._quickTapBound) {
+      this._quickTapBound = true;
+      this.el.quick.addEventListener('pointerdown', (e) => {
+        const slot = e.target.closest('[data-quick-id]');
+        if (!slot || this.game.state !== 'playing') return;
+        e.preventDefault();
+        e.stopPropagation();
+        useItem(this.game, slot.dataset.quickId);
+      });
+    }
   }
 
   /** Frestas do esconderijo. */

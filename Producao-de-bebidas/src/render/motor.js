@@ -435,11 +435,21 @@ export class Motor {
     const el = this.renderer.domElement;
     el.style.cursor = 'grab';
     const ptrs = new Map();
-    let arrastou = false, ultimoPinch = 0;
+    let arrastou = false, ultimoPinch = 0, ultimoCentro = null;
     el.addEventListener('pointerdown', (e) => {
       try { el.setPointerCapture(e.pointerId); } catch { /* ponteiro sintético */ }
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, button: e.button });
-      arrastou = false;
+      if (ptrs.size === 1) {
+        arrastou = false;
+      } else {
+        arrastou = true;
+        this._cancelarSegurar();
+        if (ptrs.size === 2) {
+          const [a, b] = [...ptrs.values()];
+          ultimoPinch = Math.hypot(a.x - b.x, a.y - b.y);
+          ultimoCentro = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 };
+        }
+      }
       this._holdDisparou = false;
       this._cancelarSegurar();
       if (ptrs.size === 1 && e.button === 0 && this.aoSegurar) {
@@ -486,8 +496,13 @@ export class Motor {
       } else if (ptrs.size === 2) {
         const [a, b] = [...ptrs.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (ultimoPinch) this.zoom(ultimoPinch / d);
+        const cx = (a.x + b.x) * 0.5, cy = (a.y + b.y) * 0.5;
+        if (ultimoPinch && d > 1) this.zoom(ultimoPinch / d);
+        if (ultimoCentro && !this.estacao?.explorador?.ativo) {
+          this.panar(cx - ultimoCentro.x, cy - ultimoCentro.y);
+        }
         ultimoPinch = d;
+        ultimoCentro = { x: cx, y: cy };
       }
     });
     const fim = (e) => {
@@ -495,7 +510,8 @@ export class Motor {
       const segurou = this._holdDisparou;
       this._cancelarSegurar();
       this._holdDisparou = false;
-      ptrs.delete(e.pointerId); if (ptrs.size < 2) ultimoPinch = 0;
+      ptrs.delete(e.pointerId);
+      if (ptrs.size < 2) { ultimoPinch = 0; ultimoCentro = null; }
       if (p && !arrastou && !segurou && e.type === 'pointerup') this.clique(e);
       if (ptrs.size === 0) el.style.cursor = this._hoverInfo ? 'pointer' : 'grab';
     };
@@ -531,7 +547,9 @@ export class Motor {
     if (!this.estacao || !this.aoClicar) return;
     const alvo = this.escolherAlvo(e.clientX, e.clientY);
     if (alvo) {
-      this.aoClicar(alvo.info, alvo.obj, { button: e.button, shiftKey: e.shiftKey, clientX: e.clientX, clientY: e.clientY });
+      this.aoClicar(alvo.info, alvo.obj, { button: e.button, shiftKey: e.shiftKey, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType });
+    } else if (this._hoverInfo || this._hoverAlvo) {
+      this.limparHover();
     }
   }
   atualizarCamera(dt) {

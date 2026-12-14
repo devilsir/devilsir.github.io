@@ -26,12 +26,15 @@ export const interactionsMethods = {
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.canvas.parentElement || this.canvas);
     window.addEventListener('resize', this.resize);
+    window.addEventListener('orientationchange', this.resize);
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
     this.canvas.addEventListener('pointermove', this.handlePointerMove);
     this.canvas.addEventListener('pointerup', this.handlePointerUp);
     this.canvas.addEventListener('pointercancel', this.handlePointerUp);
     this.canvas.addEventListener('pointerleave', this.handleViewportPointerLeave);
     window.addEventListener('pointermove', this.handleViewportPointerMove);
+    window.addEventListener('pointerup', this.handleViewportPointerEnd);
+    window.addEventListener('pointercancel', this.handleViewportPointerEnd);
     window.addEventListener('wheel', this.handleWheel, { passive: false, capture: true });
     document.addEventListener('visibilitychange', () => {
       this.clock.getDelta();
@@ -91,6 +94,11 @@ export const interactionsMethods = {
 
   handleViewportPointerMove(event) {
     if (!this.canvas || !this.buildViewportPointer) return;
+    if (event.pointerType === 'touch') {
+      this.buildViewportPointer.inside = false;
+      this.buildViewportPointer.pointerType = 'touch';
+      return;
+    }
     if (this.isUiInteractionTarget(event.target)) {
       this.buildViewportPointer.inside = false;
       return;
@@ -99,11 +107,18 @@ export const interactionsMethods = {
     const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
     this.buildViewportPointer.x = event.clientX;
     this.buildViewportPointer.y = event.clientY;
+    this.buildViewportPointer.pointerType = event.pointerType || 'mouse';
     this.buildViewportPointer.inside = inside;
   },
 
   handleViewportPointerLeave() {
     if (this.buildViewportPointer) this.buildViewportPointer.inside = false;
+  },
+
+  handleViewportPointerEnd(event) {
+    if (event?.pointerType === 'touch' || event?.type === 'pointercancel') {
+      this.handleViewportPointerLeave();
+    }
   },
 
   processCleanHit(hit) {

@@ -502,7 +502,7 @@ const Greenhouse = (() => {
 
       tableHTML = `
         <div class="punnett-inspector" id="punnett-inspector">
-          <span class="pi-hint">Passe o mouse (ou foque) em uma célula do quadro para rastrear os gametas de origem e o fenótipo resultante.</span>
+          <span class="pi-hint">Toque, passe o mouse ou foque em uma célula do quadro para rastrear os gametas de origem e o fenótipo resultante.</span>
         </div>
         <div class="table-scroll">
           <table class="punnett size-${Math.max(sq.rows.length, sq.cols.length)}" id="punnett-table">
@@ -612,10 +612,12 @@ const Greenhouse = (() => {
         <h4>Estatística Acumulada deste Par <span class="mono muted">(N = ${bucket.total} mudas em ${bucket.crosses} cruzamento(s))</span></h4>
         <button class="btn btn-ghost btn-small" id="sb-clear-stats">Zerar estatísticas</button>
       </div>
-      <table class="obs-table">
-        <thead><tr><th>Fenótipo</th><th>Esperado (Mendel)</th><th>Observado</th><th>Desvio</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
+      <div class="table-scroll">
+        <table class="obs-table">
+          <thead><tr><th>Fenótipo</th><th>Esperado (Mendel)</th><th>Observado</th><th>Desvio</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
       <p class="small muted" style="margin:6px 0 0">Total geral no Sandbox: <b class="mono">${sb.totalSeedlings}</b> mudas em <b class="mono">${sb.totalCrosses}</b> cruzamentos. Quanto maior o N, mais o observado converge para Mendel!</p>
     </div>`;
   }
@@ -901,6 +903,10 @@ const Greenhouse = (() => {
         if (cell) highlightCell(cell);
       });
       pTable.addEventListener('focusin', e => {
+        const cell = e.target.closest('td.pc');
+        if (cell) highlightCell(cell);
+      });
+      pTable.addEventListener('click', e => {
         const cell = e.target.closest('td.pc');
         if (cell) highlightCell(cell);
       });

@@ -420,3 +420,13 @@
   .profile-screen { overflow: clip; }
   .profile-form { overflow: visible; }
 }
+
+@media (pointer: coarse), (max-width: 740px) {
+  .runner-appearance-field select {
+    font-size: 16px;
+  }
+  .runner-appearance-reset {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

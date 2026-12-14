@@ -10,6 +10,7 @@ import { rt, $ } from './runtime.js';
 import { setState, beginPlay } from './flow.js';
 import { startDeath, updateDying, updateRemembering } from './death.js';
 import { findInteractable } from './interact.js';
+import { syncTouchControls } from './input.js';
 import { updateSociety } from '../game/factions/behavior.js';
 import { entityFx } from '../game/settings.js';
 import { updateThreatHud, hideThreatHud } from '../game/ui/threat.js';
@@ -148,6 +149,7 @@ function updatePlaying(dt, level) {
   u.uDamage.value = Math.max(0, u.uDamage.value - dt * 1.5);
   u.uGlitch.value = Math.max(0, u.uGlitch.value - dt * 1.5);
   game.ui.updateHUD(p);
+  syncTouchControls();
 }
 
 /** Miniatura do quadro atual (para os slots de save). */
@@ -228,7 +230,10 @@ export function step(dt, render = true) {
     default:
       break;
   }
-  if (rt.state !== 'playing') hideThreatHud();
+  if (rt.state !== 'playing') {
+    hideThreatHud();
+    syncTouchControls();
+  }
   game.world.update(dt);
   game.ui.update(dt);
   game.creative.update(dt);
@@ -253,12 +258,28 @@ export function step(dt, render = true) {
   }
 }
 
+let rafId = 0;
+
 function frame(timestamp) {
-  requestAnimationFrame(frame);
+  rafId = 0;
+  if (document.hidden) return;
+  rafId = requestAnimationFrame(frame);
   timer.update(timestamp);
   step(Math.min(timer.getDelta(), 0.05));
 }
 
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  } else if (!rafId) {
+    timer.reset?.();
+    rafId = requestAnimationFrame(frame);
+  }
+});
+
 export function startLoop() {
-  requestAnimationFrame(frame);
+  if (!document.hidden && !rafId) rafId = requestAnimationFrame(frame);
 }

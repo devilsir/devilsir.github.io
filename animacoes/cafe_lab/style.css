@@ -13,8 +13,14 @@
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
   background: radial-gradient(ellipse at 50% 0%, #422b20 0, transparent 62%);
 }
+button, input, select, a, label, summary, canvas { -webkit-tap-highlight-color: transparent; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
@@ -234,8 +240,40 @@ dd { margin-top: 3px; font-variant-numeric: tabular-nums; font-weight: 690; }
 .molar-calculations a { color: var(--accent); }
 .comparing .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; }
 .comparing .mass-concentration { font-size: 1.45rem; }
-#c { display: block; width: max(800px, 100%); height: auto; background: #2b1f1c; touch-action: pan-x pan-y; user-select: none; }
-#outros-experimentos { margin: 16px 0 24px; border: 1px solid var(--line); border-radius: 16px; overflow: auto; }
+#c { display: block; width: max(800px, 100%); height: auto; background: #2b1f1c; touch-action: none; user-select: none; -webkit-user-select: none; }
+#outros-experimentos { margin: 16px 0 24px; }
+.canvas-stage { border: 1px solid var(--line); border-radius: 16px; overflow: auto; background: #2b1f1c; }
+.canvas-touch-controls { display: none; margin-top: 12px; }
+.touch-panel { padding: 14px; display: grid; gap: 12px; }
+.touch-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.touch-seg { padding: 3px; }
+.touch-seg button {
+  min-height: 40px;
+  min-width: 64px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 700;
+}
+.touch-seg button[aria-pressed="true"] { background: #e7ad79; color: #2c1b13; }
+.touch-sliders-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.touch-sliders-grid .range { margin-top: 0; }
+.touch-summary { font-size: .84rem; line-height: 1.4; color: #ffe1c6; padding-top: 8px; border-top: 1px solid var(--line); }
+.touch-badge { font-size: .84rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.touch-titu-actions { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.touch-hold-btn {
+  min-height: 48px;
+  font-size: .95rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-hold-btn.holding { background: #ffd5a8; color: #1b1210; transform: scale(.99); }
+.touch-reset-btn { min-height: 48px; min-width: 88px; font-size: .88rem; }
 .titration-jump {
   display: inline-block;
   margin-top: 13px;
@@ -308,44 +346,72 @@ dd { margin-top: 3px; font-variant-numeric: tabular-nums; font-weight: 690; }
     .comparing .recipe { grid-row: span 4; grid-template-rows: subgrid; }
   }
 }
+@media (max-width: 840px), (pointer: coarse) and (max-width: 1024px) {
+  .canvas-stage { overflow: hidden; }
+  #c { width: 100%; height: auto; touch-action: none; }
+  .canvas-touch-controls { display: block; }
+}
 @media (max-width: 600px) {
   .topbar, main { width: calc(100% - 24px); }
   .topbar { padding: 12px 0; display: block; }
-  nav { margin-top: 9px; justify-content: space-between; }
-  nav button { padding: 8px; font-size: .81rem; }
-  .experiment-heading { align-items: start; flex-direction: column; margin: 20px 0 14px; }
+  nav { margin-top: 9px; justify-content: space-between; gap: 6px; }
+  nav button { padding: 9px 10px; min-height: 44px; font-size: .84rem; }
+  .experiment-heading { align-items: start; flex-direction: column; margin: 18px 0 14px; }
   .recipe { grid-template-columns: minmax(0, 1fr); grid-template-areas: "heading" "controls" "scene" "results"; }
-  .comparing .recipe { gap: 7px; }
-  #receitas.comparing { gap: 8px; }
-  .comparing .card { border-radius: 11px; }
-  .comparing .controls, .comparing .results { padding: 8px; }
-  .comparing .apparatus-heading { padding: 8px 7px 3px; min-height: 58px; }
-  .comparing .apparatus-heading h3 { font-size: .83rem; }
-  .comparing .apparatus-heading p, .comparing .range small { font-size: .69rem; }
-  .comparing .recipe-field select { font-size: .82rem; }
-  .comparing .temperature-toggle { font-size: .72rem; }
-  .comparing .temperature-range { padding-inline: 4px; column-gap: 3px; }
-  .comparing .clock-note { font-size: .62rem; }
-  .comparing .range label { font-size: .75rem; }
+  #receitas.comparing { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .comparing .recipe { grid-row: auto; grid-template-rows: auto; gap: 10px; }
+  .comparing .card { border-radius: 14px; }
+  .comparing .controls, .comparing .results { padding: 14px; }
+  .comparing .apparatus-heading { padding: 12px 12px 6px; min-height: auto; }
+  .comparing .apparatus-heading h3 { font-size: .95rem; }
+  .comparing .apparatus-heading p, .comparing .range small { font-size: .78rem; }
+  .comparing .recipe-field select { font-size: 1rem; }
+  .comparing .temperature-toggle { font-size: .86rem; min-height: 40px; }
+  .comparing .temperature-range { padding-inline: 8px; column-gap: 6px; }
+  .comparing .clock-note { font-size: .72rem; }
+  .comparing .range label { font-size: .86rem; }
   .comparing .range small { margin-left: 0; }
-  .comparing .range output { font-size: .74rem; }
-  .comparing .control-hint { min-height: 3.1em; font-size: .7rem; }
-  .comparing .ingredient-button { padding: 5px 4px; font-size: .71rem; }
-  .comparing .dose-actions p { font-size: .67rem; }
+  .comparing .range output { font-size: .84rem; }
+  .comparing .control-hint { min-height: 0; font-size: .78rem; }
+  .comparing .ingredient-button { padding: 9px 12px; min-height: 42px; font-size: .84rem; }
+  .comparing .dose-actions p { font-size: .76rem; }
   .comparing .water-readings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .comparing .water-readings div { padding: 5px 2px; }
+  .comparing .water-readings div { padding: 8px 4px; }
   .comparing .water-readings div:nth-child(3) { border-left: 0; }
   .comparing .water-readings div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .comparing .timing-readings { grid-template-columns: minmax(0, 1fr); }
-  .comparing .timing-readings div + div { border-left: 0; padding-top: 0; }
-  .comparing .water-readings dt, .comparing .metrics dt { font-size: .66rem; }
-  .comparing .water-readings dd { font-size: .74rem; }
-  .comparing .pour-button { padding-inline: 2px; font-size: .76rem; }
-  .comparing .mass-concentration { font-size: 1.1rem; }
-  .comparing .molar-reading, .comparing .molar-ratio dd { font-size: .72rem; }
-  .metrics, .comparing .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .comparing .metrics dt { min-height: 2.65em; }
-  .comparing .mass-concentration { min-height: 2.25em; }
+  .comparing .timing-readings div + div { border-left: 0; padding-top: 4px; }
+  .comparing .water-readings dt, .comparing .metrics dt { font-size: .76rem; }
+  .comparing .water-readings dd { font-size: .86rem; }
+  .comparing .pour-button { padding: 10px 12px; min-height: 44px; font-size: .88rem; }
+  .comparing .mass-concentration { font-size: 1.35rem; min-height: 0; }
+  .comparing .molar-reading, .comparing .molar-ratio dd { font-size: .8rem; }
+  .metrics, .comparing .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+  .comparing .metrics dt { min-height: 0; }
   .comparing .molar-ratio dt { min-height: 0; }
   .compare-actions { flex-wrap: wrap; }
+  .touch-sliders-grid { grid-template-columns: minmax(0, 1fr); }
+  .pour-button, .reset, .ingredient-button, .quiz-actions button { min-height: 44px; }
+  .segments span { padding: 10px 8px; }
+  .quiz-options label { min-height: 44px; align-items: center; }
+  select, .quantity input, .quiz-card input[type=text] { font-size: 16px; min-height: 40px; }
+  .range input[type=range] { min-height: 36px; }
+}
+@media (max-width: 390px) {
+  .metrics, .comparing .metrics { grid-template-columns: minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  .range input[type=range] { min-height: 36px; }
+  .pour-button, .reset, .ingredient-button, nav button, .quiz-actions button { min-height: 42px; }
+}
+@media (max-height: 500px) {
+  .topbar { min-height: 48px; padding: 6px 0; display: flex; }
+  nav { margin-top: 0; }
+  nav button { min-height: 36px; padding: 6px 10px; font-size: .8rem; }
+  .experiment-heading { margin: 10px 0 8px; gap: 8px; }
+  h1 { font-size: clamp(1.4rem, 3.8vw, 2rem); }
+  .experiment-heading p { margin-top: 4px; font-size: .84rem; }
+  #outros-experimentos { margin: 8px 0 14px; }
+  .touch-panel { padding: 10px; gap: 8px; }
+  .touch-sliders-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
 }

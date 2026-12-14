@@ -8,5 +8,5 @@ html,body{width:100%;height:100%;display:block;margin:0;overflow:hidden}#game-sh
 @media(min-width:701px){.rpg-bag-board .cs-slot-grid{grid-template-columns:repeat(12,minmax(0,1fr))}.rpg-roster .cs-slot{height:auto!important;min-height:0!important;aspect-ratio:1}.rpg-roster .cs-slot img{width:72%;height:72%;max-width:49px;max-height:49px}}
 .rpg-gear button.empty img{opacity:.32;filter:grayscale(1)}.rpg-roster-panel .cs-close{border:1px solid #6f7e73!important;border-radius:2px!important;background:#0b1820!important;color:#dfd2b2!important}
 
-@media(max-width:700px){#mobile{bottom:145px}}
+@media(max-width:700px){#mobile{bottom:calc(138px + env(safe-area-inset-bottom,0px))}}
 .rpg-detail #cs-upgrade{display:block;width:100%;margin:10px 0 6px}.rpg-roster .cs-slot{align-self:stretch;height:100%!important;min-height:0!important}

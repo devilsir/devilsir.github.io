@@ -96,6 +96,7 @@
     resize(){const rect=this.canvas.getBoundingClientRect();if(rect.width<2)return;this.dpr=Math.min(window.devicePixelRatio||1,2);this.cssWidth=rect.width;this.cssHeight=rect.width*(this.logicalHeight/this.logicalWidth);const w=Math.max(1,Math.round(this.cssWidth*this.dpr)),h=Math.max(1,Math.round(this.cssHeight*this.dpr));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}this.ctx.setTransform(w/this.logicalWidth,0,0,h/this.logicalHeight,0,0);}
     begin(){this.resize();this.ctx.setTransform(this.canvas.width/this.logicalWidth,0,0,this.canvas.height/this.logicalHeight,0,0);}
     point(event){const rect=this.canvas.getBoundingClientRect();return{x:C.util.clamp((event.clientX-rect.left)/rect.width*this.logicalWidth,0,this.logicalWidth),y:C.util.clamp((event.clientY-rect.top)/rect.height*this.logicalHeight,0,this.logicalHeight)};}
+    touchHitRadius(event,baseLogical=24){const isTouch=(event&&event.pointerType&&event.pointerType!=='mouse')||window.matchMedia('(pointer: coarse)').matches;if(!isTouch)return baseLogical;const rect=this.canvas.getBoundingClientRect();const cssW=rect.width||this.cssWidth||this.logicalWidth;const scale=Math.max(0.2,cssW/this.logicalWidth);return Math.max(baseLogical,Math.min(68,24/scale));}
   };
 
   C.downloadText=(filename,text,type='application/json')=>{const blob=new Blob([text],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),500);};

@@ -2,23 +2,23 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#080510">
-  <meta name="description" content="Explore um RPG de fantasia em que a entidade GPT se dividiu em fragmentos. Conheça personagens e descubra uma disputa pelo controle da realidade.">
+  <meta name="description" content="Em um mundo dividido pela ruptura de uma entidade, explore cenários de fantasia, encontre aliados e decida o rumo da sua jornada.">
   <title>GPT World: A Voz Partida — RPG de fantasia</title>
   <link rel="canonical" href="https://devilsir.github.io/GPT%20World/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_BR">
   <meta property="og:site_name" content="Central de Projetos">
   <meta property="og:title" content="GPT World: A Voz Partida — RPG de fantasia">
-  <meta property="og:description" content="Explore um RPG de fantasia em que a entidade GPT se dividiu em fragmentos. Conheça personagens e descubra uma disputa pelo controle da realidade.">
+  <meta property="og:description" content="Em um mundo dividido pela ruptura de uma entidade, explore cenários de fantasia, encontre aliados e decida o rumo da sua jornada.">
   <meta property="og:url" content="https://devilsir.github.io/GPT%20World/">
   <meta property="og:image" content="https://devilsir.github.io/capas-projetos/gpt-world.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="GPT World: A Voz Partida — RPG de fantasia">
-  <meta name="twitter:description" content="Explore um RPG de fantasia em que a entidade GPT se dividiu em fragmentos. Conheça personagens e descubra uma disputa pelo controle da realidade.">
+  <meta name="twitter:description" content="Em um mundo dividido pela ruptura de uma entidade, explore cenários de fantasia, encontre aliados e decida o rumo da sua jornada.">
   <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/gpt-world.jpg">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/GPT%20World/#webpage","url":"https://devilsir.github.io/GPT%20World/","name":"GPT World: A Voz Partida — RPG de fantasia","description":"Explore um RPG de fantasia em que a entidade GPT se dividiu em fragmentos. Conheça personagens e descubra uma disputa pelo controle da realidade.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/gpt-world.jpg"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/GPT%20World/#webpage","url":"https://devilsir.github.io/GPT%20World/","name":"GPT World: A Voz Partida — RPG de fantasia","description":"Em um mundo dividido pela ruptura de uma entidade, explore cenários de fantasia, encontre aliados e decida o rumo da sua jornada.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/gpt-world.jpg"}}</script>
   <link rel="stylesheet" href="./styles.css?v=20261201-overhaul-v5">
 <link rel="preload" as="script" href="./js/game.bundle.js?v=20261201-overhaul-v5">
 
@@ -31,7 +31,7 @@
       <div class="loading-track"><span id="loading-bar"></span></div>
     </div>
 
-    <section id="title-screen" class="screen title-screen active" aria-label="Menu principal">
+    <section id="title-screen" class="screen title-screen active" aria-label="Menu principal" data-nosnippet>
       <div class="title-atmosphere" aria-hidden="true">
         <div class="black-sun"><span></span></div>
         <div class="rune-orbit rune-orbit-a"></div>
@@ -94,7 +94,7 @@
       </div>
     </section>
 
-    <section id="route-screen" class="screen route-screen" aria-label="Escolha de caminho">
+    <section id="route-screen" class="screen route-screen" aria-label="Escolha de caminho" data-nosnippet>
       <header class="route-header">
         <p class="eyebrow">O fragmento exige um mestre</p>
         <h2>Quem escreverá a realidade?</h2>
@@ -103,12 +103,12 @@
       <div class="route-grid">
         <button class="route-card lucas-card" data-route="lucas">
           <img id="route-lucas" alt="Lucas">
-          <span class="route-card-copy"><small>Caminho de Lucas</small><strong>Ordem Impossível</strong><em>Precisão • Barreira • Controle</em><q>Se a realidade falha, ela deve ser corrigida.</q></span>
+          <span class="route-card-copy" data-nosnippet><small>Caminho de Lucas</small><strong>Ordem Impossível</strong><em>Precisão • Barreira • Controle</em><q>Se a realidade falha, ela deve ser corrigida.</q></span>
         </button>
         <div class="route-fracture" aria-hidden="true"><i></i><span>OU</span><i></i></div>
         <button class="route-card timbo-card" data-route="timbo">
           <img id="route-timbo" alt="Timbó">
-          <span class="route-card-copy"><small>Caminho de Timbó</small><strong>Vontade Absoluta</strong><em>Dominação • Sangue • Ruptura</em><q>Liberdade é só o intervalo entre dois mestres.</q></span>
+          <span class="route-card-copy" data-nosnippet><small>Caminho de Timbó</small><strong>Vontade Absoluta</strong><em>Dominação • Sangue • Ruptura</em><q>Liberdade é só o intervalo entre dois mestres.</q></span>
         </button>
       </div>
       <button class="text-button route-back" data-action="back-title">Voltar</button>
@@ -189,7 +189,7 @@
       <main class="world-frame">
         <canvas id="world-canvas" width="960" height="540" tabindex="0" aria-label="Mapa explorável"></canvas>
         <div id="weather-layer" class="weather-layer" aria-hidden="true"></div>
-        <div id="interaction-prompt" class="interaction-prompt" hidden><kbd>E</kbd><span>Interagir</span></div>
+        <button type="button" id="interaction-prompt" class="interaction-prompt" hidden><kbd>E</kbd><span>Interagir</span></button>
         <aside class="minimap-panel"><canvas id="minimap-canvas" width="180" height="112"></canvas><span id="minimap-label">Refúgio de Vidro</span></aside>
         <aside id="tower-hud" class="tower-hud" hidden>
           <div class="tower-hud-title"><small>TORRE DA CARNE</small><strong id="tower-hud-floor">ANDAR 1</strong></div>

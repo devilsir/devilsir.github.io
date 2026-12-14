@@ -906,7 +906,9 @@
   .modal:has(.city-atlas-toolbar) {
     width: min(1400px, 96vw);
     height: 94vh;
+    height: 94dvh;
     max-height: 94vh;
+    max-height: 94dvh;
   }
   .modal:has(.city-atlas-toolbar) .modal-body {
     display: grid;

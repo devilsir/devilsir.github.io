@@ -434,7 +434,7 @@ export class UI {
     const btEsqToggle = h(
       'button',
       {
-        class: 'hud-bt',
+        class: 'hud-bt hud-bt-esq',
         type: 'button',
         'aria-pressed': String(esqFechado),
         title: esqFechado ? 'Expandir painel de controles' : 'Recolher painel de controles para ampliar a cena 3D',
@@ -444,7 +444,7 @@ export class UI {
       h('span', {}, esqFechado ? 'Mostrar controles' : 'Ampliar 3D'),
     );
 
-    const barra = h('div', { class: 'hud-barra', role: 'toolbar', 'aria-label': 'Ferramentas rápidas da cena 3D' }, btEsqToggle, h('span', { class: 'hud-sep', 'aria-hidden': 'true' }));
+    const barra = h('div', { class: 'hud-barra', role: 'toolbar', 'aria-label': 'Ferramentas rápidas da cena 3D' }, btEsqToggle, h('span', { class: 'hud-sep hud-sep-esq', 'aria-hidden': 'true' }));
 
     barra.append(
       h(

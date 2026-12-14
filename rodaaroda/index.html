@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0451ca">
   <meta name="color-scheme" content="dark">
   <title>Roda a Roda — Jogo educativo de palavras e vocabulário</title>
@@ -202,6 +202,7 @@
       <aside class="host-zone" aria-label="Apresentador e roda">
         <div class="host-stage">
           <div class="host-label">PERSONAGEM</div>
+          <button id="toggleHost3dButton" class="host-toggle-3d" type="button" aria-expanded="true" aria-label="Recolher ou mostrar apresentador 3D">OCULTAR 3D</button>
           <div id="viewer" class="viewer" aria-label="Modelo 3D do personagem.">
             <div id="loadingOverlay" class="loading-overlay">
               <div class="loading-spinner"></div>
@@ -220,7 +221,7 @@
 
         <div class="wheel-stage">
           <div class="wheel-pointer" aria-hidden="true"></div>
-          <canvas id="wheelCanvas" width="720" height="720" aria-label="Roda de prêmios"></canvas>
+          <canvas id="wheelCanvas" width="720" height="720" role="button" tabindex="0" aria-label="Roda de prêmios — toque para girar"></canvas>
           <div class="wheel-floor"></div>
         </div>
       </aside>

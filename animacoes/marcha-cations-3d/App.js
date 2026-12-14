@@ -16,6 +16,13 @@ const STAGE_TO_STANZA_ID = {
     'grupo-4': 'estrofe-5',
     'grupo-5': 'estrofe-6',
 };
+function isTouchMobileDevice() {
+    if (typeof window === 'undefined')
+        return false;
+    const coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    return coarse || mobileUa || (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024);
+}
 export default function App() {
     const [appMode, setAppMode] = useState('livre');
     // Modo Livre state
@@ -35,7 +42,7 @@ export default function App() {
     const [molecularLensOpen, setMolecularLensOpen] = useState(false);
     const [cobaltFilterOverride, setCobaltFilterOverride] = useState(null);
     const [selectedFlameElement, setSelectedFlameElement] = useState('auto');
-    const [dofEnabled, setDofEnabled] = useState(true);
+    const [dofEnabled, setDofEnabled] = useState(() => !isTouchMobileDevice());
     const [dockCollapsed, setDockCollapsed] = useState(false);
     const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
     const activeStanza = useMemo(() => getStanzaById(activeStanzaId), [activeStanzaId]);
@@ -113,6 +120,8 @@ export default function App() {
             return;
         const intervalMs = 100;
         const timer = window.setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden)
+                return;
             const isSpeaking = voiceEnabled && labAudio.isCurrentlySpeaking();
             if (appMode === 'poema') {
                 setPoemProgress((prev) => {
@@ -167,6 +176,7 @@ export default function App() {
     const handleChangeAppMode = useCallback((nextMode) => {
         if (nextMode === appMode)
             return;
+        labAudio.markUserGesture();
         labAudio.stopSpeech(true);
         setCobaltFilterOverride(null);
         setAppMode(nextMode);
@@ -189,6 +199,7 @@ export default function App() {
         }
     }, [appMode, activeStanzaId, poemProgress, activeStageId]);
     const handleSelectStage = useCallback((stageId) => {
+        labAudio.markUserGesture();
         labAudio.stopSpeech(true);
         if (appMode === 'poema') {
             const mappedStanzaId = STAGE_TO_STANZA_ID[stageId] ?? 'estrofe-1';
@@ -213,6 +224,7 @@ export default function App() {
         labAudio.playCrystalChime();
     }, [appMode]);
     const handleSelectStanza = useCallback((stanzaId, initialProgress = 0.02) => {
+        labAudio.markUserGesture();
         labAudio.stopSpeech(true);
         const target = getStanzaById(stanzaId);
         setActiveStanzaId(target.id);
@@ -241,6 +253,7 @@ export default function App() {
         }
     }, [appMode, activeStanzaId, activeStageId, handleSelectStanza, handleSelectStage]);
     const handleTogglePlay = useCallback(() => {
+        labAudio.markUserGesture();
         setIsPlaying((prev) => {
             if (prev) {
                 labAudio.stopSpeech(true);
@@ -378,20 +391,25 @@ export default function App() {
         }
     }, [activeStage.groupNumber, progress]);
     const handleToggleVoice = useCallback(() => {
+        labAudio.markUserGesture();
         setVoiceEnabled((prev) => {
             const next = !prev;
             labAudio.setVoiceEnabled(next);
+            if (next) {
+                labAudio.stopSpeech(true);
+            }
             return next;
         });
     }, []);
     const handleToggleSound = useCallback(() => {
+        labAudio.markUserGesture();
         setSoundEnabled((prev) => {
             const next = !prev;
             labAudio.setSoundEnabled(next);
             return next;
         });
     }, []);
-    return (React.createElement("main", { className: "relative w-screen h-screen overflow-hidden bg-[#0B0A08] select-none" },
+    return (React.createElement("main", { className: "relative w-screen h-screen marcha-root overflow-hidden bg-[#0B0A08] select-none" },
         React.createElement(LabScene3D, { appMode: appMode, poemDirectives: poemDirectives, activeStageId: effectiveStageId, progress: appMode === 'poema' ? poemProgress : progress, isPlaying: isPlaying, playbackSpeed: playbackSpeed, cameraPreset: cameraPreset, molecularLensOpen: molecularLensOpen, cobaltFilterEnabled: cobaltFilterEnabled, cobaltFilterOverride: cobaltFilterOverride, selectedFlameElement: selectedFlameElement, dofEnabled: dofEnabled, onSelectStage: handleSelectStage, onInjectReagentBoost: handleInjectReagentBoost }),
         React.createElement(CinematicOverlay, { appMode: appMode, activeStanza: activeStanza, poemProgress: poemProgress, poemDirectives: poemDirectives, poemSheetOpen: poemSheetOpen, activeStage: activeStage, metrics: metrics, isPlaying: isPlaying, playbackSpeed: playbackSpeed, autoAdvance: autoAdvance, voiceEnabled: voiceEnabled, soundEnabled: soundEnabled, cameraPreset: cameraPreset, molecularLensOpen: molecularLensOpen, cobaltFilterEnabled: cobaltFilterEnabled, selectedFlameElement: selectedFlameElement, dofEnabled: dofEnabled, dockCollapsed: dockCollapsed, onChangeAppMode: handleChangeAppMode, onSelectStage: handleSelectStage, onSelectStanza: handleSelectStanza, onTogglePoemSheet: handleTogglePoemSheet, onTogglePlay: handleTogglePlay, onChangePlaybackSpeed: setPlaybackSpeed, onPrevStage: handlePrev, onNextStage: handleNext, onScrubProgress: handleScrubProgress, onInjectReagentBoost: handleInjectReagentBoost, onResetStage: handleResetCurrent, onChangeCameraPreset: handleChangeCameraPreset, onToggleMolecularLens: handleToggleMolecularLens, onToggleCobaltFilter: handleToggleCobaltFilter, onSelectFlameElement: handleSelectFlameElement, onToggleDof: () => setDofEnabled((d) => !d), onToggleVoice: handleToggleVoice, onToggleSound: handleToggleSound, onToggleAutoAdvance: () => setAutoAdvance((a) => !a), onToggleDockCollapsed: () => setDockCollapsed((c) => !c), onOpenGuideModal: () => setIsGuideModalOpen(true) }),
         React.createElement(AnalyticalGuideModal, { isOpen: isGuideModalOpen, onClose: () => setIsGuideModalOpen(false), activeStageId: effectiveStageId, onSelectStage: (id) => {

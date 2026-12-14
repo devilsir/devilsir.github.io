@@ -249,7 +249,8 @@
             ctx.clearRect(0, 0, preview.width, preview.height);
             ctx.drawImage(image, 0, 0);
           }
-          V.$("#profile-character-help").textContent = count === 2 ? "Escolha dois personagens. A ordem de sele\xE7\xE3o define jogador 1 (WASD) e jogador 2 (setas). Clique de novo para desmarcar." : "Escolha o personagem do jogador 1.";
+          const isTouchDevice = window.matchMedia?.("(pointer: coarse), (hover: none)")?.matches;
+          V.$("#profile-character-help").textContent = count === 2 ? (isTouchDevice ? "Escolha dois personagens. No celular/tablet, arraste em cada tela para mover J1 e J2 (para melhor experi\xEAncia em dupla, use teclado f\xEDsico ou jogue em Uma pessoa)." : "Escolha dois personagens. A ordem de sele\xE7\xE3o define jogador 1 (WASD) e jogador 2 (setas). Clique de novo para desmarcar.") : "Escolha o personagem do jogador 1.";
           V.$$("[data-profile-character]").forEach((b) => {
             const i = selected.indexOf(b.dataset.profileCharacter);
             b.classList.toggle("selected", i >= 0);

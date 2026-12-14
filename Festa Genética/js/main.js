@@ -169,7 +169,13 @@ const App = (() => {
   }
 
   function bindGlobalEvents() {
-    document.addEventListener('pointerdown', () => AudioEngine.unlock(), { once: true });
+    const unlockEvents = ['touchstart', 'pointerdown', 'click', 'keydown'];
+    const tryUnlockAudio = () => {
+      if (AudioEngine.unlock()) {
+        unlockEvents.forEach(ev => document.removeEventListener(ev, tryUnlockAudio, true));
+      }
+    };
+    unlockEvents.forEach(ev => document.addEventListener(ev, tryUnlockAudio, { capture: true, passive: true }));
     document.addEventListener('click', e => {
       const btn = e.target.closest('button:not([disabled])');
       if (btn && !btn.dataset.pickPheno && !btn.dataset.pickGeno && !btn.dataset.plantId && !btn.dataset.invPlant) {
