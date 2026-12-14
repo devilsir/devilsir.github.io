@@ -597,109 +597,18 @@
 /* a pessoa recebe luz de cima */
 #credits .creditBtn.isFocus .cFig{filter:brightness(1.1) contrast(1.03) drop-shadow(0 -3px 8px rgba(255,236,200,.55))}
 
-/* Native viewport on phones: do not scale credits with the game board. */
-body.creditsMobile .mobileRotateOverlay { display:none!important }
-body.creditsMobile .viewport { visibility:hidden }
-#credits.creditsMobilePanel {
-  position:fixed;inset:0;z-index:20000;width:auto;height:auto;
-  overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
-  padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
-    max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
-  background:radial-gradient(ellipse at 50% 0,#38213d,#110c16 70%);
+/* Mobile: fit the original stage without restyling its contents. */
+body.creditsFit .viewport { overflow:hidden!important }
+body.creditsFit #stage {
+  position:absolute!important;
+  left:var(--stage-left,0px)!important;
+  top:var(--stage-top,0px)!important;
+  transform-origin:top left!important;
 }
-#credits.creditsMobilePanel > .bg,
-#credits.creditsMobilePanel :is(.cGrade,.cGlassSweep,.cRays,.cFloorGlow,.cDim,.cDust,.cVignette,.cGrain,.cBar,.cLantern,.cFlare,.cBeam,.cPool,.cSpot,.cShadow,.cFoot,.cDosHalo,.cDosRing) { display:none }
-#credits.creditsMobilePanel *,
-#credits.creditsMobilePanel *::before,
-#credits.creditsMobilePanel *::after { animation:none!important }
-#credits.creditsMobilePanel #creditsBack {
-  position:relative!important;inset:auto!important;width:44px!important;height:44px!important;
-  display:block;margin:0 0 4px;
-}
-#credits.creditsMobilePanel .creditTitle {
-  position:relative;inset:auto;width:auto;height:auto;margin:0 0 16px;
-  pointer-events:none;transform:none;
-}
-#credits.creditsMobilePanel .cTitleWord { font-size:clamp(34px,9vw,50px);line-height:1 }
-#credits.creditsMobilePanel .cEyebrow { font-size:10px }
-#credits.creditsMobilePanel .cHint {
-  position:static;width:auto;transform:none;margin:10px 0 0;
-  font:13px/1.35 Arial,sans-serif;letter-spacing:normal;
-}
-#credits.creditsMobilePanel .creditBox {
-  position:relative!important;inset:auto!important;width:auto!important;height:auto!important;
-  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
-  max-width:620px;margin:0 auto;overflow:visible!important;
-}
-#credits.creditsMobilePanel .creditBtn {
-  position:relative!important;inset:auto!important;width:auto!important;height:auto!important;
-  min-width:0;min-height:44px;padding:8px 8px 10px;
-  border:1px solid rgba(244,211,154,.22);border-radius:14px;
-  background:linear-gradient(165deg,#443048,#201727);
-}
-#credits.creditsMobilePanel .cRig { position:static;display:block;inset:auto }
-#credits.creditsMobilePanel .cRig > :is(.cFig,.cPlate) {
-  position:static;inset:auto;display:block;width:auto;height:auto;transform:none;
-}
-#credits.creditsMobilePanel .cFig img {
-  display:block;width:100%;height:clamp(86px,25vh,170px);object-fit:contain;
-  position:static;transform:none;filter:none;
-}
-#credits.creditsMobilePanel .cPlate :is(b,em) {
-  display:block;white-space:normal;overflow-wrap:anywhere;font:600 13px/1.25 Arial,sans-serif;
-}
-#credits.creditsMobilePanel .cPlate em { font-size:11px;margin-top:3px }
-#credits.creditsMobilePanel .cPlate::before { display:none }
-#credits.creditsMobilePanel .cDossier {
-  position:fixed;inset:0;padding:max(10px,env(safe-area-inset-top))
-    max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom))
-    max(10px,env(safe-area-inset-left));transition:none;
-}
-#credits.creditsMobilePanel .cDosCard {
-  width:min(100%,680px);height:min(100%,560px);min-height:0;
-  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,26%) minmax(0,1fr);
-  border-radius:16px;
-}
-#credits.creditsMobilePanel .cDosVisual { border:0 }
-#credits.creditsMobilePanel .cDosVisual img { inset:4px 0;width:auto;height:calc(100% - 8px);max-width:100%;filter:none }
-#credits.creditsMobilePanel .cDosBody { padding:12px 14px;min-width:0 }
-#credits.creditsMobilePanel .cDosName { font-size:clamp(20px,5vw,31px);margin:8px 0 6px;overflow-wrap:anywhere }
-#credits.creditsMobilePanel .cDosRole { font-size:10px;letter-spacing:.06em;padding:6px 9px }
-#credits.creditsMobilePanel .cDosRule { margin:9px 0 }
-#credits.creditsMobilePanel .cDosText {
-  padding:0 5px 3px 0;font:16px/1.42 Arial,sans-serif;
-  -webkit-mask-image:none;mask-image:none;touch-action:pan-y;overscroll-behavior:contain;
-}
-#credits.creditsMobilePanel .cDosNav { margin-top:8px;gap:8px;justify-content:center }
-#credits.creditsMobilePanel .cDosBtn { min-height:44px;min-width:44px }
-#credits.creditsMobilePanel .cDosClose { min-width:0;flex:1;max-width:180px }
-@media (orientation:landscape) {
-  #credits.creditsMobilePanel .creditTitle { margin:-40px 52px 12px }
-  #credits.creditsMobilePanel .creditBox { grid-template-columns:repeat(4,minmax(0,1fr)) }
-  #credits.creditsMobilePanel .cDosCard { grid-template-columns:minmax(0,28%) minmax(0,1fr);grid-template-rows:minmax(0,1fr) }
-  #credits.creditsMobilePanel .cDosVisual img { max-width:94% }
-}
-
-#credits.creditsMobilePanel.active { overflow-x:hidden; padding-top:max(58px,calc(env(safe-area-inset-top) + 54px)) }
-body.creditsMobile > #credits.creditsMobilePanel #creditsBack {
-  position:fixed!important;top:max(8px,env(safe-area-inset-top))!important;left:max(12px,env(safe-area-inset-left))!important;
-  right:auto!important;bottom:auto!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
-  margin:0!important;display:grid!important;place-items:center;z-index:30!important;
-  border:1px solid #775f78;border-radius:12px;background:#251b2d;opacity:1!important;visibility:visible!important;
-}
-body.creditsMobile > #credits.creditsMobilePanel #creditsBack img { width:27px!important;height:27px!important;object-fit:contain }
-body.creditsMobile > #credits.creditsMobilePanel .creditBtn {
-  position:relative!important;inset:auto!important;min-height:44px!important;height:auto!important;
-}
-body.creditsMobile > #credits.creditsMobilePanel .creditBtn .cRig,
-body.creditsMobile > #credits.creditsMobilePanel .creditBtn .cRig > :is(.cFig,.cPlate) {
-  position:static!important;inset:auto!important;transform:none!important;height:auto!important;display:block!important;
-}
-body.creditsMobile > #credits.creditsMobilePanel .creditBtn .cRig .cFig img {
-  position:static!important;width:100%!important;height:clamp(76px,25vh,155px)!important;
-  inset:auto!important;display:block!important;object-fit:contain!important;transform:none!important;
-}
-@media (orientation:landscape) {
-  #credits.creditsMobilePanel.active { padding-top:max(12px,env(safe-area-inset-top)) }
-  #credits.creditsMobilePanel .creditTitle { margin:0 52px 12px!important }
+body.creditsFit .mobileScrollSpacer,
+body.creditsFit .mobileRotateOverlay { display:none!important }
+body.creditsFit #stage { filter:none!important }
+body.creditsFit #credits .cDosText {
+  overscroll-behavior:contain;
+  touch-action:pan-y pinch-zoom;
 }
