@@ -652,3 +652,32 @@ body.creditsFit #credits .cDosBackdrop { -webkit-backdrop-filter:none;backdrop-f
 @keyframes cTouchLetterIn { from{opacity:0;transform:translateY(.32em) scale(1.15)} to{opacity:1;transform:none} }
 
 @keyframes cTouchSpotIn { from{opacity:0} }
+
+/* Installed tablet/mobile only: keep the same composition without a scaled
+   transform surface whose filters and alpha layers are animated every frame. */
+@supports (zoom: 1) {
+  body.creditsStable #stage {
+    transform:none!important;
+    zoom:var(--credits-zoom,1);
+    left:var(--credits-zoom-left,0px)!important;
+    top:var(--credits-zoom-top,0px)!important;
+  }
+}
+body.creditsStable #credits .cRays i { animation:none;transform:rotate(var(--r,0deg)) }
+body.creditsStable #credits .cFig img,
+body.creditsStable #credits .cRays,
+body.creditsStable #credits .cGlassSweep,
+body.creditsStable #credits .cHint,
+body.creditsStable #credits .cTitleRule::after,
+body.creditsStable #credits .cBeamDust,
+body.creditsStable #credits .creditBtn.isFocus .cPool::after { animation:none }
+body.creditsStable #credits .cLetter { animation:none }
+body.creditsStable #credits .cPlate,
+body.creditsStable #credits .cFig,
+body.creditsStable #credits .cDim,
+body.creditsStable #credits .cSpot,
+body.creditsStable #credits .cPool { transition:none }
+body.creditsStable #credits .cDosCard { animation:none }
+body.creditsStable #credits .cDossier.closing .cDosCard { animation:none }
+body.creditsStable #credits .cDosBody p { animation:none }
+body.creditsStable #credits .cDosCard::before { animation:none }

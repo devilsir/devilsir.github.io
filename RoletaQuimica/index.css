@@ -1176,3 +1176,16 @@ body.isMobileLandscape .viewport{
 #introContent[inert]{visibility:hidden!important;pointer-events:none!important}
 body.rouletteCinematic #stage{pointer-events:none!important}
 body.rouletteCinematic .mobileRotateOverlay{display:none!important}
+
+/* Atalho para o professor, na tela Configurações. */
+#homeControls .teacherSkipSettings{
+  position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:6;
+  min-width:265px;min-height:50px;padding:8px 20px;border-radius:999px;
+  border:1px solid #c8a366;background:#2b160e;color:#ffedc9;
+  font-size:19px;font-weight:700;cursor:pointer;box-shadow:0 5px 16px #0008;
+}
+#homeControls .teacherSkipSettings:hover{background:#4b2919}
+#homeControls .teacherSkipSettings:focus-visible{outline:3px solid #ffdfa1;outline-offset:2px}
+.hintCard.teacherSkipCard{width:100%;height:auto;margin:0;padding:23px 34px;gap:8px;box-sizing:border-box}
+.teacherSkipCard .skipAuthInput{width:100%}
+.teacherSkipCard .skipAuthActions{margin-top:6px}

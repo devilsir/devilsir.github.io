@@ -14,14 +14,23 @@ if(TOUCH_PERF_PROFILE){
   });
 }
 const DB_KEY='qc1_db_clean_questions_v2',PRE_KEY='qc1_predefs',HIST_KEY='qc1_history_clean_v1';
-const SKIP_QUESTION_PASSWORD_SHA256='7cadab457ad8d811f134612436daaa5e5914b20dc2502865f714035b0f267680';
-async function isSkipQuestionPasswordValid(value){
-  if(!globalThis.crypto?.subtle||!globalThis.TextEncoder)throw new Error('SHA-256 indisponível neste contexto.');
-  const bytes=new TextEncoder().encode(String(value));
-  const digest=await crypto.subtle.digest('SHA-256',bytes);
-  const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
-  return hex===SKIP_QUESTION_PASSWORD_SHA256;
+const SKIP_QUESTION_PASSWORD_KEY='qc1_teacher_skip_password_sha256_v1';
+const DEFAULT_SKIP_QUESTION_PASSWORD_SHA256='850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e';
+function normalizeSkipPassword(value){return String(value).trim().normalize('NFC')}
+function getSkipPasswordHash(){
+  try{
+    const digest=localStorage.getItem(SKIP_QUESTION_PASSWORD_KEY);
+    if(/^[a-f0-9]{64}$/.test(digest||''))return digest;
+  }catch(_){}
+  return DEFAULT_SKIP_QUESTION_PASSWORD_SHA256;
 }
+async function hashSkipPassword(value){
+  if(!globalThis.crypto?.subtle||!globalThis.TextEncoder)throw new Error('SHA-256 indisponível neste contexto.');
+  const bytes=new TextEncoder().encode(normalizeSkipPassword(value));
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function isSkipQuestionPasswordValid(value){return await hashSkipPassword(value)===getSkipPasswordHash()}
 function isTestAreaName(n){let s=String(n||'').trim().toLowerCase();return s==='teste'||s==='test'||s==='área teste'||s==='area teste'||s.startsWith('teste ')}
 function inferSubject(q,mode=''){
   if(q&&String(q.materia||'').trim())return String(q.materia).trim();
@@ -268,7 +277,10 @@ function fit(){
   const forcePortrait=document.body.classList.contains('forcePortrait');
   const fitCredits=$('#credits')?.classList.contains('active')&&
     (innerWidth<=720||matchMedia('(pointer: coarse)').matches||(innerWidth<1100&&navigator.maxTouchPoints>0));
+  const stableCredits=!!fitCredits&&(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches);
+  const changedCreditsMode=document.body.classList.contains('creditsStable')!==stableCredits;
   document.body.classList.toggle('creditsFit',!!fitCredits);
+  document.body.classList.toggle('creditsStable',stableCredits);
   const shouldScroll=!!(isTouch&&(forcePortrait||(!isPortrait&&w<1000))&&!fitCredits);
 
   // Em celular em pé, mantém um tamanho jogável, mas permite scroll/zoom.
@@ -293,6 +305,16 @@ function fit(){
   }
 
   stage.style.transform=`scale(${s})`;
+  if(stableCredits){
+    stage.style.setProperty('--credits-zoom',String(s));
+    stage.style.setProperty('--credits-zoom-left',Math.round(padX)/s+'px');
+    stage.style.setProperty('--credits-zoom-top',Math.round(padY)/s+'px');
+  }
+  if(changedCreditsMode&&$('#credits')?.classList.contains('active')&&creditFx.running){
+    $('#credits').classList.toggle('cPlay',!stableCredits&&!creditsReducedMotion());
+    creditFx.figs=[];
+    wakeCreditsFrame();
+  }
   stage.style.setProperty('--stage-left',(shouldScroll||fitCredits)?Math.round(padX)+'px':'0px');
   stage.style.setProperty('--stage-top',(shouldScroll||fitCredits)?Math.round(padY)+'px':'0px');
   stage.style.left=(shouldScroll||fitCredits)?Math.round(padX)+'px':'';
@@ -443,7 +465,52 @@ function openModePopup(){
   };
   $('#introCancel').onclick=closePopup;
 }
-function renderHome(){const c=$('#homeControls');c.innerHTML='';let p=POS.home||{};makeSelect(c,'spinner_game_mode',MODES,'Escolher',p.spinner_game_mode?.[0]??872,p.spinner_game_mode?.[1]??415,180,80);makeSelect(c,'spinner_equipes',['2','3','4','5','6','7','8'],'2',p.spinner_equipes?.[0]??871,p.spinner_equipes?.[1]??625,180,80);makeSelect(c,'spinner_tempo',TIMES,'1:00',p.spinner_tempo?.[0]??871,p.spinner_tempo?.[1]??520,180,80);const homePredefSel=makeSelect(c,'spinner_predefinicao',['Predefinições',...Object.keys(PRE)],'Escolher Predefinição',p.spinner_predefinicao?.[0]??50,p.spinner_predefinicao?.[1]??50,250,60,'botao generico telainicial.png','botao generico telainicial_hover.png',n=>{if(n!=='Escolher Predefinição')openPredefStart(n)});homePredefSel.dataset.forceUp='true';imgBtn(c,'btn_iniciar','iniciar jogo.png',p.btn_iniciar?.[0]??761,p.btn_iniciar?.[1]??275,237.5,95,startFilterPopup,'iniciar jogo_hover.png');imgBtn(c,'btn_volume','volume.png',p.btn_volume?.[0]??1200,p.btn_volume?.[1]??600,90,90,openVolume,'volume_hover.png');imgBtn(c,'btn_adicionar','adicionar perguntas.png',p.btn_adicionar?.[0]??335,p.btn_adicionar?.[1]??275,237.5,95,()=>show('addedit'),'adicionar perguntas_hover.png');imgBtn(c,'btn_listar','listar perguntas.png',p.btn_listar?.[0]??761,p.btn_listar?.[1]??175,237.5,95,()=>show('list'),'listar perguntas_hover.png');imgBtn(c,'btn_voltar','setavoltar.png',p.btn_voltar?.[0]??99,p.btn_voltar?.[1]??586,180,80,()=>show('intro'),'setavoltar_hover.png');imgBtn(c,'btn_predefinicoes','predefinições.png',p.btn_predefinicoes?.[0]??335,p.btn_predefinicoes?.[1]??175,237.5,95,()=>show('predef'),'predefinições_hover.png');imgBtn(c,'btn_historico','historico.png',p.btn_historico?.[0]??1050,p.btn_historico?.[1]??45,237.5,95,()=>show('history'),'historico_hover.png')}
+function renderHome(){const c=$('#homeControls');c.innerHTML='';let p=POS.home||{};makeSelect(c,'spinner_game_mode',MODES,'Escolher',p.spinner_game_mode?.[0]??872,p.spinner_game_mode?.[1]??415,180,80);makeSelect(c,'spinner_equipes',['2','3','4','5','6','7','8'],'2',p.spinner_equipes?.[0]??871,p.spinner_equipes?.[1]??625,180,80);makeSelect(c,'spinner_tempo',TIMES,'1:00',p.spinner_tempo?.[0]??871,p.spinner_tempo?.[1]??520,180,80);const homePredefSel=makeSelect(c,'spinner_predefinicao',['Predefinições',...Object.keys(PRE)],'Escolher Predefinição',p.spinner_predefinicao?.[0]??50,p.spinner_predefinicao?.[1]??50,250,60,'botao generico telainicial.png','botao generico telainicial_hover.png',n=>{if(n!=='Escolher Predefinição')openPredefStart(n)});homePredefSel.dataset.forceUp='true';imgBtn(c,'btn_iniciar','iniciar jogo.png',p.btn_iniciar?.[0]??761,p.btn_iniciar?.[1]??275,237.5,95,startFilterPopup,'iniciar jogo_hover.png');imgBtn(c,'btn_volume','volume.png',p.btn_volume?.[0]??1200,p.btn_volume?.[1]??600,90,90,openVolume,'volume_hover.png');imgBtn(c,'btn_adicionar','adicionar perguntas.png',p.btn_adicionar?.[0]??335,p.btn_adicionar?.[1]??275,237.5,95,()=>show('addedit'),'adicionar perguntas_hover.png');imgBtn(c,'btn_listar','listar perguntas.png',p.btn_listar?.[0]??761,p.btn_listar?.[1]??175,237.5,95,()=>show('list'),'listar perguntas_hover.png');imgBtn(c,'btn_voltar','setavoltar.png',p.btn_voltar?.[0]??99,p.btn_voltar?.[1]??586,180,80,()=>show('intro'),'setavoltar_hover.png');imgBtn(c,'btn_predefinicoes','predefinições.png',p.btn_predefinicoes?.[0]??335,p.btn_predefinicoes?.[1]??175,237.5,95,()=>show('predef'),'predefinições_hover.png');imgBtn(c,'btn_historico','historico.png',p.btn_historico?.[0]??1050,p.btn_historico?.[1]??45,237.5,95,()=>show('history'),'historico_hover.png');
+  const teacher=document.createElement('button');
+  teacher.type='button';teacher.id='teacherSkipSettings';teacher.className='teacherSkipSettings';
+  teacher.textContent='Senha do professor';teacher.onclick=openTeacherSkipSettings;c.appendChild(teacher);
+}
+function openTeacherSkipSettings(){
+  const panel=popup(`<form class="hintCard skipAuthCard teacherSkipCard">
+    <h2>Senha do professor</h2>
+    <p>Troque a senha para anular perguntas. Ela fica salva neste navegador, sem alterar os pontos ou as perguntas.</p>
+    <label for="teacherSkipCurrent">Senha atual</label>
+    <input class="skipAuthInput" id="teacherSkipCurrent" name="teacherSkipCurrent" type="password" autocomplete="current-password" maxlength="64" required>
+    <label for="teacherSkipNew">Nova senha</label>
+    <input class="skipAuthInput" id="teacherSkipNew" name="teacherSkipNew" type="password" autocomplete="new-password" minlength="4" maxlength="64" required>
+    <label for="teacherSkipConfirm">Confirme a nova senha</label>
+    <input class="skipAuthInput" id="teacherSkipConfirm" name="teacherSkipConfirm" type="password" autocomplete="new-password" minlength="4" maxlength="64" required>
+    <div class="skipAuthError" role="status"></div>
+    <div class="skipAuthActions"><button class="hintOk skipAuthConfirm" type="submit">Salvar senha</button><button class="hintOk skipAuthCancel" type="button">Cancelar</button></div>
+  </form>`,610,520,'fundotransparente.png');
+  const form=$('form',panel),currentPass=$('#teacherSkipCurrent',form),next=$('#teacherSkipNew',form),repeat=$('#teacherSkipConfirm',form);
+  const feedback=$('[role=status]',form),submit=$('button[type=submit]',form);
+  const cancel=()=>{closePopup();$('#teacherSkipSettings')?.focus()};
+  $('.skipAuthCancel',form).onclick=cancel;
+  form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();cancel()}});
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(submit.disabled)return;
+    const value=normalizeSkipPassword(next.value);
+    feedback.textContent='';
+    if(value.length<4){feedback.textContent='A nova senha precisa ter ao menos 4 caracteres.';next.focus();return}
+    if(value!==normalizeSkipPassword(repeat.value)){feedback.textContent='As senhas novas não coincidem.';repeat.focus();return}
+    submit.disabled=true;
+    try{
+      if(!await isSkipQuestionPasswordValid(currentPass.value)){
+        if(form.isConnected){feedback.textContent='Senha atual incorreta.';currentPass.select()}
+        return;
+      }
+      const digest=await hashSkipPassword(value);
+      if(!form.isConnected)return;
+      localStorage.setItem(SKIP_QUESTION_PASSWORD_KEY,digest);
+      cancel();toast('Senha do professor atualizada.');
+    }catch(_){
+      if(form.isConnected)feedback.textContent='Não foi possível salvar a senha neste navegador.';
+    }finally{submit.disabled=false}
+  };
+  currentPass.focus();
+}
 function openVolume(){let m=popup(`<div style="display:flex;flex-direction:column;gap:14px;padding:20px"><label class="label" for="ms">Música: <span id="mv">${bgm.volume.toFixed(2)}</span></label><input id="ms" type="range" min="0" max="1" step=".01" value="${bgm.volume}"><label class="label" for="es">Efeitos: <span id="ev">${okSound.volume.toFixed(2)}</span></label><input id="es" type="range" min="0" max="1" step=".01" value="${okSound.volume}"><button id="playM" class="stdBtn" style="background-image:url('${A['botao generico popup generico.png']}')">Tocar música</button><button id="ok" class="stdBtn" style="background-image:url('${A['botao generico popup generico.png']}')">OK</button></div>`,400,300);$('#ms').oninput=e=>{$('#mv').textContent=(bgm.volume=+e.target.value).toFixed(2)};$('#es').oninput=e=>{okSound.volume=errSound.volume=+e.target.value;$('#ev').textContent=okSound.volume.toFixed(2)};$('#playM').onclick=()=>bgm.play().catch(()=>{});$('#ok').onclick=closePopup}
 function msg(title,message,after){let m=popup(`<div style="display:flex;flex-direction:column;height:100%;align-items:center;justify-content:center;gap:28px"><div class="label" style="font-size:24px;text-align:center">${esc(message)}</div><button id="msgOk" class="stdBtn" style="background-image:url('${A['botao generico popup generico.png']}');width:240px">OK</button></div>`,820,360);$('#msgOk').onclick=()=>{closePopup();after&&after()}}
 function startFilterPopup(){
@@ -1214,7 +1281,7 @@ function questionPopup(area,q){
       <h2>Anular pergunta</h2>
       <p>Somente o professor pode anular. A equipe mantém os pontos e joga novamente.</p>
       <label for="skipAuthPassword">Senha de autorização</label>
-      <input id="skipAuthPassword" class="skipAuthInput" type="password" autocomplete="off" spellcheck="false" required aria-required="true" placeholder="••••••">
+      <input id="skipAuthPassword" name="skipAuthPassword" class="skipAuthInput" type="password" autocomplete="current-password" maxlength="64" spellcheck="false" required aria-required="true" placeholder="••••••">
       <div id="skipAuthError" class="skipAuthError" aria-live="polite"></div>
       <div class="skipAuthActions"><button class="hintOk skipAuthConfirm" type="submit">Confirmar</button><button class="hintOk skipAuthCancel" type="button">Voltar</button></div>
     </form>`;
@@ -1230,6 +1297,7 @@ function questionPopup(area,q){
       confirm.disabled=true;
       try{
         const authorized=await isSkipQuestionPasswordValid(input.value);
+        if(!layer.isConnected)return;
         if(!authorized){
           feedback.textContent='Senha incorreta. A pergunta continua valendo.';
           input.value='';
@@ -2035,7 +2103,7 @@ function openHist(s,index=0){
 function download(name,txt,type){let b=new Blob([txt],{type}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 /* ===== CRÉDITOS CINEMATOGRÁFICOS (estilos em credits-cinematic.css) ===== */
 const CREDIT_NAMES=['Lucas','Angel','Fabio','Viviane'];
-const creditFx={raf:0,running:false,parts:null,ctx:null,figs:[],figTick:0,lastPaint:-Infinity,touchTimer:0,open:-1,lastPointer:-1e9,light:{x:683,y:40,tx:683,ty:40},keys:false};
+const creditFx={raf:0,running:false,parts:null,ctx:null,figs:[],figTick:0,lastPaint:-Infinity,staticDustMode:null,touchTimer:0,open:-1,lastPointer:-1e9,light:{x:683,y:40,tx:683,ty:40},keys:false};
 function creditsReducedMotion(){return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}
 function creditShortName(n){const w=String(n||'').trim().split(/\s+/);return w.length>1?w[0]+' '+w[w.length-1]:(w[0]||'')}
 function ensureCreditsScene(){
@@ -2201,20 +2269,18 @@ function measureCreditFigs(){
   });
 }
 function creditsFrame(t){
+  creditFx.raf=0;
   const sec=$('#credits');
-  if(!sec.classList.contains('active')){
-    creditFx.running=false;creditFx.raf=0;
-    sec.classList.remove('cPlay','cFocus');
-    if(creditFx.open>=0)closeCredit(true);
-    return;
-  }
+  if(!sec.classList.contains('active')){stopCredits();return}
+  const stable=document.body.classList.contains('creditsStable');
   const mobile=document.body.classList.contains('creditsFit');
   const elapsed=t-creditFx.lastPaint;
-  if(mobile&&elapsed<30){creditFx.raf=requestAnimationFrame(creditsFrame);return}
+  if(mobile&&!stable&&elapsed<30){creditFx.raf=requestAnimationFrame(creditsFrame);return}
   creditFx.lastPaint=t;
   const step=mobile?Math.min(3,elapsed/16.667):1;
   const reduce=creditsReducedMotion(),L=creditFx.light;
-  if(!reduce&&performance.now()-creditFx.lastPointer>12000){
+  if(stable){L.x=L.tx=683;L.y=L.ty=65}
+  else if(!reduce&&performance.now()-creditFx.lastPointer>12000){
     L.tx=683+Math.sin(t/5200)*560;
     L.ty=34+(Math.sin(t/3700)+1)*36;
   }
@@ -2238,8 +2304,20 @@ function creditsFrame(t){
     s.setProperty('--lit',(.84+.3*Math.max(0,1-dist/720)).toFixed(3));
     s.setProperty('--rx',Math.max(-7,Math.min(7,-dx/55)).toFixed(1)+'px');
   }
+  if(stable){
+    // Hold a single ambient frame so the installed app need not repaint the credits continuously.
+    if(creditFx.staticDustMode!==reduce){
+      creditFx.staticDustMode=reduce;
+      if(reduce)creditFx.ctx?.clearRect(0,0,1366,705);else drawCreditDust(1200,false);
+    }
+    return;
+  }
+  creditFx.staticDustMode=null;
   drawCreditDust(t,!reduce,step);
-  creditFx.raf=requestAnimationFrame(creditsFrame);
+  wakeCreditsFrame();
+}
+function wakeCreditsFrame(){
+  if(creditFx.running&&!creditFx.raf)creditFx.raf=requestAnimationFrame(creditsFrame);
 }
 function stopCredits(){
   cancelAnimationFrame(creditFx.raf);
@@ -2279,7 +2357,7 @@ function renderCredits(){
         if(current==='credits'&&b.isConnected)openCredit(+b.dataset.i,0);
       },creditsReducedMotion()?0:440);
     };
-    creditFeetOf(CREDIT_NAMES[+b.dataset.i]).then(f=>{if(!f||!b.isConnected)return;b._feet=f;applyCreditFeet(b);creditFx.figs=[]});
+    creditFeetOf(CREDIT_NAMES[+b.dataset.i]).then(f=>{if(!f||!b.isConnected)return;b._feet=f;applyCreditFeet(b);creditFx.figs=[];wakeCreditsFrame()});
   });
   $('#creditsBack').onclick=()=>show('intro');
   creditFx.figs=[];
@@ -2287,11 +2365,11 @@ function renderCredits(){
     // nova entrada na tela: toca a abertura e liga o loop de luz/partículas
     setCreditFocus(null);
     sec.classList.remove('cPlay');
-    if(!creditsReducedMotion()){void sec.offsetWidth;sec.classList.add('cPlay')}
+    if(!document.body.classList.contains('creditsStable')&&!creditsReducedMotion()){void sec.offsetWidth;sec.classList.add('cPlay')}
     creditFx.light.x=creditFx.light.tx=683;creditFx.light.y=creditFx.light.ty=-60;
-    creditFx.lastPointer=-1e9;creditFx.lastPaint=-Infinity;
+    creditFx.lastPointer=-1e9;creditFx.lastPaint=-Infinity;creditFx.staticDustMode=null;
     creditFx.running=true;
-    creditFx.raf=requestAnimationFrame(creditsFrame);
+    wakeCreditsFrame();
   }
 }
 function creditDossier(){
