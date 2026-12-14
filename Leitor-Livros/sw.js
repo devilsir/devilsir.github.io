@@ -1,4 +1,5 @@
-const CACHE = "leitor-livros-v2.4.0";
+const CACHE_PREFIX = "leitor-livros-v";
+const CACHE = CACHE_PREFIX + "2.4.1";
 const BASE = new URL("./", self.location.href);
 
 const CORE_SIMD = "./vendor/core/tesseract-core-simd-lstm.wasm.js";
@@ -114,7 +115,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+      await Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k)));
       await self.clients.claim();
       await notify({ type: "OFFLINE_READY" });
     })()
@@ -138,7 +139,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         try {
-          const fresh = await fetch(event.request);
+          const fresh = await fetch(event.request, { cache: "no-cache" });
           if (fresh.ok) {
             const cache = await caches.open(CACHE);
             cache.put(new URL("./index.html", BASE).href, fresh.clone());
@@ -146,8 +147,8 @@ self.addEventListener("fetch", (event) => {
           return fresh;
         } catch {
           return (
-            (await caches.match(new URL("./index.html", BASE).href)) ||
-            (await caches.match(new URL("./", BASE).href))
+            (await (await caches.open(CACHE)).match(new URL("./index.html", BASE).href)) ||
+            (await (await caches.open(CACHE)).match(new URL("./", BASE).href))
           );
         }
       })()
@@ -158,14 +159,14 @@ self.addEventListener("fetch", (event) => {
   // Static & vendor assets: cache-first, populating cache on demand
   event.respondWith(
     (async () => {
-      const cached = await caches.match(event.request, { ignoreSearch: true });
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match(event.request, { ignoreSearch: true });
       if (cached) return cached;
 
       try {
         const response = await fetch(event.request);
         if (response.ok) {
-          const cache = await caches.open(CACHE);
-          cache.put(event.request, response.clone());
+          await cache.put(event.request, response.clone());
         }
         return response;
       } catch {

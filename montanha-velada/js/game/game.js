@@ -2,7 +2,7 @@
 // Abre com a cinemática do mosteiro na aurora; depois nove fases (Prelúdio → Epílogo) de
 // caminhada por paisagens, cada uma com sua cinemática de entrada, vistas no meio do caminho,
 // combates em arenas (com cinemática dos chefes), pedras com provérbios e o final no topo.
-import { loadArt } from './art.js';
+import { loadArt } from './art.js?v=20261214-mobile';
 import { STAGES, Q } from './stages.js';
 import { createInput } from './input.js';
 import { createHud } from './hud.js';
@@ -34,7 +34,16 @@ export async function startGame({ onExit } = {}) {
   const input = createInput(root);
   const hud = createHud(root, input);
   hud.loading(true);
-  const art = await loadArt();
+  const mobileProfile = () => hud.isTouch() || matchMedia('(max-width: 640px)').matches;
+  let art;
+  try { art = await loadArt({ mobile: mobileProfile() }); }
+  catch (error) {
+    input.destroy(); hud.destroy();
+    root.hidden = true;
+    root.replaceChildren();
+    document.body.classList.remove('game-on');
+    throw error;
+  }
   hud.loading(false);
 
   const canvas = hud.canvas, ctx = canvas.getContext('2d');
@@ -45,12 +54,17 @@ export async function startGame({ onExit } = {}) {
 
   let W = 0, H = 0, k = 1, VW = 1280, offY = 0, dpr = 1, orientTimer = 0;
   const resize = () => {
-    dpr = Math.min(1.5, devicePixelRatio || 1);
+    const mobile = mobileProfile();
+    dpr = Math.min(mobile ? 1 : 1.5, devicePixelRatio || 1);
     const vv = window.visualViewport;
     W = Math.max(1, Math.round(root.clientWidth || vv?.width || innerWidth));
     H = Math.max(1, Math.round(root.clientHeight || vv?.height || innerHeight));
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    k = Math.min(H / VH, W / 900);
+    const pixelW = Math.round(W * dpr), pixelH = Math.round(H * dpr);
+    if (canvas.width !== pixelW || canvas.height !== pixelH) {
+      canvas.width = pixelW; canvas.height = pixelH;
+    }
+    // Portrait shows a narrower view of the same world instead of shrinking the monk to a distant strip.
+    k = Math.min(H / VH, W / (mobile && H > W ? 560 : 900));
     VW = W / k;
     offY = (H - VH * k) / 2;
   };
@@ -271,7 +285,7 @@ export async function startGame({ onExit } = {}) {
     last = now;
     if (input.take('pause')) togglePause();
     if (G.cineOn && input.take('confirm')) cinema.skip();
-    if (G.paused) { input.endFrame(); return; }
+    if (G.paused || document.hidden) { input.endFrame(); return; }
 
     if (G.slowT > 0) { G.slowT -= dt; if (G.slowT <= 0) G.slow = 1; }
     if (fx.consumeStop(dt)) dt = 0;

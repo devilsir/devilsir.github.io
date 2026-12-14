@@ -16,7 +16,7 @@ import { buildBirds } from './birds.js';
 import { buildBlight } from './blight.js';
 import { buildInkLinks } from './inklink.js';
 import { buildTitleCards } from './titlecard.js';
-import { createFx } from './fx.js';
+import { createFx } from './fx.js?v=20261214-mobile';
 import { createParallax } from './parallax.js';
 import { splitLetters, initReveal } from './reveal.js';
 import { initSplash } from './splash.js';
@@ -24,8 +24,12 @@ import { initNav } from './nav.js';
 import { playIntro } from './intro.js';
 import { reduceMotion } from './rng.js';
 
-applyPaper();
-applyPaintMask();
+const mobileLite = matchMedia('(pointer: coarse) and (max-width: 1024px), (max-width: 640px)').matches;
+document.documentElement.classList.toggle('mv-mobile-lite', mobileLite);
+if (!mobileLite) { applyPaper(); applyPaintMask(); }
+if (mobileLite) document.querySelectorAll('.motes, .sky-lanterns, .green-smoke, .xiangyun').forEach((el) => {
+  if (el.dataset.count) el.dataset.count = Math.max(2, Math.ceil(Number(el.dataset.count) * 0.52));
+});
 mountLayers();
 buildTrees();
 buildWanderers();
@@ -53,7 +57,7 @@ if (blightSvg) {
 const links = buildInkLinks();
 
 const nav = initNav(document.querySelector('.chapter-nav'));
-const fx = createFx(document.getElementById('fx'), gust);
+const fx = createFx(document.getElementById('fx'), gust, mobileLite ? 1 : 2);
 initSplash(document.getElementById('splashes'));
 
 // Cenas longe da tela pausam as animações CSS (.off em css/layers.css): o navegador deixa de
@@ -66,8 +70,10 @@ document.querySelectorAll('.scene, .ink-link').forEach((el) => offscreen.observe
 
 const still = reduceMotion();
 const tick = () => { nav.setActive(parallax.update()); links.update(); };
+let lastPaint = -Infinity;
 function frame(now) {
-  if (!document.body.classList.contains('game-on')) {
+  if (!document.hidden && !document.body.classList.contains('game-on') && (!mobileLite || now - lastPaint >= 31)) {
+    lastPaint = now;
     // todas as leituras de layout primeiro, depois as escritas
     links.measure();
     fx.measure();
@@ -80,10 +86,19 @@ requestAnimationFrame(frame);
 if (still) addEventListener('scroll', tick, { passive: true });
 
 // "Experimente essa experiência": carrega o jogo só quando pedido
-document.querySelector('.play-btn')?.addEventListener('click', () => {
-  import('./game/game.js').then((m) => m.startGame({
-    onExit: () => document.getElementById('epilogo')?.scrollIntoView({ behavior: 'instant' }),
-  }));
+const launch = document.querySelector('.play-btn');
+const launchLabel = launch?.textContent;
+launch?.addEventListener('click', async () => {
+  launch.disabled = true;
+  try {
+    const { startGame } = await import('./game/game.js?v=20261214-mobile');
+    await startGame({ onExit: () => document.getElementById('epilogo')?.scrollIntoView({ behavior: 'instant' }) });
+    launch.textContent = launchLabel;
+  } catch (error) {
+    console.error('Não foi possível abrir a jornada', error);
+    launch.textContent = 'Não abriu. Tentar novamente';
+    launch.focus({ preventScroll: true });
+  } finally { launch.disabled = false; }
 });
 
 playIntro().then(() => {

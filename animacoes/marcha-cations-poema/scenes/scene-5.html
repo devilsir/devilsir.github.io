@@ -72,7 +72,7 @@
 </style>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..600&family=Jost:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="flowchart-enhance.css">
+  <link rel="stylesheet" href="flowchart-enhance.css?v=20261214-mobile">
 </head>
 <body data-scene-index="4">
   <header>
@@ -178,7 +178,7 @@
 
 <script>
 /* ========= setup ========= */
-const DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+const DPR = Math.max(1, Math.min(matchMedia('(max-width: 900px) and (any-pointer: coarse), (max-height: 480px) and (any-pointer: coarse)').matches ? 1 : 2, window.devicePixelRatio || 1));
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d', { alpha: true });
 
@@ -1032,6 +1032,6 @@ resizeCanvas();
   draw();
 })();
 </script>
-  <script src="flowchart-enhance.js"></script>
+  <script src="flowchart-enhance.js?v=20261214-mobile"></script>
 </body>
 </html>

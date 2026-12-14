@@ -6,6 +6,9 @@
 
   const CENA = window.CENA;
   const $ = s => document.querySelector(s);
+  const perfilLeve = () => matchMedia('(max-width: 900px) and (any-pointer: coarse), (max-height: 480px) and (any-pointer: coarse)').matches;
+  const leve = perfilLeve();
+  document.documentElement.toggleAttribute('data-perfil-leve', leve);
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const TAU = Math.PI * 2;
   const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -231,7 +234,7 @@
     for (let i = 0; i < n; i++) o.plumes.push({ x: rnd(-.12, .12), y: rnd(0, .06), vx: rnd(-.16, .16), vy: rnd(.1, .42), r: rnd(.14, .32), a: 0, l: rnd(1.6, 3.2), c, p: rnd(TAU) });
     if (o.plumes.length > 90) o.plumes.splice(0, o.plumes.length - 90);
   }
-  function spark(x, y, vx, vy, c, l, r, g = 0, floor = 0) { if (air.length < 520) air.push({ x, y, vx, vy, c, a: 0, l, r, g, floor }); }
+  function spark(x, y, vx, vy, c, l, r, g = 0, floor = 0) { if (air.length < (leve ? 145 : 520)) air.push({ x, y, vx, vy, c, a: 0, l, r, g, floor }); }
   function burst(o, c, n) {
     if (RM) return;
     const k = Math.max(...c) < 90 ? rgb(CENA.accent) : mix(c, WHITE, .3);
@@ -258,9 +261,9 @@
   }
 
   /* ---------- Céu, fumaça e chamas (WebGL) ---------- */
-  let glScale = RM ? .4 : .6, nitidez = 1.75;
+  let glScale = leve ? .32 : RM ? .4 : .6, nitidez = leve ? 1 : 1.75;
   const ceu = $('#ceu');
-  const gl = ceu.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+  const gl = ceu.getContext('webgl', { antialias: false, alpha: false, powerPreference: leve ? 'low-power' : 'high-performance' });
   const U = {};
   if (gl) {
     const fs = `precision highp float;
@@ -612,7 +615,7 @@ void main(){
     o.flame += (o.flameT - o.flame) * k(2.2); o.emit -= dt;
     if (o.type === 'bicos') { if (o.flame > .3 && !o.fraca && sets[o.set].alpha > .5 && rnd() < dt * 7) embers(o, 1); return; }
     const floor = 1 - .3 * o.sed;
-    if (o.emit > 0 && !RM) for (let i = 0; i < 2; i++) if (o.flakes.length < 110) o.flakes.push({ x: rnd(-.95, .95), y: rnd(.02, .5), v: rnd(.1, .3), r: rnd(.9, 3), p: rnd(TAU), s: rnd(-2, 2), o: 0 });
+    if (o.emit > 0 && !RM) for (let i = 0; i < (leve ? 1 : 2); i++) if (o.flakes.length < (leve ? 44 : 110)) o.flakes.push({ x: rnd(-.95, .95), y: rnd(.02, .5), v: rnd(.1, .3), r: rnd(.9, 3), p: rnd(TAU), s: rnd(-2, 2), o: 0 });
     if (o.dissolving > 0) { o.dissolving -= dt; if (!RM && rnd() < .7) o.flakes.push({ x: rnd(-.8, .8), y: floor, v: -rnd(.12, .34), r: rnd(1, 2.6), p: rnd(TAU), s: 1, o: .9, up: 1 }); }
     for (const f of o.flakes) { f.y += f.v * dt; f.x = clamp(f.x + Math.sin(T * 1.4 + f.p) * .12 * dt, -1, 1); f.o = f.up ? f.o - dt * .55 : Math.min(1, f.o + dt * 2); }
     o.flakes = o.flakes.filter(f => f.o > 0 && f.y > 0 && f.y < Math.min(floor + .03, .97));
@@ -626,7 +629,7 @@ void main(){
     o.ripples = o.ripples.filter(r => r.a < 1);
   }
 
-  const motes = Array.from({ length: RM ? 0 : 64 }, () => ({ x: Math.random(), y: Math.random(), z: rnd(.2, 1), p: rnd(TAU) }));
+  const motes = Array.from({ length: RM ? 0 : leve ? 15 : 64 }, () => ({ x: Math.random(), y: Math.random(), z: rnd(.2, 1), p: rnd(TAU) }));
   const moteColors = [rgb(CENA.palette[1]), rgb(CENA.palette[2]), WHITE];
 
   function drawAir(dt) {
@@ -653,6 +656,7 @@ void main(){
   function composite() {
     const ty = sy(tableY) * D, w = palco.width, h = palco.height;
     main.setTransform(1, 0, 0, 1, 0, 0); main.globalCompositeOperation = 'source-over'; main.clearRect(0, 0, w, h);
+    if (leve) { main.drawImage(G, 0, 0); return; }
     // reflexo na bancada, esmaecendo com a distância
     main.save(); main.globalAlpha = .34; main.translate(0, 2 * ty); main.scale(1, -1); main.drawImage(G, 0, 0); main.restore();
     const fade = main.createLinearGradient(0, ty, 0, ty + 190 * D); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, '#000');
@@ -665,12 +669,22 @@ void main(){
     main.globalAlpha = 1;
   }
 
-  let last = 0;
+  let last = 0, raf = 0;
+  function syncFrames() {
+    if (active && !document.hidden) {
+      if (!raf) raf = requestAnimationFrame(frame);
+    } else {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0; last = 0;
+    }
+  }
   function frame(now) {
-    requestAnimationFrame(frame);
-    const ms = now - last, real = clamp(ms / 1000, 0, .05); last = now;
-    if (!active || document.hidden || !W) return;
-    adaptar(ms);
+    raf = 0;
+    if (!active || document.hidden) { last = 0; return; }
+    syncFrames();
+    if (!W || (leve && last && now - last < 31)) return;
+    const ms = last ? now - last : 16.67, real = clamp(ms / 1000, 0, .05); last = now;
+    if (!leve) adaptar(ms);
     const dt = real * speed; T += dt;
     const due = queue.filter(e => e.t <= T); queue = queue.filter(e => e.t > T); due.forEach(e => e.fn());
     falando -= real;
@@ -718,6 +732,7 @@ void main(){
       progressReset: reset
     }[d.command];
     cmd?.();
+    syncFrames();
   });
 
   $('#fecharPoema').addEventListener('click', () => document.body.classList.remove('ver-poema'));
@@ -732,6 +747,7 @@ void main(){
   });
   addEventListener('resize', layout);
 
-  resetWorld(); layout(); requestAnimationFrame(frame);
+  document.addEventListener('visibilitychange', syncFrames);
+  resetWorld(); layout(); syncFrames();
   post('ready', { total: V.length, current: 0, text: '' });
 })();

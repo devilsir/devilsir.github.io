@@ -205,6 +205,7 @@
   /* ---------- Cenas ---------- */
   const postToScene = (command, payload = {}, index = state.activeIndex) =>
     frames[index].contentWindow?.postMessage({ source: 'marcha-shell', command, ...payload }, '*');
+  const perfilLeve = () => matchMedia('(max-width: 900px) and (any-pointer: coarse), (max-height: 480px) and (any-pointer: coarse)').matches;
   const loadFrame = i => { const f = frames[i]; if (f?.dataset.src) { f.src = f.dataset.src; delete f.dataset.src; } };
   const syncScene = i => postToScene('init', { mode: state.mode, speed: state.speed, active: i === state.activeIndex, intro: state.intro, voz: vozAtiva(), completed: [...state.completed] }, i);
   const announce = text => { $('#screenReaderStatus').textContent = text; };
@@ -267,7 +268,7 @@
         narrar([`${index + 1}-ato`], .7);
         if (state.scenes[index].ready) schedulePlay();
       }
-      loadFrame(index + 1);
+      if (!perfilLeve()) loadFrame(index + 1);
     }, RM ? 30 : 620);
   }
   function schedulePlay() {

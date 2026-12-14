@@ -1,7 +1,7 @@
 (() => {
 const base = new URL('./', self.location.href);
 const cachePrefix = 'devilsir-central-';
-const cacheName = cachePrefix + 'v4';
+const cacheName = cachePrefix + 'v5';
 const home = base.href;
 const index = new URL('./index.html', base).pathname;
 const contact = new URL('./contato.html', base);
@@ -39,7 +39,7 @@ self.addEventListener('activate', (event) => {
 
 async function fetchOrCache(request, key, store = true) {
   try {
-    const response = await fetch(request);
+    const response = await fetch(request, {cache: 'no-cache'});
     if (store && response.ok && !response.redirected) {
       const copy = response.clone();
       await caches.open(cacheName).then((cache) => cache.put(key, copy)).catch(() => {});

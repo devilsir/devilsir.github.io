@@ -89,3 +89,6 @@ sub,sup{font-size:.68em;line-height:0}
   .anterior,.nota{display:none}.verso{font-size:1.35rem}.ato h1{font-size:2.6rem}.rotulo{min-height:0}.rotulo span{display:none}.poema{top:52px}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;transition-delay:0s!important}}
+
+[data-perfil-leve] :is(.poema,.ficha){backdrop-filter:none;background:rgba(9,6,24,.95)}
+[data-perfil-leve] :is(.ato,.ato > *){filter:none!important}

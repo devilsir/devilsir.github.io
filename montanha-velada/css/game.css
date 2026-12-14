@@ -2,11 +2,17 @@
 .game {
   position: fixed; inset: 0; z-index: 100;
   background: #0c0a07; color: var(--ink);
-  overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none;
+  overflow: hidden; user-select: none; -webkit-user-select: none;
   --bars: 0;
 }
 .game[hidden] { display: none; }
+.g-canvas { touch-action: none; }
+.g-menu { touch-action: pan-y; }
 body.game-on { overflow: hidden; }
+.mv-mobile-lite body.game-on main { display: none; }
+.mv-mobile-lite .grain { display: none; }
+.mv-mobile-lite .ink-title, .mv-mobile-lite .panel { filter: none; }
+.mv-mobile-lite .panel { backdrop-filter: none; -webkit-backdrop-filter: none; }
 body.game-on main, body.game-on .site-footer, body.game-on #fx, body.game-on .brand, body.game-on .chapter-nav,
 body.game-on .letterbox, body.game-on .frame-corners { visibility: hidden; }
 body.game-on .sound-btn {

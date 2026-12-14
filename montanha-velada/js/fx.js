@@ -2,11 +2,11 @@
 import { createRibbon } from './ribbon.js';
 import { createParticles } from './particles.js';
 
-export function createFx(canvas, gust = () => 0) {
+export function createFx(canvas, gust = () => 0, maxDpr = 2) {
   const ctx = canvas.getContext('2d');
   let W = 0, H = 0;
   const resize = () => {
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = Math.min(maxDpr, devicePixelRatio || 1);
     W = innerWidth; H = innerHeight;
     canvas.width = W * dpr; canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

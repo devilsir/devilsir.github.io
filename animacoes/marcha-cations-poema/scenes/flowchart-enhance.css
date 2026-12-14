@@ -125,3 +125,5 @@ header h1{display:none}
   body.side-collapsed .side-toggle{bottom:8px!important}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+@media (max-width: 900px) and (any-pointer: coarse), (max-height: 480px) and (any-pointer: coarse){header,.side,footer,.presentation-controls{backdrop-filter:none!important}}

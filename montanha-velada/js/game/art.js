@@ -10,7 +10,7 @@ import { rng, svgURL } from '../rng.js';
 import { stroke, dab } from './brush.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-let art = null;
+const artCache = new Map();
 
 const load = (url) => new Promise((res) => {
   const i = new Image();
@@ -67,8 +67,8 @@ const SAKURA = {
   spread: 36, shrink: 0.76, taper: 0.66, wind: 3, foliage: true, step: 0.2,
 };
 
-export async function loadArt() {
-  if (art) return art;
+export async function loadArt({ mobile = false } = {}) {
+  if (artCache.has(mobile)) return artCache.get(mobile);
   const jobs = {};
   for (const key of Object.keys(MOUNTAINS)) jobs[key] = mountainSVG(MOUNTAINS[key]).url;
   for (const kind of ['soft', 'dense', 'dark', 'green']) jobs[`fog-${kind}`] = fogURL(kind);
@@ -81,7 +81,7 @@ export async function loadArt() {
   jobs.pineDark = treeURL({ ...TREES['hero-pine'], seed: 8, len: 120, angle: -84, wind: 2 });
   const keys = Object.keys(jobs);
   const imgs = await Promise.all(keys.map((k) => load(jobs[k])));
-  art = Object.fromEntries(keys.map((k, i) => [k, imgs[i]]));
+  const art = Object.fromEntries(keys.map((k, i) => [k, imgs[i]]));
   // pintados em canvas e passados pelo filtro de tinta
   const painted = {
     'bamboo-far': [bambooLayer(3, { color: '#6f7a66', alpha: 0.55, n: 34, wMin: 6, wMax: 12, leaves: 0.6 }), { tile: 'mirror', displace: 5 }],
@@ -111,8 +111,11 @@ export async function loadArt() {
     'ground-snow': [groundStrip(5, { snow: true }), { tile: 'mirror', displace: 5, base: 0.75 }],
   };
   const keys2 = Object.keys(painted);
-  const inked = await Promise.all(keys2.map((k, i) => inkify(painted[k][0], { seed: 3 + i * 7, ...painted[k][1] })));
+  // Keep the painted originals on phones, avoiding 24 data-URLs and SVG turbulence filters.
+  const inked = mobile ? keys2.map((k) => painted[k][0]) :
+    await Promise.all(keys2.map((k, i) => inkify(painted[k][0], { seed: 3 + i * 7, ...painted[k][1] })));
   keys2.forEach((k, i) => { art[k] = inked[i]; });
+  artCache.set(mobile, art);
   return art;
 }
 

@@ -1,6 +1,8 @@
 (() => {
   'use strict';
 
+  const perfilLeve = () => matchMedia('(max-width: 900px) and (any-pointer: coarse), (max-height: 480px) and (any-pointer: coarse)').matches;
+  let activeFlow = window.parent === window;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const parentPost = (type, payload = {}) => window.parent.postMessage({ source: 'marcha-scene', type, sceneIndex: 4, ...payload }, '*');
   const header = document.querySelector('header');
@@ -802,19 +804,33 @@
       draw();
       lastAnimationTime = time;
     }
-    animationFrame = requestAnimationFrame(animatePaths);
+    animationFrame = null;
+    updateFlowAnimation();
+  }
+
+  function updateFlowAnimation() {
+    if (activeFlow && !document.hidden && !reduceMotion && !perfilLeve()) {
+      if (animationFrame === null) animationFrame = requestAnimationFrame(animatePaths);
+    } else if (animationFrame !== null) {
+      cancelAnimationFrame(animationFrame);
+      animationFrame = null;
+    }
   }
 
   function handleParentMessage(event) {
     const data = event.data;
-    if (!data || data.source !== 'marcha-shell') return;
+    if (event.source !== window.parent || !data || data.source !== 'marcha-shell') return;
     if (data.command === 'init') {
+      activeFlow = data.active !== false;
+      updateFlowAnimation();
       discover(data.completed || []);
       draw();
       parentPost('ready', { total: presentationSequence.length, current: currentPresentationIndex, text: 'Fluxograma pronto', height: document.documentElement.scrollHeight });
     } else if (data.command === 'progressReset') {
       discoveredIds = new Set(['start']); draw();
     } else if (data.command === 'visibility') {
+      activeFlow = data.active !== false;
+      updateFlowAnimation();
       if (data.active) {
         resizeCanvas();
         setTimeout(() => {
@@ -869,7 +885,9 @@
     updateHistoryButtons();
     window.addEventListener('message', handleParentMessage);
     window.addEventListener('resize', updateZoomBadge, { passive: true });
-    animationFrame = requestAnimationFrame(animatePaths);
+    document.addEventListener('visibilitychange', updateFlowAnimation);
+    matchMedia('(max-width: 900px) and (any-pointer: coarse), (max-height: 480px) and (any-pointer: coarse)').addEventListener?.('change', updateFlowAnimation);
+    updateFlowAnimation();
     parentPost('ready', { total: presentationSequence.length, current: 0, text: 'Fluxograma pronto', height: document.documentElement.scrollHeight });
   }
 

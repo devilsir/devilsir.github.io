@@ -141,3 +141,5 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radiu
   .intro{padding-bottom:20px}.intro h1{font-size:4.2rem}.scene-frame-flow{top:48px;height:calc(100% - 48px)}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}}
+
+@media (max-width: 900px) and (any-pointer: coarse), (max-height: 480px) and (any-pointer: coarse){.glass-dialog::backdrop{backdrop-filter:none;background:rgba(3,1,14,.88)}}
