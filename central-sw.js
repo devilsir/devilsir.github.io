@@ -1,7 +1,7 @@
 (() => {
 const base = new URL('./', self.location.href);
 const cachePrefix = 'devilsir-central-';
-const cacheName = cachePrefix + 'v5';
+const cacheName = cachePrefix + 'v6';
 const home = base.href;
 const index = new URL('./index.html', base).pathname;
 const contact = new URL('./contato.html', base);
@@ -12,6 +12,7 @@ const shell = [
   './index.js',
   './contato.js',
   './contato.html',
+  './central-pwa-nav.js',
   './pwa-install.js',
   './manifest.webmanifest',
   './pwa-icons/central-180.png',
