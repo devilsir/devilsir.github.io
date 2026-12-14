@@ -1179,12 +1179,11 @@ body.rouletteCinematic .mobileRotateOverlay{display:none!important}
 
 /* Atalho para o professor, na tela Configurações. */
 #homeControls .teacherSkipSettings{
-  position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:6;
-  min-width:265px;min-height:50px;padding:8px 20px;border-radius:999px;
-  border:1px solid #c8a366;background:#2b160e;color:#ffedc9;
-  font-size:19px;font-weight:700;cursor:pointer;box-shadow:0 5px 16px #0008;
+  position:absolute;display:flex;align-items:center;justify-content:center;z-index:6;
+  padding:0 12px;border:0;background-color:transparent;background-size:100% 100%;
+  background-repeat:no-repeat;color:#fff;text-align:center;text-shadow:0 2px 3px #000;
+  font-size:24px;font-weight:400;line-height:1.1;white-space:nowrap;cursor:pointer;
 }
-#homeControls .teacherSkipSettings:hover{background:#4b2919}
 #homeControls .teacherSkipSettings:focus-visible{outline:3px solid #ffdfa1;outline-offset:2px}
 .hintCard.teacherSkipCard{width:100%;height:auto;margin:0;padding:23px 34px;gap:8px;box-sizing:border-box}
 .teacherSkipCard .skipAuthInput{width:100%}

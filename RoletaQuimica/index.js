@@ -465,10 +465,30 @@ function openModePopup(){
   };
   $('#introCancel').onclick=closePopup;
 }
-function renderHome(){const c=$('#homeControls');c.innerHTML='';let p=POS.home||{};makeSelect(c,'spinner_game_mode',MODES,'Escolher',p.spinner_game_mode?.[0]??872,p.spinner_game_mode?.[1]??415,180,80);makeSelect(c,'spinner_equipes',['2','3','4','5','6','7','8'],'2',p.spinner_equipes?.[0]??871,p.spinner_equipes?.[1]??625,180,80);makeSelect(c,'spinner_tempo',TIMES,'1:00',p.spinner_tempo?.[0]??871,p.spinner_tempo?.[1]??520,180,80);const homePredefSel=makeSelect(c,'spinner_predefinicao',['Predefinições',...Object.keys(PRE)],'Escolher Predefinição',p.spinner_predefinicao?.[0]??50,p.spinner_predefinicao?.[1]??50,250,60,'botao generico telainicial.png','botao generico telainicial_hover.png',n=>{if(n!=='Escolher Predefinição')openPredefStart(n)});homePredefSel.dataset.forceUp='true';imgBtn(c,'btn_iniciar','iniciar jogo.png',p.btn_iniciar?.[0]??761,p.btn_iniciar?.[1]??275,237.5,95,startFilterPopup,'iniciar jogo_hover.png');imgBtn(c,'btn_volume','volume.png',p.btn_volume?.[0]??1200,p.btn_volume?.[1]??600,90,90,openVolume,'volume_hover.png');imgBtn(c,'btn_adicionar','adicionar perguntas.png',p.btn_adicionar?.[0]??335,p.btn_adicionar?.[1]??275,237.5,95,()=>show('addedit'),'adicionar perguntas_hover.png');imgBtn(c,'btn_listar','listar perguntas.png',p.btn_listar?.[0]??761,p.btn_listar?.[1]??175,237.5,95,()=>show('list'),'listar perguntas_hover.png');imgBtn(c,'btn_voltar','setavoltar.png',p.btn_voltar?.[0]??99,p.btn_voltar?.[1]??586,180,80,()=>show('intro'),'setavoltar_hover.png');imgBtn(c,'btn_predefinicoes','predefinições.png',p.btn_predefinicoes?.[0]??335,p.btn_predefinicoes?.[1]??175,237.5,95,()=>show('predef'),'predefinições_hover.png');imgBtn(c,'btn_historico','historico.png',p.btn_historico?.[0]??1050,p.btn_historico?.[1]??45,237.5,95,()=>show('history'),'historico_hover.png');
+let teacherPresetObserver;
+function renderHome(){teacherPresetObserver?.disconnect();const c=$('#homeControls');c.innerHTML='';let p=POS.home||{};makeSelect(c,'spinner_game_mode',MODES,'Escolher',p.spinner_game_mode?.[0]??872,p.spinner_game_mode?.[1]??415,180,80);makeSelect(c,'spinner_equipes',['2','3','4','5','6','7','8'],'2',p.spinner_equipes?.[0]??871,p.spinner_equipes?.[1]??625,180,80);makeSelect(c,'spinner_tempo',TIMES,'1:00',p.spinner_tempo?.[0]??871,p.spinner_tempo?.[1]??520,180,80);const homePredefSel=makeSelect(c,'spinner_predefinicao',['Predefinições',...Object.keys(PRE)],'Escolher Predefinição',p.spinner_predefinicao?.[0]??50,p.spinner_predefinicao?.[1]??50,250,60,'botao generico telainicial.png','botao generico telainicial_hover.png',n=>{if(n!=='Escolher Predefinição')openPredefStart(n)});homePredefSel.dataset.forceUp='true';imgBtn(c,'btn_iniciar','iniciar jogo.png',p.btn_iniciar?.[0]??761,p.btn_iniciar?.[1]??275,237.5,95,startFilterPopup,'iniciar jogo_hover.png');imgBtn(c,'btn_volume','volume.png',p.btn_volume?.[0]??1200,p.btn_volume?.[1]??600,90,90,openVolume,'volume_hover.png');imgBtn(c,'btn_adicionar','adicionar perguntas.png',p.btn_adicionar?.[0]??335,p.btn_adicionar?.[1]??275,237.5,95,()=>show('addedit'),'adicionar perguntas_hover.png');imgBtn(c,'btn_listar','listar perguntas.png',p.btn_listar?.[0]??761,p.btn_listar?.[1]??175,237.5,95,()=>show('list'),'listar perguntas_hover.png');imgBtn(c,'btn_voltar','setavoltar.png',p.btn_voltar?.[0]??99,p.btn_voltar?.[1]??586,180,80,()=>show('intro'),'setavoltar_hover.png');imgBtn(c,'btn_predefinicoes','predefinições.png',p.btn_predefinicoes?.[0]??335,p.btn_predefinicoes?.[1]??175,237.5,95,()=>show('predef'),'predefinições_hover.png');imgBtn(c,'btn_historico','historico.png',p.btn_historico?.[0]??1050,p.btn_historico?.[1]??45,237.5,95,()=>show('history'),'historico_hover.png');
   const teacher=document.createElement('button');
   teacher.type='button';teacher.id='teacherSkipSettings';teacher.className='teacherSkipSettings';
   teacher.textContent='Senha do professor';teacher.onclick=openTeacherSkipSettings;c.appendChild(teacher);
+  const presetHead=$('.selHead',homePredefSel);
+  const normal=A['botao generico telainicial.png'],hover=A['botao generico telainicial_hover.png']||normal;
+  const setTeacherFace=(src)=>{teacher.style.backgroundImage=`url("${src||''}")`};
+  setTeacherFace(normal);
+  teacher.onpointerenter=event=>{if(event.pointerType==='mouse')setTeacherFace(hover)};
+  teacher.onpointerleave=()=>setTeacherFace(normal);
+  const placeTeacher=()=>{
+    const box=getComputedStyle(homePredefSel);
+    if(box.top==='auto'||box.left==='auto')return;
+    teacher.style.left=box.left;
+    teacher.style.top=`calc(${box.top} + ${box.height} + 10px)`;
+    teacher.style.width=box.width;
+    teacher.style.height=box.height;
+    teacher.style.fontSize=getComputedStyle(presetHead).fontSize;
+  };
+  placeTeacher();
+  teacherPresetObserver=new MutationObserver(placeTeacher);
+  teacherPresetObserver.observe(homePredefSel,{attributes:true,attributeFilter:['style']});
+  teacherPresetObserver.observe(presetHead,{attributes:true,attributeFilter:['style']});
 }
 function openTeacherSkipSettings(){
   const panel=popup(`<form class="hintCard skipAuthCard teacherSkipCard">

@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'roleta-quimica-cafe-';
-const CACHE_NAME = CACHE_PREFIX + 'v50-credit-pwa-teacher';
+const CACHE_NAME = CACHE_PREFIX + 'v51-teacher-layout';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
