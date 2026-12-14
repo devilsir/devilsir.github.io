@@ -606,9 +606,49 @@ body.creditsFit #stage {
   transform-origin:top left!important;
 }
 body.creditsFit .mobileScrollSpacer,
-body.creditsFit .mobileRotateOverlay { display:none!important }
+body.creditsFit #mobileRotateOverlay { display:none!important }
 body.creditsFit #stage { filter:none!important }
 body.creditsFit #credits .cDosText {
   overscroll-behavior:contain;
   touch-action:pan-y pinch-zoom;
 }
+
+/* Same stage and art; avoid animated filter/opacity stacks on mobile GPUs. */
+body.creditsFit #stage { pointer-events:auto;will-change:auto }
+body.creditsFit #credits > .bg { will-change:auto }
+body.creditsFit #credits.cPlay > .bg {
+  animation:cFadeIn 1.25s ease-out both,cKenBurns 28s 3.4s ease-in-out infinite alternate;
+}
+body.creditsFit #credits .cGlassSweep,
+body.creditsFit #credits .cRays,
+body.creditsFit #credits .cFloorGlow,
+body.creditsFit #credits .cLantern,
+body.creditsFit #credits .cSpot,
+body.creditsFit #credits .cBeam,
+body.creditsFit #credits .cPool { mix-blend-mode:normal }
+body.creditsFit #credits .cGrain { display:none }
+body.creditsFit #credits .cShadow { filter:brightness(0) }
+body.creditsFit #credits .cFig { transition-property:transform,opacity }
+body.creditsFit #credits .cFig img { filter:drop-shadow(0 1px 2px rgba(0,0,0,.4)) }
+body.creditsFit #credits .creditBtn.isFocus .cFig { filter:none }
+body.creditsFit #credits.cFocus .creditBtn:not(.isFocus) .cFig { filter:none;opacity:.65 }
+body.creditsFit #credits.cFocus .creditBtn:not(.isFocus) .cPlate { filter:none }
+body.creditsFit #credits.cPlay .cFig { animation-name:cTouchFigIn }
+body.creditsFit #credits.cPlay .cSpot { animation-name:cTouchSpotIn;animation-timing-function:ease-out }
+body.creditsFit #credits.cPlay .cPlate { animation-name:cTouchPlateIn }
+body.creditsFit #credits .cTitleWord { filter:none }
+body.creditsFit #credits .cLetter { animation:none }
+body.creditsFit #credits.cPlay .cLetter {
+  animation:cTouchLetterIn 1.3s cubic-bezier(.16,1,.3,1) backwards;
+  animation-delay:calc(.95s + var(--i) * .075s);
+}
+body.creditsFit #credits .cBeam { transition:none }
+body.creditsFit #credits .cBeamSvg,
+body.creditsFit #credits .cBeamSvg g { filter:none }
+body.creditsFit #credits .creditBtn.isFocus .cBeamSvg { animation:none }
+body.creditsFit #credits .cDosBackdrop { -webkit-backdrop-filter:none;backdrop-filter:none }
+@keyframes cTouchFigIn { from{opacity:0;transform:scale(.94)} to{opacity:1;transform:none} }
+@keyframes cTouchPlateIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
+@keyframes cTouchLetterIn { from{opacity:0;transform:translateY(.32em) scale(1.15)} to{opacity:1;transform:none} }
+
+@keyframes cTouchSpotIn { from{opacity:0} }

@@ -384,3 +384,14 @@ body.rouletteCinematic #stage .fxAmbient{opacity:0;transition:none}
   0%{box-shadow:inset 0 0 0 4px #fff,inset 0 0 60px 20px rgba(255,220,150,.9),0 0 60px 14px rgba(255,200,110,.95)}
   100%{box-shadow:inset 0 0 0 2px rgba(255,236,196,.55),inset 0 0 22px 6px rgba(255,190,100,.45),0 0 18px 2px rgba(255,170,70,.35)}
 }
+
+/* Stable mobile compositing: keep the same stage lighting without grain and flicker. */
+@media (pointer:coarse){
+  #stage .fxGrain { display:none }
+  #stage .fxLantern,
+  #stage .fxLampGlow,
+  #stage .fxLampCone { mix-blend-mode:normal }
+  #stage .fxLampGlow,
+  #stage .fxLampCone { animation:none;opacity:.85 }
+  #stage .fxLampCone { filter:none }
+}

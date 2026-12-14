@@ -267,7 +267,7 @@ function fit(){
   const isPortrait=h>w;
   const forcePortrait=document.body.classList.contains('forcePortrait');
   const fitCredits=$('#credits')?.classList.contains('active')&&
-    (innerWidth<=720||(innerWidth<1000&&(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0)));
+    (innerWidth<=720||matchMedia('(pointer: coarse)').matches||(innerWidth<1100&&navigator.maxTouchPoints>0));
   document.body.classList.toggle('creditsFit',!!fitCredits);
   const shouldScroll=!!(isTouch&&(forcePortrait||(!isPortrait&&w<1000))&&!fitCredits);
 
@@ -345,7 +345,7 @@ function tagButtonAssetNames(){
 }
 tagButtonAssetNames();
 setTimeout(tagButtonAssetNames,300);
-function show(id){const refit=id==='credits'||current==='credits';current=id;$$('.screen').forEach(s=>s.classList.toggle('active',s.id===id)); if(id==='home')renderHome(); if(id==='list')renderList(); if(id==='addedit')renderAddEdit(); if(id==='predef')renderPredef(); if(id==='history')renderHistory(); if(refit)fit();if(id==='credits')renderCredits();}
+function show(id){const refit=id==='credits'||current==='credits';if(current==='credits'&&id!=='credits')stopCredits();current=id;$$('.screen').forEach(s=>s.classList.toggle('active',s.id===id)); if(id==='home')renderHome(); if(id==='list')renderList(); if(id==='addedit')renderAddEdit(); if(id==='predef')renderPredef(); if(id==='history')renderHistory(); if(refit)fit();if(id==='credits')renderCredits();}
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2200)}function closePopup(){clearInterval(timer);timer=null;const ov=$('#overlay');ov.onclick=null;ov.classList.remove('show');$('#popupHost').innerHTML=''}function popup(html,w=820,h=520,bg='popup genérico HD.png',closeOnOutside=false){const host=$('#popupHost'),ov=$('#overlay');host.innerHTML=`<div class="popup" style="width:${w}px;height:${h}px;background-image:url('${A[bg]||''}')"><div class="popupInner">${html}</div></div>`;ov.onclick=closeOnOutside?e=>{if(e.target===ov)closePopup()}:null;ov.classList.add('show');return $('.popupInner',host)}
 function imgBtn(parent,id,name,x,y,w,h,cb,hover){const blank='./assets/embedded/transparent-pixel.gif';const b=document.createElement('button');b.id=id||'';b.className='kbtn';b.style.left=x+'px';b.style.bottom=y+'px';b.style.width=w+'px';b.style.height=h+'px';const im=document.createElement('img');im.src=A[name]||blank;b.appendChild(im);if(hover){b.onmouseenter=()=>im.src=A[hover]||A[name]||blank;b.onmouseleave=()=>im.src=A[name]||blank;b.onmousedown=()=>im.src=A[hover]||A[name]||blank;b.onmouseup=()=>im.src=A[hover]||A[name]||blank;}b.onclick=cb;parent.appendChild(b);return b}
 function textImgBtn(name,text,cb){return `<button class="stdBtn" style="background-image:url('${A[name]||''}');width:100%">${esc(text)}</button>`}
@@ -2035,7 +2035,7 @@ function openHist(s,index=0){
 function download(name,txt,type){let b=new Blob([txt],{type}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 /* ===== CRÉDITOS CINEMATOGRÁFICOS (estilos em credits-cinematic.css) ===== */
 const CREDIT_NAMES=['Lucas','Angel','Fabio','Viviane'];
-const creditFx={raf:0,running:false,parts:null,ctx:null,figs:[],figTick:0,open:-1,lastPointer:-1e9,light:{x:683,y:40,tx:683,ty:40},keys:false};
+const creditFx={raf:0,running:false,parts:null,ctx:null,figs:[],figTick:0,lastPaint:-Infinity,touchTimer:0,open:-1,lastPointer:-1e9,light:{x:683,y:40,tx:683,ty:40},keys:false};
 function creditsReducedMotion(){return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}
 function creditShortName(n){const w=String(n||'').trim().split(/\s+/);return w.length>1?w[0]+' '+w[w.length-1]:(w[0]||'')}
 function ensureCreditsScene(){
@@ -2078,14 +2078,14 @@ function makeCreditParticles(){
   for(let i=0;i<7;i++)P.push({k:2,x:R()*1366,y:R()*520,r:9+R()*13,vx:(R()-.5)*.1,vy:-.04-R()*.06,a:.07+R()*.08,ph:R()*6.28,rot:R()*6.28,vr:(R()-.5)*.004});
   return P;
 }
-function drawCreditDust(t,move){
+function drawCreditDust(t,move,step=1){
   const ctx=creditFx.ctx;if(!ctx)return;
   const P=creditFx.parts||(creditFx.parts=makeCreditParticles()),L=creditFx.light;
   ctx.clearRect(0,0,1366,705);ctx.globalCompositeOperation='lighter';
   for(const p of P){
     if(move){
-      p.x+=p.vx+Math.sin(t/2400+p.ph)*.08;p.y+=p.vy;
-      if(p.k===2)p.rot+=p.vr;
+      p.x+=(p.vx+Math.sin(t/2400+p.ph)*.08)*step;p.y+=p.vy*step;
+      if(p.k===2)p.rot+=p.vr*step;
       if(p.y<-40){p.y=745;p.x=Math.random()*1366}
       if(p.x<-40)p.x=1406;else if(p.x>1406)p.x=-40;
     }
@@ -2208,15 +2208,22 @@ function creditsFrame(t){
     if(creditFx.open>=0)closeCredit(true);
     return;
   }
+  const mobile=document.body.classList.contains('creditsFit');
+  const elapsed=t-creditFx.lastPaint;
+  if(mobile&&elapsed<30){creditFx.raf=requestAnimationFrame(creditsFrame);return}
+  creditFx.lastPaint=t;
+  const step=mobile?Math.min(3,elapsed/16.667):1;
   const reduce=creditsReducedMotion(),L=creditFx.light;
   if(!reduce&&performance.now()-creditFx.lastPointer>12000){
     L.tx=683+Math.sin(t/5200)*560;
     L.ty=34+(Math.sin(t/3700)+1)*36;
   }
-  const k=reduce?1:.07;
+  const k=reduce?1:1-Math.pow(.93,step);
   L.x+=(L.tx-L.x)*k;L.y+=(L.ty-L.y)*k;
-  sec.style.setProperty('--lx',L.x.toFixed(1)+'px');
-  sec.style.setProperty('--ly',L.y.toFixed(1)+'px');
+  for(const layer of $$('.cFloorGlow,.cLantern',sec)){
+    layer.style.setProperty('--lx',L.x.toFixed(1)+'px');
+    layer.style.setProperty('--ly',L.y.toFixed(1)+'px');
+  }
   if(!creditFx.figs.length||++creditFx.figTick%90===0)measureCreditFigs();
   for(const f of creditFx.figs){
     if(!f.rig)continue;
@@ -2231,8 +2238,16 @@ function creditsFrame(t){
     s.setProperty('--lit',(.84+.3*Math.max(0,1-dist/720)).toFixed(3));
     s.setProperty('--rx',Math.max(-7,Math.min(7,-dx/55)).toFixed(1)+'px');
   }
-  drawCreditDust(t,!reduce);
+  drawCreditDust(t,!reduce,step);
   creditFx.raf=requestAnimationFrame(creditsFrame);
+}
+function stopCredits(){
+  cancelAnimationFrame(creditFx.raf);
+  clearTimeout(creditFx.touchTimer);
+  creditFx.touchTimer=0;creditFx.running=false;creditFx.raf=0;
+  $('#credits').classList.remove('cPlay');
+  setCreditFocus(null);
+  closeCredit(true);
 }
 function setCreditFocus(btn){
   const sec=$('#credits');
@@ -2253,7 +2268,17 @@ function renderCredits(){
     b.onpointerleave=e=>{if(e.pointerType==='mouse')off()};
     b.onfocus=()=>{if(b.matches(':focus-visible'))on()};
     b.onblur=off;
-    b.onclick=()=>openCredit(+b.dataset.i,0);
+    b.onclick=e=>{
+      clearTimeout(creditFx.touchTimer);
+      const touch=e.pointerType==='touch'||e.pointerType==='pen'||
+        (!e.pointerType&&e.detail>0&&matchMedia('(pointer: coarse)').matches);
+      if(!touch){openCredit(+b.dataset.i,0);return}
+      // Touch has no hover: show the original beam before opening the dossier.
+      on();
+      creditFx.touchTimer=setTimeout(()=>{
+        if(current==='credits'&&b.isConnected)openCredit(+b.dataset.i,0);
+      },creditsReducedMotion()?0:440);
+    };
     creditFeetOf(CREDIT_NAMES[+b.dataset.i]).then(f=>{if(!f||!b.isConnected)return;b._feet=f;applyCreditFeet(b);creditFx.figs=[]});
   });
   $('#creditsBack').onclick=()=>show('intro');
@@ -2264,7 +2289,7 @@ function renderCredits(){
     sec.classList.remove('cPlay');
     if(!creditsReducedMotion()){void sec.offsetWidth;sec.classList.add('cPlay')}
     creditFx.light.x=creditFx.light.tx=683;creditFx.light.y=creditFx.light.ty=-60;
-    creditFx.lastPointer=-1e9;
+    creditFx.lastPointer=-1e9;creditFx.lastPaint=-Infinity;
     creditFx.running=true;
     creditFx.raf=requestAnimationFrame(creditsFrame);
   }
@@ -2290,7 +2315,7 @@ function openCredit(i,dir=0){
   const wasOpen=creditFx.open>=0;
   creditFx.open=i;
   d.hidden=false;d.classList.remove('closing');
-  if(!wasOpen)requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('open')));
+  if(!wasOpen)requestAnimationFrame(()=>requestAnimationFrame(()=>{if(creditFx.open>=0&&current==='credits')d.classList.add('open')}));
   $$('[data-go]',d).forEach(b=>b.onclick=()=>openCredit(i+(+b.dataset.go),+b.dataset.go));
   const close=$('[data-close]',d);
   close.onclick=()=>closeCredit();
@@ -2300,6 +2325,7 @@ function closeCredit(instant,refocus){
   const d=$('#creditDossier');
   const last=creditFx.open;
   creditFx.open=-1;
+  if(document.body.classList.contains('creditsFit'))setCreditFocus(null);
   if(!d||d.hidden)return;
   const finish=()=>{if(creditFx.open<0){d.hidden=true;d.innerHTML='';d.classList.remove('closing')}};
   d.classList.remove('open');
