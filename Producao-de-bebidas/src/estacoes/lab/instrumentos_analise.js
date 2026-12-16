@@ -1179,7 +1179,7 @@ export function montarABValuer(app, yb, lab3d) {
   const mod = new THREE.Group();
   mod.position.set(-0.075, 0.006, 0.02);
   ab.add(mod);
-  lab3d.registrarCorpoMesa(mod, { getYMin: () => yb + 0.006, margem: 0.001 });
+  // A animação controla a altura; a chave de calibração oculta não interfere no apoio.
 
   // Carcaça ergonômica esculpida do ABValuer LT2203 com cúpula superior, friso azul, colar inox e rosca GL45
   const corpoAb = torno([
@@ -1326,6 +1326,7 @@ export function montarABValuer(app, yb, lab3d) {
   // Chave pino metálica que entra no furinho durante a calibração
   const chavePino = cilindro(0.002, 0.002, 0.045, 'inox', null, 8);
   chavePino.rotation.z = Math.PI / 2;
+  chavePino.position.set(0.078, 0.288, -0.009);
   chavePino.visible = false;
   chavePino.userData.ignorarRaio = true;
   mod.add(chavePino);
@@ -1339,8 +1340,9 @@ export function montarABValuer(app, yb, lab3d) {
 
   // Frasco reagente borossilicato 250 mL GL45
   const frasco = new THREE.Group();
+  // O frasco fica no tapete; o módulo é que se desloca para acoplar.
+  frasco.position.set(0.095, 0.007, 0.02);
   ab.add(frasco);
-  lab3d.registrarCorpoMesa(frasco, { getYMin: () => yb + 0.006, margem: 0.001 });
   const perfilFr = [[0, 0], [0.034, 0], [0.037, 0.01], [0.037, 0.096], [0.023, 0.122], [0.023, 0.138]];
   frasco.add(torno(perfilFr, 'vidro', null, 24));
   frasco.add(graduacoes({ raio: 0.037, altura: 0.068, y0: 0.02, n: 5 }));
@@ -1427,7 +1429,9 @@ export function montarABValuer(app, yb, lab3d) {
   const batfoam = frascoReagenteLiquido({ nome: 'Batfoam SB1', formula: 'Antiespumante', faixa: '#0d9488', plastico: true, contaGotas: true, corLiquido: 0xf6f6ee, corTampa: 0x0d9488, escala: 0.65 });
   batfoam.position.set(-0.17, 0, 0.09);
   ab.add(batfoam);
-  lab3d.registrarCorpoMesa(batfoam, { margem: 0.002 });
+  ab.updateWorldMatrix(true, false);
+  const apoioBatfoam = Math.max(0, yb + 0.002 - new THREE.Box3().setFromObject(batfoam).min.y);
+  batfoam.position.y = apoioBatfoam;
   interativo(batfoam, {
     id: 'abv:batfoam',
     instr: 'abv',
@@ -1558,22 +1562,16 @@ export function montarABValuer(app, yb, lab3d) {
       const corF = a.frasco.tipo === 'amostra' ? corLiquido(a.frasco.props || app.lab?.amostra()?.props || {}) : 0xdbeeff;
       if (frL.userData.cor !== corF) { frL.material = material('liquido', undefined, corF); frL.userData.cor = corF; }
     }
-    const alvoFrX = a.acoplado ? 0.095 : 0.095;
-    const alvoFrZ = 0.02;
-    frasco.position.x += (alvoFrX - frasco.position.x) * k;
-    frasco.position.z += (alvoFrZ - frasco.position.z) * k;
-
     // Quando desacoplado, fica EM PÉ na base de docking (-0.075); quando acoplado, desliza verticalmente sobre o frasco GL45 (+0.095)!
     const alvoRotZ = a.acoplado && !a.vertical ? 0.44 : 0;
     rotModZ += (alvoRotZ - rotModZ) * k;
     mod.rotation.z = rotModZ;
     const alvoModX = a.acoplado ? 0.095 : -0.075;
-    const alvoModZ = 0.02;
+    const avancar = (atual, alvo) => Math.abs(atual - alvo) < 0.00005 ? alvo : atual + (alvo - atual) * k;
     const distH = Math.abs(mod.position.x - alvoModX);
     const alvoModY = distH > 0.03 ? 0.14 : 0.006;
-    mod.position.x += (alvoModX - mod.position.x) * k;
-    mod.position.z += (alvoModZ - mod.position.z) * k;
-    mod.position.y += (alvoModY - mod.position.y) * k;
+    mod.position.x = avancar(mod.position.x, alvoModX);
+    mod.position.y = avancar(mod.position.y, alvoModY);
 
     ledAir.material = material(a.ar ? 'led' : 'ledOff');
     ledAir.userData.matKey = a.ar ? 'led' : 'ledOff';
@@ -1583,10 +1581,10 @@ export function montarABValuer(app, yb, lab3d) {
     // Animação do Batfoam voando até o frasco GL45
     if (lab3d.st.abvBatfoamT > 0) {
       const u = Math.sin((lab3d.st.abvBatfoamT / 0.8) * Math.PI);
-      batfoam.position.set(-0.17 + u * 0.27, u * 0.18, 0.09 - u * 0.07);
+      batfoam.position.set(-0.17 + u * 0.27, apoioBatfoam + u * 0.18, 0.09 - u * 0.07);
       batfoam.rotation.z = -u * 0.55;
     } else {
-      batfoam.position.set(-0.17, 0, 0.09);
+      batfoam.position.set(-0.17, apoioBatfoam, 0.09);
       batfoam.rotation.z = 0;
     }
 
