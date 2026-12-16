@@ -287,6 +287,11 @@
         discoveredIds.add(node.id);
         setSide(true);
         parentPost('narrar', { versos: (node.versos || '').split('\n') });
+        const versos = document.getElementById('versos');
+        if (versos) versos.innerHTML = versos.innerHTML.replace(/\b(agaceele|agadoiesse)/gi, w => {
+          const [f, n] = /agaceele/i.test(w) ? ['HCl', 'ácido clorídrico'] : ['H₂S', 'sulfeto de hidrogênio'];
+          return `<span class="formula" tabindex="0">${w}<span class="dica" role="tooltip"><b>${f}</b><small>${n}</small></span></span>`;
+        });
         draw();
       }
       updateEditSelectionButtons();

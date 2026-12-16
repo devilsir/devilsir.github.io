@@ -8,11 +8,15 @@ import { grupo, aoAtualizar, clicavel, cilindro, esfera, tubo, rotulo, V } from 
 import { lerpCor, vento, geoFolhaVideira, torraoSolo, canteiroSolo } from './comum.js';
 import { adubosVinhedo } from './adubos.js';
 
+import { bagaNatural, troncoAfila } from './detalhes_botanicos.js';
+
 const TAU = Math.PI * 2;
 const GEO_FOLHA_UVA = geoFolhaVideira(0.118, 5);
-const GEO_BAGA = new THREE.SphereGeometry(0.032, 10, 8);
+const GEO_BAGA = bagaNatural(0.032, 10, 8, {irregular:.046});
 GEO_BAGA.scale(0.95, 1.08, 0.95);
-const GEO_BAGA_MAPA = new THREE.SphereGeometry(.032,8,6).scale(.95,1.08,.95);
+const GEO_BAGA_MAPA = bagaNatural(.032,8,6).scale(.95,1.08,.95);
+const GEO_TRONCOS_FILA = [false,true].map(velha => troncoAfila(new THREE.CatmullRomCurve3([V(0,.004,0), V(velha?.072:.022,.26,.018), V(velha?-.051:-.017,.59,-.012), V(0,.863,0)]),6,velha?.062:.038,7,.55));
+const TOM_BAGA = [0xd1cfda,0xf6dae1,0xffffff,0xddeaf9,0xeedfe8].map(hex => new THREE.Color(hex));
 
 const CULTIVARES_UVA = {
   merlot: { corMadura: 0x321245, matChave: 'uvaTinta', folhaJovem: 0x62b840, folhaMadura: 0x357c30, folhaOutono: 0x8a4826 },
@@ -34,7 +38,7 @@ function criarFolhaComPeciolo(compPec = 0.048, escalaF = 1) {
     raio: 0.0036 * escalaF, chave: 'colmo', cor: 0x5e8c34, flanges: false,
   });
   g.add(pec);
-  const fl = malha(GEO_FOLHA_UVA, 'folha');
+  const fl = malha(GEO_FOLHA_UVA, 'folhaPalmada');
   fl.position.set(0, 0.008 * escalaF, compPec);
   fl.scale.setScalar(escalaF);
   g.add(fl);
@@ -61,14 +65,28 @@ function criarInflorescencia() {
   const eixo = cilindro(0.0035, 0.002, 0.11, 'colmo', 0x76b442, 6);
   eixo.position.set(0.012, -0.072, 0.068);
   g.add(eixo);
+  const pedicelos = new THREE.InstancedMesh(new THREE.CylinderGeometry(.0016,.0016,1,4),material('colmo',undefined,0x839c46),16);
+  pedicelos.userData.matKey='colmo';
+  pedicelos.userData.cor=0x839c46;
+  const pose = new THREE.Object3D(), origem = new THREE.Vector3(), segmento = new THREE.Vector3(), vertical=V(0,1,0);
   for (let i = 0; i < 16; i++) {
     const u = i / 15;
     const a = i * 2.39996;
     const rad = (1 - u * 0.72) * 0.026;
-    const botao = esfera(0.009, 'folhaJovem', i % 3 === 0 ? 0xe5f088 : 0xb4d85a);
-    botao.position.set(0.012 + Math.cos(a) * rad, -0.028 - u * 0.095, 0.068 + Math.sin(a) * rad);
+    const botao = esfera(i%3===0?.011:.008, 'flor', i % 3 === 0 ? 0xe6f19b : 0xb3d670);
+    const y = -.028-u*.095;
+    botao.position.set(.012+Math.cos(a)*rad,y,.068+Math.sin(a)*rad);
+    origem.set(.012,y+.007,.068);
+    segmento.subVectors(botao.position,origem);
+    pose.position.copy(origem).lerp(botao.position,.5);
+    pose.scale.set(1,segmento.length(),1);
+    pose.quaternion.setFromUnitVectors(vertical,segmento.normalize());
+    pose.updateMatrix();
+    pedicelos.setMatrixAt(i,pose.matrix);
     g.add(botao);
   }
+  pedicelos.computeBoundingSphere();
+  g.add(pedicelos);
   return g;
 }
 
@@ -104,11 +122,13 @@ function criarCacho(corInicial = 0x321245, zOff = 0.075, mapa = false) {
       const a = (i / n) * TAU + li * 0.55;
       const u = pose ?? malha(GEO_BAGA, 'uvaTinta', corInicial);
       const jitter = 0.9 + ((idxB * 17) % 5) * 0.05;
-      u.scale.setScalar(sc * jitter);
+      u.scale.set(sc*jitter*(.98+(idxB%3)*.035),sc*jitter*(.92+(idxB%4)*.05),sc*jitter);
+      u.rotation.y = idxB*2.39996;
       u.position.set(Math.cos(a) * r, y, zOff + Math.sin(a) * r);
       if (lote) {
         u.updateMatrix();
         lote.setMatrixAt(idxB,u.matrix);
+        lote.setColorAt(idxB,TOM_BAGA[(idxB*7+li*3)%TOM_BAGA.length]);
       } else {
         u.userData.limiarVeraison = ((idxB * 29 + li * 13) % 100) / 100;
         c.add(u);
@@ -151,7 +171,7 @@ export function videira({
     ? [V(0, 0.05, 0), V(0.05, 0.28, 0.03), V(-0.04, 0.56, -0.025), V(0.015, 0.74, 0.01), V(0, 0.87, 0)]
     : [V(0, 0.05, 0), V(0.016, 0.45, 0.008), V(0, 0.87, 0)];
   const curvaT = new THREE.CatmullRomCurve3(ptsT);
-  const tronco = malha(new THREE.TubeGeometry(curvaT, 16, rBase, 10, false), 'casca');
+  const tronco = malha(troncoAfila(curvaT, 16, rBase, 10, .68), 'casca');
   g.add(tronco);
 
   // Calo de enxertia (ponto de união porta-enxerto + copa) na base do tronco
@@ -220,7 +240,7 @@ export function videira({
       V(sx * 0.34, -0.008, -sx * 0.01),
       V(sx * 0.48, 0.005, 0),
     ]);
-    cordoes.add(malha(new THREE.TubeGeometry(crvC, 12, rBase * 0.56, 8, false), 'casca'));
+    cordoes.add(malha(troncoAfila(crvC, 12, rBase * .64, 8, .49), 'casca'));
   }
 
   // 6 sarmentos verticais (VSP) com folhas em pecíolos reais, gavinhas, inflorescências e cachos com pedúnculo!
@@ -319,7 +339,7 @@ export function videira({
     const corF = fase > 0.78
       ? lerpCor(cult.folhaMadura, cult.folhaOutono, (fase - 0.78) / 0.22)
       : lerpCor(cult.folhaJovem, cult.folhaMadura, fase / 0.78);
-    const matF = material('folha', undefined, corF);
+    const matF = material('folhaPalmada', undefined, corF);
     folhas.forEach((fl) => { fl.material = matF; fl.userData.cor = corF; });
 
     // Animação suave da brisa nos sarmentos, folhas e cachos pendurados
@@ -377,6 +397,7 @@ export function vinhedo({
 }) {
   const g = grupo('Vinhedo');
   const OBJ = new THREE.Object3D();
+  const tonsFolha = [0xf9ffee,0xe4ffc9,0xcedfa7,0xbacf95,0xf7ebad,0xd1eabf].map(c=>new THREE.Color(c));
 
   for (let p = 0; p < parcelas; p++) {
     const pg = grupo(`Parcela ${p + 1}`, `parcela:${p}`);
@@ -388,11 +409,14 @@ export function vinhedo({
     const cachos = [];
     const nSarmentos = 4 * 6 * 4;
     const sarmsInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.007, 0.0095, 0.72, 6), material('colmo', undefined, 0x5c8a34), nSarmentos);
-    const folhas = new THREE.InstancedMesh(GEO_FOLHA_UVA, material('folha'), nSarmentos * 3);
+    const folhas = new THREE.InstancedMesh(GEO_FOLHA_UVA, material('folhaPalmada'), nSarmentos * 3);
     sarmsInst.userData.matKey = 'colmo';
     sarmsInst.userData.cor = 0x5c8a34;
-    folhas.userData.matKey = 'folha';
-    let si = 0, fi = 0;
+    folhas.userData.matKey = 'folhaPalmada';
+    const troncos = new THREE.InstancedMesh(GEO_TRONCOS_FILA[+velha],material('casca'),24);
+    troncos.userData.matKey = 'casca';
+    troncos.castShadow = troncos.receiveShadow = true;
+    let si = 0, fi = 0, ti = 0;
 
     for (let fila = 0; fila < 4; fila++) {
       const z = -2.2 + fila * 1.46;
@@ -411,10 +435,11 @@ export function vinhedo({
       for (let k = 0; k < 6; k++) {
         const x = -1.9 + k * 0.76;
         const rT = velha ? 0.058 : 0.034;
-        const tronco = cilindro(rT * 0.85, rT * 1.15, 0.86, 'casca', null, 7);
-        tronco.position.set(x, 0.45, z);
-        tronco.rotation.z = velha ? Math.sin(k * 2.1 + fila) * 0.08 : 0;
-        pg.add(tronco);
+        OBJ.position.set(x,0,z);
+        OBJ.rotation.set(0,(k*2.399+fila*.91),0);
+        OBJ.scale.setScalar(1);
+        OBJ.updateMatrix();
+        troncos.setMatrixAt(ti++,OBJ.matrix);
         const cord = cilindro(rT * 0.52, rT * 0.52, 0.66, 'casca', null, 6);
         cord.rotation.z = Math.PI / 2;
         cord.position.set(x, 0.86, z);
@@ -424,29 +449,34 @@ export function vinhedo({
         for (let s = 0; s < 4; s++) {
           const sx = x - 0.24 + s * 0.16;
           OBJ.position.set(sx, 1.22, z);
-          OBJ.rotation.set(0, 0, Math.sin(s * 2.1 + k) * 0.04);
+          OBJ.rotation.set(0, 0, 0);
           OBJ.scale.set(1, 1, 1);
           OBJ.updateMatrix();
           sarmsInst.setMatrixAt(si++, OBJ.matrix);
 
           for (let f = 0; f < 3; f++) {
             const lado = (f + s) % 2 ? 1 : -1;
-            OBJ.position.set(sx, 1.0 + f * 0.21, z + lado * 0.015);
-            OBJ.rotation.set(0.25, (lado > 0 ? 0 : Math.PI) + ((f % 3) - 1) * 0.45, 0);
-            OBJ.scale.setScalar(0.95 + (f === 1 ? 0.18 : 0));
+            const variacao = Math.sin(k*2.713+s*1.7+fila*1.27+f*2.5);
+            OBJ.position.set(sx,.99+f*.22+variacao*.052,z);
+            OBJ.rotation.set(.12+variacao*.37,(lado>0?0:Math.PI)+variacao*.86,Math.cos(k+f*2.4)*.27);
+            const tam=(f===0?1.12:f===1?1.43:.94)+variacao*.22;
+            OBJ.scale.set(tam,tam*(1+variacao*.13),tam*(1.12-variacao*.16));
             OBJ.updateMatrix();
-            folhas.setMatrixAt(fi++, OBJ.matrix);
+            folhas.setMatrixAt(fi, OBJ.matrix);
+            folhas.setColorAt(fi++, tonsFolha[(k*7+s*13+f*3+fila*5)%tonsFolha.length]);
           }
         }
 
         // Cacho preso diretamente no nó do cordão via pedúnculo curvo (ZERO flutuação!)
-        const cacho = criarCacho(0x321245, 0.085, mapa);
-        cacho.position.set(x + 0.12, 0.86, z);
+        const cacho = criarCacho(0x321245, 0.093+(k%3)*.021, mapa);
+        cacho.position.set(x+.12,.862,z);
+        cacho.rotation.y=(k+fila)%2?Math.PI+.33:-.22;
+        cacho.userData.comprimento=.82+((k*7+fila*11+p*13)%8)*.047;
         pg.add(cacho);
         cachos.push(cacho);
       }
     }
-    pg.add(sarmsInst, folhas);
+    pg.add(sarmsInst, folhas, troncos);
 
     const sub = velha ? 'Parcela 1 (velha 35a)' : umida ? 'Parcela 3 (baixada úmida)' : 'Parcela 2 (jovem 6a)';
     const r = rotulo(sub, { escala: 0.3 });
@@ -458,13 +488,14 @@ export function vinhedo({
       const m = getMaturacao(p), pod = getPodridao(p), col = getColhido(p);
       const cult = obterCultivar(getCultivar, getTinta);
       const corF = lerpCor(cult.folhaMadura, cult.folhaOutono, Math.max(0, (m - 0.65) / 0.35));
-      folhas.material = material('folha', undefined, corF);
+      folhas.material = material('folhaPalmada', undefined, corF);
       folhas.userData.cor = corF;
 
       cachos.forEach((c, i) => {
         c.visible = !col;
         if (!c.visible) return;
         c.rotation.z = vento(t, i * 0.7 + p, 0.032);
+        c.scale.set(.85+m*.15,c.userData.comprimento*(.84+m*.16),.85+m*.15);
         const podre = ((i * 37) % 100) < pod * 100;
         const cor = podre ? 0x767066 : lerpCor(0x6eb046, cult.corMadura, m);
         const mk = podre ? 'podridao' : cult.matChave;

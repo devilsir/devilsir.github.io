@@ -34,6 +34,9 @@ def textos():
         for i, v in enumerate(re.findall(r"\{ t: '(.*?)'", html)):
             falas[f"{n}-{i}"] = v
     falas["4-fim"] = "E a cor, enfim, disse o nome de cada metal."
+    # epílogo: o texto falado está em data-fala, em scene-4.html
+    for i, t in enumerate(re.findall(r'data-fala="(.*?)"', html)):
+        falas[f"4-ep{i}"] = t
     return falas
 
 
@@ -61,7 +64,14 @@ async def gerar(voz, chave, texto, fila):
                 await asyncio.sleep(2 * (tentativa + 1))
     destino = AQUI / voz / f"{chave}.mp3"
     destino.parent.mkdir(exist_ok=True)
-    destino.write_bytes(som)
+    for tentativa in range(5):  # no Windows o arquivo pode estar aberto por um instante (servidor, navegador)
+        try:
+            destino.write_bytes(som)
+            break
+        except OSError:
+            if tentativa == 4:
+                raise
+            await asyncio.sleep(1)
     fim = palavras[-1][0] + palavras[-1][1]
     inicios = [round(p[0], 2) for p in palavras]
     n = len(texto.split())

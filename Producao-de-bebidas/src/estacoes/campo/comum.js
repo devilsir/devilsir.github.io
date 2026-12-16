@@ -3,7 +3,10 @@
 // folhas suculentas de agave, torrões com raízes fibrosas e canteiros de solo orgânico com sulcos.
 import * as THREE from '../../../vendor/three.module.js';
 import { malha } from '../../render/temas.js';
+import { uvChao } from '../paisagem_campo.js';
 import { caixa, cilindro, tubo, V } from '../../render/kit.js';
+
+import { folhaComUV } from './detalhes_botanicos.js';
 
 const TAU = Math.PI * 2;
 
@@ -40,7 +43,7 @@ export function geoFolhaGraminea(larg = 0.06, comp = 0.9, queda = 0.32, segs = 9
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  return g;
+  return folhaComUV(g);
 }
 
 /** Cria BufferGeometry 3D de folha oval/lanceolada arqueada com nervura central, ancorada na base (0, 0, 0) → cresce em +Z. */
@@ -63,7 +66,7 @@ export function geoFolhaOval3D(larg = 0.05, comp = 0.14, curv = 0.028, segs = 6)
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  return g;
+  return folhaComUV(g);
 }
 
 /** Cria BufferGeometry 3D de pétala côncava em forma de colher, ancorada na base (0, 0, 0) → cresce em +Z.
@@ -88,7 +91,7 @@ export function geoPetalaCurva(larg = 0.026, comp = 0.085, concha = 0.012, segs 
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  return g;
+  return folhaComUV(g);
 }
 
 /** Cria BufferGeometry 3D de folha palmada/lobada (videira / lúpulo) com curvatura côncava natural,
@@ -109,7 +112,7 @@ export function geoFolhaVideira(raio = 0.115, lobos = 5) {
       const ondaLobo = lobos === 3
         ? 0.72 + 0.34 * Math.pow(Math.abs(Math.cos(ang * 1.35)), 1.5)
         : 0.66 + 0.38 * Math.pow(Math.abs(Math.cos(ang * 2.15)), 1.35) + 0.12 * Math.cos(ang);
-      const serrilha = anel === 2 ? 1 + 0.045 * Math.sin(u * N * Math.PI) : 1;
+      const serrilha = anel === 2 ? 1 + (i % 2 ? -.044 : .037) : 1;
       const r = raio * fR * ondaLobo * serrilha;
       const x = Math.sin(ang) * r;
       const z = Math.cos(ang) * r + raio * 0.22 * fR;
@@ -133,7 +136,7 @@ export function geoFolhaVideira(raio = 0.115, lobos = 5) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  return g;
+  return folhaComUV(g,true);
 }
 
 /** Cria BufferGeometry de ramo acicular (leque de agulhas de conífera / zimbro) em 3 planos cruzados ancorados em (0, 0, 0) → +Z. */
@@ -201,7 +204,7 @@ export function geoFolhaSuculenta(larg = 0.085, esp = 0.032, comp = 0.78, curv =
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  return g;
+  return folhaComUV(g);
 }
 
 /** Torrão orgânico de solo escuro com relevo suave, torrõezinhos e raízes fibrosas emergindo na base da planta/muda. */
@@ -249,20 +252,38 @@ export function torraoSolo({ raio = 0.34, alt = 0.085, corSolo = 0x5c3e26, comRa
 /** Canteiro de solo agrícola com leiras/sulcos de plantio, borda de solo e estacas de madeira nos cantos. */
 export function canteiroSolo(w, d, { sulcos = 5, corSolo = 0x5f4027, estacas = true } = {}) {
   const g = new THREE.Group();
-  const base = caixa(w, 0.065, d, 'solo', corSolo);
-  base.position.y = 0.0325;
-  base.receiveShadow = true;
+  g.name = 'Canteiro · terra revolvida e leiras';
+  const base = caixa(w, 0.048, d, 'solo', corSolo);
+  base.position.y = 0.024;
+  base.castShadow = false;
   g.add(base);
-  for (let i = 0; i < sulcos; i++) {
-    const z = -d * 0.42 + (i / Math.max(1, sulcos - 1)) * d * 0.84;
-    const leira = malha(new THREE.CylinderGeometry(0.11, 0.24, w * 0.94, 8), 'solo', lerpCor(corSolo, 0x3b2615, 0.26));
-    leira.rotation.z = Math.PI / 2;
-    leira.scale.set(0.42, 1, 1);
-    leira.position.set(0, 0.078, z);
-    leira.castShadow = false;
-    leira.receiveShadow = true;
-    g.add(leira);
+  const geo = new THREE.PlaneGeometry(w,d,Math.min(58,Math.max(18,Math.ceil(w*3.5))),Math.min(82,Math.max(16,sulcos*8)));
+  geo.rotateX(-Math.PI/2);
+  const vp = geo.getAttribute('position');
+  const cor = new Float32Array(vp.count*3);
+  const borda=d*.42, passo=sulcos>1?(borda*2)/(sulcos-1):d;
+  for (let i=0;i<vp.count;i++) {
+    const x=vp.getX(i),z=vp.getZ(i);
+    const bordaX=THREE.MathUtils.smoothstep(w*.5-Math.abs(x),0,.23);
+    const bordaZ=THREE.MathUtils.smoothstep(d*.5-Math.abs(z),0,.15);
+    const centro = sulcos>1 ? -borda + THREE.MathUtils.clamp(Math.round((z+borda)/passo),0,sulcos-1)*passo : 0;
+    const varZ=z-centro+Math.sin(x*1.7+centro*4)*.025+Math.sin(x*3.9-centro)*.012;
+    const leira=sulcos>0? Math.exp(-((varZ/Math.min(.20,passo*.31))**2)) : 0;
+    const torroes=.005*Math.sin(x*10.3+z*6.3)*Math.cos(z*15.4-x*2) + .003*Math.cos(x*19.7-z*7.6);
+    const margem=bordaX*bordaZ;
+    vp.setY(i,.0482+margem*(.011+.123*leira+torroes));
+    // Base sombreada nos sulcos e um pouco de terra seca no ombro de cada leira.
+    const seco=leira*.25 + Math.sin(x*1.10+centro*1.9)*.072 + Math.sin(x*4.8-z*5)*.033;
+    const mancha=1-margem*(.34-seco);
+    cor[i*3]=mancha;
+    cor[i*3+1]=mancha*(.94+Math.max(0,seco)*.12);
+    cor[i*3+2]=mancha*(.85+Math.max(0,seco)*.20);
   }
+  geo.setAttribute('color',new THREE.BufferAttribute(cor,3));
+  geo.computeVertexNormals();
+  const topo = uvChao(malha(geo,'soloLeira',corSolo),{metros:1.15});
+  topo.castShadow=false;
+  g.add(topo);
   if (estacas) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const p = cilindro(0.035, 0.042, 0.48, 'madeira', null, 7);

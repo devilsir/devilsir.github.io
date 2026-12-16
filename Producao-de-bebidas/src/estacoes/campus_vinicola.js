@@ -11,6 +11,7 @@ import { aplicarDemo } from '../rotas/demos.js';
 import { Lot } from '../sim/lot.js';
 import { aplicarTema,malha,temaAtual } from '../render/temas.js';
 import { montarCeuEFloresta,plantarArvore } from './ambiente.js';
+import { arvoresDePomarDecorativas, uvChao } from './paisagem_campo.js';
 import { horaSolar } from '../sim/vinicola.js';
 import { FUNDOS_MERCADO } from '../sim/layout_mercado.js';
 import { posicaoEntrega,SETORES_MAPA,trajetoEntrega } from '../sim/mapa_vinicola.js';
@@ -160,14 +161,15 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   portas.push(portaCasaLimpeza);
   const superficial=(o,t)=>{o.userData.neveSuperficie=t;return o;};
   const piso = (w,d,x,z) => superficial(bloco(base,w,.018,d,x,-.038,z,'passeioVinicola',0xe9d9c5),'passagem');
-  superficial(bloco(base,78,.14,113,-45,-.13,6,'gramaVinicola',0xf6eed2),'terreno');
+  const grama = (w,d,x,y,z,cor) => uvChao(superficial(bloco(base,w,.14,d,x,y,z,'gramaVinicola',cor),'terreno'),{x,z});
+  grama(78,113,-45,-.13,6,0xf6eed2);
   // A grama termina na borda do tanque para não cobrir a lâmina de água.
   const [px1,px2,pz1,pz2]=AREA_PISCINA_SALAO;
   for(const [x1,x2,z1,z2] of [[6,px1,-50.5,62.5],[px2,84,-50.5,62.5],[px1,px2,-50.5,pz1],[px1,px2,pz2,62.5]])
-    superficial(bloco(base,x2-x1,.14,z2-z1,(x1+x2)/2,-.13,(z1+z2)/2,'gramaVinicola',0xf6eed2),'terreno');
-  superficial(bloco(base,12.06,.14,54,0,-.13,31.73,'gramaVinicola',0xe3e2c1),'terreno');
-  const terrenoFundo = superficial(bloco(base,12.06,.14,1,0,-.13,0,'gramaVinicola',0xe9e1c1),'terreno');
-  superficial(bloco(base,16,.14,43,0,-.14,-38.4,'gramaVinicola',0xe1e6c7),'terreno');
+    grama(x2-x1,z2-z1,(x1+x2)/2,-.13,(z1+z2)/2,0xf6eed2);
+  grama(12.06,54,0,-.13,31.73,0xe3e2c1);
+  const terrenoFundo = grama(12.06,1,0,-.13,0,0xe9e1c1);
+  grama(16,43,0,-.14,-38.4,0xe1e6c7);
 
   const pontos = [], uv = [], indices = [];
   for (let i=0;i<=34;i++) {
@@ -218,20 +220,21 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   }
   const construcoes = [[-6.35,6.35,-FUNDOS_MERCADO.at(-1)-.15,4.95],cantinaLayout.area,labLayout.area,SETORES_MAPA.limpeza.area,SETORES_MAPA.fabrica.area,SETORES_MAPA.praca.area,SETORES_MAPA.farmacia.area,AREA_BIBLIOTECA,[-35.6,-28,-5.2,8.4]];
   const livreParaVegetacao = (x,z,raio) => !construcoes.some(area => dentroArea(x,z,area,raio));
-  const arvores = [];
+  const arvores = [], pontosPomar = [];
   for (const [x,z] of [[-29,1],[-29.4,13.1],[-11,-6],[22,6],[27,20],[27.8,15.3],[23,-2],[18,-9],[-21,-9]]) {
     if ((dentroArea(x,z,AREA_ESTUFA,2.30)||dentroArea(x,z,AREA_SALAO,2.30)) || !livreParaVegetacao(x,z,2.11) || !plantarArvore(arvores,x,z,2.08)) continue;
-    add(base,cilindro(.12,.24,2.4,'casca',0x765d3e,8),x,1.18,z);
-    for (const [a,y,b,cor] of [[-.58,2.14,.35,0x5d7841],[.49,2.64,-.27,0x638651],[.02,3.53,.16,0x708d4f],[.22,2.88,.72,0x465f36]]) {
-      superficial(add(base,esfera(1.12,'folha',cor,10),x+a,y,z+b),'copa').scale.set(1.18,.91,1.17);
-    }
+
+    pontosPomar.push([x,z]);
     colisoes.push([x-.30,x+.30,z-.29,z+.29]);
   }
+  base.add(arvoresDePomarDecorativas(pontosPomar));
 
   for (const [x,z] of [[-7.7,5.7],[-6.9,6.9],[6.9,6.9],[7.7,5.7],[-24,8],[-21.5,7.9],[7.1,12.8],[21.4,12.8],[28,11.6]]) {
     if (!livreParaVegetacao(x,z,.8)) continue;
     for (const [dx,dz,escala] of [[-.34,.13,.74],[0,-.24,1.05],[.31,.25,.88]]) {
-      const moita = add(base,esfera(.43,'folha',escala > 1 ? 0x627b48 : 0x526b40,8),x+dx,.22,z+dz);
+      const geo = new THREE.IcosahedronGeometry(.43,1);
+      const moita = add(base,malha(geo,'folhagemPaisagem',escala > 1 ? 0xc0ca9c : 0xa4b58c),x+dx,.18,z+dz);
+      moita.rotation.y = dx*3.16 + dz*4.4;
       superficial(moita,'copa').scale.set(1.1*escala,.66*escala,escala);
     }
   }
@@ -573,8 +576,11 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     if (laboratorio.atualizarEquipamentos(s.equipamentos)) colisoesLab = bloqueiosLab();
     atualizarColisoes(false);
     const fundo = FUNDOS_MERCADO[s.ampliacaoMercado];
-    terrenoFundo.scale.z = 17-fundo;
-    terrenoFundo.position.z = -(17+fundo)/2;
+    if (terrenoFundo.scale.z !== 17-fundo) {
+      terrenoFundo.scale.z = 17-fundo;
+      terrenoFundo.position.z = -(17+fundo)/2;
+      uvChao(terrenoFundo,{z:terrenoFundo.position.z,escalaZ:terrenoFundo.scale.z});
+    }
     sincronizarRota();
     for (const id of IDS) {
       const chave = s.funcionarios[id].map(p => `${p.semente}:${p.treino}`).join('|');

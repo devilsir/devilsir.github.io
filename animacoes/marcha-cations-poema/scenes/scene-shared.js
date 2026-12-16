@@ -47,9 +47,13 @@
 
   const post = (type, payload = {}) => window.parent.postMessage({ source: 'marcha-scene', type, sceneIndex: CENA.index, ...payload }, '*');
   const V = CENA.versos;
+  // agaceele e agadoiesse são as fórmulas ditas em voz alta: ao passar o mouse, mostram-se escritas
+  const FORMULAS = { agaceele: ['HCl', 'ácido clorídrico'], agadoiesse: ['H₂S', 'sulfeto de hidrogênio'] };
+  const dica = palavra => { const f = FORMULAS[palavra.toLowerCase().replace(/[^a-z]/g, '')]; return f ? `<span class="dica" role="tooltip"><b>${f[0]}</b><small>${f[1]}</small></span>` : ''; };
+  const comFormulas = texto => texto.replace(/[^\s]+/g, w => dica(w) ? `<span class="formula" tabindex="0">${w}${dica(w)}</span>` : w);
   const linhas = V.map((v, i) => {
     const el = document.createElement('button');
-    el.type = 'button'; el.className = 'linha'; el.textContent = v.t;
+    el.type = 'button'; el.className = 'linha'; el.innerHTML = comFormulas(v.t);
     if (v.estrofe) el.classList.add('nova-estrofe');
     el.addEventListener('click', () => { pause(); go(i); });
     $('#linhas').append(el);
@@ -164,7 +168,7 @@
     cur = i;
     const v = V[i];
     document.body.classList.add('em-cena');
-    document.body.classList.remove('fim');
+    fecharEpilogo();
     curSet = v.set;
     Object.values(all).forEach(o => { o.dimT = !v.foco || v.foco.includes(o.id) ? 1 : .3; });
     runStep(v, false);
@@ -184,13 +188,14 @@
   const restart = el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; };
   function showVerse(v, i, fala) {
     const el = $('#verso'), ant = $('#anterior'), nota = $('#nota'), marks = v.cor || {};
-    ant.textContent = i > 0 && !v.estrofe ? V[i - 1].t : '';
+    ant.innerHTML = i > 0 && !v.estrofe ? comFormulas(V[i - 1].t) : '';
     el.replaceChildren();
     v.t.split(' ').forEach((w, k) => {
       const s = document.createElement('span');
       s.textContent = w; s.style.setProperty('--d', `${fala ? Math.max(0, fala[1][k] + .1) : k * .09}s`);
       const key = Object.keys(marks).find(m => w.toLowerCase().startsWith(m));
       if (key) { s.className = 'tinta'; s.style.setProperty('--tinta', marks[key]); }
+      if (dica(w)) { s.classList.add('formula'); s.tabIndex = 0; s.insertAdjacentHTML('beforeend', dica(w)); }
       el.append(s, ' ');
     });
     nota.innerHTML = v.nota ? fmt(v.nota) : '';
@@ -206,14 +211,39 @@
   function pause() { if (!playing) return; playing = false; post('playing', { playing: false }); }
   function reset() {
     pause(); cur = -1; curSet = V[0].set; resetWorld();
-    document.body.classList.remove('em-cena', 'fim');
+    fecharEpilogo();
+    document.body.classList.remove('em-cena');
     linhas.forEach(l => l.classList.remove('ativa', 'lida'));
     post('step', { current: 0, total: V.length, text: '', complete: false });
   }
   function finish() {
     pause(); specIon = null;
-    document.body.classList.toggle('fim', !!$('.final'));
-    post('ended');
+    if (!$('.final')) return post('ended');
+    document.body.classList.add('fim', 'epilogo');
+    post('epilogo', { on: true });
+    quadro(0);
+  }
+
+  /* ---------- Epílogo: quadros que se sucedem no ritmo da narração ---------- */
+  let epTimer = 0;
+  const quadros = [...document.querySelectorAll('.quadro')];
+  const pontos = $('.pontos');
+  quadros.forEach(() => pontos?.append(document.createElement('i')));
+  function quadro(n) {
+    clearTimeout(epTimer);
+    quadros.forEach((q, k) => { q.classList.toggle('ativo', k === n); q.classList.toggle('passou', k < n); });
+    [...(pontos?.children || [])].forEach((p, k) => p.classList.toggle('on', k <= n));
+    const q = quadros[n], chave = q.dataset.chave || `4-ep${n}`, fala = window.FALAS?.[voz]?.[chave];
+    post('fala', { chave });
+    if (n === quadros.length - 1) { epTimer = setTimeout(() => { document.body.classList.remove('epilogo'); post('epilogo', { on: false }); post('ended'); }, 2500); return; }
+    const leitura = 3.2 + q.textContent.trim().split(/\s+/).length * .3;
+    epTimer = setTimeout(() => quadro(n + 1), (fala ? Math.max(fala[0] + 1.8, 5) : leitura) * 1000);
+  }
+  function fecharEpilogo() {
+    clearTimeout(epTimer);
+    if (document.body.classList.contains('epilogo')) post('epilogo', { on: false });
+    document.body.classList.remove('fim', 'epilogo');
+    quadros.forEach(q => q.classList.remove('ativo', 'passou'));
   }
 
   function openCard(o) {
@@ -326,6 +356,7 @@ void main(){
   const PAL = CENA.palette.map(nrm);
   const tint = [PAL[1], PAL[2]];
 
+  let céuEstrelas = CENA.estrelas || .25;
   function drawSky() {
     if (!gl) return;
     const F = new Float32Array(16), C = new Float32Array(12);
@@ -344,7 +375,8 @@ void main(){
     gl.uniform2f(U.uR, ceu.width, ceu.height);
     gl.uniform1f(U.uT, RM ? T * .2 + 20 : T + 20);
     gl.uniform1f(U.uH, 1 - sy(tableY) / H);
-    gl.uniform1f(U.uS, CENA.estrelas || .25);
+    céuEstrelas += ((document.body.classList.contains('epilogo') ? 2.6 : CENA.estrelas || .25) - céuEstrelas) * .01;
+    gl.uniform1f(U.uS, céuEstrelas);
     gl.uniform3fv(U.uA, PAL[0]); gl.uniform3fv(U.uB, tint[0]); gl.uniform3fv(U.uC, tint[1]);
     gl.uniform4f(U.uP, sx(pulse.x) / H, 1 - sy(pulse.y) / H, pulse.s * .55, (1 - pulse.s) * 1.1);
     gl.uniform3fv(U.uPc, pulse.c.map(v => v / 255));
@@ -420,8 +452,9 @@ void main(){
     const s = sets[curSet], v = V[Math.max(cur, 0)];
     const foco = cur >= 0 && v.foco ? s.items.filter(o => v.foco.includes(o.id)) : [];
     const abertura = document.body.classList.contains('intro');
-    let z = abertura ? 1.22 : cur < 0 ? .94 : 1, x = abertura && W >= 700 ? W * .3 : W / 2, y = tableY, ay = tableY;
-    if (foco.length) {
+    const epilogo = document.body.classList.contains('epilogo');
+    let z = abertura ? 1.22 : epilogo ? .8 : cur < 0 ? .94 : 1, x = abertura && W >= 700 ? W * .3 : W / 2, y = tableY, ay = tableY;
+    if (foco.length && !epilogo) {
       const a = Math.min(...foco.map(o => o.x)), e = Math.max(...foco.map(o => o.x));
       z = clamp(W * .62 / (e - a + 190), 1, s.rows > 1 ? 1.22 : 1.3);
       x = lerp(W / 2, (a + e) / 2, s.rows > 1 ? .75 : clamp((z - 1) * 2.6));
@@ -720,6 +753,7 @@ void main(){
     const cmd = {
       init() { voz = d.voz || ''; speed = Number(d.speed) || 1; mode = d.mode; active = d.active !== false; applyMode(); document.body.classList.toggle('intro', !!d.intro); },
       play, pause, reset,
+      epilogo() { go(V.length - 1); finish(); },
       previous() { pause(); go(Math.max(0, cur - 1)); },
       next() { pause(); go(cur + 1); },
       replay() { const i = Math.max(0, cur); cur = -2; go(i); },
@@ -737,6 +771,7 @@ void main(){
 
   $('#fecharPoema').addEventListener('click', () => document.body.classList.remove('ver-poema'));
   $('#ficha .fechar').addEventListener('click', () => $('#ficha').classList.remove('aberta'));
+  $('#pularEpilogo')?.addEventListener('click', () => quadro(quadros.length - 1));
   $('#verMapa')?.addEventListener('click', () => post('navigate', { index: 4 }));
   $('#verDeNovo')?.addEventListener('click', () => post('navigate', { index: 0, play: true }));
   addEventListener('pointermove', e => { mouse.x = e.clientX / W * 2 - 1; mouse.y = e.clientY / H * 2 - 1; post('activity'); }, { passive: true });

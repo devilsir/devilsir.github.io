@@ -6,13 +6,45 @@
 <title>Marcha dos Cátions — Ato IV: estrofes 5 e 6</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..600&family=Jost:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="scene-shared.css?v=20261214-mobile">
+<script>document.write(`<link rel="stylesheet" href="scene-shared.css${location.search}">`)</script>
 </head>
 <body>
-<section class="final">
-  <h2>E a cor, enfim, disse o nome de cada metal.</h2>
-  <p>Marcha dos Cátions, do Professor Pedro B. de Andrade, adaptado. Revista Medicamenta, vol. III, nº 29, maio de 1924.</p>
-  <div><button type="button" id="verMapa">Ver o mapa da marcha</button><button type="button" id="verDeNovo">Assistir de novo</button></div>
+<section class="final" aria-live="polite">
+  <button type="button" class="pular" id="pularEpilogo">Pular</button>
+  <div class="quadro abertura-epilogo" data-fala="Epílogo. De onde vem este poema.">
+    <p class="sobre">Epílogo</p>
+    <h2>De onde vem este poema</h2>
+  </div>
+  <div class="quadro" data-fala="Em mil oitocentos e quarenta e um, o químico alemão Carl Remigius Fresenius organiza a análise qualitativa: separar os metais em grupos, um reagente de cada vez.">
+    <p class="ano">1841</p>
+    <p class="texto">O químico alemão Carl Remigius Fresenius organiza a análise qualitativa: separar os metais em grupos, um reagente de cada vez.</p>
+  </div>
+  <div class="quadro" data-fala="Pedro Baptista de Andrade. Farmacêutico formado no Rio de Janeiro, professor em Ouro Preto. Em mil oitocentos e noventa e oito, ajuda a fundar a Escola Livre de Farmácia de São Paulo, onde ensina química analítica.">
+    <p class="sobre">O autor</p>
+    <h2>Pedro Baptista de Andrade</h2>
+    <p class="texto">Farmacêutico formado no Rio de Janeiro e professor em Ouro Preto. Em 1898, ajuda a fundar a Escola Livre de Pharmacia de São Paulo, hoje Faculdade de Ciências Farmacêuticas da USP, onde ensina química analítica.</p>
+  </div>
+  <div class="quadro" data-fala="Mil novecentos e vinte e quatro. Já membro honorário da Academia Nacional de Medicina, o professor publica, na revista Medicamenta, a Marcha dos Cátions.">
+    <p class="ano">1924</p>
+    <p class="texto">Já acadêmico honorário da Academia Nacional de Medicina, o professor publica na revista <em>Medicamenta</em>, volume III, número 29, a <em>Marcha dos Cátions</em>.</p>
+  </div>
+  <div class="quadro" data-fala="Quem ensinava química analítica pôs a matéria em verso. Os reagentes viraram nomes falados: agá cê éle é o ácido clorídrico, e agá dois ésse, o sulfeto de hidrogênio. E cada precipitado ganhou a sua cor em rima.">
+    <h2>Quem ensinava química analítica pôs a matéria em verso.</h2>
+    <p class="texto">Os reagentes viraram nomes falados: <span class="formula" tabindex="0">agaceele<span class="dica" role="tooltip"><b>HCl</b><small>ácido clorídrico</small></span></span> é HCl, <span class="formula" tabindex="0">agadoiesse<span class="dica" role="tooltip"><b>H₂S</b><small>sulfeto de hidrogênio</small></span></span> é H₂S. E cada precipitado ganhou a sua cor em rima.</p>
+  </div>
+  <div class="quadro" data-fala="Talvez porque o verso fique na memória onde a tabela não fica.">
+    <h2>Talvez porque o verso fique na memória onde a tabela não fica.</h2>
+  </div>
+  <div class="quadro" data-fala="Mais de um século depois, a mesma marcha ainda é ensinada nos laboratórios. Aqui, ela volta a ser dita em voz alta. Agora, em luz, em cor e em fogo.">
+    <p class="ano">Hoje</p>
+    <p class="texto">Mais de um século depois, a mesma marcha ainda é ensinada nos laboratórios. Aqui, ela volta a ser dita em voz alta. Agora, em luz, em cor e em fogo.</p>
+  </div>
+  <div class="quadro ultimo" data-chave="4-fim">
+    <h2>E a cor, enfim, disse o nome de cada metal.</h2>
+    <p class="texto">Marcha dos Cátions, do Professor Pedro B. de Andrade, adaptado.<br>Revista Medicamenta, vol. III, nº 29, maio de 1924.</p>
+    <div class="botoes"><button type="button" id="verMapa">Ver o mapa da marcha</button><button type="button" id="verDeNovo">Assistir de novo</button></div>
+  </div>
+  <div class="pontos" aria-hidden="true"></div>
 </section>
 <script>
 window.CENA = {
@@ -79,7 +111,6 @@ window.CENA = {
   ]
 };
 </script>
-<script src="../narracao/tempos.js"></script>
-<script src="scene-shared.js?v=20261214-mobile"></script>
+<script>document.write(`<script src="../narracao/tempos.js${location.search}"><\/script><script src="scene-shared.js${location.search}"><\/script>`)</script>
 </body>
 </html>

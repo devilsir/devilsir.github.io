@@ -5,6 +5,7 @@ import { criarPlacaPlano } from './placas_proporcionais.js';
 import * as THREE from '../../vendor/three.module.js';
 import { grupo, aoAtualizar, interativo, piso, caixa, cilindro, esfera, torno, tubo, visorTexto, V } from '../render/kit.js';
 import { malha, material } from '../render/temas.js';
+import { cercaRural, uvChao } from './paisagem_campo.js';
 
 function texturaCartazLab(tipo) {
   if (typeof document === 'undefined') return null;
@@ -377,10 +378,9 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
 
   // 4) Terreno verde externo + colinas onduladas arborizadas ao redor de todo o horizonte
   if (incluirChao) {
-    const soloExt = new THREE.Mesh(
-      new THREE.CircleGeometry(raio * 0.96, 48),
-      new THREE.MeshStandardMaterial({ color: 0x4d7738, roughness: 0.96, metalness: 0 }),
-    );
+    const soloExt = uvChao(malha(new THREE.CircleGeometry(raio * 0.96, 48), 'grama', 0xd6dfc5),
+      { plano:true, metros:3.1 });
+    soloExt.castShadow = false;
     soloExt.rotation.x = -Math.PI / 2;
     soloExt.position.y = -0.045;
     soloExt.receiveShadow = true;
@@ -480,10 +480,10 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
     ptsPin.push({ x, y, z, sc, yaw: (i * 1.3) % 6.28 });
   }
   const nPin = ptsPin.length;
-  const pinTr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.24, 2.2, 6), new THREE.MeshStandardMaterial({ color: 0x5b3d24, roughness: 0.95 }), nPin);
-  const pinC1 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.45, 2.9, 7), new THREE.MeshStandardMaterial({ color: 0x24522b, roughness: 0.88 }), nPin);
-  const pinC2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.12, 2.5, 7), new THREE.MeshStandardMaterial({ color: 0x2d6433, roughness: 0.86 }), nPin);
-  const pinC3 = new THREE.InstancedMesh(new THREE.ConeGeometry(0.75, 2.0, 7), new THREE.MeshStandardMaterial({ color: 0x39783c, roughness: 0.85 }), nPin);
+  const pinTr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.24, 2.2, 6), material('madeiraPoste', undefined, 0xad9a80), nPin);
+  const pinC1 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.45, 2.9, 7), material('folhagemPaisagem', undefined, 0x557544), nPin);
+  const pinC2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.12, 2.5, 7), material('folhagemPaisagem', undefined, 0x60844b), nPin);
+  const pinC3 = new THREE.InstancedMesh(new THREE.ConeGeometry(0.75, 2.0, 7), material('folhagemPaisagem', undefined, 0x749556), nPin);
   [pinTr, pinC1, pinC2, pinC3].forEach((im) => { im.userData.ignorarRaio = true; });
   pinTr.name = 'Troncos das coníferas';
   for(const folha of [pinC1,pinC2,pinC3])folha.userData.neveSuperficie='copa';
@@ -511,10 +511,10 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
     ptsCop.push({ x, y, z, sc, yaw: i * 0.9, ipe: i % 17 === 0 ? 1 : i % 29 === 0 ? 2 : 0 });
   }
   const nCop = ptsCop.length;
-  const copTr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.28, 2.4, 6), new THREE.MeshStandardMaterial({ color: 0x624429, roughness: 0.94 }), nCop);
-  const copFol = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.55, 0), new THREE.MeshStandardMaterial({ color: 0x3b7834, roughness: 0.88 }), nCop);
-  const copFol2 = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.12, 0), new THREE.MeshStandardMaterial({ color: 0x4c8e3c, roughness: 0.86 }), nCop);
-  const cVerde1 = new THREE.Color(0x3a7633), cVerde2 = new THREE.Color(0x4b8d3c), cIpeAm = new THREE.Color(0xf2c22e), cIpeRs = new THREE.Color(0xe67eb0);
+  const copTr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.28, 2.4, 6), material('madeiraPoste', undefined, 0xb1a187), nCop);
+  const copFol = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.55, 0), material('folhagemPaisagem', undefined, 0xd5dac2), nCop);
+  const copFol2 = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.12, 0), material('folhagemPaisagem', undefined, 0xd9e4cc), nCop);
+  const cVerde1 = new THREE.Color(0x82a058), cVerde2 = new THREE.Color(0x92af64), cIpeAm = new THREE.Color(0xffe298), cIpeRs = new THREE.Color(0xffc3e8);
   [copTr, copFol, copFol2].forEach((im) => { im.userData.ignorarRaio = true; });
   copTr.name = 'Troncos das árvores de copa larga';
   for(const folha of [copFol,copFol2])folha.userData.neveSuperficie='copa';
@@ -836,21 +836,10 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
 
   if (tipo === 'campo') {
     if (!integrado) {
-      g.add(piso(90, 'grama'));
+      g.add(uvChao(piso(90, 'grama'), { plano:true, metros:2.2 }));
       g.add(montarCeuEFloresta({ raio: 145, excluir: { xMin: -18, xMax: 18, zMin: -14, zMax: 14 }, incluirChao: false }));
     }
-    const fimCerca = integrado ? 3 : 5;
-    const vaoCerca = integrado ? 2.68 : 2.6;
-    for (let i = -fimCerca; i <= fimCerca; i++) {
-      const p = cilindro(0.06, 0.07, 1.15, 'madeira', null, 6);
-      p.position.set(i * vaoCerca, 0.57, -7.2);
-      g.add(p);
-    }
-    for (const y of [0.42, 0.88]) {
-      const trav = caixa(2*fimCerca*vaoCerca+.18,0.055,0.04,'madeira');
-      trav.position.set(0, y, -7.2);
-      g.add(trav);
-    }
+    g.add(cercaRural(integrado ? 3 : 5, integrado ? 2.68 : 2.6, -7.2));
     return g;
   }
 

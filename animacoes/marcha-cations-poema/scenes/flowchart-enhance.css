@@ -127,3 +127,10 @@ header h1{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 @media (max-width: 900px) and (any-pointer: coarse), (max-height: 480px) and (any-pointer: coarse){header,.side,footer,.presentation-controls{backdrop-filter:none!important}}
+
+/* fórmula escondida no nome falado */
+.formula{position:relative;display:inline-block;cursor:help;text-decoration:underline dotted 2px;text-underline-offset:.2em;outline:none}
+.dica{position:absolute;left:0;bottom:calc(100% + 12px);z-index:30;display:grid;justify-items:center;gap:2px;min-width:max-content;padding:10px 18px;border-radius:14px;background:#140a36;
+  box-shadow:0 16px 44px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.16),0 0 30px rgba(201,166,255,.35);font-style:normal;opacity:0;visibility:hidden;transform:translateY(8px) scale(.92);transition:.3s cubic-bezier(.2,.8,.2,1)}
+.dica b{font:600 1.9rem/1 Jost,system-ui,sans-serif;color:#fff}.dica small{font:500 .85rem Jost,system-ui,sans-serif;color:#ddd5ee;white-space:nowrap}
+.formula:hover>.dica,.formula:focus-visible>.dica{opacity:1;visibility:visible;transform:none}

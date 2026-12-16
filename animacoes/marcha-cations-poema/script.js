@@ -206,7 +206,9 @@
   const postToScene = (command, payload = {}, index = state.activeIndex) =>
     frames[index].contentWindow?.postMessage({ source: 'marcha-shell', command, ...payload }, '*');
   const perfilLeve = () => matchMedia('(max-width: 900px) and (any-pointer: coarse), (max-height: 480px) and (any-pointer: coarse)').matches;
-  const loadFrame = i => { const f = frames[i]; if (f?.dataset.src) { f.src = f.dataset.src; delete f.dataset.src; } };
+  // A versão no endereço impede o navegador de reaproveitar uma cena antiga guardada em cache.
+  const VERSAO = Date.now().toString(36);
+  const loadFrame = i => { const f = frames[i]; if (f?.dataset.src) { f.src = `${f.dataset.src}?v=${VERSAO}`; delete f.dataset.src; } };
   const syncScene = i => postToScene('init', { mode: state.mode, speed: state.speed, active: i === state.activeIndex, intro: state.intro, voz: vozAtiva(), completed: [...state.completed] }, i);
   const announce = text => { $('#screenReaderStatus').textContent = text; };
 
@@ -221,7 +223,7 @@
   function wake() {
     body.classList.remove('ui-idle'); clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
-      if (state.playing && !document.querySelector('dialog[open]') && !document.activeElement?.closest?.('.chrome:hover')) body.classList.add('ui-idle');
+      if ((state.playing || body.classList.contains('epilogo')) && !document.querySelector('dialog[open]') && !document.activeElement?.closest?.('.chrome:hover')) body.classList.add('ui-idle');
     }, 2800);
   }
 
@@ -293,6 +295,11 @@
     setNarration(sound && state.narrPref);
     $('#intro').classList.add('is-hidden'); body.classList.remove('is-intro');
     setMode('guided', true);
+    if (location.hash === '#epilogo') { // atalho para ver só o final
+      switchScene(3);
+      const ir = () => frames[3].contentWindow && state.scenes[3].ready ? setTimeout(() => postToScene('epilogo', {}, 3), 900) : setTimeout(ir, 200);
+      return ir();
+    }
     switchScene(index, { play: true });
     wake();
   }
@@ -371,7 +378,8 @@
     }
     if (d.type === 'playing' && here) setPlaying(!!d.playing);
     if (d.type === 'narrar' && here) narrar((d.versos || []).map(t => window.VERSOS?.[t]).filter(Boolean));
-    if (d.type === 'ended' && here && i === 3) narrar(['4-fim'], 1);
+    if (d.type === 'fala' && here) narrar([d.chave], .9);
+    if (d.type === 'epilogo' && here) { body.classList.toggle('epilogo', !!d.on); wake(); }
     if (d.type === 'ended' && here && i < 3 && state.mode === 'guided') switchScene(i + 1, { play: true });
     if (d.type === 'sound' && here) playSound(d.kind, d.n);
     if (d.type === 'toast') toast(d.message);
@@ -431,6 +439,7 @@
     if (som.ctx) document.hidden ? som.ctx.suspend() : som.ctx.resume();
   });
 
+  loadFrame(0);
   $('#speedSelect').value = String(state.speed);
   if (savedIndex > 0) { const b = $('#continueButton'); b.hidden = false; b.textContent = `Continuar do ${sections[savedIndex].replace(',', ':').replace('Mapa', 'mapa')}`; }
   updateUI();

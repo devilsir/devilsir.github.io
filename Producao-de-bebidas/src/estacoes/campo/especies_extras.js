@@ -7,10 +7,15 @@ import { malha, material } from '../../render/temas.js';
 import { grupo, aoAtualizar, cilindro, esfera, torno, tubo, V } from '../../render/kit.js';
 import { lerpCor, vento, geoFolhaVideira, geoFolhaOval3D, geoPetalaCurva, geoFolhaSuculenta, torraoSolo } from './comum.js';
 
+import { bagaNatural, troncoAfila } from './detalhes_botanicos.js';
+
 const TAU = Math.PI * 2;
 
 const GEO_FOLHA_LUP = geoFolhaVideira(0.095, 3);
 const GEO_FOLHA_FRUT = geoFolhaOval3D(0.044, 0.135, 0.022, 6);
+const PERFIS_COPA = { maca:[1.21,.92,1.05], laranja:[.92,1.02,.9], limao:[.79,1.15,1.16] };
+const TONS_COPA = [0xffffff,0xd1f0bc,0xedffd6,0xf5ffc6,0xa0c88e].map(hex => new THREE.Color(hex));
+const GEO_PEDICELO_FRUT = new THREE.CylinderGeometry(.0026,.0022,.038,5);
 const GEO_PETALA_FRUT = geoPetalaCurva(0.018, 0.048, 0.009, 5);
 const GEO_AGAVE = geoFolhaSuculenta(0.088, 0.032, 0.78, 0.14, 10);
 
@@ -19,7 +24,7 @@ const GEO_MACA = new THREE.LatheGeometry(
   [[0, 0.006], [0.02, 0], [0.038, 0.015], [0.044, 0.042], [0.036, 0.068], [0.018, 0.078], [0, 0.068]].map(([r, y]) => new THREE.Vector2(r, y - 0.072)),
   14,
 );
-const GEO_LARANJA = new THREE.SphereGeometry(0.042, 14, 12);
+const GEO_LARANJA = bagaNatural(.042,14,11,{achatamento:.07,irregular:.024});
 GEO_LARANJA.translate(0, -0.042, 0);
 const GEO_LIMAO = new THREE.LatheGeometry(
   [[0, 0], [0.008, 0.006], [0.012, 0.016], [0.029, 0.036], [0.033, 0.056], [0.026, 0.078], [0.012, 0.09], [0, 0.096]].map(([r, y]) => new THREE.Vector2(r, y - 0.096)),
@@ -90,7 +95,7 @@ export function plantaLupulo({
     const fM = new THREE.Group();
     fM.rotation.y = a;
     fM.add(tubo([V(0, 0, 0), V(0, 0.035, 0.035)], { raio: 0.0032, chave: 'colmo', cor: 0x62a83c, flanges: false }));
-    const lf = malha(GEO_FOLHA_LUP, 'folhaJovem');
+    const lf = malha(GEO_FOLHA_LUP, 'folhaPalmada',0x67b642);
     lf.scale.setScalar(0.55);
     lf.position.set(0, 0.035, 0.035);
     fM.add(lf);
@@ -129,7 +134,7 @@ export function plantaLupulo({
       const fg = new THREE.Group();
       fg.rotation.y = yaw;
       fg.add(tubo([V(0, 0, 0), V(0, 0.012, 0.045)], { raio: 0.0032, chave: 'colmo', cor: 0x569238, flanges: false }));
-      const fl = malha(GEO_FOLHA_LUP, 'folha');
+      const fl = malha(GEO_FOLHA_LUP, 'folhaPalmada');
       fl.position.set(0, 0.012, 0.045);
       fl.rotation.x = 0.28;
       fl.scale.setScalar(0.72 + (1 - Math.abs(u - 0.52)) * 0.45);
@@ -163,7 +168,7 @@ export function plantaLupulo({
     const col = !!getColhido();
     const ampV = Math.max(0, getVento());
 
-    const matF = material('folha', undefined, pal.folha);
+    const matF = material('folhaPalmada', undefined, pal.folha);
     const matC = material('folhaJovem', undefined, pal.cone);
     const matL = material('pinturaAmarela', undefined, pal.lupulina);
 
@@ -253,7 +258,7 @@ export function plantaAgave({
     piv.rotation.y = -ang + Math.PI / 2;
     roseta.add(piv);
 
-    const lf = malha(GEO_AGAVE, 'folha', 0x4c8ca0);
+    const lf = malha(GEO_AGAVE, 'folhaLonga', 0x4c8ca0);
     // Espinho terminal castanho-escuro soldado exatamente na ponta da folha suculenta (u=1 → y=0.031, z=0.78)!
     const esp = malha(new THREE.ConeGeometry(0.0085, 0.052, 6), 'casca', 0x3b2214);
     esp.rotation.x = Math.PI / 2 + 0.36;
@@ -304,7 +309,7 @@ export function plantaAgave({
       const scF = (0.52 + u * 0.56) * Math.min(1, (maxFolhas - i) / 5 + 0.28);
       lf.scale.setScalar(scF);
       const corF = fase < 0.3 ? pal.jovem : lerpCor(pal.interna, pal.externa, u);
-      lf.material = material('folha', undefined, corF);
+      lf.material = material('folhaLonga', undefined, corF);
       lf.userData.cor = corF;
       piv.rotation.x = baseRx + vento(t, i * 0.7, 0.018 * ampV);
     });
@@ -330,7 +335,12 @@ const SPECS_FRUT = {
 /** Flor frutífera de 5 pétalas com cálice e estames ancorada na base (0, 0, 0). */
 function criarFlorFrutifera(corPet = 0xffffff) {
   const f = new THREE.Group();
+  const calice = cilindro(.013,.004,.018,'colmo',0x7b9742,5);
+  calice.position.y=-.007;
+  f.add(calice);
   const miolo = esfera(0.0085, 'pinturaAmarela', 0xf59e0b);
+  miolo.position.y=.004;
+  miolo.scale.set(1,.66,1);
   f.add(miolo);
   const pets = [];
   for (let i = 0; i < 5; i++) {
@@ -379,7 +389,12 @@ export function mudaFrutifera({
 
   // Tronco orgânico principal até a bifurcação da copa (y = 0.88)
   const crvTr = new THREE.CatmullRomCurve3([V(0, 0, 0), V(0.025, 0.34, 0.015), V(-0.015, 0.68, -0.01), V(0, 0.9, 0)]);
-  arvore.add(malha(new THREE.TubeGeometry(crvTr, 14, 0.044, 10, false), 'casca'));
+  arvore.add(malha(troncoAfila(crvTr, 14, .055, 10, .61), 'casca'));
+  for(let i=0;i<4;i++){
+    const an=i*2.399;
+    const raiz=new THREE.CatmullRomCurve3([V(0,.105,0),V(Math.sin(an)*.061,.032,Math.cos(an)*.061),V(Math.sin(an)*.15,-.025,Math.cos(an)*.15)]);
+    arvore.add(malha(troncoAfila(raiz,5,.022,6,.16),'casca',0x6a4830));
+  }
 
   const galhosDados = [];
   const todasFolhas = [];
@@ -404,7 +419,7 @@ export function mudaFrutifera({
     const p1 = dN.clone().multiplyScalar(sp.len * 0.55).add(V(0, 0.05, 0));
     const p2 = dN.clone().multiplyScalar(sp.len);
     const crvG = new THREE.CatmullRomCurve3([V(0, 0, 0), p1, p2]);
-    gg.add(malha(new THREE.TubeGeometry(crvG, 10, 0.02, 8, false), 'casca'));
+    gg.add(malha(troncoAfila(crvG, 10, .024, 8, .32), 'casca'));
 
     // 2 sub-galhos bifurcados por ramo principal + folhas ancoradas em pecíolos + flores + frutos pendurados!
     for (let sb = 0; sb < 2; sb++) {
@@ -412,18 +427,19 @@ export function mudaFrutifera({
       const angS = gi * 1.7 + sb * 2.5;
       const pFimS = ptS.clone().add(V(Math.cos(angS) * 0.28, 0.16, Math.sin(angS) * 0.28));
       const crvS = new THREE.CatmullRomCurve3([ptS, ptS.clone().lerp(pFimS, 0.5).add(V(0, 0.04, 0)), pFimS]);
-      gg.add(malha(new THREE.TubeGeometry(crvS, 7, 0.009, 6, false), 'casca'));
+      gg.add(malha(troncoAfila(crvS, 7, .011, 6, .38), 'casca'));
 
       // 5 folhas em pecíolos reais ao longo de cada sub-galho
       for (let f = 0; f < 5; f++) {
         const pf = crvS.getPoint(0.25 + (f / 4) * 0.72);
         const fg = new THREE.Group();
         fg.position.copy(pf);
-        fg.rotation.set(0.18 + (f % 2) * 0.2, angS + f * 1.35, 0);
+        const espiral = f*Math.PI*.87+gi*.19+sb*.6;
+        fg.rotation.set(.2+Math.sin(espiral)*.26,angS+espiral,Math.cos(espiral)*.25);
         fg.add(tubo([V(0, 0, 0), V(0, 0.005, 0.022)], { raio: 0.0024, chave: 'colmo', cor: 0x4f8434, flanges: false }));
-        const lf = malha(GEO_FOLHA_FRUT, 'folha');
+        const lf = malha(GEO_FOLHA_FRUT, 'folhaOval');
         lf.position.set(0, 0.005, 0.022);
-        lf.scale.setScalar(0.88 + (f % 2) * 0.18);
+        lf.scale.setScalar((1.22-f*.087)*(1+Math.sin(espiral)*.14));
         fg.add(lf);
         gg.add(fg);
         todasFolhas.push(lf);
@@ -442,15 +458,18 @@ export function mudaFrutifera({
       const pFr = crvS.getPoint(0.72);
       const frG = new THREE.Group();
       frG.position.copy(pFr);
-      frG.add(cilindro(0.0026, 0.0022, 0.032, 'casca', 0x5c3c20, 5));
-      frG.children[0].position.y = -0.016;
+      frG.add(malha(GEO_PEDICELO_FRUT,'casca',0x5c3c20));
+      frG.children[0].position.y = -.019;
       const variantesFr = {
-        maca: malha(GEO_MACA, 'pinturaVermelha', 0xc92626),
-        laranja: malha(GEO_LARANJA, 'pinturaAmarela', 0xf97316),
-        limao: malha(GEO_LIMAO, 'pinturaAmarela', 0xfacc15),
+        maca: malha(GEO_MACA, 'frutaMaca', 0xc92626),
+        laranja: malha(GEO_LARANJA, 'frutaCitrica', 0xf97316),
+        limao: malha(GEO_LIMAO, 'frutaCitrica', 0xfacc15),
       };
-      for (const vf of Object.values(variantesFr)) {
-        vf.position.y = -0.028;
+      for (const [tipo,vf] of Object.entries(variantesFr)) {
+        const volume=.86+((gi*7+sb*3)%6)*.061;
+        vf.scale.set(volume,volume*(tipo==='limao'?1.05:1),volume);
+        vf.rotation.y=(gi*5+sb)*.85;
+        vf.position.y = tipo==='maca'?-.042:-.035;
         frG.add(vf);
       }
       gg.add(frG);
@@ -462,7 +481,7 @@ export function mudaFrutifera({
       const fg = new THREE.Group();
       fg.position.copy(p2);
       fg.rotation.set(0.15, a * 2.1 + gi, 0);
-      const lf = malha(GEO_FOLHA_FRUT, 'folha');
+      const lf = malha(GEO_FOLHA_FRUT, 'folhaOval');
       lf.scale.setScalar(0.95);
       fg.add(lf);
       gg.add(fg);
@@ -483,17 +502,20 @@ export function mudaFrutifera({
     tutorG.visible = fase < 0.34;
     const scArv = 0.38 + 0.62 * Math.min(1, fase / 0.85);
     arvore.scale.setScalar(scArv);
+    const perfil = PERFIS_COPA[esp];
 
     const corF = lerpCor(spec.folhaJov, spec.folha, Math.min(1, fase * 1.4));
-    const matF = material('folha', undefined, corF);
-    todasFolhas.forEach((lf) => { lf.material = matF; lf.userData.cor = corF; });
+    const base = new THREE.Color(corF);
+    const matF = TONS_COPA.map(tom=>{const cor=base.clone().multiply(tom).getHex(); return [material('folhaOval',undefined,cor),cor];});
+    todasFolhas.forEach((lf,i) => { const [mat,cor]=matF[(i*7+Math.floor(i/7))%matF.length]; lf.material=mat; lf.userData.cor=cor; });
 
     galhosDados.forEach(({ gg, lim, gi }) => {
       const ativo = fase >= lim;
       gg.visible = ativo;
       if (!ativo) return;
       const pG = Math.min(1, (fase - lim) / 0.35);
-      gg.scale.setScalar(0.32 + 0.68 * pG);
+      const volume=.32+.68*pG;
+      gg.scale.set(volume*perfil[0],volume*perfil[1],volume*perfil[2]);
       gg.rotation.z = vento(t, gi * 1.2, 0.036 * ampV);
       gg.rotation.x = vento(t, gi * 1.7 + 0.8, 0.024 * ampV);
     });
@@ -514,7 +536,7 @@ export function mudaFrutifera({
     const frutVis = !col && fase >= 0.64;
     const progFr = Math.max(0, Math.min(1, (fase - 0.64) / 0.36));
     const corFr = lerpCor(spec.frutoVer, spec.frutoMad, Math.max(0, (progFr - 0.25) / 0.75));
-    const matFr = material('pinturaAmarela', undefined, corFr);
+    const matFr = material(esp==='maca'?'frutaMaca':'frutaCitrica', undefined, corFr);
     todosFrutos.forEach(({ frG, variantesFr, gi, sb }) => {
       frG.visible = frutVis;
       if (!frutVis) return;

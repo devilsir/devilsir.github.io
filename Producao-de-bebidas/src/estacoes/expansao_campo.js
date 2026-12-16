@@ -6,6 +6,8 @@ import { OPCOES_TALHAO_CAMPO,talhoesCampoAtivos } from '../sim/talhoes_plantacao
 import { UVAS } from '../sim/receitas_jogo.js';
 import { geoFolhaGraminea,geoFolhaOval3D,geoFolhaVideira,geoPetalaCurva,geoRamoAcicular } from './campo/comum.js';
 
+import { bagaNatural } from './campo/detalhes_botanicos.js';
+
 const rotas = {
   vinho:{rotulo:'VIDEIRAS',tipo:'vinha',folhagem:0x668344,fruto:0x62436d},
   cerveja:{rotulo:'CEVADA',tipo:'cereal',folhagem:0x849958,fruto:0xd8af59},
@@ -27,7 +29,7 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
   const colisoes = [], parcelas = [], postos = {};
   const folhas = {vinha:geoFolhaVideira(.169,5),cana:geoFolhaGraminea(.076,.56,.17,7),
     cereal:geoFolhaGraminea(.032,.27,.09,5),apiario:geoFolhaOval3D(.05,.19,.041,5),arbustos:geoRamoAcicular(.28,.058,4)};
-  const solo = new THREE.IcosahedronGeometry(1,0), frutoGeo = new THREE.SphereGeometry(1,7,5),
+  const solo = new THREE.IcosahedronGeometry(1,0), frutoGeo = bagaNatural(1,8,6),
     florGeo = geoPetalaCurva(.035,.087,.020,5), cilindro = new THREE.CylinderGeometry(1,1,1,7), caixas = new THREE.BoxGeometry(1,1,1);
   const pomo = new THREE.Object3D(), amostra = new THREE.Color();
   let exibida = '', colheitas = [], descartado = false;
@@ -57,7 +59,7 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
     bloco(p,w,.07,d,0,-.035,0,'saibroVinicola',0x947050).castShadow = false;
     bloco(p,.44,.026,d,0,.013,0,'passeioVinicola',0xbfa986).castShadow = false;
     bloco(p,w,.016,.38,0,.014,d/2-.19,'passeioVinicola',0xbfa986).castShadow = false;
-    const ramos = [], folhasInst = [], produtos = [], madeiraInst = [], fios = [], pedrinhas = [], petalas = [];
+    const ramos = [], lenho = [], folhasInst = [], produtos = [], madeiraInst = [], fios = [], pedrinhas = [], petalas = [];
     const filas = d > 5 ? 4 : d<3.4 ? 2 : 3;
     for (let fila=0;fila<filas;fila++) {
       const zz = (fila-(filas-1)/2)*1.08;
@@ -83,8 +85,9 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
         const a = (fila+1)*2.3+k*1.7;
         const cor = new THREE.Color(rota.folhagem).multiplyScalar(.89+(k%5)*.045).getHex();
         if (rota.tipo === 'vinha') {
-          ramos.push([xx,.53,zz,.038,1.04,.038,madeira,0,Math.sin(a)*.053]);
-          madeiraInst.push([xx,1.05,zz,.52,.027,.036,madeira]);
+          lenho.push([xx,.53,zz,.042,1.04,.042,madeira,0,Math.sin(a)*.053]);
+          lenho.push([xx,.128,zz,.069,.09,.068,0x8b6442,a]);
+          for(const lado of [-1,1])lenho.push([xx+lado*.117,1.048,zz,.021,.26,.022,madeira,0,lado*1.51]);
           for (let j=0;j<3;j++) {
             const x=xx+(j-1)*.135, y=1.30+(j%2)*.071;
             ramos.push([x,y,zz,.011,.54,.011,cor,0,.09*Math.sin(a+j)]);
@@ -94,10 +97,11 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
           }
           const lado = k%3===0?-1:1, cauda = zz+lado*.07, cacho = rota.cacho??1, baga=rota.baga??.039;
           ramos.push([xx+.066,1.003,cauda,.010,.126,.010,0x808349,0,-.17]);
-          for (let j=0;j<9;j++) {
-            const v=j*2.399+a, raio=(.063-j*.005)*cacho;
-            const tinta=new THREE.Color(rota.fruto).multiplyScalar(.84+(j%4)*.082).getHex();
-            produtos.push([xx+.066+Math.cos(v)*raio,.985-j*.020*cacho,cauda+Math.sin(v)*raio,baga,baga*1.14,baga,tinta]);
+          for (const [n,raio,queda] of [[6,.060,0],[5,.050,.042],[4,.038,.080],[2,.019,.113],[1,0,.143]]) for(let j=0;j<n;j++){
+            const v=j*Math.PI*2/n+a+queda*18;
+            const tinta=new THREE.Color(rota.fruto).multiplyScalar(.80+(j%5)*.088).getHex();
+            const r=baga*(1-queda*1.45+(j%3)*.032);
+            produtos.push([xx+.066+Math.cos(v)*raio*cacho,.982-queda*cacho,cauda+Math.sin(v)*raio*cacho,r,r*1.10,r,tinta,v]);
           }
         } else if (rota.tipo === 'cana' || rota.tipo === 'cereal') {
           const alta = rota.tipo === 'cana';
@@ -145,7 +149,9 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
     if (rota) {
       const flora=add(p,grupo('Cultivo do talhão'),0,0,0);
       montarInstancias(flora,cilindro,'folhaJovem',ramos);
-      montarInstancias(flora,folhas[rota.tipo],'folha',folhasInst);
+      montarInstancias(flora,cilindro,'casca',lenho);
+      const matFolha={vinha:'folhaPalmada',cana:'folhaLonga',cereal:'folhaLonga',apiario:'folhaOval',arbustos:'folha'};
+      montarInstancias(flora,folhas[rota.tipo],matFolha[rota.tipo],folhasInst);
       const forma = montarInstancias(flora,frutoGeo,rota.tipo==='vinha'?(rota.branca?'uvaBranca':'uvaTinta'):'folhaJovem',produtos);
       colheitas.push({id,flora,forma,flor:montarInstancias(flora,florGeo,'flor',petalas)});
     }

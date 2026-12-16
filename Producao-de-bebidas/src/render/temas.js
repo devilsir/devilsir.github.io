@@ -1,6 +1,9 @@
 // Materiais, luzes e câmeras substituíveis SEM alterar o processo simulado.
 // Cada malha guarda userData.matKey (papel semântico) e opcionalmente userData.cor; o tema reconstrói o material.
 import * as THREE from '../../vendor/three.module.js';
+import { texturaCampo } from './texturas_campo.js';
+
+import { texturaBotanica } from './texturas_botanicas.js';
 
 const texCache = new Map();
 let acabamentoLeve = false;
@@ -323,28 +326,39 @@ const BASE = {
   // Madeiras, arquitetura e terreno com texturas procedurais
   madeira: { color: 0xffffff, metalness: 0, roughness: 0.68, mapa: 'madeira' },
   madeiraClara: { color: 0xffffff, metalness: 0, roughness: 0.62, mapa: 'madeiraClara' },
-  casca: { color: 0x5c422c, metalness: 0, roughness: 0.95 },
+  casca: { color: 0x785839, metalness: 0, roughness: 0.95, mapa: 'cascaRugosa' },
+  cascaLisa: { color: 0x937866, roughness: .94, mapa: 'cascaLisa' },
   piso: { color: 0x9aa3aa, metalness: 0.05, roughness: 0.86 },
   pisoLab: { color: 0xffffff, metalness: 0.04, roughness: 0.36, fisico: true, clearcoat: 0.35, clearcoatRoughness: 0.28, mapa: 'pisoLab', envMapIntensity: 0.9 },
   parede: { color: 0xedf1f4, metalness: 0, roughness: 0.9 },
   bancada: { color: 0xffffff, metalness: 0.08, roughness: 0.28, fisico: true, clearcoat: 0.55, clearcoatRoughness: 0.22, mapa: 'bancadaEpoxi', envMapIntensity: 1.1 },
-  solo: { color: 0x624329, metalness: 0, roughness: 1 },
-  grama: { color: 0x578436, metalness: 0, roughness: 0.96 },
-  gramaVinicola: { color:0xffffff, roughness:.96, mapa:'gramaVinicola' },
-  saibroVinicola: { color:0xffffff, roughness:1, mapa:'saibroVinicola' },
+  solo: { color: 0x725036, roughness: 1, mapa: 'soloCampo' },
+  soloLeira: { color: 0x725036, roughness: 1, mapa: 'soloCampo', vertexColors: true },
+  grama: { color: 0xf1efda, roughness: 0.96, mapa: 'gramaCampo' },
+  gramaVinicola: { color:0xffffff, roughness:.96, mapa:'gramaCampo' },
+  saibroVinicola: { color:0xffffff, roughness:1, mapa:'saibroCampo' },
+  madeiraCerca: { color:0xffffff, roughness:.89, mapa:'madeiraCerca' },
+  madeiraPoste: { color:0xffffff, roughness:.95, mapa:'madeiraPoste' },
+  folhagemPaisagem: { color:0xa4b981, roughness:.93, mapa:'copaCampo' },
   pedraVinicola: { color:0xffffff, roughness:.88, mapa:'pedraVinicola' },
   passeioVinicola: { color:0xffffff, roughness:.91, mapa:'passeioVinicola' },
   rebocoVinicola: { color:0xffffff, roughness:.94, mapa:'rebocoVinicola' },
 
   // Botânica e culturas agrícolas
+  folhaPalmada: { color: 0x4d9040, roughness: .68, side: THREE.DoubleSide, mapa: 'folhaPalmada' },
+  folhaOval: { color: 0x549444, roughness: .67, side: THREE.DoubleSide, mapa: 'folhaOval' },
+  folhaLonga: { color: 0x51943b, roughness: .67, side: THREE.DoubleSide, mapa: 'folhaLonga' },
+  frutaCitrica: { color: 0xe48527, roughness: .66, mapa: 'frutaCitrica' },
+  frutaMaca: { color: 0xc83832, roughness: .43, mapa: 'frutaMaca' },
+  frutaFresca: { color: 0xb02e38, roughness: .39, mapa: 'frutaFresca' },
   folha: { color: 0x3a8734, metalness: 0, roughness: 0.7, side: THREE.DoubleSide },
   folhaJovem: { color: 0x67b642, metalness: 0, roughness: 0.62, side: THREE.DoubleSide },
   folhaSeca: { color: 0xa68d54, metalness: 0, roughness: 0.92, side: THREE.DoubleSide },
   colmo: { color: 0x96ae46, metalness: 0, roughness: 0.56 },
   ceraCana: { color: 0xdfe3cf, metalness: 0, roughness: 0.72 },
   palha: { color: 0xd9bf72, metalness: 0, roughness: 0.86 },
-  uvaTinta: { color: 0x3b184a, metalness: 0.02, roughness: 0.34, fisico: true, clearcoat: 0.35 },
-  uvaBranca: { color: 0xb8c85e, metalness: 0.02, roughness: 0.3, fisico: true, clearcoat: 0.35 },
+  uvaTinta: { color: 0x3b184a, metalness: 0.02, roughness: 0.49, fisico: true, clearcoat: 0.20, mapa: 'frutaUva' },
+  uvaBranca: { color: 0xb8c85e, metalness: 0.02, roughness: 0.42, fisico: true, clearcoat: 0.22, mapa: 'frutaUva' },
   podridao: { color: 0x7a766c, metalness: 0, roughness: 0.98 },
   flor: { color: 0xf4df4e, metalness: 0, roughness: 0.66, side: THREE.DoubleSide },
   zimbro: { color: 0x283254, metalness: 0.04, roughness: 0.46, fisico: true, clearcoat: 0.25 },
@@ -408,7 +422,7 @@ export function material(chave, tema = TEMA, cor = null) {
       : mapaChave === 'cobreMartelado' ? texCobreMartelado()
       : mapaChave === 'tijolo' ? texTijolo()
       : mapaChave === 'inoxEscovado' ? texInoxEscovado()
-      : mapaChave.endsWith('Vinicola') ? texVinicola(mapaChave) : null;
+      : mapaChave.endsWith('Vinicola') ? texVinicola(mapaChave) : (texturaCampo(mapaChave) ?? texturaBotanica(mapaChave, texCanvas));
     if (map) b.map = map;
   }
   // Garante DoubleSide em todos os sólidos/cascas/tornos para NENHUMA peça ficar transparente dependendo do ângulo!
@@ -418,6 +432,7 @@ export function material(chave, tema = TEMA, cor = null) {
     m = new THREE.MeshToonMaterial({
       color: b.color,
       gradientMap: gradiente(),
+      vertexColors: !!b.vertexColors,
       transparent: !!b.transparent,
       opacity: b.opacity ?? 1,
       depthWrite: b.depthWrite ?? true,

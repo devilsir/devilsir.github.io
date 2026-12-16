@@ -164,7 +164,7 @@ export function plantaCana({
     // Copa foliar (palmito) com bainhas foliares abraçando o topo do colmo — ZERO folhas soltas!
     const copa = new THREE.Group();
     cg.add(copa);
-    const bainhaTopo = malha(GEO_BAINHA, 'folha', 0x5aa63c);
+    const bainhaTopo = malha(GEO_BAINHA, 'folhaLonga', 0x5aa63c);
     bainhaTopo.position.y = -0.02;
     copa.add(bainhaTopo);
     const folhas = [];
@@ -174,14 +174,14 @@ export function plantaCana({
       pivoF.position.y = -0.08 + camada * 0.07;
       pivoF.rotation.y = (f * 2.39996) + idx * 0.8;
       copa.add(pivoF);
-      const fl = malha(GEO_FOLHA, 'folha');
+      const fl = malha(GEO_FOLHA, 'folhaLonga');
       fl.position.z = 0.026; // emerge exatamente da bainha do colmo!
       fl.rotation.x = -0.22 - camada * 0.22;
       pivoF.add(fl);
       folhas.push({ fl, pivoF, baseRx: -0.22 - camada * 0.22, f });
     }
     // Folha cartucho central vertical (ponteiro novo)
-    const cartucho = malha(GEO_FOLHA_MUDA, 'folhaJovem');
+    const cartucho = malha(GEO_FOLHA_MUDA, 'folhaLonga', 0x67b642);
     cartucho.rotation.x = -1.28;
     cartucho.position.y = 0.08;
     copa.add(cartucho);
@@ -216,7 +216,7 @@ export function plantaCana({
     bainhaBroto.position.y = 0.07;
     broto.add(bainhaBroto);
     for (let b = 0; b < 5; b++) {
-      const bf = malha(GEO_FOLHA_MUDA, 'folhaJovem');
+      const bf = malha(GEO_FOLHA_MUDA, 'folhaLonga', 0x67b642);
       bf.rotation.y = (b / 5) * TAU + idx * 0.9;
       bf.rotation.x = -0.88 + (b % 2) * 0.2;
       bf.position.y = 0.07 + (b % 2) * 0.035;
@@ -257,7 +257,7 @@ export function plantaCana({
     const matA = material('colmo', undefined, corA);
     const matB = material('colmo', undefined, corB);
     const matNo = material('ceraCana', undefined, corNo);
-    const matFolha = material('folha', undefined, corFolha);
+    const matFolha = material('folhaLonga', undefined, corFolha);
 
     colmos.forEach(({ cg, gomos, nos, gemas, copa, bainhaTopo, folhas, cartucho, pendao, palhas, broto, toco, idx, inclZ, inclX, altF }) => {
       const limiar = idx === 0 ? 0 : 0.14 + idx * 0.065;
@@ -337,6 +337,23 @@ export function plantaCana({
 
 /** Canavial completo: 3 talhões clicáveis em sulcos com encaixe geométrico EXATO (applyEuler — zero anéis/folhas flutuando!),
  *  suporte a variedades de cor, brisa animada e viveiro didático das 4 fases fenológicas. */
+// Lotes instanciados com gomos perfilados, bandas e corte arredondado no toco.
+const gomosCampoCana = 6;
+function perfilColmoCampo(h) {
+  const pts = [new THREE.Vector2(0,-h*.5)];
+  for(let j=0;j<=gomosCampoCana;j++){
+    const y=-h*.5+h*j/gomosCampoCana, r=.039-.010*j/gomosCampoCana;
+    pts.push(new THREE.Vector2(r,y));
+    if(j<gomosCampoCana) pts.push(new THREE.Vector2(r*.81,y+.16*h/gomosCampoCana));
+    else pts.push(new THREE.Vector2(0,y));
+  }
+  return new THREE.LatheGeometry(pts,8);
+}
+const NO_CAMPO = new THREE.TorusGeometry(.035,.004,4,8).rotateX(Math.PI/2);
+const TOCO_CAMPO = new THREE.LatheGeometry([
+  [.032,-.085],[.038,-.075],[.034,.069],[.034,.079],[.022,.083],[0,.075],
+].map(([x,y])=>new THREE.Vector2(x,y)),8);
+
 export function canavial({
   parcelas = 3,
   getMaturacao,
@@ -356,13 +373,15 @@ export function canavial({
 
     const N = 72;
     const hBase = 2.32;
-    const colmosInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.031, 0.037, hBase, 9), material('colmo'), N);
-    const nosInst = new THREE.InstancedMesh(GEO_NO, material('ceraCana'), N * 5);
-    const folhasInst = new THREE.InstancedMesh(GEO_FOLHA, material('folha'), N * 4);
-    const tocosInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.036, 0.04, 0.16, 8), material('colmo', undefined, 0xcab874), N);
+    const gomos = gomosCampoCana;
+    const corPlanta = new THREE.Color();
+    const colmosInst = new THREE.InstancedMesh(perfilColmoCampo(hBase), material('colmo'), N);
+    const nosInst = new THREE.InstancedMesh(NO_CAMPO, material('ceraCana'), N * (gomos - 1));
+    const folhasInst = new THREE.InstancedMesh(GEO_FOLHA, material('folhaLonga'), N * 4);
+    const tocosInst = new THREE.InstancedMesh(TOCO_CAMPO, material('colmo', undefined, 0xcab874), N);
     colmosInst.userData.matKey = 'colmo';
     nosInst.userData.matKey = 'ceraCana';
-    folhasInst.userData.matKey = 'folha';
+    folhasInst.userData.matKey = 'folhaLonga';
     tocosInst.userData.matKey = 'colmo';
     tocosInst.userData.cor = 0xcab874;
 
@@ -371,14 +390,19 @@ export function canavial({
       const fila = Math.floor(i / 12);
       const col = i % 12;
       const x = -2.2 + col * 0.4 + Math.sin(i * 5.3 + p) * 0.075;
-      const z = -2.55 + fila * 1.02 + Math.cos(i * 3.7 + p) * 0.085;
-      const hF = 0.88 + ((i * 17 + p * 7) % 10) * 0.025;
+      const z = -6.2*.42 + fila*(6.2*.84)/5 + Math.cos(i*3.7+p)*.086;
+      const hF = .80 + ((i*17+p*7)%12)*.029 + Math.sin(col*.77+fila*1.51+p)*.065;
+      const cor=.76+((i*17+p*3)%29)*.009;
+      corPlanta.setRGB(cor*(.93+(i%4)*.033),cor,cor*(.83+(i%5)*.042));
+      colmosInst.setColorAt(i,corPlanta);
+      tocosInst.setColorAt(i,corPlanta);
+      for(let f=0;f<4;f++) folhasInst.setColorAt(i*4+f,corPlanta);
       const inclX = Math.sin(i * 2.1 + p) * 0.065;
       const inclZ = Math.cos(i * 1.9 + p) * 0.065;
       const yaw = (i * 0.7) % TAU;
       dadosColmos.push({ x, z, hF, inclX, inclZ, yaw });
 
-      OBJ.position.set(x, 0.12, z);
+      OBJ.position.set(x, .168, z);
       OBJ.rotation.set(0, 0, 0);
       OBJ.scale.set(1, 1, 1);
       OBJ.updateMatrix();
@@ -386,6 +410,7 @@ export function canavial({
     }
 
     const posicionarTalhao = (t) => {
+      const baseY = .068;
       let ni = 0, fi = 0;
       for (let i = 0; i < N; i++) {
         const { x, z, hF, inclX, inclZ, yaw } = dadosColmos[i];
@@ -396,19 +421,20 @@ export function canavial({
 
         // Centro do colmo posicionado via rotação exata a partir da base (x, 0.06, z)!
         VEC.set(0, (hBase * hF) / 2, 0).applyEuler(EUL);
-        OBJ.position.set(x + VEC.x, 0.06 + VEC.y, z + VEC.z);
+        OBJ.position.set(x + VEC.x, baseY + VEC.y, z + VEC.z);
         OBJ.rotation.copy(EUL);
         OBJ.scale.set(1, hF, 1);
         OBJ.updateMatrix();
         colmosInst.setMatrixAt(i, OBJ.matrix);
 
         // 5 anéis cerosos EXATAMENTE alinhados ao eixo inclinado de cada colmo (zero anéis fora do colmo!)
-        for (let k = 0; k < 5; k++) {
-          const yLoc = (0.34 + k * 0.41) * hF;
+        for (let k = 1; k < gomos; k++) {
+          const yLoc = hBase*k/gomos*hF;
           VEC.set(0, yLoc, 0).applyEuler(EUL);
-          OBJ.position.set(x + VEC.x, 0.06 + VEC.y, z + VEC.z);
+          OBJ.position.set(x + VEC.x, baseY + VEC.y, z + VEC.z);
           OBJ.rotation.copy(EUL);
-          OBJ.scale.set(1.03, 1, 1.03);
+          const raio = (.039 - .010*k/gomos)/.035;
+          OBJ.scale.set(raio,.86,raio);
           OBJ.updateMatrix();
           nosInst.setMatrixAt(ni++, OBJ.matrix);
         }
@@ -417,9 +443,10 @@ export function canavial({
         for (let k = 0; k < 4; k++) {
           const yLoc = (hBase - 0.04 - k * 0.11) * hF;
           VEC.set(0, yLoc, 0).applyEuler(EUL);
-          OBJ.position.set(x + VEC.x, 0.06 + VEC.y, z + VEC.z);
+          OBJ.position.set(x + VEC.x, baseY + VEC.y, z + VEC.z);
           OBJ.rotation.set(-0.22 - (k % 2) * 0.14 + sw * 0.8, (k / 4) * TAU + i * 1.3, 0);
-          OBJ.scale.setScalar(0.86 + (k === 0 ? 0.16 : 0));
+          const escala=.79+(k===0?.18:0)+((i*7+k*13)%11)*.029;
+          OBJ.scale.set(escala*1.18,escala,escala);
           OBJ.updateMatrix();
           folhasInst.setMatrixAt(fi++, OBJ.matrix);
         }
@@ -449,7 +476,7 @@ export function canavial({
       folhasInst.visible = !corte && !q;
       tocosInst.visible = corte;
       colmosInst.material = material('colmo', undefined, cc); colmosInst.userData.cor = cc;
-      folhasInst.material = material('folha', undefined, cf); folhasInst.userData.cor = cf;
+      folhasInst.material = material('folhaLonga', undefined, cf); folhasInst.userData.cor = cf;
       nosInst.material = material('ceraCana', undefined, cn); nosInst.userData.cor = cn;
 
       if (!corte && Math.abs(t - tAnt) > 0.032) {

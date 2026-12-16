@@ -937,6 +937,28 @@ function criarCaixaColheita(estilo = 'plastico', cor = 0x266494) {
     alca.position.set(sx * (W / 2 - 0.009), H - 0.011, 0);
     g.add(alca);
   }
+  // A carga se apoia no piso; as aberturas permanecem livres nas laterais.
+  const madeira=estilo==='madeira';
+  const pomo=new THREE.Object3D();
+  const pontos=[];
+  if(madeira) {
+    for(const sx of [-1,1])for(const sz of [-1,1])for(const y of [.038,.115,.192])
+      pontos.push([sx*(W/2-.030),y,sz*(D/2+.0008),sz]);
+    const pinos=new THREE.InstancedMesh(new THREE.CylinderGeometry(.004,.004,.003,7),material('inoxEscuro'),pontos.length);
+    for(const [i,[x,y,z,sz]] of pontos.entries()){
+      pomo.position.set(x,y,z);pomo.rotation.set(sz*Math.PI/2,0,0);pomo.updateMatrix();
+      pinos.setMatrixAt(i,pomo.matrix);
+    }
+    g.add(pinos);
+  } else {
+    const reforcos=new THREE.InstancedMesh(new THREE.BoxGeometry(.014,.164,.022),material(ch,undefined,c),8);
+    let i=0;
+    for(const sz of [-1,1])for(const x of [-.185,-.065,.065,.185]){
+      pomo.position.set(x,.113,sz*(D/2-.007));pomo.rotation.set(0,0,x<0?.079:-.079);pomo.updateMatrix();
+      reforcos.setMatrixAt(i++,pomo.matrix);
+    }
+    reforcos.instanceMatrix.needsUpdate=true;g.add(reforcos);
+  }
   return g;
 }
 
@@ -998,10 +1020,20 @@ function criarCaixaFrutas(tipo, idx = 0) {
 
   if (tipo === 'uvas' || tipo === 'uvas_brancas') {
     const branca = tipo === 'uvas_brancas';
-    // Base cheia de bagas no interior da caixa + 5 cachos piramidais exuberantes + folhas de parreira
-    const leito = caixa(0.47, 0.11, 0.31, branca ? 'uvaBranca' : 'uvaTinta', branca ? 0x9eb33c : 0x341547);
-    leito.position.y = 0.075;
-    cx.add(leito);
+    // Bagas em duas camadas ocupam a caixa sem tampar as frestas com um bloco opaco.
+    const bagas=new THREE.InstancedMesh(new THREE.SphereGeometry(.023,8,6),
+      material(branca?'uvaBranca':'uvaTinta',undefined,0xffffff),58);
+    const baga=new THREE.Object3D();
+    const tons=branca?[0x9db63d,0xb9cd61,0xc7d87a,0x8eab39]:[0x462153,0x59265a,0x3c2050,0x683962];
+    for(let i=0;i<58;i++){
+      const baixo=i<33, j=baixo?i:i-33, cols=baixo?11:9;
+      baga.position.set(-.201+(j%cols)*(.402/(cols-1)) + (!baixo?.006:0),(baixo?.039:.075)+(i%5)*.0023,
+        -.118+Math.floor(j/cols)*.111+((i*137)%17-8)*.0022);
+      baga.scale.set(.94+(i%4)*.056,.90+(i%3)*.08,.95+(i%5)*.024);
+      baga.rotation.set(i*.122,i*.38,i*.04);baga.updateMatrix();
+      bagas.setMatrixAt(i,baga.matrix);bagas.setColorAt(i,new THREE.Color(tons[(i+idx)%tons.length]));
+    }
+    bagas.instanceMatrix.needsUpdate=true;cx.add(bagas);
     const posCachos = [
       [-0.15, 0.175, -0.07], [0.02, 0.195, -0.06], [0.16, 0.175, -0.05],
       [-0.1, 0.19, 0.07], [0.11, 0.185, 0.07],

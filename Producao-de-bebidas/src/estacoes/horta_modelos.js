@@ -4,11 +4,16 @@ import { material } from '../render/temas.js';
 import { INGREDIENTES_FERMENTADOS } from '../sim/fermentados.js';
 import { geoFolhaGraminea, geoFolhaOval3D, geoFolhaVideira, geoPetalaCurva } from './campo/comum.js';
 
+import { bagaNatural } from './campo/detalhes_botanicos.js';
+
 export const ARVORES_HORTA=Object.freeze({jabuticaba:"Jabuticabeira",amora:"Amoreira",acerola:"Aceroleira"});
 
 export function criarModeladorHorta(add) {
-  const frutosGeo = new THREE.SphereGeometry(1,9,6);
-  const galhoGeo = new THREE.CylinderGeometry(1,1.19,1,6);
+  const frutosGeo = bagaNatural(1,10,7);
+  const acerolaGeo = bagaNatural(1,12,8,{lobos:3,achatamento:.14});
+  const folhaJab = geoFolhaOval3D(.041,.159,.034,6), folhaAmora = geoFolhaVideira(.137,3), folhaAcerola = geoFolhaOval3D(.040,.137,.022,6);
+  const galhoGeo = new THREE.CylinderGeometry(.79,1.21,1,6);
+  const petalaPomar = geoPetalaCurva(.014,.036,.007,3);
   const folhaOval = geoFolhaOval3D(.057,.174,.032,5), folhaPepino = geoFolhaVideira(.152,3);
   const folhaTrigo = geoFolhaGraminea(.032,.36,.10,6), folhaRepolho = geoPetalaCurva(.14,.28,.095,6);
   const molde = new THREE.Object3D(), corInstancia = new THREE.Color();
@@ -41,8 +46,13 @@ export function criarModeladorHorta(add) {
   function montarCultivo(p,id) {
     const raizCultivo=add(p,grupo(INGREDIENTES_FERMENTADOS[id].nome),0,0,0);
     const folhagem = add(raizCultivo,grupo('Caule e folhas'),0,.217,0), colheita = add(raizCultivo,grupo('Partes maduras'),0,.217,0);
-    const folhas = [], frutos = [], ramos = [], suporte = [];
-    const tipoFolha = id === 'trigo' ? folhaTrigo : id === 'repolho' ? folhaRepolho : id === 'pepino' ? folhaPepino : folhaOval;
+    const folhas = [], frutos = [], ramos = [], troncos = [], suporte = [];
+    const petalasFlor = [], centrosFlor = [], pedicelos = [];
+    function flor(p,ang,cor,k=1){
+      for(let i=0;i<5;i++)petalasFlor.push([...p,k,k,k,cor,ang+i*Math.PI*.4,-.16]);
+      centrosFlor.push([p[0],p[1]+.003,p[2],.008*k,.006*k,.008*k,0xe2bd64]);
+    }
+    const tipoFolha = id==='jabuticaba'?folhaJab:id==='amora'?folhaAmora:id==='acerola'?folhaAcerola:id === 'trigo' ? folhaTrigo : id === 'repolho' ? folhaRepolho : id === 'pepino' ? folhaPepino : folhaOval;
     const haste = (a,b,esp,cor=0x66884b,lista=ramos) => lista.push([a,b,[esp,cor]]);
     const folha = (x,y,z,a,k,cor,rx=0) => folhas.push([x,y,z,k,k,k,cor,a,rx]);
     if (id==='repolho') {
@@ -105,42 +115,54 @@ export function criarModeladorHorta(add) {
       const casca=jab?0x916b55:amora?0x896045:0x835640, colorRamo=jab?0x9c826a:0x765c42;
       const lerp=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
       const topo=tronco[3][1],copa=jab?.76:amora?.84:.72, raio=jab?.11:amora?.089:.075;
-      for(let i=0;i<3;i++)haste(tronco[i],tronco[i+1],raio*[1,.76,.55][i],casca);
+      for(let i=0;i<3;i++)haste(tronco[i],tronco[i+1],raio*[1,.76,.55][i],casca,troncos);
       for(let i=0;i<5;i++){
         const a=i*2.399;
-        haste([Math.cos(a)*raio*.45,.128,Math.sin(a)*raio*.45],[Math.cos(a)*raio*1.9,.016,Math.sin(a)*raio*1.9],raio*.32,casca);
+        haste([Math.cos(a)*raio*.45,.128,Math.sin(a)*raio*.45],[Math.cos(a)*raio*1.9,.016,Math.sin(a)*raio*1.9],raio*.32,casca,troncos);
       }
       for(let i=0;i<10;i++){
         const a=i*2.399, dx=Math.cos(a), dz=Math.sin(a), camada=i/9;
+        const onda=Math.sin(i*3.15+.87);
         const base=lerp(tronco[i<4?1:2],tronco[i<4?2:3],(i%4)*.23+.15);
-        const r=copa*(.73+(i%3)*.13)*(1-camada*.30);
+        const r=copa*(.72+(i%3)*.14)*(1-camada*(jab?.42:amora?.24:.32));
         const cotovelo=[base[0]+dx*r*.49,base[1]+.23,dz*r*.50];
-        const ponta=[dx*r,topo-.10+camada*.57,dz*r];
-        haste(base,cotovelo,raio*(.42-camada*.18),colorRamo);
-        haste(cotovelo,ponta,raio*.20,colorRamo);
+        const ponta=[dx*r,topo-.14+camada*(jab?.63:amora?.39:.35)+onda*.096,dz*r*(jab?.85:1)];
+        haste(base,cotovelo,raio*(.42-camada*.18),colorRamo,troncos);
+        haste(cotovelo,ponta,raio*.20,colorRamo,troncos);
         for(let j=0;j<4;j++){
           const base2=lerp(cotovelo,ponta,(j+1)/5), ang=a+(j%2?.64:-.79)+j*.041;
-          const ponta2=[base2[0]+Math.cos(ang)*.21,base2[1]+.18+(j%3)*.055,base2[2]+Math.sin(ang)*.23];
-          haste(base2,ponta2,raio*.088,colorRamo);
+          const compr= amora?.25:jab?.18:.23;
+          const ponta2=[base2[0]+Math.cos(ang)*compr,base2[1]+(jab?.21:amora?.08:.11)+(j%3)*.064+onda*.074,base2[2]+Math.sin(ang)*compr];
+          haste(base2,ponta2,raio*.088,colorRamo,troncos);
           for(let k=0;k<6;k++){
             const f=(k+1)/6,pos=lerp(base2,ponta2,f);
             const verde= jab?[0x3e6645,0x558447,0x76974c]:amora?[0x3a6434,0x608d43,0x7ca454]:[0x43693e,0x67884c,0x829f55];
             const sf=(jab?.78:amora?1.39:1.03)*(1+(k%3)*.22);
-            folha(...pos,ang+(k%2?1.15:-1.09),sf,verde[(i+j+k)%3],-(k%3)*.27-.22);
+            const trem=Math.sin((i+1)*9.3+j*2.71+k*1.89);
+            const verdeLocal=verde[(i+j+k)%3];
+            folha(...pos,ang+(k%2?1.15:-1.09)+trem*.27,sf*(1+trem*.17),verdeLocal,-(k%3)*.27-.22+trem*.23);
             if(k>=2){
               const d=.065+.035*(k%3),v=ang+(k%2?1.56:-1.51);
-              folha(pos[0]+Math.cos(v)*d,pos[1]-.075+(k%2)*.113,pos[2]+Math.sin(v)*d,
-                v, sf*.87,verde[(i+j+k+1)%3],-.25-(k%3)*.16);
+              const baseFolha=[pos[0]+Math.cos(v)*d,pos[1]-.061+(k%2)*.097,pos[2]+Math.sin(v)*d];
+              haste(pos,baseFolha,.0027,colorRamo,troncos);
+              folha(...baseFolha,v,sf*.87,verde[(i+j+k+1)%3],-.25-(k%3)*.16);
             }
           }
           if(!jab&&j%2===0){
+            if(amora){
+              const amento=[ponta2[0],ponta2[1]-.028,ponta2[2]];
+              centrosFlor.push([...amento,.016,.039,.016,0xc1c588,0,0,.24]);
+            }else{
+              flor(ponta2,ang,0xffbbce,1.12);
+              flor(lerp(base2,ponta2,.74),ang+1.36,0xf7a1ba,.82);
+            }
             const x=ponta2[0]-.034,y=ponta2[1]-.097,z=ponta2[2];
             haste(ponta2,[x,y,z],.005,0x567052);
             for(let k=0;k<(amora?9:3);k++){
               // Drupéolas da amora pendem em cachinho; acerolas ficam nos ramos finos.
-              const b=k*2.399, r=amora?.016:.026;
-              frutos.push([x+Math.sin(b)*r,y-(amora?(k%3)*.014:0),z+Math.cos(b)*r,
-                amora?.013:.026,amora?.014:.028,amora?.012:.026,amora?[0x321931,0x47213a,0x692e48][k%3]:[0xe35a3c,0xc73f36,0xf07a42][k%3]]);
+              const b=k*2.399, r=amora?.012:.040;
+              frutos.push([x+Math.sin(b)*r,y-(amora?(k%3)*.012:(k%2)*.018),z+Math.cos(b)*r,
+                amora?.013:.027,amora?.014:.032,amora?.012:.027,amora?[0x321931,0x47213a,0x692e48][k%3]:[0xe35a3c,0xc73f36,0xf07a42][k%3]]);
             }
           }
         }
@@ -149,23 +171,70 @@ export function criarModeladorHorta(add) {
         const a=i*2.399, y=.26+(i%21)*.057, baixo=y<tronco[1][1];
         const [x,,z]=lerp(tronco[baixo?0:1],tronco[baixo?1:2],baixo?y/.66:(y-.66)/.65);
         const r=(baixo?.094:.069)+(i%2)*.015;
-        frutos.push([x+Math.cos(a)*r,y,z+Math.sin(a)*r,.029,.029,.028,[0x33172f,0x4c2850,0x3c2750][i%3]]);
+        const p=[x+Math.cos(a)*r,y,z+Math.sin(a)*r];
+        frutos.push([...p,.028+(i%3)*.002,.029+(i%2)*.004,.028,[0x33172f,0x4c2850,0x3c2750,0x573948][i%4]]);
+        const troncoNaBaga=[x+Math.cos(a)*r*.70,y,z+Math.sin(a)*r*.70];
+        haste(troncoNaBaga,p,.004,0x809456,pedicelos);
+        if(i%2===0) flor(p,a,0xfff1d3,.76);
       }
     }
-    inst(tipoFolha,folhas,folhagem,'folha');
+    const matFolha=id==='trigo'?'folhaLonga':['pepino','amora'].includes(id)?'folhaPalmada':'folhaOval';
+    inst(tipoFolha,folhas,folhagem,matFolha);
+    inst(galhoGeo,troncos,folhagem,id==='jabuticaba'?'cascaLisa':'casca');
     inst(galhoGeo,ramos,folhagem,'folhaJovem');
     inst(galhoGeo,suporte,raizCultivo,'casca');
-    inst(frutosGeo,frutos,colheita, id==='acerola'||id==='jabuticaba'||id==='amora' ? 'uvaTinta' : 'folhaJovem');
-    return {raizCultivo,folhagem,colheita,arvore:!!ARVORES_HORTA[id]};
+    let muda=null;
+    if(ARVORES_HORTA[id]){
+      muda=add(raizCultivo,grupo('Muda tutorada'),0,.217,0);
+      const ramosMuda=[], folhasMuda=[], tutor=[];
+      const ferida=id==='jabuticaba'?0x91705a:id==='amora'?0x826047:0x935e42;
+      const tronco=[0,.52,.026];
+      haste([0,0,0],[.017,.24,.004],.025,ferida,ramosMuda);
+      haste([.017,.24,.004],tronco,.016,ferida,ramosMuda);
+      haste([-.076,0,0],[-.076,.61,0],.016,0xab8d5a,tutor);
+      for(const y of [.18,.34])haste([-.076,y,0],[.013,y,.012],.012,0x72895e,ramosMuda);
+      for(let i=0;i<7;i++){
+        const y=.22+i*.062,a=i*2.399;
+        const base=[.013,y,Math.min(.025,i*.004)], x=Math.cos(a)*(.07+(i%3)*.018),z=Math.sin(a)*(.07+(i%3)*.014);
+        const suporte=[x,y+.036,z];
+        haste(base,suporte,.005,0x6b944a,ramosMuda);
+        const k=(.57+(i%3)*.10)*(id==='amora'?1.12:1);
+        folhasMuda.push([...suporte,k,k,k,[0x87ad60,0x75a149,0x92ba68][i%3],Math.atan2(x,z),-.21]);
+      }
+      inst(galhoGeo,tutor,muda,'casca');
+      inst(galhoGeo,ramosMuda,muda,'cascaLisa');
+      inst(tipoFolha,folhasMuda,muda,matFolha);
+      muda.visible=false;
+    }
+    inst(id==='acerola'?acerolaGeo:frutosGeo,frutos,colheita,['jabuticaba','amora'].includes(id)?'uvaTinta':['acerola','pepino'].includes(id)?'frutaFresca':'folhaJovem');
+    let floracao=null;
+    if(centrosFlor.length){
+      floracao=add(raizCultivo,grupo('Floracao'),0,.217,0);
+      inst(petalaPomar,petalasFlor,floracao,'flor');
+      inst(frutosGeo,centrosFlor,floracao,'flor');
+      floracao.visible=false;
+    }
+    inst(galhoGeo,pedicelos,colheita,'colmo');
+    return {raizCultivo,folhagem,colheita,muda,floracao,arvore:!!ARVORES_HORTA[id]};
   }
 
   return { frutosGeo, inst, montarCultivo };
 }
 
-export function apresentarCrescimentoHorta({folhagem,colheita,arvore},proporcao,colhivel) {
+export function apresentarCrescimentoHorta({folhagem,colheita,arvore,muda,floracao},proporcao,colhivel) {
   const p=THREE.MathUtils.clamp(proporcao,0,1);
+  if(muda){
+    muda.visible=p<.22;
+    muda.scale.setScalar(.87+Math.min(.22,p)*1.4);
+    folhagem.visible=!muda.visible;
+  }
   const lateral=arvore ? .38+.62*p : 1;
   folhagem.scale.set(lateral,arvore ? .27+.73*p : .49+.51*p,lateral);
   colheita.scale.copy(folhagem.scale);
-  colheita.visible = !!colhivel;
+  colheita.visible = !!colhivel && !muda?.visible;
+  if(floracao){
+    floracao.scale.copy(folhagem.scale);
+    floracao.rotation.copy(folhagem.rotation);
+    floracao.visible=p>=.44&&p<.72&&!colhivel;
+  }
 }

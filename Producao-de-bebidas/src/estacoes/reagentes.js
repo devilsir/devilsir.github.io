@@ -4,6 +4,7 @@
 // adaptados de animacoes/marcha-cations-3d, além de sacos de insumos encorpados, botânicos/lúpulos esculpidos e cilindros.
 import * as THREE from '../../vendor/three.module.js';
 import { geometriaEtiquetaCurva } from './etiqueta3d.js';
+import { tramaEmbalagem } from './acabamento_embalagem.js';
 import { malha, material } from '../render/temas.js';
 import { grupo, aoAtualizar, caixa, cilindro, esfera, torno, liquidoTorno, manometro, bolhas, vaporPluma, V } from '../render/kit.js';
 import { espatula } from './vidrarias.js';
@@ -985,16 +986,21 @@ export function sacoInsumo({ nome = 'Malte Pilsen', corSaco = 0xc9a87a, corGrao 
     [0.19 * s, 0.6 * s],
     [0.235 * s, 0.67 * s],
   ];
-  const saco = torno(perfil, 'papel', corSaco, 30);
+  const boca = aberto
+    ? [[.224*s,.682*s],[.208*s,.668*s],[.187*s,.609*s],[.16*s,.582*s],[0,.568*s]]
+    : [[.219*s,.682*s],[.171*s,.689*s],[.081*s,.681*s],[0,.679*s]];
+  const saco = torno([...perfil,...boca], 'papel', corSaco, 30);
+  saco.material = new THREE.MeshStandardMaterial({color:corSaco,map:tramaEmbalagem('juta'),roughness:.95});
+  delete saco.userData.matKey;
   saco.scale.set(1.12, 1, 0.94);
   g.add(saco);
 
   // "Orelhas" inferiores costuradas características de sacos pesados de 25 kg
   for (const sx of [-1, 1]) {
     const orelha = esfera(0.085 * s, 'papel', corSaco);
-    orelha.scale.set(1.25, 0.72, 0.75);
-    orelha.position.set(sx * 0.36 * s, 0.068 * s, 0);
-    orelha.rotation.z = sx * -0.45;
+    orelha.scale.set(1.25, 0.49, 0.68);
+    orelha.position.set(sx * 0.36 * s, 0.086 * s, 0);
+    orelha.rotation.z = sx * -0.30;
     g.add(orelha);
   }
   // Rótulo estêncil impresso na barriga frontal do saco
@@ -1026,8 +1032,9 @@ export function sacoInsumo({ nome = 'Malte Pilsen', corSaco = 0xc9a87a, corGrao 
     monte.position.y = 0.625 * s;
     g.add(monte);
     // 85 grãos alongados de cevada / cristais de açúcar sobre o monte transbordante
-    const geoK = new THREE.SphereGeometry(0.013 * s, 7, 5);
-    geoK.scale(1.55, 0.68, 0.82);
+    const cristal=/açúcar|acucar|dextrose/iu.test(nome);
+    const geoK=cristal?new THREE.IcosahedronGeometry(.0093*s,0):new THREE.SphereGeometry(.013*s,7,5);
+    geoK.scale(cristal?1.18:1.55,cristal?.82:.68,.82);
     const inst = new THREE.InstancedMesh(geoK, material('palha', undefined, corGrao), 85);
     inst.userData.matKey = 'palha';
     inst.userData.cor = corGrao;

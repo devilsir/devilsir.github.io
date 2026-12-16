@@ -19,6 +19,29 @@ const GEO_ARISTA_CURTA = new THREE.CylinderGeometry(0.0008, 0.0018, 0.055, 4);
 const GEO_NO_CEV = new THREE.TorusGeometry(0.0105, 0.0028, 6, 10);
 GEO_NO_CEV.rotateX(Math.PI / 2);
 
+// Silhuetas diferentes de espiga sem criar objetos individuais em campo.
+const MODELOS_CAMPO = Object.fromEntries([
+  ['cevada2',.016,2,.15], ['cevada6',.022,6,.13], ['trigo',.022,4,.043],
+].map(([id,w,fileiras,arista]) => {
+  const corpo = new THREE.LatheGeometry([
+    [0,-.085],[.54*w,-.071],[w,-.041],[.86*w,-.017],[w,.014],
+    [.91*w,.036],[.61*w,.065],[.10*w,.085],
+  ].map(([x,y])=>new THREE.Vector2(x,y)), 5);
+  const pos=[], uv=[];
+  for(let i=0;i<8;i++){
+    const a=(i%fileiras)*TAU/fileiras+(Math.floor(i/fileiras)%2)*.27;
+    const dx=Math.cos(a), dz=Math.sin(a), y=-.042+i*.015, r=w*(.93-.31*i/7);
+    const x=r*dx,z=r*dz,e=.0024,fim=r+arista*.29;
+    pos.push(x+dz*e,y,z-dx*e,x-dz*e,y,z+dx*e,dx*fim,y+arista*(.84+.16*i/7),dz*fim);
+    uv.push(0,0,1,0,.5,1);
+  }
+  const aristas = new THREE.BufferGeometry();
+  aristas.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  aristas.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  aristas.computeVertexNormals();
+  return [id,{corpo,aristas}];
+}));
+
 const PALETAS_CEREAL = {
   cevada2: { verde: 0x4f9c38, maduro: 0xdab856, espVerde: 0x74b644, espMaduro: 0xeccf68 },
   cevada6: { verde: 0x489634, maduro: 0xcfaa4c, espVerde: 0x6aae3e, espMaduro: 0xe2c05c },
@@ -113,7 +136,7 @@ export function plantaCevada({
     // Folhinhas juvenis da plântula brotando direto do coleóptilo
     const mudaFolhas = [];
     for (let m = 0; m < 2; m++) {
-      const fm = malha(GEO_FOLHA_MUDA, 'folhaJovem');
+      const fm = malha(GEO_FOLHA_MUDA, 'folhaLonga', 0x67b642);
       fm.position.y = 0.065;
       fm.rotation.y = m * Math.PI + i * 1.3;
       fm.rotation.x = -0.68;
@@ -138,7 +161,7 @@ export function plantaCevada({
     // 4 folhas (incluindo a folha bandeira superior abaixo da espiga) presas exatamente aos nós do colmo!
     const folhas = [];
     for (let f = 0; f < 4; f++) {
-      const fl = malha(GEO_FOLHA_CEV, 'folha');
+      const fl = malha(GEO_FOLHA_CEV, 'folhaLonga');
       fl.position.y = (0.12 + f * 0.2) * hRel;
       fl.rotation.y = (f * 2.15 + i * 1.15) % TAU;
       fl.rotation.x = f === 3 ? -0.52 : -0.34;
@@ -176,7 +199,7 @@ export function plantaCevada({
     const corFolha = lerpCor(pal.verde, lerpCor(pal.maduro, 0xb89642, 0.35), matu);
     const corEsp = lerpCor(pal.espVerde, pal.espMaduro, matu);
     const matC = material('colmo', undefined, corColmo);
-    const matF = material('folha', undefined, corFolha);
+    const matF = material('folhaLonga', undefined, corFolha);
     const matE = material('palha', undefined, corEsp);
 
     perfilhos.forEach(({ pg, coleoptilo, mudaFolhas, colmoG, colmo, nos, folhas, espHolder, espigas, toco, i, hRel, inclBase }) => {
@@ -252,14 +275,16 @@ export function cevada({
   g.add(canteiroSolo(13.8, 7.6, { sulcos: 10, corSolo: 0x5c3e26 }));
 
   const N = 840;
+  const linhas = 10, porLinha = N / linhas;
+  const corPlanta = new THREE.Color();
   const hColmoBase = 0.86;
   const colmos = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.009, 0.013, hColmoBase, 6), material('colmo'), N);
-  const folhas = new THREE.InstancedMesh(GEO_FOLHA_CEV, material('folha'), N);
-  const espigas = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.015, 0.17, 6), material('palha'), N);
-  const aristas = new THREE.InstancedMesh(new THREE.ConeGeometry(0.024, 0.18, 6, 1, true), material('palha'), N);
+  const folhas = new THREE.InstancedMesh(GEO_FOLHA_CEV, material('folhaLonga'), N);
+  const espigas = new THREE.InstancedMesh(MODELOS_CAMPO.cevada2.corpo, material('palha'), N);
+  const aristas = new THREE.InstancedMesh(MODELOS_CAMPO.cevada2.aristas, material('palha'), N);
   const restolho = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.011, 0.013, 0.14, 6), material('palha', undefined, 0xd4ba72), N);
   colmos.userData.matKey = 'colmo';
-  folhas.userData.matKey = 'folha';
+  folhas.userData.matKey = 'folhaLonga';
   espigas.userData.matKey = 'palha';
   aristas.userData.matKey = 'palha';
   restolho.userData.matKey = 'palha';
@@ -273,13 +298,17 @@ export function cevada({
   const VEC2 = new THREE.Vector3();
 
   for (let i = 0; i < N; i++) {
-    const x = -6.3 + (i % 42) * 0.305 + Math.sin(i * 7.1) * 0.07;
-    const z = -3.35 + Math.floor(i / 42) * 0.35 + Math.cos(i * 5.3) * 0.06;
-    const hF = 0.86 + ((i * 13) % 10) * 0.028;
+    const linha = Math.floor(i / porLinha), pos = i % porLinha;
+    const x = -6.35 + Math.floor(pos / 2)*.307 + (pos%2)*.14 + Math.sin(i*7.1)*.084;
+    const z = -7.6*.42 + linha*(7.6*.84)/(linhas-1) + (pos%2 ? -.074 : .074) + Math.cos(i*5.3)*.056;
+    const hF = .79 + ((i*13)%11)*.025 + Math.sin(linha*1.81+x*.64)*.058;
+    const v = .76 + ((i*17)%29)*.009;
+    corPlanta.setRGB(v,v*(.96+(linha%3)*.025),v*(.83+(i%5)*.04));
+    for(const lote of [colmos,folhas,espigas,aristas,restolho]) lote.setColorAt(i,corPlanta);
     const ang = (i * 1.7) % TAU;
     sementes.push({ x, z, hF, ang });
 
-    OBJ.position.set(x, 0.11, z);
+    OBJ.position.set(x, .17, z);
     OBJ.rotation.set(0, ang, 0);
     OBJ.scale.set(1, 1, 1);
     OBJ.updateMatrix();
@@ -292,6 +321,7 @@ export function cevada({
     const scFolha = Math.max(0.35, Math.min(1.05, 0.35 + cr * 0.76));
     const scEsp = Math.max(0.22, Math.min(1, (cr - 0.45) / 0.25));
     const inclBase = 0.08 + m * 0.44;
+    const baseY = .067;
 
     for (let i = 0; i < N; i++) {
       const { x, z, hF, ang } = sementes[i];
@@ -304,7 +334,7 @@ export function cevada({
       EUL.set(tiltX, ang, tiltZ, 'XYZ');
       // Centro do colmo exatamente acima da base no solo (y = 0.06)
       VEC.set(0, h * 0.5, 0).applyEuler(EUL);
-      OBJ.position.set(x + VEC.x, 0.06 + VEC.y, z + VEC.z);
+      OBJ.position.set(x + VEC.x, baseY + VEC.y, z + VEC.z);
       OBJ.rotation.copy(EUL);
       OBJ.scale.set(1, hF * hFrac, 1);
       OBJ.updateMatrix();
@@ -312,15 +342,15 @@ export function cevada({
 
       // Folha acoplada diretamente a 58% da altura inclinada do colmo
       VEC.set(0, h * 0.58, 0).applyEuler(EUL);
-      OBJ.position.set(x + VEC.x, 0.06 + VEC.y, z + VEC.z);
-      OBJ.rotation.set(-0.35 + ondaV * 0.7, ang, tiltZ * 0.5);
+      OBJ.position.set(x+VEC.x, Math.max(.145,baseY+VEC.y), z+VEC.z);
+      OBJ.rotation.set(-.46+ondaV*.75,ang,tiltZ*.5);
       OBJ.scale.setScalar(scFolha);
       OBJ.updateMatrix();
       folhas.setMatrixAt(i, OBJ.matrix);
 
       // Ponto EXATO do topo do colmo — base da espiga!
       VEC.set(0, h - 0.01, 0).applyEuler(EUL);
-      const topX = x + VEC.x, topY = 0.06 + VEC.y, topZ = z + VEC.z;
+      const topX = x + VEC.x, topY = baseY + VEC.y, topZ = z + VEC.z;
 
       const inclEsp = inclBase + ondaV * 0.85;
       EUL_ESP.set(tiltX + inclEsp * Math.cos(ang), ang, tiltZ + inclEsp * Math.sin(ang), 'XYZ');
@@ -333,12 +363,7 @@ export function cevada({
       OBJ.updateMatrix();
       espigas.setMatrixAt(i, OBJ.matrix);
 
-      // Aristas saem diretamente do topo da espiga (0.195 * scEsp ao longo do MESMO eixo da espiga!)
-      VEC2.set(0, 0.195 * scEsp, 0).applyEuler(EUL_ESP);
-      OBJ.position.set(topX + VEC2.x, topY + VEC2.y, topZ + VEC2.z);
-      OBJ.rotation.copy(EUL_ESP);
-      OBJ.scale.set(scEsp, scEsp, scEsp);
-      OBJ.updateMatrix();
+      // As aristas nascem em vários pontos da espiga e compartilham a matriz.
       aristas.setMatrixAt(i, OBJ.matrix);
     }
     colmos.instanceMatrix.needsUpdate = true;
@@ -354,7 +379,11 @@ export function cevada({
     const m = Math.max(0, Math.min(1, getMaturacao()));
     const cr = getCrescimento ? Math.max(0, Math.min(1, getCrescimento())) : Math.max(0.35, 0.5 + m * 0.5);
     const col = !!getColhido();
-    const pal = PALETAS_CEREAL[getEspecie()] || PALETAS_CEREAL.cevada2;
+    const especie = getEspecie();
+    const pal = PALETAS_CEREAL[especie] || PALETAS_CEREAL.cevada2;
+    const forma = MODELOS_CAMPO[especie] || MODELOS_CAMPO.cevada2;
+    espigas.geometry = forma.corpo;
+    aristas.geometry = forma.aristas;
 
     colmos.visible = !col && cr > 0.12;
     folhas.visible = !col;
@@ -365,7 +394,7 @@ export function cevada({
     const cf = lerpCor(pal.verde, lerpCor(pal.maduro, 0xb69a46, 0.3), m);
     const c2 = lerpCor(pal.espVerde, pal.espMaduro, m);
     colmos.material = material('colmo', undefined, c1); colmos.userData.cor = c1;
-    folhas.material = material('folha', undefined, cf); folhas.userData.cor = cf;
+    folhas.material = material('folhaLonga', undefined, cf); folhas.userData.cor = cf;
     espigas.material = material('palha', undefined, c2); espigas.userData.cor = c2;
     aristas.material = material('palha', undefined, c2); aristas.userData.cor = c2;
 
