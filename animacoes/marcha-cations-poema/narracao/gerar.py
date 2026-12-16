@@ -3,7 +3,7 @@
 Uso:  pip install edge-tts  &&  python narracao/gerar.py
 Os versos são lidos dos próprios scene-N.html. Rode de novo se mudar um verso ou a voz.
 """
-import asyncio, json, pathlib, re
+import asyncio, json, pathlib, re, time
 import edge_tts
 
 AQUI = pathlib.Path(__file__).resolve().parent
@@ -12,7 +12,16 @@ VOZES = {
     "thalita": dict(voice="pt-BR-ThalitaMultilingualNeural", rate="-12%", pitch="-3Hz"),
 }
 # O poema brinca com as fórmulas ditas em voz alta: a voz precisa soletrá-las.
-FALA = {"agaceele": "agá-cê-éle", "agadoiesse": "agá-dói-ésse", "mui garrida": "múi garrida"}
+# A grafia muda só no que a voz lê; a legenda mostra o verso original.
+FALA = {
+    # HCl e H₂S, como se dizem as letras: "agá cê éle" e "agá dois ésse"
+    "agaceele": "agá cê éle", "agadoiesse": "agá dois ésse",
+    # formas antigas: pronome átono, imperativos e futuro com a sílaba tônica marcada
+    "Sendo-vos": "Sendo vus", "Lançai": "Lançái", "adicionai": "adicionái", "tereis": "terêis",
+    # nomes químicos: tônica e timbre das vogais
+    "Estanoso": "Estanôso", "estânico": "estânico", "raticida": "ratissída",
+    "piroantimoniato": "píro antimoniáto", "Estrôncio": "Istrôncio", "estrôncio": "istrôncio",
+}
 ATOS = ["Ato primeiro", "Ato segundo", "Ato terceiro", "Ato quarto"]
 
 
@@ -30,7 +39,7 @@ def textos():
 
 def pronuncia(t):
     for a, b in FALA.items():
-        t = t.replace(a, b)
+        t = re.sub(rf"(?<![\\w-]){re.escape(a)}(?![\\w-])", b, t)
     # vírgula no verso que continua no seguinte: a voz suspende em vez de encerrar
     return t if t[-1] in ".,;:" else t + ","
 
@@ -71,6 +80,7 @@ async def main():
         print(voz, len(saida[voz]), "falas,", round(sum(v[0] for v in saida[voz].values())), "s")
     (AQUI / "tempos.js").write_text(
         "// Gerado por gerar.py: por voz e fala, [duração, início de cada palavra] em segundos.\n"
+        f"window.FALAS_V = {int(time.time())};\n"
         f"window.FALAS = {json.dumps(saida, separators=(',', ':'))};\n"
         f"window.VERSOS = {json.dumps({t: k for k, t in falas.items()}, ensure_ascii=False, separators=(',', ':'))};\n", "utf8", newline="\n")
 

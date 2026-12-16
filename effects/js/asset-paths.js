@@ -48,7 +48,8 @@ window.ASSET_PATHS = {
           protectRunescapeStaff: true
         }
       ]
-    }
+    },
+    { key: 'pietro_busto', label: 'Pietro · Busto', character: 'pietro_busto', path: './assets/models/pietro_busto_estudio?v=4', compressedGLBParts: 28, rotationY: 0 },
   ],
   petCatalog: [
     {
@@ -62,8 +63,11 @@ window.ASSET_PATHS = {
       pets: ['apollo']
     },
     {
+      key: 'lilith_onix', label: 'Lilith · Ônix', pets: ['lilith_onix']
+    },
+    {
       key: 'lilith',
-      label: 'Lilith',
+      label: 'Lilith · Clássica',
       pets: ['lilith']
     },
     {
@@ -97,8 +101,11 @@ window.ASSET_PATHS = {
       pets: ['kiara']
     },
     {
+      key: 'pacoca_mel', label: 'Paçoca · Mel', pets: ['pacoca_mel']
+    },
+    {
       key: 'pacoca',
-      label: 'Paçoca',
+      label: 'Paçoca · Clássica',
       pets: ['pacoca']
     },
     {
@@ -130,7 +137,7 @@ window.ASSET_PATHS = {
   pets: {
     apollo: {
       label: 'Apollo',
-      path: './assets/models/apollo_todas_animacoes.glb',
+      path: './assets/models/apollo_todas_animacoes.glb?v=mel1',
       side: 'left',
       placement: 'nearModel',
       gap: 0.035,
@@ -139,8 +146,19 @@ window.ASSET_PATHS = {
       rotationY: 0
     },
     lilith: {
-      label: 'Lilith',
-      path: './assets/models/lilith_todas_animacoes.glb',
+      label: 'Lilith · Clássica',
+      path: './assets/models/lilith_todas_animacoes.glb?v=mel1',
+      side: 'right',
+      placement: 'nearModel',
+      gap: 0.035,
+      targetHeight: 0.31,
+      position: { y: 0, z: 0 },
+      rotationY: 0
+    },
+    lilith_onix: {
+      label: 'Lilith · Ônix',
+      path: './assets/models/lilith_onix_todas_animacoes.glb?v=onix3',
+      useImageTextureLoader: true,
       side: 'right',
       placement: 'nearModel',
       gap: 0.035,
@@ -150,7 +168,7 @@ window.ASSET_PATHS = {
     },
     pietro: {
       label: 'Pietro',
-      path: './assets/models/pietro_todas_animacoes.glb',
+      path: './assets/models/pietro_todas_animacoes.glb?v=mel1',
       side: 'center',
       placement: 'nearModel',
       gap: 0.04,
@@ -160,7 +178,7 @@ window.ASSET_PATHS = {
     },
     bolt: {
       label: 'Bolt',
-      path: './assets/models/bolt_todas_animacoes.glb',
+      path: './assets/models/bolt_todas_animacoes.glb?v=mel1',
       side: 'left',
       placement: 'nearModel',
       gap: 0.04,
@@ -170,7 +188,7 @@ window.ASSET_PATHS = {
     },
     caramelo: {
       label: 'Caramelo',
-      path: './assets/models/caramelo_todas_animacoes.glb',
+      path: './assets/models/caramelo_todas_animacoes.glb?v=mel1',
       side: 'right',
       placement: 'nearModel',
       gap: 0.04,
@@ -180,7 +198,7 @@ window.ASSET_PATHS = {
     },
     chica: {
       label: 'Chica',
-      path: './assets/models/chica_todas_animacoes.glb',
+      path: './assets/models/chica_todas_animacoes.glb?v=mel1',
       side: 'left',
       placement: 'nearModel',
       gap: 0.04,
@@ -190,7 +208,7 @@ window.ASSET_PATHS = {
     },
     kate: {
       label: 'Kate',
-      path: './assets/models/kate_todas_animacoes.glb',
+      path: './assets/models/kate_todas_animacoes.glb?v=mel1',
       side: 'right',
       placement: 'nearModel',
       gap: 0.04,
@@ -200,7 +218,7 @@ window.ASSET_PATHS = {
     },
     kiara: {
       label: 'Kiara',
-      path: './assets/models/kiara_todas_animacoes.glb',
+      path: './assets/models/kiara_todas_animacoes.glb?v=mel1',
       side: 'left',
       placement: 'nearModel',
       gap: 0.04,
@@ -209,8 +227,18 @@ window.ASSET_PATHS = {
       rotationY: 0
     },
     pacoca: {
-      label: 'Paçoca',
-      path: './assets/models/pacoca_todas_animacoes.glb',
+      label: 'Paçoca · Clássica',
+      path: './assets/models/pacoca_todas_animacoes.glb?v=mel1',
+      side: 'right',
+      placement: 'nearModel',
+      gap: 0.04,
+      targetHeight: 0.5,
+      position: { y: 0, z: 0 },
+      rotationY: 0
+    },
+    pacoca_mel: {
+      label: 'Paçoca · Mel',
+      path: './assets/models/pacoca_mel_todas_animacoes.glb?v=mel1',
       side: 'right',
       placement: 'nearModel',
       gap: 0.04,
@@ -220,7 +248,7 @@ window.ASSET_PATHS = {
     },
     simba: {
       label: 'Simba',
-      path: './assets/models/simba_todas_animacoes.glb',
+      path: './assets/models/simba_todas_animacoes.glb?v=mel1',
       side: 'center',
       placement: 'nearModel',
       gap: 0.04,

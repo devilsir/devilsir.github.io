@@ -726,8 +726,8 @@ export class LivingSystems extends EventTarget {
       return true;
     }
 
-    if (commandId === 'paw') {
-      const completed = await controller.playOnce('give_paw', { fade: 0.14, timeScale: 1 });
+    if (commandId === 'paw' || commandId === 'tongue') {
+      const completed = await controller.playOnce(commandId === 'paw' ? 'give_paw' : 'tongue_out', { fade: 0.14, timeScale: 1 });
       if (completed && stillCurrent()) controller.play('idle', { force: true, fade: 0.18, loop: true });
       return Boolean(completed);
     }
@@ -751,7 +751,7 @@ export class LivingSystems extends EventTarget {
     const availability = this.commandAvailability(commandId);
     if (!availability.available) return false;
     const behavior = COMMANDS[commandId]?.behavior;
-    if (['sit', 'lie', 'paw', 'jump'].includes(behavior)) return this.performCommandPose(commandId, { practice });
+    if (['sit', 'lie', 'paw', 'jump', 'tongue'].includes(behavior)) return this.performCommandPose(commandId, { practice });
 
     const room = this.scene.travelLocation || this.slot.activeRoom;
     const species = speciesForPet(this.slot.companionId);
@@ -1423,7 +1423,7 @@ export class LivingSystems extends EventTarget {
     this.scene.setAutonomous?.(false);
     let result;
     try {
-      result = await this.scene.runWorldActivity?.(activityId, { species, petId: this.slot.companionId, mastery: this.state.commands });
+      result = await this.scene.runWorldActivity?.(activityId, { species, petId: this.slot.companionId, mastery: this.state.commands, playSound: this.playSound });
     } finally {
       if (!this.slot.isSleeping) this.scene.setAutonomous?.(true);
     }

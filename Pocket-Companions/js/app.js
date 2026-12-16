@@ -18,7 +18,7 @@ const SHOP_OFFERS = (Array.isArray(CONFIG.SHOP_OFFERS)
       { id: 'medicine', name: 'Gentle medicine', description: 'A care supply for moments of low health.', cost: 20, amount: 1, symbol: '+' }
     ]).filter((offer) => !String(offer?.id || '').startsWith('robot-'));
 import { clamp, choose, downloadBlob, formatTimeAway, wait } from './utils.js';
-import { getLanguage, initI18n, setLanguage } from './i18n.js';
+import { getLanguage, initI18n, setLanguage, translate } from './i18n.js';
 import { LivingSystems } from './living-systems.js';
 import { LivingUI } from './living-ui.js';
 import { ACCESSORIES, FURNITURE } from './living-data.js';
@@ -102,6 +102,8 @@ const mobileVitalsFill = $('#mobile-vitals-fill');
 
 let pendingSlotIndex = 0;
 let selectionIndex = 0;
+let selectionAppearance = 'classic';
+let selectionRequest = 0;
 let activePanel = 'home';
 let lastUiUpdate = 0;
 let autosaveTimer = null;
@@ -181,18 +183,26 @@ const games = new MinigameManager({
   store,
   audio,
   onCaption: caption,
-  onComplete: ({ success, currency, xp, game, rating, detail }) => {
+  onComplete: ({ success, currency, xp, game, rating, detail, score }) => {
     const skillBonus = success ? Math.round(currency * living.skillEffect('minigame')) : 0;
     if (skillBonus > 0) store.gainProgress(0, skillBonus);
     const rewardCurrency = currency + skillBonus;
+    const record = store.recordMinigame(game.id, { success, rating, score });
     const result = $('#game-result');
     const stars = `${'★'.repeat(rating)}${'☆'.repeat(3 - rating)}`;
     result.hidden = false;
     result.innerHTML = `
       <div class="game-result-copy">
         <span class="game-result-stars" aria-label="${rating} out of 3 stars">${stars}</span>
-        <div><strong>${success ? `${game.name} complete!` : 'Good try!'}</strong><small>${detail || (success ? 'Great teamwork.' : 'Your companion still enjoyed playing.')}</small></div>
-        <div class="game-result-rewards"><span>+${rewardCurrency} coins</span><span>+${xp} XP</span></div>
+        <div>
+          <strong>${success ? `${game.name} complete!` : 'Good try!'}</strong>
+          <small>${detail || (success ? 'Great teamwork.' : 'Your companion still enjoyed playing.')}</small>
+        </div>
+        <div class="game-result-rewards">
+          ${record.isNewRecord ? '<span class="game-record-badge">New record!</span>' : ''}
+          <span>+${rewardCurrency} coins</span>
+          <span>+${xp} XP</span>
+        </div>
       </div>
       <div class="game-result-actions">
         <button id="replay-game" class="button button-primary" type="button">Play again</button>
@@ -207,6 +217,7 @@ const games = new MinigameManager({
       games.stop();
       closeDialog($('#game-modal'));
       currentGameId = null;
+      if (activePanel === 'play') renderPlayDrawer();
     });
     living.record('play', { gameId: game.id, success, rating }, { timeline: true });
     updateUI(true);
@@ -347,7 +358,9 @@ function beginSelection(slotIndex) {
   pendingSlotIndex = slotIndex;
   closeDialog($('#slots-modal'));
   selectionIndex = 0;
+  selectionAppearance = 'classic';
   showOnly('selection');
+  scene.setMode('selection');
   void updateSelection();
   scene.setAutonomous(false);
 }
@@ -357,15 +370,68 @@ async function updateSelection() {
   const pet = PETS[id];
   setTheme(pet);
   $('#selection-name').textContent = pet.name;
-  $('#selection-trait').textContent = pet.trait;
-  $('#selection-description').textContent = pet.personality;
+  $('#selection-profile-button').textContent = uiText('About this pet', 'Sobre o pet');
   $$('[data-pet-dot]').forEach((dot) => {
     const active = dot.dataset.petDot === id;
     dot.classList.toggle('is-active', active);
     dot.setAttribute('aria-selected', String(active));
   });
   syncSelectionDots();
-  await scene.setPet(id, { selection: true });
+  const request = ++selectionRequest;
+  const choices = $('#lilith-looks');
+  if (choices.dataset.pet !== id) selectionAppearance = 'classic';
+  choices.dataset.pet = id;
+  choices.hidden = !pet.alternateModel;
+  choices.setAttribute('aria-label', id === 'pacoca' ? "Paçoca's appearance" : "Lilith's appearance");
+  const extra = choices.querySelector('[data-look]:last-child');
+  extra.dataset.look = id === 'pacoca' ? 'mel' : 'onix';
+  extra.textContent = id === 'pacoca' ? 'Mel' : 'Onyx';
+  $$('[data-look]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.look === selectionAppearance)));
+  $('#choose-pet').disabled = true;
+  try {
+    const ready = await scene.setPet(id, { selection: true, appearance: selectionAppearance });
+    if (request === selectionRequest && ready) $('#choose-pet').disabled = false;
+  } catch (error) {
+    if (request === selectionRequest) reportAppearanceError(error);
+  }
+}
+
+const SELECTION_PROFILE_TIPS = {
+  apollo: ['Try an obstacle course together.', 'Experimente um circuito de obstáculos com ele.'],
+  lilith: ['Let her explore and approach you on her own.', 'Deixe que ela explore e se aproxime no próprio ritmo.'],
+  pandora: ['Start with a quiet corner to explore.', 'Um cantinho tranquilo é um bom lugar para começar a explorar.'],
+  pietro: ['Alternate play with a little shared quiet time.', 'Alterne brincadeiras com um momento tranquilo ao lado dele.'],
+  chica: ['Start her routine with gentle attention.', 'Carinho delicado é um bom começo para a rotina dela.'],
+  kate: ['Try a short, calm play session and stay nearby.', 'Faça uma brincadeira curta e tranquila e fique por perto.'],
+  bolt: ['Take him to the agility area when he wants to play.', 'Leve-o à área de agilidade quando ele quiser brincar.'],
+  caramelo: ['Mix a walk with a little quiet company.', 'Combine um passeio com um tempo tranquilo juntos.'],
+  kiara: ['Explore together and give her time to investigate.', 'Explore com ela e dê tempo para investigar o lugar.'],
+  pacoca: ['Start with a quiet routine and gentle affection.', 'Comece com uma rotina calma e carinho delicado.'],
+  simba: ['Give him room to run and play before winding down.', 'Dê espaço para ele correr e brincar antes da hora de descansar.']
+};
+
+function openSelectionProfile() {
+  const id = petOrder[selectionIndex];
+  const pet = PETS[id];
+  if (!pet || screens.selection.hidden) return;
+  $('#pet-profile-title').textContent = pet.name;
+  $('#pet-profile-eyebrow').textContent = uiText('Companion profile', 'Ficha do pet');
+  $('#pet-profile-close').textContent = uiText('Close', 'Fechar');
+  $('#pet-profile-species').textContent = pet.species === 'cat' ? uiText('Cat', 'Felino') : uiText('Dog', 'Canino');
+  const trait = $('#pet-profile-trait');
+  trait.hidden = !pet.trait;
+  trait.textContent = pet.trait ? translate(pet.trait) : '';
+  const look = $('#pet-profile-appearance');
+  look.hidden = !pet.alternateModel;
+  look.textContent = selectionAppearance === 'onix' ? uiText('Onyx', 'Ônix')
+    : selectionAppearance === 'mel' ? 'Mel' : uiText('Classic', 'Clássica');
+  $('#pet-profile-description').textContent = pet.personality ? translate(pet.personality)
+    : uiText('Get to know this companion through play, exploration and care.',
+      'Conheça este pet aos poucos, alternando brincadeiras, exploração e cuidados.');
+  const tip = SELECTION_PROFILE_TIPS[id] || ['Try a short activity together.', 'Experimente uma atividade curta juntos.'];
+  $('#pet-profile-tip-title').textContent = uiText('To get started', 'Para começar');
+  $('#pet-profile-tip').textContent = uiText(tip[0], tip[1]);
+  openDialog($('#pet-profile-modal'));
 }
 
 function syncSelectionDots() {
@@ -391,6 +457,7 @@ function shiftSelection(direction) {
 }
 
 function chooseSelection() {
+  if ($('#choose-pet').disabled) return;
   const id = petOrder[selectionIndex];
   const pet = PETS[id];
   $('#pet-name-input').value = pet.name;
@@ -413,7 +480,7 @@ async function enterGame() {
   if (!slot) return;
   showOnly('game');
   setTheme(PETS[slot.companionId]);
-  await scene.setPet(slot.companionId, { selection: false });
+  await scene.setPet(slot.companionId, { selection: false, appearance: slot.appearance || 'classic' });
   const activeLivingState = living.ensure();
   scene.setRoomUpgrades(activeLivingState?.roomUpgrades || {});
   scene.buildEnvironment(slot.activeRoom);
@@ -739,7 +806,7 @@ async function feedPet(foodId) {
   }
   closeDialog($('#food-modal'));
   if (slot.isSleeping) await toggleSleep(false);
-  if (slot.activeRoom !== 'living') {
+  if (slot.activeRoom !== 'living' && !scene.getFeedingStation(foodId)) {
     store.setRoom('living');
     scene.buildEnvironment('living');
     scene.placePetSafely();
@@ -1144,19 +1211,29 @@ function renderShopDrawer() {
 }
 
 function renderPlayDrawer() {
-  drawerContent.innerHTML = '<section class="drawer-section"><p class="eyebrow">Play collection</p><h3>Eight games with actual depth</h3><p>Build combos, solve puzzles, master rhythm tracks, memorize patterns, and guide your companion through action challenges.</p></section>';
+  const stats = store.active?.minigameStats || {};
+  const earnedStars = MINIGAMES.reduce((sum, game) => sum + (stats[game.id]?.bestRating || 0), 0);
+  const maxStars = MINIGAMES.length * 3;
+  drawerContent.innerHTML = `<section class="drawer-section"><p class="eyebrow">Play collection</p><h3>Eight games with actual depth</h3><p>Build combos, solve puzzles, master rhythm tracks, memorize patterns, and guide your companion through action challenges.</p><div class="play-stars-summary"><span>★ ${earnedStars}/${maxStars}</span></div></section>`;
   const grid = document.createElement('div');
   grid.className = 'card-grid game-card-grid';
   MINIGAMES.forEach((game) => {
+    const entry = stats[game.id];
+    const bestStars = entry?.bestRating || 0;
+    const starText = `${'★'.repeat(bestStars)}${'☆'.repeat(3 - bestStars)}`;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `game-card game-card-${game.id}`;
     button.innerHTML = `
-      <div class="game-card-heading"><span class="game-card-type">${game.type}</span><span class="game-card-difficulty">${game.difficulty}</span></div>
+      <div class="game-card-heading">
+        <span class="game-card-type">${game.type}</span>
+        <span class="game-card-stars" aria-label="${bestStars} out of 3 stars">${starText}</span>
+        <span class="game-card-difficulty">${game.difficulty}</span>
+      </div>
       <strong>${game.name}</strong>
       <span>${game.description}</span>
       <small class="game-card-controls">${game.controls}</small>
-      <div class="room-meta"><span>+${game.reward} coins</span><span>+${game.xp} XP</span></div>
+      <div class="room-meta"><span>+${game.reward} coins</span><span>+${game.xp} XP</span>${entry?.bestScore ? `<span class="game-card-best">Best ${entry.bestScore}</span>` : ''}</div>
     `;
     button.addEventListener('click', () => openGame(game.id));
     grid.append(button);
@@ -1696,7 +1773,40 @@ function applySettingsToDocument() {
   audio.applyVolumes();
 }
 
+function reportAppearanceError(error) {
+  console.error(error);
+  toast(uiText('Could not load this model. Try again.', 'Não foi possível carregar o modelo. Tente novamente.'));
+}
+
+async function changeCompanionLook(event) {
+  const select = event.currentTarget;
+  const slot = store.active;
+  if (!PETS[slot?.companionId]?.alternateModel || scene.currentPetId !== slot.companionId) return;
+  const appearance = select.value;
+  select.disabled = true;
+  try {
+    const ready = await scene.setPet(slot.companionId, { appearance, keepPose: true });
+    if (!ready || store.active !== slot) return;
+    slot.appearance = appearance;
+    store.persist();
+    scene.setAccessory(living.state?.accessories?.equipped || null);
+  } catch (error) {
+    reportAppearanceError(error);
+  } finally {
+    select.disabled = false;
+    select.value = store.active?.appearance || 'classic';
+  }
+}
+
 function syncSettingsInputs() {
+  const settingsLook = $('#lilith-look-setting');
+  const dog = store.active?.companionId === 'pacoca';
+  settingsLook.hidden = document.body.dataset.screen !== 'game' || !PETS[store.active?.companionId]?.alternateModel;
+  settingsLook.querySelector('span').textContent = dog ? "Paçoca's appearance" : "Lilith's appearance";
+  const option = $('#lilith-look-select').options[1];
+  option.value = dog ? 'mel' : 'onix';
+  option.textContent = dog ? 'Mel' : 'Onyx';
+  $('#lilith-look-select').value = store.active?.appearance || 'classic';
   const mapping = {
     '#master-volume': ['masterVolume', 'value'],
     '#music-volume': ['musicVolume', 'value'],
@@ -1842,10 +1952,18 @@ async function handleMobileCommand(command) {
 }
 
 function bindGlobalControls() {
+  $('#lilith-look-select').addEventListener('change', changeCompanionLook);
+  $$('[data-look]').forEach(button => button.addEventListener('click', () => {
+    selectionAppearance = button.dataset.look;
+    void updateSelection();
+  }));
   $('#retry-loading').addEventListener('click', () => location.reload());
   $('#start-button').addEventListener('click', () => { unlockAudioFromGesture(); startNewFlow(); });
   $('#continue-button').addEventListener('click', () => { unlockAudioFromGesture(); continueFlow(); });
   $('#selection-back').addEventListener('click', showTitle);
+  $('#selection-profile-button').addEventListener('click', openSelectionProfile);
+  const profileModal = $('#pet-profile-modal');
+  profileModal.addEventListener('click', (event) => { if (event.target === profileModal) closeDialog(profileModal); });
   $('#previous-pet').addEventListener('click', () => shiftSelection(-1));
   $('#next-pet').addEventListener('click', () => shiftSelection(1));
   $('#choose-pet').addEventListener('click', chooseSelection);
@@ -1859,7 +1977,7 @@ function bindGlobalControls() {
     event.preventDefault();
     const name = $('#pet-name-input').value.trim();
     if (!name) return;
-    store.createSlot(pendingSlotIndex, petOrder[selectionIndex], name);
+    store.createSlot(pendingSlotIndex, petOrder[selectionIndex], name, selectionAppearance);
     closeDialog($('#name-modal'));
     lastAwayMilliseconds = 0;
     await enterGame();
@@ -2016,7 +2134,6 @@ function bindGlobalControls() {
     }
   };
   scene.addEventListener('dayphase', updateAmbient);
-  scene.addEventListener('selection-swipe', (event) => shiftSelection(event.detail.direction));
   scene.addEventListener('autonomous', () => {
     if (Math.random() < 0.28) showDialogue(choose(['Just stretching my legs.', 'I found a favorite spot.', 'Come see this side of the room!']), 1);
   });

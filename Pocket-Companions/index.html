@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="css/asset-catalog.css">
 
 <script src="/central-pwa-nav.js?v=1" defer></script>
 </head>
@@ -86,6 +87,7 @@
         <h1 id="app-title">Pocket<br>Companions</h1>
         <p class="tagline">Take care of them. Grow together.</p>
         <div class="title-actions">
+          <button type="button" class="button button-secondary button-large" data-asset-catalog>Catálogo 3D</button>
           <button id="start-button" class="button button-primary button-large" type="button">Start</button>
           <button id="continue-button" class="button button-secondary button-large" type="button" hidden>Continue</button>
         </div>
@@ -108,9 +110,14 @@
       <div class="selection-controls" aria-label="Companion carousel controls">
         <button id="previous-pet" class="carousel-button" type="button" aria-label="Previous companion">Previous</button>
         <article class="pet-profile">
-          <p id="selection-trait" class="pet-trait"></p>
-          <h2 id="selection-name"></h2>
-          <p id="selection-description"></p>
+          <div class="selection-profile-heading">
+            <h2 id="selection-name"></h2>
+            <button id="selection-profile-button" class="pet-profile-button" type="button" aria-haspopup="dialog" aria-controls="pet-profile-modal">About this pet</button>
+          </div>
+          <div id="lilith-looks" role="group" aria-label="Lilith's appearance" hidden>
+            <button type="button" data-look="classic" aria-pressed="true">Classic</button>
+            <button type="button" data-look="onix" aria-pressed="false">Onyx</button>
+          </div>
           <div class="selection-dots" role="tablist" aria-label="Companions"></div>
         </article>
         <button id="next-pet" class="carousel-button" type="button" aria-label="Next companion">Next</button>
@@ -145,6 +152,7 @@
           <button id="daily-button" class="icon-button" type="button" aria-label="Open daily activities">Daily</button>
           <button id="photo-button" class="icon-button" type="button" aria-label="Open photo mode">Photo</button>
           <button id="wardrobe-button" class="icon-button" type="button" aria-label="Open wardrobe">Armário</button>
+          <button type="button" class="icon-button" data-asset-catalog>Catálogo 3D</button>
           <button id="build-button" class="icon-button" type="button" aria-label="Open build mode">Construir</button>
           <button class="icon-button" data-open-modal="settings-modal" type="button" aria-label="Open settings">Settings</button>
           <button id="pause-button" class="icon-button" type="button" aria-pressed="false">Pause</button>
@@ -214,6 +222,7 @@
           <button type="button" data-mobile-command="explore"><span aria-hidden="true">⌁</span><strong>Explore</strong></button>
           <button type="button" data-mobile-command="life"><span aria-hidden="true">♡</span><strong>Pet life</strong></button>
           <button type="button" data-mobile-command="wardrobe"><span aria-hidden="true">◒</span><strong>Wardrobe</strong></button>
+          <button type="button" data-asset-catalog><span aria-hidden="true">◇</span><strong>Catálogo 3D</strong></button>
           <button type="button" data-mobile-command="build"><span aria-hidden="true">◇</span><strong>Decorate</strong></button>
           <button type="button" data-mobile-command="daily"><span aria-hidden="true">✓</span><strong>Daily</strong></button>
           <button type="button" data-mobile-command="slots"><span aria-hidden="true">▣</span><strong>Saves</strong></button>
@@ -451,6 +460,18 @@
     </section>
   </main>
 
+  <dialog id="pet-profile-modal" class="modal" aria-labelledby="pet-profile-title" aria-describedby="pet-profile-description">
+    <form method="dialog" class="modal-card pet-detail-card">
+      <header class="modal-header">
+        <div><p class="eyebrow" id="pet-profile-eyebrow">Companion profile</p><h2 id="pet-profile-title"></h2></div>
+        <button id="pet-profile-close" class="icon-button" value="close" autofocus>Close</button>
+      </header>
+      <div class="pet-detail-tags"><span id="pet-profile-species"></span><span id="pet-profile-trait"></span><span id="pet-profile-appearance" hidden></span></div>
+      <p id="pet-profile-description"></p>
+      <aside class="pet-detail-tip"><h3 id="pet-profile-tip-title"></h3><p id="pet-profile-tip"></p></aside>
+    </form>
+  </dialog>
+
   <dialog id="slots-modal" class="modal">
     <form method="dialog" class="modal-card modal-wide">
       <header class="modal-header"><div><p class="eyebrow">Local saves</p><h2>Choose a save slot</h2></div><button class="icon-button" value="cancel">Close</button></header>
@@ -519,6 +540,9 @@
     <form method="dialog" class="modal-card modal-wide">
       <header class="modal-header"><div><p class="eyebrow">Preferences</p><h2>Settings</h2></div><button class="icon-button" value="cancel">Close</button></header>
       <div class="settings-grid">
+        <label id="lilith-look-setting" hidden><span>Lilith's appearance</span>
+          <select id="lilith-look-select"><option value="classic">Classic</option><option value="onix">Onyx</option></select>
+        </label>
         <label>Master volume<input id="master-volume" name="masterVolume" type="range" min="0" max="1" step="0.05"></label>
         <label>Music volume<input id="music-volume" name="musicVolume" type="range" min="0" max="1" step="0.05"></label>
         <label>Effects volume<input id="effects-volume" name="effectsVolume" type="range" min="0" max="1" step="0.05"></label>
@@ -699,6 +723,40 @@
   </aside>
 
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+
+  <dialog id="asset-catalog" aria-labelledby="catalog-title">
+    <header class="catalog-header">
+      <div><p class="eyebrow">Pocket Companions</p><h2 id="catalog-title">Catálogo 3D</h2></div>
+      <button class="icon-button" id="catalog-close" type="button" aria-label="Fechar catálogo">✕</button>
+    </header>
+    <div class="catalog-layout">
+      <section class="catalog-index" aria-label="Modelos">
+        <div class="catalog-fields">
+          <label for="catalog-search">Buscar modelo <input id="catalog-search" type="search" placeholder="Ex.: jardim, árvore, Apollo"></label>
+          <label for="catalog-filter">Categoria <select id="catalog-filter"><option value="">Todas</option><option>Ambientes</option><option>Cenário</option><option>Atividades</option><option>Móveis e objetos</option><option>Animais</option><option>Acessórios</option></select></label>
+        </div>
+        <p id="catalog-count" aria-live="polite"></p>
+        <div class="catalog-list" id="catalog-list"></div>
+      </section>
+      <section class="catalog-preview" aria-label="Visualizador 3D">
+        <div class="catalog-nameplate"><h3 id="catalog-name"></h3><p id="catalog-where"></p></div>
+        <div class="catalog-stage">
+          <canvas id="catalog-canvas" tabindex="0" aria-label="Modelo 3D. Use setas para girar e mais ou menos para zoom."></canvas>
+          <p id="catalog-status" role="status"></p>
+        </div>
+        <div class="catalog-controls">
+          <button type="button" id="catalog-reset">Recentrar</button>
+          <button type="button" id="catalog-grid" aria-pressed="true">Grade</button>
+          <label id="catalog-animation-label" for="catalog-animation" hidden>Animação</label>
+          <select id="catalog-animation" hidden></select>
+        </div>
+        <p class="catalog-tip">Arraste para girar · role para aproximar</p>
+      </section>
+    </div>
+  </dialog>
+  <script type="module" src="js/asset-catalog.js"></script>
+
 
   <script type="module">
     const ASSET_BUILD = '40-mobile-first-redesign';

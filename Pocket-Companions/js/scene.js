@@ -8,6 +8,7 @@ import { navigationMethods } from './scene/navigation.js';
 import { effectsMethods } from './scene/effects.js';
 import { interactionsMethods } from './scene/interactions.js';
 import { accessoriesMethods } from './scene/accessories.js';
+import { sampleApolloCape } from './scene/apollo-cape.js';
 import { mediaMethods } from './scene/media.js';
 import { activitiesMethods } from './scene/activities.js';
 import { buildingMethods } from './scene/building.js';
@@ -281,6 +282,7 @@ export class CompanionScene extends EventTarget {
     this.scene.add(this.wildlifeGroup);
     this.scene.add(this.robotCompanionGroup);
     this.createLights();
+    this.createSelectionLamp();
     this.buildEnvironment('living');
     this.accessoryGizmo = new AccessoryTransformGizmo({
       scene: this.scene,
@@ -361,6 +363,10 @@ export class CompanionScene extends EventTarget {
         child.castShadow = true;
         child.receiveShadow = true;
         child.frustumCulled = child.isSkinnedMesh ? false : true;
+        // Keep black fur readable in the warm light of the room.
+        if (id === 'lilith' && /Fur_Mat|veludo preto|Crânio e face|Pelagem/.test(child.material?.name)) {
+          child.material.color.multiplyScalar(1.55);
+        }
       }
     });
 
@@ -389,6 +395,24 @@ export class CompanionScene extends EventTarget {
     modelHolder.rotation.y = 0;
     stage.position.set(0, 0, 0);
 
+    // Use the same neutral orientation when dressing Apollo during any animation.
+    let accessoryRestOrientation, capeSurface, bandanaSurface;
+    const referenceIdle = id === 'apollo' && normalizedAnimations.find((clip) => clip.name === 'idle');
+    if (referenceIdle) {
+      const fitMixer = new THREE.AnimationMixer(model);
+      fitMixer.clipAction(referenceIdle).play();
+      fitMixer.update(.18);
+      stage.updateMatrixWorld(true);
+      const inverseHolder = modelHolder.getWorldQuaternion(new THREE.Quaternion()).invert();
+      accessoryRestOrientation = Object.fromEntries(['head', 'neck', 'back'].flatMap((anchor) => {
+        const bone = this.findAttachmentBone({ model }, anchor);
+        return bone ? [[anchor, inverseHolder.clone().multiply(bone.getWorldQuaternion(new THREE.Quaternion()))]] : [];
+      }));
+      capeSurface = sampleApolloCape(model, modelHolder);
+      bandanaSurface = sampleApolloCape(model, modelHolder, "bandana");
+      fitMixer.stopAllAction();
+      stage.updateMatrixWorld(true);
+    }
     const controller = new AnimationController(model, normalizedAnimations, (sound) => this.soundPlayer(sound));
     controller.play('idle', { fade: 0.01, force: true });
 
@@ -403,6 +427,9 @@ export class CompanionScene extends EventTarget {
       size: finalSize,
       baseModelPosition,
       baseModelRotation,
+      accessoryRestOrientation,
+      capeSurface,
+      bandanaSurface,
       floorOffset: 0,
       navigationRadius: profile.radius,
       physicalSize: profile.size,
@@ -683,20 +710,47 @@ export class CompanionScene extends EventTarget {
     });
   }
 
-  async setPet(id, { selection = false } = {}) {
+  async setPet(id, { selection = false, appearance = this.petLooks?.[id] || 'classic', keepPose = false } = {}) {
     if (!PETS[id]) throw new Error(`Unknown pet ${id}.`);
     const requestId = ++this.petLoadRequest;
     let record = this.pets.get(id);
 
-    if (!record) {
-      const gltf = await this.loadModel(PETS[id].model);
+    const look = id === 'pacoca' && appearance === 'mel' ? 'mel' : id === 'lilith' && appearance === 'onix' ? 'onix' : 'classic';
+    const previous = record;
+    if (!record || (record.appearance || 'classic') !== look) {
+      const gltf = await this.loadModel(look !== 'classic' ? PETS[id].alternateModel : PETS[id].model);
       record = this.preparePet(id, gltf);
       if (requestId !== this.petLoadRequest) {
         this.disposePetRecord(record);
         return false;
       }
+      record.appearance = look;
+      const resume = keepPose && previous && previous === this.currentPet;
+      if (resume) {
+        record.stage.position.copy(previous.stage.position);
+        record.stage.quaternion.copy(previous.stage.quaternion);
+        record.stage.visible = previous.stage.visible;
+        record.modelHolder.quaternion.copy(previous.modelHolder.quaternion);
+        record.model.rotation.copy(previous.model.rotation);
+        record.model.position.add(previous.model.position).sub(previous.baseModelPosition);
+        const { currentAction, currentName } = previous.controller;
+        if (currentAction) {
+          const action = record.controller.play(currentName, {
+            fade: 0, force: true, loop: currentAction.loop !== THREE.LoopOnce, timeScale: currentAction.timeScale
+          });
+          if (action) {
+            action.time = currentAction.time;
+            action.paused = currentAction.paused;
+            record.controller.mixer.update(0);
+          }
+        }
+      }
+      if (previous && previous === this.currentPet) this.clearAccessory();
+      if (previous) this.disposePetRecord(previous);
       this.petStage.add(record.stage);
       this.pets.set(id, record);
+      (this.petLooks ??= {})[id] = look;
+      if (resume) return true;
     }
 
     if (requestId !== this.petLoadRequest) return false;
@@ -720,10 +774,11 @@ export class CompanionScene extends EventTarget {
     record.model.position.copy(record.baseModelPosition);
     record.model.rotation.copy(record.baseModelRotation);
     record.controller.play('idle', { fade: 0.24, force: true });
-    this.mode = selection ? 'selection' : 'home';
+    this.setMode(selection ? 'selection' : 'home');
     this.stopMovement('stopped');
     this.autonomousTarget = null;
     this.frameCurrentPet(selection);
+    if (selection) this.fitSelectionMagic(record.size);
     this.dispatchEvent(new CustomEvent('pet-changed', { detail: { id, selection } }));
     return true;
   }
@@ -746,6 +801,7 @@ export class CompanionScene extends EventTarget {
 
   setMode(mode) {
     this.mode = mode;
+    if (this.selectionLamp) this.selectionLamp.visible = mode === 'selection';
     if (mode !== 'clean') this.cleanMode = false;
   }
 
@@ -813,6 +869,7 @@ export class CompanionScene extends EventTarget {
     this.updateFurnitureOcclusion?.(delta);
     this.accessoryGizmo?.update();
     this.buildGizmo?.update();
+    this.updateSelectionMagic(time);
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -1050,16 +1107,11 @@ export class CompanionScene extends EventTarget {
       }
       return;
     }
-    if (this.mode === 'selection' && !this.pointerState.onPet && Math.abs(this.pointerState.totalDx) > 70) {
-      this.dispatchEvent(new CustomEvent('selection-swipe', { detail: { direction: this.pointerState.totalDx < 0 ? 1 : -1 } }));
-      this.pointerState.onPet = false;
-      this.pointerState.cameraDrag = false;
-      return;
-    }
     if (!this.pointerState.dragged && !this.pointerState.onPet && this.mode === 'home') {
       this.updatePointer(event);
       const point = new THREE.Vector3();
-      if (this.raycaster.ray.intersectPlane(this.floorPlane, point)) this.moveToPlayerCommand(point.x, point.z, false);
+      const animatedFurniture = !this.cleanMode && this.interactWithFurniture?.();
+      if (!animatedFurniture && this.raycaster.ray.intersectPlane(this.floorPlane, point)) this.moveToPlayerCommand(point.x, point.z, false);
     }
     if (!this.activePointers.size) {
       this.pointerState.multiTouch = false;
@@ -1114,6 +1166,7 @@ export class CompanionScene extends EventTarget {
   disposeObject(object) {
     object?.traverse?.((child) => {
       child.geometry?.dispose?.();
+      if (child.isInstancedMesh) child.dispose();
       if (Array.isArray(child.material)) child.material.forEach((material) => this.disposeMaterial(material));
       else this.disposeMaterial(child.material);
     });

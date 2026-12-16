@@ -149,7 +149,7 @@
   const duracao = chave => window.FALAS?.[vozAtiva()]?.[chave]?.[0] || 0;
   const espera = s => new Promise(r => setTimeout(r, s * 1000));
   function carregarFala(chave, voz = state.voz) {
-    const url = `narracao/${voz}/${chave}.mp3`;
+    const url = `narracao/${voz}/${chave}.mp3?v=${window.FALAS_V || 1}`; // a versão força baixar a narração nova
     if (!fala.cache.has(url)) {
       const p = fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => som.ctx.decodeAudioData(b));
       p.catch(() => fala.cache.delete(url));

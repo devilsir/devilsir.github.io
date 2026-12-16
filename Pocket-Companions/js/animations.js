@@ -66,16 +66,17 @@ export class AnimationController {
     return token === this.sequenceToken;
   }
 
-  async jumpSequence() {
+  async jumpSequence({ fullClip = false } = {}) {
     const token = ++this.sequenceToken;
     this.onSound('jump');
-    if (this.has('jump_start')) await this.playOnceInternal('jump_start', token, 0.12);
+    // Some models already include takeoff, flight and landing in one clip.
+    if (!fullClip && this.has('jump_start')) await this.playOnceInternal('jump_start', token, 0.12);
     if (token !== this.sequenceToken) return;
-    if (this.has('jump')) await this.playOnceInternal('jump', token, 0.12, 1.25);
+    if (this.has('jump')) await this.playOnceInternal('jump', token, 0.12, fullClip ? 1 : 1.25);
     if (token !== this.sequenceToken) return;
-    if (this.has('jump_fall')) await this.playOnceInternal('jump_fall', token, 0.1, 1.35);
+    if (!fullClip && this.has('jump_fall')) await this.playOnceInternal('jump_fall', token, 0.1, 1.35);
     if (token !== this.sequenceToken) return;
-    if (this.has('jump_end')) await this.playOnceInternal('jump_end', token, 0.08, 1.15);
+    if (!fullClip && this.has('jump_end')) await this.playOnceInternal('jump_end', token, 0.08, 1.15);
     if (token !== this.sequenceToken) return;
     this.onSound('land');
     this.play('idle', { fade: 0.22, force: true });

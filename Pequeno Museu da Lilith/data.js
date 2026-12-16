@@ -8,7 +8,7 @@
 window.museumData = {
   identity: {
     title: "The Little Museum of Lilith",
-    dates: "December 13, 2019 — May 27, 2026",
+    dates: "September 13, 2019 — May 27, 2026",
     phrase: "A small museum for a love too large to disappear."
   },
 
@@ -16,7 +16,7 @@ window.museumData = {
     image: "photos/lilith-32-2022-09-10.jpg",
     title: "Lilith",
     date: "September 10, 2022",
-    caption: "She arrived on a Friday the 13th, as if the universe already knew she would be unforgettable.",
+    caption: "She was born on a Friday the 13th, as if the universe already knew she would be unforgettable.",
     memory: "This museum was created to preserve the life of Lilith — her expressions, her habits, her favorite places, the ordinary moments that became precious, and the love that remains after goodbye."
   },
 
@@ -38,7 +38,7 @@ window.museumData = {
 
   roomTexts: {
     entrance: { kicker: "Entrance Hall", title: "The Little Museum of Lilith", description: "A small museum for a love too large to disappear." },
-    beginnings: { kicker: "Room of Beginnings", title: "Where Everything Began", description: "Lilith was born on Friday, December 13, 2019. A date often considered unusual became the beginning of something extraordinarily beautiful." },
+    beginnings: { kicker: "Room of Beginnings", title: "Where Everything Began", description: "Lilith was born on Friday, September 13, 2019. A date often considered unusual became the beginning of something extraordinarily beautiful." },
     everyday: { kicker: "Room of Everyday Magic", title: "The Magic of Ordinary Days", description: "At the time, they seemed like ordinary moments. Now they are treasures." },
     portraits: { kicker: "Portrait Gallery", title: "Portraits of Lilith", description: "Not only how she looked, but how completely she inhabited every photograph." },
     garden: { kicker: "Garden of Memories", title: "Under the Same Sky", description: "Leave a light for Lilith. Every message becomes a star." },
@@ -64,15 +64,15 @@ window.museumData = {
 
   beginnings: [
   {
-    "title": "Friday the Thirteenth",
-    "date": "Early photograph · date not confirmed",
-    "caption": "A rare beginning beneath a Friday night sky.",
+    "title": "One of Her First Photographs",
+    "date": "Early December 2019 (approximate)",
+    "caption": "A glimpse of Lilith in her first months.",
     "memory": "One of Lilith’s earliest preserved photographs — the beginning of a life that would fill the home with presence.",
     "image": "photos/lilith-18-2019-11-25.jpg"
   },
   {
     "title": "The Day Lilith Arrived",
-    "date": "Early photograph · date not confirmed",
+    "date": "Early December 2019 (approximate)",
     "caption": "The first days before every corner became hers.",
     "memory": "A tiny black kitten, already carrying the gaze and confidence that would become unmistakably Lilith.",
     "image": "photos/lilith-19-2019-11-25.jpg"
@@ -238,7 +238,7 @@ window.museumData = {
   photoArchive: [
   {
     "title": "Archive Memory 01",
-    "date": "Early photograph · date not confirmed",
+    "date": "Early December 2019 (approximate)",
     "caption": "A photograph preserved in Lilith’s complete collection.",
     "memory": "One of the ordinary, affectionate moments carried into this museum so it can remain visible.",
     "image": "photos/lilith-18-2019-11-25.jpg",
@@ -247,7 +247,7 @@ window.museumData = {
   },
   {
     "title": "Archive Memory 02",
-    "date": "Early photograph · date not confirmed",
+    "date": "Early December 2019 (approximate)",
     "caption": "A photograph preserved in Lilith’s complete collection.",
     "memory": "One of the ordinary, affectionate moments carried into this museum so it can remain visible.",
     "image": "photos/lilith-19-2019-11-25.jpg",
@@ -688,13 +688,26 @@ window.museumData = {
   },
   {
     "title": "Archive Memory 51",
-    "date": "Date not recorded",
+    "date": "Early December 2019 (approximate)",
     "caption": "A photograph preserved in Lilith’s complete collection.",
     "memory": "One of the ordinary, affectionate moments carried into this museum so it can remain visible.",
     "image": "photos/lilith-15-unknown-date.jpg",
     "audio": null,
     "source": "received_229513765028480.jpeg"
-  }
+  },
+  {
+    "title": "Archive Memory 52",
+    "date": "May 27, 2026",
+    "caption": "A photograph preserved in Lilith's complete collection.",
+    "memory": "One of the ordinary, affectionate moments carried into this museum so it can remain visible.",
+    "image": "photos/lilith-52-2026-05-27.jpg",
+    "audio": null,
+    "source": "IMG_20260527_000839_318.jpg"
+  },
+  {"title": "Archive Video 01", "date": "August 15, 2022", "image": "videos/lilith-video-01.jpg", "video": "videos/lilith-video-01.mp4", "audio": null, "source": "VID-20220815-WA0066.mp4"},
+  {"title": "Archive Video 02", "date": "June 1, 2022", "image": "videos/lilith-video-02.jpg", "video": "videos/lilith-video-02.mp4", "audio": null, "source": "VID_37060914_101814_573.mp4"},
+  {"title": "Archive Video 03", "date": "November 1, 2022", "image": "videos/lilith-video-03.jpg", "video": "videos/lilith-video-03.mp4", "audio": null, "source": "VID_20221101_162914.mp4"},
+  {"title": "Archive Video 04", "date": "May 22, 2023", "image": "videos/lilith-video-04.jpg", "video": "videos/lilith-video-04.mp4", "audio": null, "source": "VID-20230522-WA0018.mp4"}
 ],
 
   personalLetter: `Dear Lilith,

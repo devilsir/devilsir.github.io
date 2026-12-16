@@ -25,6 +25,7 @@ export const PETS = {
     id: 'lilith',
     name: 'Lilith',
     model: 'assets/models/lilith_todas_animacoes.glb',
+    alternateModel: 'assets/models/lilith_onix_todas_animacoes.glb?v=idle2',
     accent: '#a988ff',
     accent2: '#ff91bd',
     personality: 'Curious, graceful, and observant. Lilith loves hidden discoveries and builds a strong bond through calm attention.',
@@ -161,6 +162,7 @@ export const PETS = {
     id: 'pacoca',
     name: 'Paçoca',
     model: 'assets/models/pacoca_todas_animacoes.glb',
+    alternateModel: 'assets/models/pacoca_mel_todas_animacoes.glb',
     accent: '#d8a06f',
     accent2: '#fff0a6',
     personality: 'Sweet, cuddly, and full of cozy charm. Paçoca loves gentle affection, warm routines, and turns quiet moments into instant comfort.',
@@ -247,14 +249,14 @@ export const OUTDOOR_WILDLIFE = {
 };
 
 export const MINIGAMES = [
-  { id: 'chase', name: 'Toy Dash', description: 'Spot the real glowing toy among fast-moving decoys and build a combo.', reward: 22, xp: 20, type: 'Reflex & focus', difficulty: 'Medium', controls: 'Tap or click the glowing toy' },
-  { id: 'stars', name: 'Starlight Scoop', description: 'Move the catcher, collect falling stars, grab golden bonuses, and dodge storm clouds.', reward: 24, xp: 22, type: 'Arcade', difficulty: 'Medium', controls: 'Pointer, A/D, or arrow keys' },
-  { id: 'light', name: 'Lantern Trail', description: 'Memorize an expanding sequence of lanterns and repeat it without losing the trail.', reward: 24, xp: 23, type: 'Memory sequence', difficulty: 'Progressive', controls: 'Tap the lanterns in order' },
-  { id: 'hidden', name: 'Treat Detective', description: 'Use hot-and-cold clues to uncover the hidden treat with as few guesses as possible.', reward: 21, xp: 20, type: 'Logic', difficulty: 'Medium', controls: 'Choose hiding spots' },
-  { id: 'rhythm', name: 'Pawbeat Studio', description: 'Play a four-lane rhythm track, chase perfect timing, and protect your combo.', reward: 28, xp: 27, type: 'Rhythm', difficulty: 'Hard', controls: 'A/S/K/L, arrows, or touch lanes' },
-  { id: 'obstacle', name: 'Pocket Agility', description: 'Read each obstacle, jump over crates, and duck under ribbons in a full agility run.', reward: 30, xp: 28, type: 'Action', difficulty: 'Hard', controls: 'Jump and duck buttons or arrows' },
-  { id: 'memory', name: 'Toybox Memory', description: 'Flip beautifully animated cards, match every toy pair, and keep a memory streak.', reward: 23, xp: 22, type: 'Memory match', difficulty: 'Medium', controls: 'Tap or click cards' },
-  { id: 'maze', name: 'Garden Maze', description: 'Guide a tiny glow through a freshly generated maze and reach the garden gate.', reward: 29, xp: 27, type: 'Puzzle adventure', difficulty: 'Progressive', controls: 'Swipe, arrows, WASD, or direction buttons' }
+  { id: 'chase', name: 'Toy Dash', description: 'Spot the glowing toy before its ring fades, catch golden toys for double points, and build a combo.', reward: 22, xp: 20, type: 'Reflex & focus', difficulty: 'Medium', controls: 'Tap, click, or press 1–4' },
+  { id: 'stars', name: 'Starlight Scoop', description: 'Steer the star basket, trigger Fever combos, grab shields and golden comets, and dodge storm clouds.', reward: 24, xp: 22, type: 'Arcade', difficulty: 'Medium', controls: 'Pointer, touch drag, A/D, or arrows' },
+  { id: 'light', name: 'Lantern Trail', description: 'Follow the glowing lantern melody and repeat each expanding sequence with precision.', reward: 24, xp: 23, type: 'Memory sequence', difficulty: 'Progressive', controls: 'Tap lanterns, 1–4, or arrows' },
+  { id: 'hidden', name: 'Treat Detective', description: 'Triangulate hot-and-cold step clues across multiple rounds to sniff out every hidden treat.', reward: 21, xp: 20, type: 'Logic', difficulty: 'Medium', controls: 'Tap hiding spots or use Sniff hint' },
+  { id: 'rhythm', name: 'Pawbeat Studio', description: 'Groove to crafted four-lane melodies, hit golden notes and doubles, and keep Fever alive.', reward: 28, xp: 27, type: 'Rhythm', difficulty: 'Hard', controls: 'A/S/K/L, arrows, or touch lanes' },
+  { id: 'obstacle', name: 'Pocket Agility', description: 'Leap over crates, slide under ribbons, snatch floating treats, and keep an agility streak.', reward: 30, xp: 28, type: 'Action', difficulty: 'Hard', controls: 'Buttons, Space/↑/↓, W/S, or swipe' },
+  { id: 'memory', name: 'Toybox Memory', description: 'Study the quick peek, flip illustrated toy cards, chain memory streaks, and clear the box.', reward: 23, xp: 22, type: 'Memory match', difficulty: 'Medium', controls: 'Tap or click cards' },
+  { id: 'maze', name: 'Garden Maze', description: 'Glide through lush garden hedges, collect dewdrops along the way, and reach the golden gate.', reward: 29, xp: 27, type: 'Puzzle adventure', difficulty: 'Progressive', controls: 'Tap cells, swipe, arrows, WASD, or D-pad' }
 ];
 
 export const COLLECTION_ITEMS = [

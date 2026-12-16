@@ -67,6 +67,7 @@ const baseSlot = (slotIndex, companionId, petName) => ({
   tutorialStep: 0,
   tutorialComplete: false,
   interactions: { petTimestamps: [], totalPetting: 0, lastDialogueAt: 0, lastAutonomousAt: 0 },
+  minigameStats: {},
   settings: {},
   living: null
 });
@@ -103,7 +104,10 @@ function migrateSlot(slot, slotIndex) {
   if (!migrated.unlockedRooms.includes('living')) migrated.unlockedRooms.unshift('living');
   migrated.activeRoom = migrated.unlockedRooms.includes(migrated.activeRoom) ? migrated.activeRoom : 'living';
   migrated.unlockedItems = Array.isArray(migrated.unlockedItems) ? migrated.unlockedItems : ['starter-bowl'];
+  migrated.minigameStats = slot.minigameStats && typeof slot.minigameStats === 'object' ? { ...slot.minigameStats } : {};
   migrated.daily = migrated.daily?.date ? migrated.daily : createDailyState();
+  if (migrated.companionId === 'pacoca' && migrated.appearance !== 'mel') migrated.appearance = 'classic';
+  if (migrated.companionId === 'lilith' && migrated.appearance !== 'onix') migrated.appearance = 'classic';
   migrated.living = migrateLivingState(migrated);
   return migrated;
 }
@@ -170,9 +174,11 @@ export class GameStore extends EventTarget {
 
   hasSaves() { return this.data.slots.some(Boolean); }
 
-  createSlot(index, companionId, petName) {
+  createSlot(index, companionId, petName, appearance = 'classic') {
     if (!PETS[companionId]) throw new Error('Unknown companion.');
     this.data.slots[index] = baseSlot(index, companionId, petName.trim() || PETS[companionId].name);
+    if (companionId === 'pacoca') this.data.slots[index].appearance = appearance === 'mel' ? 'mel' : 'classic';
+    if (companionId === 'lilith') this.data.slots[index].appearance = appearance === 'onix' ? 'onix' : 'classic';
     this.data.slots[index].living = migrateLivingState(this.data.slots[index]);
     this.data.activeSlot = index;
     this.persist();
@@ -293,6 +299,28 @@ export class GameStore extends EventTarget {
       if (key in slot.stats) slot.stats[key] = clamp(slot.stats[key] + amount);
     });
     this.emit('stats', { reason, changes });
+  }
+
+  recordMinigame(id, { success = false, rating = 1, score = 0 } = {}) {
+    const slot = this.active;
+    if (!slot || !id) return { isNewRecord: false, entry: null };
+    if (!slot.minigameStats || typeof slot.minigameStats !== 'object') slot.minigameStats = {};
+    const prev = slot.minigameStats[id] || { plays: 0, wins: 0, bestRating: 0, bestScore: 0 };
+    const cleanScore = Math.max(0, Math.round(Number(score) || 0));
+    const cleanRating = success ? clamp(Math.round(Number(rating) || 1), 1, 3) : 0;
+    const isNewRecord = success && (
+      (prev.plays > 0 && cleanScore > prev.bestScore)
+      || (cleanRating > prev.bestRating)
+    );
+    const entry = {
+      plays: prev.plays + 1,
+      wins: prev.wins + (success ? 1 : 0),
+      bestRating: Math.max(prev.bestRating || 0, cleanRating),
+      bestScore: Math.max(prev.bestScore || 0, cleanScore)
+    };
+    slot.minigameStats[id] = entry;
+    this.persist();
+    return { isNewRecord, entry };
   }
 
   gainProgress(xp = 0, currency = 0) {

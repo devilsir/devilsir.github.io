@@ -10,7 +10,7 @@ export const PET_PHYSICAL_PROFILES = {
   bolt: { targetHeight: 1.22, radius: 0.34, size: 'small' },
   kate: { targetHeight: 1.24, radius: 0.35, size: 'small' },
   chica: { targetHeight: 1.44, radius: 0.45, size: 'medium' },
-  caramelo: { targetHeight: 1.60, radius: 0.54, size: 'large' },
+  caramelo: { targetHeight: 1.72, radius: 0.62, size: 'large' },
   kiara: { targetHeight: 1.62, radius: 0.56, size: 'large' },
   pacoca: { targetHeight: 1.58, radius: 0.55, size: 'large' },
   simba: { targetHeight: 1.62, radius: 0.56, size: 'large' }

@@ -73,6 +73,12 @@ export const SHAMPOOS = {
 };
 
 export const COMMANDS = {
+  tongue: {
+    name: { en: 'Stick out tongue', pt: 'Dar língua' },
+    description: { en: 'Peek the tongue out briefly.', pt: 'Mostrar a pontinha da língua por um instante.' },
+    behavior: 'tongue',
+    requiredAnimations: ['tongue_out']
+  },
   sit: {
     name: { en: 'Sit', pt: 'Sentar' },
     description: { en: 'Sit and remain seated.', pt: 'Sentar e permanecer na pose.' },
@@ -376,6 +382,16 @@ export const EVENT_MISSIONS = {
   ]
 };
 
+// Previous defaults distinguish edited wardrobe fits from old cached defaults.
+export const APOLLO_LEGACY_ACCESSORY_FITS = {
+  bandana: { position: [0, -0.055, 0.075], rotation: [0, 0, 0], scale: 0.88 },
+  bow: { position: [0.075, 0.105, 0.02], rotation: [0, 0, 0.32], scale: 0.65 },
+  hat: { position: [0, 0.135, -0.005], rotation: [0, 0, 0], scale: 0.64 },
+  glasses: { position: [0, -0.04, 0.135], rotation: [0, 0, 0], scale: 0.62 },
+  backpack: { position: [0, 0.095, -0.075], rotation: [0.08, 0, 0], scale: 0.86 },
+  cape: { position: [0, 0.075, -0.02], rotation: [0, 0, 0], scale: 0.9 },
+};
+
 export const PET_ACCESSORY_FITS = {
   default: {
     scale: 1,
@@ -395,12 +411,24 @@ export const PET_ACCESSORY_FITS = {
     scale: 1,
     bones: { head: 'head0', neck: 'neck0', back: 'body_top0' },
     accessories: {
-      bandana: { position: [0, -0.055, 0.075], rotation: [0, 0, 0], scale: 0.88 },
-      bow: { position: [0.075, 0.105, 0.02], rotation: [0, 0, 0.32], scale: 0.65 },
-      hat: { position: [0, 0.135, -0.005], rotation: [0, 0, 0], scale: 0.64 },
-      glasses: { position: [0, -0.04, 0.135], rotation: [0, 0, 0], scale: 0.62 },
-      backpack: { position: [0, 0.095, -0.075], rotation: [0.08, 0, 0], scale: 0.86 },
-      cape: { position: [0, 0.075, -0.02], rotation: [0, 0, 0], scale: 0.9 },
+      'bandana': { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 },
+      'bandana-2': { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 },
+      'bandana-3': { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 },
+      'bow': { position: [0.145, 0.13941, 0.019], rotation: [0.05, -0.12, 0.29], scale: [0.4505, 0.477, 0.3975] },
+      'bow-2': { position: [0.142, 0.11844, 0.03357], rotation: [0.05, -0.12, 0.28], scale: [0.4505, 0.477, 0.3975] },
+      'bow-3': { position: [0.15, 0.11937, 0.03729], rotation: [0.07, -0.1, 0.3], scale: [0.4505, 0.477, 0.3975] },
+      'hat': { position: [-0.02, 0.13948, 0.04529], rotation: [0.08, 0, 0], scale: [0.4902, 0.57, 0.5472] },
+      'hat-2': { position: [-0.02, 0.13948, 0.04529], rotation: [0.08, 0, 0], scale: [0.4902, 0.57, 0.5472] },
+      'hat-3': { position: [-0.02, 0.16641, 0.04329], rotation: [0.08, 0, 0], scale: [0.467152, 0.56, 0.446208] },
+      'glasses': { position: [-0.025, -0.051, 0.09241], rotation: [-0.07, 0, 0], scale: [0.9401, 0.69, 0.248] },
+      'glasses-2': { position: [-0.025, -0.037, 0.0942], rotation: [-0.06, 0, 0], scale: [0.8687, 0.65, 0.24] },
+      'glasses-3': { position: [-0.025, -0.02737, 0.10427], rotation: [-0.06, 0, 0], scale: [0.96, 0.686, 0.1505] },
+      'backpack': { position: [-0.011, 0.1727, -0.02233], rotation: [-0.45, 3.14159, 0], scale: [0.6555, 0.2795, 0.76] },
+      'backpack-2': { position: [-0.011, 0.17248, -0.0019], rotation: [-0.44, 3.14159, 0], scale: [0.6555, 0.2772, 0.7] },
+      'backpack-3': { position: [-0.011, 0.1727, -0.02233], rotation: [-0.45, 3.14159, 0], scale: [0.684, 0.2795, 0.76] },
+      'cape': { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 },
+      'cape-2': { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 },
+      'cape-3': { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 },
     }
   },
   lilith: {
@@ -534,9 +562,9 @@ export const DREAMS = {
 
 export const ANIMATION_CAPABILITIES = {
   apollo: ['bite_attack','get_up_from_lying_down','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','walk'],
-  lilith: ['bite_attack','get_up_from_lying_down','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','walk'],
+  lilith: ['bite_attack','get_up_from_lying_down','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','tongue_out','walk'],
   pandora: ['bite_attack','get_up_from_lying_down','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','walk'],
-  pietro: ['bite_attack','get_up_from_lying_down','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','walk'],
+  pietro: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','walk'],
   caramelo: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','threaten','walk'],
   bolt: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','threaten','walk'],
   chica: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','threaten','walk'],

@@ -2033,6 +2033,28 @@ function initializeRandomPetAuto(instance, stagger = true) {
   if (stagger && instance.randomAuto) instance.randomAuto.timer *= THREE.MathUtils.randFloat(0.45, 1.15)
 }
 
+function updatePetClipOptions(clips) {
+  if (!petAnimationModeSelect) return
+  const labels = {
+    bite_attack: 'Morder', get_up_from_lying_down: 'Levantar após deitar',
+    get_up_from_sitting: 'Levantar após sentar', give_paw: 'Dar a pata',
+    lie_down: 'Deitar', lying_down_idle: 'Descansar deitado', paw_attack: 'Patada',
+    sit: 'Sentar', sitting_idle: 'Descansar sentado', sleep: 'Dormir',
+    threaten: 'Ameaçar', tongue_out: 'Mostrar a língua', Piscar: 'Piscar', Latir: 'Latir', Rosnar: 'Rosnar'
+  }
+  for (const option of petAnimationModeSelect.querySelectorAll('[data-pet-clip]')) option.remove()
+  for (const [name, label] of Object.entries(labels)) {
+    if (!clips.some(clip => clip.name === name)) continue
+    const option = new Option(label, name)
+    option.dataset.petClip = 'true'
+    petAnimationModeSelect.add(option)
+  }
+  if (![...petAnimationModeSelect.options].some(o => o.value === petState.animationMode)) {
+    petState.animationMode = 'auto'
+  }
+  petAnimationModeSelect.value = petState.animationMode
+}
+
 function applyPetAnimationMode(mode) {
   petState.animationMode = mode || 'auto'
   petState.autoStep = 0
@@ -2422,6 +2444,7 @@ function addPetToGroup(gltf, entry, group) {
     }
     if (instance.rootMotionNode) instance.rootMotionBase = instance.rootMotionNode.position.clone()
     petState.instances.push(instance)
+    if (getSelectedPetCount() === 1) updatePetClipOptions(instance.clips)
     attachPetShadows()
     if (usesIndependentRandomPetAuto()) {
       initializeRandomPetAuto(instance, true)
@@ -2586,6 +2609,7 @@ function applyPetMode(mode) {  petState.current = mode || 'none'
   if (!modelPivot) return
   const modeEntry = getPetModeEntry(petState.current)
   const petKeys = modeEntry && Array.isArray(modeEntry.pets) ? modeEntry.pets : []
+  if (petKeys.length !== 1) updatePetClipOptions([])
   if (!petKeys.length) return
   const token = petState.token
   if (petState.animationMode === 'auto') {
@@ -2603,7 +2627,17 @@ function applyPetMode(mode) {  petState.current = mode || 'none'
     const entry = petKeys.length > 3
       ? { ...sourceEntry, formationIndex: index, formationCount: petKeys.length }
       : sourceEntry
-    loader.load(entry.path, gltf => {
+    // The older GLTFLoader's bitmap fetch can fail on the embedded Onyx textures.
+    const petLoader = entry.useImageTextureLoader
+      ? new THREE.GLTFLoader().register(parser => ({
+        name: 'EffectsOnyxTextureLoader',
+        beforeRoot() {
+          parser.textureLoader = new THREE.TextureLoader(parser.options.manager)
+            .setCrossOrigin(parser.options.crossOrigin)
+        }
+      }))
+      : loader
+    petLoader.load(entry.path, gltf => {
       if (token !== petState.token || group !== petState.group) return
       addPetToGroup(gltf, entry, group)
     }, undefined, err => {
@@ -3090,16 +3124,60 @@ function loadSelectedModel(modelKey) {
   }
   const loader = new THREE.GLTFLoader()
   const modelPath = getModelPath(modelKey)
-  loader.load(modelPath, gltf => {
+  const failed = err => {
+    if (currentModelKey !== modelKey) return
+    loading.textContent = 'Falha ao carregar o modelo.'
+    console.error(err)
+  }
+  const loaded = gltf => {
+    if (currentModelKey !== modelKey) return
     const extraAnimationSources = getModelAnimationSources(modelKey)
     loadExtraAnimationClips(loader, extraAnimationSources).then(extraClips => {
+      if (currentModelKey !== modelKey) return
       if (extraClips.length) gltf.animations = (gltf.animations || []).concat(extraClips)
       setupModel(gltf, modelKey)
-    })
-  }, undefined, err => {
-    loading.textContent = 'Falha ao carregar o modelo. Abra pelo servidor local do ZIP.'
-    console.error(err)
-  })
+    }).catch(failed)
+  }
+  const partCount = getModelEntry(modelKey)?.compressedGLBParts
+  if (partCount) {
+    loader.register(parser => ({
+      name: 'EffectsStudioImageLoader',
+      beforeRoot() {
+        parser.textureLoader = new THREE.TextureLoader(parser.options.manager)
+          .setCrossOrigin(parser.options.crossOrigin)
+      }
+    }))
+    const [resource, query] = modelPath.split('?')
+    const loadPart = async i => {
+      const url = new URL(resource + '-' + String(i).padStart(2, '0') + '.bin' + (query ? '?' + query : ''), document.baseURI)
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const response = await fetch(url, {cache: attempt ? 'reload' : 'default'})
+          if (!response.ok) throw new Error('HTTP ' + response.status)
+          const part = await response.blob()
+          if (part.size !== (i < partCount ? 4194304 : 688396)) throw new Error('Tamanho inesperado: ' + part.size)
+          return part
+        } catch (error) {
+          if (attempt) throw new Error('Pietro: falha na parte ' + i + ' (' + error.message + ')', {cause: error})
+        }
+      }
+    }
+    ;(async () => {
+      const parts = []
+      for (let i = 1; i <= partCount; i++) {
+        if (currentModelKey !== modelKey) return
+        loading.textContent = 'Carregando Pietro (' + i + '/' + partCount + ')...'
+        parts.push(await loadPart(i))
+      }
+      return new Response(new Blob(parts).stream().pipeThrough(
+        new DecompressionStream('gzip')
+      )).arrayBuffer()
+    })().then(bytes => {
+      if (bytes && currentModelKey === modelKey) loader.parse(bytes, new URL('.', new URL(modelPath, location.href)).href, loaded, failed)
+    }).catch(failed)
+  } else {
+    loader.load(modelPath, loaded, undefined, failed)
+  }
 }
 
 function clearHandAccessory() {
@@ -4521,15 +4599,18 @@ function setPlayState(playing) {
 function playAnimationByName(name) {
   const clip = animations.find(a => a.name === name)
   if (!clip || !mixer) return
-  if (activeAction) activeAction.fadeOut(0.18)
+  const isStudioBust = currentModelKey === 'pietro_busto'
+  if (isStudioBust) mixer.stopAllAction()
+  else if (activeAction) activeAction.fadeOut(0.18)
   const action = mixer.clipAction(clip)
   action.reset()
   action.enabled = true
   action.setLoop(THREE.LoopRepeat)
   action.clampWhenFinished = false
-  action.fadeIn(0.18)
+  if (!isStudioBust) action.fadeIn(0.18)
   action.timeScale = parseFloat(speedRange.value)
   action.play()
+  if (isStudioBust) mixer.update(0)
   activeAction = action
   activeClip = clip
   currentFxType = getFxForAnimation(clip.name)
@@ -4606,7 +4687,7 @@ function setupModel(gltf, modelKey = currentModelKey) {
   const placementCenterWorld = box.getCenter(new THREE.Vector3())
   modelRoot.userData.petPlacementSize = size.clone()
   modelRoot.userData.petPlacementCenterLocal = modelRoot.worldToLocal(placementCenterWorld.clone())
-  centerBone = pickCenterBone(modelRoot)
+  centerBone = modelKey === 'pietro_busto' ? null : pickCenterBone(modelRoot)
   stabilizeCharacterOnPlatform()
   modelRoot.updateWorldMatrix(true, true)
   modelRoot.userData.petPlacementStableWorld = getModelFitBox(modelRoot, fitEntry).getCenter(new THREE.Vector3())

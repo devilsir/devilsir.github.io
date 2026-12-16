@@ -1837,7 +1837,17 @@ function applyPetMode(mode) {
     const entry = petKeys.length > 3
       ? { ...sourceEntry, formationIndex: index, formationCount: petKeys.length }
       : sourceEntry
-    loader.load(entry.path, gltf => {
+    // The older GLTFLoader's bitmap fetch can fail on the embedded Onyx textures.
+    const petLoader = entry.useImageTextureLoader
+      ? new THREE.GLTFLoader().register(parser => ({
+        name: 'EffectsOnyxTextureLoader',
+        beforeRoot() {
+          parser.textureLoader = new THREE.TextureLoader(parser.options.manager)
+            .setCrossOrigin(parser.options.crossOrigin)
+        }
+      }))
+      : loader
+    petLoader.load(entry.path, gltf => {
       if (token !== petState.token || group !== petState.group) return
       addPetToGroup(gltf, entry, group)
     }, undefined, err => {

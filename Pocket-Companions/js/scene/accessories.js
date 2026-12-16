@@ -1,5 +1,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { ACCESSORIES, PET_ACCESSORY_FITS } from '../living-data.js';
+import { refineAccessorySurface } from './accessory-finish.js';
+import { makeApolloCape } from './apollo-cape.js';
 
 export const accessoriesMethods = {
   findAttachmentBone(record, anchor = 'neck') {
@@ -47,7 +49,7 @@ export const accessoriesMethods = {
     const defaults = PET_ACCESSORY_FITS.default || {};
     const petFit = PET_ACCESSORY_FITS[pet.id] || {};
     const defaultAccessory = defaults.accessories?.[fitId] || {};
-    const configuredAccessory = petFit.accessories?.[fitId] || {};
+    const configuredAccessory = petFit.accessories?.[id] || petFit.accessories?.[fitId] || {};
     const runtimeAccessory = this.accessoryFitOverrides?.pets?.[pet.id]?.accessories?.[id]
       || this.accessoryFitOverrides?.pets?.[pet.id]?.accessories?.[fitId]
       || {};
@@ -233,7 +235,8 @@ export const accessoriesMethods = {
         bone,
         holder: pet.modelHolder,
         anchorOffset: transform.anchorOffset.clone(),
-        orientationCorrection: relativeBoneQuaternion.clone().invert()
+        orientationCorrection: (pet.accessoryRestOrientation?.[anchorType] || relativeBoneQuaternion).clone().invert(),
+        rigid: pet.id === 'apollo'
       };
     } else {
       root.position.copy(this.getFallbackAccessoryAnchor(anchorType, pet)).add(transform.anchorOffset);
@@ -243,6 +246,19 @@ export const accessoriesMethods = {
     root.updateMatrixWorld(true);
     if (this.accessoryGizmoEnabled) this.accessoryGizmo?.attach(group);
 
+
+    const clothSurface = fitId === 'cape' ? pet.capeSurface : fitId === 'bandana' ? pet.bandanaSurface : null;
+    if (pet.id === 'apollo' && clothSurface) {
+      const cape = makeApolloCape(id, clothSurface, root, fitId);
+      this.configureAccessoryMeshes(cape);
+      group.add(cape);
+      if (this.accessoryBinding) this.accessoryBinding.drape = cape.userData.updateDrape;
+      this.updateAccessoryBinding(0);
+      root.updateMatrixWorld(true);
+      this.accessoryGizmo?.update();
+      this.dispatchEvent?.(new CustomEvent('accessory-loaded', { detail: { id, petId: pet.id } }));
+      return Promise.resolve(true);
+    }
 
     group.userData.loading = true;
     return new Promise((resolve) => {
@@ -258,8 +274,16 @@ export const accessoriesMethods = {
             resolve(false);
             return;
           }
-          const imported = this.prepareLoadedAccessory(gltf.scene, definition);
+          const restored=refineAccessorySurface(gltf.scene,id,{petId:pet.id});
+          const imported = this.prepareLoadedAccessory(restored, definition);
           group.add(imported);
+          if (pet.id === 'apollo' && fitId === 'backpack' && pet.capeSurface && this.accessoryBinding) {
+            const harness = makeApolloCape(id, pet.capeSurface, root, 'backpack');
+            this.configureAccessoryMeshes(harness);
+            root.add(harness);
+            this.accessoryBinding.drape = harness.userData.updateDrape;
+            this.updateAccessoryBinding(0);
+          }
           group.userData.loading = false;
           root.updateMatrixWorld(true);
           this.accessoryGizmo?.update();
@@ -305,10 +329,11 @@ export const accessoriesMethods = {
     this.accessoryTargetPosition.add(this.accessoryAnchorOffset);
 
     const settings = this.settingsProvider?.() || {};
-    const follow = settings.reducedMotion ? 1 : 1 - Math.exp(-Math.max(0, delta) * 38);
+    const follow = binding.rigid || settings.reducedMotion ? 1 : 1 - Math.exp(-Math.max(0, delta) * 38);
     if (binding.root.position.distanceToSquared(this.accessoryTargetPosition) < 0.000002) binding.root.position.copy(this.accessoryTargetPosition);
     else binding.root.position.lerp(this.accessoryTargetPosition, follow);
     if (1 - Math.abs(binding.root.quaternion.dot(this.accessoryTargetQuaternion)) < 0.000002) binding.root.quaternion.copy(this.accessoryTargetQuaternion);
     else binding.root.quaternion.slerp(this.accessoryTargetQuaternion, follow);
+    binding.drape?.();
   }
 };

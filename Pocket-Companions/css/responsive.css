@@ -510,27 +510,33 @@
   .game-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .game-score, .game-timer { min-width: 44px; padding: 0.3rem 0.4rem; }
   .toy-dash-arena, .star-scoop-field, .rhythm-stage, .agility-stage { inset: 5.4rem 0.45rem 0.45rem; }
-  .toy-dash-target { width: 70px; height: 70px; }
-  .lantern-board { inset: 5.7rem 0.55rem 0.55rem; grid-template-columns: repeat(2, minmax(90px, 1fr)); grid-template-rows: repeat(2, minmax(90px, 1fr)); gap: 0.55rem; }
-  .detective-panel { inset: 5.7rem 0.55rem 0.55rem; grid-template-columns: 1fr; grid-template-rows: 82px minmax(0, 1fr); gap: 0.55rem; }
-  .detective-clue { grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-content: center; justify-items: start; gap: 0 0.65rem; padding: 0.6rem 0.75rem; text-align: left; }
-  .detective-clue .clue-orb { grid-row: 1 / 3; width: 54px; height: 54px; }
+  .toy-dash-target { width: 74px; height: 74px; }
+  .toy-dash-target .toy-key, .lantern-key { display: none; }
+  .lantern-stage { inset: 5.5rem 0.55rem 0.55rem; gap: 0.45rem; }
+  .lantern-board { grid-template-columns: repeat(2, minmax(90px, 1fr)); grid-template-rows: repeat(2, minmax(90px, 1fr)); gap: 0.55rem; }
+  .detective-panel { inset: 5.6rem 0.55rem 0.55rem; grid-template-columns: 1fr; grid-template-rows: 96px minmax(0, 1fr); gap: 0.55rem; }
+  .detective-clue { grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; align-content: center; justify-items: start; gap: 0 0.65rem; padding: 0.55rem 0.7rem; text-align: left; }
+  .detective-clue .clue-radar { grid-row: 1 / 3; width: 58px; height: 58px; }
+  .detective-clue .clue-pet-avatar { width: 42px; height: 42px; }
+  .detective-clue .game-hint-button { grid-column: 3; grid-row: 1 / 3; align-self: center; }
   .rhythm-lanes { bottom: 72px; }
   .rhythm-hit-line { bottom: 86px; }
   .rhythm-controls { height: 72px; }
   .agility-track { bottom: 73px; }
   .agility-avatar { width: 72px; height: 62px; }
-  @keyframes avatar-jump { 0%, 100% { transform: translateY(0) rotate(0); } 42%, 58% { transform: translateY(-76px) rotate(-4deg); } }
   .agility-controls { bottom: 0.4rem; height: 58px; }
-  .memory-board { inset: 5.6rem 0.55rem 0.55rem; gap: 0.38rem; }
+  .memory-shell { inset: 5.5rem 0.55rem 0.55rem; gap: 0.4rem; }
+  .memory-board { gap: 0.38rem; }
   .memory-card { min-height: 58px; border-radius: 13px; }
-  .maze-shell { inset: 5.6rem 0.5rem 0.5rem; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) 52px; gap: 0.45rem; }
+  .maze-shell { inset: 5.5rem 0.5rem 0.5rem; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 0.45rem; }
+  .maze-side { grid-template-columns: 1fr auto; align-items: center; gap: 0.45rem; }
   .maze-controls { grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr; gap: 0.35rem; }
   .maze-controls [data-direction] { grid-row: 1; min-height: 46px; }
   .maze-controls [data-direction="up"] { grid-column: 1; }
   .maze-controls [data-direction="left"] { grid-column: 2; }
   .maze-controls [data-direction="down"] { grid-column: 3; }
   .maze-controls [data-direction="right"] { grid-column: 4; }
+  .maze-hint-btn { width: auto; white-space: nowrap; }
   .game-result { grid-template-columns: 1fr; gap: 0.55rem; padding: 0.6rem; }
   .game-result-actions { display: grid; grid-template-columns: 1fr 1fr; }
 
@@ -782,4 +788,25 @@
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
   .drawer, .mobile-menu-sheet, .needs-panel.is-mobile-open, .wardrobe-panel, .build-panel, .modal-card { animation: none !important; }
+}
+
+
+.selection-screen .pet-profile:has(#lilith-looks:not([hidden])) {
+  max-height: none;
+  padding-block: .65rem;
+}
+#lilith-looks:not([hidden]) + .selection-dots { max-width: 100%; margin-top: .45rem; }
+@media (max-width: 900px), (max-height: 850px) {
+  .pet-profile:has(#lilith-looks:not([hidden])) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: .15rem .7rem;
+  }
+  .pet-profile:has(#lilith-looks:not([hidden])) :is(#selection-description, #selection-trait) { display: none; }
+  .pet-profile:has(#lilith-looks:not([hidden])) #selection-name { margin: 0; font-size: clamp(1.1rem, 5vw, 1.65rem); }
+  #lilith-looks { margin: 0; }
+  #lilith-looks button { font-size: .87rem; padding: .35rem .6rem; }
+  #lilith-looks:not([hidden]) + .selection-dots { width: 100%; margin: .2rem 0 0; }
 }

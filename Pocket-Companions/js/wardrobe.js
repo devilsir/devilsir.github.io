@@ -1,5 +1,5 @@
 import { PETS } from './config.js';
-import { ACCESSORIES, PET_ACCESSORY_FITS } from './living-data.js';
+import { ACCESSORIES, PET_ACCESSORY_FITS, APOLLO_LEGACY_ACCESSORY_FITS } from './living-data.js';
 import { downloadBlob } from './utils.js';
 
 const STORAGE_KEY = 'pocket-companions:wardrobe-calibration-v1';
@@ -21,7 +21,8 @@ function fitFor(petId, accessoryId) {
   const defaults = PET_ACCESSORY_FITS.default || {};
   const fitId = ACCESSORIES[accessoryId]?.fit || accessoryId;
   const defaultAccessory = defaults.accessories?.[fitId] || {};
-  const petAccessory = PET_ACCESSORY_FITS[petId]?.accessories?.[fitId] || {};
+  const fits = PET_ACCESSORY_FITS[petId]?.accessories;
+  const petAccessory = fits?.[accessoryId] || fits?.[fitId] || {};
   return {
     position: clone(petAccessory.position || defaultAccessory.position || [0, 0, 0]),
     rotation: clone(petAccessory.rotation || defaultAccessory.rotation || [0, 0, 0]),
@@ -40,12 +41,41 @@ function buildBaseCalibration() {
   return { schema: SCHEMA, version: VERSION, pets };
 }
 
-function mergeCalibration(base, saved) {
+// Upgrade the previous stock fits without overriding edits made in the wardrobe.
+const PREVIOUS_APOLLO_FITS = {
+  'bandana': { position: [-0.02, -0.16, -0.042], rotation: [0.28, 0, 0], scale: [1.1, 0.92, 0.8] },
+  'bandana-2': { position: [-0.02, -0.147, -0.048], rotation: [0.24, 0, 0], scale: [1.07, 0.93, 0.72] },
+  'bandana-3': { position: [-0.02, -0.16, -0.042], rotation: [0.28, 0, 0], scale: [1.08, 0.94, 0.8] },
+  'bow': { position: [0.145, 0.101, 0.012], rotation: [0.05, -0.12, 0.29], scale: 0.53 },
+  'bow-2': { position: [0.142, 0.099, 0.012], rotation: [0.05, -0.12, 0.28], scale: 0.53 },
+  'bow-3': { position: [0.15, 0.099, 0.014], rotation: [0.07, -0.1, 0.3], scale: 0.53 },
+  'hat': { position: [-0.02, 0.109, 0.01], rotation: [0.08, 0, 0], scale: 0.57 },
+  'hat-2': { position: [-0.02, 0.109, 0.01], rotation: [0.08, 0, 0], scale: 0.57 },
+  'hat-3': { position: [-0.02, 0.111, 0.008], rotation: [0.08, 0, 0], scale: 0.56 },
+  'glasses': { position: [-0.025, -0.051, 0.051], rotation: [-0.07, 0, 0], scale: [0.79, 0.69, 0.62] },
+  'glasses-2': { position: [-0.025, -0.037, 0.064], rotation: [-0.06, 0, 0], scale: [0.73, 0.65, 0.6] },
+  'glasses-3': { position: [-0.025, -0.037, 0.041], rotation: [-0.06, 0, 0], scale: [0.8, 0.7, 0.43] },
+  'backpack': { position: [-0.011, 0.094, 0.007], rotation: [-0.45, 3.14159, 0], scale: [0.69, 0.65, 0.76] },
+  'backpack-2': { position: [-0.011, 0.091, 0.005], rotation: [-0.44, 3.14159, 0], scale: [0.69, 0.66, 0.7] },
+  'backpack-3': { position: [-0.011, 0.094, 0.007], rotation: [-0.45, 3.14159, 0], scale: [0.72, 0.65, 0.76] },
+};
+
+function matchesLegacyApolloFit(accessoryId, fit) {
+  return [PREVIOUS_APOLLO_FITS[accessoryId], APOLLO_LEGACY_ACCESSORY_FITS[ACCESSORIES[accessoryId]?.fit]]
+    .some((old) => old && ['position', 'rotation', 'scale'].every((key) => {
+      const previous = key === 'scale' ? scaleVector(old[key]) : old[key];
+      const incoming = key === 'scale' ? scaleVector(fit[key]) : fit[key];
+      return Array.isArray(incoming) && incoming.length === 3
+        && previous.every((value, index) => Math.abs(value - incoming[index]) <= 0.0000011);
+    }));
+}
+
+function mergeCalibration(base, saved, { migrateApollo = false } = {}) {
   if (!saved?.pets) return base;
   Object.keys(base.pets).forEach((petId) => {
     Object.keys(base.pets[petId].accessories).forEach((accessoryId) => {
       const candidate = saved.pets?.[petId]?.accessories?.[accessoryId];
-      if (!candidate) return;
+      if (!candidate || (migrateApollo && petId === 'apollo' && matchesLegacyApolloFit(accessoryId, candidate))) return;
       const current = base.pets[petId].accessories[accessoryId];
       current.position = Array.isArray(candidate.position) ? candidate.position.slice(0, 3).map(Number) : current.position;
       current.rotation = Array.isArray(candidate.rotation) ? candidate.rotation.slice(0, 3).map(Number) : current.rotation;
@@ -91,7 +121,7 @@ export class WardrobeController {
   load() {
     const base = buildBaseCalibration();
     try {
-      return mergeCalibration(base, JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'));
+      return mergeCalibration(base, JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'), { migrateApollo: true });
     } catch {
       return base;
     }

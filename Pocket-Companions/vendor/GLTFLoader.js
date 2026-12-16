@@ -207,6 +207,11 @@ async function buildMaterials(json, binaryChunk) {
     });
 
     if (pbr.baseColorTexture) material.map = await loadTexture(json, binaryChunk, pbr.baseColorTexture.index, true);
+    if (pbr.metallicRoughnessTexture) {
+      const packed = await loadTexture(json, binaryChunk, pbr.metallicRoughnessTexture.index, false);
+      material.roughnessMap = packed;
+      if (material.metalness > 0) material.metalnessMap = packed;
+    }
     if (definition.normalTexture) {
       material.normalMap = await loadTexture(json, binaryChunk, definition.normalTexture.index, false);
       const scale = definition.normalTexture.scale ?? 1;
@@ -304,7 +309,12 @@ async function buildGLTF(data) {
     const primitives = geometries[definition.mesh] || [];
     const holder = nodes[index];
     const meshes = primitives.map((primitive, primitiveIndex) => {
-      const material = materials[primitive.materialIndex] || new MeshStandardMaterial({ color: 0xffffff });
+      let material = materials[primitive.materialIndex] || new MeshStandardMaterial({ color: 0xffffff });
+      if (primitive.geometry.hasAttribute('color')) {
+        // The same glTF material can also be used by a primitive without COLOR_0.
+        material = material.clone();
+        material.vertexColors = true;
+      }
       const mesh = definition.skin !== undefined
         ? new SkinnedMesh(primitive.geometry, material)
         : new Mesh(primitive.geometry, material);

@@ -101,7 +101,7 @@ const SOURCES = {
   },
   // Jerry (Entidade 7): arara-azul-grande esculpida e animada (Blender → GLB com 12 clipes).
   jerry: {
-    url: new URL('../models/arara_azul.glb', import.meta.url).href,
+    url: new URL('../models/arara_azul_refinado.glb', import.meta.url).href,
     unitScale: 1.0,
     rawOrigin: true,
     clips: {

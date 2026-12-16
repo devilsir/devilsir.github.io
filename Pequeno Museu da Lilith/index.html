@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#08060d" />
+    <meta name="theme-color" content="#0e0506" />
     <meta name="description" content="Visite um memorial virtual dedicado à Lilith e percorra ambientes com fotos, objetos e histórias que guardam lembranças da sua vida.">
     <title>O Pequeno Museu da Lilith — Memorial interativo 3D</title>
     <link rel="canonical" href="https://devilsir.github.io/Pequeno%20Museu%20da%20Lilith/">
@@ -22,13 +22,24 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles.css?v=49" />
   
 <script src="/central-pwa-nav.js?v=1" defer></script>
 </head>
   <body>
     <canvas id="museum-canvas" aria-label="Interactive 3D memorial museum for Lilith"></canvas>
     <div id="world-label-layer" aria-hidden="true"></div>
+    <div class="cinema-vignette" aria-hidden="true"></div>
+    <div class="cinema-grain" aria-hidden="true"></div>
+    <div class="letterbox letterbox-top" aria-hidden="true"></div>
+    <div class="letterbox letterbox-bottom" aria-hidden="true"></div>
+    <div id="chapter-card" class="chapter-card" aria-live="polite">
+      <span id="chapter-numeral" class="chapter-numeral"></span>
+      <h2 id="chapter-title"></h2>
+      <span class="chapter-rule" aria-hidden="true"></span>
+      <p id="chapter-date"></p>
+    </div>
+    <p id="cinema-skip" class="cinema-skip" aria-hidden="true"></p>
 
     <div id="loading-screen" class="loading-screen" aria-live="polite">
       <div class="loading-card">
@@ -46,7 +57,7 @@
       <div class="intro-content">
         <p class="eyebrow intro-step step-1">For Lilith</p>
         <h1 class="intro-poem intro-step step-2">Born beneath a Friday night sky.<br />Loved through every season.<br />Remembered forever.</h1>
-        <p class="intro-dates intro-step step-3">December 13, 2019 — May 27, 2026</p>
+        <p class="intro-dates intro-step step-3">September 13, 2019 — May 27, 2026</p>
         <p class="intro-subtitle intro-step step-4">A small place for a very big love.</p>
         <button id="enter-button" class="primary-button intro-step step-5" disabled>Entrar no Museu da Lilith</button>
       </div>
@@ -56,9 +67,15 @@
     <header id="hud" class="hud is-hidden">
       <div class="hud-brand">
         <span class="hud-title">The Little Museum of Lilith</span>
-        <span class="hud-dates">December 13, 2019 — May 27, 2026</span>
+        <span class="hud-dates">September 13, 2019 — May 27, 2026</span>
       </div>
       <div class="hud-actions">
+        <select id="graphics-select" class="graphics-select" aria-label="Qualidade gráfica">
+          <option value="auto">Auto</option>
+          <option value="low">Baixo</option>
+          <option value="balanced">Médio</option>
+          <option value="high">Alto</option>
+        </select>
         <button id="brightness-button" class="icon-button" aria-label="Balanced light" title="Balanced light">☀</button>
         <button id="sound-button" class="icon-button" aria-label="Toggle sound" title="Toggle sound">♪</button>
         <button id="help-button" class="icon-button" aria-label="Open controls" title="Controls">?</button>
@@ -108,6 +125,7 @@
         <button class="close-button" data-close="artwork-modal" aria-label="Close">×</button>
         <div class="artwork-image-wrap">
           <img id="artwork-image" alt="Lilith portrait" />
+          <video id="artwork-video" controls playsinline preload="none" aria-label="Lilith video" hidden></video>
           <button id="fullscreen-image-button" class="image-action">View high resolution</button>
         </div>
         <div class="artwork-copy">
@@ -187,7 +205,7 @@
     <section id="final-overlay" class="final-overlay" aria-live="polite">
       <div class="final-copy">
         <p class="final-name">Lilith</p>
-        <p class="final-dates">December 13, 2019 — May 27, 2026</p>
+        <p class="final-dates">September 13, 2019 — May 27, 2026</p>
         <div class="final-lines">
           <p>You were here.<br />You were loved.<br />You changed everything.<br />And nothing can erase that.</p>
           <p>Your life was not only the time between two dates.<br />It was every moment of love held between them.</p>
@@ -219,7 +237,7 @@
       <button id="mobile-interact" type="button" class="mobile-interact" aria-label="Interagir">Ver</button>
     </div>
 
-    <script src="./data.js"></script>
+    <script src="./data.js?v=49"></script>
     <script type="importmap">
       {
         "imports": {
@@ -229,6 +247,6 @@
       }
     </script>
     <!-- Open with ABRIR-MUSEU.bat. The version query prevents stale browser cache. -->
-    <script type="module" src="./main.js?v=29"></script>
+    <script type="module" src="./main.js?v=49"></script>
   </body>
 </html>
