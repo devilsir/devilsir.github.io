@@ -35,7 +35,7 @@
     return;
   }
 
-  if (!installed() || read(sessionKey) !== '1') return;
+  const launchedInPwa = installed() && read(sessionKey) === '1';
 
   const host = document.createElement('div');
   host.id = 'central-pwa-nav';
@@ -129,7 +129,11 @@
     removeEventListener('pointerdown', arm, true);
     removeEventListener('keydown', arm, true);
   };
-  addEventListener('pointerdown', arm, true);
-  addEventListener('keydown', arm, true);
+  // Keep the existing reload/leave warning for sessions launched inside the PWA.
+  // In a normal tab, only the widget asks for confirmation before returning.
+  if (launchedInPwa) {
+    addEventListener('pointerdown', arm, true);
+    addEventListener('keydown', arm, true);
+  }
   addEventListener('pageshow', () => { goingToCentral = false; });
 })();

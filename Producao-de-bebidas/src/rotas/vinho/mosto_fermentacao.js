@@ -59,7 +59,7 @@ export const etapaCorrecaoVinho = {
       linhas: [],
     });
     return {
-      celula: cel, layout: { vasos: { cuba: { x: 0, z: 0, raio: 0.7, altura: 1.2 } } },
+      celula: cel, layout: { vasos: { cuba: { x: 0, z: 0, raio: 0.7, altura: 1.2, sacoDosagemX: -0.79 } } },
       pontos: [pontoVaso(cel, 'cuba', 'mosto', 'Mosto antes da correção'), pontoVaso(cel, 'cuba', 'mosto-corrigido', 'Mosto corrigido')],
       leiturasGerais: () => {
         const b = ultimoValido(app, 'mosto', 'brix');
@@ -69,7 +69,7 @@ export const etapaCorrecaoVinho = {
         if (c11.foraDaTabela && c11.kg100L == null) return [{ label: 'Tabela', valor: `°Brix ${b.resultado.valor} abaixo da tabela (mín. 10,8)`, estado: 'alerta' }];
         return [{ label: `Álcool provável (°Brix ${b.resultado.valor})`, valor: `${round(c11.alcoolProvavel, 1)} °GL`, estado: 'info' }, { label: `Açúcar para 11 °GL (${round(V, 0)} L)`, valor: `${round(c11.kg100L, 1)} kg/100 L → ${round((c11.kg100L * V) / 100, 2)} kg`, estado: 'info' }, { label: 'Açúcar para 12 °GL', valor: `${round(c12.kg100L, 1)} kg/100 L → ${round((c12.kg100L * V) / 100, 2)} kg`, estado: 'info' }];
       },
-      camera: { alvo: { x: 0, y: 0.9, z: 0 }, raio: 4, theta: 0.5, phi: 1.1 },
+      camera: { alvo: { x: -0.55, y: 0.9, z: 0 }, raio: 4.65, theta: 0.42, phi: 1.1 },
       concluir() { const v = cel.vasos.cuba; Object.assign(lote.props, v.props, { volumeL: v.vol }); return { ok: true }; },
     };
   },

@@ -8,7 +8,7 @@ import { frascoReagenteSolido, frascoReagenteLiquido, sacoInsumo, tigelaBotanico
 import { tampaComSuspiro } from './maquinas/suspiro_fermentacao.js';
 
 /** Cria uma pequena bancada lateral com reagentes/insumos reais (sólidos/líquidos) quando o vaso possui dosagens. */
-function propsDosagem(v, raio, x, z, lado = x <= 0 ? -1 : 1) {
+function propsDosagem(v, raio, x, z, { ladoDosagem: lado = x <= 0 ? -1 : 1, sacoDosagemX = 0.54 } = {}) {
   if (!v.dosagens?.length) return null;
   const g = grupo(`Insumos de ${v.nome}`);
   const mesa = caixa(0.72, 0.56, 0.44, 'inoxEscuro');
@@ -55,7 +55,7 @@ function propsDosagem(v, raio, x, z, lado = x <= 0 ? -1 : 1) {
 
   if (temSaco) {
     const sc = sacoInsumo({ nome: 'Insumo sólido', corGrao: 0xf4f6f9, escala: 0.72 });
-    sc.position.set(0.54, 0, 0.05);
+    sc.position.set(sacoDosagemX, 0, 0.05);
     g.add(sc);
   }
 
@@ -149,7 +149,7 @@ export function montarCelula(cel, layout, { app, corDe = corLiquido } = {}) {
     });
 
     // Bancada lateral de reagentes/insumos quando o vaso aceita dosagens
-    const pDos = propsDosagem(v, raio, L.x ?? 0, L.z ?? 0, L.ladoDosagem);
+    const pDos = propsDosagem(v, raio, L.x ?? 0, L.z ?? 0, L);
     if (pDos) raiz.add(pDos);
 
     objs[id] = t;
