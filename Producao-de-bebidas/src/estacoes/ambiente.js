@@ -839,7 +839,7 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
       g.add(uvChao(piso(90, 'grama'), { plano:true, metros:2.2 }));
       g.add(montarCeuEFloresta({ raio: 145, excluir: { xMin: -18, xMax: 18, zMin: -14, zMax: 14 }, incluirChao: false }));
     }
-    g.add(cercaRural(integrado ? 3 : 5, integrado ? 2.68 : 2.6, -7.2));
+    g.add(cercaRural(integrado ? 3 : 5, integrado ? 2.68 : 2.6, -7.2, { integrado }));
     return g;
   }
 

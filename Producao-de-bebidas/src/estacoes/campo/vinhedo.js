@@ -12,9 +12,9 @@ import { bagaNatural, troncoAfila } from './detalhes_botanicos.js';
 
 const TAU = Math.PI * 2;
 const GEO_FOLHA_UVA = geoFolhaVideira(0.118, 5);
-const GEO_BAGA = bagaNatural(0.032, 10, 8, {irregular:.046});
+const GEO_BAGA = bagaNatural(0.032, 10, 8, {irregular:.053,umbigo:.069,ombro:.13});
 GEO_BAGA.scale(0.95, 1.08, 0.95);
-const GEO_BAGA_MAPA = bagaNatural(.032,8,6).scale(.95,1.08,.95);
+const GEO_BAGA_MAPA = bagaNatural(.032,8,6,{umbigo:.04,ombro:.10}).scale(.95,1.08,.95);
 const GEO_TRONCOS_FILA = [false,true].map(velha => troncoAfila(new THREE.CatmullRomCurve3([V(0,.004,0), V(velha?.072:.022,.26,.018), V(velha?-.051:-.017,.59,-.012), V(0,.863,0)]),6,velha?.062:.038,7,.55));
 const TOM_BAGA = [0xd1cfda,0xf6dae1,0xffffff,0xddeaf9,0xeedfe8].map(hex => new THREE.Color(hex));
 
@@ -416,21 +416,43 @@ export function vinhedo({
     const troncos = new THREE.InstancedMesh(GEO_TRONCOS_FILA[+velha],material('casca'),24);
     troncos.userData.matKey = 'casca';
     troncos.castShadow = troncos.receiveShadow = true;
-    let si = 0, fi = 0, ti = 0;
+    let si=0,fi=0,ti=0,pi=0,wi=0,ai=0,li=0,ci=0;
+    const lote=(nome,geo,chave,cor,n)=>{
+      const m=new THREE.InstancedMesh(geo,material(chave,undefined,cor),n);
+      m.name=nome;Object.assign(m.userData,{matKey:chave,cor,ignorarRaio:true});pg.add(m);return m;
+    };
+    const caixaLote=(...a)=>lote(a[0],new THREE.BoxGeometry(1,1,1),...a.slice(1));
+    const postes=caixaLote('Mouroes da espaldeira','madeiraPoste',0xd3b084,12);
+    const topos=caixaLote('Cortes de topo da espaldeira','madeiraTopoRural',0xdcbf9b,12);
+    const ferragens=caixaLote('Chapas e chumbadores da espaldeira','ferro',0x818984,32);
+    const fios=lote('Arames e estais',new THREE.CylinderGeometry(1,1,1,5),'inoxEscuro',0x596564,20);
+    const ligas=lote('Fitilhos nos cordoes',new THREE.TorusGeometry(1,.13,4,8),'plastico',0x536b3b,48);
+    const cordoes=lote('Cordoes lenhosos',new THREE.CylinderGeometry(.79,1,1,6),'casca',null,48);
+    const v=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
+    const colocar=(l,i,x,y,z,sx,sy,sz,ry=0,rz=0)=>{
+      OBJ.position.set(x,y,z);OBJ.rotation.set(0,ry,rz);OBJ.scale.set(sx,sy,sz);OBJ.updateMatrix();l.setMatrixAt(i,OBJ.matrix);
+    };
+    const segmento=(l,i,a,b,raio)=>{
+      v.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+      OBJ.position.set((a[0]+b[0])*.5,(a[1]+b[1])*.5,(a[2]+b[2])*.5);
+      OBJ.scale.set(raio,v.length(),raio);OBJ.quaternion.setFromUnitVectors(up,v.normalize());
+      OBJ.updateMatrix();l.setMatrixAt(i,OBJ.matrix);
+    };
 
     for (let fila = 0; fila < 4; fila++) {
       const z = -2.2 + fila * 1.46;
-      for (const x of [-2.35, 0, 2.35]) {
-        const poste = cilindro(0.045, 0.055, 1.76, 'madeira', null, 7);
-        poste.position.set(x, 0.88, z);
-        pg.add(poste);
+      for (const x of [-2.31,0,2.31]) {
+        const ponta=x!==0,h=ponta?1.77:1.69,r=ponta?.1:.075;
+        colocar(postes,pi,x,h*.5-.009,z,r,h+.022,r*.96);
+        colocar(topos,pi++,x,h-.006,z,r*.98,.015,r*.94);
+        if(ponta){
+          for(const y of [.85,1.20,1.55]) colocar(ferragens,ai++,x,y,z+.043,.069,.039,.019);
+          const base=x+Math.sign(x)*.197;
+          colocar(ferragens,ai++,base,.157,z,.035,.203,.023,0,Math.sign(x)*.18);
+          segmento(fios,wi++,[x,1.47,z],[base,.24,z],.0032);
+        }
       }
-      for (const y of [0.85, 1.2, 1.55]) {
-        const fio = cilindro(0.005, 0.005, 4.72, 'inoxEscuro', null, 5);
-        fio.rotation.z = Math.PI / 2;
-        fio.position.set(0, y, z);
-        pg.add(fio);
-      }
+      for (const y of [.85,1.20,1.55]) segmento(fios,wi++,[-2.352,y,z],[2.352,y,z],.0042);
 
       for (let k = 0; k < 6; k++) {
         const x = -1.9 + k * 0.76;
@@ -440,10 +462,10 @@ export function vinhedo({
         OBJ.scale.setScalar(1);
         OBJ.updateMatrix();
         troncos.setMatrixAt(ti++,OBJ.matrix);
-        const cord = cilindro(rT * 0.52, rT * 0.52, 0.66, 'casca', null, 6);
-        cord.rotation.z = Math.PI / 2;
-        cord.position.set(x, 0.86, z);
-        pg.add(cord);
+        const noY=.855+Math.sin(k*1.8+fila)*.011;
+        segmento(cordoes,ci++,[x,noY,z],[x-.32,.862,z-.017],rT*.49);
+        segmento(cordoes,ci++,[x,noY,z],[x+.32,.872,z+.015],rT*.52);
+        for(const off of [-.19,.19]) colocar(ligas,li++,x+off,.853,z,.024,.024,.023,Math.PI*.5,.13*Math.sign(off));
 
         // 4 sarmentos verticais reais subindo do cordão até o arame superior + 3 folhas presas DIRETAMENTE em cada sarmento!
         for (let s = 0; s < 4; s++) {
@@ -476,6 +498,7 @@ export function vinhedo({
         cachos.push(cacho);
       }
     }
+    for(const l of [postes,topos,fios,ferragens,ligas,cordoes]) l.computeBoundingSphere();
     pg.add(sarmsInst, folhas, troncos);
 
     const sub = velha ? 'Parcela 1 (velha 35a)' : umida ? 'Parcela 3 (baixada úmida)' : 'Parcela 2 (jovem 6a)';

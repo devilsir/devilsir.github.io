@@ -6,7 +6,7 @@ import { montarLuzesDeProximidade } from './luzes_proximidade.js';
 import { criarLotesLab } from './lotes_lab.js';
 import { DetalheCena } from './detalhe.js';
 import {adaptarResolucao,desempenhoEfetivo,gravarDesempenho,lerDesempenho,normalizarDesempenho,proximoQuadro,qualidadeInicial} from './desempenho.js';
-import { montarLuzes, gerarAmbienteReflexo, TEMAS, aplicarTema, definirTema, temaAtual, aplicarCorte, definirAcabamentoLeve } from './temas.js';
+import { montarLuzes, gerarAmbienteReflexo, TEMAS, aplicarTema, definirTema, temaAtual, aplicarCorte, definirAcabamentoLeve, definirTerrenoLeve } from './temas.js';
 
 export const QUALIDADE = {
   baixa: { nome: 'Baixa', px: 0.75, sombras: false, aa: false },
@@ -197,7 +197,9 @@ export class Motor {
   configurarVisual(forcarLuzes = false) {
     this.invalidarQuadroMenu();
     const escuro = this.labEscuroAtivo;
-    if(definirAcabamentoLeve(!!this.estacao?.mercado && this.qualidade!=='alta')) {
+    const acabamentoMudou=definirAcabamentoLeve(!!this.estacao?.mercado && this.qualidade!=='alta');
+    const terrenoMudou=definirTerrenoLeve(this.qualidade==='baixa');
+    if(acabamentoMudou || terrenoMudou) {
       this.descartarLotesLab();
       if(this.estacao?.grupo)aplicarTema(this.estacao.grupo,temaAtual(),escuro);
       this.estacao?.mercado?.recarregarInverno();

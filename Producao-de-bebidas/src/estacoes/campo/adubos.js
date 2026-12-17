@@ -1,7 +1,7 @@
 import * as THREE from '../../../vendor/three.module.js';
 import { aoAtualizar, caixa, cilindro, grupo, tubo, V } from '../../render/kit.js';
 import { malha } from '../../render/temas.js';
-import { etiqueta3D } from '../etiqueta3d.js';
+import { rotuloAdubo } from './rotulos_adubos.js';
 import { tramaEmbalagem } from '../acabamento_embalagem.js';
 
 const SEG=36, TAU=Math.PI*2;
@@ -12,12 +12,19 @@ function pontoSaco([rX,y,rZ],j) {
   return [arredondar(s)*rX*amassar, y+(y>.62?(Math.sin(a*2)*.010+Math.cos(a*3)*.005):0), arredondar(c)*rZ*amassar];
 }
 function peleSaco(aneis, inicio=0, fim=SEG, etiqueta=false) {
-  const pos=[],uv=[],idx=[],cols=fim-inicio+1;
+  const pos=[],uv=[],idx=[],cols=fim-inicio+1, arco=[0];
+  if(etiqueta){
+    const ref=aneis[Math.floor(aneis.length/2)];
+    for(let j=inicio+1;j<=fim;j++){
+      const a=pontoSaco(ref,j-1),b=pontoSaco(ref,j);
+      arco.push(arco.at(-1)+Math.hypot(b[0]-a[0],b[2]-a[2]));
+    }
+  }
   for(let i=0;i<aneis.length;i++) for(let j=inicio;j<=fim;j++){
     const p=pontoSaco(aneis[i],j);
-    if(etiqueta) p[2]+=.0017;
+    if(etiqueta) p[2]+=.00065;
     pos.push(...p);
-    uv.push(etiqueta?(j-inicio)/(cols-1):j/SEG*2,
+    uv.push(etiqueta?arco[j-inicio]/arco.at(-1):j/SEG*2,
       etiqueta?(aneis[i][1]-aneis[0][1])/(aneis.at(-1)[1]-aneis[0][1]):aneis[i][1]*2);
     const k=i*cols+j-inicio;
     if(i+1<aneis.length&&j<fim)idx.push(k,k+1,k+cols,k+1,k+cols+1,k+cols);
@@ -37,7 +44,7 @@ function peleSaco(aneis, inicio=0, fim=SEG, etiqueta=false) {
   return g;
 }
 
-function corpoSaco({ aberto, cor, titulo, subtitulo, faixa }) {
+function corpoSaco({ aberto, cor, id, titulo, subtitulo, faixa }) {
   const saco = grupo(aberto ? 'Saco aberto de composto' : 'Saco costurado de NPK');
   const aneis=[[.001,.008,.001],[.204,.008,.106],[.251,.058,.123],[.265,.144,.125],
     [.266,.245,.124],[.255,.357,.125],[.249,.477,.119],[.240,.565,.114],
@@ -53,9 +60,7 @@ function corpoSaco({ aberto, cor, titulo, subtitulo, faixa }) {
   const casca=new THREE.Mesh(peleSaco(aneis),mat);
   casca.castShadow=casca.receiveShadow=true;
   saco.add(casca);
-  const etiqueta=etiqueta3D({titulo,subtitulo,faixa,largura:.397,altura:.253});
-  etiqueta.geometry.dispose();
-  etiqueta.geometry=peleSaco(aneis.slice(4,7),-4,4,true);
+  const etiqueta=rotuloAdubo({id,titulo,subtitulo,faixa,geometria:peleSaco(aneis.slice(3,8),-4,4,true)});
   etiqueta.userData.rotuloCurvo=true;
   saco.add(etiqueta);
   const pontosLinha=(r, ini, fim)=>Array.from({length:fim-ini+1},(_,i)=>{
@@ -131,12 +136,38 @@ function bombonaAdubo() {
   return obj;
 }
 
+function bandejaAmostra(){
+  const g=grupo('Bandeja em inox com fundo e bordas elevadas');
+  const base=caixa(.405,.012,.177,'inoxEscovado',0x65706b);base.position.y=.006;g.add(base);
+  const contorno=new THREE.Shape();
+  contorno.moveTo(-.215,-.100);contorno.lineTo(.215,-.100);contorno.lineTo(.215,.10);contorno.lineTo(-.215,.10);contorno.closePath();
+  const vao=new THREE.Path();
+  vao.moveTo(-.197,-.083);vao.lineTo(-.197,.083);vao.lineTo(.197,.083);vao.lineTo(.197,-.083);vao.closePath();contorno.holes.push(vao);
+  const borda=new THREE.ExtrudeGeometry(contorno,{depth:.022,bevelThickness:.004,bevelSize:.004,bevelSegments:1,steps:1,curveSegments:1});
+  borda.rotateX(-Math.PI*.5);g.add(malha(borda,'inoxEscovado',0x82968b));
+  return g;
+}
+
+function copoAmostra(){
+  const g=grupo('Copo graduado com adubo liquido');
+  const perfil=[[0,0],[.055,0],[.059,.006],[.072,.078],[.073,.103],[.067,.104],[.062,.077],[.051,.013],[0,.013]];
+  const parede = new THREE.LatheGeometry(perfil.map(([x,y])=>new THREE.Vector2(x,y)),24);
+  g.add(malha(parede,'vidro',0xc9ece4));
+  const nivel=cilindro(.064,.052,.060,'liquido',0x94cf76,22);nivel.position.y=.042;
+  g.add(nivel);
+  for(let i=0;i<4;i++){
+    const y=.027+i*.017, marca=caixa(i%2?.025:.018,.002,.001,'plasticoEscuro',0x36594d);
+    marca.position.set(-.009,y,.058+y*.14);g.add(marca);
+  }
+  return g;
+}
+
 export function adubosVinhedo(getAdubo) {
   const estacao = grupo('Adubos do vinhedo');
   estacao.position.set(5.04, 0, 3.79);
   for(let i=0;i<6;i++){
     const lado=-1.185+i*.474;
-    const tabua=caixa(.444,.048,1.06,'madeiraClara',[0xa87d57,0x9d724e,0xad845c][i%3]);
+    const tabua=caixa(.444,.048,1.06,'madeiraCerca',[0xa87d57,0x9d724e,0xad845c][i%3]);
     tabua.position.set(lado,.084,0);
     estacao.add(tabua);
   }
@@ -153,22 +184,23 @@ export function adubosVinhedo(getAdubo) {
   for (const [i,[id,titulo,subtitulo,cor,faixa]] of itens.entries()) {
     const unidade = grupo(titulo);
     unidade.position.set((i - 1) * .92, .108, -.1);
-    const info={titulo,subtitulo,faixa};
+    const info={id,titulo,subtitulo,faixa};
     const obj = id === 'liquido' ? bombonaAdubo() : corpoSaco({ aberto: id === 'natural', cor, ...info });
     if(id === 'liquido'){
-      const etiqueta = etiqueta3D({ ...info, largura:.280, altura:.208 });
-      etiqueta.position.set(-.024,.367,.144);
+      const etiqueta=rotuloAdubo({...info,geometria:new THREE.PlaneGeometry(.298,.232)});
+      // The front of the extruded panel lies at local z=.142.
+      etiqueta.position.set(-.027,.354,.14265);
       obj.position.y=-.027;
       obj.add(etiqueta);
     }
     unidade.add(obj);
 
-    const bandeja = caixa(.43,.022,.20,'inoxEscuro',0x394447);
-    bandeja.position.set(0,.02,.382);
+    const bandeja=bandejaAmostra();
+    bandeja.position.set(0,.006,.382);
     unidade.add(bandeja);
     if (id === 'liquido') {
-      const visor = cilindro(.082,.076,.023,'vidro',0xa1db83,28);
-      visor.position.set(0,.04,.38);
+      const visor=copoAmostra();
+      visor.position.set(0,.018,.38);
       unidade.add(visor);
     } else {
       const n = id === 'natural' ? 28 : 38;

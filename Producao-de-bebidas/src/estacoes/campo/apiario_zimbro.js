@@ -9,6 +9,38 @@ import { lerpCor, vento, geoFolhaOval3D, geoPetalaCurva, geoRamoAcicular, torrao
 const TAU = Math.PI * 2;
 const OBJ = new THREE.Object3D();
 
+// Silhuetas diferentes em quatro lotes, sem uma malha para cada flor.
+function corolaPrado(tipo) {
+  const pos=[],uv=[],idx=[];
+  if(tipo===2){
+    for(let camada=0;camada<5;camada++){
+      const y=-.018+camada*.032, r=.030-camada*.0037,start=pos.length/3;
+      for(let i=0;i<6;i++){
+        const a=i*TAU/6+camada*.36,b=a+.21;
+        pos.push(Math.cos(a)*r*.58,y,Math.sin(a)*r*.58,
+          Math.cos(b)*r,y+.024,Math.sin(b)*r,
+          Math.cos(a+.53)*r*.53,y+.008,Math.sin(a+.53)*r*.53);
+        uv.push(0,0,.5,1,1,0);idx.push(start+i*3,start+i*3+1,start+i*3+2);
+      }
+    }
+  }else{
+    const n=[11,14,6,5][tipo], R=[.078,.102,.063,.077][tipo];
+    for(let i=0;i<n;i++){
+      const a=i*TAU/n, dx=Math.cos(a),dz=Math.sin(a), base=pos.length/3;
+      const w=tipo===1?.015:tipo===3?.020:.012;
+      pos.push(dx*.013,0,dz*.013, dx*R*.57+dz*w,.009,dz*R*.57-dx*w,
+        dx*R,.005+tipo*.004,dz*R, dx*R*.58-dz*w,.014,dz*R*.58+dx*w);
+      uv.push(.5,0,0,.55,.5,1,1,.55);idx.push(base,base+1,base+2,base,base+2,base+3);
+    }
+  }
+  const out=new THREE.BufferGeometry();
+  out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  out.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  out.setIndex(idx);out.computeVertexNormals();
+  return out;
+}
+const COROLAS_PRADO=[0,1,2,3].map(corolaPrado);
+
 const GEO_FOLHA_FLOR = geoFolhaOval3D(0.036, 0.135, 0.025, 6);
 const GEO_FOLHA_LAR = geoFolhaOval3D(0.044, 0.125, 0.022, 6);
 const GEO_FOLHA_ESTREITA = geoFolhaOval3D(0.015, 0.11, 0.014, 5);
@@ -341,7 +373,7 @@ export function florCampo({
 }
 
 /** Apiário completo: 4 colmeias Langstroth em semi-arco + prado melífero diversificado (4 espécies com brisa!). */
-export function apiario({ getFlorada, getMelgueiraCheia }) {
+export function apiario({ getFlorada = () => true, getMelgueiraCheia = () => false } = {}) {
   const g = grupo('Apiário', 'apiario');
   for (let i = 0; i < 4; i++) {
     const h = colmeiaLangstroth({ getFlorada, getMelgueiraCheia, nome: `Colmeia ${i + 1}` });
@@ -351,21 +383,23 @@ export function apiario({ getFlorada, getMelgueiraCheia }) {
   }
 
   // Prado melífero com 112 flores ancoradas aos caules + 8 flores-destaque detalhadas das 4 espécies!
-  const cores = [0xfcfbf4, 0xf5c418, 0x9b6cf6, 0xe87db8];
+  const cores = [0xfcfbf4, 0xf5c418, 0x9b6cf6, 0xfff1dc];
   const N = 112;
   const caules = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.006, 0.009, 0.34, 6), material('folha'), N);
   const folhas = new THREE.InstancedMesh(GEO_FOLHA_ESTREITA, material('folha'), N * 2);
-  const floresPorCor = cores.map((c) => {
-    const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.068, 0.02, 0.026, 8), material('flor', undefined, c), N / 4);
+  const floresPorCor = cores.map((c,idx) => {
+    const im = new THREE.InstancedMesh(COROLAS_PRADO[idx], material('flor', undefined, c), N / 4);
     im.userData.matKey = 'flor';
     im.userData.cor = c;
     return im;
   });
-  const miolos = new THREE.InstancedMesh(new THREE.SphereGeometry(0.024, 7, 5), material('pinturaAmarela', undefined, 0xd88814), N);
+  const miolos = new THREE.InstancedMesh(new THREE.SphereGeometry(0.024, 7, 5), material('flor', undefined, 0xffffff), N);
+  const corMiolo=new THREE.Color();
+  const centros=[0xe3ab2f,0x694122,0x684e9b,0xe5bd60];
   caules.userData.matKey = 'folha';
   folhas.userData.matKey = 'folha';
-  miolos.userData.matKey = 'pinturaAmarela';
-  miolos.userData.cor = 0xd88814;
+  miolos.userData.matKey = 'flor';
+  miolos.userData.cor = 0xffffff;
 
   const idxCor = [0, 0, 0, 0];
   let fi = 0;
@@ -397,16 +431,23 @@ export function apiario({ getFlorada, getMelgueiraCheia }) {
     floresPorCor[ci].setMatrixAt(idxCor[ci]++, OBJ.matrix);
 
     OBJ.position.set(x, topoY + 0.012, z);
-    OBJ.scale.set(1, 0.55, 1);
+    const diam=[.92,1.46,.45,.63][ci]*(.82+(i%3)*.16);
+    OBJ.scale.set(diam,ci===2?.96:.65,diam);
     OBJ.updateMatrix();
     miolos.setMatrixAt(i, OBJ.matrix);
+    miolos.setColorAt(i,corMiolo.setHex(centros[ci]));
   }
   g.add(caules, folhas, miolos, ...floresPorCor);
+  aoAtualizar(g,()=>{
+    const aberto=!!getFlorada();
+    for(const corola of floresPorCor) corola.visible=aberto;
+    miolos.visible=aberto;
+  });
 
   // 8 flores heroicas detalhadas em primeiro plano (2 de cada espécie: Camomila, Girassol, Lavanda, Laranjeira)
   const especiesHero = ['camomila', 'girassol', 'lavanda', 'laranjeira'];
   for (let k = 0; k < 8; k++) {
-    const fh = florCampo({ getCrescimento: () => 0.95, getEspecie: () => especiesHero[k % 4] });
+    const fh = florCampo({ getCrescimento: () => getFlorada() ? 0.95 : 0.49, getEspecie: () => especiesHero[k % 4] });
     fh.scale.setScalar(1.15);
     fh.position.set(-4.2 + k * 1.2, 0, 2.35 + (k % 2) * 0.45);
     g.add(fh);

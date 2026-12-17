@@ -1,12 +1,18 @@
 // Materiais, luzes e câmeras substituíveis SEM alterar o processo simulado.
 // Cada malha guarda userData.matKey (papel semântico) e opcionalmente userData.cor; o tema reconstrói o material.
 import * as THREE from '../../vendor/three.module.js';
-import { texturaCampo } from './texturas_campo.js';
+import { texturaCampo, variarMapaCampo } from './texturas_campo.js';
 
 import { texturaBotanica } from './texturas_botanicas.js';
 
 const texCache = new Map();
-let acabamentoLeve = false;
+let acabamentoLeve = false, terrenoLeve = false;
+const TEXTURAS_MACRO = new Set(['soloCampo','gramaCampo','saibroCampo']);
+export function definirTerrenoLeve(valor) {
+  const mudou=terrenoLeve!==valor;
+  terrenoLeve=valor;
+  return mudou;
+}
 export function definirAcabamentoLeve(valor) {
   const mudou = acabamentoLeve!==valor;
   acabamentoLeve=valor;
@@ -339,6 +345,7 @@ const BASE = {
   saibroVinicola: { color:0xffffff, roughness:1, mapa:'saibroCampo' },
   madeiraCerca: { color:0xffffff, roughness:.89, mapa:'madeiraCerca' },
   madeiraPoste: { color:0xffffff, roughness:.95, mapa:'madeiraPoste' },
+  madeiraTopoRural: { color:0xffffff, roughness:.94, mapa:'madeiraTopoRural' },
   folhagemPaisagem: { color:0xa4b981, roughness:.93, mapa:'copaCampo' },
   pedraVinicola: { color:0xffffff, roughness:.88, mapa:'pedraVinicola' },
   passeioVinicola: { color:0xffffff, roughness:.91, mapa:'passeioVinicola' },
@@ -350,13 +357,17 @@ const BASE = {
   folhaLonga: { color: 0x51943b, roughness: .67, side: THREE.DoubleSide, mapa: 'folhaLonga' },
   frutaCitrica: { color: 0xe48527, roughness: .66, mapa: 'frutaCitrica' },
   frutaMaca: { color: 0xc83832, roughness: .43, mapa: 'frutaMaca' },
+  cascaJabuticaba:{color:0x402141,roughness:.33,mapa:'frutaJabuticaba'},
+  cascaAmora:{color:0x47213a,roughness:.47,mapa:'frutaAmora'},
+  cascaAcerola:{color:0xcb382a,roughness:.38,mapa:'frutaAcerola'},
+  cascaPepino:{color:0x527539,roughness:.53,mapa:'frutaPepino'},
   frutaFresca: { color: 0xb02e38, roughness: .39, mapa: 'frutaFresca' },
   folha: { color: 0x3a8734, metalness: 0, roughness: 0.7, side: THREE.DoubleSide },
   folhaJovem: { color: 0x67b642, metalness: 0, roughness: 0.62, side: THREE.DoubleSide },
   folhaSeca: { color: 0xa68d54, metalness: 0, roughness: 0.92, side: THREE.DoubleSide },
-  colmo: { color: 0x96ae46, metalness: 0, roughness: 0.56 },
+  colmo: { color: 0x96ae46, metalness: 0, roughness: 0.56, mapa:'colmoFibra' },
   ceraCana: { color: 0xdfe3cf, metalness: 0, roughness: 0.72 },
-  palha: { color: 0xd9bf72, metalness: 0, roughness: 0.86 },
+  palha: { color: 0xd9bf72, metalness: 0, roughness: 0.86, mapa:'palhaFibra' },
   uvaTinta: { color: 0x3b184a, metalness: 0.02, roughness: 0.49, fisico: true, clearcoat: 0.20, mapa: 'frutaUva' },
   uvaBranca: { color: 0xb8c85e, metalness: 0.02, roughness: 0.42, fisico: true, clearcoat: 0.22, mapa: 'frutaUva' },
   podridao: { color: 0x7a766c, metalness: 0, roughness: 0.98 },
@@ -402,7 +413,8 @@ export const temaAtual = () => TEMA;
 export const definirTema = (t) => { TEMA = TEMAS[t] ? t : 'realista'; return TEMA; };
 
 export function material(chave, tema = TEMA, cor = null) {
-  const id = `${tema}|${chave}|${cor ?? ''}` + (acabamentoLeve ? ":leve" : "");
+  const texturaSimples=terrenoLeve && TEXTURAS_MACRO.has(BASE[chave]?.mapa);
+  const id = `${tema}|${chave}|${cor ?? ''}` + (acabamentoLeve ? ":leve" : "") + (texturaSimples ? ":terreno" : "");
   if (cache.has(id)) return cache.get(id);
   const b = { ...(BASE[chave] || BASE.plastico) };
   const usarFisico = !!b.fisico && (!acabamentoLeve || !!b.transmission);
@@ -413,6 +425,11 @@ export function material(chave, tema = TEMA, cor = null) {
   delete b.fisico;
   delete b.mapa;
   if (cor != null) b.color = cor;
+  if(tema==='realista' && /^(folhaPalmada|folhaOval|folhaLonga|folhaJovem|folha)$/.test(chave)) {
+    // Small transmitted-light floor for the back of very thin leaves.
+    b.emissive=new THREE.Color(b.color===0xffffff ? BASE[chave].color : b.color);
+    b.emissiveIntensity=.16;
+  }
   if (tema === 'realista' && mapaChave) {
     const map = mapaChave === 'azulejoLab' ? texAzulejoLab()
       : mapaChave === 'pisoLab' ? texPisoLab()
@@ -456,6 +473,7 @@ export function material(chave, tema = TEMA, cor = null) {
   } else {
     m = new THREE.MeshStandardMaterial(b);
   }
+  if(tema==='realista' && !acabamentoLeve && !texturaSimples) variarMapaCampo(m,mapaChave);
   m.userData.chave = chave;
   cache.set(id, m);
   return m;

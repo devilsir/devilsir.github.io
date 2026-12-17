@@ -29,6 +29,14 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
   const colisoes = [], parcelas = [], postos = {};
   const folhas = {vinha:geoFolhaVideira(.169,5),cana:geoFolhaGraminea(.076,.56,.17,7),
     cereal:geoFolhaGraminea(.032,.27,.09,5),apiario:geoFolhaOval3D(.05,.19,.041,5),arbustos:geoRamoAcicular(.28,.058,4)};
+  const leiraLote = new THREE.SphereGeometry(1,18,4,0,Math.PI*2,0,Math.PI/2);
+  const vLeira=leiraLote.getAttribute('position');
+  for(let i=0;i<vLeira.count;i++){
+    const x=vLeira.getX(i),y=vLeira.getY(i),z=vLeira.getZ(i);
+    vLeira.setXYZ(i,x,y*(.96+.065*Math.sin(x*14+z*5)),z*(.98+.05*Math.sin(x*11)));
+    leiraLote.getAttribute('uv').setXY(i,x*2.7,z*.33);
+  }
+  leiraLote.computeVertexNormals();
   const solo = new THREE.IcosahedronGeometry(1,0), frutoGeo = bagaNatural(1,8,6),
     florGeo = geoPetalaCurva(.035,.087,.020,5), cilindro = new THREE.CylinderGeometry(1,1,1,7), caixas = new THREE.BoxGeometry(1,1,1);
   const pomo = new THREE.Object3D(), amostra = new THREE.Color();
@@ -59,11 +67,14 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
     bloco(p,w,.07,d,0,-.035,0,'saibroVinicola',0x947050).castShadow = false;
     bloco(p,.44,.026,d,0,.013,0,'passeioVinicola',0xbfa986).castShadow = false;
     bloco(p,w,.016,.38,0,.014,d/2-.19,'passeioVinicola',0xbfa986).castShadow = false;
-    const ramos = [], lenho = [], folhasInst = [], produtos = [], madeiraInst = [], fios = [], pedrinhas = [], petalas = [];
+    const ramos = [], lenho = [], folhasInst = [], produtos = [], madeiraInst = [], fios = [], pedrinhas = [], petalas = [], leiras=[], madeirasTopos=[];
     const filas = d > 5 ? 4 : d<3.4 ? 2 : 3;
     for (let fila=0;fila<filas;fila++) {
       const zz = (fila-(filas-1)/2)*1.08;
-      bloco(p,w-.29,.105,.31,0,.05,zz,'solo',sombria).castShadow = false;
+      for(const lado of [-1,1]){
+        const fora=w/2-.15, dentro=.39;
+        leiras.push([lado*(fora+dentro)*.5,.006,zz,(fora-dentro)*.5,.111,.178,fila%2?sombria:0x71503a]);
+      }
       for (let i=0;i<14;i++) {
         const xx = (i/13-.5)*(w-.25)+.048*Math.sin(i*2.39+fila);
         if (Math.abs(xx)>.25) pedrinhas.push([xx,.103,zz+Math.sin(i*1.21)*.13,.057,.018,.040,i%3?0x78543a:0x9b7955,i*2.39]);
@@ -72,7 +83,7 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
         const fim = w/2-.21, inicio = .55;
         for (const xx of [inicio,fim]) {
           madeiraInst.push([lado*xx,.85,zz,.092,1.70,.11,madeira]);
-          madeiraInst.push([lado*xx,1.722,zz,.137,.036,.143,0xa88352]);
+          madeirasTopos.push([lado*xx,1.714,zz,.101,.029,.123,0xba956a]);
         }
         for (const y of [.78,1.16,1.57]) fios.push([lado*(inicio+fim)*.5,y,zz,fim-inicio,.008,.013,0x77795d]);
         fios.push([lado*fim,1.14,zz,.049,.036,.028,0x6d715f]);
@@ -96,7 +107,8 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
             folhasInst.push([x+.045,y+.169,zz,1.12,1.02,1.29,cor,lado*Math.PI+a*.06,0,-.89]);
           }
           const lado = k%3===0?-1:1, cauda = zz+lado*.07, cacho = rota.cacho??1, baga=rota.baga??.039;
-          ramos.push([xx+.066,1.003,cauda,.010,.126,.010,0x808349,0,-.17]);
+          ramos.push([xx+.066,1.080,cauda,.010,.237,.010,0x808349,0,-.09]);
+          ramos.push([xx+.058,.967,cauda,.008,.177*cacho,.008,0x93935a,0,.09]);
           for (const [n,raio,queda] of [[6,.060,0],[5,.050,.042],[4,.038,.080],[2,.019,.113],[1,0,.143]]) for(let j=0;j<n;j++){
             const v=j*Math.PI*2/n+a+queda*18;
             const tinta=new THREE.Color(rota.fruto).multiplyScalar(.80+(j%5)*.088).getHex();
@@ -132,18 +144,28 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
             for (let pa=0;pa<6;pa++) petalas.push([xx,.38,zz+varZ,.72,.73,.83,k%3===0?0xc3a1d8:k%2===0?0xf4e3a8:0xe9ce62,pa*Math.PI/3,0,-.17]);
           }
         } else {
-          ramos.push([xx,.24,zz,.036,.44,.036,madeira]);
-          for (let j=0;j<4;j++) {
-            const ang = j*2.21+a;
-            for(let t=0;t<2;t++) folhasInst.push([xx,.31+j*.051,zz,1.19+t*.19,1.04,1.39,cor,ang+t*.21,0,-.26-t*.46]);
-            produtos.push([xx+Math.sin(ang)*.23,.48+(j%2)*.06,zz+Math.cos(ang)*.23,.046,.044,.048,rota.fruto]);
+          lenho.push([xx,.26,zz,.044,.51,.044,madeira]);
+          for(let j=0;j<5;j++){
+            const ang=j*2.399+a,A=Math.sin(ang),B=Math.cos(ang),h=.24+j*.062,q=.20+(4-j)*.025;
+            const rl=Math.hypot(q,.16);
+            lenho.push([xx+A*q*.5,h+.08,zz+B*q*.5,.012,rl,.012,madeira,Math.atan2(-B,A),-Math.atan2(q,.16)]);
+            for(let t=0;t<3;t++){
+              const f=.40+t*.26;
+              folhasInst.push([xx+A*q*f,h+.16*f,zz+B*q*f,1.14-t*.17,.98,1.07,cor,ang+(t%2?.73:-.63),0,-.44+t*.15]);
+            }
+            const px=xx+A*q*.78,pz=zz+B*q*.78,py=h+.102;
+            produtos.push([px,py,pz,.025,.024,.025,[0x405b79,0x526783,0x415572][j%3]]);
+            produtos.push([px+A*.027,py-.008,pz+B*.027,.021,.020,.021,0x485b76]);
           }
         }
       }
       // Duas faixas bloqueiam só os pés das plantas; o corredor central fica livre.
       for (const [a,b] of [[-w/2+.14,-.56],[.56,w/2-.14]]) colisoes.push([x+a,x+b,z+zz-.192,z+zz+.192]);
     }
-    montarInstancias(p,caixas,'madeira',madeiraInst);
+    const soloLeiras=montarInstancias(p,leiraLote,'solo',leiras);
+    if(soloLeiras)soloLeiras.castShadow=false;
+    montarInstancias(p,caixas,'madeiraPoste',madeiraInst);
+    montarInstancias(p,caixas,'madeiraTopoRural',madeirasTopos);
     montarInstancias(p,caixas,'inoxEscuro',fios);
     montarInstancias(p,solo,'solo',pedrinhas);
     if (rota) {
@@ -215,7 +237,7 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
   return {raiz,colisoes,parcelas,postos,sincronizar,tick:amadurecer,dispose(){
     descartado = true;
     descartarFilhos();
-    for (const geo of [...Object.values(folhas),solo,frutoGeo,florGeo,cilindro,caixas]) geo.dispose();
+    for (const geo of [...Object.values(folhas),leiraLote,solo,frutoGeo,florGeo,cilindro,caixas]) geo.dispose();
     raiz.removeFromParent();
   }};
 }

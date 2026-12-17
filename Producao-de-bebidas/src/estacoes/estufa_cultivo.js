@@ -41,11 +41,33 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
   const vidroTecnico=new THREE.MeshPhysicalMaterial({
     color:0xc5eaf0,transparent:true,opacity:.22,depthWrite:false,roughness:.27,side:THREE.DoubleSide,
   });
-  const folhaMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.74,side:THREE.DoubleSide});
+  // A translucidez continua mostrando o interior; as nervuras leem como policarbonato, nao vidro macico.
+  function mapaCobertura(tipo) {
+    if(typeof document==='undefined')return null;
+    const c=document.createElement('canvas');c.width=c.height=64;
+    const ctx=c.getContext('2d');if(!ctx)return null;
+    ctx.fillStyle=tipo==='tela'?'#a4b8a6':'#edf6ed';ctx.fillRect(0,0,64,64);
+    for(let i=0;i<64;i+=8){
+      ctx.fillStyle=tipo==='tela'?'#405e4c':'#9fbbb0';ctx.fillRect(i,0,1,64);
+      if(tipo==='tela')ctx.fillRect(0,i,64,1);
+      else {ctx.fillStyle='#ffffff';ctx.fillRect(i+1,0,1,64);}
+    }
+    const t=new THREE.CanvasTexture(c);
+    t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;
+    t.repeat.set(tipo==='tela'?4:8,tipo==='tela'?8:1);t.anisotropy=4;
+    return t;
+  }
+  policarbonato.map=mapaCobertura('flute');
+  telaSombra.map=mapaCobertura('tela');
+  for(const mat of [vidro,policarbonato,telaSombra,vidroTecnico]) mat.forceSinglePass=true;
+  const folhaMat=material('folhaOval',undefined,0xffffff);
   const raizMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9});
   const tuboGeo=new THREE.CylinderGeometry(.5,.5,1,9);
   const folhaGeo=geoFolhaOval3D(.095,.28,.057,6);
   const folhaInterna=geoPetalaCurva(.075,.208,.068,6);
+  const folhaSolo=geoFolhaOval3D(.115,.245,.075,7);
+  const folhaNFT=geoFolhaOval3D(.090,.242,.083,7);
+  const folhaAero=geoFolhaOval3D(.077,.283,.047,6);
   const esfera=new THREE.SphereGeometry(1,7,6);
   const peso=new THREE.Object3D(), corInst=new THREE.Color(), a=new THREE.Vector3(),b=new THREE.Vector3();
   const eixo=new THREE.Vector3(0,1,0);
@@ -87,6 +109,11 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
       if(cor!=null)obj.setColorAt(i,corInst.setHex(cor));
     }
     obj.computeBoundingSphere();p.add(obj);return obj;
+  }
+  function loteInfra(p,geo,chave,cor,arr,nome) {
+    const m=marcar(inst(p,geo,materialTema(chave,cor),arr,nome),chave,cor);
+    m.userData.ignorarRaio=true;
+    return m;
   }
   function led(p,id,x,y,z,acento=0x7eca97) {
     const off=cilindro(p,.041,.044,.031,x,y,z,'ledOff',0x6f8070,10);
@@ -147,18 +174,39 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
   rotulo(casca,2.79,.36,0,2.955,D+.035,'ESTUFA DA VINÍCOLA','SOLO · HIDROPONIA · AEROPONIA');
   peca(casca,2.12,.029,.34,0,.008,D+.17,'pedraVinicola',0xb0a57f);
   function lona(p,x0,x1,z0,z1,mat,curva) {
-    const pontos=[], idx=[];
+    const pontos=[], idx=[], uv=[];
     for(let i=0;i<=22;i++){
       const x=x0+(x1-x0)*i/22;
       pontos.push(x,curva(x),z0,x,curva(x),z1);
+      uv.push(i/22,0,i/22,1);
       if(i)idx.push((i-1)*2,i*2,(i-1)*2+1,(i-1)*2+1,i*2,i*2+1);
     }
     const g=new THREE.BufferGeometry();
-    g.setAttribute('position',new THREE.Float32BufferAttribute(pontos,3));g.setIndex(idx);g.computeVertexNormals();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pontos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
     const m=new THREE.Mesh(g,mat);m.renderOrder=2;p.add(m);return m;
   }
   const painelCurvo=lona(cobertura,-L,L,-D,D,policarbonato,x=>eixoAltura(x)+.025);
   painelCurvo.name='Painel curvo translúcido';painelCurvo.userData.neveSuperficie='telhado';
+  // Calhas abertas nos beirais. Duas metades espelhadas compartilham uma geometria.
+  const perfilCalha=new THREE.Shape();
+  const perfilPts=[[-.105,.044],[-.104,-.015],[-.073,-.067],[.071,-.067],[.106,-.014],[.105,.044],
+    [.087,.044],[.086,-.011],[.061,-.049],[-.061,-.049],[-.086,-.011],[-.087,.044]];
+  perfilCalha.moveTo(...perfilPts[0]);perfilPts.slice(1).forEach(v=>perfilCalha.lineTo(...v));perfilCalha.closePath();
+  const calhaGeo=new THREE.ExtrudeGeometry(perfilCalha,{depth:2*D-.05,bevelEnabled:false,curveSegments:1}).translate(0,0,-D+.025);
+  loteInfra(cobertura,calhaGeo,'inoxEscuro',0x5a786b,[[-L+.115,2.633,0,1,1,1],[L-.115,2.633,0,1,1,1]],'Calhas abertas sob os beirais');
+  const suportes=[], encontros=[], rebites=[];
+  for(const z of ripaEixos) for(const x of [-L,L]){
+    suportes.push([x,2.608,z,.177,.037,.085]);
+    encontros.push([x,2.648,z,.178,.068,.123]);
+    for(const a of [-1,1])rebites.push([x,1.39+1.22*a,z+.055,.018,.016,.018,0,Math.PI/2]);
+  }
+  loteInfra(cobertura,new THREE.BoxGeometry(1,1,1),'inox',0x8aa797,suportes,'Suportes das calhas entre os arcos');
+  loteInfra(casca,new THREE.BoxGeometry(1,1,1),'inoxEscuro',0x446457,encontros,'Sapatas no encontro dos arcos');
+  loteInfra(casca,new THREE.CylinderGeometry(.5,.5,1,6),'inox',0xb0c1b5,rebites,'Rebites das colunas da estufa');
+  for(const dir of [-1,1]){
+    const x=dir*(L-.115),z=-3.775;
+    linhaTecnica(cobertura,[[x,2.59,z],[x,2.48,z],[x+dir*.091,2.34,z],[x+dir*.091,.29,z],[x+dir*.056,.193,z-.07]],.041,'inoxEscuro',0x57766a).name='Descida pluvial junto ao montante';
+  }
   // Uma malha instanciada para as 18 ripas, com respiro sob a tela.
   const travessasTela=Array.from({length:18},(_,i)=>[-1.86,2.520,-2.40+i*.286,.013,1.80,.013,0,0,Math.PI/2]);
   marcar(inst(cobertura,tuboGeo,materialTema('pintura',0x647d60),travessasTela,'Ripado do sombreamento'), 'pintura',0x647d60);
@@ -187,6 +235,24 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
     anelTecnico(irrigacao,.049,.010,-3.35,y,-2.65,'inoxEscuro',ferro);
     barra(irrigacao,[-3.40,y,-2.65],[-3.808,y,-2.65],.022,'inoxEscuro',ferro);
   }
+  // A tomada de baixa pressao sobe do coletor e alimenta todas as quatro linhas de gotejo.
+  const xColetor=-3.35, zColetor=-2.65, yGota=1.191;
+  const pressao=add(coletorAgua,grupo('Manometro e registro da irrigacao'),0,.492,.123);
+  const corpoPressao=cilindro(pressao,.081,.081,.033,0,.068,0,'inoxEscuro',ferro,16);
+  corpoPressao.rotation.x=Math.PI/2;
+  const escalaPressao=cilindro(pressao,.069,.069,.009,0,.068,.021,'papel',0xe3e5d6,18);
+  escalaPressao.rotation.x=Math.PI/2;
+  const agulha=peca(pressao,.011,.051,.009,0,.085,.028,'pintura',0xba604c);
+  agulha.rotation.z=-.65;
+  cilindro(pressao,.019,.022,.063,0,.014,0,'inox',inox,9);
+  linhaTecnica(irrigacao,[[xColetor,1.11,zColetor],[xColetor,yGota,zColetor],
+    [xColetor,yGota,-2.19],[2.56,yGota,-2.19]],.014,'pintura',0x476e72).name='Derivacao de baixa pressao';
+  const bocais=[],tampas=[],escala=[];
+  for(let i=0;i<7;i++){
+    const a=-Math.PI*.22+i*Math.PI*.238;
+    escala.push([Math.cos(a)*.052,.068+Math.sin(a)*.052,.029,.008,.012,.004,0,0,a-Math.PI/2]);
+  }
+  loteInfra(pressao,new THREE.BoxGeometry(1,1,1),'inoxEscuro',0x345149,escala,'Marcacoes do manometro');
   const emissores=[],gotejadores=[];
   for (const x of [-2.08,2.08]){
     barra(irrigacao,[x,2.54,-2.65],[x,2.54,2.51],.044,'pintura',azul);
@@ -194,10 +260,12 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
       barra(irrigacao,[x,2.54,z],[x,2.335,z],.023,'inoxEscuro',ferro);
       cilindro(irrigacao,.052,.064,.053,x,2.319,z,'pintura',verde,11);
       cilindro(irrigacao,.080,.065,.018,x,2.289,z,'pintura',0x9fbeac,12);
-      emissores.push([x,2.278,z]);
+      bocais.push([x,2.274,z,.106,.025,.106]);
+      emissores.push([x,2.259,z]);
     }
     for (const k of [-.48,.48]){
       barra(irrigacao,[x+k,1.191,-2.19],[x+k,1.191,1.53],.018,'pintura',ferro);
+      tampas.push([x+k,1.191,1.536,.034,.032,.034,0,Math.PI/2]);
       for(const z of [-1.649,-.927,-.202,.524,1.252]){
         cilindro(irrigacao,.018,.026,.027,x+k,1.174,z,'pintura',azul,8);
         gotejadores.push([x+k,1.158,z]);
@@ -205,6 +273,8 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
       for(const z of [-2.02,1.38]) barra(irrigacao,[x+k,.82,z],[x+k,1.186,z],.017,'inoxEscuro',ferro);
     }
   }
+  loteInfra(irrigacao,new THREE.CylinderGeometry(.29,.50,1,9),'latao',0xb4ae80,bocais,'Difusores dos aspersores');
+  loteInfra(irrigacao,new THREE.CylinderGeometry(.5,.5,1,6),'inoxEscuro',ferro,tampas,'Tampas das linhas de gotejo');
   rotulo(irrigacao,.571,.220,-3.351,1.485,-2.602,'IRRIGAÇÃO');
   const gotas=new THREE.InstancedMesh(esfera,new THREE.MeshBasicMaterial({
     color:0xabe0ee,transparent:true,opacity:.61,depthWrite:false,toneMapped:false,
@@ -257,8 +327,8 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
       caules.push([x,y+.032,z,.027*escala,.105,.027*escala,0,0,0,verdes[(i+1)%verdes.length]]);
       for(let k=0;k<6;k++){
         const ang=k*2.399+i*.80;
-        aberturas.push([x+Math.cos(ang)*.027,y+.047,z+Math.sin(ang)*.027,escala,escala*.79,escala,
-          ang,-.48-k*.039,.10*Math.sin(k+i),verdes[(k+i+estilo)%verdes.length]]);
+        aberturas.push([x+Math.cos(ang)*.027,y+.047,z+Math.sin(ang)*.027,escala*(.86+((i*5+k*3)%5)*.055),escala*.87,escala*(.90+((i*7+k)%6)*.044),
+          ang+.16*Math.cos(i+k*1.9),-.43-k*.039+(i%3-1)*.072,.18*Math.sin(k+i),verdes[(k+i+estilo)%verdes.length]]);
       }
       for(let k=0;k<4;k++){
         const ang=k*2.399+i*.80+.62;
@@ -266,8 +336,9 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
       }
     }
     inst(p,tuboGeo,raizMat,caules,nome+' · caules ancorados');
-    inst(p,folhaGeo,folhaMat,aberturas,nome);
-    inst(p,folhaInterna,folhaMat,interiores,nome+' · folhas novas');
+    const modelo=[folhaSolo,folhaGeo,folhaNFT,folhaAero][estilo]??folhaGeo;
+    marcar(inst(p,modelo,folhaMat,aberturas,nome),'folhaOval',0xffffff);
+    marcar(inst(p,folhaInterna,folhaMat,interiores,nome+' · folhas novas'),'folhaOval',0xffffff);
   }
   function bancadaSolo(p,dir){
     mesa(p,3.79);
@@ -299,7 +370,7 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
     tanque.add(adesivo);
     return tanque;
   }
-  const pontosHidro=[];
+  const pontosHidro=[], granulosNFT=[], juntasNFT=[];
   mesa(hidro,3.89);
   for(const [i,x] of [-.443,-.153,.135,.423].entries()){
     const cano=add(hidro,grupo('Calha de filme nutritivo '+(i+1)),x,.897,0);
@@ -311,15 +382,23 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
     for(let j=0;j<6;j++){
       const z=-1.495+j*.584;
       cilindro(cano,.052,.048,.031,0,.134,z,'pintura',ferro,9);
-      cilindro(cano,.039,.041,.018,0,.147,z,'solo',0x57443b,9);
+      cilindro(cano,.039,.041,.015,0,.14,z,'solo',0x57443b,9);
+      for(let k=0;k<7;k++){
+        const ang=k*2.399+i*.52, r=.012+(k%3)*.008;
+        granulosNFT.push([x+Math.cos(ang)*r,1.046-z*.015+.003*(k%2),z+Math.sin(ang)*r,.009,.007,.008,0,0,0,
+          [0x8f5b3f,0xa66b44,0xc27f51][(i+j+k)%3]]);
+      }
       pontosHidro.push([x,.897+.158-z*.015,z,.78+((i+j*2)%5)*.071]);
     }
     barra(hidro,[x,.853,1.852],[x,.443,1.865],.045,'pintura',azul);
     barra(hidro,[x,.950,-1.85],[x,1.119,-1.94],.025,'pintura',verde);
+    juntasNFT.push([x,.847,1.851,.067,.041,.067],[x,.453,1.864,.066,.042,.066]);
   }
   barra(hidro,[-.589,.444,1.865],[.443,.444,1.865],.064,'pintura',azul);
   barra(hidro,[-.589,.444,1.865],[-.479,.331,1.084],.061,'pintura',azul);
   barra(hidro,[-.443,1.119,-1.94],[.422,1.119,-1.94],.046,'pintura',verde);
+  loteInfra(hidro,new THREE.IcosahedronGeometry(1,0),'pintura',0xffffff,granulosNFT,'Argila expandida nas cestas NFT');
+  loteInfra(hidro,new THREE.CylinderGeometry(.5,.5,1,8),'inox',inox,juntasNFT,'Unioes das calhas com o retorno de agua');
   folhagem(hidro,pontosHidro,'Folhas no sistema NFT',2);
   const reservatorioNFT=tanque(hidro,-.213,.037,.967,0x497f74,'Reservatório de solução — NFT');
   linhaTecnica(hidro,[[-.479,.331,1.084],[-.434,.289,1.036],[-.368,.255,1.013],[-.316,.252,1.011]],.030,'pintura',azul);
@@ -482,8 +561,8 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
       let i=0;
       for(const [x,y,z] of emissores)for(let j=0;j<12;j++){
         const fracao=(t*1.13+j*.161)%1;
-        const ang=j*2.399, r=.088+fracao*.68;
-        peso.position.set(x+Math.cos(ang)*r,y-1.39*fracao,z+Math.sin(ang)*r);
+        const ang=j*2.399, r=.049+fracao*(.48+(j%4)*.055);
+        peso.position.set(x+Math.cos(ang)*r,y+.062*fracao-1.39*fracao*fracao,z+Math.sin(ang)*r);
         peso.rotation.set(.34*Math.cos(ang),0,.4*Math.sin(ang));
         peso.scale.set(.009+.004*fracao,.025+.018*fracao,.009+.003*fracao);
         peso.updateMatrix();gotas.setMatrixAt(i++,peso.matrix);
