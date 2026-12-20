@@ -9,6 +9,9 @@ Este catálogo contém apenas projetos públicos. Consulte a Central de Projetos
 
 ## Química, física e visualização
 
+- [A Cor que Não Existe](https://devilsir.github.io/A-Cor-que-Nao-Existe/): Entre num ateliê vazio e troque a lâmpada sobre uma pintura. Compare a papoula, as folhas, o pano e a cerâmica sob cinco luzes, faça previsões e descubra por que a mesma tinta parece outra. Na Sala dos Prismas, dobre, separe e some a luz em sete atos. Na Galeria Apagada, jogue: leve a cada um dos sete quadros a luz que ele pede.
+- [Ciência em Cena](https://devilsir.github.io/Ciencia-em-Cena/): Ouça a formação de produtos numa partitura, coreografe o equilíbrio químico e dirija uma peça sobre a sensação de frio. Em três salas interativas, compare dados e defenda suas conclusões.
+
 - [Café Lab](https://devilsir.github.io/animacoes/cafe_lab/): Simulador de preparo de café, extração, concentração, diluição e titulação.
 - [Da Terra ao Copo — Simulador 3D de produção de bebidas](https://devilsir.github.io/Producao-de-bebidas/): Explore as rotas de vinho, cerveja, cachaça, refrigerante, hidromel, uísque, vodca e gim. Compare o manejo no vinhedo e as fermentações alcoólica e malolática. Opere equipamentos e interprete medições simuladas de °Brix, pH, acidez e teor alcoólico para avaliar o lote.
 - [Cargas & Atração](https://devilsir.github.io/animacoes/cargas_atracao/): Posicione cargas, condutores e isolantes para visualizar forças, linhas de campo e potencial elétrico. Explore a eletrização por atrito e indução.
