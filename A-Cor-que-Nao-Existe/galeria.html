@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>A Galeria Apagada | A Cor que Não Existe</title>
+  <meta name="description" content="Um jogo de luz em sete quadros. Use espelhos, prismas e corantes para levar a cada pintura a luz que ela pede, com óptica e cor calculadas de verdade.">
+  <meta name="theme-color" content="#0a0a09">
+  <link rel="canonical" href="https://devilsir.github.io/A-Cor-que-Nao-Existe/galeria.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="A Galeria Apagada">
+  <meta property="og:description" content="Sete quadros no escuro. Leve a cada um a luz que ele pede.">
+  <meta property="og:image" content="https://devilsir.github.io/A-Cor-que-Nao-Existe/capa-galeria.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fontes/cormorant-garamond-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/ajuda.css?v=17">
+  <link rel="stylesheet" href="css/galeria.css?v=17">
+</head>
+<body data-tela="galeria">
+  <noscript><p style="position:relative;z-index:99;padding:24px;background:#151514;color:#ecebe6">A Galeria Apagada precisa de JavaScript para calcular a luz. Ative-o no navegador e recarregue a página.</p></noscript>
+  <canvas id="luz" aria-hidden="true"></canvas>
+  <canvas id="vidro" role="img" aria-label="Mesa de luz vista de cima."></canvas>
+
+  <header class="topo">
+    <a class="volta" href="index.html">Menu</a>
+    <button type="button" class="volta" id="ver-galeria">Galeria</button>
+    <label class="chave"><input type="checkbox" id="reduzido"><span>Movimento reduzido</span></label>
+  </header>
+
+  <main class="galeria" id="galeria">
+    <h1>A Galeria Apagada</h1>
+    <p id="resumo">Sete quadros no escuro. Com espelhos, prismas e corantes, leve a cada um a luz que ele pede.</p>
+    <ol class="parede" id="parede"></ol>
+    <div class="linha-botoes"><button type="button" class="botao claro" id="comecar">Acender o primeiro</button><button type="button" class="botao" id="zerar" hidden>Apagar tudo e recomeçar</button></div>
+  </main>
+
+  <section class="jogo" id="jogo" aria-labelledby="nome" hidden>
+    <div class="mesa" id="mesa"></div>
+
+    <div class="lado">
+      <div class="moldura" id="moldura"><canvas id="quadro" role="img"></canvas><p id="espera">Trazendo o quadro…</p></div>
+      <div class="ficha">
+        <figure><canvas id="encomenda" role="img" aria-label="A encomenda: como o quadro deve ficar."></canvas><figcaption>A encomenda</figcaption></figure>
+        <div class="medida">
+          <div id="medidores"></div>
+          <canvas id="espectro" role="img" aria-label=""></canvas>
+          <p class="legenda-espectro" id="legenda-espectro">cheio: luz que entra; linha: encomenda</p>
+        </div>
+      </div>
+      <button type="button" class="botao claro" id="entregar" disabled>Entregar o quadro</button>
+      <button type="button" class="botao" id="seguir" hidden>Próximo quadro</button>
+    </div>
+
+    <div class="baixo">
+      <div class="texto">
+        <p class="conta" id="conta"></p>
+        <h2 id="nome" tabindex="-1"></h2>
+        <p class="pedido" id="pedido"></p>
+        <p class="dica" id="dica" aria-live="polite" hidden></p>
+        <div class="linha-botoes" id="acoes"><button type="button" class="botao" id="pedir-dica">Dica</button><button type="button" class="botao" id="refazer">Recomeçar a mesa</button></div>
+      </div>
+      <div class="comandos" id="comandos"></div>
+      <div class="final" id="final" hidden></div>
+    </div>
+  </section>
+  <p class="so-leitor" id="aviso" role="status"></p>
+
+  <script src="js/dados-cie.js?v=17"></script>
+  <script src="js/modelo-cor.js?v=17"></script>
+  <script src="js/pintura.js?v=17"></script>
+  <script src="js/natureza-morta.js?v=17"></script>
+  <script src="js/otica.js?v=17"></script>
+  <script src="js/palco.js?v=17"></script>
+  <script src="js/glossario.js?v=17"></script>
+  <script src="js/quadros.js?v=17"></script>
+  <script src="js/fases.js?v=17"></script>
+  <script src="js/galeria.js?v=17"></script>
+  <script src="../central-pwa-nav.js?v=1" defer></script>
+</body>
+</html>

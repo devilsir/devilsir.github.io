@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>A Cor que Não Existe | Ateliê de tinta e luz</title>
+  <meta name="description" content="Troque a lâmpada de um ateliê vazio e veja por que a mesma tinta parece outra. Uma natureza-morta, cinco luzes e os gráficos do que chega, do que a superfície reflete e do que volta aos olhos.">
+  <meta name="theme-color" content="#151514">
+  <link rel="canonical" href="https://devilsir.github.io/A-Cor-que-Nao-Existe/atelie.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="A Cor que Não Existe">
+  <meta property="og:description" content="A tinta não muda. A luz, sim. Um ateliê interativo sobre cor, luz e reflexão.">
+  <meta property="og:image" content="https://devilsir.github.io/A-Cor-que-Nao-Existe/capa.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fontes/cormorant-garamond-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/ajuda.css?v=17">
+  <link rel="stylesheet" href="css/atelie.css?v=17">
+</head>
+<body data-estado="entrada">
+  <noscript><p style="position:relative;z-index:99;padding:24px;background:#151514;color:#ecebe6">O ateliê precisa de JavaScript para pintar e calcular a luz. Ative-o no navegador e recarregue a página.</p></noscript>
+  <a class="saltar" href="#caderno">Ir para o caderno de observação</a>
+
+  <section class="entrada" id="entrada" aria-labelledby="entrada-titulo">
+    <p class="entrada-titulo" id="entrada-titulo">A Cor que <br>Não Existe</p>
+    <p class="entrada-linha">A tinta é a mesma. A luz, não.</p>
+    <div class="entrada-acoes">
+      <button type="button" class="botao" id="entrar">Acender a luz</button>
+      <button type="button" class="texto" id="entrar-calmo">Entrar sem movimento</button>
+    </div>
+    <p class="miudo" id="entrada-nota" hidden>Seu sistema pede menos movimento. Aqui, você escolhe.</p>
+  </section>
+
+  <header class="topo">
+    <h1><a href="index.html" title="Voltar ao menu">A Cor que Não Existe</a></h1>
+    <div class="topo-acoes">
+      <label class="chave"><input type="checkbox" id="reduzido"><span>Movimento reduzido</span></label>
+      <a class="texto" id="ir-prismas" href="prismas.html">Sala dos prismas</a>
+      <button type="button" class="texto" id="rever">Rever<span class="longo"> a pintura</span></button>
+      <button type="button" class="texto" id="abrir-sobre">Sobre o cálculo</button>
+    </div>
+  </header>
+
+  <main class="sala">
+    <section class="parede" aria-label="Cavalete e bancada de luz">
+      <canvas id="poeira" aria-hidden="true"></canvas>
+      <div class="chao" aria-hidden="true"></div>
+      <svg class="janela" viewBox="0 0 220 420" aria-hidden="true">
+        <path d="M0 0h220v420H0z"/><path class="vidro" d="M12 12h92v92H12zM116 12h92v92h-92zM12 116h92v92H12zM116 116h92v92h-92zM12 220h92v92H12zM116 220h92v92h-92zM12 324h92v84H12zM116 324h92v84h-92z"/>
+      </svg>
+      <svg class="restos" viewBox="0 0 300 700" aria-hidden="true" preserveAspectRatio="xMinYMax meet">
+        <defs><filter id="tremor" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></defs>
+        <g filter="url(#tremor)">
+          <path class="r1" d="M78 84h84v7H78zM118 91c-2 16 4 18 2 26"/>
+          <path class="r2" d="M104 118c10-8 24-8 33 0l4 40c22 8 34 20 36 34l8 150c-34 14-94 14-128 0l8-150c2-14 14-26 36-34z"/>
+          <path class="r3" d="M86 236h68l-5 54H92zM120 160c-3 60-5 120-3 180M66 300c8 18 7 30 4 44"/>
+          <path class="r1" d="M40 560h132v12H40zM54 572l-12 128h9l14-128zM148 572l14 128h9l-12-128zM52 640h110v6H52z"/>
+          <path class="r2" d="M74 500h44l-4 60H78z"/>
+          <path class="r1" d="M82 500 70 420l4-1 14 81zM92 500l-2-96h5l2 96zM102 500l12-88 5 1-12 87z"/>
+          <path class="r2" d="M66 424c-2-12 0-22 5-28 5 6 7 16 5 27zM88 406c-1-14 1-24 5-31 4 7 6 17 4 31zM112 414c1-12 5-20 10-25 2 7 2 17-2 26z"/>
+          <path class="r3" d="M126 552c6-10 30-10 36 0v8h-36z"/>
+        </g>
+      </svg>
+
+      <div class="cavalete" id="cavalete">
+        <figure class="prova" id="prova-fixa" hidden>
+          <i class="facho" aria-hidden="true"></i>
+          <div class="folha"><div class="recorte"><div class="cena"><canvas width="960" height="1200" aria-hidden="true"></canvas><i class="alvo" aria-hidden="true"></i></div></div></div>
+          <figcaption><b>Prova fixa</b><span>Branca de referência</span></figcaption>
+        </figure>
+        <figure class="prova" id="prova">
+          <i class="facho" aria-hidden="true"></i>
+          <div class="folha" id="folha"><div class="recorte"><div class="cena">
+            <canvas id="baixo" width="960" height="1200" aria-hidden="true"></canvas>
+            <canvas id="cima" width="960" height="1200" role="img" aria-label="Natureza-morta pintada em papel: uma papoula vermelha e um botão num jarro de cerâmica branca, com folhas verdes, sobre um pano azul com uma pétala caída."></canvas>
+            <div class="pontos" id="pontos" role="group" aria-label="Regiões da pintura"></div>
+          </div></div></div>
+          <figcaption><b id="legenda-prova">No cavalete</b><span><span id="legenda-luz">Branca de referência</span><button class="q" data-q="referencia"></button></span></figcaption>
+        </figure>
+      </div>
+
+      <div class="abertura" id="abertura">
+        <p id="fase" aria-live="polite">A lâmpada acende</p>
+        <div class="progresso" aria-hidden="true"><i id="progresso"></i></div>
+        <div class="abertura-acoes">
+          <button type="button" class="botao" id="pausar" aria-pressed="false">Pausar</button>
+          <button type="button" class="botao" id="pular">Pular abertura</button>
+        </div>
+      </div>
+
+      <div class="bancada" id="bancada">
+        <fieldset class="luzes" id="luzes"><legend>Bancada de luz</legend></fieldset>
+        <div class="afinar">
+          <div class="afinar-topo"><span><label for="onda">Luz sobre todo o quadro</label><button class="q" data-q="nm"></button></span><output id="onda-nome" for="onda">arraste</output></div>
+          <input type="range" id="onda" min="400" max="700" step="2" value="550">
+          <button type="button" class="texto" id="percorrer">Percorrer o espectro</button>
+        </div>
+        <div class="modos">
+          <button type="button" class="botao" id="comparar" aria-pressed="false">Fixar a referência ao lado</button>
+          <button type="button" class="botao" id="lanterna" aria-pressed="false">Usar como lanterna</button>
+        </div>
+      </div>
+      <canvas id="raios" aria-hidden="true"></canvas>
+    </section>
+
+    <aside class="caderno" id="caderno" aria-label="Caderno de observação" tabindex="-1">
+      <button type="button" class="texto recolher" id="recolher" aria-expanded="true" aria-controls="caderno-corpo">Recolher o caderno</button>
+      <div id="caderno-corpo">
+        <section class="guia" aria-labelledby="guia-titulo">
+          <p class="guia-conta" id="guia-conta"></p>
+          <h2 id="guia-titulo" tabindex="-1"></h2>
+          <p id="guia-texto"></p>
+          <div id="guia-extra"></div>
+          <div class="guia-nav">
+            <button type="button" class="texto" id="voltar">Voltar</button>
+            <button type="button" class="botao" id="avancar">Avançar</button>
+          </div>
+        </section>
+
+        <section class="leitura" id="leitura" aria-labelledby="leitura-titulo">
+          <fieldset class="regioes" id="regioes"><legend>Gráficos de</legend></fieldset>
+          <div class="leitura-cabeca">
+            <i class="volta-cor" id="volta-cor" aria-hidden="true"></i>
+            <h3 id="leitura-titulo"></h3>
+          </div>
+          <p id="leitura-texto"></p>
+          <div class="trio" id="trio">
+            <figure data-grafico="chega"><figcaption><b>Luz que chega<button class="q" data-q="chega"></button></b><span>% do pico da lâmpada</span></figcaption></figure>
+            <p class="sinal" aria-hidden="true">×</p>
+            <figure data-grafico="reflete"><figcaption><b>Quanto a superfície reflete<button class="q" data-q="refletancia"></button></b><span>%, não muda com a luz</span></figcaption></figure>
+            <p class="sinal" aria-hidden="true">=</p>
+            <figure data-grafico="volta"><figcaption><b>Luz que volta aos olhos<button class="q" data-q="volta"></button></b><span>% do pico da lâmpada</span></figcaption></figure>
+            <div class="eixo" aria-hidden="true">
+              <i id="espectro"></i>
+              <p><span>azul<br>400–500</span><span>verde<br>500–600</span><span>vermelho<br>600–700 nm</span></p>
+            </div>
+            <p id="onda-texto"></p>
+          </div>
+          <details class="tabela">
+            <summary>Valores por faixa</summary>
+            <table>
+              <thead><tr><th scope="col">Faixa<button class="q" data-q="faixa"></button></th><th scope="col">Chega</th><th scope="col">Reflete</th><th scope="col">Volta</th></tr></thead>
+              <tbody id="tabela"></tbody>
+            </table>
+            <p id="luminancia"></p>
+          </details>
+        </section>
+
+        <section class="leitura" id="extra" aria-label="Duas tintas" hidden>
+          <canvas id="amostras" width="720" height="380" role="img" aria-label="Duas pinceladas que se encostam: amostra A à esquerda e amostra B à direita."></canvas>
+          <p class="amostras-nomes" aria-hidden="true"><span>Amostra A</span><span>Amostra B</span></p>
+          <p id="extra-texto" aria-live="polite"></p>
+          <figure class="par" id="par"><figcaption><b>Quanto cada tinta reflete</b><span>%, curvas didáticas</span></figcaption></figure>
+          <p class="miudo">Linha cheia: A. Linha tracejada: B. O nome disso é metamerismo<button class="q" data-q="metamerismo"></button>: espectros diferentes que, sob uma luz, dão a mesma cor.</p>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <p class="so-leitor" id="aviso" aria-live="polite"></p>
+
+  <dialog id="sobre" aria-labelledby="sobre-titulo">
+    <form method="dialog"><button class="botao">Fechar</button></form>
+    <h2 id="sobre-titulo">Como a cor é calculada</h2>
+    <p>O título é poético. A tinta existe, e suas propriedades não mudam aqui. O que muda é a luz que chega, a parte dela que a superfície reflete e, com isso, a aparência. Uma tinta vermelha não emite luz vermelha: no escuro, ela não envia cor nenhuma aos olhos.</p>
+    <h3>O cálculo</h3>
+    <p>Para cada comprimento de onda, de 360 a 830 nm, de 1 em 1 nm: <em>luz que volta = luz que chega × refletância</em>. O resultado é somado com as funções do observador padrão<button class="q" data-q="observador"></button> CIE 1931 de 2° e convertido para sRGB<button class="q" data-q="telasrgb"></button>. Cada ponto da pintura guarda a proporção de cada tinta. Trocar a lâmpada só troca o primeiro fator dessa conta.</p>
+    <h3>O que é dado oficial e o que é didático</h3>
+    <ul>
+      <li><b>Oficial:</b> o observador CIE 1931 de 2° e o iluminante D65, das tabelas da CIE. A luz quente usa a fórmula da CIE para o iluminante A.</li>
+      <li><b>Didático:</b> as curvas das tintas e das lâmpadas vermelha, verde e azul. São funções suaves criadas para esta obra, não espectros medidos.</li>
+    </ul>
+    <p>A luz afinada pelo controle deslizante é um feixe estreito, com desvio de 8 nm. Os raios animados são sorteados do mesmo cálculo: a chance de cada um ter certa cor segue a lâmpada, e a chance de voltar segue a refletância. Os que somem foram absorvidos.</p>
+    <h3>Limites</h3>
+    <ul>
+      <li>Isto não é instrumento de medição. Cada tela mostra as cores de um jeito, e brilho, modo noturno e ângulo interferem.</li>
+      <li>As lâmpadas coloridas são mais saturadas do que a tela consegue mostrar. Por isso, cada luz recebe um único ajuste de saturação e outro de brilho, iguais para todas as superfícies. Compare regiões sob a mesma luz; o brilho entre lâmpadas diferentes não é comparável.</li>
+      <li>O olho se adapta: depois de alguns minutos sob luz quente, o papel volta a parecer branco. O modelo não simula essa adaptação.</li>
+      <li>Iluminar uma tinta não é misturar tintas. A luz azul sobre a papoula não cria uma tinta roxa.</li>
+      <li>Brilho especular<button class="q" data-q="especular"></button>, fluorescência<button class="q" data-q="fluorescencia"></button> e reflexos entre objetos ficaram de fora. O grão do papel e a queda de luz nas bordas são iguais sob todas as lâmpadas.</li>
+    </ul>
+    <h3>Na escola</h3>
+    <p>A atividade de prever, testar e comparar trabalha a habilidade <b>EF09CI04</b> da BNCC (Ciências, 9º ano): a cor de um objeto “está relacionada também à cor da luz que o ilumina”. A outra parte, a composição das três cores primárias da luz, está no ato RGB da <a href="prismas.html#ato-5">Sala dos Prismas</a>.</p>
+    <h3>Fontes</h3>
+    <ul class="fontes">
+      <li><a href="https://doi.org/10.25039/CIE.DS.xvudnb9b">CIE 2019, funções de igualação de cor do observador CIE 1931 (2°)</a>, CC BY-SA 4.0</li>
+      <li><a href="https://doi.org/10.25039/CIE.DS.hjfjmt59">CIE 2019, iluminante padrão D65</a>, CC BY-SA 4.0</li>
+      <li><a href="https://cie.co.at/publications/colorimetry-part-3-cie-tristimulus-values-2">ISO/CIE 11664-3:2019, valores tristímulos</a></li>
+      <li><a href="https://cdn.mec.gov.br/basenacionalcomum.mec.gov.br/images/BNCC_EI_EF_110518_versaofinal_site.pdf#page=353">BNCC, Ministério da Educação, p. 351</a></li>
+    </ul>
+  </dialog>
+
+  <script src="js/dados-cie.js?v=17"></script>
+  <script src="js/modelo-cor.js?v=17"></script>
+  <script src="js/pintura.js?v=17"></script>
+  <script src="js/natureza-morta.js?v=17"></script>
+  <script src="js/graficos.js?v=17"></script>
+  <script src="js/encenacao.js?v=17"></script>
+  <script src="js/glossario.js?v=17"></script>
+  <script src="js/app.js?v=17"></script>
+  <script src="../central-pwa-nav.js?v=1" defer></script>
+</body>
+</html>

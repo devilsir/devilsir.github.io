@@ -1,0 +1,12 @@
+{
+  "name": "laboratorio-de-sinais",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node tests/check.cjs && node tests/browser.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56.1"
+  }
+}

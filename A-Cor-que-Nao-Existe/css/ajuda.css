@@ -1,0 +1,7 @@
+.termo { white-space: nowrap; }
+.q { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 0 2px 0 5px; padding: 0; vertical-align: 1px; border: 1px solid #8f8e87; border-radius: 50%; background: transparent; color: #e6e4dc; font: 600 12px/1 Manrope, system-ui, sans-serif; text-shadow: none; cursor: help; }
+.q::after { content: ''; position: absolute; inset: -11px; border-radius: 50%; }
+.q:hover, .q[aria-expanded="true"] { background: #f0eee8; border-color: #f0eee8; color: #111; }
+.balao { position: fixed; z-index: 60; padding: 14px 16px 15px; background: #f0eee8; color: #1a1a18; border-radius: 4px; box-shadow: 0 16px 44px rgb(0 0 0 / .7); font: 400 14.5px/1.5 Manrope, system-ui, sans-serif; text-align: left; animation: balao .22s ease both; }
+.balao[hidden] { display: none; } .balao b { display: block; font-weight: 600; margin-bottom: 3px; } .balao p { margin: 0; color: #2c2b28 !important; }
+@keyframes balao { from { opacity: 0; transform: translateY(6px); } }

@@ -1,0 +1,1 @@
+{ "name": "ciencia-em-cena", "private": true, "type": "module", "scripts": { "test": "node --test tests/*.test.mjs", "serve": "node tests/servidor.mjs", "e2e": "node tests/navegador.mjs" } }

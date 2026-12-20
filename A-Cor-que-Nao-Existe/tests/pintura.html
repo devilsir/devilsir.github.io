@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Teste da pintura: 4 regiões × 5 luzes</title>
+<style>body{font:14px/1.5 system-ui;margin:24px;background:#1d1d1c;color:#ecebe6}table{border-collapse:collapse}td,th{border:1px solid #555;padding:5px 9px;text-align:left}i{display:inline-block;width:48px;height:22px;vertical-align:middle}canvas{width:180px;margin:12px 8px 0 0}.ok{color:#bfe3bf}.erro{color:#ffb4a8;font-weight:700}</style></head>
+<body><h1>Teste da pintura: 4 regiões × 5 luzes</h1><p id="geral">Pintando…</p><div id="telas"></div><h2>Verificações</h2><ul id="lista"></ul><h2>Medido na tela</h2><table id="t"></table>
+<script src="../js/dados-cie.js"></script><script src="../js/modelo-cor.js"></script><script src="../js/pintura.js"></script><script src="../js/natureza-morta.js"></script>
+<script>
+// Pinta o quadro real, acende cada luz, lê os pixels de volta e compara com o modelo.
+const provas = [], confere = (nome, ok, det = '') => { provas.push({ nome, ok: !!ok, det }); };
+const q = new Pintura.Quadro(960, 1200);
+for (const p of NaturezaMorta.roteiro()) q.depositar(q[p.tipo](p.o), 0, 1);
+const { T, K } = Pintura, R = NaturezaMorta.REGIOES, assinatura = q.assinatura(), regioes = q.regiao.slice();
+const linear = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+let somas = true; for (let p = 0; p < 960 * 1200; p += 37) { let s = 0; for (let k = 0; k < K; k++) s += q.w[p * K + k]; if (s !== 65535) somas = false; }
+confere('as frações de tinta somam 1 em cada pixel', somas);
+const dentro = {}, curva = {};
+for (const [id, n] of Object.entries(R)) {
+  const f = (p) => regioes[p] === n && q.w[p * K + T.preto] < 13000 && q.w[p * K + T.cinza] < 33000;
+  dentro[id] = []; for (let p = 0; p < regioes.length; p += 3) if (f(p)) dentro[id].push(p);
+  curva[id] = Cor.mistura(q.pesosMedios(f));
+  confere(`região ${id} tem área para o toque`, dentro[id].length * 3 > 12000, `${dentro[id].length * 3} px`);
+}
+const antes = Object.fromEntries(Object.entries(curva).map(([k, v]) => [k, v.slice()])), Y = {}, linhas = [];
+for (const luz of Cor.LUZES) {
+  const c = document.createElement('canvas'); c.width = 960; c.height = 1200; const g = c.getContext('2d', { willReadFrequently: true });
+  q.acender(luz, g); telas.append(c);
+  const d = g.getImageData(0, 0, 960, 1200).data;
+  for (const id in R) {
+    const m = [0, 0, 0], e = [0, 0, 0], C = Cor.TINTAS.map((t) => Cor.corLinear(t.r, luz));
+    for (const p of dentro[id]) for (let c = 0; c < 3; c++) { m[c] += linear(d[p * 4 + c]); let s = 0; for (let k = 0; k < K; k++) s += q.w[p * K + k] / 65535 * C[k][c]; e[c] += s * q.relevo[p]; }
+    const n = dentro[id].length, dif = Math.max(...m.map((v, i) => Math.abs(v - e[i]) / n)), y = Cor.xyz(curva[id], luz)[1];
+    (Y[luz.id] ??= {})[id] = y;
+    linhas.push([luz.nome, id, m.map((v) => Math.round(255 * Cor.gama(v / n))), y, Cor.devolve(curva[id], luz), dif]);
+    confere(`${id} sob ${luz.id}: pixels = espectro × refletância`, dif < 0.004, `desvio ${dif.toFixed(4)}`);
+  }
+  const a = Cor.xyz(curva.ceramica, luz), b = Cor.xyz(null, luz), s = (v) => v[0] + v[1] + v[2];
+  confere(`cerâmica acompanha a cor da luz ${luz.id}`, Math.hypot(a[0] / s(a) - b[0] / s(b), a[1] / s(a) - b[1] / s(b)) < 0.006);
+}
+confere('trocar a luz não altera nenhuma fração de tinta', q.assinatura() === assinatura);
+confere('as curvas das regiões ficam fixas', Object.keys(R).every((k) => curva[k].every((v, i) => v === antes[k][i])));
+confere('composição: mapa de regiões idêntico', q.regiao.every((v, i) => v === regioes[i]));
+confere('papoula perde luminância sob azul', Y.azul.papoula < 0.7 * Y.referencia.papoula, `${Y.referencia.papoula.toFixed(1)} → ${Y.azul.papoula.toFixed(1)}`);
+confere('papoula perde luminância sob verde', Y.verde.papoula < 0.6 * Y.referencia.papoula, `${Y.referencia.papoula.toFixed(1)} → ${Y.verde.papoula.toFixed(1)}`);
+// afirmações feitas nos textos do caderno
+confere('texto: sob vermelho, pano mais escuro que papoula', Y.vermelha.tecido < 0.5 * Y.vermelha.papoula);
+confere('texto: sob azul, pano bem mais claro que papoula', Y.azul.tecido > 1.6 * Y.azul.papoula);
+confere('texto: folhas clareiam sob verde e escurecem sob vermelho', Y.verde.folha > Y.referencia.folha && Y.vermelha.folha < Y.referencia.folha);
+confere('texto: papoula mais clara em relação ao papel sob luz quente', Y.quente.papoula / Cor.xyz(Cor.TINTAS[0].r, Cor.luzPorId('quente'))[1] > Y.referencia.papoula / Cor.xyz(Cor.TINTAS[0].r, Cor.luzPorId('referencia'))[1]);
+const q2 = new Pintura.Quadro(960, 1200); for (const p of NaturezaMorta.roteiro()) { const op = q2[p.tipo](p.o); q2.depositar(op, 0, 0.4); q2.depositar(op, 0.4, 1); }
+confere('a pintura animada termina idêntica à pintura pulada', q2.assinatura() === assinatura);
+lista.innerHTML = provas.map((p) => `<li class="${p.ok ? 'ok' : 'erro'}">${p.ok ? 'OK' : 'FALHOU'}: ${p.nome} ${p.det ? `(${p.det})` : ''}</li>`).join('');
+t.innerHTML = '<tr><th>Luz</th><th>Região</th><th>Cor média na tela</th><th>Y relativo</th><th>Devolve</th></tr>' + linhas.map((l) => `<tr><td>${l[0]}</td><td>${l[1]}</td><td><i style="background:rgb(${l[2]})"></i> ${l[2]}</td><td>${l[3].toFixed(1)}</td><td>${(l[4] * 100).toFixed(0)}%</td></tr>`).join('');
+const falhas = provas.filter((p) => !p.ok); geral.textContent = `${provas.length - falhas.length} de ${provas.length} verificações passaram.`; window.resultado = { total: provas.length, falhas, linhas };
+</script></body></html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>A Sala dos Prismas | A Cor que Não Existe</title>
+  <meta name="description" content="Uma mesa de luz com prismas que você arrasta e gira. Branco, refração, transmitância, absorbância, RGB, RGBA e efeito Doppler em sete atos interativos.">
+  <meta name="theme-color" content="#0a0a09">
+  <link rel="canonical" href="https://devilsir.github.io/A-Cor-que-Nao-Existe/prismas.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="A Sala dos Prismas">
+  <meta property="og:description" content="O branco entra por uma fenda. O resto é vidro.">
+  <meta property="og:image" content="https://devilsir.github.io/A-Cor-que-Nao-Existe/capa-prismas.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fontes/cormorant-garamond-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/ajuda.css?v=17">
+  <link rel="stylesheet" href="css/prismas.css?v=17">
+</head>
+<body data-estado="abertura">
+  <noscript><p style="position:relative;z-index:99;padding:24px;background:#151514;color:#ecebe6">A Sala dos Prismas precisa de JavaScript para calcular a luz. Ative-o no navegador e recarregue a página.</p></noscript>
+  <a class="saltar" href="#texto">Ir para o texto do ato</a>
+  <canvas id="luz" aria-hidden="true"></canvas>
+  <canvas id="vidro" role="img" aria-label="Mesa de luz vista de cima, com um feixe branco e prismas de vidro."></canvas>
+
+  <header class="topo">
+    <a class="volta" href="index.html">Menu</a>
+    <a class="volta" href="atelie.html?entrar">Ateliê</a>
+    <label class="chave"><input type="checkbox" id="reduzido"><span>Movimento reduzido</span></label>
+  </header>
+
+  <div class="titulo" id="titulo">
+    <h1>A Sala <br>dos Prismas</h1>
+    <p>O branco entra por uma fenda. O resto é vidro.</p>
+    <div class="linha-botoes"><button type="button" class="botao claro" id="comecar" hidden>Acender a luz</button><button type="button" class="botao" id="pular">Pular abertura</button></div>
+    <p class="aviso" id="aviso" hidden>Seu sistema pede menos movimento. Aqui, você escolhe.</p>
+  </div>
+
+  <main id="texto" class="painel" tabindex="-1" aria-labelledby="ato-titulo">
+    <p class="conta" id="ato-conta"></p>
+    <h2 id="ato-titulo" tabindex="-1"></h2>
+    <p id="passo" class="passo" tabindex="-1" aria-live="polite"></p>
+    <div class="passos">
+      <button type="button" class="botao" id="antes">Voltar</button>
+      <div class="marcos" id="marcos"></div>
+      <button type="button" class="botao claro" id="seguinte">Próximo</button>
+    </div>
+    <button type="button" class="assistir" id="assistir" aria-pressed="false">Assistir</button>
+    <div id="ato-controles" class="controles"></div>
+    <div id="ato-leitura" class="leitura"></div>
+    <details id="ato-mais"><summary>O que é real e o que é simplificado</summary><p id="ato-nota"></p></details>
+  </main>
+
+  <div class="folhas" id="folhas" hidden>
+    <figure><div class="folha"><b class="alvo-preto" aria-hidden="true"></b><canvas id="folha-alfa" width="480" height="600" role="img" aria-label="A pintura da papoula coberta por uma camada vermelha semitransparente."></canvas><i id="veu"></i></div><figcaption><b>Alfa</b><code id="rotulo-alfa"></code></figcaption></figure>
+    <figure><div class="folha"><b class="alvo-preto" aria-hidden="true"></b><canvas id="folha-vidro" width="480" height="600" role="img" aria-label="A mesma pintura vista através de um vidro vermelho calculado."></canvas></div><figcaption><b>Vidro vermelho</b><code id="rotulo-vidro"></code></figcaption></figure>
+    <p id="espera">Trazendo a pintura da outra sala…</p>
+  </div>
+
+  <nav class="atos" aria-label="Atos"><ol id="atos"></ol></nav>
+
+  <script src="js/dados-cie.js?v=17"></script>
+  <script src="js/modelo-cor.js?v=17"></script>
+  <script src="js/pintura.js?v=17"></script>
+  <script src="js/natureza-morta.js?v=17"></script>
+  <script src="js/otica.js?v=17"></script>
+  <script src="js/palco.js?v=17"></script>
+  <script src="js/glossario.js?v=17"></script>
+  <script src="js/atos.js?v=17"></script>
+  <script src="js/prismas.js?v=17"></script>
+  <script src="../central-pwa-nav.js?v=1" defer></script>
+</body>
+</html>

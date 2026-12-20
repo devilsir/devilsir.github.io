@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f6f6f0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Afina · Piano e canto</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23183230'/%3E%3Cpath d='M8 14v4m5-10v16m6-13v10m5-7v4' stroke='%23ff916e' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./studio.css"></head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="12" fill="#163c36"/><path d="M9 16v6m6-13v20m7-17v14m6-10v6" stroke="#ff9975" stroke-width="3.6" stroke-linecap="round"/></svg>Afina</div>
+<nav aria-label="Seções"><button data-page="home">Início</button><button data-page="learn">Aprender</button><button data-page="sing" id="singTab">Estúdio</button><button data-page="catalog">Biblioteca</button><button data-page="history">Progresso</button></nav>
+<div class="row right"><span class="local">No dispositivo</span><button id="settings" aria-label="Configurações">Ajustes</button><button id="help" class="icon" aria-label="Ajuda"><i data-i="help"></i></button></div>
+</div></header>
+<main class="wrap">
+<section id="home">
+<div class="stage hero"><div><span class="over">Seu estúdio · prática local</span><h1>Da primeira nota<br>à sua música.</h1><p id="lastTitle">Comece com cinco notas no piano.</p><button class="accent" id="resume">Continuar de onde parei →</button></div>
+<div class="cover"><div id="cover"></div><button id="preview" class="ghost">▷ Ouvir a frase</button></div></div>
+<div class="cards actions"><button id="first"><b>01　 Aula de piano</b><span>Encontre o Dó central e toque.</span></button><button id="vocal"><b>02　 Treinar canto</b><span>Ouça, repita e acompanhe a voz.</span></button><button id="importHome"><b>03　 Importar música</b><span>Use um arquivo do dispositivo.</span></button></div>
+<div class="between section"><h2>Para praticar</h2><button data-go="learn">Ver trilhas →</button></div><div id="recent" class="cards"></div></section>
+<section id="learn" hidden><div class="title"><h1>Aprender</h1><button id="pianoTab">Piano livre e escalas</button></div><div id="courses"></div></section>
+<section id="catalog" hidden><div class="title"><h1>Biblioteca</h1><div class="controls"><button id="importLibrary" class="primary">Importar áudio</button><button id="projectOpen">Abrir projeto ou MIDI</button><input type="file" id="projectFile" accept=".mid,.midi,.json" hidden></div></div>
+<div class="controls filters"><input id="search" type="search" aria-label="Buscar" placeholder="Título, artista ou etiqueta"><select id="category" aria-label="Categoria"><option value="">Todas as origens</option><option>Local</option><option>Importação</option><option>Original</option><option>Lição</option><option>Projeto</option></select><select id="filetype" aria-label="Arquivo"><option value="">Todos os formatos</option></select><select id="status" aria-label="Estado"><option value="">Todas as análises</option><option>Ainda não analisado</option><option>Resultado estimado</option><option>Revisado</option><option>Arquivo indisponível</option><option>Composição original</option></select></div><p id="libraryNote" role="status"></p><div class="cards" id="shelves"></div></section>
+<section id="history" hidden><div class="title"><h1>Progresso</h1><button id="continue">Retomar prática</button></div><p>Compare tentativas com a mesma atividade, configuração e trecho. — indica medida indisponível.</p><div id="attempts"></div></section>
+<section id="piano" hidden>
+<div id="lesson" hidden><div class="between"><button data-go="learn">‹ Trilhas</button><h2 id="lessonName"></h2><span id="stepCount"></span></div>
+<p id="explain"></p><div class="study"><div><span class="over">Próxima nota</span><h2 id="cue"></h2><progress id="lessonFill" max="1" value="0"></progress><p id="lessonKeys"></p></div><div class="paper" id="lessonStaff"></div></div>
+<div class="controls"><button id="example">Ouvir exemplo</button><button id="demo">Demonstrar</button><button id="guided" class="primary">Passo a passo</button><button id="solo">Sozinho</button><button id="timed">No tempo</button>
+<select id="lessonSpeed" aria-label="Velocidade da aula"><option value="1">1×</option><option value=".8">0,8×</option><option value=".6">0,6×</option></select><select id="hand" aria-label="Mãos"><option value="both">Ambas</option><option value="R">Direita</option><option value="L">Esquerda</option></select><button id="againBar">Retomar compasso</button><button id="tapBeat">Bater pulso</button><button id="lessonMic">Microfone · uma nota</button><button id="lessonStudio">Abrir no Estúdio</button></div></div>
+<div class="title"><h1>Treino de piano</h1><div class="row">
+<select id="exercise" aria-label="Exercício"><option>Escala de Dó maior</option><option>Arpejo de Dó</option><option>Passos cromáticos</option><option>Toque livre</option></select>
+<button id="reset" class="icon" title="Recomeçar exercício" aria-label="Recomeçar exercício"><i data-i="reset"></i></button>
+</div></div>
+<div id="classic" class="stage practice">
+<div class="cue"><span class="over" id="cueLabel">Próxima nota</span><strong id="target">Dó4</strong><button class="ghost" id="listen"><i data-i="sound"></i>Ouvir nota</button></div>
+<div class="sequence"><div class="between"><span class="over">Sequência</span><span id="counter"></span></div>
+<div id="path"></div>
+<div class="between bottom"><span id="feedback" role="status">Toque a tecla destacada para começar.</span><span id="percent"></span></div>
+<div class="progress"><div id="fill"></div></div></div>
+</div>
+<div id="practiceFeedback"></div><div class="panel pianoBox">
+<div class="between toolbar"><div class="row"><h2>Teclado</h2><div class="row oct"><button id="down" aria-label="Descer oitava">−</button><span id="octave">Oitava 4</span><button id="up" aria-label="Subir oitava">+</button></div></div>
+<label class="row"><i data-i="sound"></i><input type="range" id="pVol" value="65" aria-label="Volume do piano"></label></div>
+<div id="keyboard" aria-label="Piano virtual"></div>
+<div class="between legend"><span><i data-i="keyboard"></i>Use as letras indicadas ou toque nas teclas.</span><label><input type="checkbox" id="hints" checked> Destacar nota</label></div><div class="controls"><label><input type="checkbox" id="namesOn" checked> Nomes nas teclas</label><button id="connectMidi">Conectar MIDI</button><select id="midi" aria-label="Entrada MIDI"><option>Sem MIDI</option></select><select id="channel" aria-label="Canal MIDI"><option value="0">Todos os canais</option></select><span id="midiStatus"></span></div>
+</div>
+</section>
+<section id="sing" hidden>
+<div class="title"><h1>Estúdio</h1><div class="row"><button id="library"><i data-i="list"></i>Biblioteca</button><button class="primary" id="upload"><i data-i="upload"></i>Importar áudio</button></div></div>
+<div class="studioGrid"><div class="rail"><button data-page-link="catalog">Minhas faixas</button><button data-page-link="learn">Aulas</button><button id="export">Projeto JSON</button><button id="exportMidi">MIDI</button><button id="exportXML">MusicXML</button><button id="exportText">Texto cifrado</button></div><div class="stage vocal">
+<div class="between track"><div><span class="over" id="source">Demonstração sintética</span><h2 id="song">Manhã de sol</h2></div>
+<div class="row pitch"><span>Tom</span><button id="lower" aria-label="Descer semitom">−</button><b id="tone">0 st</b><button id="higher" aria-label="Subir semitom">+</button></div></div>
+<div class="controls views"><button data-view="roll">Piano roll</button><button data-view="staff">Partitura</button><button data-view="lyrics">Cifra e letra</button><button data-view="diagram">Acordes</button></div>
+<div id="paper" class="paper" hidden></div><canvas id="roll" height="208" aria-label="Melodia ao longo do tempo e afinação do microfone"></canvas>
+<div class="controls options"><button id="priorBar" aria-label="Compasso anterior">‹</button><button id="nextBar" aria-label="Próximo compasso">›</button><button id="loopBar">Repetir</button><label><input type="number" value="1" min="1" max="12" id="bars"> comp.</label><label>Zoom <input type="range" min="70" max="200" value="100" id="zoom"></label>
+<label><input type="checkbox" checked id="follow"> Seguir</label><label><input type="checkbox" id="grand"> Duas pautas</label><label><input type="checkbox" checked id="fingers"> Dedos</label><label><input type="checkbox" id="karaoke"> Karaokê</label><label><input type="checkbox" id="names"> C/D/E</label></div></div><div class="between readings"><span>Alvo <b id="goal">—</b></span><span>Você <b id="mine">—</b></span><b id="result">Microfone desligado</b><span id="score">—</span><small id="rollHint">Barras mostram o alvo. Pontos mostram a voz. Linha fina indica estimativa e traços indicam incerteza.</small></div>
+</div>
+<div class="panel transport">
+<div class="row seek"><button id="play" class="primary" aria-label="Reproduzir"><i data-i="play"></i></button><button id="rewind" class="bare" aria-label="Voltar ao início"><i data-i="reset"></i></button><span id="now">0:00</span><input type="range" id="time" min="0" max="13" value="0" step=".01" aria-label="Posição"><span id="length">0:13</span><button id="mic"><i data-i="mic"></i><span>Ativar microfone</span></button></div>
+<div class="row" style="flex-wrap:wrap;margin-top:14px">
+<label>Velocidade <select id="speed"><option>0.60</option><option>0.75</option><option>0.80</option><option>0.90</option><option selected>1</option><option>1.10</option><option>1.25</option></select> ×</label>
+<label>Entrada <select id="count"><option value="0">Direta</option><option value="2">2 pulsos</option><option value="4">4 pulsos</option></select></label>
+<label>BPM <input type="number" id="bpm" min="30" max="260" value="60"></label>
+<label>Divisão <select id="division"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+<label>Clique <input id="clickVol" type="range" value="0"></label><span id="pulse"></span>
+<button id="phrase">Repetir frase</button><button id="markA">Marcar A</button><button id="markB">Marcar B</button>
+<label>Meu grave <input type="number" min="28" max="90" value="48" id="lowNote" aria-label="Nota grave confortável em MIDI"></label>
+<label>Meu agudo <input type="number" min="35" max="100" value="72" id="highNote" aria-label="Nota aguda confortável em MIDI"></label>
+<button id="suggest">Sugerir tom</button><span id="suggestion"></span>
+</div><div class="between repeat"><div class="row"><label class="row"><input type="checkbox" id="loop">Repetir</label>
+<label>De <input type="number" id="a" min="0" step=".1" value="0" aria-label="Início em segundos"></label>
+<label>até <input type="number" id="b" min="0" step=".1" value="13" aria-label="Fim em segundos"> s</label></div>
+<label>Atraso do microfone <input type="number" id="delay" min="0" max="800" step="10" value="80"> ms</label></div>
+<div class="mix"><label>Voz <input id="voice" type="range" value="75"></label><label>Base <input id="base" type="range" value="50"></label><label>Guia <input id="guide" type="range" value="0"></label></div>
+<label class="row" style="margin-top:18px;font-size:14px">Ao cantar<select id="practiceMode"><option value="music">Ouvir música</option><option value="silent">Treino silencioso</option><option value="turns">Ouça → repita</option></select></label><p id="tuner"></p><p id="info"></p><div id="message" role="status"></div><button id="resumeAudio" hidden>Retomar áudio</button>
+</div>
+<details class="panel" id="editor"><summary>Editar notas, letra e grade</summary>
+<p>Selecione no roll ou percorra as notas. Os tempos usam segundos da faixa. A revisão altera a guia e a pauta, preservando o áudio.</p>
+<div class="controls"><button id="prevNote">Anterior</button><span id="noteIndex"></span><button id="nextNote">Próxima</button>
+<label>Início <input type="number" step=".01" id="startNote"></label><label>Fim <input type="number" step=".01" id="endNote"></label><label>Nota MIDI <input type="number" id="midiNote"></label><span id="pitchLabel"></span>
+<label><input type="checkbox" id="snap"> Alinhar em semicolcheias</label>
+<button id="change" class="primary">Aplicar</button><button id="insert">Inserir</button><button id="cut">Cortar no cursor</button><button id="merge">Unir à próxima</button><button id="octMinus">− oitava</button><button id="octPlus">+ oitava</button><button id="removeNote">Apagar nota</button><button id="undo">Desfazer</button><button id="redo">Refazer</button><button id="restoreNotes">Restaurar estimativa</button><button id="setGrid">Usar BPM em 4/4</button></div>
+<label>Segundos, cifra opcional e sílaba ou linha<textarea id="words" rows="5" placeholder="0 [C]Vem&#10;1.5 [G]ver"></textarea></label><div class="controls"><input type="file" id="importText" accept=".txt,.cho"><button id="saveText">Salvar letra e cifra</button></div><p id="editMsg" role="status"></p></details>
+<div class="panel" id="takes"><div class="controls"><button id="record">● Gravar tentativa</button><span id="recordState">Gravação desligada</span><label>Balanço · voz / base <input id="balance" type="range" value="35"></label></div><div id="takeList"></div><div id="report"></div></div>
+<details class="panel" id="results"><summary>Notas, horários e desempenho</summary><p id="stats"></p><div class="scroll"><table><thead><tr><th>Nota</th><th>Início</th><th>Fim</th><th>Afinado</th><th>Acima</th><th>Abaixo</th></tr></thead><tbody id="notes"></tbody></table></div><button id="clear">Zerar avaliação</button></details>
+</section>
+</main>
+<dialog id="picker"><form id="files"><div class="between"><h2>Importar áudio</h2><button type="button" class="close" aria-label="Fechar">×</button></div><p id="slotName"></p>
+<label>Material<select id="kind"><option value="mix">Música completa · separar voz e base</option><option value="solo">Voz já isolada</option><option value="instrument">Instrumental sem voz</option><option value="light">Mix leve · sem separação</option><option value="pair">Voz e base em arquivos separados</option></select></label>
+<p id="method">Separação espectral experimental. Funciona melhor com base repetitiva. Instrumentos podem passar para a voz e notas repetidas podem sumir.</p>
+<label><span id="fileLabel">Música</span><input id="audio" type="file" accept="audio/*,.mp4,.webm,.m4a,.wav,.flac" required></label>
+<label id="second" hidden>Base sincronizada<input id="back" type="file" accept="audio/*,.mp4,.webm,.m4a,.wav,.flac"></label>
+<label>Extrair trecho em segundos · início <input id="cropA" type="number" min="0" max="360" step=".01" value="0"> fim <input id="cropB" type="number" min="0" max="360" step=".01" placeholder="Total"></label><p>Até 6 min e 65 MB por arquivo. Use áudio que possa utilizar. Nada é enviado.</p>
+<label class="row"><input type="checkbox" id="save" checked>Guardar nesta biblioteca local</label>
+<button class="primary wide">Analisar e praticar</button></form></dialog>
+<dialog id="shelf"><div class="between"><h2>Biblioteca</h2><button class="close" aria-label="Fechar">×</button></div><p>As faixas são analisadas ao clicar em Praticar. As importações ficam neste navegador.</p><div id="collection"></div></dialog>
+<dialog id="busy"><h2 id="task">Analisando</h2><progress id="progress" max="100"></progress><button id="cancel">Cancelar</button></dialog>
+<dialog id="meta"><form id="metaForm"><div class="between"><h2>Dados da faixa</h2><button type="button" class="close" aria-label="Fechar">×</button></div><label>Título<input required id="metaName"></label><label>Artista ou compositor<input id="metaArtist"></label><label>Etiqueta<input id="metaTag"></label><label>Tom informado<input id="metaKey"></label><button class="primary">Salvar</button></form></dialog>
+<dialog id="options"><div class="between"><h2>Configurações</h2><button class="close" aria-label="Fechar">×</button></div>
+<label>Entrada de áudio<select id="device"><option value="">Padrão do sistema</option></select></label>
+<button id="testMic">Testar microfone</button><meter id="meter" min="0" max="1" value="0"></meter><p id="signal">Microfone desligado</p>
+<p id="actual"></p><p id="outputStatus"></p><p id="micPermission"></p><button id="calibrate">Medir atraso com um clique sonoro</button><p id="diagnostics"></p>
+<label>Referência Lá4 (Hz) <input id="tuning" type="number" min="415" max="466" value="440"></label>
+<label>Tolerância <select id="level"><option value="70">Iniciante · 70 cents</option><option selected value="50">Intermediário · 50 cents</option><option value="20">Preciso · 20 cents</option><option value="0">Manual</option></select></label>
+<label>Manual (cents) <input type="number" id="tolerance" min="5" max="100" value="35"></label>
+<label><input type="checkbox" id="lite"> Modo leve · menos redesenhos</label>
+<label><input type="checkbox" id="echo" checked> Solicitar cancelamento de eco</label>
+<p>A entrada só é aberta por um botão. Ao mudar o dispositivo ou o cancelamento, ative o microfone novamente. Use o ajuste manual de atraso no Estúdio se necessário.</p></dialog>
+<dialog id="manual"><div class="between"><h2>Como praticar</h2><button class="close" aria-label="Fechar">×</button></div>
+<h3>Piano</h3><p>Toque a nota pedida com o mouse, os dedos ou as letras nas teclas. A mudança de oitava reinicia a sequência. Experimente o toque livre para montar acordes.</p>
+<h3>Canto</h3><p>Ouça a demonstração ou importe sua música. Em Ouvir música, o microfone não altera os volumes da voz, da base nem da guia. Em Treino silencioso, o som fica mudo apenas enquanto o microfone estiver ligado. O app tenta ignorar o som da música captado pelo microfone. Se houver vazamento, reduza o volume ou use fones. A linha vertical marca o tempo atual. O traço da sua voz aparece em verde quando afina, laranja acima e azul abaixo.</p>
+<p>O acerto admite até 50 cents (meio semitom). Silêncio, sinal incerto, pausas e bordas de notas ficam fora da conta. Aumente o atraso se sua voz aparecer tarde. A estimativa inicial é de 80 ms, além do atraso de saída informado pelo navegador.</p>
+<p>Mude o tom em semitons (st). Voz, base disponível, guia e avaliação acompanham a mudança. A avaliação reinicia a cada mudança de tom. Zere a base e o guia para ouvir só a voz. O microfone só é gravado ao clicar em Gravar tentativa. A barra de espaço pausa ou retoma fora de campos e botões. O transporte encerra a tentativa ao buscar, pausar ou voltar ao início do trecho.</p></dialog>
+<script type="module" src="./app.mjs"></script>
+</body></html>

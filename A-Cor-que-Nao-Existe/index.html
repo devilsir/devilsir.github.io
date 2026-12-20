@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>A Cor que Não Existe | Três salas sobre luz e cor</title>
+  <meta name="description" content="Escolha uma sala: um ateliê em que a luz muda a pintura sem mudar a tinta, uma mesa de prismas para dobrar, separar e somar a luz, ou um jogo que junta as duas em sete quadros.">
+  <meta name="theme-color" content="#0a0a09">
+  <link rel="canonical" href="https://devilsir.github.io/A-Cor-que-Nao-Existe/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="A Cor que Não Existe">
+  <meta property="og:description" content="A tinta é a mesma. A luz, não. Três salas interativas sobre luz e cor.">
+  <meta property="og:image" content="https://devilsir.github.io/A-Cor-que-Nao-Existe/capa.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fontes/cormorant-garamond-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/menu.css?v=17">
+</head>
+<body>
+  <noscript><p style="position:relative;z-index:99;padding:24px;background:#151514;color:#ecebe6">Esta obra precisa de JavaScript para calcular a luz. Ative-o no navegador e recarregue a página.</p></noscript>
+  <header class="topo">
+    <h1>Três salas sobre luz e cor</h1>
+    <label class="chave"><input type="checkbox" id="reduzido"><span>Movimento reduzido</span></label>
+  </header>
+  <main class="portas">
+    <a class="porta" href="atelie.html?entrar">
+      <div class="cena" id="cena-pintura" aria-hidden="true"><img src="assets/papoula-referencia.jpg" alt=""></div>
+      <div class="legenda"><strong>A Cor que <br>Não Existe</strong><span>Uma pintura e cinco lâmpadas. Mude a luz e descubra por que a mesma tinta parece outra.</span><em>Entrar no ateliê</em></div>
+    </a>
+    <a class="porta" href="prismas.html">
+      <div class="cena" aria-hidden="true"><canvas id="luz"></canvas><canvas id="vidro"></canvas></div>
+      <div class="legenda"><strong>A Sala <br>dos Prismas</strong><span>Sete atos, passo a passo: refração, branco, absorbância, RGB, alfa e Doppler.</span><em>Entrar na sala</em></div>
+    </a>
+    <a class="porta" href="galeria.html">
+      <div class="cena" aria-hidden="true"><img id="cena-galeria" src="assets/galeria-porta.jpg" alt=""></div>
+      <div class="legenda"><strong>A Galeria <br>Apagada</strong><span>O jogo. Sete quadros no escuro, e prismas, espelhos e corantes para acendê-los.</span><em>Jogar</em></div>
+    </a>
+  </main>
+  <div class="fenda" aria-hidden="true"></div>
+  <div class="aviso" id="aviso" hidden><span>Seu sistema pede menos movimento.</span><button type="button" id="ligar">Ligar mesmo assim</button></div>
+
+  <script src="js/dados-cie.js?v=17"></script>
+  <script src="js/modelo-cor.js?v=17"></script>
+  <script src="js/otica.js?v=17"></script>
+  <script src="js/palco.js?v=17"></script>
+  <script src="js/menu.js?v=17"></script>
+  <script src="../central-pwa-nav.js?v=1" defer></script>
+</body>
+</html>
