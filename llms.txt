@@ -9,6 +9,7 @@ Este catálogo contém apenas projetos públicos. Consulte a Central de Projetos
 
 ## Química, física e visualização
 
+- [O Afresco das Marés](https://devilsir.github.io/O-Afresco-das-Mares/): Um veio branco rasga o azul de um afresco à beira-mar. Examine a pintura com lupa e luz rasante, compare amostras virtuais com e sem sal e acompanhe a cristalização e a redissolução à medida que o volume de água muda. Registre suas evidências e escreva a legenda que vai acompanhar a obra na reabertura do salão.
 - [A Cor que Não Existe](https://devilsir.github.io/A-Cor-que-Nao-Existe/): Entre num ateliê vazio e troque a lâmpada sobre uma pintura. Compare a papoula, as folhas, o pano e a cerâmica sob cinco luzes, faça previsões e descubra por que a mesma tinta parece outra. Na Sala dos Prismas, dobre, separe e some a luz em sete atos. Na Galeria Apagada, jogue: leve a cada um dos sete quadros a luz que ele pede.
 - [Ciência em Cena](https://devilsir.github.io/Ciencia-em-Cena/): Ouça a formação de produtos numa partitura, coreografe o equilíbrio químico e dirija uma peça sobre a sensação de frio. Em três salas interativas, compare dados e defenda suas conclusões.
 

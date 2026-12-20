@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict'
+import {ajustarAgua,reiniciar} from '../js/modelo.mjs'
+import {recuperar,novo} from '../js/progresso.mjs'
+
+globalThis.matchMedia=()=>({matches:false})
+const p=novo()
+ajustarAgua(p,5)
+reiniciar(p)
+ajustarAgua(p,19)
+assert.equal(p.voltou,false)
+assert.equal(p.menor,5)
+ajustarAgua(p,10)
+ajustarAgua(p,11)
+assert.equal(p.voltou,false)
+ajustarAgua(p,0)
+ajustarAgua(p,5)
+assert(p.voltou && p.cicloMolhou)
+reiniciar(p)
+assert(p.voltou && !p.cicloMolhou)
+const antigo={ato:'lab',vistos:[3,3,3],previsao:'0',volume:9,menor:5,hipotese:'Veio',notas:['Teste','Anotação']}
+const atual=recuperar(antigo)
+for(const k in antigo)assert.deepEqual(atual[k],antigo[k])
+assert.equal(atual.cicloMolhou,false)
+const corrompido=recuperar({ato:'erro',vistos:[null,2,5],volume:-42,notas:['Mantida',23],zona:4,ritmo:'rápido',evidencias:['n',3,15]})
+assert.equal(corrompido.ato,'sala')
+assert.equal(corrompido.volume,0)
+assert.deepEqual(corrompido.vistos,[0,2,0])
+assert.deepEqual(corrompido.evidencias,[3])
+assert.deepEqual(corrompido.notas,['Mantida',''])
+assert.equal(corrompido.zona,0)
+assert.equal(corrompido.ritmo,1)
+console.log('OK · retomada anterior, dados inválidos, reinício e reumidificação')
