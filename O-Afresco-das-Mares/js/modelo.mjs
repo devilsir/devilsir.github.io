@@ -30,3 +30,10 @@ export function reiniciar(p){
   p.sentido=-1
   p.cicloMolhou=false
 }
+
+// Cada acionamento avança só até o próximo ponto de interesse.
+export function proximaParada({volume,sentido}){
+  if(volume===0)return 10
+  if(sentido===1&&volume<20)return volume<10?10:20
+  return volume>10?10:volume>5?5:0
+}

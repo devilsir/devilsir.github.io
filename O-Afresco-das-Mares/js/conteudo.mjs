@@ -20,4 +20,4 @@ export const limites = [
   ['Ainda não sabemos quando o veio surgiu.', 'A data está em aberto. A composição também permanece desconhecida, pois o sal do ensaio é fictício.'],
   ['Ainda não sabemos se o veio vai crescer.', 'O modelo não prevê o futuro da obra. Ele também não determina a origem nem a espécie química do material.']
 ]
-export const previsoes = ['Só o corpo com sal formará cristais.', 'Os dois corpos formarão cristais.', 'Nenhum deles formará cristais.']
+export const previsoes = ['Só a amostra B, com sal, formará cristais.', 'As duas amostras formarão cristais.', 'Nenhuma das amostras formará cristais.']

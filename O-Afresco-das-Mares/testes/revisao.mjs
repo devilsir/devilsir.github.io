@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import {ajustarAgua,reiniciar} from '../js/modelo.mjs'
+import {ajustarAgua,reiniciar,proximaParada} from '../js/modelo.mjs'
 import {recuperar,novo} from '../js/progresso.mjs'
+import {etapas,contagem} from '../js/guia.mjs'
 
 globalThis.matchMedia=()=>({matches:false})
 const p=novo()
@@ -28,5 +29,21 @@ assert.deepEqual(corrompido.vistos,[0,2,0])
 assert.deepEqual(corrompido.evidencias,[3])
 assert.deepEqual(corrompido.notas,['Mantida',''])
 assert.equal(corrompido.zona,0)
+assert.equal(atual.dividida,false)
+assert.equal(recuperar({...antigo,dividida:true}).dividida,true)
+const roteiro=novo()
+assert.deepEqual(etapas(roteiro).map(e=>e.aberta),[true,false,false])
+Object.assign(roteiro,{vistos:[3,3,3],hipotese:'Pistas',confianca:'Média',previsao:'0'})
+assert.equal(contagem(roteiro),6)
+assert.deepEqual(etapas(roteiro).map(e=>e.aberta),[true,true,false])
+for(const alvo of [10,5,0,10,20]){
+  assert.equal(proximaParada(roteiro),alvo)
+  ajustarAgua(roteiro,alvo)
+  assert.equal(etapas(roteiro)[2].aberta,roteiro.menor<10)
+}
+assert.equal(roteiro.voltou,true)
+for(const [volume,sentido,alvo] of [[0,-1,10],[10.1,-1,10],[4.9,-1,0],[5,1,10],[19.9,1,20],[20,1,10]]){
+  assert.equal(proximaParada({volume,sentido}),alvo)
+}
 assert.equal(corrompido.ritmo,1)
 console.log('OK · retomada anterior, dados inválidos, reinício e reumidificação')

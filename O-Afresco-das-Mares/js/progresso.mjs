@@ -1,12 +1,12 @@
 const chave = 'palacio.afresco.v1'
 export function novo(){
-  return {ato:'sala',retomar:'',face:false,cicloMolhou:false, vistos:[0,0,0], zona:0, luz:0, notas:['',''], hipotese:'', confianca:'', previsao:'', volume:20, sentido:-1, ritmo:1, menor:20, voltou:false, evidencias:[], leitura:'', limite:'', reduzido:matchMedia('(prefers-reduced-motion: reduce)').matches}
+  return {ato:'sala',retomar:'',face:false,dividida:false,cicloMolhou:false, vistos:[0,0,0], zona:0, luz:0, notas:['',''], hipotese:'', confianca:'', previsao:'', volume:20, sentido:-1, ritmo:1, menor:20, voltou:false, evidencias:[], leitura:'', limite:'', reduzido:matchMedia('(prefers-reduced-motion: reduce)').matches}
 }
 // Preserva o caderno anterior e descarta somente campos inválidos.
 export function recuperar(dados){
   const p=novo()
   if(!dados || typeof dados!=='object')return p
-  for(const k of ['face','reduzido','voltou','cicloMolhou'])if(typeof dados[k]==='boolean')p[k]=dados[k]
+  for(const k of ['face','dividida','reduzido','voltou','cicloMolhou'])if(typeof dados[k]==='boolean')p[k]=dados[k]
   if(typeof dados.hipotese==='string')p.hipotese=dados.hipotese.slice(0,300)
   for(let i=0;i<3;i++){
     if([0,1,2,3].includes(dados.vistos?.[i]))p.vistos[i]=dados.vistos[i]

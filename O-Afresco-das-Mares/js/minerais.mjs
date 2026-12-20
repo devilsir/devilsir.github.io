@@ -17,7 +17,7 @@ export function rede(c,W,H){
         if(d<perto){outro=perto;perto=d;t=p[2]}else if(d<outro)outro=d
       }
       const j=y*W+x
-      let z=(Math.sqrt(outro)-Math.sqrt(perto))*.65-1.95-1.05*Math.sin(x/36+y/24)
+      let z=(Math.sqrt(outro)-Math.sqrt(perto))*.65-2.85-1.05*Math.sin(x/36+y/24)
       altura[j]=Math.min(Y-87,z)
       tom[j]=t
     }
