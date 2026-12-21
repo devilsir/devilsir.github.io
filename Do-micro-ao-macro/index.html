@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ESCALA · Do Quark às Galáxias</title>
+  <meta name="description" content="Viagem 3D interativa contínua da menor partícula elementar já descoberta até a teia cósmica de galáxias." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="./assets/index-BfAbfx5T.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CVjXXIsl.css">
+  <script src="../central-pwa-nav.js?v=1" defer></script>
+</head>
+<body>
+  <!-- SVG Icon Sprite -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="mark" viewBox="0 0 28 28">
+      <!-- Original ESCALA emblem: nested concentric scale rings from quantum core to cosmic horizon -->
+      <circle cx="14" cy="14" r="10.2" fill="none" stroke="currentColor" stroke-width="1.35" stroke-dasharray="18 5 9 5" opacity="0.58" />
+      <circle cx="14" cy="14" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="14 4" opacity="0.86" />
+      <circle cx="14" cy="14" r="2.2" fill="#ffd29c" />
+      <path d="M14 2.2v3.2M25.8 14h-3.2" stroke="#ffd29c" stroke-width="1.5" stroke-linecap="round" />
+    </symbol>
+    <symbol id="ico-play" viewBox="0 0 24 24">
+      <path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor" />
+    </symbol>
+    <symbol id="ico-pause" viewBox="0 0 24 24">
+      <rect x="6.5" y="5.5" width="3.8" height="13" rx="1" fill="currentColor" />
+      <rect x="13.7" y="5.5" width="3.8" height="13" rx="1" fill="currentColor" />
+    </symbol>
+    <symbol id="ico-sound" viewBox="0 0 24 24">
+      <path d="M4 9.5h4.2L13.5 5v14l-5.3-4.5H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+      <path d="M17 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      <path d="M19.8 6a8.6 8.6 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.65" />
+    </symbol>
+    <symbol id="ico-help" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.7" />
+      <path d="M9.6 9.3a2.6 2.6 0 0 1 5 .8c0 1.7-2.4 2.1-2.4 3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      <circle cx="12.2" cy="17" r="1" fill="currentColor" />
+    </symbol>
+    <symbol id="ico-full" viewBox="0 0 24 24">
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="ico-layers" viewBox="0 0 24 24">
+      <path d="M12 4.5L3.5 9.2L12 13.9L20.5 9.2L12 4.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+      <path d="M3.5 13.4L12 18.1L20.5 13.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M3.5 17.3L12 22L20.5 17.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.6" />
+    </symbol>
+    <symbol id="ico-pulse" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3" fill="currentColor" />
+      <circle cx="12" cy="12" r="6.8" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.75" />
+      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.3" opacity="0.4" />
+    </symbol>
+    <symbol id="ico-reset" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+      <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+    </symbol>
+    <symbol id="ico-fly" viewBox="0 0 24 24">
+      <path d="M12 3l7.5 17-7.5-4-7.5 4L12 3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="ico-book" viewBox="0 0 24 24">
+      <path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v16.5H7.5A2.5 2.5 0 0 0 5 22V5.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+      <path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19" fill="none" stroke="currentColor" stroke-width="1.7" />
+    </symbol>
+  </svg>
+
+  <!-- Full-Viewport Interactive WebGL Scene -->
+  <canvas id="world" aria-label="Cena 3D interativa do micro ao macro. Arraste para orbitar, role para viajar pelas escalas."></canvas>
+
+  <!-- Subtle Initial Procedural Loader -->
+  <div id="loader">
+    <div class="loader-inner">
+      <svg class="loader-mark" viewBox="0 0 28 28"><use href="#mark"></use></svg>
+      <span>Construindo o cosmos procedural…</span>
+    </div>
+  </div>
+
+  <!-- Pointer-Pass-Through HUD -->
+  <div id="hud">
+    <header>
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 28 28"><use href="#mark"></use></svg>
+        <span class="wordmark">ESCALA</span>
+      </div>
+
+      <div class="scale-badge" aria-live="polite" title="Ordem de grandeza atual">
+        <span id="scale-readout">10⁻¹⁸ m</span>
+        <span class="sep">·</span>
+        <span id="scale-unit">attômetro</span>
+      </div>
+
+      <nav aria-label="Opções de visualização">
+        <button id="science-btn" type="button" class="pill top-pill" title="Notas científicas sobre as escalas">
+          <svg viewBox="0 0 24 24"><use href="#ico-book"></use></svg>
+          <span>Ciência</span>
+        </button>
+        <button id="mute" type="button" class="icon-btn" aria-pressed="false" title="Ativar trilha cósmica (M)">
+          <svg viewBox="0 0 24 24"><use href="#ico-sound"></use></svg>
+        </button>
+        <button id="help-btn" type="button" class="icon-btn" title="Como explorar (?)">
+          <svg viewBox="0 0 24 24"><use href="#ico-help"></use></svg>
+        </button>
+        <button id="full-btn" type="button" class="icon-btn" title="Tela cheia (F)">
+          <svg viewBox="0 0 24 24"><use href="#ico-full"></use></svg>
+        </button>
+      </nav>
+    </header>
+
+    <footer>
+      <div class="caption-row">
+        <div id="caption">
+          <h1 id="subject">Quark &amp; Espuma Quântica</h1>
+          <p id="detail">A menor partícula elementar já detectada vibra em um vácuo repleto de flutuações de energia.</p>
+        </div>
+        <div id="actions"></div>
+      </div>
+
+      <!-- Timeline Controls -->
+      <div class="controls">
+        <button id="play" type="button" class="play-btn" aria-label="Iniciar viagem" title="Iniciar / Pausar (Espaço)">
+          <svg viewBox="0 0 24 24"><use id="play-icon" href="#ico-play"></use></svg>
+        </button>
+        <span id="cur-time" class="timecode">0:00</span>
+
+        <div id="rail" role="slider" aria-label="Linha do tempo das escalas" tabindex="0">
+          <div class="track">
+            <div id="elapsed"></div>
+          </div>
+          <div id="markers"></div>
+          <div id="handle"></div>
+          <div id="bubble"></div>
+        </div>
+
+        <span id="tot-time" class="timecode">1:50</span>
+        <button id="index" type="button" class="icon-btn" title="Saltar para uma escala">
+          <svg viewBox="0 0 24 24"><use href="#ico-layers"></use></svg>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Scale Jump Drawer -->
+    <aside id="chapters" aria-label="Saltar para uma escala">
+      <div class="drawer-header">
+        <span>Escalas do Universo (22 etapas)</span>
+        <small>10⁻¹⁸ m → 10²⁶ m</small>
+      </div>
+      <div id="chapters-list"></div>
+    </aside>
+
+    <!-- Free-Flight Controls (shown only during Voar livre) -->
+    <div id="stick" aria-label="Direcional virtual de voo">
+      <div id="stick-knob"></div>
+    </div>
+    <button id="leave-fly" type="button" class="pill accent">
+      <span>Sair do voo</span>
+    </button>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="help-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="help-title">Como explorar</h2>
+        <button type="button" class="close-btn" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="shortcut-grid">
+          <div class="sc-row"><kbd>Scroll / Pinça</kbd><span>Viaja continuamente do micro ao macro</span></div>
+          <div class="sc-row"><kbd>Arrastar</kbd><span>Orbita livremente ao redor da escala atual</span></div>
+          <div class="sc-row"><kbd>Duplo clique</kbd><span>Aproxima para inspeção detalhada</span></div>
+          <div class="sc-row"><kbd>Clique no núcleo</kbd><span>Inspeciona prótons e nêutrons no Carbono-12</span></div>
+          <div class="sc-row"><kbd>Espaço</kbd><span>Inicia ou pausa o voo contínuo automático</span></div>
+          <div class="sc-row"><kbd>← / →</kbd><span>Salta para a escala anterior ou seguinte</span></div>
+          <div class="sc-row"><kbd>M</kbd><span>Liga ou desliga a trilha sonora procedural</span></div>
+          <div class="sc-row"><kbd>H</kbd><span>Oculta toda a interface (modo cinema)</span></div>
+          <div class="sc-row"><kbd>F</kbd><span>Alterna tela cheia</span></div>
+          <div class="sc-row"><kbd>WASD / Direcional</kbd><span>Navega livremente nas galáxias em Voar livre</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scientific Field Notes Modal -->
+  <div id="science-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="science-title">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h2 id="science-title">Notas Científicas · 44 Ordens de Grandeza</h2>
+        <button type="button" class="close-btn" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="science-intro">
+          Todas as geometrias, atmosferas, orbitais quânticos, galáxias e a teia cósmica são gerados proceduralmente em tempo real com Three.js e shaders GLSL. Em escalas subatômicas e astronômicas, cores e proporções relativas são representações artísticas baseadas em modelos físicos reais (CERN, NIST, NASA/ESA).
+        </p>
+        <div id="science-list"></div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

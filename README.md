@@ -61,11 +61,16 @@ O uso de IA varia entre os projetos e **não representa um processo exclusivamen
 
 O catálogo da [página inicial](https://devilsir.github.io/) reúne **42 projetos e experiências**: 38 no catálogo geral e 4 de acesso restrito. A relação abaixo segue os títulos e caminhos da página inicial do repositório. Os projetos sinalizados como **Em construção** mantêm o estado informado no portal.
 
-### Catálogo geral (38)
+### Catálogo geral (43)
 
 | Projeto | Área ou tipo | Descrição | Estado |
 | --- | --- | --- | --- |
 | [**Café Lab**](./animacoes/cafe_lab/) | Química | Simulador de preparo de café, extração, concentração, diluição e titulação. | Listado no catálogo |
+| [**Dentro de uma Gota de Vinho**](./gota-de-vinho/) | Fermentação em 3D | Sete filmes interativos em 3D acompanham as transformações do vinho, hidromel, cachaça, leite fermentado, kombucha, queijo e pão. Pause, avance por capítulos e explore as cenas para observar leveduras, culturas bacterianas e os produtos da fermentação. | Listado no catálogo |
+| [**ESCALA — Do Quark às Galáxias**](./Do-micro-ao-macro/) | Física, química e astronomia | Do quark à teia cósmica, viaje por 22 cenas em 3D. Use a linha do tempo para saltar entre escalas, girar as cenas e comparar ordens de grandeza: do átomo de carbono e do DNA à célula, ao Sistema Solar e às galáxias. | Listado no catálogo |
+| [**O Afresco das Marés**](./O-Afresco-das-Mares/) | Química e arte | Investigação de cristais de sal e solubilidade num afresco. | Listado no catálogo |
+| [**A Cor que Não Existe**](./A-Cor-que-Nao-Existe/) | Física e arte | Ateliê interativo sobre luz, cor, prismas e pigmentos. | Listado no catálogo |
+| [**Ciência em Cena**](./Ciencia-em-Cena/) | Ciências e arte | Experiências de cinética, equilíbrio e percepção térmica por meio de música, dança e teatro. | Listado no catálogo |
 | [**Da Terra ao Copo**](./Producao-de-bebidas/) | Química e Biologia | Simulador 3D de produção de bebidas, fermentação e controle de qualidade com laboratório virtual e gestão de vinícola. | Listado no catálogo |
 | [**Cargas & Atração**](./animacoes/cargas_atracao/) | Física | Simulador de eletrostática com cargas, forças, campos elétricos, indução e atrito. | Listado no catálogo |
 | [**Geometria Molecular 3D**](./animacoes/geometria-3d/) | Química | Visualização de estruturas moleculares, ângulos de ligação e pares de elétrons. | Listado no catálogo |

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#13090b">
+<title>Dentro de uma Gota de Vinho</title>
+<meta name="description" content="Sete filmes interativos em 3D sobre fermentação, do vinho ao pão.">
+<link rel="icon" href="gota.svg" type="image/svg+xml">
+<link rel="preload" as="image" crossorigin="anonymous" href="cantina.webp">
+<link rel="modulepreload" href="cenas/taca.js">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="stylesheet" href="estilo.css">
+  <script src="../central-pwa-nav.js?v=1" defer></script>
+</head>
+<body class="intro">
+<main id="film" aria-label="Dentro de uma Gota de Vinho">
+  <div id="stage" role="tabpanel">
+    <canvas id="world" aria-label="Taça de vinho na cantina"></canvas>
+    <img id="still" alt="" hidden>
+    <video id="backup" hidden muted playsinline preload="none" aria-label="Filme pré-renderizado"></video>
+  </div>
+  <div id="shade"></div>
+  <header class="ui">
+    <button id="notes" title="Notas científicas e créditos" aria-label="Notas científicas e créditos"><img src="gota.svg" alt=""><span>Notas científicas</span></button>
+    <nav id="modes" aria-label="Modo">
+      <button id="watch" aria-pressed="true"><i data-icon="movie"></i>Assistir</button>
+      <button id="explore" aria-pressed="false"><i data-icon="orbit"></i>Explorar</button>
+    </nav>
+    <div class="tools">
+      <button id="sound" aria-label="Ativar som (M)" title="Ativar som (M)"><i data-icon="mute"></i></button>
+      <button id="prefs" aria-label="Ajustes" title="Ajustes"><i data-icon="settings"></i></button>
+      <button id="fullscreen" aria-label="Tela cheia (F)" title="Tela cheia (F)"><i data-icon="full"></i></button>
+    </div>
+  </header>
+  <nav id="films" class="ui" role="tablist" aria-label="Filmes sobre fermentação"></nav>
+  <button id="resetView" class="ui" title="Recentrar câmera (R)" hidden><i data-icon="reset"></i>Recentrar</button>
+  <section id="hero" class="ui">
+    <div class="eyebrow">Uma viagem entre escalas</div>
+    <h1>Dentro de uma<br><em>Gota de Vinho</em></h1>
+    <button id="start"><span class="disc"><i data-icon="play"></i></span><span id="startText">Iniciar filme</span><small>01:12</small></button>
+  </section>
+  <button id="fullMotion" class="ui" hidden>Ativar animação completa</button>
+  <div id="context"><span id="scale"></span><strong id="formula"></strong></div>
+  <div id="spots"></div>
+  <aside id="detail" hidden><button id="dismiss" aria-label="Fechar detalhe"><i data-icon="close"></i></button><h2></h2><p></p></aside>
+  <div id="subtitle"><span></span></div>
+  <div class="ui" id="guidance"><span>Arraste para girar · Toque nos pontos</span><button id="out" aria-label="Afastar">−</button><button id="center" title="Recentrar" aria-label="Recentrar"><i data-icon="reset"></i></button><button id="in" aria-label="Aproximar">+</button><button id="resume"><i data-icon="play"></i>Retomar</button></div>
+  <footer class="ui">
+    <button id="play" aria-label="Reproduzir (Espaço)" title="Reproduzir (Espaço)"><i data-icon="play"></i></button>
+    <time id="current">00:00</time>
+    <div id="rail">
+      <div class="line"></div><div id="ticks"></div>
+      <input type="range" id="timeline" min="0" max="72" step=".01" value="0" aria-label="Linha do tempo">
+      <div id="chapters"></div><output id="preview" hidden aria-hidden="true"><img id="thumb" alt="" hidden><span id="previewTime"></span></output>
+    </div>
+    <time id="total">01:12</time>
+    <button id="cc" aria-pressed="true" aria-label="Legendas (C)" title="Legendas (C)"><i data-icon="cc"></i></button>
+    <button id="hide" aria-label="Ocultar controles (H)" title="Ocultar controles (H)"><i data-icon="eye"></i></button>
+  </footer>
+  <button id="reveal" aria-label="Mostrar controles (H)" title="Mostrar controles (H)" hidden><i data-icon="eyeOff"></i></button>
+  <span id="flat" hidden>Quadros ilustrados</span>
+  <div id="loading" role="status">Preparando a cena…</div>
+</main>
+<dialog id="settings" aria-labelledby="prefTitle">
+  <form method="dialog"><button aria-label="Fechar ajustes"><i data-icon="close"></i></button></form>
+  <h2 id="prefTitle">Ajustes</h2>
+  <label class="lineItem">Qualidade <select id="quality"><option value="auto">Auto</option><option value="low">Baixa</option><option value="high">Alta</option></select></label>
+  <label class="lineItem">Movimento reduzido<input type="checkbox" id="motion"></label>
+  <label class="lineItem">Legendas<input type="checkbox" checked id="captions"></label>
+  <label class="lineItem">Trilha sonora<input type="checkbox" id="music"></label>
+  <p id="choice"></p><button id="retry3d" hidden>Tentar novamente em 3D</button>
+  <button id="more">Notas científicas e créditos ↗</button>
+  <details><summary>Atalhos e gestos</summary>
+    <p>Espaço ou K reproduz e pausa. Use ← e → para voltar e avançar 5 s, os números de 1 a 4 para escolher capítulos e Início ou Fim para os extremos.</p>
+    <p>E alterna entre os modos. Em Assistir, arraste para girar. A roda do mouse, a pinça e as teclas + e − pausam e ajustam a distância. Ao retomar, a câmera volta ao percurso. Em Explorar, arraste ou use as setas para orbitar. R recentra. Esc volta ao filme.</p>
+    <p>M alterna o som, C as legendas, H os controles e F a tela cheia. Tab percorre os botões. Toque na cena para recuperar os controles.</p>
+  </details>
+</dialog>
+<dialog id="science" aria-labelledby="notesTitle">
+  <form method="dialog"><button aria-label="Fechar notas"><i data-icon="close"></i></button></form>
+  <h2 id="notesTitle">Notas científicas</h2>
+  <div id="notesBody"><p class="lead">Da cantina ao citoplasma, as mudanças de escala são ilustrações em 3D. O filme condensa momentos diferentes da história de um vinho.</p>
+  <h3>01 &nbsp; A gota</h3>
+  <p><b>Observação.</b> Ao entrar no líquido, a gota desloca a superfície e produz ondas. A luz muda de direção ao atravessar materiais diferentes.</p>
+  <p><b>Na cena.</b> A gota alongada, os reflexos e o impacto em câmera lenta são estilizados. O mergulho leva a um mosto em fermentação, em outro momento da produção.</p>
+  <a href="https://openstax.org/books/university-physics-volume-3/pages/1-3-refraction" target="_blank" rel="noopener">Refração da luz · OpenStax University Physics, 1.3 ↗</a>
+  <h3>02 &nbsp; A levedura</h3>
+  <p><b>Observação.</b> <i>Saccharomyces cerevisiae</i> é um fungo unicelular de poucos micrômetros. Um broto cresce na célula-mãe e pode se separar como célula-filha.</p>
+  <p><b>Na cena.</b> O crescimento leva segundos por condensação do tempo. As cores, as proporções e a transparência da parede ajudam a localizar estruturas como o vacúolo. A imagem é ilustrativa.</p>
+  <p><a href="https://comptes-rendus.academie-sciences.fr/biologies/articles/en/10.1016/j.crvi.2011.05.007/" target="_blank" rel="noopener">Morfologia e brotamento · Comptes Rendus Biologies ↗</a><br><a href="https://www.nigms.nih.gov/image-gallery/1092" target="_blank" rel="noopener">Micrografia de levedura · NIGMS ↗</a></p>
+  <h3>03 &nbsp; A fermentação</h3>
+  <p><b>Processo conhecido.</b> Pela glicólise, uma glicose dá origem a dois piruvatos. Cada um perde CO₂ e forma acetaldeído. A redução do acetaldeído pelo NADH forma etanol e regenera NAD⁺.</p>
+  <p class="equation">C₆H₁₂O₆ → 2 C₂H₅OH + 2 CO₂</p>
+  <p><b>Esquema.</b> As esferas marfim representam oxigênios. A cor dos carbonos identifica cada composto. O traçado omite hidrogênios, enzimas, cofatores e várias reações. A equação resume o balanço dos compostos principais. A glicose é um dos açúcares da uva.</p>
+  <a href="https://openstax.org/books/microbiology/pages/8-4-fermentation" target="_blank" rel="noopener">Fermentação alcoólica · OpenStax Microbiology, 8.4 ↗</a>
+  <h3>04 &nbsp; A bolha</h3>
+  <p><b>Observação.</b> Em um espumante aberto, o CO₂ dissolvido pode passar para pequenas bolsas de gás presas em partículas na taça. Muitas moléculas alimentam cada bolha que cresce e sobe. Um vinho tranquilo costuma ter pouca efervescência perceptível.</p>
+  <p><b>Na cena.</b> A luz pontilhada indica o transporte coletivo de gás. A bolha é ampliada e seu percurso é abreviado. A última gota retoma o enquadramento inicial.</p>
+  <a href="https://pubmed.ncbi.nlm.nih.gov/15826021/" target="_blank" rel="noopener">Efervescência em espumantes · G. Liger-Belair, 2005 ↗</a>
+  </div><h3>Imagem e som</h3>
+  <p>“Âmbar suspenso” é uma composição original sintetizada em Web Audio para esta obra. Cenário da cantina criado com IA. Geometrias, iluminação, animação e texturas celulares procedurais. Three.js r174 (MIT). Fontes Cormorant Garamond e Manrope (OFL).</p>
+</dialog>
+<script type="module" src="app.js"></script>
+</body></html>
