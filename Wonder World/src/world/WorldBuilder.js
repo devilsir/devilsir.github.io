@@ -1,7 +1,9 @@
+import { workshops, turnHand, matches, recordBeat, beatWindow, stepSequence } from "./WorkshopRules.js";
 import { createParkingCar, poseParkingCarTrunk, setParkingCarHeadlights } from "./ParkingCar.js";
 import { attachPickupModel } from "../ui/CatalogItemModels.js";
 import { createInteriorProp } from "./InteriorDressing.js";
-import { buildChestDetails, CHEST_OPEN_ANGLE, setChestLidOpen } from "./ChestDetails.js";
+import { buildChestDetails, buildSupplies } from "./ChestDetails.js";
+import { CHEST_OPEN_ANGLE, setHingeAngle, setChestLidOpen } from "./HingeMotion.js";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -34,12 +36,12 @@ export class WorldBuilder {
         prologue: new Vector3(0, 0.12, 6),
         lobby: new Vector3(0, 0.12, 49),
         gift: new Vector3(-15, 0.12, 61),
-        power: new Vector3(-18, 0.12, 91),
+        power: new Vector3(-17, 0.12, 106.2),
         hands: new Vector3(-15, 0.12, 110),
         eyes: new Vector3(15, 0.12, 110),
-        heart: new Vector3(-15, 0.12, 132),
-        feet: new Vector3(15, 0.12, 132),
-        auditorium: new Vector3(0, 0.12, 145),
+        heart: new Vector3(-16, 0.12, 135.5),
+        feet: new Vector3(14.25, 0.12, 129.7),
+        auditorium: new Vector3(0, 0.12, 146.25),
         elevator: new Vector3(0, 0.12, 177)
     };
     powerRestored = false;
@@ -88,7 +90,12 @@ export class WorldBuilder {
     heartValves = [0, 0, 0];
     heartPulses = [];
     feetProgress = 0;
-    feetSequence = [0, 2, 1, 3];
+    feetRound = 0;
+    workshopTime = 0;
+    handPivots = [];
+    eyeMirrors = [];
+    valveNeedles = [];
+    footLights = [];
     spotlightActivations = 0;
     auditoriumTriggerUsed = false;
     carHeadlightSets = [];
@@ -207,7 +214,7 @@ export class WorldBuilder {
             if (z >= 109 && z < 125) return "eyes";
             if (z >= 128 && z < 144) return "feet";
         }
-        return z < 61 ? "lobby" : z < 111.5 ? "main-corridor" : z < 144.5 ? "workshops" : z < 172 ? "auditorium" : "elevator";
+        return z < 54 ? "lobby" : z < 111.5 ? "main-corridor" : z < 144.5 ? "workshops" : z < 172 ? "auditorium" : "elevator";
     }
     isInsideShed() {
         const { x, z } = this.player.collider.position;
@@ -222,9 +229,9 @@ export class WorldBuilder {
             return;
         if (this.root.isEnabled(false) !== enabled)
             this.root.setEnabled(enabled);
-        const openAir = exterior && !this.isInsideShed();
-        if (this.exteriorRoot && this.exteriorRoot.isEnabled(false) !== openAir)
-            this.exteriorRoot.setEnabled(openAir);
+        // The parking lot stays visible through the open shed door.
+        if (this.exteriorRoot && this.exteriorRoot.isEnabled(false) !== exterior)
+            this.exteriorRoot.setEnabled(exterior);
         if (this.shedRoot && this.shedRoot.isEnabled(false) !== exterior)
             this.shedRoot.setEnabled(exterior);
         if (this.interiorRoot && this.interiorRoot.isEnabled(false) === exterior)
@@ -261,6 +268,7 @@ export class WorldBuilder {
             return;
         // Owned by campaign stepping, so pause and cinematics do not keep attacking.
         const dt = this.scene.metadata?.wonderWorldFrameSeconds ?? this.scene.getEngine().getDeltaTime() / 1000;
+        this.workshopTime += dt * 1000;
         for (const enemy of this.plushEnemies) enemy.update(dt);
         const playerPosition = this.player.collider.position;
         if (!this.auditoriumTriggerUsed && this.auditoriumOpened && playerPosition.z > 146 && Math.abs(playerPosition.x) < 10) {
@@ -269,8 +277,6 @@ export class WorldBuilder {
         }
         if (this.player.health <= 0) {
             this.player.health = 40;
-            const checkpoint = this.bodyDefeated ? this.checkpoints.elevator : this.auditoriumTriggerUsed ? this.checkpoints.auditorium : this.checkpoints.lobby;
-            this.player.teleport(checkpoint.clone());
             this.callbacks.onPlayerDamaged();
         }
     }
@@ -337,13 +343,13 @@ export class WorldBuilder {
             if (!this.torchTaken)
                 return meshPoint("improvised-torch-pickup", new Vector3(-27, 0.2, 25));
             if (!this.fuelTaken)
-                return meshPoint(`car-trunk-interaction-${this.fuelCarIndex}`, new Vector3(12, 0.2, 11.5));
+                return meshPoint(`car-trunk-interaction-${this.fuelCarIndex}`, new Vector3(12, 0.2, 11.5)).add(new Vector3(0,0,1.5));
             if (!this.fenceOpened)
                 return meshPoint("broken-fence-panel", new Vector3(20, 0.2, 31.5));
             return meshPoint("side-entrance-door", new Vector3(20, 0.2, 37.2));
         }
         if (objectiveId === "find-fuel")
-            return meshPoint(`car-trunk-interaction-${this.fuelCarIndex}`, new Vector3(12, 0.2, 11.5));
+            return meshPoint(`car-trunk-interaction-${this.fuelCarIndex}`, new Vector3(12, 0.2, 11.5)).add(new Vector3(0,0,1.5));
         if (objectiveId === "cross-fence")
             return meshPoint("broken-fence-panel", new Vector3(20, 0.2, 31.5));
         if (objectiveId === "reach-side-door")
@@ -351,28 +357,32 @@ export class WorldBuilder {
         if (["search-friends", "survive-plush", "restore-power"].includes(objectiveId)) {
             const pending = [];
             if (!this.panelKeyTaken)
-                pending.push(meshPoint("electrical-panel-key", new Vector3(-16, 1.2, 68.9)));
+                pending.push(new Vector3(-16, 0.12, 68.05));
             if (!this.crankTaken)
                 pending.push(meshPoint("soda-crank", new Vector3(19.7, 1.4, 71.3)));
             if (!this.cableTaken)
-                pending.push(meshPoint("maintenance-heavy-crate", new Vector3(-20, 0.7, 83)));
+                pending.push(new Vector3(-20, 0.12, 81.4));
             if (!this.fuseTaken)
-                pending.push(meshPoint("fuse-locker", new Vector3(-12.7, 1.8, 87.4)));
+                pending.push(new Vector3(-12.7, 0.12, 86.45));
             return nearest(pending, this.checkpoints.power);
         }
+        if (objectiveId === "repair-power-panel")
+            return this.checkpoints.power.clone();
         if (objectiveId === "solve-body-puzzles")
-            return this.nearestUnsolvedPuzzleCheckpoint();
+            return this.workshopTarget();
         if (objectiveId === "enter-auditorium")
-            return meshPoint("auditorium-door", new Vector3(0, 1.8, 137));
+            return new Vector3(0, 0.12, 147);
         if (objectiveId === "inspect-nose")
-            return meshPoint("body-nose", new Vector3(0, 1, 165));
+            return meshPoint("body-card", new Vector3(0, 1, 165));
         if (objectiveId === "unlock-underground")
             return meshPoint("body-card-reader", this.checkpoints.elevator);
         return null;
     }
     getGuideRoute(objectiveId) {
+        const { x, z } = this.player.collider.position;
+        if (objectiveId === "solve-body-puzzles" && !this.solvedPuzzles.has("feet")
+            && x >= 10.5 && x <= 18 && z >= 130.5 && z <= 138) return null;
         const targetByObjective = {
-            "wait-friends": new Vector3(0, 0.12, 18),
             "find-entry": new Vector3(-21.55, 0.12, 25.15),
             "find-fuel": new Vector3(12, 0.12, 11.5),
             "cross-fence": new Vector3(20, 0.12, 31.5),
@@ -381,7 +391,6 @@ export class WorldBuilder {
             "survive-plush": this.checkpoints.power,
             "restore-power": this.checkpoints.power,
             "repair-power-panel": this.checkpoints.power,
-            "solve-body-puzzles": this.nearestUnsolvedPuzzleCheckpoint(),
             "enter-auditorium": new Vector3(0, 0.12, 137),
             "defeat-body": this.checkpoints.auditorium,
             "inspect-nose": new Vector3(0, 0.12, 165),
@@ -395,8 +404,12 @@ export class WorldBuilder {
         const target = authoredTarget ?? this.interaction.getGuideTarget(objectiveId, roomTarget, 28) ?? roomTarget;
         const player = this.player.collider.position;
         if (!this.enteredWonderWorld) {
-            if (target.z >= 37)
+            if (target.z >= 37 && player.z < 31.5)
                 return [new Vector3(20, 0.12, 31.5), target.clone()];
+            if (this.isInsideShed())
+                return [new Vector3(-22, 0.12, 25), target.clone()];
+            if (objectiveId === "find-fuel" && player.x < -4 && player.z > 20)
+                return [new Vector3(1, 0.12, 22), new Vector3(10, 0.12, 14), target.clone()];
             return [target.clone()];
         }
         return this.buildInteriorGuideRoute(player, target);
@@ -407,7 +420,7 @@ export class WorldBuilder {
         const portals = [
             { bounds: [-25.2, -7.2, 54.7, 71.4], point: new Vector3(-3.65, y, 63) },
             { bounds: [7.2, 25.2, 54.5, 75.5], point: new Vector3(3.65, y, 65) },
-            { bounds: [-25.8, -8.1, 76.5, 96.2], point: new Vector3(-3.65, y, 86) },
+            { bounds: [-25.8, -8.1, 76.5, 95.2], point: new Vector3(-3.65, y, 86) },
             { bounds: [-25.8, -8.1, 95.4, 109.1], point: new Vector3(-3.65, y, 102) },
             { bounds: [-25.5, -6.8, 108.5, 125.5], point: new Vector3(-3.65, y, 117) },
             { bounds: [6.8, 25.5, 108.5, 125.5], point: new Vector3(3.65, y, 117) },
@@ -427,27 +440,47 @@ export class WorldBuilder {
             if (!previous || Vector3.Distance(previous, point) > 0.55)
                 route.push(point.clone());
         };
-        // The side entrance is an L-shaped hall. A straight guide line used to cut
-        // through the facade and disappear inside its walls.
-        if (player.x > 11.8 && player.z < 55) {
-            push(new Vector3(19.6, y, 44));
-            push(new Vector3(13.8, y, 50.8));
-            push(new Vector3(3.2, y, 51));
-        }
-        else {
-            const playerPortal = portalFor(player);
-            if (playerPortal) {
-                push(playerPortal);
-                push(new Vector3(0, y, playerPortal.z));
-            }
-            else if (Math.abs(player.x) > 4.1 && player.z < 61) {
-                push(new Vector3(0, y, 51));
-            }
-        }
+        const playerPortal = portalFor(player);
         const targetPortal = portalFor(target);
+        if (playerPortal && targetPortal && playerPortal.equals(targetPortal)) {
+            if (targetPortal.z === 63 && player.x >= -10.2 && player.z < 67.7)
+                return [new Vector3(-9.5, y, 68.1), target.clone()];
+            return [target.clone()];
+        }
+        // The lobby desk occupies x ±4 at z 51. Enter the turnstiles
+        // straight on, without sending the player back around a passed corner.
+        if (player.z < 54) {
+            const side = player.x < 0 ? -1 : 1;
+            if (player.x > 14.5) {
+                if (player.z < 49.5) push(new Vector3(17.5, y, 50.8));
+                push(new Vector3(13.8, y, 50.8));
+            }
+            if (player.z < 49.9 && Math.abs(player.x) < 4.7)
+                push(new Vector3(side * 5, y, 49.2));
+            if (player.x > 8) push(new Vector3(5.2, y, 50.9));
+            if (player.z < 52.45 || Math.abs(player.x) > 5.5)
+                push(new Vector3(side * 5, y, 52.7));
+            if (Math.abs(player.x) > 1.8 || player.z < 52.45)
+                push(new Vector3(0, y, 52.95));
+            push(new Vector3(0, y, 58));
+        }
+        else if (playerPortal) {
+            if (Math.abs(player.x) > 10)
+                push(new Vector3(Math.sign(player.x) * 9.5, y, playerPortal.z));
+            push(playerPortal);
+            push(new Vector3(0, y, playerPortal.z));
+        }
+        else if (player.z < 57 && Math.abs(player.x) > 0.9) {
+            push(new Vector3(0, y, 55.5));
+        }
         if (targetPortal) {
-            push(new Vector3(0, y, targetPortal.z));
-            push(targetPortal);
+            // Never reverse toward the corridor centre halfway across a connector.
+            const aligned = Math.abs(player.z - targetPortal.z) < 1.6 && Math.sign(player.x) === Math.sign(targetPortal.x);
+            if (!aligned) push(new Vector3(0, y, targetPortal.z));
+            if (!aligned || Math.abs(player.x) < 3) push(targetPortal);
+            // Approach the room on the connector axis before turning toward the object.
+            push(new Vector3(Math.sign(target.x) * 9.5, y, targetPortal.z));
+            if (targetPortal.z === 63) push(new Vector3(-9.5, y, 68.1));
             push(new Vector3(target.x, y, target.z));
             return route;
         }
@@ -468,16 +501,33 @@ export class WorldBuilder {
     getActivatedCheckpoints() {
         return [...this.activatedCheckpoints];
     }
-    restoreProgress(inventoryIds, solvedPuzzles, powerRestored, checkpoint = "", openedContainers = [], lootedContainers = [], activatedCheckpoints = []) {
+    restoreProgress(inventoryIds, solvedPuzzles, powerRestored, checkpoint = "", openedContainers = [], lootedContainers = [], activatedCheckpoints = [], stage, objectiveId, progress) {
         this.inventory.restore(inventoryIds, ITEM_CATALOG);
         this.powerRestored = powerRestored;
-        this.solvedPuzzles = new Set(solvedPuzzles);
+        this.solvedPuzzles = new Set(solvedPuzzles.filter(id => Object.hasOwn(workshops, id)));
+        for (const [id, readings] of [["hands", this.handsAngles], ["eyes", this.eyesAngles], ["heart", this.heartValves]]) {
+            const values = this.solvedPuzzles.has(id) ? workshops[id].target : progress?.[id];
+            readings.forEach((_, i) => readings[i] = values?.[i] ?? 0);
+        }
+        this.feetRound = progress?.feetRound ?? 0;
+        this.feetProgress = progress?.feetProgress ?? 0;
+        this.heartPulses.length = 0;
+        this.syncWorkshopVisuals();
+        const lever = this.scene.getMeshByName("electrical-main-lever");
+        if (lever) lever.rotation.z = powerRestored ? Math.PI : 0;
         this.openedLootContainers.clear();
         openedContainers.forEach((id) => this.openedLootContainers.add(id));
         this.lootedContainers.clear();
-        lootedContainers.forEach((id) => this.lootedContainers.add(id));
+        lootedContainers.forEach((id) => {
+            this.openedLootContainers.add(id);
+            this.lootedContainers.add(id);
+        });
         this.activatedCheckpoints.clear();
-        activatedCheckpoints.forEach((id) => this.activatedCheckpoints.add(id));
+        for (const id of activatedCheckpoints) {
+            this.activatedCheckpoints.add(id);
+            const beacon = this.scene.getMeshByName(`${id}-beacon`);
+            if (beacon) beacon.material = this.materials.emissive("checkpoint-active", new Color3(0.13, 0.84, 0.46), 1.3);
+        }
         const interiorCheckpoint = checkpoint === "chapter1-entry"
             || checkpoint === "electrical-restored"
             || checkpoint === "body-puzzles"
@@ -485,14 +535,14 @@ export class WorldBuilder {
             || checkpoint === "body-defeated"
             || checkpoint === "chapter2-transition"
             || checkpoint.startsWith("body-phase-");
-        this.enteredWonderWorld =
+        this.enteredWonderWorld = stage ? stage !== "prologue" :
             interiorCheckpoint
                 || powerRestored
                 || solvedPuzzles.length > 0
                 || inventoryIds.some((id) => ["panelKey", "fuse", "cable", "crank", "bodyCard", "bandage"].includes(id));
-        this.fenceOpened = this.enteredWonderWorld;
+        this.fenceOpened = this.enteredWonderWorld || objectiveId === "reach-side-door";
         const parkingGateHinge = this.scene.getTransformNodeByName("parking-gate-hinge");
-        if (parkingGateHinge) parkingGateHinge.rotation.y = this.fenceOpened ? -Math.PI / 2 : 0;
+        if (parkingGateHinge) setHingeAngle(parkingGateHinge, "y", this.fenceOpened ? -Math.PI / 2 : 0, false);
         this.sideDoorOpened = this.enteredWonderWorld;
         // The entrance closes behind the player; unlocked state and physical open
         // state are separate so continuing a save never leaves a wall-sized gap.
@@ -512,26 +562,31 @@ export class WorldBuilder {
         this.lockerOpened = this.fuseTaken;
         this.cableTaken = inventoryIds.includes("cable");
         this.crateMoved = this.cableTaken;
+        const crate = this.scene.getMeshByName("maintenance-heavy-crate");
+        if (crate) crate.position.x = this.crateMoved ? -16.8 : -20;
+        const hinge = this.scene.getTransformNodeByName("fuse-locker-hinge");
+        if (hinge) setHingeAngle(hinge, "y", this.lockerOpened ? 1.42 : 0, false);
+        this.scene.getMeshByName("fuse-locker-fuse-visual")?.setEnabled(this.lockerOpened && !this.fuseTaken);
         this.crankTaken = inventoryIds.includes("crank");
         this.bandageTaken = inventoryIds.includes("bandage");
         for (const [id, rig] of this.lootContainerRigs) {
             const opened = this.openedLootContainers.has(id);
             const looted = this.lootedContainers.has(id);
             if (rig.kind === "chest") setChestLidOpen(rig.hinge, opened, false);
-            else rig.hinge.rotation.copyFrom(opened ? rig.openRotation : Vector3.Zero());
-            rig.door.checkCollisions = !opened;
-            rig.contents.forEach((mesh) => mesh.setEnabled(opened && !looted));
+            else setHingeAngle(rig.hinge, "y", opened ? rig.openRotation.y : 0, false);
+            rig.contents.forEach((mesh) => mesh.setEnabled(!looted));
         }
         this.scene.getMeshByName("improvised-torch-pickup")?.setEnabled(!this.torchTaken);
         this.scene.getMeshByName("electrical-panel-key")?.setEnabled(!this.panelKeyTaken);
         this.scene.getMeshByName("visible-cable")?.setEnabled(this.crateMoved && !this.cableTaken);
         this.scene.getMeshByName("soda-crank")?.setEnabled(!this.crankTaken);
         this.scene.getMeshByName("maintenance-bandage")?.setEnabled(!this.bandageTaken);
-        const postBoss = inventoryIds.includes("bodyCard") || checkpoint === "body-defeated" || checkpoint === "body-card" || checkpoint === "chapter2-transition";
+        const preFight = ["search-friends","restore-power","survive-plush","repair-power-panel","solve-body-puzzles","enter-auditorium","defeat-body"].includes(objectiveId);
+        const postBoss = (!preFight && inventoryIds.includes("bodyCard")) || checkpoint === "body-defeated"
+            || checkpoint === "body-card" || checkpoint === "chapter2-transition";
         this.bodyDefeated = postBoss;
         this.auditoriumTriggerUsed = postBoss;
-        if (powerRestored)
-            this.enableFacilityLights(true);
+        this.enableFacilityLights(powerRestored);
         if (this.solvedPuzzles.size >= 4 && this.auditoriumDoor)
             this.openAuditorium();
     }
@@ -567,9 +622,9 @@ export class WorldBuilder {
             this.heartValves = [0, 0, 0];
             this.heartPulses = [];
         }
-        if (nearest === "feet")
-            this.feetProgress = 0;
-        this.ui.toast(`Puzzle ${nearest.toUpperCase()} reiniciado.`);
+        if (nearest === "feet") this.feetProgress = this.feetRound = 0;
+        this.syncWorkshopVisuals();
+        this.ui.toast(`${workshops[nearest].name} · mecanismo reiniciado.`);
     }
     damageArenaCover(severity) {
         const candidates = this.coverSeats.filter((seat) => (this.coverSeatDamage.get(seat.uniqueId) ?? 0) < 3);
@@ -956,6 +1011,7 @@ export class WorldBuilder {
         latch.isPickable = false;
         this.interaction.register(brokenPanel, {
             highlightMesh: latch,
+            enabled: () => !this.fenceOpened,
             prompt: () => this.inventory.has("torch") && this.inventory.has("fuel") ? "[E] ABRIR O PORTÃO DANIFICADO" : "A ESTRUTURA ESTÁ PRESA E É DIFÍCIL ENXERGAR",
             maxDistance: 2.05,
             contextHint: () => !this.inventory.has("torch")
@@ -977,7 +1033,7 @@ export class WorldBuilder {
                 }
                 if (!this.fenceOpened) {
                     this.fenceOpened = true;
-                    hinge.rotation.y = -Math.PI / 2;
+                    setHingeAngle(hinge, "y", -Math.PI / 2);
                     this.audio.impact(0.75);
                     this.objective.set("reach-side-door", "ALCANCE A ENTRADA LATERAL.");
                 }
@@ -1095,7 +1151,7 @@ Pressione E novamente ou Esc para fechar.`);
                         this.fire.addFuel(72);
                         this.audio.pickup();
                         showTrunkText("COMBUSTÍVEL ENCONTRADO", "Você retirou o galão. O combustível foi adicionado à tocha.");
-                        this.objective.set("cross-fence", "ATRAVESSE A SEÇÃO DANIFICADA DA CERCA.");
+                        this.updateEntryObjective();
                         return;
                     }
                     const alreadyEmpty = index === this.fuelCarIndex && this.fuelTaken;
@@ -1186,11 +1242,21 @@ Pressione E novamente ou Esc para fechar.`);
             }
         });
     }
+    updateEntryObjective() {
+        if (!this.torchTaken)
+            this.objective.set("find-entry", "PEGUE A TOCHA NA ENTRADA DO GALPÃO À ESQUERDA.");
+        else if (!this.fuelTaken)
+            this.objective.set("find-fuel", "PROCURE COMBUSTÍVEL NO BAGAGEIRO DA PERUA AZUL.");
+        else if (!this.fenceOpened)
+            this.objective.set("cross-fence", "ACENDA A TOCHA E ABRA O PORTÃO DANIFICADO.");
+        else
+            this.objective.set("reach-side-door", "ALCANCE A ENTRADA LATERAL.");
+    }
     createTorchPickup() {
         const torch = MeshBuilder.CreateCylinder("improvised-torch-pickup", { height: 1.05, diameter: 0.1, tessellation: 8 }, this.scene);
         // Place it near the open side of the maintenance shed instead of behind its
         // wall collider, where the interaction ray could never reach it reliably.
-        torch.position = new Vector3(-21.55, 0.72, 25.15);
+        torch.position = new Vector3(-21.55, 0.56, 25.15);
         torch.rotation.z = 0.36;
         torch.rotation.y = -0.24;
         torch.material = this.materials.get("wood", 0);
@@ -1220,7 +1286,7 @@ Pressione E novamente ou Esc para fechar.`);
                 this.inventory.add(ITEM_CATALOG.torch);
                 this.audio.pickup();
                 torch.setEnabled(false);
-                this.objective.set("find-fuel", "ENCONTRE COMBUSTÍVEL EM UM VEÍCULO ABANDONADO.");
+                this.updateEntryObjective();
             }
         });
     }
@@ -1229,9 +1295,11 @@ Pressione E novamente ou Esc para fechar.`);
         // Each room now exposes only the doorway that actually connects to the route.
         // The old helper cut a full-height hole into all four walls of every room,
         // producing floating panels, accidental exits and large visible gaps.
-        this.createRoomShell("lobby-shell", new Vector3(0, 0, 51), 28, 19, 6, "tile", true, ["north", "east"]);
-        const sideHallFloor = MeshBuilder.CreateBox("side-hall-floor", { width: 9, height: 0.2, depth: 14 }, this.scene);
-        sideHallFloor.position = new Vector3(17.8, -0.055, 45.5);
+        // End the lobby before the side rooms. Its old north wall cut through
+        // the shop shelves and dining tables, with two floors at the same height.
+        this.createRoomShell("lobby-shell", new Vector3(0, 0, 47.75), 28, 12.5, 6, "tile", true, ["north", "east"], 51);
+        const sideHallFloor = MeshBuilder.CreateBox("side-hall-floor", { width: 8.3, height: 0.2, depth: 14 }, this.scene);
+        sideHallFloor.position = new Vector3(18.15, -0.055, 45.5);
         sideHallFloor.material = this.materials.floor("concrete", 0);
         sideHallFloor.isVisible = true;
         sideHallFloor.visibility = 1;
@@ -1271,7 +1339,7 @@ Pressione E novamente ou Esc para fechar.`);
         sealedEntrance.position.z = 38.5;
         this.createRoomShell("gift-shell", new Vector3(-16, 0, 63), 17, 16, 5.5, "wood", true, ["east"]);
         this.createRoomShell("food-shell", new Vector3(16, 0, 65), 17, 20, 5.5, "tile", true, ["west"]);
-        this.createCorridor("main-corridor", new Vector3(0, 0, 84), 8, 55, "concrete", {
+        this.createCorridor("main-corridor", new Vector3(0, 0, 82.75), 8, 57.5, "concrete", {
             left: [63, 86, 102],
             right: [65]
         });
@@ -1286,7 +1354,7 @@ Pressione E novamente ou Esc para fechar.`);
         this.createRoomShell("eyes-shell", new Vector3(16, 0, 117), 18, 16, 6, "concrete", true, ["west"]);
         this.createRoomShell("heart-shell", new Vector3(-16, 0, 136), 18, 16, 6, "tile", true, ["east"]);
         this.createRoomShell("feet-shell", new Vector3(16, 0, 136), 18, 16, 6, "metal", true, ["west"]);
-        this.createCorridor("auditorium-approach", new Vector3(0, 0, 136), 9, 23, "concrete", {
+        this.createCorridor("auditorium-approach", new Vector3(0, 0, 134.5), 9, 20, "concrete", {
             left: [136],
             right: [136]
         });
@@ -1370,7 +1438,7 @@ Pressione E novamente ou Esc para fechar.`);
         });
         for (let i = 0; i < 4; i += 1) {
             const turnstile = MeshBuilder.CreateCylinder(`turnstile-${i}`, { height: 1.1, diameter: 0.22, tessellation: 8 }, this.scene);
-            turnstile.position = new Vector3(-4.5 + i * 3, 0.55, 57);
+            turnstile.position = new Vector3(-3.45 + i * 2.3, 0.55, 57);
             turnstile.material = this.materials.get("metal", 0);
             turnstile.checkCollisions = true;
         }
@@ -1391,7 +1459,7 @@ Pressione E novamente ou Esc para fechar.`);
     createGiftShop() {
         for (let row = 0; row < 3; row += 1) {
             for (let column = 0; column < 3; column += 1) {
-                const shelf = MeshBuilder.CreateBox(`gift-shelf-${row}-${column}`, { width: 3.2, height: 2.3, depth: 0.65 }, this.scene);
+                const shelf = MeshBuilder.CreateBox(`gift-shelf-${row}-${column}`, { width: 2.8, height: 2.3, depth: 0.65 }, this.scene);
                 shelf.position = new Vector3(-20 + column * 4, 1.15, 58.7 + row * 4.2);
                 shelf.material = this.materials.get("wood", row + column);
                 shelf.checkCollisions = true;
@@ -1505,6 +1573,7 @@ Pressione E novamente ou Esc para fechar.`);
         cablePlugB.position = new Vector3(-0.52, 0, 0);
         cablePlugB.material = this.materials.get("plastic", 0);
         this.interaction.register(crate, {
+            enabled: () => !this.crateMoved,
             prompt: () => this.crateMoved ? "CAIXOTE MOVIDO" : "[E] EMPURRAR O CAIXOTE",
             contextHint: () => this.crateMoved ? "O cabo agora está visível no chão." : "Parece haver algo escondido atrás dele.",
             onInteract: () => {
@@ -1544,13 +1613,16 @@ Pressione E novamente ou Esc para fechar.`);
             part.parent = lockerRoot;
             part.position.copyFrom(position);
             part.material = material;
-            part.checkCollisions = true;
+            part.checkCollisions = false;
             part.isPickable = false;
             return part;
         };
-        createLockerPart("fuse-locker-back", { width: 2.2, height: 3.5, depth: 0.14 }, new Vector3(0, 1.75, 0.49));
-        createLockerPart("fuse-locker-left", { width: 0.14, height: 3.5, depth: 1.1 }, new Vector3(-1.03, 1.75, 0));
-        createLockerPart("fuse-locker-right", { width: 0.14, height: 3.5, depth: 1.1 }, new Vector3(1.03, 1.75, 0));
+        const lockerBody = createLockerPart("fuse-locker-collider", { width: 2.2, height: 3.5, depth: 1.16 }, new Vector3(0, 1.75, -0.02));
+        lockerBody.isVisible = false;
+        lockerBody.checkCollisions = true;
+        createLockerPart("fuse-locker-back", { width: 1.92, height: 3.22, depth: 0.14 }, new Vector3(0, 1.75, 0.49));
+        createLockerPart("fuse-locker-left", { width: 0.14, height: 3.22, depth: 1.1 }, new Vector3(-1.03, 1.75, 0));
+        createLockerPart("fuse-locker-right", { width: 0.14, height: 3.22, depth: 1.1 }, new Vector3(1.03, 1.75, 0));
         createLockerPart("fuse-locker-top", { width: 2.2, height: 0.14, depth: 1.1 }, new Vector3(0, 3.43, 0));
         createLockerPart("fuse-locker-bottom", { width: 2.2, height: 0.14, depth: 1.1 }, new Vector3(0, 0.07, 0), lockerInterior);
         createLockerPart("fuse-locker-shelf", { width: 1.95, height: 0.1, depth: 0.86 }, new Vector3(0, 1.38, 0.04), lockerInterior);
@@ -1561,7 +1633,7 @@ Pressione E novamente ou Esc para fechar.`);
         lockerDoor.parent = lockerHinge;
         lockerDoor.position = new Vector3(1.025, 1.75, 0);
         lockerDoor.material = lockerMaterial;
-        lockerDoor.checkCollisions = true;
+        lockerDoor.checkCollisions = false;
         const lockerHandle = MeshBuilder.CreateBox("fuse-locker-handle", { width: 0.14, height: 0.52, depth: 0.14 }, this.scene);
         lockerHandle.parent = lockerDoor;
         lockerHandle.position = new Vector3(0.75, 0, -0.12);
@@ -1574,14 +1646,20 @@ Pressione E novamente ou Esc para fechar.`);
         fuseVisual.material = this.materials.solid("fuse-locker-fuse-material", new Color3(0.78, 0.66, 0.34), 0.38, 0.18);
         attachPickupModel(fuseVisual,"fuse",this.materials,.73);
         fuseVisual.setEnabled(false);
-        this.interaction.register(lockerDoor, {
+        const lockerHotspot = MeshBuilder.CreateBox("fuse-locker-interaction", { width: 2, height: 3.3, depth: 0.2 }, this.scene);
+        lockerHotspot.parent = lockerRoot;
+        lockerHotspot.position.set(0, 1.75, -0.6);
+        lockerHotspot.visibility = 0;
+        this.interaction.register(lockerHotspot, {
+            highlightMesh: lockerDoor,
+            sightRoot: lockerRoot,
+            enabled: () => !this.fuseTaken,
             prompt: () => this.lockerOpened ? (this.fuseTaken ? "[E] EXAMINAR ARMÁRIO VAZIO" : "[E] RETIRAR O FUSÍVEL") : "[E] ABRIR ARMÁRIO EMPERRADO",
             maxDistance: 4.6,
             onInteract: () => {
                 if (!this.lockerOpened) {
                     this.lockerOpened = true;
-                    lockerHinge.rotation.y = -1.42;
-                    lockerDoor.checkCollisions = false;
+                    setHingeAngle(lockerHinge, "y", 1.42);
                     fuseVisual.setEnabled(!this.fuseTaken);
                     this.audio.impact(0.55);
                     return;
@@ -1645,17 +1723,61 @@ Pressione E novamente ou Esc para fechar.`);
                 this.audio.startInteriorHum();
                 this.ui.showSubtitle("Gravação institucional", "Braços para abraçar. Pernas para correr. Olhos para enxergar. Um corpo perfeito para brincar.", 7200);
                 this.audio.playVoiceLikeLine(4.8);
-                this.objective.set("solve-body-puzzles", "ATIVE AS QUATRO PARTES DO CORPO PARA ABRIR O AUDITÓRIO. (0/4)");
+                this.updateWorkshopObjective();
                 this.callbacks.onPowerRestored();
             }
         });
     }
+    workshopProgress() {
+        return {
+            hands: [...this.handsAngles], eyes: [...this.eyesAngles], heart: [...this.heartValves],
+            feetRound: this.feetRound, feetProgress: this.feetProgress
+        };
+    }
+    updateWorkshopObjective() {
+        const pending = Object.keys(workshops).filter(id => !this.solvedPuzzles.has(id));
+        if (!pending.length) {
+            this.openAuditorium();
+            this.objective.set("enter-auditorium", "ENTRE NO AUDITÓRIO.");
+            return;
+        }
+        this.objective.set("solve-body-puzzles", `ATIVADAS ${4-pending.length}/4 · FALTAM ${pending.map(id => workshops[id].name).join(", ")}`);
+    }
+    workshopTarget() {
+        const p = this.player.collider.position;
+        const room = this.interiorEnvironmentAt(p.x, p.z);
+        const pending = Object.keys(workshops).filter(id => !this.solvedPuzzles.has(id));
+        const id = pending.includes(room) ? room : pending.sort((a,b) =>
+            Vector3.DistanceSquared(p, this.checkpoints[a]) - Vector3.DistanceSquared(p, this.checkpoints[b]))[0];
+        if (!id) return this.checkpoints.auditorium.clone();
+        // Stay on the current station until its setting is right. Leave the
+        // memory sequence to the player instead of revealing each step.
+        if (id === "feet") return new Vector3(14.25, 0.12, 134.25);
+        const readings = id === "hands" ? this.handsAngles : id === "eyes" ? this.eyesAngles : this.heartValves;
+        const order = id === "hands" ? [0, 3, 1, 2] : [0, 1, 2];
+        const index = order.find(i => readings[i] !== workshops[id].target[i]);
+        if (index === undefined) return new Vector3(-16, 0.12, 134.1);
+        if (id === "hands") return new Vector3(-22 + index * 4, 0.12, 122.4);
+        if (id === "eyes") return new Vector3(12 + index * 4, 0.12, 119.1 + (index % 2) * 2.2);
+        return new Vector3(-20 + index * 4, 0.12, 140.8);
+    }
+    syncWorkshopVisuals() {
+        this.handPivots.forEach((pivot, i) => pivot.rotation.z = this.handsAngles[i] * Math.PI / 2);
+        this.eyeMirrors.forEach((mirror, i) => mirror.rotation.y = this.eyesAngles[i] * Math.PI / 4);
+        this.valveNeedles.forEach((needle, i) => needle.rotation.z = -this.heartValves[i] * Math.PI / 2);
+        const completed = stepSequence(this.feetRound).slice(0, this.feetProgress);
+        this.footLights.forEach((light, i) => {
+            light.material = completed.includes(i) || this.solvedPuzzles.has("feet")
+                ? this.materials.emissive("foot-ready", new Color3(0.17, 0.88, 0.58), 1)
+                : this.materials.emissive("foot-idle", new Color3(0.94, 0.47, 0.1), 0.65);
+        });
+    }
     createHandsPuzzle() {
-        this.createTextSign("hands-title", "MÃOS · APERTE COMO NÓS", new Vector3(-16, 4.6, 124.7), 7.5, 1.2, new Color3(0.45, 0.13, 0.08));
-        const target = [1, 3, 2, 0];
+        this.createTextSign("hands-title", "MÃOS · AS PONTAS MOVEM AS VIZINHAS", new Vector3(-16, 5.23, 124.7), 12, 1.0, new Color3(0.45, 0.13, 0.08));
         for (let i = 0; i < 4; i += 1) {
             const pivot = new TransformNode(`hand-pivot-${i}`, this.scene);
-            pivot.position = new Vector3(-20.5 + i * 3, 2.1, 123.5);
+            pivot.position = new Vector3(-22 + i * 4, 2.1, 123.5);
+            this.handPivots.push(pivot);
             const palm = MeshBuilder.CreateBox(`hand-palm-${i}`, { width: 1.2, height: 1.4, depth: 0.35 }, this.scene);
             palm.parent = pivot;
             palm.material = this.materials.get("metal", i);
@@ -1667,35 +1789,42 @@ Pressione E novamente ou Esc para fechar.`);
                 segment.material = this.materials.get("metal", i);
             }
             this.interaction.register(palm, {
+                maxDistance: 2.15,
                 prompt: () => this.solvedPuzzles.has("hands") ? "MECANISMO DAS MÃOS ATIVO" : `[E] AJUSTAR MÃO ${i + 1}`,
-                contextHint: () => `Mão ${i + 1}: posição ${this.handsAngles[i] ?? 0} de 0–3. Alvo: ${target[i]}.`,
+                contextHint: () => this.solvedPuzzles.has("hands") ? "" : `Painel  ${this.handsAngles.join(" · ")}   /   Meta  1 · 3 · 2 · 0\n${i === 0 || i === 3 ? "Esta ponta gira também a mão ao lado." : "Esta mão gira sozinha."} Após 3, volta a 0.`,
                 onInteract: () => {
                     if (!this.powerRestored || this.solvedPuzzles.has("hands")) {
                         if (!this.powerRestored)
                             this.ui.toast("O mecanismo não tem energia.");
                         return;
                     }
-                    this.handsAngles[i] = ((this.handsAngles[i] ?? 0) + 1) % 4;
-                    pivot.rotation.z = (this.handsAngles[i] ?? 0) * (Math.PI / 2);
+                    turnHand(this.handsAngles, i);
+                    this.syncWorkshopVisuals();
                     this.audio.impact(0.23);
-                    if (this.handsAngles.every((value, index) => value === target[index]))
+                    if (matches("hands", this.handsAngles))
                         this.solvePuzzle("hands");
                 }
             });
         }
-        this.createTextSign("hands-clue", `POSIÇÕES: ${target.join(" · ")}`, new Vector3(-16, 2.3, 125.1), 8, 0.8, new Color3(0.3, 0.25, 0.18));
+        this.createTextSign("hands-clue", "1    ·    3    ·    2    ·    0", new Vector3(-16, 4.26, 124.69), 7.5, 0.8, new Color3(0.3, 0.25, 0.18));
     }
     createEyesPuzzle() {
         this.createTextSign("eyes-title", "OLHOS · VEJA O QUE ELES VEEM", new Vector3(16, 4.6, 124.7), 7.8, 1.2, new Color3(0.17, 0.32, 0.38));
-        const targets = [1, 2, 3];
+
         for (let i = 0; i < 3; i += 1) {
             const mirror = MeshBuilder.CreateBox(`eye-mirror-${i}`, { width: 2.0, height: 2.4, depth: 0.14 }, this.scene);
             mirror.position = new Vector3(12 + i * 4, 2.1, 120.5 + (i % 2) * 2.2);
+            this.eyeMirrors.push(mirror);
             mirror.material = this.materials.get("glass", i);
+            const strip = MeshBuilder.CreateBox(`mirror-rim-${i}`, {width: 2, height: 0.09, depth: 0.17}, this.scene);
+            strip.parent = mirror;
+            strip.position.y = 1.2;
+            strip.material = this.materials.emissive("optical-rim", new Color3(0.27, 0.69, 0.81), 0.8);
             mirror.checkCollisions = true;
             this.interaction.register(mirror, {
+                maxDistance: 2.1,
                 prompt: () => this.solvedPuzzles.has("eyes") ? "FEIXE ÓPTICO ESTÁVEL" : `[E] GIRAR ESPELHO ${i + 1}`,
-                contextHint: () => `Espelho ${i + 1}: posição ${this.eyesAngles[i] ?? 0} de 0–3. Alvo: ${targets[i]}.`,
+                contextHint: () => this.solvedPuzzles.has("eyes") ? "" : `${this.eyesAngles.map(v => v * 45 + "°").join(" · ")}   /   Giro de 45°\nCentro em ângulo reto. Extremos diferentes somam 180°. O menor fica à esquerda.`,
                 onInteract: () => {
                     if (!this.powerRestored || this.solvedPuzzles.has("eyes")) {
                         if (!this.powerRestored)
@@ -1705,24 +1834,32 @@ Pressione E novamente ou Esc para fechar.`);
                     this.eyesAngles[i] = ((this.eyesAngles[i] ?? 0) + 1) % 4;
                     mirror.rotation.y = (this.eyesAngles[i] ?? 0) * (Math.PI / 4);
                     this.updateEyeBeams();
-                    if (this.eyesAngles.every((value, index) => value === targets[index]))
+                    if (matches("eyes", this.eyesAngles))
                         this.solvePuzzle("eyes");
                 }
             });
         }
-        this.createTextSign("eyes-clue", `POSIÇÕES: ${targets.join(" · ")}`, new Vector3(16, 2.35, 125.1), 5.5, 0.9, new Color3(0.7, 0.65, 0.45));
+        this.createTextSign("eyes-clue", "MENOR  ·  90°  ·  MAIOR", new Vector3(16, 3.65, 124.7), 7, 0.6, new Color3(0.1, 0.21, 0.23));
     }
     createHeartPuzzle() {
         this.createTextSign("heart-title", "CORAÇÃO · MANTENHA O RITMO", new Vector3(-16, 4.6, 143.7), 7.2, 1.2, new Color3(0.55, 0.05, 0.04));
-        const targets = [2, 1, 3];
+
         for (let i = 0; i < 3; i += 1) {
             const valve = MeshBuilder.CreateTorus(`heart-valve-${i}`, { diameter: 1.1, thickness: 0.15, tessellation: 18 }, this.scene);
             valve.position = new Vector3(-20 + i * 4, 1.7, 141.8);
             valve.rotation.x = Math.PI / 2;
             valve.material = this.materials.get("metal", i);
+            const needle = new TransformNode(`pressure-dial-${i}`, this.scene);
+            needle.position.copyFrom(valve.position);
+            const pointer = MeshBuilder.CreateBox(`pressure-pointer-${i}`, {width: 0.09, height: 0.58, depth: 0.09}, this.scene);
+            pointer.parent = needle;
+            pointer.position.set(0, 0.26, -0.08);
+            pointer.material = this.materials.emissive("pressure-amber", new Color3(1, 0.46, 0.08), 1.1);
+            this.valveNeedles.push(needle);
             this.interaction.register(valve, {
+                maxDistance: 2.1,
                 prompt: () => this.solvedPuzzles.has("heart") ? "PRESSÃO ESTÁVEL" : `[E] GIRAR VÁLVULA ${i + 1}`,
-                contextHint: "Pista: pressão 2 · 1 · 3 e depois três pulsações regulares.",
+                contextHint: () => this.solvedPuzzles.has("heart") ? "" : `Pressão  ${this.heartValves.join(" · ")}   /   Meta  2 · 1 · 3\n${matches("heart", this.heartValves) ? "Pressão correta. Volte à bomba." : "Cada giro soma 1 e volta a zero após 3."}`,
                 onInteract: () => {
                     if (!this.powerRestored || this.solvedPuzzles.has("heart")) {
                         if (!this.powerRestored)
@@ -1730,7 +1867,8 @@ Pressione E novamente ou Esc para fechar.`);
                         return;
                     }
                     this.heartValves[i] = ((this.heartValves[i] ?? 0) + 1) % 4;
-                    valve.rotation.z = (this.heartValves[i] ?? 0) * Math.PI / 2;
+                    this.heartPulses = [];
+                    this.syncWorkshopVisuals();
                     this.audio.impact(0.2);
                 }
             });
@@ -1741,37 +1879,34 @@ Pressione E novamente ou Esc para fechar.`);
         pump.material = this.materials.get("metal", 1);
         pump.checkCollisions = true;
         this.interaction.register(pump, {
-            prompt: "[E] ACIONAR PULSO DA BOMBA",
-            contextHint: "Depois de ajustar as válvulas para 2 · 1 · 3, faça três pulsações no mesmo ritmo.",
+            prompt: () => this.solvedPuzzles.has("heart") ? "BOMBA ESTÁVEL" : "[E] ACIONAR PULSO DA BOMBA",
+            contextHint: () => {
+                if (this.solvedPuzzles.has("heart")) return "";
+                if (!matches("heart", this.heartValves)) return `Ajuste as válvulas para 2 · 1 · 3. Pressão atual  ${this.heartValves.join(" · ")}`;
+                const elapsed = this.workshopTime - this.heartPulses.at(-1);
+                const [min, max] = beatWindow(this.ui.currentSettings.extendedPuzzleWindows);
+                if (!this.heartPulses.length || elapsed > max) return "Dê três pulsos com intervalo de 0,8 s. Siga o sinal.";
+                return `Pulso ${this.heartPulses.length}/3   ·   ${elapsed < min ? "Aguarde…" : "AGORA"}`;
+            },
             onInteract: () => {
-                if (!this.powerRestored || this.solvedPuzzles.has("heart"))
-                    return;
-                if (!this.heartValves.every((value, index) => value === targets[index])) {
-                    this.heartPulses = [];
-                    this.ui.toast("A pressão retorna pelas válvulas. Leia os medidores: 2 · 1 · 3.");
+                if (!this.powerRestored || this.solvedPuzzles.has("heart")) return;
+                if (!matches("heart", this.heartValves)) {
+                    this.ui.toast("A pressão retorna. Confira os três ponteiros.");
                     return;
                 }
-                const now = performance.now();
-                this.heartPulses.push(now);
-                if (this.heartPulses.length > 3)
-                    this.heartPulses.shift();
-                pump.scaling.setAll(1.14);
+                const result = recordBeat(this.heartPulses, this.workshopTime, this.ui.currentSettings.extendedPuzzleWindows);
+                if (result === "early") {
+                    this.ui.toast("Cedo demais. Espere o sinal.", 500);
+                    return;
+                }
+                if (result === "late") this.ui.toast("Novo ritmo iniciado.", 650);
+                pump.scaling.setAll(1.06);
                 window.setTimeout(() => pump.scaling.setAll(1), 140);
                 this.audio.impact(0.4);
-                if (this.heartPulses.length === 3) {
-                    const firstGap = this.heartPulses[1] - this.heartPulses[0];
-                    const secondGap = this.heartPulses[2] - this.heartPulses[1];
-                    if (firstGap > 520 && firstGap < 1150 && secondGap > 520 && secondGap < 1150) {
-                        this.solvePuzzle("heart");
-                    }
-                    else if (secondGap > 1500) {
-                        this.heartPulses = [now];
-                        this.ui.toast("O ritmo se perdeu. Tente três pulsações regulares.");
-                    }
-                }
+                if (result === "done") this.solvePuzzle("heart");
             }
         });
-        this.createTextSign("heart-clue", "PRESSÃO: II · I · III     RITMO: TUM — TUM — TUM", new Vector3(-16, 2.7, 128.2), 8.5, 0.9, new Color3(0.5, 0.15, 0.12));
+        this.createTextSign("heart-clue", "PRESSÃO: II · I · III     RITMO: TUM — TUM — TUM", new Vector3(-16, 3.3, 143.7), 8.5, 0.9, new Color3(0.5, 0.15, 0.12));
     }
     createFeetPuzzle() {
         this.createTextSign("feet-title", "PÉS · SIGA OS PASSOS", new Vector3(16, 4.6, 143.7), 7, 1.2, new Color3(0.5, 0.33, 0.08));
@@ -1784,33 +1919,60 @@ Pressione E novamente ou Esc para fechar.`);
             panel.position = position;
             panel.material = this.materials.get("metal", index);
             panel.checkCollisions = true;
+            const rim = MeshBuilder.CreateTorus(`step-light-${index}`, {diameter: 2.3, thickness: 0.05, tessellation: 32}, this.scene);
+            rim.parent = panel;
+            rim.position.y = 0.1;
+            rim.isPickable = false;
+            this.footLights.push(rim);
+            const number = this.createTextSign(`step-number-${index}`, String(index+1), position.clone(), 0.82, 0.82, new Color3(0.19,0.09,0.04));
+            number.parent = panel;
+            number.position.set(0, 0.09, 0);
+            number.rotation.x = Math.PI / 2;
             this.interaction.register(panel, {
                 prompt: () => this.solvedPuzzles.has("feet") ? "SEQUÊNCIA CONCLUÍDA" : `[E] PISAR NA PLACA ${index + 1}`,
-                contextHint: "Pista: 1 → 3 → 2 → 4.",
-                maxDistance: 2.6,
+                contextHint: () => this.solvedPuzzles.has("feet") ? "" : `${this.feetRound ? "Volta · inverta a ordem da ida" : "Ida · 1 → 3 → 2 → 4"}   ·   ${this.feetProgress}/4 passos`,
+                floorSwitch: true,
+                maxDistance: 0.35,
                 onInteract: () => {
-                    if (!this.powerRestored || this.solvedPuzzles.has("feet"))
-                        return;
-                    panel.position.y = 0.03;
-                    window.setTimeout(() => panel.position.y = 0.12, 260);
-                    if (index === this.feetSequence[this.feetProgress]) {
-                        this.feetProgress += 1;
-                        this.audio.objective();
-                        if (this.feetProgress >= this.feetSequence.length)
-                            this.solvePuzzle("feet");
-                    }
-                    else {
+                    if (!this.powerRestored || this.solvedPuzzles.has("feet")) return;
+                    panel.position.y = 0.07;
+                    window.setTimeout(() => panel.position.y = 0.12, 220);
+                    const pattern = stepSequence(this.feetRound);
+                    if (index !== pattern[this.feetProgress]) {
                         this.feetProgress = 0;
                         this.audio.impact(0.45);
-                        this.ui.toast("A pista reiniciou. Observe as pegadas: 1 · 3 · 2 · 4.");
+                        this.ui.toast(this.feetRound ? "Recomece a volta pela última placa da ida." : "Recomece a ida pela placa 1.");
+                    } else {
+                        this.feetProgress++;
+                        if (this.feetProgress === pattern.length && this.feetRound) {
+                            this.solvePuzzle("feet");
+                        } else {
+                            this.audio.objective();
+                            if (this.feetProgress === pattern.length) {
+                                this.feetRound = 1;
+                                this.feetProgress = 0;
+                                this.ui.toast("Agora volte na ordem inversa. Comece na mesma placa.", 4200);
+                            }
+                        }
                     }
+                    this.syncWorkshopVisuals();
                 }
             });
         });
-        this.createTextSign("feet-clue", "PASSOS: 1 → 3 → 2 → 4", new Vector3(16, 2.3, 143.8), 4.8, 0.9, new Color3(0.58, 0.45, 0.14));
+        this.syncWorkshopVisuals();
+        this.createTextSign("feet-clue", "IDA  1 → 3 → 2 → 4    ·    VOLTA AO CONTRÁRIO", new Vector3(16, 2.3, 143.7), 9, 1, new Color3(0.32, 0.21, 0.05));
     }
     createAuditorium() {
         const floor = MeshBuilder.CreateCylinder("auditorium-floor", { height: 0.3, diameter: 38, tessellation: 48 }, this.scene);
+        // Trim the round hall at its straight entrance wall. The front arc
+        // otherwise cuts through the pump room, dance floor and corridor.
+        const trimAtEntrance = mesh => {
+            const vertices = mesh.getVerticesData("position");
+            for (let i = 2; i < vertices.length; i += 3)
+                vertices[i] = Math.max(vertices[i], 144.5 - 153);
+            mesh.setVerticesData("position", vertices);
+        };
+        trimAtEntrance(floor);
         floor.position = new Vector3(0, -0.1, 153);
         floor.material = this.materials.floor("wood", 1);
         floor.checkCollisions = true;
@@ -1821,7 +1983,7 @@ Pressione E novamente ou Esc para fechar.`);
             const angle = (index / 32) * Math.PI * 2;
             const entranceDistance = Math.abs(Math.atan2(Math.sin(angle - Math.PI), Math.cos(angle - Math.PI)));
             const backstageDistance = Math.min(angle, Math.PI * 2 - angle);
-            if (entranceDistance < 0.43 || backstageDistance < 0.2)
+            if (entranceDistance < 1.08 || backstageDistance < 0.2)
                 continue;
             const radius = 18.6;
             const segment = MeshBuilder.CreateBox(`auditorium-wall-collider-${index}`, { width: 3.75, height: wallHeight, depth: 0.7 }, this.scene);
@@ -1843,6 +2005,7 @@ Pressione E novamente ou Esc para fechar.`);
             hallWall.checkCollisions = false;
         }
         const roof = MeshBuilder.CreateCylinder("auditorium-roof", { height: 0.28, diameter: 38, tessellation: 48 }, this.scene);
+        trimAtEntrance(roof);
         roof.position.set(0, wallHeight + 0.14, 153);
         roof.material = wallMaterial;
         roof.checkCollisions = true;
@@ -1902,6 +2065,11 @@ Pressione E novamente ou Esc para fechar.`);
         this.createTextSign("auditorium-sign", "TEATRO BODY", new Vector3(0, 7.5, 170.8), 8.5, 1.6, new Color3(0.55, 0.05, 0.035));
     }
     createSeats() {
+        const coverPositions = [
+            new Vector3(-6, 0.78, 147), new Vector3(6, 0.78, 147),
+            new Vector3(-8, 0.78, 152), new Vector3(8, 0.78, 152),
+            new Vector3(-4, 0.78, 156), new Vector3(4, 0.78, 156)
+        ];
         const seatBase = MeshBuilder.CreateBox("seat-thin-source", { width: 1.35, height: 1.55, depth: 1.3 }, this.scene);
         seatBase.material = this.materials.get("plush", 1);
         seatBase.isVisible = true;
@@ -1911,18 +2079,14 @@ Pressione E novamente ou Esc para fechar.`);
             const count = 8 + row * 2;
             for (let index = 0; index < count; index += 1) {
                 const x = (index - (count - 1) / 2) * 1.75;
-                const z = 142.8 + row * 2.45;
-                if (Math.abs(x) < 1.1)
+                const z = 146.2 + row * 2.3;
+                const overlapsCover = coverPositions.some(p => Math.abs(x - p.x) < 1.8 && Math.abs(z - p.z) < 1.6);
+                if (Math.abs(x) < 1.1 || overlapsCover)
                     continue;
                 matrices.push(Matrix.Translation(x, 0.78, z));
             }
         }
         seatBase.thinInstanceAdd(matrices);
-        const coverPositions = [
-            new Vector3(-6, 0.78, 147), new Vector3(6, 0.78, 147),
-            new Vector3(-8, 0.78, 152), new Vector3(8, 0.78, 152),
-            new Vector3(-4, 0.78, 156), new Vector3(4, 0.78, 156)
-        ];
         coverPositions.forEach((position, index) => {
             const cover = MeshBuilder.CreateBox(`cover-seat-${index}`, { width: 2.1, height: 2.2, depth: 1.8 }, this.scene);
             cover.position = position;
@@ -2006,51 +2170,51 @@ Pressione E novamente ou Esc para fechar.`);
         });
     }
     createExteriorLoot() {
-        this.createLootContainer("exterior-emergency-chest", new Vector3(-24.2, 0.05, 21.2), "chest", "Pé de cabra e ferramentas de emergência.", () => {
+        this.createLootContainer("exterior-emergency-chest", new Vector3(-29.95, 0.04, 24.9), "chest", "Pé de cabra e ferramentas de emergência.", () => {
             if (!this.inventory.has("crowbar"))
                 this.inventory.add(ITEM_CATALOG.crowbar);
             this.ui.toast("Pé de cabra equipado. Clique esquerdo ataca; botão direito aplica um golpe pesado.", 3600);
         }, -Math.PI / 2);
     }
     createSurvivalLoot() {
-        this.createLootContainer("lobby-security-cabinet", new Vector3(-9.4, 0.05, 51.2), "cabinet", "Um colete acolchoado de manutenção ainda está utilizável.", () => {
+        this.createLootContainer("lobby-security-cabinet", new Vector3(-9.4, 0.02, 51.2), "cabinet", "Um colete acolchoado de manutenção ainda está utilizável.", () => {
             if (!this.inventory.has("protectiveVest"))
                 this.inventory.add(ITEM_CATALOG.protectiveVest);
             this.player.addArmor(55);
             this.ui.toast("Colete equipado: parte do dano será absorvida.", 2800);
         }, -Math.PI / 2);
-        this.createLootContainer("gift-shop-fuel-chest", new Vector3(-23, 0.05, 69.2), "chest", "Frascos de combustível de limpeza e um pavio seco.", () => {
+        this.createLootContainer("gift-shop-fuel-chest", new Vector3(-23, 0.02, 69.2), "chest", "Frascos de combustível de limpeza e um pavio seco.", () => {
             this.fire.addFuel(42);
             this.ui.toast("Combustível de reserva adicionado à tocha.", 2200);
         }, -Math.PI / 2);
-        this.createLootContainer("maintenance-medical-cabinet", new Vector3(-13.2, 0.05, 91.2), "cabinet", "Curativos, antisséptico e uma placa rígida para proteção.", () => {
+        this.createLootContainer("maintenance-medical-cabinet", new Vector3(-13.2, 0.02, 91.2), "cabinet", "Curativos, antisséptico e uma placa rígida para proteção.", () => {
             if (!this.inventory.has("medkit"))
                 this.inventory.add(ITEM_CATALOG.medkit);
             this.player.heal(55);
             this.player.addArmor(20);
             this.ui.toast("Ferimentos tratados e proteção reforçada.", 2400);
         }, Math.PI / 2);
-        this.createLootContainer("puzzle-hall-supply-chest", new Vector3(11.2, 0.05, 120.4), "chest", "Um sinalizador industrial, combustível e tecido resistente.", () => {
+        this.createLootContainer("puzzle-hall-supply-chest", new Vector3(9.1, 0.02, 112.3), "chest", "Um sinalizador industrial, combustível e tecido resistente.", () => {
             if (!this.inventory.has("flare"))
                 this.inventory.add(ITEM_CATALOG.flare);
             this.fire.addFuel(30);
             this.player.addArmor(12);
             this.ui.toast("Sinalizador e suprimentos coletados.", 2200);
         }, -Math.PI / 2);
-        this.createLootContainer("auditorium-backstage-chest", new Vector3(10.5, 0.05, 158.6), "chest", "Equipamento de palco, combustível e um kit de emergência.", () => {
+        this.createLootContainer("auditorium-backstage-chest", new Vector3(10.5, 0.02, 158.6), "chest", "Equipamento de palco, combustível e um kit de emergência.", () => {
             this.fire.addFuel(55);
             this.player.heal(45);
             this.player.addArmor(30);
             this.ui.toast("Suprimentos de combate recuperados.", 2200);
         }, Math.PI / 2);
-        this.createLootContainer("chapter2-modeling-chest", new Vector3(13.5, 0.05, 252), "chest", "Combustível industrial, placas de proteção e ferramentas de modelagem.", () => { this.fire.addFuel(38); this.player.addArmor(22); this.ui.toast("Suprimentos do departamento de modelagem coletados.", 2200); }, Math.PI / 2);
-        this.createLootContainer("chapter2-machine-cabinet", new Vector3(-12.5, 0.05, 350), "cabinet", "Um kit médico lacrado e um pequeno reservatório de combustível.", () => { this.player.heal(45); this.fire.addFuel(25); this.ui.toast("Kit médico usado e combustível armazenado.", 2200); }, -Math.PI / 2);
-        this.createLootContainer("chapter3-daniel-chest", new Vector3(5.8, 0.05, 758.5), "chest", "Peças de equipamento deixadas por Daniel: proteção, gaze e combustível.", () => { this.player.heal(38); this.player.addArmor(35); this.fire.addFuel(24); this.ui.toast("Equipamento de Daniel recuperado.", 2300); }, Math.PI / 2);
-        this.createLootContainer("chapter3-generator-cabinet", new Vector3(14.5, 0.05, 830), "cabinet", "Máscara improvisada, placas rígidas e combustível de manutenção.", () => { this.player.addArmor(30); this.fire.addFuel(34); this.ui.toast("Proteção e combustível coletados.", 2200); }, -Math.PI / 2);
-        this.createLootContainer("chapter4-guard-cabinet", new Vector3(9.5, 0.05, 1168.5), "cabinet", "Suprimentos confiscados: curativos, uma chapa protetora e combustível.", () => { this.player.heal(42); this.player.addArmor(28); this.fire.addFuel(20); this.ui.toast("Suprimentos confiscados recuperados.", 2200); }, Math.PI / 2);
-        this.createLootContainer("chapter4-choice-chest", new Vector3(-2.8, 0.05, 1240), "chest", "Uma reserva escondida com proteção reforçada e itens médicos.", () => { this.player.heal(55); this.player.addArmor(42); this.ui.toast("Reserva de sobrevivência coletada.", 2200); }, 0.25);
-        this.createLootContainer("chapter5-archives-cabinet", new Vector3(12.5, 0.05, 1570), "cabinet", "Equipamento de evacuação, combustível e uma proteção leve.", () => { this.fire.addFuel(40); this.player.addArmor(25); this.ui.toast("Equipamento de evacuação coletado.", 2200); }, Math.PI / 2);
-        this.createLootContainer("chapter5-bridge-chest", new Vector3(0, 8.06, 1951), "chest", "O último kit de emergência: combustível, curativos e placas de proteção.", () => { this.fire.addFuel(60); this.player.heal(70); this.player.addArmor(48); this.ui.toast("Kit final de emergência coletado.", 2600); }, 0);
+        this.createLootContainer("chapter2-modeling-chest", new Vector3(13.5, 0.02, 252), "chest", "Combustível industrial, placas de proteção e ferramentas de modelagem.", () => { this.fire.addFuel(38); this.player.addArmor(22); this.ui.toast("Suprimentos do departamento de modelagem coletados.", 2200); }, Math.PI / 2);
+        this.createLootContainer("chapter2-machine-cabinet", new Vector3(-12.5, 0.02, 350), "cabinet", "Um kit médico lacrado e um pequeno reservatório de combustível.", () => { this.player.heal(45); this.fire.addFuel(25); this.ui.toast("Kit médico usado e combustível armazenado.", 2200); }, -Math.PI / 2);
+        this.createLootContainer("chapter3-daniel-chest", new Vector3(5.8, 0.02, 758.5), "chest", "Peças de equipamento deixadas por Daniel: proteção, gaze e combustível.", () => { this.player.heal(38); this.player.addArmor(35); this.fire.addFuel(24); this.ui.toast("Equipamento de Daniel recuperado.", 2300); }, Math.PI / 2);
+        this.createLootContainer("chapter3-generator-cabinet", new Vector3(14.5, 0.02, 830), "cabinet", "Máscara improvisada, placas rígidas e combustível de manutenção.", () => { this.player.addArmor(30); this.fire.addFuel(34); this.ui.toast("Proteção e combustível coletados.", 2200); }, -Math.PI / 2);
+        this.createLootContainer("chapter4-guard-cabinet", new Vector3(9.5, 0.02, 1168.5), "cabinet", "Suprimentos confiscados: curativos, uma chapa protetora e combustível.", () => { this.player.heal(42); this.player.addArmor(28); this.fire.addFuel(20); this.ui.toast("Suprimentos confiscados recuperados.", 2200); }, Math.PI / 2);
+        this.createLootContainer("chapter4-choice-chest", new Vector3(-2.8, 0.02, 1240), "chest", "Uma reserva escondida com proteção reforçada e itens médicos.", () => { this.player.heal(55); this.player.addArmor(42); this.ui.toast("Reserva de sobrevivência coletada.", 2200); }, 0.25);
+        this.createLootContainer("chapter5-archives-cabinet", new Vector3(5.8, 0.02, 1567), "cabinet", "Equipamento de evacuação, combustível e uma proteção leve.", () => { this.fire.addFuel(40); this.player.addArmor(25); this.ui.toast("Equipamento de evacuação coletado.", 2200); }, Math.PI / 2);
+        this.createLootContainer("chapter5-bridge-chest", new Vector3(-5, 0.02, 1923.5), "chest", "O último kit de emergência: combustível, curativos e placas de proteção.", () => { this.fire.addFuel(60); this.player.heal(70); this.player.addArmor(48); this.ui.toast("Kit final de emergência coletado.", 2600); }, -Math.PI / 2);
     }
     createLootContainer(id, position, kind, contentsText, onLoot, rotationY = 0) {
         const root = new TransformNode(`${id}-root`, this.scene);
@@ -2059,18 +2223,24 @@ Pressione E novamente ou Esc para fechar.`);
         root.metadata = { lootContainerRoot: true, containerId: id, frontLocalZ: -1 };
         const shellMaterial = kind === "chest" ? this.materials.get("wood", id.length) : this.materials.get("metal", id.length);
         const innerMaterial = this.materials.solid(`${id}-interior-material`, new Color3(0.035, 0.038, 0.04), 0.96);
-        const contentsMaterial = this.materials.emissive(`${id}-loot-glow`, new Color3(0.78, 0.42, 0.1), 0.72);
-        const parts = [];
+
         const makePart = (name, size, local, material = shellMaterial) => {
             const part = MeshBuilder.CreateBox(`${id}-${name}`, size, this.scene);
             part.parent = root;
             part.position.copyFrom(local);
             part.material = material;
-            part.checkCollisions = true;
+            part.checkCollisions = false;
             part.isPickable = false;
-            parts.push(part);
             return part;
         };
+        // A single flat collision face prevents the player from bouncing
+        // between shelf edges, trim and the moving door while reaching in.
+        const hull = makePart("case-collider", kind === "chest"
+            ? { width: 2.5, height: 0.91, depth: 1.66 }
+            : { width: 1.66, height: 3.2, depth: 1.15 },
+            kind === "chest" ? new Vector3(0, 0.455, 0) : new Vector3(0, 1.6, -0.025));
+        hull.isVisible = false;
+        hull.checkCollisions = true;
         // A shallow plinth prevents the cabinet/chest from visually sinking into
         // uneven floors and makes its footprint obvious near walls.
         makePart("plinth", {
@@ -2081,13 +2251,12 @@ Pressione E novamente ou Esc para fechar.`);
         let hinge;
         let door;
         let openRotation;
-        const contents = [];
         if (kind === "chest") {
-            makePart("bottom", { width: 2.5, height: 0.18, depth: 1.65 }, new Vector3(0, 0.12, 0), innerMaterial);
+            makePart("bottom", { width: 2.18, height: 0.18, depth: 1.34 }, new Vector3(0, 0.12, 0), innerMaterial);
             makePart("front", { width: 2.5, height: 0.82, depth: 0.16 }, new Vector3(0, 0.5, -0.75));
             makePart("back", { width: 2.5, height: 0.82, depth: 0.16 }, new Vector3(0, 0.5, 0.75));
-            makePart("left", { width: 0.16, height: 0.82, depth: 1.5 }, new Vector3(-1.17, 0.5, 0));
-            makePart("right", { width: 0.16, height: 0.82, depth: 1.5 }, new Vector3(1.17, 0.5, 0));
+            makePart("left", { width: 0.16, height: 0.82, depth: 1.34 }, new Vector3(-1.17, 0.5, 0));
+            makePart("right", { width: 0.16, height: 0.82, depth: 1.34 }, new Vector3(1.17, 0.5, 0));
             hinge = new TransformNode(`${id}-hinge`, this.scene);
             hinge.parent = root;
             hinge.position = new Vector3(0, 0.94, 0.82);
@@ -2095,28 +2264,18 @@ Pressione E novamente ou Esc para fechar.`);
             door.parent = hinge;
             door.position = new Vector3(0, 0.065, -0.82);
             door.material = shellMaterial;
-            door.checkCollisions = true;
+            door.checkCollisions = false;
             openRotation = new Vector3(CHEST_OPEN_ANGLE, 0, 0);
             buildChestDetails(id, root, hinge, door, this.materials, { width: 2.5, depth: 1.65, height: 0.91, lidThickness: 0.18 });
-            for (let index = 0; index < 3; index += 1) {
-                const loot = MeshBuilder.CreateBox(`${id}-loot-${index}`, { width: 0.45 + index * 0.12, height: 0.22, depth: 0.34 }, this.scene);
-                loot.parent = root;
-                loot.position = new Vector3(-0.52 + index * 0.52, 0.38 + (index % 2) * 0.12, 0.04);
-                loot.rotation.y = index * 0.42;
-                loot.material = contentsMaterial;
-                loot.isPickable = false;
-                loot.setEnabled(false);
-                contents.push(loot);
-            }
         }
         else {
-            makePart("back", { width: 1.65, height: 3.2, depth: 0.14 }, new Vector3(0, 1.6, 0.48));
-            makePart("left", { width: 0.14, height: 3.2, depth: 1.05 }, new Vector3(-0.76, 1.6, 0));
-            makePart("right", { width: 0.14, height: 3.2, depth: 1.05 }, new Vector3(0.76, 1.6, 0));
-            makePart("top", { width: 1.65, height: 0.14, depth: 1.05 }, new Vector3(0, 3.13, 0));
-            makePart("bottom", { width: 1.65, height: 0.14, depth: 1.05 }, new Vector3(0, 0.07, 0), innerMaterial);
-            makePart("shelf-a", { width: 1.42, height: 0.1, depth: 0.82 }, new Vector3(0, 1.08, 0), innerMaterial);
-            makePart("shelf-b", { width: 1.42, height: 0.1, depth: 0.82 }, new Vector3(0, 2.05, 0), innerMaterial);
+            makePart("back", { width: 1.38, height: 2.92, depth: 0.14 }, new Vector3(0, 1.6, 0.48));
+            makePart("left", { width: 0.14, height: 2.92, depth: 1.05 }, new Vector3(-0.76, 1.6, 0));
+            makePart("right", { width: 0.14, height: 2.92, depth: 1.05 }, new Vector3(0.76, 1.6, 0));
+            makePart("top", { width: 1.66, height: 0.14, depth: 1.10 }, new Vector3(0, 3.13, 0));
+            makePart("bottom", { width: 1.66, height: 0.14, depth: 1.10 }, new Vector3(0, 0.07, 0), innerMaterial);
+            makePart("shelf-a", { width: 1.38, height: 0.1, depth: 0.82 }, new Vector3(0, 1.08, 0), innerMaterial);
+            makePart("shelf-b", { width: 1.38, height: 0.1, depth: 0.82 }, new Vector3(0, 2.05, 0), innerMaterial);
             hinge = new TransformNode(`${id}-hinge`, this.scene);
             hinge.parent = root;
             hinge.position = new Vector3(-0.77, 0, -0.54);
@@ -2124,17 +2283,15 @@ Pressione E novamente ou Esc para fechar.`);
             door.parent = hinge;
             door.position = new Vector3(0.76, 1.6, 0);
             door.material = shellMaterial;
-            door.checkCollisions = true;
+            door.checkCollisions = false;
             openRotation = new Vector3(0, 1.45, 0);
-            for (let index = 0; index < 3; index += 1) {
-                const loot = MeshBuilder.CreateBox(`${id}-loot-${index}`, { width: 0.68, height: 0.22, depth: 0.42 }, this.scene);
-                loot.parent = root;
-                loot.position = new Vector3(0, 0.48 + index * 0.93, -0.05);
-                loot.material = contentsMaterial;
-                loot.isPickable = false;
-                loot.setEnabled(false);
-                contents.push(loot);
-            }
+        }
+        const contents = buildSupplies(id, root, kind, this.materials);
+        if (kind === "chest") {
+            // Raised insert keeps small items visible over the front rim.
+            const lift = id === "exterior-emergency-chest" ? .42 : .065;
+            makePart("lining", {width:2.15, height:lift, depth:1.32}, new Vector3(0, .21 + lift / 2, 0), innerMaterial);
+            for (const piece of contents) piece.position.y = lift;
         }
         if (kind !== "chest") {
             const handle = MeshBuilder.CreateBox(`${id}-handle`, { width: 0.36, height: 0.13, depth: 0.14 }, this.scene);
@@ -2144,40 +2301,36 @@ Pressione E novamente ou Esc para fechar.`);
             handle.isPickable = false;
         }
         const hotspot = MeshBuilder.CreateBox(`${id}-interaction`, {
-            width: kind === "chest" ? 3.2 : 2.5,
+            width: kind === "chest" ? 2.5 : 1.66,
             height: kind === "chest" ? 2.2 : 3.8,
-            depth: kind === "chest" ? 2.6 : 2.2
+            depth: 0.36
         }, this.scene);
         hotspot.parent = root;
-        hotspot.position = kind === "chest" ? new Vector3(0, 0.9, -0.45) : new Vector3(0, 1.65, -0.55);
+        hotspot.position = kind === "chest" ? new Vector3(0, 0.81, -0.84) : new Vector3(0, 1.58, -0.59);
         hotspot.visibility = 0;
         hotspot.checkCollisions = false;
         hotspot.metadata = { interactionHotspot: true, lootContainer: id };
         this.lootContainerRigs.set(id, { kind, hinge, door, contents, openRotation });
         this.interaction.register(hotspot, {
-            prompt: () => this.lootedContainers.has(id)
-                ? "[E] EXAMINAR RECIPIENTE VAZIO"
-                : this.openedLootContainers.has(id)
+            enabled: () => !this.lootedContainers.has(id),
+            excludeFromGuide: true,
+            highlightMesh: door,
+            prompt: () => this.openedLootContainers.has(id)
                     ? "[E] RECOLHER SUPRIMENTOS"
                     : kind === "chest" ? "[E] ABRIR BAÚ" : "[E] ABRIR ARMÁRIO",
-            maxDistance: 4.8,
-            priority: -0.5,
-            ignoreLineOfSight: true,
+            maxDistance: 2.05,
+            priority: 0.12,
+            sightRoot: root,
             onInteract: () => {
                 if (!this.openedLootContainers.has(id)) {
                     this.openedLootContainers.add(id);
                     if (kind === "chest") setChestLidOpen(hinge, true);
-                    else hinge.rotation.copyFrom(openRotation);
-                    door.checkCollisions = false;
-                    contents.forEach((mesh) => mesh.setEnabled(!this.lootedContainers.has(id)));
+                    else setHingeAngle(hinge, "y", openRotation.y);
                     this.audio.impact(kind === "chest" ? 0.48 : 0.36);
-                    this.ui.showDocument(kind === "chest" ? "BAÚ DE SUPRIMENTOS" : "ARMÁRIO DE EMERGÊNCIA", `${contentsText}\n\nPressione E novamente ou Esc para fechar.`);
+                    this.ui.toast(contentsText, 1800);
                     return;
                 }
-                if (this.lootedContainers.has(id)) {
-                    this.ui.toast("Não restou nada útil aqui.", 1200);
-                    return;
-                }
+                if (this.lootedContainers.has(id)) return;
                 this.lootedContainers.add(id);
                 contents.forEach((mesh) => mesh.setEnabled(false));
                 onLoot();
@@ -2187,19 +2340,19 @@ Pressione E novamente ou Esc para fechar.`);
     }
     createCheckpointStations(exterior) {
         const stations = [
-            ["survival-exterior", new Vector3(-24.5, 0.05, 28), new Vector3(-21.2, 0.12, 28), "ESTACIONAMENTO"],
-            ["survival-lobby", new Vector3(5.8, 0.05, 53), new Vector3(2.2, 0.12, 53), "LOBBY"],
-            ["survival-maintenance", new Vector3(-16.5, 0.05, 96), new Vector3(-13.1, 0.12, 96), "MANUTENÇÃO"],
-            ["survival-puzzles", new Vector3(0, 0.05, 121), new Vector3(0, 0.12, 117.2), "ALA DO CORPO"],
-            ["survival-auditorium", new Vector3(-12.8, 0.05, 144.5), new Vector3(-9.1, 0.12, 144.5), "AUDITÓRIO"],
-            ["survival-modeling", new Vector3(9.5, 0.05, 252), new Vector3(5.5, 0.12, 252), "MODELAGEM"],
-            ["survival-machine", new Vector3(11.5, 0.05, 350), new Vector3(7.4, 0.12, 350), "MÁQUINA CENTRAL"],
-            ["survival-daniel", new Vector3(-10.5, 0.05, 751), new Vector3(-6.8, 0.12, 751), "SALA DE DANIEL"],
-            ["survival-generators", new Vector3(11.5, 0.05, 866), new Vector3(7.5, 0.12, 866), "ALA DOS GERADORES"],
-            ["survival-prison", new Vector3(-9.5, 0.05, 1165), new Vector3(-5.7, 0.12, 1165), "POSTO DA PRISÃO"],
-            ["survival-identity", new Vector3(10.5, 0.05, 1332), new Vector3(6.5, 0.12, 1332), "TESTES DE IDENTIDADE"],
-            ["survival-archives", new Vector3(-10.5, 0.05, 1554), new Vector3(-6.5, 0.12, 1554), "ARQUIVOS"],
-            ["survival-bridge", new Vector3(8.5, 8.05, 1947), new Vector3(4.5, 8.2, 1947), "PONTE DE MANUTENÇÃO"]
+            ["survival-exterior", new Vector3(-24.5, 0.0, 28), new Vector3(-21.2, 0.12, 28), "ESTACIONAMENTO"],
+            ["survival-lobby", new Vector3(7.2, 0.0, 53), new Vector3(2.2, 0.12, 53), "LOBBY"],
+            ["survival-maintenance", new Vector3(-16.5, 0.0, 93.6), new Vector3(-13.1, 0.12, 93.5), "MANUTENÇÃO"],
+            ["survival-puzzles", new Vector3(2.8, 0.0, 121), new Vector3(0, 0.12, 117.2), "ALA DO CORPO"],
+            ["survival-auditorium", new Vector3(-12.8, 0.0, 145.8), new Vector3(-10.8, 0.12, 146.4), "AUDITÓRIO"],
+            ["survival-modeling", new Vector3(6.5, 0.02, 249.1), new Vector3(6.5, 0.12, 251.4), "MODELAGEM"],
+            ["survival-machine", new Vector3(11.5, 0.0, 350), new Vector3(7.4, 0.12, 350), "MÁQUINA CENTRAL"],
+            ["survival-daniel", new Vector3(-7.4, 0.0, 751.5), new Vector3(-5.2, 0.12, 751.5), "SALA DE DANIEL"],
+            ["survival-generators", new Vector3(-10.2, 0, 862.5), new Vector3(-10.2, 0.12, 865.2), "ALA DOS GERADORES"],
+            ["survival-prison", new Vector3(-9.5, 0.0, 1165), new Vector3(-5.7, 0.12, 1165), "POSTO DA PRISÃO"],
+            ["survival-identity", new Vector3(10.5, 0.0, 1332), new Vector3(6.5, 0.12, 1332), "TESTES DE IDENTIDADE"],
+            ["survival-archives", new Vector3(-6, 0, 1553), new Vector3(-3.6, 0.12, 1553), "ARQUIVOS"],
+            ["survival-bridge", new Vector3(4.8, 0, 1923.5), new Vector3(2.4, 0.12, 1923.5), "PONTE DE MANUTENÇÃO"]
         ];
         stations.forEach(([id, position, respawnPosition, label], index) => {
             if ((id === "survival-exterior") !== exterior)
@@ -2233,29 +2386,24 @@ Pressione E novamente ou Esc para fechar.`);
             hotspot.checkCollisions = false;
             this.interaction.register(hotspot, {
                 prompt: () => this.activatedCheckpoints.has(id) ? "[E] SALVAR E RECUPERAR" : "[E] ATIVAR CHECKPOINT",
-                maxDistance: 4.2,
-                ignoreLineOfSight: true,
-                priority: -0.8,
+                maxDistance: 1.6,
+                sightRoot: root,
+                highlightMesh: beacon,
+                priority: 0.2,
                 excludeFromGuide: true,
                 onInteract: () => {
+                    const firstVisit = !this.activatedCheckpoints.has(id);
                     this.activatedCheckpoints.add(id);
-                    this.player.health = 100;
-                    this.player.addArmor(12);
-                    this.callbacks.onCheckpointActivated(id, respawnPosition.clone());
-                    this.ui.showDocument("CHECKPOINT ATIVADO", `${label}\n\nProgresso salvo. Vida restaurada e uma pequena camada de proteção foi aplicada.\n\nPressione E novamente ou Esc para fechar.`);
+                    if (firstVisit) this.player.addArmor(12);
+                    beacon.material = this.materials.emissive("checkpoint-active", new Color3(0.13, 0.84, 0.46), 1.3);
+                    this.callbacks.onCheckpointActivated(id, respawnPosition.clone(), firstVisit);
+                    this.ui.toast(`${label} · Progresso salvo e vida restaurada${firstVisit ? " · +12 de proteção" : ""}.`, 3000);
                 }
             });
         });
     }
     getSurvivalCheckpointPosition(id) {
         return this.survivalCheckpointPositions.get(id)?.clone() ?? null;
-    }
-    nearestUnsolvedPuzzleCheckpoint() {
-        const candidates = ["hands", "eyes", "heart", "feet"]
-            .filter((id) => !this.solvedPuzzles.has(id))
-            .map((id) => this.checkpoints[id])
-            .sort((a, b) => Vector3.Distance(a, this.player.collider.position) - Vector3.Distance(b, this.player.collider.position));
-        return (candidates[0] ?? this.checkpoints.auditorium).clone();
     }
     createAtmosphere() {
         const rainTexture = new DynamicTexture("rain-particle", { width: 8, height: 32 }, this.scene, false);
@@ -2309,14 +2457,8 @@ Pressione E novamente ou Esc para fechar.`);
             return;
         this.solvedPuzzles.add(id);
         this.audio.objective();
-        this.ui.toast(`PARTE ATIVADA: ${id.toUpperCase()}`);
-        if (this.solvedPuzzles.size >= 4) {
-            this.openAuditorium();
-            this.objective.set("enter-auditorium", "ENTRE NO AUDITÓRIO.");
-        }
-        else {
-            this.objective.set("solve-body-puzzles", `ATIVE AS QUATRO PARTES DO CORPO PARA ABRIR O AUDITÓRIO. (${this.solvedPuzzles.size}/4)`);
-        }
+        this.ui.toast(`${workshops[id].name.toUpperCase()} · MECANISMO ATIVADO (${this.solvedPuzzles.size}/4)`);
+        this.updateWorkshopObjective();
         this.callbacks.onPuzzleSolved(id);
     }
     openAuditorium() {
@@ -2341,16 +2483,21 @@ Pressione E novamente ou Esc para fechar.`);
         this.objective.set("restore-power", `RESTAURE A ELETRICIDADE. PEÇAS ENCONTRADAS: ${found}/4.`);
     }
     enableFacilityLights(enabled) {
-        this.scene.lights.filter((light) => light.name.startsWith("facility-light")).forEach((light) => light.setEnabled(enabled));
+        for (const light of this.scene.lights) {
+            if (!light.name.startsWith("facility-light-") || light.name.includes("exterior")) continue;
+            light.setEnabled(enabled);
+            if (enabled && !light.intensity) light.intensity = 1.35;
+        }
+        if (enabled) this.updateEyeBeams(false);
     }
     updateEyeBeams(playAudio = true) {
         if (playAudio) this.audio.objective();
-        const total = this.eyesAngles.reduce((sum, value) => sum + value, 0);
+        const total = this.eyesAngles.filter((value, i) => value === workshops.eyes.target[i]).length;
         const light = this.scene.getLightByName("facility-light-eyes");
         if (light)
-            light.intensity = 0.6 + total * 0.22;
+            light.intensity = 0.6 + total * 0.44;
     }
-    createRoomShell(name, center, width, depth, height, floorKind, roof, openings = ["north", "south", "east", "west"]) {
+    createRoomShell(name, center, width, depth, height, floorKind, roof, openings = ["north", "south", "east", "west"], passageZ = center.z) {
         const floor = MeshBuilder.CreateBox(`${name}-floor`, { width, height: 0.2, depth }, this.scene);
         floor.position = center.add(new Vector3(0, -0.055, 0));
         floor.material = this.materials.floor(floorKind, Math.floor(center.z));
@@ -2395,10 +2542,13 @@ Pressione E novamente ou Esc para fechar.`);
                 makeWall(`${name}-${side}-wall`, new Vector3(x, height / 2, center.z), { width: wallThickness, height, depth });
                 return;
             }
-            const segmentDepth = (depth - doorwayWidth) / 2;
-            makeWall(`${name}-${side}-south`, new Vector3(x, height / 2, center.z - doorwayWidth / 2 - segmentDepth / 2), { width: wallThickness, height, depth: segmentDepth });
-            makeWall(`${name}-${side}-north`, new Vector3(x, height / 2, center.z + doorwayWidth / 2 + segmentDepth / 2), { width: wallThickness, height, depth: segmentDepth });
-            makeWall(`${name}-${side}-lintel`, new Vector3(x, doorwayHeight + (height - doorwayHeight) / 2, center.z), { width: wallThickness, height: height - doorwayHeight, depth: doorwayWidth });
+            const low = center.z - depth / 2;
+            const high = center.z + depth / 2;
+            const start = passageZ - doorwayWidth / 2;
+            const end = passageZ + doorwayWidth / 2;
+            makeWall(`${name}-${side}-south`, new Vector3(x, height / 2, (low + start) / 2), { width: wallThickness, height, depth: start - low });
+            makeWall(`${name}-${side}-north`, new Vector3(x, height / 2, (high + end) / 2), { width: wallThickness, height, depth: high - end });
+            makeWall(`${name}-${side}-lintel`, new Vector3(x, doorwayHeight + (height - doorwayHeight) / 2, passageZ), { width: wallThickness, height: height - doorwayHeight, depth: doorwayWidth });
         };
         makeHorizontalWall("south", center.z - depth / 2);
         makeHorizontalWall("north", center.z + depth / 2);
@@ -2496,10 +2646,12 @@ Pressione E novamente ou Esc para fechar.`);
         context.fillStyle = "#d8ccb0";
         context.fillRect(0, 0, 1024, 256);
         context.fillStyle = color.toHexString();
-        context.font = "bold 82px Georgia";
+        context.font = name.startsWith("step-number-") ? "bold 200px Georgia" : "bold 116px Georgia";
         context.textAlign = "center";
         context.textBaseline = "middle";
+        if (name.startsWith("step-number-")) context.setTransform(3.5, 0, 0, 1, -1280, 0);
         context.fillText(text, 512, 128, 960);
+        context.resetTransform();
         for (let i = 0; i < 500; i += 1) {
             context.fillStyle = `rgba(30,20,12,${Math.random() * 0.08})`;
             context.fillRect(Math.random() * 1024, Math.random() * 256, Math.random() * 7, Math.random() * 3);
@@ -2507,6 +2659,10 @@ Pressione E novamente ou Esc para fechar.`);
         texture.update();
         const material = this.materials.solid(`${name}-material`, new Color3(1, 1, 1), 0.8).clone(`${name}-clone`);
         material.albedoTexture = texture;
+        if (/^(hands|eyes|heart|feet|step-number)-/.test(name)) {
+            material.emissiveTexture = texture;
+            material.emissiveColor = new Color3(0.35,0.32,0.24);
+        }
         material.backFaceCulling = false;
         plane.material = material;
         plane.isPickable = false;

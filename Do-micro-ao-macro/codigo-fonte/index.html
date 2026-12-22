@@ -31,6 +31,12 @@
       <path d="M17 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
       <path d="M19.8 6a8.6 8.6 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.65" />
     </symbol>
+    <symbol id="ico-voice" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="3" width="6" height="11" rx="3" />
+        <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
+      </g>
+    </symbol>
     <symbol id="ico-help" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.7" />
       <path d="M9.6 9.3a2.6 2.6 0 0 1 5 .8c0 1.7-2.4 2.1-2.4 3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -92,6 +98,9 @@
         <button id="science-btn" type="button" class="pill top-pill" title="Notas científicas sobre as escalas">
           <svg viewBox="0 0 24 24"><use href="#ico-book"></use></svg>
           <span>Ciência</span>
+        </button>
+        <button id="voice" type="button" class="icon-btn" aria-pressed="true" title="Narração (N)">
+          <svg viewBox="0 0 24 24"><use href="#ico-voice"></use><path class="voice-off" d="M4 4l16 16" /></svg>
         </button>
         <button id="mute" type="button" class="icon-btn" aria-pressed="false" title="Ativar trilha cósmica (M)">
           <svg viewBox="0 0 24 24"><use href="#ico-sound"></use></svg>
@@ -170,6 +179,7 @@
           <div class="sc-row"><kbd>Clique no núcleo</kbd><span>Inspeciona prótons e nêutrons no Carbono-12</span></div>
           <div class="sc-row"><kbd>Espaço</kbd><span>Inicia ou pausa o voo contínuo automático</span></div>
           <div class="sc-row"><kbd>← / →</kbd><span>Salta para a escala anterior ou seguinte</span></div>
+          <div class="sc-row"><kbd>N</kbd><span>Liga ou desliga a narração das legendas</span></div>
           <div class="sc-row"><kbd>M</kbd><span>Liga ou desliga a trilha sonora procedural</span></div>
           <div class="sc-row"><kbd>H</kbd><span>Oculta toda a interface (modo cinema)</span></div>
           <div class="sc-row"><kbd>F</kbd><span>Alterna tela cheia</span></div>

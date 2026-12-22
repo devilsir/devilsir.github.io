@@ -1,3 +1,4 @@
+import { steerAround } from "../systems/EnemyNavigation.js";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -690,8 +691,21 @@ export class MimicBoss {
         this.callbacks.onArenaEvent("afterimages");
         this.spawnAfterimages(4);
         const angle = Math.random() * Math.PI * 2;
-        this.positionTarget = this.arenaCenter.add(new Vector3(Math.sin(angle) * 9, 0, Math.cos(angle) * 9));
-        this.mimic.getRoot().position.copyFrom(this.positionTarget);
+        for (let i = 0; i < 12; i++) {
+            const a = angle + i * Math.PI / 6;
+            const point = this.arenaCenter.add(new Vector3(Math.sin(a) * 9, 0, Math.cos(a) * 9));
+            if (Vector3.DistanceSquared(point, this.player.collider.position) < 5 ** 2) continue;
+            const nearCover = this.player.getCollisionMeshes().some(mesh => {
+                if (mesh === this.player.collider || mesh.isDescendantOf(this.mimic.getRoot())) return false;
+                const {minimumWorld: min, maximumWorld: max} = mesh.getBoundingInfo().boundingBox;
+                return min.y < 2.4 && max.y > .3 && min.x < point.x + 1 && max.x > point.x - 1
+                    && min.z < point.z + 1 && max.z > point.z - 1 && !mesh.metadata?.shellParts;
+            });
+            if (nearCover) continue;
+            this.positionTarget = point;
+            this.mimic.getRoot().position.copyFrom(point);
+            break;
+        }
         this.ui.showSoundCaption("passos idênticos surgem em várias direções");
         this.offerEnvironmentWindow();
     }
@@ -808,8 +822,12 @@ export class MimicBoss {
         const toward = this.player.collider.position.subtract(root.position);
         toward.y = 0;
         const distance = toward.length();
-        if (distance > 4.6)
-            root.position.addInPlace(toward.normalize().scale(deltaSeconds * speed));
+        if (distance > 4.6) {
+            const heading = steerAround(this, toward.normalize(),
+                dir => !this.arenaCover(root.position, root.position.add(dir.scale(1.45))));
+            const next = root.position.add(heading.scale(Math.min(distance - 4.6, deltaSeconds * speed)));
+            if (!this.arenaCover(root.position, next)) root.position.copyFrom(next);
+        }
         if (distance > 0.1)
             root.rotation.y = Math.atan2(toward.x, toward.z);
     }

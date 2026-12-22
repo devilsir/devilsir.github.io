@@ -497,6 +497,15 @@ export class GameUI {
     setObjective(text) {
         this.get("objective").textContent = text;
     }
+    setGuideBearing(bearing) {
+        const compass = this.get("guide-compass");
+        compass.classList.toggle("hidden", !bearing);
+        if (!bearing) return;
+        this.get("guide-needle").style.transform = `rotate(${bearing.angle.toFixed(3)}rad)`;
+        const label = bearing.meters === null ? "ROTA" : `${bearing.meters} m`;
+        const distance = this.get("guide-distance");
+        if (distance.textContent !== label) distance.textContent = label;
+    }
     setInteractionPrompt(text) {
         const prompt = this.get("interaction-prompt");
         if (prompt.textContent === (text ?? "") && prompt.hidden === !text)
@@ -511,7 +520,7 @@ export class GameUI {
         this.get("armor-fill").style.width = `${Math.max(0, Math.min(100, armor))}%`;
         this.get("lives-count").textContent = `VIDAS ${Math.max(0, lives)}`;
         this.get("inventory-mini").textContent = inventory.length
-            ? inventory.map((item) => item.name).join(" · ")
+            ? inventory.slice(-3).map((item) => item.name).join(" · ") + (inventory.length > 3 ? ` · +${inventory.length - 3}` : "")
             : "Inventário vazio";
     }
     setNoiseDanger(percent, visible) {
@@ -616,6 +625,14 @@ export class GameUI {
     setBossHealth(percent) {
         this.get("boss-health-fill").style.width = `${Math.max(0, Math.min(100, percent))}%`;
     }
+    selectTacticalAction(number) {
+        const container = this.get("tactical-actions");
+        if (!container.open || this.tacticalQuestionOpen) return false;
+        const button = container.querySelectorAll("button")[number - 1];
+        if (!button || button.disabled) return false;
+        button.click();
+        return true;
+    }
     showTacticalActions(actions, handler, question = "") {
         this.tacticalHandler = handler;
         const container = this.get("tactical-actions");
@@ -633,10 +650,10 @@ export class GameUI {
         } else {
             container.removeAttribute("aria-labelledby");
         }
-        for (const action of actions) {
+        for (const [index, action] of actions.entries()) {
             const button = document.createElement("button");
             button.className = "ui-button";
-            button.textContent = action.label;
+            button.textContent = question || this.isTouchDevice() ? action.label : `${index + 1} · ${action.label}`;
             button.disabled = action.enabled === false;
             if (!button.disabled) focusable.push(button);
             button.onclick = () => this.tacticalHandler?.(action.id);
@@ -645,7 +662,11 @@ export class GameUI {
         container.classList.remove("hidden");
         container.oncancel = question ? (event) => event.preventDefault() : null;
         if (question) container.showModal();
-        else container.show();
+        else {
+            // A non-modal combat prompt must not steal WASD from the canvas.
+            container.show();
+            document.getElementById("game-canvas")?.focus({preventScroll: true});
+        }
         container.onkeydown = question ? (event) => {
             if (event.key !== "Tab" || !focusable.length) return;
             event.preventDefault();
@@ -950,7 +971,16 @@ export class GameUI {
 
       <div id="hud" class="hidden">
         <div class="hud-top">
-          <div id="objective"></div>
+          <div id="boss-ui" class="hidden">
+            <div id="boss-bar"><div id="boss-name"></div><div id="boss-health"><div id="boss-health-fill"></div></div></div>
+          </div>
+          <div class="mission">
+            <div id="guide-compass" class="hidden" aria-label="Guia de percurso">
+              <svg id="guide-needle" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 28 16 22 4 28Z" fill="currentColor"/><path d="M16 2V22L4 28Z" fill="#d17e30"/></svg>
+              <span id="guide-distance"></span>
+            </div>
+            <div id="objective"></div>
+          </div>
           <div id="sound-caption" class="hidden"></div>
         </div>
         <div id="crosshair"></div>
@@ -961,6 +991,7 @@ export class GameUI {
             <div id="toast" class="hidden"></div>
             <div id="noise-indicator" class="hidden"><span>RUÍDO</span><div class="noise-track"><div id="noise-fill"></div></div></div>
           </div>
+          <dialog id="tactical-actions" class="hidden"></dialog>
           <div id="status">
             <div class="meter"><div class="meter-label">VIDA</div><div class="meter-track"><div id="health-fill" class="meter-fill"></div></div></div>
             <div class="meter"><div class="meter-label">TOCHA</div><div class="meter-track"><div id="fuel-fill" class="meter-fill"></div></div></div>
@@ -1041,11 +1072,6 @@ export class GameUI {
           <div id="chapter-subtitle" class="kicker"></div>
         </div>
       </div>
-
-      <div id="boss-ui" class="hidden">
-        <div id="boss-bar"><div id="boss-name"></div><div id="boss-health"><div id="boss-health-fill"></div></div></div>
-      </div>
-      <dialog id="tactical-actions" class="hidden"></dialog>
 
       <div id="debug-panel" class="hidden">
         <strong>DEBUG · ?debug=1</strong>

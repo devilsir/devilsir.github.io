@@ -4979,13 +4979,14 @@ recipes.push(...[...QuimiCraftArsenal.recipes(BLOCK),...QuimiCraftArsenal.shield
   {name:"Virotes",need:[["iron_ingot",1],["stick",2],["feather",1]],out:["bolt",8]}].map(row=>({...row,desc:recipeNeedsLabel(row)})));
 function recipeResearchReady(r){return !r.research||!!scienceSystem?.isResearchUnlocked(r.research)}
 function recipeResearchLabel(r){return r.research?(scienceSystem?.researchNodes?.find(node=>node.id===r.research)?.name||r.research):""}
-function canCraft(r){return recipeResearchReady(r)&&r.need.every(([id,n])=>scienceInventoryCount(id)>=n)}
+function recipeIngredients(need){return isCreative()?[]:need}
+function canCraft(r){return recipeResearchReady(r)&&recipeIngredients(r.need).every(([id,n])=>scienceInventoryCount(id)>=n)}
 function recipeNeedsLabel(r){return r.need.map(([id,n])=>`${n}× ${itemName(id)}`).join(" + ")}
 function renderCraftPreview(){
   const r=recipes[selectedRecipeIndex]||recipes[0],grid=$("craftGrid"),out=$("craftOutput"),label=$("craftRecipeName");if(!grid||!out||!label)return;
   const ingredients=r?r.need.slice(0,4):[];grid.innerHTML=Array.from({length:4},(_,i)=>{const need=ingredients[i];return `<div class="mc-craft-slot" title="${need?`${need[1]}× ${itemName(need[0])}`:"Slot de criação"}">${need?`${itemIconMarkup(need[0])}<span class="slot-count">${need[1]}</span>`:""}</div>`}).join("");
   if(!r){out.innerHTML="";out.disabled=true;label.textContent="Selecione uma receita";return}
-  const researchReady=recipeResearchReady(r),possible=canCraft(r);out.innerHTML=`${itemIconMarkup(r.out[0])}<span class="slot-count">${r.out[1]}</span>`;out.disabled=!possible;out.title=possible?`Criar ${r.name}`:researchReady?`Faltam materiais: ${recipeNeedsLabel(r)}`:`Pesquisa necessária: ${recipeResearchLabel(r)}`;label.textContent=`${r.name} · ${researchReady?r.desc:`Requer ${recipeResearchLabel(r)}`}`;label.classList.toggle("unavailable",!possible);
+  const researchReady=recipeResearchReady(r),possible=canCraft(r);out.innerHTML=`${itemIconMarkup(r.out[0])}<span class="slot-count">${r.out[1]}</span>`;out.disabled=!possible;out.title=possible?`Criar ${r.name}${isCreative()?" sem ingredientes (Criativo)":""}`:researchReady?`Faltam materiais: ${recipeNeedsLabel(r)}`:`Pesquisa necessária: ${recipeResearchLabel(r)}`;label.textContent=`${r.name} · ${researchReady?r.desc:`Requer ${recipeResearchLabel(r)}`}`;label.classList.toggle("unavailable",!possible);
 }
 function renderRecipes(){
   const available=recipes.findIndex(canCraft);if(!recipes[selectedRecipeIndex])selectedRecipeIndex=available>=0?available:0;
@@ -4996,9 +4997,10 @@ function craft(i=selectedRecipeIndex){
   const r=recipes[i];
   if(!r)return;
   if(!recipeResearchReady(r))return toast("Desbloqueie "+recipeResearchLabel(r)+" na Árvore de Pesquisa");
-  const result=transactInventory(r.need,[r.out],LIQUID_REAGENT_PROFILES);
+  const creative=isCreative();
+  const result=transactInventory(recipeIngredients(r.need),[r.out],LIQUID_REAGENT_PROFILES);
   if(!result.ok)return toast(result.message);
-  scienceSystem?.registerDiscovery("recipes",String(r.out[0]),{name:r.name,source:"Criada com "+recipeNeedsLabel(r),relatedRecipes:[r.name],amountCollected:r.out[1],researchProgress:100});
+  scienceSystem?.registerDiscovery("recipes",String(r.out[0]),{name:r.name,source:creative?"Criada no modo Criativo":"Criada com "+recipeNeedsLabel(r),relatedRecipes:[r.name],amountCollected:r.out[1],researchProgress:100});
   if(EQUIPMENT_DEFS[r.out[0]])scienceSystem?.registerDiscovery("missions","protective_equipment",{name:"Equipamento de proteção",source:r.name,researchProgress:100});
   sound("place",.35);
   toast(r.name+" criada"+(r.out[1]>1?"s":""));
@@ -5058,7 +5060,7 @@ function saveChem(){localStorage.qc_chem=JSON.stringify([...unlockedChem]);updat
 function discover(id,msg){if(unlockedChem.has(id))return;unlockedChem.add(id);saveChem();toast(`Nova reação: ${CHEM.find(r=>r.id===id)?.name||msg}`);chatMessage("SISTEMA",`Descoberta registrada no caderno: ${msg||id}.`,{category:"discovery"})}
 function discoverFromBlock(id){if(id===BLOCK.COPPER){discover("copper_sulfate","Reatividade do cobre");discover("copper_oxide","Óxidos metálicos")}if(id===BLOCK.SULFUR)discover("acid","Química do enxofre");if(id===BLOCK.SALT){discover("fertilizer","Sais minerais");discover("salt_solution","Soluções iônicas")}if(id===BLOCK.TIN)discover("bronze","Ligas de estanho");if(id===BLOCK.ZINC)discover("voltaic","Reações de oxirredução");if(id===BLOCK.CRYSTAL)discover("luminescence","Luminescência cristalina");if(id===BLOCK.CLAY)discover("ceramic","Transformações da argila");if(id===BLOCK.LIMESTONE)discover("calcination","Química dos carbonatos");if(id===BLOCK.NITER){discover("nitrate","Química dos nitratos");discover("silver_nitrate","Reações com nitratos")}if(id===BLOCK.AMETHYST)discover("spectroscopy","Espectroscopia de cristais");if(id===BLOCK.IRON)discover("iron_oxide","Oxidação dos metais");if(id===BLOCK.ASH){discover("alkali","Extração alcalina");discover("activated_carbon","Adsorção por carbono")}}
 function updateChemHud(){$("chemHud").textContent=`DESCOBERTAS ${Math.min(CHEM.length,dev.allRecipes?CHEM.length:unlockedChem.size)} / ${CHEM.length}`}
-function canChem(r){return r.need.every(([id,n])=>countItem(id)>=n)}
+function canChem(r){return recipeIngredients(r.need).every(([id,n])=>countItem(id)>=n)}
 function renderChemistry(){
   const els=[{n:1,s:"H",name:"Hidrogênio"},{n:6,s:"C",name:"Carbono"},{n:7,s:"N",name:"Nitrogênio"},{n:8,s:"O",name:"Oxigênio"},{n:11,s:"Na",name:"Sódio"},{n:12,s:"Mg",name:"Magnésio"},{n:13,s:"Al",name:"Alumínio"},{n:14,s:"Si",name:"Silício"},{n:16,s:"S",name:"Enxofre"},{n:17,s:"Cl",name:"Cloro"},{n:19,s:"K",name:"Potássio"},{n:20,s:"Ca",name:"Cálcio"},{n:26,s:"Fe",name:"Ferro"},{n:29,s:"Cu",name:"Cobre"},{n:30,s:"Zn",name:"Zinco"},{n:47,s:"Ag",name:"Prata"},{n:50,s:"Sn",name:"Estanho"},{n:79,s:"Au",name:"Ouro"},{n:15,s:"P",name:"Fósforo"},{n:35,s:"Br",name:"Bromo"}];$("elementBoard").innerHTML=els.map(e=>`<div class="element"><span>${e.n}</span><b>${e.s}</b><small>${e.name}</small></div>`).join("");
   $("chemRecipes").innerHTML=CHEM.map((r,i)=>{const unlocked=dev.allRecipes||unlockedChem.has(r.id),possible=unlocked&&canChem(r);return `<button class="chem-recipe ${unlocked?"":"locked"}" data-chem="${i}" ${possible?"":unlocked?"aria-disabled=\"true\"":"disabled"}><strong>${unlocked?r.name:"Reação não descoberta"}</strong><span class="chem-eq">${unlocked?r.eq:"??? + ??? → ???"}</span><span class="chem-result">${unlocked?r.result:"Explore minérios e converse com o Prof. Carbono."}</span></button>`}).join("");$("chemRecipes").querySelectorAll("[data-chem]").forEach(b=>b.onclick=()=>craftChem(+b.dataset.chem));updateChemHud()
@@ -5066,7 +5068,7 @@ function renderChemistry(){
 function craftChem(i){
   const r=CHEM[i];
   if(!r||!(dev.allRecipes||unlockedChem.has(r.id)))return;
-  const result=transactInventory(r.need,r.out);
+  const result=transactInventory(recipeIngredients(r.need),r.out);
   if(!result.ok)return toast(result.message);
   if(r.next)discover(r.next,r.name);
   renderChemistry();
@@ -5118,6 +5120,7 @@ scienceSystem=window.QuimiCraftScience.createScienceSystem({
   damagePlayer:(amount,source,type)=>damagePlayer(amount,source,type),
   resolveItemId:resolveScienceItemId,
   countItem:scienceInventoryCount,
+  freeRecipeIngredients:isCreative,
   removeItem:(id,quantity)=>{const ok=removeScienceInventoryItem(id,quantity);if(ok){saveInventory();renderInventory()}return ok},
   addItem,
   exchangeItems:(need,out,reserve,preview)=>transactInventory(need,out,LIQUID_REAGENT_PROFILES,reserve,preview),
@@ -12006,12 +12009,12 @@ function refreshFrontierWorkshop(){
       if(job.kind){
         const tool=job.kind==="cook"?"pan":job.kind==="forge"?"mallet":null;
         const faster=!!tool&&countItem(tool)>0;
-        const outcome=production.enqueue(workshopTarget,{...job,seconds:job.seconds*(faster?.79:1)});
+        const outcome=production.enqueue(workshopTarget,{...job,need:recipeIngredients(job.need),seconds:job.seconds*(faster?.79:1)});
         if(!outcome.ok){toast(outcome.message);return}
         closeFrontierWorkshop();
         return;
       }
-      const outcome=transactInventory(job.need,job.out);
+      const outcome=transactInventory(recipeIngredients(job.need),job.out);
       toast(outcome.ok?list(job.out)+" pronto.":outcome.message);
       refreshFrontierWorkshop();
     };
@@ -13377,7 +13380,7 @@ function animate(now){
 }
 const alchemyExchange=(need,out)=>transactInventory(need,out,LIQUID_REAGENT_PROFILES);
 const alchemyProgress=QuimiCraftAlchemy.createProgress({
-  restore:storedAlchemy,sitePositions:alchemySitePositions,legacyOrigin:legacyAlchemyOrigin,exchange:alchemyExchange,count:scienceInventoryCount,
+  restore:storedAlchemy,sitePositions:alchemySitePositions,legacyOrigin:legacyAlchemyOrigin,exchange:alchemyExchange,count:scienceInventoryCount,freeRecipeIngredients:isCreative,
   observe:(text,category)=>scienceSystem.addObservation(text,category),
   discover:(category,id,entry)=>scienceSystem.registerDiscovery(category,id,entry),
   save(data){try{localStorage.qc_alchemy_v1=JSON.stringify({...data,seed:WORLD_SEED});}
@@ -13386,7 +13389,7 @@ const alchemyProgress=QuimiCraftAlchemy.createProgress({
 });
 const alchemyUI=QuimiCraftAlchemyUI.create({
   panel:$("alchemyWorkshop"),progress:alchemyProgress,openModal:openScienceModal,closeModal:closeScienceModal,
-  itemName,itemIcon:itemIconMarkup,count:scienceInventoryCount,exchange:alchemyExchange,glassId:BLOCK.GLASS,toast,
+  itemName,itemIcon:itemIconMarkup,count:scienceInventoryCount,exchange:alchemyExchange,glassId:BLOCK.GLASS,toast,freeRecipeIngredients:isCreative,
   bottleYield:()=>scienceSystem.isResearchUnlocked("field_alchemy")?3:2,
   feedback:result=>sound("reaction",result==="success"?.62:.31),remember:alchemyWorld.remember
 });

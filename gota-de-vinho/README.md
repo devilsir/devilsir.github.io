@@ -18,7 +18,7 @@ As abas abrem Vinho, Hidromel, Cachaça, Leite fermentado, Kombucha, Queijo e P�
 
 Em Assistir, arrastar gira a câmera e mantém a reprodução. A roda do mouse sobre a cena, a pinça ou as teclas de zoom pausam o filme. Ao retomar, a câmera volta gradualmente ao enquadramento dirigido. Use o botão Recentrar ou a tecla R para desfazer o ajuste sem iniciar a reprodução.
 
-A trilha fica desativada até o toque no alto-falante ou a tecla M. Os botões da linha do tempo dão acesso aos capítulos. A barra aceita busca mesmo com o filme pausado. No computador, ao apontar o mouse, aparecem tempo e capítulo. Com a animação completa, aparece também uma miniatura do trecho, escolhida entre 20 quadros. Não é uma amostra exata daquele segundo. O tempo do vídeo fica congelado durante a inspeção. Ao retomar, a órbita volta à posição de câmera do filme em 720 ms. O filme inicia com animação completa e guarda a preferência local de movimento. A opção de movimento reduzido elimina essa animação e substitui a viagem por planos fixos.
+A narração das legendas começa junto com o filme. O microfone ou a tecla N a desliga, e a escolha fica guardada. A trilha fica desativada até o toque no alto-falante ou a tecla M, e abaixa enquanto a voz fala. Os botões da linha do tempo dão acesso aos capítulos. A barra aceita busca mesmo com o filme pausado. No computador, ao apontar o mouse, aparecem tempo e capítulo. Com a animação completa, aparece também uma miniatura do trecho, escolhida entre 20 quadros. Não é uma amostra exata daquele segundo. O tempo do vídeo fica congelado durante a inspeção. Ao retomar, a órbita volta à posição de câmera do filme em 720 ms. O filme inicia com animação completa e guarda a preferência local de movimento. A opção de movimento reduzido elimina essa animação e substitui a viagem por planos fixos.
 
 | Ação | Comando |
 | --- | --- |
@@ -30,7 +30,7 @@ A trilha fica desativada até o toque no alto-falante ou a tecla M. Os botões d
 | Mudar a distância | Pinça, roda, + ou − |
 | Recentrar | R |
 | Mostrar ou ocultar controles | H |
-| Som, legendas ou tela cheia | M, C ou F |
+| Trilha, narração, legendas ou tela cheia | M, N, C ou F |
 | Fechar detalhe ou sair da exploração | Esc |
 
 Em telas pequenas, a gota dourada no canto superior esquerdo abre as notas científicas. Elas também estão nos ajustes.
@@ -41,11 +41,22 @@ Só na ausência do 3D e com movimento completo o app solicita o arquivo WebM da
 
 ## Estrutura e hospedagem futura
 
-O conjunto estático é formado por index.html, estilo.css, app.js, colecao.js, conteudo.js, motor.js, trilha.js, cantina.webp, gota.svg e as pastas cenas, quadros e vendor. Os caminhos são relativos. Para hospedar em um subdiretório, mantenha essa estrutura. A pasta validacao, este guia e o iniciador do Windows são dispensáveis na hospedagem. A aplicação dispensa instalação, serviços externos e compilação.
+O conjunto estático é formado por index.html, estilo.css, app.js, colecao.js, conteudo.js, motor.js, trilha.js, narracao.js, cantina.webp, gota.svg e as pastas cenas, narracao, quadros e vendor. Os caminhos são relativos. Para hospedar em um subdiretório, mantenha essa estrutura. A pasta validacao, este guia e o iniciador do Windows são dispensáveis na hospedagem. A aplicação dispensa instalação, serviços externos e compilação.
 
 O relógio deriva de performance.now(). Uma busca repõe o estado de câmera, a fase de cada partícula, o broto e o esquema a partir do instante pedido. Um único WebGLRenderer compõe o ambiente, os objetos e as transições. Durante a transição, os dois grupos visíveis são alinhados no espaço da câmera e compostos no mesmo passe. Fora dela, o motor desenha só o capítulo em exibição. Os capítulos seguintes entram por importação dinâmica. Ao trocar de aba, o motor libera as geometrias, os materiais e as texturas do filme anterior.
 
 Auto começa em Baixa com tela de toque principal, até quatro processadores lógicos ou pouca memória reportada pelo navegador. Em outros aparelhos, Auto reduz a qualidade se a reprodução ficar lenta. Os limites da área de desenho são 575 mil pixels em Baixa e 2,45 milhões em Alta. A primeira reduz a quantidade de partículas e reflexos, omite a segunda face do cristal e limita a densidade a um pixel por pixel CSS.
+
+## Narração
+
+Cada legenda tem um MP3 em narracao, com a mesma voz da marcha dos cátions (pt-BR-AntonioNeural). O arquivo narracao/tempos.js guarda o início e o fim de cada legenda, ajustados à fala em até 0,75 segundo. Depois de mudar uma legenda, gere de novo todos os filmes ou só os indicados. É preciso ter internet, Node.js e o pacote edge-tts.
+
+```powershell
+python narracao/gerar.py
+python narracao/gerar.py queijo pao
+```
+
+O gerador busca, em cada filme, o ritmo mais calmo em que todas as falas cabem nos 72 segundos. A reprodução só usa os arquivos locais.
 
 ## Conferência
 

@@ -1879,6 +1879,7 @@
     }
 
     function reactionItems(reaction) {
+      if (config?.freeRecipeIngredients?.()) return {need: [], reserved: []};
       const need = reaction.fuel ? [...reaction.need, reaction.fuel] : reaction.need;
       const reserved = [];
       if (reaction.container) reserved.push([reaction.container, 1]);
@@ -1907,10 +1908,11 @@
         const node = RESEARCH_NODES.find(entry => entry.id === reaction.research);
         return { ok: false, reaction, message: `Desbloqueie “${node?.name || reaction.research}” na árvore de pesquisa.` };
       }
-      const missing = reaction.need.filter(([id, quantity]) => countItem(id) < quantity);
-      if (reaction.container && countItem(reaction.container) < 1) missing.push([reaction.container, 1]);
-      if (reaction.catalyst && countItem(reaction.catalyst[0]) < reaction.catalyst[1]) missing.push(reaction.catalyst);
-      if (reaction.fuel && countItem(reaction.fuel[0]) < reaction.fuel[1]) missing.push(reaction.fuel);
+      const free = !!config?.freeRecipeIngredients?.();
+      const missing = free ? [] : reaction.need.filter(([id, quantity]) => countItem(id) < quantity);
+      if (!free && reaction.container && countItem(reaction.container) < 1) missing.push([reaction.container, 1]);
+      if (!free && reaction.catalyst && countItem(reaction.catalyst[0]) < reaction.catalyst[1]) missing.push(reaction.catalyst);
+      if (!free && reaction.fuel && countItem(reaction.fuel[0]) < reaction.fuel[1]) missing.push(reaction.fuel);
       const protection = protectionSummary(equippedIds);
       const riskProtection = reaction.risk?.type
         ? protection.protection[reaction.risk.type] || protection.heatResistance || 0

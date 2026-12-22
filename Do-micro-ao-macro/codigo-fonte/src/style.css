@@ -278,6 +278,26 @@ footer {
   font-weight: 300;
 }
 
+/* Palavras acendem conforme a voz as diz */
+#caption .w {
+  transition: opacity 0.35s ease;
+}
+
+#caption.narrando .w:not(.dita) {
+  opacity: 0.36;
+}
+
+.voice-off {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+#voice.active .voice-off {
+  display: none;
+}
+
 #actions {
   display: flex;
   align-items: center;
@@ -731,6 +751,12 @@ body.flying footer {
     width: fit-content;
     margin: 0 auto;
     justify-content: center;
+  }
+  header nav {
+    gap: 2px;
+  }
+  .wordmark {
+    letter-spacing: 0.18em;
   }
   .top-pill span {
     display: none;

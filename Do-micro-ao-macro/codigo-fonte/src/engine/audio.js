@@ -12,6 +12,7 @@ export class CosmicAudio {
     this.oscHigh = null;
     this.shimmerGain = null;
     this.enabled = false;
+    this.ducked = false; // a trilha abaixa enquanto a voz fala
     this.initialized = false;
   }
 
@@ -89,10 +90,20 @@ export class CosmicAudio {
       this.ctx.resume();
     }
     this.enabled = !this.enabled;
+    this._mix();
+    return this.enabled;
+  }
+
+  setDucked(on) {
+    this.ducked = on;
+    this._mix();
+  }
+
+  _mix() {
+    if (!this.ctx) return;
     const now = this.ctx.currentTime;
     this.masterGain.gain.cancelScheduledValues(now);
-    this.masterGain.gain.setTargetAtTime(this.enabled ? 0.45 : 0.0, now, 0.35);
-    return this.enabled;
+    this.masterGain.gain.setTargetAtTime(!this.enabled ? 0.0 : this.ducked ? 0.19 : 0.45, now, 0.35);
   }
 
   updateScale(exponent) {

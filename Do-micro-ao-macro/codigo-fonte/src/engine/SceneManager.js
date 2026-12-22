@@ -63,6 +63,7 @@ export class SceneManager {
     this.prevTime = 0;
     this.timeVelocity = 0;
     this.playing = false;
+    this.playRate = 1;
     this.elapsed = 0;
 
     // Camera interaction state
@@ -560,9 +561,22 @@ export class SceneManager {
     }
   }
 
+  // O voo espera a voz: chega à escala no ritmo normal, demora-se nela enquanto
+  // a legenda é dita e só então parte para a próxima.
+  _narratedRate(dt) {
+    const remaining = this.callbacks.getNarrationRemaining?.() || 0;
+    const start = CHAPTERS[this.activeChapterIndex].time;
+    let rate = 1;
+    if (remaining > 0 && this.targetTime >= start) {
+      rate = Math.max(0, Math.min(1, (start + 1.6 - this.targetTime) / remaining));
+    }
+    this.playRate += (rate - this.playRate) * Math.min(1, dt * 5);
+    return this.playRate;
+  }
+
   _updateTimelineScenes(dt) {
     if (this.playing && !this.flying) {
-      this.targetTime += dt;
+      this.targetTime += dt * this._narratedRate(dt);
       if (this.targetTime >= TOTAL_DURATION) {
         this.targetTime = TOTAL_DURATION;
         this.playing = false;

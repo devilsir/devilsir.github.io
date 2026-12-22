@@ -4,6 +4,8 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { addContactShadow, fittedMesh, joinDetails, sculpt, taperedLimb } from "./HorrorMesh.js";
+// The torso is nearly six metres wide. Stop a rush at its outer edge.
+const CONTACT_RADIUS = 3.3;
 export class BodyBoss {
     root;
     phase = 0;
@@ -37,6 +39,7 @@ export class BodyBoss {
     tacticalTimer = 0;
     tacticalOpen = false;
     defense = 0;
+    dodgeTime = 0;
     spotlightHits = 0;
     chargeTarget = Vector3.Zero();
     charging = false;
@@ -272,11 +275,30 @@ export class BodyBoss {
         this.root.setEnabled(true);
         this.root.position = new Vector3(0, 0, 162);
         this.health = phase === 1 ? 100 : phase === 2 ? 66 : 32;
+        this.defense = 0;
+        this.dodgeTime = 0;
+        this.tacticalOpen = false;
+        this.ui.hideTacticalActions();
         this.setPhase(phase);
         this.ui.showBossUI("BODY");
         this.ui.setBossHealth(this.health);
         this.audio.startHorrorDrone();
         this.callbacks.onHint("Use as fileiras de cadeiras como cobertura.");
+    }
+    resetForPlayerRespawn() {
+        if (!this.active || this.defeated) return;
+        this.root.position.set(0, 0, 162);
+        this.root.rotation.y = Math.PI;
+        this.pendingAttack = null;
+        this.charging = false;
+        this.visualRecovery = null;
+        this.attackTimer = 2.6;
+        this.tacticalTimer = 1.5;
+        this.tacticalOpen = false;
+        this.dodgeTime = 0;
+        this.defense = 0;
+        this.ui.hideTacticalActions();
+        this.clearHazards();
     }
     setPhase(phase) {
         this.phase = Math.max(1, Math.min(3, phase));
@@ -361,8 +383,8 @@ export class BodyBoss {
             }
         }
         else if (action === "react") {
-            this.root.position.addInPlace(this.player.forward().scale(-1.2));
-            this.callbacks.onHint("Você escapa por pouco.");
+            this.dodgeTime = 1.5;
+            this.callbacks.onHint("Esquiva ativa por 1,5 s. Aproveite para se afastar.");
         }
         this.tacticalTimer = this.phase === 3 ? 5 : 7;
     }
@@ -400,14 +422,16 @@ export class BodyBoss {
         this.phaseTimer += deltaSeconds;
         this.attackTimer -= deltaSeconds;
         this.tacticalTimer -= deltaSeconds;
-        this.defense = Math.max(0, this.defense - deltaSeconds * 0.08);
+        this.dodgeTime = Math.max(0, this.dodgeTime - deltaSeconds);
         const playerPosition = this.player.collider.position;
         const toPlayer = playerPosition.subtract(this.root.position);
         toPlayer.y = 0;
         const distance = toPlayer.length();
         const direction = distance > 0.001 ? toPlayer.normalize() : Vector3.Zero();
         const targetRotation = this.pendingAttack?.heading ?? (this.charging ? this.root.rotation.y : Math.atan2(direction.x, direction.z));
-        this.root.rotation.y += this.shortestAngle(this.root.rotation.y, targetRotation) * Math.min(1, deltaSeconds * (this.phase === 3 ? 5 : 2.3));
+        // The player needs to reach the back seam while the spotlights blind Body.
+        if (!this.stunned)
+            this.root.rotation.y += this.shortestAngle(this.root.rotation.y, targetRotation) * Math.min(1, deltaSeconds * (this.phase === 3 ? 5 : 2.3));
         this.animateBody(deltaSeconds);
         this.updateProjectiles(deltaSeconds);
         this.updateDebris(deltaSeconds);
@@ -431,18 +455,19 @@ export class BodyBoss {
             const offset = this.chargeTarget.subtract(this.root.position);
             offset.y = 0;
             const distanceLeft = offset.length();
-            const travel = Math.min(distanceLeft, deltaSeconds * (this.phase === 3 ? 10 : 7.4));
+            const travel = Math.min(distanceLeft, Math.max(0, distance - CONTACT_RADIUS),
+                deltaSeconds * (this.phase === 3 ? 10 : 7.4));
             const next = this.root.position.add(offset.normalize().scale(travel));
             const origin = this.root.position.add(new Vector3(0, 1.35, 0));
             const end = next.add(new Vector3(0, 1.35, 0));
             const blocked = this.coverBetween(origin, end, 0.75);
             if (!blocked) this.root.position.copyFrom(next);
             const playerChest = playerPosition.add(new Vector3(0, 0.95, 0));
-            const hit = !blocked && Vector3.DistanceSquared(this.root.position, playerPosition) < 2.1 ** 2
-                && !this.coverBetween(end, playerChest);
+            const contact = Math.hypot(next.x - playerPosition.x, next.z - playerPosition.z) <= CONTACT_RADIUS + 0.01;
+            const hit = !blocked && contact && !this.coverBetween(end, playerChest);
             if (hit) this.hitPlayer(this.phase === 3 ? 26 : 19);
-            if (hit || blocked || distanceLeft <= travel + 0.02)
-                this.finishCharge(blocked);
+            if (contact || blocked || distanceLeft <= travel + 0.02)
+                this.finishCharge(blocked || (contact && !hit));
         } else if (this.attackTimer <= 0) {
             this.chooseAttack(distance, direction);
         }
@@ -460,7 +485,7 @@ export class BodyBoss {
     }
     chooseAttack(distance, direction) {
         const roll = Math.random();
-        const type = distance < 3.5 && roll < 0.62 ? "sweep" : roll < 0.73 ? "volley" : "charge";
+        const type = distance < 3.9 ? (roll < 0.62 ? "sweep" : "volley") : roll < 0.73 ? "volley" : "charge";
         const seconds = (type === "charge" ? 1.15 : type === "sweep" ? 0.72 : 0.9)
             * (this.phase === 3 ? 0.82 : 1) * (this.extendedReactionWindows ? 1.45 : 1);
         const reach = Math.min(distance, this.phase === 3 ? 11 : 9);
@@ -580,14 +605,14 @@ export class BodyBoss {
             { id: "item", label: "USAR ITEM", enabled: this.player.health < 88 && this.callbacks.canUseItem() },
             { id: "examine", label: "EXAMINAR" },
             { id: "environment", label: "AÇÃO AMBIENTAL" },
-            { id: "react", label: "REAÇÃO CONTEXTUAL" }
+            { id: "react", label: "ESQUIVAR" }
         ], (action) => this.performTacticalAction(action));
         this.tacticalDeadline = 3.6 * extended;
     }
     spawnCeilingDebris() {
         const target = this.player.collider.position.add(new Vector3((Math.random() - 0.5) * 5, 0, (Math.random() - 0.5) * 5));
         target.x = Math.max(-15, Math.min(15, target.x));
-        target.z = Math.max(140, Math.min(170, target.z));
+        target.z = Math.max(145.5, Math.min(170, target.z));
         const mesh = MeshBuilder.CreateBox(`ceiling-debris-${Date.now()}-${this.debris.length}`, {
             width: 0.45 + Math.random() * 0.8,
             height: 0.28 + Math.random() * 0.5,
@@ -642,6 +667,7 @@ export class BodyBoss {
             this.defeat();
     }
     hitPlayer(amount) {
+        if (this.dodgeTime > 0) return;
         const reduced = amount * (1 - Math.min(0.75, this.defense));
         this.player.damage(reduced);
         this.ui.flashDamage(reduced / 20);
@@ -659,11 +685,14 @@ export class BodyBoss {
         this.root.rotation.z = Math.PI / 2;
         this.root.position.y = 2.2;
         this.fire.igniteAt(this.root.position.add(new Vector3(0, 0.5, 0)), 18, true);
+        this.clearHazards();
+        window.setTimeout(() => this.callbacks.onDefeated(), 1800);
+    }
+    clearHazards() {
         this.projectiles.forEach((projectile) => projectile.mesh.dispose());
         this.projectiles.length = 0;
         this.debris.forEach((piece) => piece.mesh.dispose());
         this.debris.length = 0;
-        window.setTimeout(() => this.callbacks.onDefeated(), 1800);
     }
     animateBody(deltaSeconds) {
         this.visualClock += deltaSeconds;

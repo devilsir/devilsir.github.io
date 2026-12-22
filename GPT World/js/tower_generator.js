@@ -2,7 +2,7 @@ import { TOWER_ASSETS, TOWER_MANIFEST_META } from "./tower_manifest.js";
 import { TOWER_CONFIG, TOWER_FAMILIES, TOWER_GRAMMARS, TOWER_MUTATIONS, TOWER_OBJECTIVES, TOWER_WHISPERS, towerBossName, towerEnemyPool } from "./tower_data.js";
 import { createVisualTerrainPlan, validateTowerManifestVisuals, validateVisualTerrainPlan, visualTerrainSignature } from "./tower_visual.js";
 import { presentationFromAsset, propCollisionBounds, rectangleOverlap } from "./prop_presentation.js";
-import { applyTowerFloorOverride } from "./map_overrides.js";
+import { applyTowerFloorOverride, towerFloorOverride } from "./map_overrides.js";
 
 const CELL=TOWER_CONFIG.cellSize;
 const GRID_SIZES=[64,72,80,88,96];
@@ -29,11 +29,11 @@ export function towerFloorSeed(runSeed,floor,difficulty=1,route="lucas",override
   const base=`${runSeed}|andar:${floor}|dificuldade:${Number(difficulty).toFixed(3)}|rota:${route}`;
   if(!overrides)return base;
   const suffix=[overrides.familyId,overrides.hybridId,overrides.grammarId,overrides.mutationId].map((value)=>value??"auto").join("|");
-  const exact=Number.isFinite(Number(overrides.floorSeed))?`|floor-seed:${Number(overrides.floorSeed)>>>0}`:"";
+  const exact=overrides.floorSeed!=null&&Number.isFinite(Number(overrides.floorSeed))?`|floor-seed:${Number(overrides.floorSeed)>>>0}`:"";
   return`${base}${exact}|dev:${suffix}`;
 }
 
-const resolvedFloorSeed=(seed,overrides)=>Number.isFinite(Number(overrides?.floorSeed))?Number(overrides.floorSeed)>>>0:hashString(seed);
+const resolvedFloorSeed=(seed,overrides)=>overrides?.floorSeed!=null&&Number.isFinite(Number(overrides?.floorSeed))?Number(overrides.floorSeed)>>>0:hashString(seed);
 
 function rectRoom(id,cx,cy,w,h,shape="rect") {
   return{id,cx:Math.round(cx),cy:Math.round(cy),w:Math.round(w),h:Math.round(h),shape,type:"side"};
@@ -184,7 +184,8 @@ function buildObjective(floor,rng,rooms,entities) {
   else if(floor%5===0)candidates=TOWER_OBJECTIVES.filter((item)=>["guardian","nodes","ambush"].includes(item.id));
   const definition=rng.pick(candidates),objective={...definition,progress:0,completed:["reach","escape"].includes(definition.id),sequence:[]};
   const sideRooms=rng.shuffle(rooms.filter((room)=>!["entrance","exit"].includes(room.type)));
-  const addTargets=(type,count)=>{for(let i=0;i<count;i++){const room=sideRooms[i%sideRooms.length],pos=entityAt(room,i+1);entities.push({id:`objetivo-${definition.id}-${i}`,type,objective:true,label:definition.verb,index:i,...pos});}};
+  const names={valve:"Válvula",node:"Nó corrompido",echo:"Eco aprisionado",memory:"Memória frágil",key:"Chave viva",choice:"Altar de escolha","living-altar":"Altar vivo",rune:"Runa"};
+  const addTargets=(type,count)=>{for(let i=0;i<count;i++){const room=sideRooms[i%sideRooms.length],pos=entityAt(room,i+1);entities.push({id:`objetivo-${definition.id}-${i}`,type,objective:true,label:names[type]+(count>1?" "+["I","II","III"][i]:""),index:i,...pos});}};
   if(["valves","disable"].includes(definition.id))addTargets("valve",definition.targets);
   if(definition.id==="nodes")addTargets("node",definition.targets);
   if(definition.id==="rescue")addTargets("echo",1);
@@ -192,7 +193,7 @@ function buildObjective(floor,rng,rooms,entities) {
   if(definition.id==="key")addTargets("key",1);
   if(definition.id==="choice")addTargets("choice",1);
   if(definition.id==="altar")addTargets("living-altar",1);
-  if(definition.id==="runes"){addTargets("rune",3);objective.sequence=[0,1,2];}
+  if(definition.id==="runes"){addTargets("rune",3);objective.sequence=rng.shuffle([0,1,2]);}
   return objective;
 }
 
@@ -214,6 +215,9 @@ function buildEntities(floor,rooms,entrance,exit,familyIndex,hybridIndex,mutatio
   if(event)entities.push({id:"evento",type:"event",label:"Memória reconstruída",...entityAt(event,2)});
   if(altar)entities.push({id:"altar",type:"living-altar",label:"Altar vivo",...entityAt(altar,3)});
   const objective=buildObjective(floor,rng,rooms,entities);
+  // Milestone enemies only count toward an actual guardian objective.
+  const sentinel=entities.find(entry=>entry.id==="guardiao-andar");
+  if(sentinel) sentinel.objective=objective.id==="guardian";
   if(objective.id==="guardian"&&!entities.some((entry)=>entry.objective&&entry.type==="encounter")){const enemy=entities.find((entry)=>entry.type==="encounter");if(enemy){enemy.objective=true;enemy.label="Guardião da passagem";enemy.encounter.kind="elite";enemy.encounter.elite=true;enemy.encounter.modifier=mutation;enemy.encounter.title=`Sentinela ${mutation.name}`;enemy.encounter.allowFlee=false;enemy.encounter.reward.towerCurrency+=2;}}
   if(objective.id==="ambush"){const target=entities.find((entry)=>entry.type==="event");if(target){target.type="encounter";target.label="Emboscada da torre";target.objective=true;target.encounter=encounterConfig(floor,familyIndex,hybridIndex,mutation,rng,"elite",target.id);target.spawnX=target.x;target.spawnY=target.y;target.patrol=false;}}
   return{entities,objective};
@@ -227,14 +231,14 @@ function buildAttempt(options,attempt=0) {
   const paths=corridorCells(grid,rooms),pools=assetPools(family,hybrid),assets=selectFloorAssets(rng,pools),generatedProps=buildProps(rooms,grid,assets,rng,size,grammar,family,paths),{entities,objective}=buildEntities(floor,rooms,entrance,exit,familyIndex,hybridIndex,mutation,rng),props=removePropsCoveringGameplay(generatedProps,entities);
   const spawn=entityAt(entrance),difficultyScale=1+Math.log2(Math.max(1,floor))*.085+Math.max(0,Number(difficulty)-1)*.12;
   const result={version:1,seed,floor,floorSeed:resolvedFloorSeed(seed,overrides),route,difficulty,difficultyScale,size,cellSize:CELL,world:{w:size*CELL,h:size*CELL},familyIndex,family,hybridIndex,hybrid,grammar,mutation,developerOverrides:overrides||null,whisper:TOWER_WHISPERS[hashString(`${seed}|sussurro`)%TOWER_WHISPERS.length],grid:grid.map((row)=>Array.from(row)),pathCells:paths,bridgeCells:["ilhas-afogadas","plataformas-arcanas"].includes(grammar.id)?paths:[],rooms,edges,entranceRoomId:entrance.id,exitRoomId:exit.id,spawn:{x:spawn.x,y:spawn.y,cellX:entrance.cx,cellY:entrance.cy},assets,props,entities,objective,createdFromManifest:TOWER_MANIFEST_META.assetCount};
-  result.visualPlan=createVisualTerrainPlan(result);return result;
+  return result;
 }
 
 function fallbackFloor(options) {
   const floor=Math.max(1,Number(options.floor)||1),size=64,grid=makeGrid(size,0),rooms=[],edges=[];for(let i=0;i<8;i++){const room=rectRoom(`sala-${i}`,8+i*7,12+(i%2)*34,9,9,"rect");rooms.push(room);carveRoom(grid,room);if(i)edges.push({a:i-1,b:i,centerline:carveLine(grid,rooms[i-1],room,new TowerRandom(`${options.runSeed}|fallback|${i}`))});}
   const seed=towerFloorSeed(options.runSeed,floor,options.difficulty||1,options.route||"lucas",options.overrides||null),rng=new TowerRandom(`${seed}|fallback`),automaticFamily=(floor-1)%10,forcedFamily=TOWER_FAMILIES.findIndex((entry)=>entry.id===options.overrides?.familyId),familyIndex=forcedFamily>=0?forcedFamily:automaticFamily,family=TOWER_FAMILIES[familyIndex],grammar=TOWER_GRAMMARS.find((entry)=>entry.id===options.overrides?.grammarId)||TOWER_GRAMMARS[0],mutation=TOWER_MUTATIONS.find((entry)=>entry.id===options.overrides?.mutationId)||TOWER_MUTATIONS[(floor-1)%TOWER_MUTATIONS.length],entrance=rooms[0],exit=rooms.at(-1);assignRooms(rooms,entrance,exit,rng);const assets=selectFloorAssets(rng,assetPools(family,null)),{entities,objective}=buildEntities(floor,rooms,entrance,exit,familyIndex,null,mutation,rng),spawn=entityAt(entrance);
   const paths=corridorCells(grid,rooms),generatedProps=buildProps(rooms,grid,assets,rng,size,grammar,family,paths),result={version:1,seed,floor,floorSeed:resolvedFloorSeed(seed,options.overrides),route:options.route||"lucas",difficulty:options.difficulty||1,difficultyScale:1+Math.log2(floor)*.085,size,cellSize:CELL,world:{w:size*CELL,h:size*CELL},familyIndex,family,hybridIndex:null,hybrid:null,grammar,mutation,developerOverrides:options.overrides||null,whisper:TOWER_WHISPERS[floor%TOWER_WHISPERS.length],grid:grid.map((row)=>Array.from(row)),pathCells:paths,bridgeCells:[],rooms,edges,entranceRoomId:entrance.id,exitRoomId:exit.id,spawn:{x:spawn.x,y:spawn.y,cellX:entrance.cx,cellY:entrance.cy},assets,props:removePropsCoveringGameplay(generatedProps,entities),entities,objective,createdFromManifest:TOWER_MANIFEST_META.assetCount,fallback:true};
-  result.visualPlan=createVisualTerrainPlan(result);return result;
+  return result;
 }
 
 export function validateTowerFloor(floor) {
@@ -260,11 +264,38 @@ export function validateTowerFloor(floor) {
   return{valid:errors.length===0,errors:[...new Set(errors)],counts};
 }
 
+// Keep the layout seed and entity IDs stable for existing runs. Resolve
+// collisions after validation, without consuming the generator's random stream.
+function spaceInteractions(floor) {
+  if(towerFloorOverride(floor))return floor;
+  const placed=[];
+  for (const entity of floor.entities) {
+    if (placed.some(e=>Math.hypot(e.x-entity.x,e.y-entity.y)<142)) {
+      const cx=Math.floor(entity.x/CELL),cy=Math.floor(entity.y/CELL);
+      search: for(let r=1;r<=6;r++) for(let j=-r;j<=r;j++) for(let i=-r;i<=r;i++) {
+        if(Math.max(Math.abs(i),Math.abs(j))!==r || floor.grid[cy+j]?.[cx+i]!==1)continue;
+        const x=(cx+i+.5)*CELL,y=(cy+j+.5)*CELL;
+        if(placed.some(e=>Math.hypot(e.x-x,e.y-y)<148))continue;
+        Object.assign(entity,{x,y,cellX:cx+i,cellY:cy+j});
+        if(entity.encounter)Object.assign(entity,{spawnX:x,spawnY:y});
+        break search;
+      }
+    }
+    placed.push(entity);
+  }
+  const room=floor.rooms.find(r=>r.id===floor.entranceRoomId);
+  if(room && [[0,0],[1,0],[-1,0],[0,1],[0,-1]].every(([dx,dy])=>floor.grid[room.cy+dy]?.[room.cx+dx]===1)) {
+    floor.spawn={x:(room.cx+.5)*CELL,y:(room.cy+.5)*CELL,cellX:room.cx,cellY:room.cy};
+  }
+  floor.props=removePropsCoveringGameplay(floor.props,[...placed,{...floor.spawn,type:"entrance"}]);
+  return floor;
+}
+
 export function generateTowerFloor(options) {
-  const rawOverrides=options?.overrides||{},overrides={familyId:typeof rawOverrides.familyId==="string"?rawOverrides.familyId:null,hybridId:typeof rawOverrides.hybridId==="string"?rawOverrides.hybridId:null,grammarId:typeof rawOverrides.grammarId==="string"?rawOverrides.grammarId:null,mutationId:typeof rawOverrides.mutationId==="string"?rawOverrides.mutationId:null,floorSeed:Number.isFinite(Number(rawOverrides.floorSeed))?Number(rawOverrides.floorSeed)>>>0:null};
+  const rawOverrides=options?.overrides||{},overrides={familyId:typeof rawOverrides.familyId==="string"?rawOverrides.familyId:null,hybridId:typeof rawOverrides.hybridId==="string"?rawOverrides.hybridId:null,grammarId:typeof rawOverrides.grammarId==="string"?rawOverrides.grammarId:null,mutationId:typeof rawOverrides.mutationId==="string"?rawOverrides.mutationId:null,floorSeed:rawOverrides.floorSeed!=null&&Number.isFinite(Number(rawOverrides.floorSeed))?Number(rawOverrides.floorSeed)>>>0:null};
   const normalized={runSeed:String(options?.runSeed||"VOZ-PARTIDA"),floor:Math.max(1,Math.floor(Number(options?.floor)||1)),difficulty:Math.max(.5,Number(options?.difficulty)||1),route:options?.route==="timbo"?"timbo":"lucas",overrides:Object.values(overrides).some((value)=>value!==null&&value!=="")?overrides:null};
-  for(let attempt=0;attempt<7;attempt++){const floor=applyTowerFloorOverride(buildAttempt(normalized,attempt));rebuildTowerVisualPlan(floor);const validation=validateTowerFloor(floor);if(validation.valid)return floor;}
-  const fallback=applyTowerFloorOverride(fallbackFloor(normalized));rebuildTowerVisualPlan(fallback);const validation=validateTowerFloor(fallback);if(!validation.valid)throw new Error(`Falha na geração segura da Torre da Carne: ${validation.errors.join(", ")}`);return fallback;
+  for(let attempt=0;attempt<7;attempt++){const floor=applyTowerFloorOverride(buildAttempt(normalized,attempt));rebuildTowerVisualPlan(floor);const validation=validateTowerFloor(floor);if(validation.valid)return spaceInteractions(floor);}
+  const fallback=applyTowerFloorOverride(fallbackFloor(normalized));rebuildTowerVisualPlan(fallback);const validation=validateTowerFloor(fallback);if(!validation.valid)throw new Error(`Falha na geração segura da Torre da Carne: ${validation.errors.join(", ")}`);return spaceInteractions(fallback);
 }
 
 export function rebuildTowerVisualPlan(floor){if(!floor)return null;floor.visualPlan=createVisualTerrainPlan(floor);return floor.visualPlan;}

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { EXTRA_CAPTIONS } from '../data/chapters.js';
 import { mulberry32, fbm3D } from '../engine/noise.js';
 import {
   createPlasmaMaterial,
@@ -357,10 +358,7 @@ export function buildNucleusScene(shared) {
     mesh.userData.nucleon = {
       id: idx,
       isProton,
-      subject: isProton ? 'Próton' : 'Nêutron',
-      detail: isProton
-        ? 'Dois quarks up e um quark down · Carga elétrica +1 · Parte do núcleo de Carbono-12'
-        : 'Um quark up e dois quarks down · Carga elétrica 0 · Estabiliza a repulsão entre prótons'
+      caption: isProton ? EXTRA_CAPTIONS.proton : EXTRA_CAPTIONS.neutron
     };
     cluster.add(mesh);
     nucleons.push(mesh);

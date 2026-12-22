@@ -61,7 +61,7 @@ function makeQuests() {
   REGIONS.forEach((region, index) => {
     quests.push({
       id:`main-${index}`, category:"main", title:`O Comando ${index + 1}: ${region.command}`,
-      description:region.objective, objective:"Derrote os quatro guardiões da região.", region:region.name, npc:region.npc,
+      description:region.objective, objective:"Vença as criaturas, a sentinela e os dois chefes da região.", region:region.name, npc:region.npc,
       progress:0, goal:4, rewards:`Comando Primordial • ${90 + index * 25} Ecos`, status:index === 0 ? "active" : "locked", optional:false
     });
     quests.push({
@@ -109,7 +109,7 @@ function migrateTower(rawTower,state) {
   if(!run||typeof run!=="object"||typeof run.seed!=="string"||!run.seed.trim()||!Number.isFinite(Number(run.floor))){tower.activeRun=null;return tower;}
   const position=run.playerPosition&&Number.isFinite(run.playerPosition.x)&&Number.isFinite(run.playerPosition.y)?{x:run.playerPosition.x,y:run.playerPosition.y}:null;
   tower.activeRun={
-    version:1,seed:run.seed.slice(0,96),floor:Math.max(1,Math.floor(Number(run.floor)||1)),floorSeed:Number.isFinite(Number(run.floorSeed))?Number(run.floorSeed):null,
+    version:1,seed:run.seed.slice(0,96),floor:Math.max(1,Math.floor(Number(run.floor)||1)),floorSeed:run.floorSeed!=null&&Number.isFinite(Number(run.floorSeed))?Number(run.floorSeed):null,
     difficulty:Math.max(.5,Math.min(8,Number(run.difficulty)||1)),playerPosition:position,
     hp:Math.max(1,Number(run.hp)||Number(state.hp)||1),focus:Math.max(0,Number(run.focus)||0),authority:Math.max(0,Number(run.authority)||0),companionHp:{eliara:Math.max(1,Number(run.companionHp?.eliara)||state.companions.eliara.hp),dagra:Math.max(1,Number(run.companionHp?.dagra)||state.companions.dagra.hp)},
     upgrades:Array.isArray(run.upgrades)?run.upgrades.filter((id)=>TOWER_RUN_UPGRADES.some((entry)=>entry.id===id)).slice(0,80):[],
@@ -203,6 +203,8 @@ function migrateState(raw) {
     if (typeof clean.materials?.[region.key] !== "number") clean.materials[region.key] = 0;
   });
   if (!Array.isArray(clean.quests) || clean.quests.length < 10) clean.quests = makeQuests();
+  for (const quest of clean.quests) if (quest.category==="main" && quest.objective==="Derrote os quatro guardiões da região.")
+    quest.objective="Vença as criaturas, a sentinela e os dois chefes da região.";
   clean.tower=migrateTower(raw.tower,clean);
   if(clean.gameMode==="tower"&&!clean.tower.activeRun)clean.gameMode="world";
   return clean;

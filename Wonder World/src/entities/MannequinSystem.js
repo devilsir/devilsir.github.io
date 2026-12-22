@@ -1,3 +1,4 @@
+import { steerAround, wouldCrowd } from "../systems/EnemyNavigation.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Ray } from "@babylonjs/core/Culling/ray";
@@ -201,6 +202,7 @@ export class MannequinSystem {
     }
     emitLure(position, strength = 1, duration = 8) {
         this.lurePosition = position.clone();
+        this.lureRadius = 18 + strength * 14;
         this.lureExpiresAt = performance.now() * 0.001 + duration;
         this.audio.metalLure(position, strength);
         for (const record of this.records) {
@@ -273,6 +275,9 @@ export class MannequinSystem {
             const facing = Vector3.Dot(horizontalForward, offset.scale(1 / distance));
             if (facing < (charged ? 0.42 : 0.58))
                 continue;
+            const aim = record.position.add(new Vector3(0, record.state === "crawler" ? .42 : 1, 0)).subtract(origin);
+            const reach = aim.length();
+            if (this.rayBlocked(origin, aim.normalize(), reach, reach - .12, true)) continue;
             const score = distance + (1 - facing) * 2;
             if (score < bestScore) {
                 bestScore = score;
@@ -379,7 +384,7 @@ export class MannequinSystem {
             const distance = Vector3.Distance(record.position, this.player.collider.position);
             // Do not pathfind a dormant group in another sector. Nearby lures still
             // wake their group even before the player is within direct line of sight.
-            const hearsLure = this.lurePosition && Vector3.DistanceSquared(record.position, this.lurePosition) < 48 * 48;
+            const hearsLure = this.lurePosition && Vector3.DistanceSquared(record.position, this.lurePosition) < this.lureRadius ** 2;
             if (distance > 36 && !hearsLure) {
               record.state = "dormant";
               record.observed = false;
@@ -387,7 +392,7 @@ export class MannequinSystem {
               continue;
             }
              record.observed = this.evaluateObservation(record, now, view, raySamples);
-            this.updateRecord(record, step, now, distance);
+            this.updateRecord(record, step, now, distance, hearsLure ? this.lurePosition : null);
         }
         this.raycastMeshesReady = null;
         this.raycastCells.clear();
@@ -462,7 +467,7 @@ export class MannequinSystem {
             || (this.rulesCollapsed > 0.2 && record.id % 5 === 0)
             || (this.rulesCollapsed > 0.48 && record.id % 2 === 0);
     }
-    updateRecord(record, deltaSeconds, now, distanceToPlayer) {
+    updateRecord(record, deltaSeconds, now, distanceToPlayer, lure) {
         if (record.state === "crushed" || record.state === "inactive")
             return;
         const frozen = record.observed && !this.ignoresObservation(record);
@@ -470,7 +475,7 @@ export class MannequinSystem {
         const homeDistance = Vector3.DistanceSquared(record.home, record.position);
         const wrongFloor = Math.abs(playerPosition.y - record.position.y) > 1.8;
         const tooFarFromHome = Vector3.DistanceSquared(record.home, playerPosition) > (this.rulesCollapsed > 0.38 ? 31 : 23) ** 2;
-        if (!this.lurePosition && (wrongFloor || tooFarFromHome || homeDistance > 18 ** 2)) {
+        if (!lure && (wrongFloor || tooFarFromHome || homeDistance > 18 ** 2)) {
             record.anticipation = 0;
             if (homeDistance < 0.18) {
                 record.state = "dormant";
@@ -486,9 +491,9 @@ export class MannequinSystem {
             }
             return;
         }
-        const target = this.lurePosition ?? playerPosition;
+        const target = lure ?? playerPosition;
         const distanceToTarget = Vector3.Distance(record.position, target);
-        if (this.fire.isTorchThreatNear(record.position, 6.5)) {
+        if (!frozen && this.fire.isTorchThreatNear(record.position, 6.5)) {
             const away = record.position.subtract(this.player.collider.position);
             away.y = 0;
             if (away.lengthSquared() > 0.001 && this.movementEnabled) {
@@ -500,9 +505,9 @@ export class MannequinSystem {
             record.state = record.health < 45 ? "crawler" : "stalking";
             return;
         }
-        if (distanceToPlayer > 30 && !this.lurePosition)
+        if (distanceToPlayer > 30 && !lure)
             record.state = "dormant";
-        else if (record.state === "dormant" && (distanceToPlayer < 19 || this.lurePosition))
+        else if (record.state === "dormant" && (distanceToPlayer < 19 || lure))
             record.state = "stalking";
         if (this.rulesCollapsed > 0.38 && distanceToPlayer < 28)
             record.state = record.health < 45 ? "crawler" : "running";
@@ -516,7 +521,7 @@ export class MannequinSystem {
             }
             return;
         }
-        if (distanceToPlayer < 1.45 && !this.lurePosition) {
+        if (distanceToPlayer < 1.45 && !lure) {
             const offset = playerPosition.subtract(record.position);
             offset.y = 0;
             const length = offset.length();
@@ -525,8 +530,9 @@ export class MannequinSystem {
                 record.anticipation = 0;
                 return;
             }
+            const previous = record.anticipation;
             record.anticipation += deltaSeconds * (this.rulesCollapsed > 0.7 ? 1.9 : 1.25);
-            if (record.anticipation > 0.2 && record.anticipation - deltaSeconds < 0.2) {
+            if (record.anticipation >= 0.2 && previous < 0.2) {
                 this.audio.mannequinJoint(record.position, 0.9);
                 this.ui.showSoundCaption("juntas de plástico estalam muito perto", 1300);
             }
@@ -541,7 +547,7 @@ export class MannequinSystem {
         }
         record.anticipation = Math.max(0, record.anticipation - deltaSeconds * 1.8);
         const speed = record.state === "running" ? 4.25 : record.state === "crawler" ? 2.2 : 1.05 + (record.id % 4) * 0.12;
-        if (distanceToTarget < 1.3 && this.lurePosition) {
+        if (distanceToTarget < 1.3 && lure) {
             record.rotationY += deltaSeconds * (record.id % 2 === 0 ? 1 : -1);
             return;
         }
@@ -561,7 +567,7 @@ export class MannequinSystem {
     prepareRaycastMeshes() {
         for (const mesh of this.scene.meshes) {
             const collidable = mesh.checkCollisions;
-            const visible = mesh.isPickable && mesh.isVisible;
+            const visible = (mesh.isPickable || collidable) && mesh.isVisible && mesh.visibility > .05;
             if ((!collidable && !visible) || mesh === this.player.collider || mesh.metadata?.mannequinVisual || !mesh.isEnabled())
                 continue;
             mesh.computeWorldMatrix();
@@ -593,7 +599,7 @@ export class MannequinSystem {
         ray.direction.copyFrom(direction);
         ray.length = length;
         const blocks = (pick) => pick?.hit && (collidable ? pick.distance <= nearDistance : pick.distance < nearDistance);
-        const eligible = (mesh) => (collidable ? mesh.checkCollisions : mesh.isPickable && mesh.isVisible)
+        const eligible = (mesh) => (collidable ? mesh.checkCollisions : (mesh.isPickable || mesh.checkCollisions) && mesh.isVisible && mesh.visibility > .05)
             && mesh !== ignored && mesh !== this.player.collider && !mesh.metadata?.mannequinVisual && mesh.isEnabled();
         // Attacks can move a mannequin between AI updates. Use current scene state for them.
         if (this.raycastMeshesReady === null)
@@ -646,6 +652,11 @@ export class MannequinSystem {
             if (distance < 0.0001)
                 return true;
             const direction = delta.scale(1 / distance);
+            for (const other of this.records) {
+                if (other === record || !other.enabled || other.id >= this.countLimit
+                    || other.state === "inactive" || other.state === "crushed") continue;
+                if (wouldCrowd(record.position, delta, other.position, .86)) return false;
+            }
             const side = new Vector3(-direction.z, 0, direction.x).scale(record.state === "crawler" ? 0.24 : 0.34);
             const base = record.position.add(new Vector3(0, record.state === "crawler" ? 0.42 : 0.82, 0));
             const origins = [base, base.add(side), base.subtract(side)];
@@ -672,11 +683,16 @@ export class MannequinSystem {
         return moved;
     }
     navigationDirection(record, desired) {
-        const origin = record.position.add(new Vector3(0, 0.8, 0));
-        if (!this.rayBlocked(origin, desired, 1.25, 0.95, true))
-            return desired;
-        const side = record.id % 2 === 0 ? 1 : -1;
-        return new Vector3(desired.z * side, 0, -desired.x * side).normalize();
+        const origin = record.position.add(new Vector3(0, record.state === "crawler" ? .42 : .82, 0));
+        return steerAround(record, desired, heading => {
+            const look = heading.scale(.52);
+            for (const other of this.records) {
+                if (other === record || !other.enabled || other.id >= this.countLimit
+                    || other.state === "inactive" || other.state === "crushed") continue;
+                if (wouldCrowd(record.position, look, other.position, .9)) return false;
+            }
+            return !this.rayBlocked(origin, heading, 1.1, .87, true);
+        }, record.id % 2 ? -1 : 1);
     }
     assignActors() {
         const candidates = this.records

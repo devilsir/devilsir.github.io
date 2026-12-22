@@ -1,3 +1,4 @@
+import { canInspectLocker } from "../systems/EnemyNavigation.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -66,7 +67,9 @@ export class JesseSystem {
         this.collider.isVisible = false;
         this.collider.isPickable = false;
         this.collider.checkCollisions = true;
-        this.collider.ellipsoid = new Vector3(0.62, 2.25, 0.62);
+        // Route coordinates refer to the feet, including under the lowered door frames.
+        this.collider.ellipsoid = new Vector3(0.62, 1.82, 0.62);
+        this.collider.ellipsoidOffset = new Vector3(0, 1.86, 0);
         this.root = new TransformNode("jesse-root", scene);
         this.root.parent = this.collider;
         this.root.position.y = -0.72;
@@ -172,7 +175,7 @@ export class JesseSystem {
             this.beginExploration();
         this.investigationTarget = position.clone();
         this.investigationTime = 0;
-        this.spawnForInvestigation(position);
+        if (!this.spawnForInvestigation(position)) return;
         this.setState("investigating");
         this.audio.startJesseMelody("danger", this.collider.position);
     }
@@ -206,6 +209,7 @@ export class JesseSystem {
     }
     resetChase(position, checkpoint) {
         this.collider.position.copyFrom(position);
+        this.collider.setEnabled(true);
         this.chaseTurn = null;
         this.chaseTurnRemaining = 0;
         this.chaseCheckpoint = checkpoint;
@@ -260,9 +264,8 @@ export class JesseSystem {
             return;
         this.investigationTarget = event.position.clone();
         this.suspicion = Math.min(5, this.suspicion + event.intensity * 0.18);
-        if (!this.collider.isEnabled())
-            this.spawnForInvestigation(event.position);
-        if (this.state === "dormant") {
+        if (!this.collider.isEnabled() && !this.spawnForInvestigation(event.position)) return;
+        if (this.state === "dormant" || this.state === "searching") {
             this.investigationTime = 0;
             this.setState("investigating");
         }
@@ -293,7 +296,8 @@ export class JesseSystem {
                 this.chaseTurn = this.callbacks.getChaseTurn(this.collider.position, playerPosition);
             }
         }
-        const target = this.chaseTurn ?? playerPosition.add(anticipation);
+        const target = this.chaseTurn ?? (Vector3.DistanceSquared(this.collider.position, playerPosition) < 4 ** 2
+            ? playerPosition : playerPosition.add(anticipation));
         const speed = this.simplifiedChase ? 5.9 : 7.4 + Math.min(1.3, this.chaseCheckpoint * 0.22);
         this.moveToward(target, speed, deltaSeconds);
         this.faceToward(target, deltaSeconds * 8);
@@ -305,7 +309,8 @@ export class JesseSystem {
         else if (distance > 26) {
             const recoveryPoint = this.callbacks.getChaseRecoveryPoint?.(playerPosition)
                 ?? this.closestBehindNode(playerPosition)?.position;
-            if (recoveryPoint && Vector3.Distance(recoveryPoint, playerPosition) > 12) {
+            if (recoveryPoint && Vector3.Distance(recoveryPoint, playerPosition) > 12
+                && this.outOfSight(recoveryPoint) && this.outOfSight(this.collider.position)) {
                 this.collider.position.copyFrom(recoveryPoint);
                 this.chaseTurn = null;
                 this.chaseTurnRemaining = 0;
@@ -320,19 +325,24 @@ export class JesseSystem {
             this.setState("retreating");
             return;
         }
-        const distance = Vector3.Distance(this.collider.position, this.investigationTarget);
-        if (distance > 1.8) {
+        const distance = Math.hypot(this.collider.position.x - this.investigationTarget.x,
+            this.collider.position.z - this.investigationTarget.z);
+        if (distance > 1.8 || this.callbacks.isPathObstructed?.(this.collider.position, this.investigationTarget)) {
             this.moveToward(this.investigationTarget, 5.1 + this.suspicion * 0.22, deltaSeconds);
             this.faceToward(this.investigationTarget, deltaSeconds * 5);
             return;
         }
         this.searchTimer = 4.2 + this.suspicion * 0.45;
         this.listenTimer = 2.2;
-        this.setState(this.playerHidden && this.hiddenSpot && Vector3.Distance(this.hiddenSpot, this.investigationTarget) < 5 ? "listening" : "searching");
+        this.setState(this.canCheckLocker() && Vector3.Distance(this.hiddenSpot, this.investigationTarget) < 5 ? "listening" : "searching");
+    }
+    canCheckLocker() {
+        return this.playerHidden && canInspectLocker(this.collider.position, this.hiddenSpot,
+            (from, to) => this.callbacks.isPathObstructed?.(from, to));
     }
     updateSearch(deltaSeconds) {
         this.searchTimer -= deltaSeconds;
-        if (this.playerHidden && this.hiddenSpot && Vector3.Distance(this.collider.position, this.hiddenSpot) < 4.4) {
+        if (this.canCheckLocker()) {
             this.listenTimer = 2.2;
             this.setState("listening");
             return;
@@ -350,7 +360,7 @@ export class JesseSystem {
     }
     updateListening(deltaSeconds) {
         this.listenTimer -= deltaSeconds;
-        if (!this.playerHidden) {
+        if (!this.canCheckLocker()) {
             this.setState("searching");
             return;
         }
@@ -370,11 +380,11 @@ export class JesseSystem {
         if (this.hiddenSpot) {
             this.faceToward(this.hiddenSpot, deltaSeconds * 7);
         }
-        if (!this.playerHidden) {
+        if (!this.canCheckLocker()) {
             this.setState("searching");
             return;
         }
-        if (this.stateElapsed > 2.1 && this.attackCooldown <= 0) {
+        if (this.stateElapsed > 2.1 && this.attackCooldown <= 0 && this.canCheckLocker()) {
             this.attackCooldown = 3;
             this.callbacks.onCaught("search");
             if (this.state === "reaching") this.setState("retreating");
@@ -410,6 +420,10 @@ export class JesseSystem {
         }
     }
     moveToward(target, speed, deltaSeconds) {
+        if (this.activeSearch && this.callbacks.searchWaypoint) {
+            const waypoint = this.callbacks.searchWaypoint(this.collider.position, target);
+            if (waypoint) target = new Vector3(waypoint.x, 0, waypoint.z);
+        }
         const direction = target.subtract(this.collider.position);
         direction.y = 0;
         const distance = direction.length();
@@ -418,9 +432,15 @@ export class JesseSystem {
         direction.normalize();
         const movement = direction.scale(Math.min(distance, speed * deltaSeconds));
         this.collider.surroundingMeshes = this.player.getCollisionMeshes();
+        const previousY = this.collider.position.y;
         this.collider.moveWithCollisions(movement);
+        this.collider.position.y = previousY;
     }
     faceToward(target, amount) {
+        if (this.activeSearch && this.callbacks.searchWaypoint) {
+            const waypoint = this.callbacks.searchWaypoint(this.collider.position, target);
+            if (waypoint) target = new Vector3(waypoint.x, 0, waypoint.z);
+        }
         const direction = target.subtract(this.collider.position);
         const desired = Math.atan2(direction.x, direction.z);
         let delta = desired - this.collider.rotation.y;
@@ -445,6 +465,12 @@ export class JesseSystem {
         } else {
             const strength = this.state === "reaching" && this.hiddenSpot ? Math.min(1, this.stateElapsed / 1.7) : this.visualStride;
             this.applyVisualPose(this.stateElapsed, this.state, this.gait, strength, blend);
+            // Fold under low service ceilings while keeping the feet on the route.
+            const lowPassage = z >= 609 && z < 954;
+            if (lowPassage) {
+                this.root.scaling.setAll(.61);
+                this.root.position.y = -.44 + this.visualStride * .05;
+            }
         }
     }
     completeBoxExit() {
@@ -543,23 +569,26 @@ export class JesseSystem {
         this.callbacks.onStateChanged(state);
     }
     spawnForInvestigation(target) {
-        const node = this.chooseHiddenEntrance(target) ?? this.closestEntrance(target);
+        const node = this.chooseHiddenEntrance(target);
         if (node) {
             this.collider.position.copyFrom(node.position);
             this.targetNode = node;
         }
-        else {
-            this.spawnBehindPlayer();
-        }
+        else return false;
         this.collider.setEnabled(true);
+        return true;
     }
     spawnBehindPlayer() {
         const node = this.closestBehindNode(this.player.collider.position);
         this.collider.position.copyFrom(node?.position ?? this.player.collider.position.subtract(this.player.forward().scale(14)));
         this.collider.setEnabled(true);
     }
+    outOfSight(point) {
+        const offset = point.subtract(this.player.camera.globalPosition);
+        return Vector3.Dot(this.player.forward(), offset.normalize()) < .3
+            || Boolean(this.callbacks.isPathObstructed?.(this.player.collider.position, point));
+    }
     chooseHiddenEntrance(target) {
-        const forward = this.player.forward();
         const cameraPosition = this.player.camera.globalPosition;
         const candidates = this.traversalNodes.filter((node) => {
             if (!node.entrance)
@@ -569,7 +598,7 @@ export class JesseSystem {
             if (distance < 10 || distance > 45)
                 return false;
             toNode.normalize();
-            return Vector3.Dot(forward, toNode) < 0.35 && Vector3.Distance(node.position, target) < 36;
+            return Vector3.Distance(node.position, target) < 36 && this.outOfSight(node.position);
         });
         return candidates.sort((a, b) => Vector3.Distance(a.position, target) - Vector3.Distance(b.position, target))[0] ?? null;
     }

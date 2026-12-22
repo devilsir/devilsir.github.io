@@ -1,5 +1,6 @@
 import {
   CHAPTERS,
+  EXTRA_CAPTIONS,
   TOTAL_DURATION,
   getChapterIndexAtTime,
   getInterpolatedExponent,
@@ -8,11 +9,14 @@ import {
 } from '../data/chapters.js';
 
 export class HUDController {
-  constructor(sceneManager, audio) {
+  constructor(sceneManager, audio, narrator) {
     this.sm = sceneManager;
     this.audio = audio;
+    this.narrator = narrator;
 
     // Cache DOM elements
+    this.elCaption = document.getElementById('caption');
+    this.elVoiceBtn = document.getElementById('voice');
     this.elSubject = document.getElementById('subject');
     this.elDetail = document.getElementById('detail');
     this.elScaleReadout = document.getElementById('scale-readout');
@@ -101,10 +105,7 @@ export class HUDController {
 
   _bindEvents() {
     // Play / Pause
-    this.elPlay.addEventListener('click', () => {
-      this.sm.setPlaying(!this.sm.playing);
-      this.setPlayButtonState(this.sm.playing);
-    });
+    this.elPlay.addEventListener('click', () => this.togglePlay());
 
     // Scrubber rail drag & hover tooltip
     const timeFromPointer = clientX => {
@@ -163,6 +164,14 @@ export class HUDController {
       this.elMuteBtn.setAttribute('aria-pressed', String(on));
       this.elMuteBtn.classList.toggle('active', on);
       this.elMuteBtn.title = on ? 'Silenciar som (M)' : 'Ativar trilha cósmica (M)';
+    });
+
+    // Narration toggle
+    this._renderVoiceButton();
+    this.elVoiceBtn.addEventListener('click', () => {
+      this.narrator.setEnabled(!this.narrator.enabled);
+      this._renderVoiceButton();
+      if (this.narrator.enabled) this._sayCurrent();
     });
 
     // Modals
@@ -238,8 +247,9 @@ export class HUDController {
 
       if (e.code === 'Space') {
         e.preventDefault();
-        this.sm.setPlaying(!this.sm.playing);
-        this.setPlayButtonState(this.sm.playing);
+        this.togglePlay();
+      } else if (e.key === 'n' || e.key === 'N') {
+        this.elVoiceBtn.click();
       } else if (e.key === 'm' || e.key === 'M') {
         this.elMuteBtn.click();
       } else if (e.key === 'h' || e.key === 'H') {
@@ -282,6 +292,53 @@ export class HUDController {
     }
   }
 
+  togglePlay() {
+    this.sm.setPlaying(!this.sm.playing);
+    this.setPlayButtonState(this.sm.playing);
+    if (!this.sm.playing) {
+      this.narrator.pause();
+    } else if (this.narrator.cur) {
+      this.narrator.resume();
+    } else if (this.narrator.lastDone !== CHAPTERS[this.currentChapterIdx].id) {
+      this._sayCurrent();
+    }
+  }
+
+  _renderVoiceButton() {
+    const on = this.narrator.enabled;
+    this.elVoiceBtn.setAttribute('aria-pressed', String(on));
+    this.elVoiceBtn.classList.toggle('active', on);
+    this.elVoiceBtn.title = on ? 'Desligar narração (N)' : 'Ligar narração (N)';
+    this.elVoiceBtn.setAttribute('aria-label', on ? 'Desligar narração' : 'Ligar narração');
+  }
+
+  // Narra a legenda que está na tela.
+  _sayCurrent() {
+    this.narrator.say(this.captionId, CHAPTERS[this.currentChapterIdx + 1]?.id);
+  }
+
+  // Cada palavra vira um span, para acender junto com a voz.
+  _showCaption(caption) {
+    this.captionId = caption.id;
+    this.captionWords = [];
+    [[this.elSubject, caption.subject], [this.elDetail, caption.detail]].forEach(([el, text]) => {
+      el.replaceChildren(...text.split(/\s+/).flatMap((word, i) => {
+        const span = document.createElement('span');
+        span.className = 'w';
+        span.textContent = word;
+        this.captionWords.push(span);
+        return i ? [' ', span] : [span];
+      }));
+    });
+  }
+
+  _updateSpokenWords() {
+    const said = this.narrator.update();
+    const speaking = said !== null && this.narrator.cur.key === this.captionId;
+    this.elCaption.classList.toggle('narrando', speaking);
+    if (speaking) this.captionWords.forEach((w, i) => w.classList.toggle('dita', i < said));
+  }
+
   setPlayButtonState(playing) {
     this.elPlay.setAttribute('aria-label', playing ? 'Pausar viagem' : 'Iniciar viagem');
     this.elPlayIcon.setAttribute('href', playing ? '#ico-pause' : '#ico-play');
@@ -296,16 +353,20 @@ export class HUDController {
     const exp = getInterpolatedExponent(t);
     this.elScaleReadout.textContent = formatSuperscriptExponent(exp);
     this.audio.updateScale(exp);
+    this._updateSpokenWords();
   }
 
-  updateChapterUI(idx) {
+  updateChapterUI(idx, narrate = true) {
     this.currentChapterIdx = idx;
     const ch = CHAPTERS[idx];
     if (!ch) return;
 
     if (!this.sm.flying && !this.inspectedNucleon) {
-      this.elSubject.textContent = ch.subject;
-      this.elDetail.textContent = ch.detail;
+      this._showCaption(ch);
+      // Num salto longo, as escalas do caminho só passam: quem fala é a de destino.
+      const passing = Math.abs(this.sm.targetTime - this.sm.time) > 5.05;
+      if (passing) this.narrator.stop();
+      else if (narrate) this._sayCurrent();
     }
     this.elScaleUnit.textContent = ch.unitName;
 
@@ -320,12 +381,11 @@ export class HUDController {
   onNucleonInspect(nucleon) {
     this.inspectedNucleon = nucleon;
     if (nucleon) {
-      this.elSubject.textContent = nucleon.subject;
-      this.elDetail.textContent = nucleon.detail;
+      this._showCaption(nucleon.caption);
+      this._sayCurrent();
     } else {
-      const ch = CHAPTERS[this.currentChapterIdx];
-      this.elSubject.textContent = ch.subject;
-      this.elDetail.textContent = ch.detail;
+      this.narrator.stop();
+      this._showCaption(CHAPTERS[this.currentChapterIdx]);
     }
     this._renderActions();
   }
@@ -338,15 +398,16 @@ export class HUDController {
   enterFlightUI() {
     this.sm.enterFlightMode();
     document.body.classList.add('flying');
-    this.elSubject.textContent = 'Voo Livre pelo Cosmos';
-    this.elDetail.textContent = 'Arraste para olhar ao redor. Use WASD, setas ou o direcional para voar entre as galáxias.';
+    this._showCaption(EXTRA_CAPTIONS.flight);
+    this._sayCurrent();
     this._renderActions();
   }
 
   exitFlightUI() {
     this.sm.exitFlightMode();
     document.body.classList.remove('flying');
-    this.updateChapterUI(this.currentChapterIdx);
+    this.narrator.stop();
+    this.updateChapterUI(this.currentChapterIdx, false);
   }
 
   _renderActions() {

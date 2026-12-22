@@ -3,7 +3,7 @@
 globalThis.QuimiCraftAlchemyUI = (() => {
   const escape=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   const statusNames={available:"Disponível",active:"Em investigação",ready:"Pronta para entregar",complete:"Concluída"};
-  function create({panel,progress,openModal,closeModal,itemName,itemIcon,count,exchange,glassId,bottleYield,toast,feedback,remember}){
+  function create({panel,progress,openModal,closeModal,itemName,itemIcon,count,exchange,glassId,bottleYield,toast,feedback,remember,freeRecipeIngredients=()=>false}){
     const {studies,potions,sampleId}=QuimiCraftAlchemy;
     const byId=id=>panel.querySelector("#"+id);
     const body=byId("alchemyBody"),title=byId("alchemyTitle");
@@ -103,7 +103,7 @@ globalThis.QuimiCraftAlchemyUI = (() => {
     function brewing(){
       const catalog=Object.entries(potions).filter(([,p])=>studies[p.study].specialty===site.kind);
       return `<div class="alchemy-guide"><p>As poções têm efeitos fictícios de jogo. Um frasco vazio retorna à sua mochila depois do uso.</p>
-        <button class="secondary" id="alchemyBottle">Moldar ${bottleYield()} frascos com 1 vidro</button></div>`
+        <button class="secondary" id="alchemyBottle">Moldar ${bottleYield()} frascos${freeRecipeIngredients()?" sem ingredientes":" com 1 vidro"}</button></div>`
         +catalog.map(([id,p])=>`<article class="alchemy-quest">
           <h3 class="alchemy-item-name">${itemIcon(id)}${p.name}</h3><p>${p.help}</p>
           <ul class="alchemy-ingredients">${itemList(progress.formula(id))}</ul>
@@ -127,7 +127,7 @@ globalThis.QuimiCraftAlchemyUI = (() => {
       body.querySelectorAll("[data-claim]").forEach(b=>b.onclick=()=>runAction(progress.claim(b.dataset.claim),"Missão secundária concluída. Recompensa na mochila."));
       body.querySelectorAll("[data-brew]").forEach(b=>b.onclick=()=>runAction(progress.brew(b.dataset.brew),"Poção preparada."));
       const bottle=byId("alchemyBottle");
-      if(bottle)bottle.onclick=()=>runAction(exchange([[glassId,1]],[["potion_vial",bottleYield()]]),bottleYield()+" frascos adicionados à mochila.");
+      if(bottle)bottle.onclick=()=>runAction(exchange(freeRecipeIngredients()?[]:[[glassId,1]],[["potion_vial",bottleYield()]]),bottleYield()+" frascos adicionados à mochila.");
       const accept=byId("alchemyExpeditionAccept"),claim=byId("alchemyExpeditionClaim");
       if(accept)accept.onclick=()=>{
         if(progress.startExpedition()){message="Missão secundária aceita. Teste os três efeitos no mundo.";render();byId("alchemyMessage").focus();}

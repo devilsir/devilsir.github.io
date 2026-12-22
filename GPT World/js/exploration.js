@@ -1,3 +1,4 @@
+import { RouteGuide, drawGuideArrow } from "./navigation.js";
 import { REGIONS, ROUTES, COMPANIONS, NORMAL_DISPLAY, asset, characterArt, formSprite, mobSprite, tileSprite } from "./data.js";
 import { applyWorldEntityOverride, worldMapOverride, worldNavigationValue } from "./map_overrides.js";
 import { normalizePropPresentation, propBlocksPoint, propShadowSpec, propSortY, propVisualBounds } from "./prop_presentation.js";
@@ -200,7 +201,7 @@ export class ExplorationEngine {
       const settings = this.getState()?.settings;
       if (Object.values(settings?.keys || {}).includes(event.code) || ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight"].includes(event.code)) event.preventDefault();
       this.keys.add(event.code);
-      if (event.code === settings?.keys?.interact || event.code === "Space") this.interact();
+      if (!event.repeat && (event.code === settings?.keys?.interact || event.code === "Space")) this.interact();
     }, { passive: false });
     window.addEventListener("keyup", (event) => this.keys.delete(event.code));
     window.addEventListener("blur", () => { this.keys.clear(); this.touchSprint = false; });
@@ -214,86 +215,22 @@ export class ExplorationEngine {
   }
 
   setClickTarget(dest) {
+    this.following=dest.id ? dest : null;
     const state = this.getState();
     if (!state) return;
     this.clickRipple = { x: dest.x, y: dest.y, started: now(), blocked: this.collides(dest, state.regionIndex) };
     const route = this.computePath(state.position, dest, state.regionIndex);
-    if (route && route.length) {
-      this.pathQueue = route;
-      this.target = this.pathQueue.shift();
-    } else {
-      this.pathQueue = [];
-      this.target = dest;
-    }
+    this.pathQueue = route || [];
+    this.target = this.pathQueue.shift() || null;
+    if (!this.target) this.clickRipple.blocked = true;
   }
 
   computePath(start, goal, regionIndex) {
-    const step = 24;
-    const cols = Math.ceil(this.world.w / step), rows = Math.ceil(this.world.h / step);
-    const sx = clamp(Math.floor(start.x / step), 1, cols - 2), sy = clamp(Math.floor(start.y / step), 1, rows - 2);
-    let gx = clamp(Math.floor(goal.x / step), 1, cols - 2), gy = clamp(Math.floor(goal.y / step), 1, rows - 2);
-    const cellOk = (cx, cy) => !this.collides({ x: (cx + 0.5) * step, y: (cy + 0.5) * step }, regionIndex);
-    if (!cellOk(gx, gy)) {
-      let best = null, bestD = Infinity;
-      for (let r = 1; r <= 4 && !best; r++) {
-        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-          const nx = gx + dx, ny = gy + dy;
-          if (nx > 0 && ny > 0 && nx < cols - 1 && ny < rows - 1 && cellOk(nx, ny)) {
-            const d = dx * dx + dy * dy;
-            if (d < bestD) { bestD = d; best = [nx, ny]; }
-          }
-        }
-      }
-      if (!best) return null;
-      [gx, gy] = best;
-    }
-    if (Math.hypot(gx - sx, gy - sy) <= 2) return [goal];
+    return this.guide?.route(start, goal) || [];
+  }
 
-    const keyOf = (x, y) => y * cols + x;
-    const startKey = keyOf(sx, sy), goalKey = keyOf(gx, gy);
-    const open = [{ x: sx, y: sy, k: startKey, g: 0, f: Math.hypot(gx - sx, gy - sy) }];
-    const gScore = new Map([[startKey, 0]]);
-    const cameFrom = new Map();
-    const closed = new Set();
-    const dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414], [-1, -1, 1.414]];
-    let iterations = 0;
-
-    while (open.length && iterations++ < 1400) {
-      let bestIdx = 0;
-      for (let i = 1; i < open.length; i++) if (open[i].f < open[bestIdx].f) bestIdx = i;
-      const cur = open.splice(bestIdx, 1)[0];
-      if (cur.k === goalKey) {
-        const pts = [];
-        let ck = goalKey;
-        while (ck !== undefined && ck !== startKey) {
-          const cx = ck % cols, cy = Math.floor(ck / cols);
-          pts.push({ x: (cx + 0.5) * step, y: (cy + 0.5) * step });
-          ck = cameFrom.get(ck);
-        }
-        pts.reverse();
-        if (pts.length) pts[pts.length - 1] = cellOk(Math.floor(goal.x / step), Math.floor(goal.y / step)) ? goal : pts[pts.length - 1];
-        // Simplify collinear waypoints
-        const slim = [];
-        for (let i = 0; i < pts.length; i++) {
-          if (i === 0 || i === pts.length - 1 || i % 2 === 0) slim.push(pts[i]);
-        }
-        return slim;
-      }
-      closed.add(cur.k);
-      for (const [dx, dy, cost] of dirs) {
-        const nx = cur.x + dx, ny = cur.y + dy;
-        if (nx <= 0 || ny <= 0 || nx >= cols - 1 || ny >= rows - 1) continue;
-        const nk = keyOf(nx, ny);
-        if (closed.has(nk) || !cellOk(nx, ny)) continue;
-        const ng = cur.g + cost;
-        if (ng < (gScore.get(nk) ?? Infinity)) {
-          gScore.set(nk, ng);
-          cameFrom.set(nk, cur.k);
-          open.push({ x: nx, y: ny, k: nk, g: ng, f: ng + Math.hypot(gx - nx, gy - ny) });
-        }
-      }
-    }
-    return null;
+  objectiveTarget() {
+    return this.entities.find(entity => entity.objective);
   }
 
   setTouchDirection(direction, active) {
@@ -323,14 +260,18 @@ export class ExplorationEngine {
     return { exact, candidates: [front, ...peers.filter((peer) => peer !== id).map((peer) => mobSprite(region, peer, "front", boss))] };
   }
 
-  async loadRegion(index, announce = true) {
+  async loadRegion(index, announce = true, preservePosition = false) {
     const state = this.getState(), region = REGIONS[index];
     if (!state || !region) return;
     this.paused = true;
     this.target = null;
     this.pathQueue = [];
     this.dust = [];
-    this.callbacks.onLoading?.(true, `Abrindo ${region.name}...`, 0.03);
+    const cached = index === this.lastRegion && this.cache.get(asset(region.biome));
+    const progressForRegion = (label, value) => {
+      if (!cached) this.callbacks.onLoading?.(true, label, value);
+    };
+    progressForRegion(`Abrindo ${region.name}...`, 0.03);
     state.regionIndex = index;
     if (!state.discoveredRegions.includes(index)) state.discoveredRegions.push(index);
     const core = [
@@ -341,9 +282,10 @@ export class ExplorationEngine {
       this.npcSprite(index),
       ...(worldMapOverride(index)?.props || []).map((prop) => prop.path),
     ];
-    await this.cache.loadGroup(core, (progress) => this.callbacks.onLoading?.(true, `Carregando ${region.subtitle}...`, progress * 0.55));
+    await this.cache.loadGroup(core, (progress) => progressForRegion(`Carregando ${region.subtitle}...`, progress * 0.55));
     const bg = this.cache.get(asset(region.biome));
     if (bg) this.world = { w: bg.naturalWidth * WORLD_SCALE, h: bg.naturalHeight * WORLD_SCALE, sourceW: bg.naturalWidth, sourceH: bg.naturalHeight };
+    this.guide = new RouteGuide(this.world, index === 0 ? 6 : 8, (x,y) => !this.collides({x,y},index));
     this.buildEntities();
     const spriteLoads = [];
     for (const direction of ["front", "back", "left", "right"]) {
@@ -351,14 +293,16 @@ export class ExplorationEngine {
       spriteLoads.push(this.cache.loadFirst(spec.exact, spec.candidates));
     }
     for (const entity of this.entities) if (entity.sprite) spriteLoads.push(this.cache.loadFirst(entity.sprite, entity.fallbacks || []));
-    await Promise.all(spriteLoads.map((promise, idx) => promise.then(() => this.callbacks.onLoading?.(true, "Alinhando habitantes e criaturas...", 0.55 + 0.45 * (idx + 1) / Math.max(1, spriteLoads.length)))));
-    const changed = index !== this.lastRegion;
-    if (announce || changed || !state.position || this.collides(state.position, index)) state.position = this.findSafeSpawn(index);
+    let loaded = 0;
+    await Promise.all(spriteLoads.map(promise => promise.then(() => progressForRegion(
+      "Alinhando habitantes e criaturas...", .55 + .45 * ++loaded / spriteLoads.length))));
+    if ((!preservePosition && (announce || index !== this.lastRegion)) || !state.position || this.collides(state.position,index))
+      state.position = this.findSafeSpawn(index);
     this.lastRegion = index;
     this.camera.x = Math.max(0, Math.min(this.world.w - this.canvas.width, state.position.x - this.canvas.width / 2));
     this.camera.y = Math.max(0, Math.min(this.world.h - this.canvas.height, state.position.y - this.canvas.height / 2));
     this.callbacks.onHud?.();
-    this.callbacks.onLoading?.(false, "", 1);
+    if (!cached) this.callbacks.onLoading?.(false, "", 1);
     this.paused = false;
     this.audio.startAmbient(index);
     this.cache.releaseOld();
@@ -464,7 +408,11 @@ export class ExplorationEngine {
     for (const entity of this.entities) {
       if (entity.type === "encounter") { entity.homeX = entity.x; entity.homeY = entity.y; }
     }
-    const objective = this.entities.find((entity) => entity.type === "encounter" && !entity.locked) || this.entities.find((entity) => entity.type === "portal") || this.entities.find((entity) => entity.type === "npc");
+    for (const entity of this.entities) entity.objective = false;
+    const visitNpc = region.id === 0 && state.flags.openingPriority === "care" &&
+      !state.talkedNpcs.includes(region.key) && !defeated.length;
+    const objective = (visitNpc && this.entities.find(e => e.type === "npc")) ||
+      this.entities.find((entity) => entity.type === "encounter" && !entity.locked) || this.entities.find((entity) => entity.type === "portal") || this.entities.find((entity) => entity.type === "npc");
     if (objective) objective.objective = true;
     this.nearEntity = null;
     this.callbacks.onPrompt?.(null);
@@ -479,13 +427,15 @@ export class ExplorationEngine {
       if (!this.running) return;
       const dt = Math.min(0.04, (time - this.lastTime) / 1000);
       this.lastTime = time;
-      if (!this.paused) this.update(dt);
-      this.draw();
+      if (this.getState()?.gameMode !== "tower" && this.canvas.clientWidth) {
+        if (!this.paused) this.update(dt);
+        this.draw();
+      }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
-  stop() { this.paused = true; this.keys.clear(); this.touchSprint = false; }
+  stop() { this.target = null; this.pathQueue = []; this.paused = true; this.keys.clear(); this.touchSprint = false; }
   resume() { this.paused = false; this.lastTime = now(); this.canvas.focus(); }
 
   update(dt) {
@@ -506,7 +456,7 @@ export class ExplorationEngine {
     }
     if (!dx && !dy && this.target) {
       const vx = this.target.x - state.position.x, vy = this.target.y - state.position.y;
-      if (Math.hypot(vx, vy) < 12) {
+      if (Math.hypot(vx, vy) < 0.25) {
         this.target = this.pathQueue.length ? this.pathQueue.shift() : null;
       } else {
         dx = vx; dy = vy;
@@ -520,7 +470,7 @@ export class ExplorationEngine {
       const length = Math.hypot(dx, dy) || 1;
       dx /= length; dy /= length;
       const sprint = this.touchSprint || this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || Boolean(pad?.buttons?.[1]?.pressed);
-      const travel = (sprint ? 335 : 212) * dt;
+      const travel = Math.min((sprint ? 335 : 212) * dt, this.target ? length : Infinity);
       const steps = Math.max(1, Math.ceil(travel / 8));
       let moved = 0;
       for (let step = 0; step < steps; step++) {
@@ -529,7 +479,7 @@ export class ExplorationEngine {
         else {
           const nx = { x: state.position.x + dx * move, y: state.position.y };
           const ny = { x: state.position.x, y: state.position.y + dy * move };
-          if (!this.collides(nx, state.regionIndex)) { state.position = nx; moved += Math.abs(dx * move); }
+          if (dx && !this.collides(nx, state.regionIndex)) { state.position = nx; moved += Math.abs(dx * move); }
           else if (!this.collides(ny, state.regionIndex)) { state.position = ny; moved += Math.abs(dy * move); }
         }
       }
@@ -572,6 +522,7 @@ export class ExplorationEngine {
     this.camera.x += (targetCamX - this.camera.x) * Math.min(1, dt * 6.5);
     this.camera.y += (targetCamY - this.camera.y) * Math.min(1, dt * 6.5);
     const nearby = this.entities.filter((entity) => distance(state.position, entity) < 120).sort((a, b) => distance(state.position, a) - distance(state.position, b))[0] || null;
+    if (nearby && this.following===nearby && distance(state.position,nearby)<(nearby.kind==="normal" ? 78 : 96)) { this.target=null; this.pathQueue=[]; this.following=null; }
     if (nearby !== this.nearEntity) {
       this.nearEntity = nearby;
       this.callbacks.onPrompt?.(nearby);
@@ -669,7 +620,8 @@ export class ExplorationEngine {
       ctx.fill();
     }
 
-    const worldObjects = this.buildWorldObjectActors(region);
+    const worldObjects = this.buildWorldObjectActors(region).filter(prop =>
+      !this.entities.some(e => Math.abs(e.x-prop.x)<70 && Math.abs(e.y-prop.y)<80));
     const shippedProps = (worldMapOverride(state.regionIndex)?.props || []).map((prop) => ({ ...prop, type: "shipped-prop" }));
     const actors = [
       ...worldObjects,
@@ -683,8 +635,8 @@ export class ExplorationEngine {
       else if (entity.type === "shipped-prop") this.drawRuntimeProp(entity);
       else this.drawEntity(entity, region);
     }
-    this.drawObjectiveCompass(state);
     this.drawLighting(region);
+    this.drawObjectiveCompass(state);
     this.drawMinimap(state, region);
   }
 
@@ -695,6 +647,9 @@ export class ExplorationEngine {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const padX = 8, tw = ctx.measureText(text).width, w = tw + padX * 2, h = 18;
+    if (x<0 || x>this.canvas.width || y<0 || y>this.canvas.height) { ctx.restore(); return; }
+    x=clamp(x,w/2+3,this.canvas.width-w/2-3);
+    y=clamp(y,h/2+3,this.canvas.height-h/2-3);
     const rx = Math.round(x - w / 2), ry = Math.round(y - h / 2);
     ctx.fillStyle = "rgba(7, 4, 14, 0.85)";
     ctx.beginPath();
@@ -709,26 +664,10 @@ export class ExplorationEngine {
   }
 
   drawObjectiveCompass(state) {
-    const objective = this.entities.find((entity) => entity.objective);
-    if (!objective) return;
-    const d = distance(state.position, objective);
-    if (d < 170) return;
-    const angle = Math.atan2(objective.y - state.position.y, objective.x - state.position.x);
-    const px = state.position.x - this.camera.x, py = state.position.y - this.camera.y - 26;
-    const ax = px + Math.cos(angle) * 48, ay = py + Math.sin(angle) * 48;
-    const ctx = this.ctx;
-    ctx.save();
-    ctx.translate(ax, ay);
-    ctx.rotate(angle);
-    ctx.fillStyle = objective.type === "portal" ? "#e967ff" : "#ffe694";
-    ctx.strokeStyle = "#100614";
-    ctx.lineWidth = 1.5;
-    ctx.globalAlpha = 0.82;
-    ctx.beginPath();
-    ctx.moveTo(8, 0); ctx.lineTo(-5, -5); ctx.lineTo(-2, 0); ctx.lineTo(-5, 5); ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    const objective = this.objectiveTarget();
+    if (!this.guide || !objective || this.nearEntity === objective || state.flags.decisionPending) return;
+    drawGuideArrow(this.ctx, this.camera, state.position, this.following===objective && this.target ? this.target : this.guide.direction(state.position, objective),
+      objective.type === "portal" ? "#fa99ff" : "#ffe694");
   }
 
   drawCropped(image, centerX, groundY, targetHeight, { alpha = 1, mirror = false } = {}) {

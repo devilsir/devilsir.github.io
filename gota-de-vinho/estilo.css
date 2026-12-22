@@ -165,7 +165,8 @@ summary{cursor:pointer}
   #detail{bottom:calc(var(--floor) + 168px)}
   #hero{top:56.4%}
 }
-@media(max-width:355px){#modes button{padding:0 9px}#modes{left:45%}.tools button{min-width:33px;width:33px}#chapters button{font-size:10px}}
+@media(max-width:400px){#modes button{padding:0 10px}#modes{left:42%}}
+@media(max-width:355px){#modes button{padding:0 9px}#modes{left:41%}.tools button{min-width:33px;width:33px}#chapters button{font-size:10px}}
 @media(max-height:560px) and (orientation:landscape){
   :root{--floor:4px;--pad:20px}
   header{top:8px}

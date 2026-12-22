@@ -1,3 +1,4 @@
+import { RouteGuide, drawGuideArrow } from "./navigation.js";
 import { REGIONS, ROUTES, asset, characterArt, formSprite, mobSprite } from "./data.js";
 import { TOWER_CONFIG } from "./tower_data.js";
 import { generateTowerFloor } from "./tower_generator.js";
@@ -84,16 +85,57 @@ export class TowerEngine {
       const settings = this.getState()?.settings;
       if (Object.values(settings?.keys || {}).includes(event.code) || ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight"].includes(event.code)) event.preventDefault();
       this.keys.add(event.code);
-      if (event.code === settings?.keys?.interact || event.code === "Space") this.interact();
+      if (!event.repeat && (event.code === settings?.keys?.interact || event.code === "Space")) this.interact();
     }, { passive: false });
     window.addEventListener("keyup", (event) => this.keys.delete(event.code));
     window.addEventListener("blur", () => { this.keys.clear(); this.touchSprint = false; });
     this.canvas.addEventListener("pointerdown", (event) => {
       if (!this.active || this.paused) return;
       const rect = this.canvas.getBoundingClientRect(), sx = this.canvas.width / rect.width, sy = this.canvas.height / rect.height;
-      this.target = { x: (event.clientX - rect.left) * sx + this.camera.x, y: (event.clientY - rect.top) * sy + this.camera.y };
+      this.setClickTarget({ x: (event.clientX - rect.left) * sx + this.camera.x, y: (event.clientY - rect.top) * sy + this.camera.y });
       this.canvas.focus();
     });
+  }
+
+  setClickTarget(dest) {
+    this.following=dest.id ? dest : null;
+    this.pathQueue = this.guide.route(this.position,dest);
+    this.target = this.pathQueue.shift() || null;
+  }
+
+  objectiveTarget() {
+    const {objective, entities} = this.floor;
+    if (objective.completed) return entities.find(e => e.type === "exit" && !e.hidden);
+    if (objective.id === "runes") return entities.find(e => !e.hidden && e.type === "rune" && e.index === objective.sequence[objective.progress]);
+    if (objective.id === "explore") {
+      if (!this.frontier || this.explored.has(key(this.frontier.cellX,this.frontier.cellY))) {
+        const cell = this.guide.route(this.position, null, p => {
+          const {x,y} = this.currentCell(p);
+          return !this.explored.has(key(x,y));
+        }).at(-1);
+        if (!cell) return null;
+        const {x,y} = this.currentCell(cell);
+        this.frontier = {...cell,cellX:x,cellY:y};
+      }
+      return this.frontier;
+    }
+    const pending = entities.filter(e => !e.hidden && e.objective);
+    if (!pending.includes(this.tracked)) {
+      this.tracked = pending.sort((a,b)=>distance(this.position,a)-distance(this.position,b))[0];
+    }
+    return this.tracked;
+  }
+
+  objectiveText() {
+    const o=this.floor.objective;
+    if (o.id==="escape") {
+      const seconds=Math.ceil(o.remaining ?? 45);
+      return seconds>0 ? `Saída em ${seconds} s • bônus de 3 Carne da Voz` : "Bônus expirado • siga até a saída livre.";
+    }
+    if (o.completed) return o.id==="memory" ? "Leve a memória até a saída." : "Saída aberta • suba ao próximo andar.";
+    if (o.id==="runes") return `Runas: ${o.sequence.map(i=>ROMAN[i]).join(" → ")} • Agora: ${ROMAN[o.sequence[o.progress]]}`;
+    if (o.id==="explore") return `Explore o andar • ${o.progress}% de ${o.targets}%`;
+    return o.label + (o.targets>1 ? ` (${o.progress}/${o.targets})` : "");
   }
 
   setTouchDirection(direction, active) {
@@ -112,12 +154,12 @@ export class TowerEngine {
       const dt = Math.min(0.04, (time - this.lastTime) / 1000);
       this.lastTime = time;
       if (this.active && !this.paused) this.update(dt);
-      if (this.active && this.floor) this.draw();
+      if (this.active && this.floor && this.canvas.clientWidth) this.draw();
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
-  stop() { this.paused = true; this.keys.clear(); this.touchSprint = false; }
+  stop() { this.target = null; this.pathQueue = []; this.paused = true; this.keys.clear(); this.touchSprint = false; }
   deactivate() { this.active = false; this.stop(); this.target = null; this.nearEntity = null; this.dust = []; this.canvas.style.removeProperty("transform"); }
   resume() { if (!this.floor) return; this.active = true; this.paused = false; this.lastTime = now(); this.canvas.focus(); }
 
@@ -139,12 +181,14 @@ export class TowerEngine {
     if (!state || !run) return;
     // Pause rendering while generating and preloading assets so chunks NEVER cache fallback bricks mid-load!
     this.active = false;
-    this.paused = true;
+    this.stop();
+    this.nearEntity = this.frontier = this.tracked = null;
+    this.callbacks.onPrompt?.(null);
     this.dust = [];
     this.callbacks.onLoading?.(true, `A torre está reconstruindo o andar ${run.floor}...`, 0.03);
     const previousFloorSeed = run.floorSeed;
     const floor = generateTowerFloor({ runSeed: run.seed, floor: run.floor, difficulty: run.difficulty || 1, route: state.route, overrides: run.developerOverrides || null });
-    if (previousFloorSeed === floor.floorSeed && run.currentObjective?.id === floor.objective.id) floor.objective = { ...floor.objective, ...run.currentObjective };
+    if (previousFloorSeed === floor.floorSeed && run.currentObjective?.id === floor.objective.id) floor.objective = { ...floor.objective, ...run.currentObjective, label: floor.objective.label };
     this.floor = floor;
     this.floor.props = this.floor.props.map((prop) => normalizePropPresentation(prop));
     this.world = floor.world;
@@ -154,18 +198,18 @@ export class TowerEngine {
     this.surfaceTiles.clear();
     this.explored = new Set(previousFloorSeed === floor.floorSeed ? (run.explored || []) : []);
     this.buildSpatialIndex();
+    this.guide = new RouteGuide(this.world, CELL/4, (x,y) => this.isWalkable(x,y));
     this.prepareEntities(run);
 
     const pathTexture = floor.visualPlan?.palette?.path?.pathTexture || `./assets/pixel/torre_core/paths/${floor.family.folder}_path.webp`;
     const assetPaths = unique([
       ...Object.values(TOWER_CORE_SPRITES),
       pathTexture,
-      ...Object.values(floor.assets).flat().map((entry) => entry.path),
       ...Object.values(floor.visualPlan?.palette || {}).flatMap((entry) => [entry?.assetPath, entry?.pathTexture, ...(entry?.variants || []).map((variant) => variant.path)]),
       ...floor.props.map((entry) => entry.path),
       asset("skills/colecao_separada_sem_fundo/10_circulo_de_invocacao_de_fogo.webp"),
     ]);
-    await this.cache.loadGroup(assetPaths, (progress) => this.callbacks.onLoading?.(true, `Enraizando ${floor.family.name}...`, 0.05 + progress * 0.64));
+    const terrainReady = this.cache.loadGroup(assetPaths, (progress) => this.callbacks.onLoading?.(true, `Enraizando ${floor.family.name}...`, 0.05 + progress * 0.9));
 
     const spriteLoads = [];
     for (const direction of ["front", "back", "left", "right"]) {
@@ -178,7 +222,7 @@ export class TowerEngine {
         spriteLoads.push(this.cache.loadFirst(spec.exact, spec.candidates));
       }
     }
-    await Promise.all(spriteLoads.map((promise, index) => promise.then(() => this.callbacks.onLoading?.(true, "Acordando ecos hostis...", 0.69 + 0.29 * (index + 1) / Math.max(1, spriteLoads.length)))));
+    await Promise.all([terrainReady, ...spriteLoads]);
 
     // Clear chunk/surface caches once more after all textures finish decoding
     this.chunks.clear();
@@ -192,6 +236,7 @@ export class TowerEngine {
     this.camera.x = clamp(this.position.x - this.canvas.width / 2, 0, Math.max(0, this.world.w - this.canvas.width));
     this.camera.y = clamp(this.position.y - this.canvas.height / 2, 0, Math.max(0, this.world.h - this.canvas.height));
     this.cache.releaseOld(240000);
+    this.loadedRun = run;
     this.active = true;
     this.start();
     this.paused = false;
@@ -249,6 +294,7 @@ export class TowerEngine {
   }
   buildSpatialIndex() {
     this.propChunks = new Map();
+    this.blockers = this.floor.props.filter(p=>p.collision!=="none" && p.collision!=="traversable").map(p=>propCollisionBounds(p));
     const size = TOWER_CONFIG.chunkCells * CELL;
     for (const prop of this.floor.props) {
       const collision = propCollisionBounds(prop), visual = propVisualBounds(prop);
@@ -284,7 +330,8 @@ export class TowerEngine {
       if (this.gridAt(x + dx, y + dy) !== 1) return false;
     }
     if (ignoreProps) return true;
-    return !this.nearbyProps(x, y).some((prop) => propBlocksPoint(prop, x, y, radius));
+    if (dev?.enabled) return !this.nearbyProps(x, y).some(prop => propBlocksPoint(prop, x, y, radius));
+    return !this.blockers.some(b=>x+radius>b.x && x-radius<b.x+b.w && y+radius>b.y && y-radius<b.y+b.h);
   }
   invalidateVisualCaches() { this.chunks.clear(); this.surfaceTiles.clear(); }
 
@@ -306,10 +353,10 @@ export class TowerEngine {
     }
     if (!dx && !dy && this.target) {
       const vx = this.target.x - this.position.x, vy = this.target.y - this.position.y;
-      if (Math.hypot(vx, vy) < 10) this.target = null;
+      if (Math.hypot(vx, vy) < 1) this.target = this.pathQueue?.shift() || null;
       else { dx = vx; dy = vy; }
     } else if (dx || dy) {
-      this.target = null;
+      this.target = null; this.pathQueue=[];
     }
     this.moving = Boolean(dx || dy);
     if (this.moving) {
@@ -318,7 +365,7 @@ export class TowerEngine {
       const sprint = this.touchSprint || this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || Boolean(pad?.buttons?.[1]?.pressed);
       const run = state.tower.activeRun;
       const moveUpgrade = (run.upgrades || []).filter((id) => id === "velocidade").length * 0.1;
-      const travel = (sprint ? 345 : 220) * (1 + moveUpgrade) * dt;
+      const travel = Math.min((sprint ? 345 : 220) * (1 + moveUpgrade) * dt, this.target ? length : Infinity);
       const steps = Math.max(1, Math.ceil(travel / 8));
       let movedDist = 0;
       for (let step = 0; step < steps; step++) {
@@ -327,6 +374,8 @@ export class TowerEngine {
         else if (this.isWalkable(nx, this.position.y)) { this.position.x = nx; movedDist += Math.abs(dx * amount); }
         else if (this.isWalkable(this.position.x, ny)) { this.position.y = ny; movedDist += Math.abs(dy * amount); }
       }
+      if (movedDist < .01 && this.target) { this.target = null; this.pathQueue = []; }
+      if (movedDist > 0 && this.floor.objective.id === "escape") this.floor.objective.started=true;
       if (Math.abs(dx) > Math.abs(dy)) state.facing = dx < 0 ? "left" : "right";
       else state.facing = dy < 0 ? "back" : "front";
       this.frame += dt * (sprint ? 12.5 : 8.5);
@@ -351,10 +400,17 @@ export class TowerEngine {
     this.camera.x += (targetX - this.camera.x) * Math.min(1, dt * 6.5);
     this.camera.y += (targetY - this.camera.y) * Math.min(1, dt * 6.5);
     this.encounterCooldown = Math.max(0, this.encounterCooldown - dt);
+    const objective=this.floor.objective;
+    if (objective.id==="escape" && objective.started) {
+      objective.remaining=Math.max(0,(objective.remaining ?? 45)-dt);
+      state.tower.activeRun.currentObjective={...objective};
+    }
     this.updateEnemies(dt);
+    if(this.paused) return;
     const near = this.floor.entities.filter((entry) => !entry.hidden && entry.type !== "encounter" && distance(this.position, entry) < 120).sort((a, b) => distance(this.position, a) - distance(this.position, b))[0]
       || this.floor.entities.filter((entry) => !entry.hidden && entry.type === "encounter" && distance(this.position, entry) < 104).sort((a, b) => distance(this.position, a) - distance(this.position, b))[0]
       || null;
+    if (near && this.following === near && distance(this.position,near)<92) { this.target=null; this.pathQueue=[]; this.following=null; }
     if (near?.id !== this.nearEntity?.id) {
       this.nearEntity = near;
       this.callbacks.onPrompt?.(near);
@@ -420,6 +476,7 @@ export class TowerEngine {
         const walkable = this.floor.grid.reduce((sum, row) => sum + row.filter((cell) => cell === 1).length, 0);
         const progress = Math.min(100, Math.floor(this.explored.size / Math.max(1, walkable) * 100));
         this.floor.objective.progress = progress;
+        run.currentObjective={...this.floor.objective};
         if (progress >= this.floor.objective.targets) this.completeObjective();
       }
     }
@@ -428,7 +485,8 @@ export class TowerEngine {
   beginEncounter(entity) {
     if (this.paused || entity.hidden || (globalThis.__VOZ_DEV__?.enabled && globalThis.__VOZ_DEV__.flags?.encounterTriggers === false)) return;
     this.syncRun();
-    this.paused = true;
+    this.stop();
+    this.nearEntity=null;
     this.callbacks.onPrompt?.(null);
     this.audio.towerPulse?.(entity.encounter.elite);
     this.callbacks.onEncounter?.(entity, {
@@ -458,12 +516,28 @@ export class TowerEngine {
       return this.callbacks.onReturn?.(this.floor);
     }
     if (entity.hidden) return;
+    if (entity.type==="choice") {
+      this.stop();
+      return this.callbacks.onInteract?.(entity,this.floor);
+    }
+    if (this.floor.objective.id==="disable" && entity.type==="valve") {
+      this.stop();
+      return this.callbacks.onInteract?.({...entity,type:"pressure",source:entity},this.floor);
+    }
+    this.collect(entity);
+  }
+
+  collect(entity) {
+    if(entity.hidden) return;
     const run = this.getState().tower.activeRun;
     if (entity.type === "chest") run.openedChests.push(entity.id);
     else if (entity.type === "living-altar") { run.activatedAltars.push(entity.id); if (entity.objective) this.advanceObjective(entity); }
-    else if (["rest", "event", "choice"].includes(entity.type)) { run.completedEvents.push(entity.id); if (entity.objective) this.advanceObjective(entity); }
-    else if (["valve", "node", "echo", "memory", "key", "rune"].includes(entity.type)) { run.activatedObjectives.push(entity.id); this.advanceObjective(entity); }
+    else if (["rest", "event"].includes(entity.type)) { run.completedEvents.push(entity.id); if (entity.objective) this.advanceObjective(entity); }
+    else if (["valve", "node", "echo", "memory", "key", "rune"].includes(entity.type)) { run.activatedObjectives.push(entity.id);
+      if (this.advanceObjective(entity) === false) return; }
     if (entity.type !== "ambush") entity.hidden = true;
+    this.nearEntity=null;
+    this.callbacks.onPrompt?.(null);
     this.syncRun();
     this.callbacks.onInteract?.(entity, this.floor);
   }
@@ -477,8 +551,9 @@ export class TowerEngine {
         objective.progress = 0;
         this.getState().tower.activeRun.activatedObjectives = [];
         this.floor.entities.filter((entry) => entry.type === "rune").forEach((entry) => entry.hidden = false);
+        this.syncRun();
         this.callbacks.onObjective?.({ reset: true, objective, entity });
-        return;
+        return false;
       }
     }
     objective.progress = Math.min(objective.targets, objective.progress + 1);
@@ -489,14 +564,15 @@ export class TowerEngine {
   updateObjectiveState(notify = true) {
     const exit = this.floor.entities.find((entry) => entry.type === "exit");
     if (exit) exit.locked = !this.floor.objective.completed;
+    if (exit && exit===this.nearEntity) this.callbacks.onPrompt?.(exit);
     if (notify) this.callbacks.onObjective?.({ objective: this.floor.objective, completed: this.floor.objective.completed });
   }
   completeObjective() {
     if (this.floor.objective.completed) return;
     this.floor.objective.completed = true;
+    this.syncRun();
     this.updateObjectiveState(true);
     this.audio.reward?.();
-    this.syncRun();
   }
 
   markEncounterCleared(id) {
@@ -969,8 +1045,8 @@ export class TowerEngine {
       else if (actor.path) this.drawProp(actor);
       else this.drawEntity(actor);
     }
-    this.drawObjectiveCompass();
     this.drawOrganicEffects();
+    this.drawObjectiveCompass();
     if (this.debugVisual) this.drawVisualDebug();
     this.drawMinimap();
   }
@@ -1018,6 +1094,9 @@ export class TowerEngine {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const padX = 8, tw = ctx.measureText(text).width, w = tw + padX * 2, h = 18;
+    if (x<0 || x>this.canvas.width || y<0 || y>this.canvas.height) { ctx.restore(); return; }
+    x=clamp(x,w/2+3,this.canvas.width-w/2-3);
+    y=clamp(y,h/2+3,this.canvas.height-h/2-3);
     const rx = Math.round(x - w / 2), ry = Math.round(y - h / 2);
     ctx.fillStyle = "rgba(8, 4, 14, 0.84)";
     ctx.beginPath();
@@ -1068,34 +1147,10 @@ export class TowerEngine {
   }
 
   drawObjectiveCompass() {
-    const exit = this.floor.entities.find((entry) => entry.type === "exit" && !entry.hidden);
-    const targets = this.floor.objective.completed
-      ? (exit ? [exit] : [])
-      : this.floor.entities.filter((entry) => !entry.hidden && entry.objective);
-    if (!targets.length) return;
-    const nearest = targets.sort((a, b) => distance(this.position, a) - distance(this.position, b))[0];
-    const d = distance(this.position, nearest);
-    if (d < 150) return;
-    const angle = Math.atan2(nearest.y - this.position.y, nearest.x - this.position.x);
-    const px = this.position.x - this.camera.x, py = this.position.y - this.camera.y - 32;
-    const r = 46, ax = px + Math.cos(angle) * r, ay = py + Math.sin(angle) * r;
-    const ctx = this.ctx;
-    ctx.save();
-    ctx.translate(ax, ay);
-    ctx.rotate(angle);
-    ctx.fillStyle = this.floor.objective.completed ? "#ffe38e" : "#ff6392";
-    ctx.strokeStyle = "#120612";
-    ctx.lineWidth = 1.5;
-    ctx.globalAlpha = 0.85;
-    ctx.beginPath();
-    ctx.moveTo(8, 0);
-    ctx.lineTo(-5, -5);
-    ctx.lineTo(-2, 0);
-    ctx.lineTo(-5, 5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    const goal = this.objectiveTarget();
+    if (!goal || goal===this.nearEntity) return;
+    drawGuideArrow(this.ctx, this.camera, this.position, this.following===goal && this.target ? this.target : this.guide.direction(this.position,goal),
+      this.floor.objective.completed ? "#ffe38e" : "#ff90ad");
   }
 
   drawEntity(entity) {
@@ -1171,7 +1226,7 @@ export class TowerEngine {
       }
       const label = entity.type === "exit" ? (entity.locked ? "SAÍDA SELADA" : "PRÓXIMO ANDAR") : "ENTRADA DA INCURSÃO";
       const border = entity.type === "exit" ? (entity.locked ? "rgba(180,90,115,0.6)" : "rgba(255,216,115,0.88)") : "rgba(220,76,126,0.75)";
-      this.drawPillLabel(label, x, ground + 22, border, entity.type === "exit" && !entity.locked ? "#fff2bf" : "#f6e7ce");
+      if (!isNear) this.drawPillLabel(label, x, ground + 22, border, entity.type === "exit" && !entity.locked ? "#fff2bf" : "#f6e7ce");
       return;
     }
 
@@ -1207,9 +1262,10 @@ export class TowerEngine {
 
     if (image) this.drawImage(image, x, ground + 2 + floatY, h);
 
+    if (isNear) return; // The action prompt already identifies this object.
     if (entity.type === "rune" && Number.isInteger(entity.index)) {
       this.drawPillLabel(`RUNA ${ROMAN[entity.index] || entity.index + 1}`, x, ground - h - 10, "#d7a8ff", "#f6e6ff");
-    } else if (isNear || entity.objective) {
+    } else if (entity.objective) {
       this.drawPillLabel(entity.label.toUpperCase(), x, ground + 20, ringColor, "#fff2da");
     }
   }
@@ -1304,6 +1360,11 @@ export class TowerEngine {
         ctx.arc(mx, my, entity.type === "encounter" ? 2.7 : entity.objective ? 2.8 : 2, 0, Math.PI * 2);
       }
       ctx.fill();
+    }
+    const goal=this.objectiveTarget();
+    if(goal) {
+      ctx.strokeStyle="#fff3a2"; ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(ox+goal.x/CELL*scale,oy+goal.y/CELL*scale,5,0,Math.PI*2);ctx.stroke();
     }
     const px = ox + (this.position.x / CELL) * scale, py = oy + (this.position.y / CELL) * scale;
     ctx.fillStyle = ROUTES[this.getState().route].color;

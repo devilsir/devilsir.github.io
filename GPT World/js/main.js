@@ -152,24 +152,40 @@ const developerMode = createDeveloperMode({
 });
 
 function showScreen(id) {
+  if(id!=="exploration-screen") {
+    interactionPrompt.hidden=true;
+    towerFloorCard.hidden=true;
+  }
   currentScreen=id;
   screens.forEach((screen)=>screen.classList.toggle("active",screen.id===id));
   shell.dataset.screen=id.replace("-screen","");
   if(id==="exploration-screen")requestAnimationFrame(()=>resizeWorldCanvas());
 }
 
+let loadingTimer, questTimer, floorTimer;
 function setLoading(active,label="",progress=0) {
-  if(active){loading.classList.remove("done");loadingLabel.textContent=label||"Carregando...";loadingBar.style.width=`${Math.max(4,progress*100)}%`;}
-  else {loadingBar.style.width="100%";setTimeout(()=>loading.classList.add("done"),180);}
+  if (!active) {
+    clearTimeout(loadingTimer);
+    loadingTimer=null;
+    loadingBar.style.width="100%";
+    loading.classList.add("done");
+    return;
+  }
+  // Short cache hits finish before the overlay appears.
+  if (loading.classList.contains("done") && !loadingTimer) {
+    loadingTimer=setTimeout(()=>loading.classList.remove("done"),380);
+  }
+  loadingLabel.textContent=label||"Carregando...";
+  loadingBar.style.width=`${Math.max(4,progress*100)}%`;
 }
 
 function toast(title,text="",type="") {
-  const node=document.createElement("div");node.className=`toast ${type}`;node.innerHTML=`<strong>${title}</strong>${text?`<br><span>${text}</span>`:""}`;toastLayer.appendChild(node);setTimeout(()=>node.remove(),4200);audio.ui();
+  const node=document.createElement("div");node.className=`toast ${type}`;node.innerHTML=`<strong>${title}</strong>${text?`<br><span>${text}</span>`:""}`;toastLayer.appendChild(node);while(toastLayer.childElementCount>2)toastLayer.firstElementChild.remove();setTimeout(()=>node.remove(),4200);audio.ui();
 }
 
 function showQuestUpdate(result) {
   if(!result)return;
-  const box=document.querySelector("#quest-toast");box.hidden=false;box.querySelector("strong").textContent=result.quest.title;box.querySelector("span").textContent=result.completed?"Concluída — recompensas recebidas":`${result.quest.progress}/${result.quest.goal} • ${result.quest.objective}`;setTimeout(()=>box.hidden=true,3600);
+  const box=document.querySelector("#quest-toast");box.hidden=false;box.querySelector("strong").textContent=result.quest.title;box.querySelector("span").textContent=result.completed?"Concluída — recompensas recebidas":`${result.quest.progress}/${result.quest.goal} • ${result.quest.objective}`;clearTimeout(questTimer);questTimer=setTimeout(()=>box.hidden=true,3600);
 }
 
 function applySettings() {
@@ -256,6 +272,16 @@ function updateGlobalCharacterArt() {
   ["title-timbo","prologue-right"].forEach((id)=>{const node=document.getElementById(id);if(node)node.src=timbo;});
 }
 
+function worldObjective(region) {
+  if(state.flags.decisionPending)return "Escolha sua prioridade com Eliara.";
+  const target=exploration.objectiveTarget();
+  if (!target) return region.objective;
+  if (target.type==="portal") return region.id===9 ? "Entre no templo para a escolha final." : `Atravesse o portal para ${REGIONS[region.id+1].name}.`;
+  if (target.type==="npc") return `Pergunte a ${target.label} sobre a região.`;
+  const step=["normal","miniboss","boss1","boss2"].indexOf(target.encounter)+1;
+  return `${step}/4 • Derrote ${target.displayName || target.label}`;
+}
+
 function updateHud(force=false) {
   if(!state||state.flags?.draft)return;
   const now=performance.now();if(!force&&now-lastHudUpdate<180)return;lastHudUpdate=now;
@@ -269,10 +295,11 @@ function updateHud(force=false) {
   document.querySelector("#hud-focus").textContent=`${Math.round(state.focus)} / ${maxFocus}`;
   document.querySelector("#hud-hp-bar").style.width=`${Math.min(100,state.hp/maxHp*100)}%`;
   document.querySelector("#hud-focus-bar").style.width=`${Math.min(100,state.focus/maxFocus*100)}%`;
-  const quest=state.quests.find((entry)=>entry.id===`main-${region.id}`);
   document.querySelector("#hud-chapter").textContent=inTower?`FERIDA PROCEDURAL • ANDAR ${state.tower.activeRun.floor}`:`COMANDO ${String(region.id+1).padStart(2,"0")} • ${region.command}`;
   document.querySelector("#hud-region").textContent=inTower?(floor?.family.name||"Torre da Carne"):region.name;
-  document.querySelector("#hud-objective").textContent=inTower?(floor?.objective.label||state.tower.activeRun.currentObjective?.label||"A torre está formando o objetivo."):quest?.status==="completed"?"Atravesse o portal da região":quest?.objective||region.objective;
+  const instruction=inTower ? (floor ? towerEngine.objectiveText() : "Preparando o andar…") : worldObjective(region);
+  const objectiveLabel=document.querySelector("#hud-objective");
+  if(objectiveLabel.textContent!==instruction) objectiveLabel.textContent=instruction;
   document.querySelector("#hud-fracture").textContent=state.fracture;
   document.querySelector("#link-fill").style.height=`${state.fracture}%`;
   document.querySelector("#hud-primes").textContent=`${state.primeCommands.length} / 10 comandos`;
@@ -286,7 +313,7 @@ function updateHud(force=false) {
   if(towerBtn)towerBtn.dataset.badge=state.tower?.unlocked&&!state.tower?.seenIntro?"!":"";
 
   shell.classList.toggle("tower-mode",inTower);towerHud.hidden=!inTower;
-  if(inTower){const run=state.tower.activeRun,objective=floor?.objective||run.currentObjective,upgrades=(run.upgrades||[]).map((id)=>TOWER_RUN_UPGRADES.find((entry)=>entry.id===id)?.name).filter(Boolean);document.querySelector("#tower-hud-floor").textContent=`ANDAR ${run.floor}`;document.querySelector("#tower-hud-family").textContent=floor?.hybrid?`${floor.family.name} + ${floor.hybrid.name}`:floor?.family.name||"Memória em formação";document.querySelector("#tower-hud-objective").textContent=objective?`${objective.label}${objective.targets?` (${objective.progress||0}/${objective.targets}${objective.id==="explore"?"%":""})`:""}`:"Ouça a geometria.";document.querySelector("#tower-hud-seed").textContent=`SEMENTE ${run.seed}`;document.querySelector("#tower-hud-pulse").textContent=run.floor%10===0?"PULSO CRÍTICO":run.floor%5===0?"PULSO ALTO":run.floor>20?"PULSO CRESCENTE":"PULSO BAIXO";document.querySelector("#tower-hud-mutations").textContent=upgrades.length?upgrades.slice(0,2).join(" • "):"SEM MELHORIAS";document.querySelector("#tower-hud-currency").textContent=`${run.resources?.towerCurrency||0} CARNE DA VOZ`;}
+  if(inTower){const run=state.tower.activeRun,objective=floor?.objective||run.currentObjective,upgrades=(run.upgrades||[]).map((id)=>TOWER_RUN_UPGRADES.find((entry)=>entry.id===id)?.name).filter(Boolean);document.querySelector("#tower-hud-floor").textContent=`ANDAR ${run.floor}`;document.querySelector("#tower-hud-family").textContent=floor?.hybrid?`${floor.family.name} + ${floor.hybrid.name}`:floor?.family.name||"Memória em formação";document.querySelector("#tower-hud-objective").textContent=instruction;document.querySelector("#tower-hud-seed").textContent=`SEMENTE ${run.seed}`;document.querySelector("#tower-hud-pulse").textContent=run.floor%10===0?"PULSO CRÍTICO":run.floor%5===0?"PULSO ALTO":run.floor>20?"PULSO CRESCENTE":"PULSO BAIXO";document.querySelector("#tower-hud-mutations").textContent=upgrades.length?upgrades.slice(0,2).join(" • "):"SEM MELHORIAS";document.querySelector("#tower-hud-currency").textContent=`${run.resources?.towerCurrency||0} CARNE DA VOZ`;}
 }
 
 function setWeather() {
@@ -416,10 +443,12 @@ async function confirmVariant() {
 
 async function beginGame(firstTime=false) {
   developerMode?.onStateChanged?.();
+  state.flags.decisionPending=firstTime;
   setTheme();applySettings();showScreen("exploration-screen");setWeather();
   if(state.gameMode==="tower"&&state.tower?.activeRun){exploration.stop();await towerEngine.enterFloor(state.tower.activeRun,{announce:true});updateHud(true);}
-  else{state.gameMode="world";towerEngine.deactivate();exploration.start();await exploration.loadRegion(state.regionIndex,true);locationAnnouncement();updateHud(true);}
+  else{state.gameMode="world";towerEngine.deactivate();exploration.start();await exploration.loadRegion(state.regionIndex,true,!firstTime);locationAnnouncement();updateHud(true);}
   if(firstTime){
+    exploration.stop();
     if(!Array.isArray(state.arrivedRegions))state.arrivedRegions=[];
     state.arrivedRegions.push("frostrim");
     const route=ROUTES[state.route],rival=ROUTES[route.rivalRoute];
@@ -433,7 +462,14 @@ async function beginGame(firstTime=false) {
       {label:"“Primeiro, tomamos o Comando.”",value:"power",description:"Dagra respeitará a objetividade (+6 Lealdade)."}
     ],`opening-${state.route}`);
     if(choice==="care")state.companions.eliara.loyalty+=6;else state.companions.dagra.loyalty+=6;
-    state.flags.tutorialComplete=true;saveGame(state,"auto");toast("Jornada iniciada","Aproxime-se de Maela e pressione E — ou clique no chão para caminhar.","good");
+    state.flags.decisionPending=false;
+    state.flags.openingPriority=choice;
+    state.flags.tutorialComplete=true;
+    exploration.buildEntities();
+    updateHud(true);
+    exploration.resume();
+    saveGame(state,"auto");
+    toast("Jornada iniciada","Toque no objetivo para caminhar. Use E ou o botão de ação ao chegar.","good");
   }
 }
 
@@ -448,12 +484,15 @@ function openTitleMenu(tab) {
   if(!state||!state.flags?.draft){state=createNewState("lucas");state.flags.draft=true;}state.settings=loadSettings();ui.open(tab);
 }
 
-function pauseGame(tab="status") { if(currentScreen!=="exploration-screen")return;activeEngine().stop();ui.open(tab); }
+function pauseGame(tab="status") { if(currentScreen!=="exploration-screen"||transitioning||!modalLayer.hidden||!dialogueLayer.hidden||activeEngine().paused)return;activeEngine().stop();ui.open(tab); }
 
 function showInteractionPrompt(entity) {
   if(!entity){interactionPrompt.hidden=true;return;}
   const labels={npc:"Conversar",chest:"Abrir tesouro",altar:"Ler a memória",portal:"Atravessar",tower:"Entrar na Torre da Carne",entrance:"Voltar à entrada",exit:entity.locked?"A saída está selada":"Subir ao próximo andar",encounter:"Enfrentar",rest:"Repousar",event:"Ouvir a memória",choice:"Escolher uma memória",valve:"Ativar válvula",node:"Romper o nó",echo:"Libertar o eco",memory:"Carregar a memória",key:"Tomar a chave viva",rune:"Tocar a runa","living-altar":"Despertar o altar"};
   if(entity.type==="encounter"&&entity.locked)labels.encounter="O caminho está selado";
+  if(entity.type==="npc")labels.npc=`Conversar com ${entity.label}`;
+  if(entity.type==="rune")labels.rune=`Tocar a runa ${["I","II","III"][entity.index]}`;
+  if(entity.type==="valve" && towerEngine.floor?.objective.id==="disable")labels.valve=`Regular pressão • ${entity.label}`;
   interactionPrompt.querySelector("span").textContent=labels[entity.type]||"Interagir";interactionPrompt.hidden=false;
 }
 
@@ -497,7 +536,7 @@ async function handleNpc(region) {
   ],`npc-${region.key}`);
   if(action==="talk"){
     if(!already){
-      state.talkedNpcs.push(region.key);showQuestUpdate(updateQuest(state,`companion-${region.id}`,1));
+      state.talkedNpcs.push(region.key);exploration.buildEntities();updateHud(true);showQuestUpdate(updateQuest(state,`companion-${region.id}`,1));
       const id=region.id%2?"dagra":"eliara";state.companions[id].loyalty=Math.min(100,state.companions[id].loyalty+8);
       saveGame(state,"auto");
     }
@@ -554,7 +593,7 @@ async function startNewTowerRun() {
 
 async function continueTowerRun(announce=true) {
   const run=state.tower.activeRun;if(!run)return startNewTowerRun();if(state.gameMode!=="tower"){state.tower.returnRegionIndex=state.regionIndex;state.tower.returnPosition={...state.position};run.worldVitals={hp:state.hp,focus:state.focus,authority:state.authority,companions:{eliara:state.companions.eliara.hp,dagra:state.companions.dagra.hp}};state.hp=Math.max(1,run.hp);state.focus=Math.max(0,run.focus);state.authority=Math.max(0,run.authority);if(run.companionHp){state.companions.eliara.hp=Math.max(1,run.companionHp.eliara);state.companions.dagra.hp=Math.max(1,run.companionHp.dagra);}}state.gameMode="tower";exploration.stop();showScreen("exploration-screen");setWeather();
-  if(towerEngine.floor?.floorSeed===run.floorSeed){towerEngine.resume();updateHud(true);}else await towerEngine.enterFloor(run,{announce});saveGame(state,"auto");
+  if(towerEngine.floor?.floorSeed===run.floorSeed && towerEngine.floor.floor===run.floor && towerEngine.loadedRun===run){state.position={...towerEngine.position};towerEngine.resume();updateHud(true);}else await towerEngine.enterFloor(run,{announce});saveGame(state,"auto");
 }
 
 function restoreTowerEntryVitals(run) {const vitals=run?.worldVitals||run?.entryVitals;if(!vitals)return;state.hp=Math.max(1,Number(vitals.hp)||state.maxHp);state.focus=Math.max(0,Number(vitals.focus)||state.maxFocus);state.authority=Math.max(0,Number(vitals.authority)||state.maxAuthority);if(vitals.companions){state.companions.eliara.hp=Math.max(1,Number(vitals.companions.eliara)||state.companions.eliara.maxHp);state.companions.dagra.hp=Math.max(1,Number(vitals.companions.dagra)||state.companions.dagra.maxHp);}}
@@ -567,16 +606,75 @@ function abandonTowerRun() {
 }
 
 async function returnToWorld() {
-  const run=state.tower.activeRun;if(run&&state.gameMode==="tower"){towerEngine.syncRun();restoreTowerEntryVitals(run);}state.gameMode="world";towerEngine.deactivate();state.regionIndex=state.tower.returnRegionIndex??state.regionIndex;if(state.tower.returnPosition)state.position={...state.tower.returnPosition};showScreen("exploration-screen");setWeather();exploration.start();await exploration.loadRegion(state.regionIndex,false);state.position=state.tower.returnPosition?{...state.tower.returnPosition}:exploration.findSafeSpawn(state.regionIndex);updateHud(true);saveGame(state,"auto");exploration.resume();toast("Retorno estabilizado",`A incursão ${state.tower.activeRun?"permanece salva":"foi encerrada"}.`,"good");
+  const run=state.tower.activeRun;if(run&&state.gameMode==="tower"){towerEngine.syncRun();restoreTowerEntryVitals(run);}state.gameMode="world";towerEngine.deactivate();state.regionIndex=state.tower.returnRegionIndex??state.regionIndex;if(state.tower.returnPosition)state.position={...state.tower.returnPosition};showScreen("exploration-screen");setWeather();exploration.start();await exploration.loadRegion(state.regionIndex,false,true);updateHud(true);saveGame(state,"auto");exploration.resume();toast("Retorno estabilizado",`A incursão ${state.tower.activeRun?"permanece salva":"foi encerrada"}.`,"good");
 }
 
-function showTowerFloorCard(floor) {towerFloorCard.querySelector("strong").textContent=`ANDAR ${floor.floor}`;towerFloorCard.querySelector("span").textContent=floor.hybrid?`${floor.family.name} / ${floor.hybrid.name} • ${floor.grammar.name}`:`${floor.family.name} • ${floor.grammar.name}`;towerFloorCard.querySelector("p").textContent=floor.whisper;towerFloorCard.hidden=false;towerFloorCard.style.animation="none";void towerFloorCard.offsetWidth;towerFloorCard.style.animation="";setTimeout(()=>{towerFloorCard.hidden=true;},4300);if(floor.floor%10===0){audio.towerPulse?.(true);toast("Órgão maior detectado",`O andar ${floor.floor} está defendendo uma memória permanente.`,"bad");}}
+function showTowerFloorCard(floor) {towerFloorCard.querySelector("strong").textContent=`ANDAR ${floor.floor}`;towerFloorCard.querySelector("span").textContent=floor.hybrid?`${floor.family.name} / ${floor.hybrid.name} • ${floor.grammar.name}`:`${floor.family.name} • ${floor.grammar.name}`;towerFloorCard.querySelector("p").textContent=floor.whisper;towerFloorCard.hidden=false;towerFloorCard.style.animation="none";void towerFloorCard.offsetWidth;towerFloorCard.style.animation="";clearTimeout(floorTimer);floorTimer=setTimeout(()=>{towerFloorCard.hidden=true;},2300);if(floor.floor%10===0){audio.towerPulse?.(true);toast("Órgão maior detectado",`O andar ${floor.floor} está defendendo uma memória permanente.`,"bad");}}
 
-function handleTowerObjective(result) {if(result.reset)return toast("Sequência recusada","As runas apagaram o comando e exigem a ordem inicial.","bad");const objective=result.objective;if(result.completed||objective?.completed){toast("Objetivo concluído",`${objective.label} A saída abriu os olhos.`,"good");saveGame(state,"auto");}else if(objective)toast(objective.verb,`${objective.progress}/${objective.targets} concluído.`,"good");updateHud(true);}
+function handleTowerObjective({reset,objective}) {
+  updateHud(true);
+  if(reset) {
+    saveGame(state,"auto");
+    toast("Ordem incorreta",towerEngine.objectiveText(),"bad");
+  } else if(objective.completed) {
+    toast("Objetivo concluído",towerEngine.objectiveText(),"good");
+    saveGame(state,"auto");
+  } else if(objective.id==="runes") {
+    toast("Runa ativada",towerEngine.objectiveText(),"good");
+  }
+}
+
+function regulatePressure(entity) {
+  // Mirrored five-move puzzles. Only legal adjustments consume a move.
+  const second=entity.index===1;
+  const [initial,goal,rise,fall]=second?[8,3,2,3]:[2,7,3,2];
+  let value=initial, moves=0;
+  interactionPrompt.hidden=true;
+  modalLayer.hidden=false;
+  modalLayer.innerHTML=`<section class="pressure-panel" role="dialog" aria-modal="true" aria-labelledby="pressure-title">
+    <small>TORRE DA CARNE · VÁLVULA ${second?"II":"I"}</small>
+    <h2 id="pressure-title">Equilibre a pressão</h2>
+    <p>Chegue a <b>${goal}</b> em até 5 ajustes.<br>Mantenha a pressão entre 0 e 9.</p>
+    <div class="pressure-scale" aria-hidden="true">${Array.from({length:10},(_,i)=>`<span class="${i===goal?"goal":""}">${i}</span>`).join("")}</div>
+    <p role="status"></p>
+    <div class="pressure-actions"><button class="primary-button">Injetar +${rise}</button><button class="primary-button">Aliviar −${fall}</button></div>
+    <div class="pressure-actions"><button class="text-button">Reiniciar</button><button class="text-button">Voltar</button></div>
+  </section>`;
+  const [up,down,retry,back]=modalLayer.querySelectorAll("button");
+  const refresh=()=>{
+    modalLayer.querySelectorAll(".pressure-scale span").forEach((el,i)=>el.classList.toggle("current",i===value));
+    up.disabled=moves===5 || value+rise>9;
+    down.disabled=moves===5 || value<fall;
+    modalLayer.querySelector('[role="status"]').textContent=moves===5 ?
+      `Pressão ${value}. Reinicie e tente ${second?"aliviar":"injetar"} três vezes e ${second?"injetar":"aliviar"} duas.` :
+      `Pressão ${value} • Meta ${goal} • Ajustes ${moves}/5`;
+  };
+  const escape=event=>{if(event.key==="Escape"){event.stopImmediatePropagation();finish(false);}};
+  const finish=solved=>{
+    window.removeEventListener("keydown",escape,true);
+    modalLayer.hidden=true;
+    modalLayer.innerHTML="";
+    if(solved) towerEngine.collect(entity);
+    else showInteractionPrompt(entity);
+    towerEngine.resume();
+  };
+  const adjust=delta=>{
+    value+=delta; moves++;
+    if(value===goal)finish(true);else refresh();
+  };
+  up.onclick=()=>adjust(rise);
+  down.onclick=()=>adjust(-fall);
+  retry.onclick=()=>{value=initial;moves=0;refresh();};
+  back.onclick=()=>finish(false);
+  window.addEventListener("keydown",escape,true);
+  refresh();
+  (second?down:up).focus();
+}
 
 async function handleTowerInteraction(entity,floor) {
   const run=state.tower.activeRun;if(!run)return;
-  if(entity.type==="locked-exit")return toast("A saída ainda está cicatrizada",floor.objective.label,"bad");
+  if(entity.type==="pressure")return regulatePressure(entity.source);
+  if(entity.type==="locked-exit")return toast("Saída selada",towerEngine.objectiveText(),"bad");
   const roll=hashString(`${floor.seed}|${entity.id}`);
   if(entity.type==="chest"){
     const rare=Number(state.tower.permanentUpgrades["salas-raras"]||0),ecos=Math.round((26+floor.floor*3+(roll%31))*(1+rare*.08)),hybridBonus=floor.hybrid&&state.tower.permanentUpgrades.hibridos?2:0,carne=towerCurrencyGain(1+(roll%3)+(floor.floor%10===0?2:0)+hybridBonus),material=1+(roll%2)+(rare>=3?1:0);state.currency+=ecos;run.resources.ecos+=ecos;run.resources.towerCurrency+=carne;run.resources.materials+=material;state.materials[REGIONS[floor.familyIndex].key]+=material;if(roll%Math.max(2,4-rare)===0)addInventory(state,roll%8===0?"remedy":roll%2?"focus":"potion",1);audio.reward?.();toast("Tesouro digerido",`${ecos} Ecos • ${carne} Carne da Voz • ${material} ${REGIONS[floor.familyIndex].material}`,"good");
@@ -608,10 +706,19 @@ async function handleTowerInteraction(entity,floor) {
       const carne=towerCurrencyGain(3+floor.floor%3);run.resources.towerCurrency+=carne;state.resonance=Math.min(100,state.resonance+2);
       toast("Memória consumida",`${carne} Carne da Voz aderiu à incursão.`,"good");
     }
+    if(entity.type==="choice"){
+      run.completedEvents.push(entity.id);
+      entity.hidden=true;
+      towerEngine.nearEntity=null;
+      showInteractionPrompt(null);
+      towerEngine.advanceObjective(entity);
+    }
     towerEngine.resume();
   }else if(entity.type==="living-altar"){
     const carne=towerCurrencyGain(2+Math.floor(floor.floor/10));run.resources.towerCurrency+=carne;const codex=`altar-${floor.family.id}-${floor.floor}`;if(!state.tower.codexEntries.includes(codex))state.tower.codexEntries.push(codex);audio.reward?.();toast("Altar desperto",`${carne} Carne da Voz • memória registrada.`,"good");
-  }else if(["valve","node","echo","memory","key","rune"].includes(entity.type)){const labels={valve:"Válvula orgânica ativada",node:"Nó de comando rompido",echo:"Eco libertado",memory:"Memória frágil preservada",key:"Chave viva encontrada",rune:"Runa reconhecida"};toast(labels[entity.type],floor.objective.completed?"A saída respondeu ao objetivo.":`${floor.objective.progress}/${floor.objective.targets} concluído.`,"good");}
+  }else if(!floor.objective.completed && ["valve","node"].includes(entity.type)){
+    toast(floor.objective.id==="disable"?"Pressão estabilizada":floor.objective.verb,towerEngine.objectiveText(),"good");
+  }
   towerEngine.syncRun();saveGame(state,"auto");updateHud(true);
 }
 
@@ -642,11 +749,36 @@ async function handleTowerVictory(result) {
 
 async function chooseTowerUpgrade() {
   const run=state.tower.activeRun,count=3+Math.min(2,Number(state.tower.permanentUpgrades["escolha-extra"]||0)),start=hashString(`${run.seed}|recompensa|${run.floor}`)%TOWER_RUN_UPGRADES.length,options=[];for(let index=0;options.length<count;index++){const upgrade=TOWER_RUN_UPGRADES[(start+index*5)%TOWER_RUN_UPGRADES.length];if(!options.includes(upgrade))options.push(upgrade);}
-  return new Promise((resolve)=>{modalLayer.hidden=false;modalLayer.innerHTML=`<section class="tower-reward-modal" role="dialog" aria-modal="true" aria-label="Escolha uma mutação temporária"><header><small>A TORRE OFERECE RESPOSTAS</small><h2>Escolha uma mutação para esta incursão</h2><p>A melhoria desaparece quando a incursão terminar.</p></header><div class="tower-reward-grid">${options.map((upgrade)=>`<button data-run-upgrade="${upgrade.id}"><i aria-hidden="true"></i><small>MUTAÇÃO TEMPORÁRIA</small><strong>${upgrade.name}</strong><span>${upgrade.description}</span></button>`).join("")}</div></section>`;modalLayer.querySelectorAll("[data-run-upgrade]").forEach((button)=>button.addEventListener("click",()=>{run.upgrades.push(button.dataset.runUpgrade);audio.reward?.();modalLayer.hidden=true;modalLayer.innerHTML="";towerEngine.syncRun();saveGame(state,"auto");resolve(button.dataset.runUpgrade);}));});
+  return new Promise((resolve)=>{modalLayer.hidden=false;modalLayer.innerHTML=`<section class="tower-reward-modal" role="dialog" aria-modal="true" aria-label="Escolha uma mutação temporária"><header><small>A TORRE OFERECE RESPOSTAS</small><h2>Escolha uma mutação para esta incursão</h2><p>A melhoria desaparece quando a incursão terminar.</p></header><div class="tower-reward-grid">${options.map((upgrade)=>`<button data-run-upgrade="${upgrade.id}"><i aria-hidden="true"></i><small>MUTAÇÃO TEMPORÁRIA</small><strong>${upgrade.name}</strong><span>${upgrade.description}</span></button>`).join("")}</div></section>`;modalLayer.querySelectorAll("[data-run-upgrade]").forEach((button)=>button.addEventListener("click",()=>{run.upgrades.push(button.dataset.runUpgrade);towerEngine.floor.objective.upgradeClaimed=true;audio.reward?.();modalLayer.hidden=true;modalLayer.innerHTML="";towerEngine.syncRun();saveGame(state,"auto");resolve(button.dataset.runUpgrade);}));});
 }
 
 async function advanceTowerFloor(floor) {
-  const run=state.tower.activeRun;if(!run||!floor.objective.completed)return;run.resources.towerCurrency+=towerCurrencyGain(1+Math.floor(floor.floor/10));state.tower.bestFloor=Math.max(state.tower.bestFloor,floor.floor);if(floor.floor%10===0){const entry=`orgao-maior-${floor.floor}`;if(!state.tower.codexEntries.includes(entry))state.tower.codexEntries.push(entry);}towerEngine.syncRun();saveGame(state,"auto");if(floor.floor%3===0)await chooseTowerUpgrade();run.floor+=1;run.floorSeed=null;run.playerPosition=null;run.clearedEncounters=[];run.openedChests=[];run.activatedAltars=[];run.completedEvents=[];run.activatedObjectives=[];run.explored=[];run.currentObjective=null;delete run.pendingEncounter;saveGame(state,"auto");fade.classList.add("tower-transition");await new Promise((resolve)=>setTimeout(resolve,state.settings.reducedMotion?40:620));await towerEngine.enterFloor(run,{announce:true});fade.classList.remove("tower-transition");updateHud(true);saveGame(state,"auto");
+  const run=state.tower.activeRun;if(!run||!floor.objective.completed||transitioning)return;
+  transitioning=true;
+  interactionPrompt.hidden=true;
+  towerFloorCard.hidden=true;
+  try {
+    const bonus=floor.objective.id==="escape" && (floor.objective.remaining??45)>0;
+    if (!floor.objective.rewardClaimed) {
+      run.resources.towerCurrency+=towerCurrencyGain(1+Math.floor(floor.floor/10))+(bonus?3:0);
+      floor.objective.rewardClaimed=true;
+      if(bonus)toast("Fuga rápida","+3 Carne da Voz","good");
+    }
+    state.tower.bestFloor=Math.max(state.tower.bestFloor,floor.floor);
+    if(floor.floor%10===0){const entry=`orgao-maior-${floor.floor}`;if(!state.tower.codexEntries.includes(entry))state.tower.codexEntries.push(entry);}
+    towerEngine.syncRun();
+    saveGame(state,"auto");
+    if(floor.floor%3===0&&!floor.objective.upgradeClaimed)await chooseTowerUpgrade();
+    Object.assign(run,{floor:run.floor+1,floorSeed:null,playerPosition:null,clearedEncounters:[],
+      openedChests:[],activatedAltars:[],completedEvents:[],activatedObjectives:[],explored:[],currentObjective:null});
+    delete run.pendingEncounter;
+    saveGame(state,"auto");
+    await towerEngine.enterFloor(run,{announce:false});
+    updateHud(true);saveGame(state,"auto");
+  } finally {
+    transitioning=false;
+    setLoading(false);
+  }
 }
 
 function handleTowerDefeat() {
@@ -698,7 +830,9 @@ async function handleVictory(result) {
     if(region.id===0)addInventory(state,"relic_prime",1);
   }
   if(!towerWasUnlocked&&(state.primeCommands.length>=1||state.ngPlus)){state.tower.unlocked=true;toast("A Torre da Carne despertou","Uma nova ferida apareceu no mapa-múndi e nas regiões descobertas.","bad");}
-  saveGame(state,"auto");showScreen("exploration-screen");setWeather();await exploration.loadRegion(region.id,false);updateHud(true);
+  saveGame(state,"auto");showScreen("exploration-screen");setWeather();exploration.buildEntities();
+  audio.startAmbient(region.id);
+  updateHud(true);
   if(type==="boss2")await resolveRegion(region);else{toast("Vitória registrada",`${result.xp} EXP • ${result.currency} Ecos • ${materialGain} ${region.material}`,"good");exploration.resume();}
 }
 
@@ -729,8 +863,9 @@ function enterPortal() {
 
 async function transitionRegion(index) {
   if(transitioning||!state.discoveredRegions.includes(index))return;
+  if(index===state.regionIndex && state.gameMode==="world")return exploration.resume();
   transitioning=true;state.gameMode="world";towerEngine.deactivate();exploration.stop();fade.classList.add("on");
-  await new Promise((r)=>setTimeout(r,430));
+  if(!state.settings.reducedMotion)await new Promise(r=>setTimeout(r,140));
   state.regionIndex=index;showScreen("exploration-screen");setWeather();
   await exploration.loadRegion(index,true);locationAnnouncement();saveGame(state,"auto");
   fade.classList.remove("on");transitioning=false;exploration.resume();
@@ -790,6 +925,16 @@ function bindUI() {
   document.querySelector('[data-action="back-title"]').addEventListener("click",()=>showTitle());
   document.querySelector('[data-action="pause"]').addEventListener("click",()=>pauseGame("status"));
   document.querySelectorAll(".game-toolbar [data-menu]").forEach((button)=>button.addEventListener("click",()=>pauseGame(button.dataset.menu)));
+  document.querySelector("#follow-guide").addEventListener("click",()=>{
+    const engine=activeEngine();
+    if(engine.paused||transitioning||!modalLayer.hidden||!dialogueLayer.hidden)return;
+    const goal=engine.objectiveTarget();
+    if(!goal)return;
+    if(goal===engine.nearEntity){interactionPrompt.focus();return;}
+    engine.setClickTarget(goal);
+    if(!engine.target)toast("Sem passagem","Aproxime-se por outro caminho.","bad");
+    else worldCanvas.focus();
+  });
   const interactBtn=document.querySelector('[data-action="interact"]');interactBtn.addEventListener("click",()=>activeEngine().interact());interactBtn.addEventListener("contextmenu",(event)=>event.preventDefault());
   interactionPrompt.addEventListener("click",()=>{if(!interactionPrompt.hidden)activeEngine().interact();});
   const run=document.querySelector('[data-action="run"]');const releaseSprint=()=>{run.classList.remove("active");run.setAttribute("aria-pressed","false");exploration.setSprint(false);towerEngine.setSprint(false);};run.addEventListener("pointerdown",(event)=>{event.preventDefault();try{run.setPointerCapture?.(event.pointerId);}catch{}run.classList.add("active");run.setAttribute("aria-pressed","true");activeEngine().setSprint(true);});["pointerup","pointercancel","lostpointercapture"].forEach((type)=>run.addEventListener(type,releaseSprint));run.addEventListener("contextmenu",(event)=>event.preventDefault());

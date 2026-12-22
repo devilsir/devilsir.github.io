@@ -19,6 +19,12 @@ export const CHAPTER2_ITEMS = {
     metalCan: { id: "metalCan", name: "Lata de teste", description: "Pode ser arremessada para produzir ruído." },
     soundEmitter: { id: "soundEmitter", name: "Emissor portátil", description: "Buzzer de teste recarregável que atrai manequins por alguns segundos." }
 };
+const MIRROR_MARKS = [0, 0, 3, 1];
+const SHELF_STOPS = [0, 2, 1];
+function matchesShelfStops(shelves) {
+    return SHELF_STOPS.every((stop, i) => shelves[i]?.state === stop && shelves[i].targetState === stop);
+}
+
 export class Chapter2World {
     checkpoints = {
         chapter2Elevator: new Vector3(0, 0.12, 198),
@@ -27,10 +33,10 @@ export class Chapter2World {
         mirrorRoom: new Vector3(-21, 0.12, 278),
         storage: new Vector3(22, 0.12, 282),
         controlRoom: new Vector3(-22, 0.12, 318),
-        machine: new Vector3(0, 0.12, 352),
+        machine: new Vector3(0, 0.12, 346),
         arena1: new Vector3(0, 0.12, 390),
         arena2: new Vector3(0, 0.12, 430),
-        arena3: new Vector3(0, 0.12, 474),
+        arena3: new Vector3(0, 0.82, 475),
         maya: new Vector3(0, 0.12, 502),
         chapter3: new Vector3(0, 0.12, 531)
     };
@@ -282,12 +288,17 @@ export class Chapter2World {
         };
         if (objectiveId === "recover-cells") {
             const tasks = [];
-            if (!this.mirrorSolved)
-                tasks.push(meshPoint("mirror-observation-console", this.checkpoints.mirrorRoom));
+            if (!this.mirrorSolved) {
+                const misaligned = this.mirrorAngles.findIndex((angle, i) => angle !== MIRROR_MARKS[i]);
+                tasks.push(misaligned < 0 ? new Vector3(-25, 0.12, 270.65)
+                    : meshPoint(`functional-mirror-${misaligned}`, this.checkpoints.mirrorRoom));
+            }
             else if (!this.energyCells.has("energyCell1"))
                 tasks.push(meshPoint("chapter2-energy-cell-1", this.checkpoints.mirrorRoom));
-            if (!this.shelfSolved)
-                tasks.push(meshPoint("rolling-shelf-handle-0", this.checkpoints.storage));
+            if (!this.shelfSolved) {
+                const index = this.shelfPositions.findIndex((state, i) => state !== SHELF_STOPS[i]);
+                tasks.push(meshPoint(index < 0 ? "chapter2-energy-cell-2" : `rolling-shelf-handle-${index}`, this.checkpoints.storage));
+            }
             else if (!this.energyCells.has("energyCell2"))
                 tasks.push(meshPoint("chapter2-energy-cell-2", this.checkpoints.storage));
             if (!this.controlRoomSolved) {
@@ -486,6 +497,7 @@ export class Chapter2World {
         return true;
     }
     resetMirrorPuzzle() {
+        if (this.energyCells.has("energyCell1")) return;
         this.mirrorSolved = false;
         this.mirrorAngles = [0, 0, 0, 0];
         this.mirrors.forEach((mirror) => {
@@ -503,6 +515,12 @@ export class Chapter2World {
         this.ui.toast("Sala de espelhos reiniciada.");
     }
     resetShelfPuzzle() {
+        if (this.energyCells.has("energyCell2")) return;
+        const player = this.player.collider.position;
+        if (this.shelves.some(({root, baseZ}) => Math.abs(player.x - root.position.x) < 4 && Math.abs(player.z - baseZ) < 2.3)) {
+            this.ui.toast("Saia da faixa central antes de reiniciar os trilhos.");
+            return;
+        }
         this.shelfSolved = false;
         this.shelfPositions = [1, 1, 1];
         this.shelves.forEach((shelf) => {
@@ -826,7 +844,8 @@ export class Chapter2World {
         this.createMeasurementDiagram("body-measurement-diagram", new Vector3(20.7, 2.7, 254), Math.PI / 2);
         const emitter = MeshBuilder.CreateCylinder("portable-sound-emitter-pickup", { height: 0.35, diameter: 0.65, tessellation: 12 }, this.scene);
         emitter.parent = this.root;
-        emitter.position = new Vector3(7.4, 1.18, 250.5);
+        emitter.position = new Vector3(3.35, 1.175, 248.9);
+        this.emitterPickup = emitter;
         emitter.material = this.materials.emissive("portable-emitter-idle", new Color3(0.28, 0.12, 0.03), 0.38);
         this.interaction.register(emitter, {
             prompt: "[E] PEGAR EMISSOR PORTÁTIL",
@@ -917,12 +936,20 @@ export class Chapter2World {
                 post.checkCollisions = true;
             }
             const handle = MeshBuilder.CreateBox(`rolling-shelf-handle-${index}`, { width: 1.1, height: 0.42, depth: 0.32 }, this.scene);
-            handle.parent = root;
-            handle.position = new Vector3(0, 1.05, -1.48);
-            handle.material = this.materials.get("plastic", index);
+            // Fixed stations stay reachable even when a rack moves toward the operator.
+            handle.parent = this.root;
+            handle.position.set(baseX, 1.15, baseZ - 9.2);
+            handle.material = this.materials.emissive("shelf-station-amber", new Color3(0.9, 0.44, 0.12), 0.85);
+            const pedestal = MeshBuilder.CreateBox(`shelf-control-post-${index}`, {width: 1.3, height: 1.45, depth: 0.52}, this.scene);
+            pedestal.parent = this.root;
+            pedestal.position.set(baseX, 0.725, baseZ - 8.88);
+            pedestal.material = this.materials.get("metal", index);
+            pedestal.checkCollisions = true;
+            this.createTextSign(`storage-station-${index}`, `TRILHO 0${index + 1}`, new Vector3(baseX, 0.7, baseZ - 9.16), 1.1, 0.32, new Color3(0.2,0.1,0.05));
             this.shelves.push({ root, handle, state: 1, targetState: 1, baseZ });
             this.interaction.register(handle, {
-                prompt: () => `[E] MOVER PRATELEIRA ${index + 1} · POSIÇÃO ${this.shelves[index].targetState + 1}`,
+                prompt: () => this.shelfSolved ? "GRADE LIBERADA" : `[E] TRILHO ${index + 1} · ${this.shelves[index].state !== this.shelves[index].targetState ? "EM MOVIMENTO" : "POSIÇÃO " + (this.shelfPositions[index] + 1)}`,
+                contextHint: () => this.shelfSolved ? "" : `Painel  ${this.shelfPositions.map(v => v + 1).join(" · ")}\nO terceiro fica no meio. O primeiro vem antes dele e o segundo, depois.`,
                 onInteract: () => this.moveShelf(index)
             });
             for (let wheelIndex = 0; wheelIndex < 4; wheelIndex += 1) {
@@ -1299,11 +1326,11 @@ export class Chapter2World {
         jackBox.checkCollisions = true;
     }
     createDocuments() {
-        this.createDocument("modeling-shift", "BANCADA 02 | LIVRO DE TURNO", "23h10. No primeiro molde, o rosto saiu liso. No segundo, reconheci a menina da ficha M-04 antes de conferir o número. Ela pediu que eu ficasse olhando enquanto o outro funcionário fechava a porta. No formulário, marquei: peça fora de medida.", new Vector3(0.95, 1.045, 247.15));
-        this.createDocument("modeling-manual", "MEMORANDO 22-B", "Os sujeitos artificiais devem permanecer imóveis durante a observação direta. Movimento fora da linha de visão é uma resposta esperada do protocolo, não uma falha mecânica.", new Vector3(8, 1.2, 248));
-        this.createDocument("mirror-report", "RELATÓRIO DE ESPELHOS", "A reflexão conta como observação apenas quando o sujeito, o espelho e o observador compartilham uma linha limpa. Vidro sujo reduz a resposta. Vidro quebrado produz zonas cegas perigosas.\n\nLeitura padrão, por suporte: 1 e 2 na marca inicial; 3 adiantado três marcas; 4 adiantado uma. Com os quatro ajustados, valide a leitura no console.", new Vector3(-25, 1.2, 271));
-        this.createDocument("warehouse-note", "INSTRUÇÃO AO TURNO DA NOITE", "Nunca feche os três corredores de prateleiras ao mesmo tempo. A equipe de resgate precisa conservar uma rota aberta até a grade de energia.", new Vector3(29, 1.2, 274));
-        this.createDocument("maya-file", "FICHA M-04 · MAYA", "Reconhecimento facial: instável. Memória residual: elevada. O sujeito pede que Jesse pare de tocar a música. Recomenda-se separar as duas unidades antes do próximo ciclo.", new Vector3(-2, 1.1, 507));
+        this.createDocument("modeling-shift", "BANCADA 02 | LIVRO DE TURNO", "23h10. No primeiro molde, o rosto saiu liso. No segundo, reconheci a menina da ficha M-04 antes de conferir o número. Ela pediu que eu ficasse olhando enquanto o outro funcionário fechava a porta. No formulário, marquei: peça fora de medida.", new Vector3(0.95, 1.018, 247.15));
+        this.createDocument("modeling-manual", "MEMORANDO 22-B", "Os sujeitos artificiais devem permanecer imóveis durante a observação direta. Movimento fora da linha de visão é uma resposta esperada do protocolo, não uma falha mecânica.", new Vector3(3.25, 1.018, 247.15));
+        this.createDocument("mirror-report", "RELATÓRIO DE ESPELHOS", "A reflexão conta como observação apenas quando o sujeito, o espelho e o observador compartilham uma linha limpa. Vidro sujo reduz a resposta. Vidro quebrado produz zonas cegas perigosas.\n\nLeitura padrão, por suporte: 1 e 2 na marca inicial; 3 adiantado três marcas; 4 adiantado uma. Com os quatro ajustados, valide a leitura no console.", new Vector3(-21.8, 1.2, 269.2), true);
+        this.createDocument("warehouse-note", "INSTRUÇÃO AO TURNO DA NOITE", "Use os comandos âmbar fora dos trilhos. As posições vão de 1 a 3 e voltam para 1. Deixe o terceiro trilho no meio, o primeiro uma posição antes e o segundo uma depois. Aguarde a parada dos motores.", new Vector3(30.2, 1.2, 273), true);
+        this.createDocument("maya-file", "FICHA M-04 · MAYA", "Reconhecimento facial: instável. Memória residual: elevada. O sujeito pede que Jesse pare de tocar a música. Recomenda-se separar as duas unidades antes do próximo ciclo.", new Vector3(-2, 1.1, 507), true);
     }
     createFunctionalMirror(index, position, baseAngle) {
         const pivot = new TransformNode(`functional-mirror-pivot-${index}`, this.scene);
@@ -1340,7 +1367,7 @@ export class Chapter2World {
         this.updateMirrorPlane(rig);
         this.interaction.register(surface, {
             prompt: () => this.mirrorSolved ? `ESPELHO ${index + 1} TRAVADO` : `[E] GIRAR ESPELHO ${index + 1} · ${this.mirrorAngles[index] * 45}°`,
-            contextHint: () => `Espelho ${index + 1}: ${this.mirrorAngles[index] * 45}°`,
+            contextHint: () => this.mirrorSolved ? "" : "Cada marca vale 45°. Consulte o relatório e valide os quatro suportes no console.",
             maxDistance: 4,
             onInteract: () => {
                 if (this.mirrorSolved)
@@ -1418,11 +1445,11 @@ export class Chapter2World {
     evaluateMirrorPuzzle(fromConsole) {
         if (this.mirrorSolved)
             return;
-        const target = [0, 0, 3, 1];
+        const target = MIRROR_MARKS;
         const aligned = this.mirrorAngles.every((angle, index) => angle === target[index]);
         if (!aligned) {
             if (fromConsole)
-                this.ui.toast("As reflexões não cobrem todas as zonas cegas.");
+                this.ui.toast(`${this.mirrorAngles.filter((v, i) => v === target[i]).length}/4 alinhados. Confira as marcas do relatório de espelhos.`);
             return;
         }
         if (!fromConsole) {
@@ -1547,13 +1574,11 @@ export class Chapter2World {
         shelf.targetState = nextState;
         this.shelfPositions[index] = shelf.targetState;
         this.audio.hydraulicPulse(0.42);
-        this.evaluateShelfPuzzle();
     }
     evaluateShelfPuzzle() {
         if (this.shelfSolved)
             return;
-        const target = [0, 2, 1];
-        if (!this.shelfPositions.every((value, index) => value === target[index]))
+        if (!matchesShelfStops(this.shelves))
             return;
         this.shelfSolved = true;
         const door = this.scene.getMeshByName("storage-cell-cage-door");
@@ -1825,7 +1850,10 @@ export class Chapter2World {
             const difference = targetZ - shelf.root.position.z;
             if (Math.abs(difference) < 0.015) {
                 shelf.root.position.z = targetZ;
-                shelf.state = shelf.targetState;
+                if (shelf.state !== shelf.targetState) {
+                    shelf.state = shelf.targetState;
+                    this.evaluateShelfPuzzle();
+                }
                 return;
             }
             const next = Math.sign(difference) * Math.min(Math.abs(difference), deltaSeconds * 1.65);
@@ -2358,22 +2386,37 @@ export class Chapter2World {
             this.debrisPool.push({ mesh, velocity: Vector3.Zero(), life: 0, active: false, hazardous: false });
         }
     }
-    createDocument(id, title, body, position) {
+    createDocument(id, title, body, position, withStand = false) {
+        if (withStand) {
+            const height = position.y - 0.018;
+            const post = MeshBuilder.CreateBox(`file-post-${id}`, { width: 0.58, height: height - 0.09, depth: 0.64 }, this.scene);
+            post.parent = this.root;
+            post.position.set(position.x, (height - 0.09) / 2, position.z);
+            post.material = this.materials.get("metal", 1);
+            post.checkCollisions = true;
+            const tray = MeshBuilder.CreateBox(`file-tray-${id}`, { width: 1.12, height: 0.09, depth: 1.32 }, this.scene);
+            tray.parent = this.root;
+            tray.position.set(position.x, height - 0.045, position.z);
+            tray.material = this.materials.get("wood", 1);
+            tray.checkCollisions = true;
+        }
         const document = MeshBuilder.CreateBox(`chapter2-document-${id}`, { width: 0.8, height: 0.035, depth: 1.05 }, this.scene);
         document.parent = this.root;
         document.position.copyFrom(position);
         document.material = this.materials.solid(`chapter2-paper-${id}`, new Color3(0.58, 0.54, 0.43), 0.94);
         this.documentMeshes.set(id, document);
         this.interaction.register(document, {
-            prompt: `[E] LER ${title}`,
+            prompt: () => `[E] ${this.collectedDocuments.has(id) ? "RELER" : "LER"} ${title}`,
             onInteract: () => {
+                const firstRead = !this.collectedDocuments.has(id);
                 this.collectedDocuments.add(id);
                 this.ui.showDocument(title, body);
-                this.callbacks.onCheckpoint(`chapter2-document-${id}`);
+                if (firstRead) this.callbacks.onCheckpoint(`chapter2-document-${id}`);
             }
         });
     }
     applyRestoredVisualState() {
+        this.emitterPickup?.setEnabled(!this.inventory.has("soundEmitter"));
         this.mirrors.forEach((mirror, index) => {
             mirror.angleIndex = this.mirrorAngles[index] ?? 0;
             mirror.pivot.rotation.y = mirror.baseAngle + mirror.angleIndex * Math.PI / 4;
@@ -2391,6 +2434,8 @@ export class Chapter2World {
             shelf.targetState = shelf.state;
             shelf.root.position.z = shelf.baseZ + (shelf.state - 1) * 5.2;
         });
+        // A save taken while the racks were moving restores them at their stops.
+        if (matchesShelfStops(this.shelves)) this.shelfSolved = true;
         if (this.shelfSolved) {
             const door = this.scene.getMeshByName("storage-cell-cage-door");
             if (door) {
@@ -2466,7 +2511,6 @@ export class Chapter2World {
                 panel.checkCollisions = false;
             });
         }
-        this.documentMeshes.forEach((mesh, id) => mesh.setEnabled(!this.collectedDocuments.has(id)));
     }
     createTextSign(name, text, position, width, height, color) {
         const texture = new DynamicTexture(`${name}-texture`, { width: 1024, height: 256 }, this.scene, false);
@@ -2485,9 +2529,11 @@ export class Chapter2World {
             context.lineTo(Math.random() * 1024, Math.random() * 256);
             context.stroke();
         }
-        texture.update(false);
+        texture.update();
         const material = new StandardMaterial(`${name}-material`, this.scene);
         material.diffuseTexture = texture;
+        material.emissiveTexture = texture;
+        material.emissiveColor = new Color3(0.31, 0.28, 0.23);
         material.specularPower = 10;
         const sign = MeshBuilder.CreatePlane(name, { width, height }, this.scene);
         sign.parent = this.root;
@@ -2510,7 +2556,7 @@ export class Chapter2World {
         context.textAlign = "center";
         context.textBaseline = "middle";
         context.fillText(text, 512, 128);
-        texture.update(false);
+        texture.update();
     }
     createMeasurementDiagram(name, position, rotationY) {
         const texture = new DynamicTexture(`${name}-texture`, { width: 512, height: 768 }, this.scene, false);

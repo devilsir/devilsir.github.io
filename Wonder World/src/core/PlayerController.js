@@ -2,6 +2,7 @@ import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Ray } from "@babylonjs/core/Culling/ray";
+import { FOOT_PROBE_OFFSET, blockedHeadOn, groundInReach } from "./MovementContact.js";
 export class PlayerController {
     camera;
     collider;
@@ -29,6 +30,7 @@ export class PlayerController {
     surface = "concrete";
     groundProbe = new Ray(Vector3.Zero(), Vector3.Down(), 0.72);
     groundProbeRemaining = 0;
+    groundNormal = Vector3.Up();
     collisionMeshes = [];
     collisionMeshesReady = false;
     bobWeight = 0;
@@ -113,6 +115,7 @@ export class PlayerController {
         this.verticalVelocity = 0;
         this.isGrounded = false;
         this.groundProbeRemaining = 0;
+        this.groundNormal.set(0, 1, 0);
         this.bobWeight = 0;
         this.stepDistance = 0;
         this.lastPosition.copyFrom(position);
@@ -255,7 +258,8 @@ export class PlayerController {
     probeGround() {
         const ray = this.groundProbe;
         ray.origin.copyFrom(this.collider.position);
-        ray.origin.y += 0.42;
+        ray.origin.y += FOOT_PROBE_OFFSET;
+        let support = null;
         for (const mesh of this.collisionMeshes) {
             if (mesh === this.collider)
                 continue;
@@ -264,15 +268,23 @@ export class PlayerController {
             if (ray.origin.x < min.x || ray.origin.x > max.x || ray.origin.z < min.z || ray.origin.z > max.z
                 || ray.origin.y < min.y || ray.origin.y - ray.length > max.y)
                 continue;
-            if (mesh.hasThinInstances && mesh.thinInstanceEnablePicking) {
-                const pick = this.scene.pickWithRay(ray, (candidate) => candidate.checkCollisions && candidate !== this.collider && candidate.isEnabled());
-                return Boolean(pick?.hit && pick.distance <= 0.58);
-            }
-            const pick = ray.intersectsMesh(mesh, false);
-            if (pick.hit && pick.distance <= 0.58)
-                return true;
+            const pick = mesh.hasThinInstances && mesh.thinInstanceEnablePicking
+                ? this.scene.pickWithRay(ray, candidate => candidate === mesh)
+                : ray.intersectsMesh(mesh, false);
+            // The ray starts 0.42 above the feet. A surface further down is
+            // still a fall, not a reason to suspend the player in midair.
+            if (!pick?.hit || (support && support.distance <= pick.distance))
+                continue;
+            const normal = pick.getNormal(true, false);
+            if (!normal) continue;
+            // A sloped plane touches the ellipsoid off-centre. Account for
+            // that extra clearance so descending does not alternate with falls.
+            if (!groundInReach(pick.distance, normal, this.collider.ellipsoid)) continue;
+            this.groundNormal.copyFrom(normal);
+            support = pick;
         }
-        return false;
+        if (!support) this.groundNormal.set(0, 1, 0);
+        return Boolean(support);
     }
     stepMovement(deltaSeconds) {
         const forward = this.forward();
@@ -310,19 +322,46 @@ export class PlayerController {
         const acceleration = desired.lengthSquared() > 0 ? 11 : 16;
         const blend = 1 - Math.exp(-acceleration * deltaSeconds);
         Vector3.LerpToRef(this.velocity, targetVelocity, blend, this.velocity);
+        if (!desired.lengthSquared() && this.velocity.lengthSquared() < 0.0001)
+            this.velocity.setAll(0);
         this.groundProbeRemaining -= deltaSeconds;
         if (this.groundProbeRemaining <= 0) {
             this.isGrounded = this.probeGround();
             this.groundProbeRemaining = 0.068;
         }
+        // Continuous downward pressure used to sink the camera by a few
+        // millimetres every frame until the collision solver pushed it back.
         if (this.isGrounded && this.verticalVelocity <= 0)
-            this.verticalVelocity = -0.08;
+            this.verticalVelocity = 0;
         else
             this.verticalVelocity = Math.max(-22, this.verticalVelocity - 18 * deltaSeconds);
         const movement = this.velocity.scale(deltaSeconds);
         movement.y = this.verticalVelocity * deltaSeconds;
-        const beforeY = this.collider.position.y;
-        this.collider.moveWithCollisions(movement);
+        if (this.isGrounded && this.verticalVelocity === 0) {
+            const n = this.groundNormal;
+            if (Math.abs(n.y - 1) > 0.00001) {
+                // Follow the ramp tangent in both directions, even on descent.
+                movement.y = -(movement.x * n.x + movement.z * n.z) / n.y;
+                this.groundProbeRemaining = 0;
+            }
+        }
+        const position = this.collider.position;
+        const { x: beforeX, y: beforeY, z: beforeZ } = position;
+        if (movement.lengthSquared() > 1e-12) {
+            const { x: stepX, y: stepY, z: stepZ } = movement;
+            this.collider.moveWithCollisions(movement);
+            // Ignore sub-millimetre rebounds and solver clearance when
+            // pushing straight into a wall. Keep real travel along it.
+            if (this.isGrounded && stepY === 0) {
+                const dx = position.x - beforeX, dz = position.z - beforeZ;
+                if (blockedHeadOn(stepX, stepZ, dx, dz)) {
+                    position.x = beforeX;
+                    position.z = beforeZ;
+                    this.velocity.x = 0;
+                    this.velocity.z = 0;
+                }
+            }
+        }
         // Safety clamp behind the invisible wall meshes. It only activates at the
         // extreme campaign border and prevents a missed collision frame from letting
         // the player fall outside the authored maps.
@@ -338,10 +377,11 @@ export class PlayerController {
         // evidence that the feet are on a floor. This avoids an ever-growing downward
         // velocity cancelling horizontal movement when ray tolerances differ by browser.
         const actualVertical = this.collider.position.y - beforeY;
-        const downwardBlocked = movement.y < -0.0001 && actualVertical > movement.y * 0.35;
+        const downwardBlocked = this.verticalVelocity < 0 && movement.y < -0.0001 && actualVertical > movement.y * 0.35;
         if (downwardBlocked) {
             this.isGrounded = true;
-            this.verticalVelocity = -0.08;
+            this.verticalVelocity = 0;
+            this.groundProbeRemaining = 0;
         }
         if (this.collider.position.y < -8) {
             this.callbacks.onFall();
@@ -355,9 +395,10 @@ export class PlayerController {
             this.stepDistance = 0;
         }
         this.lastPosition.copyFrom(this.collider.position);
-        const targetBob = !this.settings.reducedHeadBob && this.isGrounded
+        const targetBob = !this.settings.reducedHeadBob && this.isGrounded && desired.lengthSquared() > 0.001
             ? Math.min(1, horizontalDistance / (deltaSeconds * targetSpeed)) : 0;
         this.bobWeight += (targetBob - this.bobWeight) * (1 - Math.exp(-deltaSeconds * 12));
+        if (!targetBob && this.bobWeight < 0.001) this.bobWeight = 0;
         this.bobTime += horizontalDistance * (sprinting ? 2.2 : 2.55);
         this.camera.rotation.z = Math.sin(this.bobTime * 0.5) * 0.003 * this.bobWeight;
         return Math.sin(this.bobTime) * (sprinting ? 0.032 : 0.021) * this.bobWeight;

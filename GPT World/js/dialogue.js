@@ -32,6 +32,7 @@ export class DialogueSystem {
 
   async play(lines, choices=null, id=null) {
     if (!Array.isArray(lines) || !lines.length) return null;
+    this.historyOpen=false;
     this.lines = lines;
     this.index = 0;
     this.choices = choices;
@@ -73,7 +74,8 @@ export class DialogueSystem {
       }
     });
     this.keyHandler = (event) => {
-      if (this.choicesVisible && ["1","2","3","4"].includes(event.key)) {
+      if (event.repeat) return;
+      if (!this.historyOpen && this.choicesVisible && ["1","2","3","4"].includes(event.key)) {
         const idx = Number(event.key) - 1;
         const choice = this.choices?.[idx];
         if (choice) {
@@ -107,6 +109,7 @@ export class DialogueSystem {
       portraitWrap.style.display = "none";
     }
     portrait.alt = line.speaker || "Retrato";
+    this.layer.querySelector(".dialogue-content").scrollTop=0;
     this.currentSpeaker = line.speaker || "Voz";
     this.layer.querySelector(".dialogue-speaker strong").textContent = this.currentSpeaker;
     this.layer.querySelector(".dialogue-speaker span").textContent = line.title || "";

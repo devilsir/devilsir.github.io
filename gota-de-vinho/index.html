@@ -28,7 +28,8 @@
       <button id="explore" aria-pressed="false"><i data-icon="orbit"></i>Explorar</button>
     </nav>
     <div class="tools">
-      <button id="sound" aria-label="Ativar som (M)" title="Ativar som (M)"><i data-icon="mute"></i></button>
+      <button id="voice" aria-label="Desativar narração (N)" title="Desativar narração (N)"><i data-icon="voice"></i></button>
+      <button id="sound" aria-label="Ativar trilha sonora (M)" title="Ativar trilha sonora (M)"><i data-icon="mute"></i></button>
       <button id="prefs" aria-label="Ajustes" title="Ajustes"><i data-icon="settings"></i></button>
       <button id="fullscreen" aria-label="Tela cheia (F)" title="Tela cheia (F)"><i data-icon="full"></i></button>
     </div>
@@ -68,13 +69,14 @@
   <label class="lineItem">Qualidade <select id="quality"><option value="auto">Auto</option><option value="low">Baixa</option><option value="high">Alta</option></select></label>
   <label class="lineItem">Movimento reduzido<input type="checkbox" id="motion"></label>
   <label class="lineItem">Legendas<input type="checkbox" checked id="captions"></label>
+  <label class="lineItem">Narração<input type="checkbox" checked id="narration"></label>
   <label class="lineItem">Trilha sonora<input type="checkbox" id="music"></label>
   <p id="choice"></p><button id="retry3d" hidden>Tentar novamente em 3D</button>
   <button id="more">Notas científicas e créditos ↗</button>
   <details><summary>Atalhos e gestos</summary>
     <p>Espaço ou K reproduz e pausa. Use ← e → para voltar e avançar 5 s, os números de 1 a 4 para escolher capítulos e Início ou Fim para os extremos.</p>
     <p>E alterna entre os modos. Em Assistir, arraste para girar. A roda do mouse, a pinça e as teclas + e − pausam e ajustam a distância. Ao retomar, a câmera volta ao percurso. Em Explorar, arraste ou use as setas para orbitar. R recentra. Esc volta ao filme.</p>
-    <p>M alterna o som, C as legendas, H os controles e F a tela cheia. Tab percorre os botões. Toque na cena para recuperar os controles.</p>
+    <p>M alterna a trilha, N a narração, C as legendas, H os controles e F a tela cheia. Tab percorre os botões. Toque na cena para recuperar os controles.</p>
   </details>
 </dialog>
 <dialog id="science" aria-labelledby="notesTitle">
@@ -99,7 +101,7 @@
   <p><b>Na cena.</b> A luz pontilhada indica o transporte coletivo de gás. A bolha é ampliada e seu percurso é abreviado. A última gota retoma o enquadramento inicial.</p>
   <a href="https://pubmed.ncbi.nlm.nih.gov/15826021/" target="_blank" rel="noopener">Efervescência em espumantes · G. Liger-Belair, 2005 ↗</a>
   </div><h3>Imagem e som</h3>
-  <p>“Âmbar suspenso” é uma composição original sintetizada em Web Audio para esta obra. Cenário da cantina criado com IA. Geometrias, iluminação, animação e texturas celulares procedurais. Three.js r174 (MIT). Fontes Cormorant Garamond e Manrope (OFL).</p>
+  <p>“Âmbar suspenso” é uma composição original sintetizada em Web Audio para esta obra. Narração com voz sintética (Antonio, Microsoft Edge). Cenário da cantina criado com IA. Geometrias, iluminação, animação e texturas celulares procedurais. Three.js r174 (MIT). Fontes Cormorant Garamond e Manrope (OFL).</p>
 </dialog>
 <script type="module" src="app.js"></script>
 </body></html>

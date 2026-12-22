@@ -1,3 +1,4 @@
+import { steerAround } from "../systems/EnemyNavigation.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -350,6 +351,12 @@ export class PlushEnemy {
         else this.poseLimbs(approach ? "gait" : "idle", approach ? phase : 0, approach ? 1 : 0);
     }
     animateTravel(move, stride = 1) {
+        if (move.lengthSquared() > .000001) {
+            const origin = this.root.position.add(new Vector3(0, .72, 0));
+            const heading = steerAround(this, move.clone().normalize(),
+                candidate => !this.pickCollider(origin, candidate, .86)?.hit);
+            move = heading.scale(move.length());
+        }
         const x = this.root.position.x, z = this.root.position.z;
         const moved = this.moveSafely(move);
         const travel = Math.hypot(this.root.position.x - x, this.root.position.z - z);
@@ -535,7 +542,9 @@ export class PlushEnemy {
         if (distance < behavior.start && this.attackCooldown <= 0 && this.lineClearToPlayer(position)) {
           this.state = "winding";
           this.stateTimer = 0;
-          this.attackDirection = direction;
+          const attack = playerPosition.subtract(position);
+          attack.y = 0;
+          this.attackDirection = attack.lengthSquared() > .001 ? attack.normalize() : direction;
           this.audio.plushCry();
           this.onCue?.(this.kind === "bruiser" ? "o Costurado firma os pés para a investida" : "as costuras esticam antes do bote");
         }
@@ -552,10 +561,12 @@ export class PlushEnemy {
         const extension = Math.sin(Math.min(1, this.stateTimer / behavior.duration) * Math.PI);
         this.root.position.y = floor + extension * behavior.arc;
         this.applyAttackLaunch(extension);
-        if (distance < behavior.reach && this.attackCooldown <= 0
-          && (direction.lengthSquared() < 0.001 || Vector3.Dot(moveDirection, direction) >= 0.32)
-          && this.lineClearToPlayer(position)) {
-          this.player.damage(behavior.damage);
+        const remaining = playerPosition.subtract(this.root.position);
+        remaining.y = 0;
+        if (remaining.length() < behavior.reach && this.attackCooldown <= 0
+            && (remaining.lengthSquared() < .12 || Vector3.Dot(moveDirection, remaining.normalize()) >= .32)
+            && this.lineClearToPlayer(this.root.position)) {
+            this.player.damage(behavior.damage);
           this.attackCooldown = behavior.recovery;
         }
         if (this.stateTimer > behavior.duration || (!moved && this.stateTimer > 0.12)) {
@@ -634,17 +645,17 @@ export class PlushEnemy {
     }
 
     pickCollider(origin, direction, distance) {
-        const end = origin.add(direction.scale(distance));
-        const minX = Math.min(origin.x, end.x) - 0.6;
-        const maxX = Math.max(origin.x, end.x) + 0.6;
-        const minZ = Math.min(origin.z, end.z) - 0.6;
-        const maxZ = Math.max(origin.z, end.z) + 0.6;
-        return this.scene.pickWithRay(new Ray(origin, direction, distance), (mesh) => {
-          if (!mesh.checkCollisions || !mesh.isEnabled() || mesh === this.player.collider || this.containsMesh(mesh)) return false;
-          const bounds = mesh.getBoundingInfo().boundingBox;
-          return bounds.maximumWorld.x >= minX && bounds.minimumWorld.x <= maxX &&
-            bounds.maximumWorld.z >= minZ && bounds.minimumWorld.z <= maxZ;
-        });
+        const ray = new Ray(origin, direction, distance);
+        let closest = null;
+        for (const mesh of this.player.getCollisionMeshes()) {
+            if (mesh === this.player.collider || !mesh.checkCollisions || !mesh.isEnabled()) continue;
+            const {minimumWorld, maximumWorld} = mesh.getBoundingInfo().boundingBox;
+            if (!ray.intersectsBoxMinMax(minimumWorld, maximumWorld) || this.containsMesh(mesh)) continue;
+            const pick = mesh.hasThinInstances && mesh.thinInstanceEnablePicking
+                ? this.scene.pickWithRay(ray, part => part === mesh) : ray.intersectsMesh(mesh, false);
+            if (pick?.hit && pick.distance <= distance && (!closest || pick.distance < closest.distance)) closest = pick;
+        }
+        return closest;
     }
 
     moveSafely(movement) {

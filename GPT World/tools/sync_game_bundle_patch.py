@@ -74,6 +74,7 @@ def build_bundle() -> str:
         "state.js",
         "audio.js",
         "dialogue.js",
+        "navigation.js",
         "exploration.js",
         "combat.js",
         "ui.js",
@@ -157,6 +158,7 @@ def build_bundle() -> str:
         "presentationFromAsset": "PropPresentationModule.presentationFromAsset",
         "propCollisionBounds": "PropPresentationModule.propCollisionBounds",
         "rectangleOverlap": "PropPresentationModule.rectangleOverlap",
+        "towerFloorOverride": "MapOverridesModule.towerFloorOverride",
         "applyTowerFloorOverride": "MapOverridesModule.applyTowerFloorOverride",
     }
     generator = module_wrapper(
@@ -250,7 +252,7 @@ def build_bundle() -> str:
 def main() -> None:
     text = build_bundle()
     BUNDLE.write_text(text, encoding="utf-8")
-    print(f"Built {BUNDLE} cleanly from all 19 ES modules ({len(text):,} bytes)")
+    print(f"Built {BUNDLE} cleanly from all 20 ES modules ({len(text):,} bytes)")
 
 
 if __name__ == "__main__":

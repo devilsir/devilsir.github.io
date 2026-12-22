@@ -42,6 +42,8 @@ export const icons={
  pause:'<path stroke-width="4" d="M8 5v14M16 5v14"/>',
  mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/>',
  on:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q5 6 0 12"/>',
+ voice:'<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22"/>',
+ voiceOff:'<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M3 3l18 18"/>',
  settings:'<circle cx="12" cy="12" r="3.1"/><path d="m9 4 1-2h4l1 2 2 1 2-.2 2 3.3-1.3 2v3.8l1.3 2-2 3.3-2-.2-2 1-1 2h-4l-1-2-2-1-2 .2-2-3.3 1.3-2v-3.8L3 8.1l2-3.3L7 5Z"/>',
  full:'<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>',
  cc:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 10a2.6 2.6 0 1 0 0 4m8-4a2.6 2.6 0 1 0 0 4"/>',

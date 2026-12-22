@@ -126,7 +126,7 @@ export class Game {
         this.scene.skipPointerMovePicking = true;
         this.ui = new GameUI(uiRoot, this.settingsStore.value);
         this.audio = new AudioManager(this.settingsStore.value);
-        this.horrorDirector = new HorrorDirector(createHorrorTapeView(uiRoot), this.audio, this.ui);
+        this.horrorDirector = new HorrorDirector(createHorrorTapeView(uiRoot.querySelector(".hud-top")), this.audio, this.ui);
         this.materials = new ProceduralMaterials(this.scene, GRAPHICS_QUALITY[this.safeMode ? "lite" : this.settingsStore.value.performancePreset].textureSize);
         this.inventory = new Inventory((items) => {
             this.ui.updateStatus(this.player?.health ?? 100, this.fire?.fuel ?? 0, items, this.lives, this.player?.armor ?? 0);
@@ -167,7 +167,7 @@ export class Game {
             onBodyCardObtained: () => this.checkpoint("body-card", "chapter1"),
             onChapterTransition: () => this.startChapterTransition(),
             onPlayerDamaged: () => void this.handleRespawn("Você recupera o fôlego no último ponto seguro."),
-            onCheckpointActivated: (id, position) => this.activateSurvivalCheckpoint(id, position)
+            onCheckpointActivated: (id, position, firstVisit) => this.activateSurvivalCheckpoint(id, position, firstVisit)
         });
         this.guide = new GuidePathSystem(this.scene, this.materials, this.player, () => this.guideRouteForCurrentObjective());
         this.boss = new BodyBoss(this.scene, this.materials, this.player, this.fire, this.audio, this.ui, {
@@ -244,7 +244,7 @@ export class Game {
             }
             if (!loading) {
                 this.update(deltaSeconds);
-                void this.refreshEnvironment();
+                this.refreshEnvironment();
             }
             if (!this.ui.isLoading || this.warmingEnvironment)
                 this.scene.render();
@@ -452,7 +452,7 @@ export class Game {
                     this.toggleGuide();
             },
             onInteract: () => {
-                if (!this.ui.closeDocument() && this.player.enabled && !this.ui.gameplayInputBlocked)
+                if (!this.ui.closeDocument() && !this.leaveLocker() && this.player.enabled && !this.ui.gameplayInputBlocked)
                     this.interaction.interact();
             },
             onTorch: () => this.toggleTorch(),
@@ -504,11 +504,16 @@ export class Game {
             if (event.defaultPrevented || this.construction.active || event.altKey || event.metaKey || event.ctrlKey)
                 return;
             const gameplay = this.player.canUseGameplayInput(event.target);
+            if (gameplay && !event.repeat && /^(Digit|Numpad)[1-9]$/.test(event.code)
+                && this.ui.selectTacticalAction(Number(event.code.at(-1)))) {
+                event.preventDefault();
+                return;
+            }
             if (event.code === "Escape" && !event.repeat) {
                 if (this.ui.closeDocument() || this.ui.closeSettingsOrTips()) {
                     event.preventDefault();
                 }
-                else if ((this.player.enabled && !this.ui.gameplayInputBlocked) || this.paused || this.inventoryOpen) {
+                else if (((this.player.enabled || this.hidingInLocker) && !this.ui.gameplayInputBlocked) || this.paused || this.inventoryOpen) {
                     event.preventDefault();
                     this.togglePause();
                 }
@@ -520,7 +525,7 @@ export class Game {
                     this.toggleInventory();
             }
             else if (event.code === "KeyE" && !event.repeat) {
-                if (this.ui.closeDocument() || (gameplay && this.interaction.interact()))
+                if (this.ui.closeDocument() || this.leaveLocker() || (gameplay && this.interaction.interact()))
                     event.preventDefault();
             }
             else if (event.code === "KeyH" && !event.repeat && gameplay) {
@@ -729,14 +734,18 @@ export class Game {
         this.lives = save.lives;
         this.guide.setEnabled(this.settingsStore.value.guideLightEnabled !== false);
         this.fire.fuel = save.torchFuel;
-        this.world.restoreProgress(save.inventory, save.solvedPuzzles, save.powerRestored, save.checkpoint, save.openedContainers, save.lootedContainers, save.activatedCheckpoints);
+        this.world.restoreProgress(save.inventory, save.solvedPuzzles, save.powerRestored, save.checkpoint, save.openedContainers, save.lootedContainers, save.activatedCheckpoints, save.stage, save.objectiveId, save.workshops);
         this.inventory.restore(save.inventory, this.itemCatalog);
+        if (this.stage === "chapter1" && !this.world.bodyDefeated) this.inventory.remove("bodyCard");
         this.syncTorchAvailability();
         this.fire.torchLit = save.torchLit === true && this.fire.torchAvailable && this.fire.fuel > 0;
         this.lastCheckpoint = save.checkpoint;
-        this.runtimeCheckpointPositions.set(save.checkpoint, Vector3.FromArray(save.checkpointPosition));
+        this.runtimeCheckpointPositions.set(save.checkpoint,
+            this.world.getSurvivalCheckpointPosition(save.checkpoint) ?? Vector3.FromArray(save.checkpointPosition));
         this.endings = new Set(save.endings);
         this.objectives.set(save.objectiveId, this.objectiveTextFor(save.objectiveId));
+        if (save.objectiveId === "solve-body-puzzles") this.world.updateWorkshopObjective();
+        if (save.objectiveId === "restore-power") this.world.updatePowerObjective();
         if (save.stage === "prologue") {
             this.teleportToSafePosition(this.destinationForCheckpoint(save.checkpoint, save.stage));
             this.player.setEnabled(true);
@@ -744,6 +753,7 @@ export class Game {
             const waitingForFriends = save.objectiveId === "wait-friends";
             this.prologueElapsed = waitingForFriends ? 0 : 20;
             this.screamPlayed = !waitingForFriends;
+            if (!waitingForFriends) this.world.updateEntryObjective();
             if (waitingForFriends) {
                 this.ambientTimer = 4;
             }
@@ -865,7 +875,7 @@ export class Game {
             this.world.enteredWonderWorld = true;
             this.stage = "chapter1";
             this.updateBaseSector();
-            this.player.teleport(new Vector3(18.2, 0.12, 42.4), Math.PI);
+            this.player.teleport(new Vector3(18.2, 0.12, 42.4), -0.25);
             this.audio.startInteriorHum();
             this.ui.showSoundCaption("a porta de metal bate atrás de você");
             this.audio.impact(1.3);
@@ -1007,6 +1017,14 @@ export class Game {
         this.ui.setContinueEnabled(true);
         this.ui.showDocument("CAMPANHA CONCLUÍDA", "O final verdadeiro foi registrado. Você pode retornar ao menu, revisar os finais descobertos ou iniciar uma nova campanha sem apagar este registro.", () => this.enterMenuMode());
     }
+    get hidingInLocker() {
+        return this.stage === "chapter3" && Boolean(this.chapter3?.hiddenSpot);
+    }
+    leaveLocker() {
+        if (!this.hidingInLocker || this.paused || this.ui.gameplayInputBlocked) return false;
+        this.chapter3.toggleHidingSpot(this.chapter3.hiddenSpot);
+        return true;
+    }
     togglePause() {
         if (this.openingAudio || this.ui.finaleOverlayOpen || this.ui.tacticalQuestionOpen) return;
         if (this.inventoryOpen) {
@@ -1017,7 +1035,7 @@ export class Game {
             return;
         this.paused = !this.paused;
         this.campaignClock.sample(performance.now(), this.campaignCountsTime());
-        this.player.setEnabled(!this.paused);
+        this.player.setEnabled(!this.paused && !this.hidingInLocker);
         if (this.paused) {
             this.player.releasePointerLock();
             this.ui.showPause((action) => {
@@ -1093,14 +1111,14 @@ export class Game {
                 "Depois, procure combustível no porta-malas de um dos carros abandonados."
             ],
             "find-fuel": [
-                "O combustível está no porta-malas do carro mais à esquerda do estacionamento.",
-                "Interaja uma vez para forçar o porta-malas e outra vez para retirar a gasolina.",
+                "De frente para o prédio, procure a perua azul à direita, na primeira fileira.",
+                "Abra o bagageiro, feche a descrição e interaja de novo para pegar o galão.",
                 "Com a tocha abastecida, siga para a parte danificada da cerca à direita."
             ],
             "cross-fence": [
                 "Acenda a tocha com F.",
                 "A seção quebrada da cerca fica no lado direito da fachada, perto da entrada lateral.",
-                "Aproxime-se do painel inclinado e use E para levantá-lo."
+                "Aproxime-se da trava e use E para abrir o portão."
             ],
             "reach-side-door": [
                 "Passe pela abertura da cerca e aproxime-se da porta metálica lateral.",
@@ -1128,9 +1146,10 @@ export class Game {
                 "Continue procurando as peças do quadro elétrico depois de sobreviver ao ataque."
             ],
             "solve-body-puzzles": [
-                "Há quatro salas temáticas: mãos, olhos, coração e pés.",
-                "Mãos: 2, 4, 3 e 1 giros finais. Olhos: 2, 3 e 4 giros. Coração: válvulas 2, 1 e 3, depois três pulsações regulares. Pés: 1, 3, 2, 4.",
-                "Concluir as quatro partes abre o caminho para o auditório."
+                "Mãos · As duas externas giram também a vizinha. Ajuste as pontas antes do centro. Da esquerda para a direita, deixe as mãos em 1, 3, 2 e 0.",
+                "Olhos · Cada giro soma 45°. Ajuste os espelhos em 45°, 90° e 135°.",
+                "Coração · Regule as válvulas em 2, 1 e 3. Na bomba, faça três pulsos com cerca de 0,8 segundo de intervalo. A opção de tempo estendido amplia a margem.",
+                "Pés · De frente para a placa da parede, os botões próximos são 1 e 2, os distantes são 3 e 4. Repita 1, 3, 2, 4 e volte em ordem inversa."
             ],
             "enter-auditorium": [
                 "Retorne ao corredor central e siga até a porta marcada TEATRO BODY.",
@@ -1159,8 +1178,8 @@ export class Game {
             ],
             "recover-cells": [
                 "Explore os três setores laterais do departamento de modelagem.",
-                "Cada célula de energia está ligada a um pequeno desafio ambiental.",
-                "Volte à máquina central quando reunir as três."
+                "Espelhos · Deixe os dois primeiros em zero, avance o terceiro três marcas e o quarto uma. Valide no console.",
+                "Armazém · Nos comandos âmbar, ajuste os trilhos em 1, 3 e 2. Aguarde a parada. No controle, ligue as três chaves e recolha a última célula."
             ],
             "blackout-control": [
                 "Localize as três chaves de reserva antes do próximo apagão.",
@@ -1491,19 +1510,12 @@ export class Game {
         const phase = this.stage === "boss" ? this.boss.phase : chapter?.phase ?? chapter?.activeArena ?? "";
         return `${this.stage}/${phase}/${room ?? baseRoom}`;
     }
-    async refreshEnvironment() {
-        if (this.ui.isLoading || this.ui.gameplayInputBlocked || this.chapterTransitionStarted || this.construction.active
-            || this.paused || this.inventoryOpen || this.stage === "menu")
+    refreshEnvironment() {
+        if (this.stage === "menu" || this.paused || this.inventoryOpen || this.construction.active)
             return;
-        const key = this.currentEnvironmentKey();
-        if (!this.environmentKey) {
-            this.environmentKey = key;
-            return;
-        }
-        if (key === this.environmentKey)
-            return;
-        this.environmentKey = key;
-        await this.loadEnvironment("Preparando o próximo ambiente…", "Atualizando cenário, iluminação e colisões.");
+        // Rooms and phase changes reuse the current scene. Only a real sector
+        // build needs the loading overlay and warm-up frames.
+        this.environmentKey = this.currentEnvironmentKey();
     }
     async loadEnvironment(title, detail, prepare) {
         this.ui.showLoading(title, detail);
@@ -1537,7 +1549,7 @@ export class Game {
         const allowed = !this.paused && !this.inventoryOpen && !this.construction.active && !this.chapterTransitionStarted && this.player.enabled;
         const promptEl = this.ui.root.querySelector("#interaction-prompt");
         this.ui.syncTouchState({
-            active: allowed && this.stage !== "menu" && this.stage !== "campaign-complete",
+            active: (allowed || (this.hidingInLocker && !this.paused && !this.construction.active)) && this.stage !== "menu" && this.stage !== "campaign-complete",
             stage: this.stage,
             hasPrompt: Boolean(promptEl && !promptEl.classList.contains("hidden")),
             torchAvailable: this.fire.torchAvailable,
@@ -1568,8 +1580,10 @@ export class Game {
         }
         if (this.paused || this.inventoryOpen)
             return;
-        this.interaction.update(deltaSeconds);
+        if (this.hidingInLocker) this.ui.setInteractionPrompt("[E] SAIR DO ESCONDERIJO");
+        else this.interaction.update(deltaSeconds);
         this.guide.update(deltaSeconds);
+        this.ui.setGuideBearing(this.guide.bearing());
         if (this.stage === "chapter5" || this.stage === "campaign-complete")
             this.requireChapter5().update(deltaSeconds);
         else if (this.stage === "chapter4" || this.stage === "chapter5-transition")
@@ -1587,6 +1601,9 @@ export class Game {
             this.ui.showSoundCaption("o calor queima sua pele", 1000);
             this.fireDamageCooldown = 0.65;
         }
+        // Environmental damage is shared by every chapter, including fire in the archives.
+        if (this.player.health <= 0 && !this.respawning && this.player.enabled && !this.chapterTransitionStarted)
+            void this.handleRespawn("Você retorna ao último ponto seguro.");
         this.hudUpdateRemaining -= deltaSeconds;
         if (this.hudUpdateRemaining <= 0) {
             this.hudUpdateRemaining = 0.1;
@@ -1603,10 +1620,12 @@ export class Game {
     toggleGuide() {
         const enabled = this.guide.toggle();
         this.settingsStore.save({ guideLightEnabled: enabled });
-        this.ui.toast(enabled ? "GUIA LUMINOSO ATIVADO · siga as marcas no chão." : "Guia luminoso desativado.", 1800);
+        this.ui.toast(enabled ? "Guia ativo · a seta indica a próxima curva." : "Guia luminoso desativado.", 1800);
     }
     guideRouteForCurrentObjective() {
         const objectiveId = this.objectives.get().id;
+        if (["wait-friends", "defeat-body", "chapter2-descend", "survive-elevator", "watch-maya", "defeat-mimic"].includes(objectiveId))
+            return null;
         if (this.stage === "prologue" || this.stage === "chapter1" || this.stage === "boss")
             return this.world.getGuideRoute(objectiveId);
         let roomTarget = null;
@@ -1638,6 +1657,9 @@ export class Game {
             roomTarget = authoredTarget ?? map[objectiveId]?.clone() ?? null;
         }
         else if (this.stage === "chapter4" || this.stage === "chapter5-transition") {
+            // Never draw a straight route across breakable tiles.
+            if (objectiveId === "cross-fragile-floor" && this.player.collider.position.z >= 1188
+                && this.player.collider.position.z < 1216) return null;
             const c = this.requireChapter4().checkpoints;
             const map = {
                 "wake-prison": c.prisonCell, "escape-cell": c.prisonCell, "open-cell-lock": c.observationCorridor,
@@ -1734,35 +1756,30 @@ export class Game {
         }
         return route;
     }
-    activateSurvivalCheckpoint(id, position) {
+    activateSurvivalCheckpoint(id, position, firstVisit = true) {
         this.lastCheckpoint = id;
         this.runtimeCheckpointPositions.set(id, this.findSafeSpawnPosition(position));
-        this.lives = Math.min(this.maxLives, this.lives + 1);
+        if (firstVisit) this.lives = Math.min(this.maxLives, this.lives + 1);
         this.player.health = 100;
         this.saveSystem.write(this.currentSavePayload());
         this.ui.setContinueEnabled(true);
-        this.ui.toast(`CHECKPOINT SALVO · ${this.lives}/${this.maxLives} vidas`, 2100);
+        if (firstVisit) this.audio.pickup();
     }
     async handleRespawn(message) {
         if (this.respawning || this.stage === "menu")
             return;
         this.respawning = true;
-        const wasEnabled = this.player.enabled;
-        this.player.setEnabled(false);
-        this.player.releasePointerLock();
-        this.ui.showLoading("Retornando ao checkpoint…", "Estabilizando o cenário e removendo ameaças do ponto de retorno.");
         try {
-            await this.yieldToBrowser();
+            // Finish the current enemy update before resetting its actors. The map is already resident.
+            await Promise.resolve();
             this.lives = Math.max(0, this.lives - 1);
             if (this.lives <= 0) {
                 this.lives = this.maxLives;
                 this.player.armor = 0;
                 this.fire.fuel = Math.max(0, this.fire.fuel - 15);
-                this.ui.updateLoading("Reconstruindo o último ponto seguro…", "Todas as vidas foram consumidas. Aplicando as penalidades.", 42);
             }
-            else {
-                this.ui.updateLoading("Restaurando o último ponto seguro…", `${this.lives} ${this.lives === 1 ? "vida restante" : "vidas restantes"}.`, 42);
-            }
+            if (this.stage === "boss") this.boss.resetForPlayerRespawn();
+            this.fireDamageCooldown = 2;
             this.player.health = Math.max(45, this.player.health);
             this.world.resetEnemiesForPlayerRespawn();
             this.construction.resetMobsForRespawn();
@@ -1770,20 +1787,15 @@ export class Game {
                 this.chapter2?.resetEnemiesForPlayerRespawn();
             if (this.chapter3Built)
                 this.chapter3?.resetEnemiesForPlayerRespawn();
-            this.ui.updateLoading("Reposicionando o jogador…", "Procurando uma área livre perto do checkpoint.", 72);
-            await this.yieldToBrowser();
             const destination = this.destinationForCheckpoint(this.lastCheckpoint, this.stage);
             this.teleportToSafePosition(destination);
             this.correctUnsafePlayerPosition();
+            if (this.stage === "chapter5") this.requireChapter5().resetAfterRespawn();
             this.saveSystem.write(this.currentSavePayload());
-            this.ui.updateLoading("Checkpoint restaurado.", "Liberando os controles…", 96);
-            await this.settleLoadingFrames(3);
+            this.hudUpdateRemaining = 0;
         }
         finally {
-            this.ui.hideLoading();
             this.respawning = false;
-            if (wasEnabled && this.stage !== "menu" && !this.chapterTransitionStarted)
-                this.player.setEnabled(true);
         }
         if (this.lives === this.maxLives && this.player.armor === 0)
             this.ui.toast("SEM VIDAS · retorno ao último checkpoint. Combustível e proteção foram parcialmente perdidos.", 4300);
@@ -1807,7 +1819,7 @@ export class Game {
             this.audio.plushCry();
             this.ui.showSoundCaption("um grito humano ecoa de dentro do prédio", 4200);
             this.ui.showSubtitle("Voz distante", "NÃO! SOLTA—", 3000);
-            this.objectives.set("find-entry", "ENCONTRE UMA ENTRADA PARA O WONDER WORLD.");
+            this.world.updateEntryObjective();
         }
     }
     playPrologueAmbientEvent() {
@@ -1873,6 +1885,7 @@ export class Game {
             objectiveId: this.objectives.get().id,
             inventory: this.inventory.ids(),
             solvedPuzzles: [...this.world.solvedPuzzles],
+            workshops: this.world.workshopProgress(),
             powerRestored: this.world.powerRestored,
             torchFuel: this.fire.fuel,
             torchLit: this.fire.torchLit,
@@ -1897,6 +1910,11 @@ export class Game {
         return [point.x, point.y, point.z];
     }
     destinationForCheckpoint(checkpoint, stage, preferRuntime = true) {
+        // A phase change can happen directly underneath Body's next spawn.
+        if (stage === "boss" && checkpoint.startsWith("body-phase"))
+            return this.world.checkpoints.auditorium.clone();
+        if (stage === "chapter5" && checkpoint === "chapter5-bridge")
+            return this.requireChapter5().checkpoints.bridge.clone();
         const runtimeCheckpoint = preferRuntime ? this.runtimeCheckpointPositions.get(checkpoint) : null;
         if (runtimeCheckpoint)
             return runtimeCheckpoint.clone();
@@ -1977,16 +1995,16 @@ export class Game {
         if (!mesh.checkCollisions || !mesh.isEnabled() || mesh === this.player.collider)
             return false;
         const name = mesh.name.toLowerCase();
-        if (mesh.metadata?.mapBoundary || mesh.metadata?.doorwayBlocker || mesh.metadata?.roomCeiling)
+        if (mesh.metadata?.mapBoundary || mesh.metadata?.doorwayBlocker || mesh.metadata?.roomCeiling || name.endsWith("-pit"))
             return false;
-        if (name.includes("wall") || name.includes("door") || name.includes("ceiling") || name.includes("roof") || name.includes("foundation"))
+        if (mesh.metadata?.roomWall || /wall|door|ceiling|roof|foundation|obstacle|chest|locker|cabinet/.test(name))
             return false;
         return Boolean(mesh.metadata?.guideFloor
             || mesh.metadata?.continuousInteriorFloor
             || name.includes("floor")
-            || name.includes("ground")
+            || /(^|-)ground(-|$)/.test(name)
             || name.includes("platform")
-            || name.includes("stage")
+            || name === "auditorium-stage"
             || name.includes("bridge-section")
             || name.includes("ramp")
             || name.includes("track"));
@@ -2000,8 +2018,7 @@ export class Game {
                 continue;
             if (mesh.metadata?.checkpointDecoration || mesh.metadata?.guideMarker)
                 continue;
-            const name = mesh.name.toLowerCase();
-            if (name.includes("floor") || name.includes("ground") || name.includes("foundation") || name.includes("threshold"))
+            if (this.isWalkableSpawnFloor(mesh))
                 continue;
             mesh.computeWorldMatrix(true);
             const box = mesh.getBoundingInfo().boundingBox;
@@ -2249,14 +2266,25 @@ export class Game {
                 }
                 else {
                     const position = this.world.checkpoints[destination] ?? this.world.checkpoints.prologue;
-                    this.player.teleport(position.clone());
+                    this.stage = destination === "prologue" ? "prologue" : "chapter1";
+                    this.world.enteredWonderWorld = this.stage === "chapter1";
+                    this.updateBaseSector();
+                    if (this.stage === "prologue") this.world.updateEntryObjective();
+                    else if (this.world.powerRestored) this.world.updateWorkshopObjective();
+                    else this.world.updatePowerObjective();
+                    this.teleportToSafePosition(position);
                 }
                 this.ui.toast(`Teleportado: ${destination}`);
             },
             giveItems: () => {
-                Object.values(this.itemCatalog).forEach((item) => this.inventory.add(item));
+                for (const item of Object.values(this.itemCatalog)) {
+                    if (item.id === "bodyCard" && !this.world.bodyDefeated) continue;
+                    this.inventory.add(item);
+                }
+                this.world.panelKeyTaken = this.world.crankTaken = this.world.cableTaken = this.world.fuseTaken = true;
+                if (this.stage === "chapter1" && !this.world.powerRestored) this.world.updatePowerObjective();
                 this.fire.addFuel(100);
-                this.ui.toast("Todos os itens adicionados.");
+                this.ui.toast("Itens de teste adicionados.");
             },
             toggleInfiniteFuel: () => {
                 this.fire.infiniteFuel = !this.fire.infiniteFuel;
@@ -2268,7 +2296,9 @@ export class Game {
             },
             resetPuzzle: () => this.world.resetNearestPuzzle(),
             startBoss: () => {
-                this.world.auditoriumOpened = true;
+                this.world.openAuditorium();
+                this.world.bodyDefeated = false;
+                this.world.auditoriumTriggerUsed = true;
                 this.player.teleport(this.world.checkpoints.auditorium.clone());
                 this.startBoss();
             },

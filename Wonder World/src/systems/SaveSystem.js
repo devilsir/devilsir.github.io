@@ -168,6 +168,7 @@ export class SaveSystem {
                 objectiveId: typeof parsed.objectiveId === "string" ? parsed.objectiveId : DEFAULT_SAVE.objectiveId,
                 inventory: this.stringArray(parsed.inventory),
                 solvedPuzzles: this.stringArray(parsed.solvedPuzzles),
+                workshops: this.sanitizeWorkshops(parsed.workshops),
                 powerRestored: Boolean(parsed.powerRestored),
                 torchFuel: this.clamp(parsed.torchFuel, 0, 100, 0),
                 torchLit: parsed.torchLit === true,
@@ -196,6 +197,7 @@ export class SaveSystem {
     write(data) {
         const payload = {
             ...data,
+            workshops: this.sanitizeWorkshops(data.workshops),
             chapter2: this.sanitizeChapter2(data.chapter2),
             chapter3: this.sanitizeChapter3(data.chapter3),
             chapter4: this.sanitizeChapter4(data.chapter4),
@@ -252,6 +254,15 @@ export class SaveSystem {
     }
     sanitizeEndings(value) {
         return [...new Set(this.stringArray(value).filter((id) => AUTHORED_ENDINGS.includes(id)))];
+    }
+    sanitizeWorkshops(value) {
+        return {
+            hands: this.numberArray(value?.hands, 4, 0, 3, []),
+            eyes: this.numberArray(value?.eyes, 3, 0, 3, []),
+            heart: this.numberArray(value?.heart, 3, 0, 3, []),
+            feetRound: this.integer(value?.feetRound, 0, 1, 0),
+            feetProgress: this.integer(value?.feetProgress, 0, 3, 0)
+        };
     }
     sanitizeChapter2(value) {
         const raw = value && typeof value === "object" ? value : {};

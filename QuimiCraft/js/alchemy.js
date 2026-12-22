@@ -130,7 +130,7 @@ globalThis.QuimiCraftAlchemy = (() => {
     return {...study.test(values),values};
   }
 
-  function createProgress({restore,exchange,count,observe,discover,save,sitePositions,legacyOrigin}) {
+  function createProgress({restore,exchange,count,observe,discover,save,sitePositions,legacyOrigin,freeRecipeIngredients=()=>false}) {
     const stored=restore?.version===1?restore:{};
     const state={version:1,visits:{...stored.visits},missions:{...stored.missions},trials:{...stored.trials},effects:{...stored.effects},expedition:{...stored.expedition},keepers:{...stored.keepers},sites:sitePositions,legacyOrigin};
     const snapshot=()=>JSON.parse(JSON.stringify(state));
@@ -194,7 +194,7 @@ globalThis.QuimiCraftAlchemy = (() => {
     }
     function brew(id) {
       if(!potions[id]||!completed(potions[id].study))return {ok:false,message:"Conclua a missão secundária que ensina a receita."};
-      return exchange(formula(id),[[id,1]]);
+      return exchange(freeRecipeIngredients()?[]:formula(id),[[id,1]]);
     }
     function use(id) {
       const p=potions[id];

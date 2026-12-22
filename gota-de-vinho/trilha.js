@@ -28,10 +28,19 @@ async function score(){
  note(81,9,3,.123,.008,.05);note(86,9.12,2,.054,.009,.27);
  return off.startRendering();
 }
-let output,track,buffer,stamp;
+let output,bus,track,buffer,stamp;
+export function context(){
+ if(!output){output=new AudioContext();bus=output.createGain();bus.connect(output.destination)}
+ return output;
+}
+// Abaixa a trilha enquanto a voz fala. Recebe [início, fim] no relógio de áudio.
+export function duck(spans){
+ const g=bus.gain,now=output.currentTime;
+ g.cancelScheduledValues(now);g.setTargetAtTime(1,now,.35);
+ for(const [a,b] of spans){g.setTargetAtTime(.42,Math.max(now,a-.15),.2);g.setTargetAtTime(1,Math.max(now,b),.35)}
+}
 export async function unlock(){
- output??=new AudioContext();
- await output.resume();buffer??=score();await buffer;
+ await context().resume();buffer??=score();await buffer;
 }
 export function stopMusic(){
  stamp=null;
@@ -42,7 +51,7 @@ export async function playMusic(time){
  const request=stamp={},data=await buffer;
  if(stamp!==request)return;
  const src=output.createBufferSource(),g=output.createGain();
- src.buffer=data;src.connect(g).connect(output.destination);
+ src.buffer=data;src.connect(g).connect(bus);
  g.gain.setValueAtTime(0,output.currentTime);g.gain.linearRampToValueAtTime(1,output.currentTime+.07);
  src.start(0,time);track={src,g};
 }

@@ -400,6 +400,25 @@ export const CHAPTERS = [
   }
 ];
 
+// Legendas fora da linha do tempo. O id também dá nome ao arquivo de narração.
+export const EXTRA_CAPTIONS = {
+  proton: {
+    id: 'legenda-proton',
+    subject: 'Próton',
+    detail: 'Dois quarks up e um quark down · Carga elétrica +1 · Parte do núcleo de Carbono-12'
+  },
+  neutron: {
+    id: 'legenda-neutron',
+    subject: 'Nêutron',
+    detail: 'Um quark up e dois quarks down · Carga elétrica 0 · Estabiliza a repulsão entre prótons'
+  },
+  flight: {
+    id: 'legenda-voo',
+    subject: 'Voo Livre pelo Cosmos',
+    detail: 'Arraste para olhar ao redor. Use WASD, setas ou o direcional para voar entre as galáxias.'
+  }
+};
+
 export function getChapterIndexAtTime(t) {
   for (let i = CHAPTERS.length - 1; i >= 0; i--) {
     if (t >= CHAPTERS[i].time) return i;

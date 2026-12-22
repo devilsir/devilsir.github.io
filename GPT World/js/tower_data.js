@@ -65,12 +65,12 @@ export const TOWER_OBJECTIVES = Object.freeze([
   {id:"memory",label:"Encontre a memória frágil e leve-a à saída.",verb:"Memória preservada",targets:1},
   {id:"ambush",label:"Sobreviva à emboscada da torre.",verb:"Emboscada vencida",targets:1},
   {id:"key",label:"Encontre a chave viva que abre a saída.",verb:"Chave encontrada",targets:1},
-  {id:"choice",label:"Escolha qual lembrança continuará existindo.",verb:"Escolha registrada",targets:1},
-  {id:"disable",label:"Desative o foco de risco ambiental.",verb:"Foco desativado",targets:2},
+  {id:"choice",label:"Decida o destino da memória no altar de escolha.",verb:"Escolha registrada",targets:1},
+  {id:"disable",label:"Regule as duas válvulas de pressão.",verb:"Foco desativado",targets:2},
   {id:"explore",label:"Revele 55% da geometria deste andar.",verb:"Geometria mapeada",targets:55},
   {id:"altar",label:"Localize e desperte o altar vivo.",verb:"Altar desperto",targets:1},
   {id:"runes",label:"Toque as três runas na sequência indicada.",verb:"Runa reconhecida",targets:3},
-  {id:"escape",label:"Escape antes que a câmara termine de fechar.",verb:"Câmara escapada",targets:0}
+  {id:"escape",label:"Chegue à saída em 45 s para ganhar 3 Carne da Voz.",verb:"Câmara escapada",targets:0}
 ]);
 
 export const TOWER_RUN_UPGRADES = Object.freeze([

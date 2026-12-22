@@ -1,3 +1,4 @@
+import { Ray } from "@babylonjs/core/Culling/ray";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { HighlightLayer } from "@babylonjs/core/Layers/highlightLayer";
@@ -183,6 +184,9 @@ export class InteractionSystem {
         this.camera.computeWorldMatrix(true);
         const playerPosition = this.getPlayerPosition().clone();
         const cameraPosition = this.camera.globalPosition.clone();
+        // Reach from the torso. Measuring from the soles made raised controls
+        // disappear from the prompt even when standing directly in front.
+        playerPosition.y += Math.min(1.05, Math.max(0, cameraPosition.y - playerPosition.y) * 0.7);
         const forward = this.camera.getForwardRay(1).direction.normalize();
         let best = null;
         let bestScore = Number.POSITIVE_INFINITY;
@@ -193,7 +197,9 @@ export class InteractionSystem {
             mesh.computeWorldMatrix();
             const box = mesh.getBoundingInfo().boundingBox;
             const nearestToPlayer = this.closestPointInBox(playerPosition, box.minimumWorld, box.maximumWorld);
-            const distance = Vector3.Distance(playerPosition, nearestToPlayer);
+            const distance = definition.floorSwitch
+                ? Math.hypot(playerPosition.x - nearestToPlayer.x, playerPosition.z - nearestToPlayer.z)
+                : Vector3.Distance(playerPosition, nearestToPlayer);
             const maxDistance = Math.min(definition.maxDistance ?? 1.75, 2.15);
             if (!Number.isFinite(distance) || distance > maxDistance)
                 continue;
@@ -210,12 +216,35 @@ export class InteractionSystem {
                 continue;
             const facingPenalty = distance <= 0.85 ? 0 : (1 - Math.max(-1, Math.min(1, facing))) * 0.62;
             const score = distance + facingPenalty + (definition.priority ?? 0);
-            if (score < bestScore) {
+            if (score < bestScore && !this.blockedByCover(candidate, cameraPosition, box.centerWorld)) {
                 best = candidate;
                 bestScore = score;
             }
         }
         return best;
+    }
+    blockedByCover({mesh, definition}, origin, target) {
+        const owner = definition.sightRoot;
+        if (!owner && definition.ignoreLineOfSight) return false;
+        if (owner?.metadata?.lootContainerRoot) {
+            const { x, z } = origin.subtract(owner.getAbsolutePosition());
+            if (x * Math.sin(owner.rotation.y) + z * Math.cos(owner.rotation.y) > 0.05) return true;
+        }
+        const path = target.subtract(origin);
+        const distance = path.length();
+        if (distance < 0.1) return false;
+        const ray = new Ray(origin, path.scale(1 / distance), distance - 0.06);
+        // Test structural barriers only for puzzles embedded in their own console.
+        // For containers, other solid props can also obstruct access.
+        const hit = this.scene.pickWithRay(ray, part => {
+            if (part === mesh || !part.checkCollisions || !part.isEnabled() || part === this.camera.parent
+                || part.name === "player-collider" || (owner && part.isDescendantOf(owner))) return false;
+            // A door can be operated from its own opening, never through a different one.
+            if (!owner && part.metadata?.doorwayBlocker && part.intersectsPoint(target)) return false;
+            return Boolean(owner || part.metadata?.roomWall || part.metadata?.corridorWall
+                || part.metadata?.doorwayBlocker || part.metadata?.mapBoundary);
+        }, true);
+        return Boolean(hit?.hit && hit.distance < distance - 0.06);
     }
     closestPointInBox(point, minimum, maximum) {
         return new Vector3(Math.max(minimum.x, Math.min(maximum.x, point.x)), Math.max(minimum.y, Math.min(maximum.y, point.y)), Math.max(minimum.z, Math.min(maximum.z, point.z)));

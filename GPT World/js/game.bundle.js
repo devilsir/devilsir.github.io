@@ -687,12 +687,12 @@
     {id:"memory",label:"Encontre a memória frágil e leve-a à saída.",verb:"Memória preservada",targets:1},
     {id:"ambush",label:"Sobreviva à emboscada da torre.",verb:"Emboscada vencida",targets:1},
     {id:"key",label:"Encontre a chave viva que abre a saída.",verb:"Chave encontrada",targets:1},
-    {id:"choice",label:"Escolha qual lembrança continuará existindo.",verb:"Escolha registrada",targets:1},
-    {id:"disable",label:"Desative o foco de risco ambiental.",verb:"Foco desativado",targets:2},
+    {id:"choice",label:"Decida o destino da memória no altar de escolha.",verb:"Escolha registrada",targets:1},
+    {id:"disable",label:"Regule as duas válvulas de pressão.",verb:"Foco desativado",targets:2},
     {id:"explore",label:"Revele 55% da geometria deste andar.",verb:"Geometria mapeada",targets:55},
     {id:"altar",label:"Localize e desperte o altar vivo.",verb:"Altar desperto",targets:1},
     {id:"runes",label:"Toque as três runas na sequência indicada.",verb:"Runa reconhecida",targets:3},
-    {id:"escape",label:"Escape antes que a câmara termine de fechar.",verb:"Câmara escapada",targets:0}
+    {id:"escape",label:"Chegue à saída em 45 s para ganhar 3 Carne da Voz.",verb:"Câmara escapada",targets:0}
   ]);
 
   const TOWER_RUN_UPGRADES = Object.freeze([
@@ -922,7 +922,7 @@
     REGIONS.forEach((region, index) => {
       quests.push({
         id:`main-${index}`, category:"main", title:`O Comando ${index + 1}: ${region.command}`,
-        description:region.objective, objective:"Derrote os quatro guardiões da região.", region:region.name, npc:region.npc,
+        description:region.objective, objective:"Vença as criaturas, a sentinela e os dois chefes da região.", region:region.name, npc:region.npc,
         progress:0, goal:4, rewards:`Comando Primordial • ${90 + index * 25} Ecos`, status:index === 0 ? "active" : "locked", optional:false
       });
       quests.push({
@@ -970,7 +970,7 @@
     if(!run||typeof run!=="object"||typeof run.seed!=="string"||!run.seed.trim()||!Number.isFinite(Number(run.floor))){tower.activeRun=null;return tower;}
     const position=run.playerPosition&&Number.isFinite(run.playerPosition.x)&&Number.isFinite(run.playerPosition.y)?{x:run.playerPosition.x,y:run.playerPosition.y}:null;
     tower.activeRun={
-      version:1,seed:run.seed.slice(0,96),floor:Math.max(1,Math.floor(Number(run.floor)||1)),floorSeed:Number.isFinite(Number(run.floorSeed))?Number(run.floorSeed):null,
+      version:1,seed:run.seed.slice(0,96),floor:Math.max(1,Math.floor(Number(run.floor)||1)),floorSeed:run.floorSeed!=null&&Number.isFinite(Number(run.floorSeed))?Number(run.floorSeed):null,
       difficulty:Math.max(.5,Math.min(8,Number(run.difficulty)||1)),playerPosition:position,
       hp:Math.max(1,Number(run.hp)||Number(state.hp)||1),focus:Math.max(0,Number(run.focus)||0),authority:Math.max(0,Number(run.authority)||0),companionHp:{eliara:Math.max(1,Number(run.companionHp?.eliara)||state.companions.eliara.hp),dagra:Math.max(1,Number(run.companionHp?.dagra)||state.companions.dagra.hp)},
       upgrades:Array.isArray(run.upgrades)?run.upgrades.filter((id)=>TOWER_RUN_UPGRADES.some((entry)=>entry.id===id)).slice(0,80):[],
@@ -1064,6 +1064,8 @@
       if (typeof clean.materials?.[region.key] !== "number") clean.materials[region.key] = 0;
     });
     if (!Array.isArray(clean.quests) || clean.quests.length < 10) clean.quests = makeQuests();
+    for (const quest of clean.quests) if (quest.category==="main" && quest.objective==="Derrote os quatro guardiões da região.")
+      quest.objective="Vença as criaturas, a sentinela e os dois chefes da região.";
     clean.tower=migrateTower(raw.tower,clean);
     if(clean.gameMode==="tower"&&!clean.tower.activeRun)clean.gameMode="world";
     return clean;
@@ -1388,6 +1390,7 @@
 
     async play(lines, choices=null, id=null) {
       if (!Array.isArray(lines) || !lines.length) return null;
+      this.historyOpen=false;
       this.lines = lines;
       this.index = 0;
       this.choices = choices;
@@ -1429,7 +1432,8 @@
         }
       });
       this.keyHandler = (event) => {
-        if (this.choicesVisible && ["1","2","3","4"].includes(event.key)) {
+        if (event.repeat) return;
+        if (!this.historyOpen && this.choicesVisible && ["1","2","3","4"].includes(event.key)) {
           const idx = Number(event.key) - 1;
           const choice = this.choices?.[idx];
           if (choice) {
@@ -1463,6 +1467,7 @@
         portraitWrap.style.display = "none";
       }
       portrait.alt = line.speaker || "Retrato";
+      this.layer.querySelector(".dialogue-content").scrollTop=0;
       this.currentSpeaker = line.speaker || "Voz";
       this.layer.querySelector(".dialogue-speaker strong").textContent = this.currentSpeaker;
       this.layer.querySelector(".dialogue-speaker span").textContent = line.title || "";
@@ -1556,6 +1561,131 @@
       this.resolve = null;
       if (resolve) resolve(value);
     }
+  }
+
+  // js/navigation.js
+  // A rota do clique e a da bússola usam a mesma malha de colisão.
+  // Guardamos apenas as células do mapa atual. Os destinos podem se mover.
+  class RouteGuide {
+    constructor(world, step, canStand) {
+      this.step = step;
+      this.cols = Math.ceil(world.w / step);
+      this.rows = Math.ceil(world.h / step);
+      this.canStand = canStand;
+      this.cells = new Int8Array(this.cols * this.rows);
+      this.parent = new Int32Array(this.cells.length);
+      this.queue = new Int32Array(this.cells.length);
+    }
+
+    clearLine(a, b) {
+      const n = Math.ceil(Math.hypot(a.x-b.x, a.y-b.y) / 5);
+      for (let i=1; i<=n; i++) {
+        if (!this.canStand(a.x+(b.x-a.x)*i/n, a.y+(b.y-a.y)*i/n)) return false;
+      }
+      return true;
+    }
+
+    route(start, goal, frontier = null) {
+      if (goal && this.clearLine(start, goal)) return [{x:goal.x,y:goal.y}];
+      const {step, cols, rows, cells, queue, parent} = this;
+      const point = k => ({x:(k%cols+.5)*step, y:(Math.floor(k/cols)+.5)*step});
+      const valid = k => {
+        if (!cells[k]) {
+          const p = point(k);
+          cells[k] = this.canStand(p.x,p.y) ? 1 : -1;
+        }
+        return cells[k] > 0;
+      };
+      parent.fill(-1);
+      let head=0, tail=0, best=-1, minD=Infinity;
+      const sx=Math.floor(start.x/step), sy=Math.floor(start.y/step);
+      for (let y=sy-1;y<=sy+1;y++) for (let x=sx-1;x<=sx+1;x++) {
+        const k=y*cols+x;
+        if (x>=0 && y>=0 && x<cols && y<rows && valid(k) && this.clearLine(start,point(k))) {
+          parent[k]=k;
+          queue[tail++]=k;
+        }
+      }
+      while (head<tail) {
+        const k=queue[head++], p=point(k);
+        if (frontier) {
+          if (frontier(p)) { best=k; break; }
+        } else {
+          const d=(p.x-goal.x)**2+(p.y-goal.y)**2;
+          if (d<minD) { best=k; minD=d; }
+          if (d<=step*step*.51) break;
+        }
+        for (const delta of [1,-1,cols,-cols]) {
+          const next=k+delta;
+          if (next<0 || next>=cells.length || parent[next]!==-1 ||
+              (Math.abs(delta)===1 && Math.abs(next%cols-k%cols)>1) || !valid(next)) continue;
+          // Grades mais largas podem conter um obstáculo entre os centros.
+          if (step>16 && !this.clearLine(p,point(next))) continue;
+          parent[next]=k;
+          queue[tail++]=next;
+        }
+      }
+      if (best<0 || (!frontier && minD>96**2)) return [];
+      const raw=[];
+      for (let k=best;;k=parent[k]) {
+        raw.push(point(k));
+        if (parent[k]===k) break;
+      }
+      raw.reverse();
+      if (goal && this.clearLine(raw.at(-1),goal)) raw.push({x:goal.x,y:goal.y});
+      const path=[];
+      let anchor=start;
+      for (let i=0;i<raw.length;) {
+        let end=Math.min(i+16,raw.length-1);
+        while (end>i && !this.clearLine(anchor,raw[end])) end--;
+        if (end===i && !this.clearLine(anchor,raw[i])) return [];
+        path.push(anchor=raw[end]);
+        i=end+1;
+      }
+      return path;
+    }
+
+    direction(start, goal, frontier=null) {
+      const previous=this.previous;
+      if (previous && previous.goal===goal && previous.path.length && 
+          (!goal || Math.hypot(goal.x-previous.gx,goal.y-previous.gy)<48) &&
+          Math.hypot(start.x-previous.x,start.y-previous.y)>40) {
+        // Reuse the route while the next turn is still in sight.
+        const next=previous.path[0];
+        if (this.clearLine(start,next) && Math.hypot(start.x-next.x,start.y-next.y) <
+            Math.hypot(previous.x-next.x,previous.y-next.y)) {
+          previous.x=start.x;previous.y=start.y;
+        }
+      }
+      if (!previous || previous.goal!==goal ||
+          Math.hypot(start.x-previous.x,start.y-previous.y)>64 ||
+          (goal && Math.hypot(goal.x-previous.gx,goal.y-previous.gy)>48)) {
+        this.previous={...start,goal,gx:goal?.x,gy:goal?.y,path:this.route(start,goal,frontier)};
+      }
+      const path=this.previous.path;
+      while (path.length>1 && Math.hypot(start.x-path[0].x,start.y-path[0].y)<16) path.shift();
+      return path[0];
+    }
+  }
+
+  function drawGuideArrow(ctx, camera, player, next, color) {
+    if (!next) return;
+    const angle=Math.atan2(next.y-player.y,next.x-player.x);
+    const dx=Math.cos(angle), dy=Math.sin(angle);
+    // Keep the tip outside the body even when heading straight up.
+    const r=58 + Math.max(0,-dy)*10;
+    const x=player.x-camera.x+r*dx, y=player.y-camera.y-32+r*dy;
+    ctx.save();
+    ctx.translate(Math.max(16,Math.min(ctx.canvas.width-16,x)),Math.max(16,Math.min(ctx.canvas.height-16,y)));
+    ctx.rotate(angle);
+    ctx.fillStyle=color;
+    ctx.strokeStyle="#170e24";
+    ctx.lineJoin="round";
+    ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.moveTo(13,0); ctx.lineTo(-8,-9); ctx.lineTo(-4,0); ctx.lineTo(-8,9);
+    ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.restore();
   }
 
   // js/exploration.js
@@ -1757,7 +1887,7 @@
         const settings = this.getState()?.settings;
         if (Object.values(settings?.keys || {}).includes(event.code) || ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight"].includes(event.code)) event.preventDefault();
         this.keys.add(event.code);
-        if (event.code === settings?.keys?.interact || event.code === "Space") this.interact();
+        if (!event.repeat && (event.code === settings?.keys?.interact || event.code === "Space")) this.interact();
       }, { passive: false });
       window.addEventListener("keyup", (event) => this.keys.delete(event.code));
       window.addEventListener("blur", () => { this.keys.clear(); this.touchSprint = false; });
@@ -1771,86 +1901,22 @@
     }
 
     setClickTarget(dest) {
+      this.following=dest.id ? dest : null;
       const state = this.getState();
       if (!state) return;
       this.clickRipple = { x: dest.x, y: dest.y, started: now(), blocked: this.collides(dest, state.regionIndex) };
       const route = this.computePath(state.position, dest, state.regionIndex);
-      if (route && route.length) {
-        this.pathQueue = route;
-        this.target = this.pathQueue.shift();
-      } else {
-        this.pathQueue = [];
-        this.target = dest;
-      }
+      this.pathQueue = route || [];
+      this.target = this.pathQueue.shift() || null;
+      if (!this.target) this.clickRipple.blocked = true;
     }
 
     computePath(start, goal, regionIndex) {
-      const step = 24;
-      const cols = Math.ceil(this.world.w / step), rows = Math.ceil(this.world.h / step);
-      const sx = clamp(Math.floor(start.x / step), 1, cols - 2), sy = clamp(Math.floor(start.y / step), 1, rows - 2);
-      let gx = clamp(Math.floor(goal.x / step), 1, cols - 2), gy = clamp(Math.floor(goal.y / step), 1, rows - 2);
-      const cellOk = (cx, cy) => !this.collides({ x: (cx + 0.5) * step, y: (cy + 0.5) * step }, regionIndex);
-      if (!cellOk(gx, gy)) {
-        let best = null, bestD = Infinity;
-        for (let r = 1; r <= 4 && !best; r++) {
-          for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-            const nx = gx + dx, ny = gy + dy;
-            if (nx > 0 && ny > 0 && nx < cols - 1 && ny < rows - 1 && cellOk(nx, ny)) {
-              const d = dx * dx + dy * dy;
-              if (d < bestD) { bestD = d; best = [nx, ny]; }
-            }
-          }
-        }
-        if (!best) return null;
-        [gx, gy] = best;
-      }
-      if (Math.hypot(gx - sx, gy - sy) <= 2) return [goal];
+      return this.guide?.route(start, goal) || [];
+    }
 
-      const keyOf = (x, y) => y * cols + x;
-      const startKey = keyOf(sx, sy), goalKey = keyOf(gx, gy);
-      const open = [{ x: sx, y: sy, k: startKey, g: 0, f: Math.hypot(gx - sx, gy - sy) }];
-      const gScore = new Map([[startKey, 0]]);
-      const cameFrom = new Map();
-      const closed = new Set();
-      const dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414], [-1, -1, 1.414]];
-      let iterations = 0;
-
-      while (open.length && iterations++ < 1400) {
-        let bestIdx = 0;
-        for (let i = 1; i < open.length; i++) if (open[i].f < open[bestIdx].f) bestIdx = i;
-        const cur = open.splice(bestIdx, 1)[0];
-        if (cur.k === goalKey) {
-          const pts = [];
-          let ck = goalKey;
-          while (ck !== undefined && ck !== startKey) {
-            const cx = ck % cols, cy = Math.floor(ck / cols);
-            pts.push({ x: (cx + 0.5) * step, y: (cy + 0.5) * step });
-            ck = cameFrom.get(ck);
-          }
-          pts.reverse();
-          if (pts.length) pts[pts.length - 1] = cellOk(Math.floor(goal.x / step), Math.floor(goal.y / step)) ? goal : pts[pts.length - 1];
-          // Simplify collinear waypoints
-          const slim = [];
-          for (let i = 0; i < pts.length; i++) {
-            if (i === 0 || i === pts.length - 1 || i % 2 === 0) slim.push(pts[i]);
-          }
-          return slim;
-        }
-        closed.add(cur.k);
-        for (const [dx, dy, cost] of dirs) {
-          const nx = cur.x + dx, ny = cur.y + dy;
-          if (nx <= 0 || ny <= 0 || nx >= cols - 1 || ny >= rows - 1) continue;
-          const nk = keyOf(nx, ny);
-          if (closed.has(nk) || !cellOk(nx, ny)) continue;
-          const ng = cur.g + cost;
-          if (ng < (gScore.get(nk) ?? Infinity)) {
-            gScore.set(nk, ng);
-            cameFrom.set(nk, cur.k);
-            open.push({ x: nx, y: ny, k: nk, g: ng, f: ng + Math.hypot(gx - nx, gy - ny) });
-          }
-        }
-      }
-      return null;
+    objectiveTarget() {
+      return this.entities.find(entity => entity.objective);
     }
 
     setTouchDirection(direction, active) {
@@ -1880,14 +1946,18 @@
       return { exact, candidates: [front, ...peers.filter((peer) => peer !== id).map((peer) => mobSprite(region, peer, "front", boss))] };
     }
 
-    async loadRegion(index, announce = true) {
+    async loadRegion(index, announce = true, preservePosition = false) {
       const state = this.getState(), region = REGIONS[index];
       if (!state || !region) return;
       this.paused = true;
       this.target = null;
       this.pathQueue = [];
       this.dust = [];
-      this.callbacks.onLoading?.(true, `Abrindo ${region.name}...`, 0.03);
+      const cached = index === this.lastRegion && this.cache.get(asset(region.biome));
+      const progressForRegion = (label, value) => {
+        if (!cached) this.callbacks.onLoading?.(true, label, value);
+      };
+      progressForRegion(`Abrindo ${region.name}...`, 0.03);
       state.regionIndex = index;
       if (!state.discoveredRegions.includes(index)) state.discoveredRegions.push(index);
       const core = [
@@ -1898,9 +1968,10 @@
         this.npcSprite(index),
         ...(worldMapOverride(index)?.props || []).map((prop) => prop.path),
       ];
-      await this.cache.loadGroup(core, (progress) => this.callbacks.onLoading?.(true, `Carregando ${region.subtitle}...`, progress * 0.55));
+      await this.cache.loadGroup(core, (progress) => progressForRegion(`Carregando ${region.subtitle}...`, progress * 0.55));
       const bg = this.cache.get(asset(region.biome));
       if (bg) this.world = { w: bg.naturalWidth * WORLD_SCALE, h: bg.naturalHeight * WORLD_SCALE, sourceW: bg.naturalWidth, sourceH: bg.naturalHeight };
+      this.guide = new RouteGuide(this.world, index === 0 ? 6 : 8, (x,y) => !this.collides({x,y},index));
       this.buildEntities();
       const spriteLoads = [];
       for (const direction of ["front", "back", "left", "right"]) {
@@ -1908,14 +1979,16 @@
         spriteLoads.push(this.cache.loadFirst(spec.exact, spec.candidates));
       }
       for (const entity of this.entities) if (entity.sprite) spriteLoads.push(this.cache.loadFirst(entity.sprite, entity.fallbacks || []));
-      await Promise.all(spriteLoads.map((promise, idx) => promise.then(() => this.callbacks.onLoading?.(true, "Alinhando habitantes e criaturas...", 0.55 + 0.45 * (idx + 1) / Math.max(1, spriteLoads.length)))));
-      const changed = index !== this.lastRegion;
-      if (announce || changed || !state.position || this.collides(state.position, index)) state.position = this.findSafeSpawn(index);
+      let loaded = 0;
+      await Promise.all(spriteLoads.map(promise => promise.then(() => progressForRegion(
+        "Alinhando habitantes e criaturas...", .55 + .45 * ++loaded / spriteLoads.length))));
+      if ((!preservePosition && (announce || index !== this.lastRegion)) || !state.position || this.collides(state.position,index))
+        state.position = this.findSafeSpawn(index);
       this.lastRegion = index;
       this.camera.x = Math.max(0, Math.min(this.world.w - this.canvas.width, state.position.x - this.canvas.width / 2));
       this.camera.y = Math.max(0, Math.min(this.world.h - this.canvas.height, state.position.y - this.canvas.height / 2));
       this.callbacks.onHud?.();
-      this.callbacks.onLoading?.(false, "", 1);
+      if (!cached) this.callbacks.onLoading?.(false, "", 1);
       this.paused = false;
       this.audio.startAmbient(index);
       this.cache.releaseOld();
@@ -2021,7 +2094,11 @@
       for (const entity of this.entities) {
         if (entity.type === "encounter") { entity.homeX = entity.x; entity.homeY = entity.y; }
       }
-      const objective = this.entities.find((entity) => entity.type === "encounter" && !entity.locked) || this.entities.find((entity) => entity.type === "portal") || this.entities.find((entity) => entity.type === "npc");
+      for (const entity of this.entities) entity.objective = false;
+      const visitNpc = region.id === 0 && state.flags.openingPriority === "care" &&
+        !state.talkedNpcs.includes(region.key) && !defeated.length;
+      const objective = (visitNpc && this.entities.find(e => e.type === "npc")) ||
+        this.entities.find((entity) => entity.type === "encounter" && !entity.locked) || this.entities.find((entity) => entity.type === "portal") || this.entities.find((entity) => entity.type === "npc");
       if (objective) objective.objective = true;
       this.nearEntity = null;
       this.callbacks.onPrompt?.(null);
@@ -2036,13 +2113,15 @@
         if (!this.running) return;
         const dt = Math.min(0.04, (time - this.lastTime) / 1000);
         this.lastTime = time;
-        if (!this.paused) this.update(dt);
-        this.draw();
+        if (this.getState()?.gameMode !== "tower" && this.canvas.clientWidth) {
+          if (!this.paused) this.update(dt);
+          this.draw();
+        }
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
     }
-    stop() { this.paused = true; this.keys.clear(); this.touchSprint = false; }
+    stop() { this.target = null; this.pathQueue = []; this.paused = true; this.keys.clear(); this.touchSprint = false; }
     resume() { this.paused = false; this.lastTime = now(); this.canvas.focus(); }
 
     update(dt) {
@@ -2063,7 +2142,7 @@
       }
       if (!dx && !dy && this.target) {
         const vx = this.target.x - state.position.x, vy = this.target.y - state.position.y;
-        if (Math.hypot(vx, vy) < 12) {
+        if (Math.hypot(vx, vy) < 0.25) {
           this.target = this.pathQueue.length ? this.pathQueue.shift() : null;
         } else {
           dx = vx; dy = vy;
@@ -2077,7 +2156,7 @@
         const length = Math.hypot(dx, dy) || 1;
         dx /= length; dy /= length;
         const sprint = this.touchSprint || this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || Boolean(pad?.buttons?.[1]?.pressed);
-        const travel = (sprint ? 335 : 212) * dt;
+        const travel = Math.min((sprint ? 335 : 212) * dt, this.target ? length : Infinity);
         const steps = Math.max(1, Math.ceil(travel / 8));
         let moved = 0;
         for (let step = 0; step < steps; step++) {
@@ -2086,7 +2165,7 @@
           else {
             const nx = { x: state.position.x + dx * move, y: state.position.y };
             const ny = { x: state.position.x, y: state.position.y + dy * move };
-            if (!this.collides(nx, state.regionIndex)) { state.position = nx; moved += Math.abs(dx * move); }
+            if (dx && !this.collides(nx, state.regionIndex)) { state.position = nx; moved += Math.abs(dx * move); }
             else if (!this.collides(ny, state.regionIndex)) { state.position = ny; moved += Math.abs(dy * move); }
           }
         }
@@ -2129,6 +2208,7 @@
       this.camera.x += (targetCamX - this.camera.x) * Math.min(1, dt * 6.5);
       this.camera.y += (targetCamY - this.camera.y) * Math.min(1, dt * 6.5);
       const nearby = this.entities.filter((entity) => distance(state.position, entity) < 120).sort((a, b) => distance(state.position, a) - distance(state.position, b))[0] || null;
+      if (nearby && this.following===nearby && distance(state.position,nearby)<(nearby.kind==="normal" ? 78 : 96)) { this.target=null; this.pathQueue=[]; this.following=null; }
       if (nearby !== this.nearEntity) {
         this.nearEntity = nearby;
         this.callbacks.onPrompt?.(nearby);
@@ -2226,7 +2306,8 @@
         ctx.fill();
       }
 
-      const worldObjects = this.buildWorldObjectActors(region);
+      const worldObjects = this.buildWorldObjectActors(region).filter(prop =>
+        !this.entities.some(e => Math.abs(e.x-prop.x)<70 && Math.abs(e.y-prop.y)<80));
       const shippedProps = (worldMapOverride(state.regionIndex)?.props || []).map((prop) => ({ ...prop, type: "shipped-prop" }));
       const actors = [
         ...worldObjects,
@@ -2240,8 +2321,8 @@
         else if (entity.type === "shipped-prop") this.drawRuntimeProp(entity);
         else this.drawEntity(entity, region);
       }
-      this.drawObjectiveCompass(state);
       this.drawLighting(region);
+      this.drawObjectiveCompass(state);
       this.drawMinimap(state, region);
     }
 
@@ -2252,6 +2333,9 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const padX = 8, tw = ctx.measureText(text).width, w = tw + padX * 2, h = 18;
+      if (x<0 || x>this.canvas.width || y<0 || y>this.canvas.height) { ctx.restore(); return; }
+      x=clamp(x,w/2+3,this.canvas.width-w/2-3);
+      y=clamp(y,h/2+3,this.canvas.height-h/2-3);
       const rx = Math.round(x - w / 2), ry = Math.round(y - h / 2);
       ctx.fillStyle = "rgba(7, 4, 14, 0.85)";
       ctx.beginPath();
@@ -2266,26 +2350,10 @@
     }
 
     drawObjectiveCompass(state) {
-      const objective = this.entities.find((entity) => entity.objective);
-      if (!objective) return;
-      const d = distance(state.position, objective);
-      if (d < 170) return;
-      const angle = Math.atan2(objective.y - state.position.y, objective.x - state.position.x);
-      const px = state.position.x - this.camera.x, py = state.position.y - this.camera.y - 26;
-      const ax = px + Math.cos(angle) * 48, ay = py + Math.sin(angle) * 48;
-      const ctx = this.ctx;
-      ctx.save();
-      ctx.translate(ax, ay);
-      ctx.rotate(angle);
-      ctx.fillStyle = objective.type === "portal" ? "#e967ff" : "#ffe694";
-      ctx.strokeStyle = "#100614";
-      ctx.lineWidth = 1.5;
-      ctx.globalAlpha = 0.82;
-      ctx.beginPath();
-      ctx.moveTo(8, 0); ctx.lineTo(-5, -5); ctx.lineTo(-2, 0); ctx.lineTo(-5, 5); ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+      const objective = this.objectiveTarget();
+      if (!this.guide || !objective || this.nearEntity === objective || state.flags.decisionPending) return;
+      drawGuideArrow(this.ctx, this.camera, state.position, this.following===objective && this.target ? this.target : this.guide.direction(state.position, objective),
+        objective.type === "portal" ? "#fa99ff" : "#ffe694");
     }
 
     drawCropped(image, centerX, groundY, targetHeight, { alpha = 1, mirror = false } = {}) {
@@ -4265,11 +4333,11 @@ const REGION_1_NAV_ROWS=Object.freeze([
   "0001000000011000000011111111111111111100010000001011100000000111111111111111011111111111111111111111111110001111101111111110100000000000",
   "0000000000000000001111111111111111111111110000000011111000000011111100011111011111110111111111111111110110000111101111111110000000000000",
   "0000000000000000011111111111111111111111101100001111011100000011111101111111000111110111111111111110001100000011100111111111111110000000",
-  "0000000011100000011111111111111111111111101001111111011111100011010001111110000111111001111111111110011000000000000011111110111111100000",
+  "0000000011100000011111111111111111111111101001111111011111110011010001111110000111111001111111111110011000000000000011111110111111100000",
   "0001011110000000111111111111111111111111111111111110111111110000010001101110000011000001111111111110111000000000000011111110111100000000",
-  "0001111110000011111111111111111011111111111111111100111100010100010111001110000111000000111101111111011000000000000001111111110000000000",
+  "0001111110000011111111111111111011111111111111111100111101111100010111001110000111000000111101111111011000000000000001111111110000000000",
   "0001111111000111111111111111111101111111111111111110110000111110001111101000001110000000011111111111000000000000000000010011110000000000",
-  "0001111011000111111111110111111100111111101111111111111111101111101111111100011110000000001111111000000010000100000000000011110000000000",
+  "0001111011000111111111110111111100111111101111111111111111111111101111111100011110000000001111111000000010000100000000000011110000000000",
   "0001111100001111111111101111111111111111111111111111111100011111110111111100000010000000001111111100001110111100000000000110000000000000",
   "0000111110000111111110000111111101111111111111111111111000011111110110111000000111100000001111111100011111110000000001100011000000000000",
   "0001100000000111111100001111111011111111111111111110110000111111111111111100000111100000001111111111111000011000000001100110000000000000",
@@ -5072,9 +5140,9 @@ const REGION_9_NAV_ROWS=Object.freeze([
   "0000000000000001101111111111100000001011111111000000000000000111111111111111111111111111111111000000000000001111111111110001110000000000",
   "0000000000000001111111111111110000001111111100000000000000000111111111111111111111111111111110000000000000011111111110111000100000000000",
   "0000000000000001111111111111110000001111111100000000000000000111111111111111111000111111111110001000000000011111111100111000000000000000",
-  "0000000000000011111111001111110000001111111100000000000000000101111111111111111110111111111100001111110001001111111100111100000000000000",
+  "0000000000000011111111001111110000001111111100000000000000000101111111111111111110111111111100001111111101001111111100111100000000000000",
   "0000000000000011111110001111011000011111111100001100000000000100111111111111111111111111111110011111111111101111111000001000000000000000",
-  "0000000000000001111111111111011100111111111000001100000000000000011111111111111111111111111110111111101111100111110000101100000000000000",
+  "0000000000000001111111111111011100111111111000001100000000000000011111111111111111111111111110111111111111100111110000101100000000000000",
   "0000000000000001111111111111001101111111111011111100000000000000011111111111111111111111111101111111111111111101110000111100000000000000",
   "0000000000000000111111111100000011111111111011111110000000000111111111111111111111111111111111101111001111111111111000111000000000000000",
   "0000000000000000111111111000101111111111111111111110000000000000111111111111111111111111111111111111001111111111111000110000000000000000",
@@ -5572,7 +5640,7 @@ function towerManifestAsset(path) {return MANIFEST_BY_PATH.get(path)||null;}
 
   // js/tower_generator.js
   var TowerGeneratorModule=((deps)=>{
-  const {TOWER_ASSETS, TOWER_MANIFEST_META, TOWER_CONFIG, TOWER_FAMILIES, TOWER_GRAMMARS, TOWER_MUTATIONS, TOWER_OBJECTIVES, TOWER_WHISPERS, towerBossName, towerEnemyPool, createVisualTerrainPlan, validateTowerManifestVisuals, validateVisualTerrainPlan, visualTerrainSignature, presentationFromAsset, propCollisionBounds, rectangleOverlap, applyTowerFloorOverride}=deps;
+  const {TOWER_ASSETS, TOWER_MANIFEST_META, TOWER_CONFIG, TOWER_FAMILIES, TOWER_GRAMMARS, TOWER_MUTATIONS, TOWER_OBJECTIVES, TOWER_WHISPERS, towerBossName, towerEnemyPool, createVisualTerrainPlan, validateTowerManifestVisuals, validateVisualTerrainPlan, visualTerrainSignature, presentationFromAsset, propCollisionBounds, rectangleOverlap, towerFloorOverride, applyTowerFloorOverride}=deps;
 const CELL=TOWER_CONFIG.cellSize;
 const GRID_SIZES=[64,72,80,88,96];
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
@@ -5598,11 +5666,11 @@ function towerFloorSeed(runSeed,floor,difficulty=1,route="lucas",overrides=null)
   const base=`${runSeed}|andar:${floor}|dificuldade:${Number(difficulty).toFixed(3)}|rota:${route}`;
   if(!overrides)return base;
   const suffix=[overrides.familyId,overrides.hybridId,overrides.grammarId,overrides.mutationId].map((value)=>value??"auto").join("|");
-  const exact=Number.isFinite(Number(overrides.floorSeed))?`|floor-seed:${Number(overrides.floorSeed)>>>0}`:"";
+  const exact=overrides.floorSeed!=null&&Number.isFinite(Number(overrides.floorSeed))?`|floor-seed:${Number(overrides.floorSeed)>>>0}`:"";
   return`${base}${exact}|dev:${suffix}`;
 }
 
-const resolvedFloorSeed=(seed,overrides)=>Number.isFinite(Number(overrides?.floorSeed))?Number(overrides.floorSeed)>>>0:hashString(seed);
+const resolvedFloorSeed=(seed,overrides)=>overrides?.floorSeed!=null&&Number.isFinite(Number(overrides?.floorSeed))?Number(overrides.floorSeed)>>>0:hashString(seed);
 
 function rectRoom(id,cx,cy,w,h,shape="rect") {
   return{id,cx:Math.round(cx),cy:Math.round(cy),w:Math.round(w),h:Math.round(h),shape,type:"side"};
@@ -5753,7 +5821,8 @@ function buildObjective(floor,rng,rooms,entities) {
   else if(floor%5===0)candidates=TOWER_OBJECTIVES.filter((item)=>["guardian","nodes","ambush"].includes(item.id));
   const definition=rng.pick(candidates),objective={...definition,progress:0,completed:["reach","escape"].includes(definition.id),sequence:[]};
   const sideRooms=rng.shuffle(rooms.filter((room)=>!["entrance","exit"].includes(room.type)));
-  const addTargets=(type,count)=>{for(let i=0;i<count;i++){const room=sideRooms[i%sideRooms.length],pos=entityAt(room,i+1);entities.push({id:`objetivo-${definition.id}-${i}`,type,objective:true,label:definition.verb,index:i,...pos});}};
+  const names={valve:"Válvula",node:"Nó corrompido",echo:"Eco aprisionado",memory:"Memória frágil",key:"Chave viva",choice:"Altar de escolha","living-altar":"Altar vivo",rune:"Runa"};
+  const addTargets=(type,count)=>{for(let i=0;i<count;i++){const room=sideRooms[i%sideRooms.length],pos=entityAt(room,i+1);entities.push({id:`objetivo-${definition.id}-${i}`,type,objective:true,label:names[type]+(count>1?" "+["I","II","III"][i]:""),index:i,...pos});}};
   if(["valves","disable"].includes(definition.id))addTargets("valve",definition.targets);
   if(definition.id==="nodes")addTargets("node",definition.targets);
   if(definition.id==="rescue")addTargets("echo",1);
@@ -5761,7 +5830,7 @@ function buildObjective(floor,rng,rooms,entities) {
   if(definition.id==="key")addTargets("key",1);
   if(definition.id==="choice")addTargets("choice",1);
   if(definition.id==="altar")addTargets("living-altar",1);
-  if(definition.id==="runes"){addTargets("rune",3);objective.sequence=[0,1,2];}
+  if(definition.id==="runes"){addTargets("rune",3);objective.sequence=rng.shuffle([0,1,2]);}
   return objective;
 }
 
@@ -5783,6 +5852,9 @@ function buildEntities(floor,rooms,entrance,exit,familyIndex,hybridIndex,mutatio
   if(event)entities.push({id:"evento",type:"event",label:"Memória reconstruída",...entityAt(event,2)});
   if(altar)entities.push({id:"altar",type:"living-altar",label:"Altar vivo",...entityAt(altar,3)});
   const objective=buildObjective(floor,rng,rooms,entities);
+  // Milestone enemies only count toward an actual guardian objective.
+  const sentinel=entities.find(entry=>entry.id==="guardiao-andar");
+  if(sentinel) sentinel.objective=objective.id==="guardian";
   if(objective.id==="guardian"&&!entities.some((entry)=>entry.objective&&entry.type==="encounter")){const enemy=entities.find((entry)=>entry.type==="encounter");if(enemy){enemy.objective=true;enemy.label="Guardião da passagem";enemy.encounter.kind="elite";enemy.encounter.elite=true;enemy.encounter.modifier=mutation;enemy.encounter.title=`Sentinela ${mutation.name}`;enemy.encounter.allowFlee=false;enemy.encounter.reward.towerCurrency+=2;}}
   if(objective.id==="ambush"){const target=entities.find((entry)=>entry.type==="event");if(target){target.type="encounter";target.label="Emboscada da torre";target.objective=true;target.encounter=encounterConfig(floor,familyIndex,hybridIndex,mutation,rng,"elite",target.id);target.spawnX=target.x;target.spawnY=target.y;target.patrol=false;}}
   return{entities,objective};
@@ -5796,14 +5868,14 @@ function buildAttempt(options,attempt=0) {
   const paths=corridorCells(grid,rooms),pools=assetPools(family,hybrid),assets=selectFloorAssets(rng,pools),generatedProps=buildProps(rooms,grid,assets,rng,size,grammar,family,paths),{entities,objective}=buildEntities(floor,rooms,entrance,exit,familyIndex,hybridIndex,mutation,rng),props=removePropsCoveringGameplay(generatedProps,entities);
   const spawn=entityAt(entrance),difficultyScale=1+Math.log2(Math.max(1,floor))*.085+Math.max(0,Number(difficulty)-1)*.12;
   const result={version:1,seed,floor,floorSeed:resolvedFloorSeed(seed,overrides),route,difficulty,difficultyScale,size,cellSize:CELL,world:{w:size*CELL,h:size*CELL},familyIndex,family,hybridIndex,hybrid,grammar,mutation,developerOverrides:overrides||null,whisper:TOWER_WHISPERS[hashString(`${seed}|sussurro`)%TOWER_WHISPERS.length],grid:grid.map((row)=>Array.from(row)),pathCells:paths,bridgeCells:["ilhas-afogadas","plataformas-arcanas"].includes(grammar.id)?paths:[],rooms,edges,entranceRoomId:entrance.id,exitRoomId:exit.id,spawn:{x:spawn.x,y:spawn.y,cellX:entrance.cx,cellY:entrance.cy},assets,props,entities,objective,createdFromManifest:TOWER_MANIFEST_META.assetCount};
-  result.visualPlan=createVisualTerrainPlan(result);return result;
+  return result;
 }
 
 function fallbackFloor(options) {
   const floor=Math.max(1,Number(options.floor)||1),size=64,grid=makeGrid(size,0),rooms=[],edges=[];for(let i=0;i<8;i++){const room=rectRoom(`sala-${i}`,8+i*7,12+(i%2)*34,9,9,"rect");rooms.push(room);carveRoom(grid,room);if(i)edges.push({a:i-1,b:i,centerline:carveLine(grid,rooms[i-1],room,new TowerRandom(`${options.runSeed}|fallback|${i}`))});}
   const seed=towerFloorSeed(options.runSeed,floor,options.difficulty||1,options.route||"lucas",options.overrides||null),rng=new TowerRandom(`${seed}|fallback`),automaticFamily=(floor-1)%10,forcedFamily=TOWER_FAMILIES.findIndex((entry)=>entry.id===options.overrides?.familyId),familyIndex=forcedFamily>=0?forcedFamily:automaticFamily,family=TOWER_FAMILIES[familyIndex],grammar=TOWER_GRAMMARS.find((entry)=>entry.id===options.overrides?.grammarId)||TOWER_GRAMMARS[0],mutation=TOWER_MUTATIONS.find((entry)=>entry.id===options.overrides?.mutationId)||TOWER_MUTATIONS[(floor-1)%TOWER_MUTATIONS.length],entrance=rooms[0],exit=rooms.at(-1);assignRooms(rooms,entrance,exit,rng);const assets=selectFloorAssets(rng,assetPools(family,null)),{entities,objective}=buildEntities(floor,rooms,entrance,exit,familyIndex,null,mutation,rng),spawn=entityAt(entrance);
   const paths=corridorCells(grid,rooms),generatedProps=buildProps(rooms,grid,assets,rng,size,grammar,family,paths),result={version:1,seed,floor,floorSeed:resolvedFloorSeed(seed,options.overrides),route:options.route||"lucas",difficulty:options.difficulty||1,difficultyScale:1+Math.log2(floor)*.085,size,cellSize:CELL,world:{w:size*CELL,h:size*CELL},familyIndex,family,hybridIndex:null,hybrid:null,grammar,mutation,developerOverrides:options.overrides||null,whisper:TOWER_WHISPERS[floor%TOWER_WHISPERS.length],grid:grid.map((row)=>Array.from(row)),pathCells:paths,bridgeCells:[],rooms,edges,entranceRoomId:entrance.id,exitRoomId:exit.id,spawn:{x:spawn.x,y:spawn.y,cellX:entrance.cx,cellY:entrance.cy},assets,props:removePropsCoveringGameplay(generatedProps,entities),entities,objective,createdFromManifest:TOWER_MANIFEST_META.assetCount,fallback:true};
-  result.visualPlan=createVisualTerrainPlan(result);return result;
+  return result;
 }
 
 function validateTowerFloor(floor) {
@@ -5829,11 +5901,38 @@ function validateTowerFloor(floor) {
   return{valid:errors.length===0,errors:[...new Set(errors)],counts};
 }
 
+// Keep the layout seed and entity IDs stable for existing runs. Resolve
+// collisions after validation, without consuming the generator's random stream.
+function spaceInteractions(floor) {
+  if(towerFloorOverride(floor))return floor;
+  const placed=[];
+  for (const entity of floor.entities) {
+    if (placed.some(e=>Math.hypot(e.x-entity.x,e.y-entity.y)<142)) {
+      const cx=Math.floor(entity.x/CELL),cy=Math.floor(entity.y/CELL);
+      search: for(let r=1;r<=6;r++) for(let j=-r;j<=r;j++) for(let i=-r;i<=r;i++) {
+        if(Math.max(Math.abs(i),Math.abs(j))!==r || floor.grid[cy+j]?.[cx+i]!==1)continue;
+        const x=(cx+i+.5)*CELL,y=(cy+j+.5)*CELL;
+        if(placed.some(e=>Math.hypot(e.x-x,e.y-y)<148))continue;
+        Object.assign(entity,{x,y,cellX:cx+i,cellY:cy+j});
+        if(entity.encounter)Object.assign(entity,{spawnX:x,spawnY:y});
+        break search;
+      }
+    }
+    placed.push(entity);
+  }
+  const room=floor.rooms.find(r=>r.id===floor.entranceRoomId);
+  if(room && [[0,0],[1,0],[-1,0],[0,1],[0,-1]].every(([dx,dy])=>floor.grid[room.cy+dy]?.[room.cx+dx]===1)) {
+    floor.spawn={x:(room.cx+.5)*CELL,y:(room.cy+.5)*CELL,cellX:room.cx,cellY:room.cy};
+  }
+  floor.props=removePropsCoveringGameplay(floor.props,[...placed,{...floor.spawn,type:"entrance"}]);
+  return floor;
+}
+
 function generateTowerFloor(options) {
-  const rawOverrides=options?.overrides||{},overrides={familyId:typeof rawOverrides.familyId==="string"?rawOverrides.familyId:null,hybridId:typeof rawOverrides.hybridId==="string"?rawOverrides.hybridId:null,grammarId:typeof rawOverrides.grammarId==="string"?rawOverrides.grammarId:null,mutationId:typeof rawOverrides.mutationId==="string"?rawOverrides.mutationId:null,floorSeed:Number.isFinite(Number(rawOverrides.floorSeed))?Number(rawOverrides.floorSeed)>>>0:null};
+  const rawOverrides=options?.overrides||{},overrides={familyId:typeof rawOverrides.familyId==="string"?rawOverrides.familyId:null,hybridId:typeof rawOverrides.hybridId==="string"?rawOverrides.hybridId:null,grammarId:typeof rawOverrides.grammarId==="string"?rawOverrides.grammarId:null,mutationId:typeof rawOverrides.mutationId==="string"?rawOverrides.mutationId:null,floorSeed:rawOverrides.floorSeed!=null&&Number.isFinite(Number(rawOverrides.floorSeed))?Number(rawOverrides.floorSeed)>>>0:null};
   const normalized={runSeed:String(options?.runSeed||"VOZ-PARTIDA"),floor:Math.max(1,Math.floor(Number(options?.floor)||1)),difficulty:Math.max(.5,Number(options?.difficulty)||1),route:options?.route==="timbo"?"timbo":"lucas",overrides:Object.values(overrides).some((value)=>value!==null&&value!=="")?overrides:null};
-  for(let attempt=0;attempt<7;attempt++){const floor=applyTowerFloorOverride(buildAttempt(normalized,attempt));rebuildTowerVisualPlan(floor);const validation=validateTowerFloor(floor);if(validation.valid)return floor;}
-  const fallback=applyTowerFloorOverride(fallbackFloor(normalized));rebuildTowerVisualPlan(fallback);const validation=validateTowerFloor(fallback);if(!validation.valid)throw new Error(`Falha na geração segura da Torre da Carne: ${validation.errors.join(", ")}`);return fallback;
+  for(let attempt=0;attempt<7;attempt++){const floor=applyTowerFloorOverride(buildAttempt(normalized,attempt));rebuildTowerVisualPlan(floor);const validation=validateTowerFloor(floor);if(validation.valid)return spaceInteractions(floor);}
+  const fallback=applyTowerFloorOverride(fallbackFloor(normalized));rebuildTowerVisualPlan(fallback);const validation=validateTowerFloor(fallback);if(!validation.valid)throw new Error(`Falha na geração segura da Torre da Carne: ${validation.errors.join(", ")}`);return spaceInteractions(fallback);
 }
 
 function rebuildTowerVisualPlan(floor){if(!floor)return null;floor.visualPlan=createVisualTerrainPlan(floor);return floor.visualPlan;}
@@ -5847,7 +5946,7 @@ function validateTowerSeeds(count=500,options={}) {
   return{valid:failures.length===0,count,failures,uniqueFloors:signatures.size,grammars:[...grammars],families:[...families],manifestAssets:TOWER_MANIFEST_META.assetCount,manifestVersion:TOWER_MANIFEST_META.version,visualStats};
 }
   return {hashString, TowerRandom, towerFloorSeed, validateTowerFloor, generateTowerFloor, rebuildTowerVisualPlan, validateTowerSeeds};
-  })({TOWER_ASSETS: TOWER_ASSETS, TOWER_MANIFEST_META: TOWER_MANIFEST_META, TOWER_CONFIG: TOWER_CONFIG, TOWER_FAMILIES: TOWER_FAMILIES, TOWER_GRAMMARS: TOWER_GRAMMARS, TOWER_MUTATIONS: TOWER_MUTATIONS, TOWER_OBJECTIVES: TOWER_OBJECTIVES, TOWER_WHISPERS: TOWER_WHISPERS, towerBossName: towerBossName, towerEnemyPool: towerEnemyPool, createVisualTerrainPlan: createVisualTerrainPlan, validateTowerManifestVisuals: validateTowerManifestVisuals, validateVisualTerrainPlan: validateVisualTerrainPlan, visualTerrainSignature: visualTerrainSignature, presentationFromAsset: PropPresentationModule.presentationFromAsset, propCollisionBounds: PropPresentationModule.propCollisionBounds, rectangleOverlap: PropPresentationModule.rectangleOverlap, applyTowerFloorOverride: MapOverridesModule.applyTowerFloorOverride});
+  })({TOWER_ASSETS: TOWER_ASSETS, TOWER_MANIFEST_META: TOWER_MANIFEST_META, TOWER_CONFIG: TOWER_CONFIG, TOWER_FAMILIES: TOWER_FAMILIES, TOWER_GRAMMARS: TOWER_GRAMMARS, TOWER_MUTATIONS: TOWER_MUTATIONS, TOWER_OBJECTIVES: TOWER_OBJECTIVES, TOWER_WHISPERS: TOWER_WHISPERS, towerBossName: towerBossName, towerEnemyPool: towerEnemyPool, createVisualTerrainPlan: createVisualTerrainPlan, validateTowerManifestVisuals: validateTowerManifestVisuals, validateVisualTerrainPlan: validateVisualTerrainPlan, visualTerrainSignature: visualTerrainSignature, presentationFromAsset: PropPresentationModule.presentationFromAsset, propCollisionBounds: PropPresentationModule.propCollisionBounds, rectangleOverlap: PropPresentationModule.rectangleOverlap, towerFloorOverride: MapOverridesModule.towerFloorOverride, applyTowerFloorOverride: MapOverridesModule.applyTowerFloorOverride});
   var hashString=TowerGeneratorModule.hashString;
   var hashString2=TowerGeneratorModule.hashString;
   var TowerRandom=TowerGeneratorModule.TowerRandom;
@@ -5941,16 +6040,57 @@ class TowerEngine {
       const settings = this.getState()?.settings;
       if (Object.values(settings?.keys || {}).includes(event.code) || ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight"].includes(event.code)) event.preventDefault();
       this.keys.add(event.code);
-      if (event.code === settings?.keys?.interact || event.code === "Space") this.interact();
+      if (!event.repeat && (event.code === settings?.keys?.interact || event.code === "Space")) this.interact();
     }, { passive: false });
     window.addEventListener("keyup", (event) => this.keys.delete(event.code));
     window.addEventListener("blur", () => { this.keys.clear(); this.touchSprint = false; });
     this.canvas.addEventListener("pointerdown", (event) => {
       if (!this.active || this.paused) return;
       const rect = this.canvas.getBoundingClientRect(), sx = this.canvas.width / rect.width, sy = this.canvas.height / rect.height;
-      this.target = { x: (event.clientX - rect.left) * sx + this.camera.x, y: (event.clientY - rect.top) * sy + this.camera.y };
+      this.setClickTarget({ x: (event.clientX - rect.left) * sx + this.camera.x, y: (event.clientY - rect.top) * sy + this.camera.y });
       this.canvas.focus();
     });
+  }
+
+  setClickTarget(dest) {
+    this.following=dest.id ? dest : null;
+    this.pathQueue = this.guide.route(this.position,dest);
+    this.target = this.pathQueue.shift() || null;
+  }
+
+  objectiveTarget() {
+    const {objective, entities} = this.floor;
+    if (objective.completed) return entities.find(e => e.type === "exit" && !e.hidden);
+    if (objective.id === "runes") return entities.find(e => !e.hidden && e.type === "rune" && e.index === objective.sequence[objective.progress]);
+    if (objective.id === "explore") {
+      if (!this.frontier || this.explored.has(key(this.frontier.cellX,this.frontier.cellY))) {
+        const cell = this.guide.route(this.position, null, p => {
+          const {x,y} = this.currentCell(p);
+          return !this.explored.has(key(x,y));
+        }).at(-1);
+        if (!cell) return null;
+        const {x,y} = this.currentCell(cell);
+        this.frontier = {...cell,cellX:x,cellY:y};
+      }
+      return this.frontier;
+    }
+    const pending = entities.filter(e => !e.hidden && e.objective);
+    if (!pending.includes(this.tracked)) {
+      this.tracked = pending.sort((a,b)=>distance(this.position,a)-distance(this.position,b))[0];
+    }
+    return this.tracked;
+  }
+
+  objectiveText() {
+    const o=this.floor.objective;
+    if (o.id==="escape") {
+      const seconds=Math.ceil(o.remaining ?? 45);
+      return seconds>0 ? `Saída em ${seconds} s • bônus de 3 Carne da Voz` : "Bônus expirado • siga até a saída livre.";
+    }
+    if (o.completed) return o.id==="memory" ? "Leve a memória até a saída." : "Saída aberta • suba ao próximo andar.";
+    if (o.id==="runes") return `Runas: ${o.sequence.map(i=>ROMAN[i]).join(" → ")} • Agora: ${ROMAN[o.sequence[o.progress]]}`;
+    if (o.id==="explore") return `Explore o andar • ${o.progress}% de ${o.targets}%`;
+    return o.label + (o.targets>1 ? ` (${o.progress}/${o.targets})` : "");
   }
 
   setTouchDirection(direction, active) {
@@ -5969,12 +6109,12 @@ class TowerEngine {
       const dt = Math.min(0.04, (time - this.lastTime) / 1000);
       this.lastTime = time;
       if (this.active && !this.paused) this.update(dt);
-      if (this.active && this.floor) this.draw();
+      if (this.active && this.floor && this.canvas.clientWidth) this.draw();
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
-  stop() { this.paused = true; this.keys.clear(); this.touchSprint = false; }
+  stop() { this.target = null; this.pathQueue = []; this.paused = true; this.keys.clear(); this.touchSprint = false; }
   deactivate() { this.active = false; this.stop(); this.target = null; this.nearEntity = null; this.dust = []; this.canvas.style.removeProperty("transform"); }
   resume() { if (!this.floor) return; this.active = true; this.paused = false; this.lastTime = now(); this.canvas.focus(); }
 
@@ -5996,12 +6136,14 @@ class TowerEngine {
     if (!state || !run) return;
     // Pause rendering while generating and preloading assets so chunks NEVER cache fallback bricks mid-load!
     this.active = false;
-    this.paused = true;
+    this.stop();
+    this.nearEntity = this.frontier = this.tracked = null;
+    this.callbacks.onPrompt?.(null);
     this.dust = [];
     this.callbacks.onLoading?.(true, `A torre está reconstruindo o andar ${run.floor}...`, 0.03);
     const previousFloorSeed = run.floorSeed;
     const floor = generateTowerFloor({ runSeed: run.seed, floor: run.floor, difficulty: run.difficulty || 1, route: state.route, overrides: run.developerOverrides || null });
-    if (previousFloorSeed === floor.floorSeed && run.currentObjective?.id === floor.objective.id) floor.objective = { ...floor.objective, ...run.currentObjective };
+    if (previousFloorSeed === floor.floorSeed && run.currentObjective?.id === floor.objective.id) floor.objective = { ...floor.objective, ...run.currentObjective, label: floor.objective.label };
     this.floor = floor;
     this.floor.props = this.floor.props.map((prop) => normalizePropPresentation(prop));
     this.world = floor.world;
@@ -6011,18 +6153,18 @@ class TowerEngine {
     this.surfaceTiles.clear();
     this.explored = new Set(previousFloorSeed === floor.floorSeed ? (run.explored || []) : []);
     this.buildSpatialIndex();
+    this.guide = new RouteGuide(this.world, CELL/4, (x,y) => this.isWalkable(x,y));
     this.prepareEntities(run);
 
     const pathTexture = floor.visualPlan?.palette?.path?.pathTexture || `./assets/pixel/torre_core/paths/${floor.family.folder}_path.webp`;
     const assetPaths = unique([
       ...Object.values(TOWER_CORE_SPRITES),
       pathTexture,
-      ...Object.values(floor.assets).flat().map((entry) => entry.path),
       ...Object.values(floor.visualPlan?.palette || {}).flatMap((entry) => [entry?.assetPath, entry?.pathTexture, ...(entry?.variants || []).map((variant) => variant.path)]),
       ...floor.props.map((entry) => entry.path),
       asset("skills/colecao_separada_sem_fundo/10_circulo_de_invocacao_de_fogo.webp"),
     ]);
-    await this.cache.loadGroup(assetPaths, (progress) => this.callbacks.onLoading?.(true, `Enraizando ${floor.family.name}...`, 0.05 + progress * 0.64));
+    const terrainReady = this.cache.loadGroup(assetPaths, (progress) => this.callbacks.onLoading?.(true, `Enraizando ${floor.family.name}...`, 0.05 + progress * 0.9));
 
     const spriteLoads = [];
     for (const direction of ["front", "back", "left", "right"]) {
@@ -6035,7 +6177,7 @@ class TowerEngine {
         spriteLoads.push(this.cache.loadFirst(spec.exact, spec.candidates));
       }
     }
-    await Promise.all(spriteLoads.map((promise, index) => promise.then(() => this.callbacks.onLoading?.(true, "Acordando ecos hostis...", 0.69 + 0.29 * (index + 1) / Math.max(1, spriteLoads.length)))));
+    await Promise.all([terrainReady, ...spriteLoads]);
 
     // Clear chunk/surface caches once more after all textures finish decoding
     this.chunks.clear();
@@ -6049,6 +6191,7 @@ class TowerEngine {
     this.camera.x = clamp(this.position.x - this.canvas.width / 2, 0, Math.max(0, this.world.w - this.canvas.width));
     this.camera.y = clamp(this.position.y - this.canvas.height / 2, 0, Math.max(0, this.world.h - this.canvas.height));
     this.cache.releaseOld(240000);
+    this.loadedRun = run;
     this.active = true;
     this.start();
     this.paused = false;
@@ -6106,6 +6249,7 @@ class TowerEngine {
   }
   buildSpatialIndex() {
     this.propChunks = new Map();
+    this.blockers = this.floor.props.filter(p=>p.collision!=="none" && p.collision!=="traversable").map(p=>propCollisionBounds(p));
     const size = TOWER_CONFIG.chunkCells * CELL;
     for (const prop of this.floor.props) {
       const collision = propCollisionBounds(prop), visual = propVisualBounds(prop);
@@ -6141,7 +6285,8 @@ class TowerEngine {
       if (this.gridAt(x + dx, y + dy) !== 1) return false;
     }
     if (ignoreProps) return true;
-    return !this.nearbyProps(x, y).some((prop) => propBlocksPoint(prop, x, y, radius));
+    if (dev?.enabled) return !this.nearbyProps(x, y).some(prop => propBlocksPoint(prop, x, y, radius));
+    return !this.blockers.some(b=>x+radius>b.x && x-radius<b.x+b.w && y+radius>b.y && y-radius<b.y+b.h);
   }
   invalidateVisualCaches() { this.chunks.clear(); this.surfaceTiles.clear(); }
 
@@ -6163,10 +6308,10 @@ class TowerEngine {
     }
     if (!dx && !dy && this.target) {
       const vx = this.target.x - this.position.x, vy = this.target.y - this.position.y;
-      if (Math.hypot(vx, vy) < 10) this.target = null;
+      if (Math.hypot(vx, vy) < 1) this.target = this.pathQueue?.shift() || null;
       else { dx = vx; dy = vy; }
     } else if (dx || dy) {
-      this.target = null;
+      this.target = null; this.pathQueue=[];
     }
     this.moving = Boolean(dx || dy);
     if (this.moving) {
@@ -6175,7 +6320,7 @@ class TowerEngine {
       const sprint = this.touchSprint || this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || Boolean(pad?.buttons?.[1]?.pressed);
       const run = state.tower.activeRun;
       const moveUpgrade = (run.upgrades || []).filter((id) => id === "velocidade").length * 0.1;
-      const travel = (sprint ? 345 : 220) * (1 + moveUpgrade) * dt;
+      const travel = Math.min((sprint ? 345 : 220) * (1 + moveUpgrade) * dt, this.target ? length : Infinity);
       const steps = Math.max(1, Math.ceil(travel / 8));
       let movedDist = 0;
       for (let step = 0; step < steps; step++) {
@@ -6184,6 +6329,8 @@ class TowerEngine {
         else if (this.isWalkable(nx, this.position.y)) { this.position.x = nx; movedDist += Math.abs(dx * amount); }
         else if (this.isWalkable(this.position.x, ny)) { this.position.y = ny; movedDist += Math.abs(dy * amount); }
       }
+      if (movedDist < .01 && this.target) { this.target = null; this.pathQueue = []; }
+      if (movedDist > 0 && this.floor.objective.id === "escape") this.floor.objective.started=true;
       if (Math.abs(dx) > Math.abs(dy)) state.facing = dx < 0 ? "left" : "right";
       else state.facing = dy < 0 ? "back" : "front";
       this.frame += dt * (sprint ? 12.5 : 8.5);
@@ -6208,10 +6355,17 @@ class TowerEngine {
     this.camera.x += (targetX - this.camera.x) * Math.min(1, dt * 6.5);
     this.camera.y += (targetY - this.camera.y) * Math.min(1, dt * 6.5);
     this.encounterCooldown = Math.max(0, this.encounterCooldown - dt);
+    const objective=this.floor.objective;
+    if (objective.id==="escape" && objective.started) {
+      objective.remaining=Math.max(0,(objective.remaining ?? 45)-dt);
+      state.tower.activeRun.currentObjective={...objective};
+    }
     this.updateEnemies(dt);
+    if(this.paused) return;
     const near = this.floor.entities.filter((entry) => !entry.hidden && entry.type !== "encounter" && distance(this.position, entry) < 120).sort((a, b) => distance(this.position, a) - distance(this.position, b))[0]
       || this.floor.entities.filter((entry) => !entry.hidden && entry.type === "encounter" && distance(this.position, entry) < 104).sort((a, b) => distance(this.position, a) - distance(this.position, b))[0]
       || null;
+    if (near && this.following === near && distance(this.position,near)<92) { this.target=null; this.pathQueue=[]; this.following=null; }
     if (near?.id !== this.nearEntity?.id) {
       this.nearEntity = near;
       this.callbacks.onPrompt?.(near);
@@ -6277,6 +6431,7 @@ class TowerEngine {
         const walkable = this.floor.grid.reduce((sum, row) => sum + row.filter((cell) => cell === 1).length, 0);
         const progress = Math.min(100, Math.floor(this.explored.size / Math.max(1, walkable) * 100));
         this.floor.objective.progress = progress;
+        run.currentObjective={...this.floor.objective};
         if (progress >= this.floor.objective.targets) this.completeObjective();
       }
     }
@@ -6285,7 +6440,8 @@ class TowerEngine {
   beginEncounter(entity) {
     if (this.paused || entity.hidden || (globalThis.__VOZ_DEV__?.enabled && globalThis.__VOZ_DEV__.flags?.encounterTriggers === false)) return;
     this.syncRun();
-    this.paused = true;
+    this.stop();
+    this.nearEntity=null;
     this.callbacks.onPrompt?.(null);
     this.audio.towerPulse?.(entity.encounter.elite);
     this.callbacks.onEncounter?.(entity, {
@@ -6315,12 +6471,28 @@ class TowerEngine {
       return this.callbacks.onReturn?.(this.floor);
     }
     if (entity.hidden) return;
+    if (entity.type==="choice") {
+      this.stop();
+      return this.callbacks.onInteract?.(entity,this.floor);
+    }
+    if (this.floor.objective.id==="disable" && entity.type==="valve") {
+      this.stop();
+      return this.callbacks.onInteract?.({...entity,type:"pressure",source:entity},this.floor);
+    }
+    this.collect(entity);
+  }
+
+  collect(entity) {
+    if(entity.hidden) return;
     const run = this.getState().tower.activeRun;
     if (entity.type === "chest") run.openedChests.push(entity.id);
     else if (entity.type === "living-altar") { run.activatedAltars.push(entity.id); if (entity.objective) this.advanceObjective(entity); }
-    else if (["rest", "event", "choice"].includes(entity.type)) { run.completedEvents.push(entity.id); if (entity.objective) this.advanceObjective(entity); }
-    else if (["valve", "node", "echo", "memory", "key", "rune"].includes(entity.type)) { run.activatedObjectives.push(entity.id); this.advanceObjective(entity); }
+    else if (["rest", "event"].includes(entity.type)) { run.completedEvents.push(entity.id); if (entity.objective) this.advanceObjective(entity); }
+    else if (["valve", "node", "echo", "memory", "key", "rune"].includes(entity.type)) { run.activatedObjectives.push(entity.id);
+      if (this.advanceObjective(entity) === false) return; }
     if (entity.type !== "ambush") entity.hidden = true;
+    this.nearEntity=null;
+    this.callbacks.onPrompt?.(null);
     this.syncRun();
     this.callbacks.onInteract?.(entity, this.floor);
   }
@@ -6334,8 +6506,9 @@ class TowerEngine {
         objective.progress = 0;
         this.getState().tower.activeRun.activatedObjectives = [];
         this.floor.entities.filter((entry) => entry.type === "rune").forEach((entry) => entry.hidden = false);
+        this.syncRun();
         this.callbacks.onObjective?.({ reset: true, objective, entity });
-        return;
+        return false;
       }
     }
     objective.progress = Math.min(objective.targets, objective.progress + 1);
@@ -6346,14 +6519,15 @@ class TowerEngine {
   updateObjectiveState(notify = true) {
     const exit = this.floor.entities.find((entry) => entry.type === "exit");
     if (exit) exit.locked = !this.floor.objective.completed;
+    if (exit && exit===this.nearEntity) this.callbacks.onPrompt?.(exit);
     if (notify) this.callbacks.onObjective?.({ objective: this.floor.objective, completed: this.floor.objective.completed });
   }
   completeObjective() {
     if (this.floor.objective.completed) return;
     this.floor.objective.completed = true;
+    this.syncRun();
     this.updateObjectiveState(true);
     this.audio.reward?.();
-    this.syncRun();
   }
 
   markEncounterCleared(id) {
@@ -6826,8 +7000,8 @@ class TowerEngine {
       else if (actor.path) this.drawProp(actor);
       else this.drawEntity(actor);
     }
-    this.drawObjectiveCompass();
     this.drawOrganicEffects();
+    this.drawObjectiveCompass();
     if (this.debugVisual) this.drawVisualDebug();
     this.drawMinimap();
   }
@@ -6875,6 +7049,9 @@ class TowerEngine {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const padX = 8, tw = ctx.measureText(text).width, w = tw + padX * 2, h = 18;
+    if (x<0 || x>this.canvas.width || y<0 || y>this.canvas.height) { ctx.restore(); return; }
+    x=clamp(x,w/2+3,this.canvas.width-w/2-3);
+    y=clamp(y,h/2+3,this.canvas.height-h/2-3);
     const rx = Math.round(x - w / 2), ry = Math.round(y - h / 2);
     ctx.fillStyle = "rgba(8, 4, 14, 0.84)";
     ctx.beginPath();
@@ -6925,34 +7102,10 @@ class TowerEngine {
   }
 
   drawObjectiveCompass() {
-    const exit = this.floor.entities.find((entry) => entry.type === "exit" && !entry.hidden);
-    const targets = this.floor.objective.completed
-      ? (exit ? [exit] : [])
-      : this.floor.entities.filter((entry) => !entry.hidden && entry.objective);
-    if (!targets.length) return;
-    const nearest = targets.sort((a, b) => distance(this.position, a) - distance(this.position, b))[0];
-    const d = distance(this.position, nearest);
-    if (d < 150) return;
-    const angle = Math.atan2(nearest.y - this.position.y, nearest.x - this.position.x);
-    const px = this.position.x - this.camera.x, py = this.position.y - this.camera.y - 32;
-    const r = 46, ax = px + Math.cos(angle) * r, ay = py + Math.sin(angle) * r;
-    const ctx = this.ctx;
-    ctx.save();
-    ctx.translate(ax, ay);
-    ctx.rotate(angle);
-    ctx.fillStyle = this.floor.objective.completed ? "#ffe38e" : "#ff6392";
-    ctx.strokeStyle = "#120612";
-    ctx.lineWidth = 1.5;
-    ctx.globalAlpha = 0.85;
-    ctx.beginPath();
-    ctx.moveTo(8, 0);
-    ctx.lineTo(-5, -5);
-    ctx.lineTo(-2, 0);
-    ctx.lineTo(-5, 5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    const goal = this.objectiveTarget();
+    if (!goal || goal===this.nearEntity) return;
+    drawGuideArrow(this.ctx, this.camera, this.position, this.following===goal && this.target ? this.target : this.guide.direction(this.position,goal),
+      this.floor.objective.completed ? "#ffe38e" : "#ff90ad");
   }
 
   drawEntity(entity) {
@@ -7028,7 +7181,7 @@ class TowerEngine {
       }
       const label = entity.type === "exit" ? (entity.locked ? "SAÍDA SELADA" : "PRÓXIMO ANDAR") : "ENTRADA DA INCURSÃO";
       const border = entity.type === "exit" ? (entity.locked ? "rgba(180,90,115,0.6)" : "rgba(255,216,115,0.88)") : "rgba(220,76,126,0.75)";
-      this.drawPillLabel(label, x, ground + 22, border, entity.type === "exit" && !entity.locked ? "#fff2bf" : "#f6e7ce");
+      if (!isNear) this.drawPillLabel(label, x, ground + 22, border, entity.type === "exit" && !entity.locked ? "#fff2bf" : "#f6e7ce");
       return;
     }
 
@@ -7064,9 +7217,10 @@ class TowerEngine {
 
     if (image) this.drawImage(image, x, ground + 2 + floatY, h);
 
+    if (isNear) return; // The action prompt already identifies this object.
     if (entity.type === "rune" && Number.isInteger(entity.index)) {
       this.drawPillLabel(`RUNA ${ROMAN[entity.index] || entity.index + 1}`, x, ground - h - 10, "#d7a8ff", "#f6e6ff");
-    } else if (isNear || entity.objective) {
+    } else if (entity.objective) {
       this.drawPillLabel(entity.label.toUpperCase(), x, ground + 20, ringColor, "#fff2da");
     }
   }
@@ -7161,6 +7315,11 @@ class TowerEngine {
         ctx.arc(mx, my, entity.type === "encounter" ? 2.7 : entity.objective ? 2.8 : 2, 0, Math.PI * 2);
       }
       ctx.fill();
+    }
+    const goal=this.objectiveTarget();
+    if(goal) {
+      ctx.strokeStyle="#fff3a2"; ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(ox+goal.x/CELL*scale,oy+goal.y/CELL*scale,5,0,Math.PI*2);ctx.stroke();
     }
     const px = ox + (this.position.x / CELL) * scale, py = oy + (this.position.y / CELL) * scale;
     ctx.fillStyle = ROUTES[this.getState().route].color;
@@ -7421,7 +7580,7 @@ class DeveloperMode{
     .dev-panel{position:fixed;right:14px;top:94px;z-index:10019;width:min(440px,calc(100vw - 28px));height:min(720px,calc(100vh - 180px));display:grid;grid-template-rows:auto auto 1fr auto;background:linear-gradient(180deg,#130b18f5,#08070cf7);border:1px solid #8c3b61;color:#eadde6;box-shadow:0 20px 70px #000d;font:12px/1.35 ui-sans-serif,system-ui,sans-serif;backdrop-filter:blur(14px)}.dev-panel[hidden],.dev-indicator[hidden]{display:none}.dev-panel.collapsed{display:none}
     .dev-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #5a2941;background:#1b0d19}.dev-head strong{font:700 13px Georgia,serif;color:#ffe1b2}.dev-head span{color:#82e9ff;font:10px ui-monospace,monospace}.dev-head button{margin-left:auto}.dev-panel button,.dev-panel select,.dev-panel input,.dev-panel textarea{border:1px solid #57354d;background:#100b13;color:#f3e9ef;border-radius:3px;font:inherit}.dev-panel button{padding:7px 9px;cursor:pointer}.dev-panel button:hover,.dev-panel button.active{border-color:#72e9ff;color:#fff;background:#281127}.dev-panel button.danger{border-color:#9d3958;color:#ff9cb8}.dev-panel button:disabled{opacity:.38;cursor:not-allowed}.dev-panel input,.dev-panel select{padding:7px;min-width:0}.dev-panel input[type=checkbox]{accent-color:#ff4f86}.dev-panel input[type=range]{padding:0}.dev-panel textarea{width:100%;min-height:180px;padding:9px;resize:vertical;font:10px/1.4 ui-monospace,monospace}
     .dev-tabs{display:flex;overflow:auto;border-bottom:1px solid #4e263c;background:#0c0910}.dev-tabs button{border:0;border-radius:0;border-right:1px solid #3e2232;padding:9px 10px;white-space:nowrap}.dev-tabs button.active{box-shadow:inset 0 -2px #57dcf7}.dev-content{overflow:auto;padding:12px}.dev-tab[hidden]{display:none}.dev-section{border:1px solid #3c2838;background:#0d0a10;margin-bottom:10px;padding:10px}.dev-section h3{margin:0 0 8px;color:#ffd58d;font:700 13px Georgia,serif}.dev-section p{margin:4px 0 9px;color:#bdaeb9}.dev-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.dev-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}.dev-field{display:grid;gap:4px}.dev-field label,.dev-label{font:9px ui-monospace,monospace;color:#bfa8b8;text-transform:uppercase;letter-spacing:.08em}.dev-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.dev-row>*{flex:1 1 auto}.dev-flags label{display:flex;align-items:center;gap:6px;padding:6px;border:1px solid #382534;background:#0a080d}.dev-flags label input{min-width:auto}.dev-footer{padding:8px 11px;border-top:1px solid #48293b;display:flex;justify-content:space-between;color:#9bbdc4;font:9px ui-monospace,monospace}.dev-asset-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-height:330px;overflow:auto}.dev-asset{padding:5px!important;display:grid;gap:4px;text-align:left}.dev-asset img{width:100%;aspect-ratio:1;object-fit:contain;background:#07060a;image-rendering:pixelated}.dev-asset span{font-size:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dev-status.good{color:#6affbf}.dev-status.bad{color:#ff7597}.dev-properties{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.dev-properties .wide{grid-column:1/-1}.dev-validation{white-space:pre-wrap;font:10px/1.45 ui-monospace,monospace;max-height:320px;overflow:auto}.dev-tool-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.dev-hint{color:#8ca4ae;font:9px ui-monospace,monospace}.dev-path-legend{display:flex;gap:12px;align-items:center;margin-top:8px;color:#d8cbd3;font:9px ui-monospace,monospace}.dev-path-legend span{display:flex;align-items:center;gap:5px}.dev-path-legend i{display:inline-block;width:12px;height:12px;border:1px solid #ffffff55}.dev-path-legend .path{background:#26eb68}.dev-path-legend .blocked{background:#ff304e}.dev-map-overlay{image-rendering:pixelated}.dev-toast{position:fixed;left:50%;bottom:20px;z-index:10030;transform:translateX(-50%);background:#100a12eF;border:1px solid #63e8ff;color:#fff;padding:10px 14px;box-shadow:0 12px 35px #000c;pointer-events:none}
-    @media(max-width:700px){.dev-panel{right:4px;top:42px;width:calc(100vw - 8px);height:calc(100vh - 46px)}.dev-indicator{right:4px;top:4px}.dev-grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}.dev-asset-grid{grid-template-columns:repeat(3,1fr)}}
+    @media(max-width:700px){.dev-panel{right:4px;top:42px;width:calc(100vw - 8px);height:calc(100vh - 46px)}.dev-indicator{right:6px;top:104px;bottom:auto;height:auto}.dev-grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}.dev-asset-grid{grid-template-columns:repeat(3,1fr)}}
   `;document.head.appendChild(style);}
   createInterface(){this.indicator=document.createElement("button");this.indicator.className="dev-indicator";this.indicator.hidden=true;this.indicator.innerHTML="<i></i>DEV MODE";document.body.appendChild(this.indicator);this.panel=document.createElement("aside");this.panel.className="dev-panel";this.panel.hidden=true;this.panel.innerHTML=this.panelTemplate();document.body.appendChild(this.panel);this.indicator.addEventListener("click",()=>{this.panelOpen=!this.panelOpen;this.panel.hidden=!this.panelOpen;this.savePreferences();});this.panel.addEventListener("click",event=>this.handleClick(event));this.panel.addEventListener("input",event=>this.handleInput(event));this.panel.addEventListener("change",event=>this.handleChange(event));this.populateStatic();}
   panelTemplate(){return`<header class="dev-head"><div><strong>Console da Voz</strong><br><span data-dev-engine>MOTOR —</span></div><button data-dev-collapse title="Recolher painel (F2)">—</button><button class="danger" data-dev-disable title="Desativar modo dev">×</button></header>
@@ -7481,7 +7640,7 @@ class DeveloperMode{
   resetEncounter(){const combat=this.context.combat;if(combat?.battleMode==="tower"&&combat.towerConfig)combat.startTowerEncounter(clone(combat.towerConfig));else if(combat?.region)combat.start(combat.region.id,combat.encounterType,combat.battle?.finalEnding);}
   towerInputs(){const value=selector=>this.panel.querySelector(selector).value,floorSeed=value("[data-dev-floor-seed]");return{seed:value("[data-dev-seed]")||"DEV-VOZ-PARTIDA",floor:Math.max(1,Math.floor(number(value("[data-dev-floor]"),1))),difficulty:Math.max(.5,number(value("[data-dev-difficulty]"),1)),overrides:{familyId:value("[data-dev-family]")||null,hybridId:value("[data-dev-hybrid]")||null,grammarId:value("[data-dev-grammar]")||null,mutationId:value("[data-dev-mutation]")||null,floorSeed:floorSeed===""?null:number(floorSeed)>>>0}};}
   async enterTower(){const state=this.context.getState(),input=this.towerInputs();state.tower.unlocked=true;state.tower.activeRun=this.context.createDevTowerRun(input);state.gameMode="world";await this.context.continueTowerRun(true);this.editor.ensureCurrentDraft();this.refreshAll();}
-  async regenerateTower(){if(this.context.getState().gameMode!=="tower")return this.enterTower();const run=this.context.getState().tower.activeRun,input=this.towerInputs();Object.assign(run,{seed:input.seed,floor:input.floor,difficulty:input.difficulty,floorSeed:null,playerPosition:null,explored:[],developerOverrides:input.overrides});await this.context.getEngine().enterFloor(run,{announce:true});this.editor.ensureTowerOriginal();this.refreshAll();}
+  async regenerateTower(){if(this.context.getState().gameMode!=="tower")return this.enterTower();const run=this.context.getState().tower.activeRun,input=this.towerInputs();Object.assign(run,{seed:input.seed,floor:input.floor,difficulty:input.difficulty,floorSeed:null,playerPosition:null,explored:[],clearedEncounters:[],openedChests:[],activatedAltars:[],activatedObjectives:[],completedEvents:[],currentObjective:null,developerOverrides:input.overrides});await this.context.getEngine().enterFloor(run,{announce:true});this.editor.ensureTowerOriginal();this.refreshAll();}
   resetCurrentMap(){if(this.editor.enabled)this.editor.reset();else if(this.context.getState().gameMode==="tower")this.regenerateTower();else this.context.transitionRegion(this.context.getState().regionIndex);}
   addXp(){this.context.addXp(this.context.getState(),number(this.panel.querySelector("[data-dev-xp]").value,1000));this.context.updateHud(true);}
   setLevel(){const state=this.context.getState(),target=Math.max(1,Math.floor(number(this.panel.querySelector("[data-dev-level]").value,1)));while(state.level<target)this.context.addXp(state,state.nextXp);if(state.level>target)state.level=target;this.context.updateHud(true);}
@@ -7659,24 +7818,40 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
   });
 
   function showScreen(id) {
+    if(id!=="exploration-screen") {
+      interactionPrompt.hidden=true;
+      towerFloorCard.hidden=true;
+    }
     currentScreen=id;
     screens.forEach((screen)=>screen.classList.toggle("active",screen.id===id));
     shell.dataset.screen=id.replace("-screen","");
     if(id==="exploration-screen")requestAnimationFrame(()=>resizeWorldCanvas());
   }
 
+  let loadingTimer, questTimer, floorTimer;
   function setLoading(active,label="",progress=0) {
-    if(active){loading.classList.remove("done");loadingLabel.textContent=label||"Carregando...";loadingBar.style.width=`${Math.max(4,progress*100)}%`;}
-    else {loadingBar.style.width="100%";setTimeout(()=>loading.classList.add("done"),180);}
+    if (!active) {
+      clearTimeout(loadingTimer);
+      loadingTimer=null;
+      loadingBar.style.width="100%";
+      loading.classList.add("done");
+      return;
+    }
+    // Short cache hits finish before the overlay appears.
+    if (loading.classList.contains("done") && !loadingTimer) {
+      loadingTimer=setTimeout(()=>loading.classList.remove("done"),380);
+    }
+    loadingLabel.textContent=label||"Carregando...";
+    loadingBar.style.width=`${Math.max(4,progress*100)}%`;
   }
 
   function toast(title,text="",type="") {
-    const node=document.createElement("div");node.className=`toast ${type}`;node.innerHTML=`<strong>${title}</strong>${text?`<br><span>${text}</span>`:""}`;toastLayer.appendChild(node);setTimeout(()=>node.remove(),4200);audio.ui();
+    const node=document.createElement("div");node.className=`toast ${type}`;node.innerHTML=`<strong>${title}</strong>${text?`<br><span>${text}</span>`:""}`;toastLayer.appendChild(node);while(toastLayer.childElementCount>2)toastLayer.firstElementChild.remove();setTimeout(()=>node.remove(),4200);audio.ui();
   }
 
   function showQuestUpdate(result) {
     if(!result)return;
-    const box=document.querySelector("#quest-toast");box.hidden=false;box.querySelector("strong").textContent=result.quest.title;box.querySelector("span").textContent=result.completed?"Concluída — recompensas recebidas":`${result.quest.progress}/${result.quest.goal} • ${result.quest.objective}`;setTimeout(()=>box.hidden=true,3600);
+    const box=document.querySelector("#quest-toast");box.hidden=false;box.querySelector("strong").textContent=result.quest.title;box.querySelector("span").textContent=result.completed?"Concluída — recompensas recebidas":`${result.quest.progress}/${result.quest.goal} • ${result.quest.objective}`;clearTimeout(questTimer);questTimer=setTimeout(()=>box.hidden=true,3600);
   }
 
   function applySettings() {
@@ -7763,6 +7938,16 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
     ["title-timbo","prologue-right"].forEach((id)=>{const node=document.getElementById(id);if(node)node.src=timbo;});
   }
 
+  function worldObjective(region) {
+    if(state.flags.decisionPending)return "Escolha sua prioridade com Eliara.";
+    const target=exploration.objectiveTarget();
+    if (!target) return region.objective;
+    if (target.type==="portal") return region.id===9 ? "Entre no templo para a escolha final." : `Atravesse o portal para ${REGIONS[region.id+1].name}.`;
+    if (target.type==="npc") return `Pergunte a ${target.label} sobre a região.`;
+    const step=["normal","miniboss","boss1","boss2"].indexOf(target.encounter)+1;
+    return `${step}/4 • Derrote ${target.displayName || target.label}`;
+  }
+
   function updateHud(force=false) {
     if(!state||state.flags?.draft)return;
     const now=performance.now();if(!force&&now-lastHudUpdate<180)return;lastHudUpdate=now;
@@ -7776,10 +7961,11 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
     document.querySelector("#hud-focus").textContent=`${Math.round(state.focus)} / ${maxFocus}`;
     document.querySelector("#hud-hp-bar").style.width=`${Math.min(100,state.hp/maxHp*100)}%`;
     document.querySelector("#hud-focus-bar").style.width=`${Math.min(100,state.focus/maxFocus*100)}%`;
-    const quest=state.quests.find((entry)=>entry.id===`main-${region.id}`);
     document.querySelector("#hud-chapter").textContent=inTower?`FERIDA PROCEDURAL • ANDAR ${state.tower.activeRun.floor}`:`COMANDO ${String(region.id+1).padStart(2,"0")} • ${region.command}`;
     document.querySelector("#hud-region").textContent=inTower?(floor?.family.name||"Torre da Carne"):region.name;
-    document.querySelector("#hud-objective").textContent=inTower?(floor?.objective.label||state.tower.activeRun.currentObjective?.label||"A torre está formando o objetivo."):quest?.status==="completed"?"Atravesse o portal da região":quest?.objective||region.objective;
+    const instruction=inTower ? (floor ? towerEngine.objectiveText() : "Preparando o andar…") : worldObjective(region);
+    const objectiveLabel=document.querySelector("#hud-objective");
+    if(objectiveLabel.textContent!==instruction) objectiveLabel.textContent=instruction;
     document.querySelector("#hud-fracture").textContent=state.fracture;
     document.querySelector("#link-fill").style.height=`${state.fracture}%`;
     document.querySelector("#hud-primes").textContent=`${state.primeCommands.length} / 10 comandos`;
@@ -7793,7 +7979,7 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
     if(towerBtn)towerBtn.dataset.badge=state.tower?.unlocked&&!state.tower?.seenIntro?"!":"";
 
     shell.classList.toggle("tower-mode",inTower);towerHud.hidden=!inTower;
-    if(inTower){const run=state.tower.activeRun,objective=floor?.objective||run.currentObjective,upgrades=(run.upgrades||[]).map((id)=>TOWER_RUN_UPGRADES.find((entry)=>entry.id===id)?.name).filter(Boolean);document.querySelector("#tower-hud-floor").textContent=`ANDAR ${run.floor}`;document.querySelector("#tower-hud-family").textContent=floor?.hybrid?`${floor.family.name} + ${floor.hybrid.name}`:floor?.family.name||"Memória em formação";document.querySelector("#tower-hud-objective").textContent=objective?`${objective.label}${objective.targets?` (${objective.progress||0}/${objective.targets}${objective.id==="explore"?"%":""})`:""}`:"Ouça a geometria.";document.querySelector("#tower-hud-seed").textContent=`SEMENTE ${run.seed}`;document.querySelector("#tower-hud-pulse").textContent=run.floor%10===0?"PULSO CRÍTICO":run.floor%5===0?"PULSO ALTO":run.floor>20?"PULSO CRESCENTE":"PULSO BAIXO";document.querySelector("#tower-hud-mutations").textContent=upgrades.length?upgrades.slice(0,2).join(" • "):"SEM MELHORIAS";document.querySelector("#tower-hud-currency").textContent=`${run.resources?.towerCurrency||0} CARNE DA VOZ`;}
+    if(inTower){const run=state.tower.activeRun,objective=floor?.objective||run.currentObjective,upgrades=(run.upgrades||[]).map((id)=>TOWER_RUN_UPGRADES.find((entry)=>entry.id===id)?.name).filter(Boolean);document.querySelector("#tower-hud-floor").textContent=`ANDAR ${run.floor}`;document.querySelector("#tower-hud-family").textContent=floor?.hybrid?`${floor.family.name} + ${floor.hybrid.name}`:floor?.family.name||"Memória em formação";document.querySelector("#tower-hud-objective").textContent=instruction;document.querySelector("#tower-hud-seed").textContent=`SEMENTE ${run.seed}`;document.querySelector("#tower-hud-pulse").textContent=run.floor%10===0?"PULSO CRÍTICO":run.floor%5===0?"PULSO ALTO":run.floor>20?"PULSO CRESCENTE":"PULSO BAIXO";document.querySelector("#tower-hud-mutations").textContent=upgrades.length?upgrades.slice(0,2).join(" • "):"SEM MELHORIAS";document.querySelector("#tower-hud-currency").textContent=`${run.resources?.towerCurrency||0} CARNE DA VOZ`;}
   }
 
   function setWeather() {
@@ -7923,10 +8109,12 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
 
   async function beginGame(firstTime=false) {
     developerMode?.onStateChanged?.();
+    state.flags.decisionPending=firstTime;
     setTheme();applySettings();showScreen("exploration-screen");setWeather();
     if(state.gameMode==="tower"&&state.tower?.activeRun){exploration.stop();await towerEngine.enterFloor(state.tower.activeRun,{announce:true});updateHud(true);}
-    else{state.gameMode="world";towerEngine.deactivate();exploration.start();await exploration.loadRegion(state.regionIndex,true);locationAnnouncement();updateHud(true);}
+    else{state.gameMode="world";towerEngine.deactivate();exploration.start();await exploration.loadRegion(state.regionIndex,true,!firstTime);locationAnnouncement();updateHud(true);}
     if(firstTime){
+      exploration.stop();
       if(!Array.isArray(state.arrivedRegions))state.arrivedRegions=[];
       state.arrivedRegions.push("frostrim");
       const route=ROUTES[state.route],rival=ROUTES[route.rivalRoute];
@@ -7940,7 +8128,14 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
         {label:"“Primeiro, tomamos o Comando.”",value:"power",description:"Dagra respeitará a objetividade (+6 Lealdade)."}
       ],`opening-${state.route}`);
       if(choice==="care")state.companions.eliara.loyalty+=6;else state.companions.dagra.loyalty+=6;
-      state.flags.tutorialComplete=true;saveGame(state,"auto");toast("Jornada iniciada","Aproxime-se de Maela e pressione E — ou clique no chão para caminhar.","good");
+      state.flags.decisionPending=false;
+      state.flags.openingPriority=choice;
+      state.flags.tutorialComplete=true;
+      exploration.buildEntities();
+      updateHud(true);
+      exploration.resume();
+      saveGame(state,"auto");
+      toast("Jornada iniciada","Toque no objetivo para caminhar. Use E ou o botão de ação ao chegar.","good");
     }
   }
 
@@ -7955,12 +8150,15 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
     if(!state||!state.flags?.draft){state=createNewState("lucas");state.flags.draft=true;}state.settings=loadSettings();ui.open(tab);
   }
 
-  function pauseGame(tab="status") { if(currentScreen!=="exploration-screen")return;activeEngine().stop();ui.open(tab); }
+  function pauseGame(tab="status") { if(currentScreen!=="exploration-screen"||transitioning||!modalLayer.hidden||!dialogueLayer.hidden||activeEngine().paused)return;activeEngine().stop();ui.open(tab); }
 
   function showInteractionPrompt(entity) {
     if(!entity){interactionPrompt.hidden=true;return;}
     const labels={npc:"Conversar",chest:"Abrir tesouro",altar:"Ler a memória",portal:"Atravessar",tower:"Entrar na Torre da Carne",entrance:"Voltar à entrada",exit:entity.locked?"A saída está selada":"Subir ao próximo andar",encounter:"Enfrentar",rest:"Repousar",event:"Ouvir a memória",choice:"Escolher uma memória",valve:"Ativar válvula",node:"Romper o nó",echo:"Libertar o eco",memory:"Carregar a memória",key:"Tomar a chave viva",rune:"Tocar a runa","living-altar":"Despertar o altar"};
     if(entity.type==="encounter"&&entity.locked)labels.encounter="O caminho está selado";
+    if(entity.type==="npc")labels.npc=`Conversar com ${entity.label}`;
+    if(entity.type==="rune")labels.rune=`Tocar a runa ${["I","II","III"][entity.index]}`;
+    if(entity.type==="valve" && towerEngine.floor?.objective.id==="disable")labels.valve=`Regular pressão • ${entity.label}`;
     interactionPrompt.querySelector("span").textContent=labels[entity.type]||"Interagir";interactionPrompt.hidden=false;
   }
 
@@ -8004,7 +8202,7 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
     ],`npc-${region.key}`);
     if(action==="talk"){
       if(!already){
-        state.talkedNpcs.push(region.key);showQuestUpdate(updateQuest(state,`companion-${region.id}`,1));
+        state.talkedNpcs.push(region.key);exploration.buildEntities();updateHud(true);showQuestUpdate(updateQuest(state,`companion-${region.id}`,1));
         const id=region.id%2?"dagra":"eliara";state.companions[id].loyalty=Math.min(100,state.companions[id].loyalty+8);
         saveGame(state,"auto");
       }
@@ -8061,7 +8259,7 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
 
   async function continueTowerRun(announce=true) {
     const run=state.tower.activeRun;if(!run)return startNewTowerRun();if(state.gameMode!=="tower"){state.tower.returnRegionIndex=state.regionIndex;state.tower.returnPosition={...state.position};run.worldVitals={hp:state.hp,focus:state.focus,authority:state.authority,companions:{eliara:state.companions.eliara.hp,dagra:state.companions.dagra.hp}};state.hp=Math.max(1,run.hp);state.focus=Math.max(0,run.focus);state.authority=Math.max(0,run.authority);if(run.companionHp){state.companions.eliara.hp=Math.max(1,run.companionHp.eliara);state.companions.dagra.hp=Math.max(1,run.companionHp.dagra);}}state.gameMode="tower";exploration.stop();showScreen("exploration-screen");setWeather();
-    if(towerEngine.floor?.floorSeed===run.floorSeed){towerEngine.resume();updateHud(true);}else await towerEngine.enterFloor(run,{announce});saveGame(state,"auto");
+    if(towerEngine.floor?.floorSeed===run.floorSeed && towerEngine.floor.floor===run.floor && towerEngine.loadedRun===run){state.position={...towerEngine.position};towerEngine.resume();updateHud(true);}else await towerEngine.enterFloor(run,{announce});saveGame(state,"auto");
   }
 
   function restoreTowerEntryVitals(run) {const vitals=run?.worldVitals||run?.entryVitals;if(!vitals)return;state.hp=Math.max(1,Number(vitals.hp)||state.maxHp);state.focus=Math.max(0,Number(vitals.focus)||state.maxFocus);state.authority=Math.max(0,Number(vitals.authority)||state.maxAuthority);if(vitals.companions){state.companions.eliara.hp=Math.max(1,Number(vitals.companions.eliara)||state.companions.eliara.maxHp);state.companions.dagra.hp=Math.max(1,Number(vitals.companions.dagra)||state.companions.dagra.maxHp);}}
@@ -8074,16 +8272,75 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
   }
 
   async function returnToWorld() {
-    const run=state.tower.activeRun;if(run&&state.gameMode==="tower"){towerEngine.syncRun();restoreTowerEntryVitals(run);}state.gameMode="world";towerEngine.deactivate();state.regionIndex=state.tower.returnRegionIndex??state.regionIndex;if(state.tower.returnPosition)state.position={...state.tower.returnPosition};showScreen("exploration-screen");setWeather();exploration.start();await exploration.loadRegion(state.regionIndex,false);state.position=state.tower.returnPosition?{...state.tower.returnPosition}:exploration.findSafeSpawn(state.regionIndex);updateHud(true);saveGame(state,"auto");exploration.resume();toast("Retorno estabilizado",`A incursão ${state.tower.activeRun?"permanece salva":"foi encerrada"}.`,"good");
+    const run=state.tower.activeRun;if(run&&state.gameMode==="tower"){towerEngine.syncRun();restoreTowerEntryVitals(run);}state.gameMode="world";towerEngine.deactivate();state.regionIndex=state.tower.returnRegionIndex??state.regionIndex;if(state.tower.returnPosition)state.position={...state.tower.returnPosition};showScreen("exploration-screen");setWeather();exploration.start();await exploration.loadRegion(state.regionIndex,false,true);updateHud(true);saveGame(state,"auto");exploration.resume();toast("Retorno estabilizado",`A incursão ${state.tower.activeRun?"permanece salva":"foi encerrada"}.`,"good");
   }
 
-  function showTowerFloorCard(floor) {towerFloorCard.querySelector("strong").textContent=`ANDAR ${floor.floor}`;towerFloorCard.querySelector("span").textContent=floor.hybrid?`${floor.family.name} / ${floor.hybrid.name} • ${floor.grammar.name}`:`${floor.family.name} • ${floor.grammar.name}`;towerFloorCard.querySelector("p").textContent=floor.whisper;towerFloorCard.hidden=false;towerFloorCard.style.animation="none";void towerFloorCard.offsetWidth;towerFloorCard.style.animation="";setTimeout(()=>{towerFloorCard.hidden=true;},4300);if(floor.floor%10===0){audio.towerPulse?.(true);toast("Órgão maior detectado",`O andar ${floor.floor} está defendendo uma memória permanente.`,"bad");}}
+  function showTowerFloorCard(floor) {towerFloorCard.querySelector("strong").textContent=`ANDAR ${floor.floor}`;towerFloorCard.querySelector("span").textContent=floor.hybrid?`${floor.family.name} / ${floor.hybrid.name} • ${floor.grammar.name}`:`${floor.family.name} • ${floor.grammar.name}`;towerFloorCard.querySelector("p").textContent=floor.whisper;towerFloorCard.hidden=false;towerFloorCard.style.animation="none";void towerFloorCard.offsetWidth;towerFloorCard.style.animation="";clearTimeout(floorTimer);floorTimer=setTimeout(()=>{towerFloorCard.hidden=true;},2300);if(floor.floor%10===0){audio.towerPulse?.(true);toast("Órgão maior detectado",`O andar ${floor.floor} está defendendo uma memória permanente.`,"bad");}}
 
-  function handleTowerObjective(result) {if(result.reset)return toast("Sequência recusada","As runas apagaram o comando e exigem a ordem inicial.","bad");const objective=result.objective;if(result.completed||objective?.completed){toast("Objetivo concluído",`${objective.label} A saída abriu os olhos.`,"good");saveGame(state,"auto");}else if(objective)toast(objective.verb,`${objective.progress}/${objective.targets} concluído.`,"good");updateHud(true);}
+  function handleTowerObjective({reset,objective}) {
+    updateHud(true);
+    if(reset) {
+      saveGame(state,"auto");
+      toast("Ordem incorreta",towerEngine.objectiveText(),"bad");
+    } else if(objective.completed) {
+      toast("Objetivo concluído",towerEngine.objectiveText(),"good");
+      saveGame(state,"auto");
+    } else if(objective.id==="runes") {
+      toast("Runa ativada",towerEngine.objectiveText(),"good");
+    }
+  }
+
+  function regulatePressure(entity) {
+    // Mirrored five-move puzzles. Only legal adjustments consume a move.
+    const second=entity.index===1;
+    const [initial,goal,rise,fall]=second?[8,3,2,3]:[2,7,3,2];
+    let value=initial, moves=0;
+    interactionPrompt.hidden=true;
+    modalLayer.hidden=false;
+    modalLayer.innerHTML=`<section class="pressure-panel" role="dialog" aria-modal="true" aria-labelledby="pressure-title">
+      <small>TORRE DA CARNE · VÁLVULA ${second?"II":"I"}</small>
+      <h2 id="pressure-title">Equilibre a pressão</h2>
+      <p>Chegue a <b>${goal}</b> em até 5 ajustes.<br>Mantenha a pressão entre 0 e 9.</p>
+      <div class="pressure-scale" aria-hidden="true">${Array.from({length:10},(_,i)=>`<span class="${i===goal?"goal":""}">${i}</span>`).join("")}</div>
+      <p role="status"></p>
+      <div class="pressure-actions"><button class="primary-button">Injetar +${rise}</button><button class="primary-button">Aliviar −${fall}</button></div>
+      <div class="pressure-actions"><button class="text-button">Reiniciar</button><button class="text-button">Voltar</button></div>
+    </section>`;
+    const [up,down,retry,back]=modalLayer.querySelectorAll("button");
+    const refresh=()=>{
+      modalLayer.querySelectorAll(".pressure-scale span").forEach((el,i)=>el.classList.toggle("current",i===value));
+      up.disabled=moves===5 || value+rise>9;
+      down.disabled=moves===5 || value<fall;
+      modalLayer.querySelector('[role="status"]').textContent=moves===5 ?
+        `Pressão ${value}. Reinicie e tente ${second?"aliviar":"injetar"} três vezes e ${second?"injetar":"aliviar"} duas.` :
+        `Pressão ${value} • Meta ${goal} • Ajustes ${moves}/5`;
+    };
+    const escape=event=>{if(event.key==="Escape"){event.stopImmediatePropagation();finish(false);}};
+    const finish=solved=>{
+      window.removeEventListener("keydown",escape,true);
+      modalLayer.hidden=true;
+      modalLayer.innerHTML="";
+      if(solved) towerEngine.collect(entity);
+      else showInteractionPrompt(entity);
+      towerEngine.resume();
+    };
+    const adjust=delta=>{
+      value+=delta; moves++;
+      if(value===goal)finish(true);else refresh();
+    };
+    up.onclick=()=>adjust(rise);
+    down.onclick=()=>adjust(-fall);
+    retry.onclick=()=>{value=initial;moves=0;refresh();};
+    back.onclick=()=>finish(false);
+    window.addEventListener("keydown",escape,true);
+    refresh();
+    (second?down:up).focus();
+  }
 
   async function handleTowerInteraction(entity,floor) {
     const run=state.tower.activeRun;if(!run)return;
-    if(entity.type==="locked-exit")return toast("A saída ainda está cicatrizada",floor.objective.label,"bad");
+    if(entity.type==="pressure")return regulatePressure(entity.source);
+    if(entity.type==="locked-exit")return toast("Saída selada",towerEngine.objectiveText(),"bad");
     const roll=hashString(`${floor.seed}|${entity.id}`);
     if(entity.type==="chest"){
       const rare=Number(state.tower.permanentUpgrades["salas-raras"]||0),ecos=Math.round((26+floor.floor*3+(roll%31))*(1+rare*.08)),hybridBonus=floor.hybrid&&state.tower.permanentUpgrades.hibridos?2:0,carne=towerCurrencyGain(1+(roll%3)+(floor.floor%10===0?2:0)+hybridBonus),material=1+(roll%2)+(rare>=3?1:0);state.currency+=ecos;run.resources.ecos+=ecos;run.resources.towerCurrency+=carne;run.resources.materials+=material;state.materials[REGIONS[floor.familyIndex].key]+=material;if(roll%Math.max(2,4-rare)===0)addInventory(state,roll%8===0?"remedy":roll%2?"focus":"potion",1);audio.reward?.();toast("Tesouro digerido",`${ecos} Ecos • ${carne} Carne da Voz • ${material} ${REGIONS[floor.familyIndex].material}`,"good");
@@ -8115,10 +8372,19 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
         const carne=towerCurrencyGain(3+floor.floor%3);run.resources.towerCurrency+=carne;state.resonance=Math.min(100,state.resonance+2);
         toast("Memória consumida",`${carne} Carne da Voz aderiu à incursão.`,"good");
       }
+      if(entity.type==="choice"){
+        run.completedEvents.push(entity.id);
+        entity.hidden=true;
+        towerEngine.nearEntity=null;
+        showInteractionPrompt(null);
+        towerEngine.advanceObjective(entity);
+      }
       towerEngine.resume();
     }else if(entity.type==="living-altar"){
       const carne=towerCurrencyGain(2+Math.floor(floor.floor/10));run.resources.towerCurrency+=carne;const codex=`altar-${floor.family.id}-${floor.floor}`;if(!state.tower.codexEntries.includes(codex))state.tower.codexEntries.push(codex);audio.reward?.();toast("Altar desperto",`${carne} Carne da Voz • memória registrada.`,"good");
-    }else if(["valve","node","echo","memory","key","rune"].includes(entity.type)){const labels={valve:"Válvula orgânica ativada",node:"Nó de comando rompido",echo:"Eco libertado",memory:"Memória frágil preservada",key:"Chave viva encontrada",rune:"Runa reconhecida"};toast(labels[entity.type],floor.objective.completed?"A saída respondeu ao objetivo.":`${floor.objective.progress}/${floor.objective.targets} concluído.`,"good");}
+    }else if(!floor.objective.completed && ["valve","node"].includes(entity.type)){
+      toast(floor.objective.id==="disable"?"Pressão estabilizada":floor.objective.verb,towerEngine.objectiveText(),"good");
+    }
     towerEngine.syncRun();saveGame(state,"auto");updateHud(true);
   }
 
@@ -8149,11 +8415,36 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
 
   async function chooseTowerUpgrade() {
     const run=state.tower.activeRun,count=3+Math.min(2,Number(state.tower.permanentUpgrades["escolha-extra"]||0)),start=hashString(`${run.seed}|recompensa|${run.floor}`)%TOWER_RUN_UPGRADES.length,options=[];for(let index=0;options.length<count;index++){const upgrade=TOWER_RUN_UPGRADES[(start+index*5)%TOWER_RUN_UPGRADES.length];if(!options.includes(upgrade))options.push(upgrade);}
-    return new Promise((resolve)=>{modalLayer.hidden=false;modalLayer.innerHTML=`<section class="tower-reward-modal" role="dialog" aria-modal="true" aria-label="Escolha uma mutação temporária"><header><small>A TORRE OFERECE RESPOSTAS</small><h2>Escolha uma mutação para esta incursão</h2><p>A melhoria desaparece quando a incursão terminar.</p></header><div class="tower-reward-grid">${options.map((upgrade)=>`<button data-run-upgrade="${upgrade.id}"><i aria-hidden="true"></i><small>MUTAÇÃO TEMPORÁRIA</small><strong>${upgrade.name}</strong><span>${upgrade.description}</span></button>`).join("")}</div></section>`;modalLayer.querySelectorAll("[data-run-upgrade]").forEach((button)=>button.addEventListener("click",()=>{run.upgrades.push(button.dataset.runUpgrade);audio.reward?.();modalLayer.hidden=true;modalLayer.innerHTML="";towerEngine.syncRun();saveGame(state,"auto");resolve(button.dataset.runUpgrade);}));});
+    return new Promise((resolve)=>{modalLayer.hidden=false;modalLayer.innerHTML=`<section class="tower-reward-modal" role="dialog" aria-modal="true" aria-label="Escolha uma mutação temporária"><header><small>A TORRE OFERECE RESPOSTAS</small><h2>Escolha uma mutação para esta incursão</h2><p>A melhoria desaparece quando a incursão terminar.</p></header><div class="tower-reward-grid">${options.map((upgrade)=>`<button data-run-upgrade="${upgrade.id}"><i aria-hidden="true"></i><small>MUTAÇÃO TEMPORÁRIA</small><strong>${upgrade.name}</strong><span>${upgrade.description}</span></button>`).join("")}</div></section>`;modalLayer.querySelectorAll("[data-run-upgrade]").forEach((button)=>button.addEventListener("click",()=>{run.upgrades.push(button.dataset.runUpgrade);towerEngine.floor.objective.upgradeClaimed=true;audio.reward?.();modalLayer.hidden=true;modalLayer.innerHTML="";towerEngine.syncRun();saveGame(state,"auto");resolve(button.dataset.runUpgrade);}));});
   }
 
   async function advanceTowerFloor(floor) {
-    const run=state.tower.activeRun;if(!run||!floor.objective.completed)return;run.resources.towerCurrency+=towerCurrencyGain(1+Math.floor(floor.floor/10));state.tower.bestFloor=Math.max(state.tower.bestFloor,floor.floor);if(floor.floor%10===0){const entry=`orgao-maior-${floor.floor}`;if(!state.tower.codexEntries.includes(entry))state.tower.codexEntries.push(entry);}towerEngine.syncRun();saveGame(state,"auto");if(floor.floor%3===0)await chooseTowerUpgrade();run.floor+=1;run.floorSeed=null;run.playerPosition=null;run.clearedEncounters=[];run.openedChests=[];run.activatedAltars=[];run.completedEvents=[];run.activatedObjectives=[];run.explored=[];run.currentObjective=null;delete run.pendingEncounter;saveGame(state,"auto");fade.classList.add("tower-transition");await new Promise((resolve)=>setTimeout(resolve,state.settings.reducedMotion?40:620));await towerEngine.enterFloor(run,{announce:true});fade.classList.remove("tower-transition");updateHud(true);saveGame(state,"auto");
+    const run=state.tower.activeRun;if(!run||!floor.objective.completed||transitioning)return;
+    transitioning=true;
+    interactionPrompt.hidden=true;
+    towerFloorCard.hidden=true;
+    try {
+      const bonus=floor.objective.id==="escape" && (floor.objective.remaining??45)>0;
+      if (!floor.objective.rewardClaimed) {
+        run.resources.towerCurrency+=towerCurrencyGain(1+Math.floor(floor.floor/10))+(bonus?3:0);
+        floor.objective.rewardClaimed=true;
+        if(bonus)toast("Fuga rápida","+3 Carne da Voz","good");
+      }
+      state.tower.bestFloor=Math.max(state.tower.bestFloor,floor.floor);
+      if(floor.floor%10===0){const entry=`orgao-maior-${floor.floor}`;if(!state.tower.codexEntries.includes(entry))state.tower.codexEntries.push(entry);}
+      towerEngine.syncRun();
+      saveGame(state,"auto");
+      if(floor.floor%3===0&&!floor.objective.upgradeClaimed)await chooseTowerUpgrade();
+      Object.assign(run,{floor:run.floor+1,floorSeed:null,playerPosition:null,clearedEncounters:[],
+        openedChests:[],activatedAltars:[],completedEvents:[],activatedObjectives:[],explored:[],currentObjective:null});
+      delete run.pendingEncounter;
+      saveGame(state,"auto");
+      await towerEngine.enterFloor(run,{announce:false});
+      updateHud(true);saveGame(state,"auto");
+    } finally {
+      transitioning=false;
+      setLoading(false);
+    }
   }
 
   function handleTowerDefeat() {
@@ -8205,7 +8496,9 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
       if(region.id===0)addInventory(state,"relic_prime",1);
     }
     if(!towerWasUnlocked&&(state.primeCommands.length>=1||state.ngPlus)){state.tower.unlocked=true;toast("A Torre da Carne despertou","Uma nova ferida apareceu no mapa-múndi e nas regiões descobertas.","bad");}
-    saveGame(state,"auto");showScreen("exploration-screen");setWeather();await exploration.loadRegion(region.id,false);updateHud(true);
+    saveGame(state,"auto");showScreen("exploration-screen");setWeather();exploration.buildEntities();
+    audio.startAmbient(region.id);
+    updateHud(true);
     if(type==="boss2")await resolveRegion(region);else{toast("Vitória registrada",`${result.xp} EXP • ${result.currency} Ecos • ${materialGain} ${region.material}`,"good");exploration.resume();}
   }
 
@@ -8236,8 +8529,9 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
 
   async function transitionRegion(index) {
     if(transitioning||!state.discoveredRegions.includes(index))return;
+    if(index===state.regionIndex && state.gameMode==="world")return exploration.resume();
     transitioning=true;state.gameMode="world";towerEngine.deactivate();exploration.stop();fade.classList.add("on");
-    await new Promise((r)=>setTimeout(r,430));
+    if(!state.settings.reducedMotion)await new Promise(r=>setTimeout(r,140));
     state.regionIndex=index;showScreen("exploration-screen");setWeather();
     await exploration.loadRegion(index,true);locationAnnouncement();saveGame(state,"auto");
     fade.classList.remove("on");transitioning=false;exploration.resume();
@@ -8297,6 +8591,16 @@ function createDeveloperMode(context){const existing=globalThis.__VOZ_DEV__;if(e
     document.querySelector('[data-action="back-title"]').addEventListener("click",()=>showTitle());
     document.querySelector('[data-action="pause"]').addEventListener("click",()=>pauseGame("status"));
     document.querySelectorAll(".game-toolbar [data-menu]").forEach((button)=>button.addEventListener("click",()=>pauseGame(button.dataset.menu)));
+    document.querySelector("#follow-guide").addEventListener("click",()=>{
+      const engine=activeEngine();
+      if(engine.paused||transitioning||!modalLayer.hidden||!dialogueLayer.hidden)return;
+      const goal=engine.objectiveTarget();
+      if(!goal)return;
+      if(goal===engine.nearEntity){interactionPrompt.focus();return;}
+      engine.setClickTarget(goal);
+      if(!engine.target)toast("Sem passagem","Aproxime-se por outro caminho.","bad");
+      else worldCanvas.focus();
+    });
     const interactBtn=document.querySelector('[data-action="interact"]');interactBtn.addEventListener("click",()=>activeEngine().interact());interactBtn.addEventListener("contextmenu",(event)=>event.preventDefault());
     interactionPrompt.addEventListener("click",()=>{if(!interactionPrompt.hidden)activeEngine().interact();});
     const run=document.querySelector('[data-action="run"]');const releaseSprint=()=>{run.classList.remove("active");run.setAttribute("aria-pressed","false");exploration.setSprint(false);towerEngine.setSprint(false);};run.addEventListener("pointerdown",(event)=>{event.preventDefault();try{run.setPointerCapture?.(event.pointerId);}catch{}run.classList.add("active");run.setAttribute("aria-pressed","true");activeEngine().setSprint(true);});["pointerup","pointercancel","lostpointercapture"].forEach((type)=>run.addEventListener(type,releaseSprint));run.addEventListener("contextmenu",(event)=>event.preventDefault());

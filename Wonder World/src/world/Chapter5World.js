@@ -1,3 +1,4 @@
+import { wouldCrowd } from "../systems/EnemyNavigation.js";
 import { buildConnectedLayout, buildRamp, section } from "./ConnectedLayout.js";
 import { StoryDialogue } from "../systems/StoryDialogue.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -15,7 +16,7 @@ import { Ray } from "@babylonjs/core/Culling/ray";
 import { NoiseSystem } from "../systems/NoiseSystem.js";
 import { JesseSystem } from "../entities/JesseSystem.js";
 import { NoahCompanion } from "../entities/NoahCompanion.js";
-import { addContactShadow, addMannequinFracture, fittedMesh, mannequinHead, mannequinTorso, sculpt, taperedLimb } from "../entities/HorrorMesh.js";
+import { joinDetails, addContactShadow, addMannequinFracture, fittedMesh, mannequinHead, mannequinTorso, sculpt, taperedLimb } from "../entities/HorrorMesh.js";
 export const CHAPTER5_ITEMS = {
     childhoodToken: { id: "childhoodToken", name: "Ficha infantil", description: "Uma ficha azul com as iniciais do protagonista e marcas de dentes." },
     archiveReel: { id: "archiveReel", name: "Rolo de prova", description: "Filme resgatado dos arquivos durante o incêndio." },
@@ -36,7 +37,7 @@ export class Chapter5World {
         mannequinTransit: new Vector3(0, 0.12, 1772),
         finalJesse: new Vector3(0, 0.12, 1832),
         burningArchives: new Vector3(0, 0.12, 1892),
-        bridge: new Vector3(0, 8.2, 1950),
+        bridge: new Vector3(0, 0.12, 1923.5),
         finalExit: new Vector3(0, 0.12, 2018),
         authorities: new Vector3(0, 0.12, 2075)
     };
@@ -149,7 +150,7 @@ export class Chapter5World {
                 this.jesseRespawnPosition = this.player.collider.position.clone();
                 this.callbacks.onCheckpoint(`chapter5-jesse-${index}`);
             },
-            isPathObstructed: (from, to) => this.pathObstructed(from, to)
+            isPathObstructed: (from, to) => this.pathObstructed(from.add(new Vector3(0, 1, 0)), to.add(new Vector3(0, 1, 0)))
         });
     }
     build() {
@@ -230,6 +231,11 @@ export class Chapter5World {
         this.applyPersistentVisualState();
         const destination = (save.jesseChaseActive ? savedPosition : undefined) ?? this.destinationForCheckpoint(checkpoint);
         this.player.teleport(destination, 0);
+        if (this.phase === "bridge") {
+            this.resetBridge();
+            this.noah.teleport(this.checkpoints.bridge.add(new Vector3(1.2, 0, -1)));
+            this.noah.setFollow();
+        }
         this.player.setEnabled(true);
         if (save.jesseChaseActive)
             this.startFinalJesseChase(Math.max(0, save.jesseCheckpoint), true);
@@ -332,6 +338,17 @@ export class Chapter5World {
                 pending.push(meshPoint("archive-core-console", this.checkpoints.archiveCore));
             return nearest(pending, this.checkpoints.memoryLab);
         }
+        if (objectiveId === "escape-collapse")
+            return this.doors.find(d => d.mesh === this.cooperativeDoor)?.open ? new Vector3(0, .12, 1696) : this.noahHeavyHandle.position.clone();
+        if (objectiveId === "body-return") return this.bodyBeam.position.clone();
+        if (objectiveId === "escape-mannequin") return new Vector3(0, .12, 1759);
+        if (objectiveId === "mannequin-return") return new Vector3(0, .12, 1812);
+        if (objectiveId === "final-jesse") return this.escapeSegment >= 5
+            ? this.sacrificeGate.position.clone() : meshPoint("final-blast-door-control", this.checkpoints.finalJesse);
+        if (objectiveId === "burning-archives") return new Vector3(0, .12, 1925);
+        if (objectiveId === "maintenance-bridge")
+            return player.z < BRIDGE_START - 1 ? new Vector3(0, BRIDGE_DECK_Y, BRIDGE_START)
+                : new Vector3(0, BRIDGE_DECK_Y, BRIDGE_END + 1.8);
         if (objectiveId === "synchronized-exit")
             return this.playerReaderReady ? meshPoint("final-noah-reader", this.checkpoints.finalExit) : meshPoint("final-player-reader", this.checkpoints.finalExit);
         return null;
@@ -549,20 +566,32 @@ export class Chapter5World {
                 light.range = 14;
             }
         }
-        for (let index = 0; index < 18; index += 1) {
+        for (let index = 0; index < 16; index += 1) {
             const pipe = MeshBuilder.CreateCylinder(`archive-overhead-pipe-${index}`, { height: 20, diameter: 0.22 + (index % 3) * 0.08, tessellation: 8 }, this.scene);
             pipe.parent = this.root;
-            pipe.position = new Vector3(index % 2 ? -3.2 : 3.2, 4.5 + (index % 3) * 0.35, 1490 + index * 29);
+            const zPipe = 1490 + index * 28;
+            const roof = Math.min(...ranges.filter(([, a, b]) => a < zPipe + 10 && b > zPipe - 10).map(r => r[4]));
+            pipe.position = new Vector3(index % 2 ? -3.2 : 3.2, roof - .28, zPipe);
             pipe.rotation.x = Math.PI / 2;
             pipe.material = this.materials.get("metal", index % 5);
             pipe.isPickable = false;
         }
-        for (let index = 0; index < 24; index += 1) {
+        ranges.forEach(([name, start, end, width], index) => {
+            if (end - start < 10 || name.startsWith("bridge-")) return;
             const sign = this.createArchiveSign(index);
-            sign.position = new Vector3(index % 2 ? -4.05 : 4.05, 2.2, 1490 + index * 21);
-            sign.rotation.y = index % 2 ? Math.PI / 2 : -Math.PI / 2;
+            const side = index % 2 ? -1 : 1;
+            sign.position.set(side * (width / 2 - .19), 2.2, (start + end) / 2);
+            sign.rotation.y = side * Math.PI / 2;
             sign.parent = this.root;
-        }
+        });
+    }
+    supportAt(mesh, width, depth, top) {
+        const stand = MeshBuilder.CreateBox(mesh.name + "-stand", {width, height: top, depth}, this.scene);
+        stand.position.set(mesh.position.x, top / 2, mesh.position.z);
+        stand.parent = this.root;
+        stand.material = this.materials.get("metal", 28);
+        stand.checkCollisions = true;
+        stand.isPickable = false;
     }
     createProofOfLifeSequence() {
         this.proofBarrier = MeshBuilder.CreateBox("proof-barrier", { width: 7.5, height: 3.7, depth: 0.45 }, this.scene);
@@ -672,6 +701,7 @@ export class Chapter5World {
             mesh.parent = this.root;
             mesh.position = positions[index] ?? new Vector3(0, 1, 1570 + index * 2);
             mesh.material = this.materials.get("wood", 80 + index);
+            this.supportAt(mesh, 1.95, 1.38, mesh.position.y - .08);
             const record = { ...definition, mesh };
             this.archiveRecords.push(record);
             this.interaction.register(mesh, {
@@ -679,19 +709,34 @@ export class Chapter5World {
                 onInteract: () => this.readArchiveRecord(record)
             });
         });
-        for (let shelfIndex = 0; shelfIndex < 14; shelfIndex += 1) {
+        for (let shelfIndex = 0; shelfIndex < 10; shelfIndex += 1) {
             const shelf = MeshBuilder.CreateBox(`archive-shelf-${shelfIndex}`, { width: 1.2, height: 4.2, depth: 7 }, this.scene);
             shelf.parent = this.root;
             shelf.position = new Vector3((shelfIndex % 2 ? -1 : 1) * (8 + (shelfIndex % 3) * 3.3), 2.1, 1552 + Math.floor(shelfIndex / 2) * 7.4);
             shelf.material = this.materials.get("metal", 20 + shelfIndex % 3);
             shelf.checkCollisions = true;
-            for (let boxIndex = 0; boxIndex < 8; boxIndex += 1) {
-                const box = MeshBuilder.CreateBox(`archive-box-${shelfIndex}-${boxIndex}`, { width: 0.75, height: 0.55, depth: 0.9 }, this.scene);
-                box.parent = shelf;
-                box.position = new Vector3(0, -1.55 + (boxIndex % 4) * 0.95, -2.4 + Math.floor(boxIndex / 4) * 4.8);
-                box.material = this.materials.get("wood", shelfIndex + boxIndex);
-                box.isPickable = false;
+            // Keep one solid collider and build an open rack around the files.
+            shelf.visibility = 0;
+            shelf.isPickable = false;
+            const boards = [];
+            for (const end of [-3.44, 0, 3.44]) {
+                const upright = MeshBuilder.CreateBox("archive-upright", {width:1.18, height:4.2, depth:.09}, this.scene);
+                upright.position.z = end;
+                boards.push(upright);
             }
+            for (let level = 0; level <= 4; level++) {
+                const board = MeshBuilder.CreateBox("archive-board", {width:1.2, height:.085, depth:6.96}, this.scene);
+                board.position.y = -1.85 + level * .95;
+                boards.push(board);
+            }
+            joinDetails(shelf.name + "-frame", boards, shelf, shelf.material);
+            const files = [];
+            for (let boxIndex = 0; boxIndex < 16; boxIndex += 1) {
+                const box = MeshBuilder.CreateBox(`archive-box-${shelfIndex}-${boxIndex}`, { width: 0.75, height: 0.55, depth: 0.9 }, this.scene);
+                box.position.set(.06 * ((boxIndex % 3) - 1), -1.5325 + (boxIndex % 4) * .95, [-2.6,-1.35,1.35,2.6][Math.floor(boxIndex / 4)]);
+                files.push(box);
+            }
+            joinDetails(shelf.name + "-files", files, shelf, this.materials.get("wood", shelfIndex));
         }
     }
     createMemoryTransferLab() {
@@ -768,6 +813,7 @@ export class Chapter5World {
         this.noahHeavyHandle.parent = this.root;
         this.noahHeavyHandle.position = new Vector3(-3.2, 1.6, 1686.8);
         this.noahHeavyHandle.rotation.z = Math.PI / 2;
+        this.supportAt(this.noahHeavyHandle, .6, .46, 1.49);
         this.noahHeavyHandle.material = this.materials.get("metal", 36);
         this.interaction.register(this.noahHeavyHandle, {
             prompt: "[E] Pedir para Noah segurar o mecanismo",
@@ -778,9 +824,10 @@ export class Chapter5World {
             }
         });
         for (let index = 0; index < 10; index += 1) {
+            if ([2, 6, 9].includes(index)) continue;
             const obstacle = MeshBuilder.CreateBox(`final-obstacle-${index}`, { width: 2 + (index % 2), height: 1.1 + (index % 3) * 0.3, depth: 0.7 }, this.scene);
             obstacle.parent = this.root;
-            obstacle.position = new Vector3((index % 2 ? -1 : 1) * (2.6 + (index % 3)), 0.55, 1698 + index * 28);
+            obstacle.position = new Vector3((index % 2 ? -1 : 1) * (2.6 + (index % 3)), 0.55 + (index % 3) * .15, 1698 + index * 28);
             obstacle.rotation.y = (index % 4) * 0.2;
             obstacle.material = this.materials.get(index % 3 ? "metal" : "wood", 40 + index);
             obstacle.checkCollisions = true;
@@ -846,9 +893,10 @@ export class Chapter5World {
                 this.bodyBeam.position.y = 3.1;
                 this.bodyBeam.rotation.z = 0.03;
                 this.escapeSegment = Math.max(this.escapeSegment, 2);
-                this.callbacks.onCheckpoint("chapter5-body-return");
                 this.ui.showSubtitle("Noah", "O nariz não está aqui. Eu vi ele cair no palco.", 3600);
                 this.objective.set("escape-mannequin", "ATRAVESSE O SETOR DE MODELAGEM DESTRUÍDO.");
+                this.callbacks.onCheckpoint("chapter5-body-return");
+                this.noah.setFollow();
             }
         });
     }
@@ -902,6 +950,7 @@ export class Chapter5World {
         const control = MeshBuilder.CreateBox("final-blast-door-control", { width: 0.75, height: 1.1, depth: 0.42 }, this.scene);
         control.parent = this.root;
         control.position = new Vector3(4.2, 1.2, 1857);
+        this.supportAt(control, .62, .4, .65);
         control.material = this.materials.emissive("final-control", new Color3(0.08, 0.35, 0.12), 0.65);
         this.interaction.register(control, {
             prompt: "[E] Mandar Noah abrir a rota lateral",
@@ -918,11 +967,11 @@ export class Chapter5World {
             hanging.material = this.materials.get("metal", 54 + index % 3);
             hanging.checkCollisions = false;
         }
-        const sacrificeGate = MeshBuilder.CreateBox("near-sacrifice-gate", { width: 7, height: 3.8, depth: 0.5 }, this.scene);
+        const sacrificeGate = this.sacrificeGate = MeshBuilder.CreateBox("near-sacrifice-gate", { width: 8, height: 3.8, depth: 0.5 }, this.scene);
         sacrificeGate.parent = this.root;
         sacrificeGate.position = new Vector3(0, 1.9, 1870);
         sacrificeGate.material = this.materials.get("metal", 58);
-        sacrificeGate.checkCollisions = false;
+        sacrificeGate.checkCollisions = true;
         this.interaction.register(sacrificeGate, {
             prompt: "[E] Puxar Noah antes que a porta feche",
             enabled: () => this.phase === "jesse-return" && this.escapeSegment === 5,
@@ -930,15 +979,16 @@ export class Chapter5World {
                 this.noah.teleport(this.player.collider.position.add(new Vector3(1.2, 0, -1.4)));
                 this.noah.setFollow();
                 this.escapeSegment = 6;
-                sacrificeGate.position.y = 4.9;
+                sacrificeGate.position.y = 5.1;
+                sacrificeGate.checkCollisions = false;
                 this.audio.impact(1.15);
                 this.ui.showSubtitle("Noah", "Eu tinha dito para você não entrar. Ainda estava certo.", 3300);
-                this.callbacks.onCheckpoint("chapter5-burning-archives");
                 this.phase = "burning-archives";
                 this.jesse.stop();
                 this.jesseChaseActive = false;
                 this.audio.stopJesseChase();
                 this.objective.set("burning-archives", "ATRAVESSE OS ARQUIVOS EM CHAMAS.");
+                this.callbacks.onCheckpoint("chapter5-burning-archives");
             }
         });
     }
@@ -961,6 +1011,7 @@ export class Chapter5World {
             const record = MeshBuilder.CreateBox(`rescue-document-${definition.id}`, { width: 1.1, height: 0.12, depth: 0.85 }, this.scene);
             record.parent = this.root;
             record.position = new Vector3(index % 2 ? -4.2 : 4.2, 1.05, definition.z);
+            this.supportAt(record, 1.28, 1.04, .99);
             record.material = this.materials.emissive(`rescue-record-${index}`, new Color3(0.38, 0.22, 0.06), 0.18);
             this.interaction.register(record, {
                 prompt: `[E] Resgatar ${definition.title.toLowerCase()}`,
@@ -977,6 +1028,17 @@ export class Chapter5World {
     }
     createMaintenanceBridge() {
         buildRamp(this.scene, this.root, "bridge-ramp", 7, 1927, 0, BRIDGE_START, BRIDGE_DECK_Y, this.materials.get("metal", 70));
+        const pit = MeshBuilder.CreateBox("bridge-pit", {width:16, height:.4, depth:BRIDGE_END-BRIDGE_START}, this.scene);
+        pit.parent = this.root;
+        pit.position.set(0, -6.15, (BRIDGE_START+BRIDGE_END)/2);
+        pit.material = this.materials.get("burned", 4);
+        for (const z of [BRIDGE_START, BRIDGE_END]) {
+            const support = MeshBuilder.CreateBox("bridge-abutment", {width:7, height:14, depth:.34}, this.scene);
+            support.parent = this.root;
+            support.position.set(0, 1, z);
+            support.material = this.materials.get("metal", 70);
+        }
+        const warning = this.materials.emissive("bridge-edge", new Color3(.96,.48,.09), .74);
         for (let index = 0; index < 12; index += 1) {
             const section = MeshBuilder.CreateBox(`maintenance-bridge-section-${index}`, { width: 5.6, height: 0.35, depth: 4.2 }, this.scene);
             section.parent = this.root;
@@ -985,6 +1047,13 @@ export class Chapter5World {
             section.material = this.materials.get("metal", 72 + index % 3);
             section.checkCollisions = true;
             section.metadata = { guideFloor: true };
+            for (const side of [-1,1]) {
+                const stripe = MeshBuilder.CreateBox("deck-edge", {width:.13, height:.02, depth:3.95}, this.scene);
+                stripe.parent = section;
+                stripe.position.set(2.63*side,.182,0);
+                stripe.material = warning;
+                stripe.isPickable = false;
+            }
             this.bridgeSections.push({ mesh: section, index, falling: false, fallen: false, baseY: section.position.y });
             if (index % 3 === 0) {
                 const machine = MeshBuilder.CreateCylinder(`bridge-moving-machine-${index}`, { height: 5, diameter: 1.2, tessellation: 12 }, this.scene);
@@ -1010,6 +1079,7 @@ export class Chapter5World {
         this.noahReader.parent = this.root;
         this.noahReader.position = new Vector3(3.5, 1.3, 2023);
         this.noahReader.material = this.materials.emissive("identity-card-reader", new Color3(0.04, 0.22, 0.55), 0.55);
+        for (const reader of [this.playerReader, this.noahReader]) this.supportAt(reader, .54, .4, .7);
         this.exitDoorLeft = MeshBuilder.CreateBox("final-exit-left", { width: 4.9, height: 5, depth: 0.55 }, this.scene);
         this.exitDoorLeft.parent = this.root;
         this.exitDoorLeft.position = new Vector3(-2.45, 2.5, 2028);
@@ -1133,9 +1203,9 @@ export class Chapter5World {
     }
     jesseNodes() {
         return [
-            { id: "ceiling-entry", position: new Vector3(-7, 5.8, 1816), room: "final-route", entrance: true },
-            { id: "wall-left", position: new Vector3(-7, 2.5, 1830), room: "final-route" },
-            { id: "wall-right", position: new Vector3(7, 3.8, 1842), room: "final-route" },
+            { id: "ceiling-entry", position: new Vector3(-7, .12, 1816), room: "final-route", entrance: true },
+            { id: "wall-left", position: new Vector3(-7, .12, 1830), room: "final-route" },
+            { id: "wall-right", position: new Vector3(7, .12, 1842), room: "final-route" },
             { id: "machine-gap", position: new Vector3(0, 0.2, 1854), room: "final-route" },
             { id: "blast-door", position: new Vector3(0, 0.2, 1865), room: "final-route" }
         ];
@@ -1334,6 +1404,7 @@ export class Chapter5World {
         const z = this.player.collider.position.z;
         if (this.phase === "collapse" && z > 1690) {
             this.phase = "body-return";
+            this.noah.setFollow();
             this.escapeSegment = Math.max(this.escapeSegment, 1);
             this.objective.set("body-return", "ATRAVESSE O AUDITÓRIO QUEIMADO.");
             this.callbacks.onCheckpoint("chapter5-body-return");
@@ -1342,8 +1413,8 @@ export class Chapter5World {
         if (this.phase === "body-return" && z > 1755 && this.bodyBeam.position.y > 2.5) {
             this.phase = "mannequin-return";
             this.escapeSegment = Math.max(this.escapeSegment, 3);
-            this.callbacks.onCheckpoint("chapter5-mannequin-return");
             this.objective.set("mannequin-return", "MANTENHA OS SOBREVIVENTES À VISTA E ALCANCE A ROTA DE SERVIÇO.");
+            this.callbacks.onCheckpoint("chapter5-mannequin-return");
             this.ui.showSubtitle("Noah", "Eles estão voltando à regra antiga. Olha para eles. Eu olho para a saída.", 4200);
         }
         if (this.phase === "mannequin-return" && z > 1810)
@@ -1355,18 +1426,18 @@ export class Chapter5World {
                 for (let index = 0; index < 8; index += 1)
                     this.fire.igniteAt(new Vector3(index % 2 ? -7 : 7, 0.4, 1882 + index * 5.4), 20, index < 4);
             }
-            if (z > 1928) {
+            if (z > 1922) {
                 this.phase = "bridge";
                 this.noah.setFollow();
-                this.callbacks.onCheckpoint("chapter5-bridge");
                 this.objective.set("maintenance-bridge", "ATRAVESSE A PONTE DE MANUTENÇÃO ANTES DO COLAPSO.");
+                this.callbacks.onCheckpoint("chapter5-bridge");
             }
         }
         if (this.phase === "bridge" && z > 1992) {
             this.phase = "exit";
             this.noah.setFollow();
-            this.callbacks.onCheckpoint("chapter5-exit");
             this.objective.set("synchronized-exit", "ATIVE OS DOIS LEITORES DE CARTÃO EM SINCRONIA.");
+            this.callbacks.onCheckpoint("chapter5-exit");
         }
     }
     startFinalJesseChase(checkpoint, restoring = false) {
@@ -1387,6 +1458,8 @@ export class Chapter5World {
             new Vector3(0, 0.12, 1866)
         ];
         this.jesse.startChase(route, checkpoint);
+        const start = this.jesseRespawnPosition;
+        this.jesse.resetChase(new Vector3(0, .12, Math.max(1797, start.z - 13)), checkpoint);
         this.objective.set("final-jesse", "FUJA DE JESSE E NÃO DEIXE NOAH PARA TRÁS.");
         if (restoring) return;
         this.callbacks.onCheckpoint(`chapter5-jesse-${checkpoint}`);
@@ -1435,7 +1508,7 @@ export class Chapter5World {
             if (distanceSquared >= 24 * 24)
                 continue;
             const direct = this.mannequinLightOn && Vector3.Dot(forward, toMannequin) > 0.68 * Math.sqrt(distanceSquared);
-            if (direct) {
+            if (direct && !this.pathObstructed(eye, from.add(new Vector3(0, 2.5, 0)))) {
                 mannequin.lastObserved = now;
                 mannequin.attackTime = 0;
                 mannequin.head.rotation.x = 0;
@@ -1504,6 +1577,7 @@ export class Chapter5World {
             return false;
         const ray = this.mannequinRay;
         const canMove = (delta) => {
+            if (this.mannequins.some(m => m.root !== root && wouldCrowd(root.position, delta, m.root.position, 1.15))) return false;
             const distance = delta.length();
             if (distance < 0.0001)
                 return true;
@@ -1555,12 +1629,15 @@ export class Chapter5World {
             return;
         for (const section of this.bridgeSections) {
             const distance = Math.abs(this.player.collider.position.z - section.mesh.position.z);
-            if (!section.falling && !section.fallen && distance < 2 && section.index < this.bridgeSections.length - 2) {
+            if (!section.falling && !section.fallen && distance < 2 && section.index > 0 && section.index < this.bridgeSections.length - 2) {
                 section.falling = true;
+                section.grace = this.settings.extendedPuzzleWindows ? 2 : 1.25;
                 this.audio.impact(0.55);
                 this.ui.showSoundCaption("a seção da ponte começa a ceder", 1100);
             }
             if (section.falling) {
+                section.grace -= deltaSeconds;
+                if (section.grace > 0) continue;
                 section.mesh.position.y -= deltaSeconds * (0.5 + section.index * 0.035);
                 section.mesh.rotation.x += deltaSeconds * 0.22;
                 if (section.mesh.position.y < section.baseY - 6) {
@@ -1575,10 +1652,7 @@ export class Chapter5World {
         if (y < (overDeck ? 1.4 : -0.8)) {
             this.deathCount += 1;
             this.player.health = 100;
-            this.player.teleport(this.checkpoints.bridge.clone(), 0);
-            this.noah.teleport(this.checkpoints.bridge.add(new Vector3(1.5, 0, 1.5)));
-            this.noah.setFollow();
-            this.resetBridge();
+            this.ui.showSoundCaption("a passarela cede sob seus pés", 1600);
             this.callbacks.onPlayerDamaged();
         }
     }
@@ -1719,6 +1793,7 @@ export class Chapter5World {
                 door.open = true;
             this.escapeSegment = 5;
             this.noah.wait();
+            this.objective.set("final-jesse", "PUXE NOAH PELA PORTA NO FIM DA PASSAGEM.");
             this.ui.showSubtitle("Noah", "A porta vai fechar. Me puxa quando eu passar!", 2500);
         }
         else if (tag === "identity-reader") {
@@ -1734,7 +1809,8 @@ export class Chapter5World {
         if (distance <= 0.01)
             return false;
         const ray = new Ray(from, direction.scale(1 / distance), distance);
-        const pick = this.scene.pickWithRay(ray, (mesh) => mesh.checkCollisions && mesh.isEnabled() && mesh.isVisible);
+        const pick = this.scene.pickWithRay(ray, mesh => mesh.checkCollisions && mesh.isEnabled()
+            && mesh !== this.player.collider && mesh !== this.jesse.collider);
         return Boolean(pick?.hit && pick.distance < distance - 0.4);
     }
     applyPersistentVisualState() {
@@ -1744,11 +1820,21 @@ export class Chapter5World {
         this.archiveRecords.forEach((record) => { record.mesh.visibility = this.documents.has(record.id) ? 0.55 : 1; });
         this.childhoodToken.setEnabled(!this.inventory.has("childhoodToken") && !this.flashbacksSeen.has("token-memory"));
         if (this.collapseStarted) {
-            this.cooperativeDoor.position.copyFrom(this.cooperativeDoor.position.add(new Vector3(0, 0, 0)));
+            for (const door of this.doors) {
+                door.open = this.escapeSegment >= (door.mesh === this.cooperativeDoor ? 1 : 5);
+                door.mesh.position.copyFrom(door.open ? door.base.add(door.offset) : door.base);
+            }
+            this.updateDoors(0);
+            const rescued = this.escapeSegment >= 6 || ["burning-archives", "bridge", "exit"].includes(this.phase);
+            this.sacrificeGate.position.y = rescued ? 5.1 : 1.9;
+            this.sacrificeGate.checkCollisions = !rescued;
+            for (const id of this.rescuedDocuments) this.scene.getMeshByName("rescue-document-" + id)?.setEnabled(false);
             this.fire.igniteAt(new Vector3(-10, 0.4, 1660), 18, true);
         }
-        if (this.escapeSegment >= 2)
+        if (this.escapeSegment >= 2) {
             this.bodyBeam.position.y = 3.1;
+            this.bodyBeam.rotation.z = .03;
+        }
         if (this.trueEndingDiscovered) {
             this.exitDoorLeft.position.x = -7.45;
             this.exitDoorRight.position.x = 7.45;
@@ -1767,6 +1853,20 @@ export class Chapter5World {
             door.mesh.checkCollisions = passageBlocked;
             door.blocker.setEnabled(passageBlocked);
             door.blocker.checkCollisions = passageBlocked;
+        }
+    }
+    resetAfterRespawn() {
+        if (this.phase === "bridge") this.resetBridge();
+        if (this.phase === "mannequin-return") {
+            for (const m of this.mannequins) {
+                m.root.position.copyFrom(m.home);
+                m.attackTime = 0;
+                m.recovery = 2;
+            }
+        }
+        if (this.collapseStarted && !this.trueEndingDiscovered) {
+            this.noah.teleport(this.player.collider.position.add(new Vector3(.95, 0, -.75)));
+            this.noah.setFollow();
         }
     }
     resetBridge() {
@@ -1844,10 +1944,10 @@ export class Chapter5World {
         context.font = "bold 38px monospace";
         context.textAlign = "center";
         const lines = ["REGISTROS", "VISITANTE PERMANENTE", "NÍVEL CENTRAL", "MEMÓRIA", "IDENTIDADE", "RETENÇÃO"];
-        context.fillText(lines[index % lines.length] ?? "ARQUIVO", 256, 116);
+        context.fillText(lines[index % lines.length] ?? "ARQUIVO", 256, 116, 460);
         context.font = "22px monospace";
         context.fillText(`SETOR ${String(index + 1).padStart(2, "0")}`, 256, 164);
-        texture.update(false);
+        texture.update(true);
         const material = new PBRMaterial(`archive-sign-material-${index}`, this.scene);
         material.albedoTexture = texture;
         material.roughness = 0.84;

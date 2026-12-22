@@ -1,3 +1,4 @@
+import { bridgeHeight } from "../systems/EnemyNavigation.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -363,7 +364,12 @@ export class NoahCompanion {
         let destination = this.target?.clone() ?? null;
         if (this.command === "follow") {
             const backward = this.player.forward().scale(-1.65);
+            backward.y = 0;
             destination = this.player.collider.position.add(backward).add(new Vector3(0.75, 0, 0));
+            if (destination.z >= 1926 && destination.z <= 2009) {
+                destination.x = Math.max(-1.5, Math.min(1.5, destination.x));
+                destination.z = this.player.collider.position.z - .75;
+            }
         }
         if (!destination || this.command === "wait") {
             this.walkSpeed = 0;
@@ -396,7 +402,8 @@ export class NoahCompanion {
             }
             return;
         }
-        const speed = this.command === "crawl" ? 1.5 : this.command === "distract" ? 3.4 : 2.45;
+        const speed = this.command === "crawl" ? 1.5 : this.command === "follow"
+            ? Math.min(8.6, 2.6 + Math.max(0, distance - 2) * 1.6) : this.command === "distract" ? 3.4 : 2.45;
         const arriveAt = this.command === "follow" ? 1.35 : 0.72;
         const targetSpeed = speed * Math.max(0.24, Math.min(1, (distance - arriveAt) / 0.8));
         const blend = 1 - Math.exp(-deltaSeconds * 11);
@@ -406,7 +413,9 @@ export class NoahCompanion {
         this.root.rotation.y += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * blend;
         const step = Math.min(distance, this.walkSpeed * deltaSeconds);
         this.root.position.addInPlace(direction.scale(step));
-        this.root.position.y += (destination.y - this.root.position.y) * blend;
+        if (this.root.position.z >= 1926 && this.root.position.z <= 2009) {
+            this.root.position.y = .08 + bridgeHeight(this.root.position.z);
+        } else this.root.position.y += (destination.y - this.root.position.y) * blend;
         this.stridePhase = (this.stridePhase + step * (this.command === "crawl" ? 5.0 : 5.3)) % (Math.PI * 2);
         this.poseWalking();
         if (distance >= this.lastDistance - deltaSeconds * 0.45)

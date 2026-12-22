@@ -1,3 +1,4 @@
+import { maintenanceWaypoint } from "../systems/EnemyNavigation.js";
 import { buildConnectedLayout, section } from "./ConnectedLayout.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -258,7 +259,7 @@ function projectOntoChaseRoute(position) {
 
 export class Chapter3World {
     checkpoints = {
-        chapter3Start: new Vector3(0, 0.12, 536),
+        chapter3Start: new Vector3(0, 0.12, 539),
         musicCorridor: new Vector3(0, 0.12, 558),
         jackChamber: new Vector3(0, 0.12, 594),
         chase1: new Vector3(0, 0.12, 624),
@@ -385,6 +386,7 @@ export class Chapter3World {
             },
             onChaseCheckpoint: (index) => this.setChaseCheckpoint(index),
             isPathObstructed: (from, to) => this.isPathObstructed(from, to),
+            searchWaypoint: maintenanceWaypoint,
             getChaseTurn: (from, to) => this.getChaseTurn(from, to),
             getChaseRecoveryPoint: position => this.getChaseSpawnBehind(position, 18)
         });
@@ -426,7 +428,7 @@ export class Chapter3World {
         this.root.setEnabled(true);
         this.noise.setEnabled(true);
         this.noise.restoreDanger(0);
-        this.player.teleport(this.checkpoints.chapter3Start.clone(), Math.PI);
+        this.player.teleport(this.checkpoints.chapter3Start.clone(), 0);
         this.player.setEnabled(true);
         this.audio.stopMusicBoxTheme();
         this.audio.startJesseMelody("distant", this.checkpoints.jackChamber);
@@ -487,6 +489,7 @@ export class Chapter3World {
         const destination = this.destinationForCheckpoint(checkpoint);
         this.player.teleport(destination, Math.PI);
         this.player.setEnabled(!this.chapterComplete);
+        this.clearHidingSpot();
         this.lastSafeCheckpoint = checkpoint;
         if (this.phase === "arrival") {
             this.jesse.stop();
@@ -652,8 +655,10 @@ export class Chapter3World {
         this.jesse.configure(this.jesseNodes, settings.simplifiedChase);
     }
     resetEnemiesForPlayerRespawn() {
+        this.clearHidingSpot();
         if (this.miniboss && !this.minibossDefeated && this.miniboss.state !== "dead") {
-            this.miniboss.collider.position.copyFrom(this.checkpoints.generator3.add(new Vector3(0, 1.5, 1)));
+            this.miniboss.collider.position.copyFrom(this.miniboss.home);
+            this.miniboss.collider.checkCollisions = this.gasEntered;
             this.miniboss.state = this.gasEntered ? "stalking" : "dormant";
             this.miniboss.attackCooldown = 2;
             this.miniboss.stagger = 0;
@@ -1164,7 +1169,14 @@ export class Chapter3World {
             const machine = MeshBuilder.CreateBox(`maintenance-machine-${index}`, { width: 2.1, height: 2.8, depth: 1.3 }, this.scene);
             machine.parent = this.root;
             const side = index % 2 ? 1 : -1;
-            machine.position = new Vector3(side * 4.1, 1.4, 780 + index * 10.7);
+            const z = 780 + index * 10.7;
+            if ([812, 850, 886, 926].some(at => Math.abs(at - z) < 1.8) ||
+                [798, 830, 866, 904].some(at => Math.abs(at - z) < 4.6)) {
+                machine.dispose();
+                continue;
+            }
+            machine.position = new Vector3(side * (z < 936 ? 3.05 : 4.05), 1.4, z);
+            machine.rotation.y = side * Math.PI / 2;
             machine.material = metal;
             machine.checkCollisions = true;
             const gauge = MeshBuilder.CreateCylinder(`maintenance-gauge-${index}`, { height: 0.12, diameter: 0.62, tessellation: 18 }, this.scene);
@@ -1350,7 +1362,7 @@ export class Chapter3World {
             enabled: () => !this.generatorStates[2],
             onInteract: () => this.tryGenerator3()
         });
-        this.miniboss = this.createMiniboss(center.add(new Vector3(0, 1.5, 1)));
+        this.miniboss = this.createMiniboss(center.add(new Vector3(-4, 1.5, 2)));
         this.createProceduralSign("gas-warning", "PERIGO · GÁS DE PROCESSAMENTO\nNÃO USE CHAMAS\nVENTILE ANTES DA MANUTENÇÃO", center.add(new Vector3(0, 4.6, -7)), 0, 6, 2.2, true);
         const sealMesh = this.createCollectible("gas-seal-item", CHAPTER3_ITEMS.gasSeal, center.add(new Vector3(6, 0.5, 5)), "[E] PEGAR VEDAÇÃO DE GÁS", () => undefined, "seal");
         sealMesh.rotation.z = Math.PI / 2;
@@ -1485,30 +1497,36 @@ export class Chapter3World {
         damage.isPickable = false;
     }
     createHidingSpaces() {
-        const positions = [
-            new Vector3(-4, 0, 780), new Vector3(4, 0, 814), new Vector3(-4, 0, 842),
-            new Vector3(4, 0, 882), new Vector3(-4, 0, 918), new Vector3(4, 0, 944)
-        ];
-        positions.forEach((position, index) => {
-            const locker = MeshBuilder.CreateBox(`hiding-locker-${index}`, { width: 1.2, height: 2.65, depth: 1.15 }, this.scene);
-            locker.parent = this.root;
-            locker.position = position.add(new Vector3(0, 1.33, 0));
-            locker.material = this.materials.get("metal", 32 + index % 3);
-            locker.checkCollisions = true;
-            const door = MeshBuilder.CreateBox(`hiding-locker-door-${index}`, { width: 1.05, height: 2.5, depth: 0.12 }, this.scene);
-            door.parent = this.root;
-            door.position = position.add(new Vector3(0, 1.33, -0.63));
-            door.material = this.materials.get("metal", 34 + index % 2);
-            door.isPickable = true;
-            const spot = {
-                door,
-                inside: position.add(new Vector3(0, 0.12, 0.05)),
-                outside: position.add(new Vector3(0, 0.12, -1.7)),
-                occupied: false
+        // The corridor walls are at ±4 m. Recess the back and face the aisle.
+        [784, 816, 842, 882, 918, 944].forEach((z, index) => {
+            const side = index % 2 ? 1 : -1;
+            const x = side * (z > 936 ? 4.1 : 3.1);
+            const cabinet = new TransformNode(`hiding-locker-${index}`, this.scene);
+            cabinet.parent = this.root;
+            cabinet.position.set(x, 0, z);
+            cabinet.rotation.y = side * Math.PI / 2;
+            const panel = (name, w, h, d, px, py, pz, collision = true) => {
+                const mesh = MeshBuilder.CreateBox(`locker-${index}-${name}`, { width:w, height:h, depth:d }, this.scene);
+                mesh.parent = cabinet;
+                mesh.position.set(px, py, pz);
+                mesh.material = this.materials.get("metal", 32 + index % 3);
+                mesh.checkCollisions = collision;
+                return mesh;
             };
+            panel("back", 1.4, 2.65, .08, 0, 1.325, .62);
+            for (const sign of [-1, 1]) panel("side", .07, 2.65, 1.24, sign * .665, 1.325, 0);
+            panel("roof", 1.3, .09, 1.24, 0, 2.6, 0);
+            panel("base", 1.3, .09, 1.24, 0, .045, 0);
+            const door = panel("door", 1.28, 1.35, .09, 0, .69, -.62);
+            panel("upper", 1.28, .72, .09, 0, 2.26, -.62);
+            for (let i = 0; i < 4; i++) panel("slat", 1.28, .035, .085, 0, 1.42 + i * .14, -.62, false);
+            panel("handle", .06, .36, .08, .48, 1, -.7, false).material = this.materials.get("plastic", 0);
+            const spot = { door, inside: new Vector3(x, .1, z), outside: new Vector3(x - side * 1.66, .12, z),
+                facing: -side * Math.PI / 2, occupied: false };
             this.hidingSpots.push(spot);
             this.interaction.register(door, {
                 prompt: () => spot.occupied ? "[E] SAIR DO ESCONDERIJO" : "[E] ENTRAR NO ARMÁRIO",
+                sightRoot: cabinet,
                 onInteract: () => this.toggleHidingSpot(spot)
             });
         });
@@ -1568,11 +1586,11 @@ export class Chapter3World {
     }
     createJesseTraversalNodes() {
         const positions = [
-            ["jack-entry", 0, 615, "jack", true], ["chase-left", -12, 645, "chase", true], ["chase-right", 12, 684, "chase", true],
-            ["maintenance-a", -5, 785, "maintenance", true], ["maintenance-b", 5, 820, "maintenance", true],
+            ["jack-entry", 0, 615, "jack", true], ["chase-left", -12, 650, "chase", true], ["chase-right", 12, 684, "chase", true],
+            ["maintenance-a", -1.6, 785, "maintenance", true], ["maintenance-b", 1.6, 820, "maintenance", true],
             ["generator1-door", -8, 798, "generator1", true], ["generator2-door", 8, 830, "generator2", true],
             ["generator3-door", -8, 866, "generator3", true], ["generator4-door", 8, 904, "generator4", true],
-            ["maintenance-c", -5, 932, "maintenance", true], ["generator5-entry", 0, 948, "generator5", true],
+            ["maintenance-c", -1.6, 932, "maintenance", true], ["generator5-entry", 0, 948, "generator5", true],
             ["g1-inner", -23, 804, "generator1", false], ["g2-inner", 23, 836, "generator2", false],
             ["g3-inner", -23, 872, "generator3", false], ["g4-inner", 23, 910, "generator4", false]
         ];
@@ -1719,6 +1737,7 @@ export class Chapter3World {
             this.objective.set("ventilate-gas-room", "VENTILE A SALA, DERROTE O EXPERIMENTO E REPARE O GERADOR 3.");
             if (!this.minibossDefeated) {
                 this.miniboss.root.setEnabled(true);
+                this.miniboss.collider.checkCollisions = true;
                 this.miniboss.state = "stalking";
             }
         }
@@ -2141,7 +2160,7 @@ export class Chapter3World {
         this.jesse.stop();
         this.audio.stopJesseChase();
         this.audio.stopJesseMelody();
-        this.player.teleport(this.checkpoints.danielRoom.clone(), Math.PI);
+        this.player.teleport(this.checkpoints.danielRoom.clone(), 0);
         this.player.setEnabled(true);
         this.objective.set("inspect-daniel-room", "EXAMINE DANIEL E RECOLHA O EQUIPAMENTO PRÓXIMO.");
         this.ui.showSoundCaption("o elevador sobe um único nível e para bruscamente");
@@ -2197,7 +2216,7 @@ export class Chapter3World {
               if (obstacle.type === "slide") obstacle.mesh.position.y = 3.1;
             }
             this.player.health = Math.max(35, this.player.health);
-            this.player.teleport(checkpointPosition.clone(), Math.PI);
+            this.player.teleport(checkpointPosition.clone(), 0);
             this.player.setEnabled(true);
             const jessePosition = this.getChaseSpawnBehind(checkpointPosition, 11);
             this.jesse.resetChase(jessePosition, this.chaseCheckpoint);
@@ -2250,17 +2269,24 @@ export class Chapter3World {
         this.chaseCheckpoint = safe;
         this.callbacks.onCheckpoint(`jesse-chase-${safe}`);
     }
+    clearHidingSpot() {
+        if (!this.hiddenSpot) return;
+        this.hiddenSpot.occupied = false;
+        this.hiddenSpot = null;
+        this.jesse.setPlayerHidden(false, null);
+        this.player.setEnabled(true);
+        this.ui.setInteractionPrompt(null);
+    }
     toggleHidingSpot(spot) {
         if (this.hiddenSpot && this.hiddenSpot !== spot)
             return;
         if (!spot.occupied) {
             spot.occupied = true;
             this.hiddenSpot = spot;
-            this.player.teleport(spot.inside, this.player.camera.rotation.y);
+            this.player.teleport(spot.inside, spot.facing);
             this.player.setEnabled(false);
             this.fire.torchLit = false;
-            this.jesse.setPlayerHidden(true, spot.inside);
-            spot.door.rotation.y = 0.03;
+            this.jesse.setPlayerHidden(true, spot.outside);
             this.ui.showSoundCaption("você prende a respiração dentro do armário");
             this.noise.clearDanger(14);
         }
@@ -2270,7 +2296,7 @@ export class Chapter3World {
             this.player.teleport(spot.outside, this.player.camera.rotation.y);
             this.player.setEnabled(true);
             this.jesse.setPlayerHidden(false, null);
-            spot.door.rotation.y = -0.9;
+            this.ui.setInteractionPrompt(null);
             this.emitNoise("door", 0.24, "metal", spot.door.position);
         }
     }
@@ -2443,7 +2469,7 @@ export class Chapter3World {
         collider.position.copyFrom(position);
         collider.isVisible = false;
         collider.isPickable = false;
-        collider.checkCollisions = true;
+        collider.checkCollisions = false;
         collider.ellipsoid = new Vector3(0.7, 1.45, 0.7);
         const root = new TransformNode("gas-miniboss-root", this.scene);
         root.parent = collider;

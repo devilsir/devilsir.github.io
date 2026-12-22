@@ -10,7 +10,8 @@ import { Ray } from "@babylonjs/core/Culling/ray";
 import { addContactShadow, addMannequinFracture, joinDetails, mannequinHead, mannequinTorso, sculpt, taperedLimb } from "../entities/HorrorMesh.js";
 import { attachPickupModel, hasCatalogItem } from "../ui/CatalogItemModels.js";
 import { dressMetalBarrel, dressSpotlight, dressCheckpoint, dressPointFixture, sampleLampFlicker } from "../world/SceneryFixtures.js";
-import { buildChestDetails, setChestLidOpen } from "../world/ChestDetails.js";
+import { buildChestDetails } from "../world/ChestDetails.js";
+import { setChestLidOpen, setHingeAngle } from "../world/HingeMotion.js";
 const STORAGE_KEY = "atracao-final-construction-layout-v2";
 const DEG = Math.PI / 180;
 export class ConstructionMode {
@@ -692,12 +693,12 @@ export class ConstructionMode {
             [.16,.27,.073,.065,.54,-.093],[.16,.27,.073,.065,2.35,-.093],
             [.071,.23,.13,.008,.54,-.11],[.071,.23,.13,.008,2.35,-.11]
         ], [.33,.29,.235]);
-        const apply = () => {
+        const apply = (animate = true) => {
             const open = Boolean(record.properties.open);
-            hinge.rotation.y = open ? -Math.PI * 0.52 : 0;
+            setHingeAngle(hinge, "y", open ? -Math.PI * 0.52 : 0, animate);
             leaf.checkCollisions = !open;
         };
-        apply();
+        apply(false);
         this.interaction.register(leaf, {
             prompt: () => Boolean(record.properties.open) ? "Fechar porta" : "Abrir porta",
             maxDistance: 3.2,
@@ -714,10 +715,10 @@ export class ConstructionMode {
     buildChest(runtime, solid, node) {
         const { record, root } = runtime;
         solid("chest-bottom", 1.8, 0.12, 1.12, new Vector3(0, 0.08, 0), "wood");
-        solid("chest-back", 1.8, 0.72, 0.12, new Vector3(0, 0.42, 0.5), "wood");
-        solid("chest-left", 0.12, 0.72, 1.0, new Vector3(-0.84, 0.42, 0), "wood");
-        solid("chest-right", 0.12, 0.72, 1.0, new Vector3(0.84, 0.42, 0), "wood");
-        const front = solid("chest-front", 1.8, 0.72, 0.12, new Vector3(0, 0.42, -0.5), "wood");
+        solid("chest-back", 1.8, 0.64, 0.12, new Vector3(0, 0.46, 0.5), "wood");
+        solid("chest-left", 0.12, 0.64, 0.88, new Vector3(-0.84, 0.46, 0), "wood");
+        solid("chest-right", 0.12, 0.64, 0.88, new Vector3(0.84, 0.46, 0), "wood");
+        const front = solid("chest-front", 1.8, 0.64, 0.12, new Vector3(0, 0.46, -0.5), "wood");
         const hinge = new TransformNode(`chest-hinge-${record.id}`, this.scene);
         hinge.parent = root;
         hinge.position = new Vector3(0, 0.81, 0.56);
@@ -758,11 +759,14 @@ export class ConstructionMode {
     }
     buildCabinet(runtime, solid, node) {
         const { record, root } = runtime;
-        solid("cabinet-back", 2.15, 3.1, 0.14, new Vector3(0, 1.55, 0.45), "metal");
-        solid("cabinet-left", 0.14, 3.1, 0.9, new Vector3(-1, 1.55, 0), "metal");
-        solid("cabinet-right", 0.14, 3.1, 0.9, new Vector3(1, 1.55, 0), "metal");
-        solid("cabinet-top", 2.15, 0.14, 0.9, new Vector3(0, 3.03, 0), "metal");
-        solid("cabinet-bottom", 2.15, 0.14, 0.9, new Vector3(0, 0.07, 0), "metal");
+        const hull = solid("cabinet-collider", 2.15, 3.1, 1.04, new Vector3(0, 1.55, 0));
+        hull.isVisible = false;
+        hull.isPickable = false;
+        solid("cabinet-back", 1.86, 2.82, 0.14, new Vector3(0, 1.55, 0.45), "metal", false);
+        solid("cabinet-left", 0.14, 2.82, 0.9, new Vector3(-1, 1.55, 0), "metal", false);
+        solid("cabinet-right", 0.14, 2.82, 0.9, new Vector3(1, 1.55, 0), "metal", false);
+        solid("cabinet-top", 2.15, 0.14, 0.9, new Vector3(0, 3.03, 0), "metal", false);
+        solid("cabinet-bottom", 2.15, 0.14, 0.9, new Vector3(0, 0.07, 0), "metal", false);
         solid("cabinet-shelf", 1.9, 0.08, 0.78, new Vector3(0, 1.45, 0.02), "metal", false);
         this.addHardware(runtime, root, "cabinet-shelf-braces", [
             [1.97,.064,.080,0,1.46,-.341],[1.94,.184,.063,0,.12,-.417],
@@ -787,18 +791,17 @@ export class ConstructionMode {
                 [.47,.036,.043,x,2.23,-.057],[.47,.036,.043,x,2.31,-.057],
                 [.47,.036,.043,x,2.39,-.057],[.40,.13,.042,x,1.84,-.059]
             ], [.263,.239,.201]);
-            door.checkCollisions = true;
+            door.checkCollisions = false;
             pivots.push(pivot);
             doors.push(door);
             runtime.nodes.push(pivot);
         }
-        const apply = () => {
+        const apply = (animate = true) => {
             const open = Boolean(record.properties.open);
-            pivots[0].rotation.y = open ? Math.PI * 0.55 : 0;
-            pivots[1].rotation.y = open ? -Math.PI * 0.55 : 0;
-            doors.forEach((door) => { door.checkCollisions = !open; });
+            setHingeAngle(pivots[0], "y", open ? Math.PI * 0.55 : 0, animate);
+            setHingeAngle(pivots[1], "y", open ? -Math.PI * 0.55 : 0, animate);
         };
-        apply();
+        apply(false);
         this.interaction.register(doors[0], {
             prompt: () => this.containerPrompt(record, "armário"),
             maxDistance: 3.1,

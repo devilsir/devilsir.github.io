@@ -188,6 +188,7 @@ export class Chapter4World {
         this.floorTiles.forEach((tile) => {
             tile.collapsed = collapsed.has(tile.index);
             tile.falling = false;
+            tile.mesh.rotation.x = 0;
             tile.mesh.position.y = tile.collapsed ? -8 : tile.originalY;
             tile.mesh.checkCollisions = !tile.collapsed;
             tile.mesh.isVisible = !tile.collapsed;
@@ -289,6 +290,8 @@ export class Chapter4World {
             const valid = points.filter(Boolean);
             return (valid.length ? valid.sort((a, b) => Vector3.Distance(a, player) - Vector3.Distance(b, player))[0] : fallback).clone();
         };
+        if (objectiveId === "cross-fragile-floor")
+            return new Vector3(0, .12, player.z < 1188 ? 1189 : 1220);
         const direct = {
             "escape-cell": "loose-wall-panel",
             "repair-intercom": "damaged-intercom",
@@ -377,11 +380,14 @@ export class Chapter4World {
         return this.boss.handleTacticalAction(action);
     }
     resetFragileFloor() {
+        this.floorSafeIndex = -1;
+        this.floorCollapsePending = false;
         this.floorResetTimer = 0;
         this.floorTiles.forEach((tile) => {
             tile.collapsed = false;
             tile.falling = false;
             tile.crack = 0;
+            tile.mesh.rotation.x = 0;
             tile.mesh.position.y = tile.originalY;
             tile.mesh.isVisible = true;
             tile.mesh.checkCollisions = true;
@@ -471,10 +477,10 @@ export class Chapter4World {
             section("archive-threshold-shell", -12, 12, 1440, 1460, 6.4, tile),
             section("archive-exit-hall", -4, 4, 1460, 1478, 5.4, tile)
         ], concrete, this.materials);
-        this.createProceduralSign("prison-sign", "SETOR DE VISITANTES PERMANENTES", new Vector3(0, 3.7, 1080), Math.PI, 6.8, 1.25, true);
-        this.createProceduralSign("floor-sign", "TESTE DE CARGA · NÃO CONFIAR NA PRIMEIRA LEITURA", new Vector3(-9.5, 3.5, 1190), Math.PI / 2, 5.8, 1.05, true);
-        this.createProceduralSign("choice-sign-a", "EVIDÊNCIAS / EQUIPAMENTO APREENDIDO", new Vector3(-5.4, 2.8, 1250), Math.PI / 2, 5.2, 0.9, false);
-        this.createProceduralSign("choice-sign-b", "TRIAGEM MÉDICA", new Vector3(5.4, 2.8, 1250), -Math.PI / 2, 4.4, 0.9, false);
+        this.createProceduralSign("prison-sign", "SETOR DE VISITANTES PERMANENTES", new Vector3(-3.8, 3.7, 1080), -Math.PI / 2, 6.8, 1.25, true);
+        this.createProceduralSign("floor-sign", "TESTE DE CARGA · NÃO CONFIAR NA PRIMEIRA LEITURA", new Vector3(-11.8, 3.5, 1190), -Math.PI / 2, 5.4, 1.05, true);
+        this.createProceduralSign("choice-sign-a", "EVIDÊNCIAS / EQUIPAMENTO APREENDIDO", new Vector3(-9, 2.8, 1250.2), Math.PI, 5.2, 0.9, false);
+        this.createProceduralSign("choice-sign-b", "TRIAGEM MÉDICA", new Vector3(9, 2.8, 1250.2), Math.PI, 4.4, 0.9, false);
         for (let index = 0; index < 28; index += 1) {
             const x = -5.2 + (index % 14) * 0.8;
             if (Math.abs(x) < 2.15) continue; // Keep the central corridor and cell threshold clear.
@@ -669,13 +675,26 @@ export class Chapter4World {
             }
         }
         const cluePositions = [
-            { text: "O RESULTADO CORRE DA DIREITA PARA A ESQUERDA NO VIDRO.", position: new Vector3(-11.75, 3.2, 1198), rotation: Math.PI / 2 },
-            { text: "CÍRCULOS SUPORTAM. TRIÂNGULOS AVISAM. CRUZES NÃO ESPERAM.", position: new Vector3(11.75, 3.2, 1205), rotation: -Math.PI / 2 },
-            { text: "A CRIANÇA DESENHOU O CAMINHO COMO VIA NO ESPELHO.", position: new Vector3(0, 4.5, 1219), rotation: 0 }
+            { text: "O RESULTADO CORRE DA DIREITA PARA A ESQUERDA NO VIDRO.", position: new Vector3(-11.75, 3.2, 1198), rotation: -Math.PI / 2 },
+            { text: "CÍRCULOS SUPORTAM. TRIÂNGULOS AVISAM. CRUZES NÃO ESPERAM.", position: new Vector3(11.75, 3.2, 1205), rotation: Math.PI / 2 },
+            { text: "A CRIANÇA DESENHOU O CAMINHO COMO VIA NO ESPELHO.", position: new Vector3(-8.3, 4.5, 1221.8), rotation: 0 }
         ];
         cluePositions.forEach((clue, index) => this.createProceduralSign(`floor-clue-${index}`, clue.text, clue.position, clue.rotation, 7.5, 1.1, false));
-        this.createDamagedReflectivePanel(new Vector3(0, 2.8, 1190.3), new Vector3(0, 0, 1), 8, 3.6, 0);
+        this.createDamagedReflectivePanel(new Vector3(11.78, 2.8, 1190.3), new Vector3(-1, 0, 0), 5.6, 3.6, 0);
         this.createProjectorSlideClue();
+        const legend = MeshBuilder.CreateBox("floor-legend-stand", {width:1.2, height:1.12, depth:.72}, this.scene);
+        legend.parent = this.root;
+        legend.position.set(-2.3, .56, 1190.35);
+        legend.material = this.materials.get("metal", 42);
+        legend.checkCollisions = true;
+        const plate = this.createProceduralSign("load-legend", "TESTE DE CARGA", new Vector3(-2.3, 1.14, 1190.35), 0, 1.16, .52, true);
+        plate.rotation.x = Math.PI / 2;
+        this.interaction.register(legend, {
+            prompt: "[E] LER A LEGENDA DO PISO",
+            excludeFromGuide: true,
+            onInteract: () => this.ui.showDocument("TESTE DE CARGA",
+                "○ Círculo · aguenta seu peso.\n△ Triângulo · racha a cada passagem.\n× Cruz · desaba no primeiro passo.\n\nO mapa projetado está espelhado. Comece à esquerda e procure círculos que compartilham uma borda. Se ouvir uma rachadura, saia da placa.")
+        });
     }
     createChoiceRoutes() {
         const metal = this.materials.get("metal", 38);
@@ -709,8 +728,8 @@ export class Chapter4World {
     }
     createPreBossEncounters() {
         this.preBossEncounters.push({ id: "maya-reflection", position: new Vector3(-12, 0, 1328), identity: "maya", evidence: "mirrored-hand", triggered: false }, { id: "daniel-recording", position: new Vector3(12, 0, 1328), identity: "daniel", evidence: "wrong-memory", triggered: false }, { id: "employee-breath", position: new Vector3(0, 0, 1340), identity: "employee", evidence: "shared-breath", triggered: false });
-        this.createDamagedReflectivePanel(new Vector3(-16.5, 2.4, 1328), new Vector3(1, 0, 0), 5.4, 3.2, 1);
-        this.createDamagedReflectivePanel(new Vector3(16.5, 2.4, 1328), new Vector3(-1, 0, 0), 5.4, 3.2, 2);
+        this.createDamagedReflectivePanel(new Vector3(-20.8, 2.4, 1328), new Vector3(1, 0, 0), 5.4, 3.2, 1);
+        this.createDamagedReflectivePanel(new Vector3(20.8, 2.4, 1328), new Vector3(-1, 0, 0), 5.4, 3.2, 2);
         const footprintMaterial = this.materials.solid("mimic-footprints", new Color3(0.12, 0.09, 0.08), 0.88);
         for (let index = 0; index < 16; index += 1) {
             const foot = MeshBuilder.CreateBox(`mimic-footprint-${index}`, { width: 0.25, height: 0.012, depth: 0.55 }, this.scene);
@@ -763,7 +782,7 @@ export class Chapter4World {
             this.barriers.push({ mesh: barrier, base: barrier.position.clone(), offset: new Vector3(0, -2.5, 0), deployed: true });
         }
         for (let index = 0; index < 4; index += 1) {
-            const position = this.checkpoints.mimicArena.add(new Vector3(index % 2 ? 21.2 : -21.2, 3.4, index < 2 ? -8 : 8));
+            const position = this.checkpoints.mimicArena.add(new Vector3(index % 2 ? 23.76 : -23.76, 3.4, index < 2 ? -8 : 8));
             const normal = new Vector3(index % 2 ? -1 : 1, 0, 0);
             this.createArenaMirror(position, normal, 7.4, 5.1, index);
         }
@@ -929,9 +948,18 @@ export class Chapter4World {
           this.floorResetTimer = Math.max(0, this.floorResetTimer - deltaSeconds);
           if (this.floorResetTimer === 0 && this.floorCollapsePending) {
             this.floorCollapsePending = false;
-            this.failFragileFloor();
+            // A player who reached an intact tile in time has escaped.
+            const p = this.player.collider.position;
+            const col = Math.floor((p.x - FRAGILE_MIN_X) / FRAGILE_TILE_SIZE);
+            const row = Math.floor((p.z - FRAGILE_MIN_Z) / FRAGILE_TILE_SIZE);
+            const tile = this.floorTiles[row * FRAGILE_TILE_COUNT + col];
+            if (p.y < -.4 || tile?.falling || tile?.collapsed) this.failFragileFloor();
           }
           return;
+        }
+        if (this.player.collider.position.y < -1) {
+            this.failFragileFloor();
+            return;
         }
         if (this.floorCheckTimer > 0)
             return;
@@ -1043,10 +1071,16 @@ export class Chapter4World {
         const position = this.player.collider.position;
         if (this.phase === "floor" && !this.fragileFloorSolved && position.z > 1218.5) {
             this.fragileFloorSolved = true;
+            for (const tile of this.floorTiles) {
+                tile.mesh.position.y = tile.originalY;
+                tile.mesh.rotation.x = 0;
+                tile.falling = tile.collapsed = false;
+                tile.mesh.checkCollisions = tile.mesh.isVisible = true;
+            }
             this.phase = "choice";
-            this.callbacks.onCheckpoint("floor-complete");
             this.lastSafeCheckpoint = "floor-complete";
             this.objective.set("choose-route", "DECIDA ENTRE RECUPERAR O EQUIPAMENTO OU SEGUIR O RASTRO DE SANGUE.");
+            this.callbacks.onCheckpoint("floor-complete");
             this.ui.toast("O corredor se divide. O rastro de sangue não passa pelo depósito.", 4300);
         }
         if (this.phase === "choice" && !this.choiceLocked) {
@@ -1214,6 +1248,7 @@ export class Chapter4World {
         if (this.fragileFloorSolved)
             this.floorTiles.forEach((tile) => {
                 if (tile.symbol !== "circle") {
+                    tile.mesh.rotation.x = 0;
                     tile.mesh.position.y = tile.originalY;
                     tile.mesh.isVisible = true;
                     tile.mesh.checkCollisions = true;
@@ -1367,7 +1402,7 @@ export class Chapter4World {
         const panel = MeshBuilder.CreatePlane(`damaged-reflective-panel-${variant}`, { width, height }, this.scene);
         panel.parent = this.root;
         panel.position.copyFrom(position);
-        panel.rotation.y = Math.atan2(normal.x, normal.z);
+        panel.rotation.y = Math.atan2(-normal.x, -normal.z);
         const material = new PBRMaterial(`damaged-reflective-material-${variant}`, this.scene);
         material.albedoColor = new Color3(0.22, 0.25, 0.25);
         material.metallic = 0.72;
@@ -1380,7 +1415,7 @@ export class Chapter4World {
         const mirror = MeshBuilder.CreatePlane(`arena-functional-mirror-${variant}`, { width, height }, this.scene);
         mirror.parent = this.root;
         mirror.position.copyFrom(position);
-        mirror.rotation.y = Math.atan2(normal.x, normal.z);
+        mirror.rotation.y = Math.atan2(-normal.x, -normal.z);
         const texture = new MirrorTexture(`arena-mirror-texture-${variant}`, 512, this.scene, true);
         texture.mirrorPlane = Plane.FromPositionAndNormal(position, normal);
         texture.level = 0.76;
@@ -1423,24 +1458,28 @@ export class Chapter4World {
     createProjectorSlideClue() {
         const screen = MeshBuilder.CreatePlane("floor-projector-screen", { width: 8, height: 4.5 }, this.scene);
         screen.parent = this.root;
-        screen.position = new Vector3(0, 3.1, 1219.5);
-        screen.rotation.y = Math.PI;
+        screen.position = new Vector3(0, 6.35, 1221.77);
+        screen.rotation.y = 0;
         const texture = new DynamicTexture("floor-projector-slide", { width: 1024, height: 512 }, this.scene, false);
         const context = texture.getContext();
         context.fillStyle = "#c8c0a7";
         context.fillRect(0, 0, 1024, 512);
         context.fillStyle = "#24201a";
-        context.font = "bold 46px Georgia";
+        context.font = "bold 42px Georgia";
         context.textAlign = "center";
-        context.fillText("TESTE DE PASSOS · CÓPIA DO OBSERVADOR", 512, 70);
-        context.font = "bold 72px Georgia";
-        context.save();
-        context.translate(512, 280);
-        context.scale(-1, 1);
-        context.fillText("○ ○ △ ○ ○ ○", 0, 0);
-        context.restore();
-        context.font = "30px Georgia";
-        context.fillText("A imagem projetada nunca foi corrigida após a troca do espelho.", 512, 430);
+        context.fillText("TESTE DE CARGA", 274, 105);
+        context.font = "bold 32px monospace";
+        context.fillText("○   FIRME", 274, 188);
+        context.fillText("△   RACHADURA", 274, 244);
+        context.fillText("×   QUEDA", 274, 300);
+        context.fillText("MAPA ESPELHADO", 274, 416);
+        context.fillText("SAÍDA", 750, 48);
+        context.fillText("ENTRADA", 750, 489);
+        context.font = "bold 52px sans-serif";
+        for (const tile of this.floorTiles) {
+            const glyph = {circle:"○", triangle:"△", cross:"×"}[tile.symbol];
+            context.fillText(glyph, 925 - tile.column * 70, 421 - tile.row * 64);
+        }
         texture.update();
         const material = new StandardMaterial("floor-projector-screen-material", this.scene);
         material.diffuseTexture = texture;
@@ -1450,6 +1489,11 @@ export class Chapter4World {
         screen.isPickable = false;
     }
     drawFloorSymbol(tile, symbol, index) {
+        this.floorFinishes ??= new Map();
+        if (this.floorFinishes.has(symbol)) {
+            tile.material = this.floorFinishes.get(symbol);
+            return;
+        }
         const texture = new DynamicTexture(`floor-symbol-texture-${index}`, { width: 256, height: 256 }, this.scene, false);
         const context = texture.getContext();
         context.fillStyle = "#7b786e";
@@ -1482,7 +1526,10 @@ export class Chapter4World {
         const material = new PBRMaterial(`floor-symbol-material-${index}`, this.scene);
         material.albedoTexture = texture;
         material.roughness = 0.84;
+        material.emissiveTexture = texture;
+        material.emissiveColor = new Color3(.33, .33, .33);
         tile.material = material;
+        this.floorFinishes.set(symbol, material);
     }
     createDustBurst(position) {
         for (let index = 0; index < 8; index += 1) {
