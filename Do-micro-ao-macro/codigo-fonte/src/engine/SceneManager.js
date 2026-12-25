@@ -1,19 +1,17 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-
 import { CHAPTERS, TOTAL_DURATION, getChapterIndexAtTime } from '../data/chapters.js';
 import {
   mulberry32,
   createGlowSpriteTexture,
   createDiffractionStarTexture,
   createOrganicBumpTexture,
-  createEarthTextures,
   createMoonTexture
 } from './noise.js';
-import { CinematicShader, createPulseSphereMaterial } from './shaders.js';
+import { createPulseSphereMaterial, ESCALA_PX } from './shaders.js';
+import { Compositor } from './Compositor.js';
+import { Fundo } from './Fundo.js';
+import { criarTerra, giroPara } from './terra.js';
+import { prepararGrupo } from './lote.js';
 
 import {
   buildQuarkScene,
@@ -52,6 +50,13 @@ function smootherstep(edge0, edge1, x) {
 }
 
 const ZERO_VEC = new THREE.Vector3(0, 0, 0);
+const ULTIMA = CHAPTERS.length - 1;
+const REPOUSO = 0.28;     // fração da escala em que nada novo entra em quadro
+const DERIVA = 0.17;      // recuo contínuo da câmera (log do tamanho por escala)
+const ENTRADA = 1.07;     // tamanho com que cada escala começa
+const SALTO = 7.5;        // acima disto (segundos) a viagem vira mergulho
+const ESCURECER = 0.38;
+const aprox = (dt, k) => 1 - Math.exp(-k * dt);
 
 export class SceneManager {
   constructor(canvas, callbacks = {}) {
@@ -106,8 +111,11 @@ export class SceneManager {
     this._initEvents();
 
     this.clock = new THREE.Clock();
-    this._bgColorA = new THREE.Color();
-    this._bgColorB = new THREE.Color();
+    this.salto = null;
+    this.exposicao = 0;
+    this.abertura = 0; // 0 → 1: a câmera chega de longe na primeira cena
+    this._finalPos = new THREE.Vector3();
+    this._camAlvo = new THREE.Vector3();
     this._accentA = new THREE.Color();
     this._accentB = new THREE.Color();
     this._camPosCur = new THREE.Vector3(0, 0.35, 7.2);
@@ -115,7 +123,48 @@ export class SceneManager {
     this._tmpAnchor = new THREE.Vector3();
 
     this.activeChapterIndex = 0;
+    this._aplicarResolucao();
+  }
+
+  // Desenha as primeiras escalas escondidas: compila shaders e envia texturas agora,
+  // para o voo não engasgar. As demais são compiladas em paralelo durante a viagem.
+  async aquecer(progresso) {
+    const PRIMEIRAS = 4;
+    const gl = this.renderer.getContext();
+    const px = new Uint8Array(4);
+    this.camera.updateMatrixWorld();
+    for (let i = 0; i < PRIMEIRAS; i++) {
+      const cena = this.scaleScenes[i];
+      cena.update(0, 0);
+      const soltos = [];
+      cena.group.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; soltos.push(o); } });
+      this.compositor.render(cena.group, null, 0, this.ambiente);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      soltos.forEach(o => { o.frustumCulled = true; });
+      progresso?.((i + 1) / PRIMEIRAS);
+      await new Promise(r => requestAnimationFrame(r));
+    }
+    this.clock.getDelta();
     this._animate();
+    this._compilarRestante(PRIMEIRAS);
+  }
+
+  async _compilarRestante(i) {
+    await this.shared.terra.pintar();
+    for (; i < this.scaleScenes.length; i++) {
+      const { group } = this.scaleScenes[i];
+      // Fora da cena por um instante: assim as luzes do grupo são contadas uma vez só
+      this.scene.remove(group);
+      group.visible = true;
+      this.renderer.setRenderTarget(this.compositor.base);
+      const pronto = this.renderer.compileAsync(group, this.camera, this.scene);
+      this.renderer.setRenderTarget(null);
+      group.visible = false;
+      this.scene.add(group);
+      await pronto;
+      await new Promise(r => setTimeout(r, 60));
+    }
+    this.compilado = true;
   }
 
   _initRenderer() {
@@ -123,37 +172,31 @@ export class SceneManager {
     const h = window.innerHeight;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#05060b');
-    this.scene.fog = new THREE.FogExp2('#05060b', 0.008);
+        this.scene.fog = new THREE.FogExp2('#05060b', 0.008);
 
     this.camera = new THREE.PerspectiveCamera(44, w / h, 0.12, 360);
     this.camera.position.set(0, 0.35, 7.2);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
-      logarithmicDepthBuffer: true,
+      antialias: false, // a cena é desenhada fora da tela; a suavização é feita no acabamento
+      depth: false,
       powerPreference: 'high-performance'
     });
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.debug.checkShaderErrors = !!import.meta.env.DEV;
+    this.pixelMax = Math.min(window.devicePixelRatio || 1, 1.75);
+    this.qualidade = 1;
+    this.ritmo = { soma: 0, n: 0, folga: 0, antes: 0, teto: 1 };
 
     // Generate rich procedural Studio + Cosmic IBL reflection environment via PMREMGenerator!
     // Makes every MeshPhysicalMaterial (clearcoat, glass, gold solar wings, red blood cells, membranes, brass)
     // reflect crisp studio softboxes & subtle cool/warm rim highlights!
     this._initEnvironmentIBL();
 
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.62, 0.42, 0.56);
-    this.composer.addPass(this.bloomPass);
-
-    this.cinematicPass = new ShaderPass(CinematicShader);
-    this.composer.addPass(this.cinematicPass);
+    this.compositor = new Compositor(this.renderer, this.scene, this.camera);
+    this.bloomPass = this.compositor.bloom;
+    this.acabamento = this.compositor.final.uniforms;
   }
 
   _initEnvironmentIBL() {
@@ -223,7 +266,8 @@ export class SceneManager {
       glowTex: createGlowSpriteTexture(128, 2.5, 0.9),
       diffractionTex: createDiffractionStarTexture(128),
       organicBumpTex: createOrganicBumpTexture(256),
-      earthTex: createEarthTextures(1024, 512),
+      terra: criarTerra(this.renderer),
+      giroTerra: 0,
       moonTex: createMoonTexture(384, 192)
     };
 
@@ -253,7 +297,7 @@ export class SceneManager {
     bgGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
     bgGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
     this.bgStarMat = new THREE.PointsMaterial({
-      size: 0.72,
+      size: 0.62,
       map: this.shared.glowTex,
       vertexColors: true,
       transparent: true,
@@ -263,6 +307,9 @@ export class SceneManager {
     });
     this.bgStars = new THREE.Points(bgGeo, this.bgStarMat);
     this.scene.add(this.bgStars);
+
+    this.fundo = new Fundo(CHAPTERS.map(c => c.id));
+    this.scene.add(this.fundo.mesh);
   }
 
   _initCameraSplines() {
@@ -327,6 +374,7 @@ export class SceneManager {
     this.scaleScenes = builders.map(build => {
       const entry = build(this.shared);
       entry.group.visible = false;
+      prepararGrupo(entry.group);
       this.scene.add(entry.group);
       return entry;
     });
@@ -337,6 +385,7 @@ export class SceneManager {
     this.pulseSphere = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 36), this.pulseMat);
     this.pulseSphere.visible = false;
     this.scene.add(this.pulseSphere);
+    this.ambiente = [this.fundo.mesh, this.bgStars, this.warpDust, this.pulseSphere];
   }
 
   _initEvents() {
@@ -472,6 +521,10 @@ export class SceneManager {
   clearInspection() {
     if (this.inspectedNucleon) {
       this.inspectedNucleon = null;
+      // A aproximação era para o núcleon: sem ele, a câmera volta à distância normal
+      this.magnified = false;
+      this.targetZoomScale = 1;
+      this._notifyViewModified();
       if (this.callbacks.onNucleonInspect) this.callbacks.onNucleonInspect(null);
     }
   }
@@ -486,19 +539,23 @@ export class SceneManager {
   }
 
   setPlaying(val) {
-    if (val && this.time >= TOTAL_DURATION - 0.05) {
-      this.time = 0;
-      this.targetTime = 0;
-    }
+    if (val && this.targetTime >= TOTAL_DURATION - 0.4) this.setTime(0);
     this.playing = val;
     if (val) this.clearInspection();
   }
 
-  setTime(seconds, instant = false) {
+  // Trechos longos não atropelam as cenas do caminho: a imagem mergulha no escuro
+  // e volta já chegando ao destino. `arrasto` acompanha o dedo na linha do tempo.
+  setTime(seconds, instant = false, arrasto = false) {
     const clamped = Math.max(0, Math.min(TOTAL_DURATION, seconds));
     this.targetTime = clamped;
-    if (instant) this.time = clamped;
     this.clearInspection();
+    if (instant) {
+      this.time = clamped;
+      this.salto = null;
+    } else if (!arrasto && Math.abs(clamped - this.time) > SALTO) {
+      this.salto = { t: 0, sentido: Math.sign(clamped - this.time) };
+    }
   }
 
   triggerPulse() {
@@ -534,23 +591,68 @@ export class SceneManager {
   }
 
   onResize() {
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+    this._aplicarResolucao();
+  }
+
+  _aplicarResolucao() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    // Tela em pé: a câmera recua para a cena caber na largura
+    this.recuo = Math.max(1, Math.pow((1.1 * h) / w, 0.62));
+    const pr = this.pixelMax * this.qualidade;
+    this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h);
-    this.composer.setSize(w, h);
+    this.compositor.setSize(Math.max(2, Math.floor(w * pr)), Math.max(2, Math.floor(h * pr)));
+    ESCALA_PX.value = (pr * h) / 860;
+  }
+
+  // Mede o ritmo real e troca nitidez por fluidez (ou o contrário) aos poucos.
+  _ajustarQualidade(ms) {
+    if (document.hidden || ms > 250) return;
+    const r = this.ritmo;
+    r.soma += ms;
+    if (++r.n < 45) return;
+    const media = r.soma / r.n;
+    r.soma = 0;
+    r.n = 0;
+    let q = this.qualidade;
+    if (r.antes && media > r.antes * 0.93) {
+      // Diminuir não ajudou: o limite é outro, então a nitidez volta.
+      q = r.volta;
+      r.piso = q;
+      r.antes = 0;
+    } else {
+      r.antes = 0;
+      if (media > 27 && q > (r.piso || 0.6)) {
+        r.antes = media;
+        r.volta = q;
+        q = Math.max(0.6, q * (media > 40 ? 0.8 : 0.88));
+        r.teto = Math.min(r.teto, r.volta);
+        r.folga = 0;
+      } else if (media < 18.5 && q < r.teto) {
+        if (++r.folga >= 4) {
+          q = Math.min(r.teto, q * 1.1);
+          r.folga = 0;
+        }
+      } else r.folga = 0;
+    }
+    if (q !== this.qualidade) {
+      this.qualidade = q;
+      this._aplicarResolucao();
+    }
   }
 
   _updateWarpDust(dt, transitionActivity, accentColor) {
     const speedMag = Math.abs(this.timeVelocity);
-    const targetOp = this.flying ? 0 : Math.min(0.36, speedMag * 0.12 + transitionActivity * 0.09);
-    this.warpMat.opacity += (targetOp - this.warpMat.opacity) * Math.min(1, dt * 6);
+    const targetOp = this.flying ? 0 : Math.min(0.5, speedMag * 0.1 + transitionActivity * 0.2);
+    this.warpMat.opacity += (targetOp - this.warpMat.opacity) * aprox(dt, 6);
     this.warpMat.color.copy(accentColor);
 
     if (this.warpMat.opacity > 0.005) {
       const posAttr = this.warpGeo.attributes.position;
-      const flow = (this.timeVelocity * 3.4 + (this.playing ? 1.2 : 0)) * dt;
+      const flow = (Math.max(-9, Math.min(9, this.timeVelocity)) * (1.2 + transitionActivity * 6.5)) * dt;
       for (let i = 0; i < posAttr.count; i++) {
         let z = posAttr.getZ(i) - flow;
         if (z < -15) z += 30;
@@ -570,12 +672,26 @@ export class SceneManager {
     if (remaining > 0 && this.targetTime >= start) {
       rate = Math.max(0, Math.min(1, (start + 1.6 - this.targetTime) / remaining));
     }
-    this.playRate += (rate - this.playRate) * Math.min(1, dt * 5);
+    this.playRate += (rate - this.playRate) * aprox(dt, 5);
     return this.playRate;
   }
 
+  // Primeiro tempo do mergulho: a imagem acelera para o escuro. No segundo ela
+  // reaparece pouco antes do destino e desliza até ele.
+  _atualizarSalto(dt) {
+    const s = this.salto;
+    if (!s) return false;
+    s.t += dt;
+    if (s.t < ESCURECER) return true;
+    this.time = Math.max(0, Math.min(TOTAL_DURATION, this.targetTime - s.sentido * 1.5));
+    this.prevTime = this.time;
+    this.salto = null;
+    return false;
+  }
+
   _updateTimelineScenes(dt) {
-    if (this.playing && !this.flying) {
+    const mergulhando = this._atualizarSalto(dt);
+    if (this.playing && !this.flying && !mergulhando) {
       this.targetTime += dt * this._narratedRate(dt);
       if (this.targetTime >= TOTAL_DURATION) {
         this.targetTime = TOTAL_DURATION;
@@ -585,28 +701,26 @@ export class SceneManager {
     }
 
     this.prevTime = this.time;
-    this.time += (this.targetTime - this.time) * Math.min(1, dt * 7.2);
+    if (!mergulhando) this.time += (this.targetTime - this.time) * aprox(dt, 5.5);
     const rawVel = dt > 0.0001 ? (this.time - this.prevTime) / dt : 0;
-    this.timeVelocity += (rawVel - this.timeVelocity) * Math.min(1, dt * 8);
+    this.timeVelocity += (rawVel - this.timeVelocity) * aprox(dt, 7);
 
     const idx = getChapterIndexAtTime(this.time);
-    const hasNext = idx < CHAPTERS.length - 1;
+    const hasNext = idx < ULTIMA;
     const curCh = CHAPTERS[idx];
     const nextCh = hasNext ? CHAPTERS[idx + 1] : curCh;
 
     const span = hasNext ? nextCh.time - curCh.time : Math.max(0.1, TOTAL_DURATION - curCh.time);
     const localU = Math.max(0, Math.min(1, (this.time - curCh.time) / span));
 
-    // Smooth C² transition window: 0.28 .. 1.0 gives generous time for exact pixel-locked zoom-out!
-    const trStart = 0.28;
-    const tr = hasNext ? smootherstep(trStart, 1.0, localU) : 0;
+    const tr = hasNext ? smootherstep(REPOUSO, 1.0, localU) : 0;
     const transitionPeak = Math.sin(tr * Math.PI);
 
-    // Subtle optical zoom blur tied gently to transition & scroll velocity
-    const velBoost = Math.min(0.55, Math.abs(this.timeVelocity) * 0.14);
-    const targetBlur = this.flying ? 0 : Math.min(0.9, transitionPeak * 0.48 + velBoost * 0.45);
-    const curBlur = this.cinematicPass.uniforms.uTransition.value;
-    this.cinematicPass.uniforms.uTransition.value = curBlur + (targetBlur - curBlur) * Math.min(1, dt * 8);
+    // Borrão de viagem: segue a passagem e a velocidade; no mergulho vai ao máximo
+    const velBoost = Math.min(0.7, Math.abs(this.timeVelocity) * 0.12);
+    const targetBlur = mergulhando ? 2.6 : this.flying ? 0 : Math.min(1.1, transitionPeak * 0.6 + velBoost * 0.5);
+    const blur = this.acabamento.uTransition;
+    blur.value += (targetBlur - blur.value) * aprox(dt, mergulhando ? 9 : 6);
 
     const visualIdx = tr > 0.52 && hasNext ? idx + 1 : idx;
     if (visualIdx !== this.activeChapterIndex) {
@@ -615,103 +729,94 @@ export class SceneManager {
       if (this.callbacks.onChapterChange) this.callbacks.onChapterChange(visualIdx);
     }
 
+    // O globo chega sempre com a América do Sul de frente e segue girando devagar
+    this.shared.giroTerra = giroPara(-50) + (this.time - 66) * 0.07 + Math.sin(this.elapsed * 0.05) * 0.3;
+
     const curEntry = this.scaleScenes[idx];
     const nextEntry = hasNext ? this.scaleScenes[idx + 1] : null;
 
-    // Gentle continuous pre-drift before transition begins (1.05 -> 1.00)
-    const preScale = 1.05 - 0.05 * smootherstep(0, trStart, localU);
-
-    // EXACT PIXEL-LOCKED ANCHOR MATH:
-    // Both scenes share the EXACT exponential zoom rate derived from the physical size ratio R!
-    // At EVERY SINGLE FRAME tr in [0, 1]:
-    //   outgoingScale = enterScale * R
-    //   outgoingPos - incomingPos = rotate(anchorToNext, nextGroup.quaternion) * enterScale
-    // So the outgoing micro object stays 100% physically superimposed on its slot inside the incoming macro scene!
+    // Recuo único e contínuo. O tamanho cai com a mesma velocidade no fim de uma
+    // escala e no começo da outra, então a troca não dá solavanco.
     const R = curEntry.scaleRatioToNext || 0.2;
-    const enterScale = hasNext ? preScale * Math.pow(1 / R, 1.0 - tr) : 1.0;
-    const outgoingScale = hasNext ? enterScale * R : preScale;
-
-    // 1. Update incoming macro scene first so its animated children & quaternion are exact for this frame
-    if (hasNext && tr > 0.0005 && nextEntry) {
-      nextEntry.group.visible = true;
-      nextEntry.group.scale.setScalar(enterScale);
-      // Slightly delayed gentle emergence prevents huge incoming meshes at 1/R scale from clipping the lens
-      const nextOp = smootherstep(0.1, 0.52, tr);
-      nextEntry.update(this.elapsed, 0, nextOp, this.pulseLevel);
+    let tamCur;
+    if (hasNext) {
+      const parte = DERIVA / -Math.log(R);
+      tamCur = ENTRADA * Math.exp(-(DERIVA * localU + (1 - parte) * -Math.log(R) * tr));
+    } else {
+      // Fim da viagem: o universo observável inteiro cabe em quadro
+      tamCur = ENTRADA * Math.exp(-(DERIVA * localU + 0.98 * smootherstep(0.05, 1, localU)));
     }
+    const tamNext = tamCur / R;
 
-    // 2. Compute exact live world-space anchor vector (supporting moving/orbiting child anchors!)
-    for (let i = 0; i < this.scaleScenes.length; i++) {
-      if (hasNext && i === idx + 1 && tr > 0.0005) continue;
+    const emPassagem = hasNext && tr > 0.0005;
+    if (emPassagem) {
+      nextEntry.group.scale.setScalar(tamNext);
+      nextEntry.update(this.elapsed, this.pulseLevel);
+    }
+    curEntry.group.scale.setScalar(tamCur);
 
-      const entry = this.scaleScenes[i];
-      if (i === idx) {
-        entry.group.visible = true;
-        entry.group.scale.setScalar(outgoingScale);
-
-        if (hasNext && tr > 0.0005 && nextEntry) {
-          // If incoming scene exposes a live dynamic anchor (e.g. orbiting Earth, moving Quark #0, raised Human hand),
-          // read its exact current local coordinate; otherwise fall back to static entry.anchorToNext!
-          if (typeof nextEntry.getIncomingAnchor === 'function') {
-            nextEntry.getIncomingAnchor(this._tmpAnchor);
-          } else {
-            this._tmpAnchor.copy(entry.anchorToNext || ZERO_VEC);
-          }
-
-          this._tmpAnchor
-            .applyQuaternion(nextEntry.group.quaternion)
-            .multiplyScalar(enterScale);
-
-          // Pan smoothly from centered-on-anchor (pan=0) to centered-on-macro (pan=1)
-          const pan = smootherstep(0.05, 0.95, tr);
-          nextEntry.group.position.copy(this._tmpAnchor).multiplyScalar(-(1 - pan));
-          entry.group.position.copy(this._tmpAnchor).multiplyScalar(pan);
-        } else {
-          entry.group.position.set(0, 0, 0);
-        }
-
-        // Smooth non-ghosting dissolve once the incoming scene has surrounded the shrunk outgoing object
-        const outOp = 1.0 - smootherstep(0.44, 0.86, tr);
-        entry.update(this.elapsed, localU, outOp, this.pulseLevel);
+    if (emPassagem) {
+      // A cena menor fica presa ao seu lugar dentro da maior, mesmo que ele se mova
+      if (typeof nextEntry.getIncomingAnchor === 'function') {
+        nextEntry.getIncomingAnchor(this._tmpAnchor);
       } else {
-        entry.group.visible = false;
+        this._tmpAnchor.copy(curEntry.anchorToNext || ZERO_VEC);
       }
+      this._tmpAnchor.applyQuaternion(nextEntry.group.quaternion).multiplyScalar(tamNext);
+      const pan = smootherstep(0.05, 0.95, tr);
+      nextEntry.group.position.copy(this._tmpAnchor).multiplyScalar(-(1 - pan));
+      curEntry.group.position.copy(this._tmpAnchor).multiplyScalar(pan);
+    } else {
+      curEntry.group.position.set(0, 0, 0);
     }
+    curEntry.update(this.elapsed, this.pulseLevel);
 
-    // Smoothly blend atmosphere: background, fog, starfield, bloom, rim light
-    this._bgColorA.set(curCh.bg);
-    this._bgColorB.set(nextCh.bg);
-    this.scene.background.copy(this._bgColorA).lerp(this._bgColorB, tr);
-    this.scene.fog.color.copy(this.scene.background);
-    this.scene.fog.density = 0.006 + transitionPeak * 0.011;
+    // Camadas: primeiro a escala maior surge por cima; depois a menor se dissolve nela
+    if (!emPassagem) this._quadro = { base: curEntry.group, camada: null, quanto: 0 };
+    else if (tr < 0.5) this._quadro = { base: curEntry.group, camada: nextEntry.group, quanto: smootherstep(0.03, 0.47, tr) };
+    else this._quadro = { base: nextEntry.group, camada: curEntry.group, quanto: 1 - smootherstep(0.53, 0.9, tr) };
+    this._quadro.foco = curEntry.group.position;
+
+    // Atmosfera: ar, neblina, estrelas, brilho e contraluz
+    this.fundo.update(this.elapsed, idx, hasNext ? idx + 1 : idx, tr);
+    this.scene.fog.color.copy(this.fundo.neblina);
+    this.scene.fog.density = 0.006 + transitionPeak * 0.008;
 
     this._accentA.set(curCh.accentColor);
     this._accentB.set(nextCh.accentColor);
     this._accentA.lerp(this._accentB, tr);
-    this.rimLight.color.lerp(this._accentA, Math.min(1, dt * 3));
+    this.rimLight.color.lerp(this._accentA, aprox(dt, 3));
 
     this.bgStarMat.opacity = curCh.starOpacity + (nextCh.starOpacity - curCh.starOpacity) * tr;
-    this.bloomPass.strength = curCh.bloom + (nextCh.bloom - curCh.bloom) * tr;
+    this.bloomPass.strength = (curCh.bloom + (nextCh.bloom - curCh.bloom) * tr) * 0.62;
+
+    const luz = mergulhando ? 0 : 1;
+    this.exposicao += (luz - this.exposicao) * aprox(dt, mergulhando ? 11 : 3.2);
+    this.acabamento.uExposicao.value = this.exposicao * (curCh.luz ?? 1) * Math.pow((nextCh.luz ?? 1) / (curCh.luz ?? 1), tr);
+    this.abertura = Math.min(1, this.abertura + dt / 4.2);
 
     this._updateWarpDust(dt, transitionPeak, this._accentA);
 
     // Camera choreography along global C² Catmull-Rom spline
     if (!this.flying) {
-      this.orbitYaw += (this.targetOrbitYaw - this.orbitYaw) * Math.min(1, dt * 7);
-      this.orbitPitch += (this.targetOrbitPitch - this.orbitPitch) * Math.min(1, dt * 7);
-      this.zoomScale += (this.targetZoomScale - this.zoomScale) * Math.min(1, dt * 6);
+      this.orbitYaw += (this.targetOrbitYaw - this.orbitYaw) * aprox(dt, 7);
+      this.orbitPitch += (this.targetOrbitPitch - this.orbitPitch) * aprox(dt, 7);
+      this.zoomScale += (this.targetZoomScale - this.zoomScale) * aprox(dt, 6);
 
-      const globalSplineU = Math.max(0, Math.min(1, (idx + tr) / (CHAPTERS.length - 1)));
-      const desiredPos = this.camPosSpline.getPoint(globalSplineU);
-      const desiredTarget = this.camTgtSpline.getPoint(globalSplineU);
+      const globalSplineU = Math.max(0, Math.min(1, (idx + tr) / ULTIMA));
+      const desiredPos = this.camPosSpline.getPoint(globalSplineU, this._finalPos);
+      const desiredTarget = this.camTgtSpline.getPoint(globalSplineU, this._camAlvo);
 
-      const driftAngle = Math.sin(this.elapsed * 0.18) * 0.06;
-      const baseRadius = desiredPos.length() * this.zoomScale;
-      const baseTheta = Math.atan2(desiredPos.x, desiredPos.z) + driftAngle + this.orbitYaw;
+      // Câmera na mão: dois balanços lentos que nunca coincidem
+      const driftAngle = Math.sin(this.elapsed * 0.17) * 0.085 + Math.sin(this.elapsed * 0.43 + 1.3) * 0.018;
+      const driftAlto = Math.sin(this.elapsed * 0.13 + 0.8) * 0.035;
+      const chegada = Math.pow(1 - smootherstep(0, 1, this.abertura), 1.6);
+      const baseRadius = desiredPos.length() * this.zoomScale * (this.inspectedNucleon ? 1 : this.recuo) * (1 + chegada * 2.4);
+      const baseTheta = Math.atan2(desiredPos.x, desiredPos.z) + driftAngle + this.orbitYaw + chegada * 0.9;
       const basePhi = Math.asin(Math.max(-0.92, Math.min(0.92, desiredPos.y / desiredPos.length())));
-      const clampedPhi = Math.max(-1.25, Math.min(1.25, basePhi + this.orbitPitch));
+      const clampedPhi = Math.max(-1.25, Math.min(1.25, basePhi + this.orbitPitch + driftAlto));
 
-      const finalPos = new THREE.Vector3(
+      const finalPos = this._finalPos.set(
         baseRadius * Math.cos(clampedPhi) * Math.sin(baseTheta),
         baseRadius * Math.sin(clampedPhi),
         baseRadius * Math.cos(clampedPhi) * Math.cos(baseTheta)
@@ -723,16 +828,16 @@ export class SceneManager {
         finalPos.add(this.inspectedTarget);
       }
 
-      this._camPosCur.lerp(finalPos, Math.min(1, dt * 6.5));
-      this._camTargetCur.lerp(desiredTarget, Math.min(1, dt * 6.5));
+      this._camPosCur.lerp(finalPos, aprox(dt, 6.5));
+      this._camTargetCur.lerp(desiredTarget, aprox(dt, 6.5));
 
       this.camera.position.copy(this._camPosCur);
       this.camera.lookAt(this._camTargetCur);
 
-      const fovBreath = transitionPeak * 2.8 + Math.min(2.4, Math.abs(this.timeVelocity) * 0.45);
+      const fovBreath = transitionPeak * 3.2 + Math.min(2.4, Math.abs(this.timeVelocity) * 0.45) + (mergulhando ? 16 : 0);
       const targetFov = curCh.fov + (nextCh.fov - curCh.fov) * tr + fovBreath;
       if (Math.abs(this.camera.fov - targetFov) > 0.02) {
-        this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 5);
+        this.camera.fov += (targetFov - this.camera.fov) * aprox(dt, 5);
         this.camera.updateProjectionMatrix();
       }
     } else {
@@ -784,15 +889,23 @@ export class SceneManager {
 
   _animate() {
     requestAnimationFrame(() => this._animate());
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const real = this.clock.getDelta();
+    const dt = Math.min(real, 0.066);
     this.elapsed += dt;
+    this._ajustarQualidade(real * 1000);
 
     this.bgStars.rotation.y = this.elapsed * 0.006;
-    this.cinematicPass.uniforms.uTime.value = this.elapsed;
+    this.acabamento.uTime.value = this.elapsed % 97;
 
     this._updatePulse(dt);
     this._updateTimelineScenes(dt);
 
-    this.composer.render();
+    this.camera.updateMatrixWorld();
+    const q = this._quadro;
+    if (q.camada) {
+      this._tmpAnchor.copy(q.foco).project(this.camera);
+      this.compositor.fusao.uniforms.uFoco.value.set(this._tmpAnchor.x * 0.5 + 0.5, this._tmpAnchor.y * 0.5 + 0.5);
+    }
+    this.compositor.render(q.base, q.camada, q.quanto, this.ambiente);
   }
 }

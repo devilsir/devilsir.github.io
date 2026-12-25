@@ -22,9 +22,13 @@ const sceneManager = new SceneManager(canvas, {
 
 hud = new HUDController(sceneManager, audio, narrator);
 
-// Reveal smoothly once initial procedural textures & scenes are ready
-requestAnimationFrame(() => {
-  requestAnimationFrame(() => {
-    loader?.classList.add('hidden');
-  });
+// A tela de abertura mostra o preparo de verdade: cada volta do anel é uma escala pronta
+const anel = document.getElementById('loader-anel');
+sceneManager.aquecer(p => {
+  anel.style.strokeDashoffset = String(1 - p);
+}).then(() => {
+  loader.classList.add('hidden');
+  document.body.classList.add('pronto');
 });
+
+if (import.meta.env.DEV) window.__escala = sceneManager; // para inspecionar durante o desenvolvimento

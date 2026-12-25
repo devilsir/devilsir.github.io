@@ -17,6 +17,12 @@ function hash3(x, y, z) {
   return n - Math.floor(n);
 }
 
+// Pontos vizinhos caem quase sempre na mesma célula: guardar os 8 cantos evita
+// refazer os senos e deixa a abertura segundos mais rápida.
+const CELULAS = 8192;
+const celulaXYZ = new Int32Array(CELULAS * 3).fill(0x7fffffff);
+const celulaCantos = new Float64Array(CELULAS * 8);
+
 export function noise3D(x, y, z) {
   const ix = Math.floor(x);
   const iy = Math.floor(y);
@@ -29,19 +35,20 @@ export function noise3D(x, y, z) {
   const uy = fy * fy * (3 - 2 * fy);
   const uz = fz * fz * (3 - 2 * fz);
 
-  const n000 = hash3(ix, iy, iz);
-  const n100 = hash3(ix + 1, iy, iz);
-  const n010 = hash3(ix, iy + 1, iz);
-  const n110 = hash3(ix + 1, iy + 1, iz);
-  const n001 = hash3(ix, iy, iz + 1);
-  const n101 = hash3(ix + 1, iy, iz + 1);
-  const n011 = hash3(ix, iy + 1, iz + 1);
-  const n111 = hash3(ix + 1, iy + 1, iz + 1);
-
-  const nx00 = n000 + (n100 - n000) * ux;
-  const nx10 = n010 + (n110 - n010) * ux;
-  const nx01 = n001 + (n101 - n001) * ux;
-  const nx11 = n011 + (n111 - n011) * ux;
+  const i = (Math.imul(ix, 73856093) ^ Math.imul(iy, 19349663) ^ Math.imul(iz, 83492791)) & (CELULAS - 1);
+  const k = i * 3;
+  const c = i * 8;
+  if (celulaXYZ[k] !== ix || celulaXYZ[k + 1] !== iy || celulaXYZ[k + 2] !== iz) {
+    celulaXYZ[k] = ix;
+    celulaXYZ[k + 1] = iy;
+    celulaXYZ[k + 2] = iz;
+    for (let n = 0; n < 8; n++) celulaCantos[c + n] = hash3(ix + (n & 1), iy + ((n >> 1) & 1), iz + (n >> 2));
+  }
+  const v = celulaCantos;
+  const nx00 = v[c] + (v[c + 1] - v[c]) * ux;
+  const nx10 = v[c + 2] + (v[c + 3] - v[c + 2]) * ux;
+  const nx01 = v[c + 4] + (v[c + 5] - v[c + 4]) * ux;
+  const nx11 = v[c + 6] + (v[c + 7] - v[c + 6]) * ux;
 
   const nxy0 = nx00 + (nx10 - nx00) * uy;
   const nxy1 = nx01 + (nx11 - nx01) * uy;
@@ -306,164 +313,6 @@ export function createOrganicBumpTexture(size = 256) {
   return tex;
 }
 
-// High-resolution seamless procedural Earth textures (day albedo, night city lights + polar aurora, elevation bump, clouds)
-export function createEarthTextures(width = 1024, height = 512) {
-  const dayCanvas = document.createElement('canvas');
-  dayCanvas.width = width;
-  dayCanvas.height = height;
-  const dayCtx = dayCanvas.getContext('2d');
-  const dayImg = dayCtx.createImageData(width, height);
-
-  const nightCanvas = document.createElement('canvas');
-  nightCanvas.width = width;
-  nightCanvas.height = height;
-  const nightCtx = nightCanvas.getContext('2d');
-  const nightImg = nightCtx.createImageData(width, height);
-
-  const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = width;
-  bumpCanvas.height = height;
-  const bumpCtx = bumpCanvas.getContext('2d');
-  const bumpImg = bumpCtx.createImageData(width, height);
-
-  const cloudCanvas = document.createElement('canvas');
-  cloudCanvas.width = width;
-  cloudCanvas.height = height;
-  const cloudCtx = cloudCanvas.getContext('2d');
-  const cloudImg = cloudCtx.createImageData(width, height);
-
-  for (let y = 0; y < height; y++) {
-    const v = y / (height - 1);
-    const lat = (v - 0.5) * Math.PI;
-    const cosLat = Math.cos(lat);
-    const sinLat = Math.sin(lat);
-    const absLat = Math.abs(lat) / (Math.PI * 0.5);
-
-    for (let x = 0; x < width; x++) {
-      const u = x / width;
-      const lon = u * Math.PI * 2;
-      const sx = cosLat * Math.cos(lon);
-      const sy = sinLat;
-      const sz = cosLat * Math.sin(lon);
-
-      const warp = fbm3D(sx * 1.9 + 5.2, sy * 1.9 - 1.3, sz * 1.9 + 2.8, 3) * 0.58;
-      const elev = fbm3D(sx * 2.25 + warp, sy * 2.25 - warp * 0.55, sz * 2.25 + warp, 5);
-      const detail = fbm3D(sx * 9.5 + 1.4, sy * 9.5 - 3.2, sz * 9.5 + 4.1, 3);
-      const moisture = fbm3D(sx * 3.4 - 4.1, sy * 3.4 + 2.2, sz * 3.4 + 6.7, 4);
-
-      const idx = (y * width + x) * 4;
-      const seaLevel = 0.51;
-      const polarIce = absLat + (elev - 0.5) * 0.24 > 0.84;
-
-      let r = 0, g = 0, b = 0, spec = 0, bumpVal = 0;
-      let nr = 0, ng = 0, nb = 0;
-
-      if (polarIce) {
-        r = 228; g = 238; b = 248; spec = 45; bumpVal = 80;
-      } else if (elev < seaLevel) {
-        const depth = Math.min(1, (seaLevel - elev) / 0.24);
-        const shelf = Math.pow(1 - depth, 3.2);
-        r = Math.round(7 + shelf * 24);
-        g = Math.round(28 + shelf * 84);
-        b = Math.round(76 + shelf * 96);
-        spec = 240;
-        bumpVal = 0;
-      } else {
-        const landH = (elev - seaLevel) / (1 - seaLevel);
-        const ridge = Math.max(0, 1 - Math.abs(detail - 0.5) * 3.4);
-        const relief = landH * 0.72 + ridge * landH * 0.48;
-        bumpVal = Math.min(255, Math.round(relief * 290));
-
-        if (landH > 0.42) {
-          const snow = Math.min(1, (landH - 0.42) * 3.1);
-          r = Math.round(112 + snow * 122);
-          g = Math.round(106 + snow * 130);
-          b = Math.round(98 + snow * 142);
-        } else if (moisture < 0.45 && absLat < 0.54) {
-          r = Math.round(186 - landH * 36 + (detail - 0.5) * 20);
-          g = Math.round(156 - landH * 38 + (detail - 0.5) * 16);
-          b = Math.round(106 - landH * 28);
-        } else {
-          const lush = Math.max(0, Math.min(1, (moisture - 0.34) * 2.2));
-          r = Math.round(42 + (1 - lush) * 58 - landH * 18);
-          g = Math.round(94 + lush * 28 - landH * 22);
-          b = Math.round(42 + (1 - lush) * 16);
-        }
-        spec = 22;
-
-        // Sharp coastal & urban city clusters on night side
-        const coastal = Math.max(0, 1 - landH * 6.5);
-        const cityCluster = fbm3D(sx * 18.0 + 1.1, sy * 18.0 - 2.3, sz * 18.0 + 3.7, 3);
-        const citySpark = noise3D(sx * 55.0, sy * 55.0, sz * 55.0);
-        const cityMask = coastal * (1 - absLat * 0.92) * Math.max(0, cityCluster - 0.53) * (0.4 + citySpark * 1.4) * 5.6;
-        if (cityMask > 0.08) {
-          const glow = Math.min(1, cityMask);
-          nr = Math.round(255 * glow);
-          ng = Math.round(196 * glow);
-          nb = Math.round(104 * glow);
-        }
-      }
-
-      // Subtle polar Aurora Borealis / Australis ovals visible on night-side magnetic latitudes!
-      if (absLat > 0.68 && absLat < 0.84) {
-        const ovalBand = Math.exp(-Math.pow((absLat - 0.76) * 24.0, 2.0));
-        const aurNoise = fbm3D(sx * 7.5 + 2.0, sy * 3.0, sz * 7.5 - 1.5, 3);
-        const aurMask = ovalBand * Math.max(0, aurNoise - 0.44) * 2.4;
-        if (aurMask > 0.05) {
-          nr = Math.min(255, nr + Math.round(52 * aurMask));
-          ng = Math.min(255, ng + Math.round(235 * aurMask));
-          nb = Math.min(255, nb + Math.round(165 * aurMask));
-        }
-      }
-
-      dayImg.data[idx] = r;
-      dayImg.data[idx + 1] = g;
-      dayImg.data[idx + 2] = b;
-      dayImg.data[idx + 3] = spec;
-
-      nightImg.data[idx] = nr;
-      nightImg.data[idx + 1] = ng;
-      nightImg.data[idx + 2] = nb;
-      nightImg.data[idx + 3] = 255;
-
-      bumpImg.data[idx] = bumpVal;
-      bumpImg.data[idx + 1] = bumpVal;
-      bumpImg.data[idx + 2] = bumpVal;
-      bumpImg.data[idx + 3] = 255;
-
-      const swirl = fbm3D(sx * 2.6 + 8.3, sy * 3.8, sz * 2.6 - 5.1, 3) * 0.72;
-      const cVal = fbm3D(sx * 3.6 + swirl, sy * 4.6, sz * 3.6 - swirl, 5);
-      const cAlpha = Math.max(0, Math.min(1, (cVal - 0.49) * 3.5));
-      cloudImg.data[idx] = 244;
-      cloudImg.data[idx + 1] = 248;
-      cloudImg.data[idx + 2] = 255;
-      cloudImg.data[idx + 3] = Math.round(cAlpha * 218);
-    }
-  }
-
-  dayCtx.putImageData(dayImg, 0, 0);
-  nightCtx.putImageData(nightImg, 0, 0);
-  bumpCtx.putImageData(bumpImg, 0, 0);
-  cloudCtx.putImageData(cloudImg, 0, 0);
-
-  const dayTex = new THREE.CanvasTexture(dayCanvas);
-  dayTex.colorSpace = THREE.SRGBColorSpace;
-  dayTex.wrapS = THREE.RepeatWrapping;
-
-  const nightTex = new THREE.CanvasTexture(nightCanvas);
-  nightTex.colorSpace = THREE.SRGBColorSpace;
-  nightTex.wrapS = THREE.RepeatWrapping;
-
-  const bumpTex = new THREE.CanvasTexture(bumpCanvas);
-  bumpTex.wrapS = THREE.RepeatWrapping;
-
-  const cloudTex = new THREE.CanvasTexture(cloudCanvas);
-  cloudTex.colorSpace = THREE.SRGBColorSpace;
-  cloudTex.wrapS = THREE.RepeatWrapping;
-
-  return { dayTex, nightTex, bumpTex, cloudTex };
-}
-
 // Procedural cratered Moon texture
 export function createMoonTexture(width = 384, height = 192) {
   const canvas = document.createElement('canvas');
@@ -527,58 +376,6 @@ export function createMoonTexture(width = 384, height = 192) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
-  return tex;
-}
-
-// Botanical macro leaf cellular + venation procedural texture
-export function createLeafCellularTexture(size = 512) {
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  const grad = ctx.createLinearGradient(0, 0, size, size);
-  grad.addColorStop(0, '#1e6b3d');
-  grad.addColorStop(0.5, '#2d8c52');
-  grad.addColorStop(1, '#1a5934');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, size, size);
-
-  // Fine hexagonal/cellular botanical venation network
-  const rand = mulberry32(5512);
-  ctx.strokeStyle = 'rgba(130, 238, 162, 0.22)';
-  ctx.lineWidth = 1.2;
-  for (let i = 0; i < 420; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const r = 6 + rand() * 14;
-    ctx.beginPath();
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
-      const px = x + Math.cos(a) * r;
-      const py = y + Math.sin(a) * r;
-      if (k === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.stroke();
-  }
-
-  // Luminous secondary vein lines
-  ctx.strokeStyle = 'rgba(165, 250, 185, 0.35)';
-  ctx.lineWidth = 2.2;
-  for (let i = 0; i < 24; i++) {
-    const y = (i / 24) * size;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.quadraticCurveTo(size * 0.5, y - 35, size, y + 18);
-    ctx.stroke();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
 
@@ -685,5 +482,44 @@ export function createSaturnRingTexture(width = 256) {
   ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Disco de galáxia: bojo quente, braços azulados com nós rosados e faixas de poeira.
+// Usa a mesma espiral dos pontos, então luz difusa e estrelas coincidem.
+export function createGalaxyDiscTexture({ size = 256, arms = 4, spin = 2.9, core = '#ffe9c4', arm = '#7fb4ff', hii = '#ff7eb6', seed = 1 }) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const [cC, cA, cH] = [core, arm, hii].map(rgb);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x + 0.5) / size * 2 - 1;
+      const dz = (y + 0.5) / size * 2 - 1;
+      const r = Math.hypot(dx, dz);
+      if (r >= 1) continue;
+      const fase = (Math.atan2(dz, dx) - Math.pow(r, 0.76) * spin * Math.PI) * arms;
+      const grumo = fbm3D(dx * 7 + seed, dz * 7 - seed, seed * 0.7, 4) - 0.47;
+      const braco = Math.pow(0.5 + 0.5 * Math.cos(fase + grumo * 3.2), 2.2);
+      const poeira = Math.pow(0.5 + 0.5 * Math.cos(fase + 1.15 + grumo * 4.5), 7) * Math.min(1, r * 4);
+      const bojo = Math.exp(-r * r * 55) + Math.exp(-r * 9) * 0.5;
+      const disco = Math.exp(-r * 2.5) * (0.16 + 0.95 * braco) * (1 + grumo * 1.8);
+      const luz = Math.max(0, bojo + disco * 0.8) * (1 - poeira * 0.8) * Math.pow(1 - r, 0.55);
+      const quente = Math.min(1, Math.exp(-r * 5.5) * 1.5);
+      const no2 = braco > 0.72 && grumo > 0.1 && r > 0.18 ? Math.min(1, (grumo - 0.1) * 6) : 0;
+      const i = (y * size + x) * 4;
+      for (let k = 0; k < 3; k++) {
+        const c = cA[k] + (cC[k] - cA[k]) * quente;
+        img.data[i + k] = c + (cH[k] - c) * no2;
+      }
+      img.data[i + 3] = Math.min(255, luz * 235);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }

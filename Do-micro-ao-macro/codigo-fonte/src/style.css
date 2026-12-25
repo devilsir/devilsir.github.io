@@ -46,16 +46,16 @@ body.clear #world {
   cursor: none;
 }
 
-/* Loader */
+/* Abertura */
 #loader {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: #05060b;
+  background: radial-gradient(circle at 50% 46%, #150b12 0%, #05060b 58%);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.8s ease, visibility 0.8s ease;
+  transition: opacity 1.4s ease, visibility 1.4s ease;
 }
 
 #loader.hidden {
@@ -68,22 +68,50 @@ body.clear #world {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
   color: var(--muted);
-  font-size: 0.86rem;
-  letter-spacing: 0.08em;
+  font-size: 0.82rem;
+  font-weight: 300;
+  transition: transform 1.4s cubic-bezier(0.5, 0, 0.2, 1);
+}
+
+/* O anel se abre para fora: a viagem começa saindo do ponto central */
+#loader.hidden .loader-inner {
+  transform: scale(1.5);
+}
+
+.loader-inner strong {
+  margin: 26px 0 8px;
+  padding-left: 0.42em;
+  color: var(--fg);
+  font-size: 1.05rem;
+  font-weight: 400;
+  letter-spacing: 0.42em;
 }
 
 .loader-mark {
-  width: 34px;
-  height: 34px;
-  color: var(--accent);
-  animation: pulseLogo 1.8s ease-in-out infinite;
+  width: 128px;
+  height: 128px;
+  fill: none;
+  stroke-width: 1.2;
 }
 
-@keyframes pulseLogo {
-  0%, 100% { opacity: 0.45; transform: translateY(0); }
-  50% { opacity: 1; transform: translateY(-3px); }
+.loader-mark .trilho {
+  stroke: rgba(255, 255, 255, 0.1);
+}
+
+#loader-anel {
+  stroke: var(--accent);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  transition: stroke-dashoffset 0.35s ease-out;
+}
+
+.loader-mark .semente {
+  fill: #ff8a4c;
+  filter: drop-shadow(0 0 7px #ff7a3a);
 }
 
 /* HUD overlay */
@@ -98,8 +126,27 @@ body.clear #world {
   transition: opacity 0.45s ease;
 }
 
-body.clear #hud {
+body.clear #hud,
+body:not(.pronto) #hud {
   opacity: 0;
+}
+
+/* Voo em andamento: a interface recua e a cena ocupa a tela */
+header,
+footer,
+.controls,
+#actions {
+  transition: opacity 0.9s ease, background 0.9s ease, transform 0.6s ease;
+}
+
+body.assistindo header,
+body.assistindo #actions,
+body.assistindo .controls {
+  opacity: 0;
+}
+
+body.assistindo #world {
+  cursor: none;
 }
 
 /* Top bar */
@@ -274,17 +321,25 @@ footer {
 #detail {
   font-size: clamp(0.86rem, 1.25vw, 0.96rem);
   line-height: 1.45;
-  color: var(--muted);
-  font-weight: 300;
+  color: rgba(238, 242, 250, 0.84);
+  font-weight: 400;
+  text-shadow: 0 0 10px rgba(3, 5, 10, 0.95), 0 1px 3px rgba(3, 5, 10, 0.9);
 }
 
-/* Palavras acendem conforme a voz as diz */
+/* Cada palavra sobe para o lugar, uma após a outra; depois acende com a voz */
 #caption .w {
+  display: inline-block;
   transition: opacity 0.35s ease;
+  animation: palavra 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(var(--i) * 26ms);
+}
+
+@keyframes palavra {
+  from { opacity: 0; transform: translateY(0.5em); }
 }
 
 #caption.narrando .w:not(.dita) {
-  opacity: 0.36;
+  opacity: 0.5;
 }
 
 .voice-off {
@@ -774,5 +829,31 @@ body.flying footer {
   }
   .controls {
     gap: 10px;
+  }
+}
+
+/* Botão "Voltar" da central (../central-pwa-nav.js): fica no canto inferior direito,
+   então os controles abrem espaço para ele. */
+:root:has(#central-pwa-nav) footer {
+  padding-right: 84px;
+}
+
+:root:has(#central-pwa-nav) #leave-fly {
+  right: 84px;
+}
+
+#central-pwa-nav {
+  transition: opacity 0.9s ease;
+}
+
+:root:has(body.assistindo) #central-pwa-nav,
+:root:has(body.clear) #central-pwa-nav {
+  opacity: 0;
+}
+
+@media (max-width: 720px) {
+  :root:has(#central-pwa-nav) footer {
+    padding-right: 16px;
+    padding-bottom: 78px;
   }
 }

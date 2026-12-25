@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32, fbm3D, createNebulaCloudTexture } from '../engine/noise.js';
+import { animarMateriais, criarLote, unirCasca, dissolverBorda } from '../engine/lote.js';
 import { createGluonMaterial, createFresnelShellMaterial } from '../engine/shaders.js';
-import { applyGroupOpacity } from './microScenes.js';
 
 // =========================================================================
 // 9. REDE VASCULAR & MÃO HUMANA (5×10^-2 m) — ESCULTURA ANATÔMICA MULTI-FALANGE
@@ -24,7 +24,6 @@ export function buildVascularHandScene(shared) {
     opacity: 0.16,
     depthWrite: false
   });
-  boneMat.userData.baseOpacity = 0.16;
 
   const nailMat = createFresnelShellMaterial('#2d4066', '#b8e0ff', 1.8, 0.22);
 
@@ -242,11 +241,12 @@ export function buildVascularHandScene(shared) {
         opacity: 0.48
       })
     );
-    capLoop.material.userData.baseOpacity = 0.48;
     capLoop.position.copy(tipPt);
     capLoop.scale.set(0.45, 0.45, 1);
     hand.add(capLoop);
   });
+
+  unirCasca(hand, skinMat);
 
   const rand = mulberry32(919);
   const bPos = new Float32Array(240 * 3);
@@ -266,18 +266,17 @@ export function buildVascularHandScene(shared) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  bMat.userData.baseOpacity = 0.3;
   group.add(new THREE.Points(bGeo, bMat));
 
   return {
     group,
     anchorToNext: new THREE.Vector3(-0.62, 1.38, 0.46), // Overridden live by buildHumanScene.getIncomingAnchor!
     scaleRatioToNext: 0.068, // Shrinks exact hand (height ~3.4) down to 0.23m matching astronomer's raised hand!
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       hand.rotation.y = 0.14 + Math.sin(elapsed * 0.35) * 0.14;
       const beat = 1 + Math.pow(Math.max(0, Math.sin(elapsed * 3.8)), 4) * 0.02 + pulse * 0.06;
       hand.scale.setScalar(beat);
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -316,25 +315,17 @@ export function buildHumanScene(shared) {
   }
   hillGeo.setAttribute('color', new THREE.BufferAttribute(hCols, 3));
   hillGeo.computeVertexNormals();
-  group.add(new THREE.Mesh(
-    hillGeo,
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      bumpMap: shared.organicBumpTex,
-      bumpScale: 0.08,
-      roughness: 0.9,
-      metalness: 0.06
-    })
-  ));
-
-  // Natural flat stone slab for contrapposto forward boot
-  const stepRock = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(0.32, 2),
-    new THREE.MeshStandardMaterial({ color: '#222836', bumpMap: shared.organicBumpTex, bumpScale: 0.05, roughness: 0.88 })
-  );
-  stepRock.position.set(-0.22, -0.02, 0.24);
-  stepRock.scale.set(1.25, 0.42, 1.05);
-  group.add(stepRock);
+  const chaoMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    bumpMap: shared.organicBumpTex,
+    bumpScale: 0.08,
+    roughness: 0.9,
+    metalness: 0.06
+  });
+  dissolverBorda(chaoMat, 6.5, 10.6);
+  const chao = new THREE.Mesh(hillGeo, chaoMat);
+  chao.renderOrder = -2;
+  group.add(chao);
 
   // 2. Sculpted Realistic-Proportioned Human Astronomer (1.78m)
   const human = new THREE.Group();
@@ -664,19 +655,22 @@ export function buildHumanScene(shared) {
   // LEFT ARM: Gracefully extended outward-forward so the open 5-fingered hand is cleanly silhouetted against the stars!
   const leftShoulder = new THREE.Group();
   leftShoulder.position.set(-0.245, 1.43, 0.0);
-  leftShoulder.rotation.set(-0.52, 0.25, 0.44);
+  const BAIXO = new THREE.Vector3(0, -1, 0);
+  const ombroQ = new THREE.Quaternion().setFromUnitVectors(BAIXO, new THREE.Vector3(-0.8, 0.02, 0.42).normalize());
+  leftShoulder.quaternion.copy(ombroQ);
   leftShoulder.add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 14), coatMat));
   leftShoulder.add(new THREE.Mesh(upperArmGeo, coatMat));
 
   const leftElbow = new THREE.Group();
   leftElbow.position.y = -0.32;
-  leftElbow.rotation.set(-0.98, 0, -0.18);
+  const antebracoQ = new THREE.Quaternion().setFromUnitVectors(BAIXO, new THREE.Vector3(-0.16, 0.97, 0.16).normalize());
+  leftElbow.quaternion.copy(ombroQ).invert().multiply(antebracoQ);
   leftElbow.add(new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 12), coatMat));
   leftElbow.add(new THREE.Mesh(foreArmGeo, coatMat));
 
   const raisedHandAnchor = new THREE.Group();
   raisedHandAnchor.position.set(0, -0.31, 0.01);
-  raisedHandAnchor.rotation.set(1.48, -0.18, -0.22);
+  raisedHandAnchor.quaternion.copy(antebracoQ).invert().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, -0.14, 0.06)));
   raisedHandAnchor.add(buildMiniHand());
 
   // Subtle warm lantern rim glint on the raised palm
@@ -690,7 +684,6 @@ export function buildHumanScene(shared) {
       opacity: 0.24
     })
   );
-  palmGlint.material.userData.baseOpacity = 0.24;
   palmGlint.scale.set(0.32, 0.32, 1);
   raisedHandAnchor.add(palmGlint);
 
@@ -730,7 +723,7 @@ export function buildHumanScene(shared) {
     const a = (i / 3) * Math.PI * 2 + 0.4;
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.013, 1.38, 10), tripodMat);
     leg.position.set(Math.cos(a) * 0.24, 0.62, Math.sin(a) * 0.24);
-    leg.rotation.set(Math.sin(a) * 0.34, 0, -Math.cos(a) * 0.34);
+    leg.rotation.set(-Math.sin(a) * 0.34, 0, Math.cos(a) * 0.34);
     scopeGroup.add(leg);
   }
   const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.02, 16), tripodMat);
@@ -813,7 +806,6 @@ export function buildHumanScene(shared) {
       opacity: 0.78
     })
   );
-  lanternGlow.material.userData.baseOpacity = 0.78;
   lanternGlow.position.set(-1.05, 0.16, 0.48);
   lanternGlow.scale.set(1.85, 1.85, 1);
   group.add(lanternGlow);
@@ -823,32 +815,56 @@ export function buildHumanScene(shared) {
     new THREE.RingGeometry(1.26, 1.29, 64),
     new THREE.MeshBasicMaterial({ color: '#ffd29c', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
   );
-  scaleRing.material.userData.baseOpacity = 0.22;
   scaleRing.rotation.x = -Math.PI / 2;
   scaleRing.position.y = 0.02;
   group.add(scaleRing);
 
-  // Arching Milky Way sky cloud band
-  const skyBandTex = createNebulaCloudTexture(73, 256);
-  for (let i = 0; i < 14; i++) {
-    const u = (i / 13 - 0.5) * 2;
-    const mat = new THREE.SpriteMaterial({
-      map: skyBandTex,
-      color: i % 2 === 0 ? '#7aaeff' : '#d6a4ff',
-      transparent: true,
-      opacity: 0.13 * (1 - Math.abs(u) * 0.45),
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      rotation: 0.45
-    });
-    mat.userData.baseOpacity = mat.opacity;
-    const sp = new THREE.Sprite(mat);
-    sp.position.set(u * 10.5, 4.9 + (1 - u * u) * 2.5, -10.5);
-    sp.scale.set(4.6, 2.2, 1);
-    group.add(sp);
+  // Estrelas da Via Láctea, na mesma faixa em que o fundo clareia
+  const vlEixo = new THREE.Vector3(0.27, -0.92, -0.27).normalize();
+  const vlPos = [];
+  const vlCor = [];
+  const vlTom = ['#ffffff', '#cfe0ff', '#ffe2c2'].map(c => new THREE.Color(c));
+  const vlDir = new THREE.Vector3();
+  while (vlPos.length < 2600 * 3) {
+    vlDir.set(rand() - 0.5, rand() - 0.5, rand() - 0.5);
+    if (vlDir.lengthSq() > 0.25) continue;
+    vlDir.normalize();
+    vlDir.addScaledVector(vlEixo, -vlDir.dot(vlEixo) + (rand() + rand() + rand() - 1.5) * 0.24).normalize();
+    if (vlDir.y < 0.02) continue;
+    vlPos.push(vlDir.x * 42, vlDir.y * 42, vlDir.z * 42);
+    vlTom[Math.floor(rand() * 3)].clone().multiplyScalar(0.25 + Math.pow(rand(), 3) * 1.4).toArray(vlCor, vlCor.length);
   }
+  const vlGeo = new THREE.BufferGeometry();
+  vlGeo.setAttribute('position', new THREE.Float32BufferAttribute(vlPos, 3));
+  vlGeo.setAttribute('color', new THREE.Float32BufferAttribute(vlCor, 3));
+  const viaLactea = new THREE.Points(vlGeo, new THREE.PointsMaterial({
+    size: 0.3, map: shared.glowTex, vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+  }));
+  viaLactea.renderOrder = -3;
+  group.add(viaLactea);
 
-  const flyCount = 120;
+  // Nuvens de estrelas distantes ao longo da faixa, com a fenda escura de poeira no meio
+  const vlLado = new THREE.Vector3(1, 0, 0).addScaledVector(vlEixo, -vlEixo.x).normalize();
+  const vlFrente = new THREE.Vector3().crossVectors(vlEixo, vlLado).normalize();
+  const vlNuvens = [];
+  const vlPoeira = [];
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    vlDir.copy(vlLado).multiplyScalar(Math.cos(a)).addScaledVector(vlFrente, Math.sin(a));
+    const nucleo = Math.max(0, 1 - vlDir.distanceTo(new THREE.Vector3(0.12, 0.24, -0.96)) / 0.9);
+    const w = 8 + rand() * 6 + nucleo * 5;
+    const p = vlDir.clone().addScaledVector(vlEixo, (rand() - 0.5) * 0.09).normalize().multiplyScalar(40);
+    vlNuvens.push({ pos: p, w, h: w * 0.8, cor: nucleo > 0.3 ? (i % 2 ? '#ffd9ac' : '#e7b7c4') : (i % 2 ? '#86a5ee' : '#b3a4ea'), op: 0.2 + nucleo * 0.34, rot: rand() * 6.28 });
+    vlPoeira.push({ pos: vlDir.clone().addScaledVector(vlEixo, (rand() - 0.5) * 0.05).normalize().multiplyScalar(39), w: w * 0.62, h: w * 0.3, cor: '#05060d', op: 0.75, rot: 0.32 + (rand() - 0.5) * 0.5 });
+  }
+  const vlTex = createNebulaCloudTexture(73, 256);
+  const vlClaro = criarLote(vlNuvens, vlTex);
+  const vlEscuro = criarLote(vlPoeira, vlTex, { blending: THREE.NormalBlending });
+  vlClaro.renderOrder = -5;
+  vlEscuro.renderOrder = -4;
+  group.add(vlClaro, vlEscuro);
+
+  const flyCount = 60;
   const fPos = new Float32Array(flyCount * 3);
   for (let i = 0; i < flyCount; i++) {
     fPos[i * 3] = (rand() - 0.5) * 10;
@@ -866,34 +882,34 @@ export function buildHumanScene(shared) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  fMat.userData.baseOpacity = 0.62;
   const flies = new THREE.Points(fGeo, fMat);
   group.add(flies);
-
-  // Precompute exact local coordinate of the raised open left hand inside `group`!
-  const _handLocal = new THREE.Vector3();
-  group.updateMatrixWorld(true);
-  raisedHandAnchor.getWorldPosition(_handLocal);
-  group.worldToLocal(_handLocal);
 
   return {
     group,
     anchorToNext: new THREE.Vector3(0, 0.15, -2.2),
     scaleRatioToNext: 0.14,
     getIncomingAnchor(outVec) {
-      // Exact live 3D coordinate of the astronomer's raised open hand inside Escala Humana!
-      outVec.copy(_handLocal);
+      // Posição viva da mão erguida, que balança com a respiração
+      raisedHandAnchor.getWorldPosition(outVec);
+      group.worldToLocal(outVec);
     },
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       flies.rotation.y = elapsed * 0.05;
       flies.position.y = Math.sin(elapsed * 0.8) * 0.14;
+      const ar = Math.sin(elapsed * 1.15);
+      human.scale.y = 1 + ar * 0.003;
+      human.rotation.z = Math.sin(elapsed * 0.31) * 0.008;
+      headGroup.rotation.set(-0.2 + Math.sin(elapsed * 0.23) * 0.05, -0.12 + Math.sin(elapsed * 0.17 + 1) * 0.16, 0);
+      leftShoulder.quaternion.copy(ombroQ);
+      leftShoulder.rotateZ(Math.sin(elapsed * 0.62) * 0.035 + ar * 0.01);
       scarfTail.rotation.y = Math.sin(elapsed * 2.4) * 0.08;
       scarfTail.rotation.z = Math.cos(elapsed * 1.9) * 0.05;
       lanternGlow.scale.setScalar(1.8 + Math.sin(elapsed * 5.6) * 0.12);
-      lanternLight.intensity = (5.4 + Math.sin(elapsed * 6.2) * 0.45) * opacity;
-      starRimLight.intensity = 4.2 * opacity;
-      faceFillLight.intensity = 2.4 * opacity;
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      lanternLight.intensity = (5.4 + Math.sin(elapsed * 6.2) * 0.45);
+      starRimLight.intensity = 4.2;
+      faceFillLight.intensity = 2.4;
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }

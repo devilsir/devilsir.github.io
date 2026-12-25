@@ -15,7 +15,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 44,
     bloom: 0.76,
-    bg: '#05060b',
     starOpacity: 0.06,
     accentColor: '#ff9654'
   },
@@ -33,7 +32,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 44,
     bloom: 0.74,
-    bg: '#06070d',
     starOpacity: 0.08,
     accentColor: '#ff7b47'
   },
@@ -52,7 +50,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 44,
     bloom: 0.66,
-    bg: '#060810',
     starOpacity: 0.1,
     accentColor: '#7cb8ff'
   },
@@ -70,7 +67,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 45,
     bloom: 0.7,
-    bg: '#050912',
     starOpacity: 0.12,
     accentColor: '#66d9ff'
   },
@@ -88,7 +84,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 44,
     bloom: 0.62,
-    bg: '#050a13',
     starOpacity: 0.1,
     accentColor: '#58e8c8'
   },
@@ -106,7 +101,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 44,
     bloom: 0.6,
-    bg: '#050b12',
     starOpacity: 0.1,
     accentColor: '#58e8c8'
   },
@@ -124,7 +118,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 44,
     bloom: 0.58,
-    bg: '#070914',
     starOpacity: 0.08,
     accentColor: '#d9a4ff'
   },
@@ -142,7 +135,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 44,
     bloom: 0.54,
-    bg: '#060a11',
     starOpacity: 0.06,
     accentColor: '#67c8f7'
   },
@@ -160,7 +152,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 45,
     bloom: 0.48,
-    bg: '#100508',
     starOpacity: 0.04,
     accentColor: '#ff6b6b'
   },
@@ -178,7 +169,6 @@ export const CHAPTERS = [
     camTarget: [0, 0.2, 0],
     fov: 44,
     bloom: 0.56,
-    bg: '#09060c',
     starOpacity: 0.08,
     accentColor: '#ff7a70'
   },
@@ -196,7 +186,6 @@ export const CHAPTERS = [
     camTarget: [-0.08, 1.08, 0.05],
     fov: 43,
     bloom: 0.48,
-    bg: '#060a14',
     starOpacity: 0.65,
     accentColor: '#ffd29c'
   },
@@ -214,7 +203,6 @@ export const CHAPTERS = [
     camTarget: [0, -0.45, -0.6],
     fov: 45,
     bloom: 0.34,
-    bg: '#070e1c',
     starOpacity: 0.4,
     accentColor: '#a6d2ff'
   },
@@ -232,7 +220,6 @@ export const CHAPTERS = [
     camTarget: [0, 0.55, 0.2],
     fov: 44,
     bloom: 0.54,
-    bg: '#040710',
     starOpacity: 0.82,
     accentColor: '#56f5b0'
   },
@@ -250,7 +237,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 42,
     bloom: 0.48,
-    bg: '#03050b',
     starOpacity: 0.88,
     accentColor: '#69b8ff'
   },
@@ -268,7 +254,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 44,
     bloom: 0.46,
-    bg: '#03050a',
     starOpacity: 0.92,
     accentColor: '#c9d7ef'
   },
@@ -286,7 +271,6 @@ export const CHAPTERS = [
     camTarget: [0, -0.3, 0],
     fov: 46,
     bloom: 0.65,
-    bg: '#03040a',
     starOpacity: 0.95,
     accentColor: '#ffbe6b'
   },
@@ -304,7 +288,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 46,
     bloom: 0.66,
-    bg: '#04040c',
     starOpacity: 0.98,
     accentColor: '#c49eff'
   },
@@ -322,7 +305,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 46,
     bloom: 0.7,
-    bg: '#05040c',
     starOpacity: 0.94,
     accentColor: '#e879c5'
   },
@@ -340,7 +322,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 46,
     bloom: 0.6,
-    bg: '#03040a',
     starOpacity: 0.82,
     accentColor: '#ffd9a8'
   },
@@ -358,7 +339,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 47,
     bloom: 0.62,
-    bg: '#030409',
     starOpacity: 0.68,
     accentColor: '#a6c8ff'
   },
@@ -376,7 +356,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 47,
     bloom: 0.66,
-    bg: '#020309',
     starOpacity: 0.56,
     accentColor: '#ffb580'
   },
@@ -394,7 +373,6 @@ export const CHAPTERS = [
     camTarget: [0, 0, 0],
     fov: 48,
     bloom: 0.68,
-    bg: '#020308',
     starOpacity: 0.45,
     accentColor: '#c9a6ff'
   }

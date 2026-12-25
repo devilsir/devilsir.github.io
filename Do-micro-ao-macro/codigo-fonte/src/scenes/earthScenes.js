@@ -6,13 +6,14 @@ import {
   createIssModuleTexture,
   createNebulaCloudTexture
 } from '../engine/noise.js';
+import { animarMateriais, criarLote, dissolverBorda } from '../engine/lote.js';
+import { INCLINACAO } from '../engine/terra.js';
 import {
   createEarthShaderMaterial,
   createAtmosphereMaterial,
   createAuroraMaterial,
   createWaterShaderMaterial
 } from '../engine/shaders.js';
-import { applyGroupOpacity } from './microScenes.js';
 
 // =========================================================================
 // 11. VALE & CORDILHEIRA ALPINA (10^3 m) — ANFITEATRO NEVADO, LAGO REFLETIVO,
@@ -30,9 +31,9 @@ export function buildMountainValleyScene(shared) {
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const cWaterBed = new THREE.Color('#091b2e');
-  const cMeadow = new THREE.Color('#1d4b34');
+  const cMeadow = new THREE.Color('#1a3a2b');
   const cRock = new THREE.Color('#3b4454');
-  const cSnow = new THREE.Color('#c2d2e4');
+  const cSnow = new THREE.Color('#93a8c4');
   const tmp = new THREE.Color();
 
   const treeSpots = [];
@@ -78,16 +79,31 @@ export function buildMountainValleyScene(shared) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
 
-  group.add(new THREE.Mesh(
-    geo,
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      bumpMap: shared.organicBumpTex,
-      bumpScale: 0.06,
-      roughness: 0.84,
-      metalness: 0.06
-    })
-  ));
+  // Amanhecer: as encostas voltadas para o sol baixo recebem ouro; as outras ficam azuis
+  const nor = geo.attributes.normal;
+  const cOuro = new THREE.Color('#ffb98a');
+  const cAzul = new THREE.Color('#5f7eb0');
+  for (let i = 0; i < pos.count; i++) {
+    const alto = Math.min(1, Math.max(0, (pos.getY(i) - 0.5) / 1.6));
+    if (!alto) continue;
+    const sol = nor.getX(i) * 0.86 + nor.getY(i) * 0.12 + nor.getZ(i) * 0.5;
+    tmp.setRGB(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
+    if (sol > 0.15) tmp.lerp(cOuro, Math.min(1, (sol - 0.15) * 1.5) * alto * 0.75);
+    else tmp.lerp(cAzul, Math.min(1, (0.15 - sol) * 1.3) * alto * 0.7);
+    tmp.toArray(colors, i * 3);
+  }
+
+  const terrenoMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    bumpMap: shared.organicBumpTex,
+    bumpScale: 0.06,
+    roughness: 0.84,
+    metalness: 0.06
+  });
+  dissolverBorda(terrenoMat, 7.4, 10.2);
+  const terreno = new THREE.Mesh(geo, terrenoMat);
+  terreno.renderOrder = -2;
+  group.add(terreno);
 
   // Animated Reflective Alpine Lake Water Shader
   const lake = new THREE.Mesh(new THREE.CircleGeometry(3.4, 64), createWaterShaderMaterial());
@@ -123,8 +139,8 @@ export function buildMountainValleyScene(shared) {
   tier3Geo.translate(0, 0.51, 0);
 
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#3b291e', roughness: 0.95 });
-  const foliageMat = new THREE.MeshStandardMaterial({ color: '#1b4f36', roughness: 0.85, flatShading: true });
-  const topFoliageMat = new THREE.MeshStandardMaterial({ color: '#276646', roughness: 0.85, flatShading: true });
+  const foliageMat = new THREE.MeshStandardMaterial({ color: '#12332a', roughness: 0.85, flatShading: true });
+  const topFoliageMat = new THREE.MeshStandardMaterial({ color: '#1a4636', roughness: 0.85, flatShading: true });
 
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeSpots.length);
   const bough1 = new THREE.InstancedMesh(tier1Geo, foliageMat, treeSpots.length);
@@ -163,41 +179,36 @@ export function buildMountainValleyScene(shared) {
     const halo = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: shared.glowTex, color: '#ffbe66', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.72 })
     );
-    halo.material.userData.baseOpacity = 0.72;
     halo.position.set(0, 0.08, 0.12);
     halo.scale.set(0.42, 0.42, 1);
     cg.add(base, roof, win, halo);
     group.add(cg);
   });
 
-  // Soft translucent valley mist wisps
-  const mistTex = createNebulaCloudTexture(88, 256);
-  const clouds = new THREE.Group();
-  for (let i = 0; i < 14; i++) {
-    const cMat = new THREE.SpriteMaterial({
-      map: mistTex,
-      color: '#cfe2f7',
-      transparent: true,
-      opacity: 0.13,
-      depthWrite: false
-    });
-    cMat.userData.baseOpacity = 0.13;
-    const sp = new THREE.Sprite(cMat);
-    sp.position.set((rand() - 0.5) * 12, 1.8 + rand() * 1.8, (rand() - 0.5) * 12);
-    const w = 3.6 + rand() * 3.8;
-    sp.scale.set(w, w * 0.34, 1);
-    clouds.add(sp);
+  // Mar de nuvens: neblina baixa em volta da cordilheira e farrapos sobre o lago
+  const nevoa = [];
+  for (let i = 0; i < 46; i++) {
+    const a = (i / 46) * Math.PI * 2 + rand() * 0.3;
+    const r = 7.4 + rand() * 2.6;
+    const w = 3.6 + rand() * 3.4;
+    nevoa.push({ pos: new THREE.Vector3(Math.cos(a) * r, -0.9 + rand() * 0.9, Math.sin(a) * r), w, h: w * 0.42, cor: i % 3 ? '#8fa9cc' : '#d3b7ac', op: 0.42, giro: (rand() - 0.5) * 0.02 });
   }
+  for (let i = 0; i < 12; i++) {
+    const w = 2.2 + rand() * 2.4;
+    nevoa.push({ pos: new THREE.Vector3((rand() - 0.5) * 7, -0.1 + rand() * 0.8, (rand() - 0.6) * 6), w, h: w * 0.24, cor: '#b7c9e2', op: 0.2 });
+  }
+  const clouds = criarLote(nevoa, createNebulaCloudTexture(88, 256), { blending: THREE.NormalBlending });
+  clouds.renderOrder = 2;
   group.add(clouds);
 
   return {
     group,
     anchorToNext: new THREE.Vector3(0, -1.98, 0),
     scaleRatioToNext: 0.16,
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       group.rotation.y = Math.sin(elapsed * 0.14) * 0.26;
       clouds.rotation.y = elapsed * 0.025;
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -214,32 +225,13 @@ export function buildLowOrbitScene(shared) {
   group.add(limbGroup);
 
   const sunDir = new THREE.Vector3(1.1, 0.35, 0.72).normalize();
-  const limbEarthMat = createEarthShaderMaterial(
-    shared.earthTex.dayTex,
-    shared.earthTex.nightTex,
-    shared.earthTex.bumpTex,
-    shared.earthTex.cloudTex,
-    sunDir
-  );
-  const limbEarth = new THREE.Mesh(new THREE.SphereGeometry(12.12, 72, 72), limbEarthMat);
-  limbEarth.renderOrder = 1;
-  limbGroup.add(limbEarth);
-
-  const limbClouds = new THREE.Mesh(
-    new THREE.SphereGeometry(12.28, 56, 56),
-    new THREE.MeshStandardMaterial({
-      map: shared.earthTex.cloudTex,
-      transparent: true,
-      opacity: 0.78,
-      depthWrite: false
-    })
-  );
-  limbClouds.material.userData.baseOpacity = 0.78;
-  limbClouds.renderOrder = 2;
-  limbGroup.add(limbClouds);
-  const limbAtmo = new THREE.Mesh(new THREE.SphereGeometry(12.68, 56, 56), createAtmosphereMaterial('#4bb2ff'));
-  limbAtmo.renderOrder = 3;
-  limbGroup.add(limbAtmo);
+  const limbEarthMat = createEarthShaderMaterial(shared.terra, sunDir, 0.9);
+  const limbTilt = new THREE.Group();
+  limbTilt.rotation.copy(INCLINACAO);
+  limbGroup.add(limbTilt);
+  const limbEarth = new THREE.Mesh(new THREE.SphereGeometry(12.12, 96, 72), limbEarthMat);
+  limbTilt.add(limbEarth);
+  limbGroup.add(new THREE.Mesh(new THREE.SphereGeometry(12.62, 72, 56), createAtmosphereMaterial(12.12 / 12.62, sunDir)));
 
   // =========================================================================
   // BREATHTAKING 3D SINUOUS AURORA BOREALIS CURTAINS (4 sweeping magnetic-oval ribbons!)
@@ -604,14 +596,12 @@ export function buildLowOrbitScene(shared) {
   const beaconRed = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: shared.glowTex, color: '#ff5244', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.9 })
   );
-  beaconRed.material.userData.baseOpacity = 0.9;
   beaconRed.position.set(-3.32, 0.16, 0);
   beaconRed.scale.set(0.42, 0.42, 1);
 
   const beaconGreen = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: shared.glowTex, color: '#4cff94', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.9 })
   );
-  beaconGreen.material.userData.baseOpacity = 0.9;
   beaconGreen.position.set(3.32, 0.16, 0);
   beaconGreen.scale.set(0.42, 0.42, 1);
   iss.add(beaconRed, beaconGreen);
@@ -621,18 +611,17 @@ export function buildLowOrbitScene(shared) {
     group,
     anchorToNext: new THREE.Vector3(0, 14.2 * leoToEarthRatio, 0),
     scaleRatioToNext: leoToEarthRatio,
-    update(elapsed, localT, opacity, pulse) {
-      limbEarth.rotation.y = elapsed * 0.085;
-      limbClouds.rotation.y = elapsed * 0.11;
-      limbEarthMat.uniforms.uCloudOffset.value = -(elapsed * (0.11 - 0.085)) / (Math.PI * 2);
+    update(elapsed, pulse) {
+      limbEarth.rotation.y = shared.giroTerra;
+      limbEarthMat.uniforms.uNuvens.value = elapsed * -0.0011;
       iss.position.y = 1.15 + Math.sin(elapsed * 0.85) * 0.09;
       iss.rotation.y = -0.46 + Math.sin(elapsed * 0.28) * 0.08;
       const blink = Math.sin(elapsed * 4.8) > 0.35 ? 0.95 : 0.12;
-      beaconRed.material.userData.baseOpacity = blink;
-      beaconGreen.material.userData.baseOpacity = blink;
-      earthshineLight.intensity = 3.8 * opacity;
-      orbitalSunLight.intensity = 4.6 * opacity;
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      beaconRed.material.opacity = blink;
+      beaconGreen.material.opacity = blink;
+      earthshineLight.intensity = 3.8;
+      orbitalSunLight.intensity = 4.6;
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -643,36 +632,14 @@ export function buildLowOrbitScene(shared) {
 export function buildEarthScene(shared) {
   const group = new THREE.Group();
   const earthTilt = new THREE.Group();
-  earthTilt.rotation.z = THREE.MathUtils.degToRad(23.4);
+  earthTilt.rotation.copy(INCLINACAO);
   group.add(earthTilt);
 
   const sunDir = new THREE.Vector3(1.1, 0.35, 0.72).normalize();
-  const earthMat = createEarthShaderMaterial(
-    shared.earthTex.dayTex,
-    shared.earthTex.nightTex,
-    shared.earthTex.bumpTex,
-    shared.earthTex.cloudTex,
-    sunDir
-  );
-  const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(2.75, 80, 80), earthMat);
-  earthMesh.renderOrder = 1;
+  const earthMat = createEarthShaderMaterial(shared.terra, sunDir);
+  const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(2.75, 96, 72), earthMat);
   earthTilt.add(earthMesh);
-
-  const cloudMat = new THREE.MeshStandardMaterial({
-    map: shared.earthTex.cloudTex,
-    transparent: true,
-    opacity: 0.84,
-    depthWrite: false,
-    roughness: 0.9
-  });
-  cloudMat.userData.baseOpacity = 0.84;
-  const clouds = new THREE.Mesh(new THREE.SphereGeometry(2.81, 64, 64), cloudMat);
-  clouds.renderOrder = 2;
-  earthTilt.add(clouds);
-
-  const atmo = new THREE.Mesh(new THREE.SphereGeometry(2.98, 56, 56), createAtmosphereMaterial('#4faaff'));
-  atmo.renderOrder = 3;
-  group.add(atmo);
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(2.92, 72, 56), createAtmosphereMaterial(2.75 / 2.92, sunDir)));
 
   const orbitRing = new THREE.Mesh(
     new THREE.TorusGeometry(3.32, 0.009, 8, 128),
@@ -684,7 +651,6 @@ export function buildEarthScene(shared) {
       depthWrite: false
     })
   );
-  orbitRing.material.userData.baseOpacity = 0.22;
   orbitRing.rotation.set(Math.PI * 0.36, 0.25, 0.15);
   group.add(orbitRing);
 
@@ -698,7 +664,6 @@ export function buildEarthScene(shared) {
       opacity: 0.95
     })
   );
-  iss.material.userData.baseOpacity = 0.95;
   iss.scale.set(0.32, 0.32, 1);
   orbitRing.add(iss);
 
@@ -706,13 +671,12 @@ export function buildEarthScene(shared) {
     group,
     anchorToNext: new THREE.Vector3(-2.6, 0, 0),
     scaleRatioToNext: 1.08 / 2.75,
-    update(elapsed, localT, opacity, pulse) {
-      earthMesh.rotation.y = elapsed * 0.085;
-      clouds.rotation.y = elapsed * 0.11;
-      earthMat.uniforms.uCloudOffset.value = -(elapsed * (0.11 - 0.085)) / (Math.PI * 2);
+    update(elapsed, pulse) {
+      earthMesh.rotation.y = shared.giroTerra;
+      earthMat.uniforms.uNuvens.value = elapsed * -0.0011;
       const a = elapsed * 0.65;
       iss.position.set(Math.cos(a) * 3.32, Math.sin(a) * 3.32, 0);
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -722,38 +686,19 @@ export function buildEarthScene(shared) {
 // =========================================================================
 export function buildEarthMoonScene(shared) {
   const group = new THREE.Group();
-  const sunDir = new THREE.Vector3(1.0, 0.22, 0.55).normalize();
+  const sunDir = new THREE.Vector3(1.1, 0.35, 0.72).normalize();
 
   const earthGroup = new THREE.Group();
   earthGroup.position.set(-2.6, 0, 0);
   group.add(earthGroup);
 
-  const earthMat = createEarthShaderMaterial(
-    shared.earthTex.dayTex,
-    shared.earthTex.nightTex,
-    shared.earthTex.bumpTex,
-    shared.earthTex.cloudTex,
-    sunDir
-  );
-  const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(1.08, 64, 64), earthMat);
-  earthMesh.renderOrder = 1;
-  earthGroup.add(earthMesh);
-
-  const clouds = new THREE.Mesh(
-    new THREE.SphereGeometry(1.12, 48, 48),
-    new THREE.MeshStandardMaterial({
-      map: shared.earthTex.cloudTex,
-      transparent: true,
-      opacity: 0.78,
-      depthWrite: false
-    })
-  );
-  clouds.material.userData.baseOpacity = 0.78;
-  clouds.renderOrder = 2;
-  earthGroup.add(clouds);
-  const emAtmo = new THREE.Mesh(new THREE.SphereGeometry(1.22, 40, 40), createAtmosphereMaterial('#52adff'));
-  emAtmo.renderOrder = 3;
-  earthGroup.add(emAtmo);
+  const earthMat = createEarthShaderMaterial(shared.terra, sunDir);
+  const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(1.08, 72, 56), earthMat);
+  const earthTilt = new THREE.Group();
+  earthTilt.rotation.copy(INCLINACAO);
+  earthTilt.add(earthMesh);
+  earthGroup.add(earthTilt);
+  earthGroup.add(new THREE.Mesh(new THREE.SphereGeometry(1.147, 56, 40), createAtmosphereMaterial(1.08 / 1.147, sunDir)));
 
   const moonDist = 6.2;
   const orbitGeo = new THREE.TorusGeometry(moonDist, 0.015, 8, 160);
@@ -765,7 +710,6 @@ export function buildEarthMoonScene(shared) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  orbitMat.userData.baseOpacity = 0.26;
   const orbitLine = new THREE.Mesh(orbitGeo, orbitMat);
   orbitLine.position.copy(earthGroup.position);
   orbitLine.rotation.z = 0.09;
@@ -799,7 +743,6 @@ export function buildEarthMoonScene(shared) {
     opacity: 0.18,
     blending: THREE.AdditiveBlending
   });
-  beamMat.userData.baseOpacity = 0.18;
   moonPivot.add(new THREE.Line(beamGeo, beamMat));
 
   const lightPhoton = new THREE.Sprite(
@@ -812,7 +755,6 @@ export function buildEarthMoonScene(shared) {
       opacity: 0.95
     })
   );
-  lightPhoton.material.userData.baseOpacity = 0.95;
   lightPhoton.scale.set(0.42, 0.42, 1);
   moonPivot.add(lightPhoton);
 
@@ -820,15 +762,14 @@ export function buildEarthMoonScene(shared) {
     group,
     anchorToNext: new THREE.Vector3(3.15, 0, 0.95),
     scaleRatioToNext: 0.16,
-    update(elapsed, localT, opacity, pulse) {
-      earthMesh.rotation.y = elapsed * 0.14;
-      clouds.rotation.y = elapsed * 0.17;
-      earthMat.uniforms.uCloudOffset.value = -(elapsed * 0.03) / (Math.PI * 2);
+    update(elapsed, pulse) {
+      earthMesh.rotation.y = shared.giroTerra;
+      earthMat.uniforms.uNuvens.value = elapsed * -0.0011;
       moonPivot.rotation.y = -0.35 + elapsed * 0.12;
       moon.rotation.y = -moonPivot.rotation.y;
       const p = (elapsed / 1.28) % 1.0;
       lightPhoton.position.set(1.1 + p * (moonDist - 1.45), 0, 0);
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }

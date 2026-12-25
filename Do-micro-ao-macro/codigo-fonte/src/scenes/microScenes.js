@@ -1,57 +1,13 @@
 import * as THREE from 'three';
 import { EXTRA_CAPTIONS } from '../data/chapters.js';
 import { mulberry32, fbm3D } from '../engine/noise.js';
+import { animarMateriais, unirCasca } from '../engine/lote.js';
 import {
   createPlasmaMaterial,
   createBacksideCoronaMaterial,
   createGluonMaterial,
   createFresnelShellMaterial
 } from '../engine/shaders.js';
-
-export function applyGroupOpacity(group, opacity, pulse = 0, elapsed = 0) {
-  group.traverse(obj => {
-    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
-    for (let i = 0; i < mats.length; i++) {
-      const m = mats[i];
-      if (!m) continue;
-      if (m.uniforms) {
-        if (m.uniforms.uOpacity !== undefined) {
-          const base = m.userData.baseOpacity !== undefined ? m.userData.baseOpacity : 1.0;
-          m.uniforms.uOpacity.value = base * opacity;
-        }
-        if (m.uniforms.uTime !== undefined) m.uniforms.uTime.value = elapsed;
-        if (m.uniforms.uPulse !== undefined) m.uniforms.uPulse.value = pulse;
-        // Solid ShaderMaterials (Earth, Sun, Plasma cores) stay strictly opaque when opacity >= 0.94
-        // preventing transparent-sorting glitches & depth flips when zooming!
-        if (m.userData.solidShader) {
-          const needsTransp = opacity < 0.94;
-          if (m.transparent !== needsTransp) {
-            m.transparent = needsTransp;
-            m.needsUpdate = true;
-          }
-          m.depthWrite = opacity > 0.48;
-        }
-      } else {
-        if (!m.userData._opacityInit) {
-          m.userData._opacityInit = true;
-          if (m.userData.baseOpacity === undefined) {
-            m.userData.baseOpacity = m.opacity !== undefined ? m.opacity : 1.0;
-          }
-          m.userData.origTransparent = !!m.transparent;
-          m.userData.origDepthWrite = m.depthWrite !== false;
-        }
-        const finalOp = m.userData.baseOpacity * opacity;
-        const needsTransp = m.userData.origTransparent || opacity < 0.94;
-        if (m.transparent !== needsTransp) {
-          m.transparent = needsTransp;
-          m.needsUpdate = true;
-        }
-        m.depthWrite = m.userData.origDepthWrite && opacity > 0.48;
-        m.opacity = finalOp;
-      }
-    }
-  });
-}
 
 // =========================================================================
 // 0. QUARK ELEMENTAR & ESPUMA QUÂNTICA (10^-18 m) — ZERO ZOOM ARTIFACTS!
@@ -68,17 +24,10 @@ export function buildQuarkScene(shared) {
   core.renderOrder = 1;
   group.add(core);
 
-  // Clean FrontSide-only outer quantum field shell (r = 1.54 -> strictly outside core + displacement!)
-  const fieldMat = createFresnelShellMaterial('#521808', '#ffbd80', 2.8, 0.07);
-  fieldMat.side = THREE.FrontSide;
-  const fieldShell = new THREE.Mesh(new THREE.IcosahedronGeometry(1.54, 4), fieldMat);
-  fieldShell.renderOrder = 2;
-  group.add(fieldShell);
-
   // True 3D volumetric BackSide corona sphere (never slices through the quark at any zoom or angle!)
   const corona = new THREE.Mesh(
     new THREE.SphereGeometry(2.35, 48, 48),
-    createBacksideCoronaMaterial('#ff8c42', 2.8, 0.72)
+    createBacksideCoronaMaterial('#ff8c42', 2.2, 1.05)
   );
   corona.renderOrder = 0;
   group.add(corona);
@@ -98,10 +47,10 @@ export function buildQuarkScene(shared) {
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
-    mat.userData.baseOpacity = 0.34;
-    const mesh = new THREE.Mesh(new THREE.TorusGeometry(cfg.r, 0.014, 12, 128), mat);
+    const mesh = new THREE.Mesh(new THREE.TorusGeometry(cfg.r, 0.009, 8, 160), mat);
     mesh.rotation.set(cfg.tiltX, 0, cfg.tiltZ);
     mesh.userData.speed = cfg.speed;
+    mesh.userData.tilt = cfg.tiltX;
     rings.push(mesh);
     group.add(mesh);
   });
@@ -140,24 +89,25 @@ export function buildQuarkScene(shared) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  foamMat.userData.baseOpacity = 0.68;
   const foam = new THREE.Points(foamGeo, foamMat);
   group.add(foam);
 
-  // Ephemeral virtual gluon loops starting cleanly outside fieldShell (r = 1.62)
+  // Ephemeral virtual gluon loops starting just outside the core
   const arcs = new THREE.Group();
   for (let i = 0; i < 10; i++) {
     const pts = [];
     const a0 = rand() * Math.PI * 2;
-    const elev = (rand() - 0.5) * 2.4;
+    const elev = (rand() - 0.5) * 3.6;
+    const alcance = 0.7 + rand() * 1.5;
+    const volta = 1.1 + rand() * 1.3;
     for (let k = 0; k <= 12; k++) {
       const u = k / 12;
-      const r = 1.64 + Math.sin(u * Math.PI) * (1.1 + rand() * 1.4);
-      const ang = a0 + u * 1.5;
+      const r = 1.6 + Math.sin(u * Math.PI) * alcance;
+      const ang = a0 + u * volta;
       pts.push(new THREE.Vector3(Math.cos(ang) * r, elev * Math.sin(u * Math.PI), Math.sin(ang) * r));
     }
     arcs.add(new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, 0.022, 8, false),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.012, 8, false),
       createGluonMaterial(i % 2 === 0 ? '#ff934f' : '#63c5ff', '#d68fff')
     ));
   }
@@ -167,20 +117,18 @@ export function buildQuarkScene(shared) {
     group,
     anchorToNext: new THREE.Vector3(-1.62, 0.88, 0.28),
     scaleRatioToNext: 0.46 / 1.32,
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       core.rotation.y = elapsed * 0.42;
-      fieldShell.rotation.y = -elapsed * 0.28;
-      fieldShell.rotation.z = elapsed * 0.16;
       core.scale.setScalar(1 + pulse * 0.2 + Math.sin(elapsed * 3.2) * 0.02);
       corona.scale.setScalar(1 + pulse * 0.35 + Math.sin(elapsed * 4.0) * 0.04);
 
       rings.forEach(r => {
-        r.rotation.y += 0.008 * r.userData.speed;
-        r.rotation.x += 0.003 * r.userData.speed;
+        r.rotation.y = elapsed * 0.48 * r.userData.speed;
+        r.rotation.x = r.userData.tilt + elapsed * 0.18 * r.userData.speed;
       });
       foam.rotation.y = elapsed * 0.08;
       arcs.rotation.y = -elapsed * 0.22;
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -223,7 +171,6 @@ export function buildProtonScene(shared) {
         opacity: 0.42
       })
     );
-    glow.material.userData.baseOpacity = 0.42;
     glow.scale.set(2.0, 2.0, 1);
     q.add(glow);
     return q;
@@ -241,7 +188,6 @@ export function buildProtonScene(shared) {
       opacity: 0.45
     })
   );
-  junctionGlow.material.userData.baseOpacity = 0.45;
   junctionGlow.position.copy(junction);
   junctionGlow.scale.set(1.8, 1.8, 1);
   group.add(junctionGlow);
@@ -297,7 +243,6 @@ export function buildProtonScene(shared) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  seaMat.userData.baseOpacity = 0.54;
   const sea = new THREE.Points(seaGeo, seaMat);
   group.add(sea);
 
@@ -309,7 +254,7 @@ export function buildProtonScene(shared) {
       // Exact live wobbling coordinate of Quark #0 inside the Proton!
       outVec.copy(quarks[0].position);
     },
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       group.rotation.y = elapsed * 0.16;
       group.rotation.z = Math.sin(elapsed * 0.3) * 0.08;
       quarks.forEach((q, idx) => {
@@ -322,7 +267,7 @@ export function buildProtonScene(shared) {
         q.scale.setScalar(1 + pulse * 0.16);
       });
       sea.rotation.y = -elapsed * 0.35;
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -390,7 +335,6 @@ export function buildNucleusScene(shared) {
       opacity: 0.22
     })
   );
-  aura.material.userData.baseOpacity = 0.22;
   aura.scale.set(6.8, 6.8, 1);
   group.add(aura);
 
@@ -403,7 +347,7 @@ export function buildNucleusScene(shared) {
       // Exact live coordinate of Proton #0 inside Carbon-12 (including cluster.rotation.x)!
       outVec.copy(nucleons[0].position).applyQuaternion(cluster.quaternion);
     },
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       group.rotation.y = elapsed * 0.14;
       cluster.rotation.x = Math.sin(elapsed * 0.22) * 0.14;
       nucleons.forEach((n, idx) => {
@@ -416,7 +360,7 @@ export function buildNucleusScene(shared) {
         );
         n.scale.setScalar(1 + pulse * 0.12);
       });
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -443,7 +387,6 @@ export function buildAtomScene(shared) {
       opacity: 0.85
     })
   );
-  nucGlow.material.userData.baseOpacity = 0.85;
   nucGlow.scale.set(1.4, 1.4, 1);
   group.add(nucGlow);
 
@@ -527,7 +470,6 @@ export function buildAtomScene(shared) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  cloudMat.userData.baseOpacity = 0.66;
   const cloud = new THREE.Points(cloudGeo, cloudMat);
   group.add(cloud);
 
@@ -543,7 +485,6 @@ export function buildAtomScene(shared) {
         opacity: 0.92
       })
     );
-    sp.material.userData.baseOpacity = 0.92;
     sp.scale.set(0.42, 0.42, 1);
     sp.userData = {
       radius: i < 2 ? 1.25 : 2.6 + (i % 2) * 0.5,
@@ -559,7 +500,7 @@ export function buildAtomScene(shared) {
     group,
     anchorToNext: new THREE.Vector3(-1.45, 0.48, 0),
     scaleRatioToNext: 0.15,
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       lobeGroup.rotation.y = elapsed * 0.16;
       lobeGroup.rotation.x = Math.sin(elapsed * 0.18) * 0.22;
       cloud.rotation.y = elapsed * 0.16;
@@ -576,7 +517,7 @@ export function buildAtomScene(shared) {
         );
       });
 
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -708,7 +649,6 @@ export function buildNucleotideScene(shared) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  ringDiscMat.userData.baseOpacity = 0.14;
   const r1 = new THREE.Mesh(new THREE.CircleGeometry(0.75, 6), ringDiscMat);
   r1.position.set(-1.55, -0.46, 0);
   const r2 = new THREE.Mesh(new THREE.CircleGeometry(0.78, 6), ringDiscMat);
@@ -719,7 +659,6 @@ export function buildNucleotideScene(shared) {
   const hBondBeads = [];
   const hBeadGeo = new THREE.SphereGeometry(0.085, 14, 14);
   const hBeadMat = new THREE.MeshBasicMaterial({ color: '#ffd996', transparent: true, opacity: 0.94 });
-  hBeadMat.userData.baseOpacity = 0.94;
 
   [[aH1, tO4], [aN1, tH3]].forEach(([pA, pB]) => {
     group.add(new THREE.Mesh(
@@ -735,17 +674,19 @@ export function buildNucleotideScene(shared) {
     }
   });
 
+  unirCasca(group, vdwMat); // as nuvens dos átomos viram uma só superfície molecular
+
   return {
     group,
     anchorToNext: new THREE.Vector3(0, 0, 0),
     scaleRatioToNext: 0.24,
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       group.rotation.y = Math.sin(elapsed * 0.35) * 0.26;
       group.rotation.x = Math.cos(elapsed * 0.28) * 0.12;
       hBondBeads.forEach(b => {
         b.scale.setScalar(0.85 + Math.sin(elapsed * 5.0 + b.userData.phase) * 0.25 + pulse * 0.45);
       });
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -800,7 +741,6 @@ export function buildDnaScene(shared) {
   const matG = new THREE.MeshPhysicalMaterial({ color: '#58f0a8', roughness: 0.22, metalness: 0.25, clearcoat: 0.85, emissive: '#0a5232', emissiveIntensity: 0.42 });
   const beadMat = new THREE.MeshPhysicalMaterial({ color: '#ffbe66', roughness: 0.18, metalness: 0.45, clearcoat: 1.0, emissive: '#59330a', emissiveIntensity: 0.35 });
   const hDotMat = new THREE.MeshBasicMaterial({ color: '#fff3cf', transparent: true, opacity: 0.85 });
-  hDotMat.userData.baseOpacity = 0.85;
 
   const rand = mulberry32(404);
   const xAxis = new THREE.Vector3(1, 0, 0);
@@ -869,10 +809,10 @@ export function buildDnaScene(shared) {
     group,
     anchorToNext: new THREE.Vector3(0, 0, 0),
     scaleRatioToNext: 0.2,
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       helixGroup.rotation.y = elapsed * 0.26;
       helixGroup.scale.setScalar(1 + pulse * 0.08);
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -945,11 +885,11 @@ export function buildChromatinScene(shared) {
     group,
     anchorToNext: new THREE.Vector3(-0.38, 0.15, 0),
     scaleRatioToNext: 0.22,
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       fiber.rotation.y = elapsed * 0.18;
       fiber.rotation.z = Math.sin(elapsed * 0.24) * 0.12;
       fiber.scale.setScalar(1 + pulse * 0.07);
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -1040,7 +980,6 @@ export function buildCellScene(shared) {
     transparent: true,
     opacity: 0.76
   });
-  erMat.userData.baseOpacity = 0.76;
 
   const riboPositions = [];
   for (let i = 0; i < 6; i++) {
@@ -1093,7 +1032,6 @@ export function buildCellScene(shared) {
     transparent: true,
     opacity: 0.62
   });
-  mitoOuterMat.userData.baseOpacity = 0.62;
   const cristaMat = new THREE.MeshPhysicalMaterial({ color: '#ffdf9e', emissive: '#a85a14', emissiveIntensity: 0.65, roughness: 0.25 });
 
   // Build serpentine folded inner cristae tube geometry once & reuse across all 14 mitochondria!
@@ -1138,7 +1076,6 @@ export function buildCellScene(shared) {
     transparent: true,
     opacity: 0.86
   });
-  golgiMat.userData.baseOpacity = 0.86;
   const bulbGeo = new THREE.SphereGeometry(0.095, 12, 12);
   for (let i = 0; i < 6; i++) {
     const rad = 0.48 + i * 0.13;
@@ -1190,7 +1127,6 @@ export function buildCellScene(shared) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  trackMat.userData.baseOpacity = 0.24;
 
   for (let i = 0; i < 24; i++) {
     const dir = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize();
@@ -1215,7 +1151,6 @@ export function buildCellScene(shared) {
   // 7. Lysosomes & Peroxisomes (translucent emerald enzyme vesicles)
   const lysoMat = createFresnelShellMaterial('#195c38', '#78f5ad', 2.0, 0.28);
   const enzymeMat = new THREE.MeshBasicMaterial({ color: '#b5ffd4', transparent: true, opacity: 0.8 });
-  enzymeMat.userData.baseOpacity = 0.8;
   for (let i = 0; i < 8; i++) {
     const lg = new THREE.Group();
     const r = 0.2 + rand() * 0.12;
@@ -1236,19 +1171,19 @@ export function buildCellScene(shared) {
     group,
     anchorToNext: new THREE.Vector3(0, 0, 0),
     scaleRatioToNext: 0.68 / 3.7,
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       group.rotation.y = elapsed * 0.1;
       mitochondria.forEach(m => {
         const p = m.userData.phase;
         m.position.y = m.userData.basePos.y + Math.sin(elapsed * 0.9 + p) * 0.11;
-        m.rotation.z += 0.003;
+        m.rotation.z = p + elapsed * 0.18;
       });
       // Animate Kinesin cargo vesicles smoothly riding along the microtubule highway!
       cargos.forEach(c => {
         const u = (c.userData.phase + elapsed * c.userData.speed) % 1.0;
         c.position.copy(c.userData.curve.getPoint(u));
       });
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -1344,6 +1279,7 @@ export function buildBloodstreamScene(shared) {
       rotSpeed: new THREE.Vector3((rand() - 0.5) * 0.75, (rand() - 0.5) * 0.75, (rand() - 0.5) * 0.75)
     };
     mesh.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+    mesh.userData.rot = mesh.rotation.clone();
     mesh.scale.setScalar(0.8 + rand() * 0.34);
     cells.push(mesh);
     group.add(mesh);
@@ -1390,14 +1326,13 @@ export function buildBloodstreamScene(shared) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  pMat.userData.baseOpacity = 0.4;
   group.add(new THREE.Points(pGeo, pMat));
 
   return {
     group,
     anchorToNext: new THREE.Vector3(0.05, 0.35, 0.12),
     scaleRatioToNext: 0.15,
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       heroCell.rotation.y = elapsed * 0.24;
       heroCell.position.y = Math.sin(elapsed * 1.2) * 0.07;
       cells.forEach(c => {
@@ -1405,19 +1340,17 @@ export function buildBloodstreamScene(shared) {
         const u = (d.u + elapsed * d.speed) % 1.0;
         const pt = vesselCurve.getPoint(u);
         c.position.set(pt.x, pt.y + d.offY, pt.z + d.offZ);
-        c.rotation.x += d.rotSpeed.x * 0.015;
-        c.rotation.y += d.rotSpeed.y * 0.015;
-        c.rotation.z += d.rotSpeed.z * 0.015;
+        c.rotation.set(d.rot.x + d.rotSpeed.x * elapsed, d.rot.y + d.rotSpeed.y * elapsed, d.rot.z + d.rotSpeed.z * elapsed);
       });
       platelets.forEach(p => {
         const d = p.userData;
         const u = (d.u + elapsed * d.speed) % 1.0;
         const pt = vesselCurve.getPoint(u);
         p.position.set(pt.x, pt.y + d.offY, pt.z + d.offZ);
-        p.rotation.y += 0.02;
+        p.rotation.y = d.u * 6.28 + elapsed * 1.2;
       });
       vessel.scale.setScalar(1 + Math.sin(elapsed * 2.4) * 0.025);
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }

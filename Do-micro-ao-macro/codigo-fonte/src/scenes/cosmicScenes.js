@@ -1,20 +1,29 @@
 import * as THREE from 'three';
 import {
   mulberry32,
-  fbm3D,
   createPlanetTexture,
   createSaturnRingTexture,
-  createNebulaCloudTexture
+  createNebulaCloudTexture,
+  createGalaxyDiscTexture
 } from '../engine/noise.js';
+import { animarMateriais, criarLote, criarDiscos } from '../engine/lote.js';
 import {
   createSunMaterial,
   createGalaxyPointsMaterial,
   createGluonMaterial,
   createFresnelShellMaterial,
-  createNebulaPillarMaterial,
   createCmbHorizonMaterial
 } from '../engine/shaders.js';
-import { applyGroupOpacity } from './microScenes.js';
+
+const GIRO = 0.035; // giro dos braços espirais (rad/s)
+
+function criarDisco(map, raio, opacity, color = '#ffffff') {
+  const geo = new THREE.PlaneGeometry(raio * 2, raio * 2);
+  geo.rotateX(-Math.PI / 2);
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    map, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  }));
+}
 
 // Crisp 3D astronomical star-label sprite generator
 function createStarLabelSprite(title, subtitle, accentHex = '#cfe4ff') {
@@ -45,7 +54,6 @@ function createStarLabelSprite(title, subtitle, accentHex = '#cfe4ff') {
     opacity: 0.86,
     depthWrite: false
   });
-  mat.userData.baseOpacity = 0.86;
   const sp = new THREE.Sprite(mat);
   sp.scale.set(2.2, 0.58, 1);
   return sp;
@@ -199,7 +207,7 @@ export function buildSolarSystemScene(shared) {
       new THREE.Vector3(Math.cos(a + 0.34) * 1.1, 0.18, Math.sin(a + 0.34) * 1.1)
     ]);
     sun.add(new THREE.Mesh(
-      new THREE.TubeGeometry(archCurve, 20, 0.032, 6, false),
+      new THREE.TubeGeometry(archCurve, 32, 0.013, 8, false),
       createGluonMaterial('#ff7b29', '#ffe194')
     ));
   }
@@ -214,7 +222,6 @@ export function buildSolarSystemScene(shared) {
       opacity: 0.65
     })
   );
-  sunHalo.material.userData.baseOpacity = 0.65;
   sunHalo.scale.set(5.4, 5.4, 1);
   group.add(sunHalo);
 
@@ -245,16 +252,16 @@ export function buildSolarSystemScene(shared) {
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
-    ringMat.userData.baseOpacity = ringMat.opacity;
     group.add(new THREE.Mesh(ringGeo, ringMat));
 
     const pivot = new THREE.Group();
     pivot.rotation.y = p.phase;
     pivot.userData.speed = p.speed;
+    pivot.userData.fase = p.phase;
     group.add(pivot);
 
     const mat = p.isEarth
-      ? new THREE.MeshStandardMaterial({ map: shared.earthTex.dayTex, roughness: 0.6 })
+      ? new THREE.MeshStandardMaterial({ map: shared.terra.dia, roughness: 0.6 })
       : new THREE.MeshStandardMaterial({ map: p.tex, roughness: 0.72, metalness: 0.05 });
 
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(p.r, 28, 28), mat);
@@ -273,7 +280,6 @@ export function buildSolarSystemScene(shared) {
           opacity: 0.34
         })
       );
-      pHalo.material.userData.baseOpacity = 0.34;
       pHalo.scale.setScalar(p.r * 3.4);
       mesh.add(pHalo);
     }
@@ -288,6 +294,7 @@ export function buildSolarSystemScene(shared) {
         moon.position.x = p.r + 0.25 + m * 0.16;
         mp.rotation.y = m * 1.6;
         mp.userData.speed = 1.8 - m * 0.3;
+        mp.userData.fase = m * 1.6;
         mp.add(moon);
         mesh.add(mp);
         jupMoons.push(mp);
@@ -311,7 +318,6 @@ export function buildSolarSystemScene(shared) {
         side: THREE.DoubleSide,
         depthWrite: false
       });
-      sRingMat.userData.baseOpacity = 0.9;
       const sRing = new THREE.Mesh(sRingGeo, sRingMat);
       sRing.rotation.x = Math.PI / 2 - 0.46;
       mesh.add(sRing);
@@ -322,7 +328,6 @@ export function buildSolarSystemScene(shared) {
         new THREE.RingGeometry(p.r * 1.5, p.r * 1.72, 48),
         new THREE.MeshBasicMaterial({ color: '#9ee8f5', transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
       );
-      uRing.material.userData.baseOpacity = 0.32;
       uRing.rotation.y = 0.2;
       mesh.add(uRing);
     }
@@ -365,7 +370,6 @@ export function buildSolarSystemScene(shared) {
     opacity: 0.14,
     blending: THREE.AdditiveBlending
   });
-  cOrbitMat.userData.baseOpacity = 0.14;
   group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(cometOrbitPts), cOrbitMat));
 
   const comet = new THREE.Group();
@@ -390,7 +394,6 @@ export function buildSolarSystemScene(shared) {
       opacity: 0.95
     })
   );
-  coma.material.userData.baseOpacity = 0.95;
   coma.scale.set(0.92, 0.92, 1);
   comet.add(coma);
 
@@ -424,7 +427,6 @@ export function buildSolarSystemScene(shared) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  tailMat.userData.baseOpacity = 0.72;
   const tailPoints = new THREE.Points(tailGeo, tailMat);
   group.add(tailPoints);
 
@@ -451,14 +453,14 @@ export function buildSolarSystemScene(shared) {
         outVec.set(3.3 + 2.6 * 0.16, 0, 0);
       }
     },
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       sun.rotation.y = elapsed * 0.1;
       belt.rotation.y = elapsed * 0.045;
       orbitPivots.forEach(({ pivot, mesh }) => {
-        pivot.rotation.y += 0.008 * pivot.userData.speed;
+        pivot.rotation.y = pivot.userData.fase + elapsed * 0.48 * pivot.userData.speed;
         mesh.rotation.y = elapsed * 0.45;
       });
-      jupMoons.forEach(mp => { mp.rotation.y += 0.015 * mp.userData.speed; });
+      jupMoons.forEach(mp => { mp.rotation.y = mp.userData.fase + elapsed * 0.9 * mp.userData.speed; });
 
       // Animate comet orbit & physically accurate volumetric Ion + curved Dust tails!
       const ca = elapsed * 0.24 + 1.05;
@@ -511,7 +513,7 @@ export function buildSolarSystemScene(shared) {
       tailGeo.attributes.position.needsUpdate = true;
       tailGeo.attributes.color.needsUpdate = true;
 
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -535,7 +537,6 @@ export function buildInterstellarScene(shared) {
       depthWrite: false,
       side: THREE.DoubleSide
     });
-    ringMat.userData.baseOpacity = ringMat.opacity;
     group.add(new THREE.Mesh(ringGeo, ringMat));
   });
 
@@ -547,7 +548,6 @@ export function buildInterstellarScene(shared) {
     spokePts.push(new THREE.Vector3(Math.cos(a) * 7.8, 0, Math.sin(a) * 7.8));
   }
   const spokeMat = new THREE.LineBasicMaterial({ color: '#5685c7', transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending });
-  spokeMat.userData.baseOpacity = 0.12;
   group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(spokePts), spokeMat));
 
   // Real nearby stars with authentic 3D spheres, spectral-class coronas, diffraction spikes & floating 3D labels!
@@ -570,7 +570,6 @@ export function buildInterstellarScene(shared) {
   const baseDotGeo = new THREE.RingGeometry(0.06, 0.11, 20);
   baseDotGeo.rotateX(-Math.PI / 2);
   const baseDotMat = new THREE.MeshBasicMaterial({ color: '#7ab4ff', transparent: true, opacity: 0.45, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-  baseDotMat.userData.baseOpacity = 0.45;
 
   nearbyStars.forEach((st, idx) => {
     const sGroup = new THREE.Group();
@@ -603,7 +602,6 @@ export function buildInterstellarScene(shared) {
         opacity: 0.94
       })
     );
-    sp.material.userData.baseOpacity = 0.94;
     sp.scale.set(st.halo, st.halo, 1);
     sGroup.add(sp);
 
@@ -626,7 +624,6 @@ export function buildInterstellarScene(shared) {
   });
 
   const stemMat = new THREE.LineBasicMaterial({ color: '#7da8e6', transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending });
-  stemMat.userData.baseOpacity = 0.28;
   group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(dropLinePts), stemMat));
 
   // Background interstellar field stars
@@ -656,40 +653,27 @@ export function buildInterstellarScene(shared) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  fMat.userData.baseOpacity = 0.72;
   group.add(new THREE.Points(fGeo, fMat));
 
   // Soft outer Local Interstellar Cloud wisps bridging seamlessly into the Nebula!
   const localCloudTex = createNebulaCloudTexture(11, 256);
+  const farrapos = [];
   const localCloudColors = ['#5494e8', '#b854c9', '#4cc9e8', '#8a5cf0'];
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     const rad = 6.4 + rand() * 3.8;
-    const cMat = new THREE.SpriteMaterial({
-      map: localCloudTex,
-      color: localCloudColors[i % localCloudColors.length],
-      transparent: true,
-      opacity: 0.09,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      rotation: rand() * Math.PI * 2
-    });
-    cMat.userData.baseOpacity = 0.09;
-    const sp = new THREE.Sprite(cMat);
-    sp.position.set(Math.cos(a) * rad, (rand() - 0.5) * 4.5, Math.sin(a) * rad);
     const sc = 4.6 + rand() * 3.6;
-    sp.scale.set(sc, sc * 0.8, 1);
-    group.add(sp);
+    farrapos.push({ pos: new THREE.Vector3(Math.cos(a) * rad, (rand() - 0.5) * 4.5, Math.sin(a) * rad), w: sc, h: sc * 0.8, cor: localCloudColors[i % 4], op: 0.1, rot: rand() * 6.28, giro: (rand() - 0.5) * 0.03 });
   }
+  group.add(criarLote(farrapos, localCloudTex));
 
   return {
     group,
     anchorToNext: new THREE.Vector3(0, 0, 0),
     scaleRatioToNext: 0.22,
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       group.rotation.y = elapsed * 0.036;
-      group.scale.setScalar(1 + pulse * 0.06);
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -702,65 +686,52 @@ export function buildNebulaScene(shared) {
   const group = new THREE.Group();
   const rand = mulberry32(1212);
 
-  // 1. Sculpted Organic Billowing 3D Molecular Dust Pillars & Cosmic Cliffs (NO cylinder sticks!)
-  const pillarMatA = createNebulaPillarMaterial('#160b21', '#ffb05c', '#5ce2ff');
-  const pillarMatB = createNebulaPillarMaterial('#1b0d1f', '#ff6eb8', '#ffd285');
-
-  function buildOrganicPillar(lobeSpecs, mat) {
-    const pg = new THREE.Group();
-    lobeSpecs.forEach(([x, y, z, rx, ry, rz, seed]) => {
-      // Indexed SphereGeometry gives silky smooth vertex normals (zero faceted low-poly triangles!)
-      const g = new THREE.SphereGeometry(1.0, 44, 32);
-      const attr = g.attributes.position;
-      for (let i = 0; i < attr.count; i++) {
-        const vx = attr.getX(i);
-        const vy = attr.getY(i);
-        const vz = attr.getZ(i);
-        const n = fbm3D(vx * 1.7 + seed, vy * 1.7 - seed, vz * 1.7 + seed * 0.5, 4);
-        const disp = 0.72 + n * 0.56;
-        attr.setXYZ(i, vx * rx * disp, vy * ry * disp, vz * rz * disp);
-      }
-      g.computeVertexNormals();
-      const mesh = new THREE.Mesh(g, mat);
-      mesh.position.set(x, y, z);
-      pg.add(mesh);
-    });
-    return pg;
-  }
-
-  // Main towering left Pillar (multi-lobe billowing cosmic cloud column!)
-  group.add(buildOrganicPillar([
-    [-2.5, -2.5, 0.3, 1.3, 1.1, 1.1, 1.2],
-    [-2.2, -1.1, 0.5, 1.0, 1.2, 0.95, 2.7],
-    [-1.95, 0.25, 0.65, 0.85, 1.0, 0.8, 4.1],
-    [-1.75, 1.35, 0.7, 0.6, 0.72, 0.6, 5.8]
-  ], pillarMatA));
-
-  // Center-right sweeping Cosmic Cliff ridge
-  group.add(buildOrganicPillar([
-    [1.8, -2.6, -0.2, 1.6, 1.0, 1.2, 7.1],
-    [1.3, -1.5, 0.2, 1.15, 0.95, 1.0, 8.4],
-    [0.85, -0.55, 0.45, 0.78, 0.82, 0.75, 9.6],
-    [2.8, -1.7, -0.5, 1.35, 1.15, 1.1, 11.2]
-  ], pillarMatB));
+  // 1. Pilares de poeira: colunas escuras de gás frio, com a borda acesa pela luz das estrelas novas
+  const texPo = createNebulaCloudTexture(29, 256);
+  const po = [];
+  const borda = [];
+  const LUZ = new THREE.Vector3(-0.25, 0.85, 0.3);
+  [
+    { x: -2.7, z: 0.5, topo: [-1.72, 1.55, 0.7], larg: 1.75, n: 30 },
+    { x: -0.2, z: 0.2, topo: [0.1, 0.35, 0.5], larg: 1.35, n: 22 },
+    { x: 2.2, z: -0.1, topo: [1.15, -0.15, 0.5], larg: 1.7, n: 22 }
+  ].forEach(p => {
+    const base = new THREE.Vector3(p.x, -4.4, p.z);
+    const topo = new THREE.Vector3(...p.topo);
+    for (let i = 0; i < p.n; i++) {
+      const u = i / (p.n - 1);
+      const w = p.larg * (1.2 - u * 0.78) * (0.85 + rand() * 0.4);
+      const c = base.clone().lerp(topo, Math.pow(u, 0.9));
+      c.x += Math.sin(u * 5 + p.x) * 0.28 * (1 - u) + (rand() - 0.5) * 0.3 * (1.1 - u);
+      po.push({ pos: c, w: w * 1.5, h: w * 1.65, cor: i % 3 ? '#1c0d18' : '#2c1420', op: 1, rot: rand() * 6.28 });
+      const lado = LUZ.clone().multiplyScalar(w * 0.36);
+      lado.x += (rand() < 0.5 ? -1 : 1) * w * 0.3;
+      borda.push({ pos: c.clone().add(lado), w: w * 0.95, h: w * 0.8, cor: u > 0.55 ? '#ffc08a' : i % 2 ? '#e0705f' : '#4fb8c9', op: 0.16 + u * u * 0.34, rot: rand() * 6.28 });
+    }
+  });
+  const pilares = criarLote(po, texPo, { blending: THREE.NormalBlending });
+  pilares.renderOrder = 2;
+  const contorno = criarLote(borda, texPo);
+  contorno.renderOrder = 3;
+  group.add(pilares, contorno);
 
   // 2. Herbig-Haro Bipolar Protostellar Jets erupting from newborn stars inside the pillar tips!
   [
     { origin: new THREE.Vector3(-1.72, 1.68, 0.72), dir: new THREE.Vector3(0.55, 0.72, 0.25).normalize(), len: 2.2 },
     { origin: new THREE.Vector3(0.82, -0.12, 0.52), dir: new THREE.Vector3(-0.62, 0.68, 0.3).normalize(), len: 1.8 }
   ].forEach(j => {
-    const p1 = j.origin.clone().addScaledVector(j.dir, -j.len);
-    const p2 = j.origin.clone().addScaledVector(j.dir, j.len);
-    group.add(new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.LineCurve3(p1, p2), 20, 0.028, 6, false),
-      createGluonMaterial('#63e8ff', '#ffe09e')
-    ));
+    // Dois jatos opostos: feixes finos que se apagam nas pontas
+    const inclina = Math.atan2(j.dir.y, j.dir.x) - Math.PI / 2;
+    const feixe = [[0.16, 1, '#8fe9ff', 0.9], [0.42, 0.8, '#4aa8ff', 0.4]].map(([w, k, cor, op]) => ({ pos: j.origin, w, h: j.len * 2 * k, cor, op, rot: inclina }));
+    const jatos = criarLote(feixe, shared.glowTex);
+    jatos.renderOrder = 4;
+    group.add(jatos);
     const proto = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: shared.diffractionTex, color: '#fff2cc', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.96 })
     );
-    proto.material.userData.baseOpacity = 0.96;
     proto.position.copy(j.origin);
     proto.scale.set(1.1, 1.1, 1);
+    proto.renderOrder = 4;
     group.add(proto);
   });
 
@@ -771,38 +742,24 @@ export function buildNebulaScene(shared) {
     createNebulaCloudTexture(57, 256)
   ];
   const nebulaPalette = ['#e84a9b', '#2ec4f5', '#ff9b4a', '#7c4dff', '#ff5ea8', '#3ce0c8'];
-  const clouds = [];
+  const nuvens = [[], [], []];
 
-  for (let i = 0; i < 60; i++) {
-    const tex = cloudTextures[i % cloudTextures.length];
+  for (let i = 0; i < 39; i++) {
     const col = nebulaPalette[i % nebulaPalette.length];
-    const baseOp = 0.16 + rand() * 0.18;
-    const mat = new THREE.SpriteMaterial({
-      map: tex,
-      color: col,
-      transparent: true,
-      opacity: baseOp,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      rotation: rand() * Math.PI * 2
-    });
-    mat.userData.baseOpacity = baseOp;
-    const sp = new THREE.Sprite(mat);
-
     const spreadR = Math.pow(rand(), 0.72) * 6.4;
     const th = rand() * Math.PI * 2;
     const ph = Math.acos(2 * rand() - 1);
-    sp.position.set(
-      spreadR * Math.sin(ph) * Math.cos(th) * 1.4,
-      spreadR * Math.cos(ph) * 0.85,
-      spreadR * Math.sin(ph) * Math.sin(th) - 0.6
-    );
-    const s = 3.4 + rand() * 5.4;
-    sp.scale.set(s, s * (0.72 + rand() * 0.45), 1);
-    sp.userData.rotSpeed = (rand() - 0.5) * 0.05;
-    clouds.push(sp);
-    group.add(sp);
+    const s = 3.6 + rand() * 5.4;
+    nuvens[i % 3].push({
+      pos: new THREE.Vector3(
+        spreadR * Math.sin(ph) * Math.cos(th) * 1.4,
+        spreadR * Math.cos(ph) * 0.85,
+        spreadR * Math.sin(ph) * Math.sin(th) - 1.4
+      ),
+      w: s, h: s * (0.72 + rand() * 0.45), cor: col, op: 0.11 + rand() * 0.15, rot: rand() * 6.28, giro: (rand() - 0.5) * 0.05
+    });
   }
+  nuvens.forEach((l, i) => group.add(criarLote(l, cloudTextures[i])));
 
   // 4. 4,000 Embedded Glittering Star-Cluster Stars + 18 JWST Diffraction-Spike O-Type Stars!
   const starCount = 4000;
@@ -831,36 +788,24 @@ export function buildNebulaScene(shared) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  starMat.userData.baseOpacity = 0.85;
   group.add(new THREE.Points(starGeo, starMat));
 
-  for (let i = 0; i < 18; i++) {
-    const hero = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: shared.diffractionTex,
-        color: i % 3 === 0 ? '#b8e8ff' : i % 3 === 1 ? '#ffe4be' : '#ffd0ee',
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        opacity: 0.92
-      })
-    );
-    hero.material.userData.baseOpacity = 0.92;
-    hero.position.set((rand() - 0.5) * 6.8, (rand() - 0.35) * 3.8, (rand() - 0.5) * 4.4);
-    const sc = 0.85 + rand() * 1.35;
-    hero.scale.set(sc, sc, 1);
-    group.add(hero);
+  const herois = [];
+  for (let i = 0; i < 13; i++) {
+    const sc = 0.5 + Math.pow(rand(), 2) * 1.5;
+    herois.push({ pos: new THREE.Vector3((rand() - 0.5) * 8.4, (rand() - 0.25) * 4.4, (rand() - 0.6) * 4), w: sc, cor: ['#b8e8ff', '#ffe4be', '#ffd0ee'][i % 3], op: 0.95 });
   }
+  const brilhos = criarLote(herois, shared.diffractionTex);
+  brilhos.renderOrder = 1;
+  group.add(brilhos);
 
   return {
     group,
     anchorToNext: new THREE.Vector3(2.8, 0.08, 1.4),
     scaleRatioToNext: 0.16,
-    update(elapsed, localT, opacity, pulse) {
-      group.rotation.y = elapsed * 0.032;
-      clouds.forEach(c => { c.material.rotation += c.userData.rotSpeed * 0.01; });
-      group.scale.setScalar(1 + pulse * 0.07);
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+    update(elapsed, pulse) {
+      group.rotation.y = Math.sin(elapsed * 0.09) * 0.22; // os pilares ficam sempre de frente
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -884,7 +829,9 @@ export function buildMilkyWayScene(shared) {
     hiiColor: '#ff70b8',
     seed: 1313
   });
-  group.add(new THREE.Points(galaxyGeo, createGalaxyPointsMaterial(shared.glowTex, 1.02)));
+  group.add(new THREE.Points(galaxyGeo, createGalaxyPointsMaterial(shared.glowTex, 1.25, GIRO)));
+  const disco = criarDisco(createGalaxyDiscTexture({ size: 512, arms: 4, spin: 2.9, seed: 13 }), 7.4, 0.85);
+  group.add(disco);
 
   const coreGlow = new THREE.Sprite(
     new THREE.SpriteMaterial({
@@ -896,7 +843,6 @@ export function buildMilkyWayScene(shared) {
       opacity: 0.34
     })
   );
-  coreGlow.material.userData.baseOpacity = 0.34;
   coreGlow.scale.set(4.2, 2.8, 1);
   group.add(coreGlow);
 
@@ -912,7 +858,6 @@ export function buildMilkyWayScene(shared) {
         opacity: 0.45
       })
     );
-    gc.material.userData.baseOpacity = 0.45;
     const r = 2.0 + rand() * 5.0;
     const th = rand() * Math.PI * 2;
     const y = (rand() - 0.5) * 4.5;
@@ -933,7 +878,6 @@ export function buildMilkyWayScene(shared) {
       depthWrite: false
     })
   );
-  markerRing.material.userData.baseOpacity = 0.78;
   markerRing.rotation.x = -Math.PI / 2;
   markerRing.position.set(2.8, 0.08, 1.4);
   group.add(markerRing);
@@ -942,9 +886,10 @@ export function buildMilkyWayScene(shared) {
     group,
     anchorToNext: new THREE.Vector3(-2.8, -0.4, 1.2),
     scaleRatioToNext: 2.35 / 6.9,
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
+      disco.rotation.y = -elapsed * GIRO;
       markerRing.scale.setScalar(1 + Math.sin(elapsed * 3.0) * 0.16);
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -955,6 +900,9 @@ export function buildMilkyWayScene(shared) {
 export function buildLocalGroupScene(shared) {
   const group = new THREE.Group();
   const rand = mulberry32(1414);
+  const discos = [];
+  const texQuatro = createGalaxyDiscTexture({ arms: 4, spin: 2.6, seed: 5 });
+  const texDois = createGalaxyDiscTexture({ arms: 2, spin: 3.4, seed: 9, arm: '#9cc4ff' });
 
   function addGalaxy({ pos, rot, count, radius, arms, spin, coreColor, armColor, hiiColor, seed, coreScale }) {
     const g = new THREE.Group();
@@ -965,7 +913,10 @@ export function buildLocalGroupScene(shared) {
       count, radius, arms, spin, randomness: 0.36, bulgeRatio: 0.15,
       thickness: radius * 0.075, coreColor, armColor, hiiColor, seed
     });
-    g.add(new THREE.Points(geo, createGalaxyPointsMaterial(shared.glowTex, 1.05)));
+    g.add(new THREE.Points(geo, createGalaxyPointsMaterial(shared.glowTex, 1.15, GIRO)));
+    const disco = criarDisco(arms > 2 ? texQuatro : texDois, radius * 1.08, 0.9, count > 1000 ? '#ffffff' : armColor);
+    g.add(disco);
+    discos.push(disco);
 
     const glow = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -973,7 +924,6 @@ export function buildLocalGroupScene(shared) {
         blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.3
       })
     );
-    glow.material.userData.baseOpacity = 0.3;
     glow.scale.set(coreScale * 0.85, coreScale * 0.58, 1);
     g.add(glow);
     group.add(g);
@@ -990,7 +940,7 @@ export function buildLocalGroupScene(shared) {
     [-0.4, 2.5, -3.2, 0.72, '#a3beff'], [-5.2, 1.9, -2.5, 0.62, '#d1b5ff'],
     [0.5, -2.9, -2.6, 0.58, '#8ec9ff'], [6.1, 0.4, -3.5, 0.78, '#ffdba8']
   ].forEach(([x, y, z, r, col], idx) => {
-    addGalaxy({ pos: [x, y, z], rot: [rand() * 2, rand() * 2, rand() * 2], count: 680, radius: r, arms: 2, spin: 1.4, coreColor: col, armColor: col, hiiColor: '#ffffff', seed: 1450 + idx, coreScale: r * 1.6 });
+    addGalaxy({ pos: [x, y, z], rot: [rand() * 2, rand() * 2, rand() * 2], count: 680, radius: r, arms: 2, spin: 3.4, coreColor: col, armColor: col, hiiColor: '#ffffff', seed: 1450 + idx, coreScale: r * 1.6 });
   });
 
   const bridgeCurve = new THREE.CatmullRomCurve3([
@@ -1008,16 +958,16 @@ export function buildLocalGroupScene(shared) {
   const streamGeo = new THREE.BufferGeometry();
   streamGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
   const streamMat = new THREE.PointsMaterial({ size: 0.085, map: shared.glowTex, color: '#9bc4ff', transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false });
-  streamMat.userData.baseOpacity = 0.32;
   group.add(new THREE.Points(streamGeo, streamMat));
 
   return {
     group,
     anchorToNext: new THREE.Vector3(-3.8, 1.2, 1.6),
     scaleRatioToNext: 0.18,
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       group.rotation.y = elapsed * 0.032;
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      discos.forEach(d => { d.rotation.y = -elapsed * GIRO; });
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -1085,7 +1035,6 @@ export function buildLaniakeaScene(shared) {
     opacity: 0.44,
     blending: THREE.AdditiveBlending
   });
-  streamMat.userData.baseOpacity = 0.44;
   group.add(new THREE.LineSegments(streamGeo, streamMat));
 
   // 32,000 bright galaxies vividly tracing the entire feather basin from edge to Great Attractor!
@@ -1126,28 +1075,17 @@ export function buildLaniakeaScene(shared) {
   // 110 Distinct Visible Tilted Mini Galaxies riding the gravitational rivers!
   const miniTex2 = createMiniGalaxyTexture(128, 'spiral2');
   const miniEll = createMiniGalaxyTexture(128, 'elliptical');
-  const miniGeo = new THREE.PlaneGeometry(1, 1);
   const miniTints = ['#ffe3b5', '#9ed4ff', '#d4b2ff', '#ffbedc'];
+  const minis = [[], []];
   for (let i = 0; i < 110; i++) {
-    const curve = flowCurves[i % flowCurves.length];
-    const pt = curve.getPoint(0.12 + rand() * 0.78);
-    const mat = new THREE.MeshBasicMaterial({
-      map: i % 3 === 0 ? miniEll : miniTex2,
-      color: miniTints[i % miniTints.length],
-      transparent: true,
-      opacity: 0.78,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    });
-    mat.userData.baseOpacity = 0.78;
-    const disc = new THREE.Mesh(miniGeo, mat);
-    disc.position.copy(pt).add(new THREE.Vector3((rand() - 0.5) * 0.4, (rand() - 0.5) * 0.4, (rand() - 0.5) * 0.4));
-    disc.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
     const sc = 0.28 + rand() * 0.48;
-    disc.scale.set(sc, sc * 0.75, 1);
-    group.add(disc);
+    minis[i % 3 === 0 ? 1 : 0].push({
+      pos: flowCurves[i % flowCurves.length].getPoint(0.12 + rand() * 0.78).add(new THREE.Vector3((rand() - 0.5) * 0.4, (rand() - 0.5) * 0.4, (rand() - 0.5) * 0.4)),
+      rot: new THREE.Euler(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI),
+      w: sc, h: sc * 0.75, cor: miniTints[i % miniTints.length]
+    });
   }
+  group.add(criarDiscos(minis[0], miniTex2, 0.78), criarDiscos(minis[1], miniEll, 0.78));
 
   // Subtle translucent Laniakea gravitational watershed basin shell
   const basinShell = new THREE.Mesh(
@@ -1161,7 +1099,6 @@ export function buildLaniakeaScene(shared) {
   const attractorGlow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: shared.glowTex, color: '#ffc27a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.48 })
   );
-  attractorGlow.material.userData.baseOpacity = 0.48;
   attractorGlow.position.copy(attractor);
   attractorGlow.scale.set(4.2, 4.2, 1);
   group.add(attractorGlow);
@@ -1171,7 +1108,6 @@ export function buildLaniakeaScene(shared) {
     new THREE.RingGeometry(0.24, 0.31, 32),
     new THREE.MeshBasicMaterial({ color: '#8ce0ff', transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
   );
-  localMarker.material.userData.baseOpacity = 0.82;
   localMarker.position.set(-3.8, 1.2, 1.6);
   group.add(localMarker);
 
@@ -1186,37 +1122,28 @@ export function buildLaniakeaScene(shared) {
   group.add(gaLbl);
 
   // 64 Animated bright galaxy-cluster pulses streaming continuously toward the Great Attractor!
-  const flowSprites = [];
-  for (let i = 0; i < 64; i++) {
-    const sp = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: shared.glowTex,
-        color: i % 2 === 0 ? '#ffe0a8' : '#a8d8ff',
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        opacity: 0.78
-      })
-    );
-    sp.material.userData.baseOpacity = 0.78;
-    sp.scale.set(0.36, 0.36, 1);
-    sp.userData = { curve: flowCurves[i % flowCurves.length], phase: rand(), speed: 0.085 + rand() * 0.065 };
-    flowSprites.push(sp);
-    group.add(sp);
+  const correntes = [];
+  for (let i = 0; i < 90; i++) {
+    correntes.push({ pos: new THREE.Vector3(), w: 0.2 + rand() * 0.2, cor: i % 2 === 0 ? '#ffe0a8' : '#a8d8ff', op: 0.85, curva: flowCurves[i % flowCurves.length], fase: rand(), vel: 0.05 + rand() * 0.05 });
   }
+  const rio = criarLote(correntes, shared.glowTex, { dinamico: true });
+  group.add(rio);
 
   return {
     group,
     anchorToNext: new THREE.Vector3(0, 0, 0),
     scaleRatioToNext: 0.22,
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       group.rotation.y = elapsed * 0.026;
       localMarker.lookAt(0, 3.6, 14.8);
-      flowSprites.forEach(sp => {
-        const u = (sp.userData.phase + elapsed * sp.userData.speed) % 1.0;
-        sp.position.copy(sp.userData.curve.getPoint(u));
+      const lugar = rio.geometry.attributes.iPos;
+      correntes.forEach((c, i) => {
+        // Aceleram ao cair no Grande Atrator
+        const u = Math.pow((c.fase + elapsed * c.vel) % 1, 1.6);
+        c.curva.getPoint(u, c.pos).toArray(lugar.array, i * 3);
       });
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      lugar.needsUpdate = true;
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }
@@ -1260,27 +1187,15 @@ export function buildCosmicWebScene(shared) {
   // Volumetric glowing filament gas veils along every cosmic web bridge!
   const filTex = createNebulaCloudTexture(91, 128);
   const filPalette = ['#634ee6', '#3d76e8', '#9c54e0', '#d16eb8', '#d99a5c'];
+  const gas = [];
   for (let e = 0; e < Math.min(edges.length, 95); e++) {
     const curve = edges[e].curve;
     for (let s = 1; s <= 3; s++) {
-      const pt = curve.getPoint(s / 4);
-      const puffMat = new THREE.SpriteMaterial({
-        map: filTex,
-        color: filPalette[(e + s) % filPalette.length],
-        transparent: true,
-        opacity: 0.1,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        rotation: rand() * Math.PI * 2
-      });
-      puffMat.userData.baseOpacity = 0.1;
-      const puff = new THREE.Sprite(puffMat);
-      puff.position.copy(pt);
       const sz = 2.1 + rand() * 1.9;
-      puff.scale.set(sz, sz, 1);
-      group.add(puff);
+      gas.push({ pos: curve.getPoint(s / 4), w: sz, cor: filPalette[(e + s) % filPalette.length], op: 0.085, rot: rand() * 6.28 });
     }
   }
+  group.add(criarLote(gas, filTex));
 
   // 38,000 dense shimmering filament galaxies tracing the dark-matter architecture!
   const galCount = 38000;
@@ -1348,8 +1263,8 @@ export function buildCosmicWebScene(shared) {
     createMiniGalaxyTexture(128, 'spiral4'),
     createMiniGalaxyTexture(128, 'elliptical')
   ];
-  const miniDiscGeo = new THREE.PlaneGeometry(1, 1);
   const galaxyTints = ['#ffe3b8', '#a8d4ff', '#d5b3ff', '#ffd0e8', '#ffffff'];
+  const ilhas = [[], [], []];
 
   for (let i = 0; i < 320; i++) {
     let basePos;
@@ -1362,53 +1277,30 @@ export function buildCosmicWebScene(shared) {
       );
     }
 
-    const mat = new THREE.MeshBasicMaterial({
-      map: galTextures[i % galTextures.length],
-      color: galaxyTints[i % galaxyTints.length],
-      transparent: true,
-      opacity: 0.84,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide
+    const sc = 0.24 + Math.pow(rand(), 1.8) * 0.8;
+    ilhas[i % 3].push({
+      pos: basePos,
+      rot: new THREE.Euler(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI),
+      w: sc, h: sc * (0.62 + rand() * 0.38), cor: galaxyTints[i % galaxyTints.length]
     });
-    mat.userData.baseOpacity = 0.84;
-    const disc = new THREE.Mesh(miniDiscGeo, mat);
-    disc.position.copy(basePos);
-    disc.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
-    const sc = 0.34 + Math.pow(rand(), 1.4) * 0.88;
-    disc.scale.set(sc, sc * (0.62 + rand() * 0.38), 1);
-    group.add(disc);
   }
+  ilhas.forEach((l, i) => group.add(criarDiscos(l, galTextures[i], 0.8)));
 
-  // Radiant Supercluster Core Halos (centered + balanced across the sphere)
-  nodes.slice(0, 18).forEach((n, idx) => {
-    const hub = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: shared.glowTex,
-        color: idx === 0 ? '#ffd89e' : idx % 2 === 0 ? '#9c8aff' : '#72b8ff',
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        opacity: idx === 0 ? 0.38 : 0.22
-      })
-    );
-    hub.material.userData.baseOpacity = hub.material.opacity;
-    hub.position.copy(n);
-    const s = idx === 0 ? 3.6 : 2.2 + rand() * 1.5;
-    hub.scale.set(s, s, 1);
-    group.add(hub);
-  });
+  // Nós da teia: os superaglomerados
+  group.add(criarLote(nodes.slice(0, 18).map((n, i) => ({
+    pos: n, w: i === 0 ? 3.6 : 2.2 + rand() * 1.5, cor: i === 0 ? '#ffd89e' : i % 2 === 0 ? '#9c8aff' : '#72b8ff', op: i === 0 ? 0.38 : 0.22
+  })), shared.glowTex));
 
   // Gossamer Observable Universe Cosmic Microwave Background (CMB) Spherical Horizon!
-  group.add(new THREE.Mesh(new THREE.SphereGeometry(14.8, 56, 56), createCmbHorizonMaterial()));
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(14.8, 112, 80), createCmbHorizonMaterial()));
 
   return {
     group,
     anchorToNext: new THREE.Vector3(0, 0, 0),
-    update(elapsed, localT, opacity, pulse) {
+    update(elapsed, pulse) {
       group.rotation.y = elapsed * 0.02;
       group.rotation.x = Math.sin(elapsed * 0.07) * 0.05;
-      applyGroupOpacity(group, opacity, pulse, elapsed);
+      animarMateriais(group, pulse, elapsed);
     }
   };
 }

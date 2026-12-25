@@ -56,6 +56,7 @@ export class HUDController {
     this.elTotTime.textContent = formatTime(TOTAL_DURATION);
     this._buildMarkersAndMenus();
     this._bindEvents();
+    this._bindRepouso();
     this.updateChapterUI(0);
   }
 
@@ -119,7 +120,7 @@ export class HUDController {
       this.elRail.setPointerCapture(e.pointerId);
       this.sm.setPlaying(false);
       this.setPlayButtonState(false);
-      this.sm.setTime(timeFromPointer(e.clientX), false);
+      this.sm.setTime(timeFromPointer(e.clientX));
     });
 
     this.elRail.addEventListener('pointermove', e => {
@@ -133,7 +134,7 @@ export class HUDController {
       this.elBubble.classList.add('visible');
 
       if (this.isScrubbing) {
-        this.sm.setTime(hoverTime, false);
+        this.sm.setTime(hoverTime, false, true);
       }
     });
 
@@ -268,6 +269,22 @@ export class HUDController {
     });
   }
 
+  // Com o voo em andamento e o ponteiro parado, sobram só a cena e a legenda.
+  _bindRepouso() {
+    let espera = 0;
+    const acordar = () => {
+      document.body.classList.remove('assistindo');
+      clearTimeout(espera);
+      espera = setTimeout(() => {
+        const ocupado = this.isScrubbing || this.elChaptersDrawer.classList.contains('open') || document.querySelector('.modal-backdrop.open, #hud :focus-visible');
+        if (this.sm.playing && !ocupado) document.body.classList.add('assistindo');
+        else if (this.sm.playing) acordar();
+      }, 3200);
+    };
+    this.acordar = acordar;
+    ['pointermove', 'pointerdown', 'keydown', 'wheel'].forEach(t => window.addEventListener(t, acordar, { passive: true }));
+  }
+
   toggleChaptersDrawer(force) {
     const open = force !== undefined ? force : !this.elChaptersDrawer.classList.contains('open');
     this.elChaptersDrawer.classList.toggle('open', open);
@@ -319,6 +336,7 @@ export class HUDController {
 
   // Cada palavra vira um span, para acender junto com a voz.
   _showCaption(caption) {
+    if (this.captionId === caption.id) return;
     this.captionId = caption.id;
     this.captionWords = [];
     [[this.elSubject, caption.subject], [this.elDetail, caption.detail]].forEach(([el, text]) => {
@@ -326,6 +344,7 @@ export class HUDController {
         const span = document.createElement('span');
         span.className = 'w';
         span.textContent = word;
+        span.style.setProperty('--i', this.captionWords.length);
         this.captionWords.push(span);
         return i ? [' ', span] : [span];
       }));
@@ -342,6 +361,7 @@ export class HUDController {
   setPlayButtonState(playing) {
     this.elPlay.setAttribute('aria-label', playing ? 'Pausar viagem' : 'Iniciar viagem');
     this.elPlayIcon.setAttribute('href', playing ? '#ico-pause' : '#ico-play');
+    this.acordar();
   }
 
   onTimeUpdate(t) {
