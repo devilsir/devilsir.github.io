@@ -4,8 +4,11 @@ Uso:  pip install edge-tts  &&  python narracao/gerar.py [filme ...]
 As falas são lidas de colecao.js (via Node). Rode de novo se mudar uma legenda ou a voz.
 Sem argumentos gera os sete filmes. Com nomes, refaz só esses.
 """
-import asyncio, json, pathlib, re, subprocess, sys, time
-import edge_tts
+import asyncio, json, pathlib, re, ssl, subprocess, sys, time
+import edge_tts, edge_tts.communicate
+
+# Usa os certificados do sistema. Antivírus que inspecionam conexões instalam o deles ali, não no Python.
+edge_tts.communicate.SSL_CTX = ssl.create_default_context()
 
 AQUI = pathlib.Path(__file__).resolve().parent
 # Mesma voz da marcha dos cátions. Cada filme tem um ritmo só: o mais calmo em que todas
@@ -14,7 +17,8 @@ VOZ, TOM, RITMO = "pt-BR-AntonioNeural", "-9Hz", -16
 FOLGA, DESVIO, FIM = .3, .75, 71.2
 PAUSA = .4  # silêncios maiores que isto, entre frases, são encurtados ao tocar
 # A grafia muda só no que a voz lê; a legenda mostra o texto original.
-FALA = {"CO₂": "cê ó dois", "κ-caseína": "capa caseína", "pH": "pê agá", "kombucha": "kombútcha"}
+FALA = {"CO₂": "cê ó dois", "O₂": "ó dois", "NADH": "ene a dê agá", "ATP": "a tê pê",
+        "β-galactosidase": "beta galactosidase", "κ-caseína": "capa caseína", "pH": "pê agá", "kombucha": "kombútcha"}
 
 
 def legendas():

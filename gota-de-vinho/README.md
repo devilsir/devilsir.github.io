@@ -14,6 +14,21 @@ O navegador precisa receber os módulos por HTTP ou HTTPS. A abertura direta do 
 
 As abas abrem Vinho, Hidromel, Cachaça, Leite fermentado, Kombucha, Queijo e Pão. Cada uma tem quatro capítulos, legendas, notas científicas e pontos de interesse próprios. A parte final do endereço identifica a aba, por exemplo `#kombucha`. A troca preserva a posição de cada filme em pausa até recarregar a página. As setas percorrem as abas quando o foco está na lista de filmes.
 
+## Processos
+
+O arquivo processos.js reúne a ciência de cada filme. Durante a reprodução, a fórmula, a enzima ou condição e uma legenda de cores acompanham a cena. Nas notas científicas ficam as etapas de produção, a bioquímica, a físico-química, uma conta com controle deslizante e as fontes.
+
+| Filme | O que a cena mostra |
+| --- | --- |
+| Todos, menos Kombucha | O NAD⁺ recebe elétrons na glicólise, vira NADH e os devolve no fim da via. Dois ATP se formam |
+| Cachaça, Leite, Queijo e Pão | Uma molécula de água e a enzima separam a sacarose, a lactose ou a maltose |
+| Cachaça | Etanol e água no vapor, perto de um para quatro, e os cortes de cabeça, coração e cauda |
+| Leite | Cálcio e fosfato saem das micelas antes de o gel se formar |
+| Kombucha | Quatro elétrons do etanol chegam ao O₂, que forma duas moléculas de água |
+| Queijo | A quimosina solta a franja de κ-caseína, e as micelas se agregam |
+
+As faixas de temperatura, tempo e pH são típicas e variam com a receita. As contas são aproximações didáticas, com as hipóteses escritas abaixo de cada uma.
+
 ## Assistir e explorar
 
 Em Assistir, arrastar gira a câmera e mantém a reprodução. A roda do mouse sobre a cena, a pinça ou as teclas de zoom pausam o filme. Ao retomar, a câmera volta gradualmente ao enquadramento dirigido. Use o botão Recentrar ou a tecla R para desfazer o ajuste sem iniciar a reprodução.
@@ -41,7 +56,7 @@ Só na ausência do 3D e com movimento completo o app solicita o arquivo WebM da
 
 ## Estrutura e hospedagem futura
 
-O conjunto estático é formado por index.html, estilo.css, app.js, colecao.js, conteudo.js, motor.js, trilha.js, narracao.js, cantina.webp, gota.svg e as pastas cenas, narracao, quadros e vendor. Os caminhos são relativos. Para hospedar em um subdiretório, mantenha essa estrutura. A pasta validacao, este guia e o iniciador do Windows são dispensáveis na hospedagem. A aplicação dispensa instalação, serviços externos e compilação.
+O conjunto estático é formado por index.html, estilo.css, app.js, colecao.js, conteudo.js, processos.js, motor.js, trilha.js, narracao.js, cantina.webp, gota.svg e as pastas cenas, narracao, quadros e vendor. Os caminhos são relativos. Para hospedar em um subdiretório, mantenha essa estrutura. A pasta validacao, este guia e o iniciador do Windows são dispensáveis na hospedagem. A aplicação dispensa instalação, serviços externos e compilação.
 
 O relógio deriva de performance.now(). Uma busca repõe o estado de câmera, a fase de cada partícula, o broto e o esquema a partir do instante pedido. Um único WebGLRenderer compõe o ambiente, os objetos e as transições. Durante a transição, os dois grupos visíveis são alinhados no espaço da câmera e compostos no mesmo passe. Fora dela, o motor desenha só o capítulo em exibição. Os capítulos seguintes entram por importação dinâmica. Ao trocar de aba, o motor libera as geometrias, os materiais e as texturas do filme anterior.
 
@@ -49,7 +64,7 @@ Auto começa em Baixa com tela de toque principal, até quatro processadores ló
 
 ## Narração
 
-Cada legenda tem um MP3 em narracao, com a mesma voz da marcha dos cátions (pt-BR-AntonioNeural). O arquivo narracao/tempos.js guarda o início e o fim de cada legenda, ajustados à fala em até 0,75 segundo. Depois de mudar uma legenda, gere de novo todos os filmes ou só os indicados. É preciso ter internet, Node.js e o pacote edge-tts.
+Cada legenda tem um MP3 em narracao, com a mesma voz da marcha dos cátions (pt-BR-AntonioNeural). O arquivo narracao/tempos.js guarda o início e o fim de cada legenda, ajustados à fala em até 0,75 segundo. O gerador usa os certificados do sistema, porque alguns antivírus inspecionam a conexão com um certificado próprio. Depois de mudar uma legenda, gere de novo todos os filmes ou só os indicados. É preciso ter internet, Node.js e o pacote edge-tts.
 
 ```powershell
 python narracao/gerar.py

@@ -1,5 +1,6 @@
 import {icons} from './conteudo.js';
 import {films,annotation,notes} from './colecao.js';
+import {processos,roteiro,recalcular} from './processos.js';
 const fromURL=()=>Object.hasOwn(films,location.hash.slice(1))?location.hash.slice(1):'vinho';
 let film=fromURL(),{chapters,captions,facts}=films[film],version=0;
 const positions=new Map();
@@ -154,7 +155,7 @@ function layout(){
  document.title=data.title.join(' ');$('film').setAttribute('aria-label',document.title);
  $('stage').setAttribute('aria-labelledby','aba-'+film);
  document.querySelector('h1').innerHTML=data.title[0]+'<br><em>'+data.title[1]+'</em>';
- $('notesBody').innerHTML=film==='vinho'?originalNotes:notes(film);
+ $('notesBody').innerHTML=film==='vinho'?originalNotes+roteiro(film):notes(film);
  for(const el of tabs){
    const active=el.id==='aba-'+film;
    el.setAttribute('aria-selected',String(active));el.tabIndex=active?0:-1;
@@ -210,15 +211,27 @@ function updateUI(){
  head.style.opacity=titleFade?1-ease(Math.min(time,(72-time)/1.3)):1;
  if(titleFade)$('startText').textContent=time>70?'Rever filme':'Iniciar filme';
  const cap=$('subtitle').firstElementChild;if(cap.textContent!==subtitle)cap.textContent=subtitle;
- const {scale,formula}=annotation(film,time);
+ const {scale,formula,detail:step,key}=annotation(film,time);
  const gap=Math.min(...[13.7,19.4,29.6,31.35,52,62.5].map(at=>Math.abs(time-at)));
- const changes=film==='kombucha'?[32.55,37.45,42.8]:films[film].dairy?[32.55,37.45,41.9]:[32.55,37.45,41.9,46];
+ const changes=processos[film].passos.map(([at])=>at);
  const change=Math.min(...changes.map(at=>Math.abs(time-at)));
- $('formula').style.opacity=playing&&!motion.checked?ease(change/.225):1;
+ $('formula').style.opacity=$('step').style.opacity=playing&&!motion.checked?ease(change/.225):1;
  $('context').style.opacity=playing&&!motion.checked?ease(gap/.36):1;
  if($('scale').textContent!==scale)$('scale').textContent=scale;
- if($('formula').textContent!==formula)$('formula').textContent=formula;
+ if(shownFormula!==formula){shownFormula=formula;$('formula').innerHTML=formula.replace(/[₀-₉ₙ]+/g,x=>'<sub>'+[...x].map(c=>c==='ₙ'?'n':c.charCodeAt(0)-8320).join('')+'</sub>')}
+ if($('step').textContent!==step)$('step').textContent=step;
+ legend(key);
 }
+// Legenda de cores dos corpos luminosos. Só é refeita quando o conjunto muda.
+let shownKey,shownFormula='';
+function legend(key){
+ if(shownKey===key)return;shownKey=key;
+ $('key').replaceChildren(...(key||[]).map(([color,name])=>{
+   const item=document.createElement('span'),dot=document.createElement('i');
+   dot.style.background=color;dot.style.boxShadow='0 0 9px '+color;item.append(dot,name);return item;
+ }));
+}
+$('notesBody').addEventListener('input',e=>recalcular(e.target));
 function detail(name=''){
  selected=name;$('detail').hidden=!name;
  if(name){

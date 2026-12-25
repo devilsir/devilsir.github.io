@@ -76,7 +76,7 @@ footer time{min-width:37px;font-size:12px;letter-spacing:.055em}
 #context{top:calc(12vh + 24px);width:96%;text-shadow:0 2px 6px #150500,0 0 14px #160308;pointer-events:none}
 #scale{display:inline-flex;letter-spacing:.19em;font-size:11px;color:#ffe0ae;background:#190909a8;padding:7px 15px;border-radius:30px}
 #scale:empty{display:none}
-#formula{display:block;font:500 clamp(24px,4.35vh,52px) Cormorant,Georgia,serif;margin-top:6px}
+#formula{display:block;font:500 clamp(24px,4.35vh,52px) Cormorant,Manrope,Georgia,serif;margin-top:6px}
 #subtitle,#guidance{bottom:calc(var(--floor) + 94px)}
 #subtitle{width:min(86%,770px);font-size:clamp(16px,1.35vw,23px);font-weight:600;line-height:1.65;text-wrap:balance;pointer-events:none}
 #subtitle span:not(:empty){background:#10080be8;padding:.25em .74em .3em;border-radius:6px;box-decoration-break:clone;-webkit-box-decoration-break:clone;color:white}
@@ -283,3 +283,38 @@ body:has(#preview:not([hidden]) #thumb:not([hidden])) #subtitle{bottom:calc(var(
  #films{padding:0 5px}
  #hero{top:53.5%}
 }
+
+/* Processos: a condição ou enzima do instante, sob a fórmula, e o roteiro nas notas. */
+#step{display:block;padding-left:14px;margin-top:3px;max-width:min(92vw,430px);font-size:clamp(12px,.95vw,15px);line-height:1.45;color:#ffe9cd;text-shadow:0 1px 3px #14090b,0 0 12px #120503}
+#step:empty{display:none}
+.stages{list-style:none;margin:16px 0 0;padding:0;counter-reset:etapa}
+.stages li{counter-increment:etapa;position:relative;padding:0 0 14px 42px}
+.stages li:before{content:counter(etapa);position:absolute;left:0;top:0;width:26px;height:26px;display:grid;place-content:center;border:1px solid #efc58a80;border-radius:50%;color:var(--gold);font-size:12px;background:#1b1011}
+.stages li:not(:last-child):after{content:"";position:absolute;left:13px;top:30px;bottom:4px;width:1px;background:#efc58a40}
+.stages small{display:block;font-size:12.5px;color:#d9bfa6}
+.stages p{margin:3px 0 0}
+.aside{font-size:13px}
+@media(max-width:900px){#step{padding:0 12px;margin-inline:auto}}
+@media(max-height:560px) and (orientation:landscape){#step{font-size:11px;padding-left:0;max-width:44vw;margin:1px 0 0}}
+/* Cores dos corpos luminosos da cena. */
+#key{display:flex;flex-wrap:wrap;gap:4px 16px;padding-left:14px;margin-top:9px;font-size:12px;font-weight:600;color:#fff0dc;text-shadow:0 1px 3px #14090b,0 0 12px #120503}
+#key:empty{display:none}
+#key span{display:inline-flex;align-items:center;gap:7px}
+#key i{width:8px;height:8px;border-radius:50%}
+@media(max-width:900px){#key{justify-content:center;padding:0 12px}}
+@media(max-height:560px) and (orientation:landscape){#key{justify-content:flex-start;padding-left:0;margin-top:3px;font-size:10px;gap:2px 11px;max-width:44vw}}
+/* Etapas com a natureza do processo e a transformação envolvida. */
+.kind{font-style:normal;font-size:11px;font-weight:700;margin-left:10px;padding:2px 9px;border-radius:20px;border:1px solid;white-space:nowrap;vertical-align:1px}
+.kind.bio{color:#a8e39a}.kind.quimica{color:#ffc27a}.kind.fisica{color:#9fd4ff}
+.turns{display:inline-block;margin-top:7px;padding:3px 11px;background:#00000047;border-radius:7px;color:#fff3df;font-size:13.5px;line-height:1.5}
+.sum{margin-top:14px;padding:16px 18px;background:#00000038;border:var(--rim);border-radius:14px}
+.sum label{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.sum output{color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum input{width:100%;margin:12px 0 4px;height:28px}
+.sum dl{margin:6px 0 0}
+.sum dl div{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-top:var(--rim)}
+.sum dt{color:#ebdad0}
+.sum dd{margin:0;text-align:right;max-width:56%}
+.sum dd b{font-size:19px;font-variant-numeric:tabular-nums}
+/* A fonte do título não tem algarismos subscritos próprios. */
+#formula{font-variant-numeric:lining-nums}#formula sub{font-size:.6em;line-height:0;vertical-align:-.22em}

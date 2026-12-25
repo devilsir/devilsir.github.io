@@ -1,6 +1,8 @@
 import {T,mesh,shader,V,uniform,rng,S,mix} from './base.js';
 import {medium} from './meio.js';
-// Esqueleto de carbonos e oxigênios. Hidrogênios e cofatores são omitidos.
+import {electrons,carrier,currency} from './cofatores.js';
+import {paired,partner} from './dissacarideo.js';
+// Esqueleto de carbonos e oxigênios. Os hidrogênios são omitidos.
 const glucose=[
  [[.49,.28,0],[0,.56,.09],[-.49,.28,0],[-.49,-.28,.08],[0,-.56,0],[.49,-.28,.08],
   [-.93,.56,.1],[-1.36,.29,.21],[-.91,-.52,-.13],[0,-1,.12],[.91,-.5,-.06],[.91,.51,.17]],
@@ -31,7 +33,7 @@ export function create(root,base,product){
  const mat=hue=>shader({...base,hue:uniform(V(...hue))},ball);
  const ivory=mat([1,.86,.67]),bond=mat([.78,.58,.41]);
  // Cada átomo desenhado tem uma identidade contínua. O esquema acompanha os
- // carbonos e omite hidrogênios, cofatores e os intermediários da glicólise.
+ // carbonos e omite hidrogênios e os intermediários da glicólise.
  const teal=V(.11,.91,.81),gold=V(1,.51,.085),pink=V(1,.225,.32),violet=V(.71,.4,1),blue=V(.075,.79,1);
  const carbonBody=mat(gold.toArray()),carbonGas=mat(gold.toArray());
  const atoms=glucose[0].map((_,i)=>{
@@ -40,6 +42,10 @@ export function create(root,base,product){
    return {o,r:O?.157:.224};
  });
  const sticks=Array.from({length:36},()=>mesh(root,stick,bond));
+ // Cofatores: dois NADH levam elétrons da glicólise ao fim da via. Dois ATP ficam de saldo.
+ const pair=paired(product)?partner(root,product,{sphere,stick,ivory,bond,mat}):null;
+ const flow=electrons(root,base,4),shuttles=[0,1].map(()=>carrier(root,base)),energy=[0,1].map(()=>currency(root,base));
+ const source=V(),goalPoint=V(),dock=V();
  const Y=V(0,1,0),delta=V(),offset=V();
  let used=0;
  function connect(spec,ids,weight,double=1){
@@ -56,6 +62,28 @@ export function create(root,base,product){
        link.scale.set(w,length,w);link.quaternion.setFromUnitVectors(Y,delta);
      }
    }
+ }
+ // Na glicólise os elétrons saem do açúcar. No fim, chegam ao acetaldeído (ou ao piruvato).
+ function redox(side,s,ids,t,narrow,points){
+   const drop=dairy?[40.6,43.1]:[44.3,46.7];
+   const load=S(37.1,39.3,t),unload=S(...drop,t),show=S(35.7,36.9,t)*(1-S(48.4,50.2,t));
+   const near=Math.sin(Math.PI*S(drop[0]-1.4,drop[1]+1.2,t));
+   dock.set(mix(2.42,1.5,narrow)*s-.42*s*near,mix(-.98+.12*s,s*1.55-.62,narrow)+.1*Math.sin(t*1.1+s)+.2*near,.35+.12*Math.cos(t+s));
+   const shuttle=shuttles[side],charge=S(.82,1,load)*(1-S(.05,.5,unload));
+   shuttle.g.position.copy(dock);shuttle.g.rotation.set(.3*Math.sin(t*.8+s),.4*Math.cos(t*.7),s*.4+.2*Math.sin(t*.9));
+   shuttle.set(charge,show);
+   source.copy(atoms[ids[2]].o.position);goalPoint.copy(atoms[ids[1]].o.position);
+   for(let k=0;k<2;k++){
+     const i=side*2+k,lag=k*.09;
+     if(t<drop[0])flow.set(i,source,dock,S(lag,.91+lag,load),t,S(36.7,37.4,t));
+     else flow.set(i,dock,goalPoint,S(lag,.91+lag,unload),t,1-S(drop[1]-.15,drop[1]+.75,t),.35);
+   }
+   const token=energy[side],join=S(38.2,40.2,t),away=S(41.4,43.8,t);
+   // Um acima e outro abaixo, na faixa livre entre os fragmentos, o menu e a legenda.
+   token.g.position.set(mix(-.05+s*.14,s*1.24,narrow),mix(s<0?1.2:-1.02,-.04-s*.1,narrow)+.06*Math.sin(t*1.2+s)+-s*.22*(1-narrow)*away,.25);
+   token.set(join,.92*S(37.3,38.4,t)*(1-S(42.2,43.9,t)),t+s);
+   if(show>.5&&side===1)points.push(['NADH',shuttle.g.position]);
+   if(t>38.6&&t<42.6&&side===0)points.push(['ATP',token.g.position]);
  }
  const halves=[[6,2,3,1,8,7],[0,5,4,11,9,10]];
  const glucoseIDs=atoms.map((_,i)=>i);
@@ -76,14 +104,17 @@ export function create(root,base,product){
  return (t,aspect,low)=>{
    env(low);
    const narrow=1-S(.93,1.12,aspect);
-   const start=S(30.4,35.15,t),split=S(36.05,39.15,t),release=S(40.75,43.65,t),reduce=S(44.85,47.12,t),end=S(49.1,53.6,t);
+   const start=S(30.4,pair?33.4:35.15,t),split=S(36.05,39.15,t),release=S(40.75,43.65,t),reduce=S(44.85,47.12,t),end=S(49.1,53.6,t);
    const size=.22+.78*start;
    arcs.forEach((o,i)=>{o.visible=!low||i%3===0;o.rotation.z=t*.105+i*.014;o.rotation.x=.37+.22*Math.sin(t*.55+i*.09)});
    const points=[];
    used=0;
    carbonBody.uniforms.hue.value.copy(gold).lerp(pink,split).lerp(dairy?teal:violet,release).lerp(gold,dairy?0:reduce);
    carbonGas.uniforms.hue.value.copy(gold).lerp(pink,split).lerp(dairy?teal:blue,release);
-   sugarTurn.set(.34*Math.sin(t*1.03+phase),.58*Math.sin(t*.94+phase)+.16,.22*Math.cos(t*1.3)+phase*.48);
+   sugarTurn.set(.34*Math.sin(t*1.03+phase),.58*Math.sin(t*.94+phase)+.16,pair?.08+.13*Math.cos(t*1.3):.22*Math.cos(t*1.3)+phase*.48);
+   const center=V(.12*size+.08*Math.cos(t),.061*Math.sin(t*1.6),0);
+   if(pair)center.add(pair.shift(t).applyEuler(sugarTurn).multiplyScalar(size));
+   if(pair)points.push(...pair.update(t,center,sugarTurn,size));
    for(const side of [0,1]){
      const s=side*2-1,ids=halves[side],a=t*.88+s*1.25+phase;
      // Os dois fragmentos contornam o centro em arcos opostos.
@@ -98,7 +129,7 @@ export function create(root,base,product){
      for(let j=0;j<ids.length;j++){
        const i=ids[j],{o,r}=atoms[i],gas=j===2||j>=4;
        o.position.copy(initial[i]).applyEuler(sugarTurn).multiplyScalar(size);
-       o.position.x+=.12*size+.08*Math.cos(t);o.position.y+=.061*Math.sin(t*1.6);
+       o.position.add(center);
        to.fromArray(pyruvate[0][j]).applyEuler(turn).add(axis.set(x,y,z));
        if(dairy){
          mid.fromArray(j===3?[.035,.565,.336]:pyruvate[0][j]).applyEuler(turn).add(axis.set(x,y,z));
@@ -117,6 +148,7 @@ export function create(root,base,product){
        o.position.y+=s*(1-narrow)*.45*Math.sin(split*Math.PI);
        o.scale.setScalar(size*r*(gas?1-.86*end:1-.76*end));
      }
+     redox(side,s,ids,t,narrow,points);
      if(dairy){
        const lactate=[null,null,[[0,1],[1,2],[1,3,2],[2,4,2],[2,5]]];
        connect(lactate,ids,S(.45,.92,split)*(1-.83*end),1-release);

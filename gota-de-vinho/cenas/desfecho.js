@@ -3,6 +3,7 @@ import {network} from './gel.js';
 import {T,V,S,mix,rng} from './base.js';
 import {studio} from './atelier.js';
 import {medium} from './meio.js';
+import {rennet} from './coalho.js';
 export function create(root,base,product){
  const haze=medium(root,base),{material:mat,add,ball,tube,cyl,rim,lathe}=studio(root,base);
  const gold=mat([1,.69,.31],4),light=mat([1,.94,.74],9),cream=mat([1,.83,.52],7);
@@ -20,14 +21,15 @@ export function create(root,base,product){
    const last=path.at(-1);path.push([last[0],-.76,last[2]],[last[0],-.86,.58]);
    const curve=new T.CatmullRomCurve3(path.map(p=>V(...p)));
    add(root,new T.TubeGeometry(curve,242,.085,12),copper);
-   const flow=mat([1,.72,.25],9);
+   const flow=mat([1,.72,.25],9),steam=mat([.36,.7,1],9);
    const spout=add(root,new T.TorusGeometry(.086,.014,9,28),gold,...path.at(-1));
    spout.quaternion.setFromUnitVectors(V(0,0,1),curve.getTangentAt(1));
    const bore=add(root,new T.CircleGeometry(.078,24),mat([.065,.024,.008]),...path.at(-1));
    bore.quaternion.copy(spout.quaternion);
-   for(let i=0;i<13;i++){
-     const bead=ball(root,flow,0,0,0,.111);
-     moves.push(t=>{const f=(i/13+(t-49)*.126)%1;
+   for(let i=0;i<15;i++){
+     // Uma conta dourada em cada cinco: a proporção de etanol no primeiro vapor.
+     const bead=ball(root,i%5===2?flow:steam,0,0,0,.111);
+     moves.push(t=>{const f=(i/15+(t-49)*.126)%1;
        bead.position.copy(curve.getPointAt(f));
        bead.scale.setScalar(.115*S(51.2,52.9,t)*S(.0,.04,f)*(1-S(.93,.999,f)));
        bead.visible=bead.scale.x>.07});
@@ -36,11 +38,26 @@ export function create(root,base,product){
    moves.push(t=>{
      const a=((t-49)*.88)%1;
      drop.visible=t>54;
-     drop.position.y=-.89-1.02*S(.36,1.23,a)**1.47;
+     drop.position.y=-.89-.74*S(.36,1.23,a)**1.47;
      const r=.105*S(54,55,t)*S(0,.35,a)*(1-S(.86,1,a));
      drop.scale.set(r,r*(1+.63*Math.sin(a*Math.PI)),r);
    });
-   center=V(0,.34,0);size=9.25;turn=.27;
+   // Três recipientes passam sob a saída: cabeça, coração e cauda.
+   const glass=mat([.8,.93,1],1),wine=[mat([.72,.9,1],9),mat([1,.8,.42],9),mat([.7,.72,.66],9)];
+   const rack=new T.Group();root.add(rack);
+   const cuts=[[54.2,56,.13],[56.5,60.7,.46],[61.2,62.9,.2]].map(([a,b,h],i)=>{
+     const g=new T.Group();rack.add(g);g.position.x=i*.66;
+     lathe(g,glass,[[.02,0],[.25,0],[.27,.03],[.27,.62],[.29,.66]],4);
+     rim(g,glass,.285,.012,0,.655,0);
+     return {a,b,h,liquid:cyl(g,wine[i],.235,1)};
+   });
+   rack.position.set(.88,-2.12,.58);
+   moves.push(t=>{
+     rack.position.x=.88-.66*(S(56,56.5,t)+S(60.7,61.2,t));
+     for(const {a,b,h,liquid} of cuts){const y=h*S(a,b,t);liquid.visible=y>.004;liquid.scale.y=Math.max(.001,y);liquid.position.y=.02+y/2}
+   });
+   track=()=>[['Alambique',V(-1.24,.55,.61)],['Condensação',V(1.36,.65,.09)],['Cabeça, coração e cauda',V(rack.position.x+.66,-1.86,.8)]];
+   center=V(0,-.04,0);size=10.5;turn=.27;
    pins=[['Alambique',V(-1.24,.55,.61)],['Condensação',V(1.36,.65,.09)]];
  }else if(product==='kombucha'){
    track=pelicula(root,base,{material:mat},moves);
@@ -72,6 +89,7 @@ export function create(root,base,product){
    track=network(root,mat,moves);
    size=7.75;
  }else{
+   const coagulation=rennet(root,mat,moves);
    const whey=mat([.99,.66,.127],2),count=96;
    const curd=new T.BoxGeometry(.43,.43,.43,5,5,5),p=curd.attributes.position;
    for(let i=0;i<p.count;i++){
@@ -106,8 +124,8 @@ export function create(root,base,product){
      const front=8*S(61.48,63.27,t);
      block.scale.x=Math.max(.0001,(8-front)*.423);
      block.position.x=.2115*front;
-     block.visible=front<7.999;
-     const growth=S(52.5,59,t);
+     block.visible=front<7.999&&t>58.2;
+     const growth=S(58.2,61,t);
      block.scale.y=.72+.28*growth;block.scale.z=.88+.12*growth;
      let active=0;
      for(let i=0;i<count;i++){
@@ -134,7 +152,7 @@ export function create(root,base,product){
        o.scale.setScalar(r*S(61.8+x*.45,62.68+x*.45,t));o.visible=t>60.9;
      });
    }
-   track=t=>t<61.8?[['Coalhada',V(-.69,-.21,.57)]]:[['Coalhada',V(-.69,-.51,.57)],['Soro',V(.64,.94,.71)]];
+   track=t=>t<60?coagulation(t):t<61.8?[['Coalhada',V(-.69,-.21,.57)]]:[['Coalhada',V(-.69,-.51,.57)],['Soro',V(.64,.94,.71)]];
  }
  return(t,aspect,low)=>{
    haze(low);moves.forEach(fn=>fn(t,low));

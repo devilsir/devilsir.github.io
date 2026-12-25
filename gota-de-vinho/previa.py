@@ -24,9 +24,13 @@ class Preview(SimpleHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-cache')
         super().end_headers()
 
+class Server(ThreadingHTTPServer):
+    # A fila padrão de 5 conexões derruba parte dos módulos e das falas no carregamento.
+    request_queue_size = 128
+
 if __name__ == '__main__':
     from functools import partial
-    with ThreadingHTTPServer(('127.0.0.1', 8768), partial(Preview, directory=str(ROOT))) as server:
+    with Server(('127.0.0.1', 8768), partial(Preview, directory=str(ROOT))) as server:
         print(f'http://127.0.0.1:8768{PREFIX}',flush=True)
         try:
             server.serve_forever()

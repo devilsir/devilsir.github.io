@@ -92,12 +92,12 @@ export function studio(root,base){
        c+=mix(pig,sun,.26)*(.61*bell(1.-glancing,.21)+.27*bell(1.-glancing-.41,.075));
        c+=vec3(1.,.95,.86)*(.86*bell(k-1.,.035)+.18*bell(k-1.,.22));
      }else if(style==12.){
-       float gel=smoothstep(53.,60.7,t);
+       float gel=smoothstep(58.9,61.1,t);
        float body=fnoise(p*6.+.075*sin(1.1*t+6.*p));
        float protein=smoothstep(.28,.77,body*.65+fnoise(19.*p)*.35);
        c=pig*(.55+.33*key+.27*body+.14*grainy+.11*protein)+sun*(.13*rim+.085*window+.16*edge);
        c+=sun*.29*(1.-gel)*protein;
-       alpha=.19+.81*gel+(.48*protein+.24*edge)*(1.-gel);
+       alpha=(.19+.81*gel+(.48*protein+.24*edge)*(1.-gel))*smoothstep(58.2,59.8,t);
      }else if(style==11.){
        // Granulação interna e envelope com duas faixas de luz.
        float f=1.-glancing;
