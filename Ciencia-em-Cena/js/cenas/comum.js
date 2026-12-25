@@ -1,7 +1,7 @@
 // Moldura compartilhada pelas salas: título, partes, rodapé, encerramento.
 
 import { h, s, trocar } from "../nucleo/dom.js";
-import { atos, anunciar, pergunta as perguntaBase } from "../nucleo/acesso.js";
+import { atos, anunciar, movimentoReduzido, pergunta as perguntaBase } from "../nucleo/acesso.js";
 import { pref, definirPref } from "../nucleo/progresso.js";
 import * as audio from "../nucleo/audio.js";
 import { chuvaDePapel } from "./luz.js";
@@ -49,6 +49,9 @@ export function moldura(raiz, ctx, { nome, titulo, pergunta, partes, palco, aoTr
           h("strong", {}, i < 0 ? "Parte completa. " : `Passo ${i + 1} de ${passos.length}. `),
           i < 0 ? "Siga em frente ou continue explorando." : passos[i].t));
       el.classList.toggle("completa", i < 0);
+      // uma coisa por vez: o que é de um passo adiante espera a vez dele
+      const vez = i < 0 ? 99 : Math.max(i + 1, feitos.lastIndexOf(true) + 2); // quem pulou um passo não fica preso nele
+      queueMicrotask(() => painel.querySelectorAll("[data-passo]").forEach((x) => { x.hidden = Number(x.dataset.passo) > vez; }));
       if (i < 0 && !completas().includes(id)) {
         gravar({ completas: [...completas(), id] });
         const b = navLugar.querySelector(`[data-parte="${id}"]`);
@@ -104,10 +107,11 @@ export function moldura(raiz, ctx, { nome, titulo, pergunta, partes, palco, aoTr
   document.addEventListener("fullscreenchange", pintarTela);
 
   raiz.append(h("article", { class: `sala sala-${nome}` },
-    h("header", { class: "sala-topo" },
-      h("h1", {}, titulo),
-      h("p", { class: "sala-pergunta" }, pergunta)),
-    navLugar,
+    h("div", { class: "sala-cabeca" },
+      h("header", { class: "sala-topo" },
+        h("h1", {}, titulo),
+        h("p", { class: "sala-pergunta" }, pergunta)),
+      navLugar),
     h("div", { class: "sala-corpo" }, coluna, painel),
     rodapeSala(nome, ctx)));
 
@@ -173,6 +177,8 @@ export function encerramento({ nome, ctx, conclusao, pronto }) {
           onClick: () => {
             ctx.sala.gravar({ concluida: true, ...pronto?.() });
             ctx.atualizarTopo();
+            audio.ativar();
+            audio.aplaudir(3.4, 0.7);
             chuvaDePapel();
             mostrar();
             lugar.querySelector("a").focus();
@@ -184,6 +190,9 @@ export function encerramento({ nome, ctx, conclusao, pronto }) {
     h("details", { class: "dobra" }, h("summary", {}, "Comparar com uma conclusão possível"), conclusao),
     lugar);
 }
+
+/** Marca um bloco do painel: só aparece quando a pessoa chega ao passo n da parte. 9 = depois de todos. */
+export const passo = (n, el) => { el.dataset.passo = n; return el; };
 
 /** Botão de som junto da cena; espelha o ajuste geral. */
 export function botaoSom(ctx) {
@@ -274,8 +283,30 @@ export const levarParaFora = (ctx, p) => h("div", { class: "fora" },
   h("h3", {}, "Fora do teatro"),
   perguntaBase({ ...p, valor: ctx.sala.ler().fora, aoEscolher: (v) => ctx.sala.gravar({ fora: v }) }));
 
-/** Enquanto a cena corre, a casa escurece e o quadro do fundo acende. */
-export const emCena = (v) => document.body.classList.toggle("em-cena", v);
+/**
+ * Enquanto a cena corre, a casa escurece, o painel sai e o palco avança até tomar a tela.
+ * É só uma lente (transform): nada muda de lugar na página, e tudo volta quando a cena para.
+ */
+export function emCena(v) {
+  const corpo = document.body.classList;
+  corpo.toggle("em-cena", v);
+  const c = document.querySelector(".palco-coluna");
+  const teclado = document.querySelector(".painel :focus-visible, .mais-opcoes :focus-visible"); // quem navega por teclado não perde o painel
+  const avanca = !!(v && c && window.innerWidth > 900 && !movimentoReduzido() && !document.fullscreenElement && !teclado);
+  if (avanca && corpo.contains("ampliado")) return;
+  corpo.toggle("ampliado", avanca);
+  if (!c) return;
+  if (!avanca) { c.style.transform = ""; return; }
+  const b = c.getBoundingClientRect();
+  // vai até o último elemento que faz parte da cena; o resto do palco são anotações
+  const ultimo = c.querySelector("[data-fim-da-cena]") ?? c.firstElementChild;
+  const alto = ultimo.getBoundingClientRect().bottom - b.top;
+  const folga = window.innerHeight * 0.045;
+  const k = Math.max(0.8, Math.min(1.5, (window.innerWidth - 60) / c.offsetWidth, (window.innerHeight - 2 * folga) / alto));
+  const cima = Math.max(folga, (window.innerHeight - alto * k) / 2);
+  const w = document.documentElement.clientWidth;
+  c.style.transform = `translate(${(w / 2 - b.left - c.offsetWidth / 2).toFixed(1)}px, ${(cima - b.top).toFixed(1)}px) scale(${k.toFixed(3)})`;
+}
 
 /** Laço de animação que só vive enquanto algo se move. */
 export function laco(quadro) {

@@ -58,3 +58,23 @@ test('rosácea: as cores chegam separadas a cada prisma, e cada prisma abre mais
   let antes = 0; for (const k of [1, 2, 3, 4]) { const d = Math.abs(rumo(naRosacea(440, k).segs.at(-1)) - rumo(naRosacea(680, k).segs.at(-1))); assert.ok(d > antes + 2, `leque ${k}: ${d}°`); antes = d; }
   const v = naRosacea(440), r = naRosacea(680); [4, 8, 14].forEach((min, i) => { const a = v.segs[2 * i + 2], b = r.segs[2 * i + 2], d = Math.hypot(a[2] - b[2], a[3] - b[3]) / v.larg; assert.ok(d > min, `chegada ao prisma ${i + 2}: ${d} larguras`); });
 });
+test('polarização: oito faces perto do ângulo de Brewster deixam passar pouco mais da metade, e não um terço', () => {
+  const n = O.indice('flint', 550), i = Math.asin(n / 2), q = O.refratar(Math.sin(i), Math.cos(i), 0, -1, 1, n);
+  perto((q.Rs + q.Rp) / 2, q.R, 1e-12, 'média das duas'); assert.ok(q.Rp < 0.001 && q.Rs > 0.2, `${q.Rs} ${q.Rp}`);
+  // dois prismas no desvio mínimo, um atrás do outro e virados: quatro faces com a mesma incidência
+  const g = Math.PI / 180, no = (px, py, ent, r, s = 1) => { const ang = ent - s * 60 * g, m = ang - s * 60 * g; return { x: px - r / 2 * Math.cos(m), y: py - r / 2 * Math.sin(m), r, ang }; };
+  const c = Math.cos(30 * g) * 100, x1 = [Math.cos(30 * g) * c, Math.sin(30 * g) * c], p = [no(0, 0, 0, 100), no(x1[0] + Math.cos(60 * g) * 300, x1[1] + Math.sin(60 * g) * 300, 60 * g, 100, -1)];
+  let fim = 0; O.tracar({ corpos: p.map((v) => ({ pts: O.triangulo(v.x, v.y, v.r, v.ang), material: 'flint' })), feixe: { x: -300, y: 0, ang: 0, larg: 0.2 }, reflexo: 0, minimo: 1e-4 }, 550, (...s) => { fim = s[12]; });
+  perto(fim, ((1 - q.Rs) ** 4 + (1 - q.Rp) ** 4) / 2, 0.01, 'quatro faces');
+});
+test('trajeto: no flint, perto da horizontal, a luz fica presa na segunda face; no crown, sai', () => {
+  const g = Math.PI / 180, pts = O.triangulo(0, 0, 165, -Math.PI / 2), alvo = [-71.4, -41.2], faces = (material, ang) => O.trajeto({ corpos: [{ pts, material }], feixe: { x: alvo[0] - 500 * Math.cos(ang), y: alvo[1] - 500 * Math.sin(ang), ang } }, 550);
+  const f = faces('flint', 0), c = faces('crown', 0), s = faces('flint', -30 * g);
+  assert.ok(!f[0].saida && f[1].saida && f[1].total && f[1].t1 > f[1].limite); assert.ok(!c[1].total && c[1].t1 < c[1].limite); assert.ok(!s[1].total);
+  perto(graus(f[0].t1), 30, 0.01, 'incidência'); perto(Math.sin(f[0].t1), O.indice('flint', 550) * Math.sin(f[0].t2), 1e-9, 'Snell');
+});
+test('duas peças não ocupam o mesmo lugar: a que chega encosta e para do lado de fora', () => {
+  const fixo = O.triangulo(0, 0, 100, 0.3); assert.deepEqual(O.acomodar(O.triangulo(400, 0, 100, 1), [fixo]), [0, 0]);
+  for (let a = 0; a < 6.28; a += 0.37) for (const d of [5, 60, 120]) { const x = Math.cos(a) * d, y = Math.sin(a) * d, v = O.acomodar(O.triangulo(x, y, 80, a), [fixo]); assert.ok(v, 'achou lugar'); assert.ok(Math.hypot(...v) < 200); const w = O.acomodar(O.triangulo(x + v[0], y + v[1], 80, a), [fixo], 0); assert.deepEqual(w, [0, 0]); }
+  const { prismas } = O.rosacea(880, 478), pts = prismas.map((p) => O.triangulo(p.x, p.y, p.r, p.ang)); pts.forEach((p, i) => assert.deepEqual(O.acomodar(p, pts.filter((_, k) => k !== i)), [0, 0], `prisma ${i + 1} da rosácea`));
+});

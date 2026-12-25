@@ -2,7 +2,9 @@
  * A Sala dos Prismas: óptica em duas dimensões, sem desenho.
  *
  * - Índice de refração: equação de Sellmeier com os coeficientes publicados pela SCHOTT (N-BK7 e N-SF10).
- * - Mudança de direção: lei de Snell. Parte refletida: equações de Fresnel, luz não polarizada.
+ * - Mudança de direção: lei de Snell. Parte refletida: equações de Fresnel. A luz entra sem polarização, mas cada face
+ *   reflete mais uma polarização (s) do que a outra (p). Todas as faces têm o mesmo plano de incidência, o da mesa,
+ *   então as duas são levadas separadas até o fim: tirar a média a cada face apagaria luz demais.
  * - Líquido colorido: Beer-Lambert, T = 10^(−A). As curvas dos corantes são didáticas.
  * - Doppler: fórmula relativística.
  *
@@ -30,10 +32,10 @@
   function refratar(dx, dy, nx, ny, n1, n2) {
     const cos1 = -(dx * nx + dy * ny), r = n1 / n2, s2 = r * r * (1 - cos1 * cos1);
     const reflexo = [dx + 2 * cos1 * nx, dy + 2 * cos1 * ny];
-    if (s2 >= 1) return { R: 1, reflexo, passa: null };
+    if (s2 >= 1) return { R: 1, Rs: 1, Rp: 1, reflexo, passa: null, cos1 };
     const cos2 = Math.sqrt(1 - s2);
     const rs = (n1 * cos1 - n2 * cos2) / (n1 * cos1 + n2 * cos2), rp = (n1 * cos2 - n2 * cos1) / (n1 * cos2 + n2 * cos1);
-    return { R: (rs * rs + rp * rp) / 2, reflexo, passa: [r * dx + (r * cos1 - cos2) * nx, r * dy + (r * cos1 - cos2) * ny], cos1, cos2 };
+    return { R: (rs * rs + rp * rp) / 2, Rs: rs * rs, Rp: rp * rp, reflexo, passa: [r * dx + (r * cos1 - cos2) * nx, r * dy + (r * cos1 - cos2) * ny], cos1, cos2 };
   }
 
   const CORANTES = {
@@ -95,15 +97,16 @@
   /* Traça uma faixa e chama emitir(ax, ay, bx, by, cx, cy, dx, dy, sa, sb, caminho0, caminho1, dens0, dens1) para cada fita. */
   function tracar({ corpos, feixe, minimo = 0.012, profundidade = 18, reflexo = 1 }, l, emitir) {
     const c = Math.cos(feixe.ang), s = Math.sin(feixe.ang), w = feixe.larg / 2;
-    const ida = (ax, ay, bx, by, sa, sb, dx, dy, dens, cam, dentro, prof, cortes) => {
-      if (dens < minimo || prof > profundidade) return;
+    // ds, dp: densidade de luz em cada polarização
+    const ida = (ax, ay, bx, by, sa, sb, dx, dy, ds, dp, cam, dentro, prof, cortes) => {
+      const dens = ds + dp; if (dens < minimo || prof > profundidade) return;
       const ha = encontrar(corpos, ax, ay, dx, dy, dentro), hb = encontrar(corpos, bx, by, dx, dy, dentro);
       let h = ha;
       if ((ha && ha.corpo) !== (hb && hb.corpo) || (ha && ha.face) !== (hb && hb.face)) {
         const mx = (ax + bx) / 2, my = (ay + by) / 2, sm = (sa + sb) / 2;
         if (cortes < 6) {
-          ida(ax, ay, mx, my, sa, sm, dx, dy, dens, cam, dentro, prof, cortes + 1);
-          ida(mx, my, bx, by, sm, sb, dx, dy, dens, cam, dentro, prof, cortes + 1);
+          ida(ax, ay, mx, my, sa, sm, dx, dy, ds, dp, cam, dentro, prof, cortes + 1);
+          ida(mx, my, bx, by, sm, sb, dx, dy, ds, dp, cam, dentro, prof, cortes + 1);
           return;
         }
         h = encontrar(corpos, mx, my, dx, dy, dentro);
@@ -113,26 +116,26 @@
       // onde cada borda cruza a reta da face
       const p = corpos[h.corpo].pts[h.face], dn = dx * h.nx + dy * h.ny, ate = (x, y) => Math.max(0, ((p[0] - x) * h.nx + (p[1] - y) * h.ny) / dn);
       const ta = ate(ax, ay), tb = ate(bx, by), x1 = ax + dx * ta, y1 = ay + dy * ta, x2 = bx + dx * tb, y2 = by + dy * tb, meio = (ta + tb) / 2;
-      let fim = dens;
+      let sobra = 1;
       if (corpo && corpo.corante) {
         const A = absorbancia(corpo.corante, corpo.conc, l) * meio / corpo.espessura, N = 5;
         for (let i = 0; i < N; i++) { const u = i / N, v = (i + 1) / N, q = (x, y, t, k) => [x + dx * t * k, y + dy * t * k]; emitir(...q(ax, ay, ta, u), ...q(bx, by, tb, u), ...q(ax, ay, ta, v), ...q(bx, by, tb, v), sa, sb, cam + meio * ng * u, cam + meio * ng * v, dens * transmitancia(A * u), dens * transmitancia(A * v)); }
-        fim = dens * transmitancia(A);
+        sobra = transmitancia(A);
       } else emitir(ax, ay, bx, by, x1, y1, x2, y2, sa, sb, cam, cam + meio * ng, dens, dens);
       const cam2 = cam + meio * ng, barra = !corpo && corpos[h.corpo].bloqueia;
       if (barra && l >= barra[0] && l < barra[1]) return;
-      if (!corpo && corpos[h.corpo].espelho) { const k = -2 * dn; ida(x1, y1, x2, y2, sa, sb, dx + k * h.nx, dy + k * h.ny, fim * 0.97, cam2, -1, prof + 1, cortes); return; }
+      if (!corpo && corpos[h.corpo].espelho) { const k = -2 * dn; ida(x1, y1, x2, y2, sa, sb, dx + k * h.nx, dy + k * h.ny, ds * 0.97, dp * 0.97, cam2, -1, prof + 1, cortes); return; }
       const n1 = corpo ? indice(corpo.material, l) : 1, n2 = corpo ? 1 : indice(corpos[h.corpo].material, l);
       const sinal = corpo ? -1 : 1, q = refratar(dx, dy, h.nx * sinal, h.ny * sinal, n1, n2);
       const larg = Math.abs(dx * (by - ay) - dy * (bx - ax));
-      const volta = q.passa ? q.R * reflexo : 1; // `reflexo` só clareia ou apaga os reflexos parciais; a reflexão total é sempre inteira
-      if (volta * fim >= minimo) ida(x1, y1, x2, y2, sa, sb, q.reflexo[0], q.reflexo[1], fim * volta, cam2, dentro, prof + 1, cortes);
+      const clareia = q.passa ? reflexo * sobra : sobra, vs = ds * q.Rs * clareia, vp = dp * q.Rp * clareia; // `reflexo` só clareia ou apaga os reflexos parciais; a reflexão total é sempre inteira
+      if (vs + vp >= minimo) ida(x1, y1, x2, y2, sa, sb, q.reflexo[0], q.reflexo[1], vs, vp, cam2, dentro, prof + 1, cortes);
       if (q.passa) {
-        const [ex, ey] = q.passa, nova = Math.abs(ex * (y2 - y1) - ey * (x2 - x1)) || 1e-6;
-        ida(x1, y1, x2, y2, sa, sb, ex, ey, fim * (1 - q.R) * Math.min(4, larg / nova), cam2, corpo ? -1 : h.corpo, prof + 1, cortes);
+        const [ex, ey] = q.passa, nova = Math.abs(ex * (y2 - y1) - ey * (x2 - x1)) || 1e-6, k = sobra * Math.min(4, larg / nova);
+        ida(x1, y1, x2, y2, sa, sb, ex, ey, ds * (1 - q.Rs) * k, dp * (1 - q.Rp) * k, cam2, corpo ? -1 : h.corpo, prof + 1, cortes);
       }
     };
-    ida(feixe.x + s * w, feixe.y - c * w, feixe.x - s * w, feixe.y + c * w, -1, 1, c, s, 1, 0, -1, 0, 0);
+    ida(feixe.x + s * w, feixe.y - c * w, feixe.x - s * w, feixe.y + c * w, -1, 1, c, s, 0.5, 0.5, 0, -1, 0, 0);
   }
 
   /* Primeira face encontrada pelo centro do feixe, para mostrar ângulos. */
@@ -141,6 +144,41 @@
     if (!h) return null;
     const n2 = indice(corpos[h.corpo].material, l), q = refratar(dx, dy, h.nx, h.ny, 1, n2);
     return { x: feixe.x + dx * h.t, y: feixe.y + dy * h.t, nx: h.nx, ny: h.ny, n2, t1: Math.acos(q.cos1), t2: Math.acos(q.cos2), dentro: q.passa };
+  }
+
+  /* Todas as faces no caminho do centro do feixe, com os ângulos dos dois lados. `total`: a luz não consegue sair por ali. */
+  function trajeto({ corpos, feixe }, l, maximo = 8) {
+    let x = feixe.x, y = feixe.y, dx = Math.cos(feixe.ang), dy = Math.sin(feixe.ang), dentro = -1; const r = [];
+    for (let i = 0; i < maximo; i++) {
+      const h = encontrar(corpos, x, y, dx, dy, dentro); if (!h || corpos[h.corpo].bloqueia) break;
+      const corpo = dentro >= 0 ? corpos[dentro] : null, n = indice(corpos[h.corpo].material, l), n1 = corpo ? n : 1, n2 = corpo ? 1 : n, s = corpo ? -1 : 1, q = refratar(dx, dy, h.nx * s, h.ny * s, n1, n2);
+      x += dx * h.t; y += dy * h.t;
+      r.push({ x, y, nx: h.nx, ny: h.ny, saida: !!corpo, total: !q.passa, t1: Math.acos(Math.min(1, q.cos1)), t2: q.passa ? Math.acos(Math.min(1, q.cos2)) : null, limite: n1 > n2 ? Math.asin(n2 / n1) : null });
+      if (q.passa) { [dx, dy] = q.passa; dentro = corpo ? -1 : h.corpo; } else [dx, dy] = q.reflexo;
+    }
+    return r;
+  }
+
+  /* ---------- duas peças não ocupam o mesmo lugar ---------- */
+  // menor empurrão que tira o polígono convexo `a` de cima de `b`; null se não se tocam (eixos separadores)
+  function empurrao(a, b, folga) {
+    let melhor = null, menor = 1e9;
+    for (const p of [a, b]) for (let i = 0; i < p.length; i++) {
+      const q = p[(i + 1) % p.length], h = Math.hypot(q[0] - p[i][0], q[1] - p[i][1]) || 1, nx = (q[1] - p[i][1]) / h, ny = (p[i][0] - q[0]) / h;
+      const lado = (c) => { let u = 1e9, v = -1e9; for (const [x, y] of c) { const t = x * nx + y * ny; u = Math.min(u, t); v = Math.max(v, t); } return [u, v]; }, [a0, a1] = lado(a), [b0, b1] = lado(b);
+      const frente = b1 - a0 + folga, tras = a1 - b0 + folga; if (frente <= 0 || tras <= 0) return null;
+      if (Math.min(frente, tras) < menor) { menor = Math.min(frente, tras); const k = frente < tras ? frente : -tras; melhor = [nx * k, ny * k]; }
+    }
+    return melhor;
+  }
+  // deslocamento que acomoda a peça entre as outras; null se não couber
+  function acomodar(pts, outros, folga = 2) {
+    let x = 0, y = 0;
+    for (let i = 0; i < 16; i++) {
+      let v = null; for (const o of outros) if ((v = empurrao(pts.map((p) => [p[0] + x, p[1] + y]), o, folga))) break;
+      if (!v) return [x, y]; x += v[0] * 1.001; y += v[1] * 1.001;
+    }
+    return null;
   }
 
   /*
@@ -165,5 +203,17 @@
   // quanto um raio anda dentro do polígono antes de sair
   function alcance(pts, x, y, [dx, dy]) { const h = encontrar([{ pts }], x, y, dx, dy, 0); return h ? h.t : 0; }
 
-  raiz.Otica = { rosacea, alcance, VIDROS, CORANTES, indice, indiceGrupo, refratar, absorbancia, transmitancia, doppler, velocidadePara, faixas, corDe, triangulo, placa, tracar, primeiraFace };
+  /* Onde a luz cruza uma face, o vidro espalha um pouco dela: um ponto claro. Faixas vizinhas caem quase no mesmo lugar e
+   * são somadas antes de desenhar. */
+  function brilhoNasFaces(grade = 7) {
+    const pontos = new Map();
+    return {
+      juntar(x, y, o, d, cor) { if (o <= -1499) return; d = Math.min(1, d); const k = Math.round(x / grade) * 4096 + Math.round(y / grade); let q = pontos.get(k); if (!q) pontos.set(k, q = { x: 0, y: 0, o: 0, p: 0, c: [0, 0, 0] }); q.x += x * d; q.y += y * d; q.o += o * d; q.p += d; for (let i = 0; i < 3; i++) q.c[i] += cor[i] * d; },
+      acender(palco, larg, forca = 0.6) { for (const q of pontos.values()) palco.clarao(q.x / q.p, q.y / q.p, 13 + larg * 1.6, q.o / q.p, ...q.c.map((v) => v * forca), 14, true); }
+    };
+  }
+  // quanto a roda do mouse andou, em passos de −1 a 1. Com Shift, o navegador põe o valor em deltaX; no painel de toque ele vem aos poucos
+  const passoRoda = (e) => Math.max(-1, Math.min(1, (e.deltaY || e.deltaX) / (e.deltaMode ? 3 : 100)));
+
+  raiz.Otica = { brilhoNasFaces, passoRoda, rosacea, alcance, VIDROS, CORANTES, indice, indiceGrupo, refratar, absorbancia, transmitancia, doppler, velocidadePara, faixas, corDe, triangulo, placa, tracar, primeiraFace, trajeto, acomodar };
 })(globalThis);

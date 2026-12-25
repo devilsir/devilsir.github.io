@@ -1,6 +1,7 @@
 // Teste de ponta a ponta em Chrome de verdade, com mouse, toque e teclado.
 // Joga as três salas até o fim em 1440 x 900 e em 390 x 844 (celular EMULADO).
-// Uso: node tests/navegador.mjs [--fotos]
+// Uso: node tests/navegador.mjs [--so=desktop|celular|teclado] [--fotos]
+// As três partes não dependem uma da outra e podem rodar ao mesmo tempo, em processos separados.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -8,6 +9,7 @@ import { servir } from "./servidor.mjs";
 import { abrirChrome, novaPagina, dormir } from "./cdp.mjs";
 
 const FOTOS = process.argv.includes("--fotos");
+const SO = process.argv.find((a) => a.startsWith("--so="))?.slice(5);
 const PASTA = fileURLToPath(new URL("../capturas/", import.meta.url));
 await mkdir(PASTA, { recursive: true });
 const srv = await servir(0);
@@ -37,7 +39,7 @@ const escrever = async (p, rotulo, t) => {
 };
 const foto = async (p, nome, rolar = null) => {
   if (!FOTOS) return;
-  await p.ate("!document.querySelector('.entrando, .pano-de-boca')", 6000); // a luz já subiu
+  await p.ate("!document.querySelector('.entrando, .pano-de-boca, .cartela')", 9000); // a luz já subiu
   if (rolar) await p.js(`document.querySelector(${JSON.stringify(rolar)}).scrollIntoView({ block: "start" }), scrollBy(0, -14), 0`);
   else await p.js("scrollTo(0, 0), 0");
   await p.foto(`${PASTA}${nome}.jpg`);
@@ -52,11 +54,28 @@ async function visita(rotulo, op) {
   await p.js("localStorage.clear(), 0"); // cada visita começa do zero
   await p.ir(`${RAIZ}?limpo`);
 
+  await caso("a cortina fechada pergunta antes de tocar e de mexer; abrir revela o palco", async () => {
+    assert.equal(await p.js("document.querySelector('.portas').inert"), true, "as portas esperam a cortina");
+    assert.equal(await p.js("document.querySelectorAll('.ingresso button').length"), 2, "com ou sem movimento");
+    await semVazar(p, "cortina");
+    if (FOTOS) { await dormir(2600); await p.foto(`${PASTA}${pre}-00-cortina.jpg`); }
+    await p.clicar(".abrir-cortina");
+    assert.equal((await estado(p)).pref.movimento, "completo");
+    assert.equal(await p.js("document.activeElement.tagName"), "H1");
+    await p.ate("!document.querySelector('.fechado, .abrindo')", 9000);
+    assert.equal(await p.js("document.querySelector('.portas').inert"), false);
+  });
+
   await caso("foyer abre com três portas e sem rolagem lateral", async () => {
     await p.ir(RAIZ);
+    assert.equal(await p.js("!!document.querySelector('.ingresso')"), false, "a cortina abre uma vez por visita");
+    await p.cmd("Page.bringToFront"); // sem a aba na frente, o navegador não avisa quem recebeu o foco
+    await p.js("document.querySelector('.porta-danca').focus()");
+    assert.equal(await p.js("document.querySelector('.saguao').dataset.ato"), "1", "o número segue a porta escolhida");
+    await p.js("document.querySelector('.porta-partitura').focus()");
     assert.equal(await p.js("document.querySelectorAll('a.porta').length"), 3);
     await semVazar(p, "foyer");
-    if (FOTOS) { await p.ate("!document.querySelector('.pano-de-boca')", 6000); }
+    if (FOTOS) { await p.js("document.activeElement.blur(), 0"); await dormir(3500); }
     await foto(p, `${pre}-0-foyer`);
   });
 
@@ -80,8 +99,11 @@ async function visita(rotulo, op) {
     await escolherSelect(p, ".controles select", 2);
     await p.clicar(".tocar");
     await dormir(2300);
+    assert.equal(await p.js("document.body.classList.contains('ampliado')"), !op.movel, "em cena, o palco avança (no celular ele já ocupa a tela)");
+    if (FOTOS && !op.movel) await p.foto(`${PASTA}${pre}-14-partitura-em-cena.jpg`);
     await p.clicar(".tocar");
     assert.equal(await texto(p, ".tocar"), "Tocar");
+    assert.equal(await p.js("document.body.classList.contains('ampliado')"), false, "na pausa o painel volta");
     const t1 = await texto(p, ".cursor text");
     const n1 = await notas(p);
     await dormir(500);
@@ -672,6 +694,9 @@ async function tecladoETexto() {
     await p.ir(`${RAIZ}?t=1`);
     await p.tecla("Tab");
     assert.equal(await p.js("document.activeElement.textContent"), "Pular para o conteúdo");
+    for (let i = 0; i < 12 && !(await p.js("document.activeElement.matches('.abrir-cortina')")); i++) await p.tecla("Tab");
+    await p.tecla("Enter");
+    await p.ate("!document.querySelector('.fechado, .abrindo')", 9000);
     for (let i = 0; i < 20 && !(await p.js("document.activeElement.matches('a.porta-teatro')")); i++) await p.tecla("Tab");
     assert.ok(await p.js("document.activeElement.matches('a.porta-teatro') && document.activeElement.matches(':focus-visible')"));
     await p.tecla("Enter");
@@ -770,9 +795,9 @@ async function tecladoETexto() {
 }
 
 try {
-  await visita("desktop 1440 x 900, mouse e teclado", { largura: 1440, altura: 900 });
-  await visita("celular emulado 390 x 844, toque", { largura: 390, altura: 844, movel: true });
-  await tecladoETexto();
+  if (!SO || SO === "desktop") await visita("desktop 1440 x 900, mouse e teclado", { largura: 1440, altura: 900 });
+  if (!SO || SO === "celular") await visita("celular emulado 390 x 844, toque", { largura: 390, altura: 844, movel: true });
+  if (!SO || SO === "teclado") await tecladoETexto();
 } finally {
   await chrome.fechar();
   srv.close();

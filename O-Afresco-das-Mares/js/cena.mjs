@@ -1,69 +1,15 @@
 import {zonas} from './conteudo.mjs'
-export const obra = new Image()
-obra.src='./arte/festa.webp'
-const W=1859,H=846
-export const alt='Festa à beira-mar ao entardecer. Músicos e figuras em carmim descem dos terraços. Entre os barcos e o reflexo do sol, um veio branco atravessa o azul.'
-export function sorte(seed){
-  return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-}
-let sementes
-function gerarGraos(){
-  const rand=sorte(71)
-  const ramos=[
-    [[1018,485],[1045,506],[1040,515],[1076,538],[1081,558],[1104,578],[1100,589],[1115,600],[1147,611],[1162,637],[1181,646],[1190,672],[1212,701]],
-    [[1101,584],[1073,594],[1060,614],[1040,615],[1021,634]],
-    [[1143,611],[1163,595],[1170,580],[1207,571]],
-    [[1081,554],[1100,544],[1108,520]]
-  ]
-  let granulos=[]
-  ramos.forEach((p,j)=>{
-    for(let i=1;i<p.length;i++){
-      const [x,y]=p[i-1], dx=p[i][0]-x, dy=p[i][1]-y
-      for(let k=0;k<Math.hypot(dx,dy)*7;k++){
-        let u=rand(),esp=(j?.42:1)*(.14+Math.sin((i-1+u)*Math.PI/(p.length-1)))
-        let raio=esp*(.28+rand()**3*2.3),d=(rand()-.5)*(rand()<.18?32:9)*esp
-        granulos.push([x+dx*u+d+Math.sin(u*15),y+dy*u+d*.3+Math.sin(u*10)*2,raio,rand()])
-      }
-    }
-  })
-  const limiar=sorte(409)
-  granulos.push([1101,584,2.4,.72])
-  // Pequenos núcleos aparecem primeiro. Os ramos mais finos crescem depois.
-  return granulos.map(g=>{
-    const [x,y]=g
-    const distancia=Math.min(Math.hypot(x-1101,y-582),Math.hypot(x-1147,y-611)+12,Math.hypot(x-1052,y-524)+24)
-    return [...g,distancia===0?0:Math.min(.82,distancia/176+limiar()*.32)]
-  })
-}
-export function veio(c,luz=0,fracao=1){
-  sementes??=gerarGraos()
-  const granulos=fracao>=1?sementes:sementes.filter(g=>g[4]<fracao).map(([x,y,r,n,inicio])=>
-    [x,y,r*Math.min(1,Math.sqrt((fracao-inicio)/.18)),n])
-  c.save()
-  c.fillStyle=luz?'#121129a1':'#30334840'
-  for(const [x,y,r] of granulos){
-    c.beginPath()
-    c.ellipse(x+r*(luz?1.65:.36),y+r*(luz?1.16:.34),r*(luz?2.6:1.1),r*.93,.6,0,Math.PI*2)
-    c.fill()
-  }
-  for(const [x,y,r,n] of granulos){
-    c.save();c.translate(x,y);c.rotate(n*3)
-    c.fillStyle=n<.25?'#b5c0c2':n<.64?'#f9f6df':'#e4e1ce'
-    c.scale(r,r)
-    c.beginPath();c.moveTo(-.9,-.58);c.lineTo(-.15,-1);c.lineTo(1,-.67)
-    c.lineTo(.82,.53);c.lineTo(.16,1);c.lineTo(-1,.65);c.closePath();c.fill()
-    c.fillStyle=luz?(n>.6?'#fffff8':'#fff0cd'):'#ffffffbc'
-    c.beginPath();c.moveTo(-.9,-.58);c.lineTo(-.15,-1);c.lineTo(1,-.67);c.lineTo(.17,-.17);c.fill()
-    c.fillStyle=luz?(n>.5?'#748594':'#b79a74'):'#b8b7ae'
-    c.beginPath();c.moveTo(.17,-.17);c.lineTo(1,-.67);c.lineTo(.82,.53);c.lineTo(.16,1);c.fill()
-    c.restore()
-  }
-  c.restore()
-}
+import {W,H,alt,obra,pronta,sorte,veio,temObra} from './pintura.mjs'
+import {relevo} from './relevo.mjs'
+
+const leve=navigator.hardwareConcurrency<=4
+const limite=(n,lo,hi)=>Math.max(lo,Math.min(hi,n))
+// A luz da janela vem do alto, à esquerda.
+export const SOL=-2.67
+
 export function salao(final=false){
   // A luz se move no salão. As pinceladas e os depósitos ficam imóveis.
   const rand=sorte(432)
-  const leve=navigator.hardwareConcurrency<=4
   const po=Array.from({length:leve?16:38},()=>{
     const x=rand()*48,y=30+x*.87+rand()*23
     return `<i style="left:${x}%;top:${y}%;animation-duration:${8+rand()*10}s;animation-delay:-${rand()*16}s"></i>`
@@ -77,13 +23,58 @@ export function salao(final=false){
   <svg class="cintilo" viewBox="0 0 1859 846" preserveAspectRatio="none" aria-hidden="true">${reflexos}</svg></div><i class="sol"></i></div>
   <div class="luzJanela"></div><div class="po" aria-hidden="true">${po}</div><div class="reflexo"></div></div></div>`
 }
-export function moldura(seletor='.pintura canvas'){
+export function moldura(seletor){
   veio(document.querySelector(seletor).getContext('2d'))
 }
+
+// No salão, o ponteiro leva uma vela pela parede e o relevo responde.
+export function vela(p){
+  const tela=document.querySelector('.pintura canvas'),c=tela.getContext('2d')
+  const inicio={x:330,y:250},luz={...inicio},alvo={...inicio}
+  let frame,ultimo=0,parado=false,conduzida=false
+  function desenhar(agora=0){
+    if(parado||!tela.isConnected)return
+    const vivo=!p.reduzido&&!document.hidden&&!document.querySelector('dialog[open]')
+    if(agora-ultimo>=(leve?38:22)||!agora){
+      ultimo=agora
+      const passo=p.reduzido?1:.16
+      if(!conduzida&&vivo){
+        alvo.x=930+760*Math.sin(agora/9000-1);alvo.y=430+190*Math.sin(agora/5300)
+      }
+      luz.x+=(alvo.x-luz.x)*passo;luz.y+=(alvo.y-luz.y)*passo
+      const pintar=relevo()
+      if(pintar){
+        if(tela.width===W){tela.width=leve?1080:1600;tela.height=Math.round(tela.width*H/W)}
+        const tremor=vivo?1+.05*Math.sin(agora/170)+.04*Math.sin(agora/67):1
+        pintar(c,tela.width,tela.height,{quadro:[0,0,tela.width,tela.height],vela:[luz.x,luz.y,150,1.05*tremor]})
+      }else{c.clearRect(0,0,tela.width,tela.height);veio(c)}
+    }
+    if(vivo||Math.hypot(alvo.x-luz.x,alvo.y-luz.y)>1)agendar()
+  }
+  const agendar=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(desenhar)}
+  function mover(e){
+    const q=tela.getBoundingClientRect()
+    conduzida=true
+    alvo.x=limite((e.clientX-q.left)/q.width*W,0,W)
+    alvo.y=limite((e.clientY-q.top)/q.height*H,0,H)
+    agendar()
+  }
+  const palco=document.querySelector('main')
+  palco.addEventListener('pointermove',mover)
+  pronta.then(()=>desenhar(),()=>{})
+  desenhar()
+  return {retomar:agendar,parar(){parado=true;cancelAnimationFrame(frame);palco.removeEventListener('pointermove',mover)}}
+}
+
 // Os recortes usam a mesma iluminação e os mesmos grãos vistos na inspeção.
 let rasanteBase
 export function detalhe(tela,i,largura){
   const c=tela.getContext('2d'),z=zonas[i],k=tela.width/largura
+  const pintar=relevo()
+  if(pintar){
+    pintar(c,tela.width,tela.height,{quadro:[tela.width/2-z.x*W*k,tela.height/2-z.y*H*k,W*k,H*k],ang:SOL})
+    return
+  }
   c.save()
   c.translate(tela.width/2,tela.height/2)
   c.scale(k,k)
@@ -93,13 +84,13 @@ export function detalhe(tela,i,largura){
   if(i===1)veio(c,1)
   c.restore()
 }
+// Alternativa sem WebGL: microcontraste lateral fixo, com a luz à esquerda.
 function superficie(luz){
   let a=document.createElement('canvas')
   a.width=W;a.height=H
   const c=a.getContext('2d')
   c.drawImage(obra,0,0)
   let dados=c.getImageData(0,0,W,H),b=dados.data,rand=sorte(23)
-  // Microcontraste lateral da trama. O relevo maior é desenhado separadamente.
   for(let i=b.length-4;i>4*W;i-=4){
     let grad=(b[i+1]-b[i-3])*.56+(b[i+1]-b[i-W*4+1])*.26
     let luzLocal=(rand()-.5)*(luz?38:13)+(luz?grad-12:0)
@@ -108,41 +99,46 @@ function superficie(luz){
   c.putImageData(dados,0,0)
   return a
 }
-export function inspecao(p,selecionar){
-  const quadro=document.querySelector('#quadro'), tela=quadro.querySelector('canvas')
-  const barra=document.querySelector('.barraLupa')
-  let centro={...zonas[p.zona]}, zoom=1, cache=[],arraste=null,ativos=true,lupa=true
+
+export function inspecao(p,selecionar,{pinos=true,inicio,aoMover,aoGirar,aoPintar}={}){
+  const quadro=document.querySelector('#quadro'),tela=quadro.querySelector('canvas'),c=tela.getContext('2d')
+  const barra=document.querySelector('.barraLupa'),aro=quadro.querySelector('.aro'),sol=quadro.querySelector('.solLente')
+  let centro={...(inicio??zonas[p.zona])},zoom=1,cache=[],arraste=null,ativos=true,lupa=true
   let w,h,larg,altu,left,top,r,frame,dividida=false
-  let foco={...centro},viagem,transicao,luzAnterior=p.luz,divisao=null,ponteiro=null
+  let foco={...centro},viagem,divisao=null,ponteiro=null
+  let ang=SOL,elev=p.luz?0:1,giro=null,girado=0,transicao,vidro={x:0,y:0}
   const linha=quadro.querySelector('.linhaLuz'),alca=linha.querySelector('button')
-  const limite=(n,lo,hi)=>Math.max(lo,Math.min(hi,n))
+
   // Só há grãos nesta área. A resolução extra fica restrita ao recorte.
   function camada(luz){
     if(cache[luz])return cache[luz]
-    const a=document.createElement('canvas'),d=navigator.hardwareConcurrency<=4?3:5
+    const a=document.createElement('canvas'),d=leve?3:5
     a.width=250*d;a.height=260*d
     const g=a.getContext('2d')
     g.scale(d,d);g.translate(-990,-460);veio(g,luz)
     return cache[luz]={base:luz?(rasanteBase??=superficie(1)):superficie(0),detalhe:a}
   }
-  const marcas=zonas.map((z,i)=>{
-    let b=document.createElement('button')
+  const marcas=pinos?zonas.map((z,i)=>{
+    const b=document.createElement('button')
     b.className='marca'; b.textContent='0'+(i+1);b.title=z.nome;b.setAttribute('aria-label','Examinar '+z.nome)
     quadro.append(b)
     b.onclick=()=>{selecionar(i);tela.focus({preventScroll:true})}
     return b
-  })
-  const moverLupa=document.createElement('div')
-  moverLupa.className='direcoes'
-  for(const [direcao,rotulo,seta] of [['Left','esquerda','←'],['Up','cima','↑'],['Down','baixo','↓'],['Right','direita','→']]){
-    const b=document.createElement('button')
-    b.textContent=seta;b.title='Mover para '+rotulo;b.dataset.a='Arrow'+direcao;b.setAttribute('aria-label',b.title)
-    moverLupa.append(b)
+  }):[]
+  let moverLupa,toggle
+  if(barra){
+    moverLupa=document.createElement('div')
+    moverLupa.className='direcoes'
+    for(const [direcao,rotulo,seta] of [['Left','esquerda','←'],['Up','cima','↑'],['Down','baixo','↓'],['Right','direita','→']]){
+      const b=document.createElement('button')
+      b.textContent=seta;b.title='Mover para '+rotulo;b.dataset.a='Arrow'+direcao;b.setAttribute('aria-label',b.title)
+      moverLupa.append(b)
+    }
+    moverLupa.hidden=true
+    toggle=barra.querySelector('[data-a=direcoes]')
+    toggle.setAttribute('aria-expanded','false')
+    barra.append(moverLupa)
   }
-  moverLupa.hidden=true
-  const toggle=barra.querySelector('[data-a=direcoes]')
-  toggle.setAttribute('aria-expanded','false')
-  barra.append(moverLupa)
   const [frontal,rasante]=quadro.querySelectorAll('.legendasLuz span')
   function comparar(valor){
     divisao=limite(valor,0,1)
@@ -163,23 +159,58 @@ export function inspecao(p,selecionar){
     e.preventDefault()
     comparar(Number(alca.getAttribute('aria-valuenow'))/100+passos[e.key])
   }
+
+  // O sol corre pelo aro. A sombra de cada grão cai para o lado oposto.
+  function girar(novo){
+    const delta=Math.atan2(Math.sin(novo-ang),Math.cos(novo-ang))
+    ang=novo;girado+=Math.abs(delta)
+    const graus=Math.round(((-ang*180/Math.PI)%360+360)%360)
+    sol.setAttribute('aria-valuenow',graus)
+    sol.setAttribute('aria-valuetext','Luz a '+graus+' graus')
+    aoGirar?.(girado,p.zona)
+    pintar()
+  }
+  sol.onpointerdown=e=>{
+    giro=e.pointerId
+    sol.setPointerCapture(giro)
+    sol.focus({preventScroll:true})
+    e.stopPropagation()
+  }
+  sol.onpointermove=e=>{
+    if(e.pointerId!==giro)return
+    const q=quadro.getBoundingClientRect()
+    girar(Math.atan2(e.clientY-q.top-vidro.y,e.clientX-q.left-vidro.x))
+  }
+  sol.onlostpointercapture=()=>{giro=null}
+  sol.onkeydown=e=>{
+    const passo={ArrowLeft:-.2,ArrowUp:-.2,ArrowRight:.2,ArrowDown:.2}[e.key]
+    if(!passo)return
+    e.preventDefault();e.stopPropagation()
+    girar(ang+passo)
+  }
+
   function desenhar(agora){
-    if(!ativos||!obra.naturalWidth)return
-    let d=Math.min(devicePixelRatio, navigator.hardwareConcurrency<=4?1:1.7)
+    if(!ativos||!temObra())return
+    let d=Math.min(devicePixelRatio,leve?1:1.7)
     w=quadro.clientWidth;h=quadro.clientHeight
     if(!w||!h)return
     if(tela.width!==Math.round(w*d)||tela.height!==Math.round(h*d)){
       tela.width=Math.round(w*d);tela.height=Math.round(h*d)
     }
-    let c=tela.getContext('2d');c.setTransform(d,0,0,d,0,0)
+    c.setTransform(d,0,0,d,0,0)
     if(viagem){
-      const t=p.reduzido?1:limite((agora-viagem.inicio)/460,0,1)
+      const t=p.reduzido?1:limite((agora-viagem.inicio)/viagem.duracao,0,1)
       const u=t*t*(3-2*t)
       for(const eixo of ['x','y']){
         centro[eixo]=viagem.de[eixo]*(1-u)+viagem.para[eixo]*u
         foco[eixo]=viagem.foco[eixo]*(1-u)+viagem.para[eixo]*u
       }
       if(t===1)viagem=null
+    }
+    if(transicao){
+      const t=p.reduzido?1:limite((agora-transicao.inicio)/760,0,1)
+      elev=transicao.de+(transicao.para-transicao.de)*t*t*(3-2*t)
+      if(t===1)transicao=null
     }
     const topo=dividida?52:0
     larg=Math.max(w,h*W/H)*zoom;altu=larg*H/W
@@ -188,10 +219,11 @@ export function inspecao(p,selecionar){
     // O aro cabe no quadro mesmo ao examinar a borda da pintura. O ponto
     // amostrado pelo vidro continua a acompanhar a mão no trecho ampliado.
     const px=centro.x*larg+left,py=centro.y*altu+top
-    r=Math.max(1,Math.min(w*.29,(h-topo)*.39,192,(h-topo)/2-13))
-    const margem=r+12
+    r=Math.max(1,Math.min(w*.29,(h-topo)*.38,196,(h-topo)/2-27))
+    const margem=r+25
     const x=lupa?limite(px,margem,w-margem):px
     const y=lupa?limite(py,topo+margem,h-margem):py
+    vidro={x,y}
     // A divisão acompanha a lente até o visitante arrastar a alça.
     const corte=limite(divisao===null?x:divisao*w,0,w)
     if(dividida){
@@ -203,73 +235,49 @@ export function inspecao(p,selecionar){
       alca.setAttribute('aria-valuenow',parte)
       alca.setAttribute('aria-valuetext',parte+'% frontal e '+(100-parte)+'% rasante')
     }
-    const mistura=transicao&&!p.reduzido?limite((agora-transicao.inicio)/480,0,1):1
-    function aplicar(k,luz){
-      const {base,detalhe}=camada(luz)
-      c.save()
-      if(k!==1){
-        const mx=limite(px,left+r/k,left+larg-r/k)
-        const my=limite(py,top+r/k,top+altu-r/k)
-        c.translate(x,y);c.scale(k,k);c.translate(-mx,-my)
-      }
-      c.drawImage(base,left,top,larg,altu)
-      if(luz){
-        const obliqua=c.createLinearGradient(left,top,left+larg,top+altu*.4)
-        obliqua.addColorStop(0,'#ffda8650');obliqua.addColorStop(.56,'#e8af5d14');obliqua.addColorStop(1,'#10113252')
-        c.fillStyle=obliqua;c.fillRect(left,top,larg,altu)
-      }
-      c.translate(left,top);c.scale(larg/W,altu/H)
-      c.drawImage(detalhe,990,460,250,260)
-      c.restore()
-    }
-    function compor(k){
-      if(transicao&&mistura<1&&!dividida){
-        aplicar(k,transicao.de)
-        c.globalAlpha=mistura
-      }
-      aplicar(k,dividida?0:p.luz)
-      c.globalAlpha=1
-      if(dividida){
-        c.save();c.beginPath();c.rect(corte,0,w,h);c.clip();aplicar(k,1);c.restore()
-      }
-    }
-    compor(1)
-    if(transicao&&mistura<1){
-      const pos=(p.luz?mistura:1-mistura)*(w+h*.24+w*.54)-w*.27
-      const feixe=c.createLinearGradient(pos-w*.26,0,pos+w*.26,h*.12)
-      feixe.addColorStop(0,'#ffd99400');feixe.addColorStop(.5,'#ffdb9044');feixe.addColorStop(1,'#ffeabb00')
-      c.fillStyle=feixe;c.fillRect(0,0,w,h)
-    }
+    const k=2.65
+    const mx=limite(px,left+r/k,left+larg-r/k),my=limite(py,top+r/k,top+altu-r/k)
+    const luzes=relevo()
+    if(luzes)luzes(c,tela.width,tela.height,{
+      quadro:[left*d,top*d,larg*d,altu*d],lente:lupa?[x*d,y*d,r*d,k]:null,
+      alvo:[mx*d,my*d],corte:dividida?corte*d:-1,elev,ang})
+    else simples(k,x,y,mx,my,corte)
+    aro.hidden=!lupa
+    sol.hidden=!luzes||!lupa||(!dividida&&elev>.55)
     if(lupa){
-      const sombra=c.createRadialGradient(x,y,r,x,y,Math.max(r+1,w,h))
-      sombra.addColorStop(0,'#110c0508');sombra.addColorStop(1,'#0f080786')
-      c.fillStyle=sombra;c.fillRect(0,0,w,h)
-      c.save();c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.clip();compor(2.65)
-      let vidro=c.createRadialGradient(x,y,r*.75,x,y,r)
-      vidro.addColorStop(0,'#1b100000');vidro.addColorStop(1,'#120d0a70')
-      c.fillStyle=vidro;c.fillRect(0,0,w,h)
-      const brilho=c.createLinearGradient(x-r,y-r,x+r*.12,y+r*.1)
-      brilho.addColorStop(0,'#fff8d451');brilho.addColorStop(.3,'#fff8d413');brilho.addColorStop(.55,'#fff8d400')
-      c.fillStyle=brilho;c.fillRect(0,0,w,h);c.restore()
-      c.save();c.translate(x,y);c.shadowColor='#130800ad';c.shadowBlur=13;c.shadowOffsetY=6
-      for(let [offset,cor,linha] of [[4,'#312012',9],[6,'#dabe84',3],[2,'#806136',3],[0,'#ffedbc',1.5]]){
-        c.strokeStyle=cor;c.lineWidth=linha;c.beginPath();c.arc(0,0,r+offset,0,7);c.stroke()
-        c.shadowBlur=c.shadowOffsetY=0
-      }
-      for(let i=0;i<72;i++){
-        c.rotate(Math.PI/36);c.fillStyle='#fff1cbb0';c.fillRect(-.5,r-3-(i%6?0:6),1,i%6?3:9)
-      }
-      c.restore()
+      aro.style.width=aro.style.height=2*r+18+'px'
+      aro.style.transform=`translate(${x-r-9}px,${y-r-9}px)`
+      sol.style.transform=`translate(${x+Math.cos(ang)*(r+4)-22}px,${y+Math.sin(ang)*(r+4)-22}px)`
     }
     marcas.forEach((b,i)=>{
       const mx=left+zonas[i].x*larg,alvo=top+zonas[i].y*altu
       const altura=i===2?58:Math.max(54,.117*altu+32),my=alvo-altura
-      b.hidden=i===p.zona||mx<30||mx>w-30||my<topo+30||alvo>h-8||dividida&&Math.abs(mx-corte)<38||lupa&&Math.hypot(mx-x,limite(y,my,alvo)-y)<r+40
+      b.hidden=i===p.zona||mx<30||mx>w-30||my<topo+30||alvo>h-8||dividida&&Math.abs(mx-corte)<38||lupa&&Math.hypot(mx-x,limite(y,my,alvo)-y)<r+48
       b.style.setProperty('--haste',(altura-35)+'px')
       b.style.left=mx+'px';b.style.top=my+'px'
     })
-    if(mistura>=1)transicao=null
+    aoPintar?.({x,y,r,ang,sol:!sol.hidden,pontos:zonas.map(z=>[left+z.x*larg,top+z.y*altu]),w,h})
     if(viagem||transicao)pintar()
+  }
+  // Desenho sem WebGL, com a luz rasante fixa à esquerda.
+  function simples(k,x,y,mx,my,corte){
+    function aplicar(zoomLente,luz){
+      const {base,detalhe}=camada(luz)
+      c.save()
+      if(zoomLente!==1){c.translate(x,y);c.scale(k,k);c.translate(-mx,-my)}
+      c.drawImage(base,left,top,larg,altu)
+      c.translate(left,top);c.scale(larg/W,altu/H)
+      c.drawImage(detalhe,990,460,250,260)
+      c.restore()
+    }
+    function compor(zoomLente){
+      aplicar(zoomLente,dividida?0:Number(elev<.5))
+      if(dividida){c.save();c.beginPath();c.rect(corte,0,w,h);c.clip();aplicar(zoomLente,1);c.restore()}
+    }
+    compor(1)
+    if(!lupa)return
+    c.fillStyle='#0f080766';c.fillRect(0,0,w,h)
+    c.save();c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.clip();compor(k);c.restore()
   }
   const pintar=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(desenhar)}
   function mover(x,y){
@@ -279,12 +287,13 @@ export function inspecao(p,selecionar){
     if(!lupa){foco={...centro}}
     else{
       // O vidro segue o dedo. Perto da borda, desloque o mural com ele.
-      const margem=r+12, topo=dividida?52:0
+      const margem=r+25, topo=dividida?52:0
       const px=centro.x*larg+left,py=centro.y*altu+top
       const dx=px-limite(px,margem,w-margem),dy=py-limite(py,topo+margem,h-margem)
       if(dx)foco.x=limite((w/2-left+dx)/larg,0,1)
       if(dy)foco.y=limite(((h+topo)/2-top+dy)/altu,0,1)
     }
+    aoMover?.(centro.x,centro.y)
     pintar()
   }
   const dedos=new Map()
@@ -307,8 +316,10 @@ export function inspecao(p,selecionar){
     mover(arraste.cx+sinal*dx/larg,arraste.cy+sinal*dy/altu)
   }
   tela.onpointerup=e=>{
-    if(dedos.has(e.pointerId)&&dedos.size===1&&arraste&&!arraste.movido)
-      mover((e.offsetX-left)/larg,(e.offsetY-top)/altu)
+    if(dedos.has(e.pointerId)&&dedos.size===1&&arraste&&!arraste.movido){
+      const q=tela.getBoundingClientRect()
+      mover((e.clientX-q.left-left)/larg,(e.clientY-q.top-top)/altu)
+    }
   }
   tela.onlostpointercapture=e=>{
     dedos.delete(e.pointerId)
@@ -321,27 +332,28 @@ export function inspecao(p,selecionar){
       e.preventDefault();zoom=limite(zoom-Math.sign(e.deltaY)*.25,1,3);comando('zoom')
     }
   }
-  function centralizar(animar){
+  function centralizar(animar,duracao=520){
     const para=zonas[p.zona]
     divisao=null
     if(animar&&!p.reduzido&&larg){
-      viagem={de:{...centro},foco:{...foco},para,inicio:performance.now()}
+      viagem={de:{...centro},foco:{...foco},para,inicio:performance.now(),duracao}
     }else{viagem=null;centro={...para};foco={...para}}
   }
+  function acender(){
+    const para=p.luz?0:1
+    if(p.reduzido){elev=para;transicao=null}
+    else if(elev!==para)transicao={de:elev,para,inicio:performance.now()}
+  }
   function comando(a){
-    if(a==='dividir'){dividida=true;lupa=true;divisao=null;transicao=null}
-    if(a==='iluminar'){
-      if(!dividida&&!p.reduzido&&luzAnterior!==p.luz)transicao={de:luzAnterior,inicio:performance.now()}
-      dividida=false
-    }
-    luzAnterior=p.luz
+    if(a==='dividir'){dividida=true;lupa=true;divisao=null}
+    if(a==='iluminar'){dividida=false;acender()}
     if(a==='zona'){lupa=true;centralizar(true)}
     if(a==='direcoes'){
       moverLupa.hidden=!moverLupa.hidden
       toggle.setAttribute('aria-expanded',!moverLupa.hidden)
     }
     quadro.classList.toggle('duas',dividida)
-    if(a==='mais'||a==='menos')zoom=Math.max(1,Math.min(3,zoom+(a==='mais'?.5:-.5)))
+    if(a==='mais'||a==='menos')zoom=limite(zoom+(a==='mais'?.5:-.5),1,3)
     if(a==='lupa')lupa=!lupa
     if(a==='centro'){centralizar(true);lupa=true;zoom=1}
     if(['mais','menos','zoom','lupa'].includes(a)){
@@ -349,19 +361,25 @@ export function inspecao(p,selecionar){
       foco={...centro}
     }
     if(a.startsWith('Arrow'))mover(centro.x+((a==='ArrowRight')-(a==='ArrowLeft'))*30/larg,centro.y+((a==='ArrowDown')-(a==='ArrowUp'))*30/altu)
-    document.querySelector('#escala').textContent=(zoom*(lupa?2.65:1)).toLocaleString('pt-BR',{maximumFractionDigits:1})+'×'
-    document.querySelector('[data-a="lupa"]').setAttribute('aria-pressed',lupa)
-    const dica=document.querySelector('#comoOlhar')
-    if(!dividida)dica.textContent=lupa?'Arraste a lupa. A luz rasante realça o relevo.':'Arraste o mural ou toque na lupa para ampliar.'
-    document.querySelector('[data-a="menos"]').disabled=zoom<=1
-    document.querySelector('[data-a="mais"]').disabled=zoom>=3
+    if(barra){
+      document.querySelector('#escala').textContent=(zoom*(lupa?2.65:1)).toLocaleString('pt-BR',{maximumFractionDigits:1})+'×'
+      barra.querySelector('[data-a="lupa"]').setAttribute('aria-pressed',lupa)
+      barra.querySelector('[data-a="menos"]').disabled=zoom<=1
+      barra.querySelector('[data-a="mais"]').disabled=zoom>=3
+      const dica=document.querySelector('#comoOlhar')
+      if(!dividida)dica.textContent=!lupa?'Arraste o mural ou toque na lupa para ampliar.':
+        p.luz&&relevo()?zonas[p.zona].girar:'Arraste a lupa. A luz rasante realça o relevo.'
+    }
     pintar()
   }
   tela.onkeydown=e=>{
     if(e.key.startsWith('Arrow')||['+','-','='].includes(e.key)){e.preventDefault();comando(e.key==='-'?'menos':['+','='].includes(e.key)?'mais':e.key)}
   }
   const ro=new ResizeObserver(pintar);ro.observe(quadro)
-  obra.decode().then(pintar).catch(()=>{if(ativos)quadro.setAttribute('aria-label',alt)})
-  comando('centro')
-  return {comando,parar(){ativos=false;ro.disconnect();cancelAnimationFrame(frame);cache=[]}}
+  pronta.then(()=>{if(ativos)comando('nada')},()=>{if(ativos)tela.setAttribute('aria-label',alt)})
+  sol.setAttribute('aria-valuenow',153)
+  if(inicio){comando('iluminar');foco={...inicio}}
+  else comando('centro')
+  return {comando,girar,angulo:()=>ang,viajar(duracao){centralizar(true,duracao);pintar()},parar(){ativos=false;ro.disconnect();cancelAnimationFrame(frame);cache=[]}}
 }
+export {pronta,alt}

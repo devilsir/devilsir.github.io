@@ -1,5 +1,6 @@
-import {sorte} from './cena.mjs'
+import {sorte} from './pintura.mjs'
 
+// Alternativa em JavaScript para a parede quando não há WebGL.
 // Células de Voronoi irregulares. Um campo de altura dá volume aos grãos.
 // A distância às duas sementes mais próximas determina a largura do poro.
 export function rede(c,W,H){
@@ -39,4 +40,3 @@ export function rede(c,W,H){
   }
   c.putImageData(im,0,0)
 }
-

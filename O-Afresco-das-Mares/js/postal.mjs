@@ -1,4 +1,4 @@
-import {obra,veio} from './cena.mjs'
+import {obra,pronta,veio} from './pintura.mjs'
 
 // A legenda é composta com a métrica da fonte local e os mesmos dados da placa.
 function linhas(c,texto,largura){
@@ -15,7 +15,7 @@ function linhas(c,texto,largura){
 export async function postal(texto){
   const titulo='500 82px Cormorant',italico='italic 500 82px Cormorant'
   const corpo='400 30px DM'
-  await Promise.all([obra.decode(),...[titulo,italico,corpo].map(f=>document.fonts.load(f))])
+  await Promise.all([pronta,...[titulo,italico,corpo].map(f=>document.fonts.load(f))])
   const papel=document.createElement('canvas')
   papel.width=1920;papel.height=1200
   const c=papel.getContext('2d')

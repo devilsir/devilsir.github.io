@@ -25,10 +25,12 @@
   setTimeout(trocarLuz, 3600);
 
   /* direita */
-  const palco = new Palco($('luz'), $('vidro')), faixas = O.faixas(84, undefined, true), base = O.rosacea(800, 400, 1.1); let t = 0, frente = -1500, ultimo = 0, rodando = false, sujo = true;
+  const palco = new Palco($('luz'), $('vidro')); palco.aoVoltar = () => pedir();
+  const faixas = O.faixas(84, undefined, true), base = O.rosacea(800, 400, 1.1); let t = 0, frente = -1500, ultimo = 0, rodando = false, sujo = true;
   function tracar() {
-    palco.limpar(); const corpos = base.prismas.map((p, i) => ({ pts: O.triangulo(p.x, p.y, p.r, p.ang + (parado() ? 0 : Math.sin(t * 0.23 + i * 1.9) * 0.006)), material: 'flint' }));
-    for (const f of faixas) O.tracar({ corpos, feixe: base.feixe, minimo: 0.02, reflexo: 0 }, f.l, (ax, ay, bx, by, cx, cy, dx, dy, sa, sb, o0, o1, d0, d1) => palco.fita(ax, ay, bx, by, cx, cy, dx, dy, sa, sb, o0 - 1500, o1 - 1500, d0, d1, f.cor)); return corpos;
+    palco.limpar(); const corpos = base.prismas.map((p, i) => ({ pts: O.triangulo(p.x, p.y, p.r, p.ang + (parado() ? 0 : Math.sin(t * 0.23 + i * 1.9) * 0.006)), material: 'flint' })), faces = O.brilhoNasFaces();
+    for (const f of faixas) O.tracar({ corpos, feixe: base.feixe, minimo: 0.02, reflexo: 0 }, f.l, (ax, ay, bx, by, cx, cy, dx, dy, sa, sb, o0, o1, d0, d1) => { palco.fita(ax, ay, bx, by, cx, cy, dx, dy, sa, sb, o0 - 1500, o1 - 1500, d0, d1, f.cor); faces.juntar((ax + bx) / 2, (ay + by) / 2, o0 - 1500, d0, f.cor); });
+    faces.acender(palco, base.feixe.larg); return corpos;
   }
   function pedir() { sujo = true; if (!rodando && !document.hidden) { rodando = true; ultimo = performance.now(); requestAnimationFrame(laco); } }
   function laco(agora) {

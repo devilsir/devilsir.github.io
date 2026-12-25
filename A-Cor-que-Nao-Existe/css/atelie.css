@@ -19,7 +19,7 @@
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html { background: var(--noite); overflow-x: clip; }
-body { overflow-x: clip; min-height: 100dvh; display: flex; flex-direction: column; background: var(--noite); color: var(--giz); font: 400 15px/1.5 var(--corpo); -webkit-text-size-adjust: 100%; }
+body { overflow-x: clip; min-height: 100dvh; display: flex; flex-direction: column; background: var(--noite); color: var(--giz); font: 400 15px/1.5 var(--corpo); word-spacing: .1em; -webkit-text-size-adjust: 100%; }
 body.afinando { --troca: .14s; }
 body.reduzido { --troca: 0s; }
 button, input { font: inherit; color: inherit; }
@@ -65,9 +65,9 @@ a.texto { display: inline-flex; align-items: center; }
 .prova { position: relative; width: min(100%, calc(var(--alt) * .8)); transition: --halo var(--troca), --madeira var(--troca), --feixe var(--troca); }
 .comparando .prova { width: min(calc(50% - 14px), calc(var(--alt) * .8)); }
 /* poça de luz na parede: refletância da parede × lâmpada desta prova */
-.prova::before { content: ''; position: absolute; z-index: -2; inset: -34% -46% -30%; background: radial-gradient(closest-side, var(--halo) 0%, color-mix(in oklab, var(--halo) 55%, transparent) 46%, transparent 100%); opacity: .62; pointer-events: none; }
+.prova::before { content: ''; position: absolute; z-index: -2; inset: -34% -46% max(-30%, -136px); /* abaixo da prova há sempre a bancada: mais do que isso criaria uma rolagem vazia */ background: radial-gradient(closest-side, var(--halo) 0%, color-mix(in oklab, var(--halo) 55%, transparent) 46%, transparent 100%); opacity: .62; pointer-events: none; }
 /* haste do cavalete */
-.prova::after { content: ''; position: absolute; z-index: -1; left: 50%; top: -20px; bottom: -150px; width: 26px; margin-left: -13px; background: linear-gradient(90deg, rgb(0 0 0 / .45), transparent 30% 70%, rgb(0 0 0 / .55)), var(--madeira); -webkit-mask: linear-gradient(#000 70%, transparent); mask: linear-gradient(#000 70%, transparent); }
+.prova::after { content: ''; position: absolute; z-index: -1; left: 50%; top: -20px; bottom: -136px; width: 26px; margin-left: -13px; background: linear-gradient(90deg, rgb(0 0 0 / .45), transparent 30% 70%, rgb(0 0 0 / .55)), var(--madeira); -webkit-mask: linear-gradient(#000 70%, transparent); mask: linear-gradient(#000 70%, transparent); }
 .folha { position: relative; aspect-ratio: 4 / 5; background: #0d0d0c; box-shadow: 0 2px 3px rgb(0 0 0 / .5), 0 26px 46px -14px rgb(0 0 0 / .75); }
 .folha::before { content: ''; position: absolute; z-index: 3; left: 50%; top: -13px; width: 54px; height: 20px; margin-left: -27px; background: linear-gradient(rgb(255 255 255 / .10), rgb(0 0 0 / .35)), var(--madeira); border-radius: 2px; box-shadow: 0 2px 4px rgb(0 0 0 / .5); }
 .folha canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -104,7 +104,7 @@ a.texto { display: inline-flex; align-items: center; }
 :is([data-estado="abertura"], [data-estado="entrada"]) .prova figcaption > * { opacity: 0; }
 .topo { transition: opacity 1.2s .3s; }
 [data-estado="atelie"] .caderno { animation: chegar 1.3s cubic-bezier(.2,0,.1,1) both; } [data-estado="atelie"] .bancada { animation: subir 1.2s .25s cubic-bezier(.2,0,.1,1) both; }
-@keyframes chegar { from { opacity: 0; transform: translateX(60px); } } @keyframes subir { from { opacity: 0; transform: translateY(30px); } }
+@keyframes chegar { from { opacity: 0; transform: translateX(60px); } } @keyframes subir { from { opacity: 0; transform: translateY(18px); } }
 
 /* ---------- entrada ---------- */
 .entrada { position: fixed; inset: 0; z-index: 20; display: grid; align-content: center; justify-items: start; gap: 18px; padding: clamp(24px, 8vw, 130px); background: #0b0b0a; transition: opacity 1.3s ease, scale 1.3s ease; }

@@ -7,7 +7,7 @@ import { pulsar } from "../nucleo/luz-viva.js";
 import * as audio from "../nucleo/audio.js";
 import { INICIAL, CICLOS, COREOGRAFIAS, SEGUNDOS_POR_CICLO as CICLO, IMPROVISO, VOZES_DANCA } from "../dados/danca.js";
 import { prever, ajustar, levar, compararCenas, mesmaHistoria, improvisar } from "../motores/danca.js";
-import { moldura, encerramento, laco, seletor, reguaDoTempo, levarParaFora, emCena, botaoTocar, barraDoPalco, dicaDeGesto } from "./comum.js";
+import { moldura, encerramento, laco, seletor, reguaDoTempo, levarParaFora, emCena, passo, botaoTocar, barraDoPalco, dicaDeGesto } from "./comum.js";
 import { Palco, Paineis, roteiro, fotografia, graficosImproviso } from "./danca-palco.js";
 
 const PALAVRAS = [
@@ -53,6 +53,7 @@ export function montar(raiz, ctx) {
     aoLevar: (id, lado) => aoLevar(id, lado),
   });
   const paineis = new Paineis();
+  paineis.el.dataset.fimDaCena = "";
   const relogio = new Relogio({ fim: CICLOS * CICLO });
   const seq = new Sequenciador({
     relogio,
@@ -204,8 +205,6 @@ export function montar(raiz, ctx) {
 
   const coluna = h("div", { class: "palco-danca" },
     h("div", { class: "com-dica" }, palco.el, dica.el),
-    faixa,
-    h("div", { class: "fila placar-danca" }, ciclo, historia),
     barraDoPalco("Ensaio", ctx, {
       tocar: bTocar.el, regua: regua.el,
       mais: [
@@ -214,7 +213,8 @@ export function montar(raiz, ctx) {
         h("label", { class: "junto" }, "Velocidade ",
           h("select", { onChange: (e) => seq.velocidade(Number(e.target.value)) }, [[0.5, "Lenta"], [1, "Normal"], [2, "Rápida"]].map(([v, t]) => h("option", { value: v, selected: v === 1 }, t)))),
         h("label", { class: "junto" }, "Acompanhar ", escolhaSeguir)],
-    }),
+    }),    faixa,
+    h("div", { class: "fila placar-danca" }, ciclo, historia),
     paineis.el,
     dobra("Quem trocou de figurino", window.innerWidth > 900, vazio, trocas));
 
@@ -238,7 +238,7 @@ export function montar(raiz, ctx) {
         { t: "Responda o que aconteceu no caminho.", ok: (x) => x.r1 != null },
       ]),
       h("p", { class: "dica" }, "Cada passagem toca uma nota: aguda de A para B, grave de B para A."),
-      pergunta({
+      passo(3, pergunta({
         texto: "A contagem terminou em 8 A e 4 B, como começou. O que aconteceu no caminho?",
         valor: e.r1,
         opcoes: [
@@ -252,7 +252,7 @@ export function montar(raiz, ctx) {
           compensa: { tom: "sim", texto: "Duas pessoas passaram a B enquanto duas passaram a A. A contagem ficou constante com o palco em movimento." },
           volta: { tom: "quase", texto: "Veja a lista de quem trocou. Em cada ciclo são outras pessoas, e os grupos terminam com integrantes diferentes.", acao: { rotulo: "Acompanhar o nº 1", fazer: () => { seguir(1); reverCena(); } } },
         })[v],
-      }),
+      })),
       h("div", {}, moldado.proxima()),
       glossario(PALAVRAS));
   }
@@ -375,11 +375,11 @@ export function montar(raiz, ctx) {
         { t: "Responda qual delas representa o equilíbrio dinâmico.", ok: (x) => x.r2 != null },
       ]),
       h("div", { class: "partir" }, h("span", { class: "dica" }, "Comece de uma cena pronta:"), prontas),
-      aviso, lugarPalpite,
+      aviso, passo(2, lugarPalpite),
       saida, tabela,
       dobra("Montar a cena por números", false, h("div", { class: "rolagem" }, h("table", { class: "editor" },
         h("thead", {}, h("tr", {}, ["Ciclo", "A → B", "B → A", "Previsão"].map((t) => h("th", { scope: "col" }, t)))), corpo))),
-      pergunta({
+      passo(3, pergunta({
         texto: "Qual cena representa o equilíbrio dinâmico deste modelo?",
         valor: e.r2,
         opcoes: [{ v: "vaivem", t: "Vaivém" }, { v: "parada", t: "Tudo parado" }, { v: "ambas", t: "As duas, porque ambas ficam em 8 e 4" }, { v: "desigual", t: "Desencontro" }],
@@ -390,7 +390,7 @@ export function montar(raiz, ctx) {
           ambas: { tom: "quase", texto: "As duas têm a mesma contagem. Só o Vaivém tem transformação acontecendo. A contagem, sozinha, não separa as duas." },
           desigual: { tom: "quase", texto: "No Desencontro, passam mais pessoas num sentido que no outro, e a composição muda a cada ciclo." },
         })[v],
-      }),
+      })),
       h("div", {}, moldado.proxima()),
       glossario(PALAVRAS));
   }
@@ -486,9 +486,9 @@ export function montar(raiz, ctx) {
           ? { tom: "sim", texto: "No Vaivém havia 8 e 4. O que se igualava eram as passagens: duas em cada sentido, por ciclo." }
           : { tom: "quase", texto: "No Vaivém, a contagem ficou constante em 8 e 4, longe de metade. Eram as passagens que se igualavam: duas em cada sentido." },
       }),
-      escrita({ rotulo: "Como as quantidades podem ficar constantes se as transformações continuam?", valor: e.defesa, linhas: 4, aoMudar: (v) => ctx.sala.gravar({ defesa: v }) }),
-      criterios(["fala das passagens nos dois sentidos;", "distingue constante de parado;", "não exige quantidades iguais de A e B."]),
-      levarParaFora(ctx, {
+      passo(2, escrita({ rotulo: "Como as quantidades podem ficar constantes se as transformações continuam?", valor: e.defesa, linhas: 4, aoMudar: (v) => ctx.sala.gravar({ defesa: v }) })),
+      passo(2, criterios(["fala das passagens nos dois sentidos;", "distingue constante de parado;", "não exige quantidades iguais de A e B."])),
+      passo(2, levarParaFora(ctx, {
         texto: "Uma garrafa de refrigerante está fechada há dias, sempre à mesma temperatura. A quantidade de gás carbônico dissolvida não muda mais. O que acontece com as moléculas de gás?",
         opcoes: [
           { v: "trocam", t: "Continuam entrando e saindo do líquido, no mesmo ritmo" },
@@ -500,18 +500,18 @@ export function montar(raiz, ctx) {
           pararam: { tom: "quase", texto: "Essa é a cena Tudo parado. As moléculas continuam se movendo e cruzando a superfície nos dois sentidos. O que se iguala é o ritmo das passagens." },
           metade: { tom: "quase", texto: "Constante não quer dizer metade. No palco ficaram 8 e 4. Na garrafa, a proporção depende da temperatura e da pressão." },
         })[v],
-      }),
-      dobra("O que a coreografia inventou", true,
+      })),
+      passo(3, dobra("O que a coreografia inventou", true,
         h("ul", { class: "limites" },
           h("li", {}, "O número fixo de passagens por ciclo é uma escolha da encenação. Nenhuma lei obriga um sistema a trocar de dois em dois."),
           h("li", {}, "Moléculas não dançam em ciclos sincronizados. As transformações acontecem a todo momento, ao acaso."),
           h("li", {}, "Os dois lados do palco servem para você enxergar. Num sistema real, A e B ficam misturados no mesmo espaço."),
-          h("li", {}, "A proporção 8 e 4 vale só para esta cena. Cada equilíbrio tem a sua composição."))),
-      encerramento({
+          h("li", {}, "A proporção 8 e 4 vale só para esta cena. Cada equilíbrio tem a sua composição.")))),
+      passo(3, encerramento({
         nome: "danca", ctx,
         conclusao: h("p", {}, "As quantidades ficam constantes porque, no equilíbrio, a transformação direta e a inversa ocorrem com a mesma velocidade: o que sai de cada estado é reposto. Constante não quer dizer parado, nem dividido ao meio. Para saber se há troca, não basta contar no fim. É preciso observar as passagens."),
-      }),
-      dobra("Para ir além: o improviso e o caminho até o equilíbrio", false, improviso()));
+      })),
+      passo(2, dobra("Para ir além: o improviso e o caminho até o equilíbrio", false, improviso())));
   }
 
   function improviso() {
@@ -579,13 +579,14 @@ export function montar(raiz, ctx) {
     },
   });
   moldado.iniciar();
-  ctx.aoAjustar((o) => { if (o === "movimento") palco.mostrar(relogio.posicao); });
+  ctx.aoAjustar((o) => { if (o === "movimento") { palco.mostrar(relogio.posicao); palco.baile.acertar(); } });
 
   const aoEsconder = () => { if (document.hidden && relogio.tocando) pausar(); };
   document.addEventListener("visibilitychange", aoEsconder);
   return () => {
     seq.pausar();
     anim.desligar();
+    emCena(false);
     moldado.destruir();
     palco.destruir();
     document.removeEventListener("visibilitychange", aoEsconder);

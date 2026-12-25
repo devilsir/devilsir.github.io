@@ -16,12 +16,12 @@ const CANDIDATOS = [
 
 export const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function abrirChrome() {
+export async function abrirChrome(extras = []) {
   const exe = CANDIDATOS.find((c) => existsSync(c));
   if (!exe) throw new Error("Chrome ou Edge não encontrado. Defina a variável CHROME.");
   const perfil = await mkdtemp(join(tmpdir(), "cena-"));
   const proc = spawn(exe, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${perfil}`, "--no-first-run",
-    "--mute-audio", "--hide-scrollbars", "--disable-extensions", "--disable-background-networking", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+    "--mute-audio", "--hide-scrollbars", "--disable-extensions", "--disable-background-networking", ...extras, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
   const base = await new Promise((ok, erro) => {
     let txt = "";
     const t = setTimeout(() => erro(new Error("Chrome não respondeu")), 20000);
@@ -79,7 +79,9 @@ export async function novaPagina(chrome, { largura = 1440, altura = 900, movel =
       return r.result.value;
     },
     async ir(url, pronto = "!!document.querySelector('#conteudo h1')") {
-      await cmd("Page.navigate", { url });
+      await p.js("window.__velha = 1").catch(() => {});
+      const r = await cmd("Page.navigate", { url });
+      if (r.loaderId) await p.ate("!window.__velha"); // documento novo: o antigo ainda responde por um instante
       await p.ate(pronto);
       await p.js("document.fonts.ready.then(() => true)");
     },
@@ -98,6 +100,13 @@ export async function novaPagina(chrome, { largura = 1440, altura = 900, movel =
         if (!e) return null;
         e.scrollIntoView({ block: "center", behavior: "instant" });
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        // o painel e o palco deslizam quando a cena para: espera chegarem ao lugar, como uma pessoa faria
+        for (let i = 0, a = null, quieto = 0; i < 90 && quieto < 3; i++) {
+          const q = e.getBoundingClientRect();
+          quieto = a && Math.abs(q.x - a.x) + Math.abs(q.y - a.y) < 0.4 ? quieto + 1 : 0;
+          a = q;
+          await new Promise((r) => requestAnimationFrame(r));
+        }
         const b = e.getBoundingClientRect();
         return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height, off: !!e.disabled };
       })()`);

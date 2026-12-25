@@ -7,11 +7,12 @@ import { SEGUNDOS_POR_CICLO as CICLO } from "../dados/danca.js";
 import { ensaiar } from "../motores/danca.js";
 import { arrastar } from "../nucleo/gestos.js";
 import { figurinoA, figurinoB } from "./figuras.js";
-import { cortina, cortinaDireita } from "./luz.js";
+import { CorpoDeBaile } from "./danca-corpo.js";
 
 const TRAVESSIA = 2; // s
-const LARGO = { W: 900, H: 500, xA: [76, 176, 276, 376], xB: [524, 624, 724, 824], y: [196, 316, 436], escala: 0.98, cx: 450, sobe: 150, desce: 440 };
-const ESTREITO = { W: 390, H: 520, xA: [32, 84, 136], xB: [254, 306, 358], y: [156, 258, 360, 462], escala: 0.68, cx: 195, sobe: 150, desce: 440 };
+// três filas em profundidade: a da frente se enche primeiro
+const LARGO = { W: 900, H: 540, xA: [78, 176, 274, 372], xB: [528, 626, 724, 822], y: [488, 366, 262], escala: 1, cx: 450, horizonte: 178, sobe: 218, desce: 500, perto: 1.12, longe: 0.8 };
+const ESTREITO = { W: 390, H: 560, xA: [36, 90, 144], xB: [246, 300, 354], y: [522, 424, 326, 236], escala: 0.68, cx: 195, horizonte: 190, sobe: 225, desce: 530, perto: 0.84, longe: 0.62 };
 
 /** Roteiro de movimentos a partir do ensaio: quem sai de onde, para onde e quando. */
 export function roteiro(inicial, ciclos) {
@@ -76,10 +77,10 @@ export class Palco {
         } else { t0 = this.t; aoEsfregar?.(t0, "inicio"); }
       },
       aoMover: ({ x, y, dx }) => {
-        if (!this.mao) { aoEsfregar?.(Math.min(this.rot.duracao, Math.max(0, t0 + (dx / this.el.clientWidth) * this.rot.duracao)), "mover"); return; }
+        if (!this.mao) { aoEsfregar?.(Math.min(this.rot.duracao, Math.max(0, t0 + (dx / this.el.getBoundingClientRect().width) * this.rot.duracao)), "mover"); return; }
         const m = this.noPalco(x, y);
         this.mao.x = Math.min(this.g.W - 20, Math.max(20, m.x + pega.ax));
-        this.mao.y = Math.min(this.g.H - 24, Math.max(this.g.y[0] - 10, m.y + pega.ay));
+        this.mao.y = Math.min(this.g.H - 20, Math.max(this.g.y.at(-1) - 6, m.y + pega.ay));
         const lado = this.mao.x < this.g.cx ? "A" : "B";
         if (lado !== this.mao.lado) { this.mao.lado = lado; this.mao.virou = performance.now(); aoMudarLado?.(lado); this.girar(); }
         this.mostrar(this.t);
@@ -98,13 +99,23 @@ export class Palco {
     });
     this.obs.observe(this.el);
     this.g = LARGO;
+    this.desenho = h("div", { class: "desenho" });
+    this.el.append(this.desenho);
+    this.vivas = null; // id -> pose de cada um agora; o corpo de baile lê daqui
+    this.baile = new CorpoDeBaile(this);
   }
 
-  destruir() { this.obs.disconnect(); }
+  destruir() { this.obs.disconnect(); this.baile.parar(); }
+
+  /** Quem está na frente é maior. */
+  escalaEm(y) {
+    const { y: filas, perto, longe } = this.g;
+    return longe + ((perto - longe) * (y - filas.at(-1))) / (filas[0] - filas.at(-1));
+  }
 
   /** Da tela para as medidas do desenho. */
   noPalco(x, y) {
-    return new DOMPoint(x, y).matrixTransform(this.el.querySelector("svg").getScreenCTM().inverse());
+    return new DOMPoint(x, y).matrixTransform(this.desenho.querySelector(".marcacao").getScreenCTM().inverse());
   }
 
   /** Redesenha até a troca de figurino na mão terminar o giro. */
@@ -112,7 +123,7 @@ export class Palco {
     const passo = () => {
       if (!this.mao) return;
       this.mostrar(this.t);
-      if (performance.now() - this.mao.virou < 420) requestAnimationFrame(passo);
+      if (performance.now() - this.mao.virou < 720) requestAnimationFrame(passo);
     };
     requestAnimationFrame(passo);
   }
@@ -127,36 +138,40 @@ export class Palco {
 
   construir() {
     if (!this.rot) return;
-    const { W, H, cx, escala, xA, xB } = this.g;
+    const { W, H, cx, xA, xB, horizonte: hz } = this.g;
     const meioA = (xA[0] + xA.at(-1)) / 2;
     const meioB = (xB[0] + xB.at(-1)) / 2;
-    const r = this.g === LARGO ? 98 : 74; // meia lua no horizonte: uma metade para cada estado
-    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: this.g === LARGO ? "largo" : "estreito", role: "img", "aria-label": "Palco visto de frente. Estado A à esquerda, estado B à direita. Quem cruza o centro troca de figurino." },
-      s("rect", { width: W, height: 130, fill: "url(#fundo-danca)" }),
-      s("g", { class: "lua" },
-        s("path", { d: `M${cx - r} 112 A${r} ${r} 0 0 1 ${cx} ${112 - r} V112Z`, fill: "url(#lua-a)" }),
-        s("path", { d: `M${cx + r} 112 A${r} ${r} 0 0 0 ${cx} ${112 - r} V112Z`, fill: "url(#lua-b)" })),
-      s("path", { d: `M0 112 H${W} V${H} H0Z`, fill: "url(#piso-danca)" }),
-      s("g", { class: "lua-no-piso" },
-        s("path", { d: `M${cx - r} 112 A${r} ${r * 2.1} 0 0 0 ${cx} ${112 + r * 2.1} V112Z`, fill: "url(#lua-a)" }),
-        s("path", { d: `M${cx + r} 112 A${r} ${r * 2.1} 0 0 1 ${cx} ${112 + r * 2.1} V112Z`, fill: "url(#lua-b)" })),
-      s("path", { d: `M0 112 H${W}`, class: "horizonte" }),
-      s("path", { d: [-3, -2, -1, 1, 2, 3].map((k) => `M${cx + k * W * 0.1} 112 L${cx + k * W * 0.21} ${H}`).join(" "), class: "tabuas" }),
+    const largo = this.g === LARGO;
+    const r = largo ? 158 : 118; // meia lua no horizonte: uma metade para cada estado
+    const meia = (lado, baixo) => `M${cx + lado * r} ${hz} A${r} ${baixo ? r * 1.7 : r} 0 0 ${(lado < 0) === !baixo ? 1 : 0} ${cx} ${hz + (baixo ? r * 1.7 : -r)} V${hz}Z`;
+    const cenario = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "cenario", "aria-hidden": "true" },
+      s("defs", {},
+        s("radialGradient", { id: "halo-lua" }, s("stop", { offset: 0.5, "stop-color": "#ff86b0", "stop-opacity": 0.5 }), s("stop", { offset: 1, "stop-color": "#7a5cff", "stop-opacity": 0 })),
+        s("linearGradient", { id: "chao-danca", x1: 0, y1: 0, x2: 0, y2: 1 }, s("stop", { offset: 0, "stop-color": "#1c0a26", "stop-opacity": 0.95 }), s("stop", { offset: 0.5, "stop-color": "#0c0412", "stop-opacity": 0.96 }), s("stop", { offset: 1, "stop-color": "#07020a", "stop-opacity": 0.6 })),
+        s("linearGradient", { id: "borda-danca" }, [[0, 0], [0.12, 1], [0.88, 1], [1, 0]].map(([o, a]) => s("stop", { offset: o, "stop-color": "#fff", "stop-opacity": a }))),
+        s("linearGradient", { id: "some-lua", x1: 0, y1: 0, x2: 0, y2: 1 }, s("stop", { offset: 0, "stop-color": "#fff" }), s("stop", { offset: 1, "stop-color": "#fff", "stop-opacity": 0 })),
+        s("mask", { id: "m-chao" }, s("rect", { x: -40, y: hz, width: W + 80, height: H, fill: "url(#borda-danca)" })),
+        s("mask", { id: "m-lua" }, s("rect", { x: 0, y: hz, width: W, height: r * 1.7, fill: "url(#some-lua)" }))),
+      s("circle", { cx, cy: hz, r: r * 1.75, fill: "url(#halo-lua)", class: "lua-halo" }),
+      s("g", { class: "lua" }, s("path", { d: meia(-1), fill: "url(#lua-a)" }), s("path", { d: meia(1), fill: "url(#lua-b)" })),
+      s("g", { mask: "url(#m-chao)" },
+        s("rect", { x: -40, y: hz, width: W + 80, height: H - hz + 40, fill: "url(#chao-danca)" }),
+        s("g", { class: "lua-no-piso", mask: "url(#m-lua)" }, s("path", { d: meia(-1, true), fill: "url(#lua-a)" }), s("path", { d: meia(1, true), fill: "url(#lua-b)" })),
+        s("path", { d: `M-40 ${hz} H${W + 40}`, class: "horizonte" })),
       s("g", { class: "fachos-palco" },
-        s("path", { d: `M${meioA - 12} 0 h24 L${meioA + W * 0.21} ${H * 0.66} H${meioA - W * 0.21}Z`, fill: "url(#facho-rosa)" }),
-        s("path", { d: `M${meioB - 12} 0 h24 L${meioB + W * 0.21} ${H * 0.66} H${meioB - W * 0.21}Z`, fill: "url(#facho-gelo)" })),
-      s("ellipse", { cx: meioA, cy: H * 0.64, rx: W * 0.25, ry: H * 0.32, fill: "url(#poca-rosa)", class: "poca" }),
-      s("ellipse", { cx: meioB, cy: H * 0.64, rx: W * 0.25, ry: H * 0.32, fill: "url(#poca-gelo)", class: "poca" }),
-      s("ellipse", { cx, cy: H * 0.62, rx: W * 0.43, ry: H * 0.335, class: "fita-chao brilho" }),
-      s("ellipse", { cx, cy: H * 0.62, rx: W * 0.43, ry: H * 0.335, class: "fita-chao" }),
-      s("path", { d: `M${cx} 100 V${H}`, class: "centro-chao" }),
-      s("g", { class: "panos" }, cortina(W * 0.052, H, { pregas: 5, cintura: 0.4, barra: 0.5 }), cortinaDireita(W, W * 0.052, H, { pregas: 5, cintura: 0.4, barra: 0.5 })),
-      s("text", { x: meioA, y: 62, class: "estado" }, "Estado A"),
-      s("text", { x: meioB, y: 62, class: "estado" }, "Estado B"),
-      s("text", { x: meioA, y: 86, class: "estado-dica" }, "saia redonda, lisa"),
-      s("text", { x: meioB, y: 86, class: "estado-dica" }, "manto listrado"),
-      s("text", { x: cx, y: 55, class: "sentido" }, "A → B"),
-      s("text", { x: cx, y: 83, class: "sentido" }, "B → A"));
+        s("path", { d: `M${meioA - 12} -40 h24 L${meioA + W * 0.2} ${H * 0.8} H${meioA - W * 0.2}Z`, fill: "url(#facho-rosa)" }),
+        s("path", { d: `M${meioB - 12} -40 h24 L${meioB + W * 0.2} ${H * 0.8} H${meioB - W * 0.2}Z`, fill: "url(#facho-gelo)" })),
+      s("ellipse", { cx: meioA, cy: H * 0.76, rx: W * 0.25, ry: H * 0.22, fill: "url(#poca-rosa)", class: "poca" }),
+      s("ellipse", { cx: meioB, cy: H * 0.76, rx: W * 0.25, ry: H * 0.22, fill: "url(#poca-gelo)", class: "poca" }));
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: `marcacao ${largo ? "largo" : "estreito"}`, role: "img", "aria-label": "Palco visto de frente. Estado A à esquerda, estado B à direita. Quem cruza o centro troca de figurino." },
+      s("rect", { width: W, height: H, fill: "transparent" }),
+      s("path", { d: `M${cx} ${hz} V${H}`, class: "centro-chao" }),
+      s("text", { x: meioA * (largo ? 0.62 : 0.9), y: 44, class: "estado" }, "Estado A"),
+      s("text", { x: W - (W - meioB) * (largo ? 0.62 : 0.9), y: 44, class: "estado" }, "Estado B"),
+      s("text", { x: meioA * (largo ? 0.62 : 0.9), y: 68, class: "estado-dica" }, "saia rosa, rasa"),
+      s("text", { x: W - (W - meioB) * (largo ? 0.62 : 0.9), y: 68, class: "estado-dica" }, "vestido listrado"),
+      s("text", { x: cx, y: hz - r * 0.5, class: "sentido" }, "A → B"),
+      s("text", { x: cx, y: hz - r * 0.5 + (largo ? 28 : 22), class: "sentido" }, "B → A"));
     this.figuras = new Map();
     this.rastro = s("path", { class: "rastro" });
     this.reflexos = s("g", { class: "reflexos" });
@@ -166,14 +181,15 @@ export class Palco {
     for (const b of this.rot.quadros[0].elenco) {
       const a = figurinoA();
       const z = figurinoB();
-      const corpo = s("g", {}, a, z);
+      const corpo = s("g", { class: "corpo-svg" }, a, z);
       const halo = s("g", { class: "halo" }, s("ellipse", { cx: 0, cy: 2, rx: 42, ry: 15, fill: "url(#poca-ouro)" }), s("ellipse", { cx: 0, cy: 2, rx: 25, ry: 9, class: "halo-anel" }));
       const brilho = s("circle", { cx: 0, cy: -44, r: 10, class: "troca-brilho" });
       const g = s("g", { class: "bailarino", "data-id": b.id },
         s("ellipse", { cx: 0, cy: 2, rx: 30, ry: 11, class: "seguido-luz" }),
         s("ellipse", { cx: 0, cy: 2, rx: 17, ry: 5, class: "sombra" }), halo, corpo, brilho,
         s("rect", { x: -24, y: -100, width: 48, height: 128, class: "alvo-bailarino" }),
-        s("text", { x: 0, y: this.g === LARGO ? 22 : 26, class: "numero", "font-size": (this.g === LARGO ? 18 : 14) / escala }, b.id));
+        s("circle", { cx: 0, cy: this.g === LARGO ? 16 : 20, r: 13, class: "numero-fundo" }),
+        s("text", { x: 0, y: this.g === LARGO ? 22 : 26, class: "numero", "font-size": this.g === LARGO ? 18 : 17 }, b.id));
       const ra = figurinoA();
       const rz = figurinoB();
       const reflexo = s("g", {}, ra, rz);
@@ -185,7 +201,7 @@ export class Palco {
       this.camada.append(g);
     }
     svg.append(this.camada);
-    this.el.replaceChildren(svg);
+    this.desenho.replaceChildren(cenario, svg);
     this.ordem = "";
     this.mostrar(this.t);
   }
@@ -195,14 +211,16 @@ export class Palco {
     const xs = lado === "A" ? xA : xB;
     const col = i % xs.length;
     const lin = Math.floor(i / xs.length);
-    return [(lado === "A" ? xs[col] : xs[xs.length - 1 - col]) + (lin % 2 ? 8 : -8), y[lin]];
+    const passo = this.g === LARGO ? (lin % 2 ? 26 : -22) : lin % 2 ? 10 : -10; // filas alternadas, para ninguém tapar ninguém
+    return [lado === "A" ? xs[col] + passo : xs[xs.length - 1 - col] - passo, y[lin]];
   }
 
   /** Onde está e como está um bailarino no instante t. Não guarda nada: só calcula. */
   pose(id, t, reduzido) {
     if (this.mao?.id === id) {
       const u = Math.min(1, (performance.now() - (this.mao.virou ?? -1e9)) / 400);
-      return { x: this.mao.x, y: this.mao.y, estado: this.mao.lado, giro: reduzido ? 1 : Math.max(0.06, Math.abs(Math.cos(Math.PI * (u < 0.5 ? 0.5 + u : u)))), salto: 10, halo: true, brilho: u < 1 ? u : 0, naMao: true };
+      const virada = Math.min(1, (performance.now() - (this.mao.virou ?? -1e9)) / 700);
+      return { x: this.mao.x, y: this.mao.y, estado: this.mao.lado, estadoFinal: this.mao.lado, virada, u: 0, giro: reduzido ? 1 : Math.max(0.06, Math.abs(Math.cos(Math.PI * (u < 0.5 ? 0.5 + u : u)))), salto: 10, halo: true, brilho: u < 1 ? u : 0, naMao: true };
     }
     const { marcas, passos } = this.rot;
     const n = marcas.length - 1;
@@ -216,17 +234,19 @@ export class Palco {
       let salto = 0;
       let halo = false;
       let brilho = 0;
+      let anda = 0; // quanto da travessia já se fez
       if (p && t > c * CICLO + 0.02) {
         halo = true;
         const P0 = this.ponto(p.de);
         const P1 = this.ponto(p.para);
-        const C = [cx, p.sentido === "ab" ? sobe + 34 : desce - 4];
+        const C = [cx, p.sentido === "ab" ? sobe + 40 : desce - 24];
         if (reduzido) {
           // três quadros parados: quem vai trocar, troca no centro, chegada
           if (t >= p.fim) { [x, y] = P1; estado = p.para[0]; }
           else if (t >= p.ini + 0.4) { x = C[0] + (p.ordem % 2 ? 26 : -26) * escala; y = C[1] + (p.sentido === "ab" ? 1 : -1) * Math.floor(p.ordem / 2) * 46; estado = p.para[0]; }
         } else {
           const u = Math.min(1, Math.max(0, (t - p.ini) / TRAVESSIA));
+          anda = u;
           const e = suave(u);
           const k = [2 * C[0] - (P0[0] + P1[0]) / 2, 2 * C[1] - (P0[1] + P1[1]) / 2];
           x = (1 - e) ** 2 * P0[0] + 2 * e * (1 - e) * k[0] + e * e * P1[0];
@@ -237,13 +257,14 @@ export class Palco {
           salto = u > 0 && u < 1 ? Math.abs(Math.sin(u * Math.PI * 5)) * 7 : 0;
         }
       }
-      return { x, y, estado, giro, salto, halo, brilho };
+      return { x, y, estado, giro, salto, halo, brilho, u: anda, sentido: p?.sentido, estadoFinal: p ? p.para[0] : estado };
     }
   }
 
   /** Acompanha um bailarino: luz própria e o caminho que ele fez até aqui. */
   seguir(id) {
     this.seguido = id;
+    this.el.classList.toggle("seguindo", !!id);
     this.mostrar(this.t);
   }
 
@@ -263,7 +284,7 @@ export class Palco {
   desenharVeus(id, f, t, voa) {
     const lados = { A: [], B: [] };
     if (voa) {
-      const { escala } = this.g;
+      const escala = this.g.escala;
       for (let j = 0; j <= 18; j++) {
         const q = this.pose(id, Math.max(0, t - j * 0.042), false);
         const x = q.x;
@@ -286,11 +307,14 @@ export class Palco {
     if (!this.rot || !this.figuras) return;
     const { duracao } = this.rot;
     const reduzido = movimentoReduzido();
-    const { escala } = this.g;
     const poses = [];
+    this.vivas ??= new Map();
     this.desenharRastro(t);
     for (const [id, f] of this.figuras) {
-      const { x, y, estado, giro, salto, halo, brilho, naMao } = this.pose(id, t, reduzido);
+      const q = this.pose(id, t, reduzido);
+      this.vivas.set(id, q);
+      const { x, y, estado, giro, salto, halo, brilho, naMao } = q;
+      const escala = this.escalaEm(y);
       // quem espera respira no lugar; quem cruza salta
       const respiro = reduzido || halo || t <= 0 || t >= duracao ? 0 : Math.abs(Math.sin(t * 2.4 + id)) * 2.4;
       f.g.classList.toggle("seguido", this.seguido === id);
@@ -300,7 +324,7 @@ export class Palco {
       f.a.style.display = f.ra.style.display = estado === "A" ? "" : "none";
       f.z.style.display = f.rz.style.display = estado === "B" ? "" : "none";
       f.reflexo.setAttribute("transform", `translate(${x.toFixed(1)} ${(y + 4 + (salto + respiro) * escala).toFixed(1)}) scale(${(giro * escala).toFixed(3)} ${(-escala * 0.82).toFixed(3)})`);
-      this.desenharVeus(id, f, t, halo && !reduzido && !naMao);
+      if (!this.baile.tela) this.desenharVeus(id, f, t, halo && !reduzido && !naMao);
       f.halo.style.display = halo && t < duracao ? "" : "none";
       poses.push([naMao ? 1e4 : y, id]);
     }
@@ -310,6 +334,7 @@ export class Palco {
       this.ordem = ordem;
       poses.forEach(([, id]) => this.camada.append(this.figuras.get(id).g));
     }
+    this.baile.pedir();
   }
 
   /** Conta o que está de fato no palco, por figurino. Serve para comparar com a previsão. */

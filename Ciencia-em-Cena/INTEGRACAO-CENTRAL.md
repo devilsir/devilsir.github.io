@@ -15,7 +15,7 @@ Nada aqui foi aplicado. `index.html`, `sitemap.xml`, `llms.txt` e `README.md` da
 ```html
         <article class="project" data-topics="animacoes quimica fisica experiencias" data-search="animação animações química física arte música partitura sonificação dança coreografia teatro cinética taxa de reação equilíbrio químico equilíbrio dinâmico reversível temperatura calor sensação térmica condução termômetro evidência inferência filosofia da ciência bncc">
           <a class="project-link" target="_blank" rel="noopener" href="./Ciencia-em-Cena/" aria-labelledby="nome-ciencia-em-cena acao-ciencia-em-cena" aria-describedby="desc-ciencia-em-cena capa-ciencia-em-cena detalhe-ciencia-em-cena abrir-em-nova-aba">
-            <div class="project-cover"><img id="capa-ciencia-em-cena" src="./Ciencia-em-Cena/capa.jpg" alt="Palco com cortinas de veludo e três portais dourados ligados por um fio de luz, com silhuetas dentro: um maestro diante de cordas luminosas, dois bailarinos entre véus de seda e duas pessoas à mesa sob uma lâmpada." width="1440" height="900" loading="lazy" decoding="async"></div>
+            <div class="project-cover"><img id="capa-ciencia-em-cena" src="./Ciencia-em-Cena/capa.jpg" alt="Palco com cortinas de veludo diante de um fundo de seda e luar. Dois bailarinos feitos de grãos de luz: um de saia rosa e rasa, outro de vestido longo e listrado em azul." width="1440" height="900" loading="lazy" decoding="async"></div>
             <div class="project-content">
               <div class="project-meta"><span class="project-tag">Arte e ciência</span></div>
               <h2 id="nome-ciencia-em-cena">Ciência em Cena</h2>

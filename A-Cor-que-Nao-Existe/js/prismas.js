@@ -18,11 +18,11 @@
   $('reduzido').addEventListener('change', () => { lembrar(); corpo.classList.toggle('reduzido', parado()); if (parado()) { if (corpo.dataset.estado === 'abertura') fimAbertura(); est.frente = 1e6; } pedir(); });
 
   /* ---------- estado ---------- */
-  const palco = new Palco($('luz'), $('vidro'));
+  const palco = new Palco($('luz'), $('vidro')); palco.aoVoltar = () => { tracarSeFeixe(); pedir(); };
   const est = {
     ato: 0, passo: 0, auto: false, frente: 0, t: 0, de: null, para: null, u: 1, sel: -1, sobre: -1, embalo: 0,
     qtd: 4, papel: 0, reflexo: 0, trem: 1, falta: 'nada', inclina: -30, larg: 22, brilho: 1, vidro: 'flint', frentes: false, corrida: false,
-    corante: 'magenta', conc: 0, r: 255, g: 0, b: 0, lupa: false, tLupa: 0, alfa: 0, beta: 0, modo: 'fonte', nasce: false, tPassa: 0,
+    corante: 'magenta', conc: 0, r: 255, g: 0, b: 0, lupa: false, tLupa: 0, alfa: 0, beta: 0, modo: 'fonte', nasce: false, tPassa: 0, ondas: null, visto: [550, 550], giroOnda: [0, 0],
     discos: [[700, 440], [980, 330], [980, 590]], discosAlvo: null, graos: [], entrou: 0, saiu: 0, cam: { x: 800, y: 450, z: 1 }
   };
   const VAZIO = { x: 800, y: -900, r: 0, ang: -90 * RAD };
@@ -41,7 +41,7 @@
     const m = Math.max(r, g, b), n = Math.min(r, g, b); if (m < 12) return 'Tudo apagado. O preto da tela é ausência de luz.';
     if (m - n < 14) return m > 235 ? 'As três no máximo: branco.' : 'As três iguais, com menos força: cinza.';
     const k = [r, g, b].map((v) => +(v / m > 0.72)).join('');
-    return { 111: 'As três juntas, quase em equilíbrio: uma cor clara e suave.', 110: 'Vermelho e verde somados: amarelo.', '011': 'Verde e azul somados: ciano.', 101: 'Vermelho e azul somados: magenta.', 100: g / m > 0.35 ? 'Vermelho com um pouco de verde: laranja.' : 'O vermelho domina.', '010': 'O verde domina.', '001': 'O azul domina.' }[k];
+    return { 111: 'As três juntas, quase em equilíbrio: uma cor clara e suave.', 110: 'Vermelho e verde somados: amarelo.', '011': 'Verde e azul somados: ciano.', 101: 'Vermelho e azul somados: magenta.', 100: b / m > 0.35 ? (b >= g ? 'Vermelho com um pouco de azul: rosa.' : 'Vermelho, com um pouco das outras duas: salmão.') : g / m > 0.35 ? 'Vermelho com um pouco de verde: laranja.' : 'O vermelho domina.', '010': 'O verde domina.', '001': 'O azul domina.' }[k];
   }
 
   /* ---------- animação de valores: os passos movem os mesmos controles que a pessoa move ---------- */
@@ -84,7 +84,7 @@
   }
   function campoPrisma() { // caminho por teclado para o que o arraste faz
     const d = document.createElement('div'); d.className = 'controles'; d.style.margin = 0;
-    const giro = deslizante('Giro do prisma', -30, 30, 0.25, 'giro', 1, (v) => `${num(v, 2)}°`, (v) => { if (est.sel < 0) escolherPrisma(0); const p = est.para.prismas[est.sel]; p.ang = p.base + v * RAD; tracarJa(); });
+    const giro = deslizante('Giro do prisma', -30, 30, 0.25, 'giro', 1, (v) => `${num(v, 2)}°`, (v) => { if (est.sel < 0) escolherPrisma(0); const p = est.para.prismas[est.sel]; assentar(est.sel, p.x, p.y, p.base + v * RAD); tracarJa(); });
     d.append(escolha('Prisma', [1, 2, 3, 4].map((n) => [String(n - 1), String(n)]), String(est.sel), (v) => escolherPrisma(+v), 'sel'), giro); return d;
   }
   function escolherPrisma(i) {
@@ -92,6 +92,12 @@
     est.sel = i; const p = est.para.prismas[i];
     if (ATOS[est.ato].larga) { campos.sel?.marcar(i); campos.giro?.ajustar(prender((p.ang - p.base) / RAD, -30, 30)); }
     ler(); pedir();
+  }
+  /* Dois vidros não ocupam o mesmo lugar: a peça encosta na vizinha e desliza em volta dela. */
+  function assentar(i, x, y, ang) {
+    const p = est.para.prismas[i], outros = est.para.prismas.filter((q, k) => k !== i && q.r > 8).map((q) => O.triangulo(q.x, q.y, q.r, q.ang)), cabe = (u, v) => O.acomodar(O.triangulo(u, v, p.r, ang), outros);
+    const v = cabe(x, y); if (!v) return; const X = prender(x + v[0], 260, 1400), Y = prender(y + v[1], 60, 830), w = cabe(X, Y); if (!w || Math.hypot(...w) > 0.5) return; // sem lugar entre a vizinha e a borda: fica onde estava
+    Object.assign(p, { x: X, y: Y, ang });
   }
   const ler = () => { $('ato-leitura').innerHTML = ATOS[est.ato].leitura(); };
 
@@ -132,11 +138,14 @@
   }
   function tracarJa() {
     const c = montar(); palco.limpar(); est.corpos = c.corpos; pedir(); if (!c.feixe) return;
-    const livre = est.u < 1 || embala() || est.arrasto || tweens.size, { larga, limpo } = ATOS[est.ato], FX = larga ? FINAS : FAIXAS, reflexo = limpo ? 0 : est.reflexo, passo = (larga ? reflexo > 0.01 || est.arrasto || corpo.dataset.estado === 'abertura' : livre || c.feixe.larg > 60) ? 2 : 1; // metade das faixas quando há muito a desenhar
+    const livre = est.u < 1 || embala() || est.arrasto || tweens.size, { larga, limpo } = ATOS[est.ato], FX = larga ? FINAS : FAIXAS, reflexo = limpo ? 0 : est.reflexo, passo = (larga ? reflexo > 0.01 || est.arrasto || corpo.dataset.estado === 'abertura' : livre || c.feixe.larg > 60) ? 2 : 1, faces = c.feixe.larg < 40 && !ATOS[est.ato].graos ? O.brilhoNasFaces() : null; // passo 2: metade das faixas quando há muito a desenhar
     for (let i = 0; i < FX.length; i += passo) {
       const cor = passo === 2 ? FX[i].cor.map((v, k) => v + FX[i + 1].cor[k]) : FX[i].cor, l = passo === 2 ? (FX[i].l + FX[i + 1].l) / 2 : FX[i].l;
-      O.tracar({ ...c, reflexo, minimo: livre ? 0.02 : 0.01 }, l, (ax, ay, bx, by, cx, cy, dx, dy, sa, sb, o0, o1, d0, d1) => palco.fita(ax, ay, bx, by, cx, cy, dx, dy, sa, sb, o0 - 1500, o1 - 1500, d0, d1, cor));
+      O.tracar({ ...c, reflexo, minimo: livre ? 0.02 : 0.01 }, l, (ax, ay, bx, by, cx, cy, dx, dy, sa, sb, o0, o1, d0, d1) => {
+        palco.fita(ax, ay, bx, by, cx, cy, dx, dy, sa, sb, o0 - 1500, o1 - 1500, d0, d1, cor); if (faces) faces.juntar((ax + bx) / 2, (ay + by) / 2, o0 - 1500, d0, cor);
+      });
     }
+    faces?.acender(palco, c.feixe.larg);
   }
   const tracarSeFeixe = () => { if (ATOS[est.ato].cena().feixe) tracarJa(); };
   function percurso(l, c = montar()) { // caminho do centro do feixe numa cor: [x0, y0, x1, y1, o0, o1]
@@ -154,26 +163,61 @@
       for (let n = 0; n < N; n++) { const a = n / N * VOLTA, b = (n + 1) / N * VOLTA; palco.vertice(x, y, 0, 0, ...c); palco.vertice(x + Math.cos(a) * R, y + Math.sin(a) * R, 1, 0, ...c); palco.vertice(x + Math.cos(b) * R, y + Math.sin(b) * R, 1, 0, ...c); }
     });
   }
-  /* Doppler. `fonte`: a câmera acompanha a fonte. `passa`: a fonte cruza a tela diante de um olho. */
-  const FONTE = [800, 400], OLHOS = [[335, 400], [1265, 400]], OLHO = [800, 640], C = 118, PERIODO = 0.56, CP = 250, PP = 0.24, YP = 300;
-  const corAngulo = (b, cos) => 550 / Math.sqrt(1 - b * b) * (1 - b * cos);
-  function anel(x, y, r, b, forca, N = 100) {
-    const e = 4.5; let a = null;
-    for (let n = 0; n <= N; n++) { const t = n / N * VOLTA, c = Math.cos(t), s = Math.sin(t), q = O.corDe(corAngulo(b, c)).map((v) => v * forca); if (a) { const v = (p, w) => palco.vertice(x + p.c * (r + w * e), y + p.s * (r + w * e), w, 0, ...p.q), z = { c, s, q }; v(a, -1); v(a, 1); v(z, -1); v(a, 1); v(z, 1); v(z, -1); } a = { c, s, q }; }
+  /* Doppler. A câmera e os olhos ficam parados na sala; quem anda é a fonte. Se os olhos andassem junto com ela, as ondas
+   * chegariam no mesmo ritmo em que saem e ninguém veria cor nenhuma mudar.
+   * Cada onda nasce onde a fonte está naquele instante e leva para sempre o lugar, a hora e a cor de quando nasceu. O olho
+   * só muda de cor quando a onda nova chega até ele: a notícia viaja à velocidade da luz.
+   * `fonte`: ela vai e vem entre dois olhos. `passa`: cruza a tela diante de um olho. */
+  const FONTE = [800, 400], OLHOS = [[335, 400], [1265, 400]], OLHO = [800, 640], C = 150, PERIODO = 0.44, CURSO = 230, CP = 250, PP = 0.24, YP = 300, LADOS = 100;
+  const gama = (b) => 1 / Math.sqrt(1 - b * b), corAngulo = (b, cos) => 550 * gama(b) * (1 - b * cos); // o relógio da fonte também anda mais devagar: daí o γ
+  const CIRCULO = Array.from({ length: LADOS + 1 }, (_, n) => [Math.cos(n / LADOS * VOLTA), Math.sin(n / LADOS * VOLTA)]);
+  const pintarOnda = (b) => CIRCULO.map(([c]) => O.corDe(corAngulo(b, c)));
+  function anel(x, y, r, cores, forca) {
+    const e = 4.5, v = (n, w) => palco.vertice(x + CIRCULO[n][0] * (r + w * e), y + CIRCULO[n][1] * (r + w * e), w, 0, cores[n][0] * forca, cores[n][1] * forca, cores[n][2] * forca);
+    for (let n = 0; n < LADOS; n++) { v(n, -1); v(n, 1); v(n + 1, -1); v(n, 1); v(n + 1, 1); v(n + 1, -1); }
   }
-  function brilho(x, y, r, c) { for (let n = 0; n < 24; n++) { const a = n / 24 * VOLTA, d = (n + 1) / 24 * VOLTA; palco.vertice(x, y, 0, 0, ...c); palco.vertice(x + Math.cos(a) * r, y + Math.sin(a) * r, 1, 0, ...c); palco.vertice(x + Math.cos(d) * r, y + Math.sin(d) * r, 1, 0, ...c); } }
-  const xPassa = (t) => Math.abs(est.beta) < 0.005 ? 800 : (est.beta > 0 ? 60 : 1540) + est.beta * CP * t; // parada, fica diante do olho
+  const forcaOnda = (r) => prender(r / 40, 0, 1) * Math.exp(-r / 420) * 0.75;
+  const brilho = (x, y, r, c) => palco.clarao(x, y, r, 0, ...c, 24);
+  const olhosX = () => { const perto = estreito() ? 75 : 0; return [OLHOS[0][0] + perto, OLHOS[1][0] - perto]; }; // em tela estreita os olhos chegam mais perto, para caberem inteiros
+  // a fonte como se já viesse nesta velocidade há muito tempo
+  function semearOndas(x, b) {
+    const per = PERIODO * gama(b), cores = pintarOnda(b), o = { t: 0, x, b, falta: per * 0.5, veu: 1, sai: false, lista: [] };
+    for (let k = 21; k >= 0; k--) { const id = per * (k + 0.5); o.lista.push({ t: -id, x: x - b * C * id, b, cores }); } return o;
+  }
+  function andarFonte(dt) {
+    if (!est.ondas || parado()) { if (!est.ondas || est.ondas.b !== est.beta || est.ondas.x !== FONTE[0] || est.ondas.t) est.ondas = semearOndas(FONTE[0], est.beta); return; }
+    const o = est.ondas, per = PERIODO * gama(est.beta); o.b = est.beta; o.t += dt; o.x += o.b * C * dt; o.falta -= dt;
+    while (o.falta <= 0) { const id = -o.falta; o.lista.push({ t: o.t - id, x: o.x - o.b * C * id, b: o.b, cores: pintarOnda(o.b) }); o.falta += per; }
+    while (o.lista.length > 1 && (o.t - o.lista[1].t) * C > 1500) o.lista.shift();
+    // no fim do curso a cena se apaga por um instante e recomeça do outro lado, na mesma velocidade
+    if (Math.abs(o.x - FONTE[0]) > CURSO && (o.x - FONTE[0]) * o.b > 0) o.sai = true;
+    o.veu = prender(o.veu + (o.sai ? -dt : dt) / 0.5, 0, 1);
+    if (o.sai && o.veu <= 0) { est.ondas = semearOndas(FONTE[0] - Math.sign(o.b) * CURSO * 0.96, o.b); est.ondas.veu = 0; }
+  }
+  // cor da onda que está passando por um olho agora, entre a última crista que chegou e a próxima
+  function chegando(x) {
+    const { lista, t } = est.ondas; let antes = null;
+    for (const q of lista) { const l = O.doppler(550, x > q.x ? -q.b : q.b), h = q.t + Math.abs(x - q.x) / C; if (h > t) return antes ? misturar(antes.l, l, (t - antes.h) / (h - antes.h || 1)) : l; antes = { l, h }; }
+    return antes.l;
+  }
+  const levaPassa = () => 1500 / (Math.max(0.05, Math.abs(est.beta)) * CP); // segundos para cruzar a tela
+  const xPassa = (t) => { const b = est.beta; if (Math.abs(b) < 0.005) return 800; return 800 - Math.sign(b) * Math.min(740, Math.abs(b) * CP * levaPassa() / 2) + b * CP * t; }; // parada, fica diante do olho
   function ondas(dt) {
     palco.limpar(); const b = est.beta;
+    if (est.modo !== 'fonte') est.ondas = null;
     if (est.modo === 'estrela') { const z = 1 - b * 2.2; brilho(800, 270, 62 * z, [2.6, 2.4, 2.1]); brilho(800, 270, 120 * z, [0.22, 0.2, 0.17]); return; }
     if (est.modo === 'passa') {
-      const fim = 1500 / (Math.max(0.05, Math.abs(b)) * CP); est.tPassa = parado() ? fim * 0.51 : est.tPassa + dt; if (est.tPassa > fim) est.tPassa = 0;
-      const t = est.tPassa, k1 = Math.floor(t / PP); for (let k = Math.max(0, k1 - 24); k <= k1; k++) { const id = t - k * PP, r = CP * id, f = prender(r / 40, 0, 1) * Math.exp(-r / 420) * 0.75; if (f > 0.01) anel(xPassa(k * PP), YP, r, b, f, 84); }
-      brilho(xPassa(t), YP, 14, [3, 4, 2.4]); return;
+      const fim = levaPassa(); est.tPassa = parado() ? fim * 0.51 : est.tPassa + dt; if (est.tPassa > fim) est.tPassa = 0;
+      const t = est.tPassa, per = PP * gama(b), k1 = Math.floor(t / per); if (est.coresDe !== b) { est.coresDe = b; est.cores = pintarOnda(b); }
+      for (let k = Math.max(0, k1 - 24); k <= k1; k++) { const r = CP * (t - k * per), f = forcaOnda(r); if (f > 0.01) anel(xPassa(k * per), YP, r, est.cores, f); }
+      brilho(xPassa(t), YP, 14, [3, 4, 2.4]);
+      let te = t; for (let i = 0; i < 60; i++) te = t - Math.hypot(OLHO[0] - xPassa(te), OLHO[1] - YP) / CP; // instante em que saiu a luz que chega agora
+      const X = OLHO[0] - xPassa(te); est.visto[0] = te < 0 && Math.abs(b) >= 0.005 ? null : corAngulo(b, X / Math.hypot(X, OLHO[1] - YP));
+    } else {
+      andarFonte(dt); const o = est.ondas; for (const q of o.lista) { const r = C * (o.t - q.t), f = forcaOnda(r) * o.veu; if (f > 0.01) anel(q.x, FONTE[1], r, q.cores, f); }
+      brilho(o.x, FONTE[1], 13, [3 * o.veu, 4 * o.veu, 2.4 * o.veu]); est.visto = olhosX().map(chegando);
     }
-    const fase = (parado() ? 0.5 : est.t / PERIODO % 1) * PERIODO;
-    for (let k = 0; k < 14; k++) { const id = k * PERIODO + fase, r = C * id, f = prender(r / 40, 0, 1) * Math.exp(-r / 420) * 0.75; if (f > 0.01) anel(FONTE[0] - b * C * id, FONTE[1], r, b, f); }
-    brilho(...FONTE, 13, [3, 4, 2.4]);
+    est.visto.forEach((l, i) => { if (l && !parado()) est.giroOnda[i] = (est.giroOnda[i] + dt * 1.6 * 550 / l) % 1; }); // toda luz chega à mesma velocidade: com cristas mais juntas, passam mais por segundo
   }
 
   /* ---------- pontos de luz no recipiente ---------- */
@@ -182,7 +226,7 @@
   function moverGraos(dt) {
     const L = est.para.cuveta.l, A = est.conc; relogioGrao += dt;
     while (relogioGrao > 0.12) { relogioGrao -= 0.12; const p = A > 0.01 ? -Math.log10(1 - Math.random()) / A : 9; est.graos.push({ d: INICIO, y: (Math.random() - 0.5) * 22, ate: p < 1 ? (p - 0.5) * L : Infinity, morto: 0 }); }
-    for (const g of est.graos) { const a = g.d; if (g.morto) g.morto += dt; else g.d += VEL * dt; if (a < -L / 2 && g.d >= -L / 2) est.entrou++; if (a < L / 2 && g.d >= L / 2) est.saiu++; if (!g.morto && g.d >= g.ate) g.morto = 0.001; }
+    for (const g of est.graos) { const a = g.d; if (g.morto) g.morto += dt; else g.d += VEL * dt / (Math.abs(a) < L / 2 ? O.indiceGrupo('liquido') : 1); if (a < -L / 2 && g.d >= -L / 2) est.entrou++; if (a < L / 2 && g.d >= L / 2) est.saiu++; if (!g.morto && g.d >= g.ate) g.morto = 0.001; }
     est.graos = est.graos.filter((g) => g.d < FIM && g.morto < 0.35);
   }
 
@@ -219,8 +263,11 @@
     }
   }
   /* O papel visto de lado, no lugar dele, e o que aparece nele, ampliado. */
+  const papel = { chave: '' };
   function desenharPapel(e) {
-    const c = montar(); if (!c.corpos.some((q) => q.papel)) return; const { cores, p, M, N, largura } = noPapel(c), ux = -Math.sin(p.a), uy = Math.cos(p.a), em = (t, r) => P(p.x + ux * t + Math.cos(p.a) * r, p.y + uy * t + Math.sin(p.a) * r);
+    const q0 = est.para.prismas[0], chave = [est.papel, q0.x, q0.y, q0.ang].join();
+    if (papel.chave !== chave) { const c = montar(); if (!c.corpos.some((q) => q.papel)) return; Object.assign(papel, { chave }, noPapel(c)); }
+    const { cores, p, M, N, largura } = papel, ux = -Math.sin(p.a), uy = Math.cos(p.a), em = (t, r) => P(p.x + ux * t + Math.cos(p.a) * r, p.y + uy * t + Math.sin(p.a) * r);
     g.lineWidth = Math.max(5, 7 * e); g.lineCap = 'butt'; g.strokeStyle = '#e9e6dd'; g.beginPath(); g.moveTo(...em(-M, 5)); g.lineTo(...em(M, 5)); g.stroke();
     const W = Math.max(250, 420 * e), h = Math.max(44, 76 * e), [cx, y0] = P(690, 470), x0 = Math.max(12, cx - W / 2);
     g.strokeStyle = 'rgb(255 255 255 / .35)'; g.lineWidth = 1; g.setLineDash([3, 6]); g.beginPath(); g.moveTo(...em(M, 5)); g.lineTo(x0 + W + 8, y0 + h / 2); g.stroke(); g.setLineDash([]);
@@ -239,6 +286,7 @@
     g.strokeStyle = 'rgb(255 255 255 / .8)'; g.lineWidth = 1.3; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(x + f.nx * R * 1.8, y + f.ny * R * 1.8); g.lineTo(x - f.nx * R * 1.5, y - f.ny * R * 1.5); g.stroke(); g.setLineDash([]);
     const arco = (a0, a1, r, t) => { let d = (a1 - a0) % VOLTA; if (d > Math.PI) d -= VOLTA; if (d < -Math.PI) d += VOLTA; if (Math.abs(d) < 0.03) return; g.beginPath(); g.arc(x, y, r, a0, a0 + d, d < 0); g.stroke(); escreve(t, x + Math.cos(a0 + d / 2) * (r + 34), y + Math.sin(a0 + d / 2) * (r + 24)); };
     arco(w, ent, R * 0.9, `θ1 ${num(f.t1 / RAD)}°`); arco(w + Math.PI, den, R * 0.8, `θ2 ${num(f.t2 / RAD)}°`);
+    const q = O.trajeto(montar(), 550).find((v) => v.saida); if (q && q.total) { const [X, Y] = P(q.x, q.y); g.strokeStyle = 'rgb(255 255 255 / .8)'; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(X + q.nx * R * 0.9, Y + q.ny * R * 0.9); g.lineTo(X - q.nx * R * 0.9, Y - q.ny * R * 0.9); g.stroke(); g.setLineDash([]); escreve('reflexão total', X + q.nx * (R + 12) + 40 * e, Y + q.ny * (R + 12)); }
   }
   /* Frentes de onda: cada ponto da linha anda 1 no ar e 1/n no vidro. A linha se dobra sozinha ao cruzar a face. */
   function desenharFrentes(e) {
@@ -283,35 +331,34 @@
     g.strokeStyle = 'rgb(255 255 255 / .35)'; g.lineWidth = 1; g.strokeRect(x0, y0, lado, lado);
     escreve(z < 0.25 ? 'um pedaço de tela, muito de perto' : z < 0.85 ? (parado() ? 'um pedaço de tela, de perto' : 'afastando…') : 'de longe, o olho soma', x0 + lado / 2, y0 + lado + 24);
   }
-  function olho(x, y, l, e, sinal) { // olho cuja íris mostra a cor recebida
+  function olho(x, y, l, e, sinal, k) { // olho cuja íris mostra a cor recebida
     const [X, Y] = P(x, y), r = 27 * Math.max(0.8, e); g.beginPath(); g.moveTo(X - r * 1.55, Y); g.quadraticCurveTo(X, Y - r * 1.75, X + r * 1.55, Y); g.quadraticCurveTo(X, Y + r * 1.75, X - r * 1.55, Y); g.fillStyle = '#f4f2ea'; g.shadowColor = '#000'; g.shadowBlur = 16; g.fill(); g.shadowBlur = 0;
     g.beginPath(); g.arc(X, Y, r * 0.76, 0, VOLTA); g.fillStyle = corCss(l); g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#111'; g.stroke(); g.beginPath(); g.arc(X, Y, r * 0.3, 0, VOLTA); g.fillStyle = '#0b0b0a'; g.fill();
     escreve(`vê ${num(l)} nm`, X, Y - r * 1.75);
     // a onda que chega: cristas mais juntas ou mais espaçadas
-    const W = 150 * e, yy = Y + r * 1.9, esc = l / 550 * 34 * e; g.fillStyle = 'rgb(8 8 7 / .78)'; g.fillRect(X - W / 2 - 8, yy - 19, W + 16, 38); g.beginPath(); for (let i = 0; i <= W; i += 2) { const a = (i / esc - sinal * est.t * (parado() ? 0 : 1.6)) * VOLTA; g[i ? 'lineTo' : 'moveTo'](X - W / 2 + i, yy + Math.sin(a) * 11); } g.strokeStyle = corCss(l); g.lineWidth = 3; g.stroke();
+    const W = 150 * e, yy = Y + r * 1.9, esc = l / 550 * 34 * e; g.fillStyle = 'rgb(8 8 7 / .78)'; g.fillRect(X - W / 2 - 8, yy - 19, W + 16, 38); g.beginPath(); for (let i = 0; i <= W; i += 2) { const a = (i / esc - sinal * est.giroOnda[k]) * VOLTA; g[i ? 'lineTo' : 'moveTo'](X - W / 2 + i, yy + Math.sin(a) * 11); } g.strokeStyle = corCss(l); g.lineWidth = 3; g.stroke();
   }
   function desenharDoppler(e) {
     const b = est.beta;
     if (est.modo === 'estrela') { espectro(e, b); return; }
     const seta = (x, y) => { if (Math.abs(b) < 0.01) return; const s = Math.sign(b), L = (50 + Math.abs(b) * 260) * e; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + s * 20, y); g.lineTo(x + s * L, y); g.lineTo(x + s * (L - 9), y - 6); g.moveTo(x + s * L, y); g.lineTo(x + s * (L - 9), y + 6); g.stroke(); };
-    if (est.modo === 'passa') {
-      const t = est.tPassa; let te = t; for (let i = 0; i < 60; i++) te = t - Math.hypot(OLHO[0] - xPassa(te), OLHO[1] - YP) / CP; // instante em que saiu a onda que chega agora
-      const X = OLHO[0] - xPassa(te), l = te < 0 ? null : corAngulo(b, X / Math.hypot(X, OLHO[1] - YP)); seta(...P(xPassa(t), YP)); est.visto = l;
-      if (l) olho(...OLHO, l, e, 1); else escreve('a luz ainda não chegou ao olho', ...P(...OLHO)); return;
+    if (est.modo === 'passa') { seta(...P(xPassa(est.tPassa), YP)); const l = est.visto[0]; if (l) olho(...OLHO, l, e, 1, 0); else escreve('a luz ainda não chegou ao olho', ...P(...OLHO)); return; }
+    const o = est.ondas; if (!o) return; g.globalAlpha = o.veu;
+    if (est.nasce) { // pontos fixos no espaço: cada onda continua centrada onde nasceu
+      const u = o.lista.slice(-9).reverse(); if (Math.abs(u[0].x - u.at(-1).x) > 24) { u.forEach((q, k) => { const [x, y] = P(q.x, FONTE[1]); g.fillStyle = `rgb(255 255 255 / ${1 - k / 10})`; g.beginPath(); g.arc(x, y, 2.6, 0, VOLTA); g.fill(); }); escreve('onde cada onda nasceu', ...P(u[4].x, FONTE[1] + 40)); }
     }
-    if (est.nasce && Math.abs(b) > 0.01) { const fase = (parado() ? 0.5 : est.t / PERIODO % 1) * PERIODO; for (let k = 0; k < 9; k++) { const [x, y] = P(FONTE[0] - b * C * (k * PERIODO + fase), FONTE[1]); g.fillStyle = `rgb(255 255 255 / ${1 - k / 10})`; g.beginPath(); g.arc(x, y, 2.6, 0, VOLTA); g.fill(); } escreve('onde cada onda nasceu', ...P(FONTE[0] - b * C * 2.2, FONTE[1] + 40)); }
-    seta(...P(...FONTE)); const perto = estreito() ? 75 : 0; // em tela estreita os olhos chegam mais perto, para caberem inteiros
-    olho(OLHOS[0][0] + perto, OLHOS[0][1], O.doppler(550, b), e, -1); olho(OLHOS[1][0] - perto, OLHOS[1][1], O.doppler(550, -b), e, 1);
-  }
-  const BALMER = [410.2, 434.0, 486.1, 656.3];
+    seta(...P(o.x, FONTE[1])); g.globalAlpha = 1;
+    olhosX().forEach((x, i) => olho(x, OLHOS[i][1], est.visto[i], e, i ? 1 : -1, i));
+  }  // série de Balmer, no ar: λ = 364,5 · n² / (n² − 4). As do ultravioleta entram na faixa visível quando a estrela se afasta
+  const BALMER = [3, 4, 5, 6, 7, 8, 9, 10].map((n) => 364.507 * n * n / (n * n - 4));
   function espectro(e, b) {
     const W = estreito() ? Math.min(palco.L * 0.88, 520) : 760 * e, [cx, y0] = P(800, 490), x0 = cx - W / 2, h = 44 * Math.max(0.7, e), X = (l) => x0 + (l - 380) / 340 * W, y1 = y0 + h + 62 * Math.max(0.8, e);
     const faixa = (y, beta, nome, acima) => {
       const gr = g.createLinearGradient(x0, 0, x0 + W, 0); for (let i = 0; i <= 34; i++) { const l = 380 + i * 10, q = 0.62 * prender(Math.min((l - 375) / 45, (735 - l) / 60), 0.12, 1); gr.addColorStop(i / 34, corCss(l, q)); }
-      g.fillStyle = gr; g.fillRect(x0, y, W, h); g.fillStyle = '#000'; for (const l of BALMER) { const p = X(O.doppler(l, beta)); if (p > x0 && p < x0 + W) g.fillRect(p - 2, y, 4, h); } escreve(nome, x0, acima ? y - 16 : y + h + 18, 'left');
+      g.fillStyle = gr; g.fillRect(x0, y, W, h); g.fillStyle = '#000'; BALMER.forEach((l, i) => { const p = X(O.doppler(l, beta)), w = Math.max(1, 4 - i * 0.5); if (p > x0 && p < x0 + W) g.fillRect(p - w / 2, y, w, h); }); escreve(nome, x0, acima ? y - 16 : y + h + 18, 'left');
     };
     faixa(y0, 0, 'Hidrogênio no laboratório', true); faixa(y1, b, 'Hidrogênio na luz da estrela', false);
-    g.strokeStyle = 'rgb(255 255 255 / .7)'; g.lineWidth = 1.3; g.setLineDash([4, 4]); for (const l of BALMER) { const p = X(O.doppler(l, b)); if (p < x0 || p > x0 + W) continue; g.beginPath(); g.moveTo(X(l), y0 + h + 3); g.lineTo(p, y1 - 3); g.stroke(); } g.setLineDash([]);
+    g.strokeStyle = 'rgb(255 255 255 / .7)'; g.lineWidth = 1.3; g.setLineDash([4, 4]); for (const l of BALMER.slice(0, 4)) { const p = X(O.doppler(l, b)); if (p < x0 || p > x0 + W) continue; g.beginPath(); g.moveTo(X(l), y0 + h + 3); g.lineTo(p, y1 - 3); g.stroke(); } g.setLineDash([]);
     if (Math.abs(b) > 0.01) escreve(b > 0 ? 'ela se afasta' : 'ela se aproxima', ...P(800, 135));
   }
 
@@ -434,13 +481,13 @@
     const p = onde(e), q = est.arrasto;
     if (!q) { const a = achar(p), i = a && !a.disco ? a.i : -1; vidro.style.cursor = a ? (a.girar ? 'alias' : 'grab') : ''; if (i !== est.sobre) { est.sobre = i; pedir(); } return; }
     if (q.disco) est.discos[q.i] = [prender(p[0] + q.dx, 320, 1280), prender(p[1] + q.dy, 150, 760)];
-    else { const c = est.para.prismas[q.i]; if (q.girar) { c.ang = q.a0 + Math.atan2(p[1] - c.y, p[0] - c.x); escolherPrisma(q.i); } else { c.x = prender(p[0] + q.dx, 260, 1400); c.y = prender(p[1] + q.dy, 60, 830); } tracarJa(); }
+    else { const c = est.para.prismas[q.i]; if (q.girar) { assentar(q.i, c.x, c.y, q.a0 + Math.atan2(p[1] - c.y, p[0] - c.x)); escolherPrisma(q.i); } else assentar(q.i, p[0] + q.dx, p[1] + q.dy, c.ang); tracarJa(); }
     pedir();
   });
   const soltar = () => { if (!est.arrasto) return; est.arrasto = null; tracarSeFeixe(); pedir(); };
   vidro.addEventListener('pointerup', soltar); vidro.addEventListener('pointercancel', soltar);
   vidro.addEventListener('touchstart', (e) => { const t = e.touches[0]; if (achar(onde(t))) e.preventDefault(); }, { passive: false }); // arrastar uma peça não rola a página
-  vidro.addEventListener('wheel', (e) => { const q = achar(onde(e)); if (!q || q.disco) return; e.preventDefault(); tomarControle(); const c = est.para.prismas[q.i]; c.ang += Math.sign(e.deltaY) * 0.6 * RAD; escolherPrisma(q.i); tracarJa(); }, { passive: false });
+  vidro.addEventListener('wheel', (e) => { const q = achar(onde(e)); if (!q || q.disco) return; e.preventDefault(); tomarControle(); const c = est.para.prismas[q.i]; assentar(q.i, c.x, c.y, c.ang + O.passoRoda(e) * (e.shiftKey ? 0.1 : 0.6) * RAD); escolherPrisma(q.i); tracarJa(); }, { passive: false });
 
   function sairPara(u) { if (parado()) { location.href = u; return; } corpo.classList.add('saindo'); setTimeout(() => { location.href = u; }, 750); }
   for (const l of document.querySelectorAll('.volta')) l.addEventListener('click', (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); sairPara(l.href); });
@@ -449,7 +496,7 @@
   new ResizeObserver(medir).observe($('luz'));
 
   /* ---------- montagem ---------- */
-  const sala = { est, num, anima, muda, depois, definir, marcar, atualizar, trem, atualizarCampos, deslizante, escolha, botoes, campoPrisma, escolherPrisma, noFeixe, feixePor, rosacea, quarteto, montar, discosEm, zerarGraos, vestir, ler, nomeOnda, nomeRgb };
+  const sala = { est, num, anima, muda, depois, definir, marcar, atualizar, trem, atualizarCampos, deslizante, escolha, botoes, campoPrisma, escolherPrisma, noFeixe, feixePor, rosacea, quarteto, montar, trajetoVerde: () => O.trajeto(montar(), 550), discosEm, zerarGraos, vestir, ler, nomeOnda, nomeRgb };
   const ATOS = roteiroDosAtos(sala);
   ATOS.forEach((a, i) => { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = a.nome; b.addEventListener('click', () => { pararAuto(); irPara(i, true); }); li.append(b); $('atos').append(li); });
   globalThis.Sala = { ...sala, palco, irPara, irPasso, fimAbertura, percurso, tweens, get meia() { return meia; }, ATOS };

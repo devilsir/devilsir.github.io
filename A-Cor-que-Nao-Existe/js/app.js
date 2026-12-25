@@ -242,10 +242,12 @@
     iluminarSala();
   }
   cimaTela.addEventListener('animationend', () => cimaTela.classList.remove('surge', 'some'));
+  const ajudaDaLuz = document.querySelector('#prova figcaption .q');
   function iluminarSala() {
     sala($('prova'), est.lanterna && !est.apagada ? REF : est.luz, est.apagada ? 0.02 : 1);
     sala($('prova-fixa'), REF);
     $('legenda-luz').textContent = est.apagada ? 'Luz apagada' : est.lanterna ? `Branca, com lanterna: ${est.luz.nome.toLowerCase()}` : est.luz.nome;
+    ajudaDaLuz.hidden = est.apagada || est.lanterna || est.luz !== REF; // a explicação é da branca de referência
     $('onda-nome').textContent = est.luz.id === 'afinada' && !est.apagada ? `${est.luz.onda} nm, ${nomeDe(est.luz.onda)}` : 'arraste';
     corpo.classList.toggle('afinada', est.luz.id === 'afinada');
   }

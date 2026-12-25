@@ -4,6 +4,10 @@ import { h, s, num, atributos, trocar } from "../nucleo/dom.js";
 import { contato } from "../motores/contato.js";
 import { nair, tome } from "./figuras.js";
 import { arrastar, segurar } from "../nucleo/gestos.js";
+import * as audio from "../nucleo/audio.js";
+import { PecaDeLuz, MaosDeLuz } from "./teatro-luz.js";
+
+const RITMO = 0.13; // s por palavra: a legenda, a boca e a voz andam juntas
 
 export const NOMES = { nair: "Nair, contrarregra", tome: "Tomé, iluminação", rubrica: "Rubrica" };
 
@@ -40,11 +44,15 @@ export class Cena {
     this.aoTocar = null;
     this.botao = h("button", {
       type: "button", class: "cena-toque",
-      onClick: (e) => this.aoTocar?.(e.target.closest?.(".lugar-nair") ? "nair" : e.target.closest?.(".lugar-tome") ? "tome" : null),
+      onClick: (e) => this.aoTocar?.(this.luz.palco ? this.luz.quemEm(e) : e.target.closest?.(".lugar-nair") ? "nair" : e.target.closest?.(".lugar-tome") ? "tome" : null),
     }, this.svg);
     this.lugarDica = h("div", { class: "com-dica" }, this.botao);
+    this.luz = new PecaDeLuz(this.lugarDica);
     this.el = h("div", { class: "cena" }, this.lugarDica, h("div", { class: "faixa-fala" }, this.legenda, this.acoes));
   }
+
+  entrar() { this.luz.entrar(); }
+  sair() { this.luz.sair(); audio.calarCena(); }
 
   /** O que um toque na cena faz agora. Sem função, a cena fica só para olhar. */
   aoToque(rotulo, f) {
@@ -54,6 +62,9 @@ export class Cena {
   }
 
   dizer({ quem, texto, gesto }) {
+    this.luz.dizer(quem, gesto ?? "fala", texto.split(" ").length * RITMO);
+    audio.calarCena();
+    audio.murmurar(quem, texto, RITMO);
     this.quem.textContent = NOMES[quem] ?? quem;
     // palavra por palavra, no ritmo de uma fala; o texto inteiro já está na página para quem usa leitor de tela
     this.texto.replaceChildren(...texto.split(" ").flatMap((w, i) => [i ? " " : "", h("span", { class: "palavra", style: `--i:${i}` }, w)]));
@@ -90,12 +101,15 @@ class Posto {
     const colher = obj === "metal"
       ? [s("path", { d: "M78 188 H222 Q229 193 222 198 H78Z", class: "metal" }), s("ellipse", { cx: 60, cy: 194, rx: 34, ry: 12, class: "metal" }), s("ellipse", { cx: 58, cy: 192, rx: 22, ry: 6, class: "metal-sombra" })]
       : [s("path", { d: "M78 186 H224 Q232 193 224 200 H78Z", class: "madeira" }), s("ellipse", { cx: 58, cy: 193, rx: 36, ry: 14, class: "madeira" }), s("path", { d: "M92 191 H216 M100 196 H206 M34 192 H80", class: "veio" })];
-    this.svg = s("svg", { viewBox: "0 0 240 262", "aria-hidden": "true" },
-      s("path", { d: "M-62 204 H300 V262 H-62Z", fill: "url(#mesa-longe)", class: "tampo" }), s("path", { d: "M-62 204 H300", class: "fio-mesa" }),
-      s("ellipse", { cx: 128, cy: 206, rx: 104, ry: 8, fill: "url(#poca-ouro)", class: "luz-mesa" }), s("ellipse", { cx: 130, cy: 208, rx: 96, ry: 4.5, class: "sombra-mesa" }), colher, this.fios, this.mao, this.termo);
+    // o desenho de reserva (mão e colher) só aparece quando não há placa para os grãos
+    this.svg = s("svg", { viewBox: "0 -22 460 226", "aria-hidden": "true" },
+      s("path", { d: "M-20 150 H480", class: "fio-mesa" }),
+      s("ellipse", { cx: 230, cy: 154, rx: 220, ry: 12, fill: "url(#poca-gelo)", class: "luz-mesa" }),
+      s("g", { class: "so-desenho", transform: "translate(86 -52)" }, colher, this.mao),
+      this.fios, s("g", { transform: "translate(0 -46)" }, this.termo));
     this.dados = h("div", { class: "posto-dados" });
-    this.svg.append(s("g", { class: "encosto", "aria-hidden": "true" }, [0, 1, 2].map((i) => s("ellipse", { cx: 124, cy: 190, rx: 40, ry: 9, class: "onda", style: `--i:${i}` }))));
-    this.volta = s("circle", { cx: 196, cy: 58, r: 20, class: "volta", pathLength: 100, transform: "rotate(-90 196 58)" });
+    this.svg.append(s("g", { class: "encosto", "aria-hidden": "true" }, [0, 1, 2].map((i) => s("ellipse", { cx: 200, cy: 140, rx: 52, ry: 11, class: "onda", style: `--i:${i}` }))));
+    this.volta = s("circle", { cx: 200, cy: 118, r: 46, class: "volta", pathLength: 100, transform: "rotate(-90 200 118)" });
     this.svg.append(this.volta);
     this.botao = h("button", { type: "button", class: "posto-toque", "data-posto": obj }, this.svg);
     this.el = h("section", { class: `posto posto-${obj}` }, h("h3", {}, nome), this.botao, this.dados);
@@ -104,6 +118,7 @@ class Posto {
   }
 
   tocando(v) {
+    this.encosta = v;
     this.mao.classList.toggle("encosta", v);
     this.svg.classList.toggle("em-contato", v);
   }
@@ -112,20 +127,20 @@ class Posto {
   progresso(u) { this.volta.style.strokeDashoffset = 100 - 100 * (u ?? 0); this.volta.style.opacity = u == null ? 0 : 1; }
 
   mostrar({ leitura, antes, energia, pele, duracao, lente }) {
+    this.aoMostrar?.({ encosta: this.encosta, joules: energia ?? 0, lente: !!lente, alvoFrio: pele != null ? (33 - pele) / 11 : 0 });
     // a ponta dos dedos esfria à vista: 0 = 33 °C, 1 = 22 °C
     this.mao.style.setProperty("--frio", lente && pele != null ? ((33 - pele) / 11).toFixed(3) : 0);
-    this.termo.style.opacity = leitura == null ? 0.35 : 1;
+    this.termo.style.opacity = leitura == null ? 0.7 : 1; // apagado, mas a escala continua legível
     const y = yT(leitura ?? 5);
     atributos(this.coluna, { y, height: Math.max(0, 180 - y) });
     const n = lente && energia != null ? Math.round(energia) : 0;
     if (n !== this.nFios) {
       this.nFios = n;
       this.fios.replaceChildren(...Array.from({ length: n }, (_, i) => {
-        const x = 98 + (i % 19) * 7 + Math.floor(i / 19) * 3.5;
-        return s("path", { d: `M${x} ${this.obj === "metal" ? 199 : 201} q4 10 0 20 q-4 10 0 22` });
+        return s("path", { d: `M${112 + (i % 22) * 13} 178 v8` });
       }));
     }
-    this.botao.setAttribute("aria-label", `${this.obj === "metal" ? "Colher de metal" : "Colher de pau"}. ${leitura == null ? "Ainda sem medida" : `Termômetro em ${num(leitura, 1, 1)} graus Celsius`}.${n ? ` ${n} fios de energia.` : ""} Segure para Nair manter a mão encostada.`);
+    this.botao.setAttribute("aria-label", `${this.obj === "metal" ? "Colher de metal" : "Colher de pau"}. ${leitura == null ? "Ainda sem medida" : `Termômetro em ${num(leitura, 1, 1)} graus Celsius`}.${n ? ` ${n} traços de energia.` : ""} Segure para Nair manter a mão encostada.`);
     trocar(this.dados,
       h("p", {}, h("strong", {}, leitura == null ? "Sem medida" : `${num(leitura, 1, 1)} °C`), leitura != null && h("span", {}, antes ? " antes do toque" : " depois do toque")),
       lente && h("p", {}, energia == null ? "Sem toque observado" : [h("strong", {}, `${num(energia, 0)} J`), h("span", {}, ` em ${num(duracao, 0)} s de toque`)]),
@@ -141,9 +156,13 @@ export class Mesa {
     this.bandeja = h("div", { class: "bandeja-objetos", role: "group", "aria-label": "Objetos da mesa" });
     this.el = h("div", { class: "mesa-ensaio" }, this.titulo, this.bandeja, (this.lugarDica = h("div", { class: "postos com-dica" }, this.postos.metal.el, this.postos.madeira.el)),
       (this.lenteEl = h("figure", { class: "lente" }, (this.legendaLente = h("figcaption", {})), (this.lugarGrandeza = h("div", {})), this.grafico,
-        h("p", { class: "dica" }, "Cada fio na colher representa cerca de 1 J. Quanto mais azuis os dedos, mais a pele esfriou. Valores ilustrativos do modelo."))));
+        h("p", { class: "dica" }, "Cada traço aceso debaixo da colher vale cerca de 1 J, e 60 centelhas entram por joule. Quanto mais azuis os dedos, mais a pele esfriou. Valores ilustrativos do modelo."))));
     this.grandeza = "energia"; // ou "pele"
+    this.luz = new MaosDeLuz(this.lugarDica, this.postos);
+    for (const [k, p] of Object.entries(this.postos)) p.aoMostrar = (m) => this.luz.mostrar(k, m);
   }
+  entrar() { this.luz.entrar(); }
+  sair() { this.luz.sair(); }
 
   /**
    * Os objetos na mão de quem visita. O termômetro é levado até a colher (ou escolhido e

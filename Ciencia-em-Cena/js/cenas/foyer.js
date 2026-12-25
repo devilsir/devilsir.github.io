@@ -1,172 +1,243 @@
-// Foyer: a cortina se abre sobre três portais. Cada um mostra o quadro vivo da sua sala.
+// Foyer: a cortina se abre sobre um palco só. Os mesmos grãos de luz formam o maestro, a dupla
+// de bailarinos e a mão que toca a colher. Cada número é a porta de uma sala.
 
-import { h, s } from "../nucleo/dom.js";
+import { h } from "../nucleo/dom.js";
 import { situacao, todasConcluidas, pref, definirPref, partesFeitas } from "../nucleo/progresso.js";
-import { figurinoA, figurinoB, nair, tome } from "./figuras.js";
-import { poeira } from "./luz.js";
-import { aparelhoReduz } from "../nucleo/acesso.js";
+import { aparelhoReduz, movimentoReduzido } from "../nucleo/acesso.js";
 import { luzViva, luzCorre } from "../nucleo/luz-viva.js";
-import { CORDAS, VEUS, CALOR, FACHOS, VELUDO } from "./quadros.js";
+import { subirAoPalco, camera, temMateria, Molde, JUNTAS } from "../nucleo/materia.js";
+import * as audio from "../nucleo/audio.js";
+import { regencia, repousoA, repousoB, travessia, esqueleto, frenteDe, poseDaMao, poseDaColher } from "./corpos.js";
+import { interprete, CORES, poseDaPauta } from "./elenco.js";
+import { CORDAS, VEUS, CALOR, VELUDO } from "./quadros.js";
 
 const PARTES = { partitura: 4, danca: 4, teatro: 3 };
 const situacaoEmTexto = (sala) => {
   const n = partesFeitas(sala);
   return { nova: "", concluida: "Concluída", andamento: n ? `${n} de ${PARTES[sala]} partes` : "Você já começou" }[situacao(sala)];
 };
-const ref = (id) => `url(#${id})`;
-const PISO = 398;
-
-// O fio entra em x = 0 e sai em x = 420, sempre na altura 236, para emendar.
-const fio = (d, fino = false) => [
-  s("path", { d, class: "fio-luz aura" + (fino ? " fino" : "") }),
-  s("path", { d, class: "fio-luz" + (fino ? " fino" : "") })];
-
-/** Um portal: quadro vivo ao fundo, silhueta na frente, moldura fina e reflexo no piso molhado. */
-function portal(nome, numero, quadro, { forma, silhueta, aceso, cor, yNumero, trecho }) {
-  const espelho = h("canvas", { class: "reflexo", "aria-hidden": "true" });
-  const vivo = luzViva(quadro, { escala: 0.8, espelho });
-  const id = `fig-${nome}`;
-  const el = h("div", { class: "portal" },
-    h("div", { class: "vao" }, vivo.el),
-    espelho,
-    s("svg", { viewBox: "0 20 420 444", "aria-hidden": "true", focusable: "false" },
-      s("defs", {},
-        s("clipPath", { id: `c-${nome}` }, s("path", { d: `${forma}Z` })),
-        s("mask", { id: `m-${nome}` }, s("rect", { x: 0, y: PISO, width: 420, height: 66, fill: ref("some-baixo") }))),
-      s("g", { "clip-path": ref(`c-${nome}`) },
-        s("rect", { x: 80, y: PISO - 70, width: 260, height: 70, fill: ref("penumbra") }),
-        s("g", { id }, aceso, s("g", { class: "silhueta" }, silhueta))),
-      s("g", { mask: ref(`m-${nome}`) }, s("use", { href: `#${id}`, transform: `translate(0 ${PISO * 2}) scale(1 -1)` })),
-      s("ellipse", { cx: 210, cy: PISO + 18, rx: 205, ry: 40, fill: ref(`poca-${cor}`), class: "luz-piso" }),
-      s("path", { d: `M0 ${PISO} H84 M336 ${PISO} H420`, class: "quina" }),
-      s("path", { d: forma, class: "moldura-sombra" }),
-      s("path", { d: forma, stroke: ref("ouro"), class: "moldura-ouro" }),
-      s("path", { d: forma, class: "moldura-friso" }),
-      trecho,
-      s("text", { x: 210, y: yNumero, class: "numeral" }, numero)));
-  return { el, vivo };
-}
-
-const linha = (d, w) => s("path", { d, "stroke-width": w, class: "traco-figura" });
-
-/** O maestro, de costas, diante das cordas de luz. */
-function portaPartitura() {
-  return portal("partitura", "I", CORDAS, {
-    cor: "ouro", yNumero: 60, forma: "M84 398 V160 A126 126 0 0 1 336 160 V398",
-    silhueta: [
-      s("path", { d: "M201 250 C200 239 205 233 211 233 C218 233 221 240 220 250 C219 259 215 265 210 265 C205 265 202 259 201 250Z" }),
-      s("path", { d: "M196 274 C202 272 206 270 206 262 H214 C214 270 218 272 224 274 C233 277 238 281 239 290 L234 318 C232 328 232 334 234 344 L240 374 C236 376 230 375 226 372 L211 336 H209 L194 372 C190 375 184 376 180 374 L186 344 C188 334 188 328 186 318 L181 290 C182 281 187 277 196 274Z" }),
-      s("path", { d: "M196 344 L193 398 H206 L210 340 L214 398 H227 L224 344Z" }),
-      linha("M189 283 C176 292 162 290 150 276", 10), linha("M150 276 C144 268 140 260 137 250", 7), linha("M137 250 L134 242 M137 250 L141 242", 3.4),
-      linha("M231 283 C246 289 260 279 268 263", 10), linha("M268 263 C272 255 275 248 278 240", 7),
-      linha("M277 243 L306 196", 1.8)],
-    trecho: [0, 1, 2, 3, 4].map((i) => fio(`M0 236 C40 236 52 ${212 + i * 12} 80 ${212 + i * 12} M340 ${212 + i * 12} C368 ${212 + i * 12} 380 236 420 236`, true)),
-  });
-}
-
-/** A dupla em contraluz, um véu para cada um. */
-function portaDanca() {
-  return portal("danca", "II", VEUS, {
-    cor: "rosa", yNumero: 74, forma: "M84 398 V86 A126 52 0 0 1 336 86 V398",
-    silhueta: [
-      s("g", { transform: "translate(160 392) scale(1.75)" }, s("g", { class: "troca-1" }, figurinoA())),
-      s("g", { transform: "translate(264 392) scale(1.75)" }, s("g", { class: "troca-2" }, figurinoB()))],
-    trecho: [fio("M0 236 C40 236 56 250 80 262"), fio("M340 300 C356 268 380 236 420 236")],
-  });
-}
-
-/** As duas testemunhas à mesa, sob uma única lâmpada. */
-function portaTeatro() {
-  return portal("teatro", "III", CALOR, {
-    cor: "gelo", yNumero: 70, forma: "M84 398 V34 H336 V398",
-    aceso: s("g", {},
-      s("path", { d: "M194 152 H226 L300 348 H120Z", fill: ref("facho-ouro"), class: "cone" }),
-      s("ellipse", { cx: 210, cy: 154, rx: 46, ry: 22, fill: ref("poca-ouro") })),
-    silhueta: [
-      linha("M210 80 V132", 1.6), s("path", { d: "M184 154 C186 136 200 130 210 130 C220 130 234 136 236 154Z" }),
-      s("g", { transform: "translate(130 352) scale(.8)", class: "pose-ativa-fala" }, nair()),
-      s("g", { transform: "translate(290 352) scale(.8)", class: "pose-ativa-escuta" }, tome()),
-      s("path", { d: "M78 344 H342 V353 H78Z M96 353 H108 L104 398 H98Z M312 353 H324 L322 398 H316Z" }),
-      s("path", { d: "M176 338 C176 333 196 333 198 337 L236 337.5 V340 L198 341 C194 345 176 344 176 338Z" })],
-    trecho: [fio("M0 236 C40 236 56 250 80 260"), fio("M340 250 C360 240 390 236 420 236")],
-  });
-}
 
 const PORTAS = [
-  { rota: "partitura", nome: "Partitura da Reação", desenho: portaPartitura, tempo: "6 a 8 min", cta: "Entrar e ouvir",
-    pergunta: "Se duas reações produzem a mesma quantidade no final, elas foram igualmente rápidas?",
-    oque: "Ouça uma nota a cada tanto de produto formado e componha a sua." },
-  { rota: "danca", nome: "Dança do Equilíbrio", desenho: portaDanca, tempo: "6 a 8 min", cta: "Entrar e coreografar",
-    pergunta: "Como as quantidades podem ficar constantes se as transformações continuam?",
-    oque: "Dirija doze bailarinos que trocam de figurino ao cruzar o palco." },
-  { rota: "teatro", nome: "As Testemunhas do Frio", desenho: portaTeatro, tempo: "6 a 8 min", cta: "Entrar e dirigir",
-    pergunta: "A colher de metal parece mais fria. Isso prova que ela está a uma temperatura mais baixa?",
-    oque: "Dirija duas testemunhas, escolha o que medir e defenda um veredito." },
+  { rota: "partitura", numero: "I", nome: "Partitura da Reação", quadro: CORDAS, cta: "Entrar e ouvir",
+    pergunta: "Se duas reações produzem a mesma quantidade no final, elas foram igualmente rápidas?" },
+  { rota: "danca", numero: "II", nome: "Dança do Equilíbrio", quadro: VEUS, cta: "Entrar e coreografar",
+    pergunta: "Como as quantidades podem ficar constantes se as transformações continuam?" },
+  { rota: "teatro", numero: "III", nome: "As Testemunhas do Frio", quadro: CALOR, cta: "Entrar e dirigir",
+    pergunta: "A colher de metal parece mais fria. Isso prova que ela está a uma temperatura mais baixa?" },
 ];
+const TEMPO_DO_ATO = 11; // s
+const GRAOS = 6500; // por corpo; são dois corpos em cena, sempre os mesmos grãos
 
-/** A cortina de veludo. Uma vez por visita, abre devagar; qualquer gesto apressa a abertura. */
-function cortinaViva() {
-  const v = luzViva(VELUDO, { classe: "cortina-viva", escala: 0.85 });
-  let jaAbriu = true;
-  try { jaAbriu = sessionStorage.getItem("ciencia-em-cena:pano") === "1"; sessionStorage.setItem("ciencia-em-cena:pano", "1"); } catch { /* sem guarda, sem abertura */ }
-  if (jaAbriu || !luzCorre()) return v;
+const juntas = () => new Float32Array(JUNTAS * 3);
+const suave = (u) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
+
+/** Os três números. Cada um devolve os dois corpos da vez: { molde, juntas, frente, cores, de, m, ... }. */
+function numeros() {
+  const J = Array.from({ length: 3 }, () => [juntas(), juntas()]);
+  const K = 0.34; // escala da mão
+  const FILETE = [[-0.9, 0.3, 0.2], [0.6, 0.18, 0.05]];
+  const calor = new Molde(Float32Array.from({ length: 700 * 12 }, (_, i) => {
+    const g = Math.floor(i / 12);
+    const r = (k) => { const x = Math.sin(g * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+    const lado = r(1) < 0.55 ? -1 : 1;
+    return [
+      (-0.95 + 0.5 * r(2)) * K, 1 + 0.1 * K, (r(3) - 0.5) * 1.5 * K, r(4) * 3.4,
+      (-0.7 + lado * (r(5) ** 1.4) * (lado < 0 ? 3.6 : 3.3)) * K, 1 + (r(6) - 0.5) * 0.16 * K, (r(7) - 0.5) * 0.24 * K, r(8),
+      0.8 + r(9), r(10) < 0.7 ? 0 : 1, r(11), 0][i % 12];
+  }));
+  const COR_CALOR = new Float32Array([1, 0.45, 0.1, 1, 0.8, 0.45, ...Array(12).fill(0)]);
+
+  return [
+    (t) => {
+      const p = { ...regencia(t, { direita: (t * 0.72) % 1, esquerda: (t * 0.41) % 1, vaoD: 1.4, vaoE: 2.4 }), giro: 0.38 * Math.sin(t * 0.23) };
+      return [
+        { molde: interprete("maestro", GRAOS), juntas: esqueleto(p, J[0][0]), frente: frenteDe(p.giro), cores: CORES.maestro, C2: [0.5, 0.55, 0.75], opaco: 0.85, amb: 0.3 },
+        { molde: interprete("pauta", GRAOS), juntas: poseDaPauta(t, J[0][1]), cores: CORES.pauta, C2: [0.5, 0.2, 0], amb: 1.1, opaco: 0, brasa: 0.5, semReflexo: true }];
+    },
+    (t) => {
+      const volta = 8.5;
+      const n = Math.floor(t / volta);
+      const u = Math.min(1, Math.max(0, (t % volta) - 4.6) / 3.4);
+      const dupla = [0, 1].map((k) => {
+        const vai = (n + k) % 2 === 0; // quem está em A nesta volta
+        const s = vai ? 1 : -1;
+        const p = u > 0 && u < 1 ? travessia(u, s, t, k * 2) : { ...(vai === (u < 1) ? repousoA(t, k * 2) : repousoB(t, k * 2)), giro: 0, salto: 0, troca: u >= 1 ? 1 : 0 };
+        const e = suave((u - 0.06) / 0.88);
+        const x = s * (-0.78 + 1.56 * e);
+        p.raiz = [x, p.salto, s * 0.5 * Math.sin(Math.PI * e) - 0.05];
+        p.giro += -0.35 * Math.sign(x) * (1 - Math.sin(Math.PI * e));
+        const [de, para] = vai ? ["a", "b"] : ["b", "a"];
+        return { molde: interprete(para, GRAOS), de: interprete(de, GRAOS), cores: CORES[para], coresDe: CORES[de], m: p.troca, juntas: esqueleto(p, J[1][k]), frente: frenteDe(p.giro), C2: vai ? [0.55, 0.12, 0.5] : [0.2, 0.25, 0.8] };
+      });
+      return dupla;
+    },
+    (t) => {
+      const v = t % 9.5;
+      const toque = suave((v - 0.8) / 1.5) - suave((v - 7.4) / 1.5);
+      const mao = poseDaMao(toque, t, J[2][0]);
+      const colher = poseDaColher(J[2][1]);
+      for (const a of [mao, colher]) for (let i = 0; i < JUNTAS; i++) { a[i * 3] = a[i * 3] * K + 0.05; a[i * 3 + 1] = a[i * 3 + 1] * K + 1; a[i * 3 + 2] *= K; }
+      return [
+        { molde: interprete("mao", GRAOS, K), juntas: mao, cores: CORES.mao, C2: [0.05, 0.3, 0.5] },
+        { molde: interprete("metal", GRAOS, K), juntas: colher, frente: [0, 1, 0], cores: CORES.metal, C2: [0.08, 0.3, 0.5] },
+        { calor, cores: COR_CALOR, relogio: v - 1.9, luz: suave((v - 1.6) / 0.8) * (1 - suave((v - 7.4) / 1.4)) }];
+    },
+  ];
+}
+
+/** O palco do foyer. Guarda qual número está em cena e leva os grãos de um para outro. */
+function espetaculo(lugar, aoTrocar) {
+  const cena = numeros();
+  const V = new Float32Array(16);
+  const V2 = new Float32Array(16);
+  const s = { ato: 0, de: 0, m: 1, t0: 0, tDe: 0, solto: 0, alvoSolto: 0, px: 0, py: 0, mx: 0, my: 0, relogio: 0, preso: false };
+  const desenhar = (g, L, de, m, luz, tam, V, reflexo) => {
+    for (const k of [1, 0]) { // a pauta e a colher ficam atrás de quem atua
+      const a = L[k];
+      if (reflexo && a.semReflexo) continue;
+      const extra = de ? { de: de[k].molde, juntasDe: de[k].juntas, frenteDe: de[k].frente ?? [0, 0, 1], coresDe: de[k].cores, m } : { de: a.de, coresDe: a.coresDe, m: a.m ?? 1 };
+      g.corpo(a.molde, a.juntas, { V, tam, ...a, ...extra, luz, silhueta: reflexo || a.semReflexo ? 0 : 0.5, solto: Math.min(1, s.solto + (reflexo ? 0.05 : 0)), L: [0.3, 0.8, 0.52], L2: [-0.75, 0.3, -0.58] });
+    }
+    if (L[2] && !reflexo) g.fluxo(L[2].calor, { V, relogio: L[2].relogio, dur: 1.3, cores: L[2].cores, tam: tam * 1.1, luz: L[2].luz * (de ? m * m : 1) * (1 - s.solto), vento: [0.05, 0.12, 0.05], tremor: 0.003 });
+  };
+  const palco = subirAoPalco(lugar, (g) => {
+    const { dt } = g;
+    s.relogio += dt;
+    if (!movimentoReduzido() && !s.preso && s.alvoSolto === 0 && s.relogio - s.t0 > TEMPO_DO_ATO) ir((s.ato + 1) % 3);
+    s.m = dt ? Math.min(1, s.m + dt / 2.1) : 1;
+    s.solto = dt ? s.solto + (s.alvoSolto - s.solto) * (1 - Math.exp(-dt * 1.25)) : s.alvoSolto;
+    if (s.solto < 0.004) s.solto = 0;
+    s.px += (s.mx - s.px) * Math.min(1, dt * 2.4);
+    s.py += (s.my - s.py) * Math.min(1, dt * 2.4);
+    const pr = g.W / g.H;
+    const longe = 7.5 * Math.max(1, 0.86 / pr);
+    camera([0.5 * Math.sin(g.t * 0.13) + s.px * 1.1, 1.3 - s.py * 0.35, longe], [0, 0.88, 0], 0.5, pr, [0, 0], V);
+    V2.set(V);
+    for (let i = 4; i < 8; i++) V2[i] = -V[i];
+    const t = movimentoReduzido() ? [1.1, 2, 4.2][s.ato] : s.relogio - s.t0;
+    const agora = cena[s.ato](t);
+    let de = null;
+    if (s.m < 1) de = cena[s.de](s.tDe + (s.relogio - s.t0)).map((x) => (x.de && x.m < 0.5 ? { ...x, molde: x.de, cores: x.coresDe } : x));
+    const tam = g.H * 0.05;
+    desenhar(g, agora, de, s.m, 0.13, tam * 1.5, V2, true);
+    desenhar(g, agora, de, s.m, 1, tam, V, false);
+    g.poeira({ V, caixa: [3.4, 2.2, 1.6], cor: [[1, 0.62, 0.25], [1, 0.5, 0.75], [0.6, 0.85, 1]][s.ato], foco: [0, -0.1, 0], tam: g.H * 0.02 });
+  });
+  if (!palco) return null;
+  function ir(n) {
+    if (n === s.ato) return;
+    s.de = s.ato;
+    s.tDe = s.relogio - s.t0;
+    s.ato = n;
+    s.t0 = s.relogio;
+    s.m = 0;
+    aoTrocar(n);
+    palco.pedir();
+  }
+  return Object.assign(palco, {
+    ir, estado: s,
+    prender(v) { s.preso = v; if (!v) s.t0 = Math.max(s.t0, s.relogio - TEMPO_DO_ATO + 4); },
+    dissolver(v, ja = false) { s.alvoSolto = v; if (ja) s.solto = v; palco.pedir(); },
+    andamento: () => (s.preso || movimentoReduzido() ? 1 : Math.min(1, (s.relogio - s.t0) / TEMPO_DO_ATO)),
+    olhar(x, y) { s.mx = x; s.my = y; },
+  });
+}
+
+// ---------- a cortina ----------
+const CHAVE_PANO = "ciencia-em-cena:pano";
+const jaAbriu = () => { try { return sessionStorage.getItem(CHAVE_PANO) === "1"; } catch { return true; } };
+
+/** O veludo. abrir() leva uns quatro segundos; qualquer gesto apressa. */
+function cortinaViva(fechada) {
+  const v = luzViva(VELUDO, { classe: "cortina-viva", escala: 0.8 });
+  if (!fechada) return Object.assign(v, { abrir(fim) { fim(); } });
   v.p = 0;
   v.el.classList.add("pano-de-boca");
-  let inicio = null;
-  let pressa = 1;
-  let u = 0;
-  const gestos = ["pointerdown", "keydown", "wheel"];
-  const apressar = () => { pressa = 4; };
-  const fim = () => { v.p = 1; v.antes = null; v.el.classList.remove("pano-de-boca"); gestos.forEach((g) => window.removeEventListener(g, apressar)); };
-  gestos.forEach((g) => window.addEventListener(g, apressar, { passive: true }));
-  v.antes = (agora) => {
-    const dt = Math.min(0.1, (agora - (inicio ?? agora)) / 1000);
-    inicio = agora;
-    u += (dt * pressa) / 4.2;
-    const e = Math.max(0, (u - 0.36) / 0.64); // um respiro com a cortina fechada, só o título aceso
-    v.p = e < 1 ? 1 - (1 - e * e * (3 - 2 * e)) ** 1.35 : 1;
-    if (u >= 1) fim();
+  v.abrir = (aoFim) => {
+    const fim = () => { v.p = 1; v.antes = null; v.el.classList.remove("pano-de-boca"); v.acertar(); aoFim(); gestos.forEach((g) => window.removeEventListener(g, apressar)); };
+    const gestos = ["pointerdown", "keydown", "wheel"];
+    let pressa = 1;
+    const apressar = () => { pressa = 4; };
+    if (!luzCorre()) { fim(); return; }
+    let inicio = null;
+    let u = 0;
+    setTimeout(() => gestos.forEach((g) => window.addEventListener(g, apressar, { passive: true })), 250);
+    v.antes = (agora) => {
+      const dt = Math.min(0.1, (agora - (inicio ?? agora)) / 1000);
+      inicio = agora;
+      u += (dt * pressa) / 4.4;
+      const e = Math.max(0, (u - 0.2) / 0.8);
+      v.p = e < 1 ? 1 - (1 - e * e * (3 - 2 * e)) ** 1.35 : 1;
+      if (u >= 1) fim();
+    };
+    setTimeout(() => { if (v.antes) fim(); }, 8000); // aba em segundo plano não fica de cortina fechada
   };
-  setTimeout(() => { if (v.antes) fim(); }, 7000); // aba em segundo plano não fica de cortina fechada
   return v;
 }
 
 export function montar(raiz, ctx) {
   const guiado = pref().guiado;
+  const fechada = !jaAbriu();
   const parada = PORTAS.find((p) => p.rota === pref().ultima && situacao(p.rota) === "andamento");
-  const po = poeira();
-  const parede = luzViva(FACHOS, { classe: "parede-viva", escala: 0.5 });
-  const pano = cortinaViva();
-  const desenhos = PORTAS.map((p) => p.desenho());
-  const vivos = [parede, pano, ...desenhos.map((d) => d.vivo)];
-  ctx.aoAjustar((o) => { if (o === "movimento") { po.acertar(); pano.acertar(); } });
-  const ligar = h("button", { type: "button", class: "botao-2", onClick: () => {
-    definirPref({ movimento: "completo" });
-    try { sessionStorage.removeItem("ciencia-em-cena:pano"); } catch { /* segue sem a abertura */ }
-    ctx.renderizar();
-  } }, "Ligar as animações");
-  raiz.append(
-    h("div", { class: "saguao" },
-      parede.el, po.el,
-      h("section", { class: "cartaz" },
-        h("h1", {}, "Ciência em Cena"),
-        h("p", { class: "pergunta-mae" }, "O que você consegue perceber quando muda a forma de observar?"),
-        parada && h("a", { class: `botao continuar continuar-${parada.rota}`, href: `#/${parada.rota}` }, `Continuar: ${parada.nome}`),
-        aparelhoReduz() && pref().movimento === "sistema" && h("div", { class: "convite" }, h("p", {}, "Seu aparelho pede menos movimento, então a cena está parada."), ligar)),
-      h("section", { class: "portas", "aria-label": "As três salas" },
-        PORTAS.map((p, i) => {
-          const sit = situacao(p.rota);
-          return h("a", { class: `porta porta-${p.rota}`, href: `#/${p.rota}` },
-            desenhos[i].el,
-            h("div", { class: "legenda" },
-              h("h2", {}, p.nome),
-              h("p", { class: "legenda-pergunta" }, p.pergunta),
-              h("p", { class: "legenda-oque" }, p.oque),
-              h("p", { class: "legenda-tempo" }, h("span", { class: "entrar" }, p.cta), h("span", {}, p.tempo), sit !== "nova" && h("span", { class: `selo ${sit}` }, situacaoEmTexto(p.rota)))));
-        })),
-      pano.el),
+  const pano = cortinaViva(fechada);
+  const fundos = PORTAS.map((p) => luzViva(p.quadro, { escala: 0.4 }));
+  const lugar = h("div", { class: "saguao-palco" });
+  let palco = null;
+
+  const portas = PORTAS.map((p) => {
+    const sit = situacao(p.rota);
+    return h("a", { class: `porta porta-${p.rota}`, href: `#/${p.rota}` },
+      h("span", { class: "porta-fio", "aria-hidden": "true" }, h("i", {})),
+      h("h2", {}, h("span", { class: "porta-n" }, p.numero), " ", p.nome),
+      h("div", { class: "legenda" },
+        h("p", { class: "legenda-pergunta" }, p.pergunta),
+        h("p", { class: "legenda-tempo" }, h("span", { class: "entrar" }, p.cta), sit !== "nova" && h("span", { class: `selo ${sit}` }, situacaoEmTexto(p.rota)))));
+  });
+
+  const saguao = h("div", { class: "saguao" });
+  const mostrarAto = (n) => {
+    saguao.dataset.ato = n;
+    fundos.forEach((f, i) => { f.el.classList.toggle("aceso", i === n); if (i === n) f.dorme = false; else setTimeout(() => { f.dorme = !f.el.classList.contains("aceso"); }, 2200); });
+    portas.forEach((el, i) => el.classList.toggle("em-cartaz", i === n));
+    fundos[n].acertar();
+  };
+  const ir = (n) => (palco ? palco.ir(n) : mostrarAto(n));
+
+  const entrar = (comMovimento) => {
+    try { sessionStorage.setItem(CHAVE_PANO, "1"); } catch { /* sem guarda, a cortina volta na próxima visita */ }
+    if (comMovimento) { definirPref({ movimento: "completo" }); audio.ativar(); audio.afinar(5.4); }
+    else definirPref({ movimento: "reduzido" });
+    ctx.ajustar("movimento");
+    saguao.classList.replace("fechado", "abrindo");
+    pano.acertar();
+    palco?.acertar();
+    palco?.dissolver(0, !comMovimento);
+    cartaz.querySelector(".ingresso").remove();
+    pano.abrir(() => { saguao.classList.remove("abrindo"); portasEl.inert = false; });
+    const alvo = cartaz.querySelector("h1");
+    alvo.setAttribute("tabindex", "-1");
+    alvo.focus({ preventScroll: true });
+  };
+
+  const cartaz = h("section", { class: "cartaz" },
+    h("h1", {}, "Ciência em Cena"),
+    h("p", { class: "pergunta-mae" }, "O que você consegue perceber quando muda a forma de observar?"),
+    fechada && h("div", { class: "ingresso" },
+      h("button", { type: "button", class: "botao abrir-cortina", onClick: () => entrar(true) }, "Abrir a cortina"),
+      h("p", { class: "dica" }, aparelhoReduz() ? "Com som e animações. Seu aparelho pede menos movimento, então a escolha é sua." : "Com som e animações."),
+      h("button", { type: "button", class: "ligacao", onClick: () => entrar(false) }, "Prefiro a cena parada")),
+    parada && h("a", { class: `botao continuar continuar-${parada.rota}`, href: `#/${parada.rota}` }, `Continuar: ${parada.nome}`));
+
+  const portasEl = h("section", { class: "portas", "aria-label": "As três salas", inert: fechada }, portas);
+  saguao.classList.toggle("fechado", fechada);
+  saguao.append(
+    h("div", { class: "saguao-fundos", "aria-hidden": "true" }, fundos.map((f) => f.el)),
+    h("div", { class: "saguao-chao", "aria-hidden": "true" }),
+    lugar, cartaz, portasEl, pano.el);
+
+  raiz.append(saguao,
     h("section", { class: "visita" },
-      h("p", { class: "visita-texto" }, "Três salas, abertas em qualquer ordem. Numa você ouve, noutra coreografa, na última dirige uma peça."),
+      h("p", { class: "visita-texto" }, "Três salas, abertas em qualquer ordem. Numa você ouve, noutra coreografa, na última dirige uma peça. Cada uma leva de 6 a 8 minutos."),
       h("div", { class: "modo", role: "group", "aria-label": "Jeito de visitar" },
         [[false, "Visita completa", "com números e contas à vista"], [true, "Visita guiada", "com palavras explicadas e menos números"]].map(([v, nome, dica]) =>
           h("button", {
@@ -182,21 +253,33 @@ export function montar(raiz, ctx) {
           }, h("strong", {}, nome), h("span", {}, dica)))),
       h("div", { class: "saida" },
         h("p", {}, todasConcluidas()
-          ? "Você passou pelas três salas. O epílogo está aberto."
+          ? "Você passou pelas três salas. O elenco espera no epílogo."
           : "Quando terminar, o epílogo compara o que você percebeu, mediu e deixou sem resposta."),
+        !fechada && movimentoReduzido() && h("button", { type: "button", class: "botao-2", onClick: () => { definirPref({ movimento: "completo" }); ctx.renderizar(); } }, "Ligar as animações"),
         h("a", { class: todasConcluidas() ? "botao" : "botao-2", href: "#/epilogo" }, "Ir ao epílogo"),
         h("a", { class: "ligacao", href: "#/caderno" }, "Ver meu caderno"))));
-  // profundidade: luz, portais e título andam em velocidades diferentes
-  const saguao = raiz.querySelector(".saguao");
-  saguao.addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse") return;
-    saguao.style.setProperty("--px", (e.clientX / window.innerWidth - 0.5).toFixed(3));
-    saguao.style.setProperty("--py", (e.clientY / window.innerHeight - 0.5).toFixed(3));
+
+  palco = temMateria() ? espetaculo(lugar, mostrarAto) : null;
+  mostrarAto(0);
+  if (fechada) palco?.dissolver(1, true);
+  ctx.aoAjustar((o) => { if (o === "movimento") { pano.acertar(); palco?.acertar(); } });
+
+  // o andamento de cada número, no fio de luz acima do nome
+  let id = 0;
+  const andar = () => {
+    portas.forEach((el, i) => el.style.setProperty("--anda", i === palco.estado.ato ? palco.andamento().toFixed(3) : 0));
+    id = setTimeout(andar, 120);
+  };
+  if (palco) andar();
+
+  portas.forEach((el, i) => {
+    el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { ir(i); palco?.prender(true); } });
+    el.addEventListener("pointerleave", () => palco?.prender(false));
+    el.addEventListener("focus", () => { ir(i); palco?.prender(true); });
+    el.addEventListener("blur", () => palco?.prender(false));
   });
-  // a porta em que se mexe brilha mais
-  raiz.querySelectorAll(".porta").forEach((el, i) => {
-    const v = desenhos[i].vivo;
-    for (const [ev, e] of [["pointerenter", 0.9], ["pointerleave", 0], ["focus", 0.9], ["blur", 0]]) el.addEventListener(ev, () => { v.e = e; });
-  });
-  return () => { po.parar(); vivos.forEach((v) => v.parar()); };
+  lugar.addEventListener("click", () => ir((Number(saguao.dataset.ato) + 1) % 3));
+  saguao.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") palco?.olhar(e.clientX / window.innerWidth - 0.5, e.clientY / window.innerHeight - 0.5); });
+
+  return () => { clearTimeout(id); palco?.parar(); [pano, ...fundos].forEach((v) => v.parar()); };
 }

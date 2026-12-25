@@ -10,9 +10,9 @@ import { QUADRO_DA_ROTA } from "./cenas/quadros.js";
 
 const ROTAS = {
   "": { titulo: "Foyer", carregar: () => import("./cenas/foyer.js") },
-  partitura: { titulo: "Partitura da Reação", curto: "Partitura", carregar: () => import("./cenas/partitura.js") },
-  danca: { titulo: "Dança do Equilíbrio", curto: "Dança", carregar: () => import("./cenas/danca.js") },
-  teatro: { titulo: "As Testemunhas do Frio", curto: "Testemunhas", carregar: () => import("./cenas/teatro.js") },
+  partitura: { titulo: "Partitura da Reação", curto: "Partitura", cartela: ["I", "Se duas reações produzem a mesma quantidade no final, elas foram igualmente rápidas?"], carregar: () => import("./cenas/partitura.js") },
+  danca: { titulo: "Dança do Equilíbrio", curto: "Dança", cartela: ["II", "Como as quantidades podem ficar constantes se as transformações continuam?"], carregar: () => import("./cenas/danca.js") },
+  teatro: { titulo: "As Testemunhas do Frio", curto: "Testemunhas", cartela: ["III", "A colher de metal parece mais fria. Isso prova que ela está a uma temperatura mais baixa?"], carregar: () => import("./cenas/teatro.js") },
   epilogo: { titulo: "Epílogo", carregar: () => import("./cenas/epilogo.js") },
   caderno: { titulo: "Caderno da visita", carregar: () => import("./cenas/caderno.js") },
   sobre: { titulo: "Sobre a exposição", carregar: () => import("./cenas/sobre.js") },
@@ -112,7 +112,7 @@ function pintarFundo(rota) {
   fundo?.parar();
   fundo?.el.remove();
   const q = QUADRO_DA_ROTA[rota];
-  fundo = q ? luzViva(q, { classe: "quadro-sala", escala: 0.66 }) : null;
+  fundo = q ? luzViva(q, { classe: "quadro-sala", escala: 0.4 }) : null;
   if (fundo) topo.before(fundo.el);
   recuar();
 }
@@ -147,17 +147,31 @@ function naoPerderToques(corte) {
  */
 async function cortar(de, para, trocarCena) {
   if (!document.startViewTransition || movimentoReduzido() || document.hidden) return trocarCena();
-  const vao = (r) => document.querySelector(`.porta-${r} .vao`);
+  const vao = () => document.querySelector(".saguao-fundos");
   const marcar = (el) => { if (el) el.style.viewTransitionName = "quadro"; };
-  if (de === "foyer") marcar(vao(para));
+  if (de === "foyer") marcar(vao());
   const corte = document.startViewTransition(() => {
     trocarCena();
-    if (para === "foyer") marcar(vao(de));
+    if (para === "foyer") marcar(vao());
   });
   corte.ready.catch(() => {}); // outra troca chegou antes: esta só perde a animação
   const soltar = naoPerderToques(corte);
-  corte.finished.catch(() => {}).then(() => { const v = vao(de); if (v) v.style.viewTransitionName = ""; soltar(); });
+  corte.finished.catch(() => {}).then(() => { const v = vao(); if (v) v.style.viewTransitionName = ""; soltar(); });
   await corte.updateCallbackDone;
+}
+
+/** A cartela anuncia a sala no escuro, enquanto o palco se monta atrás. Qualquer gesto apressa. */
+let tirarCartela = () => {};
+function anunciarSala(def) {
+  tirarCartela();
+  if (!def.cartela || movimentoReduzido() || document.hidden) return;
+  const el = h("div", { class: "cartela", "aria-hidden": "true" }, h("span", {}, def.cartela[0]), h("strong", {}, def.titulo), h("em", {}, def.cartela[1]));
+  const gestos = ["pointerdown", "keydown", "wheel"];
+  const pressa = () => { el.classList.add("pressa"); setTimeout(tirarCartela, 480); };
+  const fim = setTimeout(() => tirarCartela(), 3450);
+  tirarCartela = () => { clearTimeout(fim); gestos.forEach((g) => window.removeEventListener(g, pressa, true)); el.remove(); tirarCartela = () => {}; };
+  gestos.forEach((g) => window.addEventListener(g, pressa, { capture: true, passive: true }));
+  document.body.append(el);
 }
 
 /** As luzes sobem uma vez a cada troca de sala; a classe sai sozinha. */
@@ -196,7 +210,8 @@ function encenar(rota, def, modulo, foco) {
   const chave = ROTAS[rota] ? rota : "";
   const mudou = document.body.dataset.rota !== (chave || "foyer");
   document.body.dataset.rota = chave || "foyer";
-  document.body.classList.remove("em-cena");
+  document.body.classList.remove("em-cena", "ampliado");
+  if (mudou) anunciarSala(def);
   if (mudou) pintarFundo(chave);
   document.title = chave ? `${def.titulo} | Ciência em Cena` : "Ciência em Cena";
   marcarCorpo();
@@ -208,6 +223,8 @@ function encenar(rota, def, modulo, foco) {
     parte: parteDoLink(),
     atualizarTopo: () => cabecalho(chave),
     aoAjustar: (f) => ouvintes.add(f),
+    /** A própria sala mudou um ajuste: avisa a casca e as cenas. */
+    ajustar: (o) => { marcarCorpo(); cabecalho(chave); fundo?.acertar(); ouvintes.forEach((f) => f(o)); },
   }) ?? null;
   if (foco) {
     entrarEmCena();

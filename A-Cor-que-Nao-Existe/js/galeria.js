@@ -15,8 +15,8 @@
   const guardar = () => gravar(PROG, JSON.stringify(feito));
 
   /* ---------- estado ---------- */
-  const palco = new Palco($('luz'), $('vidro'));
-  let i = -1, f = null, est = null, enc = [], med = null, notas = [], quadro = null, sel = 0, sobre = -1, arrasto = null, dicas = 0, mostrou = false, entregue = false, tween = null, t = 0, frente = 1e6, sujoLuz = false, sujoQuadro = false, caixas = null, pediu = 0;
+  const palco = new Palco($('luz'), $('vidro')); palco.aoVoltar = () => { sujoLuz = true; pedir(); };
+  let i = -1, f = null, est = null, enc = [], med = null, notas = [], quadro = null, sel = 0, sobre = -1, arrasto = null, dicas = 0, mostrou = false, entregue = false, tween = null, t = 0, frente = 1e6, sujoLuz = false, sujoQuadro = false, caixas = null, pediu = 0, crista = 0.5;
   const nota = () => notas.length ? Math.min(...notas) : 0;
 
   /* ---------- controles ---------- */
@@ -53,12 +53,17 @@
   }
   const ajustar = () => { for (const k in campos) campos[k].ajustar(); };
   function escolher(n) { sel = n; ajustar(); pedir(); }
-  function mexeu() { if (entregue) return; ajustar(); sujoLuz = true; pedir(); }
+  let boa = null; // última posição sem peças encavaladas
+  function mexeu() {
+    if (entregue) return; const p = est.pecas[sel];
+    if (p.livre) { if (!F.acomodar(f, est, sel) && boa && boa.n === sel) Object.assign(p, boa.p); boa = { n: sel, p: { x: p.x, y: p.y, ang: p.ang } }; }
+    ajustar(); sujoLuz = true; pedir(); }
 
   /* ---------- luz ---------- */
   function tracar() {
-    palco.limpar(); sujoLuz = false; sujoQuadro = true;
-    med = F.medir(f, est, (q, b, s) => palco.fita(...s.slice(0, 8), s[8], s[9], s[10] - F.recuo(q), s[11] - F.recuo(q), s[12], s[13], b.cor));
+    palco.limpar(); sujoLuz = false; sujoQuadro = true; const faces = O.brilhoNasFaces();
+    med = F.medir(f, est, (q, b, s) => { const r = F.recuo(q); palco.fita(...s.slice(0, 10), s[10] - r, s[11] - r, s[12], s[13], b.cor); if (s[10] > 0 && f.feixes[0].larg < 9) faces.juntar((s[0] + s[2]) / 2, (s[1] + s[3]) / 2, s[10] - r, s[12], b.cor); });
+    faces.acender(palco, f.feixes[0].larg);
     notas = F.conferir(f, med, enc); medirCaixas(); facho(); mostrarNota();
   }
   /* Da fenda ao quadro: um facho com a soma das cores que entraram. */
@@ -76,7 +81,7 @@
   function montarMedidores() { $('jogo').classList.toggle('tres', f.fendas.length > 1); $('medidores').innerHTML = f.fendas.map((_, k) => `<div class="medidor"><span>${f.fendas.length > 1 ? PARTES[k] : f.contraste ? 'Figura visível' : 'Semelhança'}</span><output></output><div class="trilho"><i></i></div></div>`).join(''); }
   let passou = false, suposto = false; // suposto: a resposta mostra outra luz no quadro, então a mesa escurece
   function mostrarNota() {
-    $('medidores').querySelectorAll('.medidor').forEach((e, k) => { const v = Math.round(notas[k] * 100); e.querySelector('output').textContent = `${v}%`; e.querySelector('i').style.transform = `scaleX(${v / 100})`; });
+    $('medidores').querySelectorAll('.medidor').forEach((e, k) => { const v = Math.round(notas[k] * 100); e.querySelector('output').textContent = `${v}%`; e.querySelector('i').style.transform = `scaleX(${v / 100})`; e.classList.toggle('fino95', v >= F.CAPRICHO * 100); });
     const ok = nota() >= F.APROVA; $('entregar').disabled = !ok; $('entregar').textContent = ok ? 'Entregar o quadro' : 'Meta: 80%';
     if (ok !== passou) { passou = ok; if (ok) $('aviso').textContent = 'A luz já serve. Você pode entregar o quadro ou melhorar o ajuste.'; }
     desenharEspectro();
@@ -100,7 +105,7 @@
     // parede com as fendas
     const x0 = P(F.PAREDE, 0)[0], esp = Math.max(6, 12 * e); let y = P(0, -20)[1]; const fimY = P(0, F.A + 10)[1];
     for (const z of [...f.fendas, null]) { const a = z ? P(0, z.y - z.h / 2)[1] : fimY; g.fillStyle = '#2b2b28'; g.fillRect(x0, y, esp, a - y); g.strokeStyle = '#6d6c64'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, y, esp - 1, a - y); if (z) { const b = P(0, z.y + z.h / 2)[1]; g.fillStyle = '#fff'; g.fillRect(x0 - 5, a - 2, esp + 5, 2); g.fillRect(x0 - 5, b, esp + 5, 2); y = b; } }
-    if (f.fendas.length > 1) ['vermelho', 'verde', 'azul'].forEach((s, n) => escreve(s, x0 - 12, P(0, f.fendas[n].y)[1], 'right')); else escreve('fenda', x0 - 12, P(0, f.fendas[0].y - f.fendas[0].h / 2 - 16)[1], 'right');
+    if (f.fendas.length > 1) { const ys = f.fendas.map((z) => P(0, z.y)[1]), vao = 15; ys[0] = Math.min(ys[0], ys[1] - vao); ys[2] = Math.max(ys[2], ys[1] + vao); ['vermelho', 'verde', 'azul'].forEach((s, n) => escreve(s, x0 - 12, ys[n], 'right')); } else escreve('fenda', x0 - 12, P(0, f.fendas[0].y - f.fendas[0].h / 2 - 16)[1], 'right');
     for (const c of med.corpos) {
       if (c.parede) continue; const p = c.pts.map((q) => P(...q));
       if (c.bloco) { caminho(p); g.fillStyle = '#1d1d1b'; g.fill(); g.strokeStyle = '#6d6c64'; g.lineWidth = 1; g.stroke(); continue; }
@@ -120,7 +125,7 @@
       else if (f.pecas.length > 1 && f.pecas.filter((v) => v.tipo === q.tipo).length > 1) { const a = q.tipo === 'prisma' ? [mx, my] : [mx - Math.sin(q.ang * RAD) * 24 * Math.max(0.8, e), my + Math.cos(q.ang * RAD) * 24 * Math.max(0.8, e)]; escreve(String(c.i + 1), ...a, 'center', `italic 500 ${Math.max(17, 24 * e)}px "Cormorant Garamond", serif`); }
     }
     if (f.movel) { // lanterna, com a seta do movimento e as cristas que ela solta
-      const q = f.feixes[0], a = q.ang * RAD, [x, yy] = P(q.x, q.y), b = est.beta, dir = -Math.sign(b), cs = Math.cos(a), sn = Math.sin(a), passo = 26 * Math.sqrt((1 + b) / (1 - b)) * e, fase = parado() ? 0.5 : t * 1.6 % 1;
+      const q = f.feixes[0], a = q.ang * RAD, [x, yy] = P(q.x, q.y), b = est.beta, dir = -Math.sign(b), cs = Math.cos(a), sn = Math.sin(a), passo = 26 * O.doppler(1, b) * e, fase = parado() ? 0.5 : crista;
       g.strokeStyle = 'rgb(255 255 255 / .75)'; g.lineWidth = 1.6; for (let n = 0; n < 5; n++) { const d = (n + fase) * passo + 16 * e; g.globalAlpha = 1 - (n + fase) / 5; g.beginPath(); g.moveTo(x + cs * d - sn * 13 * e, yy + sn * d + cs * 13 * e); g.lineTo(x + cs * d + sn * 13 * e, yy + sn * d - cs * 13 * e); g.stroke(); } g.globalAlpha = 1;
       g.fillStyle = '#e9e6dd'; g.beginPath(); g.arc(x, yy, 12 * Math.max(0.7, e), 0, VOLTA); g.fill(); g.fillStyle = '#1f7a3c'; g.beginPath(); g.arc(x, yy, 7 * Math.max(0.7, e), 0, VOLTA); g.fill();
       if (b) { const L = (34 + Math.abs(b) * 200) * e, u = [x - sn * -26 * e, yy + cs * -26 * e], v = [u[0] + cs * dir * L, u[1] + sn * dir * L]; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(...u); g.lineTo(...v); for (const s of [-1, 1]) { g.moveTo(...v); g.lineTo(v[0] - (cs * dir * 9 - s * sn * 6), v[1] - (sn * dir * 9 + s * cs * 6)); } g.stroke(); }
@@ -134,7 +139,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pedir(); });
   function laco(agora) {
     if (document.hidden || !f) { rodando = false; return; }
-    if (agora - ultimo < 1500) palco.ritmo(agora - ultimo); const dt = Math.max(0, Math.min(60, agora - ultimo)) / 1000; ultimo = agora; sujo = false; if (!parado()) t += dt;
+    if (agora - ultimo < 1500) palco.ritmo(agora - ultimo); const dt = Math.max(0, Math.min(60, agora - ultimo)) / 1000; ultimo = agora; sujo = false; if (!parado()) { t += dt; if (f.movel) crista = (crista + dt * 1.6 / O.doppler(1, est.beta)) % 1; }
     if (tween) { tween.t += dt; const u = parado() ? 1 : Math.min(1, tween.t / 1.8), s = suave(u); est.beta = tween.de.beta + (tween.para.beta - tween.de.beta) * s; est.pecas.forEach((p, n) => { const a = tween.de.pecas[n], b = tween.para.pecas[n]; for (const k of ['x', 'y', 'conc']) if (k in a) p[k] = a[k] + (b[k] - a[k]) * s; p.ang = a.ang + volta180(b.ang - a.ang) * s; if (p.corante) p.corante = u > 0.5 ? b.corante : a.corante; }); if (u >= 1) tween = null; ajustar(); sujoLuz = true; }
     frente = parado() ? 1e6 : Math.min(1e6, frente + dt * (frente > 3600 ? 1e6 : 1300)); enquadrar();
     if (sujoLuz) tracar(); if (sujoQuadro && !entregue && frente > 1250) { sujoQuadro = false; pintarQuadro(); }
@@ -159,11 +164,11 @@
   });
   const soltar = () => { arrasto = null; }; vidro.addEventListener('pointerup', soltar); vidro.addEventListener('pointercancel', soltar);
   vidro.addEventListener('touchstart', (e) => { if (achar(onde(e.touches[0]))) e.preventDefault(); }, { passive: false });
-  vidro.addEventListener('wheel', (e) => { const q = achar(onde(e)); if (!q) return; e.preventDefault(); tween = null; escolher(q.n); est.pecas[q.n].ang += Math.sign(e.deltaY) * (e.shiftKey ? 0.1 : 0.5); mexeu(); }, { passive: false });
+  vidro.addEventListener('wheel', (e) => { const q = achar(onde(e)); if (!q) return; e.preventDefault(); tween = null; escolher(q.n); est.pecas[q.n].ang += O.passoRoda(e) * (e.shiftKey ? 0.1 : 0.5); mexeu(); }, { passive: false });
 
   /* ---------- fases ---------- */
   async function abrir(n, focar = true) {
-    i = n; f = F.FASES[n]; est = F.inicio(f); enc = F.encomenda(f); sel = 0; sobre = -1; arrasto = tween = null; dicas = 0; mostrou = entregue = passou = false; quadro = null; frente = parado() ? 1e6 : 0; Glossario.fechar();
+    i = n; f = F.FASES[n]; est = F.inicio(f); boa = null; enc = F.encomenda(f); sel = 0; sobre = -1; arrasto = tween = null; dicas = 0; mostrou = entregue = passou = false; quadro = null; frente = parado() ? 1e6 : 0; Glossario.fechar();
     corpo.dataset.tela = 'jogo'; $('galeria').hidden = true; $('jogo').hidden = false; $('jogo').classList.remove('entregue'); $('final').hidden = true; $('seguir').hidden = true; document.querySelector('.lado').append($('seguir')); suposto = false; $('espera').hidden = false;
     $('conta').textContent = `Quadro ${n + 1} de ${F.FASES.length}`; $('nome').textContent = f.nome; $('pedido').innerHTML = Glossario.marcar(f.pedido); $('dica').hidden = true; $('pedir-dica').textContent = 'Dica'; $('pedir-dica').disabled = false;
     $('legenda-espectro').textContent = f.contraste ? 'a luz que entra na fenda' : 'cheio: luz que entra; linha: encomenda'; vidro.setAttribute('aria-label', `Mesa de luz com ${f.pecas.map((p) => NOMES[p.tipo].toLowerCase()).join(' e ')}. Use os controles abaixo para mover pelo teclado.`);
@@ -180,7 +185,7 @@
     if (dicas < f.dicas.length) { $('dica').textContent = f.dicas[dicas++]; $('dica').hidden = false; if (dicas === f.dicas.length) $('pedir-dica').textContent = 'Ver uma solução'; return; }
     mostrou = true; const de = { beta: est.beta, pecas: est.pecas.map((p) => ({ ...p })) }; tween = { t: 0, de, para: F.resolver(f) }; $('dica').textContent = 'Esta é uma solução possível. Mexa a partir dela e veja o que muda.'; pedir();
   });
-  $('refazer').addEventListener('click', () => { tween = null; est = F.inicio(f); mexeu(); });
+  $('refazer').addEventListener('click', () => { tween = null; est = F.inicio(f); boa = null; mexeu(); });
   $('entregar').addEventListener('click', entregar);
 
   /* ---------- entrega ---------- */

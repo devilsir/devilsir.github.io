@@ -1,5 +1,6 @@
 import {alt as descricaoObra,moldura} from './cena.mjs'
 import {botao,icone} from './icones.mjs'
+import {cores} from './conteudo.mjs'
 
 const detalhes=[
   [.15,.59,3.1,'Da varanda','Siga o vermelho do tecido até a multidão que desce para o cais.'],
@@ -19,12 +20,13 @@ export function galeria(reduzido){
     <aside class="detalhe" hidden aria-live="polite"></aside>
     <div class="botoesArte">
     ${botao('afastar','','minus','','Diminuir ampliação')}${botao('enquadrar','','full','','Ver a obra inteira')}${botao('aproximar','','plus','','Aumentar ampliação')}
-    ${botao('percurso','Percorrer a obra','passeio')}
+    <div class="roteiros">${botao('percurso','Percorrer a obra','passeio')}${botao('quimica','Química das cores','paleta')}</div>
     <div class="passagem" hidden>${botao('anterior','','back','','Detalhe anterior')}<span></span>${botao('seguinte','','arrow','','Próximo detalhe')}</div></div>`
   document.body.append(vista)
   moldura('#vista canvas')
   const el=s=>vista.querySelector(s),janela=el('.janelaArte'),arte=el('.inteiro')
   const limite=(x,a,b)=>Math.min(b,Math.max(a,x))
+  let rota=detalhes
   let escala=1,x=.5,y=.5,i=-1,base,larg,alt,anterior,largJanela,altJanela
   function posicionar(animar=false){
     const w=janela.clientWidth,h=janela.clientHeight
@@ -46,13 +48,13 @@ export function galeria(reduzido){
   function mostrar(n){
     i=n
     el('.detalhe').hidden=el('.passagem').hidden=i<0
-    el('[data-a=percurso]').hidden=i>=0
+    el('.roteiros').hidden=i>=0
     vista.classList.toggle('passeando',i>=0)
     if(i>=0){
-      const [cx,cy,k,titulo,descricao]=detalhes[i]
-      el('.detalhe').innerHTML=`<h2>${titulo}</h2><p>${descricao}</p>`
-      el('.passagem span').textContent=(i+1)+' / '+detalhes.length
-      const fim=i===detalhes.length-1,b=el('[data-a=seguinte]')
+      const quimica=rota===cores,[cx,cy,k,titulo]=rota[i],descricao=rota[i].at(-1)
+      el('.detalhe').innerHTML=quimica?`<div class="pigmento" style="--cor:${rota[i][5]}"><i></i><div><h2>${titulo}</h2><b>${rota[i][4]}</b></div></div><p>${descricao}</p><p class="ressalva">Pigmentos possíveis para uma obra fictícia. No museu, espectroscopia Raman e fluorescência de raios X confirmariam.</p>`:`<h2>${titulo}</h2><p>${descricao}</p>`
+      el('.passagem span').textContent=(i+1)+' / '+rota.length
+      const fim=i===rota.length-1,b=el('[data-a=seguinte]')
       b.innerHTML=icone(fim?'check':'arrow')
       b.title=fim?'Concluir percurso':'Próximo detalhe'
       b.setAttribute('aria-label',b.title)
@@ -71,10 +73,12 @@ export function galeria(reduzido){
     if(a==='voltar')vista.close()
     if(a==='enquadrar')mostrar(-1)
     if(a==='afastar'||a==='aproximar')ampliar(escala*(a==='afastar'?1/1.5:1.5))
-    if(['percurso','anterior','seguinte'].includes(a)){
-      mostrar(a==='percurso'?0:a==='anterior'?i-1:i===detalhes.length-1?-1:i+1)
-      if(i<0)el('[data-a=percurso]').focus({preventScroll:true})
-      else if(a==='percurso')el('[data-a=seguinte]').focus({preventScroll:true})
+    const comeca=a==='percurso'||a==='quimica'
+    if(comeca)rota=a==='quimica'?cores:detalhes
+    if(comeca||['anterior','seguinte'].includes(a)){
+      mostrar(comeca?0:a==='anterior'?i-1:i===rota.length-1?-1:i+1)
+      if(i<0)el(rota===cores?'[data-a=quimica]':'[data-a=percurso]').focus({preventScroll:true})
+      else if(comeca)el('[data-a=seguinte]').focus({preventScroll:true})
     }
   }
   vista.onkeydown=e=>{

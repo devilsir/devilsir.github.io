@@ -12,7 +12,8 @@
     desvio60: ['Por que 60°?', 'É uma combinação do formato do prisma, um triângulo de lados iguais, com este vidro, o N‑SF10. Em outro vidro, o desvio seria outro: num vidro comum, perto de 39°.'],
     espelho: ['Espelho', 'Devolve a luz com o mesmo ângulo em que ela chega. Se você gira o espelho 1 grau, o feixe gira 2. Por isso um ajuste pequeno leva a luz longe.'],
     monocromador: ['Monocromador', 'Aparelho que separa a luz em cores e deixa passar só uma faixa estreita por uma fenda. Laboratórios usam isso para descobrir como um material responde a cada cor.'],
-    reflexos: ['Reflexos fracos', 'Toda vez que a luz encontra uma face de vidro, uma parte passa e outra volta, como quando você se vê numa vitrine. Aqui, cada encontro devolve mais ou menos um décimo da luz.'],
+    reflexos: ['Reflexos fracos', 'Toda vez que a luz encontra uma face de vidro, uma parte passa e outra volta, como quando você se vê numa vitrine. Aqui, a primeira face devolve mais ou menos um oitavo da luz; as seguintes, menos.'],
+    polarizacao: ['Polarização', 'A onda de luz vibra de lado, em todas as direções. Numa face inclinada, o vidro devolve bem mais um tipo de vibração do que o outro. O que passa já saiu peneirado, e as faces seguintes devolvem cada vez menos. Óculos polarizados usam isso para tirar o reflexo da água.'],
     total: ['Reflexão total', 'Quando a luz tenta sair do vidro muito inclinada, ela não consegue: volta inteira para dentro. É assim que uma fibra óptica conduz a luz.'],
     equilibrio: ['Em equilíbrio', 'Com todas as faixas em quantidades parecidas, vemos branco. Se uma delas falta, o que sobra ganha cor: sem o azul, por exemplo, a luz fica amarelada.'],
     refracao: ['Refração', 'É a mudança de direção da luz ao passar de um material para outro, como do ar para o vidro. Por causa dela, um canudo parece quebrado dentro do copo.'],
@@ -53,7 +54,7 @@
     telasrgb: ['sRGB', 'O padrão que diz que cor a tela deve mostrar para cada trio de números RGB. Quase toda tela e página da web usa esse padrão.'],
     especular: ['Brilho especular', 'O reflexo de espelho, como o ponto de luz numa superfície envernizada. Ele tem a cor da lâmpada, não a do objeto.'],
     fluorescencia: ['Fluorescência', 'Alguns materiais absorvem luz de uma cor e devolvem de outra, como a tinta de marca‑texto. Por isso parecem brilhar.'],
-    lanterna: ['Lanterna', 'A luz escolhida cai só no círculo. Fora dele, o quadro continua sob a branca de referência. Assim dá para comparar as duas luzes na mesma pintura.']
+    lanterna: ['Lanterna', 'A luz escolhida cai só no círculo. Fora dele, o quadro continua sob a branca de referência. Assim dá para comparar as duas luzes na mesma pintura. É um recurso da obra: numa sala de verdade, as duas luzes se somariam dentro do círculo.']
   };
   const ajuda = (id) => `<button type="button" class="q" data-q="${id}" aria-label="O que é: ${TERMOS[id][0]}" aria-expanded="false">?</button>`;
   const marcar = (t) => t.replace(/\[\[(\w+)\|([^\]]+)\]\]/g, (_, id, txt) => {

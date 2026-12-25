@@ -3,7 +3,7 @@
 @font-face { font-family: Manrope; src: url('../assets/fontes/manrope-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
 :root { --noite: #0a0a09; --giz: #f0eee8; --giz-2: #c2c0b8; --giz-3: #96948c; --fio: #3c3c38; --titulo: 'Cormorant Garamond', Georgia, serif; --corpo: Manrope, system-ui, 'Segoe UI', sans-serif; color-scheme: dark; }
 * { box-sizing: border-box; margin: 0; } [hidden] { display: none !important; }
-html, body { height: 100%; } body { background: var(--noite); color: var(--giz); font: 400 15.5px/1.5 var(--corpo); overflow: hidden; }
+html, body { height: 100%; } body { background: var(--noite); color: var(--giz); font: 400 15.5px/1.5 var(--corpo); word-spacing: .1em; overflow: hidden; }
 button, input { font: inherit; color: inherit; } button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--giz); outline-offset: 3px; border-radius: 2px; } h2:focus { outline: none; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -39,6 +39,7 @@ body:not(.reduzido) .parede li { animation: surgir .9s cubic-bezier(.2,0,.1,1) b
 .ficha { display: grid; grid-template-columns: 104px 1fr; gap: 18px; width: 100%; max-width: 430px; align-items: start; } .ficha figure { display: grid; gap: 6px; } .ficha figure canvas { width: 100%; aspect-ratio: 4 / 5; display: block; box-shadow: 0 0 0 1px #55554e; } figcaption { font-size: 13px; color: var(--giz-2); }
 .medidor { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 14px; } .medidor + .medidor { margin-top: 3px; } .medidor span { color: var(--giz-2); } .medidor output { font-weight: 600; font-variant-numeric: tabular-nums; }
 .trilho { position: relative; grid-column: 1 / -1; height: 5px; background: #33332f; } .trilho i { position: absolute; inset: 0; background: var(--giz); transform-origin: left; transform: scaleX(0); } .trilho::after { content: ''; position: absolute; left: 80%; top: -4px; width: 2px; height: 13px; background: #fff; box-shadow: 0 0 0 2px var(--noite); }
+.trilho::before { content: ''; position: absolute; z-index: 1; left: 95%; top: -2px; width: 9px; height: 9px; margin-left: -4px; border: 1px solid #a5a399; border-radius: 50%; background: var(--noite); transition: background .3s, box-shadow .3s; } .fino95 .trilho::before { background: #fff; border-color: #fff; box-shadow: 0 0 10px 2px rgb(255 248 228 / .7); } /* a marca do ajuste fino */
 #espectro { display: block; width: 100%; height: 62px; margin-top: 12px; border-bottom: 1px solid #55554e; } .legenda-espectro { margin-top: 5px; font-size: 13px; color: var(--giz-3); } .tres #espectro { height: 44px; margin-top: 8px; }
 :is(#entregar, #seguir) { width: 100%; max-width: 430px; min-height: 48px; font-size: 15px; transition: background .4s, color .4s; } .lado > :is(#entregar, #seguir) { justify-self: start; width: calc(100% - 48px); margin-left: max(0px, (100% - 430px) / 2); } /* deixa livre o botão da Central */
 

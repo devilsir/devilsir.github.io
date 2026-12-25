@@ -2,19 +2,25 @@
 // Uso: node tests/capa.mjs
 import { fileURLToPath } from "node:url";
 import { servir } from "./servidor.mjs";
-import { abrirChrome, novaPagina } from "./cdp.mjs";
+import { abrirChrome, novaPagina, dormir } from "./cdp.mjs";
 
 const srv = await servir(0);
 const chrome = await abrirChrome();
 try {
   const p = await novaPagina(chrome, { largura: 1440, altura: 900 });
-  await p.movimento("reduce"); // sem o pano de boca na frente
-  await p.ir(`http://127.0.0.1:${srv.address().port}/`);
+  const raiz = `http://127.0.0.1:${srv.address().port}/`;
+  await p.ir(raiz);
+  await p.js(`sessionStorage.setItem("ciencia-em-cena:pano", "1"), localStorage.setItem("ciencia-em-cena:v1", JSON.stringify({ pref: { movimento: "completo", mudo: true } })), 0`);
+  await p.ir(`${raiz}?capa`);
+  await p.cmd("Page.bringToFront");
   await p.js(`(() => {
     const s = document.createElement("style");
-    s.textContent = "#topo, #rodape, .visita, .convite, .legenda p { display: none !important } .saguao { height: 900px } .cartaz { padding-top: 126px } .cartaz h1 { font-size: 148px } .pergunta-mae { font-size: 36px } .portas { padding-top: 22px } .legenda { padding-top: 14px } .legenda h2 { font-size: 40px }";
+    s.textContent = "#topo, #rodape, .visita, .porta-fio, .legenda { display: none !important } .portas { padding-bottom: 26px !important; justify-items: center } .porta { min-height: 0 !important; opacity: 1 !important } .porta h2 { font-size: 31px; white-space: nowrap } .cartaz h1 { font-size: 150px } .pergunta-mae { font-size: 34px }";
     document.head.append(s);
+    document.querySelector(".porta-danca").focus();
+    document.activeElement.style.outline = "none";
   })()`);
+  await dormir(3900); // os dois bailarinos inteiros, antes da travessia
   await p.foto(fileURLToPath(new URL("../capa.jpg", import.meta.url)), { qualidade: 88 });
 } finally {
   await chrome.fechar();

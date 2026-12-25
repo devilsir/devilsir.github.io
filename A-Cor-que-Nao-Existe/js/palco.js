@@ -14,7 +14,7 @@ uniform float perfil, frente, pulso, tempo, nevoa, ganho;
 float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float r(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
 void main(){
-  float s=abs(vSo.x), o=vSo.y, b=1.-pow(min(s,1.),perfil); b*=b;
+  float s=abs(vSo.x), o=vSo.y, b=1.-pow(min(s,1.),perfil); b*=b; if(s>1.5) b=pow(max(0.,3.-s),3.); // de 2 a 3: brilho macio
   float falta=frente-o, aceso=smoothstep(0.,70.,falta), cabeca=1.6*exp(-pow((falta-60.)/55.,2.));
   float fase=fract((o-tempo*260.)/430.)-.5, p=1.+pulso*(1.5*exp(-pow(fase*430./30.,2.))-.12);
   vec2 q=vPos*.0052; float n=r(q+vec2(tempo*.05,-tempo*.03))*.62+r(q*2.7-vec2(tempo*.07,tempo*.02))*.38;
@@ -39,7 +39,7 @@ void main(){
   class Palco {
     constructor(luz, vidro) {
       this.luz = luz; this.vidro = vidro; this.g2 = vidro.getContext('2d');
-      this.qualidade = 1; this.lentos = 0;
+      this.qualidade = 1; this.lentos = this.leves = 0; this.espera = 120;
       this.dados = new Float32Array(7 * 6 * 4096); this.n = 0;
       this.cam = { x: 800, y: 450, e: 1, w: 0 };
       this.uni = { perfil: 4, frente: 1e6, pulso: 0, tempo: 0, nevoa: 1, ganho: 1, expo: 2.1 };
@@ -47,12 +47,12 @@ void main(){
       if (gl && gl.getExtension('EXT_color_buffer_float')) this.montar(); else { this.gl = null; this.c2 = luz.getContext('2d'); }
       if (!this.gl && !this.c2) { const c = luz.cloneNode(); luz.replaceWith(c); this.luz = c; this.c2 = c.getContext('2d'); }
       this.luz.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.perdido = true; });
-      this.luz.addEventListener('webglcontextrestored', () => { this.perdido = false; this.montar(); this.medir(); });
+      this.luz.addEventListener('webglcontextrestored', () => { this.perdido = false; this.montar(); this.medir(); this.aoVoltar?.(); });
     }
     programa(v, f) {
       const gl = this.gl, p = gl.createProgram();
       for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); }
-      gl.linkProgram(p); return p;
+      gl.linkProgram(p); p.lugar = {}; return p; // `lugar`: endereço de cada uniforme, perguntado à placa uma vez só
     }
     montar() {
       const gl = this.gl;
@@ -81,16 +81,24 @@ void main(){
         this.alvos = [this.alvo(l, a), this.alvo(...q(4)), this.alvo(...q(4)), this.alvo(...q(14)), this.alvo(...q(14))];
       }
     }
-    /* Máquina sem placa de vídeo: baixa a resolução da luz em vez de engasgar. */
+    /* Máquina lenta: baixa a resolução da luz em vez de engasgar. Um engasgo passageiro (aba atrás de outra, pintura em
+       andamento) não condena a visita: com folga, a resolução volta, e cada recaída dobra a espera até a próxima tentativa. */
     ritmo(ms) {
       this.lentos = ms > 48 ? this.lentos + 1 : Math.max(0, this.lentos - 0.5);
-      if (this.lentos > 14 && this.qualidade > 0.3) { this.qualidade *= 0.66; this.lentos = 0; this.medir(); }
+      this.leves = ms < 24 ? this.leves + 1 : Math.max(0, this.leves - 6);
+      if (this.lentos > 14 && this.qualidade > 0.3) { this.qualidade *= 0.66; this.lentos = this.leves = 0; if (this.subiu) { this.espera *= 2; this.subiu = false; } this.medir(); }
+      else if (this.qualidade < 1 && this.leves > this.espera) { this.qualidade = Math.min(1, this.qualidade / 0.66 + 1e-6); this.leves = 0; this.subiu = true; this.medir(); }
     }
     /* ---- geometria ---- */
     limpar() { this.n = 0; this.sujo = true; }
     vertice(x, y, s, o, r, g, b) {
       if (this.n * 7 + 7 > this.dados.length) { const d = new Float32Array(this.dados.length * 2); d.set(this.dados); this.dados = d; }
-      this.dados.set([x, y, s, o, r, g, b], this.n++ * 7);
+      const d = this.dados; let i = this.n++ * 7; d[i++] = x; d[i++] = y; d[i++] = s; d[i++] = o; d[i++] = r; d[i++] = g; d[i] = b;
+    }
+    // ponto de luz redondo; `o` diz quando ele acende, como nas fitas. Com `macio`, some aos poucos do centro à borda
+    clarao(x, y, raio, o, r, g, b, N = 18, macio = false) {
+      const m = macio ? 2 : 0;
+      let c = 1, s = 0; for (let i = 1; i <= N; i++) { const a = i / N * 2 * Math.PI, c2 = Math.cos(a), s2 = Math.sin(a); this.vertice(x, y, m, o, r, g, b); this.vertice(x + c * raio, y + s * raio, m + 1, o, r, g, b); this.vertice(x + c2 * raio, y + s2 * raio, m + 1, o, r, g, b); c = c2; s = s2; }
     }
     fita(ax, ay, bx, by, cx, cy, dx, dy, sa, sb, o0, o1, d0, d1, [r, g, b]) { // a,b: início; c,d: fim
       const v = (x, y, s, o, d) => this.vertice(x, y, s, o, r * d, g * d, b * d);
@@ -102,7 +110,7 @@ void main(){
     desenhar() {
       if (this.perdido || !this.L) return;
       if (!this.gl) return this.desenhar2d();
-      const gl = this.gl, { cam, uni, alvos: [hdr, a1, b1, a2, b2] } = this, u = (p, n) => gl.getUniformLocation(p, n);
+      const gl = this.gl, { cam, uni, alvos: [hdr, a1, b1, a2, b2] } = this, u = (p, n) => p.lugar[n] ??= gl.getUniformLocation(p, n);
       gl.bindFramebuffer(gl.FRAMEBUFFER, hdr.f); gl.viewport(0, 0, hdr.l, hdr.a); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       if (this.n) {
         gl.useProgram(this.pLuz); gl.bindVertexArray(this.va); gl.bindBuffer(gl.ARRAY_BUFFER, this.vb);
@@ -126,6 +134,10 @@ void main(){
       for (let i = 0; i + 6 <= this.n; i += 6) {
         const p = (j) => { const o = (i + j) * 7, [x, y] = this.tela(d[o], d[o + 1]); return [x * k, y * k]; }, o = i * 7;
         if (d[o + 3] > this.uni.frente) continue;
+        if (d[o + 2] === 2) continue;
+        if (d[o + 2] === 0 && d[o + 7 + 2] === 1) { // clarão: centro 0, borda 1. São três vértices por triângulo, dois triângulos por vez
+          c.fillStyle = `rgb(${[4, 5, 6].map((j) => Math.min(255, Math.round(d[o + j] * this.uni.ganho * 220))).join(' ')} / ${this.uni.perfil > 8 ? 1 : 0.4})`; for (const j of [0, 3]) { c.beginPath(); c.moveTo(...p(j)); c.lineTo(...p(j + 1)); c.lineTo(...p(j + 2)); c.fill(); } continue;
+        }
         c.fillStyle = `rgb(${[4, 5, 6].map((j) => Math.min(255, Math.round(d[o + j] * this.uni.ganho * 520))).join(' ')})`;
         c.beginPath(); c.moveTo(...p(0)); c.lineTo(...p(1)); c.lineTo(...p(4)); c.lineTo(...p(2)); c.fill();
       }

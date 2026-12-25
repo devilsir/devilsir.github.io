@@ -96,11 +96,16 @@
     return c;
   }
   const recuo = (q) => q.onda ? 0 : Math.cos(q.ang * RAD) < 0 ? 700 : 1800; // a luz branca vem de fora da mesa; a lanterna está nela
+  /* Acomoda uma peça solta entre as outras, os blocos e a parede: dois corpos não ocupam o mesmo lugar. */
+  function acomodar(f, e, n) {
+    const p = e.pecas[n]; if (!p.livre) return true; const cs = corpos(f, e), eu = cs.find((c) => c.i === n), v = O.acomodar(eu.pts, cs.filter((c) => c !== eu).map((c) => c.pts), 3);
+    if (!v) return false; p.x += v[0]; p.y += v[1]; return p.x >= 45 && p.y >= 30 && p.y <= A - 30;
+  }
   const feixe = (q) => ({ x: q.x - Math.cos(q.ang * RAD) * recuo(q), y: q.y - Math.sin(q.ang * RAD) * recuo(q), ang: q.ang * RAD, larg: q.larg });
   /* Faixas de cada fonte: a branca é o D65; a lanterna é uma linha estreita, deslocada pelo efeito Doppler. */
   function faixasDe(q, beta) {
     if (!q.onda) return BRANCAS;
-    const m = O.doppler(q.onda, beta), r = []; for (let i = -6; i <= 6; i++) { const l = m + i / 6 * 2.2 * q.sigma, p = Cor.gau(l, m, q.sigma) / 6; r.push({ l, cor: O.corDe(l).map((v) => v * p * 0.4) }); } return r;
+    const m = O.doppler(q.onda, beta), sg = O.doppler(q.sigma, beta), r = []; for (let i = -6; i <= 6; i++) { const l = m + i / 6 * 2.2 * sg, p = Cor.gau(l, m, sg) / 6; r.push({ l, cor: O.corDe(l).map((v) => v * p * 0.4) }); } return r;
   }
 
   /* Traça tudo. Devolve o espectro que entra em cada fenda; `emitir(feixe, faixa, ...fita)` serve ao desenho. */
@@ -115,7 +120,7 @@
         f.fendas.forEach((z, k) => { const w = Math.min(y1, z.y + z.h / 2) - Math.max(y0, z.y - z.h / 2); if (w > 0) { const v = d1 * w * cos / q.larg; fr[k][i] += v; b.cor.forEach((c, j) => { cor[k][j] += c * v; }); } });
       }));
       fr.forEach((r, k) => {
-        if (q.onda) { const m = O.doppler(q.onda, e.beta), t = r.reduce((s, v) => s + v, 0) / r.length; if (t) for (let i = 0; i < N; i++) entra[k][i] += 100 * t * Cor.gau(INI + i, m, q.sigma); return; }
+        if (q.onda) { const m = O.doppler(q.onda, e.beta), sg = O.doppler(q.sigma, e.beta), t = r.reduce((s, v) => s + v, 0) / r.length; if (t) for (let i = 0; i < N; i++) entra[k][i] += 100 * t * q.sigma / sg * Cor.gau(INI + i, m, sg); return; }
         for (let i = 0, j = 0; i < N; i++) { const l = INI + i; if (l < 410 || l > 704) continue; while (j < bandas.length - 2 && bandas[j + 1].l < l) j++; const a = bandas[j], b = bandas[j + 1], u = Math.max(0, Math.min(1, (l - a.l) / (b.l - a.l))); entra[k][i] += DadosCIE.d65[i] * (r[j] + (r[j + 1] - r[j]) * u); }
       });
     }
@@ -148,5 +153,5 @@
   }
   const APROVA = 0.8, CAPRICHO = 0.95;
 
-  raiz.Fases = { FASES, L, A, PAREDE, APROVA, CAPRICHO, inicio, resolver, corpos, feixe, recuo, medir, acender, encomenda, conferir, contraste, assinar };
+  raiz.Fases = { FASES, L, A, PAREDE, APROVA, CAPRICHO, inicio, resolver, corpos, acomodar, feixe, recuo, medir, acender, encomenda, conferir, contraste, assinar };
 })(globalThis);

@@ -7,7 +7,7 @@ import * as audio from "../nucleo/audio.js";
 import { MODELO, ENSAIOS, DURACOES, DEPOIMENTO, PERGUNTAS, falaDoToque, CARTOES, TIPOS, CONTRAPROVAS, RESPOSTAS } from "../dados/teatro.js";
 import { Bancada, contato } from "../motores/contato.js";
 import { autoriza, julgar, VEREDITOS } from "../motores/veredito.js";
-import { moldura, encerramento, seletor, laco, levarParaFora, reguaDoTempo, dicaDeGesto } from "./comum.js";
+import { moldura, encerramento, seletor, laco, levarParaFora, passo, reguaDoTempo, dicaDeGesto } from "./comum.js";
 import { arrastar } from "../nucleo/gestos.js";
 import { Cena, Mesa, NOMES } from "./teatro-palco.js";
 
@@ -39,7 +39,11 @@ export function montar(raiz, ctx) {
   const mesa = new Mesa();
   const palco = h("div", { class: "palco-teatro" });
   const dica = dicaDeGesto(ctx);
-  const encenar = (x) => { trocar(palco, x.el); x.lugarDica.append(dica.el); };
+  let emPalco = null;
+  const encenar = (x) => {
+    if (emPalco !== x) { emPalco?.sair(); emPalco = x; trocar(palco, x.el); x.entrar(); }
+    x.lugarDica.append(dica.el);
+  };
   let limpar = () => {};
 
   // ---------- Cena 1: Depoimento ----------
@@ -430,19 +434,19 @@ export function montar(raiz, ctx) {
         aoEscolher: (v) => { ctx.sala.gravar({ veredito: v }); pintarVeredito(v); },
       }),
       julgado,
-      pergunta({
+      passo(3, pergunta({
         texto: "Pense na explicação pela troca de energia. Qual resultado contaria contra ela?", valor: g.contra,
         opcoes: CONTRAPROVAS.map((c) => ({ v: c.id, t: c.texto })),
         aoEscolher: (v) => ctx.sala.gravar({ contra: v }),
         devolutiva: (v) => { const c = CONTRAPROVAS.find((x) => x.id === v); return c && { tom: c.conta ? "sim" : "quase", texto: c.porque }; },
-      }),
-      escrita({ rotulo: "O que faria você mudar o seu veredito?", valor: g.mudaria, linhas: 2, aoMudar: (v) => ctx.sala.gravar({ mudaria: v }) }),
-      versoes(),
-      escrita({
+      })),
+      passo(4, escrita({ rotulo: "O que faria você mudar o seu veredito?", valor: g.mudaria, linhas: 2, aoMudar: (v) => ctx.sala.gravar({ mudaria: v }) })),
+      passo(4, versoes()),
+      passo(4, escrita({
         rotulo: "Que tipo de afirmação cada evidência autoriza?", dica: "Pense no relato, no termômetro e na lente de energia. Em que condições cada um poderia ser contestado?",
         valor: g.filosofia, aoMudar: (v) => ctx.sala.gravar({ filosofia: v }),
-      }),
-      levarParaFora(ctx, {
+      })),
+      passo(4, levarParaFora(ctx, {
         texto: "De manhã, descalço, você pisa no tapete e depois no piso de cerâmica do mesmo quarto. O piso parece muito mais frio. Qual explicação combina com o que o ensaio mostrou?",
         opcoes: [
           { v: "troca", t: "Os dois devem estar a temperaturas parecidas. O pé perde energia mais depressa para a cerâmica" },
@@ -454,13 +458,13 @@ export function montar(raiz, ctx) {
           menos: { tom: "quase", texto: "É a hipótese da geladeira de Nair. Dois objetos que passam a noite no mesmo quarto tendem à mesma temperatura. A sensação muda porque o pé perde energia mais depressa para a cerâmica." },
           aquece: { tom: "quase", texto: "O tapete não produz energia. Ele retira energia do pé mais devagar, e por isso parece mais quente." },
         })[v],
-      }),
-      encerramento({
+      })),
+      passo(4, encerramento({
         nome: "teatro", ctx,
         conclusao: h("div", {},
           h("p", {}, "Parecer mais fria não prova temperatura mais baixa. No caso da peça, as duas colheres marcaram 22 °C antes do toque. No modelo, a pele perdeu energia mais depressa para o metal, e isso acompanha a sensação de Nair."),
           h("p", {}, "O relato autoriza falar da sensação. O termômetro autoriza falar da temperatura onde encostou. A explicação depende do modelo e das condições do contato. Os sentidos informaram algo real. A pergunta é o que eles informam.")),
-      }),
+      })),
       glossario(PALAVRAS));
     if (g.veredito) pintarVeredito(g.veredito); else cena.dizer(falaInicial);
   }
@@ -624,7 +628,8 @@ export function montar(raiz, ctx) {
     aoTrocar: () => { limpar(); limpar = () => {}; },
   });
   moldado.iniciar();
-  return () => { limpar(); moldado.destruir(); };
+  ctx.aoAjustar((o) => { if (o === "movimento") emPalco?.luz.palco?.acertar(); });
+  return () => { limpar(); emPalco?.sair(); moldado.destruir(); };
 }
 
 /** Peças que de fato foram recolhidas, com o que cada uma prova (para a leitura em ordem). */

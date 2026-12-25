@@ -44,7 +44,8 @@ export class Desenho {
   /** Instante da folha debaixo de uma posição da tela. */
   tempoEm(clientX) {
     const b = this.svg.getBoundingClientRect();
-    return Math.min(DURACAO, Math.max(0, ((clientX - b.left - this.l) / (this.W - this.l - this.r)) * DURACAO));
+    const k = b.width / this.W || 1; // a cena ampliada muda o tamanho na tela, não as medidas
+    return Math.min(DURACAO, Math.max(0, (((clientX - b.left) / k - this.l) / (this.W - this.l - this.r)) * DURACAO));
   }
 
   destruir() { this.obs.disconnect(); }
@@ -61,13 +62,14 @@ export class Desenho {
     const { series, grafico, trecho, cego, alcas, janela, solo } = this.opcoes;
     const W = (this.W = Math.round(this.el.clientWidth) || 360);
     const estreito = W < 560;
+    const baixo = window.innerHeight < 860; // em telas de 768 px de altura, tudo tem de caber sem rolar
     this.l = estreito ? 40 : 54;
     this.r = estreito ? 16 : 24;
     this.topo = grafico ? 54 : 34;
-    this.alto = grafico ? (estreito ? 220 : 262) : 0;
+    this.alto = grafico ? (estreito ? 220 : baixo ? 196 : 262) : 0;
     const base = this.topo + this.alto;
     const pautas = grafico ? base + 48 : this.topo + 26;
-    const passo = grafico ? 78 : 104;
+    const passo = grafico ? (baixo ? 70 : 78) : baixo ? 82 : 100;
     const H = pautas + series.length * passo + (grafico ? 8 : 32) + (janela ? 46 : 0);
     const { x, y } = this;
     const resumo = series.map((q) => `${q.nome}: ${passagens(q.pontos).length} notas em 20 segundos`).join("; ");
@@ -160,14 +162,16 @@ export class Desenho {
 
     if (janela) svg.append(this.barraDoTrecho(trecho, H - 24));
     svg.append(this.ondas);
+    const yn0 = grafico ? base : pautas + series.length * passo - 14;
     this.cursor = s("g", { class: "cursor" },
-      s("rect", { x: -46, y: 0, width: 92, height: H, fill: "url(#facho-cursor)", class: "facho-cursor" }),
-      s("path", { d: `M0 ${this.topo - 8} V${H - (janela ? 46 : 8)}` }),
+      s("ellipse", { cx: 0, cy: H / 2, rx: 52, ry: H * 0.62, fill: "url(#facho-cursor)", class: "facho-cursor" }),
+      s("path", { d: `M0 ${this.topo - 8} V${yn0 + 8} M0 ${yn0 + 29} V${Math.max(yn0 + 29, H - (janela ? 46 : 8))}` }), // interrompida onde estão os números do tempo
       (this.rotuloCursor = s("text", { x: 0, y: this.topo - 13, "text-anchor": "middle" })));
     svg.append(this.cursor);
     this.el.replaceChildren(svg);
     this.svg = svg;
     this.mover(this.pos);
+    this.aoDesenhar?.();
     if (foco) svg.querySelector(`[data-${foco[0]}="${foco[1]}"]`)?.focus({ preventScroll: true });
   }
 
@@ -250,6 +254,7 @@ export class Desenho {
 
   mover(t) {
     this.pos = t;
+    this.aoAndar?.();
     if (!this.cursor) return;
     const px = this.x(t);
     this.cursor.setAttribute("transform", `translate(${px} 0)`);
@@ -339,19 +344,21 @@ export class Desenho {
 export class Frascos {
   constructor(series) {
     this.itens = series.map((q) => {
-      const y = (n) => 132 - n * 11;
-      const liquido = s("rect", { x: 11, y: y(10), width: 48, height: 110, class: "liquido" });
-      const gota = s("path", { d: "M35 -12 C40 -4 42 0 42 3 A7 7 0 0 1 28 3 C28 0 30 -4 35 -12Z", class: "gota" });
+      const y = (n) => 206 - n * 19;
+      const liquido = s("rect", { x: 11, y: y(10), width: 66, height: 190, class: "liquido" });
+      const gota = s("path", { d: "M44 -12 C49 -4 51 0 51 3 A7 7 0 0 1 37 3 C37 0 39 -4 44 -12Z", class: "gota" });
+      const dentro = s("rect", { x: 13, y: y(10), width: 62, height: 189, fill: "none" });
       const numero = h("strong", {}, "0");
       return {
-        liquido, gota, numero, n: 0,
+        liquido, gota, numero, dentro, n: 0,
         el: h("div", { class: `frasco ${FORMA[q.id].cls}` },
-          s("svg", { viewBox: "0 0 96 142", "aria-hidden": "true" },
-            s("clipPath", { id: `c-frasco-${q.id}` }, s("path", { d: "M11 8 V124 Q11 132 19 132 H51 Q59 132 59 124 V8Z" })),
+          s("svg", { viewBox: "0 0 112 214", "aria-hidden": "true" },
+            s("clipPath", { id: `c-frasco-${q.id}` }, s("path", { d: "M11 8 V190 Q11 206 27 206 H61 Q77 206 77 190 V8Z" })),
             s("g", { "clip-path": `url(#c-frasco-${q.id})` }, liquido),
-            gota,
-            s("path", { d: "M7 6 H11 V124 Q11 132 19 132 H51 Q59 132 59 124 V6 H63", class: "vidro" }),
-            [2, 4, 6, 8, 10].map((n) => [s("path", { d: `M59 ${y(n)} h-9`, class: "graduacao" }), s("text", { x: 67, y: y(n) + 4, class: "grau" }, n)])),
+            gota, dentro,
+            s("path", { d: "M5 5 Q11 6 11 13 V190 Q11 206 27 206 H61 Q77 206 77 190 V13 Q77 6 83 5", class: "vidro" }),
+            s("path", { d: "M19 18 V178", class: "vidro-luz" }),
+            [2, 4, 6, 8, 10].map((n) => [s("path", { d: `M77 ${y(n)} h-11`, class: "graduacao" }), s("text", { x: 87, y: y(n) + 4, class: "grau" }, n)])),
           h("p", {}, h("span", {}, q.nome), h("span", { class: "frasco-n" }, numero, " mmol"))),
       };
     });
@@ -367,7 +374,7 @@ export class Frascos {
       it.numero.textContent = n;
       it.liquido.style.transform = `scaleY(${n / 10})`;
       if (caiu) {
-        it.gota.style.setProperty("--queda", `${128 - n * 11}px`);
+        it.gota.style.setProperty("--queda", `${202 - n * 19}px`);
         it.gota.classList.remove("cai");
         it.gota.getBoundingClientRect(); // reinicia a animação
         it.gota.classList.add("cai");

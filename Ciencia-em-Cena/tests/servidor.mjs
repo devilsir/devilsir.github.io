@@ -16,6 +16,11 @@ export function servir(porta = 4317) {
   const srv = http.createServer(async (req, res) => {
     try {
       let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+      if (p === "/central-pwa-nav.js") { // fica na raiz da Central, fora desta pasta
+        res.writeHead(200, { "content-type": TIPOS[".js"] });
+        res.end();
+        return;
+      }
       if (p.endsWith("/")) p += "index.html";
       const arq = normalize(join(RAIZ, p));
       if (!arq.startsWith(RAIZ.endsWith(sep) ? RAIZ : RAIZ + sep)) throw new Error("fora da pasta");

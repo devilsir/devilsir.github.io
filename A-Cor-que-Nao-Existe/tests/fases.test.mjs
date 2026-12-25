@@ -34,3 +34,12 @@ test('tríptico: em cada fenda entra a cor do seu quadro', () => {
 test('a dose dita na resposta está certa: 1,3 passa 5% e 2,6 passa 0,25%', () => {
   assert.ok(Math.abs(O.transmitancia(1.3) - 0.05) < 0.001); assert.ok(Math.abs(O.transmitancia(2.6) - 0.0025) < 0.0001);
 });
+test('peças soltas não atravessam as outras nem a parede, e nenhuma solução depende disso', () => {
+  for (const f of F.FASES) { const e = F.resolver(f); f.pecas.forEach((p, i) => { if (!p.livre) return; const { x, y } = e.pecas[i]; assert.ok(F.acomodar(f, e, i)); assert.deepEqual([e.pecas[i].x, e.pecas[i].y], [x, y], `${f.id}, peça ${i + 1}`); }); }
+  const f = fase('vazio'), e = F.inicio(f); Object.assign(e.pecas[0], { x: 600, y: 545 }); assert.ok(F.acomodar(f, e, 0)); assert.ok(Math.hypot(e.pecas[0].x - 600, e.pecas[0].y - 545) > 10);
+  Object.assign(e.pecas[0], { x: 975, y: 300 }); F.acomodar(f, e, 0); assert.ok(e.pecas[0].x < F.PAREDE - 25, `${e.pecas[0].x}`);
+});
+test('a linha da lanterna estica com o Doppler sem ganhar nem perder luz', () => {
+  const f = fase('lua'), e = F.resolver(f), x = F.medir(f, e).entra[0], pico = x.s.indexOf(Math.max(...x.s)) + Cor.INI, meio = x.s.filter((v) => v > Math.max(...x.s) / 2).length;
+  assert.ok(Math.abs(pico - O.doppler(532, 0.19)) <= 1); assert.ok(Math.abs(meio - 2.355 * O.doppler(5, 0.19)) <= 1.5, `${meio}`);
+});

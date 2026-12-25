@@ -8,7 +8,9 @@ Exposição interativa de ciência através da arte, para o Ensino Médio, com u
 | Dança do Equilíbrio | Como as quantidades podem ficar constantes se as transformações continuam? | A travessia e a troca de figurino revelam as trocas que a contagem esconde |
 | As Testemunhas do Frio | A colher de metal parece mais fria. Isso prova que ela está a uma temperatura mais baixa? | O conflito separa sensação, medida e explicação |
 
-No fim há um epílogo curto e um caderno para copiar ou imprimir.
+No fim há um epílogo, em que o elenco volta para agradecer, e um caderno para copiar ou imprimir.
+
+Todos os intérpretes são feitos dos mesmos grãos de luz. O maestro rege os dados, os bailarinos se desfazem e se refazem ao mudar de estado, e a mão de Nair solta centelhas conforme a energia que o modelo calcula.
 
 ## Abrir
 
@@ -25,7 +27,7 @@ Links diretos: `#/partitura`, `#/danca`, `#/teatro`, `#/epilogo`, `#/caderno`, `
 ## Como as salas ensinam
 
 1. **Palpite.** Antes de ouvir, ensaiar ou medir, a pessoa diz o que espera. O app guarda e devolve o palpite depois da observação, sem nota.
-2. **Passos.** Cada parte mostra só o próximo passo, e a lâmpada da parte acende quando todos são feitos.
+2. **Passos.** Cada parte mostra só o próximo passo e o que ele pede. As perguntas dos passos seguintes aparecem quando chega a vez delas. A lâmpada da parte acende quando todos são feitos.
 3. **Evidência.** Nas perguntas da Partitura e da Dança em que o palco resolve a dúvida, a resposta errada traz um botão que volta ao trecho que mostra o porquê.
 4. **Fora do teatro.** Cada sala termina com uma situação nova: comprimido efervescente, garrafa de refrigerante, piso e tapete.
 
@@ -51,7 +53,12 @@ Links diretos: `#/partitura`, `#/danca`, `#/teatro`, `#/epilogo`, `#/caderno`, `
 | | levar o termômetro até uma colher | mede |
 | | segurar uma colher | a mão de Nair fica encostada enquanto a pessoa segura, até 10 s do modelo |
 | | arrastar cartões e linhas | classifica e ordena as evidências |
-| Fundo e foyer | passar o mouse | cordas, seda e calor reagem; os portais têm profundidade |
+| Foyer | passar o mouse ou o foco num nome | os grãos formam o número daquela sala |
+| | tocar no palco | próximo número |
+| Epílogo | tocar no elenco | nova reverência, com aplausos |
+| Fundo | passar o mouse | cordas, seda e calor reagem |
+
+Quando a música ou a dança toca, o painel sai e o palco avança até tomar a tela; na pausa, tudo volta. Quem navega por teclado no painel não o perde.
 
 Uma dica sobre o palco ensina um gesto por vez e some quando ele é feito. Velocidade, repetição e outros ajustes ficam em **Mais opções**. Todo gesto tem outro caminho: pontas, pontos da curva, colheres e puxadores funcionam com teclado, a coreografia pode ser montada por números e o ensaio, por botões. Os gestos estão em `js/nucleo/gestos.js`.
 
@@ -73,14 +80,29 @@ Teste de ponta a ponta, em Chrome ou Edge instalado (Node 22 ou mais novo). Se o
 node tests/navegador.mjs
 ```
 
-Com `--fotos`, o mesmo teste refaz as imagens de `capturas/`. `node tests/capa.mjs` refaz `capa.jpg`.
+Ele tem três partes independentes, que podem rodar ao mesmo tempo em terminais separados: `--so=desktop`, `--so=celular` e `--so=teclado`. Com `--fotos`, o mesmo teste refaz as imagens de `capturas/`. `node tests/capa.mjs` refaz `capa.jpg`.
 
-### O que foi executado em 20/12/2026
+Contraste de cada texto contra o que está de fato atrás dele, com os fundos em movimento. O piso é 4,5 para 1 (3 para 1 em letra grande). Aceita o nome das telas, `--tela=390x844` e `--fotos=pasta`:
 
-- **Motores: 42 testes, todos passaram.** Contagem, ordem e instante das notas, taxas médias, pausa e retomada (também com o relógio do som adiantado ou atrasado em relação à tela), repetição, finais fixos do editor, conservação do total de bailarinos, passagem criada e desfeita à mão, semente do improviso, modelo térmico e regras do veredito.
-- **Navegador: 88 verificações, todas passaram em duas rodadas seguidas**, em Chrome sem janela no Windows. As três salas foram jogadas até o fim em 1440 × 900, com mouse e teclado, e em 390 × 844, com eventos de toque. Os arrastes e o toque longo usam ponteiro real do navegador.
+```powershell
+node tests/contraste.mjs
+```
+
+Ritmo de cada tela na placa de vídeo da máquina (menos de um minuto; aceita o nome das telas e `--tela=1440x900`):
+
+```powershell
+node tests/ritmo.mjs
+```
+
+### O que foi executado em 25/12/2026
+
+- **Motores: 47 testes, todos passaram.** Contagem, ordem e instante das notas, taxas médias, pausa e retomada, repetição, finais fixos do editor, conservação do total de bailarinos, passagem criada e desfeita à mão, semente do improviso, modelo térmico e regras do veredito. Cinco são dos corpos: conta exata de grãos em cada molde, poses sem furos e troca de figurino que não cria nem perde grãos.
+- **Navegador: 90 verificações, todas passaram**, em Chrome sem janela no Windows. As três salas foram jogadas até o fim em 1440 × 900, com mouse e teclado, e em 390 × 844, com eventos de toque. Os arrastes e o toque longo usam ponteiro real do navegador.
+- **Ritmo: cerca de 60 quadros por segundo em todas as telas**, em 1024 × 768 e em 1440 × 900, numa GeForce GT 730. Com a música da Partitura tocando, o app chegou a reduzir um pouco os grãos para manter o ritmo.
+- **Contraste: 640 trechos de texto em 1024 × 768 e 383 em 390 × 844**, todos acima do piso.
+- **Cena parada e computador sem WebGL** foram abertos e conferidos por imagem, sem o roteiro completo.
 - **O celular foi emulado.** Nenhum aparelho físico foi usado.
-- **O som foi conferido pelo agendamento**: quais notas, quantas e quando, e se algo continua soando ao sair da sala. Ninguém avaliou de ouvido o timbre ou o volume.
+- **O som foi conferido pelo agendamento**: quais notas, quantas e quando, e se algo continua soando ao sair da sala. Ninguém avaliou de ouvido o timbre ou o volume, nem a afinação, os aplausos e a fala murmurada.
 - Não houve teste com leitor de tela, com Firefox ou Safari, nem com alunos. A duração de 6 a 8 minutos por sala é uma estimativa.
 
 ## Estrutura
@@ -91,9 +113,11 @@ css/                  base, foyer, salas
 js/app.js             rotas, cabeçalho, ajustes, entrada e saída das salas
 js/dados/             séries, coreografias, parâmetros do modelo e texto da peça
 js/motores/           cálculo puro, sem tela: partitura, dança, contato, veredito
-js/nucleo/            relógio, áudio, gestos, luz viva, progresso, acessibilidade, DOM
+js/nucleo/            relógio, áudio, gestos, matéria (grãos), luz viva, progresso, acessibilidade, DOM
 js/cenas/             foyer, salas, epílogo, caderno, sobre e desenhos
-tests/                testes dos motores, navegador, servidor local, capa
+  corpos.js           esqueletos, figurinos e poses; elenco.js guarda os moldes e as cores
+  partitura-concerto.js, danca-corpo.js, teatro-luz.js   os grãos de cada sala
+tests/                testes dos motores e dos corpos, navegador, contraste, ritmo, servidor local, capa
 capturas/             imagens reais do app em execução
 INTEGRACAO-CENTRAL.md sugestões para a Central (nada foi aplicado)
 ```
@@ -102,16 +126,30 @@ Cada sala tem um único relógio (`js/nucleo/relogio.js`). Cursor, notas, bailar
 
 ## Direção visual
 
-O app é um teatro com as luzes da casa apagadas. Cada sala tem a cor de um refletor: âmbar na Partitura, rosa na Dança e azul-gelo nas Testemunhas. A cor fica em `--gel`, no alto de `css/base.css`, e tinge menu, botões, campos e a luz do ambiente. No menu, a lâmpada ao lado de cada sala acende quando a sala é concluída. Figuras, molduras e poeira são SVG e canvas (`js/cenas/figuras.js` e `js/cenas/luz.js`), sem imagens.
+O app é um teatro com as luzes da casa apagadas, e **a matéria é a atriz**. Cada sala tem a cor de um refletor: âmbar na Partitura, rosa na Dança e azul-gelo nas Testemunhas. A cor fica em `--gel`, no alto de `css/base.css`, e tinge menu, botões, campos e a luz do ambiente. No menu, a lâmpada ao lado de cada sala acende quando a sala é concluída.
 
-Os cenários são pintados na placa de vídeo, em WebGL, sem biblioteca: `js/cenas/quadros.js` tem os quadros (cordas de luz, véus de seda, calor se dissolvendo no frio, o encontro dos três no epílogo, os fachos e o veludo do foyer) e `js/nucleo/luz-viva.js` os desenha. Eles são cenário, não dado nem modelo. O quadro de cada porta é o mesmo que fica atrás da sala, e o corte de uma para a outra usa a View Transitions API.
+**Grãos.** `js/nucleo/materia.js` desenha todos os intérpretes numa só tela WebGL, sem biblioteca. Cada grão mora num osso, um segmento com raio. A cada quadro, o JavaScript manda umas vinte juntas por corpo e a placa calcula onde fica cada grão, com luz, volume e pano. Uma transformação leva os mesmos grãos de um molde a outro: nenhum some, nenhum aparece.
 
-- **Enquanto a cena toca**, o painel escurece e o quadro do fundo acende a cada nota. O painel volta quando o mouse ou o foco chega nele.
-- **Com movimento reduzido**, cada quadro vira uma imagem parada. No foyer, um botão permite ligar as animações.
-- **Em placa de vídeo lenta**, a resolução cai e, se não bastar, o quadro para.
-- **Sem WebGL**, fica o fundo em CSS. **Sem View Transitions**, a troca de sala é direta.
+| Onde | O que os grãos fazem | É dado ou é encenação? |
+|---|---|---|
+| Foyer | maestro e pauta viram a dupla de bailarinos, que viram mão e colher | encenação |
+| Partitura | cada nota solta 130 grãos, que enchem o frasco da série; a mão direita do maestro bate com A e a esquerda com B, e notas próximas pedem gestos curtos | seguem o instante de cada nota; voltar no tempo desfaz o que se formou |
+| Dança | ao cruzar o centro, os 1700 grãos de cada pessoa passam de um figurino a outro; os rastros mostram onde ela estava instantes antes, como nas cronofotografias de Marey | quem troca, quando e para onde vem da coreografia; passos e poses são encenação |
+| Testemunhas, mesa | a câmera se aproxima de quem fala | encenação |
+| Testemunhas, bancada | 60 centelhas entram na colher a cada joule, e a ponta dos dedos esfria | energia e temperatura da pele vêm do modelo; o caminho das centelhas dentro da colher é ilustração |
+| Epílogo | o elenco agradece; quem é de uma sala não concluída aparece meio desfeito | encenação |
 
-A cortina do foyer se abre uma vez por sessão do navegador. Qualquer gesto apressa a abertura. Ela não bloqueia cliques e não aparece com movimento reduzido.
+**Figura e fundo.** Cada corpo tem uma sombra por dentro, com os mesmos grãos encolhidos, que esconde o que está atrás. Assim uma bailarina rosa não some na seda rosa, nem a mão laranja no calor laranja. Os cenários ficam em penumbra: o que há de mais claro no palco é quem atua.
+
+**Fundos.** `js/cenas/quadros.js` tem as cordas de luz, os véus de seda, o calor no frio, o encontro do epílogo e o veludo, pintados por `js/nucleo/luz-viva.js`. São cenário, não dado nem modelo.
+
+**Abertura.** Na primeira tela da visita, a cortina está fechada e pergunta: abrir com som e animações, ou preferir a cena parada. É essa escolha, e não a configuração do sistema, que vale dali em diante. Ela pode ser mudada em Ajustes. Ao entrar numa sala, uma cartela anuncia o nome dela, e qualquer gesto a apressa.
+
+**Som.** As notas da Partitura e da Dança são dados. A afinação da orquestra, os aplausos e a fala murmurada das testemunhas são teatro, sintetizados na hora. O texto de cada fala está sempre na legenda.
+
+- **Com a cena parada**, os corpos aparecem em pose, e a régua do tempo continua movendo grãos e contagens.
+- **Em placa de vídeo lenta**, diminuem primeiro a resolução e os grãos. O movimento não para.
+- **Sem WebGL**, as salas mostram as figuras em SVG e o fundo em CSS. **Sem View Transitions**, a troca de sala é direta.
 
 ## Decisões científicas
 
@@ -127,7 +165,8 @@ A cortina do foyer se abre uma vez por sessão do navegador. Qualquer gesto apre
 - A ligação entre esfriamento da pele e a fala de Nair é um recurso da peça, não um modelo de percepção.
 - Os textos livres não são corrigidos. O app mostra critérios e uma conclusão possível.
 - O progresso fica só no navegador usado. Limpar os dados do navegador apaga a visita.
-- O app respeita a preferência de movimento do sistema. Se o Windows estiver com animações desligadas, a dança aparece em poses, não em movimento contínuo. Dá para trocar em Ajustes.
+- Quem abre uma sala por link direto não passa pela cortina. Nesse caso vale a preferência de movimento do sistema: com as animações do Windows desligadas, a cena aparece em poses. Dá para trocar em Ajustes.
+- A mão de Nair é a mesma nas duas colheres. O caminho das centelhas dentro da colher não é calculado: no metal elas se espalham e na madeira ficam perto, só para dar a ideia.
 - Sem conexão, a página só abre se já estiver no cache do navegador. Não há service worker.
 
 ## Fontes

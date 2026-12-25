@@ -44,17 +44,18 @@ Cada ato é um passo a passo: um texto curto por vez, e a cena se move para most
 | --- | --- |
 | 1 Rosácea | Quatro prismas em espiral separam as cores cada vez mais; um papel que se afasta mostra por que a distância importa; os reflexos fracos aparecem à parte. Arraste, gire pelo anel ou pela roda do mouse |
 | 2 Branco | Separar, alinhar e juntar as cores com quatro prismas; uma placa barra uma cor e a saída deixa de ser branca |
-| 3 Refração | Frentes de onda que giram ao entrar no vidro, ângulos, lei de Snell, dispersão e dois vidros |
+| 3 Refração | Frentes de onda que giram ao entrar no vidro, ângulos, lei de Snell, dispersão, dois vidros e a reflexão total na saída |
 | 4 Absorbância e transmitância | Pontos de luz sorteados com a transmitância calculada, contados na entrada e na saída |
 | 5 RGB | Três fachos que se somam e os subpixels de uma tela, de perto e de longe |
 | 6 RGBA | Alfa (véu) ao lado de um vidro vermelho calculado |
-| 7 Doppler | Fonte parada, em movimento e passando diante de um olho; linhas do hidrogênio na luz de uma estrela |
+| 7 Doppler | Fonte parada, em movimento entre dois olhos parados e passando diante de um; série de Balmer do hidrogênio na luz de uma estrela |
 
 Endereço direto de um ato: `prismas.html#ato-3`.
 
 - `js/atos.js`: textos e roteiro dos passos. `js/glossario.js`: as explicações das bolinhas “?”, usadas nas duas salas. No texto, `[[id|termo]]` põe a bolinha.
-- `js/otica.js`: lei de Snell, Fresnel, reflexão total, dispersão por Sellmeier (coeficientes da SCHOTT para N-BK7 e N-SF10), Beer-Lambert e Doppler relativístico. Nenhuma dispersão foi exagerada.
-- `js/palco.js`: soma a luz em ponto flutuante com WebGL 2. Sem ele, usa um desenho mais simples em Canvas 2D. Em máquinas lentas, reduz a resolução sozinho.
+- `js/otica.js`: lei de Snell, Fresnel, reflexão total, dispersão por Sellmeier (coeficientes da SCHOTT para N-BK7 e N-SF10), Beer-Lambert e Doppler relativístico. Nenhuma dispersão foi exagerada. As duas polarizações são levadas separadas de face em face, porque todas as faces têm o mesmo plano de incidência; tirar a média a cada face apagaria luz demais. Também está aqui a colisão: dois vidros não ocupam o mesmo lugar.
+- No Doppler, cada onda guarda o lugar, a hora e a cor de quando nasceu, e o olho só muda de cor quando ela chega. Os olhos ficam parados na sala: se andassem com a fonte, não haveria efeito nenhum.
+- `js/palco.js`: soma a luz em ponto flutuante com WebGL 2. Sem ele, usa um desenho mais simples em Canvas 2D. Em máquinas lentas, reduz a resolução sozinho e a recupera quando há folga.
 - Simplificações: duas dimensões, vidro sem absorção, névoa para o feixe aparecer, pulsos e ondas desacelerados, corantes e vidro vermelho didáticos.
 
 ## Galeria Apagada
@@ -71,10 +72,10 @@ A pessoa leva a luz até uma fenda na parede. O espectro que entra ali ilumina o
 | 6 A lanterna em fuga | Ajustar velocidade e prisma | Doppler e refração |
 | 7 Uma luz, três quadros | Repartir um feixe entre três fendas | Tudo junto |
 
-- Cada quadro dá até três marcas: aceso, ajuste fino (95%, sem ver a solução) e pergunta.
+- Cada quadro dá até três marcas: aceso, ajuste fino (95%, sem ver a solução; é a bolinha no medidor) e pergunta.
 - Todos ficam abertos desde o início. Endereço direto: `galeria.html#quadro-5`. O progresso fica só no navegador.
 - `js/fases.js`: encomendas, física e conferência, sem desenho. A encomenda é calculada da solução guardada em cada fase. `js/quadros.js`: as seis pinturas novas. `js/galeria.js`: a cena.
-- Teclado: Tab até os controles, setas no giro, Enter nos botões − e +. Na mesa: arraste, anel ou roda do mouse (com Shift, mais fino).
+- Teclado: Tab até os controles, setas no giro, Enter nos botões − e +. Na mesa: arraste, anel ou roda do mouse (com Shift, mais fino). Peças soltas encostam umas nas outras e na parede, sem atravessar.
 - Simplificações: a fenda não difrata, a luz dela se espalha por igual no quadro, o vidro não absorve e a semelhança é uma medida do jogo, não um padrão de colorimetria.
 
 ## Modelo

@@ -5,6 +5,8 @@
 (function (raiz) {
   'use strict';
   const { Otica: O } = raiz, RAD = Math.PI / 180;
+  // o que acontece na segunda face, dentro do vidro: a luz sai ou fica presa
+  const saida = (faces) => { const q = faces.find((f) => f.saida); if (!q) return ''; const n = (v) => (v / RAD).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); return `<p>Na outra face, chega a <b>${n(q.t1)}°</b>; o limite para sair é ${n(q.limite)}°. ${q.total ? '<b>Reflexão total</b>: a luz volta para dentro.' : 'Ela sai.'}</p>`; };
   raiz.roteiroDosAtos = (s) => {
     const { est, num, anima, muda, depois, deslizante, escolha, botoes, noFeixe, feixePor, nomeOnda, nomeRgb } = s;
     const roda = (n) => { est.qtd = n; est.papel = 0; s.atualizar('papel'); if (n < 4) { est.sel = -1; s.marcar('sel', -1); } };
@@ -20,7 +22,7 @@
           { t: 'Agora é com você. <b>Arraste</b> um prisma ou <b>gire</b> pelo anel em volta dele. Um grau basta para a luz achar outro caminho.', faz: () => { roda(4); anima('reflexo', 0, 600); muda(); if (est.sel < 0) s.escolherPrisma(1); } }
         ],
         sair: () => { est.papel = 0; },
-        nota: 'Real: os índices do vidro N‑SF10, a lei de Snell, a fração refletida em cada face e a reflexão total. O leque não foi exagerado: depois do primeiro prisma, são menos de 5° entre o violeta e o vermelho. Simplificado: a luz corre num plano, o vidro não absorve nada e o ar tem uma névoa que deixa o feixe visível. O violeta mais extremo, abaixo de 416 nm, não é desenhado. O que separa as cores aqui é a dispersão, e não a [[difracao|difração]].',
+        nota: 'Real: os índices do vidro N‑SF10, a lei de Snell, a fração refletida em cada face e a reflexão total. O leque não foi exagerado: depois do primeiro prisma, são cerca de 6° entre o violeta e o vermelho. Simplificado: a luz corre num plano, o vidro não absorve nada e o ar tem uma névoa que deixa o feixe visível. O violeta mais extremo, abaixo de 416 nm, não é desenhado. O que separa as cores aqui é a dispersão, e não a [[difracao|difração]].',
         cena: () => { const r = s.rosacea(); return { ...r, prismas: r.prismas.slice(0, est.qtd), papel: est.qtd === 1 ? est.papel : 0 }; },
         controles: () => [deslizante('Distância do papel', 55, 600, 5, 'papel', 1, (v) => v ? `${num(v / 5)} larguras do feixe` : 'sem papel', () => { if (est.qtd !== 1) { est.qtd = 1; est.abertura = false; est.sel = -1; s.marcar('sel', -1); muda(900); } else muda(0); }), s.campoPrisma(), botoes([['Reflexos fracos', () => { anima('reflexo', est.reflexo > 0.5 ? 0 : 1, 900); return est.reflexo <= 0.5; }, () => est.reflexo > 0.5], ['Refazer a rosácea', () => { roda(4); est.abertura = false; muda(); }]])],
         leitura: () => est.sel < 0 ? '' : `<p>Prisma ${est.sel + 1} escolhido.</p>`
@@ -33,7 +35,7 @@
           { t: 'Mais dois prismas fazem o caminho inverso. As cores voltam a ocupar o mesmo lugar, e o que vemos é <b>branco</b> outra vez.', faz: () => { s.trem(4); muda(2600); } },
           { t: 'A prova: uma placa barra <b>uma</b> das cores no meio do caminho. Sem essa cor, o encontro perde o [[equilibrio|equilíbrio]] e a saída ganha cor. Troque a cor barrada.', faz: () => { const ja = est.trem === 4; s.trem(4); muda(ja ? 0 : 2200); depois(1500, () => s.definir('falta', 'azul')); depois(5000, () => s.definir('falta', 'verde')); depois(8500, () => s.definir('falta', 'vermelho')); } }
         ],
-        nota: 'Os prismas extras formam um espelho do primeiro trecho, por isso todas as faixas saem no mesmo lugar e na mesma direção. Os reflexos fracos das faces não são desenhados neste ato, mas a perda é calculada: depois de oito faces, sai cerca de um terço da luz, com um pouco menos de azul. Outra coisa: duas luzes podem parecer brancas com espectros diferentes. A de uma tela usa três bandas; a do dia, todas.',
+        nota: 'Os prismas extras formam um espelho do primeiro trecho, por isso todas as faixas saem no mesmo lugar e na mesma direção. Os reflexos fracos das faces não são desenhados neste ato, mas a perda é calculada: depois de oito faces, sai pouco mais da metade da luz, com um pouco menos de violeta. A primeira face já devolve quase tudo o que as outras devolveriam, porque a luz que passa sai [[polarizacao|polarizada]]. Outra coisa: duas luzes podem parecer brancas com espectros diferentes. A de uma tela usa três bandas; a do dia, todas.',
         cena: () => ({ prismas: s.quarteto().slice(0, est.trem), feixe: feixePor(350, 235, 0, 15), placa: est.trem === 4 && est.falta !== 'nada' ? est.falta : null }), limpo: true,
         controles: () => [escolha('Prismas no caminho', [['1', 'Separar'], ['2', 'Alinhar'], ['4', 'Juntar']], String(est.trem), (v) => { est.trem = +v; muda(2200); s.ler(); }, 'trem'), escolha('Cor barrada pela placa', [['nada', 'Nenhuma'], ['azul', 'Azul'], ['verde', 'Verde'], ['vermelho', 'Vermelho']], est.falta, (v) => { est.falta = v; if (est.trem !== 4) { est.trem = 4; s.marcar('trem', '4'); muda(2200); } else muda(0); s.ler(); }, 'falta')],
         leitura: () => est.trem === 4 ? `<p>Saída: <b>${{ nada: 'branco', azul: 'amarelado, porque falta o azul', verde: 'magenta, porque falta o verde', vermelho: 'ciano, porque falta o vermelho' }[est.falta]}</b>.</p>` : ''
@@ -44,7 +46,7 @@
           { t: 'As linhas são [[frente|frentes de onda]]. No vidro a luz é mais lenta. A ponta que entra primeiro freia primeiro, a outra continua depressa, e a linha inteira <b>gira</b>. Isso é [[refracao|refração]].', faz: () => { est.inclina = -30; est.vidro = 'flint'; s.atualizarCampos(); anima('larg', 130, 1200); anima('brilho', 0.16, 1200); est.frentes = true; } },
           { t: 'O tamanho do giro tem regra. Os ângulos são medidos a partir da [[normal|reta tracejada]], e a [[snell|lei de Snell]] liga um ao outro. Veja os números mudarem com a inclinação.', faz: () => { est.frentes = false; anima('larg', 22, 900); anima('brilho', 1, 900); depois(1500, () => anima('inclina', -44, 2600)); depois(4700, () => anima('inclina', -14, 3400)); depois(8700, () => anima('inclina', -30, 2000)); } },
           { t: 'O [[indice|índice]] do vidro não é igual para todas as cores: o violeta anda um pouco mais devagar e dobra mais. É a [[dispersao|dispersão]], e é ela que abre o leque.', faz: () => { est.frentes = false; est.corrida = true; anima('larg', 22, 500); anima('brilho', 1, 500); anima('inclina', -30, 700); } },
-          { t: 'Compare os vidros. O [[flint|flint]] desvia e separa mais; o crown, menos. Mude também a inclinação do feixe.', faz: () => { est.frentes = false; anima('larg', 22, 500); anima('brilho', 1, 500); depois(900, () => s.definir('vidro', 'crown')); depois(4300, () => s.definir('vidro', 'flint')); } }
+          { t: 'Compare os vidros. O [[flint|flint]] desvia e separa mais; o crown, menos. Depois, leve a inclinação para perto de <b>zero</b>: a luz entra no flint e não consegue sair pela outra face. É a [[total|reflexão total]].', faz: () => { est.frentes = false; anima('larg', 22, 500); anima('brilho', 1, 500); depois(900, () => s.definir('vidro', 'crown')); depois(4300, () => s.definir('vidro', 'flint')); } }
         ],
         sair: () => { est.frentes = est.corrida = false; est.larg = 22; est.brilho = 1; },
         nota: 'Índices calculados pela [[sellmeier|equação de Sellmeier]], com coeficientes da SCHOTT. A abertura do leque não foi exagerada. Pulsos e frentes de onda foram desacelerados e ampliados; a proporção entre a velocidade no ar e no vidro é a real. Os reflexos fracos não são desenhados neste ato.',
@@ -52,7 +54,7 @@
         controles: () => [deslizante('Inclinação do feixe', -62, 12, 0.5, 'inclina', 1, (v) => `${num(v, 1)}°`, () => { muda(0); s.ler(); }), escolha('Vidro', [['flint', 'Flint denso'], ['crown', 'Crown']], est.vidro, (v) => { est.vidro = v; muda(0); s.ler(); }, 'vidro')],
         leitura: () => {
           const f = O.primeiraFace(s.montar(), 550), v = O.indice(est.vidro, 420), r = O.indice(est.vidro, 660);
-          return `<p class="formula">n<sub>1</sub> · sen θ<sub>1</sub> = n<sub>2</sub> · sen θ<sub>2</sub></p>${f && f.dentro ? `<p>No ar, θ<sub>1</sub> = <b>${num(f.t1 / RAD, 1)}°</b>. No vidro, θ<sub>2</sub> = <b>${num(f.t2 / RAD, 1)}°</b>.</p>` : '<p>O feixe não toca o prisma.</p>'}<p>Índice: violeta <b>${num(v, 3)}</b>, vermelho <b>${num(r, 3)}</b>.</p>`;
+          return `<p class="formula">n<sub>1</sub> · sen θ<sub>1</sub> = n<sub>2</sub> · sen θ<sub>2</sub></p>${f && f.dentro ? `<p>No ar, θ<sub>1</sub> = <b>${num(f.t1 / RAD, 1)}°</b>. No vidro, θ<sub>2</sub> = <b>${num(f.t2 / RAD, 1)}°</b>.</p>` : '<p>O feixe não toca o prisma.</p>'}${saida(s.trajetoVerde())}<p>Índice: violeta <b>${num(v, 3)}</b>, vermelho <b>${num(r, 3)}</b>.</p>`;
         }
       },
       {
@@ -105,21 +107,21 @@
       {
         nome: 'Doppler', titulo: 'A cor da pressa', ondas: true,
         passos: [
-          { t: 'Uma fonte parada solta ondas de luz verde, uma após a outra. Elas se abrem em círculos com o <b>mesmo espaço</b> entre si. Os dois olhos veem a mesma cor.', faz: () => { est.modo = 'fonte'; est.nasce = false; anima('beta', 0, 900); } },
-          { t: 'A fonte começa a andar. Cada onda nasce um pouco <b>mais à frente</b> do que a anterior; os pontinhos brancos marcam onde. Na frente, os círculos se apertam. Atrás, se afastam.', faz: () => { est.modo = 'fonte'; est.nasce = true; anima('beta', 0.17, 4200); } },
-          { t: 'Cristas mais juntas significam [[nm|comprimento de onda]] menor: a cor vai para o <b>azul</b>. Mais espaçadas, para o <b>vermelho</b>. É o [[doppler|efeito Doppler]]. A lâmpada não mudou.', faz: () => { est.modo = 'fonte'; est.nasce = false; depois(400, () => anima('beta', -0.17, 4200)); depois(6400, () => anima('beta', 0.17, 4200)); } },
-          { t: 'Agora ela passa na frente de um olho só. Enquanto ela vem, ele vê azul‑violeta; quando cruza, verde; indo embora, vermelho. Como a sirene que muda de tom, mas com cor.', faz: () => { est.modo = 'passa'; est.tPassa = 0; est.nasce = false; anima('beta', 0.3, 300); } },
+          { t: 'Uma fonte parada solta ondas de luz verde, uma após a outra. Elas se abrem em círculos com o <b>mesmo espaço</b> entre si. Os dois olhos veem a mesma cor.', faz: () => { est.modo = 'fonte'; est.ondas = null; est.nasce = false; anima('beta', 0, 900); } },
+          { t: 'A fonte começa a andar. Cada onda nasce um pouco <b>mais à frente</b> do que a anterior e continua centrada nos pontinhos brancos, onde nasceu. Na frente, os círculos se apertam. Atrás, se afastam.', faz: () => { est.modo = 'fonte'; est.nasce = true; anima('beta', 0.17, 4200); } },
+          { t: 'Cristas mais juntas significam [[nm|comprimento de onda]] menor: a cor vai para o <b>azul</b>. Mais espaçadas, para o <b>vermelho</b>. É o [[doppler|efeito Doppler]]. Cada olho só percebe quando a onda nova <b>chega</b> até ele.', faz: () => { est.modo = 'fonte'; est.nasce = false; depois(400, () => anima('beta', -0.17, 4200)); depois(6400, () => anima('beta', 0.17, 4200)); } },
+          { t: 'Agora ela passa na frente de um olho só. Enquanto ela vem, ele vê azul; quando cruza, verde; indo embora, vermelho. Como a sirene que muda de tom, mas com cor.', faz: () => { est.modo = 'passa'; est.tPassa = 0; est.nasce = false; anima('beta', 0.22, 300); } },
           { t: 'Na prática, é assim que se mede a velocidade de uma estrela. As [[linhas|linhas do hidrogênio]] têm lugar fixo. Se aparecem [[redshift|deslocadas para o vermelho]], ela se afasta.', faz: () => { est.modo = 'estrela'; anima('beta', 0, 500); depois(1600, () => anima('beta', 0.12, 3600)); depois(7200, () => anima('beta', -0.12, 4200)); } },
           { t: 'E no dia a dia? A 100 km/h, a cor muda uma parte em dez milhões: ninguém percebe. Para ver a olho nu, só em [[velocidade|velocidades absurdas]]. Experimente.', faz: () => { est.modo = 'fonte'; est.nasce = true; anima('beta', 0.1, 1200); } }
         ],
         sair: () => { est.modo = 'fonte'; est.nasce = false; },
-        nota: 'A fórmula é a [[relativistica|relativística]]. O tamanho e o ritmo das ondas foram mudados para caber na tela: ondas de luz verdadeiras têm menos de um milésimo de milímetro. No passo em que a fonte cruza a tela, a cor que o olho vê é a da onda que está chegando a ele naquele instante. As cores acima de 700 nm e abaixo de 400 nm [[invisivel|quase não são visíveis]].',
+        nota: 'A fórmula é a [[relativistica|relativística]]. O tamanho e o ritmo das ondas foram mudados para caber na tela: ondas de luz verdadeiras têm menos de um milésimo de milímetro. Os olhos ficam parados e só a fonte anda; a cor que cada um vê é a da onda que está chegando a ele naquele instante. Mesmo quando a fonte passa de lado, a luz chega um pouco esticada: é o Doppler transversal, que só a relatividade prevê. As cores acima de 700 nm e abaixo de 400 nm [[invisivel|quase não são visíveis]].',
         cena: semFeixe,
         controles: () => [deslizante('Velocidade da fonte', -30, 30, 1, 'beta', 100, (v) => Math.round(v) ? `${num(Math.abs(v))}% da luz, ${est.modo === 'estrela' ? (v > 0 ? 'se afastando' : 'se aproximando') : v > 0 ? 'para a direita' : 'para a esquerda'}` : 'parada', () => { est.tPassa = 0; s.ler(); })],
         leitura: () => {
           if (est.modo === 'estrela') { const v = est.beta; return `<p>A estrela ${Math.abs(v) < 0.004 ? 'está <b>parada</b>: os riscos coincidem' : v > 0 ? '<b>se afasta</b>: os riscos vão para o vermelho' : '<b>se aproxima</b>: os riscos vão para o azul'}.</p>`; }
           if (est.modo === 'passa') return Math.abs(est.beta) < 0.005 ? '<p>A fonte está <b>parada</b> diante do olho, que vê 550 nm, verde.</p>' : `<p>A fonte cruza a tela a <b>${num(Math.abs(est.beta) * 100)}%</b> da velocidade da luz.</p>`;
-          const d = O.doppler(550, -est.beta), e = O.doppler(550, est.beta); return `<p>Olho da esquerda: <b>${num(e)} nm</b>, ${nomeOnda(e)}. Olho da direita: <b>${num(d)} nm</b>, ${nomeOnda(d)}.</p>`;
+          const d = O.doppler(550, -est.beta), e = O.doppler(550, est.beta); return `<p>A luz que sai agora chegará assim: à esquerda, <b>${num(e)} nm</b>, ${nomeOnda(e)}; à direita, <b>${num(d)} nm</b>, ${nomeOnda(d)}.</p>`;
         }
       }
     ];

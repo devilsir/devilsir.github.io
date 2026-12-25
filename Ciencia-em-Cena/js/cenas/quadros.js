@@ -1,6 +1,6 @@
 // Os quadros vivos, pintados na placa de vídeo. Nenhum deles é dado nem modelo: são o
 // cenário de cada sala. Cordas de luz (Partitura), véus que se trançam (Dança), calor que
-// se dissolve no frio (Testemunhas), e o veludo e os fachos do foyer.
+// se dissolve no frio (Testemunhas), e o veludo do foyer.
 // R: tamanho; T: tempo; P: abertura da cortina; E: energia (a cena pulsa junto);
 // M: o ponteiro (x, y, força). As cordas tremem, a seda se afasta, o calor segue a mão.
 
@@ -104,29 +104,6 @@ void main(){${CENTRO}
  c+=vec3(1.,.8,.55)*(.006/(dot(p,p)+.006))*.9;
  c+=vec3(1.,.75,.5)*.0035/(abs(p.y)+.006)*exp(-abs(p.x)*1.6);
  ${fim(0.55)}`,
-};
-
-/** A parede do foyer: três refletores cortando a fumaça. No celular, um só. */
-export const FACHOS = {
-  instante: 12.,
-  fonte: `${BASE}
-float facho(vec2 p,float x0,float x1,float ab){
- vec2 o=vec2(x0,R.y/min(R.x,R.y)+.5);vec2 d=p-o;float y=-d.y;
- float c=x0+(x1-x0)*y/2.;float l=abs(p.x-c)/(.012+ab*y);
- return exp(-l*l*1.7)*step(0.,y)/(.7+.5*y);}
-void main(){${CENTRO}
- float f1=fbm(p*vec2(1.3,1.)+vec2(T*.05,-T*.03)),f2=fbm(p*2.6+vec2(-T*.07,T*.02)+f1*1.4);
- float nev=.3+1.25*f1*f2*2.1;
- float w=R.x/min(R.x,R.y);
- vec3 c=vec3(.022,.006,.011)+vec3(.2,.02,.05)*exp(-length(p*vec2(.55,1.)-vec2(0.,.1))*1.5)*(.4+f1);
- c+=vec3(1.,.74,.42)*M.z*exp(-dot(p-M.xy,p-M.xy)*7.)*nev*.42;
- float b=.03*sin(T*.17);
- if(R.x>R.y*.9){
-  c+=vec3(1.,.5,.14)*facho(p,-w*.36,-w*.6+b,.17)*nev*.62;
-  c+=vec3(1.,.2,.38)*facho(p,0.,b*.6,.16)*nev*.5;
-  c+=vec3(.24,.66,1.)*facho(p,w*.36,w*.6-b,.17)*nev*.52;
- }else c+=vec3(1.,.48,.16)*facho(p,-.5,.25+b,.3)*nev*.6;
- ${fim(0.42)}`,
 };
 
 /** Veludo: pregas com volume, brilho rasante, barra de ouro e laço. Fundo transparente. */

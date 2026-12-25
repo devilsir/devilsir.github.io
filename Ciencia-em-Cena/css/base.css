@@ -115,19 +115,21 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--gel); width: 2
 .atalhos { display: grid; gap: 6px; }
 kbd { display: inline-block; min-width: 2.1em; padding: 1px 7px; margin-right: 4px; text-align: center; font: 600 .82rem var(--rotulo); color: var(--tinta); border: 1px solid var(--borda); border-radius: 6px; background: var(--vidro-2); }
 /* Película: grão fino por cima de tudo, bordas mais escuras. Não recebe cliques. */
-body::after { content: ""; position: fixed; z-index: 45; inset: -120px; pointer-events: none; opacity: .05; background: url("../assets/grao.svg"); }
+body::after { content: ""; position: fixed; z-index: 45; inset: -120px; pointer-events: none; opacity: .032; background: url("../assets/grao.svg"); }
 @keyframes pelicula { 0% { transform: none; } 25% { transform: translate(-61px, 37px); } 50% { transform: translate(43px, -72px); } 75% { transform: translate(-28px, -49px); } 100% { transform: none; } }
 html:not(.quieto) body::after { animation: pelicula .5s steps(1) infinite; }
 
 /* O quadro vivo da sala: inteiro na abertura, penumbra quando o trabalho começa */
-.quadro-sala { --recuo: 0; position: fixed; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; view-transition-name: quadro; opacity: calc(1 - .74 * var(--recuo)); -webkit-mask: linear-gradient(#000 32%, rgb(0 0 0 / .24) 64%); mask: linear-gradient(#000 32%, rgb(0 0 0 / .24) 64%); transition: opacity .9s; }
+.quadro-sala { --recuo: 0; position: fixed; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; view-transition-name: quadro; opacity: calc(.46 - .26 * var(--recuo)); -webkit-mask: linear-gradient(#000 32%, rgb(0 0 0 / .24) 64%); mask: linear-gradient(#000 32%, rgb(0 0 0 / .24) 64%); transition: opacity .9s; }
 body:has(.quadro-sala)::before { background: radial-gradient(90% 100% at 50% 0, color-mix(in srgb, var(--alto) 55%, transparent), transparent 78%); }
-.em-cena .quadro-sala { opacity: max(.42, calc(1 - .74 * var(--recuo))); }
+.em-cena .quadro-sala { opacity: .34; }
 /* no epílogo, o encontro das três luzes fica no meio da tela */
+body[data-rota="epilogo"] .quadro-sala { opacity: calc(.5 - .3 * var(--recuo)); }
 body[data-rota="epilogo"] .quadro-sala { -webkit-mask: linear-gradient(#000 60%, rgb(0 0 0 / .24) 84%); mask: linear-gradient(#000 60%, rgb(0 0 0 / .24) 84%); }
 
 /* Corte de cena */
-.tarjas::before, .tarjas::after { content: ""; position: fixed; z-index: 44; left: 0; right: 0; height: 11vh; background: #030102; pointer-events: none; transform: scaleY(0); }
+.tarjas::before, .tarjas::after { content: ""; position: fixed; z-index: 44; left: 0; right: 0; height: 11vh; background: #030102; pointer-events: none; transform: scaleY(0); transition: transform 1s cubic-bezier(.3, .1, .1, 1); }
+.ampliado .tarjas::before, .ampliado .tarjas::after { transform: scaleY(.3); }
 .tarjas::before { top: 0; transform-origin: 0 0; }
 .tarjas::after { bottom: 0; transform-origin: 0 100%; }
 @keyframes tarja { 0%, 62% { transform: none; } 100% { transform: scaleY(0); } }
@@ -191,6 +193,17 @@ th { font-weight: 600; }
   .ajustes { margin-right: -11px; }
 }
 
+/* Cartela: o nome da sala no escuro, como no cinema. Não recebe cliques; qualquer gesto apressa. */
+.cartela { position: fixed; inset: 0; z-index: 43; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 0 9vw; text-align: center; pointer-events: none; background: radial-gradient(80% 80% at 50% 50%, color-mix(in srgb, var(--fundo) 70%, #000), #030102); font-family: var(--titulo); font-style: italic; animation: cartela 3.4s forwards; }
+.cartela * { margin: 0; text-wrap: balance; }
+.cartela span { font-size: 1.6rem; color: var(--gel); letter-spacing: .3em; margin-right: -.3em; animation: cartela-linha 3.2s .1s both; }
+.cartela strong { font-weight: 500; font-size: clamp(3.4rem, 10.5vw, 9.4rem); line-height: .95; letter-spacing: -.02em; color: #fffaf0; text-shadow: 0 0 80px color-mix(in srgb, var(--gel) 70%, transparent); animation: cartela-nome 3.2s .15s cubic-bezier(.16, .8, .3, 1) both; }
+.cartela em { font-size: clamp(1.3rem, 2.3vw, 2rem); line-height: 1.2; color: var(--gel-claro); max-width: 44ch; animation: cartela-linha 2.7s .6s both; }
+.cartela.pressa, .cartela.pressa * { animation-duration: .5s; animation-delay: 0s; animation-name: some; animation-fill-mode: forwards; }
+@keyframes cartela { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cartela-linha { 0% { opacity: 0; } 22%, 76% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cartela-nome { 0% { opacity: 0; filter: blur(18px); transform: scale(1.09); } 26% { opacity: 1; filter: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(.97); } }
+
 /* Entrada em cena: as luzes sobem quando a pessoa troca de sala */
 @keyframes luz-sobe { from { opacity: 0; } to { opacity: 1; } }
 /* só opacidade e transform: nada aqui pode empurrar o que está abaixo do título */
@@ -202,12 +215,12 @@ th { font-weight: 600; }
 .entrando h1 { animation: titulo-entra 1.5s .25s cubic-bezier(.16, .8, .3, 1) backwards; }
 /* só o que se olha é animado: botões e menus respondem desde o primeiro instante */
 .entrando .sala-pergunta { animation: luz-sobe 1s .7s backwards; }
-.entrando :is(.folha > svg, .tablado-danca, .cena-svg, .posto svg) { animation: palco-acende 1s .1s backwards; }
+.entrando .palco-coluna { animation: palco-acende 1s .1s backwards; }
 
 .quieto *, .quieto *::before, .quieto *::after { animation: none !important; transition: none !important; }
 
 @media print {
-  #topo, #rodape, .nao-imprimir, .pular, .quadro-sala, .tarjas, body::before, body::after { display: none !important; }
+  .materia, .cartela, #topo, #rodape, .nao-imprimir, .pular, .quadro-sala, .tarjas, body::before, body::after { display: none !important; }
   html, body, body[data-rota] { color-scheme: light; background: #fff; --fundo: #fff; --tinta: #111; --suave: #444; --risco: #bbb; --borda: #888; --gel: #7a2439; --gel-claro: #7a2439; font-size: 11pt; }
   h1, h2, h3, .sala-pergunta { color: #111 !important; text-shadow: none !important; }
 }

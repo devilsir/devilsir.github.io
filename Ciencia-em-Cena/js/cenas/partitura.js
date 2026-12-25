@@ -7,8 +7,9 @@ import { Relogio, Sequenciador } from "../nucleo/relogio.js";
 import * as audio from "../nucleo/audio.js";
 import { SERIES, DURACAO, COMPOSICAO_INICIAL, PASSO_EDITOR, VOZES, VELOCIDADES } from "../dados/partitura.js";
 import { passagens, notasNoTrecho, taxaMedia, valorEm, moverPonto, validar, compararTrechos, ehAmostra, sortearDitado, conferirDitado } from "../motores/partitura.js";
-import { moldura, encerramento, laco, reguaDoTempo, levarParaFora, emCena, botaoTocar, barraDoPalco, dicaDeGesto } from "./comum.js";
+import { moldura, encerramento, laco, reguaDoTempo, levarParaFora, emCena, passo, botaoTocar, barraDoPalco, dicaDeGesto } from "./comum.js";
 import { Desenho, Frascos } from "./partitura-desenho.js";
+import { Concerto } from "./partitura-concerto.js";
 
 const PALAVRAS = [
   ["Produto P", "a substância que se forma na reação simulada. P não é uma substância real nomeada."],
@@ -96,6 +97,7 @@ export function montar(raiz, ctx) {
       series: qs, grafico: parte !== "escutar", cego, trecho, janela: parte === "ler", solo: ouvir === "juntas" ? null : ouvir,
       alcas: parte === "compor" ? { serie: "C", indices: [1, 2] } : null,
     });
+    concerto.definir({ regente: parte === "escutar" });
     seq.definirEventos(qs.filter((q) => !q.apagada).flatMap((q) => passagens(q.pontos).map((e) => ({ ...e, serie: q.id, voz: q.voz }))));
     contagem();
     aoMudarDados();
@@ -274,8 +276,8 @@ export function montar(raiz, ctx) {
         devolutiva: () => (ctx.sala.ler().ouviu ? null : { tom: "nota", texto: "Palpite guardado. Agora toque e compare." }),
       }),
       volta,
-      h("p", { class: "dica" }, "As notas representam dados simulados. Elas não são o som de moléculas. O som agudo indica a série A e o grave, a série B, mais nada."),
-      pergunta({
+      h("p", { class: "dica", "data-passo": 2 }, "As notas representam dados simulados. Elas não são o som de moléculas. O som agudo indica a série A e o grave, a série B, mais nada."),
+      passo(3, pergunta({
         texto: "Entre 0 e 5 s, qual série formou produto mais rapidamente?",
         valor: e.r1,
         opcoes: [{ v: "A", t: "Série A" }, { v: "B", t: "Série B" }, { v: "igual", t: "As duas igualmente" }],
@@ -285,11 +287,11 @@ export function montar(raiz, ctx) {
           B: { tom: "quase", texto: "Conte de novo só até 5 s: A tocou 4 notas e B tocou 1. As notas de B se apertam mais tarde, perto do fim.", acao: deNovo },
           igual: { tom: "quase", texto: "O total em 20 s é igual. Até 5 s, porém, A tocou 4 notas e B tocou 1. No começo, A formou produto mais rapidamente.", acao: deNovo },
         })[v],
-      }),
-      dobra("Ler as batidas em texto", false,
+      })),
+      passo(3, dobra("Ler as batidas em texto", false,
         h("p", {}, h("strong", {}, "A: "), lista(A), "."),
         h("p", {}, h("strong", {}, "B: "), lista(B), "."),
-        h("p", { class: "dica" }, "Valores com uma casa decimal. Não há nota em 0 s, porque nada tinha se formado ainda.")));
+        h("p", { class: "dica" }, "Valores com uma casa decimal. Não há nota em 0 s, porque nada tinha se formado ainda."))));
     const pe = h("div", {}, moldado.proxima());
     pe.hidden = e.r1 == null;
     p.append(pe, glossario(PALAVRAS));
@@ -328,7 +330,7 @@ export function montar(raiz, ctx) {
         { t: "Responda qual série foi mais rápida no fim.", ok: (x) => x.r2 != null },
       ]),
       leitura,
-      pergunta({
+      passo(2, pergunta({
         texto: "Compare com o trecho final. Entre 15 e 20 s, qual série formou produto mais rapidamente?",
         valor: e.r2,
         opcoes: [{ v: "A", t: "Série A" }, { v: "B", t: "Série B" }, { v: "igual", t: "As duas igualmente" }],
@@ -336,13 +338,13 @@ export function montar(raiz, ctx) {
         devolutiva: (v) => v === "B"
           ? { tom: "sim", texto: "No fim a situação se inverte: B formou 4 mmol em 5 s, e A formou 1 mmol. No gráfico, a curva de B é a mais inclinada nesse trecho." }
           : { tom: "quase", texto: "Toque o trecho de 15 a 20 s: B tem 4 notas e A tem 1. No fim, a curva de B é a mais inclinada.", acao: { rotulo: "Ouvir de 15 a 20 s", fazer: () => tocarTrecho(15, 20) } },
-      }),
-      escrita({
+      })),
+      passo(3, escrita({
         rotulo: "Como o total pode ser igual se as taxas são diferentes?",
         valor: e.texto2, aoMudar: (v) => ctx.sala.gravar({ texto2: v }),
-      }),
-      criterios(["compara dois trechos de tempo, não só o fim;", "usa as notas ou a inclinação da curva como indício;", "separa quantidade formada de rapidez."]),
-      h("p", { class: "achado" }, "Os silêncios de B são os de A lidos de trás para a frente. Na música, isso se chama retrógrado. A soma é a mesma, e a história é outra."),
+      })),
+      passo(3, criterios(["compara dois trechos de tempo, não só o fim;", "usa as notas ou a inclinação da curva como indício;", "separa quantidade formada de rapidez."])),
+      h("p", { class: "achado", "data-passo": 9 }, "Os silêncios de B são os de A lidos de trás para a frente. Na música, isso se chama retrógrado. A soma é a mesma, e a história é outra."),
       dobra("Tabela: o que é dado e o que é interpolado", !guiado, tabelaDados(), tabelaNotas()),
       h("div", {}, moldado.proxima()),
       glossario(PALAVRAS));
@@ -392,9 +394,8 @@ export function montar(raiz, ctx) {
       ]),
       h("p", { class: "dica" }, "A curva nunca desce, porque aqui o produto só se acumula."),
       h("div", { class: "fila" }, desfazer, voltar),
-      h("h3", {}, "Experimente compor"),
-      lugar,
-      blocoDitado(),
+      passo(2, h("div", { class: "painel" }, h("h3", {}, "Experimente compor"), lugar)),
+      passo(3, blocoDitado()),
       h("div", {}, moldado.proxima()),
       glossario(PALAVRAS));
   }
@@ -475,23 +476,28 @@ export function montar(raiz, ctx) {
           nada: { tom: "quase", texto: "O total só aparece no fim, mas o ritmo dá para acompanhar desde o começo, contando o gás a cada intervalo. O triturado começa mais rápido, porque tem mais superfície em contato com a água." },
         })[v],
       }),
-      h("p", { class: "dica" }, "As duas frases são opcionais. Elas vão para o seu caderno."),
-      escrita({ rotulo: "Meu indício foi…", valor: e.indicio, linhas: 2, aoMudar: (v) => ctx.sala.gravar({ indicio: v }) }),
-      escrita({ rotulo: "Só o total final não mostra…", valor: e.total, linhas: 2, aoMudar: (v) => ctx.sala.gravar({ total: v }) }),
-      criterios(["cita algo que você ouviu, viu ou calculou;", "diz em que intervalo de tempo isso vale."]),
-      encerramento({
+      h("p", { class: "dica", "data-passo": 2 }, "As duas frases são opcionais. Elas vão para o seu caderno."),
+      passo(2, escrita({ rotulo: "Meu indício foi…", valor: e.indicio, linhas: 2, aoMudar: (v) => ctx.sala.gravar({ indicio: v }) })),
+      passo(2, escrita({ rotulo: "Só o total final não mostra…", valor: e.total, linhas: 2, aoMudar: (v) => ctx.sala.gravar({ total: v }) })),
+      passo(2, criterios(["cita algo que você ouviu, viu ou calculou;", "diz em que intervalo de tempo isso vale."])),
+      passo(2, encerramento({
         nome: "partitura", ctx,
         conclusao: h("p", {}, "Não necessariamente. A e B chegaram a 10 mmol em 20 s, com a mesma taxa média no intervalo inteiro (0,5 mmol/s). Entre 0 e 5 s, A teve 0,8 mmol/s e B, 0,2 mmol/s. No fim, inverteu. O total diz quanto se formou. Para saber como se formou, é preciso acompanhar o caminho."),
-      }),
-      dobra("Para ir além: taxa de aparecimento e taxa da reação", false,
-        h("p", {}, "Aqui medimos a taxa média de aparecimento de um produto, em mmol/s. A taxa da reação também leva em conta os coeficientes da equação química, para valer o mesmo número qualquer que seja a espécie acompanhada. E quantidade, em mmol, não é concentração, que depende do volume.")));
+      })),
+      passo(2, dobra("Para ir além: taxa de aparecimento e taxa da reação", false,
+        h("p", {}, "Aqui medimos a taxa média de aparecimento de um produto, em mmol/s. A taxa da reação também leva em conta os coeficientes da equação química, para valer o mesmo número qualquer que seja a espécie acompanhada. E quantidade, em mmol, não é concentração, que depende do volume."))));
   }
 
   // ---- montagem ----
+  const concertoEl = h("div", { class: "concerto com-dica" }, desenho.el, dica.el, frascos.el);
+  const concerto = new Concerto(concertoEl, { desenho, frascos, tocando: () => relogio.tocando });
+  desenho.aoDesenhar = () => concerto.montar();
+  desenho.aoAndar = () => concerto.pedir();
+  ctx.aoAjustar((o) => { if (o === "movimento") concerto.acertar(); });
   const palco = h("div", { class: "palco-partitura" },
-    h("div", { class: "com-dica" }, desenho.el, dica.el), frascos.el,
-    h("p", { class: "chave" }, h("span", { class: "cheia" }), " nota em instante dado ", h("span", { class: "vazada" }), " instante interpolado"),
-    placar, controles);
+    concertoEl,
+    placar, controles,
+    h("p", { class: "chave" }, h("span", { class: "cheia" }), " nota em instante dado ", h("span", { class: "vazada" }), " instante interpolado"));
   let moldado = null;
   moldado = moldura(raiz, ctx, {
     nome: "partitura", titulo: "Partitura da Reação",
@@ -536,6 +542,8 @@ export function montar(raiz, ctx) {
     seq.pausar();
     anim.desligar();
     moldado.destruir();
+    concerto.parar();
+    emCena(false);
     desenho.destruir();
     document.removeEventListener("visibilitychange", aoEsconder);
   };

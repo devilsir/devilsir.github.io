@@ -127,7 +127,7 @@ function quadroNovo(agora) {
   ponteiro.forca += ((agora - ponteiro.visto < 900 ? 1 : 0) - ponteiro.forca) * Math.min(1, dt / 420);
   for (const a of alvos) {
     a.antes?.(agora);
-    if (a.visivel) pintar(a, agora);
+    if (a.visivel && !a.dorme) pintar(a, agora);
   }
 }
 
@@ -155,7 +155,7 @@ export const luzCorre = () => iniciar() && !parado();
  */
 export function luzViva(quadro, { classe, escala = 0.6, espelho = null, p = 1 } = {}) {
   const el = h("canvas", { class: classe, "aria-hidden": "true" });
-  const a = { el, quadro, escala, espelho, p, e: 0, w: 0, h: 0, visivel: true, antes: null };
+  const a = { el, quadro, escala, espelho, p, e: 0, w: 0, h: 0, visivel: true, dorme: false, antes: null };
   if (!iniciar()) return Object.assign(a, { acertar() {}, parar() {} });
   const medir = new ResizeObserver(() => {
     const { clientWidth: w, clientHeight: hh } = el;
