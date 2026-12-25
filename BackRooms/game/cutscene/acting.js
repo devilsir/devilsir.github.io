@@ -7,6 +7,7 @@
 //   performHead(cs, a, …)  cabeça e pescoço, aceno de "entendi" e o rosto
 //                          (boca acompanhando a voz, sorriso, piscadas)
 //   eat(cs, a, dt)         leva uma garfada do prato à boca nos momentos quietos
+//   holdFork(a)            põe o garfo na mão (depois de table-hands.js acertar o braço)
 //   restClip(a, t)         postura de quem só escuta (muda de vez em quando)
 //   tableSounds(cs, dt)    talheres e estalos de cadeira durante o jantar
 // Cada ator guarda o seu estado em a.act; os números são sorteados por pessoa.
@@ -169,9 +170,17 @@ export function eat(cs, a, dt, free) {
   if (w > 0.5) aimBone(a.rig.keep(wrist), a.rig.bone('RightHandMiddle1') || a.rig.bone('Bip01_R_Finger2'), _f.subVectors(goal, hand));
   gripRight(a.rig, w);
   st.fork.visible = w > 0.6;
-  st.fork.position.copy(hand).lerp(goal, 0.35);
-  st.fork.lookAt(goal);
+  (st.forkTo ||= new THREE.Vector3()).copy(goal);
   return true;
+}
+
+/** Garfo na mão, apontando para a comida ou para a boca. */
+export function holdFork(a) {
+  const st = act(a);
+  if (st.bite < 0 || !st.fork?.visible) return;
+  const hand = a.rig.bone('RightHand').getWorldPosition(_m);
+  st.fork.position.copy(hand).lerp(st.forkTo, 0.35);
+  st.fork.lookAt(st.forkTo);
 }
 
 /** Boca: o formato da voz gravada ou, sem voz, sílabas inventadas. */

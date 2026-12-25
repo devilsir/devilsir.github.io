@@ -9,6 +9,7 @@
 // =============================================================================
 
 import { MouthMeter } from '../../engine/audio/mouth.js';
+import { takeTurn, clearTurn } from '../voice/turn.js';
 
 const BASE = 'sounds/voices/intro/';
 
@@ -47,7 +48,7 @@ export class IntroVoices {
     this.index = null;
     this.buffers = new Map();
     this.cur = null;
-    this.live = new Set(); // vozes tocando agora (falas podem se atropelar)
+    this.live = new Set(); // vozes tocando agora (a que sai ainda soa enquanto some)
     this.loading = null;
   }
 
@@ -79,9 +80,9 @@ export class IntroVoices {
   }
 
   /**
-   * Toca a fala (interrompe a anterior com um fade curto se ainda tocava).
+   * Toca a fala. Uma por vez: quem ainda falava se cala com um fade curto (voice/turn.js).
    * @param {object} o  { cam: true = som pelo microfone da filmadora, offset (s), gain,
-   *                      over: true = fala por cima da anterior, sem cortar,
+
    *                      pos: {x,y,z} = vem de um lugar do nível, rate = velocidade/tom,
    *                      wet: 0..1 = eco }  (pos/rate/wet: game/echo.js, party/camp.js)
    * @returns {number} duração (0 se não houver voz)
@@ -133,11 +134,11 @@ export class IntroVoices {
     }
     const meter = new MouthMeter(ctx, src);
     src.start(ctx.currentTime, offset);
-    if (!o.over) this.stop(0.08);
     const cur = { who, text, src, g, o, meter, startAt: ctx.currentTime - offset, dur: buf.duration / rate };
     this.cur = cur;
     this.live.add(cur);
     this.endAt = cur.startAt + cur.dur;
+    takeTurn(a, () => this._fade(cur, 0.1), cur.dur - offset / rate);
     src.onended = () => {
       g.disconnect();
       if (o.pos) out.disconnect();
@@ -159,24 +160,27 @@ export class IntroVoices {
     return !!this.audio?.ctx && this.audio.ctx.currentTime < (this.endAt || 0) + gap;
   }
 
-  stop(fade = 0.12) {
-    if (!this.live.size) return;
+  /** Cala uma fala só. */
+  _fade(c, fade) {
+    if (!this.live.delete(c)) return;
+    if (this.cur === c) this.cur = null;
     const n = this.audio.ctx.currentTime;
-    this.cur = null;
-    this.endAt = Math.min(this.endAt || 0, n);
-    for (const c of this.live) {
-      c.g.gain.cancelScheduledValues(n);
-      c.g.gain.setValueAtTime(c.g.gain.value, n);
-      c.g.gain.linearRampToValueAtTime(0.0001, n + fade);
-      try {
-        c.src.stop(n + fade + 0.02);
-      } catch (e) {
-        /* já parou */
-      }
+    c.g.gain.cancelScheduledValues(n);
+    c.g.gain.setValueAtTime(c.g.gain.value, n);
+    c.g.gain.linearRampToValueAtTime(0.0001, n + fade);
+    try {
+      c.src.stop(n + fade + 0.02);
+    } catch (e) {
+      /* já parou */
     }
-    this.live.clear();
   }
 
+  stop(fade = 0.12) {
+    if (!this.live.size) return;
+    this.endAt = Math.min(this.endAt || 0, this.audio.ctx.currentTime);
+    for (const c of [...this.live]) this._fade(c, fade);
+    clearTurn(this.audio);
+  }
   /** Pausa (guarda o ponto) — o contexto de áudio continua rodando. */
   pause() {
     const c = this.cur;

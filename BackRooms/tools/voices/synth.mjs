@@ -137,13 +137,43 @@ export async function createSynth({ runtime, kokoro, piper }) {
     return { a: Float32Array.from(output.data), sr: cfg.audio.sample_rate };
   }
 
+  /**
+   * Palavra soletrada em sílabas ("FI-GU-RI-NO"): numa frase só o sintetizador engole as
+   * primeiras. Cada sílaba é falada sozinha (vogal dobrada = sílaba inteira) e emendada.
+   */
+  async function saySyllables(voice, text, word) {
+    const [before, after] = [text.slice(0, text.indexOf(word)), text.slice(text.indexOf(word) + word.length)];
+    const parts = [];
+    let sr = 24000;
+    const add = async (v, t, max) => {
+      if (!/\p{L}/u.test(t)) return;
+      const r = await say(v, t);
+      sr = r.sr;
+      let a = r.a;
+      const n = Math.floor(sr * max);
+      if (a.length > n) {
+        const f = Math.floor(sr * 0.05);
+        a = a.slice(0, n);
+        for (let i = 0; i < f; i++) a[n - 1 - i] *= i / f;
+      }
+      parts.push(a);
+    };
+    await add(voice, before, 99);
+    for (const s of word.toLowerCase().split('-')) await add({ ...voice, speed: (voice.speed || 1) * 0.9 }, `${s[0].toUpperCase()}${s.slice(1)}${s.at(-1)}.`, 0.42);
+    await add(voice, after, 99);
+    return { a: join(parts, sr, 0.07), sr };
+  }
+
   /** Fala pronta (Float32Array mono) e a taxa de amostragem. */
-  return async function say(voice, text) {
+  return say;
+  async function say(voice, text) {
+    const word = text.match(/\p{Lu}{1,4}(?:-\p{Lu}{1,4}){2,}/u)?.[0];
+    if (word) return saySyllables(voice, text, word);
     const r = 2 ** ((voice.pitch || 0) / 12);
     const speed = ((voice.speed || 1) * (text.endsWith('!') ? 1.05 : 1)) / r; // a reamostragem acelera; compensa
     const { a, sr } = await (voice.engine === 'piper' ? piperSay : kokoroSay)(voice, spoken(text), speed);
     return { a: finish(resample(a, r), sr, voice), sr };
-  };
+  }
 }
 
 function trim(a, sr, thr = 0.012) {

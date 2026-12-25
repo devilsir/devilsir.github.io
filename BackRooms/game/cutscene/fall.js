@@ -13,7 +13,7 @@ import { ORIGIN, RUG, toWorld } from './house.js';
 import { HALL } from './script.js';
 import { walkPath, reach } from './cast.js';
 import { gazeOf, performHead } from './acting.js';
-import { byId } from '../party/friends.js';
+import { turnBone } from '../pose.js';
 
 const ease = (x) => x * x * (3 - 2 * x);
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -22,16 +22,16 @@ const seg = (h, a, b) => clamp01((h - a) / (b - a));
 const wob = (t, s = 1) => Math.sin(t * 7.3 * s) * 0.5 + Math.sin(t * 13.1 * s + 1.7) * 0.3 + Math.sin(t * 23.7 * s + 0.4) * 0.2;
 
 const HOLE = { w: 1.1, l: 1.6 };
-/** Velocidade da câmera ao longo do corredor (m/s) por trecho — anda, vira, filma de costas, volta. */
+/** Velocidade da câmera ao longo do corredor (m/s) por trecho — anda, para e vira, filma, segue. */
 const PACE = [
-  [0, 0.78],
-  [HALL.turnBack, 0.42],
-  [HALL.turnBack + 0.8, 0.26],
-  [HALL.turnFront, 0.45],
-  [HALL.turnFront + 0.8, 0.5],
-  [HALL.stop, 0.1], // "que zumbido é esse?": para e escuta
+  [0, 0.95],
+  [HALL.turnBack, 0.5],
+  [HALL.turnBack + 0.8, 0.03], // filmando: parado, e os amigos chegam e param também
+  [HALL.turnFront, 0.4],
+  [HALL.turnFront + 0.8, 0.72],
+  [HALL.stop, 0.08], // "que zumbido é esse?": para e escuta
   [HALL.go, 0.45],
-  [HALL.go + 0.5, 0.56],
+  [HALL.go + 0.5, 0.62],
 ];
 const START_Z = 1.7; // a câmera sai da porta da sala (coordenada local)
 
@@ -132,27 +132,31 @@ export function buildFlashes(cs) {
   return { group: g, items, wall, lamp };
 }
 
-/** Amigos no corredor seguem a câmera em fila (cada um atrás do anterior). */
+/** Lugar de cada amigo atrás de quem filma: [para o lado, para trás] em m. */
+const SLOTS = [[0.5, 1.62], [-0.44, 1.85], [0.06, 2.65]];
+
+/**
+ * Amigos no corredor: cada um tem um lugar atrás da câmera e anda até ele. Só volta a
+ * andar quando ela se afasta de verdade (senão fica trocando de "andar" para "parado"
+ * a cada quadro) e ninguém entra no espaço de quem está filmando.
+ */
 function followCamera(cs, dt, camPos) {
-  const order = cs.hallFriends;
-  let leader = { x: camPos.x, z: camPos.z };
-  order.forEach((a, i) => {
+  cs.world.keepOff = [{ x: camPos.x, z: camPos.z, r: 1.2 }];
+  cs.hallFriends.forEach((a, i) => {
     const p = a.rig.root.position;
-    const back = i === 0 ? 1.15 : 0.95;
-    const dx = p.x - leader.x;
-    const dz = p.z - leader.z;
-    const d = Math.hypot(dx, dz) || 1;
-    // alvo: atrás do líder, um pouco de lado (fila em zigue-zague no corredor)
-    const tx = leader.x + (dx / d) * back + (i % 2 ? -0.28 : 0.28) * 0.6;
-    const tz = leader.z + (dz / d) * back;
+    const tz = camPos.z + SLOTS[i][1];
+    const door = THREE.MathUtils.smoothstep(p.z - ORIGIN.z, 1.1, 1.8); // no vão da porta: um por vez, no meio
+    const tx = ORIGIN.x + SLOTS[i][0] * (1 - 0.6 * door);
     const dist = Math.hypot(tx - p.x, tz - p.z);
-    a.path = dist > 0.12 ? [new THREE.Vector3(tx, 0, tz)] : [];
-    a.speed = THREE.MathUtils.clamp(dist * 1.6, 0, 1.3);
+    a.going = a.going ? dist > 0.1 : dist > 0.4;
+    if (tz > p.z + 0.02 && dist < 0.7) a.going = false; // passou do lugar: não dá meia-volta por isso
+    a.path = a.going ? [new THREE.Vector3(tx, 0, tz)] : [];
+    a.speed = THREE.MathUtils.clamp(0.3 + dist * 1.5, 0.6, 1.35);
+    a.face = Math.atan2(camPos.x - p.x, camPos.z - p.z);
+    a.idleClip = a.waving ? 'wave' : 'idle'; // só parada: andar e acenar são dois clipes do corpo inteiro
     walkPath(a, dt, cs.world);
-    if (a.forceClip) a.rig.play(a.forceClip, { fade: 0.3 });
     a.rig.update(dt);
     performHead(cs, a, gazeOf(cs, a, dt), dt, 0.8);
-    leader = { x: p.x, z: p.z };
   });
 }
 
@@ -168,8 +172,17 @@ function friendsAtHole(cs) {
     toWorld(x, 0, z, a.rig.root.position);
     a.rig.root.rotation.y = yaw;
     a.mode = 'peer';
-    a.rig.play(a.rig.has('crouch') ? 'crouch' : 'idle', { fade: 0.15 });
+    a.rig.play('crouch', { fade: 0 });
+    a.rig.low = a.rig.lowWant; // o corte já pega todos agachados
   });
+}
+
+/** O tapete some e fica o buraco. */
+function openFloor(cs) {
+  if (cs.flags.opened) return;
+  cs.flags.opened = true;
+  cs.house.rug.visible = false;
+  cs.hole.top.visible = true;
 }
 
 export function updateHall(cs, dt, h) {
@@ -187,7 +200,7 @@ export function updateHall(cs, dt, h) {
     // só os 3 amigos que vieram ficam visíveis, já no corredor atrás da câmera
     for (const a of cs.actors) a.rig.root.visible = false;
     cs.hallFriends = ['bia', 'caio', 'duda'].map((id) => cs.actor(id)).filter(Boolean);
-    const start = [[0.3, 2.75], [-0.35, 3.35], [0.85, 3.7]];
+    const start = [[0.22, 3.3], [-0.2, 3.62], [0.92, 3.75]];
     cs.hallFriends.forEach((a, i) => {
       a.rig.root.visible = true;
       a.mode = 'walk';
@@ -226,9 +239,9 @@ export function updateHall(cs, dt, h) {
       g.audio.footstep('wood', false, 0.85);
     }
     followCamera(cs, dt, cam.position);
-    // Bia acena para a câmera
+    // Bia acena para a câmera ("Oi, mãe!")
     const bia = cs.hallFriends[0];
-    if (bia) bia.forceClip = h > HALL.turnBack + 0.6 && h < HALL.turnBack + 3.2 ? 'wave' : null;
+    if (bia) bia.waving = h > HALL.turnBack + 0.9 && h < HALL.turnFront - 0.4;
     // luz piscando e zumbido crescendo: ninguém mais acha graça
     const fl = seg(h, HALL.flicker, HALL.trip);
     for (const a of cs.hallFriends) {
@@ -251,12 +264,11 @@ export function updateHall(cs, dt, h) {
       F.trip = true;
       g.audio.footstep('wood', true, 1);
       g.audio.glitchHit();
-      g.ui.subtitle('Bia', 'NANDO!', byId('bia').color, 1.8);
       cs.tripFrom = cam.position.clone();
       // a luz volta firme (o buraco precisa ser visto iluminado de baixo)
       for (const l of cs.house.hallLights) l.intensity = l.userData.base * 1.15;
       cs.house.hallLamp?.color.setRGB(1.7, 1.45, 1.05);
-      for (const a of cs.hallFriends) a.path = [];
+      for (const a of cs.hallFriends) Object.assign(a, { path: [], idleClip: 'idle' });
       cs.voices?.stop(0.05); // "…do Tia—": a fala é cortada pelo tropeço
     }
     const k = seg(h, HALL.trip, HALL.open);
@@ -269,13 +281,9 @@ export function updateHall(cs, dt, h) {
     cam.updateProjectionMatrix();
     u.uGlitch.value = 0.15 + k * 0.6;
     // o tapete escurece até virar um buraco sem fundo
-    const dark = seg(h, HALL.trip + 0.5, HALL.open);
+    const dark = seg(h, HALL.trip + 0.5, HALL.open - 0.12);
     if (cs.rugMat) cs.rugMat.color.copy(cs.rugColor).multiplyScalar(1 - dark);
-    if (dark > 0.98 && !F.opened) {
-      F.opened = true;
-      cs.house.rug.visible = false;
-      cs.hole.top.visible = true;
-    }
+    if (dark > 0.98) openFloor(cs);
     for (const a of cs.hallFriends) {
       walkPath(a, dt, cs.world);
       a.rig.update(dt);
@@ -286,20 +294,16 @@ export function updateHall(cs, dt, h) {
     // ---- o chão se abre: queda olhando para cima, o buraco encolhendo ----
     if (!F.drop) {
       F.drop = true;
+      openFloor(cs); // num PC lento o trecho de cima pode terminar antes: sem isto o tapete tapava o buraco
       cs.hole.top.visible = false;
       cs.hole.under.visible = true;
       cs.hole.rim.visible = true;
       friendsAtHole(cs);
       g.audio.noclipWhoosh();
-      g.ui.subtitle('Caio', 'SEGURA A MINHA MÃO!', byId('caio').color, 1.6);
       g.scene.fog.color.set(0x000000);
       g.scene.background.set(0x000000);
       cs.fallY = 0.1;
       cs.fallV = 0.25;
-    }
-    if (h > HALL.open + 1.5 && !F.duda) {
-      F.duda = true;
-      g.ui.subtitle('Duda', 'NANDOOO!', byId('duda').color, 1.4);
     }
     const k = seg(h, HALL.open, HALL.tumble);
     cs.fallV += dt * (0.9 + k * k * 12); // começa devagar (dá para ver os amigos), depois despenca
@@ -313,12 +317,17 @@ export function updateHall(cs, dt, h) {
     g.scene.fog.density = 0.02 + k * k * k * 0.2; // os amigos somem só no fim
     u.uGlitch.value = 0.12 + k * 0.35;
     const grab = new THREE.Vector3();
+    const side = new THREE.Vector3();
     for (const a of cs.hallFriends) {
       a.rig.update(dt);
-      performHead(cs, a, cam.position, dt, 1);
-      // o braço do Caio esticado para dentro do buraco (a Bia tenta logo depois)
+      // o Caio se debruça com o braço esticado para dentro do buraco (a Bia tenta logo depois)
       const w = a.char.id === 'caio' ? ease(seg(h, HALL.open + 0.1, HALL.open + 0.6)) : a.char.id === 'bia' ? ease(seg(h, HALL.open + 0.6, HALL.open + 1.3)) * 0.8 : 0;
-      if (w > 0) reach(a.rig, a.char.id === 'caio' ? 'Right' : 'Left', grab.copy(cam.position).setX(cam.position.x + Math.sin(h * 7) * 0.05), w);
+      const yaw = a.rig.root.rotation.y;
+      side.set(-Math.cos(yaw), 0, Math.sin(yaw));
+      if (w > 0) turnBone(a.rig.keep(a.rig.bone('Spine')), side, -0.6 * w);
+      performHead(cs, a, cam.position, dt, 1);
+      // mira ao lado da lente: direto nela, o braço some atrás da própria mão
+      if (w > 0) reach(a.rig, a.char.id === 'caio' ? 'Right' : 'Left', grab.copy(cam.position).addScaledVector(side, 0.35).setY(cam.position.y + 0.25 + Math.sin(h * 7) * 0.05), w);
     }
     g.audio.setHum(Math.max(0, 0.9 - k));
   } else if (h < HALL.impact) {

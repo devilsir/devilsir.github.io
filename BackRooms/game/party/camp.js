@@ -157,7 +157,7 @@ export function campTick(party, dt, level) {
   const char = m?.char || FRIENDS.find((f) => f.id === id) || party.controlled;
   const at = m ? { x: m.pos.x, y: 1.1, z: m.pos.z } : null;
   // 'v' = a voz da introdução; as outras a legenda toca sozinha
-  const intro = v ? IntroVoices.get(g.audio).play(id, text, { over: true, pos: at || undefined, gain: 1.6 }) : 0;
+  const intro = v ? IntroVoices.get(g.audio).play(id, text, { pos: at || undefined, gain: 1.6 }) : 0;
   const own = g.ui.subtitle(char.name, text, char.color, (intro || guessDuration(text)) + 0.5, { voiced: !!v });
   const dur = intro || own || guessDuration(text);
   party.quietUntil = g.time() + dur + 2;

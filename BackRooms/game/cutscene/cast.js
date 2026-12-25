@@ -8,6 +8,9 @@
 import * as THREE from 'three';
 import { ORIGIN } from './house.js';
 import { pushOut } from './blocking.js';
+import { aimBone, bend, plantFeet } from '../pose.js';
+
+export { aimBone };
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -16,21 +19,6 @@ const _q = new THREE.Quaternion();
 const _wq = new THREE.Quaternion();
 const _pq = new THREE.Quaternion();
 const _fwd = new THREE.Vector3();
-
-/** Gira `bone` para que o segmento bone→child aponte em `dir` (mundo). */
-export function aimBone(bone, child, dir) {
-  if (!bone || !child) return;
-  bone.updateWorldMatrix(true, true);
-  bone.getWorldPosition(_a);
-  child.getWorldPosition(_b);
-  _d.subVectors(_b, _a);
-  if (_d.lengthSq() < 1e-8) return;
-  _q.setFromUnitVectors(_d.normalize(), dir.clone().normalize());
-  bone.getWorldQuaternion(_wq);
-  bone.parent.getWorldQuaternion(_pq);
-  bone.quaternion.copy(_pq.invert().multiply(_q.multiply(_wq)));
-  bone.updateWorldMatrix(false, true);
-}
 
 const forwardOf = (root) => _fwd.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(_wq));
 
@@ -87,7 +75,21 @@ export function seatActor(rig, seatY = 0.56, blend = 1) {
   }
   rig.root.position.y = 0;
   const h = hipsAbove(rig);
-  rig.root.position.y = h === null ? 0 : (seatY - h) * blend;
+  if (h === null) return;
+  // levantando: quem manda na altura passa a ser o pé no chão, não o assento
+  rig.root.position.y = THREE.MathUtils.lerp(standY(rig), seatY - h, blend);
+  plantFeet(rig);
+}
+
+/** Altura da raiz que deixa o pé mais baixo apoiado no piso (raiz agora em y = 0). */
+function standY(rig) {
+  if (!rig.feet) return 0;
+  let low = Infinity;
+  for (const s of ['Left', 'Right']) {
+    const f = rig.bone(`${s}Foot`);
+    if (f) low = Math.min(low, f.getWorldPosition(_a).y);
+  }
+  return Number.isFinite(low) ? rig.feet.ankle - low : 0;
 }
 
 /** Sentado no chão, pernas esticadas para a frente (NPCs cansados). */
@@ -112,47 +114,34 @@ export function floorSitPose(rig) {
   if (h !== null) root.position.y = 0.13 - h;
 }
 
-const _s = new THREE.Vector3();
-const _e = new THREE.Vector3();
-const _t = new THREE.Vector3();
 const _pole = new THREE.Vector3();
 const _q0 = new THREE.Quaternion();
 const _q1 = new THREE.Quaternion();
 
 /**
  * Leva a mão (`side` = 'Left' | 'Right') até `target` (mundo) dobrando o cotovelo
- * para baixo e para fora. weight 0..1 mistura com a animação. Depois de rig.update().
+ * para baixo e para fora (ou para `pole`). weight 0..1 mistura com a animação.
+ * Depois de rig.update().
  */
-export function reach(rig, side, target, weight = 1) {
+export function reach(rig, side, target, weight = 1, pole = null) {
   const up = rig.bone(`${side}Arm`);
   const fore = rig.bone(`${side}ForeArm`);
   const hand = rig.bone(`${side}Hand`);
   if (!up || !fore || !hand || weight <= 0) return;
   _q0.copy(rig.keep(up).quaternion);
   _q1.copy(rig.keep(fore).quaternion);
-  up.updateWorldMatrix(true, true);
-  up.getWorldPosition(_s);
-  const a = _s.distanceTo(fore.getWorldPosition(_e));
-  const b = _e.distanceTo(hand.getWorldPosition(_t));
-  const dir = _t.subVectors(target, _s);
-  const d = THREE.MathUtils.clamp(dir.length(), Math.abs(a - b) + 0.02, (a + b) * 0.985);
-  dir.normalize();
-  const f = forwardOf(rig.root);
-  const out = side === 'Left' ? 1 : -1;
-  _pole.set(f.z * out * 0.6, -1, -f.x * out * 0.6);
-  _pole.addScaledVector(dir, -_pole.dot(dir)).normalize();
-  const cos = THREE.MathUtils.clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1);
-  const toElbow = _pole.multiplyScalar(a * Math.sqrt(1 - cos * cos)).addScaledVector(dir, a * cos);
-  const toHand = dir.multiplyScalar(d).sub(toElbow);
-  aimBone(up, fore, toElbow);
-  aimBone(fore, hand, toHand);
+  if (!pole) {
+    const f = forwardOf(rig.root);
+    const out = side === 'Left' ? 1 : -1;
+    pole = _pole.set(f.z * out * 0.6, -1, -f.x * out * 0.6);
+  }
+  bend(up, fore, hand, target, pole);
   if (weight < 1) {
     up.quaternion.copy(_q0.slerp(up.quaternion, weight));
     fore.quaternion.copy(_q1.slerp(fore.quaternion, weight));
     up.updateWorldMatrix(false, true);
   }
 }
-
 /** Fecha os dedos da mão direita (segurando algo). Depois de rig.update(). */
 export function gripRight(rig, k = 1) {
   const f = rig.rocketbox ? [1, 2, 3, 4].map((i) => rig.bone(`Bip01_R_Finger${i}`)) : ['Index', 'Middle', 'Ring', 'Pinky'].map((n) => rig.bone(`RightHand${n}1`));
@@ -240,7 +229,8 @@ export function lookAt(rig, target, amount = 1, dt = 1 / 60, { rate = 5, extra =
  *   - paredes, mesa, aparadores e cadeiras (blocking.js, coordenadas da casa);
  *   - outras pessoas: quem tem prioridade menor (order maior) espera/diminui o passo
  *     atrás de quem vai na frente, e ninguém fica a menos de 0,5 m de ninguém.
- * `world` = { actors, blockers, chairs }. Retorna true quando chegou ao fim.
+ * `world` = { actors, blockers, chairs, keepOff }. keepOff = [{ x, z, r }]: círculos que
+ * ninguém invade (quem está com a câmera na mão, no corredor). Retorna true quando chegou ao fim.
  */
 export function walkPath(actor, dt, world) {
   const r = actor.rig;
@@ -293,6 +283,15 @@ export function walkPath(actor, dt, world) {
       p.z += (oz / od) * (min - od);
     }
   }
+  for (const o of world.keepOff || []) {
+    const ox = p.x - o.x;
+    const oz = p.z - o.z;
+    const od = Math.hypot(ox, oz);
+    if (od < o.r && od > 1e-4) {
+      p.x += (ox / od) * (o.r - od);
+      p.z += (oz / od) * (o.r - od);
+    }
+  }
   // nem dentro de móveis/paredes
   const loc = { x: p.x - ORIGIN.x, z: p.z - ORIGIN.z };
   pushOut(loc, 0.22, world.blockers, world.chairs, actor.ignoreChair);
@@ -336,5 +335,68 @@ export function camcorder() {
 export function giveCamcorder(rig) {
   if (!rig || rig.root.userData.hasCam) return;
   const cam = camcorder();
-  if (rig.attach('RightHand', cam, new THREE.Vector3(0, -0.02, 0.06))) rig.root.userData.hasCam = true;
+  if (!rig.attach('RightHand', cam, new THREE.Vector3(0, -0.02, 0.06))) return;
+  rig.root.userData.hasCam = true;
+  rig.root.userData.camcorder = cam;
+}
+
+const _left = new THREE.Vector3();
+const _chest = new THREE.Vector3();
+const _hand = new THREE.Vector3();
+const _goal = new THREE.Vector3();
+const _tip = new THREE.Vector3();
+const _want = new THREE.Quaternion();
+const _mat = new THREE.Matrix4();
+const _zero = new THREE.Vector3();
+
+/** Ponta do dedo médio (o osso mais fundo da cadeia), ou null. */
+export function fingerTip(rig, side) {
+  const store = (rig.tips ||= {});
+  if (store[side] !== undefined) return store[side];
+  let b = rig.bone(`${side}HandMiddle1`) || rig.bone(`Bip01_${side[0]}_Finger2`);
+  for (let n; b && (n = b.children.find((c) => c.isBone)); ) b = n;
+  return (store[side] = b || null);
+}
+
+/**
+ * Segurando a filmadora como gente: mão direita à frente do peito (`show` 1 = mostrando,
+ * 0 = abaixada ao andar), lente para a frente, e a mão esquerda sem entrar nela nem no
+ * próprio corpo. Depois de rig.update().
+ */
+export function holdCamcorder(rig, show = 1) {
+  const cam = rig.root.userData.camcorder;
+  const chest = rig.bone('Spine2') || rig.bone('Spine1');
+  const right = rig.bone('RightHand');
+  const left = rig.bone('LeftHand');
+  if (!cam || !chest || !right) return;
+  rig.root.updateWorldMatrix(true, true);
+  const f = forwardOf(rig.root).clone();
+  _left.set(f.z, 0, -f.x);
+  chest.getWorldPosition(_chest);
+  const mix = THREE.MathUtils.lerp;
+  _goal.copy(_chest).addScaledVector(f, mix(0.24, 0.36, show)).addScaledVector(_left, mix(-0.24, -0.17, show));
+  _goal.y += mix(-0.34, -0.12, show);
+  reach(rig, 'Right', _goal, 1);
+  const tip = fingerTip(rig, 'Right');
+  _d.copy(f).setY(mix(-0.25, 0.3, show)).addScaledVector(_left, 0.12);
+  aimBone(rig.keep(right), tip, _d);
+  gripRight(rig, 0.55);
+  // a filmadora encosta na palma, do lado de dentro, e aponta para a frente
+  right.updateWorldMatrix(true, true);
+  right.getWorldPosition(_hand).addScaledVector(f, 0.075).addScaledVector(_left, 0.07);
+  _hand.y += 0.045;
+  _mat.lookAt(_d.copy(f).setY(mix(-0.3, 0.06, show)), _zero, _pole.set(0, 1, 0)); // +Z = lente
+  _want.setFromRotationMatrix(_mat);
+  cam.quaternion.copy(right.getWorldQuaternion(_wq).invert().multiply(_want));
+  cam.position.copy(right.worldToLocal(_goal.copy(_hand)));
+  // mão esquerda: fica do lado dela e à frente da barriga
+  if (!left) return;
+  left.getWorldPosition(_goal);
+  const end = fingerTip(rig, 'Left')?.getWorldPosition(_tip) || _goal;
+  const side = (v) => (v.x - _chest.x) * _left.x + (v.z - _chest.z) * _left.z;
+  const front = (v) => (v.x - _chest.x) * f.x + (v.z - _chest.z) * f.z;
+  const over = Math.max(0, 0.05 - Math.min(side(_goal), side(end)));
+  const raised = THREE.MathUtils.smoothstep(_goal.y, _chest.y - 0.45, _chest.y - 0.25); // braço solto ao lado do corpo: livre
+  const into = Math.max(0, 0.3 - Math.min(front(_goal), front(end))) * raised;
+  if (over > 0.004 || into > 0.004) reach(rig, 'Left', _goal.addScaledVector(_left, over).addScaledVector(f, into), 1);
 }

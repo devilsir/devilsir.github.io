@@ -15,6 +15,7 @@ import { CHARACTERS } from '../party/friends.js';
 import { FILL } from '../npc/lines.js';
 import { voiceOf } from './cast.js';
 import { spokenPart } from './parts.js';
+import { takeTurn, clearTurn } from './turn.js';
 
 const BASE = new URL('../../sounds/voices/npc/', import.meta.url);
 const KEEP = 70; // falas decodificadas guardadas
@@ -56,11 +57,15 @@ export class VoiceSystem {
       if (!some.length) return { dur: 0, real };
       key = some[Math.floor(Math.random() * some.length)];
     }
-    this._play(agent.name, v, key, o);
-    return { dur: bank[key] / v.rate, real };
+    const { name } = agent;
+    const dur = bank[key] / v.rate / (o.rate || 1);
+    // 1 s de folga para o arquivo carregar; _play acerta quando o som começa
+    const started = this.game.audio?.ready ? takeTurn(this.game.audio, () => this.stop(name), dur + 1) : null;
+    this._play(name, v, key, o, () => started?.(dur));
+    return { dur, real };
   }
 
-  async _play(name, v, key, o) {
+  async _play(name, v, key, o, started) {
     const a = this.game.audio;
     this.stop(name);
     if (!a?.ready) return;
@@ -83,6 +88,7 @@ export class VoiceSystem {
     }
     const meter = new MouthMeter(ctx, src);
     src.start();
+    started?.();
     const cur = { id, src, g, meter };
     this.live.set(name, cur);
     src.onended = () => {
@@ -162,5 +168,6 @@ export class VoiceSystem {
   }
   stopAll() {
     for (const n of [...this.live.keys()]) this.stop(n);
+    clearTurn(this.game.audio);
   }
 }

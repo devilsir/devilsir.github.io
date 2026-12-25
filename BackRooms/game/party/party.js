@@ -37,7 +37,7 @@ export class PartySystem {
 
   /** Novo jogo: os 3 que estavam no corredor. */
   reset() {
-    this.quietUntil = this.lostAt = 0; // intervalos entre avisos (aware.js)
+    this.quietUntil = this.lostAt = this.hurtAt = 0; // intervalos entre avisos (aware.js)
     this.itemAt = 20;
     this.hush = false;
     this.talentAt = {};

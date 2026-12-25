@@ -38,6 +38,7 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { addFaceMorphs } from './face-morphs.js';
+import { crouchPose, measureFeet } from './pose.js';
 
 const OPEN = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/models/gltf/';
 const ETB = (n) => `Armature|Armature${n}|mixamo.com|Layer0`;
@@ -49,7 +50,7 @@ const SOURCES = {
     height: 1.76,
     // o arquivo traz 8 cópias do personagem (uma por animação): fica só a primeira
     keepUnder: { node: 'RootNode', keep: ['Armature'] },
-    clips: { idle: ETB(''), walk: ETB('.006'), walk2: ETB('.007'), run: ETB('.002'), crouch: ETB('.003'), crouchWalk: ETB('.001'), sneak: ETB('.005') },
+    clips: { idle: ETB(''), walk: ETB('.006'), walk2: ETB('.007'), run: ETB('.002'), jump: ETB('.003'), crouchWalk: ETB('.001'), sneak: ETB('.005') },
     gesturesFrom: 'rb:Male_Adult_09', // conversa com gestos na introdução
     gestures: ['talk', 'talk2', 'wave'],
     material: { roughness: 0.55, metalness: 0.05 },
@@ -87,7 +88,7 @@ const SOURCES = {
     height: 1.68,
     clipsFrom: 'xbot',
     gesturesFrom: 'rb:Female_Adult_13',
-    gestures: ['sit', 'sitTalk', 'sitTalk2', 'sitShrug', 'sitLaugh', 'sitClap', 'sitWave', 'wave', 'talk', 'crouch'],
+    gestures: ['sit', 'sitTalk', 'sitTalk2', 'sitShrug', 'sitLaugh', 'sitClap', 'sitWave', 'wave', 'talk'], // agachar: ver Rig.play
     refClip: 'TPose',
     clips: { dance: 'SambaDance' },
     material: { roughness: 0.7, metalness: 0 },
@@ -97,7 +98,7 @@ const SOURCES = {
     height: 1.8,
     clipsFrom: 'xbot',
     gesturesFrom: 'rb:Male_Adult_09',
-    gestures: ['sit', 'sitTalk', 'sitTalk2', 'sitShrug', 'sitLaugh', 'sitThink', 'talk', 'crouch'],
+    gestures: ['sit', 'sitTalk', 'sitTalk2', 'sitShrug', 'sitLaugh', 'sitThink', 'talk'],
     rename: (n) => n.replace(/^mixamorig:?/, ''),
     material: { metalness: 0 },
   },
@@ -226,7 +227,7 @@ function composeClip(lower, upper, name) {
  * alvo (ex.: o clipe "TPose" da Michelle), para casar com o T-pose do Xbot.
  */
 const RETARGET_CLIPS = ['idle', 'walk', 'run', 'sad'];
-const GESTURE_CLIPS = ['sit', 'sitTalk', 'sitTalk2', 'sitThink', 'sitShrug', 'sitLaugh', 'sitCheer', 'sitClap', 'sitWave', 'sitLook', 'talk', 'talk2', 'laugh', 'cheer', 'wave', 'clap', 'look', 'crouch'];
+const GESTURE_CLIPS = ['sit', 'sitTalk', 'sitTalk2', 'sitThink', 'sitShrug', 'sitLaugh', 'sitCheer', 'sitClap', 'sitWave', 'sitLook', 'talk', 'talk2', 'laugh', 'cheer', 'wave', 'clap', 'look'];
 /**
  * Para clipes longos (idle/conversa de 20–45 s), escolhe um ponto de corte entre
  * minT e maxT cuja pose mais se parece com o 1º quadro (o laço fica quase sem "pulo").
@@ -651,6 +652,9 @@ export class Rig {
     for (const [name, clip] of Object.entries(t.clips)) this.actions[name] = this.mixer.clipAction(clip);
     this.current = null;
     this.kept = new Map(); // ossos ajustados neste quadro (keep)
+    this.keptPos = new Map(); // idem, posição (keepPos)
+    this.low = 0; // quanto está abaixado por crouchPose (0..1)
+    this.lowWant = 0;
     this.bones = new Map();
     this.root.traverse((o) => {
       if (o.isBone) this.bones.set(shortBone(o.name), o);
@@ -661,6 +665,7 @@ export class Rig {
     if (this.actions.idle) {
       this.play('idle', { fade: 0 });
       this.mixer.update(Math.random() * 2);
+      this.feet = measureFeet(this); // altura dos pés em pé (pose.js: plantFeet)
     }
   }
 
@@ -687,8 +692,12 @@ export class Rig {
     return 'idle';
   }
 
-  /** Troca para a animação `name` com crossfade. */
+  /**
+   * Troca para a animação `name` com crossfade. Quem não tem 'crouch'/'crouchWalk'
+   * gravado fica parado/anda com o corpo abaixado por crouchPose (game/pose.js).
+   */
   play(name, { fade = 0.25, timeScale = 1, once = false } = {}) {
+    this.lowWant = (name === 'crouch' || name === 'crouchWalk') && !this.actions[name] ? 1 : 0;
     name = this.resolve(name);
     const a = this.actions[name];
     if (!a) return;
@@ -718,12 +727,22 @@ export class Rig {
     // desfaz os ajustes feitos por cima da animação (o mixer só regrava o que mudou)
     for (const [b, q] of this.kept) b.quaternion.copy(q);
     this.kept.clear();
+    for (const [b, p] of this.keptPos) b.position.copy(p);
+    this.keptPos.clear();
     this.mixer.update(dt);
+    this.low = THREE.MathUtils.damp(this.low, this.lowWant, 9, dt);
+    if (this.low > 0.01) crouchPose(this, this.low);
   }
 
   /** Chame antes de girar um osso por cima da animação: a pose volta no próximo update(). */
   keep(bone) {
     if (bone && !this.kept.has(bone)) this.kept.set(bone, bone.quaternion.clone());
+    return bone;
+  }
+
+  /** O mesmo para um osso que vai mudar de lugar (o quadril ao agachar). */
+  keepPos(bone) {
+    if (bone && !this.keptPos.has(bone)) this.keptPos.set(bone, bone.position.clone());
     return bone;
   }
 

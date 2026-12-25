@@ -73,7 +73,7 @@
  },
  "9bc9f35e": {
   "file": "rafa_9bc9f35e.mp3",
-  "dur": 2.606,
+  "dur": 2.88,
   "who": "rafa",
   "text": "Desde que ninguém derrube vinho na minha toalha nova."
  },
@@ -109,7 +109,7 @@
  },
  "f0426319": {
   "file": "nando_f0426319.mp3",
-  "dur": 2.076,
+  "dur": 3.22,
   "who": "nando",
   "text": "É figurino, Lia. FI-GU-RI-NO."
  },
@@ -121,7 +121,7 @@
  },
  "8c92d4e8": {
   "file": "tiago_8c92d4e8.mp3",
-  "dur": 1.876,
+  "dur": 1.97,
   "who": "tiago",
   "text": "Onde você arrumou uma filmadora dessas?"
  },
@@ -139,13 +139,13 @@
  },
  "bb6edc27": {
   "file": "duda_bb6edc27.mp3",
-  "dur": 2.344,
+  "dur": 2.9,
   "who": "duda",
   "text": "Liga essa câmera! Bora testar a luz no corredor."
  },
  "5ba9780c": {
   "file": "nando_5ba9780c.mp3",
-  "dur": 2.384,
+  "dur": 3.49,
   "who": "nando",
   "text": "Bora. Bia, Caio, Duda — vem comigo. O resto lava a louça."
  },
@@ -181,7 +181,7 @@
  },
  "13eb265b": {
   "file": "duda_13eb265b.mp3",
-  "dur": 2.006,
+  "dur": 2.72,
   "who": "duda",
   "text": "Espera… a luz tá piscando sozinha. Não fui eu."
  },
@@ -229,7 +229,7 @@
  },
  "48986ba6": {
   "file": "rafa_48986ba6.mp3",
-  "dur": 1.63,
+  "dur": 1.67,
   "who": "rafa",
   "text": "É o vento, querendo lasanha."
  },
@@ -250,5 +250,23 @@
   "dur": 3.34,
   "who": "fita",
   "text": "Se alguém achar esta fita… o jantar ainda tá na mesa."
+ },
+ "7eece4f2": {
+  "file": "caio_7eece4f2.mp3",
+  "dur": 1,
+  "who": "caio",
+  "text": "SEGURA A MINHA MÃO!"
+ },
+ "bda4248e": {
+  "file": "bia_bda4248e.mp3",
+  "dur": 0.76,
+  "who": "bia",
+  "text": "NANDO!"
+ },
+ "53cba0fa": {
+  "file": "duda_53cba0fa.mp3",
+  "dur": 1.35,
+  "who": "duda",
+  "text": "NANDOOO!"
  }
 }

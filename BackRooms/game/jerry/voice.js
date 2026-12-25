@@ -10,6 +10,7 @@
 // =============================================================================
 import { voiceKey } from '../cutscene/voices.js';
 import { MouthMeter } from '../../engine/audio/mouth.js';
+import { takeTurn } from '../voice/turn.js';
 
 const BASE = new URL('../../sounds/voices/jerry/', import.meta.url);
 
@@ -66,6 +67,8 @@ export class JerryVoices {
     if (!a?.ready || !text) return 0;
     const key = voiceKey(who, text);
     if (this.index && !this.index[key]) return 0;
+    const dur = this.index?.[key]?.dur || Math.max(1.5, text.length / 16);
+    const started = takeTurn(a, () => this.stop(who), dur + 1);
     this.stop(who);
     const request = {};
     this.pending.set(who, request);
@@ -74,12 +77,15 @@ export class JerryVoices {
       try {
         if (!entry || this.pending.get(who) !== request) return;
         const buf = await this._buffer(key, entry);
-        if (buf && this.pending.get(who) === request) this._start(who, buf, pos, gain, playback);
+        if (buf && this.pending.get(who) === request) {
+          this._start(who, buf, pos, gain, playback);
+          started(buf.duration);
+        }
       } finally {
         if (this.pending.get(who) === request) this.pending.delete(who);
       }
     });
-    return this.index?.[key]?.dur || Math.max(1.5, text.length / 16);
+    return dur;
   }
 
   _start(who, buf, pos, gain, playback) {

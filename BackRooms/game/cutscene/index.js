@@ -12,13 +12,15 @@
 // =============================================================================
 import * as THREE from 'three';
 import { buildHouse, toWorld, SEATS } from './house.js';
-import { seatActor, walkPath, giveCamcorder } from './cast.js';
+import { seatActor, walkPath, giveCamcorder, holdCamcorder } from './cast.js';
+import { handsOnTable } from './table-hands.js';
 import { blockers } from './blocking.js';
 import { ARRIVAL, Script } from './script.js';
 import { IntroVoices, voiceDuration } from './voices.js';
 import { buildShots, shotAt } from './shots.js';
-import { gazeOf, performHead, restClip, eat, mouthNow, tableSounds } from './acting.js';
+import { gazeOf, performHead, restClip, eat, holdFork, mouthNow, tableSounds } from './acting.js';
 import { updateHall } from './fall.js';
+import { voiceBusy } from '../voice/turn.js';
 import { startPrologue, updatePrologue, endPrologue } from './prologue.js';
 import { createRig } from '../models.js';
 import { CHARACTERS, PROTAGONIST, byId, ensureRig } from '../party/friends.js';
@@ -35,10 +37,11 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 /** Rotas de saída da mesa (locais): pela faixa entre a mesa e as cadeiras já puxadas, até a porta. */
 const EXIT = {
-  duda: [[0.8, 3.55], [0.36, 2.55], [0.08, 1.5], [0.0, -0.6]],
-  caio: [[0.8, 4.4], [0.8, 3.55], [0.36, 2.55], [0.1, 1.5], [0.15, 0.2]],
-  bia: [[0.8, 5.2], [0.8, 4.4], [0.8, 3.55], [0.36, 2.55], [0.05, 1.5], [-0.2, 0.9]],
+  duda: [[0.92, 3.5], [0.42, 2.6], [0.08, 1.5], [0.0, -0.6]],
+  caio: [[0.93, 4.4], [0.92, 3.5], [0.42, 2.6], [0.1, 1.5], [0.15, 0.2]],
+  bia: [[0.93, 5.2], [0.93, 4.4], [0.92, 3.5], [0.42, 2.6], [0.05, 1.5], [-0.2, 0.9]],
 };
+const PULL = 0.56; // m que a cadeira recua: sobra corredor para passar sem roçar na mesa
 const LEAVE_DELAY = { duda: -0.5, caio: 0.9, bia: 1.9 }; // a Duda já queria ir
 /** Ruído suave da câmera na mão. */
 const sway = (t, s) => Math.sin(t * 0.83 + s) * 0.5 + Math.sin(t * 1.71 + s * 2.1) * 0.32 + Math.sin(t * 3.37 + s * 0.7) * 0.18;
@@ -280,8 +283,7 @@ export class IntroCutscene {
     while (this.lineIdx < LINES.length && LINES[this.lineIdx].t <= this.t) {
       const l = LINES[this.lineIdx++];
       const c = byId(l.who);
-      // sem cortar a anterior quando uma fala atropela a outra
-      const dur = this.voices.play(l.who, l.text, { cam: l.t >= this.T.hall, over: true });
+      const dur = this.voices.play(l.who, l.text, { cam: l.t >= this.T.hall, gain: l.gain, wet: l.wet });
       g.ui.subtitle(c?.name || l.who, l.text, c?.color, (dur || l.dur) + 0.45);
     }
     this.speaker = this.script.speakerAt(this.t);
@@ -289,11 +291,11 @@ export class IntroCutscene {
 
   /**
    * Passo do relógio da cena. Num computador lento a cena anda mais devagar que o
-   * som: se a voz atual ainda vai longe quando a próxima fala entraria, espera.
+   * som, ou o som atrasa: a próxima fala só entra quando a voz atual terminou.
    */
   _step(dt) {
     const next = this.script.LINES[this.lineIdx];
-    if (next && next.at === undefined && this.t + dt >= next.t && this.voices.remaining() > Math.max(0, -(next.gap || 0)) + 0.25 && (this.holdT || 0) < 4) {
+    if (next && next.at === undefined && this.t + dt >= next.t && this.voices.remaining() > 0.03 && (this.holdT || 0) < 4) {
       this.holdT = (this.holdT || 0) + dt;
       return Math.max(0, next.t - 1e-4 - this.t);
     }
@@ -318,10 +320,12 @@ export class IntroCutscene {
     a.clip = busy || restClip(a, dt);
     r.play(a.clip.startsWith('sit') ? a.clip : 'sit', { fade: busy ? 0.45 : 0.9, timeScale: a.tempo });
     r.update(dt);
-    seatActor(r, SEAT_Y, a.sitBlend);
+    seatActor(r, SEATS[a.char.id].y ?? SEAT_Y, a.sitBlend);
     const target = gazeOf(this, a, dt, _look);
     performHead(this, a, target, dt);
-    eat(this, a, dt, !busy);
+    const eating = eat(this, a, dt, !busy);
+    handsOnTable(a, dt, eating);
+    if (eating) holdFork(a);
   }
 
   /** Puxa a cadeira (0–0,6 s), levanta (0,6–1,4 s) e sai andando. */
@@ -333,8 +337,8 @@ export class IntroCutscene {
     const fz = Math.cos(s.yaw);
     const pull = ease(seg(a.standT, 0, 0.7));
     if (a.chair) {
-      a.chair.x = a.chair.home.x - fx * 0.44 * pull;
-      a.chair.z = a.chair.home.z - fz * 0.44 * pull;
+      a.chair.x = a.chair.home.x - fx * PULL * pull;
+      a.chair.z = a.chair.home.z - fz * PULL * pull;
       a.chair.group.position.set(a.chair.x, 0, a.chair.z);
       if (pull > 0 && pull < 1 && !a.scraped) {
         a.scraped = true;
@@ -349,7 +353,8 @@ export class IntroCutscene {
     a.sitBlend = 1 - rise;
     toWorld(s.x - fx * 0.1 * rise, 0, s.z - fz * 0.1 * rise, r.root.position);
     r.update(dt);
-    seatActor(r, SEAT_Y, a.sitBlend);
+    seatActor(r, SEATS[a.char.id].y ?? SEAT_Y, a.sitBlend);
+    handsOnTable(a, dt);
     if (a.standT > 1.45) {
       a.mode = 'walk';
       a.ignoreChair = a.char.id;
@@ -360,6 +365,7 @@ export class IntroCutscene {
   _actors(dt) {
     for (const a of this.actors) {
       const r = a.rig;
+      const id = a.char.id;
       if (!r.root.visible) continue;
       if (a.mode === 'sit') {
         if (a.leaveAt !== undefined && this.t >= a.leaveAt) {
@@ -379,6 +385,11 @@ export class IntroCutscene {
         // andando para a porta olha o caminho; parado, participa da conversa
         const going = a.path?.length > 1 && !this.speaker;
         performHead(this, a, going ? null : gazeOf(this, a, dt, _look), dt, 0.7);
+        if (id === 'nando') {
+          // mostra a filmadora parado; andando, leva ela baixa
+          a.show = THREE.MathUtils.damp(a.show ?? 0.2, a.cur < 0.25 && !a.path?.length ? 1 : 0, 5, dt);
+          holdCamcorder(r, ease(a.show));
+        }
       } else r.update(dt);
     }
   }
@@ -678,7 +689,8 @@ export class IntroCutscene {
       if (!l || !g.party.members.some((m) => m.char.id === l.who)) return; // fita "Cada um por si": ninguém caiu junto
       const wait = Math.max(0, l.ms - (performance.now() - t0));
       if (['menu', 'dead', 'dying', 'intro'].includes(g.state)) return; // saiu do jogo: cancela
-      if (wait > 0 || voices.busy(0.35) || g.state !== 'playing') return setTimeout(next, Math.max(120, wait));
+      if (g.state === 'playing') g.party.quietUntil = Math.max(g.party.quietUntil ?? 0, g.time() + 1.5); // o grupo não puxa outro assunto no meio
+      if (wait > 0 || voiceBusy(0.35) || g.ui.subT > 0.2 || g.state !== 'playing') return setTimeout(next, Math.min(1000, Math.max(120, wait)));
       i++;
       const c = byId(l.who);
       const dur = voices.play(l.who, l.text, { gain: 1 });

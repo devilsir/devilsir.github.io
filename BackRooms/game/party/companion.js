@@ -96,6 +96,10 @@ export class Companion {
     if (this.stealth) this._leaveSpot(); // arrancado do armário
     if (this.fear) this.fear.boost = 3; // adrenalina (fear.js)
     if (this.hp <= 0) return this._goDown() || g.party.lose(this, e);
+    // vários feridos juntos: um reclama por vez (o grito acima todos dão)
+    const now = g.time();
+    if (now < (g.party.hurtAt ?? 0)) return;
+    g.party.hurtAt = now + 2.4;
     g.ui.subtitle?.(this.char.name, this.hp < 45 ? PANIC.dying : PANIC.hurt, this.char.color, 2.5);
   }
 
@@ -117,10 +121,8 @@ export class Companion {
   setChar(char) {
     if (this.rig) {
       this.rig.root.visible = false;
-      if (this.rig.root.userData.baseSY) this.rig.root.scale.y = this.rig.root.userData.baseSY; // desfaz o "abaixado"
       this.rig.root.rotation.x = 0;
     }
-    this.squat = 0;
     this.char = char;
     this.rig = ensureRig(char, this.game.scene);
     if (this.rig) this.rig.root.visible = this.dropDelay <= 0;
@@ -286,7 +288,7 @@ export class Companion {
     if (this.getUp > 0) {
       this.getUp -= dt;
       rig.root.rotation.x = Math.max(0, this.getUp) * 1.3; // levantando
-    } else rig.root.rotation.x = (this.squat || 0) * 0.22; // abaixado: corpo inclinado para frente
+    } else rig.root.rotation.x = 0;
     this.hp = Math.min(100, this.hp + dt * 1.2);
 
     let moving = false;
@@ -390,23 +392,16 @@ export class Companion {
     else if (Math.sin(this.t * 0.7 + this.slot * 2) > 0.75) gaze = _look.set(lp.x, 1.5, lp.z);
     this.walking = moving;
     // animação
-    // agachado: Rocketbox tem a pose de verdade; nos outros modelos (Michelle, RPM) o
-    // clipe retargetado sai quebrado, então eles andam normal com o corpo abaixado
-    const realCrouch = rig.has('crouchWalk') || (!!rig.rocketbox && rig.has('crouch'));
-    const squat = this.crouching && !realCrouch;
-    this.squat = THREE.MathUtils.damp(this.squat || 0, squat ? 1 : 0, 10, dt);
-    const sy = (rig.root.userData.baseSY ??= rig.root.scale.y);
-    rig.root.scale.y = sy * (1 - this.squat * 0.3);
-    if (moving && this.crouching && realCrouch) {
-      const cw = rig.has('crouchWalk');
-      rig.play(cw ? 'crouchWalk' : 'crouch', { timeScale: cw ? THREE.MathUtils.clamp(this.speed / 1.1, 0.5, 1.6) : 1, fade: 0.25 });
+    // agachado: quem não tem o clipe gravado anda abaixado, joelhos dobrados (Rig.play → game/pose.js)
+    if (moving && this.crouching) {
+      rig.play('crouchWalk', { timeScale: THREE.MathUtils.clamp(this.speed / (rig.has('crouchWalk') ? 1.1 : rig.gait('walk')), 0.5, 1.6), fade: 0.25 });
     } else if (moving) {
       const run = this.speed > 3 && rig.has('run');
       rig.play(run ? 'run' : 'walk', { timeScale: THREE.MathUtils.clamp(this.speed / rig.gait(run ? 'run' : 'walk'), 0.6, 1.6), fade: 0.25 });
     } else {
       const speaking = this.game.ui.speaking?.name === this.char.name && this.game.ui.subT > 0;
       if (!this.crouching && turning(this)) rig.play('walk', { timeScale: 0.7, fade: 0.2 });
-      else rig.play(this.crouching && realCrouch ? 'crouch' : speaking && rig.has('talk') ? 'talk' : 'idle', { fade: 0.35 });
+      else rig.play(this.crouching ? 'crouch' : speaking && rig.has('talk') ? 'talk' : 'idle', { fade: 0.35 });
     }
     rig.update(dt);
     this.y = level.floorAt ? Math.max(-0.6, Math.min(0, level.floorAt(this.pos.x, this.pos.z))) : 0;

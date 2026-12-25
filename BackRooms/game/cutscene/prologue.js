@@ -59,7 +59,7 @@ export function updatePrologue(cs, dt) {
   }
   while (P.said < PROLOGUE.length && t >= PROLOGUE[P.said].at) {
     const l = PROLOGUE[P.said++];
-    const dur = cs.voices.play(l.who, l.text, { cam: true, over: true });
+    const dur = cs.voices.play(l.who, l.text, { cam: true });
     g.ui.subtitle('???', l.text, '#cfc6a6', (dur || 3) + 0.4, { voiced: true });
   }
   const card = document.getElementById('intro-card');

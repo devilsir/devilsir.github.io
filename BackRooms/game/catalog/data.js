@@ -175,7 +175,7 @@ for (const [id, faction] of Object.entries(FACTIONS)) {
 export const CATALOG = Object.freeze(entries);
 
 export const ANIMATION_NAMES = {
-  idle: 'Em repouso', walk: 'Andar', walk2: 'Andar alternativo', run: 'Correr', crouch: 'Agachar',
+  idle: 'Em repouso', walk: 'Andar', walk2: 'Andar alternativo', run: 'Correr', crouch: 'Agachar', jump: 'Pular',
   crouchWalk: 'Andar agachado', sneak: 'Esgueirar', kill: 'Ataque', crawl: 'Rastejar', crawlIdle: 'Repouso no chão',
   sad: 'Abalado', agree: 'Concordar', no: 'Negar', dance: 'Dançar', talk: 'Falar', sit: 'Sentar',
   talk2: 'Falar com gestos', wave: 'Acenar', laugh: 'Rir', cheer: 'Comemorar', clap: 'Bater palmas', look: 'Olhar ao redor',

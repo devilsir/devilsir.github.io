@@ -54,7 +54,7 @@ export function updateTalents(party, dt, level) {
   const p = g.player;
   const now = g.time();
   const cd = (party.talentAt ||= {}); // { talento: quando pode de novo }
-  const ready = (k) => now > (cd[k] ?? 0);
+  const ready = (k) => now > (cd[k] ?? 0) && !(g.ui.subT > 0); // espera quem está falando
   const danger = level.entities.some((e) => e.active && e.state === 'chase');
 
   // Bia: "olha pra mim"

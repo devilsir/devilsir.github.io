@@ -150,7 +150,7 @@ export class NPC {
     if (m.rig) {
       const r = m.rig;
       const speaking = game.ui.speaking?.name === this.name && game.ui.subT > 0;
-      if (this.sneaking && r.rocketbox && r.has('crouch')) r.play(moving ? 'crouchWalk' : 'crouch', { fade: 0.25 });
+      if (this.sneaking) r.play(moving ? 'crouchWalk' : 'crouch', { fade: 0.25, timeScale: moving ? THREE.MathUtils.clamp((this.moveSpeed || 1.2) / r.gait('walk'), 0.5, 1.6) : 1 });
       else if (moving) {
         const sp = this.moveSpeed || 1.2;
         const run = sp > 2.6 && r.has('run');

@@ -40,7 +40,13 @@ export class AudioDirector {
     this.ambVol = this._gain(1); // volume de ambiente/música das Opções
     this.humGain.disconnect();
     this.humGain.connect(this.duck);
-    this.duck.connect(this.ambVol).connect(this.master);
+    this.speechAmb = this._gain(1); // abaixam enquanto alguém fala (duckForSpeech)
+    this.speechSfx = this._gain(1);
+    this.duck.connect(this.speechAmb).connect(this.ambVol).connect(this.master);
+    this.sfx.disconnect();
+    this.sfx.connect(this.speechSfx);
+    this.speechSfx.connect(this.master);
+    this.speechSfx.connect(this.reverb);
     // tensão por proximidade (não abaixa quando a entidade chega perto)
     this.tensionBus = this._gain(1);
     this.tensionBus.connect(this.master);
@@ -62,6 +68,16 @@ export class AudioDirector {
     this.duck.gain.setTargetAtTime(Math.max(0.0001, v), this.ctx.currentTime, tau);
     this.dir.duckHold = hold;
     this.dir.duck = v;
+  }
+  /** Alguém vai falar por `seconds`: ambiente e efeitos dão espaço e voltam depois. */
+  duckForSpeech(seconds, amb = 0.42, sfx = 0.6) {
+    if (!this.ready || !this.speechAmb) return;
+    const t = this.ctx.currentTime;
+    for (const [node, v] of [[this.speechAmb, amb], [this.speechSfx, sfx]]) {
+      node.gain.cancelScheduledValues(t);
+      if (seconds > 0) node.gain.setTargetAtTime(v, t, 0.06);
+      node.gain.setTargetAtTime(1, t + Math.max(0, seconds), 0.3);
+    }
   }
   /** Abafa o mix inteiro (Hz; 20000 = normal). */
   setMuffle(hz, tau = 0.25) {

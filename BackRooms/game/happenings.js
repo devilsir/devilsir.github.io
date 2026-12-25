@@ -17,6 +17,7 @@
 //   inversion    o mundo vira de cabeça para baixo por alguns segundos
 // Evento novo: uma função aqui + o nome em BIOMES[id].events.
 // =============================================================================
+import { voiceBusy } from './voice/turn.js';
 import * as THREE from 'three';
 import * as P from './props/index.js';
 import { figure } from './scares.js';
@@ -74,7 +75,7 @@ export const HAPPEN = {
     const friends = g.party.members.map((m) => m.char).filter((c) => WATCH && !c.recruit);
     const char = friends.length ? pick(friends) : null;
     const s = spot(g, level, 6, 11);
-    if (!s || !char) return null;
+    if (!s || !char || voiceBusy()) return null;
     const text = pick([WATCH.lost, CHAT[char.id] || CHAT._].flat(2).filter((t) => typeof t === 'string' && !/[({]/.test(t)));
     if (!text) return null;
     g.voice.say({ name: `~${char.name}`, char }, text, { pos: { x: s.x, y: 1.5, z: s.z }, wet: 0.5, rate: 0.95, fill: false });
@@ -550,7 +551,7 @@ export const HAPPEN = {
           agent.pos.z = q.z;
           rig.play(v > 3.2 ? 'run' : 'walk', { fade: 0.2, timeScale: 1 });
         } else if (seen > 2.4 && rig.has('wave')) rig.play('wave', { fade: 0.3 });
-        else rig.play(p.crouching && rig.has('crouch') ? 'crouch' : 'idle', { fade: 0.3 });
+        else rig.play(p.crouching ? 'crouch' : 'idle', { fade: 0.3 });
         rig.root.position.copy(agent.pos);
         rig.root.rotation.y = agent.yaw;
         rig.update(dt);

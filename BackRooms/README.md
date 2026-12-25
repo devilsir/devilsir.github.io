@@ -140,6 +140,21 @@ Baseado em pesquisa na wiki das Backrooms (lista em [Inspiração e créditos](#
 - **Qualidade Auto e Média** (Opções → Imagem): **Auto** é o padrão no computador. Começa na alta e desce sozinha, com aviso, se
   passar uns segundos abaixo de 32 quadros (`core/options.js`). Média = sem oclusão, suavização de bordas mais simples (FXAA), texturas de 512.
 
+### Ninguém atravessa a mesa, uma voz por vez, agachar de verdade (novo)
+- **Mãos na mesa** (`game/cutscene/table-hands.js`): os gestos foram gravados sem mesa na frente e os braços passavam pelo
+  tampo. Agora a mão pousa na toalha, o cotovelo abre e os dedos deitam. A Bia senta numa almofada a mais; os pés não
+  afundam no piso (`plantFeet`), nem ao levantar.
+- **Filmadora na mão** (`holdCamcorder` em `cutscene/cast.js`): Nando segura a câmera à frente do peito, com a lente para a
+  frente; a outra mão não entra nela nem no corpo. No corredor, ninguém chega a menos de 1,2 m de quem filma (`keepOff`).
+- **Corredor**: quem filma para e vira, os amigos chegam andando, param, e aí a Bia acena. Antes "andar" e "acenar"
+  brigavam a cada quadro e ela deslizava congelada.
+- **O chão se abre em qualquer PC**: abaixo de ~60 quadros por segundo o tapete não sumia e tapava o buraco (queda preta).
+- **Uma pessoa fala por vez** (`game/voice/turn.js`), na introdução e no jogo: quem começa cala quem falava, ambiente e
+  efeitos abaixam durante a fala (`duckForSpeech`) e falas sem pressa esperam. No jantar, o menor intervalo é `MIN_GAP`.
+- **Falas regravadas**: "FI-GU-RI-NO" sílaba por sílaba, as corridas demais, e os três gritos da queda, que só tinham legenda.
+- **Agachar** (`game/pose.js`, `Rig.play`): quem não tem o clipe gravado (Bia, Rafa, Nando) dobra os joelhos com os pés no
+  lugar; Caio, Duda e os NPCs dão passos agachados em vez de deslizar.
+
 ### Todo mundo fala: vozes dos NPCs, conversa nova e prólogo (novo)
 - **Vozes** (`game/voice/`, `sounds/voices/npc/`): amigos, guardas, comerciantes, Errantes, Culto, Saqueadores,
   sobreviventes e o Capitão Clark falam em voz alta, nas conversas e no meio da ação (avisos, pânico, papo entre
@@ -178,7 +193,7 @@ Baseado em pesquisa na wiki das Backrooms (lista em [Inspiração e créditos](#
 
 ### Introdução natural, IA que procura e conversa, amigos que vigiam (novo)
 - **Introdução** (`game/cutscene/`, ~2 min): cada um olha para quem fala no seu tempo, acena, come, sorri e mexe a
-  boca com a voz (`acting.js`, `game/face.js`); falas se emendam ou se atropelam (`gap` em `script.js`); planos mais
+  boca com a voz (`acting.js`, `game/face.js`); falas se emendam (`gap` em `script.js`); planos mais
   fechados (`fov` em `shots.js`). As vozes são as mesmas: **mudar o texto de uma fala a deixa sem voz**.
 - **Entidades procuram** (`engine/entity/search.js`): param e encaram um vulto antes de atacar; ao te perder,
   conferem 3–5 pontos na direção da fuga, olham em volta e às vezes ficam de tocaia. Lembram por 60 s onde te
@@ -779,6 +794,8 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | `cutscene/furniture.js` | mesa com toalha, cadeiras, aparador (flores, fruteira, porta-retrato), luminária pendente |
 | `cutscene/window-rug.js` | janela (vão, caixilho, vista noturna), cortinas com pregas, tapete persa torto |
 | `cutscene/textures.js` | texturas em canvas da casa (toalha, gratinado, tapete, noite, rótulo, foto, palha) |
+| `cutscene/table-hands.js` | braços de quem está à mesa: mão na toalha, cotovelo aberto, dedos deitados |
+| `pose.js` | ajustes por cima da animação em qualquer esqueleto: dobrar braço/perna, pés no chão, **agachar** |
 | `cutscene/cast.js` | poses genéricas (sentar à mesa/no chão, olhar suave), **andar sem atravessar** (`walkPath`), filmadora |
 | `party/friends.js` | protagonista + 6 amigos (nome, modelo, cor, quem cai junto) e `ensureRig()` |
 | `party/companion.js` | um amigo com IA: liga medo → esconder junto → seguir; desvio das entidades, agachar, cair do teto, diálogo |
@@ -882,6 +899,7 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | `ui/dialogue.js` | **conversa**: texto no ritmo da voz, respostas, histórico, medidor de amizade; formato dos nós |
 | `ui/talk-camera.js` | câmera da conversa (aproxima no rosto, luz, volta suave) |
 | `voice/cast.js` · `voice/player.js` | quem fala com qual voz; `game.voice` (tocar, volume para a boca) |
+| `voice/turn.js` | **uma voz por vez**: `takeTurn`, `voiceBusy` |
 | `voice/parts.js` · `voice/lines-index.js` | o que é dito em voz alta num texto; lista de falas para o gerador |
 | `npc/lines.js` · `party/lines.js` | **todas as falas** de NPCs e dos amigos (só texto) |
 | `cutscene/prologue.js` | a fita que abre a introdução |
@@ -924,7 +942,9 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
   só uma voz). Voz de cada um: `CAST` no script (o Jerry usa o efeito `parrot`).
 - **Regerar as vozes** (depois de mudar ou criar falas em `game/npc/lines.js`, `game/party/lines.js` ou no roteiro da
   introdução): `node tools/voices/gen_npc_voices.mjs --runtime <pasta> --kokoro <pasta> --piper <pasta> --jobs 3`. Só
-  grava o que falta (as pastas estão descritas em `tools/voices/synth.mjs`); `--clean` apaga o que sobrou. As vozes
+  grava o que falta (as pastas estão descritas em `tools/voices/synth.mjs`); `--clean` apaga o que sobrou; `--redo figurino,bora` regrava falas da
+  introdução pelo `id`. Uma fala pode ter `say` (pronúncia) e `tone` (velocidade e tom), e palavra em sílabas
+  (`FI-GU-RI-NO`) é gravada sílaba por sílaba. As vozes
   usam modelos abertos: Kokoro 82M (Apache 2.0) e Piper pt-BR. **Não** rode depois o gerador antigo sem `--only`: ele
   apaga as falas do prólogo.
 - **Regerar as vozes da introdução do jeito antigo, em Python** (depois de mudar uma fala em `game/cutscene/script.js`): num venv com

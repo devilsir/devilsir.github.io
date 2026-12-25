@@ -23,7 +23,11 @@ export const TABLE = { x: 0, z: 5.2, w: 1.0, l: 2.6, h: 0.76 };
 /** Tapete torto do corredor (onde o protagonista tropeça e o chão se abre). */
 export const RUG = { z: -3.8, w: 1.3, l: 1.9 };
 
-/** Lugares à mesa (coordenadas locais da casa). yaw = para onde o corpo olha. */
+/**
+ * Lugares à mesa (coordenadas locais da casa). yaw = para onde o corpo olha; y = altura
+ * do quadril (padrão 0,56). A Bia é baixinha: senta numa almofada a mais, senão o ombro
+ * dela fica na altura do tampo.
+ */
 export const SEATS = {
   nando: { x: 0, z: 6.95, yaw: Math.PI }, // cabeceira, olhando para a porta
   tiago: { x: -0.82, z: 4.4, yaw: Math.PI / 2 },
@@ -31,7 +35,7 @@ export const SEATS = {
   lia: { x: -0.82, z: 6.0, yaw: Math.PI / 2 },
   duda: { x: 0.82, z: 4.4, yaw: -Math.PI / 2 },
   caio: { x: 0.82, z: 5.2, yaw: -Math.PI / 2 },
-  bia: { x: 0.82, z: 6.0, yaw: -Math.PI / 2 },
+  bia: { x: 0.9, y: 0.67, z: 6.0, yaw: -Math.PI / 2 },
 };
 
 export function buildHouse() {
@@ -146,6 +150,7 @@ export function buildHouse() {
   T.top = buildTable(K, T, D);
   const chairWood = std(0x4a2c16, 0.5);
   const fabric = std(0x3a5a4a, 0.92);
+  const cushion = std(0x8a3a2e, 0.95);
   // cada cadeira é um grupo próprio (lote mesclado só dela) para poder ser puxada
   const chairs = [];
   for (const [id, s] of Object.entries(SEATS)) {
@@ -154,6 +159,7 @@ export function buildHouse() {
     const cg = new THREE.Group();
     const CK = makeKit(cg, D);
     buildChair(CK, 0, 0, s.yaw, fabric, chairWood);
+    if (s.y) CK.at(0, 0, 0, s.yaw).part(CK.U.box, cushion, 0, 0.51 + (s.y - 0.56) / 2, 0.01, 0.36, s.y - 0.56, 0.33);
     CK.finish();
     const c = { id, group: cg, x: s.x - fx * 0.12, z: s.z - fz * 0.12, yaw: s.yaw };
     c.home = { x: c.x, z: c.z };

@@ -18,6 +18,7 @@ import { difficulty, tuneEntity } from './difficulty.js';
 import { mut } from './mutators.js';
 import { byId } from './party/friends.js';
 import { IntroVoices } from './cutscene/voices.js';
+import { voiceBusy } from './voice/turn.js';
 import { guessDuration } from './cutscene/script.js';
 import { talentOf } from './party/talents.js';
 import { bearing } from './npc/express.js';
@@ -126,11 +127,12 @@ export class EchoSystem {
   _call() {
     const g = this.game;
     const e = this.e;
+    if (voiceBusy(0.4) || g.ui.subT > 0) return void (e.callT = 0.5); // espera a vez: ele quer ser ouvido
     const text = e.lines[e.calls % e.lines.length];
     e.calls++;
     const wrong = e.calls > 2; // a cada repetição a voz estraga um pouco
-    const dur = this.voices.play(e.id, text, { over: true, pos: { x: e.pos.x, y: 1.6, z: e.pos.z }, rate: wrong ? 0.86 : 0.97, gain: 1.5, wet: 0.5 }) || guessDuration(text);
-    if (!(g.ui.subT > 0)) g.ui.subtitle(`${e.char.name}?`, wrong ? text.replace(/(\S+?)[.!?…]*$/, '$1… $1… $1') : text, '#a9a493', dur + 0.4, { voiced: true });
+    const dur = this.voices.play(e.id, text, { pos: { x: e.pos.x, y: 1.6, z: e.pos.z }, rate: wrong ? 0.86 : 0.97, gain: 1.5, wet: 0.5 }) || guessDuration(text);
+    g.ui.subtitle(`${e.char.name}?`, wrong ? text.replace(/(\S+?)[.!?…]*$/, '$1… $1… $1') : text, '#a9a493', dur + 0.4, { voiced: true });
     e.callT = dur + 7 + Math.random() * 5;
     if (e.calls === 1) e.reactT = dur + 0.9;
   }
@@ -231,7 +233,7 @@ export class EchoSystem {
     if (e.turn > 0) return;
     const { pos, id } = e;
     const p = g.player;
-    this.voices.play(id, e.lines[0], { over: true, pos: { x: pos.x, y: 1.6, z: pos.z }, rate: 0.5, gain: 1.8, wet: 0.8 });
+    this.voices.play(id, e.lines[0], { pos: { x: pos.x, y: 1.6, z: pos.z }, rate: 0.5, gain: 1.8, wet: 0.8 });
     g.audio.horrorHit?.(0.8);
     g.audio.playSample?.('screech', { gain: 0.6, duration: 1.4, fadeOut: 0.5 });
     g.postfx.uniforms.uGlitch.value = 0.9;
