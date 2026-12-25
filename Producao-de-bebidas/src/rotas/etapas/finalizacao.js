@@ -59,7 +59,7 @@ export function etapaEnvase(cfg) {
         rotulador,
         embalagem,
         nome: `Envasadora (${cfg.recipiente || 'garrafa'} de ${e.unidL * 1000} mL)`,
-        controles: () => [{ id: 'liga', tipo: 'toggle', label: 'Envasadora', valor: e.ligada, enabled: cfg.liberado ? cfg.liberado(app) : true, motivo: cfg.motivoBloqueio || 'Lote não liberado pelo controle de qualidade.', acao: (x) => { e.ligada = x; app.registrar(`Envasadora ${x ? 'ligada' : 'desligada'}`); } }],
+        controles: () => [{ id: 'liga', tipo: 'toggle', label: 'Envasadora', valor: e.ligada, enabled: app.modo === 'livre' || !cfg.liberado || cfg.liberado(app), motivo: cfg.motivoBloqueio || 'Lote não liberado pelo controle de qualidade.', acao: (x) => { e.ligada = x; app.registrar(`Envasadora ${x ? 'ligada' : 'desligada'}`); } }],
         leituras: () => [
           { label: 'Envasadas', valor: `${e.cont} × ${e.unidL * 1000} mL`, estado: 'info' },
           { label: 'Restante no pulmão', valor: `${round(v.vol, 1)} L`, estado: 'info' },
@@ -124,7 +124,7 @@ export function etapaDescanso(cfg) {
       return {
         ambiente: 'adega',
         extras: [{ obj, maquina: maq }],
-        pontos: [ponto(cfg.pontoId || 'descanso', 'Amostra do recipiente de descanso', () => ({ ...lote.props }))],
+        pontos: [ponto(cfg.pontoId || 'descanso', 'Destilado em descanso', () => ({ ...lote.props }), { obj })],
         tempo: { titulo: 'Avançar o descanso', botoes: cfg.tempos || [24 * 30, 24 * 90, 24 * 365] },
         avancar(h) { const m = h / (24 * 30); st.meses += m; cfg.envelhecer(lote.props, m, st); lote.props.idadeMeses = st.meses; lote.ponto(app.tSim + h); },
         camera: { alvo: { x: 0, y: 0.9, z: 0 }, raio: 5, theta: 0.3, phi: 1.15 },
@@ -171,7 +171,7 @@ export function etapaPadronizacao(cfg) {
         celula: cel,
         layout: { vasos: { agua: { x: -1.8, z: 0, raio: 0.5, altura: 1.5 }, tq: { x: 1.4, z: 0, raio: 0.6, altura: 1.6 } } },
         extras: [{ obj: null, maquina: { id: 'alvo', nome: 'Especificação', controles: () => [{ id: 'alvo', tipo: 'escolha', label: 'Teor-alvo (% v/v a 20 °C)', valor: String(dados.alvo), opcoes: cfg.alvos.map((x) => [String(x), `${x} %`]), enabled: true, acao: (x) => { dados.alvo = Number(x); } }], leituras: () => [{ label: 'Faixa citada na fonte', valor: `${cfg.faixa[0]}–${cfg.faixa[1]} % v/v a 20 °C${cfg.notaFaixa ? ` (${cfg.notaFaixa})` : ''}`, estado: 'info' }] } }],
-        pontos: [ponto(cfg.pontoAntes, 'Destilado antes da diluição', () => ({ ...lote.props })), pontoVaso(cel, 'tq', 'padronizado', 'Bebida padronizada')],
+        pontos: [ponto(cfg.pontoAntes, 'Destilado antes da diluição', () => ({ ...lote.props }), { vasoId: 'tq' }), pontoVaso(cel, 'tq', 'padronizado', 'Bebida padronizada')],
         leiturasGerais: () => {
           const m = app.ensaiosDe({ ponto: cfg.pontoAntes, tipo: 'teor alcoólico' }).filter((e) => e.resultado.valido).at(-1);
           if (!m) return [{ label: 'Cálculo', valor: 'meça o teor antes de diluir', estado: 'alerta' }];
@@ -179,6 +179,7 @@ export function etapaPadronizacao(cfg) {
           return [{ label: `Água para ${dados.alvo} % (C1 = ${m.resultado.valor} medido; V1 = ${round(V, 2)} L)`, valor: ag > 0 ? `${round(ag, 2)} L` : 'não adicionar água', estado: 'info' }, { label: 'Água transferida', valor: `${round(cel.linhas.A.transferido, 2)} L`, estado: 'info' }];
         },
         camera: { alvo: { x: 0, y: 0.9, z: 0 }, raio: 6.5, theta: 0.4, phi: 1.05 },
+        guia: () => ({ faixa: cfg.faixa }),
         concluir() { const t = cel.vasos.tq; Object.assign(lote.props, t.props, { volumeL: t.vol }); return { ok: true }; },
       };
     },

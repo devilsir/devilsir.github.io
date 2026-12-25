@@ -93,8 +93,16 @@ export function alambique({
     const forno = cilindro(0.89, 0.93, 0.58, 'tijolo', null, 30); forno.position.y = 0.38; forno.userData.casca = true; g.add(forno);
     const cintaF = malha(new THREE.TorusGeometry(0.91, 0.022, 8, 30), 'ferro');
     cintaF.rotation.x = Math.PI / 2; cintaF.position.y = 0.65; g.add(cintaF);
-    const moldBoca = caixa(0.46, 0.38, 0.12, 'ferro'); moldBoca.position.set(0, 0.3, 0.88); g.add(moldBoca);
-    brasa = caixa(0.34, 0.25, 0.06, 'brasa'); brasa.position.set(0, 0.28, 0.92); g.add(brasa);
+    // Boca da fornalha: moldura em arco, braseiro ao fundo e porta de ferro entreaberta
+    const boca = new THREE.Group(); boca.position.set(0, .1, .86); g.add(boca);
+    const arcoF = (l, al, prof, chave, cor) => { const f = new THREE.Shape(); f.moveTo(-l / 2, 0); f.lineTo(l / 2, 0); f.lineTo(l / 2, al - l / 2); f.absarc(0, al - l / 2, l / 2, 0, Math.PI, false); f.closePath(); return malha(new THREE.ExtrudeGeometry(f, { depth: prof, bevelEnabled: true, bevelSize: .008, bevelThickness: .008, bevelSegments: 2, curveSegments: 16 }), chave, cor); };
+    const moldBoca = arcoF(.5, .46, .1, 'ferro', 0x2b2d32); boca.add(moldBoca);
+    brasa = arcoF(.36, .36, .012, 'brasa'); brasa.position.set(0, .04, .108); boca.add(brasa);
+    for (let k = -2; k <= 2; k++) { const gr = caixa(.014, .3, .014, 'ferro', 0x1d1f23); gr.position.set(k * .066, .2, .135); boca.add(gr); }
+    const portaF = new THREE.Group(); portaF.position.set(-.21, .03, .12); portaF.rotation.y = -1.9; boca.add(portaF);
+    const folhaF = arcoF(.38, .37, .022, 'ferro', 0x34373d); folhaF.position.x = .2; portaF.add(folhaF);
+    const puxF = torno([[0, 0], [.01, 0], [.01, .04], [.022, .05], [.022, .07], [0, .08]], 'latao', null, 16); puxF.rotation.x = Math.PI / 2; puxF.position.set(.34, .17, .02); portaF.add(puxF);
+    boca.userData.controle3D = { maquina, controle: 'fogo' };
     // Duto traseiro de chaminé da fornalha (conectado firmemente!)
     g.add(tubo([V(0, 0.45, -0.88), V(0, 0.45, -1.16), V(0, 2.55, -1.16)], { raio: 0.095, chave: 'ferro', flanges: false }));
     const chapCham = malha(new THREE.ConeGeometry(0.18, 0.11, 16), 'ferro');
@@ -323,7 +331,7 @@ export function alambique({
 
   const rec = receptores.map((r, i) => {
     const rx = xCond + 0.5 + i * 0.48;
-    const gg = new THREE.Group(); gg.position.set(rx, 0, 0.74); g.add(gg);
+    const gg = new THREE.Group(); gg.position.set(rx, 0, 0.74); g.add(gg); (g.userData.provetas ??= []).push(gg);
     // Bico gotejador descendo do manifold exatamente sobre o centro de cada proveta
     const bicoM = cilindro(0.01, 0.008, 0.12, matCap, null, 10);
     bicoM.position.set(0, 0.68, 0); gg.add(bicoM);

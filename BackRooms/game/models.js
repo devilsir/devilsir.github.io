@@ -35,7 +35,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { addFaceMorphs } from './face-morphs.js';
 
 const OPEN = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/models/gltf/';
 const ETB = (n) => `Armature|Armature${n}|mixamo.com|Layer0`;
@@ -413,6 +415,46 @@ function measure(root) {
   return box;
 }
 
+/**
+ * O FBX vem com cada vértice repetido e as peças de um mesmo material espalhadas em 8
+ * grupos: um desenho para cada, por pessoa. Junta os vértices iguais e os grupos por
+ * material: 3 desenhos e um quarto do trabalho de animar a pele.
+ */
+function tidy(mesh) {
+  const g = mergeVertices(mesh.geometry);
+  if (g.groups.length > 1) {
+    const idx = g.index.array;
+    const by = new Map();
+    for (const { start, count, materialIndex } of g.groups) {
+      if (!by.has(materialIndex)) by.set(materialIndex, []);
+      by.get(materialIndex).push(idx.subarray(start, start + count));
+    }
+    const out = new idx.constructor(idx.length);
+    let n = 0;
+    g.clearGroups();
+    for (const [m, parts] of [...by.entries()].sort((a, b) => a[0] - b[0])) {
+      const start = n;
+      for (const p of parts) (out.set(p, n), (n += p.length));
+      g.addGroup(start, n - start, m);
+    }
+    g.setIndex(new THREE.BufferAttribute(out.subarray(0, n), 1));
+  }
+  mesh.geometry.dispose();
+  g.userData.keep = true;
+  mesh.geometry = g;
+}
+
+/** Corpo animado também pode ser recortado: uma esfera folgada em volta da cintura. */
+function cullBody(root, h) {
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const s = new THREE.Sphere(new THREE.Vector3(0, h * 0.52, 0), h * 0.95);
+    o.boundingSphere = s.applyMatrix4(new THREE.Matrix4().copy(o.matrixWorld).invert());
+    o.frustumCulled = true;
+  });
+}
+
 function prepare(key, gltf) {
   const src = SOURCES[key];
   const scene = gltf.scene;
@@ -421,6 +463,7 @@ function prepare(key, gltf) {
     const parent = scene.getObjectByName(src.keepUnder.node);
     if (parent) for (const c of [...parent.children]) if (!src.keepUnder.keep.includes(c.name)) parent.remove(c);
   }
+  addFaceMorphs(key, scene); // boca da Michelle, pálpebras do Rafa
   const hidden = new Set(src.hideMaterials || []);
   const drop = [];
   scene.traverse((o) => {
@@ -432,6 +475,7 @@ function prepare(key, gltf) {
     o.geometry.userData.keep = true; // compartilhada entre instâncias: o nível não descarta
     if (o.isSkinnedMesh) o.frustumCulled = false;
     if (src.rocketbox) {
+      tidy(o);
       // Phong do FBX → Standard; o material "opacity" (cabelo, cílios) usa o alfa do WebP
       o.material = mats.map((m) => {
         const hair = /opacity/i.test(m.name);
@@ -497,6 +541,7 @@ function prepare(key, gltf) {
       o.scale.copy(sc);
     }
   }
+  if (!src.rawOrigin && !src.fitSize) cullBody(holder, src.height || 1.8);
   const gait = { ...DEFAULT_GAIT, ...(src.rocketbox ? rbSpeed[src.rocketbox] : {}), ...(src.gait || {}) };
   templates.set(key, { root: holder, clips, src, gait, gltfClips: gltf.animations });
 }
@@ -529,6 +574,10 @@ export function loadModels(onProgress = () => {}) {
             SOURCES[key].url,
             async (res) => {
               const gltf = SOURCES[key].fbx ? { scene: res, animations: res.animations } : res;
+              // o FBX traz uma AmbientLight dentro de cada pessoa: um nível cheio de gente ficava mais claro
+              const lamps = [];
+              gltf.scene.traverse((o) => o.isLight && lamps.push(o));
+              lamps.forEach((o) => o.removeFromParent());
               if (SOURCES[key].rocketbox) await clipsReady;
               try {
                 prepare(key, gltf);
@@ -601,6 +650,7 @@ export class Rig {
     this.actions = {};
     for (const [name, clip] of Object.entries(t.clips)) this.actions[name] = this.mixer.clipAction(clip);
     this.current = null;
+    this.kept = new Map(); // ossos ajustados neste quadro (keep)
     this.bones = new Map();
     this.root.traverse((o) => {
       if (o.isBone) this.bones.set(shortBone(o.name), o);
@@ -665,7 +715,16 @@ export class Rig {
   }
 
   update(dt) {
+    // desfaz os ajustes feitos por cima da animação (o mixer só regrava o que mudou)
+    for (const [b, q] of this.kept) b.quaternion.copy(q);
+    this.kept.clear();
     this.mixer.update(dt);
+  }
+
+  /** Chame antes de girar um osso por cima da animação: a pose volta no próximo update(). */
+  keep(bone) {
+    if (bone && !this.kept.has(bone)) this.kept.set(bone, bone.quaternion.clone());
+    return bone;
   }
 
   /** Prende um objeto a um osso mantendo a posição/escala no mundo (pose atual). */
@@ -684,6 +743,8 @@ export class Rig {
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.root);
     this.materials.forEach((m) => m.dispose());
+    // cada corpo tem uma textura com a posição dos ossos: sem isto ela fica na placa de vídeo
+    this.root.traverse((o) => o.isSkinnedMesh && o.skeleton.dispose());
   }
 }
 

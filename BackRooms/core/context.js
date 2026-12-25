@@ -25,11 +25,20 @@ import { FootageSystem } from '../game/camera/footage.js';
 import { CreativeMode } from '../game/creative/creative.js';
 import { SaveSystem } from '../game/save/save.js';
 import { PartySystem } from '../game/party/party.js';
+import { MapSystem } from '../game/map.js';
+import { Stats } from '../game/stats.js';
+import { SmilerSystem } from '../game/smiler.js';
+import { TapeSystem } from '../game/tapes.js';
+import { EchoSystem } from '../game/echo.js';
+import { Atmosphere } from '../game/atmosphere.js';
+import { VoiceSystem } from '../game/voice/player.js';
+import { settings } from '../game/settings.js';
 import { freshFlags } from '../game/flags.js';
 import { renderer, scene, camera, hemi, flashlight, lookPivot, QUALITY } from './renderer.js';
 import { rt } from './runtime.js';
 import * as flow from './flow.js';
 import * as interact from './interact.js';
+import * as ending from './ending.js';
 
 const audio = new AudioEngine();
 const inventory = new Inventory();
@@ -58,7 +67,12 @@ export const game = {
   flags: freshFlags(),
   lastThumb: null,
   time: () => rt.gameTime,
-  toast: (msg, s) => game.ui.toast(msg, s),
+  toast: (msg, s, cls) => game.ui.toast(msg, s, cls),
+  /** Exposição = bioma × câmera ligada × brilho das Opções. */
+  applyExposure: () => {
+    renderer.toneMappingExposure = game.baseExposure * (game.camOn ? 1.06 : 1) * settings.brightness;
+  },
+  startEnding: () => ending.startEnding(),
   setState: (s) => flow.setState(s),
   requestLock: () => flow.requestLock(),
   enterModal: () => flow.enterModal(),
@@ -80,6 +94,7 @@ game.ui = new UI(game);
 game.quests = new QuestManager(game);
 game.events = new EventDirector(game);
 game.world = new World(game);
+game.atmosphere = new Atmosphere(game); // reflexos, poeira na luz, sombra sob os pés
 game.build = new BuildSystem(game);
 game.remembrance = new Remembrance(game);
 game.player = new Player(game, lookPivot, flashlight);
@@ -90,6 +105,12 @@ game.gear = new GearSystem(game, camera); // armas, fogo, arremessáveis, corda 
 game.footage = new FootageSystem(game);
 game.creative = new CreativeMode(game);
 game.party = new PartySystem(game);
+game.map = new MapSystem(game); // mapa à mão e marcas de giz
+game.stats = new Stats(game); // estatísticas e conquistas
+game.smiler = new SmilerSystem(game); // o Sorridente (escuro)
+game.voice = new VoiceSystem(game); // vozes gravadas de NPCs e amigos
+game.echo = new EchoSystem(game); // o Eco: chama com a voz dos amigos
+game.tapes = new TapeSystem(game); // fitas perdidas (história opcional)
 game.saves = new SaveSystem(game, {
   getRt: () => rt,
   loadInto: (data) => flow.loadGame(data),

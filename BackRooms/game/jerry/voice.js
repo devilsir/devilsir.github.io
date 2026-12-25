@@ -9,6 +9,7 @@
 //   Toca posicional (sai da boca de quem fala) quando recebe uma posição.
 // =============================================================================
 import { voiceKey } from '../cutscene/voices.js';
+import { MouthMeter } from '../../engine/audio/mouth.js';
 
 const BASE = new URL('../../sounds/voices/jerry/', import.meta.url);
 
@@ -89,17 +90,18 @@ export class JerryVoices {
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, ctx.currentTime);
     g.gain.linearRampToValueAtTime(gain, ctx.currentTime + 0.02);
-    const out = pos ? a.createEmitter(pos.x, pos.y ?? 1.4, pos.z, 2.8, .85) : null;
+    const out = pos ? a.createEmitter(pos.x, pos.y ?? 1.4, pos.z, 2.8, .85, a.voiceRoom) : null;
     src.connect(g);
-    g.connect(out || a.master);
+    g.connect(out || a.voiceDry);
     // Uma pequena via direta preserva a fala próxima quando a mixagem reduz os efeitos.
     const clarity = out && who === 'jerry' ? ctx.createGain() : null;
     if (clarity) {
       clarity.gain.value = .18;
-      g.connect(clarity).connect(a.master);
+      g.connect(clarity).connect(a.voiceDry);
     }
+    const meter = new MouthMeter(ctx, src);
     src.start();
-    const cur = { src, g, out, endAt: ctx.currentTime + buf.duration };
+    const cur = { src, g, out, meter, endAt: ctx.currentTime + buf.duration };
     this.cur.set(who, cur);
     playback?.start?.();
     src.onended = () => {
@@ -109,6 +111,11 @@ export class JerryVoices {
       if (this.cur.get(who) === cur) this.cur.delete(who);
       playback?.end?.();
     };
+  }
+
+  /** Formato da boca de `who` agora (engine/audio/mouth.js), ou null se está calado. */
+  mouth(who) {
+    return this.cur.get(who)?.meter.read() ?? null;
   }
 
   speaking(who) {

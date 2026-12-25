@@ -30,9 +30,11 @@ O [guia do catálogo e do Jerry](CATALOGO.md) descreve o conteúdo, os controles
 | Tecla | Ação |
 | --- | --- |
 | WASD / Shift | andar / correr (correr faz MUITO barulho) |
-| C (segurar) | agachar: lento, quase silencioso, menos visível; passa pelos túneis baixos |
+| C (segurar) | agachar: lento, quase silencioso, menos visível; passa pelos túneis baixos (em Opções dá para alternar com um toque) |
+| **Shift (escondido)** | **prender a respiração** quando algo para na porta (gasta fôlego; se acabar, você arfa alto) |
+| **Z** | **jogar pedra, sucata ou madeira**: o barulho atrai entidades; dá para pegar de volta |
 | **Espaço** | **pular**: passa por cima de muretas, cercas, poços e móveis baixos; dá para subir neles |
-| E | interagir, esconder-se, conversar, portas, itens, recursos, **desmontar móveis** |
+| E | interagir, esconder-se, conversar, **levantar um amigo caído**, portas, itens, recursos, **desmontar móveis** |
 | F | lanterna |
 | V | liga/desliga a câmera (filmadora): visor com moldura; sem câmera a visão fica limpa |
 | **Clique** | **tirar foto** (câmera ligada; o flash faz barulho) |
@@ -45,16 +47,176 @@ O [guia do catálogo e do Jerry](CATALOGO.md) descreve o conteúdo, os controles
 | Tab / J | mochila / diário |
 | 1 / 2 / 3 | usar pilha / Água de Amêndoas / ração |
 | **4 / 5 / 6** | **comer barra de cereais / jogar sinalizador / jogar coquetel molotov** (aparecem na barra quando você tem) |
+| **7 / 8** | **bastão de luz** (2 min de luz verde no chão) **/ armar uma armadilha de urso** à sua frente |
 | **X** | **trocar a arma na mão** (bastão, bastão com pregos, cano, pé de cabra, revólver, mão vazia) |
 | **Clique (câmera abaixada, arma na mão)** | **golpear / atirar** |
-| **L** | **acender/apagar o isqueiro** (ou riscar um fósforo, ~25 s) |
+| **L** | **acender/apagar o isqueiro** (ou riscar um fósforo, ~12 s) |
+| **M** | **mapa** desenhado à mão (só o que você já viu) |
+| **N** | **marca de giz**: seta na parede, X se estiver de frente, seta no chão se não houver parede; em cima de uma marca, apaga |
+| **E várias vezes** | **soltar-se** quando uma entidade te agarra |
 | T | câmera em 1ª / 3ª pessoa |
-| **F5 / F9** | **salvar / carregar** (4 slots) |
+| **F5 / F9** | **salvar / carregar** (4 slots + automático) |
 | **' (aspas) ou F1** | **console do modo criativo** (Tab autocompleta, estilo Minecraft) |
 | Espaço / E / 1–5 | na conversa: continuar / escolher opção (5 = [Mais.]) |
 | Esc | pausa |
 
+**Controle** (Xbox/PlayStation, `core/gamepad.js`): analógicos andam e olham · A pular · X interagir · B agachar ·
+Y lanterna · LB câmera · RB gravar · RT foto/golpe · LT correr · direcional ↑ mapa, ↓ giz, ← mochila, → arma ·
+LT escondido prende a respiração · L3 1ª/3ª pessoa · R3 jogar algo · Back diário · Start pausa. Nas janelas: direcional escolhe, A confirma, B volta.
+
 ## Novidades
+
+### Visual refeito: motor mais leve e os níveis novos com cara de lugar (novo)
+- **Motor** (`engine/postprocessing.js`, `engine/ao.js`, `engine/shader-tweaks.js`): a imagem sai em um passe final só (oclusão,
+  brilho, suavização, cor e película), em vez de um passe para cada. Luz fora de alcance ou atrás da superfície nem é
+  calculada, e o que está fora da vista não é desenhado (blocos de 16 a 22 m).
+- **Tempo por quadro numa GT 730, qualidade alta** (antes → depois, já com o detalhe novo):
+
+| Nível | Antes | Depois | | Nível | Antes | Depois |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 — Lobby | 57 ms | 39 ms | | 10 — Trigal | 56 ms | 44 ms |
+| 11 — Cidade | 67 ms | 52 ms | | 7 — Mar | 47 ms | 42 ms |
+| 33 — Shopping | 63 ms | 44 ms | | 40 — Pizzaria | 55 ms | 37 ms |
+| 8 — Cavernas | 76 ms | 56 ms | | 94 — Desenho | 48 ms | 37 ms |
+
+  Na média, os 22 níveis ficaram entre 17 e 45 ms.
+- **Janelas com um cômodo atrás** (`game/props/facade.js`): prédios e lojas mostram parede, móvel e luz lá dentro, com
+  profundidade, sem gastar geometria. **Reflexo das lâmpadas** no asfalto molhado, no piso encerado, na pista de boliche e no mar
+  (`game/reflections.js`, desligado na qualidade baixa).
+- **Cidade e Subúrbio**: fachadas com escada de incêndio, ar-condicionado, caixa d'água, bancas, árvores e carros arredondados. O prédio
+  sem janelas agora é vidro negro que espelha a cidade. Tem uma janela, sim. Acesa.
+- **Shopping**: praça de alimentação com cadeiras de concha, palmeiras, quiosques de toldo, escada rolante parada, faixas de
+  liquidação, manequins vestidos, chicleteira e um **foguetinho de moeda que funciona**.
+- **Mar**: tábuas soltas, espuma na madeira, colunas que somem no teto, barco a remo, coisas boiando e uma sala com TV.
+- **Cavernas**: buracos de luz com raiz e samambaia, cristais, poças onde pinga e o **acampamento da 9ª Estrada** (a brasa acalma).
+- **Trigal**: espigas finas, celeiro com palheiro, cata-vento que range, fardos redondos, cerca caída e lagoas com taboa.
+- **Pizzaria**: máquinas com perfil, friso aceso e tela viva; sofás estofados, pista com globo de espelhos, hóquei de mesa,
+  estrelinhas no teto e uma **vitrola com três discos**.
+- **Movimento**: o sol tem cara e a lua não gosta de você; as casas levantam a sobrancelha, soltam anéis de fumaça e **ficam bravas à noite**.
+- **Pátio**: frisos, venezianas, vasos, varais que balançam sem vento e hera subindo por um canto.
+- **Nível 6**: o rodapé fosforescente **carrega com a sua lanterna** e apaga devagar: parede acesa é caminho já feito. Há mãos pintadas e, às
+  vezes, um par de olhos no fim do corredor.
+- **Passagem livre**: antes de pôr móvel no caminho, o decorador pergunta se cabe (`ctx.fits`). Nenhuma saída fica tapada, nem
+  a frente de uma porta, e as salas lacradas não gastam mais decoração.
+
+### Nove níveis novos, criaturas, armadilhas, eventos e rostos vivos (novo)
+Baseado em pesquisa na wiki das Backrooms (lista em [Inspiração e créditos](#inspiração-e-créditos)); textos, regras e modelos são próprios.
+
+- **Níveis** (`game/biomes-wiki.js` + `game/decorators/`):
+
+| Nível | O que tem de próprio | Como se chega |
+| --- | --- | --- |
+| 6 — Luzes Apagadas | a lanterna quase não rende; siga as setas fosforescentes e o som das ondas. Há um interruptor na parede. Não acenda | Hub 06, casa das caldeiras do Hotel |
+| 7 — Talassofobia | mar embaixo de um teto; píeres, boias, Forte Rendição e uma caverna submersa. Nadar chama a Coisa | porta do Nível 6 |
+| 8 — Cavernas | paredes de rocha, piche que afunda, nascentes de Água de Amêndoas e a 9ª Estrada (estacas laranjas) | Nível 7, Hub 08 |
+| 10 — Safra Farta | trigo que abre caminho; agachado nele, ninguém te vê. Conte os espantalhos | Nível 8, Subúrbio, Hub 10 |
+| 11 — A Cidade que Nunca Dorme | carros que trocam de vaga sem ninguém olhando, telefones que tocam, Sem-Rosto | Nível 10, Hub 11 |
+| 33 — Shopping Infinito | 12 tipos de loja; quanto mais longe da entrada, mais água, mofo e hera | cidade, Hub 33 |
+| 40 — Pizzaria Roller Rockin' | descanso: fliperama jogável (**FIO**), boliche, Clientes invisíveis e **Pat**, que tem quatro braços e troca fichas por prêmios | cidade, shopping, Hub 40 |
+| 94 — Movimento | cidade de desenho dos anos 30, em película. De dia é mansa; quando o sino toca, corra para o cinema | Hub 94 |
+| 188 — O Pátio das Janelas | centenas de janelas ocupadas e uma vazia, que muda de lugar. Tocou música, vá para o círculo de madeira | Hub 188 |
+
+- **Criaturas** (`game/creatures/`, corpos modelados em código; comportamento em `engine/entity/traits.js`): **O Cão** (recua se
+  encarado de perto), **O Amontoado** (dorme no caminho; arma o bote com o braço comprido), **O Rastejante** (anda no teto,
+  cego), **O Espantalho** e **O Manequim** (só andam fora da sua vista), **As Animações** (só à noite), **a Coisa do Nível 7**
+  e **O Ladrão de Pele** (parece alguém: não pisca e a boca não mexe). Também **Sem-Rosto**, **Janelas** vivas e **ratos**. A
+  Mariposa ganhou corpo novo. Fora os ratos, todas entram no diário e no Catálogo 3D.
+- **Armadilhas** (`game/traps.js`): fio com latas, armadilha de urso, piso podre, poça eletrificada, bolsão de gás e estalactite
+  solta. Todas avisam antes; fio, armadilha de urso e poça se
+  desarmam com **E**. A de urso e a estalactite também servem contra as entidades.
+- **Eventos** (`game/happenings.js`): tremor, ratos em fuga, neblina com gente dentro, lua de sangue, telefone tocando,
+  procissão de Sem-Rosto, transmissão da M.E.G. que **anuncia o que vai acontecer**, caixa de suprimentos que atravessa o teto,
+  apagão em onda, o seu duplo no fim do corredor, o mundo de cabeça para baixo, voz falsa no Nível 6. Teste com `evento <nome>`.
+- **Rostos** (`game/face.js`, `engine/audio/mouth.js`): a boca abre, estica e arredonda conforme o som **da gravação**, também fora da
+  janela de conversa; todo mundo pisca (Bia e Rafa não piscavam), mexe as sobrancelhas e mostra medo, raiva e tristeza.
+- **Corpo** (`game/npc/body-layer.js`): respiração, peso trocando de perna, tronco que acompanha a curva, susto ao apanhar.
+- **O grupo comenta** cada lugar novo e os eventos (`ARRIVE` e `REACT` em `game/party/lines.js`). São mais de 200 falas gravadas novas, com as do Pat, do telefone e do rádio.
+- **Visual**: oclusão ambiente na qualidade alta (`engine/ao.js`), reflexos por nível, poeira no ar e sombra de contato
+  (`game/atmosphere.js`), céu próprio nos níveis abertos e película no Nível 94.
+- **Carregamento**: as texturas das superfícies ficam em cache (`engine/textures/surface.js`). Trocar de seção ou voltar a um
+  nível caiu de ~2 s para 0,3 a 0,9 s na máquina de teste. As emendas da textura no chão, visíveis até no Nível 0, sumiram.
+- **Luz estável**: cada pessoa realista trazia escondida uma luz ambiente própria, e o nível clareava conforme enchia de gente.
+  Agora há uma só, por nível (`biome.fill`), que também cai no apagão.
+- **Qualidade Auto e Média** (Opções → Imagem): **Auto** é o padrão no computador. Começa na alta e desce sozinha, com aviso, se
+  passar uns segundos abaixo de 32 quadros (`core/options.js`). Média = sem oclusão, suavização de bordas mais simples (FXAA), texturas de 512.
+
+### Todo mundo fala: vozes dos NPCs, conversa nova e prólogo (novo)
+- **Vozes** (`game/voice/`, `sounds/voices/npc/`): amigos, guardas, comerciantes, Errantes, Culto, Saqueadores,
+  sobreviventes e o Capitão Clark falam em voz alta, nas conversas e no meio da ação (avisos, pânico, papo entre
+  NPCs, fogueira). A voz vem da facção + homem/mulher, e cada pessoa tem um tom (`cast.js`). Você (Nando) também diz o
+  que escolhe. Sem gravação para uma fala, a pessoa resmunga e a legenda aparece igual.
+- **Conversa** (`game/ui/dialogue.js`, `talk-camera.js`): a câmera chega perto do rosto, o texto sai no ritmo da voz e
+  as respostas aparecem embaixo, com um sinal do que são (negócio, trabalho, presente, briga…); as já usadas ficam
+  apagadas. Medidor de amizade ao lado do nome. **Espaço/E** mostra tudo, **1–9** ou **setas + Enter** responde, **H** abre o histórico.
+  No controle: direcional escolhe, **A** avança/responde, **Y** histórico, **B** sai.
+- **Mais assunto** (`game/npc/lines.js`): saudações novas, despedidas, o que assusta cada um e **como cada pessoa veio
+  parar aqui**. Papo e brigas ficam em menus próprios, para a raiz da conversa caber na tela.
+- **Introdução**: começa com a fita de alguém no Nível 0, que rebobina até o jantar (`cutscene/prologue.js`); no meio
+  do jantar **batem na janela** (repare em quem é); e, sentado à mesa, você pode **mexer a cabeça** com o mouse.
+- **Volume das vozes** separado, em Opções → Som → **Vozes** (vale para NPCs, amigos, Jerry e introdução).
+- **Escrever uma fala**: em `game/npc/lines.js` ou `game/party/lines.js`; depois rode o gerador (veja "Regerar as vozes").
+  Texto entre (parênteses) aparece, mas ninguém fala.
+
+### Vozes conhecidas: os que ficaram, o Eco, talentos, fogueira, fita do dia (novo)
+- **Os que ficaram na casa** (`game/party/house.js`): Rafa, Lia e Tiago desceram atrás de vocês e estão perdidos no
+  Hotel, no Escritório e no Subúrbio (nem toda seção; a chance sobe a cada visita). Bilhetes contam onde. Chamam
+  quando você passa perto, sabem provar quem são e entram no grupo com um presente. Um amigo **levado** por uma
+  entidade também reaparece, uns minutos depois, em outro nível.
+- **O Eco** (`game/echo.js`): repete, com a voz gravada de um amigo, frases do **jantar** da introdução. Gente de
+  verdade fala do que está acontecendo **agora**: é assim que se distingue. A olho nu parece a pessoa, de costas; pela
+  **filmadora** (V) aparece o que é. Enquadrado por ~3 s, vai embora. Chegar perto ou segurar a lanterna nele: vira,
+  grita (chama as entidades) e caça por 22 s. Comando: `evento eco`.
+- **Talentos** (`game/party/talents.js`), com o amigo a até 14 m: Bia acalma, Caio ouve através das paredes, Duda
+  poupa e conserta a lanterna, Rafa faz a comida render, Lia corta o susto, Tiago sente passagens, Nando filma melhor.
+- **Roda na fogueira** (`game/party/camp.js`): pare perto de uma fogueira acesa, sem perigo. O grupo senta e conta
+  histórias (`STORIES`). Com os seis e 1 Ração: **o jantar, de novo** (uma vez por partida; muda uma linha do final).
+- **A fita rebobina** (`core/rewind.js`): a tela de morte mostra os seus últimos ~9 s, de trás para a frente.
+- **Fitas especiais** (`game/mutators.js`, menu › Novo jogo): sete regras extras que se combinam. Em "Cada um por si"
+  os seis estão espalhados e você começa sozinho.
+- **Fita do dia** (`game/daily.js`): a data decide a semente e duas regras. Pontos até a primeira morte; o recorde de
+  cada dia fica no navegador. A pontuação ao vivo aparece no diário › Conquistas.
+
+### Introdução natural, IA que procura e conversa, amigos que vigiam (novo)
+- **Introdução** (`game/cutscene/`, ~2 min): cada um olha para quem fala no seu tempo, acena, come, sorri e mexe a
+  boca com a voz (`acting.js`, `game/face.js`); falas se emendam ou se atropelam (`gap` em `script.js`); planos mais
+  fechados (`fov` em `shots.js`). As vozes são as mesmas: **mudar o texto de uma fala a deixa sem voz**.
+- **Entidades procuram** (`engine/entity/search.js`): param e encaram um vulto antes de atacar; ao te perder,
+  conferem 3–5 pontos na direção da fuga, olham em volta e às vezes ficam de tocaia. Lembram por 60 s onde te
+  viram. **Farejam esconderijos**: quem respira por 1,7 s com ela na porta é achado. Em grupo, uma chama a outra,
+  quem te vê conta às demais onde você está (`_packEyes`) e a de trás corta caminho. Barulho repetido no mesmo
+  canto deixa de interessar, e o estrondo que ela mesma faz não a distrai.
+- **NPCs** (`game/npc/`): conversam em pares (`chat.js`, às vezes dão dica do nível), avisam onde está a entidade,
+  recuam quando feridos e vão ao último lugar em que te viram. Vendo uma entidade distraída, congelam agachados e
+  saem de fininho; só correm se ela notar (`fear.js`, modo `quiet`).
+- **Amigos** (`game/party/aware.js`): parados, cada um vigia um lado; saem da sua frente; avisam entidade, item e
+  quando se perdem; agacham sozinhos com perigo distraído por perto. Se a entidade corre atrás de você, vão atrás
+  a uns 10 m dela em vez de fugir para longe (`_regroup`). Sem vida, **caem** por 30 s: **E** levanta (água,
+  ração, barra ou a sua energia). Outra queda em 90 s é definitiva.
+- **Jogabilidade**: prender a respiração, jogar algo para distrair (`game/gear/throw.js`), adrenalina no começo da
+  perseguição (+25% de fôlego e gasto menor por 3 s) e agachar com um toque (Opções).
+
+### Mapa, giz, agarrão, Sorridente, fitas, final, dificuldade e opções (novo)
+- **Mapa** (`game/map.js`, **M**): uma folha desenhada à mão no diário. Só entra o que você viu, por seção do nível;
+  portas, abrigos, escadas, acampamento e Marco aparecem depois de vistos. Continua sem minimapa na tela.
+- **Marcas de giz** (**N**): setas e X nas paredes ou no chão, salvas e desenhadas no mapa (até 40 por seção).
+- **Agarrão** (`core/struggle.js`): quando uma entidade te pega, aperte **E** várias vezes para se soltar. Só funciona
+  de novo depois de um tempo (2 min no Normal); o perseguidor do Nível ! nunca solta.
+- **O Sorridente** (`game/smiler.js`): olhos e dentes no escuro. Lanterna e correria o atraem; encare com a luz
+  apagada e recue devagar. Não mata, mas arranca sanidade. Tem registro no diário e no catálogo.
+- **Fitas perdidas e final** (`game/tapes.js`, `core/ending.js`): oito fitas, uma por nível (brilho azul). Com todas,
+  aparece uma porta SAÍDA no Nível 0. O final não encerra a partida.
+- **Dificuldades** (`game/difficulty.js`): Explorador, Normal e Pesadelo, escolhidas no menu.
+- **Semente da partida** (`game/seeds.js`): a mesma semente repete as plantas dos níveis na mesma ordem de visitas;
+  itens, eventos e pessoas continuam aleatórios. A semente em uso aparece no diário → Conquistas.
+- **32 conquistas e estatísticas** (`game/stats.js`): da partida e de todas as partidas. O modo criativo não conta.
+- **Opções** (`core/options.js`, menu e pausa): volumes, sensibilidade, inverter Y, campo de visão, brilho, qualidade
+  (troca durante a partida), resolução dinâmica, FPS, balanço da câmera, clarões e autosave.
+- **Autosave e Continuar**: salva ao entrar num nível e a cada 3 min, nunca durante uma perseguição.
+- **Controle** (gamepad).
+- **Correções**: o quadro de missões não quebra mais e renova as ofertas; nada de abrir ou pegar coisas através da
+  parede; sair do abrigo devolve você à mesma seção; itens no chão
+  se pegam a ~1,6 m (eram 0,8 m) e ganham da porta ao lado quando estão na mira; avisos não se atropelam; as setas laranja agora apontam **para** o
+  abrigo; pinça de zoom no celular no sentido certo; menu inteiro visível em telas baixas.
 
 ### Amigos mais espertos: seguem seu rastro, escondem-se com você, atacam sob ordem (novo)
 - **Seguem o seu rastro** (`game/party/follow.js`): em vez de mirar um ponto que girava junto com a sua câmera
@@ -120,7 +282,7 @@ O [guia do catálogo e do Jerry](CATALOGO.md) descreve o conteúdo, os controles
   trabalho** (receitas), **Gerador a combustível** (alimenta a rede elétrica) e **Holofote**.
 - **Itens com função** (`game/gear/`):
   - **Isqueiro** (L): chama na mão esquerda, ilumina e acalma (sanidade); acende fogueira e molotov; o fluido
-    acaba (refil na bancada). **Caixa de fósforos**: cada fósforo dura ~25 s.
+    acaba (refil na bancada). **Caixa de fósforos**: cada fósforo dura ~12 s.
   - **Barra de cereais** (4): energia, fôlego e um pouco de sanidade.
   - **Corda**: na borda de um buraco, *E — Descer pela corda* desce sem dano.
   - **Armas** (X troca, clique golpeia): Bastão de beisebol, Bastão com pregos, Cano de metal, **Pé de cabra**
@@ -216,8 +378,8 @@ O [guia do catálogo e do Jerry](CATALOGO.md) descreve o conteúdo, os controles
   **levados** (saem do grupo; o HUD mostra fugindo/escondido/lutando/ferido). O Culto não foge.
 - **Móveis no caminho** (`engine/entity/obstacles.js`): a entidade **contorna** (desvio lateral) ou **arrebenta** o
   móvel (pancadas, rachaduras, quebra com som e às vezes sobra madeira). Caçando, ela prefere quebrar.
-- **Várias anomalias por andar/seção** (`game/level/build.js`): extras conforme `biome.danger` (0..1) e a distância do
-  térreo (`maxExtraHazards`, `extraHazard`). O **Nível 0 é o mais calmo** (`danger: 0.12`, no máx. 1 extra).
+- **Várias anomalias por andar/seção** (`game/level/build.js`): extras conforme `biome.hazardRate` (0..1; sem ele, `danger`/5), a dificuldade e a distância do
+  térreo (`maxExtraHazards`, `extraHazard`). O **Nível 0 é o mais calmo** (`hazardRate: 0.12`, no máx. 1 extra).
 - **Pulo** (Espaço — `game/player/jump.js`): caixas de colisão com `top` (muretas 1,05 m, cerca, poços, móveis)
   deixam passar quando os pés passam do topo e dá para **ficar em pé em cima** delas (`CollisionWorld.supportAt`).
 - **Buracos no chão** (`game/level/holes.js`): o piso acaba num poço de concreto com a laje quebrada e um vento grave
@@ -357,10 +519,6 @@ acorda no Nível 0 — e **os 3 amigos caem do teto logo em seguida**. Falas em 
 - **Opção "Reduzir efeitos visuais das entidades"** (menu e pausa, **ligada por padrão**): suaviza estática,
   interferência e o piscar da lanterna perto de entidades (`game/settings.js`, salvo no navegador).
 
-### Conversa estilo RuneScape (game/ui/dialogue.js)
-Painel de pergaminho com o **retrato 3D** de quem fala (renderizado da própria cena — `game/ui/portrait.js`),
-nome em dourado e barra "clique para continuar"; depois **"SELECIONE UMA OPÇÃO"** com 4 opções por página +
-**[Mais.]**; a fala escolhida aparece com o **seu** retrato à direita antes da resposta.
 
 ### Construção, energia e móveis
 - **Modo criativo: construir não gasta recursos** (e dá para construir até nos abrigos; só o Hub não).
@@ -430,8 +588,10 @@ gritos, sussurros, rosnados, respiração, sustos, stingers, drones/trilhas de s
 risadas, choro, murmúrio de multidão, obturador, fita, moedas, tiros e socos. Se um arquivo faltar, o jogo usa
 o som sintetizado antigo. Para trocar um som: ponha o arquivo em `sounds/` e edite a chave em `sounds/manifest.json`.
 
-### Save / load (4 slots)
-`F5` salva, `F9` carrega (ou pela pausa / menu principal / tela de morte). Salva nível (semente + posição),
+### Save / load (4 slots + automático)
+`F5` salva, `F9` carrega (ou pela pausa / menu principal / tela de morte). O automático usa um lugar próprio; ao
+começar outra partida, o anterior vira "Automático da partida anterior". **Continuar**, no menu, abre o save mais
+recente. Mapas, giz, fitas, estatísticas, dificuldade e semente ficam em `game.flags`. Salva nível (semente + posição),
 status, mochila, missões, bases construídas e Marco, mortes/deformações, dinheiro, facções, gravações com
 miniaturas, diário e modo criativo. Fica no `localStorage` do navegador.
 
@@ -445,7 +605,7 @@ Abra o console com **'** ou **F1**. Use ↑/↓ para o histórico e **Tab** para
 | `ajuda [cmd]` | lista/explica comandos |
 | `tp <nivel>` · `tp <x> <z>` · `tp entidade [n]` · `tp npc [n]` · `tp acampamento` · `tp movel [n\|modo]` | teleportes |
 | `niveis` · `itens` · `sons` · `faccoes` · `info` | listas e estado (posição, semente, entidades, NPCs, domínio) |
-| `spawn entidade <sombra\|clark\|observado\|mariposa\|ouvinte\|lua\|convidado\|cacador> [n]` | cria entidades |
+| `spawn entidade <sombra\|clark\|observado\|mariposa\|ouvinte\|lua\|convidado\|cacador\|cao\|amontoado\|rastejante\|espantalho\|manequim\|animacao\|ladrao\|coisa> [n]` | cria entidades |
 | `spawn npc <facção> [guard\|trader\|worker\|sitter\|patrol\|ritual] [n]` | cria NPCs de facção |
 | `jerry aqui` · `jerry domar` · `jerry controlar` · `jerry voltar` | cria Jerry, domestica, assume o voo e retorna ao jogador |
 | `spawn item <id> [n]` · `dar <id> [n]` | itens no chão / na mochila |
@@ -455,7 +615,8 @@ Abra o console com **'** ou **F1**. Use ↑/↓ para o histórico e **Tab** para
 | `luz on\|off\|pisca\|apagao [s]\|queimar` · `evento <nome>` | luzes e sustos |
 | `status cheio` · `status sanidade 0.2` | status do jogador |
 | `dinheiro +100` · `rep <facção> <v>` · `relacao <a> <b> <v>` · `dominar <facção\|livre> [nivel]` | economia/facções |
-| `regen [semente]` · `salvar <1-4>` · `carregar <1-4>` | nível e saves |
+| `regen [semente]` · `salvar <1-4>` · `carregar <1-4\|auto>` | nível e saves |
+| `dificuldade [easy\|normal\|hard]` · `mapa` · `fitas [todas\|zerar]` · `conquistas` · `evento sorridente` | dificuldade, revelar mapa, fitas perdidas, conquistas, Sorridente |
 | `andar <n>` · `tp escada [n]` · `tp elevador [n]` · `tp festa [tema]` | andares, escadas/elevadores do andar, salas do Level Fun |
 | `som <chave>` · `documentar` · `colisao` · `fps` | testes de som, diário completo, caixas de colisão, fps |
 | `controlar <nome>` · `grupo seguir\|esperar` | grupo de amigos |
@@ -495,9 +656,11 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | `main.js` | ponto de entrada: só liga os módulos de `core/` e expõe `window.__backrooms` |
 | `sounds/` | sons CC0 + `manifest.json` (chave → arquivos) + `CREDITS.md` |
 | `models/` | modelos glTF/FBX (jogador, Capitão Clark, lua, recorte, Água de Amêndoas, amigos) + `CREDITS.md`; `rocketbox/` = humanos realistas e animações |
-| `.claude/devserver.py` | servidor estático de desenvolvimento |
+| `tools/devserver.py` | servidor estático de desenvolvimento |
+| `tools/criaturas-viewer.html` · `tools/rostos-viewer.html` | visualizadores: uma criatura (`?c=hound&chase=1`) ou os rostos falando (`?who=rpm,michelle`) |
 | `tools/jerry-viewer.html` | visualizador do Jerry isolado (abrir pelo servidor de dev: `/tools/jerry-viewer.html?view=side`) |
 | `tools/voices/gen_jerry_voices.py` | gera as vozes do Jerry, dos Seguidores e dos amigos (falas de `game/jerry/data.js`) |
+| `tools/voices/gen_npc_voices.mjs` | grava as vozes de NPCs e amigos (e falas novas da introdução) em Node, com `synth.mjs` e `wav2mp3.ps1`; só gera o que falta |
 | `tools/voices/gen_intro_voices.py` | gera as vozes da introdução (Kokoro + Piper) a partir de `game/cutscene/script.js` |
 
 ### `core/` — orquestração (antigo `main.js`)
@@ -508,7 +671,12 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | `runtime.js` | estado mutável do app (estado atual, tempos, teclas, alvo de interação) |
 | `flow.js` | estados: novo jogo, carregar save, pausa, menu, descanso, liga/desliga câmera |
 | `loop.js` | loop por frame: jogador, entidades, interferência, luzes, comunidades, gravação, HUD, miniaturas |
-| `input.js` | teclado e mouse (foto, gravação, zoom, construção, F5/F9, console) |
+| `input.js` | teclado, mouse e toque (foto, gravação, zoom, construção, F5/F9, console); `runAction()` serve toque e controle |
+| `gamepad.js` | controle: andar, olhar, botões e navegação nas janelas |
+| `options.js` | painel de Opções: aplica as preferências; resolução dinâmica |
+| `struggle.js` | agarrão: soltar-se de uma entidade (estado `struggle`) |
+| `ending.js` | final opcional (estado `ending`) |
+| `rewind.js` | a fita da tela de morte: guarda os últimos ~9 s em quadrinhos e toca de trás para a frente |
 | `death.js` | morte, tela de sinal perdido, ser "lembrado" (renascer) |
 | `interact.js` | mira/interação (E), coletar itens/notas, recompensas de sobreviventes |
 | `menu.js` | botões das telas, carregamento dos modelos e boot do menu |
@@ -517,14 +685,17 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | Arquivo | Conteúdo |
 | --- | --- |
 | `mixin.js` | `applyMixins()` — junta classes parciais numa classe |
-| `maze.js` | grades, labirintos, BFS/caminhos, colisão AABB (`CollisionWorld`), espessura por aresta (`edgeThickness`) |
+| `maze.js` | grades, labirintos, BFS/caminhos, colisão AABB (`CollisionWorld`; `fits()` diz se uma peça cabe sem fechar passagem), espessura por aresta (`edgeThickness`) |
 | `rooms.js` | **salas de todos os tamanhos** (minúscula → enorme, salão-corredor) e saídas (uma, várias, lacrada) + religar o nível |
-| `postprocessing.js` | bloom + ACES + shader found footage (VHS com intensidade 0..1, glitch, sanidade, dano) |
+| `postprocessing.js` | da cena à tela: MSAA só na cena, bloom próprio e **um passe final** (oclusão, brilho, FXAA, ACES, found footage: VHS 0..1, glitch, sanidade, dano) |
+| `shader-tweaks.js` | ajustes nos shaders do Three.js: pula luz fora de alcance ou atrás da superfície (importado antes de tudo) |
 | `textures/util.js` | RNG, canvas, ruído (TileNoise/FBM), normal map, montagem PBR |
 | `textures/walls.js` | papel de parede, tijolo, azulejo, livros, pintura |
 | `textures/floors.js` | carpete, concreto, metal/grade, madeira, asfalto |
 | `textures/ceiling.js` | forro do teto e posição dos painéis de luz |
-| `textures/surface.js` | `createSurface(kind…)` — escolhe o gerador |
+| `textures/extra.js` | rocha, terra, carpete de fliperama, granilite de shopping |
+| `textures/surface.js` | `createSurface(kind…)` — escolhe o gerador e guarda as últimas superfícies em cache |
+| `ao.js` | oclusão ambiente em tela, em meia resolução (qualidade alta) |
 | `textures/decals.js` | texturas avulsas: painel de luz, cookie da lanterna, portas, placas, marcas, papel, telas, prédios, água |
 | `textures/index.js` | reexporta tudo |
 | `audio/engine.js` | núcleo do áudio: contexto, mixagem, reverb, utilitários de síntese (aplica os mixins) |
@@ -533,6 +704,8 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | `audio/ambience.js` | ambientes sintetizados por bioma (camadas) |
 | `audio/sfx-world.js` | passos, lanterna, luzes, portas, noclip, água, elevador, energia, rádio |
 | `audio/sfx-creatures.js` | sussurros, passos fantasmas, vozes de entidades, susto, respiração, assobio |
+| `audio/sfx-bestiary.js` | vozes e passos das criaturas novas, armadilhas, telefone, sino, ondas, fliperama |
+| `audio/mouth.js` | `MouthMeter`: lê a voz tocando e diz a forma da boca |
 | `audio/sfx-ui.js` | pegar/beber/comer, cliques, teclado, descanso, lembrança |
 | `audio/sfx-build.js` | construção, quebra, tiros e lança-chamas das defesas |
 | `audio/sfx-lifts.js` | elevador (botão, motor da viagem, rangido) e escada (passos, entulho) |
@@ -544,18 +717,35 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | `entity/stalker.js` | classe `Stalker`: estado, `update()`, ciclo de vida |
 | `entity/senses.js` | visão em cone, luz, audição, "ser observado", medidor de alerta |
 | `entity/brain.js` | decisão patrulha/investigar/perseguir, acordar, dano, dispersar |
+| `entity/search.js` | **procurar você**: pontos de busca, farejar esconderijo, tocaia, memória, costume com barulho, chamar outras, cercar |
 | `entity/navigation.js` | metas, ruídos, patrulha, realocação, seguir caminho |
 | `entity/animation.js` | animação (glTF/procedural/partículas) e o bote |
 | `entity/body.js` | silhueta procedural de reserva |
 | `entity/warnings.js` | **avisos**: passos posicionais, rosnado ao chegar perto caçando |
 | `entity/limp.js` | andar mancando (perna de pau do Clark): velocidade pulsante, balanço e passos alternados |
 | `entity/prey.js` | **caça a outros alvos**: NPCs, amigos e torretas (estado `hunt`, mordida, pausa, desistência) |
+| `entity/traits.js` | **jeitos próprios**: encarar, agarrar de longe, dormir, andar no teto, disfarce, só à noite, na água, preso em armadilha |
 | `entity/obstacles.js` | **móvel no caminho**: contorna (desvio lateral) ou arrebenta |
 
 ### `game/` — regras e conteúdo
 | Arquivo | Conteúdo |
 | --- | --- |
+| `map.js` | `MapSystem` (`game.map`): mapa à mão (M) e marcas de giz (N) |
+| `difficulty.js` | dificuldades (dados) e ajuste das entidades |
+| `seeds.js` | semente da partida → semente de cada nível |
+| `stats.js` | `Stats` (`game.stats`): contadores e conquistas (`AWARDS`) |
+| `smiler.js` | `SmilerSystem` (`game.smiler`): o Sorridente |
+| `tapes.js` | `TapeSystem` (`game.tapes`): fitas perdidas (`TAPES`, textos da história) |
+| `settings.js` | preferências do jogador (`DEFAULTS`) e campos `data-setting` |
 | `biomes.js` | registro de biomas (dados): layout, superfícies, luz, névoa, ambiente, perigos, loot, portais, NPCs, eventos |
+| `biomes-wiki.js` | os nove níveis novos (6, 7, 8, 10, 11, 33, 40, 94, 188), portas do Hub e pesos |
+| `entities.js` | `spawnStalker()`: cria a entidade certa e liga o que ela tem de interação (Ladrão de Pele) |
+| `creatures/` | corpos das criaturas (`kit.js` = tubos com pele, patas que pisam de verdade, dentes, olhos) |
+| `traps.js` | armadilhas (`BUILD`), alarme de carro, `hurt()` |
+| `happenings.js` | eventos longos (`HAPPEN`): `{ t, update, end }` |
+| `facelings.js` · `rats.js` · `windows.js` | Sem-Rosto; bando de ratos; janelas vivas |
+| `arcade.js` | o jogo da máquina (FIO), fichas, prêmios e o Pat |
+| `atmosphere.js` | reflexos, poeira, sombra de contato e `mood()` (noite, neblina, lua de sangue por cima da luz do nível) |
 | `world.js` | carrega/descarrega níveis e transições (portas, noclip, Nível !, **troca de andar** `changeFloor`, **warp** no mesmo andar); trilha de fundo |
 | `flags.js` | progresso da partida (códigos, lugares, loot pego, notas, dicas, upgrades) |
 | `items.js` | catálogo de itens, inventário, modelos dos coletáveis (junta os itens de `gear/items.js`) |
@@ -576,6 +766,9 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | `stealth.js` | esconderijos embutidos em nicho (porta some por dentro), túneis, passagens secretas, noclip no chão |
 | `cutscene/index.js` | introdução: abertura, jantar (visão do Nando), traje/filmadora, saída; despertar no Nível 0 |
 | `cutscene/script.js` | **roteiro**: tempos dos atos, falas com gesto (`LINES`), reações (`REACTIONS`), olhares |
+| `cutscene/acting.js` | **atuação**: para onde cada um olha, acenos, garfadas, posturas, talheres |
+| `face.js` | **rosto**: visemas (voz gravada ou sílabas inventadas), piscar, sobrancelhas, sorriso, medo, raiva, tristeza |
+| `face-morphs.js` | boca, sobrancelhas e pálpebras dos modelos que não tinham (Bia, Rafa) |
 | `cutscene/shots.js` | **planos de câmera** em 3ª pessoa (posição, movimento, para onde/quem olha) |
 | `cutscene/voices.js` | **vozes da introdução** (`IntroVoices`): carrega `sounds/voices/intro/`, toca por fala (`voiceKey`), filtro de filmadora, pausa |
 | `cutscene/fall.js` | Ato D: corredor pela filmadora, luz piscando, tropeço, **chão se abrindo**, queda, vazio |
@@ -590,6 +783,12 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | `party/friends.js` | protagonista + 6 amigos (nome, modelo, cor, quem cai junto) e `ensureRig()` |
 | `party/companion.js` | um amigo com IA: liga medo → esconder junto → seguir; desvio das entidades, agachar, cair do teto, diálogo |
 | `party/follow.js` | **seguir pelo rastro** (`Trail`): portas, túneis agachado, pulos, atalhos, destravar, alcançar você |
+| `party/house.js` | **amigos perdidos**: onde estão (`HOME`, `SCATTER`), falas, prova, volta de quem foi levado |
+| `party/talents.js` | **talentos** de cada amigo (`TALENTS`, `talentOf`) |
+| `party/camp.js` | **roda na fogueira**: lugares, histórias (`STORIES`), o jantar de novo (`DINNER`) |
+| `echo.js` | **o Eco**: chamado com a voz dos amigos, disfarce, filmadora, grito e caçada |
+| `mutators.js` · `daily.js` | fitas especiais (regras extras) e a Fita do dia (sorteio, pontos, recorde) |
+| `party/aware.js` | **atenção do grupo**: vigiar, dar passagem, avisos falados, caído e resgate |
 | `party/hide.js` | **esconder junto com você**: escolhe esconderijo perto, entra, sai depois de você; sem vaga, agacha |
 | `party/party.js` | `PartySystem`: grupo no nível, trocar controle (Q), ordens (H), recrutados (`add`/`remove`), lealdade, HUD, save |
 | `party/recruit.js` | **recrutamento**: chance (lealdade × amizade × reputação), custo com a facção, NPC → companheiro e volta (`spawnPersonNPC`) |
@@ -630,6 +829,12 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | `props/party-textures.js` | texturas da festa: toalha de bolinhas, tatame EVA, carpete de confete, paredes pintadas, rede, jogo da velha, letreiro, bolinhas |
 | `props/playground.js` | parquinho: estrutura de tubos com rede, discos de pular, escorregador, blocos, **piscina de bolinhas** (instâncias) |
 | `props/office.js` | mobília de escritório: cadeira giratória, arquivo de aço, estação com CRT, mesa de reunião, copiadora, bebedouro, caixas, papel |
+| `props/facade.js` | prédios e vitrines com **interior falso** no shader (`tower`, `shopPane`, `homePaneMaterial`) |
+| `props/street.js` | rua: carro, árvore, casa térrea, poste curvo, hidrante, lixeira, correio, banco, ar-condicionado, escada de incêndio, caixa d'água, banca |
+| `props/mall-props.js` | shopping: mesa com cadeiras de concha, vasos, bancos, quiosque, escada rolante, chicleteira, foguetinho (e `join`, que funde peças) |
+| `props/nature.js` | caverna e roça: cristais, raízes, facho de luz, poças, barraca, brasa, placa, celeiro, fardo, cata-vento, cerca, lagoa |
+| `props/arcade-props.js` | pizzaria: máquinas (`cabinetKit`), sofá, mesa, lustre, vitrola, pino, globo de espelhos, hóquei de mesa |
+| `reflections.js` | `addReflections`: rastro das lâmpadas no chão molhado, encerado ou no mar |
 | `furniture/config.js` | **quanto e como mobiliar cada bioma** (pesos dos modos) |
 | `furniture/models.js` | sofá (clássico, chesterfield, moderno, reclinável), poltrona, cadeiras, banqueta, mesas, TV de tubo, abajur, cômoda, estante, caixa, colchão |
 | `furniture/materials.js` | tecidos, couro, listrado, floral, madeiras; paletas por bioma |
@@ -643,6 +848,10 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | `factions/behavior.js` | IA dos membros: fugir/atirar em entidades, brigas, **aliados te defendem**, perseguir o jogador hostil (Seguidores de Jerry: capturar), panfletos, rotina, mortes |
 | `factions/dialogue.js` | conversa com membros: negociar, andar, papo, **chamar para o grupo**, presentear, trabalho, provocar, roubar, perguntar sobre Jerry |
 | `npc/npc.js` | classe `NPC`: movimento, animação, gancho `controller` (IA de facção) |
+| `npc/walk.js` | andar natural: arranque/parada (`pace`) e ir até um ponto cortando quinas (`navTo`) |
+| `npc/body-layer.js` | camada do corpo por cima do clipe: respirar, trocar o peso, curva, susto |
+| `npc/express.js` | olhar e rosto de NPCs/amigos, animação durante o diálogo, "atrás de você" (`bearing`) |
+| `npc/chat.js` | **conversas entre NPCs** (`TALKS`, por facção) e o aviso de quem viu uma entidade |
 | `npc/model.js` | modelos dos NPCs (avatar Rocketbox sorteado + acessório da facção; reserva: Xbot tingido ou procedural) |
 | `npc/dialogue.js` | diálogos clássicos (guarda, comerciante, capitão, sobrevivente, desaparecido) |
 | `npc/trade.js` · `npc/data.js` | ofertas de escambo; constantes; **avatares por tipo/facção** (`AVATARS`) |
@@ -653,7 +862,7 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | `creative/creative.js` | modo criativo: bandeiras (deus, noclip…), console, caixas de colisão, fps |
 | `creative/commands.js` | **todos os comandos do console** (adicione novos aqui) |
 | `creative/complete.js` | **autocompletar** (Tab) e sugestões de argumentos por comando (`ARGS`) |
-| `save/save.js` | 4 slots no `localStorage` + tela de slots |
+| `save/save.js` | 4 slots + automático no `localStorage`, tela de slots, `latest()` do botão Continuar |
 | `save/serialize.js` | o que é salvo/restaurado |
 | `building/system.js` | modo construção, base salva por nível, menu lateral com categorias, criativo sem custo |
 | `building/data.js` | **catálogo de peças** (categoria, custo, camada, energia, descrição) |
@@ -670,8 +879,12 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 | `ui/hud.js` | medidores, créditos, alerta, prompt, toast, **legendas** (`subtitle`), título |
 | `ui/trade.js` | loja: trocas, comprar, vender, gravações |
 | `ui/journal.js` | diário: missões, arquivos, dicas, lugares, entidades, gravações, grupos |
-| `ui/dialogue.js` | **conversa estilo RuneScape** (fala → opções paginadas → sua fala) |
-| `ui/portrait.js` | retrato 3D (chathead) de NPCs, amigos e do personagem que você controla |
+| `ui/dialogue.js` | **conversa**: texto no ritmo da voz, respostas, histórico, medidor de amizade; formato dos nós |
+| `ui/talk-camera.js` | câmera da conversa (aproxima no rosto, luz, volta suave) |
+| `voice/cast.js` · `voice/player.js` | quem fala com qual voz; `game.voice` (tocar, volume para a boca) |
+| `voice/parts.js` · `voice/lines-index.js` | o que é dito em voz alta num texto; lista de falas para o gerador |
+| `npc/lines.js` · `party/lines.js` | **todas as falas** de NPCs e dos amigos (só texto) |
+| `cutscene/prologue.js` | a fita que abre a introdução |
 | `ui/threat.js` | **aviso visual**: sombra pulsando na borda da tela do lado da entidade |
 | `ui/inventory.js` · `panels.js` · `input.js` | mochila; quadro/rádio/nota/teclado; cliques e teclas das janelas |
 
@@ -684,6 +897,18 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 - **Novo bioma**: entrada em `BIOMES` (`game/biomes.js`) + decorador em `game/decorators/<bioma>.js` (exporte no `index.js`)
   + torne alcançável (`RANDOM_WEIGHTS`, `DOOR_STYLE_TARGET` ou `HUB_DOORS`). Opcional: móveis em
   `game/furniture/config.js`, dono inicial em `START_CONTROL` (`game/factions/data.js`), trilha em `game/sound-map.js`.
+- **Campos de bioma acrescentados**: `outdoor` (céu aberto), `fill` (luz de preenchimento), `flashMul` (quanto a lanterna rende), `traps: { tipo: [min, max] }`,
+  `windows`, `facelings`, `rats`, `air`, `film`, `desolate` (ninguém acampa) e `portals.routes: [{ target, style, prompt, dist | at }]`
+  (porta com destino fixo). Chegada comentada pelo grupo: `ARRIVE` em `game/party/lines.js`.
+- **Móvel no caminho**: antes de montar, `if (!ctx.fits(caixa)) return;` (aceita várias caixas; porta e túnel contam como passagem).
+  Pule também `ctx.isSealed(x, y)`, as salas lacradas.
+- **Chão que reflete**: `addReflections(ctx, { y, wet, power, range, ripple, area })` **depois** de criar as luminárias. `wet` 0..1 (0 =
+  só nas poças), `ripple > 0` para água, `area: [x0, z0, x1, z1]` limita a uma parte do piso.
+- **Fachada com interior**: `shopPane(p, material, x, y, z, w, h, semente)` com `shopMaterial(level.uTime)`; prédio inteiro: `tower()`.
+- **Criatura nova**: classe com `root`, `update(dt, entidade, ctx)` e `dispose()` em `game/creatures/`, registro em `index.js`,
+  predefinição com `creature: '<id>'` em `engine/entity/kinds.js`. Veja em `tools/criaturas-viewer.html?c=<id>`.
+- **Armadilha nova**: função em `BUILD` (`game/traps.js`) e o nome em `BIOMES[id].traps`.
+- **Evento novo**: função em `HAPPEN` (`game/happenings.js`), nome em `BIOMES[id].events` e, se quiser, a reação do grupo em `REACT`.
 - **Nova facção**: `FACTIONS`, `RELATIONS`, `START_REP`, `LOYALTY` (recrutamento), `FACTION_STOCK` em `game/factions/data.js`; papéis em `ROSTER`
   (`game/factions/community.js`); entrada `faction:<id>` em `game/camera/bestiary.js`.
 - **Nova entidade filmável**: predefinição em `engine/entity/kinds.js`, uso em `BIOMES[id].hazard`, texto em
@@ -697,7 +922,12 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 - **Regerar as vozes do Jerry/Seguidores** (depois de mudar uma fala em `game/jerry/data.js`): mesmo venv e
   mesmos modelos da introdução, `python tools/voices/gen_jerry_voices.py --models <pasta>` (`--only jerry` refaz
   só uma voz). Voz de cada um: `CAST` no script (o Jerry usa o efeito `parrot`).
-- **Regerar as vozes da introdução** (depois de mudar uma fala em `game/cutscene/script.js`): num venv com
+- **Regerar as vozes** (depois de mudar ou criar falas em `game/npc/lines.js`, `game/party/lines.js` ou no roteiro da
+  introdução): `node tools/voices/gen_npc_voices.mjs --runtime <pasta> --kokoro <pasta> --piper <pasta> --jobs 3`. Só
+  grava o que falta (as pastas estão descritas em `tools/voices/synth.mjs`); `--clean` apaga o que sobrou. As vozes
+  usam modelos abertos: Kokoro 82M (Apache 2.0) e Piper pt-BR. **Não** rode depois o gerador antigo sem `--only`: ele
+  apaga as falas do prólogo.
+- **Regerar as vozes da introdução do jeito antigo, em Python** (depois de mudar uma fala em `game/cutscene/script.js`): num venv com
   `pip install kokoro-onnx piper-tts lameenc soundfile numpy`, baixe `kokoro-v1.0.onnx` + `voices-v1.0.bin`
   (github.com/thewh1teagle/kokoro-onnx) e `pt_BR-faber/cadu/jeff-medium.onnx` (huggingface.co/rhasspy/piper-voices)
   numa pasta e rode `python tools/voices/gen_intro_voices.py --models <pasta>` (`--only nando` refaz um só).
@@ -711,10 +941,25 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 - **Nova fala/gesto na introdução**: linha em `LINES` (`gesture`: `sitTalk`, `sitLaugh`, `sitCheer`, `talk`…) ou
   reação em `REACTIONS` (`game/cutscene/script.js`); novo plano de câmera em `SHOTS` (`game/cutscene/shots.js`).
 - **Novo móvel destrutível**: nome/rendimento em `FURN_INFO` (`game/furniture/breakable.js`).
-- **Perigo de um bioma**: `danger` (0..1, mais anomalias extras), `maxExtraHazards`, `extraHazard` (lista de `{opts}`)
+- **Conquista nova**: uma entrada em `AWARDS` (`game/stats.js`); conte coisas com `game.stats.add('chave')`.
+- **Fita perdida nova**: uma entrada em `TAPES` (`game/tapes.js`) com o id de um nível.
+- **Opção nova**: padrão em `DEFAULTS` (`game/settings.js`), campo com `data-setting` no `index.html` e, se agir na hora, uma linha em `APPLY` (`core/options.js`).
+- **Perigo de um bioma**: `hazardRate` (0..1, chance de anomalias extras), `maxExtraHazards`, `extraHazard` (lista de `{opts}`)
   e `holes: { count: [min, max], types: { abyss, floor, level } }` em `BIOMES`.
 - **Equilíbrio das defesas**: `TURRET` / `FLAMER` (`game/building/defenses.js`); vida das entidades em `kinds.js`.
 - **Trilha nova**: arquivo em `sounds/` + chave `stream_*` no manifest (tocada por streaming) e, se for de um
   bioma, em `SCORE` (`engine/audio/director.js`).
 - **Pular por cima / subir em algo**: dê `top` (altura em m) à caixa de colisão; `noStand: true` impede ficar em cima.
 - **Novas sugestões no console**: entrada em `ARGS` (`game/creative/complete.js`).
+
+## Inspiração e créditos
+
+Os níveis 6, 7, 8, 10, 11, 33, 40, 94 e 188 e várias entidades partem de conceitos da
+[Backrooms Wiki](http://backrooms-wiki.wikidot.com/), escrita pela comunidade sob CC BY-SA 3.0. Nenhum texto de lá foi
+copiado; nomes, regras e histórias foram reescritos. Páginas consultadas:
+[Level 6](http://backrooms-wiki.wikidot.com/level-6), [7](http://backrooms-wiki.wikidot.com/level-7),
+[8](http://backrooms-wiki.wikidot.com/level-8), [10](http://backrooms-wiki.wikidot.com/level-10),
+[11](http://backrooms-wiki.wikidot.com/level-11), [33](http://backrooms-wiki.wikidot.com/level-33),
+[40](http://backrooms-wiki.wikidot.com/level-40), [94](http://backrooms-wiki.wikidot.com/level-94),
+[188](http://backrooms-wiki.wikidot.com/level-188), [Entidades](http://backrooms-wiki.wikidot.com/entities) (2, 5, 8, 9, 10, 15) e
+[Fenômenos](http://backrooms-wiki.wikidot.com/phenomena). Modelos 3D em `models/CREDITS.md` e sons em `sounds/CREDITS.md`.

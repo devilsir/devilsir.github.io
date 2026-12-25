@@ -84,19 +84,16 @@ def spoken(text):
 # ---------------------------------------------------------------------------
 def read_script():
     src = open(SCRIPT, encoding='utf-8').read()
-    tblock = re.search(r'export const T = \{(.*?)\};', src, re.S).group(1)
-    T = {k: float(v) for k, v in re.findall(r'(\w+):\s*([\d.]+)', tblock)}
     lines = []
     lblock = re.search(r'export const LINES = \[(.*?)\n\];', src, re.S).group(1)
-    for t, who, text in re.findall(r"\{ t: ([^,]+), who: '(\w+)', text: '((?:[^'\\]|\\.)*)'", lblock):
-        expr = re.sub(r'T\.(\w+)', lambda m: repr(T[m.group(1)]), t)
-        tt = float(eval(expr, {'__builtins__': {}}))
-        # até HOLD_UNTIL a cena espera a fala acabar (game/cutscene/index.js): acelera pouco
-        lines.append({'t': tt, 'who': who, 'text': text, 'cap': 1.12 if tt < T['leave'] - 0.5 else 1.3})
-    lines.sort(key=lambda l: l['t'])
-    for i, l in enumerate(lines):
-        nxt = lines[i + 1]['t'] if i + 1 < len(lines) else l['t'] + 3.2
-        l['max'] = max(1.1, min(4.6, nxt - l['t'] - 0.12))
+    for who, text, rest in re.findall(r"who: '(\w+)', text: '((?:[^'\\]|\\.)*)',([^\n]*)", lblock):
+        # a cena se monta com a duração de cada voz (buildTimeline): fala no ritmo natural.
+        # Só o corredor (at: tempo fixo) tem hora para acabar.
+        at = re.search(r'\bat: ([\d.]+)', rest)
+        lines.append({'at': float(at.group(1)) if at else None, 'who': who, 'text': text, 'cap': 1.3 if at else 1.0, 'max': 6.0})
+    for i, l in enumerate(lines[:-1]):
+        if l['at'] is not None:
+            l['max'] = max(1.1, lines[i + 1]['at'] - l['at'] + 0.1)
     arrival = []
     ablock = re.search(r'export const ARRIVAL = \[(.*?)\n\];', src, re.S).group(1)
     for ms, who, text in re.findall(r"\{ ms: (\d+), who: '(\w+)', text: '((?:[^'\\]|\\.)*)'", ablock):

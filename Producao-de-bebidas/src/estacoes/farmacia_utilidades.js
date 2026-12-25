@@ -1,5 +1,7 @@
 import * as T from '../../vendor/three.module.js';
 import { estadoOperacaoFarmacia } from './farmacia_operacao.js';
+import { materialMaquina, caixaMaquina, cilindroMaquina, tuboDobrado } from './acabamento_maquinas.js';
+import { finalizarMaquina } from './detalhes_maquinas.js';
 
 // Exposições cenográficas: indicadores e movimentos ilustram a função visual,
 // sem simular operação, fabricar produtos ou fornecer ajustes de equipamentos.
@@ -20,20 +22,15 @@ export function criarModeloUtilidades(id) {
   const g=new T.Group();
   g.name=TITULOS[id];g.userData.estacaoUtilidade=id;
   const mat=new Map();
-  const caixaGeo=new T.BoxGeometry(1,1,1);
   const cilindroGeo=new T.CylinderGeometry(1,1,1,20);
-  const esferaGeo=new T.SphereGeometry(1,16,10);
-  const anelGeo=new T.TorusGeometry(1,.12,7,22);
+  const esferaGeo=new T.SphereGeometry(1,40,18);
+  const anelGeo=new T.TorusGeometry(1,.12,10,40);
   const grupo=(pai,n,x=0,y=0,z=0)=>{
     const o=new T.Group();o.position.set(x,y,z);o.name=n;pai.add(o);return o;
   };
   function material(c,modo='opaco'){
     const k=modo+':'+c;
-    if(!mat.has(k)){
-      const opts=modo==='vidro'?{color:c,transparent:true,opacity:.18,depthWrite:false,roughness:.22,side:T.DoubleSide}
-        :{color:c,roughness:modo==='metal'?.36:.61,metalness:modo==='metal'?.42:.07};
-      mat.set(k,new T.MeshStandardMaterial(opts));
-    }
+    if(!mat.has(k))mat.set(k,materialMaquina(c,modo,modo==='vidro'?{opacity:.2}:{}));
     return mat.get(k);
   }
   function malha(p,n,geo,w,h,d,x,y,z,c,modo){
@@ -41,8 +38,8 @@ export function criarModeloUtilidades(id) {
     m.position.set(x,y,z);m.scale.set(w,h,d);if(modo==='vidro')m.renderOrder=3;
     p.add(m);return m;
   }
-  const cx=(p,n,w,h,d,x,y,z,c=C.aço,modo='opaco')=>malha(p,n,caixaGeo,w,h,d,x,y,z,c,modo);
-  const cil=(p,n,r,h,x,y,z,c=C.aço,modo='metal')=>malha(p,n,cilindroGeo,r,h,r,x,y,z,c,modo);
+  const cx=(p,n,w,h,d,x,y,z,c=C.aço,modo='opaco')=>malha(p,n,caixaMaquina(w,h,d),w,h,d,x,y,z,c,modo);
+  const cil=(p,n,r,h,x,y,z,c=C.aço,modo='metal')=>malha(p,n,cilindroMaquina(r,h),r,h,r,x,y,z,c,modo);
   const disco=(p,n,r,h,x,y,z,c=C.aço)=>{
     const m=cil(p,n,r,h,x,y,z,c);m.rotation.x=Math.PI/2;return m;
   };
@@ -56,10 +53,7 @@ export function criarModeloUtilidades(id) {
     m.quaternion.setFromUnitVectors(Y,v.normalize());return m;
   }
   function caminho(p,n,pontos,r,c){
-    for(let i=1;i<pontos.length;i++){
-      barra(p,n,...pontos[i-1],...pontos[i],r,c);
-      if(i<pontos.length-1)globo(p,'União arredondada',r*1.04,r*1.04,r*1.04,...pontos[i],c);
-    }
+    malha(p,n,tuboDobrado(pontos,r),1,1,1,0,0,0,c,'metal');
   }
   function parafuso(p,x,y,z){
     return disco(p,'Fixação metálica',.016,.012,x,y,z,C.cinza);
@@ -589,5 +583,5 @@ export function criarModeloUtilidades(id) {
     fn(a,Number.isFinite(t)?t:0,rodando,{efeitos:efeitos!==false&&!baixo,baixo,medio,bloqueio});
   }
   atualizar();
-  return {g,atualizar};
+  return finalizarMaquina(id,g,atualizar);
 }

@@ -1,19 +1,18 @@
 /* Componentes dos painéis: cabeçalhos, cartões, máquinas, switches, sensores, coletas, checklist, laboratório e ficha. */
 h2 {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.25;
+  font-family: var(--serifa);
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.18;
   margin: 0 0 4px;
   color: var(--texto);
 }
 h3 {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 650;
   margin: 14px 0 7px;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--sutil);
+  color: var(--texto2);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -25,10 +24,8 @@ h3:first-child { margin-top: 2px; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--primaria);
   margin-bottom: 4px;
 }
@@ -65,15 +62,14 @@ h3:first-child { margin-top: 2px; }
   align-items: flex-start;
   background: var(--alerta2);
   border: 1px solid var(--alerta-borda);
-  border-left: 3.5px solid #d9820b;
   padding: 8px 10px;
   font-size: 13px;
   line-height: 1.45;
-  color: #5a3806;
+  color: var(--texto);
   border-radius: var(--raio-sm);
   margin: 8px 0 4px;
 }
-.dica .ic-svg { color: #c47408; margin-top: 1px; }
+.dica .ic-svg { color: var(--alerta); margin-top: 1px; }
 
 .fonte {
   font-size: 12px;
@@ -112,15 +108,14 @@ h3:first-child { margin-top: 2px; }
 
 /* Cartão de desafio investigativo */
 .desafio-card {
-  background: linear-gradient(180deg, #fffaf0 0%, #fef4e0 100%);
+  background: var(--cobre2);
   border: 1px solid var(--cobre-borda);
-  border-left: 4px solid var(--cobre);
   border-radius: var(--raio);
   padding: 11px 12px;
   margin: 8px 0;
 }
-.desafio-card strong { color: #8c3f12; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 14px; }
-.desafio-card .desafio-txt { font-size: 13px; color: #4a3116; line-height: 1.45; }
+.desafio-card strong { color: var(--cobre); display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 14px; }
+.desafio-card .desafio-txt { font-size: 13px; color: var(--texto2); line-height: 1.45; }
 
 /* Cartões de máquinas e controles */
 .maq-cartao { position: relative; }
@@ -375,7 +370,7 @@ h3:first-child { margin-top: 2px; }
 .tempo-grid .bt:hover {
   background: var(--primaria);
   border-color: var(--primaria);
-  color: #fff;
+  color: var(--sobre-primaria);
 }
 
 /* Pontos de coleta compactos */
@@ -451,10 +446,8 @@ h3:first-child { margin-top: 2px; }
   margin-bottom: 6px;
 }
 .req-tit {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--sutil);
   display: inline-flex;
   align-items: center;
@@ -522,7 +515,7 @@ h3:first-child { margin-top: 2px; }
   cursor: pointer;
   white-space: nowrap;
 }
-.req-lab-link:hover { background: var(--primaria); color: #fff; border-color: var(--primaria); }
+.req-lab-link:hover { background: var(--primaria); color: var(--sobre-primaria); border-color: var(--primaria); }
 
 .acoes { display: flex; flex-wrap: wrap; gap: 7px; margin: 6px 0 0; }
 .acoes-dock {
@@ -581,7 +574,7 @@ h3:first-child { margin-top: 2px; }
   flex-direction: column;
   gap: 1px;
 }
-.stat-mini span { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--sutil); font-weight: 600; }
+.stat-mini span { font-size: 12px; color: var(--sutil); }
 .stat-mini strong { font-size: 13.5px; font-weight: 700; color: var(--texto); font-variant-numeric: tabular-nums; }
 
 .nota-didatica {
@@ -729,8 +722,8 @@ h3:first-child { margin-top: 2px; }
   text-align: center;
   padding: 16px 12px;
   border-radius: var(--raio);
-  border: 1.5px dashed var(--borda-forte);
-  background: rgba(255, 255, 255, 0.55);
+  border: 1px dashed var(--borda-forte);
+  background: transparent;
   color: var(--sutil);
   font-size: 12.5px;
   display: flex;
@@ -739,7 +732,7 @@ h3:first-child { margin-top: 2px; }
   gap: 6px;
   margin: 4px 0 12px;
 }
-.vazio-box .ic-svg { color: #94a3b8; }
+.vazio-box .ic-svg { color: var(--sutil); }
 
 /* Linha do tempo no histórico */
 .timeline {
@@ -804,7 +797,7 @@ canvas.grafico {
   flex-direction: column;
   gap: 8px;
   font-size: 13px;
-  color: #6b3410;
+  color: var(--texto2);
 }
 
 .lab-amostra-sel { width: 100%; font-size: 13px; font-weight: 500; }
@@ -847,10 +840,9 @@ canvas.grafico {
 .lab-tab[aria-selected="true"] {
   background: var(--primaria);
   border-color: var(--primaria);
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(15, 118, 110, 0.25);
+  color: var(--sobre-primaria);
 }
-.lab-tab[aria-selected="true"] small { color: rgba(255, 255, 255, 0.82); }
+.lab-tab[aria-selected="true"] small { color: inherit; opacity: .8; }
 
 .lab-tab .pedida-dot {
   position: absolute;
@@ -868,8 +860,8 @@ canvas.grafico {
 }
 
 .zoom-card {
-  background: #101922;
-  border: 1px solid #263847;
+  background: #100d14;
+  border: 1px solid #362e3d;
   border-radius: var(--raio);
   overflow: hidden;
   margin: 8px 0;
@@ -881,14 +873,14 @@ canvas.grafico {
   align-items: flex-start;
   gap: 2px;
   padding: 7px 11px;
-  background: #16232f;
+  background: #1b1721;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  color: #e2edf4;
+  color: #f3ece2;
   font-size: 12.5px;
   font-weight: 600;
 }
 .zoom-card-topo small {
-  color: #8ea7b8;
+  color: #aca1a8;
   font-weight: 400;
   font-size: 11px;
   line-height: 1.3;
@@ -897,14 +889,14 @@ canvas.grafico {
 .zoom {
   width: 100%;
   aspect-ratio: 1.6;
-  background: #0d151d;
+  background: #0c0a0f;
   display: block;
 }
 .zoom-leg {
   padding: 6px 10px;
   font-size: 11.5px;
-  color: #a8bfce;
-  background: #131f2a;
+  color: #c3b8bb;
+  background: #15121a;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
   min-height: 28px;
 }
@@ -947,9 +939,8 @@ canvas.grafico {
 }
 
 .res {
-  background: linear-gradient(180deg, #effaf8 0%, #e5f5f2 100%);
+  background: var(--primaria2);
   border: 1px solid var(--primaria-borda);
-  border-left: 4px solid var(--primaria);
   border-radius: var(--raio-sm);
   padding: 10px 11px;
   margin: 8px 0 6px;
@@ -963,7 +954,7 @@ canvas.grafico {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 11.5px;
   white-space: pre-wrap;
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--painel);
   padding: 5px 7px;
   border-radius: 6px;
   color: var(--texto2);
@@ -1148,10 +1139,8 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
   max-width: 280px;
   padding: 7px 10px;
   border-radius: 10px;
-  background: rgba(11, 22, 31, 0.9);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(94, 234, 212, 0.38);
+  background: rgba(14, 11, 18, 0.94);
+  border: 1px solid rgba(220, 191, 138, 0.42);
   color: #f1f5f9;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
   transition: opacity .1s ease;
@@ -1171,9 +1160,9 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
   letter-spacing: 0.04em;
   padding: 1px 6px;
   border-radius: 99px;
-  background: rgba(56, 189, 248, 0.22);
-  border: 1px solid rgba(56, 189, 248, 0.5);
-  color: #7dd3fc;
+  background: rgba(220, 191, 138, 0.16);
+  border: 1px solid rgba(220, 191, 138, 0.44);
+  color: #ead2a2;
   white-space: nowrap;
 }
 .lab-tip-dica {
@@ -1195,11 +1184,9 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
   gap: 8px;
   padding: 6px 8px 6px 11px;
   border-radius: 99px;
-  background: rgba(13, 30, 41, 0.88);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(45, 212, 191, 0.55);
-  color: #ecfeff;
+  background: rgba(14, 11, 18, 0.94);
+  border: 1px solid rgba(220, 191, 138, 0.55);
+  color: #f3ece2;
   font-size: 12.5px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
   max-width: calc(100% - 28px);
@@ -1241,9 +1228,7 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
   gap: 2px;
   padding: 4px;
   border-radius: 12px;
-  background: rgba(15, 27, 36, 0.78);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(14, 11, 18, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   max-width: calc(100% - 24px);
@@ -1263,14 +1248,14 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
   display: grid;
   place-items: center;
   padding: 0;
-  color: #e9f5fa;
+  color: #f3ece2;
   border: 1px solid #ffffff24;
   border-radius: 7px;
-  background: #243d4b;
+  background: #27212f;
   cursor: pointer;
 }
 .dock3d-seta:disabled { opacity: .42; cursor: default; }
-.dock3d-seta:not(:disabled):hover { background: #385861; }
+.dock3d-seta:not(:disabled):hover { background: #3a3144; }
 .dock3d-bt {
   position: relative;
   display: inline-flex;
@@ -1281,7 +1266,7 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
   border-radius: 7px;
   border: 0;
   background: transparent;
-  color: #cfe0ea;
+  color: #d8cdca;
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
@@ -1290,7 +1275,7 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
   transition: background-color .14s ease, color .14s ease;
 }
 .dock3d-bt:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
-.dock3d-bt.ativo { background: var(--primaria); color: #fff; }
+.dock3d-bt.ativo { background: #dcbf8a; color: #1b1410; }
 .dock3d-bt.mudo { opacity: 0.55; }
 .dock3d-dot {
   width: 6px;
@@ -1310,10 +1295,8 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
   max-width: calc(100% - 28px);
   padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(14, 28, 38, 0.92);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(45, 212, 191, 0.45);
+  background: rgba(14, 11, 18, 0.95);
+  border: 1px solid rgba(220, 191, 138, 0.42);
   color: #f1f5f9;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
 }
@@ -1326,9 +1309,7 @@ body:not(.interface-clara) .diag.ok { color: var(--ok); }
 .lab-res3d-tag {
   font-size: 10.5px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #5eead4;
+  color: #dcbf8a;
 }
 .lab-res3d-fechar {
   border: 0;

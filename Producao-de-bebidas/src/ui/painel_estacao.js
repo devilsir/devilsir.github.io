@@ -6,8 +6,9 @@ import { fmtH } from '../rotas/comum.js';
 import { instrumentosParaEnsaio } from './lab_catalogo.js';
 import { montarFluxoVinhedo, montarFluxoMaturacao } from './vinho.js';
 import { abrirRotulador } from './rotulador.js';
-import { painelProximoPasso } from './tutorial.js';
-import { proximoPassoVinho } from './tutorial_vinho.js';
+import { cartaoAgora } from './cartao_agora.js';
+import { marcarPasso } from './tutorial.js';
+import { passoAtual, objetoDoPasso } from './passos.js';
 
 function estadoMaquina(cs, ls) {
   if (ls.some((l) => l.estado === 'erro')) return 'erro';
@@ -51,90 +52,61 @@ export function renderPainelEstacao(ui) {
   }
 
   // 1) Cabeçalho fixo da etapa
-  const totalEtapas = app.rotaMod?.etapas.length || 1;
+  const totalEtapas = app.rotaMod?.etapas.length || 1, livre = app.modo === 'livre', revendo = app.revisando;
   const topo = h(
     'div',
     { class: 'painel-topo' },
     h(
       'div',
       { class: 'eyebrow' },
-      `Etapa ${app.etapaIdx + 1} de ${totalEtapas}`,
+      `${livre ? 'Exploração livre, etapa' : revendo ? 'Revendo a etapa' : 'Etapa'} ${app.etapaIdx + 1} de ${totalEtapas}`,
       et.local ? h('span', { class: 'tag-local' }, et.local) : '',
     ),
     h('h2', {}, et.titulo),
     h('div', { class: 'objetivo' }, et.objetivo),
-    app.modo === 'guiado' && et.dica
-      ? h('div', { class: 'dica' }, icone('bulb', 16), h('span', {}, et.dica))
-      : '',
+    et.dica ? h('details', { class: 'etapa-dica' }, h('summary', {}, 'Dica'), h('p', {}, et.dica)) : '',
+    livre ? h('div', { class: 'livre-acoes' },
+      h('button', { type: 'button', class: 'bt mini destaque', title: 'A etapa se opera sozinha, com legendas', onclick: () => ui.assistir() }, icone('play', 13), 'Assistir'),
+      h('button', { type: 'button', class: 'bt mini', 'aria-pressed': String(app.dicasLivre), onclick: () => { app.dicasLivre = !app.dicasLivre; ui.renderTudo(); } }, icone('bulb', 14), 'Passo a passo'),
+      h('button', { type: 'button', class: 'bt mini', onclick: () => ui.recomecarEtapa() }, icone('rotate', 13), 'Recomeçar')) : '',
   );
 
   // 2) Corpo rolável: desafio, máquinas, cálculos, tempo e pontos de coleta
   const corpo = h('div', { class: 'painel-corpo' });
   if (est.spec?.fluxoVinhedo || est.spec?.fluxoMaturacao) {
     ui.reqBox = h('div', { class: 'painel-rodape' });
-    if (est.spec.fluxoVinhedo) montarFluxoVinhedo(ui, corpo, ui.reqBox, est.spec.fluxoVinhedo);
-    else montarFluxoMaturacao(ui, corpo, ui.reqBox, est.spec.fluxoMaturacao);
+    const dock = revendo ? h('div') : ui.reqBox;
+    if (est.spec.fluxoVinhedo) montarFluxoVinhedo(ui, corpo, dock, est.spec.fluxoVinhedo);
+    else montarFluxoMaturacao(ui, corpo, dock, est.spec.fluxoMaturacao);
+    if (revendo) ui.reqBox.append(faixaRevisao(ui));
+    else if (livre) ui.reqBox.append(navegacaoLivre(ui));
     ui.esq.append(topo, corpo, ui.reqBox);
     return;
   }
 
-  if (app.modo === 'guiado') {
-    const painel = painelProximoPasso();
-    const pecasPorMaquina = new WeakMap();
-    topo.append(painel.el);
+  ui.cartaoAgora = null;
+  ui.passo = ui.alvoPasso = null;
+  ui.etiqueta.definir(null);
+  if (app.guiaAtivo) {
+    const cartao = ui.cartaoAgora = cartaoAgora(ui);
+    let aberta = null, marcado = null;
     ui.guiaEstacao = () => {
-      const reqs = app.requisitos();
-      const pendente = reqs.find(r => !r.ok);
-      const decisaoFeita = !et.decisao || app.decisoes.some(d => d.lotId === app.lote.id && d.etapaId === et.id && d.aceita);
-      const passo = app.rotaMod.id === 'vinho' ? proximoPassoVinho(app, reqs, decisaoFeita)
-        : pendente ? { texto: `Complete o requisito ${pendente.descricao}.`, requisito: reqs.indexOf(pendente) }
-          : !decisaoFeita ? { texto: 'Clique em Decidir, escolha uma opção e registre sua justificativa.', decisao: true }
-            : { texto: 'Opere os controles da etapa conforme a instrução. Quando terminar, clique para avançar.', proxima: true };
-      let alvo;
-      let instrucao = passo.texto;
-      if (passo.maquina) {
-        const maq = corpo.querySelector(`[data-maq="${CSS.escape(passo.maquina)}"]`);
-        if (maq?.open) {
-          const linha = maq.querySelector(`[data-id="${CSS.escape(passo.id)}"]`);
-          alvo = linha?.querySelector('input:not(:disabled), select:not(:disabled)') ? linha : linha?.querySelector('button:not(:disabled)');
-        } else if (maq) {
-          alvo = maq.querySelector('summary');
-          const nome = est.maquinas.find(m => m.id === passo.maquina)?.nome;
-          if (nome) instrucao = `Abra ${nome} para ver o controle. ${instrucao}`;
-        }
-      } else if (passo.ponto) alvo = corpo.querySelector(`[data-ponto-id="${CSS.escape(passo.ponto)}"]`);
-      else if (passo.horas) alvo = corpo.querySelector(`[data-tempo-guia="${passo.horas}"]`);
-      else if (passo.instr) alvo = ui.reqBox.querySelector('[data-guia-lab]');
-      else if (passo.decisao) alvo = ui.reqBox.querySelector('[data-guia-decisao]');
-      else if (passo.proxima) alvo = ui.reqBox.querySelector('[data-guia-proxima]');
-      else if (passo.requisito != null) alvo = ui.reqBox.querySelector(`[data-guia-requisito="${passo.requisito}"] .req-lab-link`);
-      const atalho = ui.reqBox.querySelector('[data-guia-lab]');
-      if (atalho) {
-        atalho.hidden = !passo.instr;
-        if (passo.instr) atalho.onclick = () => ui.abrirLab(passo.instr, passo.amostra);
+      const passo = passoAtual(app);
+      cartao.atualizar(passo);
+      // Só a máquina do passo atual fica aberta, além das que a pessoa abriu.
+      if (passo?.maquina && passo.maquina !== aberta) {
+        aberta = passo.maquina;
+        for (const det of corpo.querySelectorAll('[data-maq]')) det.open = det.dataset.maq === aberta || ui.maqAberta.has(det.dataset.maq);
+        corpo.querySelector(`[data-maq="${CSS.escape(aberta)}"]`)?.scrollIntoView({ block: 'nearest' });
       }
-      const maquina = est.maquinas.find(m => m.id === passo.maquina);
-      const idPonto = passo.ponto ?? reqs[passo.requisito]?.ponto;
-      const ponto = est.pontos.find(p => p.id === idPonto);
-      let objeto = maquina?.obj ?? (ponto?.vasoId ? est.spec?.objsCelula?.[ponto.vasoId] : ponto?.obj);
-      if (maquina?.obj && passo.id) {
-        let pecas = pecasPorMaquina.get(maquina.obj);
-        if (!pecas) {
-          pecas = new Map();
-          maquina.obj.traverse(obj => {
-            const info = obj.userData.controle3D;
-            if (info?.maquina === maquina.id) pecas.set(info.controle,obj);
-          });
-          pecasPorMaquina.set(maquina.obj,pecas);
-        }
-        objeto = pecas.get(passo.id) ?? objeto;
-      }
-      if (!objeto && app.rotaMod.id !== 'vinho' && pendente) objeto = est.maquinas.find(m => m.obj)?.obj;
-      app.motor.destacarGuia(objeto ?? null);
-      painel.atualizar(instrucao, alvo, objeto ? () => {
-        app.motor.destacarGuia(objeto,{forcar:true});
-        ui.abaMovel('cena');
-      } : null);
+      const linha = passo?.id && corpo.querySelector(`[data-maq="${CSS.escape(passo.maquina)}"] [data-id="${CSS.escape(passo.id)}"]`);
+      const alvo = linha || (passo?.ponto && corpo.querySelector(`[data-ponto-id="${CSS.escape(passo.ponto)}"]`)) || (passo?.horas && corpo.querySelector(`[data-tempo-guia="${passo.horas}"]`)) || null;
+      if (alvo !== marcado) { marcarPasso(marcado, false); marcarPasso(alvo); marcado = alvo; if (alvo) alvo.scrollIntoView({ block: 'nearest' }); }
+      const alvo3d = passo && !passo.espera ? objetoDoPasso(app, passo) : null;
+      ui.passo = passo;
+      ui.alvoPasso = alvo3d;
+      app.motor.destacarGuia(alvo3d);
+      ui.etiqueta.definir(passo);
     };
   }
 
@@ -156,7 +128,7 @@ export function renderPainelEstacao(ui) {
             ? h('button', { class: 'bt mini', onclick: () => { const s = d.recoletar(); app.emitir('amostras'); toast(`${s.id} coletada`); } }, icone('pipette', 14), 'Recoletar homogeneizada')
             : '',
           h('button', { class: 'bt destaque mini', onclick: () => ui.alternarLab() }, icone('flask', 14), 'Laboratório'),
-          h('button', { class: 'bt sutil mini', onclick: () => { app.desafio = null; app.modo = 'guiado'; ui.mudarModo('guiado'); } }, 'Sair'),
+          h('button', { class: 'bt sutil mini', onclick: () => { app.desafio = null; app.modo = 'guiado'; ui.renderTudo(); ui.abrirMenuPrincipal(); } }, 'Sair'),
         ),
       ),
     );
@@ -165,7 +137,7 @@ export function renderPainelEstacao(ui) {
   if (est.maquinas?.length) {
     corpo.append(h('h3', {}, 'Equipamentos e controles', h('span', { class: 'fonte' }, `${est.maquinas.length}`)));
     for (const m of est.maquinas) {
-      const aberta = ui.maqAberta.has(m.id) || est.maquinas.length <= 2;
+      const aberta = ui.maqAberta.has(m.id) || est.maquinas.length <= 2 && !app.guiaAtivo;
       const det = h('details', { class: 'maq', open: aberta ? true : null, 'data-maq': m.id });
       const dot = h('span', { class: 'maq-dot', 'aria-hidden': 'true' });
       const btFoco = m.obj && h(
@@ -255,32 +227,30 @@ export function renderPainelEstacao(ui) {
   }
 
   if (est.pontos.length) {
-    const grid = h('div', { class: 'coletas-grid' });
-    for (const p of est.pontos) {
-      const nCol = app.lote ? app.amostras.filter((a) => a.lotId.startsWith(app.lote.id) && a.ponto === p.id).length : 0;
-      grid.append(
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'coleta-bt',
-            'data-ponto-id': p.id,
-            onclick: () => {
-              const s = app.coletar(p);
-              if (s) toast(`${s.id} coletada (${p.label}). Abra o Laboratório (L) para analisar.`);
-            },
-          },
-          h(
-            'span',
-            { class: 'coleta-bt-esq' },
-            h('span', { class: 'coleta-bt-ic', 'aria-hidden': 'true' }, icone('pipette', 14)),
-            h('span', {}, p.label),
-          ),
-          h('span', { class: `coleta-badge${nCol === 0 ? ' novo' : ''}` }, nCol > 0 ? `${nCol} coleta${nCol > 1 ? 's' : ''}` : 'Coletar'),
-        ),
-      );
-    }
-    corpo.append(h('h3', {}, 'Pontos de coleta', h('span', { class: 'fonte' }, 'gera amostra para o Lab')), grid);
+    const SITUACAO = { nova: 'Coletar', igual: 'Já coletada', mudou: 'Coletar de novo', vazio: 'Ainda vazio' };
+    const botoes = est.pontos.map((p) => {
+      const selo = h('span', { class: 'coleta-badge' });
+      const bt = h('button', { type: 'button', class: 'coleta-bt', 'data-ponto-id': p.id, onclick: () => {
+        const s = app.coletar(p);
+        if (s) toast(s.repetida ? 'Você já tem esta amostra, e o líquido não mudou.' : app.guiaAtivo ? 'Amostra coletada.' : 'Amostra coletada. Meça no laboratório (tecla L).');
+        atualizar();
+      } }, h('span', { class: 'coleta-bt-esq' }, h('span', { class: 'coleta-bt-ic', 'aria-hidden': 'true' }, icone('pipette', 14)), h('span', {}, p.label)), selo);
+      const atualizar = () => {
+        const s = app.situacaoDoPonto(p);
+        if (bt.dataset.situacao === s) return;
+        bt.dataset.situacao = s;
+        selo.textContent = SITUACAO[s];
+        bt.disabled = s === 'igual' || s === 'vazio';
+        bt.title = s === 'igual' ? 'Nada mudou desde a última coleta' : s === 'vazio' ? p.motivoVazio ?? '' : '';
+      };
+      atualizar();
+      ui.vivos.push(atualizar);
+      return bt;
+    });
+    if (app.guiaAtivo) {
+      // Na aula, o cartão "Agora" pede a coleta na hora certa; os outros pontos ficam guardados.
+      corpo.append(h('details', { class: 'coletas-det', open: ui.coletasAbertas || null, ontoggle: (e) => { if (e.isTrusted) ui.coletasAbertas = e.currentTarget.open; } }, h('summary', {}, 'Coletas (o guia pede quando for a hora)'), h('div', { class: 'coletas-grid' }, ...botoes)));
+    } else corpo.append(h('h3', {}, 'Pontos de coleta'), h('div', { class: 'coletas-grid' }, ...botoes));
   }
 
   // 3) Dock inferior sempre visível: requisitos, decisão e concluir etapa
@@ -290,99 +260,55 @@ export function renderPainelEstacao(ui) {
   if (ui.guiaEstacao) ui.vivos.push(ui.guiaEstacao);
 }
 
+/** Rodapé do painel: o passo atual na aula, as medições na exploração e o checklist nos desafios. */
 export function renderRequisitos(ui) {
-  if (!ui.reqBox || !ui.app.etapa) return;
-  if (ui.app.estacao?.spec?.fluxoVinhedo || ui.app.estacao?.spec?.fluxoMaturacao) return;
-  const app = ui.app;
-  const et = app.etapa;
-  const rs = app.requisitos();
+  const { app } = ui, et = app.etapa, spec = app.estacao?.spec;
+  if (!ui.reqBox || !et || spec?.fluxoVinhedo || spec?.fluxoMaturacao) return;
   limpar(ui.reqBox);
-
-  const cumpridos = rs.filter((r) => r.ok).length;
-  const todosReqOk = rs.every((r) => r.ok);
-  const decisaoFeita = et.decisao ? !!app.decisoes.find((d) => d.lotId === app.lote.id && d.etapaId === et.id && d.aceita) : true;
-  const prontaAvancar = (todosReqOk || app.modo === 'livre') && decisaoFeita;
-
-  ui.reqBox.append(
-    h(
-      'div',
-      { class: 'req-topo' },
-      h('span', { class: 'req-tit' }, icone('checkCircle', 13), 'Checklist da etapa'),
-      rs.length
-        ? h('span', { class: `req-cont${todosReqOk ? ' ok' : ''}` }, todosReqOk ? 'Tudo medido ✓' : `${cumpridos}/${rs.length}`)
-        : h('span', { class: 'req-cont ok' }, 'Livre'),
-    ),
-  );
-
+  if (app.revisando) { ui.reqBox.append(faixaRevisao(ui)); return; }
+  const rs = app.requisitos(), livre = app.modo === 'livre';
+  if (app.guiaAtivo && ui.cartaoAgora) {
+    ui.reqBox.append(ui.cartaoAgora.el);
+    if (livre) ui.reqBox.append(navegacaoLivre(ui));
+    else ui.reqBox.append(h('div', { class: 'agora-pe' },
+      rs.length ? h('details', { class: 'agora-medidas' }, h('summary', {}, `Medições: ${rs.filter((r) => r.ok).length} de ${rs.length}`),
+        h('ul', { class: 'req' }, ...rs.map((r) => h('li', { class: r.ok ? 'ok' : 'nok' }, h('span', { class: 'req-item-txt' }, r.descricao, h('span', { class: 'vh' }, r.ok ? ' (feita)' : ' (falta)')))))) : h('span', {}),
+      h('button', { type: 'button', class: 'elo', onclick: () => ui.recomecarEtapa() }, 'Recomeçar etapa')));
+    ui.guiaEstacao?.();
+    return;
+  }
   if (rs.length) {
-    ui.reqBox.append(
-      h(
-        'ul',
-        { class: 'req' },
-        ...rs.map((r, i) => {
-          const insts = !r.ok && app.modo !== 'desafio' ? instrumentosParaEnsaio(r.ensaio, r.descricao) : [];
-          return h(
-            'li',
-            { class: r.ok ? 'ok' : 'nok', 'data-guia-requisito': i },
-            h(
-              'span',
-              { class: 'req-item-txt' },
-              r.descricao,
-              r.detalhe && !r.ok ? ` — ${r.detalhe}` : '',
-              h('span', { class: 'vh' }, r.ok ? ' (cumprido)' : ' (pendente)'),
-            ),
-            insts.length
-              ? h('button', {
-                type: 'button',
-                class: 'req-lab-link',
-                title: 'Abrir instrumento no laboratório',
-                onclick: () => ui.abrirLab(insts[0]),
-              }, 'Lab ›')
-              : '',
-          );
-        }),
-      ),
-    );
-  } else {
-    ui.reqBox.append(h('div', { class: 'fonte', style: { marginBottom: '8px' } }, 'Sem ensaio obrigatório nesta etapa.'));
+    ui.reqBox.append(h('div', { class: 'req-topo' }, h('span', { class: 'req-tit' }, livre ? 'Medições sugeridas' : 'Medições da etapa'),
+      h('span', { class: `req-cont${rs.every((r) => r.ok) ? ' ok' : ''}` }, `${rs.filter((r) => r.ok).length} de ${rs.length}`)),
+    h('ul', { class: 'req' }, ...rs.map((r) => {
+      const [instr] = !r.ok && livre ? instrumentosParaEnsaio(r.ensaio, r.descricao) : [];
+      return h('li', { class: r.ok ? 'ok' : 'nok' },
+        h('span', { class: 'req-item-txt' }, r.descricao, r.detalhe && !r.ok ? `: ${r.detalhe}` : '', h('span', { class: 'vh' }, r.ok ? ' (feita)' : ' (falta)')),
+        livre && !r.ok && r.ponto && r.ensaio ? h('button', { type: 'button', class: 'req-lab-link', title: 'Coleta e lê sem abrir o laboratório', onclick: () => ui.medirAgora(r) }, 'Medir já') : '',
+        instr ? h('button', { type: 'button', class: 'req-lab-link', onclick: () => ui.abrirLab(instr) }, 'Lab') : '');
+    })));
   }
+  if (livre) { ui.reqBox.append(navegacaoLivre(ui)); return; }
 
-  const acoes = h('div', { class: 'acoes-dock' });
-  if (app.modo === 'guiado' && app.rotaMod.id === 'vinho') {
-    acoes.append(h('button', { type: 'button', class: 'bt', 'data-guia-lab': '', hidden: true }, 'Abrir análise guiada'));
-  }
-  if (et.decisao) {
-    const okReq = todosReqOk || app.modo === 'livre';
-    acoes.append(
-      h(
-        'button',
-        {
-          class: `bt ${decisaoFeita ? '' : okReq ? 'cobre' : 'destaque'}`,
-          'data-guia-decisao': '',
-          disabled: !okReq || null,
-          title: okReq ? 'Abrir painel de decisão da etapa' : 'Complete os dados exigidos antes de decidir',
-          onclick: () => abrirDecisao(ui, et),
-        },
-        icone('scale', 15),
-        decisaoFeita ? 'Rever decisão' : 'Decidir',
-      ),
-    );
-  }
-
+  const pronto = rs.every((r) => r.ok), decidida = !et.decisao || app.decisoes.some((d) => d.lotId === app.lote.id && d.etapaId === et.id && d.aceita);
   const ultima = app.etapaIdx === app.rotaMod.etapas.length - 1;
-  acoes.append(
-    h(
-      'button',
-      {
-        class: `bt ${prontaAvancar ? 'sucesso' : 'destaque'}`,
-        'data-guia-proxima': '',
-        onclick: () => ui.concluir(),
-      },
-      ultima ? icone('flag', 15) : '',
-      ultima ? 'Concluir rota' : 'Próxima etapa',
-      !ultima ? icone('arrowRight', 15) : '',
-    ),
-  );
-  ui.reqBox.append(acoes);
-  ui.guiaEstacao?.();
+  ui.reqBox.append(h('div', { class: 'acoes-dock' },
+    et.decisao ? h('button', { type: 'button', class: `bt ${decidida ? '' : 'cobre'}`, disabled: !pronto, title: pronto ? '' : 'Complete as medições antes de decidir', onclick: () => abrirDecisao(ui, et) }, icone('scale', 15), decidida ? 'Rever decisão' : 'Decidir') : '',
+    h('button', { type: 'button', class: `bt ${pronto && decidida ? 'sucesso' : ''}`, onclick: () => ui.concluir() }, ultima ? 'Concluir a rota' : 'Próxima etapa', icone(ultima ? 'flag' : 'arrowRight', 15))));
+}
+
+function faixaRevisao(ui) {
+  const { app } = ui, volta = app.etapaPendente, titulo = app.rotaMod.etapas[volta].titulo;
+  return h('section', { class: 'agora', 'aria-label': 'Revisão' }, h('p', { class: 'agora-rotulo' }, 'Etapa já concluída'),
+    h('p', { class: 'agora-texto' }, 'Opere à vontade: nada aqui muda o seu lote.'),
+    h('div', { class: 'agora-acoes' }, h('button', { type: 'button', class: 'bt destaque', onclick: () => app.irEtapa(volta) }, icone('arrowRight', 15), `Voltar para ${titulo}`),
+      h('button', { type: 'button', class: 'elo', onclick: () => ui.recomecarEtapa() }, 'Refazer a partir daqui')));
+}
+
+function navegacaoLivre(ui) {
+  const { app } = ui, i = app.etapaIdx, et = app.etapa, { etapas } = app.rotaMod;
+  return h('nav', { class: 'livre-nav', 'aria-label': 'Etapas vizinhas' },
+    h('button', { type: 'button', class: 'bt', disabled: i === 0, title: etapas[i - 1]?.titulo ?? '', onclick: () => app.irEtapa(i - 1) }, icone('arrowLeft', 15), 'Anterior'),
+    et.decisao ? h('button', { type: 'button', class: 'bt', onclick: () => abrirDecisao(ui, et) }, icone('scale', 15), 'Decidir') : '',
+    h('button', { type: 'button', class: 'bt', title: etapas[i + 1]?.titulo ?? '', onclick: () => ui.concluir() }, i === etapas.length - 1 ? 'Concluir' : 'Próxima', icone('arrowRight', 15)));
 }

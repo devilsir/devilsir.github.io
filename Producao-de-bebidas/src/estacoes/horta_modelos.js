@@ -2,9 +2,11 @@ import * as THREE from '../../vendor/three.module.js';
 import { grupo } from '../render/kit.js';
 import { material, malha } from '../render/temas.js';
 import { INGREDIENTES_FERMENTADOS } from '../sim/fermentados.js';
-import { geoFolhaGraminea, geoFolhaOval3D, geoFolhaVideira, geoPetalaCurva } from './campo/comum.js';
+import { geoFolhaOval3D, geoPetalaCurva } from './campo/comum.js';
 
 import { bagaNatural, troncoAfila } from './campo/detalhes_botanicos.js';
+import { acaso, folhaCrespa, folhaLobada, laminaGraminea } from './campo/lotes_botanicos.js';
+import { MODELOS_CAMPO } from './campo/cevada.js';
 
 export const ARVORES_HORTA=Object.freeze({jabuticaba:"Jabuticabeira",amora:"Amoreira",acerola:"Aceroleira"});
 
@@ -21,11 +23,12 @@ export function criarModeladorHorta(add) {
   }
   pepinoGeo.computeVertexNormals();
   const acerolaGeo = bagaNatural(1,12,8,{lobos:3,achatamento:.10,umbigo:.11,ombro:.09});
-  const folhaJab = geoFolhaOval3D(.041,.159,.034,6), folhaAmora = geoFolhaVideira(.137,3), folhaAcerola = geoFolhaOval3D(.040,.137,.022,6);
+  const folhaJab = geoFolhaOval3D(.041,.159,.034,6), folhaAmora = folhaLobada(.112,3,'meio'), folhaAcerola = geoFolhaOval3D(.040,.137,.022,6);
   const galhoGeo = new THREE.CylinderGeometry(.79,1.21,1,6);
   const petalaPomar = geoPetalaCurva(.014,.036,.007,3);
-  const folhaOval = geoFolhaOval3D(.057,.174,.032,5), folhaPepino = geoFolhaVideira(.152,3);
-  const folhaTrigo = geoFolhaGraminea(.032,.36,.10,6), folhaRepolho = geoPetalaCurva(.14,.28,.095,6);
+  const folhaOval = geoFolhaOval3D(.057,.174,.032,5), folhaPepino = folhaLobada(.15,5,'meio');
+  const folhaTrigo = laminaGraminea(.0125,.36,.26,5), folhaRepolho = folhaCrespa(.125,.29,1,6,6);
+  const espigaTrigo = MODELOS_CAMPO.trigo.corpo.clone(), aristasTrigo = MODELOS_CAMPO.trigo.aristas.clone();
   const molde = new THREE.Object3D(), corInstancia = new THREE.Color();
   const entreExtremos = new THREE.Vector3(), eixoVertical = new THREE.Vector3(0,1,0);
   function inst(geometria,pontos,p,chave) {
@@ -68,10 +71,10 @@ export function criarModeladorHorta(add) {
     if (id==='repolho') {
       for (let i=0;i<6;i++) {
         const cx=(i%3-1)*.61, cz=i<3 ? -.29 : .27;
-        for (let j=0;j<13;j++) {
-          const a = j*2.39+i*.88, interno=j>=7;
-          const cor = [0x567954,0x63855e,0x7a9a77,0x9ab186][j%4];
-          folha(cx,.026+(interno?.061:0),cz,a,interno?.67:.92,cor,interno ? -.69 : -.21);
+        for (let j=0;j<17;j++) {
+          const a = j*2.39996+i*.88, u=j/16;
+          const cor = [0x5b8262,0x6b9270,0x7ea37c,0x95b588][Math.min(3,Math.floor(u*4))];
+          folha(cx+Math.sin(a)*.02,.02+u*.05,cz+Math.cos(a)*.02,a,(1.02-u*.4)*(.94+acaso(i*20+j,9)*.12),cor,-.12-u*.92);
         }
         frutos.push([cx,.098,cz,.135,.103,.132,0x9fae78]);
         // Camadas claras fecham o miolo em vez de sobrepor duas esferas.
@@ -83,15 +86,13 @@ export function criarModeladorHorta(add) {
         }
       }
     } else if (id==='trigo') {
-      for (let i=0;i<16;i++) {
-        const cx=(i%8-3.5)*.242, cz=i<8 ? -.24 : .23;
-        const altura=.40+(i%5)*.041, inclinacao=.026*Math.sin(i*2.62), topo=[cx+inclinacao,altura,cz];
-        haste([cx,0,cz],topo,.007,0xa19a55);
-        for (let j=0;j<3;j++) folha(cx+inclinacao*.5,.10+j*.078,cz,i*.8+j*2.08,.63,0x92934e,-.48-j*.18);
-        for (let j=0;j<4;j++) for (const lado of [-1,1]) {
-          const px=topo[0]+lado*(.014-j*.001);
-          frutos.push([px,altura+.025+j*.021,cz,.010,.025,.014,j%2?0xdbb66c:0xcfa25a,0,0,lado*.35]);
-        }
+      for (let i=0;i<78;i++) {
+        const linha=i%3, cx=-.93+(Math.floor(i/3)+acaso(i,1)*.8)*.0725, cz=(linha-1)*.27+(acaso(i,2)-.5)*.12;
+        const altura=.42+acaso(i,3)*.13, a=acaso(i,4)*6.283, abre=.02+acaso(i,5)*.045, topo=[cx+Math.sin(a)*abre,altura,cz+Math.cos(a)*abre];
+        const tom=[0xb5a65a,0xc4ab58,0xa89c52,0xcdb063][i%4];
+        haste([cx,0,cz],topo,.0042,tom);
+        for (let j=0;j<2;j++) folha(cx+Math.sin(a)*abre*.4,.08+j*.13+acaso(i+j,6)*.05,cz+Math.cos(a)*abre*.4,a+j*2.7+.8,.72+acaso(i+j,7)*.3,[0xb2ab5c,0x9da356,0xc2b468][(i+j)%3],-.95+j*.12);
+        frutos.push([...topo,1.25,1.25,1.25,[0xe0bd72,0xd3aa5e,0xe8c980][i%3],a-Math.PI/2,0,-.22-acaso(i,8)*.2]);
       }
     } else if (id==='pepino') {
       for (const x of [-.89,0,.89]) haste([x,0,0],[x,.81,0],.029,0xa18151,suporte);
@@ -161,15 +162,15 @@ export function criarModeladorHorta(add) {
           const compr= amora?.25:jab?.18:.23;
           const ponta2=[base2[0]+Math.cos(ang)*compr,base2[1]+(jab?.21:amora?.08:.11)+(j%3)*.064+onda*.074,base2[2]+Math.sin(ang)*compr];
           haste(base2,ponta2,raio*.088,colorRamo,troncos);
-          for(let k=0;k<6;k++){
-            const f=(k+1)/6,pos=lerp(base2,ponta2,f);
+          for(let k=0;k<9;k++){
+            const f=(k+1)/9,pos=lerp(base2,ponta2,f);
             const verde= jab?[0x3e6645,0x558447,0x76974c]:amora?[0x3a6434,0x608d43,0x7ca454]:[0x43693e,0x67884c,0x829f55];
-            const sf=(jab?.78:amora?1.39:1.03)*(1+(k%3)*.22);
+            const sf=(jab?.74:amora?.92:1.0)*(1+(k%3)*.2);
             const trem=Math.sin((i+1)*9.3+j*2.71+k*1.89);
             const verdeLocal=verde[(i+j+k)%3];
             folha(...pos,ang+(k%2?1.15:-1.09)+trem*.27,sf*(1+trem*.17),verdeLocal,-(k%3)*.27-.22+trem*.23);
-            if(k>=2){
-              const d=.065+.035*(k%3),v=ang+(k%2?1.56:-1.51);
+            if(k>=1){
+              const d=.055+.035*(k%3),v=ang+(k%2?1.56:-1.51);
               const baseFolha=[pos[0]+Math.cos(v)*d,pos[1]-.061+(k%2)*.097,pos[2]+Math.sin(v)*d];
               haste(pos,baseFolha,.0027,colorRamo,troncos);
               folha(...baseFolha,v,sf*.87,verde[(i+j+k+1)%3],-.25-(k%3)*.16);
@@ -211,7 +212,7 @@ export function criarModeladorHorta(add) {
     const matFolha=id==='trigo'?'folhaLonga':['pepino','amora'].includes(id)?'folhaPalmada':'folhaOval';
     inst(tipoFolha,folhas,folhagem,matFolha);
     inst(galhoGeo,troncos,folhagem,id==='jabuticaba'?'cascaLisa':'casca');
-    inst(galhoGeo,ramos,folhagem,'folhaJovem');
+    inst(galhoGeo,ramos,folhagem,id==='trigo'?'colmo':'folhaJovem');
     inst(galhoGeo,suporte,raizCultivo,'casca');
     let muda=null;
     if(ARVORES_HORTA[id]){
@@ -238,9 +239,10 @@ export function criarModeladorHorta(add) {
     }
     inst(folhaRepolho,cabecaRepolho,colheita,'folhaOval');
     inst(graoJambu,granulosJambu,colheita,'flor');
-    const formato=id==='acerola'?acerolaGeo:id==='pepino'?pepinoGeo:id==='jabuticaba'?jabGeo:id==='amora'?amoraGeo:frutosGeo;
-    const pele={jabuticaba:'cascaJabuticaba',amora:'cascaAmora',acerola:'cascaAcerola',pepino:'cascaPepino'}[id]??'folhaJovem';
+    const formato=id==='trigo'?espigaTrigo:id==='acerola'?acerolaGeo:id==='pepino'?pepinoGeo:id==='jabuticaba'?jabGeo:id==='amora'?amoraGeo:frutosGeo;
+    const pele={jabuticaba:'cascaJabuticaba',amora:'cascaAmora',acerola:'cascaAcerola',pepino:'cascaPepino',trigo:'palha'}[id]??'folhaJovem';
     inst(formato,frutos,colheita,pele);
+    if(id==='trigo') inst(aristasTrigo,frutos,colheita,'palha').castShadow=false;
     let floracao=null;
     if(centrosFlor.length){
       floracao=add(raizCultivo,grupo('Floracao'),0,.217,0);

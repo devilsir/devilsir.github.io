@@ -26,9 +26,10 @@ export class StalkerBrain {
    */
   damage(n, from, source) {
     if (!this.active || this.frozen) return;
+    if (this.disguised) this.provoked = true;
     this.hp -= n;
     this.stun = Math.max(this.stun, 0.22);
-    this.hurtT = 0.12; // pisca (animation.js)
+    this.painA = 1; // encolhe-se (animation.js)
     if (source) this.provoker = source;
     else if (from && this.state !== 'chase' && this.state !== 'hunt') this.hearNoise(from.x, from.z, Infinity);
     if ((this.painT = (this.painT || 0) - n) <= 0) {
@@ -47,6 +48,7 @@ export class StalkerBrain {
     this.goal = null;
     this.path = [];
     this.prey = null;
+    this._resetMind();
     this.audio.staticBurst();
     this.audio.entityVoice(this.emitter, true);
   }
@@ -58,6 +60,14 @@ export class StalkerBrain {
     if (this.noticeT > 0) {
       this.noticeT -= dt;
       this._turnTo(Math.atan2(player.x - this.pos.x, player.z - this.pos.z), dt * 2);
+      return;
+    }
+    // desconfiou de um vulto: para e encara antes de ir ver (dá para sair da vista)
+    if (this.suspectT > 0 && this.state !== 'hunt') {
+      this.suspectT -= dt;
+      const s = this.lastSeen || player;
+      this._turnTo(Math.atan2(s.x - this.pos.x, s.z - this.pos.z), dt * 0.8);
+      if (this.suspectT <= 0 && this.state === 'patrol' && this.alert > 0.22) this._goCheck(s.x, s.z);
       return;
     }
     if (this.state === 'hunt') return this._hunt(dt, ctx, sp, slow); // caçando NPC/amigo/torreta (prey.js)
@@ -77,14 +87,23 @@ export class StalkerBrain {
       const keeps = this.o.hunter || this.tracking || (this.o.freezeWhenSeen && this.losRaw && !ctx.hidden);
       if (keeps) {
         this.lastSeen = { x: player.x, z: player.z };
+        this.lastVel = ctx.vel ? { x: ctx.vel.x, z: ctx.vel.z } : null;
+        this._remember(player.x, player.z);
         this.lostTimer = 0;
-      } else this.lostTimer += dt;
+      }
+      const eyes = keeps || ctx.hidden ? null : this._packEyes(); // não te vê, mas outra vê e avisa
+      if (eyes) {
+        this.lastSeen = { x: eyes.lastSeen.x, z: eyes.lastSeen.z };
+        this.lostTimer = 0;
+      } else if (!keeps) this.lostTimer += dt;
       const giveUp = this.o.blind ? 2.5 : this.o.needsLight ? 3.5 : 6;
       if (this.lostTimer > giveUp) {
-        this.state = 'investigate';
+        // perdeu você de vista: procura por perto, na direção em que você corria
         this.alert = 0.5;
-        this._setGoal(this.lastSeen.x, this.lastSeen.z);
-        this.wait = 0;
+        const v = this.lastVel || { x: 0, z: 0 };
+        this._beginSearch(this.lastSeen.x, this.lastSeen.z, v.x, v.z, 3 + Math.floor(Math.random() * 3));
+        this.lookYaw = null;
+        this.wait = 0.7 + Math.random() * 0.8;
         return;
       }
       const speed = (this.los && dist < 2.8 ? sp.lunge : sp.chase) * slow;
@@ -93,26 +112,22 @@ export class StalkerBrain {
         this.repathTimer -= dt;
         if (this.repathTimer <= 0) {
           this.repathTimer = 0.6;
-          this._setGoal(this.lastSeen.x, this.lastSeen.z);
+          const to = ((keeps || eyes) && this._flankPoint(ctx, dist)) || this.lastSeen; // em grupo: corta caminho
+          this._setGoal(to.x, to.z);
         }
-        if (this._followPath(speed, dt) && !keeps) this.lostTimer += dt * 2; // chegou e não achou
+        if (this._followPath(speed, dt) && !keeps && !eyes) this.lostTimer += dt * 2; // chegou e não achou
       }
     } else if (this.state === 'investigate') {
+      this._investigate(dt, ctx, sp.investigate * slow); // search.js
+    } else {
       if (this.wait > 0) {
         this.wait -= dt;
-        this._turnTo(this.heading + Math.sin(this.uTime.value * 1.3) * 0.8, dt * 0.5);
-        if (this.wait <= 0) {
-          this.state = 'patrol';
-          this.goal = null;
-        }
-      } else if (this._followPath(sp.investigate * slow, dt)) {
-        this.wait = 2.5 + Math.random() * 2;
-      }
-    } else {
-      if (this.wait > 0) this.wait -= dt;
-      else if (!this.goal) this._pickPatrolGoal(ctx.ignorePlayer ? this.pos : player);
+        this.ambushT = Math.max(0, this.ambushT - dt);
+        this._lookAround(this.ambushT > 0 ? dt * 0.5 : dt); // parada, olha em volta
+      } else if (!this.goal) this._pickPatrolGoal(ctx.ignorePlayer ? this.pos : player);
       else if (this._followPath(sp.patrol * slow, dt)) {
         this.goal = null;
+        this.lookYaw = null;
         this.wait = 1 + Math.random() * 3;
       }
       if (dist > 40 && !ctx.ignorePlayer) this.farTimer += dt;
@@ -126,11 +141,13 @@ export class StalkerBrain {
 
   _onAggro() {
     this.voiceTimer = 2;
+    this._resetMind();
     this.closeWarned = false;
     if (!this.o.freezeWhenSeen) {
       this.noticeT = this.o.hunter ? 0.35 : 0.85;
-      this.audio.entityVoice(this.emitter, true);
+      this._speak(true);
       this.audio.entityNotice?.({ x: this.pos.x, y: 1.7, z: this.pos.z });
+      if (this.lastSeen) this._callOthers(this.lastSeen.x, this.lastSeen.z);
     }
   }
 }

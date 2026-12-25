@@ -530,7 +530,7 @@ export function montarPavilhaoConcurso(pai,{s,add,bloco,placa}){
     let rot=apresentando?-Math.sign(a.x)*1.39:(emBanca?-Math.sign(a.x)*.39:-Math.sign(a.x)*1.11);
     if(vel>.14&&!emBanca)rot=Math.atan2(antesX-pos.x,antesZ-pos.z);
     n.rotation.y+=Math.atan2(Math.sin(rot-n.rotation.y),Math.cos(rot-n.rotation.y))*(1-Math.exp(-10*dt));
-    const pulso=a.npc.animar(anim,vel,false,{gesto,gole,acaoProgresso:sm(ciclo,.75,6.8),
+    const pulso=a.npc.animar(anim,vel,false,{gesto,gole,acaoProgresso:ciclo/2.15%1,
       maneira:(a.seed%1021)/1021,cadencia:.91+a.v*.043,versao:a.i%2,
       emocao:gesto==='acenar'||apresentando?'feliz':undefined});
     n.userData.acaoConcurso=estado;
@@ -567,7 +567,7 @@ export function montarPavilhaoConcurso(pai,{s,add,bloco,placa}){
     for (const a of atoresAtivos) animarRival(a,pacote,dt);
     const ciclo=relogio%5.35;
     jurado.animar(pacote,0,false,{gesto:atual?(ciclo<1.4?'conferir':ciclo<3?'examinar':'assentir'):'olharAoRedor',
-      acaoProgresso:sm(ciclo,0,4.8),maneira:.52,olhar:.06});
+      acaoProgresso:!atual?relogio/3.2%1:ciclo<1.4?ciclo/1.4:ciclo<3?(ciclo-1.4)/1.6:(ciclo-3)/2.35,maneira:.52,olhar:.06});
   }
   function sincronizar(){
     const instalado=!!s.infraestrutura?.geradorPavilhao;

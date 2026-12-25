@@ -110,7 +110,7 @@ export function applySectionBorders(maze, section, layout) {
  * @param {{wall:THREE.Material, floor:THREE.Material, ceil:THREE.Material|null}} mats
  */
 export function buildSeamStubs(level, maze, mats) {
-  if (!maze.seams?.length || level.biome.layout.type === 'city') return;
+  if (!maze.seams?.length || level.biome.layout.type === 'city' || level.biome.outdoor) return;
   const { cell, height } = maze;
   const T = maze.wallT;
   const len = cell * 3;

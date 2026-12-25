@@ -81,6 +81,7 @@ export default {
           celula: cel, layout: { vasos: { panela: { x: 0, z: 0, raio: 0.4, altura: 0.6 } } },
           extras: [{ obj: null, maquina: { id: 'chiller', nome: 'Chiller de imersão', controles: () => [{ id: 'chiller', tipo: 'toggle', label: 'Água fria no chiller', valor: st.chiller, enabled: !v.aquecendo, motivo: 'Desligue o fogo antes de resfriar.', acao: (x) => { st.chiller = x; } }], leituras: () => [] } }],
           ativo: () => st.chiller,
+          guia: () => ({ min70 }),
           passo(dtMin) { if (v.props.tempC >= 69.5) { min70 += dtMin; v.props.contaminacao = min70 >= 15 ? 0 : v.props.contaminacao; } if (st.chiller) v.props.tempC += (22 - v.props.tempC) * (1 - Math.exp(-dtMin / 6)); },
           camera: { alvo: { x: 0, y: 0.7, z: 0 }, raio: 3, theta: 0.5, phi: 1.1 },
           concluir() { if (min70 < 15) return { ok: false, motivo: 'Mantenha 70 °C por 15 min.' }; if (v.props.tempC > 25.5) return { ok: false, motivo: `Resfrie até 25 °C (está em ${round(v.props.tempC, 1)} °C).` }; Object.assign(lote.props, v.props, { volumeL: v.vol }); return { ok: true }; },

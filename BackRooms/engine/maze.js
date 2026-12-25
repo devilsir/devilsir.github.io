@@ -106,6 +106,23 @@ export function passable(maze, x, y, dir) {
   if (maze.solid[ny * maze.W + nx]) return false;
   return getEdge(maze, x, y, dir) !== FULL;
 }
+/** Alguma aresta FULL do labirinto é cruzada pelo segmento A→B (metros)? */
+export function wallBetween(maze, ax, az, bx, bz) {
+  const { W, H, cell } = maze;
+  const dx = bx - ax;
+  const dz = bz - az;
+  // paredes verticais (x = i*cell) entre os dois pontos
+  for (let i = Math.floor(Math.min(ax, bx) / cell) + 1; i * cell < Math.max(ax, bx); i++) {
+    const y = Math.floor((az + dz * ((i * cell - ax) / dx)) / cell);
+    if (i >= 0 && i <= W && y >= 0 && y < H && maze.vW[y * (W + 1) + i] === FULL) return true;
+  }
+  // paredes horizontais (z = j*cell)
+  for (let j = Math.floor(Math.min(az, bz) / cell) + 1; j * cell < Math.max(az, bz); j++) {
+    const x = Math.floor((ax + dx * ((j * cell - az) / dz)) / cell);
+    if (j >= 0 && j <= H && x >= 0 && x < W && maze.hW[j * W + x] === FULL) return true;
+  }
+  return false;
+}
 export function fullSides(maze, x, y) {
   return [0, 1, 2, 3].filter((d) => getEdge(maze, x, y, d) === FULL);
 }
@@ -505,6 +522,67 @@ export class CollisionWorld {
       if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return b;
     }
     return null;
+  }
+
+  /**
+   * Dá para pôr estas caixas aqui sem fechar uma passagem? Compara, numa janela em volta,
+   * o que era um caminho só antes com o que sobra depois: se partiu em dois, não cabe.
+   */
+  fits(list, r = 0.36, step = 0.28, margin = 1.15) {
+    let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const b of list) {
+      x0 = Math.min(x0, b.minX - margin);
+      z0 = Math.min(z0, b.minZ - margin);
+      x1 = Math.max(x1, b.maxX + margin);
+      z1 = Math.max(z1, b.maxZ + margin);
+    }
+    const W = Math.ceil((x1 - x0) / step) + 1;
+    const H = Math.ceil((z1 - z0) / step) + 1;
+    const near = (b, x, z) => (x - Math.max(b.minX, Math.min(x, b.maxX))) ** 2 + (z - Math.max(b.minZ, Math.min(z, b.maxZ))) ** 2 < r * r;
+    // porta que abre, túnel e painel são caminho: não contam como parede
+    const solid = (x, z) => this._list(x, z).some((k) => { const b = this.boxes[k]; return !b.disabled && !b.door && !b.entityBlock && !b.hole && near(b, x, z); });
+    const now = new Uint8Array(W * H);
+    const then = new Uint8Array(W * H);
+    const size = this.cell;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = x0 + i * step;
+      const z = z0 + j * step;
+      if (x < 0 || z < 0 || x >= this.W * size || z >= this.H * size || solid(x, z)) continue;
+      now[j * W + i] = 1;
+      then[j * W + i] = list.some((b) => near(b, x, z)) ? 0 : 1;
+    }
+    const label = (free) => {
+      const id = new Int16Array(W * H);
+      const sizes = [0];
+      const stack = [];
+      for (let s = 0; s < free.length; s++) {
+        if (!free[s] || id[s]) continue;
+        const n = sizes.push(0) - 1;
+        id[s] = n;
+        stack.push(s);
+        while (stack.length) {
+          const c = stack.pop();
+          sizes[n]++;
+          const cx = c % W;
+          for (const [q, ok] of [[c - 1, cx > 0], [c + 1, cx < W - 1], [c - W, c >= W], [c + W, c + W < free.length]]) {
+            if (!ok || !free[q] || id[q]) continue;
+            id[q] = n;
+            stack.push(q);
+          }
+        }
+      }
+      return { id, sizes };
+    };
+    const a = label(now);
+    const b = label(then);
+    const heir = new Map(); // caminho de antes → o pedaço que ficou dele
+    for (let s = 0; s < then.length; s++) {
+      if (!then[s] || b.sizes[b.id[s]] < 6) continue; // fresta: ninguém passava
+      const old = heir.get(a.id[s]);
+      if (old === undefined) heir.set(a.id[s], b.id[s]);
+      else if (old !== b.id[s]) return false;
+    }
+    return true;
   }
 
   /** Remove uma caixa (marca como desativada; o índice continua válido). */

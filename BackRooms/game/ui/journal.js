@@ -3,7 +3,8 @@
 //   Missões · Arquivos (notas lidas) · Dicas e códigos · Lugares (+ o que já
 //   foi observado/filmado em cada nível) · Entidades (bestiário liberado pela
 //   câmera) · Gravações (galeria de fotos/vídeos) · Grupos (reputação,
-//   relações, domínio dos andares, rumores)
+//   relações, domínio dos andares, rumores) · Mapa (tecla M: game/map.js) ·
+//   Fitas (história: game/tapes.js) · Conquistas e números (game/stats.js)
 // Mixin: métodos copiados para o protótipo de UI (ver game/ui/ui.js).
 // =============================================================================
 import { ITEMS } from '../items.js';
@@ -12,9 +13,16 @@ import { NOTES } from '../lore.js';
 import { ENTRIES, STAGE_AT, entryName } from '../camera/bestiary.js';
 import { FACTIONS, FACTION_IDS } from '../factions/data.js';
 import { tierOf } from '../factions/friendship.js';
+import { TAPES } from '../tapes.js';
+import { AWARDS } from '../stats.js';
+import { houseStatus } from '../party/house.js';
+import { MUTATORS, activeMutators } from '../mutators.js';
+import { dailyScore, scoreParts, dayLabel, bestOf } from '../daily.js';
+import { difficulty } from '../difficulty.js';
 import { esc, para } from './ui.js';
 
 const TABS = [
+  ['map', 'Mapa'],
   ['quests', 'Missões'],
   ['notes', 'Arquivos'],
   ['tips', 'Dicas'],
@@ -22,6 +30,8 @@ const TABS = [
   ['entities', 'Entidades'],
   ['clips', 'Gravações'],
   ['groups', 'Grupos'],
+  ['tapes', 'Fitas'],
+  ['awards', 'Conquistas'],
 ];
 const KIND_LABEL = { entity: 'entidade', situation: 'situação', faction: 'grupo' };
 
@@ -29,7 +39,11 @@ export class UIJournal {
   openJournal(tab = 'quests') {
     const g = this.game;
     let content = '';
-    if (tab === 'quests') content = this._jQuests(g);
+    this.tab = tab;
+    if (tab === 'map') content = this._jMap();
+    else if (tab === 'tapes') content = this._jTapes(g);
+    else if (tab === 'awards') content = this._jAwards(g);
+    else if (tab === 'quests') content = this._jQuests(g);
     else if (tab === 'notes') content = this._jNotes(g);
     else if (tab === 'tips') content = this._jTips(g);
     else if (tab === 'places') content = this._jPlaces(g);
@@ -41,9 +55,49 @@ export class UIJournal {
       `<h3>Diário</h3>
        <div class="tabs">${TABS.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'active' : ''}">${l}</button>`).join('')}</div>
        <div class="journal-content">${content}</div>
-       <div class="row"><button data-act="close">Fechar <kbd>J</kbd></button></div>`,
+       <div class="row"><button data-act="close">Fechar <kbd>${tab === 'map' ? 'M' : 'J'}</kbd></button></div>`,
       'panel journal'
     );
+    if (tab === 'map') this._drawMap(g);
+  }
+
+  _jMap() {
+    return '<canvas class="map-sheet" width="940" height="500" aria-label="Mapa desenhado à mão"></canvas><p class="map-legend"></p>';
+  }
+
+  _drawMap(g) {
+    const legend = g.map.draw(this.el.body.querySelector('.map-sheet'));
+    const n = g.map.rec?.m.length || 0;
+    const you = difficulty(g).mapYou ? '<span style="color:#ff7a6a">▲</span> você' : 'no Pesadelo, a sua posição não aparece';
+    this.el.body.querySelector('.map-legend').innerHTML =
+      `${[you, ...legend.map((o) => `<b>${esc(o.s)}</b> ${esc(o.n)}`)].join(' · ')}<br><span class="muted">Só entra no papel o que você viu, nesta seção do nível. ${n ? `${n} ${n > 1 ? 'marcas' : 'marca'} de giz (em azul). ` : ''}<kbd>N</kbd> risca uma seta ou um X na parede.</span>`;
+  }
+
+  _jTapes(g) {
+    const T = g.tapes;
+    const list = TAPES.map((t) => (T.got.includes(t.id) ? `<button class="note-link" data-tape="${t.id}">▶ ${esc(t.title)}</button>` : `<p class="muted tape-missing">${g.flags.discovered.has(t.biome) ? `Falta uma fita em ${esc(BIOMES[t.biome].name)} (${esc(BIOMES[t.biome].title)})` : 'Falta uma fita num lugar que você ainda não conhece'}</p>`)).join('');
+    return `<p class="muted">Alguém filmou o caminho antes de você. ${T.count} de ${TAPES.length} fitas. Elas brilham em azul no chão; se um nível não tiver a dele desta vez, volte outra hora.</p>${list}${T.complete ? '<p class="tape-exit">A história está completa. Há uma porta SAÍDA no Nível 0.</p>' : ''}`;
+  }
+
+  _jAwards(g) {
+    const S = g.stats;
+    const t = S.totals;
+    const got = AWARDS.filter((a) => S.got[a.id]).length;
+    const rows = AWARDS.map((a) => {
+      const on = !!S.got[a.id];
+      const p = !on && a.n ? a.n(g, S.run, t) : null;
+      return `<div class="award ${on ? 'on' : ''}"><b>${on ? '★' : '☆'} ${esc(a.name)}</b><small>${esc(a.desc)}${p ? ` <span class="muted">(${Math.min(p[0], p[1])}/${p[1]})</span>` : ''}</small></div>`;
+    }).join('');
+    const n = (v) => Math.floor(v || 0).toLocaleString('pt-BR');
+    const line = (s) => `${((s.meters || 0) / 1000).toFixed(1).replace('.', ',')} km andados · ${n(s.items)} itens · ${n(s.photos)} fotos · ${n(s.videos)} vídeos · ${n(s.marks)} marcas de giz · ${n(s.escapes)} fugas de agarrão · ${n(s.deaths)} mortes`;
+    const on = activeMutators(g);
+    const tape = on.length ? `<h4>${g.flags.daily ? `Fita do dia ${dayLabel(g.flags.daily)} — ${dailyScore(g)} pontos` : 'Fita especial'}</h4>
+      ${g.flags.daily ? `<p><small>${g.flags.dailyDone !== undefined ? 'Contagem encerrada na primeira morte.' : scoreParts(g).map(([k, v]) => `${k} ${v}`).join(' · ') || 'Ainda sem pontos. Explore, filme, ache os amigos.'}${bestOf(g.flags.daily) ? ` · recorde do dia: ${bestOf(g.flags.daily)}` : ''}</small></p>` : ''}
+      <ul>${on.map((id) => `<li><b>${esc(MUTATORS[id].name)}</b> <small>${esc(MUTATORS[id].desc)}</small></li>`).join('')}</ul>` : '';
+    return `${tape}<p>${got} de ${AWARDS.length} conquistas${g.creative.active ? ' <span class="muted">(o modo criativo não conta)</span>' : ''}</p>
+      <div class="awards">${rows}</div>
+      <h4>Esta partida</h4><p><small>${line(S.run)}</small></p><p><small>Dificuldade: ${esc(difficulty(g).name)}${g.flags.seedText ? ` · Semente: <b>${esc(g.flags.seedText)}</b>` : ''}</small></p>
+      <h4>Todas as partidas</h4><p><small>${line(t)}</small></p>`;
   }
 
   _jQuests(g) {
@@ -166,6 +220,7 @@ export class UIJournal {
     const jerry = J.met || J.converted ? `<h4>Jerry (Entidade 7)</h4><p>${J.tamed ? `Domado — seu amigo${J.following ? ', voando com você' : ''}.` : 'Não domado. Não encare, não toque, não fale mal. Sementes de girassol primeiro.'}${J.converted ? ` Pessoas convertidas que você viu: ${J.converted}.` : ''}</p>` : '';
     return `<h4>Reputação</h4>${rows}
       <h4>Seu grupo</h4>${party ? `<ul>${party}</ul>` : '<p class="muted">Ninguém com você. Converse com as pessoas e chame-as para o grupo.</p>'}
+      <h4>Os amigos do jantar</h4><ul>${houseStatus(g).map((f) => `<li><b style="color:${f.color}">${esc(f.name)}</b> — ${esc(f.where)} <small class="muted">· ${esc(f.talent)}: ${esc(f.desc)}</small></li>`).join('')}</ul>
       <h4>Pessoas que você conhece</h4>${known ? `<ul>${known}</ul>` : '<p class="muted">Converse com as pessoas para conhecê-las. Amizade sobe com papo, presentes e missões.</p>'}
       ${jerry}
       <h4>Andares conhecidos</h4>${floors ? `<ul>${floors}</ul>` : '<p class="muted">Descubra níveis para saber quem manda em cada um.</p>'}

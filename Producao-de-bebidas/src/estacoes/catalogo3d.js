@@ -1,6 +1,7 @@
 // Catálogo centralizado de todos os modelos 3D do simulador para visualização, inspeção e edição rápida.
 // Cada entrada referencia exatamente o arquivo-fonte e função construtora, com controles interativos de estado.
 import * as THREE from '../../vendor/three.module.js';
+import { estudioCatalogo, FUNDO_SALAO } from './salao_producao.js';
 import { grupo, aoAtualizar, atualizarArvore, piso, cilindro, tanque, valvula, bomba, agitador, queimador } from '../render/kit.js';
 import { malha } from '../render/temas.js';
 import { plantaCana, canavial, videira, vinhedo, plantaCevada, cevada, colmeiaLangstroth, florCampo, apiario, arbustoZimbro, zimbral, plantaLupulo, plantaAgave, mudaFrutifera } from './campo.js';
@@ -1661,8 +1662,8 @@ export function montarCenaCatalogo(item, st, { getGirar = () => false } = {}) {
   const perfil=item.perfilCenario;
   // Nas fichas de mapa, a base original já faz parte da paisagem. Na ficha
   // de céu, o cenário veio do campus sem o chão — complete a vista local.
-  if(!perfil||perfil.olhar){
-    const chao = piso(perfil?330:50, perfil?'gramaVinicola':'pisoLab');
+  if(perfil?.olhar){
+    const chao = piso(330, 'gramaVinicola');
     chao.position.y = -0.08;
     g.add(chao);
   }
@@ -1702,20 +1703,7 @@ export function montarCenaCatalogo(item, st, { getGirar = () => false } = {}) {
 
   if(!perfil){
     const rPed = item.macro ? Math.max(.058,Math.hypot(tam.x,tam.z)*.64+.016) : Math.max(0.42, Math.min(9.5, Math.hypot(tam.x, tam.z) * 0.62 + 0.18));
-    const alturaPedestal=item.macro?.024:.08;
-    const ped = cilindro(rPed, rPed * 1.04, alturaPedestal, 'inoxEscuro', 0x4b5563, 40);
-    ped.material = ped.material.clone();
-    ped.material.polygonOffset = true;
-    ped.material.polygonOffsetFactor = 2;
-    ped.material.polygonOffsetUnits = 2;
-    ped.position.y = -alturaPedestal/2;
-    ped.receiveShadow = true;
-    ped.castShadow = false;
-    palco.add(ped);
-    const aro = malha(new THREE.TorusGeometry(rPed, Math.min(0.03, rPed * 0.018), 8, 48), 'inox');
-    aro.rotation.x = Math.PI / 2;
-    aro.position.y = -0.002;
-    palco.add(aro);
+    palco.add(estudioCatalogo(rPed,{macro:!!item.macro}));
   }
 
   // Função auxiliar para reenquadrar câmera dinamicamente (ex.: após arrastar o slider de muda → madura)
@@ -1766,6 +1754,7 @@ export function montarCenaCatalogo(item, st, { getGirar = () => false } = {}) {
   };
 
   const cena = {
+    fundo: perfil ? null : FUNDO_SALAO,
     grupo: g,
     maquinas: [],
     pontos: [],

@@ -20,17 +20,28 @@ export function h(tag, attrs = {}, ...filhos) {
 
 export const limpar = (el) => { while (el.firstChild) el.firstChild.remove(); return el; };
 
+/** Seção recolhida. `id` mantém o estado aberto quando a página é redesenhada. */
+export const dobra = (id, titulo, nota, ...conteudo) => h('details', { class: 'jogo-card jogo-dobra', 'data-manter': id },
+  h('summary', {}, h('span', {}, titulo), nota ? h('small', {}, nota) : ''), ...conteudo);
+
 let toastT = 0;
 export function toast(txt, ms = 3200) {
   const t = document.getElementById('toast');
   if (!t) return;
-  t.textContent = txt;
+  if (!txt) { t.classList.remove('on'); return; } // aviso vencido: a tela mudou de assunto
+  t.textContent = virgula(txt);
+  // Centrado na cena, para não cobrir os controles do painel; com janela aberta, centrado na tela.
+  const cena = document.querySelector('dialog[open], #modal:not([hidden])') ? null : document.getElementById('cena')?.getBoundingClientRect();
+  t.style.left = cena?.width ? `${Math.round(cena.left + cena.width / 2)}px` : '';
   t.classList.remove('on');
   void t.offsetWidth;
   t.classList.add('on');
   clearTimeout(toastT);
   toastT = setTimeout(() => t.classList.remove('on'), ms);
 }
+
+/** Vírgula decimal nas leituras vindas da simulação (códigos como V1.2 ficam como estão). */
+export const virgula = (t) => String(t ?? '').replace(/(?<![A-Z]\d*)(\d)\.(\d{1,2})(?!\d)/g, '$1,$2');
 
 export const ESTADO_TXT = { ok: 'ok', alerta: 'atenção', erro: 'erro', info: '' };
 
@@ -109,7 +120,7 @@ export function controle(c) {
     }
     if (n.tipo === 'slider') {
       if (document.activeElement !== el) el.value = n.valor;
-      valEl.textContent = n.fmt ? n.fmt(n.valor) : `${Number(n.valor).toFixed(1)} ${n.unidade || ''}`.trim();
+      valEl.textContent = virgula(n.fmt ? n.fmt(n.valor) : `${Number(n.valor).toFixed(1)} ${n.unidade || ''}`.trim());
     }
     if (n.tipo === 'escolha' && document.activeElement !== el) {
       el.value = String(n.valor);
@@ -124,7 +135,7 @@ export function controle(c) {
 export function leituras(lista) {
   const dl = h('dl', { class: 'leit' });
   for (const l of lista) {
-    const valStr = String(l.valor ?? '—');
+    const valStr = virgula(l.valor ?? '—');
     const labStr = String(l.label ?? '');
     const longo = valStr.length > 22 || labStr.length + valStr.length > 38;
     const est = l.estado || 'info';

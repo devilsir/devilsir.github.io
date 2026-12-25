@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.module.js';
+import { floradas, folhagem } from './mobilia_loja.js';
 import { cilindro, esfera, grupo, torno } from '../render/kit.js';
 import { criarVisitantesPraca } from './visitantes_praca.js';
 import { criarMostruarioPraca } from './praca_produtos_3d.js';
@@ -275,30 +276,19 @@ export function montarPracaFermentados(pai,{s,add,bloco,placa,podeVenderPraca,ao
   }
   obstaculo(principais,-2.79,1.75,.45,1.25);
 
-  const brotos=[];
   function floreira(x,z){
     const vaso = add(floreiras,torno([[0,0],[.216,0],[.216,.034],[.231,.050],[.278,.179],[.325,.421],
-      [.349,.436],[.349,.472],[.302,.472],[.300,.432],[.272,.097],[0,.085]],'ceramica',telha,14),x,.026,z);
+      [.349,.436],[.349,.472],[.302,.472],[.300,.432],[.272,.097],[0,.085]],'ceramica',telha,40),x,.026,z);
     vaso.castShadow=true;
-    add(floreiras,cilindro(.306,.308,.022,'pintura',escuro,14),x,.480,z).castShadow=false;
-    for(const [y,r] of [[.119,.239],[.445,.342]])add(floreiras,cilindro(r,r,.021,'pintura',0xc38c62,14),x,y,z).castShadow=false;
-    for(let i=0;i<11;i++){
-      const a=i*2.399,d=.069+(i%4)*.037,y=.566+(i%4)*.081;
-      const px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;
-      brotos.push([[px,y,pz],[.065,.046,.161],[Math.sin(a)*.59,a,.38],i%3===0?0x6e8b58:0x46664c]);
-      if(i%2===0){
-        const flor=[0xe29a8b,0xd6af79,0xf1d9b1][i%3];
-        for(let j=0;j<4;j++){
-          const b=j*Math.PI*.5;
-          brotos.push([[px+Math.cos(b)*.031,y+.066,pz+Math.sin(b)*.031],[.026,.018,.043],[.2,b,.22],flor]);
-        }
-        brotos.push([[px,y+.078,pz],[.027,.018,.028],null,0xf3c675]);
-      }
-    }
+    add(floreiras,cilindro(.306,.308,.022,'solo',0x4d3a29,28),x,.480,z).castShadow=false;
+    for(const [y,r] of [[.119,.239],[.445,.342]])add(floreiras,cilindro(r,r,.021,'pintura',0xc38c62,36),x,y,z).castShadow=false;
+    add(floreiras,folhagem(130,[.36,.2,.36],.13,[0x466a4a,0x5b8455,0x77995f],.25),x,.66,z);
+    const cachos=[];
+    for(let i=0;i<11;i++){const a=i*2.399,d=.09+.24*Math.sqrt(i/11);cachos.push([x+Math.cos(a)*d,.84-d*.32,z+Math.sin(a)*d,[0xe08d7c,0xe6b45f,0xf4e3c4,0xc86a86][i%4]]);}
+    add(floreiras,floradas(cachos,.056),0,0,0);
     obstaculo(bloqueiosFloreiras,x,z,.80,.69);
   }
   floreira(-3.11,7.11); floreira(3.11,7.11);
-  instancias(floreiras,new THREE.SphereGeometry(1,7,5),folhaInst,brotos);
 
   const fios=new THREE.MeshBasicMaterial({color:0x263830});
   const luzes=[],globos=[],bocais=[];

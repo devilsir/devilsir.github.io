@@ -7,8 +7,8 @@ export function instalarApiDTC(app, motor, ui) {
     /** Carrega rota e etapa (índice). */
     async carregar(rota, etapa = 0, { livre = true } = {}) {
       if (livre) app.modo = 'livre';
-      await app.iniciarRota(rota);
-      if (etapa) await app.irEtapa(etapa);
+      await app.iniciarRota(rota, livre ? { etapa } : {});
+      if (etapa && !livre) await app.irEtapa(etapa);
       return true;
     },
     /** Abre o catálogo interativo de modelos 3D (opcionalmente já selecionando um modelo). */

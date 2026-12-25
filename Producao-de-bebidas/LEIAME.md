@@ -21,8 +21,11 @@ Endereços úteis: `?rota=cachaca&etapa=6` (abre a etapa no modo livre com lote 
 
 ## Como se usa
 
-- **Topo** para escolher a rota, trocar de lote, mudar entre **Guiado / Livre / Desafios**, abrir o **Laboratório** (tecla L) e acessar ferramentas e referências em **Opções**.
-- **Mapa da rota**: etapas com ícone e texto (✓ concluída · ● atual · ○ livre · 🔒 bloqueada com o motivo).
+- **Abertura**: escolha entre **Minha vinícola** (o jogo), **Aula guiada**, **Exploração livre** e **Desafios**. Embaixo ficam **Catálogo 3D**, **Opções** e **Ajuda**. O botão **Início** do rodapé volta para cá; clicar no nome da bebida, no topo, troca de rota ou de lote.
+- **Minha vinícola**: Esc abre o menu, M abre o mapa, E usa o que está à frente e H esconde a interface. A página **Hoje** mostra sempre o próximo passo.
+- **Aula guiada**: o cartão **Agora** mostra um passo de cada vez, com o motivo e o botão que resolve. **Mostrar onde** aponta o controle; **Fazer por mim** executa. No 3D, a peça certa brilha sob um marcador dourado, e clicar nela também executa o passo. Coletar de novo sem nada ter mudado não cria outra amostra. As medições são feitas por você no laboratório, também com passo a passo. Se o lote sair da faixa, o cartão diz qual etapa refazer. A aula fica salva: na abertura, use **Continuar a aula**.
+- **Exploração livre**: escolha a bebida e a etapa, ou vá direto a uma máquina. Se as etapas anteriores não foram feitas, um lote de demonstração entra pronto. **Assistir** opera a etapa sozinha, com legendas (Esc devolve o controle); **Passo a passo** liga o cartão da aula; **Medir já** dá a leitura sem abrir o laboratório.
+- **Mapa da rota**: o número é a etapa e o ✓ marca as concluídas. O botão **Etapas** mostra a lista completa. Na aula, uma etapa concluída abre como revisão: dá para operar à vontade sem mudar o lote, ou refazer a partir dela.
 - **Painel da estação**: cada máquina tem controles reais (liga/desliga, válvulas, sliders, dosagens) e leituras de sensores. Botões desabilitados dizem por quê. Pontos de coleta criam amostras.
 - **Ficha do lote**: amostras (lote, ponto, horário), ensaios registrados (inválidos marcados com ⚠), gráfico dos valores **medidos**, planilha de fermentação e histórico. Propriedades químicas só aparecem depois de medidas.
 - **Laboratório**: escolha a amostra e o instrumento; execute os passos na ordem que quiser (erros de procedimento mudam a leitura); vista ampliada (ocular do refratômetro, menisco da bureta, visor do pHmetro, OLED do ABValuer, trajetória do vapor no Cazenave-Ferré, balança do picnômetro…); registre na ficha. No guiado/livre aparece o diagnóstico do preparo; no desafio, só depois da decisão.
@@ -43,7 +46,7 @@ Endereços úteis: `?rota=cachaca&etapa=6` (abre a etapa no modo livre com lote 
 | Vodca | Recebimento do álcool base | 4: recebimento (2 tambores), diluição, filtração em carvão ativo, envase | tambores; tanque + hidrômetro; coluna de carvão (vazão) | tambores, álcool base, padronizado, filtrado, final → picnometria | aceitar tambor; liberação 36–54 % |
 | Gim | Zimbro | 5: zimbro, receita/infusão (X, X/2, X/10, X/100; 48 h), redestilação em coluna com cesto de botânicos, padronização, envase | arbustos de zimbro; tanque de infusão; coluna de retificação com pratos, deflegmador e cesto; tanque + hidrômetro | infusão, carga, frações, final → picnometria | receita conforme; frações; liberação 35–54 % |
 
-A rota do vinho inclui as variantes tinto, rosé e branco. Em **Opções → Referências sobre vinho**, consulte o material da Embrapa Uva e Vinho e os métodos de análise da OIV.
+A rota do vinho inclui as variantes tinto, rosé e branco. Em **Opções → Referências sobre vinho**, na abertura, consulte o material da Embrapa Uva e Vinho e os métodos de análise da OIV.
 
 ## Laboratório: instrumentos
 
@@ -64,7 +67,7 @@ app/
   src/sim/        estado e química, sem 3D (testável em Node): chem.js, tabela_densidade_alcool.js, lot.js, process.js, celula.js, instruments.js, cores.js
   src/render/     motor.js (renderer, câmera, qualidade, pausa, quadro fixo), kit.js (peças ligadas a getters), temas.js (materiais, luzes, cortes)
   src/estacoes/   ambiente, célula 3D, máquinas, campo, laboratório, montador genérico (carregados sob demanda)
-  src/rotas/      uma rota por bebida + etapas compartilhadas (etapas.js, cervejaria.js) + demos do modo livre
+  src/rotas/      uma rota por bebida + etapas compartilhadas (etapas.js, cervejaria.js) + lotes de demonstração da exploração livre
   src/app/        controlador (lotes, amostras, ensaios, decisões, tempo) e desafios
   src/ui/         interface, laboratório, decisão, gráfico, lupa
   src/data/       fontes.js e matriz.js (fonte única da matriz)

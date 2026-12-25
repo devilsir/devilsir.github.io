@@ -11,7 +11,8 @@
 import * as THREE from 'three';
 import { ORIGIN, RUG, toWorld } from './house.js';
 import { HALL } from './script.js';
-import { walkPath, lookAt } from './cast.js';
+import { walkPath, reach } from './cast.js';
+import { gazeOf, performHead } from './acting.js';
 import { byId } from '../party/friends.js';
 
 const ease = (x) => x * x * (3 - 2 * x);
@@ -27,8 +28,10 @@ const PACE = [
   [HALL.turnBack, 0.42],
   [HALL.turnBack + 0.8, 0.26],
   [HALL.turnFront, 0.45],
-  [HALL.turnFront + 0.8, 0.66],
-  [HALL.trip, 0.66],
+  [HALL.turnFront + 0.8, 0.5],
+  [HALL.stop, 0.1], // "que zumbido é esse?": para e escuta
+  [HALL.go, 0.45],
+  [HALL.go + 0.5, 0.56],
 ];
 const START_Z = 1.7; // a câmera sai da porta da sala (coordenada local)
 
@@ -148,7 +151,7 @@ function followCamera(cs, dt, camPos) {
     walkPath(a, dt, cs.world);
     if (a.forceClip) a.rig.play(a.forceClip, { fade: 0.3 });
     a.rig.update(dt);
-    lookAt(a.rig, cs.game.camera.position, 0.8, dt);
+    performHead(cs, a, gazeOf(cs, a, dt), dt, 0.8);
     leader = { x: p.x, z: p.z };
   });
 }
@@ -213,7 +216,9 @@ export function updateHall(cs, dt, h) {
     cam.position.set(ORIGIN.x + Math.sin(phase) * 0.018 + 0.05 * back, 1.56 + (bob - 0.5) * 0.045 + wob(h, 0.25) * 0.006, ORIGIN.z + z);
     // vira 180° (por cima do ombro direito) para filmar os amigos e volta
     const yaw = yaw0 + back * Math.PI * (h < HALL.turnFront ? 1 : 1) + wob(h, 0.18) * 0.02;
-    const pitch = -0.07 + wob(h + 3, 0.2) * 0.015 - back * 0.04;
+    // ergue a câmera para a lâmpada que pisca e volta
+    const up = ease(seg(h, HALL.lookUp, HALL.lookUp + 0.7)) * (1 - ease(seg(h, HALL.go - 0.4, HALL.go + 0.5)));
+    const pitch = -0.07 + wob(h + 3, 0.2) * 0.015 - back * 0.04 + up * 0.36;
     cam.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, Math.sin(phase) * 0.008 + wob(h, 0.3) * 0.006, 'YXZ'));
     // passos casados com a distância andada
     if (walked - cs.stepDist > 0.62) {
@@ -224,8 +229,13 @@ export function updateHall(cs, dt, h) {
     // Bia acena para a câmera
     const bia = cs.hallFriends[0];
     if (bia) bia.forceClip = h > HALL.turnBack + 0.6 && h < HALL.turnBack + 3.2 ? 'wave' : null;
-    // luz piscando e zumbido crescendo
+    // luz piscando e zumbido crescendo: ninguém mais acha graça
     const fl = seg(h, HALL.flicker, HALL.trip);
+    for (const a of cs.hallFriends) {
+      a.mood = 0.3 * (1 - Math.min(1, fl * 3));
+      a.scared = fl * 0.6;
+    }
+    if (h > HALL.lookUp && !cs.attention2) cs.attention = cs.attention2 = { pos: toWorld(0, 2.5, -4.5, new THREE.Vector3()), until: cs.t + 1.9 };
     if (fl > 0) {
       const tick = Math.floor(h * 14);
       const r = Math.abs(Math.sin(tick * 12.9898) * 43758.5453) % 1;
@@ -269,7 +279,8 @@ export function updateHall(cs, dt, h) {
     for (const a of cs.hallFriends) {
       walkPath(a, dt, cs.world);
       a.rig.update(dt);
-      lookAt(a.rig, cam.position, 0.9, dt);
+      a.scared = 1;
+      performHead(cs, a, cam.position, dt, 0.9);
     }
   } else if (h < HALL.tumble) {
     // ---- o chão se abre: queda olhando para cima, o buraco encolhendo ----
@@ -299,12 +310,15 @@ export function updateHall(cs, dt, h) {
     cam.quaternion.setFromEuler(new THREE.Euler(1.42 - k * 0.12, h * 0.35, Math.sin(h * 1.3) * 0.12, 'YXZ'));
     cam.fov = cs.baseFov + 6 + k * 18;
     cam.updateProjectionMatrix();
-    g.scene.fog.density = 0.02 + k * k * 0.25;
+    g.scene.fog.density = 0.02 + k * k * k * 0.2; // os amigos somem só no fim
     u.uGlitch.value = 0.12 + k * 0.35;
+    const grab = new THREE.Vector3();
     for (const a of cs.hallFriends) {
       a.rig.update(dt);
-      lookAt(a.rig, cam.position, 1, dt);
-      // o braço do Caio esticado para dentro do buraco
+      performHead(cs, a, cam.position, dt, 1);
+      // o braço do Caio esticado para dentro do buraco (a Bia tenta logo depois)
+      const w = a.char.id === 'caio' ? ease(seg(h, HALL.open + 0.1, HALL.open + 0.6)) : a.char.id === 'bia' ? ease(seg(h, HALL.open + 0.6, HALL.open + 1.3)) * 0.8 : 0;
+      if (w > 0) reach(a.rig, a.char.id === 'caio' ? 'Right' : 'Left', grab.copy(cam.position).setX(cam.position.x + Math.sin(h * 7) * 0.05), w);
     }
     g.audio.setHum(Math.max(0, 0.9 - k));
   } else if (h < HALL.impact) {

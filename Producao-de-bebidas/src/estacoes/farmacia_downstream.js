@@ -1,5 +1,7 @@
 import * as T from '../../vendor/three.module.js';
 import { estadoOperacaoFarmacia } from './farmacia_operacao.js';
+import { materialMaquina, caixaMaquina, cilindroMaquina } from './acabamento_maquinas.js';
+import { finalizarMaquina } from './detalhes_maquinas.js';
 
 // Sculptural cross-sections. The animated parts explain what the objects look
 // like; they are not a model of production parameters or process controls.
@@ -17,7 +19,7 @@ const LABEL={
 };
 const boxGeo=new T.BoxGeometry(1,1,1);
 const cylGeo=new T.CylinderGeometry(1,1,1,22);
-const circleGeo=new T.TorusGeometry(1,.075,7,28);
+const circleGeo=new T.TorusGeometry(1,.075,10,48);
 const hexGeo=new T.CylinderGeometry(1,1,1,6);
 const domeGeo=new T.SphereGeometry(1,32,12,0,Math.PI*2,0,Math.PI/2);
 function caixaDobras(w,h,d,r=.022){
@@ -27,9 +29,9 @@ function caixaDobras(w,h,d,r=.022){
   shape.lineTo(x+r,y+h);shape.quadraticCurveTo(x,y+h,x,y+h-r);
   shape.lineTo(x,y+r);shape.quadraticCurveTo(x,y,x+r,y);
   return new T.ExtrudeGeometry(shape,{depth:d-.012,bevelEnabled:true,bevelSize:.006,
-    bevelThickness:.006,bevelSegments:2,curveSegments:4,steps:1}).translate(0,0,-(d-.012)/2);
+    bevelThickness:.006,bevelSegments:2,curveSegments:8,steps:1}).translate(0,0,-(d-.012)/2);
 }
-const vista=(r,h,a,l)=>new T.CylinderGeometry(r,r,h,28,1,true,a,l);
+const vista=(r,h,a,l)=>new T.CylinderGeometry(r,r,h,48,1,true,a,l);
 
 export function criarModeloDownstream(id) {
   const label=LABEL[id];
@@ -38,19 +40,15 @@ export function criarModeloDownstream(id) {
   const table=new Map();
   const mat=(cor,kind='metal')=>{
     const k=cor+kind;
-    if(!table.has(k))table.set(k,new T.MeshStandardMaterial({
-      color:cor, metalness:kind==='metal'?.43:.07,roughness:kind==='vidro'?.16:.46,
-      side:kind==='vidro'||kind==='corte'?T.DoubleSide:T.FrontSide,
-      transparent:kind==='vidro',opacity:kind==='vidro'?.24:1,depthWrite:kind!=='vidro',
-    }));
+    if(!table.has(k))table.set(k,materialMaquina(cor,kind));
     return table.get(k);
   };
   const obj=(p,n,x,y,z)=>{const o=new T.Group();o.name=n;o.position.set(x,y,z);p.add(o);return o;};
   const mesh=(p,n,geo,x,y,z,sx,sy,sz,m)=>{
     const o=new T.Mesh(geo,m);o.name=n;o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o;
   };
-  const box=(p,n,x,y,z,w,h,d,c,kind)=>mesh(p,n,boxGeo,x,y,z,w,h,d,mat(c,kind));
-  const cyl=(p,n,x,y,z,r,h,c,kind)=>mesh(p,n,cylGeo,x,y,z,r,h,r,mat(c,kind));
+  const box=(p,n,x,y,z,w,h,d,c,kind)=>mesh(p,n,caixaMaquina(w,h,d),x,y,z,w,h,d,mat(c,kind));
+  const cyl=(p,n,x,y,z,r,h,c,kind)=>mesh(p,n,cilindroMaquina(r,h),x,y,z,r,h,r,mat(c,kind));
   const steel=(p,n,x,y,z,w,h,d,c=C.frost)=>mesh(p,n,caixaDobras(w,h,d),x,y,z,1,1,1,mat(c));
   const bolt=(p,n,x,y,z,r=.012,h=.015,c=C.trim,frente=false)=>{
     const m=mesh(p,n,hexGeo,x,y,z,r,h,r,mat(c));if(frente)m.rotation.x=Math.PI/2;return m;
@@ -75,7 +73,7 @@ export function criarModeloDownstream(id) {
   const pipe=(p,n,points,r,c=C.frost)=>{
     const v=points.map(pos=>new T.Vector3(...pos));
     const curve=new T.CatmullRomCurve3(v,false,'centripetal');
-    return mesh(p,n,new T.TubeGeometry(curve,Math.max(9,v.length*4),r,6,false),0,0,0,1,1,1,mat(c));
+    return mesh(p,n,new T.TubeGeometry(curve,Math.max(14,v.length*6),r,12,false),0,0,0,1,1,1,mat(c));
   };
   const horizontal=(p,n,x,y,z,r,len,c,axis='x',kind)=>{
     const o=cyl(p,n,x,y,z,r,len,c,kind);o.rotation[axis==='x'?'z':'x']=Math.PI/2;return o;
@@ -523,6 +521,6 @@ export function criarModeloDownstream(id) {
     demonstrar(v,t,rodando,efeitos,nivel);
     atualizarPainel(inspecao,t,rodando,efeitos,bloqueio);
   }
-  atualizar();return {g,atualizar};
+  atualizar();return finalizarMaquina(id,g,atualizar);
 }
 

@@ -1,6 +1,7 @@
 import { infraestruturaVisual } from './acabamento_infra.js';
 import * as THREE from '../../vendor/three.module.js';
-import { cilindro, esfera, grupo } from '../render/kit.js';
+import { cilindro, esfera, grupo,torno } from '../render/kit.js';
+import { folhagem } from './mobilia_loja.js';
 import { criarModelosFarmacia } from './farmacia_modelos.js';
 import { estadoOperacaoFarmacia } from './farmacia_operacao.js';
 import { montarAlaFarmacia,FUNDO_ALA_FARMACIA } from './farmacia_ala.js';
@@ -281,16 +282,11 @@ export function montarFarmacia(pai,{s,add,bloco,placa,portasParaRobo=[],roboAtiv
   }
   const plantas=add(raiz,grupo('Decoração da farmácia · Plantas'),0,0,0);
   for(const [x,z] of [[-3.60,-8.16],[3.59,-8.18],[-3.97,-14.44],[3.97,-14.44]]){
-    add(plantas,cilindro(.27,.21,.39,'ceramica',0xba8c65,10),x,.20,z);
-    add(plantas,cilindro(.258,.258,.018,'pintura',0x61503e,10),x,.39,z);
-    for(let i=0;i<5;i++){
-      const a=i*2.399,y=.49+(i%3)*.13;
-      const folha=add(plantas,esfera(.186,'pintura',i%2 ? salvia : 0x739468,8),
-        x+Math.cos(a)*.13,y+.14,z+Math.sin(a)*.13);
-      folha.scale.set(.62,1.35,.79);
-      folha.rotation.set(Math.sin(a)*.19,a,Math.cos(a)*.27);
-      folha.castShadow=false;
-    }
+    add(plantas,torno([[0,0],[.2,0],[.212,.02],[.262,.33],[.284,.345],[.284,.4],[.262,.41],[.252,.36],[0,.35]],'ceramica',0xba8c65,36),x,.004,z);
+    add(plantas,cilindro(.25,.25,.018,'solo',0x4d3a29,24),x,.375,z);
+    for(let i=0;i<4;i++){const a=i*1.57+.4,t=add(plantas,cilindro(.008,.013,.34,'madeira',0x7a5d42,8),x+Math.cos(a)*.045,.54,z+Math.sin(a)*.045);t.rotation.set(Math.sin(a)*.24,0,-Math.cos(a)*.24);}
+    add(plantas,folhagem(120,[.24,.34,.24],.17,[0x47744e,0x5d8a5c,0x79a06c,0x86ab78],.3),x,.78,z);
+    add(plantas,folhagem(26,[.2,.05,.2],.09,[0x5d8a5c,0x86ab78],.5),x,.41,z);
     ob(plantasColisao,x,z,.62,.62);
   }
   const vitrine=add(internos,grupo('Decoração da farmácia · Vitrine'),-2.42,0,-10.65);

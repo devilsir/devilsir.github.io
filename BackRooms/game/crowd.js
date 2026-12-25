@@ -16,7 +16,7 @@ function gather(game, level) {
   if (p && !p.hidden && !p.holeFall && !game.creative?.noclip) out.push({ pos: p.pos, r: R_PLAYER, mass: 2.5, player: true });
   for (const m of game.party?.members || []) {
     if (!m.visible || m.drop > 0 || m.fear?.hidden || m.controlled) continue;
-    out.push({ pos: m.pos, r: R_BODY, mass: 1 });
+    out.push({ pos: m.pos, r: R_BODY, mass: m.downed || m.seated ? Infinity : 1 });
   }
   for (const n of level.npcs || []) {
     if (n.dead || n.leaving > 0 || n.fear?.hidden || n.group?.visible === false) continue;

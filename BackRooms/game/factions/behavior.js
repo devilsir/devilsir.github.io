@@ -9,8 +9,12 @@
 // Mortes e brigas viram "acontecimentos" (level.happenings) que a câmera pode
 // filmar, enfraquecem o grupo no andar e podem largar itens no chão.
 // =============================================================================
-import { worldToCell, cellCenter, findPath } from '../../engine/maze.js';
+import { worldToCell } from '../../engine/maze.js';
 import { FACTIONS } from './data.js';
+import { navTo as goTo } from '../npc/walk.js';
+import { pickFarCell } from '../npc/fear.js';
+import { updateChats, chatStep } from '../npc/chat.js';
+import { REPLY } from '../npc/lines.js';
 import { FOLLOWER } from '../jerry/data.js';
 import { speak, followerVoice } from '../jerry/voice.js';
 
@@ -28,29 +32,6 @@ function los(level, a, b) {
   return !level.collision.segmentBlocked(a.x, a.z, b.x, b.z);
 }
 
-/** Anda até (tx,tz), contornando paredes pelo grid do labirinto. */
-function goTo(npc, tx, tz, speed, dt, level) {
-  let x = tx;
-  let z = tz;
-  if (level.collision.segmentBlocked(npc.pos.x, npc.pos.z, tx, tz)) {
-    const ai = npc.ai;
-    ai.repath -= dt;
-    if (ai.repath <= 0 || !ai.route?.length) {
-      ai.repath = 0.8;
-      const a = worldToCell(level.maze, npc.pos.x, npc.pos.z);
-      const b = worldToCell(level.maze, tx, tz);
-      ai.route = findPath(level.maze, a.x, a.y, b.x, b.y).slice(0, 6);
-    }
-    const c = ai.route[0];
-    if (c) {
-      const cc = cellCenter(level.maze, c.x, c.y);
-      x = cc.x;
-      z = cc.z;
-      if (Math.hypot(cc.x - npc.pos.x, cc.z - npc.pos.z) < 0.4) ai.route.shift();
-    }
-  } else npc.ai.route = null;
-  return npc._move(x, z, speed, dt, level);
-}
 
 function face(npc, x, z, dt) {
   const target = Math.atan2(x - npc.pos.x, z - npc.pos.z);
@@ -97,7 +78,7 @@ function hitPlayer(game, npc, dmg, ranged) {
 export function makeController(npc) {
   const F = FACTIONS[npc.faction] || FACTIONS.independentes;
   npc.hp ??= 100;
-  npc.ai = { think: Math.random() * 0.3, mode: 'idle', target: null, atkT: 0, fleeT: 0, route: null, repath: 0, wanderT: 1 + Math.random() * 3, aggroPlayer: 0 };
+  npc.ai = { think: Math.random() * 0.3, mode: 'idle', target: null, atkT: 0, fleeT: 0, seen: null, seenT: 0, wanderT: 1 + Math.random() * 3, aggroPlayer: 0 };
   return (dt, game, level, distPlayer) => {
     const ai = npc.ai;
     if (npc.dead) return { moving: false };
@@ -105,6 +86,9 @@ export function makeController(npc) {
     ai.think -= dt;
     ai.atkT -= dt;
     ai.aggroPlayer = Math.max(0, ai.aggroPlayer - dt);
+    ai.fleeT = Math.max(0, ai.fleeT - dt);
+    ai.seenT = Math.max(0, ai.seenT - dt);
+    if (ai.mode === 'idle') npc.hp = Math.min(100, (npc.hp ?? 100) + dt * 0.8); // recupera-se com calma
     if (ai.think <= 0) {
       ai.think = 0.3 + Math.random() * 0.15;
       decide(npc, F, game, level, distPlayer);
@@ -115,9 +99,10 @@ export function makeController(npc) {
 
 function decide(npc, F, game, level, distPlayer) {
   const ai = npc.ai;
+  if (ai.mode === 'retreat') return; // ferido, recuando
   // 1) entidades: o medo (fugir/esconder/lutar) fica em game/npc/fear.js, chamado pelo NPC antes desta IA
   // 2) inimigos de outros grupos
-  if (!F.neutral) {
+  if (!F.neutral && ai.fleeT <= 0) {
     let foe = null;
     let fd = 14;
     for (const o of level.npcs) {
@@ -165,17 +150,21 @@ function decide(npc, F, game, level, distPlayer) {
   const wantsPlayer = (game.factions.hostileToPlayer(npc.faction) || lure || ai.aggroPlayer > 0) && !game.world.current.safe;
   if (wantsPlayer && !p.hidden && distPlayer < (ai.mode === 'chasePlayer' ? 18 : 11) && los(level, npc.pos, p.pos)) {
     if (ai.mode !== 'chasePlayer') {
-      game.audio.mumble?.(npc.pos);
       if (F.converts) {
+        game.audio.mumble?.(npc.pos);
         const line = FOLLOWER.chase[Math.floor(Math.random() * FOLLOWER.chase.length)];
         const dur = speak(game, followerVoice(npc.name), line, npc.pos);
-        game.ui.subtitle?.(npc.name, line, F.hex, Math.max(2.5, dur + 0.3));
-      }
-      else if (game.factions.hostileToPlayer(npc.faction)) game.toast(`${npc.name} (${F.name}) vem atrás de você!`, 2);
+        game.ui.subtitle?.(npc.name, line, F.hex, Math.max(2.5, dur + 0.3), { voiced: true });
+      } else game.ui.subtitle?.(npc.name, REPLY.provoked[Math.floor(Math.random() * REPLY.provoked.length)], F.hex, 2.5);
+      if (!F.converts &&game.factions.hostileToPlayer(npc.faction)) game.toast(`${npc.name} (${F.name}) vem atrás de você!`, 2);
     }
     ai.mode = 'chasePlayer';
+    ai.seen = { x: p.pos.x, z: p.pos.z };
+    ai.seenT = 5;
     return;
   }
+  // perdeu você de vista: vai conferir onde te viu antes de desistir
+  if (wantsPlayer && ai.mode === 'chasePlayer' && ai.seenT > 0) return;
   ai.mode = 'idle';
   ai.target = null;
 }
@@ -188,6 +177,17 @@ function act(npc, F, game, level, dt, distPlayer) {
       const o = ai.target;
       if (!o || o.dead || o.leaving) return (ai.mode = 'idle'), { moving: false };
       npc.sitting = false;
+      // ferido demais: recua para se recuperar (uns poucos lutam até o fim)
+      if ((npc.hp ?? 100) < 32 && !(ai.grit ??= Math.random() < 0.25)) {
+        const c = pickFarCell(level, npc, o);
+        if (c) {
+          ai.mode = 'retreat';
+          ai.away = c;
+          ai.fleeT = 9;
+          return { moving: false };
+        }
+        ai.grit = true;
+      }
       const d = Math.hypot(o.pos.x - npc.pos.x, o.pos.z - npc.pos.z);
       let moving = false;
       if (F.armed && d < 9) {
@@ -215,6 +215,13 @@ function act(npc, F, game, level, dt, distPlayer) {
     case 'chasePlayer': {
       npc.sitting = false;
       let moving = false;
+      if (p.hidden || !los(level, npc.pos, p.pos)) {
+        // sem te ver: até o último lugar, e olha em volta
+        const s = ai.seen;
+        if (s && Math.hypot(s.x - npc.pos.x, s.z - npc.pos.z) > 0.7) return { moving: goTo(npc, s.x, s.z, 2.9, dt, level) };
+        npc.yaw += Math.sin(npc.t * 1.6) * dt * 1.6;
+        return { moving: false };
+      }
       // Seguidores de Jerry não batem: agarram e arrastam até Jerry (game/jerry/capture.js)
       if (F.converts && distPlayer < 1.35 && !p.hidden) {
         game.jerry?.capture(npc);
@@ -239,6 +246,15 @@ function act(npc, F, game, level, dt, distPlayer) {
       }
       return { moving };
     }
+    case 'retreat': {
+      const c = ai.away;
+      if (!c || ai.fleeT <= 1 || Math.hypot(c.x - npc.pos.x, c.z - npc.pos.z) < 0.6) {
+        ai.mode = 'idle';
+        ai.target = null;
+        return { moving: false };
+      }
+      return { moving: goTo(npc, c.x, c.z, 3.3, dt, level) };
+    }
     default:
       return idle(npc, game, level, dt, distPlayer);
   }
@@ -248,8 +264,10 @@ function act(npc, F, game, level, dt, distPlayer) {
 export function damageNPC(game, level, npc, n, from = null) {
   if (npc.dead) return;
   npc.hp = (npc.hp ?? 100) - n;
+  npc.onHurt?.(n); // Sem-Rosto: um apanha, todos reagem (game/facelings.js)
+  if (npc.faceless || npc.immortal) npc.hp = Math.max(30, npc.hp);
   game.audio.grunt?.(npc.pos);
-  if (from && npc.ai && npc.ai.mode !== 'fight' && npc.faction !== from.faction) {
+  if (from && npc.ai && npc.ai.mode !== 'fight' && npc.ai.mode !== 'retreat' && npc.faction !== from.faction) {
     npc.ai.mode = 'fight';
     npc.ai.target = from;
   }
@@ -259,6 +277,8 @@ export function damageNPC(game, level, npc, n, from = null) {
 /** Rotina sem ameaça. */
 function idle(npc, game, level, dt, distPlayer) {
   const ai = npc.ai;
+  const talk = chatStep(npc, dt, level); // conversando com outro membro (game/npc/chat.js)
+  if (talk) return talk;
   if (npc.sitting || npc.role === 'trader') return { moving: false };
   if (distPlayer < 3.2) return { moving: false }; // para para conversar
   const home = npc.home;
@@ -282,7 +302,7 @@ function idle(npc, game, level, dt, distPlayer) {
   }
   if (ai.goal) {
     const moving = goTo(npc, ai.goal.x, ai.goal.z, npc.role === 'patrol' ? 1.4 : 1.1, dt, level);
-    if (!moving || Math.hypot(ai.goal.x - npc.pos.x, ai.goal.z - npc.pos.z) < 0.35) {
+    if (!moving || npc.nav?.stuck > 3 || Math.hypot(ai.goal.x - npc.pos.x, ai.goal.z - npc.pos.z) < 0.35) {
       ai.goal = null;
       ai.wanderT = 2 + Math.random() * 6;
     }
@@ -301,6 +321,7 @@ export function updateSociety(dt, game, level) {
     for (const h of level.happenings) h.t -= dt;
     level.happenings = level.happenings.filter((h) => h.t > 0);
   }
+  updateChats(dt, game, level);
   level.voiceT = (level.voiceT ?? 4) - dt;
   if (level.voiceT <= 0) {
     level.voiceT = 5 + Math.random() * 9;

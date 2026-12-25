@@ -14,7 +14,7 @@ const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();
 
 /** Silhueta escura com olhos que brilham. */
-function figure(eyes = true) {
+export function figure(eyes = true) {
   const mat = new THREE.MeshBasicMaterial({ color: 0x040303, transparent: true, opacity: 0.95 });
   const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 1.6, 0.8), fog: false, transparent: true });
   const g = new THREE.Group();
@@ -57,7 +57,7 @@ export class Scares {
   ready(level) {
     const g = this.game;
     if (this.active || this.cool > 0 || level.safe || g.player.hidden || g.world.busy) return false;
-    for (const e of level.entities) if (e.active && (e.state === 'chase' || e.pos.distanceTo(g.player.pos) < 18)) return false;
+    for (const e of level.entities) if (e.active && !e.harmless && (e.state === 'chase' || e.pos.distanceTo(g.player.pos) < 18)) return false;
     return true;
   }
 

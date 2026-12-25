@@ -15,8 +15,7 @@ export function painelVerbas(jogo,s) {
     h('section',{class:'jogo-card'},h('h3',{},h('span',{class:'menu-card-titulo'},icone('chart',22),'Verba dos setores')),
       h('p',{class:'jogo-texto'},'Escolha de 0% a 200% para cada setor. 100% mantém o ritmo normal. Com 0%, o setor ainda opera em ritmo reduzido. Reforços ampliam a capacidade quando houver equipe e insumos.'),
       h('p',{class:'jogo-texto'},'As mudanças entram na próxima abertura. Acima de 100% há custo extra no caixa; abaixo de 100% a economia vem dos custos variáveis do setor. Sem saldo, o reforço não entra em vigor.'),
-      h('p',{class:'jogo-texto'},'Na limpeza automática, 0% desativa o setor; abaixo de 100% limita o gasto dele, e acima de 100% dá prioridade sem aumentar o teto geral.'),
-      h('div',{class:'jogo-acoes'},btn('Voltar ao jogo',()=>jogo.ui.fecharModal(),{class:'bt jogo-principal'}),btn('Ver limpeza',()=>jogo.irTab('higiene')),btn('Ver relatórios',()=>jogo.irTab('relatorios')))),
+      h('p',{class:'jogo-texto'},'Na limpeza automática, 0% desativa o setor; abaixo de 100% limita o gasto dele, e acima de 100% dá prioridade sem aumentar o teto geral.')),
     h('section',{class:'jogo-card'},h('h3',{},'Ajustes por setor'),
       h('p',{class:'jogo-texto'},'Adicional estimado para o próximo expediente: '+reais(custo)+'. Biblioteca não entra no orçamento operacional.'),
       h('div',{class:'jogo-higiene-setores'},...estado.map(e=>cartao(jogo,s,e)))));

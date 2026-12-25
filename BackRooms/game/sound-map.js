@@ -17,4 +17,13 @@ export const BED_FOR = {
   hub: null,
   shelter: null,
   emergency: 'siren',
+  lightsout: null, // o silêncio é o som do Nível 6
+  ocean: 'drone',
+  caves: 'drone',
+  wheat: null,
+  city: null,
+  mall: null,
+  arcade: null,
+  toontown: null,
+  courtyard: null,
 };

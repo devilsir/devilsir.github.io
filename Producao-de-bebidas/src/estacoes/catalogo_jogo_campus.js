@@ -248,6 +248,7 @@ function copiarVisual(origem,st,animado){
       if(o!==origem){c.position.copy(o.position);c.quaternion.copy(o.quaternion);c.scale.copy(o.scale);c.visible=o.visible;}
       if(c.isInstancedMesh){
         c.instanceMatrix.array.set(o.instanceMatrix.array);c.instanceMatrix.needsUpdate=true;c.count=o.count;
+        if(o.instanceColor&&c.instanceColor&&c.instanceColor.version!==o.instanceColor.version){c.instanceColor.array.set(o.instanceColor.array);c.instanceColor.version=o.instanceColor.version;}
       }
       if(o.geometry) for(const [nome,j] of Object.entries(o.geometry.attributes)){
         const k=c.geometry.attributes[nome];if(!k||k.version===j.version||k.array.length!==j.array.length)continue;

@@ -10,7 +10,9 @@ export function agruparMalhasEstaticas(objetos,{descartarGeometria,bloquearRaio=
       ||o.userData.interacao||o.userData.clique||o.userData.controle3D)continue;
     const g=o.geometry,p=g.parameters;
     let perfil=g.uuid,sx=1,sy=1,sz=1;
-    if(g.type==='BoxGeometry'&&p){perfil='caixa:'+p.widthSegments+':'+p.heightSegments+':'+p.depthSegments;[sx,sy,sz]=[p.width,p.height,p.depth];}
+    if(g.type==='BoxGeometry'&&p){
+      // Caixas de tamanhos parecidos dividem o modelo; com medidas muito diferentes a quina arredondada esticaria.
+      perfil='caixa:'+[p.width,p.height,p.depth].map(v=>Math.round(Math.log2(Math.max(v,1e-4))*1.4)).join(':')+':'+p.widthSegments+':'+p.heightSegments+':'+p.depthSegments;[sx,sy,sz]=[p.width,p.height,p.depth];}
     else if(g.type==='SphereGeometry'&&p){perfil='esfera:'+p.widthSegments+':'+p.heightSegments+':'+p.phiStart+':'+p.phiLength+':'+p.thetaStart+':'+p.thetaLength;sx=sy=sz=p.radius;}
     const chave=[o.parent.uuid,perfil,o.material.uuid,o.castShadow,o.receiveShadow,o.renderOrder,o.layers.mask,o.userData.neveSuperficie||'',o.userData.ignorarRaio||false].join('|');
     if(!lotes.has(chave))lotes.set(chave,[]);

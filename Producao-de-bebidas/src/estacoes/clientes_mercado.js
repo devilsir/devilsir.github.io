@@ -348,31 +348,34 @@ export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualiza
 
   function animar(c,anim,velocidade) {
     const t = anim.t-(c.inicio ?? anim.t);
-    let gesto;
-    if (c.fase === 'cumprimento') gesto = c.perfil.chegada;
-    else if (c.fase === 'despedida') gesto = c.perfil.despedida;
+    let gesto, andamento = t/2.4%1;
+    if (c.fase === 'cumprimento') { gesto = c.perfil.chegada; andamento = t/.9; }
+    else if (c.fase === 'despedida') { gesto = c.perfil.despedida; andamento = t/.94; }
     else if (c.fase === 'escolhendo') gesto = c.perfil.prateleira;
     else if (c.fase === 'confuso') gesto = c.numero%2 === 0 ? 'confuso' : 'comparar';
-    else if (c.fase === 'pegando') gesto = c.perfil.prateleira !== 'olharAoRedor' && t > .55 ? 'lerRotulo' : 'pegar';
-    else if (c.fase === 'abrindo') gesto = 'abrir';
-    else if (c.fase === 'servindo') gesto = 'servir';
-    else if (c.fase === 'atendimento') gesto = t < .76 ? 'comprar' : t%(2.6+c.maneira) < .88 ? c.perfil.espera : undefined;
+    else if (c.fase === 'pegando') {
+      const lendo = c.perfil.prateleira !== 'olharAoRedor' && t > .68;
+      gesto = lendo ? 'lerRotulo' : 'pegar'; andamento = lendo ? .2+(t-.68)*.85 : t/.92;
+    }
+    else if (c.fase === 'abrindo') { gesto = 'abrir'; andamento = Math.min(.86,t/1.15); }
+    else if (c.fase === 'servindo') { gesto = 'servir'; andamento = .12+t/1.15*.74; }
+    else if (c.fase === 'atendimento') { const espera = t%(3.4+c.maneira); gesto = t < .76 ? 'comprar' : espera < 2 ? c.perfil.espera : undefined; andamento = t < .76 ? t/.76 : espera/2; }
     else if (c.fase === 'sentado' || c.fase === 'esperando') {
-      const janela = (t+c.maneira*.5)%(2.9+c.maneira);
-      if (janela >= .38 && janela < 1.48) gesto = c.perfil.espera;
+      const janela = (t+c.maneira*.5)%(3.9+c.maneira);
+      if (janela >= .38 && janela < 2.58) { gesto = c.perfil.espera; andamento = (janela-.38)/2.2; }
     }
     const provando = c.fase === 'provando';
     const gole = provando && t < 2.1 ? smooth(t,.24,.98)*(1-smooth(t,1.62,2.11)) : undefined;
-    if (provando && t >= 2.1) gesto = c.numero%3 === 1 ? 'pensar' : 'assentir';
+    if (provando && t >= 2.1) { gesto = c.numero%3 === 1 ? 'pensar' : 'assentir'; andamento = (t-2.1)/.65; }
     const assento = c.fase === 'sentado' ? (s.decoracoes.banco >= 2 ? .553 : .475) : undefined;
     const olhando = velocidade > .05 ? Math.sin(anim.t*.86+c.maneira*6.28)*.17 : undefined;
     const descartando=c.fase==='descartando';
-    if(descartando)gesto=c.descarte?.lixeira?'comprar':'pegar';
+    if(descartando){gesto=c.descarte?.lixeira?'comprar':'pegar';andamento=t/1.02;}
     const conversa = !descartando && velocidade < .05 && gesto!=='comprar' ? gestoConversaGrupo(c,anim.t) : null;
     const cesto = !c.sacola&&!c.sacolaAnterior&&!c.provaGarrafa && c.fase !== 'saindo';
     const mao = c.npc.animar(anim,velocidade,false,{gesto:conversa?.gesto??gesto,emocao:c.emocao,gole,assento,cesto,
       maoOcupada:!descartando&&c.sacola&&c.sacolaAnterior?'ambas':cesto||c.sacola||c.sacolaAnterior?'esquerda':undefined,
-      acaoProgresso:conversa?.acaoProgresso??smooth(t,0,c.fase === 'atendimento' ? .76 : 1.02),
+      acaoProgresso:conversa?.acaoProgresso??Math.min(1,andamento),
       maneira:c.maneira,versao:c.numero%2,cadencia:.93+c.maneira*.15,olhar:conversa?.olhar??olhando});
     if(descartando)animarDescarte(c.descarte,t);
     const esquerda = c.npc.maoEsquerda;

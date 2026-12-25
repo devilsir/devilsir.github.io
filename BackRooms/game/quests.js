@@ -14,7 +14,7 @@ import { BIOMES, HUB_DOORS } from './biomes.js';
 import { NAMES } from './lore.js';
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const SCOUT_TARGETS = ['poolrooms', 'hotel', 'fun', 'archives', 'substation', 'suburbs', 'pipes'];
+const SCOUT_TARGETS = ['poolrooms', 'hotel', 'fun', 'archives', 'substation', 'suburbs', 'pipes', 'lightsout', 'caves', 'wheat', 'city', 'mall', 'arcade'];
 
 /** Templates: cada um retorna os dados da missão ou null se não couber agora. */
 const TEMPLATES = {
@@ -48,7 +48,7 @@ const TEMPLATES = {
     params: {},
   }),
   signal: () => {
-    const b = pick(['lobby', 'office', 'pipes', 'substation', 'hotel', 'suburbs', 'archives']);
+    const b = pick(['lobby', 'office', 'pipes', 'substation', 'hotel', 'suburbs', 'archives', 'caves', 'city', 'mall']);
     return {
       title: `Investigar sinal em ${BIOMES[b].title}`,
       desc: `Captamos um sinal de rádio repetitivo vindo de "${BIOMES[b].title}". Encontre a fonte (siga os bipes) e investigue.`,
@@ -56,7 +56,7 @@ const TEMPLATES = {
     };
   },
   missing: () => {
-    const b = pick(['archives', 'hotel', 'suburbs', 'pipes', 'office']);
+    const b = pick(['archives', 'hotel', 'suburbs', 'pipes', 'office', 'caves', 'wheat', 'mall']);
     const name = pick(NAMES.survivor);
     return {
       title: `Resgate: ${name}`,
@@ -238,6 +238,6 @@ export class QuestManager {
     if (q.type === 'diary') this.game.inventory.remove('diary');
     if (q.type === 'delivery') this.game.inventory.remove('package');
     const text = this._complete(q, true);
-    return `Obrigado. Isso ajuda mais do que você imagina.\n\n${text}`;
+    return `Obrigado. Isso ajuda mais do que você imagina.\n\n(${text.replace(/[()]/g, '')})`;
   }
 }

@@ -6,7 +6,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { createRig } from '../models.js';
-import { LIGHT_RANGE } from '../level/index.js';
+import { settings } from '../settings.js';
 import { applyMixins } from './../../engine/mixin.js';
 import { PlayerBody } from './body.js';
 import { PlayerStealth } from './stealth.js';
@@ -87,12 +87,17 @@ export class Player {
     this.wading = false;
     this.noise = 0;
     this.hidden = null;
+    this.holdingBreath = false;
+    this.rushT = 0; // adrenalina (stealth.js)
+    this._rushAt = 0;
     this.falling = 0;
     this.dropIn = 0;
     this.pressT = 0;
     this.pressRolled = false;
     this.limpPhase = 0;
     this.camY = PLAYER.eye;
+    this.snared = false; // perna presa (game/traps.js)
+    this.tilt = 0; // mundo virado (evento Inversão)
     this._resetJump();
   }
 
@@ -102,6 +107,7 @@ export class Player {
     this.vel.set(0, 0, 0);
     this.hidden = null;
     this.falling = 0;
+    this.snared = false;
     this.dropIn = drop ? 1 : 0;
     this.camY = PLAYER.eye;
     this.floorY = 0;
@@ -144,7 +150,7 @@ export class Player {
       camera.quaternion.copy(this.look.quaternion);
       camera.updateMatrixWorld();
       this.eye.copy(camera.position);
-      this.stamina = Math.min(1, this.stamina + PLAYER.staminaRegen * dt);
+      this._breathHold(dt, keys, level);
       this._updateFlashlight(dt, 0);
       this._updateSurvival(dt, level, false);
       return;
@@ -179,8 +185,9 @@ export class Player {
     const wantsRun = (keys.ShiftLeft || keys.ShiftRight) && moving && iz >= -0.05 && this.energy > 0.02 && !crouch;
     const running = wantsRun && !this.exhausted && this.stamina > 0 && !this.swimming;
 
-    // fôlego (Nível ! dá adrenalina: gasto reduzido)
-    const drainMul = biome.staminaMul ?? 1;
+    // fôlego (Nível ! e começo de perseguição dão adrenalina: gasto reduzido)
+    this.rushT = Math.max(0, this.rushT - dt);
+    const drainMul = (biome.staminaMul ?? 1) * (this.rushT > 0 ? 0.45 : 1);
     if (running) this.stamina = Math.max(0, this.stamina - PLAYER.staminaDrain * drainMul * dt);
     else this.stamina = Math.min(1, this.stamina + PLAYER.staminaRegen * dt * (moving ? 0.6 : 1) * (tired ? 0.5 : 1));
     if (this.stamina <= 0 && !this.exhausted) {
@@ -199,7 +206,7 @@ export class Player {
     // velocidade com aceleração suave
     const fp = g.remembrance?.fp || { eye: 0, limp: 0, roll: 0 };
     const water = this.swimming ? 0.5 : this.wading ? 0.78 : 1;
-    const speed = (crouch ? PLAYER.crouch : running ? PLAYER.run : PLAYER.walk * (this.exhausted ? 0.8 : 1) * (tired ? 0.85 : 1)) * water * (1 - Math.min(0.12, fp.limp * 0.04)) * (g.creative?.speed || 1);
+    const speed = (crouch ? PLAYER.crouch : running ? PLAYER.run : PLAYER.walk * (this.exhausted ? 0.8 : 1) * (tired ? 0.85 : 1)) * water * (1 - Math.min(0.12, fp.limp * 0.04)) * (g.creative?.speed || 1) * (this.snared ? 0 : 1) * (level.speedAt?.(this.pos.x, this.pos.z) ?? 1);
     _tmp.set(0, 0, 0);
     if (moving) _tmp.addScaledVector(_fwd, iz).addScaledVector(_right, ix).normalize().multiplyScalar(speed * Math.min(1, mag));
     this.vel.lerp(_tmp, 1 - Math.exp(-dt * (moving ? 9 : 11)));
@@ -243,7 +250,7 @@ export class Player {
     // head-bob sincronizado com os passos
     const stepLen = running ? 0.95 : 0.72;
     this.bobPhase += (hs / stepLen) * Math.PI * dt;
-    const ampTarget = hs > 0.25 && this.air < 0.05 ? (running ? 0.075 : 0.045) * Math.min(1, hs / PLAYER.walk) : 0;
+    const ampTarget = hs > 0.25 && this.air < 0.05 ? (running ? 0.075 : 0.045) * Math.min(1, hs / PLAYER.walk) * settings.bob : 0;
     this.bobAmp += (ampTarget - this.bobAmp) * Math.min(1, dt * 8);
     const stepIndex = Math.floor(this.bobPhase / Math.PI);
     // piscina de bolinhas (Level Fun): piso rebaixado, mas é plástico, não água
@@ -288,14 +295,14 @@ export class Player {
     }
 
     // tremor (eventos, sanidade baixa)
-    const shake = (g.shake || 0) + Math.max(0, 0.35 - this.sanity) * 0.05;
+    const shake = ((g.shake || 0) + Math.max(0, 0.35 - this.sanity) * 0.05) * settings.bob;
     g.shake = Math.max(0, (g.shake || 0) - dt);
     camera.position.set(
       this.pos.x + _right.x * bobX + (Math.random() - 0.5) * shake * 0.05,
       floatY + bobY * (this.swimming ? 0.4 : 1) + dropY + (Math.random() - 0.5) * shake * 0.05,
       this.pos.z + _right.z * bobX
     );
-    _qRoll.setFromAxisAngle(Z_AXIS, this.roll);
+    _qRoll.setFromAxisAngle(Z_AXIS, this.roll + (this.tilt || 0));
     camera.quaternion.copy(this.look.quaternion).multiply(_qRoll);
     camera.updateMatrixWorld();
     this.eye.copy(camera.position);

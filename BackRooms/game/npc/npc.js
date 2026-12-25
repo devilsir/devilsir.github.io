@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { NAMES, GREETINGS, BIOME_TIPS } from '../lore.js';
 import { ITEMS, describeItems } from '../items.js';
-import { worldToCell, cellCenter, findPath } from '../../engine/maze.js';
+import { worldToCell, cellCenter } from '../../engine/maze.js';
 import { BIOMES } from '../biomes.js';
 import { cardinal } from './data.js';
 import { buildModel } from './model.js';
@@ -15,6 +15,12 @@ import { NPCDialogue } from './dialogue.js';
 import { FACTIONS } from '../factions/data.js';
 import { updateFear, clearFear } from './fear.js';
 import { floorSitPose } from '../cutscene/cast.js';
+import { navTo, pace } from './walk.js';
+import { express, tickDialogue } from './express.js';
+import { bodyLayer, turning } from './body-layer.js';
+import { warn } from './chat.js';
+
+const _look = new THREE.Vector3();
 
 // ---------------------------------------------------------------------------
 // NPC
@@ -44,7 +50,7 @@ export class NPC {
     this.leaving = 0;
     this.path = [];
     this.wait = 2;
-    this.greeting = (GREETINGS[kind === 'missing' ? 'survivor' : kind] || GREETINGS.survivor)[Math.floor(rng() * 3)];
+    this.greeting = (GREETINGS[kind === 'captain' ? 'survivor' : kind === 'missing' ? 'survivor' : kind] || GREETINGS.survivor)[Math.floor(rng() * 3)];
     this.offers = kind === 'trader' ? pickOffers(rng) : [];
     this.request = kind === 'survivor' ? (rng() < 0.55 ? 'water' : 'escort') : null;
     const self = this;
@@ -92,26 +98,14 @@ export class NPC {
     // medo das entidades (fugir / esconder-se / lutar) vem antes de tudo
     if (this.dead) clearFear(this, false);
     const F = FACTIONS[this.faction];
-    const fr = !this.possessed && !this.dead && this.kind !== 'captain' && !F?.worshipEntities && !game.creative?.freezeAI ? updateFear(this, game, level, dt, this._fearOpts(F)) : null;
+    const fr = !this.possessed && !this.dead && !this.faceless && this.kind !== 'captain' && !F?.worshipEntities && !game.creative?.freezeAI ? updateFear(this, game, level, dt, this._fearOpts(F)) : null;
     if (fr?.hidden) return;
     if (fr) this.sitting = false;
     const ctl = this.possessed ? { moving: this.possessedMoving } : fr || (this.controller && !this.following ? this.controller(dt, game, level, dist) : null);
     if (ctl) moving = ctl.moving;
     else if (this.following) {
       if (dist > 2.2) {
-        let tx = p.x;
-        let tz = p.z;
-        if (level.collision.segmentBlocked(this.pos.x, this.pos.z, p.x, p.z)) {
-          const a = worldToCell(level.maze, this.pos.x, this.pos.z);
-          const b = worldToCell(level.maze, p.x, p.z);
-          const path = findPath(level.maze, a.x, a.y, b.x, b.y);
-          if (path.length) {
-            const c = cellCenter(level.maze, path[0].x, path[0].y);
-            tx = c.x;
-            tz = c.z;
-          }
-        }
-        moving = this._move(tx, tz, Math.min(4.2, 1.5 + dist * 0.6), dt, level);
+        moving = navTo(this, p.x, p.z, Math.min(4.2, 1.5 + (dist - 2.2) * 0.8), dt, level);
       }
       if (dist > 30) {
         // ficou para trás demais: reaparece logo atrás do jogador
@@ -119,26 +113,31 @@ export class NPC {
       }
     } else if (this.wander && dist > 4) {
       if (this.wait > 0) this.wait -= dt;
-      else if (!this.path.length) {
-        const c = worldToCell(level.maze, this.pos.x, this.pos.z);
-        const tx = Math.max(0, Math.min(level.maze.W - 1, c.x + Math.round((Math.random() - 0.5) * 8)));
-        const ty = Math.max(0, Math.min(level.maze.H - 1, c.y + Math.round((Math.random() - 0.5) * 8)));
-        this.path = findPath(level.maze, c.x, c.y, tx, ty).slice(0, 8);
-        if (!this.path.length) this.wait = 2;
+      else if (!this.goal) {
+        const { maze } = level;
+        const c = worldToCell(maze, this.pos.x, this.pos.z);
+        const tx = Math.max(0, Math.min(maze.W - 1, c.x + Math.round((Math.random() - 0.5) * 7)));
+        const ty = Math.max(0, Math.min(maze.H - 1, c.y + Math.round((Math.random() - 0.5) * 7)));
+        if (maze.solid[ty * maze.W + tx]) this.wait = 0.3;
+        else this.goal = { ...cellCenter(maze, tx, ty), t: 14 };
       } else {
-        const c = cellCenter(level.maze, this.path[0].x, this.path[0].y);
-        moving = this._move(c.x, c.z, 1.2, dt, level);
-        if (Math.hypot(c.x - this.pos.x, c.z - this.pos.z) < 0.3) {
-          this.path.shift();
-          if (!this.path.length) this.wait = 2 + Math.random() * 4;
+        moving = navTo(this, this.goal.x, this.goal.z, 1.2, dt, level);
+        this.goal.t -= dt;
+        if (this.goal.t <= 0 || this.nav.stuck > 3 || Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) < 0.4) {
+          this.goal = null;
+          this.wait = 2 + Math.random() * 5;
         }
       }
     }
+    this.walking = moving;
 
     // olhar para o jogador quando perto
-    let look = m.rig ? m.lookYaw : m.head.rotation.y;
-    if (!this.possessed && dist < 5 && !moving) {
-      const target = Math.atan2(dx, dz);
+    let look = m.rig ? 0 : m.head.rotation.y;
+    // conversando com alguém (chat.js): olha para essa pessoa, a não ser que você chegue bem perto
+    const talkTo = this.focus && dist > 1.9 ? this.focus : null;
+    const threat = this.fear?.mode ? this.fear.threat : null;
+    if (!this.possessed && !threat && (dist < 5 || talkTo) && !moving) {
+      const target = talkTo ? Math.atan2(talkTo.x - this.pos.x, talkTo.z - this.pos.z) : Math.atan2(dx, dz);
       let diff = Math.atan2(Math.sin(target - this.yaw), Math.cos(target - this.yaw));
       if (!this.sitting) this.yaw += diff * Math.min(1, dt * 2.5);
       diff = Math.atan2(Math.sin(target - this.yaw), Math.cos(target - this.yaw));
@@ -149,22 +148,30 @@ export class NPC {
 
     // animação (modelo glTF: mixer + ajustes por cima)
     if (m.rig) {
-      m.lookYaw = look;
       const r = m.rig;
-      if (moving) {
+      const speaking = game.ui.speaking?.name === this.name && game.ui.subT > 0;
+      if (this.sneaking && r.rocketbox && r.has('crouch')) r.play(moving ? 'crouchWalk' : 'crouch', { fade: 0.25 });
+      else if (moving) {
         const sp = this.moveSpeed || 1.2;
         const run = sp > 2.6 && r.has('run');
         r.play(run ? 'run' : 'walk', { timeScale: THREE.MathUtils.clamp(sp / r.gait(run ? 'run' : 'walk'), 0.6, 1.6) });
-      } else r.play(this.sitting && r.has('sad') ? 'sad' : 'idle');
-      if (!moving && (this.kind === 'survivor' || this.kind === 'missing') && !this.sitting) r.overlay('sad', 0.45);
+      } else if (!this.sitting && turning(this)) r.play('walk', { timeScale: 0.7, fade: 0.2 }); // vira dando passinhos
+      else r.play(this.sitting && r.has('sad') ? 'sad' : speaking && r.has('talk') ? 'talk' : 'idle');
+      if (!moving && !speaking && (this.kind === 'survivor' || this.kind === 'missing') && !this.sitting) r.overlay('sad', 0.45);
       else if (r.has('sad') && r.currentName !== 'sad') r.overlay('sad', 0);
       r.update(dt);
-      m.head.rotateY(look * 0.8);
-      if (strike) r.bone('RightArm')?.rotateX(-strike * 1.16);
+      if (strike) r.keep(r.bone('RightArm'))?.rotateX(-strike * 1.16);
       if (this.sitting) this._poseSitting(r);
       else r.root.position.y = 0;
       this.group.position.copy(this.pos);
       this.group.rotation.y = this.yaw;
+      if (!this.sitting && dist < 16) bodyLayer(this, r, dt, { moving, fear: threat ? 0.8 : 0, tired: this.hp < 50 ? 0.8 : 0 });
+      if (!this.possessed) {
+        const at = threat ? _look.set(threat.pos.x, 1.6, threat.pos.z) : talkTo ? _look.set(talkTo.x, 1.5, talkTo.z) : dist < 5 ? _look.set(p.x, game.camera.position.y, p.z) : null;
+        const low = this.kind === 'survivor' || this.kind === 'missing';
+        const angry = ['fight', 'chasePlayer'].includes(this.ai?.mode);
+        express(this, r, game, dt, { look: at, amount: moving ? 0.6 : 0.9, fear: threat ? 0.9 : low ? 0.25 : 0, sad: low && !threat ? 0.4 : 0, anger: angry ? 0.9 : 0, smile: talkTo && !low ? 0.3 : 0, ...this.faceMood });
+      }
       return;
     }
     m.head.rotation.y = look;
@@ -196,11 +203,21 @@ export class NPC {
     floorSitPose(r);
   }
 
+  /** Conversando com você (o resto do mundo está parado): core/loop.js, estado 'ui'. */
+  tickDialogue(dt) {
+    if (this.model.rig && !this.dead && !this.recruited) tickDialogue(this, this.model.rig, this.game, dt);
+  }
+
+  _afterDialoguePose(r) {
+    if (this.sitting) this._poseSitting(r);
+  }
+
   _move(tx, tz, speed, dt, level) {
     const dx = tx - this.pos.x;
     const dz = tz - this.pos.z;
     const d = Math.hypot(dx, dz);
     if (d < 0.05) return false;
+    speed = pace(this, speed, dt);
     this.moveSpeed = speed;
     const step = Math.min(d, speed * dt);
     const p = { x: this.pos.x + (dx / d) * step, z: this.pos.z + (dz / d) * step };
@@ -216,7 +233,7 @@ export class NPC {
   _fearOpts(F) {
     const armed = !!F?.armed || this.kind === 'guard';
     const brave = this.kind === 'guard' ? 0.65 : this.kind === 'trader' ? 0.1 : this.kind === 'missing' ? 0.03 : armed ? 0.5 : this.member ? 0.25 : 0.12;
-    return { armed, brave, speed: 3.7 };
+    return { armed, brave, speed: 3.7, onPanic: (a, mode, e) => warn(this.game, this.game.world.current, this, e, mode) };
   }
 
   /** Começa a ir embora (desvanece). */

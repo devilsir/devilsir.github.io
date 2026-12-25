@@ -8,8 +8,12 @@ import { generateMaze, openGrid, buildSegments, CollisionWorld, cellCenter, wall
 import { createSurface, lightPanelTexture, mulberry32, markTexture, signTexture, PANEL_OFFSET, disposeTextures } from '../../engine/textures/index.js';
 import * as P from '../props/index.js';
 import { createPickupModel, ITEMS } from '../items.js';
-import { Stalker } from '../../engine/entity/index.js';
 import { createNPC } from '../npc/index.js';
+import { spawnStalker } from '../entities.js';
+import { addTraps } from '../traps.js';
+import { addLivingWindows } from '../windows.js';
+import { addFacelings } from '../facelings.js';
+import { addRats } from '../rats.js';
 import { NOTES, codeNote, RADIO_MESSAGES } from '../lore.js';
 import { planPassages, buildPassage, addHideSpots, addFloorNoclips, worldBox } from '../stealth.js';
 import { planThickWalls } from './thick-walls.js';
@@ -25,7 +29,9 @@ import { populateCommunities } from '../factions/community.js';
 import { makeController } from '../factions/behavior.js';
 import { furnishLevel } from '../furniture/index.js';
 import { registerBreakables } from '../furniture/breakable.js';
-import { tameEmissive, LIGHT_POWER, LIGHT_RANGE, addMacroVariation, edgeKeyFor, falseWallMaterial, farCell, fixtureGeometry, makeLayout, projectWallUVs, straightRun, tmpColor } from './helpers.js';
+import { difficulty } from '../difficulty.js';
+import { mut } from '../mutators.js';
+import { tameEmissive, LIGHT_POWER, LIGHT_RANGE, addMacroVariation, alignTiles, edgeKeyFor, falseWallMaterial, farCell, fixtureGeometry, makeLayout, projectWallUVs, straightRun, tmpColor } from './helpers.js';
 
 // ---------------------------------------------------------------------------
 // Construção
@@ -75,7 +81,9 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
   const wallMat = std(wallTex, wk === 'books' ? 1.2 : 0.7, { metalness: wk === 'metal' ? 0.35 : 0 });
   const floorMat = std(floorTex, fk === 'carpet' ? (fo?.soft ? 0.8 : 1.1) : 0.8, { metalness: fo?.grate ? 0.4 : 0 });
   if (fo?.macro) addMacroVariation(floorMat, fo.macro);
+  alignTiles(floorMat, floorRep, cell, -1);
   const ceilMat = ceilTex ? std(ceilTex, 0.6) : null;
+  if (ceilMat) alignTiles(ceilMat, ceilTex.map.repeat.x, cell, 1);
   level.disposables.push(wallMat, floorMat, ceilMat);
   const M = P.createPropMaterials();
   level.M = M;
@@ -85,7 +93,7 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
   const batch = new P.PropBatch();
   const dummy = new THREE.Object3D();
 
-  const instanced = (geo, mat, items, place, shadow = true) => {
+  const instancedOne = (geo, mat, items, place, shadow = true) => {
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, items.length));
     mesh.count = items.length;
     items.forEach((it, i) => {
@@ -99,6 +107,18 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
     mesh.receiveShadow = true;
     group.add(mesh);
     return mesh;
+  };
+  /** Paredes, piso e teto em blocos de ~16 m: fora da vista não desenha, e o que está perto tampa o resto. */
+  const instanced = (geo, mat, items, place, shadow = true) => {
+    if (items.length < 40) return void instancedOne(geo, mat, items, place, shadow);
+    const blocks = new Map();
+    for (const it of items) {
+      place(dummy, it);
+      const k = Math.floor(dummy.position.x / 16) + Math.floor(dummy.position.z / 16) * 1000;
+      if (!blocks.has(k)) blocks.set(k, []);
+      blocks.get(k).push(it);
+    }
+    for (const list of blocks.values()) instancedOne(geo, mat, list, place, shadow);
   };
 
   // ---- Células, reservas e spawn ------------------------------------------------
@@ -337,6 +357,7 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
       color: f.color ? new THREE.Color(f.color) : baseColor.clone(),
       emissive: f.emissive ? tameEmissive(new THREE.Color(...f.emissive)) : emissive.clone(),
       intensityMul: f.intensityMul || 1,
+      size: f.size, // largura do reflexo no chão (game/reflections.js)
       sensitive: f.sensitive ?? Math.random() < 0.22, // reagem (ficam vermelhas / apagam) com entidades perto
       dying: 0,
     });
@@ -358,10 +379,12 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
   // ---- Contexto do decorador ----------------------------------------------------
   const decorBreakables = [];
   const ctx = {
-    game,
     maze,
     rng,
     biome,
+    spawnCell,
+    dist: distFromSpawn,
+    segs: { full: fullSegs, part: partSegs }, // paredes, para quem desenha as próprias (cavernas, sebes)
     variant,
     group,
     batch,
@@ -385,8 +408,10 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
       return { x: cc.x + (k & 1 ? h : -h), z: cc.z + (k & 2 ? h : -h) };
     },
     isReserved: (x, y) => reserved.has(key(x, y)),
+    isSealed: (x, y) => !!maze.sealed?.[y * maze.W + x], // sala lacrada: ninguém entra, não vale decorar
     reserve: (x, y) => reserved.add(key(x, y)),
     addBox: (b, { sight = true } = {}) => collision.addBox({ ...b, blocksSight: sight }),
+    fits: (...boxes) => collision.fits(boxes), // perguntar antes de pôr móvel no caminho
     addFixture,
     addLight: (l) => {
       l.distance *= LIGHT_RANGE;
@@ -537,7 +562,7 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
         const side = fullSides(maze, prev.x, prev.y).find((d) => DIRS[d].dx * dx + DIRS[d].dy * dz === 0);
         if (side !== undefined) {
           const mm = wallMount(maze, prev.x, prev.y, side);
-          const right = { x: -mm.nz, z: mm.nx }; // up × n
+          const right = { x: mm.nz, z: -mm.nx }; // up × n = direita da textura vista de frente
           const flip = right.x * dx + right.z * dz < 0;
           P.wallDecal(group, arrowTex, mm, 1.3, 0.6, 0.6, flip, level.disposables);
         }
@@ -555,6 +580,16 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
     const target = rng() < 0.3 ? 'random' : DOOR_STYLE_TARGET[style] || 'random';
     const label = style === 'hotel' ? `${1 + Math.floor(rng() * 4)}${String(Math.floor(rng() * 40)).padStart(2, '0')}` : '';
     addPortal({ kind: 'door', style, label, mount: m, target, noclip: true });
+  }
+
+  // rotas fixas: portas que sempre levam ao mesmo nível (biome.portals.routes)
+  for (const r of biome.portals.routes || []) {
+    for (let i = 0; i < (r.count || 1); i++) {
+      const m = r.at ? ctx.mountAt(...r.at) : pickMount(r.dist ?? 6);
+      if (!m) break;
+      const p = addPortal({ kind: 'door', style: r.style || 'metal', label: r.label || '', mount: m, target: r.target, prompt: r.prompt, sign: !!r.sign, route: true });
+      r.on?.(ctx, m, p);
+    }
   }
 
   // passagens ambientais (ralos, alçapões, bueiros, elevadores)
@@ -576,6 +611,20 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
     }
   }
 
+  // porta SAÍDA: só no Nível 0 e só com as oito fitas perdidas (game/tapes.js)
+  if (id === 'lobby' && !preview && game.tapes?.complete) {
+    const er = mulberry32(seed ^ 0xe817);
+    const cands = openCells.filter((c) => !reserved.has(key(c.x, c.y)) && distFromSpawn[c.y * maze.W + c.x] >= 5 && ctx.mounts(c.x, c.y).length);
+    const c = cands[Math.floor(er() * cands.length)];
+    if (c) {
+      reserved.add(key(c.x, c.y));
+      const mounts = ctx.mounts(c.x, c.y);
+      const mount = mounts[Math.floor(er() * mounts.length)];
+      addPortal({ kind: 'door', style: 'wood', label: 'SAÍDA', mount, target: 'exit', prompt: 'Abrir a SAÍDA' });
+      addFixture({ x: mount.x + mount.nx * 0.4, y: 2.6, z: mount.z + mount.nz * 0.4, style: 'none', type: 'normal', color: 0xfff2d8, intensityMul: 0.9 });
+    }
+  }
+
   // escadas e elevadores entre andares (game/level/lifts.js)
   buildVertical(ctx, vplan);
 
@@ -590,6 +639,12 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
 
   // ---- Decoração do bioma ------------------------------------------------------
   if (biome.decorate) biome.decorate(ctx);
+
+  // ---- armadilhas, janelas vivas e bichos soltos -------------------------------
+  addTraps(ctx, distFromSpawn);
+  addLivingWindows(ctx, distFromSpawn);
+  if (biome.facelings && !preview) addFacelings(ctx, biome.facelings[0] + Math.floor(rng() * (biome.facelings[1] - biome.facelings[0] + 1)));
+  if (biome.rats && !preview && rng() < biome.rats) addRats(ctx, 1);
 
   // ---- Comunidades das facções (acampamento do dono do andar, patrulhas) -------
   if (!preview) populateCommunities(ctx, { dist: distFromSpawn, maxDist });
@@ -620,7 +675,7 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
     if (!geo) continue;
     const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, map: style === 'panel' ? game.panelTexture : null });
     level.disposables.push(mat);
-    const mesh = instanced(geo, mat, list, (d, f) => {
+    const mesh = instancedOne(geo, mat, list, (d, f) => {
       d.position.set(f.x, f.y, f.z);
       d.rotation.set(0, 0, 0);
     }, false);
@@ -673,7 +728,7 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
     model.position.copy(pos);
     model.rotation.y = lootRng() * Math.PI * 2;
     group.add(model);
-    const glowMat = new THREE.SpriteMaterial({ map: game.sprite, color: itemId === 'note' ? 0xfff2c0 : 0xffe9a0, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
+    const glowMat = new THREE.SpriteMaterial({ map: game.sprite, color: itemId === 'note' ? 0xfff2c0 : itemId === 'lost_tape' ? 0x8fc8ff : 0xffe9a0, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
     level.disposables.push(glowMat);
     const glow = new THREE.Sprite(glowMat);
     glow.scale.setScalar(0.5);
@@ -683,7 +738,7 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
     level.pickups.push(pk);
     level.interactables.push({
       position: pk.position,
-      radius: 1.7,
+      radius: 2.2, // medido do olho (1,6 m): ~1,6 m no chão
       facing: 0.55,
       pickup: pk,
       label: () => (itemId === 'note' ? `Ler: ${pk.note.title}` : `Pegar ${ITEMS[itemId].name}`),
@@ -699,7 +754,7 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
   const lootCfg = biome.loot;
   // seções sem fim são maiores (helpers.SECTION_SCALE): um pouco mais de loot
   const lootMul = level.section && L.type === 'maze' ? 1.5 : 1;
-  const lootCount = Math.round((lootCfg.count[0] + Math.floor(lootRng() * (lootCfg.count[1] - lootCfg.count[0] + 1))) * lootMul);
+  const lootCount = Math.round((lootCfg.count[0] + Math.floor(lootRng() * (lootCfg.count[1] - lootCfg.count[0] + 1))) * lootMul * difficulty(game).loot * (mut(game, 'poor') ? 0.5 : 1));
   const table = Object.entries(lootCfg.table);
   const totalW = table.reduce((s, [, w]) => s + w, 0);
   for (let i = 0; i < lootCount && totalW > 0; i++) {
@@ -718,7 +773,10 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
   }
   // notas de lore (preferindo as não lidas) e notas com códigos do Hub
   if (lootRng() < (lootCfg.notes || 0)) {
-    const unread = NOTES.filter((n) => !game.flags.notesRead.has(n.id));
+    const found = game.flags.house?.found || [];
+    let unread = NOTES.filter((n) => !game.flags.notesRead.has(n.id) && !(n.friend && found.includes(n.friend)));
+    const letters = unread.filter((n) => n.friend); // bilhetes dos amigos perdidos: mais chance
+    if (letters.length && lootRng() < 0.45) unread = letters;
     const note = (unread.length ? unread : NOTES)[Math.floor(lootRng() * (unread.length || NOTES.length))];
     addPickup('note', placeFloor(), { note });
   }
@@ -727,6 +785,11 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
     const door = unknownCodes[Math.floor(lootRng() * unknownCodes.length)];
     const hd = game.hubDoors.find((h) => h.num === door);
     addPickup('note', placeFloor(), { note: codeNote(door, game.flags.codes[door], BIOMES[hd.target].title) });
+  }
+  // fita perdida deste nível (história opcional: game/tapes.js)
+  if (!level.safe) {
+    const tape = game.tapes?.spawnFor(level, lootRng);
+    if (tape) addPickup('lost_tape', placeFloor(), { tapeId: tape.id });
   }
   // rádio largado
   if (!level.safe && biome.id !== 'emergency' && lootRng() < 0.25) {
@@ -819,22 +882,23 @@ export function buildLevel(game, id, { seed, variant, quality, section, preview 
 
   // ---- Entidades -------------------------------------------------------------------
   const hazards = biome.hazard ? (Array.isArray(biome.hazard) ? biome.hazard : [biome.hazard]) : [];
-  // andares/seções podem ter VÁRIAS anomalias: extras pelo perigo do bioma (biome.danger 0..1),
-  // mais longe do térreo = mais delas. O Nível 0 é o mais calmo (danger baixo, máx. 1 extra).
+  // andares/seções podem ter VÁRIAS anomalias: extras pela biome.hazardRate (0..1; sem ela,
+  // danger/5), mais longe do térreo = mais delas. O Nível 0 é o mais calmo (máx. 1 extra).
+  // A dificuldade (game/difficulty.js) multiplica a taxa.
+  const diff = difficulty(game);
   const extraRng = mulberry32(seed ^ 0xa11e);
   const sfAbs = Math.abs(level.section?.sf || 0);
-  const danger = biome.danger ?? 0.5;
-  let extra = hazards.length && level.section ? Math.floor(extraRng() * (0.7 + danger * 1.2) + sfAbs * danger * 0.4) : 0;
+  const rate = (biome.hazardRate ?? (biome.danger ?? 2.5) / 5) * diff.hazards;
+  let extra = hazards.length && level.section ? Math.floor(extraRng() * (0.7 + rate * 1.2) + sfAbs * rate * 0.4) : 0;
   extra = Math.min(extra, biome.maxExtraHazards ?? 2 + Math.floor(sfAbs / 3));
+  if (hazards.length && id !== 'emergency' && mut(game, 'pack')) extra++;
   const pool = biome.extraHazard || hazards;
   const all = [...hazards];
   for (let i = 0; i < extra; i++) all.push({ ...pool[Math.floor(extraRng() * pool.length)], count: 1 });
   for (const hz of all) {
     for (let i = 0; i < hz.count; i++) {
-      const e = new Stalker(game.scene, game.sprite, game.audio, hz.opts);
       const c = hz.spawnCell ? { x: hz.spawnCell[0], y: hz.spawnCell[1] } : farCell(openCells, distFromSpawn, maze, reserved, rng, 0.55);
-      e.reset(maze, collision, c);
-      level.entities.push(e);
+      spawnStalker(game, level, hz.opts, c);
     }
   }
 

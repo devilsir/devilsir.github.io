@@ -1,11 +1,15 @@
 import * as THREE from '../../vendor/three.module.js';
-import { caixa, cilindro, esfera, grupo } from '../render/kit.js';
+import { grupo } from '../render/kit.js';
 import { velocidadeFuncionario } from '../sim/vinicola.js';
 import { CORPO_BALCAO_MERCADO } from '../sim/layout_mercado.js';
 import { criarExplorador, dimensoesPersonagem, OPCOES_PERSONAGEM } from './explorador_quimicraft.js';
 import { UNIFORMES_NPC } from './uniformes_npc.js';
+import { FORMAS, TIPO, materialCorpo } from './formas_corpo.js';
+import { instanciarAvatar } from './avatar_instancias.js';
 import { passoPessoa } from './caminhos_mercado.js';
-import { perfilAnimacaoNPC, amostrarPassoNPC, gestoComerNPC, gestoSocialNPC } from './animacoes_npc.js';
+import { perfilAnimacaoNPC, amostrarPassoNPC, amplitudePasso, gestoComerNPC, gestoSocialNPC } from './animacoes_npc.js';
+import { poseGesto } from './gestos_npc.js';
+import { ferramentasDoNPC } from './ferramentas_npc.js';
 
 const postos = {
   campo: [[-1.7,1.7],[.3,1.65],[1.7,1.65],[-2.9,1.7]],
@@ -16,7 +20,7 @@ const postos = {
 };
 const corredores = { campo:5.0, cantina:3.55, lab:2.65, mercado:-4.65, adega:-2.42 };
 
-const caixaAlvo = new THREE.Box3(), centroAlvo = new THREE.Vector3();
+const caixaAlvo = new THREE.Box3(), centroAlvo = new THREE.Vector3(), giroMundo = new THREE.Quaternion(), frenteMundo = new THREE.Vector3(), ateAlvo = new THREE.Vector3();
 const margemOperador = .48;
 
 // Mede o objeto montado, inclusive quando o jogador move ou gira o equipamento.
@@ -48,17 +52,18 @@ export function frenteEquipamento(objeto, origem, i, rotas, preferencia = 'frent
 }
 
 const variar = (semente, ritmo) => ((Math.imul(semente ^ (ritmo+1429),1664525)+1013904223) >>> 0)/0x100000000;
+// Duração de cada gesto em segundos: o corpo precisa de tempo para antecipar, agir e recolher.
 const gestos = {
-  plantar:[['plantar',2.10],['examinar',1.05],['plantar',1.75],['limparTesta',.90]],
-  colher:[['colher',1.85],['erguerCaixa',1.30],['guardarCaixa',1.22]],
-  analisar:[['pipetar',1.63],['examinar',1.40],['conferir',1.30]],
-  operar:[['ajustarPainel',1.26],['operar',1.82],['checarPainel',1.33],['assentir',.65]],
-  desengacar:[['checarPainel',1.37],['regularValvula',1.98],['ajustarPainel',1.22],['conferir',1.08]],
-  envasar:[['alinharFrasco',1.56],['envasar',1.83],['lerRotulo',1.30]],
-  adega:[['regularValvula',1.45],['carregarUvas',1.28],['examinar',1.18]],
-  lavar:[['lavar',2.23],['enxaguar',1.86],['examinar',1.02]],
-  atender:[['atender',1.42],['mostrar',1.13],['conferir',1.15],['agradecer',1.00]],
-  pegar:[['pegar',1.12],['alinharFrasco',1.42],['lerRotulo',1.43]],
+  plantar:[['plantar',3.3],['examinar',1.9],['plantar',2.8],['limparTesta',1.9]],
+  colher:[['colher',2.7],['colher',2.4],['erguerCaixa',2.2],['guardarCaixa',2.1]],
+  analisar:[['pipetar',2.8],['examinar',2.2],['conferir',2.5]],
+  operar:[['ajustarPainel',2.1],['operar',2.9],['checarPainel',2.1],['assentir',1.1]],
+  desengacar:[['checarPainel',2.1],['regularValvula',2.9],['ajustarPainel',2.0],['conferir',2.2]],
+  envasar:[['alinharFrasco',2.2],['envasar',3.0],['lerRotulo',2.1]],
+  adega:[['regularValvula',2.5],['carregarUvas',2.1],['examinar',2.3]],
+  lavar:[['lavar',3.0],['enxaguar',2.3],['examinar',1.8]],
+  atender:[['atender',2.3],['mostrar',1.9],['conferir',2.2],['agradecer',1.7]],
+  pegar:[['pegar',1.8],['alinharFrasco',2.1],['lerRotulo',2.1]],
 };
 const repousos = {
   campo:['limparTesta','olharAoRedor','alongar'], cantina:['conferir','alongar','consultarHora'],
@@ -76,53 +81,6 @@ function escolherGesto(atividade,tempo,indice) {
   }
   return [atividade[0][0],0];
 }
-const ferramentaEm = {
-  plantar:'plantar',colher:'colher',guardarCaixa:'colher',erguerCaixa:'colher',analisar:'analisar',pipetar:'analisar',
-  envasar:'envasar',alinharFrasco:'envasar',lerRotulo:'envasar',adega:'adega',carregarUvas:'adega',lavar:'lavar',enxaguar:'lavar',
-};
-const nosDoisBracos = new Set(['lavar','enxaguar','varrer','adega','guardarCaixa','operar','envasar','alinharFrasco','atender','carregar','carregarUvas','erguerCaixa','alongar','abrir','servir']);
-const alturaGesto = {limpar:-.86,varrer:-.72,acenar:-1.58,mostrar:-.91,pegar:-1.22,pagar:-1.03,pensar:-.48,lerRotulo:-.89,consultarHora:-.74,limparTesta:-1.38,agradecer:-.71,checarPainel:-.95,alongar:-.13,erguerCaixa:-.71,carregarUvas:-.75};
-const gestosDeOlhar = new Set(['olharAoRedor','comparar','assentir']);
-const gestosDeLeitura = new Set(['lerRotulo','conferir','examinar','consultarHora']);
-
-function ferramenta(tarefa) {
-  const objeto = grupo(tarefa);
-  if (tarefa === 'plantar') {
-    const cabo = cilindro(.014,.014,.29,'madeira',0xb59267,8);
-    cabo.position.y = -.115;
-    const pa = caixa(.095,.11,.022,'inoxEscuro',0x82918c);
-    pa.position.set(0,-.29,-.018); pa.rotation.x = -.2;
-    objeto.add(cabo,pa);
-  } else if (tarefa === 'colher' || tarefa === 'adega') {
-    const caixaMadeira = caixa(.24,.115,.19,'madeiraClara',0xb28c64);
-    caixaMadeira.position.y = -.115;
-    objeto.add(caixaMadeira);
-    for (const x of [-.075,0,.075]) {
-      const cacho = esfera(.041,'pintura',tarefa === 'colher' ? 0x653645 : 0x9fbc8a);
-      cacho.position.set(x,-.045,-.021);
-      objeto.add(cacho);
-    }
-  } else if (tarefa === 'analisar') {
-    const vidro = cilindro(.039,.033,.145,'vidro',0xb9e6f1,12);
-    const amostra = cilindro(.030,.030,.061,'liquido',0xab4e66,10);
-    vidro.position.y = -.052; amostra.position.y = -.084;
-    objeto.add(vidro,amostra);
-  } else if (tarefa === 'envasar') {
-    const frasco = cilindro(.040,.044,.16,'pintura',0x55704a,12);
-    const gargalo = cilindro(.019,.022,.071,'pintura',0x40563c,10);
-    frasco.position.y = -.048; gargalo.position.y = .060;
-    objeto.add(frasco,gargalo);
-  } else if (tarefa === 'lavar') {
-    const escova = cilindro(.022,.027,.11,'madeira',0xa38467,9);
-    const esponja = caixa(.083,.047,.079,'tecido',0xb2c87a);
-    escova.position.y = -.05;
-    esponja.position.y = -.125;
-    objeto.add(escova,esponja);
-  }
-  objeto.traverse(o => { o.userData.ignorarRaio = true; o.castShadow = false; });
-  return objeto;
-}
-
 export function pessoa3D(pessoa, setor, {uniforme=setor} = {}) {
   let numero = pessoa.semente;
   const config = Object.fromEntries(Object.entries(OPCOES_PERSONAGEM).map(([chave, opcoes]) => {
@@ -164,28 +122,44 @@ export function pessoa3D(pessoa, setor, {uniforme=setor} = {}) {
   const cabeloLonge=new THREE.Color(cor('cabelo'));
   if(config.idade===2)cabeloLonge.lerp(new THREE.Color(0xbcb8ad),.49);
   else if(config.idade===3)cabeloLonge.lerp(new THREE.Color(0xbcb8ad),.16);
-  const peca = (d,x,y,z,color) => {
-    const m = caixa(...d,'tecido',color);
+  const tintas=new Map();
+  const tinta=(cor,tipo)=>{const k=cor+':'+tipo;if(!tintas.has(k))tintas.set(k,materialCorpo(cor,tipo));return tintas.get(k);};
+  const peca = (d,x,y,z,color,forma='maciaP',tipo=TIPO.tecido) => {
+    const m = new THREE.Mesh(FORMAS[forma],tinta(color,tipo));
+    m.scale.set(...d);
     m.position.set(x,y,z);
     simples.add(m);
     return m;
   };
   const corTronco=config.epis?.jaleco?0xe7ece8:cor('uniforme');
-  peca([.51*dim.torsoX,.61,.29*dim.torsoZ],0,1.13,0,corTronco);
+  peca([.55*dim.torsoX,.70,.33*dim.torsoZ],0,1.144,0,corTronco,'tronco');
+  peca([.15,.19,.15],0,1.49,0,cor('pele'),'membro',TIPO.pele);
+  peca([.52*dim.torsoX,.06,.33*dim.torsoZ],0,.868,0,0x3a2a24,'maciaP',TIPO.couro);
   if(uniformeNPC){
     peca([.11,.071,.018],-.11,1.29,-.149*dim.torsoZ,cor('detalheRoupa'));
     if(config.roupa===2)peca([.36,.51,.020],0,1.01,-.153*dim.torsoZ,cor('detalheRoupa'));
   }
   const cabeca=grupo('Cabeça ao longe');cabeca.position.y=1.65;
   const adultoJovem=config.idade===1?1.025:1, adultoIdoso=config.idade===2?.985:1;
-  cabeca.add(peca([.34*dim.cabecaX*adultoJovem,.37*dim.cabecaY*adultoIdoso,.30],0,.01,-.012,cor('pele')));
-  if(config.cabeloEstilo!==12)cabeca.add(peca([.355*dim.cabecaX,.13,.33],0,.157,0,cabeloLonge.getHex()));
-  if(config.epis?.touca)cabeca.add(peca([.384*dim.cabecaX,.148,.35],0,.166,0,0xadc6c2));
-  else if(config.chapeu>0&&uniformeNPC)cabeca.add(peca([.48*dim.cabecaX,.040,.38],0,.159,-.079,cor('detalheRoupa')));
+  const pele=cor('pele');
+  cabeca.add(peca([.42*dim.cabecaX*adultoJovem,.42*dim.cabecaY*adultoIdoso,.40],0,.062,-.004,pele,'cabeca',TIPO.pele));
+  cabeca.add(peca([.05,.075,.05],0,.045,-.205,pele,'ovalP',TIPO.pele));
+  for(const k of [-1,1]){
+    cabeca.add(peca([.078,.052,.03],k*.088,.118,-.186,0xf3eee4,'ovalP',TIPO.brilho));
+    cabeca.add(peca([.038,.042,.02],k*.086,.117,-.198,cor('iris'),'ovalP',TIPO.brilho));
+  }
+  if(config.cabeloEstilo!==12){
+    const longo=[1,5,7,8,11,17,18].includes(config.cabeloEstilo), volume=[4,10,15,20].includes(config.cabeloEstilo)?1.16:1;
+    cabeca.add(peca([.44*dim.cabecaX*volume,.17*volume,.44*volume],0,.238,.008,cabeloLonge.getHex(),'maciaP',TIPO.cabelo));
+    cabeca.add(peca([.40*dim.cabecaX,longo?.48:.22,.10],0,longo?-.02:.13,.182,cabeloLonge.getHex(),'maciaP',TIPO.cabelo));
+  }
+  if(config.epis?.touca)cabeca.add(peca([.47*dim.cabecaX,.19,.46],0,.246,.008,0xadc6c2));
+  else if(config.chapeu>0&&uniformeNPC)cabeca.add(peca([.46*dim.cabecaX,.15,.46],0,.29,.006,cor('detalheRoupa')),peca([.38*dim.cabecaX,.035,.24],0,.232,-.262,cor('detalheRoupa')));
   simples.add(cabeca);
   const membros = [-1,1].map(lado => {
     const braco=grupo('Ombro ao longe');braco.position.set(lado*(dim.ombros-.028),1.35,0);
-    braco.add(peca([.16*dim.membros,.53,.18*dim.membros],0,-.25,0,corTronco));
+    braco.add(peca([.168*dim.membros,.33,.18*dim.membros],0,-.12,0,corTronco,'membro'),peca([.145*dim.membros,.28,.155*dim.membros],0,-.345,0,corTronco,'membro'),
+      peca([.10,.13,.075],0,-.525,-.008,config.epis?.luvas?0x5f86a8:pele,'maciaP',TIPO.pele));
     simples.add(braco);
     const mao=new THREE.Group();
     mao.name=lado<0?'Mão distante esquerda':'Mão distante direita';
@@ -195,18 +169,20 @@ export function pessoa3D(pessoa, setor, {uniforme=setor} = {}) {
     joelho.position.y = -.374;
     simples.add(quadril);
     quadril.add(joelho);
-    quadril.add(peca([.192*dim.membros,.36,.19*dim.membros],0,-.19,0,cor('calca')));
-    joelho.add(peca([.18*dim.membros,.395,.18*dim.membros],0,-.205,0,cor('calca')));
+    quadril.add(peca([.23*dim.membros,.49,.245*dim.membros],0,-.176,0,cor('calca'),'membro'));
+    joelho.add(peca([.196*dim.membros,.37,.204*dim.membros],0,-.136,0,cor('calca'),'membro'),peca([.206,.17,.33],0,-.335,-.055,cor('corCalcado'),'sapato',TIPO.couro));
     const prope=uniformeNPC?.propesDinamicos ? peca([.20*dim.membros,.11,.275],0,-.403,-.039,0x9bdddb) : null;
     if(prope){prope.name='Propé distante';prope.visible=false;joelho.add(prope);}
     return { braco,quadril,joelho,mao,prope };
   });
   simples.traverse(o => { o.userData.ignorarRaio = true; o.castShadow = false; });
+  const loteSimples=instanciarAvatar(simples);
   raiz.add(simples);
   let rig;
   const pos = new THREE.Vector3();
   const perfilAnimacao=perfilAnimacaoNPC(pessoa.sementeAnimacao ?? pessoa.semente), passoNPC={}, refeicaoNPC={}, socialNPC={};
-  let qualidade = false, assentoDistante = 0, alturaBanco = .55, faseDistante = 0, passoDistante = 0;
+  let qualidade = false, assentoDistante = 0, alturaBanco = .55, faseDistante = perfilAnimacao.fase, passoDistante = 0, rumoAntes = null, guinada = 0, atencao = 0, erguer = 0;
+  const escalaCorpo = .85*dim.altura, humor = (pessoa.semente%97)/97;
   return {
     raiz,perfilAnimacao,
     gestoComer(tempo){return gestoComerNPC(tempo,perfilAnimacao.comer,refeicaoNPC);},
@@ -232,41 +208,69 @@ export function pessoa3D(pessoa, setor, {uniforme=setor} = {}) {
         else for(const {prope} of membros)prope.visible=tecnico;
       }
       const altura=pose.assento==null?undefined:pose.assento/(raiz.scale.y*dim.altura);
-      amostrarPassoNPC(perfilAnimacao,velocidade,faseDistante,passoNPC,velocidade*dt*5.4*(pose.cadencia??1));
+      // Quem gira parado dá passinhos; quem anda apoia o pé sem escorregar.
+      const rumo=raiz.rotation.y;
+      if(rumoAntes!=null&&dt>0)guinada=THREE.MathUtils.damp(guinada,THREE.MathUtils.clamp(Math.atan2(Math.sin(rumo-rumoAntes),Math.cos(rumo-rumoAntes))/dt,-6,6),9,dt);
+      rumoAntes=rumo;
+      const pivo=velocidade<.05&&altura==null?Math.min(.5,Math.max(0,Math.abs(guinada)-.7)*.22):0;
+      amostrarPassoNPC(perfilAnimacao,velocidade,faseDistante,passoNPC,(velocidade+pivo*1.3)*dt/escalaCorpo,pivo?.42:amplitudePasso(velocidade));
       faseDistante=passoNPC.fase;
-      passoDistante=THREE.MathUtils.damp(passoDistante,Math.min(1,velocidade/1.65),11,dt);
+      passoDistante=THREE.MathUtils.damp(passoDistante,Math.max(pivo,Math.min(1,velocidade/.45)),10,dt);
       const gesto=pose.gesto??acao;
       const ocupada=pose.cesto ? pose.maoOcupada==='direita'?'ambas':pose.maoOcupada??'esquerda' : pose.maoOcupada;
       const social=d2<23**2 ? (pose.animacaoFesta??gestoSocialNPC(gesto,perfilAnimacao,t,pose.acaoProgresso,socialNPC,ocupada,!perto)):null;
-      if(perto)rig.animar(dt,t,velocidade,acao,{...pose,assento:altura,npcPasso:passoNPC,npcSocial:social,
-        npcAssento:perfilAnimacao.sentar,npcFase:faseDistante,npcMovimento:passoDistante});
+      // De perto, quem está à toa nota o visitante: olha por alguns segundos, às vezes sorri, e volta ao que fazia.
+      let olhar=pose.olhar;
+      if(perto){
+        let alvo=0,alvoY=0;
+        if(olhar==null&&!pose.comer&&(!gesto||gesto==='conversar'||gesto==='escutar')&&d2<3.6**2&&(t*.13+humor*7)%1<.58){
+          const dx=camera.position.x-pos.x,dz=camera.position.z-pos.z,mundo=raiz.getWorldQuaternion(giroMundo),frente=frenteMundo.set(0,0,-1).applyQuaternion(mundo);
+          const ang=Math.atan2(frente.z*dx-frente.x*dz,frente.x*dx+frente.z*dz);
+          if(Math.abs(ang)<1.35){alvo=THREE.MathUtils.clamp(ang,-.95,.95);alvoY=THREE.MathUtils.clamp((camera.position.y-pos.y-1.42*escalaCorpo)*.35,-.25,.2);}
+        }
+        atencao=THREE.MathUtils.damp(atencao,alvo,4.2,dt);erguer=THREE.MathUtils.damp(erguer,alvoY,4.2,dt);
+        if(olhar==null&&Math.abs(atencao)+Math.abs(erguer)>.02)olhar=atencao;
+      }
+      if(perto)rig.animar(dt,t,velocidade,acao,{...pose,olhar,assento:altura,npcPasso:passoNPC,npcSocial:social,
+        npcAssento:perfilAnimacao.sentar,npcMovimento:passoDistante,npcGuinada:guinada,npcErguer:erguer,npcSorriso:humor>.45&&Math.abs(atencao)>.05});
       else {
-        const passo=passoNPC.passo*passoDistante*passoNPC.quadril;
         if (altura != null) alturaBanco = altura;
         assentoDistante = THREE.MathUtils.damp(assentoDistante,Number(altura != null),perfilAnimacao.sentar.vel,dt);
-        simples.position.y=((alturaBanco-.838)*assentoDistante+Math.abs(passo)*.027*(1-assentoDistante))*dim.altura;
-        cabeca.rotation.y = THREE.MathUtils.damp(cabeca.rotation.y,gestosDeOlhar.has(gesto) ? Math.sin(t*2.7)*.43 : pose.olhar ?? 0,10,dt);
-        cabeca.rotation.x=THREE.MathUtils.damp(cabeca.rotation.x,social?.assentir??(gesto==='assentir'?Math.sin(t*6)*.24:gestosDeLeitura.has(gesto)?.26:0),10,dt);
-        cabeca.rotation.z=THREE.MathUtils.damp(cabeca.rotation.z,social?.inclinarCabeca??0,10,dt);
+        const s=assentoDistante, anda=passoDistante*(1-s), coreo=social||pose.comer||pose.gole!=null?null:poseGesto(gesto,pose.acaoProgresso,t,pose.maneira??0), agacha=(coreo?.agacha??0)*(1-s);
+        // De longe, o quadril desce quando as pernas abrem e sobe quando se cruzam.
+        const abertura=Math.abs(passoNPC.frente)*anda;
+        simples.position.y=THREE.MathUtils.damp(simples.position.y,((alturaBanco-.838)*s-(abertura*abertura*.055+agacha*.34)*(1-s)+passoNPC.salto*anda)*dim.altura,22,dt);
+        simples.position.x=passoNPC.lateral*.018*anda;
+        simples.rotation.x=THREE.MathUtils.damp(simples.rotation.x,passoNPC.inclinacao*anda+(coreo?.inclina??0),9,dt);
+        simples.rotation.z=THREE.MathUtils.damp(simples.rotation.z,THREE.MathUtils.clamp(guinada*velocidade*.034,-.13,.13)-passoNPC.lateral*passoNPC.balanco*anda+(coreo?.pende??0),9,dt);
+        cabeca.rotation.y=THREE.MathUtils.damp(cabeca.rotation.y,(pose.olhar??0)+(coreo?.cy??0)+THREE.MathUtils.clamp(guinada*.14,-.5,.5),8,dt);
+        cabeca.rotation.x=THREE.MathUtils.damp(cabeca.rotation.x,(social?.assentir??0)+(coreo?.cx??0),9,dt);
+        cabeca.rotation.z=THREE.MathUtils.damp(cabeca.rotation.z,(social?.inclinarCabeca??0)+(coreo?.cz??0),9,dt);
         membros.forEach(({braco,quadril,joelho},i)=>{
-          const aplicavel=gesto&&!social&&gesto!=='conversar'&&gesto!=='escutar'&&gesto!=='rir'&&gesto!=='comprar'&&!gestosDeOlhar.has(gesto)&&(i||nosDoisBracos.has(gesto));
-          const socialAtivo=i?social?.ativaD:social?.ativaE;
-          const reservada=ocupada==='ambas'||ocupada===(i?'direita':'esquerda');
-          const trabalho=!i&&pose.cesto?-.30:i&&pose.comer?.mordida!=null ? .45+pose.comer.mordida*.89:
-            i&&pose.gole!=null?-.55-pose.gole*.68:socialAtivo?(i?social.dx:social.ex):reservada&&social ? .27:aplicavel?
-            (alturaGesto[gesto]??-.60)+Math.sin(t*(gesto==='atender'?12:5)+i)*.17:
-            THREE.MathUtils.lerp((i?passo:-passo)*passoNPC.braco,perfilAnimacao.sentar.braco,assentoDistante);
-          braco.rotation.x=THREE.MathUtils.damp(braco.rotation.x,trabalho,12,dt);
-          braco.rotation.z=THREE.MathUtils.damp(braco.rotation.z,socialAtivo?(i?social.dz:social.ez):gesto==='alongar'?(i ? .72 : -.72):gesto==='mostrar'&&i ? .36:0,10,dt);
-          const lado=i?-1:1;
-          quadril.rotation.x=THREE.MathUtils.lerp(passo*lado,perfilAnimacao.sentar.coxa,assentoDistante);
-          joelho.rotation.x=THREE.MathUtils.lerp(-Math.max(0,passoNPC.transicao*lado)*passoDistante*passoNPC.joelho*.63,
-            perfilAnimacao.sentar.joelho,assentoDistante);
+          const lado=i?1:-1, m=coreo&&(i?coreo.usaD:coreo.usaE)&&!(pose.cesto&&!i)?(i?coreo.d:coreo.e):null;
+          const socialAtivo=i?social?.ativaD:social?.ativaE, reservada=ocupada==='ambas'||ocupada===(i?'direita':'esquerda');
+          // Sem cotovelo de verdade, o braço distante mira o meio do caminho da mão.
+          let ombro=THREE.MathUtils.lerp(passoNPC.bracos[i]*anda+.05,perfilAnimacao.sentar.braco,s), fora=lado*.06;
+          if(m){ombro=m.ombro+m.dobra*.42;fora=m.fora*.8-m.torc*.25;}
+          else if(reservada&&!social){ombro=ombro*.32+.05;fora=lado*.12;}
+          if(!i&&pose.cesto)ombro=.42;
+          else if(i&&pose.comer?.mordida!=null)ombro=.45+pose.comer.mordida*.89;
+          else if(i&&pose.gole!=null)ombro=.55+pose.gole*.68;
+          else if(socialAtivo){ombro=(i?social.dx:social.ex)+(i?social.de:social.ee)*.35;fora=i?social.dz:social.ez;}
+          else if(reservada&&social)ombro=.27;
+          else if(gesto&&!coreo&&!social&&i)ombro=.8+Math.sin(t*4.2)*.1;
+          const alvo=i?pose.alvoD:pose.alvoE;
+          if(alvo){simples.worldToLocal(ateAlvo.copy(alvo)).sub(braco.position);ombro=Math.atan2(-ateAlvo.z,-ateAlvo.y);fora=Math.asin(THREE.MathUtils.clamp(ateAlvo.x/ateAlvo.length(),-1,1));}
+          braco.rotation.x=THREE.MathUtils.damp(braco.rotation.x,ombro,m?9:17,dt);
+          braco.rotation.z=THREE.MathUtils.damp(braco.rotation.z,fora,9,dt);
+          quadril.rotation.x=THREE.MathUtils.lerp(passoNPC.coxas[i]*anda+agacha*1.02-simples.rotation.x,perfilAnimacao.sentar.coxa,s);
+          joelho.rotation.x=THREE.MathUtils.lerp(-passoNPC.joelhos[i]*anda*.8-agacha*1.86,perfilAnimacao.sentar.joelho,s);
         });
+        loteSimples.atualizar();
       }
       return perto ? rig.maoDireita : null;
     },
-    dispose() { raiz.removeFromParent(); rig?.dispose(); simples.traverse(o => o.geometry?.dispose()); },
+    dispose() { raiz.removeFromParent(); rig?.dispose(); loteSimples.descartar(); for(const m of tintas.values())m.dispose(); },
   };
 }
 
@@ -277,10 +281,9 @@ export function equipe3D(setor, nomes, opcoes={}) {
     const modelo = pessoa3D(pessoa,setor);
     raiz.add(modelo.raiz);
     modelo.raiz.position.set(x,setor === 'adega' ? -2.82 : 0,opcoes.corredor ?? corredores[setor]);
-    return { pessoa,modelo,x,z,i,ritmo:velocidadeFuncionario(pessoa),ferramentas:new Map(),trajeto:[],
+    return { pessoa,modelo,x,z,i,ritmo:velocidadeFuncionario(pessoa),ferramentas:ferramentasDoNPC(modelo),trajeto:[],
       desvio:variar(pessoa.semente,9),maneira:variar(pessoa.semente,21),versao:pessoa.semente%3 };
   });
-  const mao = new THREE.Vector3();
   return {
     raiz,
     posicoes:() => equipe.filter(p => p.modelo.raiz.visible).map(p => p.modelo.raiz.position),
@@ -331,9 +334,12 @@ export function equipe3D(setor, nomes, opcoes={}) {
         const xAntes = pos.x, zAntes = pos.z;
         if (proximo && Math.hypot(proximo[0]-pos.x,proximo[1]-pos.z) < .06) posto.trajeto.shift();
         else if (proximo) {
-          const passo = emServico ? 1.85+posto.desvio*.32 : .96+posto.desvio*.29;
-          passoPessoa(pos,proximo,passo*ritmo*anim.dt,ocupantes,rotas);
+          const falta = Math.hypot(proximo[0]-pos.x,proximo[1]-pos.z), passo = (emServico ? 1.85+posto.desvio*.32 : .96+posto.desvio*.29)*ritmo;
+          const frear = posto.trajeto.length === 1 ? Math.min(passo,.34+falta*2.6) : passo;
+          posto.vel = THREE.MathUtils.damp(posto.vel ?? 0,frear,frear > (posto.vel ?? 0) ? 5 : 11,anim.dt);
+          passoPessoa(pos,proximo,posto.vel*anim.dt,ocupantes,rotas);
         }
+        if (!proximo) posto.vel = 0;
         const dx = pos.x-xAntes, dz = pos.z-zAntes;
         // A prévia caminha no próprio lugar; não precisa de uma rota do mapa.
         const velocidade = previa ? velocidadePrevia : anim.dt ? Math.hypot(dx,dz)/anim.dt : 0;
@@ -346,7 +352,8 @@ export function equipe3D(setor, nomes, opcoes={}) {
         const rot = modelo.raiz.rotation.y;
         const desejo = previa ? 0 : velocidade > .05 ? Math.atan2(-dx,-dz) : emServico ? virada : Math.sin(ciclo*.62)*.42;
         const giro = Math.atan2(Math.sin(desejo-rot),Math.cos(desejo-rot));
-        modelo.raiz.rotation.y += giro*(1-Math.exp(-13*anim.dt));
+        const maxGiro = (velocidade > .05 ? 6.2 : 3.4)*anim.dt;
+        modelo.raiz.rotation.y += THREE.MathUtils.clamp(giro*(1-Math.exp(-9*anim.dt)),-maxGiro,maxGiro);
         const maquinaObrigatoria = acao === 'desengacar' || acao === 'envasar';
         const tarefa = fase === 'trabalho' && posto.temRota && !posto.trajeto.length && velocidade < .08 &&
           (!maquinaObrigatoria || alvo && Math.hypot(alvo[0]-pos.x,alvo[1]-pos.z) < .22) && acao;
@@ -358,26 +365,18 @@ export function equipe3D(setor, nomes, opcoes={}) {
         const tempoPausa = ciclo%(5.8+posto.desvio*3.2);
         const repouso = repousos[setor] ?? repousos.cantina;
         const [gesto,andamento] = variantes ? escolherGesto(variantes,(anim.t-posto.inicioGesto)*ritmo,previa?0:posto.versao%variantes.length) :
-          !previa && !emServico && velocidade < .05 && tempoPausa < 1.45 ? [repouso[(Math.floor(ciclo/(5.8+posto.desvio*3.2))+posto.versao)%repouso.length],tempoPausa/1.45] : [tarefa,progresso];
-        const pulso = modelo.animar({ ...anim,t:tempoPose },velocidade,gesto,
+          !previa && !emServico && velocidade < .05 && tempoPausa < 2.6 ? [repouso[(Math.floor(ciclo/(5.8+posto.desvio*3.2))+posto.versao)%repouso.length],tempoPausa/2.6] : [tarefa,progresso];
+        modelo.animar({ ...anim,t:tempoPose },velocidade,gesto,
           {acaoProgresso:andamento, postura:posto.desvio, maneira:posto.maneira, versao:posto.versao, cadencia:.92+posto.desvio*.18,
             ...(previa&&setor==='farmacia'&&acao==='checarPainel'?{areaTecnica:true}:{})});
-        const idFerramenta = tarefa && (gesto === 'examinar' ? ferramentaEm[tarefa] : ferramentaEm[gesto]);
-        if (pulso && idFerramenta && !ferramentas.has(idFerramenta)) {
-          const acessorio = ferramenta(idFerramenta);
-          ferramentas.set(idFerramenta,acessorio);
-          modelo.raiz.add(acessorio);
-        }
-        for (const [id,acessorio] of ferramentas) {
-          acessorio.visible = !!(pulso && id === idFerramenta);
-          if (acessorio.visible) acessorio.position.copy(modelo.raiz.worldToLocal(pulso.getWorldPosition(mao)));
-        }
+        // Na pausa, só a prancheta sai do bolso.
+        ferramentas.atualizar(anim.dt,tarefa || gesto === 'conferir' ? gesto : null,tarefa || setor,andamento);
       }
     },
     dispose() {
       raiz.removeFromParent();
       for (const {modelo,ferramentas} of equipe) {
-        ferramentas.forEach(obj => obj.traverse(peca => peca.geometry?.dispose()));
+        ferramentas.dispose();
         modelo.dispose();
       }
     },

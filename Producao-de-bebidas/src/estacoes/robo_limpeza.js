@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three.module.js';
+import { materialMaquina, caixaMaquina, cilindroMaquina } from './acabamento_maquinas.js';
 
 // Tiny rigid, decorative cleaning vehicle. Position and navigation are owned
 // by the caller, so these model updates only touch local pivots and light cues.
@@ -22,7 +23,7 @@ function chapaArredondada(w,d,h,r,b=.006){
   s.lineTo(x+r,y+d); s.quadraticCurveTo(x,y+d,x,y+d-r);
   s.lineTo(x,y+r); s.quadraticCurveTo(x,y,x+r,y);
   const geo=new T.ExtrudeGeometry(s,{
-    depth:h-b*2,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:b,bevelThickness:b,curveSegments:4,
+    depth:h-b*2,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:b,bevelThickness:b,curveSegments:9,
   });
   geo.translate(0,0,-(h-b*2)/2);
   geo.rotateX(-Math.PI/2); // placa horizontal, altura no eixo y
@@ -37,17 +38,14 @@ export function criarRoboLimpeza(){
   const materiais=new Map(), geometrias=new Set();
   function material(c,k='fosco'){
     const id=c+':'+k;
-    if(!materiais.has(id))materiais.set(id,new T.MeshStandardMaterial({
-      color:c,roughness:k==='metal'?.38:k==='lente'?.25:.65,metalness:k==='metal'?.43:.035,
-      ...(k==='lente'?{envMapIntensity:.35}:{}),
-    }));
+    if(!materiais.has(id))materiais.set(id,k==='lente'?new T.MeshStandardMaterial({color:c,roughness:.12,metalness:.1,envMapIntensity:.8}):materialMaquina(c,k==='metal'?'metal':c===CORES.borracha?'borracha':'pintado'));
     return materiais.get(id);
   }
   const parte=(p,n,geom,x,y,z,sx,sy,sz,m)=>{
     const o=new T.Mesh(geom,m);o.name=n;o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o;
   };
-  const caixa=(p,n,x,y,z,w,h,d,c,k)=>parte(p,n,cube,x,y,z,w,h,d,material(c,k));
-  const cily=(p,n,x,y,z,r,h,c,k,geo=cyl)=>parte(p,n,geo,x,y,z,r,h,r,material(c,k));
+  const caixa=(p,n,x,y,z,w,h,d,c,k)=>parte(p,n,caixaMaquina(w,h,d),x,y,z,w,h,d,material(c,k));
+  const cily=(p,n,x,y,z,r,h,c,k,geo=cyl)=>parte(p,n,geo===cyl?cilindroMaquina(r,h):geo,x,y,z,r,h,r,material(c,k));
   const cilx=(p,n,x,y,z,r,w,c,k,geo=cyl)=>{
     const o=cily(p,n,x,y,z,r,w,c,k,geo);o.rotation.z=Math.PI/2;return o;
   };

@@ -205,7 +205,7 @@ export class Level {
         f.forceUntil -= dt;
         lvl = f.forceLevel;
       }
-      if (this.blackout > 0) lvl = Math.min(lvl, 0.015);
+      if (this.blackout > 0 && !f.own) lvl = Math.min(lvl, 0.015); // bastões e fogo não dependem da rede
       f.cur = lvl;
       if (f.mesh && Math.abs(lvl - f.shown) > 0.01) {
         tmpColor.copy(f.emissive);
@@ -269,6 +269,22 @@ export class Level {
         else l.color.copy(f.color);
       }
     }
+  }
+
+  /** Luz solta (bastão de luz, cogumelo, marcador): usa o conjunto de luzes do nível. life = s. */
+  addGlow(x, z, { y = 0.3, color = 0x9dffb0, mul = 0.6, life = Infinity } = {}) {
+    const f = { x, z, y, ly: y, style: 'none', type: 'normal', level: 1, cur: 1, shown: 1, timer: 0, burst: 0, crackleCooldown: 0, forceUntil: 0, forceLevel: 0, color: new THREE.Color(color), emissive: new THREE.Color(0, 0, 0), intensityMul: mul, sensitive: false, dying: 0, own: true };
+    this.fixtures.push(f);
+    if (life < Infinity) {
+      let left = life;
+      this.updates.push((dt) => {
+        if (left <= 0) return;
+        left -= dt;
+        f.intensityMul = mul * Math.min(1, left / 6);
+        if (left <= 0) this.fixtures.splice(this.fixtures.indexOf(f), 1);
+      });
+    }
+    return f;
   }
 
   /** Força uma sequência de luminárias a apagar em cadeia (evento). */

@@ -6,11 +6,26 @@
 import * as THREE from 'three';
 import { game } from './context.js';
 import { camera } from './renderer.js';
+import { wallBetween } from '../engine/maze.js';
 import { ITEMS } from '../game/items.js';
 import { HUB_DOORS } from '../game/biomes.js';
+import { touchUI } from '../game/settings.js';
 
 const _fwd = new THREE.Vector3();
 const _to = new THREE.Vector3();
+
+/**
+ * Há uma parede entre a pessoa e o objeto? Só conta parede do labirinto que
+ * ainda bloqueia a visão: móveis, painéis e paredes já derrubadas não impedem.
+ * O segmento para 0,3 m antes do alvo (portas e elevadores ficam NA parede).
+ */
+function throughWall(level, a, b, d) {
+  if (d < 0.6) return false;
+  const k = (d - 0.3) / d;
+  const bx = a.x + (b.x - a.x) * k;
+  const bz = a.z + (b.z - a.z) * k;
+  return wallBetween(level.maze, a.x, a.z, bx, bz) && level.collision.segmentBlocked(a.x, a.z, bx, bz);
+}
 
 /** Interagível mais bem alinhado com a mira dentro do alcance. */
 export function findInteractable(level) {
@@ -25,8 +40,8 @@ export function findInteractable(level) {
     if (d > (it.radius || 2)) continue;
     const dot = _to.normalize().dot(_fwd);
     if (dot < (it.facing ?? 0.5)) continue;
-    const score = dot * 2 - d * 0.3 - (it.furniture ? 0.8 : 0); // móveis perdem para itens/portas/pessoas
-    if (score > bestScore) {
+    const score = dot * 2 - d * 0.3 - (it.furniture ? 0.8 : 0) + (it.pickup ? 0.15 : 0); // móveis perdem para portas/pessoas; itens ganham
+    if (score > bestScore && !throughWall(level, origin, it.position, d)) {
       bestScore = score;
       best = it;
     }
@@ -41,9 +56,15 @@ export function collectPickup(pk, level) {
   pk.model.parent?.remove(pk.model);
   audio.pickup();
   if (pk.lootId) game.flags.looted.add(pk.lootId);
-  if (pk.item === 'note') {
+  if (!pk.thrown) game.stats.add('items');
+  if (pk.item === 'lost_tape') game.tapes.collect(pk.tapeId);
+  else if (pk.item === 'note') {
     const n = pk.note;
     game.flags.notesRead.add(n.id);
+    if (n.friend) {
+      const h = (game.flags.house ||= {}); // bilhete de um amigo perdido (game/party/house.js)
+      if (!(h.hint ||= []).includes(n.friend)) h.hint.push(n.friend);
+    }
     if (n.code) {
       game.flags.codeNotes[n.id] = n;
       game.flags.knownCodes.add(n.code.door);
@@ -53,6 +74,10 @@ export function collectPickup(pk, level) {
   } else {
     const n = ITEMS[pk.item].pickup || 1; // fósforos vêm 8, munição 6…
     inventory.add(pk.item, n);
+    if (!game.flags.throwHint && ['stone', 'scrap', 'wood'].includes(pk.item)) {
+      game.flags.throwHint = true;
+      ui.toast(`${touchUI ? 'Grupo › Jogar arremessa' : 'Z joga'} pedra, sucata ou madeira: o barulho atrai entidades para longe de você.`, 7);
+    }
     ui.toast(`${n > 1 ? `${n}× ` : ''}${ITEMS[pk.item].name} guardado na mochila.`);
   }
   // Level Fun: pegar coisas pode acordar os "convidados"

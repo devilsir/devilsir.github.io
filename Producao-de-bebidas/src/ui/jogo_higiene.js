@@ -1,4 +1,4 @@
-import { h, toast } from './dom.js';
+import { dobra, h, toast } from './dom.js';
 import { ROBOS_LIMPEZA,roboLimpezaInstalado } from '../sim/robos_limpeza.js';
 import {INSUMOS_LIMPEZA,preferenciaInsumoLimpeza,definirInsumoRotinaLimpeza,estoqueInsumosLimpeza} from '../sim/residuos_setores.js';
 import {painelResiduos} from './jogo_residuos.js';
@@ -11,7 +11,7 @@ const brl = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maxim
 const reais = n => brl.format(Number(n)||0);
 const button = (titulo,onclick,attrs={}) => h('button',{type:'button',class:'bt',onclick,...attrs},titulo);
 const texto = valor => h('p',{class:'jogo-texto'},valor);
-const card = (titulo,...itens) => h('section',{class:'jogo-card'},h('h3',{},titulo),...itens);
+const card = (titulo,...itens) => h('section',{class:'jogo-card'},titulo&&h('h3',{},titulo),...itens);
 const dado = (rotulo,valor,nota) => h('div',{class:'jogo-dado'},h('span',{},rotulo),h('strong',{},valor),nota && h('small',{},nota));
 const fasesLogistica={estoque:'Retirando material na Casa de Limpeza',ida:'Levando material ao setor',lixeiras:'Esvaziando as lixeiras',volta:'Voltando à Casa de Limpeza',idaLavagem:'Levando o material à cuba',lavarUtensilios:'Lavando as ferramentas que usou',descarte:'Entregando resíduos na Casa de Limpeza',guardar:'Guardando o material'};
 const resultados = {aprovada:'Aprovada',advertencia:'Advertência',interdicao:'Interdição'};
@@ -58,20 +58,25 @@ export function painelHigiene(jogo,s) {
         button(e.automatica?'Desativar rotina':'Ativar rotina',ev=>aplicar(()=>definirLimpezaAutomatica(s,id,!e.automatica),'Não foi possível ajustar a rotina.',ev),
           {'aria-pressed':e.automatica?'true':'false','aria-label':`${e.automatica?'Desativar':'Ativar'} rotina em ${d.nome}`,'data-jogo-foco':`higiene-auto-${id}`})));
   });
+  const [lixeiras,materiais]=painelResiduos(jogo,s);
   return h('div',{class:'jogo-pilha jogo-higiene'},
-    card(h('span',{class:'menu-card-titulo'},icone('gear',20),'Limpeza e manutenção'),
-      button('Visitar a Casa de Limpeza',()=>jogo.visitar('limpeza'),{'data-jogo-foco':'visitar-casa-limpeza'}),
-      texto('A sujeira aumenta com o expediente e o uso dos equipamentos. Limpe por setor, manualmente ou com uma equipe. O tempo de limpeza avança fora deste menu.'),
+    card(null,
       h('div',{class:'jogo-indicadores'},dado('Limpeza média',`${Math.round(r.media)}%`),dado('Risco de vistoria',r.risco),
         dado('Verba disponível hoje',reais(saldo),`Gasto: ${reais(r.gasto)} de ${reais(r.verba)}`)),
-      h('div',{class:'jogo-acoes'},button('Voltar ao jogo',()=>jogo.ui.fecharModal(),{class:'bt jogo-principal'}),button('Robôs de limpeza',()=>jogo.focar('higiene-robos')),button('Lixeiras e resíduos',()=>{const sec=jogo.corpo.querySelector('[data-secao-residuos]');sec?.focus();sec?.scrollIntoView({block:'start'});}),button('Ver vistoria',()=>jogo.irTab('eventos')),button('Verba dos setores',()=>jogo.irTab('verbas')))),
-    h('section',{class:'jogo-card','data-jogo-foco':'higiene-estoque-casa',tabindex:'-1'},
-      h('h3',{},'Casa de Limpeza · estoque e coleta'),
-      h('div',{class:'jogo-indicadores'},...Object.entries(INSUMOS_LIMPEZA).map(([id,d])=>dado(d.nome,`${estoqueMateriais[id]??0} un.`)),
-        dado('Resíduos entregues',s.residuosSetores?.deposito?.total??0)),
-      button('Repor materiais',()=>jogo.focar('higiene-consumiveis')),
-      texto('Com verba e rotina automática ativa, a equipe retira os materiais aqui, limpa bancadas e equipamentos, esvazia as lixeiras e traz os resíduos de volta. Antes de guardar, lava os utensílios na cuba. Sem produto disponível, usa o kit básico.')),
-    h('section',{class:'jogo-card','data-jogo-foco':'higiene-robos',id:'higiene-robos',tabindex:'-1','aria-labelledby':'higiene-robos-titulo'},
+      texto('A sujeira aumenta com o expediente. Limpe um setor de cada vez ou deixe a rotina com a equipe.')),
+    card('Setores',h('div',{class:'jogo-higiene-setores'},...setores)),
+    dobra('higiene-equipe','Equipe e orçamento',`${r.equipe} de ${MAX_EQUIPE_LIMPEZA} pessoas`,
+      texto('Ative a rotina nos setores desejados. A equipe só assume uma tarefa se houver vaga na escala, dinheiro em caixa e verba diária disponível. Pode fazer uma limpeza manual de cada vez, sem usar a verba.'),
+      h('div',{class:'jogo-indicadores'},dado('Equipe de limpeza',`${r.equipe} / ${MAX_EQUIPE_LIMPEZA}`,`${r.disponiveis} disponível(is)`)),
+      h('form',{class:'jogo-acoes',onsubmit:ev=>{ev.preventDefault();if(verba.reportValidity())aplicar(()=>definirVerbaLimpeza(s,verba.valueAsNumber),'Informe uma verba diária válida.');}},
+        h('label',{for:'higiene-verba'},'Limite diário (R$) ',verba),
+        h('button',{type:'submit',class:'bt','data-jogo-foco':'higiene-verba-salvar'},'Salvar verba')),
+      h('div',{class:'jogo-acoes'},
+        button(`Contratar · ${reais(CUSTO_CONTRATAR_LIMPEZA)}`,ev=>aplicar(()=>contratarEquipeLimpeza(s),'Sem saldo ou vagas para contratar.',ev),
+          {disabled:r.equipe>=MAX_EQUIPE_LIMPEZA||s.caixa<CUSTO_CONTRATAR_LIMPEZA,'data-jogo-foco':'higiene-contratar'}),
+        button('Dispensar 1 funcionário',ev=>aplicar(()=>dispensarEquipeLimpeza(s),'Aguarde um funcionário ficar disponível.',ev),
+          {disabled:r.disponiveis<=0,'data-jogo-foco':'higiene-dispensar'}))),
+    dobra('higiene-robos','Robôs de limpeza',`${nRobos} de ${robos.length} instalados`,h('section',{class:'jogo-card','data-jogo-foco':'higiene-robos',id:'higiene-robos',tabindex:'-1','aria-labelledby':'higiene-robos-titulo'},
       h('h3',{id:'higiene-robos-titulo'},'Robôs de limpeza'),
       h('div',{class:'jogo-indicadores'},dado('Robôs instalados',`${nRobos} de ${robos.length}`,'Loja e Oficina dos Fermentados já vêm equipadas.')),
       texto('As outras patrulhas são compradas separadamente. Os robôs limpam o piso e recolhem resíduos leves; a equipe ainda cuida de bancadas, lixeiras e objetos maiores.'),
@@ -83,24 +88,15 @@ export function painelHigiene(jogo,s) {
             button(`Comprar • ${reais(d.custo)}`,ev=>{
               if(aplicar(()=>comprarRoboLimpeza(s,id),'Saldo insuficiente ou robô já instalado.',ev))toast('Patrulha instalada em '+d.nome+'.');
             },{disabled:!Number.isFinite(s.caixa)||s.caixa<d.custo,'aria-label':`Comprar robô para ${d.nome} por ${reais(d.custo)}`,'data-jogo-foco':foco}));
-      }))),
-    ...painelResiduos(jogo,s),
-    card('O que a vistoria representa',
-      texto('O jogo simula a retirada de resíduos, a higiene de bancadas e utensílios e a lavagem interna de máquinas fechadas quando faz sentido. Jato e calor são recursos visuais, não uma exigência para todo equipamento.'),
-      h('div',{class:'jogo-acoes'},h('a',{class:'bt',href:'https://bvsms.saude.gov.br/bvs/saudelegis/anvisa/2002/res0275_21_10_2002_rep.html',target:'_blank',rel:'noopener noreferrer'},'Anvisa · Boas práticas em alimentos'),
-        h('a',{class:'bt',href:'https://www.gov.br/pt-br/servicos/elaborar-manual-de-boas-praticas-de-fabricacao-importacao-e-exportacao-para-estabelecimentos-de-bebidas-vinhos-e-derivados-da-uva-e-do-vinho',target:'_blank',rel:'noopener noreferrer'},'MAPA · Boas práticas em bebidas'))),
-    card('Equipe e orçamento',
-      texto('Ative a rotina nos setores desejados. A equipe só assume uma tarefa se houver vaga na escala, dinheiro em caixa e verba diária disponível. Pode fazer uma limpeza manual de cada vez, sem usar a verba.'),
-      h('div',{class:'jogo-indicadores'},dado('Equipe de limpeza',`${r.equipe} / ${MAX_EQUIPE_LIMPEZA}`,`${r.disponiveis} disponível(is)`)),
-      h('form',{class:'jogo-acoes',onsubmit:ev=>{ev.preventDefault();if(verba.reportValidity())aplicar(()=>definirVerbaLimpeza(s,verba.valueAsNumber),'Informe uma verba diária válida.');}},
-        h('label',{for:'higiene-verba'},'Limite diário (R$) ',verba),
-        h('button',{type:'submit',class:'bt','data-jogo-foco':'higiene-verba-salvar'},'Salvar verba')),
-      h('div',{class:'jogo-acoes'},
-        button(`Contratar · ${reais(CUSTO_CONTRATAR_LIMPEZA)}`,ev=>aplicar(()=>contratarEquipeLimpeza(s),'Sem saldo ou vagas para contratar.',ev),
-          {disabled:r.equipe>=MAX_EQUIPE_LIMPEZA||s.caixa<CUSTO_CONTRATAR_LIMPEZA,'data-jogo-foco':'higiene-contratar'}),
-        button('Dispensar 1 funcionário',ev=>aplicar(()=>dispensarEquipeLimpeza(s),'Aguarde um funcionário ficar disponível.',ev),
-          {disabled:r.disponiveis<=0,'data-jogo-foco':'higiene-dispensar'}))),
-    card('Equipamentos e melhorias',
+      })))),
+    dobra('higiene-lixeiras','Lixeiras e resíduos',null,lixeiras),
+    dobra('higiene-materiais','Materiais e Casa de Limpeza',null,h('section',{class:'jogo-card','data-jogo-foco':'higiene-estoque-casa',tabindex:'-1'},
+      h('h3',{},'Casa de Limpeza · estoque e coleta'),
+      h('div',{class:'jogo-indicadores'},...Object.entries(INSUMOS_LIMPEZA).map(([id,d])=>dado(d.nome,`${estoqueMateriais[id]??0} un.`)),
+        dado('Resíduos entregues',s.residuosSetores?.deposito?.total??0)),
+      button('Visitar a Casa de Limpeza',()=>jogo.visitar('limpeza'),{'data-jogo-foco':'visitar-casa-limpeza'}),
+      texto('Com verba e rotina automática ativa, a equipe retira os materiais aqui, limpa bancadas e equipamentos, esvazia as lixeiras e traz os resíduos de volta. Antes de guardar, lava os utensílios na cuba. Sem produto disponível, usa o kit básico.')),materiais),
+    dobra('higiene-melhorias','Equipamentos e melhorias',null,
       h('div',{class:'jogo-catalogo-compras'},...Object.entries(UPGRADES_HIGIENE).map(([id,d])=>{
         const comprado=!!r.upgrades[id];
         return h('article',{class:'jogo-item-compra'},icone('cube',23),
@@ -108,5 +104,8 @@ export function painelHigiene(jogo,s) {
           button(comprado?'Instalado':`Comprar · ${reais(d.custo)}`,ev=>aplicar(()=>comprarUpgradeLimpeza(s,id),'Saldo insuficiente ou melhoria já instalada.',ev),
             {disabled:comprado||s.caixa<d.custo,'aria-label':comprado?`${d.nome} instalado`:`Comprar ${d.nome}`,'data-jogo-foco':`higiene-upgrade-${id}`}));
       }))),
-    card('Setores',h('div',{class:'jogo-higiene-setores'},...setores)));
+    dobra('higiene-sobre','O que a vistoria representa',null,
+      texto('O jogo simula a retirada de resíduos, a higiene de bancadas e utensílios e a lavagem interna de máquinas fechadas quando faz sentido. Jato e calor são recursos visuais, não uma exigência para todo equipamento.'),
+      h('div',{class:'jogo-acoes'},h('a',{class:'bt',href:'https://bvsms.saude.gov.br/bvs/saudelegis/anvisa/2002/res0275_21_10_2002_rep.html',target:'_blank',rel:'noopener noreferrer'},'Anvisa · Boas práticas em alimentos'),
+        h('a',{class:'bt',href:'https://www.gov.br/pt-br/servicos/elaborar-manual-de-boas-praticas-de-fabricacao-importacao-e-exportacao-para-estabelecimentos-de-bebidas-vinhos-e-derivados-da-uva-e-do-vinho',target:'_blank',rel:'noopener noreferrer'},'MAPA · Boas práticas em bebidas'))));
 }

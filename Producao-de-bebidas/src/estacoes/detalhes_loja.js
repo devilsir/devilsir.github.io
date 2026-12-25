@@ -1,5 +1,8 @@
 import * as THREE from '../../vendor/three.module.js';
 import { cilindro, grupo, torno } from '../render/kit.js';
+import { malha } from '../render/temas.js';
+import { fundirPorMaterial } from '../render/refino.js';
+import { tuboDobrado } from './acabamento_maquinas.js';
 
 const madeira = 0x654535, borda = 0xbe9662, verde = 0x254638, vinho = 0x653347;
 
@@ -7,16 +10,17 @@ const madeira = 0x654535, borda = 0xbe9662, verde = 0x254638, vinho = 0x653347;
 export function montarDetalhesLoja(loja,{add,bloco,placa}) {
   const fixos = add(loja,grupo('Arandelas da loja'),0,0,0);
   const luz = new THREE.MeshBasicMaterial({color:0xffd394,toneMapped:false});
-  const nucleo = new THREE.CylinderGeometry(.065,.067,.222,8);
+  const nucleo = new THREE.LatheGeometry([[0,-.111],[.03,-.108],[.052,-.09],[.062,-.04],[.058,.03],[.044,.085],[.02,.108],[0,.111]].map(([r,y])=>new THREE.Vector2(r,y)),26);
   for (const [lado,z] of [[-1,-3.88],[-1,3.61],[1,-3.20],[1,3.61]]) {
     const arandela = add(fixos,grupo('Arandela de bronze'),lado*5.91,2.55,z);
     arandela.rotation.y = -lado*Math.PI/2;
     bloco(arandela,.17,.39,.037,0,0,.008,'latao',0x77573d);
-    bloco(arandela,.06,.045,.16,0,-.14,.104,'latao',borda);
+    add(arandela,malha(tuboDobrado([[0,-.06,.02],[0,-.06,.07],[0,-.17,.09],[0,-.17,.174],[0,-.09,.174]],.0095),'latao',borda),0,0,0);
+    add(arandela,torno([[0,0],[.05,0],[.056,.01],[.046,.018],[.03,.022],[0,.024]],'latao',borda,28),0,-.06,.027).rotation.x = Math.PI/2;
+    add(arandela,torno([[.086,-.075],[.09,-.07],[.083,.02],[.086,.12],[.1,.165],[.097,.166],[.082,.12],[.079,.02]],'vidroFosco',0xfff0d8,32),0,0,.174).castShadow = false;
     add(arandela,new THREE.Mesh(nucleo,luz),0,.038,.174);
-    for (const y of [-.084,.166]) add(arandela,cilindro(.092,.092,.022,'latao',borda,8),0,y,.174);
-    add(arandela,cilindro(.025,.108,.055,'latao',0x806145,8),0,.201,.174);
-    for (const x of [-.075,.075]) bloco(arandela,.015,.235,.016,x,.040,.203,'latao',borda);
+    for (const y of [-.084]) add(arandela,cilindro(.092,.092,.016,'latao',borda,32),0,y,.174);
+    fundirPorMaterial(arandela);
   }
 
   const painel = add(loja,grupo('Vitrine histórica: da uva à garrafa'),.90,2.36,-5.391);
@@ -31,7 +35,7 @@ export function montarDetalhesLoja(loja,{add,bloco,placa}) {
     placa(parte,.63,.104,0,-.111,.012,nome);
     return parte;
   });
-  const bagas = new THREE.SphereGeometry(.044,8,6);
+  const bagas = new THREE.SphereGeometry(.044,18,14);
   const arvore = new THREE.InstancedMesh(bagas,new THREE.MeshStandardMaterial({
     color:vinho, roughness:.46, metalness:.08,
   }),10);
@@ -51,18 +55,18 @@ export function montarDetalhesLoja(loja,{add,bloco,placa}) {
 
   const barril = add(nichos[1],grupo('Barril de carvalho'),0,.10,.134);
   const perfil = [[0,-.107],[.101,-.107],[.126,-.060],[.136,0],[.126,.060],[.101,.107],[0,.107]];
-  add(barril,torno(perfil,'madeiraClara',0xab7045,14),0,0,0);
+  add(barril,torno(perfil,'madeiraClara',0xab7045,36),0,0,0);
   for (const y of [-.078,-.026,.026,.078]) {
     const r = Math.abs(y)>.05 ? .119 : .135;
-    add(barril,cilindro(r,r,.014,'inoxEscuro',0x4c4540,14),0,y,0);
+    add(barril,cilindro(r,r,.014,'inoxEscuro',0x6a625a,36),0,y,0);
   }
   barril.rotation.set(.18,0,-.33);
 
   const garrafa = [[0,0],[.053,0],[.054,.018],[.053,.143],[.047,.166],[.021,.191],[.017,.253],[.020,.253],[.020,.269],[0,.269]];
   for (const [x,y,escala,cor] of [[-.068,-.040,1,0x3e593f],[.071,-.036,.82,0xaf754a]]) {
-    add(nichos[2],torno(garrafa,'pintura',cor,12),x,y,.121).scale.setScalar(escala);
+    add(nichos[2],torno(garrafa,'pintura',cor,30),x,y,.121).scale.setScalar(escala);
     bloco(nichos[2],.072*escala,.05*escala,.010,x,y+.088*escala,.121+.053*escala,'papel',0xefdfb8);
-    add(nichos[2],cilindro(.017,.017,.028,'latao',borda,10),x,y+.263*escala,.121).scale.setScalar(escala);
+    add(nichos[2],cilindro(.017,.017,.028,'latao',borda,22),x,y+.263*escala,.121).scale.setScalar(escala);
   }
 
   return { painel, descartar() {

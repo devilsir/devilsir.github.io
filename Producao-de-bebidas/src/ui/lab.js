@@ -1,11 +1,11 @@
 // Controlador da experiência 3D interativa do laboratório:
 // - Overlays flutuantes no 3D: tooltip vivo de peça/botão, item "na mão", barra de estações da bancada e resultado flutuante;
 // - Painel esquerdo limpo (3D-first): amostra ativa, guia contextual curto, vista ampliada/ocular e ações em lista recolhidas para acessibilidade.
-import { h, limpar, toast } from './dom.js';
+import { movimentoReduzido } from '../render/movimento.js';
+import { h, limpar, toast, virgula } from './dom.js';
 import { icone } from './icones.js';
 import { testeIodo, testeCO2 } from '../sim/instruments.js';
 import { round } from '../sim/chem.js';
-import { fmtH } from '../rotas/comum.js';
 import { INSTR, metaInstrumento, instrumentosParaEnsaio } from './lab_catalogo.js';
 import { desenharVistaInstrumento } from './lab_vistas.js';
 import { abrirOcularNeubauer } from './neubauer.js';
@@ -14,6 +14,7 @@ import { controlesPrimeiraPessoa } from './controle_primeira_pessoa.js';
 import { LISTA_CEPAS, CONTAMINANTES } from '../sim/leveduras.js';
 import { ACOES_HIGIENE, estadoHigiene, executarHigiene } from '../sim/higiene.js';
 import { marcarPasso } from './tutorial.js';
+import { passoAtual } from './passos.js';
 import { alvoPassoLab, proximoPassoLab } from './tutorial_lab.js';
 
 const ESTACOES_DOCK = [
@@ -71,7 +72,9 @@ export class Lab {
   amostra() { return this.app.amostras.find((a) => a.id === this.amostraId) || null; }
   amostrasVisiveis() {
     const app = this.app;
-    if (app.rotaMod?.id !== 'vinho' || app.etapa?.id !== 'vinhedo') return app.amostras;
+    // Na aula, só as amostras do lote em estudo; as de outros lotes confundem.
+    const doLote = (a) => a.lotId === app.lote.id || a.lotId.startsWith(`${app.lote.id}-`);
+    if (app.rotaMod?.id !== 'vinho' || app.etapa?.id !== 'vinhedo') return app.modo === 'guiado' && app.lote ? app.amostras.filter(doLote) : app.amostras;
     const inicioSemana = app.estado.dados.ultimaVisita;
     return app.amostras.filter((a) => a.lotId === app.lote.id && a.etapaId === 'vinhedo' && a.t >= inicioSemana);
   }
@@ -84,7 +87,7 @@ export class Lab {
     this.trilhoDock = h('div',{id:'labDockOpcoes',class:'lab-dock-trilho'});
     const navegar = (direcao,rotulo) => h('button',{type:'button',class:'dock3d-seta','aria-label':rotulo,'aria-controls':this.trilhoDock.id,
       onclick:() => this.trilhoDock.scrollBy({left:direcao*Math.max(100,this.trilhoDock.clientWidth-48),
-        behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})},
+        behavior:movimentoReduzido() ? 'instant' : 'smooth'})},
       icone(direcao < 0 ? 'chevLeft' : 'chevRight',15));
     this.dockAnterior = navegar(-1,'Mostrar estações anteriores');
     this.dockProximo = navegar(1,'Mostrar próximas estações');
@@ -480,7 +483,7 @@ export class Lab {
                 this.pendente = null;
                 this.render();
               }
-              if (selecionarInstr && this.app.modo === 'guiado') this.atualizarPassoGuiado(true);
+              if (selecionarInstr && this.app.guiaAtivo) this.atualizarPassoGuiado(true);
               this.renderDock3D();
             },
           },
@@ -533,7 +536,7 @@ export class Lab {
         h('span', { class: 'lab-res3d-tag' }, ref ? 'Referência' : 'Leitura obtida'),
         h('button', { type: 'button', class: 'lab-res3d-fechar', 'aria-label': 'Fechar leitura', onclick: () => { this.pendente = null; this.renderRes(); this.renderResFlutuante(); } }, '×'),
       ),
-      h('div', { class: 'lab-res3d-val' }, r.texto),
+      h('div', { class: 'lab-res3d-val' }, virgula(r.texto)),
       r.calculo ? h('div', { class: 'lab-res3d-calc' }, r.calculo) : '',
       mostraDiag && r.erros?.length
         ? h('div', { class: 'lab-res3d-diag erro' }, '✖ ', r.erros.join('; '))
@@ -823,7 +826,7 @@ export class Lab {
         ),
       );
     }
-    if (mostraDica && dica) {
+    if (mostraDica && dica && !this.app.guiaAtivo) {
       this.guiaBox.append(h('div', { class: 'lab-guia-txt' }, icone('bulb', 14), h('span', {}, dica)));
     } else if (!mostraDica) {
       this.guiaBox.append(h('div', { class: 'fonte', style: { marginTop: '4px' } }, 'Modo desafio: opere os botões, vidrarias e reagentes diretamente no 3D.'));
@@ -833,7 +836,7 @@ export class Lab {
     }
     if (mostraDica && acao) {
       const bt = h('button', { type: 'button', class: 'bt mini', onclick: acao[1] }, acao[0]);
-      marcarPasso(bt, this.app.modo === 'guiado' && digital && !this.pendente?.tipo);
+      marcarPasso(bt, this.app.guiaAtivo && digital && !this.pendente?.tipo);
       this.guiaBox.append(bt);
     }
   }
@@ -841,7 +844,7 @@ export class Lab {
   atualizarPassoGuiado(forcarCamera = false) {
     const box = this.passoGuiadoBox;
     if (!box) return;
-    const ativo = this.app.modo === 'guiado';
+    const ativo = this.app.guiaAtivo;
     const a = this.amostra();
     const r = this.pendente;
     const registrado = this.analiseGuiadaRegistrada?.id === a?.id && this.analiseGuiadaRegistrada?.instr === this.instr;
@@ -861,9 +864,12 @@ export class Lab {
         ? this.app.amostras.find(s => s.lotId === a.lotId && s.t === a.t && s.etapaId === 'vinhedo'
           && !this.app.ensaiosDe({ ponto: s.ponto, tipo: 'brix' }).some(e => e.amostraId === s.id && e.resultado.valido))
         : null;
-      texto = outra ? `Leitura registrada. Selecione ${outra.id} para medir a próxima parcela.` : 'Leitura registrada. Volte à estação para continuar o guia.';
-      nome = outra ? `Selecionar ${outra.id}` : 'Retomar a etapa';
-      executar = outra ? () => { this.selecionar(outra.id); this.render(); } : () => this.app.voltarFabrica();
+      const seguinte = this.app.etapa?.id === 'vinhedo' ? null : passoAtual(this.app);
+      texto = outra ? `Falta medir a próxima: ${outra.pontoLabel}.` : seguinte?.instr ? `Já que você está aqui, meça também ${seguinte.alvo}.` : 'Tudo medido. Volte à estação para continuar.';
+      nome = outra || seguinte?.instr ? 'Medir a próxima' : 'Voltar à estação';
+      executar = outra ? () => { this.selecionar(outra.id); this.render(); }
+        : seguinte?.instr ? () => { this.instr = seguinte.instr; this.selecionar(seguinte.amostra); this.render(); this.focar(); this.atualizarPassoGuiado(true); }
+          : () => this.app.voltarFabrica();
     } else if (ativo) {
       passo = proximoPassoLab(this.instr, this.I, a, { vinho: this.app.rotaMod?.id === 'vinho', agitado: this.agitado });
       if (passo) {
@@ -890,22 +896,20 @@ export class Lab {
     const camera = est?.cameras?.[passo ? this.instr : 'amostras'];
     if (this.app.local === 'lab') motor.destacarGuia(alvo ?? null,{camera,forcar:forcarCamera});
     box.hidden = !texto;
+    this.app.uiEtiqueta?.definir(ativo && texto ? { texto } : null, { fazer: nome ? executar : null, rotulo: nome && nome.length < 26 ? nome : 'Fazer' });
     const chave = `${texto ?? ''}|${nome ?? ''}|${a?.id ?? ''}|${this.instr}|${alvo?.id ?? ''}`;
     if (box.dataset.chave === chave) return;
     box.dataset.chave = chave;
     limpar(box);
     if (!texto) return;
-    box.append(h('div', { class: 'guia-proximo', role: 'status' }, h('strong', {}, 'Agora'), h('span', {}, texto),
-      alvo && h('button',{class:'bt mini',type:'button',onclick:() => {
-        est?.explorador?.alternar(false,{focar:false});
-        motor.destacarGuia(alvo,{camera,forcar:true});
-        this.app.jogo?.ui.abaMovel('cena');
-      }},'Ver no 3D')));
-    if (nome) {
-      const bt = h('button', { class: 'bt', type: 'button', onclick: executar }, nome);
-      marcarPasso(bt);
-      box.append(bt);
-    }
+    box.append(h('p', { class: 'agora-rotulo' }, registrado ? 'Leitura registrada' : 'Agora'), h('p', { class: 'agora-texto', role: 'status' }, texto),
+      h('div', { class: 'agora-acoes' },
+        nome && h('button', { class: 'bt destaque', type: 'button', onclick: executar }, nome),
+        alvo && h('button', { class: nome ? 'elo' : 'bt', type: 'button', onclick: () => {
+          est?.explorador?.alternar(false, { focar: false });
+          motor.destacarGuia(alvo, { camera, forcar: true });
+          this.app.jogo?.ui.abaMovel('cena');
+        } }, 'Ver no 3D')));
   }
 
   // ---------------- Renderização do Painel Esquerdo (compacto, 3D-first) ----------------
@@ -931,7 +935,7 @@ export class Lab {
       h(
         'div',
         { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '4px' } },
-        h('div', { class: 'eyebrow', style: { marginBottom: 0 } }, icone('flask', 12), 'Bancada 3D interativa'),
+        h('div', { class: 'eyebrow', style: { marginBottom: 0 } }, icone('flask', 12), 'Bancada 3D'),
         h('button', { type: 'button', class: 'bt mini sutil', onclick: () => app.voltarFabrica() }, icone('arrowLeft', 13), 'Estação'),
       ),
       h('h2', {}, 'Laboratório'),
@@ -951,11 +955,11 @@ export class Lab {
       const sel = h(
         'select',
         { name: 'amostra-bancada', class: 'lab-amostra-sel', 'aria-label': 'Amostra na bancada', onchange: (e) => this.selecionar(e.target.value) },
-        ...ams.slice().reverse().map((x) => h('option', { value: x.id, selected: x.id === this.amostraId }, `${x.id} · ${x.pontoLabel} (${fmtH(x.t)}) · ${round(x.volumeML, 0)} mL`)),
+        ...ams.slice().reverse().map((x) => h('option', { value: x.id, selected: x.id === this.amostraId }, `${x.pontoLabel} · ${x.id}`)),
       );
       topo.append(
         h('div', { style: { marginTop: '6px' } }, sel),
-        a ? h('div', { class: 'fonte', style: { marginTop: '4px' } }, `Lote ${a.lotId} · resta ${round(a.volumeML, 0)} mL · ou clique no tubo na estante 3D`) : '',
+        a ? h('div', { class: 'fonte', style: { marginTop: '4px' } }, `Restam ${round(a.volumeML, 0)} mL. Os tubos na estante 3D também trocam a amostra.`) : '',
       );
     }
 
@@ -983,16 +987,19 @@ export class Lab {
         );
       }),
     );
-    corpo.append(
-      h('h3', {}, 'Ir para estação 3D', pedidos.size ? h('span', { class: 'fonte', style: { color: 'var(--cobre)', fontWeight: 600 } }, '● pedido na etapa') : ''),
+    const guiado = app.guiaAtivo;
+    if (guiado) {
+      corpo.append(h('h3', {}, metaInstrumento(this.instr)[1]), h('details', { class: 'lab-acoes-det', open: this.trocaAberta || null, ontoggle: (e) => { this.trocaAberta = e.currentTarget.open; } },
+        h('summary', {}, 'Trocar de instrumento'), abas));
+    } else corpo.append(
+      h('h3', {}, 'Instrumentos', pedidos.size ? h('span', { class: 'fonte', style: { color: 'var(--cobre)', fontWeight: 600 } }, '● pedido na etapa') : ''),
       abas,
     );
 
     // Guia visual curto do que clicar no 3D (substitui a parede de botões)
     this.guiaBox = h('div', { class: 'lab-guia3d' });
     corpo.append(this.guiaBox);
-    this.passoGuiadoBox = h('div', { class: 'guia-lab-passos', hidden: true });
-    corpo.append(this.passoGuiadoBox);
+    this.passoGuiadoBox = h('section', { class: 'agora', 'aria-label': 'Próximo passo', hidden: true });
     const energia = this.painelEnergia();
     if (energia) corpo.append(energia);
     corpo.append(this.painelHigiene());
@@ -1046,6 +1053,7 @@ export class Lab {
     );
 
     this.esq.append(topo, corpo);
+    if (guiado) this.esq.append(h('div', { class: 'painel-rodape' }, this.passoGuiadoBox));
     if (scrollAnt > 0) corpo.scrollTop = scrollAnt;
 
     this.renderGuiaEBadges();
@@ -1321,7 +1329,7 @@ export class Lab {
         'div',
         { class: 'res' },
         h('span', { class: 'eyebrow', style: { marginBottom: 0 } }, 'Leitura obtida'),
-        h('div', { class: 'res-val' }, r.texto),
+        h('div', { class: 'res-val' }, virgula(r.texto)),
         r.calculo ? h('div', { class: 'calc' }, r.calculo) : '',
         r.interferencia ? h('div', { style: { fontSize: '12.5px', color: 'var(--alerta)' } }, '⚠ ', r.interferencia) : '',
         r.sintomas?.length ? h('div', { class: 'fonte' }, 'Observado: ', r.sintomas.join(' · ')) : '',

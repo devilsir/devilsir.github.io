@@ -35,6 +35,7 @@ export class Refratometro extends InstrumentoBase {
       this.passo('amostra', 'Pingar a amostra', this.tampaAberta && !!this.amostra && !P.gotas, !this.amostra ? 'Selecione uma amostra.' : 'Abra a tampa e limpe o prisma.', { arg: 'gotas' }),
       this.passo('foco', 'Girar a ocular (foco)', true, '', { ajuste: [-0.1, 0.1] }),
       this.passo('zero', 'Parafuso de calibração (ajusta a linha)', P.conteudo === 'agua' && !this.tampaAberta, 'O zero só se ajusta com água destilada e tampa fechada.', { ajuste: [-0.2, 0.2] }),
+      this.passo('escala', `Trocar para a escala de ${this.escala[1] === 32 ? '28 a 62' : '0 a 32'} °Brix`, true),
       this.passo('ler', 'Olhar pela ocular e ler', !this.tampaAberta && P.gotas > 0, 'Coloque a gota e feche a tampa.'),
     ];
   }
@@ -89,6 +90,8 @@ export class Refratometro extends InstrumentoBase {
         }
         return this.nota(`Linha da água em ${round(leitura, 1)} °Brix.`);
       }
+      case 'escala':
+        return this.trocarEscala();
       case 'ler':
         return this.ler();
       default:

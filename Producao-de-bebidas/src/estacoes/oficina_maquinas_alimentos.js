@@ -1,4 +1,6 @@
 import * as T from '../../vendor/three.module.js';
+import { materialMaquina, caixaMaquina, cilindroMaquina } from './acabamento_maquinas.js';
+import { finalizarMaquina } from './detalhes_maquinas.js';
 
 // Geometria original, interpretando as fotos indicadas nas fichas. Os ciclos são
 // animações de jogo: os visores não representam um procedimento de produção.
@@ -17,17 +19,15 @@ const PI=Math.PI,TAU=PI*2;
 const C={inox:0xb4c3c3,escovado:0x8d9c9e,claro:0xd9e3e1,branco:0xd7dedb,grafite:0x27363a,
   borracha:0x384649,verde:0x448879,gelo:0x9fd4d3,azul:0x538e9d,ambar:0xe6b163,laranja:0xd28752,
   cobre:0xba7d43,quente:0xffa354,frio:0x79d1ef,farinha:0xeac99c,leite:0xefe6cb};
-const cxGeo=new T.BoxGeometry(1,1,1);
-const cylGeo=new T.CylinderGeometry(1,1,1,28);
 const esferaGeo=new T.SphereGeometry(1,22,14);
-const anelGeo=new T.TorusGeometry(1,.064,7,36);
+const anelGeo=new T.TorusGeometry(1,.064,10,52);
 const arredondado=(w,h,r)=>{
   const a=new T.Shape(),x=-w/2,y=-h/2;
   a.moveTo(x+r,y);a.lineTo(-x-r,y);a.quadraticCurveTo(-x,y,-x,y+r);a.lineTo(-x,-y-r);
   a.quadraticCurveTo(-x,-y,-x-r,-y);a.lineTo(x+r,-y);a.quadraticCurveTo(x,-y,x,-y-r);
   a.lineTo(x,y+r);a.quadraticCurveTo(x,y,x+r,y);a.closePath();return a;
 };
-const cuboTampo=(w,h,d,r)=>new T.ExtrudeGeometry(arredondado(w,h,r),{depth:d,steps:1,bevelEnabled:false,curveSegments:5}).translate(0,0,-d/2);
+const cuboTampo=(w,h,d,r)=>{const b=Math.min(.005,d*.2,w*.12,h*.12);return new T.ExtrudeGeometry(arredondado(w,h,r),{depth:d-2*b,steps:1,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelOffset:-b,bevelSegments:2,curveSegments:8}).translate(0,0,-d/2+b);};
 
 export function criarMaquinaOficinaAlimentos(id) {
   const ficha=MAQUINAS_OFICINA_ALIMENTOS.find(m=>m.id===id);
@@ -37,11 +37,7 @@ export function criarMaquinaOficinaAlimentos(id) {
   const paineis=[];
   function mat(c,modo='inox'){
     const k=c+':'+modo;
-    if(!cache.has(k)){
-      const vidro=modo==='vidro';
-      cache.set(k,new T.MeshStandardMaterial({color:c,roughness:vidro?.19:modo==='inox'?.34:.63,metalness:modo==='inox'?.44:.07,
-        ...(vidro?{transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide}:modo==='luz'?{emissive:c,emissiveIntensity:.14}:modo==='parede'?{side:T.DoubleSide}:{})}));
-    }
+    if(!cache.has(k))cache.set(k,materialMaquina(c,modo==='inox'?'metal':modo,modo==='luz'?{emissiveIntensity:.14}:{}));
     return cache.get(k);
   }
   const grupo=(p,n,x=0,y=0,z=0)=>{
@@ -51,8 +47,8 @@ export function criarMaquinaOficinaAlimentos(id) {
     const o=new T.Mesh(geo,c?.isMaterial?c:mat(c,modo));
     o.name=n;o.position.set(x,y,z);o.scale.set(w,h,d);p.add(o);return o;
   };
-  const cx=(p,n,x,y,z,w,h,d,c,modo)=>malha(p,n,cxGeo,x,y,z,w,h,d,c,modo);
-  const cil=(p,n,x,y,z,r,h,c,modo)=>malha(p,n,cylGeo,x,y,z,r,h,r,c,modo);
+  const cx=(p,n,x,y,z,w,h,d,c,modo)=>malha(p,n,caixaMaquina(w,h,d),x,y,z,w,h,d,c,modo);
+  const cil=(p,n,x,y,z,r,h,c,modo)=>malha(p,n,cilindroMaquina(r,h),x,y,z,r,h,r,c,modo);
   const esfera=(p,n,x,y,z,w,h,d,c,modo)=>malha(p,n,esferaGeo,x,y,z,w,h,d,c,modo);
   const inox=(p,n,x,y,z,w,h,d,c=C.inox,r=.034)=>malha(p,n,cuboTampo(w,h,d,r),x,y,z,1,1,1,c);
   function eixo(p,n,x,y,z,r,l,dir='x',c=C.claro){
@@ -70,7 +66,7 @@ export function criarMaquinaOficinaAlimentos(id) {
   function caminho(p,n,pontos,r,c,modo='inox'){
     const v=pontos.map(a=>new T.Vector3(...a));
     const curve=new T.CatmullRomCurve3(v,false,'centripetal');
-    return {o:malha(p,n,new T.TubeGeometry(curve,Math.max(10,v.length*6),r,7,false),0,0,0,1,1,1,c,modo),curve};
+    return {o:malha(p,n,new T.TubeGeometry(curve,Math.max(14,v.length*8),r,12,false),0,0,0,1,1,1,c,modo),curve};
   }
   function parafuso(p,x,y,z,dir='z',r=.009){
     eixo(p,'Parafuso sextavado',x,y,z,r,.012,dir,C.escovado);
@@ -694,6 +690,6 @@ export function criarMaquinaOficinaAlimentos(id) {
     for(const desenhar of paineis)desenhar(t,e);
   }
   atualizar();
-  return {g,atualizar};
+  return finalizarMaquina(id,g,atualizar);
 }
 

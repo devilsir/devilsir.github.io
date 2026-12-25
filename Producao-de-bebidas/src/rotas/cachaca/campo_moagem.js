@@ -70,7 +70,7 @@ export const etapaCanavial = {
     return {
       ambiente: 'campo',
       extras: [{ obj, maquina: maq }],
-      pontos: [0, 1, 2].map((i) => ponto(`talhao-${i}`, `Caldo de colmos do talhão ${i + 1}`, () => ({ ...PROPS_AGUA, brix: brixCampo(dados.dias, opcoes.variedade, i), pH: 5.5, taMeqL: 18, naoFermentaveisGL: 28, tempC: 26, cor: CORES.caldoCana, o2mgL: 0, turbidez: 30 }), { volumeML: 50 })),
+      pontos: [0, 1, 2].map((i) => ponto(`talhao-${i}`, `Caldo de colmos do talhão ${i + 1}`, () => ({ ...PROPS_AGUA, brix: brixCampo(dados.dias, opcoes.variedade, i), pH: 5.5, taMeqL: 18, naoFermentaveisGL: 28, tempC: 26, cor: CORES.caldoCana, o2mgL: 0, turbidez: 30 }), { volumeML: 50, obj: obj.getObjectByName(`Talhão ${i + 1}`) })),
       tempo: { titulo: 'Avançar no calendário', botoes: [24 * 7, 24 * 15] },
       avancar(h) { dados.dias += h / 24; dados.ultimaVisita = app.tSim + h + 0.001; },
       camera: { alvo: { x: 0, y: 1.2, z: 0.4 }, raio: 19.5, theta: 0.16, phi: 1.05 },
@@ -147,6 +147,7 @@ export const etapaMoagemCana = {
       pontos: [pontoVaso(cel, 'caixa', 'caldo-bruto', 'Caldo bruto (caixa da moenda)')],
       camera: { alvo: { x: -1.45, y: 0.9, z: 0.32 }, raio: 5.6, theta: 0.6, phi: 1.1 },
       ativo: () => st.ligada,
+      guia: () => ({ kgRest: st.kgRest }),
       passo(dtMin) {
         if (!(st.ligada && st.alimentando && st.kgRest > 0)) return;
         const kg = Math.min(st.kgRest, 25 * dtMin);

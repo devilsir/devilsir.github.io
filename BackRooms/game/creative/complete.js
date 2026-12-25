@@ -10,6 +10,7 @@ import { BIOMES } from '../biomes.js';
 import { ITEMS } from '../items.js';
 import { FACTION_IDS } from '../factions/data.js';
 import { FURNITURE_MODES } from '../furniture/index.js';
+import { DIFFICULTIES } from '../difficulty.js';
 import { COMMANDS, ALIASES, ENTITY_TYPES, EVENTS } from './commands.js';
 
 const biomes = () => Object.keys(BIOMES);
@@ -45,7 +46,9 @@ const ARGS = {
   relacao: (a) => (a.length < 2 ? factions() : []),
   som: (a, g) => (a.length === 0 ? g.audio.sampleKeys?.() || [] : []),
   salvar: (a) => (a.length === 0 ? slots() : []),
-  carregar: (a) => (a.length === 0 ? slots() : []),
+  carregar: (a) => (a.length === 0 ? [...slots(), 'auto'] : []),
+  dificuldade: (a) => (a.length === 0 ? Object.keys(DIFFICULTIES) : []),
+  fitas: (a) => (a.length === 0 ? ['todas', 'zerar'] : []),
   controlar: (a, g) => (a.length === 0 ? g.party.members.map((m) => m.char.name.toLowerCase()) : []),
   grupo: (a) => (a.length === 0 ? ['seguir', 'esperar'] : []),
   jerry: (a) => (a.length === 0 ? ['aqui', 'voando', 'domar', 'seguir', 'controlar', 'voltar', 'soltar', 'sumir', 'info'] : []),

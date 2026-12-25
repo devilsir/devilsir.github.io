@@ -17,7 +17,8 @@ import { FACTIONS, LOYALTY } from '../factions/data.js';
 import { makeController } from '../factions/behavior.js';
 import { createNPC } from '../npc/index.js';
 import { clearFear } from '../npc/fear.js';
-import { npcKey, remember, friendshipLine } from '../factions/friendship.js';
+import { npcKey, remember } from '../factions/friendship.js';
+import { YES, NO, REPLY } from '../npc/lines.js';
 import { ITEMS } from '../items.js';
 
 /** Máximo de companheiros além de quem você controla. */
@@ -28,11 +29,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Pode convidar? { ok, why } */
 export function canRecruit(game, npc) {
   const F = FACTIONS[npc.faction];
-  if (!F || npc.kind === 'captain' || npc.dead || npc.leaving) return { ok: false, why: 'Não dá.' };
+  if (!F || npc.kind === 'captain' || npc.dead || npc.leaving) return { ok: false, why: '(Não dá.)' };
   if (F.recruitable === false) return { ok: false, why: `${npc.name} sorri sem piscar. "Eu já tenho um grupo. Eu tenho Jerry."` };
-  if (game.party.members.length >= MAX_PARTY) return { ok: false, why: `Seu grupo já tem gente demais (${MAX_PARTY}). Dispense alguém antes.` };
-  if (game.factions.hostileToPlayer(npc.faction)) return { ok: false, why: `${npc.name} cospe no chão. "Com você? Nunca."` };
-  if (game.factions.npcAffinity(npcKey(npc)) < -20) return { ok: false, why: `"Depois do que você fez? Esquece."` };
+  if (game.party.members.length >= MAX_PARTY) return { ok: false, why: `${REPLY.crowded}\n\n(Máximo: ${MAX_PARTY}. Dispense alguém antes.)` };
+  if (game.factions.hostileToPlayer(npc.faction)) return { ok: false, why: REPLY.never };
+  if (game.factions.npcAffinity(npcKey(npc)) < -20) return { ok: false, why: REPLY.grudge };
   return { ok: true };
 }
 
@@ -54,35 +55,18 @@ export function recruitChance(game, npc, bonus = 0) {
 
 const pct = (c) => `${Math.round(c * 100)}%`;
 
-const YES = {
-  meg: '"Ordens são ordens… mas lá fora quem morre é gente. Tô contigo."',
-  bntg: '"Negócio fechado. Sócio, não empregado, entendeu?"',
-  errantes: '"Andar sozinho cansa. Bora."',
-  culto: '"O zumbido me disse que você viria. Eu vou."',
-  saqueadores: '"Cansei desses canos. Mas se me trair, já era."',
-  independentes: '"Sério? Eu… eu adoraria. Obrigado!"',
-};
-const NO = {
-  meg: '"Não abandono meu posto. Mas valeu a consideração."',
-  bntg: '"Sem chance. Meus clientes precisam de mim."',
-  errantes: '"Ainda não. Talvez no próximo corredor."',
-  culto: '"Minha família é o Culto. Vá em paz."',
-  saqueadores: '"Ha! Tu não paga o suficiente."',
-  independentes: '"Não te conheço direito ainda… quem sabe depois."',
-};
 
 /** Opção "Chamar para o grupo" (entra no diálogo de NPCs). */
 export function recruitOption(npc, back) {
   const g = npc.game;
   const check = canRecruit(g, npc);
-  const label = check.ok ? `Chamar ${npc.name} para o seu grupo (${pct(recruitChance(g, npc))})` : `Chamar ${npc.name} para o seu grupo`;
   return {
-    label,
+    label: check.ok ? `Quer vir com a gente? (${pct(recruitChance(g, npc))})` : 'Quer vir com a gente?',
     run: () => {
       remember(g, npc);
-      if (!check.ok) return { text: check.why, options: [back] };
+      if (!check.ok) return { text: check.why, mood: 'no', options: [back] };
       const now = g.time?.() ?? 0;
-      if (npc._recruitAt !== undefined && now - npc._recruitAt < RETRY) return { text: `"Já te respondi. Me dá um tempo."`, options: [back] };
+      if (npc._recruitAt !== undefined && now - npc._recruitAt < RETRY) return { text: REPLY.already, mood: 'no', options: [back] };
       const F = FACTIONS[npc.faction];
       const warn = F.neutral ? '' : `\n\n(Tirar alguém de ${F.name} custa reputação com eles${g.factions.stance(npc.faction).id === 'ally' ? ', mesmo sendo aliados' : ''}. Se outros membros virem, pior.)`;
       const tryIt = (bonus, pay) => () => {
@@ -90,16 +74,16 @@ export function recruitOption(npc, back) {
         npc._recruitAt = now;
         if (Math.random() < recruitChance(g, npc, bonus)) {
           recruitNPC(g, npc);
-          return { text: `${YES[npc.faction] || YES.independentes}\n\n${npc.name} entrou no seu grupo.`, options: [{ label: 'Bem-vindo(a).', run: () => null }] };
+          return { text: `${YES[npc.faction] || YES.independentes}\n\n(${npc.name} entrou no seu grupo.)`, mood: 'yes', options: [{ label: 'Bom te ver.', run: () => null }] };
         }
         g.factions.addAffinity(npcKey(npc), -4);
-        return { text: NO[npc.faction] || NO.independentes, options: [back] };
+        return { text: NO[npc.faction] || NO.independentes, mood: 'no', options: [back] };
       };
-      const opts = [{ label: `Só convidar (${pct(recruitChance(g, npc))})`, run: tryIt(0) }];
-      if (g.inventory.has('almond_water')) opts.push({ label: `Oferecer 1× ${ITEMS.almond_water.name} (${pct(recruitChance(g, npc, 0.2))})`, run: tryIt(0.2, () => g.inventory.remove('almond_water')) });
-      if (g.economy.canPay(40)) opts.push({ label: `Oferecer 40 cr (${pct(recruitChance(g, npc, 0.15))})`, run: tryIt(0.15, () => g.economy.pay(40)) });
+      const opts = [{ label: `Só convidar (${pct(recruitChance(g, npc))})`, say: 'Vem com a gente.', tone: 'join', run: tryIt(0) }];
+      if (g.inventory.has('almond_water')) opts.push({ label: `Oferecer 1× ${ITEMS.almond_water.name} (${pct(recruitChance(g, npc, 0.2))})`, say: 'Toma, é seu.', tone: 'gift', run: tryIt(0.2, () => g.inventory.remove('almond_water')) });
+      if (g.economy.canPay(40)) opts.push({ label: `Oferecer 40 cr (${pct(recruitChance(g, npc, 0.15))})`, say: 'Toma, é seu.', tone: 'trade', run: tryIt(0.15, () => g.economy.pay(40)) });
       opts.push(back);
-      return { text: `"Entrar no seu grupo?" ${npc.name} pensa.\n${friendshipLine(g, npc)}${warn}`, options: opts };
+      return { text: `${REPLY.askJoin}${warn}`, options: opts };
     },
   };
 }
@@ -181,12 +165,4 @@ export function releaseCompanion(game, comp, faction = 'independentes', role = '
   return spawnPersonNPC(game, level, { faction, name: comp.char.name, avatar: comp.char.model, x: comp.pos.x, z: comp.pos.z, yaw: comp.yaw, key: comp.char.id, role });
 }
 
-/** Falas soltas dos recrutados (pelo grupo de origem). */
-export const RECRUIT_CHAT = {
-  meg: ['Mantém o grupo junto e a luz acesa. Regra número um.', 'Se eu disser "corre", não pergunta por quê.'],
-  bntg: ['Achei três pilhas ontem. Uma é sua, as outras a gente negocia.', 'Tô de olho em tudo que dá pra vender por aqui.'],
-  errantes: ['Esse corredor eu já vi. Ou vi um igualzinho.', 'Bom andar com gente de novo.'],
-  culto: ['Você ouve o zumbido mudar de tom? Eu ouço.', 'Saí do Culto, mas as lâmpadas ainda falam comigo.'],
-  saqueadores: ['Se alguém mexer contigo, chama que eu resolvo.', 'Os caras do cano devem estar me caçando agora. Valeu a pena.'],
-  independentes: ['Obrigado por me deixar vir junto. Sério.', 'Eu não sabia mais quanto tempo aguentava sozinho.'],
-};
+

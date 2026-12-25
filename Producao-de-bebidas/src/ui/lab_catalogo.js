@@ -36,3 +36,6 @@ export function instrumentosParaEnsaio(ensaio = '', descricao = '') {
   if (txt.includes('espectr') || txt.includes('od600') || txt.includes('edx') || txt.includes('cobre')) out.push('espectro');
   return [...new Set(out)];
 }
+
+/** Nome de cada ensaio no meio de uma frase. */
+export const NOME_ENSAIO = { brix: 'o °Brix', pH: 'o pH', 'teor alcoólico': 'o teor alcoólico', 'acidez titulável': 'a acidez titulável', 'acidez volátil': 'a acidez volátil', densidade: 'a densidade', iodo: 'o amido com iodo', CO2: 'o CO₂' };

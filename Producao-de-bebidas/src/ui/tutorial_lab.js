@@ -42,7 +42,8 @@ export function proximoPassoLab(k, I, a, { vinho, agitado } = {}) {
         return medir ? passo('amostra', 'Pingue a amostra selecionada no prisma.') : passo('agua', 'Pingue água destilada para acertar o zero.');
       }
       if (!gotaCerta) return passo('tampa', 'Abra a tampa do prisma.');
-      if (!medir) return passo(r.offset > 0 ? 'zero:-' : 'zero:+', `Ajuste o parafuso. Faltam ${Math.abs(r.offset).toFixed(1)} °Brix para chegar a 0,0.`);
+      if (r.imagem().fora || (!medir && r.escala[0] > 0)) return passo('escala', r.escala[0] > 0 ? 'Volte para a escala de 0 a 32 °Brix.' : 'A linha passou do fim da escala. Troque para a de 28 a 62 °Brix.');
+      if (!medir) return passo(r.offset > 0 ? 'zero:-' : 'zero:+', `Ajuste o parafuso. Faltam ${Math.abs(r.offset).toFixed(1).replace('.', ',')} °Brix para chegar a 0,0.`);
       if (!r.nitido) return passo(r.foco < .8 ? 'foco:+' : 'foco:-', 'Ajuste a ocular até a linha ficar nítida.');
       return passo('ler', 'Leia o °Brix na ocular.');
     }

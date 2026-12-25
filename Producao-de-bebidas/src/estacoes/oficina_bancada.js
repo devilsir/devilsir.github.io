@@ -1,19 +1,23 @@
 import * as T from '../../vendor/three.module.js';
+import { refinarGeometria } from '../render/refino.js';
+import { malha } from '../render/temas.js';
+import { materialMaquina } from './acabamento_maquinas.js';
+import { refinarModelo } from './detalhes_maquinas.js';
 
 const mat=(color,metalness=0,roughness=.6)=>new T.MeshStandardMaterial({color,metalness,roughness});
 const ease=(p,a,b)=>T.MathUtils.smoothstep(p,a,b);
 
 export function criarBancadaMontagem(){
   const g=new T.Group();g.name='Bancada fria de sanduíches';
-  const inox=mat(0xb8ccce,.48,.35),cinza=mat(0x3a5457,.36,.47),preto=mat(0x273536),
-    papel=mat(0xebd3a2),madeira=mat(0x9b6138),pao=mat(0xc5864a),miolo=mat(0xe9c588),
-    queijo=mat(0xeebd56),folha=mat(0x649447),picles=mat(0x98b65c),azul=mat(0x537a83);
+  const m=(cor,tipo)=>materialMaquina(cor,tipo),inox=m(0xc6d4d6,'metal'),cinza=m(0x3a5457,'pintado'),preto=m(0x273536,'borracha'),
+    papel=m(0xebd3a2,'alimento'),madeira=malha(new T.BoxGeometry(.01,.01,.01),'madeiraClara').material,pao=m(0xc5864a,'alimento'),miolo=m(0xe9c588,'alimento'),
+    queijo=m(0xeebd56,'alimento'),folha=m(0x649447,'alimento'),picles=m(0x98b65c,'alimento'),azul=m(0x537a83,'pintado');
   const b=(pai,n,w,h,d,x,y,z,m)=>{
-    const o=new T.Mesh(new T.BoxGeometry(w,h,d),m); o.name=n;o.position.set(x,y,z);
-    o.userData.descartarMaterial=true;pai.add(o);return o;
+    const o=new T.Mesh(refinarGeometria(new T.BoxGeometry(w,h,d),m===madeira?'madeiraClara':'inox'),m); o.name=n;o.position.set(x,y,z);
+    if(m!==madeira)o.userData.descartarMaterial=true;pai.add(o);return o;
   };
   const disco=(pai,n,r,h,x,y,z,m,nseg=16)=>{
-    const o=new T.Mesh(new T.CylinderGeometry(r,r,h,nseg),m);o.name=n;o.position.set(x,y,z);
+    const o=new T.Mesh(refinarGeometria(new T.CylinderGeometry(r,r,h,Math.max(nseg,20)),'inox'),m);o.name=n;o.position.set(x,y,z);
     o.userData.descartarMaterial=true;pai.add(o);return o;
   };
   const grupo=(n,x,y,z)=>{const p=new T.Group();p.name=n;p.position.set(x,y,z);g.add(p);return p;};
@@ -86,5 +90,6 @@ export function criarBancadaMontagem(){
     luz.visible=ativo;
   }
   atualizar(0,false);
+  refinarModelo('bancada-sanduiche',g,(_v,t,ativo)=>atualizar(t,ativo),[botao]);
   return {g,botao,atualizar};
 }

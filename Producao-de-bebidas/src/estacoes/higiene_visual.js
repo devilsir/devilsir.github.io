@@ -273,12 +273,11 @@ export function montarHigieneVisual(raiz, {locais=[],simulacao}={}){
             const usar=fase==='lavagem'&&!baia?(passada<.49?(setor==='farmacia'||setor==='lab'?'escova':'pano'):(setor==='praca'||setor==='loja'?'vassoura':'esfregao')):null;
             const caboComprido=usar==='vassoura'||usar==='esfregao';
             const gesto=fase==='preparo'?'examinar':fase==='conferencia'?'assentir':caboComprido?'varrer':'limpar';
-            item.npc.animar(anim,0,false,{gesto,acaoProgresso:passada});
+            // O cabo da vassoura inclina no mesmo compasso (4,7 rad/s) do corpo.
+            item.npc.animar(anim,0,false,{gesto,acaoProgresso:gesto==='varrer'?t*4.7/(Math.PI*2)%1:gesto==='limpar'?t/1.8%1:undefined});
             for(const chave of ['vassoura','esfregao','escova']){
               if(item.modelo[chave])item.modelo[chave].visible=chave!==usar;
             }
-            // O modelo leve do NPC tem a frente em +Z; a malha detalhada mira -Z.
-            if(baia&&fase==='lavagem'&&!item.npc.maoDireita)item.npc.raiz.rotation.y=(p.giro??0)+Math.PI;
             const mao=item.npc.ancoraMaoDireita;
             for(const [chave,obj] of Object.entries(item.ferramentas)){
               obj.visible=!!mao&&chave===usar;

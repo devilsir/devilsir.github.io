@@ -1,0 +1,157 @@
+/* Aula guiada e exploração livre: cartão do passo atual, mapa da rota, lista de etapas e o modo Assistir. */
+
+/* ---------- Mapa da rota ---------- */
+.mapa-trilha { gap: 0; }
+.chip { justify-content: center; gap: 8px; min-width: 29px; min-height: 29px; padding: 0; border-color: rgba(243, 232, 220, .26); background: none; }
+.chip .ic { width: 27px; height: 27px; background: none; font-size: 12.5px; }
+.chip.feita .ic { background: none; color: #a9d0a5; }
+.chip[aria-current="step"] { padding: 0 14px 0 3px; }
+.chip[aria-current="step"] .ic { width: 23px; height: 23px; }
+.chip.feita[aria-current="step"] .ic { background: #55805a; color: #fff; }
+.chip.bloq { opacity: 1; border-color: rgba(243, 232, 220, .13); color: #8d8188; }
+.chip.bloq .ic { color: #8d8188; }
+.chip-nome { overflow: hidden; max-width: 34ch; white-space: nowrap; text-overflow: ellipsis; }
+.fio { flex: 0 1 26px; min-width: 6px; height: 1px; background: rgba(243, 232, 220, .2); }
+.fio.feito { background: #a9d0a5; }
+.mapa-etapas { display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 31px; margin-left: auto; padding: 4px 11px; border: 1px solid rgba(243, 232, 220, .2); border-radius: 4px; background: none; color: #e9dfd6; font-size: 13px; cursor: pointer; }
+.mapa-etapas:hover { border-color: #dcbf8a; }
+.mapa-rota { cursor: pointer; }
+.mapa-rota:hover { border-color: #dcbf8a; }
+
+/* ---------- Cabeçalho da etapa ---------- */
+.painel-topo h2 { text-wrap: balance; }
+.etapa-dica { margin-top: 2px; font-size: 13.5px; }
+.etapa-dica summary { display: inline-flex; min-height: 28px; align-items: center; color: var(--primaria); cursor: pointer; }
+.etapa-dica p { margin: 2px 0 4px; color: var(--texto2); line-height: 1.5; }
+.livre-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.livre-acoes .bt { flex: 1 1 auto; min-height: 34px; padding-inline: 8px; white-space: nowrap; }
+.bt[aria-pressed="true"] { border-color: var(--primaria); background: var(--primaria2); color: var(--primaria); }
+
+/* ---------- Agora ---------- */
+.agora[hidden], .hud-pill[hidden] { display: none; }
+.agora { display: grid; gap: 4px; }
+.agora-rotulo { margin: 0; color: var(--primaria); font-size: 13px; font-weight: 600; }
+.agora-texto { margin: 0; color: var(--texto); font-family: var(--serifa); font-size: 19px; line-height: 1.27; font-variant-numeric: lining-nums; text-wrap: pretty; }
+.agora-porque { margin: 1px 0 0; color: var(--sutil); font-size: 13.5px; line-height: 1.45; }
+.agora-porque:empty, .agora-resta:empty { display: none; }
+.agora-resta { margin: 0; color: var(--texto2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.agora-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 9px; }
+.agora-acoes .bt { min-height: 40px; }
+.agora-acoes .bt.destaque { flex: 1 1 auto; }
+.agora[data-espera] .agora-acoes { gap: 6px; }
+.agora[data-espera] .agora-acoes .bt { flex: 1; min-height: 34px; white-space: nowrap; }
+.agora[data-espera] .agora-rotulo::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: currentColor; vertical-align: 1px; animation: pulsoHud 1.6s infinite ease-in-out; }
+.agora-pe { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 2px 14px; margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--borda); font-size: 13px; }
+.agora-medidas { flex: 1 1 150px; }
+.agora-medidas[open] { flex-basis: 100%; }
+.agora-medidas summary { min-height: 30px; padding: 5px 0; color: var(--texto2); cursor: pointer; }
+.agora-medidas .req { margin: 2px 0 6px; }
+.painel-rodape .elo { min-height: 30px; padding: 4px 0; font-size: 13px; }
+#painelEsq .elo, .modal-caixa .elo { color: var(--primaria); }
+.livre-nav { display: flex; gap: 6px; margin-top: 10px; }
+.livre-nav .bt { flex: 1 1 auto; }
+.agora + .livre-nav { padding-top: 10px; border-top: 1px solid var(--borda); }
+
+/* ---------- Etiqueta do passo na cena ---------- */
+.etiq { position: absolute; z-index: 6; top: 0; left: 0; display: flex; align-items: center; gap: 10px; max-width: min(340px, 78%); padding: 9px 10px 9px 14px; border: 1px solid rgba(255, 207, 125, .55); border-radius: 4px; background: rgba(16, 10, 14, .88); color: #fff6e6; box-shadow: 0 10px 30px rgba(0, 0, 0, .38); cursor: default; will-change: transform; }
+.etiq[hidden], .etiq-seta[hidden] { display: none; }
+.etiq::after { position: absolute; bottom: -6px; left: 50%; width: 10px; height: 10px; border: solid rgba(255, 207, 125, .55); border-width: 0 1px 1px 0; background: rgba(16, 10, 14, .95); content: ""; transform: translateX(-50%) rotate(45deg); }
+.etiq.solta::after, .etiq:has(.etiq-seta:not([hidden]))::after { display: none; }
+.etiq-texto { font-family: var(--serifa); font-size: 16.5px; line-height: 1.22; font-variant-numeric: lining-nums; text-wrap: balance; }
+.etiq-seta { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #ffcf7d; color: #2a1a10; }
+.etiq:has(.etiq-seta:not([hidden])) { cursor: pointer; }
+.etiq-acao { flex: none; }
+.etiq-bt { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 13px; border: 0; border-radius: 3px; background: #ffcf7d; color: #24150d; font-size: 14.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.etiq-bt:hover { background: #ffdca0; }
+.etiq.compacta { padding: 7px 12px; }
+.etiq.compacta .etiq-acao { display: none; }
+.etiq.compacta .etiq-texto { font-size: 15px; }
+.etiq.solta { right: 0; top: auto; bottom: 76px; width: max-content; margin-inline: auto; }
+.etiq.espera { border-color: rgba(243, 232, 220, .25); }
+
+/* ---------- Coletas ---------- */
+.coletas-det { margin-top: 12px; }
+.coletas-det summary { min-height: 34px; padding: 7px 0; color: var(--texto2); font-size: 13.5px; cursor: pointer; }
+.coleta-bt:disabled { opacity: .62; cursor: default; }
+.coleta-bt[data-situacao="igual"] .coleta-badge { background: none; color: var(--ok); }
+.coleta-bt[data-situacao="igual"] .coleta-badge::before { content: "✓ "; }
+.coleta-bt[data-situacao="vazio"] .coleta-badge { background: none; color: var(--sutil); }
+
+/* ---------- Amostras na ficha ---------- */
+.amostras, .am-leituras { margin: 0; padding: 0; list-style: none; }
+.am { padding: 10px 0; border-top: 1px solid var(--borda); }
+.am:first-child { border-top: 0; }
+.am.pedida { margin: 0 -8px; padding: 10px 12px; border: 1px solid var(--primaria); border-radius: 4px; background: var(--primaria2); }
+.am-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.am-nome { color: var(--texto); font-size: 14.5px; line-height: 1.3; }
+.am-meta { flex: none; color: var(--sutil); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.am-nada { margin: 3px 0 0; color: var(--sutil); font-size: 13px; }
+.am-leituras { margin: 5px 0 2px; }
+.am-leituras li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; padding: 2px 0; font-size: 13.5px; }
+.am-leituras span { color: var(--texto2); }
+.am-leituras strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.am-leituras em { flex-basis: 100%; color: var(--erro); font-style: normal; font-size: 12.5px; }
+.am .elo { margin-top: 2px; font-size: 13px; }
+.am .bt { margin-top: 8px; }
+.am-antigas { border-top: 1px solid var(--borda); }
+.am-antigas summary { display: flex; justify-content: space-between; min-height: 38px; align-items: center; color: var(--texto2); font-size: 13.5px; cursor: pointer; }
+
+/* ---------- Escolha de etapa ---------- */
+.lista-etapas { margin: 0; padding: 0; list-style: none; }
+.lista-etapas button { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: baseline; width: 100%; padding: 11px 4px; border: 0; border-top: 1px solid var(--borda); background: none; color: var(--texto); text-align: left; cursor: pointer; }
+.lista-etapas button:hover:not(:disabled) { background: var(--superficie-hover); }
+.lista-etapas button:disabled { opacity: .55; cursor: not-allowed; }
+.lista-etapas-n { color: var(--primaria); font-family: var(--serifa); font-size: 20px; font-variant-numeric: lining-nums; text-align: right; }
+.lista-etapas strong { display: block; font-family: var(--serifa); font-size: 19px; font-weight: 500; line-height: 1.2; }
+.lista-etapas small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; color: var(--sutil); font-size: 13.5px; line-height: 1.4; }
+.lista-etapas [aria-current] strong { color: var(--primaria); }
+.voltar-bebidas { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.escolha-titulo { margin: 2px 0 10px; color: var(--texto); font-family: var(--serifa); font-size: 30px; font-weight: 400; }
+.escolha-titulo:focus { outline: none; }
+.maquinas-atalho { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--borda); }
+.maquinas-atalho h3 { margin: 0 0 8px; }
+.maquinas-atalho > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.maquinas-atalho .bt { min-height: 34px; font-weight: 400; }
+.confirmar-texto { max-width: 58ch; margin: 0 0 18px; color: var(--texto2); font-size: 15px; }
+.fim-decisoes { display: grid; gap: 0; margin: 0 0 18px; padding: 0; list-style: none; }
+.fim-decisoes li { padding: 10px 0 10px 26px; border-top: 1px solid var(--borda); }
+.fim-decisoes li strong { position: relative; font-weight: 600; }
+.fim-decisoes li strong::before { position: absolute; left: -26px; content: "·"; }
+.fim-decisoes li[data-certo="true"] strong::before { content: "✓"; color: var(--ok); }
+.fim-decisoes li[data-certo="false"] strong::before { content: "✕"; color: var(--erro); }
+.fim-decisoes p { margin: 3px 0 0; color: var(--sutil); font-size: 13.5px; line-height: 1.45; }
+
+/* ---------- Assistir ---------- */
+.assistindo :is(#mapa, #painelEsq, #painelDir, #rodape, #tabsMovel, #cenaHud, #lupa) { display: none !important; }
+.assistindo #palco { top: 0; bottom: 0; }
+.assistindo #cena { left: 0 !important; right: 0 !important; bottom: 0 !important; transition: none; }
+.filme { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.filme::before, .filme::after { content: ""; position: absolute; left: 0; right: 0; height: 7vh; background: #050306; }
+.filme::before { top: 0; }
+.filme::after { bottom: 0; }
+.filme-legenda { position: absolute; left: 0; right: 0; bottom: 7vh; display: grid; justify-items: center; gap: 5px; padding: 90px 6% 20px; text-align: center; background: linear-gradient(to top, rgba(5, 3, 6, .9), rgba(5, 3, 6, .62) 48%, transparent); }
+.filme-texto { max-width: 34ch; margin: 0; color: #fff9ee; font-family: var(--serifa); font-size: clamp(21px, 2.9vw, 32px); line-height: 1.22; font-variant-numeric: lining-nums; text-shadow: 0 1px 4px #000, 0 0 22px rgba(5, 3, 6, .9); text-wrap: balance; }
+.filme-porque { max-width: 62ch; margin: 0; color: #e6dbd3; font-size: 15.5px; line-height: 1.45; text-shadow: 0 1px 3px #000; text-wrap: balance; }
+.filme-porque:empty, .filme-acoes:empty { display: none; }
+.filme-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; pointer-events: auto; }
+.filme-acoes .bt { min-height: 42px; }
+.filme-acoes .bt:not(.destaque) { border-color: rgba(243, 232, 220, .4); background: rgba(12, 8, 14, .7); color: #fbf3e7; }
+.filme-sair { position: absolute; top: calc(7vh + 14px); right: 18px; display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 5px 13px; border: 1px solid rgba(243, 232, 220, .24); border-radius: 4px; background: rgba(12, 8, 14, .7); color: #fbf3e7; font-size: 14.5px; cursor: pointer; pointer-events: auto; }
+.filme-sair:hover { border-color: #dcbf8a; }
+.filme-sair kbd { background: rgba(243, 232, 220, .1); border-color: rgba(243, 232, 220, .2); color: #d8cdca; font-family: inherit; }
+
+@media (max-width: 900px), (pointer: coarse) and (max-width: 1024px) and (max-height: 560px) {
+  .mapa-etapas span:not(.ic-svg) { display: none; }
+  .mapa-etapas { min-width: 38px; min-height: 38px; justify-content: center; }
+  .chip { min-width: 33px; min-height: 33px; }
+  .fio { flex-basis: 10px; }
+  .filme-sair kbd { display: none; }
+}
+/* No celular, o aviso sobe: embaixo ele cobriria os botões do cartão "Agora". */
+@media (max-width: 900px) {
+  body:not(.visita-mercado):not(.modo-jogo) #toast { top: calc(var(--mapaH, 48px) + 10px); bottom: auto; }
+}
+@media (max-width: 495px) {
+  .mapa-rota > span:nth-child(2) { display: none; }
+  .chip-nome { max-width: 17ch; }
+}

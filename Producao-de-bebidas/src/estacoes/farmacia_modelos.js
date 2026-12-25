@@ -1,6 +1,8 @@
 
 import * as T from '../../vendor/three.module.js';
 import { estadoOperacaoFarmacia } from './farmacia_operacao.js';
+import { materialMaquina, caixaMaquina, cilindroMaquina } from './acabamento_maquinas.js';
+import { refinarModelo } from './detalhes_maquinas.js';
 
 const COL={verde:0x345d55,salvia:0x729287,escuro:0x314944,aluminio:0xb4c3bc,aro:0x748e84,
   madeira:0xb08b62,marfim:0xf0e8d6,cobre:0xc29967,violaceo:0x8f8b9a};
@@ -18,35 +20,35 @@ export const COLECAO_FARMACIA_3D = Object.freeze(TIPOS.map(({nome,linha})=>Objec
 const tinta=n=>'#'+n.toString(16).padStart(6,'0');
 const grupo=(p,n,x=0,y=0,z=0)=>{const g=new T.Group();g.name=n;g.position.set(x,y,z);p.add(g);return g;};
 const SEGMENTOS_FRASCOS=20;
+const meios=new Map();
+const meioCilindro=(w,h)=>{const k=Math.round(w*2000)+','+Math.round(h*2000);if(!meios.has(k))meios.set(k,cilindroMaquina(w/2,h).clone().scale(.5,1,.5));return meios.get(k);};
 
 export function criarModelosFarmacia(){
   const formas={
     cubo:new T.BoxGeometry(1,1,1),cil:new T.CylinderGeometry(.5,.5,1,SEGMENTOS_FRASCOS),
-    esfera:new T.SphereGeometry(.5,14,10),anel:new T.TorusGeometry(.45,.050,7,28),
+    esfera:new T.SphereGeometry(.5,28,18),anel:new T.TorusGeometry(.45,.050,10,48),
     bisel:new T.CylinderGeometry(.39,.5,1,20),
   };
   const materiais=new Map();
   function material(cor,op='fosco'){
     const chave=cor+':'+op;
     if(!materiais.has(chave)){
-      const propriedades=op==='vidro'?{transparent:true,opacity:.175,roughness:.19,depthWrite:false,side:T.DoubleSide,clearcoat:.4}
-        :op==='metal'?{roughness:.31,metalness:.47}
-        :op==='led'?{emissive:cor,emissiveIntensity:.62,roughness:.41}
-        :{roughness:.68};
-      const Construtor=op==='vidro'?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
-      materiais.set(chave,new Construtor({color:cor,...propriedades}));
+      materiais.set(chave,op==='vidro'?materialMaquina(cor,'vidro',{opacity:.18}):op==='metal'?materialMaquina(cor,'metal')
+        :op==='led'?materialMaquina(cor,'luz',{emissiveIntensity:.62}):materialMaquina(cor,'pintado'));
     }
     return materiais.get(chave);
   }
   function por(g,forma,x,y,z,w,h,d,cor,op='fosco',rx=0,ry=0,rz=0){
-    const o=new T.Mesh(typeof forma==='string'?formas[forma]:forma,cor?.isMaterial?cor:material(cor,op));
+    // Caixas e cilindros saem com a quina torneada na medida real; o raio aqui é meia largura.
+    const geo=forma==='cubo'?caixaMaquina(w,h,d):forma==='cil'&&Math.abs(w-d)<1e-5?meioCilindro(w,h):typeof forma==='string'?formas[forma]:forma;
+    const o=new T.Mesh(geo,cor?.isMaterial?cor:material(cor,op));
     o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(rx,ry,rz);
     o.castShadow=false;g.add(o);return o;
   }
   const cx=(...a)=>por(a.shift(),'cubo',...a),cil=(...a)=>por(a.shift(),'cil',...a),anel=(...a)=>por(a.shift(),'anel',...a);
   function tubo(g,lista,r,cor){
     const curva=new T.CatmullRomCurve3(lista.map(p=>new T.Vector3(...p)));
-    const geo=new T.TubeGeometry(curva,18,r,6,false);
+    const geo=new T.TubeGeometry(curva,30,r,12,false);
     return por(g,geo,0,0,0,1,1,1,cor,'metal');
   }
   const instMat=new T.MeshStandardMaterial({roughness:.67});
@@ -326,7 +328,7 @@ export function criarModelosFarmacia(){
     }
     let status=null,agitador=null;
     const esp=COL.aluminio,frio=COL.aro;
-    const metalInterno=()=>new T.MeshStandardMaterial({color:frio,roughness:.38,metalness:.44,side:T.DoubleSide});
+    const metalInterno=()=>materialMaquina(0xb9c6c4,'corte');
     const janela=(pai,x,y,z,w,h)=>por(pai,new T.PlaneGeometry(w,h),x,y,z,1,1,1,0xb9d2ca,'vidro');
     if(id==='biorreator'){
       // Corte didático: parede traseira, partes mecânicas ilustrativas e sem controles de processo.
@@ -377,7 +379,7 @@ export function criarModelosFarmacia(){
       for(const [y,h,c,n] of [[-.280,.035,frio,'Aro inferior curvo'],[-.258,.013,borracha,'Vedação inferior curva'],[.283,.033,frio,'Aro superior curvo'],[.262,.012,borracha,'Vedação superior curva']]){
         por(mover,arco(r+.007,h),r,y,0,1,1,1,material(c,'metal')).name=n;
         // A pequena dobra metálica dá espessura visível ao aro aberto.
-        if(!arosBorda.has(c))arosBorda.set(c,new T.MeshStandardMaterial({color:c,roughness:.4,metalness:.4,side:T.DoubleSide}));
+        if(!arosBorda.has(c))arosBorda.set(c,materialMaquina(c,'corte'));
         por(mover,new T.RingGeometry(r-.012,r+.007,36,1,0,Math.PI),r,y,0,1,1,1,arosBorda.get(c),'metal',Math.PI/2).name='Borda dobrada do aro';
       }
       for(const x of [0,r*2])
@@ -534,6 +536,7 @@ export function criarModelosFarmacia(){
       g.userData.estadoOperacao=bloqueio?'pausada':rodando?'ligada':aberto?'inspecao':'desligada';
     }
     atualizar(0,0,false);
+    refinarModelo('mini-'+id,g,(v,t,ativo)=>atualizar(v,t,ativo));
     return {g,mover,atualizar};
   }
   return {COL,cx,cil,anel,por,tubo,inst,produtos,painel,botao,balcaoFarmacia,caixaFarmacia,dispositivo};

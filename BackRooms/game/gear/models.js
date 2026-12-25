@@ -150,6 +150,19 @@ export function gearModel(id) {
       add(g.cyl, m.white, 0, 0.12, 0, 0.0175, 0.05, 0.0175);
       add(g.cyl, m.tape, 0, 0.208, 0, 0.019, 0.02, 0.019);
       break;
+    case 'glowstick':
+      m.glow ||= new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 2.6, 0.95), fog: false });
+      add(g.cyl, m.glow, 0, 0.012, 0, 0.0085, 0.16, 0.0085, 0, 0, Math.PI / 2);
+      add(g.cyl, m.tape, 0.086, 0.012, 0, 0.0095, 0.016, 0.0095, 0, 0, Math.PI / 2);
+      break;
+    case 'bear_trap':
+      add(g.cyl, m.rust, 0, 0.012, 0, 0.09, 0.014, 0.09);
+      for (const s of [-1, 1]) for (let i = 0; i < 7; i++) {
+        const a = ((i + 0.5) / 7) * Math.PI;
+        add(g.box, m.rust, Math.cos(a) * 0.19, 0.016, s * Math.sin(a) * 0.19, 0.075, 0.016, 0.018, 0, s * (a - Math.PI / 2) * -1);
+        add(g.box, m.rust, Math.cos(a) * 0.185, 0.035, s * Math.sin(a) * 0.185, 0.012, 0.03, 0.012);
+      }
+      break;
     case 'molotov':
       add(g.bottle, m.glass);
       add(g.liquid, m.fuel);

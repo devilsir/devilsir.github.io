@@ -106,7 +106,7 @@ export function buildRiggedModel(kind, rng, sitting, faction, avatar = null) {
     rig.attach('Head', lamp, new THREE.Vector3(0, 0.15, 0.12));
   } else if (look) {
     factionAccessory(look.acc, rig, mesh, mat, rng);
-  } else if (kind !== 'captain') {
+  } else if (kind !== 'captain' && kind !== 'faceling' && kind !== 'host') {
     const band = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.07, 8), mat(kind === 'missing' ? 0xc0281e : 0x8a2a20));
     rig.attach('LeftArm', band, new THREE.Vector3(0, -0.08, 0));
   }

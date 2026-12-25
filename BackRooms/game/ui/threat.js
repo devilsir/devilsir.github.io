@@ -31,7 +31,7 @@ export function updateThreatHud(game, lvl, camera, dt) {
   let best = null;
   let bestW = 0;
   for (const ent of lvl.entities) {
-    if (!ent.active || ent.frozen) continue;
+    if (!ent.active || ent.frozen || ent.harmless) continue;
     const dx = ent.pos.x - p.x;
     const dz = ent.pos.z - p.z;
     const d = Math.hypot(dx, dz);

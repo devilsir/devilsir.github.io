@@ -33,7 +33,7 @@ export class PlayerBody {
       return;
     }
     this.setThirdPerson(!this.thirdPerson);
-    this.game.toast(this.thirdPerson ? 'Câmera em 3ª pessoa (C para voltar).' : 'Câmera em 1ª pessoa.', 2);
+    this.game.toast(this.thirdPerson ? 'Câmera em 3ª pessoa (T para voltar).' : 'Câmera em 1ª pessoa.', 2);
   }
 
   setThirdPerson(on) {

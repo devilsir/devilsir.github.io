@@ -59,6 +59,20 @@ export class AudioUiSfx {
     this._noiseHit(this.master, t, { type: 'highpass', freq: 1500, peak: 0.2, attack: 0.3, release: 1.5 });
   }
 
+  /** Giz na parede (ou a mão apagando). */
+  chalk(erase = false) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < (erase ? 2 : 3); i++) this._noiseHit(this.sfx, t + i * 0.13, { freq: erase ? 900 : 4200 + Math.random() * 900, q: erase ? 0.7 : 4, peak: erase ? 0.12 : 0.2, attack: 0.02, release: 0.1 });
+  }
+
+  /** Conquista: três notas curtas, como o fim de uma gravação de secretária. */
+  award() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((f, i) => this._tone(this.sfx, t + i * 0.11, { type: 'triangle', freq: f, peak: 0.09, attack: 0.01, release: 0.4 }));
+  }
+
   escape() {
     if (!this.ready) return;
     const t = this.ctx.currentTime;

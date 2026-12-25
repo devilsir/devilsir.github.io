@@ -12,6 +12,9 @@ body.apresentacao #labTip,
 body.apresentacao #labMao,
 body.apresentacao #labDock3d,
 body.apresentacao #labRes3d,
+body.apresentacao .jogo-hud,
+body.apresentacao .walk-hud,
+body.apresentacao .walk-controls,
 body.apresentacao .pular { display: none !important; }
 body.apresentacao #palco { top: 0; bottom: 0; }
 body.apresentacao #cena { left: 0 !important; right: 0 !important; }
@@ -73,12 +76,11 @@ body.apresentacao #lupa { right: 16px; }
   }
   #tabsMovel button[aria-selected="true"] {
     background: var(--primaria);
-    color: #fff;
+    color: var(--sobre-primaria);
   }
 
-  #toast { top: 10px; bottom: auto; }
+  #toast { bottom: calc(var(--rodapeH) + 104px + env(safe-area-inset-bottom, 0px)); }
   #lupa { right: 10px !important; top: 10px; width: 164px; }
-  .rotas { grid-template-columns: 1fr; }
 }
 
 @media (max-height: 500px) {
@@ -97,8 +99,6 @@ body.apresentacao #lupa { right: 16px; }
   .lab-mao { top: 38px; padding: 3px 8px; font-size: 11.5px; }
   .lab-res3d { bottom: 76px; right: 8px; padding: 7px 9px; width: min(240px, 46vw); }
   .walk-hud { top: 38px; left: max(6px, env(safe-area-inset-left, 0px)); padding: 3px; }
-  .jogo-visita-hud,
-  .jogo-visita-hud.jogo-hud-lab { top: 38px; right: max(6px, env(safe-area-inset-right, 0px)); padding: 3px; }
 
   body.em-caminhada-lab #mapa,
   body.em-caminhada-lab #tabsMovel { display: none !important; }
@@ -107,8 +107,6 @@ body.apresentacao #lupa { right: 16px; }
   body.em-caminhada-lab .lab-dock3d,
   body.em-caminhada-lab .hud-base { display: none !important; }
   body.em-caminhada-lab .walk-hud { top: max(6px, env(safe-area-inset-top, 0px)); }
-  body.em-caminhada-lab .jogo-visita-hud,
-  body.em-caminhada-lab .jogo-visita-hud.jogo-hud-lab { top: max(6px, env(safe-area-inset-top, 0px)); }
   body.em-caminhada-lab .lab-mao { top: calc(38px + env(safe-area-inset-top, 0px)); }
   body.em-caminhada-lab .walk-controls:has(.walk-mobile) { bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
 }
@@ -121,51 +119,18 @@ body.apresentacao #lupa { right: 16px; }
   #tabsMovel button { min-height: 32px; font-size: 12px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+/* Classe posta por src/render/movimento.js, conforme o sistema ou a opção escolhida. */
+.movimento-reduzido *,
+.movimento-reduzido *::before,
+.movimento-reduzido *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  /* Sem transição de fato: com duração mínima em tudo, propriedades herdadas atrasavam um quadro por nível. */
+  transition: none !important;
+  scroll-behavior: auto !important;
 }
 
 [hidden] { display: none !important; }
-/* A abertura do laboratório pode atravessar várias etapas de montagem. */
-.lab-carregando {
-  position: fixed;
-  z-index: 98;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(10, 22, 30, 0.94);
-  color: #eff8fc;
-}
-.lab-carregando-cartao {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  min-width: min(100%, 290px);
-  padding: 27px;
-  border: 1px solid #3a5664;
-  border-radius: var(--raio);
-  background: #1a303c;
-  text-align: center;
-  box-shadow: var(--sombra-lg);
-}
-.lab-carregando-cartao strong { font-size: 17px; }
-#labCarregandoEtapa { color: #b0c9d6; }
-.lab-carregando-giro {
-  width: 32px;
-  height: 32px;
-  border: 3px solid #3b5c67;
-  border-top-color: #71dfcc;
-  border-radius: 50%;
-  animation: lab-giro .8s linear infinite;
-}
-@keyframes lab-giro { to { transform: rotate(1turn); } }
-@media (prefers-reduced-motion: reduce) { .lab-carregando-giro { animation: none; } }
 .lab-circuito { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 8px 10px; }
 .lab-circuito select { flex: 1 1 170px; min-width: 0; max-width: 100%; }
 

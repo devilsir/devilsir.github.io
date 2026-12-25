@@ -29,7 +29,7 @@ Simulador educacional 3D, em português, de fermentação e produção de bebida
 - **Temas e luzes puramente visuais**: trocar tema (`realista`, `ilustrado`, `blueprint`, `giz`), iluminação ou modo corte (`userData.casca = true`) nunca altera variáveis do processo.
 - **Rastreabilidade de fontes**: toda etapa, equipamento, ensaio e fórmula está mapeada em `src/data/matriz.js` com classificação `REF` (referência), `DID` (aproximação didática), `LAC` (lacuna) ou `APOIO`, com checagem fornecida pela própria matriz e geração em `npm run matriz`.
 - **Fachadas de compatibilidade (barrels)**: módulos grandes foram divididos em subpastas (`src/sim/instrumentos/`, `src/render/kit/`, `src/estacoes/campo/`, `src/estacoes/maquinas/`, `src/estacoes/lab/`, `src/rotas/etapas/`, `src/rotas/cervejaria/`, `src/rotas/cachaca/`, `src/rotas/vinho/`, `src/rotas/refrigerante/`), mantendo os arquivos de entrada originais como fachadas/manifestos para não quebrar imports existentes.
-- **Catálogo interativo de modelos 3D** pelo menu **Opções → Catálogo de modelos 3D** (ou `?catalogo=1`), com busca por nome ou tag e controles para inspecionar as peças.
+- **Catálogo interativo de modelos 3D** pela tela de abertura, em **Catálogo 3D** (ou `?catalogo=1`), com busca por nome ou tag e controles para inspecionar as peças.
 
 ---
 
@@ -41,6 +41,7 @@ Requer apenas **Node.js** (testado em v24). Não há `npm install`.
 |---|---|
 | `npm start` ou `node servidor.mjs 8765` | Sobe o servidor estático local em `http://localhost:8765` (escuta apenas `127.0.0.1`). |
 | `npm run matriz` | Regenera `docs/MATRIZ_FONTES.md` a partir de `src/data/matriz.js` (fonte única). |
+| `npm run rotas` | Aluno automático, sem navegador: percorre as 8 rotas seguindo o passo a passo e falha se alguma etapa não puder ser concluída. Com `-- --saltos` abre cada etapa direto, testa a revisão e reabre a aula salva; com `-- --erros=5` repete com um aluno que mexe onde não deve; com `-- --gravar` regrava os lotes de demonstração; com `-- cerveja` mostra cada passo de uma rota. |
 
 ### Verificação rápida no navegador
 
@@ -113,7 +114,7 @@ flowchart TD
 
 | Arquivo | O que faz | Quando editar |
 |---|---|---|
-| `index.html` | Casca HTML semântica: cabeçalho (`#topo`), mapa (`#mapa`), palco 3D (`#cena`), painéis (`#painelEsq`, `#painelDir`), lupa, toast, abas móveis, rodapé, menu e modal. Carrega `css/app.css` e `src/main.js`. | Ao adicionar regiões estruturais globais ou elementos raiz de acessibilidade. |
+| `index.html` | Casca HTML semântica: mapa (`#mapa`), palco 3D (`#cena`), painéis (`#painelEsq`, `#painelDir`), lupa, abas móveis, rodapé, abertura (`#menuPrincipal`), janela (`#modal`), travessia de carregamento (`#labCarregando`) e avisos (`#toast`). Os dois últimos ficam na raiz do documento para aparecer acima das janelas. Carrega `css/app.css` e `src/main.js`. | Ao adicionar regiões estruturais globais ou elementos raiz de acessibilidade. |
 | `package.json` | Metadados do projeto (`"type": "module"`) e scripts `start` e `matriz`. Sem dependências externas. | Ao alterar os comandos de CLI documentados. |
 | `servidor.mjs` | Servidor HTTP estático mínimo em Node (apenas `127.0.0.1`, `cache-control: no-cache`, bloqueio de path traversal). | Se precisar adicionar novos tipos MIME ou ajustar a porta padrão. |
 | `README.md` | Este guia técnico de arquitetura, mapa de arquivos e instruções para manutenção e IA. | Sempre que criar/mover módulos ou alterar contratos arquiteturais. |
@@ -124,11 +125,15 @@ flowchart TD
 | Arquivo | O que faz | Quando editar |
 |---|---|---|
 | `css/app.css` | Folha de entrada única vinculada no `index.html`; apenas faz `@import` dos módulos CSS, incluindo as folhas do jogo, tempo visual e biblioteca. | Ao adicionar um novo arquivo CSS modular. |
-| `css/tokens.css` | Variáveis CSS (`:root`), reset global, utilitários de acessibilidade (`.vh`, `.pular`, `:focus-visible`) e estilos base de botões (`.bt`). | Ao ajustar paleta de cores, tipografia ou tamanhos globais de painéis. |
+| `css/tokens.css` | Variáveis CSS (`:root`), paleta (tinta de uva, marfim, champanhe e bordô), `--serifa`, reset global, acessibilidade (`.vh`, `.pular`, `:focus-visible`) e botões base (`.bt`). O bloco escuro também vale para `.cine` e `.abertura`, que são sempre escuros. Texto sobre `--primaria` usa `--sobre-primaria`. | Ao ajustar paleta de cores, tipografia ou tamanhos globais de painéis. |
 | `css/layout.css` | Posicionamento fixo do `#topo`, `#mapa` (chips de etapa), `#palco` (3 colunas), `#cena`, `#painelEsq`, `#painelDir` e `#rodape`. | Ao alterar o layout principal da tela. |
 | `css/componentes.css` | Cartões, acordeão `.maq`, controles `.ctl`/`.tg`, leituras `.leit` (com ícones de status), requisitos `.req`, tabelas, gráfico, passos do laboratório, `.zoom`, `.res`, `.diag` e `.abas`. | Ao estilizar componentes dos painéis da estação, ficha ou laboratório. |
-| `css/modais.css` | Menu suspenso `.menu`, janelas `.modal`, fluxo de decisões `.opcoes-dec`/`.consequencia`, cartões de rota `.rotas`, `#toast` e `#lupa`. | Ao ajustar popups, modais ou lupa microscópica. |
-| `css/modos.css` | Modo apresentação (`body.apresentacao`), media queries responsivas (`≤ 1100px`, `≤ 900px` com abas móveis), `prefers-reduced-motion` e `[hidden]`. | Ao ajustar comportamento mobile ou modo gravação/apresentação. |
+| `css/modais.css` | Janelas `.modal`, fluxo de decisões `.opcoes-dec`/`.consequencia`, cartões de rota, `#toast` (legenda) e `#lupa`. | Ao ajustar janelas, avisos ou a lupa microscópica. |
+| `css/menu_principal.css` | Tela de abertura, janelas sobre ela, opções, escolha de rota e travessia de carregamento. | Ao mudar a abertura ou o carregamento. |
+| `css/aula.css` | Mapa da rota, cartão "Agora", lista de etapas, resumo final e o modo Assistir. | Ao mudar a aparência da aula ou da exploração livre. |
+| `css/jogo.css` | Conteúdo das páginas da vinícola: cartões, compras, equipe, concursos, editor 3D e controles de toque. | Ao mudar o miolo de uma página do jogo. |
+| `css/cinema.css` | Moldura do modo jogo: trilho, topo, capítulos, Hoje, mapa, partidas, fim do dia, HUD, cartelas e cortes. | Ao mudar menu, HUD ou mapa do jogo. |
+| `css/modos.css` | Modo apresentação (`body.apresentacao`), media queries responsivas (`≤ 900px` com abas móveis), `.movimento-reduzido` e `[hidden]`. A classe vem de `src/render/movimento.js`; não use `prefers-reduced-motion` direto. | Ao ajustar comportamento mobile, animações ou modo gravação/apresentação. |
 
 ### Inicialização e controlador (`src/` e `src/app/`)
 
@@ -136,6 +141,7 @@ flowchart TD
 |---|---|---|
 | `src/main.js` | Bootstrap enxuto (~20 linhas): cria `Motor`, `App`, `criarInstrumentos()`, `Lab`, `UI`, inicia o loop 3D e instala a API `window.DTC` + parâmetros de URL. | Raramente; apenas ao adicionar um subsistema global de topo. |
 | `src/app/app.js` | Classe `App` e `tipoBate`: núcleo do estado da sessão — gerencia `lotes`, `amostras`, `ensaios`, `decisoes`, `log`, `tSim`, `acel`, troca de rota/lote/etapa, entrada/saída do laboratório e do catálogo 3D (`abrirCatalogo`, `selecionarModeloCatalogo`, `voltarCatalogo`), verificação de requisitos e conclusão de etapas. | Ao mudar regras de progressão, coleta, registro de ensaios, tempo simulado ou alternância de contextos (fábrica, laboratório, catálogo e jogo). |
+| `src/app/progresso.js` | Entrada e saída das etapas: foto do lote na entrada, etapa em andamento mantida na memória, revisão sem efeito no lote, refazer a partir de uma etapa e aula salva em `localStorage` (`dtc.aula.v1`, sempre no começo da etapa). | Ao mudar o que acontece quando se troca, revê ou refaz uma etapa. |
 | `src/app/api_dtc.js` | `instalarApiDTC(app, motor, ui)` e `aplicarParametrosURL(...)`: expõe `window.DTC` (controle programático de rota, câmera, tema, quadro fixo, captura PNG, operação de máquinas, `catalogo()` e `lab()`) e listener `postMessage` para Remotion/iframe. | Ao adicionar comandos para automação, inspeção local ou gravação em vídeo. |
 | `src/app/desafios.js` | Array `DESAFIOS` com os 4 desafios do modo Desafios (`vinho-parcela`, `cerveja-mostura`, `cachaca-fracoes`, `refri-meta`), preparação de amostras ocultas e gabaritos. | Ao criar novos desafios ou ajustar os cenários investigativos existentes. |
 
@@ -161,6 +167,7 @@ flowchart TD
 | `src/sim/instrumentos/abvaluer.js` | Classe `ABValuer` (LT2203: warmup, 5 padrões com chave-pino, enxágue, diluições 1/1:10/1:100, antiespumante, bomba AIR 60 s, inundação/inclinação, resíduo no canal). | Ao alterar comportamento do ABValuer. |
 | `src/sim/instrumentos/densimetro.js` | Classe `Densimetro` (3 modos: densímetro de massa específica, mostímetro de Babo com correção por T, alcoômetro Gay-Lussac; erro de encostar na parede e bolhas de CO₂). | Ao alterar comportamento do densímetro, Babo ou alcoômetro. |
 | `src/sim/instrumentos/rapidos.js` | Funções puras `testeIodo(sample)` e `testeCO2(sample, { T, agitado })`. | Ao alterar testes rápidos de iodo ou CO₂. |
+| `src/sim/leitura_direta.js` | `lerDireto(amostra, ensaio)`: a leitura de um instrumento bem usado, para "Medir já", Assistir e `npm run rotas`. | Ao criar um novo tipo de ensaio. |
 
 ### Motor 3D, temas e kit procedural (`src/render/`)
 
@@ -168,11 +175,14 @@ flowchart TD
 |---|---|---|
 | `src/render/motor.js` | `QUALIDADE` e classe `Motor`: `WebGLRenderer`, câmera orbital (mouse, toque, pinça, teclado), raycaster de clique, troca/descarte de estações, pausa com aba oculta e controle determinístico por quadro (`definirQuadro`). | Ao alterar câmera, controles de entrada, pós-processamento ou gerenciamento de memória WebGL. |
 | `src/render/temas.js` | `TEMAS`, `LUZES`, `material`, `malha`, `aplicarTema`, `definirTema`, `temaAtual`, `aplicarCorte`, `aplicarCorteMesh`, `montarLuzes`. Define materiais semânticos (incluindo `MeshPhysicalMaterial` para vidrarias borossilicato, vidro âmbar, cobre polido, líquidos, cristais e cerâmica) e os 4 estilos visuais. | Ao criar novos materiais semânticos, temas visuais ou presets de iluminação. |
+| `src/render/refino.js` | Acabamento comum: `refinarGeometria` arredonda a quina de toda caixa e cilindro criados por `malha()`; `acabar` liga o micro-relevo de cada papel de material (tabela `ACABAMENTOS`); líquidos ondulam; folhas da tabela `FOLHAGEM` balançam com o vento (`BRISA`) e deixam passar luz, na placa de vídeo (`folhear`); `fundirPorMaterial(grupo)` junta peças paradas numa malha por material. | Ao criar um material novo ou ajustar brilho e textura. Não use `fundirPorMaterial` em peças que se movem ou recebem clique. |
+| `src/render/sinal_guia.js` | `SinalGuia`: brilho na peça certa, marcador dourado e anel no chão. Acionado por `motor.destacarGuia(obj)`. | Ao mudar a sinalização da aula no 3D. |
 | `src/render/kit.js` | **Fachada** que reexporta todas as peças de `src/render/kit/`. | Ao adicionar novas peças genéricas no kit 3D. |
 | `src/render/kit/base.js` | `V`, `grupo`, `aoAtualizar`, `atualizarArvore`, `clicavel`, `piso`, `caixa`, `cilindro`, `esfera`, `torno`, `liquidoTorno`. | Ao alterar primitivas geométricas ou o mecanismo de atualização/clique 3D. |
 | `src/render/kit/visores.js` | `visorTexto` (telinha canvas dinâmica com ajuste automático de largura), `rotulo` (sprite de texto legível) e `manometro` (mostrador analógico com ponteiro). | Ao melhorar legibilidade ou visual de visores, etiquetas e manômetros 3D. |
 | `src/render/kit/equipamentos.js` | `tanque` (sanitário com boca de visita, anéis de solda, pés com sapatas e visor de nível graduado), `valvula` (flangeada com alavanca + LED), `bomba` (motor aletado, voluta, rotor e ventoinha), `tubo` (curva CatmullRom com flanges + fluxo), `agitador` (motoredutor + pás inclinadas), `queimador` (bicorona com chamas duplas) e `rolos` (triangulares/duplos engrenados). | Ao aprimorar ou corrigir peças industriais reutilizáveis. |
 | `src/render/kit/efeitos.js` | `bolhas` (com oscilação lateral), `vaporPluma` (pluma ascendente expansível), `espumaSuperficie` (krausen/espuma orgânica), `redemoinho` (vórtice de agitação) e `gotejamento` (gotas alongadas). | Ao criar ou ajustar efeitos de partículas e fluidos 3D. |
+| `src/render/kit/detalhes.js` | `comInercia` (motores que aceleram e param aos poucos), `engrenagem`, `parafusos`, `plaqueta`, `motorEletrico`, `lateralFundida` e `labaredas`. | Ao detalhar uma máquina: reaproveite estas peças. |
 
 ### Estações 3D, botânica, vidrarias, reagentes e catálogo (`src/estacoes/`)
 
@@ -181,11 +191,23 @@ flowchart TD
 | `src/estacoes/padrao.js` | Montador genérico (`default` + `celulaAtiva`): combina `ambiente` + `montarCelula` + `extras` + `placa` a partir da especificação retornada por `etapa.montar(ctx)`. | Ao adicionar novas capacidades comuns a todas as estações. |
 | `src/estacoes/celula3d.js` | `montarCelula`, `controlesVaso`, `leiturasVaso`, `controlesLinha`, `leiturasLinha`: traduz uma `Celula` em tanques, tubos, bombas, válvulas, plumas de vapor, espuma de fermentação, bancadas de insumos/reagentes dosados e descritores de controle/leitura para a UI. | Ao mudar como vasos, linhas e insumos aparecem em 3D ou quais controles geram no painel. |
 | `src/estacoes/ambiente.js` | `ambiente(tipo)` (`fabrica` com barrado azulejado e janelas, `adega` com tijolo/vigamento/arandelas, `lab` com chuveiro/lava-olhos de emergência, `campo` com colinas e cerca) e `placa(texto)`. | Ao modificar cenários de fundo ou placas informativas. |
+| `src/estacoes/salao_producao.js` | Salão de produção, adega em arcos, estúdio do catálogo e sombras de contato. | Ao mudar o cenário das estações internas. |
+| `src/estacoes/relva.js` | Capim e flores do campo com vento calculado na placa de vídeo. | Ao mudar o gramado das etapas de campo. |
+| `src/estacoes/formas_corpo.js` | Formas orgânicas (`FORMAS`) e o material dos personagens (`materialCorpo`, com pele, tecido, cabelo, couro, brilho e metal num só lote). | Ao mudar a aparência dos personagens. Toda forma cabe num cubo de lado 1. |
+| `src/estacoes/acabamento_maquinas.js` | Materiais industriais a partir da cor antiga (`materialMaquina`), caixas e cilindros torneados que aceitam animação por escala, tampos abaulados e `compactarModelo`, que ensaia a animação e une só as peças que não se mexem. | Ao criar máquina nova da farmácia ou da oficina. Se uma peça parar de se mexer depois da união, acrescente em `posesDeEnsaio` a pose em que ela se move. |
+| `src/estacoes/pecas_industriais.js` | Biblioteca de peças prontas: manômetro, válvulas, tri-clamp, motores, visor, grade, torre de sinal, mangueira, volante, placas gravadas. | Ao detalhar qualquer equipamento: reaproveite antes de modelar. |
+| `src/estacoes/detalhes_maquinas.js` | Detalhes próprios de cada máquina da farmácia e da oficina, por `id`. | Ao enriquecer ou corrigir uma máquina específica. |
+| `src/estacoes/detalhes_lab.js` | Detalhes de capela, mufla, estufa, centrífuga, balança, bomba, cromatógrafo e EDX. Os cliques atravessam estas peças. | Ao detalhar um equipamento do laboratório. |
+| `src/estacoes/mobilia_loja.js` | Marcenaria da loja (molduras, pés torneados, almofadas), adega refrigerada, climatizador, circulador, taças, garrafas e folhagens. | Ao mudar os móveis e plantas da loja. |
+| `src/estacoes/gestos_npc.js` | Movimento dos personagens: `poseGesto` (gestos em fases, com mãos, tronco, cabeça e joelhos), `passada` (apoio e balanço da perna, sem o pé escorregar) e `alcancar` (leva a palma até um ponto do mundo). | Ao criar ou ajustar um gesto. As convenções de sinal estão no topo do arquivo. |
+| `src/estacoes/ferramentas_npc.js` | O que cada pessoa segura em cada gesto (`EM_USO`), os modelos e como a peça acompanha o punho (`PEGADA`). | Ao dar uma ferramenta nova a um funcionário. |
+| `src/estacoes/crianca_visitante.js` | Criança das famílias: corpo próprio, passada curta, pulinhos e cabelo solto. | Ao mudar a aparência ou o jeito das crianças. |
 | `src/estacoes/campo.js` | **Fachada** que reexporta todas as cenas agrícolas e espécimes botânicos de `src/estacoes/campo/`. | Ao adicionar ou reexportar uma nova cultura agrícola ou planta 3D. |
 | `src/estacoes/campo/comum.js` | `lerpCor`, `geoFolhaGraminea` (lâmina arqueada com nervura), `geoFolhaVideira` (folha palmada 5-lobada) e `canteiroSolo` (leiras/sulcos de plantio). | Ao criar geometrias botânicas ou canteiros reutilizáveis. |
+| `src/estacoes/campo/lotes_botanicos.js` | Peças de todas as plantas: `Lote` (hastes, folhas e frutos instanciados), folha lobada em três níveis de detalhe, lâmina de gramínea, folha crespa, copas e coníferas. | Ao criar uma planta. Troque só o que muda de estado: `limpar`, repor e `fechar`. |
 | `src/estacoes/campo/cana.js` | `plantaCana` (touceira com 4 fases fenológicas: muda/tolete → perfilhamento → grande crescimento com gomos/banda cerosa → maturação, mais corte/queimada) e `canavial` (3 talhões + viveiro didático). | Ao editar a morfologia da cana-de-açúcar ou o cenário do canavial. |
 | `src/estacoes/campo/vinhedo.js` | `videira` (*Vitis vinifera* com escala BBCH: muda tutorada → floração → bagas ervilha → pintor/maturação + espaldeira contínua e podridão *Botrytis*) e `vinhedo` (3 parcelas diferenciadas + canteiro BBCH). | Ao editar videiras, cachos ou parcelas do vinhedo. |
-| `src/estacoes/campo/cevada.js` | `plantaCevada` (*Hordeum vulgare* 2 fileiras na escala Zadoks: plântula/muda → perfilhamento → elongação → espigamento com aristas → maturação dourada inclinada) e `cevada` (parcela de 10 m² com 840 plantas instanciadas). | Ao editar a cevada cervejeira e sua evolução no campo. |
+| `src/estacoes/campo/cevada.js` | `plantaCevada` (*Hordeum vulgare* 2 fileiras na escala Zadoks: plântula/muda → perfilhamento → elongação → espigamento com aristas → maturação dourada inclinada) e `cevada` (parcela de 10 m² com plantas instanciadas). | Ao editar a cevada cervejeira e sua evolução no campo. |
 | `src/estacoes/campo/apiario_zimbro.js` | `colmeiaLangstroth` (assoalho/alvado, ninho, melgueiras com quadros de favos, tampa metálica e enxame animado), `florCampo` (broto → florada), `apiario`, `arbustoZimbro` (*Juniperus communis* com mudas, gálbulas verdes e maduras) e `zimbral`. | Ao editar colmeias, abelhas, flores melíferas ou arbustos de zimbro. |
 | `src/estacoes/vidrarias.js` | Biblioteca procedural de vidrarias e equipamentos laboratoriais reaproveitados/adaptados de `catalogo-assets/simoens-vidrarias` (SiMoEns/UFV): `graduacoes`, `bequer`, `erlenmeyer`, `balaoFundoRedondo`, `balaoVolumetrico`, `proveta`, `tuboEnsaio`, `buretaVidro`, `pipeta`, `condensadorLiebig`, `frascoDrechsel`, `vidroRelogio`, `funilVidro`, `pisseta`, `suporteUniversal`, `chapaAgitadora`, `mantaAquecimento`, `peixinhoMagnetico`, `espatula`, `balancaAnalitica`, `phmetroBancada`. | Ao criar ou refinar qualquer vidraria ou equipamento reutilizável do laboratório. |
 | `src/estacoes/reagentes.js` | Reagentes 3D nos 3 estados físicos com rótulos químicos/GHS em Canvas: sólidos (`frascoReagenteSolido` com cristais/grânulos instanciados, `sacoInsumo`, `tigelaBotanicos`), líquidos (`frascoReagenteLiquido` HDPE/âmbar/conta-gotas, `bombonaLiquido`) e gasosos (`cilindroGas` CO₂/N₂ com regulador de 2 manômetros, `plumaGasosa`). | Ao editar ou adicionar reagentes sólidos, líquidos, gasosos ou insumos de processo. |
@@ -200,6 +222,8 @@ flowchart TD
 | `src/estacoes/lab/instrumentos_analise.js` | `montarAcidezVolatil` (Cazenave-Ferré TE-0871 com manta, borbulhador e condensador Liebig), `montarPicnometro` (balança analítica SiMoEns 0,0001 g + picnômetro Gay-Lussac + banho 20 °C + microdestilador Fig. 5.1) e `montarABValuer` (LT2203 com OLED, 5 furos de calibração, frasco GL45 250 mL, pedra difusora e Batfoam SB1). | Ao alterar modelos 3D do Cazenave-Ferré, picnômetro/balança ou ABValuer. |
 
 ### Modo Jogo: mapa, economia e operação
+
+**Menu e HUD da vinícola.** A partida começa direto no campus; o menu é uma camada sobre a cena, e fechá-lo sempre devolve a pessoa ao jogo. `src/ui/jogo_menu.js` define os capítulos (`MENU_JOGO`: Hoje, Produzir, Vender, Comprar, Equipe, Mapa e Ajustes), a linha de situação de cada página e o trilho. Há no máximo dois níveis: a página do capítulo (`capitulo-<id>`) e a página final, montada pela tabela `PAGINAS` de `src/ui/jogo.js`. Para criar uma página, acrescente a aba em `MENU_JOGO`, a função em `PAGINAS` e as palavras de busca em `src/ui/jogo_destinos.js`. `src/ui/jogo_mapa.js` desenha o mapa com as medidas de `SETORES_MAPA`; `src/ui/jogo_hud.js` mostra lugar, hora, caixa, próximo passo e a ação da tecla E. Atalhos na visita: Esc menu, M mapa, / busca, H esconde a interface. Seções longas usam `dobra()` de `dom.js`; `focar()` abre a seção recolhida onde está o destino.
 
 O modo Jogo partilha o motor 3D com as rotas, não o estado pedagógico. `src/ui/jogo.js` é a entrada de partida, gestão, HUD e persistência. Em `src/sim/vinicola.js` ficam `novaVinicola`, `avancarVinicola`, `avancarVinicolaTempoReal`, `progressoValido`, `lerVinicola` e `gravarVinicola`; `src/sim/tempo_vinicola.js` trata a jornada, e `src/estacoes/campus_vinicola.js` monta os setores 3D. O relógio da jornada, os segundos de animação e o tempo acelerado das rotas são conceitos distintos.
 
@@ -226,7 +250,7 @@ O modo Jogo partilha o motor 3D com as rotas, não o estado pedagógico. `src/ui
 |---|---|---|
 | `src/rotas/indice.js` | `ROTAS` (catálogo das 8 rotas com import dinâmico `() => import('./...')`) e `LACUNAS_BEBIDAS` (bebidas citadas sem material suficiente). | Ao adicionar uma nova rota ao aplicativo ou atualizar a lista de lacunas. |
 | `src/rotas/comum.js` | Utilitários de rotas: `estacaoPadrao`, `fmtH`, `pontoVaso`, `ponto`, `dosagem`, `fermentarVaso`, `decisao`, `sublote`, `req`, `ultimoValido`, `ultimo`, `linhaDado`. | Ao adicionar helpers reutilizáveis por múltiplas etapas. |
-| `src/rotas/demos.js` | `DEMOS` e `aplicarDemo(app, rota, etapaId)`: lotes de demonstração pré-populados quando se pula direto para uma etapa no modo livre ou gravação. | Ao adicionar etapas ou novas rotas que precisem de salto direto no modo livre. |
+| `src/rotas/demos.js` + `demos_estados.js` | `carregarDemo(app, i)`: prepara o lote para quem entra direto numa etapa. Os estados são gravados por `npm run rotas -- --gravar`; não edite à mão. | Regrave sempre que mudar uma etapa, uma dose sugerida ou um ponto de coleta. |
 | `src/rotas/etapas.js` | **Fachada** das etapas compartilhadas (`src/rotas/etapas/`). | Ao exportar novas etapas genéricas reutilizáveis. |
 | `src/rotas/etapas/fermentacao.js` | `etapaFermentacao(cfg)` — dorna aberta ou fermentador cônico com airlock. | Ao mudar o fluxo genérico de fermentação. |
 | `src/rotas/etapas/alambique.js` | `etapaAlambique(cfg)` e `propsFracao(base, r)` — destilação em alambique ou coluna, seletor de frações e sublotes. | Ao mudar destilação, cálculo esperado ou criação de sublotes de fração. |
@@ -260,7 +284,14 @@ O modo Jogo partilha o motor 3D com as rotas, não o estado pedagógico. `src/ui
 | `src/ui/ui.js` | Classe `UI`: coordena topo, atalhos de teclado (`L`, `H`, `C`, `M`, `F`, `?`, `Esc`), mapa de etapas, relógio, cliques 3D e delega painéis/modais aos módulos abaixo. | Ao adicionar atalhos de teclado, eventos do topo ou coordenação geral da UI. |
 | `src/ui/painel_estacao.js` | `renderPainelEstacao(ui)` e `renderRequisitos(ui)`: painel esquerdo com objetivo, dica, cartão de desafio, acordeão de máquinas vivas, tempo acelerado, coleta e requisitos. | Ao alterar o layout ou comportamento do painel esquerdo da estação. |
 | `src/ui/ficha_lote.js` | `renderFichaLote(ui)`: painel direito com cabeçalho do lote, amostras, ensaios registrados, gráfico de valores medidos, planilha de fermentação e histórico. | Ao alterar como a ficha do lote exibe amostras, ensaios ou histórico. |
-| `src/ui/modais.js` | Modais de escolha de rota, fim de rota, ajuda, referências sobre vinho, desafios e comparação. | Ao criar novos modais ou opções no menu `⚙ Opções`. |
+| `src/ui/menu_principal.js` | Classe `MenuPrincipal`: itens da abertura, navegação por setas e a cena de fundo (`src/render/cena_abertura.js`), ligada sempre que não há estação montada. | Ao mudar os modos ou a tela de abertura. |
+| `src/ui/guia_rotas.js` | `proximoPasso(app, requisitos, decisaoFeita)`: olha o estado real da estação e devolve o próximo passo de qualquer bebida (texto, porquê, controle e valor-alvo, ponto, tempo, instrumento, decisão, refazer ou próxima etapa). O vinho delega a `tutorial_vinho.js`. | Ao criar ou mudar uma etapa. Confira com `npm run rotas`. |
+| `src/ui/passos.js` | Liga o passo à estação: `passoAtual`, `objetoDoPasso` (onde fica no 3D), `executarPasso` ("Fazer por mim") e `medirRequisito` ("Medir já"). | Ao criar um tipo novo de passo ou de controle. |
+| `src/ui/cartao_agora.js` | Cartão "Agora": instrução, motivo, tempo restante e o botão que resolve. | Ao mudar o cartão da aula. |
+| `src/ui/etiqueta_guia.js` | Etiqueta do passo na cena: segue o marcador, vira seta quando a peça sai da vista e, com o painel recolhido, traz o botão do passo. | Ao mudar a aula vista pelo 3D. |
+| `src/ui/piloto.js` | Classe `Piloto`: o modo Assistir, em que a etapa se opera sozinha com legendas e câmera. | Ao mudar o ritmo ou a narração do filme. |
+| `src/ui/tutorial_vinho.js`, `src/ui/tutorial_lab.js`, `src/ui/tutorial.js` | Passo a passo do vinho, passo a passo de cada instrumento e o realce do controle pedido. | Ao mudar o vinho ou um protocolo do laboratório. |
+| `src/ui/modais.js` | Janelas de opções, escolha de rota (com os lotes da sessão), fim de rota, ajuda, referências sobre vinho, desafios e comparação. O fundo fica `inert` enquanto uma janela está aberta. | Ao criar novas janelas ou opções. |
 | `src/ui/catalogo_ui.js` | `filtrarCatalogo`, `renderCatalogoEsq`, `renderCatalogoDir`: painel do Catálogo de Modelos 3D com busca por nome/tag/arquivo sem acento, filtros de categoria, controles de pré-visualização, enquadramento (`🎯 Enquadrar`) e ficha técnica de edição. | Ao aprimorar filtros, busca ou controles do Catálogo 3D. |
 | `src/ui/decisao.js` | `abrirDecisao(ui, et)`: fluxo pedagógico em 5 passos (*previsão → dados → decisão → consequência → justificativa*). | Ao alterar a UX ou registro do modal de decisão. |
 | `src/ui/lab.js` | Classe `Lab`: painel do laboratório (seleção de amostra e instrumento, montagem de passos operáveis, diagnóstico e registro do ensaio na ficha). | Ao alterar o fluxo de operação dos instrumentos no painel do laboratório. |
@@ -306,7 +337,7 @@ export default {
   local: 'fábrica',
   fonte: 'Referência bibliográfica',
   objetivo: 'O que o aluno deve fazer',
-  dica: 'Exibida apenas no modo Guiado',
+  dica: 'Fica recolhida em "Dica", no topo do painel',
   estacao: estacaoPadrao,      // () => import('../estacoes/padrao.js')
   requisitos: [
     { ponto: 'id-do-ponto', ensaio: 'brix', descricao: '°Brix válido...' },
@@ -362,21 +393,21 @@ Os `controles()` de cada máquina retornam objetos com `id`, `tipo`, `label`, `e
 ### Adicionar ou editar uma etapa de uma rota existente
 1. Edite o módulo correspondente da rota (ex.: `src/rotas/cachaca/caldo_fermentacao.js`, `src/rotas/vinho/acabamento.js`, `src/rotas/cerveja.js`).
 2. Se alterou `id` da etapa ou `id` de algum ponto de coleta (`ponto(...)` / `pontoVaso(...)`), atualize `src/data/matriz.js` e rode `npm run matriz`.
-3. Se a rota estiver em `src/rotas/demos.js`, mantenha o estado de demonstração coerente.
+3. Atualize o passo da etapa em `src/ui/guia_rotas.js` (se ele precisar de dados internos, exponha-os em `guia: () => ({ ... })` no retorno de `montar`; para a peça certa brilhar, marque-a com `userData.controle3D`, `pecas: { controle: objeto }` na máquina ou `obj` no ponto de coleta), rode `npm run rotas` e depois `npm run rotas -- --gravar`.
 4. Verifique a etapa em modo livre e guiado. Colete uma amostra e confira tanto a leitura válida quanto o bloqueio do requisito diante de ensaio inválido.
 
 ### Criar uma nova rota de bebida
 1. Crie `src/rotas/<id>.js` (e, se tiver muitas etapas, subpasta `src/rotas/<id>/`). Reutilize `src/rotas/etapas.js` e `src/rotas/cervejaria.js` sempre que o equipamento for compartilhado.
 2. Cadastre a nova rota em `ROTAS` no arquivo `src/rotas/indice.js` (e remova de `LACUNAS_BEBIDAS` se estava listada lá).
 3. Cadastre todas as etapas da rota em `src/data/matriz.js` e execute `npm run matriz`.
-4. Adicione lotes coerentes de salto livre em `src/rotas/demos.js` quando a rota der suporte a saltos.
+4. Escreva os passos das etapas em `src/ui/guia_rotas.js` e rode `npm run rotas -- --gravar` para criar os lotes de demonstração.
 5. Abra a rota pelo menu e revise começo, requisitos intermediários e conclusão no navegador.
 
 ### Adicionar uma nova máquina ou modelo 3D
 1. Implemente a peça no módulo temático correspondente (`src/estacoes/campo/`, `src/estacoes/maquinas/`, `src/estacoes/vidrarias.js` ou `src/estacoes/reagentes.js`) usando `src/render/kit.js` e `src/render/temas.js`.
 2. Marque carcaças externas com `mesh.userData.casca = true` (para o modo Corte `C` funcionar) e chame `clicavel(g, maquina, null, 'Nome')` se for interativa em estação.
 3. Reexporte a função na fachada correspondente (`src/estacoes/maquinas.js` ou `src/estacoes/campo.js`).
-4. Cadastre uma entrada em `CATALOGO_MODELOS` (`src/estacoes/catalogo3d.js`) com `arquivo`, `tags` e `controles` para facilitar inspeção e edição futura pelo menu **⚙ Opções → 🧊 Catálogo de modelos 3D**.
+4. Cadastre uma entrada em `CATALOGO_MODELOS` (`src/estacoes/catalogo3d.js`) com `arquivo`, `tags` e `controles` para facilitar inspeção e edição futura pela abertura, em **Catálogo 3D**.
 
 ### Adicionar um novo instrumento de laboratório
 1. **Simulação**: crie `src/sim/instrumentos/<novo>.js` herdando `InstrumentoBase`, exporte em `src/sim/instrumentos/indice.js` (e instancie em `criarInstrumentos()`) e reexporte em `src/sim/instruments.js`.

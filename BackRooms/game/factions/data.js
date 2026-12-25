@@ -125,7 +125,8 @@ export const FACTIONS = {
     fleeEntities: true,
     neutral: true, // ninguém ataca, não atacam ninguém
     look: { body: 0x5f6a78, joints: 0x34343c, acc: 'band' },
-    names: ['Rafa', 'Dona Neusa', 'Caio', 'Bia', 'Sr. Mauro', 'Léo'],
+    // sem repetir nomes do grupo (game/party/friends.js): a legenda diz só o nome
+    names: ['Davi', 'Dona Neusa', 'Igor', 'Nara', 'Sr. Mauro', 'Léo'],
     greet: {
       friendly: 'Ei, amigo! Bom ver um rosto conhecido.',
       neutral: 'Não sou de grupo nenhum. Só tento não morrer.',
@@ -169,6 +170,15 @@ export const START_CONTROL = {
   poolrooms: null,
   fun: 'culto',
   archives: 'meg',
+  lightsout: null,
+  ocean: null,
+  caves: 'meg',
+  wheat: 'errantes',
+  city: 'bntg',
+  mall: 'saqueadores',
+  arcade: null,
+  toontown: null,
+  courtyard: null,
 };
 
 /** Reputação inicial do jogador. */
@@ -194,11 +204,11 @@ export const HOSTILE_BELOW = -40;
 
 /** O que cada grupo vende (por dinheiro) além do catálogo geral. */
 export const FACTION_STOCK = {
-  meg: ['battery', 'almond_water', 'ration', 'tape', 'cereal_bar', 'flare', 'ammo'],
-  bntg: ['battery', 'almond_water', 'ration', 'tape', 'part', 'scrap', 'fuel', 'record', 'sunflower_seeds', 'key_hub_02', 'key_hub_05', 'lighter', 'matches', 'rope', 'cereal_bar', 'copper', 'iron'],
-  errantes: ['ration', 'wood', 'almond_water', 'tape', 'sunflower_seeds', 'matches', 'rope', 'stone', 'bat'],
+  meg: ['battery', 'almond_water', 'ration', 'tape', 'cereal_bar', 'flare', 'glowstick', 'ammo'],
+  bntg: ['battery', 'almond_water', 'ration', 'tape', 'part', 'scrap', 'fuel', 'record', 'sunflower_seeds', 'key_hub_02', 'key_hub_05', 'lighter', 'matches', 'rope', 'cereal_bar', 'copper', 'iron', 'glowstick', 'bear_trap'],
+  errantes: ['ration', 'wood', 'almond_water', 'tape', 'sunflower_seeds', 'matches', 'rope', 'stone', 'bat', 'glowstick'],
   jerry: ['almond_water', 'jerry_pamphlet'],
   culto: ['almond_water', 'part', 'record'],
-  saqueadores: ['scrap', 'fuel', 'part', 'battery', 'key_hub_37', 'pistol', 'ammo', 'molotov', 'crowbar', 'pipe', 'iron'],
+  saqueadores: ['scrap', 'fuel', 'part', 'battery', 'key_hub_37', 'pistol', 'ammo', 'molotov', 'crowbar', 'pipe', 'iron', 'bear_trap'],
   independentes: ['ration', 'battery', 'cereal_bar', 'matches'],
 };

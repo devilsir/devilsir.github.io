@@ -31,7 +31,7 @@ export class AudioSpatial {
   // ---------------------------------------------------------------------------
   // Emissores posicionais
   // ---------------------------------------------------------------------------
-  createEmitter(x, y, z, ref = 1.5, rolloff = 1.3) {
+  createEmitter(x, y, z, ref = 1.5, rolloff = 1.3, bus = this.sfx) {
     if (!this.ready) return null;
     const p = this.ctx.createPanner();
     p.panningModel = 'HRTF';
@@ -40,7 +40,7 @@ export class AudioSpatial {
     p.maxDistance = 60;
     p.rolloffFactor = rolloff;
     this.setEmitterPosition(p, x, y, z);
-    p.connect(this.sfx);
+    p.connect(bus);
     return p;
   }
   setEmitterPosition(p, x, y, z) {

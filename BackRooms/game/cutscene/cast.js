@@ -34,6 +34,12 @@ export function aimBone(bone, child, dir) {
 
 const forwardOf = (root) => _fwd.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(_wq));
 
+/** Guarda a pose do clipe nos ossos que vão ser dobrados (volta no próximo update). */
+function keepLimbs(rig) {
+  rig.keep(rig.bone('Spine'));
+  for (const s of ['Left', 'Right']) for (const n of ['UpLeg', 'Leg', 'Arm', 'ForeArm']) rig.keep(rig.bone(s + n));
+}
+
 /** Altura do quadril acima da raiz do rig (pose atual). */
 function hipsAbove(rig) {
   const hips = rig.bone('Hips');
@@ -49,6 +55,7 @@ function hipsAbove(rig) {
  */
 export function sitPose(rig, seatY = 0.5) {
   const root = rig.root;
+  keepLimbs(rig);
   root.position.y = 0;
   root.updateWorldMatrix(true, true);
   const fwd = forwardOf(root).clone();
@@ -86,6 +93,7 @@ export function seatActor(rig, seatY = 0.56, blend = 1) {
 /** Sentado no chão, pernas esticadas para a frente (NPCs cansados). */
 export function floorSitPose(rig) {
   const root = rig.root;
+  keepLimbs(rig);
   root.position.y = 0;
   root.updateWorldMatrix(true, true);
   const fwd = forwardOf(root).clone();
@@ -104,14 +112,85 @@ export function floorSitPose(rig) {
   if (h !== null) root.position.y = 0.13 - h;
 }
 
+const _s = new THREE.Vector3();
+const _e = new THREE.Vector3();
+const _t = new THREE.Vector3();
+const _pole = new THREE.Vector3();
+const _q0 = new THREE.Quaternion();
+const _q1 = new THREE.Quaternion();
+
+/**
+ * Leva a mão (`side` = 'Left' | 'Right') até `target` (mundo) dobrando o cotovelo
+ * para baixo e para fora. weight 0..1 mistura com a animação. Depois de rig.update().
+ */
+export function reach(rig, side, target, weight = 1) {
+  const up = rig.bone(`${side}Arm`);
+  const fore = rig.bone(`${side}ForeArm`);
+  const hand = rig.bone(`${side}Hand`);
+  if (!up || !fore || !hand || weight <= 0) return;
+  _q0.copy(rig.keep(up).quaternion);
+  _q1.copy(rig.keep(fore).quaternion);
+  up.updateWorldMatrix(true, true);
+  up.getWorldPosition(_s);
+  const a = _s.distanceTo(fore.getWorldPosition(_e));
+  const b = _e.distanceTo(hand.getWorldPosition(_t));
+  const dir = _t.subVectors(target, _s);
+  const d = THREE.MathUtils.clamp(dir.length(), Math.abs(a - b) + 0.02, (a + b) * 0.985);
+  dir.normalize();
+  const f = forwardOf(rig.root);
+  const out = side === 'Left' ? 1 : -1;
+  _pole.set(f.z * out * 0.6, -1, -f.x * out * 0.6);
+  _pole.addScaledVector(dir, -_pole.dot(dir)).normalize();
+  const cos = THREE.MathUtils.clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1);
+  const toElbow = _pole.multiplyScalar(a * Math.sqrt(1 - cos * cos)).addScaledVector(dir, a * cos);
+  const toHand = dir.multiplyScalar(d).sub(toElbow);
+  aimBone(up, fore, toElbow);
+  aimBone(fore, hand, toHand);
+  if (weight < 1) {
+    up.quaternion.copy(_q0.slerp(up.quaternion, weight));
+    fore.quaternion.copy(_q1.slerp(fore.quaternion, weight));
+    up.updateWorldMatrix(false, true);
+  }
+}
+
+/** Fecha os dedos da mão direita (segurando algo). Depois de rig.update(). */
+export function gripRight(rig, k = 1) {
+  const f = rig.rocketbox ? [1, 2, 3, 4].map((i) => rig.bone(`Bip01_R_Finger${i}`)) : ['Index', 'Middle', 'Ring', 'Pinky'].map((n) => rig.bone(`RightHand${n}1`));
+  if (f.some((b) => !b)) return;
+  f[0].updateWorldMatrix(true, true);
+  const axis = f[3].getWorldPosition(_a).sub(f[0].getWorldPosition(_b)).normalize().clone(); // indicador → mindinho
+  for (const base of f) {
+    for (const bone of [base, base.children.find((c) => c.isBone)]) {
+      if (!rig.keep(bone)) continue;
+      bone.updateWorldMatrix(true, false);
+      bone.getWorldQuaternion(_wq);
+      bone.parent.getWorldQuaternion(_pq);
+      bone.quaternion.copy(_pq.invert().multiply(_q.setFromAxisAngle(axis, -0.95 * k).multiply(_wq)));
+    }
+    base.updateWorldMatrix(false, true);
+  }
+}
+
+/** Para onde o rosto aponta agora (mundo), qualquer que seja o esqueleto. */
+export function faceDir(rig, head, out) {
+  const eye = rig.rocketbox && rig.bone('Bip01_LEye');
+  if (!eye) return out.set(0, 0, 1).applyQuaternion(head.getWorldQuaternion(_wq)); // Mixamo/RPM
+  const rest = (rig.root.userData.eyeRest ||= eye.quaternion.clone());
+  return out.set(1, 0, 0).applyQuaternion(rest).applyQuaternion(head.getWorldQuaternion(_wq)); // Biped: +X do olho
+}
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
 /**
  * Cabeça olhando para um ponto (mundo), suave e limitada (não torce o pescoço).
+ * Desconta para onde a animação já virou a cabeça: o olhar cai mesmo no ponto.
+ * Mola amortecida: sai devagar, chega devagar. O tronco acompanha um pouco.
  * `target` null = volta a olhar para a frente. Chamar depois de rig.update().
+ * opts: rate (rapidez, ~3 preguiçoso … 6 atento), extra (aceno, rad para baixo).
  */
-export function lookAt(rig, target, amount = 1, dt = 1 / 60) {
+export function lookAt(rig, target, amount = 1, dt = 1 / 60, { rate = 5, extra = 0 } = {}) {
   const head = rig.bone('Head');
   if (!head) return;
-  const st = (rig.root.userData.look ||= { yaw: 0, pitch: 0 });
+  const st = (rig.root.userData.look ||= { yaw: 0, pitch: 0, vy: 0, vp: 0 });
   let yaw = 0;
   let pitch = 0;
   if (target) {
@@ -120,23 +199,35 @@ export function lookAt(rig, target, amount = 1, dt = 1 / 60) {
     const fwd = forwardOf(rig.root);
     const want = _b.subVectors(target, _a).normalize();
     if (want.dot(fwd) > -0.3) {
-      yaw = Math.atan2(want.x, want.z) - Math.atan2(fwd.x, fwd.z);
-      yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
-      yaw = THREE.MathUtils.clamp(yaw, -1.2, 1.2) * amount;
-      pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(want.y, -1, 1)), -0.6, 0.5) * amount;
+      const body = Math.atan2(fwd.x, fwd.z);
+      yaw = THREE.MathUtils.clamp(wrap(Math.atan2(want.x, want.z) - body), -1.25, 1.25);
+      pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(want.y, -1, 1)), -0.65, 0.5);
+      const now = faceDir(rig, head, _d);
+      yaw = (yaw - THREE.MathUtils.clamp(wrap(Math.atan2(now.x, now.z) - body), -1, 1)) * amount;
+      pitch = (pitch - THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(now.y, -1, 1)), -0.7, 0.7)) * amount;
     }
   }
-  const k = Math.min(1, dt * 5);
-  st.yaw += (yaw - st.yaw) * k;
-  st.pitch += (pitch - st.pitch) * k;
-  // pescoço leva um pouco, a cabeça o resto
+  st.wantYaw = yaw;
+  st.wantPitch = pitch;
+  const w = rate * 1.6;
+  const h = Math.min(dt, 0.05);
+  st.vy = (st.vy || 0) + ((yaw - st.yaw) * w * w - 2 * w * (st.vy || 0)) * h;
+  st.vp = (st.vp || 0) + ((pitch - st.pitch) * w * w - 2 * w * (st.vp || 0)) * h;
+  st.yaw += st.vy * h;
+  st.pitch += st.vp * h;
+  // tronco e pescoço levam um pouco, a cabeça o resto
   const neck = rig.bone('Neck');
-  for (const [bone, share] of [[neck, 0.35], [head, neck ? 0.65 : 1]]) {
-    if (!bone) continue;
-    const fwd = forwardOf(rig.root);
-    const right = _d.set(fwd.z, 0, -fwd.x).normalize();
+  const chest = rig.bone('Spine2');
+  const nk = neck ? 0.32 : 0;
+  const ch = chest ? 0.16 : 0;
+  // eixo do "sim" (cima/baixo) perpendicular ao olhar final, não ao corpo
+  const now = faceDir(rig, head, _d);
+  const aim = Math.atan2(now.x, now.z) + st.yaw;
+  const right = new THREE.Vector3(Math.cos(aim), 0, -Math.sin(aim));
+  for (const [bone, share, pitchShare] of [[chest, ch, 0], [neck, nk, 0.35], [head, 1 - nk - ch, neck ? 0.65 : 1]]) {
+    if (!rig.keep(bone)) continue;
     _q.setFromAxisAngle(_b.set(0, 1, 0), st.yaw * share);
-    _q.multiply(new THREE.Quaternion().setFromAxisAngle(right, -st.pitch * share));
+    _q.multiply(new THREE.Quaternion().setFromAxisAngle(right, -(st.pitch + extra) * pitchShare));
     bone.getWorldQuaternion(_wq);
     bone.parent.getWorldQuaternion(_pq);
     bone.quaternion.copy(_pq.invert().multiply(_q.multiply(_wq)));

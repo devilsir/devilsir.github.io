@@ -6,7 +6,8 @@
 import * as THREE from '../../vendor/three.module.js';
 import { geometriaEtiquetaCurva } from './etiqueta3d.js';
 import { grupo, aoAtualizar, botao3d, caixa, cilindro, esfera, torno, tubo, bolhas, V } from '../render/kit.js';
-import { malha, material } from '../render/temas.js';
+import { malha, material, refracao } from '../render/temas.js';
+import { detalharLab } from './detalhes_lab.js';
 import { obterCepa, CONTAMINANTES, elementosEDXParaAmostra } from '../sim/leveduras.js';
 import { OBJETIVAS_MICRO } from '../sim/instrumentos/microbiologia.js';
 import { CAMPOS_NEUBAUER, desenharGradeNeubauer } from '../render/kit/neubauer.js';
@@ -720,6 +721,7 @@ export function espectrometroEDX({
     }
   });
 
+  detalharLab('edx', raiz, 1, { cupula: dome, monitor: monG });
   g.userData.partes = { ...bts, cupula: dome, carrossel: turret, monitor: monG };
   return g;
 }
@@ -993,7 +995,7 @@ export function celulasLevedura3D({
   g.add(celGroup);
 
   // 18 células de levedura 3D individuais com parede celular translúcida, vacúolo, núcleo, broto e cicatrizes de brotamento!
-  const matParedeViva = new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, roughness: 0.18, transmission: 0.45, transparent: true, opacity: 0.85, clearcoat: 0.8 });
+  const matParedeViva = new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, roughness: 0.18, ...refracao(0.45), transparent: true, opacity: 0.85, clearcoat: 0.8 });
   const matParedeMorta = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.32, transparent: true, opacity: 0.88 });
   const matNucleo = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 });
   const matVacuolo = new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, roughness: 0.08, transparent: true, opacity: 0.55 });

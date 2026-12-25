@@ -9,10 +9,14 @@ import { renderer, scene, camera, flashlight } from './renderer.js';
 import { rt, $ } from './runtime.js';
 import { setState, beginPlay } from './flow.js';
 import { startDeath, updateDying, updateRemembering } from './death.js';
+import { beginStruggle, updateStruggle } from './struggle.js';
+import { updateGamepad } from './gamepad.js';
+import { updateDynamicResolution } from './options.js';
 import { findInteractable } from './interact.js';
 import { syncTouchControls } from './input.js';
 import { updateSociety } from '../game/factions/behavior.js';
-import { entityFx } from '../game/settings.js';
+import { entityFx, settings, touchUI } from '../game/settings.js';
+import { recordFrame } from './rewind.js';
 import { updateThreatHud, hideThreatHud } from '../game/ui/threat.js';
 import { collectPrey } from '../game/prey.js';
 import { separateCrowd } from '../game/crowd.js';
@@ -36,9 +40,12 @@ function updatePlaying(dt, level) {
   if (game.camOn) vis += game.footage.recording ? 0.12 : 0.08; // a luzinha vermelha do REC
   if (p.crouching) vis *= 0.55;
   if (p.swimming) vis *= 0.8;
+  if (p.crouching && level.coverAt) vis *= level.coverAt(p.pos.x, p.pos.z); // agachado no trigo
   vis = THREE.MathUtils.clamp(vis, 0, 1);
   let noise = p.noise + (game.camOn && !p.hidden ? 1 : 0);
-  const ignorePlayer = cr.active || cr.invisible;
+  // cinema do Nível 94: à noite, quem está lá dentro não é visto
+  const sheltered = !!level.shelterAt?.(p.pos.x, p.pos.z);
+  const ignorePlayer = cr.active || cr.invisible || sheltered;
   if (ignorePlayer) {
     vis = 0;
     noise = 0;
@@ -51,7 +58,14 @@ function updatePlaying(dt, level) {
     hidden: !!p.hidden || ignorePlayer,
     ignorePlayer,
     hideSpot: p.hidden,
+    holdingBreath: p.holdingBreath,
+    vel: p.vel,
+    hideSpots: level.hideSpots,
+    entities: level.entities,
     crouching: p.crouching,
+    swimming: p.swimming,
+    ceilAt: level.ceilAt,
+    night: level.night ?? 0, // cidade desenhada: 0 dia … 1 noite
     flashOn: flashOn && !ignorePlayer,
     flashPos: p.flashPos,
     flashDir: p.flashDir,
@@ -72,21 +86,24 @@ function updatePlaying(dt, level) {
   const threats = [];
   for (const e of level.entities) {
     if (cr.freezeAI) {
-      if (e.active) threats.push(e.pos);
+      if (e.active && !e.harmless) threats.push(e.pos);
       minDist = Math.min(minDist, e.pos.distanceTo(p.pos));
       continue;
     }
     const info = e.update(dt, ectx);
-    if (e.active) threats.push(e.pos);
+    if (e.active && !e.harmless) threats.push(e.pos);
     if (info.dist < minDist) {
       minDist = info.dist;
       anyLos = info.los;
     }
     chasing ||= info.chasing;
     alert = Math.max(alert, info.alert || 0);
-    if (info.caught && !cr.god) return startDeath('entity', e);
+    if (info.caught && !cr.god) return beginStruggle(e) || startDeath('entity', e);
   }
-  if (chasing && !rt.wasChasing) game.audio.chaseStart?.();
+  if (chasing && !rt.wasChasing) {
+    game.audio.chaseStart?.();
+    p.adrenalineRush();
+  }
   rt.wasChasing = chasing;
   // aviso visual: sombra pulsando na borda da tela, do lado de onde a entidade vem
   updateThreatHud(game, level, camera, dt);
@@ -118,7 +135,12 @@ function updatePlaying(dt, level) {
   separateCrowd(game, level); // jogador, amigos e NPCs não se atravessam
   game.quests.update(level, p);
   game.events.update(dt, level);
+  game.smiler.update(dt, level);
+  game.echo.update(dt, level);
   game.footage.update(dt, level);
+  game.map.update(dt, level);
+  game.stats.update(dt, level);
+  game.saves.tick(dt, chasing || alert > 0.5 || p.falling > 0 || !!p.holeFall);
 
   if (p.sanity <= 0 && !cr.god) return startDeath('sanity');
   if (p.jerryConverted) {
@@ -139,7 +161,8 @@ function updatePlaying(dt, level) {
       game.ui.prompt(control.prompt());
     } else if (p.hidden) {
       rt.interactTarget = null;
-      game.ui.prompt(`<kbd>E</kbd> sair do ${p.hidden.label}`);
+      const door = p.sniffedBy(level);
+      game.ui.prompt(p.holdingBreath ? 'prendendo a respiração…' : door ? `<kbd>${touchUI ? 'Fôlego' : 'Shift'}</kbd> prenda a respiração!` : `<kbd>E</kbd> sair do ${p.hidden.label}`);
     } else if (!game.build.active) {
       rt.interactTarget = findInteractable(level);
       game.ui.prompt(rt.interactTarget ? `<kbd>E</kbd> ${rt.interactTarget.label()}` : '');
@@ -180,6 +203,7 @@ export function step(dt, render = true) {
     return;
   }
   const u = game.postfx.uniforms;
+  u.uFlash.value = settings.flashes ? 1 : 0;
 
   switch (rt.state) {
     case 'intro':
@@ -194,8 +218,8 @@ export function step(dt, render = true) {
     case 'ui':
       if (game.ui.kind === 'dialogue' && game.ui.npc === level.jerry) {
         level.jerry?.updateDialogue(dt);
-        game.ui.updateJerryPortrait(dt);
-      }
+      } else if (game.ui.kind === 'dialogue') game.ui.npc?.tickDialogue?.(dt); // quem fala vira, gesticula e mexe a boca
+      if (game.ui.kind === 'dialogue') game.ui.tickTalk(dt); // texto no ritmo da voz e câmera (ui/dialogue.js)
       break;
     case 'resting': {
       rt.restT += dt;
@@ -216,12 +240,16 @@ export function step(dt, render = true) {
     case 'dying':
       updateDying(dt, level, u);
       break;
+    case 'struggle':
+      updateStruggle(dt, level, u);
+      break;
     case 'menu': {
       const t = rt.realTime * 0.05;
       const sp = level.spawn;
       camera.position.set(sp.x + Math.sin(t) * 0.6, 1.62, sp.z + Math.cos(t * 0.7) * 0.6);
       camera.quaternion.setFromEuler(new THREE.Euler(-0.05, rt.realTime * 0.04, Math.sin(rt.realTime * 0.3) * 0.01, 'YXZ'));
       flashlight.intensity = 0;
+    flashlight.shadow.autoUpdate = false;
       game.player.pos.set(sp.x, 0, sp.z);
       level.updateFixtures(dt, game, []);
       u.uFade.value = Math.max(0, u.uFade.value - dt);
@@ -235,10 +263,11 @@ export function step(dt, render = true) {
     syncTouchControls();
   }
   game.world.update(dt);
+  game.atmosphere.update(dt, game.world.current);
   game.ui.update(dt);
   game.creative.update(dt);
   const body = game.player.rig?.root;
-  if (body && rt.state !== 'intro') body.visible = rt.state === 'remembering' || ((game.player.thirdPerson || game.jerry.control.active) && !game.player.hidden && ['playing', 'ui', 'paused', 'resting', 'transition', 'console'].includes(rt.state));
+  if (body && !rt.cutscene) body.visible = rt.state === 'remembering' || ((game.player.thirdPerson || game.jerry.control.active) && !game.player.hidden && ['playing', 'ui', 'paused', 'resting', 'transition', 'console'].includes(rt.state));
 
   if (game.vhsOn) {
     const s = Math.floor(rt.gameTime);
@@ -250,6 +279,7 @@ export function step(dt, render = true) {
     game.postfx.render(dt, rt.realTime);
     // capturas logo após o render (o buffer ainda está válido)
     game.footage.afterRender(renderer.domElement);
+    recordFrame(renderer.domElement, dt); // fita da tela de morte (rewind.js)
     rt.thumbT = (rt.thumbT ?? 1) - dt;
     if (rt.state === 'playing' && rt.thumbT <= 0) {
       rt.thumbT = 4;
@@ -265,7 +295,10 @@ function frame(timestamp) {
   if (document.hidden) return;
   rafId = requestAnimationFrame(frame);
   timer.update(timestamp);
-  step(Math.min(timer.getDelta(), 0.05));
+  const dt = timer.getDelta();
+  updateGamepad(Math.min(dt, 0.05));
+  updateDynamicResolution(dt);
+  step(Math.min(dt, 0.05));
 }
 
 document.addEventListener('visibilitychange', () => {

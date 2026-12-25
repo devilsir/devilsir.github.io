@@ -80,6 +80,7 @@ export const ITEMS = {
   brick: { name: 'Tijolos e azulejos', short: 'Tijolos', desc: 'Para erguer muros resistentes. Poolrooms, Depósito, Subestação e Subúrbio.', color: '#c46a4a', resource: true },
   fuel: { name: 'Combustível', short: 'Combustível', desc: 'Galões de diesel. Alimenta o lança-chamas automático. Túneis e Subúrbio.', color: '#d83a2a', resource: true },
   tape: { name: 'Fita VHS', short: 'Fitas', desc: 'Cada vídeo gravado com a câmera (tecla R) usa uma fita. Fotos (clique) são de graça. Comerciantes vendem.', color: '#3a3a3a' },
+  lost_tape: { name: 'Fita perdida', desc: 'Uma VHS com etiqueta escrita à mão. Guardada no diário (aba Fitas), não na mochila.', color: '#8fc8ff', quest: true },
   record: { name: 'Registro antigo', desc: 'Pasta de documentos dos Arquivos. Comerciantes e postos pagam bem.', color: '#d8c69a' },
   package: { name: 'Pacote lacrado', desc: 'Entrega entre abrigos. Leve até um comerciante B.N.T.G. no Escritório.', color: '#8a6a3a', quest: true },
   diary: { name: 'Diário perdido', desc: 'Diário encharcado de um explorador. Entregue a um guarda M.E.G.', color: '#5a3a2a', quest: true },
@@ -154,7 +155,9 @@ export function useItem(game, id) {
     game.audio.deny();
     return false;
   }
+  const before = { energy: game.player.energy, sanity: game.player.sanity };
   if (def.use(game)) {
+    game.party?.foodBonus(before); // talento do Rafa (game/party/talents.js)
     game.inventory.remove(id);
     return true;
   }
@@ -270,6 +273,7 @@ export function createPickupModel(id) {
       m(geo.tape, mat.tape, 0, 0.1, 0, 0, 0.2);
       break;
     case 'tape':
+    case 'lost_tape':
       mat.vhs ||= new THREE.MeshStandardMaterial({ color: 0x202226, roughness: 0.55 });
       mat.vhsLabel ||= new THREE.MeshStandardMaterial({ color: 0xe6dec8, roughness: 0.85 });
       if (!geo.vhs) {

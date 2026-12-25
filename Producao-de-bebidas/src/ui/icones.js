@@ -50,6 +50,7 @@ const PATHS = {
   wineGlass: '<path d="M7 3h10l1 6a6 6 0 0 1-12 0l1-6zM6.4 8h11.2M12 15v6M8.5 21h7"/>',
   cup: '<path d="M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 9h2a2 2 0 0 1 0 4h-2M3 21h16M8 5l1-2m4 2 1-2"/>',
   register: '<path d="M3 12h18v8H3zM5 12V5h12l2 7M7 8h5m-6 8h3m3 0h1m3 0h1"/>',
+  play: '<polygon points="6 4 20 12 6 20 6 4"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
 };
 

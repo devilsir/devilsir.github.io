@@ -72,8 +72,7 @@ export class PropBatch {
   }
   build(parent, { cast = true, receive = true } = {}) {
     const meshes = [];
-    for (const [mat, list] of this.parts) {
-      const tags = this.tags.get(mat);
+    for (const [mat, all] of this.parts) for (const [list, tags] of this._blocks(all, this.tags.get(mat))) {
       const spans = [];
       let start = 0;
       list.forEach((g, i) => {
@@ -98,6 +97,58 @@ export class PropBatch {
     this.tags.clear();
     return meshes;
   }
+  /** Lote grande vira blocos de ~22 m (só o que está à vista é desenhado). */
+  _blocks(list, tags) {
+    let n = 0;
+    for (const g of list) n += g.attributes.position.count;
+    if (n < 6000) return [[list, tags]];
+    const map = new Map();
+    list.forEach((g, i) => {
+      const p = g.attributes.position;
+      const k = Math.floor(p.getX(0) / 22) + Math.floor(p.getZ(0) / 22) * 1000;
+      if (!map.has(k)) map.set(k, [[], []]);
+      const b = map.get(k);
+      b[1][b[0].length] = tags[i];
+      b[0].push(g);
+    });
+    return [...map.values()];
+  }
+}
+
+/**
+ * Funde as malhas de um grupo numa só: a cor de cada uma vai para o vértice e todas
+ * passam a usar `mat` (vertexColors). Filhos com userData.live (os que se mexem
+ * sozinhos) e materiais fora de `mats` ficam como estão.
+ */
+export function fuse(root, mat, mats) {
+  const list = [];
+  const gone = [];
+  const walk = (o, m) => {
+    for (const c of o.children) {
+      if (c.userData.live) continue;
+      c.updateMatrix();
+      const k = new THREE.Matrix4().multiplyMatrices(m, c.matrix);
+      if (c.isMesh && mats.includes(c.material)) {
+        const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
+        for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n);
+        g.applyMatrix4(k);
+        const col = new Float32Array(g.attributes.position.count * 3);
+        for (let i = 0; i < col.length; i += 3) c.material.color.toArray(col, i);
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        list.push(g);
+        gone.push(c);
+      }
+      walk(c, k);
+    }
+  };
+  walk(root, new THREE.Matrix4());
+  if (list.length < 2) return list.forEach((g) => g.dispose());
+  const mesh = new THREE.Mesh(mergeGeometries(list, false), mat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  for (const c of gone) (c.removeFromParent(), Object.values(UNIT).includes(c.geometry) || c.geometry.dispose());
+  list.forEach((g) => g.dispose());
+  root.add(mesh);
+  return mesh;
 }
 
 /** Cilindro entre dois pontos. */
@@ -122,11 +173,12 @@ export function createPropMaterials() {
     chairWood: std(0x8a5a2c, 0.55, 0),
     chairSeat: std(0x4f6170, 0.9, 0),
     darkWood: std(0x3b2614, 0.7, 0),
-    metal: std(0x8a8c88, 0.45, 0.7),
+    // metal puro só aparece com mapa de reflexo (qualidade alta): meio-termo que funciona em todas
+    metal: std(0x8a8c88, 0.42, 0.45),
     darkMetal: std(0x2e2f30, 0.6, 0.6),
     rust: std(0x6b3a22, 0.85, 0.4),
-    pipe: std(0x55595a, 0.45, 0.8),
-    copper: std(0xa8643a, 0.4, 0.9),
+    pipe: std(0x5f6465, 0.42, 0.5),
+    copper: std(0xb06a3e, 0.36, 0.55),
     hotPipe: std(0x6b3a22, 0.6, 0.5, { emissive: new THREE.Color(0x7a2200), emissiveIntensity: 0.7 }),
     ceramic: std(0x9a7a5a, 0.4, 0.1),
     fabric: std(0x5a6b7a, 0.95, 0),
@@ -141,15 +193,15 @@ export function createPropMaterials() {
     cake: std(0xf7efe0, 0.7, 0),
     ribbon: std(0xd12a4a, 0.5, 0),
     glass: std(0x99aab5, 0.05, 0.2, { transparent: true, opacity: 0.35 }),
-    gold: std(0xc9a13a, 0.3, 0.9),
-    chrome: std(0xcfd3d6, 0.2, 1),
+    gold: std(0xd0a840, 0.28, 0.55),
+    chrome: std(0xd6dadd, 0.18, 0.6),
     red: std(0x7a1a14, 0.8, 0),
     yellow: std(0xd9b51c, 0.6, 0.1),
     green: std(0x3b5a3a, 0.9, 0),
     mattress: std(0xdfe8e4, 0.8, 0),
     roof: std(0x3a2a24, 0.85, 0),
     houseWalls: [std(0xbfb6a0, 0.9, 0), std(0x8ea0a8, 0.9, 0), std(0xa58e7a, 0.9, 0), std(0xd2c9b8, 0.9, 0)],
-    carColors: [std(0x5a1a1a, 0.4, 0.5), std(0x1f2f4a, 0.4, 0.5), std(0x6b6b60, 0.4, 0.5), std(0x2f4a2f, 0.4, 0.5)],
+    carColors: [std(0x7a2323, 0.3, 0.2), std(0x294468, 0.3, 0.2), std(0x8d8c7e, 0.3, 0.2), std(0x385c3c, 0.3, 0.2)],
     tire: std(0x151515, 0.9, 0),
     darkGlass: std(0x0d1216, 0.1, 0.5),
     litWindow: basic(2.6, 2.0, 1.1),

@@ -65,6 +65,7 @@ export function etapaMostura(cfg) {
         corDe: (p) => corLiquido(p),
         pontos: [pontoVaso(cel, 'tina', 'mosto-inicio', 'Mosto no início (logo após o malte)', { volumeML: 300 }), pontoVaso(cel, 'tina', 'mosto-fim', 'Mosto ao fim da rampa', { volumeML: 300 })],
         camera: { alvo: { x: 0, y: 0.8, z: 0 }, raio: 3.6, theta: 0.5, phi: 1.1 },
+        guia: () => ({ rampa: cfg.rampa, kgMalte: cfg.kgMalte }),
         passo(dtMin) {
           if (!dados.malteAdicionado) return;
           passoMostura({ props: v.props }, dtMin);

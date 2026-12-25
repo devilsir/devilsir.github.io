@@ -5,8 +5,11 @@
 // lembrança (mortes/deformações), dinheiro, facções, gravações da câmera e
 // diário de entidades, modo criativo e tempo de jogo.
 // O nível é regerado pela mesma semente (o loot já pego não volta).
+// Mapa, marcas de giz, fitas, estatísticas da partida, dificuldade e semente
+// moram em game.flags e vão junto com elas.
 // =============================================================================
 import { SET_FLAGS } from '../flags.js';
+import { HUB_DOORS } from '../biomes.js';
 
 export const SAVE_VERSION = 1;
 
@@ -69,6 +72,9 @@ export function restoreGame(game, d) {
   game.flags = flags;
   game.flags.upgrades ||= { flashlight: false, detector: false };
   game.flags.codeNotes ||= {};
+  // salvos antigos não conhecem as portas novas do Hub: sorteia o código que faltar
+  game.flags.codes ||= {};
+  for (const d of HUB_DOORS) if (d.lock?.type === 'code') game.flags.codes[d.num] ||= String(Math.floor(1000 + Math.random() * 9000));
   game.inventory.clear();
   for (const [id, n] of d.inventory || []) game.inventory.add(id, n);
   game.quests.reset();

@@ -147,9 +147,9 @@ export function etapaAlambique(cfg) {
         return subl[k];
       }
       const pontos = [
-        ponto('carga', 'Carga da caldeira (antes de destilar)', () => (cald.tempC < 40 && cald.volL > 0.05 ? { ...lote.props, volumeL: cald.volL } : null), { volumeML: 400, motivoVazio: 'A caldeira já está quente: colete antes de acender o fogo.' }),
+        ponto('carga', 'Carga da caldeira (antes de destilar)', () => (cald.tempC < 40 && cald.volL > 0.05 ? { ...lote.props, volumeL: cald.volL } : null), { volumeML: 400, obj, motivoVazio: 'A caldeira já está quente: colete antes de acender o fogo.' }),
       ].concat(
-        ['cabeca', 'coracao', 'cauda'].map((k) => ponto(`fracao-${k}`, `Receptor: ${rec[k].nome}`, () => (rec[k].volL > 0.01 ? propsFracao(lote.props, rec[k]) : null), { volumeML: 400, lote: () => loteFracao(k) })),
+        ['cabeca', 'coracao', 'cauda'].map((k) => ponto(`fracao-${k}`, `Receptor d${k === 'coracao' ? 'o' : 'a'} ${rec[k].nome.toLowerCase()}`, () => (rec[k].volL > 0.01 ? propsFracao(lote.props, rec[k]) : null), { volumeML: 400, lote: () => loteFracao(k), obj: () => estilosMapa.get(ctrl.estilo)?.userData.provetas?.[['cabeca', 'coracao', 'cauda'].indexOf(k)] ?? obj })),
       );
       return {
         extras: [{ obj, maquina: maq }],

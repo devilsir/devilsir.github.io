@@ -26,7 +26,7 @@ export class PlayerJump {
     const pressed = space && !this._spaceWas;
     this._spaceWas = space;
     this.coyote = this.air <= 0.001 ? JUMP.coyote : Math.max(0, (this.coyote || 0) - dt);
-    if (!pressed || crouch || this.swimming || this.holeFall || this.coyote <= 0 || this.vy > 0.5) return;
+    if (!pressed || crouch || this.snared || this.swimming || this.holeFall || this.coyote <= 0 || this.vy > 0.5) return;
     if (this.game.creative?.noclip) return;
     this.vy = JUMP.v * (this.exhausted ? 0.8 : 1);
     this.coyote = 0;

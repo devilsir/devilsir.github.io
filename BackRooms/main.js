@@ -8,6 +8,10 @@
 //   core/death.js      morte e "lembrança"
 //   core/interact.js   interação, coleta, recompensas
 //   core/menu.js       botões das telas + boot
+//   core/options.js    painel de Opções e resolução dinâmica
+//   core/struggle.js   agarrão (soltar-se de uma entidade)
+//   core/gamepad.js    controle
+//   core/ending.js     final opcional
 // Veja README.md para o mapa completo dos arquivos.
 // =============================================================================
 import { game } from './core/context.js';

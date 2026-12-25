@@ -5,7 +5,8 @@ const atributos=g=>Object.keys(g.attributes).sort().map(k=>{
   const a=g.attributes[k];return [k,a.itemSize,a.normalized,a.array?.constructor?.name].join(':');
 }).join('|');
 
-// Somente material opaco, sem callbacks próprios. Os objetos originais
+// Material opaco, ou vidro de passada única que não grava profundidade (a ordem entre eles não muda a imagem).
+// Sem callbacks próprios. Os objetos originais
 // continuam em seus pais para controles, colisão, condições e seleção.
 export function criarLotesLab(raiz) {
   const bins=new Map(), lotes=[], inv=new T.Matrix4(), matriz=new T.Matrix4();
@@ -13,8 +14,8 @@ export function criarLotesLab(raiz) {
   raiz.traverse(o=>{
     const g=o.geometry,m=o.material;
     if(!o.isMesh||o.isInstancedMesh||o.isBatchedMesh||o.isSkinnedMesh||!g?.attributes.position
-      ||!m||Array.isArray(m)||m.transparent||m.transmission||m.wireframe||m.alphaTest||m.colorWrite===false
-      ||m.onBeforeCompile!==T.Material.prototype.onBeforeCompile||o.onBeforeRender!==T.Object3D.prototype.onBeforeRender
+      ||!m||Array.isArray(m)||m.transparent&&!(m.forceSinglePass&&!m.depthWrite)||m.transmission||m.wireframe||m.alphaTest||m.colorWrite===false
+      ||m.onBeforeCompile!==T.Material.prototype.onBeforeCompile&&!m.userData.relevo||o.onBeforeRender!==T.Object3D.prototype.onBeforeRender
       ||(o.layers.mask&1)===0||o.userData.visor||o.userData.rotulo
       ||Object.keys(g.morphAttributes).length||g.attributes.position.count>3000
       ||Object.values(g.attributes).some(a=>a.isInterleavedBufferAttribute))return;

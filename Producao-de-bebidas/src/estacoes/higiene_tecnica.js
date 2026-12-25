@@ -1,4 +1,6 @@
 import * as T from '../../vendor/three.module.js';
+import { materialMaquina, caixaMaquina, cilindroMaquina } from './acabamento_maquinas.js';
+import { refinarModelo } from './detalhes_maquinas.js';
 
 // Exposições de higiene do jogo. O gabinete UV só mostra o estado da
 // trava por fora: não simula emissão, exposição, dosagem nem eficácia.
@@ -17,17 +19,13 @@ export function criarModeloHigiene(id){
   const g=new T.Group();g.name=NOMES[id];g.userData.estacaoHigiene=id;
   let botao=null;
   const geometria={
-    caixa:new T.BoxGeometry(1,1,1),cil:new T.CylinderGeometry(1,1,1,18),
-    anel:new T.TorusGeometry(1,.105,7,24),esfera:new T.SphereGeometry(1,10,7),
+    anel:new T.TorusGeometry(1,.105,10,44),esfera:new T.SphereGeometry(1,16,12),
   };
   const cache=new Map();
   function mat(c,modo='tinta'){
     const chave=modo+':'+c;
     if(!cache.has(chave)){
-      const p=modo==='metal'?{metalness:.48,roughness:.35}:modo==='agua'?
-        {metalness:.03,roughness:.21,transparent:true,opacity:.62,depthWrite:false}:
-        {metalness:.04,roughness:.61};
-      cache.set(chave,new T.MeshStandardMaterial({color:c,...p}));
+      cache.set(chave,modo==='agua'?materialMaquina(c,'liquido',{opacity:.62}):materialMaquina(c,modo==='metal'?c===C.gelo?'opaco':'metal':c===C.borracha?'borracha':'pintado'));
     }
     return cache.get(chave);
   }
@@ -35,7 +33,7 @@ export function criarModeloHigiene(id){
     const grupo=new T.Group();grupo.name=n;grupo.position.set(x,y,z);p.add(grupo);return grupo;
   };
   const por=(p,n,t,sx,sy,sz,x,y,z,c,modo)=>{
-    const m=new T.Mesh(typeof t==='string'?geometria[t]:t,mat(c,modo));
+    const m=new T.Mesh(t==='caixa'?caixaMaquina(sx,sy,sz):t==='cil'?cilindroMaquina(sx,sy):typeof t==='string'?geometria[t]:t,mat(c,modo));
     m.name=n;m.scale.set(sx,sy,sz);m.position.set(x,y,z);p.add(m);return m;
   };
   const caixa=(p,n,w,h,d,x,y,z,c=C.inox,modo='tinta')=>por(p,n,'caixa',w,h,d,x,y,z,c,modo);
@@ -237,7 +235,7 @@ export function criarModeloHigiene(id){
     const curva=new T.CatmullRomCurve3([
       [-.137,.884,-.151],[-.137,1.079,-.151],[-.137,1.167,-.104],[-.137,1.168,.034],[-.137,1.111,.071]
     ].map(p=>new T.Vector3(...p)));
-    por(g,'Tubo curvo da torneira',new T.TubeGeometry(curva,18,.021,8,false),1,1,1,0,0,0,C.inox,'metal');
+    por(g,'Tubo curvo da torneira',new T.TubeGeometry(curva,36,.021,16,false),1,1,1,0,0,0,C.inox,'metal');
     cil(g,'Base encaixada da torneira',.044,.031,-.137,.888,-.153,C.cinza);
     cil(g,'Bico da torneira',.028,.031,-.137,1.107,.071,C.cinza);
     const placa=visor(g,-.277,1.055,-.178,.236,.103,'HIGIENE');
@@ -280,5 +278,6 @@ export function criarModeloHigiene(id){
     fn({t:Number.isFinite(t)?t:0,abertura:curso,abrir:alvo>.005,ativo:!!ativo,efeitos:efeitos!==false});
   }
   atualizar();
+  refinarModelo('hig-'+id,g,(aberto,t,ativo)=>atualizar({aberto,t,ativo}),[botao]);
   return {g,atualizar,botao};
 }

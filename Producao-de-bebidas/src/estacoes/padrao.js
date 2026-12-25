@@ -2,6 +2,7 @@
 import { grupo } from '../render/kit.js';
 import { ambiente, placa } from './ambiente.js';
 import { montarCelula } from './celula3d.js';
+import { FUNDO_SALAO, sombrasDeContato } from './salao_producao.js';
 
 export function celulaAtiva(cel) {
   if (!cel) return false;
@@ -27,7 +28,11 @@ export default async function montarEstacao(ctx, et) {
   }
   if (s.placa) { const p = placa(s.placa.texto, s.placa); p.position.set(...(s.placa.pos || [0, 2.4, -3])); g.add(p); }
   s.aposMontar?.(g);
+  const interno = s.ambiente !== 'campo' && !ctx.mapa;
+  if (interno) g.add(sombrasDeContato(maquinas));
   return {
+    fundo: interno ? FUNDO_SALAO : null,
+    campo: !interno && !ctx.mapa,
     grupo: g,
     maquinas,
     pontos: s.pontos || [],

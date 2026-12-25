@@ -4,8 +4,11 @@ import { criarPlacaPlano } from './placas_proporcionais.js';
 // e chuveiro/lava-olhos de emergência oco (bacia e crivo com parede real + acionamento interativo de água).
 import * as THREE from '../../vendor/three.module.js';
 import { grupo, aoAtualizar, interativo, piso, caixa, cilindro, esfera, torno, tubo, visorTexto, V } from '../render/kit.js';
-import { malha, material } from '../render/temas.js';
+import { malha, material, geometriaLeve } from '../render/temas.js';
+import { geoConifera, geoCopa } from './campo/lotes_botanicos.js';
 import { cercaRural, uvChao } from './paisagem_campo.js';
+import { salaoProducao, adegaArcos } from './salao_producao.js';
+import { relva } from './relva.js';
 
 function texturaCartazLab(tipo) {
   if (typeof document === 'undefined') return null;
@@ -481,20 +484,19 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
   }
   const nPin = ptsPin.length;
   const pinTr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.24, 2.2, 6), material('madeiraPoste', undefined, 0xad9a80), nPin);
-  const pinC1 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.45, 2.9, 7), material('folhagemPaisagem', undefined, 0x557544), nPin);
-  const pinC2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.12, 2.5, 7), material('folhagemPaisagem', undefined, 0x60844b), nPin);
-  const pinC3 = new THREE.InstancedMesh(new THREE.ConeGeometry(0.75, 2.0, 7), material('folhagemPaisagem', undefined, 0x749556), nPin);
-  [pinTr, pinC1, pinC2, pinC3].forEach((im) => { im.userData.ignorarRaio = true; });
+  // Galhos em andares caídos, com pontas irregulares: uma malha por árvore no lugar de três cones.
+  const pinCopa = new THREE.InstancedMesh(geoConifera(geometriaLeve() ? 6 : 8, geometriaLeve() ? 7 : 10), material('folhagemPaisagem', undefined, 0xffffff), nPin);
+  const tonsPin = [0x4c6b40, 0x567a48, 0x618650, 0x46653f].map((h) => new THREE.Color(h));
+  [pinTr, pinCopa].forEach((im) => { im.userData.ignorarRaio = true; });
   pinTr.name = 'Troncos das coníferas';
-  for(const folha of [pinC1,pinC2,pinC3])folha.userData.neveSuperficie='copa';
+  pinCopa.userData.neveSuperficie='copa';
   ptsPin.forEach(({ x, y, z, sc, yaw }, i) => {
     OBJ.position.set(x, y + 1.05 * sc, z); OBJ.rotation.set(0, yaw, 0); OBJ.scale.setScalar(sc); OBJ.updateMatrix();
     pinTr.setMatrixAt(i, OBJ.matrix);
-    OBJ.position.set(x, y + 2.75 * sc, z); OBJ.updateMatrix(); pinC1.setMatrixAt(i, OBJ.matrix);
-    OBJ.position.set(x, y + 4.15 * sc, z); OBJ.updateMatrix(); pinC2.setMatrixAt(i, OBJ.matrix);
-    OBJ.position.set(x, y + 5.35 * sc, z); OBJ.updateMatrix(); pinC3.setMatrixAt(i, OBJ.matrix);
+    const largo = sc * (4.3 + (i * 7 % 5) * .16), alto = sc * (5.3 + (i * 11 % 7) * .12);
+    OBJ.position.set(x, y + 1.02 * sc, z); OBJ.scale.set(largo, alto, largo); OBJ.updateMatrix(); pinCopa.setMatrixAt(i, OBJ.matrix); pinCopa.setColorAt(i, tonsPin[i * 5 % 4]);
   });
-  g.add(pinTr, pinC1, pinC2, pinC3);
+  g.add(pinTr, pinCopa);
 
   // Árvores frondosas de mata atlântica + toques de Ipê-amarelo e Ipê-rosa no horizonte (150 árvores)
   const ptsCop = [];
@@ -512,8 +514,8 @@ export function montarCeuEFloresta({ raio = 145, excluir = null, incluirChao = t
   }
   const nCop = ptsCop.length;
   const copTr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.28, 2.4, 6), material('madeiraPoste', undefined, 0xb1a187), nCop);
-  const copFol = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.55, 0), material('folhagemPaisagem', undefined, 0xd5dac2), nCop);
-  const copFol2 = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.12, 0), material('folhagemPaisagem', undefined, 0xd9e4cc), nCop);
+  const copFol = new THREE.InstancedMesh(geoCopa(geometriaLeve() ? 24 : 46, 1, geometriaLeve() ? .52 : .42, geometriaLeve() ? 6 : 8, 0).scale(1.55, 1.55, 1.55), material('folhagemPaisagem', undefined, 0xd5dac2), nCop);
+  const copFol2 = new THREE.InstancedMesh(geoCopa(geometriaLeve() ? 13 : 26, 4, geometriaLeve() ? .62 : .5, geometriaLeve() ? 6 : 8, 0).scale(1.12, 1.12, 1.12), material('folhagemPaisagem', undefined, 0xd9e4cc), nCop);
   const cVerde1 = new THREE.Color(0x82a058), cVerde2 = new THREE.Color(0x92af64), cIpeAm = new THREE.Color(0xffe298), cIpeRs = new THREE.Color(0xffc3e8);
   [copTr, copFol, copFol2].forEach((im) => { im.userData.ignorarRaio = true; });
   copTr.name = 'Troncos das árvores de copa larga';
@@ -838,6 +840,7 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
     if (!integrado) {
       g.add(uvChao(piso(90, 'grama'), { plano:true, metros:2.2 }));
       g.add(montarCeuEFloresta({ raio: 145, excluir: { xMin: -18, xMax: 18, zMin: -14, zMax: 14 }, incluirChao: false }));
+      g.add(relva());
     }
     g.add(cercaRural(integrado ? 3 : 5, integrado ? 2.68 : 2.6, -7.2, { integrado }));
     return g;
@@ -1194,6 +1197,8 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
     g.add(ch);
     return g;
   }
+
+  if (!integrado) { g.add(tipo === 'adega' ? adegaArcos({ largura, prof }) : salaoProducao({ largura, prof })); return g; }
 
   const chave = tipo === 'adega' ? 'cimento' : 'piso';
   if (integrado) {

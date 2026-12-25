@@ -161,7 +161,7 @@ export class FactionSystem {
     this.simT -= dt;
     if (this.simT > 0) return;
     this.simT = 75 + Math.random() * 75;
-    const ids = Object.keys(this.floors).filter((id) => id !== currentId);
+    const ids = Object.keys(this.floors).filter((id) => id !== currentId && !BIOMES[id]?.desolate); // nos níveis desertos ninguém fica
     if (!ids.length) return;
     const id = ids[Math.floor(Math.random() * ids.length)];
     const fl = this.floors[id];

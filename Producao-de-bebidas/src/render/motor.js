@@ -4,12 +4,14 @@ import * as THREE from '../../vendor/three.module.js';
 import { atualizarArvore } from './kit.js';
 import { montarLuzesDeProximidade } from './luzes_proximidade.js';
 import { criarLotesLab } from './lotes_lab.js';
+import { RELOGIO } from './refino.js';
+import { SinalGuia } from './sinal_guia.js';
 import { DetalheCena } from './detalhe.js';
 import {adaptarResolucao,desempenhoEfetivo,gravarDesempenho,lerDesempenho,normalizarDesempenho,proximoQuadro,qualidadeInicial} from './desempenho.js';
-import { montarLuzes, gerarAmbienteReflexo, TEMAS, aplicarTema, definirTema, temaAtual, aplicarCorte, definirAcabamentoLeve, definirTerrenoLeve } from './temas.js';
+import { montarLuzes, gerarAmbienteReflexo, TEMAS, aplicarTema, definirTema, temaAtual, aplicarCorte, definirAcabamentoLeve, definirTerrenoLeve, definirVernizCompleto } from './temas.js';
 
 export const QUALIDADE = {
-  baixa: { nome: 'Baixa', px: 0.75, sombras: false, aa: false },
+  baixa: { nome: 'Baixa', px: 0.75, sombras: true, aa: true },
   media: { nome: 'Média', px: 1, sombras: true, aa: true },
   alta: { nome: 'Alta', px: 2, sombras: true, aa: true },
 };
@@ -26,7 +28,7 @@ export class Motor {
     this.anim = { t: 0, dt: 0.016, frameFixo: null };
     const qualidade = localStorage.getItem('dtc.qualidade');
     this.qualidade = qualidadeInicial(qualidade);
-    this.definirRaioDetalheNPC(localStorage.getItem('dtc.raioDetalheNPC') ?? (this.qualidade==='baixa'?3:8),false);
+    this.definirRaioDetalheNPC(localStorage.getItem('dtc.raioDetalheNPC') ?? (this.qualidade==='baixa'?4.5:8),false);
     this.desempenho=lerDesempenho();
     this._escala3d=null;
     this._amostra3d={n:0,dt:0,cpu:0,desde:0};
@@ -50,12 +52,7 @@ export class Motor {
     this._caixaPecaGuia = new THREE.Box3();
     this._centroGuia = new THREE.Vector3();
     this._tamanhoGuia = new THREE.Vector3();
-    this._marcaGuia = new THREE.Box3Helper(this._limitesGuia, 0xffce66);
-    this._marcaGuia.material.depthTest = false;
-    this._marcaGuia.material.depthWrite = false;
-    this._marcaGuia.renderOrder = 20;
-    this._marcaGuia.visible = false;
-    this.cena.add(this._marcaGuia);
+    this.sinal = new SinalGuia(this.cena);
     this._visivelNaCena = this._visivelNaCena.bind(this);
     this._holdTimer = null;
     this._holdInt = null;
@@ -124,7 +121,7 @@ export class Motor {
     // Não recria o canvas: interação, captura e joystick permanecem conectados.
     // Antialias nativo é próprio do contexto e segue o perfil na próxima abertura.
     this.qualidade=q;localStorage.setItem('dtc.qualidade',q);
-    if(localStorage.getItem('dtc.raioDetalheNPC')==null)this.definirRaioDetalheNPC(q==='baixa'?3:8,false);
+    if(localStorage.getItem('dtc.raioDetalheNPC')==null)this.definirRaioDetalheNPC(q==='baixa'?4.5:8,false);
     this.descartarLotesLab();
     this.aplicarResolucao(this.visualEfetivo().resolucao);
     this.configurarVisual();
@@ -199,12 +196,21 @@ export class Motor {
     const escuro = this.labEscuroAtivo;
     const acabamentoMudou=definirAcabamentoLeve(!!this.estacao?.mercado && this.qualidade!=='alta');
     const terrenoMudou=definirTerrenoLeve(this.qualidade==='baixa');
-    if(acabamentoMudou || terrenoMudou) {
+    const vernizMudou=definirVernizCompleto(this.qualidade==='alta');
+    if(acabamentoMudou || terrenoMudou || vernizMudou) {
       this.descartarLotesLab();
       if(this.estacao?.grupo)aplicarTema(this.estacao.grupo,temaAtual(),escuro);
       this.estacao?.mercado?.recarregarInverno();
     }
-    const luz = this.estacao?.mercado ? 'vinicola' : escuro ? 'laboratorio' : this.luzes;
+    // Um vidro com refração, por menor que seja, obriga a desenhar a cena toda outra vez.
+    // Na qualidade baixa ele vira vidro comum; nas outras, volta ao original.
+    this.estacao?.grupo?.traverse(o=>{
+      const m=o.material;
+      if(!m?.isMeshPhysicalMaterial||!(m.userData.refracao??=m.transmission))return;
+      const alvo=this.qualidade==='baixa'?0:m.userData.refracao;
+      if(m.transmission!==alvo){m.transmission=alvo;m.needsUpdate=true;}
+    });
+    const luz = this.estacao?.mercado ? 'vinicola' : escuro ? 'laboratorio' : this.estacao?.campo && this.luzes==='estudio' ? 'campo' : this.luzes;
     const vis=this.visualEfetivo(),sombras=vis.sombras!=='off';
     const assinatura=luz+':'+vis.sombras;
     if (forcarLuzes || this._perfilLuz !== assinatura) {
@@ -215,12 +221,14 @@ export class Motor {
       this._ultimoSombra=-Infinity;
       this.renderer.shadowMap.needsUpdate=true;
     }
+    // Névoa dourada só no campo: apaga a borda do gramado e dá distância à mata.
+    this.cena.fog = this.estacao?.campo && temaAtual()==='realista' ? new THREE.Fog(0xe9dfc2, 24, 118) : null;
     this.renderer.shadowMap.enabled=sombras;
     this.renderer.shadowMap.autoUpdate=vis.sombras==='detalhe';
     this.renderer.toneMappingExposure = escuro ? 0.77 : 1.06;
     this.renderer.transmissionResolutionScale=vis.vidro;
     this.cena.environmentIntensity = escuro ? 0.42 : 1;
-    this.cena.background = new THREE.Color(escuro ? 0x132531 : TEMAS[temaAtual()].fundo);
+    this.cena.background = new THREE.Color(escuro ? 0x132531 : temaAtual()==='realista' && this.estacao?.fundo || TEMAS[temaAtual()].fundo);
   }
   alternarCorte(v = !this.corte) { this.corte = v; aplicarCorte(this.cena, v); return v; }
   redimensionar() {
@@ -249,6 +257,13 @@ export class Motor {
     this._pip3d = cfg || null;
     cfg?.alvoObj.traverse((o) => o.layers.enable(1));
   }
+  /** Libera a memória de uma estação, montada ou guardada. */
+  descartarEstacao(est) {
+    if (!est) return;
+    this.cena.remove(est.grupo);
+    est.grupo.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material?.map) o.material.map.dispose(); });
+    est.dispose?.();
+  }
   /** troca a estação ativa (carregada sob demanda) */
   montarEstacao(est, descartar = true) {
     this.definirPip3D(null);
@@ -256,11 +271,7 @@ export class Motor {
     this.limparHover();
     this._cancelarSegurar();
     if (this.estacao && !descartar) this.cena.remove(this.estacao.grupo);
-    else if (this.estacao) {
-      this.cena.remove(this.estacao.grupo);
-      this.estacao.grupo.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material?.map) o.material.map.dispose(); });
-      this.estacao.dispose?.();
-    }
+    else if (this.estacao) this.descartarEstacao(this.estacao);
     this.estacao = est;
     est?.ajustarEnquadramento?.(this.camera.aspect);
     const alcance=est?.alcanceCamera??300;
@@ -318,32 +329,42 @@ export class Motor {
     const obj = alvos?.get(id);
     return obj && this._visivelNaCena(obj) ? obj : null;
   }
-  get temDestaqueGuia() { return this._marcaGuia.visible; }
+  get temDestaqueGuia() { return this.sinal.visible; }
+  /** Remede a peça sinalizada: ela pode ter se movido ou sumido. */
   atualizarMarcaGuia() {
     const alvo = this._objGuia;
-    this._marcaGuia.visible = !!alvo && this._visivelNaCena(alvo);
-    if (!this._marcaGuia.visible) return;
     this._limitesGuia.makeEmpty();
-    alvo.updateWorldMatrix(true,true);
-    alvo.traverseVisible(obj => {
-      if (!obj.isMesh || obj.userData.rotulo || obj.isInstancedMesh) return;
-      const geo = obj.geometry;
-      if (!geo.boundingBox) geo.computeBoundingBox();
-      this._limitesGuia.union(this._caixaPecaGuia.copy(geo.boundingBox).applyMatrix4(obj.matrixWorld));
-    });
-    this._marcaGuia.visible = !this._limitesGuia.isEmpty();
-    if (this._marcaGuia.visible) this._limitesGuia.expandByScalar(.023);
+    if (alvo && this._visivelNaCena(alvo)) {
+      alvo.updateWorldMatrix(true,true);
+      alvo.traverseVisible(obj => {
+        if (!obj.isMesh || obj.userData.rotulo || obj.userData.sinal || obj.isInstancedMesh) return;
+        const geo = obj.geometry;
+        if (!geo.boundingBox) geo.computeBoundingBox();
+        this._limitesGuia.union(this._caixaPecaGuia.copy(geo.boundingBox).applyMatrix4(obj.matrixWorld));
+      });
+    }
+    this.sinal.posicionar(this._limitesGuia);
   }
   destacarGuia(obj, { camera, forcar = false } = {}) {
     if (obj === this._objGuia && !forcar) return;
+    const tinhaPeca = !!this._objGuia;
+    if (obj !== this._objGuia) this.sinal.definir(obj ?? null, this.anim.t);
     this._objGuia = obj;
+    // O passo não aponta para nenhuma peça: a câmera volta a mostrar a estação inteira.
+    if (!obj && tinhaPeca && this.estacao?.camera && !this.estacao.lab3d && !this.estacao.explorador && !this.estacao.mercado) this.irPara(this.estacao.camera);
     this.atualizarMarcaGuia();
-    if (!this._marcaGuia.visible || this.estacao?.explorador?.ativo) return;
+    this._camGuia = camera;
+    if (!this.sinal.visible || this.estacao?.explorador?.ativo) return;
+    this.reenquadrarGuia();
+  }
+  /** Traz a câmera para a peça do passo, mostrando também o que há em volta: sem contexto, não dá para saber onde se está. */
+  reenquadrarGuia() {
+    if (!this.sinal.visible) return;
     this._limitesGuia.getCenter(this._centroGuia);
-    const tamanho = this._limitesGuia.getSize(this._tamanhoGuia).length();
+    const tamanho = this._limitesGuia.getSize(this._tamanhoGuia).length(), lab = this.estacao.lab3d;
     const enquadramento = Math.max(1, 1 / this.camera.aspect);
-    const { theta, phi } = camera ?? this.estacao.camera ?? {};
-    this.irPara({ alvo:this._centroGuia, raio:Math.max(this.estacao.lab3d ? .88 : 1.65,tamanho*enquadramento*1.46),theta,phi });
+    const { theta, phi } = this._camGuia ?? this.estacao.camera ?? {};
+    this.irPara({ alvo:this._centroGuia, raio:Math.max(lab ? .88 : 2.9,tamanho*enquadramento*(lab ? 1.46 : 1.75)),theta,phi });
   }
   _visivelNaCena(o) {
     let cur = o;
@@ -573,8 +594,15 @@ export class Motor {
   descartarLotesLab(){this._lotesLab?.dispose();this._lotesLab=null;}
   renderizar(camera = this.camera) {
     const direto = () => this.renderer.render(this.cena,camera);
-    const est=this.estacao, raiz=est?.raizLab??(est?.lab3d?est.grupo:null);
-    const usarLotes = raiz && camera===this.camera && this.qualidade!=='alta' && !this._pip3d
+    const est=this.estacao, raiz=est?.raizLab??(est?.lab3d||est?.campo?est.grupo:null);
+    // Plantas são refeitas quando o tempo avança: confere de vez em quando se os lotes ainda valem.
+    if(est?.campo&&this._lotesLab&&this.anim.t>(this._reverLotes??0)){
+      this._reverLotes=this.anim.t+1.5;
+      let n=0;est.grupo.traverse(o=>{if(o.isMesh&&!o.isBatchedMesh&&!o.userData.sinal)n++;});
+      if(this._lotesLab.malhas!==undefined&&this._lotesLab.malhas!==n)this.descartarLotesLab();
+      if(this._lotesLab)this._lotesLab.malhas=n;
+    }
+    const usarLotes = raiz && camera===this.camera && (this.qualidade!=='alta'||est.campo) && !this._pip3d
       && this.anim.frameFixo==null && !this.editorCena && (est.atualizarLab?.()??true)
       && this.renderer.extensions.has('WEBGL_multi_draw');
     const desenhar = usarLotes ? () => {
@@ -586,8 +614,20 @@ export class Motor {
     if (this.estacao?.renderizarVisiveis) this.estacao.renderizarVisiveis(render,camera);
     else render();
   }
+  /** Tela de abertura: enquanto existir, ela é desenhada no lugar da estação e o processo fica parado. */
+  definirAbertura(cena) {
+    if (this.abertura === cena) return;
+    this.abertura = cena ?? null;
+    this.limparHover();
+    this.redefinirMedicao();
+    this.invalidarQuadroMenu();
+  }
   quadro(dtReal) {
     const a = this.anim;
+    if (this.abertura && a.frameFixo == null) {
+      this.abertura.quadro(this.renderer, dtReal, this.container.clientWidth || 800, this.container.clientHeight || 600);
+      return;
+    }
     const menuAberto = this.pausaPorMenu?.();
     if (menuAberto && !this._menuPausado) {
       this.estacao?.explorador?.limparMovimento?.();
@@ -606,6 +646,7 @@ export class Motor {
       return;
     }
     if (a.frameFixo == null) { a.dt = Math.min(0.1, dtReal); a.t += a.dt; }
+    RELOGIO.value = a.t;
     this.estacao?.explorador?.antesQuadro(a);
     this.atualizarCamera(a.dt);
     a.camera = this.camera;
@@ -660,13 +701,14 @@ export class Motor {
       this._proximaMarcaGuia = a.t + .16;
       this.atualizarMarcaGuia();
     }
+    this.sinal.quadro(a.t, this.camera);
     if(this._escalaPendente!=null){
       if(a.frameFixo==null&&visual.adaptavel)this.aplicarResolucao(this._escalaPendente);
       this._escalaPendente=null;
     }
     // A sombra do campus inteiro é um segundo passe. No perfil leve ela
     // acompanha o sol sem redesenhar a mesma área quase a cada quadro.
-    const intervaloSombra = this.estacao?.mercado ? .24 : .05;
+    const intervaloSombra = this.estacao?.campo ? 2.5 : this.estacao?.mercado ? .24 : this.qualidade==='baixa' ? .2 : .05;
     if(visual.sombras==='leve'&&(a.frameFixo!=null||a.t-this._ultimoSombra>=intervaloSombra)){
       this.renderer.shadowMap.needsUpdate=true;
       this._ultimoSombra=a.t;
@@ -741,7 +783,7 @@ export class Motor {
       if(!this.rodando)return;
       const visual=this.visualEfetivo();
       const menu=this.pausaPorMenu?.()&&!this.editorCena;
-      const novo=menu?20:visual.fps;
+      const novo=this.abertura?(this.qualidade==='alta'?60:30):menu?20:visual.fps;
       if(novo!==modo){modo=novo;prazo=agora;}
       const gatilho=proximoQuadro(novo,agora,prazo);
       prazo=gatilho.prazo;

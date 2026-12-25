@@ -1,5 +1,5 @@
 // Fluxo de decisão em 5 etapas visuais: previsão → dados → escolha → consequência → justificativa.
-import { h, limpar } from './dom.js';
+import { h, limpar, toast, virgula } from './dom.js';
 import { icone } from './icones.js';
 import { marcarPasso } from './tutorial.js';
 
@@ -22,11 +22,12 @@ function barraPassos(atual) {
 
 export function abrirDecisao(ui, et) {
   const app = ui.app;
+  toast('');
   const d = et.decisao;
   const c = ui.modal(d.pergunta, false, 'Analise seus dados medidos, registre sua decisão e justifique o raciocínio.');
   const reg = { previsao: null, opcao: null, justificativa: null, texto: '' };
   const corpo = h('div');
-  const guiado = app.modo === 'guiado';
+  const guiado = app.guiaAtivo;
   const destacar = (opcoes, botao, selecionado) => {
     marcarPasso(opcoes, guiado && !selecionado);
     marcarPasso(botao, guiado && selecionado);
@@ -86,7 +87,7 @@ export function abrirDecisao(ui, et) {
     corpo.append(
       barraPassos(3),
       h('strong', { style: { fontSize: '13.5px' } }, 'Seus dados medidos até aqui:'),
-      h('div', { class: 'dec-dados-box' }, h('ul', {}, ...d.dados(app).map((t) => h('li', {}, t)))),
+      h('div', { class: 'dec-dados-box' }, h('ul', {}, ...d.dados(app).map((t) => h('li', {}, virgula(t))))),
       h('strong', { style: { fontSize: '13.5px' } }, 'Qual decisão você toma para o lote?'),
       box,
       h('div', { style: { display: 'flex', justifyContent: 'flex-end' } }, btAplicar),
@@ -124,7 +125,7 @@ export function abrirDecisao(ui, et) {
       h(
         'div',
         { class: `consequencia ${r.certo === true ? 'certo' : r.certo === false ? 'errado' : ''}` },
-        h('div', {}, r.texto || '—'),
+        h('div', {}, virgula(r.texto || '—')),
         r.certo === true
           ? h('div', { class: 'veredito' }, '✓ Decisão coerente com os dados medidos.')
           : r.certo === false

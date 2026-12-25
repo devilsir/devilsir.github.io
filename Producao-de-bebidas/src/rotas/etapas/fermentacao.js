@@ -63,7 +63,7 @@ export function etapaFermentacao(cfg) {
         vasos: {
           ferm: {
             nome: cfg.nomeVaso || 'Fermentador',
-            cap: cfg.cap ?? Math.max(50, lote.props.volumeL * 1.3),
+            cap: Math.max(cfg.cap ?? 50, lote.props.volumeL * 1.15),
             vol: lote.props.volumeL,
             props: propsIni,
             camisa: true,

@@ -1,7 +1,8 @@
 // Máquinas 3D térmicas, de maltagem, fermentação e envelhecimento:
 // trocador de placas, airlock, tonéis de carvalho, tambor de germinação e estufa (kilning).
 import * as THREE from '../../../vendor/three.module.js';
-import { grupo, aoAtualizar, clicavel, caixa, cilindro, esfera, torno, liquidoTorno, bolhas, vaporPluma, visorTexto, manometro, queimador } from '../../render/kit.js';
+import { grupo, aoAtualizar, clicavel, caixa, cilindro, esfera, torno, liquidoTorno, bolhas, vaporPluma, visorTexto, manometro, queimador, comInercia } from '../../render/kit.js';
+import { fundirPorMaterial } from '../../render/refino.js';
 import { malha, material, temaAtual } from '../../render/temas.js';
 import { round } from '../../sim/chem.js';
 
@@ -479,13 +480,14 @@ export function tambor({ getGirando, maquina = 'tambor' }) {
   const btEmerg = cilindro(0.028, 0.024, 0.026, 'plasticoVermelho', 0xdc2626, 14);
   btEmerg.rotation.x = Math.PI / 2; btEmerg.position.set(0.09, 1.02, 0.12); painelG.add(btEmerg);
 
+  const girarTambor = comInercia(2, 3.6);
   let fase = 0;
   let tiltLeito = 0;
   aoAtualizar(g, (anim) => {
     const dt = anim?.dt ?? 0.016;
     const tim = anim?.t ?? 0;
     const on = !!getGirando();
-    if (on) fase += 0.65 * dt;
+    fase = girarTambor(on ? .65 : 0, anim);
     if (anim?.frameFixo != null && on) fase = tim * 0.65;
     t.rotation.x = fase;
     // Roletes trunnion e pinhão giram em sentido inverso proporcional à relação de raios!
@@ -530,19 +532,36 @@ export function tambor({ getGirando, maquina = 'tambor' }) {
 /** Estufa de secagem de malte (kilning) com chaminé de exaustão, piso perfurado, queimador e pluma de ar quente. */
 export function estufa({ getAquecendo, getTemp, maquina = 'estufa' }) {
   const g = grupo('Estufa de secagem (kilning)', maquina);
-  const corpo = caixa(1.64, 1.82, 1.44, 'tijolo', 0x9c4d32); corpo.position.y = 0.91; corpo.userData.casca = true; g.add(corpo);
-  // Moldura metálica de reforço e porta de inspeção
-  const porta = caixa(0.55, 0.65, 0.06, 'ferro'); porta.position.set(0, 0.65, 0.73); g.add(porta);
-  // Chaminé superior com registro (damper)
-  const capela = torno([[0.72, 0], [0.24, 0.52], [0.24, 0.92]], 'inoxEscuro', null, 4);
-  capela.rotation.y = Math.PI / 4; capela.position.y = 1.82; g.add(capela);
+  // Corpo de alvenaria com base de pedra, cunhais, cimalha e cintas de ferro
+  const obra = new THREE.Group(); g.add(obra);
+  const corpo = caixa(1.6, 1.62, 1.4, 'tijolo'); corpo.position.y = 1; corpo.userData.casca = true; g.add(corpo);
+  const pecas = (w, h, d, x, y, z, chave, cor = null) => { const m = caixa(w, h, d, chave, cor); m.position.set(x, y, z); obra.add(m); return m; };
+  pecas(1.78, .2, 1.58, 0, .1, 0, 'pedraSalao');
+  for (const x of [-.8, .8]) for (const z of [-.7, .7]) for (let k = 0; k < 5; k++) pecas(k % 2 ? .2 : .13, .3, k % 2 ? .13 : .2, x, .36 + k * .32, z, 'pedraSalao');
+  for (const [w, y, h] of [[1.72, 1.84, .07], [1.84, 1.905, .06]]) pecas(w, h, w - .2, 0, y, 0, 'pedraSalao');
+  for (const y of [.52, 1.5]) pecas(1.635, .05, 1.435, 0, y, 0, 'ferro', 0x3a3d43);
+  // Porta de ferro em arco com dobradiças, ferrolho e visor
+  const forma = new THREE.Shape(); forma.moveTo(-.29, 0); forma.lineTo(.29, 0); forma.lineTo(.29, .42); forma.absarc(0, .42, .29, 0, Math.PI, false); forma.closePath();
+  const folha = malha(new THREE.ExtrudeGeometry(forma, { depth: .045, bevelEnabled: true, bevelSize: .01, bevelThickness: .01, bevelSegments: 2, curveSegments: 18 }), 'ferro', 0x34373d); folha.position.set(0, .3, .705); obra.add(folha);
+  for (let k = 0; k <= 10; k++) { const a = k / 10 * Math.PI, p = pecas(.12, .14, .12, Math.cos(a) * .39, .72 + Math.sin(a) * .39, .72, 'pedraSalao'); p.rotation.z = a; }
+  for (const y of [.44, .84]) { const d = pecas(.34, .035, .02, -.13, y, .772, 'ferro', 0x202226); d.castShadow = false; }
+  const visorP = cilindro(.075, .075, .03, 'latao', null, 24); visorP.rotation.x = Math.PI / 2; visorP.position.set(0, .8, .77); obra.add(visorP);
+  const brasaP = cilindro(.055, .055, .034, 'brasa', 0xffa24a, 20); brasaP.rotation.x = Math.PI / 2; brasaP.position.set(0, .8, .772); g.add(brasaP);
+  const macaneta = torno([[0, 0], [.012, 0], [.012, .06], [.028, .075], [.03, .1], [0, .115]], 'latao', null, 18); macaneta.rotation.x = Math.PI / 2; macaneta.position.set(.2, .62, .76); obra.add(macaneta);
+  // Capela de cobre com anéis, registro e chapéu
+  const capela = torno([[.76, 0], [.78, .03], [.7, .07], [.52, .2], [.36, .4], [.27, .56], [.24, .72], [.26, .74], [.26, .78], [.235, .8], [.235, 1.02], [.25, 1.04], [.25, 1.07], [.23, 1.08]], 'cobre', null, 48); capela.position.y = 1.93; obra.add(capela);
+  const chapeu = torno([[.02, .16], [.12, .12], [.26, .03], [.31, 0], [.3, -.012], [.1, .08], [0, .1]], 'cobre', null, 40); chapeu.position.y = 3.12; obra.add(chapeu);
+  for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + .4, h = pecas(.018, .16, .018, Math.cos(a) * .21, 3.07, Math.sin(a) * .21, 'ferro', 0x202226); h.castShadow = false; }
+  const damper = pecas(.3, .022, .05, .34, 2.78, 0, 'latao'); damper.rotation.z = .3;
+  fundirPorMaterial(obra);
+  aoAtualizar(g, (anim) => { const on = getAquecendo(); brasaP.visible = on; if (on) brasaP.scale.setScalar(1 + Math.sin((anim?.t ?? 0) * 9) * .03); });
   // Piso perfurado + camada de malte verde/dourado
   const grade = caixa(1.42, 0.05, 1.24, 'inoxEscuro'); grade.position.y = 1.2; g.add(grade);
   const cama = caixa(1.36, 0.16, 1.18, 'palha', 0xdeb962); cama.position.y = 1.3; g.add(cama);
   const ar = vaporPluma({ raio: 0.55, altura: 1.45, getTaxa: () => (getAquecendo() ? 0.8 : 0), n: 24, tam: 0.075 });
   ar.position.y = 0.32; g.add(ar);
   const vapTop = vaporPluma({ raio: 0.2, altura: 0.7, getTaxa: () => (getAquecendo() ? 0.75 : 0), n: 14, tam: 0.07 });
-  vapTop.position.y = 2.74; g.add(vapTop);
+  vapTop.position.y = 3.2; g.add(vapTop);
   const fogo = queimador({ getPotencia: () => (getAquecendo() ? 0.75 : 0), raio: 0.42 }); fogo.position.y = 0.2; g.add(fogo);
   const vis = visorTexto({ w: 0.56, h: 0.28, linhas: () => ['Ar quente', `${round(getTemp(), 1)} °C`] });
   vis.position.set(0, 1.56, 0.76); g.add(vis);

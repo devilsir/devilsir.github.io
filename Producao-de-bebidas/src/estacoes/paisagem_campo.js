@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.module.js';
+import { geoCopa } from './campo/lotes_botanicos.js';
 import { material, malha } from '../render/temas.js';
 
 // Mantém o tamanho dos grãos e das folhas de grama constante em placas de qualquer dimensão.
@@ -153,8 +154,8 @@ export function arvoresDePomarDecorativas(pontos) {
   // Lotes estáticos: um draw call por família, não por árvore nem por galho.
   lotear(g,'Troncos alargados na base',new THREE.CylinderGeometry(.49,1,1,9),'madeiraPoste',troncos);
   lotear(g,'Raízes e galhos de apoio',new THREE.CylinderGeometry(.44,1,1,7),'madeiraPoste',galhos);
-  const cop=lotear(g,'Copas irregulares',new THREE.IcosahedronGeometry(1,1),'folhagemPaisagem',folhas);
-  const bro=lotear(g,'Pontas da folhagem',new THREE.IcosahedronGeometry(1,0),'folhagemPaisagem',brotos,{sombra:false});
+  const cop=lotear(g,'Copas irregulares',geoCopa(58,2,.36,8),'folhagemPaisagem',folhas);
+  const bro=lotear(g,'Pontas da folhagem',geoCopa(16,5,.6,8,0),'folhagemPaisagem',brotos,{sombra:false});
   for(const m of [cop,bro]) if(m) m.userData.neveSuperficie='copa';
   return g;
 }

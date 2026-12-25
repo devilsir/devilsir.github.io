@@ -1,4 +1,6 @@
 import * as T from '../../vendor/three.module.js';
+import { materialMaquina, caixaMaquina, cilindroMaquina } from './acabamento_maquinas.js';
+import { finalizarMaquina } from './detalhes_maquinas.js';
 import { etiquetaCurva, geometriaEtiquetaCurva } from './etiqueta3d.js';
 
 // Original low-poly props informed by the cited machine photos. Motion and
@@ -28,13 +30,12 @@ export const MAQUINAS_OFICINA_CONSERVAS=[
 const C={inox:0xb5c4c7,claro:0xdce5e3,escuro:0x40575d,carvao:0x263a3d,
   cobre:0xc59c60,verde:0x467563,agua:0x66b9bb,amostra:0x8b305b,fruta:0x563566,
   revest:0x707b77,nylon:0x93a18d,lima:0x9cb65a,cenoura:0xcf7433,led:0x65ba88};
-const boxGeo=new T.BoxGeometry(1,1,1);
 const cylinder=new T.CylinderGeometry(1,1,1,20);
-const openCyl=new T.CylinderGeometry(1,1,1,26,1,true);
+const openCyl=new T.CylinderGeometry(1,1,1,48,1,true);
 const bead=new T.IcosahedronGeometry(1,0);
-const torus=new T.TorusGeometry(1,.067,7,28);
-const sphere=new T.SphereGeometry(1,12,9);
-const halfDome=new T.SphereGeometry(1,28,10,0,Math.PI*2,0,Math.PI*.5);
+const torus=new T.TorusGeometry(1,.067,10,48);
+const sphere=new T.SphereGeometry(1,22,14);
+const halfDome=new T.SphereGeometry(1,48,16,0,Math.PI*2,0,Math.PI*.5);
 const mod=(x,m)=>((x%m)+m)%m;
 const sm=(x,a,b)=>T.MathUtils.smoothstep(x,a,b);
 
@@ -45,19 +46,15 @@ export function criarMaquinaConservas(id){
   const materiais=new Map();
   const mat=(cor,kind='metal')=>{
     const k=cor+kind;
-    if(!materiais.has(k))materiais.set(k,new T.MeshStandardMaterial({
-      color:cor,metalness:kind==='metal'?.38:.03,roughness:kind==='metal'?.39:kind==='vidro'?.17:kind==='liquido'?.24:.67,
-      transparent:['vidro','liquido'].includes(kind),opacity:kind==='vidro'?.28:kind==='liquido'?.66:1,
-      depthWrite:!['vidro','liquido'].includes(kind),side:kind==='vidro'||kind==='parede'?T.DoubleSide:T.FrontSide,
-    }));
+    if(!materiais.has(k))materiais.set(k,materialMaquina(cor,kind));
     return materiais.get(k);
   };
   function add(p,n,geo,x,y,z,sx,sy,sz,m){
     const o=new T.Mesh(geo,m);o.name=n;o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o;
   }
   function grupo(p,n,x=0,y=0,z=0){const o=new T.Group();o.name=n;o.position.set(x,y,z);p.add(o);return o;}
-  const cx=(p,n,x,y,z,w,h,d,c,kind)=>add(p,n,boxGeo,x,y,z,w,h,d,mat(c,kind));
-  const cil=(p,n,x,y,z,r,h,c,kind,geo=cylinder)=>add(p,n,geo,x,y,z,r,h,r,mat(c,kind));
+  const cx=(p,n,x,y,z,w,h,d,c,kind)=>add(p,n,caixaMaquina(w,h,d),x,y,z,w,h,d,mat(c,kind));
+  const cil=(p,n,x,y,z,r,h,c,kind,geo=cylinder)=>add(p,n,geo===cylinder?cilindroMaquina(r,h):geo,x,y,z,r,h,r,mat(c,kind));
   const eixo=(p,n,x,y,z,r,h,c,axis='x',kind='metal',geo=cylinder)=>{
     const o=cil(p,n,x,y,z,r,h,c,kind,geo);o.rotation[axis==='x'?'z':'x']=Math.PI/2;return o;
   };
@@ -69,7 +66,7 @@ export function criarMaquinaConservas(id){
   };
   const tubo=(p,n,points,r,c=C.inox)=>{
     const curva=new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a)),false,'centripetal');
-    return add(p,n,new T.TubeGeometry(curva,Math.min(28,points.length*5),r,7,false),0,0,0,1,1,1,mat(c));
+    return add(p,n,new T.TubeGeometry(curva,Math.min(40,points.length*8),r,12,false),0,0,0,1,1,1,mat(c));
   };
   function cubeta(p,w,d,x,y,z,wall=.038,cor=C.inox){
     cx(p,'Fundo contínuo da bandeja',x,y+.011,z,w,.022,d,cor);
@@ -528,6 +525,6 @@ export function criarMaquinaConservas(id){
     const v=T.MathUtils.clamp(Number(aberta)||0,0,1),a=!!ativo,tempo=Number(t)||0,fx=efeitos!==false;
     animar(v,a,tempo,fx);painelEstado(v,a,tempo,fx);
   }
-  atualizar();return {g,atualizar};
+  atualizar();return finalizarMaquina(id,g,atualizar,(v,t,a)=>atualizar({aberta:v,t,ativo:a,efeitos:true}));
 }
 

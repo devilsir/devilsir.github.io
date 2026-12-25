@@ -27,7 +27,9 @@ export class StalkerObstacles {
       if (this.attackT <= 0) {
         this.attackT = hunting ? 0.7 : 1.0;
         this.lungeT = 0.3;
+        this.ownNoise = true; // não sai da busca por causa do próprio estrondo
         f.hit(this.o.breakDmg, this);
+        this.ownNoise = false;
       }
       return;
     }

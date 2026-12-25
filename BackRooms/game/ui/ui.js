@@ -1,7 +1,8 @@
 // =============================================================================
-// game/ui/ui.js — Interface DOM: HUD discreto (sem minimapa), cartão de título
-// dos biomas, prompts, toasts e janelas modais (diálogo, troca, inventário,
-// diário, quadro de avisos, rádio, leitor de notas e teclado numérico).
+// game/ui/ui.js — Interface DOM: HUD discreto (sem minimapa: o mapa é desenhado
+// à mão no diário, tecla M), cartão de título dos biomas, prompts, avisos e
+// janelas modais (diálogo, troca, inventário, diário, quadro de avisos, rádio,
+// leitor de notas, conquistas e teclado numérico).
 // Modais liberam o cursor e pausam o mundo; Esc fecha.
 // =============================================================================
 import { ITEMS, useItem } from '../items.js';
@@ -42,7 +43,7 @@ export class UI {
         energy: $('m-energy'),
       },
     };
-    this.toastT = 0;
+    this.toasts = [];
     this.titleT = 0;
     this.lastPrompt = null;
     this.kind = null; // modal aberto
@@ -76,9 +77,11 @@ export class UI {
     this.node = null;
     this.npc = null;
     this.keypad = null;
+    this.phase = null;
     this.el.modal.classList.remove('show');
     this.game.audio.uiClick();
     this.game.exitModal();
+    this._endTalk();
   }
 
 }

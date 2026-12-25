@@ -1,4 +1,10 @@
 {
+ "18124603": {
+  "file": "lia_18124603.mp3",
+  "dur": 3.216,
+  "who": "lia",
+  "text": "Gente. É só uma creepypasta. Ninguém \"cai\" em lugar nenhum."
+ },
  "9a4a4874": {
   "file": "tiago_9a4a4874.mp3",
   "dur": 2.759,
@@ -70,12 +76,6 @@
   "dur": 2.606,
   "who": "rafa",
   "text": "Desde que ninguém derrube vinho na minha toalha nova."
- },
- "18124603": {
-  "file": "lia_18124603.mp3",
-  "dur": 3.216,
-  "who": "lia",
-  "text": "Gente. É só uma creepypasta. Ninguém \"cai\" em lugar nenhum."
  },
  "cf2dc9d7": {
   "file": "duda_cf2dc9d7.mp3",
@@ -220,5 +220,35 @@
   "dur": 3.324,
   "who": "bia",
   "text": "…Corredores amarelos. Carpete úmido. Eu escrevi isso, Nando."
+ },
+ "0897cb1e": {
+  "file": "tiago_0897cb1e.mp3",
+  "dur": 1.32,
+  "who": "tiago",
+  "text": "Ué. Bateram na janela?"
+ },
+ "48986ba6": {
+  "file": "rafa_48986ba6.mp3",
+  "dur": 1.63,
+  "who": "rafa",
+  "text": "É o vento, querendo lasanha."
+ },
+ "df51d84f": {
+  "file": "fita_df51d84f.mp3",
+  "dur": 1.74,
+  "who": "fita",
+  "text": "Avisa que eu já volto."
+ },
+ "60057fdb": {
+  "file": "duda_60057fdb.mp3",
+  "dur": 1.44,
+  "who": "duda",
+  "text": "Não tem ninguém lá fora."
+ },
+ "75139b46": {
+  "file": "fita_75139b46.mp3",
+  "dur": 3.34,
+  "who": "fita",
+  "text": "Se alguém achar esta fita… o jantar ainda tá na mesa."
  }
 }

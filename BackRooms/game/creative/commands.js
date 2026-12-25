@@ -6,8 +6,8 @@
 // =============================================================================
 import { BIOMES } from '../biomes.js';
 import { ITEMS } from '../items.js';
-import { Stalker } from '../../engine/entity/index.js';
 import { worldToCell } from '../../engine/maze.js';
+import { spawnStalker } from '../entities.js';
 import { createNPC } from '../npc/index.js';
 import { FACTIONS, FACTION_IDS } from '../factions/data.js';
 import { makeController, killNPC, damageNPC } from '../factions/behavior.js';
@@ -16,6 +16,10 @@ import { ENTRIES } from '../camera/bestiary.js';
 import { floorOf, floorLabel } from '../level/floors.js';
 import { recruitNPC } from '../party/recruit.js';
 import { npcKey, tierOf } from '../factions/friendship.js';
+import { DIFFICULTIES, difficulty } from '../difficulty.js';
+import { TAPES } from '../tapes.js';
+import { AWARDS } from '../stats.js';
+import { HAPPEN_IDS } from '../happenings.js';
 
 /** NPC vivo mais perto do jogador (até `r` m). */
 function nearestNPC(g, r = 8) {
@@ -43,9 +47,17 @@ export const ENTITY_TYPES = {
   lua: { model: 'moon', name: 'Isso não é a lua', sight: 14, particleColor: 0x05060a },
   convidado: { ambush: false, bodyColor: 0xd8c040, particleColor: 0x6a5a20, eyeColor: [10, 10, 10], speed: { chase: 4.6, lunge: 5.6 }, grace: 0 },
   cacador: { hunter: true, grace: 1.5, eyeColor: [12, 12, 12] },
+  cao: { kind: 'hound' },
+  amontoado: { kind: 'clump', sleeper: 0 },
+  rastejante: { kind: 'crawler' },
+  espantalho: { kind: 'scarecrow' },
+  manequim: { kind: 'mannequin' },
+  animacao: { kind: 'toon', nightOnly: false },
+  ladrao: { kind: 'skin' },
+  coisa: { kind: 'leviathan' },
 };
 
-export const EVENTS = ['chainFlicker', 'phantomSteps', 'knock', 'doorSlam', 'whisper', 'waterEcho', 'powerOutage', 'hallucination', 'distantScream', 'laugh', 'metalBang', 'crying'];
+export const EVENTS = ['chainFlicker', 'phantomSteps', 'knock', 'doorSlam', 'whisper', 'waterEcho', 'powerOutage', 'hallucination', 'distantScream', 'laugh', 'metalBang', 'crying', 'sorridente', 'eco', ...HAPPEN_IDS];
 
 const num = (v, d) => (v === undefined || v === '' || Number.isNaN(+v) ? d : +v);
 
@@ -87,13 +99,7 @@ export function spawnEntity(game, type, x, z) {
   const level = game.world.current;
   const opts = ENTITY_TYPES[type];
   if (!opts) return null;
-  const e = new Stalker(game.scene, game.sprite, game.audio, { ...opts, grace: opts.grace ?? 3 });
-  const c = worldToCell(level.maze, x, z);
-  e.reset(level.maze, level.collision, { x: Math.max(0, Math.min(level.maze.W - 1, c.x)), y: Math.max(0, Math.min(level.maze.H - 1, c.y)) });
-  e.pos.x = x;
-  e.pos.z = z;
-  level.entities.push(e);
-  return e;
+  return spawnStalker(game, level, { ...opts, grace: opts.grace ?? 3 }, { x, z });
 }
 
 export function spawnMemberNPC(game, faction, role, x, z, yaw) {
@@ -354,7 +360,7 @@ export const COMMANDS = {
       const fl = g.factions.floor(level.id);
       const ents = level.entities.map((e, i) => `  [${i}] ${e.o.name} — ${e.state}${e.active ? '' : ' (inativa)'} a ${e.pos.distanceTo(p).toFixed(1)} m`).join('\n');
       const npcs = level.npcs.filter((n) => !n.dead).map((n, i) => `  [${i}] ${n.name} — ${FACTIONS[n.faction]?.name || n.kind}${n.role ? ` / ${n.role}` : ''}${n.ai ? ` / ${n.ai.mode}` : ''} · ${Math.round(n.hp ?? 100)} hp a ${n.pos.distanceTo(p).toFixed(1)} m`).join('\n');
-      return `${level.biome.name} (${level.id}${level.variant ? `/${level.variant}` : ''}) · semente ${level.seed}${level.biome.vertical ? ` · ${floorLabel(floorOf(level))}` : ''}${level.section ? ` · seção ${level.section.sx},${level.section.sy}` : ''}\nposição x ${p.x.toFixed(2)} z ${p.z.toFixed(2)} · célula ${c.x},${c.y}\ndomínio: ${fl ? (fl.owner ? `${FACTIONS[fl.owner].name} (${Math.round(fl.strength)}%)` : 'livre') : '—'}${fl?.challenger ? ` · desafiante: ${FACTIONS[fl.challenger].name}` : ''}\nentidades (${level.entities.length}):\n${ents || '  —'}\nNPCs (${level.npcs.filter((n) => !n.dead).length}):\n${npcs || '  —'}`;
+      return `${level.biome.name} (${level.id}${level.variant ? `/${level.variant}` : ''}) · semente ${level.seed}${g.flags.seedText ? ` (partida: ${g.flags.seedText})` : ''}${level.biome.vertical ? ` · ${floorLabel(floorOf(level))}` : ''}${level.section ? ` · seção ${level.section.sx},${level.section.sy}` : ''}\nposição x ${p.x.toFixed(2)} z ${p.z.toFixed(2)} · célula ${c.x},${c.y}\ndomínio: ${fl ? (fl.owner ? `${FACTIONS[fl.owner].name} (${Math.round(fl.strength)}%)` : 'livre') : '—'}${fl?.challenger ? ` · desafiante: ${FACTIONS[fl.challenger].name}` : ''}\nentidades (${level.entities.length}):\n${ents || '  —'}\nNPCs (${level.npcs.filter((n) => !n.dead).length}):\n${npcs || '  —'}`;
     },
   },
   andar: {
@@ -503,13 +509,33 @@ export const COMMANDS = {
       return 'Diário de entidades completo.';
     },
   },
+  dificuldade: {
+    help: 'mostra/muda a dificuldade desta partida (vale para entidades novas)',
+    usage: `dificuldade [${Object.keys(DIFFICULTIES).join('|')}]`,
+    run: (g, [d]) => {
+      if (d && !DIFFICULTIES[d]) return `Dificuldades: ${Object.keys(DIFFICULTIES).join(', ')}`;
+      if (d) g.flags.difficulty = d;
+      return `Dificuldade: ${difficulty(g).name}.`;
+    },
+  },
+  mapa: { help: 'revela o mapa desta seção (tecla M)', run: (g) => (g.map.reveal(), 'Mapa revelado.') },
+  fitas: {
+    help: 'fitas perdidas: mostra quantas, dá todas ou zera',
+    usage: 'fitas [todas|zerar]',
+    run: (g, [v]) => {
+      if (v === 'todas') g.flags.tapes = TAPES.map((t) => t.id);
+      if (v === 'zerar') g.flags.tapes = [];
+      return `Fitas perdidas: ${g.tapes.count} de ${TAPES.length}.${g.tapes.complete ? ' A porta SAÍDA aparece no próximo Nível 0 (tp lobby).' : ''}`;
+    },
+  },
+  conquistas: { safe: true, help: 'lista as conquistas', run: (g) => AWARDS.map((a) => `${g.stats.got[a.id] ? '★' : '·'} ${a.name} — ${a.desc}`).join('\n') },
   salvar: { help: 'salva no slot 1–4', usage: 'salvar <1-4>', run: (g, [s]) => (g.saves.save(num(s, 1) - 1) ? `Salvo no slot ${num(s, 1)}.` : 'Falhou (sem espaço?).') },
   carregar: {
-    help: 'carrega o slot 1–4',
-    usage: 'carregar <1-4>',
+    help: 'carrega o slot 1–4 ou o automático',
+    usage: 'carregar <1-4|auto>',
     run: (g, [s], con) => {
       con.closeConsole();
-      return g.saves.load(num(s, 1) - 1) ? undefined : 'Slot vazio.';
+      return g.saves.load(s === 'auto' ? 'auto' : num(s, 1) - 1) ? undefined : 'Slot vazio.';
     },
   },
   colisao: { help: 'mostra/esconde as caixas de colisão', run: (g, a, con) => (con.setBoxes(!con.showBoxes), `Caixas de colisão ${con.showBoxes ? 'visíveis' : 'escondidas'}.`) },
@@ -568,6 +594,10 @@ export const ALIASES = {
   sound: 'som',
   sounds: 'sons',
   event: 'evento',
+  difficulty: 'dificuldade',
+  map: 'mapa',
+  tapes: 'fitas',
+  achievements: 'conquistas',
   save: 'salvar',
   load: 'carregar',
   boxes: 'colisao',

@@ -1,38 +1,19 @@
-// Espécies botânicas adicionais da produção de bebidas (com mudas, fases fenológicas, variedades e balanço ao vento):
-// 1) Lúpulo (Humulus lupulus): trepadeira helicoidal em corda de condução, folhas 3-lobadas em pecíolos e cones com lupulina;
-// 2) Agave (Agave tequilana / angustifolia / americana): roseta suculenta em espiral Fibonacci, piña jimada e quiote;
-// 3) Mudas & Árvores Frutíferas (Macieira Gala para sidra, Laranjeira Pêra para licores, Limoeiro Siciliano para gim/refri).
+// Lúpulo (Humulus lupulus), agave (Agave tequilana e parentes) e frutíferas jovens (macieira, laranjeira, limoeiro).
+// Folhas, brácteas, flores e frutos em lotes; o vento é da placa de vídeo.
 import * as THREE from '../../../vendor/three.module.js';
-import { malha, material } from '../../render/temas.js';
-import { grupo, aoAtualizar, cilindro, esfera, torno, tubo, V } from '../../render/kit.js';
-import { lerpCor, vento, geoFolhaVideira, geoFolhaOval3D, geoPetalaCurva, geoFolhaSuculenta, torraoSolo } from './comum.js';
-
+import { malha } from '../../render/temas.js';
+import { BRISA } from '../../render/refino.js';
+import { grupo, aoAtualizar, cilindro, V } from '../../render/kit.js';
+import { lerpCor, geoFolhaOval3D, geoPetalaCurva, torraoSolo } from './comum.js';
 import { bagaNatural, troncoAfila } from './detalhes_botanicos.js';
+import { Lote, acaso, entre, folhaLobada, geoHaste, suave } from './lotes_botanicos.js';
 
-const TAU = Math.PI * 2;
-
-const GEO_FOLHA_LUP = geoFolhaVideira(0.095, 3);
-const GEO_FOLHA_FRUT = geoFolhaOval3D(0.044, 0.135, 0.022, 6);
-const PERFIS_COPA = { maca:[1.21,.92,1.05], laranja:[.92,1.02,.9], limao:[.79,1.15,1.16] };
-const TONS_COPA = [0xffffff,0xd1f0bc,0xedffd6,0xf5ffc6,0xa0c88e].map(hex => new THREE.Color(hex));
-const GEO_PEDICELO_FRUT = new THREE.CylinderGeometry(.0026,.0022,.038,5);
-const GEO_PETALA_FRUT = geoPetalaCurva(0.018, 0.048, 0.009, 5);
-const GEO_AGAVE = geoFolhaSuculenta(0.088, 0.032, 0.78, 0.14, 10);
-
-// Silhuetas realistas por torno para maçã (com reentrância), laranja e limão siciliano (com bico apical)
-const GEO_MACA = new THREE.LatheGeometry(
-  [[0, 0.006], [0.02, 0], [0.038, 0.015], [0.044, 0.042], [0.036, 0.068], [0.018, 0.078], [0, 0.068]].map(([r, y]) => new THREE.Vector2(r, y - 0.072)),
-  14,
-);
-const GEO_LARANJA = bagaNatural(.042,14,11,{achatamento:.07,irregular:.024});
-GEO_LARANJA.translate(0, -0.042, 0);
-const GEO_LIMAO = new THREE.LatheGeometry(
-  [[0, 0], [0.008, 0.006], [0.012, 0.016], [0.029, 0.036], [0.033, 0.056], [0.026, 0.078], [0.012, 0.09], [0, 0.096]].map(([r, y]) => new THREE.Vector2(r, y - 0.096)),
-  14,
-);
+const TAU = Math.PI * 2, CIMA = new THREE.Vector3(0, 1, 0), HASTE = geoHaste(7, .84);
+const c1 = new THREE.Color(), c2 = new THREE.Color(), a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), d3 = new THREE.Vector3(), t3 = new THREE.Vector3(), n3 = new THREE.Vector3();
+const torno = (pts, n) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
 
 // ============================================================================
-// 1) LÚPULO (Humulus lupulus) — Cerveja artesanal
+// 1) LÚPULO
 // ============================================================================
 const PALETAS_LUPULO = {
   cascade: { folha: 0x3b8e36, cone: 0x8ac444, lupulina: 0xeab308 },
@@ -40,179 +21,61 @@ const PALETAS_LUPULO = {
   citra: { folha: 0x388432, cone: 0xa4cc3a, lupulina: 0xf59e0b },
 };
 
-/** Cone / estróbilo aromático de lúpulo em escamas imbricadas suspenso por pedicelo real em (0, 0, 0). */
-function criarConeLupulo() {
-  const c = new THREE.Group();
-  c.add(tubo([V(0, 0, 0), V(0, 0.006, 0.028), V(0, -0.014, 0.04)], { raio: 0.0026, chave: 'colmo', cor: 0x5c8c36, flanges: false }));
-  const bracteas = [];
-  // 4 camadas sobrepostas de brácteas papiráceas formando o estróbilo cônico do lúpulo!
-  for (let k = 0; k < 4; k++) {
-    const r = 0.022 - k * 0.0032;
-    const cam = malha(new THREE.ConeGeometry(r, 0.028, 6), 'folhaJovem', 0x8ac444);
-    cam.position.set(0, -0.026 - k * 0.016, 0.04);
-    cam.rotation.y = k * 0.52;
-    c.add(cam);
-    bracteas.push(cam);
-  }
-  // Glândulas douradas de lupulina visíveis na ponta
-  const lup = esfera(0.007, 'pinturaAmarela', 0xfacc15);
-  lup.position.set(0, -0.088, 0.04);
-  c.add(lup);
-  c.userData.bracteas = bracteas;
-  c.userData.lup = lup;
-  return c;
-}
 
-/** Planta de Lúpulo (Humulus lupulus) em espaldeira vertical com corda de coco:
- *  rizoma/muda (0.05–0.25) → trepadeira helicoidal (0.25–0.55) → floração "burr" (0.55–0.72) → cones maduros (0.72–1.0). */
+const FOLHA_LUP = folhaLobada(.1, 3, 'perto'), BRACTEA = geoPetalaCurva(.0105, .021, .0062, 4), BURR = new THREE.IcosahedronGeometry(1, 1);
+
+/** Lúpulo trepando em corda: rizoma → haste helicoidal → floração → cones de brácteas imbricadas. */
 export function plantaLupulo({
-  getFase = () => 0.94,
-  getVariedade = () => 'cascade',
-  getColhido = () => false,
-  getVento = () => 1,
-  nome = 'Lúpulo (Humulus lupulus)',
+  getFase = () => .94, getVariedade = () => 'cascade', getColhido = () => false, getVento = () => 1, nome = 'Lúpulo (Humulus lupulus)',
 } = {}) {
-  const g = grupo(nome);
-  g.add(torraoSolo({ raio: 0.34, alt: 0.085, corSolo: 0x553922, comRaizes: true }));
-
-  // Poste de sustentação lateral + braço superior + corda vertical de fibra de coco ancorada no solo
-  const poste = cilindro(0.032, 0.038, 2.25, 'madeira', null, 8);
-  poste.position.set(-0.32, 1.12, 0);
-  g.add(poste);
-  const braco = cilindro(0.022, 0.024, 0.42, 'madeira', null, 7);
-  braco.rotation.z = Math.PI / 2;
-  braco.position.set(-0.14, 2.18, 0);
-  g.add(braco);
-  const corda = cilindro(0.0055, 0.0055, 2.14, 'palha', 0xb89660, 6);
-  corda.position.set(0, 1.11, 0);
-  g.add(corda);
-
-  // Muda / broto inicial de rizoma no pé da corda
-  const mudaG = new THREE.Group();
-  mudaG.position.y = 0.08;
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * TAU + 0.3;
-    const fM = new THREE.Group();
-    fM.rotation.y = a;
-    fM.add(tubo([V(0, 0, 0), V(0, 0.035, 0.035)], { raio: 0.0032, chave: 'colmo', cor: 0x62a83c, flanges: false }));
-    const lf = malha(GEO_FOLHA_LUP, 'folhaPalmada',0x67b642);
-    lf.scale.setScalar(0.55);
-    lf.position.set(0, 0.035, 0.035);
-    fM.add(lf);
-    mudaG.add(fM);
-  }
-  g.add(mudaG);
-
-  // Ramo trepador helicoidal subindo no sentido horário ao redor da corda!
-  const trepG = new THREE.Group();
-  trepG.position.y = 0.08;
-  g.add(trepG);
-  const hMax = 2.02;
-  const ptsHel = [];
-  for (let i = 0; i <= 48; i++) {
-    const u = i / 48;
-    const a = u * TAU * 4.5;
-    const r = 0.024 + Math.sin(u * Math.PI) * 0.012;
-    ptsHel.push(V(Math.cos(a) * r, u * hMax, Math.sin(a) * r));
-  }
-  const crvHel = new THREE.CatmullRomCurve3(ptsHel);
-  const ramoHel = malha(new THREE.TubeGeometry(crvHel, 64, 0.009, 7, false), 'colmo', 0x4f8e34);
-  trepG.add(ramoHel);
-
-  // 14 nós ao longo da trepadeira com folhas opostas em pecíolos, "burrs" florais e cachos de cones de lúpulo!
-  const nosDados = [];
-  for (let i = 0; i < 14; i++) {
-    const u = 0.1 + (i / 13) * 0.86;
-    const pt = crvHel.getPoint(u);
-    const ng = new THREE.Group();
-    ng.position.copy(pt);
-    trepG.add(ng);
-
-    const folhasNo = [];
-    for (const lado of [-1, 1]) {
-      const yaw = i * 1.45 + (lado > 0 ? 0 : Math.PI);
-      const fg = new THREE.Group();
-      fg.rotation.y = yaw;
-      fg.add(tubo([V(0, 0, 0), V(0, 0.012, 0.045)], { raio: 0.0032, chave: 'colmo', cor: 0x569238, flanges: false }));
-      const fl = malha(GEO_FOLHA_LUP, 'folhaPalmada');
-      fl.position.set(0, 0.012, 0.045);
-      fl.rotation.x = 0.28;
-      fl.scale.setScalar(0.72 + (1 - Math.abs(u - 0.52)) * 0.45);
-      fg.add(fl);
-      ng.add(fg);
-      folhasNo.push({ fg, fl });
-    }
-
-    // "Burr" floral (tufo plumoso verde-claro na floração) + 2 cones aromáticos pendurados nos nós médios/superiores!
-    let burr = null;
-    const conesNo = [];
-    if (i >= 4) {
-      burr = esfera(0.018, 'folhaJovem', 0xd8f084);
-      burr.position.set(0.025, 0.01, 0.02);
-      ng.add(burr);
-      for (const ci of [0, 1]) {
-        const cn = criarConeLupulo();
-        cn.rotation.y = i * 1.6 + ci * 2.4;
-        cn.position.set(0, -0.005, 0);
-        ng.add(cn);
-        conesNo.push(cn);
+  const g = grupo(nome), op = { raio: [0, 1.2, 0, 1.6] }, sem = { sombra: false, ...op };
+  g.add(torraoSolo({ raio: .34, alt: .085, corSolo: 0x553922, comRaizes: true }));
+  const poste = cilindro(.032, .04, 2.42, 'madeira', null, 12); poste.position.set(-.36, 1.21, 0); g.add(poste);
+  const topo = cilindro(.026, .033, .02, 'madeiraClara', 0xcaa67c, 12); topo.position.set(-.36, 2.43, 0); g.add(topo);
+  const braco = cilindro(.02, .023, .5, 'madeira', null, 10); braco.rotation.z = Math.PI / 2; braco.position.set(-.15, 2.33, 0); g.add(braco);
+  const escora = cilindro(.012, .014, .3, 'madeira', null, 8); escora.position.set(-.27, 2.22, 0); escora.rotation.z = -.78; g.add(escora);
+  const corda = cilindro(.0055, .0055, 2.26, 'palha', 0xb89660, 7); corda.position.set(0, 1.19, 0); g.add(corda);
+  const hastes = new Lote(g, 'Hastes do lúpulo', HASTE, 'sarmento', 420, op), folhas = new Lote(g, 'Folhas do lúpulo', FOLHA_LUP, 'folhaPalmada', 130, op), burrs = new Lote(g, 'Flores', BURR, 'folhaJovem', 60, sem), cones = new Lote(g, 'Brácteas dos cones', BRACTEA, 'folhaOval', 74 * 26, op), lotes = [hastes, folhas, burrs, cones];
+  const H = 2.12, hel = (u, d) => { const a = u * TAU * 5.2, r = .02 + Math.sin(u * Math.PI) * .02; return d.set(Math.cos(a) * r, .08 + u * H, Math.sin(a) * r); };
+  const cone = (no, dir, tam, cor, lup, id) => {
+    a3.copy(no).addScaledVector(dir, .035 * tam); a3.y -= .012; hastes.haste(no, a3, .0016, 0x86a552); const topoC = a3.clone();
+    for (let i = 0; i < 24; i++) { const u = i / 24, r = .0125 * Math.sin((.16 + u * .8) * Math.PI) ** .7 * tam, a = i * 2.39996; d3.set(Math.cos(a), 0, Math.sin(a)); b3.copy(topoC).addScaledVector(d3, r * .6); b3.y -= u * .052 * tam; c1.setHex(cor); if (acaso(id + i, 1) > .78) c1.lerp(c2.setHex(lup), .5); cones.folha(b3, t3.copy(d3).multiplyScalar(.42).addScaledVector(CIMA, -1), n3.copy(d3).addScaledVector(CIMA, .3), tam * (1.05 - u * .3), c1, .84 + acaso(id + i, 2) * .3); }
+  };
+  let marca = '';
+  const refazer = (fase, vari, col) => {
+    lotes.forEach((l) => l.limpar());
+    const p = PALETAS_LUPULO[vari] ?? PALETAS_LUPULO.cascade, sobe = Math.max(.06, Math.min(1, (fase - .04) / .62)), jovem = 0x86bf52;
+    if (fase < .36) for (let i = 0; i < 6; i++) { const a = i * 2.39996, k = .5 + fase; d3.set(Math.cos(a), 0, Math.sin(a)); b3.copy(d3).multiplyScalar(.045 * k); b3.y = .12 + i * .012; hastes.haste(a3.set(0, .08, 0), b3, .003, 0x9ab85a); folhas.folha(b3, t3.copy(d3).setY(-.1), CIMA, k * (.75 - i * .06), jovem, .9 + acaso(i, 3) * .2); }
+    const passos = Math.round(110 * sobe), antes = hel(0, V(0, 0, 0)), q = V(0, 0, 0);
+    if (fase > .1) for (let i = 1; i <= passos; i++) { hel(i / 110, q); hastes.haste(antes, q, .0066 * (1.15 - i / 110 * .5), i > passos - 14 ? 0x9cc260 : 0x6f9440); antes.copy(q); }
+    if (fase > .1) for (let i = 0; i < 27; i++) {
+      const u = .06 + i / 27 * .93; if (u > sobe) break;
+      const cheio = Math.min(1, (sobe - u) / .2 + .3), a0 = i * 1.9 + .4; hel(u, q); const no = q.clone();
+      for (const s of [0, 1]) {
+        const a = a0 + s * Math.PI, pec = .06 + .03 * cheio, id = i * 2 + s; d3.set(Math.cos(a), .25, Math.sin(a)); b3.copy(no).addScaledVector(d3, pec); hastes.haste(no, b3, .0024, 0xa3a85a);
+        c1.setHex(jovem).lerp(c2.setHex(p.folha), Math.min(1, (sobe - u) * 4)); folhas.folha(b3, t3.set(Math.cos(a), -.62, Math.sin(a)), n3.set(Math.cos(a) * .5, 1, Math.sin(a) * .5), (.55 + .62 * cheio) * (1.12 - Math.abs(u - .45) * .55) * entre(id, 4, .85, 1.15), c1, entre(id, 5, .84, 1.14));
+        // Ramo lateral florífero, com folhas menores e cones pendentes
+        if (u > .3 && cheio > .55) {
+          const comp = (.12 + .13 * Math.sin((u - .3) / .7 * Math.PI)) * cheio, ponta = V(no.x + Math.cos(a + .5) * comp, no.y - comp * .35, no.z + Math.sin(a + .5) * comp); hastes.haste(no, ponta, .0026, 0x86a552);
+          folhas.folha(ponta, t3.set(Math.cos(a + .5), -.5, Math.sin(a + .5)), n3.set(Math.cos(a) * .3, 1, Math.sin(a) * .3), .42 + .22 * acaso(id, 6), c1, 1.05);
+          if (!col && fase >= .48 && fase < .7) burrs.por(ponta.x, ponta.y - .02, ponta.z, 0, 0, 0, .013, .015, .013, 0xdcef9c);
+          if (!col && fase >= .66) { const k = .35 + .72 * Math.min(1, (fase - .66) / .28); for (let c = 0; c < 2; c++) { const af = a + .5 + (c ? 1.4 : -1.2); cone(c3.lerpVectors(no, ponta, c ? .96 : .58), d2.set(Math.cos(af), 0, Math.sin(af)), k * entre(id * 3 + c, 7, 1.15, 1.6), p.cone, p.lupulina, id * 60 + c * 30); } }
+        }
       }
     }
-    nosDados.push({ ng, u, folhasNo, burr, conesNo, i });
-  }
-
-  aoAtualizar(g, (anim) => {
-    const t = anim?.t ?? 0;
-    const fase = Math.max(0.05, Math.min(1, getFase()));
-    const pal = PALETAS_LUPULO[getVariedade()] || PALETAS_LUPULO.cascade;
-    const col = !!getColhido();
-    const ampV = Math.max(0, getVento());
-
-    const matF = material('folhaPalmada', undefined, pal.folha);
-    const matC = material('folhaJovem', undefined, pal.cone);
-    const matL = material('pinturaAmarela', undefined, pal.lupulina);
-
-    const hProg = Math.max(0.08, Math.min(1, (fase - 0.04) / 0.62));
-    mudaG.visible = fase < 0.36;
-    mudaG.scale.setScalar(0.5 + Math.min(1, fase * 3) * 0.65);
-
-    trepG.visible = fase > 0.1;
-    ramoHel.scale.set(1, hProg, 1);
-
-    nosDados.forEach(({ ng, u, folhasNo, burr, conesNo, i }) => {
-      const ativo = u <= Math.min(1, hProg * 1.15);
-      ng.visible = ativo;
-      if (!ativo) return;
-      const pt = crvHel.getPoint(u);
-      ng.position.set(pt.x, pt.y * hProg, pt.z);
-      const pNo = Math.min(1, (hProg * 1.15 - u) / 0.22 + 0.25);
-      ng.rotation.z = vento(t, i * 0.8, 0.045 * ampV);
-
-      folhasNo.forEach(({ fg, fl }, fi) => {
-        fg.scale.setScalar(0.4 + 0.6 * pNo);
-        fg.rotation.x = vento(t, i + fi * 1.4, 0.06 * ampV);
-        fl.material = matF;
-        fl.userData.cor = pal.folha;
-      });
-      if (burr) burr.visible = !col && fase >= 0.48 && fase < 0.7;
-      conesNo.forEach((cn, ci) => {
-        cn.visible = !col && fase >= 0.66;
-        if (cn.visible) {
-          const pCone = Math.min(1, (fase - 0.66) / 0.28);
-          cn.scale.setScalar(0.35 + 0.72 * pCone);
-          cn.rotation.z = vento(t, i * 1.1 + ci * 1.7, 0.07 * ampV);
-          cn.userData.bracteas.forEach((b) => { b.material = matC; b.userData.cor = pal.cone; });
-          cn.userData.lup.material = matL;
-        }
-      });
-    });
+    lotes.forEach((l) => l.fechar());
+  };
+  aoAtualizar(g, () => {
+    const fase = Math.max(.05, Math.min(1, getFase())), nova = [Math.round(fase * 120), getVariedade(), !!getColhido()];
+    BRISA.value = Math.max(0, getVento());
+    if (nova.join() !== marca) { marca = nova.join(); refazer(fase, nova[1], nova[2]); }
   });
-
   return g;
 }
+const c3 = new THREE.Vector3(), d2 = new THREE.Vector3();
 
 // ============================================================================
-// 2) AGAVE AZUL / ESPADÍN / VARIEGATA (Agave tequilana & Destilados)
+// 2) AGAVE
 // ============================================================================
 const PALETAS_AGAVE = {
   azul: { interna: 0x5c9db0, externa: 0x457f94, jovem: 0x6eaeb8, pina: 0xc8c09c },
@@ -220,334 +83,118 @@ const PALETAS_AGAVE = {
   variegata: { interna: 0x4c8a72, externa: 0xc8b44c, jovem: 0x6ea684, pina: 0xd0c69c },
 };
 
-/** Planta suculenta de Agave com roseta Fibonacci de 26 folhas côncavas carnudas com espinho apical,
- *  coração (piña), modo "jimado" (colheita da piña) e haste floral (quiote) opcional. */
-export function plantaAgave({
-  getFase = () => 0.95,
-  getVariedade = () => 'azul',
-  getJimado = () => false,
-  getQuiote = () => false,
-  getVento = () => 1,
-  nome = 'Agave Azul (Agave tequilana)',
-} = {}) {
-  const g = grupo(nome);
-  g.add(torraoSolo({ raio: 0.48, alt: 0.09, corSolo: 0x865734, comRaizes: true }));
 
-  const roseta = new THREE.Group();
-  roseta.position.y = 0.085;
-  g.add(roseta);
-
-  // Coração central ("Piña" — rica em inulina/frutanos para tequila e mezcal!)
-  const pina = torno(
-    [[0, 0], [0.11, 0], [0.19, 0.09], [0.21, 0.21], [0.16, 0.34], [0.06, 0.41], [0, 0.42]],
-    'papel',
-    0xc8c09c,
-    20,
-  );
-  roseta.add(pina);
-
-  // 26 folhas suculentas em espiral Fibonacci ancoradas DIRETAMENTE na superfície da piña!
-  const folhas = [];
-  for (let i = 0; i < 26; i++) {
-    const u = i / 25; // 0 = centro vertical (mais jovem), 1 = borda externa aberta (mais velha)
-    const ang = i * 2.39996;
-    const piv = new THREE.Group();
-    const rAnex = 0.025 + u * 0.14;
-    const yAnex = 0.34 - u * 0.26;
-    piv.position.set(Math.cos(ang) * rAnex, yAnex, Math.sin(ang) * rAnex);
-    piv.rotation.y = -ang + Math.PI / 2;
-    roseta.add(piv);
-
-    const lf = malha(GEO_AGAVE, 'folhaLonga', 0x4c8ca0);
-    // Espinho terminal castanho-escuro soldado exatamente na ponta da folha suculenta (u=1 → y=0.031, z=0.78)!
-    const esp = malha(new THREE.ConeGeometry(0.0085, 0.052, 6), 'casca', 0x3b2214);
-    esp.rotation.x = Math.PI / 2 + 0.36;
-    esp.position.set(0, 0.024, 0.794);
-    lf.add(esp);
-    piv.add(lf);
-
-    // Inclinação natural da roseta: internas quase verticais (-1.38 rad) → externas abertas (-0.18 rad)
-    const baseRx = -1.4 + u * 1.24;
-    piv.rotation.x = baseRx;
-    folhas.push({ piv, lf, u, baseRx, i });
+/** Folha suculenta: calha funda, dorso carnudo, margem com dentes e espinho terminal. Cresce em +z; comprimento 1. */
+function geoAgave() {
+  const pos = [], cor = [], idx = [], S = 14, sec = 6;
+  for (let i = 0; i <= S; i++) {
+    const u = i / S, w = .115 * (i === S ? .02 : (.62 + .72 * Math.sin(Math.min(1, u * 1.5) * Math.PI * .5) - .3 * Math.max(0, .12 - u) * 8) * (1 - u ** 2.4) ** .8), e = .045 * (1 - u * .9), y = .16 * Math.sin(u * Math.PI * .62) - .1 * u * u;
+    for (const [x, h] of [[-1, .3], [-.5, -.5], [0, -.9], [.5, -.5], [1, .3], [0, -.12]]) { pos.push(x * w, y + h * e + Math.abs(x) * w * .34, u); const claro = Math.abs(x) === 1 ? 1.25 : u < .1 ? 1.35 : 1; cor.push(claro, claro, claro * (u < .1 ? .85 : 1)); }
+    if (i < S) for (let s = 0; s < sec; s++) { const a = i * sec + s, b = i * sec + (s + 1) % sec; idx.push(a, a + sec, b, b, a + sec, b + sec); }
   }
-
-  // Haste floral alta (Quiote) opcional emergindo do centro exato da piña
-  const quiote = new THREE.Group();
-  quiote.position.y = 0.38;
-  const hasteQ = cilindro(0.018, 0.036, 1.45, 'colmo', 0x6f9458, 10);
-  hasteQ.position.y = 0.725;
-  quiote.add(hasteQ);
-  for (let k = 0; k < 5; k++) {
-    const a = k * 1.45;
-    const br = tubo([V(0, 0.95 + k * 0.11, 0), V(Math.cos(a) * 0.18, 1.02 + k * 0.11, Math.sin(a) * 0.18)], { raio: 0.007, chave: 'colmo', cor: 0x7aa05e, flanges: false });
-    quiote.add(br);
-    const umb = esfera(0.048, 'flor', 0xe8d048);
-    umb.scale.set(1.25, 0.45, 1.25);
-    umb.position.set(Math.cos(a) * 0.19, 1.04 + k * 0.11, Math.sin(a) * 0.19);
-    quiote.add(umb);
-  }
-  roseta.add(quiote);
-
-  aoAtualizar(g, (anim) => {
-    const t = anim?.t ?? 0;
-    const fase = Math.max(0.06, Math.min(1, getFase()));
-    const pal = PALETAS_AGAVE[getVariedade()] || PALETAS_AGAVE.azul;
-    const jim = !!getJimado();
-    const ampV = Math.max(0, getVento());
-
-    const scRos = 0.26 + 0.74 * fase;
-    roseta.scale.setScalar(scRos);
-    pina.material = material('papel', undefined, pal.pina);
-
-    // Em fase de muda (hijuelo), só aparecem as folhas centrais menores; jimado apara as folhas rente à piña!
-    const maxFolhas = Math.round(7 + fase * 19);
-    folhas.forEach(({ piv, lf, u, baseRx, i }) => {
-      const vis = i < maxFolhas && !jim;
-      piv.visible = vis;
-      if (!vis) return;
-      const scF = (0.52 + u * 0.56) * Math.min(1, (maxFolhas - i) / 5 + 0.28);
-      lf.scale.setScalar(scF);
-      const corF = fase < 0.3 ? pal.jovem : lerpCor(pal.interna, pal.externa, u);
-      lf.material = material('folhaLonga', undefined, corF);
-      lf.userData.cor = corF;
-      piv.rotation.x = baseRx + vento(t, i * 0.7, 0.018 * ampV);
-    });
-
-    quiote.visible = !jim && !!getQuiote() && fase > 0.75;
-    if (quiote.visible) {
-      quiote.rotation.z = vento(t, 0.5, 0.03 * ampV);
-    }
-  });
-
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.filter((_, i) => i % 3 !== 1).map((v, i) => (i % 2 ? v : .5 + v * 4)), 2)); g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
+const AGAVE = geoAgave(), ESPINHO = new THREE.ConeGeometry(1, 1, 7).rotateX(Math.PI / 2).translate(0, 0, .5), DENTE = new THREE.ConeGeometry(1, 1, 4).translate(0, .5, 0);
 
-// ============================================================================
-// 3) MUDAS & ÁRVORES FRUTÍFERAS (Macieira / Laranjeira / Limoeiro)
-// ============================================================================
-const SPECS_FRUT = {
-  maca: { folha: 0x3b8634, folhaJov: 0x62b440, petala: 0xffeef4, frutoMad: 0xc92626, frutoVer: 0x76b446, geo: GEO_MACA },
-  laranja: { folha: 0x266a2e, folhaJov: 0x4ca03c, petala: 0xffffff, frutoMad: 0xf97316, frutoVer: 0x5c9e3a, geo: GEO_LARANJA },
-  limao: { folha: 0x2f7832, folhaJov: 0x58aa40, petala: 0xfefce8, frutoMad: 0xfacc15, frutoVer: 0x6ca83e, geo: GEO_LIMAO },
-};
-
-/** Flor frutífera de 5 pétalas com cálice e estames ancorada na base (0, 0, 0). */
-function criarFlorFrutifera(corPet = 0xffffff) {
-  const f = new THREE.Group();
-  const calice = cilindro(.013,.004,.018,'colmo',0x7b9742,5);
-  calice.position.y=-.007;
-  f.add(calice);
-  const miolo = esfera(0.0085, 'pinturaAmarela', 0xf59e0b);
-  miolo.position.y=.004;
-  miolo.scale.set(1,.66,1);
-  f.add(miolo);
-  const pets = [];
-  for (let i = 0; i < 5; i++) {
-    const piv = new THREE.Group();
-    piv.rotation.y = (i / 5) * TAU;
-    const p = malha(GEO_PETALA_FRUT, 'flor', corPet);
-    p.rotation.x = -0.18;
-    piv.add(p);
-    f.add(piv);
-    pets.push(p);
-  }
-  f.userData.pets = pets;
-  return f;
-}
-
-/** Muda e árvore frutífera jovem (Macieira Gala para sidra, Laranjeira Pêra para licores, Limoeiro Siciliano para gim):
- *  muda tutorada com fitilhos (0.08–0.30) → copa em formação → floração abundante → frutificação madura
- *  com frutos pendurados por pedúnculos reais nos galhos (ZERO peças soltas!) e balanço ao vento. */
-export function mudaFrutifera({
-  getFase = () => 0.95,
-  getEspecie = () => 'maca',
-  getColhido = () => false,
-  getVento = () => 1,
-  nome = 'Frutífera (Macieira / Laranjeira / Limoeiro)',
+/** Agave: roseta espiralada carnuda, corte "jimado" que revela a pinha e haste floral opcional. */
+export function plantaAgave({
+  getFase = () => .95, getVariedade = () => 'azul', getJimado = () => false, getQuiote = () => false, getVento = () => 1, nome = 'Agave Azul (Agave tequilana)',
 } = {}) {
-  const g = grupo(nome);
-  g.add(torraoSolo({ raio: 0.42, alt: 0.09, corSolo: 0x583c24, comRaizes: true }));
-
-  // Tutor de bambu + fitilhos verdes para a fase de muda jovem (fase < 0.32)
-  const tutorG = new THREE.Group();
-  const bambu = cilindro(0.014, 0.017, 1.05, 'palha', 0xb8a258, 7);
-  bambu.position.set(-0.06, 0.54, 0);
-  tutorG.add(bambu);
-  for (const yf of [0.28, 0.55]) {
-    const fita = malha(new THREE.TorusGeometry(0.036, 0.005, 6, 14), 'pinturaVerde', 0x16a34a);
-    fita.rotation.x = Math.PI / 2;
-    fita.scale.set(1.5, 0.8, 1);
-    fita.position.set(-0.03, yf, 0);
-    tutorG.add(fita);
-  }
-  g.add(tutorG);
-
-  const arvore = new THREE.Group();
-  arvore.position.y = 0.075;
-  g.add(arvore);
-
-  // Tronco orgânico principal até a bifurcação da copa (y = 0.88)
-  const crvTr = new THREE.CatmullRomCurve3([V(0, 0, 0), V(0.025, 0.34, 0.015), V(-0.015, 0.68, -0.01), V(0, 0.9, 0)]);
-  arvore.add(malha(troncoAfila(crvTr, 14, .055, 10, .61), 'casca'));
-  for(let i=0;i<4;i++){
-    const an=i*2.399;
-    const raiz=new THREE.CatmullRomCurve3([V(0,.105,0),V(Math.sin(an)*.061,.032,Math.cos(an)*.061),V(Math.sin(an)*.15,-.025,Math.cos(an)*.15)]);
-    arvore.add(malha(troncoAfila(raiz,5,.022,6,.16),'casca',0x6a4830));
-  }
-
-  const galhosDados = [];
-  const todasFolhas = [];
-  const todasFlores = [];
-  const todosFrutos = [];
-
-  const specsGalhos = [
-    { dir: V(0.55, 0.82, 0.35), y0: 0.82, len: 0.72, lim: 0.14 },
-    { dir: V(-0.58, 0.8, 0.28), y0: 0.85, len: 0.74, lim: 0.18 },
-    { dir: V(0.32, 0.86, -0.58), y0: 0.87, len: 0.7, lim: 0.24 },
-    { dir: V(-0.35, 0.84, -0.54), y0: 0.84, len: 0.68, lim: 0.28 },
-    { dir: V(0.05, 1.0, 0.08), y0: 0.89, len: 0.76, lim: 0.08 },
-  ];
-
-  specsGalhos.forEach((sp, gi) => {
-    const dN = sp.dir.clone().normalize();
-    const p0 = crvTr.getPoint(sp.y0 / 0.9);
-    const gg = new THREE.Group();
-    gg.position.copy(p0);
-    arvore.add(gg);
-
-    const p1 = dN.clone().multiplyScalar(sp.len * 0.55).add(V(0, 0.05, 0));
-    const p2 = dN.clone().multiplyScalar(sp.len);
-    const crvG = new THREE.CatmullRomCurve3([V(0, 0, 0), p1, p2]);
-    gg.add(malha(troncoAfila(crvG, 10, .024, 8, .32), 'casca'));
-
-    // 2 sub-galhos bifurcados por ramo principal + folhas ancoradas em pecíolos + flores + frutos pendurados!
-    for (let sb = 0; sb < 2; sb++) {
-      const ptS = crvG.getPoint(0.48 + sb * 0.34);
-      const angS = gi * 1.7 + sb * 2.5;
-      const pFimS = ptS.clone().add(V(Math.cos(angS) * 0.28, 0.16, Math.sin(angS) * 0.28));
-      const crvS = new THREE.CatmullRomCurve3([ptS, ptS.clone().lerp(pFimS, 0.5).add(V(0, 0.04, 0)), pFimS]);
-      gg.add(malha(troncoAfila(crvS, 7, .011, 6, .38), 'casca'));
-
-      // 5 folhas em pecíolos reais ao longo de cada sub-galho
-      for (let f = 0; f < 5; f++) {
-        const pf = crvS.getPoint(0.25 + (f / 4) * 0.72);
-        const fg = new THREE.Group();
-        fg.position.copy(pf);
-        const espiral = f*Math.PI*.87+gi*.19+sb*.6;
-        fg.rotation.set(.2+Math.sin(espiral)*.26,angS+espiral,Math.cos(espiral)*.25);
-        fg.add(tubo([V(0, 0, 0), V(0, 0.005, 0.022)], { raio: 0.0024, chave: 'colmo', cor: 0x4f8434, flanges: false }));
-        const lf = malha(GEO_FOLHA_FRUT, 'folhaOval');
-        lf.position.set(0, 0.005, 0.022);
-        lf.scale.setScalar((1.22-f*.087)*(1+Math.sin(espiral)*.14));
-        fg.add(lf);
-        gg.add(fg);
-        todasFolhas.push(lf);
-      }
-
-      // 2 flores ancoradas na ponta/meio do sub-galho
-      for (const uf of [0.55, 0.92]) {
-        const fl = criarFlorFrutifera();
-        fl.position.copy(crvS.getPoint(uf));
-        fl.rotation.set(0.45, angS + uf * 3, 0.2);
-        gg.add(fl);
-        todasFlores.push(fl);
-      }
-
-      // 1 fruto pendurado verticalmente por pedúnculo lenhoso real em cada sub-galho (ZERO frutos flutuando!)
-      const pFr = crvS.getPoint(0.72);
-      const frG = new THREE.Group();
-      frG.position.copy(pFr);
-      frG.add(malha(GEO_PEDICELO_FRUT,'casca',0x5c3c20));
-      frG.children[0].position.y = -.019;
-      const variantesFr = {
-        maca: malha(GEO_MACA, 'frutaMaca', 0xc92626),
-        laranja: malha(GEO_LARANJA, 'frutaCitrica', 0xf97316),
-        limao: malha(GEO_LIMAO, 'frutaCitrica', 0xfacc15),
-      };
-      for (const [tipo,vf] of Object.entries(variantesFr)) {
-        const volume=.86+((gi*7+sb*3)%6)*.061;
-        vf.scale.set(volume,volume*(tipo==='limao'?1.05:1),volume);
-        vf.rotation.y=(gi*5+sb)*.85;
-        vf.position.y = tipo==='maca'?-.042:-.035;
-        frG.add(vf);
-      }
-      gg.add(frG);
-      todosFrutos.push({ frG, variantesFr, gi, sb });
+  const g = grupo(nome), N = 46, op = { raio: [0, .6, 0, 1.5] };
+  g.add(torraoSolo({ raio: .48, alt: .09, corSolo: 0x865734, comRaizes: true }));
+  const roseta = new THREE.Group(); roseta.position.y = .085; g.add(roseta);
+  const pina = malha(torno([[0, 0], [.12, 0], [.19, .06], [.215, .16], [.2, .27], [.13, .36], [.05, .4], [0, .405]], 34), 'papel', 0xc8c09c); roseta.add(pina);
+  const folhas = new Lote(roseta, 'Folhas do agave', AGAVE, 'ceraCana', N, op), espinhos = new Lote(roseta, 'Espinhos terminais', ESPINHO, 'casca', N, { cor: 0xffffff, ...op }), dentes = new Lote(roseta, 'Dentes da margem', DENTE, 'casca', N * 16, { sombra: false, ...op });
+  const cortes = new Lote(roseta, 'Bases cortadas', new THREE.CylinderGeometry(1, 1, 1, 6), 'papel', 110, op), hasteQ = new Lote(roseta, 'Quiote', HASTE, 'colmo', 60, { raio: [0, 1.4, 0, 1.6] }), flores = new Lote(roseta, 'Flores do quiote', new THREE.IcosahedronGeometry(1, 0), 'flor', 420, { sombra: false, raio: [0, 1.4, 0, 1.6] }), lotes = [folhas, espinhos, dentes, cortes, hasteQ, flores];
+  let marca = '';
+  const refazer = (fase, vari, jim, quiote) => {
+    lotes.forEach((l) => l.limpar());
+    const p = PALETAS_AGAVE[vari] ?? PALETAS_AGAVE.azul, n = Math.round(12 + fase * 34);
+    pina.scale.setScalar(jim ? 1.12 : 1);
+    if (jim) for (let i = 0; i < 100; i++) { const y = 1 - 1.72 * (i + .5) / 100, a = i * 2.39996, r = Math.sqrt(1 - y * y); d3.set(Math.cos(a) * r, y * .8, Math.sin(a) * r).normalize(); a3.set(d3.x * .222, .2 + y * .205, d3.z * .222); cortes.erguer(a3, d3, .021, .02, .013, i % 4 ? 0xf0ead0 : 0xb9c79c, .9 + acaso(i, 11) * .16, a); }
+    else for (let i = 0; i < n; i++) {
+      const u = i / (N - 1), a = i * 2.39996, elev = 1.5 - u ** .8 * 1.32 + (acaso(i, 12) - .5) * .1, r = .02 + u * .16, id = i * 20, comp = (.4 + .52 * Math.sin((.2 + u * .72) * Math.PI)) * Math.min(1, (n - i) / 6 + .35) * entre(i, 13, .93, 1.07);
+      d3.set(Math.cos(a), 0, Math.sin(a)); a3.set(d3.x * r, .36 - u * .3, d3.z * r); t3.copy(d3).multiplyScalar(Math.cos(elev)).addScaledVector(CIMA, Math.sin(elev)); n3.copy(CIMA).multiplyScalar(Math.cos(elev) + .05).addScaledVector(d3, -Math.sin(elev));
+      c1.setHex(fase < .3 ? p.jovem : lerpCor(p.interna, p.externa, u)); const larg = 1 + .25 * u, base = a3.clone(), dir = t3.clone(), nor = n3.clone(), lat = V(0, 0, 0).crossVectors(nor, dir).normalize();
+      folhas.folha(base, dir, nor, comp, c1, .82 + u * .24 + (acaso(i, 14) - .5) * .1, larg);
+      const pt = (v, x, d) => d.copy(base).addScaledVector(dir, v * comp).addScaledVector(nor, (.16 * Math.sin(v * Math.PI * .62) - .1 * v * v) * comp + .02 * comp).addScaledVector(lat, x * comp * larg);
+      pt(.985, 0, b3); espinhos.folha(b3, dir, nor, 1, 0x3d2318, 1, 1); { const m = espinhos.malha, k = m.count - 1; m.getMatrixAt(k, M4); M4.scale(b3.set(.0065, .0065, .05 * comp + .012)); m.setMatrixAt(k, M4); }
+      if (u > .1) for (let j = 0; j < 8; j++) for (const s of [-1, 1]) { const v = .16 + j * .098, w = .115 * (.62 + .72 * Math.sin(Math.min(1, v * 1.5) * Math.PI * .5)) * (1 - v ** 2.4) ** .8; pt(v, s * w * .98, b3); dentes.erguer(b3, t3.copy(lat).multiplyScalar(s).addScaledVector(dir, .5), .0028, .013, .0028, 0x5b3420); }
     }
-
-    // Tufo apical de folhas na ponta do ramo principal
-    for (let a = 0; a < 3; a++) {
-      const fg = new THREE.Group();
-      fg.position.copy(p2);
-      fg.rotation.set(0.15, a * 2.1 + gi, 0);
-      const lf = malha(GEO_FOLHA_FRUT, 'folhaOval');
-      lf.scale.setScalar(0.95);
-      fg.add(lf);
-      gg.add(fg);
-      todasFolhas.push(lf);
+    if (quiote && !jim && fase > .75) {
+      hasteQ.haste(a3.set(0, .3, 0), b3.set(.01, 1.2, 0), .034, 0x86a468); hasteQ.haste(b3, a3.set(0, 2.2, .01), .024, 0x9ab37a);
+      for (let k = 0; k < 11; k++) { const a = k * 2.39996, y = 1.22 + k * .092, comp = .34 * (1 - k * .055); d3.set(Math.cos(a), .42, Math.sin(a)); a3.set(0, y, 0); b3.copy(a3).addScaledVector(d3, comp); hasteQ.haste(a3, b3, .0085, 0xa0b57e); for (let f = 0; f < 34; f++) { const af = f * 2.39996, rr = .062 * Math.sqrt((f + 1) / 34); flores.por(b3.x + Math.cos(af) * rr, b3.y + .028 - rr * .25 + acaso(f + k * 9, 15) * .02, b3.z + Math.sin(af) * rr, f, af, 0, .0085, .019, .0085, f % 4 ? 0xeed45a : 0xf6e89a, .9 + acaso(f, 16) * .2); } }
     }
-
-    galhosDados.push({ gg, lim: sp.lim, gi });
+    lotes.forEach((l) => l.fechar());
+  };
+  aoAtualizar(g, () => {
+    const fase = Math.max(.06, Math.min(1, getFase())), nova = [Math.round(fase * 90), getVariedade(), !!getJimado(), !!getQuiote()];
+    BRISA.value = Math.max(0, getVento()); roseta.scale.setScalar(.28 + .72 * fase);
+    if (nova.join() !== marca) { marca = nova.join(); refazer(fase, nova[1], nova[2], nova[3]); }
   });
+  return g;
+}
+const M4 = new THREE.Matrix4();
 
-  aoAtualizar(g, (anim) => {
-    const t = anim?.t ?? 0;
-    const fase = Math.max(0.08, Math.min(1, getFase()));
-    const esp = SPECS_FRUT[getEspecie()] ? getEspecie() : 'maca';
-    const spec = SPECS_FRUT[esp];
-    const col = !!getColhido();
-    const ampV = Math.max(0, getVento());
+// ============================================================================
+// 3) FRUTÍFERAS
+// ============================================================================
+const FOLHA_FRUT = geoFolhaOval3D(.03, .1, .016, 6), PETALA = geoPetalaCurva(.0135, .034, .007, 5), MIOLO = new THREE.SphereGeometry(1, 10, 7), FIO = new THREE.CylinderGeometry(1, 1, 1, 5);
+const MACA = torno([[0, -.062], [.02, -.068], [.036, -.058], [.043, -.034], [.041, -.012], [.03, .002], [.016, .002], [.006, -.007], [0, -.01]], 22), LARANJA = bagaNatural(.04, 20, 14, { achatamento: .07, irregular: .016 }).translate(0, -.04, 0), LIMAO = torno([[0, -.1], [.006, -.095], [.011, -.086], [.026, -.068], [.032, -.045], [.027, -.02], [.014, -.004], [0, 0]], 20);
+const SPECS_FRUT = {
+  maca: { folha: 0x4a8a3c, folhaJov: 0x86bd58, petala: 0xffe6ee, frutoMad: 0xc23028, frutoVer: 0x8cb84e, geo: MACA, pele: 'frutaMaca', copa: [1.14, .9, 1.08], corada: 0xe0a13c },
+  laranja: { folha: 0x35743a, folhaJov: 0x6fae4c, petala: 0xffffff, frutoMad: 0xef7f1a, frutoVer: 0x6a9a3e, geo: LARANJA, pele: 'frutaCitrica', copa: [.96, 1.02, .96], corada: 0xf5a53c },
+  limao: { folha: 0x3f8240, folhaJov: 0x7ab852, petala: 0xfffbef, frutoMad: 0xf2cb2e, frutoVer: 0x7db045, geo: LIMAO, pele: 'frutaCitrica', copa: [.88, 1.14, .9], corada: 0xf7e06a },
+};
+/** Frutífera da muda tutorada à colheita: galhos ramificados, copa cheia, florada e frutos pendentes. */
+export function mudaFrutifera({
+  getFase = () => .95, getEspecie = () => 'maca', getColhido = () => false, getVento = () => 1, nome = 'Frutífera (Macieira / Laranjeira / Limoeiro)',
+} = {}) {
+  const g = grupo(nome), op = { raio: [0, 1.3, 0, 1.6] }, sem = { sombra: false, ...op };
+  g.add(torraoSolo({ raio: .42, alt: .09, corSolo: 0x583c24, comRaizes: true }));
+  const tutorG = new THREE.Group(); g.add(tutorG);
+  const bambu = cilindro(.013, .016, 1.05, 'palha', 0xb8a258, 10); bambu.position.set(-.07, .54, 0); tutorG.add(bambu);
+  for (const y of [.26, .5]) { const fita = malha(new THREE.TorusGeometry(.036, .005, 8, 20), 'pinturaVerde', 0x2c8a4a); fita.rotation.x = Math.PI / 2; fita.scale.set(1.5, .8, 1); fita.position.set(-.035, y, 0); tutorG.add(fita); }
+  const arvore = new THREE.Group(); arvore.position.y = .075; g.add(arvore);
+  const curva = new THREE.CatmullRomCurve3([V(0, 0, 0), V(.03, .3, .018), V(-.02, .6, -.012), V(.005, .84, .004)]);
+  arvore.add(malha(troncoAfila(curva, 18, .058, 14, .64), 'casca'));
+  for (let i = 0; i < 5; i++) { const a = i * 2.399; arvore.add(malha(troncoAfila(new THREE.CatmullRomCurve3([V(0, .11, 0), V(Math.sin(a) * .066, .034, Math.cos(a) * .066), V(Math.sin(a) * .17, -.028, Math.cos(a) * .17)]), 7, .024, 8, .14), 'casca', 0x6a4830)); }
 
-    tutorG.visible = fase < 0.34;
-    const scArv = 0.38 + 0.62 * Math.min(1, fase / 0.85);
-    arvore.scale.setScalar(scArv);
-    const perfil = PERFIS_COPA[esp];
-
-    const corF = lerpCor(spec.folhaJov, spec.folha, Math.min(1, fase * 1.4));
-    const base = new THREE.Color(corF);
-    const matF = TONS_COPA.map(tom=>{const cor=base.clone().multiply(tom).getHex(); return [material('folhaOval',undefined,cor),cor];});
-    todasFolhas.forEach((lf,i) => { const [mat,cor]=matF[(i*7+Math.floor(i/7))%matF.length]; lf.material=mat; lf.userData.cor=cor; });
-
-    galhosDados.forEach(({ gg, lim, gi }) => {
-      const ativo = fase >= lim;
-      gg.visible = ativo;
-      if (!ativo) return;
-      const pG = Math.min(1, (fase - lim) / 0.35);
-      const volume=.32+.68*pG;
-      gg.scale.set(volume*perfil[0],volume*perfil[1],volume*perfil[2]);
-      gg.rotation.z = vento(t, gi * 1.2, 0.036 * ampV);
-      gg.rotation.x = vento(t, gi * 1.7 + 0.8, 0.024 * ampV);
-    });
-
-    // Floração (fase 0.40..0.70)
-    const florVis = fase >= 0.4 && fase < 0.72;
-    const matPet = material('flor', undefined, spec.petala);
-    todasFlores.forEach((fl) => {
-      fl.visible = florVis;
-      if (florVis) {
-        const scFl = Math.sin(Math.min(1, (fase - 0.4) / 0.32) * Math.PI);
-        fl.scale.setScalar(0.35 + 0.75 * scFl);
-        fl.userData.pets.forEach((p) => { p.material = matPet; p.userData.cor = spec.petala; });
+  // Esqueleto fixo: galhos → ramos → raminhos. A copa nasce dele em qualquer fase.
+  const galhos = [], raminhos = [];
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.39996 + .3, sobe = i > 6 ? 2.1 : .5 + acaso(i, 21) * .55, comp = i > 6 ? .56 : .46 + acaso(i, 22) * .13, p0 = curva.getPoint(.7 + i * .034), d = V(Math.cos(a), sobe, Math.sin(a)).normalize(), lim = i * .035;
+    const p1 = p0.clone().addScaledVector(d, comp * .5).add(V(0, .03, 0)), p2 = p0.clone().addScaledVector(d, comp).add(V(0, -.02 + .1 * sobe, 0)); galhos.push([p0, p1, .021, lim], [p1, p2, .014, lim]);
+    for (let j = 0; j < 6; j++) {
+      const u = .3 + j * .14, b = u < .5 ? p0.clone().lerp(p1, u * 2) : p1.clone().lerp(p2, u * 2 - 1), af = a + (j % 2 ? 1 : -1) * (1.1 - u * .4) + acaso(i * 7 + j, 23) * .5, l = (.3 - u * .1) * entre(i * 7 + j, 24, .85, 1.2), f = b.clone().add(V(Math.cos(af) * l, l * entre(i * 7 + j, 25, .15, .75), Math.sin(af) * l)); galhos.push([b, f, .0068, lim + .05]); raminhos.push({ b, f, lim: lim + .06, id: i * 7 + j });
+    }
+    raminhos.push({ b: p1, f: p2.clone().addScaledVector(d, .08), lim: lim + .04, id: 90 + i });
+  }
+  const ramos = new Lote(arvore, 'Galhos', HASTE, 'casca', galhos.length + 4, { cor: 0x7d6047, ...op }), folhas = new Lote(arvore, 'Copa', FOLHA_FRUT, 'folhaOval', raminhos.length * 19, op), talos = new Lote(arvore, 'Pedúnculos', FIO, 'sarmento', 150, sem);
+  const petalas = new Lote(arvore, 'Pétalas', PETALA, 'flor', 130 * 5, sem), miolos = new Lote(arvore, 'Miolos', MIOLO, 'flor', 130, sem), frutos = Object.fromEntries(Object.entries(SPECS_FRUT).map(([k, s]) => [k, new Lote(arvore, 'Frutos', s.geo, s.pele, 44, op)])), lotes = [ramos, folhas, talos, petalas, miolos, ...Object.values(frutos)];
+  let marca = '';
+  const refazer = (fase, esp, col) => {
+    lotes.forEach((l) => l.limpar());
+    const s = SPECS_FRUT[esp], [sx, sy, sz] = s.copa, k = .4 + .6 * suave(fase, .1, .7), py = .72, pt = (v, d) => d.set(v.x * sx * k, py + (v.y - py) * sy * k, v.z * sz * k);
+    for (const [a, b, r, lim] of galhos) if (fase > lim) ramos.haste(pt(a, a3), pt(b, b3), r * (.5 + .5 * k), 0xffffff, .82 + r * 9);
+    const florada = suave(fase, .38, .5) * (1 - suave(fase, .62, .73)), pf = Math.max(0, Math.min(1, (fase - .64) / .32));
+    raminhos.forEach(({ b, f, lim, id }, r) => {
+      if (fase < lim) return;
+      pt(b, a3); pt(f, b3); const de = a3.clone(), ate = b3.clone(), eixo = d3.subVectors(ate, de).normalize().clone(), n = Math.round(7 + 11 * suave(fase, .15, .75));
+      for (let i = 0; i < n; i++) {
+        const u = .22 + i / n * .84, a = i * 2.39996 + id, q = id * 20 + i; n3.set(Math.cos(a), .35, Math.sin(a)); a3.copy(de).lerp(ate, Math.min(1, u)); t3.copy(n3).addScaledVector(eixo, .75).setY(n3.y * .4 - .12 + eixo.y * .4);
+        const altura = Math.max(0, Math.min(1, (a3.y - .7) / .9)); c1.setHex(s.folhaJov).lerp(c2.setHex(s.folha), Math.min(1, fase * 1.3) * (.6 + acaso(q, 26) * .5)); folhas.folha(a3, t3, V(n3.x * .35, 1, n3.z * .35), entre(q, 27, .95, 1.42) * (.75 + .35 * k), c1, .66 + altura * .4 + acaso(q, 28) * .14);
       }
+      if (florada > .05) for (let i = 0; i < 2; i++) { if (acaso(id + i * 50, 29) > florada + .1) continue; a3.copy(de).lerp(ate, i ? 1 : .55); a3.y += .012; const incl = V(acaso(id + i, 30) - .5, 1.1, acaso(id + i, 31) - .5).normalize(); miolos.erguer(a3, incl, .0068, .0052, .0068, 0xe8b93a); for (let p = 0; p < 5; p++) { const a = p / 5 * TAU + id; petalas.folha(a3, t3.set(Math.cos(a), .25, Math.sin(a)), incl, .6 + florada * .45, s.petala, .93 + acaso(p + id, 32) * .1); } }
+      if (!col && fase >= .64 && r % 2 === 0) { a3.copy(de).lerp(ate, .7); const y = a3.y; b3.copy(a3).setY(y - .032); talos.haste(a3, b3, .0021, 0x6f5236); const t = (.4 + .66 * pf) * entre(id, 33, .9, 1.12), mad = Math.max(0, (pf - .2 - acaso(id, 34) * .15) / .7); c1.setHex(s.frutoVer).lerp(c2.setHex(s.corada), Math.min(1, mad * 1.6)).lerp(c2.setHex(s.frutoMad), Math.max(0, mad * 1.7 - .7)); frutos[esp].por(b3.x, b3.y + .006, b3.z, entre(id, 35, -.12, .12), id, entre(id, 36, -.12, .12), t, t, t, c1); }
     });
-
-    // Frutificação (fase 0.64..1.0): cresce de frutinho verde até maduro!
-    const frutVis = !col && fase >= 0.64;
-    const progFr = Math.max(0, Math.min(1, (fase - 0.64) / 0.36));
-    const corFr = lerpCor(spec.frutoVer, spec.frutoMad, Math.max(0, (progFr - 0.25) / 0.75));
-    const matFr = material(esp==='maca'?'frutaMaca':'frutaCitrica', undefined, corFr);
-    todosFrutos.forEach(({ frG, variantesFr, gi, sb }) => {
-      frG.visible = frutVis;
-      if (!frutVis) return;
-      frG.scale.setScalar(0.34 + 0.72 * progFr);
-      frG.rotation.z = vento(t, gi * 1.5 + sb * 2.1, 0.055 * ampV);
-      for (const [k, m] of Object.entries(variantesFr)) {
-        m.visible = k === esp;
-        if (k === esp) { m.material = matFr; m.userData.cor = corFr; }
-      }
-    });
+    lotes.forEach((l) => l.fechar());
+  };
+  aoAtualizar(g, () => {
+    const fase = Math.max(.08, Math.min(1, getFase())), esp = SPECS_FRUT[getEspecie()] ? getEspecie() : 'maca', nova = [Math.round(fase * 120), esp, !!getColhido()];
+    BRISA.value = Math.max(0, getVento()); tutorG.visible = fase < .34; arvore.scale.setScalar(.4 + .6 * Math.min(1, fase / .85));
+    if (nova.join() !== marca) { marca = nova.join(); refazer(fase, esp, nova[2]); }
   });
-
   return g;
 }

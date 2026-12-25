@@ -9,7 +9,7 @@ const PI=Math.PI, TAU=2*PI;
 const assento=(x,z,i,j)=>{const a=i*PI*.5+.785+(j%2)*.19;return [x+Math.sin(a)*.85,0,z+Math.cos(a)*.85,a];};
 // Coordenadas relativas à raiz de montarSalaoFestas, centrada no pátio.
 export const POSTOS_CONVIDADOS_SALAO={
-  violao:[-4,.36,5.91,0],teclado:[-2.82,.36,6.99,0],bateria:[-.92,.36,7.05,0],cantar:[-5.14,.36,5.91,0],
+  violao:[-4,.36,5.91,0],teclado:[-2.82,.36,6.72,0],bateria:[-.92,.36,7.05,0],cantar:[-5.14,.36,5.91,0],
   danca1:[-1.11,.018,2.50,-.94],danca2:[.15,.018,3.26,2.1],
   churrasco:[5.57,0,4.52,PI],bar:[1.48,0,-.59,PI/2],
   repouso:[4.31,.30,-5.12,PI],nadar:[4.91,-.25,-.09,0],
@@ -155,8 +155,13 @@ export function montarConvidadosSalao(pai,{s,postos=POSTOS_CONVIDADOS_SALAO,visi
     ator.npc.raiz.worldToLocal(pos);obj.position.copy(pos);
     obj.rotation.set(ang,0,direita?-.21:.25);
   }
+  const alvoD=new THREE.Vector3(),alvoE=new THREE.Vector3();
+  const DEDILHAR={rolo:1.0,punho:-.25,fechar:.34},ACORDE={rolo:.5,punho:.2,fechar:.62},TECLAS={rolo:2.9,punho:-.18,fechar:.22},BAQUETA={rolo:2.3,punho:-.1,fechar:.8},MICROFONE={rolo:.9,punho:0,fechar:.82};
   function atuar(a,anim,t){
     const {ponto,npc,pivo,acao,ritmo,fase,pose,i}=a;
+    let maos=null;
+    // Pontos em metros a partir dos pés do músico (o palco e os instrumentos têm lugar fixo).
+    const naMao=(v,x,y,z)=>pivo.localToWorld(v.set(x,y,z));
     const [x,y,z,yaw]=ponto,q=t*ritmo+fase;
     const direita=(ax,az,co,de=0.26)=>{pose.ativaD=true;pose.dx=ax;pose.dz=az;pose.de=co;pose.dg=de;};
     const esquerda=(ax,az,co,de=0.26)=>{pose.ativaE=true;pose.ex=ax;pose.ez=az;pose.ee=co;pose.eg=de;};
@@ -166,28 +171,39 @@ export function montarConvidadosSalao(pai,{s,postos=POSTOS_CONVIDADOS_SALAO,visi
     let velocidade=0,gesto=null,gole,assento,comer,maoAng=0,olhar=0,personalizada=true;
     switch(acao){
     case 'tocar-violao': {
-      const levada=Math.sin(q*8),acorde=onda(q*1.15);
-      direita(.75+levada*.23,-.24+levada*.12,.92+levada*.18,.47);
-      esquerda(1.03+.09*acorde,-.47,.96+.1*acorde,.60);
+      // A mão direita sobe e desce pelas cordas; a esquerda muda de casa no braço a cada dois tempos.
+      const levada=Math.sin(q*8),casa=[.25,.62,.44,.8][Math.floor(q*.9)%4];
+      a.casa=(a.casa??casa)+(casa-(a.casa??casa))*(1-Math.exp(-12*anim.dt));
+      npc.raiz.updateWorldMatrix(true,false);
+      npc.raiz.localToWorld(alvoD.set(.10-levada*.018,1.095+levada*.062,-.335));
+      npc.raiz.localToWorld(alvoE.set(-.17-.30*a.casa,1.155+.18*a.casa,-.285));
+      maos={alvoD,alvoE,jeitoD:DEDILHAR,jeitoE:ACORDE};
+      pose.boca=false;pose.sorrir=onda(q*.4)>.5;
       pose.pender=Math.sin(q*2.7)*.051;pose.assentir=onda(q*4)*.11;
       a.instrumento.rotation.z=Math.sin(q*2.7)*.037;
       break;
     }
     case 'tocar-teclado': {
-      direita(1.02+onda(q*9)*.24,.10+Math.sin(q*2)*.14,.87+onda(q*7)*.12,.40);
-      esquerda(.94+onda(q*8,2)*.26,-.11+Math.sin(q*2)*.14,1.05+onda(q*5,1)*.14,.48);
-      pose.inclinar=.057;pose.assentir=.041*Math.sin(q*4);
+      // Cada mão passeia pelo seu lado do teclado e aperta no tempo.
+      pivo.updateWorldMatrix(true,false);
+      naMao(alvoD,.20+Math.sin(q*1.1)*.11,.845+onda(q*9)**3*.035,-.285);naMao(alvoE,-.19+Math.sin(q*.7+2)*.08,.845+onda(q*4.5,1)**3*.035,-.285);
+      maos={alvoD,alvoE,jeito:TECLAS};
+      pose.inclinar=-.10;pose.assentir=.041*Math.sin(q*4);
       break;
     }
     case 'tocar-bateria': {
-      const d=onda(q*8.6)**2,e=onda(q*8.6,2.9)**2;
-      direita(.71+d*.58,.24+d*.07,.75+d*.50,.38);
-      esquerda(.69+e*.55,-.27-e*.09,.78+e*.43,.38);
-      assento=.49;pose.assentir=.09*Math.sin(q*4.3);maoAng=.14-.82*d;
+      // Esquerda na caixa, direita no surdo; a cada frase, um ataque no prato.
+      const d=onda(q*8.6)**2,e=onda(q*4.3,2.9)**2,frase=(q*8.6/(Math.PI*2))%8,prato=frase>6&&frase<8?Math.sin((frase-6)*Math.PI/2)**2:0;
+      a.prato=(a.prato??0)+(prato-(a.prato??0))*(1-Math.exp(-14*anim.dt));
+      pivo.updateWorldMatrix(true,false);
+      naMao(alvoD,.38+.06*a.prato,.60+d*.13+.30*a.prato,-.235-.10*a.prato);naMao(alvoE,-.06,.60+e*.15,-.225);
+      maos={alvoD,alvoE,jeito:BAQUETA};
+      assento=.49;pose.assentir=.09*Math.sin(q*4.3);pose.inclinar=-.05;maoAng=-.10+.62*d;a.angE=-.10+.62*e;
       break;
     }
     case 'cantar': {
-      direita(1.11,-.16,1.28,.74);
+      npc.raiz.updateWorldMatrix(true,false);
+      npc.raiz.localToWorld(alvoD.set(.055,1.43+Math.sin(q*1.3)*.012,-.30));maos={alvoD,jeitoD:MICROFONE};
       const f=onda(q*3.2);
       esquerda(.23+.59*f,-.20-.23*f,.62+.30*f,.13);
       pose.boca=Math.sin(q*15)>.0;pose.assentir=Math.sin(q*2.1)*.07;pose.sorrir=true;
@@ -262,12 +278,12 @@ export function montarConvidadosSalao(pai,{s,postos=POSTOS_CONVIDADOS_SALAO,visi
     }}
     const raio=Math.min(9,anim.raioDetalheNPC??8);
     npc.animar({...anim,raioDetalheNPC:raio,t:q},velocidade,false,
-      {gesto,gole,assento,comer,olhar,animacaoFesta:personalizada?pose:null,emocao:pose.sorrir?'feliz':undefined,cadencia:ritmo});
+      {gesto,gole,assento,comer,olhar,animacaoFesta:personalizada?pose:null,...maos,emocao:pose.sorrir?'feliz':undefined,cadencia:ritmo});
     if(a.mao){
       a.mao.visible=acao!=='comer'||!!comer;
       if(a.mao.visible)segurar(a,a.mao,true,maoAng);
     }
-    if(a.esquerda)segurar(a,a.esquerda,false,-.17+.71*onda(q*8.6,2.9));
+    if(a.esquerda)segurar(a,a.esquerda,false,a.angE??0);
     // O rig muda de ordem ao trocar o LOD, mas o lote só pode preparar a malha do
     // humanoide; instrumentos e copos seguem separados no pulso.
     const filhos=npc.raiz.children;

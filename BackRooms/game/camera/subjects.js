@@ -53,6 +53,7 @@ export function scanSubjects(game, level) {
     if (!f || f.dist > 30 || !seeable(e.pos.x, e.pos.z)) continue;
     const lit = lightOn(game, level, e.pos.x, 1.2, e.pos.z);
     const score = frameScore(f, 2.6) * (0.3 + 0.7 * lit);
+    if (e.disguised) continue; // na foto, por enquanto, é só alguém
     const key = entityKey(e, level.id);
     out.push({ key, kind: 'entity', score, ref: e });
     if (e.state === 'chase') out.push({ key: 'chase', kind: 'situation', score: Math.min(1, score + 0.25) });
@@ -69,10 +70,34 @@ export function scanSubjects(game, level) {
     const f = inFrame(cam, ph.fig.position.x, 1.3, ph.fig.position.z);
     if (f && seeable(ph.fig.position.x, ph.fig.position.z)) out.push({ key: 'phantom', kind: 'situation', score: frameScore(f, 3) });
   }
+  // o Sorridente: brilha sozinho, não precisa de luz (game/smiler.js)
+  const sm = game.smiler?.s;
+  if (sm) {
+    const q = sm.sp.position;
+    const f = inFrame(cam, q.x, q.y, q.z);
+    if (f && seeable(q.x, q.z)) out.push({ key: 'Sorridente', kind: 'entity', score: frameScore(f, 3.2) });
+  }
+  // o Eco: só a filmadora mostra (game/echo.js)
+  const ec = game.echo?.e;
+  if (ec && game.camOn) {
+    const f = inFrame(cam, ec.pos.x, 1.5, ec.pos.z);
+    if (f && seeable(ec.pos.x, ec.pos.z)) out.push({ key: 'O Eco', kind: 'entity', score: frameScore(f, 2.6) * 0.95 });
+  }
+  // janelas vivas (game/windows.js)
+  for (const w of level.windows || []) {
+    if (w.empty) continue;
+    const f = inFrame(cam, w.at.x, w.at.y, w.at.z);
+    if (f && f.dist < 14 && seeable(w.at.x + w.mount.nx * 0.3, w.at.z + w.mount.nz * 0.3)) out.push({ key: 'Janela', kind: 'entity', score: frameScore(f, 2.6) });
+  }
   // NPCs e comunidades
   const seen = {};
   for (const n of level.npcs) {
     if (n.dead || n.leaving || !n.group.visible) continue;
+    if (n.faceless) {
+      const f = inFrame(cam, n.pos.x, 1.3, n.pos.z);
+      if (f && f.dist < 16 && seeable(n.pos.x, n.pos.z)) out.push({ key: 'Sem-Rosto', kind: 'entity', score: frameScore(f, 2.2) * (0.4 + 0.6 * lightOn(game, level, n.pos.x, 1.3, n.pos.z)) });
+      continue;
+    }
     const f = inFrame(cam, n.pos.x, 1.2, n.pos.z);
     if (!f || f.dist > 18 || !seeable(n.pos.x, n.pos.z)) continue;
     const s = frameScore(f, 2.2) * (0.4 + 0.6 * lightOn(game, level, n.pos.x, 1.2, n.pos.z));

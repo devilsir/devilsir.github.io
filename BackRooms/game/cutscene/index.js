@@ -1,21 +1,26 @@
 // =============================================================================
-// game/cutscene/index.js — Introdução feita na própria engine (~100 s; pula com
-// Espaço, pausa com Esc). Roteiro/tempos em script.js; planos de câmera em
-// shots.js; corredor + queda + despertar em fall.js; casa em house.js; poses e
-// caminhada sem colisão em cast.js + blocking.js.
+// game/cutscene/index.js — Introdução feita na própria engine (~2 min; pula com
+// Espaço, pausa com Esc). Roteiro em script.js (tempos saem da duração das
+// vozes); planos de câmera em shots.js; olhares, rosto e garfadas em acting.js;
+// corredor + queda + despertar em fall.js; casa em house.js; poses e caminhada
+// sem colisão em cast.js + blocking.js.
+//   Prólogo   a fita de alguém no Nível 0, que rebobina até o jantar (prologue.js)
 //   Abertura  plano geral do jantar        A  visão do Nando à mesa (legendas)
 //   B         levanta / "minutos depois"   C  volta de traje + filmadora (vários planos);
 //             Duda, Caio e Bia puxam as cadeiras, levantam e vão com ele
 //   D         corredor pela filmadora, tropeço, o chão se abre, queda, Nível 0.
 // =============================================================================
 import * as THREE from 'three';
-import { buildHouse, toWorld, SEATS, ORIGIN, TABLE } from './house.js';
-import { seatActor, lookAt, walkPath, giveCamcorder } from './cast.js';
+import { buildHouse, toWorld, SEATS } from './house.js';
+import { seatActor, walkPath, giveCamcorder } from './cast.js';
 import { blockers } from './blocking.js';
-import { T, HALL, LINES, ARRIVAL, HOLD_UNTIL, speakerAt, reactionAt, IDLE_GLANCE } from './script.js';
-import { IntroVoices } from './voices.js';
-import { shotAt } from './shots.js';
+import { ARRIVAL, Script } from './script.js';
+import { IntroVoices, voiceDuration } from './voices.js';
+import { buildShots, shotAt } from './shots.js';
+import { gazeOf, performHead, restClip, eat, mouthNow, tableSounds } from './acting.js';
 import { updateHall } from './fall.js';
+import { startPrologue, updatePrologue, endPrologue } from './prologue.js';
+import { createRig } from '../models.js';
 import { CHARACTERS, PROTAGONIST, byId, ensureRig } from '../party/friends.js';
 
 const ease = (x) => x * x * (3 - 2 * x);
@@ -24,6 +29,9 @@ const seg = (t, a, b) => clamp01((t - a) / (b - a));
 const _look = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const SEAT_Y = 0.56; // quadril acima do assento (almofada a 0,51 m)
+const _free = new THREE.Euler(0, 0, 0, 'YXZ');
+const _qf = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
 
 /** Rotas de saída da mesa (locais): pela faixa entre a mesa e as cadeiras já puxadas, até a porta. */
 const EXIT = {
@@ -31,7 +39,9 @@ const EXIT = {
   caio: [[0.8, 4.4], [0.8, 3.55], [0.36, 2.55], [0.1, 1.5], [0.15, 0.2]],
   bia: [[0.8, 5.2], [0.8, 4.4], [0.8, 3.55], [0.36, 2.55], [0.05, 1.5], [-0.2, 0.9]],
 };
-const LEAVE_DELAY = { duda: 0.2, caio: 1.1, bia: 2.0 };
+const LEAVE_DELAY = { duda: -0.5, caio: 0.9, bia: 1.9 }; // a Duda já queria ir
+/** Ruído suave da câmera na mão. */
+const sway = (t, s) => Math.sin(t * 0.83 + s) * 0.5 + Math.sin(t * 1.71 + s * 2.1) * 0.32 + Math.sin(t * 3.37 + s * 0.7) * 0.18;
 
 export class IntroCutscene {
   constructor(game) {
@@ -48,9 +58,17 @@ export class IntroCutscene {
     this.look = new THREE.Vector3();
     this.actors = [];
     this.world = { actors: this.actors, blockers: blockers(), chairs: this.house.chairs };
-    // vozes (sounds/voices/intro/): a duração de cada fala vira o tempo do gesto/legenda
+    // vozes (sounds/voices/intro/): a duração de cada fala marca o ritmo da cena inteira
     this.voices = IntroVoices.get(game.audio);
-    this.voices.loading?.then(() => LINES.forEach((l) => (l.dur = this.voices.duration(l.who, l.text))));
+    this.script = new Script(voiceDuration);
+    this.T = this.script.T;
+    this.shots = buildShots(this.script);
+    this.speaker = null;
+    this.lookVel = new THREE.Vector3();
+  }
+
+  voiceLevel(id) {
+    return mouthNow(this, id).amp;
   }
 
   // ---------------------------------------------------------------------------
@@ -68,7 +86,7 @@ export class IntroCutscene {
       rig.root.visible = c !== PROTAGONIST;
       rig.play('sit', { fade: 0 });
       rig.mixer.update(Math.random() * 6); // cada um num ponto diferente do "respirar"
-      this.actors.push({ char: c, rig, mode: c === PROTAGONIST ? 'hidden' : 'sit', path: null, order: i, sitBlend: 1, chair: this.house.chairs.find((ch) => ch.id === c.id), glance: i * 1.7 });
+      this.actors.push({ char: c, rig, mode: c === PROTAGONIST ? 'hidden' : 'sit', path: null, order: i, sitBlend: 1, chair: this.house.chairs.find((ch) => ch.id === c.id), tempo: 0.92 + Math.random() * 0.16 });
     });
     const me = this.actor('nando');
     if (me) giveCamcorder(me.rig);
@@ -102,11 +120,22 @@ export class IntroCutscene {
     this.done = false;
     g.scene.add(this.houseGroup);
     g.scene.add(this.streaks);
-    g.world.current.group.visible = false;
-    for (const e of g.world.current.entities) e.group.visible = false;
     g.party?.hideAll();
     this._cast();
     this.savedFog = { color: g.scene.fog.color.clone(), density: g.scene.fog.density, bg: g.scene.background.clone(), hemi: g.hemi.intensity };
+    toWorld(0, 1.0, 5.0, this.look);
+    g.flashlight.intensity = 0;
+    g.postfx.uniforms.uFade.value = 1;
+    startPrologue(this);
+  }
+
+  /** Do Nível 0 (prólogo) para a casa do Tiago. */
+  _enterHouse() {
+    const g = this.game;
+    this.houseGroup.visible = true;
+    g.world.current.group.visible = false;
+    for (const e of g.world.current.entities) e.group.visible = false;
+    for (const l of g.poolLights) l.intensity = 0;
     g.scene.fog.color.set(0x1a140e);
     g.scene.fog.density = 0.012;
     g.scene.background.set(0x1a140e);
@@ -116,7 +145,61 @@ export class IntroCutscene {
     document.getElementById('vhs-overlay')?.classList.remove('show');
     g.postfx.uniforms.uFade.value = 1;
     g.audio.setHum(0);
-    toWorld(0, 1.0, 5.0, this.look);
+  }
+
+  /**
+   * Três batidas na janela; por um instante há alguém do outro lado do vidro — de
+   * traje amarelo, o mesmo que o Nando só veste minutos depois (Fita 7: "Eu bati
+   * no vidro. Ela olhou. E tropeçou.").
+   */
+  _knock(t) {
+    const h = t - this.T.knock;
+    if (h < -0.4 || this.flags.knocked) return;
+    if (!this.visitor) {
+      const rig = createRig(PROTAGONIST.model);
+      if (!rig) return void (this.flags.knocked = true);
+      this.visitor = rig;
+      toWorld(3.72, 0, 6.02, rig.root.position);
+      rig.root.rotation.y = -Math.PI / 2;
+      rig.play('idle', { fade: 0 });
+      rig.update(0.5);
+      this.game.scene.add(rig.root);
+    }
+    if (h > 0 && !this.flags.knock) {
+      this.flags.knock = true;
+      const pos = toWorld(3, 1.45, 6.2, new THREE.Vector3());
+      this.game.audio.knock(pos);
+      this.attention = { pos, until: t + 3.1 };
+    }
+    // some quando os olhares chegam
+    if (h > 1.25) {
+      this.flags.knocked = true;
+      this._dropVisitor();
+    }
+  }
+  _dropVisitor() {
+    if (!this.visitor) return;
+    this.visitor.root.parent?.remove(this.visitor.root);
+    this.visitor.dispose();
+    this.visitor = null;
+  }
+
+  /** Sentado à mesa você pode mexer a cabeça (mouse/toque); solta e ela volta. */
+  _freeLook(dt) {
+    const q = this.game.player.look?.quaternion;
+    if (!q) return;
+    if (!this.freeBase) this.freeBase = q.clone();
+    _free.setFromQuaternion(_qf.copy(this.freeBase).invert().premultiply(q), 'YXZ');
+    const yaw = Math.max(-0.85, Math.min(0.85, _free.y));
+    const pitch = Math.max(-0.4, Math.min(0.4, _free.x));
+    this.free ||= { x: 0, y: 0 };
+    const k = Math.min(1, dt * 9);
+    this.free.x += (pitch - this.free.x) * k;
+    this.free.y += (yaw - this.free.y) * k;
+    q.slerp(this.freeBase, Math.min(1, dt * 0.55)); // o pescoço cansa
+    const cam = this.game.camera;
+    cam.quaternion.premultiply(_qf.setFromAxisAngle(UP, this.free.y));
+    cam.rotateX(this.free.x);
   }
 
   // ---------------------------------------------------------------------------
@@ -146,46 +229,71 @@ export class IntroCutscene {
     return this._headOf(spec, out);
   }
 
+  /** Olhar da câmera com mola (sai e chega devagar); `cut` = pula direto. */
+  _aim(target, dt, time, cut) {
+    if (cut) {
+      this.look.copy(target);
+      this.lookVel.set(0, 0, 0);
+      return;
+    }
+    const w = 2 / time;
+    const h = Math.min(dt, 0.05);
+    this.lookVel.addScaledVector(_v.subVectors(target, this.look), w * w * h).addScaledVector(this.lookVel, -Math.min(1, 2 * w * h));
+    this.look.addScaledVector(this.lookVel, h);
+  }
+
+  _fov(v) {
+    const cam = this.game.camera;
+    if (cam.fov === v) return;
+    cam.fov = v;
+    cam.updateProjectionMatrix();
+  }
+
   /** Plano de shots.js em t: posição interpolada e olhar suave (corte seco ao trocar). */
   _shot(t, dt) {
-    const s = shotAt(t);
+    const s = shotAt(this.shots, t);
     if (!s) return false;
     const cam = this.game.camera;
     const k = ease(seg(t, s.t0, s.t1));
     const f = s.from;
     const to = s.to;
     toWorld(f[0] + (to[0] - f[0]) * k, f[1] + (to[1] - f[1]) * k, f[2] + (to[2] - f[2]) * k, cam.position);
-    // respiração da câmera na mão (leve)
-    cam.position.y += Math.sin(t * 1.1) * 0.006;
-    cam.position.x += Math.sin(t * 0.7) * 0.005;
+    // câmera na mão: respira e deriva um pouco, nunca parada
+    const hand = s.shake ?? 0.5;
+    cam.position.y += sway(t, 1) * 0.012 * hand;
+    cam.position.x += sway(t, 4) * 0.012 * hand;
     this._target(s.look, _look);
     if (s.lookTo) _look.lerp(this._target(s.lookTo, _v), k);
     const cut = this.curShot !== s;
     this.curShot = s;
-    this.look.lerp(_look, cut ? 1 : Math.min(1, dt * 3));
+    this._aim(_look, dt, 0.5, cut);
+    this._fov(s.fov ?? 55);
     cam.lookAt(this.look);
+    cam.rotateX(sway(t, 9) * 0.006 * hand);
+    cam.rotateZ(sway(t, 6) * 0.005 * hand);
     return true;
   }
 
   _subtitles() {
     const g = this.game;
+    const { LINES } = this.script;
     while (this.lineIdx < LINES.length && LINES[this.lineIdx].t <= this.t) {
       const l = LINES[this.lineIdx++];
       const c = byId(l.who);
-      const next = LINES[this.lineIdx];
-      const dur = this.voices.play(l.who, l.text, { cam: l.t >= T.hall });
-      g.ui.subtitle(c?.name || l.who, l.text, c?.color, dur ? dur + 0.45 : next ? Math.min(3.4, next.t - l.t + 0.1) : 3);
+      // sem cortar a anterior quando uma fala atropela a outra
+      const dur = this.voices.play(l.who, l.text, { cam: l.t >= this.T.hall, over: true });
+      g.ui.subtitle(c?.name || l.who, l.text, c?.color, (dur || l.dur) + 0.45);
     }
+    this.speaker = this.script.speakerAt(this.t);
   }
 
   /**
-   * Passo do relógio da cena: se a próxima fala chegaria com alguém ainda
-   * falando, o tempo "segura" logo antes dela (até a voz acabar). Só antes de
-   * HOLD_UNTIL — depois disso a cena é ação física e segue o relógio.
+   * Passo do relógio da cena. Num computador lento a cena anda mais devagar que o
+   * som: se a voz atual ainda vai longe quando a próxima fala entraria, espera.
    */
   _step(dt) {
-    const next = LINES[this.lineIdx];
-    if (next && next.t < HOLD_UNTIL && this.t + dt >= next.t && this.voices.busy(0.15) && (this.holdT || 0) < 4) {
+    const next = this.script.LINES[this.lineIdx];
+    if (next && next.at === undefined && this.t + dt >= next.t && this.voices.remaining() > Math.max(0, -(next.gap || 0)) + 0.25 && (this.holdT || 0) < 4) {
       this.holdT = (this.holdT || 0) + dt;
       return Math.max(0, next.t - 1e-4 - this.t);
     }
@@ -193,13 +301,10 @@ export class IntroCutscene {
     return dt;
   }
 
-  /** Clipe de quem fala (gesto da fala) — enquanto a fala está na tela. */
+  /** Clipe de quem fala (gesto da fala). */
   _gesture(id) {
-    const sp = speakerAt(this.t);
-    if (!sp || sp.who !== id) return null;
-    const next = LINES.find((l) => l.t > sp.t);
-    if (next && this.t > next.t) return null;
-    return sp.gesture || 'sitTalk';
+    const l = this.script.gestureLine(id, this.t);
+    return l ? l.gesture || 'sitTalk' : null;
   }
 
   // ---------------------------------------------------------------------------
@@ -209,21 +314,14 @@ export class IntroCutscene {
   _seated(a, dt) {
     const r = a.rig;
     const id = a.char.id;
-    const clip = this._gesture(id) || reactionAt(id, this.t, true) || 'sit';
-    r.play(clip.startsWith('sit') ? clip : 'sit', { fade: 0.55 });
+    const busy = this._gesture(id) || this.script.reactionAt(id, this.t);
+    a.clip = busy || restClip(a, dt);
+    r.play(a.clip.startsWith('sit') ? a.clip : 'sit', { fade: busy ? 0.45 : 0.9, timeScale: a.tempo });
     r.update(dt);
     seatActor(r, SEAT_Y, a.sitBlend);
-    // olhar: quem fala > o Nando de traje > alguém da mesa / o prato
-    const sp = speakerAt(this.t);
-    let target = null;
-    if (sp && sp.who !== id) target = this._headOf(sp.who, _v);
-    else if (this.t > T.showOff && this.actor('nando')?.rig.root.visible) target = this._headOf('nando', _v);
-    else if (!sp) {
-      const phase = (this.t + a.glance) % 7;
-      if (phase < 3.2 && IDLE_GLANCE[id]) target = this._headOf(IDLE_GLANCE[id], _v);
-      else target = toWorld(TABLE.x + (r.root.position.x - ORIGIN.x) * 0.45, 0.78, r.root.position.z - ORIGIN.z, _v);
-    }
-    lookAt(r, target, 0.85, dt);
+    const target = gazeOf(this, a, dt, _look);
+    performHead(this, a, target, dt);
+    eat(this, a, dt, !busy);
   }
 
   /** Puxa a cadeira (0–0,6 s), levanta (0,6–1,4 s) e sai andando. */
@@ -274,11 +372,13 @@ export class IntroCutscene {
         // fala com gesto quando está parado (o Nando mostrando o traje)
         const gst = this._gesture(a.char.id);
         a.idleClip = gst && !gst.startsWith('sit') ? gst : 'idle';
+        a.clip = a.idleClip;
         walkPath(a, dt, this.world);
         r.update(dt);
         r.root.position.y = 0;
-        const sp = speakerAt(this.t);
-        lookAt(r, sp && sp.who !== a.char.id ? this._headOf(sp.who, _v) : a.char.id === 'nando' ? toWorld(0, 1.1, 5.4, _v) : null, 0.7, dt);
+        // andando para a porta olha o caminho; parado, participa da conversa
+        const going = a.path?.length > 1 && !this.speaker;
+        performHead(this, a, going ? null : gazeOf(this, a, dt, _look), dt, 0.7);
       } else r.update(dt);
     }
   }
@@ -291,9 +391,17 @@ export class IntroCutscene {
     const g = this.game;
     const cam = g.camera;
     const u = g.postfx.uniforms;
+    const T = this.T;
+    if (this.pro) {
+      if (updatePrologue(this, dt)) return false;
+      this._enterHouse();
+    }
     this.t += this._step(dt);
     const t = this.t;
     this._subtitles();
+    tableSounds(this, dt);
+    this._lampDip(t);
+    this._knock(t);
     const card = document.getElementById('intro-card');
 
     if (t < T.povStart) {
@@ -312,22 +420,27 @@ export class IntroCutscene {
       u.uFade.value = t < T.povStart + 0.25 ? 1 - (t - T.povStart) / 0.25 : t > T.standUp + 0.8 ? seg(t, T.standUp + 0.8, T.fadeOut) : 0;
       const rise = ease(seg(t, T.standUp, T.standUp + 1.4));
       const s = SEATS.nando;
-      const sp = speakerAt(t);
-      if (sp && sp.who !== 'nando') this._headOf(sp.who, _look);
+      // ele olha como os outros: demora a virar, espia a reação de alguém, volta ao prato
+      const me = this.actor('nando');
+      if (me) gazeOf(this, me, dt, _look);
       else toWorld(0, 0.95, 4.4, _look);
+      if (_look.y < 0.9) _look.y = 0.88; // o prato: só baixa os olhos
       if (rise > 0) toWorld(0, 1.35, 2.0, _look); // olha para a porta ao levantar
       // risadas sacodem a câmera de leve (ele ri junto)
-      const laugh = reactionAt('nando', t, true) || reactionAt('caio', t, true) ? Math.sin(t * 9) * 0.006 : 0;
-      const breathe = Math.sin(t * 1.3) * 0.006;
-      toWorld(s.x + Math.sin(t * 0.4) * 0.02 + rise * 0.15, 1.2 + rise * 0.45 + breathe + laugh, s.z - rise * 0.3, cam.position);
+      this.laugh = (this.laugh || 0) + ((this.script.reactionAt('caio', t) ? 1 : 0) - (this.laugh || 0)) * Math.min(1, dt * 4);
+      const laugh = Math.sin(t * 15) * Math.sin(t * 2.3) * 0.006 * this.laugh;
+      toWorld(s.x + sway(t, 2) * 0.022 + rise * 0.15, 1.2 + rise * 0.45 + sway(t, 5) * 0.012 + laugh, s.z - rise * 0.3 + sway(t, 8) * 0.012, cam.position);
       const cut = !this.flags.pov;
       this.flags.pov = true;
-      this.look.lerp(_look, cut ? 1 : Math.min(1, dt * 2.4));
+      this._fov(64);
+      this._aim(_look, dt, 0.42, cut);
       cam.lookAt(this.look);
+      cam.rotateZ(sway(t, 3) * 0.008);
+      if (rise <= 0) this._freeLook(dt);
       this._actors(dt);
     } else if (t < T.showOff) {
       // ---- B: tela preta "alguns minutos depois"; ele volta andando pelo corredor
-      u.uFade.value = t < 45.7 ? 1 : 1 - ease(seg(t, 45.7, 46.5));
+      u.uFade.value = t < T.fadeIn ? 1 : 1 - ease(seg(t, T.fadeIn, T.fadeIn + 0.8));
       if (!this.flags.card) {
         this.flags.card = true;
         card.textContent = 'Alguns minutos depois…';
@@ -341,8 +454,8 @@ export class IntroCutscene {
           ch.yaw += 0.25;
         }
       }
-      card.classList.toggle('show', t > T.card && t < 45.6);
-      if (!this.flags.walkIn && t > 44.6) {
+      card.classList.toggle('show', t > T.card && t < T.fadeIn - 0.1);
+      if (!this.flags.walkIn && t > T.walkIn) {
         this.flags.walkIn = true;
         const me = this.actor('nando');
         if (me) {
@@ -362,7 +475,7 @@ export class IntroCutscene {
       // ---- C: de traje e filmadora; depois vai para o corredor com 3 amigos
       card.classList.remove('show');
       u.uFade.value = Math.max(0, u.uFade.value - dt * 2);
-      if (!this.flags.leave && t > T.leave) {
+      if (!this.flags.leave && t > T.leave - 0.5) {
         this.flags.leave = true;
         const me = this.actor('nando');
         if (me) {
@@ -374,8 +487,8 @@ export class IntroCutscene {
         for (const [id, route] of Object.entries(EXIT)) {
           const a = this.actor(id);
           if (!a) continue;
-          a.leaveAt = t + LEAVE_DELAY[id];
-          a.speed = 1.05;
+          a.leaveAt = T.leave + LEAVE_DELAY[id];
+          a.speed = 0.98 + a.tempo * 0.1;
           a.order = { duda: 1, caio: 2, bia: 3 }[id];
           a.path = route.map(([x, z]) => toWorld(x, 0, z, new THREE.Vector3()));
         }
@@ -383,9 +496,30 @@ export class IntroCutscene {
       this._actors(dt);
       this._shot(t, dt);
       u.uFade.value = Math.max(u.uFade.value, seg(t, T.hall - 0.6, T.hall));
-    } else updateHall(this, dt, t - T.hall);
+    } else {
+      if (!this.flags.hall) this._fov(this.baseFov);
+      updateHall(this, dt, t - T.hall);
+    }
     if (!this.done) cam.updateMatrixWorld();
     return this.done;
+  }
+
+  /** "…mas a fita sumiu": a lâmpada da mesa falha e todos olham para cima. */
+  _lampDip(t) {
+    const h = t - this.T.lampDip;
+    const lamp = this.house.pendant;
+    lamp.userData.base ??= lamp.intensity;
+    if (h < 0 || h > 1.2) {
+      lamp.intensity = lamp.userData.base;
+      return;
+    }
+    if (!this.flags.lamp) {
+      this.flags.lamp = true;
+      this.attention = { pos: toWorld(0, 1.75, 5.2, new THREE.Vector3()), until: t + 1.7 };
+      this.game.audio.crackle(this.attention.pos, 0.35);
+    }
+    const on = h < 0.09 || (h > 0.2 && h < 0.27) || h > 0.55 ? 1 : 0.18;
+    lamp.intensity = lamp.userData.base * (h > 0.55 ? 0.7 + 0.3 * seg(h, 0.55, 1.2) : on);
   }
 
   // ---------------------------------------------------------------------------
@@ -490,7 +624,7 @@ export class IntroCutscene {
   /** Voltou da pausa: retoma a voz e reapresenta a legenda que estava na tela. */
   resume() {
     this.voices.resume();
-    const l = LINES[this.lineIdx - 1];
+    const l = this.script.LINES[this.lineIdx - 1];
     const left = this.voices.remaining();
     if (!l || (this.t - l.t > 3 && left <= 0)) return;
     const c = byId(l.who);
@@ -503,6 +637,8 @@ export class IntroCutscene {
     this.done = true;
     const g = this.game;
     const u = g.postfx.uniforms;
+    endPrologue(this);
+    this._dropVisitor();
     this.voices.stop(0.25);
     this.voices.paused = null;
     if (!this.flags.impact) {
@@ -528,6 +664,7 @@ export class IntroCutscene {
     g.ui.subtitle('', '');
     g.scene.remove(this.houseGroup);
     g.scene.remove(this.streaks);
+    for (const o of this.props || []) o.parent?.remove(o);
     if (this.flashes) g.scene.remove(this.flashes.group);
     this.houseGroup.traverse((o) => o.isLight && o.dispose?.());
     this.disposables.forEach((d) => d.dispose());
@@ -538,14 +675,14 @@ export class IntroCutscene {
     let i = 0;
     const next = () => {
       const l = ARRIVAL[i];
-      if (!l) return;
+      if (!l || !g.party.members.some((m) => m.char.id === l.who)) return; // fita "Cada um por si": ninguém caiu junto
       const wait = Math.max(0, l.ms - (performance.now() - t0));
       if (['menu', 'dead', 'dying', 'intro'].includes(g.state)) return; // saiu do jogo: cancela
       if (wait > 0 || voices.busy(0.35) || g.state !== 'playing') return setTimeout(next, Math.max(120, wait));
       i++;
       const c = byId(l.who);
       const dur = voices.play(l.who, l.text, { gain: 1 });
-      g.ui.subtitle(c.name, l.text, c.color, dur ? dur + 0.5 : 3.2);
+      g.ui.subtitle(c.name, l.text, c.color, dur ? dur + 0.5 : 3.2, { voiced: true });
       setTimeout(next, 150);
     };
     setTimeout(next, 200);

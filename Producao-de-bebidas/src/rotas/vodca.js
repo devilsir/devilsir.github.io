@@ -37,7 +37,7 @@ export default {
         return {
           extras: g.map((t, i) => ({ obj: t, maquina: { id: `tambor:${'AB'[i]}`, nome: `Tambor ${'AB'[i]} (200 L)`, controles: () => [], leituras: () => [{ label: 'Documento do fornecedor', valor: TAMBORES['AB'[i]].nota, estado: 'info' }] } })),
           placa: { texto: 'Recebimento do álcool base', pos: [0, 2.2, -2.5], w: 3.4, h: 0.7 },
-          pontos: ['A', 'B'].map((k) => ponto(`tambor-${k}`, `Álcool do tambor ${k}`, () => ({ ...PROPS_AGUA, abv: TAMBORES[k].abv, cabecaRel: TAMBORES[k].cabecaRel, brix: 0, cor: CORES.alcool, o2mgL: 0, tempC: 20 }), { volumeML: 300 })),
+          pontos: ['A', 'B'].map((k) => ponto(`tambor-${k}`, `Álcool do tambor ${k}`, () => ({ ...PROPS_AGUA, abv: TAMBORES[k].abv, cabecaRel: TAMBORES[k].cabecaRel, brix: 0, cor: CORES.alcool, o2mgL: 0, tempC: 20 }), { volumeML: 300, obj: g['AB'.indexOf(k)] })),
           camera: { alvo: { x: 0, y: 0.6, z: 0 }, raio: 4.5, theta: 0.4, phi: 1.1 },
           concluir: () => (ctx.dados.tambor ? { ok: true } : { ok: false, motivo: 'Decida qual tambor usar.' }),
         };

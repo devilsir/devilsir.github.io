@@ -152,7 +152,7 @@ export class JerrySystem {
     if (near) {
       const line = pick(LINES.convert);
       const dur = speak(g, followerVoice(nn.name), line, nn.pos);
-      g.ui.subtitle?.(nn.name, line, JERRY.color, Math.max(3.5, dur + 0.4));
+      g.ui.subtitle?.(nn.name, line, JERRY.color, Math.max(3.5, dur + 0.4), { voiced: true });
       g.toast(`${nn.name}${FACTIONS[old] && !FACTIONS[old].neutral ? ` (${FACTIONS[old].name})` : ''} tocou em Jerry. Agora é um Seguidor.`, 4);
       g.player.sanity = Math.max(0, g.player.sanity - 0.04);
     }
@@ -169,7 +169,7 @@ export class JerrySystem {
     if (nn && j?.home) nn.home = { x: j.home.x, z: j.home.z, r: 2.5 };
     this.converted++;
     const dur = speak(g, comp.char.id, COMPANION_CONVERT, comp.pos);
-    g.ui.subtitle?.(comp.char.name, COMPANION_CONVERT, JERRY.color, Math.max(4, dur + 0.4));
+    g.ui.subtitle?.(comp.char.name, COMPANION_CONVERT, JERRY.color, Math.max(4, dur + 0.4), { voiced: true });
     g.toast(`${comp.char.name} tocou em Jerry e virou Seguidor. Não há volta.`, 6);
     g.player.sanity = Math.max(0, g.player.sanity - 0.2);
     g.audio.sting?.(0.5);
@@ -197,7 +197,7 @@ export class JerrySystem {
     this._capAt = now;
     if (this.tamed) {
       const dur = speak(g, followerVoice(npc.name), FOLLOWER.pardon, npc.pos);
-      g.ui.subtitle?.(npc.name, FOLLOWER.pardon, JERRY.color, Math.max(3, dur + 0.4));
+      g.ui.subtitle?.(npc.name, FOLLOWER.pardon, JERRY.color, Math.max(3, dur + 0.4), { voiced: true });
       g.factions.rep.jerry = Math.max(g.factions.rep.jerry ?? 0, 30);
       if (npc.ai) npc.ai.aggroPlayer = 0;
       return;

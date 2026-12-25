@@ -2,9 +2,9 @@ import * as THREE from '../../vendor/three.module.js';
 import { BEBIDAS } from '../sim/catalogo_jogo.js';
 import { chaveGarrafas } from '../sim/adega.js';
 import { SABORES_AJUSTE } from '../sim/ajustes_lote.js';
-import { caixa,esfera,grupo } from '../render/kit.js';
 import { passoPessoa } from './caminhos_mercado.js';
 import { pessoa3D } from './pessoas_vinicola.js';
+import { crianca3D } from './crianca_visitante.js';
 
 const semAlcool=new Set(['refrigerante','cafe']);
 export const PERFIS_VISITANTES = {
@@ -98,54 +98,6 @@ export function pedidoVisitante(s,perfil,cotar,i=0) {
     return base?{...base,qtd:0,recusa:opcoes.every(o=>o.afinidade.recusa)?'paladar':'preço'}:{bebida:perfil.preferencias[0],envelhecido:false,qtd:0,recusa:'estoque',lote:null};
   }
   return {...escolhido,qtd:1+Number(i%3===1&&escolhido.preco*2<=perfil.orcamento&&escolhido.lote.qtd>=2),recusa:null};
-}
-
-function crianca3D(pessoa) {
-  const raiz=grupo(pessoa.nome);
-  const seed=pessoa.semente, pele=[0xeac1a3,0xbf8260,0x895a47,0x694132][seed%4],
-    cabelo=[0x2e241f,0x483024,0xa06736,0x372b2a][seed%4], camiseta=[0xd7876a,0x6395b4,0xc5a55d,0x7faa85,0xa281a7][seed%5];
-  function add(p,m,x,y,z){m.position.set(x,y,z);p.add(m);m.castShadow=false;m.userData.ignorarRaio=true;return m;}
-  const tronco=grupo('Corpo infantil');raiz.add(tronco);
-  add(tronco,caixa(.314,.304,.195,'tecido',camiseta),0,.514,0);
-  add(tronco,caixa(.265,.14,.170,'tecido',0x466578),0,.341,0);
-  const cabeca=add(tronco,grupo('Cabeça'),0,.83,-.014);
-  add(cabeca,esfera(.159,'pintura',pele,13),0,0,0).scale.set(.98,1.04,.94);
-  add(cabeca,esfera(.163,'pintura',cabelo,12),0,.073,.027).scale.set(1,.61,.95);
-  if(seed%3===0){
-    for(const lado of [-1,1]) add(cabeca,esfera(.057,'pintura',cabelo,9),lado*.139,.06,.071).scale.set(.96,1.13,.85);
-  }else if(seed%3===1){
-    for(let i=0;i<5;i++)add(cabeca,esfera(.044,'pintura',cabelo,8),(i-2)*.054,.091,-.097).scale.set(.88,1.0,.91);
-  }
-  for(const x of [-.065,.065]) {
-    add(cabeca,esfera(.015,'pintura',0x332827,7),x,.005,-.140).scale.set(.93,1.16,.56);
-    add(cabeca,esfera(.006,'papel',0xffeee0,6),x-.004,.010,-.147);
-  }
-  add(cabeca,esfera(.017,'pintura',pele,7),0,-.021,-.146).scale.set(.78,.67,1);
-  add(cabeca,esfera(.022,'pintura',0x955c52,7),0,-.062,-.139).scale.set(1.0,.28,.32);
-  const pernas=[],bracos=[];
-  for(const lado of [-1,1]){
-    const br=add(tronco,grupo('Braço'),lado*.177,.615,0), per=add(tronco,grupo('Perna'),lado*.071,.339,0);
-    add(br,caixa(.091,.105,.094,'tecido',camiseta),0,-.045,0);
-    add(br,caixa(.068,.151,.069,'pintura',pele),0,-.158,0);
-    add(br,esfera(.034,'pintura',pele,8),0,-.236,0);
-    add(per,caixa(.101,.249,.108,'tecido',0x3d596a),0,-.117,0);
-    add(per,caixa(.112,.074,.158,'pintura',0xe2d5bc),0,-.260,-.028);
-    pernas.push(per);bracos.push(br);
-  }
-  raiz.scale.setScalar(.98+(seed%4)*.045);
-  let fase=0;
-  return {raiz,animar({t,dt},v,gesto){
-    fase+=dt*v*8;const p=Math.sin(fase)*Math.min(.65,v*.37), acel=1-Math.exp(-dt*9);
-    for(let i=0;i<2;i++){
-      pernas[i].rotation.x+=(p*(i?1:-1)-pernas[i].rotation.x)*acel;
-      bracos[i].rotation.x+=(-p*(i?1:-1)-bracos[i].rotation.x)*acel;
-      const acena=i===1&&gesto==='acenar'?1.62+Math.sin(t*11)*.25:gesto==='rir'?.35+Math.sin(t*15+i)*.06:0;
-      bracos[i].rotation.z+=(acena-bracos[i].rotation.z)*acel;
-    }
-    cabeca.rotation.y=gesto==='olharAoRedor'?Math.sin(t*1.8)*.27:Math.sin(t*.85)*.09;
-    cabeca.rotation.x=gesto==='rir'?-.12+Math.sin(t*13)*.07:0;
-    tronco.position.y=Math.abs(p)*.034+(gesto==='rir'?Math.max(0,Math.sin(t*13))*.03:0);
-  },dispose(){raiz.removeFromParent();raiz.traverse(o=>o.geometry?.dispose());}};
 }
 
 export function montarCompanhia(visita, lider, cena) {

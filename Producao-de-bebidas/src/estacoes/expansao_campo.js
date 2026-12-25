@@ -4,9 +4,10 @@ import { material } from '../render/temas.js';
 import { nivelExpansaoPlantacao } from '../sim/expansao_plantacao.js';
 import { OPCOES_TALHAO_CAMPO,talhoesCampoAtivos } from '../sim/talhoes_plantacao.js';
 import { UVAS } from '../sim/receitas_jogo.js';
-import { geoFolhaGraminea,geoFolhaOval3D,geoFolhaVideira,geoPetalaCurva,geoRamoAcicular } from './campo/comum.js';
+import { geoFolhaOval3D,geoPetalaCurva,geoRamoAcicular } from './campo/comum.js';
 
 import { bagaNatural } from './campo/detalhes_botanicos.js';
+import { acaso, folhaLobada, laminaGraminea } from './campo/lotes_botanicos.js';
 
 const rotas = {
   vinho:{rotulo:'VIDEIRAS',tipo:'vinha',folhagem:0x668344,fruto:0x62436d},
@@ -27,8 +28,8 @@ const uvas = {
 export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
   const raiz = add(pai,grupo('Ampliações da plantação'),0,0,0);
   const colisoes = [], parcelas = [], postos = {};
-  const folhas = {vinha:geoFolhaVideira(.169,5),cana:geoFolhaGraminea(.076,.56,.17,7),
-    cereal:geoFolhaGraminea(.032,.27,.09,5),apiario:geoFolhaOval3D(.05,.19,.041,5),arbustos:geoRamoAcicular(.28,.058,4)};
+  const folhas = {vinha:folhaLobada(.125,5,'longe'),cana:laminaGraminea(.036,.98,.6,4),
+    cereal:laminaGraminea(.0125,.3,.2,3),apiario:geoFolhaOval3D(.05,.19,.041,5),arbustos:geoRamoAcicular(.28,.058,4)};
   const leiraLote = new THREE.SphereGeometry(1,18,4,0,Math.PI*2,0,Math.PI/2);
   const vLeira=leiraLote.getAttribute('position');
   for(let i=0;i<vLeira.count;i++){
@@ -102,9 +103,12 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
           for (let j=0;j<3;j++) {
             const x=xx+(j-1)*.135, y=1.30+(j%2)*.071;
             ramos.push([x,y,zz,.011,.54,.011,cor,0,.09*Math.sin(a+j)]);
-            const lado=j%2===0?1:-1;
-            folhasInst.push([x,y,zz,1.27,1.05,1.53,cor,lado*.5+a*.12,0,-.66]);
-            folhasInst.push([x+.045,y+.169,zz,1.12,1.02,1.29,cor,lado*Math.PI+a*.06,0,-.89]);
+          }
+          // Dossel dos dois lados do arame, com a ponta das folhas caída
+          for (let j=0;j<30;j++) {
+            const q=k*97+fila*31+j, lado=j%2?1:-1, h=acaso(q,1), prof=.05+.13*Math.sin((.2+h*.7)*Math.PI)*(.5+acaso(q,2)*.7);
+            const tom=new THREE.Color(cor).multiplyScalar(.72+prof*1.9+acaso(q,3)*.16).getHex(), t=.86+acaso(q,4)*.45;
+            folhasInst.push([xx+(acaso(q,5)-.5)*.62,1.05+h*.68,zz+lado*prof,t,t,t,tom,(lado>0?0:Math.PI)+(acaso(q,6)-.5)*1.5,(acaso(q,7)-.5)*.5,.95+acaso(q,8)*.35]);
           }
           const lado = k%3===0?-1:1, cauda = zz+lado*.07, cacho = rota.cacho??1, baga=rota.baga??.039;
           ramos.push([xx+.066,1.080,cauda,.010,.237,.010,0x808349,0,-.09]);
@@ -122,7 +126,7 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
             ramos.push([pos,y/2,zz+varZ,.022*(alta?1.18:.6),y,.023*(alta?1.18:.6),cor,0,j*.05]);
             if (alta) {
               for (const f of [.28,.44,.60,.77,.91]) ramos.push([pos,y*f,zz+varZ,.025,.026,.027,0x87a35f]);
-              for (let f=0;f<4;f++) folhasInst.push([pos,y*(.58+f*.12),zz+varZ,1.0,1.0,1.12,cor,a+f*2.1,0,-.28-f*.18]);
+              for (let f=0;f<8;f++) folhasInst.push([pos,y*(.62+f*.054),zz+varZ,1,1,.86+acaso(k*9+f,9)*.3,cor,a+(f%2)*Math.PI+acaso(k+f,10)*.9,0,-.5-f*.12]);
             } else {
               for (const f of [.44,.71]) folhasInst.push([pos,y*f,zz+varZ,.82,.70,.91,cor,a+f*5,0,-.51]);
               for (let g=0;g<5;g++) {
@@ -170,7 +174,7 @@ export function montarExpansaoCampo(pai,{s,add,bloco,placa}) {
     montarInstancias(p,solo,'solo',pedrinhas);
     if (rota) {
       const flora=add(p,grupo('Cultivo do talhão'),0,0,0);
-      montarInstancias(flora,cilindro,'folhaJovem',ramos);
+      montarInstancias(flora,cilindro,rota.tipo==='cana'||rota.tipo==='cereal'?'colmo':'folhaJovem',ramos);
       montarInstancias(flora,cilindro,'casca',lenho);
       const matFolha={vinha:'folhaPalmada',cana:'folhaLonga',cereal:'folhaLonga',apiario:'folhaOval',arbustos:'folha'};
       montarInstancias(flora,folhas[rota.tipo],matFolha[rota.tipo],folhasInst);

@@ -1,6 +1,6 @@
 import {efeitosPerfil,CAMPOS_PERFIL} from './degustacao.js';
 import {painelAjustesLote} from './jogo_ajustes_lote.js';
-import {h,limpar,toast} from './dom.js';
+import {dobra,h,limpar,toast} from './dom.js';
 import {BEBIDAS} from '../sim/catalogo_jogo.js';
 import {LIMITE_SAFRAS_FILA} from '../sim/safras_programadas.js';
 import * as embalagens from '../sim/vinho_perfis.js';
@@ -137,16 +137,7 @@ export function painelSafras(jogo,s) {
    if(adicionadas.length)toast(adicionadas.length+' bebidas adicionadas usando as receitas atuais.');
    return adicionadas.length>0;
  },'Não há espaço na fila para acrescentar todas as bebidas que faltam.');
- return h('div',{class:'jogo-pilha'},
-  caixa(h('h3',{},'Criar safra independente'),
-    h('p',{class:'jogo-texto'},'Programe bebidas diferentes ou versões da mesma bebida. Cada lote mantém a receita e o acabamento escolhidos aqui, mesmo se você editar a receita geral depois.'),
-    h('p',{class:'jogo-texto'},'Um funcionário da cantina ou um turno seu dá início ao lote se houver matéria-prima e equipamento. Lotes iniciados seguem ao mesmo tempo pelas etapas de produção.'),
-    h('p',{class:'jogo-texto'},fila.length+'/'+LIMITE_SAFRAS_FILA+' na fila. Linhas diferentes podem operar juntas; lotes que usam a mesma máquina aguardam.'), 
-    h('button',{type:'button',class:'bt',disabled:!incluir.length||!cabe,'data-jogo-foco':'programar-todas-safras',onclick:colocarTodas},
-      incluir.length?'Enfileirar bebidas que faltam ('+incluir.length+')':'Todas as bebidas estão em produção ou na fila'),
-    montarFormulario(jogo,s)),
-  painelAjustesLote(jogo,s),
-  caixa(h('h3',{},`Acompanhamento · ${contagem} em andamento`),
+ const acompanhamento=caixa(h('h3',{},contagem===1?'1 lote em andamento':contagem+' lotes em andamento'),
     !lista.length?h('p',{class:'jogo-texto'},'Nenhuma safra programada ainda.'):h('div',{class:'lote-lista'},...[...ativas,...arquivo].map(l=>{
       const nome=BEBIDAS[l.bebida]?.nome??l.bebida;
       const rotulo=ESCOLHAS_VINHO.rotulo[l.rotulo??l.perfil?.rotulo]?.nome;
@@ -158,5 +149,13 @@ export function painelSafras(jogo,s) {
           l.litros>0&&h('small',{},num.format(l.litros)+' L'),l.garrafas>0&&h('small',{},num.format(l.garrafas)+' garrafas')),
         l.etapa==='fila'&&h('button',{type:'button',class:'bt mini','data-jogo-foco':'cancelar-safra-'+l.id,
           onclick:()=>jogo.acao(()=>vinicola.cancelarSafraProgramada?.(s,l.id)??false,'O lote já saiu da fila.')},'Cancelar'));
-    }))));
+    })));
+ return h('div',{class:'jogo-pilha'},
+  acompanhamento,
+  ativas.length>0&&painelAjustesLote(jogo,s),
+  dobra('nova-safra','Programar uma nova safra',fila.length+' de '+LIMITE_SAFRAS_FILA+' na fila',
+    h('p',{class:'jogo-texto'},'Cada lote guarda a receita e o acabamento escolhidos aqui. Ele começa quando houver matéria-prima, equipamento e alguém na cantina.'),
+    h('button',{type:'button',class:'bt',disabled:!incluir.length||!cabe,'data-jogo-foco':'programar-todas-safras',onclick:colocarTodas},
+      incluir.length?'Enfileirar bebidas que faltam ('+incluir.length+')':'Todas as bebidas estão em produção ou na fila'),
+    montarFormulario(jogo,s)));
 }

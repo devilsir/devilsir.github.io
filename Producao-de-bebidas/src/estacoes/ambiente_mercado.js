@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { cilindro,grupo,visorTexto } from '../render/kit.js';
 import { FUNDOS_MERCADO,PRATELEIRAS_AMPLIACAO } from '../sim/layout_mercado.js';
 import { montarPiaAdega } from './pia_adega.js';
+import { circulador, climatizadorAdega, paCirculador } from './mobilia_loja.js';
 
 const bronze = 0xac8c64, verde = 0x234a40, ferro = 0x32413f, creme = 0xf4e9d2, pedra = 0xbea184;
 const corMadeira = 0x856045, carvalho = 0xb9956c;
@@ -197,23 +198,15 @@ export function acabamentoAdega(porao,{ add,bloco,placa,paredes,medir }) {
   const ventilacao = grupo('Circulador de ar');
   porao.add(ventilacao);
   const x = 5.67, y = 1.92, z = -3.81;
-  add(ventilacao,cilindro(.23,.25,.15,'inoxEscuro',ferro,18),x,y,z).rotation.z = Math.PI/2;
+  add(ventilacao,circulador(),x-.02,y,z);
   const ventoinha = add(ventilacao,grupo('Hélice do circulador'),x-.095,y,z);
-  for (let i=0;i<4;i++) {
-    const braco = add(ventoinha,grupo('Pá'),0,0,0);
-    braco.rotation.x = i*Math.PI/2;
-    bloco(braco,.032,.16,.076,0,.092,0,'aluminio',0xc0cac1).rotation.x = .29;
-  }
-  const grade = new THREE.Mesh(new THREE.TorusGeometry(.212,.024,6,18),acabamento);
-  add(ventilacao,grade,x-.126,y,z).rotation.y = Math.PI/2;
-  for (const d of [-.14,-.07,0,.07,.14]) bloco(ventilacao,.028,.02,2*Math.sqrt(.206**2-d**2),x-.139,y+d,z,'inoxEscuro',ferro);
+  for (let i=0;i<5;i++) add(ventoinha,paCirculador(),0,0,0).rotation.x = i*Math.PI*2/5;
+  add(ventoinha,cilindro(.034,.038,.05,'inoxEscuro',ferro,28),0,0,0).rotation.z = Math.PI/2;
   placa(ventilacao,.70,.18,x-.15,1.56,z,'CIRCULADOR',null,-Math.PI/2);
 
   const clima = add(porao,grupo('Climatizador de adega'),4.79,.45,-4.99);
-  bloco(clima,1.56,.75,.57,0,0,0,'pintura',0x3d5351);
-  bloco(clima,1.43,.30,.025,0,-.159,.298,'inoxEscuro',ferro);
-  for (let i=0;i<8;i++) bloco(clima,1.29,.015,.021,0,-.279+i*.034,.32,'aluminio',0x9ca9a2);
-  placa(clima,1.18,.19,0,.167,.30,'CLIMATIZADOR','CONTROLE TÉRMICO');
+  add(clima,climatizadorAdega(),0,0,0);
+  placa(clima,.42,.075,0,.235,.272,'CLIMATIZADOR');
   const termohigro = add(porao,grupo('Termo-higrômetro'),5.71,1.53,-2.95);
   bloco(termohigro,.098,.29,.47,0,0,0,'pintura',ferro);
   const visor = visorTexto({w:.40,h:.21,px:192,linhas:() => {

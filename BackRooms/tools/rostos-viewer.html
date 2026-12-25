@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rostos — visualizador</title>
+    <!-- Ajuste de boca, piscada e expressão (game/face.js). Abrir pelo servidor de dev:
+         /tools/rostos-viewer.html?who=rb:Male_Adult_09&yaw=20   (who = um ou vários, separados por vírgula)
+         No console: V.set({ mouth: { open: 1, wide: 0, round: 0 }, smile: 0, fear: 0, anger: 0, sad: 0, blink: 0 })
+         congela uma expressão; V.live() volta a falar sozinho; V.show(['rpm', 'michelle']) troca os rostos. -->
+    <base href="../" />
+    <script type="importmap">
+      { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }
+    </script>
+    <style>
+      html, body { margin: 0; height: 100%; background: #20242b; overflow: hidden; font: 14px system-ui, sans-serif; color: #f4f7fb; }
+      canvas { display: block; }
+      #info { position: absolute; left: 12px; top: 10px; }
+    </style>
+  </head>
+  <body>
+    <div id="info">Carregando…</div>
+    <script type="module">
+      import * as THREE from 'three';
+      import { loadModels, createRig, ROCKETBOX } from './game/models.js';
+      import { faceOf, visemes } from './game/face.js';
+
+      const q = new URLSearchParams(location.search);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      document.body.appendChild(renderer.domElement);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x39404a);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x555566, 1.6));
+      const key = new THREE.DirectionalLight(0xfff0dd, 2.4);
+      key.position.set(1.2, 1.6, 2);
+      scene.add(key);
+      const cam = new THREE.PerspectiveCamera(24, 1, 0.02, 50);
+      const V = (window.V = { rigs: [], fixed: null, yaw: Number(q.get('yaw') || 0), t: 0, zoom: Number(q.get('zoom') || 1), THREE, scene, cam, renderer });
+      V.set = (o) => (V.fixed = o);
+      V.live = () => (V.fixed = null);
+      await loadModels((p) => (info.textContent = `Carregando… ${Math.round(p * 100)}%`));
+      info.textContent = '';
+      const all = ['michelle', 'rpm', ...ROCKETBOX.map(([n]) => `rb:${n}`)];
+      V.show = (list) => {
+        for (const o of V.rigs) scene.remove(o.rig.root);
+        V.rigs = list.map((k) => {
+          const rig = createRig(k);
+          rig.play('idle', { fade: 0 });
+          rig.update(0.01);
+          scene.add(rig.root);
+          return { k, rig, seed: Math.random() * 50 };
+        });
+        V.layout();
+      };
+      V.layout = () => {
+        const n = V.rigs.length;
+        const cols = Math.ceil(Math.sqrt(n * (innerWidth / innerHeight)));
+        V.cells = V.rigs.map((_, i) => [i % cols, Math.floor(i / cols), cols, Math.ceil(n / cols)]);
+      };
+      const p = new THREE.Vector3();
+      V.tick = (dt) => {
+        V.t += dt;
+        renderer.setSize(innerWidth, innerHeight);
+        renderer.setScissorTest(true);
+        V.rigs.forEach((o, i) => {
+          o.rig.update(dt);
+          faceOf(o.rig)?.update(dt, V.fixed || { mouth: visemes(V.t, o.seed) });
+          o.rig.root.visible = false;
+        });
+        V.rigs.forEach((o, i) => {
+          const [cx, cy, cols, rows] = V.cells[i];
+          const w = innerWidth / cols;
+          const h = innerHeight / rows;
+          renderer.setViewport(cx * w, innerHeight - (cy + 1) * h, w, h);
+          renderer.setScissor(cx * w, innerHeight - (cy + 1) * h, w, h);
+          o.rig.root.visible = true;
+          o.rig.root.updateMatrixWorld(true);
+          o.rig.bone('Head').getWorldPosition(p);
+          p.y += 0.06;
+          const a = THREE.MathUtils.degToRad(V.yaw);
+          cam.aspect = w / h;
+          cam.position.set(p.x + Math.sin(a) * 0.95, p.y + 0.02, p.z + Math.cos(a) * 0.95).lerp(p, 1 - 1 / V.zoom);
+          cam.lookAt(p);
+          cam.updateProjectionMatrix();
+          renderer.render(scene, cam);
+          o.rig.root.visible = false;
+        });
+      };
+      V.show(q.get('who') ? q.get('who').split(',') : all);
+      V.ready = true;
+      let last = performance.now();
+      const loop = (now) => {
+        requestAnimationFrame(loop);
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        if (!V.paused) V.tick(dt);
+      };
+      requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>

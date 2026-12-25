@@ -6,7 +6,7 @@ O catálogo fica no **menu principal → Catálogo 3D**. A busca encontra termos
 
 | Seção | Conteúdo |
 | --- | --- |
-| Entidades | Jerry, Capitão Clark, O Observado, Mariposa, O Ouvinte, Isso não é a lua, Os Convidados, O Perseguidor e A Sombra. As fichas reaproveitam os relatos do diário. |
+| Entidades | Jerry, Capitão Clark, O Observado, Mariposa, O Ouvinte, Isso não é a lua, Os Convidados, O Perseguidor, A Sombra, O Cão, O Amontoado, O Rastejante, O Espantalho, O Manequim, As Animações, a Coisa do Nível 7, O Ladrão de Pele, Sem-Rosto e Janela. As fichas reaproveitam os relatos do diário; cada criatura mostra também o jeito próprio dela (recuar, dormir, andar no teto, largar o disfarce…). |
 | Salas e níveis | Todos os biomas jogáveis, com os dois postos avançados e várias sementes por nível. O seletor de ambiente oferece entradas, salas, salões com pilares, mobília gerada e passagens quando presentes na seção. |
 | Portas e passagens | Sete estilos de folha, portas numeradas do Entroncamento, saída EXIT, bueiro, ralo, alçapão e elevador. As fichas mostram destinos e travas quando aplicáveis. |
 | Construções | Estruturas, defesas, móveis e peças de energia, com receitas, resistência e função na rede elétrica. |

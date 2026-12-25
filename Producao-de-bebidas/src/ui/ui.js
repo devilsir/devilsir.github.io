@@ -1,12 +1,17 @@
 // Coordena a navegação, o mapa de etapas, a cena 3D e os painéis.
 // Painel da estação em painel_estacao.js · ficha do lote em ficha_lote.js · modais/menu em modais.js.
-import { h, limpar, toast } from './dom.js';
+import { h, limpar, toast, virgula } from './dom.js';
 import { icone } from './icones.js';
 import { fmtH } from '../rotas/comum.js';
 import { renderPainelEstacao, renderRequisitos } from './painel_estacao.js';
 import { renderFichaLote } from './ficha_lote.js';
 import { renderCatalogoEsq, renderCatalogoDir, atualizarSelecaoCatalogoEsq } from './catalogo_ui.js';
-import { abrirModal, fecharModal, abrirMenuOpcoes, modalEscolherRota, modalFimRota, modalAjuda, modalDesafios, modalComparar } from './modais.js';
+import { abrirModal, fecharModal, modalOpcoes, modalEscolherRota, modalFimRota, modalAjuda, modalDesafios, modalComparar, modalEtapas, modalConfirmar } from './modais.js';
+import { MenuPrincipal } from './menu_principal.js';
+import { Piloto } from './piloto.js';
+import { EtiquetaGuia } from './etiqueta_guia.js';
+import { cartela } from './jogo_hud.js';
+import { medirRequisito, objetoDoPasso, executarPasso } from './passos.js';
 
 const VELOCIDADES = [60, 600, 3600];
 
@@ -26,9 +31,13 @@ export class UI {
     this._trocandoLab = false;
     app.on((tipo, d) => this.evento(tipo, d));
     this.aplicarTemaInterface(localStorage.getItem('dtc.interfaceTema'));
+    this.menuPrincipal = new MenuPrincipal(this);
+    this.piloto = new Piloto(this);
+    this.etiqueta = new EtiquetaGuia(this);
+    this.fichaManual = false; // a pessoa abriu ou fechou a ficha por conta própria
     this.ligarNavegacao();
     this.proximoVivos = 0;
-    app.aoQuadroUI = anim => this.atualizarVivos(anim);
+    app.aoQuadroUI = anim => { this.atualizarVivos(anim); this.etiqueta.quadro(); };
     this.renderTudo();
   }
 
@@ -36,13 +45,15 @@ export class UI {
     if (tipo === 'etapa' || tipo === 'reset' || tipo === 'concluida' || tipo === 'local') {
       this.renderTudo();
       this.resetarRolagemEsq();
+      this.menuPrincipal.atualizarFundo();
+      if (tipo === 'etapa') this.anunciarEtapa(d);
     } else if (tipo === 'catalogoModelo') {
       atualizarSelecaoCatalogoEsq(this);
       renderCatalogoDir(this, { preservarRolagem: false });
       this.renderHud();
     } else if (tipo === 'escolherRota') {
       this.renderTudo();
-      this.escolherRota();
+      this.abrirMenuPrincipal();
     } else if (tipo === 'amostras' || tipo === 'ensaios' || tipo === 'decisao') {
       if (this.app.local === 'catalogo') return;
       this.atualizarBadgesTopo();
@@ -58,7 +69,7 @@ export class UI {
     } else if (tipo === 'aviso') {
       toast(d.texto);
     } else if (tipo === 'carregandoLab') {
-      this._marcarCarregandoLab(d.texto);
+      this._marcarCarregandoLab(d);
     } else if (tipo === 'tempo') {
       this.relogio();
       this.atualizarHudEstado();
@@ -79,50 +90,10 @@ export class UI {
 
   ligarNavegacao() {
     const app = this.app;
-    const menuPrincipal = document.getElementById('menuPrincipal');
-    const btPrincipal = document.getElementById('btMenuPrincipal');
-    const bm = document.getElementById('btMenu');
-    btPrincipal.onclick = () => this.abrirMenuPrincipal();
-    document.getElementById('btFecharMenuPrincipal').onclick = () => menuPrincipal.close();
-    menuPrincipal.addEventListener('close', () => {
-      btPrincipal.setAttribute('aria-expanded', 'false');
-      document.getElementById('menu').hidden = true;
-      bm.setAttribute('aria-expanded', 'false');
-    });
-    menuPrincipal.addEventListener('click', (e) => {
-      if (e.target !== menuPrincipal) return;
-      const { top, bottom, left, right } = menuPrincipal.getBoundingClientRect();
-      if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) menuPrincipal.close();
-    });
-    document.getElementById('btRota').onclick = () => { menuPrincipal.close(); this.escolherRota(); };
-    document.getElementById('selLote').onchange = (e) => { menuPrincipal.close(); app.jogo?.sairModo(); app.trocarLote(e.target.value); };
-    document.getElementById('btDesafios').onclick = () => { menuPrincipal.close(); this.mudarModo('desafio'); };
-    document.getElementById('btCatalogoMenu').onclick = () => { menuPrincipal.close(); app.jogo?.sairModo(); app.abrirCatalogo(); };
-    menuPrincipal.querySelectorAll('[data-modo]').forEach((bt) => {
-      bt.querySelector('.menu-modo-icone').replaceWith(icone({ guiado:'book', livre:'compass', jogo:'factory' }[bt.dataset.modo], 23, 'menu-modo-icone'));
-      bt.onclick = () => {
-        menuPrincipal.close();
-        if (bt.dataset.modo === 'jogo') { app.jogo.abrir('saves'); return; }
-        this.mudarModo(bt.dataset.modo);
-        if (!app.lote) this.escolherRota();
-      };
-    });
     document.getElementById('btLab').onclick = () => this.alternarLab();
 
     const btDir = document.getElementById('btToggleDir');
     if (btDir) btDir.onclick = () => this.alternarPainelDir();
-
-    bm.onclick = (e) => { e.stopPropagation(); this.menu(bm); };
-
-    // Fechar o menu Opções ao clicar fora ou pressionar Esc
-    document.addEventListener('click', (e) => {
-      const m = document.getElementById('menu');
-      if (!m || m.hidden) return;
-      if (!m.contains(e.target) && !bm.contains(e.target)) {
-        m.hidden = true;
-        bm.setAttribute('aria-expanded', 'false');
-      }
-    });
 
     document.querySelectorAll('#tabsMovel button').forEach((b) => (b.onclick = () => this.abaMovel(b.dataset.painel)));
     this.abaMovel('painelEsq');
@@ -130,15 +101,8 @@ export class UI {
     window.addEventListener('keydown', (e) => {
       if (this.app.motor.editorCena || this.app.motor.pausaCena && document.getElementById('modal').hidden) return;
       const alvo = e.target instanceof Element ? e.target : null;
-      const m = document.getElementById('menu');
-      if (e.key === 'Escape' && m && !m.hidden) {
-        e.preventDefault();
-        m.hidden = true;
-        bm.setAttribute('aria-expanded', 'false');
-        bm.focus();
-        return;
-      }
-      if (menuPrincipal.open) return;
+      if (this.menuPrincipal.aberto) return;
+      if (e.key === 'Escape' && document.body.classList.contains('assistindo')) { e.preventDefault(); this.piloto.parar(); return; }
       if (!document.getElementById('modal').hidden) {
         if (e.key === 'Escape') { e.preventDefault(); this.fecharModal(); }
         return;
@@ -148,6 +112,8 @@ export class UI {
         return;
       }
       if (alvo?.matches('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Na vinícola, os atalhos são do jogo; os do simulador não fazem sentido lá.
+      if (this.app.local === 'mercado') { this.app.jogo.atalho(e); return; }
       if (e.key === 'l' || e.key === 'L') this.alternarLab();
       else if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('apresentacao');
       else if (e.key === 'c' || e.key === 'C') {
@@ -169,14 +135,7 @@ export class UI {
     this.aplicarTemaInterface(escolha);
   }
 
-  abrirMenuPrincipal() {
-    const menu = document.getElementById('menuPrincipal');
-    const atual = this.app.jogo?.ativo ? 'jogo' : this.app.lote ? this.app.modo : null;
-    for (const botao of menu.querySelectorAll('[data-modo]')) botao.setAttribute('aria-pressed', String(botao.dataset.modo === atual));
-    this.atualizarLotes();
-    if (!menu.open) menu.showModal();
-    document.getElementById('btMenuPrincipal').setAttribute('aria-expanded', 'true');
-  }
+  abrirMenuPrincipal() { this.menuPrincipal.abrir(); }
 
   alternarPainelEsq(forcar = null) {
     const fechado = forcar != null ? !forcar : !document.body.classList.contains('esq-fechado');
@@ -185,6 +144,11 @@ export class UI {
   }
 
   alternarPainelDir(forcar = null) {
+    this.fichaManual = true;
+    this.mostrarFicha(forcar);
+  }
+
+  mostrarFicha(forcar = null) {
     const fechado = forcar != null ? !forcar : !document.body.classList.contains('dir-fechado');
     document.body.classList.toggle('dir-fechado', fechado);
     const bt = document.getElementById('btToggleDir');
@@ -199,14 +163,7 @@ export class UI {
     document.querySelectorAll('#tabsMovel button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.painel === id)));
   }
 
-  mudarModo(m) {
-    this.app.jogo?.sairModo();
-    this.app.modo = m;
-    if (m === 'desafio') this.listaDesafios();
-    this.renderTudo();
-  }
-
-  _marcarCarregandoLab(texto) {
+  _marcarCarregandoLab({ texto, titulo = 'Laboratório', dica = '' }) {
     const bl = document.getElementById('btLab');
     const tela = document.getElementById('labCarregando');
     const on = !!texto;
@@ -214,7 +171,9 @@ export class UI {
     document.getElementById('cena').setAttribute('aria-busy', String(on));
     bl.disabled = on;
     if (on) {
+      document.getElementById('labCarregandoTitulo').textContent = titulo;
       document.getElementById('labCarregandoEtapa').textContent = texto;
+      document.getElementById('labCarregandoDica').textContent = dica;
       limpar(bl).append(icone('flask', 15), h('span', {}, 'Abrindo Lab…'));
     } else this.atualizarBadgesTopo();
   }
@@ -248,23 +207,14 @@ export class UI {
     }
   }
 
-  menu(bt) { abrirMenuOpcoes(this, bt); }
-  escolherRota() { this.app.jogo?.sairModo(); modalEscolherRota(this); }
+  opcoes(aoFechar) { modalOpcoes(this, aoFechar); }
+  escolherRota(modo = this.app.modo, aoFechar) { modalEscolherRota(this, modo, aoFechar); }
   fimRota() { modalFimRota(this); }
   modal(titulo, larga = false, subtitulo = '', aoFechar) { return abrirModal(titulo, larga, subtitulo, aoFechar); }
   fecharModal(navegando = false) { fecharModal(navegando); }
-  ajuda() { modalAjuda(this); }
-  listaDesafios() { return modalDesafios(this); }
+  ajuda(aoFechar) { modalAjuda(this, aoFechar); }
+  listaDesafios(aoFechar) { return modalDesafios(this, aoFechar); }
   comparar() { modalComparar(this); }
-
-  atualizarLotes() {
-    const s = document.getElementById('selLote');
-    limpar(s);
-    if (!this.app.lotes.size) s.append(h('option', {}, '— sem lote —'));
-    for (const l of this.app.lotes.values()) {
-      if (!l.parent) s.append(h('option', { value: l.id, selected: l === this.app.lote }, `${l.id} · ${l.nome}`));
-    }
-  }
 
   atualizarBadgesTopo() {
     const app = this.app;
@@ -298,16 +248,16 @@ export class UI {
   }
 
   renderTudo() {
-    if (this.app.modo !== 'guiado') this.app.motor.destacarGuia(null);
+    if (!this.app.guiaAtivo) this.app.motor.destacarGuia(null);
     const emLoja = this.app.local === 'mercado';
     document.body.classList.toggle('visita-mercado',emLoja);
+    document.body.classList.toggle('bancada-jogo',!!this.app.jogo?.campusPausado && this.app.local === 'lab');
     this.atualizarBadgesTopo();
     if (emLoja) {
       this.lab.sincronizarOverlays();
       limpar(this.hud);
       return;
     }
-    this.atualizarLotes();
     this.renderMapa();
     this.renderHud();
     if (this.app.local === 'catalogo') {
@@ -347,22 +297,10 @@ export class UI {
       const feita = app.estado.concluidas.has(i);
       const atual = i === app.etapaIdx;
       const pode = app.podeIr(i).ok;
-      if (i) trilha.append(h('span', { class: 'seta', 'aria-hidden': 'true' }, '›'));
-      trilha.append(
-        h(
-          'button',
-          {
-            class: `chip${feita ? ' feita' : ''}${pode ? '' : ' bloq'}`,
-            'aria-current': atual ? 'step' : null,
-            'aria-label': `${i + 1}. ${et.titulo}${feita ? ' (concluída)' : atual ? ' (atual)' : pode ? '' : ` (bloqueada: ${app.podeIr(i).motivo})`}`,
-            title: pode ? `${i + 1}. ${et.titulo}` : app.podeIr(i).motivo,
-            onclick: () => app.irEtapa(i),
-          },
-          h('span', { class: 'ic', 'aria-hidden': 'true' }, feita ? '✓' : pode ? String(i + 1) : '🔒'),
-          et.titulo,
-          h('span', { class: 'vh' }, feita ? ' (concluída)' : atual ? ' (atual)' : pode ? '' : ' (bloqueada)'),
-        ),
-      );
+      const situacao = atual ? ' (atual)' : feita ? ' (concluída)' : pode ? '' : ` (bloqueada: ${app.podeIr(i).motivo})`;
+      if (i) trilha.append(h('span', { class: `fio${feita && app.estado.concluidas.has(i - 1) || atual && app.estado.concluidas.has(i - 1) ? ' feito' : ''}`, 'aria-hidden': 'true' }));
+      trilha.append(h('button', { type: 'button', class: `chip${feita ? ' feita' : ''}${pode ? '' : ' bloq'}`, 'aria-current': atual ? 'step' : null, 'aria-label': `${i + 1}. ${et.titulo}${situacao}`, title: `${i + 1}. ${et.titulo}${situacao}`, onclick: () => app.irEtapa(i) },
+        h('span', { class: 'ic', 'aria-hidden': 'true' }, feita && !atual ? icone('check', 13) : String(i + 1)), atual ? h('span', { class: 'chip-nome' }, et.titulo) : ''));
     });
 
     const atualizarSetas = () => {
@@ -388,8 +326,8 @@ export class UI {
 
     this.mapa.append(
       h(
-        'div',
-        { class: 'mapa-rota' },
+        'button',
+        { class: 'mapa-rota', type: 'button', title: 'Trocar de rota ou de lote', onclick: () => this.escolherRota() },
         h('span', { 'aria-hidden': 'true' }, app.rota.icone),
         h('span', {}, app.rotaMod.nome),
         h('span', { class: 'mapa-prog-txt', title: `${feitas} de ${total} etapas concluídas` }, `${app.etapaIdx + 1}/${total}`),
@@ -397,6 +335,7 @@ export class UI {
       btEsq,
       trilha,
       btDir,
+      h('button', { type: 'button', class: 'mapa-etapas', onclick: () => modalEtapas(this) }, icone('layers', 15), h('span', {}, 'Etapas')),
       barra,
     );
 
@@ -422,11 +361,11 @@ export class UI {
       ? 'Bancada do Laboratório'
       : emCat
         ? 'Catálogo de Modelos 3D'
-        : `${app.etapa?.titulo || 'Estação'}${app.processoAtivo ? ' · em operação' : ''}`;
+        : this.textoEstado();
 
     const pill = h(
       'div',
-      { class: `hud-pill${app.processoAtivo ? ' ativo' : ''}${emLab ? ' lab' : ''}${emCat ? ' cat' : ''}`, id: 'hudEstado' },
+      { class: `hud-pill${app.processoAtivo ? ' ativo' : ''}${emLab ? ' lab' : ''}${emCat ? ' cat' : ''}`, id: 'hudEstado', hidden: !pillTxt },
       h('span', { class: 'dot-vivo', 'aria-hidden': 'true' }),
       h('span', { class: 'hud-estado-txt' }, pillTxt),
     );
@@ -528,24 +467,82 @@ export class UI {
     );
   }
 
+  /** Com o painel aberto, o nome da etapa já está à vista: a etiqueta só avisa que algo está ligado. */
+  textoEstado() {
+    const { app } = this, nome = document.body.classList.contains('esq-fechado') ? app.etapa?.titulo || 'Estação' : '';
+    return [nome, app.processoAtivo && 'Em operação'].filter(Boolean).join(' · ');
+  }
+
   atualizarHudEstado() {
     const pill = document.getElementById('hudEstado');
     if (!pill || this.app.local !== 'fabrica') return;
     pill.classList.toggle('ativo', this.app.processoAtivo);
     const txt = pill.querySelector('.hud-estado-txt');
-    if (txt) txt.textContent = `${this.app.etapa?.titulo || 'Estação'}${this.app.processoAtivo ? ' · em operação' : ''}`;
+    if (txt) txt.textContent = this.textoEstado();
+    pill.hidden = !this.textoEstado();
   }
 
   renderEsq() { renderPainelEstacao(this); }
   renderReqs() { renderRequisitos(this); }
-  renderDir() { renderFichaLote(this); }
+  renderDir() {
+    renderFichaLote(this);
+    // Ficha vazia ou em tela estreita só tira espaço da cena: ela abre sozinha com a primeira amostra, se couber.
+    const { app } = this;
+    if (this.fichaManual || !app.lote || app.modo === 'desafio' || app.local !== 'fabrica') return;
+    // Na aula ela nunca abre sozinha: o cartão "Agora" já diz qual amostra medir.
+    this.mostrarFicha(app.modo === 'livre' && innerWidth >= 1500 && app.amostras.some((a) => a.lotId.startsWith(app.lote.id)));
+  }
 
   async concluir() {
-    const app = this.app;
-    const r = app.concluirEtapa();
-    if (!r.ok) { toast(r.motivo, 4500); return; }
-    if (app.etapaIdx < app.rotaMod.etapas.length - 1) await app.irEtapa(app.etapaIdx + 1);
+    const app = this.app, ultima = app.etapaIdx === app.rotaMod.etapas.length - 1, r = app.concluirEtapa();
+    if (!r.ok) {
+      // Na exploração livre ninguém fica preso: a próxima etapa abre com um lote de demonstração.
+      if (app.modo === 'livre' && !ultima) { await app.irEtapa(app.etapaIdx + 1); return; }
+      toast(r.motivo, 4500);
+      return;
+    }
+    if (!ultima) await app.irEtapa(app.etapaIdx + 1);
     else { this.fimRota(); this.renderTudo(); }
+  }
+
+  /** Cartela com o nome da etapa e o aviso do que foi carregado. */
+  anunciarEtapa({ demo, revisao, retomada }) {
+    const { app } = this;
+    toast('');
+    if (document.body.classList.contains('assistindo') || app.modo === 'desafio') return;
+    cartela(app.etapa.titulo, revisao ? 'Revisão' : `Etapa ${app.etapaIdx + 1} de ${app.rotaMod.etapas.length}`);
+    if (demo) toast('Um lote de demonstração já está pronto para esta etapa.');
+    else if (retomada) toast('Etapa retomada de onde você parou.');
+  }
+
+  atualizarAgora() {
+    if (this.app.trocandoEtapa) return;
+    this.guiaEstacao?.();
+    for (const f of this.vivos) { try { f(); } catch (e) { console.error(e); } }
+  }
+
+  /** Leva o olhar ao controle e à peça 3D do passo. */
+  mostrarPasso(passo) {
+    const linha = passo.id && this.esq.querySelector(`[data-maq="${CSS.escape(passo.maquina)}"] [data-id="${CSS.escape(passo.id)}"]`);
+    linha?.closest('details')?.setAttribute('open', '');
+    linha?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    (linha?.querySelector('input:not(:disabled), select:not(:disabled), button:not(:disabled)') ?? linha)?.focus?.({ preventScroll: true });
+    const obj = objetoDoPasso(this.app, passo);
+    if (obj) this.app.motor.destacarGuia(obj, { forcar: true });
+  }
+
+  assistir() { this.piloto.iniciar(); }
+
+  medirAgora(r) {
+    const e = medirRequisito(this.app, r);
+    toast(e ? `Leitura: ${e.resultado.texto}.` : 'Ainda não há líquido para medir neste ponto.');
+  }
+
+  recomecarEtapa(i = this.app.etapaIdx) {
+    const { app } = this, titulo = app.rotaMod.etapas[i].titulo, depois = [...app.estado.concluidas].some((k) => k > i);
+    modalConfirmar(this, depois || i < app.etapaIdx ? `Refazer a partir de ${titulo}?` : `Recomeçar ${titulo}?`,
+      depois ? 'As etapas seguintes, com amostras, ensaios e decisões, serão apagadas.' : 'O lote volta a ser como era ao entrar nesta etapa. Amostras e ensaios dela serão apagados.',
+      depois ? 'Refazer daqui' : 'Recomeçar', () => app.refazerEtapa(i));
   }
 
   atualizarVivos(anim) {
@@ -554,7 +551,7 @@ export class UI {
     this.proximoVivos = anim.t + .32;
     if (this.app.local === 'lab') {
       if (this.lab.zoom?.isConnected && this.lab.zoom.getClientRects().length) this.lab.atualizar();
-      else if (this.app.modo === 'guiado') this.lab.atualizarPassoGuiado();
+      else if (this.app.guiaAtivo) this.lab.atualizarPassoGuiado();
       return;
     }
     if (this.app.local !== 'fabrica' || !this.app.estacao) return;
@@ -575,16 +572,16 @@ export class UI {
     limpar(r).append(
       h('span', { class: `rel-dot${app.processoAtivo ? ' ativo' : ''}`, 'aria-hidden': 'true' }),
       icone('clock', 13),
-      h('span', {}, `t = ${fmtH(app.tSim)}`),
-      h(
+      h('span', {}, fmtH(app.tSim - (app.lote?.criadoEm ?? 0))),
+      !app.processoAtivo ? '' : h(
         'button',
         {
           type: 'button',
-          class: `acel${app.processoAtivo ? '' : ' parado'}`,
+          class: 'acel',
           title: 'Clique para alternar a velocidade do tempo acelerado (×60, ×600, ×3600)',
           onclick: () => this.ciclarVelocidade(),
         },
-        app.processoAtivo ? `⏩ ×${app.acel}` : `⏸ ×${app.acel}`,
+        icone('fastForward', 13), ` ×${app.acel}`,
       ),
       app.local === 'lab'
         ? h('span', { class: 'rel-local' }, '· Laboratório (processo em espera)')
@@ -595,15 +592,25 @@ export class UI {
   }
 
   logLinha(item) {
+    if (item.tipo === 'sistema') return; // troca de etapa já aparece no mapa, no painel e na cartela
     this.ultimoLog = item;
     const el = document.getElementById('logLinha');
-    if (el) el.textContent = item.txt;
+    if (el) el.textContent = virgula(item.txt);
   }
 
   clique({ info, obj, ev }) {
     if (this.noLaboratorio()) { this.lab.cliqueInstrumento(info, obj, ev); return; }
     if (this.app.local === 'catalogo' || this.app.local === 'mercado') return;
     const est = this.app.estacao;
+    // A peça que brilha é um botão: clicar nela coleta a amostra pedida ou aciona o controle do passo.
+    if (this.passo?.ponto && this.alvoPasso) {
+      let o = obj;
+      while (o && o !== this.alvoPasso) o = o.parent;
+      if (o && executarPasso(this.app, this.passo)) { this.atualizarAgora(); return; }
+    } else if (this.passo?.maquina && this.passo.maquina === info.maquina && this.alvoPasso && !this.passo.espera) {
+      const c = est.maquinas.find((x) => x.id === info.maquina)?.controles().find((x) => x.id === this.passo.id);
+      if (c && c.enabled !== false && (c.tipo === 'toggle' || c.tipo === 'botao')) { executarPasso(this.app, this.passo); this.atualizarAgora(); return; }
+    }
     if (this.clicarParcela && info.maquina?.startsWith('parcela:')) {
       this.clicarParcela(Number(info.maquina.slice('parcela:'.length)));
       return;
@@ -615,7 +622,7 @@ export class UI {
       const c = m.controles().find((x) => x.id === info.controle);
       if (c && c.enabled !== false && c.tipo === 'toggle') c.acao(!c.valor);
     }
-    if (this.app.modo !== 'guiado' || !this.app.motor.temDestaqueGuia) this.app.motor.focarObjeto(m.obj);
+    if (!this.app.guiaAtivo || !this.app.motor.temDestaqueGuia) this.app.motor.focarObjeto(m.obj);
     if (document.body.classList.contains('esq-fechado')) this.alternarPainelEsq(true);
     const det = this.esq.querySelector(`[data-maq="${CSS.escape(m.id)}"]`);
     if (det) {
@@ -624,7 +631,7 @@ export class UI {
       det.querySelector('summary')?.focus();
     }
     this.guiaEstacao?.();
-    if (!ev || !info.controle || this.app.modo !== 'guiado') this.abaMovel('painelEsq');
+    if (!ev || !info.controle || !this.app.guiaAtivo) this.abaMovel('painelEsq');
   }
 
   noLaboratorio() {

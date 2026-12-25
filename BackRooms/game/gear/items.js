@@ -45,6 +45,23 @@ export const GEAR_ITEMS = {
     quick: 6,
     use: (g) => g.gear.throwItem('molotov'),
   },
+  glowstick: {
+    name: 'Bastão de luz',
+    short: 'Bastão',
+    desc: 'Tecla 7. Dobre, estale e largue no chão: 2 minutos de luz verde. Funciona até onde lanterna nenhuma funciona (Nível 6). Marca o caminho.',
+    color: '#8dff9e',
+    pickup: 2,
+    quick: 7,
+    use: (g) => g.gear.dropGlow(),
+  },
+  bear_trap: {
+    name: 'Armadilha de urso',
+    short: 'Armadilha',
+    desc: 'Tecla 8. Desarmada e pesada. Use para armar no chão à sua frente: a primeira entidade que pisar fica presa uns segundos. Você também pode pisar.',
+    color: '#8a7a68',
+    quick: 8,
+    use: (g) => g.gear.setBearTrap(),
+  },
   // ---- comida
   cereal_bar: {
     name: 'Barra de cereais',
@@ -114,7 +131,7 @@ export const GEAR_ITEMS = {
 };
 
 /** Preço base (game/economy.js → PRICES). */
-export const GEAR_PRICES = { stone: 3, iron: 7, copper: 6, ammo: 3, lighter: 18, matches: 4, flare: 16, molotov: 22, cereal_bar: 9, rope: 12, bat: 30, nailbat: 42, pipe: 24, crowbar: 36, pistol: 140 };
+export const GEAR_PRICES = { glowstick: 8, bear_trap: 34, stone: 3, iron: 7, copper: 6, ammo: 3, lighter: 18, matches: 4, flare: 16, molotov: 22, cereal_bar: 9, rope: 12, bat: 30, nailbat: 42, pipe: 24, crowbar: 36, pistol: 140 };
 
 /** Receitas da Bancada de trabalho. need: itens consumidos; tool: precisa ter (não gasta). */
 export const RECIPES = [

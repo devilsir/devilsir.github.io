@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { applyMixins } from '../../engine/mixin.js';
 import { ITEMS } from '../items.js';
+import { mut } from '../mutators.js';
 import { WEAPON_ORDER } from './items.js';
 import { gearModel, flameMesh } from './models.js';
 import { GearCombat } from './combat.js';
@@ -40,6 +41,7 @@ export class GearSystem {
     this.lighterFuel = 1;
     this.swingT = 0;
     this.cool = 0;
+    this.lureCool = 0;
     this.recoil = 0;
     this.clearWorld();
     this._rebuildHand();
@@ -54,6 +56,7 @@ export class GearSystem {
     const g = this.game;
     if (!g.inventory.has(id)) return g.toast(`Você não tem ${ITEMS[id]?.name || id}.`, 2);
     if (this.equipped === id) return this.holster();
+    if (mut(g, 'lens')) return g.toast('Suas mãos estão na filmadora. (Fita "Só pela lente")', 2.5), g.audio.deny();
     this.equipped = id;
     if (g.camOn) g.toggleCamera?.(true); // abaixa a câmera para segurar a arma
     this._rebuildHand();

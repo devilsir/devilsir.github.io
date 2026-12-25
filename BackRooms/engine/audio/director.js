@@ -23,7 +23,7 @@
 // Mixin: métodos copiados para o protótipo de AudioEngine (ver engine/audio/engine.js).
 // =============================================================================
 
-const SCORE = { lobby: 'stream_dread', office: 'stream_unease', hotel: 'stream_unease', fun: 'stream_musicbox', warehouse: 'stream_metal', pipes: 'stream_metal', substation: 'stream_metal', archives: 'stream_dread', suburbs: 'stream_unease', poolrooms: 'stream_piano' };
+const SCORE = { lobby: 'stream_dread', office: 'stream_unease', hotel: 'stream_unease', fun: 'stream_musicbox', warehouse: 'stream_metal', pipes: 'stream_metal', substation: 'stream_metal', archives: 'stream_dread', suburbs: 'stream_unease', poolrooms: 'stream_piano', ocean: 'stream_dread', caves: 'stream_dread', wheat: 'stream_unease', city: 'stream_unease', mall: 'stream_unease' };
 
 export class AudioDirector {
   /** Monta os barramentos (chamado no fim de init()). */
@@ -35,11 +35,12 @@ export class AudioDirector {
     // ambiente e zumbido passam pelo duck
     this.amb.disconnect();
     this.amb.connect(this.duck);
-    const ambSend = this._gain(0.35);
-    this.amb.connect(ambSend).connect(this.reverb);
+    this.ambSend = this._gain(0.35);
+    this.amb.connect(this.ambSend).connect(this.reverb);
+    this.ambVol = this._gain(1); // volume de ambiente/música das Opções
     this.humGain.disconnect();
     this.humGain.connect(this.duck);
-    this.duck.connect(this.master);
+    this.duck.connect(this.ambVol).connect(this.master);
     // tensão por proximidade (não abaixa quando a entidade chega perto)
     this.tensionBus = this._gain(1);
     this.tensionBus.connect(this.master);

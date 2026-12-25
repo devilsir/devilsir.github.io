@@ -33,6 +33,16 @@ export class AudioWorldSfx {
     this._noiseHit(this.sfx, t + 0.045, { freq: on ? 2600 : 2100, q: 4, peak: 0.3, attack: 0.001, release: 0.025 });
   }
 
+  /** Talher encostando no prato (jantar da introdução). */
+  clink(pos) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    const out = this._out(pos, 1.2);
+    const f = 2300 + Math.random() * 1700;
+    [1, 1.52, 2.31].forEach((m, i) => this._tone(out, t, { freq: f * m, peak: 0.03 / (i + 1), attack: 0.001, release: 0.07 + Math.random() * 0.08 }));
+    this._noiseHit(out, t, { freq: 5200, q: 2, peak: 0.04, attack: 0.001, release: 0.012 });
+  }
+
   crackle(pos, intensity = 1) {
     if (!this.ready) return;
     const t = this.ctx.currentTime;

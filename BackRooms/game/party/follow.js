@@ -170,7 +170,8 @@ export class CompanionFollow {
     const dl = Math.hypot(lp.x - this.pos.x, lp.z - this.pos.z);
     const lim = trail.limitFor(lp, gap);
     this.vault = Math.max(0, (this.vault || 0) - dt);
-    const sneak = leader.crouching && dl < 8; // você agachado: eles também, quietos
+    // você agachado: eles também, quietos. Entidade distraída por perto (aware.js): agacham por conta
+    const sneak = dl < 8 && (leader.crouching || (this.game.party.hush && !leader.running && dl < 5));
 
     // longe demais e fora da sua vista: alcança você "fora da tela"
     if (dl > 26 && !this._seenByLeader(level, lp)) this._catchUp(level, leader, trail, lim);
@@ -185,7 +186,7 @@ export class CompanionFollow {
       this.crouching = sneak;
       this._stuck(dt, false);
       this.tc = null;
-      return false;
+      return this._stepAside(dt, level, leader);
     }
 
     // caminho pela grade (fallback / destravar)
@@ -206,7 +207,7 @@ export class CompanionFollow {
     if (stuckN === 0) this._st1 = this._st2 = false;
 
     const run = dl > gap + 4 || leader.running;
-    const speedFor = (rem, crouch) => (crouch ? Math.min(2, 1.2 + rem) : run ? 4.4 : Math.min(2.6, Math.max(1.2, 0.9 + rem * 1.6)));
+    const speedFor = (rem, crouch) => (crouch ? Math.min(2, 1.2 + rem) : run ? (dl > 8 ? 4.9 : 4.4) : Math.min(2.6, Math.max(1.2, 0.9 + rem * 1.6)));
 
     // cursor no rastro
     if (lim < trail.base || this.gridT > 0) return this._gridFollow(dt, level, lp, speedFor(dl - gap, sneak), sneak);

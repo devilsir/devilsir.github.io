@@ -28,6 +28,8 @@ import { ExploracaoLab } from './lab/exploracao.js';
 import { equipe3D } from './pessoas_vinicola.js';
 import { criarOrganizacao } from './organizacao_3d.js';
 import { caixaArredondada,montarCaixaMercado } from './caixa_mercado.js';
+import { acabamentoEstante, enfeitesBalcao, vitrineClimatizada } from './mobilia_loja.js';
+import { fundirPorMaterial } from '../render/refino.js';
 import { montarExpansaoLoja3D } from './expansao_mercado_3d.js';
 import { pausarMatrizesOcultas } from './visibilidade_interiores.js';
 
@@ -164,7 +166,9 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
       bloco(movel,.141,.044,.012,x,y,.298,'latao',bronzeEscuro);
       bloco(movel,.109,.026,.013,x,y,.305,'papel',0xe9dab0);
     }
-    return movel;
+    acabamentoEstante(movel,l,cor);
+    // As garrafas chegam depois; até aqui o móvel é uma peça só por material.
+    return fundirPorMaterial(movel);
   }
   const bronzeEscuro = 0x9d794c;
   prateleiras.push(estante(loja,-3.90,-.38,Math.PI/2,3.5,madeira), estante(loja,-.14,-.96,0,2.26,madeira));
@@ -214,6 +218,8 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     bloco(balcao,.031,.71,.71,x,.51,0,'madeira',0x614331);
     for (const z of [-.28,.28]) bloco(balcao,.035,.67,.031,x+lado*.023,.51,z,'latao',dourado);
   }
+  balcao.add(enfeitesBalcao(balcaoL,frenteBalcao));
+  fundirPorMaterial(balcao);
   const caixaLoja = montarCaixaMercado(balcao,{add,bloco,placa,s,mercado});
   const bandeja = add(balcao,grupo('Bandeja de retirada'),-.83,1.055,.14);
   bloco(bandeja,.62,.026,.35,0,0,0,'madeira',0x4c3530);
@@ -223,9 +229,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   bloco(balcao,1.20,.27,.055,0,2.22,-.08,'madeiraClara',madeira);
   placa(balcao,1.12,.21,0,2.22,-.047,'PAGAMENTO');
   const vitrine = grupo('Vitrine climatizada');
-  bloco(vitrine,1.94,.91,.62,-2.4,.56,-4.94,'pintura',ferro);
-  vidro(vitrine,1.89,.65,-2.40,.72,-4.61);
-  for (const y of [.45,.73,1.01]) bloco(vitrine,1.82,.048,.54,-2.4,y,-4.92,'pintura',0x9cbca5);
+  add(vitrine,vitrineClimatizada(),-2.4,0,-4.94);
   placa(vitrine,1.65,.23,-2.4,1.22,-4.59,'VITRINE CLIMATIZADA');
   loja.add(vitrine);
 
@@ -359,7 +363,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     },
     agua:piscinaSalao.estado,
     piso:(x,z) => campus.pisoSalao(x,z)??piso(x,z,explorador.pos.y), suavizarPiso:true, usar:pos => usar(pos), alvos:laboratorio.grupo,
-    sair:() => jogo.encerrarVisita(),
+    sair:() => jogo.abrirMenu(),
   });
 
   const telaCampus = app.motor.renderer.domElement;
@@ -460,7 +464,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
         jogo.talhaoPlantacao=talhao;
         jogo.abrir('plantacao');
         jogo.focar('talhao-'+talhao);
-      } else jogo.abrir('equipe');
+      } else jogo.abrir('plantacao');
       return;
     }
     if (pos.y < -2.4) { jogo.abrir('adega'); return; }
@@ -569,7 +573,10 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     mercado.manual = false;
     mercado.pedido = null;
     explorador.limparMovimento();
-    explorador.pos.set(...SETORES_MAPA[id].inicio);
+    const {inicio,chegada} = SETORES_MAPA[id];
+    explorador.pos.set(...(chegada ?? inicio));
+    // Um móvel arrumado bem na chegada: a pessoa aparece na porta, como antes.
+    if (chegada && !explorador.podeAndar(chegada[0],chegada[2])) explorador.pos.set(...inicio);
     explorador.mergulhando=false;
     explorador.salto=explorador.velY=0;
     explorador.pisoCamera = explorador.pos.y;
@@ -617,7 +624,10 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
       const p=camera.position,q=explorador.pos, estava=porao.visible;
       const juntoDaEscada=v=>v.x>=ESCADA.minX-2.0&&v.x<=ESCADA.maxX+2.0&&v.z>=ESCADA.fim-2.8&&v.z<=ESCADA.inicio+2.8;
       if(!app.motor.editorCena&&camera===app.motor.camera&&p.y>=0&&q.y>=-.10&&!juntoDaEscada(p)&&!juntoDaEscada(q))porao.visible=false;
-      try{campus.renderizarVisiveis(render);}finally{porao.visible=estava;}
+      // De dentro de outro prédio, a loja aparece só por fora.
+      const mobilia=campus.recolhido()?loja.children.filter(o=>o.isGroup&&o.visible&&!portas.includes(o)):[];
+      for(const o of mobilia)o.visible=false;
+      try{campus.renderizarVisiveis(render);}finally{porao.visible=estava;for(const o of mobilia)o.visible=true;}
     },
     tick(anim) {
       const { dt } = anim;

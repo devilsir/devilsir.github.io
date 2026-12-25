@@ -9,6 +9,8 @@
 //   fog/hemi/exposure/grade → atmosfera e gradação de cor
 //   lights    → estilo das luminárias, densidade, flicker e luz pontual
 //   ambience  → zumbido, reverb e camadas de áudio procedural
+//   danger    → 0..5, só informativo (bolinhas do diário)
+//   hazardRate→ 0..1, chance de entidades EXTRAS em seções/andares (padrão: danger/5)
 //   hazard    → entidades hostis: {count, opts:{kind,…}} ou lista delas
 //               kinds: stalker | clark | watcher | lightseer | listener
 //   stealth   → esconderijos ocos, túneis, passagens secretas, noclips no chão
@@ -19,6 +21,7 @@
 //   events    → eventos dinâmicos possíveis
 // =============================================================================
 import * as D from './decorators/index.js';
+import { WIKI_BIOMES, WIKI_HUB, WIKI_WEIGHTS } from './biomes-wiki.js';
 
 /** Portas numeradas do Hub. */
 export const HUB_DOORS = [
@@ -32,6 +35,7 @@ export const HUB_DOORS = [
   { num: '37', target: 'poolrooms', lock: { type: 'key', item: 'key_hub_37' } },
   { num: 'FUN', target: 'fun', lock: { type: 'code' } },
   { num: 'ARQ', target: 'archives', lock: { type: 'key', item: 'key_hub_arq' } },
+  ...WIKI_HUB, // 06, 08, 10, 11, 33, 40, 94, 188
 ];
 
 /** Estilo de porta "fora de contexto" → bioma de origem daquela porta. */
@@ -57,6 +61,7 @@ export const RANDOM_WEIGHTS = {
   fun: 1.4,
   archives: 2,
   hub: 1.5,
+  ...WIKI_WEIGHTS,
 };
 
 const lobbyHum = { freq: 60, saw: 0.16, buzz: 0.05, gain: 0.11 };
@@ -66,6 +71,7 @@ export const BIOMES = {
   lobby: {
     name: 'Nível 0',
     title: 'O Saguão',
+    fill: 0.6,
     danger: 2,
     // pilares grossos (~1 m), mais salões de pilares e mais paredes grossas, como nas fotos
     layout: { type: 'maze', W: 26, H: 26, cell: 3, height: 3, thickWalls: 0.3, opts: { pillar: 1.0, pillarHall: 0.7 } },
@@ -95,23 +101,26 @@ export const BIOMES = {
     // o pirata perdido é a anomalia do Nível 0 — o nível mais calmo: no máximo
     // uma sombra a mais em outros andares/seções (game/level/build.js)
     hazard: { count: 1, opts: { kind: 'clark' } },
-    danger: 0.12,
+    hazardRate: 0.12,
     maxExtraHazards: 1,
     extraHazard: [{ count: 1, opts: { speed: { patrol: 1.3, investigate: 2.4, chase: 3.9, lunge: 4.8 } } }],
     stealth: { hides: 6, hideStyle: 'panel', tunnels: 4, secrets: 3, floorNoclips: 2 },
     resources: { wood: [5, 7], scrap: [1, 3], stone: [1, 2], iron: [1, 2], copper: [0, 1] },
-    loot: { count: [8, 11], table: { almond_water: 3, battery: 3, ration: 2, cereal_bar: 1.8, matches: 1.2, lighter: 0.45, rope: 0.6, flare: 0.35, bat: 0.6, pipe: 0.3, crowbar: 0.3, tape: 0.3, record: 0.5, sunflower_seeds: 0.35 }, notes: 0.7 },
+    loot: { count: [8, 11], table: { almond_water: 3, battery: 3, ration: 2, cereal_bar: 1.8, matches: 1.2, lighter: 0.45, rope: 0.6, flare: 0.35, glowstick: 0.5, bat: 0.6, pipe: 0.3, crowbar: 0.3, tape: 0.3, record: 0.5, sunflower_seeds: 0.35 }, notes: 0.7 },
     portals: { doors: 2, falseWalls: 2, styles: ['wood', 'hotel', 'party', 'office', 'metal'] },
     // andares: escadas (algumas quebradas) e elevadores (alguns com defeito) — game/level/floors.js
     vertical: { floors: [-1, 6], stairs: 2, elevators: 2, brokenStairs: 0.3, brokenLifts: 0.25, lifts: { floors: 2, local: 1, faulty: 1.4 }, style: 'steel' },
+    traps: { rot: [0, 1], tripwire: [0, 1] },
+    windows: [0, 1],
     npcs: { survivor: 0.15, trader: 0.08 },
-    events: ['chainFlicker', 'phantomSteps', 'knock', 'doorSlam', 'whisper'],
+    events: ['chainFlicker', 'phantomSteps', 'knock', 'doorSlam', 'whisper', 'double', 'supply'],
   },
 
   // ---------------------------------------------------------------------------
   warehouse: {
     name: 'Nível 1',
     title: 'Zona Habitável — Depósito',
+    fill: 0.8,
     danger: 1,
     layout: { type: 'maze', W: 15, H: 15, cell: 6, height: 6, opts: { wallT: 0.3, pillar: 0.8, roomDensity: 1 / 14, roomW: [2, 4], roomH: [2, 4], pillarHall: 0.9, braid: 0.25, freePillars: 0.4 } },
     surfaces: {
@@ -135,13 +144,16 @@ export const BIOMES = {
     footsteps: 'concrete',
     sanityDrain: 0.0012,
     hazard: { count: 1, opts: { kind: 'lightseer', speed: { patrol: 1.4, investigate: 2.5, chase: 4.0 } } },
+    extraHazard: [{ count: 1, opts: { kind: 'skin' } }, { count: 1, opts: { kind: 'lightseer' } }, { count: 1, opts: { kind: 'hound' } }],
+    traps: { tripwire: [0, 2], bear: [0, 1] },
+    rats: 0.35,
     stealth: { hides: 5, hideStyle: 'locker', tunnels: 3, secrets: 1, floorNoclips: 1 },
     resources: { wood: [3, 5], scrap: [3, 5], brick: [2, 3], stone: [2, 3], iron: [2, 3], copper: [1, 2], part: [1, 2], fuel: [1, 2] },
-    loot: { count: [10, 14], table: { ration: 3.5, almond_water: 3, battery: 3, cereal_bar: 2, matches: 1.2, lighter: 0.5, rope: 1, flare: 0.6, part: 0.8, sunflower_seeds: 0.6, jerry_pamphlet: 0.9, tape: 0.3, bat: 0.4, pipe: 0.7, crowbar: 0.65, molotov: 0.25, pistol: 0.15, ammo: 0.5 }, notes: 0.5 },
+    loot: { count: [10, 14], table: { ration: 3.5, almond_water: 3, battery: 3, cereal_bar: 2, matches: 1.2, lighter: 0.5, rope: 1, flare: 0.6, part: 0.8, sunflower_seeds: 0.6, jerry_pamphlet: 0.9, tape: 0.3, glowstick: 0.8, bear_trap: 0.2, bat: 0.4, pipe: 0.7, crowbar: 0.65, molotov: 0.25, pistol: 0.15, ammo: 0.5 }, notes: 0.5 },
     portals: { doors: 2, falseWalls: 1, styles: ['hotel', 'wood', 'party', 'office'], shelter: 'meg' },
     vertical: { floors: [-1, 3], stairs: 0, elevators: 2, brokenLifts: 0.3, lifts: { floors: 3, faulty: 1 }, style: 'steel' },
     npcs: { guard: 0.45, trader: 0.3, survivor: 0.1 },
-    events: ['chainFlicker', 'doorSlam', 'phantomSteps'],
+    events: ['chainFlicker', 'doorSlam', 'phantomSteps', 'broadcast', 'supply', 'blackoutWave'],
     decorate: D.decorateWarehouse,
   },
 
@@ -177,12 +189,15 @@ export const BIOMES = {
       { count: 1, opts: { speed: { chase: 4.5, investigate: 3.0 }, hearing: 1.3 } },
       { count: 1, opts: { kind: 'listener' } },
     ],
+    extraHazard: [{ count: 1, opts: { kind: 'clump' } }, { count: 1, opts: { kind: 'listener' } }, { count: 1, opts: {} }],
+    traps: { gas: [1, 2], tripwire: [0, 2] },
+    rats: 0.7,
     stealth: { hides: 3, hideStyle: 'locker', tunnels: 5, secrets: 1, floorNoclips: 1 },
     resources: { scrap: [4, 6], fuel: [2, 4], iron: [2, 3], copper: [1, 3], stone: [1, 2], part: [1, 2], wood: [1, 2] },
-    loot: { count: [8, 11], table: { battery: 3, part: 2, almond_water: 1.8, ration: 1.5, cereal_bar: 1.2, matches: 1, lighter: 0.6, rope: 0.7, flare: 0.9, sunflower_seeds: 0.4, jerry_pamphlet: 0.8, pipe: 0.9, crowbar: 0.55, molotov: 0.45, pistol: 0.18, ammo: 0.6 }, notes: 0.5 },
+    loot: { count: [8, 11], table: { battery: 3, part: 2, almond_water: 1.8, ration: 1.5, cereal_bar: 1.2, matches: 1, lighter: 0.6, rope: 0.7, flare: 0.9, sunflower_seeds: 0.4, jerry_pamphlet: 0.8, glowstick: 0.9, pipe: 0.9, crowbar: 0.55, molotov: 0.45, pistol: 0.18, ammo: 0.6 }, notes: 0.5 },
     portals: { doors: 1, falseWalls: 2, styles: ['wood', 'metal', 'office'] },
     npcs: { survivor: 0.15 },
-    events: ['chainFlicker', 'phantomSteps', 'knock'],
+    events: ['chainFlicker', 'phantomSteps', 'knock', 'ratRun', 'tremor'],
     decorate: D.decoratePipes,
   },
 
@@ -217,12 +232,14 @@ export const BIOMES = {
       { count: 1, opts: { eyeColor: [3, 6, 12], particleColor: 0x05080c } },
       { count: 1, opts: { kind: 'lightseer', eyeColor: [6, 10, 14] } },
     ],
+    extraHazard: [{ count: 1, opts: { kind: 'clump' } }, { count: 1, opts: { kind: 'lightseer' } }, { count: 1, opts: { eyeColor: [3, 6, 12], particleColor: 0x05080c } }],
+    traps: { spark: [3, 5] },
     stealth: { hides: 4, hideStyle: 'locker', tunnels: 3, secrets: 2, floorNoclips: 1 },
     resources: { scrap: [3, 5], part: [2, 4], brick: [1, 3], copper: [2, 4], iron: [2, 3], stone: [1, 2], fuel: [1, 2] },
-    loot: { count: [9, 12], table: { battery: 3.5, part: 3, almond_water: 1.5, ration: 1.5, cereal_bar: 1.2, matches: 0.9, lighter: 0.5, rope: 0.6, flare: 0.7, tape: 0.3, crowbar: 0.65, pipe: 0.65, molotov: 0.25, pistol: 0.22, ammo: 0.8 }, notes: 0.5 },
+    loot: { count: [9, 12], table: { battery: 3.5, part: 3, almond_water: 1.5, ration: 1.5, cereal_bar: 1.2, matches: 0.9, lighter: 0.5, rope: 0.6, flare: 0.7, tape: 0.3, glowstick: 0.8, crowbar: 0.65, pipe: 0.65, molotov: 0.25, pistol: 0.22, ammo: 0.8 }, notes: 0.5 },
     portals: { doors: 2, falseWalls: 2, styles: ['wood', 'hotel', 'office', 'metal'] },
     npcs: { survivor: 0.1 },
-    events: ['powerOutage', 'powerOutage', 'chainFlicker', 'phantomSteps'],
+    events: ['powerOutage', 'powerOutage', 'chainFlicker', 'phantomSteps', 'blackoutWave'],
     decorate: D.decorateSubstation,
   },
 
@@ -230,6 +247,7 @@ export const BIOMES = {
   office: {
     name: 'Nível 4',
     title: 'Escritório Liminal',
+    fill: 0.7,
     danger: 2,
     // andar de escritório em plano aberto (fotos de referência): salões grandes com
     // colunas quadradas, baias, corredores de arquivos, salas de reunião
@@ -263,13 +281,16 @@ export const BIOMES = {
       { count: 1, opts: {} },
       { count: 1, opts: { kind: 'watcher' } },
     ],
+    extraHazard: [{ count: 1, opts: { kind: 'skin' } }, { count: 1, opts: {} }, { count: 1, opts: { kind: 'watcher' } }],
+    traps: { rot: [0, 1], spark: [0, 1] },
+    windows: [0, 2],
     stealth: { hides: 5, hideStyle: 'locker', tunnels: 3, secrets: 2, floorNoclips: 1 },
     resources: { wood: [2, 4], scrap: [2, 3], part: [1, 3], copper: [1, 2], iron: [1, 2], stone: [1, 2] },
     loot: { count: [9, 12], table: { battery: 3, record: 2, almond_water: 2, ration: 1.5, cereal_bar: 2, matches: 0.9, lighter: 0.5, rope: 0.75, flare: 0.45, tape: 0.5, sunflower_seeds: 0.35, bat: 0.6, crowbar: 0.45, pipe: 0.35, pistol: 0.15, ammo: 0.45 }, notes: 0.8 },
     portals: { doors: 2, falseWalls: 1, styles: ['party', 'hotel', 'wood', 'metal'], shelter: 'bntg' },
     vertical: { floors: [-2, 12], stairs: 2, elevators: 3, brokenStairs: 0.25, brokenLifts: 0.2, lifts: { floors: 3, local: 1, faulty: 1 }, style: 'steel' },
     npcs: { guard: 0.35, trader: 0.2, survivor: 0.1 },
-    events: ['chainFlicker', 'knock', 'phantomSteps', 'doorSlam'],
+    events: ['chainFlicker', 'knock', 'phantomSteps', 'doorSlam', 'broadcast', 'double', 'blackoutWave'],
     decorate: D.decorateOffice,
   },
 
@@ -306,11 +327,13 @@ export const BIOMES = {
     ],
     stealth: { hides: 6, hideStyle: 'wardrobe', tunnels: 2, secrets: 3, floorNoclips: 1 },
     resources: { wood: [4, 6], scrap: [1, 3], stone: [1, 2], iron: [1, 2], part: [1, 2], copper: [0, 1] },
-    loot: { count: [8, 11], table: { almond_water: 2.2, battery: 2.2, record: 1.5, ration: 1.4, cereal_bar: 1.4, matches: 1.2, lighter: 0.6, rope: 0.6, flare: 0.45, tape: 0.35, bat: 0.55, crowbar: 0.45, pipe: 0.35, molotov: 0.25, pistol: 0.25, ammo: 0.7 }, notes: 0.8 },
-    portals: { doors: 1, falseWalls: 1, styles: ['wood', 'party', 'office', 'metal'], passages: { kind: 'elevator', count: 2 } },
+    loot: { count: [8, 11], table: { almond_water: 2.2, battery: 2.2, record: 1.5, ration: 1.4, cereal_bar: 1.4, matches: 1.2, lighter: 0.6, rope: 0.6, flare: 0.45, tape: 0.35, glowstick: 0.9, bat: 0.55, crowbar: 0.45, pipe: 0.35, molotov: 0.25, pistol: 0.25, ammo: 0.7 }, notes: 0.8 },
+    portals: { doors: 1, falseWalls: 1, styles: ['wood', 'party', 'office', 'metal'], passages: { kind: 'elevator', count: 2 }, routes: [{ target: 'lightsout', style: 'metal', prompt: 'Descer à casa das caldeiras', dist: 8 }] },
+    traps: { rot: [0, 2] },
+    windows: [1, 3],
     vertical: { floors: [0, 9], stairs: 2, elevators: 2, brokenStairs: 0.3, brokenLifts: 0.2, lifts: { floors: 3, local: 1, faulty: 1 }, style: 'hotel' },
     npcs: { survivor: 0.3 },
-    events: ['hallucination', 'hallucination', 'whisper', 'chainFlicker', 'knock'],
+    events: ['hallucination', 'hallucination', 'whisper', 'chainFlicker', 'knock', 'payphone', 'double', 'inversion'],
     decorate: D.decorateHotel,
   },
 
@@ -318,6 +341,7 @@ export const BIOMES = {
   suburbs: {
     name: 'Nível 9',
     title: 'Subúrbio Noturno',
+    fill: 1.5,
     danger: 3,
     layout: { type: 'city', W: 13, H: 13, cell: 8, height: 6, renderWalls: false, ceiling: false },
     surfaces: {
@@ -344,10 +368,13 @@ export const BIOMES = {
     hazard: { count: 1, opts: { sight: 14, model: 'moon', name: 'Isso não é a lua', particleColor: 0x05060a } },
     stealth: { floorNoclips: 1 },
     resources: { wood: [3, 5], scrap: [3, 5], brick: [3, 4], fuel: [2, 4], stone: [2, 4], iron: [2, 3], copper: [1, 2], part: [1, 2] },
-    loot: { count: [12, 16], table: { ration: 3, almond_water: 2.2, battery: 2.2, cereal_bar: 1.8, part: 1, sunflower_seeds: 0.7, rope: 0.85, lighter: 0.6, matches: 1, flare: 0.6, tape: 0.3, bat: 0.7, nailbat: 0.2, crowbar: 0.55, pipe: 0.45, pistol: 0.28, ammo: 0.8, molotov: 0.45 }, notes: 0.6 },
-    portals: { doors: 2, falseWalls: 0, styles: ['hotel', 'office', 'party', 'metal'], passages: { kind: 'manhole', count: 3, target: 'pipes' } },
+    loot: { count: [12, 16], table: { ration: 3, almond_water: 2.2, battery: 2.2, cereal_bar: 1.8, part: 1, sunflower_seeds: 0.7, rope: 0.85, lighter: 0.6, matches: 1, flare: 0.6, tape: 0.3, bear_trap: 0.25, bat: 0.7, nailbat: 0.2, crowbar: 0.55, pipe: 0.45, pistol: 0.28, ammo: 0.8, molotov: 0.45 }, notes: 0.6 },
+    portals: { doors: 2, falseWalls: 0, styles: ['hotel', 'office', 'party', 'metal'], passages: { kind: 'manhole', count: 3, target: 'pipes' }, routes: [{ target: 'wheat', style: 'wood', prompt: 'Seguir a trilha até o trigal', dist: 5 }] },
+    extraHazard: [{ count: 1, opts: { kind: 'hound' } }],
+    maxExtraHazards: 1,
+    traps: { bear: [0, 2] },
     npcs: { survivor: 0.3, trader: 0.15 },
-    events: ['phantomSteps', 'doorSlam', 'whisper'],
+    events: ['phantomSteps', 'doorSlam', 'whisper', 'payphone', 'bloodMoon', 'procession'],
     decorate: D.decorateSuburbs,
   },
 
@@ -394,6 +421,7 @@ export const BIOMES = {
   fun: {
     name: 'Level Fun',
     title: 'Sala da Festa  =)',
+    fill: 0.8,
     danger: 5,
     layout: { type: 'maze', W: 20, H: 20, cell: 3, height: 3, opts: { roomDensity: 1 / 28, roomW: [3, 5], roomH: [3, 5], pillarHall: 0.1, braid: 0.2, roomPartial: 0, braidPartial: 0 } },
     surfaces: {
@@ -461,10 +489,12 @@ export const BIOMES = {
     ],
     stealth: { hides: 4, hideStyle: 'wardrobe', tunnels: 3, secrets: 3, floorNoclips: 1 },
     resources: { wood: [5, 7], scrap: [1, 3], stone: [1, 2], iron: [1, 2], part: [1, 2], copper: [0, 1] },
-    loot: { count: [8, 12], table: { record: 4, almond_water: 2, battery: 2, ration: 1.4, cereal_bar: 1.4, matches: 1, lighter: 0.5, rope: 0.6, flare: 0.45, tape: 0.45, bat: 0.55, crowbar: 0.5, pipe: 0.35, pistol: 0.18, ammo: 0.45 }, notes: 1 },
+    loot: { count: [8, 12], table: { record: 4, almond_water: 2, battery: 2, ration: 1.4, cereal_bar: 1.4, matches: 1, lighter: 0.5, rope: 0.6, flare: 0.45, tape: 0.45, glowstick: 0.7, bat: 0.55, crowbar: 0.5, pipe: 0.35, pistol: 0.18, ammo: 0.45 }, notes: 1 },
     portals: { doors: 1, falseWalls: 2, styles: ['wood', 'hotel', 'office', 'party'] },
     npcs: { survivor: 0.35 },
-    events: ['phantomSteps', 'whisper', 'chainFlicker'],
+    traps: { rot: [0, 1], tripwire: [0, 1] },
+    rats: 0.4,
+    events: ['phantomSteps', 'whisper', 'chainFlicker', 'inversion'],
     decorate: D.decorateArchives,
   },
 
@@ -472,6 +502,7 @@ export const BIOMES = {
   hub: {
     name: 'O Hub',
     title: 'Entroncamento de Portas',
+    fill: 0.6,
     danger: 0,
     safe: true,
     layout: { type: 'open', W: 1, H: 12, cell: 4, height: 3.6, opts: { wallT: 0.3 } },
@@ -509,6 +540,7 @@ export const BIOMES = {
   shelter: {
     name: 'Abrigo',
     title: 'Posto Avançado',
+    fill: 0.7,
     danger: 0,
     safe: true,
     layout: { type: 'open', W: 3, H: 3, cell: 3.5, height: 3, opts: { wallT: 0.3 } },
@@ -545,6 +577,7 @@ export const BIOMES = {
   emergency: {
     name: 'Nível !',
     title: 'CORRA.',
+    fill: 0.3,
     danger: 5,
     layout: { type: 'open', W: 1, H: 38, cell: 3.4, height: 3, opts: { wallT: 0.2 } },
     surfaces: {
@@ -575,6 +608,7 @@ export const BIOMES = {
   },
 };
 
+Object.assign(BIOMES, WIKI_BIOMES); // níveis 6, 7, 8, 10, 11, 33, 40, 94, 188
 for (const [id, b] of Object.entries(BIOMES)) b.id = id;
 
 /** Sorteia um bioma de destino ponderado (exclui o atual). */

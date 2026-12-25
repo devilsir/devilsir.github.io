@@ -64,6 +64,48 @@ export const BIOME_TIPS = {
     'O quadro de avisos tem trabalhos para quem quiser ajudar.',
   ],
   emergency: ['Se as luzes ficarem vermelhas, não pare. Não olhe para trás. Só corra até a porta.'],
+  lightsout: [
+    'No Nível 6 a lanterna não ajuda. Escuta. Quando ouvir o mar, vai na direção dele.',
+    'Bastão de luz funciona lá. Leva uns cinco. Leva dez.',
+    'Se achar um interruptor na parede, deixa ele quieto.',
+  ],
+  ocean: [
+    'No Sete, fica em cima da tábua. Se tiver que nadar, nada devagar.',
+    'São duas luzes lá embaixo. Quando elas olharem para você, sai da água.',
+    'Tem um clarão verde debaixo d’água. É uma caverna. Dá para sair por ali.',
+  ],
+  caves: [
+    'Segue as estacas laranjas. Foi a gente que pôs. A maioria ainda está no lugar.',
+    'Nas cavernas o perigo fica no teto. Não olha só para o chão.',
+    'Gás sobe, pedra desce. Agacha para um, sai de baixo da outra.',
+  ],
+  wheat: [
+    'Conta os espantalhos quando chegar. Conta de novo antes de sair.',
+    'Agachado no trigo ninguém te acha. Nem a gente.',
+    'Tem ferro no meio da plantação. Olha onde pisa.',
+  ],
+  city: [
+    'A cidade é quase boa. Quase. Não fica parado na esquina.',
+    'Os carros só andam quando você não vê. Então olha para os dois lados, e olha de novo.',
+    'Se um cachorro sem dono te encarar, encara de volta. E não corre.',
+  ],
+  mall: [
+    'No shopping, quanto mais longe da entrada, pior. Se tiver mato no chão, volta.',
+    'Um dos manequins troca de vitrine. Ninguém descobriu qual.',
+    'Se alguém te cumprimentar sem piscar, agradece e vai embora. De frente.',
+  ],
+  arcade: [
+    'Na pizzaria dá para descansar. Só não mexe em máquina que já tem gente.',
+    'O Pat é gente boa. Não pergunta do dono.',
+  ],
+  toontown: [
+    'Quando o sino tocar, larga tudo e entra no cinema.',
+    'De dia eles acenam. Acena de volta. É importante acenar de volta.',
+  ],
+  courtyard: [
+    'Se um dia você cair num pátio cheio de janelas, procura a que não tem ninguém.',
+    'Tocou música, vai para o círculo de madeira. Depois eu te explico. Ninguém me explicou.',
+  ],
 };
 
 /** Notas encontráveis (arquivos de lore). */
@@ -134,11 +176,87 @@ export const NOTES = [
     text: 'SEÇÃO: ∞. ASSUNTO: todos os que entraram. Encontrei uma pasta com o meu nome. Dentro, fotos de mim lendo esta ficha.',
   },
   {
+    id: 'n_rafa',
+    friend: 'rafa',
+    title: 'Guardanapo com letra conhecida',
+    text: 'RECEITA DE LASANHA DE EMERGÊNCIA\n1. Achar uma cozinha.\n2. NÃO TEM COZINHA. Tem 400 quartos, carpete vinho, um jazz que não desliga e NENHUMA cozinha.\n3. Chorar.\n4. Se alguém vir a Bia, o Caio, a Duda ou o Nando: eu estou no hotel. Eu desci atrás de vocês. Eu trouxe comida.\n— Rafa',
+  },
+  {
+    id: 'n_lia',
+    friend: 'lia',
+    title: 'Lista numerada',
+    text: 'HIPÓTESES\n1. Vazamento de gás. (riscado)\n2. Sonho. (riscado)\n3. O Nando armou tudo para o filme. (riscado com força)\n4. É real.\n\nFATOS: estou num escritório sem saída. Todas as janelas dão para a mesma chuva. Alguém daqui usou a minha caneca. Vou ficar perto dos computadores: pelo menos eles fazem um barulho que eu reconheço.\n— L.',
+  },
+  {
+    id: 'n_tiago',
+    friend: 'tiago',
+    title: 'Planta de uma casa, a lápis',
+    text: 'Sala. Cozinha. Corredor (cuidado com o tapete). Quarto.\n\nDesenhei de cabeça para comparar. Já entrei em onze casas nesta rua e as onze são a minha. O quadro torto. A cortina da minha mãe. O jantar na mesa.\n\nVou ficar na rua. Se eu entrar em mais uma, acho que não saio.\n\nSe vocês acharem isto: eu tô no subúrbio, embaixo do poste que pisca. — Tiago',
+  },
+  {
+    id: 'n_eco',
+    title: 'Fita cassete com etiqueta',
+    text: '"Ouvi minha irmã me chamar para o almoço. Mesma voz, mesma frase, três vezes. Minha irmã nunca pisou aqui.\n\nEla estava de costas, no fim do corredor. Eu quase fui. O que me salvou foi a câmera: levantei para gravar e, no visor, não era ela.\n\nEles só sabem repetir. Se a voz que te chama não souber dizer que lugar é este, não é ela."',
+  },
+  {
     id: 'n_suburbs',
     title: 'Panfleto molhado',
     text: 'VENDE-SE CASA. Tranquila. Vizinhança silenciosa. Sem saída. Ligue para o número abaixo. (o número só tem zeros)',
   },
 ];
+
+NOTES.push(
+  {
+    id: 'n_dark',
+    title: 'Caderno escrito às cegas',
+    text: 'letras tortas, umas por cima das outras\n\nno começo eu contava os passos. depois contei as paredes. agora eu conto as respirações e elas são mais do que as minhas\n\nse você ler isto é porque tem luz. não precisa me contar o que tem na página de trás',
+  },
+  {
+    id: 'n_ocean',
+    title: 'Diário de bordo, Forte Rendição',
+    text: 'Dia 1: somos nove. Fizemos uma cerca de tábua virada para a água.\nDia 12: somos nove. Ela passou por baixo do píer e o píer subiu um palmo.\nDia 13: ajoelhamos quando ela passa. Ela passa mais devagar.\nDia 40: somos quatro. Tiramos a cerca do lado da água. Era falta de educação.',
+  },
+  {
+    id: 'n_caves',
+    title: 'Relatório da 9ª Estrada',
+    text: 'Estaca a cada quinze passos, lâmpada laranja, pilha para dois anos. Perdemos três estacas na primeira semana. Não foram arrancadas: estão em outro lugar, em fila, levando a um buraco.\n\nInstrução: se a fila de estacas descer, não é a nossa.',
+  },
+  {
+    id: 'n_wheat',
+    title: 'Papel pregado num espantalho',
+    text: 'CONTAGEM\nsegunda: 6\nterça: 6\nquarta: 7\nquinta: 7, mas o 7 está mais perto da casa\nsexta: não vou contar hoje',
+  },
+  {
+    id: 'n_city',
+    title: 'Multa de estacionamento',
+    text: 'INFRAÇÃO: veículo estacionado em local diferente do que estava ontem.\nCONDUTOR: não havia.\nTESTEMUNHAS: todas olhavam para o outro lado.\nVALOR: 14 passos.',
+  },
+  {
+    id: 'n_mall',
+    title: 'Memorando da administração',
+    text: 'Aos lojistas: solicitamos que NÃO sejam posicionados manequins fora das vitrines. A loja 204 alega que não os colocou lá. A loja 204 não existe desde a reforma. Ainda assim, solicitamos.',
+  },
+  {
+    id: 'n_skin',
+    title: 'Lista plastificada (M.E.G.)',
+    text: 'COMO SABER SE É ALGUÉM\n1. Pisca?\n2. A boca acompanha a voz?\n3. Sabe dizer que lugar é este?\n\nDuas respostas "não": afaste-se de frente, sem pressa.\nNÃO dê as costas. É isso que ele está esperando.',
+  },
+  {
+    id: 'n_hound',
+    title: 'Bilhete com marca de dente',
+    text: 'eu li que tinha que encarar. encarei. funciona. o que não está escrito é que ele também está te encarando, e que ele pisca primeiro, mas que ele fica com raiva de ter piscado',
+  },
+  {
+    id: 'n_toon',
+    title: 'Cartaz do Cine Movimento',
+    text: 'HOJE: "VOCÊ", em dois rolos.\nMatinê: comédia. Noite: comédia.\n\nA gerência informa que os personagens não têm autorização para sair da tela depois do sino. A gerência informa que já avisou os personagens.',
+  },
+  {
+    id: 'n_court',
+    title: 'Cartão com borda dourada',
+    text: 'A senhora está convidada para o chá no pátio. As janelas já confirmaram presença. Pedimos que, durante a valsa, permaneça dentro do círculo. Não é uma dança.',
+  }
+);
 
 /** Notas com códigos das portas trancadas do Hub (geradas com o código da partida). */
 export function codeNote(door, code, target) {
@@ -180,7 +298,7 @@ export const RADIO_MESSAGES = [
 export const NAMES = {
   guard: ['Ribeiro', 'Tânia', 'Moreira', 'Okafor', 'Salles', 'Jun', 'Brás', 'Vera'],
   trader: ['Zé do Carrinho', 'Madame Lúcia', 'Bento', 'Kátia "Troca-Tudo"', 'Velho Aldo'],
-  survivor: ['Ilda', 'Caio', 'Pietra', 'Ruan', 'Dona Olga', 'Thiago', 'Mirela', 'Fábio'],
+  survivor: ['Ilda', 'Otto', 'Pietra', 'Ruan', 'Dona Olga', 'Thiago', 'Mirela', 'Fábio'],
 };
 
 export const GREETINGS = {

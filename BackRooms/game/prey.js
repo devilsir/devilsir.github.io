@@ -10,6 +10,7 @@
 // =============================================================================
 import { killNPC } from './factions/behavior.js';
 import { FACTIONS } from './factions/data.js';
+import { flinch } from './npc/body-layer.js';
 
 const cache = new WeakMap();
 
@@ -28,11 +29,15 @@ function npcPrey(game, level, npc) {
     get front() {
       return npc.fear?.hidden?.front;
     },
-    noisy: () => !!npc.fear?.mode || (npc.moveSpeed || 0) > 2,
+    get quiet() {
+      return !!npc.sneaking; // agachado e devagar: só é visto de perto
+    },
+    noisy: () => !npc.sneaking && (!!npc.fear?.mode || (npc.walking && npc.moveSpeed > 2)),
     onHunted: (e) => npc.fear && (npc.fear.hunter = e),
     hurt: (dmg, e) => {
       if (npc.dead) return;
       npc.hp = (npc.hp ?? 100) - dmg;
+      flinch(npc, e?.pos);
       game.audio.fleshHit?.(npc.pos);
       if (npc.fear) {
         npc.fear.hunter = e;
@@ -55,14 +60,17 @@ function friendPrey(game, comp) {
     kind: 'friend',
     pos: comp.pos,
     r: 0.3,
-    alive: () => !comp.lost && comp.visibleOrHidden,
+    alive: () => !comp.lost && !comp.downed && comp.visibleOrHidden,
+    get quiet() {
+      return !!(comp.sneaking || comp.crouching);
+    },
     get hidden() {
       return !!comp.hideSpot; // com medo ou escondido junto com você (party/hide.js)
     },
     get front() {
       return comp.hideSpot?.front;
     },
-    noisy: () => !!comp.fear?.mode || comp.speed > 2.5,
+    noisy: () => !comp.sneaking && (!!comp.fear?.mode || (comp.walking && comp.speed > 2.5)),
     onHunted: (e) => comp.fear && (comp.fear.hunter = e),
     hurt: (dmg, e) => comp.hurt?.(dmg, e),
   };
@@ -93,7 +101,7 @@ const _list = [];
 export function collectPrey(game, level) {
   _list.length = 0;
   for (const n of level.npcs || []) {
-    if (n.dead || n.leaving || n.kind === 'captain' || (n.possessed && game.creative?.active)) continue;
+    if (n.dead || n.leaving || n.faceless || n.immortal || n.kind === 'captain' || (n.possessed && game.creative?.active)) continue;
     if (FACTIONS[n.faction]?.worshipEntities) continue;
     _list.push(npcPrey(game, level, n));
   }

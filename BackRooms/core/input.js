@@ -3,8 +3,10 @@
 //   WASD/Shift/C mover · E interagir · F lanterna · V câmera on/off
 //   clique = foto · R = gravar vídeo · roda = zoom (construção: escolhe peça)
 //   B construir · Tab mochila · J diário · T 1ª/3ª pessoa · 1–6 itens rápidos
+//   M mapa · N marca de giz
 //   X troca a arma na mão (clique com a câmera abaixada = golpe/tiro)
-//   L acende/apaga o isqueiro (ou risca um fósforo)
+//   L acende/apaga o isqueiro (ou risca um fósforo) · Z joga algo (distração)
+//   Escondido: segurar Shift/Espaço prende a respiração
 //   Q troca o personagem controlado (grupo) · H grupo segue/espera · G grupo ataca/desvia
 //   ' ou F1 console do modo criativo · F5 salvar · F9 carregar · Esc pausa
 // =============================================================================
@@ -13,13 +15,18 @@ import { renderer, controls, rotateLook, isTouch } from './renderer.js';
 import { rt, $ } from './runtime.js';
 import { endIntro, pauseGame, resumeGame, requestLock, toggleCamera } from './flow.js';
 import { respawn, endRemembering } from './death.js';
+import { struggleHit } from './struggle.js';
+import { showAll as showEnding } from './ending.js';
+import { optionsOpen, closeOptions } from './options.js';
 import { useItem, ITEMS } from '../game/items.js';
+import { settings } from '../game/settings.js';
 
 let touchJoyPointerId = null;
 let resetTouchJoy = null;
 let touchSprintOn = false;
 let touchCrouchOn = false;
 let touchMoreOpen = false;
+let wasHidden = false;
 
 function triggerPrimaryAction() {
   if (rt.state !== 'playing') return;
@@ -66,6 +73,11 @@ export function syncTouchControls() {
     if (b) b.classList.toggle(cls, !!on);
   };
   const p = game.player;
+  if (!!p.hidden !== wasHidden) {
+    // entrou/saiu do esconderijo: o mesmo botão troca de Correr para Fôlego, desligado
+    wasHidden = !!p.hidden;
+    if (touchSprintOn) touchSprintOn = rt.keys.ShiftLeft = false;
+  }
   const building = !!game.build.active;
   const camOn = !!game.camOn;
   const rec = !!game.footage.recording;
@@ -81,6 +93,8 @@ export function syncTouchControls() {
   setFlag('record', 'is-recording', rec);
   setFlag('buildRotate', 'is-visible', building);
   setFlag('buildDemolish', 'is-visible', building);
+  const runLbl = $('br-sprint-lbl');
+  if (runLbl) runLbl.textContent = p.hidden ? 'Fôlego' : 'Correr'; // escondido: prende a respiração
   const primLbl = $('br-primary-lbl');
   if (primLbl) {
     primLbl.textContent = building ? 'Colocar' : !camOn && game.gear.equipped ? 'Atacar' : camOn ? 'Foto' : 'Usar';
@@ -90,6 +104,12 @@ export function syncTouchControls() {
 function onKeyDown(e) {
   const g = game;
   if (rt.state === 'catalog') return;
+  if (optionsOpen()) {
+    if (e.code === 'Escape') closeOptions();
+    return;
+  }
+  // digitando num campo (semente): as teclas são do campo
+  if (rt.state === 'menu' && e.target.closest?.('input, select, summary') && !/^F\d/.test(e.code)) return;
   if (rt.state === 'playing' && g.jerry.control.active && e.code.startsWith('Arrow')) e.preventDefault();
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'F1', 'F5', 'F9'].includes(e.code)) e.preventDefault();
   if (g.saves.open) return g.saves.handleKey(e);
@@ -109,9 +129,14 @@ function onKeyDown(e) {
     g.ui.handleKey(e);
     return;
   }
-  rt.keys[e.code] = true;
+  if (settings.crouchToggle && e.code === 'KeyC') {
+    if (!e.repeat) rt.keys.KeyC = !rt.keys.KeyC;
+  } else rt.keys[e.code] = true;
+  if (settings.crouchToggle && e.code.startsWith('Shift') && !g.player.hidden) rt.keys.KeyC = false; // correr levanta
   if (e.code === 'F5' && !e.repeat && ['playing', 'paused'].includes(rt.state) && rt.pausedFrom !== 'intro') return openSlots('save');
   if (e.code === 'F9' && !e.repeat && ['playing', 'paused', 'menu', 'dead'].includes(rt.state)) return openSlots('load');
+  if (rt.state === 'struggle' && !e.repeat && (e.code === 'KeyE' || e.code === 'Space')) return struggleHit();
+  if (rt.state === 'ending' && ['Space', 'Enter', 'Escape'].includes(e.code) && !e.target.closest?.('button')) return showEnding();
   if (rt.state === 'intro' && e.code === 'Space') return endIntro();
   if (rt.state === 'intro' && e.code === 'Escape') return pauseGame();
   if (rt.state === 'remembering' && (e.code === 'Space' || e.code === 'Escape') && rt.rememberT > 1) return endRemembering();
@@ -143,6 +168,12 @@ function onKeyDown(e) {
       case 'KeyJ':
         g.ui.openJournal();
         break;
+      case 'KeyM':
+        g.ui.openJournal('map');
+        break;
+      case 'KeyN':
+        g.map.chalk();
+        break;
       case 'KeyT':
         g.player.toggleView();
         break;
@@ -164,12 +195,17 @@ function onKeyDown(e) {
       case 'KeyL':
         g.gear.toggleFlame();
         break;
+      case 'KeyZ':
+        g.gear.throwLure();
+        break;
       case 'Digit1':
       case 'Digit2':
       case 'Digit3':
       case 'Digit4':
       case 'Digit5':
-      case 'Digit6': {
+      case 'Digit6':
+      case 'Digit7':
+      case 'Digit8': {
         const id = Object.keys(ITEMS).find((i) => ITEMS[i].quick === +e.code.slice(5));
         useItem(g, id);
         break;
@@ -178,8 +214,105 @@ function onKeyDown(e) {
         break;
     }
   }
-  if (e.code === 'KeyV' && !e.repeat && !['menu', 'dead', 'dying', 'intro'].includes(rt.state) && rt.pausedFrom !== 'intro') toggleCamera();
+  if (e.code === 'KeyV' && !e.repeat && rt.state === 'playing') toggleCamera();
   if (e.code === 'KeyR' && rt.state === 'dead') respawn();
+}
+
+/** Ação dos botões de toque (data-br-act) e do controle (core/gamepad.js). */
+export function runAction(act) {
+  if (rt.state !== 'playing') return;
+  switch (act) {
+    case 'pause':
+      pauseGame();
+      break;
+    case 'inventory':
+      game.ui.openInventory();
+      break;
+    case 'journal':
+      game.ui.openJournal();
+      break;
+    case 'map':
+      game.ui.openJournal('map');
+      break;
+    case 'chalk':
+      game.map.chalk();
+      break;
+    case 'view':
+      game.player.toggleView();
+      break;
+    case 'build':
+      if (!game.player.hidden) game.build.toggle();
+      break;
+    case 'more':
+      touchMoreOpen = !touchMoreOpen;
+      $('br-touch-more')?.classList.toggle('show', touchMoreOpen);
+      break;
+    case 'partyCycle':
+      if (game.jerry.control.active) game.jerry.control.switchFriend();
+      else game.party.cycle();
+      break;
+    case 'partyOrders':
+      game.party.toggleOrders();
+      break;
+    case 'partyStance':
+      game.party.toggleStance();
+      break;
+    case 'gearCycle':
+      game.gear.cycle();
+      break;
+    case 'flame':
+      game.gear.toggleFlame();
+      break;
+    case 'throw':
+      game.gear.throwLure();
+      break;
+    case 'zoomIn':
+      if (game.camOn) game.footage.setZoom(-1); // negativo = aproximar (igual à roda para cima)
+      break;
+    case 'zoomOut':
+      if (game.camOn) game.footage.setZoom(1);
+      break;
+    case 'sprint':
+      touchSprintOn = !touchSprintOn;
+      if (touchSprintOn) {
+        touchCrouchOn = false;
+        rt.keys.KeyC = false;
+      }
+      rt.keys.ShiftLeft = touchSprintOn;
+      break;
+    case 'crouch':
+      touchCrouchOn = !touchCrouchOn;
+      if (touchCrouchOn) {
+        touchSprintOn = false;
+        rt.keys.ShiftLeft = false;
+      }
+      rt.keys.KeyC = touchCrouchOn;
+      break;
+    case 'primary':
+      triggerPrimaryAction();
+      break;
+    case 'interact':
+      triggerInteract();
+      break;
+    case 'flashlight':
+      game.player.toggleFlashlight();
+      break;
+    case 'camera':
+      toggleCamera();
+      break;
+    case 'record':
+      game.footage.toggleRecord();
+      break;
+    case 'buildRotate':
+      if (game.build.active) game.build.handleKey('KeyR');
+      break;
+    case 'buildDemolish':
+      if (game.build.active) game.build.demolish();
+      break;
+    default:
+      break;
+  }
+  syncTouchControls();
 }
 
 /** Abre a tela de slots por cima do jogo (pausa antes). */
@@ -192,6 +325,7 @@ export function openSlots(mode) {
 export function bindInput() {
   document.addEventListener('keydown', onKeyDown);
   document.addEventListener('keyup', (e) => {
+    if (settings.crouchToggle && e.code === 'KeyC') return;
     rt.keys[e.code] = false;
   });
   // clique: constrói (modo construção) ou fotografa; botão direito desmonta
@@ -241,7 +375,7 @@ export function bindInput() {
       return;
     }
     if (rt.state === 'playing' && rt.lockedOnce) pauseGame();
-    else if (['transition', 'resting', 'remembering'].includes(rt.state) && rt.lockedOnce) rt.pendingPause = true;
+    else if (['transition', 'resting', 'remembering', 'struggle'].includes(rt.state) && rt.lockedOnce) rt.pendingPause = true;
   });
   renderer.domElement.addEventListener('click', () => {
     if (!isTouch() && rt.state === 'playing' && !document.pointerLockElement) requestLock();
@@ -304,7 +438,9 @@ export function bindInput() {
       if (rt.state !== 'playing' || !promptEl.classList.contains('show')) return;
       e.preventDefault();
       e.stopPropagation();
-      triggerInteract();
+      // com algo na porta, tocar no aviso prende a respiração (não sai do esconderijo)
+      if (game.player.holdingBreath || game.player.sniffedBy(game.world.current)) runAction('sprint');
+      else triggerInteract();
     });
   }
 
@@ -403,90 +539,7 @@ export function bindInput() {
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (rt.state !== 'playing') return;
-        switch (act) {
-          case 'pause':
-            pauseGame();
-            break;
-          case 'inventory':
-            game.ui.openInventory();
-            break;
-          case 'journal':
-            game.ui.openJournal();
-            break;
-          case 'view':
-            game.player.toggleView();
-            break;
-          case 'build':
-            if (!game.player.hidden) game.build.toggle();
-            break;
-          case 'more':
-            touchMoreOpen = !touchMoreOpen;
-            $('br-touch-more')?.classList.toggle('show', touchMoreOpen);
-            break;
-          case 'partyCycle':
-            if (game.jerry.control.active) game.jerry.control.switchFriend();
-            else game.party.cycle();
-            break;
-          case 'partyOrders':
-            game.party.toggleOrders();
-            break;
-          case 'partyStance':
-            game.party.toggleStance();
-            break;
-          case 'gearCycle':
-            game.gear.cycle();
-            break;
-          case 'flame':
-            game.gear.toggleFlame();
-            break;
-          case 'zoomIn':
-            if (game.camOn) game.footage.setZoom(1);
-            break;
-          case 'zoomOut':
-            if (game.camOn) game.footage.setZoom(-1);
-            break;
-          case 'sprint':
-            touchSprintOn = !touchSprintOn;
-            if (touchSprintOn) {
-              touchCrouchOn = false;
-              rt.keys.KeyC = false;
-            }
-            rt.keys.ShiftLeft = touchSprintOn;
-            break;
-          case 'crouch':
-            touchCrouchOn = !touchCrouchOn;
-            if (touchCrouchOn) {
-              touchSprintOn = false;
-              rt.keys.ShiftLeft = false;
-            }
-            rt.keys.KeyC = touchCrouchOn;
-            break;
-          case 'primary':
-            triggerPrimaryAction();
-            break;
-          case 'interact':
-            triggerInteract();
-            break;
-          case 'flashlight':
-            game.player.toggleFlashlight();
-            break;
-          case 'camera':
-            toggleCamera();
-            break;
-          case 'record':
-            game.footage.toggleRecord();
-            break;
-          case 'buildRotate':
-            if (game.build.active) game.build.handleKey('KeyR');
-            break;
-          case 'buildDemolish':
-            if (game.build.active) game.build.demolish();
-            break;
-          default:
-            break;
-        }
-        syncTouchControls();
+        runAction(act);
       });
     });
   }

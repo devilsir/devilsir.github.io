@@ -16,6 +16,10 @@ import { FRIENDS, PROTAGONIST, CHARACTERS, byId, ensureRig } from './friends.js'
 import { Companion } from './companion.js';
 import { releaseCompanion } from './recruit.js';
 import { Trail } from './follow.js';
+import { watch } from './aware.js';
+import { campTick, endCamp } from './camp.js';
+import { scheduleReturn, nudgeHouse } from './house.js';
+import { talentOf, updateTalents, drainMul, shieldSanity } from './talents.js';
 
 /** Personagem de um recrutado a partir do save (o rig é recriado). */
 const charFromSave = (c) => (c ? { ...c, rig: undefined } : null);
@@ -33,6 +37,13 @@ export class PartySystem {
 
   /** Novo jogo: os 3 que estavam no corredor. */
   reset() {
+    this.quietUntil = this.lostAt = 0; // intervalos entre avisos (aware.js)
+    this.itemAt = 20;
+    this.hush = false;
+    this.talentAt = {};
+    this.nudgeAt = 0;
+    this.camp = null; // roda na fogueira (camp.js)
+    this.campT = 0;
     for (const m of this.members) m.hide();
     this.stance = null;
     this.trail.reset();
@@ -47,12 +58,39 @@ export class PartySystem {
     return this.game.player.char || PROTAGONIST;
   }
 
+  // ---- talentos (talents.js): atalhos para os outros sistemas ------------------
+  hasTalent(id) {
+    return !!talentOf(this.game, id);
+  }
+  /** Multiplicador do gasto: 'sanity' (Bia) ou 'battery' (Duda). */
+  drain(what) {
+    return drainMul(this.game, what);
+  }
+  /** Roda `fn` (um susto) com a proteção da Lia. */
+  shield(fn) {
+    return shieldSanity(this.game, fn);
+  }
+  /** Comida com o Rafa por perto rende 50% mais. */
+  foodBonus(before) {
+    if (!this.hasTalent('rafa')) return;
+    const p = this.game.player;
+    p.energy = Math.min(1, p.energy + Math.max(0, p.energy - before.energy) * 0.5);
+    p.sanity = Math.min(1, p.sanity + Math.max(0, p.sanity - before.sanity) * 0.5);
+  }
+
   /** Coloca o grupo no nível novo. drop = chegou caindo (eles caem logo depois). */
   onLevelLoad(level, { drop = false, first = false, front = false } = {}) {
     const p = this.game.player;
     this.trail.reset();
+    endCamp(this);
     for (const m of this.members) {
       m.calm(); // medo/esconderijo do nível anterior
+      if (m.downed && !m.fromSave) {
+        m.downT = 0; // foi carregado por vocês até aqui
+        m.savedAt = this.game.time();
+        m.hp = 25;
+      }
+      m.fromSave = false;
       if (!m.rig) m.setChar(m.char); // modelos podem ter carregado depois
       m.mode = m.mode === 'wait' && !first ? 'follow' : m.mode; // quem esperou no nível anterior vem junto (não há como deixar para trás)
       const spot = this._freeSpot(level, p.pos.x, p.pos.z, p.yaw + (front ? Math.PI : 0), m.slot);
@@ -99,6 +137,7 @@ export class PartySystem {
     if (lvl && !lvl.interactables.includes(c.interactable)) lvl.interactables.push(c.interactable);
     this.members.push(c);
     this.renderHUD();
+    if (this.game.ui.npc?.name === char.name) this.game.ui.swapTalker(c); // entrou conversando: a conversa segue com ele
     return c;
   }
 
@@ -121,7 +160,7 @@ export class PartySystem {
     this._loyT = 10;
     const g = this.game;
     for (const m of [...this.members]) {
-      if (!m.char.recruit || m.fear) continue;
+      if (!m.char.recruit || m.fear?.mode) continue;
       const far = m.pos.distanceTo(g.player.pos) > 30;
       if (m.mode === 'wait' && far) g.factions.addAffinity(m.char.id, -1); // abandonado esperando
       if (g.factions.npcAffinity(m.char.id) < -25) {
@@ -136,10 +175,14 @@ export class PartySystem {
     this._loyalty(dt);
     const p = this.game.player;
     if (!p.hidden) this.trail.record(p);
-    const leader = { pos: p.pos, yaw: p.yaw, running: p.running, crouching: p.crouching };
-    this.members.forEach((m, i) => m.update(dt, level, leader, i));
+    const leader = { pos: p.pos, vel: p.vel, yaw: p.yaw, running: p.running, crouching: p.crouching };
+    if (!this.game.creative?.freezeAI) watch(this, dt, level);
+    updateTalents(this, dt, level);
+    campTick(this, dt, level);
+    nudgeHouse(this);
+    [...this.members].forEach((m, i) => m.update(dt, level, leader, i));
     // HUD acompanha fugir/esconder/ferido
-    const sig = this.stance + this.members.map((m) => `${m.fear?.mode || ''}${m.hideSpot ? 'h' : ''}${m.crouching ? 'c' : ''}${m.hp < 60 ? 'f' : ''}`).join();
+    const sig = this.stance + this.members.map((m) => `${m.fear?.mode || ''}${m.hideSpot ? 'h' : ''}${m.crouching ? 'c' : ''}${m.hp < 60 ? 'f' : ''}${m.downed ? Math.ceil(m.downT) : ''}${m.seated ? 's' : ''}`).join();
     if (sig !== this._hudSig) {
       this._hudSig = sig;
       this.renderHUD();
@@ -148,7 +191,7 @@ export class PartySystem {
 
   /** Q: passa o controle para o próximo do grupo. */
   cycle() {
-    const list = this.members.filter((m) => m.visible && !(m.drop > 0));
+    const list = this.members.filter((m) => m.visible && !(m.drop > 0) && !m.downed);
     if (!list.length) return this.game.toast('Ninguém por perto para assumir.', 2);
     const near = list.sort((a, b) => a.slot - b.slot);
     // próximo na ordem fixa dos personagens (recrutados no fim, na ordem em que entraram)
@@ -164,7 +207,7 @@ export class PartySystem {
   takeControl(comp) {
     const g = this.game;
     const p = g.player;
-    if (!comp || p.hidden) return;
+    if (!comp || p.hidden || comp.downed) return;
     const mine = this.controlled;
     const theirs = comp.char;
     const ox = p.pos.x;
@@ -202,6 +245,7 @@ export class PartySystem {
     g.player.sanity = Math.max(0, g.player.sanity - 0.18);
     g.postfx.uniforms.uGlitch.value = Math.max(g.postfx.uniforms.uGlitch.value, 0.5);
     g.toast(`${comp.char.name} foi levado(a) por ${e?.o?.name || 'uma entidade'}. O grito parou de repente.`, 5);
+    if (!comp.char.recruit) scheduleReturn(g, comp.char.id); // talvez reapareça, perdido, em outro nível
     this.renderHUD();
   }
 
@@ -234,8 +278,8 @@ export class PartySystem {
     const rows = [`<div class="pm ${remote ? '' : 'me'}" style="--c:${me.color}"><i></i>${me.name}<small>${remote ? 'corpo humano' : 'controlando'}</small></div>`];
     if (remote) rows.unshift('<div class="pm me" style="--c:#63aaff"><i></i><span data-link-name></span><small>controlando</small></div>');
     for (const m of this.members) {
-      const st = m.hideSpot ? 'escondido' : m.fear?.mode === 'flee' ? 'fugindo!' : m.fear?.mode === 'fight' ? 'lutando!' : m.mode === 'follow' ? (m.crouching ? 'agachado' : 'seguindo') : 'esperando';
-      rows.push(`<div class="pm ${m.mode}" style="--c:${m.char.color}"><i></i>${m.char.name}${m.hp < 60 ? ' <b class="hurt">ferido</b>' : ''}<small>${st}</small></div>`);
+      const st = m.downed ? `<b class="hurt">caído! ${Math.ceil(m.downT)} s</b>` : m.seated ? 'na roda' : m.hideSpot ? 'escondido' : m.fear?.mode === 'flee' ? 'fugindo!' : m.fear?.mode === 'fight' ? 'lutando!' : m.mode === 'follow' ? (m.crouching ? 'agachado' : 'seguindo') : 'esperando';
+      rows.push(`<div class="pm ${m.mode}" style="--c:${m.char.color}"><i></i>${m.char.name}${m.hp < 60 && !m.downed ? ' <b class="hurt">ferido</b>' : ''}<small>${st}</small></div>`);
     }
     const stance = this.stance === 'attack' ? '<b class="hurt">atacar</b>' : 'desviar';
     this.hud.innerHTML = rows.join('') + (remote ? '' : `<div class="pm-keys"><kbd>Q</kbd> trocar · <kbd>H</kbd> seguir/esperar · <kbd>G</kbd> ${stance}</div>`);
@@ -255,7 +299,7 @@ export class PartySystem {
     return {
       me: me.id,
       meChar: me.recruit ? plainChar(me) : undefined,
-      members: this.members.map((m) => ({ id: m.char.id, mode: m.mode, char: m.char.recruit ? plainChar(m.char) : undefined })),
+      members: this.members.map((m) => ({ id: m.char.id, mode: m.mode, hp: Math.round(m.hp), downT: m.downed ? +m.downT.toFixed(1) : undefined, savedAt: m.savedAt, char: m.char.recruit ? plainChar(m.char) : undefined })),
       stance: this.stance,
     };
   }
@@ -265,6 +309,10 @@ export class PartySystem {
     this.members = d.members.map((r, i) => {
       const c = new Companion(this.game, byId(r.id) || charFromSave(r.char) || FRIENDS[i], i);
       c.mode = r.mode || 'follow';
+      c.hp = r.hp ?? 100; // ferido ou caído continua assim ao carregar
+      c.downT = r.downT || 0;
+      c.savedAt = r.savedAt;
+      c.fromSave = true;
       return c;
     });
     this.game.player.setChar?.(byId(d.me) || charFromSave(d.meChar) || PROTAGONIST);

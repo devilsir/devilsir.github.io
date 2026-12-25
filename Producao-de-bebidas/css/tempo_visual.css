@@ -37,12 +37,10 @@
 [data-estacao="primavera"] .tempo-estacao { --tempo-estacao-cor:#bbebac; }
 .tempo-estacao-fundo { fill:#1b2a28; stroke:var(--tempo-estacao-cor); stroke-opacity:.7; stroke-width:.78; }
 .tempo-estacao-sinal { stroke:var(--tempo-estacao-cor); stroke-width:.93; }
-@media (prefers-reduced-motion:no-preference) {
-  .tempo-icone[data-animado] .tempo-raios { transform-box:fill-box; transform-origin:center; animation:tempo-girar 24s linear infinite; }
-  .tempo-icone[data-animado] .tempo-ondas { animation:tempo-ondular 2.7s ease-in-out infinite alternate; }
-  .tempo-icone[data-animado] .tempo-gotas { animation:tempo-pingar 1.8s ease-in-out infinite alternate; }
-  .tempo-icone[data-animado] .tempo-raio { animation:tempo-energia 3.2s ease-in-out infinite alternate; }
-}
+html:not(.movimento-reduzido) .tempo-icone[data-animado] .tempo-raios { transform-box:fill-box; transform-origin:center; animation:tempo-girar 24s linear infinite; }
+html:not(.movimento-reduzido) .tempo-icone[data-animado] .tempo-ondas { animation:tempo-ondular 2.7s ease-in-out infinite alternate; }
+html:not(.movimento-reduzido) .tempo-icone[data-animado] .tempo-gotas { animation:tempo-pingar 1.8s ease-in-out infinite alternate; }
+html:not(.movimento-reduzido) .tempo-icone[data-animado] .tempo-raio { animation:tempo-energia 3.2s ease-in-out infinite alternate; }
 @keyframes tempo-girar { to { transform:rotate(360deg); } }
 @keyframes tempo-ondular { from { transform:translateX(-.65px); } to { transform:translateX(.65px); } }
 @keyframes tempo-pingar { from { opacity:.64; transform:translateY(-.65px); } to { opacity:1; transform:translateY(.7px); } }

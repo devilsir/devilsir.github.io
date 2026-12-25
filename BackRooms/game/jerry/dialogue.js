@@ -10,7 +10,7 @@
 // =============================================================================
 import { FACTIONS } from '../factions/data.js';
 import { socialOptions } from '../factions/dialogue.js';
-import { npcKey, friendshipLine } from '../factions/friendship.js';
+import { npcKey } from '../factions/friendship.js';
 import { cardinal } from '../npc/data.js';
 import { JERRY, LINES, RUMORS, SPEECH, FOLLOWER } from './data.js';
 import { speak, followerVoice } from './voice.js';
@@ -193,17 +193,17 @@ export function followerDialogue(npc) {
     },
   });
   if (npc.shop || npc.role === 'trader') opts.push({ label: 'Quero negociar.', run: () => (g.ui.openTrade(npc), undefined) });
-  opts.push(...socialOptions(npc, back).filter((o) => !/^Provocar/.test(o.label)));
+  opts.push(...socialOptions(npc, back).filter((o) => !/^Arrumar/.test(o.label)));
   opts.push({
     label: 'Jerry é só um passarinho feio.',
     run: () => {
       insult(g, npc.pos);
-      return { text: `${npc.name} para de sorrir.\n\n${fsay(npc, LINES.insulted)}`, options: [{ label: 'Correr', run: () => null }] };
+      return { text: `${npc.name} para de sorrir.\n\n${fsay(npc, LINES.insulted)}`, options: [{ label: '(Correr)', run: () => null }] };
     },
   });
   opts.push(bye);
   fsay(npc, greet);
-  return { text: `${greet}\n\n(${friendshipLine(g, npc)} · Seguidores de Jerry: ${g.factions.stance('jerry').label})`, options: opts };
+  return { text: greet, options: opts };
 }
 
 /** "Já ouviu falar de Jerry?" — dica dos outros grupos. */
@@ -214,7 +214,7 @@ export function jerryTalkOption(npc, back) {
     label: 'Já ouviu falar de Jerry?',
     run: () => {
       g.flags.journalTips?.add('Jerry (Entidade 7): ofereça sementes de girassol ANTES de qualquer toque. Sem sementes, não encare, afaste-se em silêncio e não fale mal dele.');
-      return { text: RUMORS[npc.faction] || RUMORS.independentes, options: [back] };
+      return { text: RUMORS[npc.faction] || RUMORS.independentes, mood: 'scared', options: [back] };
     },
   };
 }

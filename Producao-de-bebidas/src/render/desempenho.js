@@ -35,7 +35,8 @@ export function gravarDesempenho(valor) {
 }
 export function desempenhoEfetivo(perfil,config,{lab=false,jogo=false,orbital=false,pip=false,dpr=1}={}) {
   const baixa=perfil==='baixa',alta=perfil==='alta';
-  const sombras=config.sombras==='perfil'?(baixa?'off':alta?'detalhe':lab?'off':'leve'):config.sombras;
+  // Numa estação há poucas peças: a sombra cabe até no perfil baixo. No campus e no laboratório, não.
+  const sombras=config.sombras==='perfil'?(baixa?(lab||jogo?'off':'leve'):alta?'detalhe':lab?'off':'leve'):config.sombras;
   const fps=config.fps==='automatico'?(baixa||lab&&orbital&&!pip&&!alta?30:jogo?60:0):config.fps==='tela'?0:Number(config.fps);
   const resolucao=config.resolucao==='perfil'?Math.min(dpr,baixa?.75:alta?2:1):Number(config.resolucao)/100;
   const vidro=config.vidro==='cheio'?1:config.vidro==='leve'?.35:(lab||jogo&&!alta||baixa)?.50:1;

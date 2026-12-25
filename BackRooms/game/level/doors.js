@@ -16,7 +16,7 @@ import { doorTexture } from '../../engine/textures/index.js';
 import { projectWallUVs } from './helpers.js';
 
 /** Estilo de porta "da casa" para cada bioma. */
-const STYLE_FOR = { lobby: ['office', 'wood'], warehouse: ['metal'], pipes: ['metal'], substation: ['reinforced', 'metal'], office: ['office'], hotel: ['hotel'], poolrooms: ['hospital'], fun: ['party', 'wood'], archives: ['wood'] };
+const STYLE_FOR = { lobby: ['office', 'wood'], warehouse: ['metal'], pipes: ['metal'], substation: ['reinforced', 'metal'], office: ['office'], hotel: ['hotel'], poolrooms: ['hospital'], fun: ['party', 'wood'], archives: ['wood'], lightsout: ['metal'], mall: ['office', 'metal'], arcade: ['party'] };
 
 const DW = 0.95; // largura do vão
 const DH = 2.1; // altura do vão
@@ -198,7 +198,7 @@ export function buildDoors(plan, o) {
     const box = (a0, a1, t) => (along ? { minX: f.x + a0, maxX: f.x + a1, minZ: f.z - t, maxZ: f.z + t } : { minX: f.x - t, maxX: f.x + t, minZ: f.z + a0, maxZ: f.z + a1 });
     collision.addBox(box(-cell / 2 - T / 2, -DW / 2, T / 2));
     collision.addBox(box(DW / 2, cell / 2 + T / 2, T / 2));
-    const leafBox = collision.addBox(box(-DW / 2, DW / 2, 0.06));
+    const leafBox = collision.addBox({ ...box(-DW / 2, DW / 2, 0.06), door: true });
     const door = { kind: 'way', x: f.x, z: f.z, rot: f.rot, hinge: leaf.hinge, open: 0, target: 0, leafBox, room: !!w.room };
     doors.push(door);
     level.interactables.push({

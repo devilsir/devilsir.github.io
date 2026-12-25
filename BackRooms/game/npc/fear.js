@@ -6,12 +6,18 @@
 //         O caminho pela grade CONTORNA a entidade (células perto dela ficam
 //         fechadas) — ninguém foge passando do lado dela.
 //         Dentro do esconderijo some e espera a calma voltar.
+//         Se a entidade ainda não o percebeu (quiet): congela um instante,
+//         agachado, e sai de fininho; só corre se ela notar ou chegar perto.
 //   fight armados atiram de longe; desarmados só dão socos se encurralados
 //         (entidade a <2,2 m) ou se receberam a ordem de atacar (o.attack —
 //         amigos do grupo, tecla G). Ferido demais → foge; sem a ordem, não corre
 //         atrás da entidade.
 // O agente precisa de: pos, hp, _move(tx,tz,speed,dt,level) e (opcional) group/rig.
-// Opções: { brave 0..1, armed, attack, speed, name, onPanic(agent, mode) }.
+// Opções: { brave 0..1, armed, attack, speed, name, anchor {x,z} (foge para o
+// lado de alguém), regroup(entidade) → {moving} para correr atrás de quem lidera
+// em vez de fugir por conta (null = foge), onPanic(agent, 'flee'|'fight'|'quiet', entidade) }.
+// agent.sneaking fica true enquanto ele se move agachado; agent.alarmT > 0 (um
+// vizinho gritou: game/npc/chat.js) faz notar a entidade de mais longe.
 // =============================================================================
 import { worldToCell, cellCenter, findPath, passable, DIRS } from '../../engine/maze.js';
 
@@ -46,7 +52,7 @@ export function scanThreat(level, pos, range, me) {
   let best = null;
   let bd = range;
   for (const e of level.entities) {
-    if (!e.active) continue;
+    if (!e.active || e.harmless || e.o.aquatic) continue;
     const d = Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z);
     const huntingMe = e.state === 'hunt' && e.prey?.ref === me;
     const r = huntingMe ? range * 1.6 : range;
@@ -62,6 +68,9 @@ function setVisible(agent, v) {
   if (agent.group) agent.group.visible = v;
   if (agent.rig) agent.rig.root.visible = v;
 }
+
+/** A entidade já sabe de alguém (deste agente, de você…) ou está procurando? */
+const isAware = (e) => e.state === 'chase' || e.state === 'hunt' || e.alert > 0.45;
 
 /** Libera o esconderijo reservado (ainda não ocupado). */
 function release(agent) {
@@ -154,7 +163,7 @@ function pathAvoid(maze, a, b, threat) {
 }
 
 /** Célula alcançável a 4–10 passos (sem passar pela ameaça), a mais longe possível dela. */
-function pickFarCell(level, agent, threat) {
+export function pickFarCell(level, agent, threat, anchor = null) {
   const m = level.maze;
   const a = worldToCell(m, agent.pos.x, agent.pos.z);
   const { dist } = bfsAvoid(m, a.x, a.y, threat);
@@ -164,7 +173,7 @@ function pickFarCell(level, agent, threat) {
     const d = dist[i];
     if (d < 4 || d > 10) continue;
     const c = cellCenter(m, i % m.W, Math.floor(i / m.W));
-    const s = Math.hypot(c.x - threat.pos.x, c.z - threat.pos.z) - d * 0.4 + Math.random() * 0.3;
+    const s = Math.hypot(c.x - threat.pos.x, c.z - threat.pos.z) - d * 0.4 + Math.random() * 0.3 - (anchor ? Math.min(14, Math.hypot(c.x - anchor.x, c.z - anchor.z)) * 0.45 : 0);
     if (s > bs) {
       bs = s;
       best = c;
@@ -226,9 +235,11 @@ export function updateFear(agent, game, level, dt, o = {}) {
   const f = (agent.fear ||= { mode: null, scan: Math.random() * SCAN, calm: 0, hidden: null, target: null, path: null, repath: 0, atk: 0, hunter: null });
   f.scan -= dt;
   f.atk -= dt;
+  agent.sneaking = false;
+  agent.alarmT = Math.max(0, (agent.alarmT || 0) - dt);
   if (f.scan <= 0) {
     f.scan = SCAN;
-    const th = scanThreat(level, agent.pos, f.mode ? 13 : 10, agent);
+    const th = scanThreat(level, agent.pos, f.mode ? 13 : agent.alarmT > 0 ? 16 : 10, agent);
     if (th) {
       f.threat = th.e;
       f.calm = f.hidden ? 9 : 5;
@@ -237,8 +248,15 @@ export function updateFear(agent, game, level, dt, o = {}) {
         const cornered = th.d < 2.2 && Math.random() < brave; // encurralado: reage no soco
         f.mode = o.attack || cornered || (o.armed && th.d > 3 && Math.random() < 0.85) ? 'fight' : 'flee';
         f.target = null;
-        o.onPanic?.(agent, f.mode, th.e);
-        if (f.mode === 'flee' && Math.random() < 0.6) game.audio.scream?.(agent.pos, agent.pos.distanceTo(game.player.pos) > 12);
+        f.quiet = f.mode === 'flee' && !isAware(th.e) && th.d > 4.5;
+        f.holdT = 0.8 + Math.random() * 1.8;
+        o.onPanic?.(agent, f.quiet ? 'quiet' : f.mode, th.e);
+        if (f.mode === 'flee' && !f.quiet && Math.random() < 0.6) game.audio.scream?.(agent.pos, agent.pos.distanceTo(game.player.pos) > 12);
+      } else if (f.quiet && (isAware(th.e) || th.d < 4)) {
+        // notou (ou chegou perto demais): acabou a discrição
+        f.quiet = false;
+        f.targetT = 0;
+        if (f.mode === 'flee') o.onPanic?.(agent, 'flee', th.e);
       }
     } else if (f.mode) f.calm -= SCAN;
   }
@@ -313,6 +331,28 @@ export function updateFear(agent, game, level, dt, o = {}) {
 
   // flee
   if (f.noHide > 0) f.noHide -= dt;
+  if (f.quiet && e.state === 'chase' && d < 16) {
+    // começou a perseguição: mesmo sem ver, dá para ouvir. Acabou a discrição
+    f.quiet = false;
+    f.targetT = 0;
+    o.onPanic?.(agent, 'flee', e);
+  }
+  if (f.quiet) {
+    agent.sneaking = true;
+    if (f.holdT > 0) {
+      f.holdT -= dt; // prende a respiração e não tira o olho dela
+      face(agent, e.pos.x, e.pos.z, dt * 0.6);
+      return { moving: false };
+    }
+  }
+  if (!f.quiet && o.regroup) {
+    const m = o.regroup(e);
+    if (m) {
+      release(agent);
+      f.target = null;
+      return m;
+    }
+  }
   if (!f.target || f.targetT <= 0) {
     release(agent);
     const spot = f.noHide > 0 ? null : pickHideSpot(level, agent, e);
@@ -320,7 +360,7 @@ export function updateFear(agent, game, level, dt, o = {}) {
       spot.occupant = agent;
       f.target = { x: spot.front.x, z: spot.front.z, spot };
     } else {
-      const c = pickFarCell(level, agent, e);
+      const c = pickFarCell(level, agent, e, o.anchor);
       f.target = c ? { x: c.x, z: c.z } : { x: agent.pos.x - (e.pos.x - agent.pos.x), z: agent.pos.z - (e.pos.z - agent.pos.z) };
     }
     f.targetT = f.target.spot ? 12 : 5;
@@ -339,5 +379,5 @@ export function updateFear(agent, game, level, dt, o = {}) {
   }
   if (!t.spot && dd < 0.6) f.targetT = 0; // chegou: escolhe outro ponto se ainda há perigo
   if (f.boost > 0) f.boost -= dt;
-  return { moving: walkTo(agent, level, t.x, t.z, (o.speed ?? 3.8) * (f.boost > 0 ? 1.3 : 1), dt, e) };
+  return { moving: walkTo(agent, level, t.x, t.z, f.quiet ? 1.4 : (o.speed ?? 3.8) * (f.boost > 0 ? 1.3 : 1), dt, e) };
 }

@@ -1,3 +1,5 @@
+import { passada } from './gestos_npc.js';
+
 // Perfis por ação: identidade estável do NPC, sem variar a pose do jogador.
 const andar=[
   {nome:'passada tranquila',cad:.94,quadril:.425,joelho:.52,braco:.43,cotovelo:.13,balanco:.020,inclinacao:-.026,onda:.045},
@@ -48,23 +50,23 @@ export function perfilAnimacaoNPC(semente){
     fase:(h>>>24)/64,
   };
 }
-export function amostrarPassoNPC(perfil,velocidade,fase,saida,avanco=0){
+/** Passada na velocidade dada. `distancia` é o que o personagem andou no quadro, na escala do próprio corpo. */
+export function amostrarPassoNPC(perfil,velocidade,fase,saida,distancia=0,amplitude=1){
   const r=suaveNPC(velocidade,2.10,2.68), a=perfil.andar,b=perfil.correr;
   saida.corrida=r;
-  saida.cad=mix(a.cad,b.cad,r);
-  saida.quadril=mix(a.quadril,b.quadril,r);
-  saida.joelho=mix(a.joelho,b.joelho,r);
+  saida.quadril=mix(a.quadril*1.28,b.quadril*.85,r);
+  saida.joelhoMax=.62+.6*mix(a.joelho,b.joelho,r);
   saida.braco=mix(a.braco,b.braco,r);
   saida.cotovelo=mix(a.cotovelo,b.cotovelo,r);
   saida.balanco=mix(a.balanco,b.balanco,r);
   saida.inclinacao=mix(a.inclinacao,b.inclinacao,r);
-  fase=(fase+avanco*saida.cad)%(Math.PI*2);
-  const s=Math.sin(fase),c=Math.cos(fase);
   saida.fase=fase;
-  saida.passo=s+mix(a.onda,b.onda,r)*2*s*c;
-  saida.transicao=c;
-  return saida;
+  return passada(saida,distancia,amplitude);
 }
+/** Abertura das pernas conforme a velocidade: quem anda devagar dá passos menores. */
+export const amplitudePasso=velocidade=>.60+.40*Math.min(1,velocidade/1.65);
+/** Passada do jogador, que não tem uma identidade sorteada. */
+export const PERFIL_JOGADOR={andar:{...andar[1],quadril:.47,balanco:.026},correr:correr[0],sentar:{...sentar[0],vel:12}};
 export function gestoComerNPC(tempo,perfil,saida){
   const t=(Math.max(0,tempo)+.08)%perfil.periodo;
   const primeira=suaveNPC(t,perfil.entrada,perfil.elevacao)*(1-suaveNPC(t,perfil.sustenta,perfil.termina));

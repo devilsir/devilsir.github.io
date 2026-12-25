@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three.module.js';
 import { geometriaEtiquetaCurva } from './etiqueta3d.js';
+import { materialMaquina, caixaMaquina, cilindroMaquina } from './acabamento_maquinas.js';
 
 const C={inox:0xb9caca,luminoso:0xe2ece6,metal:0x86a4a2,escuro:0x46645f,
   borracha:0x3d5350,vidro:0xb1dbcf,amarelo:0xc1a76f,azul:0x537b82,verde:0x679583,
@@ -7,21 +8,15 @@ const C={inox:0xb9caca,luminoso:0xe2ece6,metal:0x86a4a2,escuro:0x46645f,
 const BOX=new T.BoxGeometry(1,1,1);
 const CIL=new T.CylinderGeometry(1,1,1,21);
 const HEX=new T.CylinderGeometry(1,1,1,6);
-const TOR=new T.TorusGeometry(1,.07,6,24);
-const REDONDA=new T.SphereGeometry(1,13,9);
+const TOR=new T.TorusGeometry(1,.07,10,40);
+const REDONDA=new T.SphereGeometry(1,18,12);
 const mass=(c,x)=>new T.Color(c).multiplyScalar(x).getHex();
 
 function kit(){
   const cores=new Map();
   const mat=(cor,tipo='metal')=>{
     const id=cor+':'+tipo;
-    if(!cores.has(id))cores.set(id,new T.MeshStandardMaterial({
-      color:cor,
-      metalness:tipo==='metal'?.43:.03,
-      roughness:tipo==='metal'?.50:tipo==='vidro'?.19:.72,
-      transparent:tipo==='vidro'||tipo==='calda',opacity:tipo==='vidro'?.21:tipo==='calda'?.27:1,
-      depthWrite:tipo!=='vidro'&&tipo!=='calda',side:tipo==='vidro'||tipo==='fatia'?T.DoubleSide:T.FrontSide,
-    }));
+    if(!cores.has(id))cores.set(id,tipo==='calda'?materialMaquina(cor,'vidro',{opacity:.3}):tipo==='fatia'?materialMaquina(cor,'alimento',{side:T.DoubleSide}):materialMaquina(cor,tipo));
     return cores.get(id);
   };
   const g=(nome,p,x=0,y=0,z=0)=>{
@@ -31,12 +26,12 @@ function kit(){
     const o=new T.Mesh(geo,cor?.isMaterial?cor:mat(cor,tipo));o.name=n;
     o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o;
   };
-  const cx=(p,n,x,y,z,w,h,d,c,t)=>m(p,n,BOX,x,y,z,w,h,d,c,t);
-  const cil=(p,n,x,y,z,r,h,c,t,geo=CIL)=>m(p,n,geo,x,y,z,r,h,r,c,t);
+  const cx=(p,n,x,y,z,w,h,d,c,t)=>m(p,n,caixaMaquina(w,h,d),x,y,z,w,h,d,c,t);
+  const cil=(p,n,x,y,z,r,h,c,t,geo=CIL)=>m(p,n,geo===CIL?cilindroMaquina(r,h):geo,x,y,z,r,h,r,c,t);
   const ring=(p,n,x,y,z,r,c,t)=>{const a=m(p,n,TOR,x,y,z,r,r,r,c,t);a.rotation.x=Math.PI/2;return a;};
   function tubo(p,n,pontos,raio,cor=C.inox){
     const curva=new T.CatmullRomCurve3(pontos.map(x=>new T.Vector3(...x)),false,'centripetal');
-    return m(p,n,new T.TubeGeometry(curva,Math.max(10,pontos.length*5),raio,7,false),0,0,0,1,1,1,cor);
+    return m(p,n,new T.TubeGeometry(curva,Math.max(16,pontos.length*7),raio,14,false),0,0,0,1,1,1,cor);
   }
   function lote(p,n,geometria,cor,tipo,instancias){
     const l=new T.InstancedMesh(geometria,mat(cor,tipo),instancias.length),o=new T.Object3D();

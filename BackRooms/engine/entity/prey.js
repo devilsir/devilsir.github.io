@@ -5,7 +5,7 @@
 //   - torreta que a acerta vira alvo (ela vem destruí-la);
 //   - o jogador sempre tem prioridade: alerta cheio → 'chase' (larga a presa).
 // Alvos vêm em ctx.prey (game/prey.js): { ref, kind, pos, r, alive(), hidden,
-// front?, hurt(dmg, entity) }.
+// front?, quiet? (agachado: visto só de perto), hurt(dmg, entity) }.
 // Mixin: métodos copiados para o protótipo de Stalker (ver engine/entity/stalker.js).
 // =============================================================================
 
@@ -33,7 +33,7 @@ export class StalkerPrey {
       const dx = t.pos.x - this.pos.x;
       const dz = t.pos.z - this.pos.z;
       const d = Math.hypot(dx, dz);
-      if (d > (o.blind ? 7 : range) || d >= bd) continue;
+      if (d > (o.blind ? 7 : t.quiet ? range * 0.55 : range) || d >= bd) continue;
       if (t.kind === 'piece' && (d > 10 || Math.random() > 0.15)) continue; // defesas: às vezes vai atacar
       if (!o.blind && o.fov > -1 && d > 2.5 && (dx * Math.sin(this.heading) + dz * Math.cos(this.heading)) / (d || 1) < o.fov) continue;
       if (o.blind && !t.noisy?.()) continue; // o Ouvinte só acha quem faz barulho

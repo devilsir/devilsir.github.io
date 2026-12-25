@@ -23,6 +23,7 @@ import { AudioSamples } from './samples.js';
 import { installSampleOverrides } from './sampled.js';
 import { AudioHorrorSfx } from './sfx-horror.js';
 import { AudioDirector } from './director.js';
+import { AudioBestiary } from './sfx-bestiary.js';
 export const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
 /** Perfis de passo por superfície. */
@@ -79,6 +80,15 @@ export class AudioEngine {
     this.sfx.connect(this.master);
     this.sfx.connect(this.reverb);
 
+    // vozes gravadas: direto no ouvido, de um lugar do nível (com o eco da sala) e só eco
+    this.voiceDry = ctx.createGain();
+    this.voiceDry.connect(this.master);
+    this.voiceRoom = ctx.createGain();
+    this.voiceRoom.connect(this.master);
+    this.voiceRoom.connect(this.reverb);
+    this.voiceWet = ctx.createGain();
+    this.voiceWet.connect(this.reverb);
+
     this.amb = ctx.createGain(); // barramento de ambiente
     this.amb.connect(this.master);
     const ambSend = ctx.createGain();
@@ -94,15 +104,29 @@ export class AudioEngine {
     this.setReverb({ seconds: 1.4, decay: 3.2, wet: 0.3 });
     this.ready = true;
     this._initDirector();
+    this.setVolumes(this.vol);
     this.loadSamples();
+  }
+
+  /** Volumes das Opções (0..1). Guardados até o áudio existir. */
+  setVolumes(vol) {
+    this.vol = vol || { master: 1, ambience: 1, effects: 1, voices: 1 };
+    if (!this.ready) return;
+    const t = this.ctx.currentTime;
+    this.setMuted(this.muted);
+    this.sfx.gain.setTargetAtTime(this.vol.effects, t, 0.05);
+    for (const b of [this.voiceDry, this.voiceRoom, this.voiceWet]) b.gain.setTargetAtTime(this.vol.voices ?? 1, t, 0.05);
+    this.ambVol.gain.setTargetAtTime(this.vol.ambience, t, 0.05); // ambiente + trilha + zumbido
+    this.ambSend.gain.setTargetAtTime(0.35 * this.vol.ambience, t, 0.05);
   }
 
   resume() {
     if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
   setMuted(muted) {
+    this.muted = !!muted;
     if (!this.ready) return;
-    this.master.gain.setTargetAtTime(muted ? 0.0001 : 0.9, this.ctx.currentTime, 0.08);
+    this.master.gain.setTargetAtTime(muted ? 0.0001 : Math.max(0.0001, 0.9 * (this.vol?.master ?? 1)), this.ctx.currentTime, 0.08);
   }
   get now() {
     return this.ctx.currentTime;
@@ -223,5 +247,5 @@ export class AudioEngine {
 
 }
 
-applyMixins(AudioEngine, AudioBeds, AudioSpatial, AudioAmbience, AudioWorldSfx, AudioCreatureSfx, AudioUiSfx, AudioBuildSfx, AudioLiftSfx, AudioSamples, AudioHorrorSfx, AudioDirector);
+applyMixins(AudioEngine, AudioBeds, AudioSpatial, AudioAmbience, AudioWorldSfx, AudioCreatureSfx, AudioUiSfx, AudioBuildSfx, AudioLiftSfx, AudioSamples, AudioHorrorSfx, AudioDirector, AudioBestiary);
 installSampleOverrides(AudioEngine);

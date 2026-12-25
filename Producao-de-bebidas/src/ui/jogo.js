@@ -1,5 +1,6 @@
+import { movimentoReduzido } from '../render/movimento.js';
 import {custoOperacionalSetor} from '../sim/verba_setores.js';
-import { mudouHudVisita,textoHud } from './hud_visita_cache.js';
+import { mudouHudVisita } from './hud_visita_cache.js';
 import { h, limpar, toast } from './dom.js';
 import { montarEmbalagensLoja } from './jogo_embalagens.js';
 import { painelBiblioteca } from './jogo_biblioteca.js';
@@ -8,10 +9,13 @@ import { listarSafras, editarPerfilSafra } from '../sim/safras_programadas.js';
 import { aplicarMiniaturasMenu } from './jogo_miniaturas_menu.js';
 import { painelVerbas } from './jogo_verbas.js';
 import { painelHigiene, ultimaVistoriaHigiene } from './jogo_higiene.js';
-import { estadoHigieneSetor, SETORES_HIGIENE, resumoHigiene } from '../sim/higiene_setores.js';
-import { painelGestaoRapida } from './jogo_gestao_rapida.js';
+import { resumoHigiene } from '../sim/higiene_setores.js';
+import { graficoGestao } from './jogo_gestao_rapida.js';
 import { montarBuscaGerenciar } from './jogo_navegacao.js';
-import { iconeTempo,chaveIconeTempo } from './jogo_tempo_visual.js';
+import { MENU_JOGO,capituloDa,montarTrilho,nomeDaAba,paginaCapitulo,paginaControles,paginaDoCapitulo } from './jogo_menu.js';
+import { painelMapa } from './jogo_mapa.js';
+import { cartela,corte,montarHud,NESTE_LUGAR } from './jogo_hud.js';
+import { iconeTempo } from './jogo_tempo_visual.js';
 import { climaDaFazenda } from '../sim/agro_vinicola.js';
 import { painelFabrica,painelPraca,produtoDaEstacao } from './jogo_fermentados.js';
 import { painelFarmacia } from './jogo_farmacia.js';
@@ -36,7 +40,6 @@ import { previa3D } from './previa_3d.js';
 import { miniaturaCompra,miniaturaFuncionario,miniaturasCompras } from './miniaturas_compras.js';
 import { icone } from './icones.js';
 import * as avatares from '../estacoes/explorador_quimicraft.js';
-import { mapaVinicola3D } from '../estacoes/vinicola_cenas.js';
 import { controlesPrimeiraPessoa } from './controle_primeira_pessoa.js';
 import { passoInicial } from './guia_jogo.js';
 import { marcarPasso } from './tutorial.js';
@@ -44,12 +47,12 @@ import { chaveGarrafas, MODULOS_ADEGA, ocupacaoAdega, POSICOES_ADEGA } from '../
 import { BARRIS_VINHO, GARRAFAS_VINHO } from '../sim/vinho_perfis.js';
 import { AMPLIACOES_MERCADO, BEBIDAS, BEBIDAS_ATACADO, CAIXA_INICIAL, DECORACOES, efeitosDecoracao, EQUIPAMENTOS, GARRAFAS_INICIAIS,
   precoDecoracao, precoEquipamento, SUPRIMENTOS } from '../sim/catalogo_jogo.js';
-import { POSICOES_MERCADO, posicaoBalcao,posicaoDecoracao } from '../sim/layout_mercado.js';
+import { POSICOES_MERCADO, posicaoDecoracao } from '../sim/layout_mercado.js';
 import { SETORES_MAPA, TIPOS_CARGA } from '../sim/mapa_vinicola.js';
 import {painelGraficos} from './jogo_graficos.js';
-import { AREAS_ORGANIZACAO,montarOrganizador3D } from './organizador_3d.js';
+import { montarOrganizador3D } from './organizador_3d.js';
 import { aceitaMadeira, BASES_MISTA, CULTURAS, LEVEDURAS, METODOS_CAFE, tituloReceita, usaCultura, UVAS } from '../sim/receitas_jogo.js';
-import { atividadeFuncionario, avancarVinicola, ampliarMercado, capacidadeMistura, comprarBebidaAtacado, comprarDecoracao, comprarEquipamento, comprarInsumo, comprarMaterial, configurarReceita, condicoesAdega, contratar, cotarMercado, dispensar,
+import { atividadeFuncionario, ampliarMercado, capacidadeMistura, comprarBebidaAtacado, comprarDecoracao, comprarEquipamento, comprarInsumo, comprarMaterial, configurarReceita, condicoesAdega, contratar, cotarMercado, dispensar,
   ESTILOS_VINICOLA, gravarVinicola, lerVinicola, mercadoAberto, moverDecoracao, novaVinicola, opinarDemora, opinarEstoque, passarDia,
   instalarModuloAdega, MAX_TREINAMENTO, moverModuloAdega, pedirReinspecao, precoTreinamento, progressoValido, receitaAtiva,
   prepararAmostrasMesa, retirarAmostrasMesa, horaSolar, HORA_ABERTURA, SETORES, trabalhar, transferirSafra, treinar, vender } from '../sim/vinicola.js';
@@ -62,19 +65,19 @@ const dataSave = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'s
 const L = lotes => `${decimal.format(lotes.reduce((s,l) => s + l.litros, 0))} L`;
 const CAMPOS_VISITA = ['lotes','estados','amostras','ensaios','decisoes','log','tSim','acel','processoAtivo','rota','rotaMod',
   'etapaIdx','lote','modo','local','localAnterior','desafio','estacao','estacaoFabrica','camFabrica'];
-const HIGIENE_VISITA = {mercado:'loja',cantina:'cantina',fabrica:'oficina',farmacia:'farmacia',lab:'lab',praca:'praca',salao:'festas'};
-const ICONES = { biblioteca:'book',salao:'flag',estufa:'grape',pavilhao:'flag',concursos:'flag',ritmo:'gear',agro:'grape',estrutura:'layers',campanhas:'flag',farmacia:'flask',plantacao:'grape',fermentados:'factory',praca:'market',gestao:'chart', compras:'cube', receitas:'clipboard', equipe:'people', mercado:'market', eventos:'flag', adega:'barrel', vinho:'bottle', personagem:'compass', saves:'clipboard', campo:'grape', cantina:'factory', lab:'flask',relatorios:'chart',degustacao:'bottle',terminal:'market',graficos:'gear',higiene:'gear',verbas:'chart',organizar:'cube' };
-const NAVEGACAO = { gestao:'Visão geral', compras:'Compras', equipe:'Equipe', mercado:'Mercado', personagem:'Personagem',
-  receitas:'Receitas',adega:'Adega', eventos:'Eventos', vinho:'Perfil do vinho', saves:'Partidas',relatorios:'Relatórios',degustacao:'Degustação',terminal:'Computador do caixa',graficos:'Gráficos',organizar:'Organizar espaços' };
+const ICONES = { estufa:'grape',pavilhao:'flag',salao:'flag',farmacia:'flask',fabrica:'factory',praca:'market',mercado:'market',adega:'barrel',campo:'grape',cantina:'factory',lab:'flask' };
 const ABAS_COMPRAS = { equipamentos:'Equipamentos', insumos:'Insumos', atacado:'Atacado', decoracao:'Decoração',infraestrutura:'Instalações' };
-const MENU_GESTAO = [
-  {id:'inicio',nome:'Início',icone:'chart',abas:[['gestao','Resumo'],['relatorios','Relatórios']]},
-  {id:'producao',nome:'Produção',icone:'factory',abas:[['safras','Safras'],['receitas','Receitas'],['fermentados','Oficina'],['plantacao','Plantação'],['agro','Clima e estufa'],['adega','Adega'],['vinho','Perfil do vinho']]},
-  {id:'loja',nome:'Loja',icone:'market',abas:[['mercado','Vendas e preços'],['estrutura','Estoque e estrutura'],['embalagens','Embalagens'],['campanhas','Campanhas'],['praca','Praça de alimentação'],['degustacao','Degustação'],['terminal','Caixa'],['organizar','Organizar em 3D']]},
-  {id:'operacao',nome:'Operação',icone:'people',abas:[['compras','Compras'],['equipe','Equipe'],['higiene','Limpeza e manutenção'],['verbas','Verba dos setores'],['farmacia','Farmácia'],['biblioteca','Biblioteca']]},
-  {id:'eventos',nome:'Eventos',icone:'flag',abas:[['eventos','Avaliações e inspeções'],['concursos','Concursos'],['salao','Salão de festas']]},
-  {id:'opcoes',nome:'Opções',icone:'gear',abas:[['saves','Partidas'],['personagem','Personagem'],['ritmo','Dia de jogo'],['graficos','Gráficos']]},
-];
+/** Conteúdo de cada página. Quem monta o próprio bloco não devolve nada. */
+const PAGINAS = {
+  gestao:(j,s)=>j.hoje(s), relatorios:(j,s)=>j.relatorios(s), eventos:(j,s)=>j.eventos(s), concursos:(j,s)=>painelConcursos(j,s), salao:(j,s)=>painelSalao(j,s),
+  safras:(j,s)=>painelSafras(j,s), receitas:(j,s)=>j.receitas(s), plantacao:(j,s)=>painelExpansaoPlantacao(j,s,'campo'), adega:(j,s)=>j.adega(s), fermentados:(j,s)=>painelFabrica(j,s),
+  vinho:(j,s)=>j.configurarVinho(s), agro:(j,s)=>painelAgro(j,s),
+  mercado:(j,s)=>j.mercado(s), estrutura:(j,s)=>h('div',{class:'jogo-pilha'},painelEstruturaLoja(j,s),j.ampliacao(s)), campanhas:(j,s)=>painelCampanhas(j,s), praca:(j,s)=>painelPraca(j,s),
+  degustacao:(j,s)=>j.degustacao(s), embalagens:(j,s)=>j.carregarEmbalagens(s), terminal:(j,s)=>j.terminal(s),
+  compras:(j,s)=>j.compras(s), equipe:(j,s)=>j.equipe(s), higiene:(j,s)=>painelHigiene(j,s), verbas:(j,s)=>painelVerbas(j,s),
+  mapa:(j,s)=>painelMapa(j,s), farmacia:(j,s)=>painelFarmacia(j,s), biblioteca:j=>j.carregarBiblioteca(),
+  saves:j=>j.partidas(), personagem:j=>j.personagem(), ritmo:(j,s)=>j.ritmoDia(s), graficos:j=>painelGraficos(j.app.motor), controles:()=>paginaControles(),
+};
 const EDITOR_PERSONAGEM = {
   'Rosto': { rosto:'Formato do rosto', olhos:'Formato dos olhos', iris:'Cor dos olhos', pele:'Tom de pele',
     sobrancelha:'Formato das sobrancelhas', nariz:'Formato do nariz', boca:'Expressão da boca', labios:'Formato dos lábios', marcas:'Marcas faciais' },
@@ -100,15 +103,9 @@ const notaLoja = (reputacao,rotulo='Avaliação') => {
 };
 const valorMovimento = (v,tipo) => h('span',{class:'jogo-dinheiro '+(v===0?'':tipo==='ganho'?'jogo-ganho':'jogo-gasto')},
   v>0&&tipo==='ganho'?'+ '+reais(v):v>0&&tipo==='gasto'?'− '+reais(v):reais(v));
-const section = (titulo,...conteudo) => h('section',{class:'jogo-card'},h('h3',{},titulo),...conteudo);
+const section = (titulo,...conteudo) => h('section',{class:'jogo-card'},titulo && h('h3',{},titulo),...conteudo);
 const texto = (valor) => h('p',{class:'jogo-texto'},valor);
-const miniMenu=(id,simbolo)=>h('span',{class:'menu-card-arte','data-miniatura-menu':id,'aria-hidden':'true'},icone(simbolo,23));
-const tituloMenu=(titulo,id,simbolo)=>h('span',{class:'menu-card-titulo'},miniMenu(id,simbolo),h('span',{},titulo));
 const rotuloIcone=(nome,id,tam=16)=>[icone(id,tam),h('span',{},nome)];
-function preencherMiniaturasMenu(raiz){
-  // A navegação não troca de desenho depois da hidratação da tela.
-  aplicarMiniaturasMenu(raiz,{renderizar:false});
-}
 
 export class Jogo {
   constructor(app, ui) {
@@ -117,20 +114,18 @@ export class Jogo {
     this.dados = lerVinicola();
     this.dados.personagem = normalizarPersonagem(this.dados.personagem);
     this.tab = 'saves';
+    this.modos = { corrida:false,nado:'' };
     this.ativo = false;
     this.atualizarEm = null;
     this.ultimoSaveTempo = 0;
     this.modalJogo = document.getElementById('modal');
     this.menuPrincipal = document.getElementById('menuPrincipal');
     app.motor.pausaPorMenu = () => this.menuAberto;
-    this.hud = h('aside',{class:'jogo-visita-hud',hidden:true,'aria-label':'Visita da vinícola'});
-    this.atividadeMercado = h('span',{class:'jogo-atividade-mercado',role:'status',hidden:true});
-    this.estadoNado=h('span',{class:'walk-modo-corrida',role:'status',hidden:true});
-    this.estadoCorrida=h('span',{class:'walk-modo-corrida',role:'status'},'Corrida desligada');
-    this.controlesMercado = h('div',{class:'walk-controls',hidden:true},
-      h('span',{class:'walk-instrucao'},'WASD · Shift alterna corrida · Arraste para olhar · E interagir · C agachar · Espaço pular/mergulhar · Z zoom · V câmera',this.estadoCorrida,this.estadoNado),
+    this.hud = montarHud(this,{dinheiro:reais});
+    this.dicaControles = h('span',{class:'walk-instrucao walk-dica',hidden:true},'WASD anda · arraste para olhar · E interage · Esc abre o menu');
+    this.controlesMercado = h('div',{class:'walk-controls',hidden:true},this.dicaControles,
       controlesPrimeiraPessoa(() => app.local === 'mercado' ? app.estacao.explorador : null,undefined,{corrida:true}));
-    document.getElementById('cena').append(this.hud,this.controlesMercado);
+    document.getElementById('cena').append(this.hud.raiz,this.controlesMercado);
     app.on((tipo) => { if (['local','etapa','reset','concluida'].includes(tipo)) this.renderVisita(); });
     const salvarTempo = () => { if (this.ativo && this.dados.atual) gravarVinicola(this.dados); };
     document.addEventListener('visibilitychange',() => {
@@ -141,14 +136,13 @@ export class Jogo {
   }
 
   atualizarNadoHud(modo) {
-    this.estadoNado.hidden=!modo;
-    this.estadoNado.textContent=modo==='submerso'?'Mergulhando · Espaço ou ⬆ para subir':modo?'Nadando · Espaço ou ⬆ para mergulhar · saída pela escada':'';
+    this.modos.nado = modo;
+    this.hud.modo(this.modos);
   }
 
   atualizarCorridaHud(ativa) {
-    if(!this.estadoCorrida)return;
-    this.estadoCorrida.dataset.ativa=String(ativa);
-    this.estadoCorrida.textContent=ativa?'Corrida ligada':'Corrida desligada';
+    this.modos.corrida = !!ativa;
+    this.hud.modo(this.modos);
   }
 
   persistir(dados = this.dados, opcoes) {
@@ -170,15 +164,68 @@ export class Jogo {
     }
   }
 
-  abrir(tab = this.tab) {
+  abrir(tab = 'gestao') {
+    const s = this.dados.atual;
     this.ativo = true;
+    // Quem ainda não tem partida vai direto criar a primeira.
+    if (tab === 'saves' && !s && !this.temPartidas) { tab = 'novo'; this.slotNovo = 0; }
     this.tab = tab;
-    const titulo = !this.dados.atual && tab === 'saves' ? 'Partidas da vinícola' : 'Gerenciar vinícola';
-    const caixa = this.ui.modal(titulo,true,this.dados.atual ? 'Jogo pausado' : '',() => this.fecharGestao());
-    caixa.classList.add('modal-vinicola');
-    this.corpo = h('div', { class:'jogo' });
-    caixa.append(this.corpo);
+    const caixa = this.ui.modal(s ? s.nome : 'Sua vinícola',false,'',() => this.fecharGestao());
+    caixa.classList.add('cine',s ? 'cine-jogo' : 'cine-entrada');
+    caixa.parentElement.classList.add('modal-cine');
+    const topo = caixa.querySelector('.modal-topo'), fechar = topo.querySelector('button');
+    topo.classList.add('cine-topo');
+    fechar.className = 'bt cine-fechar';
+    fechar.setAttribute('aria-label',s ? 'Voltar ao jogo' : 'Voltar ao início');
+    fechar.replaceChildren(...s ? [h('span',{},'Voltar ao jogo'),h('kbd',{},'Esc')] : [icone('chevLeft',15),h('span',{},'Início')]);
+    this.dadosTopo = s && h('p',{class:'cine-dados'});
+    if (s) fechar.before(this.dadosTopo);
+    this.trilho = s ? montarTrilho(this) : null;
+    this.corpo = h('div',{class:'jogo'});
+    this.conteudo = h('div',{class:'cine-conteudo'},this.corpo);
+    this.conteudo.addEventListener('keydown',e => {
+      if (e.key !== '/' || !s || e.target.closest('input,select,textarea')) return;
+      e.preventDefault();
+      this.irTab('buscar');
+    });
+    caixa.append(...[this.trilho?.el,this.conteudo].filter(Boolean));
+    this.abaDesenhada = null;
     this.render();
+  }
+
+  /** Esc durante a visita: o menu abre sobre a cena, e a visita continua onde estava. */
+  abrirMenu() { this.abrir('gestao'); }
+
+  /** Atalhos de teclado da visita; andar, usar e câmera ficam no explorador. */
+  atalho(e) {
+    if (this.menuAberto || this.editor3D || this.transicaoDia || this.entrando) return;
+    const tecla = e.key.toLowerCase();
+    if (tecla === 'm') this.abrir('mapa');
+    else if (tecla === '/') this.abrir('buscar');
+    else if (tecla === '?') this.abrir('controles');
+    else if (tecla === 'h') { if (document.body.classList.toggle('sem-hud')) toast('Interface escondida. Pressione H para mostrar de novo.'); }
+    else return;
+    e.preventDefault();
+    if (this.tab === 'buscar' && this.menuAberto) this.focar('nav-buscar');
+  }
+
+  get temPartidas() { return this.dados.slots.some(Boolean) || !!this.dados.legado; }
+
+  /** Partida salva mais recente, para o botão Continuar da abertura. */
+  ultimaPartida() {
+    return this.dados.slots.map((slot,indice) => slot && {...slot,indice}).filter(Boolean)
+      .sort((a,b) => (Date.parse(b.data) || 0)-(Date.parse(a.data) || 0))[0] ?? null;
+  }
+
+  continuar() {
+    if (this.app.local === 'mercado' || this.campusPausado) this.app.motor.renderer.domElement.focus({preventScroll:true});
+    else this.visitar('mercado');
+  }
+
+  sairParaInicio() {
+    this.ui.fecharModal(true);
+    this.sairModo();
+    this.ui.abrirMenuPrincipal();
   }
 
   fecharGestao() {
@@ -204,6 +251,7 @@ export class Jogo {
     this.sairOrganizacao();
     this.app.motor.pausaCena = false;
     this.relatorioFechamento = null;
+    document.body.classList.remove('sem-hud');
     if (this.dados.atual) this.persistir();
     this.ativo = false;
     this.atualizarEm = null;
@@ -237,8 +285,10 @@ export class Jogo {
   }
 
   focar(id,{preventScroll=false}={}) {
-    const alvo = this.corpo.querySelector(`[data-jogo-foco="${id}"]`);
+    const alvo = this.corpo?.querySelector(`[data-jogo-foco="${id}"]`);
     if (!alvo || alvo.disabled) return false;
+    // O destino pode estar dentro de uma seção recolhida.
+    for (let d = alvo.parentElement?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
     alvo.focus({preventScroll});
     return true;
   }
@@ -265,26 +315,18 @@ export class Jogo {
   acao(fn, falha, origem) {
     const s = this.dados.atual;
     const anterior = s?.tutorial === 'ativo' && passoInicial(s);
-    const foco = (origem ?? document.activeElement)?.dataset.jogoFoco;
-    const preservar = !!origem && foco?.startsWith('contratar-');
-    const caixaScroll = preservar ? origem.closest('.modal-vinicola') : null;
-    const posAntes = caixaScroll ? [caixaScroll.scrollTop,origem.getBoundingClientRect().top] : null;
+    const botao = origem ?? document.activeElement, foco = botao?.dataset?.jogoFoco;
+    const altura = foco && this.corpo?.contains(botao) ? botao.getBoundingClientRect().top : null;
     if (fn() === false) { toast(falha || 'A ação não está disponível.'); return; }
     const gravou = this.persistir();
     this.renderVisita();
     this.render();
-    if (posAntes && caixaScroll?.isConnected) {
-      caixaScroll.scrollTop=posAntes[0];
-      const novo=this.corpo.querySelector('[data-jogo-foco="'+foco+'"]');
-      if (novo) {
-        caixaScroll.scrollTop+=novo.getBoundingClientRect().top-posAntes[1];
-        this.focar(foco,{preventScroll:true});
-      }
-      return gravou;
-    }
-    if (this.corpo?.contains(document.activeElement)) return gravou;
-    if (anterior && anterior !== passoInicial(s)) this.focar('tutorial');
-    else if (foco && !this.focar(foco) && anterior) this.focar('tutorial');
+    if (!this.corpo?.isConnected) return gravou;
+    if (anterior && anterior !== passoInicial(s)) { this.focar('tutorial'); return gravou; }
+    // O botão usado continua no mesmo ponto da tela, mesmo que algo acima dele mude de altura.
+    const novo = foco && this.corpo.querySelector(`[data-jogo-foco="${foco}"]`);
+    if (novo && altura != null) this.conteudo.scrollTop += novo.getBoundingClientRect().top-altura;
+    if (foco && !this.corpo.contains(document.activeElement) && !this.focar(foco,{preventScroll:true})) this.focar(`nav-${this.tab}`,{preventScroll:true});
     return gravou;
   }
 
@@ -302,7 +344,9 @@ export class Jogo {
     if(s.salaoFestas?.ativo){this.irTab('salao');toast('A festa precisa terminar para avançar o expediente.');return;}
     if(s.concursos?.ativo){this.irTab('concursos');toast('Conclua ou encerre o concurso para avançar o dia.');return;}
     if(this.mostrarEventoPausado(s)) return;
-    if (passarDia(s,{vendasNoLocal:this.vendasNoLocal(),pararNoFechamento:true,pausarEmEvento:true})) this.persistir();
+    // No salto de um dia os clientes 3D ficam parados: as vendas são simuladas, com a equipe que houver no balcão.
+    // Antes, pular o dia a partir do campus não vendia nada e ainda cobrava as diárias.
+    if (passarDia(s,{vendasNoLocal:false,pararNoFechamento:true,pausarEmEvento:true})) this.persistir();
     if(!this.mostrarEventoPausado(s))this.mostrarFechamento();
   }
 
@@ -327,78 +371,41 @@ export class Jogo {
 
   render() {
     if (!this.corpo?.isConnected) return;
+    const s = this.dados.atual, mesma = this.abaDesenhada === this.tab;
+    const rolagem = mesma ? this.conteudo.scrollTop : 0;
+    const abertos = mesma ? [...this.corpo.querySelectorAll('details[open][data-manter]')].map(d => d.dataset.manter) : [];
+    this.abaDesenhada = this.tab;
     this.miniaturas?.limpar();
-    const diarioAberto = !!this.corpo.querySelector('.jogo-diario-card[open]');
-    const s = this.dados.atual;
-    if (this.tab === 'novo') { limpar(this.corpo).append(this.inicio(this.slotNovo)); return; }
-    const grupo = MENU_GESTAO.find(g => g.abas.some(([id]) => id === this.tab));
-    const aba = (id,nome,ativo,principal=false,iconeId=null,area=null) => bt([
-      principal ? h('span',{class:'gestao-nav-icone'},icone(iconeId??ICONES[id],19)) : icone(ICONES[id]??'clipboard',14,'gestao-sub-icone'),
-      h('span',{class:'gestao-nav-label'},nome)],
-      () => this.irTab(id),{tipo:ativo ? 'jogo-ativa' : '', 'aria-current':ativo ? (principal && id !== this.tab ? 'true' : 'page') : null,
-        'data-area':area,'data-jogo-foco':principal&&area ? 'area-'+area : 'nav-'+id});
-    const topo = s ? MENU_GESTAO.map(g => aba(g.abas[0][0],g.nome,g.id===grupo?.id,true,g.icone,g.id)) :
-      ['saves','personagem'].map(id => aba(id,NAVEGACAO[id],this.tab === id,true));
-    limpar(this.corpo).append(h('div',{class:'jogo-navegacao'+(s?' gestao-navegacao':'')},
-      h('nav',{class:'jogo-tabs','aria-label':'Áreas da vinícola'},...topo),
-      s && grupo?.abas.length && h('nav',{class:'jogo-subnav','aria-label':grupo.nome},
-        ...grupo.abas.map(([id,nome]) => aba(id,nome,this.tab === id))),
-      s && montarBuscaGerenciar(MENU_GESTAO,(id,destino)=>this.irResultadoGestao(id,destino),{aoRenderizar:preencherMiniaturasMenu})));
-    if (this.tab === 'personagem') { this.corpo.append(this.personagem()); return; }
-    if (this.tab === 'saves') { this.corpo.append(this.partidas()); return; }
-    if (this.tab === 'graficos') {
-      const painel=this.graficos();
-      const titulo=painel.querySelector('h3');
-      if(titulo)titulo.replaceChildren(tituloMenu(titulo.textContent,'desempenho','sliders'));
-      this.corpo.append(painel);preencherMiniaturasMenu(this.corpo);return;
-    }
-    if (this.tab === 'biblioteca') { this.carregarBiblioteca(); return; }
-    if (s&&this.tab==='embalagens') { this.carregarEmbalagens(s); return; }
-    if (s&&this.tab==='ritmo') { this.corpo.append(this.ritmoDia(s)); return; }
-    if (!s) { this.corpo.append(this.partidas()); return; }
-
-    this.corpo.append(h('section',{ class:'jogo-resumo','aria-label':'Resumo da vinícola' },
-      h('div',{},h('h3',{},s.nome),h('p',{class:'menu-resumo-tempo'},iconeTempo(climaDaFazenda(s),{compacto:true}),this.relogioJogo(),` · ${BEBIDAS[s.produto].nome}`)),
-      dado('Caixa',reais(s.caixa)),this.tab === 'gestao' && bt([icone('fastForward',15),'Avançar 1 dia'],() => this.avancarDia(s),{tipo:'mini','data-jogo-foco':'avancar-dia'})));
-    const exibirGuia = this.tab === 'gestao' || s.tutorial === 'ativo' && ['compras','equipe','mercado'].includes(this.tab);
-    if (exibirGuia) this.corpo.append(this.guia(s));
-    if (this.tab === 'equipe') {
-      this.corpo.append(section('Equipe de limpeza',texto('Contrate e organize a rotina dos funcionários de limpeza.'),bt('Gerenciar equipe de limpeza',()=>this.irTab('higiene'))),this.equipe(s));
-    }
-    else if (this.tab === 'verbas') this.corpo.append(painelVerbas(this,s));
-    else if (this.tab === 'higiene') this.corpo.append(painelHigiene(this,s));
-    else if (this.tab === 'receitas') this.corpo.append(this.receitas(s));
-    else if (this.tab === 'safras') this.corpo.append(painelSafras(this,s));
-    else if (this.tab === 'fermentados') this.corpo.append(painelFabrica(this,s));
-    else if (this.tab === 'praca') this.corpo.append(painelPraca(this,s));
-    else if (this.tab === 'farmacia') {
-      this.corpo.append(painelFarmacia(this,s));
-    }
-    else if (this.tab === 'plantacao') this.corpo.append(painelExpansaoPlantacao(this,s,'campo'),
-      section('Manejo e previsão',texto('Consulte o clima, controle pragas e monte sua estufa.'),
-        bt('Clima e cultivo',() => this.irTab('agro'))));
-    else if (this.tab === 'agro') this.corpo.append(painelAgro(this,s));
-    else if (this.tab === 'compras') {
-      this.corpo.append(this.compras(s));
-    }
-    else if (this.tab === 'eventos') this.corpo.append(this.eventos(s));
-    else if (this.tab === 'concursos') this.corpo.append(painelConcursos(this,s));
-    else if (this.tab === 'salao') this.corpo.append(painelSalao(this,s));
-    else if (this.tab === 'mercado') this.corpo.append(this.mercado(s));
-    else if (this.tab === 'estrutura') this.corpo.append(painelEstruturaLoja(this,s));
-    else if (this.tab === 'campanhas') this.corpo.append(painelCampanhas(this,s));
-    else if (this.tab === 'adega') this.corpo.append(this.adega(s));
-    else if (this.tab === 'relatorios') this.corpo.append(this.relatorios(s));
-    else if (this.tab === 'degustacao') this.corpo.append(this.degustacao(s));
-    else if (this.tab === 'terminal') this.corpo.append(this.terminal(s));
-    else if (this.tab === 'vinho') this.configurarVinho(s);
-    else this.corpo.append(this.gestao(s,diarioAberto));
-    preencherMiniaturasMenu(this.corpo);
-    if(this.corpo.querySelector('[data-miniatura-compra]')){
+    this.dadosTopo?.replaceChildren(...[iconeTempo(climaDaFazenda(s),{compacto:true}),this.relogioJogo(),h('strong',{},reais(s.caixa))].filter(Boolean));
+    this.trilho?.atualizar(this.tab);
+    this.desenharPagina(s);
+    for (const id of abertos) this.corpo.querySelector(`details[data-manter="${id}"]`)?.setAttribute('open','');
+    aplicarMiniaturasMenu(this.corpo,{renderizar:false});
+    if (this.corpo.querySelector('[data-miniatura-compra]')) {
       this.miniaturas ??= miniaturasCompras();
       this.miniaturas.observar(this.corpo);
     }
-    if (s.tutorial === 'ativo' && exibirGuia) marcarPasso(this.alvoGuia(s));
+    if (s?.tutorial === 'ativo') marcarPasso(this.alvoGuia(s));
+    this.conteudo.scrollTop = rolagem;
+  }
+
+  desenharPagina(s) {
+    const {tab} = this, corpo = limpar(this.corpo);
+    if (tab === 'novo') { corpo.append(this.inicio(this.slotNovo)); return; }
+    const grupo = capituloDa(tab), raiz = !grupo || tab === paginaDoCapitulo(grupo);
+    const voltar = !raiz && (s ? [grupo.nome,paginaDoCapitulo(grupo)] : tab !== 'saves' && ['Partidas','saves']);
+    corpo.append(h('header',{class:'cine-pagina'},
+      voltar && h('button',{type:'button',class:'cine-voltar',onclick:() => this.irTab(voltar[1],`abrir-${tab}`)},icone('chevLeft',15),voltar[0]),
+      h('h3',{tabindex:-1,'data-jogo-foco':tab === 'buscar' ? null : `nav-${tab}`},tab === 'buscar' ? 'Buscar' : !s && tab === 'saves' ? 'Escolha uma partida' : nomeDaAba(tab)),
+      s && tab === 'gestao' && bt([icone('fastForward',15),'Avançar 1 dia'],() => this.avancarDia(s),{'data-jogo-foco':'avancar-dia'})));
+    if (s?.tutorial === 'ativo' && !['gestao','buscar'].includes(tab) && grupo?.id !== 'opcoes') corpo.append(this.faixaGuia(s));
+    if (tab === 'buscar') {
+      corpo.append(montarBuscaGerenciar(MENU_JOGO,(id,destino) => this.irResultadoGestao(id,destino)));
+      return;
+    }
+    if (tab.startsWith('capitulo-')) { corpo.append(paginaCapitulo(this,s,grupo)); return; }
+    const pagina = PAGINAS[!s && !['personagem','graficos'].includes(tab) ? 'saves' : tab](this,s);
+    if (pagina) corpo.append(pagina);
   }
 
   ritmoDia(s) {
@@ -413,7 +420,6 @@ export class Jogo {
       texto('Um expediente mais longo aumenta a procura, as oportunidades de produção e o custo das diárias. Preços unitários, inscrições e compras únicas não mudam.'));
   }
 
-  graficos() {return painelGraficos(this.app.motor);}
   abrirFarmacia(equipamento='catalogo') {
     this.abaFarmacia=equipamento==='caixa'?'balcao':'acervo';
     this.abrir('farmacia');
@@ -450,7 +456,7 @@ export class Jogo {
     this.atualizarEm = null;
     estacao.explorador.limparMovimento();
     motor.limparHover();
-    this.hud.hidden = this.controlesMercado.hidden = true;
+    this.hud.raiz.hidden = this.controlesMercado.hidden = true;
     document.body.classList.add('editando-vinicola');
     const rodape = document.querySelector('footer');
     if (rodape) rodape.inert = true;
@@ -521,8 +527,7 @@ export class Jogo {
         this.ultimoSaveTempo=agora;gravarVinicola(this.dados);
       }
       if(acabou){this.renderVisita();toast('Festa concluída. Pagamento recebido; o expediente voltou.');return;}
-      const a=s.salaoFestas.ativo;
-      textoHud(this.hudFesta,'Festa · '+Math.ceil(a.restante)+' s');
+      this.hud.legenda(this.textoFesta(s));
       return;
     }
     const evento = s.eventos[0];
@@ -537,9 +542,10 @@ export class Jogo {
       if (this.vendasNoLocal()) this.renderVisita();
       if (s.eventos[0] !== evento && s.eventos[0]) toast(s.eventos[0].titulo);
     }
-    this.atualizarHoraHud();
-
+    this.hud.hora();
   }
+
+  textoFesta(s) { return `Festa no salão. Faltam ${Math.ceil(s.salaoFestas.ativo.restante)} s.`; }
 
   mostrarFechamento() {
     const s = this.dados.atual;
@@ -553,8 +559,9 @@ export class Jogo {
       this.renderVisita();
     }
     if (document.querySelector('dialog[open]') || this.relatorioFechamento?.isConnected && !this.relatorioFechamento.closest('#modal').hidden) return;
-    const caixa = this.ui.modal(`Fechamento do dia ${fechamento.dia}`,true,'',() => this.abrirProximoDia(s));
-    caixa.classList.add('modal-vinicola');
+    const caixa = this.ui.modal(`Fim do dia ${fechamento.dia}`,false,s.nome,() => this.abrirProximoDia(s));
+    caixa.classList.add('cine','cine-cartaz');
+    caixa.parentElement.classList.add('modal-cine');
     this.relatorioFechamento = h('div',{class:'jogo'},this.relatorios(s,fechamento));
     caixa.append(this.relatorioFechamento);
   }
@@ -567,7 +574,7 @@ export class Jogo {
     this.relatorioFechamento = null;
     document.body.append(camada);
     camada.focus({preventScroll:true});
-    const duracao = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 180 : 850;
+    const duracao = movimentoReduzido() ? 180 : 850;
     try {
       await camada.animate([{opacity:0},{opacity:1}],{duration:duracao,easing:'ease-in-out',fill:'forwards'}).finished;
       if (!this.ativo || this.dados.atual !== s) return;
@@ -596,57 +603,47 @@ export class Jogo {
 
   relatorios(s,fechamento) {
     const fechado = fechamento ?? s.relatorios.find(r => r.dia === this.diaRelatorio) ?? s.relatorios[0];
-    if (!fechado) return section('Relatórios da vinícola',texto(`O relatório aparece no fechamento. Neste jogo, o dia dura ${duracaoDiaVinicola(s)} min em tempo real.`));
-    const dias = h('select',{id:'jogo-relatorio-dia',onchange:e => { this.diaRelatorio = Number(e.target.value); this.render(); }},
+    const acumulado = !fechamento && h('details',{class:'jogo-card jogo-diario-card','data-manter':'acumulado'},h('summary',{},'Desde a abertura'),
+      h('div',{class:'jogo-indicadores'},dado('Receita',valorMovimento(s.receita,'ganho')),dado('Despesa',valorMovimento(s.despesa,'gasto')),dado('Vendas',`${s.vendidas} garrafas`)));
+    if (!fechado) return h('div',{class:'jogo-pilha'},graficoGestao(s),texto(`O primeiro relatório sai no fim do expediente. Cada dia dura ${duracaoDiaVinicola(s)} minutos.`),acumulado);
+    const dias = h('select',{id:'jogo-relatorio-dia','data-jogo-foco':'relatorio-dia',onchange:e => { this.diaRelatorio = Number(e.target.value); this.render(); this.focar('relatorio-dia'); }},
       ...s.relatorios.map(r => h('option',{value:r.dia,selected:r === fechado},`Dia ${r.dia}`)));
-    const despesa = fechado.saidas.reduce((n,l) => n+l.qtd,0);
-    const linhas = (lista,valor) => lista.map(l => h('li',{class:'jogo-linha'},h('span',{},l.nome),h('strong',{},valor(l))));
-    const compras = fechado.saidas.filter(l => l.categoria === 'Compras');
-    const despesas = fechado.saidas.filter(l => l.categoria !== 'Compras');
+    const despesa = fechado.saidas.reduce((n,l) => n+l.qtd,0), resultado = fechado.entradas-despesa;
+    const lista = (titulo,itens,valor) => itens.length > 0 && h('details',{class:'jogo-card jogo-diario-card','data-manter':titulo},h('summary',{},titulo,h('span',{},itens.length)),
+      h('ul',{class:'jogo-lista-valores'},...itens.map(l => h('li',{},h('span',{},l.nome),h('strong',{},valor(l))))));
     return h('div',{class:'jogo-pilha'},
-      section(fechamento ? 'Resumo do turno' : `Fechamento do dia ${fechado.dia}`,
-        !fechamento && h('div',{class:'jogo-form'},h('label',{for:dias.id},'Dia do relatório',dias)),
-        h('div',{class:'jogo-indicadores'},dado('Caixa inicial',reais(fechado.saldoInicial)),dado('Ganhos',valorMovimento(fechado.entradas,'ganho')),
-          dado('Despesas totais',valorMovimento(despesa,'gasto')),dado('Resultado do dia',valorMovimento(fechado.entradas-despesa,fechado.entradas>=despesa?'ganho':'gasto')),dado('Caixa final',reais(fechado.saldoFinal))),
-        bt(fechamento ? `Abrir às ${String(HORA_ABERTURA).padStart(2,'0')}:00` : 'Continuar jogo',() => this.ui.fecharModal(),
-          {tipo:'jogo-principal','data-jogo-foco':'nav-relatorios'})),
-      section('Compras',compras.length ? h('ul',{class:'jogo-diario'},...linhas(compras,l => valorMovimento(l.qtd,'gasto'))) : texto('Nenhuma compra.')),
-      section('Outras despesas',despesas.length ? h('ul',{class:'jogo-diario'},...linhas(despesas,l => valorMovimento(l.qtd,'gasto'))) : texto('Nenhuma outra despesa.')),
-      section('Fabricação e atendimento',h('div',{class:'jogo-indicadores'},dado('Garrafas vendidas',fechado.vendidas),dado('Amostras degustadas',fechado.degustadas)),
-        fechado.producao.length ? h('ul',{class:'jogo-diario'},...linhas(fechado.producao,l => `${decimal.format(l.qtd)} ${l.categoria}`)) : texto('Nenhuma fabricação registrada.')));
-  }
-
-  maquete() {
-    if (!this.maqueteVista) {
-      this.maqueteVista = previa3D('Maquete 3D da vinícola. Arraste ou use as setas para girar.', { alvo:.30, distancia:5.35, theta:.55, elevacao:.53 });
-      this.maqueteVista.mostrar(mapaVinicola3D());
-    }
-    const leg = h('div',{class:'jogo-maquete-leg'},icone('rotate',13),'Gire a maquete');
-    return h('figure',{class:'jogo-maquete'},this.maqueteVista.el,leg);
+      !fechamento && graficoGestao(s),
+      section(null,
+        !fechamento && h('div',{class:'jogo-form'},h('label',{for:dias.id},'Fechamento',dias)),
+        h('p',{class:'resultado-dia'},h('span',{},'Resultado do dia'),valorMovimento(Math.abs(resultado),resultado >= 0 ? 'ganho' : 'gasto')),
+        h('div',{class:'jogo-indicadores'},dado('Vendeu',`${fechado.vendidas} ${fechado.vendidas === 1 ? 'garrafa' : 'garrafas'}`),dado('Entrou',reais(fechado.entradas)),dado('Saiu',reais(despesa)),dado('Caixa',reais(fechado.saldoFinal))),
+        fechamento && bt(`Abrir as portas às ${String(HORA_ABERTURA).padStart(2,'0')}:00`,() => this.ui.fecharModal(),{tipo:'jogo-principal','data-jogo-foco':'abrir-dia'})),
+      lista('Compras',fechado.saidas.filter(l => l.categoria === 'Compras'),l => valorMovimento(l.qtd,'gasto')),
+      lista('Outras despesas',fechado.saidas.filter(l => l.categoria !== 'Compras'),l => valorMovimento(l.qtd,'gasto')),
+      lista('Produção',fechado.producao,l => `${decimal.format(l.qtd)} ${l.categoria}`),
+      acumulado);
   }
 
   inicio(i) {
     const anterior = this.dados.slots[i];
-    const form = h('form',{class:'jogo-inicio'});
-    const nome = h('input',{id:'nome-vinicola',name:'nome',maxlength:48,placeholder:'Minha vinícola'});
-    const tipo = h('select',{id:'estilo-vinicola',name:'estilo'},...Object.entries(ESTILOS_VINICOLA).map(([id,d]) => h('option',{value:id},d.nome)));
-    form.append(h('p',{class:'jogo-espaco-label'},`Espaço ${i+1}`),h('h3',{},'Abra sua vinícola'),
-      anterior ? texto(`Ao começar, você substitui a partida ${anterior.jogo.nome} neste espaço.`) :
-        texto('O caixa básico já está instalado. Comece vendendo o vinho da casa e produza o primeiro lote com ajuda do tutorial.'),
-      h('div',{class:'jogo-estoque-inicial'},dado('Caixa',reais(CAIXA_INICIAL)),dado('Vinho',`${GARRAFAS_INICIAIS} garrafas`),dado('Uvas','48 kg')),
-      h('details',{class:'jogo-config-inicio'},h('summary',{},'Configurar partida'),
-        h('div',{class:'jogo-form'},h('label',{for:nome.id},'Nome da vinícola',nome),h('label',{for:tipo.id},'Primeiro vinho',tipo))),
-      h('div',{class:'jogo-acoes'},h('button',{type:'submit',class:'bt jogo-principal','data-jogo-foco':'comecar-partida'},
-        anterior ? 'Substituir e começar com tutorial' : 'Começar com tutorial'),
-        h('button',{type:'submit',value:'sem-tutorial',class:'bt'},anterior ? 'Substituir e começar sem tutorial' : 'Começar sem tutorial'),
-        bt('Voltar às partidas',() => this.irTab('saves',`novo-slot-${i}`))));
-    form.onsubmit = (event) => {
+    const nome = h('input',{id:'nome-vinicola',name:'nome',maxlength:48,placeholder:'Minha vinícola',autocomplete:'off','data-jogo-foco':'nome-vinicola'});
+    const tutorial = h('input',{type:'checkbox',name:'tutorial',checked:true});
+    const form = h('form',{class:'nova-vinicola'},
+      h('label',{for:nome.id},'Nome da vinícola',nome),
+      h('fieldset',{},h('legend',{},'Primeiro vinho'),...Object.entries(ESTILOS_VINICOLA).map(([id,d],k) => h('label',{class:'estilo-vinho'},
+        h('input',{type:'radio',name:'estilo',value:id,checked:k === 0}),h('i',{style:{'--vinho':`#${d.cor.toString(16).padStart(6,'0')}`},'aria-hidden':'true'}),d.nome))),
+      h('label',{class:'nova-tutorial'},tutorial,'Mostrar os primeiros passos'),
+      h('p',{class:'jogo-texto'},`Você começa com ${reais(CAIXA_INICIAL)}, ${GARRAFAS_INICIAIS} garrafas na loja e 48 kg de uvas.`),
+      anterior && h('p',{class:'nova-aviso',role:'note'},`Começar aqui apaga a partida ${anterior.jogo.nome}, no dia ${anterior.jogo.dia}.`),
+      h('div',{class:'jogo-acoes'},h('button',{type:'submit',class:'bt jogo-principal','data-jogo-foco':'comecar-partida'},anterior ? 'Apagar e começar' : 'Abrir a vinícola'),
+        this.temPartidas && bt('Ver partidas',() => this.irTab('saves',`novo-slot-${i}`))));
+    form.onsubmit = event => {
       event.preventDefault();
-      const jogo = novaVinicola(nome.value,tipo.value);
-      if (event.submitter?.value === 'sem-tutorial') jogo.tutorial = 'ignorado';
-      if (this.ativarSlot(i,jogo,this.dados.personagem)) this.focar(jogo.tutorial === 'ativo' ? 'tutorial' : 'nav-gestao');
+      const jogo = novaVinicola(nome.value,new FormData(form).get('estilo'));
+      if (!tutorial.checked) jogo.tutorial = 'ignorado';
+      this.ativarSlot(i,jogo,this.dados.personagem);
     };
-    return h('div',{class:'jogo-boas-vindas'},form,this.maquete());
+    return h('div',{},h('header',{class:'cine-pagina'},h('h3',{tabindex:-1,'data-jogo-foco':'nav-novo'},'Nova vinícola')),form);
   }
 
   alvoGuia(s) {
@@ -656,14 +653,9 @@ export class Jogo {
     return alvo && !alvo.disabled ? alvo : null;
   }
 
-  guia(s) {
+  passoDoGuia(s) {
     const ids = ['caixa','atendente','venda','prensa','lote'];
     const passo = passoInicial(s);
-    if (s.tutorial !== 'ativo' && !this.exibirGuiaCompleto) return h('div',{class:'jogo-guia-reabrir'},bt('Primeiros passos',() => {
-      if (s.tutorial === 'concluido') { this.exibirGuiaCompleto = true; this.render(); }
-      else this.acao(() => { s.tutorial = 'ativo'; });
-      this.focar('tutorial');
-    },{tipo:'mini','data-jogo-foco':'reabrir-guia'}));
     const localizar = (id, tab = this.tab) => this.irTab(tab,id);
     const equipamento = (id) => this.abrirCompras('equipamentos',EQUIPAMENTOS[id].setor,`equip-${id}`);
     const naLoja = this.vendasNoLocal();
@@ -674,48 +666,85 @@ export class Jogo {
         if (s.produto !== 'vinho') this.acao(() => { s.produto = 'vinho'; });
         return this.abrirCompras('insumos','todos','insumo-vinho');
       }
-      if (s.produto !== 'vinho') {
-        this.acao(() => { s.produto = 'vinho'; });
-        if (!cantinaPronta && !semTurnos) localizar('turno-cantina','gestao');
-        return;
-      }
+      if (s.produto !== 'vinho') { this.acao(() => { s.produto = 'vinho'; }); return; }
       if (cantinaPronta) this.visitar('cantina');
       else localizar('contratar-cantina','equipe');
     };
     const passos = {
-      caixa:['Equipe o caixa','Instale o caixa e leitor de códigos em Compras para abrir o mercado.','Localizar caixa',() => equipamento('caixa')],
-      atendente:['Organize o atendimento','Contrate um atendente do mercado ou reserve seu próprio turno. Os funcionários iniciam o trabalho automaticamente.',
-        'Ver equipe do mercado',() => localizar('contratar-mercado','equipe')],
-      venda:['Faça a primeira venda',s.fiscal.suspenso ? 'O mercado está interditado. Solicite uma reinspeção para voltar a vender.' : naLoja
-        ? 'Volte à cena e aguarde um cliente terminar a compra. Você também pode assumir o balcão.' : 'O atendente começa a vender assim que chega ao caixa. Você pode acompanhar a compra na loja.',
-        s.fiscal.suspenso ? 'Ver inspeção' : naLoja ? 'Voltar à loja' : 'Visitar loja',() => {
+      caixa:['Instale um caixa','Sem caixa a loja não abre. Compre o básico para começar a vender.','Ver o caixa',() => equipamento('caixa')],
+      atendente:['Contrate um atendente','Ele cuida do balcão sozinho. Se preferir economizar, reserve o seu próprio turno.','Escolher atendente',() => localizar('contratar-mercado','equipe')],
+      venda:['Faça a primeira venda',s.fiscal.suspenso ? 'O mercado está interditado. Peça uma reinspeção para voltar a vender.' : 'Volte à loja e espere um cliente chegar ao balcão.',
+        s.fiscal.suspenso ? 'Ver a inspeção' : 'Ir para a loja',() => {
           if (s.fiscal.suspenso) this.irTab('eventos');
           else if (naLoja) this.ui.fecharModal();
           else this.visitar('mercado');
         }],
-      prensa:['Equipe a cantina','Compre a prensa e o tanque de vinho para transformar as uvas em um lote.','Localizar prensa',() => equipamento('prensa')],
-      lote:['Prepare o primeiro lote',!s.materia.vinho ? 'Reponha as uvas. Para colher das mudas, você precisa de um kit de plantio e de um turno na plantação.'
-        : s.produto !== 'vinho' ? 'Selecione Vinho para preparar o primeiro lote com as uvas disponíveis.'
-          : cantinaPronta ? 'Acompanhe o preparo na cantina ou na seção Equipe em atividade. O relógio roda sozinho.'
-            : semTurnos ? 'Seus dois turnos já estão reservados. Você ainda pode contratar um operador para a cantina.'
-              : 'Contrate um operador na cantina ou reserve um turno na Visão geral.',
-        !s.materia.vinho ? 'Ver insumos' : s.produto !== 'vinho' ? 'Selecionar vinho'
-          : cantinaPronta ? 'Visitar cantina' : 'Ver equipe da cantina',proximoLote],
-      feito:['Você iniciou sua vinícola','As primeiras garrafas foram vendidas e o lote está em andamento. Quando estiver pronto para análise, use vidraria, reagentes e um turno no laboratório. Depois, compre a envasadora e as embalagens para engarrafar.',
-        'Concluir tutorial',() => { this.acao(() => { s.tutorial = 'concluido'; }); this.focar('reabrir-guia'); }],
-      concluido:['Próximos passos','Acompanhe o lote na Visão geral. Use Compras para equipar as próximas etapas, Equipe para delegar turnos e Loja para ajustar os preços.',
-        'Fechar guia',() => { this.exibirGuiaCompleto = false; this.render(); this.focar('reabrir-guia'); }],
+      prensa:['Compre a prensa','Com ela, a cantina transforma as uvas em vinho.','Ver a prensa',() => equipamento('prensa')],
+      lote:['Prepare o primeiro lote',!s.materia.vinho ? 'As uvas acabaram. Reponha para produzir.'
+        : s.produto !== 'vinho' ? 'Escolha Vinho para usar as uvas que você já tem.'
+          : cantinaPronta ? 'A cantina já tem quem trabalhe. Vá até lá acompanhar o preparo.' : 'Falta alguém na cantina. Contrate um operador ou reserve o seu turno na página Hoje.',
+        !s.materia.vinho ? 'Comprar uvas' : s.produto !== 'vinho' ? 'Escolher vinho' : cantinaPronta ? 'Ir para a cantina' : 'Escolher operador',proximoLote],
+      feito:['Sua vinícola está de pé','As primeiras garrafas saíram e o lote está em andamento. Quando ele fermentar, o laboratório analisa e a cantina engarrafa.',
+        'Concluir',() => { this.acao(() => { s.tutorial = 'concluido'; }); this.focar('nav-gestao'); }],
     };
-    const [titulo,instrucao,acao,clicar] = passos[passo];
-    const turnoMercado = passo === 'atendente' && bt('Reservar meu turno',() => this.acao(() => trabalhar(s,'mercado')),
-      {disabled:semTurnos});
-    const etapa = ids.indexOf(passo);
-    return h('section',{class:'jogo-guia','aria-labelledby':'jogo-guia-titulo'},
-      h('div',{class:'jogo-guia-info'},h('span',{},etapa >= 0 ? `Primeiros passos · ${etapa+1} de ${ids.length}` : 'Primeiros passos'),
-        etapa >= 0 && h('progress',{value:etapa,max:ids.length,'aria-label':`${etapa} de ${ids.length} passos concluídos`})),
-      h('h4',{id:'jogo-guia-titulo',tabindex:-1,'data-jogo-foco':'tutorial'},titulo),texto(instrucao),
-      h('div',{class:'jogo-acoes'},bt(acao,clicar,{tipo:'jogo-principal','data-jogo-foco':'tutorial-acao'}),turnoMercado,
-        s.tutorial === 'ativo' && bt('Pular tutorial',() => { this.acao(() => { s.tutorial = 'ignorado'; }); this.focar(this.tab === 'gestao' ? 'reabrir-guia' : `nav-${this.tab}`); },{tipo:'jogo-guia-sair'})));
+    const [titulo,instrucao,acao,ir] = passos[passo] ?? passos.feito, etapa = ids.indexOf(passo);
+    return {passo,titulo,instrucao,acao,ir,semTurnos,rotulo:etapa >= 0 ? `Primeiros passos, ${etapa+1} de ${ids.length}` : 'Primeiros passos',feitos:etapa >= 0 ? etapa : ids.length,total:ids.length};
+  }
+
+  pularTutorial(s) { this.acao(() => { s.tutorial = 'ignorado'; }); this.focar(`nav-${this.tab}`); }
+
+  /** O próximo passo em destaque: o tutorial, quando ativo, ou o que mais destrava a produção agora. */
+  destaque(s) {
+    if (s.tutorial === 'ativo') {
+      const g = this.passoDoGuia(s);
+      return h('section',{class:'hoje-passo','aria-labelledby':'destaque-titulo'},
+        h('p',{class:'hoje-passo-rotulo'},g.rotulo,h('span',{class:'hoje-passo-contas','aria-hidden':'true'},...Array.from({length:g.total},(_,i) => h('i',{'data-feito':String(i < g.feitos)})))),
+        h('h4',{id:'destaque-titulo',tabindex:-1,'data-jogo-foco':'tutorial'},g.titulo),h('p',{},g.instrucao),
+        h('div',{class:'jogo-acoes'},bt(g.acao,g.ir,{tipo:'jogo-principal','data-jogo-foco':'tutorial-acao'}),
+          g.passo === 'atendente' && bt('Eu atendo hoje',() => this.acao(() => trabalhar(s,'mercado')),{disabled:g.semTurnos}),
+          g.passo !== 'feito' && h('button',{type:'button',class:'elo',onclick:() => this.pularTutorial(s)},'Pular tutorial')));
+    }
+    const p = this.proximoPasso(s);
+    return h('section',{class:'hoje-passo','aria-labelledby':'destaque-titulo'},h('p',{class:'hoje-passo-rotulo'},p ? 'Próximo passo' : 'Tudo em ordem'),
+      h('h4',{id:'destaque-titulo'},p ? p.texto : 'A vinícola está andando sozinha.'),
+      h('div',{class:'jogo-acoes'},p ? bt(p.acao,p.ir,{tipo:'jogo-principal','data-jogo-foco':'proximo-passo'}) : bt('Voltar ao jogo',() => this.ui.fecharModal(),{tipo:'jogo-principal'}),
+        s.tutorial === 'ignorado' && h('button',{type:'button',class:'elo','data-jogo-foco':'reabrir-guia',onclick:() => { this.acao(() => { s.tutorial = 'ativo'; }); this.focar('tutorial'); }},'Ver primeiros passos')));
+  }
+
+  /** Nas outras páginas, o tutorial vira uma linha no topo. */
+  faixaGuia(s) {
+    const g = this.passoDoGuia(s), aqui = !!{caixa:this.tab === 'compras',atendente:this.tab === 'equipe',prensa:this.tab === 'compras'}[g.passo];
+    return h('section',{class:'faixa-guia','aria-label':g.rotulo},h('p',{tabindex:-1,'data-jogo-foco':'tutorial'},h('span',{},g.rotulo),h('strong',{},g.titulo)),
+      !aqui && bt(g.acao,g.ir,{tipo:'mini','data-jogo-foco':'tutorial-acao'}),
+      g.passo !== 'feito' && h('button',{type:'button',class:'elo',onclick:() => this.pularTutorial(s)},'Pular tutorial'));
+  }
+
+  proximoPasso(s) {
+    const receita = BEBIDAS[s.produto], eq = s.equipamentos;
+    const comprar = id => ['Comprar',() => this.abrirCompras('equipamentos',EQUIPAMENTOS[id].setor,`equip-${id}`)];
+    const repor = id => ['Repor',() => this.abrirCompras('insumos','todos',`insumo-${id}`)];
+    const parado = id => !s.equipe[id] && !s.turnos[id];
+    const cobrir = id => Object.values(s.turnos).filter(Boolean).length < 2 ? ['Assumir o turno',() => this.acao(() => trabalhar(s,id))]
+      : ['Contratar',() => this.irTab('equipe',`contratar-${id}`)];
+    const analise = s.fermentando.some(l => l.dia <= s.dia+1);
+    const [frase,[acao,ir] = []] = [
+      s.fiscal.suspenso && ['O mercado está interditado.',['Ver a inspeção',() => this.irTab('eventos')]],
+      !eq.caixa && ['Instale um caixa para vender o estoque.',comprar('caixa')],
+      s.paraAdega.length > 0 && !eq.barris && ['Há vinho esperando barris.',comprar('barris')],
+      s.paraAdega.length > 0 && parado('adega') && ['Há vinho para guardar, mas ninguém na adega.',cobrir('adega')],
+      s.pronto.length > 0 && !eq.envase && ['Há bebida pronta. Falta a envasadora.',comprar('envase')],
+      s.pronto.length > 0 && !s.suprimentos.embalagens && ['Há bebida pronta. Faltam embalagens.',repor('embalagens')],
+      s.pronto.length > 0 && parado('cantina') && ['Há bebida para engarrafar, mas ninguém na cantina.',cobrir('cantina')],
+      analise && !eq.vidraria && ['Um lote precisa de análise. Falta a vidraria.',comprar('vidraria')],
+      analise && !s.suprimentos.analises && ['Um lote precisa de análise. Faltam reagentes.',repor('analises')],
+      analise && parado('lab') && ['Um lote espera análise, mas ninguém está no laboratório.',cobrir('lab')],
+      !eq[receita.equipamento] && [`Equipe a cantina para produzir ${receita.nome.toLowerCase()}.`,comprar(receita.equipamento)],
+      s.produto === 'mista' && !capacidadeMistura(s) && ['Libere duas bebidas-base para fazer a mistura.',['Ver a receita',() => this.irTab('receitas')]],
+      s.produto !== 'mista' && !s.materia[s.produto] && [`Reponha ${receita.insumo.toLowerCase()} para produzir mais.`,repor(s.produto)],
+      !s.garrafas.some(g => g.qtd > 0) && ['As prateleiras estão vazias.',['Comprar no atacado',() => this.abrirCompras('atacado')]],
+      parado('mercado') && ['Ninguém está no balcão.',cobrir('mercado')],
+    ].find(Boolean) ?? [];
+    return frase ? {texto:frase,acao,ir} : null;
   }
 
   seletorProducao(s,id) {
@@ -723,64 +752,54 @@ export class Jogo {
       ...Object.entries(BEBIDAS).map(([id,b]) => h('option',{value:id,selected:s.produto === id},b.nome))));
   }
 
-  gestao(s,diarioAberto) {
-    const todosTurnos = Object.values(s.turnos).filter(Boolean).length >= 2;
-    const receita = BEBIDAS[s.produto], eq = s.equipamentos;
-    const mercado = cotarMercado(s);
-    const comprar = id => () => this.abrirCompras('equipamentos',EQUIPAMENTOS[id].setor,`equip-${id}`);
-    const repor = id => () => this.abrirCompras('insumos','todos',`insumo-${id}`);
-    const proximos = [
-      s.fiscal.suspenso && ['Mercado interditado','Ver inspeção',() => this.irTab('eventos')],
-      !eq.caixa && ['Instale o caixa para vender o estoque inicial.','Comprar caixa',comprar('caixa')],
-      s.paraAdega.length > 0 && (!eq.barris ? ['Há vinho esperando barris.','Ver barris',comprar('barris')]
-        : ['Há vinho pronto para guardar na adega.','Ver adega',() => this.irTab('adega')]),
-      s.pronto.length > 0 && (!eq.envase ? ['Há bebida pronta para engarrafar.','Ver envasadora',comprar('envase')]
-        : !s.suprimentos.embalagens ? ['Reponha as embalagens para engarrafar.','Ver embalagens',repor('embalagens')]
-          : ['Há bebida pronta para engarrafar.','Ver cantina',() => this.focar('setor-cantina')]),
-      s.fermentando.some(l => l.dia <= s.dia + 1) && (!eq.vidraria ? ['Há lotes prontos para análise.','Ver vidraria',comprar('vidraria')]
-        : !s.suprimentos.analises ? ['Reponha os reagentes para analisar os lotes.','Ver reagentes',repor('analises')]
-          : ['Há lotes para o próximo turno do laboratório.','Ver laboratório',() => this.focar('setor-lab')]),
-      !eq[receita.equipamento] && [`Equipe a cantina para produzir ${receita.nome.toLowerCase()}.`,'Ver equipamento',comprar(receita.equipamento)],
-      s.produto === 'mista' && !capacidadeMistura(s) && ['Libere na cantina as duas bebidas-base para misturar.','Ver mistura',() => this.irTab('receitas')],
-      s.produto !== 'mista' && !s.materia[s.produto] && [`Reponha ${receita.insumo.toLowerCase()} para produzir mais.`,'Ver insumos',repor(s.produto)],
-    ];
-    const proximo = proximos.find(Boolean);
-    const setores = Object.entries(SETORES).filter(([,setor])=>!setor.novo).map(([id, setor]) => {
-      const marcado = !!s.turnos[id];
-      const agendar = () => this.acao(() => trabalhar(s,id),'Você já reservou este turno ou atingiu dois turnos no dia.');
-      return h('article',{'data-setor':id,tabindex:-1,'data-jogo-foco':`setor-${id}`},h('div',{class:'jogo-setor-topo'},icone(ICONES[id],16),h('strong',{},setor.nome)),
-        h('span',{},`${s.equipe[id]} na equipe${marcado ? ' · Seu turno reservado' : ''}`),
-        h('div',{class:'jogo-acoes'},bt('Visitar',() => this.visitar(id),{'aria-label':`Visitar ${setor.nome.toLowerCase()}`}),
-          bt(marcado ? 'Reservado' : 'Assumir turno',agendar,{ disabled:marcado || todosTurnos, tipo:'mini',
-            'aria-label':`Assumir turno em ${setor.nome.toLowerCase()}`,'data-jogo-foco':`turno-${id}` })));
-    });
+  hoje(s) {
+    const usados = Object.values(s.turnos).filter(Boolean).length;
+    const receita = BEBIDAS[s.produto], mercado = cotarMercado(s), estoque = estoqueLoja(s);
+    const saldo = s.movimentoDia.entradas-s.movimentoDia.saidas.reduce((n,l) => n+l.qtd,0);
+    const lotes = s.fermentando.length+s.paraAdega.length+s.liberando.length+s.pronto.length;
+    const pendente = eventoGestaoPendente(s), inscricoes = agendaConcursos(s).filter(a => a.disponivel);
+    const aviso = (tom,frase,ir) => h('button',{type:'button',class:'aviso-linha',onclick:ir},icone(tom,17),h('span',{},frase),icone('chevRight',15));
+    const avisos = [
+      pendente && aviso('alert',`Decisão pendente: ${pendente.titulo}`,() => this.irTab('eventos')),
+      alertasDeMosto(s).length > 0 && aviso('flask','Um lote de vinho está com o mosto abaixo da faixa.',() => this.irTab('safras','alerta-mosto')),
+      inscricoes.length > 0 && aviso('award',`Inscrições abertas: ${inscricoes.map(a => a.nome).join(', ')}`,() => this.irTab('concursos')),
+    ].filter(Boolean);
+    const numero = (rotulo,valor,detalhe,ir) => h('button',{type:'button',class:'numero',onclick:ir},h('span',{},rotulo),h('strong',{},valor),h('small',{},detalhe));
+    const aqui = this.app.local === 'mercado' ? this.app.estacao?.mercado.setor() : null, lugar = NESTE_LUGAR[aqui];
     const insumo = s.produto === 'mista' ? capacidadeMistura(s) : s.materia[s.produto];
-    const fases = [['grape',receita.insumo,`${decimal.format(insumo)} ${s.produto === 'mista' ? 'L' : 'un.'}`,insumo],['factory','Preparo e análise',L(s.fermentando),s.fermentando.length],
-      ['barrel','Adega',L([...s.paraAdega,...s.liberando]),s.paraAdega.length+s.liberando.length],['bottle','Pronto para envase',L(s.pronto),s.pronto.length],['market','Mercado',`${mercado.estoque} garrafas`,mercado.estoque]];
-    const mostos=alertasDeMosto(s);
-    const pendente=eventoGestaoPendente(s), inscricoes=agendaConcursos(s).filter(a=>a.disponivel);
-    return h('div',{class:'jogo-pilha'},
-      painelGestaoRapida(this,s),
-      mostos.length>0&&section('Alerta do laboratório',texto('Um lote de vinho está com o mosto abaixo da faixa simulada.'),bt('Ver lote e opções',()=>this.irTab('safras','alerta-mosto'))),
-      inscricoes.length>0&&section('Inscrições abertas hoje',texto(inscricoes.map(a=>a.nome).join(' · ')),bt('Ver concursos',()=>this.irTab('concursos'))),
-      pendente && section('Decisão pendente',texto(pendente.titulo),bt('Ver as duas opções',()=>this.irTab('eventos'))),
-      section('Estoque e produção' ,h('div',{class:'jogo-filtros'},this.seletorProducao(s,'jogo-produto'),bt('Editar receita',() => this.irTab('receitas')),bt('Acompanhar safras',()=>this.irTab('safras'))),
-        h('ol',{class:'jogo-fluxo'},...fases.map(([ic,titulo,quantidade,ativo]) => h('li',{class:ativo ? 'com-estoque' : ''},
-        icone(ic,19),h('span',{},titulo),h('strong',{},quantidade)))),
-        proximo && s.tutorial !== 'ativo' && h('div',{class:'jogo-proximo'},texto(proximo[0]),bt(proximo[1],proximo[2],{tipo:'mini'}))),
-      section('Visitas e turnos',
-        h('div',{class:'jogo-setores'},...setores)),
-      section('Fábrica, praça e farmácia',
-        texto('Cultive ingredientes, fabrique alimentos e licores e reponha a vitrine da praça.'),
-        h('div',{class:'jogo-acoes'},bt('Visitar fábrica',() => this.visitar('fabrica')),
-          bt('Visitar praça de alimentação',() => this.visitar('praca')),
-          bt('Visitar farmácia',() => this.visitar('farmacia')))),
-      s.entregas.some(e => !e.entregue) && section('Entregas em trânsito',h('ul',{class:'jogo-diario'},...s.entregas.filter(e => !e.entregue).map(e =>
-        h('li',{},`${e.nome} · ${TIPOS_CARGA[e.tipo]} · ${SETORES_MAPA[e.origem].nome} → ${SETORES_MAPA[e.destino].nome}`)))),
-      Object.values(s.equipe).some(Boolean) && h('details',{class:'jogo-card jogo-diario-card'},h('summary',{},'Equipe em atividade'),h('div',{class:'jogo-equipe-ao-vivo'},
-        ...Object.entries(s.funcionarios).flatMap(([id,pessoas]) => pessoas.map(pessoa => h('article',{},
-          miniaturaFuncionario(pessoa,id),h('strong',{},pessoa.nome),h('small',{},SETORES[id].nome),this.linhaAtividade(s,id,pessoa)))))),
-      h('details',{class:'jogo-card jogo-diario-card',open:diarioAberto},h('summary',{},'Diário da vinícola'),h('ul',{class:'jogo-diario'},...s.diario.map(x => h('li',{},x)))));
+    const fases = [[receita.insumo,`${decimal.format(insumo)} ${s.produto === 'mista' ? 'L' : 'un.'}`,insumo],['Preparo e análise',L(s.fermentando),s.fermentando.length],
+      ['Adega',L([...s.paraAdega,...s.liberando]),s.paraAdega.length+s.liberando.length],['Para engarrafar',L(s.pronto),s.pronto.length],['Na loja',`${mercado.estoque} garrafas`,mercado.estoque]];
+    const entregas = s.entregas.filter(e => !e.entregue), pessoas = Object.entries(s.funcionarios).flatMap(([id,lista]) => lista.map(p => [id,p]));
+    const agenda = [['relatorios','Relatórios',s.relatorios.length ? `Último fechamento no dia ${s.relatorios[0].dia}` : 'O primeiro sai no fim do dia'],
+      ['eventos','Avaliações e inspeções',`Próxima inspeção no dia ${s.fiscal.proxima}`],
+      ['concursos','Concursos',inscricoes.length ? 'Inscrições abertas' : 'Ver a agenda'],['salao','Salão de festas',s.salaoFestas?.ativo ? 'Festa em andamento' : 'Alugue para uma festa']];
+    return h('div',{class:'hoje'},
+      this.destaque(s),
+      avisos.length > 0 && h('div',{class:'avisos'},...avisos),
+      h('div',{class:'numeros'},
+        numero('Saldo de hoje',reais(saldo),saldo > 0 ? 'entrou mais do que saiu' : saldo < 0 ? 'saiu mais do que entrou' : 'nada de mais até agora',() => this.irTab('relatorios')),
+        numero('Estoque da loja',decimal.format(estoque.estoque),`de ${decimal.format(estoque.capacidade)} garrafas`,() => this.irTab('estrutura')),
+        numero('Produção',decimal.format(lotes),lotes === 1 ? 'lote em andamento' : 'lotes em andamento',() => this.irTab('safras')),
+        numero('Reputação',decimal.format(Math.max(0,Math.min(5,s.reputacao/20))),'de 5 estrelas',() => this.irTab('eventos'))),
+      lugar && h('p',{class:'capitulo-extras'},`Você está em ${SETORES_MAPA[aqui].nome}: `,...lugar.atalhos.map(([nome,tab,categoria,setor]) =>
+        h('button',{type:'button',class:'elo',onclick:() => tab === 'compras' ? this.abrirCompras(categoria,setor) : this.irTab(tab)},nome))),
+      h('section',{class:'hoje-bloco'},h('div',{class:'hoje-topo'},h('h4',{},'Da terra ao copo'),this.seletorProducao(s,'jogo-produto')),
+        h('ol',{class:'jogo-fluxo'},...fases.map(([titulo,quantidade,ativo]) => h('li',{class:ativo ? 'com-estoque' : ''},h('span',{},titulo),h('strong',{},quantidade))))),
+      h('section',{class:'hoje-bloco'},h('div',{class:'hoje-topo'},h('h4',{},'Onde você trabalha hoje'),h('p',{},`${usados} de 2 turnos`)),
+        h('div',{class:'turnos'},...Object.entries(SETORES).filter(([,setor]) => !setor.novo).map(([id,setor]) => {
+          const meu = !!s.turnos[id], n = s.equipe[id];
+          return h('button',{type:'button',class:'turno','aria-pressed':String(meu),disabled:!meu && usados >= 2,'data-jogo-foco':`turno-${id}`,
+            onclick:() => meu ? toast('Este turno já está reservado para hoje.') : this.acao(() => trabalhar(s,id),'Você já reservou dois turnos hoje.')},
+          icone(meu ? 'check' : ICONES[id],17),h('span',{},setor.nome),h('small',{},meu ? 'Seu turno' : n ? `${n} na equipe` : 'Sem equipe'));
+        }))),
+      h('section',{class:'hoje-bloco'},h('h4',{},'Agenda'),h('ul',{class:'agenda'},...agenda.map(([id,nome,situacao]) => h('li',{},
+        h('button',{type:'button','data-jogo-foco':`abrir-${id}`,onclick:() => this.irTab(id)},h('strong',{},nome),h('span',{},situacao)))))),
+      entregas.length > 0 && h('details',{class:'jogo-card jogo-diario-card','data-manter':'entregas'},h('summary',{},'Entregas a caminho',h('span',{},entregas.length)),
+        h('ul',{class:'jogo-diario'},...entregas.map(e => h('li',{},`${e.nome}: ${TIPOS_CARGA[e.tipo]}, de ${SETORES_MAPA[e.origem].nome} para ${SETORES_MAPA[e.destino].nome}`)))),
+      pessoas.length > 0 && h('details',{class:'jogo-card jogo-diario-card','data-manter':'atividade'},h('summary',{},'O que a equipe está fazendo',h('span',{},pessoas.length)),
+        h('div',{class:'jogo-equipe-ao-vivo'},...pessoas.map(([id,pessoa]) => h('article',{},
+          miniaturaFuncionario(pessoa,id),h('strong',{},pessoa.nome),h('small',{},SETORES[id].nome),this.linhaAtividade(s,id,pessoa))))),
+      h('details',{class:'jogo-card jogo-diario-card','data-manter':'diario'},h('summary',{},'Diário da vinícola'),h('ul',{class:'jogo-diario'},...s.diario.map(x => h('li',{},x)))));
   }
 
   equipe(s) {
@@ -790,7 +809,7 @@ export class Jogo {
       this.render(); this.focar('filtro-equipe');
     }},h('option',{value:'todos',selected:area === 'todos'},'Todas as áreas'),
     ...Object.entries(SETORES).map(([id,setor]) => h('option',{value:id,selected:area === id},setor.nome)));
-    return section(tituloMenu('Equipe e treinamento','contratar','people'),h('div',{class:'jogo-filtros'},h('label',{for:seletor.id},'Área',seletor)),
+    return section('Equipe e treinamento',h('div',{class:'jogo-filtros'},h('label',{for:seletor.id},'Área',seletor)),
       ...Object.entries(SETORES).filter(([id]) => area === 'todos' || area === id).map(([id,setor]) => h('div',{class:'jogo-funcionarios'},h('div',{class:'jogo-linha'},
         h('div',{},h('strong',{class:'menu-rotulo-icone'},rotuloIcone(setor.nome,ICONES[id]??'people')),h('p',{},`${setor.cargo} · ${s.equipe[id]}/4 · ${reais(diariaFuncionario(s,id))}/dia por pessoa`)),
         bt(rotuloIcone(`Contratar · ${reais(setor.entrada)}`,'people'),ev => this.acao(() => contratar(s,id),'Saldo ou vagas insuficientes.',ev.currentTarget),{disabled:s.equipe[id]>=4 || s.caixa < setor.entrada,
@@ -946,7 +965,6 @@ export class Jogo {
   eventos(s) {
     return h('div',{class:'jogo-pilha'},
       painelEventosGestao(this,s),
-      section('Circuito dos produtores',texto('Dispute concursos com etapas práticas e julgamento.'),bt('Ver agenda de concursos',()=>this.irTab('concursos'))),
       section('Vigilância sanitária',h('div',{class:'jogo-indicadores'},dado('Nota sanitária',`${resumoHigiene(s).notaVistoria}%`, 'Menor nota entre os setores'),
         dado('Próxima inspeção',`Dia ${s.fiscal.proxima}`),dado('Operação',s.fiscal.suspenso ? 'Interditada' : 'Liberada')),
         texto('A vistoria é fictícia e considera as condições dos setores. Reincidências ou faltas graves podem gerar multa e interdição dentro do jogo.'),
@@ -959,28 +977,23 @@ export class Jogo {
   }
 
   mercado(s) {
-    const { disponivel } = cotarMercado(s);
-    const capacidade = estoqueLoja(s);
-    const ala = AMPLIACOES_MERCADO[s.ampliacaoMercado];
-    const proxima = AMPLIACOES_MERCADO[s.ampliacaoMercado+1];
+    const {disponivel} = cotarMercado(s), capacidade = estoqueLoja(s);
     return h('div',{class:'jogo-pilha'},
-      section(tituloMenu('Balcão de vendas','mercado','market'),h('div',{class:'jogo-indicadores'},dado('Estoque total',capacidade.estoque+' / '+capacidade.capacidade+' garrafas'),
-        dado('Em exposição',capacidade.emExposicao+' / '+capacidade.exposicao+' garrafas'),dado('Procura restante',disponivel+' garrafas'),notaLoja(s.reputacao)),
-        h('div',{class:'jogo-acoes jogo-acoes-adega'},bt(rotuloIcone('Entrar no mercado','market'),() => this.visitar('mercado'),{tipo:'jogo-principal'}),
-          bt(rotuloIcone('Gerir prateleiras e caixas','layers'),() => this.irTab('estrutura')),bt(rotuloIcone('Divulgar a loja','flag'),() => this.irTab('campanhas')),
-          bt(rotuloIcone('Decorar loja','bulb'),() => this.abrirCompras('decoracao')),
-          !s.equipamentos.caixa && bt('Comprar caixa',() => this.abrirCompras('equipamentos','mercado','equip-caixa')),
-          s.fiscal.suspenso && bt('Ver interdição',() => this.irTab('eventos'))),
-        s.fiscal.suspenso && texto('As vendas estão suspensas até a reinspeção.')),
+      (s.fiscal.suspenso || !s.equipamentos.caixa) && section(s.fiscal.suspenso ? 'As vendas estão suspensas' : 'A loja está sem caixa',
+        texto(s.fiscal.suspenso ? 'O mercado só reabre depois de uma reinspeção.' : 'Instale um caixa para abrir as portas.'),
+        s.fiscal.suspenso ? bt('Ver a inspeção',() => this.irTab('eventos'),{tipo:'jogo-principal'}) : bt('Comprar caixa',() => this.abrirCompras('equipamentos','mercado','equip-caixa'),{tipo:'jogo-principal'})),
       this.precosMercado(s),
-      section('Ampliação da loja',h('div',{class:'jogo-linha'},
-        h('div',{},h('strong',{},`${ala.nome} · ${ala.area} m²`),h('p',{},proxima
-          ? `Próxima ampliação: ${proxima.nome}. Abre mais ${proxima.area-ala.area} m² e acrescenta prateleiras e espaço para clientes.`
-          : 'O salão de vinhos e a galeria já estão abertos.')),
-        proxima && bt(`Ampliar · ${reais(proxima.custo)}`,() => this.acao(() => ampliarMercado(s)),
-          {tipo:'jogo-principal',disabled:s.caixa < proxima.custo,'aria-label':'Ampliar mercado','data-jogo-foco':'ampliar-mercado'}))),
-      h('details',{class:'jogo-card jogo-diario-card'},h('summary',{},'Balanço acumulado'),
-        h('div',{class:'jogo-indicadores'},dado('Receita',valorMovimento(s.receita,'ganho')),dado('Despesa',valorMovimento(s.despesa,'gasto')),dado('Vendas',`${s.vendidas} garrafas`))));
+      section('Movimento',h('div',{class:'jogo-indicadores'},dado('Procura restante hoje',disponivel+' garrafas'),dado('Em exposição',capacidade.emExposicao+' de '+capacidade.exposicao),
+        dado('Estoque total',capacidade.estoque+' de '+capacidade.capacidade),notaLoja(s.reputacao))));
+  }
+
+  ampliacao(s) {
+    const ala = AMPLIACOES_MERCADO[s.ampliacaoMercado], proxima = AMPLIACOES_MERCADO[s.ampliacaoMercado+1];
+    return section('Tamanho da loja',h('div',{class:'jogo-linha'},
+      h('div',{},h('strong',{},`${ala.nome}, ${ala.area} m²`),h('p',{},proxima
+        ? `A próxima ala é ${proxima.nome}: mais ${proxima.area-ala.area} m² de prateleiras e espaço para clientes.` : 'Todas as alas já estão abertas.')),
+      proxima && bt(`Ampliar · ${reais(proxima.custo)}`,() => this.acao(() => ampliarMercado(s)),
+        {tipo:'jogo-principal',disabled:s.caixa < proxima.custo,'aria-label':'Ampliar mercado','data-jogo-foco':'ampliar-mercado'})));
   }
 
   precosMercado(s) {
@@ -1074,7 +1087,7 @@ export class Jogo {
     const nome = lote => `${lote.nomeSafra || lote.variante || GARRAFAS_VINHO[lote.garrafa]?.nome}${lote.safra ? ` · Safra do dia ${lote.safra}` : ''}`;
     const vinhos = s.garrafas.filter(l => l.bebida === 'vinho');
     const selecao = h('select',{id:'jogo-safra-degustacao'},...vinhos.map(l => h('option',{value:chaveGarrafas(l)},`${nome(l)} · ${l.qtd} un.`)));
-    return h('div',{class:'jogo-pilha'},section(tituloMenu('Mesa de degustação','degustacao','wineGlass'),texto('Separe uma garrafa do estoque para servir oito amostras. A mesa comporta até três vinhos.'),
+    return h('div',{class:'jogo-pilha'},section('Mesa de degustação',texto('Separe uma garrafa do estoque para servir oito amostras. A mesa comporta até três vinhos.'),
       vinhos.length ? h('div',{class:'jogo-form'},h('label',{for:selecao.id},'Vinho para degustação',selecao),
         bt(rotuloIcone('Colocar amostras','wineGlass'),() => this.acao(() => prepararAmostrasMesa(s,selecao.value),'Confira as garrafas de vinho e o espaço disponível na mesa.')))
         : texto('Nenhum vinho disponível no estoque da loja.')),
@@ -1086,7 +1099,7 @@ export class Jogo {
 
   terminal(s) {
     const mercado = this.app.estacao?.mercado;
-    return h('div',{class:'jogo-pilha'},section(tituloMenu('Computador do caixa','terminal','register'),
+    return h('div',{class:'jogo-pilha'},section('Computador do caixa',
       h('div',{class:'jogo-indicadores'},dado('Vendas hoje',s.movimentoDia.vendidas),dado('Ganhos hoje',valorMovimento(s.movimentoDia.entradas,'ganho')),
         dado('Estoque à venda',`${cotarMercado(s).estoque} garrafas`)),
       texto(mercadoAberto(s) ? mercado?.manual ? 'Balcão sob sua responsabilidade.' : 'Atendimento automático.' : 'Mercado fechado.'),
@@ -1122,8 +1135,10 @@ export class Jogo {
   }
 
   atualizarAtividadeMercado(resumo) {
-    textoHud(this.atividadeMercado,resumo);
-    if(this.atividadeMercado.hidden!==!resumo)this.atividadeMercado.hidden=!resumo;
+    if (this.atividade === resumo) return;
+    this.atividade = resumo;
+    const mercado = this.app.local === 'mercado' && this.app.estacao?.mercado;
+    if (mercado && !mercado.manual && !this.dados.atual?.salaoFestas?.ativo && mercado.setor() === 'mercado') this.hud.legenda(resumo);
   }
 
   configurarVinho(s) {
@@ -1205,7 +1220,7 @@ export class Jogo {
     mostrarCampos();
     mudarVista(this.vistaPersonagem);
     return h('div',{class:'jogo-personagem'},h('section',{class:'jogo-card avatar-previa'},h('h3',{},'Seu personagem'),vista.el,alternarVista,
-      texto('Arraste para girar ou use as setas no teclado.'),bt('Explorar laboratório',() => this.abrirExploracao(),{tipo:'jogo-principal'})),
+      texto('Arraste para girar ou use as setas no teclado.')),
       section('Aparência',h('div',{class:'avatar-identidade'},h('label',{for:nome.id},'Nome',nome),
         bt('Sortear aparência',() => {
           this.ajustarPersonagem(Object.fromEntries(Object.entries(OPCOES_PERSONAGEM).map(([id,opcoes]) => [id,Math.floor(Math.random()*opcoes.length)])));
@@ -1216,26 +1231,25 @@ export class Jogo {
 
   partidas() {
     const {atual,slotAtual,slots,legado} = this.dados;
-    const espacos = slots.map((slot,i) => {
-      const emJogo = i === slotAtual;
-      const data = slot?.data && new Date(slot.data);
-      return h('article',{class:'jogo-espaco-save'},
-        h('header',{},h('span',{class:'jogo-espaco-label'},`Espaço ${i+1}`),emJogo && h('small',{},'Partida atual')),
-        h('h4',{},slot?.jogo.nome ?? 'Vazio'),
-        slot && h('p',{},`Dia ${slot.jogo.dia} · ${reais(slot.jogo.caixa)}`),
-        data && Number.isFinite(data.getTime()) && h('time',{datetime:data.toISOString()},`Salvo em ${dataSave.format(data)}`),
-        h('div',{class:'jogo-acoes'},
-          slot && bt(emJogo ? 'Continuar' : 'Carregar',() => emJogo ? this.ui.fecharModal() : this.carregarSlot(i),
-            {tipo:'jogo-principal','aria-label':`${emJogo ? 'Continuar' : 'Carregar'} partida do espaço ${i+1}`}),
-          bt('Novo jogo',() => { this.slotNovo = i; this.irTab('novo','comecar-partida'); },
-            {tipo:slot ? '' : 'jogo-principal','data-jogo-foco':`novo-slot-${i}`,'aria-label':`Novo jogo no espaço ${i+1}`}),
-          atual && !emJogo && bt('Salvar cópia',() => this.salvarSlot(i),{'aria-label':`Salvar cópia no espaço ${i+1}`})));
+    const novo = i => { this.slotNovo = i; this.irTab('novo','nome-vinicola'); };
+    const livre = slots.findIndex(slot => !slot);
+    const linhas = slots.map((slot,i) => {
+      if (!slot && i !== livre) return null; // um espaço livre por vez basta
+      const emJogo = !!atual && i === slotAtual, data = slot?.data && new Date(slot.data), jogo = emJogo ? atual : slot?.jogo;
+      if (!slot) return h('li',{class:'partida vazia'},
+        h('button',{type:'button',class:'partida-abrir','data-jogo-foco':`novo-slot-${i}`,onclick:() => novo(i)},h('strong',{},'Nova vinícola'),h('span',{},'Comece do zero')),
+        atual && bt('Copiar a partida atual para cá',() => this.salvarSlot(i),{tipo:'mini'}));
+      return h('li',{class:'partida'},
+        h('button',{type:'button',class:'partida-abrir',onclick:() => emJogo ? this.ui.fecharModal() : this.carregarSlot(i),'aria-label':`${emJogo ? 'Continuar' : 'Carregar'} ${jogo.nome}, dia ${jogo.dia}`},
+          h('strong',{},jogo.nome),h('span',{},`Dia ${jogo.dia} · ${reais(jogo.caixa)}`),
+          h('small',{},emJogo ? 'Partida atual' : data && Number.isFinite(data.getTime()) ? h('time',{datetime:data.toISOString()},`Salva em ${dataSave.format(data)}`) : '')),
+        h('div',{class:'jogo-acoes'},bt('Recomeçar',() => novo(i),{tipo:'mini','data-jogo-foco':`novo-slot-${i}`,'aria-label':`Recomeçar no lugar de ${jogo.nome}`}),
+          atual && !emJogo && bt('Copiar para cá',() => this.salvarSlot(i),{tipo:'mini','aria-label':`Copiar a partida atual por cima de ${jogo.nome}`})));
     });
-    return h('div',{class:'jogo-pilha'},section('Escolha uma partida',
-      texto('Carregue uma partida ou comece um novo jogo. O progresso é salvo automaticamente no espaço escolhido.'),
-      h('div',{class:'jogo-espacos-save'},...espacos)),
-    legado && section('Salvamento automático anterior',texto(`Recupere ${legado.jogo.nome} substituindo um dos espaços.`),
-      h('div',{class:'jogo-acoes'},...slots.map((_,i) => bt(`Recuperar no espaço ${i+1}`,() => this.recuperarSlot(i))))));
+    return h('div',{},h('ul',{class:'partidas'},...linhas.filter(Boolean)),
+      h('p',{class:'capitulo-extras'},'O jogo salva sozinho. ',!atual && h('button',{type:'button',class:'elo','data-jogo-foco':'abrir-personagem',onclick:() => this.irTab('personagem')},'Personalizar personagem')),
+      legado && section('Partida antiga encontrada',texto(`Recupere ${legado.jogo.nome} em um dos espaços.`),
+        h('div',{class:'jogo-acoes'},...slots.map((_,i) => bt(`Recuperar no espaço ${i+1}`,() => this.recuperarSlot(i))))));
   }
 
   confirmarSlot(i,descricao,confirmar) {
@@ -1261,7 +1275,7 @@ export class Jogo {
 
   carregarSlot(i) {
     const slot = this.dados.slots[i];
-    if (slot && this.ativarSlot(i,progressoValido(slot.jogo),slot.personagem)) toast(`Partida do espaço ${i+1} carregada.`);
+    if (slot && !this.ativarSlot(i,progressoValido(slot.jogo),slot.personagem)) toast('Não foi possível abrir esta partida.');
   }
 
   recuperarSlot(i) {
@@ -1284,20 +1298,14 @@ export class Jogo {
     this.filtroEquipe = 'todos';
     this.bebidaPreco = null;
     this.painelAdega = 'lotes';
-    this.exibirGuiaCompleto = false;
     this.diaRelatorio = null;
     this.feedbackConcurso=null;
     this.eventoPausado=null;
-    this.abrir('gestao');
+    this.ultimoHudVisita=null;
+    this.hud.reiniciar();
+    this.ativo=true;
+    this.visitar('mercado');
     return true;
-  }
-
-  async abrirExploracao() {
-    this.ui.fecharModal(true);
-    await this.ui.abrirLab();
-    if (this.app.local !== 'lab') return;
-    this.ui.abaMovel('cena');
-    this.app.lab3d?.explorador?.alternar(true);
   }
 
   async visitar(id) {
@@ -1310,7 +1318,10 @@ export class Jogo {
       if (this.campusPausado) this.voltarCampus();
       if (app.local !== 'mercado') {
         const s = this.dados.atual;
-        app.emitir('carregandoLab',{texto:'Montando o mapa da vinícola…'});
+        app.emitir('carregandoLab',{titulo:s.nome,texto:'Abrindo as portas da vinícola…',dica:'E interage com o que está à sua frente. M abre o mapa. Esc abre o menu.'});
+        // Deixa a cartela ser pintada antes do trabalho pesado.
+        await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        if (!this.ativo) return;
         const [{montarMercado},laboratorio] = await Promise.all([import('../estacoes/mercado_vinicola.js'),app.prepararLab()]);
         if (!this.ativo) return;
         if (!this.origem) this.iniciarVisita();
@@ -1326,14 +1337,27 @@ export class Jogo {
         app.motor.montarEstacao(app.estacao,false);
         app.emitir('local');
         app.estacao.explorador.alternar(true);
-      } else app.estacao.mercado.irPara(id);
-      this.ui.abaMovel('cena');
-      this.renderVisita();
+        this.ui.abaMovel('cena');
+        this.renderVisita();
+        if (!this.viuControles) {
+          this.viuControles = true;
+          setTimeout(() => { this.dicaControles.hidden = false; },3700);
+          setTimeout(() => { this.dicaControles.hidden = true; },14000);
+        }
+        cartela(s.nome,this.horaJogo());
+      } else {
+        await corte(() => {
+          app.estacao.mercado.irPara(id);
+          this.ui.abaMovel('cena');
+          this.renderVisita();
+        });
+        cartela(SETORES_MAPA[id].nome,this.horaJogo());
+      }
     } catch (erro) {
       console.error(erro);
       this.encerrarVisita(false);
       this.abrir('gestao');
-      toast('Não foi possível abrir o mapa da vinícola.');
+      toast('Não foi possível abrir a vinícola em 3D. O menu continua funcionando.');
     } finally {
       app.emitir('carregandoLab');
       this.entrando = false;
@@ -1384,109 +1408,64 @@ export class Jogo {
     app.lab.selecionar(null);
   }
 
-  atualizarHoraHud() {
-    const s=this.dados.atual;
-    if(this.hudRelogio&&s)textoHud(this.hudRelogio,this.horaJogo());
-    if(!this.hudTempo||!s)return;
-    const clima=climaDaFazenda(s),chave=chaveIconeTempo(clima);
-    if(this.chaveTempoHud!==chave){
-      this.chaveTempoHud=chave;
-      this.hudTempo.replaceChildren(...[iconeTempo(clima,{compacto:true})].filter(Boolean));
+  /** O que a tecla E faz aqui e o que mais cabe na tela. */
+  acaoDoLugar(s,mercado,id) {
+    const parado = !!s.concursos?.ativo || !!s.salaoFestas?.ativo, usar = nome => [nome,() => mercado.usar()];
+    if (s.salaoFestas?.ativo) return {legenda:this.textoFesta(s)};
+    if (id === 'mercado' && mercado.manual) {
+      const p = mercado.pedido, grupo = p?.visita?.companhia?.length;
+      return {
+        legenda:p ? [`${p.nome} pediu ${p.qtd} de ${BEBIDAS[p.bebida].nome.toLowerCase()}${p.envelhecido ? ' envelhecido' : ''}.`,p.saudacao,p.afinidade?.texto,grupo > 0 && `Grupo de ${grupo+1} pessoas.`].filter(Boolean).join(' ') : 'Esperando o próximo cliente.',
+        usar:p && !parado && ['Concluir a venda',() => mercado.concluir()],outros:[['Deixar o balcão',() => mercado.liberarBalcao()]],
+      };
     }
+    if (id === 'mercado') {
+      const balcao = mercado.proximoBalcao();
+      return {legenda:this.atividade,
+        usar:balcao && usar(mercadoAberto(s) ? 'Atender no balcão' : s.fiscal.suspenso ? 'Ver a inspeção' : 'Fazer compras'),
+        outros:balcao && s.equipamentos.caixa > 0 ? [['Computador do caixa',() => this.abrir('terminal')]] : []};
+    }
+    if (id === 'praca') {
+      const venda = ultimaVendaPraca(s);
+      return {usar:usar(NESTE_LUGAR.praca.usar),legenda:venda && s.tempo-venda.tempo < 25 ? `Última compra: ${PRODUTOS_FERMENTADOS[venda.produto].nome}.` : ''};
+    }
+    const outros = [];
+    if (id === 'lab') outros.push(['Bancada completa',() => this.abrirBancadaCompleta()]);
+    if (id === 'adega' && !s.turnos.adega) outros.push(['Assumir o turno',() => this.acao(() => trabalhar(s,'adega')),Object.values(s.turnos).filter(Boolean).length >= 2]);
+    return {usar:NESTE_LUGAR[id]?.usar && usar(NESTE_LUGAR[id].usar),outros};
+  }
+
+  objetivo(s) {
+    const noMenu = ir => () => { this.abrir('gestao'); ir(); };
+    const pendente = eventoGestaoPendente(s);
+    if (pendente) return {aviso:true,rotulo:'Decisão pendente',texto:pendente.titulo,ir:() => this.abrir('eventos')};
+    if (s.concursos?.ativo) return {aviso:true,rotulo:'Concurso em andamento',texto:'O relógio espera a prova terminar.',ir:() => this.abrir('concursos')};
+    if (s.tutorial === 'ativo') {
+      const g = this.passoDoGuia(s);
+      return {rotulo:g.rotulo,texto:g.titulo,ir:['venda','feito'].includes(g.passo) ? () => this.abrir('gestao') : noMenu(g.ir)};
+    }
+    const p = this.proximoPasso(s);
+    return p && {aviso:s.fiscal.suspenso,rotulo:'Próximo passo',texto:p.texto,ir:noMenu(p.ir)};
   }
 
   renderVisita() {
     // A bancada tem seus próprios controles; não redesenhe o pavilhão 3D atrás dela a cada entrega.
     if (!(this.menuAberto&&this.tab==='concursos')) this.app.motor.invalidarQuadroMenu();
-    const s = this.dados.atual;
+    const s = this.dados.atual, {hud} = this;
     const mercado = this.app.local === 'mercado' && this.app.estacao?.mercado;
-    this.hud.classList.toggle('jogo-hud-lab',this.app.local === 'lab');
     this.controlesMercado.hidden = !mercado;
-    if (mercado) {
-      this.hud.hidden = false;
-      mercado.sincronizar();
-      const id = mercado.setor();
-      const setorHigiene=HIGIENE_VISITA[id];
-      const limpezaLocal=setorHigiene&&estadoHigieneSetor(s,setorHigiene);
-      const turno = !!s.turnos[id];
-      const estoque=id==='mercado'?s.garrafas.reduce((n,g)=>n+g.qtd,0):0;
-      const vendaPraca = id === 'praca' ? ultimaVendaPraca(s) : null;
-      const vendaVisivel=vendaPraca&&s.tempo-vendaPraca.tempo<25?vendaPraca:null;
-      const pertoBalcao=mercado.proximoBalcao(),aberto=pertoBalcao&&mercadoAberto(s);
-      const pedido=mercado.pedido,evento=!!eventoGestaoPendente(s),festa=s.salaoFestas?.ativo;
-      const semTurnos=Object.values(s.turnos).filter(Boolean).length>=2;
-      const estado=[mercado,s,id,turno,estoque,s.nome,!!s.fiscal.suspenso,!!posicaoBalcao(s).guardado,
-        !!s.concursos?.ativo,!!festa,vendaVisivel?.id,vendaVisivel?.produto,evento,s.equipamentos.caixa,
-        s.ampliacaoMercado,s.decoracoes.degustacao,pertoBalcao,aberto,mercado.manual,!!pedido,pedido?.qtd,
-        pedido?.bebida,pedido?.nome,pedido?.envelhecido,pedido?.saudacao,pedido?.afinidade?.texto,
-        pedido?.visita?.tipo,pedido?.visita?.companhia?.length,semTurnos,this.app.estacao.explorador.nomeCamera,!!limpezaLocal?.limpando];
-      if(!mudouHudVisita(this.ultimoHudVisita,estado)){
-        this.atualizarHoraHud();
-        if(festa)textoHud(this.hudFesta,'Festa · '+Math.ceil(festa.restante)+' s');
-        return;
-      }
-      this.ultimoHudVisita=estado;
-      this.hudRelogio=this.relogioJogo();
-      this.hudTempo=h('span',{class:'menu-hud-tempo'});this.chaveTempoHud=null;
-      this.atualizarHoraHud();
-      this.hudFesta=festa?h('span',{class:'jogo-pedido','data-festa-restante':true},
-        'Festa · '+Math.ceil(festa.restante)+' s'):null;
-      const acoes = [h('strong',{},id === 'mercado' ? s.fiscal.suspenso ? 'Mercado interditado' : posicaoBalcao(s).guardado ? 'Balcão no depósito' : `${s.nome} · ${estoque} garrafas` : SETORES_MAPA[id]?.nome ?? 'Pátio da vinícola'),
-        this.hudRelogio,this.hudTempo,
-        id === 'mercado' && this.atividadeMercado,
-        s.concursos?.ativo && id!=='concurso' && bt('Concurso pausando o relógio',()=>this.abrir('concursos'),{tipo:'mini'}),
-        this.hudFesta,
-        limpezaLocal && bt(limpezaLocal.limpando?'Limpeza em andamento':'Limpeza',()=>{this.abrir('higiene');this.focar('higiene-manual-'+setorHigiene);},{tipo:'mini',title:'Limpeza · '+SETORES_HIGIENE[setorHigiene].nome}),
-        id==='limpeza'&&bt('Gerir limpeza (E)',()=>this.abrir('higiene'),{tipo:'mini'}),
-        id==='salao'&&bt('Reservas e menu (E)',()=>this.abrir('salao'),{tipo:'mini'}),
-        id === 'concurso' && bt('Bancadas e agenda (E)',() => this.abrir('concursos'),{tipo:'mini'}),
-        id === 'cantina' && bt('Receitas',() => this.abrir('receitas'),{tipo:'mini'}),
-        id === 'fabrica' && bt('Operar oficina (E)',() => this.abrirFabrica(),{tipo:'mini'}),
-        id === 'praca' && bt('Gerir praça (E)',() => this.abrir('praca'),{tipo:'mini'}),
-        vendaVisivel && h('span',{class:'jogo-pedido',role:'status'},
-          'Última compra: '+PRODUTOS_FERMENTADOS[vendaPraca.produto].nome),
-        id === 'farmacia' && bt('Acervo da farmácia (E)',() => this.abrir('farmacia'),{tipo:'mini'}),
-         id === 'biblioteca' && bt([icone('book',15),'Pesquisar na biblioteca'],()=>this.abrirBiblioteca(),{tipo:'mini','data-jogo-foco':'pesquisar-biblioteca'}),
-        ['fabrica','praca','farmacia','estufa','concurso','salao'].includes(id) && bt('Equipe',() => {this.filtroEquipe=id==='concurso'?'pavilhao':id;this.abrir('equipe');},{tipo:'mini'}),
-        id === 'campo' && bt('Ampliar plantação',() => this.abrir('plantacao'),{tipo:'mini'}),
-        ['estufa','campo'].includes(id) && bt('Clima e cultivo',() => this.abrir('agro'),{tipo:'mini'}),
-        evento && bt('Decisão pendente',() => this.abrir('eventos'),{tipo:'mini agro-evento-hud'}),
-        id === 'lab' && bt('Bancada interativa',() => this.abrirBancadaCompleta(),{tipo:'mini'}),
-        id === 'lab' && bt('Equipar laboratório',() => this.abrirCompras('equipamentos','lab',null,true),{tipo:'mini'}),
-        id === 'campo' && bt('Equipe',() => this.abrir('equipe'),{tipo:'mini'}),
-        !s.equipamentos.caixa && id === 'mercado' && bt('Equipar caixa',() => this.abrirCompras('equipamentos','mercado','equip-caixa',true),{tipo:'mini'}),
-        id === 'mercado' && bt('Decorar loja',() => this.abrirCompras('decoracao','todos',null,true),{tipo:'mini'}),
-        id === 'mercado' && s.ampliacaoMercado < AMPLIACOES_MERCADO.length-1 && bt('Ampliar loja',() => this.abrir('mercado'),{tipo:'mini'}),
-        id === 'mercado' && s.decoracoes.degustacao > 0 && bt('Degustação',() => this.abrir('degustacao'),{tipo:'mini'}),
-        id === 'mercado' && pertoBalcao && s.equipamentos.caixa > 0 && bt('Computador',() => this.abrir('terminal'),{tipo:'mini'}),
-        s.fiscal.suspenso && id === 'mercado' && bt('Ver inspeção',() => this.abrir('eventos'),{tipo:'mini'}),
-        aberto && bt(mercado.manual ? 'Deixar balcão' : 'Assumir balcão',() => mercado.manual ? mercado.liberarBalcao() : mercado.usar(),{tipo:'mini'}),
-        mercado.manual && mercado.pedido?.afinidade?.texto && h('span',{class:'jogo-pedido'},mercado.pedido.afinidade.texto),
-        mercado.manual && mercado.pedido?.saudacao && h('span',{class:'jogo-pedido',role:'status'},mercado.pedido.saudacao),
-        mercado.manual && mercado.pedido?.visita?.companhia?.length>0 && h('span',{class:'jogo-pedido'},
-          `Grupo: ${mercado.pedido.visita.tipo} · ${mercado.pedido.visita.companhia.length+1} pessoas`),
-        mercado.manual && h('span',{class:'jogo-pedido',role:'status'},mercado.pedido
-          ? `${mercado.pedido.nome} pediu ${mercado.pedido.qtd} · ${BEBIDAS[mercado.pedido.bebida].nome}${mercado.pedido.envelhecido ? ' envelhecido' : ''}` : 'Aguardando clientes'),
-        mercado.pedido && !s.concursos?.ativo && !s.salaoFestas?.ativo && bt('Concluir venda',() => mercado.concluir(),{tipo:'mini'}),
-        id === 'adega' && bt(turno ? 'Turno reservado' : 'Assumir turno na adega',() => this.acao(() => trabalhar(s,'adega')),
-          {disabled:turno || semTurnos,tipo:'mini'}),
-        id === 'adega' && bt('Equipar adega',() => this.abrirCompras('equipamentos','adega',null,true),{tipo:'mini'}),
-        !['adega','fabrica','praca','farmacia','estufa','concurso','salao','limpeza'].includes(id) && bt('Organizar',() => this.abrirOrganizacao(AREAS_ORGANIZACAO.includes(id) ? id : undefined),{tipo:'mini'}),
-        bt(`${this.app.estacao.explorador.nomeCamera} (V)`,() => this.app.estacao.explorador.alternarCamera(),{tipo:'mini',title:'Alternar câmera'}),
-        bt(icone('gear',17),() => this.abrir('graficos'),{tipo:'mini','aria-label':'Configurações gráficas',title:'Configurações gráficas'}),
-        bt(id === 'adega' ? 'Gerir adega' : 'Gestão',() => this.abrir(id === 'adega' ? 'adega' : 'gestao'),{tipo:'mini'}),
-        bt('Sair da visita',() => this.encerrarVisita(),{tipo:'mini'})];
-      limpar(this.hud).append(...acoes.filter(Boolean));
+    hud.raiz.hidden = !mercado || !!this.editor3D;
+    if (!mercado || !s) {
+      this.ultimoHudVisita = null;
+      this.atividade = '';
       return;
     }
-    this.ultimoHudVisita=null;
-    this.hudRelogio=null;
-    this.hudTempo=null;
-    this.hudFesta=null;
-    this.atualizarAtividadeMercado('');
-    this.hud.hidden = !this.campusPausado || this.app.local !== 'lab';
-    if (!this.hud.hidden) limpar(this.hud).append(h('strong',{},'Bancada interativa'),this.hudRelogio=this.relogioJogo(),
-      bt('Voltar ao mapa',() => this.voltarCampus(),{tipo:'mini'}));
+    mercado.sincronizar();
+    const id = mercado.setor(), lugar = this.acaoDoLugar(s,mercado,id), objetivo = this.objetivo(s);
+    const estado = [id,s.caixa,objetivo?.rotulo,objetivo?.texto,lugar.legenda,lugar.usar?.[0],...(lugar.outros ?? []).flatMap(o => [o[0],!!o[2]])];
+    if (!mudouHudVisita(this.ultimoHudVisita,estado)) { hud.hora(); return; }
+    this.ultimoHudVisita = estado;
+    hud.atualizar({nome:id === 'mercado' ? s.nome : SETORES_MAPA[id]?.nome ?? 'Pátio da vinícola',valor:s.caixa,objetivo,aviso:objetivo?.aviso,...lugar});
   }
 
   quadro(anim) {

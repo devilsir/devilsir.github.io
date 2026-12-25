@@ -1,3 +1,4 @@
+import {OPCOES_MOVIMENTO,definirMovimento,escolhaMovimento} from '../render/movimento.js';
 import {h,limpar} from './dom.js';
 import {QUALIDADE} from '../render/motor.js';
 
@@ -91,6 +92,8 @@ export function painelGraficos(motor){
       h('div',{class:'jogo-acoes'},iniciarLeve,restaurar)),
     h('section',{class:'jogo-card'},graf('Ambientação'),
       h('div',{class:'jogo-form jogo-config-grafica'},
+        h('label',{for:'jogo-movimento'},'Animações da interface e da câmera',h('select',{id:'jogo-movimento',name:'movimento',onchange:e=>definirMovimento(e.target.value)},
+          ...Object.entries(OPCOES_MOVIMENTO).map(([id,o])=>h('option',{value:id,selected:id===escolhaMovimento()},o.nome)))),
         h('label',{for:'jogo-decoracoes-sazonais'},'Decorações de datas especiais',decoracao)),
       h('p',{id:'jogo-decoracoes-sazonais-descricao',class:'jogo-texto'},'Desliga enfeites, luzes festivas e a neve de Natal. Não muda o clima normal nem os eventos da partida.')),
     h('details',{class:'jogo-card'},h('summary',{},'Ajustes avançados'),h('div',{class:'jogo-form jogo-config-grafica'},...campos)),

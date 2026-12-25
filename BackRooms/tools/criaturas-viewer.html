@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Criaturas — visualizador</title>
+    <!-- Ajuste das criaturas de game/creatures/. Abrir pelo servidor de dev:
+         /tools/criaturas-viewer.html?c=hound&v=1.5   (v = m/s; v=4 corre; chase=1; yaw=graus da câmera; d=distância)
+         No console: V.e (entidade de mentira), V.creature, V.cam, V.o = { v, chase, yaw, d, h } -->
+    <base href="../" />
+    <script type="importmap">
+      { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }
+    </script>
+    <style>
+      html, body { margin: 0; height: 100%; background: #20242b; overflow: hidden; font: 14px system-ui, sans-serif; color: #f4f7fb; }
+      canvas { display: block; }
+      #info { position: absolute; left: 12px; top: 10px; }
+    </style>
+  </head>
+  <body>
+    <div id="info"></div>
+    <script type="module">
+      import * as THREE from 'three';
+      import { buildCreature, CREATURES } from './game/creatures/index.js';
+      import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+      const q = new URLSearchParams(location.search);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(1);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.shadowMap.enabled = true;
+      document.body.appendChild(renderer.domElement);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x4a5058);
+      const pm = new THREE.PMREMGenerator(renderer);
+      scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.35;
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x555566, 0.7));
+      const key = new THREE.DirectionalLight(0xfff0dd, 2.6);
+      key.position.set(3, 5, 4);
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024);
+      scene.add(key, key.target);
+      scene.add(new THREE.GridHelper(40, 40, 0x222222, 0x333333));
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6a6f76 }));
+      floor.position.y = -0.002;
+      floor.receiveShadow = true;
+      scene.add(floor);
+      const cam = new THREE.PerspectiveCamera(35, 1, 0.02, 100);
+      const V = (window.V = { THREE, scene, cam, renderer, t: 0, CREATURES, o: { v: +(q.get('v') ?? 1.4), chase: +(q.get('chase') ?? 0), yaw: +(q.get('yaw') ?? 35), d: +(q.get('d') ?? 3.2), h: +(q.get('h') ?? 0.7), y: +(q.get('y') ?? 0.5) } });
+      V.show = (id, opts = {}) => {
+        if (V.group) (scene.remove(V.group), V.creature.dispose());
+        V.group = new THREE.Group();
+        const e = (V.e = { pos: new THREE.Vector3(0, 0, 3), heading: 0, o: { scale: 1, speed: { chase: 4.5 } }, seePos: new THREE.Vector3(), state: 'patrol', alert: 0, lungeT: 0, painA: 0, cower: 0, uTime: { value: 0 }, group: V.group });
+        V.creature = buildCreature(id, e, opts);
+        V.group.add(V.creature.root);
+        scene.add(V.group);
+        info.textContent = id;
+      };
+      V.tick = (dt) => {
+        const e = V.e;
+        V.t += dt;
+        const R = 3;
+        e.heading += (V.o.v / R) * dt;
+        e.pos.x += Math.sin(e.heading) * V.o.v * dt;
+        e.pos.z += Math.cos(e.heading) * V.o.v * dt;
+        V.group.position.copy(e.pos);
+        V.group.rotation.y = e.heading;
+        const a = e.heading + THREE.MathUtils.degToRad(V.o.yaw);
+        cam.position.set(e.pos.x + Math.sin(a) * V.o.d, V.o.h, e.pos.z + Math.cos(a) * V.o.d);
+        cam.lookAt(e.pos.x, V.o.y, e.pos.z);
+        key.position.set(e.pos.x + 3, 5, e.pos.z + 4);
+        key.target.position.copy(e.pos);
+        e.seePos.copy(cam.position);
+        e.alert = V.o.chase ? 1 : 0;
+        e.curSpeed = V.o.v;
+        V.creature.update(dt, e, { dist: V.o.d, chasing: !!V.o.chase, t: V.t });
+        cam.aspect = innerWidth / innerHeight;
+        cam.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+        renderer.render(scene, cam);
+      };
+      V.run = (n, dt = 1 / 60) => {
+        for (let i = 0; i < n; i++) V.tick(dt);
+      };
+      V.show(q.get('c') || 'hound');
+      let last = performance.now();
+      const loop = (now) => {
+        requestAnimationFrame(loop);
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        if (!V.paused) V.tick(dt);
+      };
+      requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>

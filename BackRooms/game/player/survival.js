@@ -4,6 +4,7 @@
 // =============================================================================
 import { LIGHT_RANGE } from '../level/index.js';
 import { settings } from '../settings.js';
+import { difficulty } from '../difficulty.js';
 import { PLAYER, _fwd, _right, _up, smooth } from './player.js';
 
 export class PlayerSurvival {
@@ -11,7 +12,7 @@ export class PlayerSurvival {
     const g = this.game;
     const up = g.flags.upgrades.flashlight;
     if (this.flashOn) {
-      this.battery = Math.max(0, this.battery - PLAYER.batteryDrain * (up ? 0.65 : 1) * dt);
+      this.battery = Math.max(0, this.battery - PLAYER.batteryDrain * (up ? 0.65 : 1) * g.party.drain('battery') * dt);
       if (this.battery <= 0) {
         this.flashOn = false;
         g.audio.flashlightClick(false);
@@ -38,16 +39,19 @@ export class PlayerSurvival {
     if (this.flashOn) {
       intensity = (up ? 70 : 48) * (0.45 + 0.55 * Math.min(1, this.battery * 3.5));
       if (this.battery < 0.15 && Math.random() < 0.08) intensity *= Math.random() * 0.3;
+      intensity *= g.world.current?.biome.flashMul ?? 1; // Nível 6 e cavernas engolem a luz
       if (g.interference > 0.4 && Math.random() < g.interference * (settings.reduceEntityFx ? 0.04 : 0.15)) intensity *= 0.4 + Math.random() * 0.6;
     }
     this.flashlight.intensity = intensity;
+    this.flashlight.shadow.autoUpdate = intensity > 0.01; // apagada: não redesenha a sombra
   }
 
   /** Energia e sanidade (luz, escuridão, anomalias, entidades, abrigos). */
   _updateSurvival(dt, level, running) {
     const g = this.game;
     const biome = level.biome;
-    this.energy = Math.max(0, this.energy - PLAYER.energyDrain * (running ? 3 : 1) * dt);
+    const hard = difficulty(g).drain;
+    this.energy = Math.max(0, this.energy - PLAYER.energyDrain * (running ? 3 : 1) * hard * dt);
     if (level.safe) this.energy = Math.min(1, this.energy + dt * 0.004);
 
     // nível de luz percebido
@@ -62,6 +66,7 @@ export class PlayerSurvival {
     drain += g.interference * 0.02;
     const anomaly = level.nearestAnomaly(this.pos);
     if (anomaly < 4) drain += 0.004 * (1 - anomaly / 4);
+    drain *= hard * g.party.drain('sanity');
     if (level.safe) drain = -0.012;
     this.sanity = Math.min(1, Math.max(0, this.sanity - drain * dt));
     this.light = light;

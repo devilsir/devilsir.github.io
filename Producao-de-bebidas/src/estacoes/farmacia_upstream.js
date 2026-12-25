@@ -1,5 +1,9 @@
 import * as T from '../../vendor/three.module.js';
 import { estadoOperacaoFarmacia } from './farmacia_operacao.js';
+import { refinarGeometria } from '../render/refino.js';
+import { materialMaquina, caixaMaquina, tampoAbaulado, tuboDobrado } from './acabamento_maquinas.js';
+import { motorVertical, peNivelador } from './pecas_industriais.js';
+import { finalizarMaquina } from './detalhes_maquinas.js';
 
 // Expositores 3D de upstream. Espécimes inertes, sem parâmetros ou comandos de processo.
 const AZUL=0x538a9a, GELO=0x9db7bf, INOX=0xc1d3d3, BRILHO=0xe4ecec;
@@ -19,32 +23,24 @@ export function criarModeloUpstream(id) {
   };
   const g = new T.Group(); g.name = nomes[id] || 'Expositor upstream';
   const mats = new Map();
-  const cx = new T.BoxGeometry(1,1,1);
   let mover = () => {};
   const pilotos = [], barrasVisor=[];
   function mat(cor,tipo='metal') {
     const k=tipo+cor;
-    if(!mats.has(k)){
-      mats.set(k,new T.MeshStandardMaterial({color:cor,
-        ...(tipo==='vidro' ? {side:T.DoubleSide, transparent:true, opacity:.33, roughness:.27,depthWrite:false}
-          :tipo==='luz'? {emissive:cor, emissiveIntensity:.21,roughness:.45}
-          :tipo==='metal'? {metalness:.43,roughness:.32}
-          :{roughness:.68}),
-      }));
-    }
+    if(!mats.has(k))mats.set(k,materialMaquina(cor,tipo));
     return mats.get(k);
   }
   function inserir(p,geo,n,x,y,z,c,tipo){
     const o = new T.Mesh(geo,c?.isMaterial?c:mat(c,tipo));o.name=n;o.position.set(x,y,z);p.add(o);return o;
   }
   function box(p,n,x,y,z,w,h,d,c,tipo){
-    const o=inserir(p,cx,n,x,y,z,c,tipo);o.scale.set(w,h,d);return o;
+    const o=inserir(p,caixaMaquina(w,h,d),n,x,y,z,c,tipo);o.scale.set(w,h,d);return o;
   }
   function cyl(p,n,x,y,z,r,h,c,tipo,base=r,ini=0,arco=TAU){
-    return inserir(p,new T.CylinderGeometry(r,base,h,22,1,arco<TAU,ini,arco),n,x,y,z,c,tipo);
+    return inserir(p,arco>=TAU?refinarGeometria(new T.CylinderGeometry(r,base,h,24),'inox'):new T.CylinderGeometry(r,base,h,48,1,true,ini,arco),n,x,y,z,c,tipo);
   }
   function anel(p,n,x,y,z,r,esp,c,arco=TAU){
-    return inserir(p,new T.TorusGeometry(r,esp,7,arco===TAU?28:22,arco),n,x,y,z,c);
+    return inserir(p,new T.TorusGeometry(r,esp,10,arco===TAU?48:30,arco),n,x,y,z,c);
   }
   function junta(p,n,x,y,z,r,esp,c,t0=0,arco=TAU){
     const o=anel(p,n,x,y,z,r,esp,c,arco);o.rotation.set(Math.PI/2,0,t0);return o;
@@ -53,13 +49,7 @@ export function criarModeloUpstream(id) {
     const o=new T.Group();o.name=n;o.position.set(x,y,z);p.add(o);return o;
   }
   function tubo(p,n,pontos,r,c){
-    const vertices=pontos.map(a=>new T.Vector3(...a));
-    const curva=new T.CurvePath();
-    for(let i=1;i<vertices.length;i++)curva.add(new T.LineCurve3(vertices[i-1],vertices[i]));
-    for(let i=0;i<curva.curves.length;i++)
-      inserir(p,new T.TubeGeometry(curva.curves[i],1,r,7,false),n,0,0,0,c);
-    for(const [x,y,z] of pontos.slice(1,-1))
-      inserir(p,new T.SphereGeometry(r,8,5),n,x,y,z,c);
+    inserir(p,tuboDobrado(pontos,r),n,0,0,0,c);
   }
   function parafusos(p,x,y,z,w,h,r=.012){
     for(const sx of [-1,1])for(const sy of [-1,1]){
@@ -78,7 +68,8 @@ export function criarModeloUpstream(id) {
   function placa(p,n,x,y,z,w,h,d,r,cor,janela=null,tipo){
     const sh=retangulo(new T.Shape(),w,h,r);
     if(janela) sh.holes.push(retangulo(new T.Path(),...janela));
-    return inserir(p,new T.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false,curveSegments:5}),n,x,y,z-d/2,cor,tipo);
+    const b=tipo==='vidro'?0:Math.min(.0035,d*.22);
+    return inserir(p,new T.ExtrudeGeometry(sh,{depth:d-2*b,bevelEnabled:b>0,bevelThickness:b,bevelSize:b,bevelOffset:-b,bevelSegments:2,curveSegments:8}),n,x,y,z-d/2+b,cor,tipo);
   }
   // Ondas abstratas limitadas ao trocador em exposição. Não há vapor saindo da autoclave.
   // Cada onda reaproveita a mesma malha pequena e nunca é atualizada com efeitos desativados.
@@ -154,9 +145,12 @@ export function criarModeloUpstream(id) {
     };
   }
   function fundacao(w,d) {
-    box(g,'Estrado estrutural',0,.045,0,w,.09,d,BASE);
-    for(const x of [-1,1])for(const z of [-1,1])
-      box(g,'Pé integrado à base',x*(w/2-.063),.017,z*(d/2-.063),.105,.034,.102,QUADRO,'fosco');
+    box(g,'Estrado estrutural',0,.049,0,w,.054,d,BASE);
+    box(g,'Tampo inox do estrado',0,.083,0,w-.012,.014,d-.012,INOX_FOSCO);
+    for(const z of [-1,1])box(g,'Friso do estrado',0,.026,z*(d/2-.012),w-.09,.012,.012,INOX);
+    for(const x of [-1,1])for(const z of [-1,1]){
+      const pe=peNivelador(.034,.042);pe.position.set(x*(w/2-.075),0,z*(d/2-.075));g.add(pe);
+    }
   }
   function visor(p,n,x,y,z,w,h) {
     box(p,'Carcaça do visor',x,y,z,w,h,.057,QUADRO,'fosco');
@@ -177,18 +171,11 @@ export function criarModeloUpstream(id) {
     const o=cyl(p,n,x,y,z,r,.043,cor);return o;
   }
   function motor(p,x,y,z,r){
-    cyl(p,'Flange do motor',x,y-.036,z,r*1.18,.052,CINZA);
-    cyl(p,'Motor blindado',x,y+.034,z,r,.112,QUADRO);
-    cyl(p,'Capa do motor',x,y+.106,z,r*.91,.032,AZUL);
-    for(let i=0;i<8;i++){
-      const a=i*TAU/8;
-      const v=box(p,'Aleta do motor',x+Math.cos(a)*r,y+.034,z+Math.sin(a)*r,.029,.095,.013,FOSCO);
-      v.rotation.y=-a;
-    }
+    const o=motorVertical(r*.86,r*2.5);o.position.set(x,y-.052,z);p.add(o);
   }
   function perna(p,x,z,y,cor=CINZA){
-    box(p,'Coluna de apoio',x,y/2+.084,z,.044,y,.048,cor);
-    box(p,'Sapata aparafusada',x,.102,z,.073,.026,.072,QUADRO);
+    cyl(p,'Coluna de apoio',x,y/2+.084,z,.0215,y,cor);
+    const pe=peNivelador(.05,.036);pe.position.set(x,.089,z);p.add(pe);
   }
   function tanque(p,x,z,r,h,{corte=false,alto=false}={}){
     const o=grupo(p,'Conjunto do vaso',x,0,z);
@@ -197,9 +184,9 @@ export function criarModeloUpstream(id) {
     const topo=b+h;
     const arco=TAU-1.43, inicio=.715;
     for(const v of [[-.68,.55],[.68,.55],[-.64,-.64],[.64,-.64]])perna(o,v[0]*r,v[1]*r,b-.085);
-    cyl(o,'Fundo abaulado',0,b-.05,0,r,.125,GELO,'metal',r*.63);
-    cyl(o,'Corpo de inox',0,c,0,r,h,INOX,'metal',r,corte?inicio:0,corte?arco:TAU);
-    cyl(o,'Camisa térmica externa',0,c-.02,0,r+.027,h*.72,AZUL,'metal',r+.027,corte?inicio:0,corte?arco:TAU);
+    inserir(o,tampoAbaulado(r,.125,true),'Fundo abaulado',0,b-.05,0,GELO,'parede');
+    cyl(o,'Corpo de inox',0,c,0,r,h,INOX,corte?'parede':'metal',r,corte?inicio:0,corte?arco:TAU);
+    cyl(o,'Camisa térmica externa',0,c-.02,0,r+.027,h*.72,INOX_FOSCO,corte?'parede':'metal',r+.027,corte?inicio:0,corte?arco:TAU);
     if(corte){
       for(const a of [inicio,TAU-inicio])for(const k of [-1,1]){
         const y = c+k*h*.35;
@@ -213,7 +200,7 @@ export function criarModeloUpstream(id) {
       junta(o,'Solda de acabamento',0,c+h*.36,0,r+.016,.013,GELO);
       junta(o,'Solda de acabamento',0,c-h*.38,0,r+.016,.013,GELO);
     }
-    cyl(o,'Tampa sanitária abaulada',0,topo+.036,0,r*.74,.088,BRILHO,'metal',r);
+    inserir(o,tampoAbaulado(r,.105),'Tampa sanitária abaulada',0,topo+.045,0,BRILHO,'parede');
     junta(o,'Flange superior',0,topo+.001,0,r*.975,.015,CINZA);
     motor(o,0,topo+.145,0,r*.29);
     if(alto){
@@ -397,7 +384,7 @@ export function criarModeloUpstream(id) {
     for(const x of [-.055,.055])box(tampa,'Base do puxador',x,.060,.314,.023,.038,.025,CINZA);
     box(tampa,'Puxador saliente de inspeção',0,.083,.314,.135,.033,.027,AMBAR);
     // Motor inferior e conjunto de mistura observável pela abertura frontal.
-    motor(v,0,.214,0,.092);
+    const acionamento=motorVertical(.074,.2);acionamento.rotation.x=Math.PI;acionamento.position.set(0,.300,0);v.add(acionamento);
     const eixo=grupo(v,'Eixo do misturador');
     cyl(eixo,'Eixo acoplado pela base',0,.520,0,.022,.371,CINZA);
     for(const y of [.491,.637]){
@@ -620,6 +607,6 @@ export function criarModeloUpstream(id) {
     });
   };
   atualizar();
-  return {g,atualizar};
+  return finalizarMaquina(id,g,atualizar);
 }
 

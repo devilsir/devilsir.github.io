@@ -30,7 +30,7 @@
       <div class="vhs-br">NOV. 30 1996</div>
     </div>
 
-    <!-- HUD minimalista (sem minimapa) -->
+    <!-- HUD minimalista (sem minimapa: o mapa é a tecla M) -->
     <div id="hud">
       <div id="crosshair"></div>
       <div id="alert" title="Alerta das entidades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.6" /><circle cx="12" cy="12" r="3.2" fill="currentColor" /></svg><div class="bar"><div class="fill"></div></div></div>
@@ -61,7 +61,7 @@
       <div id="toast"></div>
       <div id="money" title="Créditos"></div>
       <div id="party" title="Grupo"></div>
-      <div id="keyhint"><kbd>Tab</kbd> mochila · <kbd>J</kbd> diário · <kbd>B</kbd> construir · <kbd>V</kbd> câmera · <kbd>Q</kbd> trocar amigo · <kbd>F5</kbd> salvar</div>
+      <div id="keyhint"><kbd>Tab</kbd> mochila · <kbd>J</kbd> diário · <kbd>M</kbd> mapa · <kbd>N</kbd> giz · <kbd>B</kbd> construir · <kbd>V</kbd> câmera · <kbd>Q</kbd> trocar amigo · <kbd>F5</kbd> salvar</div>
       <!-- Controles virtuais mobile (visíveis apenas em telas touch durante o jogo) -->
       <div id="br-touch-controls" class="br-touch-controls" aria-label="Controles virtuais">
         <div class="br-touch-top">
@@ -78,12 +78,15 @@
           <button type="button" class="br-tbtn br-mini-btn" data-br-act="partyStance" aria-label="Postura do grupo (G)">⚔<span>Postura</span></button>
           <button type="button" class="br-tbtn br-mini-btn" data-br-act="gearCycle" aria-label="Trocar arma (X)">🗡<span>Arma</span></button>
           <button type="button" class="br-tbtn br-mini-btn" data-br-act="flame" aria-label="Isqueiro ou fósforo (L)">🔥<span>Fogo</span></button>
+          <button type="button" class="br-tbtn br-mini-btn" data-br-act="throw" aria-label="Jogar algo para distrair (Z)">🎯<span>Jogar</span></button>
+          <button type="button" class="br-tbtn br-mini-btn" data-br-act="map" aria-label="Mapa (M)">🗺<span>Mapa</span></button>
+          <button type="button" class="br-tbtn br-mini-btn" data-br-act="chalk" aria-label="Marca de giz (N)">✎<span>Giz</span></button>
           <button type="button" class="br-tbtn br-mini-btn" data-br-act="zoomIn" aria-label="Aproximar zoom">➕<span>Zoom</span></button>
           <button type="button" class="br-tbtn br-mini-btn" data-br-act="zoomOut" aria-label="Afastar zoom">➖<span>Zoom</span></button>
         </div>
         <div class="br-joystick-wrap">
           <div class="br-move-toggles">
-            <button type="button" class="br-tbtn br-mini-btn" data-br-act="sprint" aria-label="Correr (Shift)">⚡<span>Correr</span></button>
+            <button type="button" class="br-tbtn br-mini-btn" data-br-act="sprint" aria-label="Correr ou prender a respiração (Shift)">⚡<span id="br-sprint-lbl">Correr</span></button>
             <button type="button" class="br-tbtn br-mini-btn" data-br-act="crouch" aria-label="Agachar (C)">⬇<span>Agachar</span></button>
           </div>
           <div id="br-joystick" class="br-joystick-base" role="application" aria-label="Controle analógico de movimento">
@@ -111,6 +114,7 @@
     <!-- Flash da foto -->
     <div id="photo-flash" aria-hidden="true"></div>
     <div id="fps"></div>
+    <div id="autosave" aria-hidden="true">● gravando a memória</div>
 
     <!-- Frestas do esconderijo -->
     <div id="hide-overlay" aria-hidden="true"></div>
@@ -130,36 +134,51 @@
         <h1>THE BACKROOMS</h1>
         <h2>Exploração livre</h2>
         <p class="lore">
-          Era só um jantar com os amigos e um teste de luz para o filme caseiro de terror. Você tropeçou no tapete do corredor e atravessou o chão da realidade — e três amigos caíram logo atrás. Do outro lado: salas amarelas sem fim, depósitos, túneis,
-          hotéis, piscinas e coisas que não deviam existir. Não há saída obrigatória — só <strong>sobreviver</strong>,
+          Era só um jantar com os amigos e um teste de luz para o filme caseiro de terror. Você tropeçou no tapete do corredor e atravessou o chão da realidade — e três amigos caíram logo atrás. Do outro lado: salas amarelas sem fim, túneis,
+          cavernas, uma cidade, um mar com teto. Não há saída obrigatória — só <strong>sobreviver</strong>,
           <strong>explorar</strong> e talvez ajudar quem também está perdido.
         </p>
+        <div class="menu-actions">
+          <button id="continue-btn" class="primary" hidden>Continuar</button>
+          <button id="enter-btn" class="primary">Entrar no Nível 0</button>
+          <button id="daily-btn" type="button">Fita do dia</button>
+          <button id="load-btn">Carregar jogo</button>
+          <button type="button" data-options>Opções</button>
+          <button id="catalog-btn" type="button">Catálogo 3D</button>
+        </div>
+        <fieldset class="newgame">
+          <legend>Novo jogo</legend>
+          <label>Dificuldade <select id="difficulty" data-setting="difficulty"></select></label>
+          <label title="Mesma semente = mesmas plantas dos níveis. Vazio = sorteada.">Semente <input id="seed-input" type="text" maxlength="32" placeholder="sorteada" autocomplete="off" spellcheck="false" /></label>
+          <label class="check"><input type="checkbox" id="intro-toggle" data-setting="intro" checked /> Introdução</label>
+          <label class="check" title="Sem morte, recursos infinitos para construir, compras grátis, console de comandos (tecla ')"><input type="checkbox" id="creative-toggle" /> Modo criativo</label>
+          <p id="difficulty-desc" class="muted"></p>
+          <details class="mutators">
+            <summary>Fitas especiais, regras extras: <span id="mutators-count">nenhuma</span></summary>
+            <div id="mutators"></div>
+          </details>
+        </fieldset>
+        <details class="controls-box">
+        <summary>Controles (teclado, mouse e controle)</summary>
         <div class="controls">
           <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> andar · <kbd>Shift</kbd> correr · <kbd>C</kbd> agachar</div>
-          <div><kbd>E</kbd> interagir / esconder-se / conversar</div>
+          <div><kbd>E</kbd> interagir / esconder-se / conversar / levantar um amigo caído</div>
+          <div><kbd>Shift</kbd> escondido: prender a respiração · <kbd>Z</kbd> jogar algo para distrair</div>
           <div><kbd>F</kbd> lanterna · <kbd>V</kbd> ligar/desligar a câmera</div>
           <div><kbd>clique</kbd> foto · <kbd>R</kbd> gravar vídeo · <kbd>roda</kbd> zoom</div>
           <div><kbd>B</kbd> construir (clique, roda/<kbd>1</kbd>–<kbd>9</kbd>, <kbd>Z</kbd>/<kbd>X</kbd> categoria, <kbd>R</kbd> girar, <kbd>G</kbd> desmontar)</div>
           <div><kbd>Q</kbd> controlar outro amigo · <kbd>H</kbd> grupo segue / espera · <kbd>G</kbd> grupo ataca / desvia</div>
           <div><kbd>T</kbd> câmera 1ª / 3ª pessoa</div>
-          <div><kbd>Tab</kbd> mochila · <kbd>J</kbd> diário</div>
-          <div><kbd>1</kbd>–<kbd>6</kbd> pilha / água / ração / barra / sinalizador / molotov</div>
+          <div><kbd>Tab</kbd> mochila · <kbd>J</kbd> diário · <kbd>M</kbd> mapa · <kbd>N</kbd> giz</div>
+          <div><kbd>E</kbd> várias vezes: soltar-se de um agarrão</div>
+          <div><kbd>1</kbd>–<kbd>8</kbd> pilha / água / ração / barra / sinalizador / molotov / bastão de luz / armadilha</div>
           <div><kbd>X</kbd> trocar arma · <kbd>clique</kbd> golpe/tiro (câmera abaixada) · <kbd>L</kbd> isqueiro/fósforo</div>
           <div><kbd>F5</kbd> salvar · <kbd>F9</kbd> carregar · <kbd>Esc</kbd> pausar</div>
           <div><kbd>'</kbd> / <kbd>F1</kbd> console (modo criativo)</div>
+          <div class="pad">Controle: analógicos andam e olham · A pular · X interagir · B agachar · Y lanterna · LB câmera · RB gravar · RT foto/golpe · LT correr · ↑ mapa · ↓ giz · ← mochila · → arma · Back diário · Start pausa</div>
         </div>
-        <div class="quality">
-          <span>Qualidade gráfica</span>
-          <button data-quality="low">Baixa</button>
-          <button data-quality="high" class="active">Alta</button>
-          <label class="check"><input type="checkbox" id="intro-toggle" checked /> Introdução</label>
-          <label class="check" title="Sem morte, recursos infinitos para construir, compras grátis, console de comandos (tecla ')"><input type="checkbox" id="creative-toggle" /> Modo criativo</label>
-          <label class="check" title="Suaviza estática, interferência e tremores causados pelas entidades"><input type="checkbox" data-setting="reduceEntityFx" checked /> Reduzir efeitos visuais das entidades</label>
-        </div>
-        <button id="enter-btn" class="primary">Entrar no Nível 0</button>
-        <button id="load-btn">Carregar jogo</button>
-        <button id="catalog-btn" type="button">Catálogo 3D</button>
-        <p class="warn">Use fones de ouvido. Contém luzes piscando e sustos.</p>
+        </details>
+        <p class="warn">Use fones de ouvido. Contém luzes piscando e sustos (dá para reduzir os clarões em Opções).</p>
       </div>
       <div id="loading">Gerando o nível…</div>
     </div>
@@ -224,18 +243,20 @@
         <button id="pause-journal-btn">Abrir diário</button>
         <button id="pause-save-btn">Salvar jogo <kbd>F5</kbd></button>
         <button id="pause-load-btn">Carregar jogo <kbd>F9</kbd></button>
+        <button type="button" data-options>Opções</button>
         <button id="menu-btn">Menu principal</button>
-        <label class="check pause-opt"><input type="checkbox" data-setting="reduceEntityFx" checked /> Reduzir efeitos visuais das entidades</label>
       </div>
     </div>
 
     <!-- Game Over -->
     <div id="gameover" class="overlay">
       <div class="panel-center">
+        <div id="rewind" aria-hidden="true"><canvas></canvas><b></b><span></span></div>
         <h3 class="danger" id="over-title">SINAL PERDIDO</h3>
         <p id="over-text">Ele te encontrou.</p>
         <p class="quote" id="over-quote"></p>
         <p class="stats" id="over-stats"></p>
+        <p id="over-daily" hidden></p>
         <button id="retry-btn" class="primary">Ser lembrado <kbd>R</kbd></button>
         <button id="over-load-btn">Carregar jogo</button>
         <button id="newgame-btn">Novo jogo</button>
@@ -243,7 +264,58 @@
       </div>
     </div>
 
-    <!-- Saves (4 slots) -->
+    <!-- Agarrão -->
+    <div id="struggle" role="button" aria-label="Soltar-se"><div class="sg-box"><b><kbd>E</kbd> <kbd>E</kbd> <kbd>E</kbd></b><span>SOLTE-SE</span><i class="sg-bar"></i><i class="sg-time"></i></div></div>
+
+    <!-- Final opcional -->
+    <div id="ending" aria-live="polite">
+      <div class="ending-inner">
+        <div id="ending-lines"></div>
+        <div class="ending-foot">
+          <h3>FIM DA FITA</h3>
+          <p id="ending-stats"></p>
+          <button id="ending-stay-btn">Dar um passo para trás (continuar jogando)</button>
+          <button id="ending-menu-btn">Menu principal</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Opções (menu e pausa): core/options.js -->
+    <div id="options" class="overlay" role="dialog" aria-label="Opções">
+      <div class="options-panel">
+        <h3>Opções</h3>
+        <div class="opt-grid">
+          <section>
+            <h4>Som</h4>
+            <label class="opt">Volume geral <input type="range" min="0" max="1" step="0.05" data-setting="volMaster" data-unit="%" /><output></output></label>
+            <label class="opt">Ambiente e trilha <input type="range" min="0" max="1" step="0.05" data-setting="volAmbience" data-unit="%" /><output></output></label>
+            <label class="opt">Efeitos <input type="range" min="0" max="1" step="0.05" data-setting="volEffects" data-unit="%" /><output></output></label>
+            <label class="opt">Vozes <input type="range" min="0" max="1" step="0.05" data-setting="volVoices" data-unit="%" /><output></output></label>
+            <h4>Câmera e mira</h4>
+            <label class="opt">Sensibilidade <input type="range" min="0.2" max="3" step="0.05" data-setting="sensitivity" data-unit="%" /><output></output></label>
+            <label class="opt">Campo de visão <input type="range" min="60" max="100" step="1" data-setting="fov" data-unit="°" /><output></output></label>
+            <label class="check"><input type="checkbox" data-setting="invertY" /> Inverter eixo vertical</label>
+            <label class="check" title="Um toque em C agacha, outro levanta (correr também levanta)"><input type="checkbox" data-setting="crouchToggle" /> Agachar sem segurar a tecla</label>
+          </section>
+          <section>
+            <h4>Imagem</h4>
+            <div class="quality"><span>Qualidade</span><button type="button" data-quality="auto" title="Começa na alta e desce sozinha se a placa de vídeo não acompanhar">Auto</button><button type="button" data-quality="low">Baixa</button><button type="button" data-quality="medium">Média</button><button type="button" data-quality="high">Alta</button></div>
+            <label class="opt">Brilho <input type="range" min="0.6" max="2" step="0.05" data-setting="brightness" data-unit="%" /><output></output></label>
+            <label class="check" title="Baixa a nitidez sozinho quando os quadros por segundo caem"><input type="checkbox" data-setting="dynRes" /> Resolução dinâmica</label>
+            <label class="check"><input type="checkbox" data-setting="showFps" /> Mostrar FPS</label>
+            <h4>Conforto</h4>
+            <label class="opt">Balanço e tremor <input type="range" min="0" max="1" step="0.1" data-setting="bob" data-unit="%" /><output></output></label>
+            <label class="check" title="Desligado: sem inversão de cor, clarões e pulsos fortes. Lâmpadas do cenário ainda piscam."><input type="checkbox" data-setting="flashes" /> Clarões e distorções fortes</label>
+            <label class="check" title="Suaviza estática, interferência e tremores causados pelas entidades"><input type="checkbox" data-setting="reduceEntityFx" /> Reduzir efeitos visuais das entidades</label>
+            <h4>Partida</h4>
+            <label class="check"><input type="checkbox" data-setting="autosave" /> Salvar automaticamente</label>
+          </section>
+        </div>
+        <div class="row"><button type="button" data-options-reset>Restaurar padrões</button><button type="button" class="primary" data-options-close>Voltar <kbd>Esc</kbd></button></div>
+      </div>
+    </div>
+
+    <!-- Saves (4 slots + automático) -->
     <div id="slots" class="overlay"></div>
 
     <!-- Console do modo criativo -->

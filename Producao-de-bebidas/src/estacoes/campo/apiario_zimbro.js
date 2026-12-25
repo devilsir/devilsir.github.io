@@ -3,8 +3,10 @@
 // diretamente nos galhos sem flutuar, muda juvenil diferenciada e 3 variedades de cor).
 import * as THREE from '../../../vendor/three.module.js';
 import { malha, material } from '../../render/temas.js';
-import { grupo, aoAtualizar, clicavel, caixa, cilindro, esfera, tubo, rotulo, V } from '../../render/kit.js';
-import { lerpCor, vento, geoFolhaOval3D, geoPetalaCurva, geoRamoAcicular, torraoSolo } from './comum.js';
+import { BRISA } from '../../render/refino.js';
+import { Lote, acaso, entre, geoHaste, suave } from './lotes_botanicos.js';
+import { grupo, aoAtualizar, clicavel, caixa, cilindro, esfera, rotulo, V } from '../../render/kit.js';
+import { lerpCor, vento, geoFolhaOval3D, geoPetalaCurva, torraoSolo } from './comum.js';
 
 const TAU = Math.PI * 2;
 const OBJ = new THREE.Object3D();
@@ -48,8 +50,6 @@ const GEO_PETALA_CAM = geoPetalaCurva(0.018, 0.088, 0.01, 6);
 const GEO_PETALA_GIR = geoPetalaCurva(0.025, 0.115, 0.014, 6);
 const GEO_PETALA_LAR = geoPetalaCurva(0.026, 0.072, 0.014, 6);
 const GEO_SEPALA = geoPetalaCurva(0.012, 0.048, 0.008, 4);
-const GEO_RAMO_ACIC = geoRamoAcicular(0.24, 0.082, 6);
-const GEO_RAMO_MUDA = geoRamoAcicular(0.14, 0.045, 5);
 
 const PALETAS_ZIMBRO = {
   comum: { interno: 0x265239, externo: 0x3f7b52, muda: 0x569a52, bagaVerde: 0x6ca854, bagaMadura: 0x26345c },
@@ -460,172 +460,62 @@ export function apiario({ getFlorada = () => true, getMelgueiraCheia = () => fal
   return g;
 }
 
-/** Arbusto conífero de Zimbro (Juniperus communis) reconstruído sem dodecaedros nem bagas flutuantes:
- *  tronco/ramos curvos lenhosos, leques aciculares 3D (verticilos de 3), gálbulas presas DIRETAMENTE nos galhos,
- *  muda juvenil real (0.15–0.38), 3 variedades de cor (Comum, Alpino Azul, Dourado) e balanço suave ao vento! */
-export function arbustoZimbro({
-  getCrescimento = () => 1,
-  getColhido = () => false,
-  getVariedade = () => 'comum',
-  getVento = () => 1,
-  nome = 'Zimbro (Juniperus communis)',
-} = {}) {
-  const g = grupo(nome);
-  g.add(torraoSolo({ raio: 0.42, alt: 0.075, corSolo: 0x5c4734, comRaizes: true }));
-
-  const corpo = new THREE.Group();
-  corpo.position.y = 0.06;
-  g.add(corpo);
-
-  // Muda juvenil dedicada (haste delgada ereta com acículas macias — visível e predominante quando cresc < 0.42)
-  const mudaG = new THREE.Group();
-  const cauleMuda = tubo([V(0, 0, 0), V(0.008, 0.22, 0.005), V(-0.005, 0.46, 0)], { raio: 0.011, chave: 'casca', cor: 0x705036, flanges: false });
-  mudaG.add(cauleMuda);
-  const ramosMuda = [];
-  for (let i = 0; i < 10; i++) {
-    const u = 0.2 + (i / 9) * 0.78;
-    const a = i * 2.39996;
-    const sp = malha(GEO_RAMO_MUDA, 'folha', 0x569a52);
-    sp.position.set(0, u * 0.44, 0);
-    sp.rotation.set(-0.48 + u * 0.18, a, 0);
-    sp.scale.setScalar(1.05 - u * 0.42);
-    mudaG.add(sp);
-    ramosMuda.push(sp);
+/** Raminho de zimbro: agulhas finas em verticilos de três, em volta do eixo +z. Comprimento 1. */
+function geoAgulhas(verticilos = 9, w = .014) {
+  const pos = [], uv = [], idx = [];
+  for (let v = 0; v < verticilos; v++) for (let k = 0; k < 3; k++) {
+    const z0 = v / verticilos * .86, a = k / 3 * TAU + v * 1.05, c = Math.cos(a), s = Math.sin(a), l = .26 * (1 - v / verticilos * .45), i = pos.length / 3;
+    pos.push(-s * w, c * w, z0, s * w, -c * w, z0, c * l * .82, s * l * .82, z0 + l * .72, c * l * .3, s * l * .3, z0 + l * .1); uv.push(0, 0, 1, 0, .5, 1, .5, .4); idx.push(i, 1 + i, 2 + i, i, 2 + i, 3 + i, 1 + i, 3 + i, 2 + i);
   }
-  corpo.add(mudaG);
-
-  // Estrutura conífera ramificada adulta: 1 tronco central + 5 ramos principais curvos + sub-ramos + leques aciculares + bagas NOS GALHOS!
-  const adultoG = new THREE.Group();
-  corpo.add(adultoG);
-
-  const ramosAdulto = [];
-  const acicInt = [];
-  const acicExt = [];
-  const bagasVerdes = [];
-  const bagasMaduras = [];
-
-  const specsGalhos = [
-    { pts: [V(0, 0, 0), V(0.03, 0.46, 0.02), V(-0.02, 0.96, -0.02), V(0.01, 1.38, 0)], r: 0.036, faseV: 0.0, limiar: 0.22 },
-    { pts: [V(0, 0.08, 0), V(0.18, 0.36, 0.14), V(0.36, 0.72, 0.26), V(0.46, 1.02, 0.32)], r: 0.026, faseV: 1.1, limiar: 0.34 },
-    { pts: [V(0, 0.1, 0), V(-0.2, 0.38, 0.15), V(-0.38, 0.76, 0.24), V(-0.48, 1.06, 0.28)], r: 0.026, faseV: 2.3, limiar: 0.36 },
-    { pts: [V(0, 0.12, 0), V(0.16, 0.38, -0.18), V(0.32, 0.74, -0.34), V(0.4, 1.02, -0.4)], r: 0.024, faseV: 3.5, limiar: 0.4 },
-    { pts: [V(0, 0.09, 0), V(-0.18, 0.34, -0.18), V(-0.36, 0.68, -0.32), V(-0.44, 0.96, -0.38)], r: 0.024, faseV: 4.7, limiar: 0.42 },
-    { pts: [V(0, 0.16, 0), V(0.04, 0.42, 0.24), V(0.06, 0.76, 0.44), V(0.08, 0.98, 0.52)], r: 0.022, faseV: 5.4, limiar: 0.46 },
-  ];
-
-  specsGalhos.forEach((sp, gi) => {
-    const rg = new THREE.Group();
-    adultoG.add(rg);
-    const crv = new THREE.CatmullRomCurve3(sp.pts);
-    rg.add(malha(new THREE.TubeGeometry(crv, 12, sp.r, 8, false), 'casca'));
-
-    // Sub-ramos laterais + leques aciculares + gálbulas ancoradas DIRETAMENTE na curva do galho!
-    const nNos = gi === 0 ? 11 : 8;
-    for (let k = 0; k < nNos; k++) {
-      const u = 0.22 + (k / (nNos - 1)) * 0.76;
-      const pt = crv.getPoint(u);
-      const tan = crv.getTangent(u);
-      const aBase = k * 2.39996 + gi * 1.3;
-
-      // Sub-ramo lenhoso curto + tufo de 2 leques aciculares (interno mais escuro + ponteiro externo mais claro)
-      const dirSub = V(Math.cos(aBase) * 0.85, 0.42 + u * 0.15, Math.sin(aBase) * 0.85).normalize();
-      const lenSub = (0.24 - u * 0.1) * (gi === 0 ? 1.1 : 0.95);
-      const pFim = pt.clone().addScaledVector(dirSub, lenSub);
-      const subGalho = tubo([pt, pFim], { raio: 0.0085 * (1 - u * 0.35), chave: 'casca', flanges: false });
-      rg.add(subGalho);
-
-      // Leque acicular interno acoplado no ponto médio do sub-ramo
-      const leqInt = malha(GEO_RAMO_ACIC, 'folha');
-      leqInt.position.copy(pt).lerp(pFim, 0.35);
-      leqInt.lookAt(pFim.clone().addScaledVector(dirSub, 0.18).add(V(0, 0.03, 0)));
-      leqInt.scale.setScalar((0.95 - u * 0.25) * (gi === 0 ? 1.15 : 1.0));
-      rg.add(leqInt);
-      acicInt.push(leqInt);
-
-      // Leque acicular externo (brotação apical mais clara/glauca) saindo da ponta do sub-ramo!
-      const leqExt = malha(GEO_RAMO_ACIC, 'folha');
-      leqExt.position.copy(pFim);
-      leqExt.lookAt(pFim.clone().addScaledVector(dirSub, 0.25).add(V(0, 0.06, 0)));
-      leqExt.scale.setScalar(0.76 - u * 0.18);
-      rg.add(leqExt);
-      acicExt.push(leqExt);
-
-      // Gálbulas (bagas) presas DIRETAMENTE no sub-ramo (entre 45% e 85% do galho — ZERO bagas flutuando no ar!)
-      if (k >= 1 && k <= nNos - 2) {
-        const madura = (k + gi) % 3 !== 0;
-        const pBaga = pt.clone().lerp(pFim, 0.65).add(V(0, -0.018, 0));
-        const b = esfera(madura ? 0.028 : 0.021, madura ? 'zimbro' : 'folhaJovem', madura ? 0x26345c : 0x6ca854);
-        b.position.copy(pBaga);
-        rg.add(b);
-        (madura ? bagasMaduras : bagasVerdes).push(b);
-      }
-      // Ponteiro acicular apical no topo do galho principal
-      if (k === nNos - 1) {
-        const ponta = malha(GEO_RAMO_ACIC, 'folha');
-        ponta.position.copy(pt);
-        ponta.lookAt(pt.clone().add(tan));
-        ponta.scale.setScalar(0.75);
-        rg.add(ponta);
-        acicExt.push(ponta);
-      }
-    }
-    ramosAdulto.push({ rg, faseV: sp.faseV, limiar: sp.limiar });
-  });
-
-  aoAtualizar(g, (anim) => {
-    const t = anim?.t ?? 0;
-    const cr = Math.max(0.15, Math.min(1, getCrescimento()));
-    const col = !!getColhido();
-    const pal = PALETAS_ZIMBRO[getVariedade()] || PALETAS_ZIMBRO.comum;
-    const ampV = Math.max(0, getVento());
-
-    const matInt = material('folha', undefined, pal.interno);
-    const matExt = material('folha', undefined, pal.externo);
-    const matMuda = material('folha', undefined, pal.muda);
-    const matBV = material('folhaJovem', undefined, pal.bagaVerde);
-    const matBM = material('zimbro', undefined, pal.bagaMadura);
-
-    // Muda juvenil domina abaixo de 0.38 e é gradualmente envolvida pela copa adulta!
-    const fMuda = Math.max(0, Math.min(1, 1 - (cr - 0.28) / 0.22));
-    mudaG.visible = fMuda > 0.05;
-    mudaG.scale.setScalar(0.45 + Math.min(1, cr * 2.4) * 0.72);
-    mudaG.rotation.z = vento(t, 0.3, 0.06 * ampV);
-    ramosMuda.forEach((rm) => { rm.material = matMuda; rm.userData.cor = pal.muda; });
-
-    // Copa adulta cresce progressivamente a partir de cr = 0.24 com ramos laterais surgindo em etapas!
-    adultoG.visible = cr > 0.24;
-    if (adultoG.visible) {
-      const scAd = Math.max(0.24, (cr - 0.16) / 0.84);
-      adultoG.scale.setScalar(scAd);
-      ramosAdulto.forEach(({ rg, faseV, limiar }) => {
-        const ativo = cr >= limiar;
-        rg.visible = ativo;
-        if (!ativo) return;
-        const pR = Math.min(1, (cr - limiar) / 0.28);
-        rg.scale.setScalar(0.35 + 0.65 * pR);
-        rg.rotation.z = vento(t, faseV, 0.035 * ampV);
-        rg.rotation.x = vento(t, faseV + 1.4, 0.025 * ampV);
-      });
-    }
-
-    acicInt.forEach((m) => { m.material = matInt; m.userData.cor = pal.interno; });
-    acicExt.forEach((m) => { m.material = matExt; m.userData.cor = pal.externo; });
-
-    const verVis = cr > 0.58;
-    const madVis = cr > 0.78 && !col;
-    bagasVerdes.forEach((b) => { b.visible = verVis; b.material = matBV; b.userData.cor = pal.bagaVerde; });
-    bagasMaduras.forEach((b) => { b.visible = madVis; b.material = matBM; b.userData.cor = pal.bagaMadura; });
-  });
-
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
+const AGULHAS = geoAgulhas(9), AGULHAS_LEVE = geoAgulhas(7, .034), HASTE_Z = geoHaste(6, .8), GALBULA = new THREE.SphereGeometry(1, 12, 9);
+
+/** Zimbro (Juniperus communis): arbusto denso de ramos ascendentes, agulhas em verticilos de três e gálbulas azuis com pruína. */
+export function arbustoZimbro({
+  getCrescimento = () => 1, getColhido = () => false, getVariedade = () => 'comum', getVento = () => 1, detalhe = 'perto', nome = 'Zimbro (Juniperus communis)',
+} = {}) {
+  const g = grupo(nome), op = { raio: [0, .8, 0, 1.5] }, perto = detalhe === 'perto', ramosN = perto ? 15 : 14, subs = perto ? 13 : 11;
+  g.add(torraoSolo({ raio: .42, alt: .075, corSolo: 0x5c4734, comRaizes: true }));
+  const corpo = new THREE.Group(); corpo.position.y = .06; g.add(corpo);
+  // Volume que só o ponteiro enxerga: clicar em qualquer ponto da folhagem vale como clicar no arbusto.
+  const toque = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); toque.name = 'Área de toque'; corpo.add(toque);
+  const lenho = new Lote(corpo, 'Ramos do zimbro', HASTE_Z, 'casca', ramosN * (subs + 6) + 20, { cor: 0x7d5f48, ...op }), agulhas = new Lote(corpo, 'Agulhas', perto ? AGULHAS : AGULHAS_LEVE, 'folha', ramosN * subs * 3 + 30, op), bagas = new Lote(corpo, 'Gálbulas', GALBULA, 'zimbro', ramosN * subs, op), lotes = [lenho, agulhas, bagas];
+  const a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), d3 = new THREE.Vector3(), t3 = new THREE.Vector3(), cor = new THREE.Color(), cor2 = new THREE.Color();
+  let marca = '';
+  const refazer = (cr, vari, col) => {
+    lotes.forEach((l) => l.limpar());
+    const p = PALETAS_ZIMBRO[vari] ?? PALETAS_ZIMBRO.comum, adulto = suave(cr, .18, .95), n = Math.round(3 + (ramosN - 3) * adulto), H = .34 + 1.12 * adulto;
+    toque.position.y = H * .5; toque.scale.set(H * .6, H * .56, H * .6);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.39996, abre = i ? .16 + .42 * Math.sqrt(i / ramosN) : 0, alt = H * (1 - .34 * (i / ramosN)) * entre(i, 71, .9, 1.08), pt = (u, d) => d.set(Math.cos(a) * abre * H * (u ** .8) * .92, u * alt, Math.sin(a) * abre * H * (u ** .8) * .92);
+      const antes = pt(0, V(0, 0, 0)), q = V(0, 0, 0);
+      for (let k = 1; k <= 5; k++) { pt(k / 5, q); lenho.haste(antes, q, (i ? .015 : .026) * (.35 + .65 * adulto) * (1.12 - k * .17), 0xffffff, .8 + k * .05); antes.copy(q); }
+      for (let j = 0; j < subs; j++) {
+        const u = .14 + j / subs * .88, id = i * 40 + j, af = j * 2.39996 + i, l = (.24 - u * .1) * (.45 + .6 * adulto) * entre(id, 72, .85, 1.2); pt(Math.min(1, u), a3); d3.set(Math.cos(af), .72 + u * .5, Math.sin(af)).addScaledVector(t3.set(Math.cos(a), 0, Math.sin(a)), .55).normalize(); b3.copy(a3).addScaledVector(d3, l); lenho.haste(a3, b3, .0042, 0xffffff, .9); const no = a3.clone(), eixo = d3.clone(), ponta = b3.clone();
+        for (let r = 0; r < 3; r++) { const w = r === 0 ? 0 : (r === 1 ? 1 : -1), base = r === 0 ? a3.copy(no).lerp(ponta, .35) : a3.copy(no).lerp(ponta, .3 + r * .22); t3.copy(eixo); t3.x += w * Math.sin(af) * .85; t3.z -= w * Math.cos(af) * .85; t3.y += .1; cor.setHex(p.interno).lerp(cor2.setHex(p.externo), Math.min(1, .25 + u * .55 + (r === 0 ? .25 : 0) + acaso(id + r, 73) * .2)); agulhas.folha(base, t3, d3.set(-eixo.x, 1, -eixo.z), l * (r === 0 ? 1.12 : .8), cor, .72 + u * .3 + acaso(id + r, 74) * .14); }
+        if (cr > .58 && acaso(id, 75) > .34) { const madura = cr > .78 && acaso(id, 76) > .3; if (!(madura && col)) { b3.copy(no).lerp(ponta, entre(id, 77, .35, .75)); const k = (madura ? .0165 : .0125) * entre(id, 78, .88, 1.14); b3.y -= k * .8; bagas.por(b3.x + Math.cos(af + 1) * .012, b3.y, b3.z + Math.sin(af + 1) * .012, 0, id, 0, k, k, k, madura ? (acaso(id, 79) > .5 ? 0x5a688f : 0x44507c) : 0x9ec07a); } }
+      }
+      pt(1, a3); pt(.86, b3); agulhas.folha(b3, d3.subVectors(a3, b3).normalize(), CIMA_Z, .3 * (.5 + .5 * adulto), p.externo, 1.08);
+    }
+    lotes.forEach((l) => l.fechar());
+  };
+  aoAtualizar(g, () => {
+    const cr = Math.max(.15, Math.min(1, getCrescimento())), nova = [Math.round(cr * 80), getVariedade(), !!getColhido()];
+    BRISA.value = Math.max(0, getVento());
+    if (nova.join() !== marca) { marca = nova.join(); refazer(cr, nova[1], nova[2]); }
+  });
+  return g;
+}
+const CIMA_Z = new THREE.Vector3(.2, 1, .1);
 
 /** Zimbral: 6 arbustos adultos variados de Juniperus communis + 3 mudas em diferentes fases à frente! */
 export function zimbral({ getColhido }) {
   const g = grupo('Zimbro', 'zimbro');
   const vars = ['comum', 'alpino', 'comum', 'dourado', 'comum', 'alpino'];
   for (let i = 0; i < 6; i++) {
-    const a = arbustoZimbro({ getCrescimento: () => 0.9 + (i % 3) * 0.05, getColhido, getVariedade: () => vars[i], nome: `Zimbro ${i + 1}` });
+    const a = arbustoZimbro({ getCrescimento: () => 0.9 + (i % 3) * 0.05, getColhido, getVariedade: () => vars[i], nome: `Zimbro ${i + 1}`, detalhe: 'longe' });
     a.position.set(-4.1 + (i % 3) * 4.1, 0, -1.6 + Math.floor(i / 3) * 3.1);
     a.rotation.y = i * 1.1;
     g.add(a);
@@ -637,7 +527,7 @@ export function zimbral({ getColhido }) {
     ['1º ano (bagas verdes)', 0.68, 'dourado'],
   ];
   mudas.forEach(([tit, f, v], j) => {
-    const muda = arbustoZimbro({ getCrescimento: () => f, getColhido: () => true, getVariedade: () => v, nome: tit });
+    const muda = arbustoZimbro({ getCrescimento: () => f, getColhido: () => true, getVariedade: () => v, nome: tit, detalhe: 'longe' });
     muda.position.set(-2.6 + j * 2.6, 0, 2.7);
     g.add(muda);
   });

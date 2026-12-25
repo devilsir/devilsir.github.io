@@ -8,8 +8,10 @@ export function caixaArredondada(largura,altura,profundidade,raio,chave,cor) {
   forma.lineTo(x,y-raio); forma.quadraticCurveTo(x,y,x-raio,y);
   forma.lineTo(-x+raio,y); forma.quadraticCurveTo(-x,y,-x,y-raio);
   forma.lineTo(-x,-y+raio); forma.quadraticCurveTo(-x,-y,-x+raio,-y);
-  const geo = new THREE.ExtrudeGeometry(forma,{depth:altura,curveSegments:3,bevelEnabled:false});
-  geo.rotateX(-Math.PI/2).translate(0,-altura/2,0);
+  // Borda boleada: a luz corre pela quina em vez de quebrar nela.
+  const b = Math.min(altura*.32,raio*.5,.014);
+  const geo = new THREE.ExtrudeGeometry(forma,{depth:altura-b*2,curveSegments:8,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelOffset:-b,bevelSegments:3});
+  geo.rotateX(-Math.PI/2).translate(0,-altura/2+b,0);
   return malha(geo,chave,cor);
 }
 
@@ -57,7 +59,7 @@ export function montarCaixaMercado(balcao,{add,bloco,placa,s,mercado}) {
     [[-.334,.03,-.254],[-.35,.008,-.206],[-.30,.008,-.146],[-.164,.013,-.068]],
   ]) {
     const curva = new THREE.CatmullRomCurve3(pontos.map(p => new THREE.Vector3(...p)));
-    raiz.add(malha(new THREE.TubeGeometry(curva,10,.004,5,false),'plasticoEscuro',0x1e2526));
+    raiz.add(malha(new THREE.TubeGeometry(curva,24,.004,8,false),'plasticoEscuro',0x1e2526));
   }
 
   const leitor = add(raiz,grupo('Leitor óptico de códigos de barras'),-.46,.042,.204);

@@ -71,8 +71,8 @@ export const etapaMisturaRefri = {
     return {
       celula: cel, layout: { vasos: { xar: { x: -2.4, z: -0.8, raio: 0.5, altura: 1.2 }, agua: { x: -2.4, z: 1.2, raio: 0.6, altura: 1.6 }, mix: { x: 1.8, z: 0, raio: 0.7, altura: 1.5 } } },
       pontos: [
-        ponto('bebida-topo', 'Bebida base – torneira do TOPO do misturador', () => (mx.vol > 1 ? { ...mx.props, brix: mx.props.brix * (1 - 0.25 * (1 - mx.homog)), taMeqL: mx.props.taMeqL * (1 - 0.25 * (1 - mx.homog)) } : null)),
-        ponto('bebida-base', 'Bebida base – torneira do FUNDO do misturador', () => (mx.vol > 1 ? { ...mx.props, brix: mx.props.brix * (1 + 0.25 * (1 - mx.homog)), taMeqL: mx.props.taMeqL * (1 + 0.25 * (1 - mx.homog)) } : null)),
+        ponto('bebida-topo', 'Bebida base – torneira do TOPO do misturador', () => (mx.vol > 1 ? { ...mx.props, brix: mx.props.brix * (1 - 0.25 * (1 - mx.homog)), taMeqL: mx.props.taMeqL * (1 - 0.25 * (1 - mx.homog)) } : null), { vasoId: 'mix' }),
+        ponto('bebida-base', 'Bebida base – torneira do FUNDO do misturador', () => (mx.vol > 1 ? { ...mx.props, brix: mx.props.brix * (1 + 0.25 * (1 - mx.homog)), taMeqL: mx.props.taMeqL * (1 + 0.25 * (1 - mx.homog)) } : null), { vasoId: 'mix' }),
       ],
       leiturasGerais: () => [{ label: 'Proporção atual dosada (água : xarope)', valor: cel.linhas.S.transferido > 0 ? `${round(cel.linhas.W.transferido / cel.linhas.S.transferido, 2)} : 1` : '—', estado: 'info' }, { label: 'Homogeneização (aparência)', valor: mx.homog > 0.95 ? 'homogêneo' : 'estratificado (camadas visíveis)', estado: mx.homog > 0.95 ? 'ok' : 'alerta' }],
       passo(dtMin) {
@@ -101,7 +101,7 @@ export const etapaCarbonatacaoRefri = {
     return {
       layout: { vasos: { carb: { oculto: true } } }, celula: cel,
       extras: [{ obj: ob, maquina: { id: 'carbonatador', nome: 'Carbonatador', controles: () => [{ id: 'frio', tipo: 'toggle', label: 'Resfriamento (camisa)', valor: v.resfriando, enabled: true, acao: (x) => { v.resfriando = x; } }, { id: 'setpoint', tipo: 'slider', label: 'Temperatura-alvo', valor: v.setpoint, min: 2, max: 20, passo: 0.5, unidade: '°C', enabled: true, acao: (x) => { v.setpoint = x; } }, { id: 'p', tipo: 'slider', label: 'Regulador de CO₂ (pressão manométrica)', valor: st.p, min: 0, max: 4, passo: 0.1, unidade: 'atm', enabled: true, acao: (x) => { st.p = x; } }, { id: 'co2', tipo: 'toggle', label: 'Válvula de CO₂', valor: st.co2, enabled: st.p > 0, motivo: 'Ajuste a pressão no regulador.', acao: (x) => { st.co2 = x; app.registrar(`CO₂ ${x ? 'aberto' : 'fechado'} a ${st.p} atm`); } }], leituras: () => [{ label: 'Temperatura', valor: `${round(v.props.tempC, 1)} °C`, estado: 'info' }, { label: 'Pressão no tanque', valor: `${round(st.co2 ? st.p : 0, 2)} atm (man.)`, estado: 'info' }, { label: 'Equilíbrio (tabela × pressão)', valor: `${round(volumesCO2(v.props.tempC, st.p + 1), 2)} volumes`, estado: 'info' }] } }],
-      pontos: [ponto('bebida-carbonatada', 'Bebida carbonatada (válvula de amostra)', () => ({ ...v.props }))],
+      pontos: [ponto('bebida-carbonatada', 'Bebida carbonatada (válvula de amostra)', () => ({ ...v.props }), { obj: ob })],
       ativo: () => st.co2 || v.resfriando,
       passo(dtMin) { if (st.co2) passoCarbonatacao({ props: v.props }, dtMin, { pManAtm: st.p, T: v.props.tempC }); },
       camera: { alvo: { x: -0.4, y: 1.2, z: 0 }, raio: 4.5, theta: 0.4, phi: 1.1 },

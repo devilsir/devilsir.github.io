@@ -1,4 +1,5 @@
 // Ponto de entrada do aplicativo: instancia motor 3D, controlador App, instrumentos, Lab, UI e API window.DTC.
+import './render/movimento.js';
 import { Motor } from './render/motor.js';
 import { App } from './app/app.js';
 import { UI } from './ui/ui.js';

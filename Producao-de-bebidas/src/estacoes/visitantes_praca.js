@@ -5,6 +5,7 @@ import { malha } from '../render/temas.js';
 import { PRODUTOS_FERMENTADOS, estadoPraca, venderPraca } from '../sim/fermentados.js';
 import { criarCaminhosArea, passoPessoa } from './caminhos_mercado.js';
 import { pessoa3D } from './pessoas_vinicola.js';
+import { ferramentasDoNPC } from './ferramentas_npc.js';
 import { cancelarParadaCliente,clienteEmTransito,entrarCliente,novoClientePrevisto,pularNovoCliente,registrarCompraCliente,registrarIdentidadeCliente,terminarCliente } from './roteiros_clientes.js';
 import { embalagemLojaParaVenda } from '../sim/embalagens_loja.js';
 import { criarSacolaNPC,descartarSacolaNPC,posicionarSacolaNPC } from './sacolas_npc.js';
@@ -276,11 +277,11 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
   }
   function animar(c,anim,vel){
     const t=tempo-c.inicio;
-    let gesto,gole,assento,emocao,comer;
+    let gesto,gole,assento,emocao,comer,andamento=t/2.4%1;
     const bebendo=beber(c.produto);
-    if(c.fase==='observando')gesto=t<.65?c.visita.perfil.chegada:escolher[c.n%escolher.length];
-    if(c.fase==='pagando')gesto='pagar';
-    if(c.fase==='retirando')gesto='comprar';
+    if(c.fase==='observando'){gesto=t<.65?c.visita.perfil.chegada:escolher[c.n%escolher.length];andamento=t<.65?t/.9:(t-.65)/1.5%1;}
+    if(c.fase==='pagando'){gesto='pagar';andamento=t/.95;}
+    if(c.fase==='retirando'){gesto='comprar';andamento=t/.75;}
     if(c.fase==='indisponivel')gesto='confuso';
     if(['mesa','encaixando','alinhando','consumoEmPe'].includes(c.fase))gole=0;
     if(c.fase==='sentando'||c.fase==='consumindo'){
@@ -292,7 +293,7 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
         }else{
           comer=c.npc.gestoComer(t);
         }
-        if(t>4.74)gesto=c.n%2?'assentir':'agradecer';
+        if(t>4.74){gesto=c.n%2?'assentir':'agradecer';andamento=(t-4.74)/1.5;}
         if(t>3.7)emocao='feliz';
       } else gole=0;
     }
@@ -302,11 +303,11 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
     if(conversa&&c.fase==='consumindo'){comer=undefined;gole=0;}
     c.npc.raiz.userData.gestoSocial=conversa?.gesto??null;
     const descartando=c.fase==='descartando';
-    if(descartando)gesto=c.descarte?.lixeira?'comprar':'pegar';
+    if(descartando){gesto=c.descarte?.lixeira?'comprar':'pegar';andamento=t/1.02;}
     const levaSacola=!!c.sacola&&(['lixeira','descartando','saindo'].includes(c.fase)||c.viagem&&c.fase==='retirando'&&t>.42);
     const levaAnterior=!!c.sacolaAnterior&&!['alinhando','sentando','consumindo','levantando'].includes(c.fase);
     const pulso=c.npc.animar(anim,vel,false,{gesto,gole,assento,emocao,comer,
-      acaoProgresso:suave(t,0,c.fase==='retirando'?.75:.90),versao:c.n%2,maneira:(c.n*149%1000)/1000,cadencia:.94+(c.n%3)*.08,
+      acaoProgresso:Math.min(1,andamento),versao:c.n%2,maneira:(c.n*149%1000)/1000,cadencia:.94+(c.n%3)*.08,
       ...conversa,maoOcupada:!descartando&&levaSacola&&levaAnterior?'ambas':levaSacola||levaAnterior?'esquerda':undefined});
     if(c.sacolaAnterior){
       c.sacolaAnterior.visible=levaAnterior;
@@ -353,11 +354,11 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
     const chave=pessoasEquipe.map(p=>p.semente+':'+p.nome).join('|');
     if(chave===ultimaEquipe)return;
     ultimaEquipe=chave;
-    equipe.forEach(c=>c.npc.dispose());equipe.length=0;
+    equipe.forEach(c=>{c.ferramentas.dispose();c.npc.dispose();});equipe.length=0;
     for(const [i,pessoa] of pessoasEquipe.entries()){
       const npc=pessoa3D(pessoa,'praca');
       npc.raiz.position.set(i===0?3.26:i===1?3.15:-2.86,0,i===0?2.51:i===1?3.49:2.71);
-      cena.add(npc.raiz);equipe.push({npc,pessoa,i});
+      cena.add(npc.raiz);equipe.push({npc,pessoa,i,ferramentas:ferramentasDoNPC(npc)});
     }
   }
   function animarEquipe(anim,visual){
@@ -372,10 +373,15 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
       pos.z+=passo;
       const velocidade=anim.dt?Math.abs(passo)/anim.dt:0;
       const age=comprador?tempo-comprador.inicio:0;
-      const gesto=c.i===0&&comprador ? comprador.fase==='pagando' ? 'atender' : 'mostrar'
-        : (t%5.5<1.4 ? (c.i===0?'checarPainel':'alinharFrasco') : t%5.5<2.6?'conferir':undefined);
+      const vez=t%8.4, servindo=c.i===0&&comprador;
+      const gesto=servindo ? comprador.fase==='pagando' ? 'atender' : 'mostrar'
+        : (vez<2.3 ? (c.i===0?'checarPainel':'alinharFrasco') : vez<4.9?'conferir':undefined);
+      const andamento=servindo?.08+age*.9:vez<2.3?vez/2.3:(vez-2.3)/2.6;
       orientar(c,Math.PI/2,anim.dt);
-      if(visual)c.npc.animar(anim,velocidade>.25?velocidade:0,false,{gesto,acaoProgresso:suave(age,0,.7),maneira:.21+c.i*.25,versao:c.i%2});
+      if(visual){
+        c.npc.animar(anim,velocidade>.25?velocidade:0,false,{gesto,acaoProgresso:Math.min(1,andamento),maneira:.21+c.i*.25,versao:c.i%2});
+        c.ferramentas.atualizar(anim.dt,gesto,'praca',andamento);
+      }
     }
   }
 
@@ -466,5 +472,5 @@ export function criarVisitantesPraca(raiz,{s,centro,colisoes,assentos,podeVender
     for(const c of pessoas)if(c.companhia.length)animarCompanhia(c,passoCompanhia,rotas(),comCompanhia);
     animarEquipe(anim,visual);
   }
-  return {tick,sincronizarEquipe,dispose(){limpar();equipe.forEach(c=>c.npc.dispose());cena.removeFromParent();}};
+  return {tick,sincronizarEquipe,dispose(){limpar();equipe.forEach(c=>{c.ferramentas.dispose();c.npc.dispose();});cena.removeFromParent();}};
 }

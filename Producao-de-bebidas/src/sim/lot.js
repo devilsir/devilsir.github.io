@@ -102,6 +102,18 @@ export class Sample {
   }
 }
 
+/** Duas amostras com a mesma composição, dentro do que os instrumentos distinguem. */
+export function mesmaComposicao(p, q) {
+  const perto = (k, tol) => Math.abs((p?.[k] ?? 0) - (q?.[k] ?? 0)) < tol;
+  return perto('brix', .06) && perto('abv', .06) && perto('taMeqL', 1.5) && perto('amido', .03) && perto('pH', .04) && perto('avG100', .002) && perto('co2Add', .15) && perto('co2Ferm', .15) && perto('malico', .1);
+}
+
+/** Depois de reabrir uma aula salva, os próximos códigos continuam da maior numeração. */
+export function avancarSeq({ lote = 0, amostra = 0 }) {
+  seqLot = Math.max(seqLot, lote || 0);
+  seqAm = Math.max(seqAm, amostra || 0);
+}
+
 export function resetSeq() {
   seqLot = 0;
   seqAm = 0;

@@ -85,7 +85,7 @@ export class Jerry {
   say(text, s = 3) {
     const g = this.game;
     const dur = this.speak(text);
-    if (g.player.pos.distanceTo(this.pos) < 22) g.ui.subtitle?.('Jerry', text, JERRY.color, Math.max(s, dur + 0.4));
+    if (g.player.pos.distanceTo(this.pos) < 22) g.ui.subtitle?.('Jerry', text, JERRY.color, Math.max(s, dur + 0.4), { voiced: true });
   }
 
   /** Só a voz (a conversa já mostra o texto); sem arquivo de voz, grasna. O bico mexe enquanto fala. */
@@ -188,7 +188,7 @@ export class Jerry {
         if (t.kind === 'comp' && g.player.pos.distanceTo(t.ref.pos) < 30) {
           const line = pick(LINES.friendSees);
           const dur = speak(g, t.ref.char.id, line, t.ref.pos);
-          g.ui.subtitle?.(t.ref.char.name, line, t.ref.char.color, Math.max(3.5, dur + 0.4));
+          g.ui.subtitle?.(t.ref.char.name, line, t.ref.char.color, Math.max(3.5, dur + 0.4), { voiced: true });
         }
       }
     }

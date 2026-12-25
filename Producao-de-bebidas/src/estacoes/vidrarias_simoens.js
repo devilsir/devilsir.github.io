@@ -6,8 +6,9 @@
 // Condutivímetro, Bomba a Vácuo (vacuômetro analógico -1..0 bar) e Centrífuga (tampa + rotor 6 tubos).
 import * as THREE from '../../vendor/three.module.js';
 import { grupo, grupoOcultavel, aoAtualizar, botao3d, caixa, cilindro, esfera, torno, liquidoTorno, tubo, visorTexto, manometro, bolhas, vaporPluma, redemoinho, V } from '../render/kit.js';
-import { malha, material } from '../render/temas.js';
+import { malha, material, refracao } from '../render/temas.js';
 import { graduacoes } from './vidrarias.js';
+import { detalharLab } from './detalhes_lab.js';
 
 const TAU = Math.PI * 2;
 
@@ -230,7 +231,7 @@ export function funilSeparacao({
       color: cor,
       roughness: 0.12,
       metalness: 0.0,
-      transmission: 0.22,
+      ...refracao(0.22),
       thickness: 0.35,
       transparent: true,
       opacity: opacidade,
@@ -1428,6 +1429,7 @@ export function fornoMufla({ escala = 1, getAberto = () => false, getAquecendo =
     portaPiv.rotation.y = angP;
     camMat.emissiveIntensity = getAquecendo() ? 1.15 : 0;
   });
+  detalharLab('mufla', g, s, { porta: portaPiv });
   g.userData.partes = { porta: portaPiv, btAq };
   return g;
 }
@@ -1475,6 +1477,7 @@ export function estufaSecagem({ escala = 1, getAberto = () => false, getAquecend
     portaPiv.rotation.y = angP;
     luzInt.emissiveIntensity = getAquecendo() ? 0.9 : 0;
   });
+  detalharLab('estufa', g, s, { porta: portaPiv });
   g.userData.partes = { porta: portaPiv, btOn };
   return g;
 }
@@ -1602,7 +1605,7 @@ export function rotaevaporador({
     transparent: true,
     opacity: 0.22,
     roughness: 0.08,
-    transmission: 0.3,
+    ...refracao(0.3),
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -2129,7 +2132,7 @@ export function aparelhoPontoFusao({
   }
   const gotaMat = new THREE.MeshPhysicalMaterial({
     color: 0xe6f4ff,
-    transmission: 0.82,
+    ...refracao(0.82),
     roughness: 0.04,
     ior: 1.48,
     thickness: 0.024,
@@ -2557,6 +2560,7 @@ export function capelaExaustao({
   g.userData.yArmBase = yBaseArm + 0.014 * s;
   g.userData.yArmPrat = yBaseArm + hArm * 0.5 + 0.012 * s;
   g.userData.armarioGrupo = armarioGrupo;
+  detalharLab('capela', g, s, { esq: portasArm[0].piv, dir: portasArm[1].piv });
   g.userData.partes = { sash: barraPux, btLuz, btEx, portaArmEsq: portasArm[0].piv, portaArmDir: portasArm[1].piv };
   return g;
 }
@@ -2858,6 +2862,7 @@ export function bombaVacuo({ escala = 1, getLigada = () => false, getVacuoBar = 
     corpoG.position.z = on ? Math.cos(t * 82) * 0.0009 * s : 0;
   });
   g.userData.oliva = V(0.175 * s, 0.16 * s, 0);
+  detalharLab('bomba', g, s, { corpo: corpoG });
   g.userData.partes = { btOn };
   return g;
 }
@@ -3049,6 +3054,7 @@ export function centrifuga({
     chassiG.position.x = vib ? Math.sin(t * 90) * vib : 0;
   });
 
+  detalharLab('centrifuga', g, s, { corpo: chassiG, tampa: tampaPiv });
   g.userData.partes = { tampa: tampaPiv, btAbrir, btRpmMenos, btRpmMais, btSpin, btFreio };
   return g;
 }
@@ -3578,6 +3584,7 @@ export function cromatografoGCMS({
     }
   });
 
+  detalharLab('gcms', g, s, { forno: portaFornoPiv, teclado: tecG, torrePc: pcG });
   g.userData.partes = { btStart, btStop, btForno, portaForno: portaFornoPiv, monitor: monG, aoc: aocG };
   return g;
 }

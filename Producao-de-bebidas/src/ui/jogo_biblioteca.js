@@ -1,3 +1,4 @@
+import { movimentoReduzido } from '../render/movimento.js';
 import { h } from './dom.js';
 import { icone } from './icones.js';
 import { DOCUMENTOS } from '../sim/biblioteca_catalogo.js';
@@ -52,7 +53,6 @@ export function painelBiblioteca(jogo,prateleira='computador',{artigoId}={}) {
   if(jogo&&!vistos.has(jogo))vistos.set(jogo,mock);
   const sessao=jogo?vistos.get(jogo):mock;
   const estado=sessao.escopos[chave]??={q:'',filtro:chave==='computador'?null:chave,local:null,fonte:null,lido:null,secao:null,quantidade:16};
-  const reduzirMovimento=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   indice??=criarIndiceBiblioteca(DOCUMENTOS);
   const uid='bib-'+ ++contador, inicioDocumento=uid+'-doc';
   let timer, consultaAnterior=null, ultimoFoco=estado.origemLista??null;
@@ -184,12 +184,12 @@ export function painelBiblioteca(jogo,prateleira='computador',{artigoId}={}) {
     const acessoContexto=primeiroContexto<0?null:button('Origem, nomes e cultura',()=>{
       const alvo=pagina.querySelector('#'+uid+'-s'+primeiroContexto);
       alvo?.focus({preventScroll:true});
-      alvo?.scrollIntoView({block:'start',behavior:reduzirMovimento()?'instant':'smooth'});
+      alvo?.scrollIntoView({block:'start',behavior:movimentoReduzido()?'instant':'smooth'});
     },{class:'bib-chip bib-contexto-atalho'});
     const titulo=h('h3',{tabindex:-1,id:inicioDocumento},marca(doc.titulo,marcas));
     const indiceLeitura=secoes.length>1?h('nav',{class:'bib-indice','aria-label':'Seções deste documento'},
       h('strong',{},'Neste documento'),...secoes.map((sec,i)=>button(sec.titulo??('Seção '+(i+1)),()=>{
-        const secao=pagina.querySelector('#'+uid+'-s'+i);secao?.focus({preventScroll:true});secao?.scrollIntoView({block:'start',behavior:reduzirMovimento()?'instant':'smooth'});
+        const secao=pagina.querySelector('#'+uid+'-s'+i);secao?.focus({preventScroll:true});secao?.scrollIntoView({block:'start',behavior:movimentoReduzido()?'instant':'smooth'});
       },{class:'bib-chip','data-encontrada':String(i===a.secao)}))):null;
     const desvios=(Array.isArray(doc.relacionados)?doc.relacionados:[]).map(r=>{
       const alvo=indice.find(i=>i.doc.id===(r?.id??r));
@@ -208,7 +208,7 @@ export function painelBiblioteca(jogo,prateleira='computador',{artigoId}={}) {
         tabelaBiblioteca(sec.tabela,marcas,sec.titulo??'Dados'))),
       ...[vinculos,fontesBiblioteca(doc.fontes)].filter(Boolean));
     busca.hidden=true;leitor.hidden=false;
-    if(focar){titulo.focus({preventScroll:true});voltarBtn.scrollIntoView({block:'nearest',behavior:reduzirMovimento()?'instant':'smooth'});}
+    if(focar){titulo.focus({preventScroll:true});voltarBtn.scrollIntoView({block:'nearest',behavior:movimentoReduzido()?'instant':'smooth'});}
   }
   raiz.addEventListener('keydown',e=>{
     if((e.key==='Escape'||e.altKey&&e.key==='ArrowLeft')&&!leitor.hidden){e.stopPropagation();e.preventDefault();voltar();return;}

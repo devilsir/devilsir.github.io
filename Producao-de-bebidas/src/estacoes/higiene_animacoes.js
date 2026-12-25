@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three.module.js';
+import { materialMaquina, caixaMaquina, cilindroMaquina } from './acabamento_maquinas.js';
 
 // Linguagem visual de limpeza da simulação; sem procedimentos ou ajustes de
 // equipamentos reais. A água quente e a névoa ficam numa câmara cenográfica.
@@ -14,18 +15,13 @@ const C={metal:0x9bb2b6,claro:0xdae8e8,azul:0x296b79,escuro:0x233d43,
 const eixoY=new T.Vector3(0,1,0), rumoSegmento=new T.Vector3();
 const noRaycast=()=>{};
 function kit(){
-  const cubo=new T.BoxGeometry(1,1,1);
-  const cilindro=new T.CylinderGeometry(1,1,1,13);
-  const esfera=new T.SphereGeometry(1,9,7);
+  const esfera=new T.SphereGeometry(1,14,10);
   const materiais=new Map();
   function mat(c,t){
     const k=c+':'+t;
     if(!materiais.has(k)){
-      const p=t==='metal'?{roughness:.36,metalness:.44}:t==='vidro'?
-        {transparent:true,opacity:.18,depthWrite:false,roughness:.20,side:T.DoubleSide}:
-        t==='agua'?{transparent:true,opacity:.62,depthWrite:false,roughness:.28}:
-        t==='nevoa'?{transparent:true,opacity:.32,depthWrite:false,roughness:.58}: {roughness:.68};
-      materiais.set(k,new T.MeshStandardMaterial({color:c,...p}));
+      materiais.set(k,t==='nevoa'?new T.MeshStandardMaterial({color:c,transparent:true,opacity:.32,depthWrite:false,roughness:.58}):t==='agua'?materialMaquina(c,'liquido',{opacity:.62})
+        :t==='metal'?materialMaquina(c,c===C.claro?'opaco':'metal'):t==='vidro'?materialMaquina(c,'vidro'):materialMaquina(c,c===C.vedacao?'borracha':'pintado'));
     }
     return materiais.get(k);
   }
@@ -35,8 +31,8 @@ function kit(){
     if(t==='vidro')o.renderOrder=4;
     p.add(o);return o;
   };
-  const caixa=(p,n,x,y,z,w,h,d,c,t)=>por(p,n,cubo,x,y,z,w,h,d,c,t);
-  const cil=(p,n,x,y,z,r,h,c,t='metal')=>por(p,n,cilindro,x,y,z,r,h,r,c,t);
+  const caixa=(p,n,x,y,z,w,h,d,c,t)=>por(p,n,caixaMaquina(w,h,d),x,y,z,w,h,d,c,t);
+  const cil=(p,n,x,y,z,r,h,c,t='metal')=>por(p,n,cilindroMaquina(r,h),x,y,z,r,h,r,c,t);
   const bola=(p,n,x,y,z,s,c,t)=>por(p,n,esfera,x,y,z,s,s,s,c,t);
   const disco=(p,n,x,y,z,r,h,c,t)=>{
     const m=cil(p,n,x,y,z,r,h,c,t);m.rotation.x=Math.PI*.5;return m;
@@ -169,11 +165,11 @@ export function montarLavadoraHigiene(pai,{x=0,y=0,z=0,giro=0,nome='Lavadora de 
   const moldura=new T.Shape(),r=.251;
   moldura.moveTo(-r,-r);moldura.lineTo(r,-r);moldura.lineTo(r,r);moldura.lineTo(-r,r);moldura.closePath();
   const furo=new T.Path();furo.absarc(0,0,.197,0,Math.PI*2,true);moldura.holes.push(furo);
-  const face=new T.Mesh(new T.ExtrudeGeometry(moldura,{depth:.041,bevelEnabled:false,curveSegments:16}),
-    new T.MeshStandardMaterial({color:C.azul,metalness:.35,roughness:.37}));
+  const face=new T.Mesh(new T.ExtrudeGeometry(moldura,{depth:.035,bevelEnabled:true,bevelThickness:.003,bevelSize:.003,bevelOffset:-.003,bevelSegments:2,curveSegments:36}),
+    materialMaquina(C.azul,'pintado'));
   face.name='Porta opaca vedada da câmara';face.position.set(0,.426,.186);face.raycast=noRaycast;raiz.add(face);
-  const aro=new T.Mesh(new T.TorusGeometry(.198,.014,8,26),
-    new T.MeshStandardMaterial({color:C.vedacao,roughness:.69}));
+  const aro=new T.Mesh(new T.TorusGeometry(.2,.018,14,56),
+    materialMaquina(C.metal,'metal'));
   aro.name='Guarnição da vigia vedada';aro.position.set(0,.426,.231);aro.raycast=noRaycast;raiz.add(aro);
   disco(raiz,'Vigia circular vedada',0,.426,.221,.189,.012,C.vidro,'vidro');
   for(const yy of [.399,.459])caixa(raiz,'Suporte do puxador fechado',.220,yy,.238,.026,.023,.032,C.metal,'metal');

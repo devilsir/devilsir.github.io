@@ -71,37 +71,33 @@ export class StalkerSenses {
             this.state = 'chase';
             this.lostTimer = 0;
             this._onAggro();
-          } else if (this.state === 'patrol') {
-            this.state = 'investigate';
-            this._setGoal(player.x, player.z);
-            this.wait = 0;
-          }
+          } else if (this.state === 'patrol' || this._canRedirect()) this._goCheck(...this._blur(player, dist));
         } else if (this.state !== 'chase') {
-          this.alert = Math.min(1, this.alert + dt * (ctx.noise > 12 ? 1.8 : 0.6));
-          if (this.state === 'patrol' || (this.state === 'investigate' && this.wait > 0)) {
-            this.state = 'investigate';
-            this._setGoal(player.x + (Math.random() - 0.5) * 2, player.z + (Math.random() - 0.5) * 2);
-            this.wait = 0;
-          }
+          this.alert = Math.min(1, this.alert + dt * (ctx.noise > 12 ? 1.8 : 0.6) * (o.alertRate || 1));
+          if (this.state === 'patrol' || this._canRedirect()) this._goCheck(...this._blur(player, dist));
         }
+        this._remember(player.x, player.z);
       }
     }
     if (o.blind) this.tracking = this.hears;
 
     // medidor de alerta
     if (see > 0.05) {
-      this.alert = Math.min(1, this.alert + see * dt * (this.state === 'investigate' ? 3.2 : 2.3));
+      this.alert = Math.min(1, this.alert + see * dt * (this.state === 'investigate' ? 3.2 : 2.3) * (o.alertRate || 1));
       this.lastSeen = { x: player.x, z: player.z };
+      this._remember(player.x, player.z);
     } else if (!this.hears) this.alert = Math.max(0, this.alert - dt * (this.state === 'chase' ? 0.04 : 0.1));
 
     if ((this.alert >= 1 || o.hunter) && this.state !== 'chase') {
       this.state = 'chase';
       this.lostTimer = 0;
       this._onAggro();
-    } else if (this.alert > 0.4 && this.state === 'patrol' && see > 0.05) {
-      this.state = 'investigate';
-      this._setGoal(player.x, player.z);
-      this.wait = 0;
+    } else if (this.alert > 0.4 && (this.state === 'patrol' || (this.state === 'investigate' && this.search)) && see > 0.05 && !(this.suspectT > 0)) {
+      this._goCheck(player.x, player.z);
+    } else if (this.alert > 0.16 && this.state === 'patrol' && see > 0.05 && !(this.suspectT > 0) && this.uTime.value > (this.suspectRest || 0) && !o.freezeWhenSeen) {
+      this.suspectT = 0.95; // viu um vulto: para e encara (brain.js)
+      this.suspectRest = this.uTime.value + 9;
+      this.audio.entityVoice(this.emitter, false);
     }
 
     // viu o jogador se esconder?
@@ -111,5 +107,20 @@ export class StalkerSenses {
       this.wasTracking = this.tracking && this.state === 'chase';
     }
     this._prevHidden = ctx.hidden;
+  }
+
+  /** Procurando, ouviu algo novo: vale mudar de rumo (no máximo 1× por segundo)? */
+  _canRedirect() {
+    if (this.state !== 'investigate' || !this.search) return false;
+    const now = this.uTime.value;
+    if (now < (this.redirectAt || 0)) return false;
+    this.redirectAt = now + 1;
+    return true;
+  }
+
+  /** De ouvido, o ponto é aproximado: quanto mais longe, mais ela erra. */
+  _blur(p, dist) {
+    const e = Math.min(4, 0.6 + dist * 0.12);
+    return [p.x + (Math.random() - 0.5) * 2 * e, p.z + (Math.random() - 0.5) * 2 * e];
   }
 }

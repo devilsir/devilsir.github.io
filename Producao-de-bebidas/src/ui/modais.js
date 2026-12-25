@@ -1,21 +1,11 @@
-// Modais e menu de opções: escolha de rota, fim de rota, ajuda, referências, desafios e comparação.
-import { h, limpar, toast } from './dom.js';
+// Modais: opções, escolha de rota, fim de rota, ajuda, referências, desafios e comparação.
+import { h, limpar, toast, virgula } from './dom.js';
 import { icone } from './icones.js';
 import { ROTAS } from '../rotas/indice.js';
 import { fmtH } from '../rotas/comum.js';
 import { QUALIDADE } from '../render/motor.js';
 import { TEMAS, LUZES } from '../render/temas.js';
-
-const CORES_ROTA = {
-  vinho: ['#881337', '#fdf2f4'],
-  cerveja: ['#b45309', '#fef9eb'],
-  cachaca: ['#15803d', '#ecfdf3'],
-  refrigerante: ['#0369a1', '#eff8ff'],
-  hidromel: ['#ca8a04', '#fefce8'],
-  uisque: ['#9a3412', '#fff7ed'],
-  vodca: ['#0e7490', '#ecfeff'],
-  gim: ['#0f766e', '#f0fdfa'],
-};
+import { OPCOES_MOVIMENTO, definirMovimento, escolhaMovimento } from '../render/movimento.js';
 
 let backdropLigado = false;
 let fecharAtual;
@@ -31,7 +21,8 @@ export function abrirModal(titulo, larga = false, subtitulo = '', aoFechar) {
     backdropLigado = true;
   }
   limpar(c);
-  c.classList.remove('modal-vinicola');
+  c.className = 'modal-caixa';
+  m.className = 'modal';
   c.classList.toggle('larga', larga);
   c.append(
     h(
@@ -48,6 +39,9 @@ export function abrirModal(titulo, larga = false, subtitulo = '', aoFechar) {
   );
   m.setAttribute('aria-labelledby', 'modalTit');
   m.hidden = false;
+  // Com a janela aberta, teclado e leitor de tela não passeiam pelo que está atrás dela.
+  for (const id of ['mapa', 'palco', 'rodape']) document.getElementById(id).inert = true;
+  c.scrollTop = 0;
   c.focus();
   return c;
 }
@@ -56,6 +50,7 @@ export function fecharModal(navegando = false) {
   const modal = document.getElementById('modal');
   if (modal.hidden) return;
   modal.hidden = true;
+  for (const id of ['mapa', 'palco', 'rodape']) document.getElementById(id).inert = false;
   const callback = fecharAtual;
   fecharAtual = undefined;
   const foco = focoAnterior;
@@ -66,172 +61,136 @@ export function fecharModal(navegando = false) {
   callback?.();
 }
 
-export function abrirMenuOpcoes(ui, bt) {
-  const m = document.getElementById('menu');
-  if (!m.hidden) { m.hidden = true; bt.setAttribute('aria-expanded', 'false'); return; }
-  const motor = ui.app.motor;
-  const fechar = () => {
-    m.hidden = true;
-    bt.setAttribute('aria-expanded', 'false');
-    document.getElementById('menuPrincipal').close();
+export function modalOpcoes(ui, aoFechar) {
+  const { app } = ui, { motor } = app;
+  const c = ui.modal('Opções', false, '', aoFechar);
+  const sel = (nome, rot, obj, atual, fn) => h('label', { class: 'opcao' }, h('span', {}, rot),
+    h('select', { name: nome, onchange: (e) => fn(e.target.value) }, ...Object.entries(obj).map(([k, v]) => h('option', { value: k, selected: k === String(atual) }, v.nome))));
+  const item = (icNome, rotulo, fn, { atalho = '', perigo = false } = {}) => h('button', { type: 'button', class: `opcao opcao-acao${perigo ? ' perigo' : ''}`, onclick: fn },
+    h('span', {}, icone(icNome, 16), rotulo), atalho && h('kbd', {}, atalho));
+  const seguir = (fn) => () => { ui.fecharModal(true); fn(); };
+  const claroEscuro = { escuro: { nome: 'Escuro' }, claro: { nome: 'Claro' } };
+
+  const apagar = item('rotate', 'Apagar os lotes desta sessão', () => {
+    const confirmar = h('div', { class: 'opcao opcao-confirmar' }, h('span', {}, 'Apagar todos os lotes, amostras e ensaios?'),
+      h('span', { class: 'acoes' },
+        h('button', { type: 'button', class: 'bt perigo', onclick: () => { ui.fecharModal(true); app.resetar(); ui.abrirMenuPrincipal(); } }, 'Apagar'),
+        h('button', { type: 'button', class: 'bt', onclick: () => { confirmar.replaceWith(apagar); apagar.focus(); } }, 'Manter')));
+    apagar.replaceWith(confirmar);
+    confirmar.querySelector('.bt:last-child').focus();
+  }, { perigo: true });
+
+  c.append(
+    h('section', { class: 'opcoes-grupo' }, h('h3', {}, 'Imagem'),
+      sel('qualidade', 'Qualidade 3D', QUALIDADE, motor.qualidade, (v) => motor.definirQualidade(v)),
+      sel('movimento', 'Animações', OPCOES_MOVIMENTO, escolhaMovimento(), definirMovimento),
+      sel('tema-interface', 'Tema dos painéis', claroEscuro, document.body.classList.contains('interface-clara') ? 'claro' : 'escuro', (v) => ui.definirTemaInterface(v)),
+      sel('tema', 'Estilo da cena', TEMAS, document.body.dataset.tema || 'realista', (v) => { document.body.dataset.tema = v; motor.definirTema(v); }),
+      sel('iluminacao', 'Iluminação', LUZES, motor.luzes, (v) => motor.definirLuzes(v)),
+      sel('tema-lab', 'Laboratório', claroEscuro, motor.labEscuro ? 'escuro' : 'claro', (v) => motor.definirTemaLab(v === 'escuro'))),
+    h('section', { class: 'opcoes-grupo' }, h('h3', {}, 'Simulação'),
+      sel('velocidade', 'Velocidade do processo', { 60: { nome: '1 s = 1 min' }, 600: { nome: '1 s = 10 min' }, 3600: { nome: '1 s = 1 h' } }, app.acel, (v) => { app.acel = Number(v); ui.relogio(); }),
+      app.estacao && item('eyeOff', 'Esconder a interface', seguir(() => {
+        document.body.classList.add('apresentacao');
+        toast('Interface escondida. Pressione H para mostrar de novo.');
+      }), { atalho: 'H' }),
+      app.amostras.length > 0 && item('scale', 'Comparar amostras e ensaios', seguir(() => ui.comparar())),
+      item('book', 'Referências sobre vinho', seguir(() => modalReferencias(ui, aoFechar))),
+      app.lotes.size > 0 && apagar),
+  );
+}
+
+function cardRota(r, escolher) {
+  return h('button', { type: 'button', class: 'rota-card', onclick: () => escolher(r.id) },
+    h('span', { class: 'rota-ic', 'aria-hidden': 'true' }, r.icone),
+    h('span', { class: 'rota-txt' }, h('strong', {}, r.nome), h('span', { class: 'rota-ini' }, r.inicio)));
+}
+
+// Máquinas que mais gente procura: na exploração livre, vão direto para a etapa certa.
+const MAQUINAS = [['Vinhedo', 'vinho', 'vinhedo'], ['Moenda de cana', 'cachaca', 'moagem'], ['Alambique de cobre', 'cachaca', 'destilacao'], ['Tina de mosturação', 'cerveja', 'mostura'],
+  ['Fermentador', 'cerveja', 'fermentacao'], ['Carbonatador', 'refrigerante', 'carbonatacao'], ['Coluna de retificação', 'gim', 'redestilacao'], ['Barris de carvalho', 'uisque', 'envelhecimento']];
+
+export function modalEscolherRota(ui, modo = 'guiado', aoFechar) {
+  const { app } = ui, livre = modo === 'livre';
+  const caixa = ui.modal(livre ? 'Exploração livre' : 'Aula guiada', false, livre ? 'Escolha a bebida e depois a etapa, ou vá direto a uma máquina.' : 'Qual bebida você quer produzir?', aoFechar);
+  const entrar = async (fn) => {
+    ui.fecharModal(true);
+    app.jogo?.sairModo();
+    app.modo = livre ? 'livre' : 'guiado';
+    app.desafio = null;
+    await fn();
   };
+  const lotes = livre ? [] : [...app.lotes.values()].filter((l) => !l.parent);
+  const abrirEtapa = (id, i) => entrar(async () => { await app.iniciarRota(id, { etapa: i }); });
+  const corpo = h('div');
 
-  const sel = (nome, rot, obj, atual, fn) => h(
-    'label',
-    {},
-    h('span', {}, rot),
-    h('select', { name: nome, onchange: (e) => fn(e.target.value) }, ...Object.entries(obj).map(([k, v]) => h('option', { value: k, selected: k === atual }, v.nome))),
-  );
-
-  const item = (icNome, rotulo, fn, { atalho = '', ativo = false, perigo = false } = {}) => h(
-    'button',
-    {
-      type: 'button',
-      class: `menu-item${ativo ? ' ativo' : ''}${perigo ? ' perigo' : ''}`,
-      onclick: () => fn(),
-    },
-    h('span', { class: 'menu-item-esq' }, icone(icNome, 15), h('span', {}, rotulo)),
-    atalho ? h('kbd', {}, atalho) : ativo ? h('span', { style: { fontSize: '12px', fontWeight: 700 } }, '✓') : '',
-  );
-
-  const lupaAtiva = !document.getElementById('lupa')?.hidden;
-
-  limpar(m).append(
-    h('div', { class: 'menu-sec' }, 'Visualização & tempo'),
-    sel('tema-interface', 'Tema da interface', { escuro: { nome: 'Escuro' }, claro: { nome: 'Claro' } },
-      document.body.classList.contains('interface-clara') ? 'claro' : 'escuro', (v) => ui.definirTemaInterface(v)),
-    sel('qualidade', 'Qualidade 3D', QUALIDADE, motor.qualidade, (v) => motor.definirQualidade(v)),
-    sel('tema', 'Estilo visual', TEMAS, document.body.dataset.tema || 'realista', (v) => { document.body.dataset.tema = v; motor.definirTema(v); }),
-    sel('iluminacao', 'Iluminação', LUZES, motor.luzes, (v) => motor.definirLuzes(v)),
-    ui.app.local === 'lab' ? sel('tema-lab', 'Cena do laboratório', { escuro: { nome: 'Escura' }, claro: { nome: 'Clara' } },
-      motor.labEscuro ? 'escuro' : 'claro', (v) => motor.definirTemaLab(v === 'escuro')) : '',
-    h(
-      'label',
-      {},
-      h('span', {}, 'Velocidade'),
-      h(
-        'select',
-        { name: 'velocidade', onchange: (e) => { ui.app.acel = Number(e.target.value); ui.relogio(); } },
-        ...[[60, '×60 (1 s = 1 min)'], [600, '×600 (1 s = 10 min)'], [3600, '×3600 (1 s = 1 h)']].map(([v, t]) => h('option', { value: v, selected: ui.app.acel === v }, t)),
-      ),
-    ),
-    h('hr'),
-    h('div', { class: 'menu-sec' }, 'Ferramentas da cena'),
-    item('scissors', 'Corte e transparência', () => {
-      const v = motor.alternarCorte();
-      ui.renderHud();
-      toast(v ? 'Corte/transparência ligado' : 'Corte desligado');
-      fechar();
-    }, { atalho: 'C', ativo: motor.corte }),
-    item('microscope', 'Lupa microscópica', () => { ui.alternarLupa(); fechar(); }, { ativo: lupaAtiva }),
-    item('eyeOff', 'Modo apresentação', () => {
-      document.body.classList.add('apresentacao');
-      fechar();
-      toast('Modo apresentação ativo — pressione H para restaurar a interface.');
-    }, { atalho: 'H' }),
-    item('cube', 'Catálogo de modelos 3D', async () => { fechar(); await ui.app.abrirCatalogo(); }),
-    h('hr'),
-    h('div', { class: 'menu-sec' }, 'Análise & referências'),
-    item('scale', 'Comparar amostras e ensaios', () => { fechar(); ui.comparar(); }),
-    item('book', 'Referências sobre vinho', () => { fechar(); modalReferencias(ui); }),
-    item('help', 'Ajuda e atalhos de teclado', () => { fechar(); ui.ajuda(); }, { atalho: '?' }),
-    h('hr'),
-    item('rotate', 'Reiniciar toda a sessão', () => {
-      if (confirm('Apagar todos os lotes, amostras e ensaios desta sessão?')) {
-        ui.app.resetar();
-        fechar();
-        ui.escolherRota();
-      }
-    }, { perigo: true }),
-  );
-
-  m.hidden = false;
-  bt.setAttribute('aria-expanded', 'true');
-  m.querySelector('select')?.focus();
+  async function etapasDa(id) {
+    const meta = ROTAS.find((r) => r.id === id), mod = (await meta.carregar()).default;
+    limpar(corpo).append(h('button', { type: 'button', class: 'elo voltar-bebidas', onclick: bebidas }, icone('chevLeft', 14), 'Bebidas'),
+      h('h3', { class: 'escolha-titulo', tabindex: -1 }, meta.nome), listaEtapas(mod.etapas.map((et, i) => ({ et, onclick: () => abrirEtapa(id, i) }))));
+    corpo.querySelector('.escolha-titulo').focus();
+  }
+  function bebidas() {
+    const escolher = (id) => (livre ? etapasDa(id) : abrirEtapa(id, 0));
+    limpar(corpo).append(
+      lotes.length ? h('section', { class: 'rotas-lotes' }, h('h3', {}, 'Continuar um lote'),
+        ...lotes.map((l) => h('button', { type: 'button', class: 'bt', onclick: () => entrar(() => app.trocarLote(l.id)) }, `${l.nome} · ${l.id}`))) : '',
+      h('div', { class: 'rotas' }, ...ROTAS.filter((r) => r.obrigatoria).map((r) => cardRota(r, escolher))),
+      h('div', { class: 'rotas-sec' }, 'Destilados e hidromel'),
+      h('div', { class: 'rotas' }, ...ROTAS.filter((r) => !r.obrigatoria).map((r) => cardRota(r, escolher))),
+      livre ? h('section', { class: 'maquinas-atalho' }, h('h3', {}, 'Direto para a máquina'), h('div', {}, ...MAQUINAS.map(([nome, rota, etapa]) => h('button', { type: 'button', class: 'bt', onclick: async () => {
+        const mod = (await ROTAS.find((r) => r.id === rota).carregar()).default;
+        abrirEtapa(rota, mod.etapas.findIndex((e) => e.id === etapa));
+      } }, nome)))) : '',
+    );
+  }
+  bebidas();
+  caixa.append(corpo);
 }
 
-function cardRota(ui, r) {
-  const [cor, bg] = CORES_ROTA[r.id] || ['#0f766e', '#f0fdfa'];
-  return h(
-    'button',
-    {
-      type: 'button',
-      class: 'rota-card',
-      style: { '--rc-cor': cor, '--rc-bg': bg },
-      onclick: async () => {
-        ui.fecharModal();
-        await ui.app.iniciarRota(r.id);
-        ui.atualizarLotes();
-      },
-    },
-    h(
-      'div',
-      { class: 'rota-card-topo' },
-      h('span', { class: 'rota-ic', 'aria-hidden': 'true' }, r.icone),
-      r.obrigatoria ? h('span', { class: 'obrig' }, '✓ obrigatória') : h('span', { class: 'adicional' }, 'adicional'),
-    ),
-    h('strong', {}, r.nome),
-    h('div', { class: 'rota-ini' }, `Início: ${r.inicio}`),
-  );
+function listaEtapas(itens) {
+  return h('ol', { class: 'lista-etapas' }, ...itens.map(({ et, onclick, situacao = '', bloqueada = false, atual = false }, i) => h('li', {},
+    h('button', { type: 'button', disabled: bloqueada, 'aria-current': atual ? 'step' : null, onclick }, h('span', { class: 'lista-etapas-n', 'aria-hidden': 'true' }, String(i + 1)),
+      h('span', {}, h('strong', {}, et.titulo), h('small', {}, situacao || et.objetivo))))));
 }
 
-export function modalEscolherRota(ui) {
-  const caixa = ui.modal(
-    'Escolher rota de bebida',
-    false,
-    'Cada rota inicia um lote numerado do campo ou recebimento até o envase, com análises reais no laboratório.',
-  );
-  const obrig = ROTAS.filter((r) => r.obrigatoria);
-  const adic = ROTAS.filter((r) => !r.obrigatoria);
+/** Todas as etapas da rota, com o estado de cada uma. */
+export function modalEtapas(ui) {
+  const { app } = ui, livre = app.modo === 'livre';
+  const c = ui.modal(app.rotaMod.nome, false, livre ? 'Vá para qualquer etapa. Se precisar, um lote de demonstração já entra pronto.' : 'Etapas prontas podem ser revistas sem mudar o seu lote.');
+  c.append(listaEtapas(app.rotaMod.etapas.map((et, i) => {
+    const pode = app.podeIr(i), feita = app.estado.concluidas.has(i), atual = i === app.etapaIdx;
+    return { et, atual, bloqueada: !pode.ok, situacao: atual ? 'Você está aqui' : livre ? '' : feita ? 'Concluída. Clique para rever' : pode.ok ? 'Em andamento' : i === app.etapaPendente + 1 ? pode.motivo : '', onclick: () => { ui.fecharModal(true); app.irEtapa(i); } };
+  })));
+}
 
-  caixa.append(
-    h('div', { class: 'rotas-sec' }, 'Rotas obrigatórias'),
-    h('div', { class: 'rotas' }, ...obrig.map((r) => cardRota(ui, r))),
-    h('div', { class: 'rotas-sec' }, 'Rotas adicionais'),
-    h('div', { class: 'rotas' }, ...adic.map((r) => cardRota(ui, r))),
-    h(
-      'div',
-      { class: 'modal-rodape-acoes' },
-      h('span', { class: 'fonte' }, 'Quer praticar diagnósticos ou inspecionar peças 3D?'),
-      h(
-        'div',
-        { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-        h('button', { type: 'button', class: 'bt mini', onclick: () => { ui.fecharModal(); ui.mudarModo('desafio'); } }, icone('award', 14), 'Modo Desafios'),
-        h('button', { type: 'button', class: 'bt mini', onclick: async () => { ui.fecharModal(); await ui.app.abrirCatalogo(); } }, icone('cube', 14), 'Catálogo 3D'),
-      ),
-    ),
-  );
+export function modalConfirmar(ui, titulo, texto, rotulo, fn) {
+  const c = ui.modal(titulo, false);
+  const nao = h('button', { type: 'button', class: 'bt', onclick: () => ui.fecharModal() }, 'Deixar como está');
+  c.append(h('p', { class: 'confirmar-texto' }, texto), h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'bt destaque', onclick: () => { ui.fecharModal(true); fn(); } }, rotulo), nao));
+  nao.focus();
 }
 
 export function modalFimRota(ui) {
-  const app = ui.app;
-  const l = app.lote;
-  const c = ui.modal(`Rota concluída — ${l.id}`, false, `Resumo final da produção de ${l.nome}.`);
-  const dec = app.decisoes.filter((d) => d.lotId === l.id);
-  const ams = app.amostras.filter((a) => a.lotId.startsWith(l.id));
-  const ens = app.ensaios.filter((e) => e.lotId?.startsWith(l.id));
-  const okDec = dec.filter((d) => d.certo === true).length;
-
+  toast('');
+  const { app } = ui, l = app.lote, meu = (id) => id === l.id || id?.startsWith(`${l.id}-`);
+  const decisoes = app.decisoes.filter((d) => d.lotId === l.id && d.aceita), ensaios = app.ensaios.filter((e) => meu(e.lotId) && !e.demonstracao);
+  const avaliadas = decisoes.filter((d) => d.certo != null), certas = avaliadas.filter((d) => d.certo).length, validos = ensaios.filter((e) => e.resultado.valido !== false).length;
+  const envase = app.estado.dados.envase?.cont ?? 0, etapa = (id) => app.rotaMod.etapas.findIndex((e) => e.id === id);
+  const c = ui.modal(`${l.nome}: do campo ao copo`, false, certas === avaliadas.length ? 'Todas as suas decisões bateram com o que o lote mostrava.' : 'O lote chegou ao fim. Veja o que valeria decidir de outro jeito.');
+  const numero = (rotulo, valor) => h('div', { class: 'resumo-kpi' }, h('span', {}, rotulo), h('strong', {}, valor));
   c.append(
-    h(
-      'div',
-      { class: 'resumo-grid' },
-      h('div', { class: 'resumo-kpi' }, h('span', {}, 'Status final'), h('strong', {}, l.status)),
-      h('div', { class: 'resumo-kpi' }, h('span', {}, 'Envasadas'), h('strong', {}, String(app.estado.dados.envase?.cont ?? 0))),
-      h('div', { class: 'resumo-kpi' }, h('span', {}, 'Decisões adequadas'), h('strong', {}, `${okDec}/${dec.length}`)),
-      h('div', { class: 'resumo-kpi' }, h('span', {}, 'Amostras / Ensaios'), h('strong', {}, `${ams.length} / ${ens.length}`)),
-    ),
-    h(
-      'div',
-      { class: 'acoes' },
-      h('button', { type: 'button', class: 'bt destaque', onclick: () => { ui.fecharModal(); ui.escolherRota(); } }, icone('compass', 15), 'Iniciar nova rota / lote'),
-      h('button', { type: 'button', class: 'bt', onclick: () => ui.fecharModal() }, 'Continuar inspecionando'),
-    ),
+    h('div', { class: 'resumo-grid' }, numero('Unidades envasadas', envase.toLocaleString('pt-BR')), numero('Decisões certas', `${certas} de ${avaliadas.length}`), numero('Ensaios válidos', `${validos} de ${ensaios.length}`), numero('Tempo de produção', fmtH(app.tSim - l.criadoEm))),
+    decisoes.length ? h('section', {}, h('h3', {}, 'Suas decisões'), h('ol', { class: 'fim-decisoes' }, ...decisoes.map((d) => h('li', { 'data-certo': String(d.certo) },
+      h('strong', {}, `${app.rotaMod.etapas[etapa(d.etapaId)]?.titulo ?? ''}: ${d.opcaoLabel}`), h('p', {}, virgula(d.consequencia)),
+      d.certo === false && app.modo === 'guiado' ? h('button', { type: 'button', class: 'elo', onclick: () => { ui.fecharModal(true); app.irEtapa(etapa(d.etapaId)); } }, 'Rever esta etapa') : '')))) : '',
+    h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'bt destaque', onclick: () => { ui.fecharModal(true); ui.escolherRota(); } }, 'Produzir outra bebida'),
+      h('button', { type: 'button', class: 'bt', onclick: () => ui.fecharModal() }, 'Continuar aqui')),
   );
 }
 
-export function modalAjuda(ui) {
-  const c = ui.modal('Ajuda e atalhos', false, 'Dicas rápidas para operar equipamentos, navegar na cena 3D e usar o laboratório.');
+export function modalAjuda(ui, aoFechar) {
+  const c = ui.modal('Ajuda', false, '', aoFechar);
   c.append(
     h(
       'div',
@@ -277,40 +236,29 @@ export function modalAjuda(ui) {
   );
 }
 
-function modalReferencias(ui) {
+function modalReferencias(ui, aoFechar) {
   const fontes = [
     ['Embrapa Uva e Vinho · Processo de elaboração do vinho', 'https://www.embrapa.br/web/agencia-de-informacao-tecnologica/cultivos/uva-para-processamento/pos-producao/processamento-da-uva/aspectos-agroindustriais/vinho/processo-de-elaboracao'],
     ['OIV · Compêndio de métodos de análise de vinhos e mostos', 'https://www.oiv.int/standards/compendium-of-international-methods-of-wine-and-must-analysis'],
   ];
-  ui.modal('Referências sobre vinho').append(
+  ui.modal('Referências sobre vinho', false, '', aoFechar).append(
     h('ul', {}, ...fontes.map(([titulo, href]) => h('li', {}, h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, titulo)))),
   );
 }
 
-export async function modalDesafios(ui) {
+export async function modalDesafios(ui, aoFechar) {
   const { DESAFIOS } = await import('../app/desafios.js');
-  const c = ui.modal(
-    'Desafios de controle de qualidade',
-    false,
-    'Cada desafio prepara um cenário investigativo oculto. Colete, analise no laboratório, decida e justifique.',
-  );
+  const c = ui.modal('Desafios', false, 'Colete, analise no laboratório, decida e justifique.', aoFechar);
   c.append(
-    h(
-      'div',
-      { class: 'rotas' },
-      ...DESAFIOS.map((d) => h(
-        'button',
-        {
-          type: 'button',
-          class: 'rota-card',
-          style: { '--rc-cor': '#c86428', '--rc-bg': '#fdf2ea' },
-          onclick: async () => { ui.fecharModal(); await d.iniciar(ui.app); ui.renderTudo(); },
-        },
-        h('div', { class: 'rota-card-topo' }, h('span', { class: 'rota-ic', 'aria-hidden': 'true' }, icone('award', 20)), h('span', { class: 'adicional' }, d.rotaNome)),
-        h('strong', {}, d.titulo),
-        h('div', { class: 'rota-ini' }, d.resumo),
-      )),
-    ),
+    h('div', { class: 'rotas' }, ...DESAFIOS.map((d) => h('button', { type: 'button', class: 'rota-card', onclick: async () => {
+      ui.fecharModal(true);
+      ui.app.jogo?.sairModo();
+      ui.app.modo = 'desafio';
+      await d.iniciar(ui.app);
+      ui.renderTudo();
+    } },
+    h('span', { class: 'rota-ic', 'aria-hidden': 'true' }, icone('award', 20)),
+    h('span', { class: 'rota-txt' }, h('strong', {}, d.titulo), h('span', { class: 'rota-ini' }, `${d.rotaNome}. ${d.resumo}`))))),
   );
 }
 

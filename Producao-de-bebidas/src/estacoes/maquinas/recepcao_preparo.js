@@ -1,8 +1,9 @@
 // Máquinas 3D de recepção e preparo de matéria-prima: moenda de 3 rolos, moinho de malte,
 // desengaçadeira-esmagadora, prensa de cesto, balança de plataforma e decantador de caldo.
 import * as THREE from '../../../vendor/three.module.js';
-import { grupo, aoAtualizar, clicavel, caixa, cilindro, esfera, torno, rolos, gotejamento, visorTexto, tubo, V } from '../../render/kit.js';
-import { malha, material } from '../../render/temas.js';
+import { grupo, aoAtualizar, clicavel, caixa, cilindro, esfera, torno, rolos, gotejamento, visorTexto, tubo, V, comInercia, parafusos, plaqueta, lateralFundida } from '../../render/kit.js';
+import { fundirPorMaterial } from '../../render/refino.js';
+import { malha, material, refracao } from '../../render/temas.js';
 import { round } from '../../sim/chem.js';
 import { sacoInsumo } from '../reagentes.js';
 
@@ -13,20 +14,28 @@ const TAU = Math.PI * 2;
 export function moenda({ getLigada, getAlimentando, getNivel, getCor = () => 0xb9b04a, maquina = 'moenda' }) {
   const g = grupo('Moenda de 3 rolos', maquina);
   // Base estrutural e laterais em ferro fundido verde industrial
-  const base = caixa(2.25, 0.52, 1.44, 'pinturaVerde', 0x2c5d3f); base.position.y = 0.26; g.add(base);
-  for (const sz of [-0.64, 0.64]) {
-    const lat = caixa(0.95, 1.25, 0.12, 'pinturaVerde', 0x2c5d3f);
-    lat.position.set(0, 1.12, sz);
-    lat.userData.casca = true;
-    g.add(lat);
-    // Castelo superior do mancal com parafuso de pressão
-    const cast = caixa(0.32, 0.22, 0.18, 'ferro');
-    cast.position.set(0, 1.72, sz);
-    g.add(cast);
-    const prf = cilindro(0.032, 0.032, 0.22, 'latao', null, 8);
-    prf.position.set(0, 1.88, sz);
-    g.add(prf);
+  // Chassi de vigas em I sobre sapatas de concreto, travessas e calha
+  const chassi = new THREE.Group(), VERDE = 0x24563b; g.add(chassi);
+  for (const sz of [-0.6, 0.6]) {
+    for (const [y, a, l] of [[.115, .035, .2], [.3, .2, .03], [.485, .035, .2]]) { const p = caixa(2.3, a, l, 'pinturaVerde', VERDE); p.position.set(0, y, sz); chassi.add(p); }
+    for (const x of [-.95, 0, .95]) { const alma = caixa(.03, .34, .16, 'pinturaVerde', VERDE); alma.position.set(x, .3, sz); chassi.add(alma); const sap = caixa(.34, .1, .36, 'cimento'); sap.position.set(x, .05, sz); chassi.add(sap); }
   }
+  for (const x of [-1.02, 1.02]) { const tv = caixa(.12, .26, 1.2, 'pinturaVerde', VERDE); tv.position.set(x, .3, 0); chassi.add(tv); }
+  g.add(parafusos([-.95, 0, .95].flatMap((x) => [-.6, .6].flatMap((z) => [[x - .1, .135, z + .07], [x + .1, .135, z - .07]])), .016));
+  for (const sz of [-0.64, 0.64]) {
+    const lat = lateralFundida({ w: 1.12, h: 1.32, e: .12, cor: VERDE });
+    lat.position.set(0, .5, sz);
+    lat.children[0].userData.casca = true;
+    chassi.add(lat);
+    // Castelo do mancal: corpo fundido, prensa hidráulica de latão e copo de óleo
+    const fora = sz < 0 ? -1 : 1;
+    for (const [x, y] of [[-.212, .94], [.212, .94], [0, 1.304]]) { const m = torno([[0, 0], [.105, 0], [.11, .01], [.1, .03], [.07, .045], [.05, .06], [0, .064]], 'ferro', 0x59606a, 28); m.rotation.x = fora * Math.PI / 2; m.position.set(x, y, sz + fora * .058); chassi.add(m); }
+    const cast = torno([[0, 0], [.17, 0], [.18, .02], [.175, .12], [.12, .15], [.105, .22], [.115, .235], [0, .24]], 'ferro', 0x4a515a, 32); cast.position.set(0, 1.78, sz); chassi.add(cast);
+    const prf = torno([[0, 0], [.05, 0], [.052, .02], [.03, .035], [.03, .15], [.044, .16], [.044, .19], [0, .2]], 'latao', null, 24); prf.position.set(0, 2.02, sz); chassi.add(prf);
+    const oleo = torno([[0, 0], [.02, 0], [.034, .02], [.034, .07], [.02, .085], [0, .09]], 'latao', null, 18); oleo.position.set(.24, 1.6, sz); chassi.add(oleo);
+  }
+  const pl = plaqueta('ENGENHO', { w: .34, h: .13, sub: 'moenda de três rolos' }); pl.position.set(0, .74, .712); g.add(pl);
+  fundirPorMaterial(chassi);
 
   // Rolos em arranjo triangular real (2 inferiores + 1 superior)
   const r = rolos({ n: 3, raio: 0.2, comprimento: 1.12, getLigado: getLigada });
@@ -36,16 +45,12 @@ export function moenda({ getLigada, getAlimentando, getNivel, getCor = () => 0xb
   // Volante de inércia raiado + protetor amarelo de correia (como na foto UFV slide 26)
   const volante = new THREE.Group();
   volante.position.set(-0.22, 0.95, -0.84);
-  const aroV = malha(new THREE.TorusGeometry(0.46, 0.045, 10, 28), 'pinturaVerde', 0x285238);
-  volante.add(aroV);
-  const cuboV = cilindro(0.09, 0.09, 0.1, 'ferro', null, 12);
-  cuboV.rotation.x = Math.PI / 2;
-  volante.add(cuboV);
-  for (let i = 0; i < 6; i++) {
-    const raioV = caixa(0.88, 0.042, 0.03, 'pinturaVerde', 0x285238);
-    raioV.rotation.z = (i / 6) * Math.PI;
-    volante.add(raioV);
-  }
+  const aroV = torno([[.42, -.05], [.5, -.05], [.505, -.02], [.49, 0], [.505, .02], [.5, .05], [.42, .05], [.415, 0], [.42, -.05]], 'pinturaVerde', VERDE, 64); aroV.rotation.x = Math.PI / 2; volante.add(aroV);
+  const cuboV = torno([[0, -.07], [.075, -.07], [.09, -.05], [.09, .05], [.075, .07], [0, .07]], 'ferro', null, 28); cuboV.rotation.x = Math.PI / 2; volante.add(cuboV);
+  // Raios curvos, como nos volantes antigos de ferro fundido
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, p = (rr, d) => V(Math.cos(a + d) * rr, Math.sin(a + d) * rr, 0); volante.add(tubo([p(.07, 0), p(.2, .2), p(.33, .24), p(.43, .1)], { raio: .021, chave: 'pinturaVerde', flanges: false, lados: 8 })); }
+  volante.traverse((o) => { if (o.isMesh && o.userData.matKey === 'pinturaVerde') { o.userData.cor = VERDE; o.material = material('pinturaVerde', undefined, VERDE); } });
+  fundirPorMaterial(volante);
   g.add(volante);
   const prot = caixa(0.22, 0.96, 0.12, 'pinturaAmarela', 0xf0c228);
   prot.position.set(-0.22, 0.95, -0.73);
@@ -58,6 +63,7 @@ export function moenda({ getLigada, getAlimentando, getNivel, getCor = () => 0xb
   const guardaM2 = guardaM.clone(); guardaM2.position.z = -0.5; g.add(guardaM2);
 
   const colmos = new THREE.Group(); g.add(colmos);
+  g.userData.pecas = { alim: colmos };
   for (let i = 0; i < 6; i++) {
     const cg = new THREE.Group();
     const c = cilindro(0.034, 0.036, 1.05, 'colmo', i % 2 ? 0x9aa842 : 0x7b8a3a, 9);
@@ -202,6 +208,7 @@ export function moenda({ getLigada, getAlimentando, getNivel, getCor = () => 0xb
   // Motor aletado, com pés aparafusados e correia carenada até o rolo inferior.
   const acionamento = grupo('Acionamento lateral da moenda');
   g.add(acionamento);
+  g.userData.pecas.motor = acionamento;
   const mx = .83, my = .64, mz = 1.035, rx = .212, ry = .94, tz = .80;
   const azul = 0x24688a, azulEscuro = 0x17435c, amarelo = 0xd9a62c;
   function blocoDrive(nome, w, h, d, x, y, z, chave, cor) {
@@ -316,12 +323,13 @@ export function moenda({ getLigada, getAlimentando, getNivel, getCor = () => 0xb
     vent.rotation.z=polias[1].rotation.z;
   });
   let faseV = 0;
+  const girarVolante = comInercia(1.8, 3.4);
   let bagNivel = 0.45;
   aoAtualizar(g, (anim) => {
     const dt = anim?.dt ?? 0.016;
     const t = anim?.t ?? 0;
     const lig = getLigada();
-    if (lig) faseV += 2.2 * dt;
+    faseV = girarVolante(lig ? 2.2 : 0, anim);
     if (anim?.frameFixo != null && lig) faseV = t * 2.2;
     volante.rotation.z = faseV;
     const on = lig && getAlimentando();
@@ -765,12 +773,13 @@ export function desengacadeira({ getLigada, getCorUva = () => 0x3b1846, maquina 
   }
 
   let fase = 0;
+  const girarMotor = comInercia(1.4, 3.2);
   let nivelMosto = 0.48;
   aoAtualizar(g, (anim) => {
     const dt = anim?.dt ?? 0.016;
     const t = anim?.t ?? 0;
     const on = !!getLigada();
-    if (on) fase += 7.5 * dt;
+    fase = girarMotor(on ? 7.5 : 0, anim);
     if (anim?.frameFixo != null && on) fase = t * 7.5;
     eixo.rotation.x = fase;
     tamborPerf.rotation.x = -fase * 0.22; // tambor perfurado gira em sentido contrário mais lento!
@@ -1405,7 +1414,7 @@ export function decantador({ getNivel, getCor, getTurbidez = () => 0, maquina = 
   for (let i = 0; i < 4; i++) {
     const m = new THREE.Mesh(
       new THREE.BoxGeometry(0.492, 1, D - 0.085),
-      new THREE.MeshPhysicalMaterial({ color: 0xb4a846, roughness: 0.14, transmission: 0.3, transparent: true, opacity: 0.78, depthWrite: false }),
+      new THREE.MeshPhysicalMaterial({ color: 0xb4a846, roughness: 0.14, ...refracao(0.3), transparent: true, opacity: 0.78, depthWrite: false }),
     );
     m.position.x = -0.77 + i * 0.515;
     m.renderOrder = 2;

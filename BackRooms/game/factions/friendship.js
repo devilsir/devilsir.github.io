@@ -12,6 +12,7 @@
 // - game.factions.people guarda quem você conheceu (nome/grupo) para o diário.
 // =============================================================================
 import { FACTIONS } from './data.js';
+import { SMALLTALK, TALKED_OUT } from '../npc/lines.js';
 
 export const TIERS = [
   { min: 80, id: 'best', label: 'melhor amigo', color: '#7dffa0' },
@@ -51,15 +52,6 @@ export function friendshipLine(game, who) {
   return `Amizade: ${t.label} (${aff >= 0 ? '+' : ''}${aff})`;
 }
 
-const SMALLTALK = {
-  meg: ['Mapeamos três corredores hoje. Dois sumiram de novo.', 'Se ouvir assobio no Nível 0, é o Clark. Não corre, só se afasta.', 'Nunca toque em pássaros azuis. Ordem direta do comando.'],
-  bntg: ['Tudo tem preço aqui. Até conversa. Mas essa é por conta da casa.', 'Gravação boa de entidade vale mais que pilha. Lembre disso.', 'Semente de girassol anda cara. Os malucos da arara compram tudo.'],
-  errantes: ['A gente anda para não enlouquecer. Parar é pior.', 'Uma vez dormi num corredor e acordei em outro nível.', 'Conhece os Seguidores? Fique longe deles e da ave.'],
-  culto: ['O zumbido fala com quem escuta de verdade.', 'As lâmpadas piscam quando os anjos passam.', 'Aquela ave azul é uma falsa deusa. O zumbido é o único deus.'],
-  saqueadores: ['Tu até que é gente boa pra quem anda de câmera.', 'Território nosso, regra nossa. Mas contigo dá pra conversar.', 'Vi uns malucos de pena azul arrastando um cara. Nem a gente faz isso.'],
-  jerry: ['Jerry falou comigo hoje. Disse meu nome. Todos saúdam Jerry.', 'Antes eu tinha medo. Agora eu tenho Jerry.', 'Você vai entender quando tocar nele. Todo mundo entende.'],
-  independentes: ['Às vezes eu acho que ouço minha casa do outro lado da parede.', 'Valeu por parar pra conversar. Faz tempo que ninguém fala comigo.', 'Se algum dia eu achar a saída, te chamo. Prometo.'],
-};
 
 const COOLDOWN = 45;
 
@@ -67,20 +59,20 @@ const COOLDOWN = 45;
 export function chatOption(npc, back) {
   const g = npc.game;
   return {
-    label: 'Bater papo',
+    label: 'E aí, como você tá?',
     run: () => {
       const key = remember(g, npc);
       npc._chatAt ??= -999;
       const now = g.time?.() ?? 0;
+      if (now - npc._chatAt < COOLDOWN) return { text: TALKED_OUT[Math.floor(Math.random() * TALKED_OUT.length)], options: [back] };
+      // não repete enquanto houver assunto novo
       const lines = SMALLTALK[npc.faction] || SMALLTALK.independentes;
-      const line = lines[Math.floor(Math.random() * lines.length)];
-      if (now - npc._chatAt < COOLDOWN) return { text: `${line}\n\n(${npc.name} já conversou bastante com você por agora.)`, options: [back] };
+      npc._said ||= Math.floor(Math.random() * lines.length);
+      const line = lines[npc._said++ % lines.length];
       npc._chatAt = now;
       const st = FACTIONS[npc.faction] ? g.factions.stance(npc.faction).id : 'neutral';
-      const gain = st === 'hostile' ? 1 : st === 'unfriendly' ? 3 : 6;
-      g.factions.addAffinity(key, gain);
-      g.audio.mumble?.(npc.pos);
-      return { text: `${line}\n\n(+${gain} de amizade · ${friendshipLine(g, npc)})`, options: [back] };
+      g.factions.addAffinity(key, st === 'hostile' ? 1 : st === 'unfriendly' ? 3 : 6);
+      return { text: line, options: [back] };
     },
   };
 }

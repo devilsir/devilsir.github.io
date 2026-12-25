@@ -91,11 +91,14 @@ export function montarCelula(cel, layout, { app, corDe = corLiquido } = {}) {
     const vis = visorTexto({ w: 0.5, h: 0.26, linhas: () => [`${round(v.vol, 1)} L`, `${round(v.props.tempC, 1)} °C`] });
     vis.position.set(0, t.userData.base + 0.35, raio + 0.025);
     t.add(vis);
+    // Onde cada controle fica no modelo: é o que a aula ilumina
+    const pecas = { setpoint: vis, potencia: vis, resfriar: vis };
 
     if (v.aquecedor) {
       const q = queimador({ getPotencia: () => (v.aquecendo ? v.potencia : 0), raio });
       q.position.y = t.userData.base - 0.12;
       t.add(q);
+      pecas.aquecer = q;
       // Pluma de vapor quando o líquido aquece acima de 72 °C
       const vap = vaporPluma({
         raio: raio * 0.65,
@@ -120,6 +123,7 @@ export function montarCelula(cel, layout, { app, corDe = corLiquido } = {}) {
       const ag = agitador({ getLigado: () => v.agitando, comprimento: altura * 0.9, raioPa: raio * 0.5 });
       ag.position.y = t.userData.base + altura * 0.5 + 0.1;
       t.add(ag);
+      pecas.agitar = ag;
     }
     if (v.manometro) {
       const m = manometro({
@@ -150,11 +154,11 @@ export function montarCelula(cel, layout, { app, corDe = corLiquido } = {}) {
 
     // Bancada lateral de reagentes/insumos quando o vaso aceita dosagens
     const pDos = propsDosagem(v, raio, L.x ?? 0, L.z ?? 0, L);
-    if (pDos) raiz.add(pDos);
+    if (pDos) { raiz.add(pDos); pecas.dosagem = pDos; clicavel(pDos, `vaso:${id}`, null, 'Bancada de dosagem'); }
 
     objs[id] = t;
     maquinas.push({
-      id: `vaso:${id}`, nome: v.nome, obj: t, tipo: 'vaso',
+      id: `vaso:${id}`, nome: v.nome, obj: t, tipo: 'vaso', pecas,
       controles: () => controlesVaso(cel, id, app),
       leituras: () => leiturasVaso(cel, id),
     });
@@ -231,7 +235,7 @@ export function controlesLinha(cel, lid, app) {
   if (l.vazaoMax) c.push({ id: 'vazao', tipo: 'slider', label: 'Vazão da bomba dosadora', valor: l.vazao, min: l.vazaoMin ?? 0.1, max: l.vazaoMax, passo: l.vazaoPasso ?? 0.1, unidade: 'L/min', enabled: true, acao: (x) => { l.vazao = x; } });
   if (l.bomba && l.hidrometro !== false) {
     let alvo = 0;
-    c.push({ id: 'meta', tipo: 'dosagem', label: 'Hidrômetro: desligar a bomba após', unidade: 'L', min: 0, max: 100000, passo: 0.1, valor: alvo, enabled: true, mudar: (x) => { alvo = Number(x); }, acao: () => { l.meta = l.transferido + alvo; app?.registrar(`${l.nome || lid}: corte programado para +${alvo} L`); } });
+    c.push({ id: 'meta', tipo: 'dosagem', label: 'Hidrômetro: desligar a bomba após', unidade: 'L', min: 0, max: 100000, passo: cel.vasos[l.para].cap < 30 ? 0.01 : 0.1, valor: alvo, enabled: true, mudar: (x) => { alvo = Number(x); }, acao: () => { l.meta = l.transferido + alvo; app?.registrar(`${l.nome || lid}: corte programado para +${alvo} L`); } });
     c.push({ id: 'zerar', tipo: 'botao', label: 'Zerar totalizador do hidrômetro', enabled: !l.bombaLigada, motivo: 'Desligue a bomba.', acao: () => { l.transferido = 0; l.meta = null; } });
   }
   l.valv.forEach((_, i) => c.push({ id: `v${i}`, tipo: 'toggle', label: `Válvula V${lid}.${i + 1}`, valor: l.valv[i], enabled: true, rotuloOn: 'aberta', rotuloOff: 'fechada', acao: (x) => { l.valv[i] = x; app?.registrar(`V${lid}.${i + 1} ${x ? 'aberta' : 'fechada'}`); } }));

@@ -153,6 +153,30 @@ export function mergeSimple(list) {
 export const tmpColor = new THREE.Color();
 
 /**
+ * Piso e teto são um plano por célula. Quando a textura não se repete um número
+ * inteiro de vezes na célula, desloca a de cada uma para continuar a da vizinha.
+ */
+export function alignTiles(mat, rep, cell, zSign) {
+  if (Math.abs(rep - Math.round(rep)) < 0.001) return;
+  const prev = mat.onBeforeCompile;
+  const key = mat.customProgramCacheKey();
+  const k = (rep / cell).toFixed(5);
+  mat.onBeforeCompile = (shader, r) => {
+    prev.call(mat, shader, r);
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>
+      #ifdef USE_INSTANCING
+        vec2 cellUv = fract(vec2(instanceMatrix[3].x, instanceMatrix[3].z * ${zSign.toFixed(1)}) * ${k});
+        vMapUv += cellUv;
+        vNormalMapUv += cellUv;
+        vRoughnessMapUv += cellUv;
+      #endif`
+    );
+  };
+  mat.customProgramCacheKey = () => `${key}|align${k}${zSign}`;
+}
+/**
  * Variação em escala de mundo no piso (quebra a repetição da textura):
  * manchas claras/escuras amplas, áreas úmidas mais escuras e brilhantes e
  * sujeira acumulada junto às paredes (via ruído de baixa frequência).

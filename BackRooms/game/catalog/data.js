@@ -27,6 +27,15 @@ const ROOM_NOTES = {
   hub: 'O Entroncamento é um corredor de portas numeradas que volta a ligar setores distantes. As rotas comuns abrem livremente. Outras foram travadas com chave ou código.',
   shelter: 'Um posto mantido por exploradores. A M.E.G. oferece orientação e abrigo, enquanto a B.N.T.G. usa seus postos para compra, venda e coleta de registros.',
   emergency: 'Quando as lâmpadas mudam para vermelho, o corredor vira uma corrida pela sobrevivência. O Perseguidor aparece atrás do visitante e a porta EXIT marca a rota de fuga.',
+  lightsout: 'Concreto liso e escuro absoluto. A luz não vai longe; o som, sim. Setas fosforescentes de uma expedição antiga apontam para um barulho de ondas.',
+  ocean: 'Um mar sem vento embaixo de um teto de concreto. Píeres incompletos ligam uma sala de estar a ilhas de tábua, e alguma coisa muito comprida passa por baixo.',
+  caves: 'Galerias de rocha com cogumelos que brilham, poços de piche e nascentes de Água de Amêndoas. A 9ª Estrada, uma fila de estacas laranjas, leva à saída.',
+  wheat: 'Trigo, sebes, celeiros e um céu sempre nublado. A plantação esconde quem se agacha. Um dos espantalhos não está preso à estaca.',
+  city: 'Uma metrópole acesa e sem dono. Os carros trocam de vaga quando ninguém olha, telefones tocam nas calçadas e quem anda por ali não tem rosto.',
+  mall: 'Vitrines, praças e escadas que não acabam. Perto da entrada tudo é limpo. A cada seção mais longe há mais água, mofo e hera. Um manequim muda de vitrine.',
+  arcade: 'Carpete de planetas, luz negra e fileiras de máquinas ligadas. Os Clientes jogam sem aparecer. Pat, o atendente de quatro braços, troca fichas por prêmios.',
+  toontown: 'Casas que respiram e flores que dançam, numa cidade de desenho animado dos anos 30. Quando o sino toca, a música para e os moradores mudam.',
+  courtyard: 'Um poço de concreto branco com centenas de janelas ocupadas. Só uma está vazia. Quando o gramofone toca, o único lugar seguro é o círculo de bétula.',
 };
 
 const ENTITY_SOURCE = {
@@ -38,6 +47,14 @@ const ENTITY_SOURCE = {
   'Os Convidados': ['fun', 'stalker'],
   'O Perseguidor': ['emergency', 'stalker'],
   'A Sombra': ['lobby', 'stalker'],
+  'O Cão': ['city', 'hound'],
+  'O Amontoado': ['caves', 'clump'],
+  'O Rastejante': ['caves', 'crawler'],
+  'O Espantalho': ['wheat', 'scarecrow'],
+  'O Manequim': ['mall', 'mannequin'],
+  'As Animações': ['toontown', 'toon'],
+  'A Coisa do Nível 7': ['ocean', 'leviathan'],
+  'O Ladrão de Pele': ['mall', 'skin'],
 };
 
 const entries = Object.entries(ENTRIES).filter(([, note]) => note.kind === 'entity').map(([name, note]) => {
@@ -47,6 +64,14 @@ const entries = Object.entries(ENTRIES).filter(([, note]) => note.kind === 'enti
     details: [['Avistamentos', JERRY.homes.map((id) => BIOMES[id].title).join(' e ')],
       ['Vínculo', 'Depois de domado, Jerry pode ser pilotado e emprestar seus poderes de ligação.']],
   };
+  if (name === 'Sorridente') return { id: 'smiler', type: 'entity', name, subtitle: 'Entidade 3 · vive no escuro',
+    story: note.stages.join('\n\n'), details: [['Onde aparece', 'Apagões e trechos sem lâmpada de qualquer nível hostil']] };
+  if (name === 'O Eco') return { id: 'echo', type: 'entity', name, subtitle: 'Imita vozes conhecidas',
+    opts: { name, eyeColor: [12, 11, 9] }, story: note.stages.join('\n\n'), details: [['Onde aparece', 'Longe da vista, em qualquer nível hostil'], ['Como desmascarar', 'Olhe pela filmadora']] };
+  if (name === 'Sem-Rosto') return { id: 'faceling', type: 'entity', name, subtitle: 'Entidade 9 · mansos', story: note.stages.join('\n\n'),
+    details: [['Onde aparece', 'Cidade, shopping e em procissão'], ['Cuidado', 'Nunca bata em um deles']] };
+  if (name === 'Janela') return { id: 'window', type: 'entity', name, subtitle: 'Entidade 2 · não sai da parede', story: note.stages.join('\n\n'),
+    details: [['Onde aparece', 'Hotel, Escritório, Nível 0 e Pátio das Janelas'], ['Alcance', 'Um passo e meio']] };
   const [area, kind] = ENTITY_SOURCE[name];
   const biome = BIOMES[area];
   const source = name === 'A Sombra' ? biome.extraHazard : biome.hazard;

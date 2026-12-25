@@ -4,6 +4,7 @@ import { grupo,torno,visorTexto } from '../render/kit.js';
 import { etiquetaCurva } from './etiqueta3d.js';
 import { material } from '../render/temas.js';
 import { geoFolhaOval3D,geoPetalaCurva } from './campo/comum.js';
+import { folhaCrespa } from './campo/lotes_botanicos.js';
 
 const X=-12.63, Z=-9.55, L=3.82, D=3.93;
 export const AREA_ESTUFA=[X-D,X+D,Z-L,Z+L];
@@ -65,8 +66,8 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
   const tuboGeo=new THREE.CylinderGeometry(.5,.5,1,9);
   const folhaGeo=geoFolhaOval3D(.095,.28,.057,6);
   const folhaInterna=geoPetalaCurva(.075,.208,.068,6);
-  const folhaSolo=geoFolhaOval3D(.115,.245,.075,7);
-  const folhaNFT=geoFolhaOval3D(.090,.242,.083,7);
+  const folhaSolo=folhaCrespa(.092,.25,1.2,6,6);
+  const folhaNFT=folhaCrespa(.082,.24,1.6,6,6);
   const folhaAero=geoFolhaOval3D(.077,.283,.047,6);
   const esfera=new THREE.SphereGeometry(1,7,6);
   const peso=new THREE.Object3D(), corInst=new THREE.Color(), a=new THREE.Vector3(),b=new THREE.Vector3();

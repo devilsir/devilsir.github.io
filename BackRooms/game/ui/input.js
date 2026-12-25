@@ -5,6 +5,7 @@
 import { ITEMS, useItem } from '../items.js';
 import { describeOffer, executeTrade } from '../npc/index.js';
 import { NOTES, BOARD_REPORTS } from '../lore.js';
+import { arcadeKey } from '../arcade.js';
 
 export class UIInput {
   // ---------------------------------------------------------------------------
@@ -12,13 +13,12 @@ export class UIInput {
   // ---------------------------------------------------------------------------
   _onClick(e) {
     const g = this.game;
-    // conversa: clicar em qualquer lugar do painel de fala continua
-    if (this.kind === 'dialogue' && this.phase !== 'options' && e.target.closest('.rs-box')) return this._continue();
     const b = e.target.closest('button');
+    // conversa: clicar em qualquer lugar do painel de fala mostra tudo
+    if (this.kind === 'dialogue' && !b && this.phase !== 'options' && e.target.closest('.tk-box')) return this._continue();
     if (!b || b.disabled) return;
     const d = b.dataset;
-    if (d.act === 'dlg-continue') return this._continue();
-    if (d.act === 'dlg-more') return this._more();
+    if (d.act === 'dlg-log') return this._toggleLog();
     if (d.opt !== undefined) return this._choose(+d.opt);
     if (d.trade !== undefined) {
       const msg = executeTrade(g, this.npc.offers[+d.trade]);
@@ -43,6 +43,7 @@ export class UIInput {
       return this.openInventory();
     }
     if (d.tab) return this.openJournal(d.tab);
+    if (d.tape) return g.tapes.play(d.tape);
     if (d.note) {
       const n = NOTES.find((x) => x.id === d.note) || g.flags.codeNotes[d.note];
       if (n) return this.openReader(n.title, n.text);
@@ -60,6 +61,7 @@ export class UIInput {
       this.radioOffer = null;
       return this.close();
     }
+    if (d.act === 'arcade-again') return this.arcadeStart?.();
     if (d.act === 'back-dialogue') return this.openDialogue(this.npc);
     if (d.act === 'close') return this.close();
   }
@@ -69,8 +71,10 @@ export class UIInput {
     if (!this.kind) return false;
     const k = e.code;
     if (k === 'Escape') return this.close(), true;
+    if (this.kind === 'arcade') return arcadeKey(k) || k === 'Tab';
     if (this.kind === 'inventory' && k === 'Tab') return this.close(), true;
     if (this.kind === 'journal' && k === 'KeyJ') return this.close(), true;
+    if (this.kind === 'journal' && k === 'KeyM') return this.tab === 'map' ? this.close() : this.openJournal('map'), true;
     const digit = k.startsWith('Digit') ? k.slice(5) : k.startsWith('Numpad') && /\d/.test(k.slice(6)) ? k.slice(6) : null;
     if (this.kind === 'keypad') {
       if (digit) this._keypadInput(digit);
@@ -79,13 +83,13 @@ export class UIInput {
       return true;
     }
     if (this.kind === 'dialogue') {
+      if (k === 'ArrowDown' || k === 'ArrowRight') return this._focusOption(1), true;
+      if (k === 'ArrowUp' || k === 'ArrowLeft') return this._focusOption(-1), true;
       if (e.repeat) return true;
+      if (k === 'Enter' && document.activeElement?.closest?.('.tk-opt')) return false; // o foco escolhe
       if (k === 'Space' || k === 'KeyE' || k === 'Enter') return this._continue(), true;
-      if (digit) {
-        this._byKey = true;
-        this._choose(+digit - 1);
-        this._byKey = false;
-      }
+      if (k === 'KeyH') return this._toggleLog(), true;
+      if (digit) this._choose(+digit - 1);
       return true;
     }
     if (this.kind === 'inventory' && digit) {

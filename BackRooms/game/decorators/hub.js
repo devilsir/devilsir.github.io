@@ -12,7 +12,7 @@ import { HUB_DOORS } from '../biomes.js';
 export function decorateHub(ctx) {
   const { maze, batch, M, game } = ctx;
   HUB_DOORS.forEach((d, i) => {
-    const y = 1 + i;
+    const y = 1 + Math.floor(i / 2); // duas por trecho, uma de cada lado
     const dir = i % 2 === 0 ? 2 : 3;
     const m = ctx.mountAt(0, y, dir);
     const unlocked = !d.lock || game.flags.unlockedHub.has(d.num);

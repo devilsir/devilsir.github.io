@@ -3,12 +3,16 @@
 import * as THREE from '../../../vendor/three.module.js';
 import { malha, material } from '../temas.js';
 import { V, grupo, aoAtualizar, clicavel } from './base.js';
+import { comInercia, engrenagem, parafusos, plaqueta, motorEletrico, labaredas } from './detalhes.js';
+import { fundirPorMaterial } from '../refino.js';
 
 const TAU = Math.PI * 2;
 
 export function tanque({ nome = 'Tanque', raio = 0.6, altura = 1.6, conico = false, aberto = false, getNivel = () => 0, getCor = () => 0xd9c27a, pernas = true, chave = 'inox', visorNivel = true, tampa = true, maquina = null }) {
-  const g = grupo(nome, maquina);
-  const yb = pernas ? 0.45 : 0;
+  const g = grupo(nome, maquina), raizTanque = g, yb = pernas ? 0.45 : 0;
+  // Ferragens paradas: juntas no fim para custar poucas chamadas de desenho
+  const ferragens = new THREE.Group();
+  raizTanque.add(ferragens);
 
   // Costado cilíndrico com cordões de solda / reforço estrutural
   const corpo = malha(new THREE.CylinderGeometry(raio, raio, altura, 40, 1, true), chave);
@@ -16,10 +20,19 @@ export function tanque({ nome = 'Tanque', raio = 0.6, altura = 1.6, conico = fal
   corpo.userData.casca = true;
   g.add(corpo);
   for (const f of [0.02, 0.5, 0.98]) {
-    const anel = malha(new THREE.TorusGeometry(raio + 0.008, 0.012, 8, 40), 'inoxEscuro');
+    const anel = malha(new THREE.TorusGeometry(raio + 0.006, 0.0125, 10, 56), 'inoxEscuro');
     anel.rotation.x = Math.PI / 2;
     anel.position.y = yb + altura * f;
-    g.add(anel);
+    ferragens.add(anel);
+  }
+  // Cordões de solda, plaqueta, termopoço, olhais de içamento e registro de amostra
+  for (const f of [0.27, 0.74]) { const s = malha(new THREE.TorusGeometry(raio + 0.0015, 0.0035, 6, 56), 'inox'); s.rotation.x = Math.PI / 2; s.position.y = yb + altura * f; ferragens.add(s); }
+  if (raio > .25) {
+    const angP = 2.5, pl = plaqueta(nome.length > 22 ? 'TANQUE' : nome.toUpperCase(), { w: Math.min(.26, raio * .5), h: Math.min(.1, raio * .19), sub: 'AISI 304' });
+    pl.position.set(Math.sin(angP) * (raio + .004), yb + altura * .64, Math.cos(angP) * (raio + .004)); pl.rotation.y = angP; g.add(pl);
+    const termo = malha(new THREE.CylinderGeometry(.017, .017, .1, 14), 'inox'); const angT = -1.15, tx = Math.sin(angT), tz = Math.cos(angT); termo.rotation.set(Math.PI / 2, 0, -angT); termo.position.set(tx * (raio + .03), yb + altura * .3, tz * (raio + .03)); ferragens.add(termo);
+    const cab = malha(new THREE.CylinderGeometry(.034, .034, .05, 18), 'inoxEscuro'); cab.rotation.set(Math.PI / 2, 0, -angT); cab.position.set(tx * (raio + .09), yb + altura * .3, tz * (raio + .09)); ferragens.add(cab);
+    if (!aberto && tampa) for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + .5, ol = malha(new THREE.TorusGeometry(.032, .0085, 8, 18), 'inoxEscuro'); ol.position.set(Math.cos(a) * raio * .93, yb + altura + raio * .1, Math.sin(a) * raio * .93); ol.rotation.y = -a; ferragens.add(ol); }
   }
 
   // Fundo cônico (fermentador cilindrocônico) ou fundo plano com bocal de drenagem
@@ -56,10 +69,15 @@ export function tanque({ nome = 'Tanque', raio = 0.6, altura = 1.6, conico = fal
     tam.position.set(-raio * 0.33, yb + altura + raio * 0.345, raio * 0.24);
     tam.rotation.z = 0.18;
     g.add(tam);
-    const vol = malha(new THREE.TorusGeometry(raio * 0.09, 0.012, 8, 16), 'ferro');
+    // Seis manípulos prendem a boca de visita, com dobradiça e volante raiado
+    const bx = -raio * 0.33, by = yb + altura + raio * 0.36, bz = raio * 0.24;
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, k = malha(new THREE.CylinderGeometry(raio * .03, raio * .04, .034, 8), 'latao'); k.position.set(bx + Math.cos(a) * raio * .235, by + .012 - Math.cos(a) * raio * .235 * -.18, bz + Math.sin(a) * raio * .235); ferragens.add(k); }
+    const vol = malha(new THREE.TorusGeometry(raio * 0.1, 0.011, 8, 28), 'ferro');
     vol.rotation.x = Math.PI / 2;
-    vol.position.set(-raio * 0.34, yb + altura + raio * 0.38, raio * 0.24);
-    g.add(vol);
+    vol.position.set(-raio * 0.34, yb + altura + raio * 0.4, raio * 0.24);
+    ferragens.add(vol);
+    for (let i = 0; i < 3; i++) { const r = malha(new THREE.BoxGeometry(raio * .2, .009, .014), 'ferro'); r.position.copy(vol.position); r.rotation.y = i / 3 * Math.PI; ferragens.add(r); }
+    const fuso = malha(new THREE.CylinderGeometry(.013, .013, raio * .09, 10), 'latao'); fuso.position.set(-raio * .338, yb + altura + raio * .37, raio * .24); ferragens.add(fuso);
   } else {
     const aro = malha(new THREE.TorusGeometry(raio, 0.024, 10, 40), chave);
     aro.rotation.x = Math.PI / 2;
@@ -75,15 +93,16 @@ export function tanque({ nome = 'Tanque', raio = 0.6, altura = 1.6, conico = fal
       const px = Math.cos(a) * rx, pz = Math.sin(a) * rx;
       const p = malha(new THREE.CylinderGeometry(0.036, 0.036, yb + 0.04, 10), 'inoxEscuro');
       p.position.set(px, yb / 2, pz);
-      g.add(p);
+      ferragens.add(p);
       const sap = malha(new THREE.CylinderGeometry(0.065, 0.07, 0.03, 12), 'ferro');
       sap.position.set(px, 0.015, pz);
-      g.add(sap);
+      ferragens.add(sap);
+      const reg = malha(new THREE.CylinderGeometry(.024, .024, .05, 14), 'inox'); reg.position.set(px, .055, pz); ferragens.add(reg);
     }
     const aroPe = malha(new THREE.TorusGeometry(rx, 0.016, 6, 28), 'inoxEscuro');
     aroPe.rotation.x = Math.PI / 2;
     aroPe.position.y = yb * 0.36;
-    g.add(aroPe);
+    ferragens.add(aroPe);
   }
 
   // Volume de líquido interno com menisco superior brilhante
@@ -116,13 +135,17 @@ export function tanque({ nome = 'Tanque', raio = 0.6, altura = 1.6, conico = fal
     for (let i = 0; i <= 8; i++) {
       const tk = malha(new THREE.BoxGeometry(i % 2 === 0 ? 0.042 : 0.026, 0.005, 0.006), 'ferro');
       tk.position.set(vx + 0.055, yb + 0.06 + (altura * 0.86 * i) / 8, 0);
-      g.add(tk);
+      ferragens.add(tk);
     }
   }
 
-  let corAtual = getCor();
-  aoAtualizar(g, () => {
-    const n = Math.max(0, Math.min(1, getNivel()));
+  fundirPorMaterial(ferragens);
+  let corAtual = getCor(), nVisto = Math.max(0, Math.min(1, getNivel()));
+  aoAtualizar(g, (anim) => {
+    // O nível corre atrás do valor real: enche e esvazia sem degraus.
+    const alvoN = Math.max(0, Math.min(1, getNivel()));
+    nVisto = anim?.frameFixo != null || Math.abs(alvoN - nVisto) > .5 ? alvoN : nVisto + (alvoN - nVisto) * (1 - Math.exp(-(anim?.dt ?? .016) * 7));
+    const n = nVisto;
     liq.visible = n > 0.002;
     liq.scale.y = Math.max(0.001, n * altura * 0.97);
     liq.position.y = yb + (n * altura * 0.97) / 2;
@@ -209,25 +232,10 @@ export function bomba({ getLigada = () => false, getVazao = () => 0, maquina = n
   const base = malha(new THREE.BoxGeometry(0.74, 0.055, 0.36), 'ferro');
   base.position.y = 0.028;
   g.add(base);
-  for (const x of [-0.31, 0.31]) for (const z of [-0.13, 0.13]) {
-    const prf = malha(new THREE.CylinderGeometry(0.016, 0.016, 0.025, 6), 'inox');
-    prf.position.set(x, 0.065, z);
-    g.add(prf);
-  }
-  // Carcaça do motor elétrico com aletas radiais de refrigeração e caixa de ligação
-  const motor = malha(new THREE.CylinderGeometry(0.135, 0.135, 0.38, 22), 'pintura', 0x255b8a);
-  motor.rotation.z = Math.PI / 2;
-  motor.position.set(-0.14, 0.21, 0);
+  g.add(parafusos([[-.32, .055, -.14], [-.32, .055, .14], [.32, .055, -.14], [.32, .055, .14]], .016));
+  const motor = motorEletrico({ raio: .125, comprimento: .42 });
+  motor.position.set(-0.16, 0.215, 0);
   g.add(motor);
-  for (let i = 0; i < 8; i++) {
-    const al = malha(new THREE.TorusGeometry(0.142, 0.009, 6, 20), 'pintura', 0x1e4c75);
-    al.rotation.y = Math.PI / 2;
-    al.position.set(-0.28 + i * 0.04, 0.21, 0);
-    g.add(al);
-  }
-  const cxLig = malha(new THREE.BoxGeometry(0.11, 0.08, 0.1), 'pintura', 0x1e4c75);
-  cxLig.position.set(-0.14, 0.36, 0);
-  g.add(cxLig);
   // Acoplamento entre motor e voluta
   const acopl = malha(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 14), 'inoxEscuro');
   acopl.rotation.z = Math.PI / 2;
@@ -275,15 +283,14 @@ export function bomba({ getLigada = () => false, getVazao = () => 0, maquina = n
     ventoinha.add(p);
   }
   const led = malha(new THREE.SphereGeometry(0.026, 10, 8), 'ledOff');
-  led.position.set(-0.14, 0.41, 0.04);
+  led.position.set(-0.16, 0.405, 0.03);
   g.add(led);
 
-  let fase = 0;
+  const girar = comInercia(.9, 2.6), motorY = motor.position.y;
   aoAtualizar(g, (anim) => {
-    const on = getLigada();
-    const rpm = on ? 8 + 10 * Math.min(1, getVazao()) : 0;
-    fase += rpm * (anim?.dt ?? 0.016);
-    if (anim?.frameFixo != null) fase = on ? anim.t * 14 : fase;
+    const on = getLigada(), fase = girar(on ? 8 + 10 * Math.min(1, getVazao()) : 0, anim);
+    // Ligado, o motor vibra de leve.
+    motor.position.y = motorY + (on ? Math.sin((anim?.t ?? 0) * 88) * .0007 : 0);
     rotor.rotation.x = fase;
     ventoinha.rotation.x = fase;
     led.material = material(on ? 'led' : 'ledOff');
@@ -355,11 +362,13 @@ export function agitador({ getLigado = () => false, comprimento = 1.2, raioPa = 
   const fl = malha(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 18), 'inoxEscuro');
   fl.position.y = comprimento / 2 + 0.02;
   g.add(fl);
-  const redutor = malha(new THREE.CylinderGeometry(0.08, 0.1, 0.11, 16), 'ferro');
-  redutor.position.y = comprimento / 2 + 0.09;
+  const redutor = malha(new THREE.LatheGeometry([[0, 0], [.1, 0], [.112, .012], [.112, .035], [.098, .05], [.092, .105], [.104, .12], [.104, .14], [0, .14]].map(([r, y]) => new THREE.Vector2(r, y)), 30), 'ferro', 0x4d5560);
+  redutor.position.y = comprimento / 2 + 0.03;
   g.add(redutor);
-  const motor = malha(new THREE.CylinderGeometry(0.1, 0.1, 0.22, 18), 'pintura', 0x255b8a);
-  motor.position.y = comprimento / 2 + 0.25;
+  g.add(parafusos(Array.from({ length: 6 }, (_, i) => [Math.cos(i / 6 * TAU) * .115, comprimento / 2 + .034, Math.sin(i / 6 * TAU) * .115]), .009));
+  const motor = motorEletrico({ raio: .092, comprimento: .3, pes: false });
+  motor.rotation.z = -Math.PI / 2;
+  motor.position.y = comprimento / 2 + .33;
   g.add(motor);
   const eixo = new THREE.Group();
   g.add(eixo);
@@ -373,18 +382,17 @@ export function agitador({ getLigado = () => false, comprimento = 1.2, raioPa = 
     const br = new THREE.Group();
     br.position.y = -comprimento / 2 + 0.1;
     br.rotation.y = (i / 3) * TAU;
-    const pa = malha(new THREE.BoxGeometry(raioPa, 0.085, 0.014), 'inox');
+    // Pá curva, larga na raiz e afinada na ponta
+    const geoPa = new THREE.BoxGeometry(raioPa, .1, .009, 10, 4, 1), pp = geoPa.attributes.position;
+    for (let k = 0; k < pp.count; k++) { const u = pp.getX(k) / raioPa + .5, y = pp.getY(k) * (1 - u * .38), a = .62 - u * .34; pp.setXYZ(k, pp.getX(k), y * Math.cos(a), pp.getZ(k) + y * Math.sin(a) + y * y * 1.6); }
+    geoPa.computeVertexNormals();
+    const pa = malha(geoPa, 'inox');
     pa.position.x = raioPa * 0.52;
-    pa.rotation.x = 0.42;
     br.add(pa);
     eixo.add(br);
   }
-  let fase = 0;
-  aoAtualizar(g, (anim) => {
-    if (getLigado()) fase += 6.5 * (anim?.dt ?? 0.016);
-    if (anim?.frameFixo != null && getLigado()) fase = anim.t * 6.5;
-    eixo.rotation.y = fase;
-  });
+  const girar = comInercia(1.3, 2.8);
+  aoAtualizar(g, (anim) => { eixo.rotation.y = girar(getLigado() ? 6.5 : 0, anim); });
   return g;
 }
 
@@ -402,36 +410,7 @@ export function queimador({ getPotencia = () => 0, raio = 0.4, nome = 'Fogo' }) 
   duto.position.x = raio * 0.55;
   g.add(duto);
 
-  const chamas = [];
-  const aneis = [[raio * 0.72, 14, 0.042, 0.22], [raio * 0.36, 8, 0.032, 0.17]];
-  for (const [rA, qtd, rC, hC] of aneis) {
-    for (let i = 0; i < qtd; i++) {
-      const a = (i / qtd) * TAU;
-      const ext = new THREE.Mesh(
-        new THREE.ConeGeometry(rC, hC, 7),
-        new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffaa2a : 0x389bff, transparent: true, opacity: 0.85 }),
-      );
-      ext.position.set(Math.cos(a) * rA, hC * 0.5, Math.sin(a) * rA);
-      const nuc = new THREE.Mesh(
-        new THREE.ConeGeometry(rC * 0.52, hC * 0.58, 6),
-        new THREE.MeshBasicMaterial({ color: 0x7cd4ff, transparent: true, opacity: 0.92 }),
-      );
-      nuc.position.y = -hC * 0.18;
-      ext.add(nuc);
-      g.add(ext);
-      chamas.push({ m: ext, h: hC });
-    }
-  }
-  aoAtualizar(g, (anim) => {
-    const p = getPotencia();
-    const t = anim?.t ?? 0;
-    chamas.forEach(({ m, h }, i) => {
-      m.visible = p > 0.01;
-      const s = 0.38 + p * (0.95 + 0.25 * Math.sin(t * 14 + i * 1.3));
-      m.scale.set(0.85 + 0.25 * p, s, 0.85 + 0.25 * p);
-      m.position.y = h * 0.5 * s;
-    });
-  });
+  g.add(labaredas({ raio, getPotencia }));
   return g;
 }
 
@@ -452,25 +431,21 @@ export function rolos({ n = 3, raio = 0.22, comprimento = 0.9, getLigado = () =>
     eixo.rotation.x = Math.PI / 2;
     r.add(eixo);
     // Engrenagem de acoplamento numa das pontas
-    const eng = malha(new THREE.CylinderGeometry(raio * 0.96, raio * 0.96, 0.06, 14), 'ferro');
-    eng.rotation.x = Math.PI / 2;
+    const eng = engrenagem({ raio: raio * 1.09, espessura: .07, dentes: 20 });
     eng.position.z = -comprimento / 2 - 0.06;
+    eng.rotation.z = i * Math.PI / 20;
     r.add(eng);
     if (ranhuras) {
-      for (let k = 0; k < 14; k++) {
-        const ra = malha(new THREE.BoxGeometry(0.016, 0.018, comprimento * 0.98), 'inoxEscuro');
-        const a = (k / 14) * TAU;
-        ra.position.set(Math.cos(a) * raio, Math.sin(a) * raio, 0);
-        ra.rotation.z = a;
-        r.add(ra);
-      }
+      const nR = 36, fr = malha(new THREE.CylinderGeometry(raio * .028, raio * .028, comprimento * .985, 6), chave), inst = new THREE.InstancedMesh(fr.geometry, fr.material, nR), o = new THREE.Object3D();
+      inst.userData = { ...fr.userData };
+      for (let k = 0; k < nR; k++) { const a = k / nR * TAU; o.position.set(Math.cos(a) * raio, Math.sin(a) * raio, 0); o.rotation.set(Math.PI / 2, 0, 0); o.updateMatrix(); inst.setMatrixAt(k, o.matrix); }
+      inst.computeBoundingSphere(); r.add(inst);
     }
     rs.push({ r, sentido: i === 2 ? -1 : i % 2 ? -1 : 1, x0: x });
   });
-  let fase = 0;
+  const girar = comInercia(1.8, 3.4);
   aoAtualizar(g, (anim) => {
-    if (getLigado()) fase += 2.2 * (anim?.dt ?? 0.016);
-    if (anim?.frameFixo != null && getLigado()) fase = anim.t * 2.2;
+    const fase = girar(getLigado() ? 2.2 : 0, anim);
     const gap = getGap();
     rs.forEach(({ r, sentido, x0 }) => {
       r.rotation.z = fase * sentido;

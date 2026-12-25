@@ -2,13 +2,19 @@
 // game/ui/panels.js — quadro de avisos, rádio, leitor de notas, teclado numérico
 // Mixin: métodos copiados para o protótipo de UI (ver game/ui/ui.js).
 // =============================================================================
-import { $, esc, para } from './ui.js';
+import { BOARD_REPORTS } from '../lore.js';
+import { esc, para } from './ui.js';
+
+const BOARD_REFRESH = 420; // s de jogo até o quadro trocar os trabalhos
 
 export class UIPanels {
   // ---- Quadro de avisos -----------------------------------------------------------
   openBoard() {
     const g = this.game;
-    if (!this.boardOffers || this.boardOffers.stale) {
+    // trabalhos novos de tempos em tempos (o tempo volta atrás ao carregar um save)
+    const age = g.time() - (this.boardAt ?? 0);
+    if (!this.boardOffers || age > BOARD_REFRESH || age < 0) {
+      this.boardAt = g.time();
       this.boardOffers = [g.quests.offer('board'), g.quests.offer('board')].filter(Boolean);
       // evita duas ofertas do mesmo tipo
       if (this.boardOffers.length === 2 && this.boardOffers[0].type === this.boardOffers[1].type) this.boardOffers.pop();
@@ -23,7 +29,7 @@ export class UIPanels {
       `<h3>Quadro de avisos</h3>
        <div class="board-reports">${reports.map((r) => `<p class="pinned">${esc(r)}</p>`).join('')}</div>
        <h4>Trabalhos disponíveis</h4>
-       ${offers || '<p class="muted">Nenhum trabalho novo por enquanto.</p>'}
+       ${offers || '<p class="muted">Nenhum trabalho novo por enquanto. O quadro muda a cada poucos minutos.</p>'}
        <div class="row"><button data-act="close">Fechar</button></div>`,
       'panel board'
     );

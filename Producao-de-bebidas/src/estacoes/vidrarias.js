@@ -4,6 +4,7 @@
 // Convenção: toda peça nasce apoiada com base em y = 0.
 import * as THREE from '../../vendor/three.module.js';
 import { etiquetaCurva } from './etiqueta3d.js';
+import { detalharLab } from './detalhes_lab.js';
 import { malha, material } from '../render/temas.js';
 import { grupo, aoAtualizar, caixa, cilindro, esfera, torno, liquidoTorno, visorTexto, botao3d, bolhas, vaporPluma, redemoinho, aquecimentoSimoens, V } from '../render/kit.js';
 
@@ -1142,6 +1143,7 @@ export function balancaAnalitica({
   chassiTilt.add(baseInf);
   const frisoLat = caixa(0.294 * s, 0.01 * s, 0.354 * s, 'inoxEscuro');
   frisoLat.position.y = 0.028 * s;
+  detalharLab('balanca', chassiTilt, s);
   chassiTilt.add(frisoLat);
 
   // Deck superior da câmara extrudado COM FURO CIRCULAR REAL (poço da célula de carga) sentado exatamente acima de baseInf

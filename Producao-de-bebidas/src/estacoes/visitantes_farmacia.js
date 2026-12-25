@@ -145,9 +145,9 @@ export function montarVisitantesFarmacia(pai,{s,farmacia,jogador=null,podeVisita
       o.rotation.y=orientarVisitaFarmacia(o.rotation.y,dir,v,dt);
       c.velocidadeVisual=(c.velocidadeVisual??0)+(v-(c.velocidadeVisual??0))*(1-Math.exp(-13*dt));
       if(!mostra)continue;
-      const gesto=descartando?(c.descarte?.lixeira?'comprar':'pegar'):vitrine?.gestos[Math.floor((tempo+c.seed%5)*.66)%vitrine.gestos.length];
+      const gesto=descartando?(c.descarte?.lixeira?'comprar':'pegar'):vitrine?.gestos[Math.floor((tempo+c.seed%5)*.45)%vitrine.gestos.length];
       c.npc.animar(anim,c.velocidadeVisual,false,{gesto,olhar:vitrine?Math.sin(tempo*1.7+c.seed%6)*.18:0,
-        acaoProgresso:descartando?Math.min(1,(tempo-c.inicio)/.93):undefined,maoOcupada:!descartando&&c.sacolas.length===2?'ambas':c.sacolas.length?'esquerda':undefined,cadencia:.92+(c.seed%11)*.016});
+        acaoProgresso:descartando?Math.min(1,(tempo-c.inicio)/.93):(tempo+c.seed%5)*.45%1,maoOcupada:!descartando&&c.sacolas.length===2?'ambas':c.sacolas.length?'esquerda':undefined,cadencia:.92+(c.seed%11)*.016});
       if(descartando)animarDescarte(c.descarte,(tempo-c.inicio)/.93);
       c.sacolas.forEach((sacola,n)=>posicionarSacolaNPC(c.npc,sacola,anim,c.velocidadeVisual,n===0?'esquerda':'direita'));
     }

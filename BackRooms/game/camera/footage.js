@@ -13,6 +13,8 @@ import { scanSubjects } from './subjects.js';
 import { ENTRIES, STAGE_AT, entryName } from './bestiary.js';
 import { FACTIONS } from '../factions/data.js';
 import { BIOMES } from '../biomes.js';
+import { settings } from '../settings.js';
+import { mut } from '../mutators.js';
 
 const MAX_CLIPS = 48;
 const MAX_REC = 45; // s
@@ -138,7 +140,9 @@ export class FootageSystem {
       const len = clip.type === 'video' ? Math.min(1.4, 0.45 + s.t / 7) : 0.55;
       v += base * q * len * (s.first ? FIRST_BONUS : 1);
     }
+    if (mut(this.game, 'lens')) v *= 1.5; // fita "Só pela lente"
     if (!clip.subjects.length) v = 1;
+    else if (this.game.party?.hasTalent('nando')) v *= 1.2; // o diretor (game/party/talents.js)
     return Math.max(1, Math.round(v));
   }
 
@@ -187,6 +191,7 @@ export class FootageSystem {
   _afterClip(clip) {
     const g = this.game;
     const news = [];
+    g.stats?.add(clip.type === 'photo' ? 'photos' : 'videos');
     for (const s of clip.subjects) {
       if (s.q < 0.12) continue;
       const b = (this.bestiary[s.key] ||= { count: 0, best: 0, firstBiome: clip.biome, seenIn: [] });
@@ -254,7 +259,7 @@ export class FootageSystem {
     this.cool = Math.max(0, this.cool - dt);
     // zoom suave
     this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 8);
-    const fov = 72 / this.zoom;
+    const fov = settings.fov / this.zoom;
     if (Math.abs(g.camera.fov - fov) > 0.05) {
       g.camera.fov = fov;
       g.camera.updateProjectionMatrix();

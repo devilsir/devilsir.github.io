@@ -15,12 +15,18 @@ import { freshFlags } from '../flags.js';
 import { leafModel } from '../level/doors.js';
 import { MODELS, makePut } from '../furniture/models.js';
 import { PropBatch, createPropMaterials, createVoidMaterial, doorModel, drainModel, hatchModel, elevatorModel } from '../props/index.js';
+import { faceTexture } from '../smiler.js';
+import { coverFace } from '../facelings.js';
+import { windowGlass } from '../windows.js';
+import { bodyLayer } from '../npc/body-layer.js';
 import { ANIMATION_NAMES } from './data.js';
 
 const idle = ['idle', 'Em repouso'];
 const progress = (t) => (1 - Math.cos(t * 2.1)) / 2;
 const mount = { x: 0, z: 0, nx: 0, nz: 1 };
 const quiet = { ready: false, loopEmitter: () => null, createEmitter: () => null };
+// enquadramento dos corpos esculpidos (game/creatures/): [altura do alvo, distância]
+const CREATURE_VIEW = { hound: [0.65, 3.3], clump: [0.8, 4], crawler: [0.5, 3], moth: [1.7, 3.8], scarecrow: [1.1, 3.9], toon: [0.75, 2.8], leviathan: [-0.6, 12], skin: [1, 3.6] };
 
 function modelResource(group, { materials = false } = {}) {
   const geometries = new Set();
@@ -98,26 +104,101 @@ function previewEntity(entry, stage) {
       dispose: j.dispose,
     };
   }
+  if (entry.id === 'smiler') {
+    const map = faceTexture();
+    const mat = new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false });
+    const group = new THREE.Group();
+    const face = new THREE.Sprite(mat);
+    face.scale.setScalar(0.62);
+    face.position.y = 1.72;
+    group.add(face);
+    return {
+      group, animations: [idle],
+      frame(dt, t) {
+        face.position.y = 1.72 + Math.sin(t * 1.7) * 0.03;
+        mat.opacity = 0.85 + Math.random() * 0.15;
+      },
+      dispose: () => (map.dispose(), mat.dispose()),
+    };
+  }
+  if (entry.id === 'faceling') {
+    const rig = createRig('rb:Male_Adult_03');
+    if (!rig) return null;
+    coverFace(rig);
+    const agent = { pos: new THREE.Vector3(), yaw: 0, t: 0 };
+    return {
+      group: rig.root, animations: [idle, ['walk', 'Andar']],
+      frame(dt, t, mode) {
+        rig.play(mode === 'walk' ? 'walk' : 'idle', { fade: .3 });
+        rig.update(dt);
+        bodyLayer(agent, rig, dt, { moving: mode === 'walk' });
+      },
+      dispose: () => rig.dispose(),
+    };
+  }
+  if (entry.id === 'window') {
+    const glass = windowGlass(2.4);
+    const frame = new THREE.MeshStandardMaterial({ color: 0xd9dad4, roughness: .8 });
+    const group = new THREE.Group();
+    const add = (g, m, x, y, z = 0) => {
+      const o = new THREE.Mesh(g, m);
+      o.position.set(x, y + 1.3, z);
+      group.add(o);
+    };
+    add(new THREE.PlaneGeometry(1.1, 1.6), glass, 0, 0);
+    for (const y of [-.8, .8]) add(new THREE.BoxGeometry(1.26, .09, .12), frame, 0, y, .02);
+    for (const x of [-.55, 0, .55]) add(new THREE.BoxGeometry(x ? .09 : .04, 1.6, x ? .1 : .04), frame, x, 0, .02);
+    return {
+      group, animations: [idle, ['turn', 'Percebeu você']],
+      frame(dt, t, mode) {
+        const u = glass.uniforms;
+        const k = mode === 'turn' ? progress(t) : 0;
+        u.uTime.value = t;
+        u.uTurn.value = k;
+        u.uNear.value = k;
+      },
+      dispose: ownedModel(group),
+    };
+  }
   const e = new Stalker(stage.scene, stage.game.sprite, quiet, entry.opts);
   e.heading = 0;
   e.walkPhase = 0;
   e.lungeT = 0;
   const animations = [idle, ['walk', 'Patrulha'], ['run', 'Perseguição'], ['attack', 'Bote']];
   if (e.o.freezeWhenSeen) animations.push(['observed', 'Congelar sob observação']);
+  // traços de cada um (engine/entity/traits.js)
+  if (e.o.eyeContact) animations.push(['cower', 'Encarado: recua']);
+  if (e.o.ceiling) animations.push(['ceil', 'No teto']);
+  if (e.o.disguise) animations.push(['shed', 'Sem o disfarce']);
+  if (e.o.sleeper) animations.push(['asleep', 'Dormindo']);
+  if (e.o.nightOnly) animations.push(['night', 'À noite']);
+  // as patas pisam de verdade: o corpo anda e o palco recua junto
+  const stage3 = new THREE.Group();
+  stage3.add(e.group);
+  const view = CREATURE_VIEW[e.o.creature];
   return {
-    group: e.group, animations,
+    group: stage3, animations,
+    frameView: view && ((mode) => ({ target: new THREE.Vector3(0, mode === 'ceil' ? 2.4 : view[0], 0), distance: view[1], angle: .7, rise: mode === 'ceil' ? -.1 : .2 })),
     frame(dt, t, mode) {
       e.curSpeed = mode === 'walk' ? e.o.speed.patrol : mode === 'run' || mode === 'attack' ? e.o.speed.chase : 0;
       e.walkPhase += e.curSpeed * dt * 2.2;
       e.state = ['run', 'attack'].includes(mode) ? 'chase' : 'patrol';
       e.observed = mode === 'observed';
       e.uTime.value = t;
+      e.cower = mode === 'cower' ? 1 : 0;
+      e.ceil = mode === 'ceil' ? 1 : 0;
+      e.shed = mode === 'shed' || mode === 'attack' ? 1 : 0;
+      e.asleep = mode === 'asleep';
+      e.night = e.o.nightOnly && ['night', 'run', 'attack'].includes(mode) ? 1 : 0;
+      if (e.o.aquatic) e.depth = mode === 'attack' ? 0 : .5;
       if (mode === 'attack' && e.rig?.has('kill')) {
         e.rig.play('kill', { fade: .13 });
         e.rig.update(dt);
       } else {
         e.lungeT = mode === 'attack' ? .29 * Math.max(0, Math.sin(t * 4.2)) : 0;
+        if (e.creature) e.pos.z += e.curSpeed * dt;
         e._animate(dt, 8);
+        stage3.position.z = -e.pos.z;
       }
     },
     dispose: () => e.dispose(),
@@ -272,9 +353,11 @@ const FURNITURE_ROOMS = {
 
 function previewRoom(entry, stage, seed) {
   const g = stage.game;
+  const quality = { key: 'low', texSize: 128, anisotropy: 2 };
   const isolated = { scene: stage.scene, audio: quiet, camera: stage.camera, renderer: stage.renderer,
-    sprite: g.sprite, panelTexture: g.panelTexture, flags: freshFlags(), hubDoors: g.hubDoors, poolLights: [] };
-  const level = buildLevel(isolated, entry.biome, { seed, variant: entry.variant, quality: { texSize: 128, anisotropy: 2 }, preview: true });
+    sprite: g.sprite, panelTexture: g.panelTexture, flags: freshFlags(), hubDoors: g.hubDoors, poolLights: [],
+    hemi: stage.studio[0], quality };
+  const level = buildLevel(isolated, entry.biome, { seed, variant: entry.variant, quality, preview: true });
   const { maze, spawn } = level;
   const views = [{ label: 'Entrada', eye: [spawn.x, spawn.z], aim: [spawn.x - Math.sin(spawn.yaw) * 3, spawn.z - Math.cos(spawn.yaw) * 3] }];
   for (const room of maze.rooms || []) {

@@ -4,15 +4,27 @@ import * as THREE from '../../vendor/three.module.js';
 import { texturaCampo, variarMapaCampo } from './texturas_campo.js';
 
 import { texturaBotanica } from './texturas_botanicas.js';
+import { refinarGeometria, acabar, ehFolhagem } from './refino.js';
 
 const texCache = new Map();
-let acabamentoLeve = false, terrenoLeve = false;
+let acabamentoLeve = false, terrenoLeve = false, vernizCompleto = false;
+/** O verniz é uma segunda camada de brilho calculada em cada ponto: fora da qualidade alta, só onde ele se nota. */
+const VERNIZ_VISIVEL = new Set(['vidro','vidroAmbar','liquido','mel','ceramica','porcelana','cobreMartelado','cobrePolido','cristal']);
+export function definirVernizCompleto(valor) {
+  const mudou=vernizCompleto!==valor;
+  vernizCompleto=valor;
+  return mudou;
+}
 const TEXTURAS_MACRO = new Set(['soloCampo','gramaCampo','saibroCampo']);
 export function definirTerrenoLeve(valor) {
   const mudou=terrenoLeve!==valor;
   terrenoLeve=valor;
   return mudou;
 }
+/** Na qualidade baixa, peças torneadas miúdas nascem com menos lados. */
+export const geometriaLeve = () => terrenoLeve;
+/** Refração de um material próprio: some na qualidade baixa, porque cada uma redesenha a cena toda. O motor a devolve se a qualidade subir. */
+export const refracao = (valor) => ({ transmission: terrenoLeve ? 0 : valor, userData: { refracao: valor } });
 export function definirAcabamentoLeve(valor) {
   const mudou = acabamentoLeve!==valor;
   acabamentoLeve=valor;
@@ -351,6 +363,12 @@ const BASE = {
   passeioVinicola: { color:0xffffff, roughness:.91, mapa:'passeioVinicola' },
   rebocoVinicola: { color:0xffffff, roughness:.94, mapa:'rebocoVinicola' },
 
+  // Salão de produção, adega e estúdio (src/estacoes/salao_producao.js)
+  pisoSalao: { color: 0xffffff, metalness: 0, roughness: 0.5, envMapIntensity: 0.75 },
+  paredeSalao: { color: 0x9c8a72, metalness: 0, roughness: 0.93, envMapIntensity: 0.7 },
+  azulejoSalao: { color: 0x1f3b30, metalness: 0, roughness: 0.16, envMapIntensity: 1.2 },
+  pedraSalao: { color: 0x97897a, metalness: 0, roughness: 0.86, envMapIntensity: 0.7 },
+
   // Botânica e culturas agrícolas
   folhaPalmada: { color: 0x4d9040, roughness: .68, side: THREE.DoubleSide, mapa: 'folhaPalmada' },
   folhaOval: { color: 0x549444, roughness: .67, side: THREE.DoubleSide, mapa: 'folhaOval' },
@@ -366,6 +384,7 @@ const BASE = {
   folhaJovem: { color: 0x67b642, metalness: 0, roughness: 0.62, side: THREE.DoubleSide },
   folhaSeca: { color: 0xa68d54, metalness: 0, roughness: 0.92, side: THREE.DoubleSide },
   colmo: { color: 0x96ae46, metalness: 0, roughness: 0.56, mapa:'colmoFibra' },
+  sarmento: { color: 0x7a8c46, metalness: 0, roughness: 0.7, mapa:'colmoFibra' },
   ceraCana: { color: 0xdfe3cf, metalness: 0, roughness: 0.72 },
   palha: { color: 0xd9bf72, metalness: 0, roughness: 0.86, mapa:'palhaFibra' },
   uvaTinta: { color: 0x3b184a, metalness: 0.02, roughness: 0.49, fisico: true, clearcoat: 0.20, mapa: 'frutaUva' },
@@ -407,6 +426,7 @@ function gradiente() {
   return gradTex;
 }
 
+const COR_DA_TEXTURA = { cobreMartelado: 0xcf6d34, inoxEscovado: 0xd3dbe3, tijolo: 0xa8583c, madeira: 0x8a5a34, madeiraClara: 0xc9a374, azulejoLab: 0xdde5ec, pisoLab: 0xc6cfd6, bancada: 0x2a3640 };
 const cache = new Map();
 let TEMA = 'realista';
 export const temaAtual = () => TEMA;
@@ -414,10 +434,10 @@ export const definirTema = (t) => { TEMA = TEMAS[t] ? t : 'realista'; return TEM
 
 export function material(chave, tema = TEMA, cor = null) {
   const texturaSimples=terrenoLeve && TEXTURAS_MACRO.has(BASE[chave]?.mapa);
-  const id = `${tema}|${chave}|${cor ?? ''}` + (acabamentoLeve ? ":leve" : "") + (texturaSimples ? ":terreno" : "");
+  const id = `${tema}|${chave}|${cor ?? ''}` + (acabamentoLeve ? ":leve" : "") + (texturaSimples ? ":terreno" : "") + (terrenoLeve ? ":simples" : vernizCompleto ? ":verniz" : "");
   if (cache.has(id)) return cache.get(id);
   const b = { ...(BASE[chave] || BASE.plastico) };
-  const usarFisico = !!b.fisico && (!acabamentoLeve || !!b.transmission);
+  const usarFisico = !!b.fisico && (!acabamentoLeve || !!b.transmission) && (vernizCompleto || !terrenoLeve && VERNIZ_VISIVEL.has(chave));
   if(!usarFisico && b.fisico) {
     for(const k of ['clearcoat','clearcoatRoughness','ior','reflectivity']) delete b[k];
   }
@@ -425,6 +445,10 @@ export function material(chave, tema = TEMA, cor = null) {
   delete b.fisico;
   delete b.mapa;
   if (cor != null) b.color = cor;
+  // Plástico branco puro estoura na luz do estúdio e some com o volume; um tom abaixo devolve as sombras.
+  if (tema === 'realista' && chave === 'plastico' && !acabamentoLeve) b.color = new THREE.Color(b.color).multiplyScalar(.8);
+  // Sem a textura, estes materiais ficariam brancos no tema ilustrado.
+  else if (tema !== 'realista' && b.color === 0xffffff && COR_DA_TEXTURA[chave]) b.color = COR_DA_TEXTURA[chave];
   if(tema==='realista' && /^(folhaPalmada|folhaOval|folhaLonga|folhaJovem|folha)$/.test(chave)) {
     // Small transmitted-light floor for the back of very thin leaves.
     b.emissive=new THREE.Color(b.color===0xffffff ? BASE[chave].color : b.color);
@@ -444,6 +468,8 @@ export function material(chave, tema = TEMA, cor = null) {
   }
   // Garante DoubleSide em todos os sólidos/cascas/tornos para NENHUMA peça ficar transparente dependendo do ângulo!
   if (b.side == null) b.side = THREE.DoubleSide;
+  // Vidro dos dois lados sai em dois desenhos. Na qualidade baixa, um só: a vidraria do laboratório cai pela metade.
+  if (terrenoLeve && b.transparent) b.forceSinglePass = true;
   let m;
   if (tema === 'ilustrado') {
     m = new THREE.MeshToonMaterial({
@@ -474,6 +500,11 @@ export function material(chave, tema = TEMA, cor = null) {
     m = new THREE.MeshStandardMaterial(b);
   }
   if(tema==='realista' && !acabamentoLeve && !texturaSimples) variarMapaCampo(m,mapaChave);
+  // No campus, com a qualidade baixa, cada ponto da tela conta: lá o relevo fica só em líquidos, cobre e tijolo.
+  if(tema==='realista') {
+    const leve=acabamentoLeve && terrenoLeve && !/^(liquido|mel|cobre|tijolo|tecido)/.test(chave);
+    if(!leve || ehFolhagem(chave)) acabar(m,chave,leve);
+  }
   m.userData.chave = chave;
   cache.set(id, m);
   return m;
@@ -481,7 +512,7 @@ export function material(chave, tema = TEMA, cor = null) {
 
 /** cria malha com papel semântico e ordenação correta de transparência (líquidos antes do vidro) */
 export function malha(geo, chave, cor = null, tema = TEMA) {
-  const m = new THREE.Mesh(geo, material(chave, tema, cor));
+  const m = new THREE.Mesh(refinarGeometria(geo, chave), material(chave, tema, cor));
   m.userData.matKey = chave;
   if (cor != null) m.userData.cor = cor;
   const transparente = BASE[chave]?.transparent;
@@ -504,6 +535,11 @@ const CORES_LAB_ESCURAS = {
 
 export function aplicarTema(raiz, tema, labEscuro = false) {
   raiz.traverse((o) => {
+    if (o.userData.soPintado) o.visible = tema === 'realista' || tema === 'ilustrado';
+    if (o.userData.papel) {
+      o.userData.matProprio ??= o.material;
+      o.material = tema === 'realista' ? o.userData.matProprio : material(o.userData.papel, tema);
+    }
     if (o.isMesh && o.userData.matKey) {
       const corte = o.userData.cutaway;
       const chave = o.userData.matKey;
@@ -572,22 +608,22 @@ export function montarLuzes(cena, nome = 'estudio', sombras = true) {
       sol.shadow.needsUpdate = true;
     }
     g.add(sol,sol.target);
+  } else if (nome === 'campo') {
+    // Fim de tarde: sol baixo e quente, céu devolvendo azul, sombras compridas.
+    g.add(new THREE.HemisphereLight(0xcfe0f4, 0x7a6a3f, 1.05));
+    const d = new THREE.DirectionalLight(0xffd694, 3); d.position.set(-13, 9.5, 7); d.castShadow = sombras; ajustarSombra(d);
+    Object.assign(d.shadow.camera, { left: -15, right: 15, top: 11, bottom: -11 }); d.shadow.camera.updateProjectionMatrix(); g.add(d);
+    const r = new THREE.DirectionalLight(0xbcd4ff, 0.5); r.position.set(9, 6, -8); g.add(r);
   } else if (nome === 'sol') {
     g.add(new THREE.HemisphereLight(0xd8eeff, 0x6f5d42, 0.95));
     const d = new THREE.DirectionalLight(0xffe6bd, 2.35); d.position.set(-12, 16, 8); d.castShadow = sombras; ajustarSombra(d); g.add(d);
     const r = new THREE.DirectionalLight(0xa8c8ff, 0.55); r.position.set(10, 5, -8); g.add(r);
   } else {
-    // Iluminação laboratorial levemente amarelada (~4000 K), acolhedora e com alto contraste óptico
-    g.add(new THREE.HemisphereLight(0xfff4dc, 0x6b6050, 0.96));
-    const d = new THREE.DirectionalLight(0xffefd0, 1.82); d.position.set(6, 13, 9); d.castShadow = sombras; ajustarSombra(d); g.add(d);
-    const f = new THREE.DirectionalLight(0xffe7bc, 0.68); f.position.set(-9, 7, 5); g.add(f);
-    const rim = new THREE.DirectionalLight(0xffeac4, 0.56); rim.position.set(0, 6, -11); g.add(rim);
-    // Luzes pontuais suaves levemente amareladas ao longo das bancadas
-    for (const lx of [-3.2, 0.2, 3.4, 5.8]) {
-      const p = new THREE.PointLight(0xffedc6, 1.45, 9.5, 1.55);
-      p.position.set(lx, 3.25, -0.7);
-      g.add(p);
-    }
+    // Chave quente alta (com sombra), preenchimento frio do lado da janela e contraluz que solta a peça do fundo.
+    g.add(new THREE.HemisphereLight(0xfff3dd, 0x4b4038, 0.62));
+    const d = new THREE.DirectionalLight(0xffecc9, 2.6); d.position.set(-7.5, 11, 5); d.castShadow = sombras; ajustarSombra(d); g.add(d);
+    const f = new THREE.DirectionalLight(0xc9d8ee, 0.7); f.position.set(9, 5, 7); g.add(f);
+    const rim = new THREE.DirectionalLight(0xffdca6, 0.95); rim.position.set(-3, 7, -10); g.add(rim);
   }
   for (const luz of g.children) if (luz.isLight) luz.layers.enable(1);
   const velho = cena.getObjectByName('luzes');
@@ -605,32 +641,31 @@ export function gerarAmbienteReflexo(renderer, nome = 'estudio') {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envCena = new THREE.Scene();
 
-  const fundo = nome === 'noite' ? 0x101824 : nome === 'sol' ? 0xd9e2ec : 0xd6cfc0;
-  envCena.background = new THREE.Color(fundo);
-
-  const corSoft = nome === 'noite' ? 0xc8ddff : nome === 'sol' ? 0xfff3d6 : 0xfff3d8;
-  const intSoft = nome === 'noite' ? 2.4 : 4.2;
-  const matTeto = new THREE.MeshBasicMaterial({ color: new THREE.Color(corSoft).multiplyScalar(intSoft) });
-  // Luminárias lineares de teto do laboratório (geram faixas especulares quentes nos vidros curvos!)
-  for (const x of [-4, 0, 4]) {
-    const faixa = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.65), matTeto);
-    faixa.position.set(x, 4.6, -0.5);
-    envCena.add(faixa);
+  const noite = nome === 'noite', sol = nome === 'sol' || nome === 'vinicola';
+  // Degradê vertical: chão escuro, faixa do horizonte e teto claro. Sem contraste no entorno, o inox vira plástico cinza.
+  const cupula = new THREE.SphereGeometry(14, 32, 24), cores = [], cor = new THREE.Color(), pos = cupula.attributes.position;
+  const paleta = (noite ? [0x05070b, 0x0d1420, 0x2a3a54, 0x141d2c] : sol ? [0x2c281f, 0x6f6656, 0xf3e6cc, 0x8fb4d8] : [0x17191c, 0x4a4743, 0xcfc6b8, 0x8b8a88]).map((c) => new THREE.Color(c));
+  for (let k = 0; k < pos.count; k++) {
+    const y = pos.getY(k) / 14;
+    if (y < -.12) cor.copy(paleta[0]).lerp(paleta[1], THREE.MathUtils.smoothstep(y, -1, -.12));
+    else if (y < .1) cor.copy(paleta[1]).lerp(paleta[2], THREE.MathUtils.smoothstep(y, -.12, .1));
+    else cor.copy(paleta[2]).lerp(paleta[3], THREE.MathUtils.smoothstep(y, .1, .8));
+    cores.push(cor.r, cor.g, cor.b);
   }
-  // Janela lateral clara levemente dourada e faixa de recorte quente no fundo
-  const matJan = new THREE.MeshBasicMaterial({ color: new THREE.Color(nome === 'sol' ? 0xffe4b8 : 0xffefd2).multiplyScalar(nome === 'noite' ? 1.0 : 2.8) });
-  const jan = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.8, 4.5), matJan);
-  jan.position.set(7.5, 2.2, 0.5);
-  envCena.add(jan);
-
-  const matRim = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe8bf).multiplyScalar(nome === 'noite' ? 1.2 : 1.9) });
-  const rim = new THREE.Mesh(new THREE.BoxGeometry(10, 1.4, 0.15), matRim);
-  rim.position.set(0, 2.6, 7.5);
-  envCena.add(rim);
-
-  const chao = new THREE.Mesh(new THREE.BoxGeometry(16, 0.2, 16), new THREE.MeshBasicMaterial({ color: nome === 'noite' ? 0x0b1018 : 0x3a4854 }));
-  chao.position.y = -2.8;
-  envCena.add(chao);
+  cupula.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
+  envCena.add(new THREE.Mesh(cupula, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const painel = (hex, forca, [w, h, d], [x, y, z], ry = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(forca) }));
+    m.position.set(x, y, z); m.rotation.y = ry; envCena.add(m);
+  };
+  const quente = noite ? 0xc8ddff : 0xfff0d2;
+  for (const x of [-4.4, 0, 4.4]) painel(quente, noite ? 3 : 7, [2.6, .1, .8], [x, 5.2, -.8]);
+  // Janela alta em quatro folhas: o caixilho aparece refletido nas curvas de inox e vidro.
+  for (const y of [1.15, 3.05]) for (const z of [-1.25, 1.25]) painel(sol ? 0xffe2b0 : 0xf4f1e8, noite ? .8 : 5.2, [.1, 1.7, 2.2], [8, y, z]);
+  painel(noite ? 0x86a8dc : 0xffdfae, noite ? 1.4 : 2.6, [7, 1.1, .1], [-1.5, 3, 8]);
+  painel(0xbfd6f0, noite ? .8 : 1.5, [.1, 3.2, 3.4], [-8.5, 2.2, -2]);
+  // Bandeiras pretas: a faixa escura ao lado da luz é o que desenha o contorno dos metais polidos.
+  painel(0x08090b, 1, [.1, 4.6, .9], [7.6, 2, -3.4]); painel(0x08090b, 1, [2.2, 3.6, .1], [5, 1.6, 7.4]);
 
   const geometrias=new Set(),materiais=new Set();
   envCena.traverse(o=>{if(o.isMesh){geometrias.add(o.geometry);materiais.add(o.material);}});

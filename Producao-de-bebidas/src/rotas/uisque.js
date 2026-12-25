@@ -45,7 +45,7 @@ export default {
       id: 'destilacao2', titulo: '2ª destilação com cortes', glAlvo: 45, chaveGL: 'glLow',
       fonte: 'aula whisky p.45, 55 (coleta do coração; 10 % cabeça, 80 % coração, 10 % cauda para whisky 40 °GL)',
       objetivo: 'Redestilar os low wines separando cabeça (≈10 %), coração (≈80 %) e cauda (≈10 %). O exercício usa 45 °GL como estimativa para o coração, que será diluído com água na padronização.',
-      dica: 'Meça o teor dos low wines antes (ponto “descanso” do laboratório não se aplica): use a amostra do receptor de entrada.',
+      dica: 'Colete a “Carga da caldeira” e meça o teor antes de acender o fogo: o volume esperado de cada fração depende dele.',
       requisitos: [{ ponto: 'fracao-coracao', ensaio: 'teor alcoólico', descricao: 'Teor alcoólico válido do coração' }],
       decisao: { pergunta: 'Destino das frações', previsao: { pergunta: 'Qual fração tem o maior teor alcoólico?', opcoes: ['Cabeça', 'Coração', 'Cauda'] }, dados: (app) => ['cabeca', 'coracao', 'cauda'].map((k) => linhaDado(ultimo(app, `fracao-${k}`, 'teor alcoólico'), k)), opcoes: [{ id: 'coracao', label: 'Coração segue para o barril', aplicar: () => ({ aceita: true, texto: 'Coração separado.', certo: true }) }], justificativas: ['As leituras sustentam a separação da cabeça e da cauda'] },
     }),

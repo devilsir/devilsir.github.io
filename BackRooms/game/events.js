@@ -6,6 +6,9 @@
 // =============================================================================
 import * as THREE from 'three';
 import { Scares } from './scares.js';
+import { liaShrugs } from './party/talents.js';
+import { HAPPEN } from './happenings.js';
+import { react } from './party/aware.js';
 
 const _v = new THREE.Vector3();
 
@@ -21,6 +24,12 @@ const EXTRA_EVENTS = {
   suburbs: ['distantScream', 'crying', 'jumpscare'],
   fun: ['laugh', 'laugh', 'distantScream', 'jumpscare'],
   archives: ['crying', 'whisper', 'jumpscare'],
+  lightsout: ['jumpscare', 'jumpscare', 'crying'],
+  caves: ['metalBang', 'jumpscare'],
+  wheat: ['jumpscare'],
+  city: ['distantScream', 'crying'],
+  mall: ['jumpscare', 'laugh', 'metalBang'],
+  courtyard: ['crying'],
 };
 
 export class EventDirector {
@@ -30,13 +39,30 @@ export class EventDirector {
     this.phantom = null;
     this.outageEnd = 0;
     this.scares = new Scares(game);
+    this.live = []; // eventos em andamento (game/happenings.js)
   }
 
   reset() {
     this.timer = 12 + Math.random() * 10;
     this._removePhantom();
+    this.stopAll();
     this.scares?.reset();
     this.outageEnd = 0;
+  }
+
+  /** Começa um evento de happenings.js. true = coube agora. */
+  start(id, level) {
+    if (this.live.some((h) => h.id === id)) return false;
+    const h = HAPPEN[id]?.(this.game, level);
+    if (!h) return false;
+    this.live.push(Object.assign(h, { id, level }));
+    react(this.game.party, id); // os amigos comentam
+    return true;
+  }
+
+  stopAll() {
+    for (const h of this.live || []) h.end?.();
+    this.live = [];
   }
 
   /** Posição a `dist` metros do jogador numa direção (relativa ao olhar). */
@@ -58,13 +84,22 @@ export class EventDirector {
     }
     this._updatePhantom(dt, level);
     this.scares.update(dt, level);
+    for (let i = this.live.length - 1; i >= 0; i--) {
+      const h = this.live[i];
+      h.t -= dt;
+      h.update?.(dt);
+      if (h.t > 0) continue;
+      this.live.splice(this.live.indexOf(h), 1);
+      h.end?.();
+    }
     const events = [...level.biome.events, ...(EXTRA_EVENTS[level.id] || [])];
     if (!events.length) return;
     this.timer -= dt;
     if (this.timer > 0) return;
     this.timer = 14 + Math.random() * 22;
     const ev = events[Math.floor(Math.random() * events.length)];
-    this.fire(ev, level);
+    g.party.shield(() => this.fire(ev, level)); // com a Lia por perto, barulho não assusta
+    if (['phantomSteps', 'knock', 'distantScream', 'laugh', 'metalBang', 'crying'].includes(ev)) liaShrugs(g);
   }
 
   fire(ev, level) {
@@ -115,6 +150,13 @@ export class EventDirector {
       case 'jumpscare':
         if (!this.scares.trigger(level)) g.audio.distantClang?.(this._around(20), 0.45);
         break;
+      case 'sorridente':
+        this.game.smiler.spawn(level, true); // game/smiler.js
+        break;
+      case 'eco':
+        this.game.echo.vanish();
+        this.game.echo.spawn(level, true); // game/echo.js
+        break;
       case 'rumble':
         g.audio.rumble?.(0.6);
         g.shake = 0.2;
@@ -127,6 +169,7 @@ export class EventDirector {
         g.audio.cry?.(this._around(12 + Math.random() * 8));
         break;
       default:
+        this.start(ev, level); // eventos longos (game/happenings.js)
         break;
     }
   }

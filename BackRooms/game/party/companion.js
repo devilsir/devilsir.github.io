@@ -7,6 +7,7 @@
 //   - Entidade por perto: desviam dela e fogem/escondem-se (game/npc/fear.js);
 //     com a ordem "atacar" (G ou conversa) partem para cima dela.
 //   - 'wait': fica parado onde está.
+//   - Vigiam em volta, avisam do que veem e podem CAIR: game/party/aware.js.
 //   - Queda: chega caindo do teto alguns instantes depois de você (Nível 0).
 // O "personagem" (char) pode ser trocado: ao assumir o controle de um amigo,
 // você e ele trocam de corpo/posição (ver party.js).
@@ -17,13 +18,23 @@ import { ensureRig } from './friends.js';
 import { CompanionFollow } from './follow.js';
 import { CompanionHide } from './hide.js';
 import { updateFear, clearFear } from '../npc/fear.js';
-import { friendshipLine } from '../factions/friendship.js';
-import { RECRUIT_CHAT, releaseCompanion } from './recruit.js';
+import { releaseCompanion } from './recruit.js';
 import { ITEMS } from '../items.js';
+import { CompanionAware } from './aware.js';
+import { CompanionCamp } from './camp.js';
+import { TALENTS } from './talents.js';
+import { CHAT, TALK, FEEL, REPLY, PANIC, RECRUIT_CHAT } from './lines.js';
+import { fill } from '../npc/lines.js';
+import { pace } from '../npc/walk.js';
+import { express, tickDialogue, bearing } from '../npc/express.js';
+import { bodyLayer, turning, flinch } from '../npc/body-layer.js';
+import { floorSitPose } from '../cutscene/cast.js';
 
 const GIFTS = { almond_water: 10, ration: 6, sunflower_seeds: 7, battery: 4 };
 
+const pick = (l) => l[Math.floor(Math.random() * l.length)];
 const _ipos = new THREE.Vector3();
+const _look = new THREE.Vector3();
 
 export class Companion {
   constructor(game, char, slot) {
@@ -50,11 +61,11 @@ export class Companion {
       },
       radius: 2.2,
       facing: 0.45,
-      label: () => `Falar com ${self.char.name}`,
+      label: () => (self.downed ? `Ajudar ${self.char.name} a levantar` : `Falar com ${self.char.name}`),
       enabled: () => self.visible && !self.hideSpot,
-      action: (g) => g.ui.openDialogue(self),
+      action: (g) => (self.downed ? self._help() : g.ui.openDialogue(self)),
     };
-    // diálogo usa a mesma interface dos NPCs (estilo RuneScape)
+    // a conversa usa a mesma interface dos NPCs (game/ui/dialogue.js)
     this.kind = 'friend';
   }
 
@@ -62,7 +73,7 @@ export class Companion {
     return this.char.name;
   }
   get roleLabel() {
-    return this.char.recruit ? this.char.role : `amigo · ${this.char.role}`;
+    return this.char.role;
   }
   get visible() {
     return !!this.rig?.root.visible;
@@ -74,17 +85,18 @@ export class Companion {
 
   /** Atacado por uma entidade (game/prey.js). */
   hurt(dmg, e) {
-    if (this.lost) return;
+    if (this.lost || this.downed) return;
     const g = this.game;
     this.hp -= dmg;
+    flinch(this, e?.pos);
     if (this.pos.distanceTo(g.player.pos) > 25) g.factions.addAffinity(this.char.id, -3); // ferido longe de você: "cadê você?"
     g.audio.fleshHit?.(this.pos);
     g.audio.scream?.(this.pos, this.pos.distanceTo(g.player.pos) > 14);
     if (this.fear?.hidden) this.fear.flushed = true;
     if (this.stealth) this._leaveSpot(); // arrancado do armário
     if (this.fear) this.fear.boost = 3; // adrenalina (fear.js)
-    if (this.hp <= 0) return g.party.lose(this, e);
-    g.ui.subtitle?.(this.char.name, this.hp < 45 ? 'ME AJUDA! ELE TÁ ME PEGANDO!' : 'AAAH! Ele me acertou!', this.char.color, 2.5);
+    if (this.hp <= 0) return this._goDown() || g.party.lose(this, e);
+    g.ui.subtitle?.(this.char.name, this.hp < 45 ? PANIC.dying : PANIC.hurt, this.char.color, 2.5);
   }
 
   /** Coragem de cada um (0..1): quem às vezes encara a entidade no soco. */
@@ -139,93 +151,113 @@ export class Companion {
     const g = this.game;
     const party = g.party;
     const bye = { label: 'Nada, deixa pra lá.', run: () => null };
+    const id = this.char.id;
     const rc = this.char.recruit;
-    const lines = CHAT[this.char.id] || (rc && RECRUIT_CHAT[rc.faction]) || CHAT._;
-    const back = { label: 'Voltar', run: () => this.dialogue() };
-    const aff = g.factions.npcAffinity(this.char.id);
-    const gifts = Object.keys(GIFTS).filter((id) => g.inventory.has(id));
-    return {
-      text: `${lines[Math.floor(Math.random() * lines.length)]}
-
-(${friendshipLine(g, this)})`,
+    const back = { label: 'Voltar', run: () => this._dialogueRoot(true) };
+    const aff = g.factions.npcAffinity(id);
+    const gifts = Object.keys(GIFTS).filter((k) => g.inventory.has(k));
+    this._dialogueRoot = (again) => ({ text: again ? pick(REPLY.more) : pick(CHAT[id] || (rc && RECRUIT_CHAT[rc.faction]) || CHAT._), options: root() });
+    // ---- ordens
+    const orders = () => ({
+      text: REPLY.orders,
       options: [
         this.mode === 'follow'
-          ? { label: 'Espera aqui um pouco.', run: () => ((this.mode = 'wait'), { text: 'Tá… mas não demora. Sério.', options: [bye] }) }
-          : { label: 'Vem comigo.', run: () => ((this.mode = 'follow'), { text: 'Graças a Deus. Bora.', options: [bye] }) },
-        { label: `Deixa que eu sigo daqui (controlar ${this.char.name}).`, run: () => (party.takeControl(this), null) },
-        { label: 'Todo mundo me seguindo!', run: () => (party.orderAll('follow'), { text: 'Fechou, grupo junto.', options: [bye] }) },
-        { label: 'Todo mundo parado aqui.', run: () => (party.orderAll('wait'), { text: 'Ninguém se mexe. Entendido.', options: [bye] }) },
+          ? { label: 'Espera aqui um pouco.', run: () => ((this.mode = 'wait'), { text: REPLY.wait, options: [back, bye] }) }
+          : { label: 'Vem comigo.', run: () => ((this.mode = 'follow'), { text: REPLY.follow, mood: 'yes', options: [back, bye] }) },
+        { label: 'Todo mundo comigo!', tone: 'join', run: () => (party.orderAll('follow'), { text: REPLY.allFollow, mood: 'yes', options: [back, bye] }) },
+        { label: 'Todo mundo parado aqui.', run: () => (party.orderAll('wait'), { text: REPLY.allWait, mood: 'yes', options: [back, bye] }) },
         party.stance === 'attack'
-          ? { label: 'Para de atacar. Só foge dessas coisas.', run: () => (party.setStance(null), { text: 'Graças a Deus. Correr eu sei.', options: [bye] }) }
-          : { label: 'Se aparecer uma entidade, a gente ataca junto!', run: () => (party.setStance('attack'), { text: 'Tá maluco? …Tá. Se é pra bater, bate todo mundo junto.', options: [bye] }) },
-        { label: 'Você tá bem?', run: () => ({ text: FEEL[Math.floor(Math.random() * FEEL.length)], options: [bye] }) },
-        {
-          label: 'Bater papo',
-          run: () => {
-            const now = g.time?.() ?? 0;
-            if (now - (this._chatAt ?? -999) < 45) return { text: 'A gente acabou de conversar. Depois a gente fala mais.', options: [back] };
-            this._chatAt = now;
-            g.factions.addAffinity(this.char.id, 4);
-            g.player.sanity = Math.min(1, g.player.sanity + 0.03); // conversar acalma
-            const talk = TALK[Math.floor(Math.random() * TALK.length)];
-            return { text: `${talk}
-
-(+4 de amizade · ${friendshipLine(g, this)})`, options: [back] };
-          },
-        },
-        ...(gifts.length
-          ? [
-              {
-                label: 'Dar um presente',
-                run: () => ({
-                  text: 'O que você quer dar?',
-                  options: [
-                    ...gifts.map((id) => ({
-                      label: `Dar 1× ${ITEMS[id].name}`,
-                      run: () => {
-                        g.inventory.remove(id);
-                        g.factions.addAffinity(this.char.id, GIFTS[id]);
-                        g.audio.pickup();
-                        return { text: `"Pra mim? Valeu mesmo." (+${GIFTS[id]} · ${friendshipLine(g, this)})`, options: [back] };
-                      },
-                    })),
-                    back,
-                  ],
-                }),
-              },
-            ]
-          : []),
-        ...(rc
-          ? [
-              {
-                label: 'Pode seguir seu caminho (sair do grupo)',
-                run: () => ({
-                  text: aff >= 50 ? '"Sério? …Tá. Se precisar, me procura."' : '"Tá bom. Boa sorte aí."',
-                  options: [
-                    {
-                      label: 'Confirmar: dispensar',
-                      run: () => {
-                        if (party.controlled === this.char) return { text: 'Não dá para dispensar quem você está controlando.', options: [bye] };
-                        releaseCompanion(g, this);
-                        g.toast(`${this.char.name} saiu do grupo e agora anda por conta própria.`, 3);
-                        return null;
-                      },
-                    },
-                    back,
-                  ],
-                }),
-              },
-            ]
-          : []),
-        bye,
+          ? { label: 'Chega de brigar. Só foge dessas coisas.', tone: 'talk', run: () => (party.setStance(null), { text: REPLY.calm, mood: 'happy', options: [back, bye] }) }
+          : { label: 'Se aparecer alguma coisa, a gente ataca junto.', tone: 'bad', run: () => (party.setStance('attack'), { text: REPLY.attack, mood: 'scared', options: [back, bye] }) },
+        { label: `Deixa que eu sigo daqui. (controlar ${this.char.name})`, tone: 'talk', run: () => (party.takeControl(this), null) },
+        back,
       ],
+    });
+    // ---- conversa
+    const chat = () => {
+      const now = g.time?.() ?? 0;
+      if (now - (this._chatAt ?? -999) < 45) return { text: REPLY.enough, options: [back] };
+      this._chatAt = now;
+      g.factions.addAffinity(id, 4);
+      g.player.sanity = Math.min(1, g.player.sanity + 0.03); // conversar acalma
+      const list = [...(TALK[id] || []), ...TALK._];
+      this._said ??= Math.floor(Math.random() * list.length);
+      return { text: rc ? pick(RECRUIT_CHAT[rc.faction] || TALK._) : list[this._said++ % list.length], options: [back, bye] };
     };
+    const root = () => [
+      { label: 'E aí, como você tá?', run: chat },
+      { label: 'Você tá bem?', run: () => ({ text: pick(FEEL), mood: this.hp < 60 ? 'scared' : undefined, options: [back, bye] }) },
+      { label: 'Ordens…', say: '', tone: 'join', run: orders },
+      ...(TALENTS[id] ? [{ label: 'Me lembra: qual é o seu talento?', run: () => ({ text: `(${TALENTS[id].name}: ${TALENTS[id].desc}. Vale com ${this.char.name} por perto.)`, options: [back, bye] }) }] : []),
+      ...(gifts.length
+        ? [
+            {
+              label: 'Trouxe uma coisa pra você.',
+              run: () => ({
+                text: '(O que você quer dar?)',
+                options: [
+                  ...gifts.map((k) => ({
+                    label: `Dar 1× ${ITEMS[k].name}`,
+                    say: 'Toma, é seu.',
+                    tone: 'gift',
+                    run: () => {
+                      g.inventory.remove(k);
+                      g.factions.addAffinity(id, GIFTS[k]);
+                      g.audio.pickup();
+                      return { text: REPLY.gift, mood: 'happy', options: [back] };
+                    },
+                  })),
+                  back,
+                ],
+              }),
+            },
+          ]
+        : []),
+      ...(rc
+        ? [
+            {
+              label: 'Pode seguir seu caminho. Obrigado por tudo.',
+              tone: 'leave',
+              run: () => ({
+                text: aff >= 50 ? REPLY.byeFriend : REPLY.bye,
+                options: [
+                  {
+                    label: 'Confirmar: dispensar',
+                    run: () => {
+                      if (party.controlled === this.char) return { text: '(Não dá para dispensar quem você está controlando.)', options: [bye] };
+                      releaseCompanion(g, this);
+                      g.toast(`${this.char.name} saiu do grupo e agora anda por conta própria.`, 3);
+                      return null;
+                    },
+                  },
+                  back,
+                ],
+              }),
+            },
+          ]
+        : []),
+      bye,
+    ];
+    return this._dialogueRoot(false);
   }
 
   update(dt, level, leader, i) {
     const rig = this.rig;
     if (!rig) return;
     this.t += dt;
+    // ---- caído: espera ajuda (aware.js)
+    if (this.downed) {
+      this.downT -= dt;
+      if (this.downT <= 0) return this.game.party.lose(this);
+      rig.root.rotation.x = 0;
+      rig.play('idle', { fade: 0.3, timeScale: 1.6 });
+      rig.update(dt);
+      this.y = 0;
+      this._apply();
+      floorSitPose(rig);
+      express(this, rig, this.game, dt, { look: _look.set(leader.pos.x, 1.5, leader.pos.z), fear: 0.8 });
+      return;
+    }
     // ---- queda do teto
     if (this.dropDelay > 0) {
       this.dropDelay -= dt;
@@ -258,7 +290,10 @@ export class Companion {
     this.hp = Math.min(100, this.hp + dt * 1.2);
 
     let moving = false;
+    let gaze = null;
+    let sit = false;
     this.crouching = false;
+    this.speedMul = this.hp < 45 && !(this.fear?.boost > 0) ? 0.82 : 1; // ferido: manca atrás de você
     const lp = leader.pos;
     const dist = Math.hypot(lp.x - this.pos.x, lp.z - this.pos.z);
     // ---- escondido num armário junto com você: fica lá até você sair
@@ -273,36 +308,63 @@ export class Companion {
       armed: !!this.char.armed,
       attack,
       speed: 4.3,
-      onPanic: (a, mode) => {
+      anchor: this.mode === 'follow' ? lp : null, // foge para o seu lado, não para o fim do mapa
+      regroup: (e) => this._regroup(e, dt, level, leader, i, dist),
+      onPanic: (a, mode, e) => {
         const g = this.game;
-        const fight = attack ? ['Pra cima dele!', 'Vem, desgraçado! VEM!', 'Bate junto, bate junto!'][Math.floor(Math.random() * 3)] : 'Sai de perto de mim!';
-        const flee = ['CORRE!', 'Tá vindo! TÁ VINDO!', 'Eu vou me esconder!', 'Socorro!'][Math.floor(Math.random() * 4)];
-        if (g.player.pos.distanceTo(this.pos) < 25) g.ui.subtitle?.(this.char.name, mode === 'fight' ? fight : flee, this.char.color, 2.2);
+        if (mode === 'quiet') {
+          // ela ainda não viu ninguém: cochicha (e o grupo não repete o aviso)
+          const now = g.time();
+          if (now < (g.party.quietUntil ?? 0) || g.player.pos.distanceTo(this.pos) > 12) return;
+          g.party.quietUntil = now + 6;
+          e._calledAt = now;
+          return g.ui.subtitle?.(this.char.name, fill(PANIC.quiet, bearing(g, e.pos)), this.char.color, 2.4);
+        }
+        const fight = attack ? pick(PANIC.attack) : PANIC.fight;
+        const flee = pick(PANIC.flee);
+        // um grita por vez: quem fala dentro de 2 s não é atropelado pelo próximo
+        const now = g.time();
+        if (now < (g.party.quietUntil ?? 0) - 2 || g.player.pos.distanceTo(this.pos) > 25) return;
+        g.party.quietUntil = now + 4;
+        g.ui.subtitle?.(this.char.name, mode === 'fight' ? fight : flee, this.char.color, 2.2);
       },
     });
+    if (!fr) this.regrouping = false;
     if (fr?.hidden) return rig.update(dt);
     if (fr) {
       moving = fr.moving;
+      if (!this.regrouping) {
+        this.crouching = this.sneaking;
+        this.tc = null;
+      }
       if (this.stealth) this._leaveSpot();
-      this.tc = null;
       this.lastThreat = this.fear?.threat || this.lastThreat;
     } else if (!(this.getUp > 0)) {
       const h = this._hideWithLeader(dt, level, leader);
       if (h?.hidden) return rig.update(dt);
+      const camp = h ? null : this._camp(dt, level);
       if (h) moving = h.moving;
+      else if (camp) {
+        moving = camp.moving;
+        sit = camp.sit;
+      }
       else if (this.mode === 'follow') {
         // a coisa ainda está perto de você: espera agachado em vez de voltar correndo para ela
         const th = this.lastThreat;
-        if (th && (!th.active || Math.hypot(th.pos.x - lp.x, th.pos.z - lp.z) > 12 || dist > 24)) this.lastThreat = null;
+        if (th && (!th.active || Math.hypot(th.pos.x - lp.x, th.pos.z - lp.z) > 12 || dist > 14)) this.lastThreat = null;
         if (this.lastThreat && !attack && Math.hypot(th.pos.x - this.pos.x, th.pos.z - this.pos.z) < 16) {
           this.crouching = true;
           this._stuck(dt, false);
         } else moving = this._follow(dt, level, leader, i, this.game.party.trail);
       }
     }
+    if (!sit) {
+      this.seated = false;
+      if (!this.game.party.camp) this.seatT = 0;
+    }
     // afasta dos outros amigos (não se empilham)
     for (const o of this.game.party.members) {
-      if (o === this || o.drop > 0) continue;
+      if (o === this || o.drop > 0 || sit) continue;
       const dx = this.pos.x - o.pos.x;
       const dz = this.pos.z - o.pos.z;
       const d = Math.hypot(dx, dz);
@@ -313,11 +375,20 @@ export class Companion {
         this.pos.z = p.z;
       }
     }
-    // parado: olha para você
-    if (!moving && dist < 8) {
-      const target = Math.atan2(lp.x - this.pos.x, lp.z - this.pos.z);
-      this.yaw += Math.atan2(Math.sin(target - this.yaw), Math.cos(target - this.yaw)) * Math.min(1, dt * 3);
+    // com medo: não tira o olho dela; parado: vigia em volta (aware.js); andando: olha de relance para você
+    const danger = this.fear?.mode ? this.fear.threat : this.lastThreat;
+    if (danger?.active) gaze = _look.set(danger.pos.x, 1.6, danger.pos.z);
+    else if (sit) {
+      // na roda: olha para quem fala, para o fogo, de vez em quando para você
+      const c = this.game.party.camp;
+      const sp = c.speaker;
+      if (this.game.ui.subT > 0 && sp && sp !== this) gaze = _look.set(sp.pos.x, 0.85, sp.pos.z);
+      else if (Math.sin(this.t * 0.4 + this.slot * 1.7) > 0.5) gaze = _look.set(lp.x, 1.5, lp.z);
+      else gaze = _look.set(c.fire.center.x, 0.35, c.fire.center.z);
     }
+    else if (!moving) gaze = this._idleGaze(dt, level, leader, i, this.game.party.members.length);
+    else if (Math.sin(this.t * 0.7 + this.slot * 2) > 0.75) gaze = _look.set(lp.x, 1.5, lp.z);
+    this.walking = moving;
     // animação
     // agachado: Rocketbox tem a pose de verdade; nos outros modelos (Michelle, RPM) o
     // clipe retargetado sai quebrado, então eles andam normal com o corpo abaixado
@@ -332,7 +403,11 @@ export class Companion {
     } else if (moving) {
       const run = this.speed > 3 && rig.has('run');
       rig.play(run ? 'run' : 'walk', { timeScale: THREE.MathUtils.clamp(this.speed / rig.gait(run ? 'run' : 'walk'), 0.6, 1.6), fade: 0.25 });
-    } else rig.play(this.crouching && realCrouch ? 'crouch' : 'idle', { fade: 0.35 });
+    } else {
+      const speaking = this.game.ui.speaking?.name === this.char.name && this.game.ui.subT > 0;
+      if (!this.crouching && turning(this)) rig.play('walk', { timeScale: 0.7, fade: 0.2 });
+      else rig.play(this.crouching && realCrouch ? 'crouch' : speaking && rig.has('talk') ? 'talk' : 'idle', { fade: 0.35 });
+    }
     rig.update(dt);
     this.y = level.floorAt ? Math.max(-0.6, Math.min(0, level.floorAt(this.pos.x, this.pos.z))) : 0;
     // pulinho por cima do que você pulou (mureta, cerca, buraco)
@@ -341,6 +416,41 @@ export class Companion {
       this.y += Math.sin(Math.PI * Math.min(1, this.hopT / 0.5)) * 0.55;
     }
     this._apply();
+    if (sit) floorSitPose(rig);
+    else bodyLayer(this, rig, dt, { moving, fear: danger?.active ? 0.8 : 0, tired: this.hp < 45 ? 1 : 0 });
+    express(this, rig, this.game, dt, { look: gaze, amount: moving ? 0.6 : 0.9, fear: danger?.active ? 0.9 : this.hp < 45 ? 0.4 : 0, sad: this.hp < 45 ? 0.5 : 0, smile: sit ? 0.45 : 0 });
+  }
+
+  /**
+   * Fugindo, mas você já se afastou: corre atrás de você em vez de escolher um
+   * canto qualquer. Com a entidade no caminho (indo atrás de você), mantém uns
+   * 8–10 m dela: perto demais foge, no meio-termo espera, longe volta a seguir.
+   */
+  _regroup(e, dt, level, leader, i, dist) {
+    const was = this.regrouping;
+    this.regrouping = false;
+    if (this.mode !== 'follow' || this.game.player.hidden || dist < (was ? 4 : 8)) return null;
+    const lx = (leader.pos.x - this.pos.x) / dist;
+    const lz = (leader.pos.z - this.pos.z) / dist;
+    const ex = e.pos.x - this.pos.x;
+    const ez = e.pos.z - this.pos.z;
+    const ed = Math.hypot(ex, ez) || 1;
+    if (ed < dist && (lx * ex + lz * ez) / ed > 0.5) {
+      if (ed < 7.5 || e.prey) return null; // teria de passar por ela
+      if (ed < 9.5) {
+        this.regrouping = true;
+        this.crouching = true;
+        this._stuck(dt, false);
+        return { moving: false };
+      }
+    }
+    this.regrouping = true;
+    return { moving: this._follow(dt, level, leader, i, this.game.party.trail) };
+  }
+
+  /** Conversando com você (o resto do mundo está parado): core/loop.js, estado 'ui'. */
+  tickDialogue(dt) {
+    if (this.rig && this.visible) tickDialogue(this, this.rig, this.game, dt);
   }
 
   _move(tx, tz, speed, dt, level) {
@@ -348,6 +458,7 @@ export class Companion {
     const dz = tz - this.pos.z;
     const d = Math.hypot(dx, dz);
     if (d < 0.05) return false;
+    speed = pace(this, speed * (this.speedMul ?? 1), dt);
     this.speed = speed;
     const step = Math.min(d, speed * dt);
     let ux = dx / d;
@@ -382,26 +493,7 @@ export class Companion {
   }
 }
 
-applyMixins(Companion, CompanionFollow, CompanionHide);
+applyMixins(Companion, CompanionFollow, CompanionHide, CompanionAware, CompanionCamp);
 
-/** Falas soltas de cada amigo. */
-const CHAT = {
-  _: ['Isso não pode ser real. A gente tava jantando agora há pouco.', 'Você ainda tá gravando? …Continua. Alguém precisa ver isso.'],
-  nando: ['E aí, chefe. Agora é você quem segue a gente?', 'A roupa de hazmat até que combinou com o lugar, hein.'],
-  bia: ['Eu escrevi um filme de terror, não pedi pra morar em um.', 'Se isso fosse roteiro, agora é a hora que alguém se separa do grupo. Então NÃO.', 'O zumbido… dá pra sentir nos dentes.'],
-  caio: ['Escuta esse zumbido. 60 hertz. Lâmpada fluorescente velha. Muitas delas.', 'Se ouvir passos que não são nossos, a gente corre. Combinado?', 'Eu trouxe o fone, mas o gravador ficou na mesa. Típico.'],
-  duda: ['A luz aqui é horrível. Chapada, amarela, sem sombra nenhuma. Perfeita pra um filme de terror.', 'Tô contando as lâmpadas. Perdi a conta no corredor anterior.', 'Fica com a lanterna ligada perto de mim, por favor.'],
-  rafa: ['Eu deixei o forno ligado. É sério, eu deixei o forno ligado.', 'Acho que eu ouvi o Tiago chamando. Mas ele ficou lá em cima…'],
-  lia: ['Tá, eu admito. Isso não é efeito especial.', 'Deve ter uma explicação lógica. Deve ter. Né?'],
-  tiago: ['Essa casa é minha e eu nunca vi esse porão.', 'Se a gente sair daqui, ninguém conta pra minha mãe.'],
-};
 
-const TALK = [
-  'Lembra quando a gente achava que isso era só uma creepypasta? Bons tempos.',
-  'Quando a gente sair daqui, a primeira coisa que eu vou fazer é abrir uma janela. Uma de verdade.',
-  'Obrigado por não me deixar pra trás. Sério.',
-  'Às vezes eu conto os passos só pra ter certeza de que ainda sou eu andando.',
-  'Se você tivesse que morar num desses níveis, qual seria? …Nenhum. Resposta certa.',
-];
 
-const FEEL = ['Não. Mas tô aqui. Vamos.', 'Minhas pernas tremem, mas dá pra andar.', 'Só não me deixa pra trás, tá?', 'Melhor agora que a gente tá junto.'];

@@ -129,7 +129,7 @@ function buildCamp(ctx, faction, area) {
 export function populateCommunities(ctx, nav) {
   const { game, level, rng, maze } = ctx;
   const fl = game.factions.floor(level.id);
-  if (!fl) return;
+  if (!fl || ctx.biome.desolate) return;
   let idx = 0;
   const far = (frac) => {
     const pool = ctx.openCells.filter((c) => nav.dist[c.y * maze.W + c.x] >= nav.maxDist * frac && !ctx.isReserved(c.x, c.y));

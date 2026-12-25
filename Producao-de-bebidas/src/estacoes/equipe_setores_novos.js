@@ -1,6 +1,7 @@
 import * as THREE from '../../vendor/three.module.js';
-import { caixa, grupo } from '../render/kit.js';
+import { grupo } from '../render/kit.js';
 import { pessoa3D } from './pessoas_vinicola.js';
+import { ferramentasDoNPC } from './ferramentas_npc.js';
 import { criarCaminhosArea, passoPessoa, dentroArea } from './caminhos_mercado.js';
 import { atividadeFuncionarioNovo } from '../sim/equipe_setores_novos.js';
 import { AREA_ESTUFA,ENTRADA_ESTUFA } from './estufa_cultivo.js';
@@ -22,29 +23,12 @@ const passos = {
   qualidade:['conferir','assentir','mostrar'],
   demonstracao:['checarPainel','examinar','conferir'],
 };
-const pegarFicha = new Set(['conferir','lerRotulo']);
-
-function prancheta() {
-  const p = grupo('Prancheta de registros');
-  const colocar = (w,h,d,x,y,z,k,cor) => {
-    const m = caixa(w,h,d,k,cor); m.position.set(x,y,z); p.add(m);
-    m.castShadow = false; m.userData.ignorarRaio = true;
-  };
-  colocar(.19,.25,.023,0,-.075,0,'madeira',0x8b6047);
-  colocar(.155,.198,.010,0,-.063,-.014,'papel',0xf0e6c7);
-  colocar(.072,.025,.025,0,.037,-.021,'inoxEscuro',0x647469);
-  for (let i=0;i<4;i++) colocar(.10-i%2*.024,.007,.005,-.013,-.011-i*.034,-.020,'pintura',0x9c9b83);
-  p.rotation.x = -.3;
-  return p;
-}
-
 export function montarEquipesSetoresNovos(pai,{s,fabrica,farmacia,estufa,pavilhao,jogador}) {
   const raiz = grupo('Equipes da fábrica, estufa, pavilhão e galeria');
   pai.add(raiz);
   const caminhos = {}, equipes = Object.fromEntries(Object.keys(setores).map(id=>[id,[]]));
   const cenarios = {fabrica,farmacia,estufa,pavilhao};
-  const mao = new THREE.Vector3();
-  const remover = o => { o.ficha.traverse(g=>g.geometry?.dispose()); o.npc.dispose(); };
+  const remover = o => { o.ferramentas.dispose(); o.npc.dispose(); };
 
   function rotaDoSetor(id) {
     const area = setores[id].area;
@@ -79,14 +63,11 @@ export function montarEquipesSetoresNovos(pai,{s,fabrica,farmacia,estufa,pavilha
           return antigo;
         }
         const npc = pessoa3D(p,id);
-        const ficha = prancheta();
-        ficha.visible = false;
-        npc.raiz.add(ficha);
         const [x,z] = rota.origemLivre(repousoDoFuncionario(id,i,atividadeFuncionarioNovo(s,id,p)));
         npc.raiz.position.set(x,0,z);
         npc.raiz.userData.funcao = ({estufa:'Equipe da estufa',pavilhao:'Equipe de apoio aos concursos',farmacia:'Equipe da galeria farmacêutica',fabrica:'Equipe da fábrica'})[id];
         raiz.add(npc.raiz);
-        return {npc,p,ficha,i,semente:aleatorio(p.semente,14),trajeto:[]};
+        return {npc,p,ferramentas:ferramentasDoNPC(npc),i,semente:aleatorio(p.semente,14),trajeto:[]};
       });
       antigos.forEach(remover);
     }
@@ -145,7 +126,7 @@ export function montarEquipesSetoresNovos(pai,{s,fabrica,farmacia,estufa,pavilha
       const ocupantes = funcionarios.map(o=>o.npc.raiz.position);
       if (expl) ocupantes.push(expl);
       for (const o of funcionarios) {
-        const {npc,p,i,ficha,semente} = o;
+        const {npc,p,i,ferramentas,semente} = o;
         const atividade = atividadeFuncionarioNovo(s,id,p);
         const ativo = atividade.fase==='ida' || atividade.fase==='trabalho' || atividade.fase==='posto';
         const tarefa = ativo ? definirPosto(id,o,atividade,ocupados) : null;
@@ -179,15 +160,15 @@ export function montarEquipesSetoresNovos(pai,{s,fabrica,farmacia,estufa,pavilha
         npc.raiz.visible=visivel;
         if(!visivel)continue;
         const tPose = t*(.88+semente*.27)+i*.72+semente*4;
-        const ciclo = tPose/1.37;
+        // Um gesto inteiro de cada vez; à toa, um a cada poucos segundos.
+        const ciclo = tPose/2.3, folga = tPose%7.6;
         const lista = executando ? passos[tarefa.rotina] : ['olharAoRedor','conferir','assentir'];
-        const gesto = velocidade<.06 && (executando || tPose%7.1<1.1) ? lista[(Math.floor(ciclo)+i)%lista.length] : false;
+        const gesto = velocidade<.06 && (executando || folga<2.4) ? lista[(Math.floor(executando?ciclo:tPose/7.6)+i)%lista.length] : false, andamento = executando ? ciclo%1 : folga/2.4;
         // O vestuário muda ao cruzar a soleira da ala; galeria e almoxarifado público ficam sem propés.
         const areaTecnica=id==='farmacia' && pos.z < -15.21;
-        const pulso = npc.animar({...anim,t:tPose},velocidade,gesto,{maneira:semente,versao:i%2,postura:semente,
-          cadencia:.90+semente*.21,acaoProgresso:ciclo%1,areaTecnica});
-        ficha.visible = !!pulso && pegarFicha.has(gesto);
-        if (ficha.visible) ficha.position.copy(npc.raiz.worldToLocal(pulso.getWorldPosition(mao)));
+        npc.animar({...anim,t:tPose},velocidade,gesto,{maneira:semente,versao:i%2,postura:semente,
+          acaoProgresso:andamento,areaTecnica});
+        ferramentas.atualizar(dt,gesto,id,andamento);
       }
     }
   }

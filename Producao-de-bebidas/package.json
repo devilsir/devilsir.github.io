@@ -6,6 +6,7 @@
   "description": "Simulador educacional 3D de fermentação e produção de bebidas (Three.js, sem etapa de build).",
   "scripts": {
     "start": "node servidor.mjs",
-    "matriz": "node ferramentas/gerar-matriz.mjs"
+    "matriz": "node ferramentas/gerar-matriz.mjs",
+    "rotas": "node ferramentas/percorrer-rotas.mjs"
   }
 }

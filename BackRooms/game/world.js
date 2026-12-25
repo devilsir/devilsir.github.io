@@ -12,6 +12,9 @@ import { buildLevel, LIGHT_RANGE } from './level/index.js';
 import { BED_FOR } from './sound-map.js';
 import { isEndless, sectionSeed, neighborSection } from './level/sections.js';
 import { arrivalSpot, floorLabel } from './level/floors.js';
+import { nextSeed } from './seeds.js';
+import { placeLost } from './party/house.js';
+import { tuneLevel } from './mutators.js';
 
 /** O jogo ficou mais escuro: menos luz ambiente e exposição um pouco menor. */
 const AMBIENT = 0.5;
@@ -19,7 +22,7 @@ const EXPOSURE = 0.9;
 const FOG_DARK = 0.5;
 
 const FIXED_SEEDS = { hub: 7771, shelter_meg: 1011, shelter_bntg: 2022 };
-const randomSeed = () => (Math.random() * 0xffffffff) >>> 0;
+
 
 export class World {
   constructor(game) {
@@ -36,7 +39,7 @@ export class World {
     if (this.current) this.current.dispose(g);
     this.current = null;
     g.events.reset();
-    if (seed === undefined) seed = id === 'hub' ? FIXED_SEEDS.hub : id === 'shelter' ? FIXED_SEEDS[`shelter_${variant}`] : randomSeed();
+    if (seed === undefined) seed = id === 'hub' ? FIXED_SEEDS.hub : id === 'shelter' ? FIXED_SEEDS[`shelter_${variant}`] : nextSeed(g.flags, id);
     // nível sem fim: a semente vem da seção (a base continua sendo a da entrada)
     if (isEndless(BIOMES[id])) {
       section = section || { base: seed, sx: 0, sy: 0 };
@@ -44,17 +47,19 @@ export class World {
     } else section = null;
     const level = buildLevel(g, id, { seed, variant, quality: g.quality, section });
     this.current = level;
+    tuneLevel(g, level); // fitas especiais (game/mutators.js)
     const b = level.biome;
 
     // atmosfera do bioma
-    g.scene.fog.color.set(b.fog.color).multiplyScalar(FOG_DARK);
+    const out = b.outdoor; // a céu aberto: { fog, ambient, exposure } no lugar da penumbra dos corredores
+    g.scene.fog.color.set(b.fog.color).multiplyScalar(out?.fog ?? FOG_DARK);
     g.scene.fog.density = b.fog.density * 1.1;
     g.scene.background.copy(g.scene.fog.color);
     g.hemi.color.set(b.hemi.sky);
     g.hemi.groundColor.set(b.hemi.ground);
-    g.hemi.intensity = b.hemi.intensity * AMBIENT;
-    g.baseExposure = b.exposure * EXPOSURE;
-    g.renderer.toneMappingExposure = g.baseExposure * (g.camOn ? 1.06 : 1);
+    g.hemi.intensity = b.hemi.intensity * (out?.ambient ?? AMBIENT);
+    g.baseExposure = b.exposure * (out?.exposure ?? EXPOSURE);
+    g.applyExposure();
     g.postfx.uniforms.uGrade.value.set(...b.grade);
     for (const l of g.poolLights) {
       l.distance = b.lights.distance * LIGHT_RANGE;
@@ -62,6 +67,7 @@ export class World {
       l.intensity = 0;
       l.userData.fixture = null;
     }
+    g.atmosphere?.onLevelLoad(level);
     g.audio.setAmbience(b.ambience);
     g.audio.setBed?.(BED_FOR[id] ?? null, id === 'emergency' ? 0.5 : 0.3);
 
@@ -90,6 +96,12 @@ export class World {
     g.gear?.onLevelLoad(level); // corda nos buracos; limpa sinalizadores/fogo
     g.remembrance.setCheckpoint(level, sp);
     g.creative?.onLevelLoad();
+    g.smiler?.reset();
+    g.echo?.reset();
+    placeLost(g, level); // Rafa, Lia, Tiago… ou quem foi levado
+    g.stats?.onLevelLoad(level);
+    g.map?.onLevelLoad(level); // mapa explorado + marcas de giz
+    g.saves?.queueAuto();
     if (quiet) return level; // continuação do mesmo nível (outra seção): sem cartão de título
     if (g.footage?.recording) g.footage.toggleRecord();
 
@@ -143,14 +155,20 @@ export class World {
     if (this.busy) return;
     const g = this.game;
     const cur = this.current;
+    if (target === 'exit') return g.startEnding(); // porta SAÍDA (game/tapes.js)
     const { id, variant } = this._resolve(target, effect);
     // abrigo: lembra a sala de origem para voltar ao mesmo lugar
-    if (id === 'shelter' && typeof target === 'object') this.returnInfo = target.parent === cur.id ? { id: cur.id, seed: cur.seed } : null;
+    // (com a seção: num nível sem fim a semente sozinha geraria outro labirinto)
+    if (id === 'shelter' && typeof target === 'object') this.returnInfo = target.parent === cur.id ? { id: cur.id, seed: cur.seed, section: cur.section || null } : null;
     let seed;
-    if (cur.id === 'shelter' && this.returnInfo && this.returnInfo.id === id) seed = this.returnInfo.seed;
+    let section = null;
+    if (cur.id === 'shelter' && this.returnInfo && this.returnInfo.id === id) {
+      seed = this.returnInfo.seed;
+      section = this.returnInfo.section || null;
+    }
     g.onBeforeTransition(via);
     this.busy = true;
-    this.phase = { stage: 'out', t: 0, dur: effect === 'noclip' ? 1.0 : 0.55, id, variant, seed, effect, fall, from: { id: cur.id, variant: cur.variant } };
+    this.phase = { stage: 'out', t: 0, dur: effect === 'noclip' ? 1.0 : 0.55, id, variant, seed, section, effect, fall, from: { id: cur.id, variant: cur.variant } };
     g.setState('transition');
     if (effect === 'noclip') g.audio.noclipWhoosh();
   }
@@ -229,7 +247,7 @@ export class World {
       } else if (k >= 1) {
         // tela preta: troca de sala (pesado, mas invisível)
         // noclip cai em qualquer lugar do nível novo (de cima, atravessando o teto)
-        this.load(ph.id, { seed: ph.seed, variant: ph.variant, from: ph.effect === 'noclip' ? null : ph.from, drop: ph.fall || (ph.effect === 'noclip' && Math.random() < 0.5) });
+        this.load(ph.id, { seed: ph.seed, section: ph.section, variant: ph.variant, from: ph.effect === 'noclip' ? null : ph.from, drop: ph.fall || (ph.effect === 'noclip' && Math.random() < 0.5) });
         ph.stage = 'in';
         ph.t = 0;
       }

@@ -138,7 +138,7 @@ export const etapaXaropeComposto = {
           extra: {
             dosagens: [
               dosagem({ id: 'benzoato', label: 'Conservante: benzoato de sódio', unidade: 'g', min: 0, max: 500, passo: 5, inicial: 180, aplicar: add('conservante', (v, q) => { v.props.benzoatoG = (v.props.benzoatoG ?? 0) + q; }) }),
-              dosagem({ id: 'citrico', label: 'Acidulante: ácido cítrico', unidade: 'g', min: 0, max: 3000, passo: 10, inicial: 900, aplicar: add('acidulante', (v, q) => { v.props.taMeqL += ((q / EQ_CITRICO) * 1000) / v.vol; v.props.pH = Math.min(v.props.pH, 2.9); }) }),
+              dosagem({ id: 'citrico', label: 'Acidulante: ácido cítrico', unidade: 'g', min: 0, max: 3000, passo: 10, inicial: 2050, aplicar: add('acidulante', (v, q) => { v.props.taMeqL += ((q / EQ_CITRICO) * 1000) / v.vol; v.props.pH = Math.min(v.props.pH, 2.9); }) }),
               dosagem({ id: 'ascorbico', label: 'Antioxidante: ácido ascórbico', unidade: 'g', min: 0, max: 200, passo: 5, inicial: 30, aplicar: add('antioxidante', (v, q) => { v.props.taMeqL += ((q / 176.12) * 1000) / v.vol; }) }),
               dosagem({ id: 'polpa', label: 'Suco: polpa de maracujá', unidade: 'L', min: 0, max: 40, passo: 0.5, inicial: 12, aplicar: add('suco', (v, q) => { const p = { ...PROPS_AGUA, brix: 13, taMeqL: 450, pH: 2.9, cor: '#f3c03a', turbidez: 30 }; Object.assign(v.props, misturarVol(v, p, q)); }) }),
               dosagem({ id: 'aroma', label: 'Aroma', unidade: 'mL', min: 0, max: 2000, passo: 10, inicial: 200, aplicar: add('aroma', (v, q) => { v.vol += q / 1000; }) }),

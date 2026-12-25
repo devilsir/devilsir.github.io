@@ -2,6 +2,7 @@
 // core/renderer.js — Renderer WebGL, cena, câmera, pivô do mouse, luzes globais
 // (hemisférica + lanterna) e presets de qualidade gráfica.
 // =============================================================================
+import '../engine/shader-tweaks.js'; // antes de qualquer material compilar
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { flashlightCookie } from '../engine/textures/index.js';
@@ -18,8 +19,23 @@ export const QUALITY = {
     shadowSize: 512,
     shadowType: THREE.BasicShadowMap,
     bloom: false,
+    ao: false,
     msaa: 0,
+    fxaa: false,
     poolLights: isTouch() ? 4 : 6,
+    anisotropy: 4,
+  },
+  medium: {
+    key: 'medium',
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 1.25),
+    texSize: 512,
+    shadowSize: 512,
+    shadowType: THREE.PCFShadowMap,
+    bloom: !isTouch(),
+    ao: false,
+    msaa: 0,
+    fxaa: true,
+    poolLights: isTouch() ? 5 : 7,
     anisotropy: 4,
   },
   high: {
@@ -29,7 +45,9 @@ export const QUALITY = {
     shadowSize: isTouch() ? 512 : 1024,
     shadowType: THREE.PCFShadowMap,
     bloom: !isTouch(),
+    ao: !isTouch(),
     msaa: isTouch() ? 0 : 4,
+    fxaa: isTouch(),
     poolLights: isTouch() ? 6 : 10,
     anisotropy: isTouch() ? 4 : 16,
   },

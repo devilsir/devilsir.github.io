@@ -83,50 +83,33 @@ export function localizarNoMenu(grupos,consulta,limite=7){
   }).slice(0,Math.max(0,Math.min(20,Number(limite)||0)));
 }
 
-export function montarBuscaGerenciar(grupos,onSelect,{aoRenderizar}={}){
-  const campo=h('input',{id:'gestao-destino-busca',name:'gestao-destino-busca',type:'search',autocomplete:'off',maxlength:112,
-    placeholder:'Ex.: comprar robô, lixo, desligar Natal','aria-describedby':'gestao-destino-feedback','aria-controls':'gestao-destino-lista'});
+export function montarBuscaGerenciar(grupos,onSelect){
+  const campo=h('input',{id:'gestao-destino-busca',name:'gestao-destino-busca',type:'search',autocomplete:'off',maxlength:112,'data-jogo-foco':'nav-buscar',
+    'aria-label':'Buscar no menu',placeholder:'O que você quer fazer?','aria-describedby':'gestao-destino-feedback','aria-controls':'gestao-destino-lista'});
   const lista=h('ul',{id:'gestao-destino-lista',class:'gestao-destinos'});
   const feedback=h('p',{id:'gestao-destino-feedback',class:'gestao-destino-feedback','aria-live':'polite'});
-  const form=h('form',{class:'gestao-destino-form',role:'search',onsubmit:e=>{e.preventDefault();if(!e.isComposing)buttons[0]?.click();}},
-    h('label',{for:'gestao-destino-busca'},'Buscar no gerenciamento'),campo,feedback,lista);
-  const caixa=h('div',{id:'gestao-destino-caixa',class:'gestao-destino-caixa',hidden:true},form);
-  const gatilho=h('button',{class:'bt mini gestao-destino-gatilho',type:'button','aria-expanded':'false','aria-controls':caixa.id,
-    'data-jogo-foco':'buscar-gerenciar',onclick:()=>mostrar(caixa.hidden)},icone('search',16),'Buscar ações');
-  const raiz=h('div',{class:'gestao-encontrar'},gatilho,caixa);
+  const raiz=h('form',{class:'gestao-destino-form',role:'search',onsubmit:e=>{e.preventDefault();if(!e.isComposing)buttons[0]?.click();}},campo,feedback,lista);
   let buttons=[];
-  function mostrar(aberto){
-    caixa.hidden=!aberto;
-    gatilho.setAttribute('aria-expanded',String(aberto));
-    if(aberto){atualizar();campo.focus();campo.select();}
-    else gatilho.focus();
-  }
   function atualizar(){
     const q=campo.value,items=localizarNoMenu(grupos,q);
-    feedback.textContent=!q.trim()?'Atalhos úteis':items.length?
-      items.length+(items.length===1?' resultado':' resultados'):'Não encontrei esse destino. Tente “comprar robô”, “lixeira” ou “desligar Natal”.';
+    feedback.textContent=!q.trim()?'Mais procurados':items.length?
+      items.length+(items.length===1?' resultado':' resultados'):'Nada com esse nome. Tente “comprar robô”, “lixeira” ou “desligar Natal”.';
     buttons=items.map(item=>{
-      const {id,chave,nome,grupo,destino,descricao,miniatura}=item;
-      return h('button',{class:'bt gestao-destino',type:'button','data-destino':id,'data-resultado':chave,
-        onclick:()=>onSelect(id,destino,item)},
-        h('span',{class:'gestao-nav-icone gestao-destino-visual','data-area':grupo.id},icone(grupo.icone,16),
-          miniatura&&h('span',{class:'gestao-destino-miniatura','data-miniatura-menu':miniatura,'aria-hidden':'true'})),
-        h('span',{class:'gestao-destino-texto'},h('strong',{},nome),
-          h('small',{class:'gestao-destino-caminho'},grupo.nome+' › '+(grupo.abas.find(a=>a[0]===id)?.[1]??nome)),
-          descricao&&h('small',{class:'gestao-destino-descricao'},descricao)));
+      const {id,chave,nome,grupo,destino,descricao}=item;
+      return h('button',{class:'gestao-destino',type:'button','data-destino':id,'data-resultado':chave,onclick:()=>onSelect(id,destino,item)},
+        icone(grupo.icone,18),h('span',{},h('strong',{},nome),descricao&&h('small',{},descricao)),
+        h('small',{class:'gestao-destino-caminho'},grupo.nome));
     });
     lista.replaceChildren(...buttons.map(el=>h('li',{},el)));
-    aoRenderizar?.(lista,items);
   }
   campo.addEventListener('input',atualizar);
   raiz.addEventListener('keydown',e=>{
-    if(caixa.hidden)return;
-    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();mostrar(false);return;}
     if((e.key!=='ArrowDown'&&e.key!=='ArrowUp')||!buttons.length||e.isComposing)return;
     const i=buttons.indexOf(document.activeElement),next=e.key==='ArrowDown'?i+1:i-1;
     if(e.target!==campo&&i<0)return;
     e.preventDefault();
     if(i<0&&next<0)buttons.at(-1).focus();else if(next<0||next>=buttons.length)campo.focus();else buttons[next].focus();
   });
+  atualizar();
   return raiz;
 }

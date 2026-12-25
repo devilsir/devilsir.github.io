@@ -1,4 +1,6 @@
 import * as T from '../../vendor/three.module.js';
+import { materialMaquina, caixaMaquina, cilindroMaquina } from './acabamento_maquinas.js';
+import { refinarModelo } from './detalhes_maquinas.js';
 
 // Maquete para distinguir uma cabine de biossegurança de uma capela química.
 // A fachada segue a silhueta de uma cabine Classe II comercial, sem copiar
@@ -9,9 +11,6 @@ export function criarCabineBiosseguranca(){
   g.userData.categoria='biosseguranca';
   const C={aço:0xa9c2c5,branco:0xe2eeeb,claro:0xd2e4e3,gelo:0xbce4f0,azul:0x386c79,
     escuro:0x2b4c51,grafite:0x233637,vedacao:0x253339,verde:0x63d7b8,ambar:0xf1b359,ciano:0x70d8f4};
-  const geos={
-    caixa:new T.BoxGeometry(1,1,1),cil:new T.CylinderGeometry(1,1,1,14),
-  };
   const materiais=new Map();
   const grupo=(pai,n,x=0,y=0,z=0)=>{
     const o=new T.Group();o.name=n;o.position.set(x,y,z);pai.add(o);return o;
@@ -19,14 +18,12 @@ export function criarCabineBiosseguranca(){
   function material(c,op){
     const k=c+':'+op;
     if(!materiais.has(k)){
-      const props=op==='metal'?{metalness:.46,roughness:.37}:
-        op==='vidro'?{transparent:true,opacity:.21,depthWrite:false,roughness:.23,side:T.DoubleSide}: {roughness:.61};
-      materiais.set(k,new T.MeshStandardMaterial({color:c,...props}));
+      materiais.set(k,materialMaquina(c,op==='metal'&&c===C.branco?'opaco':op==='fosco'?'pintado':op));
     }
     return materiais.get(k);
   }
   function por(pai,n,geo,x,y,z,w,h,d,c,op){
-    const o=new T.Mesh(typeof geo==='string'?geos[geo]:geo,material(c,op));
+    const o=new T.Mesh(geo==='caixa'?caixaMaquina(w,h,d):geo==='cil'?cilindroMaquina(w,h):geo,material(c,op));
     o.name=n;o.position.set(x,y,z);o.scale.set(w,h,d);
     if(op==='vidro')o.renderOrder=3;
     pai.add(o);return o;
@@ -221,5 +218,6 @@ export function criarCabineBiosseguranca(){
     }
   }
   atualizar();
+  refinarModelo('cabine-bio',g,(aberto,t,ativo)=>atualizar({aberto,t,ativo,nivel:'alto'}),[botao]);
   return {g,botao,atualizar};
 }

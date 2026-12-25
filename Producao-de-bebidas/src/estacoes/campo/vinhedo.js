@@ -1,553 +1,271 @@
-// Videira (Vitis vinifera L.) e vinhedo em espaldeira (VSP):
-// anatomia fiel sem nenhuma peça flutuante (folhas lobadas 3D em pecíolos reais, cachos suspensos por pedúnculo curvo,
-// gavinhas espirais presas nos arames, muda enxertada tutorada com fitilhos), 4 cultivares, fases BBCH completas com
-// pintor (véraison) baga-a-baga, podridão Botrytis e balanço suave ao vento.
+// Videira (Vitis vinifera L.) e vinhedo em espaldeira (VSP): dossel denso com folhas lobadas nos dois lados da fila,
+// cachos com ombros e pruína, pintor (véraison) baga a baga, podridão, floração, gavinhas e madeira retorcida.
+// Folhas, ramos e bagas são lotes de instâncias: o vento é da placa de vídeo e a planta inteira custa poucos desenhos.
 import * as THREE from '../../../vendor/three.module.js';
-import { malha, material } from '../../render/temas.js';
-import { grupo, aoAtualizar, clicavel, cilindro, esfera, tubo, rotulo, V } from '../../render/kit.js';
-import { lerpCor, vento, geoFolhaVideira, torraoSolo, canteiroSolo } from './comum.js';
+import { malha, geometriaLeve } from '../../render/temas.js';
+import { BRISA } from '../../render/refino.js';
+import { grupo, aoAtualizar, clicavel, cilindro, tubo, rotulo, V } from '../../render/kit.js';
+import { torraoSolo, canteiroSolo } from './comum.js';
 import { adubosVinhedo } from './adubos.js';
-
-import { bagaNatural, troncoAfila } from './detalhes_botanicos.js';
+import { troncoAfila } from './detalhes_botanicos.js';
+import { Lote, acaso, entre, folhaLobada, geoHaste, quantos, suave } from './lotes_botanicos.js';
 
 const TAU = Math.PI * 2;
-const GEO_FOLHA_UVA = geoFolhaVideira(0.118, 5);
-const GEO_BAGA = bagaNatural(0.032, 10, 8, {irregular:.053,umbigo:.069,ombro:.13});
-GEO_BAGA.scale(0.95, 1.08, 0.95);
-const GEO_BAGA_MAPA = bagaNatural(.032,8,6,{umbigo:.04,ombro:.10}).scale(.95,1.08,.95);
-const GEO_TRONCOS_FILA = [false,true].map(velha => troncoAfila(new THREE.CatmullRomCurve3([V(0,.004,0), V(velha?.072:.022,.26,.018), V(velha?-.051:-.017,.59,-.012), V(0,.863,0)]),6,velha?.062:.038,7,.55));
-const TOM_BAGA = [0xd1cfda,0xf6dae1,0xffffff,0xddeaf9,0xeedfe8].map(hex => new THREE.Color(hex));
+const FOLHA = { perto: folhaLobada(.118, 5, 'perto'), meio: folhaLobada(.118, 5, 'meio'), longe: folhaLobada(.122, 5, 'longe') };
+const HASTE = geoHaste(7), HASTE_LEVE = geoHaste(5);
+const BAGA = new THREE.SphereGeometry(1, 11, 8), BAGA_LEVE = new THREE.SphereGeometry(1, 6, 4), BOTAO = new THREE.IcosahedronGeometry(1, 0);
+const GEO_TRONCOS_FILA = [false, true].map((velha) => troncoAfila(new THREE.CatmullRomCurve3([V(0, .004, 0), V(velha ? .072 : .022, .26, .018), V(velha ? -.051 : -.017, .59, -.012), V(0, .863, 0)]), 8, velha ? .066 : .04, 9, .55));
+const c1 = new THREE.Color(), c2 = new THREE.Color(), a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), n3 = new THREE.Vector3(), t3 = new THREE.Vector3();
 
 const CULTIVARES_UVA = {
-  merlot: { corMadura: 0x321245, matChave: 'uvaTinta', folhaJovem: 0x62b840, folhaMadura: 0x357c30, folhaOutono: 0x8a4826 },
-  chardonnay: { corMadura: 0xc8d256, matChave: 'uvaBranca', folhaJovem: 0x74c648, folhaMadura: 0x489436, folhaOutono: 0xb6a234 },
-  rose: { corMadura: 0xb55365, matChave: 'uvaTinta', folhaJovem: 0x68bc44, folhaMadura: 0x3e8834, folhaOutono: 0xa46230 },
-  niagara: { corMadura: 0xc24882, matChave: 'uvaTinta', folhaJovem: 0x5eb442, folhaMadura: 0x368232, folhaOutono: 0x985038 },
+  merlot: { corMadura: 0x36164a, matChave: 'uvaTinta', folhaJovem: 0x8cc455, folhaMadura: 0x3f7a34, folhaOutono: [0x9a3a26, 0xb5622c, 0x7d2a2a] },
+  chardonnay: { corMadura: 0xccd268, matChave: 'uvaBranca', folhaJovem: 0x9acb5c, folhaMadura: 0x55923c, folhaOutono: [0xd2ae3a, 0xb99433, 0xe0c25a] },
+  rose: { corMadura: 0xb75a6c, matChave: 'uvaTinta', folhaJovem: 0x90c658, folhaMadura: 0x4a8538, folhaOutono: [0xb8722f, 0xc8953a, 0xa04a30] },
+  niagara: { corMadura: 0xbd4d7e, matChave: 'uvaTinta', folhaJovem: 0x88c054, folhaMadura: 0x427f36, folhaOutono: [0xa85a36, 0xc08a3a, 0x8e3f35] },
 };
-
 function obterCultivar(getCultivar, getTinta) {
   const c = getCultivar?.();
-  if (c && CULTIVARES_UVA[c]) return CULTIVARES_UVA[c];
-  return getTinta() ? CULTIVARES_UVA.merlot : CULTIVARES_UVA.chardonnay;
+  return CULTIVARES_UVA[c] ?? (getTinta() ? CULTIVARES_UVA.merlot : CULTIVARES_UVA.chardonnay);
 }
 
-/** Cria folha lobada 3D de videira presa a um pecíolo real nascendo em (0, 0, 0) — ZERO folhas flutuando! */
-function criarFolhaComPeciolo(compPec = 0.048, escalaF = 1) {
-  const g = new THREE.Group();
-  const pec = tubo([V(0, 0, 0), V(0, 0.012 * escalaF, compPec * 0.55), V(0, 0.008 * escalaF, compPec)], {
-    raio: 0.0036 * escalaF, chave: 'colmo', cor: 0x5e8c34, flanges: false,
-  });
-  g.add(pec);
-  const fl = malha(GEO_FOLHA_UVA, 'folhaPalmada');
-  fl.position.set(0, 0.008 * escalaF, compPec);
-  fl.scale.setScalar(escalaF);
-  g.add(fl);
-  g.userData.folha = fl;
-  return g;
+/** Tom de uma folha: do verde-tenro ao maduro; no outono cada uma vira no próprio tempo, começando pela margem baixa. */
+function tomFolha(cult, fase, idade, i, destino = c1) {
+  const maduro = Math.min(1, fase / .78);
+  destino.setHex(cult.folhaJovem).lerp(c2.setHex(cult.folhaMadura), Math.min(1, maduro * (.55 + idade * .6)));
+  const outono = suave(fase, .8 + acaso(i, 11) * .16 + (1 - idade) * .06, 1.06);
+  if (outono > 0) destino.lerp(c2.setHex(cult.folhaOutono[i % 3]), outono * .85);
+  return destino.multiplyScalar(.86 + acaso(i, 12) * .3);
 }
 
-/** Gavinha helicoidal (tendril) que emerge do sarmento e se enrola no arame da espaldeira. */
-function criarGavinha(lado = 1) {
+/** Pontos das bagas de um cacho cônico com ombro lateral ("asa"). Unidade: comprimento do cacho = 1, para baixo em -y. */
+const moldesCacho = new Map();
+function bagasDoCacho(n) {
+  if (moldesCacho.has(n)) return moldesCacho.get(n);
+  const pts = [], asa = Math.round(n * .16), corpo = n - asa;
+  for (let i = 0; i < corpo; i++) {
+    const u = (i + .5) / corpo, y = -(1 - Math.sqrt(1 - u * .985)) * 1.02, r = .285 * (1 - (-y) ** 1.5) ** .75 * (.86 + acaso(i, 21) * .2) + .02;
+    pts.push([Math.cos(i * 2.39996) * r, y - .06, Math.sin(i * 2.39996) * r, .1 * (1.06 + y * .24) * (.9 + acaso(i, 22) * .2)]);
+  }
+  for (let i = 0; i < asa; i++) { const a = i * 2.39996, r = .1 * Math.sqrt((i + 1) / asa); pts.push([.33 + Math.cos(a) * r, -.1 - .055 * (i % 4) - r * .4, Math.sin(a) * r, .088 * (.9 + acaso(i, 23) * .2)]); }
+  moldesCacho.set(n, pts);
+  return pts;
+}
+
+/** Semeia um cacho: engaço, pedúnculo e bagas. `limiar` faz cada baga pintar no seu momento. */
+function semearCacho({ bagas, talos }, no, comp, giro, idx, { n, cult, veraison, podre, verde = 0x7fb04c }) {
+  const fora = n3.set(Math.sin(giro), 0, Math.cos(giro)), topo = a3.copy(no).addScaledVector(fora, .05 + .02 * acaso(idx, 31));
+  topo.y -= .035;
+  talos.haste(no, topo, .0042, 0x7d8a45); talos.haste(topo, b3.copy(topo).setY(topo.y - comp * .82), .0034, 0x86944c);
+  const s = Math.sin(giro * 3.1 + idx), c = Math.cos(giro * 3.1 + idx);
+  for (const [i, [x, y, z, r]] of bagasDoCacho(n).entries()) {
+    const limiar = acaso(i * 3 + idx * 17, 41), pinta = Math.max(0, Math.min(1, (veraison * 1.4 - limiar * .5) / .55)), estragada = podre && acaso(i + idx * 7, 42) < .68;
+    c1.setHex(verde).lerp(c2.setHex(cult.corMadura), pinta);
+    if (estragada) c1.setHex(i % 3 ? 0x86796a : 0xa9a498);
+    const k = comp * r * (estragada ? .82 : 1), px = (x * c - z * s) * comp, pz = (x * s + z * c) * comp;
+    // Bagas de dentro e de baixo recebem menos luz; as de fora têm a pruína clara
+    bagas.por(topo.x + px, topo.y + y * comp, topo.z + pz, i, i * 1.7, 0, k, k * 1.12, k, c1, estragada ? .95 : .74 + .34 * acaso(i, 43) + .12 * Math.min(1, Math.hypot(x, z) * 3));
+  }
+}
+
+/** Gavinha em mola que agarra o arame. */
+function geoGavinha() {
   const pts = [];
-  for (let i = 0; i <= 14; i++) {
-    const u = i / 14;
-    const a = u * TAU * 2.2;
-    const r = u < 0.25 ? 0.004 : 0.014 * Math.sin(u * Math.PI);
-    pts.push(V(lado * (u * 0.075 + Math.cos(a) * r), Math.sin(a) * r + u * 0.025, Math.sin(a * 0.8) * r));
-  }
-  return tubo(pts, { raio: 0.0024, chave: 'colmo', cor: 0x6ba83e, flanges: false });
+  for (let i = 0; i <= 26; i++) { const u = i / 26, a = u * TAU * 3.1, r = u < .3 ? .002 : .0115 * Math.sin((u - .3) / .7 * Math.PI) + .003; pts.push(V(u * .085 + Math.cos(a) * r * .4, Math.sin(a) * r + u * .03, Math.cos(a) * r)); }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .0021, 5, false);
 }
+let gavinha = null;
 
-/** Panícula floral (inflorescência BBCH 53–65) suspensa por pedúnculo curvo real a partir de (0, 0, 0). */
-function criarInflorescencia() {
-  const g = new THREE.Group();
-  g.add(tubo([V(0, 0, 0), V(0.01, 0.012, 0.045), V(0.012, -0.022, 0.068)], { raio: 0.0034, chave: 'colmo', cor: 0x6aa63c, flanges: false }));
-  const eixo = cilindro(0.0035, 0.002, 0.11, 'colmo', 0x76b442, 6);
-  eixo.position.set(0.012, -0.072, 0.068);
-  g.add(eixo);
-  const pedicelos = new THREE.InstancedMesh(new THREE.CylinderGeometry(.0016,.0016,1,4),material('colmo',undefined,0x839c46),16);
-  pedicelos.userData.matKey='colmo';
-  pedicelos.userData.cor=0x839c46;
-  const pose = new THREE.Object3D(), origem = new THREE.Vector3(), segmento = new THREE.Vector3(), vertical=V(0,1,0);
-  for (let i = 0; i < 16; i++) {
-    const u = i / 15;
-    const a = i * 2.39996;
-    const rad = (1 - u * 0.72) * 0.026;
-    const botao = esfera(i%3===0?.011:.008, 'flor', i % 3 === 0 ? 0xe6f19b : 0xb3d670);
-    const y = -.028-u*.095;
-    botao.position.set(.012+Math.cos(a)*rad,y,.068+Math.sin(a)*rad);
-    origem.set(.012,y+.007,.068);
-    segmento.subVectors(botao.position,origem);
-    pose.position.copy(origem).lerp(botao.position,.5);
-    pose.scale.set(1,segmento.length(),1);
-    pose.quaternion.setFromUnitVectors(vertical,segmento.normalize());
-    pose.updateMatrix();
-    pedicelos.setMatrixAt(i,pose.matrix);
-    g.add(botao);
-  }
-  pedicelos.computeBoundingSphere();
-  g.add(pedicelos);
-  return g;
-}
-
-/** Cacho cônico detalhado preso por pedúnculo curvo real a partir de (0, 0, 0) + engaço ramificado + 24 bagas ovoides. */
-function criarCacho(corInicial = 0x321245, zOff = 0.075, mapa = false) {
-  const c = new THREE.Group();
-  // Pedúnculo curvo que conecta fisicamente o sarmento/cordão (0, 0, 0) ao topo do engaço!
-  c.add(tubo([V(0, 0, 0), V(0, 0.014, zOff * 0.55), V(0, -0.015, zOff)], {
-    raio: 0.0052, chave: 'casca', cor: 0x627c32, flanges: false, ...(mapa ? {segmentos:10,lados:6} : {}),
-  }));
-  const eng = cilindro(0.0055, 0.0028, 0.22, 'colmo', 0x627c32, 7);
-  eng.position.set(0, -0.115, zOff);
-  c.add(eng);
-
-  const bagas = [];
-  // Ombros largos no topo afinando em cone compacto sem frestas
-  const camadas = [
-    [0.052, -0.04, 7, 1.02],
-    [0.044, -0.088, 6, 1.0],
-    [0.036, -0.132, 5, 0.96],
-    [0.024, -0.172, 4, 0.92],
-    [0.011, -0.205, 2, 0.88],
-    [0.0, -0.228, 1, 0.86],
-  ];
-  let idxB = 0;
-  // No jogo a cor já é comum ao cacho inteiro. Um lote por cacho mantém
-  // as mesmas posições e o balanço independente, sem desenhar baga por baga.
-  const lote = mapa ? new THREE.InstancedMesh(GEO_BAGA_MAPA,material('uvaTinta',undefined,corInicial),
-    camadas.reduce((total,[,,qtd])=>total+qtd,0)) : null;
-  const pose = lote ? new THREE.Object3D() : null;
-  camadas.forEach(([r, y, n, sc], li) => {
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + li * 0.55;
-      const u = pose ?? malha(GEO_BAGA, 'uvaTinta', corInicial);
-      const jitter = 0.9 + ((idxB * 17) % 5) * 0.05;
-      u.scale.set(sc*jitter*(.98+(idxB%3)*.035),sc*jitter*(.92+(idxB%4)*.05),sc*jitter);
-      u.rotation.y = idxB*2.39996;
-      u.position.set(Math.cos(a) * r, y, zOff + Math.sin(a) * r);
-      if (lote) {
-        u.updateMatrix();
-        lote.setMatrixAt(idxB,u.matrix);
-        lote.setColorAt(idxB,TOM_BAGA[(idxB*7+li*3)%TOM_BAGA.length]);
-      } else {
-        u.userData.limiarVeraison = ((idxB * 29 + li * 13) % 100) / 100;
-        c.add(u);
-        bagas.push(u);
-      }
-      idxB++;
-    }
-  });
-  if (lote) {
-    lote.castShadow = lote.receiveShadow = true;
-    lote.computeBoundingSphere();
-    lote.userData.matKey = 'uvaTinta'; lote.userData.cor = corInicial;
-    c.add(lote);
-    bagas.push(lote);
-  }
-  c.userData.bagas = bagas;
-  return c;
-}
-
-/** Planta individual de videira em espaldeira com progressão BBCH completa (0 = muda enxertada tutorada .. 1 = colheita),
- *  4 cultivares, pintor baga-a-baga, gavinhas espirais e balanço orgânico ao vento. */
+/** Videira individual em espaldeira, da muda enxertada (0) à colheita (1), com quatro cultivares e pintor baga a baga. */
 export function videira({
-  getFase = () => 0.9,
-  getTinta = () => true,
-  getCultivar = null,
-  getPodridao = () => 0,
-  getColhido = () => false,
-  getVento = () => 1,
-  velha = false,
-  nome = 'Videira (Vitis vinifera)',
+  getFase = () => .9, getTinta = () => true, getCultivar = null, getPodridao = () => 0, getColhido = () => false, getVento = () => 1,
+  velha = false, detalhe = 'perto', nome = 'Videira (Vitis vinifera)',
 } = {}) {
-  const g = grupo(nome);
-  const rBase = velha ? 0.072 : 0.042;
+  const g = grupo(nome), rBase = velha ? .074 : .045, perto = detalhe === 'perto', limite = [0, 1.1, 0, 1.6];
+  g.add(torraoSolo({ raio: .34, alt: .08, corSolo: 0x5c3e26, comRaizes: true }));
 
-  // Torrão orgânico com raízes lenhosas
-  g.add(torraoSolo({ raio: 0.34, alt: 0.08, corSolo: 0x5c3e26, comRaizes: true }));
-
-  // Tronco lenhoso tortuoso ancorado no solo (mais retorcido e nodoso na vinha velha de 35 anos)
-  const ptsT = velha
-    ? [V(0, 0.05, 0), V(0.05, 0.28, 0.03), V(-0.04, 0.56, -0.025), V(0.015, 0.74, 0.01), V(0, 0.87, 0)]
-    : [V(0, 0.05, 0), V(0.016, 0.45, 0.008), V(0, 0.87, 0)];
-  const curvaT = new THREE.CatmullRomCurve3(ptsT);
-  const tronco = malha(troncoAfila(curvaT, 16, rBase, 10, .68), 'casca');
-  g.add(tronco);
-
-  // Calo de enxertia (ponto de união porta-enxerto + copa) na base do tronco
-  const caloEnx = esfera(rBase * 1.32, 'casca', 0x6d4b30);
-  caloEnx.scale.set(1.1, 0.75, 1.1);
-  caloEnx.position.y = 0.16;
-  g.add(caloEnx);
-
-  // Muda enxertada tutorada (visível em BBCH 09–15, fase < 0.24): estaca + fitilhos + 2 brotos reais nascendo DO TRONCO!
-  const mudaG = new THREE.Group();
-  const tutor = cilindro(0.016, 0.018, 0.88, 'madeiraClara', null, 8);
-  tutor.position.set(-0.055, 0.46, 0);
-  mudaG.add(tutor);
-  // Fitilhos verdes prendendo fisicamente o caule da muda ao tutor
-  for (const yf of [0.22, 0.38]) {
-    const fita = malha(new THREE.TorusGeometry(0.036, 0.005, 6, 16), 'pinturaVerde', 0x16a34a);
-    fita.rotation.x = Math.PI / 2;
-    fita.scale.set(1.55, 0.85, 1);
-    fita.position.set(-0.028, yf, 0);
-    mudaG.add(fita);
-  }
-  const folhasMuda = [];
-  for (const [si, dirX] of [-1, 1].entries()) {
-    const brotoRamo = new THREE.Group();
-    // Nasce exatamente no topo do tronco escalado da muda (y = 0.47)!
-    brotoRamo.position.set(0, 0.45, 0);
-    const hasteM = tubo([V(0, 0, 0), V(dirX * 0.06, 0.09, si ? 0.03 : -0.02), V(dirX * 0.11, 0.19, si ? 0.05 : -0.04)], {
-      raio: 0.007, chave: 'colmo', cor: 0x6cb842, flanges: false,
-    });
-    brotoRamo.add(hasteM);
-    for (let k = 0; k < 3; k++) {
-      const fM = criarFolhaComPeciolo(0.032, 0.52 + k * 0.08);
-      const u = (k + 1) / 3;
-      fM.position.set(dirX * u * 0.1, u * 0.18, (si ? 0.045 : -0.035) * u);
-      fM.rotation.set(-0.18, dirX * (0.7 + k * 0.85), 0);
-      brotoRamo.add(fM);
-      folhasMuda.push(fM);
-    }
-    mudaG.add(brotoRamo);
-  }
-  g.add(mudaG);
-
-  // Espaldeira contínua (2 mourões tratados + 3 fios galvanizados + esticadores) para a videira adulta
-  const espaldeira = new THREE.Group();
-  for (const sx of [-0.56, 0.56]) {
-    const mourao = cilindro(0.034, 0.04, 1.66, 'madeira', null, 8);
-    mourao.position.set(sx, 0.83, 0);
-    espaldeira.add(mourao);
-  }
-  for (const wy of [0.86, 1.18, 1.5]) {
-    const fio = cilindro(0.0045, 0.0045, 1.14, 'inoxEscuro', null, 6);
-    fio.rotation.z = Math.PI / 2;
-    fio.position.set(0, wy, 0);
-    espaldeira.add(fio);
-  }
-  g.add(espaldeira);
-
-  // Cordões bilaterais lenhosos sinuosos apoiados sobre o 1º arame (y = 0.86)
-  const cordoes = new THREE.Group();
-  cordoes.position.y = 0.86;
-  g.add(cordoes);
-  for (const sx of [-1, 1]) {
-    const crvC = new THREE.CatmullRomCurve3([
-      V(0, 0, 0),
-      V(sx * 0.16, 0.015, sx * 0.012),
-      V(sx * 0.34, -0.008, -sx * 0.01),
-      V(sx * 0.48, 0.005, 0),
-    ]);
-    cordoes.add(malha(troncoAfila(crvC, 12, rBase * .64, 8, .49), 'casca'));
+  // Tronco: curvas de poda antiga, casca em tiras e o calo do enxerto
+  const madeira = new THREE.Group(); g.add(madeira);
+  const curva = new THREE.CatmullRomCurve3(velha
+    ? [V(0, .05, 0), V(.058, .26, .034), V(-.046, .5, -.03), V(.03, .7, .016), V(0, .87, 0)]
+    : [V(0, .05, 0), V(.024, .28, .012), V(-.014, .58, -.01), V(0, .87, 0)]);
+  madeira.add(malha(troncoAfila(curva, 22, rBase, 13, .66), 'casca'));
+  const calo = malha(new THREE.SphereGeometry(rBase * 1.26, 14, 10), 'casca', 0x6d4b30); calo.scale.set(1.1, .7, 1.05); calo.position.y = .16; madeira.add(calo);
+  for (let i = 0; i < (velha ? 12 : 7); i++) {
+    const u = .1 + i / (velha ? 12 : 7) * .82, p = curva.getPoint(u), a = i * 2.4, r = rBase * (1 - u * .3);
+    const tira = tubo([V(p.x + Math.cos(a) * r, p.y - .05, p.z + Math.sin(a) * r), V(p.x + Math.cos(a + .2) * r * 1.13, p.y, p.z + Math.sin(a + .2) * r * 1.13), V(p.x + Math.cos(a + .3) * r * 1.02, p.y + .07, p.z + Math.sin(a + .3) * r * 1.02)], { raio: .0052, chave: 'casca', cor: i % 2 ? 0x8a6a4c : 0x5a402b, flanges: false, segmentos: 6, lados: 5 });
+    madeira.add(tira);
   }
 
-  // 6 sarmentos verticais (VSP) com folhas em pecíolos reais, gavinhas, inflorescências e cachos com pedúnculo!
-  const sarmentos = new THREE.Group();
-  sarmentos.position.y = 0.86;
-  g.add(sarmentos);
-  const ramosDados = [];
-  const folhas = [];
-  const flores = [];
-  const cachos = [];
+  // Muda enxertada tutorada
+  const muda = new THREE.Group(); g.add(muda);
+  const tutor = cilindro(.013, .015, .88, 'madeiraClara', null, 10); tutor.position.set(-.055, .46, 0); muda.add(tutor);
+  for (const y of [.2, .36]) { const fita = malha(new THREE.TorusGeometry(.036, .005, 8, 20), 'pinturaVerde', 0x2c8a4a); fita.rotation.x = Math.PI / 2; fita.scale.set(1.55, .85, 1); fita.position.set(-.028, y, 0); muda.add(fita); }
+  const mudaFolhas = new Lote(muda, 'Folhas da muda', FOLHA.perto, 'folhaPalmada', 16, { raio: limite }), mudaRamos = new Lote(muda, 'Brotos da muda', HASTE, 'sarmento', 40, { raio: limite });
 
-  for (let i = 0; i < 6; i++) {
-    const x = -0.39 + i * 0.156;
-    const sg = new THREE.Group();
-    sg.position.set(x, 0, 0);
-    sarmentos.add(sg);
+  // Espaldeira
+  const espaldeira = new THREE.Group(); g.add(espaldeira);
+  for (const x of [-.6, .6]) {
+    const m = cilindro(.036, .043, 1.84, 'madeira', null, 12); m.position.set(x, .92, 0); espaldeira.add(m);
+    const topo = cilindro(.03, .037, .018, 'madeiraClara', 0xcaa67c, 12); topo.position.set(x, 1.849, 0); espaldeira.add(topo);
+  }
+  for (const y of [.86, 1.18, 1.5, 1.74]) for (const z of y === .86 ? [0] : [-.034, .034]) { const fio = cilindro(.0032, .0032, 1.22, 'inoxEscuro', 0x98a2a4, 6); fio.rotation.z = Math.PI / 2; fio.position.set(0, y, z); espaldeira.add(fio); }
 
-    // Sarmento verde levemente sinuoso subindo entre os fios
-    const crvR = new THREE.CatmullRomCurve3([
-      V(0, 0, 0),
-      V(Math.sin(i * 1.7) * 0.015, 0.24, Math.cos(i * 1.3) * 0.012),
-      V(-Math.sin(i * 1.4) * 0.012, 0.52, -Math.cos(i * 1.1) * 0.01),
-      V(Math.sin(i * 2.0) * 0.018, 0.72, 0.008),
-    ]);
-    sg.add(malha(new THREE.TubeGeometry(crvR, 10, 0.0095, 7, false), 'colmo', 0x5d8c34));
-
-    // 5 folhas lobadas 3D com PECÍOLOS REAIS ancorados exatamente no sarmento (ZERO folhas soltas!)
-    const folhasRamo = [];
-    for (let f = 0; f < 5; f++) {
-      const u = 0.18 + f * 0.18;
-      const pt = crvR.getPoint(u);
-      const flG = criarFolhaComPeciolo(0.045, 0.85 + (f === 2 ? 0.18 : 0));
-      flG.position.copy(pt);
-      const ladoZ = (f + i) % 2 === 0 ? 1 : -1;
-      const yaw = (ladoZ > 0 ? 0 : Math.PI) + ((f % 3) - 1) * 0.58;
-      flG.rotation.set(0.24 + (f % 2) * 0.14, yaw, 0);
-      sg.add(flG);
-      folhas.push(flG.userData.folha);
-      folhasRamo.push({ flG, baseRx: flG.rotation.x, f });
-    }
-
-    // Gavinhas espirais enrolando-se na altura do 2º e 3º arames (y = 0.32 e 0.62)
-    const gav = criarGavinha(i % 2 ? 1 : -1);
-    gav.position.copy(crvR.getPoint(0.46));
-    sg.add(gav);
-
-    // Inflorescência (BBCH 53–65) e cacho de uva suspensos por pedúnculos reais nos sarmentos 0, 2, 4 (e 1 se velha)
-    let cacRef = null;
-    if (i % 2 === 0 || (velha && i === 3)) {
-      const ptFruto = crvR.getPoint(0.14);
-      const inf = criarInflorescencia();
-      inf.position.copy(ptFruto);
-      sg.add(inf);
-      flores.push(inf);
-
-      const cac = criarCacho(0x321245, 0.072);
-      cac.position.copy(ptFruto);
-      sg.add(cac);
-      cachos.push(cac);
-      cacRef = cac;
-    }
-
-    ramosDados.push({ sg, folhasRamo, cacRef, i });
+  // Cordões bilaterais com esporões de poda
+  const cordoes = new THREE.Group(); g.add(cordoes);
+  for (const s of [-1, 1]) {
+    const c = new THREE.CatmullRomCurve3([V(0, .855, 0), V(s * .14, .885, s * .014), V(s * .33, .866, -s * .012), V(s * .52, .872, 0)]);
+    cordoes.add(malha(troncoAfila(c, 14, rBase * .66, 10, .5), 'casca'));
+    for (let i = 0; i < 4; i++) { const p = c.getPoint(.24 + i * .23), e = cilindro(.008, .014, .055, 'casca', 0x73543a, 8); e.position.set(p.x, p.y + .03, p.z); e.rotation.z = (i % 2 ? -1 : 1) * .35; cordoes.add(e); }
   }
 
-  aoAtualizar(g, (anim) => {
-    const t = anim?.t ?? 0;
-    const fase = Math.max(0, Math.min(1, getFase()));
-    const cult = obterCultivar(getCultivar, getTinta);
-    const pod = Math.max(0, Math.min(1, getPodridao()));
-    const col = !!getColhido();
-    const ampV = Math.max(0, getVento());
+  const N = 8, nos = perto ? 13 : 10, copa = new THREE.Group(); g.add(copa);
+  const folhas = new Lote(copa, 'Folhas da videira', perto ? FOLHA.perto : FOLHA.meio, 'folhaPalmada', N * nos * 2 + 40, { raio: limite });
+  const ramos = new Lote(copa, 'Sarmentos', HASTE, 'sarmento', N * nos * 3 + 40, { raio: limite });
+  gavinha ??= geoGavinha();
+  const molas = new Lote(copa, 'Gavinhas', gavinha, 'sarmento', N * 4, { sombra: false, raio: limite });
+  const talos = new Lote(copa, 'Engaços', HASTE, 'sarmento', 40, { sombra: false, raio: limite });
+  const flores = new Lote(copa, 'Floração', BOTAO, 'flor', 460, { sombra: false, raio: limite });
+  const lotesUva = Object.fromEntries(['uvaTinta', 'uvaBranca'].map((k) => [k, new Lote(copa, 'Bagas', perto ? BAGA : BAGA_LEVE, k, 6 * 66, { raio: limite })]));
 
-    const ehMuda = fase < 0.24;
-    mudaG.visible = ehMuda;
-    espaldeira.visible = !ehMuda;
-    const scTr = ehMuda ? 0.54 : 1;
-    tronco.scale.set(scTr, scTr, scTr);
-    caloEnx.scale.set(scTr * 1.1, scTr * 0.75, scTr * 1.1);
-    caloEnx.position.y = ehMuda ? 0.11 : 0.16;
-    cordoes.visible = !ehMuda;
-    sarmentos.visible = !ehMuda;
-
-    if (ehMuda) {
-      const pM = Math.max(0.25, fase / 0.24);
-      folhasMuda.forEach((fM, idx) => {
-        fM.scale.setScalar(0.45 + 0.65 * pM);
-        fM.rotation.z = vento(t, idx * 1.2, 0.06 * ampV);
-      });
-    }
-
-    const cresSarm = Math.max(0.22, Math.min(1, (fase - 0.2) / 0.36));
-    sarmentos.scale.set(1, cresSarm, 1);
-
-    // Cor da folhagem evolui do verde-tenro da brotação → verde-escuro → tons de outono/dourado na colheita
-    const corF = fase > 0.78
-      ? lerpCor(cult.folhaMadura, cult.folhaOutono, (fase - 0.78) / 0.22)
-      : lerpCor(cult.folhaJovem, cult.folhaMadura, fase / 0.78);
-    const matF = material('folhaPalmada', undefined, corF);
-    folhas.forEach((fl) => { fl.material = matF; fl.userData.cor = corF; });
-
-    // Animação suave da brisa nos sarmentos, folhas e cachos pendurados
-    ramosDados.forEach(({ sg, folhasRamo, cacRef, i }) => {
-      sg.rotation.z = vento(t, i * 1.1, 0.028 * ampV);
-      folhasRamo.forEach(({ flG, baseRx, f }) => {
-        flG.rotation.x = baseRx + vento(t, i * 0.9 + f * 1.3, 0.055 * ampV);
-      });
-      if (cacRef) {
-        cacRef.rotation.z = vento(t, i * 1.5 + 0.4, 0.04 * ampV);
-      }
-    });
-
-    // Floração (BBCH 53–65)
-    flores.forEach((fl) => { fl.visible = !ehMuda && fase >= 0.24 && fase < 0.5; });
-
-    // Cachos surgem em 0.46 (bagas ervilha) e passam pelo pintor (véraison) baga-a-baga entre 0.65 e 0.96!
-    const progUva = Math.max(0, Math.min(1, (fase - 0.46) / 0.54));
-    const veraison = Math.max(0, Math.min(1, (fase - 0.62) / 0.36));
-    const corVerde = 0x6eb046;
-
-    cachos.forEach((c, idx) => {
-      c.visible = !ehMuda && !col && fase >= 0.46;
-      if (!c.visible) return;
-      const scUva = 0.36 + 0.68 * progUva;
-      c.scale.setScalar(scUva);
-      const cachoPodre = idx < Math.round(pod * cachos.length);
-      c.userData.bagas.forEach((u, bi) => {
-        const bagaPodre = cachoPodre && ((bi * 17) % 10) < 7;
-        // Pintor realista: cada baga vira de cor no seu próprio limiar durante o véraison!
-        const tBaga = Math.max(0, Math.min(1, (veraison * 1.35 - u.userData.limiarVeraison * 0.45) / 0.6));
-        const corB = bagaPodre ? 0x767066 : lerpCor(corVerde, cult.corMadura, tBaga);
-        const mk = bagaPodre ? 'podridao' : cult.matChave;
-        u.material = material(mk, undefined, corB);
-        u.userData.matKey = mk;
-        u.userData.cor = corB;
-      });
-    });
-  });
-
-  return g;
-}
-
-/** Vinhedo em 3 parcelas clicáveis (vinha velha 35 anos, jovem 6 anos, baixada úmida)
- *  com sarmentos verticais REAIS em todas as fileiras (ZERO nuvens de folhas flutuando!) + viveiro BBCH. */
-export function vinhedo({
-  parcelas = 3,
-  mapa = false,
-  getMaturacao,
-  getTinta = () => true,
-  getCultivar = null,
-  getPodridao = () => 0,
-  getColhido = () => false,
-  getAdubo = () => 'granulado',
-}) {
-  const g = grupo('Vinhedo');
-  const OBJ = new THREE.Object3D();
-  const tonsFolha = [0xf9ffee,0xe4ffc9,0xcedfa7,0xbacf95,0xf7ebad,0xd1eabf].map(c=>new THREE.Color(c));
-
-  for (let p = 0; p < parcelas; p++) {
-    const pg = grupo(`Parcela ${p + 1}`, `parcela:${p}`);
-    pg.position.set(-6 + p * 6, 0, -1);
-    const umida = p === 2;
-    const velha = p === 0;
-    pg.add(canteiroSolo(5.2, 6.2, { sulcos: 4, corSolo: umida ? 0x432f1e : 0x62442a, estacas: false }));
-
-    const cachos = [];
-    const nSarmentos = 4 * 6 * 4;
-    const sarmsInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.007, 0.0095, 0.72, 6), material('colmo', undefined, 0x5c8a34), nSarmentos);
-    const folhas = new THREE.InstancedMesh(GEO_FOLHA_UVA, material('folhaPalmada'), nSarmentos * 3);
-    sarmsInst.userData.matKey = 'colmo';
-    sarmsInst.userData.cor = 0x5c8a34;
-    folhas.userData.matKey = 'folhaPalmada';
-    const troncos = new THREE.InstancedMesh(GEO_TRONCOS_FILA[+velha],material('casca'),24);
-    troncos.userData.matKey = 'casca';
-    troncos.castShadow = troncos.receiveShadow = true;
-    let si=0,fi=0,ti=0,pi=0,wi=0,ai=0,li=0,ci=0;
-    const lote=(nome,geo,chave,cor,n)=>{
-      const m=new THREE.InstancedMesh(geo,material(chave,undefined,cor),n);
-      m.name=nome;Object.assign(m.userData,{matKey:chave,cor,ignorarRaio:true});pg.add(m);return m;
-    };
-    const caixaLote=(...a)=>lote(a[0],new THREE.BoxGeometry(1,1,1),...a.slice(1));
-    const postes=caixaLote('Mouroes da espaldeira','madeiraPoste',0xd3b084,12);
-    const topos=caixaLote('Cortes de topo da espaldeira','madeiraTopoRural',0xdcbf9b,12);
-    const ferragens=caixaLote('Chapas e chumbadores da espaldeira','ferro',0x818984,32);
-    const fios=lote('Arames e estais',new THREE.CylinderGeometry(1,1,1,5),'inoxEscuro',0x596564,20);
-    const ligas=lote('Fitilhos nos cordoes',new THREE.TorusGeometry(1,.13,4,8),'plastico',0x536b3b,48);
-    const cordoes=lote('Cordoes lenhosos',new THREE.CylinderGeometry(.79,1,1,6),'casca',null,48);
-    const v=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
-    const colocar=(l,i,x,y,z,sx,sy,sz,ry=0,rz=0)=>{
-      OBJ.position.set(x,y,z);OBJ.rotation.set(0,ry,rz);OBJ.scale.set(sx,sy,sz);OBJ.updateMatrix();l.setMatrixAt(i,OBJ.matrix);
-    };
-    const segmento=(l,i,a,b,raio)=>{
-      v.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
-      OBJ.position.set((a[0]+b[0])*.5,(a[1]+b[1])*.5,(a[2]+b[2])*.5);
-      OBJ.scale.set(raio,v.length(),raio);OBJ.quaternion.setFromUnitVectors(up,v.normalize());
-      OBJ.updateMatrix();l.setMatrixAt(i,OBJ.matrix);
-    };
-
-    for (let fila = 0; fila < 4; fila++) {
-      const z = -2.2 + fila * 1.46;
-      for (const x of [-2.31,0,2.31]) {
-        const ponta=x!==0,h=ponta?1.77:1.69,r=ponta?.1:.075;
-        colocar(postes,pi,x,h*.5-.009,z,r,h+.022,r*.96);
-        colocar(topos,pi++,x,h-.006,z,r*.98,.015,r*.94);
-        if(ponta){
-          for(const y of [.85,1.20,1.55]) colocar(ferragens,ai++,x,y,z+.043,.069,.039,.019);
-          const base=x+Math.sign(x)*.197;
-          colocar(ferragens,ai++,base,.157,z,.035,.203,.023,0,Math.sign(x)*.18);
-          segmento(fios,wi++,[x,1.47,z],[base,.24,z],.0032);
+  let marca = '';
+  const refazer = (fase, cult, pod, col) => {
+    for (const l of [folhas, ramos, molas, talos, flores, lotesUva.uvaTinta, lotesUva.uvaBranca, mudaFolhas, mudaRamos]) l.limpar();
+    if (fase < .24) {
+      const k = .45 + .6 * Math.max(.25, fase / .24);
+      for (const s of [-1, 1]) {
+        let antes = V(0, .44, 0);
+        for (let i = 1; i <= 5; i++) {
+          const u = i / 5, p = V(s * (.02 + u * .1) * k, .44 + u * .24 * k, (s > 0 ? .05 : -.045) * u);
+          mudaRamos.haste(antes, p, .0062 * (1.2 - u * .5), 0x8fb653); antes = p;
+          const lado = i % 2 ? 1 : -1, pec = V(p.x + s * .035 * k, p.y + .012, p.z + lado * .042 * k); mudaRamos.haste(p, pec, .0026, 0xa8a05a);
+          mudaFolhas.folha(pec, t3.set(s * .7, -.35 + u * .3, lado * .8), n3.set(s * .25, 1, lado * .35), k * (.82 - u * .36), tomFolha(cult, .1, 1 - u, i + (s > 0 ? 7 : 0)));
         }
       }
-      for (const y of [.85,1.20,1.55]) segmento(fios,wi++,[-2.352,y,z],[2.352,y,z],.0042);
-
-      for (let k = 0; k < 6; k++) {
-        const x = -1.9 + k * 0.76;
-        const rT = velha ? 0.058 : 0.034;
-        OBJ.position.set(x,0,z);
-        OBJ.rotation.set(0,(k*2.399+fila*.91),0);
-        OBJ.scale.setScalar(1);
-        OBJ.updateMatrix();
-        troncos.setMatrixAt(ti++,OBJ.matrix);
-        const noY=.855+Math.sin(k*1.8+fila)*.011;
-        segmento(cordoes,ci++,[x,noY,z],[x-.32,.862,z-.017],rT*.49);
-        segmento(cordoes,ci++,[x,noY,z],[x+.32,.872,z+.015],rT*.52);
-        for(const off of [-.19,.19]) colocar(ligas,li++,x+off,.853,z,.024,.024,.023,Math.PI*.5,.13*Math.sign(off));
-
-        // 4 sarmentos verticais reais subindo do cordão até o arame superior + 3 folhas presas DIRETAMENTE em cada sarmento!
-        for (let s = 0; s < 4; s++) {
-          const sx = x - 0.24 + s * 0.16;
-          OBJ.position.set(sx, 1.22, z);
-          OBJ.rotation.set(0, 0, 0);
-          OBJ.scale.set(1, 1, 1);
-          OBJ.updateMatrix();
-          sarmsInst.setMatrixAt(si++, OBJ.matrix);
-
-          for (let f = 0; f < 3; f++) {
-            const lado = (f + s) % 2 ? 1 : -1;
-            const variacao = Math.sin(k*2.713+s*1.7+fila*1.27+f*2.5);
-            OBJ.position.set(sx,.99+f*.22+variacao*.052,z);
-            OBJ.rotation.set(.12+variacao*.37,(lado>0?0:Math.PI)+variacao*.86,Math.cos(k+f*2.4)*.27);
-            const tam=(f===0?1.12:f===1?1.43:.94)+variacao*.22;
-            OBJ.scale.set(tam,tam*(1+variacao*.13),tam*(1.12-variacao*.16));
-            OBJ.updateMatrix();
-            folhas.setMatrixAt(fi, OBJ.matrix);
-            folhas.setColorAt(fi++, tonsFolha[(k*7+s*13+f*3+fila*5)%tonsFolha.length]);
+    } else {
+      const cresce = Math.max(.24, Math.min(1, (fase - .2) / .36)), alt = .86 * cresce, lenho = suave(fase, .6, 1);
+      for (let i = 0; i < N; i++) {
+        const x0 = -.48 + i * .137, f1 = i * 1.7, ponto = (u, d) => d.set(x0 + Math.sin(f1 + u * 4.2) * .024 + (acaso(i, 51) - .5) * .11 * u, .885 + u * alt, Math.sin(f1 * 1.9 + u * 3.4) * .03);
+        const antes = ponto(0, V(0, 0, 0)), p = V(0, 0, 0), k0 = i * 100;
+        for (let j = 1; j <= nos; j++) {
+          const u = j / nos; ponto(u, p);
+          c1.setHex(0x8bb04e).lerp(c2.setHex(0x9a6238), lenho * (1.15 - u)); ramos.haste(antes, p, .0085 * (1.12 - u * .72), c1);
+          antes.copy(p);
+          const lado = (j + i) % 2 ? 1 : -1, idade = 1 - u, id = k0 + j;
+          const tam = (.62 + .78 * Math.sin(Math.min(1, idade * 1.5) * Math.PI * .5)) * (.45 + .55 * Math.min(1, cresce * 1.3)) * (.88 + acaso(id, 52) * .26) * (fase < .5 ? .72 + fase * .56 : 1);
+          const dirx = (acaso(id, 53) - .5) * 1.5, pec = .05 + .035 * idade, base = V(p.x + dirx * pec * .8, p.y + .014, p.z + lado * pec);
+          ramos.haste(p, base, .0025, lenho > .5 ? 0xb07a52 : 0x9fae5c);
+          folhas.folha(base, t3.set(dirx * .7, -.62 - idade * .3 + (u > .86 ? 1.0 : 0), lado * (.5 + acaso(id, 54) * .5)), n3.set((acaso(id, 55) - .5) * .7, .85, lado * .72), tam, tomFolha(cult, fase, idade, id));
+          // Netos: folhas pequenas que fecham o dossel no meio do ramo
+          if (perto && cresce > .7 && j > 2 && j < nos - 1 && acaso(id, 56) > .32) {
+            const b = V(p.x - dirx * .07, p.y + .03, p.z - lado * .06); ramos.haste(p, b, .0022, 0x9fae5c);
+            folhas.folha(b, t3.set(-dirx, -.45, -lado * .7), n3.set(.3 * dirx, .8, -lado * .7), tam * .58, tomFolha(cult, fase * .92, idade * .6, id + 31));
+          }
+          if (cresce > .6 && (j === 5 || j === 9)) molas.por(p.x, p.y, p.z, 0, i % 2 ? 0 : Math.PI, 0, 1, 1, 1, lenho > .5 ? 0x9c7a4a : 0xa2bd62);
+        }
+        const fruta = i % 2 === 0 || (velha && i === 3);
+        if (fruta) {
+          ponto(.14, p); const giro = (i % 4 ? Math.PI : 0) + (acaso(i, 57) - .5) * .8, idx = i;
+          if (fase < .5) {
+            // Inflorescência em panícula
+            const d = n3.set(Math.sin(giro), 0, Math.cos(giro)), comp = .13 * Math.min(1, (fase - .2) / .14); a3.copy(p).addScaledVector(d, .05); talos.haste(p, a3, .003, 0x9ab556); b3.copy(a3).setY(a3.y - comp); talos.haste(a3, b3, .0024, 0xa6bd60);
+            const aberta = suave(fase, .32, .4), queda = suave(fase, .44, .5);
+            for (let q = 0; q < 84; q++) { const u = q / 84, r = .03 * (1 - u * .8) * Math.sqrt(.25 + acaso(q, 61)), a = q * 2.39996; if (acaso(q + i, 62) < queda * .8) continue; const s = .0046 * (.8 + acaso(q, 63) * .6) * (1 + aberta * .5); flores.por(a3.x + Math.cos(a) * r, a3.y - u * comp - r * .3, a3.z + Math.sin(a) * r, q, a, 0, s, s, s, aberta > acaso(q, 64) ? 0xf0f0c4 : 0xb6cf72); }
+          } else if (!col) {
+            const prog = Math.min(1, (fase - .46) / .5), veraison = Math.max(0, Math.min(1, (fase - .62) / .34)), nc = velha ? 5 : 4;
+            semearCacho({ bagas: lotesUva[cult.matChave], talos }, p, (.11 + .15 * prog) * (.92 + acaso(i, 58) * .2), giro, idx, { n: perto ? 62 : 40, cult, veraison, podre: idx / 2 < Math.round(pod * nc) });
           }
         }
-
-        // Cacho preso diretamente no nó do cordão via pedúnculo curvo (ZERO flutuação!)
-        const cacho = criarCacho(0x321245, 0.093+(k%3)*.021, mapa);
-        cacho.position.set(x+.12,.862,z);
-        cacho.rotation.y=(k+fila)%2?Math.PI+.33:-.22;
-        cacho.userData.comprimento=.82+((k*7+fila*11+p*13)%8)*.047;
-        pg.add(cacho);
-        cachos.push(cacho);
       }
     }
-    for(const l of [postes,topos,fios,ferragens,ligas,cordoes]) l.computeBoundingSphere();
-    pg.add(sarmsInst, folhas, troncos);
+    for (const l of [folhas, ramos, molas, talos, flores, lotesUva.uvaTinta, lotesUva.uvaBranca, mudaFolhas, mudaRamos]) l.fechar();
+  };
 
-    const sub = velha ? 'Parcela 1 (velha 35a)' : umida ? 'Parcela 3 (baixada úmida)' : 'Parcela 2 (jovem 6a)';
-    const r = rotulo(sub, { escala: 0.3 });
-    r.position.set(0, 2.35, 0);
-    pg.add(r);
+  aoAtualizar(g, () => {
+    const fase = Math.max(0, Math.min(1, getFase())), cult = obterCultivar(getCultivar, getTinta), pod = Math.max(0, Math.min(1, getPodridao())), col = !!getColhido(), ehMuda = fase < .24;
+    BRISA.value = Math.max(0, getVento());
+    muda.visible = ehMuda; espaldeira.visible = cordoes.visible = copa.visible = !ehMuda;
+    madeira.scale.setScalar(ehMuda ? .54 : 1);
+    const nova = [Math.round(fase * 200), cult.corMadura, Math.round(pod * 5), col].join();
+    if (nova !== marca) { marca = nova; refazer(fase, cult, pod, col); }
+  });
+  return g;
+}
 
-    aoAtualizar(pg, (anim) => {
-      const t = anim?.t ?? 0;
-      const m = getMaturacao(p), pod = getPodridao(p), col = getColhido(p);
-      const cult = obterCultivar(getCultivar, getTinta);
-      const corF = lerpCor(cult.folhaMadura, cult.folhaOutono, Math.max(0, (m - 0.65) / 0.35));
-      folhas.material = material('folhaPalmada', undefined, corF);
-      folhas.userData.cor = corF;
+/** Vinhedo em parcelas clicáveis (vinha velha, jovem e baixada úmida), com dossel contínuo, e o canteiro das fases BBCH. */
+export function vinhedo({
+  parcelas = 3, mapa = false, getMaturacao, getTinta = () => true, getCultivar = null, getPodridao = () => 0, getColhido = () => false, getAdubo = () => 'granulado',
+}) {
+  const g = grupo('Vinhedo'), limite = [0, 1, 0, 4.4];
+  for (let p = 0; p < parcelas; p++) {
+    const pg = grupo(`Parcela ${p + 1}`, `parcela:${p}`), umida = p === 2, velha = p === 0;
+    pg.position.set(-6 + p * 6, 0, -1);
+    pg.add(canteiroSolo(5.2, 6.2, { sulcos: 4, corSolo: umida ? 0x432f1e : 0x62442a, estacas: false }));
+    const porFila = quantos(mapa ? 250 : 330, .82), nBagas = mapa ? 24 : quantos(34, .76), cachosPorPe = mapa ? 1.5 : 2;
+    const caixa = new THREE.BoxGeometry(1, 1, 1), op = { raio: limite }, semSombra = { raio: limite, sombra: false };
+    const postes = new Lote(pg, 'Mourões da espaldeira', caixa, 'madeiraPoste', 12, { cor: 0xd3b084, ...op }), topos = new Lote(pg, 'Cortes de topo da espaldeira', caixa, 'madeiraTopoRural', 12, { cor: 0xdcbf9b, ...op });
+    const ferragens = new Lote(pg, 'Chapas e chumbadores', caixa, 'ferro', 32, { cor: 0x818984, ...semSombra }), fios = new Lote(pg, 'Arames e estais', HASTE_LEVE, 'inoxEscuro', 28, { cor: 0x8a9496, ...semSombra });
+    const troncos = new Lote(pg, 'Troncos', GEO_TRONCOS_FILA[+velha], 'casca', 24, { cor: 0x7d6047, ...op }), cordoes = new Lote(pg, 'Cordões lenhosos', HASTE, 'casca', 48, { cor: 0x77593f, ...op });
+    const sarmentos = new Lote(pg, 'Sarmentos', HASTE_LEVE, 'sarmento', 24 * 6 + 8, { sombra: false, raio: limite }), talos = new Lote(pg, 'Engaços', HASTE_LEVE, 'sarmento', 110, semSombra);
+    const folhas = new Lote(pg, 'Dossel de folhas', mapa || geometriaLeve() ? FOLHA.longe : FOLHA.meio, 'folhaPalmada', porFila * 4, op);
+    const uva = Object.fromEntries(['uvaTinta', 'uvaBranca'].map((k) => [k, new Lote(pg, 'Bagas', BAGA_LEVE, k, Math.ceil(24 * cachosPorPe) * nBagas, op)]));
 
-      cachos.forEach((c, i) => {
-        c.visible = !col;
-        if (!c.visible) return;
-        c.rotation.z = vento(t, i * 0.7 + p, 0.032);
-        c.scale.set(.85+m*.15,c.userData.comprimento*(.84+m*.16),.85+m*.15);
-        const podre = ((i * 37) % 100) < pod * 100;
-        const cor = podre ? 0x767066 : lerpCor(0x6eb046, cult.corMadura, m);
-        const mk = podre ? 'podridao' : cult.matChave;
-        const mat = material(mk, undefined, cor);
-        c.userData.bagas.forEach((u) => {
-          u.material = mat;
-          u.userData.matKey = mk;
-          u.userData.cor = cor;
-        });
-      });
+    const cachos = [];
+    for (let fila = 0; fila < 4; fila++) {
+      const z = -2.2 + fila * 1.46;
+      for (const x of [-2.31, 0, 2.31]) {
+        const ponta = x !== 0, h = ponta ? 1.9 : 1.82, r = ponta ? .1 : .075;
+        postes.por(x, h * .5 - .009, z, 0, 0, 0, r, h + .022, r * .96, 0xffffff, .9 + acaso(fila, 71) * .2); topos.por(x, h - .006, z, 0, 0, 0, r * .98, .015, r * .94);
+        if (ponta) {
+          for (const y of [.85, 1.2, 1.55]) ferragens.por(x, y, z + .043, 0, 0, 0, .069, .039, .019);
+          const s = Math.sign(x), base = x + s * .197; ferragens.por(base, .157, z, 0, 0, s * .18, .035, .203, .023); fios.haste(V(x, 1.6, z), V(base, .24, z), .0032);
+        }
+      }
+      for (const y of [.86, 1.2, 1.55, 1.78]) fios.haste(V(-2.352, y, z), V(2.352, y, z), .0038);
+      for (let k = 0; k < 6; k++) {
+        const x = -1.9 + k * .76, no = .858 + Math.sin(k * 1.8 + fila) * .011, i = fila * 6 + k, rT = velha ? .058 : .036;
+        troncos.por(x, 0, z, 0, k * 2.399 + fila * .91, 0, 1, 1, 1, 0xffffff, .82 + acaso(i, 72) * .3);
+        cordoes.haste(V(x, no, z), V(x - .38, .872, z - .017), rT * .52); cordoes.haste(V(x, no, z), V(x + .38, .88, z + .015), rT * .54);
+        for (let s = 0; s < 6; s++) { const sx = x - .33 + s * .132, q = i * 6 + s, dx = (acaso(q, 73) - .5) * .12, dz = (acaso(q, 74) - .5) * .1; sarmentos.haste(V(sx, .88, z), V(sx + dx, entre(q, 75, 1.6, 1.86), z + dz), .0075, acaso(q, 76) > .5 ? 0xb6c987 : 0xc09a6c); }
+        const nc = Math.floor(cachosPorPe * (i + 1)) - Math.floor(cachosPorPe * i);
+        for (let c = 0; c < nc; c++) cachos.push({ no: V(x + (c ? -.2 : .14) + (acaso(i, 77 + c) - .5) * .1, .885, z), giro: ((k + fila + c) % 2 ? Math.PI : 0) + (acaso(i, 79 + c) - .5) * .7, comp: entre(i, 81 + c, .2, .27), i: i * 2 + c });
+      }
+    }
+    for (const l of [postes, topos, ferragens, fios, troncos, cordoes, sarmentos]) l.fechar();
+
+    const r = rotulo(velha ? 'Parcela 1 (velha 35a)' : umida ? 'Parcela 3 (baixada úmida)' : 'Parcela 2 (jovem 6a)', { escala: .3 }); r.position.set(0, 2.42, 0); pg.add(r);
+
+    let marca = '';
+    const semear = (m, cult, pod, col) => {
+      folhas.limpar(); talos.limpar(); uva.uvaTinta.limpar(); uva.uvaBranca.limpar();
+      const vigor = velha ? .93 : umida ? 1.1 : 1, fase = .58 + m * .42;
+      for (let fila = 0; fila < 4; fila++) for (let i = 0; i < porFila; i++) {
+        const id = p * 9001 + fila * 2003 + i, z = -2.2 + fila * 1.46, lado = i % 2 ? 1 : -1, h = acaso(id, 91) ** .86, y = .93 + h * .93;
+        // Parede de folhas: mais funda no meio, com pontas soltas acima do último arame
+        const prof = (.05 + .19 * Math.sin(Math.min(1, .25 + h * .85) * Math.PI)) * vigor * (.45 + acaso(id, 92) * .75), x = -2.28 + (i + acaso(id, 93)) / porFila * 4.56, idade = 1 - h;
+        const tam = (.82 + .62 * Math.sin((.2 + idade * .7) * Math.PI)) * vigor * (.82 + acaso(id, 94) * .36);
+        folhas.folha(a3.set(x, y + (acaso(id, 95) - .5) * .1, z + lado * prof), t3.set((acaso(id, 96) - .5) * 1.3, -.78 + (h > .92 ? 1.3 : 0), lado * (.28 + acaso(id, 97) * .5)), n3.set((acaso(id, 98) - .5) * .8, .5 + acaso(id, 99) * .5, lado), tam, tomFolha(cult, fase, idade, id), .58 + .5 * Math.min(1, prof / .2));
+      }
+      if (!col) for (const c of cachos) semearCacho({ bagas: uva[cult.matChave], talos }, c.no, c.comp * (.62 + m * .38), c.giro, c.i, { n: nBagas, cult, veraison: suave(m, .02, .78), podre: (c.i * 37) % 100 < pod * 100 });
+      for (const l of [folhas, talos, uva.uvaTinta, uva.uvaBranca]) l.fechar();
+    };
+    aoAtualizar(pg, () => {
+      const m = getMaturacao(p), pod = getPodridao(p), col = !!getColhido(p), cult = obterCultivar(getCultivar, getTinta), nova = [Math.round(m * 40), Math.round(pod * 25), col, cult.corMadura].join();
+      BRISA.value = 1;
+      if (nova !== marca) { marca = nova; semear(m, cult, pod, col); }
     });
-
     clicavel(pg, `parcela:${p}`, null, `Parcela ${p + 1}`);
     (g.userData.parcelas ??= []).push(pg);
     g.add(pg);
   }
 
-  // Canteiro frontal de fases fenológicas BBCH da videira (Muda enxertada → Floração → Bagas verdes → Maturação)
+  // Canteiro frontal com as fases fenológicas (muda enxertada → floração → bagas verdes → maturação)
   const viv = grupo('Fases fenológicas BBCH');
   viv.position.set(0, 0, 3.55);
   viv.add(canteiroSolo(6.2, 1.2, { sulcos: 2, corSolo: 0x5c3e26, estacas: false }));
-  [['Muda (BBCH 12)', 0.16], ['Floração (BBCH 65)', 0.38], ['Bagas verdes', 0.62], ['Maturação (BBCH 89)', 0.98]].forEach(([tit, f], i) => {
-    const v = videira({ getFase: () => f, getTinta, getCultivar, nome: tit });
-    v.scale.setScalar(0.74);
-    v.position.set(-2.2 + i * 1.48, 0.04, 0);
-    viv.add(v);
-    const rr = rotulo(tit, { escala: 0.16 });
-    rr.position.set(-2.2 + i * 1.48, 1.38, 0.25);
-    viv.add(rr);
+  [['Muda (BBCH 12)', .16], ['Floração (BBCH 65)', .38], ['Bagas verdes', .62], ['Maturação (BBCH 89)', .98]].forEach(([tit, f], i) => {
+    const v = videira({ getFase: () => f, getTinta, getCultivar, nome: tit, detalhe: 'meio' });
+    v.scale.setScalar(.74); v.position.set(-2.2 + i * 1.48, .04, 0); viv.add(v);
+    const rr = rotulo(tit, { escala: .16 }); rr.position.set(-2.2 + i * 1.48, 1.52, .25); viv.add(rr);
   });
   g.add(viv);
 

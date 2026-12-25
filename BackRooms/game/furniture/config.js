@@ -17,4 +17,5 @@ export const FURNITURE = {
   pipes: { rooms: 0.45, palette: 'mixed', oddities: 6, modes: { pile: 2, lonely: 1, wall: 1, scattered: 2 } },
   poolrooms: { rooms: 0.35, palette: 'office', oddities: 5, modes: { lonely: 2, scattered: 3, pile: 1, wall: 1 } },
   suburbs: { rooms: 0, palette: 'mixed', oddities: 14, modes: { pile: 2, scattered: 3, lonely: 2 } },
+  lightsout: { rooms: 0.2, palette: 'mixed', oddities: 2, modes: { lonely: 3, scattered: 1 } },
 };

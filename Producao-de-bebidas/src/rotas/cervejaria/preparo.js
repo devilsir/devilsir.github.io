@@ -70,6 +70,7 @@ export function etapaMoagem(cfg) {
         pontos: [ponto('malte-moido', 'Malte moído (peneira)', () => (st.moido > 0 ? { ...lote.props, brix: 0, amido: 1 } : null), { volumeML: 50 })],
         camera: { alvo: { x: 0, y: 0.8, z: 0.3 }, raio: 3.5, theta: 0.6, phi: 1.1 },
         ativo: () => st.ligado,
+        guia: () => ({ kgRest: st.kgRest }),
         passo(dtMin) { if (!st.ligado || st.kgRest <= 0) return; const kg = Math.min(st.kgRest, 0.5 * dtMin); st.kgRest -= kg; st.moido += kg; dados.finos = clamp((0.9 - st.gap) * 1.2 + 0.08, 0, 0.8); dados.inteiros = clamp((st.gap - 1.25) * 1.2, 0, 0.8); },
         concluir() { if (st.kgRest > 0.01) return { ok: false, motivo: 'Ainda há malte no moinho.' }; if (st.ligado) return { ok: false, motivo: 'Desligue o moinho.' }; lote.props.massaKg = cfg.kg; return { ok: true }; },
       };
@@ -98,6 +99,7 @@ export function etapaAgua(cfg) {
         layout: { vasos: { brass: { x: -1.3, z: 0, raio: 0.45, altura: 0.7 }, lav: { x: 1.3, z: 0, raio: 0.35, altura: 0.55 } } },
         pontos: [pontoVaso(cel, 'brass', 'agua-cervejeira', 'Água cervejeira')],
         camera: { alvo: { x: 0, y: 0.75, z: 0 }, raio: 6.0, theta: 0.35, phi: 1.1 },
+        guia: () => ({ t1: cfg.t1 }),
         concluir() {
           const b = cel.vasos.brass;
           const l = cel.vasos.lav;

@@ -6,10 +6,11 @@ import { Lot } from '../sim/lot.js';
 export const estacaoPadrao = () => import('../estacoes/padrao.js');
 
 export function fmtH(h) {
+  const n = (v) => round(v, 1).toLocaleString('pt-BR');
   if (h < 1) return `${Math.round(h * 60)} min`;
-  if (h < 48) return `${round(h, 1)} h`;
-  if (h < 24 * 60) return `${round(h / 24, 1)} d`;
-  return `${round(h / 24 / 30, 1)} meses`;
+  if (h < 48) return `${n(h)} h`;
+  if (h < 24 * 60) return `${n(h / 24)} dias`;
+  return `${n(h / 24 / 30)} meses`;
 }
 
 /** ponto de coleta num vaso da célula */
@@ -54,9 +55,11 @@ export function ultimoValido(app, ponto, tipo) {
 export function ultimo(app, ponto, tipo) { return app.ensaiosDe({ ponto, tipo }).at(-1) || null; }
 
 export function linhaDado(e, rotuloPadrao = '') {
-  if (!e) return `${rotuloPadrao}: sem ensaio registrado`;
+  if (!e) return `${rotuloPadrao || 'Leitura pedida'}: ainda não medido`;
   const r = e.resultado;
-  return `${e.amostraId} (${e.pontoLabel || e.ponto}, t = ${fmtH(e.t)}) – ${r.tipo}: ${r.texto}${r.valido === false ? ' ⚠ com problemas de preparo/medição' : ''}`;
+  // °Brix, pH, iodo e CO₂ já se identificam no próprio texto da leitura.
+  const nome = /^(teor|acidez)/.test(r.tipo) ? `${r.tipo.split(' (')[0]} de ` : '';
+  return `${e.pontoLabel || e.ponto} (${e.amostraId}, ${fmtH(e.tLote ?? e.t)}): ${nome}${r.texto.replace(/^Iodo: /, '')}${r.valido === false ? ' ⚠ com problemas de preparo ou medição' : ''}`;
 }
 
 export { Lot, round, clamp };

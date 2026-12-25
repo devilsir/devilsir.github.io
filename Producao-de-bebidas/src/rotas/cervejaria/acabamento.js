@@ -49,6 +49,7 @@ export function etapaMaturacao(cfg) {
           cfg.aoAvancar?.(v, h);
         },
         camera: { alvo: { x: 0, y: 1, z: 0 }, raio: 4, theta: 0.5, phi: 1.1 },
+        guia: () => ({ dias, diasMin: cfg.diasMin, setpoint: cfg.setpoint, tMax: cfg.tMax ?? 99 }),
         concluir() {
           if (dias < cfg.diasMin - 1e-6) return { ok: false, motivo: `Matura por pelo menos ${cfg.diasMin} dias (feito: ${round(dias, 1)}).` };
           if (cfg.tMax != null && v.props.tempC > cfg.tMax + 1) return { ok: false, motivo: `Temperatura ${round(v.props.tempC, 1)} °C acima da faixa ${cfg.tMin}–${cfg.tMax} °C.` };
@@ -101,7 +102,7 @@ export function etapaPrimingEnvase(cfg) {
           { obj: en, maquina: { id: 'envasadora', nome: 'Envasadora + arrolhador (600 mL)', rotulador, controles: () => [{ id: 'liga', tipo: 'toggle', label: 'Envasar', valor: r.ligada, enabled: !comPriming || r.primingML > 0, motivo: 'Adicione o priming antes de envasar (sem priming não há gás na garrafa).', acao: (x) => { r.ligada = x; if (x && !garrafa.props) garrafa.props = { ...v.props }; } }], leituras: () => [{ label: 'Garrafas', valor: r.cont, estado: 'info' }] } },
           { obj: man, maquina: { id: 'garrafa', nome: 'Garrafa-teste com manômetro', controles: () => [], leituras: () => [{ label: 'Pressão (manométrica)', valor: garrafa.props ? `${round(pressaoGarrafa(garrafa.props), 2)} atm a 20 °C` : '—', estado: 'info' }, { label: 'Dias em temperatura ambiente', valor: round(r.dias, 1), estado: 'info' }] } },
         ],
-        pontos: [ponto('garrafa-teste', 'Garrafa-teste (aberta para análise)', () => (garrafa.props ? { ...garrafa.props } : null), { volumeML: 600 })],
+        pontos: [ponto('garrafa-teste', 'Garrafa-teste (aberta para análise)', () => (garrafa.props ? { ...garrafa.props } : null), { volumeML: 600, obj: man })],
         tempo: { titulo: 'Refermentação na garrafa', botoes: [24, 24 * 5] },
         avancar(h) { if (!garrafa.props) return; r.dias += h / 24; const g = { props: garrafa.props }; garrafa.props.leveduraViab = Math.max(garrafa.props.leveduraViab, cfg.levedGarrafa ?? 0.6); passoFermentacao(g, h, PERFIS_FERMENTACAO.priming, { fechado: true }); garrafa.props.tempC = 20; },
         ativo: () => r.ligada && v.vol >= 0.6,

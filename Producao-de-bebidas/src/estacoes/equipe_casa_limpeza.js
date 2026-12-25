@@ -52,7 +52,7 @@ export function montarEquipeCasaLimpeza(pai,s,acionar){
           fase==='descarte'?parada(P.descarte,-Math.PI/2):parada(esperaEquipeLimpeza(i),-.20));
         const pos=a.npc.raiz.position;
         const mesmo=!!a.ultima&&(fase===a.ultima||Math.hypot(pos.x-local.x,pos.z-local.z)<1.65);
-        const f=mesmo?1-Math.exp(-15*anim.dt):1;
+        const f=mesmo?1-Math.exp(-15*anim.dt):1, antes=[pos.x,pos.z];
         pos.set(pos.x+(local.x-pos.x)*f,local.y??0,pos.z+(local.z-pos.z)*f);
         a.ultima=fase;posicoes.push(pos);
         const camera=anim.camera.position;
@@ -71,9 +71,11 @@ export function montarEquipeCasaLimpeza(pai,s,acionar){
           fase==='descarte'||fase==='idaLavagem'||fase==='lavarUtensilios'||fase==='guardar'&&progresso<.76);
         const gesto=lavando?'limpar':juntando||fase==='estoque'&&!aproximando||fase==='descarte'?'pegar':null;
         const sacoNaEsquerda=querSaco&&juntando;
-        a.npc.animar(anim,indo||aproximando||coleta?.andando?2.15:0,(querKit||querSaco)&&!gesto?'carregar':false,
+        const andou=anim.dt?Math.hypot(pos.x-antes[0],pos.z-antes[1])/anim.dt:0;
+        a.vel=mesmo?(a.vel??0)+(Math.min(3.2,andou)-(a.vel??0))*(1-Math.exp(-10*anim.dt)):0;
+        a.npc.animar(anim,indo||aproximando||coleta?.andando||a.vel>.25?a.vel:0,false,
           {gesto,maoOcupada:querKit&&querSaco?'ambas':querKit||sacoNaEsquerda?'esquerda':querSaco&&fase!=='descarte'?'direita':null,
-            acaoProgresso:coleta?.progresso??progresso});
+            acaoProgresso:lavando?anim.t/1.7%1:coleta?.progresso??progresso});
         if(lavando&&!a.escova){
           a.escova=criarUtensilioHigiene('escova',{emMao:true});a.escova.position.set(.005,-.030,.010);
           a.npc.ancoraMaoDireita.add(a.escova);

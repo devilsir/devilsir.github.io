@@ -2,21 +2,32 @@
 // core/flow.js — Máquina de estados do jogo:
 //   menu → intro → playing ⇄ ui/console/paused/resting/transition → dying → dead
 //   → remembering → playing
+//   playing → struggle (agarrão) → playing ou dying · playing → ending (final)
 // Novo jogo (normal ou criativo), carregar save, pausa, menu, descanso,
 // liga/desliga câmera e a ponte com a tela de slots.
 // =============================================================================
-import { renderer, setupQuality, isTouch } from './renderer.js';
+import { renderer, camera, setupQuality, isTouch } from './renderer.js';
 import { rt, $ } from './runtime.js';
 import { game } from './context.js';
 import { IntroCutscene } from '../game/cutscene/index.js';
 import { freshFlags } from '../game/flags.js';
 import { restoreGame, restoreAfterLoad } from '../game/save/serialize.js';
 import { BED_FOR } from '../game/sound-map.js';
+import { settings, qualityKey } from '../game/settings.js';
+import { randomSeedText } from '../game/seeds.js';
+import { applySettings } from './options.js';
+import { clearStruggle } from './struggle.js';
+import { clearFrames, stopRewind } from './rewind.js';
+import { MUTATORS, activeMutators, mut } from '../game/mutators.js';
+import { dailyRules, dayLabel } from '../game/daily.js';
+import { scatterFriends } from '../game/party/house.js';
+import { SCATTERED } from '../game/party/lines.js';
 
 export function setState(s) {
   rt.state = s;
   game.state = s;
   document.body.dataset.gameState = s;
+  if (s !== 'dead') stopRewind();
   if (s !== 'playing') {
     for (const k in rt.keys) rt.keys[k] = false;
   }
@@ -48,16 +59,14 @@ export function exitModal() {
   requestLock();
 }
 
-function selectedQuality() {
-  return document.querySelector('[data-quality].active')?.dataset.quality || (isTouch() ? 'low' : 'high');
-}
 
 /** Zera todos os sistemas para uma partida nova (ou antes de carregar um save). */
 function resetSystems(creative) {
   dropCutscene();
+  clearStruggle();
   game.audio.init();
   game.audio.setMuted(false);
-  const q = selectedQuality();
+  const q = qualityKey();
   if (game.quality.key !== q || !game.postfx) setupQuality(game, q);
   game.flags = freshFlags();
   game.inventory.clear();
@@ -73,13 +82,33 @@ function resetSystems(creative) {
   game.party.reset();
   game.player.reset(true);
   game.ui.boardOffers = null;
+  game.ui.clearToasts();
+  game.map.rec = null;
+  game.stats.prev = null;
+  game.echo.newGame();
+  clearFrames();
   rt.gameTime = 0;
+  camera.fov = settings.fov;
+  applySettings();
   if (game.camOn) toggleCamera(true); // começa com a câmera desligada: visão limpa
 }
 
-export function newGame() {
-  const creative = !!$('creative-toggle')?.checked;
+/** @param {{daily?:boolean}} o  daily: Fita do dia (semente e regras pela data) */
+export function newGame({ daily = false } = {}) {
+  const creative = !daily && !!$('creative-toggle')?.checked;
   resetSystems(creative);
+  game.flags.difficulty = daily ? 'normal' : settings.difficulty;
+  game.flags.seedText = $('seed-input')?.value.trim().slice(0, 32) || randomSeedText();
+  const rules = daily ? dailyRules() : null;
+  const picked = rules ? rules.mut : [...document.querySelectorAll('#mutators input:checked')].map((i) => i.value);
+  game.flags.mut = Object.fromEntries(picked.map((id) => [id, true]));
+  if (rules) {
+    game.flags.daily = rules.key;
+    game.flags.seedText = rules.seedText;
+  }
+  if (mut(game, 'scattered')) scatterFriends(game);
+  if (mut(game, 'lens') && !game.camOn) toggleCamera(true);
+  game.flags.runId = `${Date.now()}-${game.flags.seedText}`; // identifica a partida no autosave
   game.inventory.add('battery', 1);
   game.inventory.add('almond_water', 1);
   game.inventory.add('tape', 3);
@@ -114,6 +143,7 @@ export function loadGame(d) {
   restoreAfterLoad(game, d);
   rt.gameTime = d.playTime || 0;
   if (d.camOn === false && game.camOn) toggleCamera(true);
+  if (mut(game, 'lens') && !game.camOn) toggleCamera(true);
   $('menu').classList.add('hidden');
   $('gameover').classList.remove('show');
   $('pause').classList.remove('show');
@@ -144,6 +174,9 @@ export function beginPlay() {
         : 'Explore. Sobreviva. Clique fotografa · R grava · V liga/desliga a câmera · E interage.',
     7
   );
+  const on = activeMutators(game);
+  if (on.length) game.toast(`${game.flags.daily ? `Fita do dia ${dayLabel(game.flags.daily)}` : 'Fita especial'}: ${on.map((id) => MUTATORS[id].name).join(' + ')}`, 8, 'gold');
+  if (mut(game, 'scattered')) setTimeout(() => rt.state === 'playing' && game.ui.subtitle('Nando', SCATTERED, '#e8c35a', 4), 3000);
 }
 
 export function endIntro() {
@@ -196,7 +229,12 @@ export function skipIntroFromPause() {
 }
 export function goToMenu() {
   game.jerry.control.stop();
+  game.voice.stopAll();
+  // da pausa para o menu: não perde o que já andou
+  if (rt.state === 'paused' && rt.pausedFrom !== 'intro') game.saves.auto();
   dropCutscene();
+  clearStruggle();
+  game.ui.clearToasts();
   game.ui.showSkip(false);
   setState('menu');
   game.ui.close();
@@ -228,12 +266,13 @@ export function startRest(force = false) {
 /** V: liga/desliga a câmera. Desligada: imagem crua e mais escura, sem a
  * estática que avisa das entidades — mas sem a luz do REC denunciando você. */
 export function toggleCamera(silent = false) {
+  if (game.camOn && mut(game, 'lens') && rt.state === 'playing') return game.toast('Ela não desliga. (Fita "Só pela lente")', 2);
   game.camOn = !game.camOn;
   if (game.camOn) game.gear?.holster(true); // levantar a câmera guarda a arma
   game.vhsOn = game.camOn;
   game.postfx?.setVHS(game.camOn);
   $('vhs-overlay').classList.toggle('show', game.camOn);
-  renderer.toneMappingExposure = game.baseExposure * (game.camOn ? 1.06 : 1);
+  game.applyExposure();
   game.ui.setCamera(game.camOn);
   if (!game.camOn) {
     if (game.footage.recording) game.footage.toggleRecord();
@@ -248,9 +287,12 @@ export function toggleCamera(silent = false) {
   }
 }
 
-/** Mostra "Continuar" no menu se houver algum save. */
+/** "Continuar" (save mais recente, autosave incluído) e "Carregar" do menu. */
 export function refreshMenuButtons() {
-  let any = false;
-  for (let i = 0; i < 4; i++) if (game.saves.info(i)) any = true;
-  $('load-btn').disabled = !any;
+  const last = game.saves.latest();
+  $('load-btn').disabled = !last;
+  const b = $('continue-btn');
+  b.hidden = !last;
+  b.disabled = !rt.modelsReady;
+  if (last) b.innerHTML = `Continuar <small>${last.info.label.replace(/[<&]/g, '')} · ${Math.floor((last.info.playTime || 0) / 60)} min</small>`;
 }

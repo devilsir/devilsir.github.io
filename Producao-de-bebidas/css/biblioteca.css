@@ -87,9 +87,7 @@
 .bib-painel :is(.bib-prateleira,.bib-chip,.bib-resultado){transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
 .bib-painel :is(.bib-resultado,.bib-leitor:not([hidden])){animation:bib-entrar .19s ease-out both}
 @keyframes bib-entrar{from{opacity:.86;translate:0 3px}to{opacity:1;translate:0 0}}
-@media(prefers-reduced-motion:reduce){
-  .bib-painel :is(.bib-prateleira,.bib-chip,.bib-resultado,.bib-leitor){animation:none!important;transition:none!important}
-}
+.movimento-reduzido .bib-painel :is(.bib-prateleira,.bib-chip,.bib-resultado,.bib-leitor){animation:none!important;transition:none!important}
 @media(max-width:550px){
   .bib-refinos{justify-self:stretch}
   .bib-refinos-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.36rem}

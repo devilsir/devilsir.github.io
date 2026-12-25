@@ -10,6 +10,8 @@ import { camera, flashlight } from './renderer.js';
 import { rt, $ } from './runtime.js';
 import { setState, requestLock } from './flow.js';
 import { QUOTE } from '../game/remembrance.js';
+import { startRewind, clearFrames } from './rewind.js';
+import { finishDaily } from '../game/daily.js';
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -20,6 +22,9 @@ export function startDeath(cause, entity) {
   if (rt.state !== 'playing') return;
   if (game.creative.god) return;
   setState('dying');
+  game.stats.onDeath(cause);
+  game.smiler.vanish();
+  game.echo.vanish();
   if (game.footage.recording) game.footage.toggleRecord();
   if (game.player.hidden) game.player.unhide();
   game.build.setActive(false);
@@ -46,6 +51,7 @@ export function respawn() {
   if (rt.state !== 'dead') return;
   const r = game.remembrance;
   const { lost, gained } = r.forget();
+  clearFrames();
   const t = r.target();
   const p = game.player;
   p.reset(false);
@@ -164,7 +170,11 @@ export function updateDying(dt, level, u) {
     const tgt = game.remembrance.target();
     $('retry-btn').innerHTML = `Ser lembrado ${tgt.kind === 'anchor' ? 'no Marco da base' : tgt.kind === 'checkpoint' ? 'no último checkpoint' : 'no Nível 0'} <kbd>R</kbd>`;
     $('over-stats').textContent = `Tempo explorando: ${Math.floor(rt.gameTime / 60)}:${String(Math.floor(rt.gameTime % 60)).padStart(2, '0')} · lugares descobertos: ${game.flags.discovered.size} · missões concluídas: ${game.quests.done.length} · gravações: ${game.footage.clips.length}`;
+    const daily = finishDaily(game);
+    $('over-daily').textContent = daily;
+    $('over-daily').hidden = !daily;
     $('gameover').classList.add('show');
+    startRewind(); // a fita volta: seus últimos segundos
     game.ui.showHUD(false);
     if (document.pointerLockElement) document.exitPointerLock();
   }

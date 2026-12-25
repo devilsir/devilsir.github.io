@@ -8,6 +8,8 @@
 //   "microfone da filmadora" nas falas do corredor; pausa/retoma do ponto exato.
 // =============================================================================
 
+import { MouthMeter } from '../../engine/audio/mouth.js';
+
 const BASE = 'sounds/voices/intro/';
 
 /** FNV-1a 32 bits (igual ao gerador em Python). */
@@ -23,6 +25,15 @@ export function voiceKey(who, text) {
 
 let shared = null;
 
+/** Índice das vozes (texto → arquivo e duração), pedido uma vez e bem antes da cena. */
+let index = null;
+const indexReady = (typeof fetch === 'undefined' ? Promise.resolve({}) : fetch(`${BASE}index.json`).then((r) => (r.ok ? r.json() : {})))
+  .catch(() => ({}))
+  .then((j) => (index = j));
+
+/** Duração da voz desta fala (s), ou 0 — vale mesmo antes de os áudios carregarem. */
+export const voiceDuration = (who, text) => index?.[voiceKey(who, text)]?.dur || 0;
+
 export class IntroVoices {
   /** Uma instância por jogo (os áudios decodificados ficam guardados). */
   static get(audio) {
@@ -36,6 +47,7 @@ export class IntroVoices {
     this.index = null;
     this.buffers = new Map();
     this.cur = null;
+    this.live = new Set(); // vozes tocando agora (falas podem se atropelar)
     this.loading = null;
   }
 
@@ -43,8 +55,7 @@ export class IntroVoices {
   load() {
     const a = this.audio;
     if (this.loading || !a?.ctx) return this.loading;
-    this.loading = fetch(`${BASE}index.json`)
-      .then((r) => (r.ok ? r.json() : {}))
+    this.loading = indexReady
       .then((index) => {
         this.index = index;
         return Promise.all(
@@ -61,14 +72,18 @@ export class IntroVoices {
     return this.loading;
   }
 
-  /** Duração da voz desta fala (s) ou 0. */
-  duration(who, text) {
-    return this.index?.[voiceKey(who, text)]?.dur || 0;
+  /** Formato da boca de `who` agora: { amp, open, wide, round }; null se não há voz tocando. */
+  mouth(who) {
+    for (const c of this.live) if (c.who === who) return c.meter.read();
+    return null;
   }
 
   /**
    * Toca a fala (interrompe a anterior com um fade curto se ainda tocava).
-   * @param {object} o  { cam: true = som pelo microfone da filmadora, offset (s), gain }
+   * @param {object} o  { cam: true = som pelo microfone da filmadora, offset (s), gain,
+   *                      over: true = fala por cima da anterior, sem cortar,
+   *                      pos: {x,y,z} = vem de um lugar do nível, rate = velocidade/tom,
+   *                      wet: 0..1 = eco }  (pos/rate/wet: game/echo.js, party/camp.js)
    * @returns {number} duração (0 se não houver voz)
    */
   play(who, text, o = {}) {
@@ -82,6 +97,9 @@ export class IntroVoices {
     const ctx = a.ctx;
     const src = ctx.createBufferSource();
     src.buffer = buf;
+    const rate = o.rate || 1;
+    src.playbackRate.value = rate;
+    const out = o.pos ? a.createEmitter(o.pos.x, o.pos.y ?? 1.5, o.pos.z, 3.2, 1, a.voiceRoom) : a.voiceDry;
     const g = ctx.createGain();
     const peak = o.gain ?? 1.15;
     g.gain.setValueAtTime(0.0001, ctx.currentTime);
@@ -104,20 +122,29 @@ export class IntroVoices {
       if (a.reverb) {
         const send = ctx.createGain();
         send.gain.value = 0.35;
-        node.connect(send).connect(a.reverb);
+        node.connect(send).connect(a.voiceWet);
       }
     }
-    node.connect(g).connect(a.master);
+    node.connect(g).connect(out);
+    if (o.wet && a.reverb) {
+      const send = ctx.createGain();
+      send.gain.value = o.wet * 0.5;
+      g.connect(send).connect(a.voiceWet);
+    }
+    const meter = new MouthMeter(ctx, src);
     src.start(ctx.currentTime, offset);
-    this.stop(0.08);
-    const cur = { who, text, src, g, o, startAt: ctx.currentTime - offset, dur: buf.duration };
+    if (!o.over) this.stop(0.08);
+    const cur = { who, text, src, g, o, meter, startAt: ctx.currentTime - offset, dur: buf.duration / rate };
     this.cur = cur;
-    this.endAt = cur.startAt + buf.duration;
+    this.live.add(cur);
+    this.endAt = cur.startAt + cur.dur;
     src.onended = () => {
       g.disconnect();
+      if (o.pos) out.disconnect();
+      this.live.delete(cur);
       if (this.cur === cur) this.cur = null;
     };
-    return buf.duration;
+    return cur.dur;
   }
 
   /** Segundos que ainda faltam da fala atual. */
@@ -133,20 +160,21 @@ export class IntroVoices {
   }
 
   stop(fade = 0.12) {
-    const c = this.cur;
-    if (!c) return;
+    if (!this.live.size) return;
+    const n = this.audio.ctx.currentTime;
     this.cur = null;
-    const ctx = this.audio.ctx;
-    const n = ctx.currentTime;
     this.endAt = Math.min(this.endAt || 0, n);
-    c.g.gain.cancelScheduledValues(n);
-    c.g.gain.setValueAtTime(c.g.gain.value, n);
-    c.g.gain.linearRampToValueAtTime(0.0001, n + fade);
-    try {
-      c.src.stop(n + fade + 0.02);
-    } catch (e) {
-      /* já parou */
+    for (const c of this.live) {
+      c.g.gain.cancelScheduledValues(n);
+      c.g.gain.setValueAtTime(c.g.gain.value, n);
+      c.g.gain.linearRampToValueAtTime(0.0001, n + fade);
+      try {
+        c.src.stop(n + fade + 0.02);
+      } catch (e) {
+        /* já parou */
+      }
     }
+    this.live.clear();
   }
 
   /** Pausa (guarda o ponto) — o contexto de áudio continua rodando. */

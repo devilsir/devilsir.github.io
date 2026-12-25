@@ -1,6 +1,6 @@
 // Painel direito (Ficha do lote): resumo físico do lote, sub-abas (Dados, Gráficos, Histórico), amostras e ensaios.
 // Regra didática: propriedades químicas do lote só aparecem aqui quando MEDIDAS no laboratório.
-import { h, limpar } from './dom.js';
+import { h, limpar, virgula } from './dom.js';
 import { icone } from './icones.js';
 import { desenharGrafico } from './grafico.js';
 import { fmtH } from '../rotas/comum.js';
@@ -53,7 +53,7 @@ export function renderFichaLote(ui) {
     h('div', { class: 'stat-mini' }, h('span', {}, 'Volume'), h('strong', {}, `${round(l.props.volumeL, 1)} L`)),
     l.props.massaKg
       ? h('div', { class: 'stat-mini' }, h('span', {}, 'Massa'), h('strong', {}, `${round(l.props.massaKg, 0)} kg`))
-      : h('div', { class: 'stat-mini' }, h('span', {}, 'Criado em'), h('strong', {}, fmtH(l.criadoEm))),
+      : h('div', { class: 'stat-mini' }, h('span', {}, 'Tempo de produção'), h('strong', {}, fmtH(app.tSim - l.criadoEm))),
   );
 
   const tabs = h(
@@ -100,80 +100,27 @@ export function renderFichaLote(ui) {
   const corpo = h('div', { class: 'painel-corpo' });
 
   if (aba === 'dados') {
-    corpo.append(h('h3', {}, 'Amostras coletadas', h('span', { class: 'fonte' }, `${ams.length}`)));
-    if (ams.length) {
-      const listaA = h('div', { class: 'lista-cards' });
-      for (const a of ams.slice(-12).reverse()) {
-        const pct = Math.max(0, Math.min(100, (a.volumeML / (a.volumeInicialML || 500)) * 100));
-        listaA.append(
-          h(
-            'div',
-            { class: 'amostra-card' },
-            h(
-              'div',
-              { class: 'amostra-card-topo' },
-              h('span', { class: 'amostra-id' }, a.id),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  class: 'bt mini destaque',
-                  title: 'Selecionar esta amostra e abrir no laboratório',
-                  onclick: async () => { ui.lab.selecionar(a.id); if (app.local !== 'lab') await ui.abrirLab(); },
-                },
-                icone('flask', 12),
-                'Analisar',
-              ),
-            ),
-            h('div', { class: 'amostra-ponto' }, a.pontoLabel, a.lotId !== l.id ? h('span', { class: 'fonte' }, ` · ${a.lotId}`) : ''),
-            h('div', { class: 'amostra-meta' }, h('span', {}, `t = ${fmtH(a.t)}`), h('span', {}, `${round(a.volumeML, 0)} mL`)),
-            h('div', { class: 'vol-barra', 'aria-hidden': 'true' }, h('i', { style: { width: `${pct}%` } })),
-          ),
-        );
-      }
-      corpo.append(listaA);
-    } else {
-      corpo.append(
-        h(
-          'div',
-          { class: 'vazio-box' },
-          icone('pipette', 20),
-          h('span', {}, 'Nenhuma amostra coletada. Use os pontos de coleta na estação para trazer amostras ao laboratório.'),
-        ),
-      );
+    const pedida = app.guiaAtivo && ui.passo?.instr ? ui.passo.amostra : null;
+    const leitura = (e) => h('li', { class: e.resultado.valido === false ? 'inval' : '' }, h('span', {}, e.tipo.split(' (')[0]), h('strong', {}, virgula(e.resultado.texto)), e.resultado.valido === false ? h('em', {}, 'refazer') : '');
+    const linha = (a) => {
+      const es = ens.filter((e) => e.amostraId === a.id), agora = a.id === pedida;
+      return h('li', { class: `am${agora ? ' pedida' : ''}` },
+        h('div', { class: 'am-topo' }, h('span', { class: 'am-nome' }, a.pontoLabel), h('span', { class: 'am-meta', title: a.id }, `${fmtH(a.t - l.criadoEm)}`)),
+        es.length ? h('ul', { class: 'am-leituras' }, ...es.map(leitura)) : h('p', { class: 'am-nada' }, agora ? 'O guia pede esta medição agora.' : 'Sem medição'),
+        h('button', { type: 'button', class: agora ? 'bt mini destaque' : 'elo', onclick: async () => { ui.lab.selecionar(a.id); if (agora) ui.lab.instr = ui.passo.instr; if (app.local !== 'lab') await ui.abrirLab(agora ? ui.passo.instr : null, a.id); } }, agora ? 'Medir no laboratório' : 'Levar ao laboratório'));
+    };
+    const grupos = new Map();
+    for (const a of ams) { if (!grupos.has(a.etapaId)) grupos.set(a.etapaId, []); grupos.get(a.etapaId).push(a); }
+    const daqui = grupos.get(app.etapa?.id) ?? [];
+    corpo.append(h('h3', {}, 'Amostras desta etapa'), daqui.length ? h('ul', { class: 'amostras' }, ...daqui.slice().reverse().map(linha)) : h('p', { class: 'am-nada' }, 'Nenhuma ainda.'));
+    for (const [id, lista] of [...grupos].reverse()) {
+      if (id === app.etapa?.id) continue;
+      const titulo = app.rotaMod?.etapas.find((e) => e.id === id)?.titulo ?? 'Outras';
+      corpo.append(h('details', { class: 'am-antigas' }, h('summary', {}, titulo, h('span', {}, String(lista.length))), h('ul', { class: 'amostras' }, ...lista.slice().reverse().map(linha))));
     }
-
-    corpo.append(h('h3', {}, 'Ensaios registrados', h('span', { class: 'fonte' }, `${ens.length}`)));
-    if (ens.length) {
-      const listaE = h('div', { class: 'lista-cards' });
-      for (const e of ens.slice(-14).reverse()) {
-        const inv = e.resultado.valido === false;
-        listaE.append(
-          h(
-            'div',
-            { class: `ensaio-card${inv ? ' inval' : ''}` },
-            h(
-              'div',
-              { class: 'ensaio-card-topo' },
-              h('span', { class: 'ensaio-tipo' }, e.tipo),
-              h('span', { class: `ensaio-pill ${inv ? 'inval' : 'ok'}` }, inv ? '⚠ problema' : '✓ válido'),
-            ),
-            h('div', { class: 'ensaio-val' }, e.resultado.texto),
-            h('div', { class: 'amostra-meta' }, h('span', {}, `${e.amostraId} · ${e.pontoLabel || e.ponto}`), h('span', {}, fmtH(e.t))),
-          ),
-        );
-      }
-      corpo.append(listaE);
-    } else {
-      corpo.append(
-        h(
-          'div',
-          { class: 'vazio-box' },
-          icone('flask', 20),
-          h('span', {}, 'Nenhum ensaio registrado. Meça uma amostra no laboratório e clique em “Registrar na ficha”.'),
-        ),
-      );
-    }
+    // Leituras do lote de demonstração não pertencem a nenhum frasco.
+    const soltas = ens.filter((e) => !ams.some((a) => a.id === e.amostraId));
+    if (soltas.length) corpo.append(h('details', { class: 'am-antigas' }, h('summary', {}, 'Leituras que já vieram com o lote', h('span', {}, String(soltas.length))), h('ul', { class: 'am-leituras' }, ...soltas.map((e) => h('li', {}, h('span', {}, e.pontoLabel ?? e.ponto), h('strong', {}, virgula(e.resultado.texto)))))));
   } else if (aba === 'graficos') {
     if (tipos.length) {
       if (!tipos.includes(ui.grafTipo)) ui.grafTipo = tipos[0];
@@ -220,7 +167,7 @@ export function renderFichaLote(ui) {
         h(
           'ol',
           { class: 'timeline', reversed: true },
-          ...l.historico.slice(-24).reverse().map((x) => h('li', {}, h('span', { class: 'tl-t' }, fmtH(x.t)), x.acao)),
+          ...l.historico.slice(-24).reverse().map((x) => h('li', {}, h('span', { class: 'tl-t' }, fmtH(x.t - l.criadoEm)), virgula(x.acao))),
         ),
       );
     } else {

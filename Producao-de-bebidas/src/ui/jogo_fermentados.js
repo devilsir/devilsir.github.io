@@ -178,8 +178,7 @@ export function painelPraca(jogo,s) {
       h('p',{class:'jogo-texto'},atual.nome+' · '+atual.mesas+' mesas / '+atual.lugares+' lugares · vitrine '+status.ocupados+'/'+status.capacidade+' porções · '+status.atendidos+'/'+status.limiteDiario+
         ' atendimentos hoje · receita da praça ',h('strong',{class:'jogo-dinheiro'+(status.receita>0?' jogo-ganho':'')},dinheiro(status.receita)),'.'),
       p('Reponha a vitrine com alimentos da fábrica ou compre refrigerantes de um fornecedor. As vendas automáticas acontecem enquanto o relógio do jogo anda, até atingir o limite do dia.'),
-      linha(btn('Visitar praça em 3D',()=>jogo.visitar('praca'),'visitar-praca',false,'visitar'),
-        btn('Voltar à produção',()=>jogo.irTab('fermentados'),'voltar-fabrica',false,'voltar'))),
+      linha(btn('Visitar praça em 3D',()=>jogo.visitar('praca'),'visitar-praca',false,'visitar'))),
     card('Vitrine e vendas',h('style',{},CSS_VITRINE_PRACA),
       h('div',{class:'jogo-acoes praca-categorias',role:'group','aria-label':'Categorias da vitrine'},...botoes),
       h('div',{class:'jogo-setores jogo-produtos-praca'},...visiveis.map(([id,d])=>produtoVitrine(jogo,s,status,id,d)))),

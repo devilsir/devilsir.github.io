@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { worldToCell, cellCenter, findPath, bfs } from '../maze.js';
 import { createRig } from '../../game/models.js';
+import { buildCreature } from '../../game/creatures/index.js';
 import { DEFAULTS, KINDS, PARTICLES } from './kinds.js';
 import { applyMixins } from './../mixin.js';
 import { StalkerBody } from './body.js';
@@ -16,6 +17,8 @@ import { StalkerWarnings } from './warnings.js';
 import { StalkerLimp } from './limp.js';
 import { StalkerPrey } from './prey.js';
 import { StalkerObstacles } from './obstacles.js';
+import { StalkerSearch } from './search.js';
+import { StalkerTraits } from './traits.js';
 
 export const _v = new THREE.Vector3();
 
@@ -116,7 +119,10 @@ export class Stalker {
         m.onBeforeCompile = mat.onBeforeCompile;
       };
     }
-    this.rig = createRig(model, { tint });
+    // corpo esculpido (game/creatures/) ou o rig glTF
+    this.creature = this.o.creature ? buildCreature(this.o.creature, this, this.o.look) : null;
+    if (this.creature) this.body.add(this.creature.root);
+    this.rig = this.creature ? null : createRig(model, { tint });
     if (this.rig) {
       this.body.add(this.rig.root);
       this.stretch = model === 'xbot' && !statue ? new THREE.Vector3(0.9, 1.42, 0.9) : model === 'xbot' ? new THREE.Vector3(1, 1.18, 1) : new THREE.Vector3(1, 1, 1);
@@ -128,7 +134,7 @@ export class Stalker {
       this.head = this.rig.bone('Head');
     }
 
-    if (!this.rig) this._buildProcedural(mat, makeEye);
+    if (!this.rig && !this.creature) this._buildProcedural(mat, makeEye);
 
     // Partículas escuras subindo
     if (this.o.particles) {
@@ -195,6 +201,9 @@ export class Stalker {
     this.scrapeTimer = 0;
     this.stepTimer = 0;
     this.noticeT = 0;
+    this._resetMind();
+    this.memory = null;
+    this.heard = [];
     this.closeWarned = false;
     this.prey = null;
     this.provoker = null;
@@ -212,10 +221,17 @@ export class Stalker {
     this.alert = 0;
     this.hp = this.o.hp;
     this.gone = 0;
+    this._resetTraits();
     this.dormant = this.o.ambush;
     this.group.visible = !this.dormant;
     this.group.position.copy(this.pos);
     if (this.audio.ready && !this.emitter) this.emitter = this.audio.createEmitter(c.x, 2.2, c.z, 2, 1.1);
+  }
+
+  /** Esquece a busca em andamento (engine/entity/search.js). */
+  _resetMind() {
+    this.search = this.sniffing = this.lookYaw = this.lastVel = null;
+    this.suspectT = this.suspectRest = this.ambushT = this.legT = this.spd = 0;
   }
 
   // ---------------------------------------------------------------------------
@@ -231,7 +247,8 @@ export class Stalker {
   /**
    * @param {number} dt
    * @param {object} ctx  {player, noise, visibility, hidden, hideSpot, flashOn, flashPos,
-   *                       flashDir, flashAngle, camPos, camDir, lightAt, safe, build}
+   *                       flashDir, flashAngle, camPos, camDir, lightAt, safe, build,
+   *                       vel, holdingBreath, hideSpots, entities}
    */
   update(dt, ctx) {
     const none = { caught: false, dist: Infinity, los: false, chasing: false, alert: 0 };
@@ -251,7 +268,10 @@ export class Stalker {
       return none;
     }
     this._build = ctx.build;
+    this._hides = ctx.hideSpots;
+    this._pack = ctx.entities;
     const player = ctx.player;
+    this.seePos = player; // para onde a cabeça e as mãos vão (animation.js)
     const dx = player.x - this.pos.x;
     const dz = player.z - this.pos.z;
     const dist = Math.hypot(dx, dz);
@@ -268,15 +288,15 @@ export class Stalker {
         this.losRaw = dist < 34 && !this.collision.segmentBlocked(this.pos.x, this.pos.z, player.x, player.z);
         this.los = this.losRaw && !ctx.hidden;
         if (this.o.freezeWhenSeen) this.observed = this._isObserved(ctx, dist);
-        if (this.grace <= 0 && !this.ignoringPlayer) this._sense(ctx, dist, step);
-        this._scanPrey(ctx, step); // NPCs, amigos e torretas (prey.js)
+        if (this.grace <= 0 && !this.ignoringPlayer && !this.harmless && !(this.o.aquatic && !ctx.swimming)) this._sense(ctx, dist, step);
+        if (!this.harmless && !this.o.aquatic) this._scanPrey(ctx, step); // NPCs, amigos e torretas (prey.js)
       }
 
       // O Observado: congela completamente enquanto é visto
       const statueFrozen = this.o.freezeWhenSeen && this.observed;
       if (!statueFrozen) {
-        this._think(dt, ctx, dist, sp, slow);
-        this._swipeNear(dt, ctx); // amigo/NPC colado nela leva um bote (prey.js)
+        if (!this._trait(dt, ctx, dist, sp)) this._think(dt, ctx, dist, sp, slow); // manias da criatura (traits.js)
+        if (!this.harmless && !this.o.aquatic) this._swipeNear(dt, ctx); // amigo/NPC colado nela leva um bote (prey.js)
       }
       else if (this.state !== 'chase' && this.alert > 0.2) this.state = 'chase';
 
@@ -285,6 +305,7 @@ export class Stalker {
         this.state = 'patrol';
         this.goal = null;
         this.alert = 0;
+        this._resetMind();
       }
 
       this.stuckTimer += dt;
@@ -300,10 +321,7 @@ export class Stalker {
       this.voiceTimer -= dt;
       if (this.voiceTimer <= 0) {
         this.voiceTimer = this.state === 'chase' ? 2.5 + Math.random() * 2 : 5 + Math.random() * 6;
-        if (dist < 30 && !this.o.freezeWhenSeen) {
-          if (this.kind === 'clark' && this.state !== 'chase') this.audio.whistle(this.emitter);
-          else this.audio.entityVoice(this.emitter, this.state === 'chase');
-        }
+        if (dist < 30 && !this.o.freezeWhenSeen && !this.asleep) this._speak(this.state === 'chase');
       }
       const moveSpeed = this.pos.distanceTo(this.group.position) / Math.max(dt, 1e-4);
       // mancando, a velocidade pulsa a cada passo: a animação segue a média, não o pulso
@@ -324,23 +342,37 @@ export class Stalker {
     this.audio.setEmitterPosition(this.emitter, this.pos.x, 2.2, this.pos.z);
     const reach = 0.8 * this.o.scale + 0.05;
     let caught = false;
-    if (!this.frozen && !ctx.safe && !this.ignoringPlayer && this.grace <= 0 && !(this.noticeT > 0)) {
+    const canTouch = !this.harmless && !this.cowering && this.ceil < 0.15 && !(this.shedT > 0) && !(this.o.aquatic && !ctx.swimming);
+    if (this.strike && !this.ignoringPlayer && !ctx.safe) {
+      this.strike = false;
+      caught = true; // o braço comprido alcançou (traits.js)
+    } else if (canTouch && !this.frozen && !ctx.safe && !this.ignoringPlayer && this.grace <= 0 && !(this.noticeT > 0)) {
       // só pega com o caminho livre: nunca através de uma parede
-      if (!ctx.hidden) caught = dist < reach && !this.collision.segmentBlocked(this.pos.x, this.pos.z, player.x, player.z);
+      if (!ctx.hidden) caught = dist < reach * (this.o.aquatic ? 1.7 : 1) && !this.collision.segmentBlocked(this.pos.x, this.pos.z, player.x, player.z);
       else if (this.sawHide && ctx.hideSpot) caught = Math.hypot(ctx.hideSpot.front.x - this.pos.x, ctx.hideSpot.front.z - this.pos.z) < 0.9;
     }
+    if (this.harmless) return { caught: false, dist: Infinity, los: false, chasing: false, alert: 0 };
     return { caught, dist, los: this.los, chasing: this.state === 'chase', alert: this.state === 'chase' ? 1 : this.alert };
+  }
+
+  /** Grunhido na voz dela (engine/audio/sfx-bestiary.js) ou no grunhido comum. */
+  _speak(angry) {
+    if (this.kind === 'clark' && !angry) return this.audio.whistle(this.emitter);
+    if (this.disguised) return; // quem fala por ele é game/mimic.js
+    if (!this.o.voice || !this.audio.creatureVoice?.(this.emitter, this.o.voice, angry)) this.audio.entityVoice(this.emitter, angry);
   }
 
   get eyeHeight() {
     const m = this.o.model;
+    if (this.creature) return this.creature.eyeY * this.o.scale;
     return (this.rig ? (m === 'moon' ? 2.0 : m === 'clark' ? 1.75 : this.o.freezeWhenSeen ? 1.95 : 2.3) : 2.7) * this.o.scale;
   }
 
   clearPursuit() {
     this.state = 'patrol';
     this.alert = this.noticeT = this.lostTimer = 0;
-    this.lastSeen = this.goal = null;
+    this.lastSeen = this.goal = this.memory = null;
+    this._resetMind();
     this.prey = this.provoker = null;
     this.tracking = this.sawHide = this.wasTracking = false;
     this.path = [];
@@ -352,9 +384,10 @@ export class Stalker {
     this.scene.remove(this.group);
     this.disposables.forEach((d) => d.dispose());
     this.rig?.dispose();
+    this.creature?.dispose();
     if (this.emitter) this.emitter.disconnect();
     this.emitter = null;
   }
 }
 
-applyMixins(Stalker, StalkerBody, StalkerNavigation, StalkerSenses, StalkerBrain, StalkerAnimation, StalkerWarnings, StalkerLimp, StalkerPrey, StalkerObstacles);
+applyMixins(Stalker, StalkerBody, StalkerNavigation, StalkerSenses, StalkerBrain, StalkerAnimation, StalkerWarnings, StalkerLimp, StalkerPrey, StalkerObstacles, StalkerSearch, StalkerTraits);
