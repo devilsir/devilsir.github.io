@@ -8,14 +8,17 @@
   const sessionKey = 'devilsir.central.launch.v1';
   const positionKey = 'devilsir.central.widget.position.v1';
   const installed = () => navigator.standalone === true ||
-    matchMedia('(display-mode: standalone)').matches;
+    ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].some((mode) =>
+      matchMedia('(display-mode: ' + mode + ')').matches);
   const read = (key) => { try { return sessionStorage.getItem(key); } catch (_) { return null; } };
   const write = (key, value) => { try { sessionStorage.setItem(key, value); return true; } catch (_) { return false; } };
 
+  const withinCentral = (url) => url.origin === home.origin && url.pathname.startsWith(home.pathname);
   if (isHome) {
     if (installed()) {
       for (const link of document.querySelectorAll('a.project-link[href]')) {
-        if (new URL(link.href, home).origin !== home.origin) continue;
+        if (!withinCentral(new URL(link.href, home))) continue;
+        link.target = '_self';
         const ids = (link.getAttribute('aria-describedby') || '').split(/\s+/)
           .filter((id) => id && id !== 'abrir-em-nova-aba');
         if (ids.length) link.setAttribute('aria-describedby', ids.join(' '));
@@ -27,7 +30,7 @@
       const link = event.target.closest?.('a.project-link[href]');
       if (!link || link.hasAttribute('download')) return;
       const project = new URL(link.href, home);
-      if (project.origin !== home.origin || !project.pathname.startsWith(home.pathname)) return;
+      if (!withinCentral(project)) return;
       event.preventDefault();
       write(sessionKey, '1');
       location.assign(project.href);
@@ -55,7 +58,7 @@
 
   const widget = root.querySelector('.widget');
   const dialog = root.querySelector('dialog');
-  let position = null, drag = null, suppressClick = false, goingToCentral = false, armed = false;
+  let position = null, drag = null, suppressClick = false, goingToCentral = false, armed = false, internalNavigation = false, internalTimer = null;
   try {
     const previous = JSON.parse(read(positionKey));
     if (Array.isArray(previous) && previous.length === 2 && previous.every(Number.isFinite)) position = previous;
@@ -117,8 +120,21 @@
     root.addEventListener(type, (event) => event.stopPropagation());
   }
 
+  const allowInternalNavigation = (event) => {
+    if (event.defaultPrevented || event.button !== 0 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const link = event.target.closest?.('a[href]');
+    if (!link || link.hasAttribute('download')) return;
+    const target = (link.getAttribute('target') || document.querySelector('base[target]')?.target || '_self').toLowerCase();
+    if (!['_self', '_top', '_parent'].includes(target)) return;
+    const next = new URL(link.href, location.href);
+    if (!withinCentral(next) || (next.pathname === location.pathname && next.search === location.search)) return;
+    internalNavigation = true;
+    clearTimeout(internalTimer);
+    internalTimer = setTimeout(() => { internalNavigation = false; }, 1000);
+  };
   const warnBeforeLeave = (event) => {
-    if (goingToCentral) return;
+    if (goingToCentral || internalNavigation) return;
     event.preventDefault();
     event.returnValue = '';
   };
@@ -129,11 +145,14 @@
     removeEventListener('pointerdown', arm, true);
     removeEventListener('keydown', arm, true);
   };
-  // Keep the existing reload/leave warning for sessions launched inside the PWA.
-  // In a normal tab, only the widget asks for confirmation before returning.
   if (launchedInPwa) {
+    addEventListener('click', allowInternalNavigation);
     addEventListener('pointerdown', arm, true);
     addEventListener('keydown', arm, true);
   }
-  addEventListener('pageshow', () => { goingToCentral = false; });
+  addEventListener('pageshow', () => {
+    goingToCentral = false;
+    internalNavigation = false;
+    clearTimeout(internalTimer);
+  });
 })();

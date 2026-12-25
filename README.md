@@ -59,7 +59,7 @@ O uso de IA varia entre os projetos e **não representa um processo exclusivamen
 
 ## Catálogo de projetos
 
-O catálogo da [página inicial](https://devilsir.github.io/) reúne **42 projetos e experiências**: 38 no catálogo geral e 4 de acesso restrito. A relação abaixo segue os títulos e caminhos da página inicial do repositório. Os projetos sinalizados como **Em construção** mantêm o estado informado no portal.
+O catálogo da [página inicial](https://devilsir.github.io/) reúne **47 projetos e experiências**: 43 no catálogo geral e 4 de acesso restrito. A relação abaixo segue os títulos e caminhos da página inicial do repositório. Os projetos sinalizados como **Em construção** mantêm o estado informado no portal.
 
 ### Catálogo geral (43)
 
