@@ -47,7 +47,7 @@
   new ResizeObserver(() => { palco.medir(); pedir(); }).observe($('luz')); palco.medir(); pedir();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pedir(); });
 
-  for (const a of document.querySelectorAll('.porta')) a.addEventListener('click', (e) => { if (parado() || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); corpo.classList.add('saindo'); setTimeout(() => { location.href = a.href; }, 680); });
+  for (const a of document.querySelectorAll('.porta')) a.addEventListener('click', (e) => { if (parado() || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return; e.preventDefault(); corpo.classList.add('saindo'); setTimeout(() => { if (globalThis.CentralPwaNav) globalThis.CentralPwaNav.navigate(a.href); else location.assign(a.href); }, 680); });
   addEventListener('pageshow', (e) => { if (e.persisted) corpo.classList.remove('saindo'); });
   globalThis.Menu = { palco, get frente() { return frente; } };
 })();

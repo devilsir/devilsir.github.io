@@ -489,8 +489,8 @@
   vidro.addEventListener('touchstart', (e) => { const t = e.touches[0]; if (achar(onde(t))) e.preventDefault(); }, { passive: false }); // arrastar uma peça não rola a página
   vidro.addEventListener('wheel', (e) => { const q = achar(onde(e)); if (!q || q.disco) return; e.preventDefault(); tomarControle(); const c = est.para.prismas[q.i]; assentar(q.i, c.x, c.y, c.ang + O.passoRoda(e) * (e.shiftKey ? 0.1 : 0.6) * RAD); escolherPrisma(q.i); tracarJa(); }, { passive: false });
 
-  function sairPara(u) { if (parado()) { location.href = u; return; } corpo.classList.add('saindo'); setTimeout(() => { location.href = u; }, 750); }
-  for (const l of document.querySelectorAll('.volta')) l.addEventListener('click', (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); sairPara(l.href); });
+  function sairPara(u) { const navegar = () => { if (globalThis.CentralPwaNav) globalThis.CentralPwaNav.navigate(u); else location.assign(u); }; if (parado()) { navegar(); return; } corpo.classList.add('saindo'); setTimeout(navegar, 750); }
+  for (const l of document.querySelectorAll('.volta')) l.addEventListener('click', (e) => { if (e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return; e.preventDefault(); sairPara(l.href); });
   addEventListener('pageshow', (e) => { if (e.persisted) corpo.classList.remove('saindo'); });
   function medir() { palco.medir(); enquadre(); pedir(); }
   new ResizeObserver(medir).observe($('luz'));

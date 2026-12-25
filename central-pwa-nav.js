@@ -127,12 +127,21 @@
     if (!link || link.hasAttribute('download')) return;
     const target = (link.getAttribute('target') || document.querySelector('base[target]')?.target || '_self').toLowerCase();
     if (!['_self', '_top', '_parent'].includes(target)) return;
-    const next = new URL(link.href, location.href);
+    permitInternalNavigation(new URL(link.href, location.href));
+  };
+  const permitInternalNavigation = (next) => {
     if (!withinCentral(next) || (next.pathname === location.pathname && next.search === location.search)) return;
     internalNavigation = true;
     clearTimeout(internalTimer);
     internalTimer = setTimeout(() => { internalNavigation = false; }, 1000);
   };
+  window.CentralPwaNav = Object.freeze({
+    navigate(href) {
+      const next = new URL(href, location.href);
+      if (launchedInPwa) permitInternalNavigation(next);
+      location.assign(next.href);
+    }
+  });
   const warnBeforeLeave = (event) => {
     if (goingToCentral || internalNavigation) return;
     event.preventDefault();

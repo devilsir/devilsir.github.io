@@ -224,7 +224,7 @@
   }
   $('ver-galeria').addEventListener('click', () => irGaleria());
   $('zerar').addEventListener('click', () => { const b = $('zerar'); if (b.dataset.certeza) { delete b.dataset.certeza; feito = {}; guardar(); irGaleria(); } else { b.dataset.certeza = 1; b.textContent = 'Apagar mesmo? Clique de novo'; setTimeout(() => { delete b.dataset.certeza; b.textContent = 'Apagar tudo e recomeçar'; }, 5000); } });
-  document.querySelector('a.volta').addEventListener('click', (e) => { if (parado() || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); corpo.classList.add('saindo'); setTimeout(() => { location.href = e.target.href; }, 650); });
+  document.querySelector('a.volta').addEventListener('click', (e) => { if (parado() || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return; const u = e.currentTarget.href; e.preventDefault(); corpo.classList.add('saindo'); setTimeout(() => { if (globalThis.CentralPwaNav) globalThis.CentralPwaNav.navigate(u); else location.assign(u); }, 650); });
   addEventListener('pageshow', (e) => { if (e.persisted) corpo.classList.remove('saindo'); });
   const doEndereco = () => { const m = /^#quadro-([1-7])$/.exec(location.hash); return m ? m[1] - 1 : -1; };
   addEventListener('hashchange', () => { const n = doEndereco(); if (n >= 0 && (n !== i || !f)) irPara(n); });

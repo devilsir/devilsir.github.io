@@ -1,7 +1,7 @@
 (() => {
 const base = new URL('./', self.location.href);
 const cachePrefix = 'devilsir-central-';
-const cacheName = cachePrefix + 'v7';
+const cacheName = cachePrefix + 'v8';
 const home = base.href;
 const index = new URL('./index.html', base).pathname;
 const contact = new URL('./contato.html', base);

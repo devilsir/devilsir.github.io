@@ -515,8 +515,8 @@
     $('recolher').textContent = r ? 'Abrir o caderno' : 'Recolher o caderno';
   });
   $('ir-prismas').addEventListener('click', (e) => {
-    if (reduzido() || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    e.preventDefault(); corpo.classList.add('saindo'); setTimeout(() => { location.href = 'prismas.html'; }, 850);
+    if (reduzido() || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+    e.preventDefault(); corpo.classList.add('saindo'); setTimeout(() => { if (globalThis.CentralPwaNav) globalThis.CentralPwaNav.navigate('prismas.html'); else location.assign('prismas.html'); }, 850);
   });
   addEventListener('pageshow', (e) => { if (e.persisted) corpo.classList.remove('saindo'); });
   $('abrir-sobre').addEventListener('click', () => { pausar(true); $('sobre').showModal(); });
