@@ -182,6 +182,34 @@
 .map-legend .map-player { background: #fff0b6; clip-path: polygon(50% 0,100% 100%,50% 77%,0 100%); }
 .map-legend .map-water { background: #477c8e; }
 .map-legend .map-fog { background: #182c35; border: 1px solid #849797; }
+.map-legend .map-event { background: #ffd84f; clip-path: polygon(50% 0,62% 36%,100% 38%,70% 61%,80% 100%,50% 77%,20% 100%,30% 61%,0 38%,38% 36%); }
+.map-help { font-variant-numeric: tabular-nums; }
+.map-sidebar { scrollbar-width: thin; scrollbar-color: #4f7680 #11232c; }
+.map-options h3 { margin-bottom: 8px; }
+.map-options label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 0; font-size: .82rem; cursor: pointer; }
+.map-options input { width: 16px; min-height: 16px; height: 16px; margin: 0; accent-color: #73dad0; }
+.minimap {
+  display: block;
+  width: 132px;
+  height: 132px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: 0 4px 16px #05101480;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.minimap[hidden] { display: none; }
+.minimap canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.minimap:focus-visible { outline: 2px solid #f1ce86; outline-offset: 2px; }
+#hud:has(#fieldworkPanel:not([hidden])) .minimap { display: none; }
+@media (max-width: 900px), (max-height: 560px) {
+  .minimap { width: 104px; height: 104px; }
+}
+@media (max-width: 650px), (max-height: 430px), (pointer: coarse) {
+  .minimap { display: none; }
+}
 @media (max-width: 650px) {
   .map-card { overflow: auto; }
   .map-layout { display: block; margin: 0 6px; }

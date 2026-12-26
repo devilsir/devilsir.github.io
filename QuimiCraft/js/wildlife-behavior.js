@@ -105,6 +105,8 @@ globalThis.QuimiCraftWildlifeBehavior=(()=>{
     "glass_scorpion","pyrite_crawler","cave_spider","venom_spider"]);
   const groupDefenders=new Set(["elephant","bison","hippopotamus","wild_boar","wolf","lion"]);
   const landPreyTypes=new Set(Object.values(landDiets).flat());
+  // Aproximam-se devagar e abaixados antes da arrancada.
+  const stalkers=new Set(["wolf","lion","tiger","jaguar","lynx","rime_fox","fennec","maned_wolf","hoary_fox","cat"]);
 
   const fishDiet=["raw_fish","raw_sardine","raw_mullets","raw_carp","raw_perch","raw_pacu","raw_tilapia",
     "raw_char","raw_whitefish","raw_pike","raw_trout","raw_seabass","raw_bream","raw_loach","raw_sole","piranha"];
@@ -631,7 +633,7 @@ globalThis.QuimiCraftWildlifeBehavior=(()=>{
 
   return {
     landDiets,landRivals,landPreyTypes,landResidents,social,landFoods,grazers,herds,groundForagers,
-    landRetaliators,groupDefenders,waterDiets,waterRivals,
+    landRetaliators,groupDefenders,stalkers,waterDiets,waterRivals,
     sameSpeciesOf,activityOf,retaliates,hasInkDefense,isSleeping,aquaticResting,
     canHunt,canHuntLand,canRivalLand,canClashSameLand,canRivalWater,canClashSameWater,
     dietOf,consumeStock,refreshAquatic,aquaticIntent,finishAquaticHunt,ecologyOf

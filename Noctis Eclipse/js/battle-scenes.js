@@ -1,199 +1,331 @@
-/* WEREWOLF BITE — Cenários de batalha multicamadas com profundidade e partículas regionais */
+/* NOCTIS ECLIPSE — Cenários de batalha das 10 regiões e da Arena.
+   Quadro de 1200×540 em camadas: céu, fundo, ponto de destaque no centro, chão em
+   perspectiva, luz sob os lutadores e moldura escura nos cantos. Sem filtros SVG,
+   para o navegador desenhar uma vez só e não pesar durante a luta. */
 (function () {
   "use strict";
 
-  function sceneData(regionId, isArena, colors) {
-    var c0 = (colors && colors[0]) || "#35435e";
-    var c1 = (colors && colors[1]) || "#11141c";
-    var c2 = (colors && colors[2]) || "#0b0d13";
+  const G = window.WB_RIG;
+  const { n, mix, darker, lighter, fill, line, shape, poly, smooth } = G;
+  const INK = "#05060a", W = 1200, H = 540;
 
-    if (isArena) {
-      return {
-        weather: "embers",
-        style:
-          "radial-gradient(circle at 50% 24%, rgba(212,162,89,.24), transparent 36%), linear-gradient(180deg, #261b29 0%, #120e17 58%, #1a1112 100%)",
-        svg:
-          '<svg viewBox="0 0 1200 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-          '<defs><radialGradient id="arMoon" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff1cf" stop-opacity=".42"/><stop offset="60%" stop-color="#d8a25e" stop-opacity=".1"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>' +
-          '<linearGradient id="arFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#191217"/><stop offset="100%" stop-color="#080609"/></linearGradient></defs>' +
-          '<circle cx="600" cy="118" r="145" fill="url(#arMoon)"/>' +
-          '<circle cx="600" cy="118" r="48" fill="#efe2c4" opacity=".24"/>' +
-          // Coliseu gótico distante
-          '<path d="M0 365V185h1200v180Z" fill="#0d0a12" opacity=".82"/>' +
-          '<g fill="#191321" stroke="rgba(226,184,110,.22)" stroke-width="2">' +
-          '<path d="M80 365V220q60-66 120 0v145M260 365V220q60-66 120 0v145M440 365V220q60-66 120 0v145M640 365V220q60-66 120 0v145M820 365V220q60-66 120 0v145M1000 365V220q60-66 120 0v145"/>' +
-          "</g>" +
-          // Braseiros com chamas
-          '<g><rect x="216" y="268" width="28" height="96" fill="#1e171c" stroke="#85653d" stroke-width="2"/><ellipse cx="230" cy="256" rx="18" ry="26" fill="#ff9442" opacity=".68"/><ellipse cx="230" cy="260" rx="9" ry="15" fill="#fff0a6" opacity=".85"/>' +
-          '<rect x="956" y="268" width="28" height="96" fill="#1e171c" stroke="#85653d" stroke-width="2"/><ellipse cx="970" cy="256" rx="18" ry="26" fill="#ff9442" opacity=".68"/><ellipse cx="970" cy="260" rx="9" ry="15" fill="#fff0a6" opacity=".85"/></g>' +
-          // Piso em perspectiva
-          '<path d="M0 365h1200v175H0Z" fill="url(#arFloor)"/>' +
-          '<ellipse cx="600" cy="456" rx="460" ry="62" fill="none" stroke="rgba(218,176,104,.26)" stroke-width="3"/>' +
-          '<ellipse cx="600" cy="456" rx="290" ry="36" fill="none" stroke="rgba(218,176,104,.14)" stroke-width="2" stroke-dasharray="10 8"/>' +
-          "</svg>",
-      };
-    }
+  /* ---------- oficina: peças que se repetem entre os cenários ---------- */
+  function Kit(seed) {
+    const c = new G.Ctx(), R = G.rng(seed), K = { c, R };
+    const rect = (x, y, w, h, f, extra) => `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="${f}"${extra ? " " + extra : ""}/>`;
+    const oval = (x, y, rx, ry) => `M${n(x - rx)} ${n(y)}a${n(rx)} ${n(ry)} 0 1 0 ${n(rx * 2)} 0a${n(rx)} ${n(ry)} 0 1 0 ${n(-rx * 2)} 0Z`;
+    const ell = (x, y, rx, ry, f, extra) => `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}" fill="${f}"${extra ? " " + extra : ""}/>`;
+    Object.assign(K, { rect, oval, ell });
 
-    var map = {
-      blackthorn: {
-        weather: "rain",
-        svg:
-          '<svg viewBox="0 0 1200 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-          '<circle cx="220" cy="96" r="118" fill="rgba(182,208,255,.12)"/>' +
-          '<circle cx="220" cy="96" r="46" fill="rgba(232,242,255,.32)"/>' +
-          // Montanhas distantes
-          '<path d="M0 380L150 260l140 70 190-115 210 105 180-90 190 95 140-65v120Z" fill="#0d111b" opacity=".82"/>' +
-          // Silhueta da vila gótica e campanário
-          '<g fill="#121622" stroke="rgba(166,188,225,.14)" stroke-width="1.5">' +
-          '<path d="M88 380V265l46-54 46 54v115Z"/><path d="M210 380V235l58-68 58 68v145Z"/>' +
-          '<path d="M555 380V172l45-88 45 88v208Z"/>' +
-          '<path d="M860 380V242l56-62 56 62v138Z"/><path d="M994 380V268l44-48 44 48v112Z"/>' +
-          "</g>" +
-          // Janelas acesas âmbar
-          '<g fill="#f0c370" opacity=".68"><rect x="126" y="294" width="14" height="24" rx="2"/><rect x="256" y="272" width="16" height="28" rx="2"/><rect x="590" y="218" width="20" height="36" rx="10"/><rect x="908" y="282" width="16" height="28" rx="2"/></g>' +
-          // Estrada de pedra em perspectiva + névoa
-          '<path d="M0 380h1200v160H0Z" fill="#0a0c12"/>' +
-          '<path d="M475 380L250 540h700L725 380Z" fill="#141822" opacity=".78"/>' +
-          '<path d="M0 370q300-26 600 0t600 0v32H0Z" fill="rgba(164,186,222,.09)"/>' +
-          "</svg>",
-      },
-      ashen: {
-        weather: "ash",
-        svg:
-          '<svg viewBox="0 0 1200 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-          '<circle cx="960" cy="94" r="110" fill="rgba(176,225,204,.12)"/>' +
-          '<circle cx="960" cy="94" r="44" fill="rgba(224,244,230,.28)"/>' +
-          '<path d="M0 390Q300 326 620 368t580-12v184H0Z" fill="#0b1210"/>' +
-          '<g stroke="#18231e" stroke-width="22" stroke-linecap="round" fill="none">' +
-          '<path d="M120 400V120m0 110l-52-58m52 24l60-64"/><path d="M310 395V155m0 90l-44-48m44 16l48-52"/>' +
-          '<path d="M890 396V138m0 100l-54-56m54 18l56-62"/><path d="M1070 402V165m0 88l-46-48m46 16l48-50"/>' +
-          "</g>" +
-          '<path d="M0 404q260-36 520 0t680-10v146H0Z" fill="#070c0a"/>' +
-          '<path d="M220 468q160-34 320 0t320 0" fill="none" stroke="rgba(146,214,172,.16)" stroke-width="5"/>' +
-          "</svg>",
-      },
-      railway: {
-        weather: "ash",
-        svg:
-          '<svg viewBox="0 0 1200 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-          '<circle cx="240" cy="96" r="42" fill="rgba(244,218,184,.22)"/>' +
-          '<path d="M440 390V235q160-130 320 0v155Z" fill="#09090d" stroke="rgba(182,158,136,.22)" stroke-width="6"/>' +
-          '<circle cx="600" cy="270" r="22" fill="rgba(148,220,255,.32)"/>' +
-          '<path d="M0 390h1200v150H0Z" fill="#0c0b0c"/>' +
-          '<path d="M510 390L240 540M690 390l270 150" stroke="rgba(196,170,145,.34)" stroke-width="7"/>' +
-          '<g stroke="rgba(130,104,84,.36)" stroke-width="10"><path d="M475 415h250M430 448h340M372 486h456M305 524h590"/></g>' +
-          "</svg>",
-      },
-      bloodmarket: {
-        weather: "embers",
-        svg:
-          '<svg viewBox="0 0 1200 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-          '<g fill="#180a10" stroke="rgba(235,108,128,.16)" stroke-width="2">' +
-          '<rect x="70" y="180" width="150" height="205"/><rect x="260" y="150" width="190" height="235"/><rect x="750" y="160" width="185" height="225"/><rect x="970" y="190" width="160" height="195"/>' +
-          "</g>" +
-          // Fios e lanternas vermelhas
-          '<path d="M60 150Q600 240 1140 150" fill="none" stroke="rgba(255,160,170,.24)" stroke-width="2.5"/>' +
-          '<g><circle cx="240" cy="184" r="34" fill="rgba(255,62,92,.22)"/><circle cx="240" cy="184" r="12" fill="#ff5470"/>' +
-          '<circle cx="480" cy="204" r="38" fill="rgba(255,62,92,.22)"/><circle cx="480" cy="204" r="13" fill="#ff5470"/>' +
-          '<circle cx="720" cy="204" r="38" fill="rgba(255,62,92,.22)"/><circle cx="720" cy="204" r="13" fill="#ff5470"/>' +
-          '<circle cx="960" cy="184" r="34" fill="rgba(255,62,92,.22)"/><circle cx="960" cy="184" r="12" fill="#ff5470"/></g>' +
-          '<path d="M0 385h1200v155H0Z" fill="#0d070a"/>' +
-          '<ellipse cx="600" cy="465" rx="440" ry="38" fill="rgba(220,42,72,.12)"/>' +
-          "</svg>",
-      },
-      hollowgrave: {
-        weather: "mist",
-        svg:
-          '<svg viewBox="0 0 1200 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-          '<circle cx="930" cy="108" r="115" fill="rgba(202,216,255,.12)"/>' +
-          '<circle cx="930" cy="108" r="52" fill="rgba(238,242,255,.32)"/>' +
-          '<path d="M510 388V230l90-64 90 64v158Z" fill="#141622" stroke="rgba(182,190,224,.22)" stroke-width="3"/>' +
-          '<g fill="#1c1f2e" stroke="rgba(182,190,224,.18)" stroke-width="2">' +
-          '<path d="M120 392v-78q26-34 52 0v78Z"/><path d="M240 392v-60q22-28 44 0v60Z"/><path d="M840 392v-74q26-30 52 0v74Z"/><path d="M970 392v-64q24-28 48 0v64Z"/>' +
-          "</g>" +
-          '<path d="M0 388h1200v152H0Z" fill="#090a10"/>' +
-          '<path d="M0 392q320-34 640 0t560-8v55H0Z" fill="rgba(170,190,230,.09)"/>' +
-          "</svg>",
-      },
-      silvermine: {
-        weather: "snow",
-        svg:
-          '<svg viewBox="0 0 1200 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-          '<path d="M0 540V190l180 95 160-115 260 120 260-120 160 115 180-95v350Z" fill="#0e141a"/>' +
-          '<path d="M440 410V235q160-115 320 0v175Z" fill="#070b0f" stroke="rgba(196,222,245,.24)" stroke-width="4"/>' +
-          '<g fill="rgba(164,218,255,.34)"><polygon points="180,360 212,282 244,360"/><polygon points="348,342 374,274 400,342"/><polygon points="826,348 854,276 882,348"/><polygon points="962,366 994,292 1026,366"/></g>' +
-          '<path d="M0 398h1200v142H0Z" fill="#090e13"/>' +
-          "</svg>",
-      },
-      harbor: {
-        weather: "rain",
-        svg:
-          '<svg viewBox="0 0 1200 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-          '<circle cx="240" cy="96" r="46" fill="rgba(255,212,196,.25)"/>' +
-          // Galeão fantasma no horizonte
-          '<path d="M740 356h270l36-46-66-12-40 16-46-88-90 130Z" fill="#13121b" stroke="rgba(218,128,148,.2)" stroke-width="2"/>' +
-          '<path d="M845 200v150M918 220v130" stroke="#221e2b" stroke-width="6"/>' +
-          '<path d="M851 206h88l-68 64Zm73 18h70l-52 54Z" fill="rgba(42,24,34,.88)"/>' +
-          // Água e píer
-          '<path d="M0 364h1200v176H0Z" fill="#0b0c13"/>' +
-          '<path d="M0 388q150-16 300 0t300 0 300 0 300 0" fill="none" stroke="rgba(186,62,88,.24)" stroke-width="14"/>' +
-          '<path d="M0 442h1200v98H0Z" fill="#141115" stroke="rgba(255,255,255,.08)" stroke-width="2"/>' +
-          "</svg>",
-      },
-      mountains: {
-        weather: "snow",
-        svg:
-          '<svg viewBox="0 0 1200 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-          '<circle cx="910" cy="106" r="68" fill="rgba(220,236,255,.28)"/>' +
-          '<path d="M882 54l26 42-14 28 32 36" fill="none" stroke="#0e1422" stroke-width="5"/>' +
-          '<path d="M0 440L190 210l120 128 165-190 140 172 155-204 165 215 120-128 145 237Z" fill="#101624"/>' +
-          '<path d="M190 210l42 54-26 12-16-66Zm285-62l48 64-32 14-16-78Zm295-32l54 72-36 16-18-88Z" fill="rgba(196,220,255,.22)"/>' +
-          '<path d="M0 400h1200v140H0Z" fill="#090d16"/>' +
-          "</svg>",
-      },
-      capital: {
-        weather: "mist",
-        svg:
-          '<svg viewBox="0 0 1200 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-          '<circle cx="600" cy="112" r="130" fill="rgba(182,130,224,.15)"/>' +
-          '<g fill="#16111e" stroke="rgba(218,184,126,.18)" stroke-width="2">' +
-          '<path d="M120 394V184l58-76 58 76v210Z"/><path d="M460 394V128l140-96 140 96v266Z"/><path d="M964 394V184l58-76 58 76v210Z"/>' +
-          "</g>" +
-          '<circle cx="600" cy="176" r="36" fill="none" stroke="rgba(226,184,116,.36)" stroke-width="3"/>' +
-          '<path d="M0 394h1200v146H0Z" fill="#0a080f"/>' +
-          "</svg>",
-      },
-      rift: {
-        weather: "rift",
-        svg:
-          '<svg viewBox="0 0 1200 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
-          '<circle cx="600" cy="166" r="158" fill="rgba(164,86,232,.2)"/>' +
-          '<circle cx="600" cy="166" r="78" fill="#07040c" stroke="rgba(226,174,255,.58)" stroke-width="4"/>' +
-          '<circle cx="600" cy="166" r="108" fill="none" stroke="rgba(232,188,116,.32)" stroke-width="2" stroke-dasharray="10 10"/>' +
-          '<path d="M600 12L572 134l44 62-42 126 52-94-26-54 36-102Z" fill="rgba(226,162,255,.26)"/>' +
-          '<path d="M0 396Q300 344 600 380t600-10v170H0Z" fill="#07040b"/>' +
-          "</svg>",
-      },
+    K.sky = (stops) => rect(0, 0, W, H, c.lin(stops));
+    K.stars = (count, maxY, col) => { let d = "", e = ""; for (let i = 0; i < count; i++) { const s = oval(R() * W, R() * maxY, 0.5 + R() * 0.9, 0.5 + R() * 0.9); i % 4 ? (d += s) : (e += s); } return fill(d, col || "#dfe9ff", 'opacity=".45"') + fill(e, "#fff", 'opacity=".85"'); };
+    K.moon = (...spot) => `<g class="sky-moon">${moonArt(...spot)}</g>`;
+    const moonArt = (x, y, r, col, shade) => c.glow(x, y, r * 3.6, col, 0.5) + c.glow(x, y, r * 1.7, col, 0.5) + ell(x, y, r, r, c.rad([lighter(col, 0.75), col, mix(col, shade, 0.5)], 0.38, 0.34, 0.78)) + fill([[-0.34, -0.22, 0.2], [0.3, 0.24, 0.27], [0.12, -0.5, 0.12], [-0.22, 0.44, 0.15], [0.5, -0.2, 0.1], [-0.6, 0.12, 0.09]].map((k) => oval(x + k[0] * r, y + k[1] * r, k[2] * r, k[2] * r * 0.94)).join(""), mix(col, shade, 0.55), 'opacity=".42"');
+    /* nuvem: corpo escuro e borda acesa do lado da lua */
+    K.cloud = (x, y, w, h, body, edge, op) => {
+      const f = c.lin([mix(body, edge, 0.62), mix(body, edge, 0.26), body, body + "@0"]), far = c.lin([mix(body, edge, 0.3), body, body + "@0"]);
+      let back = "", front = "";
+      for (let i = 0; i < 9; i++) { const t = (i + 0.5) / 9, k = Math.sin(t * Math.PI), rx = w * (0.09 + k * 0.07) * (0.8 + R() * 0.4), ry = h * (0.34 + k * 0.62) * (0.8 + R() * 0.4); back += ell(x - w / 2 + w * t, y - k * h * 0.34, rx, ry, far); if (i % 2) front += ell(x - w / 2 + w * (t + 0.03), y + h * 0.12 - k * h * 0.1, rx * 1.1, ry * 0.66, f); }
+      return `<g opacity="${n((op || 0.8) * 0.8)}">` + back + front + "</g>";
     };
+    K.haze = (y, h, col, op) => rect(0, y, W, h, c.lin([col + "@0", col + "@" + op, col + "@0"]));
+    K.ridge = (pts, stops, edge, op) => { const d = "M0 " + H + "L" + pts.map((p) => n(p[0]) + " " + n(p[1])).join("L") + "L" + W + " " + H + "Z"; return fill(d, c.lin(stops)) + (edge ? line("M" + pts.map((p) => n(p[0]) + " " + n(p[1])).join("L"), edge, 1.6, `opacity="${op || 0.4}"`) : ""); };
+    K.crag = (y, amp, step, stops, edge) => { const p = []; for (let x = -20; x <= W + 20; x += step * (0.6 + R() * 0.8)) p.push([x, y - R() * amp]); p.push([W + 30, y]); return K.ridge(p, stops, edge); };
 
-    var chosen = map[regionId] || map.blackthorn;
-    return {
-      weather: chosen.weather || "mist",
-      style:
-        "radial-gradient(circle at 50% 24%, " +
-        c0 +
-        "66, transparent 36%), linear-gradient(180deg, " +
-        c0 +
-        " 0%, " +
-        c1 +
-        " 60%, " +
-        c2 +
-        " 100%)",
-      svg: chosen.svg,
+    /* árvore seca por ramificação; um traço por espessura */
+    K.tree = (x, y, len, lean, col, edge, depth, ember) => {
+      const levels = [];
+      (function grow(px, py, l, a, d) {
+        const ex = px + Math.cos(a) * l, ey = py + Math.sin(a) * l, b = (R() - 0.5) * l * 0.34;
+        (levels[d] ||= []).push(`M${n(px)} ${n(py)}Q${n((px + ex) / 2 - Math.sin(a) * b)} ${n((py + ey) / 2 + Math.cos(a) * b)} ${n(ex)} ${n(ey)}`);
+        if (d >= (depth || 5)) return;
+        const k = d === 0 ? 3 : R() > 0.6 ? 3 : 2;
+        for (let i = 0; i < k; i++) grow(ex, ey, l * (0.6 + R() * 0.2), a + (i - (k - 1) / 2) * (0.62 + R() * 0.3) + (R() - 0.5) * 0.24 - (a + Math.PI / 2) * 0.06, d + 1);
+      })(x, y, len, -Math.PI / 2 + lean, 0);
+      const w0 = len * 0.2;
+      const tx = x + Math.sin(lean) * len * 0.24;
+      let s = fill(`M${n(x - w0 * 1.7)} ${n(y + 7)}Q${n(x - w0 * 0.56)} ${n(y - 2)} ${n(tx - w0 * 0.3)} ${n(y - len * 0.24)}H${n(tx + w0 * 0.3)}Q${n(x + w0 * 0.6)} ${n(y - 2)} ${n(x + w0 * 1.8)} ${n(y + 7)}Z`, col);
+      levels.forEach((l, d) => (s += line(l.join(""), col, Math.max(0.8, w0 * Math.pow(0.6, d)))));
+      if (ember) { const a = Math.sin(lean), p = (t, k) => `${n(x + a * len * t + k * w0)} ${n(y - len * t)}`, d = `M${p(0.12, -0.14)}L${p(0.26, 0.16)}L${p(0.36, -0.12)}L${p(0.52, 0.12)}L${p(0.64, -0.1)}`; s += c.glow(x + a * len * 0.36, y - len * 0.36, len * 0.34, ember, 0.6) + line(d, darker(ember, 0.3), w0 * 0.3) + line(d, lighter(ember, 0.5), w0 * 0.12); }
+      if (edge) levels.slice(0, 3).forEach((l, d) => (s += `<g transform="translate(${n(-w0 * 0.3 * Math.pow(0.6, d))} 0)">${line(l.join(""), edge, Math.max(0.7, w0 * 0.12 * Math.pow(0.7, d)), 'opacity=".55"')}</g>`));
+      return s;
     };
+    K.pine = (x, y, h, col, edge) => { let d = ""; for (let i = 0; i < 6; i++) { const t = i / 6, w = h * (0.07 + t * 0.2), yy = y - h * (1 - t); d += `M${n(x)} ${n(yy)}L${n(x + w)} ${n(yy + h * 0.24)}L${n(x + w * 0.4)} ${n(yy + h * 0.2)}L${n(x)} ${n(yy + h * 0.25)}L${n(x - w * 0.4)} ${n(yy + h * 0.2)}L${n(x - w)} ${n(yy + h * 0.24)}Z`; } return fill(d, col) + (edge ? line(Array.from({ length: 6 }, (_, i) => { const t = i / 6, w = h * (0.07 + t * 0.2), yy = y - h * (1 - t); return `M${n(x)} ${n(yy)}L${n(x - w)} ${n(yy + h * 0.24)}`; }).join(""), edge, 1.4, 'opacity=".55"') : ""); };
+    K.grass = (y, x0, x1, h, col, count) => { let d = ""; for (let i = 0; i < count; i++) { const x = x0 + R() * (x1 - x0), yy = y + R() * 12, z = h * (0.5 + R() * 0.7), l = (R() - 0.5) * z * 0.8; d += `M${n(x - 2.4)} ${n(yy)}Q${n(x + l * 0.3)} ${n(yy - z * 0.6)} ${n(x + l)} ${n(yy - z)}Q${n(x + l * 0.5 + 1)} ${n(yy - z * 0.4)} ${n(x + 2.4)} ${n(yy)}Z`; } return fill(d, col); };
+
+    /* calçamento em perspectiva entre duas bordas que convergem */
+    K.stones = (y0, y1, a, b, tones, edge) => {
+      const g = ["", "", ""]; let hi = "", y = y0, h = 5;
+      while (y < y1 + 20) {
+        const t = (y - y0) / (y1 - y0), l = a[0] + (b[0] - a[0]) * t, r = a[1] + (b[1] - a[1]) * t, w = h * 2.7;
+        for (let x = l + (R() * w) / 2; x < r; x += w * (0.86 + R() * 0.3)) {
+          const rx = w * (0.4 + R() * 0.07), ry = h * (0.42 + R() * 0.07), yy = y + (R() - 0.5) * h * 0.2;
+          g[Math.floor(R() * 3)] += oval(x, yy, rx, ry);
+          if (h > 6.4) hi += `M${n(x - rx * 0.74)} ${n(yy - ry * 0.45)}Q${n(x - rx * 0.1)} ${n(yy - ry * 1.12)} ${n(x + rx * 0.6)} ${n(yy - ry * 0.6)}`;
+        }
+        y += h * 0.95; h *= 1.16;
+      }
+      return g.map((d, i) => fill(d, tones[i])).join("") + line(hi, edge, 1.3, 'opacity=".42"');
+    };
+    /* piso quadriculado ou de tábuas com ponto de fuga em (vx, vy) */
+    K.checker = (vy, y0, cols, colA, colB) => { let a = "", b = ""; const rows = [0, 0.05, 0.12, 0.22, 0.36, 0.56, 0.84, 1.2]; for (let r = 0; r < rows.length - 1; r++) for (let k = -cols; k < cols; k++) { const ya = y0 + rows[r] * (H - y0), yb = y0 + rows[r + 1] * (H - y0), f = (kk, y) => 600 + kk * 74 * ((y - vy) / (y0 - vy)) * 0.62; const d = `M${n(f(k, ya))} ${n(ya)}L${n(f(k + 1, ya))} ${n(ya)}L${n(f(k + 1, yb))} ${n(yb)}L${n(f(k, yb))} ${n(yb)}Z`; (k + r + 99) % 2 ? (a += d) : (b += d); } return fill(a, colA) + fill(b, colB); };
+
+    K.win = (x, y, w, h, lit) => {
+      const a = `M${n(x - w / 2)} ${n(y + h)}V${n(y + w * 0.4)}Q${n(x - w / 2)} ${n(y)} ${n(x)} ${n(y - w * 0.34)}Q${n(x + w / 2)} ${n(y)} ${n(x + w / 2)} ${n(y + w * 0.4)}V${n(y + h)}Z`;
+      return (lit ? c.glow(x, y + h * 0.5, Math.max(w, h) * 1.7, lit, 0.5) : "") + shape(a, lit ? c.lin([lighter(lit, 0.72), lit, darker(lit, 0.42)]) : c.lin(["#1c2333", "#0a0d15"]), INK, 2.4) + line(`M${n(x)} ${n(y - w * 0.3)}V${n(y + h)}M${n(x - w / 2)} ${n(y + h * 0.5)}H${n(x + w / 2)}`, INK, 1.8);
+    };
+    K.lamp = (x, y, s, col) => c.glow(x, y - 92 * s, 86 * s, col, 0.62) + line(`M${x} ${y}V${n(y - 78 * s)}`, INK, 8 * s) + line(`M${n(x - 1)} ${y}V${n(y - 78 * s)}`, "#4b5262", 3.4 * s) + shape(`M${n(x - 10 * s)} ${y}h${n(20 * s)}l${n(-4 * s)} ${n(-9 * s)}h${n(-12 * s)}Z`, "#2a2f3b", INK, 2 * s) + shape(`M${n(x - 7 * s)} ${n(y - 80 * s)}h${n(14 * s)}l${n(4 * s)} ${n(-22 * s)}h${n(-22 * s)}Z`, c.lin([lighter(col, 0.7), col]), INK, 2.2 * s) + shape(`M${n(x - 13 * s)} ${n(y - 102 * s)}h${n(26 * s)}L${n(x)} ${n(y - 116 * s)}Z`, "#2a2f3b", INK, 2 * s) + line(`M${x} ${n(y - 116 * s)}v${n(-7 * s)}M${x} ${n(y - 101 * s)}v${n(20 * s)}`, INK, 1.8 * s);
+    /* poça de luz no chão, sob cada lutador */
+    K.pools = (col, op) => [446, 754].map((x) => ell(x, 500, 200, 36, c.rad([col + "@" + Math.min(0.7, (op || 0.34) * 1.5), col + "@0.12", col + "@0"]))).join("");
+    K.puddle = (x, y, rx, col) => ell(x, y, rx, rx * 0.17, c.lin([mix(col, "#ffffff", 0.2) + "@0.5", col + "@0.16"], "h")) + line(`M${n(x - rx * 0.7)} ${n(y - rx * 0.06)}Q${n(x)} ${n(y - rx * 0.15)} ${n(x + rx * 0.6)} ${n(y - rx * 0.07)}`, "#fff", 1.2, 'opacity=".3"');
+    K.corners = (col) => rect(0, 0, W, H, c.rad([col + "@0", col + "@0.06", col + "@0.62"], 0.5, 0.44, 0.74));
+    K.rock = (x, y, w, h, cols, edge) => { const p = [[x - w / 2, y], [x - w * 0.42, y - h * 0.5], [x - w * 0.18, y - h * 0.92], [x + w * 0.1, y - h], [x + w * 0.34, y - h * 0.66], [x + w / 2, y]]; return shape(poly(p), c.lin([cols[2], cols[1], cols[0]], "d"), INK, 2.2) + fill(poly([p[2], p[3], [x + w * 0.02, y - h * 0.42], [x - w * 0.16, y - h * 0.3]]), cols[2], 'opacity=".5"') + line(poly([p[3], [x + w * 0.02, y - h * 0.42], [x + w * 0.12, y]], true), INK, 1.5, 'opacity=".55"') + (edge ? line(poly(p.slice(0, 4), true), edge, 1.6, 'opacity=".6"') : ""); };
+    K.done = (parts, weather, base) => ({ weather, style: base, svg: `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${c.defs}</defs>${parts.join("")}</svg>` });
+    return K;
   }
 
-  window.WB_BATTLE_SCENES = {
-    get: sceneData,
+  /* casa de enxaimel: x é o centro, y é a base */
+  function house(K, x, y, w, h, wall, roof, lit, o) {
+    const { c, R } = K, l = x - w / 2, r = x + w / 2, m = y - h, peak = m - w * (o && o.steep ? 0.95 : 0.68), wood = "#1a1210";
+    let s = "";
+    if (o && o.chimney) s += shape(`M${n(x + w * 0.2)} ${n(m - w * 0.1)}V${n(peak + 4)}h${n(w * 0.12)}V${n(m)}Z`, c.lin([wall[2], wall[1]]), INK, 2) + fill(smooth([[x + w * 0.24, peak], [x + w * 0.16, peak - 26], [x + w * 0.4, peak - 52], [x + w * 0.3, peak - 84], [x + w * 0.62, peak - 96], [x + w * 0.56, peak - 48], [x + w * 0.34, peak - 18]]), "#8b97ad", 'opacity=".12"');
+    s += shape(`M${n(l)} ${y}V${n(m)}H${n(r)}V${y}Z`, c.lin([wall[2], wall[1], wall[0]], "d"), INK, 2.6);
+    s += shape(`M${n(l - 5)} ${n(y - h * 0.5)}H${n(r + 5)}V${n(y - h * 0.5 + 8)}H${n(l - 5)}Z`, c.lin(["#3b2a20", wood]), INK, 1.8);
+    s += line(`M${n(l + 5)} ${y}V${n(m)}M${n(r - 5)} ${y}V${n(m)}M${n(x)} ${n(y - h * 0.5)}V${n(m)}M${n(l + 5)} ${n(y - h * 0.5)}L${n(x)} ${n(m + 4)}M${n(r - 5)} ${n(y - h * 0.5)}L${n(x)} ${n(m + 4)}`, wood, 5) + line(`M${n(l + 4)} ${y}V${n(m)}M${n(x - 1)} ${n(y - h * 0.5)}V${n(m)}`, "#4a362a", 1.4);
+    s += shape(`M${n(l - w * 0.12)} ${n(m + 7)}Q${n(x - w * 0.16)} ${n(m - w * 0.2)} ${n(x)} ${n(peak)}Q${n(x + w * 0.16)} ${n(m - w * 0.2)} ${n(r + w * 0.12)} ${n(m + 7)}Z`, c.lin([roof[2], roof[1], roof[0]]), INK, 2.8);
+    let tiles = ""; for (let i = 1; i < 6; i++) { const t = i / 6, yy = peak + (m - peak) * t, ww = w * 0.6 * Math.pow(t, 1.3); tiles += `M${n(x - ww)} ${n(yy)}`; const k = 3 + i; for (let j = 0; j < k; j++) tiles += `q${n(ww / k)} 6 ${n((ww * 2) / k)} 0`; }
+    s += line(tiles, INK, 1.5, 'opacity=".6"') + line(`M${n(l - w * 0.1)} ${n(m + 4)}Q${n(x - w * 0.16)} ${n(m - w * 0.2)} ${n(x)} ${n(peak)}`, lighter(roof[2], 0.3), 1.8, 'opacity=".65"') + line(`M${n(x)} ${n(peak)}v-15m-5 6h10`, INK, 2.6);
+    s += K.win(x, m - w * 0.16, w * 0.14, w * 0.15, lit);
+    [-0.26, 0.26].forEach((k, i) => { s += K.win(x + k * w, m + h * 0.13, w * 0.17, h * 0.24, i === 0 || R() > 0.4 ? lit : null); });
+    s += shape(`M${n(x - w * 0.12)} ${y}V${n(y - h * 0.26)}Q${n(x)} ${n(y - h * 0.42)} ${n(x + w * 0.12)} ${n(y - h * 0.26)}V${y}Z`, c.lin(["#4a3022", "#1d120c"]), INK, 2.2) + line(`M${n(x)} ${n(y - h * 0.36)}V${y}`, INK, 1.6);
+    return s + K.win(x + w * 0.31, y - h * 0.32, w * 0.15, h * 0.16, R() > 0.5 ? lit : null);
+  }
+  const thorns = (c, pts) => { const d = smooth(pts, true); let s = line(d, INK, 8) + line(d, "#33402f", 4.6) + line(d, "#6f8a5a", 1.2, 'opacity=".7"'); pts.forEach((p, i) => (s += fill(`M${n(p[0] - 3)} ${n(p[1])}l${i % 2 ? 9 : -4} -12l3 13Z`, "#55694a"))); return s; };
+  const grave = (c, x, y, s, kind, st) => shape(kind === "cross" ? `M${x - 7 * s} ${y}V${y - 46 * s}H${x - 24 * s}V${y - 60 * s}H${x - 7 * s}V${y - 84 * s}H${x + 7 * s}V${y - 60 * s}H${x + 24 * s}V${y - 46 * s}H${x + 7 * s}V${y}Z` : `M${x - 24 * s} ${y}V${y - 50 * s}Q${x - 22 * s} ${y - 80 * s} ${x} ${y - 82 * s}Q${x + 22 * s} ${y - 80 * s} ${x + 24 * s} ${y - 50 * s}V${y}Z`, c.lin([st[2], st[1], st[0]], "d"), INK, 2.4 * s) + (kind === "cross" ? line(`M${x - 5 * s} ${y - 82 * s}V${y}`, st[2], 1.6, 'opacity=".6"') : line(`M${x} ${y - 66 * s}V${y - 40 * s}M${x - 8 * s} ${y - 58 * s}H${x + 8 * s}M${x - 13 * s} ${y - 28 * s}H${x + 13 * s}M${x - 13 * s} ${y - 20 * s}H${x + 9 * s}`, INK, 2.4 * s, 'opacity=".6"') + line(`M${x - 21 * s} ${y}V${y - 50 * s}Q${x - 19 * s} ${y - 77 * s} ${x} ${y - 79 * s}`, lighter(st[2], 0.2), 1.6, 'opacity=".55"'));
+
+  /* ---------- regiões ---------- */
+  const SCENES = {
+    /* Sinos que tocam sem mãos sobre a rua encharcada. */
+    blackthorn() {
+      const K = Kit("blackthorn"), { c } = K, wall = ["#1a2130", "#3a475e", "#66788f"], roof = ["#10131d", "#28324a", "#4c5e82"], warm = "#ffb454", o = [];
+      o.push(K.sky(["#0a1020", "#1a2a48", "#35507a", "#4b688c"]), K.stars(40, 150), K.moon(850, 92, 44, "#dbe8ff", "#4b6796"), K.cloud(820, 120, 460, 46, "#141f36", "#a9c4ee", 0.9), K.cloud(300, 84, 560, 54, "#121b30", "#7f9ccb", 0.85), K.cloud(1060, 60, 380, 40, "#121b30", "#8fadd9", 0.7));
+      o.push(K.crag(336, 90, 70, ["#22324f", "#141d30"], "#5b78a6"), K.haze(250, 130, "#8fb0de", 0.2));
+      /* igreja com o sino aceso */
+      o.push(shape("M516 372V214H684V372Z", c.lin([wall[2], wall[1], wall[0]], "d"), INK, 3), shape("M500 220L600 140L700 220Z", c.lin([roof[2], roof[1], roof[0]]), INK, 3), shape("M556 220V92H644V220Z", c.lin([wall[2], wall[1], wall[0]], "h"), INK, 3), shape("M546 96L600 -14L654 96Z", c.lin([roof[2], roof[1], roof[0]], "h"), INK, 3), line("M600 -14V-40M591 -30H609", INK, 4), line("M549 94L600 -8", "#a9c4ee", 1.8, 'opacity=".6"'));
+      o.push(c.glow(600, 140, 96, "#8fd6ff", 0.8), shape("M572 178V130Q600 96 628 130V178Z", c.lin(["#0a1424", "#173350"]), INK, 2.6), shape("M584 164Q592 152 592 138Q593 124 600 122Q607 124 608 138Q608 152 616 164Z", c.lin(["#f2fbff", "#8fd6ff", "#3b7fb0"]), "#0b2236", 2), K.ell(600, 167, 4, 4, "#e8f8ff"), line("M568 146Q560 138 564 126M632 146Q640 138 636 126M556 152Q544 138 550 118M644 152Q656 138 650 118", "#bfe8ff", 2, 'opacity=".6"'));
+      o.push(K.ell(600, 250, 25, 25, c.rad(["#fff1c4", "#ffc062", "#a5581d"]), `stroke="${INK}" stroke-width="3"`), line("M600 225V275M575 250H625M582 232L618 268M618 232L582 268", INK, 2.4), c.glow(600, 250, 60, warm, 0.45), shape("M570 372V318Q600 278 630 318V372Z", c.lin(["#5b3a26", "#1f120b"]), INK, 3), line("M600 300V372M578 330H622", INK, 2.4), [536, 664].map((x) => K.win(x, 292, 20, 42, warm)).join(""));
+      o.push(house(K, 92, 398, 176, 152, wall, roof, warm, { chimney: 1 }), house(K, 268, 388, 140, 122, wall, ["#191018", "#3b2636", "#6a4a5c"], warm, { steep: 1 }), house(K, 418, 378, 104, 92, wall, roof, warm), house(K, 1112, 398, 176, 150, wall, roof, warm, { chimney: 1, steep: 1 }), house(K, 934, 388, 142, 124, wall, ["#191018", "#3b2636", "#6a4a5c"], warm, { chimney: 1 }), house(K, 786, 378, 106, 94, wall, roof, warm));
+      o.push(K.rect(0, 372, W, 168, c.lin(["#1d2738", "#10151f", "#07090e"])), K.stones(376, 540, [470, 730], [-60, 1260], ["#26303f", "#313d4f", "#1d2531"], "#9fb8dc"), K.haze(352, 60, "#a9c4ee", 0.26));
+      o.push(K.puddle(330, 452, 74, "#86a9dc"), K.puddle(884, 438, 60, "#ffb454"), K.puddle(600, 492, 96, "#8fd6ff"), K.lamp(196, 446, 1.24, warm), K.lamp(1004, 446, 1.24, warm), K.pools("#a9c8f5", 0.3));
+      o.push(thorns(c, [[-10, 470], [40, 436], [64, 470], [118, 452], [150, 492], [204, 500]]), thorns(c, [[1210, 460], [1160, 430], [1136, 470], [1084, 456], [1050, 498], [996, 506]]), K.corners(INK));
+      return K.done(o, "rain", "linear-gradient(180deg,#1a2a48,#07090e)");
+    },
+
+    /* Árvores carbonizadas e o santuário de chifres. */
+    ashen() {
+      const K = Kit("ashen7"), { c, R } = K, g = "#8dffb0", o = [];
+      o.push(K.sky(["#0c1614", "#1f3a33", "#4a7565", "#7ea08a"]), K.moon(600, 128, 62, "#d9f5df", "#3f6a58"), K.cloud(320, 90, 620, 60, "#15231f", "#9fd0b6", 0.6), K.cloud(930, 70, 560, 50, "#15231f", "#9fd0b6", 0.6));
+      o.push(`<g opacity=".5">${[60, 170, 300, 410, 520, 690, 790, 900, 1020, 1150].map((x) => K.tree(x + R() * 30, 372, 84 + R() * 34, (R() - 0.5) * 0.3, "#2c4a40", null, 4)).join("")}</g>`, K.haze(220, 190, "#b5e0c4", 0.32));
+      o.push([20, 236, 372, 838, 972, 1176].map((x, i) => K.tree(x, 398 + (i % 2) * 8, 104 + R() * 26, (R() - 0.5) * 0.26, "#0f1a17", "#6fae92", 5, "#ff7a2c")).join(""));
+      o.push(K.rect(0, 384, W, 156, c.lin(["#24362f", "#111a17", "#060a09"])), fill("M0 392Q150 372 300 388T600 382T900 388T1200 380V410H0Z", "#31483f"), K.haze(360, 60, "#b5e0c4", 0.24));
+      /* altar */
+      o.push(c.glow(600, 312, 170, g, 0.5), shape("M520 404L534 362H666L680 404Z", c.lin(["#7f9489", "#46564e", "#1d2622"], "d"), INK, 3), shape("M540 364L552 336H648L660 364Z", c.lin(["#93a99d", "#526359", "#232d28"], "d"), INK, 3), line("M556 384H644M566 350H634", INK, 2, 'opacity=".5"'));
+      const antler = (s) => { const q = (x, y) => `${600 + s * x} ${y}`, d = `M${q(8, 300)}C${q(36, 280)} ${q(30, 236)} ${q(52, 196)}M${q(34, 262)}C${q(62, 254)} ${q(74, 228)} ${q(96, 220)}M${q(38, 228)}C${q(20, 208)} ${q(24, 186)} ${q(14, 166)}M${q(52, 196)}C${q(70, 178)} ${q(66, 158)} ${q(84, 142)}M${q(52, 196)}C${q(46, 176)} ${q(52, 160)} ${q(46, 142)}`; return line(d, INK, 12) + line(d, "#cbbd96", 7.4) + line(d, "#fff6da", 1.8, 'opacity=".7"'); };
+      o.push(antler(-1), antler(1), shape("M578 298Q576 268 600 264Q624 268 622 298L614 326Q600 340 586 326Z", c.lin(["#f6edd2", "#c2b288", "#6e6040"]), INK, 2.6), fill("M583 296Q590 286 597 298Q592 306 585 304ZM617 296Q610 286 603 298Q608 306 615 304Z", "#07120c"), c.glow(590, 298, 15, g, 1), c.glow(610, 298, 15, g, 1), [[504, 402], [530, 406], [672, 406], [698, 402]].map((p) => fill(`M${p[0] - 4} ${p[1]}v-16h8v16Z`, "#e6dcc0") + c.glow(p[0], p[1] - 22, 24, g, 0.8) + fill(`M${p[0]} ${p[1] - 34}q6 9 0 17q-6-8 0-17Z`, "#eafff0")).join(""));
+      /* raízes pálidas que rastejam sob as cinzas */
+      ["M600 404C540 430 470 420 400 452S250 470 160 520", "M600 404C660 430 740 424 806 454S960 466 1050 522", "M570 406C540 450 500 470 470 540", "M632 406C664 450 696 474 730 540", "M400 452C360 440 330 446 290 436", "M806 454C850 440 880 448 920 438"].forEach((d, i) => o.push(line(d, "#0a110f", 13 - i), line(d, "#a9b89c", 7.6 - i * 0.7), line(d, "#eaf5dc", 1.6, 'opacity=".55"')));
+      o.push(K.grass(470, 0, 1200, 20, "#0b1310", 60), K.pools(g, 0.26), K.grass(538, 0, 380, 60, "#040706", 44), K.grass(538, 820, 1200, 60, "#040706", 44), K.corners("#040807"));
+      return K.done(o, "ash", "linear-gradient(180deg,#1f3a33,#060a09)");
+    },
+
+    /* O trem fantasma sai de um túnel que ninguém escavou. */
+    railway() {
+      const K = Kit("railway"), { c, R } = K, lamp = "#bfeaff", o = [], st = ["#1e1a1b", "#4a4142", "#85787a"];
+      o.push(K.sky(["#100d12", "#2c2429", "#5a4844", "#806656"]), K.stars(26, 110, "#ffe9cf"), K.moon(210, 84, 34, "#ffdcb4", "#7a5644"), K.cloud(250, 104, 420, 42, "#1d171b", "#d9ab86", 0.8), K.cloud(960, 70, 560, 48, "#1d171b", "#b98d70", 0.7), K.crag(300, 150, 60, ["#352b2d", "#171215"], "#8a6c5c"));
+      /* encosta e boca do túnel */
+      o.push(shape(smooth([[250, 400], [300, 300], [380, 226], [470, 170], [600, 142], [736, 172], [826, 232], [900, 306], [950, 400]]), c.lin(["#4d4040", "#2a2225", "#141013"]), INK, 3), fill("M330 398L380 286L452 214L520 192L468 262L430 330L424 398ZM700 200L768 232L828 300L866 398H790L772 316Z", "#6d5a55", 'opacity=".32"'), line("M384 290L430 330M456 222L468 262M770 236L772 316M826 306L800 352M352 350L396 372", INK, 2, 'opacity=".5"'), K.grass(238, 366, 400, 18, "#1d1716", 8), K.grass(176, 460, 740, 20, "#1d1716", 26), K.grass(236, 800, 834, 18, "#1d1716", 8));
+      o.push(shape("M462 396V286Q600 128 738 286V396Z", c.lin([st[2], st[1], st[0]], "d"), INK, 3.4), shape("M494 396V296Q600 172 706 296V396Z", c.lin(["#030304", "#0b0f16"]), INK, 3)); { let v = ""; for (let i = 0; i <= 12; i++) { const a = Math.PI + (i / 12) * Math.PI; v += `M${n(600 + Math.cos(a) * 106)} ${n(298 + Math.sin(a) * 78)}L${n(600 + Math.cos(a) * 138)} ${n(290 + Math.sin(a) * 104)}`; } o.push(line(v, INK, 2.4, 'opacity=".7"')); }
+      o.push(shape("M560 166H640V196H560Z", c.lin(["#6d5a49", "#2f251d"]), INK, 2.6), `<text x="600" y="190" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="22" fill="#f0d5a6">XIII</text>`);
+      /* locomotiva espectral */
+      o.push(c.glow(600, 318, 210, lamp, 0.75), fill("M600 320L300 540H900Z", c.lin([lamp + "@0.5", lamp + "@0.02"])), shape("M546 396V312Q548 264 600 260Q652 264 654 312V396Z", c.lin(["#4b6373", "#1b2831", "#0a1116"], "d"), INK, 3), shape("M582 262V234H618V262Z", c.lin(["#4b6373", "#141d24"]), INK, 2.6), fill(smooth([[588, 232], [560, 206], [596, 184], [570, 158], [640, 168], [628, 200], [650, 214], [614, 234]]), "#cfefff", 'opacity=".2"'), K.ell(600, 312, 38, 38, "none", 'stroke="#7fa4b8" stroke-width="3"'), c.glow(600, 312, 70, lamp, 1), K.ell(600, 312, 21, 21, c.rad(["#ffffff", "#e8faff", lamp]), `stroke="${INK}" stroke-width="3"`), fill("M560 352L574 344V356ZM640 352L626 344V356Z", "#ff5a4a"), shape("M540 396L552 366H648L660 396Z", c.lin(["#5f7988", "#16212a"]), INK, 2.6), line("M562 368L556 396M578 368L574 396M592 368V396M608 368V396M622 368L626 396M638 368L644 396", INK, 2.4));
+      o.push(K.rect(0, 392, W, 148, c.lin(["#322a2a", "#1a1516", "#0a0809"]))); { let d = "", e = ""; for (let i = 0; i < 420; i++) { const y = 396 + Math.pow(R(), 0.7) * 144, z = 1 + (y - 390) / 40; const p = K.oval(R() * W, y, z * 1.7, z); i % 3 ? (d += p) : (e += p); } o.push(fill(d, "#4b4040", 'opacity=".7"'), fill(e, "#776663", 'opacity=".55"')); }
+      { let s = "", y = 398, h = 3; while (y < 545) { const k = (y - 366) / 174, w = 86 + k * 380; s += `M${n(600 - w)} ${n(y)}H${n(600 + w)}L${n(600 + w * 1.03)} ${n(y + h)}H${n(600 - w * 1.03)}Z`; y += h * 2.5; h *= 1.28; } o.push(shape(s, c.lin(["#5c4330", "#2c1d13"]), INK, 1.8)); }
+      [-1, 1].forEach((s) => { const d = `M${600 + s * 42} 394L${600 + s * 300} 545`; o.push(line(d, INK, 13), line(d, "#8d8078", 8), line(`M${600 + s * 40} 394L${600 + s * 296} 545`, "#ffffff", 2, 'opacity=".75"')); });
+      /* plataforma, relógio e sinal */
+      o.push(shape("M0 400H250L150 452H0Z", c.lin([st[2], st[1]]), INK, 2.6), shape("M0 452H150V474L0 486Z", st[0], INK, 2.4), line("M40 400V214M212 400V214", INK, 13), line("M38 400V214M210 400V214", "#6e4d36", 6), shape("M-10 214L126 158L262 214V230H-10Z", c.lin(["#6b4a38", "#2f1d14"]), INK, 3), line("M10 222H244", "#d9a86c", 1.6, 'opacity=".5"'), K.ell(126, 262, 25, 25, c.rad(["#fff3d4", "#dcbf8f"]), `stroke="${INK}" stroke-width="4"`), line("M126 262V246M126 262L138 268M126 230V237", INK, 3.4), shape("M56 398V372H112V398Z", c.lin(["#6e4d36", "#2b1a10"]), INK, 2.4), shape("M66 372V352H102V372Z", c.lin(["#83603f", "#3a2417"]), INK, 2.2));
+      o.push(line("M1010 452V206", INK, 14), line("M1007 452V206", "#5f666f", 6), shape("M988 190H1032V262H988Z", c.lin(["#3c424b", "#15181d"]), INK, 3), c.glow(1010, 210, 60, "#ff4030", 0.9), K.ell(1010, 210, 12, 12, c.rad(["#ffe1da", "#ff4a38", "#7d1008"]), `stroke="${INK}" stroke-width="2.6"`), K.ell(1010, 242, 12, 12, "#0e2017", `stroke="${INK}" stroke-width="2.6"`), K.rect(1030, 438, 180, 9, INK), K.rect(1030, 438, 180, 3, "#8d8078"), shape("M1052 424V274H1230V424Z", c.lin(["#8a4a40", "#4f2826", "#1f0f0f"], "d"), INK, 3), shape("M1040 276Q1060 238 1110 238H1240V276Z", c.lin(["#5b4a48", "#251c1d"]), INK, 3), shape("M1044 404H1230V426H1044Z", c.lin(["#4c423f", "#1c1717"]), INK, 2.6), line("M1058 292H1230M1058 388H1230", "#d9a86c", 2.4, 'opacity=".7"'), [1088, 1132, 1176].map((x, i) => K.win(x, 312, 27, 46, i === 1 ? "#9fe0ff" : null)).join(""), `<text x="1110" y="384" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="19" fill="#e8c48c">13</text>`, [1088, 1168].map((x) => K.ell(x, 428, 17, 17, c.rad(["#6d747d", "#24272d"]), `stroke="${INK}" stroke-width="4"`) + line(`M${x - 13} 428H${x + 13}M${x} 415V441`, INK, 2.4)).join(""));
+      o.push(K.haze(352, 90, "#e0c3a6", 0.22), K.pools(lamp, 0.34), K.grass(540, 0, 220, 46, "#0a0708", 26), K.grass(540, 980, 1200, 46, "#0a0708", 26), K.corners("#070506"));
+      return K.done(o, "ash", "linear-gradient(180deg,#2c2429,#0a0809)");
+    },
+
+    /* Máscaras, favores e memórias engarrafadas sob lanternas vermelhas. */
+    bloodmarket() {
+      const K = Kit("market2"), { c, R } = K, red = "#ff4a64", o = [], wall = ["#1b0a12", "#4a1f2c", "#7d3d4a"], roof = ["#12070d", "#34131f", "#5f2a3a"];
+      o.push(K.sky(["#12060d", "#351020", "#6e2034", "#a03e44"]), K.stars(26, 90, "#ffd7dc"), K.cloud(600, 66, 900, 52, "#1c0a13", "#e07a86", 0.6), K.haze(120, 200, "#ff7a7a", 0.2));
+      o.push(`<g opacity=".72">${[[478, 344, 92, 150], [566, 344, 84, 190], [650, 344, 96, 164], [736, 344, 82, 134]].map((h) => house(K, h[0], h[1], h[2], h[3], ["#2c121d", "#54263a", "#7c4256"], ["#1c0b14", "#3d1828", "#63304a"], "#ffb06a", { steep: 1 })).join("")}</g>`, K.haze(230, 130, "#ff9a8a", 0.24));
+      o.push(house(K, 74, 402, 216, 214, wall, roof, "#ff9a5a", { steep: 1 }), house(K, 300, 392, 176, 178, wall, roof, "#ff9a5a", { chimney: 1 }), house(K, 1126, 402, 216, 216, wall, roof, "#ff9a5a", { steep: 1 }), house(K, 900, 392, 176, 180, wall, roof, "#ff9a5a", { chimney: 1 }));
+      o.push(K.rect(0, 380, W, 160, c.lin(["#3d1621", "#1d0a11", "#0a0407"])), K.stones(384, 540, [440, 760], [-120, 1320], ["#3a1722", "#4c202d", "#290f18"], "#ff9aa4"));
+      /* arco do leilão no centro */
+      o.push(c.glow(600, 330, 150, "#ffb45a", 0.5), shape("M528 392V262Q600 186 672 262V392H650V270Q600 218 550 270V392Z", c.lin(["#c98f4a", "#7a4a20", "#3a200d"], "d"), INK, 3), shape("M550 392V270Q600 218 650 270V392Z", c.lin(["#8b1730", "#4c0a19", "#1f040b"]), INK, 2.4), line("M570 262V392M590 244V392M612 244V392M632 264V392", "#1f040b", 3, 'opacity=".6"'), line("M550 300Q600 336 650 300", "#ffcf7a", 3), shape("M582 232Q600 214 618 232L614 256Q600 268 586 256Z", c.lin(["#fff0c2", "#d9a13c", "#7a4e12"]), INK, 2.2), fill("M588 238L597 241L594 246ZM612 238L603 241L606 246Z", "#1c0508"));
+      const stall = (x, y, s, flip) => { const q = (a, b) => [x + (flip ? -a : a) * s, y - b * s], stripes = Array.from({ length: 6 }, (_, i) => shape(poly([q(-86 + i * 29, 128), q(-57 + i * 29, 128), q(-50 + i * 31, 88), q(-65.5 + i * 31, 78), q(-81 + i * 31, 88)]), i % 2 ? c.lin(["#e9dcc4", "#a58c70"]) : c.lin(["#c4283f", "#6a0f20"]), INK, 2)).join(""); const bottle = (a, col) => { const p = q(a, 46); return c.glow(p[0], p[1] - 6 * s, 17 * s, col, 0.8) + shape(`M${n(p[0] - 2.6 * s)} ${n(p[1] - 17 * s)}h${n(5.2 * s)}v${n(6 * s)}q${n(5 * s)} ${n(4 * s)} ${n(4 * s)} ${n(12 * s)}h${n(-13.2 * s)}q${n(-1 * s)} ${n(-8 * s)} ${n(4 * s)} ${n(-12 * s)}Z`, c.lin([lighter(col, 0.6), col, darker(col, 0.4)]), INK, 1.6); }; const mask = (a, b, g) => { const p = q(a, b); return line(`M${n(p[0])} ${n(p[1] - 22 * s)}V${n(p[1] - 8 * s)}`, INK, 1.6) + shape(`M${n(p[0] - 9 * s)} ${n(p[1] - 8 * s)}Q${n(p[0])} ${n(p[1] - 16 * s)} ${n(p[0] + 9 * s)} ${n(p[1] - 8 * s)}L${n(p[0] + 6 * s)} ${n(p[1] + 8 * s)}L${n(p[0])} ${n(p[1] + 13 * s)}L${n(p[0] - 6 * s)} ${n(p[1] + 8 * s)}Z`, c.lin(g), INK, 1.8) + fill(`M${n(p[0] - 6 * s)} ${n(p[1] - 3 * s)}h${n(4.6 * s)}l${n(-1 * s)} ${n(3 * s)}ZM${n(p[0] + 6 * s)} ${n(p[1] - 3 * s)}h${n(-4.6 * s)}l${n(1 * s)} ${n(3 * s)}Z`, INK); };
+        return line(`M${q(-78, 0).map(n)}L${q(-78, 126).map(n)}M${q(78, 0).map(n)}L${q(78, 126).map(n)}`, INK, 11 * s) + line(`M${q(-78, 0).map(n)}L${q(-78, 126).map(n)}M${q(78, 0).map(n)}L${q(78, 126).map(n)}`, "#7b5138", 6 * s) + fill(poly([q(-78, 100), q(78, 100), q(78, 40), q(-78, 40)]), "#12060b", 'opacity=".72"') + mask(-46, 74, ["#ffffff", "#c9c2cc"]) + mask(-4, 74, ["#fff0c2", "#b9812e"]) + mask(40, 74, ["#ff9aa6", "#8b1730"]) + shape(poly([q(-90, 42), q(90, 42), q(90, 32), q(-90, 32)]), c.lin(["#a87850", "#55351f"]), INK, 2.2) + shape(poly([q(-84, 32), q(84, 32), q(80, 0), q(-80, 0)]), c.lin(["#6d4329", "#2c180d"]), INK, 2.4) + ["#ff4a64", "#8fd0ff", "#ffc95a", "#c98bff", "#7dffa0"].map((k, i) => bottle(-62 + i * 31, k)).join("") + stripes; };
+      o.push(stall(214, 456, 1.16), stall(988, 456, 1.16, 1));
+      const lantern = (x, y, s) => c.glow(x, y, 62 * s, red, 0.75) + line(`M${n(x)} ${n(y - 30 * s)}V${n(y - 18 * s)}`, INK, 2.4) + shape(smooth([[x, y - 18 * s], [x + 15 * s, y - 10 * s], [x + 17 * s, y + 3 * s], [x + 10 * s, y + 16 * s], [x, y + 18 * s], [x - 10 * s, y + 16 * s], [x - 17 * s, y + 3 * s], [x - 15 * s, y - 10 * s]]), c.rad(["#ffe2c0", "#ff6a6a", "#b3152f"]), INK, 2.2) + line(`M${n(x - 6 * s)} ${n(y - 15 * s)}Q${n(x - 10 * s)} ${n(y)} ${n(x - 5 * s)} ${n(y + 15 * s)}M${n(x + 6 * s)} ${n(y - 15 * s)}Q${n(x + 10 * s)} ${n(y)} ${n(x + 5 * s)} ${n(y + 15 * s)}M${n(x)} ${n(y + 18 * s)}V${n(y + 32 * s)}`, "#7a0c1e", 1.8);
+      const rope = (a, m, b, at) => line(`M${a}Q${m} ${b}`, INK, 3.6) + at.map(([t, s]) => { const f = (i) => a[i] * (1 - t) * (1 - t) + 2 * m[i] * t * (1 - t) + b[i] * t * t; return lantern(f(0), f(1) + 29 * s, s); }).join("");
+      o.push(rope([-10, 40], [300, 196], [600, 100], [[0.16, 1], [0.38, 1.1], [0.6, 1], [0.82, 0.86]]), rope([600, 100], [900, 196], [1210, 40], [[0.18, 0.86], [0.4, 1], [0.62, 1.1], [0.84, 1]]));
+      o.push(K.puddle(420, 470, 80, red), K.puddle(792, 462, 74, "#ffb45a"), K.puddle(606, 512, 100, red), K.haze(364, 60, "#ff9a8a", 0.2), K.pools(red, 0.34), K.corners("#0a0306"));
+      return K.done(o, "embers", "linear-gradient(180deg,#351020,#0a0407)");
+    },
+
+    /* As covas se abrem para dentro; o mausoléu está aberto. */
+    hollowgrave() {
+      const K = Kit("grave9"), { c, R } = K, g = "#8ff0ff", st = ["#1d2230", "#4b556b", "#8f9cb4"], o = [];
+      o.push(K.sky(["#0a0c18", "#1f2644", "#444f7c", "#6c7799"]), K.stars(50, 170), K.moon(840, 104, 60, "#e9edff", "#5a6694"), K.cloud(860, 138, 520, 46, "#161b30", "#aab6e4", 0.85), K.cloud(260, 90, 560, 50, "#141930", "#7f8cc0", 0.75), K.crag(350, 60, 90, ["#2a3252", "#171c30"], "#6673a4"), K.haze(250, 130, "#a9b6e4", 0.24));
+      o.push(K.tree(96, 408, 118, 0.16, "#0c0f1c", "#7a88b8", 5), K.tree(1118, 410, 122, -0.18, "#0c0f1c", "#9aa8d8", 5), K.tree(338, 384, 70, -0.1, "#1b2138", null, 4), K.tree(910, 384, 74, 0.12, "#1b2138", null, 4));
+      { let f = ""; for (let x = 0; x <= 1200; x += 24) if (x < 440 || x > 760) f += `M${x} 398V346l0 -9M${x - 4} 346l4 -11l4 11Z`; o.push(line(f + "M0 356H440M0 386H440M760 356H1200M760 386H1200", "#0b0e19", 3.6)); }
+      /* mausoléu */
+      o.push(c.glow(600, 320, 190, g, 0.5), shape("M462 402V384H738V402Z", c.lin([st[2], st[1]]), INK, 3), shape("M478 384V232H722V384Z", c.lin([st[2], st[1], st[0]], "d"), INK, 3), shape("M456 234L600 146L744 234V248H456Z", c.lin([lighter(st[2], 0.15), st[1], st[0]], "d"), INK, 3.2), line("M462 232L600 150", "#dfe6ff", 2, 'opacity=".7"'), K.ell(600, 206, 17, 17, c.lin([st[1], st[0]]), `stroke="${INK}" stroke-width="2.4"`), fill("M603 194A12 12 0 1 0 610 214A9.6 9.6 0 0 1 603 194Z", g), line("M600 146V118M588 128H612", INK, 6), line("M600 146V118M588 128H612", st[2], 2.6));
+      o.push([498, 540, 660, 702].map((x) => shape(`M${x - 10} 384V252H${x + 10}V384Z`, c.lin([lighter(st[2], 0.2), st[1], st[0]], "h"), INK, 2.4) + shape(`M${x - 14} 252h28v-9h-28Z`, st[2], INK, 2) + line(`M${x - 3} 256V380M${x + 4} 256V380`, st[0], 1.6, 'opacity=".6"')).join(""), shape("M562 384V290Q600 250 638 290V384Z", c.lin(["#f2feff", g, "#2b7f96"]), INK, 3), shape("M562 384V290Q572 276 584 270V392Z", c.lin(["#3b4256", "#171b28"]), INK, 2.4), shape("M638 384V290Q628 276 616 270V392Z", c.lin(["#3b4256", "#171b28"]), INK, 2.4), fill("M584 392L616 392L700 540H500Z", c.lin([g + "@0.5", g + "@0"])));
+      o.push(K.rect(0, 396, W, 144, c.lin(["#2b3348", "#151a27", "#07090f"])), fill("M584 396H616L720 540H480Z", c.lin([g + "@0.42", g + "@0.04"])), K.stones(400, 540, [560, 640], [380, 820], ["#323b52", "#3f4a63", "#262d40"], "#c4d2f5"));
+      /* anjo sem rosto e sepulturas */
+      const wing = (s) => shape(smooth([[262 + s * 8, 300], [262 + s * 46, 254], [262 + s * 74, 268], [262 + s * 66, 316], [262 + s * 44, 356], [262 + s * 14, 344]]), c.lin([st[2], st[1], st[0]]), INK, 2.4) + line([0, 1, 2].map((i) => `M${262 + s * (18 + i * 14)} ${292 - i * 6}Q${262 + s * (34 + i * 12)} ${316 + i * 4} ${262 + s * (22 + i * 14)} ${342 - i * 4}`).join(""), INK, 1.6, 'opacity=".6"');
+      o.push(wing(-1), wing(1), shape("M238 424V396H286V424Z", c.lin([st[2], st[1]]), INK, 2.6), shape("M244 398Q240 340 252 304Q262 292 272 304Q284 340 280 398Z", c.lin([lighter(st[2], 0.15), st[1], st[0]], "d"), INK, 2.6), K.ell(262, 282, 13, 16, c.lin([lighter(st[2], 0.2), st[1]]), `stroke="${INK}" stroke-width="2.4"`), line("M252 316Q262 330 272 316M256 334V392M268 334V392", INK, 1.8, 'opacity=".55"'));
+      o.push([[60, 446, 1.05, "a"], [168, 432, 0.8, "cross"], [374, 424, 0.72, "a"], [452, 414, 0.54, "cross"], [752, 414, 0.54, "a"], [832, 424, 0.72, "cross"], [936, 430, 0.86, "a"], [1046, 440, 0.96, "cross"], [1152, 450, 1.1, "a"]].map((k) => K.ell(k[0], k[1] + 2, 34 * k[2], 6 * k[2], "#04050a", 'opacity=".6"') + grave(c, k[0], k[1], k[2], k[3], st)).join(""));
+      o.push([[318, 474, 72], [900, 478, 78]].map((k) => K.ell(k[0], k[1], k[2], k[2] * 0.22, "#020308", `stroke="#5a6580" stroke-width="4"`) + c.glow(k[0], k[1], k[2] * 0.9, g, 0.42) + line(`M${k[0] - 20} ${k[1]}q3 -26 9 -20M${k[0] - 6} ${k[1] + 2}q1 -34 7 -26M${k[0] + 8} ${k[1] + 1}q3 -30 8 -22M${k[0] + 20} ${k[1]}q5 -20 9 -12`, "#cbd5ea", 4.4)).join(""), K.grass(474, 0, 1200, 20, "#0b0f1a", 80), K.haze(380, 90, "#bcd0ff", 0.24), K.pools(g, 0.3), K.grass(540, 0, 330, 54, "#04050a", 40), K.grass(540, 870, 1200, 54, "#04050a", 40), K.corners("#04050a"));
+      return K.done(o, "mist", "linear-gradient(180deg,#1f2644,#07090f)");
+    },
+
+    /* Passagem congelada entre veios de prata. */
+    silvermine() {
+      const K = Kit("mine4"), { c, R } = K, ice = "#a9e4ff", rk = ["#121a24", "#374759", "#7088a0"], o = [];
+      o.push(K.sky(["#0e1824", "#27435c", "#5f8aa8", "#a4c6d8"]), K.cloud(600, 70, 820, 50, "#2c4660", "#e0f3ff", 0.5), K.crag(250, 190, 90, ["#7d9db4", "#3d566c"], "#e6f6ff"), K.haze(130, 180, "#dff3ff", 0.36));
+      o.push(shape("M-10 540V60L60 96L96 40L170 120L214 96L270 190L330 210L372 300L440 330L460 410V540Z", c.lin([rk[2], rk[1], rk[0]], "d"), INK, 3), shape("M1210 540V56L1144 98L1100 44L1030 124L990 100L930 194L872 212L830 302L760 332L742 410V540Z", c.lin([rk[2], rk[1], rk[0]], "u"), INK, 3), shape("M360 410L420 300L470 210L540 150L600 132L664 152L732 214L784 302L842 410Z", c.lin(["#8aa3b8", "#46586b", "#1c2733"], "d"), INK, 3));
+      o.push(fill("M-10 60L60 96L96 40L170 120L160 134L98 72L62 124L-10 92ZM214 96L270 190L330 210L322 224L258 206L208 124ZM1210 56L1144 98L1100 44L1030 124L1042 136L1100 74L1140 126L1210 88ZM990 100L930 194L872 212L880 226L944 208L996 126ZM470 210L540 150L600 132L664 152L732 214L716 224L660 178L600 160L544 176L486 224Z", "#f2faff", 'opacity=".92"'));
+      /* facetas da rocha, patamares de neve e veios de prata */
+      const both = (pts) => [pts, pts.map((p) => [1200 - p[0], p[1]])];
+      [[[[0, 130], [58, 128], [96, 214], [30, 270], [-10, 236]], 0.2, 1], [[[100, 80], [168, 134], [196, 232], [126, 262], [98, 212]], 0.26, 1], [[[204, 128], [254, 208], [240, 300], [176, 330], [198, 236]], 0.3, 0], [[[30, 274], [124, 266], [150, 352], [78, 410], [-10, 380]], 0.3, 0], [[[262, 212], [324, 226], [350, 310], [300, 372], [246, 306]], 0.2, 1], [[[154, 354], [238, 310], [296, 376], [260, 410], [120, 410]], 0.18, 1], [[[352, 314], [430, 344], [450, 410], [330, 410], [306, 378]], 0.3, 0]].forEach((f) => both(f[0]).forEach((p) => o.push(fill(poly(p), f[2] ? "#a9c4da" : "#0a1119", `opacity="${f[1]}"`), line(poly(p), "#0c131b", 1.8, 'opacity=".55"'))));
+      [[[198, 230], [164, 246], [126, 262], [118, 256], [150, 238], [190, 226]], [[242, 298], [208, 316], [178, 328], [172, 322], [206, 304], [236, 294]], [[330, 228], [292, 220], [262, 212], [268, 206], [300, 210], [328, 220]]].forEach((p) => both(p).forEach((q) => o.push(fill(smooth(q), "#f2faff", 'opacity=".85"'))));
+      [[[52, 150], [70, 186], [62, 224], [84, 262], [74, 312], [98, 352]], [[222, 168], [214, 210], [230, 246], [208, 286], [222, 334]], [[318, 262], [322, 300], [304, 332], [322, 366]]].forEach((v) => both(v).forEach((p) => { const twig = p.slice(1, -1).map((q, i) => `M${n(q[0])} ${n(q[1])}l${i % 2 ? 17 : -16} 13l${i % 2 ? 6 : -9} 12`).join(""), d = smooth(p, true); o.push(line(d + twig, "#0c131b", 4.4, 'opacity=".7"'), line(twig, "#8fabc0", 1.6), line(d, "#a9c3d5", 2.6), line(d, "#f4fbff", 1), p.filter((_, i) => i % 2).map((q) => c.glow(q[0], q[1], 16, "#e8f8ff", 0.8) + fill(`M${n(q[0])} ${n(q[1] - 7)}l1.6 5.4l5.4 1.6l-5.4 1.6l-1.6 5.4l-1.6 -5.4l-5.4 -1.6l5.4 -1.6Z`, "#fff")).join("")); }));
+      /* entrada escorada */
+      o.push(c.glow(600, 330, 160, "#ffb860", 0.62), shape("M500 404V262L528 226H672L700 262V404Z", c.lin(["#05070a", "#171008"]), INK, 3), K.ell(600, 372, 64, 40, c.rad(["#ffcf80@0.8", "#ff9a3c@0.2", "#ff9a3c@0"])), [0, 1].map((i) => { const k = i * 24; return line(`M${518 + k} 404V${268 - i * 2}M${682 - k} 404V${268 - i * 2}M${506 + k} ${266 + i * 4}H${694 - k}`, INK, 20 - i * 6) + line(`M${516 + k} 404V${268 - i * 2}M${680 - k} 404V${268 - i * 2}M${506 + k} ${264 + i * 4}H${694 - k}`, i ? "#5a3d28" : "#8d6442", 12 - i * 4); }).join(""), line("M518 300L548 268M682 300L652 268", INK, 12), line("M518 300L548 268M682 300L652 268", "#7a5538", 6.6), fill("M494 262Q520 244 552 250Q600 238 650 250Q686 246 706 262Q690 270 660 264Q600 256 548 264Q516 272 494 262Z", "#f5fbff"));
+      { let d = ""; for (let i = 0; i < 17; i++) { const x = 504 + i * 12, l = 10 + R() * 26; d += `M${n(x - 4)} 264L${n(x)} ${n(264 + l)}L${n(x + 4)} 264Z`; } o.push(shape(d, c.lin(["#ffffff", ice]), "#4a7f9c", 1)); }
+      o.push(line("M600 270V292", INK, 3), c.glow(600, 304, 70, "#ffc46a", 0.95), shape("M590 292H610L613 316H587Z", c.lin(["#fff6d8", "#ffb84a"]), INK, 2.4));
+      o.push(K.rect(0, 398, W, 142, c.lin(["#d5e8f3", "#7fa0b8", "#2a3d50"])), fill("M0 410Q160 384 320 404T600 400T900 406T1200 394V430Q900 418 600 428T0 430Z", "#f4fbff"), line("M572 404L430 545M628 404L770 545", INK, 10), line("M572 404L430 545M628 404L770 545", "#7a8ea0", 5.6)); { let d = "", y = 412, h = 3; while (y < 545) { const w = 48 + (y - 400) * 1.36; d += `M${n(600 - w)} ${n(y)}H${n(600 + w)}V${n(y + h)}H${n(600 - w)}Z`; y += h * 3.6; h *= 1.3; } o.push(fill(d, "#4a3526", 'opacity=".75"')); }
+      /* vagonete com minério */
+      o.push(K.ell(266, 452, 96, 12, "#1c2c3c", 'opacity=".5"'), [[222, 386, 26], [254, 374, 32], [290, 382, 28]].map((k) => shape(`M${k[0] - k[2]} 402L${k[0] - k[2] * 0.4} ${k[1]}L${k[0] + k[2] * 0.4} ${k[1] - 6}L${k[0] + k[2]} 402Z`, c.lin(["#ffffff", "#b5cbdc", "#5b7288"], "d"), INK, 2.2)).join(""), shape("M186 398H346L328 440H204Z", c.lin(["#7d8794", "#444c57", "#1d2229"], "d"), INK, 3), line("M190 408H342M226 400L236 438M306 400L296 438", "#c3ccd6", 2, 'opacity=".6"'), [228, 304].map((x) => K.ell(x, 446, 13, 13, c.rad(["#9aa5b2", "#2b3038"]), `stroke="${INK}" stroke-width="3"`)).join(""));
+      const crystal = (x, y, s) => c.glow(x, y - 40 * s, 80 * s, ice, 0.55) + [[-26, 58, -22], [22, 66, 20], [-6, 100, -4], [10, 74, 9], [-40, 34, -38], [38, 38, 36]].map((k) => `<g transform="translate(${n(x + k[0] * s)} ${y}) rotate(${k[2]}) scale(${s})">` + shape(`M-11 4V${-k[1] * 0.7}L0 ${-k[1]}L11 ${-k[1] * 0.7}V4Z`, c.lin(["#ffffff", ice, "#3f8fb8"], "h"), "#123a52", 2) + fill(`M-11 4V${-k[1] * 0.7}L0 ${-k[1]}V4Z`, "#fff", 'opacity=".4"') + "</g>").join("");
+      o.push(crystal(424, 420, 0.72), crystal(806, 424, 0.86), crystal(972, 456, 1.24), crystal(84, 476, 1.3), crystal(1146, 492, 1.4), K.haze(372, 70, "#ffffff", 0.32), K.pools("#ffffff", 0.36), fill("M0 540V494Q90 476 190 506T360 540ZM1200 540V500Q1090 484 1000 512T850 540Z", "#eaf6ff", 'opacity=".85"'), K.corners("#0a131c"));
+      return K.done(o, "snow", "linear-gradient(180deg,#27435c,#2a3d50)");
+    },
+
+    /* Navios negros sem tripulação sob a lua carmesim. */
+    harbor() {
+      const K = Kit("harbor5"), { c, R } = K, red = "#ff6a6a", o = [];
+      o.push(K.sky(["#14060f", "#3f1022", "#8a2736", "#d15a4e"]), K.stars(36, 130, "#ffd9d4"), K.moon(600, 170, 92, "#ff9a86", "#8a1f2c"), K.cloud(420, 150, 520, 44, "#2c0c19", "#ff9c8c", 0.8), K.cloud(850, 206, 520, 38, "#2c0c19", "#ff9c8c", 0.8), K.cloud(180, 70, 460, 46, "#1f0a15", "#d9606a", 0.7), K.cloud(1040, 84, 460, 44, "#1f0a15", "#d9606a", 0.7));
+      o.push(K.rect(0, 300, W, 150, c.lin(["#a63a3f", "#5a1a29", "#210a14"]))); { let a = "", b = ""; for (let i = 0; i < 90; i++) { const y = 304 + Math.pow(R(), 0.8) * 130, z = 6 + (y - 300) * 0.42, x = R() * W; const d = `M${n(x - z)} ${n(y)}Q${n(x)} ${n(y - 3)} ${n(x + z)} ${n(y)}`; Math.abs(x - 600) < 60 + (y - 300) * 0.9 ? (a += d) : (b += d); } o.push(line(a, "#ffd0b8", 2.6, 'opacity=".85"'), line(b, "#e06a68", 1.8, 'opacity=".5"')); }
+      /* farol */
+      o.push(fill("M176 120L620 20V170L176 136Z", c.lin(["#ffe9b8@0.5", "#ffe9b8@0"], "h")), K.rock(172, 330, 190, 58, ["#12070d", "#3a1a24", "#7a3e44"], red), shape("M146 300L158 146H194L206 300Z", c.lin(["#d8b8ac", "#8d5a5a", "#3a1c24"], "h"), INK, 3), fill("M153 210H199L202 244H150ZM157 160H195L197 184H155Z", "#8b1f30", 'opacity=".85"'), shape("M152 146V122H200V146Z", c.lin(["#fff3cf", "#ffc65e"]), INK, 2.6), c.glow(176, 132, 90, "#ffdf9a", 0.95), shape("M146 122L176 92L206 122Z", c.lin(["#6d2630", "#2b0e15"]), INK, 2.6), line("M146 148H206M164 122V146M188 122V146", INK, 3));
+      /* navio fantasma */
+      const hull = "M752 300Q770 352 808 362H1064Q1110 348 1132 286L1088 300L1076 280H1018L1008 304H846L832 292Z";
+      o.push(K.ell(940, 364, 210, 12, "#14060d", 'opacity=".7"'), line("M846 304V96M940 304V60M1030 284V110", INK, 9), line("M844 304V96M938 304V60M1028 284V110", "#5b3a3a", 3.6), line("M770 308L682 264", INK, 7), line("M770 306L684 263", "#6d4444", 2.8), line("M684 264L846 100M684 264L846 190", INK, 1.5), [[846, 112, 52, 66], [846, 186, 66, 84], [940, 78, 58, 74], [940, 160, 80, 104], [1030, 126, 46, 60], [1030, 194, 56, 66]].map((k, i) => { const [x, y, w, h] = k; return line(`M${x - w} ${y}H${x + w}`, INK, 6) + shape(`M${x - w + 4} ${y}Q${x - w * 0.6} ${y + h * 0.5} ${x - w} ${y + h}L${x - w * 0.5} ${y + h - 12}L${x - w * 0.26} ${y + h + 5}L${x + w * 0.1} ${y + h - 16}L${x + w * 0.4} ${y + h + 2}L${x + w * 0.66} ${y + h - 13}L${x + w} ${y + h - 2}Q${x + w * 0.76} ${y + h * 0.5} ${x + w - 4} ${y}Z`, c.lin(["#5a2836", "#2a101b", "#13070d"]), INK, 2.4) + (i === 3 ? fill(`M${x - 18} ${y + 46}Q${x} ${y + 26} ${x + 18} ${y + 46}L${x + 12} ${y + 64}H${x - 12}Z`, "#d9a89a", 'opacity=".75"') + fill(`M${x - 11} ${y + 46}h7v7h-7ZM${x + 4} ${y + 46}h7v7h-7Z`, "#13070d") : ""); }).join(""), shape(hull, c.lin(["#4a2630", "#23101a", "#0d060a"]), INK, 3.2), line("M776 316Q940 334 1112 312M790 338Q940 352 1096 336", "#8a4a4a", 2, 'opacity=".6"'), [848, 890, 932, 974, 1016].map((x) => c.glow(x, 326, 18, "#7dffd0", 0.8) + shape(`M${x - 6} 320h12v11h-12Z`, "#c9fff0", INK, 1.8)).join(""), line("M846 98L752 300M940 64L846 200M940 64L1030 180M1030 112L1130 288", INK, 1.6));
+      /* píer */
+      o.push(shape("M300 412H900L1330 548H-130Z", c.lin(["#7a4a3c", "#46271f", "#1a0d0b"]), INK, 3)); { let d = "", y = 418, h = 5; while (y < 545) { d += `M${n(300 - (y - 412) * 3.16)} ${n(y)}H${n(900 + (y - 412) * 3.16)}`; y += h; h *= 1.3; } let e = ""; for (let i = 0; i < 26; i++) { const y0 = 416 + R() * 100, x = 600 + (R() - 0.5) * (600 + (y0 - 412) * 5); e += `M${n(x)} ${n(y0)}l${n((x - 600) * 0.05)} ${n(6 + (y0 - 412) * 0.12)}`; } o.push(line(d, INK, 2.6, 'opacity=".75"'), line(d.replace(/(\d)H/g, "$1H"), "#c98a6a", 0.9, 'opacity=".4" transform="translate(0 2.4)"'), line(e, INK, 2, 'opacity=".6"')); }
+      const post = (x, y, s) => shape(`M${x - 13 * s} ${y}V${y - 74 * s}H${x + 13 * s}V${y}Z`, c.lin(["#8f5a46", "#4c2a20", "#1c0e0a"], "h"), INK, 2.8) + K.ell(x, y - 74 * s, 13 * s, 5 * s, "#a87058", `stroke="${INK}" stroke-width="2.4"`) + line(`M${x - 14 * s} ${y - 50 * s}h${28 * s}M${x - 14 * s} ${y - 43 * s}h${28 * s}`, "#d9b98c", 4 * s), chain = (a, b, sag) => { const d = `M${a[0]} ${a[1]}Q${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2 + sag} ${b[0]} ${b[1]}`; return line(d, INK, 8) + line(d, "#a79a98", 4.6, 'stroke-dasharray="9 4"'); };
+      o.push(chain([330, 372], [186, 402], 40), chain([870, 372], [1014, 402], 40), chain([186, 402], [30, 444], 44), chain([1014, 402], [1170, 444], 44), post(330, 426, 0.8), post(870, 426, 0.8), post(186, 466, 1.1), post(1014, 466, 1.1), post(30, 524, 1.5), post(1170, 524, 1.5));
+      const coffin = (x, y, s, r) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">` + shape("M-70 -12L-42 -30H52L74 -12L52 8H-42Z", c.lin(["#8a5340", "#4f2a20"]), INK, 2.6) + shape("M-70 -12L-42 8H52L74 -12V8L52 30H-42L-70 8Z", c.lin(["#4f2a20", "#1f0f0b"]), INK, 2.6) + line("M-20 -11H26M0 -22V2", "#e0b06a", 4) + "</g>";
+      o.push(coffin(286, 446, 0.92, -4), coffin(942, 452, 0.98, 6), [[402, 440, 0.8], [1086, 476, 1.1]].map((k) => shape(smooth([[k[0] - 20 * k[2], k[1] - 52 * k[2]], [k[0] + 20 * k[2], k[1] - 52 * k[2]], [k[0] + 27 * k[2], k[1] - 26 * k[2]], [k[0] + 20 * k[2], k[1]], [k[0] - 20 * k[2], k[1]], [k[0] - 27 * k[2], k[1] - 26 * k[2]]]), c.lin(["#9c6248", "#54301f", "#21110b"], "h"), INK, 2.6) + line(`M${k[0] - 24 * k[2]} ${k[1] - 40 * k[2]}q${24 * k[2]} 8 ${48 * k[2]} 0M${k[0] - 24 * k[2]} ${k[1] - 13 * k[2]}q${24 * k[2]} 8 ${48 * k[2]} 0`, "#6f6a70", 4.6 * k[2])).join(""), K.haze(290, 60, "#ffb09a", 0.3), K.pools(red, 0.32), K.corners("#0c0408"));
+      return K.done(o, "rain", "linear-gradient(180deg,#8a2736,#1a0d0b)");
+    },
+
+    /* A lua fraturada sobre as feras ancestrais adormecidas. */
+    mountains() {
+      const K = Kit("peaks3"), { c, R } = K, b = "#bcd8ff", o = [];
+      o.push(K.sky(["#070b18", "#152446", "#31538c", "#6f97c8"]), K.stars(110, 260), (() => { const fa = c.lin(["#7dffd8@0", "#7dffd8@0.16", "#8dffe0@0.42", "#8fd0ff@0"]), fb = c.lin(["#b28fff@0", "#a9a0ff@0.14", "#8fd0ff@0.34", "#8fd0ff@0"]); let s = ""; for (let i = 0; i < 88; i++) { const x = i * 14 - 10, y = 150 + Math.sin(i * 0.13) * 44 + Math.sin(i * 0.31) * 14, h = 110 + Math.sin(i * 0.7) * 26 + R() * 34; s += K.rect(x, y - h, 15, h, fa); if (i % 2) s += K.rect(x + 4, y + 46 + Math.cos(i * 0.17) * 30 - h * 0.8, 22, h * 0.8, fb); } return s; })());
+      /* lua partida */
+      o.push(c.glow(600, 142, 300, b, 0.55), c.glow(600, 142, 170, "#ffffff", 0.4));
+      const M = c.rad(["#ffffff", "#dfeaff", "#8fa9d8"], 0.4, 0.36, 0.75);
+      o.push(shape("M580 44L596 92L576 128L604 168L584 208L592 238A98 98 0 1 1 580 44Z", M, "#4a659c", 2), `<g transform="translate(16 7) rotate(5 640 140)">${shape("M598 44A98 98 0 0 1 688 104L650 126L668 158L632 172L612 236L604 208L624 168L596 128L616 92Z", M, "#4a659c", 2)}${shape("M694 116A98 98 0 0 1 690 178L664 156L660 128Z", M, "#4a659c", 2)}${shape("M684 192A98 98 0 0 1 626 237L642 180L668 172Z", M, "#4a659c", 2)}</g>`, fill([[540, 110, 16], [556, 170, 22], [530, 196, 9], [662, 88, 11], [644, 206, 10]].map((k) => K.oval(k[0], k[1], k[2], k[2] * 0.92)).join(""), "#8fa9d8", 'opacity=".5"'), [[724, 74, 8], [742, 110, 5], [718, 206, 7], [752, 160, 10], [738, 238, 4], [772, 128, 4], [700, 40, 5]].map((k) => shape(`M${k[0]} ${k[1] - k[2]}l${k[2]} ${k[2] * 0.7}l${-k[2] * 0.4} ${k[2]}l${-k[2] * 1.2} ${-k[2] * 0.3}Z`, "#dfeaff", "#4a659c", 1.4)).join(""));
+      const peak = (x, y, w, h, cols, seedOff) => { const top = [x, y - h], l = [x - w / 2, y], r = [x + w / 2, y], m = [x + w * 0.06, y - h * 0.42]; return fill(poly([l, top, m, [x - w * 0.02, y]]), c.lin([cols[2], cols[1]])) + fill(poly([top, r, [x - w * 0.02, y], m]), c.lin([cols[1], cols[0]])) + fill(poly([top, [x - w * 0.15, y - h * 0.7], [x - w * 0.09, y - h * 0.66], [x - w * 0.12, y - h * 0.52], [x - w * 0.03, y - h * 0.6], [x + w * 0.02, y - h * 0.46], [x + w * 0.05, y - h * 0.62], [x + w * 0.12, y - h * 0.56], [x + w * 0.13, y - h * 0.72]]), "#f4f9ff", 'opacity=".95"') + fill(poly([top, [x + w * 0.02, y - h * 0.46], [x + w * 0.05, y - h * 0.62], [x + w * 0.12, y - h * 0.56], [x + w * 0.13, y - h * 0.72]]), "#7f9ed0", 'opacity=".6"') + line(poly([l, top, r], true), INK, 1.6, 'opacity=".5"'); };
+      o.push(`<g opacity=".7">${[[100, 372, 330, 200], [330, 372, 300, 160], [860, 372, 320, 176], [1090, 372, 360, 220]].map((p) => peak(p[0], p[1], p[2], p[3], ["#26406e", "#416397", "#7fa3d6"])).join("")}</g>`, K.haze(230, 130, "#a9c8f5", 0.32), [[10, 404, 420, 250], [236, 404, 340, 178], [980, 404, 360, 190], [1196, 404, 430, 262]].map((p) => peak(p[0], p[1], p[2], p[3], ["#142444", "#2a4470", "#5b7fb8"])).join(""));
+      o.push(K.rect(0, 392, W, 148, c.lin(["#c6d9f2", "#7f9fca", "#2b4270"])), fill("M0 402Q180 374 360 396T640 392T930 398T1200 386V424Q900 410 600 420T0 424Z", "#f5f9ff"));
+      /* crânio da fera primordial */
+      o.push(K.ell(600, 408, 150, 16, "#1a2b4c", 'opacity=".45"'), shape(smooth([[486, 404], [492, 346], [530, 304], [600, 290], [670, 304], [708, 346], [714, 404], [676, 396], [660, 408], [540, 408], [524, 396]]), c.lin(["#ffffff", "#c6cfe2", "#6d7ea6"]), INK, 3.2), fill("M520 368Q532 336 566 350Q576 376 556 390Q528 392 520 368ZM680 368Q668 336 634 350Q624 376 644 390Q672 392 680 368ZM588 392L600 366L612 392L600 400Z", "#0a1224"), c.glow(546, 370, 34, "#7fd0ff", 0.95), c.glow(654, 370, 34, "#7fd0ff", 0.95), K.ell(546, 370, 6, 6, "#eafaff"), K.ell(654, 370, 6, 6, "#eafaff"), [546, 568, 590, 612, 634, 656].map((x, i) => shape(`M${x - 9} 404L${x} ${430 + (i % 5 === 0 ? 20 : 4)}L${x + 9} 404Z`, c.lin(["#ffffff", "#a9b6d2"]), INK, 2)).join(""), line("M600 292V340M560 302Q566 322 554 338M640 302Q634 322 646 338M508 340L528 330M692 340L672 330", "#5a6b94", 2, 'opacity=".7"'), [-1, 1].map((s) => shape(`M${600 + s * 92} 330C${600 + s * 150} 300 ${600 + s * 170} 250 ${600 + s * 146} 196C${600 + s * 204} 250 ${600 + s * 200} 330 ${600 + s * 112} 372Z`, c.lin(["#ffffff", "#aab6cf", "#5b6a8c"]), INK, 3) + line(`M${600 + s * 126} 318L${600 + s * 142} 334M${600 + s * 150} 284L${600 + s * 170} 296M${600 + s * 158} 248L${600 + s * 178} 254`, "#4a5a80", 2.2)).join(""), fill("M452 430Q480 408 520 420Q560 414 600 422Q650 412 690 420Q726 408 750 430Q700 458 600 458T452 430Z", c.lin(["#ffffff", "#cfe0f6"])), fill("M470 404Q486 392 506 402Q500 416 474 414ZM694 402Q714 392 730 404Q726 416 700 414Z", "#ffffff"));
+      const menhir = (x, y, s, f) => K.ell(x, y, 34 * s, 7 * s, "#1a2b4c", 'opacity=".5"') + shape(poly([[x - 24 * s, y], [x - 20 * s, y - 100 * s], [x - 4 * s, y - 128 * s], [x + 18 * s, y - 112 * s], [x + 25 * s, y]]), c.lin(["#8fa3c6", "#46597f", "#1a2645"], "d"), INK, 2.8) + fill(poly([[x - 20 * s, y - 98 * s], [x - 4 * s, y - 128 * s], [x + 18 * s, y - 112 * s], [x + 8 * s, y - 104 * s], [x - 6 * s, y - 108 * s]]), "#f4f9ff") + c.glow(x, y - 58 * s, 50 * s, "#7fd0ff", 0.55) + line(f ? `M${x} ${y - 84 * s}v${40 * s}m${-10 * s} ${-28 * s}l${20 * s} ${12 * s}m${-20 * s} ${4 * s}l${10 * s} ${12 * s}` : `M${x - 8 * s} ${y - 82 * s}l${16 * s} ${14 * s}l${-16 * s} ${14 * s}l${16 * s} ${14 * s}`, "#d6f3ff", 3.4 * s);
+      o.push(menhir(394, 424, 0.82, 1), menhir(806, 424, 0.82, 0), menhir(238, 454, 1.12, 0), menhir(962, 454, 1.12, 1), menhir(64, 506, 1.5, 1), menhir(1136, 506, 1.5, 0), K.pools("#ffffff", 0.36), fill("M0 540V508Q120 488 250 516T420 540ZM1200 540V508Q1080 488 950 516T780 540Z", "#eaf3ff", 'opacity=".8"'), K.corners("#060b18"));
+      return K.done(o, "snow", "linear-gradient(180deg,#152446,#2b4270)");
+    },
+
+    /* A corte ensaia para uma plateia de fantasmas. */
+    capital() {
+      const K = Kit("capital8"), { c, R } = K, v = "#c79bff", gold = ["#5a3a10", "#c9943f", "#ffe3a0"], st = ["#1b1426", "#463659", "#83709c"], o = [];
+      o.push(K.rect(0, 0, W, H, c.lin(["#120c1c", "#2a1d3d", "#4a3463", "#1a1226"])));
+      /* rosácea e luz */
+      o.push(c.glow(600, 142, 260, v, 0.6), shape("M470 380V150Q600 -36 730 150V380Z", c.lin(["#2a1c3c", "#150d20"]), INK, 3), K.ell(600, 146, 96, 96, c.rad(["#ffffff", "#e2c6ff", "#9a5fd8", "#3c1f63"]), `stroke="${gold[1]}" stroke-width="6"`)); { let d = "", e = ""; for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; d += `M${n(600 + Math.cos(a) * 26)} ${n(146 + Math.sin(a) * 26)}L${n(600 + Math.cos(a) * 94)} ${n(146 + Math.sin(a) * 94)}`; e += K.oval(600 + Math.cos(a + 0.26) * 70, 146 + Math.sin(a + 0.26) * 70, 15, 15); } o.push(fill(e, "#ff9ad0", 'opacity=".55"'), line(d + K.oval(600, 146, 50, 50), "#1c1029", 5), K.ell(600, 146, 25, 25, c.rad(["#0a0610", "#1c1029"]), `stroke="${gold[2]}" stroke-width="3"`)); }
+      o.push(fill("M520 200L300 540H900L680 200Z", c.lin([v + "@0.34", v + "@0"])));
+      /* arcadas com a plateia fantasma */
+      [-1, 1].forEach((s) => { [[470, 1], [330, 0.98], [184, 1], [30, 1]].slice(0, 4).forEach((k, i) => { const x = 600 + s * (600 - k[0]); if (i < 3) { const m = 600 + s * (600 - (k[0] + [[470, 330], [330, 184], [184, 30]][i][1]) / 2); o.push(shape(`M${m - 52} 384V222Q${m} 150 ${m + 52} 222V384Z`, c.lin(["#0b0713", "#241636"]), INK, 2.6), c.glow(m, 300, 70, v, 0.32), [-24, 6, 30].map((d, j) => fill(smooth([[m + d - 13, 384], [m + d - 12, 332], [m + d - 7, 318], [m + d, 300 - j * 5], [m + d + 7, 318], [m + d + 12, 332], [m + d + 13, 384]]), "#d9c2ff", `opacity="${n(0.24 + j * 0.08)}"`) + K.ell(m + d - 3, 316 - j * 5, 1.7, 2.2, "#fff") + K.ell(m + d + 3, 316 - j * 5, 1.7, 2.2, "#fff")).join(""), line(`M${m - 52} 222Q${m} 150 ${m + 52} 222`, gold[1], 3.4), shape(`M${m - 66} 392V356H${m + 66}V392Z`, c.lin([st[1], st[0]]), INK, 2.4), line(Array.from({ length: 7 }, (_, j) => `M${m - 54 + j * 18} 360V390`).join(""), st[2], 5)); } }); });
+      [470, 330, 184, 30].forEach((k) => [-1, 1].forEach((s) => { const x = 600 + s * (600 - k); o.push(shape(`M${x - 17} 396V96H${x + 17}V396Z`, c.lin([lighter(st[2], 0.15), st[1], st[0]], "h"), INK, 2.8), line(`M${x - 6} 102V390M${x + 4} 102V390`, st[0], 2, 'opacity=".6"'), shape(`M${x - 25} 96L${x - 19} 76H${x + 19}L${x + 25} 96Z`, c.lin([gold[2], gold[1], gold[0]]), INK, 2.4), shape(`M${x - 25} 406V390H${x + 25}V406Z`, c.lin([st[2], st[0]]), INK, 2.4)); }));
+      [[400, 0], [800, 1], [258, 1], [942, 0]].forEach((k) => { const x = k[0]; o.push(shape(`M${x - 24} 62H${x + 24}V204L${x} 226L${x - 24} 204Z`, c.lin(["#8d54c4", "#4c2478", "#251040"]), INK, 2.6), line(`M${x - 18} 66V200L${x} 217L${x + 18} 200V66`, gold[1], 2), line(`M${x - 12} 132L${x - 13} 116L${x - 5} 124L${x} 112L${x + 5} 124L${x + 13} 116L${x + 12} 132Z`, gold[2], 2.6)); });
+      /* trono vazio */
+      o.push(K.checker(330, 396, 16, "#6a5583", "#2a1d3a"), K.rect(0, 390, W, 150, c.lin(["#120b1c@0.5", "#120b1c@0.05", "#0a0610@0.5"])), shape("M480 414L500 392H700L720 414Z", c.lin([st[2], st[1]]), INK, 2.8), shape("M462 434L480 414H720L738 434Z", c.lin([lighter(st[2], 0.1), st[1]]), INK, 2.8), shape("M572 392H628L676 540H524Z", c.lin(["#a02a58", "#5a1036", "#2a0719"]), INK, 2.4), line("M578 394L534 540M622 394L666 540", gold[1], 2.6));
+      o.push(shape("M548 394V268L560 222L578 246L600 196L622 246L640 222L652 268V394Z", c.lin([gold[2], gold[1], gold[0]], "d"), INK, 3.2), shape("M562 380V280Q600 236 638 280V380Z", c.lin(["#a02a58", "#4c0d2e"]), INK, 2.6), line("M576 300L624 350M624 300L576 350M562 324L600 286L638 324L600 362Z", "#e06a98", 1.6, 'opacity=".6"'), shape("M540 394V346H562V394ZM638 394V346H660V394Z", c.lin([gold[2], gold[0]]), INK, 2.6), shape("M556 380H644V396H556Z", c.lin(["#c43a70", "#6a1540"]), INK, 2.4), c.glow(600, 210, 44, v, 0.8), shape("M600 200L608 212L600 226L592 212Z", c.lin(["#ffffff", v]), INK, 1.8));
+      const stand = (x, y, s) => line(`M${x} ${y}V${y - 118 * s}M${x - 34 * s} ${y - 106 * s}Q${x - 34 * s} ${y - 82 * s} ${x} ${y - 84 * s}Q${x + 34 * s} ${y - 82 * s} ${x + 34 * s} ${y - 106 * s}M${x - 17 * s} ${y}L${x} ${y - 14 * s}L${x + 17 * s} ${y}`, INK, 9 * s) + line(`M${x} ${y}V${y - 118 * s}M${x - 34 * s} ${y - 106 * s}Q${x - 34 * s} ${y - 82 * s} ${x} ${y - 84 * s}Q${x + 34 * s} ${y - 82 * s} ${x + 34 * s} ${y - 106 * s}M${x - 17 * s} ${y}L${x} ${y - 14 * s}L${x + 17 * s} ${y}`, gold[1], 4.6 * s) + [[-34, 106], [0, 118], [34, 106]].map((k) => { const p = [x + k[0] * s, y - k[1] * s]; return fill(`M${n(p[0] - 4 * s)} ${n(p[1])}v${n(-18 * s)}h${n(8 * s)}v${n(18 * s)}Z`, "#f0e6d8") + c.glow(p[0], p[1] - 27 * s, 34 * s, "#c9a0ff", 0.8) + fill(`M${n(p[0])} ${n(p[1] - 38 * s)}q${n(6 * s)} ${n(11 * s)} 0 ${n(19 * s)}q${n(-6 * s)} ${n(-8 * s)} 0 ${n(-19 * s)}Z`, "#f6ecff"); }).join("");
+      o.push(stand(500, 432, 0.8), stand(700, 432, 0.8), stand(216, 470, 1.2), stand(984, 470, 1.2), K.pools(v, 0.36), K.corners("#07040c"));
+      return K.done(o, "mist", "linear-gradient(180deg,#2a1d3d,#120b1c)");
+    },
+
+    /* A realidade se dobra ao redor da ferida. */
+    rift() {
+      const K = Kit("rift6"), { c, R } = K, p = "#d27aff", o = [], rk = ["#120a1f", "#3b2360", "#7a52b0"];
+      o.push(K.sky(["#06030e", "#1c0c36", "#4a1c74", "#7a2f8c"]), K.stars(120, 400, "#f0d9ff"), c.glow(300, 160, 320, "#3f6bff", 0.24), c.glow(930, 200, 340, "#ff4aa8", 0.26));
+      for (let i = 0; i < 7; i++) o.push(line(`M600 190C${n(600 + Math.cos(i * 0.9) * 200)} ${n(190 + Math.sin(i * 0.9) * 130)} ${n(600 + Math.cos(i * 0.9 + 0.8) * 420)} ${n(190 + Math.sin(i * 0.9 + 0.8) * 210)} ${n(600 + Math.cos(i * 0.9 + 1.4) * 720)} ${n(190 + Math.sin(i * 0.9 + 1.4) * 330)}`, i % 2 ? "#ff9ae8" : "#9a6bff", 9 - i * 0.7, 'opacity=".16"'));
+      /* a Fenda com um olho dentro */
+      o.push(c.glow(600, 188, 300, p, 0.75), shape("M600 -10L622 58L604 98L650 150L668 196L640 246L616 284L626 330L600 392L584 336L592 288L556 244L534 192L556 146L598 100L582 56Z", c.lin(["#ffffff", "#f0b8ff", "#9a3fe0", "#4a127d"]), "#2a0a4a", 4), shape("M600 40L610 82L596 112L632 156L646 194L622 236L602 270L608 320L600 356L596 318L588 270L572 236L554 194L570 152L590 108L590 78Z", c.lin(["#1a0533", "#0a0216", "#1a0533"]), "#ffd6ff", 2), shape("M552 194Q600 136 648 194Q600 250 552 194Z", c.lin(["#fff4d6", "#ffcf73", "#c25a1c"]), "#1c0a04", 3), K.ell(600, 193, 22, 24, c.rad(["#ff9d5c", "#c22a3c", "#3a0618"]), 'stroke="#1c0410" stroke-width="2"'), K.ell(600, 193, 5, 20, "#07030a"), K.ell(592, 183, 4, 4, "#fff"));
+      ["M622 58L700 34L742 60", "M650 150L744 122L800 150L872 128", "M640 246L720 268L768 250", "M582 56L506 40L470 66", "M556 146L462 124L402 152L330 126", "M556 244L480 272L432 250"].forEach((d) => o.push(line(d, p, 9, 'opacity=".3"'), line(d, "#ffe6ff", 2.6)));
+      const isle = (x, y, w, s) => c.glow(x, y + w * 0.3, w * 0.7, p, 0.22) + shape(poly([[x - w / 2, y], [x - w * 0.38, y - 12 * s], [x - w * 0.1, y - 17 * s], [x + w * 0.24, y - 12 * s], [x + w / 2, y], [x + w * 0.3, y + w * 0.2], [x + w * 0.12, y + w * 0.32], [x + w * 0.02, y + w * 0.56], [x - w * 0.12, y + w * 0.3], [x - w * 0.32, y + w * 0.18]]), c.lin([rk[2], rk[1], rk[0]]), INK, 2.6) + line(poly([[x - w * 0.1, y - 16 * s], [x - w * 0.04, y + w * 0.12], [x + w * 0.02, y + w * 0.54]], true), INK, 1.8, 'opacity=".5"') + line(poly([[x - w / 2, y], [x - w * 0.38, y - 12 * s], [x - w * 0.1, y - 17 * s], [x + w * 0.24, y - 12 * s], [x + w / 2, y]], true), "#e6b8ff", 1.8, 'opacity=".7"');
+      o.push(isle(170, 262, 190, 1), isle(1036, 250, 200, 1), isle(372, 214, 96, 0.7), isle(836, 226, 92, 0.7), isle(60, 130, 90, 0.6), isle(1150, 120, 100, 0.6));
+      /* ruínas flutuantes */
+      o.push([[130, 250], [1000, 238]].map((k) => [0, 34, 68].map((d, i) => shape(`M${k[0] + d - 8} ${k[1]}V${k[1] - [84, 60, 96][i]}h16V${k[1]}Z`, c.lin([rk[2], rk[1], rk[0]], "h"), INK, 2.2) + shape(`M${k[0] + d - 12} ${k[1] - [84, 60, 96][i]}h24v-8h-24Z`, rk[2], INK, 2)).join("") + shape(`M${k[0] + 52} ${k[1] - 104}L${k[0] - 12} ${k[1] - 122}l6 -13L${k[0] + 58} ${k[1] - 116}Z`, c.lin([rk[2], rk[1]]), INK, 2)).join(""));
+      for (let i = 0; i < 22; i++) { const x = R() * W, y = 30 + R() * 300, z = 4 + R() * 12; if (Math.abs(x - 600) < 90) continue; o.push(shape(`M${n(x)} ${n(y - z)}L${n(x + z * 0.7)} ${n(y - z * 0.1)}L${n(x + z * 0.1)} ${n(y + z * 0.9)}L${n(x - z * 0.7)} ${n(y + z * 0.2)}Z`, c.lin([rk[2], rk[0]]), INK, 1.4)); }
+      /* tentáculos */
+      const arm = (pts, w) => { const d = smooth(pts, true); return line(d, INK, w + 6) + line(d, "#4a1c6e", w) + line(d, "#a55cd6", w * 0.3, 'opacity=".55"') + line(d, "#ffd0f6", w * 0.24, 'stroke-dasharray="1 15" opacity=".8" transform="translate(4 3)"'); };
+      o.push(arm([[330, 420], [286, 340], [318, 270], [270, 214], [300, 168], [340, 182]], 20), arm([[872, 420], [920, 344], [886, 280], [934, 226], [900, 180], [862, 196]], 20), arm([[430, 410], [412, 360], [444, 318], [424, 282]], 12), arm([[770, 410], [790, 362], [758, 320], [780, 284]], 12));
+      o.push(shape(poly([[-10, 404], [70, 392], [150, 400], [260, 388], [380, 398], [500, 390], [600, 398], [720, 389], [840, 399], [960, 388], [1080, 399], [1210, 392], [1210, 550], [-10, 550]]), c.lin([rk[2], rk[1], "#0b0515"]), INK, 3)); { const cracks = ["M600 398L584 424L616 446L590 476L624 506L604 545", "M584 424L520 436L470 424L396 446L330 436", "M616 446L690 452L742 438L818 458L884 446", "M590 476L510 490L452 520L380 526", "M624 506L712 500L772 524L852 520", "M396 446L352 482L268 494", "M818 458L866 490L948 500", "M330 436L240 424L150 446L60 436", "M884 446L980 430L1070 448L1160 436"]; o.push(line(cracks.join(""), p, 13, 'opacity=".26"'), line(cracks.join(""), INK, 7), line(cracks.join(""), "#f3b6ff", 3.4), line(cracks.join(""), "#ffffff", 1.2)); }
+      const crystal = (x, y, s) => c.glow(x, y - 34 * s, 66 * s, p, 0.6) + [[-18, 48, -20], [14, 60, 16], [-2, 88, -3], [30, 34, 34]].map((k) => `<g transform="translate(${n(x + k[0] * s)} ${y}) rotate(${k[2]}) scale(${s})">` + shape(`M-10 4V${-k[1] * 0.7}L0 ${-k[1]}L10 ${-k[1] * 0.7}V4Z`, c.lin(["#ffffff", p, "#5a1f8c"], "h"), "#1c0633", 2) + "</g>").join("");
+      o.push(crystal(200, 432, 0.9), crystal(1010, 434, 0.95), crystal(66, 502, 1.5), crystal(1134, 504, 1.5), K.pools(p, 0.42), K.corners("#05020a"));
+      return K.done(o, "rift", "linear-gradient(180deg,#1c0c36,#0b0515)");
+    },
+
+    /* Coliseu das duas linhagens. */
+    arena() {
+      const K = Kit("arena1"), { c, R } = K, fire = "#ffa24a", st = ["#1f1519", "#5a4038", "#a5805f"], o = [];
+      o.push(K.sky(["#0c0811", "#2a1826", "#5e2f34", "#8c4a3a"]), K.stars(50, 110, "#ffe6cf"), c.glow(600, 88, 170, "#ffcf7a", 0.6), K.ell(600, 88, 40, 40, "#07050a", 'stroke="#ffdf9a" stroke-width="5"')); { let d = ""; for (let i = 0; i < 24; i++) { const a = (i * Math.PI) / 12, r = i % 2 ? 56 : 66; d += `M${n(600 + Math.cos(a) * 48)} ${n(88 + Math.sin(a) * 48)}L${n(600 + Math.cos(a) * r)} ${n(88 + Math.sin(a) * r)}`; } o.push(line(d, "#ffdf9a", 2.6, 'opacity=".8"')); }
+      /* anel superior com arcos, depois a plateia */
+      const curve = (x, y, k) => y + Math.pow((x - 600) / 600, 2) * -k;
+      const band = (y0, y1, k, f) => { let a = "", b = ""; for (let x = -20; x <= 1220; x += 40) { a += `${a ? "L" : "M"}${x} ${n(curve(x, y0, k))}`; b = `L${x} ${n(curve(x, y1, k * 0.7))}` + b; } return shape(a + b + "Z", f, INK, 3); };
+      o.push(band(150, 250, 74, c.lin([st[2], st[1], st[0]]))); for (let i = 0; i < 19; i++) { const x = 24 + i * 64, y = curve(x, 176, 72); o.push(shape(`M${x - 20} ${n(y + 62)}V${n(y + 20)}Q${x} ${n(y - 10)} ${x + 20} ${n(y + 20)}V${n(y + 62)}Z`, c.lin(["#0b070b", "#35191a"]), INK, 2.4), line(`M${x - 20} ${n(y + 20)}Q${x} ${n(y - 10)} ${x + 20} ${n(y + 20)}`, "#e0b07a", 1.8, 'opacity=".6"')); if (i % 3 === 1) o.push(c.glow(x, y + 30, 36, fire, 0.75), fill(`M${x} ${n(y + 14)}q8 14 0 25q-8 -11 0 -25Z`, "#ffe3a6")); }
+      o.push(band(236, 330, 56, c.lin(["#3a2426", "#1c1014"]))); { let heads = ["", "", ""], eyes = ["", ""]; for (let r = 0; r < 4; r++) for (let x = (r % 2) * 11 - 10; x < 1210; x += 22) { const y = curve(x, 252 + r * 21, 54 - r * 3) + R() * 5, z = 8.4 + r * 0.9; heads[Math.floor(R() * 3)] += K.oval(x, y, z * 0.78, z) + `M${n(x - z * 1.5)} ${n(y + z * 2.6)}Q${n(x - z * 1.3)} ${n(y + z * 0.9)} ${n(x)} ${n(y + z * 0.9)}Q${n(x + z * 1.3)} ${n(y + z * 0.9)} ${n(x + z * 1.5)} ${n(y + z * 2.6)}Z`; if (R() > 0.45) eyes[x < 600 ? 0 : 1] += K.oval(x - 2.6, y - 1, 1.3, 1.3) + K.oval(x + 2.6, y - 1, 1.3, 1.3); } o.push(fill(heads[0], "#1b0f14"), fill(heads[1], "#2b191d"), fill(heads[2], "#120a0e"), fill(eyes[0], "#a9ccff"), fill(eyes[1], "#ff8a94")); }
+      o.push(band(326, 396, 34, c.lin([st[2], st[1], st[0]]))); { let d = ""; for (let i = 0; i < 26; i++) { const x = 10 + i * 48; d += `M${x} ${n(curve(x, 328, 33))}V${n(curve(x, 392, 23))}`; } o.push(line(d, INK, 2, 'opacity=".55"')); }
+      /* portão central e estandartes */
+      o.push(shape("M520 400V286L540 262H660L680 286V400Z", c.lin([lighter(st[2], 0.12), st[1], st[0]], "d"), INK, 3.2), shape("M546 400V318Q600 262 654 318V400Z", "#0a0608", INK, 3), c.glow(600, 376, 60, "#ff5a3a", 0.5), line("M560 400V306M574 400V294M588 400V288M602 400V286M616 400V288M630 400V295M644 400V307M548 330H652M546 356H654M546 382H654", INK, 6), line("M560 400V306M574 400V294M588 400V288M602 400V286M616 400V288M630 400V295M644 400V307M548 330H652M546 356H654M546 382H654", "#8a8d96", 2.8), shape("M578 270Q578 246 600 246Q622 246 622 270L616 286H584Z", c.lin(["#f7ecd2", "#a8916a"]), INK, 2.4), fill("M585 266h10v8h-10ZM605 266h10v8h-10Z", INK));
+      const flag = (x, y, col, m) => shape(`M${x - 25} ${y}H${x + 25}V${y + 104}L${x} ${y + 124}L${x - 25} ${y + 104}Z`, c.lin([lighter(col, 0.25), col, darker(col, 0.55)]), INK, 2.8) + line(`M${x - 19} ${y + 4}V${y + 100}L${x} ${y + 115}L${x + 19} ${y + 100}V${y + 4}`, "#ffdc9a", 2) + shape(`M${x - 31} ${y - 6}h62v8h-62Z`, c.lin(["#ffe3a0", "#8a5c1f"]), INK, 2) + (m ? fill(`M${x + 4} ${y + 32}A19 19 0 1 0 ${x + 15} ${y + 62}A15.4 15.4 0 0 1 ${x + 4} ${y + 32}Z`, "#eaf3ff") : fill(`M${x} ${y + 28}Q${x + 19} ${y + 52} ${x + 11} ${y + 65}Q${x} ${y + 76} ${x - 11} ${y + 65}Q${x - 19} ${y + 52} ${x} ${y + 28}Z`, "#ffd9dd"));
+      o.push(flag(452, 268, "#2f5ba8", 1), flag(748, 268, "#a81e38", 0), flag(300, 256, "#2f5ba8", 1), flag(900, 256, "#a81e38", 0));
+      /* areia com o selo gravado */
+      o.push(K.rect(0, 390, W, 150, c.lin(["#b98a5c", "#7a5236", "#2f1c14"])), K.ell(600, 474, 430, 56, "none", 'stroke="#3a2116" stroke-width="7" opacity=".6"'), K.ell(600, 474, 430, 56, "none", 'stroke="#ffdc9a" stroke-width="2.4" opacity=".6"'), K.ell(600, 474, 250, 32, "none", 'stroke="#3a2116" stroke-width="5" stroke-dasharray="24 12" opacity=".6"'), fill("M610 450A110 24 0 1 0 640 494A90 19 0 0 1 610 450Z", "#3a2116", 'opacity=".42"')); { let d = "", e = ""; for (let i = 0; i < 160; i++) { const y = 398 + R() * 140; (i % 2 ? (d += K.oval(R() * W, y, 2 + R() * 7, 1 + R() * 1.6)) : (e += K.oval(R() * W, y, 1.4 + R() * 3, 0.9))); } o.push(fill(d, "#4a2d1e", 'opacity=".4"'), fill(e, "#ffe0b0", 'opacity=".4"')); }
+      o.push(line("M356 440l26 -5M360 448l24 -10M838 446l-28 -7M834 454l-26 -10M530 520l30 4M650 528l32 -6", "#5a1218", 5, 'opacity=".55"'));
+      const brazier = (x, y, s) => c.glow(x, y - 104 * s, 120 * s, fire, 0.85) + shape(`M${x - 9 * s} ${y}L${x - 5 * s} ${y - 60 * s}H${x + 5 * s}L${x + 9 * s} ${y}Z`, c.lin(["#6f5b50", "#241a18"], "h"), INK, 2.6) + shape(`M${x - 22 * s} ${y}h${44 * s}l${-6 * s} ${-9 * s}h${-32 * s}Z`, c.lin(["#6f5b50", "#241a18"]), INK, 2.4) + shape(`M${x - 30 * s} ${y - 82 * s}H${x + 30 * s}Q${x + 24 * s} ${y - 56 * s} ${x} ${y - 54 * s}Q${x - 24 * s} ${y - 56 * s} ${x - 30 * s} ${y - 82 * s}Z`, c.lin(["#8d7565", "#2f2320"]), INK, 2.8) + fill(smooth([[x - 24 * s, y - 82 * s], [x - 26 * s, y - 106 * s], [x - 12 * s, y - 102 * s], [x - 14 * s, y - 136 * s], [x + 2 * s, y - 118 * s], [x + 6 * s, y - 152 * s], [x + 15 * s, y - 116 * s], [x + 26 * s, y - 120 * s], [x + 24 * s, y - 82 * s]]), c.lin(["#ff6a2a", "#ffae4a", "#fff0b0"])) + fill(smooth([[x - 12 * s, y - 82 * s], [x - 12 * s, y - 100 * s], [x, y - 118 * s], [x + 11 * s, y - 100 * s], [x + 12 * s, y - 82 * s]]), "#fff7d2", 'opacity=".9"');
+      o.push(brazier(212, 442, 1.1), brazier(988, 442, 1.1), brazier(60, 516, 1.5), brazier(1140, 516, 1.5), K.pools("#ffd08a", 0.4), K.corners("#0a0508"));
+      return K.done(o, "embers", "linear-gradient(180deg,#2a1826,#2f1c14)");
+    },
   };
+
+  /* Cada cenário é desenhado uma vez; as cópias só trocam os nomes dos gradientes. */
+  const cache = {};
+  function get(regionId, isArena) {
+    const id = isArena ? "arena" : SCENES[regionId] ? regionId : "blackthorn";
+    const scene = cache[id] || (cache[id] = SCENES[id]());
+    return { weather: scene.weather, style: scene.style, svg: G.fresh(scene.svg) };
+  }
+
+  window.WB_BATTLE_SCENES = { get, Kit, house, ids: Object.keys(SCENES) };
 })();

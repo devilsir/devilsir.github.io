@@ -117,16 +117,44 @@ globalThis.QuimiCraftAI = (() => {
   function brain(home, phase = 0) {
     return {home: point(home), mode: "idle", goal: null, wait: .7 + phase * .22, engagement: null,
       returnTo: null, fear: 0, swing: null, cooldown: 0, think: (phase % 3) * .1,
-      pace: 0, route: [], routeDelay: 0, stalled: 0, panic: null, vision: null, recovering: 0, aim: 0};
+      pace: 0, route: [], routeDelay: 0, stalled: 0, panic: null, vision: null, recovering: 0, aim: 0,
+      alert: 0, stroll: 1};
   }
+
+  const leash = e => e.aquatic ? Math.max(26, Math.min(40, e.profile.attack.notice * 4.6)) :
+    Math.max(36, Math.min(56, e.profile.sense * 2.7));
 
   function engage(e, target) {
     const a = e.ai;
     if (a.engagement || a.returnTo || !target || target.dead || target.ai?.recovering > 0) return;
-    const radius = e.aquatic ? Math.max(26, Math.min(40, e.profile.attack.notice * 4.6)) :
-      Math.max(36, Math.min(56, e.profile.sense * 2.7));
-    a.engagement = {target, origin: point(e), lastSeen: point(target), radius, searching: false};
+    a.engagement = {target, origin: point(e), lastSeen: point(target), radius: leash(e), searching: false};
     a.think = 0;
+  }
+
+  // Apanhou: revida mesmo se já estava voltando para casa ou ocupado com outro alvo mais distante.
+  function retaliate(e, threat) {
+    const a = e.ai;
+    if (!threat || threat.dead || threat.ai?.recovering > 0) return;
+    const combat = a.engagement;
+    if (combat) {
+      if (combat.target === threat || a.swing || range(e, threat) >= Math.max(3.2, range(e, combat.target))) return;
+      const gap = Math.hypot(range(combat.origin, threat), threat.y - combat.origin.y);
+      if (gap > combat.radius) return;
+      Object.assign(combat, {target: threat, lastSeen: point(threat), searching: false, search: null, lost: 0});
+      a.vision = null;
+      a.think = 0;
+      return;
+    }
+    if (a.returnTo) {
+      const origin = a.returnTo, base = leash(e);
+      const gap = Math.hypot(range(origin, threat), threat.y - origin.y);
+      if (gap > base * 1.4) return;
+      a.returnTo = null;
+      a.engagement = {target: threat, origin, lastSeen: point(threat), radius: Math.min(base * 1.4, Math.max(base, gap + 7)), searching: false};
+      a.think = 0;
+      return;
+    }
+    engage(e, threat);
   }
 
   function canPursue(e, canFight = validTarget) {
@@ -141,9 +169,9 @@ globalThis.QuimiCraftAI = (() => {
     const a = e.ai;
     if (!a.engagement) return;
     a.returnTo = a.engagement.origin;
-    a.engagement = a.swing = a.vision = a.goal = a.routeGoal = null;
+    a.engagement = a.swing = a.vision = a.goal = a.routeGoal = a.station = null;
     a.route = [];
-    a.stalled = a.routeDelay = a.aim = 0;
+    a.stalled = a.routeDelay = a.aim = a.alert = 0;
   }
 
   function returnGoal(e) {
@@ -160,8 +188,42 @@ globalThis.QuimiCraftAI = (() => {
       a.fear = 5;
       a.panic = point(threat);
     }
-    if (p.strike&&!p.strike.wildOnly) engage(e, threat);
+    a.alert = 0;
+    if (p.strike&&!p.strike.wildOnly) retaliate(e, threat);
     a.think = 0;
+  }
+
+  // Entre um golpe e outro ocupa o próprio lugar em volta do alvo, sempre de frente para ele.
+  function hold(e, target, navigation, dt) {
+    const p = e.profile, spot = navigation.station?.(e, target, dt);
+    const gap = spot ? range(e, spot) : 0;
+    if (gap < .26) return {mode: "recover", goal: null, aim: target, speed: 0};
+    return {mode: "recover", goal: spot, aim: target, speed: Math.min(p.run * .78, p.walk * 1.15 + gap * 1.25)};
+  }
+
+  // Perdeu o alvo de vista: vai até o último ponto, vasculha em volta e desiste se não encontrar.
+  function search(e, combat, dt, random, navigation) {
+    const p = e.profile, last = combat.lastSeen;
+    combat.lost = (combat.lost ?? 0) + dt;
+    if (!combat.search) {
+      if (range(e, last) < 1 && (e.flying || Math.abs(e.y - last.y) < 1.3) || combat.lost > 9) {
+        combat.search = {left: 4.5 + random() * 2.5, look: .55, goal: null};
+      } else return {mode: "search", goal: last, speed: chaseSpeed(p)};
+    }
+    const s = combat.search;
+    s.left -= dt;
+    if (s.left <= 0) return null;
+    if (s.goal && (range(e, s.goal) < .7 || (s.travel -= dt) <= 0)) {
+      s.goal = null;
+      s.look = .45 + random() * .7;
+    }
+    if (!s.goal && (s.look -= dt) <= 0) {
+      const base = combat.heading ?? e.angle, angle = base + (random() - .5) * 2.6, length = 2.6 + random() * 3.4;
+      const goal = {x: last.x + Math.sin(angle) * length, y: last.y, z: last.z + Math.cos(angle) * length};
+      s.goal = navigation.floor?.(e, goal) ?? goal;
+      s.travel = 1 + length / Math.max(.4, p.walk * 1.5);
+    }
+    return {mode: "search", goal: s.goal, speed: s.goal ? Math.min(p.run, p.walk * 1.7) : 0};
   }
 
   function tick(e, dt, sense, canFight = validTarget, random = Math.random, navigation = {}) {
@@ -180,10 +242,16 @@ globalThis.QuimiCraftAI = (() => {
       a.vision = sense(a.engagement?.target);
       const {enemy, threat} = a.vision;
       if (p.strike && enemy?.visible && canFight(enemy.actor)) {
+        const fresh = !a.engagement;
         engage(e, enemy.actor);
         if (a.engagement?.target === enemy.actor) {
-          a.engagement.lastSeen = point(enemy.actor);
-          a.engagement.searching = false;
+          const combat = a.engagement, seen = enemy.actor;
+          if (!fresh && range(combat.lastSeen, seen) > .3) combat.heading = heading(combat.lastSeen, seen);
+          combat.lastSeen = point(seen);
+          combat.searching = false;
+          combat.search = null;
+          combat.lost = 0;
+          if (fresh && navigation.alerts?.(e) && range(e, seen) > p.strike.range * 1.7) a.alert = .30 + random() * .14;
         }
       }
       if (threat?.visible) {
@@ -210,11 +278,16 @@ globalThis.QuimiCraftAI = (() => {
     }
     if (a.fear > 0 && a.panic) {
       const away = heading(a.panic, e);
-      const goal = {x: e.x + Math.sin(away) * 5, y: e.y, z: e.z + Math.cos(away) * 5};
+      const goal = navigation.escape?.(e, a.panic, dt) ??
+        {x: e.x + Math.sin(away) * 5, y: e.y, z: e.z + Math.cos(away) * 5};
       if (e.persistent && range(e, a.home) > p.roam * 1.5 + 1 && range(a.panic, a.home) > range(a.panic, e) + 1) {
         return {mode: "flee", goal: a.home, speed: p.run};
       }
       return {mode: "flee", goal, speed: p.run};
+    }
+    if (a.alert > 0) {
+      a.alert -= dt;
+      if (visible) return {mode: "alert", goal: null, aim: target, speed: 0};
     }
     if (p.strike && visible && canReach) {
       if (p.strike.kind === "shot" && distance < 2.7 && a.cooldown > .2) {
@@ -222,18 +295,27 @@ globalThis.QuimiCraftAI = (() => {
         return {mode: "kite", goal: {x: e.x + Math.sin(angle) * 3, y: e.y, z: e.z + Math.cos(angle) * 3},
           aim: target, speed: p.walk * 1.38};
       }
-      if (a.cooldown <= 0) {
+      if (a.cooldown <= 0 && (!navigation.mayStrike || navigation.mayStrike(e, target))) {
         a.swing = {target, remaining: p.strike.windup};
         const stepIn = !aimedStrike && p.strike.kind!=="wind" && distance > p.strike.range * .68;
         return {mode: "windup", goal: stepIn ? point(target) : null, aim: target, speed: stepIn ? chaseSpeed(p) * .45 : 0};
       }
-      return {mode: "recover", goal: null, aim: target, speed: 0};
+      return hold(e, target, navigation, dt);
     }
     if (combat) {
-      const last = combat.lastSeen;
-      if (!visible && range(e, last) < .75 && Math.abs(e.y - last.y) < 1) combat.searching = true;
-      const tracking = visible || combat.searching;
-      const goal = tracking ? (navigation.goal ? navigation.goal(e,target) : point(target)) : last;
+      if (!visible && navigation.hears?.(e, target)) {
+        combat.lastSeen = point(target);
+        combat.search = null;
+        combat.lost = 0;
+      }
+      const near = combat.lost === 0 && range(e, combat.lastSeen) < 1.2;
+      if (!visible && !near) {
+        const move = search(e, combat, dt, random, navigation);
+        if (move) return move;
+        disengage(e);
+        return {mode: "idle", goal: null, speed: 0};
+      }
+      const goal = navigation.goal ? navigation.goal(e,target) : point(target);
       if (!goal) return {mode:"watch",goal:null,aim:visible?target:null,speed:0};
       const nearGoal = range(e, goal) < .44 && (e.flying || Math.abs(e.y - goal.y) < .85);
       return {mode: visible ? "chase" : "search", goal: nearGoal ? null : goal, aim: nearGoal ? target : null,
@@ -252,16 +334,22 @@ globalThis.QuimiCraftAI = (() => {
     if (e.persistent && range(e, a.home) > p.roam + .7) return {mode: "return", goal: a.home, speed: p.walk};
     if (a.goal && range(e, a.goal) < .92) {
       a.goal = null;
-      a.wait = .85 + random() * 2.3;
+      a.wait = (.85 + random() * 2.3) * (navigation.rest?.(e) ?? 1);
     }
     a.wait -= dt;
-    if (a.goal && a.wait > 0) return {mode: e.persistent ? "patrol" : "wander", goal: a.goal, speed: p.walk};
+    if (a.goal && a.wait > 0) return {mode: e.persistent ? "patrol" : "wander", goal: a.goal, speed: p.walk * a.stroll};
     if (a.wait > 0) return {mode: "idle", goal: null, speed: 0};
+    const spot = navigation.roam?.(e);
+    if (spot === null) {
+      a.wait = .6 + random();
+      return {mode: "idle", goal: null, speed: 0};
+    }
     const angle = random() * Math.PI * 2;
     const radius = p.roam * (.33 + random() * .57);
-    a.goal = {x: a.home.x + Math.sin(angle) * radius, y: a.home.y, z: a.home.z + Math.cos(angle) * radius};
-    a.wait = 3 + radius / p.walk + random() * 1.5;
-    return {mode: e.persistent ? "patrol" : "wander", goal: a.goal, speed: p.walk};
+    a.goal = spot ?? {x: a.home.x + Math.sin(angle) * radius, y: a.home.y, z: a.home.z + Math.cos(angle) * radius};
+    a.stroll = e.persistent ? 1 : .74 + random() * .34;
+    a.wait = 3 + range(e, a.goal) / (p.walk * a.stroll) + random() * 1.5;
+    return {mode: e.persistent ? "patrol" : "wander", goal: a.goal, speed: p.walk * a.stroll};
   }
 
   function findPath(start, destination, inspect, maxVisits = 66, matchHeight = false, maxRange = 9) {
@@ -360,6 +448,6 @@ globalThis.QuimiCraftAI = (() => {
     return result;
   }
 
-  return {getProfile,brain,tick,alarm,engage,canPursue,disengage,returnGoal,detectionRange,
+  return {getProfile,brain,tick,alarm,engage,retaliate,canPursue,disengage,returnGoal,detectionRange,
     findPath,createTraversal,loot,range,heading,types:Object.keys(species)};
 })();

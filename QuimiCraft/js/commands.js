@@ -364,6 +364,9 @@ globalThis.QuimiCraftCommands = (() => {
     ];
 
     const invasionAttackerEntries = factionAllianceEntries.filter(e => e.value);
+    const naturalEventEntries = Object.entries(globalThis.QuimiCraftWorldEvents?.catalog ?? {}).map(([id, event], i) => makeEntry({
+      token: id, name: `${event.name} (${event.when})`, badge: "Evento natural", aliases: [event.name], value: id, priority: i
+    }));
 
     const COMMANDS = [
       {
@@ -728,16 +731,18 @@ globalThis.QuimiCraftCommands = (() => {
       {
         name: "evento",
         aliases: ["event", "evento_faccao"],
-        usage: "/evento [faccao]",
-        desc: "Inicia o evento próprio de uma das 15 facções (ou aleatório) perto de você",
+        usage: "/evento [migracao|cacada|meteorito|noite|alfa|enxame|faccao]",
+        desc: "Inicia um evento natural ou o evento próprio de uma das 15 facções perto de você",
         complete(args, idx) {
-          return idx === 0 ? rankMatches(invasionAttackerEntries, args[0] || "") : [];
+          return idx === 0 ? rankMatches([...naturalEventEntries, ...invasionAttackerEntries], args[0] || "") : [];
         },
         run(args) {
           if (!api.triggerFactionEvent) return { ok: false, msg: "Sistema de eventos indisponível." };
           if (!args.length) return api.triggerFactionEvent("evento", null);
+          const natural = resolveEntry(naturalEventEntries, args.join(" "));
+          if (natural) return api.triggerFactionEvent("natural", natural.value);
           const match = resolveEntry(invasionAttackerEntries, args.join(" "));
-          if (!match) return { ok: false, msg: `Facção não encontrada: "${args.join(" ")}".` };
+          if (!match) return { ok: false, msg: `Evento ou facção não encontrada: "${args.join(" ")}".` };
           return api.triggerFactionEvent(match.value, null);
         }
       },

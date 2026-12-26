@@ -1763,7 +1763,26 @@
     return n;
   }
 
+  /* A tela é refeita a cada escolha: devolve a rolagem lateral do mapa e o foco do teclado,
+     e traz a região escolhida para dentro do quadro nas telas estreitas. */
+  function rememberMap() {
+    const map = dom.viewRoot.querySelector(".world-map-scroll"), pills = dom.viewRoot.querySelector(".world-map-region-pills");
+    const held = dom.viewRoot.contains(document.activeElement) && document.activeElement.closest('[data-action="select-region"]');
+    return { map: map?.scrollLeft || 0, pills: pills?.scrollLeft || 0, focus: held ? (held.tagName === "BUTTON" ? ".map-region-pill.selected" : ".map-node.selected") : "" };
+  }
+  function restoreMap(before) {
+    [["map", ".world-map-scroll", ".map-node.selected"], ["pills", ".world-map-region-pills", ".map-region-pill.selected"]].forEach(([key, box, item]) => {
+      const frame = dom.viewRoot.querySelector(box), chosen = frame?.querySelector(item);
+      if (!chosen || frame.scrollWidth <= frame.clientWidth) return;
+      frame.scrollLeft = before[key];
+      const f = frame.getBoundingClientRect(), c = chosen.getBoundingClientRect();
+      if (c.left < f.left || c.right > f.right) frame.scrollLeft += (c.left + c.right - f.left - f.right) / 2;
+    });
+    if (before.focus) dom.viewRoot.querySelector(before.focus)?.focus({ preventScroll: true });
+  }
+
   function renderHunt() {
+    const before = rememberMap();
     const region = D.regions[selectedRegion];
     const unlocked = state.player.level >= region.level;
     const bossObj = D.bosses[selectedRegion];
@@ -1779,7 +1798,7 @@
       ["rival", "Caçar a facção rival", "Um duelo de alta pressão contra a linhagem oposta.", 1.6, 1.45],
     ];
     const worldMapHtml = window.WB_WORLD_MAP
-      ? window.WB_WORLD_MAP.renderMap(D.regions, selectedRegion, state.player.level, state.story.flags)
+      ? window.WB_WORLD_MAP.renderMap(D.regions, selectedRegion, state.player.level, state.story.flags, { faction: state.player.faction, bosses: D.bosses.filter((b) => state.bestiary[b.id]?.defeated > 0).map((b) => b.region) })
       : "";
     dom.viewRoot.innerHTML = `<div class="view-container">${viewHeader("Caçada", "Explore os domínios no mapa cartográfico, ative eventos ilustrados, descubra segredos e enfrente criaturas noturnas.")}
       <section aria-label="Mapa das regiões">${worldMapHtml}</section>
@@ -1798,6 +1817,7 @@
           .map((e) => e.name)
           .join(", ") || "Entidades ancestrais",
       )}</div></section></div></div>`;
+    restoreMap(before);
   }
 
   function renderCity() {
@@ -2928,7 +2948,7 @@
     const artHtml = window.WB_WORLD_MAP
       ? window.WB_WORLD_MAP.eventArtwork(event, region)
       : `<div class="event-icon">${iconSvg(event.icon)}</div>`;
-    dom.eventOverlay.innerHTML = `<div class="event-shell glass-panel"><div class="event-art" style="--event-a:${region.colors[0]};--event-b:${region.colors[1]}">${artHtml}</div><div class="event-content"><span class="eyebrow">EVENTO DE CAÇADA • ${esc(region.name.toUpperCase())}</span><h2>${esc(event.title)}</h2><p>${esc(event.description)}</p><div class="event-choices">${event.choices.map((c, i) => { const block = eventChoiceBlock(c.effects); return `<button class="event-choice" data-action="event-choice" data-index="${i}" ${block ? "disabled" : ""}><strong>${esc(c.text)}</strong><small>${esc(block || c.hint)}</small></button>`; }).join("")}</div></div></div>`;
+    dom.eventOverlay.innerHTML = `<div class="event-shell glass-panel"><div class="event-art" style="--event-a:${region.colors[0]};--event-b:${region.colors[1]}">${artHtml}</div><div class="event-content"><span class="eyebrow">EVENTO DE CAÇADA • ${esc(region.name.toUpperCase())}</span><h2>${esc(event.title)}</h2><p>${esc(event.describe(region.name))}</p><div class="event-choices">${event.choices.map((c, i) => { const block = eventChoiceBlock(c.effects); return `<button class="event-choice" data-action="event-choice" data-index="${i}" ${block ? "disabled" : ""}><strong>${esc(c.text)}</strong><small>${esc(block || c.hint)}</small></button>`; }).join("")}</div></div></div>`;
   }
   function closeEvent() {
     dom.eventOverlay.classList.remove("active");
@@ -5481,12 +5501,14 @@
       );
     cancelAnimationFrame(particleFrame);
     const draw = (time) => {
-      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      /* Com um evento ou combate na frente, a chuva não aparece: não gasta quadro com ela. */
+      const covered = dom.eventOverlay.classList.contains("active") || dom.combatOverlay.classList.contains("active");
+      if (!covered) ctx.clearRect(0, 0, innerWidth, innerHeight);
       if (
         !document.hidden &&
         !document.body.classList.contains("reduced-motion")
       ) {
-        particles.forEach((p) => {
+        if (!covered) particles.forEach((p) => {
           p.y += p.v;
           p.x += p.drift;
           if (p.y > innerHeight) {

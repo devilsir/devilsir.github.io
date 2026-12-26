@@ -269,6 +269,9 @@
     summoner: "invocador",
     dodge: "evasivo",
   };
+  /* Região de cada criatura, na ordem de enemyRoots: o cão de gelo vive na montanha,
+     o Afogado no porto e os seres ancestrais na Fenda. A caçada também sorteia vizinhos. */
+  const enemyHome = [0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 4, 4, 2, 3, 4, 2, 1, 1, 3, 8, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 8, 9, 3, 7, 7];
   D.enemyTypeLabels = enemyTypeLabels;
   D.enemies = enemyRoots.map((e, i) => ({
     id: `enemy_${i}`,
@@ -276,7 +279,7 @@
     type: e[1],
     behavior: e[2],
     icon: e[3],
-    region: Math.min(9, Math.floor(i / 4)),
+    region: enemyHome[i],
     baseLevel: 1 + Math.floor(i / 2),
     description: `${e[0]} é um ${enemyTypeLabels[e[1]] || e[1]} de estilo ${enemyBehaviorLabels[e[2]] || e[2]}, moldado pelo Eclipse Oco.`,
     weaknesses: [
@@ -706,6 +709,12 @@
     "Pomar Sepulcral",
     "Círculo de Sal",
   ];
+  /* Como cada assunto e cada lugar entram na frase, com o artigo certo. */
+  const eventPhrases = [
+    "uma caravana de prata", "um metamorfo ferido", "uma emboscada de caçadores", "uma adega sussurrante", "um santuário amaldiçoado", "um informante apavorado", "um alquimista viajante", "a lua vermelha", "o guardião cego dos sinos",
+    "uma sombra viva", "um totem partido", "uma carruagem negra", "um coro faminto", "uma criança ao luar", "um duelista mascarado", "um pomar sepulcral", "um círculo de sal",
+  ];
+  const ofPlace = (name) => name.startsWith("A ") ? "da " + name.slice(2) : ({ Distrito: "do ", Cemitério: "do ", Porto: "do ", Montanhas: "das " }[name.split(" ")[0]] || "da ") + name;
   const eventIcons = [
     "⚔",
     "♞",
@@ -732,7 +741,8 @@
       id: `event_${i}`,
       title: `${subject}: ${["Um Preço", "Um Juramento", "Um Aviso", "Uma Fome"][i % 4]}`,
       icon: eventIcons[i % eventIcons.length],
-      description: `Na escuridão de ${D.regions[i % 10].name}, ${subject.toLowerCase()} interrompe sua caçada. A escolha pode ecoar pelas noites futuras.`,
+      /* O lugar entra na hora: o evento acontece na região em que se está caçando. */
+      describe: (place) => `Na escuridão ${ofPlace(place)}, ${eventPhrases[i % eventPhrases.length]} interrompe sua caçada. A escolha pode ecoar pelas noites futuras.`,
       choices: [
         {
           text: "Agir com força",

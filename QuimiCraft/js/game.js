@@ -626,6 +626,8 @@ function getBlock(x,y,z){
   if(eriftBlock!==undefined)return eriftBlock;
   const h=terrainHeight(x,z),ancient=ancients.column(x,z,h),ancestral=ancient?.blocks[y];
   if(ancestral!==undefined)return ancestral;
+  const detail=y>h?worldDetails.column(x,z)?.[y]:undefined;
+  if(detail!==undefined)return detail;
   const b=biomeAt(x,z),habitat=habitats.at(x,z,b),lake=depths.lakeAt(x,z);
   const ruin=lake&&h<WATER_LEVEL&&!inVillage(x,z,5)&&!remoteSiteAt(x,z)?depths.ruinBlock(depths.ruinAt(lake,x,z),y):0;
   if(ruin)return ruin;
@@ -1169,7 +1171,7 @@ function fillVoxelColumn(build,i){
   const cx=Math.floor(x/CHUNK),cz=Math.floor(z/CHUNK),owner=chunks.get(ckey(cx,cz))?.vox;
   const ownerOffset=voxelIndex(x-cx*CHUNK+1,0,z-cz*CHUNK+1);
   const labColumn=laboratoryColumnAt(x,z),checkLab=labColumn!==null||labRepairOverrides.size>0;
-  const checkEdits=mods.size>0,veg=settings.vegetation??2;
+  const checkEdits=mods.size>0,veg=settings.vegetation??2,detail=owner?null:worldDetails.column(x,z);
   const village=!owner&&inVillage(x,z);
   const landmark=!owner&&!village&&remoteSiteAt(x,z);
   const lake=!owner?depths.lakeAt(x,z):null;
@@ -1223,6 +1225,11 @@ function fillVoxelColumn(build,i){
     const ancientBlock=ancient?.blocks[y];
     if(ancientBlock!==undefined){
       build.vox[offset+y]=ancientBlock;
+      continue;
+    }
+    const detailBlock=y>h?detail?.[y]:undefined;
+    if(detailBlock!==undefined){
+      build.vox[offset+y]=detailBlock;
       continue;
     }
     const sunken=depths.ruinBlock(ruin,y);
@@ -1775,6 +1782,20 @@ const elementalWorld=elementalRifts.create({
     factionWorld.list().some(site=>site.bounds.right+20>=bounds.left&&site.bounds.left-20<=bounds.right&&site.bounds.rear+20>=bounds.front&&site.bounds.front-20<=bounds.rear)||
     ancients.list().some(site=>site.x+25>=bounds.left&&site.x-25<=bounds.right&&site.z+25>=bounds.front&&site.z-25<=bounds.rear)||
     worldStorage.hasBlockEdits(bounds)
+});
+const worldDetails=QuimiCraftWorldDetails.create({
+  B:BLOCK,hash,seed:WORLD_SEED,terrain:terrainHeight,biome:biomeAt,water:WATER_LEVEL,maxY:MAX_Y,
+  edited:bounds=>worldStorage.hasBlockEdits(bounds),
+  trunkNear:(x,z,gap)=>treeCandidates(x,z,2).some(tree=>Math.abs(tree.dx)<=gap&&Math.abs(tree.dz)<=gap),
+  blocked(x,z,pad){
+    if(inVillage(x,z,pad+3)||labBoundsContains(x,z,LAB_PROTECTION_MARGIN+pad)||ancients.at(x,z,pad+4)||factionWorld.at(x,z,pad+4)||elementalWorld.at(x,z,pad+4))return true;
+    for(const dx of [-pad,0,pad])for(const dz of [-pad,0,pad]){
+      const px=x+dx,pz=z+dz;
+      if(inLabEntranceCorridor(px,pz,2)||inLabVillagePath(px,pz)||remoteSiteAt(px,pz)||expeditions.column(px,pz)||
+        factionWorld.column(px,pz)||elementalWorld.column(px,pz)||expansionColumn(px,pz)||alchemyColumnAt(px,pz))return true;
+    }
+    return false;
+  }
 });
 const labDoor=QuimiCraftLaboratoryDoor.create(THREE,LAB_LAYOUT);
 let labDecorRoot=null,periodicWallRoot=null,labAtomRoot=null,labCryoCore=null;
@@ -2532,7 +2553,10 @@ function applyPlayerDamage(amount,source){
   const formReduction=transformations.reduction();
   if(amount>0&&formReduction<1)amount=Math.max(1,Math.ceil(amount*formReduction));
   player.health=Math.max(0,player.health-amount);flashDamage();updateVitals();
-  if(player.health<=0){chatMessage("SISTEMA",`Você foi derrotado por ${source}. Retornando ao laboratório…`);setTimeout(respawn,260)}
+  if(player.health<=0){
+    lastDeath={x:player.pos.x,z:player.pos.z};landmarkClock=-Infinity;
+    chatMessage("SISTEMA",`Você foi derrotado por ${source}. Retornando ${bedSpawn?"à sua cama":"ao laboratório"}… O lugar da queda ficou marcado no mapa.`);setTimeout(respawn,260);
+  }
   else if(amount>=8)toast(`−${amount} vida · ${source}`)
 }
 function updateVitals(){
@@ -2736,7 +2760,7 @@ function breakBlock(t,operation=null){
   if(t.id===BLOCK.CHEST||t.id===BLOCK.EXPEDITION_CHEST||t.id===BLOCK.EXPEDITION_CHEST_OPEN){
     const ck=key3(t.x,t.y,t.z);
     if(activeChest?.key===ck)closeInventory();
-    const stored=worldChests.get(ck);
+    const stored=worldDetails.chestAt(t.x,t.y,t.z)&&!worldChests.has(ck)?getOrCreateChestSlots(t):worldChests.get(ck);
     if(stored){
       for(const it of stored)if(it&&it.count>0)spawnDrop(it.id,it.count,new THREE.Vector3(t.x+.5,t.y+.45,t.z+.5));
       worldChests.delete(ck);
@@ -3029,7 +3053,7 @@ function toggleGate(t){
   sound("place",.48);
   return true;
 }
-let bedSpawn=null,sleeping=null;
+let bedSpawn=null,sleeping=null,lastDeath=null;
 function bedReturnPosition(){
   if(!bedSpawn)return null;
   const id=getBlock(bedSpawn.x,bedSpawn.y,bedSpawn.z),parts=id===bedSpawn.id&&survival.bedAt(BLOCK,BDEF,getBlock,bedSpawn);
@@ -4023,6 +4047,7 @@ function killEntity(e,source,attacker){
     bloomSculkCorruption(e.x,e.y,e.z,e.ancient?.id?26:e.ancient?18:13,true);
   }
   if(e.faction&&!e.playerSummon)onFactionUnitDefeated(e,attacker);
+  if(e.worldEvent)worldEvents.defeated(e,attacker===playerActor);
   if(folklore.creatures[e.type])folkloreCooldowns.set(e.type,performance.now()+90000);
   if(e===riding?.actor)leaveMount(true);
   if(e.siteActor)defeatedSiteActors.add(e.siteActor);
@@ -5855,6 +5880,7 @@ function createEntity(type,x,z,persistent=false,resident=null,young=false,form){
     e.adult.hip=Math.max(0,...rig.legs.map(leg=>leg.position.y));
     setYoungAnimalGrowth(e,0);
   }
+  g.rotation.order="YXZ";
   g.rotation.y=angle+Math.PI;
   g.position.y=y;
   entities.push(e);
@@ -6307,6 +6333,19 @@ function playDragonPreview(group,clip,elapsed,dt){
     jet.move(origin,direction,2.36,frame.dt,false);
   }else group.userData.previewJet?.hide();
 }
+// Para onde a cabeça olha: o alvo, o jogador que chegou perto ou um ponto qualquer enquanto descansa.
+function creatureGlance(e,now){
+  const a=e.ai;
+  if(["sleep","flee","forage","rest","work"].includes(a.mode))return 0;
+  let at=a.engagement&&a.vision?.enemy?.visible?a.engagement.target:null;
+  if(!at&&!labCreatureBusy(e)&&QuimiCraftAI.range(e,playerActor)<(e.persistent?5.5:8)&&Math.abs(e.y-player.pos.y)<3.2&&player.health>0)at=playerActor;
+  if(at){
+    const offset=QuimiCraftAI.heading(e,at)-e.angle,turn=Math.atan2(Math.sin(offset),Math.cos(offset));
+    return Math.abs(turn)>2.1?0:clamp(turn,-.7,.7)*(e.persistent?1:.82);
+  }
+  return a.mode==="idle"?Math.sin(Math.floor(now*.00042+e.phase*3)*2.37)*.44:0;
+}
+function labCreatureBusy(e){return e.routine?.action==="workshop"||e.routine?.action==="quarters"}
 function animateEntityRig(e,dt,now,pace,preview=null){
   const r=e.shiftRig||e.rig,a=e.ai;
   if(e.corruptVisual)ancientModels.poseCorrupted(e,now*.001);
@@ -6349,12 +6388,16 @@ function animateEntityRig(e,dt,now,pace,preview=null){
   const motion=preview?1:document.documentElement.classList.contains("reduced-motion")?.45:1;
   const warden=siteWardens[e.type]||regional?.gem||regional?.alloy,expeditionRig=DRAGONS[e.type]||natureFolk[e.type]||warden;
   e.walkPhase+=dt*(expeditionRig?1.3+pace*(natureFolk[e.type]?1.9:2.8):1.1+pace*5.25);
-  const gait=preview?.gait??e.walkPhase,reach=(.19+stride*.61)*motion;
+  const fwd=r.flipForward?-1:1,working=!preview&&a.mode==="work"&&e.routine?.action==="workshop";
+  const roomRest=!preview&&a.mode==="sleep"&&e.routine?.action==="quarters";
+  const body=r.elemental||expeditionRig||!r.legs.length?null:QuimiCraftGait.step(THREE,r,e.group,{
+    type,pace:flight&&(preview||!e.onGround)?0:pace,run:e.profile.run,dt,motion,airborne,crawler,flip:fwd,phase:e.phase,
+    forward:preview?1:e.travelForward??1,lateral:preview?0:e.travelLateral??0});
+  const gait=body?body.cycle*TAU+Math.PI*.5:preview?.gait??e.walkPhase,reach=(.19+stride*.61)*motion;
   if(r.elemental){
     wildlife.poseElemental(r,now+e.phase*300,load,release,motion,stride);
     return;
   }
-  const fwd=r.flipForward?-1:1;
   if(r.cape){
     r.cape.rotation.x=fwd*(-.08-stride*.22-Math.sin(gait)*motion*(.018+stride*.035));
     r.cape.rotation.z=Math.sin(now*.002+e.phase)*motion*.04;
@@ -6377,23 +6420,19 @@ function animateEntityRig(e,dt,now,pace,preview=null){
     else QuimiCraftCreaturePoses.tree(r,{...frame,activity:preview?null:e.routine?.action});
     return;
   }
-  const walkBlend=clamp((pace-.05)/.32,0,1);
-  r.legs.forEach((leg,index)=>{
-    const phase=r.mule&&stride>.36?leg.userData.gallop:leg.userData.phase;
-    const wave=Math.sin(gait+(phase??(index%2?Math.PI:0)));
-    if(crawler){
-      leg.rotation.z=leg.userData.side*(.08+wave*stride*.24*motion);
-      leg.rotation.y=wave*stride*.23;
-    }else{
-      leg.rotation.x=fwd*(airborne?(index%2?-.36:.26):lerp(.015*wave,wave*reach,walkBlend));
-      if(leg.userData.lower)leg.userData.lower.rotation.x=fwd*(airborne?-.53:-Math.max(0,-wave)*stride*.7);
-      if(r.werewolf){
-        leg.rotation.x+=fwd*.16;
-        leg.rotation.z=leg.userData.stance;
-        leg.userData.lower.rotation.x-=fwd*.29;
-      }
-    }
-  });
+  const blow=body?.quadruped&&!r.primate?QuimiCraftGait.strike(r,{type,load,release,flip:fwd,motion}):null;
+  if(r.werewolf)for(const leg of r.legs){
+    leg.rotation.x+=fwd*.16;
+    leg.rotation.z=leg.userData.stance;
+    leg.userData.lower.rotation.x-=fwd*.29;
+  }
+  if(body){
+    const size=Math.abs(e.group.scale.y)||1,low=!preview&&a.mode==="stalk"?r.gait.length*.17:0;
+    e.crouchPose=lerp(e.crouchPose||0,low,1-Math.exp(-dt*6));
+    const bob=body.bob+(blow?.bob??0)*size-e.crouchPose*size,pitch=body.pitch+(blow?.pitch??0);
+    if(!preview){e.gaitBob=bob;e.gaitPitch=pitch}
+    else if(!r.boto){e.group.position.y+=bob;e.group.rotation.x=pitch}
+  }
   if(r.primate){
     const crouch=1-clamp(pace/e.profile.walk,0,1);
     r.body.position.y=.315-crouch*.061;
@@ -6499,8 +6538,6 @@ function animateEntityRig(e,dt,now,pace,preview=null){
       if(arm.userData.lower)arm.userData.lower.rotation.x=fwd*(bracing?.38+load*.42:Math.max(0,wave)*stride*.36+(r.werewolf?.42:0));
     }
   });
-  const working=!preview&&a.mode==="work"&&e.routine?.action==="workshop";
-  const roomRest=!preview&&a.mode==="sleep"&&e.routine?.action==="quarters";
   if(working){
     const stroke=Math.sin(now*.005+e.phase);
     r.arms.forEach((arm,index)=>{
@@ -6557,9 +6594,10 @@ function animateEntityRig(e,dt,now,pace,preview=null){
     eye.scale.y=lerp(eye.scale.y,baseY*blink,sleeping?.22:.44);
   }
   if(r.head){
-    r.head.rotation.y=sleeping?0:Math.sin(now*.0014+e.phase)*.06*motion;
+    r.glance=lerp(r.glance||0,preview||sleeping?0:creatureGlance(e,now),1-Math.exp(-dt*6.5));
+    r.head.rotation.y=sleeping?0:r.glance+Math.sin(now*.0014+e.phase)*.06*motion;
     const grazing=!preview&&a.mode==="forage",resting=!preview&&a.mode==="rest";
-    r.head.rotation.x=fwd*(bracing?-.11*load:grazing?-.42+Math.sin(now*.008+e.phase)*.12:
+    r.head.rotation.x=fwd*(blow?blow.head:bracing?-.11*load:!preview&&a.mode==="alert"?.17:!preview&&a.mode==="stalk"?-.20:grazing?-.42+Math.sin(now*.008+e.phase)*.12:
       sleeping?-.34+Math.sin(now*.0018+e.phase)*.024:working?-.16+Math.sin(now*.005+e.phase)*.06*motion:
         resting?-.14:Math.sin(now*.0018+e.phase)*.028);
   }
@@ -7400,7 +7438,41 @@ function combatTravelGoal(e,target){
   const floor=entityTraversal.standing(e,x,z,Math.min(e.y+4,target.y+.15),e.y-5,entityRadius(e));
   return {x,y:floor??e.y,z};
 }
-const entityCombatNavigation={canStrike:entityCanStrike,goal:combatTravelGoal};
+const tactics=QuimiCraftTactics.create({
+  isPlayer:target=>target===playerActor,
+  playerSpeed:()=>({sprint:player.sprint,crouch:player.crouch,moving:Math.hypot(player.vel.x,player.vel.z)>.6}),
+  standing:(e,x,z,top,bottom)=>entityTraversal.standing(e,x,z,top,bottom,entityRadius(e)),
+  limits:entityTerrainLimits,radius:target=>target===playerActor?.31:entityRadius(target),
+  solitary:e=>!!DRAGONS[e.type]||e.maxHp>=150||!!e.ancient||!!e.playerSummon||!!e.faction?.leader,
+  grazes:e=>wildlifeBehavior.grazers.has(e.type),
+  zigzags:e=>QuimiCraftGait.bounders.has(e.type)||e.type==="savanna_gazelle"
+});
+const entityCombatNavigation={canStrike:entityCanStrike,
+  goal:(e,target)=>tactics.approach(e,target,combatTravelGoal(e,target)),
+  mayStrike:tactics.mayStrike,station:tactics.station,escape:tactics.escape,roam:tactics.roam,rest:tactics.rest,hears:tactics.hears,
+  floor(e,goal){
+    const y=entityTraversal.standing(e,goal.x,goal.z,e.y+2.1,e.y-3.1,entityRadius(e));
+    return y===null?null:{x:goal.x,y,z:goal.z};
+  },
+  alerts:e=>e.profile.temperament==="hostile"&&!DRAGONS[e.type]&&!e.faction&&!e.playerSummon&&!e.ancient
+};
+// Um animal assustado contagia os vizinhos da mesma espécie, mas o susto de segunda mão não se espalha.
+function herdAlarm(e){
+  for(const other of entities){
+    if(other===e||other.type!==e.type||other.dead||other.ai.mode!=="flee"||!(other.ai.fear>1.2)||!other.ai.panic)continue;
+    if(QuimiCraftAI.range(e,other)<9&&Math.abs(e.y-other.y)<4)return {actor:other.ai.panic,visible:true,alarming:false};
+  }
+  return null;
+}
+// Mira um pouco à frente de quem está correndo; mudar de direção continua fazendo o tiro errar.
+function leadShot(target,start,finish,speed){
+  const vx=target===playerActor?player.vel.x:target.velX||0,vz=target===playerActor?player.vel.z:target.velZ||0;
+  const time=start.distanceTo(finish)/Math.max(4,speed)*.55,length=Math.hypot(vx,vz)*time;
+  if(length<.05)return finish;
+  const limit=Math.min(1,2.1/length);
+  finish.x+=vx*time*limit;finish.z+=vz*time*limit;
+  return finish;
+}
 function senseEntity(e,tracked){
   const p=e.profile;
   const liveThreat=target=>target!==e&&!target.dead&&!target.playerSummon&&target.hostile&&!(target.faction?.order&&!isFactionHostileToPlayer(target.faction.order));
@@ -7452,7 +7524,8 @@ function senseEntity(e,tracked){
   }
   const wild=e.spectral||e.bonded?null:landPrey(e,notice);
   const hunter=wildlifeBehavior.landPreyTypes.has(e.type)&&!e.spectral?
-    nearbyActor(e,entities,p.sense,target=>wildlifeBehavior.canHuntLand(target,e)&&!target.feedRest&&!inVillage(target.x,target.z,2)):null;
+    nearbyActor(e,entities,p.sense,target=>wildlifeBehavior.canHuntLand(target,e)&&!target.feedRest&&!inVillage(target.x,target.z,2)&&
+      (target.ai.mode!=="stalk"||QuimiCraftAI.range(e,target)<p.sense*.46)):null;
   if(hunter)return {threat:{...hunter,alarming:true}};
   if(p.temperament==="skittish"||p.temperament==="calm"){
     const close=p.temperament==="calm"?Math.min(p.sense,player.sprint?3:1.3):p.sense*(player.crouch?.33:1);
@@ -7460,7 +7533,7 @@ function senseEntity(e,tracked){
     const nearbyPlayer=lured?null:nearbyActor(e,[playerActor],close,target=>!target.dead);
     const predator=nearbyActor(e,entities,p.sense*.75,liveThreat);
     const threat=predator&&(!nearbyPlayer||predator.dist<nearbyPlayer.dist)?predator:nearbyPlayer;
-    return {enemy:wild,threat:threat?{...threat,alarming:threat.actor!==playerActor||player.sprint}:null};
+    return {enemy:wild,threat:threat?{...threat,alarming:threat.actor!==playerActor||player.sprint}:lured?null:herdAlarm(e)};
   }
   return {enemy:wild};
 }
@@ -7492,6 +7565,12 @@ function naturalLandBehavior(e,behavior,dt){
   const {grazers,herds,groundForagers,canHuntLand}=wildlifeBehavior;
   if(e.persistent||e.spectral||e.bonded||e.feedingPause>0||e.courtship)return behavior;
   const prey=e.ai.engagement?.target;
+  if(behavior.mode==="chase"&&wildlifeBehavior.stalkers.has(e.type)&&prey&&!prey.aquatic&&canHuntLand(e,prey)&&
+    !(prey.ai.fear>0)&&(e.stalkTime||0)<9&&QuimiCraftAI.range(e,prey)>5.2){
+    e.stalkTime=(e.stalkTime||0)+dt;
+    return {...behavior,mode:"stalk",speed:e.profile.walk*1.02};
+  }
+  if(!prey)e.stalkTime=Math.max(0,(e.stalkTime||0)-dt*.6);
   if(behavior.mode==="chase"&&(e.type==="wolf"||e.type==="lion")&&prey&&canHuntLand(e,prey)&&QuimiCraftAI.range(e,prey)>3.5){
     const partner=(e.naturalGroup?.members??entities).find(other=>other!==e&&!other.dead&&other.type===e.type&&other.ai.engagement?.target===prey);
     if(partner&&partner.phase<e.phase){
@@ -7501,7 +7580,7 @@ function naturalLandBehavior(e,behavior,dt){
   }
   if(behavior.mode!=="idle"&&behavior.mode!=="wander")return behavior;
   if(wildlifeBehavior.isSleeping(e.type,state.day,e))return {mode:"sleep",speed:0};
-  if(e.feedRest>14)return {mode:"rest",speed:0};
+  if(e.feedRest>14)return {mode:e.feedRest>21?"forage":"rest",speed:0};
   const family=e.naturalGroup?.members.find(other=>!other.dead&&!other.ai.fear&&!other.ai.engagement);
   if(family&&family!==e&&QuimiCraftAI.range(e,family)>3.4&&QuimiCraftAI.range(e,e.naturalGroup.home)<e.profile.roam+8){
     return {mode:"follow",goal:family,speed:e.profile.walk*1.14};
@@ -7513,7 +7592,7 @@ function naturalLandBehavior(e,behavior,dt){
   }
   if(!e.onGround||!grazers.has(e.type)&&!groundForagers.has(e.type))return behavior;
   e.forageClock=(e.forageClock??4+e.phase)-dt;
-  if(e.forageClock<-2.4)e.forageClock=5+Math.random()*6;
+  if(e.forageClock<-4.2)e.forageClock=3.5+Math.random()*4.5;
   if(e.forageClock>0)return behavior;
   const ground=getBlock(e.x,e.y-.12,e.z);
   const leaves=e.type==="deer"||e.type==="forest_deer"||e.type==="cacao_tapir";
@@ -7581,7 +7660,7 @@ function finishEntityStrike(e,target){
       launchDragonBreath("enemy",e,start,direction,strike,target);
       return;
     }
-    const direction=finish.sub(start);
+    const direction=leadShot(target,start,finish,strike.speed??(e.persistent?26:10)).sub(start);
     if(e.persistent)direction.y+=planar*.065;
     direction.normalize();
     launchProjectile(e.persistent?"guard":"enemy",start.addScaledVector(direction,.34),direction,strike,e);
@@ -7700,9 +7779,9 @@ function steerEntity(e,behavior,dt){
   const ease=1-Math.exp(-dt*(behavior.mode==="flee"?11:6.5));
   a.pace=lerp(a.pace,behavior.speed*mobMoveMultiplier*(e.frostTime>0?.52:1),ease);
   const goal=behavior.goal;
-  const tracking=["chase","search"].includes(a.mode)&&["chase","search"].includes(previousMode);
+  const tracking=["chase","search","stalk"].includes(a.mode)&&["chase","search","stalk"].includes(previousMode);
   if(!goal||previousMode!==a.mode&&!tracking){if(a.route.length)a.route=[];a.stalled=0;a.sidestepTimer=0;a.sidestepRetry=0}
-  const matchHeight=!!goal&&!e.flying&&["chase","search","return","evade","courtship","follow","routineWalk"].includes(behavior.mode);
+  const matchHeight=!!goal&&!e.flying&&["chase","search","stalk","return","evade","courtship","follow","routineWalk"].includes(behavior.mode);
   if(goal&&a.routeGoal&&(QuimiCraftAI.range(a.routeGoal,goal)>2.3||matchHeight&&Math.abs(a.routeGoal.y-goal.y)>1.2))a.route=[];
   const radius=entityRadius(e),wpReach=Math.max(.34,radius*.82);
   while(a.route.length&&QuimiCraftAI.range(e,a.route[0])<wpReach&&Math.abs(e.y-a.route[0].y)<.45)a.route.shift();
@@ -7714,21 +7793,27 @@ function steerEntity(e,behavior,dt){
   if(travel>.055)originalAngle=QuimiCraftAI.heading(e,waypoint);
   const pushX=e.vx,pushZ=e.vz;
   e.vx*=Math.pow(.045,dt);e.vz*=Math.pow(.045,dt);
-  const pace=goal?Math.min(a.pace,Math.max(0,travel-.075)/Math.max(dt,.01)):0;
+  // Quem anda de frente reduz o passo na curva em vez de deslizar de lado.
+  const bend=!goal||behavior.aim||e.flying?1:clamp(.34+.66*Math.cos(originalAngle-e.angle),a.mode==="flee"?.42:.16,1);
+  const pace=goal?Math.min(a.pace*bend,Math.max(0,travel-.075)/Math.max(dt,.01)):0;
   let dx=Math.sin(originalAngle)*pace*dt+pushX*dt,dz=Math.cos(originalAngle)*pace*dt+pushZ*dt;
-  if(pace>.15){
+  const engaged=!!a.engagement;
+  if(pace>.15||engaged||!e.persistent&&a.mode!=="sleep"){
     let sepX=0,sepZ=0;
     for(const neighbor of entities){
       if(neighbor===e||neighbor===a.engagement?.target||neighbor.dead||neighbor.ai.recovering||Math.abs(neighbor.y-e.y)>1.4)continue;
       const minSep=Math.max(.94,radius+entityRadius(neighbor)+.14);
       const sx=e.x-neighbor.x,sz=e.z-neighbor.z,d=sx*sx+sz*sz;
       if(d<=.0008||d>=minSep*minSep)continue;
-      const distance=Math.sqrt(d),separation=(minSep-distance)*dt*.58/distance;
-      sepX+=sx*separation;sepZ+=sz*separation;
+      const distance=Math.sqrt(d),push=(minSep-distance)/distance;
+      sepX+=sx*push;sepZ+=sz*push;
     }
-    const sepMag=Math.hypot(sepX,sepZ),maxSep=pace*dt*.55;
-    if(sepMag>maxSep&&sepMag>0){sepX*=maxSep/sepMag;sepZ*=maxSep/sepMag}
-    dx+=sepX;dz+=sepZ;
+    const overlap=Math.hypot(sepX,sepZ);
+    // Em combate cada um defende o próprio espaço mesmo parado; fora dele o empurrão é leve.
+    if(overlap>(engaged||pace>.15?.0005:.22)){
+      const speed=Math.min(overlap*(engaged?6:2.6),engaged?Math.max(1.7,pace*.8):Math.max(.45,pace*.55));
+      dx+=sepX/overlap*speed*dt;dz+=sepZ/overlap*speed*dt;
+    }
   }
   const x=e.x,z=e.z;
   e.flightObstruction=false;
@@ -7757,7 +7842,7 @@ function steerEntity(e,behavior,dt){
       if(!moved)a.sidestepRetry=.16;
     }
   }else if(moved)a.stalled=Math.max(0,a.stalled-dt);
-  if(a.stalled>1.9&&(a.mode==="wander"||a.mode==="patrol")){
+  if(a.stalled>(e.persistent?1.9:1.1)&&(a.mode==="wander"||a.mode==="patrol")){
     a.goal=null;a.wait=.55;a.stalled=0;a.route=[];a.sidestepTimer=0;
   }
   if(e.flying){
@@ -7780,14 +7865,22 @@ function steerEntity(e,behavior,dt){
   }
   const movedX=e.x-x,movedZ=e.z-z;
   const movedDistance=Math.hypot(movedX,movedZ);
-  const minTurnDist=Math.max(.015,pace*dt*.28);
+  const minTurnDist=Math.max(.004,pace*dt*.28);
+  // Animal pequeno vira rápido; elefante e golem viram devagar.
+  const agility=clamp(11.6-radius*8.4,3.6,10)*(a.mode==="flee"?1.25:1),facing=e.angle;
   if(behavior.aim&&QuimiCraftAI.range(e,behavior.aim)>.22){
-    e.angle=turnToward(e.angle,QuimiCraftAI.heading(e,behavior.aim),1-Math.exp(-dt*14));
-  }else if(movedDistance>minTurnDist){
-    e.angle=turnToward(e.angle,Math.atan2(movedX,movedZ),1-Math.exp(-dt*9.2));
-  }else if(goal&&pace>.15&&QuimiCraftAI.range(e,goal)>.55){
-    e.angle=turnToward(e.angle,originalAngle,1-Math.exp(-dt*4.5));
+    e.angle=turnToward(e.angle,QuimiCraftAI.heading(e,behavior.aim),1-Math.exp(-dt*clamp(17-radius*8,7,14)));
+  }else if(goal&&movedDistance>minTurnDist){
+    e.angle=turnToward(e.angle,Math.atan2(movedX,movedZ),1-Math.exp(-dt*agility));
+  }else if(goal&&a.pace>.12&&QuimiCraftAI.range(e,goal)>.55){
+    e.angle=turnToward(e.angle,originalAngle,1-Math.exp(-dt*agility*.6));
   }
+  const settle=1-Math.exp(-dt*9),drift=behavior.aim&&movedDistance/dt>.25?Math.atan2(movedX,movedZ)-e.angle:0;
+  e.travelForward=lerp(e.travelForward??1,Math.cos(drift),settle);
+  e.travelLateral=lerp(e.travelLateral??0,-Math.sin(drift),settle);
+  e.velX=lerp(e.velX||0,movedX/dt,settle);e.velZ=lerp(e.velZ||0,movedZ/dt,settle);
+  const turned=Math.atan2(Math.sin(e.angle-facing),Math.cos(e.angle-facing))/dt;
+  e.lean=lerp(e.lean||0,clamp(turned*Math.min(movedDistance/dt,6)*(e.flying?.03:.012),e.flying?-.34:-.10,e.flying?.34:.10),settle);
   return smoothEntityPace(e,movedDistance/Math.max(dt,.001),dt);
 }
 function smoothEntityPace(e,speed,dt){
@@ -8981,6 +9074,78 @@ function startFactionOwnEvent(preferredOrder=null,conclaveEvent=false){
   chatMessage("EVENTO DE FACÇÃO",ev.banner,{category:"discovery"});
   return {ok:true,msg:`${ev.title} iniciado (${mainCount} × ${factions.orderMeta[order].short} vs ${rivalCount} × ${factions.orderMeta[rivalOrder].short}).`};
 }
+function concludeInvasion(inv,defended){
+  const winner=defended?inv.defenderOrder:inv.attackerOrder;
+  let msg=defended?`${factions.orders[winner].name} repeliu a invasão em ${inv.siteName}!`:`${factions.orders[winner].name} rompeu as defesas de ${inv.siteName}!`;
+  if(inv.playerHelpedSide===winner||playerFaction.ally===winner){
+    const rep=defended?35:40;
+    addFactionRep(winner,rep);
+    const loot=grantFactionRewards(winner,defended?1:1.25);
+    msg+=` (+${rep} reputação${loot?", "+loot:""})`;
+  }
+  toast(msg);chatMessage("GUERRA DE FACÇÕES",msg,{category:"discovery"});
+  factionWar.activeInvasion=null;
+}
+function concludeSkirmish(sk,winOrder){
+  let msg=`${factions.orders[winOrder].name} venceu o confronto de patrulhas!`;
+  if(sk.playerHelped===winOrder||playerFaction.ally===winOrder){
+    addFactionRep(winOrder,18);
+    const loot=grantFactionRewards(winOrder,.65);
+    msg+=` (+18 reputação${loot?", "+loot:""})`;
+  }
+  toast(msg);chatMessage("GUERRA DE FACÇÕES",msg,{category:"discovery"});
+  factionWar.activeSkirmish=null;
+}
+function concludeFactionEvent(fev,winOrder){
+  let msg=`${fev.title}: vitória de ${factions.orders[winOrder].name}!`;
+  if(fev.playerHelped===winOrder||playerFaction.ally===winOrder){
+    addFactionRep(winOrder,fev.rep);
+    const loot=grantFactionRewards(winOrder,1.15);
+    msg+=` (+${fev.rep} reputação${loot?", "+loot:""})`;
+  }
+  toast(msg);chatMessage("EVENTO DE FACÇÃO",msg,{category:"discovery"});
+  factionWar.activeEvent=null;
+}
+function endBattleQuietly(slot,label){
+  factionWar[slot]=null;
+  toast(label);chatMessage("GUERRA DE FACÇÕES",label,{category:"discovery"});
+  updateFactionHud();
+}
+// Quem some por distância ou por ficar preso no terreno não passa por onFactionUnitDefeated.
+// Esta conferência olha quem ainda está de pé e encerra a batalha que ficou sem adversários.
+let battleCheckClock=1.5;
+function battleStanding(key,id,order){
+  let count=0;
+  for(const e of entities)if(!e.dead&&!e.factionRetreat&&e.factionSquad?.[key]===id&&e.factionSquad.order===order)count++;
+  for(const meteor of felMeteors)if(!meteor.impacted&&meteor.opts.squadInfo?.[key]===id&&meteor.opts.squadInfo.order===order)count++;
+  return count;
+}
+function reconcileFactionBattles(dt){
+  if((battleCheckClock-=dt)>0)return;
+  battleCheckClock=1.5;
+  const sk=factionWar.activeSkirmish,fev=factionWar.activeEvent,inv=factionWar.activeInvasion;
+  if(sk){
+    const a=battleStanding("skirmishId",sk.id,sk.orderA),b=battleStanding("skirmishId",sk.id,sk.orderB);
+    if(!a||!b){
+      if(a&&sk.defeatedB)concludeSkirmish(sk,sk.orderA);
+      else if(b&&sk.defeatedA)concludeSkirmish(sk,sk.orderB);
+      else endBattleQuietly("activeSkirmish","As patrulhas se dispersaram.");
+    }
+  }
+  if(fev){
+    const main=battleStanding("eventId",fev.id,fev.order),rival=battleStanding("eventId",fev.id,fev.rivalOrder);
+    if(!main||!rival&&fev.totalRival>0){
+      if(main&&fev.defeatedRival)concludeFactionEvent(fev,fev.order);
+      else if(rival&&fev.defeatedMain)concludeFactionEvent(fev,fev.rivalOrder);
+      else endBattleQuietly("activeEvent",fev.title+": as tropas se dispersaram.");
+    }
+  }
+  if(inv&&!battleStanding("invasionId",inv.id,inv.attackerOrder)){
+    if(inv.defeatedAttackers)concludeInvasion(inv,true);
+    else endBattleQuietly("activeInvasion","A invasão de "+inv.siteName+" se dispersou.");
+  }
+  updateFactionHud();
+}
 function onFactionUnitDefeated(e,attacker){
   const deadOrder=e.faction?.order;
   if(!deadOrder)return;
@@ -9000,29 +9165,13 @@ function onFactionUnitDefeated(e,attacker){
       inv.defeatedAttackers++;
       if(byPlayer)inv.playerHelpedSide=inv.defenderOrder;
       if(inv.defeatedAttackers>=inv.totalAttackers){
-        const helped=inv.playerHelpedSide===inv.defenderOrder||playerFaction.ally===inv.defenderOrder;
-        let msg=`${factions.orders[inv.defenderOrder].name} repeliu a invasão em ${inv.siteName}!`;
-        if(helped){
-          addFactionRep(inv.defenderOrder,35);
-          const loot=grantFactionRewards(inv.defenderOrder,1);
-          msg+=` (+35 reputação${loot?", "+loot:""})`;
-        }
-        toast(msg);chatMessage("GUERRA DE FACÇÕES",msg,{category:"discovery"});
-        factionWar.activeInvasion=null;
+        concludeInvasion(inv,true);
       }
     }else if(deadOrder===inv.defenderOrder&&(e.factionSquad?.invasionId===inv.id||e.factionSite?.layout.id===inv.siteId)){
       inv.defeatedDefenders++;
       if(byPlayer)inv.playerHelpedSide=inv.attackerOrder;
       if(inv.defeatedDefenders>=inv.totalDefenders||factionLeader(e)){
-        const helped=inv.playerHelpedSide===inv.attackerOrder||playerFaction.ally===inv.attackerOrder;
-        let msg=`${factions.orders[inv.attackerOrder].name} rompeu as defesas de ${inv.siteName}!`;
-        if(helped){
-          addFactionRep(inv.attackerOrder,40);
-          const loot=grantFactionRewards(inv.attackerOrder,1.25);
-          msg+=` (+40 reputação${loot?", "+loot:""})`;
-        }
-        toast(msg);chatMessage("GUERRA DE FACÇÕES",msg,{category:"discovery"});
-        factionWar.activeInvasion=null;
+        concludeInvasion(inv,false);
       }
     }
   }
@@ -9032,15 +9181,7 @@ function onFactionUnitDefeated(e,attacker){
     else if(deadOrder===sk.orderB){sk.defeatedB++;if(byPlayer)sk.playerHelped=sk.orderA}
     const winOrder=sk.defeatedA>=sk.totalA?sk.orderB:sk.defeatedB>=sk.totalB?sk.orderA:null;
     if(winOrder){
-      const helped=sk.playerHelped===winOrder||playerFaction.ally===winOrder;
-      let msg=`${factions.orders[winOrder].name} venceu o confronto de patrulhas!`;
-      if(helped){
-        addFactionRep(winOrder,18);
-        const loot=grantFactionRewards(winOrder,.65);
-        msg+=` (+18 reputação${loot?", "+loot:""})`;
-      }
-      toast(msg);chatMessage("GUERRA DE FACÇÕES",msg,{category:"discovery"});
-      factionWar.activeSkirmish=null;
+      concludeSkirmish(sk,winOrder);
     }
   }
   const fev=factionWar.activeEvent;
@@ -9049,15 +9190,7 @@ function onFactionUnitDefeated(e,attacker){
     else if(e.factionSquad.side==="rival"){fev.defeatedRival++;if(byPlayer)fev.playerHelped=fev.order}
     const winOrder=fev.defeatedRival>=fev.totalRival&&fev.totalRival>0?fev.order:fev.defeatedMain>=fev.totalMain?fev.rivalOrder:null;
     if(winOrder){
-      const helped=fev.playerHelped===winOrder||playerFaction.ally===winOrder;
-      let msg=`${fev.title}: vitória de ${factions.orders[winOrder].name}!`;
-      if(helped){
-        addFactionRep(winOrder,fev.rep);
-        const loot=grantFactionRewards(winOrder,1.15);
-        msg+=` (+${fev.rep} reputação${loot?", "+loot:""})`;
-      }
-      toast(msg);chatMessage("EVENTO DE FACÇÃO",msg,{category:"discovery"});
-      factionWar.activeEvent=null;
+      concludeFactionEvent(fev,winOrder);
     }
   }
   updateFactionHud();
@@ -9093,18 +9226,15 @@ function updateFactionWar(dt,now){
       pend.nextAt=now+450;
     }
   }
-  if(factionWar.activeInvasion&&now>factionWar.activeInvasion.expiresAt){
-    factionWar.activeInvasion=null;
-    updateFactionHud();
-  }
-  if(factionWar.activeSkirmish&&now>factionWar.activeSkirmish.expiresAt){
-    factionWar.activeSkirmish=null;
-    updateFactionHud();
-  }
-  if(factionWar.activeEvent&&now>factionWar.activeEvent.expiresAt){
-    factionWar.activeEvent=null;
-    updateFactionHud();
-  }
+  if(factionWar.activeInvasion&&now>factionWar.activeInvasion.expiresAt)
+    endBattleQuietly("activeInvasion","A invasão de "+factionWar.activeInvasion.siteName+" terminou sem vencedor.");
+  if(factionWar.activeSkirmish&&now>factionWar.activeSkirmish.expiresAt)
+    endBattleQuietly("activeSkirmish","O confronto de patrulhas terminou sem vencedor.");
+  if(factionWar.activeEvent&&now>factionWar.activeEvent.expiresAt)
+    endBattleQuietly("activeEvent",factionWar.activeEvent.title+" terminou sem vencedor.");
+  reconcileFactionBattles(dt);
+  // Evento natural e evento de facção não disputam a atenção ao mesmo tempo.
+  if(worldEvents.current())factionWar.autoEventClock=Math.max(factionWar.autoEventClock,75);
   if(busy){
     factionWar.autoEventClock=Math.max(factionWar.autoEventClock,factionEventRest);
     return;
@@ -9169,9 +9299,167 @@ function updateFactionHud(){
       ?`Lute ao lado de ${factions.orderMeta[playerFaction.ally].name} para ganhar reputação e recompensas!`
       :"Ajude uma das patrulhas ou jure aliança no botão Aliança.";
   }else{
-    hud.hidden=true;
+    const natural=worldEvents.status();
+    hud.hidden=!natural;
+    if(!natural)return;
+    $("factionWarTitle").textContent=natural.title.toUpperCase();
+    $("factionWarCount").textContent=natural.count;
+    const fill=$("factionWarFill");
+    fill.style.width=Math.round(natural.progress*100)+"%";
+    fill.style.background=natural.color;
+    $("factionWarSub").textContent=natural.sub;
   }
 }
+// ---------- eventos naturais ----------
+const speciesNames={cow:"Vaca",pig:"Porco",sheep:"Ovelha",deer:"Cervo da Taiga",rabbit:"Coelho",chicken:"Galinha",capivara:"Capivara"};
+const speciesName=type=>FAUNA_VARIANTS[type]?.name??regionalFauna[type]?.name??speciesNames[type]??"animais";
+function regionalHunters(extra=[]){
+  const biome=biomeAt(player.pos.x,player.pos.z),residents=wildlifeBehavior.landResidents[biome]??[];
+  return [...Object.keys(QuimiCraftWorldEvents.packs),...extra].filter(type=>residents.includes(type)||regionalFauna[type]?.regions?.includes(biome));
+}
+function eventGround(x,z){
+  if(!hasChunk(Math.floor(x/CHUNK),Math.floor(z/CHUNK)))return null;
+  const height=terrainHeight(x,z),y=findStandingY(x,z,height+2);
+  return Math.abs(y-height)<4&&Math.abs(y-player.pos.y)<18&&isDryEventGround(x,y,z)&&!spawnProtected(x,y,z)?{x:Math.floor(x)+.5,y,z:Math.floor(z)+.5}:null;
+}
+function eventRewards(list){
+  const got=[];
+  for(const [id,count] of list){
+    if(!count)continue;
+    if(addItem(id,count))got.push(count+"× "+itemName(id));
+    else{spawnDrop(id,count,player.pos.clone().add(new THREE.Vector3(0,.4,0)));got.push(count+"× "+itemName(id)+" (no chão)")}
+  }
+  renderHotbar();refreshHeldItem();
+  return got.join(", ");
+}
+// Queda luminosa sem luz pontual: criar uma luz recompila os materiais da cena e trava placas fracas.
+function launchMeteorite(spot,onLand){
+  const angle=Math.random()*TAU,target=new THREE.Vector3(spot.x,spot.y+.30,spot.z);
+  const start=new THREE.Vector3(spot.x+Math.cos(angle)*36,spot.y+58,spot.z+Math.sin(angle)*36),direction=target.clone().sub(start).normalize();
+  const glow=(color,opacity)=>new THREE.MeshBasicMaterial({color,transparent:true,opacity,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,fog:false});
+  const group=new THREE.Group(),geometry=new THREE.IcosahedronGeometry(.58,1),points=geometry.attributes.position;
+  for(let i=0;i<points.count;i++){
+    const x=points.getX(i),y=points.getY(i),z=points.getZ(i),n=.80+hash(Math.round(x*9),Math.round(y*9),Math.round(z*9))*.42;
+    points.setXYZ(i,x*n,y*n*.86,z*n);
+  }
+  geometry.computeVertexNormals();
+  const material=new THREE.MeshStandardMaterial({color:0x4a4441,roughness:.55,metalness:.6,emissive:0xff6a22,emissiveIntensity:1.7,flatShading:true});
+  const rock=new THREE.Mesh(geometry,material);
+  const flame=new THREE.Mesh(new THREE.ConeGeometry(.74,6.2,10,1,true),glow(0xffa347,.62));
+  flame.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.clone().negate());
+  flame.position.copy(direction).multiplyScalar(-3);
+  group.add(rock,flame);group.position.copy(start);
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.20,.52,54,10,1,true),glow(0xffdd8c,0));
+  beam.position.set(spot.x,spot.y+26.6,spot.z);beam.visible=false;
+  scene.add(group,beam);
+  for(const star of shootingStars)star.wait=Math.random()*1.6;
+  let elapsed=0,landed=false;
+  return {
+    update(dt){
+      elapsed+=dt;
+      if(!landed){
+        const t=clamp(elapsed/1.7,0,1);
+        group.position.lerpVectors(start,target,t*(.55+.45*t));
+        rock.rotation.x+=dt*5;rock.rotation.z+=dt*3.6;
+        if(settings.particles>0)combatParticles(group.position,0xffb14d,settings.particles===1?1:3,"fire");
+        if(t<1)return;
+        landed=true;elapsed=0;flame.visible=false;beam.visible=true;
+        if(settings.particles>0){
+          combatParticles(target,0xffa347,22,"fire");combatParticles(target.clone().add(new THREE.Vector3(0,.8,0)),0x8c7f76,14,"vapor");
+        }
+        dustBurst(target,14);sound("land",.9);
+        onLand();
+        return;
+      }
+      material.emissiveIntensity=1.7*Math.exp(-elapsed/75)+.18;
+      beam.material.opacity=Math.min(1,elapsed*1.4)*(.24+.05*Math.sin(elapsed*2.1));
+      if(settings.particles>0&&Math.random()<dt*2.2)combatParticles(target,0xc9b8a8,1,"vapor");
+    },
+    close(){
+      scene.remove(group,beam);
+      for(const mesh of [rock,flame,beam]){mesh.geometry.dispose();mesh.material.dispose()}
+    }
+  };
+}
+const worldEvents=QuimiCraftWorldEvents.create({
+  player,playerActor,
+  day:()=>state.day,
+  clearSky:()=>currentWeather()==="clear",
+  sturdy:()=>!isCreative()&&player.health>45,
+  ready(){
+    const {x,z}=player.pos,surface=terrainHeight(x,z);
+    return settings.mobs>0&&!riding&&!vehicles.current()&&!player.inWater&&!labBoundsContains(x,z,30)&&!inVillage(x,z,22)&&
+      surface>=WATER_LEVEL+1&&Math.abs(player.pos.y-surface)<10&&factionWar.autoEventClock>70&&
+      !(factionWar.pendingInvasion||factionWar.activeInvasion||factionWar.activeSkirmish||factionWar.activeEvent);
+  },
+  exists:e=>e.group.parent===entityRoot,
+  remove:removeEntity,
+  engage:(e,target)=>QuimiCraftAI.engage(e,target),
+  ground:eventGround,
+  spawn(type,x,z,{young=false}={}){
+    const spot=findSafeMobSpot(type,x,z,null,true,4);
+    if(!spot||spawnProtected(spot.x,spot.y,spot.z))return null;
+    const calf=young&&!!QuimiCraftBreeding.diet({type}),e=createEntity(type,spot.x,spot.z,false,{y:spot.y},calf,false);
+    e.spawnKind="natural";e.stuckCheck=2.2;
+    if(calf)e.wildAge=.001;
+    return e;
+  },
+  nameOf:speciesName,
+  herd(){
+    const biome=biomeAt(player.pos.x,player.pos.z);
+    const list=(wildlifeBehavior.landResidents[biome]??[]).filter(type=>wildlifeBehavior.herds.has(type));
+    return list[Math.floor(Math.random()*list.length)]??null;
+  },
+  hunt(){
+    const hunters=regionalHunters(),hunter=hunters[Math.floor(Math.random()*hunters.length)];
+    if(!hunter)return null;
+    const residents=wildlifeBehavior.landResidents[biomeAt(player.pos.x,player.pos.z)]??[],diet=wildlifeBehavior.landDiets[hunter]??[];
+    const local=diet.filter(type=>residents.includes(type)),herd=(local.length?local:diet).filter(type=>wildlifeBehavior.herds.has(type));
+    const list=herd.length?herd:local.length?local:diet;
+    return list.length?{hunter,prey:list[Math.floor(Math.random()*list.length)]}:null;
+  },
+  alpha(){
+    const list=regionalHunters(["brown_bear","black_bear"]);
+    return list[Math.floor(Math.random()*list.length)]??null;
+  },
+  empower(e){
+    const {strike}=e.profile;
+    e.dimensions={radius:entityRadius(e)*1.16,height:entityHeight(e)*1.24};
+    e.group.scale.multiplyScalar(1.26);
+    e.profile={...e.profile,temperament:"hostile",hp:Math.round(e.profile.hp*2.4),sense:e.profile.sense*.8,
+      strike:strike&&{...strike,damage:Math.round(strike.damage*1.35),range:strike.range*1.12}};
+    e.hp=e.maxHp=e.profile.hp;e.hostile=true;e.alpha=true;e.name+=" Alfa";
+  },
+  nightTypes(){
+    const list=QuimiCraftBiomeFauna.hostile(biomeAt(player.pos.x,player.pos.z),false)
+      .filter(type=>!regionalFauna[type]?.finisher&&!regionalFauna[type]?.element&&!spectral.isNative(type)&&!folklore.creatures[type]);
+    // Só entram criaturas que qualquer arma comum consegue ferir.
+    return list.length?list:["slime","scorpion","cave_spider"];
+  },
+  guardian(){const list=this.nightTypes();return list[Math.floor(Math.random()*list.length)]},
+  meteor:launchMeteorite,
+  announce(title,text,color,ended=false){
+    toast(ended?text:title+"!");
+    chatMessage("MUNDO",title+" · "+text,{category:"discovery"});
+    sound(ended?"pickup":"magic",.42);
+  },
+  reward({kind,type,spot,saved=0,count=0}){
+    if(kind==="observe"){
+      scienceSystem?.registerDiscovery("animals",type,{name:speciesName(type),source:"Observado em "+biomeAt(player.pos.x,player.pos.z),amountCollected:1,researchProgress:55});
+      scienceSystem?.addObservation("Observação de campo: "+speciesName(type)+" em grupo, sem perturbar os animais.","field");
+      return eventRewards([["gold_nugget",2],["lab_note",1]]);
+    }
+    if(kind==="rescue")return eventRewards([["gold_nugget",2],["berries",2+Math.min(3,saved)]]);
+    if(kind==="meteorite"){
+      scienceSystem?.addObservation("Amostra de meteorito metálico: liga de ferro com níquel, com crosta de fusão escura.","field");
+      return eventRewards([[BLOCK.IRON,4],["crystal_shard",2],["gold_nugget",2],["elemental_core",Math.random()<.3?1:0]]);
+    }
+    if(kind==="survive")return eventRewards([["gold_nugget",2+Math.floor(count/3)],["crystal_shard",1]]);
+    if(kind==="alpha")return eventRewards([["gold_nugget",4],["hide",3]]);
+    return "";
+  },
+  changed:()=>updateFactionHud()
+});
 function renderFactionModal(){
   const banner=$("factionCurrentBanner"),cards=$("factionCards"),actions=$("factionBattleActions");
   if(!banner||!cards||!actions)return;
@@ -9200,7 +9488,13 @@ function renderFactionModal(){
   const sites=factionWorld.list();
   actions.innerHTML=`<button class="primary" type="button" data-war-event="patrulha">⚔ Confronto de patrulhas perto</button>`+
     `<button class="primary" type="button" data-war-event="evento_aleatorio">⚡ Evento de facção aleatório</button>`+
-    sites.map(s=>`<button class="secondary" type="button" data-war-event="${s.layout.id}">🏰 Invadir ${s.layout.name}</button>`).join("");
+    sites.map(s=>`<button class="secondary" type="button" data-war-event="${s.layout.id}">🏰 Invadir ${s.layout.name}</button>`).join("")+
+    Object.entries(QuimiCraftWorldEvents.catalog).map(([id,ev])=>`<button class="secondary" type="button" data-natural-event="${id}" title="${ev.hint}">🌿 ${ev.name}</button>`).join("");
+  actions.querySelectorAll("[data-natural-event]").forEach(btn=>btn.onclick=()=>{
+    closeFactionModal();
+    const result=worldEvents.start(btn.dataset.naturalEvent);
+    if(!result.ok)toast(result.msg);
+  });
   banner.querySelectorAll("[data-ally-pick]").forEach(btn=>btn.onclick=()=>setPlayerFaction(btn.dataset.allyPick==="none"?null:btn.dataset.allyPick));
   cards.querySelectorAll("[data-ally-pick]").forEach(btn=>btn.onclick=()=>setPlayerFaction(btn.dataset.allyPick==="none"?null:btn.dataset.allyPick));
   cards.querySelectorAll("[data-faction-own-event]").forEach(btn=>btn.onclick=()=>{
@@ -10126,6 +10420,7 @@ function updateEntities(dt,now){
   syncElementalRiftActors(dt);
   updateFelMeteors(dt,now);
   updateFactionWar(dt,now);
+  worldEvents.tick(dt);
   updateAncientSpread(dt);
   updateCorruption(dt);
   updateAncientWhispers(dt);
@@ -10133,6 +10428,7 @@ function updateEntities(dt,now){
   updateFel(dt);
   entityPathBudget=2;
   factionRouteBudget=2;
+  tactics.refresh(entities,dt);
   spawnDirector.tick(dt,settings.mobs,player.pos,[...entities,...fishSchool],attemptMobSpawn);
   spawnFolklore(dt);
   seedScreamers(dt);
@@ -10249,7 +10545,7 @@ function updateEntities(dt,now){
       continue;
     }
     if(e.persistent&&dist>Math.min(settings.render*CHUNK+12,72))continue;
-    e.group.rotation.z=lerp(e.group.rotation.z,0,Math.min(1,8*dt));
+    e.group.rotation.z=lerp(e.group.rotation.z,DRAGONS[e.type]?0:e.lean||0,Math.min(1,8*dt));
     e.jumpCooldown=Math.max(0,e.jumpCooldown-dt);
     e.frostTime=Math.max(0,(e.frostTime||0)-dt);
     if(e.bonded&&!e.hostile&&!a.returnTo){
@@ -10266,6 +10562,7 @@ function updateEntities(dt,now){
     e.feedingPause>0?{mode:"idle",speed:0}:alchemyPlay.npcBehavior(e,QuimiCraftAI.tick(e,dt,target=>senseEntity(e,target),combatTargetAvailable,Math.random,entityCombatNavigation),dt);
     behavior=courtshipBehavior(e,behavior,dt);
     if(!e.playerSummon)behavior=naturalLandBehavior(e,behavior,dt);
+    if(e.worldEvent)behavior=worldEvents.behavior(e,behavior);
     behavior=factionSquadBehavior(e,behavior);
     if(e.routine){
       const invasion=factionWar.activeInvasion;
@@ -10294,7 +10591,8 @@ function updateEntities(dt,now){
     if(e.persistent&&!a.fear&&a.mode!=="windup")e.hp=Math.min(e.maxHp,e.hp+dt*1.85);
     const flutter=e.type==="lumen_moth";
     const float=!e.flying||e.onGround||DRAGONS[e.type]?0:Math.sin(now*(flutter?.0085:.004)+e.phase)*(flutter?.12:.065);
-    let visualY=e.y+float;
+    let visualY=e.y+float+(e.gaitBob||0);
+    if(!DRAGONS[e.type])e.group.rotation.x=lerp(e.group.rotation.x,e.gaitPitch||0,1-Math.exp(-dt*17));
     if(e.routine){
       const resting=e.routine.action==="quarters"&&e.ai.mode==="sleep";
       e.routineRestPose=lerp(e.routineRestPose||0,resting?1:0,1-Math.exp(-dt*6));
@@ -10437,6 +10735,12 @@ function getOrCreateChestSlots(t){
         slots[slotIdx]={id,count:Math.min(MAX_STACK,count)};
       });
     }
+  }else if(t.id===BLOCK.CHEST&&!mods.has(k)&&worldDetails.chestAt(t.x,t.y,t.z)){
+    // Baú de acampamento: o conteúdo depende só da semente e do lugar.
+    const pick=n=>hash(t.x+n*7,t.z-n*3,WORLD_SEED%613+n);
+    [["bread",1+Math.floor(pick(1)*3)],[BLOCK.TORCH,3+Math.floor(pick(2)*5)],["arrow",Math.floor(pick(3)*12)],["gold_nugget",1+Math.floor(pick(4)*3)],
+      ["lab_note",pick(5)>.55?1:0],["crystal_shard",pick(6)>.7?1:0]].filter(([,count])=>count>0)
+      .forEach(([id,count],i)=>{slots[i*2+1]={id,count}});
   }
   worldChests.set(k,slots);
   return slots;
@@ -11579,6 +11883,7 @@ function parseWorldState(){
   if(anchor&&[anchor.x,anchor.y,anchor.z,anchor.id].every(Number.isSafeInteger)&&anchor.y>0&&anchor.y<MAX_Y&&
     Math.abs(anchor.x)<8e6&&Math.abs(anchor.z)<8e6&&BDEF[anchor.id]?.bed?.head===false)
     bedSpawn={x:anchor.x,y:anchor.y,z:anchor.z,id:anchor.id};
+  if(Number.isFinite(saved.lastDeath?.x)&&Number.isFinite(saved.lastDeath?.z))lastDeath={x:saved.lastDeath.x,z:saved.lastDeath.z};
   for(const key of Array.isArray(saved.harvestedScreamers)?saved.harvestedScreamers:[]){
     if(typeof key==="string"&&/^-?\d+,-?\d+$/.test(key))harvestedScreamers.add(key);
   }
@@ -11610,6 +11915,8 @@ function saveWorldState(){
   data.worldSigns=Object.fromEntries(worldSigns);
   data.felExposure=felExposure;
   data.bedSpawn=bedSpawn;
+  data.lastDeath=lastDeath;
+  data.worldDetails=worldDetails.save(mods.size);
   data.harvestedScreamers=[...harvestedScreamers];
   data.explorationMap=explorationSurvey.save();
   data.explorationWaypoints=explorationWaypoints.save();
@@ -11702,6 +12009,7 @@ async function startWorldLoading(){
     elementalWorld.initialize(worldBoot.loadedState?.elementalSites);
     conclave.prepareCave();
     transformations.prepare();
+    worldDetails.start(worldBoot.loadedState?.worldDetails);
     conclave.restorePortals();
     await runBootStage("loading-assets",async()=>{const materialReady=atlas.texture&&terrainMat&&waterMat&&lavaMat,systemsReady=window.QuimiCraftSystems&&PERIODIC_ELEMENTS.length===118;if(!materialReady||!systemsReady)throw new Error("texturas, materiais ou sistemas essenciais indisponíveis");atlas.texture.needsUpdate=true;await nextRenderFrame()});
     await runBootStage("generating-terrain",()=>waitForBootChunks("generating-terrain",playerAreaDescriptors()));
@@ -11772,8 +12080,10 @@ const mapBiomeColors={
   "cânion calcário":[177,157,114],"termas minerais":[174,155,125],salinas:[195,182,151],
   vulcânico:[104,93,89],"caldeira vítrea":[106,97,115],"bosque de cristais":[127,129,162]
 };
-const explorationMapView=QuimiCraftExplorationMap.createView(explorationMapModal,explorationSurvey,{
-  position:()=>({x:player.pos.x,z:player.pos.z,yaw:player.yaw,biome:biomeAt(player.pos.x,player.pos.z)}),
+const mapOptions=(()=>{try{return {...JSON.parse(localStorage.qc_map_options||"{}")}}catch{return {}}})();
+const mapPosition=()=>({x:player.pos.x,z:player.pos.z,yaw:player.yaw,biome:biomeAt(player.pos.x,player.pos.z)});
+const explorationTrail=QuimiCraftExplorationMap.createTrail();
+const mapAtlas=QuimiCraftExplorationMap.createAtlas(explorationSurvey,{height:terrainHeight,water:WATER_LEVEL,
   surface(x,z){
     const height=terrainHeight(x,z),biome=biomeAt(x,z);
     const structure=expansionColumn(x,z)||factionWorld.column(x,z)||elementalWorld.column(x,z);
@@ -11796,24 +12106,87 @@ const explorationMapView=QuimiCraftExplorationMap.createView(explorationMapModal
       return {height,color:site.profile.body,wet:false};
     }
     return {height,color:mapBiomeColors[biome]??[126,149,102],wet:false};
-  },
-  landmarks:()=>[...[conclave.landmark(),transformations.landmark()].filter(Boolean),{x:LAB_LAYOUT.cx,z:LAB_LAYOUT.cz,name:"Laboratório Carbono"},
-    {x:VILLAGE.x,z:VILLAGE.z,name:"Vila dos Elementos"},
+  }
+});
+let landmarkCache=[],landmarkClock=-Infinity;
+function mapLandmarks(){
+  const now=performance.now();
+  if(now-landmarkClock<700&&now>=landmarkClock)return landmarkCache;
+  landmarkClock=now;
+  const cave=conclave.landmark(),temple=transformations.landmark();
+  return landmarkCache=[
+    ...(lastDeath?[{...lastDeath,name:"Última queda",kind:"death",always:true}]:[]),
+    ...(bedSpawn?[{x:bedSpawn.x+.5,z:bedSpawn.z+.5,name:"Sua cama",kind:"bed",always:true}]:[]),
+    ...[...bondedMounts.values()].filter(mount=>Number.isFinite(mount.x)&&mount.id!==riding?.actor.bonded).map(mount=>({x:mount.x,z:mount.z,
+      name:(DRAGONS[mount.type]||natureFolk[mount.type])?.name||"Montaria",kind:"mount",always:true})),
+    ...(cave?[{...cave,kind:"cave"}]:[]),...(temple?[{...temple,kind:"temple"}]:[]),
+    {x:LAB_LAYOUT.cx,z:LAB_LAYOUT.cz,name:"Laboratório Carbono",kind:"lab"},
+    {x:VILLAGE.x,z:VILLAGE.z,name:"Vila dos Elementos",kind:"village"},
+    ...[...discoveredSites].filter(id=>id.startsWith("detalhe:")).map(id=>worldDetails.find(id.slice(8))).filter(site=>site?.name)
+      .map(site=>({x:site.x+.5,z:site.z+.5,name:site.name,kind:site.kind})),
     ...ancients.list().filter(site=>discoveredSites.has(site.id)).map(site=>({
-      ...site.mouth,name:site.profile.cave+(defeatedSiteActors.has(site.actors[0].id)?" · Purificada":"")
+      ...site.mouth,kind:"cave",name:site.profile.cave+(defeatedSiteActors.has(site.actors[0].id)?" · Purificada":"")
     })),
     ...factionWorld.list().filter(site=>discoveredSites.has(site.id)).map(site=>({
-      ...site.mouth,name:site.layout.name+(factions.leaders[site.layout.order].home===site.layout.id&&defeatedSiteActors.has(site.actors[0].id)?" · Líder derrotado":"")
+      ...site.mouth,kind:"fortress",name:site.layout.name+(factions.leaders[site.layout.order].home===site.layout.id&&defeatedSiteActors.has(site.actors[0].id)?" · Líder derrotado":"")
     })),
-    ...factionWorld.lairs().filter(site=>discoveredSites.has(site.id)).map(site=>({...site.mouth,name:site.layout.name})),
-    ...elementalWorld.list().filter(site=>discoveredSites.has(site.id)).map(site=>({...site.mouth,name:site.layout.name}))],
+    ...factionWorld.lairs().filter(site=>discoveredSites.has(site.id)).map(site=>({...site.mouth,kind:"lair",name:site.layout.name})),
+    ...elementalWorld.list().filter(site=>discoveredSites.has(site.id)).map(site=>({...site.mouth,kind:"rift",name:site.layout.name}))];
+}
+const mapEvent=()=>{
+  const marker=worldEvents.marker();
+  if(marker)return marker;
+  const battle=factionWar.activeEvent||factionWar.activeSkirmish;
+  if(battle)return {x:battle.x,z:battle.z,name:battle.title||"Confronto de patrulhas",color:battle.color||"#ffb36b"};
+  const site=factionWar.activeInvasion?.site;
+  return site?{x:site.mouth.x,z:site.mouth.z,name:"Invasão em "+factionWar.activeInvasion.siteName,color:"#ff9d76"}:null;
+};
+let detailClock=0;
+function discoverDetails(now){
+  if(now<detailClock)return;
+  detailClock=now+1100;
+  for(const site of worldDetails.near(player.pos.x,player.pos.z,11)){
+    const id="detalhe:"+site.key;
+    if(!site.name||discoveredSites.has(id)||Math.abs(player.pos.y-site.h)>9)continue;
+    discoveredSites.add(id);landmarkClock=-Infinity;
+    toast("Descoberto: "+site.name);
+    chatMessage("EXPLORAÇÃO",site.name+" marcado no mapa."+(site.chest?" Pode haver suprimentos no baú.":""),{category:"discovery"});
+  }
+}
+const minimapBox=$("minimap");
+const minimap=QuimiCraftExplorationMap.createMinimap(minimapBox.querySelector("canvas"),{atlas:mapAtlas,position:mapPosition,
+  landmarks:mapLandmarks,waypoints:explorationWaypoints,event:mapEvent,
+  // Hostis só aparecem quando já atacam o jogador ou estão bem perto: o minimapa não entrega emboscadas.
+  creatures(){
+    const dots=[];
+    for(const e of entities){
+      if(e.dead||e.plant||Math.abs(e.y-player.pos.y)>12)continue;
+      const gap=QuimiCraftAI.range(e,playerActor);
+      if(gap>58)continue;
+      if(e.playerSummon||e.bonded)dots.push({x:e.x,z:e.z,color:"#8be0ff",size:2.6});
+      else if(e.persistent)dots.push({x:e.x,z:e.z,color:"#ffd98a",size:2.3});
+      else if(e.hostile){if(gap<16||e.ai.engagement?.target===playerActor)dots.push({x:e.x,z:e.z,color:"#ff6b5e",size:2.7})}
+      else dots.push({x:e.x,z:e.z,color:"#b9e8b0",size:1.9});
+    }
+    return dots;
+  }
+});
+minimapBox.onclick=()=>openExplorationMap();
+const explorationMapView=QuimiCraftExplorationMap.createView(explorationMapModal,explorationSurvey,{
+  position:mapPosition,atlas:mapAtlas,trail:explorationTrail,landmarks:mapLandmarks,event:mapEvent,
+  describe(x,z){
+    const height=terrainHeight(x,z),biome=biomeAt(x,z),name=biome[0].toUpperCase()+biome.slice(1);
+    return name+" · "+(height<WATER_LEVEL?"água, "+(WATER_LEVEL-height)+" m de fundo":"altitude "+height+" m");
+  },
+  options:mapOptions,
+  onOptionsChange(options){try{localStorage.qc_map_options=JSON.stringify(options)}catch{/* sem espaço: vale só nesta sessão */}},
   waypoints:explorationWaypoints,
   portals:conclave.mapPortals,
   onPortalSelect:conclave.selectPortal,
   onWaypointChange(){if(initialReady)saveWorldState()}
 });
 function updateMapGuide(){
-  const target=explorationWaypoints.current()||transformations.guide()||conclave.guide();
+  const target=explorationWaypoints.current()||transformations.guide()||conclave.guide()||worldEvents.marker();
   const visible=!!(target&&state.started&&!state.paused&&!uiBlocking());
   if(mapGuide.hidden===visible)mapGuide.hidden=!visible;
   if(!visible)return;
@@ -12673,6 +13046,7 @@ const commandEngine=QuimiCraftCommands.create({
   triggerFactionEvent(target,attacker){
     if(target==="patrulha")return spawnFactionPatrol(attacker||null,null);
     if(target==="evento")return startFactionOwnEvent(attacker||null);
+    if(target==="natural")return worldEvents.start(attacker);
     if(leaderSpecials?.factionEvents[target])return startFactionOwnEvent(target);
     const sites=factionWorld.list();
     if(target==="auto"){
@@ -13363,6 +13737,10 @@ function animate(now){
     if(player.inWater&&bubbleClock>.17){bubbleClock=0;bubble(player.pos)}
     if(now-lastWorldSaveAt>10000){lastWorldSaveAt=now;saveWorldState()}
     explorationSurvey.reveal(player.pos.x,player.pos.z);
+    explorationTrail.add(player.pos.x,player.pos.z);
+    if(lastDeath&&player.health>0&&Math.hypot(lastDeath.x-player.pos.x,lastDeath.z-player.pos.z)<3.5){lastDeath=null;landmarkClock=-Infinity}
+    discoverDetails(now);
+    minimap.tick(now,mapOptions.minimap!==false);
   }else updatePlayerCamera(dt,false);
   gridBuild.update(dt);
   updateMobDamageFlashes(now,dt);

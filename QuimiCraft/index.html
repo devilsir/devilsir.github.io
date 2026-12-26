@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="styles/alchemy.css?v=2">
 <link rel="stylesheet" href="styles/vehicles.css?v=3">
 <link rel="stylesheet" href="styles/catalog.css?v=14">
-<link rel="stylesheet" href="styles/exploration-map.css?v=5">
+<link rel="stylesheet" href="styles/exploration-map.css?v=6">
 <script src="/central-pwa-nav.js?v=1" defer></script>
 </head>
 <body>
@@ -83,7 +83,7 @@
       <div class="setting"><label for="survivalDifficulty">Dificuldade de sobrevivência</label><select id="survivalDifficulty"><option value="relaxed">Relaxada</option><option value="normal" selected>Normal</option><option value="hard">Intensa</option></select></div>
       <div class="setting"><label for="scienceExplanation">Explicações científicas</label><select id="scienceExplanation"><option value="simple">Simplificadas</option><option value="standard" selected>Equilibradas</option><option value="extended">Estendidas</option></select></div>
     </div></div>
-    <div class="save-note">VERSÃO 7.6 · MUNDO EXPANDIDO &nbsp;·&nbsp; Mundo salvo localmente neste dispositivo</div>
+    <div class="save-note">VERSÃO 7.7 · MUNDO EXPANDIDO &nbsp;·&nbsp; Mundo salvo localmente neste dispositivo</div>
   </div>
 </section>
 
@@ -177,6 +177,7 @@
   </div>
 
   <div class="hud-bottom-right">
+    <button id="minimap" class="minimap" type="button" aria-label="Minimapa. Clique para abrir o mapa de exploração" hidden><canvas></canvas></button>
     <section id="fieldworkPanel" class="fieldwork-panel" aria-labelledby="fieldworkStep" hidden>
       <button id="fieldworkClose" type="button" aria-label="Ocultar prática guiada">×</button>
       <b id="fieldworkStep"></b>
@@ -471,7 +472,7 @@
     </header>
     <div class="map-layout">
       <div class="map-board">
-        <canvas tabindex="0" aria-label="Mapa do terreno explorado. Use as setas para mover e mais ou menos para ajustar o zoom."></canvas>
+        <canvas tabindex="0" aria-describedby="mapReadout" aria-label="Mapa do terreno explorado. Use as setas para mover e mais ou menos para ajustar o zoom."></canvas>
         <div class="map-north" aria-label="Norte"><span>↑</span>N</div>
         <div id="mapScale" class="map-scale"></div>
         <div class="map-controls">
@@ -509,11 +510,18 @@
           <button id="portalCenter" class="secondary" type="button">Mostrar</button>
         </div>
       </section>
+      <section class="map-waypoints map-options" aria-labelledby="mapOptionsTitle">
+        <h3 id="mapOptionsTitle">Exibição</h3>
+        <label><input type="checkbox" data-map-option="places"> Lugares descobertos</label>
+        <label><input type="checkbox" data-map-option="trail"> Caminho percorrido</label>
+        <label><input type="checkbox" data-map-option="grid"> Grade</label>
+        <label><input type="checkbox" data-map-option="minimap"> Minimapa na tela do jogo</label>
+      </section>
       </div>
     </div>
     <footer class="map-footer">
-      <div class="map-legend"><span><i class="map-player"></i>Você</span><span><i class="map-water"></i>Água</span><span><i class="map-fog"></i>Área inexplorada</span><span id="mapExtent"></span></div>
-      <p class="map-help">Arraste para mover · M para fechar</p>
+      <div class="map-legend"><span><i class="map-player"></i>Você</span><span><i class="map-water"></i>Água</span><span><i class="map-fog"></i>Área inexplorada</span><span><i class="map-event"></i>Evento</span><span id="mapExtent"></span></div>
+      <p id="mapReadout" class="map-help">Arraste para mover · M para fechar</p>
     </footer>
   </div>
 </section>
@@ -709,7 +717,9 @@
 <script src="js/npc-looks.js?v=4"></script>
 <script src="js/mob-spawn.js?v=5"></script>
 <script src="js/breeding.js"></script>
-<script src="js/entity-ai.js?v=12"></script>
+<script src="js/entity-ai.js?v=13"></script>
+<script src="js/creature-tactics.js?v=1"></script>
+<script src="js/creature-gait.js?v=1"></script>
 <script src="js/alchemy.js?v=2"></script>
 <script src="js/alchemy-world.js?v=4"></script>
 <script src="js/alchemy-ui.js?v=2"></script>
@@ -726,7 +736,7 @@
 <script src="js/aquatic.js?v=14"></script>
 <script src="js/wildlife-models.js?v=49"></script>
 <script src="js/fauna-models.js?v=5"></script>
-<script src="js/wildlife-behavior.js?v=9"></script>
+<script src="js/wildlife-behavior.js?v=10"></script>
 <script src="js/catalog-field-guide.js?v=3"></script>
 <script src="js/catalog-lore.js?v=30"></script>
 <script src="js/catalog-lore-items.js?v=3"></script>
@@ -738,7 +748,9 @@
 <script src="js/spectral.js?v=3"></script>
 <script src="js/screamer.js"></script>
 <script src="js/survival.js?v=4"></script>
-<script src="js/exploration-map.js?v=5"></script>
+<script src="js/exploration-map.js?v=6"></script>
+<script src="js/world-events.js?v=1"></script>
+<script src="js/world-details.js?v=1"></script>
 <script src="js/faction-routines.js?v=4"></script>
 <script src="js/ancients.js?v=12"></script>
 <script src="js/ancient-models.js?v=6"></script>
@@ -750,10 +762,10 @@
 <script src="js/elemental-rifts.js?v=8"></script>
 <script src="js/leader-specials.js?v=1"></script>
 <script src="js/summon-magic.js?v=3"></script>
-<script src="js/commands.js?v=13"></script>
+<script src="js/commands.js?v=14"></script>
 <script src="js/build-grid.js?v=2"></script>
 <script src="js/conclave-play.js?v=4"></script>
 <script src="js/transformations-play.js?v=2"></script>
-<script src="js/game.js?v=113"></script>
+<script src="js/game.js?v=116"></script>
 </body>
 </html>
