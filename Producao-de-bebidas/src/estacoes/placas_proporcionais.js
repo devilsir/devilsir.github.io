@@ -1,5 +1,6 @@
 
 import * as THREE from '../../vendor/three.module.js';
+import { medidaDoTexto, tamanhoInteiro } from '../render/medir_texto.js';
 
 const CORES={
   biblioteca:{fundo:'#342b26',borda:'#bd9f73',titulo:'#fbedd0',sub:'#d5c19b',ponto:'#a78a5b'},
@@ -38,11 +39,7 @@ export function criarPinturaPlaca(largura,altura,estilo='biblioteca'){
   const c=CORES[estilo]??CORES.biblioteca,W=canvas.width,H=canvas.height;
   const borda=Math.max(1,H*.023),inset=Math.min(W*.089,H*.063),pad=Math.min(W*.106,H*.258),larguraTexto=W-2*pad;
   let ultima=null;
-  const configurar=(tamanho,peso,familia)=>{ctx.font=peso+' '+Math.max(.15,tamanho).toFixed(2)+'px '+familia;};
-  function medir(txt,tamanho,peso,familia){
-    configurar(tamanho,peso,familia);
-    return ctx.measureText(txt).width;
-  }
+  const medir=(txt,tamanho,peso,familia)=>medidaDoTexto(txt,peso,familia).largura*tamanho;
   function linha(texto,alturaAlvo,peso,familia,y,cor,quebrar=false){
     if(!texto)return;
     let tamanho=alturaAlvo, textos=[texto];
@@ -60,12 +57,13 @@ export function criarPinturaPlaca(largura,altura,estilo='biblioteca'){
       if(dupla && tamDupla>alturaAlvo*larguraTexto/largura*1.18){tamanho=tamDupla;textos=dupla;largura=0;}
     }
     if(largura>larguraTexto)tamanho*=larguraTexto/largura*.972;
-    configurar(tamanho,peso,familia);
+    tamanho=tamanhoInteiro(tamanho);
+    ctx.font=peso+' '+Math.max(.15,tamanho).toFixed(2)+'px '+familia;
     ctx.fillStyle=cor;
     const passo=tamanho*1.12;
     for(const [i,txt] of textos.entries()){
-      const m=ctx.measureText(txt);
-      const centro=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2||tamanho*.25;
+      const m=medidaDoTexto(txt,peso,familia);
+      const centro=(m.sobe-m.desce)*tamanho/2||tamanho*.25;
       // A fonte diminui por igual nos dois eixos; maxWidth achataria apenas a largura.
       ctx.fillText(txt,W/2,y+(i-(textos.length-1)/2)*passo+centro);
     }

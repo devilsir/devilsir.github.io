@@ -115,7 +115,8 @@ export function fundirPorMaterial(raiz) {
   raiz.traverse((o) => {
     const g = o.geometry;
     if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || !g.attributes.normal || !g.attributes.uv || o.userData.solto) return;
-    const k = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder, !!g.attributes.color].join('|');
+    const k = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder, !!g.attributes.color, !!o.userData.casca, !!o.userData.ignorarRaio,
+      o.userData.neveSuperficie, o.userData.interacao?.id, o.userData.clique?.maquina, o.userData.clique?.controle].join('|');
     if (!lotes.has(k)) lotes.set(k, []);
     lotes.get(k).push(o);
   });
@@ -337,35 +338,36 @@ const FOLHAGEM = {
  * lugar andam juntos sem se soltar. Vale para lotes de instâncias; malhas avulsas continuam com a animação própria.
  */
 export function folhear(m, [balanco, tremor, contraluz]) {
-  const antes = m.onBeforeCompile, chaveAntes = m.customProgramCacheKey?.() ?? '', f = (n) => n.toFixed(4);
+  const antes = m.onBeforeCompile, chaveAntes = m.customProgramCacheKey?.() ?? '';
+  const medidas = { value: new THREE.Vector2(balanco, tremor) }, luz = { value: contraluz * .32 };
   m.onBeforeCompile = function (s, r) {
     antes?.call(this, s, r);
-    s.uniforms.brisaT = RELOGIO; s.uniforms.brisaF = BRISA;
+    s.uniforms.brisaT = RELOGIO; s.uniforms.brisaF = BRISA; s.uniforms.folhaMov = medidas; s.uniforms.folhaLuz = luz;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      uniform float brisaT; uniform float brisaF;
+      uniform float brisaT; uniform float brisaF; uniform vec2 folhaMov;
       vec2 brisa(vec3 p) {
         float a = brisaT * 1.22 + p.x * .46 + p.z * .33, r = .56 + .44 * sin(brisaT * .31 + p.x * .07 - p.z * .05);
         return vec2(sin(a) + .32 * sin(a * 2.63 + 1.1), .55 * cos(a * .83 + .6) + .2 * sin(a * 2.1)) * r * brisaF;
       }`).replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
-        transformed.y += sin(brisaT * 5.3 + instanceMatrix[3].x * 9.0 + instanceMatrix[3].z * 7.0 + instanceMatrix[3].y * 5.0) * ${f(tremor)} * position.z * brisaF;
+        transformed.y += sin(brisaT * 5.3 + instanceMatrix[3].x * 9.0 + instanceMatrix[3].z * 7.0 + instanceMatrix[3].y * 5.0) * folhaMov.y * position.z * brisaF;
       #endif`).replace('#include <project_vertex>', `#include <project_vertex>
       #ifdef USE_INSTANCING
       {
         vec4 noVento = instanceMatrix * vec4(transformed, 1.0);
         float brisaH = max(noVento.y, 0.0);
-        noVento.xz += brisa((modelMatrix * noVento).xyz) * ${f(balanco)} * brisaH * sqrt(brisaH);
+        noVento.xz += brisa((modelMatrix * noVento).xyz) * folhaMov.x * brisaH * sqrt(brisaH);
         mvPosition = modelViewMatrix * noVento;
         gl_Position = projectionMatrix * mvPosition;
       }
       #endif`);
-    if (contraluz) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    if (contraluz) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float folhaLuz;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0
-        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.12, 1.2, .5) * directionalLights[0].color * max(0.0, -dot(normal, directionalLights[0].direction)) * ${f(contraluz * .32)};
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.12, 1.2, .5) * directionalLights[0].color * max(0.0, -dot(normal, directionalLights[0].direction)) * folhaLuz;
       #endif`);
   };
   m.userData.relevo = true; // sem instância não há vento: pode entrar nos lotes de malhas
-  m.customProgramCacheKey = () => `${chaveAntes}|folha${balanco},${tremor},${contraluz}`;
+  m.customProgramCacheKey = () => `${chaveAntes}|folha${contraluz ? 'luz' : ''}`; // as medidas são uniformes: todas as plantas dividem o shader
   return m;
 }
 /** Papéis que levam vento em qualquer qualidade. */

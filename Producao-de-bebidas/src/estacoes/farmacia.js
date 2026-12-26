@@ -1,5 +1,6 @@
 import { infraestruturaVisual } from './acabamento_infra.js';
 import * as THREE from '../../vendor/three.module.js';
+import { materialFisico } from '../render/temas.js';
 import { cilindro, esfera, grupo,torno } from '../render/kit.js';
 import { folhagem } from './mobilia_loja.js';
 import { criarModelosFarmacia } from './farmacia_modelos.js';
@@ -30,7 +31,7 @@ export function montarFarmacia(pai,{s,add,bloco,placa,portasParaRobo=[],roboAtiv
   const internos=add(raiz,grupo("Interior detalhado da farmácia"),0,0,0);
   const purificador=infraestruturaVisual(internos,{add,bloco,placa},'purificadorFarmacia',1.95,2.56,fundo+.236);
   if(purificador.botao)registro(purificador.botao,'demonstrarFarmacia','purificador-ar',1.95,fundo+1.03,'Ligar ou desligar a demonstração do purificador');
-  const vidro=new THREE.MeshPhysicalMaterial({color:0xd7e5dd,roughness:.14,transparent:true,
+  const vidro=materialFisico({color:0xd7e5dd,roughness:.14,transparent:true,
     opacity:.135,depthWrite:false,clearcoat:.30,side:THREE.DoubleSide});
   const glase=new THREE.MeshBasicMaterial({color:0xf3fff5,transparent:true,opacity:.105,depthWrite:false,toneMapped:false});
   const luz = new THREE.MeshBasicMaterial({color:0xffeac1,toneMapped:false});

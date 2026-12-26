@@ -3,7 +3,6 @@ import {custoOperacionalSetor} from '../sim/verba_setores.js';
 import { mudouHudVisita } from './hud_visita_cache.js';
 import { h, limpar, toast } from './dom.js';
 import { montarEmbalagensLoja } from './jogo_embalagens.js';
-import { painelBiblioteca } from './jogo_biblioteca.js';
 import { painelVinho } from './degustacao.js';
 import { listarSafras, editarPerfilSafra } from '../sim/safras_programadas.js';
 import { aplicarMiniaturasMenu } from './jogo_miniaturas_menu.js';
@@ -39,7 +38,7 @@ import { painelExpansaoPlantacao } from './jogo_plantacao.js';
 import { previa3D } from './previa_3d.js';
 import { miniaturaCompra,miniaturaFuncionario,miniaturasCompras } from './miniaturas_compras.js';
 import { icone } from './icones.js';
-import * as avatares from '../estacoes/explorador_quimicraft.js';
+import { EPIS,escalaAlturaPersonagem,normalizarPersonagem,OPCOES_PERSONAGEM } from '../sim/personagem.js';
 import { controlesPrimeiraPessoa } from './controle_primeira_pessoa.js';
 import { passoInicial } from './guia_jogo.js';
 import { marcarPasso } from './tutorial.js';
@@ -50,15 +49,14 @@ import { AMPLIACOES_MERCADO, BEBIDAS, BEBIDAS_ATACADO, CAIXA_INICIAL, DECORACOES
 import { POSICOES_MERCADO, posicaoDecoracao } from '../sim/layout_mercado.js';
 import { SETORES_MAPA, TIPOS_CARGA } from '../sim/mapa_vinicola.js';
 import {painelGraficos} from './jogo_graficos.js';
-import { montarOrganizador3D } from './organizador_3d.js';
 import { aceitaMadeira, BASES_MISTA, CULTURAS, LEVEDURAS, METODOS_CAFE, tituloReceita, usaCultura, UVAS } from '../sim/receitas_jogo.js';
 import { atividadeFuncionario, ampliarMercado, capacidadeMistura, comprarBebidaAtacado, comprarDecoracao, comprarEquipamento, comprarInsumo, comprarMaterial, configurarReceita, condicoesAdega, contratar, cotarMercado, dispensar,
   ESTILOS_VINICOLA, gravarVinicola, lerVinicola, mercadoAberto, moverDecoracao, novaVinicola, opinarDemora, opinarEstoque, passarDia,
   instalarModuloAdega, MAX_TREINAMENTO, moverModuloAdega, pedirReinspecao, precoTreinamento, progressoValido, receitaAtiva,
   prepararAmostrasMesa, retirarAmostrasMesa, horaSolar, HORA_ABERTURA, SETORES, trabalhar, transferirSafra, treinar, vender } from '../sim/vinicola.js';
 
-const {criarExplorador,EPIS,normalizarPersonagem,OPCOES_PERSONAGEM}=avatares;
-const escalaAvatar=p=>avatares.escalaAlturaPersonagem?.(p)??1;
+let criarExplorador; // corpo 3D do personagem: chega com a página dele
+let painelBiblioteca; // os textos do acervo também
 const dinheiro = new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL', maximumFractionDigits:2 });
 const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits:1 });
 const dataSave = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'});
@@ -441,16 +439,24 @@ export class Jogo {
     const holder=h('div',{class:'jogo-pilha'});
     if(!noPredio&&this.dados.atual)holder.append(h('div',{class:'jogo-acoes'},
       bt([icone('compass',15),'Visitar biblioteca 3D'],()=>this.visitar('biblioteca'),{tipo:'mini','data-jogo-foco':'ir-biblioteca'})));
-    holder.append(painelBiblioteca(this,prateleira,{artigoId}));
     this.corpo.append(holder);
+    if(painelBiblioteca){holder.append(painelBiblioteca(this,prateleira,{artigoId}));return;}
+    const espera=h('p',{class:'jogo-texto',role:'status'},'Abrindo o acervo…');
+    holder.append(espera);
+    import('./jogo_biblioteca.js').then(m=>{
+      painelBiblioteca=m.painelBiblioteca;
+      if(holder.isConnected)espera.replaceWith(painelBiblioteca(this,prateleira,{artigoId}));
+    }).catch(erro=>{console.error(erro);espera.textContent='O acervo não carregou. Feche e abra a biblioteca de novo.';});
   }
 
   async abrirOrganizacao(area = 'mercado') {
     if (this.entrando || this.editor3D || this.transicaoDia || this.dados.atual?.fechamentoPendente) return;
     const {motor} = this.app;
+    const modulo = import('./organizador_3d.js');
     if (!this.app.estacao?.mercado) await this.visitar(area);
+    const {montarOrganizador3D} = await modulo;
     const estacao = this.app.estacao;
-    if (!estacao?.mercado || !this.ativo || this.dados.atual?.fechamentoPendente) return;
+    if (!estacao?.mercado || !this.ativo || this.editor3D || this.dados.atual?.fechamentoPendente) return;
     this.ui.fecharModal(true);
     this.ui.abaMovel('cena');
     this.atualizarEm = null;
@@ -1172,6 +1178,13 @@ export class Jogo {
 
   personagem() {
     const p = this.dados.personagem;
+    if (!criarExplorador) {
+      import('../estacoes/explorador_quimicraft.js').then(m => {
+        criarExplorador = m.criarExplorador;
+        if (this.tab === 'personagem') this.render();
+      }).catch(erro => { console.error(erro); toast('O personagem não carregou. Tente abrir a página de novo.'); });
+      return h('p',{class:'jogo-texto',role:'status'},'Preparando o personagem…');
+    }
     if (!this.previaPersonagem) {
       const vista = previa3D('Prévia do personagem. Arraste ou use as setas para girar.',{...VISTAS_PERSONAGEM.rosto,theta:Math.PI+.13});
       const rig = criarExplorador(p);
@@ -1198,7 +1211,7 @@ export class Jogo {
     }
     const mudarVista = (id,theta) => {
       this.vistaPersonagem = id;
-      const base=VISTAS_PERSONAGEM[id],escala=escalaAvatar(this.dados.personagem);
+      const base=VISTAS_PERSONAGEM[id],escala=escalaAlturaPersonagem(this.dados.personagem);
       vista.enquadrar({ ...base,alvo:base.alvo*escala,distancia:base.distancia*escala,theta });
       vistaBt.forEach((b,i) => b.setAttribute('aria-pressed',String(i === Number(id === 'corpo'))));
     };
@@ -1318,14 +1331,18 @@ export class Jogo {
       if (this.campusPausado) this.voltarCampus();
       if (app.local !== 'mercado') {
         const s = this.dados.atual;
-        app.emitir('carregandoLab',{titulo:s.nome,texto:'Abrindo as portas da vinícola…',dica:'E interage com o que está à sua frente. M abre o mapa. Esc abre o menu.'});
+        const andamento = (texto,progresso) => app.emitir('carregandoLab',{titulo:s.nome,texto,progresso,dica:'E interage com o que está à sua frente. M abre o mapa. Esc abre o menu.'});
+        andamento('Abrindo as portas da vinícola…',.03);
         // Deixa a cartela ser pintada antes do trabalho pesado.
         await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
         if (!this.ativo) return;
-        const [{montarMercado},laboratorio] = await Promise.all([import('../estacoes/mercado_vinicola.js'),app.prepararLab()]);
+        app.motor.anteciparCampus();
+        const [{montarMercado},laboratorio] = await Promise.all([import('../estacoes/mercado_vinicola.js'),app.prepararLab(() => new Promise(ok => setTimeout(ok,0)))]);
         if (!this.ativo) return;
+        app.motor.adiantar(laboratorio.grupo);
+        andamento('Montando os prédios…',.25);
         if (!this.origem) this.iniciarVisita();
-        const cena = await montarMercado(app,this,id,laboratorio);
+        const cena = await montarMercado(app,this,id,laboratorio,f => andamento('Montando os prédios…',.25+f*.4));
         if (!this.ativo || s !== this.dados.atual) {
           cena.mercado.separarLab();
           app.motor.montarEstacao(cena,false);
@@ -1339,6 +1356,11 @@ export class Jogo {
         app.estacao.explorador.alternar(true);
         this.ui.abaMovel('cena');
         this.renderVisita();
+        app.motor.aoAquecer = f => andamento('Acendendo as luzes…',.65+f*.35);
+        try { await app.motor.pronto(); } finally { app.motor.aoAquecer = null; }
+        if (!this.ativo || app.estacao !== cena) return;
+        await app.motor.ensaiarVoltas();
+        if (!this.ativo || app.estacao !== cena) return;
         if (!this.viuControles) {
           this.viuControles = true;
           setTimeout(() => { this.dicaControles.hidden = false; },3700);

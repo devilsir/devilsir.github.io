@@ -23,8 +23,23 @@ export function definirTerrenoLeve(valor) {
 }
 /** Na qualidade baixa, peças torneadas miúdas nascem com menos lados. */
 export const geometriaLeve = () => terrenoLeve;
+/** Escala das texturas de rótulo. No tamanho cheio, só os frascos do laboratório ocupavam 200 MB da placa de vídeo. */
+export const nitidezRotulo = () => terrenoLeve ? .5 : vernizCompleto ? 1 : .75;
 /** Refração de um material próprio: some na qualidade baixa, porque cada uma redesenha a cena toda. O motor a devolve se a qualidade subir. */
 export const refracao = (valor) => ({ transmission: terrenoLeve ? 0 : valor, userData: { refracao: valor } });
+const SO_DO_FISICO = ['clearcoat', 'clearcoatRoughness', 'ior', 'reflectivity', 'transmission', 'thickness', 'attenuationColor', 'attenuationDistance', 'sheen', 'sheenColor', 'sheenRoughness', 'iridescence', 'specularIntensity', 'specularColor'];
+/**
+ * Vidros, visores e botões próprios de um modelo. O material físico é o shader mais caro do three.js:
+ * sem verniz nem refração ele dá a mesma imagem que o padrão, e na qualidade baixa o verniz fica de fora.
+ */
+export function materialFisico(p) {
+  const usa = p.transmission > 0 || p.userData?.refracao > 0 || p.clearcoat > 0 || p.sheen > 0 || p.iridescence > 0;
+  if (usa && !terrenoLeve) return new THREE.MeshPhysicalMaterial(p);
+  const simples = { ...p };
+  if (terrenoLeve && p.transparent) simples.forceSinglePass = true; // como em material(): um desenho por vidro, não dois
+  for (const k of SO_DO_FISICO) delete simples[k];
+  return new THREE.MeshStandardMaterial(simples);
+}
 export function definirAcabamentoLeve(valor) {
   const mudou = acabamentoLeve!==valor;
   acabamentoLeve=valor;

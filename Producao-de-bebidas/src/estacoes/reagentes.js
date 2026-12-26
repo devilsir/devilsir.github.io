@@ -5,7 +5,8 @@
 import * as THREE from '../../vendor/three.module.js';
 import { geometriaEtiquetaCurva } from './etiqueta3d.js';
 import { tramaEmbalagem } from './acabamento_embalagem.js';
-import { malha, material } from '../render/temas.js';
+import { nitidezRotulo, malha, material } from '../render/temas.js';
+import { medidaDoTexto } from '../render/medir_texto.js';
 import { grupo, aoAtualizar, caixa, cilindro, esfera, torno, liquidoTorno, manometro, bolhas, vaporPluma, V } from '../render/kit.js';
 import { espatula } from './vidrarias.js';
 
@@ -293,16 +294,13 @@ function inferirFichaReagente(opts = {}) {
 
 /** Ajusta proporcionalmente o tamanho da fonte para caber em maxW SEM esmagar/achatar as letras horizontalmente! */
 function drawTextFit(ctx, text, x, y, maxW, size, weight = '800', family = '"Segoe UI", system-ui, sans-serif', { stroke = false, minSize = 13 } = {}) {
-  const str = String(text ?? '');
+  const str = String(text ?? ''), { largura } = medidaDoTexto(str, weight, family);
   let sz = size;
-  ctx.font = `${weight} ${sz}px ${family}`;
-  let w = ctx.measureText(str).width;
-  if (w > maxW && w > 0) {
-    sz = Math.max(minSize, Math.floor(size * (maxW / w)));
-    ctx.font = `${weight} ${sz}px ${family}`;
-    w = ctx.measureText(str).width;
+  if (largura * sz > maxW) {
+    sz = Math.max(minSize, Math.floor(maxW / largura));
+    if (largura * sz > maxW) sz = Math.max(2, Math.floor(maxW / largura));
   }
-  if(w > maxW && w > 0) ctx.font = `${weight} ${Math.max(2, Math.floor(sz*(maxW/w)))}px ${family}`;
+  ctx.font = `${weight} ${sz}px ${family}`;
   if (stroke) ctx.strokeText(str, x, y, maxW);
   ctx.fillText(str, x, y, maxW);
 }
@@ -596,11 +594,12 @@ function texturaRotuloQuimico(opts = {}, aspect = 2048 / 768) {
   const key = `${sheet.brand}|${sheet.chemicalNameLine1}|${sheet.chemicalNameLine2}|${sheet.formulaDisplay}|${sheet.volumeLabel}|${aspQ}`;
   if (cacheRotulos.has(key)) return cacheRotulos.get(key);
   const H = 768;
-  const W = Math.round(H * aspQ);
+  const W = Math.round(H * aspQ), nitidez = nitidezRotulo();
   const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
+  c.width = Math.round(W * nitidez);
+  c.height = Math.round(H * nitidez);
   const ctx = c.getContext('2d');
+  ctx.scale(c.width / W, c.height / H);
   if (sheet.brand === 'exodo') drawExodoWrapLabel(ctx, sheet, W, H);
   else drawDinamicaWrapLabel(ctx, sheet, W, H);
   const tex = new THREE.CanvasTexture(c);
@@ -617,11 +616,12 @@ function texturaRotuloBombona(opts = {}, aspect = 0.21 / 0.145) {
   if (cacheRotulos.has(key)) return cacheRotulos.get(key);
   const W = 1024;
   const H = Math.round(W / aspect);
-  const NAVY = '#13264F';
+  const NAVY = '#13264F', nitidez = nitidezRotulo();
   const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
+  c.width = Math.round(W * nitidez);
+  c.height = Math.round(H * nitidez);
   const ctx = c.getContext('2d');
+  ctx.scale(c.width / W, c.height / H);
 
   ctx.fillStyle = '#F4F6F9';
   ctx.fillRect(0, 0, W, H);

@@ -1,7 +1,7 @@
 // Primitivas 3D, agrupamento, sistema de atualização por quadro e interação por clique.
 // Regra: nenhuma peça se move sozinha; cada atualizar(anim) lê um getter do estado da simulação.
 import * as THREE from '../../../vendor/three.module.js';
-import { malha } from '../temas.js';
+import { materialFisico, malha } from '../temas.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -123,7 +123,7 @@ export function botao3d({
     tex.anisotropy = 8;
     const topo = new THREE.Mesh(
       new THREE.PlaneGeometry(w * 0.96, d * 0.96),
-      new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.25, metalness: 0.04, clearcoat: 0.65, clearcoatRoughness: 0.18 }),
+      materialFisico({ map: tex, roughness: 0.25, metalness: 0.04, clearcoat: 0.65, clearcoatRoughness: 0.18 }),
     );
     topo.rotation.x = -Math.PI / 2;
     topo.position.y = h + 0.0006;

@@ -1,7 +1,7 @@
 import { recipienteAberto, anelTecnico, linhaTecnica, infraestruturaVisual } from './acabamento_infra.js';
 import * as THREE from '../../vendor/three.module.js';
 import { cilindro, esfera, grupo } from '../render/kit.js';
-import { malha, material } from '../render/temas.js';
+import { materialFisico, malha, material } from '../render/temas.js';
 import { CANTEIROS_HORTA, INGREDIENTES_FERMENTADOS, PRODUTOS_FERMENTADOS } from '../sim/fermentados.js';
 import { nivelExpansaoPlantacao } from '../sim/expansao_plantacao.js';
 import { criarPoteConserva, polirEquipamentoFermentados } from './acabamento_fermentados.js';
@@ -182,7 +182,7 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa,somenteBancadas=
   for(const x of [-.614,.614])b(.093,.682,.060,x,.33,0,'inoxEscuro',0x4e5c53,dobradicaForno);
   for(const y of [.037,.645])b(1.32,.092,.061,0,y,0,'inoxEscuro',0x4e5c53,dobradicaForno);
   const vidroForno = new THREE.Mesh(new THREE.BoxGeometry(1.128,.528,.013),
-    new THREE.MeshPhysicalMaterial({color:0xb5cabc,transparent:true,opacity:.20,depthWrite:false,roughness:.21}));
+    materialFisico({color:0xb5cabc,transparent:true,opacity:.20,depthWrite:false,roughness:.21}));
   vidroForno.userData.descartarMaterial=true;add(dobradicaForno,vidroForno,0,.338,.012);
   for (const x of [-.325,.325]) b(.055,.046,.094,x,.625,.059,'inoxEscuro',0x303e35,dobradicaForno);
   b(.736,.049,.052,0,.627,.100,'inoxEscuro',0x303e35,dobradicaForno);
@@ -291,7 +291,7 @@ export function montarFabricaFermentados(pai,{s,add,bloco,placa,somenteBancadas=
   for(const x of [-.461,.461]) b(.064,.812,.083,x,1.598,.664,'painel',0x344742,incubadora);
   for(const y of [1.196,1.997]) b(.97,.064,.083,0,y,.664,'painel',0x344742,incubadora);
   const vidroLeite=new THREE.Mesh(new THREE.BoxGeometry(.842,.736,.015),
-    new THREE.MeshPhysicalMaterial({color:0xd8ebdf,transparent:true,opacity:.17,depthWrite:false,roughness:.20}));
+    materialFisico({color:0xd8ebdf,transparent:true,opacity:.17,depthWrite:false,roughness:.20}));
   vidroLeite.userData.descartarMaterial=true;add(incubadora,vidroLeite,0,1.60,.677);
   nervuras(incubadora,6,0,2.070,-.526,.69,.011,.006,.070,0x465d51);
   for(const y of [1.311,1.648]){

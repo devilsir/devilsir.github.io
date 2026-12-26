@@ -4,6 +4,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { festaNoMes, FESTAS_CAMPUS } from '../sim/calendario_festas.js';
 import { movimentoReduzido } from './movimento.js';
+import { compilaEmParalelo, enviarTexturas, esperarProgramas, pedirCompilacao, separarPorVista } from './aquecimento.js';
 
 const PALETAS = {
   entardecer: {
@@ -487,6 +488,13 @@ export function montarCenaAbertura(renderer, { hora = new Date().getHours(), enf
   return {
     cena, camera,
     get foco() { return foco; },
+    /** Compila os materiais em paralelo antes do primeiro quadro, para o menu responder desde o começo. */
+    async preparar() {
+      if (!compilaEmParalelo(renderer)) return;
+      const { agora, depois } = separarPorVista(cena, camera), todos = [...agora, ...depois];
+      await esperarProgramas(pedirCompilacao(renderer, cena, camera, todos));
+      await enviarTexturas(renderer, todos);
+    },
     focar(id) {
       foco = POSES[id] ? id : 'inicio';
       desejo.pos.set(...POSES[foco].pos);

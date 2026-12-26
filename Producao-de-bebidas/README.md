@@ -41,6 +41,7 @@ Requer apenas **Node.js** (testado em v24). Não há `npm install`.
 |---|---|
 | `npm start` ou `node servidor.mjs 8765` | Sobe o servidor estático local em `http://localhost:8765` (escuta apenas `127.0.0.1`). |
 | `npm run matriz` | Regenera `docs/MATRIZ_FONTES.md` a partir de `src/data/matriz.js` (fonte única). |
+| `npm run precarga` | Regrava a lista de módulos que o navegador baixa de uma vez (bloco de `index.html` e `src/app/precarga.js`). Rode ao criar, mover ou apagar módulos; `-- --conferir` só avisa se está desatualizada. |
 | `npm run rotas` | Aluno automático, sem navegador: percorre as 8 rotas seguindo o passo a passo e falha se alguma etapa não puder ser concluída. Com `-- --saltos` abre cada etapa direto, testa a revisão e reabre a aula salva; com `-- --erros=5` repete com um aluno que mexe onde não deve; com `-- --gravar` regrava os lotes de demonstração; com `-- cerveja` mostra cada passo de uma rota. |
 
 ### Verificação rápida no navegador
@@ -73,6 +74,7 @@ console.log(modelos.length, new Set(modelos.map(modelo => modelo.id)).size);
 - `&tema=blueprint` (`realista` | `ilustrado` | `blueprint` | `giz`) e `&luzes=noite` (`estudio` | `sol` | `noite`).
 - `&apresentacao=1` — esconde toda a UI (tecla `H` alterna).
 - `&quadro=120&fps=30` — congela o relógio 3D exatamente no quadro especificado (determinístico).
+- `?shaders=1` — liga a conferência de erros dos shaders (desligada por padrão, porque trava a página enquanto cada um compila). Use ao criar um material com `onBeforeCompile`.
 
 ---
 
@@ -144,6 +146,7 @@ flowchart TD
 | `src/app/progresso.js` | Entrada e saída das etapas: foto do lote na entrada, etapa em andamento mantida na memória, revisão sem efeito no lote, refazer a partir de uma etapa e aula salva em `localStorage` (`dtc.aula.v1`, sempre no começo da etapa). | Ao mudar o que acontece quando se troca, revê ou refaz uma etapa. |
 | `src/app/api_dtc.js` | `instalarApiDTC(app, motor, ui)` e `aplicarParametrosURL(...)`: expõe `window.DTC` (controle programático de rota, câmera, tema, quadro fixo, captura PNG, operação de máquinas, `catalogo()` e `lab()`) e listener `postMessage` para Remotion/iframe. | Ao adicionar comandos para automação, inspeção local ou gravação em vídeo. |
 | `src/app/desafios.js` | Array `DESAFIOS` com os 4 desafios do modo Desafios (`vinho-parcela`, `cerveja-mostura`, `cachaca-fracoes`, `refri-meta`), preparação de amostras ocultas e gabaritos. | Ao criar novos desafios ou ajustar os cenários investigativos existentes. |
+| `src/app/precarga.js` | **Gerado** por `npm run precarga`. `adiantarJogo()` baixa os módulos da vinícola depois que a abertura aparece. | Não editar à mão. |
 
 ### Núcleo de simulação sem 3D/DOM (`src/sim/`)
 
@@ -168,12 +171,17 @@ flowchart TD
 | `src/sim/instrumentos/densimetro.js` | Classe `Densimetro` (3 modos: densímetro de massa específica, mostímetro de Babo com correção por T, alcoômetro Gay-Lussac; erro de encostar na parede e bolhas de CO₂). | Ao alterar comportamento do densímetro, Babo ou alcoômetro. |
 | `src/sim/instrumentos/rapidos.js` | Funções puras `testeIodo(sample)` e `testeCO2(sample, { T, agitado })`. | Ao alterar testes rápidos de iodo ou CO₂. |
 | `src/sim/leitura_direta.js` | `lerDireto(amostra, ensaio)`: a leitura de um instrumento bem usado, para "Medir já", Assistir e `npm run rotas`. | Ao criar um novo tipo de ensaio. |
+| `src/sim/personagem.js` | `EPIS`, `OPCOES_PERSONAGEM`, `normalizarPersonagem`, `escalaAlturaPersonagem`: os dados da aparência, sem 3D. O corpo está em `src/estacoes/explorador_quimicraft.js`. | Ao criar uma opção de aparência. |
 
 ### Motor 3D, temas e kit procedural (`src/render/`)
 
 | Arquivo | O que faz / Exports | Quando editar |
 |---|---|---|
 | `src/render/motor.js` | `QUALIDADE` e classe `Motor`: `WebGLRenderer`, câmera orbital (mouse, toque, pinça, teclado), raycaster de clique, troca/descarte de estações, pausa com aba oculta e controle determinístico por quadro (`definirQuadro`). | Ao alterar câmera, controles de entrada, pós-processamento ou gerenciamento de memória WebGL. |
+| `src/render/aquecimento.js` | Compila em paralelo os shaders de uma cena antes do primeiro quadro e envia as texturas em fatias. O motor usa em `aquecer()`, `anteciparCampus()`/`adiantar()` (compila enquanto o campus é montado) e `pronto()` (espera a cena poder ser mostrada). | Se uma cena nova travar ao aparecer. |
+| `src/render/lotes_lab.js`, `src/render/detalhe.js` | Desenho agrupado do laboratório e do campo, e troca de detalhe com a distância. O lote guarda as duas versões de cada peça. | Ao mexer em detalhe por distância ou em peças que somem do lote. |
+| `src/render/medir_texto.js` | `medidaDoTexto`: largura e altura de um texto para qualquer tamanho, medidas uma vez só. | Em rótulos e placas novos, no lugar de `ctx.measureText` em laço. |
+| `src/render/kit/espectro_eds.js` | `desenharEspectroEDS`: gráfico 2D do espectrômetro. | Ao mudar o gráfico. |
 | `src/render/temas.js` | `TEMAS`, `LUZES`, `material`, `malha`, `aplicarTema`, `definirTema`, `temaAtual`, `aplicarCorte`, `aplicarCorteMesh`, `montarLuzes`. Define materiais semânticos (incluindo `MeshPhysicalMaterial` para vidrarias borossilicato, vidro âmbar, cobre polido, líquidos, cristais e cerâmica) e os 4 estilos visuais. | Ao criar novos materiais semânticos, temas visuais ou presets de iluminação. |
 | `src/render/refino.js` | Acabamento comum: `refinarGeometria` arredonda a quina de toda caixa e cilindro criados por `malha()`; `acabar` liga o micro-relevo de cada papel de material (tabela `ACABAMENTOS`); líquidos ondulam; folhas da tabela `FOLHAGEM` balançam com o vento (`BRISA`) e deixam passar luz, na placa de vídeo (`folhear`); `fundirPorMaterial(grupo)` junta peças paradas numa malha por material. | Ao criar um material novo ou ajustar brilho e textura. Não use `fundirPorMaterial` em peças que se movem ou recebem clique. |
 | `src/render/sinal_guia.js` | `SinalGuia`: brilho na peça certa, marcador dourado e anel no chão. Acionado por `motor.destacarGuia(obj)`. | Ao mudar a sinalização da aula no 3D. |
@@ -193,6 +201,7 @@ flowchart TD
 | `src/estacoes/ambiente.js` | `ambiente(tipo)` (`fabrica` com barrado azulejado e janelas, `adega` com tijolo/vigamento/arandelas, `lab` com chuveiro/lava-olhos de emergência, `campo` com colinas e cerca) e `placa(texto)`. | Ao modificar cenários de fundo ou placas informativas. |
 | `src/estacoes/salao_producao.js` | Salão de produção, adega em arcos, estúdio do catálogo e sombras de contato. | Ao mudar o cenário das estações internas. |
 | `src/estacoes/relva.js` | Capim e flores do campo com vento calculado na placa de vídeo. | Ao mudar o gramado das etapas de campo. |
+| `src/estacoes/oclusao_campus.js` | O que não pode ser visto não é desenhado: aberturas do laboratório, da cantina e da loja, muros opacos e setores atrás deles. Vale só para o desenho; colisão, equipe e estoque não mudam. | **Sempre** que mudar de lugar uma parede, porta ou janela desses prédios. |
 | `src/estacoes/formas_corpo.js` | Formas orgânicas (`FORMAS`) e o material dos personagens (`materialCorpo`, com pele, tecido, cabelo, couro, brilho e metal num só lote). | Ao mudar a aparência dos personagens. Toda forma cabe num cubo de lado 1. |
 | `src/estacoes/acabamento_maquinas.js` | Materiais industriais a partir da cor antiga (`materialMaquina`), caixas e cilindros torneados que aceitam animação por escala, tampos abaulados e `compactarModelo`, que ensaia a animação e une só as peças que não se mexem. | Ao criar máquina nova da farmácia ou da oficina. Se uma peça parar de se mexer depois da união, acrescente em `posesDeEnsaio` a pose em que ela se move. |
 | `src/estacoes/pecas_industriais.js` | Biblioteca de peças prontas: manômetro, válvulas, tri-clamp, motores, visor, grade, torre de sinal, mangueira, volante, placas gravadas. | Ao detalhar qualquer equipamento: reaproveite antes de modelar. |
@@ -296,6 +305,7 @@ O modo Jogo partilha o motor 3D com as rotas, não o estado pedagógico. `src/ui
 | `src/ui/decisao.js` | `abrirDecisao(ui, et)`: fluxo pedagógico em 5 passos (*previsão → dados → decisão → consequência → justificativa*). | Ao alterar a UX ou registro do modal de decisão. |
 | `src/ui/lab.js` | Classe `Lab`: painel do laboratório (seleção de amostra e instrumento, montagem de passos operáveis, diagnóstico e registro do ensaio na ficha). | Ao alterar o fluxo de operação dos instrumentos no painel do laboratório. |
 | `src/ui/lab_catalogo.js` | `INSTR` e `metaInstrumento(id)` retornam o nome e uma descrição breve dos instrumentos. | Ao adicionar ou renomear um instrumento. |
+| `src/ui/miniaturas_compras.js`, `src/ui/estudio_miniaturas.js`, `src/ui/modelos_miniaturas_gestao.js` | Miniaturas de compras, equipe e farmácia: o primeiro é leve e entra com a página; os outros dois trazem os modelos 3D quando a primeira imagem aparece. | Ao criar uma miniatura. |
 | `src/ui/lab_vistas.js` | `desenharVistaInstrumento(cv, instrKey, I)`: renderizadores 2D em Canvas para as vistas ampliadas (ocular do refratômetro, visor pHmetro, menisco da bureta, esquema Cazenave-Ferré, balança do picnômetro, OLED do ABValuer, proveta do densímetro, placa de iodo, manômetro CO₂). | Ao melhorar ou adicionar a vista 2D ampliada de um instrumento. |
 | `src/ui/grafico.js` | `desenharGrafico(cv, ensaios, titulo)`: gráfico 2D em Canvas dos ensaios medidos ao longo do tempo (pontos válidos preenchidos, inválidos vazados com `⚠`, formas distintas por ponto de coleta). | Ao melhorar visualização, escalas ou legendas do gráfico de ensaios. |
 | `src/ui/lupa.js` | `iniciar(app)` e `parar()`: lupa microscópica esquemática (açúcar, etanol, leveduras e bolhas de CO₂ proporcionais ao vaso). | Ao alterar a representação esquemática microscópica. |
@@ -434,6 +444,9 @@ Ao modificar este repositório com auxílio de IA, inclua este arquivo no contex
 6. **Acessibilidade obrigatória**: nunca indique estado apenas por cor — combine sempre ícones (`✓ ⚠ ✖ ○ ◉ 🔒`) e texto; todo botão desabilitado deve explicar o motivo (`motivo`).
 7. **Sincronismo com a Matriz de Fontes**: qualquer etapa nova/renomeada ou ponto de coleta novo/renomeado exige atualização em `src/data/matriz.js` e execução de `npm run matriz`.
 8. **Sem etapa de build e sem dependências npm**: use apenas ES Modules relativos com extensão explícita (`.js`/`.mjs`) e CSS nativo.
+   - **A abertura não importa estações.** Um `import` estático de `src/estacoes/` em `src/app/` ou `src/ui/` traz o jogo inteiro para a tela inicial (já aconteceu: 293 módulos no lugar de 140). Use `import()` dentro da ação que precisa do modelo. Exceção: `vinho_apresentacao.js`, que é leve. Confira o total com `npm run precarga`.
+   - **Shaders custam segundos.** Use `materialFisico()` (`temas.js`) no lugar de `new MeshPhysicalMaterial`; em `onBeforeCompile`, passe números como uniformes, nunca escritos no código do shader, e não os ponha em `customProgramCacheKey`.
+   - **Peças paradas:** termine o grupo com `fundirPorMaterial(grupo)`. Marque com `userData.solto = true` a que alguém move, esconde ou procura depois.
 9. **Validação obrigatória após qualquer alteração**:
    - Rode `node --check` nos módulos alterados e verifique os contratos de simulação com cenários isolados, se aplicável.
    - Se alterou `src/data/matriz.js`, execute `npm run matriz`.

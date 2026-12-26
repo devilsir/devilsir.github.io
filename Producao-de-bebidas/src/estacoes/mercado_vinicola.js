@@ -44,7 +44,7 @@ function piso(x,z,anterior) {
   return anterior < -.1 ? -PROFUNDIDADE : 0;
 }
 
-export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
+export async function montarMercado(app, jogo, chegada='mercado', laboratorio, progresso) {
   const s = jogo.dados.atual;
   const mercado = { manual:false, pedido:null };
   const organizacao = criarOrganizacao(s,{mercado:() => [-5.8,5.8,-FUNDOS_MERCADO[s.ampliacaoMercado]+.18,4.48],
@@ -81,7 +81,9 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     obj.rotation.y = rot;
     return obj;
   };
-  const campus = await montarCampus(g,{s,jogo,add,bloco,placa,laboratorio,organizacao});
+  const campus = await montarCampus(g,{s,jogo,add,bloco,placa,laboratorio,organizacao,progresso});
+  app.motor.adiantar?.(g);
+  await new Promise(ok => setTimeout(ok,0));
   const olhar = id => id === 'estufa' ? {theta:Math.PI/2,phi:1.65} : id === 'adega' ? {theta:.94,phi:1.61} : {theta:['lab','cantina','fabrica','concurso','salao'].includes(id) ? Math.PI : 0,phi:1.61};
 
   // A laje ao redor da escada deixa a abertura livre entre os dois níveis.
@@ -261,6 +263,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     add(porao,new THREE.PointLight(0xffcc94,11,6.6,1.65),x,2.34,-3.2);
   }
 
+  await new Promise(ok => setTimeout(ok,0));
   const garrafas = garrafasMercado(s);
   const mesaAmostras = grupo('Amostras de vinho na mesa');
   loja.add(mesaAmostras);
@@ -366,6 +369,13 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     sair:() => jogo.abrirMenu(),
   });
 
+  // Plantas, fachada e portas também são da loja, mas ficam do lado de fora.
+  let internas=null;
+  const caixaPeca=new THREE.Box3();
+  function mobiliaInterna() {
+    return internas??=loja.children.filter(o=>o.isGroup&&!portas.includes(o)&&(caixaPeca.setFromObject(o).isEmpty()||caixaPeca.max.z<ENTRADA));
+  }
+  campus.definirMobiliaDaLoja(mobiliaInterna);
   const telaCampus = app.motor.renderer.domElement;
   const raioCampus = new THREE.Raycaster();
   const ponteiroCampus = new THREE.Vector2(), pecaCampus = new THREE.Vector3();
@@ -487,6 +497,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
     const mudouLayout=mudouProjecao(layout,chave);
     if(mudouLayout) {
       layout = chave;
+      internas = null;
       organizacao.aplicar('mercado');
       decoracoes.atualizar(s);
       beneficios = efeitosDecoracao(s);
@@ -611,6 +622,7 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
   mercado.recarregarInverno=campus.recarregarInverno;
   mercado.recolocarLab = campus.recolocarLab;
   mercado.separarLab = campus.separarLab;
+  await new Promise(ok => setTimeout(ok,0));
   sincronizar();
   const robosMercado=montarRobosMercado({loja,porao,s,
     obstaculosLoja:()=>[...obstaculos,...alas,escadaFixa],
@@ -625,9 +637,9 @@ export async function montarMercado(app, jogo, chegada='mercado', laboratorio) {
       const juntoDaEscada=v=>v.x>=ESCADA.minX-2.0&&v.x<=ESCADA.maxX+2.0&&v.z>=ESCADA.fim-2.8&&v.z<=ESCADA.inicio+2.8;
       if(!app.motor.editorCena&&camera===app.motor.camera&&p.y>=0&&q.y>=-.10&&!juntoDaEscada(p)&&!juntoDaEscada(q))porao.visible=false;
       // De dentro de outro prédio, a loja aparece só por fora.
-      const mobilia=campus.recolhido()?loja.children.filter(o=>o.isGroup&&o.visible&&!portas.includes(o)):[];
+      const mobilia=campus.recolhido()?mobiliaInterna().filter(o=>o.visible):[];
       for(const o of mobilia)o.visible=false;
-      try{campus.renderizarVisiveis(render);}finally{porao.visible=estava;for(const o of mobilia)o.visible=true;}
+      try{campus.renderizarVisiveis(render,camera);}finally{porao.visible=estava;for(const o of mobilia)o.visible=true;}
     },
     tick(anim) {
       const { dt } = anim;

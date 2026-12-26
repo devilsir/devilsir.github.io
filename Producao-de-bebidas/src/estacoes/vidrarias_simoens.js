@@ -6,7 +6,7 @@
 // Condutivímetro, Bomba a Vácuo (vacuômetro analógico -1..0 bar) e Centrífuga (tampa + rotor 6 tubos).
 import * as THREE from '../../vendor/three.module.js';
 import { grupo, grupoOcultavel, aoAtualizar, botao3d, caixa, cilindro, esfera, torno, liquidoTorno, tubo, visorTexto, manometro, bolhas, vaporPluma, redemoinho, V } from '../render/kit.js';
-import { malha, material, refracao } from '../render/temas.js';
+import { materialFisico, malha, material, refracao } from '../render/temas.js';
 import { graduacoes } from './vidrarias.js';
 import { detalharLab } from './detalhes_lab.js';
 
@@ -227,7 +227,7 @@ export function funilSeparacao({
       pts.push(new THREE.Vector2(rT * 0.45, yTop - mH * 0.15));
     }
     pts.push(new THREE.Vector2(0, yTop));
-    const mat = new THREE.MeshPhysicalMaterial({
+    const mat = materialFisico({
       color: cor,
       roughness: 0.12,
       metalness: 0.0,
@@ -1600,7 +1600,7 @@ export function rotaevaporador({
   balEvapG.add(graduacoes({ raio: 0.149 * u, raioTopo: 0.14 * u, altura: 0.07 * u, y0: -0.02 * u, n: 3, cor: 0xf8fafc, angulo: 0.3 }));
 
   // Película fina translúcida de solvente aderida à parede interna do balão giratório (evidencia a película de evaporação!)
-  const filmeMat = new THREE.MeshPhysicalMaterial({
+  const filmeMat = materialFisico({
     color: getCorLiquido(),
     transparent: true,
     opacity: 0.22,
@@ -2130,7 +2130,7 @@ export function aparelhoPontoFusao({
     amostraG.add(cr);
     cristais.push(cr);
   }
-  const gotaMat = new THREE.MeshPhysicalMaterial({
+  const gotaMat = materialFisico({
     color: 0xe6f4ff,
     ...refracao(0.82),
     roughness: 0.04,

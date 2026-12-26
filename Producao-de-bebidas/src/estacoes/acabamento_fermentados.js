@@ -1,7 +1,7 @@
 
 import * as THREE from '../../vendor/three.module.js';
 import {grupo} from '../render/kit.js';
-import {material} from '../render/temas.js';
+import { materialFisico, material} from '../render/temas.js';
 import {etiquetaCurva} from './etiqueta3d.js';
 
 const aco=0x9eada5, escuro=0x353e3b, cobre=0x986647, crema=0xe6d4ac;
@@ -181,7 +181,7 @@ export function criarPoteConserva(tipo,r,h) {
   const perfil=[[0,0],[rb,0],[r*.96,.018],[r,.035],[r,h*.77],[r*.94,h*.86],[r0,h*.90],
     [r0,h-.011],[r0+.008,h-.009],[r0+.008,h],[r0-t,h],[r0-t,h*.90],
     [r*.94-t,h*.84],[r-t,h*.77],[r-t,.042],[rb-t,.035],[0,.034]];
-  const vidro=new THREE.MeshPhysicalMaterial({
+  const vidro=materialFisico({
     color:0xe1f1e6,transparent:true,opacity:.21,depthWrite:false,roughness:.17,metalness:0,side:THREE.FrontSide,
   });
   const parede=new THREE.Mesh(new THREE.LatheGeometry(perfil.map(v=>new THREE.Vector2(...v)),24),vidro);
@@ -191,7 +191,7 @@ export function criarPoteConserva(tipo,r,h) {
     titulo:picles?'PICLES':'CHUCRUTE',subtitulo:picles?'PEPINO EM SALMOURA':'REPOLHO FERMENTADO',
     faixa:picles?'#43664a':'#815433',fundo:picles?'#eef2d9':'#fbf0d7',escalaTitulo:.38});
   raiz.add(rotulo); // Sempre no corpo, nunca na dobradiça/tampa.
-  const aguaMat=new THREE.MeshPhysicalMaterial({
+  const aguaMat=materialFisico({
     color:picles?0xbdce8b:0xd7cfa1,transparent:true,opacity:.44,depthWrite:false,
     side:THREE.DoubleSide,roughness:.25,clearcoat:.21,
   });

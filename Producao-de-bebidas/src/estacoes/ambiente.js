@@ -4,7 +4,7 @@ import { criarPlacaPlano } from './placas_proporcionais.js';
 // e chuveiro/lava-olhos de emergência oco (bacia e crivo com parede real + acionamento interativo de água).
 import * as THREE from '../../vendor/three.module.js';
 import { grupo, aoAtualizar, interativo, piso, caixa, cilindro, esfera, torno, tubo, visorTexto, V } from '../render/kit.js';
-import { malha, material, geometriaLeve } from '../render/temas.js';
+import { materialFisico, malha, material, geometriaLeve } from '../render/temas.js';
 import { geoConifera, geoCopa } from './campo/lotes_botanicos.js';
 import { cercaRural, uvChao } from './paisagem_campo.js';
 import { salaoProducao, adegaArcos } from './salao_producao.js';
@@ -635,7 +635,7 @@ function montarChuveiroEmergencia(lab3d = null) {
   const sifaoLO = tubo([V(xLO, 0.98, zLO), V(xLO, 0.85, zLO), V(xLO * 0.5, 0.82, zLO * 0.45), V(0, 0.8, 0)], { raio: 0.014, chave: 'inoxEscuro', flanges: false });
   grpLavaOlhos.add(sifaoLO);
 
-  const matAguaChuv = new THREE.MeshPhysicalMaterial({
+  const matAguaChuv = materialFisico({
     color: 0x38bdf8,
     emissive: 0x0ea5e9,
     emissiveIntensity: 0.28,
@@ -1122,6 +1122,7 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
       });
     };
     g.userData.portaLivre = () => angPortaLab > .93;
+    g.userData.portaAberta = () => angPortaLab > .03;
     g.userData.atualizarCameraLab = true;
     aoAtualizar(g, (anim) => {
       const dt = anim?.dt ?? 0.016;
@@ -1144,7 +1145,7 @@ export function ambiente(tipo = 'fabrica', { largura = 16, prof = 12, lab3d = nu
       g.add(quadroP);
       const faceP = new THREE.Mesh(
         new THREE.PlaneGeometry(2.2, 1.36),
-        new THREE.MeshPhysicalMaterial({ map: texPer, roughness: 0.28, clearcoat: 0.55, clearcoatRoughness: 0.15 }),
+        materialFisico({ map: texPer, roughness: 0.28, clearcoat: 0.55, clearcoatRoughness: 0.15 }),
       );
       faceP.position.set(0, 1.69, zPar + 0.04);
       g.add(faceP);

@@ -4,6 +4,7 @@ import { ENTRADA_MERCADO, pontoDecoracao,posicaoBalcao,posicaoDecoracao, PRATELE
 import { cotarMercado, mercadoAberto, servirAmostraMesa, velocidadeFuncionario } from '../sim/vinicola.js';
 import { chaveGarrafas } from '../sim/adega.js';
 import { caixa, grupo, torno } from '../render/kit.js';
+import { fundirPorMaterial } from '../render/refino.js';
 import { pessoa3D } from './pessoas_vinicola.js';
 import { passoPessoa } from './caminhos_mercado.js';
 import { campanhaLoja } from '../sim/progressao_loja.js';
@@ -42,7 +43,7 @@ function cestaCompras() {
     peca(.024,.15,.024,x,.272,0,0x353e37);
   }
   peca(.397,.023,.023,0,.344,0,0x353e37);
-  return raiz;
+  return fundirPorMaterial(raiz);
 }
 
 export function criarClientesMercado({ s,jogo,cena,mercado,rotas,frasco,atualizarMesa }) {

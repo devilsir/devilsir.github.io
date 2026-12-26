@@ -2,7 +2,7 @@ import { recipienteAberto, anelTecnico, linhaTecnica } from './acabamento_infra.
 import * as THREE from '../../vendor/three.module.js';
 import { grupo,torno,visorTexto } from '../render/kit.js';
 import { etiquetaCurva } from './etiqueta3d.js';
-import { material } from '../render/temas.js';
+import { materialFisico, material } from '../render/temas.js';
 import { geoFolhaOval3D,geoPetalaCurva } from './campo/comum.js';
 import { folhaCrespa } from './campo/lotes_botanicos.js';
 
@@ -28,18 +28,18 @@ export function montarEstufaCultivo(pai,{s,add,bloco,placa}) {
   const soloDir=add(raiz,grupo('Bancada de cultivo em solo — leste'),2.08,0,-.33);
   const preparo=add(raiz,grupo('Bancada de preparo de nutrientes'),0,0,-3.02);
 
-  const vidro=new THREE.MeshPhysicalMaterial({
+  const vidro=materialFisico({
     color:0xd7eee1,transparent:true,opacity:.18,depthWrite:false,roughness:.32,
     metalness:.03,side:THREE.DoubleSide,
   });
-  const policarbonato=new THREE.MeshPhysicalMaterial({
+  const policarbonato=materialFisico({
     color:0xcde7d8,transparent:true,opacity:.20,depthWrite:false,roughness:.34,
     metalness:.04,side:THREE.DoubleSide,
   });
   const telaSombra=new THREE.MeshStandardMaterial({
     color:0x285748,transparent:true,opacity:.19,depthWrite:false,roughness:.85,side:THREE.DoubleSide,
   });
-  const vidroTecnico=new THREE.MeshPhysicalMaterial({
+  const vidroTecnico=materialFisico({
     color:0xc5eaf0,transparent:true,opacity:.22,depthWrite:false,roughness:.27,side:THREE.DoubleSide,
   });
   // A translucidez continua mostrando o interior; as nervuras leem como policarbonato, nao vidro macico.

@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.module.js';
+import { materialFisico } from '../render/temas.js';
 import { BEBIDAS } from '../sim/catalogo_jogo.js';
 import { BARRIS_VINHO, FECHAMENTOS_VINHO, GARRAFAS_VINHO, ROTULOS_VINHO, perfilEmbalagem } from '../sim/vinho_perfis.js';
 import {garrafaOca,liquidoGarrafa,rotuloGarrafa,alturaBoca,raioBoca,formasCopo} from './embalagens_geometria.js';
@@ -133,7 +134,7 @@ function colocar(g, geo, mat, x=0, y=0, z=0) {
 }
 
 export function vidroEmbalagem(cor,opacity=.34,roughness=.16){
-  return new THREE.MeshPhysicalMaterial({
+  return materialFisico({
     color:cor,transparent:true,opacity,roughness,metalness:0,clearcoat:.85,clearcoatRoughness:.12,
     depthWrite:false,side:THREE.FrontSide
   });

@@ -1,6 +1,6 @@
 // Visores LCD/OLED hi-DPI em canvas, rótulos flutuantes nítidos e manômetros com vidro reflexivo e ponteiro amortecido.
 import * as THREE from '../../../vendor/three.module.js';
-import { malha } from '../temas.js';
+import { materialFisico, malha } from '../temas.js';
 import { grupo, aoAtualizar } from './base.js';
 
 const TAU = Math.PI * 2;
@@ -16,7 +16,7 @@ export function visorTexto({ w = 0.6, h = 0.3, px = 384, fundo = '#091b16', cor 
   tex.anisotropy = 8;
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
-    new THREE.MeshPhysicalMaterial({
+    materialFisico({
       map: tex,
       emissive: new THREE.Color(0xffffff),
       emissiveMap: tex,

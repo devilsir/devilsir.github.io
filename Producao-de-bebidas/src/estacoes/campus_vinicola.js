@@ -7,7 +7,7 @@ import { mudouProjecao,projetarOrganizacao } from '../sim/projecoes_cena.js';
 import * as THREE from '../../vendor/three.module.js';
 import { geoCopa } from './campo/lotes_botanicos.js';
 import { App } from '../app/app.js';
-import { cilindro,esfera,grupo } from '../render/kit.js';
+import { atualizarArvore,cilindro,esfera,grupo } from '../render/kit.js';
 import { ROTAS } from '../rotas/indice.js';
 import { carregarDemo } from '../rotas/demos.js';
 import { Lot } from '../sim/lot.js';
@@ -37,6 +37,7 @@ import { PORTAS_CAMPUS, PORTAS_FARMACIA_INTERNA, portaDeCorrer } from './portas_
 import { montarDecoracaoCantina } from './decoracao_cantina.js';
 import { criarPulsoVisual } from './pulso_visual.js';
 import { criarVisibilidadeInteriores,pausarMatrizesOcultas } from './visibilidade_interiores.js';
+import { criarOclusao } from './oclusao_campus.js';
 import {montarSalaoFestas,AREA_SALAO,AREA_PISCINA_SALAO} from './salao_festas.js';
 import {montarDecoracaoSazonal} from './decoracao_sazonal.js';
 import {montarInvernoVisual} from './inverno_visual.js';
@@ -86,12 +87,24 @@ const labLayout = SETORES_MAPA.lab;
 const cantinaLayout = SETORES_MAPA.cantina;
 const campoLayout = SETORES_MAPA.campo;
 
-export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,organizacao}) {
+/** Devolve a vez ao navegador, para a tela de carregamento andar, e adianta os shaders do que acabou de ser montado. */
+const respiro = () => new Promise(ok => setTimeout(ok,0));
+
+export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,organizacao,progresso=()=>{}}) {
+  const {motor} = jogo.app, total = 11;
+  let prontas = 0;
+  const pronto = async (parte) => {
+    if (parte) motor.adiantar?.(parte); // o catálogo monta o campus com um motor simulado
+    progresso(++prontas/total);
+    await respiro();
+  };
   const chaveRota = () => s.produto+':'+s.tipo;
   const chaveInicial = chaveRota();
   let desengaceAtivo = false;
   const automacaoCantina = {motorDesengace:() => desengaceAtivo};
   const [campoInicial,cantinaInicial] = await Promise.all([montarSetorDaRota(s,'campo'),montarSetorDaRota(s,'cantina',automacaoCantina)]);
+  await pronto(campoInicial.grupo);
+  await pronto(cantinaInicial.grupo);
   const campus = grupo('Complexo da vinícola'), base = grupo('Terreno e caminhos');
   raiz.add(campus);
   pausarMatrizesOcultas(campus);
@@ -114,23 +127,30 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   };
   const campoExtra = montarExpansaoCampo(campus,contextoSetor);
   const estufaCultivo=montarEstufaCultivo(campus,contextoSetor);
+  await pronto(estufaCultivo.raiz);
   const pavilhaoConcurso=montarPavilhaoConcurso(campus,contextoSetor);
+  await pronto(pavilhaoConcurso.raiz);
   const festasCampus=montarDecoracaoSazonal(base,{...contextoSetor,ampliarMapa:true,
     habilitada:()=>jogo.app.motor.desempenho?.decoracoesSazonais!=='off',
     coberturas:[cantinaLayout.area,labLayout.area,SETORES_MAPA.limpeza.area,SETORES_MAPA.fabrica.area,SETORES_MAPA.farmacia.area,AREA_BIBLIOTECA,
       AREA_CONCURSO,[24.82,34.34,14.57,27.43],[-6.35,6.35,-FUNDOS_MERCADO.at(-1)-.15,4.95],AREA_ESTUFA]});
   const salaoFestas=montarSalaoFestas(campus,contextoSetor);
+  await pronto(salaoFestas.raiz);
   const biblioteca=montarBibliotecaVinicola(campus,contextoSetor);
+  await pronto(biblioteca.raiz);
   let aberturaBiblioteca=0;
   const fabricaNova = montarFabricaFermentados(campus,contextoSetor);
+  await pronto(fabricaNova.raiz);
   const casaLimpeza=montarCasaLimpeza(campus,contextoSetor);
   const equipeLimpeza=montarEquipeCasaLimpeza(campus,s,(tipo,progresso)=>casaLimpeza.acionarLogistica?.(tipo,progresso));
   const portasRobosFarmacia=[];
   const roboAtivo=()=>!jogo.menuAberto&&!s.concursos?.ativo&&!s.salaoFestas?.ativo;
   const farmaciaNova = montarFarmacia(campus,{...contextoSetor,portasParaRobo:portasRobosFarmacia,roboAtivo});
+  await pronto(farmaciaNova.raiz);
   const equipesNovas = montarEquipesSetoresNovos(campus,{s,fabrica:fabricaNova,farmacia:farmaciaNova,estufa:estufaCultivo,pavilhao:pavilhaoConcurso,
     jogador:() => jogo.app.estacao?.explorador?.pos});
   const pracaNova=montarPracaFermentados(campus,contextoSetor);
+  await pronto(pracaNova.raiz);
   const novosSetores = [fabricaNova,pracaNova,farmaciaNova,campoExtra,equipesNovas,estufaCultivo,pavilhaoConcurso,festasCampus,salaoFestas,biblioteca,casaLimpeza];
   const colisoes = [];
   for(const setor of novosSetores)pausarMatrizesOcultas(setor.raiz);
@@ -290,6 +310,8 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     if (id === 'campo') {
       apoiosCampo = []; etiquetasCampo = []; parcelasCampo = [];
       estacao.grupo.traverse(o => { if (o.isSprite) etiquetasCampo.push(o); });
+      // As plantas só eram preenchidas quando alguém chegava perto: de longe e no organizador, sobravam os postes.
+      atualizarArvore(estacao.grupo,{...motor.anim,dt:0,camera:motor.camera});
     }
     pausarMatrizesOcultas(estacao.grupo);
     organizacao.remover(id);
@@ -497,6 +519,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     }
   }
   atualizarColisoes();
+  await respiro();
   const robosCampus=montarRobosCampus(campus,{s,biblioteca,pavilhaoConcurso,estufaCultivo,salaoFestas,casaLimpeza,
     cantina:()=>[...limiteCantina,bloqueioPipa,...movelCantinaRobo]});
   // Manchas em superfícies reais, desacopladas de colisão e dos modelos de higiene existentes.
@@ -546,6 +569,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
   ]});
   const visitantesFarmacia=montarVisitantesFarmacia(campus,{s,farmacia:farmaciaNova,
     jogador:()=>jogo.app.estacao?.explorador?.pos,podeVisitar:()=>!jogo.menuAberto});
+  await respiro();
   function atividade(id,acao,bebida,i,rotas) {
     const origem = locais[id];
     if (id === 'lab') {
@@ -627,10 +651,28 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     }
   }
 
+  // As etiquetas da cantina passam por cima de tudo: do lado de fora, atravessavam a parede.
+  let etiquetasCantina = [], estacaoEtiquetada = null;
+  function esconderEtiquetasCantina(dentroDela) {
+    if (estacaoEtiquetada !== fabrica.cantina) {
+      estacaoEtiquetada = fabrica.cantina;
+      etiquetasCantina = [];
+      estacaoEtiquetada.grupo.traverse(o => { if (o.isSprite && o.material.depthTest === false) etiquetasCantina.push(o); });
+    }
+    for (const o of etiquetasCantina) detalhe(o,dentroDela);
+  }
+  const portaCantina = portas[PORTAS_CAMPUS.findIndex(p => p.id === 'cantina')];
+  const oclusao = criarOclusao({
+    // Os enfeites se espalham pelo campus inteiro: cada trecho conta como um setor.
+    setores:() => [locais.campo,...novosSetores.filter(x => x !== equipesNovas && x !== festasCampus).map(x => x.raiz),...festasCampus.raiz?.children ?? []].filter(o => o?.isObject3D),
+    loja:() => ({nivel:s.ampliacaoMercado,mobilia:mobiliaDaLoja}),
+  });
+  let mobiliaDaLoja = () => [];
+
   function atualizarCeu(anim,forcar = false) {
     if (!forcar && (!campus.visible || anim.t < proximoCeu)) return;
     proximoCeu = anim.t+.12;
-    const luzes = jogo.app.motor.cena.getObjectByName('luzes');
+    const luzes = motor.grupoLuzes ?? motor.cena?.getObjectByName('luzes');
     paisagem.userData.atualizarCeu(horaSolar(s,!!s.fechamentoPendente)/24,luzes);
     festasCampus.sincronizar(forcar);
     inverno.sincronizar(festasCampus.natal,festasCampus.vila);
@@ -647,7 +689,11 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     campus.visible = true;
     conteudo.visible = true;
     if (setor === 'lab') tetoLab.visible = false;
-    if (setor === 'cantina') tetoCantina.visible = false;
+    if (setor === 'cantina') {
+      tetoCantina.visible = false;
+      for (const o of [...fabrica.cantina.grupo.children.filter(o => !o.name.startsWith('ambiente:')),postoEnvase,postoPesagem]) detalhe(o,true);
+      decorCantina.raiz.visible = true;
+    }
     for (const estacao of Object.values(fabrica)) estacao.grupo.visible = true;
     return () => {
       organizacaoEmVista=vistaAnterior;
@@ -660,7 +706,9 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     prepararOrganizacao,atualizarCeu,recarregarInverno:inverno.recarregar,
     /** Verdadeiro quando a câmera está dentro da oficina, da farmácia ou do laboratório. */
     recolhido:() => recolhido,
-    renderizarVisiveis(render) {
+    /** `mobilia` devolve o que só existe dentro da loja. */
+    definirMobiliaDaLoja(fn) { mobiliaDaLoja = fn; },
+    renderizarVisiveis(render,camera) {
       // Poda a subárvore também na coleta de materiais do Three. A lógica
       // e a seleção continuam vendo exatamente os estados anteriores.
       try {
@@ -668,11 +716,13 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
           if (!obj.parent) { ocultosNoRender.delete(obj); continue; }
           if (!obj.visible) continue;
           obj.visible = false;
+          obj.userData.recortado = true;
           restaurarVisibilidade.push(obj);
         }
-        render();
+        if (camera && organizacaoEmVista == null && camera === jogo.app.motor.camera) oclusao.desenhar(render,camera);
+        else render();
       } finally {
-        for (const obj of restaurarVisibilidade) obj.visible = true;
+        for (const obj of restaurarVisibilidade) { obj.visible = true; obj.userData.recortado = false; }
         restaurarVisibilidade.length = 0;
       }
     },
@@ -757,9 +807,10 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
     tick(anim,mostrarPorao,noPorao) {
       const camera = anim.camera.position;
       interiores.preparar(anim.camera);
+      if (!noPorao) oclusao.remedir(anim.t);
       campus.visible = !noPorao;
       recolhido = campus.visible && organizacaoEmVista == null && camera.y > -.2 && camera.y < 3.4 && PREDIOS_FECHADOS.some(id => dentroArea(camera.x,camera.z,SETORES_MAPA[id].area));
-      for (const o of apoiosCampo) if (o.parent) detalhe(o,!recolhido && o.getWorldPosition(posApoio).distanceTo(camera) < (anim.qualidade === 'baixa' ? 19 : 34));
+      for (const o of apoiosCampo) if (o.parent) detalhe(o,!recolhido && o.getWorldPosition(posApoio).distanceTo(camera) < (anim.qualidade === 'baixa' ? 14 : 34));
       // As etiquetas dos talhões passam por cima de tudo: só valem para quem está no campo.
       const noCampo = !recolhido && dentroArea(camera.x,camera.z,SETORES_MAPA.campo.area,4);
       for (const o of etiquetasCampo) detalhe(o,noCampo);
@@ -768,7 +819,7 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       if (festasCampus.vila?.isObject3D) detalhe(festasCampus.vila,!recolhido || festasCampus.vila.getWorldPosition(posApoio).distanceTo(camera) < 13);
       const jogador = jogo.app.estacao?.explorador?.pos;
       const agentesPorta = jogador ? [jogador,...visitantesFarmacia.posicoes()] : visitantesFarmacia.posicoes();
-      const mostrarCasaLimpeza=campus.visible&&interiores.ver(SETORES_MAPA.limpeza.area,{proximo:3.35,remoto:25,alto:4.9});
+      const mostrarCasaLimpeza=campus.visible&&interiores.ver(SETORES_MAPA.limpeza.area,{proximo:3.35,remoto:anim.qualidade==='baixa'?15:25,alto:4.9});
       equipeLimpeza.tick(anim,campus.visible,mostrarCasaLimpeza);
       agentesPorta.push(...equipesNovas.posicoes('farmacia'),...equipeLimpeza.posicoes);
       const tecnicoRobo=farmaciaNova.roboHigiene?.('farmacia-tecnica')?.agente;
@@ -800,14 +851,16 @@ export async function montarCampus(raiz,{s,jogo,add,bloco,placa,laboratorio,orga
       if (campus.visible) for (const setor of novosSetores) {
         if(setor!==pracaNova&&setor!==farmaciaNova&&setor!==fabricaNova&&setor!==casaLimpeza)setor.tick?.(anim,setor===estufaCultivo ? dentroArea(camera.x,camera.z,AREA_ESTUFA,12) : setor===biblioteca ? mostrarBiblioteca : true,setor===salaoFestas?agentesPorta:undefined);
       }
-      conteudo.visible=campus.visible&&interiores.ver(labLayout.area,{proximo:2.4,remoto:recolhido?3:30,
-        sempre:organizacaoEmVista==='lab'||!!jogador&&jogador.y>-.15&&dentroArea(jogador.x,jogador.z,labLayout.area,.10)});
+      const dentroDoLab=organizacaoEmVista==='lab'||!!jogador&&jogador.y>-.15&&dentroArea(jogador.x,jogador.z,labLayout.area,.10);
+      conteudo.visible=campus.visible&&(dentroDoLab||interiores.ver(labLayout.area,{proximo:2.4,remoto:recolhido?3:30})
+        &&oclusao.labAparece(anim.camera,anim.qualidade,!!sala.userData.portaAberta?.()));
       higieneLab.raiz.visible=conteudo.visible&&laboratorio.grupo.parent===lab;
       if(campus.visible)higieneLab.tickRobos(anim,jogador,roboAtivo());
       if(higieneLab.raiz.visible)higieneLab.tick(anim,jogador,{atualizarRobos:false});
       if (!conteudo.visible) for (const atualizar of sala.userData.atualizar) atualizar(anim);
-      const pertoEquipCantina=campus.visible&&!recolhido&&interiores.ver(cantinaLayout.area,{proximo:3,remoto:27,alto:5.3,
-        sempre:organizacaoEmVista==='cantina'});
+      const pertoEquipCantina=campus.visible&&!recolhido&&(organizacaoEmVista==='cantina'||interiores.ver(cantinaLayout.area,{proximo:3,remoto:27,alto:5.3})
+        &&oclusao.cantinaAparece(anim.camera,anim.qualidade,!!portaCantina?.aberta));
+      esconderEtiquetasCantina(organizacaoEmVista==='cantina'||dentroArea(camera.x,camera.z,cantinaLayout.area));
       for (const [id,estacao] of Object.entries(fabrica)) {
         const [x,z] = SETORES_MAPA[id].origem;
         const distancia = (camera.x-x)**2+(camera.z-z)**2;

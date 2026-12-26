@@ -1,6 +1,7 @@
 
 import * as THREE from '../../vendor/three.module.js';
 import {caixa,grupo,cilindro} from '../render/kit.js';
+import { fundirPorMaterial } from '../render/refino.js';
 
 export const PORTAS_CAMPUS=Object.freeze([
   {id:'cantina',nome:'Porta da cantina',x:-11,z:14.82,largura:2.24,altura:3.04,cor:0x435b50},
@@ -43,7 +44,7 @@ export function portaDeCorrer(pai,{nome,x,z,largura,altura=2.92,giro=0,tema='mad
       pux.position.set(-sinal*(folha/2-.115),1.09,d*.097);p.add(pux);
       for(const y of [.945,1.236])box(p,.042,.033,.073,-sinal*(folha/2-.115),y,d*.069,'inox',0xaeb7a7);
     }
-    return {p,sinal};
+    return {p:fundirPorMaterial(p),sinal}; // a folha corre inteira: uma malha por material
   });
   const cos=Math.cos(giro),sin=Math.sin(giro);
   let aberto=0;
@@ -59,6 +60,7 @@ export function portaDeCorrer(pai,{nome,x,z,largura,altura=2.92,giro=0,tema='mad
   set(0);
   return {
     raiz,
+    get aberta() { return aberto > .03; },
     tick(dt,pessoas) {
       if(dt<=0)return;
       const meta=pessoas.some(p=>p&&perto(p))?1:0;
