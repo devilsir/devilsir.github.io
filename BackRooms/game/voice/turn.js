@@ -16,7 +16,9 @@ const now = () => performance.now() / 1000;
 export function takeTurn(audio, stop, seconds) {
   const prev = cur;
   const mine = (cur = { stop, until: now() + seconds });
-  if (prev && now() < prev.until) prev.stop();
+  // sempre, mesmo com o tempo dele vencido: se o arquivo ainda não carregou (disco lento),
+  // a fala atrasada tocaria por cima desta. Para quem já terminou, não faz nada.
+  prev?.stop();
   audio?.duckForSpeech?.(seconds);
   return (s) => {
     if (cur !== mine) return;

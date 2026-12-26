@@ -8,14 +8,13 @@ Simulador educacional 3D, em português, de fermentação e produção de bebida
 
 Requer **Node.js** (testado com v24). Não há `npm install`: o three.js (r169, licença MIT) já está em `vendor/`.
 
-- Windows: dê dois cliques em `iniciar.cmd` (na pasta *Produção de Bebidas*), ou:
+- Na pasta `Producao-de-bebidas`:
   ```powershell
-  cd "C:\Users\PICHAU\Desktop\Produção de Bebidas\app"; node servidor.mjs 8765
+  node servidor.mjs 8765
   ```
   e abra http://localhost:8765. O servidor escuta só em 127.0.0.1.
-- Testes de cálculo, instrumentos e matriz: `node --test tests/*.test.mjs`
-- Regenerar a matriz em Markdown: `node ferramentas/gerar-matriz.mjs`
-- Testes ponta a ponta no navegador (console da página): `const T = await import('/tests/e2e/auxiliar.js'); await T.rodar('cachaca')` (também `cerveja`, `vinho`, `refrigerante`, `hidromel`, `uisque`, `vodca`, `gim`; vinho aceita `{tipo:'branco'}` ou `{tipo:'rose'}`).
+- Conferir todas as rotas sem navegador: `npm run rotas` (e `npm run rotas -- --saltos`)
+- Regenerar a matriz em Markdown: `npm run matriz`
 
 Endereços úteis: `?rota=cachaca&etapa=6` (abre a etapa no modo livre com lote de demonstração), `&apresentacao=1` (sem interface), `&tema=blueprint`, `&luzes=noite`, `&quadro=120&fps=30`.
 
@@ -62,7 +61,7 @@ Refratômetro (tampa, prisma, gota, foco, parafuso de zero, duas escalas; erros:
 ## Arquitetura (para reuso)
 
 ```
-app/
+Producao-de-bebidas/
   index.html, css/app.css, servidor.mjs, vendor/three.module.js (+ licença)
   src/sim/        estado e química, sem 3D (testável em Node): chem.js, tabela_densidade_alcool.js, lot.js, process.js, celula.js, instruments.js, cores.js
   src/render/     motor.js (renderer, câmera, qualidade, pausa, quadro fixo), kit.js (peças ligadas a getters), temas.js (materiais, luzes, cortes)
@@ -71,8 +70,8 @@ app/
   src/app/        controlador (lotes, amostras, ensaios, decisões, tempo) e desafios
   src/ui/         interface, laboratório, decisão, gráfico, lupa
   src/data/       fontes.js e matriz.js (fonte única da matriz)
-  tests/          *.test.mjs (Node) e e2e/ (navegador)
-  docs/           MATRIZ_FONTES.md, TESTES.md, REMOTION.md
+  ferramentas/    aluno automático, gerador da matriz e da precarga
+  docs/           MATRIZ_FONTES.md, REMOTION.md
 ```
 
 Rotas e estações são importadas sob demanda. O estado do processo vive em `src/sim`; temas/luzes/câmeras só mudam a aparência (verificado). Para uso no Remotion veja `docs/REMOTION.md`.

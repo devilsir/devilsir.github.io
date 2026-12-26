@@ -20,10 +20,18 @@ function simplificar(geo) {
   }
 }
 
+// Peças feitas da mesma geometria dividem também a versão simples.
+const simplesDe = new WeakMap();
+function versaoSimples(peca) {
+  if (peca.simples) return peca.simples;
+  if (!simplesDe.has(peca.original)) simplesDe.set(peca.original, peca.criar());
+  return peca.simples = simplesDe.get(peca.original);
+}
+
 export class DetalheCena {
   constructor() {
     this.pecas = [];
-    this.registradas = new WeakSet();
+    this.registradas = new WeakMap();
     this.vidros = new WeakMap();
     this.frustum = new THREE.Frustum();
     this.projecao = new THREE.Matrix4();
@@ -39,10 +47,17 @@ export class DetalheCena {
       const vidro = ['vidro','vidroAmbar','vidroFosco'].includes(obj.userData.matKey);
       if (!criar && !vidro) return;
       if (!original.boundingSphere) original.computeBoundingSphere();
-      this.registradas.add(obj);
-      this.pecas.push({ obj, original, criar, vidro, simples:null });
+      const peca = { obj, original, criar, vidro, simples:null };
+      this.registradas.set(obj,peca);
+      this.pecas.push(peca);
     });
     this.proximo = -Infinity;
+  }
+
+  /** Geometrias que esta peça pode usar: a completa e a de longe. */
+  versoes(obj) {
+    const peca = this.registradas.get(obj);
+    return peca?.criar ? [peca.original,versaoSimples(peca)] : null;
   }
 
   prepararCamera(camera) {
@@ -61,14 +76,14 @@ export class DetalheCena {
       const distancia = this.esfera.center.distanceToSquared(camera.position);
       const detalhe = macro && obj.layers.isEnabled(1) || distancia < 2.25 || distancia < (this.esfera.radius * limite * camera.zoom) ** 2;
       if (detalhe) obj.geometry = original;
-      else if (criar) obj.geometry = peca.simples ??= criar();
+      else if (criar) obj.geometry = versaoSimples(peca);
       if (vidro) this.ajustarVidro(obj, !mapa||nivel==='alta' ? detalhe || distancia < (4 * camera.zoom) ** 2 : macro || distancia < 4);
     }
   }
 
   ajustarVidro(obj, perto) {
     const material = obj.userData.matOriginal;
-    if (!material?.transparent || material.side !== THREE.DoubleSide || obj.userData.cutaway) return;
+    if (!material?.transparent || material.forceSinglePass || material.side !== THREE.DoubleSide || obj.userData.cutaway) return;
     let simples = this.vidros.get(material);
     if (perto) {
       if (simples && obj.material === simples) obj.material = material;

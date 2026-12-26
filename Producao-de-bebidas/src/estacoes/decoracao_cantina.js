@@ -1,6 +1,7 @@
 
 import * as THREE from '../../vendor/three.module.js';
 import {caixa,grupo,cilindro,tanque,torno} from '../render/kit.js';
+import { fundirPorMaterial } from '../render/refino.js';
 import {material} from '../render/temas.js';
 import {tampaComSuspiro} from './maquinas/suspiro_fermentacao.js';
 
@@ -45,6 +46,7 @@ export function montarDecoracaoCantina(pai,{placa,s}) {
     b(cestos,.49,.088,.013,x,2.280,.128,'pintura',verde);
     b(cestos,.171,.023,.014,x,2.285,.14,'papel',pedra);
   }
+  fundirPorMaterial(cestos);
   placa(raiz,1.77,.27,4.48,2.70,fundo+.145,'INSUMOS E EMBALAGENS','CANTINA',0);
   const q=add(raiz,grupo('Armário de utensílios'),-5.78,0,fundo);
   b(q,1.32,.82,.050,0,1.67,-.132,'madeira',madeira);

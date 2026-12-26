@@ -157,6 +157,7 @@ export class App {
       this.registrar('Entrou no laboratório', 'sistema');
       this.emitir('local');
       await aguardarPintura();
+      await this.motor.pronto?.();
     })();
     try {
       await this._abrindoLab;
@@ -188,7 +189,10 @@ export class App {
       }
     }
     this.local = 'catalogo';
-    await this.selecionarModeloCatalogo(modeloId || this.catalogoEstado.modeloId, { emitirLocal: entrou });
+    if (entrou) this.emitir('carregandoLab', { titulo: 'Catálogo 3D', texto: 'Preparando os modelos…' });
+    try {
+      await this.selecionarModeloCatalogo(modeloId || this.catalogoEstado.modeloId, { emitirLocal: entrou });
+    } finally { if (entrou) this.emitir('carregandoLab'); }
   }
   async selecionarModeloCatalogo(modeloId, { emitirLocal = false } = {}) {
     const { CATALOGO_MODELOS, montarCenaCatalogo, completarCatalogoJogo } = await import('../estacoes/catalogo3d.js');

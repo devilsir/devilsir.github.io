@@ -1,6 +1,6 @@
 // Renderizadores 2D (canvas) das vistas ampliadas dos instrumentos do laboratório.
 // Visual refinado de instrumentação científica; retorna a legenda textual acessível.
-import { desenharEspectroEDS } from '../estacoes/micro_espectro.js';
+import { desenharEspectroEDS } from '../render/kit/espectro_eds.js';
 import { desenharGradeNeubauer } from '../render/kit/neubauer.js';
 import { celulasNaGrade, LADO_GRUPO_NEUBAUER_MM } from '../sim/neubauer.js';
 

@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three.module.js';
 import { criarBancadaMontagem } from './oficina_bancada.js';
 import { grupo } from '../render/kit.js';
+import { fundirPorMaterial } from '../render/refino.js';
 import { pausarMatrizesOcultas } from './visibilidade_interiores.js';
 import { criarPiaApoioOficina, criarEstanteConservasOficina } from './oficina_apoio_props.js';
 
@@ -47,7 +48,7 @@ export function construirOficinaInterna(predio,{add,bloco,placa,col}){
     }
     for(const dx of [-.235,.235])for(const dz of [-.194,.194])b(p,.065,.10,.065,dx,.05,dz,'inoxEscuro',base);
     colLocal(x,z,.67,.69,giro);
-    return p;
+    return fundirPorMaterial(p);
   };
   const estante=(pai,x,z,cor,giro=0,nome='Guardar utensílios')=>{
     const p=add(pai,grupo('Estante de parede • '+nome),x,0,z);
@@ -72,7 +73,7 @@ export function construirOficinaInterna(predio,{add,bloco,placa,col}){
     b(p,.897,.173,.027,0,1.584,.204,'inoxEscuro',painel).name='Plaqueta presa aos montantes da estante';
     placa(p,.84,.146,0,1.584,.222,nome,null,0);
     colLocal(x,z,.95,.49,giro);
-    return p;
+    return fundirPorMaterial(p);
   };
   const piso=(p,x,z,w,d,cor)=>b(p,w,.026,d,x,.009,z,'pedraVinicola',cor);
   for(const [id,q] of Object.entries(ZONAS_OFICINA)){
@@ -217,5 +218,6 @@ export function construirOficinaInterna(predio,{add,bloco,placa,col}){
     const efeitos=anim.perfil?.nivel!=='baixo'&&anim.nivel!=='baixo'&&!anim.baixo;
     for(const p of pias)p.pia.atualizar({t:ultimoTempo,ativo:p.ate>ultimoTempo,efeitos});
   }
+  fundirPorMaterial(estrutura); // paredes, molduras e vidros não se mexem
   return {estrutura,interiores,luzes,tampo,bancada,montagem,botoes,tick};
 }

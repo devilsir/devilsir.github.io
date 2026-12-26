@@ -5,7 +5,6 @@ import { icone } from './icones.js';
 import { fmtH } from '../rotas/comum.js';
 import { renderPainelEstacao, renderRequisitos } from './painel_estacao.js';
 import { renderFichaLote } from './ficha_lote.js';
-import { renderCatalogoEsq, renderCatalogoDir, atualizarSelecaoCatalogoEsq } from './catalogo_ui.js';
 import { abrirModal, fecharModal, modalOpcoes, modalEscolherRota, modalFimRota, modalAjuda, modalDesafios, modalComparar, modalEtapas, modalConfirmar } from './modais.js';
 import { MenuPrincipal } from './menu_principal.js';
 import { Piloto } from './piloto.js';
@@ -48,8 +47,7 @@ export class UI {
       this.menuPrincipal.atualizarFundo();
       if (tipo === 'etapa') this.anunciarEtapa(d);
     } else if (tipo === 'catalogoModelo') {
-      atualizarSelecaoCatalogoEsq(this);
-      renderCatalogoDir(this, { preservarRolagem: false });
+      this.noCatalogo((c) => { c.atualizarSelecaoCatalogoEsq(this); c.renderCatalogoDir(this, { preservarRolagem: false }); });
       this.renderHud();
     } else if (tipo === 'escolherRota') {
       this.renderTudo();
@@ -80,6 +78,11 @@ export class UI {
     } else if (tipo === 'segurar') {
       if (this.noLaboratorio()) this.lab.segurarInstrumento(d.info, d.obj, d.ev);
     }
+  }
+
+  /** O catálogo importa todos os modelos do projeto: a interface dele só é baixada quando alguém o abre. */
+  noCatalogo(fn) {
+    import('./catalogo_ui.js').then((c) => { if (this.app.local === 'catalogo') fn(c); }).catch((erro) => console.error(erro));
   }
 
   resetarRolagemEsq() {
@@ -163,19 +166,22 @@ export class UI {
     document.querySelectorAll('#tabsMovel button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.painel === id)));
   }
 
-  _marcarCarregandoLab({ texto, titulo = 'Laboratório', dica = '' }) {
+  _marcarCarregandoLab({ texto, titulo = 'Laboratório', dica = '', progresso = null }) {
     const bl = document.getElementById('btLab');
     const tela = document.getElementById('labCarregando');
     const on = !!texto;
     tela.hidden = !on;
+    this.app.motor.coberto = on;
+    tela.classList.toggle('com-progresso', progresso != null);
+    if (progresso != null) tela.style.setProperty('--progresso', Math.min(1, progresso).toFixed(3));
     document.getElementById('cena').setAttribute('aria-busy', String(on));
     bl.disabled = on;
     if (on) {
       document.getElementById('labCarregandoTitulo').textContent = titulo;
       document.getElementById('labCarregandoEtapa').textContent = texto;
       document.getElementById('labCarregandoDica').textContent = dica;
-      limpar(bl).append(icone('flask', 15), h('span', {}, 'Abrindo Lab…'));
-    } else this.atualizarBadgesTopo();
+      if (!bl.dataset.abrindo) { bl.dataset.abrindo = '1'; limpar(bl).append(icone('flask', 15), h('span', {}, 'Abrindo Lab…')); }
+    } else { delete bl.dataset.abrindo; this.atualizarBadgesTopo(); }
   }
 
   async abrirLab(focoInstr = null, amostraId = null) {
@@ -262,8 +268,7 @@ export class UI {
     this.renderHud();
     if (this.app.local === 'catalogo') {
       this.lab.sincronizarOverlays();
-      renderCatalogoEsq(this);
-      renderCatalogoDir(this);
+      this.noCatalogo((c) => { c.renderCatalogoEsq(this); c.renderCatalogoDir(this); });
     } else if (this.app.local === 'lab') {
       this.lab.render();
       this.renderDir();

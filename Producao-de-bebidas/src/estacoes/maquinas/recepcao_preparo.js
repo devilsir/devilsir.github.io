@@ -3,7 +3,7 @@
 import * as THREE from '../../../vendor/three.module.js';
 import { grupo, aoAtualizar, clicavel, caixa, cilindro, esfera, torno, rolos, gotejamento, visorTexto, tubo, V, comInercia, parafusos, plaqueta, lateralFundida } from '../../render/kit.js';
 import { fundirPorMaterial } from '../../render/refino.js';
-import { malha, material, refracao } from '../../render/temas.js';
+import { materialFisico, malha, material, refracao } from '../../render/temas.js';
 import { round } from '../../sim/chem.js';
 import { sacoInsumo } from '../reagentes.js';
 
@@ -756,7 +756,7 @@ export function desengacadeira({ getLigada, getCorUva = () => 0x3b1846, maquina 
       ramo.rotation.set(rz > 0 ? 0.85 : -0.85, 0, Math.PI / 3);
       eg.add(ramo);
     }
-    return eg;
+    return fundirPorMaterial(eg);
   };
   const engAtivos = [];
   for (let i = 0; i < 6; i++) {
@@ -771,6 +771,8 @@ export function desengacadeira({ getLigada, getCorUva = () => 0x3b1846, maquina 
     egP.rotation.set(0.25 * i, i * 0.8, 0.2);
     g.add(egP);
   }
+
+  for (const p of [eixo, heliceG, calhaG, cxEng]) fundirPorMaterial(p); // giram ou ficam parados como um corpo só
 
   let fase = 0;
   const girarMotor = comInercia(1.4, 3.2);
@@ -1018,7 +1020,7 @@ function criarCachoUva(branca = false, seed = 0, folhas = false) {
       g.add(folha);
     }
   }
-  return g;
+  return fundirPorMaterial(g);
 }
 
 /** Preenche uma caixa vazada com o tipo de fruta escolhido (uvas, maçãs esculpidas ou cítricos). */
@@ -1123,7 +1125,7 @@ function criarCaixaFrutas(tipo, idx = 0) {
       cx.add(f);
     }
   }
-  return cx;
+  return fundirPorMaterial(cx);
 }
 
 /** Feixe amarrado de 13 colmos de cana-de-açúcar com nós cerosos, extremidades cortadas e cintas de sisal. */
@@ -1414,7 +1416,7 @@ export function decantador({ getNivel, getCor, getTurbidez = () => 0, maquina = 
   for (let i = 0; i < 4; i++) {
     const m = new THREE.Mesh(
       new THREE.BoxGeometry(0.492, 1, D - 0.085),
-      new THREE.MeshPhysicalMaterial({ color: 0xb4a846, roughness: 0.14, ...refracao(0.3), transparent: true, opacity: 0.78, depthWrite: false }),
+      materialFisico({ color: 0xb4a846, roughness: 0.14, ...refracao(0.3), transparent: true, opacity: 0.78, depthWrite: false }),
     );
     m.position.x = -0.77 + i * 0.515;
     m.renderOrder = 2;

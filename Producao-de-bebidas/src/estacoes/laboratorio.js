@@ -23,12 +23,14 @@ export default async function montarLab({ app, progresso = async () => {} }) {
   const geladeira = montarGeladeira(app);
   conteudo.add(montarSegurancaLab(app), geladeira);
 
+  await progresso('Preparando a bancada 3D…');
   const { bancada, estante, pia, atualizarEstoque } = montarBancada(app, yb, lab3d);
   await progresso('Montando os instrumentos de análise…');
   const refrat = montarRefratometro(app, yb, lab3d);
   const ph = montarPHmetro(app, yb, lab3d);
   const bureta = montarBureta(app, yb, lab3d);
   const av = montarAcidezVolatil(app, yb, lab3d);
+  await progresso('Montando os instrumentos de análise…');
   const picno = montarPicnometro(app, yb, lab3d);
   const abv = montarABValuer(app, yb, lab3d);
   lab3d.alimentar('ph', ph, () => {

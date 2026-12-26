@@ -2,7 +2,7 @@
 // bolhas refrativas (CO2/ebulição), pluma gasosa/vapor com textura nebulosa suave (sem esferas duras!),
 // espuma orgânica, redemoinho, menisco de líquido e gotejamento contínuo.
 import * as THREE from '../../../vendor/three.module.js';
-import { material, malha, refracao } from '../temas.js';
+import { materialFisico, material, malha, refracao } from '../temas.js';
 import { grupo, aoAtualizar } from './base.js';
 
 const TAU = Math.PI * 2;
@@ -170,7 +170,7 @@ export function redemoinho({
   vortexPivot.userData.ignorarRaio = true;
   g.add(vortexPivot);
 
-  const matCone = new THREE.MeshPhysicalMaterial({
+  const matCone = materialFisico({
     color: cor,
     ...refracao(0.2),
     roughness: 0.06,

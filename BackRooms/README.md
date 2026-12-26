@@ -150,8 +150,10 @@ Baseado em pesquisa na wiki das Backrooms (lista em [Inspiração e créditos](#
   brigavam a cada quadro e ela deslizava congelada.
 - **O chão se abre em qualquer PC**: abaixo de ~60 quadros por segundo o tapete não sumia e tapava o buraco (queda preta).
 - **Uma pessoa fala por vez** (`game/voice/turn.js`), na introdução e no jogo: quem começa cala quem falava, ambiente e
-  efeitos abaixam durante a fala (`duckForSpeech`) e falas sem pressa esperam. No jantar, o menor intervalo é `MIN_GAP`.
-- **Falas regravadas**: "FI-GU-RI-NO" sílaba por sílaba, as corridas demais, e os três gritos da queda, que só tinham legenda.
+  efeitos abaixam durante a fala (`duckForSpeech`) e falas sem pressa esperam. Fala que
+  demorou a carregar e perdeu a vez não toca atrasada por cima de outra. No jantar, o menor intervalo é `MIN_GAP`.
+- **Falas regravadas**: "FI-GU-RI-NO" sílaba por sílaba, as corridas demais, e os três gritos da queda, que só tinham legenda. As
+  1.978 falas de NPCs e amigos também: o conversor de MP3 do Windows cortava o último décimo de segundo de quase todas.
 - **Agachar** (`game/pose.js`, `Rig.play`): quem não tem o clipe gravado (Bia, Rafa, Nando) dobra os joelhos com os pés no
   lugar; Caio, Duda e os NPCs dão passos agachados em vez de deslizar.
 
@@ -943,7 +945,8 @@ Novo modelo de amigo não-Rocketbox: entrada em `SOURCES` (`clipsFrom: 'xbot'` s
 - **Regerar as vozes** (depois de mudar ou criar falas em `game/npc/lines.js`, `game/party/lines.js` ou no roteiro da
   introdução): `node tools/voices/gen_npc_voices.mjs --runtime <pasta> --kokoro <pasta> --piper <pasta> --jobs 3`. Só
   grava o que falta (as pastas estão descritas em `tools/voices/synth.mjs`); `--clean` apaga o que sobrou; `--redo figurino,bora` regrava falas da
-  introdução pelo `id`. Uma fala pode ter `say` (pronúncia) e `tone` (velocidade e tom), e palavra em sílabas
+  introdução pelo `id`; `--redo npc --who m1,bia` regrava todas as falas dessas vozes (parou no meio? rode de novo que ele
+  continua). Uma fala pode ter `say` (pronúncia) e `tone` (velocidade e tom), e palavra em sílabas
   (`FI-GU-RI-NO`) é gravada sílaba por sílaba. As vozes
   usam modelos abertos: Kokoro 82M (Apache 2.0) e Piper pt-BR. **Não** rode depois o gerador antigo sem `--only`: ele
   apaga as falas do prólogo.

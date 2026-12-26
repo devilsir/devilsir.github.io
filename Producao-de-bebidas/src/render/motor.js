@@ -1,12 +1,13 @@
 // Renderizador, câmera orbital com foco animado, seleção por clique/toque, qualidade gráfica,
 // pausa com aba oculta e modo de quadro fixo (para gravação/Remotion).
 import * as THREE from '../../vendor/three.module.js';
-import { atualizarArvore } from './kit.js';
+import { atualizarArvore } from './kit/base.js';
 import { montarLuzesDeProximidade } from './luzes_proximidade.js';
 import { criarLotesLab } from './lotes_lab.js';
 import { RELOGIO } from './refino.js';
 import { SinalGuia } from './sinal_guia.js';
 import { DetalheCena } from './detalhe.js';
+import { compilaEmParalelo, enviarTexturas, esperarProgramas, pecasMontadas, pedirCompilacao, separarPorVista, texturasPendentes } from './aquecimento.js';
 import {adaptarResolucao,desempenhoEfetivo,gravarDesempenho,lerDesempenho,normalizarDesempenho,proximoQuadro,qualidadeInicial} from './desempenho.js';
 import { montarLuzes, gerarAmbienteReflexo, TEMAS, aplicarTema, definirTema, temaAtual, aplicarCorte, definirAcabamentoLeve, definirTerrenoLeve, definirVernizCompleto } from './temas.js';
 
@@ -87,6 +88,8 @@ export class Motor {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
+    // A conferência de erros espera cada shader terminar, um a um. Para depurar um material novo, abra com ?shaders=1.
+    this.renderer.debug.checkShaderErrors = new URLSearchParams(globalThis.location?.search).has('shaders');
     this.renderer.domElement.setAttribute('aria-label', 'Cena 3D da estação. Use as setas para girar, + e − para aproximar.');
     this.renderer.domElement.tabIndex = 0;
     this.container.prepend(this.renderer.domElement);
@@ -214,7 +217,7 @@ export class Motor {
     const vis=this.visualEfetivo(),sombras=vis.sombras!=='off';
     const assinatura=luz+':'+vis.sombras;
     if (forcarLuzes || this._perfilLuz !== assinatura) {
-      montarLuzes(this.cena, luz, sombras);
+      this.grupoLuzes=montarLuzes(this.cena, luz, sombras);
       this._perfilLuz=assinatura;
       const mapa=vis.sombras==='leve'?1024:2048;
       this.cena.getObjectByName('luzes')?.traverse(o=>{if(o.castShadow&&o.shadow)o.shadow.mapSize.set(mapa,mapa);});
@@ -273,6 +276,10 @@ export class Motor {
     if (this.estacao && !descartar) this.cena.remove(this.estacao.grupo);
     else if (this.estacao) this.descartarEstacao(this.estacao);
     this.estacao = est;
+    this._porAquecer = !!est;
+    this._texturasResto = null;
+    this._vezAquecer = (this._vezAquecer ?? 0) + 1; // desiste do aquecimento da estação anterior
+    this._aquecendo = null;
     est?.ajustarEnquadramento?.(this.camera.aspect);
     const alcance=est?.alcanceCamera??300;
     if(this.camera.far!==alcance){this.camera.far=alcance;this.camera.updateProjectionMatrix();}
@@ -592,8 +599,101 @@ export class Motor {
   }
   invalidarQuadroMenu() { this._quadroMenuPendente = true; }
   descartarLotesLab(){this._lotesLab?.dispose();this._lotesLab=null;}
+  /**
+   * No lugar do primeiro desenho de uma estação, pede a compilação de todos os materiais dela e deixa a página viva enquanto isso.
+   * O quadro anterior continua na tela. O que está fora da vista também entra, para não travar quando a câmera virar.
+   */
+  aquecer(camera) {
+    const vez = this._vezAquecer, valendo = () => vez === this._vezAquecer && !this.renderer.getContext().isContextLost();
+    const { renderer, cena } = this;
+    // Os lotes do laboratório só nasceriam quando ele entrasse na vista, com shaders próprios.
+    const est = this.estacao, raiz = est?.raizLab ?? (est?.lab3d || est?.campo ? est.grupo : null);
+    if (raiz && !this._lotesLab && this.podeAgrupar(est)) this._lotesLab = criarLotesLab(raiz, est.cacheRenderLab?.detalhe);
+    const { agora, depois } = separarPorVista(cena, camera), pedidas = new Map();
+    for (const lote of this._lotesLab?.lotes ?? []) if (!agora.includes(lote) && !depois.includes(lote)) depois.push(lote);
+    const naVista = pedirCompilacao(renderer, cena, camera, agora, pedidas), resto = pedirCompilacao(renderer, cena, camera, depois, pedidas);
+    this._aquecendo = (async () => {
+      try {
+        const todos = new Set([...naVista, ...resto]), total = todos.size;
+        await esperarProgramas(naVista, { continuar: valendo, aoProgredir: () => this.aoAquecer?.(1 - [...todos].filter(p => !p.isReady()).length / Math.max(1, total)) });
+        await enviarTexturas(renderer, agora, { continuar: valendo });
+        // Enquanto os últimos shaders compilam, a página está livre: vai uma parte das outras texturas.
+        const fim = performance.now() + 300;
+        await Promise.all([
+          esperarProgramas(resto, { continuar: valendo, limite: 8000, aoProgredir: () => this.aoAquecer?.(1 - resto.size / Math.max(1, total)) }),
+          enviarTexturas(renderer, depois, { continuar: () => valendo() && (resto.size > 0 || performance.now() < fim) }),
+        ]);
+      } catch (erro) { console.error(erro); }
+      if (!valendo()) return;
+      this._aquecendo = this._molde = null;
+      this._texturasResto = [...texturasPendentes(renderer, depois)];
+    })();
+  }
+  /**
+   * Texturas do que ainda não apareceu: um pouco por quadro, em vez de tudo na primeira vista de cada sala.
+   * O limite é em pixels porque o custo está na placa de vídeo, onde o relógio do JavaScript não o vê.
+   */
+  enviarResto(pixels = 80000) {
+    const fila = this._texturasResto;
+    this._saldoTexturas = (this._saldoTexturas ?? 0) + pixels;
+    while (fila.length && this._saldoTexturas > 0) {
+      const t = fila.pop();
+      this._saldoTexturas -= t.image.width * t.image.height;
+      this.renderer.initTexture(t);
+    }
+    if (!fila.length) this._texturasResto = this._saldoTexturas = null;
+  }
+  /**
+   * O campus leva segundos para ser montado, e as luzes dele já são conhecidas. Numa cena de rascunho com as mesmas luzes,
+   * cada parte pronta manda compilar os seus materiais: a placa trabalha enquanto o resto é montado.
+   */
+  anteciparCampus() {
+    definirAcabamentoLeve(this.qualidade !== 'alta'); // os materiais já nascem na versão do campus
+    this._molde = null;
+    if (this.qualidade === 'alta' || !compilaEmParalelo(this.renderer)) return; // na alta, as luzes variam com o lugar
+    const cena = new THREE.Scene();
+    cena.environment = this.cena.environment;
+    montarLuzesDeProximidade(cena);
+    cena.children[0].visible = true;
+    montarLuzes(cena, 'vinicola', desempenhoEfetivo(this.qualidade, this.desempenho, { jogo: true }).sombras !== 'off');
+    this._molde = { cena, pedidas: new Map() };
+  }
+  adiantar(raiz) {
+    if (!this._molde) return;
+    pedirCompilacao(this.renderer, this._molde.cena, this.camera, pecasMontadas(raiz), this._molde.pedidas);
+  }
+  /** O desenho em lotes vale para o laboratório e o campo, fora da qualidade alta. */
+  podeAgrupar(est) {
+    return (this.qualidade!=='alta'||est.campo) && !this._pip3d && this.anim.frameFixo==null && !this.editorCena && this.renderer.extensions.has('WEBGL_multi_draw');
+  }
+  /**
+   * Com a tela de carregamento ainda na frente, desenha uma vez o que está às costas da pessoa. O driver de vídeo só termina de preparar
+   * um shader e de receber uma malha quando os usa: sem isto, a primeira virada de câmera dava uma travada.
+   */
+  async ensaiarVoltas(lados = 2) {
+    const { orb } = this.desejo, vez = this._vezAquecer;
+    for (let k = 1; k < lados && vez === this._vezAquecer && !document.hidden; k++) {
+      const { theta } = orb;
+      orb.theta = theta + k * Math.PI * 2 / lados;
+      try { this.quadro(0); } finally { orb.theta = theta; }
+      await new Promise(ok => setTimeout(ok, 0));
+    }
+  }
+  /** Espera a estação atual poder ser mostrada. Com a aba oculta não há quadro para esperar. */
+  async pronto() {
+    while ((this._porAquecer || this._aquecendo) && this.rodando && this.anim.frameFixo == null) {
+      if (this._aquecendo) await this._aquecendo;
+      else await new Promise(ok => setTimeout(ok, 16));
+    }
+  }
   renderizar(camera = this.camera) {
-    const direto = () => this.renderer.render(this.cena,camera);
+    const direto = () => {
+      if (this._quadroVivo && this._porAquecer && camera === this.camera) {
+        this._porAquecer = false;
+        if (compilaEmParalelo(this.renderer)) { this.aquecer(camera); return; }
+      }
+      this.renderer.render(this.cena,camera);
+    };
     const est=this.estacao, raiz=est?.raizLab??(est?.lab3d||est?.campo?est.grupo:null);
     // Plantas são refeitas quando o tempo avança: confere de vez em quando se os lotes ainda valem.
     if(est?.campo&&this._lotesLab&&this.anim.t>(this._reverLotes??0)){
@@ -602,11 +702,9 @@ export class Motor {
       if(this._lotesLab.malhas!==undefined&&this._lotesLab.malhas!==n)this.descartarLotesLab();
       if(this._lotesLab)this._lotesLab.malhas=n;
     }
-    const usarLotes = raiz && camera===this.camera && (this.qualidade!=='alta'||est.campo) && !this._pip3d
-      && this.anim.frameFixo==null && !this.editorCena && (est.atualizarLab?.()??true)
-      && this.renderer.extensions.has('WEBGL_multi_draw');
+    const usarLotes = raiz && camera===this.camera && (est.atualizarLab?.()??true) && this.podeAgrupar(est);
     const desenhar = usarLotes ? () => {
-      if(this._lotesLab?.raiz!==raiz){this.descartarLotesLab();this._lotesLab=criarLotesLab(raiz);}
+      if(this._lotesLab?.raiz!==raiz){this.descartarLotesLab();this._lotesLab=criarLotesLab(raiz,est.cacheRenderLab?.detalhe);}
       this._lotesLab.desenhar(camera,direto);
     } : direto;
     const render = this.estacao?.mercado && camera===this.camera && this.qualidade!=='alta'
@@ -624,7 +722,9 @@ export class Motor {
   }
   quadro(dtReal) {
     const a = this.anim;
+    if (this._aquecendo && a.frameFixo == null && !this.abertura) return;
     if (this.abertura && a.frameFixo == null) {
+      if (this.coberto) return; // a tela de carregamento tapa tudo
       this.abertura.quadro(this.renderer, dtReal, this.container.clientWidth || 800, this.container.clientHeight || 600);
       return;
     }
@@ -639,6 +739,7 @@ export class Motor {
       a.dt = 0;
       if (this.editorCena) this.editorCena.enquadrar(this.camera);
       else this.aoQuadro?.(a);
+      if (menuAberto && this._texturasResto) this.enviarResto(240000); // com o menu aberto a cena está parada: sobra tempo
       if (this.editorCena || this.pausaCena || this._quadroMenuPendente) {
         this._quadroMenuPendente = false;
         this.renderizar();
@@ -714,7 +815,10 @@ export class Motor {
       this._ultimoSombra=a.t;
     }
     const medir=performance.now();
-    this.renderizar();
+    this._quadroVivo=a.frameFixo==null;
+    try { this.renderizar(); } finally { this._quadroVivo=false; }
+    if(this._aquecendo)return;
+    if(this._texturasResto)this.enviarResto();
     this.medirRender(performance.now()-medir,visual);
     this._renderPip3D();
   }

@@ -1,6 +1,7 @@
 // Tela de abertura: lista de modos sobre a cena 3D da vinícola.
 // A mesma cena serve de fundo sempre que não há nenhuma estação montada (escolha de rota, partidas, ajuda).
 import { h, limpar } from './dom.js';
+import { adiantarJogo } from '../app/precarga.js';
 
 export class MenuPrincipal {
   constructor(ui) {
@@ -106,10 +107,13 @@ export class MenuPrincipal {
     document.body.classList.toggle('em-abertura', ativa);
     if (!ativa) { motor.definirAbertura(null); return; }
     if (this.cena) { motor.definirAbertura(this.cena); return; }
-    this._carregando ??= import('../render/cena_abertura.js').then(({ montarCenaAbertura }) => {
-      this.cena = montarCenaAbertura(motor.renderer, { enfeites: motor.desempenho.decoracoesSazonais !== 'off' });
+    this._carregando ??= import('../render/cena_abertura.js').then(async ({ montarCenaAbertura }) => {
+      const cena = montarCenaAbertura(motor.renderer, { enfeites: motor.desempenho.decoracoesSazonais !== 'off' });
+      await cena.preparar();
+      this.cena = cena;
       document.body.classList.add('abertura-pronta');
       this.atualizarFundo();
-    }).catch((erro) => console.error(erro)); // sem a cena, o menu continua sobre o fundo escuro
+    }).catch((erro) => console.error(erro)) // sem a cena, o menu continua sobre o fundo escuro
+      .then(adiantarJogo);
   }
 }

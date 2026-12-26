@@ -1,6 +1,6 @@
 import * as THREE from '../../../vendor/three.module.js';
 import { aoAtualizar,caixa,cilindro,grupo,torno,V } from '../../render/kit.js';
-import { malha } from '../../render/temas.js';
+import { materialFisico, malha } from '../../render/temas.js';
 
 // Peça visual de uma pipa fechada: a tampa se distingue da cuba aberta,
 // e as bolhas atravessam a água do suspiro apenas com liberação de CO₂ simulada.
@@ -41,7 +41,7 @@ export function tampaComSuspiro({raio=.60,getAtividade=()=>0}={}) {
   const inserto=torno([[.024,-.032],[.039,-.032],[.043,-.026],[.037,.012],[.029,.018],[.024,.011]],'inox',0x748990,18);
   inserto.name='Passagem de aço soldada à tampa';inserto.position.x=-.155;conjunto.add(inserto);
   borracha.position.set(-.155,.021,0);conjunto.add(borracha);
-  const vidro = new THREE.MeshPhysicalMaterial({color:0xe0f7ff,roughness:.23,transparent:true,opacity:.36,
+  const vidro = materialFisico({color:0xe0f7ff,roughness:.23,transparent:true,opacity:.36,
     depthWrite:false,side:THREE.FrontSide,metalness:.04});
   const casca = new THREE.Mesh(new THREE.TubeGeometry(tubo,40,.022,12,false),vidro);
   casca.name='Tubo transparente do suspiro';

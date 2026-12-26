@@ -44,7 +44,8 @@ export function materialComNeve(original,tipo){
       'diffuseColor.a=mix(diffuseColor.a,1.0,camadaNeve);',
     ].join('\n'));
   };
-  mat.customProgramCacheKey=()=>original.customProgramCacheKey()+'::inverno-visual:'+tipo;
+  // O tipo só muda uniformes: todos dividem o mesmo shader.
+  mat.customProgramCacheKey=()=>original.customProgramCacheKey()+'::inverno-visual';
   return mat;
 }
 
