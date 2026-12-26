@@ -66,15 +66,34 @@
     });
   }
 
+  const scripts = manifest.scripts || manifest.modules.filter(entry => !deferredIds.has(entry.id)).map(entry => entry.src);
+
+  // Core scripts only register themselves: nothing runs before VoicesModules.start().
+  // Finished downloads are reused by resource(), and failed ones are requested again.
+  async function loadScripts() {
+    window.VOICES_MODULE_MODE = true;
+    if (manifest.bootstrap) await resource('script', manifest.bootstrap);
+    await Promise.all(scripts.map(url => resource('script', url)));
+  }
+
+  // Download the game while the title is being read. Styles are only fetched, not applied,
+  // so the title keeps its look until the player chooses something.
+  function warm() {
+    const link = navigator.connection;
+    if (pending || link?.saveData || /(^|-)2g$/.test(link?.effectiveType || '')) return;
+    for (const url of manifest.styles) {
+      const node = document.createElement('link');
+      node.rel = 'prefetch'; node.as = 'style'; node.href = url;
+      document.head.append(node);
+    }
+    loadScripts().catch(() => {});
+  }
+
   async function boot() {
     const overlay = document.getElementById('loading');
     overlay.hidden = false;
     try {
-      window.VOICES_MODULE_MODE = true;
-      await Promise.all(manifest.styles.map(url => resource('link', url)));
-      if (manifest.bootstrap) await resource('script', manifest.bootstrap);
-      const scripts = manifest.scripts || manifest.modules.filter(entry => !deferredIds.has(entry.id)).map(entry => entry.src);
-      await Promise.all(scripts.map(url => resource('script', url)));
+      await Promise.all([loadScripts(), ...manifest.styles.map(url => resource('link', url))]);
       window.VoicesModules.start(manifest.modules, deferred);
       prepared([manifest.bootstrap, ...manifest.styles, ...scripts]);
       await window.V.Game.init();
@@ -117,4 +136,7 @@
   const continueButton = document.getElementById('continue-game');
   if (continueButton) { continueButton.hidden = false; continueButton.firstChild.textContent = 'Meus perfis '; }
   if (new URLSearchParams(location.search).has('voices-duo')) window.VoicesApp.ready().then(() => loadFeature('duo-mode').catch(() => {})).catch(() => {});
+  const whenIdle = () => window.requestIdleCallback ? window.requestIdleCallback(warm, { timeout: 1500 }) : setTimeout(warm, 500);
+  if (document.readyState === 'complete') whenIdle();
+  else window.addEventListener('load', whenIdle, { once: true });
 })();

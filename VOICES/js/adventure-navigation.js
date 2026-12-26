@@ -290,8 +290,11 @@
         }
         const hud = V.$(".mission-hud");
         if (hud && el.parentElement !== hud) hud.appendChild(el);
-        el.textContent = (a.routeEnabled ? "\u25C7 " : "") + this.reason;
-        el.hidden = V.Game.mode !== "explore" || this.reason === V.$("#mission-objective")?.textContent;
+        // The panel above already states the objective; keep only the next step here.
+        const shown = V.$("#mission-objective")?.textContent, repeated = " \xB7 " + shown;
+        const step = shown && this.reason.endsWith(repeated) ? this.reason.slice(0, -repeated.length) : this.reason;
+        el.textContent = (a.routeEnabled ? "\u25C7 " : "") + step;
+        el.hidden = V.Game.mode !== "explore" || step === shown;
       },
       targetRenderer(o, m) {
         const people = V.Cozy?.person?.(o), scene = !!o.scene;

@@ -201,7 +201,17 @@
       },
       flood(m) {
         const seen = new Set(), queue = [];
-        const allowed = (x, y) => x >= 1 && y >= 2 && x < m.width - 1 && y < m.height - 1 && !L.blocked(m, x * T + 24, y * T + 24, 11);
+        const known = new Map(), allowed = (x, y) => {
+          if (x < 1 || y < 2 || x >= m.width - 1 || y >= m.height - 1) return false;
+          const key = x + "," + y;
+          let free = known.get(key);
+          if (free === void 0) known.set(key, free = !L.blocked(m, x * T + 24, y * T + 24, 11));
+          return free;
+        };
+        const passage = (x, y, dx, dy) => {
+          for (let i = 1; i <= 6; i++) if (L.blocked(m, (x + dx * i / 6) * T + 24, (y + dy * i / 6) * T + 24, 11)) return false;
+          return true;
+        };
         const origin = m.design?.spawn || V.CoastalExploration?.regions[m.id]?.dock.land;
         const start = (m.maritime || m.capeRegion || m.salon || m.africanMuseum || m.coastalNavigation) && origin ? [Math.floor(origin[0]), Math.floor(origin[1])] : [Math.floor(m.width / 2), m.height - 4];
         if (allowed(...start)) queue.push(start);
@@ -210,7 +220,7 @@
           const [x, y] = queue[i], key = x + "," + y;
           if (seen.has(key)) continue;
           seen.add(key);
-          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (allowed(x + dx, y + dy) && !seen.has(x + dx + "," + (y + dy)) && Array.from({ length: 6 }, (_, i2) => !L.blocked(m, (x + dx * (i2 + 1) / 6) * T + 24, (y + dy * (i2 + 1) / 6) * T + 24, 11)).every(Boolean)) queue.push([x + dx, y + dy]);
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!seen.has(x + dx + "," + (y + dy)) && allowed(x + dx, y + dy) && passage(x, y, dx, dy)) queue.push([x + dx, y + dy]);
         }
         return [...seen].map((k) => {
           const [x, y] = k.split(",").map(Number);

@@ -165,7 +165,10 @@
           const k = e.key.toLowerCase();
           if (!e.repeat) this.pressed.add(k);
           this.keys.add(k);
-          if (V.Game?.screen === "game" && ["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k) && !(V.SceneEditor?.active && e.target.tagName === "BUTTON" && k === " ")) e.preventDefault();
+          // Windows keep the native keys: arrows scroll and Space presses the focused button.
+          // A Space still held from a game must not press a button that has just appeared.
+          const native = V.modal || V.Dialogue?.active && e.target.tagName === "BUTTON" && e.target.id !== "dialogue-next" || V.SceneEditor?.active && e.target.tagName === "BUTTON" && k === " ";
+          if (V.Game?.screen === "game" && ["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k) && (!native || k === " " && e.repeat)) e.preventDefault();
           V.Game?.onKey(k, e);
         });
         document.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
@@ -321,11 +324,25 @@
         this.ctx = this.canvas.getContext("2d", { alpha: false });
         this.ctx.imageSmoothingEnabled = false;
         V.Performance?.configure();
+        // Schedule first: an exception in one frame must not stop the game loop.
         const frame = (stamp) => {
-          this.tick(stamp);
           requestAnimationFrame(frame);
+          try {
+            this.tick(stamp);
+          } catch (error) {
+            this.failed(error);
+          }
         };
         requestAnimationFrame(frame);
+      },
+      // Report each distinct failure once, so a repeated one cannot flood the console.
+      failed(error) {
+        V.Input.pressed.clear();
+        this.failures ||= new Set();
+        const key = String(error?.stack || error);
+        if (this.failures.has(key) || this.failures.size >= 50) return;
+        this.failures.add(key);
+        console.error(error);
       },
       tick(stamp) {
         if (V.Performance && !V.Performance.accept(stamp)) {

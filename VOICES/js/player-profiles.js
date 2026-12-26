@@ -136,8 +136,14 @@
         this.activeId = null;
         this.cache = null;
       },
+      // True from start-up until somebody plays or edits: the world is still exactly the baseline.
+      pristine: false,
       resetWorld() {
         if (!this.baseline) return;
+        if (this.pristine) {
+          V.Game.adventureScenariosLoaded = false;
+          return;
+        }
         Object.keys(V.Cozy.layouts).forEach((k) => delete V.Cozy.layouts[k]);
         Object.assign(V.Cozy.layouts, copy(this.baseline.layouts));
         V.SceneDesign.saved = copy(this.baseline.saved);
@@ -150,17 +156,26 @@
         try {
           await this.leave();
           const meta = this.items.find((p) => p.id === id), payload = await this.payload(id);
-          if (!meta || !S.stateValid(payload?.save)) {
-            V.UI.toast("Este perfil ainda n\xE3o tem uma aventura salva.");
+          // A missing save means the adventure was restarted; an unreadable one is kept untouched.
+          const restarted = !!meta && !payload?.save;
+          if (!meta || !restarted && !S.stateValid(payload.save)) {
+            V.UI.toast("O progresso deste perfil n\xE3o \xE9 compat\xEDvel com esta vers\xE3o do jogo.");
             return false;
           }
           this.activeId = id;
-          this.cache = copy(payload);
+          this.cache = { id, log: [], ...copy(payload || {}) };
           V.settings = S.settings();
           S.applySettings();
           this.resetWorld();
           V.UI.close();
-          V.Game.loadState(copy(this.cache.save));
+          if (restarted) {
+            V.Game.newState({ name: meta.name, character: meta.character, cosmetic: "#27c8d8" });
+            V.state.profileId = id;
+            V.Game.startGame();
+            V.Game.intro();
+            S.save();
+            await this.flush();
+          } else V.Game.loadState(copy(this.cache.save));
           raw.write("profiles-last-v1", id);
           return true;
         } catch (e) {
@@ -422,9 +437,17 @@
       await P.init();
       const result = await init(...args);
       P.baseline = { layouts: copy(V.Cozy.layouts), saved: copy(V.SceneDesign.saved || {}) };
+      P.pristine = true;
       P.title();
       return result;
     });
+    for (const [owner, method] of [[V.Game, "startGame"], [V.World, "load"], [V.SceneDesign, "apply"], [V.SceneEditor, "open"], [V.ProfessorStudio, "enter"], [V.Teacher, "save"]]) {
+      const run = owner[method].bind(owner);
+      owner[method] = function(...args) {
+        P.pristine = false;
+        return run(...args);
+      };
+    }
     V.Hooks.around(V.Game, "toTitle", "player-profiles:toTitle:1", (title) => function(...args) {
       const result = title(...args);
       P.title();

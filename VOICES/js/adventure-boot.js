@@ -14,7 +14,10 @@
     C.prop = function(ctx, family, index, x, y, size, materials) {
       if (family !== "adventure") return prop(ctx, family, index, x, y, size, materials);
       const key = V.AdventureProps[index]?.[0], img = V.Assets.images[key];
-      if (!V.Assets.ready(img)) return;
+      if (!V.Assets.ready(img)) {
+        if (V.AssetLoader.byImage.get(img)?.state === "deferred") V.AssetLoader.request(img);
+        return;
+      }
       if (key === "zambeto") ctx.drawImage(img, 0, 0, 128, 144, x, y, size, size);
       else ctx.drawImage(img, x, y, size, size);
     };
@@ -145,6 +148,18 @@
       if (!V.SceneEditor.active) N.drawTarget(ctx, cam);
       const p = V.Player.data;
       if (V.PixPresence.following()) V.PixPresence.draw(ctx, p, cam);
+      const scan = V.Game.scanTarget;
+      if (scan && m.objects.includes(scan)) {
+        ctx.save();
+        ctx.strokeStyle = "#f4c96e";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([9, 7]);
+        ctx.beginPath();
+        ctx.moveTo(p.x - cam.x, p.y - cam.y);
+        ctx.lineTo(scan.x - cam.x, scan.y - cam.y);
+        ctx.stroke();
+        ctx.restore();
+      }
       // The ancestral mask is rendered with the player, using its own depth.
       V.Engine.drawParticles(ctx, cam);
       S.drawPulse(ctx, cam);

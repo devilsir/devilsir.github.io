@@ -37,6 +37,10 @@
   border-bottom: 1px solid #91a17a;
   min-width: 0;
 }
+/* The guide and fullscreen buttons float over the corner of the second screen. */
+.duo-world-view + .duo-world-view .duo-world-head {
+  padding-right: calc(98px + env(safe-area-inset-right, 0px));
+}
 .duo-world-head strong {
   display: block;
   font-size: 14px;

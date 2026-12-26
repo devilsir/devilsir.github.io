@@ -140,7 +140,7 @@
           if (down && !repeat) this.pauseAll();
           return true;
         }
-        const player = /^(Arrow|Numpad)/.test(code) || ["Enter", "ShiftRight", "ControlRight", "Slash", "Period"].includes(code) ? 1 : /^(Key[WASDEFQR]|Space|Digit[123])$/.test(code) ? 0 : -1;
+        const player = /^(Arrow|Numpad)/.test(code) || ["Enter", "ShiftRight", "ControlRight", "Slash", "Period"].includes(code) ? 1 : /^(Key[WASDEFQRX]|Space|Digit[123])$/.test(code) ? 0 : -1;
         if (player < 0) return false;
         this.send(player, { type: "input", code, down, repeat });
         return true;

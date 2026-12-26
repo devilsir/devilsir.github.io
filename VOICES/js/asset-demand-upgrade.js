@@ -38,7 +38,9 @@
       if (key.startsWith("assets/culture/")) return "culture-design";
       if (/^assets\/adventure\/fragment\/(?:clearing|trail-arena|spells)\./.test(key)) return "fragment-combat";
       if (key === "assets/adventure/fragment/ally-battle.webp") return "fragment-ally-actions";
-      if (key === "assets/adventure/fragment/allies.webp") return "fragment-allies";
+      if (/^assets\/adventure\/fragment\/(?:allies|portraits)\.webp$/.test(key)) return "fragment-allies";
+      // Only a stand-in for the animated guardian, so it is requested when it is really drawn.
+      if (/^assets\/adventure\/zambeto\./.test(key)) return "zambeto-base";
       if (/^assets\/adventure\/fragment\/(?:woods|ground|creatures|trail-props|trail-mobs)\./.test(key)) return "fragment-world";
       const actor = key.match(/^assets\/(?:city|homestead)\/([a-z]+)-(?:motion|actions|daily|music|percussion)\.(?:png|webp)$/);
       if (actor && actorsWithArt.has(actor[1])) return "actor:" + actor[1];
