@@ -112,7 +112,7 @@ export class NoahCompanion {
             return part;
         };
         const loft = (name, parent, material, x, y, z, rings, sides = 10) =>
-            fittedMesh(sculpt("noah-" + name, scene, rings, sides, 1), parent, material, x, y, z);
+            fittedMesh(sculpt("noah-" + name, scene, rings, sides, 1, { steps: 1, smooth: 1.6, tile: 0.8 }), parent, material, x, y, z);
         const oval = (name, x, y, z, w, h, d) => {
             const part = MeshBuilder.CreateSphere(name, { diameter: 1, segments: 6 }, scene);
             part.position.set(x, y, z);

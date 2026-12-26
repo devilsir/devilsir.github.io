@@ -1,7 +1,11 @@
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { HighlightLayer } from "@babylonjs/core/Layers/highlightLayer";
+// Marcas usadas pela camada de destaque do motor: objeto contornado e restante da cena.
+const OUTLINED = 2, ORDINARY = 1;
+
 export class InteractionSystem {
     scene;
     camera;
@@ -10,6 +14,7 @@ export class InteractionSystem {
     highlight;
     meshAddedObserver;
     current = null;
+    outlined = null;
     onPrompt;
     highContrast = true;
     lastInteractionAt = 0;
@@ -25,14 +30,25 @@ export class InteractionSystem {
         });
         this.highlight.outerGlow = true;
         this.highlight.innerGlow = false;
-        // The held torch uses a translucent flame. It must not cut a rectangular
-        // silhouette into the outline of a world object behind it.
+        // Sem nada em destaque, a camada não precisa ser desenhada.
+        this.highlight.isEnabled = false;
+        // A mão e a tocha ficam na frente do objeto. Marcadas como se fossem parte dele,
+        // o brilho do contorno não é pintado por cima dos dedos.
+        const engine = scene.getEngine();
         this.meshAddedObserver = scene.onNewMeshAddedObservable.add((mesh) => {
-            if (!mesh.metadata?.torchRig)
+            if (!mesh.metadata?.torchRig || mesh.name === "torch-flame-3d")
                 return;
-            this.highlight.addExcludedMesh(mesh);
-            mesh.onDisposeObservable.addOnce(() => this.highlight.removeExcludedMesh(mesh));
+            mesh.onBeforeBindObservable.add(() => {
+                if (this.highlight.isEnabled) engine.setStencilFunctionReference(OUTLINED);
+            });
+            mesh.onAfterRenderObservable.add(() => {
+                if (this.highlight.isEnabled) engine.setStencilFunctionReference(ORDINARY);
+            });
         });
+        // Fachos, sombras e chuva apagavam a marca que separa o objeto do próprio contorno,
+        // e ele aparecia inteiro pintado de amarelo.
+        scene.onNewMaterialAddedObservable.add((material) => queueMicrotask(() => this.protectOutline(material)));
+        for (const material of scene.materials) this.protectOutline(material);
     }
     register(mesh, definition) {
         mesh.isPickable = true;
@@ -170,9 +186,16 @@ export class InteractionSystem {
             this.current = next;
             const outline = next.definition.highlightMesh ?? next.mesh;
             if (this.highContrast && outline.isVisible && outline.visibility > 0.01) {
+                this.highlight.isEnabled = true;
+                this.outlined = outline;
                 this.highlight.addMesh(outline, new Color3(1, 0.73, 0.25));
             }
         }
+        // Só o objeto em destaque entra na camada. Sem isto o contorno de um único item
+        // fazia a cena inteira ser desenhada duas vezes. O motor recria a textura (e perde
+        // a lista) quando a tela muda de tamanho, por isso a conferência se repete.
+        const layer = this.outlined && this.highlight.mainTexture;
+        if (layer && layer.renderList?.[0] !== this.outlined) layer.renderList = [this.outlined];
         const hintValue = typeof next.definition.contextHint === "function"
             ? next.definition.contextHint()
             : next.definition.contextHint;
@@ -252,7 +275,37 @@ export class InteractionSystem {
     clearCurrent() {
         if (this.current)
             this.highlight.removeMesh(this.current.definition.highlightMesh ?? this.current.mesh);
-        this.current = null;
+        this.current = this.outlined = null;
+        this.highlight.isEnabled = false;
         this.onPrompt(null);
+    }
+    protectOutline(material) {
+        if (!material.stencil || !(material.alpha < 1 || material.opacityTexture || material.alphaMode === 1 || material.disableDepthWrite)) return;
+        material.stencil.enabled = true;
+        material.stencil.mask = 0;
+    }
+    // Desenha o contorno uma vez, invisível de tão pequeno, para o primeiro objeto
+    // destacado não travar o jogo enquanto os shaders da camada são compilados.
+    prime() {
+        for (const material of this.scene.materials) this.protectOutline(material);
+        if (this.primed) return;
+        this.primed = true;
+        const primer = MeshBuilder.CreateBox("interaction-highlight-primer", { size: 0.002 }, this.scene);
+        primer.metadata = { constructionLocked: true, dynamicModel: true };
+        primer.isPickable = false;
+        primer.position.copyFrom(this.camera.globalPosition).addInPlace(this.camera.getForwardRay(1).direction.scale(3));
+        this.highlight.isEnabled = true;
+        this.highlight.addMesh(primer, Color3.Black());
+        window.setTimeout(() => {
+            this.highlight.removeMesh(primer);
+            if (!this.current) this.highlight.isEnabled = false;
+            primer.dispose();
+        }, 900);
+    }
+    isInteractive(mesh) {
+        if (this.definitions.has(mesh.uniqueId)) return true;
+        for (const { definition } of this.definitions.values())
+            if (definition.highlightMesh === mesh) return true;
+        return false;
     }
 }

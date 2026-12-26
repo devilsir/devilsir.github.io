@@ -76,7 +76,9 @@ window.WB_CONFIG = {
     ratingLoss: 11,
     rewards: { baseGold: 70, baseXp: 45 },
   },
+  shop: { dealFactor: 0.7 },
   hideout: {
+    restMinutes: 20,
     cost(level) {
       return Math.floor(220 * Math.pow(1.72, level - 1));
     },
@@ -139,7 +141,7 @@ window.WB_UTIL = {
     return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
   },
   fmt(n) {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat("pt-BR", {
       notation: n >= 1000000 ? "compact" : "standard",
       maximumFractionDigits: 1,
     }).format(Math.floor(n));

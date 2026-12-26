@@ -2,179 +2,141 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Ray } from "@babylonjs/core/Culling/ray";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { navigationFor } from "./NavGrid.js";
+import { cutCorners, pointAlong, projectOnRoute, resample } from "./RouteShape.js";
+
+const ARROWS = 22, SPACING = 1.05, REACH = 17;
+const AMBER = new Color3(1, 0.56, 0.16);
+const SLICE_MS = 2.2; // tempo por quadro que o cálculo da rota pode usar
+
 /**
- * Renders an emissive breadcrumb trail from the player to the current goal.
- * Authored waypoints are refined against live collision geometry so the trail
- * bends around closed doors and walls instead of passing through them.
+ * Guia até o objetivo: setas de luz que correm pelo chão, um feixe no destino e a direção
+ * para a bússola do HUD. Os pontos escritos no cenário são refinados contra a geometria
+ * viva, então a rota contorna móveis, paredes e portas fechadas.
  */
 export class GuidePathSystem {
     enabled = false;
     scene;
     player;
-    markers = [];
     routeProvider;
     accumulator = 0;
     animationTime = 0;
-    maxMarkers = 32;
     complete = false;
     blockers = [];
     floors = [];
-    cachedRoute = null;
     displayedRoute = null;
-    cachedSignature = "";
-    cacheUntil = 0;
+    samples = null;
+    beyond = 0;
+    job = null;
+    goalKey = "";
+    age = 0;
+    fade = 0;
+    travelled = 0;
     constructor(scene, materials, player, routeProvider) {
         this.scene = scene;
         this.player = player;
         this.routeProvider = routeProvider;
-        const material = materials.emissive("guide-path-light", new Color3(0.98, 0.58, 0.12), 2.4);
-        for (let index = 0; index < this.maxMarkers; index += 1) {
-            const marker = MeshBuilder.CreateCylinder(`guide-path-marker-${index}`, {
-                height: 0.16,
-                diameterTop: 0.24,
-                diameterBottom: 0.56,
-                tessellation: 10
-            }, scene);
-            marker.material = material;
-            marker.isPickable = false;
-            marker.checkCollisions = false;
-            marker.setEnabled(false);
-            marker.metadata = { interactionPassthrough: true, guideMarker: true, constructionLocked: true };
-            this.markers.push(marker);
-        }
+        const marker = (mesh, material) => {
+            mesh.material = material;
+            mesh.isPickable = false;
+            mesh.checkCollisions = false;
+            mesh.metadata = { interactionPassthrough: true, guideMarker: true, constructionLocked: true, dynamicModel: true };
+            mesh.setEnabled(false);
+            return mesh;
+        };
+        // Todas as setas são cópias de um desenho só: uma chamada em vez de trinta e duas.
+        this.arrows = marker(MeshBuilder.CreateGround("guide-arrows", { width: 0.62, height: 0.62 }, scene), this.paint("guide-arrow", 0.95, drawArrow));
+        this.matrices = new Float32Array(ARROWS * 16);
+        this.colors = new Float32Array(ARROWS * 4).fill(1);
+        this.arrows.hasVertexAlpha = true;
+        this.arrows.alwaysSelectAsActiveMesh = true;
+        this.arrows.thinInstanceSetBuffer("matrix", this.matrices, 16, false);
+        this.arrows.thinInstanceSetBuffer("color", this.colors, 4, false);
+        this.ring = marker(MeshBuilder.CreateGround("guide-goal-ring", { width: 1.7, height: 1.7 }, scene), this.paint("guide-ring", 0.85, drawRing));
+        this.beam = marker(MeshBuilder.CreateCylinder("guide-goal-beam", { height: 2.6, diameterTop: 0.78, diameterBottom: 0.62, tessellation: 24, cap: 0 }, scene),
+            this.paint("guide-beam", 0.24, drawBeam));
+        this.beam.material.backFaceCulling = false;
+    }
+    paint(name, alpha, draw) {
+        const texture = new DynamicTexture(name, 128, this.scene, true);
+        const context = texture.getContext();
+        context.clearRect(0, 0, 128, 128);
+        draw(context);
+        texture.hasAlpha = true;
+        texture.update();
+        const material = new StandardMaterial(name, this.scene);
+        material.disableLighting = true;
+        material.diffuseColor = material.specularColor = Color3.Black();
+        material.emissiveColor = AMBER.clone();
+        material.opacityTexture = texture;
+        material.alpha = alpha;
+        material.disableDepthWrite = true;
+        material.zOffset = -2;
+        return material;
     }
     setEnabled(enabled) {
         this.enabled = enabled;
-        if (!enabled)
-            this.hideAll();
-        else {
-            this.cachedSignature = "";
-            this.refresh();
-        }
+        if (!enabled) this.hideAll();
+        else this.invalidate();
     }
     toggle() {
         this.setEnabled(!this.enabled);
         return this.enabled;
     }
-    /** Rebuild the trail immediately after an objective or world state change. */
+    /** Refaz a rota logo após mudança de objetivo ou de cenário. */
     invalidate() {
-        this.accumulator = 0;
-        this.cachedSignature = "";
-        this.cachedRoute = null;
-        if (this.enabled)
-            this.refresh();
+        this.goalKey = "";
+        this.accumulator = 1;
+        this.job = null;
     }
     update(deltaSeconds) {
         this.animationTime += deltaSeconds;
-        if (!this.enabled)
-            return;
+        if (!this.enabled) return;
         this.accumulator += deltaSeconds;
-        if (this.accumulator >= 0.16) {
+        this.age += deltaSeconds;
+        if (this.accumulator >= 0.2) {
             this.accumulator = 0;
             this.refresh();
         }
-        this.markers.forEach((marker, index) => {
-            if (!marker.isEnabled())
-                return;
-            marker.position.y = Number(marker.metadata?.baseY ?? marker.position.y)
-                + Math.sin(this.animationTime * 3.1 + index * 0.58) * 0.06;
-            const isDestination = marker.metadata?.guideDestination === true;
-            const pulse = (isDestination ? 1.35 : 0.82) + Math.sin(this.animationTime * 4.4 + index * 0.72) * (isDestination ? 0.24 : 0.16);
-            marker.scaling.set(pulse, isDestination ? 1.4 : 0.8, pulse);
-        });
-    }
-    bearing() {
-        const points = this.displayedRoute;
-        if (!this.enabled || !this.player.enabled || !points || points.length < 2) return null;
-        const origin = this.player.collider.position;
-        let i = 1;
-        const distance = p => Math.hypot(p.x - origin.x, p.z - origin.z);
-        while (i < points.length - 1 && distance(points[i]) < 0.85) i++;
-        const next = points[i];
-        let remaining = distance(next);
-        for (let j = i + 1; j < points.length; j++)
-            remaining += Math.hypot(points[j].x - points[j-1].x, points[j].z - points[j-1].z);
-        if (remaining < 0.8) return null;
-        return {
-            angle: Math.atan2(next.x - origin.x, next.z - origin.z) - this.player.camera.rotation.y,
-            meters: this.complete ? Math.round(remaining) : null
-        };
-    }
-    dispose() {
-        this.markers.forEach((marker) => marker.dispose());
+        this.advance();
+        this.track();
+        this.draw(deltaSeconds);
     }
     refresh() {
         const route = this.routeProvider();
         if (!route || route.length === 0 || !this.player.enabled) {
+            this.job = null;
             this.hideAll();
             return;
         }
-        const playerPoint = this.player.collider.getAbsolutePosition().clone();
-        const authoredPoints = [playerPoint, ...route.map((point) => point.clone())];
-        const points = this.getCollisionAwareRoute(authoredPoints);
-        if (points === this.displayedRoute) return;
-        this.displayedRoute = points;
-        const segmentLengths = [];
-        let totalLength = 0;
-        for (let segment = 0; segment < points.length - 1; segment += 1) {
-            const length = Vector3.Distance(points[segment], points[segment + 1]);
-            segmentLengths.push(length);
-            totalLength += length;
-        }
-        if (totalLength < 0.1) {
-            this.hideAll();
-            return;
-        }
-        const sampled = [];
-        const spacing = Math.min(2.4, Math.max(1.65, totalLength / (this.maxMarkers - 2)));
-        let nextDistance = Math.min(1.25, spacing);
-        let traversed = 0;
-        for (let segment = 0; segment < points.length - 1 && sampled.length < this.maxMarkers - 1; segment += 1) {
-            const start = points[segment];
-            const end = points[segment + 1];
-            const length = segmentLengths[segment];
-            if (length < 0.01)
-                continue;
-            while (nextDistance <= traversed + length && sampled.length < this.maxMarkers - 1) {
-                const local = Math.max(0, Math.min(1, (nextDistance - traversed) / length));
-                sampled.push(Vector3.Lerp(start, end, local));
-                nextDistance += spacing;
-            }
-            traversed += length;
-        }
-        const destination = points[points.length - 1];
-        const atEnd = this.complete && nextDistance > totalLength && Vector3.Distance(playerPoint, destination) > 0.85;
-        if (atEnd) {
-            if (sampled.length && Vector3.Distance(sampled.at(-1), destination) < 0.9) sampled.pop();
-            sampled.push(destination.clone());
-        }
-        this.markers.forEach((marker, index) => {
-            const point = sampled[index];
-            if (!point) {
-                marker.setEnabled(false);
-                return;
-            }
-            const terrainY = this.findFloorHeight(point);
-            marker.position.set(point.x, terrainY + 0.19, point.z);
-            marker.metadata = {
-                ...(marker.metadata ?? {}),
-                baseY: marker.position.y,
-                guideDestination: atEnd && index === sampled.length - 1,
-                constructionLocked: true
-            };
-            marker.setEnabled(true);
-        });
+        const goalKey = (this.scene?.metadata?.guideObstacleRevision ?? 0) + "|"
+            + route.map((point) => `${Math.round(point.x * 3)},${Math.round(point.y * 3)},${Math.round(point.z * 3)}`).join("|");
+        const strayed = this.samples && this.offRoute > 1.5;
+        // A rota só é refeita quando algo mudou; antes ela era refeita a cada passo.
+        if (this.job || (goalKey === this.goalKey && !strayed && this.age < (this.complete ? 2.4 : 1.1))) return;
+        const start = this.player.collider.position.clone();
+        this.job = { steps: this.solve([start, ...route.map((point) => point.clone())]), goalKey };
     }
-    getCollisionAwareRoute(points) {
-        const signature = (this.scene?.metadata?.guideObstacleRevision ?? 0) + "|" + points.map((point, index) => {
-            const precision = index === 0 ? 0.65 : 0.25;
-            return `${Math.round(point.x / precision)},${Math.round(point.y / precision)},${Math.round(point.z / precision)}`;
-        }).join("|");
-        const now = performance.now();
-        if (this.cachedRoute && this.cachedSignature === signature && now < this.cacheUntil)
-            return this.cachedRoute;
-        // Classify live colliders once per route. A scene-wide pick per A* edge
-        // exhausted the search budget even on short turns between the shelves.
+    advance() {
+        if (!this.job) return;
+        const limit = performance.now() + SLICE_MS;
+        const { steps, goalKey } = this.job;
+        while (performance.now() < limit) {
+            const { done, value } = steps.next();
+            if (!done) continue;
+            this.job = null;
+            this.age = 0;
+            this.goalKey = goalKey;
+            this.complete = value.complete;
+            this.beyond = value.beyond;
+            this.displayedRoute = value.points;
+            this.samples = value.samples;
+            return;
+        }
+    }
+    *solve(points) {
         this.floors.length = this.blockers.length = 0;
         for (const mesh of this.player.getCollisionMeshes()) {
             if (this.isGuideFloor(mesh)) this.floors.push(mesh);
@@ -182,40 +144,125 @@ export class GuidePathSystem {
             else continue;
             mesh.computeWorldMatrix();
         }
+        yield;
+        const grid = navigationFor(this.scene, this.player);
         const result = [points[0].clone()];
-        const routeDeadline = performance.now() + 14;
-        let partial = false;
+        let complete = true, beyond = 0;
         for (let index = 0; index < points.length - 1; index += 1) {
-            const start = result[result.length - 1];
-            const end = points[index + 1].clone();
-            // The guide runs at foot level even when targeting an elevated handle.
+            const start = result[result.length - 1], end = points[index + 1].clone();
             const floor = this.findFloorPoint(end);
             if (floor) end.y = floor.y;
-            if (Math.hypot(end.x-start.x, end.z-start.z) < 0.45) continue;
+            if (Math.hypot(end.x - start.x, end.z - start.z) < 0.45) continue;
             const isGoal = index === points.length - 2;
-            if (this.segmentIsClear(start, end, isGoal)) {
-                result.push(end);
-                continue;
+            let reached = false;
+            if (Math.abs(end.y - start.y) < 0.7) {
+                yield* grid.prepare(start, end, start.y);
+                if (grid.clear(start, end, 0.4, start.y)) {
+                    result.push(end);
+                    continue;
+                }
+                const found = yield* grid.search(start, end, { radius: 0.4, limit: 9000, floor: start.y, nearest: true });
+                if (found) {
+                    for (const point of found.points.slice(1)) result.push(new Vector3(point.x, start.y, point.z));
+                    const at = result[result.length - 1], gap = Math.hypot(end.x - at.x, end.z - at.z);
+                    // Alavanca, porta ou painel: chegar à frente já é chegar.
+                    reached = found.reached || gap < 2.2;
+                    if (reached && gap > 0.5 && !isGoal && grid.clear(at, end, 0.2, start.y)) result.push(end);
+                }
             }
-            const detour = this.findSimpleDetour(start, end, routeDeadline, isGoal);
-            if (detour) {
-                result.push(...detour);
-                continue;
+            else {
+                // Rampas e escadas seguem pelo piso, como antes.
+                const deadline = performance.now() + 14;
+                const path = this.segmentIsClear(start, end, isGoal) ? [end] : this.findSimpleDetour(start, end, deadline, isGoal)
+                    ?? this.findNavigationPath(start, end, deadline, isGoal)?.slice(1);
+                if (path?.length) {
+                    result.push(...path);
+                    reached = true;
+                }
             }
-            const navigationPath = this.findNavigationPath(start, end, routeDeadline, isGoal);
-            if (navigationPath && navigationPath.length > 1) {
-                result.push(...navigationPath.slice(1));
-                continue;
+            yield;
+            if (reached) continue;
+            complete = false;
+            let from = result[result.length - 1];
+            for (const point of points.slice(index + 1)) {
+                beyond += Math.hypot(point.x - from.x, point.z - from.z);
+                from = point;
             }
-            // Do not point through an unchecked wall when the search runs out of budget.
-            partial = true;
             break;
         }
-        this.complete = !partial;
-        this.cachedSignature = signature;
-        this.cachedRoute = result;
-        this.cacheUntil = performance.now() + (partial ? 300 : 950);
-        return result;
+        const smooth = cutCorners(result, (point) => grid.roomAt(point, point.y) > 0.34);
+        const samples = resample(smooth, 0.5);
+        for (let index = 0; index < samples.length && index < 80; index += 1) {
+            samples[index].y = this.findFloorHeight(new Vector3(samples[index].x, samples[index].y, samples[index].z));
+            if (index % 12 === 11) yield;
+        }
+        return { points: result, samples, complete, beyond };
+    }
+    // Quanto da rota já ficou para trás e o quanto o jogador saiu dela.
+    track() {
+        if (!this.samples) return;
+        const { distance, offset } = projectOnRoute(this.samples, this.player.collider.position);
+        this.travelled = distance;
+        this.offRoute = offset;
+    }
+    draw(dt) {
+        const { samples, travelled } = this;
+        const length = samples ? (samples.length - 1) * samples.spacing : 0;
+        const left = length - travelled, visible = Boolean(samples) && this.player.enabled && left > 0.9;
+        this.fade += ((visible ? 1 : 0) - this.fade) * (1 - Math.exp(-dt * 7));
+        const shown = this.fade > 0.02 && Boolean(samples);
+        this.arrows.setEnabled(shown);
+        if (shown) {
+            const flow = this.animationTime * 0.9 % SPACING;
+            for (let index = 0; index < ARROWS; index += 1) {
+                const ahead = 0.75 + index * SPACING + flow, at = index * 16, color = index * 4;
+                const point = ahead < left - 0.35 && ahead < REACH ? pointAlong(samples, travelled + ahead) : null;
+                if (!point) {
+                    this.matrices.fill(0, at, at + 16);
+                    continue;
+                }
+                // Uma onda de brilho percorre a trilha no sentido do objetivo.
+                const wave = Math.max(0, Math.cos((ahead - this.animationTime * 5.2) * 0.95)) ** 3;
+                const strength = Math.min(1, (ahead - 0.7) / 0.9) * Math.min(1, (REACH - ahead) / 6) * Math.min(1, (left - ahead) / 0.8);
+                const size = 0.86 + wave * 0.20, sin = Math.sin(point.yaw) * size, cos = Math.cos(point.yaw) * size;
+                this.matrices.set([cos, 0, -sin, 0, 0, 1, 0, 0, sin, 0, cos, 0, point.x, point.y + 0.045, point.z, 1], at);
+                const glow = 0.52 + wave * 0.48;
+                this.colors.set([1, 0.86 + wave * 0.14, 0.72 + wave * 0.28, glow * strength * this.fade], color);
+            }
+            this.arrows.thinInstanceBufferUpdated("matrix");
+            this.arrows.thinInstanceBufferUpdated("color");
+        }
+        const goal = samples?.[samples.length - 1];
+        const beacon = shown && this.complete && left < 40 && left > 1.1;
+        this.ring.setEnabled(beacon);
+        this.beam.setEnabled(beacon);
+        if (!beacon) return;
+        const pulse = 0.5 + 0.5 * Math.sin(this.animationTime * 2.3), near = Math.min(1, (left - 1.1) / 3.5);
+        this.ring.position.set(goal.x, goal.y + 0.05, goal.z);
+        this.ring.rotation.y = this.animationTime * 0.5;
+        this.ring.scaling.setAll(0.94 + pulse * 0.12);
+        this.ring.visibility = this.fade * (0.55 + pulse * 0.45) * near;
+        this.beam.position.set(goal.x, goal.y + 1.3, goal.z);
+        this.beam.visibility = this.fade * (0.6 + pulse * 0.4) * near;
+    }
+    bearing() {
+        const { samples } = this;
+        if (!this.enabled || !this.player.enabled || !samples || samples.length < 2) return null;
+        const origin = this.player.collider.position;
+        const left = (samples.length - 1) * samples.spacing - this.travelled;
+        const meters = left + this.beyond;
+        if (meters < 0.8) return null;
+        // Mira um ponto pouco à frente na trilha: a agulha antecipa a curva sem tremer.
+        const ahead = pointAlong(samples, this.travelled + Math.min(left, 2.6));
+        const goal = samples[samples.length - 1];
+        return {
+            angle: Math.atan2(ahead.x - origin.x, ahead.z - origin.z) - this.player.camera.rotation.y,
+            meters: Math.round(meters), exact: this.complete, near: this.complete && meters < 3.2,
+            rise: Math.abs(goal.y - origin.y) > 1.6 ? Math.sign(goal.y - origin.y) : 0
+        };
+    }
+    dispose() {
+        for (const mesh of [this.arrows, this.ring, this.beam]) mesh.dispose(false, true);
     }
     findSimpleDetour(start, end, deadline, isGoal) {
         const flat = new Vector3(end.x - start.x, 0, end.z - start.z);
@@ -423,8 +470,54 @@ export class GuidePathSystem {
             || name.includes("foundation"));
     }
     hideAll() {
-        if (!this.displayedRoute) return;
-        this.displayedRoute = null;
-        this.markers.forEach((marker) => marker.setEnabled(false));
+        this.displayedRoute = this.samples = null;
+        this.beyond = this.fade = 0;
+        for (const mesh of [this.arrows, this.ring, this.beam]) mesh.setEnabled(false);
     }
+}
+
+// A ponta de cada desenho aponta para +z, o alto da textura.
+function drawArrow(c) {
+    const chevron = () => {
+        c.beginPath();
+        c.moveTo(24, 82);
+        c.lineTo(64, 38);
+        c.lineTo(104, 82);
+        c.lineTo(88, 92);
+        c.lineTo(64, 66);
+        c.lineTo(40, 92);
+        c.closePath();
+    };
+    c.shadowColor = "rgba(255,255,255,0.75)";
+    c.shadowBlur = 16;
+    c.fillStyle = "rgba(255,255,255,0.92)";
+    chevron();
+    c.fill();
+    c.shadowBlur = 0;
+}
+
+function drawRing(c) {
+    c.strokeStyle = "rgba(255,255,255,0.95)";
+    c.shadowColor = "rgba(255,255,255,0.8)";
+    c.shadowBlur = 8;
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(64, 64, 34, 0, Math.PI * 2);
+    c.stroke();
+    c.lineWidth = 5;
+    for (let index = 0; index < 4; index++) {
+        const angle = index * Math.PI / 2;
+        c.beginPath();
+        c.arc(64, 64, 50, angle + 0.22, angle + Math.PI / 2 - 0.22);
+        c.stroke();
+    }
+}
+
+function drawBeam(c) {
+    const gradient = c.createLinearGradient(0, 128, 0, 0);
+    gradient.addColorStop(0, "rgba(255,255,255,0.95)");
+    gradient.addColorStop(0.35, "rgba(255,255,255,0.4)");
+    gradient.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = gradient;
+    c.fillRect(0, 0, 128, 128);
 }

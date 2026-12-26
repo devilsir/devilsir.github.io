@@ -9,6 +9,10 @@ import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import { SceneBudget } from "../systems/SceneBudget.js";
+import { LightRig } from "../systems/LightRig.js";
+import { StaticScenery } from "../world/StaticScenery.js";
+import { LampDressing } from "../world/LampDressing.js";
+import { MOONLIGHT } from "../world/NightExterior.js";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { GRAPHICS_QUALITY, SettingsStore } from "../systems/Settings.js";
@@ -23,6 +27,7 @@ import { ObjectiveSystem } from "../systems/ObjectiveSystem.js";
 import { ProceduralMaterials } from "../world/ProceduralMaterials.js";
 import { FireSystem } from "../systems/FireSystem.js";
 import { GuidePathSystem } from "../systems/GuidePathSystem.js";
+import { workshops } from "../world/WorkshopRules.js";
 import { HorrorLightingSystem } from "../systems/HorrorLightingSystem.js";
 import { ConstructionMode } from "../systems/ConstructionMode.js";
 import { ITEM_CATALOG, WorldBuilder } from "../world/WorldBuilder.js";
@@ -94,6 +99,9 @@ export class Game {
     constructionRestoreGuide = false;
     respawning = false;
     menuActionBusy = false;
+    frameWorkMs = 0;
+    menuLive = false;
+    menuScenePromise = null;
     assetCatalog;
     catalogLoading = false;
     audioRoom = "";
@@ -127,7 +135,8 @@ export class Game {
         this.ui = new GameUI(uiRoot, this.settingsStore.value);
         this.audio = new AudioManager(this.settingsStore.value);
         this.horrorDirector = new HorrorDirector(createHorrorTapeView(uiRoot.querySelector(".hud-top")), this.audio, this.ui);
-        this.materials = new ProceduralMaterials(this.scene, GRAPHICS_QUALITY[this.safeMode ? "lite" : this.settingsStore.value.performancePreset].textureSize);
+        const quality = GRAPHICS_QUALITY[this.safeMode ? "lite" : this.settingsStore.value.performancePreset];
+        this.materials = new ProceduralMaterials(this.scene, quality.textureSize, { anisotropy: quality.anisotropy, prewarm: true });
         this.inventory = new Inventory((items) => {
             this.ui.updateStatus(this.player?.health ?? 100, this.fire?.fuel ?? 0, items, this.lives, this.player?.armor ?? 0);
             this.fire?.setTorchAvailable(items.some((item) => item.id === "torch" || item.id === "replacementTorch"));
@@ -195,6 +204,9 @@ export class Game {
             onCheckpoint: (id, position) => this.activateSurvivalCheckpoint(id, position),
             onPlayerDeath: () => void this.handleRespawn("A criatura derruba você. O último checkpoint responde.")
         });
+        this.lightRig = new LightRig(this.scene, this.player.camera, quality);
+        this.scenery = new StaticScenery(this.scene, this.materials, (mesh) => this.interaction.isInteractive(mesh));
+        this.lamps = new LampDressing(this.scene, this.materials);
         this.sceneBudget = new SceneBudget(this.scene, this.player.camera, () => !this.construction.active);
         this.bindUI();
         this.bindGlobalEvents();
@@ -226,17 +238,18 @@ export class Game {
                 frameDeadline = 0;
                 return;
             }
+            const liveMenu = this.stage === "menu" && this.menuSceneReady;
             const idle = loading || this.stage === "menu" || this.paused || this.inventoryOpen;
             const quality = GRAPHICS_QUALITY[this.safeMode ? "lite" : this.settingsStore.value.performancePreset];
-            const interval = 1000 / (idle && !loading ? 24 : quality.fps);
+            const interval = 1000 / (idle && !loading ? 30 : quality.fps);
             if (now + 2 < frameDeadline) return;
             frameDeadline = Math.max(now, frameDeadline + interval);
             const elapsedMs = lastFrame ? now - lastFrame : 0;
             const deltaSeconds = Math.min(0.10, elapsedMs / 1000);
             lastFrame = now;
-            this.scene.metadata.wonderWorldFrameSeconds = idle ? 0 : deltaSeconds;
+            this.scene.metadata.wonderWorldFrameSeconds = idle && !liveMenu ? 0 : deltaSeconds;
             if (!idle && !this.construction.active && !this.chapterTransitionStarted && elapsedMs < 250)
-                this.sceneBudget.sample(elapsedMs, quality.fps);
+                this.sceneBudget.sample(elapsedMs, quality.fps, this.frameWorkMs);
             if (this.assetCatalog?.active) {
                 // Gallery motion uses elapsed time, not the simulation cap.
                 this.assetCatalog.render(Math.min(.25, elapsedMs / 1000));
@@ -246,8 +259,12 @@ export class Game {
                 this.update(deltaSeconds);
                 this.refreshEnvironment();
             }
-            if (!this.ui.isLoading || this.warmingEnvironment)
+            if (!this.ui.isLoading || this.warmingEnvironment) {
+                this.lightRig.update(deltaSeconds);
+                this.lamps.update();
                 this.scene.render();
+            }
+            this.frameWorkMs = performance.now() - now;
         });
         window.addEventListener("resize", () => this.resizeRendering());
         window.addEventListener("orientationchange", () => window.setTimeout(() => this.resizeRendering(), 160));
@@ -259,6 +276,7 @@ export class Game {
         });
         window.addEventListener("pagehide", () => this.flushCampaignTiming());
         this.ui.hideLoading();
+        this.prepareMenuScene();
         if (this.debugEnabled) {
             // Debug chapter selection expects every destination to exist. Build incrementally
             // while keeping a visible loading screen instead of locking the first frame.
@@ -363,8 +381,13 @@ export class Game {
         const ownsLoading = !this.ui.isLoading;
         if (ownsLoading) this.ui.showLoading(message, "Carregando módulos e geometria procedural.");
         else this.ui.updateLoading(message, "Carregando módulos e geometria procedural.");
+        // Cada luz ou material novo fazia o motor revisar a cena inteira. Durante a montagem
+        // a revisão fica suspensa e acontece uma única vez, no final.
+        this.scene.blockMaterialDirtyMechanism = true;
         try {
             await this.yieldToBrowser();
+            // As texturas já estão sendo desenhadas em paralelo; refazê-las aqui dobraria a espera.
+            await this.materials.ready();
             if (!baseReady) {
                 this.ui.updateLoading("Construindo o estacionamento e o Wonder World…", "Criando pisos, paredes, portas, carros e colisões.", 22);
                 this.world.build({ exterior, interior });
@@ -408,7 +431,8 @@ export class Game {
             }
             this.ui.updateLoading("Finalizando a cena…", "Atualizando iluminação, seleção de objetos e colisões.", 94);
             this.construction.rescanAndApply();
-            this.horrorLighting.rescanLights();
+            this.absorbScenery();
+            this.scene.blockMaterialDirtyMechanism = false;
             await this.settleLoadingFrames(2);
         }
         catch (error) {
@@ -416,9 +440,39 @@ export class Game {
             throw error;
         }
         finally {
+            this.scene.blockMaterialDirtyMechanism = false;
             if (ownsLoading)
                 this.ui.hideLoading();
         }
+    }
+    absorbScenery() {
+        const { exteriorRoot, shedRoot, interiorRoot, chapterSupport } = this.world;
+        const chapters = [this.chapter2, this.chapter3, this.chapter4, this.chapter5].map((chapter) => chapter?.root);
+        for (const chapter of [this.chapter2, this.chapter3, this.chapter4, this.chapter5])
+            this.lamps.fill(chapter?.root, (light) => (chapter.chapterLights ?? chapter.lights)?.push(light));
+        this.horrorLighting.rescanLights();
+        for (const root of [exteriorRoot, shedRoot, interiorRoot, ...(chapterSupport?.values() ?? []), ...chapters]) {
+            this.lamps.dress(root);
+            this.scenery.absorb(root);
+        }
+        this.reflectScenery();
+        this.lightRig.settle();
+    }
+    // Os espelhos mostravam só as criaturas, flutuando num fundo preto.
+    reflectScenery() {
+        const add = (texture, center, radius) => {
+            if (!texture?.renderList || texture.reflectsScenery) return;
+            texture.reflectsScenery = true;
+            texture.renderList = [...texture.renderList, ...this.scenery.near(center, radius)];
+        };
+        const { chapter2, chapter3, chapter4, chapter5 } = this;
+        if (chapter2 && !chapter2.mirrorsReflectScenery) {
+            chapter2.mirrorsReflectScenery = true;
+            chapter2.mirrorActors = [...chapter2.mirrorActors, ...this.scenery.near(chapter2.checkpoints.mirrorRoom, 10)];
+        }
+        if (chapter3) add(chapter3.mimicMirrorTexture, chapter3.checkpoints.generator5, 8);
+        for (const texture of chapter4?.mirrors ?? []) add(texture, chapter4.checkpoints.mimicArena, 10);
+        for (const texture of chapter5?.mirrorTextures ?? []) add(texture, chapter5.checkpoints.proof, 12);
     }
     yieldToBrowser() {
         return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
@@ -427,6 +481,9 @@ export class Game {
         this.warmingEnvironment = true;
         try {
             this.updateBaseSector();
+            this.lightRig.reserveSpots();
+            this.interaction.prime();
+            await this.warmShaders();
             for (let frame = 0; frame < frameCount; frame += 1)
                 await this.yieldToBrowser();
             this.environmentKey = this.currentEnvironmentKey();
@@ -435,6 +492,29 @@ export class Game {
             this.warmingEnvironment = false;
         }
         await new Promise((resolve) => window.setTimeout(resolve, 85));
+    }
+    // Compila os materiais do setor inteiro atrás da tela de carregamento. Antes cada sala
+    // nova travava o jogo no instante em que aparecia pela primeira vez.
+    async warmShaders(limitMs = 7000, cancelled = () => false) {
+        const seen = new Set();
+        let pending = [];
+        for (const mesh of this.scene.meshes) {
+            const { material } = mesh;
+            if (!material || mesh.staticJoined || !mesh.layerMask || !mesh.isEnabled() || !mesh.isVisible || !mesh.subMeshes?.length)
+                continue;
+            const layout = mesh.isAnInstance ? "instance" : `${mesh.getVerticesDataKinds?.().join()}/${mesh.hasThinInstances}/${mesh.hasInstances}/${mesh.hasVertexAlpha}`;
+            const key = `${material.uniqueId}/${layout}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            pending.push(mesh);
+        }
+        const cast = pending;
+        const limit = performance.now() + limitMs;
+        while (pending.length && performance.now() < limit && !cancelled()) {
+            pending = pending.filter((mesh) => !mesh.isDisposed() && !mesh.isReady(true));
+            if (pending.length) await this.yieldToBrowser();
+        }
+        if (!cancelled()) await this.sceneBudget.rehearse(cast.filter((mesh) => !mesh.isDisposed()), () => this.yieldToBrowser());
     }
     bindUI() {
         this.ui.bindMenu((action) => void this.handleMenuAction(action));
@@ -551,11 +631,21 @@ export class Game {
             await this.openAssetCatalog();
             return;
         }
-        const startsLoading = action === "new" || action === "continue" || action === "load";
+        const startsLoading = action === "new" || action === "continue";
         if (startsLoading && this.menuActionBusy)
             return;
         if (startsLoading)
             this.menuActionBusy = true;
+        if (startsLoading && this.menuScenePromise) {
+            // A tela de carregamento conta aberturas: cada uma precisa do próprio fechamento.
+            this.ui.showLoading("Abrindo os portões…", "Terminando de montar o estacionamento.");
+            try {
+                await this.menuScenePromise;
+            }
+            finally {
+                this.ui.hideLoading();
+            }
+        }
         try {
             await this.audio.unlock();
             this.audio.uiClick();
@@ -573,7 +663,7 @@ export class Game {
                 }
                 await this.startNewGame();
             }
-            else if (action === "continue" || action === "load") {
+            else if (action === "continue") {
                 const save = this.saveSystem.load();
                 if (save)
                     await this.loadGame(save);
@@ -652,7 +742,7 @@ export class Game {
             this.updateBaseSector();
             this.chapterTransitionStarted = false;
             this.fireDamageCooldown = 0;
-            this.menuProjector.setEnabled(false);
+            this.leaveMenuScene();
             this.audio.startProjector();
             this.ui.updateLoading("Preparando o filme de abertura…", "Sincronizando áudio, interface e câmera.", 88);
             await this.settleLoadingFrames(2);
@@ -720,8 +810,7 @@ export class Game {
         if (!outdoors) this.world.releaseExterior();
         await this.ensureBuiltThrough(requiredChapter, "Restaurando o Wonder World…", { exterior: outdoors, interior: !outdoors, targetOnly: true });
         this.ui.hideMenu();
-        this.menuRoot.setEnabled(false);
-        this.menuProjector.setEnabled(false);
+        this.leaveMenuScene();
         this.ui.ensureGameplayVisible();
         this.inventoryOpen = false;
         this.ui.hideInventory();
@@ -836,6 +925,63 @@ export class Game {
             this.ui.hideLoading();
         }
     }
+    get menuSceneReady() {
+        return this.menuLive && Boolean(this.world.exteriorRoot);
+    }
+    // O menu mostra o estacionamento de verdade. Como ele já fica montado, começar um novo
+    // jogo também passa a ser quase imediato.
+    prepareMenuScene() {
+        if (this.safeMode || this.settingsStore.value.performancePreset === "lite" || this.world.root || this.debugEnabled
+            || sessionStorage.getItem("atracao-final-auto-new") === "1")
+            return;
+        const cancelled = () => this.menuActionBusy;
+        this.menuScenePromise = (async () => {
+            await this.materials.ready(6000, cancelled);
+            await this.yieldToBrowser();
+            // Quem já clicou em jogar não espera por uma cena que não vai ver.
+            if (this.stage !== "menu" || this.world.root || cancelled())
+                return;
+            this.scene.blockMaterialDirtyMechanism = true;
+            try {
+                this.world.build({ exterior: true, interior: false });
+                this.construction.rescanAndApply();
+                this.absorbScenery();
+            }
+            finally {
+                this.scene.blockMaterialDirtyMechanism = false;
+            }
+            this.menuLive = true;
+            this.updateBaseSector();
+            this.lightRig.reserveSpots();
+            await this.warmShaders(5000, cancelled);
+            if (this.stage === "menu" && !cancelled())
+                this.showMenuScene();
+        })().catch((error) => console.warn("O menu continuará com a arte pintada.", error))
+            .finally(() => { this.menuScenePromise = null; });
+    }
+    showMenuScene() {
+        const live = this.menuSceneReady;
+        this.ui.setMenuScene(live);
+        this.menuRoot.setEnabled(!live);
+        this.menuProjector.setEnabled(!live);
+        // Do menu se vê o parque inteiro; durante o jogo a névoa volta ao normal.
+        const { fog } = GRAPHICS_QUALITY[this.settingsStore.value.performancePreset];
+        if (live) {
+            this.scene.fogDensity = fog * 0.45;
+            this.frameMenuCamera(0);
+        }
+    }
+    leaveMenuScene() {
+        this.menuRoot.setEnabled(false);
+        this.menuProjector.setEnabled(false);
+        this.scene.fogDensity = GRAPHICS_QUALITY[this.safeMode ? "lite" : this.settingsStore.value.performancePreset].fog;
+    }
+    frameMenuCamera(time) {
+        this.player.teleport(new Vector3(-6.4 + Math.sin(time * 0.05) * 1.3, 0.3, -13.5));
+        // Em tela estreita o letreiro vai para o centro; na larga, abre espaço para o texto.
+        const aim = this.canvas.clientWidth < this.canvas.clientHeight ? 1 : -9;
+        this.player.lookAtWorld(new Vector3(aim + Math.sin(time * 0.041 + 1) * 1.2, 9.4 + Math.sin(time * 0.063) * 0.3, 38));
+    }
     enterMenuMode() {
         this.stage = "menu";
         this.environmentKey = null;
@@ -854,6 +1000,9 @@ export class Game {
         this.menuProjector.intensity = 12;
         this.player.teleport(new Vector3(0, 2.2, -48), 0);
         this.player.lookAtWorld(new Vector3(0, 3.3, -35));
+        // A tocha da partida anterior ficava acesa no canto do menu.
+        this.fire.torchRoot.setEnabled(false);
+        this.showMenuScene();
         this.audio.stopAll();
         if (this.audio.unlocked)
             this.audio.startProjector();
@@ -1097,6 +1246,33 @@ export class Game {
             : this.hintsForCurrentObjective();
         this.ui.showTips(objective, hints);
     }
+    // Etapas do objetivo atual, lidas do estado do jogo. Aparecem como lista no HUD.
+    objectiveSteps(id) {
+        if (["search-friends", "restore-power", "survive-plush"].includes(id))
+            return [["panelKey", "CHAVE"], ["fuse", "FUSÍVEL"], ["cable", "CABO"], ["crank", "MANIVELA"]]
+                .map(([item, label]) => ({ label, done: this.inventory.has(item) }));
+        if (id === "solve-body-puzzles")
+            return Object.entries(workshops).map(([key, { name }]) => ({ label: name.toUpperCase(), done: this.world.solvedPuzzles.has(key) }));
+        const list = (...pairs) => pairs.map(([label, done]) => ({ label, done: Boolean(done) }));
+        const { chapter2: two, chapter3: three, chapter4: four, chapter5: five } = this;
+        if (id === "recover-cells" && two)
+            return list(["ESPELHOS", two.energyCells.has(1)], ["ARMAZENAMENTO", two.energyCells.has(2)], ["CONTROLE", two.energyCells.has(3)]);
+        if (id === "blackout-control" && two)
+            return two.backupSwitches.map((done, index) => ({ label: `CHAVE ${index + 1}`, done }));
+        if (id === "activate-machine" && two)
+            return list(["CÉLULAS", two.machineCellsInstalled], ["CABOS", two.machineCables.every(Boolean)], ["PRESSÃO", two.machinePressure >= 3],
+                ["CARTÃO", two.machineCardInserted], ["TRILHOS", two.machineTrackAligned], ["TRAVAS", two.machineLocks.every(Boolean)]);
+        if (["activate-five-generators", "ventilate-gas-room"].includes(id) && three)
+            return three.generatorSteps() ?? three.generatorStates.map((done, index) => ({ label: String(index + 1), done: Boolean(done) }));
+        if (["escape-cell", "repair-intercom", "observe-guard", "open-cell-lock"].includes(id) && four)
+            return ["PAINEL", "INTERCOMUNICADOR", "ALAVANCA", "PORTA"].map((label, index) => ({ label, done: Boolean(four.escapeMechanism[index]) }));
+        if (["search-archives", "find-own-file"].includes(id) && five)
+            return list(["PROGRAMA", five.documents.has("symbolic-program")], ["VISITANTES", five.documents.has("permanent-visitors-a")],
+                ["SEU ARQUIVO", five.documents.has("protagonist-file")], ["UMA LEMBRANÇA", five.flashbacksSeen.has("film-fragment") || five.flashbacksSeen.has("token-memory")]);
+        if (id === "synchronized-exit" && five)
+            return list(["SEU LEITOR", five.playerReaderReady], ["LEITOR DE NOAH", five.noahReaderReady]);
+        return null;
+    }
     hintsForCurrentObjective() {
         const id = this.objectives.get().id;
         const hints = {
@@ -1146,10 +1322,10 @@ export class Game {
                 "Continue procurando as peças do quadro elétrico depois de sobreviver ao ataque."
             ],
             "solve-body-puzzles": [
-                "Mãos · As duas externas giram também a vizinha. Ajuste as pontas antes do centro. Da esquerda para a direita, deixe as mãos em 1, 3, 2 e 0.",
-                "Olhos · Cada giro soma 45°. Ajuste os espelhos em 45°, 90° e 135°.",
-                "Coração · Regule as válvulas em 2, 1 e 3. Na bomba, faça três pulsos com cerca de 0,8 segundo de intervalo. A opção de tempo estendido amplia a margem.",
-                "Pés · De frente para a placa da parede, os botões próximos são 1 e 2, os distantes são 3 e 4. Repita 1, 3, 2, 4 e volte em ordem inversa."
+                "Mãos · Cada mão deve imitar a sombra acima dela. As das pontas arrastam a vizinha pela corrente, então comece por elas.",
+                "Olhos · Siga o feixe a partir do olho aceso e gire um espelho de cada vez, até a luz chegar ao olho fechado.",
+                "Coração · Leve os três ponteiros à faixa verde. Depois bombeie três vezes, sempre que o anel no chão fechar. O tempo estendido amplia a margem.",
+                "Pés · Fique fora das placas e observe a ordem das luzes. Repita e depois volte pelo caminho inverso."
             ],
             "enter-auditorium": [
                 "Retorne ao corredor central e siga até a porta marcada TEATRO BODY.",
@@ -1307,6 +1483,10 @@ export class Game {
         const preset = this.safeMode ? "performance" : settings.performancePreset;
         this.resizeRendering(preset);
         this.horrorLighting.applyPerformancePreset(preset);
+        const { points, spots, fog } = GRAPHICS_QUALITY[this.safeMode ? "lite" : preset];
+        this.lightRig.configure(points, spots);
+        if (this.stage !== "menu") this.lightRig.reserveSpots();
+        else if (this.menuSceneReady) this.scene.fogDensity = fog * 0.45;
     }
     settingsForChapter(settings) {
         return this.safeMode || settings.performancePreset === "lite"
@@ -1534,7 +1714,7 @@ export class Game {
     }
     updateBaseSector() {
         const stage = this.stage;
-        const outdoors = stage === "prologue";
+        const outdoors = stage === "prologue" || (stage === "menu" && this.menuSceneReady);
         this.world.setSectorEnabled(this.construction.active || outdoors || stage === "chapter1"
             || stage === "boss" || stage === "chapter2-transition", outdoors, stage);
         const openAir = outdoors && Boolean(this.world.exteriorRoot) && !this.world.isInsideShed() && !this.chapterTransitionStarted;
@@ -1571,11 +1751,12 @@ export class Game {
         this.syncTorchAvailability();
         if (this.construction.active)
             return;
+        this.scenery.update();
         this.player.update(deltaSeconds);
         this.updateMovementDiagnostics(deltaSeconds);
         const time = performance.now() * 0.001;
         if (this.stage === "menu") {
-            this.updateMenuBackdrop(time);
+            this.updateMenuBackdrop(time, deltaSeconds);
             return;
         }
         if (this.paused || this.inventoryOpen)
@@ -1584,6 +1765,11 @@ export class Game {
         else this.interaction.update(deltaSeconds);
         this.guide.update(deltaSeconds);
         this.ui.setGuideBearing(this.guide.bearing());
+        this.objectiveClock = (this.objectiveClock ?? 0) - deltaSeconds;
+        if (this.objectiveClock <= 0) {
+            this.objectiveClock = 0.3;
+            this.ui.setObjectiveSteps(this.objectiveSteps(this.objectives.get().id));
+        }
         if (this.stage === "chapter5" || this.stage === "campaign-complete")
             this.requireChapter5().update(deltaSeconds);
         else if (this.stage === "chapter4" || this.stage === "chapter5-transition")
@@ -1852,11 +2038,10 @@ export class Game {
         this.nextLightning = 5 + Math.random() * 11;
         this.ui.flashLightning();
         this.audio.thunder(0.75 + Math.random() * 0.35);
-        const exteriorLight = this.scene.getLightByName("storm-directional");
-        if (exteriorLight) {
-            exteriorLight.intensity = 4.8;
-            window.setTimeout(() => exteriorLight.intensity = 0.55, 140);
-        }
+        // Quem pediu menos clarões recebe um relâmpago fraco e lento.
+        const reduced = this.settingsStore.value.reducedFlashing;
+        this.stormLight.intensity = reduced ? 2.6 : 9.5;
+        window.setTimeout(() => { this.stormLight.intensity = MOONLIGHT; }, reduced ? 420 : 140);
     }
     checkpoint(checkpoint, stage, bossPhase = this.boss.phase) {
         this.lastCheckpoint = checkpoint;
@@ -2110,10 +2295,10 @@ export class Game {
         ambient.diffuse = new Color3(0.24, 0.27, 0.34);
         ambient.groundColor = new Color3(0.12, 0.13, 0.16);
         ambient.intensity = 0.42;
-        const storm = this.stormLight = new DirectionalLight("storm-directional", new Vector3(-0.4, -1, 0.25), this.scene);
+        const storm = this.stormLight = new DirectionalLight("storm-directional", new Vector3(-0.5, -0.78, 0.6), this.scene);
         storm.position = new Vector3(20, 35, -20);
-        storm.diffuse = new Color3(0.22, 0.31, 0.48);
-        storm.intensity = 0.16;
+        storm.diffuse = new Color3(0.38, 0.50, 0.74);
+        storm.intensity = MOONLIGHT;
         storm.setEnabled(false);
     }
     constructionMapId() {
@@ -2131,6 +2316,7 @@ export class Game {
     }
     handleConstructionModeChanged(active) {
         this.horrorLighting.setEditorMode(active);
+        this.scenery.setSuspended(active);
         if (active) {
             this.constructionRestorePlayer = this.player.enabled;
             this.constructionRestoreGuide = this.guide.enabled;
@@ -2222,7 +2408,12 @@ export class Game {
         projector.range = 35;
         return { root, projector };
     }
-    updateMenuBackdrop(time) {
+    updateMenuBackdrop(time, deltaSeconds) {
+        if (this.menuSceneReady) {
+            this.frameMenuCamera(time);
+            this.updateLightning(deltaSeconds);
+            return;
+        }
         this.menuProjector.intensity = 7 + Math.random() * 6 + Math.sin(time * 18) * 0.8;
         this.menuProjector.direction.x = 0.4 + Math.sin(time * 0.7) * 0.08;
         this.menuRoot.rotation.y = Math.sin(time * 0.24) * 0.06;

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { workshops, turnHand, recordBeat, matches, stepSequence } from "../src/world/WorkshopRules.js";
 import { SaveSystem } from "../src/systems/SaveSystem.js";
+import { traceBeam } from "../src/world/LightMaze.js";
 
 test("As duas pontas afetam as vizinhas e as 256 configurações são alcançáveis", () => {
     const states = new Set();
@@ -22,11 +23,15 @@ test("As duas pontas afetam as vizinhas e as 256 configurações são alcançáv
     assert.ok(matches("hands", panel));
 });
 
-test("A pista dos espelhos admite uma única solução", () => {
+test("A luz só chega ao outro olho na posição que resolve a oficina", () => {
     const solutions = [];
-    for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (let c = 0; c < 4; c++)
-        if (a < c && (a + c) * 45 === 180 && b * 45 === 90) solutions.push([a, b, c]);
+    for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) for (let c = 0; c < 4; c++) {
+        const { points, reached } = traceBeam([a, b, c]);
+        assert.ok(points.length >= 2 && points.every(({ x, z }) => x > 7 && x < 25 && z > 109 && z < 125), "o feixe fica dentro da sala");
+        if (reached) solutions.push([a, b, c]);
+    }
     assert.deepEqual(solutions, [workshops.eyes.target]);
+    assert.equal(traceBeam(workshops.eyes.target).points.length, 5, "passa pelos três espelhos");
 });
 
 test("A bomba ignora cliques precoces, reinicia no atraso e aceita o tempo estendido", () => {

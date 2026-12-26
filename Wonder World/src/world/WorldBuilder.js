@@ -1,4 +1,4 @@
-import { workshops, turnHand, matches, recordBeat, beatWindow, stepSequence } from "./WorkshopRules.js";
+import { workshops } from "./WorkshopRules.js";
 import { createParkingCar, poseParkingCarTrunk, setParkingCarHeadlights } from "./ParkingCar.js";
 import { attachPickupModel } from "../ui/CatalogItemModels.js";
 import { createInteriorProp } from "./InteriorDressing.js";
@@ -6,17 +6,21 @@ import { buildChestDetails, buildSupplies } from "./ChestDetails.js";
 import { CHEST_OPEN_ANGLE, setHingeAngle, setChestLidOpen } from "./HingeMotion.js";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { PlushEnemy } from "../entities/PlushEnemy.js";
+import { HuntDirector } from "../systems/HuntDirector.js";
+import { WorkshopPuzzles } from "./WorkshopPuzzles.js";
+import { traceBeam } from "./LightMaze.js";
+import { navigationFor } from "../systems/NavGrid.js";
 import { buildRamp, mergeShellBatch } from "./ConnectedLayout.js";
+import { NightExterior, createSunburst, dressMarquee } from "./NightExterior.js";
+import { buildTheatreSeat } from "./TheatreSeat.js";
 export const ITEM_CATALOG = {
     torch: { id: "torch", name: "Tocha improvisada", description: "Um pedaço de madeira envolto em tecido velho." },
     fuel: { id: "fuel", name: "Combustível", description: "Gasolina retirada de um veículo abandonado." },
@@ -51,6 +55,7 @@ export class WorldBuilder {
     auditoriumOpened = false;
     bodyDefeated = false;
     plushEnemies = [];
+    plushHunt = new HuntDirector({ gap: 1.3 });
     solvedPuzzles = new Set();
     sideDoor;
     auditoriumDoor;
@@ -92,10 +97,7 @@ export class WorldBuilder {
     feetProgress = 0;
     feetRound = 0;
     workshopTime = 0;
-    handPivots = [];
-    eyeMirrors = [];
-    valveNeedles = [];
-    footLights = [];
+    workshopPuzzles = null;
     spotlightActivations = 0;
     auditoriumTriggerUsed = false;
     carHeadlightSets = [];
@@ -129,6 +131,7 @@ export class WorldBuilder {
                 this.createExteriorLoot();
                 this.createCheckpointStations(true);
             });
+            this.night = new NightExterior(this.scene, this.materials, this.exteriorRoot, this.scene.getLightByName("storm-directional"));
             this.shedRoot = this.buildSector("maintenance-shed-sector", () => {
                 this.createMaintenanceShed();
                 this.createTorchPickup();
@@ -141,10 +144,7 @@ export class WorldBuilder {
                 this.createGiftShop();
                 this.createFoodCourt();
                 this.createMaintenanceAndPower();
-                this.createHandsPuzzle();
-                this.createEyesPuzzle();
-                this.createHeartPuzzle();
-                this.createFeetPuzzle();
+                this.createWorkshopPuzzles();
                 this.createAuditorium();
                 for (const [name, kind, x, y, z, yaw] of [
                     ["lobby-notices", "notice", -5.7, 1.45, 53.8, -Math.PI / 2],
@@ -243,7 +243,7 @@ export class WorldBuilder {
         window.clearInterval(this.observingToyTimer);
         this.carHeadlightFlashToken++;
         this.carHeadlightSets.length = 0;
-        this.updateOutdoorRain(false);
+        this.night = null;
         const materials = new Set();
         for (const sector of [this.exteriorRoot, this.shedRoot]) {
             for (const mesh of sector.getChildMeshes()) {
@@ -269,6 +269,9 @@ export class WorldBuilder {
         // Owned by campaign stepping, so pause and cinematics do not keep attacking.
         const dt = this.scene.metadata?.wonderWorldFrameSeconds ?? this.scene.getEngine().getDeltaTime() / 1000;
         this.workshopTime += dt * 1000;
+        this.workshopPuzzles?.update(dt);
+        this.plushHunt.update(dt);
+        if (this.plushEnemies.length) navigationFor(this.scene, this.player).warm({ x: this.player.collider.position.x, y: 0, z: this.player.collider.position.z });
         for (const enemy of this.plushEnemies) enemy.update(dt);
         const playerPosition = this.player.collider.position;
         if (!this.auditoriumTriggerUsed && this.auditoriumOpened && playerPosition.z > 146 && Math.abs(playerPosition.x) < 10) {
@@ -380,8 +383,7 @@ export class WorldBuilder {
     }
     getGuideRoute(objectiveId) {
         const { x, z } = this.player.collider.position;
-        if (objectiveId === "solve-body-puzzles" && !this.solvedPuzzles.has("feet")
-            && x >= 10.5 && x <= 18 && z >= 130.5 && z <= 138) return null;
+        if (objectiveId === "solve-body-puzzles" && this.workshopPuzzles?.hidesGuide(this.interiorEnvironmentAt(x, z))) return null;
         const targetByObjective = {
             "find-entry": new Vector3(-21.55, 0.12, 25.15),
             "find-fuel": new Vector3(12, 0.12, 11.5),
@@ -676,15 +678,7 @@ export class WorldBuilder {
         });
     }
     createExterior() {
-        // Use a thick, fully opaque StandardMaterial slab here. Some WebGL drivers
-        // treated the old large PBR floor as partially transparent after context
-        // recovery, exposing the void below the parking lot.
-        const parkingMaterial = new StandardMaterial("parking-ground-opaque-material", this.scene);
-        parkingMaterial.diffuseColor = new Color3(0.18, 0.19, 0.19);
-        parkingMaterial.ambientColor = new Color3(0.08, 0.085, 0.09);
-        parkingMaterial.specularColor = new Color3(0.025, 0.025, 0.025);
-        parkingMaterial.alpha = 1;
-        parkingMaterial.backFaceCulling = false;
+        const parkingMaterial = this.materials.get("asphalt", 0);
         const ground = MeshBuilder.CreateBox("parking-ground", { width: 100, height: 0.5, depth: 80 }, this.scene);
         ground.position = new Vector3(0, -0.25, 16);
         ground.material = parkingMaterial;
@@ -710,6 +704,8 @@ export class WorldBuilder {
         this.createDrainage();
         this.createExteriorProps();
         this.createNewspaper();
+        dressMarquee(this.scene, this.exteriorRoot ?? null);
+        createSunburst(this.scene, this.materials, this.exteriorRoot ?? null);
     }
     createGlobalMapBoundaries() {
         // Every chapter occupies a different section of one continuous Z-axis map.
@@ -746,6 +742,8 @@ export class WorldBuilder {
           piece.material = concrete;
           piece.checkCollisions = true;
           piece.isPickable = false;
+          // Fachada larga: a mesma textura em escala maior quase não mostra repetição.
+          piece.metadata = { tileScale: 2.3 };
         };
         facadePart("Wonder-World-facade", -3.8, 7, 44.4, 14);
         facadePart("facade-bay-right", 23.8, 7, 4.4, 14);
@@ -1179,13 +1177,6 @@ Pressione E novamente ou Esc para fechar.`);
             grate.isPickable = false;
             grate.metadata = { interactionPassthrough: true };
         }
-        // The wet patch is opaque and glossy instead of alpha-blended. This keeps the
-        // asphalt visible on every GPU while preserving the rain-soaked look.
-        const puddle = MeshBuilder.CreateBox("rain-puddle", { width: 16, height: 0.025, depth: 8 }, this.scene);
-        puddle.position = new Vector3(7, 0.018, 15);
-        puddle.material = this.materials.solid("rain-puddle-opaque", new Color3(0.055, 0.07, 0.075), 0.18, 0.04);
-        puddle.isPickable = false;
-        puddle.metadata = { interactionPassthrough: true };
     }
     createExteriorProps() {
         for (let i = 0; i < 16; i += 1) {
@@ -1226,10 +1217,7 @@ Pressione E novamente ou Esc para fechar.`);
             for (const x of [13, 134]) print.fillRect(x, 92 + row * 12, 85 + (row % 4) * 6, 2);
         }
         ink.update();
-        const printMat = new StandardMaterial("gazette-ink-material", this.scene);
-        printMat.diffuseTexture = ink;
-        printMat.diffuseColor = new Color3(0.91, 0.86, 0.73);
-        printMat.specularColor = new Color3(0.02, 0.02, 0.02);
+        const printMat = this.materials.printed("gazette-ink-material", ink, { roughness: 0.6 });
         const printSurface = MeshBuilder.CreateGround("gazette-print-surface", { width: 1.04, height: 1.44 }, this.scene);
         printSurface.parent = paper;
         printSurface.position.y = 0.018;
@@ -1443,15 +1431,17 @@ Pressione E novamente ou Esc para fechar.`);
             turnstile.checkCollisions = true;
         }
         const corridorToy = this.createSmallPlush("corridor-plush", new Vector3(0.9, 0, 43.2), 0.55, 0);
-        let movedOnce = false;
-        window.setInterval(() => {
-            if (!this.enteredWonderWorld || movedOnce)
+        const watch = window.setInterval(() => {
+            if (corridorToy.isDisposed())
+                window.clearInterval(watch);
+            if (!this.enteredWonderWorld || !corridorToy.isEnabled())
                 return;
             const toToy = corridorToy.getAbsolutePosition().subtract(this.player.collider.position).normalize();
             if (Vector3.Distance(corridorToy.getAbsolutePosition(), this.player.collider.position) < 9 && Vector3.Dot(this.player.forward(), toToy) < -0.15) {
                 corridorToy.position = new Vector3(-1.8, 0, 48.8);
                 corridorToy.rotation.y = Math.PI;
-                movedOnce = true;
+                // O susto acontece uma vez; antes a verificação seguia rodando até fechar o jogo.
+                window.clearInterval(watch);
                 this.ui.showSoundCaption("um brinquedo arrasta o tecido no chão");
             }
         }, 250);
@@ -1500,6 +1490,7 @@ Pressione E novamente ou Esc para fechar.`);
         positions.forEach((position, index) => {
             const enemy = new PlushEnemy(this.scene, this.materials, this.fire, this.player, this.audio, {
                 name: `gift-enemy-${index}`,
+                director: this.plushHunt,
                 position,
                 scale: 0.7 + (index % 3) * 0.12,
                 variant: index,
@@ -1516,6 +1507,7 @@ Pressione E novamente ou Esc para fechar.`);
         if (this.plushEnemies.some((enemy) => enemy.root.name === "maintenance-costurado")) return;
         const enemy = new PlushEnemy(this.scene, this.materials, this.fire, this.player, this.audio, {
           name: "maintenance-costurado",
+          director: this.plushHunt,
           position: new Vector3(-16.9, 0, 88.6),
           scale: 1.16, variant: 5, kind: "bruiser", dormant: false, activationDistance: 10,
           onCue: (caption) => this.ui.showSoundCaption(caption, 1400)
@@ -1741,7 +1733,7 @@ Pressione E novamente ou Esc para fechar.`);
             this.objective.set("enter-auditorium", "ENTRE NO AUDITÓRIO.");
             return;
         }
-        this.objective.set("solve-body-puzzles", `ATIVADAS ${4-pending.length}/4 · FALTAM ${pending.map(id => workshops[id].name).join(", ")}`);
+        this.objective.set("solve-body-puzzles", "DESPERTE AS QUATRO PARTES DO CORPO PARA ABRIR O AUDITÓRIO.");
     }
     workshopTarget() {
         const p = this.player.collider.position;
@@ -1750,6 +1742,7 @@ Pressione E novamente ou Esc para fechar.`);
         const id = pending.includes(room) ? room : pending.sort((a,b) =>
             Vector3.DistanceSquared(p, this.checkpoints[a]) - Vector3.DistanceSquared(p, this.checkpoints[b]))[0];
         if (!id) return this.checkpoints.auditorium.clone();
+        if (id !== room) return this.checkpoints[id].clone();
         // Stay on the current station until its setting is right. Leave the
         // memory sequence to the player instead of revealing each step.
         if (id === "feet") return new Vector3(14.25, 0.12, 134.25);
@@ -1762,205 +1755,10 @@ Pressione E novamente ou Esc para fechar.`);
         return new Vector3(-20 + index * 4, 0.12, 140.8);
     }
     syncWorkshopVisuals() {
-        this.handPivots.forEach((pivot, i) => pivot.rotation.z = this.handsAngles[i] * Math.PI / 2);
-        this.eyeMirrors.forEach((mirror, i) => mirror.rotation.y = this.eyesAngles[i] * Math.PI / 4);
-        this.valveNeedles.forEach((needle, i) => needle.rotation.z = -this.heartValves[i] * Math.PI / 2);
-        const completed = stepSequence(this.feetRound).slice(0, this.feetProgress);
-        this.footLights.forEach((light, i) => {
-            light.material = completed.includes(i) || this.solvedPuzzles.has("feet")
-                ? this.materials.emissive("foot-ready", new Color3(0.17, 0.88, 0.58), 1)
-                : this.materials.emissive("foot-idle", new Color3(0.94, 0.47, 0.1), 0.65);
-        });
+        this.workshopPuzzles?.sync(true);
     }
-    createHandsPuzzle() {
-        this.createTextSign("hands-title", "MÃOS · AS PONTAS MOVEM AS VIZINHAS", new Vector3(-16, 5.23, 124.7), 12, 1.0, new Color3(0.45, 0.13, 0.08));
-        for (let i = 0; i < 4; i += 1) {
-            const pivot = new TransformNode(`hand-pivot-${i}`, this.scene);
-            pivot.position = new Vector3(-22 + i * 4, 2.1, 123.5);
-            this.handPivots.push(pivot);
-            const palm = MeshBuilder.CreateBox(`hand-palm-${i}`, { width: 1.2, height: 1.4, depth: 0.35 }, this.scene);
-            palm.parent = pivot;
-            palm.material = this.materials.get("metal", i);
-            palm.checkCollisions = true;
-            for (let finger = 0; finger < 3; finger += 1) {
-                const segment = MeshBuilder.CreateCapsule(`hand-${i}-finger-${finger}`, { height: 1.05, radius: 0.11, tessellation: 8 }, this.scene);
-                segment.parent = pivot;
-                segment.position = new Vector3(-0.38 + finger * 0.38, 1.05, 0);
-                segment.material = this.materials.get("metal", i);
-            }
-            this.interaction.register(palm, {
-                maxDistance: 2.15,
-                prompt: () => this.solvedPuzzles.has("hands") ? "MECANISMO DAS MÃOS ATIVO" : `[E] AJUSTAR MÃO ${i + 1}`,
-                contextHint: () => this.solvedPuzzles.has("hands") ? "" : `Painel  ${this.handsAngles.join(" · ")}   /   Meta  1 · 3 · 2 · 0\n${i === 0 || i === 3 ? "Esta ponta gira também a mão ao lado." : "Esta mão gira sozinha."} Após 3, volta a 0.`,
-                onInteract: () => {
-                    if (!this.powerRestored || this.solvedPuzzles.has("hands")) {
-                        if (!this.powerRestored)
-                            this.ui.toast("O mecanismo não tem energia.");
-                        return;
-                    }
-                    turnHand(this.handsAngles, i);
-                    this.syncWorkshopVisuals();
-                    this.audio.impact(0.23);
-                    if (matches("hands", this.handsAngles))
-                        this.solvePuzzle("hands");
-                }
-            });
-        }
-        this.createTextSign("hands-clue", "1    ·    3    ·    2    ·    0", new Vector3(-16, 4.26, 124.69), 7.5, 0.8, new Color3(0.3, 0.25, 0.18));
-    }
-    createEyesPuzzle() {
-        this.createTextSign("eyes-title", "OLHOS · VEJA O QUE ELES VEEM", new Vector3(16, 4.6, 124.7), 7.8, 1.2, new Color3(0.17, 0.32, 0.38));
-
-        for (let i = 0; i < 3; i += 1) {
-            const mirror = MeshBuilder.CreateBox(`eye-mirror-${i}`, { width: 2.0, height: 2.4, depth: 0.14 }, this.scene);
-            mirror.position = new Vector3(12 + i * 4, 2.1, 120.5 + (i % 2) * 2.2);
-            this.eyeMirrors.push(mirror);
-            mirror.material = this.materials.get("glass", i);
-            const strip = MeshBuilder.CreateBox(`mirror-rim-${i}`, {width: 2, height: 0.09, depth: 0.17}, this.scene);
-            strip.parent = mirror;
-            strip.position.y = 1.2;
-            strip.material = this.materials.emissive("optical-rim", new Color3(0.27, 0.69, 0.81), 0.8);
-            mirror.checkCollisions = true;
-            this.interaction.register(mirror, {
-                maxDistance: 2.1,
-                prompt: () => this.solvedPuzzles.has("eyes") ? "FEIXE ÓPTICO ESTÁVEL" : `[E] GIRAR ESPELHO ${i + 1}`,
-                contextHint: () => this.solvedPuzzles.has("eyes") ? "" : `${this.eyesAngles.map(v => v * 45 + "°").join(" · ")}   /   Giro de 45°\nCentro em ângulo reto. Extremos diferentes somam 180°. O menor fica à esquerda.`,
-                onInteract: () => {
-                    if (!this.powerRestored || this.solvedPuzzles.has("eyes")) {
-                        if (!this.powerRestored)
-                            this.ui.toast("Os refletores estão sem energia.");
-                        return;
-                    }
-                    this.eyesAngles[i] = ((this.eyesAngles[i] ?? 0) + 1) % 4;
-                    mirror.rotation.y = (this.eyesAngles[i] ?? 0) * (Math.PI / 4);
-                    this.updateEyeBeams();
-                    if (matches("eyes", this.eyesAngles))
-                        this.solvePuzzle("eyes");
-                }
-            });
-        }
-        this.createTextSign("eyes-clue", "MENOR  ·  90°  ·  MAIOR", new Vector3(16, 3.65, 124.7), 7, 0.6, new Color3(0.1, 0.21, 0.23));
-    }
-    createHeartPuzzle() {
-        this.createTextSign("heart-title", "CORAÇÃO · MANTENHA O RITMO", new Vector3(-16, 4.6, 143.7), 7.2, 1.2, new Color3(0.55, 0.05, 0.04));
-
-        for (let i = 0; i < 3; i += 1) {
-            const valve = MeshBuilder.CreateTorus(`heart-valve-${i}`, { diameter: 1.1, thickness: 0.15, tessellation: 18 }, this.scene);
-            valve.position = new Vector3(-20 + i * 4, 1.7, 141.8);
-            valve.rotation.x = Math.PI / 2;
-            valve.material = this.materials.get("metal", i);
-            const needle = new TransformNode(`pressure-dial-${i}`, this.scene);
-            needle.position.copyFrom(valve.position);
-            const pointer = MeshBuilder.CreateBox(`pressure-pointer-${i}`, {width: 0.09, height: 0.58, depth: 0.09}, this.scene);
-            pointer.parent = needle;
-            pointer.position.set(0, 0.26, -0.08);
-            pointer.material = this.materials.emissive("pressure-amber", new Color3(1, 0.46, 0.08), 1.1);
-            this.valveNeedles.push(needle);
-            this.interaction.register(valve, {
-                maxDistance: 2.1,
-                prompt: () => this.solvedPuzzles.has("heart") ? "PRESSÃO ESTÁVEL" : `[E] GIRAR VÁLVULA ${i + 1}`,
-                contextHint: () => this.solvedPuzzles.has("heart") ? "" : `Pressão  ${this.heartValves.join(" · ")}   /   Meta  2 · 1 · 3\n${matches("heart", this.heartValves) ? "Pressão correta. Volte à bomba." : "Cada giro soma 1 e volta a zero após 3."}`,
-                onInteract: () => {
-                    if (!this.powerRestored || this.solvedPuzzles.has("heart")) {
-                        if (!this.powerRestored)
-                            this.ui.toast("A bomba está sem energia.");
-                        return;
-                    }
-                    this.heartValves[i] = ((this.heartValves[i] ?? 0) + 1) % 4;
-                    this.heartPulses = [];
-                    this.syncWorkshopVisuals();
-                    this.audio.impact(0.2);
-                }
-            });
-        }
-        const pump = MeshBuilder.CreateCylinder("heart-pump", { height: 2.4, diameter: 2.4, tessellation: 18 }, this.scene);
-        pump.position = new Vector3(-16, 1.2, 132.2);
-        pump.rotation.z = Math.PI / 2;
-        pump.material = this.materials.get("metal", 1);
-        pump.checkCollisions = true;
-        this.interaction.register(pump, {
-            prompt: () => this.solvedPuzzles.has("heart") ? "BOMBA ESTÁVEL" : "[E] ACIONAR PULSO DA BOMBA",
-            contextHint: () => {
-                if (this.solvedPuzzles.has("heart")) return "";
-                if (!matches("heart", this.heartValves)) return `Ajuste as válvulas para 2 · 1 · 3. Pressão atual  ${this.heartValves.join(" · ")}`;
-                const elapsed = this.workshopTime - this.heartPulses.at(-1);
-                const [min, max] = beatWindow(this.ui.currentSettings.extendedPuzzleWindows);
-                if (!this.heartPulses.length || elapsed > max) return "Dê três pulsos com intervalo de 0,8 s. Siga o sinal.";
-                return `Pulso ${this.heartPulses.length}/3   ·   ${elapsed < min ? "Aguarde…" : "AGORA"}`;
-            },
-            onInteract: () => {
-                if (!this.powerRestored || this.solvedPuzzles.has("heart")) return;
-                if (!matches("heart", this.heartValves)) {
-                    this.ui.toast("A pressão retorna. Confira os três ponteiros.");
-                    return;
-                }
-                const result = recordBeat(this.heartPulses, this.workshopTime, this.ui.currentSettings.extendedPuzzleWindows);
-                if (result === "early") {
-                    this.ui.toast("Cedo demais. Espere o sinal.", 500);
-                    return;
-                }
-                if (result === "late") this.ui.toast("Novo ritmo iniciado.", 650);
-                pump.scaling.setAll(1.06);
-                window.setTimeout(() => pump.scaling.setAll(1), 140);
-                this.audio.impact(0.4);
-                if (result === "done") this.solvePuzzle("heart");
-            }
-        });
-        this.createTextSign("heart-clue", "PRESSÃO: II · I · III     RITMO: TUM — TUM — TUM", new Vector3(-16, 3.3, 143.7), 8.5, 0.9, new Color3(0.5, 0.15, 0.12));
-    }
-    createFeetPuzzle() {
-        this.createTextSign("feet-title", "PÉS · SIGA OS PASSOS", new Vector3(16, 4.6, 143.7), 7, 1.2, new Color3(0.5, 0.33, 0.08));
-        const panelPositions = [
-            new Vector3(12.5, 0.12, 132.5), new Vector3(16, 0.12, 132.5),
-            new Vector3(12.5, 0.12, 136), new Vector3(16, 0.12, 136)
-        ];
-        panelPositions.forEach((position, index) => {
-            const panel = MeshBuilder.CreateBox(`foot-panel-${index}`, { width: 2.8, height: 0.16, depth: 2.8 }, this.scene);
-            panel.position = position;
-            panel.material = this.materials.get("metal", index);
-            panel.checkCollisions = true;
-            const rim = MeshBuilder.CreateTorus(`step-light-${index}`, {diameter: 2.3, thickness: 0.05, tessellation: 32}, this.scene);
-            rim.parent = panel;
-            rim.position.y = 0.1;
-            rim.isPickable = false;
-            this.footLights.push(rim);
-            const number = this.createTextSign(`step-number-${index}`, String(index+1), position.clone(), 0.82, 0.82, new Color3(0.19,0.09,0.04));
-            number.parent = panel;
-            number.position.set(0, 0.09, 0);
-            number.rotation.x = Math.PI / 2;
-            this.interaction.register(panel, {
-                prompt: () => this.solvedPuzzles.has("feet") ? "SEQUÊNCIA CONCLUÍDA" : `[E] PISAR NA PLACA ${index + 1}`,
-                contextHint: () => this.solvedPuzzles.has("feet") ? "" : `${this.feetRound ? "Volta · inverta a ordem da ida" : "Ida · 1 → 3 → 2 → 4"}   ·   ${this.feetProgress}/4 passos`,
-                floorSwitch: true,
-                maxDistance: 0.35,
-                onInteract: () => {
-                    if (!this.powerRestored || this.solvedPuzzles.has("feet")) return;
-                    panel.position.y = 0.07;
-                    window.setTimeout(() => panel.position.y = 0.12, 220);
-                    const pattern = stepSequence(this.feetRound);
-                    if (index !== pattern[this.feetProgress]) {
-                        this.feetProgress = 0;
-                        this.audio.impact(0.45);
-                        this.ui.toast(this.feetRound ? "Recomece a volta pela última placa da ida." : "Recomece a ida pela placa 1.");
-                    } else {
-                        this.feetProgress++;
-                        if (this.feetProgress === pattern.length && this.feetRound) {
-                            this.solvePuzzle("feet");
-                        } else {
-                            this.audio.objective();
-                            if (this.feetProgress === pattern.length) {
-                                this.feetRound = 1;
-                                this.feetProgress = 0;
-                                this.ui.toast("Agora volte na ordem inversa. Comece na mesma placa.", 4200);
-                            }
-                        }
-                    }
-                    this.syncWorkshopVisuals();
-                }
-            });
-        });
-        this.syncWorkshopVisuals();
-        this.createTextSign("feet-clue", "IDA  1 → 3 → 2 → 4    ·    VOLTA AO CONTRÁRIO", new Vector3(16, 2.3, 143.7), 9, 1, new Color3(0.32, 0.21, 0.05));
+    createWorkshopPuzzles() {
+        this.workshopPuzzles = new WorkshopPuzzles(this);
     }
     createAuditorium() {
         const floor = MeshBuilder.CreateCylinder("auditorium-floor", { height: 0.3, diameter: 38, tessellation: 48 }, this.scene);
@@ -2059,6 +1857,19 @@ Pressione E novamente ou Esc para fechar.`);
                 onDestroyed: () => curtain.material = this.materials.get("burned", 0)
             });
         }
+        // Luz de ribalta e de plateia: a luta com Body acontecia quase no escuro.
+        for (const [id, x, y, z, color, range, priority] of [
+            ["stage", 0, 8.4, 153.5, new Color3(1, 0.70, 0.46), 24, 3],
+            ["footlight-left", -7.4, 1.9, 158.4, new Color3(1, 0.40, 0.20), 12, 2],
+            ["footlight-right", 7.4, 1.9, 158.4, new Color3(1, 0.40, 0.20), 12, 2],
+            ["stalls", 0, 8.6, 148, new Color3(0.52, 0.60, 0.74), 18, 1]
+        ]) {
+            const light = new PointLight(`facility-light-auditorium-${id}`, new Vector3(x, y, z), this.scene);
+            light.diffuse = color;
+            light.intensity = 0;
+            light.range = range;
+            light.metadata = { rigPriority: priority };
+        }
         this.createSeats();
         this.createSpotlights();
         this.createGantries();
@@ -2070,7 +1881,7 @@ Pressione E novamente ou Esc para fechar.`);
             new Vector3(-8, 0.78, 152), new Vector3(8, 0.78, 152),
             new Vector3(-4, 0.78, 156), new Vector3(4, 0.78, 156)
         ];
-        const seatBase = MeshBuilder.CreateBox("seat-thin-source", { width: 1.35, height: 1.55, depth: 1.3 }, this.scene);
+        const seatBase = buildTheatreSeat("seat-thin-source", 1.35, 1.55, 1.3, this.scene);
         seatBase.material = this.materials.get("plush", 1);
         seatBase.isVisible = true;
         seatBase.isPickable = false;
@@ -2088,7 +1899,7 @@ Pressione E novamente ou Esc para fechar.`);
         }
         seatBase.thinInstanceAdd(matrices);
         coverPositions.forEach((position, index) => {
-            const cover = MeshBuilder.CreateBox(`cover-seat-${index}`, { width: 2.1, height: 2.2, depth: 1.8 }, this.scene);
+            const cover = buildTheatreSeat(`cover-seat-${index}`, 2.1, 2.2, 1.8, this.scene);
             cover.position = position;
             cover.material = this.materials.get("plush", index);
             cover.checkCollisions = true;
@@ -2133,11 +1944,13 @@ Pressione E novamente ou Esc para fechar.`);
     createGantries() {
         for (const x of [-12, 0, 12]) {
             const beam = MeshBuilder.CreateBox(`gantry-${x}`, { width: 1, height: 0.4, depth: 30 }, this.scene);
-            beam.position = new Vector3(x, 8, 153);
+            // A viga central fica rente ao teto para não cortar o rosto de Body.
+            beam.position = new Vector3(x, x ? 8 : 9.75, 153);
             beam.material = this.materials.get("metal", 0);
             beam.checkCollisions = true;
         }
         for (let i = 0; i < 7; i += 1) {
+            if (i === 3) continue;
             const pipe = MeshBuilder.CreateCylinder(`auditorium-pipe-${i}`, { height: 34, diameter: 0.25, tessellation: 8 }, this.scene);
             pipe.position = new Vector3(-15 + i * 5, 7.2, 153);
             pipe.rotation.x = Math.PI / 2;
@@ -2405,51 +2218,12 @@ Pressione E novamente ou Esc para fechar.`);
     getSurvivalCheckpointPosition(id) {
         return this.survivalCheckpointPositions.get(id)?.clone() ?? null;
     }
-    createAtmosphere() {
-        const rainTexture = new DynamicTexture("rain-particle", { width: 8, height: 32 }, this.scene, false);
-        const context = rainTexture.getContext();
-        context.clearRect(0, 0, 8, 32);
-        const gradient = context.createLinearGradient(4, 0, 4, 32);
-        gradient.addColorStop(0, "rgba(190,210,230,0)");
-        gradient.addColorStop(0.4, "rgba(190,210,230,.7)");
-        gradient.addColorStop(1, "rgba(190,210,230,0)");
-        context.fillStyle = gradient;
-        context.fillRect(3, 0, 2, 32);
-        rainTexture.update();
-        const emitter = new TransformNode("rain-emitter", this.scene);
-        const rain = new ParticleSystem("procedural-rain", 150, this.scene);
-        this.outdoorRain = rain;
-        rain.particleTexture = rainTexture;
-        rain.emitter = emitter;
-        rain.minEmitBox = new Vector3(-15, 0, -15);
-        rain.maxEmitBox = new Vector3(15, 0, 15);
-        rain.direction1 = new Vector3(-1, -35, 0.5);
-        rain.direction2 = new Vector3(1, -28, -0.5);
-        rain.minLifeTime = 0.5;
-        rain.maxLifeTime = 0.85;
-        rain.minSize = 0.06;
-        rain.maxSize = 0.12;
-        rain.emitRate = 140;
-        rain.color1 = new Color4(0.58, 0.67, 0.74, 0.42);
-        rain.color2 = new Color4(0.75, 0.82, 0.87, 0.25);
-        rain.gravity = new Vector3(0, -7, 0);
-    }
+    // Debaixo do telhado do galpão a chuva não cai em volta da câmera.
     updateOutdoorRain(outdoors) {
-        if (!outdoors) {
-            this.outdoorRain?.emitter.dispose();
-            this.outdoorRain?.dispose();
-            this.outdoorRain = null;
-            this.raining = false;
-            return;
-        }
-        if (!this.outdoorRain)
-            this.createAtmosphere();
-        const rain = this.outdoorRain;
-        const position = this.player.collider.position;
-        rain.emitter.position.set(position.x, 15, position.z);
-        if (!this.raining) {
-            rain.start();
-            this.raining = true;
+        const { rain, ripples } = this.night ?? {};
+        if (rain && rain.isEnabled(false) !== outdoors) {
+            rain.setEnabled(outdoors);
+            ripples.setEnabled(outdoors);
         }
     }
     solvePuzzle(id) {
@@ -2480,7 +2254,7 @@ Pressione E novamente ou Esc para fechar.`);
             this.objective.set("repair-power-panel", "TODAS AS PEÇAS FORAM COLETADAS. VOLTE AO QUADRO ELÉTRICO.");
             return;
         }
-        this.objective.set("restore-power", `RESTAURE A ELETRICIDADE. PEÇAS ENCONTRADAS: ${found}/4.`);
+        this.objective.set("restore-power", "ENCONTRE AS QUATRO PEÇAS DO QUADRO ELÉTRICO.");
     }
     enableFacilityLights(enabled) {
         for (const light of this.scene.lights) {
@@ -2492,7 +2266,7 @@ Pressione E novamente ou Esc para fechar.`);
     }
     updateEyeBeams(playAudio = true) {
         if (playAudio) this.audio.objective();
-        const total = this.eyesAngles.filter((value, i) => value === workshops.eyes.target[i]).length;
+        const total = Math.min(3, traceBeam(this.eyesAngles).points.length - 2);
         const light = this.scene.getLightByName("facility-light-eyes");
         if (light)
             light.intensity = 0.6 + total * 0.44;
@@ -2632,10 +2406,14 @@ Pressione E novamente ou Esc para fechar.`);
         ceiling.checkCollisions = true;
         ceiling.receiveShadows = true;
         ceiling.metadata = { interactionPassthrough: true, corridorCeiling: true };
-        const light = new PointLight(`facility-light-${name}`, center.add(new Vector3(0, 4.7, 0)), this.scene);
-        light.diffuse = new Color3(0.75, 0.72, 0.62);
-        light.intensity = 0;
-        light.range = 18;
+        // Um corredor de 57 metros tinha uma única lâmpada no meio.
+        const lamps = Math.max(1, Math.round(depth / 15));
+        for (let index = 0; index < lamps; index++) {
+            const light = new PointLight(`facility-light-${name}${index ? `-${index}` : ""}`, new Vector3(center.x, 4.7, minZ + depth * (index + 0.5) / lamps), this.scene);
+            light.diffuse = new Color3(0.82, 0.74, 0.56);
+            light.intensity = 0;
+            light.range = 15;
+        }
     }
     createTextSign(name, text, position, width, height, color) {
         const plane = MeshBuilder.CreatePlane(name, { width, height }, this.scene);

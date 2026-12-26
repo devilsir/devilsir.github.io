@@ -3,45 +3,19 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { sculptBuffers } from "./SculptProfile.js";
 
 // Rings are ordered from bottom to top. Each ring has independent radii and an
 // optional offset so a silhouette can lean, buckle, or widen at the shoulders.
-export function sculpt(name, scene, rings, sides = 10, front = -1) {
-    const positions = [], indices = [], normals = [], uvs = [], colors = [];
-    const pitch = 2 * Math.PI / sides;
-    const bottom = rings[0][0];
-    const height = rings[rings.length - 1][0] - bottom;
-    const stride = sides + 1;
-    for (const [row, [y, radiusX, radiusZ, x = 0, z = 0]] of rings.entries()) {
-        const t = (y - bottom) / height;
-        const hem = 0.58 + 0.42 * Math.min(1, t * 3.4);
-        for (let side = 0; side <= sides; side += 1) {
-            const angle = (side % sides) * pitch - Math.PI;
-            const facing = Math.cos(angle);
-            positions.push(x + Math.sin(angle) * radiusX * front, y, z + facing * radiusZ * front);
-            uvs.push(side / sides, t);
-            const shade = hem * (0.8 + 0.2 * (0.5 + facing * 0.5));
-            colors.push(shade, shade, shade, 1);
-            if (row && side < sides) {
-                const a = (row - 1) * stride + side;
-                const b = a + stride;
-                indices.push(a, b, a + 1, a + 1, b, b + 1);
-            }
-        }
-    }
-    VertexData.ComputeNormals(positions, indices, normals);
-    for (let row = 0; row < rings.length; row += 1) {
-        const start = row * stride * 3;
-        const end = start + sides * 3;
-        const seam = new Vector3(normals[start] + normals[end], normals[start + 1] + normals[end + 1],
-            normals[start + 2] + normals[end + 2]).normalize();
-        seam.toArray(normals, start);
-        seam.toArray(normals, end);
-    }
+// O desenho continua sendo de poucos anéis; a malha final é interpolada e tem quase
+// o dobro de lados, então as facetas somem sem refazer cada personagem.
+export function sculpt(name, scene, rings, sides = 10, front = -1, { steps = 3, tile = 1.1, smooth = 1.8 } = {}) {
     const mesh = new Mesh(name, scene);
-    Object.assign(new VertexData(), { positions, indices, normals, uvs, colors }).applyToMesh(mesh);
+    const around = Math.min(28, Math.round(sides * smooth));
+    Object.assign(new VertexData(), sculptBuffers(rings, around, front, { steps, tile })).applyToMesh(mesh);
     return mesh;
 }
 
@@ -51,6 +25,34 @@ export function taperedLimb(name, scene, length, radius, sides = 8) {
         [-length * 0.16, radius * 0.73, radius * 0.7], [length * 0.26, radius, radius * 0.86, -radius * 0.14],
         [length * 0.44, radius * 0.72, radius * 0.67], [length * 0.5, 0, 0]
     ], sides);
+}
+
+// Membro inteiriço que dobra: um nó no ombro (ou quadril) e outro no cotovelo (ou joelho).
+// A malha pende para baixo a partir do ombro e o FigureRig distribui os pesos na dobra.
+export function softLimb(name, scene, parent, material, { length, radius, position, bendAt = 0.5, sides = 9, taper = 0.72, bulge = 0.12, foot = 0 }) {
+    const heel = Math.abs(foot);
+    const upper = new TransformNode(`${name}-upper`, scene);
+    upper.parent = parent;
+    upper.position.copyFrom(position);
+    const lower = new TransformNode(`${name}-lower`, scene);
+    lower.parent = upper;
+    lower.position.y = -length * bendAt;
+    const end = radius * taper;
+    const mesh = sculpt(name, scene, [
+        [-length, 0, 0, 0, foot * 0.8], [-length * 0.965, end * 0.92, end * 0.9 + heel * 0.55, 0, foot * 0.72],
+        [-length * 0.89, end * 1.06, end * 1.02 + heel * 0.42, 0, foot * 0.4], [-length * 0.78, end * 0.86, end * 0.86],
+        [-length * bendAt * 1.12, radius * 0.82, radius * 0.80], [-length * bendAt * 0.86, radius * 0.86, radius * 0.88, 0, -radius * 0.05],
+        [-length * 0.24, radius * (1 + bulge), radius * 1.02], [-length * 0.05, radius * 0.96, radius * 0.9], [radius * 0.55, radius * 0.5, radius * 0.48], [radius * 0.8, 0, 0]
+    ], sides, 1);
+    mesh.parent = upper;
+    mesh.material = material;
+    mesh.metadata = { soft: { lower, hinge: -length * bendAt, blend: Math.max(radius * 0.9, length * 0.1) } };
+    return { upper, lower, mesh, length };
+}
+
+// Ponto de costura arredondado. As caixinhas retas denunciavam o truque de perto.
+export function stitch(name, scene, length, thickness = 0.022) {
+    return MeshBuilder.CreateCapsule(name, { height: Math.max(length, thickness * 1.2), radius: thickness / 2, tessellation: 6, capSubdivisions: 2 }, scene);
 }
 
 export function mannequinTorso(name, scene, sides = 8) {
@@ -97,6 +99,10 @@ export function fittedMesh(mesh, parent, material, x, y, z) {
 }
 
 export function joinDetails(name, pieces, parent, material) {
+    // Esculturas têm cor nos vértices e peças prontas do motor não; juntas, todas precisam ter.
+    if (pieces.some((piece) => piece.isVerticesDataPresent("color")))
+        for (const piece of pieces) if (!piece.isVerticesDataPresent("color"))
+            piece.setVerticesData("color", new Float32Array(piece.getTotalVertices() * 4).fill(1));
     const mesh = Mesh.MergeMeshes(pieces, true);
     mesh.name = name;
     return fittedMesh(mesh, parent, material, 0, 0, 0);

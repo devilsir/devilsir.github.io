@@ -1,9 +1,12 @@
 import { canInspectLocker } from "../systems/EnemyNavigation.js";
+import { PathWalker, navigationFor } from "../systems/NavGrid.js";
+import { interceptPoint, sightRate } from "../systems/HuntDirector.js";
+import { FigureRig } from "./FigureRig.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { addContactShadow, fittedMesh, joinDetails, sculpt, taperedLimb } from "./HorrorMesh.js";
+import { addContactShadow, fittedMesh, joinDetails, sculpt, stitch, taperedLimb } from "./HorrorMesh.js";
 import { JESSE_BOX_EMERGENCE_SECONDS, JESSE_BOX_EXIT_X } from "../world/JesseBox.js";
 export class JesseSystem {
     state = "dormant";
@@ -55,6 +58,14 @@ export class JesseSystem {
     lastNoiseId = 0;
     tricks = 0;
     unsubscribeNoise = null;
+    walker = new PathWalker();
+    // Bote anunciado: prepara, salta em linha reta e, se errar, tropeça.
+    strike = { phase: "", time: 0, wind: 0, burst: 0, stumble: 0, direction: null };
+    strikeCooldown = 3;
+    awareness = 0;
+    sighted = 0;
+    sweep = [];
+    lean = 0;
     constructor(scene, materials, player, audio, ui, noise, callbacks) {
         this.scene = scene;
         this.materials = materials;
@@ -114,6 +125,7 @@ export class JesseSystem {
         this.rightLeg = this.createLimb("jesse-right-leg", 1, false, 3.25, cloth, brace);
         this.createClothingDetails(cloth, brace);
         this.createSpringAndHarness(brace);
+        this.rig = new FigureRig(this.root, materials, { reach: 1.5 });
         addContactShadow(this.collider, 3.65, 2.25, 0);
         this.debugTarget = MeshBuilder.CreateSphere("jesse-debug-target", { diameter: 0.55, segments: 8 }, scene);
         this.debugTarget.material = materials.emissive("jesse-debug-target-material", new Color3(0.95, 0.15, 0.08), 1.1);
@@ -185,7 +197,6 @@ export class JesseSystem {
         this.stateElapsed += deltaSeconds;
         this.searchRearm = Math.max(0, this.searchRearm - deltaSeconds);
         this.attackCooldown = Math.max(0, this.attackCooldown - deltaSeconds);
-        this.gait += deltaSeconds * (this.state === "chasing" ? 9.5 : 5.2);
         if (this.state === "emerging")
             this.updateEmergence(deltaSeconds);
         else if (this.state === "chasing")
@@ -215,6 +226,8 @@ export class JesseSystem {
         this.chaseCheckpoint = checkpoint;
         this.investigationTarget = null;
         this.attackCooldown = 1.4;
+        this.endStrike(2.6);
+        this.walker.reset();
         this.setState("chasing");
         this.audio.startJesseChase();
     }
@@ -288,7 +301,6 @@ export class JesseSystem {
             this.chaseCheckpoint += 1;
             this.callbacks.onChaseCheckpoint(this.chaseCheckpoint);
         }
-        const anticipation = this.player.forward().scale(-1.4);
         if (this.callbacks.getChaseTurn) {
             this.chaseTurnRemaining -= deltaSeconds;
             if (this.chaseTurnRemaining <= 0) {
@@ -296,11 +308,21 @@ export class JesseSystem {
                 this.chaseTurn = this.callbacks.getChaseTurn(this.collider.position, playerPosition);
             }
         }
-        const target = this.chaseTurn ?? (Vector3.DistanceSquared(this.collider.position, playerPosition) < 4 ** 2
-            ? playerPosition : playerPosition.add(anticipation));
-        const speed = this.simplifiedChase ? 5.9 : 7.4 + Math.min(1.3, this.chaseCheckpoint * 0.22);
-        this.moveToward(target, speed, deltaSeconds);
-        this.faceToward(target, deltaSeconds * 8);
+        const gap = Vector3.Distance(this.collider.position, playerPosition);
+        const base = this.simplifiedChase ? 5.9 : 7.4 + Math.min(1.3, this.chaseCheckpoint * 0.22);
+        if (!this.updateStrike(gap, base, deltaSeconds)) {
+            let target = this.chaseTurn;
+            if (!target) {
+                // Corta caminho: mira onde você vai estar, não onde esteve.
+                const lead = this.simplifiedChase ? playerPosition : interceptPoint(this.collider.position, playerPosition, this.player.velocity, base, 0.55);
+                target = new Vector3(lead.x, playerPosition.y, lead.z);
+            }
+            // Colado em você ele alivia o passo, porque o perigo ali é o bote. Longe, acelera.
+            const pressure = gap < 5 ? 0.84 : gap > 15 ? 1.08 : 1;
+            const turning = this.turnError(target);
+            this.moveToward(target, base * pressure * (1 - Math.min(0.42, Math.max(0, turning - 0.5) * 0.4)), deltaSeconds);
+            this.faceToward(target, deltaSeconds * 8);
+        }
         const distance = Vector3.Distance(this.collider.position, playerPosition);
         if (distance < 1.45 && this.attackCooldown <= 0 && !this.callbacks.isPathObstructed?.(this.collider.position, playerPosition)) {
             this.attackCooldown = 2;
@@ -319,7 +341,8 @@ export class JesseSystem {
     }
     updateInvestigation(deltaSeconds) {
         this.investigationTime += deltaSeconds;
-        if (!this.investigationTarget || this.investigationTime >= 7
+        if (this.watchForPlayer(deltaSeconds)) return;
+        if (!this.investigationTarget || this.investigationTime >= 9
             || Vector3.DistanceSquared(this.investigationTarget, this.player.collider.position) > 23 ** 2) {
             this.investigationTarget = null;
             this.setState("retreating");
@@ -332,7 +355,8 @@ export class JesseSystem {
             this.faceToward(this.investigationTarget, deltaSeconds * 5);
             return;
         }
-        this.searchTimer = 4.2 + this.suspicion * 0.45;
+        this.searchTimer = 7.5 + this.suspicion * 0.6;
+        this.planSweep();
         this.listenTimer = 2.2;
         this.setState(this.canCheckLocker() && Vector3.Distance(this.hiddenSpot, this.investigationTarget) < 5 ? "listening" : "searching");
     }
@@ -340,8 +364,99 @@ export class JesseSystem {
         return this.playerHidden && canInspectLocker(this.collider.position, this.hiddenSpot,
             (from, to) => this.callbacks.isPathObstructed?.(from, to));
     }
+    // Vasculha os cantos ao redor do ruído em vez de esperar parado no lugar dele.
+    planSweep() {
+        const grid = this.grid, origin = this.collider.position, start = Math.random() * Math.PI * 2;
+        this.sweep = [];
+        for (let index = 0; index < 7 && this.sweep.length < 3; index++) {
+            const angle = start + index * 2.4, radius = 3.2 + index % 3 * 1.5;
+            const point = new Vector3(origin.x + Math.sin(angle) * radius, origin.y, origin.z + Math.cos(angle) * radius);
+            if (grid.roomAt(point, 0) >= 0.6 && grid.path(origin, point, { radius: 0.6, limit: 500, floor: 0 })) this.sweep.push(point);
+        }
+        if (this.playerHidden && this.hiddenSpot && Vector3.Distance(origin, this.hiddenSpot) < 9 && Math.random() < 0.35 + this.suspicion * 0.09)
+            this.sweep.push(this.hiddenSpot.clone());
+        this.sweepPause = 0.9;
+    }
+    // Enxerga num cone à frente. Agachado e parado você passa; correndo, não.
+    watchForPlayer(deltaSeconds) {
+        if (!this.activeSearch) return false;
+        const target = this.player.collider.position, position = this.collider.position;
+        const dx = target.x - position.x, dz = target.z - position.z, distance = Math.hypot(dx, dz);
+        const yaw = this.collider.rotation.y;
+        const rate = this.playerHidden || Math.abs(target.y - position.y) > 2 ? 0 : sightRate({
+            distance, facing: (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / Math.max(0.01, distance), reach: 11,
+            crouching: this.player.isCrouching(), moving: this.player.isMoving() });
+        const seen = rate > 0 && !this.callbacks.isPathObstructed?.(position, target);
+        this.awareness = Math.max(0, Math.min(1, this.awareness + (seen ? rate * 1.1 : -0.22) * deltaSeconds));
+        if (seen && this.awareness >= 1) {
+            if (this.sighted <= 0) {
+                this.ui.showSoundCaption?.("a mola do pescoço gira na sua direção");
+                this.audio.startJesseMelody("danger", position);
+            }
+            this.sighted = this.simplifiedChase ? 2.4 : 4;
+            this.investigationTarget = target.clone();
+        }
+        if (this.sighted <= 0) return false;
+        this.sighted -= deltaSeconds;
+        this.investigationTime = 0;
+        if (this.state !== "investigating") this.setState("investigating");
+        const goal = this.investigationTarget;
+        this.moveToward(goal, this.simplifiedChase ? 4.6 : 5.5, deltaSeconds);
+        this.faceToward(goal, deltaSeconds * 7);
+        if (seen && distance < 1.7 && this.attackCooldown <= 0) {
+            this.attackCooldown = 2;
+            this.sighted = this.awareness = 0;
+            this.callbacks.onCaught("search");
+        }
+        return true;
+    }
+    turnError(target) {
+        const yaw = Math.atan2(target.x - this.collider.position.x, target.z - this.collider.position.z) - this.collider.rotation.y;
+        return Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw)));
+    }
+    endStrike(cooldown) {
+        Object.assign(this.strike, { phase: "", time: 0, direction: null });
+        this.strikeCooldown = cooldown;
+    }
+    // Devolve true enquanto o bote comanda o movimento.
+    updateStrike(gap, speed, deltaSeconds) {
+        const { strike } = this, position = this.collider.position, target = this.player.collider.position;
+        this.strikeCooldown = Math.max(0, this.strikeCooldown - deltaSeconds);
+        if (!strike.phase) {
+            if (this.simplifiedChase || this.strikeCooldown > 0 || this.attackCooldown > 0 || this.chaseTurn || gap > 5.2 || gap < 1.9
+                || this.turnError(target) > 0.5 || this.callbacks.isPathObstructed?.(position, target)) return false;
+            strike.phase = "wind";
+            strike.time = 0;
+            this.audio.springRelease?.(position);
+            this.ui.showSoundCaption?.("as molas de Jesse se comprimem: saia da frente", 900);
+        }
+        strike.time += deltaSeconds;
+        if (strike.phase === "wind") {
+            // Só trava a direção no fim da preparação: dá tempo de sair de lado.
+            const lead = interceptPoint(position, target, this.player.velocity, 11, 0.25);
+            strike.direction = new Vector3(lead.x - position.x, 0, lead.z - position.z).normalize();
+            const forward = position.add(strike.direction.scale(4));
+            this.moveToward(forward, speed * 0.62, deltaSeconds);
+            this.faceToward(forward, deltaSeconds * 10);
+            if (strike.time >= 0.55) { strike.phase = "burst"; strike.time = 0; }
+        }
+        else if (strike.phase === "burst") {
+            this.moveToward(position.add(strike.direction.scale(6)), 11.5, deltaSeconds);
+            if (strike.time >= 0.42) { strike.phase = "stumble"; strike.time = 0; }
+        }
+        else {
+            this.moveToward(target, speed * 0.34, deltaSeconds);
+            this.faceToward(target, deltaSeconds * 3);
+            if (strike.time >= 0.95) this.endStrike(4.2 + Math.random() * 2.2);
+        }
+        return true;
+    }
+    get grid() {
+        return navigationFor(this.scene, this.player);
+    }
     updateSearch(deltaSeconds) {
         this.searchTimer -= deltaSeconds;
+        if (this.watchForPlayer(deltaSeconds)) return;
         if (this.canCheckLocker()) {
             this.listenTimer = 2.2;
             this.setState("listening");
@@ -352,6 +467,17 @@ export class JesseSystem {
             this.callbacks.onCaught("search");
             this.attackCooldown = 2;
             return;
+        }
+        const corner = this.sweep[0];
+        if (corner) {
+            if (Math.hypot(corner.x - this.collider.position.x, corner.z - this.collider.position.z) > 1.3 && this.searchTimer > 0) {
+                this.moveToward(corner, 2.9 + this.suspicion * 0.15, deltaSeconds);
+                this.faceToward(corner, deltaSeconds * 4);
+            }
+            else if ((this.sweepPause -= deltaSeconds) <= 0) {
+                this.sweep.shift();
+                this.sweepPause = 0.9;
+            }
         }
         if (this.searchTimer <= 0) {
             this.investigationTarget = null;
@@ -424,6 +550,11 @@ export class JesseSystem {
             const waypoint = this.callbacks.searchWaypoint(this.collider.position, target);
             if (waypoint) target = new Vector3(waypoint.x, 0, waypoint.z);
         }
+        // Contorna móveis e quinas em vez de esfregar neles até escorregar para o lado certo.
+        if (this.enabled && !this.strike.phase) {
+            const next = this.walker.next(this.grid, this.collider.position, target, deltaSeconds, { radius: 0.6, floor: 0, limit: 1500 });
+            if (next) target = new Vector3(next.x, target.y, next.z);
+        }
         const direction = target.subtract(this.collider.position);
         direction.y = 0;
         const distance = direction.length();
@@ -459,6 +590,16 @@ export class JesseSystem {
         this.lastVisualX = x;
         this.lastVisualZ = z;
         const blend = 1 - Math.exp(-deltaSeconds * 15);
+        // O passo acompanha a distância percorrida; antes as pernas giravam no lugar.
+        if (distance < 1.6) this.gait += distance * 1.15 / Math.max(0.4, this.root.scaling.y);
+        const { strike } = this;
+        const toward = (key, value, rate) => { strike[key] += (value - strike[key]) * (1 - Math.exp(-deltaSeconds * rate)); };
+        toward("wind", strike.phase === "wind" ? 1 : 0, 9);
+        toward("burst", strike.phase === "burst" ? 1 : 0, 22);
+        toward("stumble", strike.phase === "stumble" ? 1 : 0, 10);
+        const yaw = this.collider.rotation.y, spin = Math.atan2(Math.sin(yaw - (this.lastYaw ?? yaw)), Math.cos(yaw - (this.lastYaw ?? yaw)));
+        this.lastYaw = yaw;
+        this.lean += (Math.max(-0.4, Math.min(0.4, spin / Math.max(0.001, deltaSeconds) * 0.07)) - this.lean) * (1 - Math.exp(-deltaSeconds * 7));
         this.visualStride += (stride - this.visualStride) * blend;
         if (this.state === "emerging") {
             this.applyVisualPose(this.stateElapsed, this.state, this.gait, this.emergence);
@@ -553,6 +694,23 @@ export class JesseSystem {
         animate(this.rightLeg.root.rotation, "x", legSwing - stride * 0.11);
         animate(this.leftLeg.joint.rotation, "x", 0.06 + Math.max(0, -step) * 0.92 + stride * 0.18);
         animate(this.rightLeg.joint.rotation, "x", 0.06 + Math.max(0, step) * 0.92 + stride * 0.18);
+        // O bote e a inclinação nas curvas entram por cima do passo.
+        const { wind, burst, stumble } = this.strike;
+        if (wind + burst + stumble > 0.002) {
+            this.root.rotation.x += (-wind * 0.20 + burst * 0.42 + stumble * 0.30) * blend;
+            this.root.position.y -= (wind * 0.30 + stumble * 0.34) * blend;
+            this.leftArm.root.rotation.x += (-wind * 1.55 - burst * 1.35 + stumble * 0.5) * blend;
+            this.rightArm.root.rotation.x += (-wind * 1.75 - burst * 1.45 + stumble * 0.3) * blend;
+            this.leftArm.root.rotation.z -= (wind * 0.42 - burst * 0.12) * blend;
+            this.rightArm.root.rotation.z += (wind * 0.42 - burst * 0.12) * blend;
+            this.leftArm.joint.rotation.x -= wind * 0.85 * blend;
+            this.rightArm.joint.rotation.x -= wind * 0.95 * blend;
+            this.jaw.rotation.x += (wind * 0.35 + burst * 0.5) * blend;
+            this.head.rotation.x += (wind * 0.25 - burst * 0.35 + stumble * 0.4) * blend;
+        }
+        this.root.rotation.z -= this.lean * blend * 0.5;
+        this.neck.rotation.z = this.lean * 0.9 + Math.sin(gaitPhase * 2) * weight * 0.035;
+        this.head.rotation.z += this.lean * blend * 0.6;
         animate(this.leftLeg.extremity.rotation, "x", -0.11 + Math.max(0, step) * 0.30);
         animate(this.rightLeg.extremity.rotation, "x", -0.11 + Math.max(0, -step) * 0.30);
     }
@@ -566,6 +724,9 @@ export class JesseSystem {
         }
         this.state = state;
         this.stateElapsed = 0;
+        this.walker.reset();
+        if (state !== "chasing") this.endStrike(3);
+        if (state !== "investigating" && state !== "searching") this.sighted = this.awareness = 0;
         this.callbacks.onStateChanged(state);
     }
     spawnForInvestigation(target) {
@@ -629,7 +790,7 @@ export class JesseSystem {
         upper.parent = root;
         upper.position.y = -(arm ? 1.06 : 0.60);
         upper.material = cloth;
-        const joint = MeshBuilder.CreatePolyhedron(`${name}-joint`, { type: 1, size: arm ? 0.24 : 0.28 }, this.scene);
+        const joint = MeshBuilder.CreateSphere(`${name}-joint`, { diameter: arm ? 0.50 : 0.54, segments: 9 }, this.scene);
         joint.parent = root;
         joint.position.y = -(arm ? 2.08 : 1.19);
         joint.material = brace;
@@ -668,7 +829,7 @@ export class JesseSystem {
         collar.rotation.z = -0.19;
         const ribs = [];
         for (let index = 0; index < 5; index += 1) {
-            const rib = MeshBuilder.CreateBox("jesse-brace", { width: 0.10, height: 0.53 + index % 3 * 0.1, depth: 0.095 }, this.scene);
+            const rib = stitch("jesse-brace", this.scene, 0.56 + index % 3 * 0.1, 0.085);
             rib.position.set((index % 2 ? -1 : 1) * (0.14 + index * 0.035), 0.42 - index * 0.21, 0.29 + index * 0.01);
             rib.rotation.z = (index % 2 ? -1 : 1) * (0.31 + index * 0.15);
             ribs.push(rib);
@@ -677,7 +838,7 @@ export class JesseSystem {
         const binding = this.materials.solid("jesse-ruff-binding", new Color3(0.39, 0.22, 0.19), 0.95);
         const strips = [];
         for (const [x, y, z, height, tilt] of [[-0.54, -0.19, 0.29, 0.40, -0.45], [-0.26, -0.22, 0.35, 0.59, 0.20], [0.13, -0.16, 0.35, 0.37, -0.13], [0.40, -0.16, 0.29, 0.29, 0.46]]) {
-            const strip = MeshBuilder.CreateBox("jesse-ruff-strip", { width: 0.13, height, depth: 0.052 }, this.scene);
+            const strip = MeshBuilder.CreateSphere("jesse-ruff-strip", { diameterX: 0.16, diameterY: height * 1.12, diameterZ: 0.075, segments: 7 }, this.scene);
             strip.position.set(x, y, z);
             strip.rotation.z = tilt;
             strips.push(strip);
@@ -698,7 +859,10 @@ export class JesseSystem {
         const harness = this.materials.solid("jesse-showman-oxblood", new Color3(0.41, 0.13, 0.135), 0.92);
         const straps = [];
         for (const [x, y, z, length, tilt] of [[-0.31, 0.08, 0.37, 1.15, -0.41], [0.24, 0.07, 0.38, 1.19, 0.31], [0, -0.52, 0.23, 0.66, 1.42]]) {
-            const strap = MeshBuilder.CreateBox("jesse-rotted-harness-strap", { width: 0.18, height: length, depth: 0.08 }, this.scene);
+            const strap = sculpt("jesse-rotted-harness-strap", this.scene, [
+                [-length / 2, 0, 0, 0, -0.07], [-length * 0.46, 0.085, 0.035, 0, -0.05], [-length * 0.2, 0.095, 0.036, 0, 0.012],
+                [length * 0.1, 0.09, 0.036, 0, 0.022], [length * 0.44, 0.082, 0.035, 0, -0.06], [length / 2, 0, 0, 0, -0.09]
+            ], 8, 1);
             strap.position.set(x, y, z);
             strap.rotation.z = tilt;
             straps.push(strap);
@@ -706,7 +870,7 @@ export class JesseSystem {
         joinDetails("jesse-frayed-showman-harness", straps, this.chest, harness);
         const chips = [];
         for (const [x, y, z, tilt] of [[-0.086, 0.55, 0.37, -0.12], [0.065, 0.48, 0.39, 0.53], [0.117, 0.38, 0.42, -0.33], [0.35, 0.06, 0.29, -0.63], [0.27, -0.045, 0.38, 0.46]]) {
-            const seam = MeshBuilder.CreateBox("jesse-mask-fault", { width: 0.03, height: 0.17, depth: 0.023 }, this.scene);
+            const seam = stitch("jesse-mask-fault", this.scene, 0.18, 0.024);
             seam.position.set(x, y, z);
             seam.rotation.z = tilt;
             chips.push(seam);
@@ -746,7 +910,7 @@ export class JesseSystem {
         ], 8, 1), this.head, skin, 0.03, -0.47, 0.45);
         const teeth = [];
         for (let index = 0; index < 6; index += 1) {
-            const tooth = MeshBuilder.CreateCylinder("jesse-tooth", { height: 0.1 + index % 3 * 0.038, diameterTop: 0.06, diameterBottom: 0.075, tessellation: 5 }, this.scene);
+            const tooth = MeshBuilder.CreateCylinder("jesse-tooth", { height: 0.13 + index % 3 * 0.045, diameterTop: 0.022, diameterBottom: 0.078, tessellation: 9 }, this.scene);
             tooth.position.set((index - 2.5) * 0.11, 0.11 + index * 0.012, 0.2 - Math.abs(index - 3) * 0.018);
             tooth.rotation.z = index % 2 ? -0.28 : 0.23;
             teeth.push(tooth);

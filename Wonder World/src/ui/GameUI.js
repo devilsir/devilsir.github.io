@@ -253,11 +253,12 @@ export class GameUI {
     }
     setContinueEnabled(enabled) {
         const continueButton = this.root.querySelector("[data-menu-action='continue']");
-        const loadButton = this.root.querySelector("[data-menu-action='load']");
         if (continueButton)
             continueButton.disabled = !enabled;
-        if (loadButton)
-            loadButton.disabled = !enabled;
+    }
+    // Com a cena 3D pronta, a pintura de fundo dá lugar ao estacionamento ao vivo.
+    setMenuScene(live) {
+        this.get("main-menu").classList.toggle("menu-live", live);
     }
     showMenu() {
         this.hideAllScreens();
@@ -494,15 +495,67 @@ export class GameUI {
     hideHud() {
         this.hideElement("hud");
     }
+    // Objetivo com contagem no texto, como "(1/3)", mostra a contagem em marcas.
     setObjective(text) {
-        this.get("objective").textContent = text;
+        const count = /\s*\(?\b(\d+)\s*\/\s*(\d+)\b\)?/.exec(text);
+        const label = count ? text.replace(count[0], "") : text;
+        const title = this.get("objective-text");
+        const fresh = title.textContent !== label;
+        title.textContent = label;
+        this.objectiveCount = count ? { done: Number(count[1]), total: Number(count[2]) } : null;
+        if (fresh) {
+            this.objectiveSteps = null;
+            this.objectiveStepsKey = "";
+        }
+        this.renderObjectiveSteps();
+        if (fresh && label) this.replay(this.get("objective"), "is-new");
+    }
+    // Lista curta do que falta. SÃ³ redesenha quando algo muda.
+    setObjectiveSteps(steps) {
+        const key = steps?.map((step) => `${step.label}:${step.done ? 1 : 0}`).join("|") ?? "";
+        if (key === (this.objectiveStepsKey ?? "")) return;
+        const advanced = this.objectiveSteps && steps
+            && steps.filter((step) => step.done).length > this.objectiveSteps.filter((step) => step.done).length;
+        this.objectiveStepsKey = key;
+        this.objectiveSteps = steps;
+        this.renderObjectiveSteps();
+        if (advanced) this.replay(this.get("objective"), "is-progress");
+    }
+    renderObjectiveSteps() {
+        const list = this.get("objective-steps");
+        const steps = this.objectiveSteps
+            ?? (this.objectiveCount ? Array.from({ length: Math.min(8, this.objectiveCount.total) }, (_, index) => ({ label: "", done: index < this.objectiveCount.done })) : []);
+        list.replaceChildren(...steps.map((step) => {
+            const item = document.createElement("li");
+            item.className = step.done ? "is-done" : "";
+            item.textContent = step.label;
+            return item;
+        }));
+        list.classList.toggle("is-count", !this.objectiveSteps && steps.length > 0);
+        list.setAttribute("aria-label", steps.length ? `${steps.filter((step) => step.done).length} de ${steps.length}` : "");
+    }
+    replay(element, name) {
+        element.classList.remove("is-new", "is-progress");
+        void element.offsetWidth;
+        element.classList.add(name);
     }
     setGuideBearing(bearing) {
         const compass = this.get("guide-compass");
         compass.classList.toggle("hidden", !bearing);
-        if (!bearing) return;
-        this.get("guide-needle").style.transform = `rotate(${bearing.angle.toFixed(3)}rad)`;
-        const label = bearing.meters === null ? "ROTA" : `${bearing.meters} m`;
+        if (!bearing) {
+            this.needleAngle = null;
+            return;
+        }
+        // A agulha persegue a direÃ§Ã£o com inÃ©rcia e sempre pelo lado mais curto.
+        const now = performance.now(), dt = Math.min(0.1, (now - (this.needleTime ?? now)) / 1000);
+        this.needleTime = now;
+        const turn = bearing.angle - (this.needleAngle ?? bearing.angle);
+        this.needleAngle = (this.needleAngle ?? bearing.angle) + Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 10));
+        this.get("guide-needle").style.transform = `rotate(${this.needleAngle.toFixed(3)}rad)`;
+        const state = bearing.near ? "near" : Math.cos(this.needleAngle) < -0.35 ? "behind" : "ahead";
+        if (compass.dataset.state !== state) compass.dataset.state = state;
+        const rise = bearing.rise > 0 ? "â–² " : bearing.rise < 0 ? "â–¼ " : "";
+        const label = bearing.near ? "AQUI" : `${rise}${bearing.exact ? "" : "~"}${bearing.meters} m`;
         const distance = this.get("guide-distance");
         if (distance.textContent !== label) distance.textContent = label;
     }
@@ -843,20 +896,20 @@ export class GameUI {
       </div>
 
       <div id="main-menu" class="screen hidden">
-        <div class="panel">
-          <div class="kicker">Uma produção procedural</div>
-          <h1 class="brand">ATRAÇÃO FINAL</h1>
-          <div class="kicker">Wonder World · 1964</div>
-          <div class="menu-buttons">
-            <button class="ui-button primary" data-menu-action="new">NOVO JOGO</button>
-            <button class="ui-button" data-menu-action="continue">CONTINUAR</button>
-            <button class="ui-button" data-menu-action="load">CARREGAR</button>
-            <button class="ui-button" data-menu-action="catalog">CATÁLOGO DE ASSETS</button>
-            <button class="ui-button" data-menu-action="tips">DICAS</button>
-            <button class="ui-button" data-menu-action="settings">CONFIGURAÇÕES</button>
-            <button class="ui-button" data-menu-action="accessibility">ACESSIBILIDADE</button>
-            <button class="ui-button" data-menu-action="credits">CRÉDITOS</button>
-          </div>
+        <div class="menu-column">
+          <div class="kicker">Wonder World · Rota 17 · 1964</div>
+          <h1 class="brand">Atração<br>Final</h1>
+          <nav class="menu-main" aria-label="Partida">
+            <button class="menu-link" data-menu-action="new">Novo jogo</button>
+            <button class="menu-link" data-menu-action="continue">Continuar</button>
+          </nav>
+          <nav class="menu-more" aria-label="Opções">
+            <button class="menu-small" data-menu-action="settings">Configurações</button>
+            <button class="menu-small" data-menu-action="accessibility">Acessibilidade</button>
+            <button class="menu-small" data-menu-action="tips">Dicas</button>
+            <button class="menu-small" data-menu-action="catalog">Catálogo de assets</button>
+            <button class="menu-small" data-menu-action="credits">Créditos</button>
+          </nav>
         </div>
       </div>
 
@@ -976,10 +1029,18 @@ export class GameUI {
           </div>
           <div class="mission">
             <div id="guide-compass" class="hidden" aria-label="Guia de percurso">
-              <svg id="guide-needle" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 28 16 22 4 28Z" fill="currentColor"/><path d="M16 2V22L4 28Z" fill="#d17e30"/></svg>
+              <svg viewBox="0 0 64 64" aria-hidden="true">
+                <circle class="dial" cx="32" cy="32" r="29"/>
+                <path class="dial-ticks" d="M32 3v6M61 32h-6M32 61v-6M3 32h6"/>
+                <circle class="dial-pulse" cx="32" cy="32" r="21"/>
+                <g id="guide-needle">
+                  <path class="needle-light" d="M32 9 45 45 32 38Z"/>
+                  <path class="needle-shade" d="M32 9 19 45 32 38Z"/>
+                </g>
+              </svg>
               <span id="guide-distance"></span>
             </div>
-            <div id="objective"></div>
+            <div id="objective"><span class="objective-label">Objetivo</span><p id="objective-text"></p><ul id="objective-steps"></ul></div>
           </div>
           <div id="sound-caption" class="hidden"></div>
         </div>

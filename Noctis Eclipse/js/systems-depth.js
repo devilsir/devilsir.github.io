@@ -305,6 +305,10 @@
         if (k in totals) totals[k] += v;
       });
     });
+    const sets = window.WB_ARMORY ? window.WB_ARMORY.setTotals(player.equipment) : {};
+    Object.entries(sets).forEach(([k, v]) => {
+      if (k in totals) totals[k] += v;
+    });
     return totals;
   }
 

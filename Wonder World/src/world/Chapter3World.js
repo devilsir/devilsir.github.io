@@ -14,6 +14,8 @@ import { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture"
 import { Plane } from "@babylonjs/core/Maths/math.plane";
 import { NoiseSystem } from "../systems/NoiseSystem.js";
 import { JesseSystem } from "../entities/JesseSystem.js";
+import { AttackTelegraph } from "../systems/AttackTelegraph.js";
+import { PathWalker, navigationFor } from "../systems/NavGrid.js";
 import { buildJesseBox, JESSE_BOX_EMERGENCE_SECONDS } from "./JesseBox.js";
 import { MimicEntity } from "../entities/MimicEntity.js";
 import { addContactShadow, fittedMesh, joinDetails, sculpt } from "../entities/HorrorMesh.js";
@@ -256,6 +258,8 @@ function projectOntoChaseRoute(position) {
     }
     return { index: nearest, fraction };
 }
+
+const GENERATOR1_COLORS = [new Color3(0.72, 0.13, 0.09), new Color3(0.83, 0.62, 0.12), new Color3(0.13, 0.36, 0.68)];
 
 export class Chapter3World {
     checkpoints = {
@@ -1236,13 +1240,14 @@ export class Chapter3World {
             cable.parent = this.root;
             cable.position = center.add(new Vector3(-2.4 + index * 2.4, 1.6, 2));
             cable.rotation.x = Math.PI / 2;
-            cable.material = this.materials.get("plastic", 14 + index);
+            cable.material = this.materials.solid(`generator1-wire-${index}`, GENERATOR1_COLORS[index], 0.5);
             this.interaction.register(cable, {
-                prompt: () => `[E] REDIRECIONAR CABO ${index + 1} · TERMINAL ${this.cableRoute[index] + 1}`,
+                prompt: () => `[E] LIGAR O CABO ${"ABC"[index]} EM OUTRO TERMINAL · AGORA NO ${this.cableRoute[index] + 1}`,
                 enabled: () => !this.generatorStates[0],
                 onInteract: () => {
                     this.cableRoute[index] = (this.cableRoute[index] + 1) % 3;
                     cable.rotation.z = this.cableRoute[index] * Math.PI / 3;
+                    this.drawGenerator1Wire(index);
                     this.audio.electricalSnap(cable.position, 0.38);
                     this.emitNoise("machine", 0.22, "electrical", cable.position);
                 }
@@ -1261,12 +1266,58 @@ export class Chapter3World {
                 }
             });
         }
+        // Cabos de verdade, um de cada cor, entre as bobinas A, B, C e os terminais 1, 2, 3.
+        this.generator1Wires = GENERATOR1_COLORS.map((color, index) => ({ mesh: null, material: this.materials.solid(`generator1-wire-${index}`, color, 0.5) }));
+        for (let index = 0; index < 3; index += 1) {
+            this.createProceduralSign(`generator1-coil-${index}`, "ABC"[index], center.add(new Vector3(-2.4 + index * 2.4, 2.42, 2)), Math.PI, 0.46, 0.46);
+            this.createProceduralSign(`generator1-terminal-${index}`, String(index + 1), this.generator1Terminal(index).add(new Vector3(0, 0.34, -0.03)), Math.PI, 0.4, 0.4);
+            const plug = MeshBuilder.CreateCylinder(`generator1-plug-${index}`, { height: 0.16, diameter: 0.3, tessellation: 16 }, this.scene);
+            plug.parent = this.root;
+            plug.position.copyFrom(this.generator1Terminal(index));
+            plug.rotation.x = Math.PI / 2;
+            plug.material = this.materials.get("metal", 17);
+            this.drawGenerator1Wire(index);
+        }
         this.interaction.register(rig.console, {
             prompt: "[E] TESTAR VOLTAGEM E INICIAR GERADOR 1",
             enabled: () => !this.generatorStates[0],
             onInteract: () => this.tryGenerator1()
         });
         this.createProceduralSign("generator1-diagram", "ROTA SEGURA\nA→3  B→1  C→2\nDISJUNTORES: I  II", center.add(new Vector3(0, 3.8, -5.5)), 0, 4.8, 2);
+    }
+    generator1Terminal(index) {
+        return this.checkpoints.generator1.add(new Vector3(-1.5 + index * 1.5, 2.95, 2.5));
+    }
+    drawGenerator1Wire(index) {
+        const wire = this.generator1Wires?.[index];
+        if (!wire) return;
+        const from = this.checkpoints.generator1.add(new Vector3(-2.4 + index * 2.4, 1.6, 2)), to = this.generator1Terminal(this.cableRoute[index]);
+        // Uma barriga diferente para cada cabo, para não se confundirem quando cruzam.
+        const path = Array.from({ length: 15 }, (_, step) => {
+            const t = step / 14, sag = Math.sin(t * Math.PI);
+            return new Vector3(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t * t - sag * 0.18, from.z + (to.z - from.z) * t - sag * (0.34 + index * 0.17));
+        });
+        wire.mesh?.dispose();
+        wire.mesh = MeshBuilder.CreateTube(`generator1-wire-${index}`, { path, radius: 0.055, tessellation: 9, cap: 3 }, this.scene);
+        wire.mesh.parent = this.root;
+        wire.mesh.material = wire.material;
+        wire.mesh.isPickable = false;
+        wire.mesh.metadata = { dynamicModel: true };
+    }
+    // Etapas do gerador que está por perto; longe deles, o HUD mostra os cinco.
+    generatorSteps() {
+        const here = this.player.collider.position;
+        const index = [1, 2, 3, 4].findIndex((number) => !this.generatorStates[number - 1] && Vector3.Distance(here, this.checkpoints[`generator${number}`]) < 13);
+        const step = (label, done) => ({ label, done: Boolean(done) });
+        if (index === 0) return [
+            step("CARTÃO", this.accessCardObtained || this.inventory.has("generatorAccessCard")),
+            // Só confirma depois de um teste, para o diagrama da parede continuar valendo.
+            step("CABOS", this.generator1Attempts > 0 && this.cableRoute.join(",") === "2,0,1"),
+            step("DISJUNTORES", this.generator1Attempts > 0 && this.breakerStates.join(",") === "true,true,false")];
+        if (index === 1) return this.componentSlots.map((slot, place) => step(String(place + 1), slot.installed));
+        if (index === 2) return [step("VENTILAR", this.gasVents.every(Boolean)), step("EXPERIMENTO", this.minibossDefeated), step("VEDAÇÃO", this.inventory.has("gasSeal"))];
+        if (index === 3) return this.correctMelody.map((_, place) => step(String(place + 1), place < this.melodyInput.length));
+        return null;
     }
     createGenerator2() {
         const center = this.checkpoints.generator2;
@@ -1380,6 +1431,7 @@ export class Chapter3World {
             bell.parent = pipe;
             bell.position.y = 1.05;
             bell.material = this.materials.get("metal", 28 + index);
+            (this.melodyBells ??= [])[index] = { bell, resting: bell.material, timer: 0 };
             this.interaction.register(bell, {
                 prompt: `[E] TOCAR SINO ${index + 1}`,
                 enabled: () => !this.generatorStates[3],
@@ -1392,7 +1444,7 @@ export class Chapter3World {
         this.melodyPlayback.rotation.x = Math.PI / 2;
         this.melodyPlayback.material = this.materials.get("plastic", 20);
         this.interaction.register(this.melodyPlayback, {
-            prompt: "[E] OUVIR CILINDRO DANIFICADO AO CONTRÁRIO",
+            prompt: "[E] OUVIR O CILINDRO",
             enabled: () => !this.generatorStates[3],
             onInteract: () => this.playMelodyClue()
         });
@@ -1401,7 +1453,7 @@ export class Chapter3World {
             enabled: () => !this.generatorStates[3],
             onInteract: () => this.tryGenerator4()
         });
-        this.createProceduralSign("melody-instruction", "A MÁQUINA LEMBRA DE TRÁS PARA FRENTE.\nCOMPLETE O TEMA DE JESSE.", center.add(new Vector3(0, 4.2, -6)), 0, 6.2, 1.8);
+        this.createProceduralSign("melody-instruction", "O CILINDRO TOCA AO CONTRÁRIO.\nREPITA DO ÚLTIMO SINO AO PRIMEIRO.", center.add(new Vector3(0, 4.2, -6)), 0, 6.2, 1.8);
     }
     createGenerator5AndMaya() {
         const center = this.checkpoints.generator5;
@@ -1445,10 +1497,7 @@ export class Chapter3World {
         texture.level = 0.72;
         texture.refreshRate = this.settings.performancePreset === "performance" ? 2 : 1;
         this.mimicMirrorTexture = texture;
-        const reflective = new StandardMaterial("mimic-observation-mirror-material", this.scene);
-        reflective.reflectionTexture = texture;
-        reflective.diffuseColor = new Color3(0.08, 0.09, 0.1);
-        reflective.specularColor = new Color3(0.72, 0.76, 0.78);
+        const reflective = this.materials.mirror("mimic-observation-mirror-material", texture);
         reflective.backFaceCulling = false;
         const mirror = MeshBuilder.CreatePlane("mimic-observation-mirror", { width: 5.8, height: 4.4 }, this.scene);
         mirror.parent = this.root;
@@ -1487,7 +1536,8 @@ export class Chapter3World {
         const damageMaterial = new StandardMaterial("mimic-mirror-damage-material", this.scene);
         damageMaterial.diffuseTexture = damageTexture;
         damageMaterial.opacityTexture = damageTexture;
-        damageMaterial.emissiveColor = new Color3(0.08, 0.08, 0.08);
+        damageMaterial.emissiveColor = new Color3(0.16, 0.16, 0.16);
+        damageMaterial.disableLighting = true;
         damageMaterial.backFaceCulling = false;
         const damage = MeshBuilder.CreatePlane("mimic-observation-mirror-damage", { width: 5.82, height: 4.42 }, this.scene);
         damage.parent = this.root;
@@ -1833,6 +1883,7 @@ export class Chapter3World {
             return;
         }
 
+        this.minibossTelegraph?.update(deltaSeconds);
         if (enemy.state === "windup") {
             const charge = Math.min(1, enemy.stateElapsed / windupSeconds);
             this.poseMiniboss(charge, 0, 0);
@@ -1867,6 +1918,8 @@ export class Chapter3World {
                 if (distanceSquared > 0.04) enemy.root.rotation.y = Math.atan2(dx, dz);
                 enemy.state = "windup";
                 enemy.stateElapsed = 0;
+                this.minibossTelegraph ??= new AttackTelegraph(this.scene, { arc: 1 });
+                this.minibossTelegraph.arc({ x: position.x, z: position.z, heading: enemy.root.rotation.y, radius: 2.35, seconds: windupSeconds, floor: target.y });
                 this.poseMiniboss(0, 0, 0);
                 this.audio.springRelease(position);
                 this.ui.showSoundCaption("as molas do traje rangem antes do golpe", Math.ceil(windupSeconds * 1000));
@@ -1876,8 +1929,12 @@ export class Chapter3World {
         if (distanceSquared > 2.1 ** 2) {
             const distance = Math.sqrt(distanceSquared);
             const speed = this.gasConcentration > 0.5 ? 2.6 : 3.35;
-            enemy.collider.moveWithCollisions(new Vector3(dx / distance * speed * deltaSeconds, 0, dz / distance * speed * deltaSeconds));
-            enemy.root.rotation.y = Math.atan2(dx, dz);
+            enemy.walker ??= new PathWalker();
+            const next = enemy.walker.next(navigationFor(this.scene, this.player), position, target, deltaSeconds, { radius: 0.6, floor: target.y, limit: 1500 }) ?? target;
+            const stepX = next.x - position.x, stepZ = next.z - position.z, stepLength = Math.hypot(stepX, stepZ) || 1;
+            enemy.collider.moveWithCollisions(new Vector3(stepX / stepLength * speed * deltaSeconds, 0, stepZ / stepLength * speed * deltaSeconds));
+            const turn = Math.atan2(stepX, stepZ) - enemy.root.rotation.y;
+            enemy.root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-deltaSeconds * 8));
             this.poseMiniboss(0, 0, 1);
         } else {
             this.poseMiniboss(0, 0, 0);
@@ -2066,6 +2123,7 @@ export class Chapter3World {
     }
     pressMelodyNote(index, position) {
         this.audio.playMusicNote(index, position);
+        this.flashBell(index);
         this.melodyInput.push(index);
         if (this.melodyInput.length > this.correctMelody.length)
             this.melodyInput.shift();
@@ -2074,9 +2132,20 @@ export class Chapter3World {
     }
     playMelodyClue() {
         const clue = [...this.correctMelody].reverse();
-        clue.forEach((note, index) => window.setTimeout(() => this.audio.playMusicNote(note, this.melodyPlayback.position, true), index * 430));
+        // O sino que toca também acende: dá para resolver sem depender do ouvido.
+        clue.forEach((note, index) => window.setTimeout(() => {
+            this.audio.playMusicNote(note, this.melodyPlayback.position, true);
+            this.flashBell(note);
+        }, index * 520));
         this.emitNoise("machine", 0.36, "metal", this.melodyPlayback.position, 3.2);
         this.ui.showSoundCaption("o cilindro toca fragmentos invertidos da melodia");
+    }
+    flashBell(index) {
+        const rig = this.melodyBells?.[index];
+        if (!rig) return;
+        rig.bell.material = this.materials.emissive("melody-bell-lit", new Color3(1, 0.68, 0.26), 0.9);
+        window.clearTimeout(rig.timer);
+        rig.timer = window.setTimeout(() => { rig.bell.material = rig.resting; }, 380);
     }
     tryGenerator4() {
         const correct = this.melodyInput.length === this.correctMelody.length

@@ -7,6 +7,7 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { animateTorchFlame, makeTorchFlame } from "./TorchFlame.js";
+import { flameHeat } from "./HuntDirector.js";
 
 const HELD_X = 0.46, HELD_Y = -0.195, HELD_Z = 0.9;
 const HELD_SCALE = 0.78;
@@ -36,7 +37,7 @@ export class FireSystem {
     scorchMarks = [];
     maxFires = 18;
     maxScorches = 28;
-    torchRepulsionRadius = 10.5;
+    torchRepulsionRadius = 6.5;
     updateAccumulator = 0;
     constructor(scene, player, audio, materials) {
         const camera = player.camera;
@@ -53,18 +54,23 @@ export class FireSystem {
         this.torchLight = new PointLight("torch-light", new Vector3(0.05, 0.2, 0), scene);
         this.torchLight.parent = this.torchRoot;
         this.torchLight.diffuse = new Color3(1, 0.57, 0.26);
-        this.torchLight.specular = new Color3(1, 0.24, 0.05);
-        this.torchLight.range = 1.4;
+        this.torchLight.specular = new Color3(0.16, 0.06, 0.02);
+        this.torchLight.range = 1.1;
+        // A chama está a centímetros do pano: a queda física da luz virava um ponto branco.
+        this.torchLight.falloffType = 3;
         this.torchLight.intensity = 0;
         this.torchLight.setEnabled(false);
-        this.torchBeam = new SpotLight("torch-beam", new Vector3(0.08, -0.08, 0.16), new Vector3(0, -0.07, 1), Math.PI / 2, 2.4, scene);
+        // A origem fica um pouco atrás dos olhos: a parede próxima não estoura e o alcance
+        // da chama continua legível alguns metros à frente.
+        this.torchBeam = new SpotLight("torch-beam", new Vector3(0.2, 0.12, -1.15), new Vector3(-0.02, -0.09, 1), Math.PI * 0.62, 1.5, scene);
         this.torchBeam.parent = camera;
         this.torchBeam.diffuse = new Color3(1, 0.72, 0.45);
         this.torchBeam.specular = new Color3(0.54, 0.32, 0.15);
         this.torchBeam.renderPriority = 1;
         this.torchBeam.range = 15;
+        // Permanece ligada com intensidade zero. Ligar e desligar a luz obrigava o motor a
+        // recompilar os materiais e travava o jogo ao apertar F.
         this.torchBeam.intensity = 0;
-        this.torchBeam.setEnabled(false);
         this.torchRoot.metadata = { constructionLocked: true, torchRig: true };
         this.createTorchVisuals();
         this.torchRoot.setEnabled(false);
@@ -106,17 +112,7 @@ export class FireSystem {
         this.torchLightingActive = active;
         this.torchFlame.setEnabled(active);
         this.torchLight.setEnabled(active);
-        this.torchBeam.setEnabled(active);
-        if (active) {
-            // Babylon appends re-enabled lights to existing meshes. Keep the beam in
-            // the material's light budget even when nearby fixtures already fill it.
-            for (const mesh of this.scene.meshes) {
-                const lights = mesh.lightSources;
-                const index = lights.indexOf(this.torchBeam);
-                if (index > 0)
-                    lights.unshift(lights.splice(index, 1)[0]);
-            }
-        }
+        if (!active) this.torchBeam.intensity = 0;
     }
     toggleTorch() {
         if (!this.torchAvailable)
@@ -192,14 +188,24 @@ export class FireSystem {
             this.createScorchMark(position);
     }
     isFireNear(position, radius = 2) {
-        return this.isTorchThreatNear(position, radius)
-            || this.fires.some((fire) => Vector3.Distance(fire.root.position, position) <= radius);
+        return this.isTorchThreatNear(position, radius) || this.isGroundFireNear(position, radius);
+    }
+    isGroundFireNear(position, radius = 2) {
+        return this.fires.some((fire) => Vector3.Distance(fire.root.position, position) <= radius);
+    }
+    // A chama protege para onde aponta. Antes, acesa, ela afastava tudo em volta e bastava
+    // segurá-la para ninguém mais chegar perto, nem pelas costas.
+    flameHeatAt(position, reach = this.torchRepulsionRadius) {
+        if (!this.torchAvailable || !this.torchLit)
+            return 0;
+        const eye = this.camera.globalPosition, forward = this.player.forward();
+        const x = position.x - eye.x, z = position.z - eye.z, distance = Math.hypot(x, z) || 0.001;
+        if (Math.abs(position.y - eye.y) > 3.4) return 0;
+        const facing = (x * forward.x + z * forward.z) / (distance * (Math.hypot(forward.x, forward.z) || 1));
+        return flameHeat(distance, facing, reach);
     }
     isTorchThreatNear(position, radius = this.torchRepulsionRadius) {
-        if (!this.torchAvailable || !this.torchLit)
-            return false;
-        const effectiveRadius = Math.max(radius, this.torchRepulsionRadius);
-        return Vector3.Distance(this.camera.globalPosition, position) <= effectiveRadius;
+        return this.flameHeatAt(position, radius) > 0.22;
     }
     getTorchThreatPosition() {
         return this.torchAvailable && this.torchLit ? this.camera.globalPosition.clone() : null;
@@ -274,8 +280,8 @@ export class FireSystem {
             const t = this.torchSeconds;
             // Soft flicker: enough movement to feel alive without random full-frame flashes.
             const flicker = 1 + Math.sin(t * 10.6) * 0.055 + Math.sin(t * 17.9) * 0.028 + Math.sin(t * 4.1) * 0.03;
-            this.torchLight.intensity = flicker * (0.38 + fuel * 0.25);
-            this.torchBeam.intensity = flicker * (6 + fuel * 4);
+            this.torchLight.intensity = flicker * (3.4 + fuel * 1.6);
+            this.torchBeam.intensity = flicker * (21 + fuel * 13);
             this.torchBeam.range = 11 + fuel * 7;
             animateTorchFlame(this.torchFlame, t, this.heldSway, fuel);
         }

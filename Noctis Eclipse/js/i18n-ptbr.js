@@ -867,6 +867,8 @@
   "Secrets": "segredos",
   "ResourceSpent": "recursos gastos",
   "The Velvet Fang": "A Presa de Veludo",
+  "Mistwalk": "Passo da Névoa",
+  "Heartseeker": "Caça-Corações",
   "Ashen Howl": "Uivo Cinzento",
   "Court of Thorns": "Corte de Espinhos",
   "Silver Ruin": "Ruína de Prata",
@@ -2517,16 +2519,33 @@
       const wordLike = /^[\p{L}\p{N}'’ -]+$/u.test(from);
       const start = wordLike ? "(?<![\\p{L}\\p{N}_])" : "";
       const end = wordLike ? "(?![\\p{L}\\p{N}_])" : "";
-      return [new RegExp(start + escapeRegExp(from) + end, "giu"), to];
+      /* Mantém títulos em maiúsculas: "ECLIPSE" não pode virar "Eclipse". */
+      const shout = (found) => (found.length > 2 && found === found.toUpperCase() && found !== found.toLowerCase() ? to.toUpperCase() : to);
+      return [new RegExp(start + escapeRegExp(from) + end, "giu"), shout];
     });
 
   function titleCase(value) {
     return String(value || "").replace(/(^|\s)(\w)/g, (_, gap, letter) => gap + letter.toUpperCase());
   }
 
+  /* Nomes de pessoas e clãs nunca são traduzidos ("Mara Frost" não vira "Mara Geada"). */
+  const names = new Set();
+  function protect(name) {
+    const text = String(name || "").trim();
+    if (text.length > 1 && !names.has(text)) { names.add(text); memo.clear(); }
+  }
+  const memo = new Map();
   function translate(value) {
     if (value == null) return value;
     const original = String(value);
+    if (memo.has(original)) return memo.get(original);
+    const result = translateFresh(original);
+    if (memo.size > 4000) memo.clear();
+    memo.set(original, result);
+    return result;
+  }
+
+  function translateFresh(original) {
     const match = original.match(/^(\s*)([\s\S]*?)(\s*)$/);
     const lead = match ? match[1] : "";
     const core = match ? match[2] : original;
@@ -2534,7 +2553,12 @@
     if (!core || !/[A-Za-z]/.test(core)) return original;
     if (Object.prototype.hasOwnProperty.call(exact, core)) return lead + exact[core] + trail;
     let out = core;
-    phraseRules.forEach(([regex, replacement]) => { out = out.replace(regex, replacement); });
+    const kept = [];
+    names.forEach((name) => {
+      if (out.includes(name)) { out = out.split(name).join("\uE000" + kept.length + "\uE001"); kept.push(name); }
+    });
+    if (/[A-Za-z]/.test(out)) phraseRules.forEach(([regex, replacement]) => { out = out.replace(regex, replacement); });
+    kept.forEach((name, i) => { out = out.split("\uE000" + i + "\uE001").join(name); });
     return lead + out + trail;
   }
 
@@ -2579,7 +2603,11 @@
     if (document.body) translateElement(document.body);
   }
 
-  window.WB_I18N = { translate, label, exact };
+  window.WB_I18N = { translate, label, exact, protect };
+  if (window.WB_DATA) {
+    const { first, last } = window.WB_DATA.names;
+    first.forEach((a) => last.forEach((b) => names.add(a + " " + b)));
+  }
   translateDocument();
   const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations) {

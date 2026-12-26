@@ -15,6 +15,10 @@ import { Plane } from "@babylonjs/core/Maths/math.plane";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { NoiseSystem } from "../systems/NoiseSystem.js";
 import { JesseSystem } from "../entities/JesseSystem.js";
+import { FigureRig } from "../entities/FigureRig.js";
+import { buildMannequin, poseMannequin } from "../entities/MannequinModel.js";
+import { PathWalker, navigationFor } from "../systems/NavGrid.js";
+import { HuntDirector } from "../systems/HuntDirector.js";
 import { NoahCompanion } from "../entities/NoahCompanion.js";
 import { joinDetails, addContactShadow, addMannequinFracture, fittedMesh, mannequinHead, mannequinTorso, sculpt, taperedLimb } from "../entities/HorrorMesh.js";
 export const CHAPTER5_ITEMS = {
@@ -70,6 +74,8 @@ export class Chapter5World {
     proofAnswers = new Map();
     bridgeSections = [];
     mannequinCollisionMeshes = [];
+    mannequinHunt = new HuntDirector({ gap: 0.8, turn: 1.6 });
+    mannequinBudget = { left: 0 };
     mannequinRay = new Ray(Vector3.Zero(), Vector3.Zero());
     mannequins = [];
     mirrorTextures = [];
@@ -905,32 +911,14 @@ export class Chapter5World {
             const root = new TransformNode(`survivor-mannequin-${index}`, this.scene);
             root.parent = this.root;
             root.position = new Vector3(-8 + (index % 4) * 5.2, 0, 1765 + Math.floor(index / 4) * 18);
-            const porcelain = this.materials.solid("mannequin-burned-porcelain", index % 2 ? new Color3(0.34, 0.27, 0.22)
-                : new Color3(0.46, 0.4, 0.33), 0.72);
-            const torso = mannequinTorso(`survivor-mannequin-torso-${index}`, this.scene);
-            torso.parent = root;
-            torso.position.y = 2.5;
-            torso.material = porcelain;
-            torso.scaling.y = 1.43;
-            torso.rotation.z = (index % 3 - 1) * 0.13;
-            const head = mannequinHead(`survivor-mannequin-head-${index}`, this.scene, 10);
-            head.parent = root;
-            head.position.y = 3.7;
-            head.position.x = (index % 3 - 1) * 0.11;
-            head.rotation.z = (index % 4 - 1.5) * 0.15;
-            head.material = porcelain;
-            addMannequinFracture(head, this.materials);
-            for (let limb = 0; limb < 4; limb += 1) {
-                const part = taperedLimb(`survivor-mannequin-limb-${index}-${limb}`, this.scene, limb < 2 ? 1.62 : 2.25, limb === 0 ? 0.105 : 0.147);
-                part.parent = root;
-                part.position = new Vector3(limb % 2 ? 0.48 : -0.48, limb < 2 ? 2.55 : 1.15, 0);
-                part.rotation.z = (limb % 2 ? 1 : -1) * (limb < 2 ? 0.22 + index % 3 * 0.11 : 0.12);
-                part.rotation.x = limb < 2 ? (index % 3 - 1) * 0.15 : 0;
-                part.material = porcelain;
-            }
+            root.scaling.setAll(1.62);
+            const model = buildMannequin(`survivor-mannequin-${index}`, this.scene, this.materials, root, {
+                variant: index, seed: index + 3, roughness: 0.74, tints: [new Color3(0.46, 0.4, 0.33), new Color3(0.34, 0.27, 0.22)] });
+            poseMannequin(model, { pose: index });
+            new FigureRig(root, this.materials, { reach: 1.35 });
             addContactShadow(root, 1.95, 1.55, 0);
-            this.mannequins.push({ root, head, home: root.position.clone(), pose: index % 3,
-                moved: false, lastObserved: 0, attackTime: 0, recovery: 0 });
+            this.mannequins.push({ root, model, home: root.position.clone(), pose: index, cycle: index * 0.3, stride: 0,
+                walker: new PathWalker(), moved: false, lastObserved: 0, attackTime: 0, recovery: 0 });
         }
         for (let index = 0; index < 7; index += 1) {
             const mirrorShard = MeshBuilder.CreatePlane(`broken-mirror-shard-${index}`, { width: 1.8 + index * 0.15, height: 2.4 }, this.scene);
@@ -1184,10 +1172,7 @@ export class Chapter5World {
         texture.mirrorPlane = new Plane(1, 0, 0, 7.85);
         texture.renderList = this.noah.getRoot().getChildMeshes();
         texture.level = 0.66;
-        const material = new StandardMaterial("chapter5-proof-mirror-material", this.scene);
-        material.reflectionTexture = texture;
-        material.diffuseColor = new Color3(0.12, 0.13, 0.14);
-        material.specularColor = new Color3(0.75, 0.78, 0.8);
+        const material = this.materials.mirror("chapter5-proof-mirror-material", texture);
         mirror.material = material;
         this.mirrorTextures.push(texture);
         for (let index = 0; index < 4; index += 1) {
@@ -1500,8 +1485,13 @@ export class Chapter5World {
             if (bounds.maximumWorld.z >= position.z - 26 && bounds.minimumWorld.z <= position.z + 26)
                 colliders.push(mesh);
         }
+        // Um golpeia por vez e o grupo divide uma busca de caminho por quadro.
+        this.mannequinHunt.update(deltaSeconds);
+        this.mannequinBudget.left = 1;
+        navigationFor(this.scene, this.player).warm({ x: position.x, y: 0, z: position.z });
         for (const mannequin of this.mannequins) {
             mannequin.recovery = Math.max(0, mannequin.recovery - deltaSeconds);
+            if (mannequin.attackTime === 0) this.mannequinHunt.release(mannequin);
             const from = mannequin.root.position;
             const toMannequin = from.add(new Vector3(0, 2.5, 0)).subtract(eye);
             const distanceSquared = toMannequin.lengthSquared();
@@ -1511,26 +1501,23 @@ export class Chapter5World {
             if (direct && !this.pathObstructed(eye, from.add(new Vector3(0, 2.5, 0)))) {
                 mannequin.lastObserved = now;
                 mannequin.attackTime = 0;
-                mannequin.head.rotation.x = 0;
                 continue;
             }
             if (Vector3.DistanceSquared(position, mannequin.home) > 21 ** 2
                 || Vector3.DistanceSquared(from, mannequin.home) > 14 ** 2) {
                 mannequin.attackTime = 0;
-                mannequin.head.rotation.x = 0;
                 const home = mannequin.home.subtract(from);
                 const distance = home.length();
-                if (distance > 0.3) this.moveSceneMobSafely(mannequin.root, home.scale(Math.min(distance, deltaSeconds * 1.65) / distance));
+                if (distance > 0.3) this.walkMannequin(mannequin, mannequin.home, 1.65, deltaSeconds);
                 continue;
             }
             if (this.fire.isTorchThreatNear(mannequin.root.position)) {
                 mannequin.attackTime = 0;
-                mannequin.head.rotation.x = 0;
                 const away = mannequin.root.position.subtract(this.player.collider.position);
                 away.y = 0;
                 if (away.lengthSquared() > 0.001) {
-                    this.moveSceneMobSafely(mannequin.root, away.normalize().scale(deltaSeconds * 4.8));
-                    mannequin.root.rotation.y = Math.atan2(away.x, away.z);
+                    this.moveSceneMobSafely(mannequin.root, away.normalize().scale(deltaSeconds * 4.0));
+                    this.poseMannequinActor(mannequin, deltaSeconds, 1, 1);
                     mannequin.moved = true;
                 }
                 continue;
@@ -1540,10 +1527,13 @@ export class Chapter5World {
                 towardPlayer.y = 0;
                 const distance = towardPlayer.length();
                 if (mannequin.recovery > 0) continue;
-                if (distance > 2.0 || Math.abs(position.y - from.y) > 1.25) {
+                const inReach = distance <= 2.0 && Math.abs(position.y - from.y) <= 1.25;
+                if (inReach && !this.mannequinHunt.request(mannequin)) {
+                    // Espera a vez de braços erguidos, virado para você.
+                    this.poseMannequinActor(mannequin, deltaSeconds, 0, 1);
+                } else if (!inReach) {
                     mannequin.attackTime = 0;
-                    mannequin.head.rotation.x = 0;
-                    this.moveSceneMobSafely(mannequin.root, towardPlayer.normalize().scale(deltaSeconds * 1.9));
+                    this.walkMannequin(mannequin, this.player.collider.position, 1.9, deltaSeconds);
                 } else {
                     const direction = towardPlayer.scale(1 / Math.max(0.001, distance));
                     const ray = new Ray(from.add(new Vector3(0, 0.92, 0)), direction, distance);
@@ -1551,12 +1541,12 @@ export class Chapter5World {
                         && mesh !== this.player.collider && !mesh.isDescendantOf(mannequin.root));
                     if (cover?.hit && cover.distance < distance - 0.07) {
                         mannequin.attackTime = 0;
-                        mannequin.head.rotation.x = 0;
                         continue;
                     }
                     if (mannequin.attackTime === 0) this.audio.mannequinJoint(from, 0.8);
                     mannequin.attackTime += deltaSeconds;
-                    mannequin.head.rotation.x = -Math.min(0.42, mannequin.attackTime * 0.64);
+                    this.poseMannequinActor(mannequin, deltaSeconds, 0, 1);
+                    mannequin.root.rotation.y = Math.atan2(towardPlayer.x, towardPlayer.z);
                     if (mannequin.attackTime >= 0.66) {
                         this.player.damage(8);
                         this.ui.flashDamage(0.42);
@@ -1565,10 +1555,30 @@ export class Chapter5World {
                         this.moveSceneMobSafely(mannequin.root, direction.scale(-1.45));
                     }
                 }
-                mannequin.root.rotation.y = Math.atan2(towardPlayer.x, towardPlayer.z);
                 mannequin.moved = true;
             }
         }
+    }
+    // Um passo pelo caminho livre, com o corpo virando e os pés plantando.
+    walkMannequin(mannequin, goal, speed, dt) {
+        const { position } = mannequin.root;
+        const next = mannequin.walker.next(navigationFor(this.scene, this.player), position, goal, dt, { radius: 0.45, floor: position.y, limit: 1200, budget: this.mannequinBudget }) ?? goal;
+        const heading = new Vector3(next.x - position.x, 0, next.z - position.z);
+        if (heading.lengthSquared() < 0.0004) return;
+        heading.normalize();
+        const x = position.x, z = position.z;
+        this.moveSceneMobSafely(mannequin.root, heading.scale(speed * dt));
+        const travelled = Math.hypot(position.x - x, position.z - z);
+        mannequin.cycle += travelled / 1.62 * 0.8;
+        const turn = Math.atan2(heading.x, heading.z) - mannequin.root.rotation.y;
+        mannequin.root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 8));
+        const gap = Math.hypot(goal.x - position.x, goal.z - position.z);
+        this.poseMannequinActor(mannequin, dt, travelled > dt * 0.2 ? 1 : 0, Math.max(0, Math.min(1, (7 - gap) / 5)));
+    }
+    poseMannequinActor(mannequin, dt, stride, reach) {
+        mannequin.stride += (stride - mannequin.stride) * (1 - Math.exp(-dt * 9));
+        poseMannequin(mannequin.model, { pose: mannequin.pose, cycle: mannequin.cycle, stride: mannequin.stride, reach,
+            tell: Math.min(1, mannequin.attackTime / 0.66), blend: 1 - Math.exp(-dt * 16) });
     }
     moveSceneMobSafely(root, movement) {
         const horizontal = movement.clone();

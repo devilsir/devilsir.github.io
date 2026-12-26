@@ -269,6 +269,7 @@
     summoner: "invocador",
     dodge: "evasivo",
   };
+  D.enemyTypeLabels = enemyTypeLabels;
   D.enemies = enemyRoots.map((e, i) => ({
     id: `enemy_${i}`,
     name: e[0],
@@ -411,6 +412,35 @@
     "do Covil Profundo",
     "da Noite de Veludo",
   ];
+  /* Uma frase por material, na mesma ordem de "prefixes". */
+  const materialFlavor = [
+    "Temperado nas cinzas de uma vila que ninguém mais nomeia. Ainda guarda calor por dentro.",
+    "Entalhado em espinheiro negro de Blackthorn; os espinhos crescem quando há mentira por perto.",
+    "Vitral soprado com sangue de três linhagens. Racha apenas quando o dono hesita.",
+    "Montado com ossos doados em juramento. À noite, eles rangem na direção do perigo.",
+    "O metal nunca esfriou desde a forja. Quem o empunha aprende a não temer o fogo.",
+    "Laca carmesim da antiga corte, polida até refletir só quem já matou.",
+    "Costurado com o medo de quem o usou antes. Os inimigos sentem primeiro.",
+    "Forjado nos sete minutos de um eclipse total, quando nenhuma sombra tinha dono.",
+    "Couro curtido pela matilha, marcado com dentes de cada geração.",
+    "Pedra retirada de uma cripta selada por dentro.",
+    "Pesa menos do que deveria. Parte dele ainda está do outro lado.",
+    "Ferro honesto de Blackthorn. Sem magia, sem promessas, sem falhas.",
+    "Banhado em orvalho lunar durante vinte e oito noites seguidas.",
+    "Tecido no tear das vigílias; some contra qualquer céu sem lua.",
+    "Lascado de um único bloco de obsidiana que caiu do céu ainda quente.",
+    "Névoa pálida presa em fio e malha. Deixa a pele fria e o passo leve.",
+    "Um pedaço da Fenda, convencido a manter uma forma só.",
+    "Coberto de runas que se reescrevem quando ninguém está olhando.",
+    "Feito para quem prefere ser lembrado apenas como um ruído.",
+    "Prata pura da mina velha, benzida e depois amaldiçoada, para garantir.",
+  ];
+  const pluralSlots = ["hands", "legs", "feet"];
+  /* Concordância: "Passos Ferais", "Grevas Sepulcrais". */
+  const agree = (slot, noun, prefix) =>
+    pluralSlots.includes(slot) || /s$/.test(noun) && slot === "head"
+      ? prefix.replace(/^Feral$/, "Ferais").replace(/^Sepulcral$/, "Sepulcrais")
+      : prefix;
   D.itemTemplates = [];
   const itemTotal = 198;
   const highTierSuffixes = [
@@ -439,15 +469,60 @@
     const lateGame = tier >= 6;
     D.itemTemplates.push({
       templateId: `item_${i}`,
-      name: `${nouns[slot][i % nouns[slot].length]} ${prefixes[i % prefixes.length]}${i % 7 === 0 ? " " + suffixes[i % suffixes.length] : lateGame && i % 4 === 0 ? " " + highTierSuffixes[i % highTierSuffixes.length] : ""}`,
+      name: `${nouns[slot][i % nouns[slot].length]} ${agree(slot, "", prefixes[i % prefixes.length])}${i % 7 === 0 ? " " + suffixes[i % suffixes.length] : lateGame && i % 4 === 0 ? " " + highTierSuffixes[i % highTierSuffixes.length] : ""}`,
       slot,
       icon: icons[slot],
       rarity,
       faction,
       tier,
       level: Math.min(40, Math.max(1, tier * 4 - 3 + (i % 3 === 0 ? 1 : 0))),
-      flavor: `Forjado com ${U.pick(["pó de pedra da lua", "cristal de sangue", "ferro sepulcral", "seda sombria", "osso prateado", "essência ancestral", "cinza demoníaca"])} durante uma noite sem amanhecer${lateGame ? ", para caçadas de fim de jogo" : ""}.`,
+      flavor: materialFlavor[i % prefixes.length],
       basePower: Math.round((12 + i * 1.85) * rarityMult[rarity] * (lateGame ? 1.08 : 1)),
+    });
+  }
+
+  /* Formatos inéditos, distribuídos por todos os níveis e materiais. */
+  const newShapes = [
+    ["weapon", "Machado"], ["secondary", "Escudo"], ["head", "Chapéu"], ["weapon", "Lança"], ["secondary", "Lanterna"], ["relic", "Olho"], ["weapon", "Martelo"],
+    ["head", "Chifres"], ["secondary", "Grimório"], ["weapon", "Foice"], ["head", "Diadema"], ["weapon", "Espadão"], ["secondary", "Besta"], ["relic", "Crânio"],
+  ];
+  for (let j = 0; j < 160; j++) {
+    const [slot, noun] = newShapes[j % newShapes.length], p = (j * 7 + Math.floor(j / 20)) % prefixes.length;
+    const level = 1 + Math.floor((j / 160) * 38), power = Math.round(5.5 * (level - 1)), tier = 1 + Math.floor(power / 22);
+    const rarity = ["common", "uncommon", "rare", "epic", "legendary", "mythic", "cursed"][Math.min(6, Math.floor(power / 28))];
+    D.itemTemplates.push({
+      templateId: `item_${itemTotal + j}`,
+      name: `${noun} ${agree(slot, noun, prefixes[p])}${j % 9 === 4 ? " " + suffixes[j % suffixes.length] : level > 24 && j % 4 === 0 ? " " + highTierSuffixes[j % highTierSuffixes.length] : ""}`,
+      slot,
+      icon: icons[slot],
+      rarity,
+      faction: "any",
+      tier,
+      level,
+      flavor: materialFlavor[p],
+      basePower: Math.round((12 + power * 1.85) * rarityMult[rarity] * (tier >= 6 ? 1.08 : 1)),
+    });
+  }
+
+  /* Mais armaduras e joias: cada formato em materiais que ainda não tinha. */
+  const armorSlots = ["chest", "hands", "legs", "feet", "amulet", "ring1", "ring2"];
+  const firstArmorId = D.itemTemplates.length;
+  for (let j = 0; j < 140; j++) {
+    const s = j % armorSlots.length, step = Math.floor(j / armorSlots.length), slot = armorSlots[s];
+    const p = (step * 7 + s * 3) % prefixes.length, noun = nouns[slot][(p + 1 + (step % 4)) % nouns[slot].length];
+    const level = Math.min(40, 1 + Math.floor(step * 1.95) + (s % 3)), power = Math.round(5.5 * (level - 1)), tier = 1 + Math.floor(power / 22);
+    const rarity = ["common", "uncommon", "rare", "epic", "legendary", "mythic", "cursed"][Math.min(6, Math.floor(power / 28))];
+    D.itemTemplates.push({
+      templateId: `item_${firstArmorId + j}`,
+      name: `${noun} ${agree(slot, noun, prefixes[p])}${j % 8 === 3 ? " " + suffixes[(j >> 3) % suffixes.length] : level > 24 && j % 3 === 0 ? " " + highTierSuffixes[j % highTierSuffixes.length] : ""}`,
+      slot,
+      icon: icons[slot],
+      rarity,
+      faction: "any",
+      tier,
+      level,
+      flavor: materialFlavor[p],
+      basePower: Math.round((12 + power * 1.85) * rarityMult[rarity] * (tier >= 6 ? 1.08 : 1)),
     });
   }
 
@@ -521,40 +596,35 @@
           "regenerating",
           "poisoned",
         ][i % 6],
-        description: `${type === "damage" ? "Strike with supernatural force" : type === "defense" ? "Raise a supernatural defense" : type === "heal" ? "Restore stolen vitality" : "Impose a tactical condition"} using ${D.factions[faction].resource}.`,
+        /* Diz o que a habilidade faz de verdade, com os números usados no combate. */
+        description: {
+          damage: `${Math.round((1.05 + i * 0.055) * 100)}% de dano, pode causar ${["Sangramento", "Marca", "", "", "", "Veneno"][i % 6]}`,
+          defense: `Escudo por ${2 + (i % 3)} turnos`,
+          heal: `Cura ${Math.round((0.14 + (1.05 + i * 0.055) * 0.05) * 100)}% da vida e regenera`,
+          status: `Enfraquece o inimigo por ${2 + (i % 3)} turnos`,
+        }[type],
         sound: i === 16 ? "transform" : "ability",
       });
     }),
   );
 
-  const missionVerbs = [
-    "Defeat",
-    "Hunt",
-    "Collect",
-    "Win",
-    "Apply",
-    "Upgrade",
-    "Discover",
-    "Spend",
-    "Craft",
-    "Dismantle",
-    "Explore",
-    "Survive",
-  ];
-  const missionTargets = [
-    "hunters",
-    "beasts",
-    "rival combatants",
-    "rare items",
-    "Bleeding",
-    "a hideout structure",
-    "a regional secret",
-    "faction resource",
-    "potions",
-    "equipment",
-    "dangerous hunts",
-    "boss phases",
-  ];
+  /* Cada métrica tem um texto próprio e metas que crescem com a campanha.
+     "period" traz metas menores para as missões que se renovam por dia ou semana. */
+  const missionKinds = {
+    kills: { title: "Sangue na trilha", text: (g) => `Derrote ${g} inimigos em combate.`, goals: [5, 20, 50, 100, 180, 300], period: 4 },
+    hunts: { title: "Noites de caçada", text: (g) => `Conclua ${g} caçadas em qualquer região.`, goals: [3, 12, 30, 60, 110, 180], period: 4 },
+    arenaWins: { title: "Honra na areia", text: (g) => `Vença ${g} ${g === 1 ? "duelo" : "duelos"} na Arena.`, goals: [1, 5, 12, 25, 45, 70], period: 2 },
+    rareLoot: { title: "Olho para relíquias", text: (g) => `Encontre ${g} ${g === 1 ? "item raro" : "itens raros"} ou melhor.`, goals: [1, 5, 12, 25, 45, 70], period: 1 },
+    bleeds: { title: "Feridas abertas", text: (g) => `Cause Sangramento ${g} vezes.`, goals: [3, 12, 30, 60, 100, 160], period: 3 },
+    hideoutUpgrades: { title: "Paredes que respiram", text: (g) => `Melhore o refúgio ${g} ${g === 1 ? "vez" : "vezes"}.`, goals: [1, 4, 8, 14, 22, 32] },
+    secrets: { title: "O que a névoa esconde", text: (g) => `Descubra ${g} ${g === 1 ? "segredo regional" : "segredos regionais"}.`, goals: [1, 2, 3, 5, 7, 9] },
+    resourceSpent: { title: "Força da linhagem", text: (g) => `Gaste ${g} de Fúria ou Sangue em habilidades.`, goals: [60, 300, 900, 2000, 4000, 7000], period: 60 },
+    crafts: { title: "Mãos de alquimista", text: (g) => `Prepare ${g} ${g === 1 ? "poção" : "poções"} na Alquimia.`, goals: [1, 4, 8, 14, 22, 30], period: 1 },
+    dismantles: { title: "Nada se perde", text: (g) => `Desmonte ${g} equipamentos na Forja.`, goals: [2, 8, 18, 32, 50, 75], period: 2 },
+    regions: { title: "Cartógrafo da noite", text: (g) => `Cace em ${g} regiões diferentes.`, goals: [2, 3, 5, 6, 8, 10] },
+    bosses: { title: "Queda dos soberanos", text: (g) => `Derrote ${g} ${g === 1 ? "chefe" : "chefes"}.`, goals: [1, 2, 4, 7, 10, 15] },
+  };
+  const repeatable = Object.keys(missionKinds).filter((k) => missionKinds[k].period);
   const categories = [
     "tutorial",
     "story",
@@ -567,27 +637,16 @@
   D.missions = [];
   for (let i = 0; i < 66; i++) {
     const category = categories[i % categories.length],
-      target = missionTargets[i % missionTargets.length],
-      goal = 1 + (i % 5);
+      timed = category === "daily" || category === "weekly",
+      metric = timed ? repeatable[(Math.floor(i / 7) * 3 + (i % 7)) % repeatable.length] : Object.keys(missionKinds)[i % 12],
+      kind = missionKinds[metric],
+      goal = category === "daily" ? kind.period : category === "weekly" ? kind.period * 5 : kind.goals[Math.min(5, Math.floor(i / 12))];
     D.missions.push({
       id: `mission_${i}`,
       category,
-      title: `${missionVerbs[i % missionVerbs.length]} ${target}`,
-      description: `Advance the war by completing this ${category} objective.`,
-      metric: [
-        "kills",
-        "hunts",
-        "arenaWins",
-        "rareLoot",
-        "bleeds",
-        "hideoutUpgrades",
-        "secrets",
-        "resourceSpent",
-        "crafts",
-        "dismantles",
-        "regions",
-        "bosses",
-      ][i % 12],
+      title: `${kind.title}${timed ? "" : " " + ["I", "II", "III", "IV", "V", "VI"][Math.min(5, Math.floor(i / 12))]}`,
+      description: kind.text(goal),
+      metric,
       goal,
       rewards: {
         xp: 35 + i * 5,

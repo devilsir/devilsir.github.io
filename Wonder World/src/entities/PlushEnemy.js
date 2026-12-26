@@ -1,54 +1,54 @@
-import { steerAround } from "../systems/EnemyNavigation.js";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Ray } from "@babylonjs/core/Culling/ray";
-import { addContactShadow, fittedMesh, joinDetails, sculpt, taperedLimb } from "./HorrorMesh.js";
+import { PathWalker, navigationFor } from "../systems/NavGrid.js";
+import { HuntDirector, hearingRange, interceptPoint, sightRate } from "../systems/HuntDirector.js";
+import { addContactShadow } from "./HorrorMesh.js";
+import { FigureRig } from "./FigureRig.js";
+import { cyclePerMeter, stepCycle } from "./LimbPose.js";
+import { buildPlushModel } from "./PlushModel.js";
+
+// Rastejante: rápido, vem em ziguezague e foge do fogo.
+// Vigia: só anda quando ninguém olha, e procura chegar por trás.
+// Costurado: lento, resiste à tocha e investe em linha reta; contra a parede, fica atordoado.
 const BEHAVIOR = {
-    crawler: { health: 55, walk: 1.4, run: 2.25, start: 1.7, windup: 0.33, rush: 5.8, duration: 0.58, reach: 1.05, damage: 12, recovery: 2.4, arc: 0.55 },
-    watcher: { health: 45, walk: 1.65, run: 2.55, start: 1.55, windup: 0.40, rush: 5.5, duration: 0.54, reach: 1.05, damage: 10, recovery: 2.4, arc: 0.42 },
-    bruiser: { health: 78, walk: 0.9, run: 1.35, start: 3.6, windup: 0.76, rush: 6.3, duration: 0.63, reach: 1.17, damage: 17, recovery: 3.2, arc: 0.17 }
+    crawler: { health: 55, walk: 1.75, run: 2.75, start: 2.1, windup: 0.42, rush: 6.0, duration: 0.56, reach: 1.05, damage: 12, recovery: 2.1, arc: 0.50, sight: 13, fear: 2.3, turn: 7.5, ring: 3.3, radius: 0.36 },
+    watcher: { health: 45, walk: 2.05, run: 3.0, start: 1.7, windup: 0.46, rush: 5.2, duration: 0.50, reach: 1.05, damage: 10, recovery: 2.4, arc: 0.12, sight: 16, fear: 0.55, turn: 9, ring: 3.8, radius: 0.34 },
+    bruiser: { health: 78, walk: 1.05, run: 1.6, start: 5.2, windup: 0.92, rush: 6.6, duration: 1.05, reach: 1.25, damage: 17, recovery: 2.9, arc: 0, sight: 13, fear: 0.42, turn: 3.6, ring: 4.6, radius: 0.46 }
 };
+const FLAME_REACH = 6.2;
+const clamp01 = (value) => Math.max(0, Math.min(1, value));
+const ease = (value) => { const t = clamp01(value); return t * t * (3 - 2 * t); };
 
 export class PlushEnemy {
-    root;
-    state;
     health = 55;
-    scene;
-    materials;
-    player;
-    audio;
-    fire;
-    parts = [];
-    body;
-    head;
-    stuffing;
-    activationDistance;
     attackCooldown = 0;
     stateTimer = 0;
     updateTimer = 0;
     lastKnownDistance = Infinity;
+    huntDistance = Infinity;
     deathTimer = 0;
-    spawnPosition;
-    initialState;
-    kind;
-    onCue;
     attackDirection = null;
     lastObserved = false;
     visibilityTimer = 0;
     controlCueShown = false;
     lastSeen = null;
+    heading = null;
+    awareness = 0;
     sightMemory = 0;
     sightClock = 0;
-    returnBlocked = 0;
     rearmDelay = 0;
-    pursuitTime = 0;
-    eyeSignal;
-    limbBatch = null;
-    gaitTravel = 0;
-    torsoRestY = 0;
-    headRestY = 0;
+    returnBlocked = 0;
+    fear = 0;
+    pace = 0;
+    cycle = 0;
+    clock = 0;
+    lookYaw = 0;
+    searchLeft = 0;
+    searchPoint = null;
+    walker = new PathWalker();
+    pose = { stride: 0, wind: 0, launch: 0, land: 0, flinch: 0, tilt: 0, sag: 0 };
+
     constructor(scene, materials, fire, player, audio, options) {
         this.scene = scene;
         this.materials = materials;
@@ -59,26 +59,36 @@ export class PlushEnemy {
         this.health = BEHAVIOR[this.kind].health;
         this.onCue = options.onCue;
         this.activationDistance = options.activationDistance ?? 11;
+        this.director = options.director ?? new HuntDirector();
+        this.soloDirector = !options.director;
         this.state = options.dormant === false ? "watching" : "dormant";
         this.initialState = this.state;
         this.spawnPosition = options.position.clone();
-        const scale = options.scale ?? 1;
+        this.scale = options.scale ?? 1;
+        this.seed = (options.variant ?? 0) * 1.7 + options.position.x * 0.31;
         this.root = new TransformNode(options.name, scene);
         this.root.position.copyFrom(options.position);
-        this.root.scaling.setAll(scale);
-        this.buildModel(options.name, options.variant ?? 0);
-        addContactShadow(this.root, scale * 1.7, scale * 1.3, options.position.y);
+        this.root.scaling.setAll(this.scale);
+        this.model = buildPlushModel(options.name, this.kind, options.variant ?? 0, scene, materials, this.root);
+        this.parts = this.model.parts;
+        this.body = this.model.body;
+        this.head = this.model.head;
+        this.stuffing = this.model.stuffing;
         this.stuffing.setEnabled(false);
-        this.parts.forEach((part) => {
+        for (const part of this.parts) {
             part.checkCollisions = false;
             part.isPickable = true;
-        });
+        }
+        this.applyPose(1);
+        addContactShadow(this.root, this.scale * 1.7, this.scale * 1.3, options.position.y);
+        this.rig = new FigureRig(this.root, materials);
+        this.director.join(this);
         fire.register(this.body, {
             health: 46,
             spreadRadius: 2.1,
             onIgnite: () => {
                 if (this.state !== "dead") {
-                    this.cancelAttack("burning");
+                    this.changeState("burning");
                     this.audio.plushCry();
                 }
             },
@@ -86,309 +96,144 @@ export class PlushEnemy {
                 this.health -= damage * 0.5;
                 this.stuffing.setEnabled(true);
             },
-            onDestroyed: () => this.kill()
+            onDestroyed: () => this.kill(true)
         });
     }
-    buildModel(name, variant) {
-        const { scene, materials } = this;
-        const watcher = this.kind === "watcher";
-        const bruiser = this.kind === "bruiser";
-        const crawler = this.kind === "crawler";
-        const fabric = bruiser ? materials.solid("costurado-canvas", new Color3(0.39, 0.205, 0.145), 0.96)
-            : watcher ? materials.solid("vigia-velvet", new Color3(0.15, 0.19, 0.22), 0.92) : materials.get("plush", variant);
-        const shell = watcher ? materials.solid("vigia-porcelain", new Color3(0.68, 0.64, 0.53), 0.59) : fabric;
-        const socket = materials.solid("plush-recess", new Color3(0.027, 0.012, 0.016), 0.94);
-        const thread = materials.solid("plush-frayed-thread", new Color3(0.65, 0.54, 0.39), 0.9);
-        const glint = watcher ? materials.emissive("vigia-ivory-pin", new Color3(0.94, 0.66, 0.34), 0.48)
-            : materials.emissive("plush-ember-pin", new Color3(0.9, 0.2, 0.07), 0.42);
-        const body = sculpt(`${name}-body`, scene, [
-            [-0.48, 0, 0], [-0.37, 0.29, 0.22], [-0.1, 0.38, 0.31],
-            [0.14, bruiser ? 0.43 : watcher ? 0.29 : 0.37, 0.29, 0.04],
-            [0.36, bruiser ? 0.4 : watcher ? 0.23 : 0.32, 0.2, -0.04], [0.42, 0, 0]
-        ]);
-        this.body = fittedMesh(body, this.root, fabric, 0, watcher ? 0.62 : crawler ? 0.46 : 0.56, 0);
-        this.body.scaling.set(bruiser ? 1.53 : watcher ? 0.71 : 1, crawler ? 0.76 : watcher ? 1.13 : 1, crawler ? 1.40 : 1);
-        const head = sculpt(`${name}-head`, scene, [
-            [-0.29, 0, 0], [-0.24, 0.21, 0.2, 0.04, -0.06], [-0.1, 0.31, 0.28, 0.03, -0.025],
-            [0.11, 0.34, 0.27, -0.02], [0.23, 0.25, 0.21, -0.04], [0.3, 0, 0, -0.06]
-        ]);
-        this.head = fittedMesh(head, this.root, shell, watcher ? -0.05 : 0.035, watcher ? 1.25 : crawler ? 0.89 : 1.1, crawler ? -0.27 : bruiser ? -0.06 : -0.11);
-        this.head.scaling.set(bruiser ? 0.89 : watcher ? 0.87 : 1.08, watcher ? 1.25 : crawler ? 0.76 : 0.89, 1);
-        this.torsoRestY = this.body.position.y;
-        this.headRestY = this.head.position.y;
-        const limbs = [];
-        const hinges = [];
-        const ears = [];
-        const cavities = [];
-        const marks = [];
-        for (const side of [-1, 1]) {
-            const ear = taperedLimb("ear", scene, side < 0 ? (watcher ? 0.72 : crawler ? 0.46 : 0.39) : bruiser ? 0.14 : 0.31, watcher ? 0.062 : 0.13, 6);
-            ear.position.set(side * 0.22, side < 0 ? (watcher ? 0.45 : 0.36) : 0.26, 0.03);
-            ear.rotation.set(side < 0 ? -0.19 : 0.44, 0, side * (watcher ? (side < 0 ? -0.20 : -0.66) : crawler ? -1.01 : -0.65));
-            if (watcher && side > 0) ear.scaling.set(0.75, 0.79, 0.8);
-            if (crawler && side > 0) ear.rotation.y = 0.42;
-            ears.push(ear);
-            const armLength = bruiser ? (side < 0 ? 1.08 : 0.74) : watcher ? 0.88 : (side < 0 ? 0.94 : 0.67);
-            const arm = taperedLimb("arm", scene, armLength, bruiser ? (side < 0 ? 0.26 : 0.19) : watcher ? 0.072 : 0.12, 7);
-            arm.position.set(side * (bruiser ? 0.55 : watcher ? 0.28 : 0.39), bruiser ? 0.56 : watcher ? 0.55 : 0.34, side < 0 ? -0.23 : -0.38);
-            arm.rotation.set(watcher ? 0.02 : crawler ? (side < 0 ? 1.18 : 0.74) : 0.64, 0, side * (watcher ? 0.15 : 0.63));
-            const footLength = bruiser ? 0.66 : watcher ? 0.58 : 0.41;
-            const foot = taperedLimb("foot", scene, footLength, bruiser ? 0.21 : watcher ? 0.082 : 0.14, 7);
-            foot.position.set(side * (bruiser ? 0.3 : 0.23), watcher ? 0.29 : 0.24, crawler ? 0.26 : 0.12);
-            foot.rotation.set(watcher ? -0.05 : -0.51, 0, side * (watcher ? 0.10 : 0.28));
-            for (const [piece, length, forelimb] of [[arm, armLength, true], [foot, footLength, false]]) {
-                const top = length * 0.40;
-                hinges.push({
-                    count: piece.getTotalVertices(), side, forelimb,
-                    x: piece.position.x - Math.sin(piece.rotation.z) * Math.cos(piece.rotation.x) * top,
-                    y: piece.position.y + Math.cos(piece.rotation.z) * Math.cos(piece.rotation.x) * top,
-                    z: piece.position.z + Math.sin(piece.rotation.x) * top
-                });
-                limbs.push(piece);
-            }
-            const hollow = MeshBuilder.CreateSphere("socket", { diameter: side > 0 && watcher ? 0.24 : 0.185, segments: 7 }, scene);
-            hollow.position.set(side * 0.132, side < 0 ? 0.081 : 0.039, -0.245);
-            hollow.scaling.set(1, side > 0 ? 1.22 : 0.78, 0.48);
-            hollow.rotation.z = side * 0.23;
-            cavities.push(hollow);
-        }
-        const mouth = MeshBuilder.CreateSphere("split-mouth", { diameter: 0.42, segments: 7 }, scene);
-        mouth.position.set(0.046, -0.153, -0.253);
-        mouth.scaling.set(crawler ? 1.12 : 1, bruiser ? 0.51 : watcher ? 0.23 : 0.43, 0.31);
-        mouth.rotation.z = crawler ? -0.18 : watcher ? 0.09 : 0.14;
-        cavities.push(mouth);
-        const addMark = (set, label, width, height, x, y, z, tilt) => {
-            const mark = MeshBuilder.CreateBox(label, { width, height, depth: 0.026 }, scene);
-            mark.position.set(x, y, z);
-            mark.rotation.z = tilt;
-            set.push(mark);
-        };
-        if (crawler) {
-            addMark(cavities, "crawler-open-cheek-seam", 0.177, 0.048, -0.162, -0.103, -0.244, 0.7);
-            addMark(cavities, "crawler-open-left-brow", 0.094, 0.036, -0.17, 0.139, -0.225, -0.52);
-        } else if (bruiser) {
-            addMark(cavities, "costurado-brow-scar", 0.174, 0.05, -0.10, 0.152, -0.242, -0.36);
-            for (const [x,y,t] of [[-0.165,0.144,0.5],[-0.105,0.135,0.65],[-0.047,0.119,0.55]]) {
-                addMark(marks, "costurado-brow-staple", 0.021, 0.077, x, y, -0.268, t);
-            }
-        } else {
-            addMark(cavities, "vigia-crooked-mask-lip", 0.14, 0.028, -0.108, -0.103, -0.255, -0.39);
-            addMark(marks, "vigia-short-mask-motif", 0.07, 0.029, 0.112, -0.053, -0.274, 0.27);
-            addMark(marks, "vigia-short-mask-motif", 0.043, 0.024, 0.153, -0.026, -0.255, 0.39);
-        }
-        const damagedFace = joinDetails(`${name}-face-cavities`, cavities, this.head, socket);
-        const eye = fittedMesh(MeshBuilder.CreatePolyhedron(`${name}-remaining-button`, { type: 1, size: watcher ? 0.064 : 0.044 }, scene),
-            this.head, glint, watcher ? 0.125 : -0.134, watcher ? 0.04 : 0.08, -0.29);
-        eye.scaling.z = 0.46;
-        this.eyeSignal = eye;
-        const stitches = marks;
-        for (let index = 0; index < 5; index += 1) {
-            const stitch = MeshBuilder.CreateBox("thread", { width: 0.024, height: 0.1 + index % 2 * 0.03, depth: 0.021 }, scene);
-            stitch.position.set(-0.1 + index * 0.068, -0.163 + index * 0.008, -0.323 + Math.abs(index - 2) * 0.008);
-            stitch.rotation.z = index % 2 ? 0.29 : -0.34;
-            stitches.push(stitch);
-        }
-        if (crawler) {
-            // A split cheek and skewed cross-stitches share the existing face batches.
-            for (const [x, y, tilt] of [[-0.20, -0.11, -0.57], [-0.23, -0.056, 0.43], [-0.24, -0.005, -0.52]]) {
-                const repair = MeshBuilder.CreateBox("crawler-cheek-repair", { width: 0.085, height: 0.025, depth: 0.025 }, scene);
-                repair.position.set(x, y, -0.218);
-                repair.rotation.z = tilt;
-                stitches.push(repair);
-            }
-        }
-        if (bruiser) {
-            const tornHem = [];
-            for (let index = 0; index < 7; index += 1) {
-                const stitch = MeshBuilder.CreateBox("costurado-repair-thread", { width: 0.105, height: 0.027, depth: 0.022 }, scene);
-                stitch.position.set(-0.18 + index * 0.063, 0.25 - index * 0.067, -0.273 - Math.sin(index * Math.PI / 7) * 0.052);
-                stitch.rotation.z = index % 2 ? -0.16 : 0.39;
-                tornHem.push(stitch);
-            }
-            for (const [x,y,t] of [[0.17,0.16,-0.42],[0.24,0.104,-0.44],[0.31,0.056,-0.34]]) {
-                addMark(tornHem, "costurado-pad-staple", 0.076, 0.025, x, y, -0.277, t);
-            }
-            this.parts.push(joinDetails(`${name}-torso-stitches`, tornHem, this.body, thread));
-        }
-        if (watcher) {
-            const cracks = [];
-            for (const [x, y, length, tilt] of [
-                [-0.125, 0.18, 0.14, 0.82], [-0.18, 0.142, 0.09, -0.65], [0.052, 0.14, 0.13, 0.72],
-                [0.09, 0.198, 0.088, -0.46], [0.148, 0.205, 0.10, 1.31]
-            ]) {
-                const crack = MeshBuilder.CreateBox("vigia-porcelain-crack", { width: 0.02, height: length, depth: 0.038 }, scene);
-                crack.position.set(x, y, -0.244);
-                crack.rotation.z = tilt;
-                cracks.push(crack);
-            }
-            this.parts.push(joinDetails(`${name}-porcelain-cracks`, cracks, this.head, socket));
-        }
-        this.stuffing = fittedMesh(sculpt(`${name}-stuffing`, scene, [
-            [-0.11, 0, 0], [-0.06, 0.16, 0.10], [0.045, 0.19, 0.085, 0.02], [0.09, 0, 0, 0.08]
-        ], 7), this.body, thread, 0.25, -0.03, -0.275);
-        const limbMesh = joinDetails(`${name}-limbs`, limbs, this.root, fabric);
-        this.prepareLimbBatch(limbMesh, hinges);
-        this.parts.push(this.body, this.head, damagedFace, eye,
-            joinDetails(`${name}-torn-ears`, ears, this.head, fabric),
-            limbMesh,
-            joinDetails(`${name}-face-stitches`, stitches, this.head, thread));
+
+    get grid() {
+        return navigationFor(this.scene, this.player);
     }
-    // One mutable batch preserves the original limb draw count. Each segment of
-    // the merged geometry is rotated around its own planted shoulder or hip.
-    prepareLimbBatch(mesh, hinges) {
-        const positions = mesh.getVerticesData("position");
-        const normals = mesh.getVerticesData("normal");
-        if (!positions || !normals || hinges.reduce((sum, hinge) => sum + hinge.count * 3, 0) !== positions.length) return;
-        const base = Float32Array.from(positions);
-        const baseNormals = Float32Array.from(normals);
-        const work = Float32Array.from(base);
-        const workNormals = Float32Array.from(baseNormals);
-        mesh.setVerticesData("position", work, true);
-        mesh.setVerticesData("normal", workNormals, true);
-        this.limbBatch = { mesh, hinges, base, baseNormals, work, workNormals, lastPose: [NaN, NaN, NaN] };
-    }
-    poseLimbs(mode, phase = 0, amount = 0) {
-        const batch = this.limbBatch;
-        if (!batch) return;
-        const { mesh, hinges, base, baseNormals, work, workNormals, lastPose } = batch;
-        if (lastPose[0] === mode && lastPose[1] === phase && lastPose[2] === amount) return;
-        lastPose[0] = mode;
-        lastPose[1] = phase;
-        lastPose[2] = amount;
-        const crawler = this.kind === "crawler";
-        const watcher = this.kind === "watcher";
-        let index = 0;
-        for (const { side, forelimb, x, y, z, count } of hinges) {
-            let pitch = 0, splay = 0, lift = 0, reach = 0;
-            if (mode === "gait") {
-                const wave = Math.sin(phase + (side > 0 ? Math.PI : 0) + (forelimb ? 0 : Math.PI));
-                const swing = Math.max(0, Math.cos(phase + (side > 0 ? Math.PI : 0) + (forelimb ? 0 : Math.PI)));
-                pitch = wave * amount * (crawler && forelimb ? 0.38 : watcher ? 0.57 : 0.36);
-                lift = swing * amount * (crawler ? 0.066 : watcher ? 0.12 : 0.087);
-                reach = (crawler && forelimb ? 0.073 : 0.042) * wave * amount;
-                splay = side * swing * (crawler ? 0.095 : 0.054) * amount;
-            } else if (mode === "wind") {
-                const lead = side < 0;
-                pitch = amount * (forelimb ? (watcher ? (lead ? -0.22 : 0.6) : lead ? 0.78 : 0.36) : -0.21);
-                splay = side * amount * (forelimb ? (watcher ? 0.135 : 0.27) : 0.12);
-                reach = amount * (forelimb ? (crawler && !lead ? -0.034 : 0.07) : -0.045);
-            } else if (mode === "lunge") {
-                const lead = side < 0;
-                pitch = amount * (forelimb ? (lead ? -0.71 : watcher ? -0.43 : -0.31) : 0.48);
-                reach = amount * (forelimb ? (lead ? -0.21 : -0.11) : 0.072);
-                lift = amount * (forelimb ? 0.049 : 0.1);
-                splay = side * amount * (watcher ? 0.095 : 0.16);
-            } else if (mode === "land") {
-                pitch = amount * (forelimb ? -0.25 : 0.28);
-                splay = side * amount * (forelimb ? 0.22 : 0.10);
-            } else if (mode === "flinch") {
-                pitch = Math.sin(phase + side) * amount * 0.4;
-                splay = side * amount * 0.13;
-            }
-            const cx = Math.cos(pitch), sx = Math.sin(pitch);
-            const cz = Math.cos(splay), sz = Math.sin(splay);
-            const limit = index + count * 3;
-            for (; index < limit; index += 3) {
-                const a = base[index] - x, b = base[index + 1] - y, c = base[index + 2] - z;
-                const h = b * cx - c * sx;
-                work[index] = x + a * cz - h * sz;
-                work[index + 1] = y + a * sz + h * cz + lift;
-                work[index + 2] = z + b * sx + c * cx + reach;
-                const nx = baseNormals[index], ny = baseNormals[index + 1], nz = baseNormals[index + 2];
-                const nh = ny * cx - nz * sx;
-                workNormals[index] = nx * cz - nh * sz;
-                workNormals[index + 1] = nx * sz + nh * cz;
-                workNormals[index + 2] = ny * sx + nz * cx;
-            }
+
+    // ------------------------------------------------------------ pose
+    // Cada pata tem seu momento no ciclo. Quadrúpede: diagonais juntas. Bípede: alternadas.
+    applyPose(blend = 1) {
+        const { model, pose, kind } = this;
+        const { build, frame, chest, neck, head, eye, ears, arms, legs } = model;
+        const crawler = kind === "crawler", watcher = kind === "watcher", bruiser = kind === "bruiser";
+        const { stride, wind, launch, land, flinch, tilt, sag } = pose;
+        const breath = Math.sin(this.clock * (bruiser ? 1.5 : 2.2) + this.seed);
+        const phase = this.cycle;
+        const bob = Math.cos(phase * Math.PI * 4) * stride;
+        const plant = ease(wind / 0.42), load = ease((wind - 0.25) / 0.75);
+        const drop = plant * (crawler ? 0.13 : watcher ? 0.10 : 0.12) + land * (watcher ? 0.12 : 0.15) + sag;
+
+        frame.position.set(0, launch * 0.05, load * (bruiser ? 0.26 : 0.17) - launch * 0.12);
+        frame.rotation.set(
+            (crawler ? load * 0.24 - launch * 0.30 : bruiser ? load * 0.10 - launch * 0.26 : -load * 0.05 - launch * 0.32) + land * 0.12,
+            Math.sin(phase * Math.PI * 2) * stride * (watcher ? 0.10 : 0.07),
+            Math.sin(phase * Math.PI * 2) * stride * (bruiser ? 0.075 : 0.045) + Math.sin(this.clock * 31) * flinch * 0.14 + (bruiser ? -load * 0.12 : 0));
+        chest.position.set(build.chest[0], build.chest[1] - drop + bob * 0.014 + breath * 0.004, build.chest[2]);
+        chest.rotation.set(build.lean - (watcher ? stride * 0.16 : 0) - (bruiser ? plant * 0.18 : 0), 0, Math.sin(phase * Math.PI * 2) * stride * -0.05);
+        chest.scaling.setAll(1 + breath * 0.011 + load * 0.03);
+
+        neck.position.set(build.neck[0], build.neck[1] - drop * 0.86 + bob * 0.02, build.neck[2] + (watcher ? -stride * 0.06 : 0) + load * 0.07 - launch * 0.08);
+        const nod = watcher ? -0.03 : crawler ? 0.10 : 0.05;
+        neck.rotation.set(nod - load * (watcher ? -0.10 : 0.30) + launch * 0.18 + land * 0.22 + breath * 0.012, this.lookYaw,
+            tilt + Math.sin(phase * Math.PI * 2) * stride * 0.06 + load * (watcher ? 0.34 : -0.14) + Math.sin(this.clock * 23) * flinch * 0.22);
+        head.position.y = watcher ? 0.19 : 0.13;
+        eye.scaling.setAll(1 + load * 0.38 + (this.awareness > 0.4 ? 0.08 : 0));
+        for (const { pivot, rest, side } of ears) {
+            const flap = Math.sin(phase * Math.PI * 4 + side) * stride * 0.13 + breath * 0.02;
+            pivot.rotation.set(rest.x + plant * 0.42 - launch * 0.55 + flap, rest.y, rest.z + side * (flap * 0.6 - plant * 0.16));
         }
-        mesh.updateVerticesData("position", work, true);
-        mesh.updateVerticesData("normal", workNormals);
-        const weight = mode === "wind" ? amount * 0.1 : mode === "land" ? amount * 0.08 : 0;
-        this.body.position.y = this.torsoRestY - weight;
-        this.head.position.y = this.headRestY - weight * 0.75;
+
+        const reachOf = (offset) => stepCycle(phase + offset);
+        arms.forEach((arm, index) => {
+            const side = index ? 1 : -1, lead = index === 0;
+            const { x, y, z } = arm.rest;
+            let tx = x, ty = y, tz = z;
+            if (watcher) {
+                // Braços compridos balançam contra as pernas e sobem para agarrar.
+                const swing = Math.sin((phase + (lead ? 0 : 0.5)) * Math.PI * 2) * stride;
+                ty += Math.abs(swing) * 0.05 + breath * 0.004;
+                tz += swing * 0.24;
+                tx += side * (-0.02 * stride);
+                const raise = Math.max(load, launch);
+                tx += side * (raise * (lead ? 0.03 : 0.09) - launch * 0.12);
+                ty += raise * (lead ? 1.02 : 0.80);
+                tz += -raise * (lead ? 0.34 : 0.46) - launch * 0.22;
+            }
+            else {
+                const { reach, lift } = reachOf(lead ? 0 : 0.5);
+                tz -= reach * build.stride * stride;
+                ty += lift * build.lift * stride;
+                tx += side * lift * 0.02 * stride;
+                if (crawler) {
+                    tz += load * 0.10 - launch * 0.30;
+                    ty += launch * 0.36 + (lead ? load * 0.05 : 0);
+                    tx += side * (land * 0.09 + load * 0.05 - launch * 0.06);
+                }
+                else if (lead) {
+                    // O punho grande recua e sobe antes de varrer à frente.
+                    ty += load * 0.72 + launch * 0.42;
+                    tz += load * 0.62 - launch * 0.46;
+                    tx += side * load * 0.10 + launch * 0.18;
+                }
+                else {
+                    tz -= load * 0.10 + launch * 0.18;
+                    ty += launch * 0.10;
+                }
+            }
+            ty += Math.abs(Math.sin(this.clock * 17 + index)) * flinch * 0.16;
+            arm.reach(tx, ty, tz, blend);
+        });
+        legs.forEach((leg, index) => {
+            const { reach, lift } = reachOf(watcher || bruiser ? (index ? 0 : 0.5) : (index ? 0 : 0.5) + 0.08);
+            const { x, y, z } = leg.rest;
+            leg.reach(x * (1 + land * 0.18), y + lift * build.lift * stride + launch * (watcher ? 0.10 : 0.16),
+                z - reach * build.stride * stride + launch * (crawler ? 0.24 : 0.16), blend);
+        });
     }
-    applyAttackTell(progress) {
-        const t = Math.min(1, Math.max(0, progress));
-        const plant = Math.min(1, t / 0.42);
-        const cock = Math.max(0, (t - 0.28) / 0.72);
-        const load = cock * cock * (3 - 2 * cock);
-        const watcher = this.kind === "watcher";
-        const bruiser = this.kind === "bruiser";
-        this.root.rotation.x = plant * (bruiser ? 0.37 : watcher ? 0.11 : 0.29);
-        this.root.rotation.z = load * (bruiser ? -0.17 : watcher ? 0.04 : -0.09);
-        this.head.rotation.x = plant * (watcher ? -0.21 : 0.18);
-        this.head.rotation.y = load * (watcher ? -0.26 : bruiser ? 0.22 : -0.12);
-        this.head.rotation.z = load * (watcher ? 0.31 : -0.16);
-        this.eyeSignal.scaling.x = this.eyeSignal.scaling.y = 1 + load * (watcher ? 0.19 : 0.29);
-        this.poseLimbs("wind", 0, 0.32 * plant + 0.68 * load);
-    }
-    applyAttackLaunch(extension) {
-        this.root.rotation.z = extension * (this.kind === "bruiser" ? 0.16 : -0.10);
-        this.head.rotation.x = -extension * 0.16;
-        this.poseLimbs("lunge", 0, extension);
-    }
+
     posePreview(time, clip) {
         const behavior = BEHAVIOR[this.kind];
-        const cycle = time % 3.3;
-        const wind = clip === "Preparar e investir" && cycle < 1.25 ? cycle / 1.25 : 0;
-        const launch = clip === "Preparar e investir" && cycle >= 1.25 && cycle < 1.97
-            ? Math.sin((cycle - 1.25) / 0.72 * Math.PI) : 0;
-        const land = clip === "Preparar e investir" && cycle >= 1.97 && cycle < 2.6
-            ? 1 - (cycle - 1.97) / 0.63 : 0;
+        const cycle = time % 3.3, attack = clip === "Preparar e investir";
+        const pose = this.pose;
+        this.clock = time;
         const approach = clip === "Aproximação";
-        const phase = time * (this.kind === "bruiser" ? 5.8 : this.kind === "watcher" ? 7.8 : 8.6);
-        this.root.position.y = launch * behavior.arc;
-        this.root.rotation.x = wind * 0.26 - launch * 0.11;
-        this.root.rotation.z = approach ? Math.sin(phase * 0.5) * 0.06 : 0;
-        this.head.rotation.x = 0;
-        this.head.rotation.y = 0;
-        this.head.rotation.z = Math.sin(time * 2.7) * (approach ? 0.07 : 0.03) - wind * 0.19;
-        this.eyeSignal.scaling.x = this.eyeSignal.scaling.y = 1 + wind * 0.33;
+        const { stride } = this.model.build;
+        this.cycle = approach ? time * behavior.run * cyclePerMeter(stride) * 0.62 : 0;
+        pose.stride = approach ? 1 : 0;
+        pose.wind = attack && cycle < 1.25 ? cycle / 1.25 : 0;
+        pose.launch = attack && cycle >= 1.25 && cycle < 1.97 ? Math.sin((cycle - 1.25) / 0.72 * Math.PI) : 0;
+        pose.land = attack && cycle >= 1.97 && cycle < 2.6 ? 1 - (cycle - 1.97) / 0.63 : 0;
+        pose.flinch = clip === "Rasgo exposto" ? 0.35 + 0.25 * Math.sin(time * 1.4) : 0;
+        pose.sag = clip === "Rasgo exposto" ? 0.06 : 0;
+        pose.tilt = Math.sin(time * 1.1) * (approach ? 0.05 : 0.11);
+        this.lookYaw = Math.sin(time * 0.7) * (approach ? 0.08 : 0.2);
+        this.root.position.y = pose.launch * behavior.arc;
         this.stuffing.setEnabled(clip === "Rasgo exposto");
-        if (wind > 0) this.applyAttackTell(wind);
-        else if (launch > 0) this.applyAttackLaunch(launch);
-        else if (land > 0) this.poseLimbs("land", 0, land);
-        else this.poseLimbs(approach ? "gait" : "idle", approach ? phase : 0, approach ? 1 : 0);
+        this.applyPose(1);
     }
-    animateTravel(move, stride = 1) {
-        if (move.lengthSquared() > .000001) {
-            const origin = this.root.position.add(new Vector3(0, .72, 0));
-            const heading = steerAround(this, move.clone().normalize(),
-                candidate => !this.pickCollider(origin, candidate, .86)?.hit);
-            move = heading.scale(move.length());
-        }
-        const x = this.root.position.x, z = this.root.position.z;
-        const moved = this.moveSafely(move);
-        const travel = Math.hypot(this.root.position.x - x, this.root.position.z - z);
-        this.gaitTravel += travel * (this.kind === "bruiser" ? 5.3 : this.kind === "watcher" ? 7.6 : 8.3);
-        this.poseLimbs("gait", this.gaitTravel, moved ? stride : 0);
-        return moved;
-    }
+
+    // ------------------------------------------------------------ vida
     containsMesh(mesh) {
-        let current = mesh;
-        while (current) {
-            if (current === this.root)
-                return true;
-            current = current.parent ?? null;
-        }
-        return false;
+        return mesh === this.root || Boolean(mesh?.isDescendantOf?.(this.root));
     }
+
     takeDamage(amount, impulseDirection) {
         if (this.state === "dead" || amount <= 0)
             return false;
-        this.health = Math.max(0, this.health - amount);
+        // Atordoado, o Costurado abre as costuras do peito.
+        const exposed = this.state === "stunned" ? 1.7 : this.state === "recovering" ? 1.2 : 1;
+        this.health = Math.max(0, this.health - amount * exposed);
+        this.awareness = 1;
+        this.lastSeen = this.player.collider.position.clone();
+        this.sightMemory = 6;
         if (impulseDirection) {
             const push = impulseDirection.clone();
             push.y = 0;
             if (push.lengthSquared() > 0.001)
-                this.moveSafely(push.normalize().scale(0.45));
+                this.moveSafely(push.normalize().scale(this.kind === "bruiser" ? 0.2 : 0.5));
         }
-        this.cancelAttack(this.health <= 0 ? "dead" : "retreating");
+        this.pose.flinch = 1;
+        if (this.health < BEHAVIOR[this.kind].health * 0.55) this.stuffing.setEnabled(true);
         this.audio.plushCry();
-        if (this.health <= 0)
-            this.kill();
+        if (this.health <= 0) this.kill();
+        else if (this.kind !== "bruiser" || amount > 45 || this.state === "stunned") this.changeState("retreating");
         return true;
     }
+
     repelFrom(position, strength = 1) {
         if (this.state === "dead")
             return;
@@ -396,11 +241,13 @@ export class PlushEnemy {
         away.y = 0;
         if (away.lengthSquared() > 0.001)
             this.moveSafely(away.normalize().scale(Math.max(0.15, strength) * 0.52));
-        this.cancelAttack("retreating");
+        this.changeState("retreating");
     }
+
     isDead() {
         return this.state === "dead";
     }
+
     resetForPlayerRespawn() {
         if (this.state === "dead") {
             this.root.setEnabled(false);
@@ -408,240 +255,83 @@ export class PlushEnemy {
         }
         this.root.position.copyFrom(this.spawnPosition);
         this.root.rotation.set(0, 0, 0);
-        this.gaitTravel = 0;
-        this.poseLimbs("idle");
-        this.state = this.initialState;
-        this.stateTimer = 0;
+        this.changeState(this.initialState);
+        this.walker.reset();
         this.attackCooldown = 1.5;
-        this.attackDirection = null;
-        this.visibilityTimer = 0;
         this.lastObserved = false;
-        this.lastSeen = null;
-        this.sightMemory = this.sightClock = this.returnBlocked = this.rearmDelay = this.pursuitTime = 0;
-        this.eyeSignal.scaling.x = this.eyeSignal.scaling.y = 1;
+        this.lastSeen = this.searchPoint = null;
+        this.awareness = this.fear = this.pace = this.cycle = this.lookYaw = 0;
+        this.visibilityTimer = this.sightMemory = this.sightClock = this.returnBlocked = this.rearmDelay = 0;
+        for (const key of Object.keys(this.pose)) this.pose[key] = 0;
+        this.applyPose(1);
     }
+
     activate() {
         if (this.state === "dormant") {
-            this.state = "watching";
-            this.stateTimer = 0;
+            this.awareness = 1;
+            this.changeState("watching");
         }
     }
+
     reveal() {
         this.activate();
-        this.root.rotation.z = (Math.random() - 0.5) * 0.16;
+        this.pose.tilt = (Math.random() - 0.5) * 0.5;
     }
+
     getPosition() {
-        return this.root.getAbsolutePosition();
+        return this.root.position;
     }
+
     dispose() {
+        this.director.leave(this);
+        this.rig.dispose();
         this.parts.forEach((part) => part.dispose());
         this.stuffing.dispose();
         this.root.dispose();
     }
-    update(deltaSeconds) {
-      if (deltaSeconds <= 0) return;
-      if (this.state === "dead") {
-        this.deathTimer += deltaSeconds;
-        if (this.deathTimer > 1.35 && this.root.isEnabled()) this.root.setEnabled(false);
-        return;
-      }
-      const position = this.getPosition();
-      const distance = Vector3.Distance(position, this.player.collider.position);
-      this.lastKnownDistance = distance;
-      this.attackCooldown = Math.max(0, this.attackCooldown - deltaSeconds);
-      this.rearmDelay = Math.max(0, this.rearmDelay - deltaSeconds);
-      this.sightMemory = Math.max(0, this.sightMemory - deltaSeconds);
-      this.sightClock -= deltaSeconds;
-      if (distance > 28 && this.state !== "burning" && this.state !== "dormant" && this.state !== "returning")
-        this.cancelAttack("returning");
-      if (distance > 28 && this.state === "dormant") return;
-      this.updateTimer += deltaSeconds;
-      this.stateTimer += deltaSeconds;
-      this.visibilityTimer = Math.max(0, (this.visibilityTimer || 0) - deltaSeconds);
-      const updateInterval = distance > 14 ? 0.18 : distance > 6 ? (this.state === "dormant" ? 0.1 : 0.065) : 0;
-      if (this.updateTimer < updateInterval) return;
-      const step = Math.min(0.18, this.updateTimer);
-      this.updateTimer = 0;
 
-      if (this.state === "returning") {
-        this.returnHome(position, distance, step);
-        return;
-      }
-      const playerPosition = this.player.collider.position;
-      const withinTerritory = Vector3.DistanceSquared(playerPosition, this.spawnPosition) < 23 ** 2
-        && Vector3.DistanceSquared(position, this.spawnPosition) < 18 ** 2;
-      const canSense = withinTerritory && distance < (this.state === "dormant" ? this.activationDistance : 19)
-        && Math.abs(playerPosition.y - position.y) < 2;
-      if (this.sightClock <= 0) {
-        this.sightClock = 0.22;
-        if (canSense && this.lineClearToPlayer(position)) {
-          this.lastSeen = playerPosition.clone();
-          this.sightMemory = 2.6;
+    kill(burned = false) {
+        if (this.state === "dead" && this.deathTimer > 0)
+            return;
+        this.changeState("dead");
+        this.director.leave(this);
+        this.deathTimer = 0.001;
+        this.stuffing.setEnabled(true);
+        for (const part of this.parts) {
+            part.isPickable = false;
+            if (burned) part.material = this.materials.get("burned", 0);
         }
-      }
-      if (this.state === "dormant") {
-        if (this.rearmDelay === 0 && canSense && this.sightMemory > 0
-            && (!this.inView(position, 0.75) || distance < 4.2))
-          this.activate();
-        return;
-      }
-      const committed = this.state === "winding" || this.state === "lunging";
-      this.pursuitTime += step;
-      if (this.state !== "burning" && (!withinTerritory || (!committed && (this.sightMemory <= 0 || this.pursuitTime >= 22)))) {
-        this.cancelAttack("returning");
-        return;
-      }
-
-      if (this.state !== "burning" && this.state !== "retreating" && this.fire.isFireNear(position, 2.4)) {
-        this.cancelAttack("retreating");
-        this.audio.plushCry();
-      }
-
-      if (this.kind === "watcher" && (this.state === "watching" || this.state === "crawling" || this.state === "winding" || this.state === "lunging")) {
-        if (this.visibilityTimer <= 0) {
-          this.visibilityTimer = 0.12;
-          this.lastObserved = this.inView(position, 0.67) && this.canBeReachedFrom(this.player.camera.globalPosition);
-        }
-        if (this.lastObserved) {
-          if (!this.controlCueShown && distance < 8) {
-            this.controlCueShown = true;
-            this.onCue?.("o Vigia para assim que você o encara");
-          }
-          if (this.state === "winding" || this.state === "lunging") this.cancelAttack("watching", true);
-          this.stateTimer = 0;
-          return;
-        }
-      }
-
-      const toPlayer = (this.lastSeen ?? playerPosition).subtract(position);
-      toPlayer.y = 0;
-      const direction = toPlayer.lengthSquared() > 0.001 ? toPlayer.normalize() : Vector3.Zero();
-      const moveDirection = this.attackDirection ?? direction;
-      const facing = Math.atan2(moveDirection.x, moveDirection.z) + Math.PI;
-      this.root.rotation.y += this.shortestAngle(this.root.rotation.y, facing) * Math.min(1, step * 5);
-      this.head.rotation.y = Math.sin(this.stateTimer * 1.7) * 0.12;
-      const behavior = BEHAVIOR[this.kind ?? "crawler"];
-      const floor = this.spawnPosition?.y ?? 0;
-
-      if (this.state === "watching") {
-        this.root.rotation.x *= Math.max(0, 1 - step * 8);
-        this.head.rotation.x *= Math.max(0, 1 - step * 8);
-        this.eyeSignal.scaling.x += (1 - this.eyeSignal.scaling.x) * Math.min(1, step * 8);
-        this.eyeSignal.scaling.y = this.eyeSignal.scaling.x;
-        this.poseLimbs("idle");
-        this.head.rotation.z = Math.sin(this.stateTimer * 2.6) * 0.08;
-        if (this.stateTimer > 0.9 || distance < 5) {
-          this.state = "crawling";
-          this.stateTimer = 0;
-        }
-      } else if (this.state === "crawling") {
-        const pace = this.attackCooldown > 0.75 ? 0.62 : 1;
-        this.animateTravel(direction.scale((distance < 3.2 ? behavior.run : behavior.walk) * pace * step), pace);
-        this.root.position.y = floor + Math.sin(this.stateTimer * 8) * 0.018;
-        this.root.rotation.z = Math.sin(this.stateTimer * 7) * 0.08;
-        if (distance < behavior.start && this.attackCooldown <= 0 && this.lineClearToPlayer(position)) {
-          this.state = "winding";
-          this.stateTimer = 0;
-          const attack = playerPosition.subtract(position);
-          attack.y = 0;
-          this.attackDirection = attack.lengthSquared() > .001 ? attack.normalize() : direction;
-          this.audio.plushCry();
-          this.onCue?.(this.kind === "bruiser" ? "o Costurado firma os pés para a investida" : "as costuras esticam antes do bote");
-        }
-      } else if (this.state === "winding") {
-        const t = Math.min(1, this.stateTimer / behavior.windup);
-        this.applyAttackTell(t);
-        if (t >= 1) {
-          this.stateTimer = 0;
-          this.state = "lunging";
-          this.root.rotation.x = 0;
-        }
-      } else if (this.state === "lunging") {
-        const moved = this.moveSafely(moveDirection.scale(step * behavior.rush));
-        const extension = Math.sin(Math.min(1, this.stateTimer / behavior.duration) * Math.PI);
-        this.root.position.y = floor + extension * behavior.arc;
-        this.applyAttackLaunch(extension);
-        const remaining = playerPosition.subtract(this.root.position);
-        remaining.y = 0;
-        if (remaining.length() < behavior.reach && this.attackCooldown <= 0
-            && (remaining.lengthSquared() < .12 || Vector3.Dot(moveDirection, remaining.normalize()) >= .32)
-            && this.lineClearToPlayer(this.root.position)) {
-            this.player.damage(behavior.damage);
-          this.attackCooldown = behavior.recovery;
-        }
-        if (this.stateTimer > behavior.duration || (!moved && this.stateTimer > 0.12)) {
-          this.cancelAttack("recovering");
-          this.attackCooldown = Math.max(this.attackCooldown, behavior.recovery);
-        }
-      } else if (this.state === "recovering") {
-        const settle = Math.min(1, this.stateTimer / (this.kind === "bruiser" ? 1.05 : 0.65));
-        this.root.rotation.x = -Math.sin(settle * Math.PI) * 0.29;
-        this.head.rotation.z = (1 - settle) * 0.21;
-        this.poseLimbs("land", 0, 1 - settle);
-        if (settle >= 1) this.cancelAttack("crawling");
-      } else if (this.state === "retreating") {
-        this.animateTravel(direction.scale(step * -2.8), 0.76);
-        if (this.stateTimer > 1.3) this.cancelAttack("crawling");
-      } else if (this.state === "burning") {
-        this.moveSafely(direction.scale(step * -1.9));
-        this.root.rotation.y += step * 3.4;
-        this.root.rotation.z = Math.sin(this.stateTimer * 13) * 0.28;
-        this.poseLimbs("flinch", this.stateTimer * 12, 0.7);
-        if (this.health <= 0) this.kill();
-      }
     }
 
-    returnHome(position, playerDistance, dt) {
-        const offset = this.spawnPosition.subtract(position);
-        offset.y = 0;
-        const distance = offset.length();
-        if (distance > 0.27) {
-            const direction = offset.scale(1 / distance);
-            const facing = Math.atan2(direction.x, direction.z) + Math.PI;
-            this.root.rotation.y += this.shortestAngle(this.root.rotation.y, facing) * Math.min(1, dt * 5);
-            const moved = this.animateTravel(direction.scale(Math.min(distance, dt * 2.2)), 0.69);
-            this.returnBlocked = moved ? 0 : this.returnBlocked + dt;
-            if (this.returnBlocked < 3.5 || playerDistance < 13)
-                return;
-            this.root.position.copyFrom(this.spawnPosition);
-        }
-        this.lastSeen = null;
-        this.sightMemory = this.returnBlocked = this.pursuitTime = 0;
-        this.rearmDelay = 2.5;
-        this.cancelAttack("dormant");
+    changeState(state) {
+        if (state !== "winding" && state !== "lunging") this.director.release(this);
+        this.state = state;
+        this.stateTimer = 0;
+        this.attackDirection = null;
+        this.root.position.y = this.spawnPosition.y;
+        this.walker.reset();
     }
 
-    cancelAttack(state, keepPose = false) {
-      this.state = state;
-      this.stateTimer = 0;
-      this.attackDirection = null;
-      this.root.position.y = this.spawnPosition?.y ?? 0;
-      if (keepPose) return;
-      this.root.rotation.x = 0;
-      this.head.rotation.x = 0;
-      if (this.eyeSignal) this.eyeSignal.scaling.x = this.eyeSignal.scaling.y = 1;
-      if (state === "dormant") this.poseLimbs("idle");
-    }
-
+    // ------------------------------------------------------------ sentidos
     inView(position, angle) {
-      const offset = position.add(new Vector3(0, 0.72, 0)).subtract(this.player.camera.globalPosition);
-      return offset.lengthSquared() <= 0.05 || Vector3.Dot(this.player.forward(), offset.normalize()) > angle;
+        const offset = position.add(new Vector3(0, 0.72 * this.scale, 0)).subtract(this.player.camera.globalPosition);
+        return offset.lengthSquared() <= 0.05 || Vector3.Dot(this.player.forward(), offset.normalize()) > angle;
     }
 
     canBeReachedFrom(origin) {
-      return this.lineIsClear(origin, this.getPosition().add(new Vector3(0, 0.72, 0)));
+        return this.lineIsClear(origin, this.getPosition().add(new Vector3(0, 0.72 * this.scale, 0)));
     }
 
     lineClearToPlayer(position) {
-      return this.lineIsClear(position.add(new Vector3(0, 0.72, 0)), this.player.collider.position.add(new Vector3(0, 0.74, 0)));
+        return this.lineIsClear(position.add(new Vector3(0, 0.72 * this.scale, 0)), this.player.collider.position.add(new Vector3(0, 0.74, 0)));
     }
 
     lineIsClear(origin, target) {
-      const diff = target.subtract(origin);
-      const distance = diff.length();
-      if (distance <= 0.06) return true;
+        const diff = target.subtract(origin);
+        const distance = diff.length();
+        if (distance <= 0.06) return true;
         const hit = this.pickCollider(origin, diff.scale(1 / distance), distance);
-      return !hit?.hit || hit.distance >= distance - 0.08;
+        return !hit?.hit || hit.distance >= distance - 0.08;
     }
 
     pickCollider(origin, direction, distance) {
@@ -649,7 +339,7 @@ export class PlushEnemy {
         let closest = null;
         for (const mesh of this.player.getCollisionMeshes()) {
             if (mesh === this.player.collider || !mesh.checkCollisions || !mesh.isEnabled()) continue;
-            const {minimumWorld, maximumWorld} = mesh.getBoundingInfo().boundingBox;
+            const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox;
             if (!ray.intersectsBoxMinMax(minimumWorld, maximumWorld) || this.containsMesh(mesh)) continue;
             const pick = mesh.hasThinInstances && mesh.thinInstanceEnablePicking
                 ? this.scene.pickWithRay(ray, part => part === mesh) : ray.intersectsMesh(mesh, false);
@@ -658,57 +348,436 @@ export class PlushEnemy {
         return closest;
     }
 
-    moveSafely(movement) {
-        const horizontal = movement.clone();
-        horizontal.y = 0;
-        if (horizontal.lengthSquared() < 0.000001)
-            return false;
-        const canMove = (delta) => {
-            const distance = delta.length();
-            if (distance < 0.0001)
-                return true;
-            const direction = delta.scale(1 / distance);
-            const side = new Vector3(-direction.z, 0, direction.x).scale(0.38);
-            const base = this.root.position.add(new Vector3(0, 0.72, 0));
-            const origins = [base, base.add(side), base.subtract(side)];
-            return origins.every((origin) => {
-                const pick = this.pickCollider(origin, direction, distance + 0.46);
-                return !pick?.hit || pick.distance > distance + 0.34;
-            });
-        };
-        if (canMove(horizontal)) {
-            this.root.position.addInPlace(horizontal);
-            return true;
+    perceive(position, distance, dt) {
+        const { player } = this;
+        const target = player.collider.position, behavior = BEHAVIOR[this.kind];
+        const sameFloor = Math.abs(target.y - position.y) < 2;
+        const moving = player.isMoving(), crouching = player.isCrouching(), sprinting = moving && player.isSprinting();
+        this.sightMemory = Math.max(0, this.sightMemory - dt);
+        this.sightClock -= dt;
+        if (this.sightClock <= 0) {
+            this.sightClock = 0.16 + (this.seed % 0.06);
+            const reach = this.state === "dormant" ? Math.min(behavior.sight, this.activationDistance) : behavior.sight * 1.3;
+            const facing = this.facingTo(target);
+            const rate = sameFloor ? sightRate({ distance, facing: this.state === "dormant" ? 1 : facing, reach, crouching, moving, torch: this.fire.torchLit }) : 0;
+            this.seesPlayer = rate > 0 && this.lineClearToPlayer(position);
+            this.seenRate = this.seesPlayer ? rate : 0;
+            this.hears = sameFloor && distance < hearingRange({ moving, sprinting, crouching });
         }
-        const axes = [new Vector3(horizontal.x, 0, 0), new Vector3(0, 0, horizontal.z)]
-            .sort((a, b) => b.lengthSquared() - a.lengthSquared());
+        const gain = this.seenRate + (this.hears ? 0.9 : 0) + (distance < 1.6 && sameFloor ? 4 : 0);
+        this.awareness = clamp01(this.awareness + (gain > 0 ? gain * dt * 1.35 : -dt * 0.10));
+        if ((this.seesPlayer && this.awareness > 0.5) || (this.hears && this.awareness > 0.7)) {
+            this.lastSeen = target.clone();
+            this.heading = player.velocity.clone();
+            this.sightMemory = 4.5;
+        }
+    }
+
+    facingTo(target) {
+        const { x, z } = this.root.position, yaw = this.root.rotation.y - Math.PI + this.lookYaw;
+        const dx = target.x - x, dz = target.z - z, length = Math.hypot(dx, dz) || 1;
+        return (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / length;
+    }
+
+    // ------------------------------------------------------------ movimento
+    turnTo(direction, dt, rate = 1) {
+        const yaw = Math.atan2(direction.x, direction.z) + Math.PI - this.root.rotation.y;
+        const delta = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+        this.root.rotation.y += delta * (1 - Math.exp(-dt * BEHAVIOR[this.kind].turn * rate));
+        return Math.abs(delta);
+    }
+
+    lookAt(target, dt) {
+        const yaw = Math.atan2(target.x - this.root.position.x, target.z - this.root.position.z) + Math.PI - this.root.rotation.y;
+        const wanted = Math.max(-0.95, Math.min(0.95, Math.atan2(Math.sin(yaw), Math.cos(yaw))));
+        this.lookYaw += (wanted - this.lookYaw) * (1 - Math.exp(-dt * 6));
+    }
+
+    // Anda até o ponto por um caminho livre, afastando-se dos companheiros. Devolve a distância andada.
+    travel(target, speed, dt, danger = null) {
+        const behavior = BEHAVIOR[this.kind], position = this.root.position;
+        const next = this.walker.next(this.grid, position, target, dt, { radius: behavior.radius, floor: this.spawnPosition.y, danger });
+        let goal = 0;
+        const direction = new Vector3();
+        if (next) {
+            direction.set(next.x - position.x, 0, next.z - position.z);
+            const left = Math.hypot(target.x - position.x, target.z - position.z);
+            if (direction.lengthSquared() > 0.0004) direction.normalize();
+            goal = speed * Math.min(1, left / 0.5);
+        }
+        const heading = direction.clone();
+        // Não invade o corpo do jogador: para a um braço de distância e dali prepara o bote.
+        const player = this.player.collider.position, px = position.x - player.x, pz = position.z - player.z;
+        const contact = Math.hypot(px, pz), space = 0.62 + behavior.radius;
+        if (contact < space && Math.abs(player.y - position.y) < 1.6) {
+            goal = Math.max(goal * 0.4, 0.5);
+            direction.addInPlaceFromFloats(px / (contact || 1) * 2.2, 0, (pz || 0.01) / (contact || 1) * 2.2);
+        }
+        for (const other of this.director.members) {
+            if (other === this || other.isDead()) continue;
+            const dx = position.x - other.root.position.x, dz = position.z - other.root.position.z, gap = Math.hypot(dx, dz);
+            const space = 1.15 * (this.scale + other.scale) / 2 + 0.35;
+            if (gap < space && gap > 0.01) direction.addInPlaceFromFloats(dx / gap * (1 - gap / space) * 1.6, 0, dz / gap * (1 - gap / space) * 1.6);
+        }
+        if (direction.lengthSquared() < 0.0004) goal = 0;
+        else {
+            direction.normalize();
+            // De perto encara o jogador, mesmo andando de lado ou recuando.
+            if (contact < 2.4 && this.state === "crawling") heading.set(-px, 0, -pz);
+            const error = this.turnTo(heading.lengthSquared() > 0.0004 ? heading : direction, dt);
+            // Curva fechada custa velocidade, o que dá peso ao corpo.
+            goal *= Math.max(0.25, 1 - Math.max(0, error - 0.4) * 0.6);
+        }
+        this.pace += (goal - this.pace) * (1 - Math.exp(-dt * 6));
+        const from = position.clone();
+        if (this.pace > 0.02) this.moveSafely(direction.scale(this.pace * dt));
+        return this.countSteps(from, dt);
+    }
+
+    countSteps(from, dt) {
+        const travelled = Math.hypot(this.root.position.x - from.x, this.root.position.z - from.z) / this.scale;
+        this.cycle += travelled * cyclePerMeter(this.model.build.stride) * (this.kind === "bruiser" ? 1 : 0.62);
+        const wanted = clamp01(travelled / Math.max(0.001, dt) / 0.8);
+        this.pose.stride += (wanted - this.pose.stride) * (1 - Math.exp(-dt * 9));
+        return travelled;
+    }
+
+    moveSafely(movement) {
+        const { grid } = this, position = this.root.position, floor = this.spawnPosition.y;
+        const here = grid.roomAt(position, floor);
+        // Junto de um obstáculo só vale o passo que aumenta a folga.
+        const step = (dx, dz) => {
+            if (Math.abs(dx) + Math.abs(dz) < 1e-6) return false;
+            const room = grid.roomAt({ x: position.x + dx, z: position.z + dz }, floor);
+            if (room < 0.30 && room <= here) return false;
+            position.x += dx;
+            position.z += dz;
+            return true;
+        };
+        const parts = Math.ceil(Math.hypot(movement.x, movement.z) / 0.2) || 1;
         let moved = false;
-        for (const axis of axes) {
-            if (axis.lengthSquared() > 0.000001 && canMove(axis)) {
-                this.root.position.addInPlace(axis);
-                moved = true;
-            }
+        for (let index = 0; index < parts; index++) {
+            const dx = movement.x / parts, dz = movement.z / parts;
+            if (step(dx, dz)) { moved = true; continue; }
+            const first = Math.abs(dx) > Math.abs(dz);
+            const slid = first ? step(dx, 0) || step(0, dz) : step(0, dz) || step(dx, 0);
+            this.blocked = true;
+            if (!slid) break;
+            moved = true;
         }
         return moved;
     }
-    kill() {
-        if (this.state === "dead" && this.deathTimer > 0)
+
+    // ------------------------------------------------------------ decisões
+    update(deltaSeconds) {
+        if (deltaSeconds <= 0) return;
+        if (this.soloDirector) this.director.update(deltaSeconds);
+        this.clock += deltaSeconds;
+        if (this.state === "dead") {
+            this.collapse(deltaSeconds);
             return;
-        this.state = "dead";
-        this.deathTimer = 0.001;
-        this.stuffing.setEnabled(true);
-        this.root.rotation.z = Math.PI / 2;
-        this.root.position.y = 0.22;
-        this.parts.forEach((part) => {
-            part.isPickable = false;
-            part.checkCollisions = false;
-            part.material = this.materials.get("burned", 0);
-        });
+        }
+        const position = this.getPosition();
+        const distance = Vector3.Distance(position, this.player.collider.position);
+        this.lastKnownDistance = this.huntDistance = distance;
+        this.attackCooldown = Math.max(0, this.attackCooldown - deltaSeconds);
+        this.rearmDelay = Math.max(0, this.rearmDelay - deltaSeconds);
+        if (distance > 30 && this.state === "dormant") return;
+        this.updateTimer += deltaSeconds;
+        this.stateTimer += deltaSeconds;
+        if (this.updateTimer < (distance > 16 ? 0.12 : distance > 9 && this.state === "dormant" ? 0.08 : 0)) return;
+        const dt = Math.min(0.15, this.updateTimer);
+        this.updateTimer = 0;
+        this.think(position, distance, dt);
+        const { pose } = this;
+        pose.flinch *= Math.exp(-dt * (this.state === "burning" ? 0 : 4.5));
+        if (this.state !== "winding") pose.wind *= Math.exp(-dt * 12);
+        if (this.state !== "lunging") pose.launch *= Math.exp(-dt * 14);
+        if (this.state !== "recovering" && this.state !== "stunned") {
+            pose.land *= Math.exp(-dt * 7);
+            pose.sag *= Math.exp(-dt * 5);
+        }
+        if (!this.frozen) this.applyPose(1 - Math.exp(-dt * 20));
     }
-    shortestAngle(from, to) {
-        let difference = (to - from + Math.PI) % (Math.PI * 2) - Math.PI;
-        if (difference < -Math.PI)
-            difference += Math.PI * 2;
-        return difference;
+
+    think(position, distance, dt) {
+        const behavior = BEHAVIOR[this.kind];
+        const playerPosition = this.player.collider.position;
+        const from = position.clone();
+        this.frozen = false;
+        this.blocked = false;
+        this.perceive(position, distance, dt);
+        const withinTerritory = Vector3.DistanceSquared(playerPosition, this.spawnPosition) < 24 ** 2
+            && Vector3.DistanceSquared(position, this.spawnPosition) < 19 ** 2;
+        const committed = this.state === "winding" || this.state === "lunging";
+
+        if (this.state === "dormant") {
+            // Parece um brinquedo até você se distrair. De relance, a cabeça já mudou de lado.
+            const watched = this.inView(position, 0.72);
+            if (this.awareness > 0.3 && !watched) this.lookAt(playerPosition, dt);
+            if (this.rearmDelay === 0 && withinTerritory && this.awareness >= 0.98 && (!watched || distance < 3.6)) this.activate();
+            return;
+        }
+        if (this.state === "returning") return this.returnHome(position, distance, dt);
+        if (this.state !== "burning" && !withinTerritory) return this.changeState("returning");
+
+        // Medo: a chama precisa ficar apontada. O Costurado aguenta, o Vigia quase ignora.
+        const heat = this.fire.flameHeatAt(position, FLAME_REACH);
+        this.fear = clamp01(this.fear + (heat > 0.05 ? heat * behavior.fear * dt : -dt * 0.35));
+        if (this.state !== "burning" && this.state !== "retreating" && this.state !== "stunned"
+            && (this.fear >= 1 || this.fire.isGroundFireNear(position, 2.1))) {
+            this.fear = 0.55;
+            this.changeState("retreating");
+            this.audio.plushCry();
+        }
+
+        if (this.kind === "watcher" && !["burning", "retreating", "recovering"].includes(this.state) && this.heldBySight(position, distance, dt)) return;
+
+        switch (this.state) {
+            case "watching": {
+                // Um instante de reconhecimento antes da caçada: a cabeça gira primeiro, o corpo depois.
+                const target = this.lastSeen ?? playerPosition;
+                this.lookAt(target, dt);
+                this.pose.tilt += (0.32 * Math.sign(Math.sin(this.seed * 9) || 1) - this.pose.tilt) * Math.min(1, dt * 3);
+                if (this.stateTimer > 0.35) this.turnTo(target.subtract(position), dt, 0.6);
+                this.countSteps(from, dt);
+                if (this.stateTimer > (distance < 4 ? 0.5 : 0.95)) this.changeState("crawling");
+                break;
+            }
+            case "crawling": this.hunt(position, distance, dt, heat); break;
+            case "searching": this.search(position, dt); break;
+            case "winding": {
+                const t = Math.min(1, this.stateTimer / behavior.windup);
+                this.pose.wind = t;
+                this.countSteps(from, dt);
+                // Acompanha o alvo só no começo; no fim a direção já está travada e dá para esquivar.
+                if (t < (this.kind === "bruiser" ? 0.62 : 0.45)) this.attackDirection = this.aim(position, behavior);
+                this.turnTo(this.attackDirection, dt, 1.6);
+                if (t >= 1) {
+                    this.state = "lunging";
+                    this.stateTimer = 0;
+                    this.struck = false;
+                }
+                break;
+            }
+            case "lunging": this.lunge(position, dt, behavior); break;
+            case "recovering": {
+                const settle = Math.min(1, this.stateTimer / (this.kind === "bruiser" ? 1.0 : 0.62));
+                this.pose.land = 1 - settle;
+                this.countSteps(from, dt);
+                if (settle >= 1) this.changeState("crawling");
+                break;
+            }
+            case "stunned": {
+                const settle = this.stateTimer / 2.5;
+                this.pose.sag = 0.14 * Math.min(1, this.stateTimer * 5) * (1 - ease((settle - 0.75) * 4));
+                this.pose.land = this.pose.sag * 4;
+                this.pose.tilt = Math.sin(this.clock * 5) * 0.3 * (1 - settle);
+                this.countSteps(from, dt);
+                if (settle >= 1) this.changeState("crawling");
+                break;
+            }
+            case "retreating": {
+                const away = position.subtract(playerPosition);
+                away.y = 0;
+                away.normalize();
+                // Foge para um canto fora da luz, não apenas para trás.
+                const side = Math.sin(this.seed * 5) >= 0 ? 1 : -1;
+                const target = position.add(new Vector3(away.x + away.z * 0.45 * side, 0, away.z - away.x * 0.45 * side).normalize().scale(2.6));
+                this.travel(target, behavior.run * 1.25, dt);
+                if (this.stateTimer > (heat > 0.05 ? 2.4 : 1.3)) this.changeState("crawling");
+                break;
+            }
+            case "burning": {
+                this.pose.flinch = 0.9;
+                const angle = this.clock * 2.2 + this.seed;
+                this.travel(position.add(new Vector3(Math.sin(angle) * 2, 0, Math.cos(angle) * 2)), 2.1, dt);
+                if (this.health <= 0) this.kill(true);
+                break;
+            }
+            default: this.changeState("crawling");
+        }
+        if (this.state !== "burning" && !committed && this.state !== "searching" && this.sightMemory <= 0 && this.awareness < 0.95
+            && ["crawling", "watching"].includes(this.state)) this.beginSearch(position);
+    }
+
+    // O Vigia congela no meio do gesto enquanto é observado.
+    heldBySight(position, distance, dt) {
+        this.visibilityTimer -= dt;
+        if (this.visibilityTimer <= 0) {
+            this.visibilityTimer = 0.1;
+            this.lastObserved = this.inView(position, 0.67) && this.canBeReachedFrom(this.player.camera.globalPosition);
+        }
+        if (!this.lastObserved) return false;
+        if (!this.controlCueShown && distance < 9) {
+            this.controlCueShown = true;
+            this.onCue?.("o Vigia para assim que você o encara");
+        }
+        if (this.state === "winding" || this.state === "lunging") this.changeState("crawling");
+        this.pace = 0;
+        this.stateTimer = 0;
+        this.frozen = true;
+        return true;
+    }
+
+    hunt(position, distance, dt, heat) {
+        const behavior = BEHAVIOR[this.kind];
+        const target = this.lastSeen ?? this.player.collider.position;
+        this.lookAt(target, dt);
+        this.pose.tilt *= Math.exp(-dt * 3);
+        const ready = this.attackCooldown <= 0 && this.seesPlayer;
+        if (ready && distance < behavior.start && distance > (this.kind === "bruiser" ? 1.6 : 0) && this.facingTo(this.player.collider.position) > 0.55
+            && this.director.request(this)) {
+            this.attackDirection = this.aim(position, behavior);
+            this.state = "winding";
+            this.stateTimer = 0;
+            this.pace = 0;
+            this.audio.plushCry();
+            this.onCue?.(this.kind === "bruiser" ? "o Costurado recua o punho para a investida" : this.kind === "watcher" ? "a porcelana estala logo atrás de você" : "as costuras esticam antes do bote");
+            return;
+        }
+        // Só quem tem a vez chega perto; os demais circulam na borda do escuro.
+        const mine = !this.director.attacker || this.director.attacker === this;
+        const goal = target.clone();
+        let danger = null, speed = distance < 4.5 ? behavior.run : behavior.walk;
+        const yaw = this.player.camera.rotation.y;
+        const bearing = Math.atan2(position.x - target.x, position.z - target.z) - yaw;
+        const angle = this.director.approachAngle(this, Math.atan2(Math.sin(bearing), Math.cos(bearing)));
+        const waiting = !mine || this.attackCooldown > 0.3;
+        if (this.kind === "watcher") {
+            // Procura as costas do jogador; o caminho evita passar pela visão dele.
+            const forward = this.player.forward();
+            danger = distance > 2.6 ? (x, z) => {
+                const dx = x - target.x, dz = z - target.z, length = Math.hypot(dx, dz) || 1;
+                return length < 9 ? Math.max(0, (dx * forward.x + dz * forward.z) / length - 0.25) * 5 : 0;
+            } : null;
+            if (distance > 2.6) goal.addInPlace(forward.scale(-1.3));
+        }
+        else if (waiting && distance < behavior.ring + 2.5) {
+            const wave = Math.sin(this.clock * 0.9 + this.seed) * 0.35;
+            goal.x += Math.sin(yaw + angle + wave) * behavior.ring;
+            goal.z += Math.cos(yaw + angle + wave) * behavior.ring;
+            speed = behavior.walk;
+        }
+        else if (Math.abs(angle) > 0.8 && distance > 3.4 && this.director.members.size > 1) {
+            goal.x += Math.sin(yaw + angle) * 2.2;
+            goal.z += Math.cos(yaw + angle) * 2.2;
+        }
+        else if (this.kind === "crawler" && distance > 2.8) {
+            // Pequeno ziguezague, para não ser um alvo em linha reta.
+            const sway = Math.sin(this.clock * 2.3 + this.seed) * 0.9;
+            const dx = target.x - position.x, dz = target.z - position.z, length = Math.hypot(dx, dz) || 1;
+            goal.x += -dz / length * sway;
+            goal.z += dx / length * sway;
+        }
+        // Esbarrar na luz freia: o Costurado protege o rosto e avança devagar.
+        this.travel(goal, speed * (1 - Math.min(0.65, heat * (this.kind === "bruiser" ? 0.55 : 0.8))), dt, danger);
+        if (this.sightMemory < 3 && this.lastSeen && Math.hypot(position.x - this.lastSeen.x, position.z - this.lastSeen.z) < 1.2) this.beginSearch(position);
+    }
+
+    aim(position, behavior) {
+        const velocity = this.player.velocity, target = this.player.collider.position;
+        const lead = this.kind === "crawler" ? interceptPoint(position, target, velocity, behavior.rush, 0.32) : target;
+        const direction = new Vector3(lead.x - position.x, 0, lead.z - position.z);
+        return direction.lengthSquared() > 0.001 ? direction.normalize() : new Vector3(0, 0, 1);
+    }
+
+    lunge(position, dt, behavior) {
+        const t = Math.min(1, this.stateTimer / behavior.duration);
+        const from = this.root.position.clone();
+        const heavy = this.kind === "bruiser";
+        this.moveSafely(this.attackDirection.scale(dt * behavior.rush * (heavy ? Math.min(1, this.stateTimer * 5) : 1)));
+        const travelled = this.countSteps(from, dt);
+        this.pose.wind = 0;
+        this.pose.launch = heavy ? Math.min(1, t * 5) * (1 - ease((t - 0.8) * 5)) : Math.sin(t * Math.PI);
+        this.root.position.y = this.spawnPosition.y + Math.sin(t * Math.PI) * behavior.arc;
+        const remaining = this.player.collider.position.subtract(this.root.position);
+        remaining.y = 0;
+        const gap = remaining.length();
+        if (!this.struck && gap < behavior.reach
+            && (gap < 0.35 || Vector3.Dot(this.attackDirection, remaining.scale(1 / gap)) >= 0.32) && this.lineClearToPlayer(this.root.position)) {
+            this.struck = true;
+            this.player.damage(behavior.damage);
+        }
+        const stopped = this.blocked && travelled < behavior.rush * dt * 0.35 && this.stateTimer > 0.1;
+        if (heavy && stopped && !this.struck) {
+            this.attackCooldown = behavior.recovery;
+            this.changeState("stunned");
+            this.pose.flinch = 1;
+            this.stuffing.setEnabled(true);
+            this.audio.clubImpact?.(this.root.position, "wood", true);
+            this.onCue?.("o Costurado se arrebenta na parede: ataque agora");
+            return;
+        }
+        if (t >= 1 || stopped || (this.struck && gap < 0.9)) {
+            this.changeState("recovering");
+            this.attackCooldown = behavior.recovery * (this.struck ? 1.15 : 0.9);
+        }
+    }
+
+    beginSearch(position) {
+        this.changeState("searching");
+        this.searchLeft = 3;
+        const guess = (this.lastSeen ?? this.player.collider.position).clone();
+        // Primeiro palpite: na direção em que o jogador ia.
+        if (this.heading?.lengthSquared() > 0.5) guess.addInPlace(this.heading.normalizeToNew().scale(3));
+        this.searchPoint = guess;
+    }
+
+    search(position, dt) {
+        if (this.awareness > 0.8 && this.sightMemory > 3.5) return this.changeState("crawling");
+        const behavior = BEHAVIOR[this.kind];
+        const left = Math.hypot(this.searchPoint.x - position.x, this.searchPoint.z - position.z);
+        if (left > 0.9 && this.stateTimer < 4.5) {
+            this.travel(this.searchPoint, behavior.walk * 0.85, dt);
+            this.lookYaw += (Math.sin(this.clock * 1.6) * 0.55 - this.lookYaw) * Math.min(1, dt * 3);
+            return;
+        }
+        // Para, escuta, vira a cabeça para os dois lados e tenta outro canto.
+        this.pace = 0;
+        this.countSteps(position.clone(), dt);
+        this.lookYaw += (Math.sin(this.clock * 2.1) * 0.9 - this.lookYaw) * Math.min(1, dt * 4);
+        this.pose.tilt = Math.sin(this.clock * 1.3) * 0.18;
+        this.searchPause = (this.searchPause ?? 0) + dt;
+        if (this.searchPause < 1.3) return;
+        this.searchPause = 0;
+        if (--this.searchLeft <= 0) return this.changeState("returning");
+        const angle = this.seed + this.searchLeft * 2.4;
+        this.searchPoint = position.add(new Vector3(Math.sin(angle) * 3.6, 0, Math.cos(angle) * 3.6));
+        this.stateTimer = 0;
+        this.walker.reset();
+    }
+
+    returnHome(position, playerDistance, dt) {
+        if (this.awareness > 0.9 && this.sightMemory > 3.5 && Vector3.DistanceSquared(this.player.collider.position, this.spawnPosition) < 18 ** 2)
+            return this.changeState("crawling");
+        const distance = Math.hypot(this.spawnPosition.x - position.x, this.spawnPosition.z - position.z);
+        if (distance > 0.3) {
+            const travelled = this.travel(this.spawnPosition, 2.1, dt);
+            this.lookYaw *= Math.exp(-dt * 3);
+            this.returnBlocked = travelled > dt * 0.2 ? 0 : this.returnBlocked + dt;
+            if (this.returnBlocked < 3.5 || playerDistance < 13) return;
+            this.root.position.copyFrom(this.spawnPosition);
+        }
+        this.lastSeen = null;
+        this.awareness = this.sightMemory = this.returnBlocked = this.pace = this.pose.stride = 0;
+        this.rearmDelay = 2.5;
+        this.changeState("dormant");
+        this.applyPose(1);
+    }
+
+    // Desaba como um boneco sem recheio, afunda e some.
+    collapse(dt) {
+        this.deathTimer += dt;
+        if (!this.root.isEnabled()) return;
+        const fall = ease(this.deathTimer / 0.55), sink = ease((this.deathTimer - 1.7) / 0.9);
+        const { frame, neck } = this.model;
+        Object.assign(this.pose, { stride: 0, wind: 0, launch: 0, land: fall, flinch: 0.5 * (1 - fall), sag: fall * 0.24, tilt: fall * 0.7 });
+        this.applyPose(1 - Math.exp(-dt * 16));
+        frame.rotation.z = fall * 1.15;
+        frame.position.y = fall * 0.16;
+        neck.rotation.x += fall * 0.4;
+        this.root.position.y = this.spawnPosition.y - sink * 0.55 * this.scale;
+        if (this.deathTimer > 2.7) this.root.setEnabled(false);
     }
 }

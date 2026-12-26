@@ -1,13 +1,22 @@
 import { steerAround } from "../systems/EnemyNavigation.js";
+import { PathWalker, navigationFor } from "../systems/NavGrid.js";
+import { AttackTelegraph } from "../systems/AttackTelegraph.js";
+import { pickAttack } from "../systems/HuntDirector.js";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { fittedMesh, joinDetails, sculpt, taperedLimb } from "./HorrorMesh.js";
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 const smooth = (value) => { const t = clamp01(value); return t * t * (3 - 2 * t); };
-const ATTACK_VISUALS = ["sweep", "grab", null, "hook", "charge"];
+const STRIKES = {
+    sweep: { seconds: 0.95, reach: 5.1, damage: 14, caption: "os braços se abrem para varrer a plataforma" },
+    grab: { seconds: 0.88, reach: 4.2, damage: 15, caption: "quatro mãos se abrem antes de tentar agarrar" },
+    hook: { seconds: 1.08, reach: 7.4, damage: 16, caption: "uma nota de caixa de música antecede o braço estendido" },
+    charge: { seconds: 1.1, reach: 8.6, damage: 18, caption: "os apoios metálicos travam antes da investida" }
+};
 
 export function createMimicStageRig(scene, materials, parent) {
     const body = new TransformNode("mimic-boss-true-body", scene);
@@ -279,6 +288,10 @@ export class MimicBoss {
         this.faces = this.stageRig.faces;
         this.lens = this.stageRig.lens;
         this.setTrueBodyVisible(false);
+        this.walker = new PathWalker();
+        this.recentAttacks = [];
+        this.toolTurn = 0;
+        this.telegraph = ui.showSoundCaption ? new AttackTelegraph(scene, { arc: 1, lane: 1 }) : null;
     }
     applySettings(settings) {
         this.settings = settings;
@@ -324,6 +337,7 @@ export class MimicBoss {
         this.active = false;
         this.pendingStrike = null;
         this.charging = false;
+        this.telegraph?.clear();
         this.ui.hideBossUI();
     }
     update(deltaSeconds) {
@@ -335,6 +349,7 @@ export class MimicBoss {
         this.tacticalWindow = Math.max(0, this.tacticalWindow - deltaSeconds);
         this.mimic.update(deltaSeconds);
         this.updateAfterimages(deltaSeconds);
+        this.telegraph?.update(deltaSeconds);
         if (this.state === "identities")
             this.updateIdentityPhase(deltaSeconds);
         else if (this.state === "true-body")
@@ -607,12 +622,25 @@ export class MimicBoss {
         if (Vector3.DistanceSquared(player, this.arenaCenter) > 25 ** 2) {
             this.pendingStrike = null;
             this.charging = false;
+            this.telegraph?.clear();
             this.attackClock = 1.2;
             return;
         }
         if (this.pendingStrike) {
             const strike = this.pendingStrike;
             strike.remaining -= deltaSeconds;
+            // Finta: no meio do gesto ele percebe para onde você foi e refaz o golpe, com novo aviso.
+            if (strike.feint && strike.remaining < strike.duration * 0.42) {
+                const yaw = Math.atan2(player.x - root.position.x, player.z - root.position.z), turn = yaw - strike.facing;
+                strike.feint = false;
+                if (Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > 0.45) {
+                    strike.facing = root.rotation.y = yaw;
+                    strike.remaining = strike.duration * 0.72;
+                    this.telegraph?.cancel(strike.mark);
+                    strike.mark = this.markStrike(strike, strike.remaining);
+                    this.ui.showSoundCaption("ele imitou o seu desvio", 800);
+                }
+            }
             if (strike.remaining <= 0) {
                 const facing = strike.facing;
                 const offset = player.subtract(root.position);
@@ -653,29 +681,37 @@ export class MimicBoss {
         }
         this.repositionTowardPlayer(deltaSeconds, 1.1);
         if (this.attackClock > 0) return;
-        const pattern = this.nextAttack++ % 6;
-        const attacks = [
-            [0.9, 5.1, 14, "os braços se abrem para varrer a plataforma"],
-            [0.83, 4.2, 15, "quatro mãos se abrem antes de tentar agarrar"],
-            null,
-            [1.08, 7.4, 16, "uma nota de caixa de música antecede o braço estendido"],
-            [1.05, 8.6, 18, "os apoios metálicos travam antes da investida"]
-        ];
-        if (pattern === 2) {
+        const distance = Math.hypot(player.x - root.position.x, player.z - root.position.z);
+        const dark = this.recentAttacks.slice(0, 3).some((name) => name === "darkness" || name === "echo") ? 0 : 1.6;
+        const pattern = pickAttack({
+            sweep: distance < 5.6 ? 3 : 0, grab: distance < 4.8 ? 2.2 : 0, hook: distance < 8 ? 2 : 0,
+            charge: distance > 4.4 ? 2.6 : 0.4, darkness: dark, echo: dark
+        }, this.recentAttacks);
+        this.recentAttacks = [pattern, ...this.recentAttacks].slice(0, 4);
+        if (pattern === "darkness") {
             this.callbacks.onArenaEvent("darkness");
             this.ui.showSoundCaption("as luzes apagam; juntas plásticas se movem no escuro");
             this.spawnAfterimages(3);
-        } else if (pattern === 5) {
+            this.offerEnvironmentWindow();
+        } else if (pattern === "echo") {
             this.performDarknessReposition();
         } else {
-            const [seconds, reach, damage, caption] = attacks[pattern];
+            const { seconds, reach, damage, caption } = STRIKES[pattern];
             const duration = seconds * this.extendedWindowMultiplier;
-            this.pendingStrike = { duration, remaining: duration, reach, damage, caption, facing: root.rotation.y, charge: pattern === 4, visual: ATTACK_VISUALS[pattern] };
-            if (pattern === 3) this.audio.playJesseFalseCue(root.position);
+            this.pendingStrike = { duration, remaining: duration, reach, damage, caption, facing: root.rotation.y, charge: pattern === "charge", visual: pattern,
+                feint: this.health < 82 && this.extendedWindowMultiplier === 1 && Math.random() < 0.34 };
+            this.pendingStrike.mark = this.markStrike(this.pendingStrike, duration);
+            if (pattern === "hook") this.audio.playJesseFalseCue(root.position);
             this.ui.showSoundCaption(caption, Math.round(duration * 1000));
+            // O painel só aparece nos momentos em que há algo a decidir, não a cada golpe.
+            if (this.recentAttacks.length > 1 && this.recentAttacks.length % 2 === 0) this.offerEnvironmentWindow();
         }
-        this.offerEnvironmentWindow();
-        this.attackClock = 4.2 - Math.min(1.0, (100 - this.health) * 0.014);
+        this.attackClock = 4.0 - Math.min(1.2, (100 - this.health) * 0.018);
+    }
+    markStrike(strike, seconds) {
+        const { x, z } = this.mimic.getRoot().position, heading = strike.facing, floor = this.player.collider.position.y;
+        return strike.charge ? this.telegraph?.lane({ x, z, heading, length: Math.min(9, strike.reach) + 1.4, width: 4.0, seconds, floor })
+            : this.telegraph?.arc({ x, z, heading, radius: strike.reach, seconds, floor });
     }
     arenaCover(from, to) {
         const origin = from.add(new Vector3(0, 1.12, 0));
@@ -710,15 +746,15 @@ export class MimicBoss {
         this.offerEnvironmentWindow();
     }
     offerEnvironmentWindow() {
-        this.ui.showTacticalActions([
-            { id: "defend", label: "DEFENDER" },
-            { id: "light", label: "LUZES" },
-            { id: "mirror", label: "ESPELHOS" },
-            { id: "barrier", label: "BARREIRA" }
-        ], (action) => this.handleTacticalAction(action));
+        // Dois recursos da arena por vez, em rodízio, além da defesa.
+        const tools = [{ id: "light", label: "LUZES" }, { id: "mirror", label: "ESPELHOS" }, { id: "barrier", label: "BARREIRA" }];
+        const skip = this.toolTurn++ % 3;
+        this.ui.showTacticalActions([{ id: "defend", label: "DEFENDER" }, ...tools.filter((_, index) => index !== skip)],
+            (action) => this.handleTacticalAction(action));
     }
     beginCollapsePhase() {
         this.state = "collapse";
+        this.telegraph?.clear();
         this.pendingStrike = null;
         this.charging = false;
         this.phase = 3;
@@ -823,13 +859,22 @@ export class MimicBoss {
         toward.y = 0;
         const distance = toward.length();
         if (distance > 4.6) {
-            const heading = steerAround(this, toward.normalize(),
-                dir => !this.arenaCover(root.position, root.position.add(dir.scale(1.45))));
+            // Dá a volta nas barreiras por um caminho de verdade; o desvio curto fica de reserva.
+            const route = this.walker.next(navigationFor(this.scene, this.player), root.position, this.player.collider.position, deltaSeconds, { radius: 0.8, limit: 1500 });
+            const heading = route ? new Vector3(route.x - root.position.x, 0, route.z - root.position.z).normalize()
+                : steerAround(this, toward.normalizeToNew(), dir => !this.arenaCover(root.position, root.position.add(dir.scale(1.45))));
             const next = root.position.add(heading.scale(Math.min(distance - 4.6, deltaSeconds * speed)));
             if (!this.arenaCover(root.position, next)) root.position.copyFrom(next);
         }
-        if (distance > 0.1)
-            root.rotation.y = Math.atan2(toward.x, toward.z);
+        else if (distance < 3.4 && distance > 0.1) {
+            // Recupera o espaço depois de investir, para o corpo e os braços ficarem à vista.
+            const back = root.position.subtract(toward.normalizeToNew().scale(deltaSeconds * 1.9));
+            if (!this.arenaCover(root.position, back)) root.position.copyFrom(back);
+        }
+        if (distance > 0.1) {
+            const turn = Math.atan2(toward.x, toward.z) - root.rotation.y;
+            root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-deltaSeconds * 6));
+        }
     }
     setTrueBodyVisible(visible) {
         if (visible) poseMimicStageEmergence(this.stageRig,1);
@@ -931,19 +976,30 @@ export class MimicBoss {
             const torso = taperedLimb(`mimic-after-torso-${index}`, this.scene, 2.8, 0.48);
             torso.parent = root;
             torso.position.y = 3;
-            torso.material = this.materials.get("glass", index + 14);
+            torso.material = this.ghostMaterial();
             torso.visibility = 0.2;
             torso.isPickable = false;
             parts.push(torso);
             const head = MeshBuilder.CreateSphere(`mimic-after-head-${index}`, { diameter: 0.9, segments: 8 }, this.scene);
             head.parent = root;
             head.position.y = 4.75;
-            head.material = this.materials.get("glass", index + 18);
+            head.material = this.ghostMaterial();
             head.visibility = 0.18;
             head.isPickable = false;
             parts.push(head);
             this.afterimages.push({ root, parts, life: 2.8 + index * 0.25 });
         }
+    }
+    // Vulto sem iluminação: some no escuro e custa uma fração do vidro que havia aqui.
+    ghostMaterial() {
+        if (!this.ghost) {
+            this.ghost = new StandardMaterial("mimic-afterimage", this.scene);
+            this.ghost.disableLighting = true;
+            this.ghost.diffuseColor = this.ghost.specularColor = Color3.Black();
+            this.ghost.emissiveColor = new Color3(0.30, 0.34, 0.40);
+            this.ghost.alpha = 0.55;
+        }
+        return this.ghost;
     }
     updateAfterimages(deltaSeconds) {
         for (let index = this.afterimages.length - 1; index >= 0; index -= 1) {

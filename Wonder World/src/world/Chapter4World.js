@@ -1420,10 +1420,7 @@ export class Chapter4World {
         texture.mirrorPlane = Plane.FromPositionAndNormal(position, normal);
         texture.level = 0.76;
         texture.renderList = this.mimic.getReflectableMeshes();
-        const material = new StandardMaterial(`arena-mirror-material-${variant}`, this.scene);
-        material.reflectionTexture = texture;
-        material.diffuseColor = new Color3(0.14, 0.15, 0.15);
-        material.specularColor = new Color3(0.8, 0.8, 0.76);
+        const material = this.materials.mirror(`arena-mirror-material-${variant}`, texture);
         material.bumpTexture = this.createCrackTexture(`arena-mirror-cracks-${variant}`, variant + 8);
         mirror.material = material;
         mirror.isPickable = false;
@@ -1481,10 +1478,7 @@ export class Chapter4World {
             context.fillText(glyph, 925 - tile.column * 70, 421 - tile.row * 64);
         }
         texture.update();
-        const material = new StandardMaterial("floor-projector-screen-material", this.scene);
-        material.diffuseTexture = texture;
-        material.emissiveTexture = texture;
-        material.disableLighting = false;
+        const material = this.materials.printed("floor-projector-screen-material", texture, { glow: 0.6 });
         screen.material = material;
         screen.isPickable = false;
     }
@@ -1536,7 +1530,8 @@ export class Chapter4World {
             const dust = MeshBuilder.CreateSphere(`floor-dust-${Date.now()}-${index}`, { diameter: 0.16 + index * 0.015, segments: 5 }, this.scene);
             dust.parent = this.root;
             dust.position = position.add(new Vector3((Math.random() - 0.5) * 2, 0.2 + Math.random(), (Math.random() - 0.5) * 2));
-            const material = this.materials.solid(`floor-dust-material-${Date.now()}-${index}`, new Color3(0.32, 0.29, 0.25), 1);
+            // Um material por queda enchia a memória e engasgava; a poeira pode dividir o mesmo.
+            const material = this.materials.solid("floor-dust-material", new Color3(0.32, 0.29, 0.25), 1);
             material.alpha = 0.25;
             dust.material = material;
             dust.isPickable = false;
@@ -1571,8 +1566,7 @@ export class Chapter4World {
             context.fillRect((index * 83) % 1024, (index * 47) % 256, 8 + index % 20, 2 + index % 5);
         }
         texture.update();
-        const material = new StandardMaterial(`${name}-material`, this.scene);
-        material.diffuseTexture = texture;
+        const material = this.materials.printed(`${name}-material`, texture, { glow: 0.05 });
         plane.material = material;
         plane.isPickable = false;
         return plane;

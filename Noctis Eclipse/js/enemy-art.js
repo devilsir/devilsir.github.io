@@ -1,363 +1,293 @@
-/* WEREWOLF BITE — Artes SVG dedicadas por família de inimigo e 10 Chefes Regionais */
+/* NOCTIS ECLIPSE — Inimigos e chefes: cada um tem corpo, rosto e equipamento próprios.
+   Humanoides usam o mesmo esqueleto e arsenal dos heróis; feras e entidades são desenhadas à parte. */
 (function () {
   "use strict";
 
-  var artSerial = 0;
+  const G = window.WB_RIG, A = window.WB_ARMORY;
+  const { n, mix, darker, lighter, fill, line, shape, poly, smooth, mirror, P } = G;
+  const M = Object.fromEntries(A.MATERIALS.map((m) => [m.id, m]));
+  const LABEL = { cinzas: "das Cinzas", blackthorn: "de Blackthorn", vidro: "de Vidro de Sangue", ossos: "dos Ossos", brasa: "de Brasa", carmesim: "Carmesim", pavor: "do Pavor", eclipse: "do Eclipse", feral: "Feral", sepulcral: "Sepulcral", vazio: "do Vazio", ferro: "de Ferro", luar: "ao Luar", noite: "da Noite", obsidiana: "de Obsidiana", nevoa: "da Névoa Pálida", fenda: "da Fenda", runas: "com Runas", sombras: "das Sombras", prata: "de Prata" };
+  /* "weapon:Foice/ossos/epic" vira uma peça do arsenal. */
+  function gear(list) {
+    const out = {};
+    (list || []).forEach((s) => { const [slot, rest] = s.split(":"), [noun, mat, rarity] = rest.split("/"); out[slot] = { slot, name: `${noun} ${LABEL[mat]}`, rarity: rarity || "uncommon" }; });
+    return out;
+  }
+  const FLESH = { living: ["#7d4f3d", "#c99a7e", "#eccdb4"], dark: ["#3d251c", "#7a5240", "#a97c64"], pale: ["#7d7f8c", "#c3c5cd", "#eceef2"], dead: ["#39483f", "#7f927f", "#b9c7ae"], drowned: ["#1c3b44", "#4c7f86", "#9accc6"], ash: ["#2b2a31", "#5c5964", "#928e9b"], ember: ["#3d0f0c", "#93291d", "#e8663a"], gutter: ["#1f2a1c", "#4f6a3b", "#93b160"], bone: ["#6b5b41", "#cdbd98", "#f8f0da"], stitched: ["#333a30", "#6d7a62", "#a5b192"], void: ["#120b1f", "#2f2150", "#6a4fa3"], plum: ["#29152b", "#5c3260", "#9a63a0"] };
+  const skinOf = (k) => { const s = (FLESH[k] || FLESH.living).slice(); s.o = darker(s[0], 0.64); return s; };
+  const HAIRS = { black: ["#0c0e14", "#22262f", "#50586a"], brown: ["#24160f", "#5a3b2a", "#94704f"], grey: ["#4d5058", "#8b8f98", "#cdd1d8"], white: ["#8a94a0", "#d5dde5", "#ffffff"], red: ["#3b150d", "#8a3a22", "#d47545"], weed: ["#0f2b22", "#25594a", "#5aa287"] };
 
-  function lower(v) {
-    return String(v || "").toLowerCase();
+  /* ---------- rostos especiais (coordenadas do rosto) ---------- */
+  const eyesGlow = (c, col, y, dx, r) => [-1, 1].map((s) => c.glow(s * (dx || 11), y || 0, (r || 5) * 2.8, col, 0.75) + `<ellipse cx="${s * (dx || 11)}" cy="${y || 0}" rx="${r || 5}" ry="${n((r || 5) * 0.62)}" fill="${c.rad(["#ffffff", lighter(col, 0.4), col])}"/>`).join("");
+  const FACES = {
+    skull(c, o) {
+      const b = skinOf("bone"), e = o.eye;
+      return shape(smooth(mirror([[0, -40], [-18, -37], [-27, -20], [-26, 0], [-20, 9], [-15, 13], [-14, 28], [-6, 33]], 0)), c.lin([b[2], b[1], mix(b[1], b[0], 0.55)]), b.o, 2) + fill(smooth([[4, -38], [18, -34], [27, -18], [25, 2], [15, 13], [13, 28], [7, 32], [12, 6], [14, -14]]), b[0], 'opacity=".38"') + fill("M-20 -5Q-12 -13 -4 -3Q-6 6 -14 6Q-20 4 -20 -5ZM20 -5Q12 -13 4 -3Q6 6 14 6Q20 4 20 -5ZM-3 9L0 2L3 9L0 12Z", "#0a080b") + eyesGlow(c, e, -1, 11.6, 3.4) + line("M-10 18V29M-5.6 18V31M-1 18V32M3.6 18V32M8 18V30M-12 23.6H12", b.o, 1.4) + line("M8 -36L3 -26L9 -20", b.o, 1.3, 'opacity=".7"');
+    },
+    shade(c, o) { return shape(smooth(mirror([[0, -36], [-17, -33], [-26, -16], [-24, 12], [-12, 32], [-4, 37]], 0)), c.lin(["#0a0910", "#14121d", "#050508"]), "#030305", 1.6) + eyesGlow(c, o.eye, -1, 10.5, 4.2) + (o.third ? c.glow(0, -18, 14, o.eye, 0.8) + shape("M-7 -18Q0 -26 7 -18Q0 -11 -7 -18Z", lighter(o.eye, 0.4), "#08060a", 1.2) + '<ellipse cy="-18" rx="1.4" ry="4" fill="#08060a"/>' : ""); },
+    plague(c, o) {
+      const L = c.lin(["#8a6a4c", "#523925", "#24170e"], "d");
+      return shape(smooth(mirror([[0, -38], [-18, -35], [-27, -16], [-25, 10], [-14, 28]], 0)), L, "#0d0805", 2) + shape("M-10 2Q0 -4 10 2Q9 26 2 58Q0 64 -2 58Q-9 26 -10 2Z", c.lin(["#a37f5b", "#5d4129", "#2d1d12"], "h"), "#0d0805", 2) + line("M-6 18Q0 21 6 18M-4.6 30Q0 33 4.6 30M0 6V56", "#1a0f08", 1.3, 'opacity=".75"') + [-1, 1].map((s) => `<circle cx="${s * 13}" cy="-4" r="8.6" fill="#1a120b" stroke="#c79a54" stroke-width="2.6"/>` + c.glow(s * 13, -4, 13, o.eye, 0.7) + `<circle cx="${s * 13}" cy="-4" r="5" fill="${c.rad(["#ffffff", o.eye, darker(o.eye, 0.4)], 0.36, 0.34, 0.7)}"/>`).join("") + line("M-25 6H-14M25 6H14", "#c79a54", 2.2);
+    },
+    sack(c, o) { return shape(smooth(mirror([[0, -42], [-20, -38], [-29, -14], [-26, 16], [-16, 34], [-6, 40]], 0)), c.lin(["#c9ab7d", "#8d6f49", "#4b3824"], "d"), "#1d130a", 2) + line("M-22 -20Q-12 -12 -16 4M20 -26Q10 -14 18 0M-8 -38Q-2 -28 -6 -18", "#4b3824", 1.6, 'opacity=".7"') + fill("M-20 -6L-5 -1L-7 7Q-16 7 -20 -6ZM20 -6L5 -1L7 7Q16 7 20 -6Z", "#0c0705") + eyesGlow(c, o.eye, 1.4, 12, 2.8) + line("M-12 22Q0 16 12 22M-9 18L-8 25M-3 17L-3 23M3 17L3 23M9 18L8 25", "#1d130a", 1.8) + shape("M-17 34Q0 42 17 34L15 41Q0 49 -15 41Z", "#6d4f30", "#1d130a", 1.6); },
+    blank(c, o) { return shape(smooth(mirror([[0, -40], [-17, -36], [-25, -18], [-24, 6], [-14, 28], [-4, 37]], 0)), c.lin(["#0b0813", "#1a1230", "#05030a"], "d"), "#e2bd74", 3) + c.glow(0, -2, 26, o.eye, 0.35) + line("M-15 -20Q-6 -30 6 -29", "#ffffff", 2.4, 'opacity=".55"') + `<ellipse cy="-2" rx="11" ry="17" fill="none" stroke="${o.eye}" stroke-width="1.6" opacity=".65"/><ellipse cy="-2" rx="5" ry="9" fill="none" stroke="${lighter(o.eye, 0.4)}" stroke-width="1.2" opacity=".6"/>`; },
+    porcelain(c, o) { return shape(smooth(mirror([[0, -38], [-16, -35], [-25, -18], [-24, 4], [-14, 28], [-4, 37]], 0)), c.lin(["#ffffff", "#dfe3ea", "#8f96a6"]), "#2a2d38", 2) + line("M-18 -4Q-11 -1 -5 -4M18 -4Q11 -1 5 -4", "#2a2d38", 2) + c.glow(-11, -2, 9, o.eye, 0.5) + c.glow(11, -2, 9, o.eye, 0.5) + line("M-11 2V20M11 2V20", o.eye, 1.8, 'opacity=".8"') + line("M-4 20Q0 18 4 20", "#7a3040", 1.8) + line("M6 -36L2 -22L10 -12L7 0", "#5d6474", 1.2) + (o.gold ? line("M-14 -26Q0 -34 14 -26", "#e2bd74", 2.6) + A.gem(c, 0, -24, 4, M.eclipse, 1.5) : ""); },
+    goldmask(c, o) { const g = c.lin(["#fff0b8", "#d9a13c", "#7a4e12"], "d"); return shape(smooth(mirror([[0, -40], [-18, -36], [-27, -18], [-24, 8], [-14, 28], [-3, 38]], 0)), g, "#2b1804", 2.4) + fill(smooth([[0, -40], [18, -36], [27, -18], [24, 8], [14, 28], [0, 38]]), "#4b0c1a", 'opacity=".72"') + line("M0 -40V38", "#2b1804", 2) + fill("M-21 -7L-5 -1L-8 6Q-17 6 -21 -7ZM21 -7L5 -1L8 6Q17 6 21 -7Z", "#0c0506") + eyesGlow(c, o.eye, 0.6, 12.6, 3) + line("M-13 17Q-7 25 0 20M0 24Q7 16 13 25", "#2b1804", 2.2) + line("M-20 -18Q-12 -24 -4 -15M20 -18Q12 -24 4 -15", "#2b1804", 1.8); },
+    demon(c, o) {
+      const s = o.skin, e = o.eye, h = c.lin(["#e9d8b6", "#7d6447", "#1f150d"]);
+      return [-1, 1].map((d) => shape(o.ram ? `M${d * 14} -28C${d * 42} -52 ${d * 66} -22 ${d * 50} 6C${d * 44} 20 ${d * 30} 14 ${d * 34} 2C${d * 44} -6 ${d * 40} -26 ${d * 20} -14Z` : `M${d * 11} -30C${d * 20} -56 ${d * 42} -58 ${d * 38} -92C${d * 60} -58 ${d * 46} -28 ${d * 22} -16Z`, h, "#120b06", 2.2) + line(o.ram ? `M${d * 30} -30L${d * 34} -20M${d * 44} -22L${d * 40} -13M${d * 50} -4L${d * 42} -2` : `M${d * 20} -38L${d * 28} -28M${d * 30} -50L${d * 40} -44M${d * 37} -66L${d * 46} -62`, "#2b1d11", 1.6)).join("") +
+        [-1, 1].map((d) => shape(smooth([[d * 22, -6], [d * 40, -20], [d * 48, -14], [d * 32, 8], [d * 22, 10]]), s[1], s.o, 1.7)).join("") + shape(smooth(mirror([[0, -38], [-17, -35], [-27, -18], [-28, 2], [-20, 18], [-13, 33], [-4, 40]], 0)), c.lin([s[2], s[1], s[0]]), s.o, 2) + fill(smooth([[5, -36], [18, -32], [27, -16], [27, 4], [18, 20], [8, 38], [12, 12], [14, -8]]), s[0], 'opacity=".45"') + fill("M-24 -9Q-12 -14 -3 -1Q-10 8 -20 5ZM24 -9Q12 -14 3 -1Q10 8 20 5Z", darker(s[0], 0.55)) + eyesGlow(c, e, -0.6, 12.4, 4) + shape("M-26 -14L-4 -5L-4 -11Q-14 -21 -25 -20ZM26 -14L4 -5L4 -11Q14 -21 25 -20Z", s[0], s.o, 1.3) + line("M-4 10Q0 14 4 10M-2 -2L-2.6 7", s.o, 1.6) + shape("M-15 19Q0 14 15 19Q12 32 0 33Q-12 32 -15 19Z", "#240509", s.o, 1.6) + fill("M-13 19L-10.6 28L-7.6 18ZM13 19L10.6 28L7.6 18ZM-5 17.4L-3.6 23L-1.6 17ZM5 17.4L3.6 23L1.6 17ZM-8 31.6L-6 25L-3.6 32.4ZM8 31.6L6 25L3.6 32.4Z", "#fff3d6");
+    },
+    wrapped(c, o) { const s = o.skin, w = c.lin(["#efe7d4", "#bcae92", "#776a53"]); return shape(smooth(mirror([[0, -37], [-16, -35], [-25, -20], [-25, -1], [-21, 15], [-12, 31], [-4, 37]], 0)), c.lin([s[2], s[1], s[0]]), s.o, 1.8) + shape("M-26 -12Q0 -4 26 -12L25 4Q0 12 -25 4Z", w, "#3b3324", 1.8) + line("M-25 -6Q0 2 25 -6M-25 0Q0 7 25 0", "#8a7c62", 1.3) + shape("M24 -6L42 10L38 16L46 34L32 18L24 3Z", w, "#3b3324", 1.6) + c.glow(-11, -3, 13, o.eye, 0.7) + c.glow(11, -3, 13, o.eye, 0.7) + line("M-3 13Q0 15 3 13M-7 24Q0 21 7 24", s.o, 1.8) + line("M-16 12Q-14 18 -11 21M16 12Q14 18 11 21M-12 -26Q0 -31 12 -26", s[0], 1.5); },
+  };
+
+  /* ---------- humanoide ---------- */
+  function person(c, S) {
+    const build = Object.assign({}, S.build), eq = gear(S.gear);
+    if (eq.weapon) build.poseR = "hold";
+    if (eq.secondary) build.poseL = "hold";
+    if (S.poseL) build.poseL = S.poseL;
+    if (S.poseR) build.poseR = S.poseR;
+    const J = G.human(build), g = A.wear(c, J, eq), skin = skinOf(S.skin), hair = HAIRS[S.hairColor || "black"];
+    const cl = G.cloth(S.cloth || "#3a3430"), ac = G.cloth(S.accent || "#6b5138"), tc = Object.assign({}, cl, { e: ac.l });
+    const at = (html) => `<g transform="translate(${n(J.head.x)} ${n(J.head.y)}) scale(${n(J.head.s * 100) / 100})">${html}</g>`;
+    const bones = S.bones, o = [];
+    o.push(S.behind ? S.behind(c, J) : "", g.back || "");
+    if (S.cape) { const cp = G.cape(c, J, S.cape, G.cloth(S.capeOut || darker(S.cloth || "#222", 0.4)), G.cloth(S.capeIn || S.accent || "#444"), S.capeTrim); o.push(cp.b); S._cape = cp; }
+    if (S.hair && !g.coversHair) o.push(at(G.hairDraw(c, S.hair, "b", hair)));
+    o.push(g.headBack || "");
+    if (S.float) {
+      const x = J.cx, w = 46 * (build.hi || 1);
+      o.push(shape(poly([[x - w, 300], [x + w, 300], [x + w * 1.4, 400], [x + w * 1.24, 500], [x + w * 0.86, 460], [x + w * 0.6, 540], [x + w * 0.24, 476], [x, 566], [x - w * 0.26, 480], [x - w * 0.56, 548], [x - w * 0.86, 462], [x - w * 1.3, 512], [x - w * 1.36, 400]]), c.lin([cl.m, cl.d, cl.d + "@0.75", cl.d + "@0.05"]), cl.o + "", 2), [-0.7, -0.2, 0.3, 0.8].map((k) => line(`M${n(x + k * w)} 330Q${n(x + k * w * 1.2)} 410 ${n(x + k * w * 1.1)} 480`, cl.o, 2.4, 'opacity=".5"')).join(""));
+    } else if (bones) {
+      o.push(J.legs.map((L) => [L.T, L.S].map((B) => line(`M${P(B.q(0.02, 0))}L${P(B.q(0.98, 0))}`, "#2c2418", 12) + line(`M${P(B.q(0.02, 0))}L${P(B.q(0.98, 0))}`, "#d9ccab", 8)).join("") + `<circle cx="${n(L.k[0])}" cy="${n(L.k[1])}" r="8" fill="#cdbd98" stroke="#2c2418" stroke-width="2"/>`).join(""), G.shoes(c, J, Object.assign(G.cloth("#3a3128"), { tex: "leather" }), false));
+    } else o.push(g.hidesLegs ? "" : G.trousers(c, J, G.cloth(S.pants || darker(S.cloth || "#333", 0.35))) + (eq.feet ? "" : G.shoes(c, J, Object.assign(G.cloth(S.boots || "#2a211b"), { tex: "leather" }), S.high !== false)));
+    o.push(g.legs || "", g.feet || "");
+    /* tronco */
+    if (bones && !eq.chest) {
+      const T = J.T;
+      o.push(fill(G.torsoPath(J, 0.92), "#0d0b10"), line(`M200 ${J.neck.y}V332`, "#2c2418", 12) + line(`M200 ${J.neck.y}V332`, "#cdbd98", 7, 'stroke-dasharray="9 3"'), [0.12, 0.2, 0.28, 0.36, 0.44, 0.52].map((v, i) => [-1, 1].map((u) => { const d = T.s([[v, u * 0.08], [v - 0.02, u * 0.6], [v + 0.05, u * (0.96 - i * 0.05)], [v + 0.1, u * 0.5]], true); return line(d, "#2c2418", 8) + line(d, "#d9ccab", 4.8); }).join("")).join(""), shape("M168 318Q200 300 232 318Q226 344 200 340Q174 344 168 318Z", c.lin(["#efe5cc", "#a89672"]), "#2c2418", 2));
+    } else if (!eq.chest || !["casaco", "vestimenta"].includes(A.designOf(eq.chest))) o.push(S.bare ? G.bareTorso(c, J, skin) : shape(G.torsoPath(J, 1), c.lin([cl.l, cl.m, cl.d]), cl.o, 2) + line(J.T.p([[0.05, 0], [1, 0]], true), cl.o, 1.6) + [0.2, 0.36, 0.52, 0.68].map((v) => { const p = J.T.q(v, 0.08); return A.stud(p[0], p[1], 2, { l: ac.l, o: cl.o }); }).join("") + shape(J.T.p([[0.76, -1.05], [0.79, 0], [0.76, 1.05], [0.85, 1.05], [0.88, 0], [0.85, -1.05]]), c.lin(["#6b4a35", "#2f1e15"]), "#0f0805", 1.8));
+    if (S.torso) o.push(S.torso(c, J, skin));
+    o.push(g.torso || "", S.apron ? S.apron(c, J) : "");
+    /* braços */
+    if (bones && !g.sleeves) o.push(J.arms.map((a) => [a.U, a.F].map((B) => line(`M${P(B.q(0.02, 0))}L${P(B.q(0.98, 0))}`, "#2c2418", 11) + line(`M${P(B.q(0.02, 0))}L${P(B.q(0.98, 0))}`, "#d9ccab", 7)).join("") + `<circle cx="${n(a.e[0])}" cy="${n(a.e[1])}" r="7" fill="#cdbd98" stroke="#2c2418" stroke-width="2"/>`).join(""));
+    else o.push(g.sleeves || (S.bare || S.bareArms ? J.arms.map((a) => shape(G.armPath(a, 1.04, 1), c.lin(a.side < 0 ? [skin[2], skin[1], skin[0]] : [skin[1], skin[1], skin[0]], "h"), skin.o, 2) + line(a.U.s([[0.2, 0.5], [0.5, 0.7], [0.85, 0.4]], true), skin[0], 2, 'opacity=".55"')).join("") : G.sleeves(c, J, tc, ac, 0.98)));
+    if (S.arms) o.push(S.arms(c, J, skin));
+    o.push(g.arms || "");
+    const hs = bones ? skinOf("bone") : skin;
+    J.arms.forEach((a) => { const it = a.side > 0 ? eq.weapon : eq.secondary; o.push(g.glove ? g.glove(a, it, "palm") : G.hand(c, J, a, hs, it)); if (S.claws && !it) o.push([-6, -1, 4, 9].map((x) => { const q = (u, v) => [a.h[0] + a.side * u, a.h[1] + v]; return shape(poly([q(x - 2.4, 14), q(x + 2.2, 14), q(x + 3, 32)]), "#efe2c4", "#241a10", 1); }).join("")); if (it) o.push(A.held(c, J, a, it), g.glove ? g.glove(a, it, "fingers") : G.gripFingers(c, J, a, Object.assign([hs[0], hs[1], hs[2]], { o: hs.o }))); });
+    if (S.hands) o.push(S.hands(c, J, skin));
+    o.push(G.neck(c, J, bones ? skinOf("ash") : skin), S._cape ? S._cape.f : "", g.shoulders || "", g.neck || "", S.neck ? S.neck(c, J) : "");
+    const fo = Object.assign({ eye: S.eye || "#ffd27a", glow: S.glow === undefined ? 0.6 : S.glow, skin, brow: hair[0], roundEars: S.round !== false, beard: S.beard ? G.BEARDS[S.beard](hair) : "" }, S.faceOpt);
+    let f = S.face ? FACES[S.face](c, fo) : G.face(c, J, skin, fo);
+    if (S.round !== false && !S.face) f = f.replace(/fill="#fff8ea"/g, 'fill="none"');
+    o.push(at(f + (S.hair && !g.coversHair ? G.hairDraw(c, S.hair, "f", hair) : "")), g.head || "", S.top ? S.top(c, J) : "", g.front || "");
+    return o.join("");
   }
 
-  function paletteFor(enemy) {
-    var beh = lower(enemy && enemy.behavior);
-    var type = lower(enemy && enemy.type);
-    var id = String((enemy && enemy.id) || "");
-    if (enemy && (enemy.boss || /^boss_/.test(id))) {
-      var bossPalettes = {
-        boss_0: { a: "#7f96b8", b: "#e6f0ff", c: "#151a26", glow: "#9bd2ff" }, // Inquisidor de Prata
-        boss_1: { a: "#5d996d", b: "#bdecc2", c: "#121f17", glow: "#7cf29c" }, // Mãe Oca
-        boss_2: { a: "#9c8d74", b: "#eee2c8", c: "#1c1814", glow: "#ffad52" }, // Coletor de Ossos
-        boss_3: { a: "#b82d46", b: "#f0c979", c: "#260c14", glow: "#ff4f70" }, // Corretor Velado
-        boss_4: { a: "#7988b8", b: "#e2be76", c: "#141624", glow: "#8ceeff" }, // Santo Vesper
-        boss_5: { a: "#8da6c2", b: "#eff6ff", c: "#121822", glow: "#80d8ff" }, // Viúva Argêntea
-        boss_6: { a: "#b83644", b: "#e6a59e", c: "#241215", glow: "#ff4e63" }, // Açougueiro
-        boss_7: { a: "#5d84c4", b: "#d8e9ff", c: "#101624", glow: "#8cbfff" }, // Devorador da Lua
-        boss_8: { a: "#8d63b8", b: "#ecd08b", c: "#1a1124", glow: "#c68dff" }, // Rainha sem Rosto
-        boss_9: { a: "#b04be0", b: "#f3cf86", c: "#150a1f", glow: "#e07bff" }, // Coração do Eclipse
-      };
-      return bossPalettes[id] || { a: "#c93d57", b: "#f0c979", c: "#26101a", glow: "#ff4e6d" };
-    }
-    if (beh === "poison") return { a: "#62b578", b: "#b9f0a4", c: "#122117", glow: "#63e688" };
-    if (beh === "burn") return { a: "#e36c3c", b: "#ffd178", c: "#29140d", glow: "#ff7733" };
-    if (beh === "bleed" || beh === "berserk") return { a: "#c43448", b: "#ff8c9b", c: "#231016", glow: "#ff455f" };
-    if (beh === "shield" || beh === "defensive") return { a: "#7b98bf", b: "#dce8f8", c: "#141a26", glow: "#8fb8ff" };
-    if (beh === "healer" || beh === "summoner" || beh === "control") return { a: "#9b72d4", b: "#e0c4ff", c: "#191228", glow: "#bb8aff" };
-    if (type === "undead") return { a: "#62b0b8", b: "#c8f4f2", c: "#111c21", glow: "#74e8ec" };
-    if (type === "demon") return { a: "#d95638", b: "#ffc470", c: "#24110f", glow: "#ff6238" };
-    if (type === "ancient") return { a: "#a86fe0", b: "#f2d6ff", c: "#1a1026", glow: "#c688ff" };
-    if (type === "hunter") return { a: "#9eb4cc", b: "#eef5ff", c: "#151a24", glow: "#b8d6ff" };
-    return { a: "#7d88a8", b: "#d8dfed", c: "#161822", glow: "#9fb2de" };
+  /* ---------- acessórios de cena ---------- */
+  const halo = (r, col, spikes) => (c, J) => { const x = J.head.x, y = J.head.y - 8; return c.glow(x, y, r * 1.8, col, 0.4) + `<circle cx="${x}" cy="${n(y)}" r="${r}" fill="none" stroke="${darker(col, 0.65)}" stroke-width="9"/><circle cx="${x}" cy="${n(y)}" r="${r}" fill="none" stroke="${col}" stroke-width="4.6"/><circle cx="${x}" cy="${n(y)}" r="${r - 9}" fill="none" stroke="${lighter(col, 0.4)}" stroke-width="1.4" stroke-dasharray="3 6"/>` + Array.from({ length: spikes || 0 }, (_, i) => { const a = Math.PI + (i * Math.PI) / (spikes - 1); return shape(poly([[x + Math.cos(a - 0.05) * (r + 4), y + Math.sin(a - 0.05) * (r + 4)], [x + Math.cos(a) * (r + (i % 2 ? 17 : 30)), y + Math.sin(a) * (r + (i % 2 ? 17 : 30))], [x + Math.cos(a + 0.05) * (r + 4), y + Math.sin(a + 0.05) * (r + 4)]]), c.lin([lighter(col, 0.5), col]), darker(col, 0.7), 1.4); }).join(""); };
+  const chains = (c, J, col) => { const T = J.T, d = `M${P(T.q(0.08, -0.9))}Q${P(T.q(0.44, 0))} ${P(T.q(0.74, 0.9))}M${P(T.q(0.08, 0.9))}Q${P(T.q(0.44, 0))} ${P(T.q(0.74, -0.9))}`; return line(d, "#0b0c10", 8.4) + line(d, col || "#a9b2bd", 5, 'stroke-dasharray="8 4"'); };
+  function featherWing(c, x, y, s, size, pal, tilt) {
+    const q = (a, b) => { const t = (tilt || 0) * Math.PI / 180, X = a * size, Y = b * size; return [x + s * (X * Math.cos(t) - Y * Math.sin(t)), y + X * Math.sin(t) + Y * Math.cos(t)]; };
+    let o = "";
+    for (let i = 8; i >= 0; i--) { const u = i / 8, bx = 0.12 + u * 0.72, by = -0.16 - Math.sin(u * 2.2) * 0.26, len = 0.62 - Math.abs(u - 0.62) * 0.36, an = 1.75 - u * 1.25; const tip = [bx + Math.cos(an) * len, by + Math.sin(an) * len]; o += shape(smooth([q(bx - 0.05, by), q((bx + tip[0]) / 2 - 0.07, (by + tip[1]) / 2), q(tip[0], tip[1]), q((bx + tip[0]) / 2 + 0.07, (by + tip[1]) / 2 + 0.02), q(bx + 0.06, by + 0.02)]), c.lin([pal[2], pal[1], pal[0]]), pal.o, 1.7) + line(poly([q(bx, by), q(tip[0], tip[1])], true), pal[0], 1.1, 'opacity=".55"'); }
+    for (let i = 6; i >= 0; i--) { const u = i / 6, bx = 0.08 + u * 0.66, by = -0.18 - Math.sin(u * 2.2) * 0.25, tip = [bx + 0.05, by + 0.25]; o += shape(smooth([q(bx - 0.06, by), q(bx - 0.06, by + 0.14), q(tip[0], tip[1]), q(bx + 0.09, by + 0.12), q(bx + 0.07, by)]), c.lin([lighter(pal[2], 0.2), pal[1]]), pal.o, 1.4); }
+    return o + shape(smooth([q(0, 0), q(0.2, -0.34), q(0.5, -0.5), q(0.86, -0.36), q(0.98, -0.2), q(0.8, -0.26), q(0.5, -0.36), q(0.22, -0.18), q(0.04, 0.12)]), c.lin([pal[2], pal[1]]), pal.o, 2);
+  }
+  function batWing(c, x, y, s, size, m) {
+    const q = (a, b) => [x + s * a * size, y + b * size], tips = [q(1.05, -0.62), q(1.12, 0.12), q(0.82, 0.52), q(0.44, 0.7)];
+    return shape(`M${P(q(0, 0))}Q${P(q(0.3, -0.6))} ${P(tips[0])}Q${P(q(0.96, -0.16))} ${P(tips[1])}Q${P(q(0.86, 0.22))} ${P(tips[2])}Q${P(q(0.56, 0.36))} ${P(tips[3])}Q${P(q(0.24, 0.34))} ${P(q(0, 0.3))}Z`, c.lin([m[2], m[1], m[0]]), m.o, 2.4) + tips.map((t) => line(`M${P(q(0.02, 0.02))}Q${P([(t[0] + x) / 2, (t[1] + y) / 2 - size * 0.14])} ${P(t)}`, m[0], 4)).join("") + shape(poly([q(0.98, -0.6), q(1.0, -0.8), q(1.1, -0.6)]), "#efe2c4", "#241a10", 1.4);
+  }
+  const demonTail = (c, x, y, s) => { const d = `M${x} ${y}C${x + 60} ${y + 30} ${x + 40} ${y + 110} ${x + 96} ${y + 96}`; return line(d, s.o, 13) + line(d, s[1], 8.6) + shape(poly([[x + 90, y + 82], [x + 124, y + 88], [x + 98, y + 114], [x + 100, y + 98]]), s[1], s.o, 2); };
+
+  /* ---------- feras ---------- */
+  function hound(c, S) {
+    const pal = S.pal.slice(); pal.o = darker(pal[0], 0.62);
+    const claw = ["#2b2318", "#a8966f", "#fbf2dc"], x = 200, o = [];
+    o.push(c.glow(x, 380, 210, S.eye, 0.22));
+    o.push(shape(smooth([[250, 300], [322, 262], [352, 316], [392, 330], [350, 352], [366, 392], [316, 372], [268, 392]]), c.lin([pal[2], pal[1], pal[0]], "d"), pal.o, 2.4));
+    const back = [G.bone([128, 400], [96, 482], 40, 20, 4, -1), G.bone([272, 400], [304, 482], 40, 20, 4, 1)];
+    back.forEach((B, i) => { const f = [i ? 312 : 88, 536], L = { side: i ? 1 : -1, f }; o.push(G.furLimb(c, G.bone(B.b, f, 17, 13, 2, L.side), pal, "hb" + i, { n: 4 }), G.furLimb(c, B, pal, "ha" + i, { t0: -0.1 }), G.paw(c, L, pal, claw)); });
+    o.push(G.mane(x, 368, 96, 96, 26, 0.18, c.lin([pal[1], pal[0]]), pal.o, S.id + "b"));
+    [-1, 1].forEach((s) => { const L = { side: s, f: [x + s * 62, 542] }; o.push(G.furLimb(c, G.bone([x + s * 60, 440], [x + s * 60, 530], 25, 17, 3, s), pal, "hc" + s, { n: 5 }), G.furLimb(c, G.bone([x + s * 62, 336], [x + s * 60, 452], 40, 26, 6, s), pal, "hd" + s, { t0: -0.1 }), G.paw(c, L, pal, claw)); });
+    o.push(G.mane(x, 352, 76, 90, 24, 0.3, c.lin([S.hair[2], S.hair[1], S.hair[0]]), pal.o, S.id + "c"), G.mane(x, 318, 84, 76, 24, 0.34, c.lin([S.hair[1], S.hair[0]]), pal.o, S.id + "d"));
+    o.push(G.wolfHead(c, { head: { x, y: 296, s: 1.62 } }, pal, S.hair, { eye: S.eye, glow: 1.3, seed: S.id, ears: S.ears || 0.9, teeth: S.teeth }));
+    if (S.extra) o.push(S.extra(c));
+    return o.join("");
+  }
+  const ice = (c, x, y, h, r) => `<g transform="translate(${x} ${y}) rotate(${r})">` + shape(`M0 ${-h}L${n(h * 0.22)} ${n(-h * 0.3)}L${n(h * 0.15)} 6H${n(-h * 0.15)}L${n(-h * 0.22)} ${n(-h * 0.3)}Z`, c.lin(["#ffffff", "#9fdff8", "#3c84ad"], "d"), "#1d4c68", 1.6) + line(`M0 ${n(-h * 0.9)}L${n(-h * 0.06)} 0`, "#fff", 1.4, 'opacity=".6"') + "</g>";
+  function antlers(c, x, y, s, k, col, glowCol) {
+    const q = (a, b) => [x + s * a * k, y - b * k], d = `M${P(q(8, 0))}Q${P(q(30, 40))} ${P(q(24, 84))}Q${P(q(28, 124))} ${P(q(66, 150))}M${P(q(25, 58))}Q${P(q(52, 66))} ${P(q(70, 98))}M${P(q(24, 88))}Q${P(q(4, 110))} ${P(q(8, 146))}M${P(q(44, 134))}Q${P(q(40, 158))} ${P(q(52, 176))}M${P(q(56, 78))}Q${P(q(76, 74))} ${P(q(92, 84))}`;
+    return line(d, darker(col[0], 0.6), 11 * k) + line(d, col[1], 7 * k) + line(d, col[2], 2 * k, 'opacity=".6"') + (glowCol ? [[70, 98], [66, 150], [8, 146], [52, 176], [92, 84]].map((p) => { const t = q(p[0], p[1]); return c.glow(t[0], t[1], 13 * k, glowCol, 0.8); }).join("") : "");
+  }
+  function stag(c, S) {
+    const wood = ["#2a1d13", "#6b4d33", "#b08a5e"]; wood.o = "#120b06"; const fur = ["#1e211a", "#4a4a38", "#8b8765"]; fur.o = "#0c0d09";
+    const x = 200, o = [c.glow(x, 330, 220, "#8dff9e", 0.24)];
+    [-1, 1].forEach((s) => { [[70, 380, 88, 556, 15], [40, 404, 44, 566, 18]].forEach((L, i) => { const a = [x + s * L[0], L[1]], b = [x + s * L[2], 480], f = [x + s * (L[2] - 6), L[3] - 14]; o.push(G.furLimb(c, G.bone(b, f, L[4] * 0.5, L[4] * 0.42, 0, s), fur, "sa" + s + i, { n: 4, amp: 0.3 }), G.furLimb(c, G.bone(a, b, L[4] * 1.5, L[4] * 0.62, 2, s), fur, "sb" + s + i, { t0: -0.1 }), shape(poly([[f[0] - 10, f[1] - 4], [f[0] + 10, f[1] - 4], [f[0] + 14, f[1] + 17], [f[0] - 14, f[1] + 17]]), c.lin(["#5b4a38", "#1b130c"]), "#0b0704", 2)); }); });
+    o.push(G.mane(x, 352, 92, 84, 24, 0.2, c.lin([fur[1], fur[0]]), fur.o, "stag1"), G.mane(x, 336, 58, 104, 24, 0.34, c.lin([fur[2], fur[1], fur[0]]), fur.o, "stag2"));
+    /* raízes que sobem pelo corpo */
+    ["M118 420Q160 380 150 330Q148 290 178 270", "M284 424Q236 390 252 336Q258 300 226 268", "M160 452Q198 420 190 372", "M246 452Q206 430 214 380"].forEach((d) => o.push(line(d, wood.o, 12), line(d, wood[1], 7.6), line(d, wood[2], 1.8, 'opacity=".7"')));
+    o.push(c.glow(x, 372, 40, "#8dff9e", 0.8), shape("M200 350Q214 366 208 386Q200 396 192 386Q186 366 200 350Z", c.lin(["#efffe8", "#8dff9e", "#2b7a43"]), "#0f2a17", 2));
+    o.push(antlers(c, x, 196, -1, 1.02, wood, "#8dff9e"), antlers(c, x, 196, 1, 1.02, wood, "#8dff9e"));
+    const b = skinOf("bone");
+    o.push([-1, 1].map((s) => shape(smooth([[x + s * 28, 214], [x + s * 74, 196], [x + s * 66, 222], [x + s * 32, 236]]), c.lin([fur[2], fur[1]]), fur.o, 2)).join(""));
+    o.push(shape(smooth(mirror([[x, 184], [x - 26, 190], [x - 40, 216], [x - 34, 246], [x - 22, 272], [x - 18, 306], [x - 11, 322]], x)), c.lin([b[2], b[1], b[0]]), b.o, 2.4), fill(smooth([[x + 6, 188], [x + 26, 192], [x + 39, 216], [x + 32, 248], [x + 20, 274], [x + 16, 306], [x + 8, 320], [x + 12, 262]]), b[0], 'opacity=".4"'));
+    o.push([-1, 1].map((s) => fill(smooth([[x + s * 12, 224], [x + s * 30, 214], [x + s * 34, 230], [x + s * 20, 242]]), "#0a0d08") + c.glow(x + s * 23, 228, 22, "#8dff9e", 0.9) + `<circle cx="${x + s * 23}" cy="228" r="4.6" fill="#eaffe6"/>`).join(""), fill(`M${x - 8} 300L${x - 3} 288L${x - 3} 308ZM${x + 8} 300L${x + 3} 288L${x + 3} 308Z`, "#0a0d08"), line(`M${x} 196V282M${x - 14} 264L${x - 8} 292M${x + 14} 264L${x + 8} 292`, b.o, 1.7, 'opacity=".6"'));
+    return o.join("");
+  }
+  function harpy(c) {
+    const pal = ["#5d6374", "#b9bfcd", "#ffffff"]; pal.o = "#1d2029"; const J = G.human({ fem: true, drop: 14, head: 1.04 }), skin = skinOf("pale"), o = [c.glow(200, 250, 210, "#c9dcff", 0.26)];
+    o.push(featherWing(c, 170, 200, -1, 176, pal, -16), featherWing(c, 230, 200, 1, 176, pal, -16));
+    o.push(J.legs.map((L) => { const s = L.side, a = L.a, foot = [a[0] + s * 4, 548]; return line(`M${P(L.k)}L${P([a[0] - s * 2, 520])}L${P(foot)}`, "#15110a", 13) + line(`M${P(L.k)}L${P([a[0] - s * 2, 520])}L${P(foot)}`, "#c99a4a", 8.4) + [-24, 0, 24].map((d) => line(`M${P(foot)}Q${P([foot[0] + d * 0.7, 552])} ${P([foot[0] + d, 562])}`, "#15110a", 9) + line(`M${P(foot)}Q${P([foot[0] + d * 0.7, 552])} ${P([foot[0] + d, 562])}`, "#c99a4a", 5.4) + shape(poly([[foot[0] + d - 3, 558], [foot[0] + d + 4, 558], [foot[0] + d * 1.25, 576]]), "#2a2430", "#08070a", 1)).join("") + G.furLimb(c, G.bone(L.h, L.k, 27, 15, 5, s), pal, "hp" + s, { n: 6, amp: 0.2 }); }).join(""));
+    o.push(G.bareTorso(c, J, skin), G.mane(200, 236, 52, 40, 18, 0.34, c.lin([pal[2], pal[1]]), pal.o, "hpc"), G.mane(200, 200, 56, 26, 18, 0.4, c.lin([pal[2], pal[1]]), pal.o, "hpn"), G.mane(200, 330, 50, 34, 18, 0.4, c.lin([pal[1], pal[0]]), pal.o, "hph"));
+    const f = G.face(c, J, skin, { eye: "#ffd84d", glow: 1.2, snarl: true, brow: "#5d6374", roundEars: false });
+    return o.join("") + `<g transform="translate(${J.head.x} ${J.head.y}) scale(${J.head.s})">${G.hairDraw(c, "grave", "b", HAIRS.white)}${f}${[-32, -18, 0, 18, 32].map((r) => `<g transform="rotate(${r})">${shape("M0 -28Q-8 -50 0 -74Q8 -50 0 -28Z", c.lin([pal[2], pal[1], pal[0]]), pal.o, 1.6)}${line("M0 -30V-68", pal[0], 1)}</g>`).join("")}${G.hairDraw(c, "grave", "f", HAIRS.white)}</g>`;
+  }
+  function crawler(c) {
+    const s = skinOf("gutter"), x = 200, y = 380, o = [c.glow(x, y, 200, "#8dff9e", 0.28)];
+    [[-1, 60, -110, 120, -30, 176, 176], [-1, 70, -70, 150, 10, 188, 186], [-1, 66, -20, 140, 50, 142, 186], [-1, 54, 20, 92, 90, 74, 184]].forEach((L) => [-1, 1].forEach((d) => { const a = [x + d * L[1] * 0.6, y - 20], k = [x + d * L[3], y + L[2]], m = [x + d * (L[5] + 8), y + L[4] + 40], f = [x + d * L[5], y + L[6]]; const D = `M${P(a)}Q${P([(a[0] + k[0]) / 2, k[1] - 10])} ${P(k)}L${P(m)}L${P(f)}`; o.push(line(D, s.o, 19), line(D, s[1], 13.6), line(D, s[2], 3, 'opacity=".5"'), `<circle cx="${n(k[0])}" cy="${n(k[1])}" r="9" fill="${s[1]}" stroke="${s.o}" stroke-width="2.4"/>`, shape(poly([[f[0] - 6, f[1] - 14], [f[0] + 6, f[1] - 14], [f[0] + d * 3, f[1] + 8]]), "#e4d9b8", "#1c1a10", 1.4)); }));
+    o.push(shape(smooth([[x - 84, y - 6], [x - 64, y - 76], [x, y - 104], [x + 64, y - 76], [x + 84, y - 6], [x + 56, y + 62], [x, y + 82], [x - 56, y + 62]]), c.lin([s[2], s[1], s[0]]), s.o, 3), G.ticks((t, k) => [x + k * 70, y - 90 + t * 150], "cr", 0, 1, 22, s, 0.9));
+    o.push([[-34, -44, 15], [34, -44, 15], [0, -66, 12], [-54, -8, 10], [54, -8, 10], [-18, -14, 9], [18, -14, 9], [0, -36, 7]].map((e) => c.glow(x + e[0], y + e[1], e[2] * 2, "#a8ffb4", 0.7) + `<circle cx="${x + e[0]}" cy="${y + e[1]}" r="${e[2]}" fill="${c.rad(["#ffffff", "#b9ffc2", "#3fae5f", "#0c3018"], 0.36, 0.32, 0.72)}" stroke="#07120a" stroke-width="2.4"/><ellipse cx="${x + e[0]}" cy="${y + e[1]}" rx="${e[2] * 0.2}" ry="${e[2] * 0.62}" fill="#06100a"/><circle cx="${x + e[0] - e[2] * 0.34}" cy="${y + e[1] - e[2] * 0.36}" r="${e[2] * 0.2}" fill="#fff"/>`).join(""));
+    o.push(shape(`M${x - 46} ${y + 22}Q${x} ${y + 6} ${x + 46} ${y + 22}Q${x + 38} ${y + 64} ${x} ${y + 68}Q${x - 38} ${y + 64} ${x - 46} ${y + 22}Z`, c.lin(["#2a0610", "#5d1220", "#1a0409"]), s.o, 2.6), [-38, -26, -14, -2, 10, 22, 34].map((t, i) => fill(`M${x + t - 5} ${y + 17 + (Math.abs(t) > 30 ? 4 : 0)}L${x + t} ${y + 38 + (i % 2) * 6}L${x + t + 6} ${y + 16}Z`, "#f3ead0")).join(""), [-30, -14, 2, 18].map((t) => fill(`M${x + t} ${y + 63}L${x + t + 5} ${y + 46}L${x + t + 11} ${y + 65}Z`, "#e6dab8")).join(""), line(`M${x - 20} ${y + 62}Q${x - 22} ${y + 92} ${x - 18} ${y + 110}M${x + 22} ${y + 62}Q${x + 24} ${y + 84} ${x + 21} ${y + 98}`, "#9dff9e", 3.4, 'opacity=".7"'));
+    return o.join("");
   }
 
-  function wrapSvg(body, p, uid, isBoss) {
-    var ring = isBoss
-      ? '<g class="wb-boss-aura" opacity=".52"><circle cx="200" cy="220" r="148" fill="none" stroke="' +
-        p.b +
-        '" stroke-width="2.5" stroke-dasharray="10 12"/><circle cx="200" cy="220" r="124" fill="none" stroke="' +
-        p.a +
-        '" stroke-width="1.5" opacity=".7"/></g>'
-      : "";
-    return (
-      '<svg class="portrait-svg wb-enemy-art' +
-      (isBoss ? " wb-boss-art" : "") +
-      '" viewBox="0 0 400 500" role="img" aria-label="Inimigo" preserveAspectRatio="xMidYMid meet">' +
-      "<defs>" +
-      '<radialGradient id="' + uid + 'aura" cx="50%" cy="44%" r="52%"><stop offset="0%" stop-color="' + p.glow + '" stop-opacity="' + (isBoss ? ".38" : ".24") + '"/><stop offset="62%" stop-color="' + p.a + '" stop-opacity=".08"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="' + uid + 'metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="' + p.b + '"/><stop offset="48%" stop-color="' + p.a + '"/><stop offset="100%" stop-color="#171922"/></linearGradient>' +
-      '<linearGradient id="' + uid + 'cloth" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + p.c + '"/><stop offset="55%" stop-color="#11121a"/><stop offset="100%" stop-color="#07080d"/></linearGradient>' +
-      '<filter id="' + uid + 'glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
-      "</defs>" +
-      '<circle cx="200" cy="220" r="176" fill="url(#' + uid + 'aura)"/>' +
-      ring +
-      '<g class="wb-character-core">' +
-      body +
-      "</g></svg>"
-    );
+  /* ---------- entidades ---------- */
+  function spawn(c) {
+    const x = 200, y = 300, v = skinOf("void"), o = [c.glow(x, y, 220, "#ffb84a", 0.32)];
+    for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1, k = Math.floor(i / 2), bx = x + s * (14 + k * 16), ex = x + s * (50 + k * 34), ey = 540 - k * 26, d = `M${bx} ${y + 50}C${bx + s * 10} ${y + 130} ${ex - s * 46} ${ey - 60} ${ex} ${ey}Q${ex + s * 18} ${ey + 14} ${ex + s * 12} ${ey - 16}`; o.push(line(d, v.o, 21 - k * 2.4), line(d, v[1], 15 - k * 2.2), line(d, v[2], 3, 'opacity=".5" stroke-dasharray="2 9"')); }
+    o.push(`<circle cx="${x}" cy="${y}" r="116" fill="none" stroke="#5a3a10" stroke-width="13"/><circle cx="${x}" cy="${y}" r="116" fill="none" stroke="#ffcf73" stroke-width="6.4"/>`, Array.from({ length: 24 }, (_, i) => { const a = (i * Math.PI) / 12, r = i % 2 ? 136 : 158; return line(`M${n(x + Math.cos(a) * 124)} ${n(y + Math.sin(a) * 124)}L${n(x + Math.cos(a) * r)} ${n(y + Math.sin(a) * r)}`, "#ffd98a", 3.4, 'opacity=".8"'); }).join(""));
+    o.push(`<circle cx="${x}" cy="${y}" r="98" fill="${c.rad(["#3a2a63", "#1b1230", "#06040c"], 0.4, 0.36, 0.72)}" stroke="#030206" stroke-width="3"/>`, c.glow(x, y - 8, 60, "#ff7a3a", 0.7), shape(`M${x - 58} ${y - 8}Q${x} ${y - 62} ${x + 58} ${y - 8}Q${x} ${y + 40} ${x - 58} ${y - 8}Z`, c.lin(["#fff4d6", "#ffcf73", "#a5521a"]), "#1c0a04", 3), `<circle cx="${x}" cy="${y - 10}" r="23" fill="${c.rad(["#ff9d5c", "#c22a1c", "#3a0608"])}" stroke="#1c0a04" stroke-width="2"/><ellipse cx="${x}" cy="${y - 10}" rx="5" ry="19" fill="#07030a"/><circle cx="${x - 8}" cy="${y - 19}" r="4" fill="#fff"/>`, line(`M${x - 50} ${y + 46}Q${x} ${y + 76} ${x + 50} ${y + 46}`, "#07030a", 11), [-38, -22, -6, 10, 26].map((t) => fill(`M${x + t} ${y + 53 + (1 - Math.abs(t + 6) / 46) * 8}L${x + t + 6} ${y + 74}L${x + t + 12} ${y + 53 + (1 - Math.abs(t + 6) / 46) * 8}Z`, "#f7ecd0")).join(""));
+    return o.join("");
+  }
+  function maw(c) {
+    const v = ["#1a0b25", "#4b2166", "#9c56c4"]; v.o = "#08030d"; const J = G.wolf({ sh: 1.22, bulk: 1.36, wa: 1.34, drop: 30, poseL: "open", poseR: "open" }), claw = ["#1a0b25", "#c98be8", "#fbeaff"], o = [c.glow(200, 320, 230, "#c25cff", 0.32)];
+    [-1, 1].forEach((s) => [0, 1, 2].forEach((i) => { const x = 200 + s * (54 + i * 26), d = `M${x} ${200 + i * 16}C${x + s * 36} ${140 - i * 6} ${x + s * 10} ${92 + i * 20} ${x + s * 56} ${64 + i * 40}`; o.push(line(d, v.o, 17 - i * 2), line(d, v[1], 11.6 - i * 2), line(d, v[2], 2.6, 'opacity=".6"')); }));
+    o.push(J.legs.map((L) => G.wolfLeg(c, L, v, "mw" + L.side) + G.paw(c, L, v, claw)).join(""), G.wolfTorso(c, J, v, "mw"));
+    const x = 200, y = 268;
+    o.push(J.arms.map((a) => G.wolfArm(c, a, v, "mw" + a.side) + G.wolfHand(c, J, a, v, claw)).join(""), G.mane(x, 178, 82, 56, 20, 0.34, c.lin([v[1], v[0]]), v.o, "mwm"));
+    o.push(shape(smooth([[x - 74, y - 86], [x, y - 116], [x + 74, y - 86], [x + 82, y], [x + 56, y + 92], [x, y + 120], [x - 56, y + 92], [x - 82, y]]), c.lin(["#5d1030", "#2a0618", "#0a0207"]), v.o, 5), c.glow(x, y + 10, 84, "#ff5fe0", 0.7), shape(smooth([[x - 26, y + 60], [x, y + 20], [x + 26, y + 60], [x + 16, y + 100], [x, y + 112], [x - 16, y + 100]]), c.lin(["#ff8fa4", "#a01f48"]), "#2a0618", 2.4));
+    const T = (t, r1, r2) => { const a = t * Math.PI * 2, e = (r) => [x + Math.cos(a) * 80 * r, y + 4 + Math.sin(a) * 108 * r], p = [-Math.sin(a) * 8, Math.cos(a) * 8], q = e(r1), w = e(r2); return shape(poly([[q[0] - p[0], q[1] - p[1]], w, [q[0] + p[0], q[1] + p[1]]]), c.lin(["#fff8e6", "#cdbb94"]), "#3a2a18", 1.4); };
+    for (let i = 0; i < 20; i++) o.push(T(i / 20 + 0.02, 0.98, i % 2 ? 0.62 : 0.5));
+    o.push([[-46, 150, 8], [46, 150, 8], [-20, 138, 10], [20, 138, 10], [0, 116, 7]].map((e) => c.glow(x + e[0], e[1], e[2] * 2.6, "#ff8af0", 0.8) + `<circle cx="${x + e[0]}" cy="${e[1]}" r="${e[2]}" fill="${c.rad(["#ffffff", "#ff9df2", "#8a1f86"])}" stroke="${v.o}" stroke-width="2"/><ellipse cx="${x + e[0]}" cy="${e[1]}" rx="1.8" ry="${e[2] * 0.7}" fill="#12030f"/>`).join(""));
+    return o.join("");
+  }
+  function motherHollow(c) {
+    const w = ["#1a130c", "#4e3a27", "#94754f"]; w.o = "#0b0704"; const x = 200, o = [c.glow(x, 280, 250, "#8dff9e", 0.3)];
+    const root = (d, z) => line(d, w.o, z + 5) + line(d, w[1], z) + line(d, w[2], z * 0.24, 'opacity=".6"');
+    o.push(antlers(c, x, 128, -1, 0.86, w, "#8dff9e"), antlers(c, x, 128, 1, 0.86, w, "#8dff9e"), root("M150 120Q92 90 66 34M108 82Q84 86 58 78", 8), root("M250 120Q308 90 334 34M292 82Q316 86 342 78", 8));
+    ["M150 210C96 220 74 280 40 262C24 254 18 280 34 296", "M250 210C304 220 326 280 360 262C376 254 382 280 366 296", "M146 236C90 270 96 344 58 372", "M254 236C310 270 304 344 342 372"].forEach((d) => o.push(root(d, 13)));
+    [[52, 372], [348, 372], [30, 300], [370, 300]].forEach((p, i) => o.push([-12, -4, 5, 13].map((t) => root(`M${p[0]} ${p[1]}L${p[0] + t} ${p[1] + 34 - Math.abs(t) * 0.6}`, 4)).join("")));
+    o.push(shape("M156 190C120 300 104 420 62 556C92 536 104 566 126 548C146 570 164 540 182 560C194 540 210 566 226 552C244 572 262 540 280 556C296 538 316 562 340 552C300 420 280 300 244 190Q200 168 156 190Z", c.lin([w[2], w[1], w[0]]), w.o, 3));
+    ["M150 260Q136 400 100 540", "M176 330Q170 450 158 552", "M250 260Q264 400 300 540", "M226 330Q232 450 244 552", "M200 400V548"].forEach((d) => o.push(line(d, w.o, 4.6, 'opacity=".6"'), line(d.replace("M", "M"), w[2], 1.4, 'opacity=".4" transform="translate(-4 0)"')));
+    o.push(c.glow(x, 290, 92, "#8dff9e", 0.75), shape(smooth([[200, 222], [172, 244], [164, 292], [178, 340], [200, 362], [222, 340], [236, 292], [228, 244]]), c.lin(["#06120a", "#0f3019", "#06120a"]), w.o, 5), shape("M200 262Q222 290 210 322Q200 338 190 322Q178 290 200 262Z", c.lin(["#f4fff0", "#8dff9e", "#2b7a43"]), "#0f2a17", 2), line("M178 250L190 268M224 250L212 270M174 316L188 304M226 318L212 306", w[1], 5));
+    o.push(shape(smooth(mirror([[x, 92], [x - 28, 100], [x - 38, 132], [x - 30, 172], [x - 14, 198]], x)), c.lin([lighter(w[2], 0.2), w[2], w[1]]), w.o, 3), [-1, 1].map((s) => fill(smooth([[x + s * 8, 142], [x + s * 24, 130], [x + s * 29, 144], [x + s * 18, 158]]), "#08140b") + c.glow(x + s * 19, 144, 24, "#8dff9e", 0.9) + `<circle cx="${x + s * 19}" cy="144" r="5" fill="#f0ffec"/>` + line(`M${x + s * 18} 156V180`, "#8dff9e", 2.6, 'opacity=".7"')).join(""), fill(`M${x - 11} 172Q${x} 164 ${x + 11} 172Q${x + 8} 190 ${x} 192Q${x - 8} 190 ${x - 11} 172Z`, "#08140b"), line(`M${x - 6} 98Q${x - 12} 114 ${x - 7} 126M${x + 9} 98Q${x + 5} 116 ${x + 13} 124`, w.o, 2, 'opacity=".6"'));
+    for (let i = 0; i < 16; i++) { const r = G.rng("leaf" + i), a = 60 + r() * 280, b = 40 + r() * 190; o.push(`<path d="M0 0Q6 -8 14 0Q6 8 0 0Z" fill="${i % 3 ? "#6fae6c" : "#b9f0a4"}" opacity=".85" transform="translate(${n(a)} ${n(b)}) rotate(${n(r() * 360)})"/>`); }
+    return o.join("");
+  }
+  function heart(c) {
+    const x = 200, y = 286, o = [c.glow(x, y, 260, "#c25cff", 0.4), c.glow(x, y, 160, "#ff4a6e", 0.4)], v = ["#150a22", "#3b1d5a", "#8f56c8"]; v.o = "#07030c";
+    [[-1, -26, 1], [1, -26, 1], [-1, 24, 0.86], [1, 24, 0.86]].forEach((w) => o.push(batWing(c, x + w[0] * 40, y + w[1], w[0], 142 * w[2], v)));
+    for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, k = Math.floor(i / 2), d = `M${x + s * (8 + k * 14)} ${y + 70}C${x + s * (10 + k * 30)} ${y + 150} ${x + s * (60 + k * 10)} ${y + 170} ${x + s * (26 + k * 36)} ${y + 262 - k * 16}`; o.push(line(d, v.o, 15 - k * 2), line(d, "#a3213f", 9.6 - k * 1.6), line(d, "#ff8ea0", 2, 'opacity=".6"')); }
+    o.push(`<ellipse cx="${x}" cy="${y}" rx="150" ry="42" fill="none" stroke="#5a3a10" stroke-width="10" transform="rotate(-18 ${x} ${y})"/><ellipse cx="${x}" cy="${y}" rx="150" ry="42" fill="none" stroke="#f3cf86" stroke-width="5" stroke-dasharray="26 8" transform="rotate(-18 ${x} ${y})"/>`);
+    o.push(shape(`M${x} ${y + 104}C${x - 104} ${y + 40} ${x - 108} ${y - 76} ${x - 42} ${y - 84}Q${x - 6} ${y - 84} ${x} ${y - 46}Q${x + 6} ${y - 84} ${x + 42} ${y - 84}C${x + 108} ${y - 76} ${x + 104} ${y + 40} ${x} ${y + 104}Z`, c.lin(["#ff9fae", "#c41f45", "#4c0818"], "d"), "#1c030a", 4), [`M${x - 20} ${y - 78}L${x - 34} ${y - 128}L${x - 6} ${y - 118}L${x - 4} ${y - 58}Z`, `M${x + 18} ${y - 80}L${x + 30} ${y - 134}L${x + 54} ${y - 116}L${x + 44} ${y - 78}Z`].map((d) => shape(d, c.lin(["#ff9fae", "#8a1530"]), "#1c030a", 3)).join(""));
+    ["M130 250Q160 280 150 320", "M270 246Q242 286 256 326", "M168 226Q180 250 172 270", "M236 224Q226 250 236 268"].forEach((d) => o.push(line(d, "#5d0a1e", 6), line(d, "#ff7d92", 2, 'opacity=".6"')));
+    o.push(c.glow(x, y + 4, 74, "#ffcf73", 0.8), `<circle cx="${x}" cy="${y + 4}" r="44" fill="#07040c" stroke="#ffcf73" stroke-width="5"/>`, Array.from({ length: 16 }, (_, i) => { const a = (i * Math.PI) / 8; return line(`M${n(x + Math.cos(a) * 50)} ${n(y + 4 + Math.sin(a) * 50)}L${n(x + Math.cos(a) * (i % 2 ? 58 : 68))} ${n(y + 4 + Math.sin(a) * (i % 2 ? 58 : 68))}`, "#ffe3a3", 3); }).join(""), shape(`M${x} ${y - 30}L${x + 13} ${y + 4}L${x} ${y + 38}L${x - 13} ${y + 4}Z`, c.lin(["#ffffff", "#ff7d95", "#8a1530"]), "#ffe3a3", 2));
+    o.push([[-150, -96], [158, -80], [-124, 132], [138, 140], [0, -158]].map((p, i) => shape(poly([[x + p[0], y + p[1] - 18], [x + p[0] + 11, y + p[1]], [x + p[0], y + p[1] + 20], [x + p[0] - 10, y + p[1]]]), c.lin(["#f0dcff", "#a45cd6", "#3a1466"]), "#1a0830", 2)).join(""));
+    return o.join("");
   }
 
-  /* ===================== 10 CHEFES REGIONAIS ===================== */
-  function bossBody(id, p, uid) {
-    var m = "url(#" + uid + "metal)";
-    var cl = "url(#" + uid + "cloth)";
-    var gl = "url(#" + uid + "glow)";
+  /* ---------- fichas ---------- */
+  const spiderLegs = (c, J) => [-1, 1].map((s) => [[70, -90, 150, 60], [84, -40, 178, 150], [80, 20, 172, 236], [66, 70, 128, 300]].map((L) => { const a = [200 + s * 26, 250], k = [200 + s * (L[0] + 56), 220 + L[1]], f = [200 + s * L[2], 250 + L[3]], d = `M${P(a)}L${P(k)}L${P(f)}`; return line(d, "#0d1118", 12) + line(d, "#aebccd", 7.4) + line(d, "#ffffff", 1.8, 'opacity=".6"') + `<circle cx="${n(k[0])}" cy="${n(k[1])}" r="7" fill="#dfe8f2" stroke="#0d1118" stroke-width="2"/>`; }).join("")).join("");
+  const butcherApron = (c, J) => { const T = J.T, y = 460; return shape(`M${P(T.q(0.1, -0.5))}L${P(T.q(0.1, 0.5))}L${P(T.q(0.4, 0.86))}L${P(T.q(1, 1.04))}L${P([200 + 58, y])}Q200 ${y + 16} ${P([142, y])}L${P(T.q(1, -1.04))}L${P(T.q(0.4, -0.86))}Z`, c.lin(["#d9cdb8", "#a08f78", "#5e4f40"]), "#1d1510", 2.6) + fill(`M176 250Q196 236 210 262Q236 270 222 300Q232 340 206 350Q190 380 182 340Q160 330 172 296Q160 268 176 250Z`, "#7d1322", 'opacity=".85"') + fill("M214 390Q230 384 232 404Q222 424 210 410ZM168 410Q176 402 182 414Q176 430 166 422Z", "#7d1322", 'opacity=".8"') + line(`M${P(T.q(0.12, -0.5))}L${P(T.q(-0.02, -0.74))}M${P(T.q(0.12, 0.5))}L${P(T.q(-0.02, 0.74))}`, "#4b3527", 6); };
+  const stitches = (c, J, s) => { const T = J.T, p = [[[0.12, -0.7], [0.4, 0.1], [0.7, -0.3]], [[0.2, 0.8], [0.44, 0.4], [0.8, 0.7]]]; return p.map((q) => { const d = T.s(q, true); return line(d, s.o, 3.4) + q.slice(0, -1).map((a, i) => [0.2, 0.5, 0.8].map((t) => { const v = a[0] + (q[i + 1][0] - a[0]) * t, u = a[1] + (q[i + 1][1] - a[1]) * t; return line(T.p([[v - 0.03, u + 0.07], [v + 0.03, u - 0.07]], true), "#e8dcc0", 2.4); }).join("")).join(""); }).join(""); };
 
-    if (id === "boss_0") {
-      // O Inquisidor de Prata
-      return (
-        '<path d="M98 468L130 198l70-30 70 30 32 270-58-24-44 26-44-26Z" fill="' + cl + '" stroke="' + p.b + '" stroke-width="3.5"/>' +
-        '<path d="M126 205l-34 22 18 52 38-18Zm148 0 34 22-18 52-38-18Z" fill="' + m + '" stroke="#f4f8ff" stroke-width="3"/>' +
-        '<path d="M154 202h92l-14 148-32 22-32-22Z" fill="#1b1f2c" stroke="' + p.b + '" stroke-width="3.5"/>' +
-        '<path d="M200 218v126M166 254h68" stroke="' + p.b + '" stroke-width="6" stroke-linecap="round"/>' +
-        // Mitra / Elmo de prata
-        '<path d="M156 172l8-90 36-52 36 52 8 90-44 26Z" fill="' + m + '" stroke="#fff" stroke-width="3"/>' +
-        '<path d="M170 128h60M200 42v144" stroke="#111520" stroke-width="5"/>' +
-        '<path d="M174 128h18m16 0h18" stroke="#9be0ff" stroke-width="5" filter="' + gl + '"/>' +
-        // Alabarda-Cruz Prateada
-        '<path d="M312 48v428" stroke="#cfdcf0" stroke-width="8" stroke-linecap="round"/>' +
-        '<path d="M270 112h84M312 42l22 52-22 36-22-36Z" fill="' + m + '" stroke="#fff" stroke-width="3" filter="' + gl + '"/>'
-      );
-    }
-    if (id === "boss_1") {
-      // Mãe Oca (entidade arbórea)
-      return (
-        '<g stroke="#29382f" stroke-width="11" stroke-linecap="round" fill="none">' +
-        '<path d="M176 116C140 74 114 48 82 28m46 58c-26 2-46-6-62-22m90 22c-16-36-20-58-12-78"/>' +
-        '<path d="M224 116c36-42 62-68 94-88m-46 58c26 2 46-6 62-22m-90 22c16-36 20-58 12-78"/>' +
-        "</g>" +
-        '<path d="M90 472c18-92 34-184 52-262 24-28 92-28 116 0 18 78 34 170 52 262-34-18-62-24-110-4-48-20-76-14-110 4Z" fill="#17201b" stroke="#6d9c7a" stroke-width="4"/>' +
-        '<path d="M150 232c22 40 78 40 100 0l-14 146-36 30-36-30Z" fill="#0d1410" stroke="#96d6a2" stroke-width="2.5"/>' +
-        '<circle cx="200" cy="288" r="22" fill="#8df0a5" opacity=".72" filter="' + gl + '"/>' +
-        '<path d="M162 118q38-42 76 0l8 64q-38 42-92 0Z" fill="#253029" stroke="#93d4a0" stroke-width="3.5"/>' +
-        '<ellipse cx="182" cy="148" rx="9" ry="5" fill="#9cffb5" filter="' + gl + '"/>' +
-        '<ellipse cx="218" cy="148" rx="9" ry="5" fill="#9cffb5" filter="' + gl + '"/>' +
-        '<path d="M188 176q12 16 24 0" fill="none" stroke="#9cffb5" stroke-width="4" filter="' + gl + '"/>'
-      );
-    }
-    if (id === "boss_2") {
-      // O Coletor de Ossos
-      return (
-        '<path d="M96 474l26-256 78-36 78 36 26 256-68-30-36 28-36-28Z" fill="' + cl + '" stroke="#9e9280" stroke-width="3.5"/>' +
-        // Correntes cruzadas e crânios
-        '<path d="M124 236L278 358M276 236L122 358" stroke="#c8b99e" stroke-width="7" stroke-dasharray="10 7"/>' +
-        '<g fill="#e6dcc6" stroke="#474036" stroke-width="2.5"><circle cx="152" cy="260" r="14"/><circle cx="248" cy="260" r="14"/><circle cx="200" cy="300" r="17"/></g>' +
-        // Capuz e crânio do Coletor
-        '<path d="M148 186q52-122 104 0l-16 26h-72Z" fill="#13141c" stroke="#c9b694" stroke-width="3.5"/>' +
-        '<path d="M170 132q30-30 60 0l-6 46q-24 20-48 0Z" fill="#ded4be"/>' +
-        '<circle cx="186" cy="146" r="6" fill="#ff9e42" filter="' + gl + '"/><circle cx="214" cy="146" r="6" fill="#ff9e42" filter="' + gl + '"/>' +
-        // Lanterna fantasma + Foice
-        '<path d="M86 84v386" stroke="#857867" stroke-width="7"/>' +
-        '<path d="M86 84c66-28 118-10 144 36-56-16-102-8-144 10Z" fill="' + m + '" stroke="#f2e6cf" stroke-width="3"/>' +
-        '<rect x="306" y="256" width="34" height="52" rx="6" fill="#1e2430" stroke="#e4c686" stroke-width="3"/>' +
-        '<circle cx="323" cy="282" r="11" fill="#7beeff" filter="' + gl + '"/>'
-      );
-    }
-    if (id === "boss_3") {
-      // O Corretor Velado
-      return (
-        '<path d="M84 474l36-264 80-32 80 32 36 264-116-30Z" fill="#2c0b16" stroke="#e6ba6e" stroke-width="3.5"/>' +
-        '<path d="M132 198L92 102l68 58 40-18 40 18 68-58-40 96Z" fill="#5e1126" stroke="#f0c979" stroke-width="3"/>' +
-        '<path d="M164 206h72l-10 156-26 22-26-22Z" fill="#140c14" stroke="#e6ba6e" stroke-width="3"/>' +
-        // Máscara dourada dupla
-        '<path d="M162 110q38-36 76 0l-8 72-30 24-30-24Z" fill="' + m + '" stroke="#fff0c9" stroke-width="3"/>' +
-        '<path d="M200 84v122" stroke="#2d171c" stroke-width="3"/>' +
-        '<path d="M174 134l18 4-6 8Zm52 0-18 4 6 8Z" fill="#ff3b5c" filter="' + gl + '"/>' +
-        // Balança de memórias rubi
-        '<path d="M286 244h82M327 216v68" stroke="#f0c979" stroke-width="4"/>' +
-        '<circle cx="294" cy="276" r="14" fill="#ff3d63" opacity=".82" filter="' + gl + '"/>' +
-        '<circle cx="360" cy="276" r="14" fill="#90d6ff" opacity=".82" filter="' + gl + '"/>'
-      );
-    }
-    if (id === "boss_4") {
-      // Santo Vesper
-      return (
-        '<circle cx="200" cy="134" r="68" fill="none" stroke="#e2be76" stroke-width="5" stroke-dasharray="14 6" filter="' + gl + '"/>' +
-        '<path d="M110 462l22-254 68-28 68 28 22 254-46-26-44 34-44-34Z" fill="#171724" stroke="#a6b2d6" stroke-width="3.5"/>' +
-        '<path d="M162 204l38 56 38-56v186l-38 24-38-24Z" fill="#232438" stroke="#e2be76" stroke-width="3"/>' +
-        '<path d="M168 118q32-38 64 0l-4 58q-28 24-56 0Z" fill="#ced4e4" stroke="#474d64" stroke-width="3"/>' +
-        '<path d="M174 138h52" stroke="#181924" stroke-width="10"/>' +
-        '<circle cx="186" cy="138" r="5" fill="#92f3ff" filter="' + gl + '"/><circle cx="214" cy="138" r="5" fill="#92f3ff" filter="' + gl + '"/>' +
-        '<path d="M98 258l-16 86m0 0l-18 28h36Z" fill="#89e8ff" stroke="#e2be76" stroke-width="3" filter="' + gl + '"/>'
-      );
-    }
-    if (id === "boss_5") {
-      // A Viúva Argêntea
-      return (
-        // Teia prateada atrás
-        '<g stroke="#b8cde4" stroke-opacity=".38" stroke-width="2" fill="none"><circle cx="200" cy="210" r="110"/><circle cx="200" cy="210" r="68"/><path d="M200 95v230M88 210h224M122 132l156 156M278 132L122 288"/></g>' +
-        '<path d="M118 470l28-260 54-26 54 26 28 260-82-22Z" fill="#141923" stroke="#d4e4f7" stroke-width="3.5"/>' +
-        '<path d="M150 104q50-56 100 0l22 122q-72 28-144 0Z" fill="#1c2433" fill-opacity=".86" stroke="#d8e9ff" stroke-width="3"/>' +
-        '<path d="M170 120q30-26 60 0l-6 52q-24 22-48 0Z" fill="#dce4f0"/>' +
-        '<circle cx="186" cy="138" r="5" fill="#63d7ff" filter="' + gl + '"/><circle cx="214" cy="138" r="5" fill="#63d7ff" filter="' + gl + '"/>' +
-        // Lâminas gêmeas prateadas
-        '<path d="M124 282L46 184l26 116 48 22Zm152 0 78-98-26 116-48 22Z" fill="' + m + '" stroke="#fff" stroke-width="3"/>'
-      );
-    }
-    if (id === "boss_6") {
-      // O Açougueiro do Porto Vermelho
-      return (
-        '<path d="M74 470l18-246 42-52h132l42 52 18 246-72-18-54 22-54-22Z" fill="#231a1d" stroke="#cf5362" stroke-width="4"/>' +
-        '<path d="M126 190h148l16 218H110Z" fill="#3a1920" stroke="#9e3947" stroke-width="3.5"/>' +
-        '<path d="M138 224l124 52m-124 38l124-44" stroke="#d9c6b0" stroke-width="3" stroke-dasharray="6 6"/>' +
-        '<path d="M158 106q42-34 84 0l10 74q-52 34-104 0Z" fill="#5e4b4c" stroke="#181214" stroke-width="4"/>' +
-        '<circle cx="182" cy="136" r="7" fill="#ff485e" filter="' + gl + '"/><circle cx="218" cy="136" r="7" fill="#ff485e" filter="' + gl + '"/>' +
-        // Gancho âncora + Cutelo
-        '<path d="M72 284L38 148l48-24 28 118Z" fill="' + m + '" stroke="#ff8291" stroke-width="4"/>' +
-        '<path d="M326 244v112q0 42 36 42 22 0 26-22-30 4-30-26" fill="none" stroke="#d5dde8" stroke-width="11" stroke-linecap="round"/>'
-      );
-    }
-    if (id === "boss_7") {
-      // O Devorador da Lua
-      return (
-        '<circle cx="200" cy="108" r="56" fill="#dce9ff" opacity=".24" filter="' + gl + '"/>' +
-        '<path d="M156 84l26 18 18-32 18 32 26-18-10 38h-68Z" fill="#8db6f5" opacity=".7"/>' +
-        '<path d="M62 468l22-180-26-74 68-82 74-26 74 26 68 82-26 74 22 180-86-38-52 34-52-34Z" fill="#131926" stroke="#8fb8ff" stroke-width="4"/>' +
-        '<path d="M142 108L108 38l60 44m90 26 34-70-60 44" fill="#1f293d" stroke="#a8c9ff" stroke-width="4"/>' +
-        '<path d="M146 116q54-36 108 0l12 76q-66 48-132 0Z" fill="#232d42" stroke="#8fb8ff" stroke-width="3.5"/>' +
-        '<path d="M164 148l22 6-14 10Zm72 0-22 6 14 10Z" fill="#b8e2ff" filter="' + gl + '"/>' +
-        '<path d="M166 196l16 26 18-18 18 18 16-26" fill="#f3ebd8"/>'
-      );
-    }
-    if (id === "boss_8") {
-      // A Rainha sem Rosto
-      return (
-        '<path d="M96 476l42-254 62-28 62 28 42 254-104-20Z" fill="#1a1224" stroke="#d9b472" stroke-width="3.5"/>' +
-        '<path d="M142 216l-36-78 58 32 36-18 36 18 58-32-36 78Z" fill="#2e1d3d" stroke="#d9b472" stroke-width="3"/>' +
-        // Coroa flutuante sobre espelho vazio
-        '<path d="M154 78l14-40 20 24 12-34 12 34 20-24 14 40Z" fill="' + m + '" stroke="#fff0c2" stroke-width="3" filter="' + gl + '"/>' +
-        '<ellipse cx="200" cy="146" rx="34" ry="48" fill="#07050c" stroke="#e4c587" stroke-width="4"/>' +
-        '<ellipse cx="200" cy="146" rx="22" ry="34" fill="none" stroke="#c38cff" stroke-opacity=".65" stroke-width="2" filter="' + gl + '"/>' +
-        '<path d="M312 126v330" stroke="#e4c587" stroke-width="6"/><circle cx="312" cy="116" r="18" fill="#a86dff" stroke="#fff0c2" stroke-width="3" filter="' + gl + '"/>'
-      );
-    }
-    // boss_9: O Coração do Eclipse
-    return (
-      '<g opacity=".9">' +
-      '<path d="M200 220L52 96l34 116-54 64 118 22Zm0 0l148-124-34 116 54 64-118 22Z" fill="#1a1026" stroke="#c688ff" stroke-width="3.5"/>' +
-      '<path d="M200 220L88 380l74-52 38 142 38-142 74 52Z" fill="#120a1c" stroke="#e9c178" stroke-width="3"/>' +
-      "</g>" +
-      '<circle cx="200" cy="188" r="68" fill="#ff5478" opacity=".32" filter="' + gl + '"/>' +
-      '<circle cx="200" cy="188" r="50" fill="#06040a" stroke="#f3cf86" stroke-width="4.5"/>' +
-      '<circle cx="200" cy="188" r="62" fill="none" stroke="#c78aff" stroke-width="2.5" stroke-dasharray="8 8"/>' +
-      '<path d="M200 148l16 40-16 40-16-40Z" fill="#ff5b7e" stroke="#fff3da" stroke-width="2.5" filter="' + gl + '"/>'
-    );
+  const BODY = {
+    enemy_0: { skin: "living", hair: "crop", hairColor: "brown", beard: "stubble", cloth: "#6b5236", accent: "#b99a62", pants: "#3d342a", eye: "#8a5a2c", glow: 0, gear: ["weapon:Lança/ferro/common", "secondary:Lanterna/brasa/common"] },
+    enemy_1: { skin: "dark", hairColor: "grey", beard: "full", cloth: "#26344c", accent: "#8a94a8", eye: "#ffd27a", glow: 0.4, gear: ["head:Chapéu/noite", "chest:Casaco/noite", "secondary:Lanterna/brasa/rare", "weapon:Lança/ferro", "hands:Luvas/feral"] },
+    enemy_2: { skin: "living", cloth: "#3f3a35", accent: "#9aa6b4", eye: "#9fe0ff", gear: ["head:Capuz/cinzas", "chest:Arreio/prata", "weapon:Presa/prata/rare", "secondary:Besta/prata/rare", "hands:Luvas/feral", "legs:Perneiras/feral"] },
+    enemy_3: { skin: "pale", beard: "goatee", hairColor: "grey", cloth: "#20241f", accent: "#8a9a72", eye: "#c9ff9a", gear: ["head:Chapéu/blackthorn/rare", "chest:Vestimenta/blackthorn/rare", "weapon:Lâmina/prata/rare", "secondary:Grimório/blackthorn/rare", "amulet:Rosário/prata/rare"] },
+    enemy_4: { draw: (c) => hound(c, { id: "cao", pal: ["#18181d", "#45444d", "#8b8992"], hair: ["#0b0b0f", "#26262d", "#5c5b66"], eye: "#ff7a2c", extra: (k) => [[150, 356], [246, 372], [198, 410], [120, 398], [284, 396]].map((p, i) => k.glow(p[0], p[1], 20, "#ff7a2c", 0.7) + line(`M${p[0] - 9} ${p[1] - 10}L${p[0] + 3} ${p[1]}L${p[0] - 4} ${p[1] + 12}`, "#ffb45c", 3)).join("") }) },
+    enemy_5: { draw: stag },
+    enemy_6: { skin: "living", hair: "swept", hairColor: "red", cloth: "#4a3a2e", accent: "#a2502e", eye: "#ffcf8a", glow: 0.2, gear: ["chest:Arreio/ferro", "weapon:Machado/ferro/rare", "secondary:Pistola/ferro/rare", "legs:Calças/feral", "hands:Manoplas/ferro", "feet:Solados/ferro"], top: (c, J) => { const h = (x, y) => [J.head.x + x, J.head.y + y]; return shape(poly([h(-25, 4), h(0, 9), h(25, 4), h(20, 26), h(6, 40), h(0, 54), h(-6, 40), h(-20, 26)]), c.lin(["#c9532f", "#7a2616"]), "#260b06", 1.8) + line(poly([h(-14, 14), h(0, 19), h(14, 14)], true), "#e89a72", 1.6); } },
+    enemy_7: { skin: "dark", hairColor: "black", beard: "stubble", cloth: "#4a2418", accent: "#e07a34", eye: "#ffa94d", gear: ["head:Chapéu/brasa/rare", "chest:Casaco/brasa/rare", "weapon:Sabre/brasa", "secondary:Pistola/brasa/rare", "hands:Luvas/brasa", "feet:Botas/brasa"] },
+    enemy_8: { skin: "ash", face: "shade", eye: "#8dff7a", cloth: "#2a2338", accent: "#5d8a4a", gear: ["head:Capuz/pavor", "chest:Vestimenta/pavor/rare", "weapon:Presa/blackthorn/rare", "secondary:Lanterna/blackthorn/rare"] },
+    enemy_9: { skin: "pale", face: "porcelain", eye: "#c691ff", cloth: "#3a2c4c", accent: "#b78adf", hair: "long", hairColor: "white", poseR: "open", gear: ["chest:Vestimenta/nevoa/rare", "secondary:Grimório/vazio/rare", "amulet:Medalhão/vazio/rare", "head:Diadema/vazio/rare"], build: { fem: true }, behind: halo(58, "#b98aff", 0) },
+    enemy_10: { skin: "bone", bones: true, face: "skull", eye: "#8ff5ff", gear: ["chest:Carapaça/sepulcral", "weapon:Lâmina/sepulcral", "secondary:Escudo/sepulcral/rare", "head:Chifres/sepulcral", "legs:Grevas/sepulcral"] },
+    enemy_11: { skin: "dead", float: true, face: "shade", eye: "#9ffcff", hair: "long", hairColor: "white", cloth: "#31505a", accent: "#8fd6dc", poseL: "open", poseR: "open", claws: true, build: { fem: true }, torso: (c, J) => chains(c, J, "#8fb4ba"), behind: (c) => c.glow(200, 300, 230, "#74e8ec", 0.42), top: (c, J) => line(`M${J.head.x - 6} ${J.head.y + 14}Q${J.head.x} ${J.head.y + 34} ${J.head.x + 6} ${J.head.y + 14}`, "#9ffcff", 4) },
+    enemy_12: { skin: "ember", bare: true, face: "demon", eye: "#ffe169", pants: "#2b1410", claws: true, poseL: "open", poseR: "open", build: { sh: 0.9, bulk: 0.86, head: 1.26, drop: 60 }, behind: (c) => { const m = ["#3d0f0c", "#8a2416", "#f08040"]; m.o = "#160504"; return c.glow(200, 330, 210, "#ff6a28", 0.42) + batWing(c, 178, 240, -1, 120, m) + batWing(c, 222, 240, 1, 120, m) + demonTail(c, 210, 372, skinOf("ember")); }, torso: (c, J) => c.glow(200, 280, 46, "#ffb347", 0.8) + line("M186 252L200 272L192 292L208 312M200 272L216 262M192 292L178 300", "#ffd98a", 3.4) },
+    enemy_13: { skin: "gutter", bare: true, face: "demon", faceOpt: { ram: true }, eye: "#e7ff5c", pants: "#23261b", claws: true, poseL: "open", poseR: "low", build: { sh: 0.98, wa: 0.82, bulk: 0.92 }, behind: (c) => demonTail(c, 208, 330, skinOf("gutter")), gear: ["hands:Faixas/cinzas/common", "amulet:Corrente/ferro/common"] },
+    enemy_14: { skin: "stitched", bare: true, face: "sack", eye: "#ff5a4a", pants: "#3a322a", build: { sh: 1.42, bulk: 1.72, wa: 1.5, hi: 1.24, head: 0.98 }, torso: stitches, gear: ["weapon:Martelo/ferro/common", "secondary:Gancho/ferro/common", "feet:Solados/ferro/common"], arms: (c, J, s) => J.arms.map((a) => line(a.U.p([[0.5, -0.9], [0.56, 0.9]], true) + a.F.p([[0.4, -0.9], [0.46, 0.9]], true), s.o, 3) + [-0.6, -0.1, 0.4].map((k) => line(a.U.p([[0.46, k], [0.6, k + 0.16]], true) + a.F.p([[0.36, k], [0.5, k + 0.16]], true), "#e8dcc0", 2.2)).join("")).join("") },
+    enemy_15: { draw: crawler },
+    enemy_20: { skin: "living", cloth: "#3b434d", accent: "#dfe9f3", gear: ["head:Elmo/prata", "chest:Couraça/prata/rare", "weapon:Martelo/prata/rare", "secondary:Escudo/prata/rare", "hands:Manoplas/prata", "legs:Grevas/prata", "feet:Solados/prata"], build: { sh: 1.16, bulk: 1.2 } },
+    enemy_21: { skin: "pale", face: "shade", faceOpt: { third: true }, eye: "#a9ddff", cloth: "#3d4650", accent: "#dfe9f2", gear: ["head:Capuz/nevoa", "chest:Vestimenta/nevoa", "weapon:Foice/prata/rare", "secondary:Foco/luar/rare"], build: { fem: true } },
+    enemy_22: { skin: "drowned", hair: "grave", hairColor: "weed", cloth: "#24454a", accent: "#6fa8a0", eye: "#b7fff2", glow: 1.4, round: false, faceOpt: { roundEars: true, snarl: true }, gear: ["weapon:Machado/sepulcral", "secondary:Gancho/sepulcral", "legs:Calças/sepulcral/common", "amulet:Corrente/sepulcral/common"], torso: (c, J) => ["M158 190Q176 230 160 280Q170 310 156 340", "M240 184Q226 220 244 262"].map((d) => line(d, "#0a1f1a", 9) + line(d, "#2f7a5e", 5.6)).join("") + [[176, 214], [228, 296], [166, 306], [236, 226]].map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="6" fill="#d9e4dc" stroke="#2c4744" stroke-width="2"/><circle cx="${p[0]}" cy="${p[1]}" r="2" fill="#2c4744"/>`).join("") },
+    enemy_23: { skin: "living", bareArms: true, face: "sack", eye: "#ff7a6a", cloth: "#5a4a44", accent: "#8a2230", build: { sh: 1.24, bulk: 1.4, wa: 1.36, hi: 1.12 }, apron: butcherApron, gear: ["weapon:Cutelo/ferro/rare", "secondary:Gancho/ferro", "hands:Luvas/feral", "feet:Solados/feral"] },
+    enemy_24: { draw: (c) => hound(c, { id: "geada", pal: ["#3a5670", "#8fb2cc", "#eef8ff"], hair: ["#5f86a5", "#c4e0f2", "#ffffff"], eye: "#66e2ff", ears: 1.05, extra: (k) => ice(k, 118, 292, 66, -38) + ice(k, 146, 250, 80, -18) + ice(k, 282, 292, 66, 38) + ice(k, 254, 250, 80, 18) + ice(k, 200, 216, 56, 0) + ice(k, 172, 404, 34, 176) + ice(k, 200, 416, 48, 180) + ice(k, 228, 404, 34, 184) }) },
+    enemy_25: { draw: harpy },
+    enemy_26: { skin: "ash", face: "shade", eye: "#ffcf6b", cloth: "#1b1922", accent: "#6d5a30", cape: "torn", capeOut: "#17151d", capeIn: "#4a1522", gear: ["head:Elmo/eclipse", "chest:Couraça/eclipse/rare", "weapon:Espadão/eclipse/epic", "hands:Manoplas/eclipse", "legs:Grevas/eclipse", "feet:Escarpes/eclipse"], build: { sh: 1.1, bulk: 1.1 } },
+    enemy_28: { draw: spawn },
+    enemy_29: { skin: "plum", float: true, face: "shade", faceOpt: { third: true }, eye: "#ff8af0", cloth: "#3a1d48", accent: "#b06ad0", poseL: "open", poseR: "open", gear: ["head:Capuz/fenda/rare", "chest:Vestimenta/fenda/rare", "relic:Olho/fenda/rare"], behind: (c) => [[-120, -30, 13], [122, -50, 15], [-104, 70, 11], [112, 60, 10], [-70, -120, 10], [74, -128, 11]].map((e) => c.glow(200 + e[0], 250 + e[1], e[2] * 2.6, "#ff8af0", 0.6) + `<circle cx="${200 + e[0]}" cy="${250 + e[1]}" r="${e[2]}" fill="#fff4fb" stroke="#2a0b28" stroke-width="2.4"/><circle cx="${200 + e[0] * 0.98}" cy="${250 + e[1]}" r="${e[2] * 0.55}" fill="#d13fc0"/><circle cx="${200 + e[0] * 0.98}" cy="${250 + e[1]}" r="${e[2] * 0.24}" fill="#12030f"/>`).join(""), hands: (c) => shape("M168 268Q200 252 232 268Q226 304 200 308Q174 304 168 268Z", c.lin(["#2a0610", "#6d1428"]), "#12030f", 2.6) + [174, 184, 194, 204, 214, 222].map((x, i) => fill(`M${x} ${264 - (i > 0 && i < 5 ? 4 : 0)}L${x + 4} ${282 + (i % 2) * 5}L${x + 9} ${263 - (i > 0 && i < 4 ? 4 : 0)}Z`, "#fff3d6")).join("") },
+    enemy_30: { skin: "pale", float: true, face: "porcelain", faceOpt: { gold: true }, eye: "#ff4a66", cloth: "#cfd4e0", accent: "#e2bd74", build: { fem: true, drop: 12 }, poseL: "open", poseR: "open", behind: (c, J) => { const p = ["#7d8496", "#d5dae6", "#ffffff"]; p.o = "#272b38"; return halo(56, "#ffd98a", 9)(c, J) + [[-34, 128], [6, 150], [44, 118]].map((w) => featherWing(c, 176, 218, -1, w[1], p, w[0]) + featherWing(c, 224, 218, 1, w[1], p, w[0])).join(""); }, gear: ["chest:Vestimenta/nevoa/legendary"] },
+    enemy_31: { draw: maw },
+    enemy_32: { skin: "ash", face: "plague", eye: "#a6ff7a", cloth: "#2c3a2c", accent: "#7da05a", gear: ["head:Chapéu/sombras", "chest:Casaco/blackthorn/rare", "weapon:Foice/ferro", "secondary:Lanterna/blackthorn/rare", "hands:Luvas/sombras", "feet:Botas/sombras"], neck: (c, J) => chains(c, J, "#8d98a5") + [168, 230].map((x) => shape(`M${x - 4} 300H${x + 4}V308Q${x + 12} 316 ${x + 10} 328Q${x} 336 ${x - 10} 328Q${x - 12} 316 ${x - 4} 308Z`, c.lin(["#efffe0", "#8cff5c", "#2d7a24"]), "#0c1a08", 2)).join("") },
+    enemy_33: { skin: "pale", face: "wrapped", eye: "#bcd6ff", hair: "long", hairColor: "white", cloth: "#33415c", accent: "#a9c4ee", build: { fem: true }, cape: "short", capeOut: "#1c2740", capeIn: "#5b77a8", gear: ["chest:Vestimenta/luar/rare", "secondary:Foco/luar/epic", "amulet:Torques/luar"], poseR: "open", behind: halo(56, "#bcd6ff", 0) },
+  };
+  const BOSS = {
+    boss_0: { skin: "living", cloth: "#3b434d", accent: "#ffffff", eye: "#9fe0ff", cape: "long", capeOut: "#e4e9ef", capeIn: "#5d7ba0", capeTrim: "#e2bd74", gear: ["head:Elmo/prata/legendary", "chest:Couraça/prata/legendary", "weapon:Espadão/prata/legendary", "secondary:Grimório/prata/legendary", "hands:Manoplas/prata/legendary", "legs:Grevas/prata/legendary", "feet:Escarpes/prata/legendary", "amulet:Rosário/prata/legendary"], build: { sh: 1.12, bulk: 1.12 }, behind: halo(66, "#cfe6ff", 11) },
+    boss_1: { draw: motherHollow },
+    boss_2: { skin: "bone", bones: true, face: "skull", eye: "#ffb052", cloth: "#2a241c", cape: "torn", capeOut: "#1a1712", capeIn: "#4b3f2c", gear: ["head:Capuz/ossos/epic", "chest:Carapaça/ossos/epic", "weapon:Foice/ossos/legendary", "secondary:Lanterna/ossos/epic", "hands:Manoplas de Guerra/ossos/epic", "legs:Grevas/ossos/epic"], build: { sh: 1.14, bulk: 1.1 }, neck: (c) => [[150, 330], [178, 344], [222, 344], [250, 330]].map((p) => `<g transform="translate(${p[0]} ${p[1]}) scale(.62)">${FACES.skull(c, { eye: "#ffb052" })}</g>`).join("") },
+    boss_3: { skin: "pale", face: "goldmask", eye: "#ff3f5e", cloth: "#4a0f1e", accent: "#e2bd74", cape: "high", capeOut: "#2b0a14", capeIn: "#8b1a2f", capeTrim: "#e2bd74", gear: ["chest:Casaco/carmesim/legendary", "hands:Luvas/carmesim/epic", "amulet:Medalhão/carmesim/legendary", "feet:Botas/carmesim/epic", "legs:Calças/carmesim/epic", "head:Diadema/carmesim/legendary"], poseR: "hold", poseL: "hold", hands: (c, J) => { const h = J.R.h; return line(`M${h[0]} ${h[1] - 6}V${h[1] - 74}M${h[0] - 44} ${h[1] - 66}Q${h[0]} ${h[1] - 84} ${h[0] + 44} ${h[1] - 58}`, "#2b1804", 8) + line(`M${h[0]} ${h[1] - 6}V${h[1] - 74}M${h[0] - 44} ${h[1] - 66}Q${h[0]} ${h[1] - 84} ${h[0] + 44} ${h[1] - 58}`, "#f0c66a", 4) + [[-44, -66, "#ff3f5e"], [44, -58, "#7fdcff"]].map((p) => line(`M${h[0] + p[0]} ${h[1] + p[1]}L${h[0] + p[0] - 13} ${h[1] + p[1] + 32}M${h[0] + p[0]} ${h[1] + p[1]}L${h[0] + p[0] + 13} ${h[1] + p[1] + 32}`, "#d9a13c", 1.8) + c.glow(h[0] + p[0], h[1] + p[1] + 26, 26, p[2], 0.7) + `<circle cx="${h[0] + p[0]}" cy="${h[1] + p[1] + 25}" r="8.6" fill="${c.rad(["#ffffff", p[2], darker(p[2], 0.5)], 0.35, 0.3, 0.75)}"/>` + shape(`M${h[0] + p[0] - 17} ${h[1] + p[1] + 31}H${h[0] + p[0] + 17}Q${h[0] + p[0]} ${h[1] + p[1] + 48} ${h[0] + p[0] - 17} ${h[1] + p[1] + 31}Z`, c.lin(["#ffe9ad", "#a8741f"]), "#2b1804", 1.8)).join(""); } },
+    boss_4: { skin: "dead", face: "skull", eye: "#8ff5ff", cloth: "#2c3040", accent: "#e2bd74", gear: ["head:Coroa/sepulcral/legendary", "chest:Vestimenta/sepulcral/legendary", "weapon:Lança/sepulcral/legendary", "secondary:Lanterna/sepulcral/legendary", "amulet:Rosário/prata/legendary", "hands:Faixas/ossos/epic"], cape: "long", capeOut: "#20242f", capeIn: "#5d6a80", capeTrim: "#e2bd74", behind: halo(70, "#ffd98a", 13) },
+    boss_5: { skin: "pale", hair: "updo", hairColor: "white", eye: "#63d7ff", glow: 1.6, cloth: "#262f3d", accent: "#dfe9f3", build: { fem: true }, cape: "long", capeOut: "#1b2230", capeIn: "#c3d2e2", capeTrim: "#ffffff", gear: ["chest:Couraça/prata/legendary", "weapon:Sabre/prata/legendary", "secondary:Adaga/prata/legendary", "hands:Garras/prata/epic", "legs:Calças de Malha/prata/epic", "feet:Escarpes/prata/epic", "head:Diadema/prata/legendary"], behind: (c, J) => `<g fill="none" stroke="#dbe8f7" stroke-opacity=".32" stroke-width="1.6">${[60, 104, 150].map((r) => `<path d="${poly(Array.from({ length: 8 }, (_, i) => [200 + Math.cos((i * Math.PI) / 4 + 0.39) * r, 220 + Math.sin((i * Math.PI) / 4 + 0.39) * r]))}"/>`).join("")}<path d="${Array.from({ length: 8 }, (_, i) => `M200 220L${n(200 + Math.cos((i * Math.PI) / 4 + 0.39) * 178)} ${n(220 + Math.sin((i * Math.PI) / 4 + 0.39) * 178)}`).join("")}"/></g>` + spiderLegs(c, J) },
+    boss_6: { skin: "drowned", bareArms: true, face: "sack", eye: "#ff485e", cloth: "#3b2a2c", accent: "#9e3947", build: { sh: 1.46, bulk: 1.7, wa: 1.56, hi: 1.26, head: 1.02 }, apron: butcherApron, gear: ["weapon:Cutelo/carmesim/legendary", "secondary:Gancho/ferro/legendary", "feet:Solados/ferro/epic", "hands:Manoplas/ferro/epic"], behind: (c, J) => { const s = skinOf("drowned"); return c.glow(200, 300, 230, "#ff4e63", 0.28) + [-1, 1].map((d) => [[90, 176, 150, 120, 176, 62], [96, 220, 168, 262, 192, 214]].map((a) => { const D = `M${200 + d * 50} 210Q${200 + d * a[0]} ${a[1]} ${200 + d * a[2]} ${a[3]}L${200 + d * a[4]} ${a[5]}`; return line(D, s.o, 34) + line(D, s[1], 27) + line(D, s[2], 5, 'opacity=".45"') + [-10, -3, 4, 11].map((f) => line(`M${200 + d * a[4]} ${a[5]}l${f} -20`, s.o, 10) + line(`M${200 + d * a[4]} ${a[5]}l${f} -20`, s[1], 6.6)).join(""); }).join("")).join(""); } },
+    boss_8: { skin: "pale", face: "blank", eye: "#c68dff", hair: "updo", hairColor: "black", cloth: "#3b2352", accent: "#e2bd74", build: { fem: true }, cape: "high", capeOut: "#1c1128", capeIn: "#6a3d94", capeTrim: "#e2bd74", gear: ["head:Coroa/eclipse/legendary", "chest:Vestimenta/vazio/legendary", "secondary:Foco/vazio/legendary", "amulet:Torques/eclipse/legendary", "hands:Luvas/vazio/legendary", "relic:Fragmento/vazio/legendary"], poseR: "open", behind: halo(72, "#c68dff", 0) },
+    boss_9: { draw: heart },
+  };
+  /* Lobisomens especiais usam a arte dos Moonborn com aparência fixa. */
+  const WOLVES = {
+    enemy_16: { faction: "moonborn", appearance: { portrait: "moonborn_howlwarden", skin: "silver", eyes: "ice", eyeGlow: "eclipse", hairColor: "moonlight", marking: "moon sigil", accessory: "moonstone torque", metal: "moon silver", accent: "night blue" }, gear: ["weapon:Garra/luar/epic", "hands:Garras/luar/rare", "legs:Grevas/luar/rare"] },
+    enemy_17: { faction: "moonborn", appearance: { portrait: "moonborn_stonefur", skin: "umber", eyes: "amber", eyeGlow: "radiant", hairColor: "umber", marking: "war paint", accessory: "bone charms", metal: "grave iron", accent: "ember" }, gear: ["weapon:Martelo/ossos/rare", "chest:Arreio/feral/rare", "hands:Faixas/feral/rare", "legs:Ataduras/feral/rare"] },
+    enemy_18: { faction: "bloodbound", appearance: { portrait: "bloodbound_dark_prince", skin: "pale", eyes: "crimson", eyeGlow: "radiant", hairColor: "raven", marking: "none", accessory: "none", metal: "ancient gold", accent: "crimson" }, gear: ["weapon:Sabre/carmesim/epic", "secondary:Adaga/carmesim/rare", "hands:Luvas/carmesim/rare", "chest:Couraça/carmesim/rare", "feet:Botas/carmesim/rare"] },
+    enemy_19: { faction: "bloodbound", appearance: { portrait: "bloodbound_royal_dusk", skin: "alabaster", eyes: "gold", eyeGlow: "gleaming", hairColor: "silver", marking: "none", accessory: "reliquary brooch", metal: "ancient gold", accent: "violet" }, gear: ["secondary:Grimório/noite/epic", "weapon:Lâmina/noite/rare", "head:Coroa/noite/rare", "chest:Vestimenta/noite/rare"] },
+    enemy_27: { faction: "bloodbound", appearance: { portrait: "bloodbound_blackveil", skin: "ash", eyes: "ice", eyeGlow: "eclipse", hairColor: "obsidian", marking: "none", accessory: "none", metal: "obsidian", accent: "ash" }, gear: ["weapon:Lâmina/obsidiana/epic", "secondary:Adaga/obsidiana/epic", "legs:Perneiras/sombras/rare", "hands:Garras/obsidiana/rare"] },
+    enemy_34: { faction: "moonborn", appearance: { portrait: "moonborn_stonefur", skin: "sable", eyes: "emerald", eyeGlow: "eclipse", hairColor: "ashen", marking: "eclipse cracks", accessory: "none", metal: "grave iron", accent: "moss" }, gear: ["head:Chifres/sepulcral/epic", "chest:Carapaça/sepulcral/epic", "hands:Manoplas de Guerra/sepulcral/rare", "legs:Grevas/sepulcral/rare", "feet:Patas/sepulcral/rare"] },
+    boss_7: { faction: "moonborn", appearance: { portrait: "moonborn_eclipsehowl", skin: "onyx", eyes: "moonstone", eyeGlow: "eclipse", hairColor: "moonlight", marking: "constellation", accessory: "chain halo", metal: "moon silver", accent: "violet" }, gear: ["hands:Garras/luar/legendary", "legs:Grevas/luar/legendary", "chest:Arreio/luar/legendary", "relic:Fragmento/luar/legendary", "amulet:Corrente/luar/legendary"] },
+  };
+
+  const flasks = (c) => [[162, 312, "#8dff7a"], [180, 320, "#ff6a7d"], [222, 320, "#7fc4ff"], [240, 312, "#ffd36b"]].map((f) => c.glow(f[0], f[1] + 10, 14, f[2], 0.6) + shape(`M${f[0] - 3} ${f[1] - 7}h6v7q7 5 5 15h-16q-2-10 5-15Z`, c.lin([lighter(f[2], 0.4), f[2], darker(f[2], 0.4)]), "#101319", 1.6) + line(`M${f[0] - 4} ${f[1] - 8}h8`, "#9a7050", 3.4)).join("");
+  const backpack = (c) => shape(smooth([[128, 190], [150, 140], [250, 140], [272, 190], [282, 300], [262, 344], [138, 344], [118, 300]]), c.lin(["#8d6a48", "#553a26", "#2a1b11"]), "#120a05", 3) + shape("M124 134Q200 112 276 134L270 158Q200 138 130 158Z", c.lin(["#a9896a", "#5e4630"]), "#120a05", 2.6) + line("M140 146Q200 128 260 146", "#e0c08a", 2, 'stroke-dasharray="5 5"') + line("M276 176L318 158V196", "#5b3d2a", 5) + c.glow(318, 212, 44, "#ffb45a", 0.7) + shape("M308 198h20l3 26h-26Z", "#ffe4ad", "#120a05", 2.4) + shape("M82 236q14-14 40 0v56q-24 14-42 0Z", c.lin(["#7a5636", "#3d2819"]), "#120a05", 2.4);
+  const NPC = {
+    general: { skin: "living", hair: "updo", hairColor: "red", cloth: "#5a3a4a", accent: "#c9a35c", eye: "#7fbf7a", glow: 0, build: { fem: true }, poseL: "hip", poseR: "open", gear: ["chest:Casaco/feral/rare", "amulet:Medalhão/eclipse/rare", "head:Diadema/eclipse/rare", "hands:Luvas/feral", "feet:Botas/feral"] },
+    blacksmith: { skin: "dark", hairColor: "black", beard: "full", bareArms: true, cloth: "#3a2a22", accent: "#c9682f", eye: "#ffb45a", glow: 0.3, build: { sh: 1.34, bulk: 1.5, wa: 1.24, hi: 1.12 }, apron: (c, J) => shape(`M170 214H230L252 262V452Q200 470 148 452V262Z`, c.lin(["#7a5136", "#4a2f1e", "#24160d"]), "#120a05", 2.8) + shape("M176 330H224V372H176Z", c.lin(["#6b4630", "#3a2417"]), "#120a05", 2) + line("M184 330V312M200 330V306M214 330V314", "#a5aebb", 5) + line("M170 214L150 176M230 214L250 176", "#3a2417", 7) + c.glow(200, 440, 90, "#ff7a30", 0.3), gear: ["weapon:Martelo/ferro/rare", "hands:Manoplas/ferro", "feet:Solados/ferro"], behind: (c) => c.glow(200, 340, 230, "#ff7a30", 0.42) },
+    alchemist: { skin: "pale", face: "plague", eye: "#a6ff7a", cloth: "#2f4a3a", accent: "#8bb27f", gear: ["head:Chapéu/blackthorn/rare", "chest:Casaco/blackthorn/rare", "secondary:Lanterna/blackthorn/rare", "hands:Luvas/feral", "feet:Botas/feral"], poseR: "open", neck: flasks },
+    occult: { skin: "plum", hair: "long", hairColor: "white", eye: "#d79bff", glow: 1.6, round: false, faceOpt: { roundEars: false }, cloth: "#33204a", accent: "#b88fd6", build: { fem: true }, gear: ["head:Capuz/vazio/epic", "chest:Vestimenta/vazio/epic", "amulet:Rosário/fenda/rare", "relic:Olho/fenda/epic", "hands:Faixas/vazio/rare"], poseL: "open", poseR: "open", behind: halo(62, "#b98aff", 0) },
+    quartermaster: { skin: "living", hair: "crop", hairColor: "grey", beard: "stubble", cloth: "#2c3a52", accent: "#a5b8d8", eye: "#9fc4e8", glow: 0, build: { sh: 1.12, bulk: 1.14 }, faceOpt: { broad: true }, cape: "short", capeOut: "#1a2438", capeIn: "#4a6390", capeTrim: "#c9943f", gear: ["chest:Couraça/ferro/rare", "legs:Grevas/ferro", "feet:Solados/ferro", "hands:Manoplas/ferro", "weapon:Lança/ferro/rare", "secondary:Escudo/ferro/rare"] },
+    traveling: { skin: "ash", face: "shade", eye: "#ffd27a", cloth: "#4a3a2c", accent: "#c9a878", gear: ["head:Capuz/feral/rare", "chest:Vestimenta/feral/rare", "hands:Faixas/feral", "feet:Passos/feral", "amulet:Corrente/eclipse/epic"], poseL: "hip", poseR: "open", behind: backpack },
+  };
+  function npc(type) {
+    const key = "npc" + type;
+    if (cache[key]) return G.fresh(cache[key]);
+    const c = new G.Ctx(), body = person(c, NPC[type] || NPC.general);
+    return (cache[key] = `<svg class="ne-figure" viewBox="-16 20 432 560" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs>${c.defs}${window.WB_CHARACTER_ART.rimFilter(c.id + "rim", "#ffd9a0")}</defs><g filter="url(#${c.id}rim)">${body}</g></svg>`);
   }
 
-  /* ===================== 9 FAMÍLIAS DE INIMIGOS ===================== */
-  function familyBody(enemy, p, uid) {
-    var type = lower(enemy && enemy.type);
-    var name = lower(enemy && enemy.name);
-    var m = "url(#" + uid + "metal)";
-    var cl = "url(#" + uid + "cloth)";
-    var gl = "url(#" + uid + "glow)";
-
-    if (type === "human") {
-      return (
-        '<path d="M120 468l24-224 56-24 56 24 24 224-80-16Z" fill="' + cl + '" stroke="#736c66" stroke-width="3.5"/>' +
-        '<path d="M150 198q50-98 100 0l-18 24h-64Z" fill="#1e1c24" stroke="#857d75" stroke-width="3"/>' +
-        '<ellipse cx="200" cy="162" rx="28" ry="34" fill="#c7b2a6" stroke="#473c3a" stroke-width="3"/>' +
-        '<circle cx="190" cy="158" r="4" fill="' + p.glow + '" filter="' + gl + '"/><circle cx="210" cy="158" r="4" fill="' + p.glow + '" filter="' + gl + '"/>' +
-        // Lanterna acesa na mão direita
-        '<path d="M262 246l48 16v30" fill="none" stroke="#6c5d4c" stroke-width="6" stroke-linecap="round"/>' +
-        '<rect x="294" y="292" width="32" height="46" rx="6" fill="#231c15" stroke="#e4be73" stroke-width="3"/>' +
-        '<circle cx="310" cy="315" r="10" fill="#ffcf6b" filter="' + gl + '"/>'
-      );
-    }
-
-    if (type === "hunter") {
-      return (
-        '<path d="M104 470l30-246 66-26 66 26 30 246-54-22-42 22-42-22Z" fill="' + cl + '" stroke="' + p.a + '" stroke-width="3.5"/>' +
-        '<path d="M148 214l52 44 52-44v130l-52 18-52-18Z" fill="#191d28" stroke="' + p.b + '" stroke-width="2.5"/>' +
-        // Chapéu gótico de caçador
-        '<path d="M116 142q84-26 168 0-84 18-168 0Z" fill="#101219" stroke="' + p.b + '" stroke-width="3"/>' +
-        '<path d="M156 136l14-62 30 10 30-10 14 62Z" fill="#171923" stroke="' + p.a + '" stroke-width="3"/>' +
-        '<path d="M170 144h60l-6 46q-24 22-48 0Z" fill="#c4b8b4"/>' +
-        '<path d="M172 162h56v24l-28 16-28-16Z" fill="#161822" stroke="' + p.a + '" stroke-width="2.5"/>' +
-        '<circle cx="186" cy="154" r="4.5" fill="#9ee2ff" filter="' + gl + '"/><circle cx="214" cy="154" r="4.5" fill="#9ee2ff" filter="' + gl + '"/>' +
-        // Besta / Lâmina de prata
-        '<path d="M74 286l56-24M52 246q28 40 0 80M82 226v120" stroke="' + m + '" stroke-width="6" stroke-linecap="round"/>'
-      );
-    }
-
-    if (type === "beast") {
-      if (/cervo|raiz/.test(name)) {
-        return (
-          '<g stroke="#928674" stroke-width="8" stroke-linecap="round" fill="none">' +
-          '<path d="M174 126L122 46m28 42l-36-6m14-18l8-34M226 126l52-80m-28 42l36-6m-14-18l-8-34"/></g>' +
-          '<path d="M118 468l16-170 66-54 66 54 16 170-48-26-34 26-34-26Z" fill="#19211d" stroke="#7aa885" stroke-width="3.5"/>' +
-          '<path d="M160 124q40-26 80 0l-14 96-26 24-26-24Z" fill="#dfd5c0" stroke="#474036" stroke-width="3.5"/>' +
-          '<circle cx="182" cy="160" r="6" fill="' + p.glow + '" filter="' + gl + '"/><circle cx="218" cy="160" r="6" fill="' + p.glow + '" filter="' + gl + '"/>'
-        );
-      }
-      if (/harpia/.test(name)) {
-        return (
-          '<path d="M200 226L40 124l26 98-24 58 118-10Zm0 0l160-102-26 98 24 58-118-10Z" fill="#1a1d28" stroke="' + p.b + '" stroke-width="3.5"/>' +
-          '<path d="M158 206q42-22 84 0l-12 184-30 34-30-34Z" fill="#252836" stroke="' + p.a + '" stroke-width="3"/>' +
-          '<ellipse cx="200" cy="144" rx="30" ry="38" fill="#d8d6df" stroke="#3c3f52" stroke-width="3"/>' +
-          '<path d="M182 140l14 4-8 8Zm36 0-14 4 8 8Z" fill="' + p.glow + '" filter="' + gl + '"/>'
-        );
-      }
-      // Cão de Cinzas / Mandíbula de Geada
-      return (
-        '<path d="M84 452l14-142 38-72 64-28 64 28 38 72 14 142-56-34-60 28-60-28Z" fill="#181b24" stroke="' + p.a + '" stroke-width="4"/>' +
-        '<path d="M148 156L114 88l58 40m80 28 34-68-58 40" fill="#232736" stroke="' + p.b + '" stroke-width="3.5"/>' +
-        '<path d="M146 154q54-36 108 0l12 72q-66 44-132 0Z" fill="#272c3a" stroke="' + p.a + '" stroke-width="3.5"/>' +
-        '<path d="M168 182l18 6-12 8Zm64 0-18 6 12 8Z" fill="' + p.glow + '" filter="' + gl + '"/>' +
-        '<path d="M168 228l14 22 18-14 18 14 14-22" fill="#f0e8d8"/>'
-      );
-    }
-
-    if (type === "mercenary") {
-      return (
-        '<path d="M108 470l26-238 66-26 66 26 26 238-82-18Z" fill="#1e1c20" stroke="' + p.a + '" stroke-width="3.5"/>' +
-        '<path d="M114 220q32-38 74-10l-14 60-48-10Zm172 0q-32-38-74-10l14 60 48-10Z" fill="' + m + '" stroke="' + p.b + '" stroke-width="3"/>' +
-        '<ellipse cx="200" cy="150" rx="34" ry="42" fill="#282a34" stroke="' + p.b + '" stroke-width="3.5"/>' +
-        '<path d="M172 146h56" stroke="' + p.glow + '" stroke-width="6" stroke-linecap="round" filter="' + gl + '"/>' +
-        '<path d="M308 110l24 22-40 202-18-8Z" fill="' + m + '" stroke="#fff" stroke-width="3"/>'
-      );
-    }
-
-    if (type === "cultist") {
-      return (
-        '<path d="M108 474l34-252 58-28 58 28 34 252-92-22Z" fill="' + cl + '" stroke="' + p.a + '" stroke-width="3.5"/>' +
-        '<path d="M142 198l58-126 58 126-58 24Z" fill="#151020" stroke="' + p.b + '" stroke-width="3.5"/>' +
-        '<path d="M178 156l22-18 22 18-22 30Z" fill="' + p.glow + '" opacity=".85" filter="' + gl + '"/>' +
-        '<path d="M200 232v144M170 278h60" stroke="' + p.b + '" stroke-width="3.5" stroke-opacity=".75"/>' +
-        '<path d="M98 110v340" stroke="#7c6d8a" stroke-width="6"/><circle cx="98" cy="96" r="20" fill="' + p.glow + '" fill-opacity=".35" stroke="' + p.b + '" stroke-width="3" filter="' + gl + '"/>'
-      );
-    }
-
-    if (type === "undead") {
-      return (
-        '<path d="M114 470l26-242 60-24 60 24 26 242-46-24-40 30-40-30Z" fill="#141a20" stroke="' + p.a + '" stroke-width="3.5"/>' +
-        // Costelas expostas
-        '<g stroke="#d2d8d0" stroke-width="4.5" stroke-linecap="round"><path d="M168 244q32 14 64 0M172 268q28 14 56 0M176 292q24 12 48 0M200 226v86"/></g>' +
-        '<path d="M166 122q34-40 68 0l-6 58q-28 24-56 0Z" fill="#d8dfd4" stroke="#364047" stroke-width="3.5"/>' +
-        '<circle cx="186" cy="144" r="7" fill="' + p.glow + '" filter="' + gl + '"/><circle cx="214" cy="144" r="7" fill="' + p.glow + '" filter="' + gl + '"/>' +
-        '<path d="M188 182v14m12-14v14m12-14v14" stroke="#182026" stroke-width="3"/>'
-      );
-    }
-
-    if (type === "demon") {
-      return (
-        '<path d="M200 226L54 114l38 118-30 58 106-14Zm0 0l146-112-38 118 30 58-106-14Z" fill="#2c1014" stroke="#ff7a45" stroke-width="3.5"/>' +
-        '<path d="M132 468l16-242 52-26 52 26 16 242-68-22Z" fill="#241010" stroke="#e86238" stroke-width="4"/>' +
-        // Chifres curvos
-        '<path d="M168 128C136 96 126 62 152 38c-6 30 6 54 32 72Zm64 0c32-32 42-66 16-90 6 30-6 54-32 72Z" fill="#140b0c" stroke="#ffae5c" stroke-width="3"/>' +
-        '<path d="M164 126q36-32 72 0l-8 66-28 22-28-22Z" fill="#3b1616" stroke="#ff7a45" stroke-width="3.5"/>' +
-        '<path d="M174 152l18 6-14 8Zm52 0-18 6 14 8Z" fill="#ffe169" filter="' + gl + '"/>'
-      );
-    }
-
-    if (type === "mutant") {
-      return (
-        '<path d="M78 470l24-246 44-50h108l44 50 24 246-74-20-48 22-48-22Z" fill="#222521" stroke="' + p.a + '" stroke-width="4"/>' +
-        '<path d="M136 218l128 96m-116-8l108-78" stroke="#c8d6a8" stroke-width="3" stroke-dasharray="6 6"/>' +
-        '<ellipse cx="200" cy="144" rx="44" ry="48" fill="#3a4038" stroke="#181c17" stroke-width="4"/>' +
-        '<circle cx="180" cy="136" r="8" fill="' + p.glow + '" filter="' + gl + '"/>' +
-        '<circle cx="216" cy="130" r="10" fill="' + p.glow + '" filter="' + gl + '"/>' +
-        '<circle cx="202" cy="154" r="5" fill="' + p.glow + '" filter="' + gl + '"/>'
-      );
-    }
-
-    // ancient (Ser Ancestral)
-    return (
-      '<circle cx="200" cy="196" r="96" fill="none" stroke="' + p.b + '" stroke-width="2.5" stroke-dasharray="7 9" opacity=".6"/>' +
-      '<path d="M126 468l28-252 46-48 46 48 28 252-74-30Z" fill="#140c22" stroke="' + p.b + '" stroke-width="3.5"/>' +
-      '<path d="M168 134l32-56 32 56-32 62Z" fill="#090612" stroke="' + p.b + '" stroke-width="3.5"/>' +
-      '<circle cx="200" cy="142" r="16" fill="' + p.glow + '" filter="' + gl + '"/>' +
-      '<circle cx="200" cy="142" r="7" fill="#090612"/>'
-    );
-  }
-
-  function shouldUseFactionPreset(enemy, context) {
-    if (context && context.source === "arena") return true;
-    var type = lower(enemy && enemy.type);
-    return type === "rival werewolf" || type === "rival vampire";
-  }
-
-  function render(enemy, context) {
+  const cache = {};
+  function rivalLook(id) { const w = WOLVES[id]; return w ? { faction: w.faction, appearance: Object.assign({}, w.appearance), equipment: gear(w.gear) } : null; }
+  function render(enemy, context, size) {
     if (!enemy) return "";
-    var uid = "wbe" + ++artSerial;
-    var p = paletteFor(enemy);
-    var isBoss = !!(enemy.boss || /^boss_/.test(String(enemy.id || "")));
-    var body = isBoss
-      ? bossBody(enemy.id, p, uid)
-      : familyBody(enemy, p, uid);
-    return wrapSvg(body, p, uid, isBoss);
+    const id = String(enemy.id || ""), boss = !!enemy.boss || /^boss_/.test(id), key = id + (size || "");
+    if (cache[key]) return G.fresh(cache[key]);
+    if (WOLVES[id]) return (cache[key] = window.WB_CHARACTER_ART.render(Object.assign({ name: enemy.name }, rivalLook(id)), "battle"));
+    const S = BOSS[id] || BODY[id] || BODY.enemy_0, c = new G.Ctx(), body = S.draw ? S.draw(c, S) : person(c, S), rim = boss ? "#ffe3b0" : "#cddcff";
+    return (cache[key] = `<svg class="portrait-svg wb-enemy-art${boss ? " wb-boss-art" : ""}" viewBox="-30 -6 460 596" role="img" aria-label="${String(enemy.name || "Inimigo").replace(/"/g, "&quot;")}" preserveAspectRatio="xMidYMax meet"><defs>${c.defs}${window.WB_CHARACTER_ART.rimFilter(c.id + "rim", rim)}</defs><g class="wb-character-core" filter="url(#${c.id}rim)">${body}</g></svg>`);
   }
 
   window.WB_ENEMY_ART = {
-    render: render,
-    shouldUseFactionPreset: shouldUseFactionPreset,
+    render, rivalLook, npc,
+    /* Só rivais da arena usam aparência sorteada; os demais têm arte própria aqui. */
+    shouldUseFactionPreset: (enemy, context) => !!(context && context.source === "arena"),
   };
 })();

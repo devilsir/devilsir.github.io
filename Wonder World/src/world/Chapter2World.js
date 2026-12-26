@@ -1362,7 +1362,14 @@ export class Chapter2World {
         damageOverlay.material = this.createMirrorDamageMaterial(index);
         damageOverlay.isPickable = false;
         const texture = surface.material.reflectionTexture;
-        const rig = { id: index, pivot, surface, texture, angleIndex: 0, baseAngle, width: 4.1, height: 3.7, damage: 0.12 + index * 0.08 };
+        // Linha que o console projeta durante o teste, na direção para onde o espelho olha.
+        const line = MeshBuilder.CreateBox(`mirror-sight-${index}`, { width: 0.07, height: 0.07, depth: 7 }, this.scene);
+        line.parent = pivot;
+        line.position.set(0, 0.15, -3.7);
+        line.isPickable = false;
+        line.metadata = { dynamicModel: true };
+        line.setEnabled(false);
+        const rig = { line, id: index, pivot, surface, texture, angleIndex: 0, baseAngle, width: 4.1, height: 3.7, damage: 0.12 + index * 0.08 };
         this.mirrors.push(rig);
         this.updateMirrorPlane(rig);
         this.interaction.register(surface, {
@@ -1387,11 +1394,7 @@ export class Chapter2World {
         texture.refreshRate = 0;
         const normal = this.mirrorNormal(angle);
         texture.mirrorPlane = Plane.FromPositionAndNormal(position, normal);
-        const material = new StandardMaterial(`functional-mirror-material-${index}`, this.scene);
-        material.diffuseColor = new Color3(0.06, 0.07, 0.07);
-        material.specularColor = new Color3(0.95, 0.95, 0.92);
-        material.reflectionTexture = texture;
-        material.specularPower = 128;
+        const material = this.materials.mirror(`functional-mirror-material-${index}`, texture);
         material.backFaceCulling = false;
         return material;
     }
@@ -1447,9 +1450,10 @@ export class Chapter2World {
             return;
         const target = MIRROR_MARKS;
         const aligned = this.mirrorAngles.every((angle, index) => angle === target[index]);
+        if (fromConsole) this.showMirrorLines(target);
         if (!aligned) {
             if (fromConsole)
-                this.ui.toast(`${this.mirrorAngles.filter((v, i) => v === target[i]).length}/4 alinhados. Confira as marcas do relatório de espelhos.`);
+                this.ui.toast(`${this.mirrorAngles.filter((v, i) => v === target[i]).length}/4 alinhados. Linha verde está certa; a vermelha pede outra marca do relatório.`, 3600);
             return;
         }
         if (!fromConsole) {
@@ -1466,6 +1470,17 @@ export class Chapter2World {
         this.audio.objective();
         this.ui.showSoundCaption("quatro suportes travam e a grade sobe", 1800);
         this.callbacks.onCheckpoint("chapter2-mirror-solved");
+    }
+    showMirrorLines(target) {
+        const right = this.materials.emissive("mirror-sight-right", new Color3(0.25, 0.92, 0.5), 1);
+        const wrong = this.materials.emissive("mirror-sight-wrong", new Color3(0.95, 0.16, 0.08), 0.9);
+        for (const rig of this.mirrors) {
+            if (!rig.line || target[rig.id] === undefined) continue;
+            rig.line.material = this.mirrorAngles[rig.id] === target[rig.id] ? right : wrong;
+            rig.line.setEnabled(true);
+        }
+        window.clearTimeout(this.mirrorLineTimer);
+        this.mirrorLineTimer = window.setTimeout(() => this.mirrors.forEach((rig) => rig.line?.setEnabled(false)), 4200);
     }
     isObservedThroughMirror(mannequinPosition, view) {
         if (!this.active || this.blackoutActive)
@@ -2237,9 +2252,7 @@ export class Chapter2World {
             context.stroke();
         }
         texture.update(false);
-        const material = new StandardMaterial("maya-generated-face-material", this.scene);
-        material.diffuseTexture = texture;
-        material.specularPower = 12;
+        const material = this.materials.printed("maya-generated-face-material", texture, { roughness: 0.7 });
         this.mayaHead.material = material;
         const positions = this.mayaOriginalPositions ? [...this.mayaOriginalPositions] : this.mayaHead.getVerticesData("position");
         if (positions) {
@@ -2530,11 +2543,7 @@ export class Chapter2World {
             context.stroke();
         }
         texture.update();
-        const material = new StandardMaterial(`${name}-material`, this.scene);
-        material.diffuseTexture = texture;
-        material.emissiveTexture = texture;
-        material.emissiveColor = new Color3(0.31, 0.28, 0.23);
-        material.specularPower = 10;
+        const material = this.materials.printed(`${name}-material`, texture, { glow: 0.11 });
         const sign = MeshBuilder.CreatePlane(name, { width, height }, this.scene);
         sign.parent = this.root;
         sign.position.copyFrom(position);
@@ -2584,8 +2593,7 @@ export class Chapter2World {
         context.fillText("ALCANCE", 320, 250);
         context.fillText("PASSO", 320, 540);
         texture.update(false);
-        const material = new StandardMaterial(`${name}-material`, this.scene);
-        material.diffuseTexture = texture;
+        const material = this.materials.printed(`${name}-material`, texture);
         const plane = MeshBuilder.CreatePlane(name, { width: 4, height: 6 }, this.scene);
         plane.parent = this.root;
         plane.position.copyFrom(position);

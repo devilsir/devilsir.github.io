@@ -3,8 +3,8 @@ import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
-import { GlowLayer } from "@babylonjs/core/Layers/glowLayer";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
+import { ImageProcessingConfiguration } from "@babylonjs/core/Materials/imageProcessingConfiguration";
 import { Scene } from "@babylonjs/core/scene";
 /**
  * Centralised survival-horror lighting pass. It keeps the environment dark,
@@ -16,7 +16,6 @@ export class HorrorLightingSystem {
     camera;
     safeMode;
     tracked = new Map();
-    glow;
     pipeline;
     elapsed = 0;
     editorMode = false;
@@ -33,24 +32,18 @@ export class HorrorLightingSystem {
         this.scene.fogDensity = safeMode ? 0.014 : 0.019;
         this.scene.ambientColor = new Color3(0.012, 0.014, 0.02);
         const image = this.scene.imageProcessingConfiguration;
-        image.contrast = 1.16;
-        image.exposure = 0.90;
+        image.contrast = 1.12;
+        image.exposure = 1.25;
         image.toneMappingEnabled = true;
+        // Curva de filme: a chama e as lâmpadas clareiam sem virar mancha branca.
+        image.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+        // Um grão imperceptível desfaz os degraus de cinza nas áreas escuras.
+        image.ditheringEnabled = true;
+        image.ditheringIntensity = 1 / 255;
         image.vignetteEnabled = true;
-        image.vignetteWeight = 2.6;
-        image.vignetteStretch = 0.22;
+        image.vignetteWeight = 1.9;
+        image.vignetteStretch = 0.35;
         image.vignetteColor = new Color4(0.002, 0.003, 0.006, 1);
-        try {
-            const glow = new GlowLayer("horror-emissive-glow", scene, {
-                blurKernelSize: safeMode ? 16 : 32
-            });
-            glow.intensity = safeMode ? 0.32 : 0.58;
-            this.glow = glow;
-        }
-        catch (error) {
-            console.warn("Glow emissivo indisponível; mantendo a iluminação base.", error);
-            this.glow = null;
-        }
         if (safeMode) {
             this.pipeline = null;
         }
@@ -60,9 +53,12 @@ export class HorrorLightingSystem {
                 pipeline.samples = 1;
                 pipeline.fxaaEnabled = true;
                 pipeline.bloomEnabled = true;
-                pipeline.bloomThreshold = 0.78;
-                pipeline.bloomWeight = 0.18;
-                pipeline.bloomKernel = 48;
+                // O brilho sai da própria imagem. A camada separada que existia antes
+                // redesenhava a cena inteira só para isso.
+                pipeline.bloomThreshold = 0.82;
+                pipeline.bloomWeight = 0.3;
+                pipeline.bloomKernel = 56;
+                pipeline.bloomScale = 0.4;
                 pipeline.grainEnabled = true;
                 if (pipeline.grain) {
                     pipeline.grain.intensity = 8;
@@ -117,7 +113,6 @@ export class HorrorLightingSystem {
                 contrast: image.contrast,
                 exposure: image.exposure,
                 vignetteEnabled: image.vignetteEnabled,
-                glowIntensity: this.glow?.intensity ?? null,
                 bloomEnabled: this.pipeline?.bloomEnabled ?? null,
                 grainEnabled: this.pipeline?.grainEnabled ?? null,
                 chromaticAberrationEnabled: this.pipeline?.chromaticAberrationEnabled ?? null
@@ -129,8 +124,6 @@ export class HorrorLightingSystem {
             image.contrast = 1.04;
             image.exposure = 1.34;
             image.vignetteEnabled = false;
-            if (this.glow)
-                this.glow.intensity = 0.22;
             if (this.pipeline) {
                 this.pipeline.bloomEnabled = false;
                 this.pipeline.grainEnabled = false;
@@ -155,8 +148,6 @@ export class HorrorLightingSystem {
             image.contrast = snapshot.contrast;
             image.exposure = snapshot.exposure;
             image.vignetteEnabled = snapshot.vignetteEnabled;
-            if (this.glow && snapshot.glowIntensity !== null)
-                this.glow.intensity = snapshot.glowIntensity;
             if (this.pipeline) {
                 if (snapshot.bloomEnabled !== null)
                     this.pipeline.bloomEnabled = snapshot.bloomEnabled;
@@ -173,14 +164,10 @@ export class HorrorLightingSystem {
     applyPerformancePreset(preset) {
         const { fog, effects } = GRAPHICS_QUALITY[this.safeMode ? "lite" : preset];
         this.scene.fogDensity = fog;
-        if (this.glow) {
-            this.glow.isEnabled = effects >= 2;
-            this.glow.intensity = effects >= 4 ? 0.65 : effects >= 3 ? 0.53 : 0.36;
-        }
         if (this.pipeline) {
-            this.pipeline.fxaaEnabled = effects >= 3;
-            this.pipeline.bloomEnabled = effects >= 3;
-            this.pipeline.bloomWeight = effects >= 4 ? 0.18 : 0.12;
+            this.pipeline.fxaaEnabled = effects >= 1;
+            this.pipeline.bloomEnabled = effects >= 2;
+            this.pipeline.bloomWeight = effects >= 4 ? 0.42 : effects >= 3 ? 0.36 : 0.3;
             this.pipeline.grainEnabled = effects >= 4;
             this.pipeline.chromaticAberrationEnabled = effects >= 4;
             this.pipeline.sharpenEnabled = effects >= 4;

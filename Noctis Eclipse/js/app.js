@@ -5,6 +5,7 @@
   const U = window.WB_UTIL;
   const S = window.WB_SYSTEMS;
   const Art = window.WB_CHARACTER_ART;
+  const Armory = window.WB_ARMORY;
   const Icons = window.WB_ICONS || {
     svg: (n) => n,
     fromGlyph: (g) => g,
@@ -63,12 +64,12 @@
 
 
   const HIDEOUT_STAGE_IMAGES = [
-    "assets/hideout/stage-1.png",
-    "assets/hideout/stage-2.png",
-    "assets/hideout/stage-3.png",
-    "assets/hideout/stage-4.png",
-    "assets/hideout/stage-5.png",
-    "assets/hideout/stage-6.png",
+    "assets/hideout/stage-1.webp",
+    "assets/hideout/stage-2.webp",
+    "assets/hideout/stage-3.webp",
+    "assets/hideout/stage-4.webp",
+    "assets/hideout/stage-5.webp",
+    "assets/hideout/stage-6.webp",
   ];
   const HIDEOUT_STAGE_NAMES = [
     "Ruína Desperta",
@@ -120,13 +121,46 @@
     "traveling",
   ];
   const MERCHANT_DEFS = {
-    general: { label: "Mercador Geral", slots: ["head", "chest", "hands", "legs", "feet", "amulet", "ring1", "ring2"], stock: 9, future: 1 },
-    blacksmith: { label: "Ferreiro", slots: ["weapon", "secondary", "head", "chest", "hands", "legs", "feet"], stock: 9, future: 2 },
-    alchemist: { label: "Alquimista", slots: ["amulet", "ring1", "ring2", "relic", "secondary"], stock: 8, future: 1 },
-    occult: { label: "Ocultista", slots: ["head", "amulet", "ring1", "ring2", "relic", "secondary"], stock: 8, future: 2 },
-    quartermaster: { label: "Intendente", slots: ["weapon", "secondary", "chest", "hands", "legs", "feet", "relic"], stock: 9, future: 2 },
-    traveling: { label: "Mercador Errante", slots: slots.slice(), stock: 12, future: 4 },
+    general: {
+      label: "Empório", icon: "merchant", keeper: "Morgana Vale", role: "Dona do empório", scene: "survivor", mood: "moonborn",
+      slots: ["head", "chest", "hands", "legs", "feet", "amulet", "ring1", "ring2"], stock: 10, future: 1, potions: ["tonic"],
+      lines: ["Tudo aqui já teve outro dono. A maioria não vai pedir de volta.", "Olhe à vontade. Tocar é que custa.", "Se serviu em um morto, serve em você."],
+      thanks: ["Bom gosto. O antigo dono também tinha.", "Negócio fechado, sem devolução depois da meia-noite."],
+    },
+    blacksmith: {
+      label: "Ferreiro", icon: "forge", keeper: "Bruno Cinzaforja", role: "Mestre da Forja Negra", scene: "exile", mood: "bloodbound",
+      slots: ["weapon", "secondary", "head", "chest", "hands", "legs", "feet"], stock: 11, future: 2,
+      lines: ["Aço bom canta. Escute antes de comprar.", "Não faço enfeite. Faço coisa que volta com você.", "Se quebrar, a culpa foi sua."],
+      thanks: ["Cuide do fio que ele cuida de você.", "Volte quando estiver torto. Ele ou você."],
+    },
+    alchemist: {
+      label: "Alquimista", icon: "potion", keeper: "Doutor Ciprião", role: "Boticário das sarjetas", scene: "acolyte", mood: "moonborn",
+      slots: ["amulet", "ring1", "ring2", "relic", "secondary"], stock: 8, future: 1, potions: ["tonic", "energy", "silver_flask", "crimson_vial"],
+      lines: ["Respire fundo. Não, não tão fundo.", "Metade cura, metade mata. Eu etiqueto quase todas.", "O verde é seguro. O outro verde, não."],
+      thanks: ["Agite antes de usar. Corra depois.", "Se a língua adormecer, é normal."],
+    },
+    occult: {
+      label: "Ocultista", icon: "eclipse", keeper: "Irmã Nox", role: "Leitora da Fenda", scene: "rift touched", mood: "moonborn",
+      slots: ["head", "amulet", "ring1", "ring2", "relic", "secondary"], stock: 9, future: 2,
+      lines: ["Eu já vi você comprar isto. Foi ontem, ou será amanhã.", "Os anéis escolhem. Eu só recebo o ouro.", "Cuidado com o que olha de volta."],
+      thanks: ["Ele já sabia o seu nome.", "Não o deixe sozinho no escuro."],
+    },
+    quartermaster: {
+      label: "Intendente", icon: "shield", keeper: "Capitão Ivo Ferraz", role: "Intendente da guarda", scene: "bell warden", mood: "moonborn",
+      slots: ["weapon", "secondary", "chest", "hands", "legs", "feet", "relic"], stock: 10, future: 2, potions: ["tonic"],
+      lines: ["Equipamento inspecionado, contado e assinado.", "Quem volta vivo ganha desconto. Pergunte pelos outros.", "Placa no peito, olho no portão."],
+      thanks: ["Assine aqui. E tente devolver inteiro.", "Boa caçada, soldado."],
+    },
+    traveling: {
+      label: "Errante", icon: "compass", keeper: "O Errante", role: "Ninguém lembra de onde vem", scene: "outrider", mood: "moonborn",
+      slots: slots.slice(), stock: 14, future: 3, potions: ["shadow_draught", "ancient_elixir"],
+      lines: ["Amanhã estarei longe. O preço também.", "Peguei isto numa estrada que não existe mais.", "Raro, sim. Barato, nunca."],
+      thanks: ["Nos vemos na próxima encruzilhada.", "Leve. Pesava demais na minha consciência."],
+    },
   };
+  let shopMode = "buy";
+  let shopFilter = { slot: "all", usable: false };
+  let shopSay = "";
   let rankingType = "level";
   let inventoryMode = "grid";
   let inventoryFilter = { search: "", rarity: "all", slot: "all" };
@@ -209,37 +243,98 @@
 
   function generateMerchantStock(type) {
     const def = MERCHANT_DEFS[type] || MERCHANT_DEFS.general;
+    const level = state.player.level;
     const pool = merchantTemplatesFor(type);
-    const currentMax = Math.min(40, state.player.level + 5 + (type === "traveling" ? 3 : 0));
-    const futureMax = Math.min(40, state.player.level + 12 + def.future * 3);
-    const currentPool = pool.filter((t) => t.level <= currentMax);
-    const futurePool = pool.filter((t) => t.level > state.player.level && t.level <= futureMax);
-    const stock = [];
-    const futureCount = Math.min(def.future, futurePool.length);
-    const currentCount = Math.max(0, def.stock - futureCount);
-    for (let i = 0; i < currentCount; i++) {
-      const source = U.pick(currentPool.length ? currentPool : pool);
-      const rarity = type === "blacksmith" || type === "quartermaster"
-        ? U.weighted({ common: 30, uncommon: 28, rare: 20, epic: 12, legendary: 7, mythic: 2, cursed: 1 })
+    const usable = pool.filter((t) => t.level <= level);
+    const recent = usable.filter((t) => t.level >= level - 14);
+    const soon = pool.filter((t) => t.level > level && t.level <= level + 8);
+    const used = new Set();
+    /* Evita repetir a mesma peça na mesma vitrine. */
+    const draw = (list) => {
+      const fresh = list.filter((t) => !used.has(t.templateId));
+      const picked = U.pick(fresh.length ? fresh : list);
+      if (picked) used.add(picked.templateId);
+      return picked;
+    };
+    const odds =
+      type === "blacksmith" || type === "quartermaster"
+        ? { common: 30, uncommon: 28, rare: 20, epic: 12, legendary: 7, mythic: 2, cursed: 1 }
         : type === "occult" || type === "traveling"
-          ? U.weighted({ common: 20, uncommon: 24, rare: 24, epic: 16, legendary: 10, mythic: 4, cursed: 2 })
-          : U.weighted(C.loot.rarityWeights);
-      const item = D.createItem(source, Math.max(source.level, state.player.level + U.rand(-1, 3)), rarity);
-      item.price = Math.floor(item.value * (type === "traveling" ? 1.95 : type === "blacksmith" ? 1.8 : 1.7));
+          ? { common: 20, uncommon: 24, rare: 24, epic: 16, legendary: 10, mythic: 4, cursed: 2 }
+          : C.loot.rarityWeights;
+    const markup = type === "traveling" ? 1.95 : type === "blacksmith" ? 1.8 : 1.7;
+    const stock = [];
+    const put = (template, itemLevel, rarity, factor) => {
+      const item = D.createItem(template, itemLevel, rarity);
+      item.price = Math.floor(item.value * factor);
       item.merchantType = type;
-      item.lockedUntilLevel = item.level > state.player.level;
       stock.push(item);
+    };
+    const future = Math.min(def.future, soon.length);
+    for (let i = 0; i < def.stock - future; i++) {
+      const base = recent.length >= 4 ? recent : usable.length ? usable : pool.slice().sort((a, b) => a.level - b.level).slice(0, 12);
+      const template = draw(base);
+      put(template, U.clamp(level + U.rand(-2, 0), template.level, Math.max(level, template.level)), U.weighted(odds), markup);
     }
-    for (let i = 0; i < futureCount; i++) {
-      const source = futurePool.sort((a, b) => a.level - b.level)[i] || U.pick(futurePool);
-      const rarity = source.rarity || U.weighted(C.loot.rarityWeights);
-      const item = D.createItem(source, source.level, rarity);
-      item.price = Math.floor(item.value * (type === "traveling" ? 2.1 : 1.85));
-      item.merchantType = type;
-      item.lockedUntilLevel = true;
-      stock.push(item);
+    for (let i = 0; i < future; i++) {
+      const template = draw(soon);
+      put(template, template.level, template.rarity, markup * 1.08);
     }
-    state.merchant.stocks[type] = stock.sort((a, b) => a.lockedUntilLevel - b.lockedUntilLevel || a.level - b.level || a.value - b.value);
+    const deals = stock.filter((i) => i.level <= level);
+    if (deals.length) U.pick(deals).deal = true;
+    (def.potions || []).forEach((id) => {
+      const recipe = (S?.ALCHEMY_RECIPES || []).find((r) => r.id === id);
+      if (recipe) stock.push(makePotion(recipe, { price: Math.floor(recipe.item.value * 2.2), count: 3, merchantType: type }));
+    });
+    const locked = (i) => (i.level || 0) > level;
+    state.merchant.stocks[type] = stock.sort((a, b) => !!b.deal - !!a.deal || locked(a) - locked(b) || !a.slot - !b.slot || (a.level || 0) - (b.level || 0) || a.value - b.value);
+  }
+
+  function makePotion(recipe, extra = {}) {
+    return {
+      id: U.uid("cons"),
+      type: "consumable",
+      icon: recipe.icon,
+      rarity: recipe.rarity || "uncommon",
+      count: 1,
+      locked: false,
+      favorite: false,
+      ...recipe.item,
+      ...extra,
+    };
+  }
+
+  function shopPrice(item) {
+    return Math.max(1, Math.floor(item.price * (1 - merchantDiscount()) * (item.deal ? C.shop.dealFactor : 1)));
+  }
+
+  /* A mochila só está cheia para itens que ocupariam um espaço novo. */
+  function bagCapacity() {
+    return C.loot.maxInventory + hideoutBonus("storage") * 10;
+  }
+  function bagIsFull(item) {
+    const stacks = item?.type === "consumable" && state.player.inventory.some((i) => i.type === "consumable" && i.name === item.name);
+    return !stacks && state.player.inventory.length >= bagCapacity();
+  }
+
+  function weekKey() {
+    const day = new Date();
+    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
+    return `S${U.dayKey(day)}`;
+  }
+
+  function timeToMidnight() {
+    const now = new Date();
+    const minutes = Math.max(1, Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 60000));
+    return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}min`;
+  }
+
+  /* Redesenha a tela aberta sem trocar de aba nem perder a rolagem. */
+  function refreshView() {
+    const top = dom.viewRoot.scrollTop;
+    (VIEW_RENDERS[currentView] || renderOverview)();
+    dom.viewRoot.scrollTop = top;
   }
 
   function emptyMetrics() {
@@ -254,7 +349,7 @@
       resourceSpent: 0,
       crafts: 0,
       dismantles: 0,
-      regions: 1,
+      regions: 0,
       bosses: 0,
       items: 0,
       level: 1,
@@ -377,6 +472,9 @@
         D.hideout[character.faction].map((s) => [s.id, 1]),
       ),
       hideoutCore: { level: 1 },
+      yard: { collectedAt: now, restedAt: 0 },
+      visitedRegions: [],
+      dailyTasks: null,
       lunarOverride: null,
       worldRanking: S ? S.createPersistentRanking(D, U) : null,
       clan: null,
@@ -463,6 +561,10 @@
       1,
       C.hideout.maxCoreLevel,
     );
+    raw.yard = { collectedAt: Date.now(), restedAt: 0, ...(raw.yard || {}) };
+    raw.visitedRegions = Array.isArray(raw.visitedRegions) ? raw.visitedRegions : [];
+    raw.metrics.regions = raw.visitedRegions.length;
+    raw.player.gold = Math.max(0, Number(raw.player.gold) || 0);
     raw.lunarOverride = raw.lunarOverride || null;
     if (!raw.worldRanking?.roster?.length && S) {
       raw.worldRanking = S.createPersistentRanking(D, U);
@@ -551,6 +653,8 @@
     state = normalized;
     state.activeSlot = slot;
     updateEnergy();
+    healOutsideCombat(U.clamp((Date.now() - (state.updatedAt || Date.now())) / 1000, 0, 86400));
+    syncMissionProgress();
     applySettings();
     ensureUnlocks();
     refreshMerchant();
@@ -600,7 +704,9 @@
     energyTimer = setInterval(() => {
       if (state) {
         const changed = updateEnergy();
+        healOutsideCombat(1);
         updateTopbar();
+        tickHideout();
         if (changed && currentView === "overview") renderOverview();
       }
     }, 1000);
@@ -682,7 +788,6 @@
         closeModal();
         setSidebarOpen(false);
         dom.tooltip.classList.remove("show");
-        if (dom.eventOverlay.classList.contains("active")) closeEvent();
       }
     });
     let activeTooltipEl = null;
@@ -731,6 +836,8 @@
     $$(".screen").forEach((s) => s.classList.toggle("is-active", s.id === id));
   }
   function enterGame() {
+    PT.protect?.(state.player.name);
+    PT.protect?.(state.clan?.name);
     showScreen("game");
     applyFactionTheme();
     applySettings();
@@ -1027,9 +1134,14 @@
       return;
     }
     const f = D.factions[data.faction];
+    PT.protect?.(data.name);
+    const free = [1, 2, 3].find((i) => !localStorage.getItem(saveKey(i)));
+    const slotChoice = free
+      ? `<p class="muted small">Esta crônica será guardada no espaço ${free}.</p>`
+      : `<div class="field"><label for="overwriteSlot">Os três espaços estão ocupados. Qual crônica será substituída?</label><select id="overwriteSlot">${[1, 2, 3].map((i) => { const s = U.safeParse(localStorage.getItem(saveKey(i)), null); return `<option value="${i}">Espaço ${i}: ${esc(s?.player?.name || "crônica ilegível")} (nível ${Number(s?.player?.level) || 1})</option>`; }).join("")}</select></div>`;
     openModal({
       title: "Selar a linhagem",
-      body: `<p>Você está prestes a ingressar na linhagem <strong style="color:${f.color2}">${f.name}</strong> como <strong>${esc(data.name)}</strong>. Essa escolha definirá seus inimigos, habilidades, sua história e progressão. Tem certeza?</p>`,
+      body: `<p>Você está prestes a ingressar na linhagem <strong style="color:${f.color2}">${f.name}</strong> como <strong>${esc(data.name)}</strong>. Essa escolha definirá seus inimigos, habilidades, sua história e progressão. Tem certeza?</p>${slotChoice}`,
       actions: [
         { label: "Voltar", class: "btn-ghost", action: "close" },
         {
@@ -1047,41 +1159,6 @@
   }
 
 
-  function cleanBattlePortraitBackground(container) {
-    if (!container) return;
-    const svgs = container.querySelectorAll("svg");
-    svgs.forEach((svg) => {
-      svg.classList.add("wb-battle-transparent");
-      svg.style.background = "transparent";
-      const viewBox = (svg.getAttribute("viewBox") || "0 0 512 512")
-        .trim()
-        .split(/\s+/)
-        .map(Number);
-      const width = Math.abs(viewBox[2] || 512);
-      const height = Math.abs(viewBox[3] || 512);
-      Array.from(svg.children).forEach((node) => {
-        if (!(node instanceof SVGElement) || node.tagName.toLowerCase() === "defs") return;
-        const idClass = `${node.id || ""} ${node.getAttribute("class") || ""}`.toLowerCase();
-        if (/background|backdrop|stage|sky|moon|cloud|fog|mist|landscape|scenery/.test(idClass)) {
-          node.remove();
-          return;
-        }
-        const tag = node.tagName.toLowerCase();
-        if (tag === "rect") {
-          const w = parseFloat(node.getAttribute("width") || "0");
-          const h = parseFloat(node.getAttribute("height") || "0");
-          if (w >= width * 0.78 && h >= height * 0.78) node.remove();
-        } else if (tag === "circle") {
-          const r = parseFloat(node.getAttribute("r") || "0");
-          if (r >= Math.max(width, height) * 0.2) node.remove();
-        } else if (tag === "ellipse") {
-          const rx = parseFloat(node.getAttribute("rx") || "0");
-          const ry = parseFloat(node.getAttribute("ry") || "0");
-          if (rx >= width * 0.22 && ry >= height * 0.08) node.remove();
-        }
-      });
-    });
-  }
 
   function resolveEnemyFaction(enemy, context = {}) {
     const explicit = String(
@@ -1147,31 +1224,13 @@
   }
 
   function createEnemyVisual(enemy, context, faction) {
-    if (
-      window.WB_ENEMY_ART &&
-      !window.WB_ENEMY_ART.shouldUseFactionPreset(enemy, context)
-    ) {
-      return null;
-    }
-    if (faction !== "moonborn" && faction !== "bloodbound") return null;
-    const supplied = context.opponent?.appearance || enemy?.appearance || null;
-    const randomized = Art.randomAppearance(faction);
-    const appearance = Art.normalizeAppearance(
-      supplied && supplied.portrait
-        ? { ...randomized, ...supplied }
-        : randomized,
-      faction,
-    );
+    if (!window.WB_ENEMY_ART?.shouldUseFactionPreset(enemy, context)) return null;
+    const rival = context.opponent || {};
     return {
-      id: `${enemy.id || "enemy"}_visual_${Date.now()}_${U.rand(1000, 9999)}`,
       name: enemy.name,
       faction,
-      spec:
-        context.opponent?.spec ||
-        enemy.spec ||
-        U.pick(Object.keys(D.factions[faction].specs)),
-      appearance,
-      equipment: context.opponent?.equipment || enemy.equipment || {},
+      appearance: Art.normalizeAppearance(rival.appearance?.portrait ? rival.appearance : Art.randomAppearance(faction), faction),
+      equipment: rival.equipment || {},
     };
   }
   function applyFactionTheme() {
@@ -1465,7 +1524,13 @@
       b.classList.toggle("active", b.dataset.view === view),
     );
     renderMobileNav();
-    const renders = {
+    if (view !== "merchant") shopSay = "";
+    (VIEW_RENDERS[view] || renderOverview)();
+    dom.viewRoot.scrollTop = 0;
+    dom.viewRoot.focus({ preventScroll: true });
+    sfx("click");
+  }
+  const VIEW_RENDERS = {
       overview: renderOverview,
       character: renderCharacter,
       hunt: renderHunt,
@@ -1482,11 +1547,6 @@
       messages: renderMessages,
       settings: renderSettings,
     };
-    (renders[view] || renderOverview)();
-    dom.viewRoot.scrollTop = 0;
-    dom.viewRoot.focus({ preventScroll: true });
-    sfx("click");
-  }
 
   function viewHeader(title, desc, actions = "") {
     return `<div class="view-header"><div><span class="eyebrow">CRÔNICA ${esc(D.factions[state.player.faction].name.toUpperCase())}</span><h2>${title}</h2><p>${desc}</p></div><div class="header-actions">${actions}</div></div>`;
@@ -1517,7 +1577,7 @@
             o.icon,
             o.title,
             `${o.progress}/${o.goal}`,
-            `<span class="reward-chip">${o.reward}</span>`,
+            o.claimed ? '<span class="success-text small">RESGATADO</span>' : o.progress >= o.goal ? `<button class="btn btn-gold btn-small" data-action="claim-daily-task" data-id="${o.id}">${o.label}</button>` : `<span class="reward-chip">${o.label}</span>`,
           ),
         )
         .join("")}</div></section>
@@ -1528,58 +1588,9 @@
     return Art.itemIcon(item);
   }
 
-  function appearanceOptions(values, current) {
-    return values
-      .map(
-        (value) =>
-          '<option value="' +
-          esc(value.toLowerCase()) +
-          '" ' +
-          (value.toLowerCase() === current ? "selected" : "") +
-          ">" +
-          esc(value) +
-          "</option>",
-      )
-      .join("");
-  }
 
 
-  function presetAppearanceOptions(faction, current) {
-    const options = Art.presetOptions ? Art.presetOptions(faction) : [];
-    return options
-      .map(
-        (option) =>
-          '<option value="' +
-          esc(option.id) +
-          '" ' +
-          (option.id === current ? "selected" : "") +
-          ">" +
-          esc(option.label) +
-          "</option>",
-      )
-      .join("");
-  }
 
-  function appearanceField(key, label, source, current, faction) {
-    const id = "appearance-" + key;
-    return (
-      '<div class="appearance-field"><label for="' +
-      id +
-      '">' +
-      label +
-      '</label><select id="' +
-      id +
-      '" name="' +
-      id +
-      '" data-appearance-key="' +
-      key +
-      '">' +
-      (source === "portraits"
-        ? presetAppearanceOptions(faction, current)
-        : appearanceOptions(Art.optionsFor ? Art.optionsFor(source, faction) : D.appearance[source], current)) +
-      "</select></div>"
-    );
-  }
 
   function studioSwatchBlock(key, label, source, current, faction) {
     const values = Art.optionsFor ? Art.optionsFor(source, faction) : D.appearance[source] || [];
@@ -1677,9 +1688,9 @@
       studioSwatchBlock("accent", "Cor da roupa / capa", "accents", a.accent, p.faction) +
       studioPillBlock("background", "Cenário de origem", "backgrounds", a.background, p.faction) +
       '</div><div class="appearance-actions"><button class="btn btn-primary btn-small" data-action="randomize-appearance">' + Icons.svg("dice") + 'Sortear visual</button><button class="btn btn-ghost btn-small" data-action="reset-appearance">Restaurar estilo da linhagem</button></div></div>' +
-      '<aside class="equipment-visual-list"><span class="eyebrow">EQUIPAMENTO VISÍVEL</span><h3>Integrado ao retrato</h3><p>Elmos, coroas, ombreiras, amuletos, anéis, relíquias e armas são encaixados diretamente na anatomia do retrato.</p><div class="visual-slot-list">' +
+      '<aside class="equipment-visual-list"><span class="eyebrow">EQUIPAMENTO VISÍVEL</span><h3>Integrado ao retrato</h3><p>Tudo o que você equipa aparece vestido no personagem, peça por peça.</p><div class="visual-slot-list">' +
       equipped +
-      "</div></aside>" +
+      '</div><h3 style="margin-top:16px">Conjuntos</h3>' + activeSetsPanel() + "</aside>" +
       "</section>"
     );
   }
@@ -1879,7 +1890,7 @@
           (missionFilter === "all" || m.category === missionFilter),
       );
     dom.viewRoot.innerHTML = `<div class="view-container">${viewHeader("Missions", "Track tutorial, story, faction, daily, clan and long-form objectives. Progress updates across every connected system.")}
-      <div class="mission-tabs">${filters.map((f) => `<button class="tab ${missionFilter === f ? "active" : ""}" data-action="mission-filter" data-filter="${f}">${U.title(f)}</button>`).join("")}</div><div class="grid grid-2">${missions.map((m) => `<article class="mission-card ${m.progress >= m.goal ? "completed" : ""}"><div class="panel-head"><div><span class="eyebrow">${m.category}</span><h4>${esc(m.title)}</h4></div><span class="pill">${m.progress}/${m.goal}</span></div><p class="muted small">${esc(m.description)}</p><div class="progress"><span style="width:${(m.progress / m.goal) * 100}%"></span></div><div class="rewards"><span class="reward-chip">${m.rewards.xp} XP</span><span class="reward-chip">${m.rewards.gold} gold</span>${m.rewards.shards ? `<span class="reward-chip">${m.rewards.shards} shard</span>` : ""}</div><div style="margin-top:10px;text-align:right">${m.claimed ? '<span class="success-text small">CLAIMED</span>' : m.progress >= m.goal ? `<button class="btn btn-gold btn-small" data-action="claim-mission" data-id="${m.id}">Claim</button>` : m.accepted ? '<span class="muted small">ACTIVE</span>' : `<button class="btn btn-ghost btn-small" data-action="accept-mission" data-id="${m.id}">Accept</button>`}</div></article>`).join("")}</div></div>`;
+      <div class="mission-tabs">${filters.map((f) => `<button class="tab ${missionFilter === f ? "active" : ""}" data-action="mission-filter" data-filter="${f}">${U.title(f)}</button>`).join("")}</div><div class="grid grid-2">${missions.map((m) => `<article class="mission-card ${m.progress >= m.goal ? "completed" : ""}"><div class="panel-head"><div><span class="eyebrow">${m.category}</span><h4>${esc(m.title)}</h4></div><span class="pill">${m.progress}/${m.goal}</span></div><p class="muted small">${esc(m.description)}</p><div class="progress"><span style="width:${(m.progress / m.goal) * 100}%"></span></div><div class="rewards"><span class="reward-chip">${m.rewards.xp} XP</span><span class="reward-chip">${m.rewards.gold} gold</span>${m.rewards.shards ? `<span class="reward-chip">${m.rewards.shards} shard</span>` : ""}</div><div style="margin-top:10px;text-align:right">${m.claimed ? '<span class="success-text small">CLAIMED</span>' : m.progress >= m.goal ? `<button class="btn btn-gold btn-small" data-action="claim-mission" data-id="${m.id}">Claim</button>` : m.accepted ? '<span class="muted small">ACTIVE</span>' : `<button class="btn btn-ghost btn-small" data-action="accept-mission" data-id="${m.id}">Aceitar</button>`}</div></article>`).join("")}</div></div>`;
   }
 
   function inventoryItems() {
@@ -1930,7 +1941,7 @@
     const commonGold = commonSellable.reduce((sum, i) => sum + (i.value || 10), 0);
     const dismantleBatch = batchEligibleItems(["common", "uncommon"]);
 
-    dom.viewRoot.innerHTML = `<div class="view-container">${viewHeader("Inventário", "Compare diretamente contra o equipamento atual, gerencie seus 11 encaixes no painel Paper-Doll e limpe a mochila em lote.", `<button class="btn btn-ghost" data-action="inventory-mode">${inventoryMode === "grid" ? "Visualização em lista" : "Visualização em grade"}</button>`)}
+    dom.viewRoot.innerHTML = `<div class="view-container">${viewHeader("Inventário", "Compare com o que você veste, prove antes de equipar e limpe a mochila em lote.", `<button class="btn btn-primary" data-action="equip-best">Equipar o melhor</button><button class="btn btn-ghost" data-action="inventory-mode">${inventoryMode === "grid" ? "Visualização em lista" : "Visualização em grade"}</button>`)}
       <div class="paperdoll-layout"><section class="panel"><div class="panel-head"><h3>Equipado</h3><span class="pill">${Object.values(p.equipment).filter(Boolean).length}/11 encaixes</span></div>
       <div class="paperdoll-board">
         <div class="paperdoll-col">${leftSlots.map((s) => renderEquipSlotBtn(s, p)).join("")}</div>
@@ -1941,6 +1952,7 @@
             <div><small>Armadura</small><b>${d.armor}</b></div>
             <div><small>Vida</small><b>${d.maxHealth}</b></div>
           </div>
+          <div class="paperdoll-sets">${activeSetsPanel()}</div>
         </div>
         <div class="paperdoll-col">${rightSlots.map((s) => renderEquipSlotBtn(s, p)).join("")}</div>
       </div></section>
@@ -1953,12 +1965,103 @@
         )
         .join(
           "",
-        )}</select><label class="sr-only" for="inventorySlot">Filtrar por encaixe</label><select id="inventorySlot" name="inventorySlot"><option value="all">Todos os espaços</option>${slots.map((s) => `<option value="${s}" ${inventoryFilter.slot === s ? "selected" : ""}>${slotLabels[s]}</option>`).join("")}</select><span class="pill">${p.inventory.length}/${C.loot.maxInventory + hideoutBonus("storage") * 10}</span></div>
+        )}</select><label class="sr-only" for="inventorySlot">Filtrar por encaixe</label><select id="inventorySlot" name="inventorySlot"><option value="all">Todos os espaços</option>${slots.map((s) => `<option value="${s}" ${inventoryFilter.slot === s ? "selected" : ""}>${slotLabels[s]}</option>`).join("")}</select><span class="pill">${p.inventory.length}/${bagCapacity()}</span></div>
       <div class="inventory-batch-bar"><span class="muted">Ações em lote (ignora bloqueados e favoritos):</span><button type="button" class="btn btn-small btn-ghost" data-action="batch-sell-common" ${commonSellable.length ? "" : "disabled"}>${Icons.svg("gold")}Vender Comuns (${commonSellable.length}${commonSellable.length ? ` • +${U.fmt(commonGold)}` : ""})</button><button type="button" class="btn btn-small btn-ghost" data-action="batch-dismantle" ${dismantleBatch.length ? "" : "disabled"}>${Icons.svg("forge")}Desmontar Com./Inc. (${dismantleBatch.length})</button></div>
       <div class="${inventoryMode === "grid" ? "inventory-grid" : "list"}">${items.length ? items.map((i) => (inventoryMode === "grid" ? itemCard(i) : panelListItem(itemArtwork(i), esc(i.name), `${ptLabel(i.rarity)} • ${i.slot ? slotLabels[i.slot] : "Consumível"}`, `<button class="btn btn-small btn-ghost" data-action="item-detail" data-id="${i.id}">Inspecionar</button>`))).join("") : '<p class="muted small">Nenhum item corresponde a estes filtros.</p>'}</div></section></div></div>`;
   }
-  function itemCard(i) {
-    return `<button type="button" class="item-card rarity-${i.rarity} ${i.locked ? "locked" : ""}" data-action="item-detail" data-id="${i.id}" aria-label="Inspecionar ${esc(i.name)}">${itemCompareBadge(i)}${itemEnchantBadge(i)}<div class="item-icon">${itemArtwork(i)}</div><h4>${esc(i.name)}${i.upgrade ? ` +${i.upgrade}` : ""}${i.count > 1 ? ` ×${i.count}` : ""}</h4><p>${esc(ptLabel(i.rarity))} • ${i.slot ? slotLabels[i.slot] : "Consumível"}</p></button>`;
+  function itemCard(i, withEquip = false) {
+    const card = `<button type="button" class="item-card rarity-${i.rarity} ${i.locked ? "locked" : ""}" data-action="item-detail" data-id="${i.id}" aria-label="Inspecionar ${esc(i.name)}">${itemCompareBadge(i)}${itemEnchantBadge(i)}<div class="item-icon">${itemArtwork(i)}</div><h4>${esc(i.name)}${i.upgrade ? ` +${i.upgrade}` : ""}${i.count > 1 ? ` ×${i.count}` : ""}</h4><p>${esc(ptLabel(i.rarity))} • ${i.slot ? slotLabels[i.slot] : "Consumível"}</p></button>`;
+    if (!withEquip) return card;
+    const canEquip = i.slot && (i.faction === "any" || i.faction === state.player.faction);
+    return `<div class="loot-card">${card}${canEquip ? `<button type="button" class="btn btn-small btn-primary" data-modal-action="equip-item" data-payload="${i.id}">Equipar</button>` : ""}</div>`;
+  }
+
+  /* ---------- ficha de item: provador, comparação e conjunto ---------- */
+  const statName = (key) => ({ minDamage: "Dano mínimo", maxDamage: "Dano máximo" })[key] || ptLabel(key);
+  const statValue = (item, key) => (item?.stats?.[key] ? item.stats[key] + (item.upgrade || 0) : 0);
+
+  function statRows(item) {
+    const current = item.slot ? state.player.equipment[item.slot] : null;
+    const other = current && current.id !== item.id ? current : null;
+    const keys = [...new Set([...Object.keys(item.stats || {}), ...Object.keys(other?.stats || {})])];
+    return keys
+      .map((key) => {
+        const now = statValue(item, key), diff = now - statValue(other, key);
+        const chip = current && current.id === item.id ? "" : `<i class="${diff > 0 ? "up" : diff < 0 ? "down" : ""}">${diff > 0 ? "▲ +" : diff < 0 ? "▼ " : "= "}${U.fmt(diff)}</i>`;
+        return `<div class="stat-line"><span>${statName(key)}</span><b>${U.fmt(now)}</b>${chip}</div>`;
+      })
+      .join("");
+  }
+
+  function setBlock(item) {
+    if (!item.slot || !Armory) return "";
+    const id = Armory.materialOf(item).id;
+    const set = Armory.setsOf({ ...state.player.equipment, [item.slot]: item }).find((s) => s.id === id);
+    if (!set) return "";
+    return `<div class="set-block" style="--set:${set.gem}"><header><strong>${esc(set.name)}</strong><span>${set.pieces} ${set.pieces === 1 ? "peça" : "peças"} com este item</span></header>${set.tiers.map((t) => `<p class="${t.active ? "on" : ""}"><b>${t.need}</b>${t.text}</p>`).join("")}</div>`;
+  }
+
+  function activeSetsPanel() {
+    if (!Armory) return "";
+    const sets = Armory.setsOf(state.player.equipment).filter((s) => s.pieces >= 2);
+    if (!sets.length)
+      return '<p class="muted small">Vista 2 peças do mesmo material (por exemplo, duas “de Ferro”) para despertar um bônus de conjunto.</p>';
+    return sets.map((s) => `<div class="set-block compact" style="--set:${s.gem}"><header><strong>${esc(s.name)}</strong><span>${s.pieces} peças</span></header>${s.tiers.map((t) => `<p class="${t.active ? "on" : ""}"><b>${t.need}</b>${t.text}</p>`).join("")}</div>`).join("");
+  }
+
+  function tryOnStage(item, wearing) {
+    const p = state.player;
+    return characterSVG(wearing ? { ...p, equipment: { ...p.equipment, [item.slot]: item } } : p, "full");
+  }
+
+  let sheetItem = null;
+  function itemSheet(item, { tags = "", note = "", footer = "", worn = false } = {}) {
+    sheetItem = item;
+    const rarity = `<span class="pill rarity-pill" style="--rarity:${rarityColors[item.rarity]}">${ptLabel(item.rarity)}</span>`;
+    const head = `<div class="sheet-head"><div class="detail-art rarity-${item.rarity}" style="--rarity:${rarityColors[item.rarity]}">${itemArtwork(item)}</div><div><div class="sheet-tags">${rarity}<span class="pill">${item.slot ? slotLabels[item.slot] : "Consumível"}</span>${item.slot ? `<span class="pill">Nível ${item.level}</span>` : ""}${tags}</div><p>${esc(item.flavor || "Um objeto útil da noite.")}</p></div></div>`;
+    const body = item.slot
+      ? `<div class="stat-lines">${statRows(item)}</div>${setBlock(item)}`
+      : `<div class="stat-lines"><div class="stat-line"><span>Efeito</span><b>${esc(potionEffect(item))}</b></div></div>`;
+    const stage = item.slot
+      ? `<aside class="try-on"><div id="tryOnStage" class="portrait-stage">${tryOnStage(item, true)}</div><div class="try-on-tabs" role="group" aria-label="Provador"><button type="button" class="tab active" data-modal-action="try-on" data-payload="1">${worn ? "Vestindo" : "Provar"}</button><button type="button" class="tab" data-modal-action="try-on" data-payload="0">${worn ? "Sem mudança" : "Como está"}</button></div></aside>`
+      : "";
+    return `<div class="item-sheet ${item.slot ? "" : "no-stage"}">${stage}<div class="sheet-body">${head}${note}${body}${footer}</div></div>`;
+  }
+
+  function potionEffect(item) {
+    const amount = item.amount || 0;
+    return {
+      heal: `Restaura ${amount} de vida`,
+      heal_cleanse: `Restaura ${amount} de vida e remove sangramento, veneno e queimadura`,
+      resource_heal: `Restaura ${amount} de vida e concede ${item.resourceAmount || 40} de Fúria/Sangue`,
+      energy: `Restaura ${amount} de energia de caçada`,
+      full_restore: `Restaura toda a vida e ${item.energyAmount || 25} de energia`,
+    }[item.effect] || "Uso único";
+  }
+
+  /* Veste, em cada encaixe, a melhor peça que está na mochila. */
+  function equipBest() {
+    let changed = 0;
+    slots.forEach((slot) => {
+      const best = state.player.inventory
+        .filter((i) => i.slot === slot && (i.faction === "any" || i.faction === state.player.faction))
+        .sort((a, b) => comparePower(b) - comparePower(a))[0];
+      const current = state.player.equipment[slot];
+      if (!best || (current && comparePower(best) <= comparePower(current))) return;
+      state.player.inventory = state.player.inventory.filter((i) => i.id !== best.id);
+      if (current) state.player.inventory.push(current);
+      state.player.equipment[slot] = best;
+      changed++;
+    });
+    if (!changed) return toast("Você já veste o melhor que tem.", "info");
+    state.metrics.equips += changed;
+    syncMissionProgress();
+    refreshView();
+    renderSidebar();
+    updateTopbar();
+    sfx("level");
+    toast(`${changed} ${changed === 1 ? "peça trocada" : "peças trocadas"} pelo que há de melhor na mochila.`, "success");
+    saveGame();
   }
 
   function refreshMerchant(force = false) {
@@ -1970,33 +2073,44 @@
     state.merchant.day = today;
     MERCHANT_TYPES.forEach((type) => generateMerchantStock(type));
   }
+  function shopQuote(def) {
+    if (shopSay) return shopSay;
+    const lines = def.lines, seed = [...`${state.merchant.day}${merchantType}`].reduce((s, ch) => s + ch.charCodeAt(0), 0);
+    return lines[seed % lines.length];
+  }
+
+  function shopCard(i) {
+    const locked = (i.level || 0) > state.player.level;
+    const price = shopPrice(i), poor = !locked && state.player.gold < price;
+    const full = Math.floor(i.price * (1 - merchantDiscount()));
+    return `<button type="button" class="item-card shop-card rarity-${i.rarity} ${locked ? "locked-level" : ""} ${i.deal ? "is-deal" : ""}" data-action="merchant-item" data-id="${i.id}" aria-label="Inspecionar ${esc(i.name)}">${i.deal ? '<span class="deal-ribbon">Oferta da noite</span>' : locked ? `<span class="lock-badge">Nv ${i.level}</span>` : i.slot ? itemCompareBadge(i) : ""}<div class="item-icon">${itemArtwork(i)}</div><h4>${esc(i.name)}</h4><p>${esc(ptLabel(i.rarity))} • ${i.slot ? slotLabels[i.slot] : `restam ${i.count}`}</p><span class="shop-price ${poor ? "poor" : ""}">${locked ? "Em breve" : `${i.deal ? `<s>${U.fmt(full)}</s>` : ""}${Icons.svg("gold")}${U.fmt(price)}`}</span></button>`;
+  }
+
+  function sellCard(i) {
+    const unit = i.value || 10;
+    return `<button type="button" class="item-card shop-card rarity-${i.rarity}" data-action="shop-sell" data-id="${i.id}" aria-label="Vender ${esc(i.name)}">${i.slot ? itemCompareBadge(i) : ""}<div class="item-icon">${itemArtwork(i)}</div><h4>${esc(i.name)}${i.upgrade ? ` +${i.upgrade}` : ""}${i.count > 1 ? ` ×${i.count}` : ""}</h4><p>${esc(ptLabel(i.rarity))} • ${i.slot ? slotLabels[i.slot] : "Consumível"}</p><span class="shop-price">${Icons.svg("gold")}Vender ${U.fmt(unit)}</span></button>`;
+  }
+
   function renderMerchant() {
     refreshMerchant();
-    const discount = merchantDiscount();
-    const stock = activeMerchantStock(merchantType);
-    dom.viewRoot.innerHTML = `<div class="view-container">${viewHeader("Mercador", "Cada lojista tem estoque próprio. Use Fragmentos (✦) para renovar todos os estoques sob demanda.", `<span class="pill">Desconto ${Math.round(discount * 100)}%</span><button type="button" class="btn btn-small btn-gold" data-action="refresh-merchant-shards" ${state.player.shards < C.crafting.merchantRefreshShards ? "disabled" : ""}>Renovar Estoque • ${C.crafting.merchantRefreshShards} ✦</button>`)}<div class="merchant-tabs">${MERCHANT_TYPES.map((t) => `<button class="tab ${merchantType === t ? "active" : ""}" data-action="merchant-type" data-type="${t}">${MERCHANT_DEFS[t].label}</button>`).join("")}</div>
-      <div class="grid grid-3"><section class="panel" style="grid-column:span 2"><div class="panel-head"><h3>${MERCHANT_DEFS[merchantType].label}</h3><span class="muted small">Gira em ${state.merchant.day}</span></div><div class="inventory-grid">${stock
-        .map(
-          (i) =>
-            `<button type="button" class="item-card rarity-${i.rarity} ${i.level > state.player.level ? "locked locked-level" : ""}" data-action="merchant-item" data-id="${i.id}" aria-label="Inspecionar ${esc(i.name)}"><div class="item-icon">${itemArtwork(i)}</div>${i.level > state.player.level ? `<span class="lock-badge">Nv ${i.level}</span>` : ""}<h4>${esc(i.name)}</h4><p>${esc(ptLabel(i.rarity))} • ${i.level > state.player.level ? `Libera no nível ${i.level}` : `${U.fmt(Math.floor(i.price * (1 - discount)))} ◈`}</p></button>`,
-        )
-        .join("")}</div></section>
-      <section class="panel"><h3>Recompra</h3><div class="list">${
-        state.merchant.buyback.length
-          ? state.merchant.buyback
-              .slice(-6)
-              .reverse()
-              .map((i) =>
-                panelListItem(
-                  i.icon,
-                  esc(i.name),
-                  `${U.fmt(Math.floor(i.value * 1.15))} ouro`,
-                  `<button class="btn btn-small btn-ghost" data-action="buyback" data-id="${i.id}">Comprar</button>`,
-                ),
-              )
-              .join("")
-          : '<p class="muted small">Itens vendidos aparecem aqui.</p>'
-      }</div><h3 style="margin-top:20px">Bolsa</h3><div class="stat-strip"><div class="stat-tile"><small>Ouro</small><b>${U.fmt(state.player.gold)}</b></div><div class="stat-tile"><small>Fragmentos</small><b>${state.player.shards}</b></div></div></section></div></div>`;
+    const def = MERCHANT_DEFS[merchantType], p = state.player, selling = shopMode === "sell";
+    const stock = activeMerchantStock(merchantType).filter((i) => (shopFilter.slot === "all" || i.slot === shopFilter.slot) && (!shopFilter.usable || (i.level || 0) <= p.level));
+    const bag = p.inventory.filter((i) => !i.locked && !i.favorite && (shopFilter.slot === "all" || i.slot === shopFilter.slot)).sort((a, b) => (a.value || 0) - (b.value || 0));
+    const list = selling ? bag : stock;
+    const slotsHere = selling ? slots : def.slots;
+    dom.viewRoot.innerHTML = `<div class="view-container">${viewHeader("Mercadores", "Seis lojistas, seis estoques. Prove a peça no seu corpo antes de pagar.", `<span class="pill">Desconto por presença ${Math.round(merchantDiscount() * 100)}%</span><button type="button" class="btn btn-small btn-gold" data-action="refresh-merchant-shards" ${p.shards < C.crafting.merchantRefreshShards ? "disabled" : ""}>Renovar estoques • ${C.crafting.merchantRefreshShards} ✦</button>`)}
+      <div class="shop-tabs" role="tablist" aria-label="Lojistas">${MERCHANT_TYPES.map((t) => `<button type="button" role="tab" aria-selected="${merchantType === t}" class="shop-tab ${merchantType === t ? "active" : ""}" data-action="merchant-type" data-type="${t}">${Icons.svg(MERCHANT_DEFS[t].icon)}<span>${MERCHANT_DEFS[t].label}</span></button>`).join("")}</div>
+      <section class="shopfront panel">
+        <aside class="shop-keeper"><div class="portrait-stage">${window.WB_RIG ? window.WB_RIG.stage(def.scene, def.mood) : ""}<span class="shop-keeper-art">${window.WB_ENEMY_ART?.npc ? window.WB_ENEMY_ART.npc(merchantType) : ""}</span></div><div class="shop-plate"><strong>${def.keeper}</strong><small>${def.role}</small></div><blockquote>${esc(shopQuote(def))}</blockquote></aside>
+        <div class="shop-counter">
+          <div class="shop-toolbar"><div class="shop-mode" role="group" aria-label="Comprar ou vender"><button type="button" class="tab ${selling ? "" : "active"}" data-action="shop-mode" data-mode="buy">Comprar</button><button type="button" class="tab ${selling ? "active" : ""}" data-action="shop-mode" data-mode="sell">Vender</button></div>
+          <label class="sr-only" for="shopSlot">Filtrar por encaixe</label><select id="shopSlot" name="shopSlot"><option value="all">Todos os encaixes</option>${slotsHere.map((s) => `<option value="${s}" ${shopFilter.slot === s ? "selected" : ""}>${slotLabels[s]}</option>`).join("")}</select>
+          ${selling ? "" : `<button type="button" class="tab ${shopFilter.usable ? "active" : ""}" data-action="shop-usable" aria-pressed="${shopFilter.usable}">Só o que posso usar</button>`}
+          <span class="muted small shop-clock">${selling ? `Mochila ${p.inventory.length}/${bagCapacity()}` : `Novo estoque em ${timeToMidnight()}`}</span></div>
+          <div class="inventory-grid shop-grid">${list.length ? list.map(selling ? sellCard : shopCard).join("") : `<p class="muted small">${selling ? "Nada para vender aqui. Itens bloqueados e favoritos ficam protegidos." : "Nada neste encaixe hoje. Volte amanhã ou renove os estoques."}</p>`}</div>
+        </div>
+      </section>
+      ${state.merchant.buyback.length ? `<section class="panel buyback-panel"><div class="panel-head"><h3>Recompra</h3><span class="muted small">Arrependeu-se? Os últimos itens vendidos ficam guardados.</span></div><div class="buyback-row">${state.merchant.buyback.slice(-6).reverse().map((i) => `<div class="buyback-item rarity-${i.rarity}"><span class="buyback-art">${itemArtwork(i)}</span><div><strong>${esc(i.name)}</strong><button type="button" class="btn btn-small btn-ghost" data-action="buyback" data-id="${i.id}">${Icons.svg("gold")}${U.fmt(Math.floor(i.value * 1.15))}</button></div></div>`).join("")}</div></section>` : ""}</div>`;
   }
 
   function hideoutStageInfo(structures, coreLevel) {
@@ -2042,14 +2156,6 @@
   }
 
   let hideoutZoneFilter = "all";
-  const HIDEOUT_ZONE_LABELS = {
-    all: "Todas",
-    wall: "Muralha",
-    gate: "Portão",
-    path: "Caminho",
-    landscape: "Paisagem",
-    sanctum: "Santuário",
-  };
 
   function hideoutHotspots(stage, lunar) {
     const house =
@@ -2108,88 +2214,115 @@
     return values[structure.bonus] || `Nível de bônus ${tier}`;
   }
 
-  function renderHideout() {
-    const structures = D.hideout[state.player.faction];
-    const filteredStructures =
-      hideoutZoneFilter === "all"
-        ? structures
-        : structures.filter((s) => s.zone === hideoutZoneFilter);
-    const coreLevel = state.hideoutCore?.level || 1;
-    const coreTier = Math.max(0, coreLevel - 1);
-    const coreCost = C.hideout.coreCost(coreLevel);
-    const totalStructureLevels = structures.reduce(
-      (sum, structure) => sum + (state.hideout[structure.id] || 1),
-      0,
-    );
-    const hideoutPower = coreLevel * 100 + totalStructureLevels * 25;
-    const scene = hideoutStageInfo(structures, coreLevel);
-    const lunar = currentLunar();
-    const zoneAvg = (zone) => {
-      const list = structures.filter((s) => s.zone === zone);
-      return list.reduce((sum, s) => sum + (state.hideout[s.id] || 1), 0);
+  /* ---------- refúgio: colheita, repouso e troféus ---------- */
+  const trophies = () => D.bosses.filter((b) => (state.bestiary[b.id]?.defeated || 0) > 0);
+  function hideoutYield() {
+    const core = (state.hideoutCore?.level || 1) - 1;
+    return {
+      gold: Math.round((14 + core * 7 + hideoutBonus("goldBonus") * 12) * (1 + state.player.level * 0.05)),
+      materials: 0.25 + core * 0.03 + hideoutBonus("lootBonus") * 0.15,
+      potions: hideoutBonus("craftBonus") * 0.08,
+      hours: 8 + hideoutBonus("storage") * 2,
     };
-    const wallLv = state.hideout[structures.find((s) => s.bonus === "wallDefense")?.id] || 1;
-    const gateLv = state.hideout[structures.find((s) => s.bonus === "arenaBonus")?.id] || 1;
-    const pathLv = state.hideout[structures.find((s) => s.bonus === "pathSpeed")?.id] || 1;
-    const landSum = zoneAvg("landscape");
-    const sanctumSum = zoneAvg("sanctum");
-    const title =
-      state.player.faction === "moonborn"
-        ? "Covil da Floresta Oculta"
-        : "Solar Antigo da Noite";
-    const coreName =
-      state.player.faction === "moonborn" ? "Coração Totêmico" : "Núcleo Hemático";
-    dom.viewRoot.innerHTML = `<div class="view-container">${viewHeader(
-      title,
-      "Explore e evolua cada ala do seu domínio clássico: Residência, Muralha, Portão, Caminho, Paisagem e Santuário Lunar.",
-      `<button type="button" class="btn btn-ghost btn-small" data-action="open-lunar">Ciclo Lunar: ${esc(lunar.name)}</button>`,
-    )}
+  }
+  function hideoutStored() {
+    const y = hideoutYield(), hours = U.clamp((Date.now() - state.yard.collectedAt) / 3600000, 0, y.hours);
+    return { hours, fill: hours / y.hours, gold: Math.floor(y.gold * hours), materials: Math.floor(y.materials * hours), potions: Math.floor(y.potions * hours) };
+  }
+  function collectHideout() {
+    const got = hideoutStored();
+    if (got.gold < 1) return toast("Ainda não há nada para recolher.", "info");
+    grantRewards({ gold: got.gold, materials: got.materials });
+    const tonic = (S?.ALCHEMY_RECIPES || []).find((r) => r.id === "tonic");
+    if (tonic) for (let i = 0; i < got.potions; i++) addItem(makePotion(tonic));
+    state.yard.collectedAt = Date.now();
+    sfx("loot");
+    toast(`Colheita do refúgio: +${U.fmt(got.gold)} ouro${got.materials ? `, +${got.materials} materiais` : ""}${got.potions ? `, +${got.potions} tônicos` : ""}.`, "success");
+    refreshView();
+    saveGame();
+  }
+  const restWait = () => Math.max(0, C.hideout.restMinutes * 60000 - (Date.now() - (state.yard.restedAt || 0)));
+  function restAtHideout() {
+    if (restWait() > 0) return;
+    state.player.health = derived().maxHealth;
+    state.yard.restedAt = Date.now();
+    sfx("level");
+    toast("Você repousa entre suas paredes. Vida totalmente restaurada.", "success");
+    updateTopbar();
+    refreshView();
+    saveGame();
+  }
+  /* Fora de combate a vida volta aos poucos; os Aposentos aceleram. */
+  function healOutsideCombat(seconds) {
+    if (!state || combat) return;
+    const max = derived().maxHealth;
+    if (state.player.health >= max) return;
+    state.player.health = Math.min(max, state.player.health + max * (0.0012 + hideoutBonus("healthRegen") * 0.0006) * seconds);
+  }
+  function tickHideout() {
+    if (currentView !== "hideout") return;
+    const now = hideoutStored(), wait = restWait(), rest = $("#restBtn");
+    const set = (id, value) => { const el = $(id); if (el && el.textContent !== value) el.textContent = value; };
+    set("#yardGold", U.fmt(now.gold)); set("#yardMaterials", String(now.materials)); set("#yardPotions", String(now.potions));
+    const bar = $("#yardFill"); if (bar) bar.style.width = `${Math.round(now.fill * 100)}%`;
+    if (rest) { rest.disabled = wait > 0; const label = wait > 0 ? `Pronto em ${Math.ceil(wait / 60000)} min` : "Repousar"; if (rest.textContent !== label) rest.textContent = label; }
+  }
+
+  function renderHideout() {
+    const p = state.player, structures = D.hideout[p.faction];
+    const shown = hideoutZoneFilter === "all" ? structures : structures.filter((s) => s.zone === hideoutZoneFilter);
+    const levelOf = (s) => state.hideout[s?.id] || 1;
+    const coreLevel = state.hideoutCore?.level || 1, coreTier = coreLevel - 1, coreCost = C.hideout.coreCost(coreLevel);
+    const built = structures.reduce((sum, s) => sum + levelOf(s), 0);
+    const power = coreLevel * 100 + built * 25;
+    const scene = hideoutStageInfo(structures, coreLevel), lunar = currentLunar();
+    const zoneSum = (zone) => structures.filter((s) => s.zone === zone).reduce((sum, s) => sum + levelOf(s), 0);
+    const byBonus = (bonus) => levelOf(structures.find((s) => s.bonus === bonus));
+    const wall = byBonus("wallDefense"), gate = byBonus("arenaBonus"), path = byBonus("pathSpeed");
+    const moon = p.faction === "moonborn";
+    const stored = hideoutStored(), rate = hideoutYield(), won = trophies(), wait = restWait();
+    const coreMax = coreLevel >= C.hideout.maxCoreLevel;
+    const blueprint = (zone, label, title, detail) => `<button type="button" class="blueprint-pill ${hideoutZoneFilter === zone ? "active" : ""}" data-action="hideout-focus" data-zone="${zone}"><small>${label}</small><strong>${title}</strong><span>${detail}</span></button>`;
+    dom.viewRoot.innerHTML = `<div class="view-container">${viewHeader(moon ? "Covil da Floresta Oculta" : "Solar Antigo da Noite", "Seu domínio trabalha enquanto você caça. Recolha, descanse e faça cada ala crescer.", `<button type="button" class="btn btn-ghost btn-small" data-action="open-lunar">Ciclo Lunar: ${esc(lunar.name)}</button>`)}
       <section class="hideout-main panel">
-        <div class="hideout-main-visual" style="background-image:url('${scene.image}');--lunar-glow:${lunar.color}55">
+        <div class="hideout-main-visual" style="--lunar-glow:${lunar.color}55">
+          <div class="hideout-canvas" style="background-image:url('${scene.image}')"><div class="hideout-hero" aria-hidden="true">${characterSVG(p, "battle")}</div>${hideoutHotspots(scene.stage, lunar)}</div>
           <div class="hideout-main-vignette"></div>
           <div class="hideout-lantern-glow" aria-hidden="true"></div>
           <div class="hideout-atmosphere" aria-hidden="true"><div class="hideout-mist"></div><div class="hideout-sparks"></div></div>
-          ${hideoutHotspots(scene.stage, lunar)}
           <div class="hideout-main-copy">
-            <span class="eyebrow">ESCONDERIJO PRINCIPAL • ESTÁGIO ${scene.stage}/6</span>
+            <span class="eyebrow">ESTÁGIO ${scene.stage} DE 6</span>
             <h2>${scene.title}</h2>
-            <p>${scene.stage >= 6 ? "Seu domínio atingiu o auge arquitetônico." : `Faltam ${scene.upgradesToNext} pontos de construção para o próximo visual.`}</p>
+            <p>${scene.stage >= 6 ? "Seu domínio atingiu o auge arquitetônico." : `Faltam ${scene.upgradesToNext} melhorias para a próxima fachada.`}</p>
           </div>
           <div class="hideout-main-stats">
-            <div><small>Poder</small><b>${U.fmt(hideoutPower)}</b></div>
-            <div><small>Progresso</small><b>${Math.round(scene.totalProgress * 100)}%</b></div>
-            <div><small>Estágio</small><b>${scene.stage}/6</b></div>
+            <div><small>Poder</small><b>${U.fmt(power)}</b></div>
+            <div><small>Construído</small><b>${Math.round(scene.totalProgress * 100)}%</b></div>
           </div>
           <div class="hideout-main-progress"><span style="width:${Math.max(4, Math.round(scene.stageProgress * 100))}%"></span></div>
         </div>
-        <div class="hideout-blueprint-strip" aria-label="Resumo arquitetônico do esconderijo">
-          <button type="button" class="blueprint-pill" data-action="hideout-focus" data-zone="core"><small>Residência</small><strong>Núcleo Nv. ${coreLevel}</strong><span>+${coreTier * 2}% Vida/Dano</span></button>
-          <button type="button" class="blueprint-pill ${hideoutZoneFilter === "wall" ? "active" : ""}" data-action="hideout-focus" data-zone="wall"><small>Muralha</small><strong>Muro Nv. ${wallLv}/5</strong><span>+${(wallLv - 1) * 4}% Armadura</span></button>
-          <button type="button" class="blueprint-pill ${hideoutZoneFilter === "gate" ? "active" : ""}" data-action="hideout-focus" data-zone="gate"><small>Portão</small><strong>Portão Nv. ${gateLv}/5</strong><span>+${(gateLv - 1) * 2}% Evasão</span></button>
-          <button type="button" class="blueprint-pill ${hideoutZoneFilter === "path" ? "active" : ""}" data-action="hideout-focus" data-zone="path"><small>Caminho</small><strong>Trilha Nv. ${pathLv}/5</strong><span>+${(pathLv - 1) * 6}% Energia</span></button>
-          <button type="button" class="blueprint-pill ${hideoutZoneFilter === "landscape" ? "active" : ""}" data-action="hideout-focus" data-zone="landscape"><small>Paisagem</small><strong>Terreno ${landSum}/20</strong><span>Mochila &amp; Saque</span></button>
-          <button type="button" class="blueprint-pill ${hideoutZoneFilter === "sanctum" ? "active" : ""}" data-action="hideout-focus" data-zone="sanctum"><small>Santuário</small><strong>Arcano ${sanctumSum}/10</strong><span>${esc(lunar.name)}</span></button>
-        </div>
+        <div class="hideout-timeline" aria-label="Evolução da fachada">${HIDEOUT_STAGE_NAMES.map((name, i) => `<div class="timeline-step ${i + 1 === scene.stage ? "current" : i + 1 < scene.stage ? "done" : "ahead"}"><span style="background-image:url('assets/hideout/thumb-${i + 1}.webp')">${i + 1 > scene.stage ? Icons.svg("lock") : ""}</span><small>${name}</small></div>`).join("")}</div>
       </section>
-      <section id="hideoutCorePanel" class="hideout-core panel"><div class="hideout-core-icon">${Icons.svg(state.player.faction)}</div><div class="hideout-core-copy"><span class="eyebrow">RESIDÊNCIA • NÚCLEO DO ESCONDERIJO</span><h3>${coreName} • Nível ${coreLevel}/${C.hideout.maxCoreLevel}</h3><p>O núcleo fortalece todos os combates: <strong>+${coreTier * 2}% de vida</strong>, <strong>+${(coreTier * 1.5).toFixed(1)}% de dano</strong> e <strong>+${(coreTier * 1.5).toFixed(1)}% de armadura</strong>.</p><div class="progress"><span style="width:${(coreLevel / C.hideout.maxCoreLevel) * 100}%"></span></div></div><div class="hideout-core-actions"><span class="pill">Poder ${U.fmt(hideoutPower)}</span><button class="btn btn-gold" data-action="upgrade-hideout-core" ${coreLevel >= C.hideout.maxCoreLevel || state.player.gold < coreCost ? "disabled" : ""}>${coreLevel >= C.hideout.maxCoreLevel ? "Nível máximo" : `Melhorar • ${U.fmt(coreCost)} ouro`}</button></div></section>
-      <div class="hideout-filter-bar"><div class="hideout-filter-tabs">${["all", "wall", "gate", "path", "landscape", "sanctum"]
-        .map((z) => {
-          const count = z === "all" ? structures.length : structures.filter((s) => s.zone === z).length;
-          return `<button type="button" class="tab ${hideoutZoneFilter === z ? "active" : ""}" data-action="hideout-zone" data-zone="${z}">${HIDEOUT_ZONE_LABELS[z]} (${count})</button>`;
+      <section class="yard-grid">
+        <article class="panel yard-card"><header><h3>Colheita</h3><span class="muted small">Guarda até ${rate.hours} h</span></header><div class="yard-numbers"><div>${Icons.svg("gold")}<b id="yardGold">${U.fmt(stored.gold)}</b><small>${U.fmt(rate.gold)} por hora</small></div><div>${Icons.svg("gem")}<b id="yardMaterials">${stored.materials}</b><small>materiais</small></div><div>${Icons.svg("potion")}<b id="yardPotions">${stored.potions}</b><small>${rate.potions ? "tônicos" : `abre com ${moon ? "Abrigo Herbal" : "Adega de Sangue"}`}</small></div></div><div class="progress"><span id="yardFill" style="width:${Math.round(stored.fill * 100)}%"></span></div><button type="button" class="btn btn-gold" data-action="hideout-collect">Recolher</button></article>
+        <article class="panel yard-card"><header><h3>Repouso</h3><span class="muted small">Vida ${Math.ceil(p.health)}/${derived().maxHealth}</span></header><p class="muted">Fora de combate sua vida já volta sozinha. O repouso restaura tudo de uma vez, a cada ${C.hideout.restMinutes} minutos.</p><button type="button" id="restBtn" class="btn btn-primary" data-action="hideout-rest" ${wait > 0 ? "disabled" : ""}>${wait > 0 ? `Pronto em ${Math.ceil(wait / 60000)} min` : "Repousar"}</button></article>
+        <article class="panel yard-card trophy-card"><header><h3>Galeria de troféus</h3><span class="muted small">${won.length}/10 • +${won.length}% de ouro em vitórias</span></header><div class="trophy-wall">${D.bosses.map((b) => { const has = won.includes(b); return `<div class="trophy ${has ? "" : "empty"}" title="${has ? esc(b.name) : "Chefe ainda não derrotado"}">${window.WB_ENEMY_ART ? window.WB_ENEMY_ART.render({ ...b, boss: true }, {}) : ""}</div>`; }).join("")}</div></article>
+      </section>
+      <section id="hideoutCorePanel" class="hideout-core panel"><div class="hideout-core-icon">${Icons.svg(p.faction)}</div><div class="hideout-core-copy"><span class="eyebrow">RESIDÊNCIA</span><h3>${moon ? "Coração Totêmico" : "Núcleo Hemático"} • Nível ${coreLevel}/${C.hideout.maxCoreLevel}</h3><p>Fortalece todos os combates: <strong>+${coreTier * 2}% de vida</strong>, <strong>+${(coreTier * 1.5).toFixed(1).replace(".", ",")}% de dano</strong> e <strong>+${(coreTier * 1.5).toFixed(1).replace(".", ",")}% de armadura</strong>.</p><div class="progress"><span style="width:${(coreLevel / C.hideout.maxCoreLevel) * 100}%"></span></div></div><div class="hideout-core-actions"><button class="btn btn-gold" data-action="upgrade-hideout-core" ${coreMax || p.gold < coreCost ? "disabled" : ""}>${coreMax ? "Nível máximo" : `Melhorar • ${U.fmt(coreCost)} ouro`}</button></div></section>
+      <div class="hideout-blueprint-strip" aria-label="Alas do refúgio">
+        ${blueprint("all", "Domínio", `${built}/${structures.length * C.hideout.maxStructureLevel} níveis`, "Todas as alas")}
+        ${blueprint("wall", "Muralha", `Muro nível ${wall}`, `+${(wall - 1) * 4}% armadura`)}
+        ${blueprint("gate", "Portão", `Portão nível ${gate}`, `+${(gate - 1) * 2}% evasão`)}
+        ${blueprint("path", "Caminho", `Trilha nível ${path}`, `+${(path - 1) * 6}% energia`)}
+        ${blueprint("landscape", "Paisagem", `Terreno ${zoneSum("landscape")}/20`, "Mochila e saque")}
+        ${blueprint("sanctum", "Santuário", `Arcano ${zoneSum("sanctum")}/10`, esc(lunar.name))}
+      </div>
+      <section id="hideoutStructuresPanel" class="hideout-structures"><div class="structure-grid">${shown
+        .map((s) => {
+          const level = levelOf(s), max = level >= C.hideout.maxStructureLevel, cost = C.hideout.cost(level);
+          return `<article class="structure-node ${max ? "is-max" : ""}"><div class="structure-picture">${window.WB_STRUCTURE_ART ? window.WB_STRUCTURE_ART.scene(s.bonus, level, p.faction) : ""}<span class="structure-badge">Nível ${level}</span></div><h4>${esc(s.name)}</h4><p>${esc(s.description)}</p><div class="structure-pips" aria-hidden="true">${Array.from({ length: C.hideout.maxStructureLevel }, (_, i) => `<i class="${i < level ? "on" : ""}"></i>`).join("")}</div><div class="structure-effect"><small>AGORA</small><strong>${hideoutEffectText(s, level)}</strong>${max ? "" : `<small>PRÓXIMO</small><span>${hideoutEffectText(s, level + 1)}</span>`}</div><button class="btn btn-small ${max ? "btn-ghost" : "btn-primary"}" data-action="upgrade-hideout" data-id="${s.id}" ${max || p.gold < cost ? "disabled" : ""}>${max ? "Concluída" : `Melhorar • ${U.fmt(cost)} ouro`}</button></article>`;
         })
-        .join("")}</div><span class="muted small">Clique diretamente na Residência, Muralha, Portão, Caminho, Paisagem ou Lua acima</span></div>
-      <section id="hideoutStructuresPanel" class="hideout-structures"><div class="structure-grid">${filteredStructures
-        .map((structure) => {
-          const level = state.hideout[structure.id] || 1;
-          const cost = C.hideout.cost(level);
-          const nextText =
-            level < C.hideout.maxStructureLevel
-              ? hideoutEffectText(structure, level + 1)
-              : "Estrutura concluída";
-          return `<article class="structure-node"><div class="structure-topline"><div class="icon">${iconSvg(structure.icon)}</div><div><span class="structure-level">NÍVEL ${level}<span class="structure-zone-tag">${HIDEOUT_ZONE_LABELS[structure.zone] || "Domínio"}</span></span><h4>${esc(structure.name)}</h4></div></div><p>${esc(structure.description)}</p><div class="structure-meter"><span style="width:${Math.round((level / C.hideout.maxStructureLevel) * 100)}%"></span></div><div class="structure-effect"><small>ATUAL</small><strong>${hideoutEffectText(structure, level)}</strong></div><div class="structure-next"><small>PRÓXIMO</small><span>${nextText}</span></div><footer><span>Nv. ${level}/${C.hideout.maxStructureLevel}</span><button class="btn btn-small btn-primary" data-action="upgrade-hideout" data-id="${structure.id}" ${level >= C.hideout.maxStructureLevel || state.player.gold < cost ? "disabled" : ""}>${level >= C.hideout.maxStructureLevel ? "Máximo" : `${U.fmt(cost)} ouro`}</button></footer></article>`;
-        })
-        .join("")}</div></section>
-      <section class="panel" style="margin-top:14px"><div class="panel-head"><h3>Resumo do esconderijo</h3><span class="pill">${scene.title}</span></div><div class="derived-grid"><div class="derived"><small>Nível do núcleo</small><b>${coreLevel}</b></div><div class="derived"><small>Níveis construídos</small><b>${totalStructureLevels}/${structures.length * C.hideout.maxStructureLevel}</b></div><div class="derived"><small>Poder total</small><b>${U.fmt(hideoutPower)}</b></div><div class="derived"><small>Próximo custo do núcleo</small><b>${coreLevel >= C.hideout.maxCoreLevel ? "MAX" : `${U.fmt(coreCost)} ouro`}</b></div></div></section></div>`;
+        .join("")}</div></section></div>`;
   }
 
   function syncClanDaily() {
@@ -2238,11 +2371,7 @@
   }
 
   function bestiaryArtwork(e) {
-    if (window.WB_ENEMY_ART && !window.WB_ENEMY_ART.shouldUseFactionPreset(e, {})) {
-      return window.WB_ENEMY_ART.render(e, {});
-    }
-    const faction = e.type === "rival vampire" ? "bloodbound" : "moonborn";
-    return characterSVG({ name: e.name, faction, appearance: Art.defaultAppearance(faction) }, "battle");
+    return window.WB_ENEMY_ART ? window.WB_ENEMY_ART.render(e, {}) : "";
   }
 
   function renderBestiary() {
@@ -2264,7 +2393,7 @@
       <section class="bestiary-grid">${all
         .map((e) => {
           const known = (state.bestiary[e.id]?.defeated || 0) > 0;
-          return `<article class="bestiary-card ${known ? "" : "unknown"} ${e.boss ? "is-boss" : ""}" data-action="bestiary-detail" data-id="${e.id}"><div class="beast-art">${bestiaryArtwork(e)}</div><h4>${known ? esc(e.name) : e.boss ? "Chefe desconhecido" : "Entidade desconhecida"}</h4><p>${known ? `${U.title(e.type)} • ${D.regions[e.region]?.name || "A Fenda Ancestral"} • Derrotados ${state.bestiary[e.id].defeated}` : "Derrote esta criatura para revelar seu registro."}</p></article>`;
+          return `<article class="bestiary-card ${known ? "" : "unknown"} ${e.boss ? "is-boss" : ""}" data-action="bestiary-detail" data-id="${e.id}"><div class="beast-art">${bestiaryArtwork(e)}</div><h4>${known ? esc(e.name) : e.boss ? "Chefe desconhecido" : "Entidade desconhecida"}</h4><p>${known ? `${U.title(D.enemyTypeLabels[e.type] || e.type)} • ${D.regions[e.region]?.name || "A Fenda Ancestral"} • Derrotados ${state.bestiary[e.id].defeated}` : "Derrote esta criatura para revelar seu registro."}</p></article>`;
         })
         .join("")}</section></div>`;
   }
@@ -2394,14 +2523,14 @@
           from: "The Bellkeeper",
           icon: "♩",
           subject: "The first bell",
-          body: "You heard it too. Come to Blackthorn before the rain forgets your scent.",
+          body: "Você também ouviu. Venha a Blackthorn antes que a chuva esqueça o seu cheiro.",
           date: Date.now(),
         },
         {
           from: "Faction Quartermaster",
           icon: D.factions[state.player.faction].emblem,
           subject: "Your bloodline kit",
-          body: "The first weapon is not a gift. It is a promise that you will return it sharpened.",
+          body: "A primeira arma não é um presente. É a promessa de que você a devolverá afiada.",
           date: Date.now() - 3600000,
         },
       ];
@@ -2439,8 +2568,17 @@
       return;
     }
     if (e.target.id === "inventorySearch") {
+      /* A tela é redesenhada a cada letra: devolve o foco e o cursor ao campo. */
+      const caret = e.target.selectionStart;
       inventoryFilter.search = e.target.value;
-      renderInventory();
+      refreshView();
+      const field = $("#inventorySearch");
+      field?.focus({ preventScroll: true });
+      field?.setSelectionRange(caret, caret);
+    }
+    if (e.target.id === "shopSlot") {
+      shopFilter.slot = e.target.value;
+      refreshView();
     }
     if (e.target.id === "inventoryRarity") {
       inventoryFilter.rarity = e.target.value;
@@ -2621,8 +2759,24 @@
     }
     if (a === "merchant-type") {
       merchantType = el.dataset.type;
-      return renderMerchant();
+      shopSay = "";
+      if (!MERCHANT_DEFS[merchantType].slots.includes(shopFilter.slot)) shopFilter.slot = "all";
+      return refreshView();
     }
+    if (a === "shop-mode") {
+      shopMode = el.dataset.mode;
+      shopFilter.slot = "all";
+      return refreshView();
+    }
+    if (a === "shop-usable") {
+      shopFilter.usable = !shopFilter.usable;
+      return refreshView();
+    }
+    if (a === "shop-sell") return sellItem(el.dataset.id, true);
+    if (a === "equip-best") return equipBest();
+    if (a === "claim-daily-task") return claimDailyTask(el.dataset.id);
+    if (a === "hideout-collect") return collectHideout();
+    if (a === "hideout-rest") return restAtHideout();
     if (a === "merchant-item") return openMerchantItem(el.dataset.id);
     if (a === "buyback") return buybackItem(el.dataset.id);
     if (a === "hideout-focus") {
@@ -2636,10 +2790,9 @@
           panel.classList.add("is-spotlight");
           setTimeout(() => panel.classList.remove("is-spotlight"), 1900);
         }
-        toast("Residência e Núcleo em foco.", "info");
-      } else if (["wall", "gate", "path", "landscape", "sanctum"].includes(zone)) {
+      } else if (["all", "wall", "gate", "path", "landscape", "sanctum"].includes(zone)) {
         hideoutZoneFilter = zone;
-        renderHideout();
+        refreshView();
         const panel = $("#hideoutStructuresPanel");
         if (panel) {
           panel.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2648,7 +2801,6 @@
           panel.classList.add("is-spotlight");
           setTimeout(() => panel.classList.remove("is-spotlight"), 1900);
         }
-        toast(`Ala de ${HIDEOUT_ZONE_LABELS[zone] || zone} em foco.`, "info");
       }
       return;
     }
@@ -2701,13 +2853,13 @@
       renderCharacter();
       renderSidebar();
       sfx("level");
-      toast(`${U.title(attr)} increased by ${amount}.`, "success");
+      toast(`${ptLabel(attr)} +${amount}.`, "success");
       saveGame();
     };
     if (cost >= 1000)
       openModal({
         title: "Confirm Training",
-        body: `<p>Spend <strong>${U.fmt(cost)} gold</strong> to increase <strong>${U.title(attr)}</strong> by ${amount}?</p>`,
+        body: `<p>Gastar <strong>${U.fmt(cost)} de ouro</strong> para aumentar <strong>${ptLabel(attr)}</strong> em ${amount}?</p>`,
         actions: [
           { label: "Cancelar", class: "btn-ghost", action: "close" },
           {
@@ -2737,9 +2889,12 @@
       return toast("Not enough Hunt Energy.", "error");
     const region = D.regions[selectedRegion];
     if (state.player.level < region.level)
-      return toast("This region is still locked.", "error");
+      return toast("Esta região ainda está bloqueada.", "error");
+    /* O relógio só recomeça se a energia estava cheia; senão o tempo já contado se perderia. */
+    if (state.player.energy >= state.player.maxEnergy) state.player.lastEnergyAt = Date.now();
     state.player.energy -= cost;
-    state.player.lastEnergyAt = Date.now();
+    if (!state.visitedRegions.includes(region.id)) state.visitedRegions.push(region.id);
+    state.metrics.regions = state.visitedRegions.length;
     updateMetricMissions("hunts", 1);
     updateTopbar();
     const secretChance =
@@ -2773,7 +2928,7 @@
     const artHtml = window.WB_WORLD_MAP
       ? window.WB_WORLD_MAP.eventArtwork(event, region)
       : `<div class="event-icon">${iconSvg(event.icon)}</div>`;
-    dom.eventOverlay.innerHTML = `<div class="event-shell glass-panel"><div class="event-art" style="--event-a:${region.colors[0]};--event-b:${region.colors[1]}">${artHtml}</div><div class="event-content"><span class="eyebrow">EVENTO DE CAÇADA • ${esc(region.name.toUpperCase())}</span><h2>${esc(event.title)}</h2><p>${esc(event.description)}</p><div class="event-choices">${event.choices.map((c, i) => `<button class="event-choice" data-action="event-choice" data-index="${i}"><strong>${esc(c.text)}</strong><small>${esc(c.hint)}</small></button>`).join("")}</div></div></div>`;
+    dom.eventOverlay.innerHTML = `<div class="event-shell glass-panel"><div class="event-art" style="--event-a:${region.colors[0]};--event-b:${region.colors[1]}">${artHtml}</div><div class="event-content"><span class="eyebrow">EVENTO DE CAÇADA • ${esc(region.name.toUpperCase())}</span><h2>${esc(event.title)}</h2><p>${esc(event.description)}</p><div class="event-choices">${event.choices.map((c, i) => { const block = eventChoiceBlock(c.effects); return `<button class="event-choice" data-action="event-choice" data-index="${i}" ${block ? "disabled" : ""}><strong>${esc(c.text)}</strong><small>${esc(block || c.hint)}</small></button>`; }).join("")}</div></div></div>`;
   }
   function closeEvent() {
     dom.eventOverlay.classList.remove("active");
@@ -2806,9 +2961,18 @@
         );
       else if (k === "resource")
         state.player.resource = U.clamp(state.player.resource + v, 0, 100);
+      else if (k === "xp") addXp(v);
+      else if (k === "gold") state.player.gold = Math.max(0, state.player.gold + v);
       else if (k in state.player) state.player[k] += v;
     });
     updateTopbar();
+  }
+  /* Escolhas que custam ouro ou recurso só ficam livres para quem pode pagar. */
+  function eventChoiceBlock(effects) {
+    if (effects.gold < 0 && state.player.gold < -effects.gold) return `Requer ${-effects.gold} de ouro`;
+    if (effects.resource < 0 && state.player.resource < -effects.resource)
+      return `Requer ${-effects.resource} de ${ptLabel(D.factions[state.player.faction].resource)}`;
+    return "";
   }
   function finishNonCombatHunt(context) {
     const gold = Math.floor((25 + selectedRegion * 12) * context.rewardMult),
@@ -2943,6 +3107,7 @@
       revealedResistances: new Set(),
       speed: state.settings.combatSpeed || 1,
       ended: false,
+      waiting: true,
       canFlee: !enemy.boss,
       turnOrder: [],
       lastAction: null,
@@ -3011,7 +3176,7 @@
     const abilities = state.player.equippedAbilities
       .map((id) => D.abilities.find((a) => a.id === id))
       .filter(Boolean);
-    return `<button class="ability-btn" data-combat="action" data-action-id="basic"><strong>${Icons.svg("sword")}Ataque básico</strong><small>Golpe confiável • sem custo</small></button><button class="ability-btn" data-combat="action" data-action-id="heavy"><strong>${Icons.svg("heavy")}Ataque pesado</strong><small>Dano alto • precisão reduzida</small></button><button class="ability-btn" data-combat="action" data-action-id="defend"><strong>${Icons.svg("shield")}Postura defensiva</strong><small>Armadura e bloqueio até o próximo turno</small></button><button class="ability-btn" data-combat="action" data-action-id="faction"><strong>${Icons.svg(state.player.faction)}${p.resource >= 100 ? ptLabel(f.form) : "Poder da facção"}</strong><small>${p.resource >= 100 ? "Transforme-se com o recurso no máximo" : "Obtenha poder tático da linhagem"}</small></button>${abilities.map((a) => `<button class="ability-btn" data-combat="action" data-action-id="ability:${a.id}" ${p.resource < a.cost || p.cooldowns[a.id] > 0 ? "disabled" : ""}><strong>${iconSvg(a.icon)}${esc(a.name)}</strong><small>${a.cost} ${ptLabel(f.resource)} • ${p.cooldowns[a.id] ? `REC ${p.cooldowns[a.id]}` : a.description}</small></button>`).join("")}<button class="ability-btn" data-combat="item"><strong>${Icons.svg("potion")}Item</strong><small>Use um consumível restaurador</small></button><button class="ability-btn" data-combat="flee" ${combat.canFlee ? "" : "disabled"}><strong>${Icons.svg("retreat")}Recuar</strong><small>${combat.canFlee ? "Tentar escapar" : "Não é possível fugir deste encontro"}</small></button>`;
+    return `<button class="ability-btn" data-combat="action" data-action-id="basic"><strong>${Icons.svg("sword")}Ataque básico</strong><small>Golpe confiável • sem custo</small></button><button class="ability-btn" data-combat="action" data-action-id="heavy"><strong>${Icons.svg("heavy")}Ataque pesado</strong><small>Dano alto • precisão reduzida</small></button><button class="ability-btn" data-combat="action" data-action-id="defend"><strong>${Icons.svg("shield")}Postura defensiva</strong><small>Mais armadura e bloqueio</small></button><button class="ability-btn" data-combat="action" data-action-id="faction"><strong>${Icons.svg(state.player.faction)}${p.resource >= 100 ? ptLabel(f.form) : "Poder da facção"}</strong><small>${p.resource >= 100 ? "Transforme-se agora" : state.player.faction === "moonborn" ? "Fúria e ganho de recurso" : "Cura e marca o inimigo"}</small></button>${abilities.map((a) => `<button class="ability-btn" data-combat="action" data-action-id="ability:${a.id}" ${p.resource < a.cost || p.cooldowns[a.id] > 0 ? "disabled" : ""}><strong>${iconSvg(a.icon)}${esc(a.name)}</strong><small>${a.cost} ${ptLabel(f.resource)} • ${p.cooldowns[a.id] ? `REC ${p.cooldowns[a.id]}` : a.description}</small></button>`).join("")}<button class="ability-btn" data-combat="item"><strong>${Icons.svg("potion")}Item</strong><small>Usar uma poção</small></button><button class="ability-btn" data-combat="flee" ${combat.canFlee ? "" : "disabled"}><strong>${Icons.svg("retreat")}Recuar</strong><small>${combat.canFlee ? "Tentar escapar" : "Chefes não deixam fugir"}</small></button>`;
   }
 
   function syncFighterAuras() {
@@ -3148,33 +3313,25 @@
     <div class="combat-bottom"><div><div id="combatTurnOrder" class="turn-order">Turno ${combat.turn} • ${combat.lastAction || "Determinando iniciativa"}</div><div id="combatAbilityBar" class="ability-bar" style="margin-top:8px">${buildAbilityButtonsHTML()}</div></div><div id="combatLog" class="combat-log">${combat.log.join("<br>")}</div></div></div>`;
     combat.mounted = true;
     syncFighterAuras();
-    requestAnimationFrame(() => {
-      cleanBattlePortraitBackground($("#fighterPlayer"));
-      if (e.visual) cleanBattlePortraitBackground($("#fighterEnemy"));
-    });
   }
   function enemySVG(e) {
     if (e.visual) return characterSVG(e.visual, "battle");
-    if (window.WB_ENEMY_ART) {
-      return window.WB_ENEMY_ART.render(e.sourceData || e, combat?.context || {});
-    }
-    const color = e.boss
-      ? "#b02a46"
-      : e.behavior === "poison"
-        ? "#5d8c63"
-        : e.behavior === "burn"
-          ? "#bf633d"
-          : "#6c7187";
-    return `<svg viewBox="0 0 300 500"><defs><radialGradient id="eg"><stop stop-color="${color}" stop-opacity=".42"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><circle cx="150" cy="190" r="140" fill="url(#eg)"/><path d="M109 75l-26-50 50 31m58 19 26-50-50 31" fill="#1b1b22"/><path d="M97 80q53-38 106 0l10 80q-15 70-63 73-48-3-63-73z" fill="#30313a" stroke="${color}" stroke-width="5"/><path d="M113 132h32m12 0h31" stroke="#ffcf73" stroke-width="8"/><path d="M122 185l18 23 10-20 10 20 18-23" fill="#e4ded0"/><path d="M92 211q58-31 116 0l29 166-87 61-87-61z" fill="#24252d" stroke="${color}" stroke-width="5"/><path d="M92 230Q48 264 42 361l42 19 50-130m74-20q44 34 50 131l-42 19-50-130" fill="#30313a" stroke="#16171c" stroke-width="5"/><path d="M108 404l-25 81h54l13-58 13 58h54l-25-81" fill="#191a20"/>${e.boss ? `<circle cx="150" cy="285" r="35" fill="none" stroke="#d4a24e" stroke-width="7"/><path d="M150 245v80m-40-40h80" stroke="#d4a24e" stroke-width="5"/>` : ""}</svg>`;
+    return window.WB_ENEMY_ART ? window.WB_ENEMY_ART.render(e.sourceData || e, combat?.context || {}) : "";
   }
 
+  /* Centro do lutador na arena, em % da largura: efeitos e números acompanham o layout. */
+  function fighterCenter(side) {
+    const field = $(".battlefield", dom.combatOverlay), body = $(side === "player" ? "#fighterPlayer" : "#fighterEnemy", dom.combatOverlay);
+    if (!field || !body) return side === "player" ? "38%" : "62%";
+    return `${((body.offsetLeft + body.offsetWidth / 2) / Math.max(1, field.clientWidth)) * 100}%`;
+  }
   function spawnCombatVfx(side, type) {
     if (state.settings.skipAnimations || state.settings.reducedMotion) return;
     const layer = $("#battleVfx", dom.combatOverlay);
     if (!layer) return;
     const node = document.createElement("div");
     node.className = `vfx-node vfx-${type}`;
-    node.style.left = side === "player" ? "26%" : "74%";
+    node.style.left = fighterCenter(side);
     node.style.top = "54%";
     const svgs = {
       "slash-moon": `<svg viewBox="0 0 200 200"><g fill="none" stroke-linecap="round"><path d="M26 164Q98 92 174 30" stroke="#c8e2ff" stroke-width="10"/><path d="M44 176Q112 108 182 52" stroke="#5f96e8" stroke-width="7" opacity=".85"/><path d="M18 142Q86 78 156 20" stroke="#eef6ff" stroke-width="5" opacity=".8"/></g></svg>`,
@@ -3274,12 +3431,13 @@
   function advanceAction() {
     if (!combat || combat.ended) return;
     if (combat.actionIndex >= combat.turnOrder.length) {
-      combat.player.defending = false;
-      combat.enemy.defending = false;
       setTimeout(combatStartTurn, delay(420));
       return;
     }
     const actor = combat.turnOrder[combat.actionIndex++];
+    combat.actor = actor;
+    /* A guarda vale até a próxima ação de quem defendeu, mesmo se o rival agir antes. */
+    combat[actor].defending = false;
     if (actor === "player") {
       if (hasStatus(combat.player, "stunned")) {
         removeOneTurn(combat.player, "stunned");
@@ -3303,7 +3461,7 @@
     const p = combat.player;
     if (
       p.health / p.maxHealth < 0.3 &&
-      state.player.inventory.some((i) => i.type === "consumable" && i.count > 0)
+      state.player.inventory.some((i) => i.type === "consumable" && i.count > 0 && i.effect !== "energy")
     )
       useCombatItem();
     else if (p.resource >= 100) playerAction("faction");
@@ -3378,10 +3536,9 @@
             status: "bleeding",
           },
           "player",
-          true,
         );
       else {
-        const result = performAttack(
+        performAttack(
           p,
           e,
           {
@@ -3391,7 +3548,6 @@
             status: "bleeding",
           },
           "player",
-          true,
         );
         healCombat(p, Math.floor(p.maxHealth * 0.18));
       }
@@ -3531,11 +3687,12 @@
       );
     }
   }
-  function performAttack(attacker, target, move, side, skipFinish = false) {
+  function performAttack(attacker, target, move, side) {
     const hit = U.clamp(
       attacker.accuracy +
         (move.accuracy || 0) -
-        target.evasion +
+        target.evasion -
+        (hasStatus(target, "concealed") ? 0.18 : 0) +
         (hasStatus(target, "marked") ? 0.08 : 0) -
         (hasStatus(attacker, "frightened") ? 0.12 : 0),
       C.combat.hitFloor,
@@ -3648,13 +3805,12 @@
       }
       renderCombat();
       if (checkCombatEnd()) return;
-      if (!skipFinish) finishAction();
-      else finishAction();
+      finishAction();
     }, delay(260));
   }
   function finishAction() {
     if (!combat || combat.ended) return;
-    if (combat.player.transformed > 0) combat.player.transformed--;
+    if (combat.actor === "player" && combat.player.transformed > 0) combat.player.transformed--;
     setTimeout(() => {
       combat.waiting = false;
       advanceAction();
@@ -3717,7 +3873,7 @@
     );
   }
   function healCombat(c, amount) {
-    const actual = Math.min(amount, c.maxHealth - c.health);
+    const actual = Math.min(Math.round(amount * (hasStatus(c, "cursed") ? 0.5 : 1)), c.maxHealth - c.health);
     c.health += actual;
     if (actual > 0) {
       const side = c.id === "player" ? "player" : "enemy";
@@ -3750,7 +3906,7 @@
             : crit
               ? `CRÍTICO! -${amount}`
               : `${blocked ? "BLOQUEADO " : ""}-${amount}`;
-    n.style.left = side === "player" ? "26%" : "74%";
+    n.style.left = fighterCenter(side);
     n.style.top = `${U.rand(34, 54)}%`;
     field.appendChild(n);
     setTimeout(() => n.remove(), 960);
@@ -3794,6 +3950,7 @@
     finishAction();
   }
   function attemptFlee() {
+    combat.waiting = true;
     const chance = U.clamp(
       C.combat.fleeBase +
         (combat.player.initiative - combat.enemy.initiative) * 0.006,
@@ -3805,7 +3962,6 @@
       setTimeout(() => endCombat(false, true), delay(450));
     } else {
       logCombat("Fuga falhou.");
-      combat.waiting = true;
       finishAction();
     }
   }
@@ -3852,6 +4008,7 @@
           diff *
           arenaRewardMult *
           (1 + hideoutBonus("goldBonus") * 0.04) *
+          (1 + trophies().length * 0.01) *
           riskRewardMult *
           (1 + (lunar.goldMult || 0)) *
           clanMult,
@@ -3977,10 +4134,16 @@
     updateTopbar();
   }
   function addItem(item) {
-    const cap = C.loot.maxInventory + hideoutBonus("storage") * 10;
-    if (state.player.inventory.length >= cap) {
+    if (item.type === "consumable") {
+      const stack = state.player.inventory.find((i) => i.type === "consumable" && i.name === item.name);
+      if (stack) {
+        stack.count = (stack.count || 1) + (item.count || 1);
+        return;
+      }
+    }
+    if (state.player.inventory.length >= bagCapacity()) {
       state.player.gold += Math.floor(item.value * 0.35);
-      toast(`${item.name} converted to gold because storage is full.`, "error");
+      toast(`Mochila cheia: ${item.name} virou ouro.`, "error");
       return;
     }
     state.player.inventory.push(item);
@@ -4064,19 +4227,29 @@
     openModal({
       title: r.title || "Rewards",
       wide: true,
-      body: `<div class="grid grid-3"><div class="panel"><span class="eyebrow">EXPERIENCE</span><h2>${U.fmt(r.xp || 0)} XP</h2></div><div class="panel"><span class="eyebrow">GOLD</span><h2>${U.fmt(r.gold || 0)} ◈</h2></div><div class="panel"><span class="eyebrow">MATERIALS</span><h2>${r.materials || 0}</h2></div></div>${r.buffPercent ? `<div class="action-banner" style="margin-top:14px"><div><span class="eyebrow">BÔNUS DE RISCO</span><h3>+${r.buffPercent}% nas recompensas</h3><p>O buff do inimigo aumentou XP, ouro, materiais e a chance de saque desta vitória.</p></div><span class="pill">${Number(r.rewardMultiplier || 1).toFixed(2)}×</span></div>` : ""}${items.length ? `<h3 style="margin-top:18px">Loot</h3><div class="inventory-grid">${items.map(itemCard).join("")}</div>` : ""}`,
-      actions: [{ label: "Collect", class: "btn-primary", action: "close" }],
+      body: `<div class="grid grid-3 loot-summary"><div class="panel"><span class="eyebrow">EXPERIÊNCIA</span><h2>${U.fmt(r.xp || 0)}</h2></div><div class="panel"><span class="eyebrow">OURO</span><h2>${U.fmt(r.gold || 0)}</h2></div><div class="panel"><span class="eyebrow">MATERIAIS</span><h2>${r.materials || 0}</h2></div></div>${r.buffPercent ? `<div class="action-banner" style="margin-top:14px"><div><span class="eyebrow">BÔNUS DE RISCO</span><h3>+${r.buffPercent}% nas recompensas</h3><p>O inimigo lutou mais forte que o normal, então a vitória rendeu mais.</p></div><span class="pill">${Number(r.rewardMultiplier || 1).toFixed(2).replace(".", ",")}×</span></div>` : ""}${items.length ? `<h3 style="margin-top:18px">Espólios</h3><div class="inventory-grid">${items.map((i) => itemCard(i, true)).join("")}</div>` : ""}`,
+      actions: [{ label: "Continuar", class: "btn-primary", action: "close" }],
     });
   }
 
   function syncMissionProgress() {
+    const cycles = { daily: U.dayKey(), weekly: weekKey() };
     state.missions.forEach((ms) => {
       const m = D.missions.find((x) => x.id === ms.id);
-      if (!m || ms.claimed) return;
-      ms.progress = Math.min(m.goal, state.metrics[m.metric] || 0);
+      if (!m) return;
+      const total = state.metrics[m.metric] || 0, cycle = cycles[m.category];
+      if (cycle && ms.period !== cycle) {
+        /* Missões diárias e semanais recomeçam do zero a cada ciclo. */
+        ms.period = cycle;
+        ms.base = total;
+        ms.claimed = false;
+      }
+      if (ms.claimed) return;
+      ms.progress = Math.min(m.goal, Math.max(0, total - (cycle ? ms.base || 0 : 0)));
     });
   }
   function updateMetricMissions(metric, amount) {
+    syncMissionProgress();
     state.metrics[metric] = (state.metrics[metric] || 0) + amount;
     syncMissionProgress();
   }
@@ -4103,32 +4276,29 @@
     });
   }
   function getDailyObjectives() {
+    const today = U.dayKey(), level = state.player.level;
+    if (state.dailyTasks?.day !== today)
+      state.dailyTasks = { day: today, base: { hunts: state.metrics.hunts || 0, arenaWins: state.metrics.arenaWins || 0, items: state.metrics.items || 0 }, claimed: [] };
+    const task = (metric, goal, icon, title, reward, label) => ({
+      id: metric, icon, title, goal, reward, label,
+      progress: Math.min(goal, Math.max(0, (state.metrics[metric] || 0) - (state.dailyTasks.base[metric] || 0))),
+      claimed: state.dailyTasks.claimed.includes(metric),
+    });
     return [
-      {
-        icon: "◒",
-        title: "Complete two hunts",
-        progress: Math.min(state.metrics.hunts % 3, 2),
-        goal: 2,
-        reward: "60 XP",
-      },
-      {
-        icon: "⚔",
-        title: "Win an Arena battle",
-        progress: Math.min(
-          state.arena.dailyBattles && state.arena.streak > 0 ? 1 : 0,
-          1,
-        ),
-        goal: 1,
-        reward: "100 gold",
-      },
-      {
-        icon: "◆",
-        title: "Find equipment",
-        progress: Math.min(state.metrics.items % 3, 1),
-        goal: 1,
-        reward: "2 energy",
-      },
+      task("hunts", 2, "◒", "Concluir duas caçadas", { xp: 40 + level * 20 }, `${40 + level * 20} XP`),
+      task("arenaWins", 1, "⚔", "Vencer um duelo na Arena", { gold: 80 + level * 20 }, `${80 + level * 20} ouro`),
+      task("items", 1, "◆", "Encontrar um equipamento", { energy: 10 }, "10 de energia"),
     ];
+  }
+  function claimDailyTask(id) {
+    const task = getDailyObjectives().find((t) => t.id === id);
+    if (!task || task.claimed || task.progress < task.goal) return;
+    state.dailyTasks.claimed.push(id);
+    grantRewards(task.reward);
+    sfx("mission");
+    toast(`Objetivo diário concluído: +${task.label}.`, "achievement");
+    refreshView();
+    saveGame();
   }
 
   function openItemDetail(id, equipped = false) {
@@ -4136,27 +4306,20 @@
       ? Object.values(state.player.equipment).find((i) => i?.id === id)
       : state.player.inventory.find((i) => i.id === id);
     if (!item) return;
-    const equippedItem = item.slot ? state.player.equipment[item.slot] : null;
-    const diff =
-      equippedItem && equippedItem.id !== item.id
-        ? comparePower(item) - comparePower(equippedItem)
-        : null;
+    const current = item.slot ? state.player.equipment[item.slot] : null;
+    const diff = current && current.id !== item.id ? comparePower(item) - comparePower(current) : null;
     const ench = item.enchantment && S ? S.getEnchantment(item.enchantment) : null;
+    const button = (cls, action, payload, label, off = false) => `<button class="btn ${cls}" data-modal-action="${action}" data-payload="${payload}" ${off ? "disabled" : ""}>${label}</button>`;
     openModal({
-      title: `${item.name}${item.upgrade ? ` +${item.upgrade}` : ""}`,
+      title: `${esc(item.name)}${item.upgrade ? ` +${item.upgrade}` : ""}${item.count > 1 ? ` ×${item.count}` : ""}`,
       wide: true,
-      body: `<div class="detail-columns"><div class="detail-art rarity-${item.rarity}" style="--rarity:${rarityColors[item.rarity]}">${item.icon}</div><div><span class="pill">${ptLabel(item.rarity)}</span> <span class="pill">${item.slot ? slotLabels[item.slot] : "Consumível"}</span>${ench ? ` <span class="enchant-badge" style="color:${ench.color}">✦ ${esc(ench.name)}</span>` : ""}<p>${esc(item.flavor || "Um objeto útil da noite.")}</p>${ench ? `<p class="small" style="color:${ench.color}">Encantamento ativo: ${esc(ench.desc)}</p>` : ""}${diff !== null ? `<p class="${diff >= 0 ? "success-text" : "danger-text"}">${diff >= 0 ? "+" : ""}${diff} de poder total comparado ao equipado</p>` : ""}<div class="detail-stats">${
-        Object.entries(item.stats || {})
-          .map(
-            ([k, v]) =>
-              `<div class="detail-stat"><span>${ptLabel(k)}</span><b>+${v + (item.upgrade || 0)}</b></div>`,
-          )
-          .join("") ||
-        `<div class="detail-stat"><span>Efeito</span><b>${esc(ptLabel(item.effect || "Usar"))}</b></div>`
-      }</div><div class="modal-actions" style="justify-content:flex-start">${item.type === "consumable" ? `<button class="btn btn-primary" data-modal-action="use-item" data-payload="${item.id}">Usar</button>` : equipped ? `<button class="btn btn-ghost" data-modal-action="unequip-item" data-payload="${item.slot}">Desequipar</button>` : `<button class="btn btn-primary" data-modal-action="equip-item" data-payload="${item.id}">Equipar</button>`}${item.slot ? `<button class="btn btn-gold" data-modal-action="open-forge-item" data-payload="${item.id}">Forjar / Encantar</button>` : ""}<button class="btn btn-ghost" data-modal-action="favorite-item" data-payload="${item.id}">${item.favorite ? "Remover favorito" : "Favoritar"}</button><button class="btn btn-ghost" data-modal-action="lock-item" data-payload="${item.id}">${item.locked ? "Desbloquear" : "Bloquear"}</button>${!equipped ? `<button class="btn btn-danger" data-modal-action="sell-item" data-payload="${item.id}" ${item.locked ? "disabled" : ""}>Vender ${U.fmt(item.value || 10)} ouro</button>` : ""}</div></div></div>`,
+      body: itemSheet(item, {
+        worn: equipped,
+        tags: ench ? `<span class="enchant-badge" style="color:${ench.color}">✦ ${esc(ench.name)}</span>` : "",
+        note: `${ench ? `<p class="small" style="color:${ench.color}">Encantamento: ${esc(ench.desc)}</p>` : ""}${diff !== null ? `<p class="${diff >= 0 ? "success-text" : "danger-text"}">${diff >= 0 ? "+" : ""}${U.fmt(diff)} de poder em relação ao que você veste</p>` : ""}`,
+        footer: `<div class="modal-actions">${item.type === "consumable" ? button("btn-primary", "use-item", item.id, "Usar") : equipped ? button("btn-ghost", "unequip-item", item.slot, "Desequipar") : button("btn-primary", "equip-item", item.id, "Equipar")}${item.slot ? button("btn-gold", "open-forge-item", item.id, "Forjar") : ""}${button("btn-ghost", "favorite-item", item.id, item.favorite ? "Desfavoritar" : "Favoritar")}${button("btn-ghost", "lock-item", item.id, item.locked ? "Desbloquear" : "Bloquear")}${equipped ? "" : button("btn-danger", "sell-item", item.id, `Vender • ${U.fmt(item.value || 10)}`, item.locked)}</div>`,
+      }),
     });
-    const art = $(".detail-art", dom.modalRoot);
-    if (art) art.innerHTML = itemArtwork(item);
   }
   function comparePower(i) {
     return (
@@ -4177,7 +4340,7 @@
     state.metrics.equips++;
     syncMissionProgress();
     closeModal();
-    renderInventory();
+    refreshView();
     renderSidebar();
     updateTopbar();
     toast(`${item.name} equipado.`, "success");
@@ -4189,7 +4352,7 @@
     state.player.inventory.push(item);
     state.player.equipment[slot] = null;
     closeModal();
-    renderInventory();
+    refreshView();
     renderSidebar();
     updateTopbar();
     saveGame();
@@ -4198,6 +4361,9 @@
     const item = state.player.inventory.find((i) => i.id === id);
     if (!item) return;
     const d = derived();
+    const healthy = state.player.health >= d.maxHealth, rested = state.player.energy >= state.player.maxEnergy;
+    if ((item.effect === "energy" && rested) || (["heal", "heal_cleanse"].includes(item.effect) && healthy) || (item.effect === "full_restore" && healthy && rested))
+      return toast("Você não precisa disso agora.", "info");
     if (item.effect === "heal" || item.effect === "heal_cleanse")
       state.player.health = Math.min(
         d.maxHealth,
@@ -4232,21 +4398,24 @@
       );
     closeModal();
     updateTopbar();
-    renderInventory();
+    refreshView();
     toast(`${item.name} usado.`, "success");
     saveGame();
   }
-  function sellItem(id) {
+  function sellItem(id, fromShop = false) {
     const item = state.player.inventory.find((i) => i.id === id);
     if (!item || item.locked) return;
+    /* Consumíveis empilhados são vendidos um por vez. */
+    const single = item.count > 1;
     state.player.gold += item.value || 10;
-    state.player.inventory = state.player.inventory.filter((i) => i.id !== id);
-    state.merchant.buyback.push(item);
+    if (single) item.count--;
+    else state.player.inventory = state.player.inventory.filter((i) => i.id !== id);
+    state.merchant.buyback.push(single ? { ...item, id: U.uid("cons"), count: 1 } : item);
     state.merchant.buyback = state.merchant.buyback.slice(-12);
-    closeModal();
-    renderInventory();
+    if (!fromShop) closeModal();
+    refreshView();
     updateTopbar();
-    toast(`${item.name} vendido.`, "success");
+    toast(`${item.name} vendido por ${U.fmt(item.value || 10)} ouro.`, "success");
     saveGame();
   }
   function toggleItemFlag(id, key) {
@@ -4255,59 +4424,47 @@
       Object.values(state.player.equipment).find((i) => i?.id === id);
     if (item) item[key] = !item[key];
     closeModal();
-    renderInventory();
+    refreshView();
     saveGame();
   }
 
   function openMerchantItem(id) {
     const item = activeMerchantStock(merchantType).find((i) => i.id === id);
     if (!item) return;
-    const discount = merchantDiscount();
-    const price = Math.floor(item.price * (1 - discount));
-    const locked = item.level > state.player.level;
+    const price = shopPrice(item), locked = (item.level || 0) > state.player.level, full = bagIsFull(item);
+    const missing = price - state.player.gold;
     openModal({
-      title: item.name,
-      body: `<div class="detail-columns"><div class="detail-art" style="--rarity:${rarityColors[item.rarity]}">${item.icon}</div><div><span class="pill">${U.title(item.rarity)}</span><span class="pill">Nível ${item.level}</span><p>${esc(item.flavor)}</p>${locked ? `<p class="small" style="color:#ff9aa6">Bloqueado até o nível ${item.level}.</p>` : ""}<div class="detail-stats">${Object.entries(
-        item.stats,
-      )
-        .map(
-          ([k, v]) =>
-            `<div class="detail-stat"><span>${ptLabel(k)}</span><b>+${v}</b></div>`,
-        )
-        .join(
-          "",
-        )}</div><h3 class="gold-text">${locked ? `Libera no nível ${item.level}` : `${U.fmt(price)} ouro`}</h3></div></div>`,
-      actions: [
-        { label: "Fechar", class: "btn-ghost", action: "close" },
-        {
-          label: locked ? `Nível ${item.level}` : "Comprar",
-          class: locked ? "btn-ghost" : "btn-primary",
-          action: "buy-merchant",
-          payload: `${id}|${price}`,
-          disabled: locked || state.player.gold < price,
-        },
-      ],
+      title: esc(item.name),
+      wide: true,
+      body: itemSheet(item, {
+        tags: item.deal ? '<span class="pill deal-pill">Oferta −30%</span>' : "",
+        note: locked ? `<p class="danger-text small">Você poderá usar este item a partir do nível ${item.level}.</p>` : full ? '<p class="danger-text small">Sua mochila está cheia. Venda ou desmonte algo antes de comprar.</p>' : missing > 0 ? `<p class="danger-text small">Faltam ${U.fmt(missing)} de ouro.</p>` : "",
+        footer: `<div class="modal-actions"><span class="sheet-price">${Icons.svg("gold")}${U.fmt(price)}</span><button class="btn btn-ghost" data-modal-action="close">Fechar</button><button class="btn btn-primary" data-modal-action="buy-merchant" data-payload="${id}" ${locked || full || missing > 0 ? "disabled" : ""}>${locked ? `Nível ${item.level}` : "Comprar"}</button></div>`,
+      }),
     });
-    const art = $(".detail-art", dom.modalRoot);
-    if (art) art.innerHTML = itemArtwork(item);
   }
-  function buyMerchantItem(id, price) {
+  function buyMerchantItem(id) {
     const stock = activeMerchantStock(merchantType);
     const idx = stock.findIndex((i) => i.id === id);
-    if (idx < 0 || state.player.gold < price) return;
-    const item = stock[idx];
-    if (item.level > state.player.level) return toast(`Esse item libera no nível ${item.level}.`, "error");
-    stock.splice(idx, 1);
-    delete item.price;
-    delete item.stock;
-    delete item.merchantType;
-    delete item.lockedUntilLevel;
+    if (idx < 0) return;
+    const item = stock[idx], price = shopPrice(item);
+    if ((item.level || 0) > state.player.level) return toast(`Esse item libera no nível ${item.level}.`, "error");
+    if (state.player.gold < price) return toast("Ouro insuficiente.", "error");
+    if (bagIsFull(item)) return toast("Mochila cheia: libere um espaço antes de comprar.", "error");
+    const { price: _p, stock: _s, merchantType: _m, lockedUntilLevel: _l, deal: _d, ...bought } = item;
+    if (item.type === "consumable" && item.count > 1) {
+      item.count--;
+      bought.id = U.uid("cons");
+    } else stock.splice(idx, 1);
+    if (item.type === "consumable") bought.count = 1;
     state.player.gold -= price;
-    addItem(item);
+    addItem(bought);
+    shopSay = U.pick(MERCHANT_DEFS[merchantType].thanks);
     closeModal();
     renderMerchant();
     updateTopbar();
-    toast(`${item.name} comprado.`, "success");
+    sfx("loot");
+    toast(`${bought.name} comprado.`, "success");
     saveGame();
   }
   function buybackItem(id) {
@@ -4316,6 +4473,7 @@
     const item = state.merchant.buyback[idx],
       price = Math.floor(item.value * 1.15);
     if (state.player.gold < price) return toast("Not enough gold.", "error");
+    if (bagIsFull(item)) return toast("Mochila cheia: libere um espaço antes de comprar.", "error");
     state.player.gold -= price;
     state.merchant.buyback.splice(idx, 1);
     addItem(item);
@@ -4350,11 +4508,6 @@
     state.hideout[id] = level + 1;
     state.metrics.hideoutUpgrades++;
     syncMissionProgress();
-    if (
-      D.hideout[state.player.faction].find((s) => s.id === id)?.bonus ===
-      "storage"
-    ) {
-    }
     toast("The hideout changes around you.", "achievement");
     sfx("level");
     renderHideout();
@@ -4388,6 +4541,7 @@
       ],
     };
     state.player.clan = name;
+    PT.protect?.(name);
     renderClan();
     renderSidebar();
     saveGame();
@@ -4537,7 +4691,7 @@
     const resText = (e.resistances || ["Control"]).map((t) => (S ? S.labelTrait(t) : t)).join(", ");
     openModal({
       title: e.name,
-      body: `<div class="detail-columns"><div class="detail-art">${bestiaryArtwork(e)}</div><div><span class="pill">${U.title(e.type)}</span><p>${esc(e.description)}</p><div class="list">${panelListItem("⌖", "Fraquezas (+28% dano)", weakText)}${panelListItem("⬟", "Resistências (-25% dano)", resText)}${panelListItem("⚔", "Habilidades conhecidas", (e.abilities || [e.signature]).map((x) => PT.translate(x)).join(", "))}${panelListItem("◆", "Saques possíveis", (e.drops || [e.exclusive || "Equipamento regional"]).join(", "))}</div></div></div>`,
+      body: `<div class="detail-columns"><div class="detail-art">${bestiaryArtwork(e)}</div><div><span class="pill">${U.title(D.enemyTypeLabels[e.type] || e.type)}</span><p>${esc(e.description)}</p><div class="list">${panelListItem("⌖", "Fraquezas (+28% dano)", weakText)}${panelListItem("⬟", "Resistências (-25% dano)", resText)}${panelListItem("⚔", "Habilidades conhecidas", (e.abilities || [e.signature]).map((x) => PT.translate(x)).join(", "))}${panelListItem("◆", "Saques possíveis", (e.drops || [e.exclusive || "Equipamento regional"]).join(", "))}</div></div></div>`,
       actions: [{ label: "Fechar", class: "btn-primary", action: "close" }],
     });
   }
@@ -4546,7 +4700,7 @@
     if (!m) return;
     openModal({
       title: m.subject,
-      body: `<span class="eyebrow">FROM ${esc(m.from).toUpperCase()}</span><p>${esc(m.body)}</p>`,
+      body: `<span class="eyebrow">DE ${esc(PT.translate(m.from)).toUpperCase()}</span><p>${esc(m.body)}</p>`,
       actions: [{ label: "Fechar", class: "btn-primary", action: "close" }],
     });
   }
@@ -4834,16 +4988,11 @@
       return toast("Ouro ou Fragmentos insuficientes para reforjar.", "error");
     state.player.gold -= C.crafting.rerollGold;
     state.player.shards -= C.crafting.rerollShards;
-    const statPool = ["strength", "defense", "dexterity", "endurance", "perception", "luck", "armor"];
-    const currentKeys = Object.keys(item.stats || {});
-    const removeKey =
-      currentKeys.find((k) => k !== "minDamage" && k !== "maxDamage") ||
-      currentKeys[0];
+    const statPool = ["strength", "defense", "dexterity", "endurance", "perception", "presence", "luck"];
+    const removeKey = U.pick(Object.keys(item.stats || {}).filter((k) => statPool.includes(k)));
     const baseVal = removeKey ? Number(item.stats[removeKey] || 2) : 2;
     const newKey = U.pick(statPool.filter((k) => k !== removeKey));
-    if (removeKey && removeKey !== "minDamage" && removeKey !== "maxDamage") {
-      delete item.stats[removeKey];
-    }
+    if (removeKey) delete item.stats[removeKey];
     const rolledVal = Math.max(2, Math.ceil(baseVal * (1.05 + Math.random() * 0.25)));
     item.stats[newKey] = (item.stats[newKey] || 0) + rolledVal;
     toast(`${item.name} reforjado: +${rolledVal} ${ptLabel(newKey)}!`, "achievement");
@@ -5050,7 +5199,7 @@
     let gap = 1;
     if (last) {
       const now = new Date();
-      gap = Math.floor(
+      gap = Math.round(
         (new Date(now.getFullYear(), now.getMonth(), now.getDate()) -
           new Date(last.getFullYear(), last.getMonth(), last.getDate())) /
           86400000,
@@ -5064,14 +5213,14 @@
     if (reward.type === "gold") grantRewards({ gold: reward.amount });
     if (reward.type === "energy") grantRewards({ energy: reward.amount });
     if (reward.type === "shards") grantRewards({ shards: reward.amount });
-    if (reward.type === "item")
-      addItem(
-        D.createItem(U.pick(D.itemTemplates), state.player.level, "rare"),
-      );
+    if (reward.type === "item") {
+      const fits = D.itemTemplates.filter((t) => t.level <= state.player.level + 2 && (t.faction === "any" || t.faction === state.player.faction));
+      addItem(D.createItem(U.pick(fits), state.player.level, "rare"));
+    }
     if (reward.type === "consumable") {
       const item = {
         id: U.uid("cons"),
-        name: "Eclipse Elixir",
+        name: "Elixir do Eclipse",
         type: "consumable",
         icon: "⚗",
         rarity: "rare",
@@ -5079,9 +5228,9 @@
         amount: 85,
         value: 80,
         count: 1,
-        flavor: "A rare elixir condensed from eclipse rain.",
+        flavor: "Condensado da chuva que cai durante os eclipses.",
       };
-      state.player.inventory.push(item);
+      addItem(item);
     }
     state.daily.lastClaim = today;
     state.daily.streak++;
@@ -5215,7 +5364,11 @@
     if (a === "close") return closeModal();
     if (a === "create-character") {
       const data = JSON.parse(decodeURIComponent(p));
+      const slot = Number($("#overwriteSlot")?.value) || [1, 2, 3].find((i) => !localStorage.getItem(saveKey(i))) || 1;
       state = createState(data);
+      state.activeSlot = slot;
+      state.settings.mute = !!window.__openingMute;
+      refreshMerchant(true);
       saveGame();
       closeModal();
       enterGame();
@@ -5229,10 +5382,11 @@
         state.player.attributes[attr] += Number(amount);
         state.metrics.attributeUpgrades += Number(amount);
         syncMissionProgress();
+        checkAchievements();
         closeModal();
-        renderCharacter();
+        refreshView();
         updateTopbar();
-        toast(`${U.title(attr)} increased.`, "success");
+        toast(`${ptLabel(attr)} +${amount}.`, "success");
         saveGame();
       }
       return;
@@ -5243,9 +5397,12 @@
     if (a === "favorite-item") return toggleItemFlag(p, "favorite");
     if (a === "lock-item") return toggleItemFlag(p, "locked");
     if (a === "sell-item") return sellItem(p);
-    if (a === "buy-merchant") {
-      const [id, price] = p.split("|");
-      return buyMerchantItem(id, Number(price));
+    if (a === "buy-merchant") return buyMerchantItem(p);
+    if (a === "try-on") {
+      $$('[data-modal-action="try-on"]', dom.modalRoot).forEach((x) => x.classList.toggle("active", x === b));
+      const stage = $("#tryOnStage");
+      if (stage && sheetItem) stage.innerHTML = tryOnStage(sheetItem, p === "1");
+      return;
     }
     if (a === "story-choice") {
       const [chapter, index] = p.split("|");
@@ -5358,7 +5515,7 @@
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   }
   function sfx(type, volume = 1) {
-    if (state?.settings.mute) return;
+    if (state ? state.settings.mute : window.__openingMute) return;
     try {
       ensureAudio();
       if (audioCtx.state === "suspended") audioCtx.resume();
@@ -5456,7 +5613,7 @@
     sfx("click");
   }
   function updateMuteIcons() {
-    const muted = state?.settings.mute || window.__openingMute;
+    const muted = state ? state.settings.mute : window.__openingMute;
     ["muteBtn", "muteBtnOpening"].forEach((id) => {
       const e = $(`#${id}`);
       if (e) e.innerHTML = Icons.svg(muted ? "audioOff" : "audioOn");

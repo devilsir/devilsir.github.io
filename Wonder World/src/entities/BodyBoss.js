@@ -4,6 +4,9 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Ray } from "@babylonjs/core/Culling/ray";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { addContactShadow, fittedMesh, joinDetails, sculpt, taperedLimb } from "./HorrorMesh.js";
+import { FigureRig } from "./FigureRig.js";
+import { AttackTelegraph } from "../systems/AttackTelegraph.js";
+import { pickAttack } from "../systems/HuntDirector.js";
 // The torso is nearly six metres wide. Stop a rush at its outer edge.
 const CONTACT_RADIUS = 3.3;
 export class BodyBoss {
@@ -48,6 +51,12 @@ export class BodyBoss {
     tacticalDeadline = 0;
     defeated = false;
     extendedReactionWindows = false;
+    legs = [];
+    recent = [];
+    shock = null;
+    stride = 0;
+    walkCycle = 0;
+    fallClock = -1;
     constructor(scene, materials, player, fire, audio, ui, callbacks) {
         this.scene = scene;
         this.materials = materials;
@@ -112,6 +121,10 @@ export class BodyBoss {
         this.seam.material = materials.get("plush", 2);
         this.seam.isPickable = true;
         this.seam.setEnabled(false);
+        this.telegraph = new AttackTelegraph(scene);
+        this.balls = this.createBalls();
+        // O nariz cai e vira pista no fim da luta, então fica fora do conjunto.
+        this.rig = new FigureRig(this.root, materials, { reach: 1.25, exclude: (mesh) => mesh === this.nose || mesh === this.seam });
         let stage;
         addContactShadow(this.root, 8.5, 6.2, (position) => {
             stage ??= scene.getMeshByName("auditorium-stage");
@@ -139,7 +152,11 @@ export class BodyBoss {
                 this.seam.material = materials.get("burned", 0);
             }
         });
-        scene.onBeforeRenderObservable.add(() => this.update(scene.metadata?.wonderWorldFrameSeconds ?? scene.getEngine().getDeltaTime() / 1000));
+        scene.onBeforeRenderObservable.add(() => {
+            const seconds = scene.metadata?.wonderWorldFrameSeconds ?? scene.getEngine().getDeltaTime() / 1000;
+            this.update(seconds);
+            this.animateFall(seconds);
+        });
     }
     buildCostumeHardware(hat) {
         const brass = this.materials.solid("Body-aged-fastener", new Color3(0.58, 0.40, 0.23), 0.63, 0.45);
@@ -305,6 +322,7 @@ export class BodyBoss {
         this.phaseTimer = 0;
         this.attackTimer = 1.2;
         this.tacticalTimer = 3.5;
+        this.stopThreats();
         this.spotlightHits = 0;
         this.stunned = false;
         this.charging = false;
@@ -333,6 +351,7 @@ export class BodyBoss {
             this.stunned = true;
             this.charging = false;
             this.pendingAttack = null;
+            this.stopThreats();
             this.attackTimer = 1.2;
             this.phaseTimer = 0;
             this.head.rotation.x = -0.45;
@@ -411,11 +430,12 @@ export class BodyBoss {
                 this.tacticalTimer = 3;
             }
             this.head.rotation.x = this.stunned ? -0.45 : 0;
+            this.stopThreats();
             this.pendingAttack = null;
             this.visualRecovery = null;
             this.charging = false;
             this.attackTimer = 1.25;
-            for (const projectile of this.projectiles) projectile.mesh.dispose();
+            for (const projectile of this.projectiles) projectile.mesh.setEnabled(false);
             this.projectiles.length = 0;
             return;
         }
@@ -433,6 +453,9 @@ export class BodyBoss {
         if (!this.stunned)
             this.root.rotation.y += this.shortestAngle(this.root.rotation.y, targetRotation) * Math.min(1, deltaSeconds * (this.phase === 3 ? 5 : 2.3));
         this.animateBody(deltaSeconds);
+        this.telegraph.update(deltaSeconds);
+        this.updateShock(deltaSeconds);
+        this.stalk(distance, direction, deltaSeconds);
         this.updateProjectiles(deltaSeconds);
         this.updateDebris(deltaSeconds);
         if (this.tacticalOpen && (this.tacticalDeadline -= deltaSeconds) <= 0) {
@@ -483,23 +506,115 @@ export class BodyBoss {
     isInArena(position) {
         return position.z >= 144.3 && position.z <= 172.2 && Math.hypot(position.x, position.z - 153) <= 19;
     }
+    // Avança devagar entre um golpe e outro, sem sair da frente do palco.
+    stalk(distance, direction, dt) {
+        let step = 0;
+        // Depois de investir ele volta ao palco andando de costas e recupera a distância.
+        const retreating = distance < 5.6 && this.root.position.z < 160;
+        if (!this.stunned && !this.pendingAttack && !this.charging && !this.tacticalOpen && (distance > 6.4 || retreating)) {
+            const pace = [1.2, 1.2, 1.5, 2.1][this.phase];
+            const next = retreating ? this.root.position.add(new Vector3(-this.root.position.x * 0.12, 0, 1).normalize().scale(pace * 1.7 * dt))
+                : this.root.position.add(direction.scale(pace * dt));
+            next.x = Math.max(-8, Math.min(8, next.x));
+            next.z = Math.max(156, Math.min(166, next.z));
+            const from = this.root.position.add(new Vector3(0, 1.35, 0));
+            if (retreating || !this.coverBetween(from, next.add(new Vector3(0, 1.35, 0)), 1.6)) {
+                step = Math.hypot(next.x - this.root.position.x, next.z - this.root.position.z);
+                this.root.position.copyFrom(next);
+            }
+        }
+        const running = this.charging ? dt * 7.4 : 0;
+        const before = Math.floor(this.walkCycle * 2);
+        this.walkCycle += step * 0.42 + running * 0.22;
+        this.stride += ((step + running > 0.0005 ? 1 : 0) - this.stride) * (1 - Math.exp(-dt * 6));
+        if (Math.floor(this.walkCycle * 2) !== before && this.stride > 0.4) this.audio.impact(0.16);
+        for (const { leg, foot, side } of this.legs) {
+            const phase = this.walkCycle * Math.PI * 2 + (side > 0 ? Math.PI : 0);
+            const swing = Math.sin(phase) * this.stride, lift = Math.max(0, Math.cos(phase)) * this.stride;
+            foot.position.set(side * 1.22, -0.75 + lift * 0.55, 0.55 + swing * 0.75);
+            foot.rotation.x = -lift * 0.35;
+            leg.position.set(side * 1.15, 0.7 + lift * 0.26, 0.2 + swing * 0.36);
+            leg.rotation.x = -swing * 0.22;
+        }
+    }
     chooseAttack(distance, direction) {
-        const roll = Math.random();
-        const type = distance < 3.9 ? (roll < 0.62 ? "sweep" : "volley") : roll < 0.73 ? "volley" : "charge";
-        const seconds = (type === "charge" ? 1.15 : type === "sweep" ? 0.72 : 0.9)
-            * (this.phase === 3 ? 0.82 : 1) * (this.extendedReactionWindows ? 1.45 : 1);
+        const ground = this.phase >= 2;
+        const type = pickAttack(distance < 4.8 ? { sweep: 5, slam: ground ? 2.4 : 0, volley: 1.6 }
+            : { volley: 3, charge: 3, slam: ground ? 2.6 : 0 }, this.recent);
+        this.recent = [type, this.recent[0]];
+        const seconds = { charge: 1.2, sweep: 0.8, volley: 0.95, slam: 1.25 }[type]
+            * (this.phase === 3 ? 0.84 : 1) * (this.extendedReactionWindows ? 1.45 : 1);
         const reach = Math.min(distance, this.phase === 3 ? 11 : 9);
+        const heading = Math.atan2(direction.x, direction.z), { x, z } = this.root.position;
+        const floor = this.player.collider.position.y;
+        const mark = type === "charge" ? this.telegraph.lane({ x, z, heading, length: reach + 1.2, width: 5.4, seconds, floor })
+            : type === "sweep" ? this.telegraph.arc({ x, z, heading, radius: 4.0, seconds, floor })
+                : type === "slam" ? this.telegraph.disc({ x, z, radius: 4.4, seconds, floor }) : null;
         this.pendingAttack = {
-            type, seconds, remaining: seconds, direction: direction.clone(),
-            heading: Math.atan2(direction.x, direction.z),
+            type, seconds, remaining: seconds, direction: direction.clone(), heading, mark,
             target: this.root.position.add(direction.scale(reach))
         };
         this.audio.plushCry(this.root.position);
         this.callbacks.onHint({
-            charge: "Body finca os pés. Saia da linha da investida!",
-            sweep: "Body abre os quatro braços. Recuar agora evita a varredura.",
-            volley: "Body ergue os braços. Procure cobertura."
+            charge: "Body finca os pés. Saia da faixa marcada!",
+            sweep: "Body abre os quatro braços. Recue para fora do arco.",
+            volley: "Body ergue os braços. Procure cobertura.",
+            slam: "Body ergue os punhos. Agache quando a onda chegar!"
         }[type]);
+    }
+    // A onda corre pelo chão. Passa por cima de quem está agachado ou atrás das cadeiras.
+    updateShock(dt) {
+        const { shock } = this;
+        if (!shock) return;
+        shock.radius += dt * (this.phase === 3 ? 12.5 : 10.5);
+        const player = this.player.collider.position;
+        this.telegraph.wave(shock.x, shock.z, shock.radius, player.y);
+        const distance = Math.hypot(player.x - shock.x, player.z - shock.z);
+        if (!shock.done && distance <= shock.radius + 0.4) {
+            shock.done = true;
+            const covered = this.coverBetween(new Vector3(shock.x, player.y + 0.55, shock.z), player.add(new Vector3(0, 0.55, 0)));
+            if (!this.player.isCrouching() && !covered) this.hitPlayer(this.phase === 3 ? 18 : 14);
+        }
+        if (shock.radius > 19) this.endShock();
+    }
+    endShock() {
+        if (!this.shock) return;
+        this.shock = null;
+        this.telegraph.wave(0, 0, 0);
+    }
+    stopThreats() {
+        this.telegraph.clear();
+        this.endShock();
+    }
+    // Tomba com o próprio peso em vez de aparecer deitado.
+    animateFall(dt) {
+        if (this.fallClock < 0) return;
+        this.fallClock += dt;
+        const t = Math.min(1, this.fallClock / 1.15), drop = t * t;
+        const settle = this.fallClock > 1.15 ? Math.sin(Math.min(1, (this.fallClock - 1.15) / 0.45) * Math.PI) * 0.07 : 0;
+        this.root.rotation.z = Math.PI / 2 * drop - settle;
+        this.root.position.y = 2.2 * drop;
+        this.applyVisualPose(this.visualClock, "stunned", 0);
+        if (this.fallClock > 1.7) {
+            this.root.rotation.z = Math.PI / 2;
+            this.fallClock = -1;
+        }
+    }
+    createBalls() {
+        const colors = [new Color3(0.8, 0.08, 0.06), new Color3(0.07, 0.45, 0.78), new Color3(0.88, 0.68, 0.05), new Color3(0.36, 0.75, 0.18)];
+        return Array.from({ length: 12 }, (_, index) => {
+            // Bola de malabares com costura em relevo.
+            const pieces = [MeshBuilder.CreateSphere("ball", { diameter: 0.44, segments: 10 }, this.scene)];
+            for (const [x, z] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]]) {
+                const band = MeshBuilder.CreateTorus("ball-seam", { diameter: 0.44, thickness: 0.028, tessellation: 20 }, this.scene);
+                band.rotation.set(x, 0, z);
+                pieces.push(band);
+            }
+            const ball = joinDetails(`Body-ball-${index}`, pieces, null, this.materials.emissive(`projectile-${index % 4}`, colors[index % 4], 0.6));
+            ball.metadata = { dynamicModel: true, constructionLocked: true };
+            ball.setEnabled(false);
+            return ball;
+        });
     }
     updateWindup(dt) {
         const attack = this.pendingAttack;
@@ -507,7 +622,9 @@ export class BodyBoss {
         if (attack.remaining > 0) return;
         this.pendingAttack = null;
         this.head.rotation.x = 0;
-        this.attackTimer = this.phase === 3 ? 1.3 : 1.75;
+        // Na última fase, às vezes emenda outro golpe.
+        const chain = this.phase === 3 && attack.type !== "volley" && Math.random() < 0.38;
+        this.attackTimer = chain ? 0.4 : this.phase === 3 ? 1.3 : 1.75;
         if (attack.type === "charge") {
             this.chargeTarget.copyFrom(attack.target);
             this.charging = true;
@@ -515,6 +632,11 @@ export class BodyBoss {
             this.visualRecovery = { type: "volley", elapsed: 0, duration: 0.62 };
             this.spawnProjectileVolley(this.phase === 1 ? 3 : this.phase === 2 ? 4 : 6);
             this.applyVisualPose(this.visualClock, "volley", 1, "strike");
+        } else if (attack.type === "slam") {
+            this.visualRecovery = { type: "slam", elapsed: 0, duration: 0.8 };
+            this.audio.impact(1.3);
+            this.shock = { x: this.root.position.x, z: this.root.position.z, radius: 1.6, done: false };
+            this.applyVisualPose(this.visualClock, "slam", 1, "strike");
         } else {
             this.visualRecovery = { type: "sweep", elapsed: 0, duration: 0.58 };
             this.fourArmStrike(attack.direction);
@@ -561,16 +683,20 @@ export class BodyBoss {
         }
     }
     spawnProjectileVolley(count) {
-        const colors = [new Color3(0.8, 0.08, 0.06), new Color3(0.07, 0.45, 0.78), new Color3(0.88, 0.68, 0.05), new Color3(0.36, 0.75, 0.18)];
+        const speed = this.phase === 3 ? 8.8 : 6.6, player = this.player.collider.position;
+        const flight = Vector3.Distance(this.root.position, player) / speed;
+        const lead = this.player.velocity.scale(Math.min(0.8, flight * 0.65));
         for (let i = 0; i < count; i += 1) {
-            const colorIndex = i % colors.length;
-            const projectile = MeshBuilder.CreateSphere(`Body-projectile-${Date.now()}-${i}`, { diameter: 0.42, segments: 8 }, this.scene);
-            projectile.position = this.root.position.add(new Vector3((i - count / 2) * 0.4, 4.2 + Math.sin(i) * 0.4, 0.6));
-            projectile.material = this.materials.emissive(`projectile-${colorIndex}`, colors[colorIndex], 1.3);
-            projectile.isPickable = false;
-            const target = this.player.collider.position.add(new Vector3((i - count / 2) * 0.6, 0.9, 0));
-            const velocity = target.subtract(projectile.position).normalize().scale(this.phase === 3 ? 8.5 : 6.3);
-            this.projectiles.push({ mesh: projectile, velocity, age: 0, colorIndex });
+            const mesh = this.balls.find((ball) => !ball.isEnabled());
+            if (!mesh) break;
+            const colorIndex = this.balls.indexOf(mesh) % 4;
+            mesh.setEnabled(true);
+            mesh.position.copyFrom(this.root.position).addInPlaceFromFloats((i - count / 2) * 0.4, 4.2 + Math.sin(i) * 0.4, 0.6);
+            // Uma parte mira onde você vai estar e o resto cobre as laterais.
+            const target = player.add(new Vector3((i - (count - 1) / 2) * 0.75, 0.9, 0));
+            if (i % 2 === 0) target.addInPlaceFromFloats(lead.x, 0, lead.z);
+            const velocity = target.subtract(mesh.position).normalize().scale(speed);
+            this.projectiles.push({ mesh, velocity, age: 0, colorIndex });
         }
         this.audio.plushCry();
     }
@@ -591,7 +717,7 @@ export class BodyBoss {
             projectile.mesh.rotation.x += deltaSeconds * (4 + projectile.colorIndex);
             if (hit) this.hitPlayer(8 + projectile.colorIndex * 1.5);
             if (hit || blocked || projectile.age > 6) {
-                projectile.mesh.dispose();
+                projectile.mesh.setEnabled(false);
                 this.projectiles.splice(index, 1);
             }
         }
@@ -599,13 +725,12 @@ export class BodyBoss {
     openTacticalWindow() {
         this.tacticalOpen = true;
         const extended = this.extendedReactionWindows ? 1.65 : 1;
+        // Só o que serve agora: três escolhas, nenhuma inútil.
+        const heal = this.player.health < 88 && this.callbacks.canUseItem();
         this.ui.showTacticalActions([
-            { id: "attack", label: "ATACAR" },
-            { id: "defend", label: "DEFENDER" },
-            { id: "item", label: "USAR ITEM", enabled: this.player.health < 88 && this.callbacks.canUseItem() },
-            { id: "examine", label: "EXAMINAR" },
-            { id: "environment", label: "AÇÃO AMBIENTAL" },
-            { id: "react", label: "ESQUIVAR" }
+            this.phase === 2 && !this.stunned ? { id: "environment", label: "VIRAR O REFLETOR" } : { id: "attack", label: "ATACAR" },
+            this.phase === 3 ? { id: "react", label: "ESQUIVAR" } : { id: "defend", label: "DEFENDER" },
+            heal ? { id: "item", label: "USAR CURATIVO" } : this.phase === 3 ? { id: "environment", label: "ALIMENTAR O FOGO" } : { id: "examine", label: "EXAMINAR" }
         ], (action) => this.performTacticalAction(action));
         this.tacticalDeadline = 3.6 * extended;
     }
@@ -619,11 +744,16 @@ export class BodyBoss {
             depth: 0.45 + Math.random() * 0.8
         }, this.scene);
         mesh.position = new Vector3(target.x, 9.4 + Math.random() * 2.4, target.z);
+        mesh.metadata = { dynamicModel: true };
         mesh.material = this.materials.get(Math.random() > 0.45 ? "concrete" : "metal", this.debris.length);
         mesh.isPickable = false;
+        const velocity = 1.8 + Math.random() * 2.4, drop = mesh.position.y - 0.35;
+        // Tempo de queda, para a marca no chão fechar junto com o impacto.
+        this.telegraph.disc({ x: target.x, z: target.z, radius: 1.65, floor: this.player.collider.position.y,
+            seconds: (Math.sqrt(velocity * velocity + 21 * drop) - velocity) / 10.5 });
         this.debris.push({
             mesh,
-            velocity: 1.8 + Math.random() * 2.4,
+            velocity,
             angularVelocity: new Vector3(Math.random() * 4, Math.random() * 4, Math.random() * 4),
             age: 0
         });
@@ -682,14 +812,14 @@ export class BodyBoss {
         this.ui.hideTacticalActions();
         this.ui.setBossHealth(0);
         this.audio.stopLoop("drone");
-        this.root.rotation.z = Math.PI / 2;
-        this.root.position.y = 2.2;
+        this.fallClock = 0;
         this.fire.igniteAt(this.root.position.add(new Vector3(0, 0.5, 0)), 18, true);
         this.clearHazards();
         window.setTimeout(() => this.callbacks.onDefeated(), 1800);
     }
     clearHazards() {
-        this.projectiles.forEach((projectile) => projectile.mesh.dispose());
+        this.stopThreats();
+        this.projectiles.forEach((projectile) => projectile.mesh.setEnabled(false));
         this.projectiles.length = 0;
         this.debris.forEach((piece) => piece.mesh.dispose());
         this.debris.length = 0;
@@ -723,10 +853,12 @@ export class BodyBoss {
         const sweep = type === "sweep";
         const charge = type === "charge";
         const volley = type === "volley";
+        const slam = type === "slam";
         const blind = type === "stunned";
         this.torso.scaling.y = 1.12 + sway * 0.028 - (charge ? load * 0.065 : 0);
+        this.torso.rotation.x = slam ? -0.12 * load + 0.26 * release : charge ? 0.10 * load + 0.16 * release : 0;
         this.torso.rotation.z = sway * 0.027 + (sweep ? 0.09 * load - 0.14 * release : churn * 0.065);
-        this.head.rotation.set(blind ? -0.46 : charge ? 0.22 * load - 0.28 * release : volley ? -0.28 * load + release * 0.16 : 0,
+        this.head.rotation.set(blind ? -0.46 : charge ? 0.22 * load - 0.28 * release : volley ? -0.28 * load + release * 0.16 : slam ? -0.34 * load + 0.46 * release : 0,
             sweep ? -0.14 * load + 0.18 * release : 0, blind ? 0.14 + sway * 0.065 : sway * 0.039);
         this.jaw.rotation.x = blind ? 0.04 : volley ? 0.19 * load + 0.58 * release : 0.08 + Math.abs(sway) * 0.065 + release * 0.11;
         // Light cloth and hat settle after the heavy shoulder pose. No timing,
@@ -760,6 +892,11 @@ export class BodyBoss {
                 z += side * ((upper ? 0.34 : 0.18) * load - 0.21 * release);
                 x -= (upper ? 1.59 : 0.96) * load + (upper ? 0.91 : 0.65) * release;
                 bend -= load * 0.56 - release * 0.37;
+            } else if (slam) {
+                // Os quatro punhos sobem juntos e descem no mesmo ponto.
+                z += side * (0.10 * load - (upper ? 0.62 : 0.34) * release);
+                x -= (upper ? 2.75 : 2.35) * load + (upper ? 0.62 : 0.48) * release;
+                bend -= load * 0.34 - release * 0.10;
             } else if (blind) {
                 z -= side * (upper ? 0.77 : 0.17);
                 y = side * -0.32;
@@ -807,6 +944,16 @@ export class BodyBoss {
             hand.position.set(index % 2 ? 0.35 : -0.35, -1.93, -0.02);
             hand.scaling = new Vector3(0.85, 1.15, 0.65);
             hand.material = this.fabric;
+            const fingers = [-1, 0, 1].map((slot) => {
+                const finger = taperedLimb("Body-finger", this.scene, 0.86 - Math.abs(slot) * 0.10, 0.20, 7);
+                finger.position.set(slot * 0.30 + 0.12, -0.78, 0.13);
+                finger.rotation.set(0.42, 0, slot * 0.20);
+                return finger;
+            });
+            const thumb = taperedLimb("Body-thumb", this.scene, 0.66, 0.19, 7);
+            thumb.position.set(index < 2 ? 0.62 : -0.44, -0.30, 0.28);
+            thumb.rotation.set(0.5, 0, (index < 2 ? 1 : -1) * 0.75);
+            joinDetails(`Body-fingers-${index}`, [...fingers, thumb], hand, this.fabric);
             this.arms.push(pivot);
             this.elbows.push(elbow);
             this.palms.push(hand);
@@ -826,6 +973,7 @@ export class BodyBoss {
             foot.scaling = new Vector3(0.8, 0.55, 1.3);
             foot.material = this.fabric;
             foot.checkCollisions = true;
+            this.legs.push({ leg, foot, side });
         }
     }
     createStitches() {

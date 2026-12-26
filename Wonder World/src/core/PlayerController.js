@@ -33,6 +33,7 @@ export class PlayerController {
     groundNormal = Vector3.Up();
     collisionMeshes = [];
     collisionMeshesReady = false;
+    collisionRefresh = 0;
     bobWeight = 0;
     pointerLockPending = false;
     dragLookEnabled = false;
@@ -52,6 +53,9 @@ export class PlayerController {
         this.collider.isPickable = false;
         this.collider.checkCollisions = true;
         this.collider.surroundingMeshes = this.collisionMeshes;
+        const invalidate = () => { this.collisionMeshesReady = false; };
+        scene.onNewMeshAddedObservable.add(invalidate);
+        scene.onMeshRemovedObservable.add(invalidate);
         this.collider.ellipsoid = new Vector3(0.38, 0.88, 0.38);
         this.collider.ellipsoidOffset = new Vector3(0, 0.9, 0);
         this.camera = new FreeCamera("player-camera", new Vector3(0, this.currentEyeHeight, 0), scene);
@@ -223,8 +227,15 @@ export class PlayerController {
         };
     }
     update(rawDeltaSeconds) {
-        this.collisionMeshesReady = false;
         const deltaSeconds = Number.isFinite(rawDeltaSeconds) ? Math.max(0, Math.min(0.10, rawDeltaSeconds)) : 0;
+        // Percorrer os dois mil objetos do setor a cada quadro custava mais que o próprio
+        // movimento. O motor já ignora na hora o que foi desligado; a lista só precisa se
+        // renovar para enxergar o que acabou de ser ligado.
+        this.collisionRefresh -= deltaSeconds;
+        if (this.collisionRefresh <= 0) {
+            this.collisionRefresh = 0.1;
+            this.collisionMeshesReady = false;
+        }
         // Render-target cameras and context recovery can temporarily replace the active
         // camera. Reasserting it here prevents a fully simulated player from being shown
         // through a stale camera, which looked exactly like a frozen screen with footsteps.

@@ -25,6 +25,29 @@ function safeModeUrl() {
     next.searchParams.set("safe", "1");
     return next.toString();
 }
+let contextTimer = 0;
+// Depois que o menu abre, o painel de inicialização sai da página. Erros e avisos
+// posteriores precisam trazê-lo de volta, senão o jogo para sem explicação.
+function reopenPanel() {
+    if (bootFallback && !bootFallback.isConnected)
+        document.body.appendChild(bootFallback);
+}
+function showContextLost() {
+    if (!bootFallback)
+        return;
+    reopenPanel();
+    bootFallback.innerHTML = `
+    <div class="boot-fallback-panel">
+      <div class="boot-fallback-kicker">SINAL INTERROMPIDO</div>
+      <h1>ATRAÇÃO FINAL</h1>
+      <div class="boot-fallback-spinner" aria-hidden="true"></div>
+      <p>A placa de vídeo reiniciou. Recuperando a imagem…</p>
+    </div>
+  `;
+    // O motor costuma se recuperar sozinho em um ou dois segundos.
+    window.clearTimeout(contextTimer);
+    contextTimer = window.setTimeout(() => showBootstrapError(new Error("O contexto WebGL foi perdido e não voltou. Tente o modo seguro.")), 9000);
+}
 function showBootstrapError(error) {
     const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     const stack = error instanceof Error && error.stack ? error.stack : message;
@@ -39,6 +62,7 @@ function showBootstrapError(error) {
     }
     if (!bootFallback)
         return;
+    reopenPanel();
     bootFallback.classList.add("boot-fallback-error");
     bootFallback.innerHTML = `
     <div class="boot-fallback-panel">
@@ -97,13 +121,38 @@ function escapeHtml(value) {
         "'": "&#039;"
     })[character] ?? character);
 }
-window.addEventListener("error", (event) => showBootstrapError(event.error ?? event.message));
-window.addEventListener("unhandledrejection", (event) => showBootstrapError(event.reason));
+let started = false;
+// Com o jogo aberto, um erro isolado não deve derrubar a partida: fica registrado no
+// console e no diagnóstico. Na inicialização ele continua aparecendo na tela.
+function reportError(error) {
+    if (!started) {
+        showBootstrapError(error);
+        return;
+    }
+    console.error("ATRAÇÃO FINAL erro durante o jogo", error);
+    try {
+        localStorage.setItem(LAST_ERROR, error instanceof Error ? error.stack ?? error.message : String(error));
+    }
+    catch {
+        // Sem armazenamento, o console ainda guarda o registro.
+    }
+}
+window.addEventListener("error", (event) => {
+    // Aviso inofensivo do navegador quando a janela muda de tamanho.
+    if (String(event.message).startsWith("ResizeObserver loop")) return;
+    reportError(event.error ?? event.message);
+});
+window.addEventListener("unhandledrejection", (event) => reportError(event.reason));
 const canvas = document.querySelector("#game-canvas");
 const uiRoot = document.querySelector("#ui-root");
 canvas?.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
-    showBootstrapError(new Error("O contexto WebGL foi perdido. Tente o modo seguro."));
+    showContextLost();
+});
+canvas?.addEventListener("webglcontextrestored", () => {
+    window.clearTimeout(contextTimer);
+    // Alguns quadros para o motor reenviar texturas e materiais.
+    window.setTimeout(() => bootFallback?.remove(), 600);
 });
 let interruptedBoot = false;
 try {
@@ -139,6 +188,7 @@ else {
         catch {
             // No-op.
         }
+        started = true;
         bootFallback?.remove();
     })
         .catch(showBootstrapError);

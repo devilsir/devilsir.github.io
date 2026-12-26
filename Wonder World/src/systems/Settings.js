@@ -1,9 +1,10 @@
+// `points` e `spots`: quantas luminárias do cenário iluminam a cena ao mesmo tempo.
 export const GRAPHICS_QUALITY = {
-  lite:        { maxPixels: 64000,   minScale: 2.15, fps: 30, textureSize: 128, effects: 0, fog: 0.014, viewRange: 145 },
-  performance: { maxPixels: 112000,  minScale: 1.75, fps: 60, textureSize: 128, effects: 1, fog: 0.014, viewRange: 155 },
-  balanced:    { maxPixels: 270000,  minScale: 1.25, fps: 60, textureSize: 256, effects: 2, fog: 0.017, viewRange: 170 },
-  high:        { maxPixels: 650000,  minScale: 1,    fps: 60, textureSize: 256, effects: 3, fog: 0.019, viewRange: 190 },
-  cinematic:   { maxPixels: 2100000, minScale: 1,    fps: 60, textureSize: 512, effects: 4, fog: 0.021, viewRange: 220 }
+  lite:        { maxPixels: 230000,  minScale: 1.5,  fps: 30, textureSize: 128, effects: 0, fog: 0.022, viewRange: 120, points: 2, spots: 1, anisotropy: 1 },
+  performance: { maxPixels: 450000,  minScale: 1,    fps: 60, textureSize: 256, effects: 1, fog: 0.020, viewRange: 130, points: 3, spots: 1, anisotropy: 4 },
+  balanced:    { maxPixels: 600000,  minScale: 1,    fps: 60, textureSize: 512, effects: 2, fog: 0.019, viewRange: 145, points: 3, spots: 1, anisotropy: 4 },
+  high:        { maxPixels: 1250000, minScale: 1,    fps: 60, textureSize: 512, effects: 3, fog: 0.019, viewRange: 165, points: 4, spots: 1, anisotropy: 8 },
+  cinematic:   { maxPixels: 2400000, minScale: 1,    fps: 60, textureSize: 512, effects: 4, fog: 0.020, viewRange: 200, points: 5, spots: 2, anisotropy: 16 }
 };
 
 export const GRAPHICS_OPTIONS = [
@@ -13,6 +14,9 @@ export const GRAPHICS_OPTIONS = [
   ["high", "Alto"],
   ["cinematic", "Cinemático"]
 ];
+
+// Computadores começam no Equilibrado; celulares e tablets, no Desempenho.
+const touchFirst = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
 export const DEFAULT_SETTINGS = {
     masterVolume: 0.82,
@@ -36,7 +40,7 @@ export const DEFAULT_SETTINGS = {
     extendedBossWindows: false,
     extendedPuzzleWindows: false,
     simplifiedChase: false,
-    performancePreset: "performance"
+    performancePreset: touchFirst ? "performance" : "balanced"
 };
 const STORAGE_KEY = "atracao-final-settings-v1";
 const clamp = (value, min, max, fallback) => {
