@@ -180,7 +180,11 @@
         return !match || V.Quests.isUnlocked(+match[1]);
       },
       blocked(m, x, y, r = 11) {
-        return x - r < T || y - r < T || x + r > (m.width - 1) * T || y + r > (m.height - 1) * T || m.solids.some((s) => x + r > s.x && x - r < s.x + s.w && y + r > s.y && y - r < s.y + s.h);
+        const left = x - r, right = x + r, top = y - r, bottom = y + r;
+        if (left < T || top < T || right > (m.width - 1) * T || bottom > (m.height - 1) * T) return true;
+        // The hottest check of world building: a plain loop avoids a callback per solid.
+        for (const s of m.solids) if (right > s.x && left < s.x + s.w && bottom > s.y && top < s.y + s.h) return true;
+        return false;
       },
       safe(m, x, y, avoid = true) {
         const cx = Math.round(x), cy = Math.round(y);
@@ -1091,7 +1095,7 @@
         if (m.chapter === 5 && V.state.projects.length) W.drawProjects(ctx, cam);
         if (V.PixPresence?.following()) V.PixPresence.draw(ctx, V.Player.data, cam);
         if (V.Game.scanTarget) {
-          const o = V.Game.scanTarget;
+          const o = V.Game.scanTarget, p = V.Player.data;
           ctx.strokeStyle = "#f4b85a";
           ctx.lineWidth = 2;
           ctx.setLineDash([6, 5]);

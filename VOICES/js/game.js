@@ -375,7 +375,7 @@
         if (V.modal) return;
         if (V.Dialogue.active) {
           if (["enter", "e", " "].includes(k)) {
-            if (e.target?.tagName === "BUTTON" && e.target.id !== "dialogue-next" && k === "enter") V.Input.pressed.delete(k);
+            if (e.target?.tagName === "BUTTON" && e.target.id !== "dialogue-next" && k !== "e") V.Input.pressed.delete(k);
             else e.preventDefault?.();
           }
           if (k === "t") {

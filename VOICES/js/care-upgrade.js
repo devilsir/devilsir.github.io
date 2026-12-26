@@ -93,7 +93,8 @@
         return (8 - V.Environment.time() + 24) % 24 || 24;
       },
       preview(hours) {
-        const l = L.ensure(), c = P.ensure().clock, total = c.hour + hours;
+        // Whole minutes: float residue such as 7.999999 would read as 07:00 instead of 08:00.
+        const l = L.ensure(), c = P.ensure().clock, total = Math.round((c.hour + hours) * 60) / 60;
         return { hours, day: c.day + Math.floor(total / 24), hour: total % 24, energy: hours >= 7 ? 100 : Math.min(100, l.energy + hours * 14), food: Math.max(0, l.food - hours * 1.2), water: Math.max(0, l.water - hours * 1.8) };
       },
       chooseBed(o) {

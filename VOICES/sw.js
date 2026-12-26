@@ -56,7 +56,9 @@ async function installShell() {
   const styles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(match => match[1]);
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
   const titleMedia = ['assets/fonts/voices-sans.woff', 'assets/backgrounds/new-harmony.webp'];
-  const urls = new Set([...CORE, ...styles, ...scripts].map(file => new URL(file, APP).href));
+  // Root-relative files (/...) belong to the hosting hub, not to the game. They are optional:
+  // a single 404 here would cancel the whole install.
+  const urls = new Set([...CORE, ...styles, ...scripts].filter(file => !file.startsWith('/')).map(file => new URL(file, APP).href));
   const cache = await caches.open(SHELL);
   await cache.addAll([...urls]);
   await cache.put(canonical, response.clone());

@@ -322,7 +322,8 @@
             if (a.expedition) return "A\xE7\xE3o das batalhas de cap\xEDtulo";
             if (!r.story.interpreted.includes(a.id)) return "Compare as fontes com a m\xE1scara";
             if (!a.enemies[0]?.health) return "A manifesta\xE7\xE3o principal caiu";
-            if (a.allies.length > 3 && a.contextRound === a.round) return "As fontes j\xE1 foram apresentadas nesta rodada";
+            // One presentation per round: a full party would otherwise end any battle in its first round.
+            if (a.contextRound === a.round) return "As fontes j\xE1 foram apresentadas nesta rodada";
             return a.enemies[0].shield > 0 ? "Desfa\xE7a a barreira primeiro" : "";
           case "retreat":
             return a.canRetreat ? "" : "Recuo indispon\xEDvel neste confronto";

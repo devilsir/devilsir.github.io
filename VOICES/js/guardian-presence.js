@@ -80,7 +80,9 @@
       ctx.globalAlpha = state.alpha;
       if (!A.draw(ctx, "zambeto", action, x, y + 10, 150, time, o.dir === 1)) {
         const img = V.Assets.images.zambeto;
-        if (img) ctx.drawImage(img, (o.frame || 0) % 4 * 128, (o.dir || 0) * 144, 128, 144, Math.round(x - 59), Math.round(y - 123), 118, 133);
+        if (!V.Assets.ready(img)) {
+          if (V.AssetLoader.byImage.get(img)?.state === "deferred") V.AssetLoader.request(img);
+        } else ctx.drawImage(img, (o.frame || 0) % 4 * 128, (o.dir || 0) * 144, 128, 144, Math.round(x - 59), Math.round(y - 123), 118, 133);
       }
       if (V.World.nearest?.id === o.id) V.Living.marker(ctx, x, y - 139, "E", "#e8cc82");
       ctx.restore();

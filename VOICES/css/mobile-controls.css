@@ -59,6 +59,10 @@
   right: calc(max(var(--touch-side), env(safe-area-inset-right)) + var(--touch-button) + 12px);
   font-size: 10px;
 }
+/* On land this button has no action; at sea it raises and drops the anchor. */
+body:not(.maritime-sailing) #touch-shield {
+  display: none;
+}
 .touch-layout .adv-clock {
   top: calc(var(--touch-mission-height,78px) + 18px);
   left: 10px;
@@ -89,7 +93,7 @@
   font-size: 9px;
 }
 .touch-layout .interact-hint {
-  bottom: calc(var(--touch-zone) + 42px);
+  bottom: calc(var(--touch-zone) + 58px);
   left: 50%;
   transform: translateX(-50%);
   max-width: calc(100% - 24px);
@@ -243,6 +247,9 @@
   }
   .touch-layout .touch-action {
     bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .touch-layout .life-hud {
+    bottom: calc(var(--touch-zone) - 11px);
   }
   .touch-layout .interact-hint {
     bottom: 12px;

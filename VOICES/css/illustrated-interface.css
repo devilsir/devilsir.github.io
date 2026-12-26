@@ -927,6 +927,37 @@
     padding-top: 11px;
   }
 }
+/* Phones on their side: one scrolling row, so the menu does not take over the scene. */
+@media (orientation: landscape) and (max-height: 520px) {
+  #app .game-toolbar {
+    min-height: 54px;
+    padding-top: 2px;
+    padding-bottom: max(3px, env(safe-area-inset-bottom));
+  }
+  #app .game-toolbar .tools {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    gap: 5px;
+    padding: 2px 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  #app .game-toolbar .tools .icon-menu-button {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    flex-basis: 44px;
+  }
+  #app .game-toolbar .tools .icon-menu-button > img.illustrated-icon {
+    width: 33px;
+    height: 33px;
+  }
+  .game-toolbar .tools .icon-menu-button::before {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .game-toolbar .tools .icon-menu-button,
   .illustrated-pause .pause-art-action {
