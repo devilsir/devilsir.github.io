@@ -1,30 +1,43 @@
+// Caderno: conceitos, tabela periódica, moléculas em 3D, referência e registros.
 (function(){
- const C=window.ChemCore=window.ChemCore||{},U=C.Utils;
- class NotebookUI{
-  constructor(save){this.save=save;this.modal=null;this.tab='concepts'}
-  open(tab='concepts'){this.tab=tab;this.render()}
-  render(){this.modal?.remove();const el=document.createElement('div');el.className='modal-backdrop';el.innerHTML=`<section class="modal wide" role="dialog" aria-modal="true" aria-label="Caderno de Laboratório"><header class="modal-header"><div><p class="eyebrow">Íon // Arquivo científico</p><h2>Caderno de Laboratório</h2></div><button class="btn icon ghost" data-close aria-label="Fechar">×</button></header><div class="notebook-layout"><nav class="notebook-nav">${this.nav()}</nav><div class="notebook-content" data-content></div></div></section>`;document.body.appendChild(el);this.modal=el;el.querySelector('[data-close]').onclick=()=>this.close();el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{this.tab=b.dataset.tab;this.render()});this.drawContent();requestAnimationFrame(()=>el.querySelector('[data-close]').focus())}
-  nav(){const tabs=[['concepts','Conceitos'],['periodic','Tabela periódica'],['formulas','Fórmulas'],['molecules','Moléculas'],['glossary','Glossário'],['mistakes','Erros comuns'],['curriculum','Mapa curricular'],['evidence','Evidências']];return tabs.map(([id,label])=>`<button class="btn small ${this.tab===id?'active':''}" data-tab="${id}">${label}</button>`).join('')}
-  drawContent(){const box=this.modal.querySelector('[data-content]'),data=C.Data.notebook;if(this.tab==='concepts'){const unlocked=new Set(this.save.data.progress.notebookUnlocked);box.innerHTML=`<div class="section-heading"><div><p class="eyebrow">Arquivo progressivo</p><h2>Conceitos descobertos</h2></div><p>Informações aprofundadas aparecem conforme as missões são concluídas.</p></div><div class="entry-grid">${data.concepts.map(x=>`<article class="entry-card" style="opacity:${unlocked.has(x.id)?1:.38}"><span class="tagline">${x.year}º ano</span><h3>${unlocked.has(x.id)?U.escape(x.title):'Registro bloqueado'}</h3><p>${unlocked.has(x.id)?U.escape(x.summary):'Complete missões deste setor para descriptografar o conceito.'}</p>${unlocked.has(x.id)?`<p style="margin-top:10px;color:var(--lime)"><b>Evidência:</b> ${U.escape(x.evidence)}</p>`:''}</article>`).join('')}</div>`}
-  else if(this.tab==='periodic')this.periodic(box);
-  else if(this.tab==='formulas')box.innerHTML=`<h2>Referência de fórmulas</h2><p class="subtitle">Use as unidades e verifique as condições de validade.</p><div class="table-scroll"><table class="formula-table"><thead><tr><th>Grandeza</th><th>Relação</th><th>Observação</th></tr></thead><tbody>${data.formulas.map(r=>`<tr><td>${U.escape(r[0])}</td><td><strong>${U.chemicalHTML(r[1])}</strong></td><td>${U.escape(r[2])}</td></tr>`).join('')}</tbody></table></div>`;
-  else if(this.tab==='molecules')box.innerHTML=`<h2>Galeria de moléculas e compostos</h2><div class="entry-grid">${data.molecules.map(m=>`<article class="entry-card"><span class="tagline">${U.chemicalHTML(m.formula)}</span><h3>${U.escape(m.name)}</h3><p><b>Estrutura:</b> ${U.escape(m.geometry)}. <b>Modelo de ligação:</b> ${U.escape(m.bonds)}.</p><p><b>Aplicação:</b> ${U.escape(m.use)}.</p><p style="color:var(--amber)"><b>Segurança:</b> ${U.escape(m.safety)}</p></article>`).join('')}</div>`;
-  else if(this.tab==='glossary')box.innerHTML=`<h2>Glossário</h2><div class="entry-grid">${data.glossary.map(g=>`<article class="entry-card"><h3>${U.escape(g[0])}</h3><p>${U.escape(g[1])}</p></article>`).join('')}</div>`;
-  else if(this.tab==='mistakes')box.innerHTML=`<h2>Erros comuns em quarentena</h2><div class="entry-grid">${data.misconceptions.map(g=>`<article class="entry-card"><h3>${U.escape(g[0])}</h3><p>${U.escape(g[1])}</p></article>`).join('')}</div>`;
-  else if(this.tab==='curriculum')this.curriculum(box);
-  else this.evidence(box)}
-  periodic(box){box.innerHTML=`<div class="section-heading"><div><p class="eyebrow">118 elementos</p><h2>Tabela periódica</h2></div><p>Massas atômicas aproximadas. Elementos sintéticos e radioativos exigem interpretação contextual.</p></div><div class="periodic-wrap"><div class="periodic-table">${C.Data.elements.map(e=>`<button class="element cat-${e.category}" style="grid-row:${e.row};grid-column:${e.column}" data-z="${e.number}" aria-label="${e.name}, número atômico ${e.number}"><span class="z">${e.number}</span><span class="symbol">${e.symbol}</span><span class="name">${e.name}</span></button>`).join('')}</div></div>`;box.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>this.element(+b.dataset.z))}
-  element(z){const e=C.Data.elements.find(x=>x.number===z);const d=document.createElement('div');d.className='modal-backdrop';d.style.zIndex=650;d.innerHTML=`<section class="modal"><header class="modal-header"><h2>${e.name}</h2><button class="btn icon ghost">×</button></header><div class="modal-body element-detail"><div class="element-big"><div><small>${e.number}</small><strong>${e.symbol}</strong><small>${e.mass}</small></div></div><div><p><b>Grupo:</b> ${e.group||'série interna'} · <b>Período:</b> ${e.period}</p><p><b>Classificação:</b> ${e.classification}</p><p><b>Aplicações:</b> ${e.application}.</p><p style="color:var(--amber)"><b>Segurança e ambiente:</b> ${e.safety}</p></div></div></section>`;document.body.appendChild(d);d.querySelector('button').onclick=()=>d.remove()}
-  curriculum(box){
-   const cur=C.Data.curriculum;
-   const cards=C.Data.missions.map(m=>{
-    const codes=m.bncc.map(code=>`<span title="${U.escape(cur.skills[code]||'')}">${code}</span>`).join(' · ');
-    return `<article class="entry-card" style="margin-bottom:10px"><span class="tagline">${m.year}º ano · ${m.id.toUpperCase()}</span><h3>${U.escape(m.title)}</h3><p><b>Tópico:</b> ${U.escape(m.topic)}</p><p><b>Objetivo:</b> ${U.escape(m.learningObjective)}</p><p><b>BNCC:</b> ${codes}</p><p><b>CRMG:</b> ${U.escape(m.crmg)}</p></article>`;
-   }).join('');
-   box.innerHTML=`<h2>Mapeamento curricular</h2><p class="teacher-note">${U.escape(cur.note)}</p>${cards}`;
+  const C = window.ChemCore = window.ChemCore || {}, U = C.Utils;
+  const TABS = [['concepts', 'Conceitos'], ['periodic', 'Tabela periódica'], ['molecules', 'Moléculas'], ['reference', 'Referência'], ['records', 'Registros']];
+  const KIND = {alkali:'Metal alcalino', alkaline:'Alcalino-terroso', transition:'Metal de transição', post:'Outros metais', metalloid:'Semimetal', nonmetal:'Não metal', halogen:'Halogênio', noble:'Gás nobre', lanthanide:'Lantanídeo', actinide:'Actinídeo'};
+
+  class NotebookUI {
+    constructor(app) { this.app = app; this.tab = 'concepts'; }
+    open(tab) {
+      if (tab) this.tab = tab; this.sheet?.close(true);
+      const s = this.sheet = C.sheet({title:'Caderno', full:true, onClose:() => this.stage?.stop()});
+      s.body.innerHTML = `<div class="tabs" role="tablist">${TABS.map(([id, l]) => `<button type="button" role="tab" data-tab="${id}">${l}</button>`).join('')}</div><div class="pane"></div>`; this.pane = s.body.querySelector('.pane');
+      s.body.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { this.tab = b.dataset.tab; this.draw(); }); this.draw();
+    }
+    draw() { this.stage?.stop(); this.stage = null; this.sheet.body.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === this.tab))); this.pane.className = 'pane ' + this.tab; this.pane.scrollTop = 0; this[this.tab](this.pane, C.Data.notebook, this.app.save.data); }
+
+    // Lista à esquerda, leitura à direita: um conceito por vez.
+    concepts(box, data, save) {
+      const open = new Set(save.progress.notebookUnlocked), list = data.concepts, locked = y => list.filter(c => c.year === y && !open.has(c.id)).length;
+      box.innerHTML = `<div class="index">${[1, 2, 3].map(y => `<h3>${y}º ano</h3>${list.filter(c => c.year === y && open.has(c.id)).map(c => `<button type="button" data-c="${c.id}">${U.escape(c.title)}</button>`).join('')}${locked(y) ? `<p class="dim">${locked(y)} por descobrir nas missões</p>` : ''}`).join('')}</div><article class="read"></article>`;
+      const read = box.querySelector('.read'), pick = id => { const c = list.find(x => x.id === id); box.querySelectorAll('[data-c]').forEach(b => b.toggleAttribute('aria-current', b.dataset.c === id)); read.innerHTML = `<h2>${U.escape(c.title)}</h2><p class="lead">${U.chem(c.summary)}</p><h4>Você domina quando consegue</h4><p>${U.chem(c.evidence)}</p>`; };
+      box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => pick(b.dataset.c)); pick(list.find(c => open.has(c.id)).id);
+    }
+    periodic(box, data, save) {
+      const got = new Set(save.progress.elements), els = C.Data.elements;
+      box.innerHTML = `<div class="ptable-wrap"><div class="ptable">${els.map(e => `<button type="button" class="el k-${e.category} ${got.has(e.number) ? 'got' : ''}" style="grid-row:${e.row};grid-column:${e.column}" data-z="${e.number}" aria-label="${e.name}, número atômico ${e.number}"><small>${e.number}</small>${e.symbol}</button>`).join('')}<div class="el-card" aria-live="polite"></div></div></div><p class="dim">${got.size} de 118 elementos encontrados nas missões. Os achados têm um ponto dourado.</p>`;
+      const card = box.querySelector('.el-card'), pick = z => { const e = els[z - 1]; box.querySelectorAll('[data-z]').forEach(b => b.toggleAttribute('aria-current', +b.dataset.z === z)); const common = /^O risco depende/.test(e.safety); card.innerHTML = `<div class="sym k-${e.category}"><small>${e.number}</small>${e.symbol}<em>${U.num(e.mass, 3)}</em></div><div><h3>${e.name}</h3><p class="dim">${KIND[e.category] || e.classification}${e.group ? ` · grupo ${e.group}` : ''} · período ${e.period}</p><p>${U.escape(e.application[0].toUpperCase() + e.application.slice(1))}.</p>${common ? '' : `<p class="warn">${U.escape(e.safety)}</p>`}</div>`; };
+      box.querySelectorAll('[data-z]').forEach(b => { b.onclick = () => pick(+b.dataset.z); b.onpointerenter = ev => { if (ev.pointerType === 'mouse') pick(+b.dataset.z); }; }); pick(6);
+    }
+    molecules(box, data) {
+      box.innerHTML = `<div class="index">${data.molecules.map((m, i) => `<button type="button" data-m="${i}">${U.escape(m.name)} <em>${U.chem(m.formula)}</em></button>`).join('')}</div><article class="read"><div class="viewer"></div><div class="about"></div></article>`; let mol = null;
+      const st = this.stage = C.Kit.stage(box.querySelector('.viewer'), (g, t, dt) => { spin.step(dt); if (mol) { C.Art.light(g, 0, 0, 190, '#9ec9e6', .2); C.Art.drawMol(g, mol, 0, 0, Math.min(84, 150 / mol.size), spin.ry, spin.rx); } }, {w:560, h:330, label:'Modelo 3D: arraste para girar'}), spin = st.spin(.4);
+      const pick = i => { const m = data.molecules[i]; mol = C.Art.mol(m.formula); box.querySelectorAll('[data-m]').forEach(b => b.toggleAttribute('aria-current', +b.dataset.m === i)); box.querySelector('.about').innerHTML = `<h2>${U.escape(m.name)} <em>${U.chem(m.formula)}</em></h2><p>Geometria ${U.chem(m.geometry)}. Ligações: ${U.chem(m.bonds)}.</p><p>${U.escape(m.use[0].toUpperCase() + m.use.slice(1))}.</p><p class="warn">${U.escape(m.safety)}</p>`; }; box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => pick(+b.dataset.m)); pick(0);
+    }
+    reference(box, data) {
+      box.innerHTML = `<section><h3>Fórmulas</h3><dl class="formulas">${data.formulas.map(f => `<div><dt>${U.escape(f[0])}</dt><dd>${U.chem(f[1])}<small>${U.chem(f[2])}</small></dd></div>`).join('')}</dl></section><section><h3>Erros comuns</h3>${data.misconceptions.map(m => `<details><summary>${U.escape(m[0].replace(/[“”]/g, ''))}</summary><p>${U.chem(m[1])}</p></details>`).join('')}</section><section><h3>Glossário</h3><dl class="gloss">${data.glossary.map(g => `<div><dt>${U.escape(g[0])}</dt><dd>${U.escape(g[1])}</dd></div>`).join('')}</dl></section>`;
+    }
+    records(box, data, save) {
+      const r = save.reports; box.innerHTML = r.length ? `<div class="scroll"><table><thead><tr><th>Missão</th><th>Conceito</th><th>Aproveitamento</th><th>Data</th></tr></thead><tbody>${r.map(x => `<tr><td>${U.escape(x.missionTitle)}</td><td>${U.escape(x.rank)}</td><td>${Math.round((x.accuracy || 0) * 100)}%</td><td>${U.formatDate(x.date)}</td></tr>`).join('')}</tbody></table></div><div class="actions"><button type="button" class="quiet" data-json>Baixar meu progresso</button></div>` : '<p class="lead">Seus resultados aparecem aqui depois da primeira missão.</p>'; box.querySelector('[data-json]')?.addEventListener('click', () => this.app.save.exportJSON());
+    }
   }
-  evidence(box){const reports=this.save.data.reports;box.innerHTML=`<div class="section-heading"><div><p class="eyebrow">Dados locais</p><h2>Evidências geradas</h2></div><button class="btn small" data-json>Exportar JSON</button></div>${reports.length?`<div class="table-scroll"><table class="report-table"><thead><tr><th>Data</th><th>Missão</th><th>Rank</th><th>Precisão</th><th>Núcleos</th></tr></thead><tbody>${reports.map(r=>`<tr><td>${U.formatDate(r.date)}</td><td>${U.escape(r.missionTitle)}</td><td>${r.rank}</td><td>${Math.round((r.accuracy||0)*100)}%</td><td>${r.cores}/3</td></tr>`).join('')}</tbody></table></div>`:'<p>Nenhuma missão concluída ainda.</p>'}`;box.querySelector('[data-json]')?.addEventListener('click',()=>this.save.exportJSON())}
-  close(){this.modal?.remove();this.modal=null;const cb=this.onClose;this.onClose=null;cb?.()}
- }
- C.NotebookUI=NotebookUI;
+  C.NotebookUI = NotebookUI;
 })();

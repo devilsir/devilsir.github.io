@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Jogo de ação e Química para o Ensino Médio, alinhado à BNCC e ao CRMG. Explore a tabela periódica, missões e experimentos sobre a matéria.">
-  <meta name="theme-color" content="#050a12">
+  <meta name="theme-color" content="#0a0d13">
   <title>CHEMCORE: Ruptura Elemental — Jogo de Química</title>
   <link rel="canonical" href="https://devilsir.github.io/CHEMCORE-Ruptura-Elemental/">
   <meta property="og:type" content="website">
@@ -20,16 +20,15 @@
   <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/chemcore.jpg">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/CHEMCORE-Ruptura-Elemental/#webpage","url":"https://devilsir.github.io/CHEMCORE-Ruptura-Elemental/","name":"CHEMCORE: Ruptura Elemental — Jogo de Química","description":"Jogo de ação e Química para o Ensino Médio, alinhado à BNCC e ao CRMG. Explore a tabela periódica, missões e experimentos sobre a matéria.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/chemcore.jpg"}}</script>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="./assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./assets/styles/main.css">
 
 <script src="/central-pwa-nav.js?v=1" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
-  <main id="main-content" class="app-shell" aria-live="polite">
-    <div id="app"></div>
-  </main>
-  <noscript>Ative o JavaScript para jogar CHEMCORE: Ruptura Elemental.</noscript>
+  <a class="skip-link" href="#app">Pular para o conteúdo</a>
+  <main id="app"></main>
+  <noscript>Ative o JavaScript para jogar Chemcore: Ruptura Elemental.</noscript>
 
   <script defer src="./assets/js/data/curriculum.js"></script>
   <script defer src="./assets/js/data/periodic-table.js"></script>
@@ -40,12 +39,20 @@
   <script defer src="./assets/js/core/save.js"></script>
   <script defer src="./assets/js/core/audio.js"></script>
   <script defer src="./assets/js/core/input.js"></script>
-  <script defer src="./assets/js/ui/challenge-ui.js"></script>
+  <script defer src="./assets/js/art/chem-art.js"></script>
+  <script defer src="./assets/js/art/scenery.js"></script>
+  <script defer src="./assets/js/art/actors.js"></script>
+  <script defer src="./assets/js/art/title.js"></script>
+  <script defer src="./assets/js/game/level.js"></script>
+  <script defer src="./assets/js/game/game.js"></script>
+  <script defer src="./assets/js/challenges/kit.js"></script>
+  <script defer src="./assets/js/challenges/cards.js"></script>
+  <script defer src="./assets/js/challenges/sims-a.js"></script>
+  <script defer src="./assets/js/challenges/sims-b.js"></script>
+  <script defer src="./assets/js/ui/dialog.js"></script>
   <script defer src="./assets/js/ui/notebook-ui.js"></script>
-  <script defer src="./assets/js/ui/sandbox-ui.js"></script>
+  <script defer src="./assets/js/ui/lab-ui.js"></script>
   <script defer src="./assets/js/ui/teacher-ui.js"></script>
-  <script defer src="./assets/js/core/game.js"></script>
   <script defer src="./assets/js/ui/ui.js"></script>
-  <script defer src="./assets/js/main.js"></script>
-</body>
+  <script defer src="./assets/js/main.js"></script></body>
 </html>

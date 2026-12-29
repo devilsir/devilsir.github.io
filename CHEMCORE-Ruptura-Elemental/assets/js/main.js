@@ -1,22 +1,20 @@
+// Inicialização.
 (function(){
- function boot(){
-  const root=document.getElementById('app');
-  try{
-   const save=new ChemCore.SaveSystem();
-   const audio=new ChemCore.AudioSystem(save);
-   const input=new ChemCore.InputSystem(save);
-   const app=new ChemCore.AppUI(root,save,audio,input);
-   window.ChemCoreApp=app;
-   app.title();
-   window.addEventListener('error',event=>{
-    console.error(event.error||event.message);
-    if(window.ChemCoreApp)window.ChemCoreApp.toast('Um sistema apresentou instabilidade, mas o progresso local foi preservado.','error');
-   });
-   document.addEventListener('visibilitychange',()=>{if(document.hidden&&app.game&&!app.game.paused)app.pauseGame()});
-  }catch(error){
-   console.error(error);
-   root.innerHTML=`<section class="loading-screen"><div class="loading-card"><p class="eyebrow">Falha de inicialização</p><h1>CHEMCORE</h1><p>O navegador bloqueou um recurso local. Abra novamente pelo GitHub Pages ou por um servidor estático simples. O jogo não exige instalação nem login.</p><pre style="white-space:pre-wrap;color:#ff9bad">${String(error.message||error)}</pre></div></section>`;
+  const C = window.ChemCore;
+  function boot() {
+    const root = document.getElementById('app');
+    try {
+      const save = new C.SaveSystem(), audio = new C.AudioSystem(save), input = new C.InputSystem(save), app = new C.AppUI(root, save, audio, input);
+      window.ChemCoreApp = app;
+      const start = () => app.title();
+      // Espera a fonte para o canvas não desenhar o primeiro quadro com outra letra.
+      Promise.race([document.fonts?.load('400 16px "DM Sans"') || Promise.resolve(), new Promise(r => setTimeout(r, 900))]).then(start, start);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) app.pause(); });
+      window.addEventListener('blur', () => { if (app.game && !document.querySelector('.terminal')) app.pause(); });
+    } catch (error) {
+      console.error(error);
+      root.innerHTML = '<section class="screen"><div class="page narrow"><h1>O jogo não abriu</h1><p class="lead">Recarregue a página. Se continuar assim, abra em um navegador atualizado.</p></div></section>';
+    }
   }
- }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
