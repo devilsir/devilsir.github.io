@@ -1,102 +1,105 @@
 const Session=(()=>{
- const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const fmt=n=>(Number(n)||0).toLocaleString('pt-BR'),sec=n=>`${(Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})}s`;
+ const esc=Expansion.safeText;
+ const fmt=n=>(Number(n)||0).toLocaleString('pt-BR'),sec=n=>`${(Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})} s`;
  let inMenu=true,previousPaused=true,authBusy=false,unlockedId=null;
  const scoreData=()=>Progress.data.phaseRecords||{};
  const player=()=>Progress.anonymous||!!(unlockedId&&Progress.data.playerName&&Progress.data.profileId===unlockedId);
  function total(){return Array.from({length:8},(_,i)=>Math.max(Number(scoreData()[i]?.bestScore)||0,Number(Progress.data.scores?.[i])||0)).reduce((a,b)=>a+b,0)}
- function countAnswers(){return (Progress.data.answerHistory||[]).length}
+ // Menu curto: só o que faz sentido agora. O resto mora dentro de cada seção.
  function renderIntro(){
   $('frontMain').classList.remove('hidden');$('frontPanel').classList.add('hidden');$('frontPanelBody').replaceChildren();
-  $('frontContinue').classList.toggle('hidden',!player());
-  const guest=$('frontGuest');
-  guest.querySelector('strong').textContent=Progress.anonymous?'Saves do modo anônimo':'Jogar em modo anônimo';
+  const inside=player(),battle=gameStarted&&!gameOver&&!phaseCompletePending,chapter=waves[Progress.data.chapter||0];
+  const main=inside?[['Continuar',battle?`${waves[waveIndex].short} · batalha em andamento`:`Capítulo ${(Progress.data.chapter||0)+1} · ${chapter.short}`,resume],['Campanha','Capítulos, desafios e placar',()=>Interface.open('campaign')],['Oficina',`${fmt(Progress.data.research)} de pesquisa · ${fmt(Arsenal.data().coins)} moedas`,()=>Interface.open('research')],['Observatório','Corpos celestes, planetas e laboratório',()=>Interface.open('codex')]]
+   :[['Jogar agora','Sem cadastro, salvo neste navegador',quickPlay],['Entrar no meu perfil','Continue de qualquer aparelho',viewLoad],['Criar perfil','Nome, turma e senha',viewNew]];
+  $('frontNav').replaceChildren(...main.map(([name,note,run],i)=>{const b=document.createElement('button');b.type='button';b.className=i?'':'lead';b.innerHTML='<strong></strong><small></small>';b.firstChild.textContent=name;b.lastChild.textContent=note;b.onclick=run;return b}));
+  const links=[['Como jogar',()=>Interface.open('help')],...(inside?[['Configurações',()=>Interface.open('settings')],['Trocar de jogador',leave]]:[]),['Área do professor',()=>openTeacherConsole('')],...(inside?[]:[['Créditos',()=>Interface.open('credits')]])];
+  $('frontLinks').replaceChildren(...links.map(([name,run])=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=run;return b}));
   renderSyncStatus();
-  $('frontMetrics').innerHTML=player()?`<span><b>${esc(Progress.data.playerName)}</b> Explorador</span><span><b>${fmt(total())}</b> Pontos no placar</span><span><b>${fmt(countAnswers())}</b> Respostas</span><span><b>◈ ${fmt(Arsenal.data().coins)}</b> Moedas</span>`:`<span><b>8</b> Capítulos</span><span><b>24</b> Descobertas</span><span><b>∞</b> Estratégias</span>`;
-  $('frontNavigation').querySelectorAll('button').forEach(b=>{b.disabled=!player();b.title=player()?'':'Inicie ou carregue um jogo para acessar esta seção.'});
-  $('frontScore').disabled=!player();$('frontArsenal').disabled=!player();
  }
  function renderSyncStatus(){
-  const state=OrbitalCloud.state;
-  $('cloudSyncStatus').textContent=Progress.anonymous?(Progress.available?`Modo anônimo · save ${Progress.anonymousSlot} · neste navegador`:'Modo anônimo · não foi possível salvar neste navegador'):state.student?(state.lastError?'☁ Pendência de sincronização':state.pending?'☁ Salvando progresso…':'☁ Progresso sincronizado'):'☁ Sincronização disponível com uma conta';
+  const state=OrbitalCloud.state;let text='';
+  if(Progress.anonymous)text=Progress.available?`Jogando sem cadastro · espaço ${Progress.anonymousSlot}`:'Este navegador não permitiu salvar';
+  else if(state.student)text=`${Progress.data.playerName} · ${state.lastError?'aguardando conexão para sincronizar':state.pending?'salvando…':'progresso sincronizado'}`;
+  else if(player())text=`${Progress.data.playerName} · salvo só neste aparelho`;
+  $('cloudSyncStatus').textContent=text;
  }
+ function resume(){enterPlay();if(!Progress.data.resume&&(gameOver||phaseCompletePending))startStage(Progress.data.chapter||0)}
+ function quickPlay(){if(Progress.anonymousSlots().some(s=>s.occupied))viewAnonymous();else playAnonymous(1)}
+ function leave(){saveRun();if(!Progress.anonymous&&OrbitalCloud.state.pending)OrbitalCloud.flush().finally(lock);else lock()}
+ function lock(){OrbitalCloud.logout();TeacherConsole.destroy();TutorialGuide.resetForSave();if(Progress.anonymous)Progress.closeAnonymous();unlockedId=null;inMenu=true;gameMode='campaign';randomModifier=null;if(!loadRun())resetGame(Progress.data.chapter);paused=true;renderIntro()}
  function viewAnonymous(){
   if(authBusy)return;
   const slots=Progress.anonymousSlots();
-  panel('SEM LOGIN · ATÉ 3 SAVES','Modo anônimo','Escolha um espaço. Cada campanha fica salva separadamente, só neste navegador.',`<div class="save-slot-list anonymous-slots">${slots.map(({slot,active,occupied,chapter,battle})=>`<article class="save-slot"><span class="save-slot-avatar" aria-hidden="true">${slot}</span><div><strong>Save ${slot}${active?' · em uso':''}</strong><small>${occupied?`Capítulo ${chapter} · ${battle?'Batalha salva':'Campanha salva'}`:'Espaço vazio'}</small></div><div class="anonymous-slot-actions"><button type="button" class="secondary-btn" data-anonymous-open="${slot}" aria-label="${occupied?'Continuar':'Começar'} no save ${slot}">${occupied?'Continuar':'Começar'}</button>${occupied?`<button type="button" class="danger-control" data-anonymous-delete="${slot}" aria-label="Excluir save ${slot}">Excluir</button>`:''}</div></article>`).join('')}</div><p class="front-hint" id="anonymousFeedback" role="status">Esses saves não são vinculados à conta nem enviados à nuvem.</p>`);
+  panel('Sem cadastro','Escolha um espaço','Cada um guarda uma campanha diferente, só neste navegador.',`<div class="save-slot-list">${slots.map(({slot,active,occupied,chapter,battle})=>`<article class="save-slot"><div><strong>Espaço ${slot}${active?' · em uso':''}</strong><small>${occupied?`Capítulo ${chapter}${battle?' · batalha salva':''}`:'Vazio'}</small></div>${occupied?`<button type="button" class="link-btn" data-anonymous-delete="${slot}" aria-label="Excluir espaço ${slot}">Excluir</button>`:''}<button type="button" class="${occupied?'primary':'ghost'}" data-anonymous-open="${slot}" aria-label="${occupied?'Continuar':'Começar'} no espaço ${slot}">${occupied?'Continuar':'Começar'}</button></article>`).join('')}</div><p class="front-hint" id="anonymousFeedback" role="status"></p>`);
   const body=$('frontPanelBody');
   body.querySelectorAll('[data-anonymous-open]').forEach(b=>b.onclick=()=>playAnonymous(Number(b.dataset.anonymousOpen)));
   body.querySelectorAll('[data-anonymous-delete]').forEach(b=>b.onclick=()=>{
    const slot=Number(b.dataset.anonymousDelete);
-   if(!window.confirm(`Excluir o save ${slot}? Esta ação apaga apenas o progresso desse espaço.`))return;
+   if(!window.confirm(`Excluir o espaço ${slot}? O progresso dele será apagado.`))return;
    if(!Progress.eraseAnonymous(slot)){$('anonymousFeedback').textContent='Não foi possível excluir o save neste navegador.';return}
    renderSyncStatus();viewAnonymous();$('frontPanelBody').querySelector(`[data-anonymous-open="${slot}"]`)?.focus();
-   $('anonymousFeedback').textContent=`Save ${slot} excluído. O espaço pode ser usado de novo.`;
+   $('anonymousFeedback').textContent=`Espaço ${slot} excluído.`;
   });
  }
  function playAnonymous(slot){
   if(authBusy)return;
-  if(Progress.anonymousSlot===slot){enterPlay(true);if(!Progress.data.resume&&gameOver)startStage(Progress.data.chapter||0);return}
+  if(Progress.anonymousSlot===slot){resume();return}
   OrbitalCloud.logout();TeacherConsole.destroy();unlockedId=null;
-  Progress.openAnonymous(slot);TutorialGuide.resetForSave();Interface.applySettings();
-  modal.classList.add('hidden');quizModal.classList.add('hidden');labModal.classList.add('hidden');
-  const chapter=Progress.data.chapter||0;
-  previousPaused=false;
-  if(Progress.data.resume){resetGame(chapter);if(loadRun()){previousPaused=paused;enterPlay(true);TutorialGuide.scanUnlocks('campaign');TutorialGuide.resumeUnlocks()}else startStage(chapter)}else startStage(chapter);
-  if(!Progress.persist())showToast('O navegador não permitiu salvar. Você pode jogar, mas o progresso pode se perder ao fechar.');
+  Progress.openAnonymous(slot);TutorialGuide.resetForSave();Interface.applySettings();begin();
+  if(!Progress.persist())showToast('Este navegador não permitiu salvar: o progresso se perde ao fechar.');
+ }
+ // Abre a batalha salva ou, se não houver, o capítulo atual.
+ function begin(){
+  gameMode='campaign';randomModifier=null;previousPaused=false;
+  if(loadRun()){previousPaused=paused;enterPlay();TutorialGuide.resumeUnlocks();Interface.all()}else startStage(Progress.data.chapter||0);
  }
  function showMenu(){
-  if(checkpointInProgress){showToast('Conclua a pergunta antes de abrir o menu.');return}
-  if(!inMenu){previousPaused=paused;paused=true;saveRun()}OrbitalCloud.logoutTeacher()
-  inMenu=true;document.body.classList.add('menu-visible');renderIntro();
-  $('frontMenu').classList.remove('hidden');$('frontNew').focus();
+  if(checkpointInProgress)return;
+  if(!inMenu){previousPaused=paused;paused=true;saveRun()}OrbitalCloud.logoutTeacher();hideTowerPanel();
+  inMenu=true;document.body.classList.add('menu-visible');renderIntro();$('frontNav').firstElementChild?.focus({preventScroll:true});
  }
- function enterPlay(requestScreen=true){
+ function enterPlay(){
   if(!player())return false;OrbitalCloud.logoutTeacher();
-  const hadMenu=inMenu;inMenu=false;document.body.classList.remove('menu-visible');$('frontMenu').classList.add('hidden');
-  if(hadMenu&&gameStarted&&!gameOver&&!checkpointInProgress&&modal.classList.contains('hidden'))paused=previousPaused;
-  if(requestScreen)fullscreen();
-  return true;
- }
- function fullscreen(){
-  if(document.fullscreenElement||!document.documentElement.requestFullscreen)return;
-  try{const promise=document.documentElement.requestFullscreen({navigationUI:'hide'});promise?.then(()=>Mobile?.lock()).catch(()=>{});}catch{}
+  const hadMenu=inMenu;inMenu=false;document.body.classList.remove('menu-visible');Field.resize();
+  if(hadMenu&&running&&!gameOver&&!checkpointInProgress)paused=previousPaused;
+  if(hadMenu&&Mobile.touch&&!document.fullscreenElement){Interface.fullscreen();Mobile.lock()}
+  Interface.all();TutorialGuide.render();return true;
  }
  function panel(tag,title,lead,markup){$('frontMain').classList.add('hidden');$('frontPanel').classList.remove('hidden');$('frontPanelTag').textContent=tag;$('frontPanelTitle').textContent=title;$('frontPanelLead').textContent=lead;$('frontPanelBody').innerHTML=markup;$('frontBack').focus()}
  function validation(input,error){const name=input.value.trim().replace(/\s+/g,' ');if(name.length<2||name.length>48){error.textContent='Digite um nome de 2 a 48 caracteres.';input.focus();return null}return name}
  const classes='<option value="Turma 1">Turma 1</option><option value="Turma 2">Turma 2</option>';
  function viewNew(){
-  panel('NOVO PERFIL ONLINE','Nova expedição','Seu progresso será sincronizado ao Supabase. Você poderá continuar em outros dispositivos.',`<form id="newProfileForm" class="front-profile-form"><label>Nome do explorador<input id="newProfileName" minlength="2" maxlength="48" required autocomplete="off" placeholder="Seu nome"></label><label>Turma<select id="newProfileClass">${classes}</select></label><label>Crie sua senha<input id="newProfilePassword" type="password" minlength="6" maxlength="64" required autocomplete="new-password" placeholder="Pelo menos 6 caracteres"></label><label>Repita sua senha<input id="newProfileConfirm" type="password" minlength="6" maxlength="64" required autocomplete="new-password"></label><label class="password-visibility"><input id="newProfileShow" type="checkbox"> Mostrar as senhas</label><p class="front-hint">A senha será solicitada após atualizar ou fechar a página. A conta online permite continuar de outro dispositivo. O professor não terá acesso à sua senha original.</p><p id="profileError" class="profile-error" role="alert"></p><button class="primary-btn wide" type="submit">Criar perfil online ↗</button></form>`);
+  panel('Perfil online','Criar perfil','Seu progresso fica guardado na nuvem e abre em qualquer aparelho.',`<form id="newProfileForm" class="front-profile-form"><label>Seu nome<input id="newProfileName" minlength="2" maxlength="48" required autocomplete="off" placeholder="Seu nome"></label><label>Turma<select id="newProfileClass">${classes}</select></label><label>Crie sua senha<input id="newProfilePassword" type="password" minlength="6" maxlength="64" required autocomplete="new-password" placeholder="Pelo menos 6 caracteres"></label><label>Repita sua senha<input id="newProfileConfirm" type="password" minlength="6" maxlength="64" required autocomplete="new-password"></label><label class="password-visibility"><input id="newProfileShow" type="checkbox"> Mostrar as senhas</label><p class="front-hint">Guarde a senha: ela é pedida sempre que você abrir o jogo. Nem o professor consegue vê-la.</p><p id="profileError" class="profile-error" role="alert"></p><button class="primary-btn wide" type="submit">Criar perfil</button></form>`);
   $('newProfileName').focus();$('newProfileShow').onchange=e=>{for(const id of ['newProfilePassword','newProfileConfirm'])$(id).type=e.target.checked?'text':'password'};
   $('newProfileForm').onsubmit=async e=>{e.preventDefault();if(authBusy)return;const name=validation($('newProfileName'),$('profileError'));if(!name)return;
    const group=$('newProfileClass').value,password=$('newProfilePassword').value;if(password.length<6){$('profileError').textContent='Use uma senha de pelo menos 6 caracteres.';return}if(password!==$('newProfileConfirm').value){$('profileError').textContent='As senhas não conferem.';return}
    authBusy=true;const submit=$('newProfileForm').querySelector('[type="submit"]');submit.disabled=true;
-   try{const id=await OrbitalCloud.signup(name,group,password);const profile=Progress.makeProfile(name,id,group);const saved=await OrbitalCloud.flush();if(!saved)throw Error(OrbitalCloud.state.lastError||'Não foi possível salvar na nuvem. Tente Carregar jogo salvo com a senha criada.');unlockedId=profile.profileId;await OrbitalCloud.getCurriculum();startStage(0);previousPaused=false;enterPlay(true)}
+   try{const id=await OrbitalCloud.signup(name,group,password);const profile=Progress.makeProfile(name,id,group);const saved=await OrbitalCloud.flush();if(!saved)throw Error(OrbitalCloud.state.lastError||'Não foi possível salvar na nuvem. Tente Carregar jogo salvo com a senha criada.');unlockedId=profile.profileId;await OrbitalCloud.getCurriculum();TutorialGuide.resetForSave();Interface.applySettings();begin()}
    catch(err){$('profileError').textContent='Não foi possível concluir: '+OrbitalCloud.pretty(err)}finally{authBusy=false;if(submit.isConnected)submit.disabled=false}
   };
  }
  function viewLoad(){
   const slots=Progress.profiles(),entries=Object.entries(slots).filter(([,v])=>v?.save?.playerName&&!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/.test(v.save.profileId||''));
-  panel('RETOMAR CAMPANHA','Carregar jogo salvo','Entre com seu nome, turma e senha para recuperar os dados online.',`<form id="cloudLoginForm" class="front-profile-form"><label>Nome do explorador<input id="cloudName" minlength="2" maxlength="48" required autocomplete="username" placeholder="Seu nome cadastrado"></label><label>Turma<select id="cloudClass">${classes}</select></label><label>Sua senha<input id="cloudPassword" type="password" minlength="6" maxlength="64" required autocomplete="current-password"></label><p id="cloudLoginError" class="profile-error" role="alert"></p><button class="primary-btn wide" type="submit">Carregar do Supabase ↗</button></form><details class="cloud-legacy" style="margin-top:24px"><summary>Progresso de versões anteriores neste aparelho (${entries.length})</summary><div class="save-slot-list">${entries.map(([id,v])=>`<article class="save-slot"><div><strong>${esc(v.name)}</strong><small>Capítulo ${Math.min(8,Number(v.chapter||0)+1)} · Salvo apenas aqui</small></div><button class="secondary-btn" data-load="${esc(id)}" ${!StudentAccess.has(id)?'disabled':''}>Abrir local</button></article>`).join('')||'<p>Não há perfis antigos neste navegador.</p>'}</div><div id="studentLoginBox"></div></details>`);
+  panel('Perfil online','Entrar','Use o mesmo nome, a mesma turma e a mesma senha do cadastro.',`<form id="cloudLoginForm" class="front-profile-form"><label>Seu nome<input id="cloudName" minlength="2" maxlength="48" required autocomplete="username" placeholder="Seu nome cadastrado"></label><label>Turma<select id="cloudClass">${classes}</select></label><label>Sua senha<input id="cloudPassword" type="password" minlength="6" maxlength="64" required autocomplete="current-password"></label><p id="cloudLoginError" class="profile-error" role="alert"></p><button class="primary-btn wide" type="submit">Entrar</button></form><details class="cloud-legacy"><summary>Progresso de versões anteriores neste aparelho (${entries.length})</summary><div class="save-slot-list">${entries.map(([id,v])=>`<article class="save-slot"><div><strong>${esc(v.name)}</strong><small>Capítulo ${Math.min(8,Number(v.chapter||0)+1)} · Salvo apenas aqui</small></div><button class="secondary-btn" data-load="${esc(id)}" ${!StudentAccess.has(id)?'disabled':''}>Abrir local</button></article>`).join('')||'<p>Não há perfis antigos neste navegador.</p>'}</div><div id="studentLoginBox"></div></details>`);
   $('frontPanelBody').querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>studentLogin(b.dataset.load,slots[b.dataset.load]?.name));
   $('cloudLoginForm').onsubmit=async e=>{e.preventDefault();if(authBusy)return;authBusy=true;const submit=$('cloudLoginForm').querySelector('[type="submit"]');submit.disabled=true;
    try{const name=validation($('cloudName'),$('cloudLoginError'));if(!name)return;const group=$('cloudClass').value,id=await OrbitalCloud.login(name,group,$('cloudPassword').value);$('cloudPassword').value='';const remote=await OrbitalCloud.retrieve();if(!remote){if(Progress.profiles()[id]?.save)Progress.restoreProfile(id);else Progress.makeProfile(name,id,group);if(!await OrbitalCloud.flush())throw Error(OrbitalCloud.state.lastError||'Não foi possível criar o save online.')}else{
      const local=Progress.profiles()[id];if(local?.save&&local.updated>Date.parse(remote.updated_at)+3000&&window.confirm('Há um salvamento mais recente neste dispositivo. Deseja enviar essa versão para a nuvem?')){Progress.restoreProfile(id);if(!await OrbitalCloud.flush())throw Error(OrbitalCloud.state.lastError||'Falha ao enviar save local.')}else Progress.acceptCloud(remote);
     }
-    unlockedId=id;await OrbitalCloud.getCurriculum();if(!loadRun())startStage(Progress.data.chapter||0);Interface.applySettings();buildDeck();updateHud();previousPaused=paused;enterPlay(true);
+    unlockedId=id;await OrbitalCloud.getCurriculum();TutorialGuide.resetForSave();Interface.applySettings();begin();
    }catch(err){$('cloudLoginError').textContent=OrbitalCloud.pretty(err)}finally{authBusy=false;if(submit.isConnected)submit.disabled=false}
   };
  }
  function studentLogin(id,name){
   if(!StudentAccess.has(id)){showToast('Somente o professor pode cadastrar a senha deste perfil.');return}
-  const box=$('studentLoginBox');box.innerHTML=`<form id="studentLoginForm" class="front-profile-form login-form"><span class="panel-kicker">ACESSO INDIVIDUAL</span><h3>${esc(name||'Explorador')}</h3><label>Sua senha<input id="studentLoginPassword" type="password" maxlength="64" required autocomplete="off" placeholder="Digite sua senha"></label><label class="password-visibility"><input id="studentLoginShow" type="checkbox"> Mostrar senha</label><label class="password-visibility"><input id="migrateToCloud" type="checkbox"> Enviar meu progresso antigo para o Supabase</label><div id="legacyCloudFields" class="hidden"><label>Turma online<select id="legacyCloudClass">${classes}</select></label><label>Nova senha para a conta online (6 ou mais caracteres)<input id="legacyCloudPassword" type="password" minlength="6" maxlength="64" autocomplete="new-password"></label></div><p id="studentLoginError" class="profile-error" role="alert"></p><button class="primary-btn wide" type="submit">Entrar na minha campanha ↗</button></form>`;
+  const box=$('studentLoginBox');box.innerHTML=`<form id="studentLoginForm" class="front-profile-form login-form"><span class="panel-kicker">ACESSO INDIVIDUAL</span><h3>${esc(name||'Explorador')}</h3><label>Sua senha<input id="studentLoginPassword" type="password" maxlength="64" required autocomplete="off" placeholder="Digite sua senha"></label><label class="password-visibility"><input id="studentLoginShow" type="checkbox"> Mostrar senha</label><label class="password-visibility"><input id="migrateToCloud" type="checkbox"> Enviar meu progresso antigo para o Supabase</label><div id="legacyCloudFields" class="hidden"><label>Turma online<select id="legacyCloudClass">${classes}</select></label><label>Nova senha para a conta online (6 ou mais caracteres)<input id="legacyCloudPassword" type="password" minlength="6" maxlength="64" autocomplete="new-password"></label></div><p id="studentLoginError" class="profile-error" role="alert"></p><button class="primary-btn wide" type="submit">Entrar</button></form>`;
   $('migrateToCloud').onchange=e=>$('legacyCloudFields').classList.toggle('hidden',!e.target.checked);
   $('studentLoginShow').onchange=e=>$('studentLoginPassword').type=e.target.checked?'text':'password';
   $('studentLoginPassword').focus();
   $('studentLoginForm').onsubmit=async e=>{e.preventDefault();if(authBusy)return;authBusy=true;const submit=$('studentLoginForm').querySelector('[type="submit"]');submit.disabled=true;
    try{const okay=await StudentAccess.verify(id,$('studentLoginPassword').value);$('studentLoginPassword').value='';
     if(!okay){$('studentLoginError').textContent='Senha incorreta. Confira e tente novamente.';return}
-    Progress.restoreProfile(id);let activeId=id;if($('migrateToCloud').checked){const group=$('legacyCloudClass').value,pw=$('legacyCloudPassword').value;if(pw.length<6)throw Error('Defina uma nova senha online de pelo menos 6 caracteres.');const cloudId=await OrbitalCloud.signup(Progress.data.playerName,group,pw);Progress.linkCloud(cloudId,group);if(!await OrbitalCloud.flush())throw Error('O cadastro iniciou, mas o save ainda não foi enviado. Tente entrar pelo login online.');activeId=cloudId;await OrbitalCloud.getCurriculum();}unlockedId=activeId;if(!loadRun())startStage(Progress.data.chapter||0);Interface.applySettings();buildDeck();updateHud();previousPaused=paused;enterPlay(true);
+    Progress.restoreProfile(id);let activeId=id;if($('migrateToCloud').checked){const group=$('legacyCloudClass').value,pw=$('legacyCloudPassword').value;if(pw.length<6)throw Error('Defina uma nova senha online de pelo menos 6 caracteres.');const cloudId=await OrbitalCloud.signup(Progress.data.playerName,group,pw);Progress.linkCloud(cloudId,group);if(!await OrbitalCloud.flush())throw Error('O cadastro iniciou, mas o save ainda não foi enviado. Tente entrar pelo login online.');activeId=cloudId;await OrbitalCloud.getCurriculum();}unlockedId=activeId;TutorialGuide.resetForSave();Interface.applySettings();begin();
    }catch(err){$('studentLoginError').textContent=err.message}
    finally{authBusy=false;if(submit.isConnected)submit.disabled=false}
   };
@@ -152,28 +155,26 @@ const Session=(()=>{
    authBusy=true;try{const credentials=await StudentAccess.prepare(pwd),profile=Progress.claimLegacy(name);StudentAccess.store(profile.profileId,credentials);teacherDirectory(teacherPassword);showToast('Progresso antigo protegido. O aluno já pode entrar com sua senha.')}catch(err){$('legacyRecoveryError').textContent=err.message}finally{authBusy=false}
   }
  }
- function instructions(){panel('GUIA DO EXPLORADOR','Como jogar','Um passo de cada vez: leia, experimente e descubra a estratégia.',`<div class="instruction-grid"><article><span>01</span><h3>Planeje sua órbita</h3><p>Antes da batalha, escolha um planeta no baralho à direita e toque ou clique num ponto vazio das rotas. O Sol central gera 75 de energia a cada 10 segundos; Mini Sóis geram 40 a cada 8 segundos no nível 1 (dificuldade padrão). Mercúrio ataca; Júpiter protege.</p></article><article><span>02</span><h3>Defenda o núcleo</h3><p>Clique em <b>Iniciar batalha</b>. Observe as ameaças e o alcance dos defensores. Você pode construir e melhorar torres mesmo pausado, se tiver energia.</p></article><article><span>03</span><h3>Aprenda com os checkpoints</h3><p>Cada capítulo tem três perguntas de Física. Acertos na 1ª tentativa valem mais pontos, energia e pesquisa. Erros oferecem explicações e novas oportunidades.</p></article><article><span>04</span><h3>Progrida e compare</h3><p>Use Pesquisa para melhorias permanentes, Observatório para estudar corpos celestes e Placar para conferir suas alternativas, tentativas e tempo de resposta.</p></article></div><div class="front-tip"><strong>Quanto vale cada descoberta?</strong><p>Uma mesma pergunta pode ser tentada até três vezes, mas a recompensa diminui a cada tentativa correta. Isso incentiva a atenção sem impedir o aprendizado:</p><div class="score-badges"><span>1ª tentativa: <b>250 pontos · +90 energia · +3 pesquisa</b></span><span>2ª tentativa: <b>160 pontos · +60 energia · +2 pesquisa</b></span><span>3ª tentativa: <b>100 pontos · +35 energia · +1 pesquisa</b></span></div><p>Vencer capítulos rende moedas ◈; bosses e missões podem conceder poderes para seu estoque. Entre na Loja e estoque para comprar cargas extras. As moedas ficam salvas no seu perfil e não substituem a energia solar ✦ das construções.</p><p>O score da fase reúne pontos de combate, combos e checkpoints. Para conquistar a 3ª estrela, é preciso acertar as três descobertas de primeira. O núcleo preservado também vale uma estrela.</p></div><div class="front-tip"><strong>Controles úteis</strong><p>1–0: escolher construção · Clique: construir/inspecionar · Espaço: pausar · C: coletar energia com o campo em foco · Esc: fechar painel · Menu principal: explorar os demais recursos.</p><p>No celular: jogue na horizontal, deslize o baralho de planetas, selecione uma carta e toque no círculo da rota. Toque em uma construção já colocada para melhorá-la. Use ☷ para voltar ao menu.</p><p>As habilidades espaciais são adaptações ficcionais: as relações científicas são explicadas no Atlas e nas descobertas.</p></div>`)}
- function credits(){panel('CRÉDITOS','Quem criou esta jornada','Ciência, design e ensino reunidos em uma experiência de aprendizagem.',`<div class="credit-grid"><article><span class="credit-symbol">✦</span><span class="panel-kicker">CRIAÇÃO E DESENVOLVIMENTO</span><h3>Lucas Xavier Nardelli</h3></article><article><span class="credit-symbol">◎</span><span class="panel-kicker">CRIAÇÃO E DESENVOLVIMENTO</span><h3>Thiago Teodoro</h3></article></div><p class="front-hint">ORBITAL! — uma experiência educativa de estratégia, astronomia e Física. Assets, trilha visual e sistemas de jogo integrados ao projeto.</p>`)}
  function stringifyAnswer(a){return a?.selectedAnswer||'Interação / simulação'}
  function scoring(){
-  const scores=scoreData(),all=Progress.data.answerHistory||[];
-  const correct=all.filter(x=>x.correct).length,attempt1=all.filter(x=>x.correct&&x.attempt===1).length;
-  let html=`<div class="score-overview"><div><span>PONTUAÇÃO TOTAL</span><strong>${fmt(total())}</strong><small>Soma dos melhores resultados das oito fases</small></div><div><span>FASES CONCLUÍDAS</span><strong>${Array.from({length:8},(_,i)=>i).filter(i=>Number(scores[i]?.bestScore)>0||Progress.data.scores?.[i]!==undefined).length}/8</strong><small>Recordes por capítulo</small></div><div><span>RESPOSTAS</span><strong>${all.length}</strong><small>${correct} corretas · ${attempt1} de primeira</small></div><div><span>TEMPO DE RESPOSTA</span><strong>${sec(all.reduce((s,a)=>s+(a.responseSeconds||0),0))}</strong><small>Total acumulado em checkpoints</small></div></div>`;
-  html+=`<div class="score-toolbar"><h3>Desempenho por fase</h3><button id="scoreCsv" class="secondary-btn">Exportar histórico CSV ↓</button></div><div class="score-phases">`;
-  waves.forEach((w,i)=>{const d=scores[i],last=d?.latest,best=d?.best;html+=`<details class="score-phase"><summary><span class="score-phase-number">${String(i+1).padStart(2,'0')}</span><span><strong>${esc(w.short||w.title)}</strong><small>${last?(last.status==='Derrota'?'Última tentativa: derrota · ':'Última conclusão: ')+new Date(last.completedAt).toLocaleDateString('pt-BR'):'Ainda não concluída'}</small></span><span class="score-phase-points">${fmt(d?.bestScore||Progress.data.scores?.[i]||0)} pts<small>melhor resultado</small></span><b>⌄</b></summary><div class="score-phase-detail">${last?`<div class="score-badges"><span>Última: <b>${fmt(last.score)} pts</b></span><span>Checkpoints: <b>${fmt(last.checkpointScore)} pts</b></span><span>Moedas: <b>◈ +${fmt(last.coinsEarned||0)}</b></span><span>Poderes recebidos: <b>${(last.drops||[]).map(d=>esc(d.name)).join(", ")||"Nenhum"}</b></span><span>Poderes usados: <b>${(last.powersUsed||[]).map(d=>esc(d.name)).join(", ")||"Nenhum"}</b></span><span>Combate: <b>${fmt(last.combatScore)} pts</b></span><span>Acertos: <b>${last.correct}/3</b></span><span>Tempo da missão: <b>${sec(last.seconds)}</b></span><span>Estrelas: <b>${last.stars}/3</b></span>${[0,1,2].map(cp=>{const answers=(last.answers||[]).filter(x=>x.checkpoint===cp+1);const found=answers.find(x=>x.correct);return `<span>Checkpoint ${cp+1}: <b>${found?found.attempt+'ª tentativa':answers.length?'Não acertou':'Não respondido'}</b></span>`}).join('')}</div><p>Veja abaixo cada resposta da última missão, incluindo as tentativas erradas. Seu recorde pode ser de outra partida.</p>${answerTable(last.answers||[])}`:`<p>Quando terminar esta fase, os pontos e as respostas aparecerão aqui.</p>`}${(d?.history||[]).length>1?`<details class="score-history"><summary>Ver ${d.history.length} partidas registradas</summary><div>${d.history.slice().reverse().map(r=>`<p>${esc(new Date(r.completedAt).toLocaleString('pt-BR'))} · ${fmt(r.score)} pts · ${r.correct}/3 descobertas · ${sec(r.seconds)}</p>`).join('')}</div></details>`:''}</div></details>`});
-  html+='</div><div class="score-toolbar"><h3>Moedas e poderes</h3></div><div class="score-badges"><span>Saldo de moedas: <b>◈ '+fmt(Arsenal.data().coins)+'</b></span><span>Estoque de poderes: <b>'+Object.values(Arsenal.data().inventory).reduce((a,b)=>a+b,0)+'</b></span></div><div class="score-table-wrap"><table class="score-table"><thead><tr><th>Data</th><th>Movimento</th><th>Poder</th><th>Moedas</th><th>Saldo</th></tr></thead><tbody>'+Arsenal.data().ledger.slice().reverse().map(r=>'<tr><td>'+esc(new Date(r.date).toLocaleString('pt-BR'))+'</td><td>'+esc(r.kind)+'</td><td>'+esc(Arsenal.catalog[r.item]?.name||'—')+'</td><td>'+esc((r.delta||0)>0?'+ '+r.delta:r.delta||'—')+'</td><td>◈ '+fmt(r.coins)+'</td></tr>').join('')+'</tbody></table></div><h3>Histórico de todas as respostas</h3><p class="score-explainer">A duração começa quando a pergunta aparece e termina quando você escolhe a resposta. Uma nova tentativa tem seu próprio tempo. Respostas interativas são identificadas como simulações.</p>'+answerTable(all.slice().reverse())
-  return html
+  const scores=scoreData(),all=Progress.data.answerHistory||[],correct=all.filter(x=>x.correct).length,first=all.filter(x=>x.correct&&x.attempt===1).length,ledger=Arsenal.data().ledger;
+  const phase=(w,i)=>{
+   const d=scores[i],last=d?.latest,badge=(k,v)=>`<span>${k} <b>${v}</b></span>`;
+   if(!last)return `<div class="score-phase empty"><i>${i+1}</i><strong>${esc(w.short)}</strong><span>${Progress.data.scores?.[i]?fmt(Progress.data.scores[i])+' pontos':'Ainda não jogado'}</span></div>`;
+   return `<details class="score-phase"><summary><i>${i+1}</i><strong>${esc(w.short)}</strong><span>${fmt(d.bestScore||0)} pontos</span></summary><div class="score-badges">${badge(last.status==='Derrota'?'Última partida: derrota,':'Última partida:',fmt(last.score)+' pontos')}${badge('Acertos',last.correct+' de 3')}${badge('Tempo',Math.max(1,Math.round((last.seconds||0)/60))+' min')}${badge('Partidas',(d.history||[]).length)}</div>${answerTable(last.answers||[])}</details>`;
+  };
+  return `<div class="numbers"><div><small>Pontos</small><b>${fmt(total())}</b></div><div><small>Respostas certas</small><b>${correct} de ${all.length}</b></div><div><small>Certas de primeira</small><b>${first}</b></div></div><div class="score-phases">${waves.map(phase).join('')}</div><details class="score-phase"><summary><strong>Todas as respostas</strong><span>${all.length}</span></summary>${answerTable(all.slice().reverse())}</details><details class="score-phase"><summary><strong>Moedas e poderes</strong><span>${ledger.length} movimentos</span></summary>${ledger.length?`<div class="score-table-wrap"><table class="score-table"><thead><tr><th>Data</th><th>Movimento</th><th>Poder</th><th>Moedas</th><th>Saldo</th></tr></thead><tbody>${ledger.slice().reverse().map(r=>`<tr><td>${esc(new Date(r.date).toLocaleString('pt-BR'))}</td><td>${esc(r.kind)}</td><td>${esc(Arsenal.catalog[r.item]?.name||'—')}</td><td>${r.delta>0?'+':''}${r.delta||'—'}</td><td>${fmt(r.coins)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="front-hint">Nenhum movimento ainda.</p>'}</details><div class="row"><button id="scoreCsv" type="button" class="ghost">Exportar respostas (CSV)</button></div>`;
  }
  function answerTable(rows){
   if(!rows.length)return '<p class="front-empty">Nenhuma resposta registrada até agora.</p>';
-  return `<div class="score-table-wrap"><table class="score-table"><thead><tr><th>Fase / checkpoint</th><th>Pergunta</th><th>Alternativa escolhida</th><th>Resposta correta</th><th>Tentativa</th><th>Tempo</th><th>Resultado</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${a.chapter} · ${a.checkpoint}</td><td title="${esc(a.question)}">${esc(a.question)}</td><td>${a.selectedIndex!==null&&a.selectedIndex!==undefined?String.fromCharCode(65+a.selectedIndex)+'. ':''}${esc(stringifyAnswer(a))}</td><td>${a.correctIndex!==null&&a.correctIndex!==undefined?String.fromCharCode(65+a.correctIndex)+'. ':''}${esc(a.correctAnswer||'Interação')}</td><td>${a.attempt}ª</td><td>${sec(a.responseSeconds)}</td><td><span class="score-status ${a.correct?'score-yes':'score-no'}">${a.correct?'Acerto':'Erro'}</span></td></tr>`).join('')}</tbody></table></div>`
+  return `<div class="score-table-wrap"><table class="score-table"><thead><tr><th>Fase / checkpoint</th><th>Pergunta</th><th>Alternativa escolhida</th><th>Resposta correta</th><th>Tentativa</th><th>Tempo</th><th>Resultado</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${a.chapter} · ${a.checkpoint}</td><td title="${esc(a.question)}">${esc(a.question)}</td><td>${esc(stringifyAnswer(a))}</td><td>${esc(a.correctAnswer||'Interação')}</td><td>${a.attempt}ª</td><td>${sec(a.responseSeconds)}</td><td><span class="score-status ${a.correct?'score-yes':'score-no'}">${a.correct?'Acerto':'Erro'}</span></td></tr>`).join('')}</tbody></table></div>`
  }
  function downloadScore(){
   const rows=Progress.data.answerHistory||[],keys=['player','chapter','chapterTitle','checkpoint','question','selectedAnswer','correctAnswer','attempt','responseSeconds','correct','date','mode'];const label=['Jogador','Capítulo','Fase','Checkpoint','Pergunta','Alternativa escolhida','Resposta correta','Tentativa','Tempo (s)','Acerto','Data','Modo'];
   const quote=v=>{let value=String(v??'');if(/^[=+\-@\t\r]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"'};const csv='\ufeff'+[label.map(quote).join(';'),...rows.map(a=>keys.map(k=>quote(k==='correct'?(a[k]?'Sim':'Não'):a[k])).join(';'))].join('\r\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`orbital-placar-${(Progress.data.playerName||'aluno').replace(/[^a-z0-9_-]+/gi,'_')}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
  }
- function viewScore(){if(!player())return viewNew();panel(Progress.anonymous?'PLACAR LOCAL':'PLACAR INDIVIDUAL',Progress.anonymous?'Desempenho no modo anônimo':`Boletim de ${Progress.data.playerName}`,'Pontuação, respostas e evolução em cada capítulo. Os melhores resultados compõem o total.',scoring());$('scoreCsv').onclick=downloadScore}
+ function score(el,head){head(Progress.anonymous?'Placar':`Placar de ${Progress.data.playerName}`,'O total soma o melhor resultado de cada capítulo.');el.innerHTML=scoring();$('scoreCsv').onclick=downloadScore}
  function sha256Local(input){
   const bytes=Array.from(new TextEncoder().encode(input)),bitLen=bytes.length*8,hi=Math.floor(bitLen/4294967296),lo=bitLen>>>0;
   bytes.push(128);while(bytes.length%64!==56)bytes.push(0);
@@ -203,7 +204,7 @@ const Session=(()=>{
   return [...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join('');
  }
  function openTeacherConsole(password,section='overview'){
-  panel('ACESSO DOCENTE','Área do professor','Gerencie o conteúdo científico e acompanhe a aprendizagem com controle sobre as contas dos alunos.','');
+  panel('Acesso docente','Área do professor','Perguntas, turmas e resultados.','');
   const root=document.createElement('div');$('frontPanelBody').appendChild(root);TeacherConsole.mount(root,{password,tab:section,students:el=>teacherDirectory(password,el)});
  }
  function authorizeChange(title,description,onApprove,onCancel){
@@ -223,22 +224,15 @@ const Session=(()=>{
   }catch(err){if(overlay.isConnected)$('teacherConfirmError').textContent='Não foi possível autorizar: '+err.message;else showToast('Não foi possível concluir a alteração.')}finally{busy=false;if(overlay.isConnected)submit.disabled=false}}
   $('teacherConfirmPass').focus();
  }
- function enforceLock(){
-  OrbitalCloud.logout();TeacherConsole.destroy();unlockedId=null;inMenu=true;paused=true;document.body.classList.add('menu-visible');$('frontMenu').classList.remove('hidden');renderIntro();
- }
  function initialize(){
-  const nav=document.querySelector('.main-nav');if(nav)$('frontNavigation').appendChild(nav);
-  $('frontNew').onclick=viewNew;$('frontLoad').onclick=viewLoad;$('frontGuest').onclick=viewAnonymous;$('frontContinue').onclick=()=>{if(!player())return viewLoad();enterPlay(true);if(!Progress.data.resume&&gameOver)startStage(Progress.data.chapter||0)};
-  $('frontInstructions').onclick=instructions;$('frontCredits').onclick=credits;$('frontScore').onclick=viewScore;$('frontArsenal').onclick=()=>Arsenal.open();$('frontBack').onclick=()=>{TeacherConsole.destroy();OrbitalCloud.logoutTeacher();renderIntro()};
-  $('frontTeacherAccess').textContent='Área do professor';
-  $('frontTeacherAccess').onclick=()=>openTeacherConsole('');
+  $('frontBack').onclick=()=>{TeacherConsole.destroy();OrbitalCloud.logoutTeacher();renderIntro();$('frontNav').firstElementChild?.focus({preventScroll:true})};
   $('menuHomeBtn').onclick=showMenu;
-  const scoreLink=document.createElement('button');scoreLink.id='navScoreBtn';scoreLink.textContent='Placar';scoreLink.onclick=viewScore;nav?.insertBefore(scoreLink,$('settingsBtn'));
-  const back=document.createElement('button');back.id='navPlayBtn';back.textContent='▶ Jogar';back.className='nav-play';back.onclick=()=>enterPlay(true);nav?.insertBefore(back,nav.firstChild);
-  document.addEventListener('visibilitychange',()=>{if(!Progress.anonymous&&document.visibilityState==='hidden'&&OrbitalCloud.state.pending)OrbitalCloud.flush().catch(()=>{})});setInterval(renderSyncStatus,3000);window.addEventListener('pagehide',()=>{unlockedId=null;OrbitalCloud.logout()});
-  window.addEventListener('pageshow',e=>{if(e.persisted)enforceLock()});
-  $('frontMenu').classList.remove('hidden');document.body.classList.add('menu-visible');renderIntro();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;if(running&&!paused&&!checkpointInProgress){setPaused(true);saveRun()}if(!Progress.anonymous&&OrbitalCloud.state.pending)OrbitalCloud.flush().catch(()=>{})});
+  setInterval(()=>{if(inMenu)renderSyncStatus()},3000);
+  addEventListener('pagehide',()=>{saveRun();unlockedId=null;OrbitalCloud.logout()});
+  // Voltar pelo histórico do navegador não pode reabrir a conta de outro aluno.
+  addEventListener('pageshow',e=>{if(e.persisted)lock()});
+  renderIntro();
  }
- initialize();
- return {showMenu,enterPlay,viewScore,fullscreen,authorizeChange,get authenticated(){return player()},get canSaveRun(){return player()&&(!authBusy||!inMenu)},get visible(){return inMenu}}
+ return {init:initialize,showMenu,enterPlay,score,authorizeChange,refresh(){if(inMenu&&$('frontPanel').classList.contains('hidden'))renderIntro()},get authenticated(){return player()},get canSaveRun(){return player()&&(!authBusy||!inMenu)},get visible(){return inMenu}}
 })();

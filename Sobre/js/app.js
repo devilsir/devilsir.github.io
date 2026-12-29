@@ -1,781 +1,364 @@
+/*
+ * Junta tudo: cena, enquadramento, laço de quadros, mouse, toque e botões.
+ */
+(function () {
+  "use strict";
 
-const APP_CONFIG = window.APP_CONFIG || {};
-const mobileQuery = window.matchMedia("(max-width: 768px), (pointer: coarse)");
-const isMobileExperience = mobileQuery.matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
-const modelUrl = isMobileExperience
-  ? (APP_CONFIG.mobileModelPath || APP_CONFIG.modelPath || "assets/models/personagem.glb")
-  : (APP_CONFIG.modelPath || "assets/models/personagem.glb");
-const targetFrameRate = isMobileExperience ? (APP_CONFIG.mobileFrameRate || 30) : 60;
-const minFrameInterval = 1000 / targetFrameRate;
-const GLTFLoader = THREE.GLTFLoader;
-const loading = document.getElementById("loading");
-if (isMobileExperience) document.documentElement.classList.add("mobile-performance");
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.01, 1000);
-const renderer = new THREE.WebGLRenderer({
-  antialias: !isMobileExperience,
-  alpha: true,
-  premultipliedAlpha: false,
-  powerPreference: "high-performance"
-});
-const maxPixelRatio = isMobileExperience ? (APP_CONFIG.mobileMaxPixelRatio || 1.25) : 2;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setClearColor(0x000000, 0);
-if ("outputColorSpace" in renderer && THREE.SRGBColorSpace) {
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-} else if ("outputEncoding" in renderer && THREE.sRGBEncoding) {
-renderer.outputEncoding = THREE.sRGBEncoding;
-}
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.72;
-renderer.domElement.style.touchAction = "none";
-document.body.appendChild(renderer.domElement);
+  const CFG = window.SOBRE_CONFIG;
+  const raiz = document.documentElement;
+  const $ = (id) => document.getElementById(id);
+  const aviso = $("aviso"), progresso = $("progresso");
+  const btEstrobo = $("btEstrobo"), btRitmo = $("btRitmo"), btConversar = $("btConversar");
+  const balao = window.Balao.criar();
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x5b4636, 0.95));
-const keyLight = new THREE.DirectionalLight(0xffffff, 1.25);
-keyLight.position.set(4, 5, 6);
-scene.add(keyLight);
-const fillLight = new THREE.DirectionalLight(0xffffff, .38);
-fillLight.position.set(-3, 2, -4);
-scene.add(fillLight);
+  // O balão funciona mesmo sem 3D: por isso é ligado antes de qualquer WebGL.
+  let retrato = null, cena = null;
+  btConversar.addEventListener("click", () => balao.abrir(btConversar));
+  balao.aoMudar = (aberto) => {
+    raiz.classList.toggle("conversando", aberto);
+    if (!aberto && retrato) retrato.calar();
+  };
+  balao.aoFalar = (segundos) => { if (retrato) retrato.falar(segundos); };
 
-const clock = new THREE.Clock();
-const mouse = new THREE.Vector2(0, 0);
-const smoothMouse = new THREE.Vector2(0, 0);
-const eyePivots = [];
-const eyelids = [];
-const mouthParts = [];
-let headTurnTarget = null;
-let headTurnPivot = null;
-let headMouthDriver = null;
-const worldUpAxis = new THREE.Vector3(0, 1, 0);
-const worldDepthAxis = new THREE.Vector3(0, 0, 1);
-const yawQuaternion = new THREE.Quaternion();
-const pitchQuaternion = new THREE.Quaternion();
-const parentWorldQuaternion = new THREE.Quaternion();
-const parentWorldInverseQuaternion = new THREE.Quaternion();
-const neutralWorldQuaternion = new THREE.Quaternion();
-const desiredWorldQuaternion = new THREE.Quaternion();
-const targetLocalQuaternion = new THREE.Quaternion();
-let modelRoot = null;
-const chatBubble = document.getElementById("chatBubble");
-const chatClose = document.getElementById("chatClose");
-const clickHint = document.getElementById("clickHint");
-if (isMobileExperience && clickHint) clickHint.textContent = "Toque na cabeça";
-const raycaster = new THREE.Raycaster();
-const clickPointer = new THREE.Vector2();
-const downPointer = { x: 0, y: 0 };
-const dragPointer = { x: 0, y: 0 };
-let pointerDownOnModel = false;
-let pointerDownTime = 0;
-let isDraggingModel = false;
-let hasDraggedModel = false;
-let dragRotationYaw = 0;
-let dragRotationPitch = 0;
-let returnHomeActive = false;
-let returnHomeStartTime = 0;
-let returnHomeStartYaw = 0;
-let returnHomeStartPitch = 0;
-let returnHomeStartMouseX = 0;
-let returnHomeStartMouseY = 0;
-let returnHomeDuration = 720;
-const dragQuaternion = new THREE.Quaternion();
-const followQuaternion = new THREE.Quaternion();
-const headTargetQuaternion = new THREE.Quaternion();
-let chatIsOpen = false;
-let animationFrameId = 0;
-let lastRenderedAt = 0;
-let pageIsVisible = !document.hidden;
-let lastMouthEased = -1;
-let mouthUpdateFrame = 0;
-let lastCursorRaycastTime = 0;
-let lastCursorHit = false;
-let lastMouthUpdateTime = -1;
-const mouthUpdateIntervalMs = 1000 / (isMobileExperience ? 20 : 30);
+  function semCena(motivo) {
+    console.error(motivo);
+    raiz.classList.add("sem-3d");
+    aviso.hidden = true;
+    btEstrobo.disabled = btRitmo.disabled = true;
+  }
 
+  if (!window.THREE) { semCena(new Error("three.js não carregou")); return; }
 
-function normalizeName(value) {
-return String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-}
+  /* -------------------------------------------------------------- preferência */
 
-function forEachMaterial(object, callback) {
-if (!object.material) return;
-const materials = Array.isArray(object.material) ? object.material : [object.material];
-for (const material of materials) callback(material);
-}
+  const pedeCalma = matchMedia("(prefers-reduced-motion: reduce)");
+  const CHAVE = "sobre.luzes.v1";
+  const guardado = (() => { try { return localStorage.getItem(CHAVE); } catch (_) { return null; } })();
+  let calmo = guardado ? guardado === "calmas" : pedeCalma.matches;
 
-function cloneMaterialsFor(object) {
-if (!object.material) return;
-object.material = Array.isArray(object.material) ? object.material.map((material) => material.clone()) : object.material.clone();
-}
+  function mostrarRitmo() {
+    btRitmo.setAttribute("aria-pressed", String(!calmo));
+    btRitmo.querySelector("b").textContent = calmo ? "Luz calma" : "Luz de festa";
+    btRitmo.title = calmo ? "Acelerar o globo e soltar as animações" : "Deixar o globo devagar";
+    raiz.classList.toggle("calmo", calmo);
+  }
+  btRitmo.addEventListener("click", () => {
+    calmo = !calmo;
+    try { localStorage.setItem(CHAVE, calmo ? "calmas" : "festa"); } catch (_) {}
+    mostrarRitmo();
+  });
+  pedeCalma.addEventListener("change", (e) => {
+    let tem = null;
+    try { tem = localStorage.getItem(CHAVE); } catch (_) {}
+    if (!tem) { calmo = e.matches; mostrarRitmo(); }
+  });
+  mostrarRitmo();
 
-function collectHeadMouthAffectedIndices(base, center, radiusX, radiusY, radiusZ) {
-const indices = [];
-const cx = center.x;
-const cy = center.y;
-const cz = center.z;
-for (let i = 0; i < base.length; i += 3) {
-const x = base[i];
-const y = base[i + 1];
-const z = base[i + 2];
-const nx = Math.abs(x - cx) / radiusX;
-const ny = Math.abs(y - cy) / radiusY;
-const nz = Math.abs(z - cz) / radiusZ;
-if (nx <= 1 && ny <= 1 && nz <= 1) indices.push(i);
-}
-return indices;
-}
+  try { cena = montarCena(); } catch (erro) { semCena(erro); return; }
 
-function prepareMaterials(root) {
-root.traverse((object) => {
-if (!object.isMesh || !object.material) return;
-cloneMaterialsFor(object);
-forEachMaterial(object, (material) => {
-material.side = THREE.DoubleSide;
-if (material.map) {
-if ("colorSpace" in material.map && THREE.SRGBColorSpace) material.map.colorSpace = THREE.SRGBColorSpace;
-else if ("encoding" in material.map && THREE.sRGBEncoding) material.map.encoding = THREE.sRGBEncoding;
-}
-if (material.emissive && !material.userData.keepOriginalEmissive) {
-material.emissive.multiplyScalar(.35);
-}
-if (typeof material.emissiveIntensity === "number") {
-material.emissiveIntensity *= .45;
-}
-if (typeof material.envMapIntensity === "number") {
-material.envMapIntensity *= .55;
-}
-material.needsUpdate = true;
-});
-});
-}
+  function montarCena() {
+    const { MathUtils: M, Vector3 } = THREE;
+    const L = window.Luzes, U = L.uniforms;
+    const toque = matchMedia("(pointer: coarse)").matches;
 
-function isLegacyEyeName(name) {
-return name.includes("old") || name.includes("antigo") || name.includes("legacy");
-}
+    const renderer = new THREE.WebGLRenderer({ canvas: $("palco"), antialias: true, alpha: false, powerPreference: "high-performance" });
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.95;
+    renderer.setClearColor(0x040807, 1);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
 
-function hideLegacyEyes(root) {
-root.traverse((object) => {
-const name = normalizeName(object.name);
-if (!isLegacyEyeName(name)) return;
-object.visible = false;
-object.userData.hiddenLegacyEye = true;
-if (object.isMesh) {
-forEachMaterial(object, (material) => {
-material.transparent = true;
-material.opacity = 0;
-material.depthWrite = false;
-material.needsUpdate = true;
-});
-}
-});
-}
-function hideEyeOverlayMeshes(root) {
-root.traverse((object) => {
-if (!object.isMesh || !object.material) return;
-const name = normalizeName(object.name);
-const parentName = normalizeName(object.parent && object.parent.name);
-const relatedToEye = name.includes("olho") || parentName.includes("olho") || parentName.includes("object_") || parentName.includes("gles");
-if (!relatedToEye) return;
-let shouldHide = false;
-forEachMaterial(object, (material) => {
-const materialName = normalizeName(material && material.name);
-if (materialName.includes("wire")) shouldHide = true;
-});
-if (!shouldHide) return;
-object.visible = false;
-object.userData.hiddenEyeOverlay = true;
-forEachMaterial(object, (material) => {
-material.transparent = true;
-material.opacity = 0;
-material.depthWrite = false;
-material.needsUpdate = true;
-});
-});
-}
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(26, 1, 0.5, 14);
 
-function collectEyeCandidates(root) {
-const candidates = [];
-root.traverse((object) => {
-const name = normalizeName(object.name);
-if (!name.includes("olho")) return;
-if (name.includes("palpebra")) return;
-if (isLegacyEyeName(name)) return;
-if (object.userData.hiddenLegacyEye) return;
-if (!(object.isMesh || object.children.length > 0)) return;
-candidates.push(object);
-});
-return candidates;
-}
+    // só o metal do globo usa mapa de reflexo; no rosto ele custava um terço do quadro
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const sala = new THREE.Scene();
+    for (const [hex, forca, w, h, x, y, z] of [[0xfff0dc, 5, 2.2, 3, -4, 3, 4], [0xff5f95, 3, 1, 4, -5, 0.5, -2.5], [0x7aa2ff, 3.4, 1, 4, 5, 1, -2.5], [0xdfeee8, 1.1, 5, 0.7, 1.5, 4.5, 2.5]]) {
+      const painel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(forca), side: THREE.DoubleSide }));
+      painel.position.set(x, y, z); painel.lookAt(0, 0, 0); sala.add(painel);
+    }
+    sala.background = new THREE.Color(0x0a1512);
+    const reflexoSala = pmrem.fromScene(sala, 0.03).texture;
+    pmrem.dispose();
+    const ambiente = new THREE.HemisphereLight(0xe9dccf, 0x33241d, 0.36);
+    const principal = new THREE.DirectionalLight(0xffd9ba, 1.72);
+    principal.position.set(-1.5, 2.3, 3.1);
+    principal.target.position.set(0, 0.45, 0);
+    principal.castShadow = true;
+    principal.shadow.mapSize.set(toque ? 512 : 1024, toque ? 512 : 1024);
+    Object.assign(principal.shadow.camera, { left: -0.85, right: 0.85, top: 0.8, bottom: -0.8, near: 1.5, far: 6 });
+    principal.shadow.bias = -0.0012;
+    principal.shadow.normalBias = 0.012;
+    principal.shadow.radius = 2.2;
+    const recorteRosa = new THREE.DirectionalLight(0xff5f95, 1.7);
+    recorteRosa.position.set(-2.6, 0.9, -1.9);
+    const recorteAzul = new THREE.DirectionalLight(0x7aa2ff, 2.1);
+    recorteAzul.position.set(2.6, 1.3, -1.7);
+    scene.add(ambiente, principal, principal.target, recorteRosa, recorteAzul);
 
-function createPivot(target, label) {
-target.updateMatrixWorld(true);
-const parent = target.parent;
-const box = new THREE.Box3().setFromObject(target);
-const centerWorld = box.getCenter(new THREE.Vector3());
-const pivot = new THREE.Group();
-pivot.name = `${label}_mouse_anchor`;
-parent.add(pivot);
-pivot.position.copy(parent.worldToLocal(centerWorld.clone()));
-pivot.updateMatrixWorld(true);
-pivot.attach(target);
-pivot.userData.neutralQuaternion = pivot.quaternion.clone();
-pivot.userData.targetName = target.name || label;
-return pivot;
-}
-function createHeadTurnPivot(root) {
-root.updateMatrixWorld(true);
-const box = new THREE.Box3().setFromObject(root);
-const centerWorld = box.getCenter(new THREE.Vector3());
-const size = box.getSize(new THREE.Vector3());
-const pivot = new THREE.Group();
-pivot.name = "head_mouse_follow_anchor";
-const parent = root.parent || scene;
-parent.add(pivot);
-pivot.position.copy(parent.worldToLocal(centerWorld.clone()));
-pivot.position.y -= size.y * .03;
-pivot.updateMatrixWorld(true);
-pivot.attach(root);
-pivot.userData.neutralQuaternion = pivot.quaternion.clone();
-return pivot;
-}
+    const globo = L.criarGlobo(reflexoSala);
+    const poeira = L.criarPoeira(toque ? 46 : 90);
+    scene.add(L.criarCortina(), globo.grupo, L.criarFachos(toque ? 10 : 15), poeira);
 
-function registerHeadTurn(root) {
-headTurnTarget = root;
-headTurnPivot = createHeadTurnPivot(root);
-}
+    /* ---------------------------------------------------------- enquadramento */
 
-function normalizeDragYaw() {
-const fullTurn = Math.PI * 2;
-dragRotationYaw = THREE.MathUtils.euclideanModulo(dragRotationYaw + Math.PI, fullTurn) - Math.PI;
-}
+    const ALTURA_GLOBO = 1.315;
+    const quadro = { d: 4.2, y: 0.6, dx: 0, dy: 0, globo: ALTURA_GLOBO };
+    const alvo = Object.assign({}, quadro);
+    let largura = 1, altura = 1, escala = 1, pronto = false;
 
-function returnHomeEase(t) {
-const c1 = 1.18;
-const c3 = c1 + 1;
-return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-}
+    function enquadrar() {
+      const a = largura / altura, aberto = balao.aberto, tan = Math.tan(M.degToRad(13));
+      let meia, centro, dx = 0, dy = 0, alturaGlobo = ALTURA_GLOBO;
+      if (a >= 1) {
+        meia = Math.max(0.965, 0.74 / a * 1.25);
+        centro = 0.615;
+        if (aberto) dx = Math.min(0.235, 0.17 + 0.04 * a);
+      } else {
+        // retrato: globo e cabeça ocupam o que sobra acima do nome
+        const livre = Math.max(220, $("cartaz").offsetTop + 8);
+        meia = Math.max(1.5 / livre * altura / 2, 0.56 / a);
+        centro = 1.53 - meia;
+        if (aberto) {
+          // cabeça e meio globo cabem no espaço que sobra acima do balão
+          const livre = Math.max(170, altura - balao.altura - 46);
+          meia = Math.max(1.26 / livre * altura / 2, 0.5 / a); centro = 1.25 - meia; alturaGlobo = 1.27;
+        }
+      }
+      alvo.d = meia / tan; alvo.y = centro; alvo.dx = dx; alvo.dy = dy; alvo.globo = alturaGlobo;
+    }
 
-function startReturnHome() {
-normalizeDragYaw();
-const distance = Math.hypot(dragRotationYaw, dragRotationPitch);
-if (distance < .002) {
-dragRotationYaw = 0;
-dragRotationPitch = 0;
-returnHomeActive = false;
-return;
-}
-returnHomeActive = true;
-returnHomeStartTime = performance.now();
-returnHomeStartYaw = dragRotationYaw;
-returnHomeStartPitch = dragRotationPitch;
-returnHomeStartMouseX = smoothMouse.x;
-returnHomeStartMouseY = smoothMouse.y;
-returnHomeDuration = THREE.MathUtils.clamp(420 + distance * 210, 520, 980);
-mouse.x = 0;
-mouse.y = 0;
-}
+    function aplicarQuadro() {
+      camera.position.set(0, quadro.y, quadro.d);
+      camera.lookAt(0, quadro.y, 0);
+      camera.setViewOffset(largura, altura, quadro.dx * largura, quadro.dy * altura, largura, altura);
+    }
 
-function updateReturnHome() {
-if (!returnHomeActive || isDraggingModel) return;
-const t = THREE.MathUtils.clamp((performance.now() - returnHomeStartTime) / returnHomeDuration, 0, 1);
-const eased = returnHomeEase(t);
-const remaining = 1 - eased;
-dragRotationYaw = returnHomeStartYaw * remaining;
-dragRotationPitch = returnHomeStartPitch * remaining;
-const mouseRemaining = Math.max(0, remaining);
-smoothMouse.x = returnHomeStartMouseX * mouseRemaining;
-smoothMouse.y = returnHomeStartMouseY * mouseRemaining;
-if (t >= 1) {
-dragRotationYaw = 0;
-dragRotationPitch = 0;
-smoothMouse.x = 0;
-smoothMouse.y = 0;
-returnHomeActive = false;
-}
-}
+    function redimensionar() {
+      largura = Math.max(1, innerWidth); altura = Math.max(1, innerHeight);
+      const teto = toque ? CFG.resolucaoMaximaCelular : CFG.resolucaoMaxima;
+      const razao = Math.min(devicePixelRatio || 1, teto) * escala;
+      renderer.setPixelRatio(razao);
+      renderer.setSize(largura, altura, false);
+      camera.aspect = largura / altura;
+      globo.centelhas.material.uniforms.uTamanho.value = altura * razao * 0.15;
+      poeira.material.uniforms.uTamanho.value = Math.max(3, altura * razao * 0.0085);
+      enquadrar();
+      if (!pronto) { Object.assign(quadro, alvo); pronto = true; }
+      camera.updateProjectionMatrix();
+    }
+    let agendado = 0;
+    addEventListener("resize", () => { if (!agendado) agendado = requestAnimationFrame(() => { agendado = 0; redimensionar(); }); });
 
-function updateHeadTurn() {
-if (!headTurnPivot) return;
-updateReturnHome();
-const yaw = THREE.MathUtils.clamp(smoothMouse.x, -1, 1) * .26;
-const pitch = THREE.MathUtils.clamp(smoothMouse.y, -1, 1) * .16;
-const roll = THREE.MathUtils.clamp(smoothMouse.x, -1, 1) * -.035;
-const targetEuler = new THREE.Euler(pitch, yaw, roll, "YXZ");
-const dragEuler = new THREE.Euler(dragRotationPitch, dragRotationYaw, 0, "YXZ");
-followQuaternion.setFromEuler(targetEuler);
-dragQuaternion.setFromEuler(dragEuler);
-headTargetQuaternion.copy(headTurnPivot.userData.neutralQuaternion).multiply(dragQuaternion).multiply(followQuaternion);
-headTurnPivot.quaternion.slerp(headTargetQuaternion, isDraggingModel ? .32 : .075);
-}
+    /* --------------------------------------------------------- estroboscópio */
 
-function registerEyes(root) {
-const candidates = collectEyeCandidates(root);
-for (const object of candidates) {
-eyePivots.push(createPivot(object, normalizeName(object.name).replace(/\s+/g, "_") || "olho"));
-}
-}
+    const estrobo = L.criarEstrobo();
+    let tempo = 0, angulo = 0.6, velocidade = 0.1, chegada = 0, balancoGlobo = 0, vBalanco = 0;
 
-function registerEyelids(root) {
-root.traverse((object) => {
-const name = normalizeName(object.name);
-if (!object.isMesh) return;
-if (!name.includes("palpebra")) return;
-forEachMaterial(object, (material) => {
-material.transparent = true;
-material.opacity = 0;
-material.alphaTest = 0.01;
-material.depthWrite = true;
-material.needsUpdate = true;
-});
-object.visible = false;
-object.renderOrder = 30;
-eyelids.push(object);
-});
-}
+    function alternarEstrobo() {
+      const ligado = estrobo.alternar(tempo);
+      btEstrobo.setAttribute("aria-pressed", String(ligado));
+      raiz.classList.toggle("estrobo", ligado);
+      if (ligado) { vBalanco += 0.9; olharGloboAte = tempo + 1.1; }
+    }
+    btEstrobo.addEventListener("click", alternarEstrobo);
 
-function isMouthName(name) {
-return name.includes("labio") || name.includes("boca") || name.includes("mouth") || name.includes("lip");
-}
+    /* ----------------------------------------------------------------- olhar */
 
-function findHeadAnchor(root) {
-const preferred = [];
-root.traverse((object) => {
-const name = normalizeName(object.name);
-if (!name) return;
-const isHead = name.includes("cabeca") || name.includes("head") || name.includes("rosto") || name.includes("face");
-const isBad = isMouthName(name) || name.includes("olho") || name.includes("palpebra") || isLegacyEyeName(name);
-if (isHead && !isBad) preferred.push(object);
-});
-return preferred.find((object) => object.isMesh) || preferred[0] || root;
-}
+    const ponteiro = new THREE.Vector2(), raio = new THREE.Raycaster();
+    const alvoOlhar = new Vector3(0, 0.6, 4);
+    let ultimoMovimento = -99, olharGloboAte = 0, proximoPasseio = 3, passeio = new Vector3(0, 0.6, 4);
 
-function registerMouth(root) {
-root.updateMatrixWorld(true);
-const box = new THREE.Box3().setFromObject(root);
-const size = box.getSize(new THREE.Vector3());
-const amp = Math.max(size.x, size.y, size.z) * .018;
-const parts = [];
-const mouthWorldBox = new THREE.Box3();
-let mouthWorldInitialized = false;
-root.traverse((object) => {
-const name = normalizeName(object.name);
-if (!object.isMesh) return;
-if (!isMouthName(name)) return;
-parts.push(object);
-const worldBox = new THREE.Box3().setFromObject(object);
-if (!mouthWorldInitialized) {
-mouthWorldBox.copy(worldBox);
-mouthWorldInitialized = true;
-} else {
-mouthWorldBox.union(worldBox);
-}
-});
-for (const object of parts) {
-const name = normalizeName(object.name);
-object.userData.basePosition = object.position.clone();
-object.userData.baseRotation = object.rotation.clone();
-object.userData.baseScale = object.scale.clone();
-object.userData.mouthAmp = amp;
-object.userData.mouthKind = "middle";
-if (name.includes("inferior") || name.includes("baixo") || name.includes("lower")) object.userData.mouthKind = "lower";
-if (name.includes("superior") || name.includes("cima") || name.includes("upper")) object.userData.mouthKind = "upper";
-object.userData.originalGeometry = object.geometry;
-object.geometry = object.geometry.clone();
-object.geometry.computeBoundingBox();
-const position = object.geometry.attributes.position;
-if (position && position.setUsage && THREE.DynamicDrawUsage) position.setUsage(THREE.DynamicDrawUsage);
-object.userData.baseMouthPositions = new Float32Array(position.array);
-const bb = object.geometry.boundingBox;
-object.userData.localMinY = bb.min.y;
-object.userData.localMaxY = bb.max.y;
-object.userData.localRangeY = Math.max(.00001, bb.max.y - bb.min.y);
-object.userData.localCenterX = (bb.min.x + bb.max.x) * .5;
-object.userData.localCenterZ = (bb.min.z + bb.max.z) * .5;
-object.userData.localRangeX = Math.max(.00001, bb.max.x - bb.min.x);
-object.userData.localRangeZ = Math.max(.00001, bb.max.z - bb.min.z);
-const base = object.userData.baseMouthPositions;
-const factorsX = new Float32Array(base.length / 3);
-const factorsY = new Float32Array(base.length / 3);
-const factorsZ = new Float32Array(base.length / 3);
-const centerX = object.userData.localCenterX || 0;
-const centerZ = object.userData.localCenterZ || 0;
-const minY = object.userData.localMinY;
-const maxY = object.userData.localMaxY;
-const rangeY = object.userData.localRangeY || 1;
-const rangeX = object.userData.localRangeX || 1;
-const rangeZ = object.userData.localRangeZ || 1;
-for (let i = 0, v = 0; i < base.length; i += 3, v += 1) {
-const x = base[i];
-const y = base[i + 1];
-const z = base[i + 2];
-const centerWeightX = 1 - THREE.MathUtils.clamp(Math.abs(x - centerX) / (rangeX * .7), 0, 1);
-const centerWeightZ = 1 - THREE.MathUtils.clamp(Math.abs(z - centerZ) / (rangeZ * .9), 0, 1);
-const centerWeight = Math.pow(Math.max(0, centerWeightX * .8 + centerWeightZ * .2), 1.2);
-if (object.userData.mouthKind === "lower") {
-const lowerWeight = THREE.MathUtils.clamp((maxY - y) / rangeY, 0, 1);
-const openWeight = .2 + lowerWeight * .8;
-factorsY[v] = -amp * (.28 + openWeight * .72) * (.55 + centerWeight * .45);
-factorsX[v] = (x - centerX) * amp * .03 * centerWeight;
-factorsZ[v] = amp * .035 * centerWeight;
-} else if (object.userData.mouthKind === "upper") {
-const upperWeight = THREE.MathUtils.clamp((y - minY) / rangeY, 0, 1);
-factorsY[v] = amp * .46 * (.2 + upperWeight * .8) * (.55 + centerWeight * .45);
-factorsX[v] = (x - centerX) * amp * .02 * centerWeight;
-factorsZ[v] = amp * .018 * centerWeight;
-} else {
-factorsY[v] = amp * .02;
-}
-}
-object.userData.mouthFactorsX = factorsX;
-object.userData.mouthFactorsY = factorsY;
-object.userData.mouthFactorsZ = factorsZ;
-object.renderOrder = 22;
-mouthParts.push(object);
-}
-const head = findHeadAnchor(root);
-if (head && head.isMesh && mouthWorldInitialized) {
-head.geometry = head.geometry.clone();
-head.geometry.computeBoundingBox();
-const headPos = head.geometry.attributes.position;
-if (headPos && headPos.setUsage && THREE.DynamicDrawUsage) headPos.setUsage(THREE.DynamicDrawUsage);
-const baseHeadPositions = new Float32Array(headPos.array);
-const mouthCenterWorld = mouthWorldBox.getCenter(new THREE.Vector3());
-const mouthSizeWorld = mouthWorldBox.getSize(new THREE.Vector3());
-const mouthCenterLocal = head.worldToLocal(mouthCenterWorld.clone());
-const bb = head.geometry.boundingBox;
-const radiusX = Math.max(mouthSizeWorld.x * 1.8, (bb.max.x - bb.min.x) * .12);
-const radiusY = Math.max(mouthSizeWorld.y * 2.0, (bb.max.y - bb.min.y) * .075);
-const radiusZ = Math.max(mouthSizeWorld.z * 2.2, (bb.max.z - bb.min.z) * .09);
-const affectedIndices = collectHeadMouthAffectedIndices(baseHeadPositions, mouthCenterLocal, radiusX, radiusY, radiusZ);
-const factorX = new Float32Array(affectedIndices.length);
-const factorY = new Float32Array(affectedIndices.length);
-const factorZ = new Float32Array(affectedIndices.length);
-for (let n = 0; n < affectedIndices.length; n += 1) {
-const i = affectedIndices[n];
-const x = baseHeadPositions[i];
-const y = baseHeadPositions[i + 1];
-const z = baseHeadPositions[i + 2];
-const nx = Math.abs(x - mouthCenterLocal.x) / radiusX;
-const ny = Math.abs(y - mouthCenterLocal.y) / radiusY;
-const nz = Math.abs(z - mouthCenterLocal.z) / radiusZ;
-const radial = 1 - Math.min(1, Math.sqrt(nx * nx + ny * ny + nz * nz));
-const falloff = radial * radial * (3 - 2 * radial);
-factorX[n] = (x - mouthCenterLocal.x) * falloff * .04;
-if (y <= mouthCenterLocal.y) {
-const lowerWeight = 1 - THREE.MathUtils.clamp((mouthCenterLocal.y - y) / radiusY, 0, 1);
-factorY[n] = -amp * .62 * falloff * (.45 + lowerWeight * .55);
-factorZ[n] = amp * .12 * falloff;
-} else {
-const upperWeight = 1 - THREE.MathUtils.clamp((y - mouthCenterLocal.y) / radiusY, 0, 1);
-factorY[n] = amp * .22 * falloff * (.35 + upperWeight * .65);
-factorZ[n] = amp * .03 * falloff;
-}
-}
-headMouthDriver = {
-mesh: head,
-basePositions: baseHeadPositions,
-affectedIndices,
-factorX,
-factorY,
-factorZ
-};
-}
-}
-function frameModel(root) {
-root.updateMatrixWorld(true);
-const box = new THREE.Box3().setFromObject(root);
-const center = box.getCenter(new THREE.Vector3());
-const size = box.getSize(new THREE.Vector3());
-const radius = Math.max(size.x, size.y, size.z) * .5;
-root.position.sub(center);
-root.position.y -= size.y * .035;
-camera.position.set(radius * 6.1, radius * .08, 0);
-camera.lookAt(0, size.y * .03, 0);
-camera.near = Math.max(0.001, radius / 100);
-camera.far = radius * 30;
-camera.updateProjectionMatrix();
-}
+    function apontar(x, y) {
+      ponteiro.set((x / largura) * 2 - 1, 1 - (y / altura) * 2);
+      raio.setFromCamera(ponteiro, camera);
+    }
+    function sob(x, y) {
+      apontar(x, y);
+      const c = globo.grupo.position, r = raio.ray;
+      if (r.distanceToPoint(c) < L.RAIO * 1.08) return "globo";
+      return retrato && retrato.acerta(r) ? "cabeca" : null;
+    }
+    function decidirOlhar() {
+      if (tempo < olharGloboAte) return alvoOlhar.copy(globo.grupo.position).setZ(1.1);
+      if (tempo - ultimoMovimento < 4) {
+        // ponto no plano do vidro, na frente do rosto
+        raio.setFromCamera(ponteiro, camera);
+        const t = (1.5 - raio.ray.origin.z) / raio.ray.direction.z;
+        return alvoOlhar.copy(raio.ray.origin).addScaledVector(raio.ray.direction, t);
+      }
+      if (tempo > proximoPasseio) {
+        proximoPasseio = tempo + 2.2 + Math.random() * 3.6;
+        const s = Math.random();
+        if (balao.aberto && largura > altura) passeio.set(1.0 + Math.random() * 0.5, 0.5 + Math.random() * 0.3, 1.8);
+        else if (s < 0.55) passeio.set(0, camera.position.y, quadro.d);
+        else if (s < 0.75) passeio.copy(globo.grupo.position).setZ(1.2);
+        else passeio.set((Math.random() - 0.5) * 2.2, 0.35 + Math.random() * 0.6, 2);
+      }
+      return alvoOlhar.copy(passeio);
+    }
 
-function blinkValue(elapsed) {
-if (elapsed < 1.2) return 0;
-const cycle = (elapsed - 1.2) % 2.5;
-const duration = .16;
-if (cycle > duration) return 0;
-const raw = Math.sin((cycle / duration) * Math.PI);
-return Math.pow(raw, .34);
-}
+    /* -------------------------------------------------------- mouse e toque */
 
-function updateEyes() {
-smoothMouse.x += (mouse.x - smoothMouse.x) * .32;
-smoothMouse.y += (mouse.y - smoothMouse.y) * .32;
-const yaw = THREE.MathUtils.clamp(smoothMouse.x, -1, 1) * .98;
-const pitch = THREE.MathUtils.clamp(smoothMouse.y, -1, 1) * .68;
-yawQuaternion.setFromAxisAngle(worldUpAxis, yaw);
-pitchQuaternion.setFromAxisAngle(worldDepthAxis, pitch);
-for (const pivot of eyePivots) {
-const parent = pivot.parent;
-parent.getWorldQuaternion(parentWorldQuaternion);
-parentWorldInverseQuaternion.copy(parentWorldQuaternion).invert();
-neutralWorldQuaternion.copy(parentWorldQuaternion).multiply(pivot.userData.neutralQuaternion);
-desiredWorldQuaternion.copy(yawQuaternion).multiply(pitchQuaternion).multiply(neutralWorldQuaternion);
-targetLocalQuaternion.copy(parentWorldInverseQuaternion).multiply(desiredWorldQuaternion);
-pivot.quaternion.slerp(targetLocalQuaternion, .46);
-}
-}
+    const tela = renderer.domElement;
+    let aperto = null, sobAtual = null, ultimoTeste = 0;
 
-function updateBlink(elapsed) {
-const blink = blinkValue(elapsed);
-const opacity = blink > .015 ? Math.min(1, blink * 1.45) : 0;
-for (const object of eyelids) {
-object.visible = opacity > 0;
-forEachMaterial(object, (material) => {
-material.opacity = opacity;
-material.needsUpdate = true;
-});
-}
-}
+    addEventListener("pointermove", (e) => {
+      ponteiro.set((e.clientX / largura) * 2 - 1, 1 - (e.clientY / altura) * 2);
+      ultimoMovimento = tempo;
+    }, { passive: true });
+    document.documentElement.addEventListener("mouseleave", () => { ultimoMovimento = -99; proximoPasseio = 0; });
 
-function mouthValue(elapsed) {
-if (!chatIsOpen) return 0;
-const a = (Math.sin(elapsed * 8.7) + 1) * .5;
-const b = (Math.sin(elapsed * 13.9 + 1.7) + 1) * .5;
-const c = (Math.sin(elapsed * 21.1 + .4) + 1) * .5;
-const rhythm = (Math.sin(elapsed * 2.2) + 1) * .5;
-const raw = a * .52 + b * .34 + c * .14;
-return THREE.MathUtils.clamp(Math.pow(raw, 1.8) * (.55 + rhythm * .45), 0, 1);
-}
+    tela.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      const alvoClique = sob(e.clientX, e.clientY);
+      if (!alvoClique) return;
+      aperto = { id: e.pointerId, alvo: alvoClique, x: e.clientX, y: e.clientY, ux: e.clientX, uy: e.clientY, moveu: false };
+      try { tela.setPointerCapture(e.pointerId); } catch (_) {}
+      if (alvoClique === "cabeca") retrato.segurar();
+    });
+    tela.addEventListener("pointermove", (e) => {
+      if (aperto && aperto.id === e.pointerId) {
+        if (!aperto.moveu && Math.hypot(e.clientX - aperto.x, e.clientY - aperto.y) > 7) aperto.moveu = true;
+        if (aperto.moveu && aperto.alvo === "cabeca") retrato.arrastar(e.clientX - aperto.ux, e.clientY - aperto.uy);
+        if (aperto.moveu) tela.style.cursor = "grabbing";
+        aperto.ux = e.clientX; aperto.uy = e.clientY;
+        return;
+      }
+      if (e.pointerType === "mouse" && performance.now() - ultimoTeste > 40) {
+        ultimoTeste = performance.now();
+        sobAtual = sob(e.clientX, e.clientY);
+        tela.style.cursor = sobAtual ? "pointer" : "";
+      }
+    });
+    const largar = (e) => {
+      if (!aperto || aperto.id !== e.pointerId) return;
+      const { alvo: onde, moveu } = aperto;
+      aperto = null;
+      tela.style.cursor = sobAtual ? "pointer" : "";
+      if (onde === "cabeca") retrato.soltar();
+      if (moveu || e.type !== "pointerup") return;
+      if (onde === "globo") alternarEstrobo();
+      else if (!balao.aberto) balao.abrir(btConversar);
+      else retrato.piscar();
+    };
+    for (const tipo of ["pointerup", "pointercancel", "lostpointercapture"]) tela.addEventListener(tipo, largar);
 
-function updateMouth(elapsed) {
-const now = performance.now();
-const shouldAnimate = chatIsOpen;
-if (!shouldAnimate && lastMouthEased === 0) return;
-if (shouldAnimate && lastMouthUpdateTime >= 0 && now - lastMouthUpdateTime < mouthUpdateIntervalMs) return;
-lastMouthUpdateTime = now;
-const open = shouldAnimate ? mouthValue(elapsed) : 0;
-const eased = open * open * (3 - 2 * open);
-if (Math.abs(eased - lastMouthEased) < .0008) return;
-lastMouthEased = eased;
-mouthUpdateFrame += 1;
-for (const object of mouthParts) {
-const position = object.geometry && object.geometry.attributes && object.geometry.attributes.position;
-const base = object.userData.baseMouthPositions;
-if (!position || !base) continue;
-const arr = position.array;
-const factorsX = object.userData.mouthFactorsX;
-const factorsY = object.userData.mouthFactorsY;
-const factorsZ = object.userData.mouthFactorsZ;
-const kind = object.userData.mouthKind;
-for (let i = 0, v = 0; i < arr.length; i += 3, v += 1) {
-arr[i] = base[i] + factorsX[v] * eased;
-if (kind === "middle") {
-arr[i + 1] = base[i + 1] + Math.sin(elapsed * 8 + base[i] * 40) * factorsY[v] * eased;
-arr[i + 2] = base[i + 2];
-} else {
-arr[i + 1] = base[i + 1] + factorsY[v] * eased;
-arr[i + 2] = base[i + 2] + factorsZ[v] * eased;
-}
-}
-position.needsUpdate = true;
-}
-if (headMouthDriver && headMouthDriver.mesh && headMouthDriver.mesh.geometry) {
-const mesh = headMouthDriver.mesh;
-const position = mesh.geometry.attributes.position;
-const base = headMouthDriver.basePositions;
-const arr = position.array;
-const affected = headMouthDriver.affectedIndices || [];
-const factorX = headMouthDriver.factorX || [];
-const factorY = headMouthDriver.factorY || [];
-const factorZ = headMouthDriver.factorZ || [];
-for (let n = 0; n < affected.length; n += 1) {
-const i = affected[n];
-arr[i] = base[i] + factorX[n] * eased;
-arr[i + 1] = base[i + 1] + factorY[n] * eased;
-arr[i + 2] = base[i + 2] + factorZ[n] * eased;
-}
-position.needsUpdate = true;
-if (mouthUpdateFrame % (isMobileExperience ? 16 : 8) === 0 || eased === 0) mesh.geometry.computeVertexNormals();
-}
-}
+    /* ------------------------------------------------------------------ laço */
 
-function animate(now = performance.now()) {
-if (!pageIsVisible) {
-animationFrameId = 0;
-return;
-}
-if (!lastRenderedAt || now - lastRenderedAt >= minFrameInterval) {
-lastRenderedAt = now;
-const elapsed = clock.getElapsedTime();
-updateHeadTurn();
-updateEyes();
-updateBlink(elapsed);
-updateMouth(elapsed);
-renderer.render(scene, camera);
-}
-animationFrameId = requestAnimationFrame(animate);
-}
-function startRenderLoop() {
-if (!animationFrameId && pageIsVisible) animationFrameId = requestAnimationFrame(animate);
-}
+    let anterior = 0, pedido = 0, perdido = false, contador = 0;
+    const medidas = [];
+    let folga = 0, subidas = 0;
 
-function hideClickHint() {
-if (!clickHint) return;
-clickHint.classList.add("hidden");
-clickHint.setAttribute("aria-hidden", "true");
-}
+    // Se a placa não acompanha, a página baixa a resolução em vez de engasgar;
+    // se era só um aperto passageiro, devolve a nitidez depois.
+    function vigiarDesempenho(ms) {
+      if (ms > 250 || !retrato || tempo < 3) return;
+      medidas.push(ms);
+      if (medidas.length < 45) return;
+      const mediana = medidas.sort((a, b) => a - b)[22];
+      medidas.length = 0;
+      if (mediana > 30 && escala > 0.62) { escala = Math.max(0.62, escala * 0.84); folga = 0; redimensionar(); }
+      else if (mediana < 19 && escala < 1 && subidas < 3 && ++folga > 5) { escala = Math.min(1, escala / 0.84); folga = 0; subidas++; redimensionar(); }
+    }
 
-function showChatBubble() {
-if (!chatBubble) return;
-chatIsOpen = true;
-hideClickHint();
-chatBubble.classList.add("open");
-chatBubble.setAttribute("aria-hidden", "false");
-document.documentElement.classList.add("chat-open");
-if (isMobileExperience) renderer.domElement.style.pointerEvents = "none";
-}
+    function quadroNovo(agora) {
+      pedido = 0;
+      if (document.hidden || perdido) return;
+      const ms = anterior ? agora - anterior : 16;
+      anterior = agora;
+      vigiarDesempenho(ms);
+      passo(Math.min(0.05, ms / 1000));
+      // a sombra acompanha a cabeça em quadros alternados: ninguém nota, a placa agradece
+      if (++contador % 2 === 0) renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+      pedir();
+    }
+    function pedir() { if (!pedido && !document.hidden && !perdido) pedido = requestAnimationFrame(quadroNovo); }
 
-function hideChatBubble() {
-if (!chatBubble) return;
-chatIsOpen = false;
-chatBubble.classList.remove("open");
-chatBubble.setAttribute("aria-hidden", "true");
-document.documentElement.classList.remove("chat-open");
-if (isMobileExperience) renderer.domElement.style.pointerEvents = "auto";
-}
+    function passo(dt) {
+      tempo += dt;
+      const suave = calmo ? 1 - Math.exp(-dt * 14) : 1 - Math.exp(-dt * 4.2);
+      for (const k in quadro) quadro[k] += (alvo[k] - quadro[k]) * suave;
+      aplicarQuadro();
 
-function setClickPointerFromEvent(event) {
-clickPointer.x = (event.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-clickPointer.y = -((event.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
-}
+      // globo: desce no começo, gira sempre, balança quando é cutucado
+      velocidade += ((estrobo.ligado ? 1.5 : calmo ? 0.13 : 0.36) - velocidade) * Math.min(1, dt * 1.6);
+      angulo += velocidade * dt;
+      const mostrado = estrobo.atualizar(tempo, dt, angulo);
+      chegada = calmo ? 1 : Math.min(1, chegada + dt / 2.1);
+      const desce = 1 - Math.exp(-chegada * 6.2) * Math.cos(chegada * 9.5);
+      vBalanco += (-9 * balancoGlobo - 0.9 * vBalanco) * dt;
+      balancoGlobo += vBalanco * dt;
+      const pend = calmo ? 0 : balancoGlobo * 0.12 + Math.sin(tempo * 0.6) * 0.006;
+      globo.grupo.position.set(Math.sin(pend) * 1.2, quadro.globo + (1 - desce) * 1.15, 0.16);
+      globo.grupo.rotation.z = pend;
+      globo.giro.rotation.y = mostrado;
 
-function isPointerOnHead(event) {
-if (!modelRoot) return false;
-setClickPointerFromEvent(event);
-raycaster.setFromCamera(clickPointer, camera);
-const intersects = raycaster.intersectObject(modelRoot, true);
-return intersects.some((hit) => {
-const object = hit.object;
-if (!object || !object.visible) return false;
-const name = normalizeName(object.name);
-if (name.includes("palpebra")) return false;
-if (object.userData.hiddenLegacyEye || object.userData.hiddenEyeOverlay) return false;
-return true;
-});
-}
+      U.uTempo.value = tempo;
+      U.uGiro.value = mostrado;
+      U.uGlobo.value.copy(globo.grupo.position);
+      const compasso = calmo ? 1 : 0.94 + 0.10 * Math.pow(0.5 + 0.5 * Math.cos(tempo * Math.PI * 2 * 0.9), 3);
+      const pen = U.uPenumbra.value, flash = U.uFlash.value;
+      U.uForca.value = Math.min(1, chegada * 1.6) * compasso * (0.35 + 0.65 * pen);
+      principal.intensity = 1.72 * pen + flash * 3.9;
+      ambiente.intensity = 0.36 * pen + flash * 0.7;
+      recorteRosa.intensity = 1.7 * (0.4 + 0.6 * pen);
+      recorteAzul.intensity = 2.1 * (0.4 + 0.6 * pen);
 
-function setMouseFromClient(clientX, clientY) {
-mouse.x = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-mouse.y = -((clientY / Math.max(1, window.innerHeight)) * 2 - 1);
-}
+      if (retrato) {
+        retrato.olharPara(decidirOlhar());
+        const embalo = estrobo.ligado && !calmo ? Math.sin(tempo * Math.PI * 2 / (L.PERIODO * 2)) * 0.035 : 0;
+        retrato.atualizar(tempo, dt, { calmo, estrobo: estrobo.ligado, balanco: embalo });
+        if (balao.aberto) mirarRabicho();
+      }
+    }
 
-renderer.domElement.addEventListener("pointerdown", (event) => {
-downPointer.x = event.clientX;
-downPointer.y = event.clientY;
-dragPointer.x = event.clientX;
-dragPointer.y = event.clientY;
-pointerDownTime = performance.now();
-pointerDownOnModel = isPointerOnHead(event);
-isDraggingModel = pointerDownOnModel;
-hasDraggedModel = false;
-if (pointerDownOnModel) returnHomeActive = false;
-if (pointerDownOnModel) {
-if (renderer.domElement.setPointerCapture) renderer.domElement.setPointerCapture(event.pointerId);
-renderer.domElement.style.cursor = "grabbing";
-event.preventDefault();
-}
-}, { passive: false });
+    // o rabicho do balão aponta sempre para a boca
+    const pBoca = new Vector3();
+    function mirarRabicho() {
+      pBoca.set(largura > altura ? 0.12 : 0.01, 0.245, 0.30);
+      retrato.cabeca.localToWorld(pBoca.sub(retrato.cabeca.position));
+      pBoca.project(camera);
+      balao.mirar((pBoca.x + 1) / 2 * largura, (1 - pBoca.y) / 2 * altura);
+    }
 
-function finishPointerInteraction(event) {
-const dx = event.clientX - downPointer.x;
-const dy = event.clientY - downPointer.y;
-const moved = hasDraggedModel || Math.hypot(dx, dy) > 8;
-const quick = performance.now() - pointerDownTime < 650;
-if (pointerDownOnModel && moved) startReturnHome();
-if (pointerDownOnModel && !moved && quick && isPointerOnHead(event)) showChatBubble();
-if (renderer.domElement.releasePointerCapture) {
-try { renderer.domElement.releasePointerCapture(event.pointerId); } catch (error) {}
-}
-pointerDownOnModel = false;
-isDraggingModel = false;
-hasDraggedModel = false;
-renderer.domElement.style.cursor = lastCursorHit ? "pointer" : "default";
-}
+    document.addEventListener("visibilitychange", () => { anterior = 0; medidas.length = 0; pedir(); });
+    tela.addEventListener("webglcontextlost", (e) => { e.preventDefault(); perdido = true; });
+    tela.addEventListener("webglcontextrestored", () => { perdido = false; anterior = 0; pedir(); });
+    const antesMudar = balao.aoMudar;
+    balao.aoMudar = (aberto) => { antesMudar(aberto); enquadrar(); proximoPasseio = 0; };
 
-renderer.domElement.addEventListener("pointerup", finishPointerInteraction, { passive: true });
-renderer.domElement.addEventListener("pointercancel", finishPointerInteraction, { passive: true });
+    redimensionar();
+    aplicarQuadro();
+    pedir();
 
-renderer.domElement.addEventListener("pointermove", (event) => {
-if (isDraggingModel) {
-const dx = event.clientX - dragPointer.x;
-const dy = event.clientY - dragPointer.y;
-if (Math.hypot(event.clientX - downPointer.x, event.clientY - downPointer.y) > 5) hasDraggedModel = true;
-dragPointer.x = event.clientX;
-dragPointer.y = event.clientY;
-dragRotationYaw += dx * .008;
-normalizeDragYaw();
-dragRotationPitch = THREE.MathUtils.clamp(dragRotationPitch + dy * .006, -.82, .82);
-renderer.domElement.style.cursor = "grabbing";
-event.preventDefault();
-return;
-}
-const now = performance.now();
-if (now - lastCursorRaycastTime > 90) {
-lastCursorRaycastTime = now;
-lastCursorHit = isPointerOnHead(event);
-renderer.domElement.style.cursor = lastCursorHit ? "pointer" : "default";
-}
-}, { passive: false });
+    window.Personagem.carregar(CFG, (f) => { progresso.style.transform = `scaleX(${f})`; }).then((r) => {
+      retrato = r;
+      r.grupo.traverse((o) => {
+        if (!o.isMesh || o.material.isShaderMaterial) return;
+        o.castShadow = o.receiveShadow = true;
+        o.frustumCulled = false;
+      });
+      for (const o of r.olhos) o.globoOcular.children[0].castShadow = false;
+      scene.add(r.grupo);
+      aviso.classList.add("saiu");
+      setTimeout(() => { aviso.hidden = true; }, 700);
+      raiz.classList.add("pronto");
+      if (balao.aberto) r.falar(1.2);
+    }).catch((erro) => {
+      console.error(erro);
+      raiz.classList.add("sem-retrato");
+      aviso.classList.add("erro");
+      aviso.querySelector("span").textContent = "O retrato 3D não abriu. Os projetos continuam no botão Conversar.";
+    });
 
-if (chatClose) chatClose.addEventListener("click", hideChatBubble);
+    return { renderer, scene, camera, globo, estrobo, quadro, alvo, principal, passo, get escala() { return escala; }, alternarEstrobo };
+  }
 
-window.addEventListener("pointermove", (event) => {
-setMouseFromClient(event.clientX, event.clientY);
-}, { passive: true });
-
-window.addEventListener("touchmove", (event) => {
-const touch = event.touches && event.touches[0];
-if (touch) setMouseFromClient(touch.clientX, touch.clientY);
-}, { passive: true });
-
-window.addEventListener("pointerleave", () => {
-mouse.x = 0;
-mouse.y = 0;
-}, { passive: true });
-
-let resizeFrameId = 0;
-window.addEventListener("resize", () => {
-if (resizeFrameId) return;
-resizeFrameId = requestAnimationFrame(() => {
-resizeFrameId = 0;
-camera.aspect = window.innerWidth / window.innerHeight;
-camera.updateProjectionMatrix();
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
-renderer.setSize(window.innerWidth, window.innerHeight);
-});
-});
-
-document.addEventListener("visibilitychange", () => {
-pageIsVisible = !document.hidden;
-if (pageIsVisible) startRenderLoop();
-});
-
-const loader = new GLTFLoader();
-loader.load(modelUrl, (gltf) => {
-modelRoot = gltf.scene;
-scene.add(modelRoot);
-prepareMaterials(modelRoot);
-hideLegacyEyes(modelRoot);
-registerEyelids(modelRoot);
-registerHeadTurn(modelRoot);
-registerEyes(modelRoot);
-registerMouth(modelRoot);
-frameModel(modelRoot);
-loading.classList.add("hidden");
-setTimeout(() => loading.remove(), 500);
-console.log(`perfil: ${isMobileExperience ? "mobile leve" : "desktop"} | olhos rastreando: ${eyePivots.length} | cabeca seguindo mouse: ${headTurnPivot ? 1 : 0} | palpebras: ${eyelids.length} | boca vinculada: ${mouthParts.length} | cabeca deformando: ${headMouthDriver ? 1 : 0}`);
-startRenderLoop();
-}, undefined, (error) => {
-console.error(error);
-loading.textContent = "erro ao carregar o modelo";
-});
+  // porta de inspeção para testes; a página não depende dela
+  window.Sobre = { get cena() { return cena; }, get retrato() { return retrato; }, balao, get calmo() { return calmo; } };
+})();

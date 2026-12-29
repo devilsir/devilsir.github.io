@@ -1,34 +1,22 @@
 window.SILVIO_CONFIG = {
-  modelPath: './assets/model/silvioburstoanimado.glb',
+  // Versões do apresentador. Os arquivos leves saem dos originais (textura 2048 e só as animações usadas).
   characters: [
-    { id: 'silvio_bursto_animado', label: 'Silvio Busto Animado', path: './assets/model/silvioburstoanimado.glb' },
-    { id: 'silvio_corpo_animado', label: 'Silvio Corpo Animado', path: './assets/model/silviocorpoanimado.glb' },
-    { id: 'silvio_corpo_animado_2', label: 'Silvio Corpo Animado 2', path: './assets/model/SILVIOCORPOANIMADO2.glb' }
+    { id: 'silvio_bursto_animado', label: 'Busto', path: './assets/model/silvio-busto.glb' },
+    { id: 'silvio_corpo_animado', label: 'Corpo inteiro', path: './assets/model/silvio-corpo.glb' },
+    { id: 'silvio_corpo_animado_2', label: 'Corpo inteiro, versão 2', path: './assets/model/silvio-corpo-2.glb' }
   ],
-  finalAudio: './assets/audio/parabens-final.wav',
-  audioFiles: [
-    './assets/audio/silvio_santos_e_o_bambu_mp3cut.mp3',
-    './assets/audio/e-ta-bom.mp3',
-    './assets/audio/silvio_santos_diz_que_pena_1_.mp3',
-    './assets/audio/nao-consegue-ne-moises-meme_04Iqgj4.mp3',
-    './assets/audio/silvio-santos-sera-que-e-bom.mp3',
-    './assets/audio/silvio-santos-que-eu-faco.mp3',
-    './assets/audio/e-mesmo-e-verdade-silvio-santos.mp3',
-    './assets/audio/silvio-santos-o-seu-tempo-acabou.mp3',
-    './assets/audio/tmp9ynyqwxm.mp3',
-    './assets/audio/como_ZQTTFwJ.mp3',
-    './assets/audio/silvio-santos-nao-naaaaao.mp3',
-    './assets/audio/silvio-santos-cala-a-boca.mp3',
-    './assets/audio/silvio-santos-erotismo.mp3'
-  ],
-  autoBlink: false,
-  blinkMinSeconds: 2.8,
-  blinkMaxSeconds: 5.8,
-  breastDragStrength: 0.0,
-  breastMaxOffset: 0.0,
-  breastHitRadiusPx: 0,
-  jellyStiffness: 48,
-  jellyDamping: 6.4,
+
+  finalAudio: './assets/audio/parabens-final.aac',
+
+  // Falas por acontecimento. "chance" é a probabilidade de ele falar naquele momento (1 = sempre).
+  voices: {
+    acerto: { chance: 0.4, files: ['e-ta-bom.mp3', 'e-mesmo-e-verdade-silvio-santos.mp3'] },
+    erro: { chance: 0.75, files: ['silvio_santos_diz_que_pena_1_.mp3', 'silvio-santos-nao-naaaaao.mp3', 'nao-consegue-ne-moises-meme_04Iqgj4.mp3', 'como_ZQTTFwJ.mp3'] },
+    passa: { chance: 0.8, files: ['silvio-santos-que-eu-faco.mp3', 'silvio-santos-sera-que-e-bom.mp3'] },
+    perdeTudo: { chance: 1, files: ['silvio-santos-nao-naaaaao.mp3', 'silvio_santos_diz_que_pena_1_.mp3'] },
+    tempo: { chance: 1, files: ['silvio-santos-o-seu-tempo-acabou.mp3'] },
+    toque: { chance: 1, files: ['silvio_santos_e_o_bambu_mp3cut.mp3', 'e-ta-bom.mp3', 'nao-consegue-ne-moises-meme_04Iqgj4.mp3', 'silvio-santos-sera-que-e-bom.mp3', 'silvio-santos-que-eu-faco.mp3', 'e-mesmo-e-verdade-silvio-santos.mp3', 'tmp9ynyqwxm.mp3', 'como_ZQTTFwJ.mp3', 'silvio-santos-cala-a-boca.mp3', 'silvio-santos-erotismo.mp3'] }
+  },
 
   defaultRules: {
     solveBonus: 1000,
@@ -104,24 +92,25 @@ window.SILVIO_CONFIG = {
       tags: ['comida', 'minas gerais']
     }
   ],
+  // A ordem das casas é usada também no jogo online: mudou aqui, muda para todos.
   wheelSegments: [
-    { label: '100', value: 100, color: '#ef404a' },
-    { label: '500', value: 500, color: '#ffd234' },
-    { label: '200', value: 200, color: '#34c96f' },
-    { label: '800', value: 800, color: '#f16932' },
-    { label: '300', value: 300, color: '#efdf46' },
-    { label: 'PASSA', type: 'loseTurn', color: '#ececec' },
-    { label: '400', value: 400, color: '#ef404a' },
-    { label: '1000', value: 1000, color: '#37c66a' },
-    { label: '600', value: 600, color: '#f9ce36' },
-    { label: 'PERDE TUDO', type: 'bankrupt', color: '#171717' },
-    { label: '250', value: 250, color: '#f56a34' },
-    { label: '700', value: 700, color: '#34bf65' },
-    { label: '150', value: 150, color: '#f0d63f' },
-    { label: '900', value: 900, color: '#ef3f48' },
-    { label: '350', value: 350, color: '#f56a34' },
-    { label: 'PASSA', type: 'loseTurn', color: '#ececec' },
-    { label: '450', value: 450, color: '#37c66a' },
-    { label: '750', value: 750, color: '#ffd234' }
+    { label: '100', value: 100, color: '#b5152f' },
+    { label: '500', value: 500, color: '#e59a16' },
+    { label: '200', value: 200, color: '#0d8259' },
+    { label: '800', value: 800, color: '#6a2db3' },
+    { label: '300', value: 300, color: '#d64b25' },
+    { label: 'PASSA', type: 'loseTurn', color: '#efe7d3' },
+    { label: '400', value: 400, color: '#1c4ad0' },
+    { label: '1000', value: 1000, color: '#f4c13d' },
+    { label: '600', value: 600, color: '#b5152f' },
+    { label: 'PERDE TUDO', type: 'bankrupt', color: '#14131c' },
+    { label: '250', value: 250, color: '#0b8496' },
+    { label: '700', value: 700, color: '#6a2db3' },
+    { label: '150', value: 150, color: '#d64b25' },
+    { label: '900', value: 900, color: '#b91a6d' },
+    { label: '350', value: 350, color: '#e59a16' },
+    { label: 'PASSA', type: 'loseTurn', color: '#efe7d3' },
+    { label: '450', value: 450, color: '#1c4ad0' },
+    { label: '750', value: 750, color: '#0d8259' }
   ]
 };

@@ -1,4 +1,4 @@
-import { wordBank } from './word-bank.js?v=20261201-bank2';
+import { wordBank } from './word-bank.js?v=20261229-gala';
 
 const DB_NAME = 'rodaARoda.platform';
 const DB_VERSION = 3;
@@ -6,6 +6,10 @@ const BACKUP_VERSION = 2;
 const BANK_KEY = 'builtInWordBankVersion';
 const BANK_VERSION = 2;
 const FALLBACK_KEY = 'rodaARoda.fallbackDb.v2';
+
+const VISITED_KEY = 'rodaARoda.visitou.v1';
+// A versão antiga gravava o volume ao abrir; a chave serve de sinal de quem já tem conteúdo salvo.
+const isFirstVisit = () => { try { return !localStorage.getItem(VISITED_KEY) && !localStorage.getItem('rodaARoda.volume.v1') && !localStorage.getItem(FALLBACK_KEY); } catch { return true; } };
 
 const nowIso = () => new Date().toISOString();
 const uid = (prefix = 'id') => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
@@ -36,7 +40,29 @@ class RodaDataStore {
     this.fallback = false;
     this.lastError = null;
     this.cache = { themes: [], questions: [], history: [] };
-    this.ready = this.init();
+    this.isOpen = false;
+    this.waitingKv = new Map();
+    this.memory = null;
+    // "opened": o banco do navegador está pronto para gravar. "ready": já dá para jogar.
+    // Na primeira visita não há nada salvo, então joga-se da memória enquanto o banco é criado;
+    // em computador ocupado essa criação passa de 5 segundos.
+    this.opened = this.init().then(() => this.flushWaiting());
+    this.ready = isFirstVisit() ? this.playFromMemory() : this.opened;
+  }
+
+  async playFromMemory() {
+    const seed = this.buildSeedRecords();
+    if (!this.isOpen) { this.cache.themes = seed.themes; this.cache.questions = seed.questions; }
+    return this;
+  }
+
+  async flushWaiting() {
+    this.isOpen = true;
+    try { localStorage.setItem(VISITED_KEY, '1'); } catch {}
+    const waiting = [...this.waitingKv];
+    this.waitingKv.clear();
+    for (const [key, value] of waiting) await this.writeKv(key, value);
+    return this;
   }
 
   async init() {
@@ -108,6 +134,7 @@ class RodaDataStore {
   }
 
   fallbackState() {
+    if (this.memory) return this.memory;
     try {
       return JSON.parse(localStorage.getItem(FALLBACK_KEY) || '') || { themes: [], questions: [], history: [], kv: {} };
     } catch {
@@ -116,7 +143,8 @@ class RodaDataStore {
   }
 
   saveFallback(state) {
-    localStorage.setItem(FALLBACK_KEY, JSON.stringify(state));
+    // Sem armazenamento (navegação privada, cota cheia) a partida continua, só não fica guardada.
+    try { localStorage.setItem(FALLBACK_KEY, JSON.stringify(state)); this.memory = null; } catch { this.memory = state; }
   }
 
   ensureFallbackSeed() {
@@ -322,7 +350,7 @@ class RodaDataStore {
   async listHistory() { await this.ready; return clone(this.cache.history).sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt))); }
 
   async putTheme(theme) {
-    await this.ready;
+    await this.opened;
     const entry = this.normalizeTheme({ ...theme, updatedAt: nowIso() });
     if (this.fallback) {
       const state = this.fallbackState();
@@ -339,7 +367,7 @@ class RodaDataStore {
   }
 
   async deleteTheme(id, { cascade = false } = {}) {
-    await this.ready;
+    await this.opened;
     const related = this.cache.questions.filter((q) => q.themeId === id);
     if (related.length && !cascade) throw new Error(`O tema contém ${related.length} pergunta(s).`);
     if (this.fallback) {
@@ -357,7 +385,7 @@ class RodaDataStore {
   }
 
   async putQuestion(question) {
-    await this.ready;
+    await this.opened;
     const existing = this.cache.questions.find((item) => item.id === question.id);
     const entry = this.normalizeQuestion({ ...existing, ...question, updatedAt: nowIso() });
     if (!entry.themeId || !this.cache.themes.some((theme) => theme.id === entry.themeId)) throw new Error('Selecione um tema válido.');
@@ -376,8 +404,29 @@ class RodaDataStore {
     return clone(entry);
   }
 
+  // Importação de planilha: grava tudo de uma vez e relê o banco uma vez só.
+  async bulkPut({ themes = [], questions = [] }) {
+    await this.opened;
+    const stamp = nowIso();
+    const lists = { themes: themes.map((t) => this.normalizeTheme({ ...t, updatedAt: stamp })), questions: questions.map((q) => this.normalizeQuestion({ ...q, updatedAt: stamp })) };
+    if (this.fallback) {
+      const state = this.fallbackState();
+      for (const name of ['themes', 'questions']) {
+        const map = new Map(state[name].map((item) => [item.id, item]));
+        lists[name].forEach((item) => map.set(item.id, item));
+        state[name] = [...map.values()];
+      }
+      this.saveFallback(state);
+    } else {
+      const tx = this.db.transaction(['themes', 'questions'], 'readwrite');
+      for (const name of ['themes', 'questions']) lists[name].forEach((item) => tx.objectStore(name).put(item));
+      await txDone(tx);
+    }
+    await this.refreshCache();
+  }
+
   async deleteQuestions(ids = []) {
-    await this.ready;
+    await this.opened;
     const wanted = new Set(ids);
     if (this.fallback) {
       const state = this.fallbackState();
@@ -392,7 +441,7 @@ class RodaDataStore {
   }
 
   async bulkUpdateQuestions(ids, patch) {
-    await this.ready;
+    await this.opened;
     const wanted = new Set(ids);
     const entries = this.cache.questions.filter((q) => wanted.has(q.id)).map((q) => this.normalizeQuestion({ ...q, ...patch, updatedAt: nowIso() }));
     if (this.fallback) {
@@ -409,6 +458,7 @@ class RodaDataStore {
 
   async getKv(key, fallback = null) {
     await this.ready;
+    if (!this.isOpen) return clone(this.waitingKv.get(key) ?? fallback);
     if (this.fallback) {
       const state = this.fallbackState();
       return clone(state.kv?.[key] ?? fallback);
@@ -420,6 +470,11 @@ class RodaDataStore {
 
   async setKv(key, value) {
     await this.ready;
+    if (!this.isOpen) { this.waitingKv.set(key, clone(value)); return; }
+    await this.writeKv(key, value);
+  }
+
+  async writeKv(key, value) {
     if (this.fallback) {
       const state = this.fallbackState();
       state.kv = state.kv || {};
@@ -433,7 +488,7 @@ class RodaDataStore {
   }
 
   async addHistory(record) {
-    await this.ready;
+    await this.opened;
     const entry = { ...clone(record), id: record.id || uid('match'), completedAt: record.completedAt || nowIso() };
     if (this.cache.history.some((item) => item.id === entry.id)) return clone(entry);
     if (this.fallback) {
@@ -450,7 +505,7 @@ class RodaDataStore {
   }
 
   async deleteHistory(id) {
-    await this.ready;
+    await this.opened;
     if (this.fallback) {
       const state = this.fallbackState();
       state.history = state.history.filter((item) => item.id !== id);
@@ -464,7 +519,7 @@ class RodaDataStore {
   }
 
   async clearHistory() {
-    await this.ready;
+    await this.opened;
     if (this.fallback) {
       const state = this.fallbackState();
       state.history = [];
@@ -478,7 +533,7 @@ class RodaDataStore {
   }
 
   async recordQuestionPerformance(questionId, { solved = false, hintsUsed = 0, durationMs = 0 } = {}) {
-    await this.ready;
+    await this.opened;
     const current = this.cache.questions.find((item) => item.id === questionId);
     if (!current) return;
     await this.putQuestion({
@@ -492,7 +547,7 @@ class RodaDataStore {
   }
 
   async resetDefaults() {
-    await this.ready;
+    await this.opened;
     const seed = this.buildSeedRecords();
     if (this.fallback) {
       const state = this.fallbackState();
@@ -511,7 +566,7 @@ class RodaDataStore {
   }
 
   async exportBackup() {
-    await this.ready;
+    await this.opened;
     return {
       app: 'Roda a Roda',
       backupVersion: BACKUP_VERSION,
@@ -541,7 +596,7 @@ class RodaDataStore {
   }
 
   async importBackup(data, { mode = 'merge', includeHistory = true } = {}) {
-    await this.ready;
+    await this.opened;
     this.validateBackup(data);
     const incomingThemes = data.themes.map((item) => this.normalizeTheme(item));
     const incomingQuestions = data.questions.map((item) => this.normalizeQuestion(item));

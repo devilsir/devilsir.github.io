@@ -1,96 +1,147 @@
-@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap");
+/* Palco: cena em tela cheia, cartaz com o nome e controles das luzes. */
 
-html,
-body {
+@font-face { font-family: "Cormorant Garamond"; src: url("../assets/fontes/cormorant-garamond-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Cormorant Garamond"; src: url("../assets/fontes/cormorant-garamond-latin-500-italic.woff2") format("woff2"); font-weight: 500; font-style: italic; font-display: swap; }
+@font-face { font-family: "Manrope"; src: url("../assets/fontes/manrope-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+
+:root {
+  --noite: #040807;
+  --prata: #eef2ef;
+  --prata-funda: #d9e0db;
+  --nevoa: #a9bab3;
+  --tinta: #0c1a16;
+  --tinta-suave: #43544d;
+  --rosa: #ff6f9f;
+  --rosa-tinta: #b81f55;
+  --titulo: "Cormorant Garamond", Georgia, serif;
+  --texto: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --margem: clamp(20px, 4.4vw, 72px);
+  --suave: cubic-bezier(.22, .8, .24, 1);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
   margin: 0;
-  width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #000;
+  background: var(--noite);
+  color: var(--prata);
+  font-family: var(--texto);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
 
-body {
-  position: fixed;
-  inset: 0;
-  font-family: 'Poppins', 'Segoe UI', Arial, sans-serif;
+button, a { font: inherit; color: inherit; touch-action: manipulation; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--rosa); outline-offset: 3px; }
+::selection { background: var(--rosa-tinta); color: #fff; }
+
+#palco { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+/* apaga a base do palco para o nome respirar */
+#sombra {
+  position: fixed; inset: auto 0 0 0; height: 46%; pointer-events: none;
+  background: linear-gradient(to top, rgb(4 8 7 / .86), rgb(4 8 7 / .45) 38%, transparent);
 }
 
-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: transparent;
+.principal {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 48px; padding: 0 26px;
+  border: 0; border-radius: 999px;
+  background: var(--prata); color: var(--tinta);
+  font-size: 16px; font-weight: 700; text-decoration: none; white-space: nowrap;
+  transition: background .2s, transform .2s var(--suave);
 }
+.principal:hover { background: #fff; }
+.principal:active { transform: scale(.97); }
 
-#loading {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  color: #fff;
-  background: rgba(0, 0, 0, 0.42);
-  padding: 10px 14px;
-  border-radius: 999px;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-  backdrop-filter: blur(8px);
-  pointer-events: none;
-  z-index: 12;
+/* ------------------------------------------------------------------ cartaz */
+
+#cartaz {
+  position: fixed; left: var(--margem); bottom: clamp(96px, 15vh, 148px);
+  max-width: min(400px, 31vw);
+  transition: opacity .45s, transform .6s var(--suave), visibility 0s;
 }
-
-#loading.hidden {
-  opacity: 0;
-  transition: opacity 0.35s ease;
+#cartaz h1 {
+  margin: 0 0 16px;
+  font: 500 clamp(42px, 5.1vw, 84px)/.92 var(--titulo);
+  letter-spacing: -.022em;
+  text-wrap: balance;
 }
+#cartaz p { margin: 0 0 24px; max-width: 34ch; font-size: 16px; line-height: 1.55; color: #cfdad5; text-wrap: pretty; }
+#cartaz .dica { margin: 16px 0 0; font-size: 14px; color: var(--nevoa); }
+.com-toque { display: none; }
+@media (pointer: coarse) { .com-toque { display: inline; } .com-mouse { display: none; } }
 
-/* Mobile performance/layout profile */
-@supports (height: 100dvh) {
-  html,
-  body {
-    height: 100dvh;
-  }
+.conversando #cartaz { opacity: 0; visibility: hidden; transform: translateX(-24px); pointer-events: none; transition: opacity .3s, transform .5s var(--suave), visibility 0s .3s; }
+
+/* ------------------------------------------------------------------- luzes */
+
+#luzes { position: fixed; left: calc(var(--margem) - 12px); bottom: max(22px, env(safe-area-inset-bottom)); display: flex; gap: 6px; }
+#luzes button {
+  display: inline-flex; align-items: center; gap: 9px;
+  min-height: 44px; padding: 0 14px 0 12px;
+  border: 0; border-radius: 999px; background: transparent;
+  color: var(--nevoa); font-size: 14px;
+  transition: color .2s, background .2s;
 }
+#luzes b { font-weight: 600; }
+#luzes svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; flex: none; }
+#luzes button:hover { color: #fff; background: rgb(238 242 239 / .08); }
+#btEstrobo[aria-pressed="true"] { color: var(--tinta); background: var(--prata); }
+#btEstrobo[aria-pressed="true"] svg { fill: currentColor; }
+#btEstrobo[aria-pressed="true"]:hover { color: var(--tinta); background: #fff; }
+#luzes button:disabled { display: none; }
 
-@media (max-width: 900px), (pointer: coarse) {
-  body {
-    overscroll-behavior: none;
-    -webkit-tap-highlight-color: transparent;
-  }
+/* ------------------------------------------------------------------- aviso */
 
-  body > canvas {
-    position: fixed;
-    inset: 0;
-    z-index: 5;
-    transform-origin: 50% 50%;
-    transition: transform 0.34s cubic-bezier(.2,.82,.2,1);
-  }
-
-  #loading {
-    max-width: calc(100vw - 32px);
-    padding: 9px 13px;
-    font-size: 12px;
-    text-align: center;
-    backdrop-filter: none;
-  }
+#aviso {
+  position: fixed; left: 50%; top: 58%; transform: translateX(-50%);
+  width: 220px; text-align: center; font-size: 14px; color: #cfdad5;
+  transition: opacity .6s;
 }
+#aviso > i { display: block; height: 2px; margin-top: 14px; border-radius: 2px; background: rgb(238 242 239 / .16); overflow: hidden; }
+#progresso { display: block; height: 100%; background: var(--prata); transform: scaleX(.03); transform-origin: left; transition: transform .2s; }
+#aviso.saiu { opacity: 0; }
+#aviso.erro { width: min(320px, 80vw); line-height: 1.5; }
+#aviso.erro > i { display: none; }
+.sem-js { position: fixed; left: var(--margem); bottom: 40px; max-width: 40ch; line-height: 1.5; }
 
-/* When the bubble opens, create actual visual space for it instead of layering it over the model. */
-@media (max-width: 900px) and (orientation: portrait),
-       (pointer: coarse) and (orientation: portrait) {
-  html.chat-open body > canvas {
-    transform: translateY(clamp(150px, 24dvh, 220px)) scale(.84);
-  }
-}
+/* sem WebGL: o retrato vira fotografia e o balão continua funcionando */
+.sem-3d body::before { content: ""; position: fixed; inset: 0; background: url("../assets/capa.jpg") center 30% / cover no-repeat; transition: transform .6s var(--suave); }
+.sem-3d #palco, .sem-3d .dica, .sem-retrato .dica, .sem-3d #rabicho, .sem-retrato #rabicho { display: none; }
+@media (orientation: landscape) { .sem-3d.conversando body::before { transform: translateX(-23%); } }
+@media (orientation: portrait) { .sem-3d.conversando body::before { transform: translateY(-24%); } }
 
-@media (orientation: landscape) and (max-height: 700px) and (pointer: coarse),
-       (orientation: landscape) and (max-width: 1100px) {
-  html.chat-open body > canvas {
-    transform: translateX(clamp(-250px, -22vw, -120px)) scale(.9);
-  }
+.so-leitor { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ----------------------------------------------------------------- celular */
+
+@media (orientation: portrait) {
+  #sombra { height: 58%; background: linear-gradient(to top, rgb(4 8 7 / .96) 30%, rgb(4 8 7 / .6) 62%, transparent); }
+  #cartaz { right: var(--margem); bottom: calc(86px + env(safe-area-inset-bottom)); max-width: 460px; }
+  #cartaz h1 { font-size: clamp(44px, 13.4vw, 84px); margin-bottom: 12px; }
+  #cartaz p { margin-bottom: 18px; }
+  #cartaz .dica { margin-top: 12px; }
+  .conversando #cartaz { transform: translateY(20px); }
+  .conversando #luzes { opacity: 0; visibility: hidden; }
 }
+@media (orientation: portrait) and (max-height: 700px) {
+  #cartaz .dica { display: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #cartaz { bottom: 74px; max-width: 34vw; }
+  #cartaz h1 { font-size: clamp(30px, 10.5vh, 46px); margin-bottom: 8px; }
+  #cartaz p { font-size: 14px; margin-bottom: 14px; line-height: 1.4; }
+  #cartaz .dica { display: none; }
+  #luzes { bottom: 12px; }
+  .principal { min-height: 44px; }
+}
+@media (max-width: 380px) { #luzes button { padding: 0 10px; gap: 7px; font-size: 13px; } }
 
 @media (prefers-reduced-motion: reduce) {
-  body > canvas {
-    transition: none !important;
-  }
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }

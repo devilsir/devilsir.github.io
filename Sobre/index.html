@@ -2,9 +2,10 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Lucas Xavier Nardelli — Portfólio de jogos e projetos</title>
   <meta name="description" content="Conheça o trabalho de Lucas Xavier Nardelli com programação, modelagem 3D, jogos e educação. Explore os projetos do portfólio e o retrato interativo.">
+  <meta name="theme-color" content="#040807">
   <link rel="canonical" href="https://devilsir.github.io/Sobre/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_BR">
@@ -12,53 +13,80 @@
   <meta property="og:title" content="Lucas Xavier Nardelli — Portfólio de jogos e projetos">
   <meta property="og:description" content="Conheça o trabalho de Lucas Xavier Nardelli com programação, modelagem 3D, jogos e educação. Explore os projetos do portfólio e o retrato interativo.">
   <meta property="og:url" content="https://devilsir.github.io/Sobre/">
-  <meta property="og:image" content="https://devilsir.github.io/capas-projetos/sobre.jpg">
+  <meta property="og:image" content="https://devilsir.github.io/Sobre/assets/capa.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Lucas Xavier Nardelli — Portfólio de jogos e projetos">
   <meta name="twitter:description" content="Conheça o trabalho de Lucas Xavier Nardelli com programação, modelagem 3D, jogos e educação. Explore os projetos do portfólio e o retrato interativo.">
-  <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/sobre.jpg">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/Sobre/#webpage","url":"https://devilsir.github.io/Sobre/","name":"Lucas Xavier Nardelli — Portfólio de jogos e projetos","description":"Conheça o trabalho de Lucas Xavier Nardelli com programação, modelagem 3D, jogos e educação. Explore os projetos do portfólio e o retrato interativo.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/sobre.jpg"}}</script>
+  <meta name="twitter:image" content="https://devilsir.github.io/Sobre/assets/capa.jpg">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/Sobre/#webpage","url":"https://devilsir.github.io/Sobre/","name":"Lucas Xavier Nardelli — Portfólio de jogos e projetos","description":"Conheça o trabalho de Lucas Xavier Nardelli com programação, modelagem 3D, jogos e educação. Explore os projetos do portfólio e o retrato interativo.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/Sobre/assets/capa.jpg"}}</script>
+  <link rel="preload" href="assets/fontes/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/chat.css">
-  <link rel="stylesheet" href="css/effects.css">
-
-<script src="/central-pwa-nav.js?v=1" defer></script>
-<script src="/webgl-aviso.js?v=1" data-projeto="A página Sobre o autor" defer></script>
+  <link rel="stylesheet" href="css/balao.css">
+  <script src="/central-pwa-nav.js?v=1" defer></script>
 </head>
 <body>
-<div id="clubOverlay">
-  <div class="ball-chain"></div>
-  <canvas id="discoBallCanvas" class="disco-ball" width="400" height="400"></canvas>
-  <div class="beam a"></div>
-  <div class="beam b"></div>
-  <div class="beam c"></div>
-  <div class="beam d"></div>
-  <div class="light-field" id="lightField"></div>
-</div>
+  <canvas id="palco" aria-hidden="true"></canvas>
+  <div id="sombra" aria-hidden="true"></div>
 
-<div id="loading">carregando modelo...</div>
-<div id="clickHint" aria-hidden="false">Clique na Cabeça</div>
-<div id="chatBubble" aria-hidden="true">
-<button id="chatClose" type="button" aria-label="Fechar">×</button>
-<p class="chatText">Olá, me chamo Lucas Xavier Nardelli. Trabalho com Blender, R, Python, Javascript, Lua, JASS e IA. Quer conhecer mais sobre meus trabalhos?</p>
-<div class="chatLinks">
-<a href="https://quimicavisualufv.github.io/Quimica-Visual/" target="_blank" rel="noopener noreferrer">SiMoEns</a>
-<a href="https://devilsir.github.io/" target="_blank" rel="noopener noreferrer">Animações Educativas</a>
-<a href="https://github.com/devilsir/Quimica-com-cafe" target="_blank" rel="noopener noreferrer">Química Café</a>
-<a href="https://devilsir.github.io/choratimbo/" target="_blank" rel="noopener noreferrer">Chora Timbó</a>
-<a href="https://devilsir.github.io/effects/" target="_blank" rel="noopener noreferrer">Modelos 3D e efeitos</a>
-<a href="https://www.hiveworkshop.com/threads/opwu-one-piece-world-ultimate.352349/" target="_blank" rel="noopener noreferrer">One Piece World Ultimate</a>
-<a href="https://www.hiveworkshop.com/threads/blood-elf-death-knight.373968/" target="_blank" rel="noopener noreferrer">Blood Elf Death Knight</a>
-<a href="https://www.hiveworkshop.com/threads/wc3-reforged-object-studio.374219/" target="_blank" rel="noopener noreferrer">WC3 Reforged Object Studio</a>
-<a href="https://www.hiveworkshop.com/threads/wc3-asset-studio-v1-0.374195/" target="_blank" rel="noopener noreferrer">WC3 Asset Studio</a>
-<a href="https://www.epicwar.com/maps/351068/" target="_blank" rel="noopener noreferrer">Digimon Online - WC3</a>
-<a href="https://www.epicwar.com/maps/355541/" target="_blank" rel="noopener noreferrer">Yoshi Tag - WC3</a>
-</div>
-</div>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <main>
+    <header id="cartaz">
+      <h1>Lucas Xavier <br>Nardelli</h1>
+      <p>Modelagem 3D, jogos e recursos para ensinar Química, ciências e inglês.</p>
+      <button id="btConversar" class="principal" type="button">Conversar</button>
+      <p class="dica"><span class="com-mouse">Clique na cabeça para conversar ou arraste para girar.</span><span class="com-toque">Toque na cabeça para conversar ou arraste para girar.</span></p>
+    </header>
+
+    <section id="balao" role="dialog" aria-label="Conversa com Lucas" tabindex="-1" data-etapa="temas">
+      <svg id="rabicho" viewBox="0 0 44 52" width="44" height="52" aria-hidden="true"><path d="M44 2C36 24 20 36 1 41c17 4 31 5 43 9Z"/></svg>
+      <div class="topo">
+        <button id="voltar" type="button" hidden>Outros temas</button>
+        <button id="fechar" type="button" aria-label="Fechar conversa"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11"/></svg></button>
+      </div>
+      <p id="fala" aria-hidden="true"></p>
+      <p id="falaViva" class="so-leitor" aria-live="polite"></p>
+
+      <ul id="temas"></ul>
+
+      <div id="vitrine" hidden>
+        <a id="capa" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true"></a>
+        <div class="ficha" aria-live="polite">
+          <h2 id="nomeProjeto"></h2>
+          <p id="textoProjeto"></p>
+        </div>
+        <div class="passos">
+          <a id="abrirProjeto" class="principal" target="_blank" rel="noopener noreferrer">Abrir projeto</a>
+          <span id="contagem"></span>
+          <button id="anterior" type="button" aria-label="Projeto anterior"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M12.5 4.5L7 10l5.5 5.5"/></svg></button>
+          <button id="proximo" type="button" aria-label="Próximo projeto"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M7.5 4.5L13 10l-5.5 5.5"/></svg></button>
+        </div>
+      </div>
+
+      <footer>
+        <a href="https://devilsir.github.io/" target="_blank" rel="noopener noreferrer">Todos os projetos na Central</a>
+        <a href="https://devilsir.github.io/contato.html" target="_blank" rel="noopener noreferrer">Contato</a>
+      </footer>
+    </section>
+  </main>
+
+  <div id="luzes" role="group" aria-label="Luzes do palco">
+    <button id="btEstrobo" type="button" aria-pressed="false" title="Liga e desliga a luz piscante (2,5 vezes por segundo)">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M13.5 2.5l-8 11H11l-1 8 8.500-11.500H13z"/></svg><b>Estroboscópio</b>
+    </button>
+    <button id="btRitmo" type="button" aria-pressed="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 1.500v4"/><circle cx="12" cy="13.500" r="8"/><path d="M4.500 11h15M4.500 16h15M12 5.500c-4.500 4.500-4.500 11.500 0 16M12 5.500c4.500 4.500 4.500 11.500 0 16"/></svg><b>Luz de festa</b>
+    </button>
+  </div>
+
+  <div id="aviso" role="status"><span>Montando o retrato</span><i><i id="progresso"></i></i></div>
+
+  <noscript><style>#aviso,#luzes,#btConversar,.dica{display:none!important}</style><p class="sem-js">Este retrato precisa de JavaScript. Os projetos também estão na <a href="https://devilsir.github.io/">Central de Projetos</a>.</p></noscript>
+
+  <script src="js/vendor/three.min.js"></script>
   <script src="js/config.js"></script>
-  <script src="js/discoEffect.js"></script>
+  <script src="js/projetos.js"></script>
+  <script src="js/balao.js"></script>
+  <script src="js/luzes.js"></script>
+  <script src="js/personagem.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

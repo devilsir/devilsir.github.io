@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0451ca">
+  <meta name="theme-color" content="#0b1250">
   <meta name="color-scheme" content="dark">
   <title>Roda a Roda — Jogo educativo de palavras e vocabulário</title>
   <meta name="description" content="Gire a roda, descubra letras e resolva enigmas de palavras usando pistas. Pratique vocabulário e raciocínio sozinho ou em grupo.">
@@ -20,8 +20,9 @@
   <meta name="twitter:description" content="Gire a roda, descubra letras e resolva enigmas de palavras usando pistas. Pratique vocabulário e raciocínio sozinho ou em grupo.">
   <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/roda-a-roda.jpg">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/rodaaroda/#webpage","url":"https://devilsir.github.io/rodaaroda/","name":"Roda a Roda — Jogo educativo de palavras e vocabulário","description":"Gire a roda, descubra letras e resolva enigmas de palavras usando pistas. Pratique vocabulário e raciocínio sozinho ou em grupo.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/roda-a-roda.jpg"}}</script>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./styles.css?v=20261201-bank2">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='18' fill='%231c4ad0' stroke='%23f4c13d' stroke-width='4'/%3E%3Cpath d='M20 20V4a16 16 0 0 1 13.900 8zM20 20l13.900 8A16 16 0 0 1 20 36zM20 20 6.100 28a16 16 0 0 1 0-16z' fill='%23d3213f'/%3E%3Ccircle cx='20' cy='20' r='6' fill='%23f4c13d'/%3E%3C/svg%3E">
+  <link rel="preload" href="./assets/fontes/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css?v=20261229-gala">
   <script type="importmap">
   {
     "imports": {
@@ -33,213 +34,177 @@
 
 <script src="/central-pwa-nav.js?v=1" defer></script>
 </head>
-<body>
-  <section id="modeMenu" class="mode-menu" role="dialog" aria-modal="true" aria-labelledby="modeMenuTitle">
-    <div class="mode-menu__card">
-      <div class="player-setup__eyebrow">RODA A RODA</div>
-      <h1 id="modeMenuTitle">Como você quer jogar?</h1>
-      <p>Single Player mantém o jogo local. Multiplayer usa o servidor do seu PC pelo Cloudflare.</p>
-      <div class="mode-choice-grid">
-        <button id="singlePlayerModeButton" type="button">
-          <strong>SINGLE PLAYER</strong>
-          <small>1 a 4 pessoas no mesmo computador</small>
-        </button>
-        <button id="multiplayerModeButton" type="button">
-          <strong>MULTIPLAYER</strong>
-          <small>Cada pessoa abre o jogo no próprio navegador</small>
-        </button>
-      </div>
+<body data-screen="home">
+  <svg width="0" height="0" class="sprite" aria-hidden="true">
+    <defs>
+      <linearGradient id="ouro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#f4c13d"/><stop offset="1" stop-color="#a86f16"/></linearGradient>
+      <symbol id="i-som" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></symbol>
+      <symbol id="i-mudo" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="m16 9.5 5 5m0-5-5 5"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+      <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+      <symbol id="i-avancar" viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></symbol>
+      <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-lapis" viewBox="0 0 24 24"><path d="m4 20 1-4.5L16 4.5l3.5 3.5L8.5 19z"/><path d="m13.5 7 3.5 3.5"/></symbol>
+      <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13M10.5 10.5v6M13.5 10.5v6"/></symbol>
+      <symbol id="i-lampada" viewBox="0 0 24 24"><path d="M9 17.5h6M10 20.5h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-.8 1.200-.8 3H9.300c0-1.800-.2-2.500-.8-3z"/></symbol>
+    </defs>
+  </svg>
 
-      <section id="multiplayerConnectPanel" class="multiplayer-connect" hidden>
-        <label class="multiplayer-server-field">
-          <span>SERVIDOR MULTIPLAYER</span>
-          <input id="multiplayerServerInput" type="url" placeholder="https://xxxxx.trycloudflare.com" autocomplete="url" spellcheck="false">
-          <small>Rode <b>start_cloudflare.bat</b> no seu PC e cole aqui a URL HTTPS exibida no terminal.</small>
-        </label>
-        <label>
-          <span>SEU NOME</span>
-          <input id="multiplayerNameInput" type="text" maxlength="24" value="Jogador" autocomplete="nickname">
-        </label>
-        <div class="multiplayer-connect__actions">
-          <button id="createLobbyButton" class="game-button game-button--confirm" type="button">CRIAR LOBBY</button>
-          <div class="multiplayer-join-row">
-            <input id="lobbyCodeInput" type="text" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false">
-            <button id="joinLobbyButton" class="game-button" type="button">ENTRAR</button>
-          </div>
-        </div>
-        <div id="multiplayerConnectStatus" class="multiplayer-connect__status">Informe o servidor Cloudflare, depois crie ou entre em um lobby.</div>
-        <button id="backToModeMenuButton" class="mode-back" type="button">← VOLTAR</button>
-      </section>
-    </div>
-  </section>
+  <canvas id="backdrop" class="backdrop" aria-hidden="true"></canvas>
+  <div class="beams" aria-hidden="true"><i></i><i></i><i></i></div>
 
-  <section id="playerSetup" class="player-setup is-hidden" role="dialog" aria-modal="true" aria-labelledby="playerSetupTitle">
-    <div class="player-setup__card">
-      <div class="player-setup__eyebrow">RODA A RODA</div>
-      <h1 id="playerSetupTitle">Quantos jogadores?</h1>
-      <p>Escolha de 1 a 4 participantes para começar.</p>
-      <div class="player-count-grid" aria-label="Número de jogadores">
-        <button type="button" data-player-count="1">1<small>jogador</small></button>
-        <button type="button" data-player-count="2">2<small>jogadores</small></button>
-        <button type="button" data-player-count="3">3<small>jogadores</small></button>
-        <button type="button" data-player-count="4">4<small>jogadores</small></button>
-      </div>
-    </div>
-  </section>
-
-  <section id="multiplayerCountdown" class="multiplayer-countdown" hidden aria-live="assertive">
-    <small>TODOS PRONTOS</small>
-    <strong id="multiplayerCountdownNumber">5</strong>
-    <span>O JOGO VAI COMEÇAR</span>
-  </section>
-
-  <main class="game-shell is-setup">
-    <div class="show-tools" aria-label="Controles gerais"><button id="centralButton" type="button">CENTRAL</button><button id="historyButton" data-open-platform="history" type="button">HISTÓRICO</button><button id="fullscreenButton" type="button">TELA CHEIA</button><button id="muteButton" type="button" aria-pressed="false" aria-label="Silenciar áudio">MUDO</button><label class="volume-control"><span>VOLUME</span><input id="volumeControl" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Volume geral"></label></div>
-    <header class="show-header" aria-label="Placar do jogo">
-      <div class="score-card">
-        <span id="playerDisplay">JOGADOR 1</span>
-        <strong id="scoreDisplay">0</strong>
-      </div>
-
-      <div class="round-lights" aria-label="Rodada atual">
-        <span class="round-light is-active">1</span>
-        <span class="round-light">2</span>
-        <span class="round-light">3</span>
-      </div>
-
-      <div class="show-logo" aria-label="Roda a Roda">
-        <span>RODA</span>
-        <strong>A RODA</strong>
-      </div>
-
-      <div class="round-readout">
-        <small>RODADA</small>
-        <strong id="roundDisplay">1</strong>
+  <div class="app">
+    <header class="topbar">
+      <button id="brandButton" class="brand" type="button" aria-label="Roda a Roda, voltar ao início">
+        <span>Roda</span><b>a</b><span>R<svg class="brand-o" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.500" fill="#14131c" stroke="url(#ouro)" stroke-width="3"/><g fill="none" stroke-width="11"><circle cx="20" cy="20" r="11" stroke="#d3213f" stroke-dasharray="8.640 60.500"/><circle cx="20" cy="20" r="11" stroke="#e59a16" stroke-dasharray="8.640 60.500" stroke-dashoffset="-8.640"/><circle cx="20" cy="20" r="11" stroke="#0d8259" stroke-dasharray="8.640 60.500" stroke-dashoffset="-17.280"/><circle cx="20" cy="20" r="11" stroke="#efe7d3" stroke-dasharray="8.640 60.500" stroke-dashoffset="-25.920"/><circle cx="20" cy="20" r="11" stroke="#6a2db3" stroke-dasharray="8.640 60.500" stroke-dashoffset="-34.560"/><circle cx="20" cy="20" r="11" stroke="#d64b25" stroke-dasharray="8.640 60.500" stroke-dashoffset="-43.200"/><circle cx="20" cy="20" r="11" stroke="#1c4ad0" stroke-dasharray="8.640 60.500" stroke-dashoffset="-51.840"/><circle cx="20" cy="20" r="11" stroke="#f4c13d" stroke-dasharray="8.640 60.500" stroke-dashoffset="-60.480"/></g><circle cx="20" cy="20" r="5" fill="url(#ouro)"/></svg>da</span>
+      </button>
+      <div id="scoreboard" class="scoreboard" role="list" aria-label="Placar"></div>
+      <p id="roundLabel" class="round-label"></p>
+      <div class="topbar-tools">
+        <button id="muteButton" class="icon-button" type="button" aria-pressed="false" aria-label="Desligar o som"><svg><use href="#i-som"/></svg></button>
+        <button id="menuButton" class="icon-button" type="button" aria-label="Abrir opções"><svg><use href="#i-menu"/></svg></button>
       </div>
     </header>
 
-    <div id="playerStrip" class="player-strip" aria-label="Placar dos jogadores"></div>
-
-    <section class="stage-layout">
-      <section class="board-zone" aria-label="Painel do jogo">
-        <section id="wardrobePanel" class="wardrobe-panel" hidden aria-live="polite">
-          <div class="wardrobe-eyebrow">ESCOLHA SEU SILVIO</div>
-          <h2 id="wardrobePlayerTitle">JOGADOR 1</h2>
-          <section id="multiplayerLobbyBar" class="multiplayer-lobby-bar" hidden>
-            <div>
-              <small>LOBBY</small>
-              <strong id="multiplayerLobbyCode">-----</strong>
-            </div>
-            <div class="multiplayer-lobby-address">
-              <small>LINK DE CONVITE</small>
-              <strong id="multiplayerInviteUrl">carregando endereço…</strong>
-              <button id="copyInviteButton" class="copy-invite-button" type="button" disabled>COPIAR LINK</button>
-            </div>
-            <div id="multiplayerLobbyPlayers" class="multiplayer-lobby-players" aria-label="Jogadores do lobby"></div>
-          </section>
-
-          <p>Escolha entre as três versões disponíveis do Silvio. O conteúdo da partida vem da sua biblioteca de temas e perguntas.</p>
-
-          <div class="wardrobe-grid">
-            <div class="wardrobe-selector" data-wardrobe-category="character">
-              <span class="wardrobe-label">VERSÃO</span>
-              <div class="wardrobe-picker">
-                <button type="button" class="wardrobe-arrow" data-character-prev aria-label="Personagem anterior">‹</button>
-                <strong id="wardrobeCharacterName">—</strong>
-                <button type="button" class="wardrobe-arrow" data-character-next aria-label="Próximo personagem">›</button>
-              </div>
-            </div>
+    <main class="stage">
+      <div class="lead">
+        <section id="homeScreen" class="screen home">
+          <h1 class="title"><span>Roda</span> <em>a</em> <span>Roda</span></h1>
+          <p class="lede">Gire a roda, escolha uma letra e descubra a resposta antes dos outros.</p>
+          <div class="home-actions">
+            <button id="resumeButton" class="button button-gold" type="button" hidden></button>
+            <button id="playButton" class="button button-gold" type="button">Jogar</button>
+            <button id="onlineButton" class="button button-glass" type="button">Jogar online</button>
           </div>
-
-          <div class="wardrobe-progress">
-            <span id="wardrobeProgress">JOGADOR 1 DE 1</span>
-            <button id="wardrobeConfirmButton" class="game-button game-button--confirm" type="button">PRONTO</button>
-          </div>
-        </section>
-        <div class="board-frame">
-          <div id="puzzleBoard" class="puzzle-board" aria-live="polite"></div>
-        </div>
-
-        <div class="category-band">
-          <span id="categoryDisplay">—</span>
-        </div>
-
-        <section class="question-clue" aria-live="polite">
-          <small>PERGUNTA</small>
-          <strong id="questionDisplay">Escolha uma partida para começar.</strong>
-          <div id="hintDisplay" class="hint-display" hidden></div>
+          <nav class="home-links" aria-label="Mais">
+            <button type="button" data-library="content">Perguntas</button>
+            <button type="button" data-library="history">Histórico</button>
+            <button type="button" data-library="rules">Regras</button>
+          </nav>
+          <p id="motionNote" class="motion-note" hidden>Os efeitos estão suaves porque o seu sistema pede menos movimento. <button id="motionButton" type="button">Ligar efeitos completos</button></p>
         </section>
 
-        <div class="status-line">
-          <div>
-            <small>RODA</small>
-            <strong id="wheelResult">GIRE A RODA</strong>
-          </div>
-          <div>
-            <small>STATUS</small>
-            <strong id="phaseDisplay">GIRE PARA JOGAR</strong>
-          </div>
-        </div>
-
-        <div class="actions-row">
-          <button id="spinButton" class="game-button game-button--spin" type="button">GIRAR RODA</button>
-          <button id="hintButton" class="game-button game-button--hint" type="button">DICA</button>
-          <button id="solveButton" class="game-button" type="button">RESOLVER</button>
-          <button id="newRoundButton" class="game-button game-button--danger" type="button">NOVA RODADA</button>
-        </div>
-        <div id="scoreFeedback" class="score-feedback" aria-live="polite"></div>
-
-        <div class="solve-panel" id="solvePanel" hidden>
-          <input id="solveInput" type="text" placeholder="Digite a palavra ou expressão inteira" autocomplete="off">
-          <button id="confirmSolveButton" class="game-button game-button--confirm" type="button">CONFIRMAR</button>
-        </div>
-
-        <section class="keyboard-panel" aria-label="Teclado virtual">
-          <div id="keyboard" class="keyboard"></div>
-          <div class="keyboard-caption">TECLADO VIRTUAL</div>
+        <section id="setupScreen" class="screen setup" hidden>
+          <header class="screen-head"><button class="icon-button" type="button" data-go="home" aria-label="Voltar"><svg><use href="#i-voltar"/></svg></button><h2>Nova partida</h2></header>
+          <form id="setupForm" class="form" novalidate></form>
         </section>
+
+        <section id="onlineScreen" class="screen online" hidden>
+          <header class="screen-head"><button class="icon-button" type="button" data-go="home" aria-label="Voltar"><svg><use href="#i-voltar"/></svg></button><h2>Jogar online</h2></header>
+          <form id="onlineForm" class="form" novalidate>
+            <label class="field"><span>Seu nome</span><input id="onlineName" type="text" maxlength="19" autocomplete="nickname"></label>
+            <label class="field"><span>Endereço da sala</span><input id="onlineServer" type="url" placeholder="https://…trycloudflare.com" autocomplete="url" spellcheck="false"><small>É o endereço que aparece ao abrir o servidor do jogo no computador do anfitrião.</small></label>
+            <div class="online-actions">
+              <button id="createLobbyButton" class="button button-gold" type="button">Criar sala</button>
+              <span class="or">ou</span>
+              <div class="join"><input id="lobbyCodeInput" type="text" maxlength="5" placeholder="Código" aria-label="Código da sala" autocomplete="off" spellcheck="false"><button id="joinLobbyButton" class="button button-glass" type="submit">Entrar</button></div>
+            </div>
+            <p id="onlineStatus" class="form-status" role="status"></p>
+          </form>
+        </section>
+
+        <section id="lobbyScreen" class="screen lobby" hidden>
+          <header class="screen-head"><button class="icon-button" type="button" data-go="leave" aria-label="Sair da sala"><svg><use href="#i-voltar"/></svg></button><h2>Sala <span id="lobbyCode" class="code"></span></h2></header>
+          <button id="copyInviteButton" class="button button-glass" type="button">Copiar convite</button>
+          <ul id="lobbyPlayers" class="lobby-players" aria-label="Quem está na sala"></ul>
+          <form id="lobbyForm" class="form" novalidate hidden></form>
+          <button id="readyButton" class="button button-gold" type="button">Estou pronto</button>
+          <p id="lobbyStatus" class="form-status" role="status"></p>
+        </section>
+
+        <section id="playScreen" class="screen play" hidden>
+          <div class="board" id="boardFrame"><div id="puzzleBoard" class="board-grid" role="img" aria-label="Painel de letras"></div></div>
+          <div class="clue">
+            <p id="categoryDisplay" class="category"></p>
+            <p id="questionDisplay" class="question"></p>
+            <ol id="hintDisplay" class="hints" aria-live="polite" hidden></ol>
+          </div>
+        </section>
+
+        <section id="finalScreen" class="screen final" hidden>
+          <h2 id="finalTitle"></h2>
+          <p id="finalLead" class="lede"></p>
+          <ol id="podium" class="podium"></ol>
+          <p id="finalFacts" class="facts"></p>
+          <div class="home-actions">
+            <button id="againButton" class="button button-gold" type="button">Jogar de novo</button>
+            <button id="changeButton" class="button button-glass" type="button">Mudar a partida</button>
+            <button id="finalHomeButton" class="button button-glass" type="button">Início</button>
+          </div>
+          <nav class="home-links"><button type="button" data-library="history">Ver detalhes da partida</button></nav>
+        </section>
+      </div>
+
+      <section id="dock" class="dock" aria-label="Sua jogada" hidden>
+        <p class="prompt"><span id="prompt" role="status"></span><i id="timerBar" class="timer" hidden><b></b></i></p>
+        <div class="moves">
+          <button id="spinButton" class="button button-gold" type="button">Girar a roda</button>
+          <p id="valuePlate" class="value-plate" hidden></p>
+          <button id="nextButton" class="button button-gold" type="button" hidden>Próxima rodada</button>
+          <button id="hintButton" class="button button-glass" type="button"></button>
+          <button id="solveButton" class="button button-glass" type="button">Responder</button>
+        </div>
+        <div id="keyboard" class="keyboard" role="group" aria-label="Letras"></div>
+        <form id="solvePanel" class="solve" hidden>
+          <input id="solveInput" type="text" maxlength="120" aria-label="Sua resposta" placeholder="Escreva a resposta inteira" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button class="button button-gold" type="submit">Confirmar</button>
+          <button id="cancelSolveButton" class="button button-glass" type="button">Voltar</button>
+        </form>
       </section>
 
-      <aside class="host-zone" aria-label="Apresentador e roda">
-        <div class="host-stage">
-          <div class="host-label">PERSONAGEM</div>
-          <button id="toggleHost3dButton" class="host-toggle-3d" type="button" aria-expanded="true" aria-label="Recolher ou mostrar apresentador 3D">OCULTAR 3D</button>
-          <div id="viewer" class="viewer" aria-label="Modelo 3D do personagem.">
-            <div id="loadingOverlay" class="loading-overlay">
-              <div class="loading-spinner"></div>
-              <strong id="loadingText">Carregando personagem…</strong>
-            </div>
-          </div>
-
-          <button id="audioOrbButton" class="audio-orb" type="button" aria-label="Tocar áudio">
-            <img src="./assets/ui/audio-orb.png" alt="">
-            <span>ÁUDIO</span>
-          </button>
-
-          <div class="host-hint" id="viewerHint">CARREGANDO MODELO 3D…</div>
-          <div class="audio-status" id="audioStatus">SEM ÁUDIOS NESTA VERSÃO</div>
-        </div>
-
-        <div class="wheel-stage">
-          <div class="wheel-pointer" aria-hidden="true"></div>
-          <canvas id="wheelCanvas" width="720" height="720" role="button" tabindex="0" aria-label="Roda de prêmios — toque para girar"></canvas>
-          <div class="wheel-floor"></div>
+      <aside class="wing" aria-label="Apresentador e roda">
+        <div id="viewer" class="viewer"></div>
+        <button id="hostButton" class="host-button" type="button">Fazer o apresentador falar</button>
+        <p id="hostStatus" class="host-status" role="status" hidden></p>
+        <div id="wheel" class="wheel">
+          <div class="wheel-shadow"></div>
+          <canvas class="wheel-face"></canvas>
+          <canvas class="wheel-blur"></canvas>
+          <div class="wheel-win"></div>
+          <canvas class="wheel-rim"></canvas>
+          <canvas class="wheel-lights"></canvas>
+          <button class="wheel-hub" type="button" aria-label="Girar a roda" disabled><span>Girar</span></button>
+          <svg class="wheel-pointer" viewBox="0 0 40 58" aria-hidden="true"><path d="M20 57 4 17a17 17 0 1 1 32 0z" fill="url(#ouro)" stroke="#5f3d0c" stroke-width="1.500"/><path d="M20 47 9.500 18.500a11.500 11.500 0 0 1 9-13z" fill="#fff6d2" opacity=".55"/><circle cx="20" cy="16.500" r="6" fill="#b5152f" stroke="#5f3d0c" stroke-width="1.200"/></svg>
         </div>
       </aside>
-    </section>
+    </main>
+  </div>
 
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  </main>
+  <div id="floatLayer" class="float-layer" aria-hidden="true"></div>
+  <div id="flash" class="flash" aria-hidden="true"></div>
+  <div id="countdown" class="countdown" hidden aria-live="assertive"><span>A partida começa em</span><strong id="countdownNumber">5</strong></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <dialog id="optionsDialog" class="sheet" aria-labelledby="optionsTitle">
+    <header class="sheet-head"><h2 id="optionsTitle">Opções</h2><button class="icon-button" type="button" data-close aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></header>
+    <div class="options">
+      <label class="option"><span>Volume</span><input id="volumeControl" type="range" min="0" max="1" step="0.05"></label>
+      <label class="option"><span>Voz do apresentador</span><input id="voiceControl" class="switch" type="checkbox" role="switch"></label>
+      <label class="option"><span>Efeitos completos<small>Confete, luzes em movimento e desfoque da roda</small></span><input id="effectsControl" class="switch" type="checkbox" role="switch"></label>
+      <label class="option"><span>Apresentador</span><select id="hostControl"></select></label>
+      <button id="fullscreenButton" class="option" type="button"><span>Tela cheia</span></button>
+    </div>
+    <div class="options">
+      <button class="option" type="button" data-library="content"><span>Perguntas</span></button>
+      <button class="option" type="button" data-library="history"><span>Histórico e estatísticas</span></button>
+      <button class="option" type="button" data-library="rules"><span>Regras e pontuação</span></button>
+    </div>
+    <div id="matchOptions" class="options">
+      <button id="skipButton" class="option" type="button"><span>Pular esta rodada</span></button>
+      <button id="leaveButton" class="option" type="button"><span>Sair da partida</span></button>
+    </div>
+  </dialog>
+
+  <noscript><p class="noscript">Este jogo precisa de JavaScript ligado para funcionar.</p></noscript>
   <script>
-    window.RODA_A_RODA_BUILD = '20261201-bank2';
-    try {
-      navigator.serviceWorker?.getRegistrations?.().then((registrations) => {
-        registrations.forEach((registration) => registration.unregister());
-      }).catch(() => {});
-    } catch (_) {}
+    // Remove só o service worker antigo deste jogo. Antes, abrir o jogo desligava o modo offline da Central inteira.
+    navigator.serviceWorker?.getRegistrations?.().then((list) => list.forEach((r) => {
+      if (new URL(r.scope).pathname.startsWith('/rodaaroda/')) r.unregister();
+    })).catch(() => {});
   </script>
-  <script src="./config.js?v=20261201-bank2"></script>
-  <script type="module" src="./app.js?v=20261203-startup"></script>
+  <script src="./config.js?v=20261229-gala"></script>
+  <script type="module" src="./app.js?v=20261229-gala"></script>
 </body>
 </html>
