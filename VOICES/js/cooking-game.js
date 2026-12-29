@@ -205,7 +205,8 @@
           dragMat: null, dragFold: null, dragHeat: false,
           particles: [], trail: [], popups: [], seasonSpots: [],
           sweetTime: 0, sizzleAt: 0, pourSfxAt: 0, stirSfxAt: 0, sweetPopAt: 0,
-          warningUntil: 0, stepMistakes: r.mistakes || 0
+          warningUntil: 0, stepMistakes: r.mistakes || 0,
+          qualitySum: 0, qualityCount: 0, quality: null, beatAt: -1, sway: 0, heatTime: 0, takenAt: null
         });
       },
       point(r) {
@@ -230,7 +231,7 @@
         P.held = { x: 0, y: 0 };
         P.drag = null;
         const stepMistakes = Math.max(0, (r.mistakes || 0) - (d.stepMistakes || 0));
-        d.results.push({ step: d.step, title: this.step(r).title, mistakes: stepMistakes, points: Math.max(30, 100 - stepMistakes * 15) });
+        d.results.push({ step: d.step, title: this.step(r).title, mistakes: stepMistakes, points: Math.round((d.quality ?? 1) * 100) });
         if (d.step + 1 >= this.steps(r).length) {
           d.done = true;
           P.stageClear(r, d.stage);
@@ -258,14 +259,77 @@
         d.dragFold = null;
         d.dragHeat = false;
         if (r.training) d.platingMotion = [];
-        this.sfx(stepMistakes === 0 ? "perfect" : "stepDone");
+        d.quality = this.measure(r);
+        this.judge?.(r);
+        const grade = d.quality >= 0.92 ? "Perfeito!" : d.quality >= 0.76 ? "Muito bom!" : "Etapa pronta";
+        this.sfx(d.quality >= 0.92 ? "perfect" : "stepDone");
         this.spark(r, 480, 240, "#ffe48f");
-        this.popup(r, 480, 195, stepMistakes === 0 ? "\u2713 Perfeito!" : "\u2713 Etapa pronta!", "#aef0bc");
-        P.hit(Math.max(40, 140 - stepMistakes * 20));
+        this.popup(r, 480, 195, "\u2713 " + grade, "#aef0bc");
+        P.hit(Math.round(45 + 95 * d.quality));
         P.feedback("\u2713 " + step.title + " conclu\xEDdo." + (r.training ? "" : " " + (d.step + 1 >= this.steps(r).length ? "Servindo a receita\u2026" : "Preparando a pr\xF3xima etapa\u2026")));
         if (r.training) P.event(tutorialEvents[r.step]);
         else P.controls();
         P.save();
+      },
+      // Every gesture is graded from 0 to 1; the step keeps the average.
+      rate(r, value) {
+        const d = r.data;
+        d.qualitySum = (d.qualitySum || 0) + clamp(value, 0, 1);
+        d.qualityCount = (d.qualityCount || 0) + 1;
+      },
+      measure(r) {
+        const d = r.data, kind = this.step(r).kind, slips = Math.max(0, (r.mistakes || 0) - (d.stepMistakes || 0));
+        let value = d.qualityCount ? d.qualitySum / d.qualityCount : 1;
+        if (heatKinds.has(kind) && d.heatTime > 0) {
+          const heat = clamp(0.42 + 0.72 * (d.sweetTime || 0) / d.heatTime, 0, 1);
+          value = d.qualityCount ? value * 0.4 + heat * 0.6 : heat;
+        }
+        return clamp(value - slips * 0.12, 0.2, 1);
+      },
+      stars(r) {
+        const list = r.data.results || [], average = list.length ? list.reduce((n, x) => n + (x.points ?? 100), 0) / list.length : 100, likes = r.data.order?.likes || [], happy = likes.every((x) => x.ok);
+        return average >= 84 && happy ? 3 : average >= 62 && likes.filter((x) => x.ok).length * 2 >= likes.length ? 2 : 1;
+      },
+      // Too quick splashes; a steady hand keeps the mixture smooth.
+      beat(r) {
+        const d = r.data, gap = d.beatAt < 0 ? 0.3 : d.t - d.beatAt, fast = !r.calm && !r.training && gap < 0.11;
+        d.beatAt = d.t;
+        this.rate(r, fast ? 0.3 : gap > 1.2 ? 0.75 : 1);
+        if (fast) this.hintMsg(r, "Mais devagar: est\xE1 espirrando!");
+      },
+      slice(r, x, line) {
+        const d = r.data, off = Math.abs(x - line), clean = off <= 12, fair = off <= 27;
+        this.rate(r, clean ? 1 : fair ? 0.78 : 0.45);
+        if (clean) r.score += 10;
+        d.shake = 0.13;
+        this.sfx("cut");
+        this.popup(r, line, 200, clean ? "Corte certeiro!" : fair ? "Bom corte" : "Saiu torto", clean ? "#aef5c0" : fair ? "#fff2a8" : "#ffc2a6");
+        this.gain(r, 1 / 5, { x: line, y: 270 });
+      },
+      // With an order the jar and the pan show three choices instead of a single green area.
+      pourZones(r) {
+        return this.orderFor?.(r, "pour") ? [{ id: "little", label: "a little", from: 0.3, to: 0.48 }, { id: "some", label: "some", from: 0.53, to: 0.7 }, { id: "lots", label: "lots", from: 0.75, to: 0.92 }] : null;
+      },
+      doneness(r) {
+        if (!this.orderFor?.(r, "done")) return null;
+        const bake = this.step(r).kind === "bake";
+        return { limit: 1.45, zones: [{ id: "light", label: bake ? "soft" : "light", from: 0.8, to: 0.98 }, { id: "golden", label: "golden", from: 0.98, to: 1.16 }, { id: "crispy", label: bake ? "well done" : "crispy", from: 1.16, to: 1.34 }] };
+      },
+      canTake(r) {
+        const d = r.data, s = this.step(r);
+        return d.phase === "work" && !!this.doneness(r) && d.cooked >= 0.8 && (s.kind === "bake" || d.flipped) && !(d.scorch >= 1);
+      },
+      take(r) {
+        const d = r.data;
+        if (!this.canTake(r)) return this.hintMsg(r, "Ainda n\xE3o est\xE1 no ponto. Espere mais um pouco.");
+        d.takenAt = d.cooked;
+        r.moves++;
+        this.sfx("flip");
+        this.complete(r);
+      },
+      canFinish(r) {
+        const d = r.data, kind = this.step(r).kind;
+        return d.phase === "work" && d.placed.length > 0 && (kind === "season" && !!this.orderFor?.(r, "spice") || kind === "plate" && !!this.orderFor?.(r, "portion"));
       },
       gain(r, n, origin = r.data.tool) {
         const d = r.data;
@@ -324,13 +388,11 @@
         }
         if (s.kind === "cut") {
           if (n === 2) {
-            const p = this.point(r);
-            d.tool = { x: p.x, y: 318 };
-            d.shake = 0.13;
-            this.sfx("cut");
-            this.addTrail(r, p.x, 185, "#fff8d9", 6);
-            this.addTrail(r, p.x, 330, "#fff8d9", 6);
-            this.gain(r, 1 / 5, { x: p.x, y: 270 });
+            const p = this.point(r), x = p.x + (d.sway || 0);
+            d.tool = { x, y: 318 };
+            this.addTrail(r, x, 185, "#fff8d9", 6);
+            this.addTrail(r, x, 330, "#fff8d9", 6);
+            this.slice(r, x, p.x);
           }
           return true;
         }
@@ -339,6 +401,7 @@
             d.lastDirection = n;
             d.tool = { x: 480, y: n === 0 ? 205 : 330 };
             this.sfx(s.visual === "plantain-peel" ? "peel" : s.kind);
+            this.beat(r);
             this.gain(r, 1 / 8, d.tool);
           }
           return true;
@@ -350,6 +413,7 @@
             d.tool = { x: tx, y: ty };
             this.addTrail(r, tx, ty, s.kind === "wash" ? "#a6e6ee" : "#ffe8a3", 6);
             this.sfx(s.kind, d.progress);
+            this.beat(r);
             this.gain(r, 1 / 12, d.tool);
           }
           return true;
@@ -405,8 +469,23 @@
         }
         if (!d.pouring) return;
         d.pouring = false;
+        const zones = this.pourZones(r);
+        if (zones) {
+          const zone = zones.find((z) => d.fill >= z.from && d.fill <= z.to);
+          if (zone) {
+            const middle = (zone.from + zone.to) / 2;
+            this.rate(r, 1 - Math.abs(d.fill - middle) / (zone.to - zone.from) * 0.7);
+            this.complete(r);
+          } else if (d.fill < zones[0].from) this.hintMsg(r, "Ainda \xE9 pouco. Segure de novo.");
+          else if (d.fill > zones.at(-1).to) {
+            this.mistake(r, "Foi demais. A jarra voltou cheia para voc\xEA tentar outra vez.");
+            d.fill = 0;
+          } else this.hintMsg(r, "Ficou entre duas medidas. Coloque mais um pouquinho.");
+          return;
+        }
         if (d.fill >= 0.55 && d.fill <= 0.78) {
           const exact = d.fill >= 0.62 && d.fill <= 0.71;
+          this.rate(r, exact ? 1 : 0.78);
           if (exact) {
             r.score += 30;
             this.popup(r, 480, 210, "Medida exata! +30", "#aef5c0");
@@ -481,9 +560,10 @@
           const word = s.kind === "bake" ? "Calor" : s.kind === "steam" ? "Vapor" : "Fogo";
           button("cook-less", "\u2212 " + word + " \xB7 " + leftKey, "heat", -0.07);
           if (s.kind === "fry") {
-            const ready = d.cooked >= 0.42 && !d.flipped && !(d.scorch >= 1);
-            button("cook-flip", (ready ? "\u21BB Virar agora! \xB7 " : "Virar \xB7 ") + confirm, "flip", null, ready ? "primary" : "secondary");
-          }
+            const ready = d.cooked >= 0.42 && !d.flipped && !(d.scorch >= 1), out = d.flipped && K.doneness(r);
+            if (out) button("cook-take", "Retirar \xB7 " + confirm, "take", null, K.canTake(r) ? "primary" : "secondary");
+            else button("cook-flip", (ready ? "\u21BB Virar agora! \xB7 " : "Virar \xB7 ") + confirm, "flip", null, ready ? "primary" : "secondary");
+          } else if (s.kind === "bake" && K.doneness(r)) button("cook-take", "Retirar \xB7 " + confirm, "take", null, K.canTake(r) ? "primary" : "secondary");
           button("cook-more", "+ " + word + " \xB7 " + rightKey, "heat", 0.07);
         } else if (s.kind === "pour") button("cook-pour", (d.pouring ? "Parar fluxo \xB7 " : "Despejar \xB7 ") + confirm, "pour", null, "primary");
         else if (s.kind === "scale") button("cook-scrape", right ? "Raspar faixa \xB7 \u2192" : "Raspar faixa \u2192 \xB7 D", "dir", "d", "primary");
@@ -501,6 +581,7 @@
           button("cook-select-prev", "Escolher \xB7 " + leftKey, "dir", "a");
           button("cook-place", (s.kind === "season" ? "Temperar" : s.kind === "shape" ? "Modelar" : "Colocar") + " \xB7 " + confirm, "place", null, "primary");
           button("cook-select-next", "Escolher \xB7 " + rightKey, "dir", "d");
+          if (K.canFinish(r)) button("cook-ready", "Est\xE1 bom assim \xB7 " + (right ? "." : "Q"), "ready");
         }
       },
       action(r, name, arg) {
@@ -519,6 +600,11 @@
           P.controls();
         } else if (name === "place") {
           K.place(r, d.selected);
+          if (s.kind === "season") P.controls();
+        } else if (name === "ready") {
+          if (K.canFinish(r)) K.complete(r);
+        } else if (name === "take" || name === "flip" && d.flipped && K.doneness(r)) {
+          K.take(r);
         } else if (name === "flip") {
           if (s.kind === "fry" && d.cooked >= 0.42 && !d.flipped && !(d.scorch >= 1)) {
             d.flipped = true;
@@ -545,6 +631,10 @@
           if (["e", " ", "enter"].includes(k)) K.advance(r);
           return true;
         }
+        if (k === "q" || k === ".") {
+          this.action(r, "ready");
+          return true;
+        }
         if (K.direction(r, k)) {
           if (!isHeatNudge) P.controls();
           P.hud();
@@ -554,6 +644,7 @@
           const kind = s.kind;
           if (kind === "pour") this.action(r, "pour");
           else if (kind === "fry") this.action(r, "flip");
+          else if (kind === "bake" && K.doneness(r)) this.action(r, "take");
           else if (["shape", "layer", "season", "plate"].includes(kind)) this.action(r, "place");
           return true;
         }
@@ -581,6 +672,7 @@
             if (s.kind === "fry" && p.y > 125 && p.y < 395 && p.x > 240 && p.x < 720) {
               this.action(r, "flip");
             }
+            if (s.kind === "bake" && K.canTake(r) && p.y > 125 && p.y < 395 && p.x > 240 && p.x < 720) this.action(r, "take");
             return;
           }
           if (type === "move" && d.dragHeat) {
@@ -647,13 +739,7 @@
             const nearLine = Math.abs(p.x - x) < 52 || Math.abs(d.stroke.x - x) < 52 || (d.lastP && (d.lastP.x - x) * (p.x - x) <= 0);
             if (nearLine && p.y - d.stroke.y >= 46 && p.y >= 242) {
               d.cutTriggered = true;
-              d.shake = 0.13;
-              K.sfx("cut");
-              if (Math.abs(p.x - x) < 16) {
-                r.score += 10;
-                K.popup(r, x, 200, "Corte preciso!", "#fff2a8");
-              }
-              K.gain(r, 1 / 5, { x, y: clamp(p.y, 210, 325) });
+              K.slice(r, p.x, x);
             }
           }
           if (s.kind === "season") {
@@ -692,6 +778,10 @@
               while (delta < -Math.PI) delta += Math.PI * 2;
               if (Math.abs(delta) < 1.1 && Math.abs(delta) > 0.01) {
                 d.turns += Math.abs(delta);
+                const now = performance.now(), spin = Math.abs(delta) / Math.max(0.008, (now - (d.spinAt || now - 40)) / 1e3), splash = !r.calm && !r.training && spin > 17;
+                d.spinAt = now;
+                K.rate(r, splash ? 0.3 : 1);
+                if (splash) K.hintMsg(r, "Mais devagar: est\xE1 espirrando!");
                 K.addTrail(r, p.x, p.y, s.kind === "wash" ? "#a6e6ee" : "#ffe8a3", 6);
                 if (d.t >= (d.stirSfxAt || 0)) {
                   d.stirSfxAt = d.t + 0.2;
@@ -708,6 +798,7 @@
               d.lastDirection = dir;
               K.sfx(s.visual === "plantain-peel" ? "peel" : s.kind);
               K.addTrail(r, p.x, p.y, "#fff0c4", 5);
+              K.beat(r);
               K.gain(r, 1 / 8, p);
               P.controls();
             }
@@ -746,9 +837,7 @@
         if (s.kind === "cut" && !alreadyCut) {
           const x = K.point(r).x;
           if (Math.abs(start.x - x) < 52 && Math.abs(p.x - x) < 62 && p.y - start.y > 40) {
-            d.shake = 0.13;
-            K.sfx("cut");
-            K.gain(r, 1 / 5, { x, y: 270 });
+            K.slice(r, p.x, x);
           } else if (Math.hypot(p.x - start.x, p.y - start.y) > 36) {
             if (p.y - start.y < -35) K.mistake(r, "Corte de cima para baixo sobre a linha dourada.");
             else K.hintMsg(r, "Deslize para baixo acompanhando a linha dourada.");
@@ -807,7 +896,9 @@
           return;
         }
         if (d.phase !== "work") return;
-        const s = K.step(r);
+        const s = K.step(r), hand = P.difficulty(r);
+        // Without a mouse the knife sways over the line: the press decides how clean the cut is.
+        d.sway = s.kind === "cut" && !r.calm && !r.training && !V.settings.reducedMotion ? Math.sin(d.t * [1.9, 2.5, 3.2][hand]) * [24, 33, 42][hand] : 0;
         if (s.kind === "pour" && d.pouring) {
           d.fill += dt * 0.25;
           if (d.t >= (d.pourSfxAt || 0)) {
@@ -828,7 +919,8 @@
         const good = d.heat >= 0.36 && d.heat <= 0.69;
         const sweet = d.heat >= 0.45 && d.heat <= 0.6;
         const hot = d.heat > 0.79;
-        const canScorch = s.kind === "fry" || s.kind === "bake";
+        const canScorch = s.kind === "fry" || s.kind === "bake", point = K.doneness(r), couldTake = K.canTake(r);
+        if (good || d.heatTime > 0) d.heatTime = (d.heatTime || 0) + dt;
         const wasFlipReady = s.kind === "fry" && d.cooked >= 0.42 && !d.flipped;
         if (canScorch) {
           d.scorch ??= 0;
@@ -870,7 +962,8 @@
         if (good) {
           const baseTime = r.training ? 3.1 : r.calm ? 5.0 : 5.6 + level * 0.75;
           const speed = sweet ? 1.24 : 1.0;
-          d.cooked += dt * speed / baseTime;
+          const waits = point && r.calm && d.cooked >= 1.07;
+          if (!waits) d.cooked += dt * speed / baseTime * (point && d.cooked > 0.8 ? 0.62 : 1);
           if (sweet) {
             d.sweetTime = (d.sweetTime || 0) + dt;
             if (d.sweetTime > 1.5 && d.t >= (d.sweetPopAt || 0)) {
@@ -884,14 +977,24 @@
           }
         }
         if (s.kind === "fry" && !d.flipped) d.cooked = Math.min(d.cooked, 0.58);
-        if (canScorch && d.scorch > 0.28) d.cooked = Math.min(d.cooked, 0.99);
+        if (canScorch && d.scorch > 0.28 && !point) d.cooked = Math.min(d.cooked, 0.99);
+        if (point && d.cooked > 1) d.scorch = Math.max(d.scorch, (d.cooked - 1) * 0.6);
+        if (point && !couldTake && K.canTake(r)) P.controls();
+        if (point && d.cooked >= point.limit && !(d.scorch >= 1)) {
+          d.scorch = 1;
+          d.burnHold = 0.85;
+          d.warningUntil = 0;
+          K.sfx("scorch");
+          K.mistake(r, "Passou do ponto e queimou. Uma nova por\xE7\xE3o j\xE1 vem.");
+          return;
+        }
         d.progress = clamp(d.cooked, 0, 1);
         const nowFlipReady = s.kind === "fry" && d.cooked >= 0.42 && !d.flipped && !(d.scorch >= 1);
         if (!wasFlipReady && nowFlipReady) {
           K.popup(r, 480, 190, "\u21BB Hora de virar!", "#ffe694");
           P.controls();
         }
-        if (d.cooked >= 1) K.complete(r);
+        if (d.cooked >= 1 && !point) K.complete(r);
       },
       hint(r) {
         P.feedback(stepInstruction(K.step(r)));

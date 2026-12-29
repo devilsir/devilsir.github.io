@@ -1,135 +1,115 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#08070d">
-<title>CHAT CHAOS — Buzzer</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c2030">
+<meta name="robots" content="noindex">
+<title>CHAT CHAOS — Celular</title>
+<link rel="icon" href="data:,">
 <style>
-:root{--bg:#08070d;--panel:#12101a;--line:#2a2440;--text:#f7f2ff;--muted:#9c93aa;--purple:#9a5cff;--cyan:#4de8ff;--pink:#ff4fc3;--green:#4cff9a;--red:#ff4d6d;--yellow:#ffe66d}*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,system-ui,sans-serif;background:radial-gradient(circle at 50% 10%,#211437 0,transparent 35%),var(--bg);color:var(--text)}body{min-height:100dvh;display:grid;place-items:center;padding:20px}.app{width:min(520px,100%)}.brand{font-weight:1000;font-size:30px;letter-spacing:-1.5px;text-shadow:2px 0 var(--pink),-2px 0 var(--cyan)}.sub{font:11px ui-monospace,monospace;color:var(--cyan);letter-spacing:.12em;margin:5px 0 20px}.panel{background:linear-gradient(180deg,#171421,#0e0d14);border:1px solid var(--line);border-radius:24px;padding:20px;box-shadow:0 25px 70px #0008}.status{display:flex;align-items:center;justify-content:space-between;gap:10px;font:10px ui-monospace,monospace;color:var(--muted);margin-bottom:14px}.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green);display:inline-block;margin-right:6px}.row{display:grid;gap:8px;margin:12px 0}.row label{font-size:11px;color:var(--muted)}input,select{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:#0b0a10;color:white;font-size:16px;outline:0}.team-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.team{border:1px solid var(--line);background:#0d0c13;color:white;border-radius:14px;padding:13px;text-align:left;font-weight:800;cursor:pointer}.team.selected{border-color:var(--cyan);background:#102027;box-shadow:0 0 20px #4de8ff18}.team span{font-size:22px;margin-right:8px}.buzz{width:100%;aspect-ratio:1.55;border-radius:28px;border:2px solid #6b3cff;background:radial-gradient(circle at 50% 35%,#b882ff,#6c38e7 55%,#3c1b96);color:white;font-weight:1000;font-size:clamp(38px,11vw,64px);letter-spacing:-2px;box-shadow:0 16px 0 #301576,0 25px 70px #8f4cff45;cursor:pointer;transition:.08s;margin-top:18px;touch-action:manipulation}.buzz:active:not(:disabled){transform:translateY(8px);box-shadow:0 8px 0 #301576,0 15px 45px #8f4cff40}.buzz:disabled{filter:grayscale(.55);opacity:.45;box-shadow:none}.message{text-align:center;min-height:62px;margin-top:20px}.message strong{display:block;font-size:22px}.message small{color:var(--muted);line-height:1.4}.won{color:var(--green)}.lost{color:var(--red)}.waiting{color:var(--yellow)}.round{font:10px ui-monospace,monospace;color:#665e71;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:18px;text-align:center}@media(max-width:430px){body{padding:12px}.panel{padding:16px}.team-grid{grid-template-columns:1fr}.buzz{aspect-ratio:1.35}}
-
-.team small{display:block;font-size:11px;color:var(--muted);margin-top:5px}.team:disabled{opacity:.5;cursor:not-allowed}.voting-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:20px;font-size:12px}.voting-head span{color:var(--cyan);font-size:10px}.join{width:100%;margin:12px 0;background:#261c41;border:1px solid var(--purple);border-radius:13px;padding:15px;color:white;font-weight:900;font-size:14px}.join:disabled{opacity:.5}#joinedMessage{color:var(--muted);font-size:12px;line-height:1.6}.mobile-question{margin:18px 0;background:#21172c;border:1px solid #63468e;border-radius:16px;padding:15px}.mobile-question small{font-size:10px;color:var(--cyan);letter-spacing:.05em}.mobile-question h3{line-height:1.35;font-size:16px}.mobile-question .quote{margin-top:10px;padding:12px;border-radius:10px;background:#0e0b18;color:#f4dbff;line-height:1.55;font-size:14px}.mobile-answers{display:grid;gap:10px}.mobile-answer{min-height:66px;width:100%;display:flex;align-items:center;text-align:left;gap:12px;background:#181425;border:1px solid #49345f;color:#fff;border-radius:12px;padding:12px;font:600 14px/1.4 system-ui;cursor:pointer}.mobile-answer .mobile-option-lines{display:grid;gap:6px;min-width:0;white-space:normal;line-height:1.45}.mobile-answer .mobile-en,.mobile-answer .mobile-pt{display:flex;gap:7px;align-items:start;overflow-wrap:anywhere}.mobile-answer .mobile-pt{font-weight:500;color:#c9bae2}.mobile-answer .mobile-en em,.mobile-answer .mobile-pt em{font:800 9px/1.4 ui-monospace,monospace;font-style:normal;letter-spacing:.04em;background:#6adcec;color:#0b1724;border-radius:4px;padding:2px 4px;flex:none}.mobile-answer .mobile-pt em{background:#b697ff;color:#1a1026}.mobile-wordbank{margin:10px 0 2px;display:flex;gap:6px;flex-wrap:wrap}.mobile-wordbank span{border:1px solid #41606c;background:#10212b;color:#dcfaff;border-radius:7px;padding:5px 7px;font-size:11px}.mobile-wordbank b{color:#80edff}.mobile-word-title{font-size:10px;color:#a6b8c9;margin-top:12px}.mobile-answer b{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;color:#111;background:var(--cyan)}.mobile-answer.picked{border-color:var(--green);background:#0e2920}.mobile-answer:disabled{cursor:default}.mobile-answer:not(.picked):disabled{opacity:.6}.footnote{font-size:11px;color:var(--muted);line-height:1.5}#voteError{color:#ff899d;font-size:12px;line-height:1.5;font-weight:700;margin-top:10px}
-
-.phone-audio{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:12px 0 10px}
-.phone-audio button{border:1px solid #377f91;background:#12333e;color:#e8faff;border-radius:11px;padding:11px 12px;min-height:43px;font:800 12px/1.3 system-ui;cursor:pointer}
-.phone-audio button:active{background:#1e5262}
-.phone-audio label{display:flex;align-items:center;gap:4px;color:#b7b4dc;font:12px system-ui}
-.phone-audio input{accent-color:#9a8aff}
-body{padding:calc(20px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
-.team,.mobile-answer,.join,.phone-audio button{touch-action:manipulation}
-.team{min-height:48px}
-.phone-audio button{min-height:44px}
-@media(max-width:430px){body{padding:calc(12px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}}
-@media(max-height:500px){body{padding:calc(8px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));align-items:start}.brand{font-size:22px}.sub{margin:2px 0 8px}.panel{padding:12px 14px;border-radius:18px}.status{margin-bottom:8px}.row{margin:6px 0;gap:5px}input,select{padding:10px 12px}.team-grid{grid-template-columns:repeat(2,1fr);gap:6px}.team{padding:9px 10px;min-height:44px}.buzz{aspect-ratio:auto;height:clamp(68px,24dvh,110px);max-height:110px;margin-top:10px;border-radius:18px;font-size:clamp(24px,6vw,38px);box-shadow:0 8px 0 #301576,0 14px 36px #8f4cff45}.buzz:active:not(:disabled){transform:translateY(4px);box-shadow:0 4px 0 #301576,0 8px 20px #8f4cff40}.message{min-height:40px;margin-top:10px}.message strong{font-size:17px}.round{margin-top:8px}.mobile-question{margin:10px 0;padding:11px}.mobile-answer{min-height:52px;padding:9px 10px}}
+@font-face{font-family:Jakarta;src:url(assets/fontes/jakarta.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{--papel:#fff4dd;--tinta:#12303f;--sol:#ffc94d;--a:#d8432f;--b:#ffc94d;--c:#1b857d;--d:#3b6fc4}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{background:#0c2030}
+body{margin:0;min-height:100dvh;font:500 17px/1.45 Jakarta,"Segoe UI",system-ui,sans-serif;word-spacing:.07em;color:var(--papel);background:linear-gradient(#0c2030,#1b5666) fixed;padding:calc(16px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{max-width:520px;margin:auto;display:grid;gap:16px;min-height:calc(100dvh - 40px);align-content:start}
+h1,h2,p{margin:0}h2{font-size:23px;line-height:1.25;letter-spacing:-.01em}
+button,input{font:inherit;color:inherit;word-spacing:inherit}button{border:0;touch-action:manipulation;cursor:pointer}
+svg{display:block}.ic{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.topo{display:flex;align-items:center;gap:12px;min-height:44px}.topo .logo{width:92px;height:auto}.topo span{margin-left:auto;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}.topo i{width:10px;height:10px;border-radius:50%;background:#7fe3d6}.fora .topo i{background:#ff8a78}
+.eu{display:flex;align-items:center;gap:12px;background:var(--papel);color:var(--tinta);border-radius:18px;padding:8px 14px}.eu .heroi{width:48px;height:52px}.eu b,.eu small{display:block;line-height:1.3}.eu button{margin-left:auto;background:#12303f12;min-height:44px;padding:6px 16px;border-radius:12px;font-weight:700}
+label{display:grid;gap:6px;font-weight:700}
+input{min-height:54px;padding:10px 16px;border-radius:14px;border:0;background:var(--papel);color:var(--tinta);font-size:18px;font-weight:600}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.times button{background:#0a1b2899;border-radius:20px;padding:12px 10px 14px;color:var(--papel);box-shadow:inset 0 0 0 3px #ffffff1f}.times .heroi{width:88px;margin:auto}.times b,.times small{display:block}
+.times [aria-pressed=true]{background:var(--papel);color:var(--tinta);box-shadow:inset 0 0 0 4px var(--sol)}
+.forte{min-height:60px;border-radius:18px;background:var(--sol);color:#3a2502;font-weight:800;font-size:20px;box-shadow:0 5px 0 #c98a1c;width:100%}.forte:active:not(:disabled){transform:translateY(4px);box-shadow:none}.forte:disabled{opacity:.45}
+.msg{background:var(--papel);color:var(--tinta);border-radius:20px 20px 20px 6px;padding:14px 18px;font-size:20px;font-weight:700;line-height:1.35;white-space:pre-line;overflow-wrap:break-word}
+.pistas{display:flex;flex-wrap:wrap;gap:6px;font-size:14.5px}.pistas span{background:#0a1b2880;border-radius:9px;padding:3px 10px}
+.ajuda summary{cursor:pointer;font-weight:700;padding:8px 0}
+.op{display:grid;gap:10px}.op button{display:flex;align-items:stretch;gap:14px;text-align:left;min-height:68px;border-radius:18px;padding:7px 16px 7px 7px;background:var(--papel);color:var(--tinta);font-weight:600;line-height:1.32;box-shadow:0 4px 0 #0a1b2866;font-size:17px}
+.op i{flex:0 0 54px;border-radius:12px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:23px;color:#fff}.op span{align-self:center}.o0 i{background:var(--a)}.o1 i{background:var(--b);color:#3a2502}.o2 i{background:var(--c)}.o3 i{background:var(--d)}
+.op button:active:not(:disabled){transform:translateY(3px);box-shadow:none}.op button:disabled{opacity:.4}.op .meu{opacity:1!important;box-shadow:0 0 0 4px #7fe3d6}
+.buzina{width:100%;aspect-ratio:1;max-height:56dvh;max-width:56dvh;justify-self:center;border-radius:50%;background:radial-gradient(circle at 38% 28%,#ff9a86,#d8432f 55%,#a32a1b);box-shadow:0 16px 0 #7b1c11,0 30px 50px #0008;color:#fff;font-weight:800;font-size:clamp(30px,10vw,48px);margin-bottom:18px}
+.buzina:active:not(:disabled){transform:translateY(12px);box-shadow:0 4px 0 #7b1c11}.buzina:disabled{filter:saturate(.35) brightness(.75)}
+.aviso{text-align:center;display:grid;justify-items:center;gap:6px;padding:12px 0}.aviso .pix{width:150px}.aviso p{font-size:18px}
+.erro{background:#fde0d8;color:#8c2118;font-weight:700;padding:12px 16px;border-radius:14px}
+.voz{display:flex;gap:8px}.voz button{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 16px;border-radius:12px;background:#0a1b2899;color:var(--papel);font-weight:700}
+.tempo{font-variant-numeric:tabular-nums;font-weight:800;font-size:18px}
+:focus-visible{outline:3px solid var(--sol);outline-offset:3px}
+@media(orientation:landscape) and (max-height:500px){.buzina{max-height:62dvh;max-width:62dvh}}
 </style>
 </head>
-<body><div class="app"><div class="brand">CHAT CHAOS</div><div class="sub">BUZZER E VOTAÇÃO // CELULAR</div><div class="panel"><div class="status"><span><i class="dot" id="dot"></i><span id="conn">CONECTANDO</span></span><span id="roundStatus">AGUARDANDO JOGO</span></div><div class="row"><label>SEU NOME (opcional)</label><input id="nickname" maxlength="30" placeholder="ex: Lucas"></div><div class="row"><label>SUA EQUIPE</label><div class="team-grid" id="teams"></div></div><button class="buzz" id="buzz" disabled>EU SEI! ⚡</button><div class="message" id="message"><strong class="waiting">Aguardando rodada...</strong><small>O professor precisa iniciar uma questão.</small></div><div class="round" id="round"></div></div></div>
+<body>
+<main>
+ <header class="topo"><div id="logo"></div><span><i></i><b id="rede">Conectando…</b></span></header>
+ <div id="eu" class="eu" hidden></div>
+ <p id="erro" class="erro" role="alert" hidden></p>
+ <div id="corpo"></div>
+</main>
+<script src="js/arte.js"></script>
 <script>
-const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let current=null,lastRound='',selected=Number(localStorage.getItem('ccBuzzerTeam')??-1),busy=false;
-let token=localStorage.getItem('ccVoteToken')||'',joinedTeam=Number(localStorage.getItem('ccVoteJoinedTeam')??-1);
-let votedRound=localStorage.getItem('ccVoteLastRound')||'', votedChoice=Number(localStorage.getItem('ccVoteLastChoice')??-1);
-let gameId=localStorage.getItem('ccVoteGameId')||'';
-let voteError='';
-$('#nickname').value=localStorage.getItem('ccBuzzerName')||'';
-$('#nickname').oninput=e=>localStorage.setItem('ccBuzzerName',e.target.value);
-const panel=$('.panel'),buzz=$('#buzz');
-const area=document.createElement('div');area.id='voteArea';area.style.display='none';
-area.innerHTML=`<div class="voting-head"><strong id="voteTitle">SUA EQUIPE</strong><span id="voteRoundState"></span></div>
-  <button type="button" class="join" id="joinBtn">✅ ENTRAR NA EQUIPE</button>
-  <div id="joinedMessage"></div><div id="voteError" role="alert"></div>
-  <div id="phoneAudioControls" class="phone-audio" style="display:none"><button type="button" id="phoneListenMessage">🔊 Ouvir contexto</button><button type="button" id="phoneListenPrompt">🔊 Ouvir pergunta (PT)</button><label><input type="checkbox" id="phoneSlow"/> 🐢 Mais devagar</label></div>
-  <div id="mobileQuestion" class="mobile-question"></div>
-  <div id="mobileAnswers" class="mobile-answers"></div>
-  <p class="footnote">Cada integrante vota uma vez por rodada. A maioria decide a resposta da equipe.</p>`;
-buzz.before(area);
-const post=async(path,data)=>{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const v=await r.json();if(!r.ok)throw new Error(v.error||String(r.status));return v};
-const setMessage=(header,desc='',color='waiting')=>{$('#message').innerHTML=`<strong class="${color}">${esc(header)}</strong><small>${esc(desc)}</small>`};
-function renderTeams(teams=[]){
- const locked=current?.mode==='vote'&&token&&joinedTeam>=0;
- $('#teams').innerHTML=teams.map(t=>`<button class="team ${+t.index===selected?'selected':''}" ${locked&&+t.index!==joinedTeam?'disabled':''} data-team="${t.index}"><span>${esc(t.avatar||'⚡')}</span>${esc(t.name)}${current?.mode==='vote'?`<small>${t.registered||0}/${t.members} integrantes</small>`:''}</button>`).join('');
- document.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>{selected=+b.dataset.team;localStorage.setItem('ccBuzzerTeam',selected);renderTeams(current?.teams||[]);update()});
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s),A=CC.arte,esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mem={ler(k,p=''){try{return localStorage.getItem(k)??p}catch{return p}},por(k,v){try{localStorage.setItem(k,v)}catch{}},tirar(k){try{localStorage.removeItem(k)}catch{}}};
+let d=null,time=+mem.ler('ccBuzzerTeam','-1'),nome=mem.ler('ccBuzzerName'),token=mem.ler('ccVoteToken'),meu=+mem.ler('ccVoteJoinedTeam','-1'),jogo=mem.ler('ccVoteGameId'),votei={r:mem.ler('ccVoteLastRound'),c:+mem.ler('ccVoteLastChoice','-1')},ocupado=false,trocando=false,anterior='';
+$('#logo').innerHTML=A.logo();
+const manda=(r,v)=>fetch('/api/'+r,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)});
+/* Wi‑Fi cheio: uma segunda tentativa antes de mostrar erro */
+const post=async(r,v)=>{const x=await manda(r,v).catch(()=>new Promise(k=>setTimeout(k,400+Math.random()*500)).then(()=>manda(r,v))),j=await x.json();if(!x.ok)throw new Error(j.error||x.status);return j};
+const MSG={team_full:'Esta equipe está completa. Escolha outra ou avise o professor.',already_voted:'Você já votou nesta rodada.',vote_closed:'A votação acabou de fechar.',paused:'O jogo está pausado.',stale_round:'A rodada mudou. Espere a próxima.',not_registered:'Entre de novo na sua equipe.',not_in_vote_mode:'O professor mudou o modo de jogo.'};
+const erro=e=>{const p=$('#erro');p.hidden=!e;p.textContent=e?MSG[e.message]||'Sem conexão. Confira se você está no Wi‑Fi da sala.':''};
+const aviso=(humor,t,s='')=>`<div class="aviso">${A.pix(humor)}<h2>${t}</h2>${s?`<p>${s}</p>`:''}</div>`;
+function sair(){token='';meu=-1;['ccVoteToken','ccVoteJoinedTeam'].forEach(mem.tirar)}
+function escolha(){
+ return `<h2>Entre na sua equipe</h2><label style="margin:14px 0">Seu nome<input id="nome" maxlength="30" value="${esc(nome)}" placeholder="Como aparece para o professor" autocomplete="off"></label><div class="times">${d.teams.map(t=>`<button type="button" data-time="${t.index}" aria-pressed="${t.index===time}">${A.heroi(t.avatar)}<b>${esc(t.name)}</b>${d.mode==='vote'?`<small>${t.registered} de ${t.members}</small>`:''}</button>`).join('')}</div><button type="button" class="forte" id="entrar" style="margin-top:18px" ${time<0?'disabled':''}>Entrar</button>`;
 }
-function update(){
- if(!current)return;
- const vote=current.mode==='vote';area.style.display=vote?'block':'none';buzz.style.display=vote?'none':'block';
- const active=!!current.round&&!!current.teams?.length,paused=!!current.paused;
- $('#round').textContent=current.round||'SEM RODADA ATIVA';
- $('#roundStatus').textContent=paused?'PAUSADO':current.voteClosed?'VOTOS ENCERRADOS':active?(vote?'VOTAÇÃO ABERTA':'RODADA VALENDO'):'AGUARDANDO';
- const valid=current.teams?.some(t=>+t.index===selected);
- if(!valid&&current.teams?.length){selected=+current.teams[0].index;localStorage.setItem('ccBuzzerTeam',selected);renderTeams(current.teams)}
- if(vote){
-   const joined=!!token&&joinedTeam===selected;
-   const memberAlreadyVoted=joined&&votedRound===current.round;
-   $('#joinBtn').textContent=memberAlreadyVoted?'✅ INSCRIÇÃO CONFIRMADA':joined?'↩ SAIR DA EQUIPE':'✅ ENTRAR NA EQUIPE';
-   $('#joinBtn').disabled=busy||!valid||memberAlreadyVoted||paused&&joined;
-   $('#voteTitle').textContent=joined?`👥 ${current.teams.find(t=>+t.index===selected)?.name||'EQUIPE'}`:'ESCOLHA SUA EQUIPE';
-   $('#voteRoundState').textContent=current.voteClosed?'ENCERRADA':'AGUARDANDO VOTOS';
-   const yourVote=joined&&votedRound===current.round;
-   $('#joinedMessage').textContent=joined?`Integrante conectado · ${current.teams.find(t=>t.index===joinedTeam)?.voted||0}/${current.teams.find(t=>t.index===joinedTeam)?.members||0} votos`:'Digite seu nome e toque em ENTRAR NA EQUIPE.';
-   $('#voteError').textContent=voteError;
-   $('#phoneAudioControls').style.display=joined&&current.question?'flex':'none';
-   $('#mobileQuestion').innerHTML=joined&&current.question?`<small>${current.question.type==='boss'?'👾 BATALHA FINAL':'💬 QUESTÃO DA RODADA'}</small><h3>${esc(current.question.prompt||'Qual alternativa está correta?')}</h3><div class="quote">${esc(current.question.chat)}</div>${current.question.words?.length?`<div class="mobile-word-title">🧩 PALAVRAS ISOLADAS DA MENSAGEM E DAS OPÇÕES</div><div class="mobile-wordbank">${current.question.words.map(w=>`<span><b>${esc(w[0])}</b> → ${esc(w[1])}</span>`).join('')}</div>`:''}`:'';
-   $('#mobileAnswers').innerHTML=joined&&current.question?current.question.answers.map((a,i)=>`<button class="mobile-answer ${yourVote&&votedChoice===i?'picked':''}" data-choice="${i}" ${!active||paused||current.voteClosed||yourVote||busy?'disabled':''}><b>${'ABCD'[i]}</b><span class="mobile-option-lines"><span class="mobile-en"><em>EN</em>${esc(String(a).split('\n')[0])}</span></span></button>`).join(''):'';
-   document.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>sendVote(+b.dataset.choice));
-   if(paused)setMessage('⏸ JOGO PAUSADO','Aguarde o professor.');
-   else if(current.voteClosed){
-     const teamResult=current.voteResults?.find(t=>t.teamIndex===selected);
-     const choice=teamResult?.choice;
-     setMessage('📊 VOTAÇÃO ENCERRADA',choice===null||choice===undefined?'A equipe empatou ou não recebeu votos.':`A equipe escolheu ${'ABCD'[choice]} pela maioria.`,'won');
-   }else if(yourVote)setMessage('✅ VOTO REGISTRADO',`Você escolheu ${'ABCD'[votedChoice]}. Aguarde o professor revelar.`, 'won');
-   else if(joined)setMessage('🗳️ SUA VEZ!','Toque em uma alternativa para votar.');
-   else setMessage('👥 ENTRE EM UMA EQUIPE','Há uma vaga para cada integrante configurado.');
-   return;
+function desenhar(){
+ if(!d)return;const voto=d.mode==='vote',t=d.teams.find(x=>x.index===time),dentro=!!t&&!trocando&&(voto?!!token&&meu===time:mem.ler('ccEntrou')===jogo),q=d.question,ja=voto&&votei.r===d.round&&votei.c>=0;
+ let h='';
+ if(!d.teams.length)h=aviso('normal','Esperando a partida','O professor ainda vai abrir o jogo.');
+ else if(!dentro)h=escolha();
+ else if(d.paused)h=aviso('pensa','Jogo pausado','Já, já continua.');
+ else if(d.lobby)h=aviso('feliz','Você está dentro!','Espere o professor começar.');
+ else if(voto){
+  if(d.voteClosed){const r=(d.voteResults||[]).find(x=>x.teamIndex===time),e=r?.choice;h=aviso(e===null||e===undefined?'triste':'feliz',e===null||e===undefined?(r?.tie?'Deu empate':'Ninguém votou'):`Sua equipe foi de ${'ABCD'[e]}`,'A resposta certa está na tela da sala.')}
+  else if(!q)h=aviso('normal','Prepare-se','A próxima pergunta já vem.');
+  else h=`<div style="display:grid;gap:14px">${ja?'<h2>Voto registrado!</h2>':`<h2>${esc(q.prompt)}</h2>`}<div class="msg">${esc(q.chat)}</div><div class="voz"><button type="button" data-voz="1">${A.icone('som')}Ouvir</button><button type="button" data-voz="2">${A.icone('lento')}Devagar</button></div>${q.words.length&&!ja?`<details class="ajuda"><summary>Pistas: ${q.words.length} palavras traduzidas</summary><div class="pistas">${q.words.map(w=>`<span><b>${esc(w[0])}</b> = ${esc(w[1])}</span>`).join('')}</div></details>`:''}<div class="op">${q.answers.map((a,k)=>`<button type="button" class="o${k} ${ja&&votei.c===k?'meu':''}" data-voto="${k}" ${ja||ocupado?'disabled':''}><i>${'ABCD'[k]}</i><span lang="en">${esc(a)}</span></button>`).join('')}</div></div>`;
+ }else{
+  const w=d.winner;
+  if(!d.round)h=aviso('normal','Esperando a pergunta');
+  else if(w)h=w.teamIndex===time?aviso('feliz','Sua equipe responde!',w.nickname?`${esc(w.nickname)} apertou primeiro.`:'Fale a resposta para a sala.'):aviso('triste',`${esc(w.teamName)} foi mais rápida`,'Fique de olho na próxima.');
+  else h=`<div style="display:grid;gap:18px;text-align:center"><h2>Leu na tela? Aperte!</h2><button type="button" class="buzina" id="buzina">Eu sei!</button></div>`;
  }
- const winner=current.winner;
- buzz.disabled=!active||!valid||!!winner||busy||paused;
- if(paused)setMessage('⏸ JOGO PAUSADO','Espere o professor retomar a rodada.');
- else if(winner){if(+winner.teamIndex===selected)setMessage('⚡ SUA EQUIPE GANHOU!',`${winner.teamName} conquistou o direito de resposta.`,'won');else setMessage('OUTRA EQUIPE FOI MAIS RÁPIDA',`${winner.teamName} apertou primeiro.`,'lost')}
- else if(active)setMessage('PRONTO! ⚡','Aperte assim que souber a resposta.');
- else setMessage('Aguardando rodada...','O professor precisa iniciar uma questão.');
+ const eu=$('#eu');eu.hidden=!dentro;
+ const topo=dentro?`${A.heroi(t.avatar)}<div><b>${esc(t.name)}</b><small>${esc(nome||'Aluno')}</small></div>${voto&&typeof d.timeRemainingSeconds==='number'&&!d.voteClosed&&!d.lobby?`<span class="tempo" style="margin-left:auto">${Math.floor(d.timeRemainingSeconds/60)}:${String(d.timeRemainingSeconds%60).padStart(2,'0')}</span>`:!ja&&(d.lobby||!voto)?'<button type="button" id="trocar">Trocar</button>':''}`:'';
+ const limpo=s=>s.replace(/\ba[0-9a-z]{1,4}(?=[123k]?["')])/g,'');   /* os códigos internos do SVG mudam a cada desenho */
+ if(eu.dataset.h!==limpo(topo)){eu.dataset.h=limpo(topo);eu.innerHTML=topo}
+ const c=limpo(h);if(c!==anterior){const n=$('#nome'),foco=document.activeElement===n;anterior=c;$('#corpo').innerHTML=h;if(foco&&$('#nome')){$('#nome').focus();$('#nome').setSelectionRange(99,99)}}
 }
-async function sendVote(choice){
- if(!current||!token||busy||current.voteClosed||current.paused)return;
- busy=true;voteError='';update();
- try{await post('/api/vote',{token,round:current.round,choice});votedRound=current.round;votedChoice=choice;
- localStorage.setItem('ccVoteLastRound',votedRound);localStorage.setItem('ccVoteLastChoice',String(votedChoice));setMessage('✅ VOTO ENVIADO!','Aguarde os outros integrantes.','won');}
- catch(e){voteError='⚠ Voto não enviado: '+(e.message==='already_voted'?'Este integrante já votou.':e.message);setMessage('VOTO NÃO ENVIADO',voteError,'lost');if(e.message==='not_registered'){token='';joinedTeam=-1;localStorage.removeItem('ccVoteToken');localStorage.removeItem('ccVoteJoinedTeam')}}
- finally{busy=false;setTimeout(poll,70)}
-}
-const phoneSpeak=(content,lang='en-US')=>{
- if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){
-  voteError='⚠ A voz não está disponível neste navegador.';update();return;
- }
- if(!content)return;
- const u=new SpeechSynthesisUtterance(String(content));u.lang=lang;u.rate=$('#phoneSlow').checked?.76:.98;
- const voices=speechSynthesis.getVoices();u.voice=voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase()&&v.localService)||voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(lang.slice(0,2).toLowerCase()))||null;
- speechSynthesis.cancel();speechSynthesis.speak(u);
-};
-$('#phoneListenMessage').onclick=()=>{if(current?.question){const v=current.question.chat;phoneSpeak(v,/\b(escolha|encontre|aluno|aluna|colega|escreveu|jogada|partida|após|o streamer|a streamer|a pessoa|a atualização|questão)\b/i.test(v)?'pt-BR':'en-US')}};
-$('#phoneListenPrompt').onclick=()=>{if(current?.question)phoneSpeak(current.question.prompt||'Qual alternativa está correta?','pt-BR')};
-$('#joinBtn').onclick=async()=>{
- if(busy||!current||current.mode!=='vote')return;
- busy=true;voteError='';$('#joinBtn').disabled=true;
- try{
-   if(token&&joinedTeam===selected){await post('/api/leave',{token});token='';joinedTeam=-1;localStorage.removeItem('ccVoteToken');localStorage.removeItem('ccVoteJoinedTeam');}
-   else {const result=await post('/api/join',{token,teamIndex:selected,nickname:$('#nickname').value.trim()||'Aluno'});token=result.token;joinedTeam=result.teamIndex;localStorage.setItem('ccVoteToken',token);localStorage.setItem('ccVoteJoinedTeam',String(joinedTeam))}
- }catch(e){voteError='⚠ '+(e.message==='team_full'?'Equipe completa! Peça ao professor para ajustar o número de integrantes.':e.message==='already_voted'?'Você já votou nesta rodada; não pode sair agora.':e.message);setMessage('NÃO FOI POSSÍVEL ENTRAR',voteError,'lost')}
- busy=false;await poll();renderTeams(current?.teams||[]);
-};
-buzz.onclick=async()=>{if(busy||selected<0)return;busy=true;buzz.disabled=true;setMessage('ENVIANDO...');try{const r=await post('/api/buzz',{teamIndex:selected,nickname:$('#nickname').value.trim()});if(!r.accepted&&r.winner)setMessage('QUASE! OUTRA EQUIPE FOI PRIMEIRO',r.winner.teamName,'lost')}catch{setMessage('ERRO DE CONEXÃO','','lost')}busy=false;setTimeout(poll,70)};
-async function poll(){try{
- const d=await fetch('/api/state',{cache:'no-store'}).then(r=>r.json());
- current=d;$('#dot').style.background='var(--green)';$('#conn').textContent='CONECTADO';
- if(d.gameId&&d.mode==='vote'&&gameId!==d.gameId){
-   token='';joinedTeam=-1;votedRound='';votedChoice=-1;gameId=d.gameId;voteError='';
-   ['ccVoteToken','ccVoteJoinedTeam','ccVoteLastRound','ccVoteLastChoice'].forEach(k=>localStorage.removeItem(k));
-   localStorage.setItem('ccVoteGameId',gameId);
- }
- if(d.round!==lastRound){lastRound=d.round;busy=false;renderTeams(d.teams||[])}
- else if(!$('#teams').children.length&&d.teams?.length)renderTeams(d.teams);
- if(d.mode==='vote'&&token&&joinedTeam>=0&&d.teams.some(t=>t.index===joinedTeam))selected=joinedTeam;
- // Team configuration changes invalidate memberships when old token no longer exists.
- update();
- }catch{$('#dot').style.background='var(--red)';$('#conn').textContent='OFFLINE';buzz.disabled=true}}
-poll();setInterval(poll,600);
-</script></body></html>
+function falar(devagar){if(!('speechSynthesis' in window)){erro(new Error('voz'));$('#erro').textContent='Este navegador não tem voz.';return}
+ speechSynthesis.cancel();const t=d.question.chat,u=new SpeechSynthesisUtterance(t.replace(/_{2,}/g,' blank '));u.lang=/[ãõçáéíóú]|\b(escolha|encontre)\b/i.test(t)?'pt-BR':'en-US';u.rate=devagar?.65:.95;speechSynthesis.speak(u)}
+async function votar(k){if(ocupado)return;ocupado=true;erro();desenhar();const r=d.round;try{await post('vote',{token,round:r,choice:k});votei={r,c:k};mem.por('ccVoteLastRound',r);mem.por('ccVoteLastChoice',k);navigator.vibrate?.(40)}catch(e){if(e.message==='not_registered')sair();erro(e)}ocupado=false;desenhar()}
+async function entrar(){if(ocupado||time<0)return;nome=$('#nome').value.trim();mem.por('ccBuzzerName',nome);mem.por('ccBuzzerTeam',time);erro();ocupado=true;
+ try{if(d.mode==='vote'){const r=await post('join',{token,teamIndex:time,nickname:nome||'Aluno'});token=r.token;meu=r.teamIndex;mem.por('ccVoteToken',token);mem.por('ccVoteJoinedTeam',meu)}else mem.por('ccEntrou',jogo);trocando=false}catch(e){erro(e)}ocupado=false;desenhar()}
+document.addEventListener('click',async e=>{const q=s=>e.target.closest(s);let b;
+ if(b=q('[data-time]')){nome=$('#nome').value;time=+b.dataset.time;desenhar()}
+ else if(q('#entrar'))entrar();else if(q('#trocar')){trocando=true;desenhar()}
+ else if(b=q('[data-voto]'))votar(+b.dataset.voto);else if(b=q('[data-voz]'))falar(b.dataset.voz==='2');
+ else if(q('#buzina')){navigator.vibrate?.(60);$('#buzina').disabled=true;try{const r=await post('buzz',{teamIndex:time,nickname:nome});if(r.winner)d.winner=r.winner;erro()}catch(x){erro(x)}desenhar()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='nome')nome=e.target.value});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nome')entrar()});
+let pedindo=false;
+async function olhar(){if(pedindo||document.hidden)return;pedindo=true;
+ try{const r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw 0;const n=await r.json();document.body.classList.remove('fora');$('#rede').textContent='Conectado';
+  if(n.gameId!==jogo){jogo=n.gameId;mem.por('ccVoteGameId',jogo);sair();votei={r:'',c:-1};trocando=false}
+  if(!n.teams.some(t=>t.index===time))time=-1;if(d&&d.round!==n.round)erro();d=n;if(!ocupado)desenhar()}
+ catch{document.body.classList.add('fora');$('#rede').textContent='Sem conexão'}pedindo=false}
+olhar();setInterval(olhar,800);document.addEventListener('visibilitychange',olhar);
+})();
+</script>
+</body>
+</html>

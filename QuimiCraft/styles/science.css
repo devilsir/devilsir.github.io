@@ -1409,6 +1409,46 @@
   gap: 5px;
 }
 
+.mc-weapon:not(.equipped) { box-shadow: inset 2px 2px rgba(0, 0, 0, .18), inset 0 0 0 2px rgba(214, 160, 72, .30); }
+
+.mc-drop-zone {
+  margin-top: 9px;
+  padding: 7px 10px;
+  border: 2px dashed #6b6b6b;
+  color: #4d4d4d;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+
+.mc-drop-zone:hover,
+.mc-drop-zone:focus-visible { border-color: #4a4a4a; background: rgba(0, 0, 0, .07); }
+
+.mc-drop-zone.drag-over { border-color: #8f2f24; background: #b5493b; color: #fff; }
+
+.hotbar .hand-slot {
+  border-color: rgba(240, 201, 135, .38);
+  background: linear-gradient(145deg, rgba(240, 201, 135, .16), rgba(255, 255, 255, .02));
+}
+
+.hotbar .hand-slot[data-hand="weapon"] { margin-right: 7px; }
+.hotbar .hand-slot[data-hand="offhand"] { margin-left: 7px; }
+.hotbar .hand-slot.active { border-color: rgba(255, 216, 128, .95); }
+.hotbar .hand-slot .slot-count { display: none; }
+.hotbar .hand-slot.broken { border-color: rgba(233, 96, 76, .85); }
+
+@media (max-width: 1140px) {
+  .hotbar:has(.hand-slot) .slot { width: 45px; height: 45px; }
+}
+
+@media (max-width: 760px) {
+  .hotbar:has(.hand-slot) .slot { width: calc((100vw - 82px) / 11); max-width: 40px; height: 40px; }
+  .hotbar .hand-slot[data-hand="weapon"] { margin-right: 2px; }
+  .hotbar .hand-slot[data-hand="offhand"] { margin-left: 2px; }
+}
+
 .item-durability {
   position: absolute;
   right: 5px;

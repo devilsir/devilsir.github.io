@@ -44,14 +44,28 @@ globalThis.QuimiCraftNPCLooks=(()=>{
   function create(T,paint,beam){
     const material=new Map();
     function mat(color){
-      if(!material.has(color))material.set(color,new T.MeshLambertMaterial({color}));
+      if(!material.has(color))material.set(color,QuimiCraftFinish.tag(new T.MeshLambertMaterial({color}),"cloth"));
       return material.get(color);
     }
     const box=(parent,color,xyz,size,rotation)=>paint(parent,mat(color),xyz,size,rotation);
+    // Tom vizinho de um material, com o mesmo acabamento (pele continua pele, couro continua couro).
+    const tones=new T.Color();
+    function tinted(source,light,sat=0){
+      const color=tones.copy(source.color).offsetHSL(0,sat,light).getHex(),finish=source.userData.finish??"cloth",key=finish+color;
+      if(!material.has(key))material.set(key,QuimiCraftFinish.tag(new T.MeshLambertMaterial({color}),finish));
+      return material.get(key);
+    }
+    const i2=side=>side>0;
     function hair(head,p,hair,cap){
       if(p.hair==="shaved")return;
       const crown=cap?.257:.236,side=p.marker%2===0?-1:1;
       paint(head,hair,[0,crown,.024],[.454,cap?.071:.106,.453]);
+      // mechas em blocos: quebram a tampa lisa sem tirar o corte quadrado
+      const lock=tinted(hair,.045),deep=tinted(hair,-.035);
+      if(!cap)for(let i=0;i<5;i++)paint(head,i%2?lock:deep,[(i-2)*.088,crown+.050+(i%2)*.008,.030+(i%3-1)*.018],[.070,.026,.400-(i%2)*.05],[0,(i-2)*.03,0]);
+      for(const sx of [-1,1])paint(head,i2(sx)?lock:hair,[sx*.219,cap?.128:.150,.050],[.026,cap?.130:.150,.330]);
+      paint(head,deep,[0,.085,.232],[.420,.260,.036]);
+      for(let i=0;i<4;i++)paint(head,i%2?lock:hair,[(i-1.5)*.102,.020-(i%2)*.022,.244],[.082,.160,.026]);
       for(let i=0;i<4;i++){
         const x=(i-1.5)*.104;
         const bang=p.hair==="parted"||p.hair==="waves"||p.hair==="bob";
@@ -77,15 +91,21 @@ globalThis.QuimiCraftNPCLooks=(()=>{
         const x=side*.096*p.spacing;
         paint(head,tone,[side*.225,-.012,.017],[.065,.12,.106],[0,0,side*.13]);
         brightEye(head,x,.05,-.218,p.child?.061:.051,mat(p.eye));
-        paint(head,hairMat,[x,.119,-.223],[.092,.023,.018],[0,0,side*p.brows]);
-        if(p.child){
-          const blush=tone.color.clone().lerp(new T.Color(0xc16f6b),.38);
-          box(head,blush.getHex(),[side*.141,-.059,-.215],[.072,.029,.022],[0,0,side*.12]);
-        }
+        paint(head,hairMat,[x,.121,-.223],[.096,.022,.020],[0,0,side*p.brows]);
+        paint(head,hairMat,[x+side*.030,.127,-.222],[.040,.014,.018],[0,0,side*(p.brows-.16)]);
+        paint(head,tinted(skin,-.055,.02),[x,.092,-.2175],[.108,.018,.018]);
+        paint(head,tinted(skin,-.040,.02),[x,.006,-.2165],[.088,.012,.012]);
+        paint(head,tinted(skin,-.075,.05),[side*.2585,-.012,.004],[.012,.066,.052],[0,0,side*.13]);
+        paint(head,tinted(skin,.018,.05),[side*.150,-.062,-.2125],[.074,.046,.010]);
+        paint(head,tinted(skin,-.028,.01),[side*.198,-.105,-.150],[.032,.120,.120]);
+        if(p.child)paint(head,tinted(tone,-.02,.16),[side*.141,-.059,-.215],[.072,.029,.022],[0,0,side*.12]);
         if(p.freckles)for(let i=0;i<3;i++)box(head,0x885e47,[side*(.073+i*.026),-.039+(i%2)*.014,-.218],[.010,.010,.012]);
       }
       paint(head,tone,[0,-.018,-.223],[.068*p.nose,p.child?.065:.087,.057*p.nose]);
-      paint(head,mat(0x67433d),[0,-.115,-.211],[p.child?.070:.094,.014,.025],[0,0,(p.detail-.5)*.12]);
+      paint(head,tinted(skin,-.060,.03),[0,-.064,-.222],[.056*p.nose,.012,.036]);
+      paint(head,mat(0x5d332f),[0,-.115,-.211],[p.child?.070:.094,.013,.025],[0,0,(p.detail-.5)*.12]);
+      paint(head,tinted(skin,-.035,.10),[0,-.131,-.2105],[p.child?.050:.070,.018,.022],[0,0,(p.detail-.5)*.12]);
+      paint(head,tinted(skin,-.030,.02),[0,-.168,-.2095],[.060,.010,.012]);
       if(p.beard)paint(head,hairMat,[0,-.161,-.183],[p.beard==="goatee"?.122:.291,p.beard==="stubble"?.061:.108,.113]);
       if(!hideHair)hair(head,p,hairMat,cap);
     }
@@ -151,7 +171,68 @@ globalThis.QuimiCraftNPCLooks=(()=>{
         if(foot)foot.material=mat(p.shoe);
       }
     }
-    return {face,dress,rangerHelmet};
+    // Costura, punhos, dedos e solado. Só blocos: a silhueta quadrada continua a mesma.
+    function tailor(group,rig,p,{cloth,skin,tone,pants,boot,metal,robe=false,uniform=false}){
+      const seam=tinted(cloth,-.075,.02),fold=tinted(cloth,.055),lining=tinted(cloth,-.14,.03),sole=mat(0x1c1a1b),stitch=tinted(cloth,.16,-.08);
+      const w=p.child?.50:.58;
+      if(!robe){
+        // gola, carcela com botões, bolso, barra e costuras laterais
+        for(const side of [-1,1]){
+          paint(group,fold,[side*.088,1.466,-.158],[.128,.072,.046],[.12,0,side*.40]);
+          paint(group,seam,[side*(w*.5-.012),1.10,0],[.030,.60,.336]);
+          paint(group,seam,[side*.262,1.522,0],[.150,.034,.300],[0,0,side*-.10]);
+        }
+        paint(group,fold,[0,1.480,.128],[.300,.080,.070]);
+        paint(group,seam,[0,1.15,-.1635],[.052,.56,.012]);
+        for(let i=0;i<4;i++)paint(group,metal,[0,1.35-i*.118,-.172],[.022,.022,.012],[0,0,Math.PI/4]);
+        if(uniform){
+          paint(group,seam,[.158,1.262,-.1665],[.136,.128,.016]);
+          paint(group,fold,[.158,1.318,-.172],[.142,.036,.018]);
+          paint(group,metal,[.158,1.310,-.184],[.018,.018,.008]);
+        }
+        paint(group,lining,[0,.795,0],[w*.985,.045,.330]);
+        paint(group,seam,[0,1.12,.1635],[.018,.60,.012]);
+        paint(group,seam,[0,1.345,.1640],[w*.86,.016,.012]);
+        for(const x of [-.20,-.10,.10,.20])paint(group,lining,[x,.832,-.176],[.024,.090,.062]);
+      }
+      for(const arm of rig.arms){
+        const lower=arm.userData.lower,hand=lower?.children.find(node=>node.isMesh&&node.material===tone);
+        if(!hand)continue;
+        const side=arm.userData.side||1,t=hand.scale.x/.9,y=hand.position.y,z=hand.position.z;
+        // punho dobrado e cotovelo
+        paint(lower,fold,[0,y+.118,0],[t*.97,.058,t*.97]);
+        paint(lower,seam,[0,y+.084,0],[t*.93,.014,t*.93]);
+        if(!robe)paint(lower,seam,[side*t*.45,-.012,0],[.018,.118,t*.62]);
+        paint(arm,seam,[0,-.040,0],[t*1.035,.018,t*1.035]);
+        for(const at of [-.105,-.165])paint(arm,seam,[0,at,-t*.505],[t*.62,.012,.012],[0,0,side*.16]);
+        // palma curta, quatro dedos e polegar no volume da mão antiga
+        hand.scale.y=.096;hand.position.y=y+.040;
+        const width=t*.9/4;
+        for(let i=0;i<4;i++){
+          const length=[.074,.086,.082,.066][i];
+          paint(lower,i%2?tone:skin,[(i-1.5)*width,y-.008-length*.5,z-.006],[width*.90,length,t*.50],[.16,0,0]);
+        }
+        paint(lower,skin,[-side*t*.47,y+.020,z-t*.26],[width*.92,.098,width*1.12],[.30,0,-side*.30]);
+        paint(lower,tinted(tone,.07),[0,y+.052,z-t*.462],[t*.70,.020,.012]);
+      }
+      for(const leg of rig.legs){
+        const lower=leg.userData.lower,foot=lower?.children.find(node=>node.isMesh&&node.position.z<-.02);
+        if(!foot)continue;
+        const {x,y,z}=foot.position,fw=foot.scale.x,fd=foot.scale.z,t=fw/1.14,leather=foot.material,shine=tinted(leather,.06),crease=tinted(pants,-.05),knee=tinted(pants,.035);
+        paint(lower,sole,[x,y-.043,z],[fw*1.07,.026,fd*1.05]);
+        paint(lower,sole,[x,y-.040,z+fd*.40],[fw*1.05,.034,fd*.22]);
+        paint(lower,shine,[x,y+.008,z-fd*.36],[fw*1.03,.074,fd*.31]);
+        paint(lower,leather,[x,y+.092,z+t*.27],[t*1.04,.115,t*1.04]);
+        paint(lower,shine,[x,y+.146,z+t*.27],[t*1.09,.022,t*1.09]);
+        for(let i=0;i<3;i++)paint(lower,stitch,[x,y+.052+i*.030,z-t*(.32-i*.035)],[t*.46,.010,.018],[.35,0,i%2?.10:-.10]);
+        paint(leg,crease,[0,-.030,0],[t*1.03,.018,t*1.03]);
+        paint(leg,crease,[Math.sign(leg.position.x)*t*.50,-.185,0],[.014,.300,t*.10]);
+        paint(lower,knee,[0,-.018,-t*.445],[t*.66,.120,.022]);
+        for(const at of [-.115,-.150])paint(lower,crease,[0,at,-t*.448],[t*.56,.010,.012],[0,0,at*.9]);
+      }
+      if(!p.child&&!robe)for(const side of [-1,1])paint(group,tinted(pants,-.05),[side*.262,.745,-.02],[.020,.100,.120]);
+    }
+    return {face,dress,tailor,rangerHelmet};
   }
   return {describe,create};
 })();

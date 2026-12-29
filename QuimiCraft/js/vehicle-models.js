@@ -1,7 +1,7 @@
 "use strict";
 
 globalThis.QuimiCraftVehicleModels = (() => {
-  function create(THREE){
+  function create(THREE,batch=null){
     const box=new THREE.BoxGeometry(1,1,1),wheel=new THREE.CylinderGeometry(1,1,1,12),cone=new THREE.CylinderGeometry(.13,1,1,9);
     const padded=new THREE.BoxGeometry(1,1,1,4,4,4),points=padded.getAttribute("position"),inner=new THREE.Vector3(),p=new THREE.Vector3();
     for(let i=0;i<points.count;i++){
@@ -20,6 +20,8 @@ globalThis.QuimiCraftVehicleModels = (() => {
       emissive:{lamp:0xb97129,glass:0x173c43,red:0x541b1c,boost:0x20dbf1,core:0x9dfcff}[key]||0,
       emissiveIntensity:key==="boost"||key==="core"?1.45:.65
     })]));
+    for(const [finish,names] of Object.entries({leather:["rubber","seat"],wood:["wood"],smooth:["glass","lamp","boost","core"]}))
+      QuimiCraftFinish.tagAll(finish,...names.map(name=>mats[name]).filter(Boolean));
     function mesh(parent,geo,material,x,y,z,w,h,d){
       const part=new THREE.Mesh(geo,mats[material]);
       part.position.set(x,y,z);part.scale.set(w,h,d);
@@ -422,7 +424,7 @@ globalThis.QuimiCraftVehicleModels = (() => {
       const plan=QuimiCraftVehicles.sails[kind];
       if(!sailCloths.has(kind))sailCloths.set(kind,plan.colors.map(color=>new THREE.MeshStandardMaterial({
         color,roughness:.91,side:THREE.DoubleSide
-      })));
+      })).map(cloth=>QuimiCraftFinish.tag(cloth,"cloth")));
       const footing=pivot(g,mast.x,mast.y,mast.z);footing.name="Mastro e vela de bordo";
       plate(footing,"edge",0,.045,0,.22,.09,.22);
       tube(footing,kind==="speedboat"?"steel":"wood",[0,.04,0],[0,mast.height,0],.042);
@@ -571,7 +573,13 @@ globalThis.QuimiCraftVehicleModels = (() => {
       }
       return rig;
     }
+    // As peças fixas de cada articulação são reunidas; rodas, leme, vela, broca e esteiras continuam soltas.
     function build(kind){
+      const rig=assemble(kind);
+      batch?.collapse(rig.root,rig);
+      return rig;
+    }
+    function assemble(kind){
       const root=new THREE.Group();
       root.name="Veículo · "+kind;
       const hull=QuimiCraftVehicles.hullKind(kind);

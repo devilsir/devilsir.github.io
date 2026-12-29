@@ -154,6 +154,7 @@
         else this.furniture();
         return true;
       },
+      furnitureLevel: (r) => furnitureRounds[r.stage],
       paintFurniture() {
         const r = this.ensure().run, canvas = V.$("#arcade-room");
         if (!canvas || r?.game !== "furniture") return;

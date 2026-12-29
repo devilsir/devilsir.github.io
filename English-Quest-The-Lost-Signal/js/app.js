@@ -1,96 +1,181 @@
+/* Telas e navegação: abertura, estação (mapa), missão, treino e desafio. */
 (function(){
   window.EQ=window.EQ||{};
-  const app=document.getElementById('app');
-  const runtime={storyIndex:0,currentMission:null,lastSummary:null,lastSession:null,decision:null,quickQuestions:null,quickGrade:null,challengeMode:'quick',challengeBack:'teacher/quick',challengeLabel:'Quick Challenge'};
-  const esc=s=>String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
-  const route=()=>location.hash.replace(/^#\/?/,'')||'title';
-  function navigate(path){location.hash='#/'+path}
-  function setWorld(grade){const w=EQ.CURRICULUM.grades[grade];document.documentElement.style.setProperty('--world',w.colors.world);document.documentElement.style.setProperty('--world-soft',w.colors.soft);EQ.Audio.syncAmbient(Number(grade))}
-  function toast(message){const region=document.getElementById('toast-region'),el=document.createElement('div');el.className='toast reveal';el.textContent=message;region.appendChild(el);setTimeout(()=>el.remove(),3200)}
-  function shell(content,opts){
-    opts=opts||{};const p=EQ.Store.activeProfile(),s=EQ.Store.get().settings;
-    return `<div class="app-shell"><header class="topbar"><button class="icon-btn" data-nav="${opts.back||'mode'}" aria-label="Voltar">←</button><button class="brand" data-nav="worlds" style="border:0;background:none;color:inherit"><span class="brand-orb"></span><span>English Quest</span></button><span class="topbar-spacer"></span>${p?`<button class="btn ghost small topbar-profile-btn" data-nav="progress" aria-label="Progresso de ${esc(p.nickname)}"><span class="profile-avatar" aria-hidden="true">${esc(p.avatar||'◉')}</span><span class="profile-name">${esc(p.nickname)}</span></button>`:''}<button class="icon-btn" data-audio-toggle aria-label="${s.sound?'Desativar':'Ativar'} sons">${s.sound?'♫':'×'}</button><button class="icon-btn" data-nav="accessibility" aria-label="Acessibilidade">Aa</button></header><div class="page ${opts.wide?'wide':''}">${content}</div><footer>English Quest: The Lost Signal · Dados salvos localmente · Funciona offline</footer></div>`;
+  const app=document.getElementById('app'), esc=EQ.esc, icon=EQ.icon, C=EQ.CONTENT, K=EQ.CURRICULUM, GRADES=[6,7,8,9];
+  const ORDER={6:['6-1','6-2','6-3'],7:['7-1','7-2','7-3'],8:['8-1','8-2','8-3'],9:['9-1','9-2','9-3']};
+  const mission=id=>C.missions.find(m=>m.id===id)||C.bosses[String(id).replace('boss-','')]||null;
+  const bars=id=>EQ.Store.activeProfile()?.bars[id]||0;
+  const restored=g=>ORDER[g].filter(bars).length;
+  const lights=g=>restored(g)===3&&bars('boss-'+g)?4:restored(g);
+  const nextOf=g=>ORDER[g].find(id=>!bars(id))||(bars('boss-'+g)?null:'boss-'+g);
+  const art=(g,n)=>`assets/arte/${K.grades[g].art}-${n}.webp`;
+  let leave=null, station=null, challenge=null;
+
+  const go=h=>{const t='#/'+h;if(location.hash===t)render();else location.hash=t};
+  function toast(text){const r=document.getElementById('avisos'),e=document.createElement('div');e.className='aviso';e.textContent=text;r.append(e);setTimeout(()=>e.remove(),4200)}
+  const hour=g=>{document.documentElement.dataset.hora=g||'0';EQ.Audio.ambient(g||0)};
+  const soundBtn=()=>{const on=EQ.Store.get().settings.sound||EQ.Store.get().settings.voice||EQ.Store.get().settings.music;return `<button class="ico" data-mute aria-label="${on?'Silenciar tudo':'Ligar o som'}">${icon(on?'sound':'mute')}</button>`};
+  const top=(left,mid)=>`<header class="topo">${left||'<span></span>'}<span class="topo-meio">${mid||''}</span><span class="topo-fim">${soundBtn()}<button class="ico" data-settings aria-label="Ajustes">${icon('gear')}</button></span></header>`;
+  /* Um ouvinte só para voltar, navegar, som e ajustes: as telas podem se redesenhar à vontade. */
+  app.addEventListener('click',e=>{
+    const g=e.target.closest('[data-go]'); if(g){EQ.Audio.tap();go(g.dataset.go);return}
+    if(e.target.closest('[data-settings]'))return EQ.Accessibility.settings();
+    if(e.target.closest('[data-mute]'))mute();
+  });
+  function mute(){
+    const s=EQ.Store.get().settings,on=s.sound||s.voice||s.music; let back=[true,true,false];
+    try{if(on)sessionStorage.setItem('eq-som',JSON.stringify([s.sound,s.voice,s.music]));else back=JSON.parse(sessionStorage.getItem('eq-som'))||back}catch(x){}
+    if(on)EQ.Audio.hush();
+    EQ.Store.update(d=>{[d.settings.sound,d.settings.voice,d.settings.music]=on?[false,false,false]:back});
+    EQ.Audio.refresh();soundIcon(true);
   }
-  function bindGlobal(){
-    app.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.nav)));
-    const audio=app.querySelector('[data-audio-toggle]');if(audio)audio.addEventListener('click',()=>{EQ.Accessibility.set('sound',!EQ.Store.get().settings.sound);render()});
-    app.querySelectorAll('button').forEach(b=>{if(!b.dataset.audioBound){b.dataset.audioBound='1';b.addEventListener('click',()=>EQ.Audio.click(),{once:true})}});
+  function soundIcon(focus){const b=app.querySelector('[data-mute]');if(!b)return;b.outerHTML=soundBtn();if(focus)app.querySelector('[data-mute]').focus({preventScroll:true})}
+
+  /* ---------- abertura ---------- */
+  function title(){
+    hour(0); const p=EQ.Store.activeProfile(), all=GRADES.every(g=>lights(g)===4);
+    app.innerHTML=`<div class="abertura">${top()}
+      <div class="maquete flutua"><img src="assets/arte/estacao.webp" width="1200" height="1000" alt="Maquete noturna: um radiotelescópio num morro, uma cabana acesa e Echo, uma esfera de luz, pairando no ar"></div>
+      <div class="letreiro"><canvas class="onda" aria-hidden="true"></canvas><p>English Quest</p><h1>The Lost Signal</h1>
+        <p class="chamada">${all?'O sinal está limpo. A noite inteira foi recuperada.':'Uma voz se perdeu no rádio. Use o seu inglês para trazê-la de volta.'}</p>
+        <div class="linha-botoes">${p?`<button class="btn" data-go="estacao/${p.grade}">Continuar<small>${esc(p.nickname)} · ${p.grade}º ano</small></button><button class="btn fio" data-who>Trocar jogador</button>`:'<button class="btn" data-who>Começar</button>'}</div>
+        <p class="rodape"><button class="texto" data-go="professor/turma">Área do professor</button>${!EQ.motion()&&EQ.Store.get().settings.motion==='auto'?'<button class="texto" data-motion>Ligar animações</button>':''}</p></div></div>`;
+    const w=EQ.Wave.mount(app.querySelector('.onda'),all?1:.5);
+    app.querySelector('[data-who]').addEventListener('click',who);
+    app.querySelector('[data-motion]')?.addEventListener('click',()=>{EQ.Accessibility.set('motion','on');render()});
+    leave=()=>w.destroy();
   }
-  function titleScreen(){
-    app.innerHTML=`<section class="title-screen"><div class="title-card reveal"><span class="eyebrow">A signal needs your class</span><div class="signal-hero" aria-hidden="true"><div class="ring"></div><div class="ring two"></div><div class="core"><span class="eye"></span></div></div><h1 class="glitch-title">English Quest:<br><span style="color:var(--accent)">The Lost Signal</span></h1><p class="subtitle">Learn English. Decode the mystery. Restore the signal.</p><div class="cta-row"><button class="btn" data-nav="mode">Iniciar transmissão</button><button class="btn secondary" data-nav="credits">Conhecer o projeto</button></div><p class="muted tiny" style="margin-top:18px">6º ao 9º ano · 2º trimestre · individual, equipes ou projetor</p></div></section>`;bindGlobal();
+  function who(){
+    const list=EQ.Store.get().profiles; EQ.Audio.tap();
+    EQ.Dialog.open({title:list.length?'Quem está jogando?':'Como podemos chamar você?',html:`
+      ${list.length?`<div class="jogadores">${list.map(p=>`<button data-p="${esc(p.id)}"><b>${esc(p.nickname)}</b><span>${p.grade}º ano</span></button>`).join('')}</div>`:''}
+      <form class="campos"><label class="campo">${list.length?'Novo jogador':'Apelido'}<input type="text" name="n" maxlength="24" autocomplete="off" placeholder="Um apelido basta" required></label>
+      <fieldset class="seg"><legend>Ano</legend>${GRADES.map((g,i)=>`<label><input type="radio" name="g" value="${g}" ${i?'':'checked'}><span>${g}º</span></label>`).join('')}</fieldset>
+      <button class="btn escuro">Entrar</button></form><p class="nota">Fica salvo só neste aparelho.</p>`,
+      mount(d,close){
+        const enter=p=>{close();go('estacao/'+p.grade)};
+        d.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{const p=list.find(x=>x.id===b.dataset.p);EQ.Store.update(s=>{s.activeProfileId=p.id});enter(p)}));
+        d.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);if(String(f.get('n')).trim())enter(EQ.Store.enter(f.get('n'),f.get('g')))});
+        if(!list.length)d.querySelector('input').focus();
+      }});
   }
-  function modeScreen(){
-    const content=`<div class="section-head"><div><span class="kicker">Selecione o acesso</span><h2>Como a turma vai jogar?</h2><p class="muted">A mesma aventura se adapta ao dispositivo e à dinâmica da aula.</p></div></div><div class="grid three">
-      <button class="mode-card" data-nav="student-entry"><span class="mode-icon">◉</span><h3>Estudante</h3><p class="muted">Entrar por código, continuar progresso e explorar as missões.</p><span class="badge">Individual ou grupo</span></button>
-      <button class="mode-card" data-nav="teacher/overview"><span class="mode-icon">▧</span><h3>Professor</h3><p class="muted">Gerenciar turma, lançar atividades, revisar dados e criar conteúdo.</p><span class="badge">Controle local</span></button>
-      <button class="mode-card" data-mode-projector><span class="mode-icon">▣</span><h3>Projetor</h3><p class="muted">Interface ampliada para votação, resposta oral e colaboração coletiva.</p><span class="badge">Uma tela para todos</span></button>
-    </div>`;app.innerHTML=shell(content,{back:'title'});bindGlobal();app.querySelector('[data-mode-projector]').addEventListener('click',()=>{EQ.Accessibility.set('projector',true);navigate('worlds')});
+
+  /* ---------- estação: um distrito por vez ---------- */
+  function stationScreen(g){
+    g=GRADES.includes(+g)?+g:EQ.Store.activeProfile()?.grade||6;
+    if(station&&app.contains(station.el)){station.tune(g);return}
+    app.innerHTML=`<div class="estacao">${top(`<button class="ico" data-go="" aria-label="Voltar à abertura">${icon('back')}</button>`)}
+      <div class="palco"><div class="maquete flutua"></div></div><section class="ficha-distrito" aria-live="polite"></section>
+      <nav class="sintonia" aria-label="Escolher o ano"><div class="regua" aria-hidden="true"></div><i class="agulha" aria-hidden="true"></i>${GRADES.map(x=>`<button data-g="${x}"><b>${x}º ano</b><span>${K.grades[x].name}</span></button>`).join('')}</nav></div>`;
+    const el=app.firstElementChild,stage=el.querySelector('.maquete'),card=el.querySelector('.ficha-distrito');
+    station={el,g:0,tune(n){
+      const first=!this.g,dir=Math.sign(n-this.g); if(this.g===n&&!first)return; this.g=n; hour(n); if(!first)EQ.Audio.tune();
+      const d=K.grades[n],lit=lights(n),img=new Image(); img.width=1200;img.height=1000;img.alt=`Maquete de ${d.name}, com ${lit} de 4 partes acesas`;img.src=art(n,lit);
+      const old=stage.querySelector('img:not(.sai)'); if(old){if(EQ.motion()){old.classList.add('sai');old.style.setProperty('--d',-dir);setTimeout(()=>old.remove(),520)}else old.remove()}
+      img.style.setProperty('--d',dir||0); img.className='chega'; stage.append(img);
+      el.querySelector('.agulha').style.setProperty('--p',n-6);
+      el.querySelectorAll('.sintonia button').forEach(b=>{if(+b.dataset.g===n)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});
+      const nx=nextOf(n),rev=(EQ.Store.activeProfile()?.review||[]).filter(id=>findQ(id)?.grade===n).length;
+      const row=(m,id,lock)=>`<li><button class="faixa ${bars(id)?'feita':''} ${id===nx?'proxima':''}" data-m="${id}" ${lock?'aria-disabled="true"':''}><i class="lampada" aria-hidden="true"></i><span><b lang="en">${esc(m.title)}</b><small>${lock?'Abre depois das três primeiras':esc(m.theme)}</small></span>${lock?icon('lock'):bars(id)?EQ.bars(bars(id)):id===nx?icon('play'):''}</button></li>`;
+      card.innerHTML=`<p class="hora">${d.hour}</p><h1 lang="en">${d.name}</h1><p class="descricao">${esc(d.description)}</p>
+        <ol class="faixas">${ORDER[n].map(id=>row(mission(id),id)).join('')}${row(C.bosses[n],'boss-'+n,restored(n)<3)}</ol>
+        <p class="extras">${rev?`<button class="texto" data-go="revisao/${n}">Rever ${rev} ${rev>1?'questões':'questão'}</button>`:''}<button class="texto" data-go="treino/${n}">Treino livre</button></p>`;
+      card.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{if(b.getAttribute('aria-disabled')){EQ.Audio.bad();toast('Recupere as três primeiras transmissões para abrir a final.');return}EQ.Audio.tap();go('missao/'+b.dataset.m)}));
+      if(EQ.motion()){card.classList.remove('entra');void card.offsetWidth;card.classList.add('entra')}
+    }};
+    const pick=n=>{if(GRADES.includes(n))go('estacao/'+n)};
+    el.querySelectorAll('.sintonia button').forEach(b=>b.addEventListener('click',()=>pick(+b.dataset.g)));
+    const key=e=>{if(document.querySelector('dialog[open]')||/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;if(e.key==='ArrowRight')pick(station.g+1);if(e.key==='ArrowLeft')pick(station.g-1)};
+    let x0=null; stage.addEventListener('pointerdown',e=>{x0=e.clientX});stage.addEventListener('pointerup',e=>{if(x0!=null&&Math.abs(e.clientX-x0)>50)pick(station.g+(e.clientX<x0?1:-1));x0=null});
+    document.addEventListener('keydown',key); leave=()=>{document.removeEventListener('keydown',key);station=null};
+    station.tune(g);
   }
-  function studentEntry(){
-    const cls=EQ.Store.activeClass();const content=`<div class="section-head"><div><span class="kicker">Student entry</span><h2>Entre na transmissão</h2><p class="muted">Use apenas um apelido ou número. Nenhum e-mail ou nome completo é necessário.</p></div></div><form id="student-form" class="card form-grid">
-      <div class="field"><label for="class-code">Código da turma</label><input id="class-code" name="code" value="${esc(cls.code)}" required autocomplete="off"></div>
-      <div class="field"><label for="student-nickname">Apelido</label><input id="student-nickname" name="nickname" value="${esc(EQ.Store.activeProfile()?.nickname||'Explorer')}" required autocomplete="nickname"></div>
-      <div class="field"><label for="student-grade">Ano</label><select id="student-grade" name="grade"><option value="6">6º ano</option><option value="7">7º ano</option><option value="8">8º ano</option><option value="9">9º ano</option></select></div>
-      <div class="field"><label for="student-support">Nível de suporte</label><select id="student-support" name="support"><option value="0">Padrão</option><option value="1">Suporte 1</option><option value="2">Suporte 2</option><option value="3">Suporte 3</option></select></div><div class="field"><label for="play-mode">Modo de sala</label><select id="play-mode" name="playMode"><option value="individual">Individual</option><option value="team">Equipe</option><option value="projector">Projetor</option></select></div>
-      <div class="field full"><button class="btn" type="submit">Conectar ao sinal</button></div></form>`;
-    app.innerHTML=shell(content,{back:'mode'});bindGlobal();app.querySelector('#student-form').addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(e.currentTarget),code=String(fd.get('code')).trim().toUpperCase(),found=EQ.Store.get().classes.find(c=>c.code.toUpperCase()===code);if(!found){toast('Código não encontrado neste dispositivo. Use ECHO-26 para a turma demo.');return}const grade=Number(fd.get('grade')),nickname=String(fd.get('nickname')).trim(),support=Number(fd.get('support'));EQ.Store.update(d=>{let p=d.profiles.find(x=>x.nickname.toLowerCase()===nickname.toLowerCase()&&x.classId===found.id);if(!p){p={id:'p-'+Date.now(),nickname,classId:found.id,grade,avatar:'◉',xp:0,energy:0,completed:[],badges:[],supportLevel:support};d.profiles.push(p)}p.grade=grade;p.supportLevel=support;d.activeProfileId=p.id;d.activeClassId=found.id;d.settings.supportLevel=support;d.settings.playMode=String(fd.get('playMode')||'individual');d.settings.projector=d.settings.playMode==='projector'},true);navigate('worlds')});
+  const findQ=id=>{for(const m of [...C.missions,...Object.values(C.bosses)]){const q=m.questions.find(x=>x.id===id);if(q)return Object.assign({grade:m.grade},q)}return null};
+
+  /* ---------- missão: história, questões e resultado ---------- */
+  function missionScreen(id){
+    const m=mission(id); if(!m)return go('estacao/'+(EQ.Store.activeProfile()?.grade||6));
+    const boss=String(id).startsWith('boss-'); if(boss&&restored(m.grade)<3)return go('estacao/'+m.grade);
+    hour(m.grade); let i=0,dead=false,runner=null; const lit=lights(m.grade), code=boss?m.grade:m.id;
+    app.innerHTML=`<div class="historia">${top(`<button class="ico" data-go="estacao/${m.grade}" aria-label="Voltar ao mapa">${icon('back')}</button>`,`<b lang="en">${esc(m.title)}</b><small>${esc(m.theme)}</small>`)}
+      <div class="maquete flutua"><img src="${art(m.grade,lit)}" width="1200" height="1000" alt=""></div>
+      <div class="dialogo"><img class="retrato" alt="" width="560" height="600"><div class="papel fala"><p class="quem"></p><p class="dito" lang="en" aria-live="polite"></p><p class="traducao" lang="pt-BR"></p>
+        <div class="fala-pe"><button class="mini" data-hear>${icon('sound')}Ouvir</button><button class="mini" data-pt>${icon('talk')}Traduzir</button><span class="passos-fala" aria-hidden="true">${m.story.map(()=>'<i></i>').join('')}</span><button class="btn escuro" data-next></button></div></div></div></div>`;
+    const $=s=>app.querySelector(s); let pt=EQ.Store.get().settings.translate;
+    const speak=()=>EQ.Audio.say(`h-${code}-${i}`,m.story[i].en);
+    const line=()=>{
+      const l=m.story[i],c=K.characters[l.who],r=$('.retrato'); r.src=`assets/arte/${c.art}.webp`; $('.dialogo').dataset.quem=c.art;
+      $('.quem').textContent=l.who; $('.dito').textContent=l.en; $('.fala .traducao').textContent=l.pt; $('.fala .traducao').hidden=!pt; $('[data-pt]').setAttribute('aria-pressed',String(pt));
+      app.querySelectorAll('.passos-fala i').forEach((e,n)=>e.classList.toggle('on',n<=i)); $('[data-next]').textContent=i<m.story.length-1?'Continuar':boss?'Enfrentar':'Começar';
+      if(EQ.motion())[r,$('.dito')].forEach(e=>{e.classList.remove('entra');void e.offsetWidth;e.classList.add('entra')});
+      if(EQ.Store.get().settings.voice)speak();
+    };
+    const next=()=>{EQ.Audio.tap();if(++i<m.story.length)line();else play()};
+    $('[data-next]').addEventListener('click',next);$('[data-hear]').addEventListener('click',speak);$('[data-pt]').addEventListener('click',()=>{pt=!pt;$('.fala .traducao').hidden=!pt;$('[data-pt]').setAttribute('aria-pressed',String(pt))});
+    if(lit<4)new Image().src=art(m.grade,lit+1); m.story.forEach(l=>{new Image().src=`assets/arte/${K.characters[l.who].art}.webp`}); line(); $('[data-next]').focus({preventScroll:true});
+    function play(){
+      EQ.Audio.hush();app.innerHTML='';
+      runner=new EQ.Minigames.Runner(app,{questions:m.questions,guide:K.grades[m.grade].guide,message:m.message,art:art(m.grade,lit),meta:{mode:boss?'boss':'mission',missionId:id,grade:m.grade,label:m.title},
+        onExit:()=>go('estacao/'+m.grade),onDone:s=>{runner=null;if(!dead)result(s)}});
+    }
+    function result(s){
+      const pct=100*s.first/s.total,pass=!boss||pct>=60,before=lights(m.grade),had=bars(id),got=EQ.Store.barsFor(pct);
+      if(pass)EQ.Store.update(()=>{const p=EQ.Store.activeProfile();if(p)p.bars[id]=Math.max(had,got)});
+      const after=lights(m.grade),nx=nextOf(m.grade),words=m.message.split(' ');
+      app.innerHTML=`<div class="fim ${boss?'final':''}">${top(`<button class="ico" data-go="estacao/${m.grade}" aria-label="Voltar ao mapa">${icon('back')}</button>`)}
+        <div class="maquete"><img src="${art(m.grade,before)}" width="1200" height="1000" alt="">${after!==before?`<img class="acende" src="${art(m.grade,after)}" width="1200" height="1000" alt="Uma parte da maquete se acende">`:''}</div>
+        <section class="fim-texto">${pass?`${boss?`<ol class="recados" lang="en">${ORDER[m.grade].map(x=>`<li>${esc(mission(x).message)}</li>`).join('')}</ol>`:''}<p class="recebida" lang="en" aria-label="${esc(m.message)}">${words.map(w=>`<span aria-hidden="true">${esc(w)}</span>`).join(' ')}</p><p class="recebida-pt">${esc(m.messagePt)}</p>`:`<h1>O sinal escapou por pouco.</h1><p class="recebida-pt">A transmissão final precisa de 4 acertos de primeira em 6. Reveja as pistas e tente de novo.</p>`}
+          <p class="placar">${EQ.bars(got)}<span><b>${s.first} de ${s.total}</b> de primeira</span></p>
+          ${boss&&pass?'':`<fieldset class="seg sentir"><legend>Como você se sente com este assunto?</legend>${[['pouco','Preciso praticar'],['quase','Quase lá'],['bem','Já sei bem']].map(([v,t])=>`<label><input type="radio" name="self" value="${v}"><span>${t}</span></label>`).join('')}</fieldset>`}
+          <div class="linha-botoes">${!pass?`<button class="btn" data-again>Tentar de novo</button>`:nx?`<button class="btn" data-go="missao/${nx}">${nx.startsWith('boss')?'Transmissão final':'Próxima transmissão'}</button>`:`<button class="btn" data-go="estacao/${m.grade}">Ver o distrito aceso</button>`}<button class="btn fio" data-write>Escrever uma frase</button></div></section></div>`;
+      app.querySelector('[data-again]')?.addEventListener('click',()=>{i=0;play()});
+      app.querySelectorAll('[name=self]').forEach(r=>r.addEventListener('change',()=>{EQ.Audio.tap();EQ.Store.patchSession(s.sessionId,{self:r.value})}));
+      app.querySelector('[data-write]').addEventListener('click',()=>EQ.Dialog.open({title:'Escreva uma frase em inglês',html:`<form class="campos"><label class="campo">Use algo desta missão: ${esc(m.theme)}.<textarea rows="4" maxlength="600" lang="en" required></textarea></label><button class="btn escuro">Enviar para o professor</button></form><p class="nota">O professor lê na área dele, neste mesmo aparelho.</p>`,mount(d,close){d.querySelector('textarea').focus();d.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const t=d.querySelector('textarea').value.trim();if(!t)return;EQ.Store.patchSession(s.sessionId,{text:t});close();toast('Frase guardada.')})}}));
+      if(pass){
+        const sp=[...app.querySelectorAll('.recebida span')];
+        if(EQ.motion())sp.forEach((e,n)=>setTimeout(()=>{if(!dead&&e.isConnected){e.classList.add('lida');EQ.Audio.tick()}},900+n*210)); else sp.forEach(e=>e.classList.add('lida'));
+        setTimeout(()=>{if(!dead)EQ.Audio.light()},250); if(EQ.Store.get().settings.voice)setTimeout(()=>{if(!dead&&app.querySelector('.recebida'))readAll(boss?[...ORDER[m.grade],m.grade]:[code])},1500);
+      }
+      app.querySelector('.fim .btn').focus({preventScroll:true});scrollTo(0,0);
+    }
+    /** Lê as mensagens recuperadas, uma depois da outra (na final, as quatro). */
+    async function readAll(ids){for(const x of ids){if(dead||!app.querySelector('.recebida'))return;const t=x===m.grade?m.message:mission(x)?.message||m.message;if(!await EQ.Audio.say('m-'+x,t))return;await new Promise(r=>setTimeout(r,450))}}
+    leave=()=>{dead=true;if(runner)runner.finish(false);EQ.Audio.hush()};
   }
-  function worlds(){
-    const p=EQ.Store.activeProfile(),content=`<div class="section-head"><div><span class="kicker">Signal map</span><h2>Quatro distritos.<br>Uma única mensagem.</h2><p class="muted">Cada mundo trabalha o conteúdo do 2º trimestre em uma aventura conectada.</p></div><button class="btn secondary" data-nav="progress">Ver progresso</button></div><div class="grid four">${Object.entries(EQ.CURRICULUM.grades).map(([g,w])=>{const ms=EQ.CONTENT.missions.filter(m=>m.grade==g),done=ms.filter(m=>p?.completed.includes(m.id)).length;return `<button class="world-card" data-grade="${g}" style="--world:${w.colors.world};--world-soft:${w.colors.soft}"><span class="grade">${g}</span><span class="world-icon">${w.icon}</span><span class="kicker">${g}º ano</span><h3>${w.name}</h3><p class="muted">${w.description}</p><div class="progress-track"><div class="progress-fill" style="width:${done/3*100}%"></div></div><p class="tiny muted">${done}/3 missões restauradas</p></button>`}).join('')}</div><br><section class="card"><span class="kicker">Objetivo coletivo</span><h3>Restaurar 1.000 unidades de energia do sinal</h3><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100,(EQ.Store.get().unlocks.classEnergy||0)/10)}%"></div></div><p class="muted tiny">${EQ.Store.get().unlocks.classEnergy||0} / 1.000 unidades</p></section>`;
-    app.innerHTML=shell(content,{back:'mode'});bindGlobal();app.querySelectorAll('[data-grade]').forEach(b=>b.addEventListener('click',()=>navigate('missions/'+b.dataset.grade)));
+
+  /* ---------- treino livre, revisão e desafio da turma ---------- */
+  function run(o){
+    hour(o.grade); app.innerHTML=''; let r=new EQ.Minigames.Runner(app,{questions:o.questions,guide:K.grades[o.grade].guide,art:art(o.grade,lights(o.grade)),teams:o.teams,meta:{mode:o.mode,grade:o.grade,label:o.label},onExit:()=>go(o.back),onDone:s=>{r=null;simple(o,s)}});
+    leave=()=>{if(r)r.finish(false);EQ.Audio.hush()};
   }
-  function missions(grade){
-    grade=Number(grade);setWorld(grade);const w=EQ.CURRICULUM.grades[grade],p=EQ.Store.activeProfile(),ms=EQ.CONTENT.missions.filter(m=>m.grade===grade),allDone=ms.every(m=>p?.completed.includes(m.id)),boss=EQ.CONTENT.bosses[grade];
-    const content=`<div class="section-head"><div><span class="kicker">${grade}º ano · ${w.name}</span><h2>${w.chapter}</h2><p class="muted">${w.description}</p></div><div class="cta-row"><span class="badge">${w.topics.length} conteúdos conectados</span><button class="btn secondary small" data-freeplay="${grade}">Free Play</button></div></div><div class="grid three">${ms.map((m,i)=>`<button class="mission-card ${p?.completed.includes(m.id)?'done':''}" data-mission="${m.id}"><span class="mission-number">MISSION 0${i+1}</span><h3>${m.title}</h3><p>${m.description}</p><div class="tag-row">${m.objectives.slice(0,3).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div></button>`).join('')}</div><br><button class="mission-card ${allDone?'':'locked'}" data-boss="${grade}" ${allDone?'':'aria-disabled="true"'}><span class="mission-number">CLASS BOSS</span><h3>${boss.title}</h3><p>${boss.description}</p><span class="badge">${allDone?'Disponível':'Conclua as três missões'}</span></button>`;
-    app.innerHTML=shell(content,{back:'worlds'});bindGlobal();app.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click',()=>{runtime.storyIndex=0;navigate('story/'+b.dataset.mission)}));const free=app.querySelector('[data-freeplay]');if(free)free.addEventListener('click',()=>navigate('freeplay/'+grade));app.querySelector('[data-boss]').addEventListener('click',e=>{if(!allDone){toast('O Class Boss é desbloqueado após as três missões.');return}navigate('boss/'+grade)});
+  function simple(o,s){
+    const t=s.teams.slice().sort((a,b)=>b.points-a.points),draw=t.length>1&&t[0].points===t[1].points; EQ.Audio.light();
+    app.innerHTML=`<div class="fim simples">${top()}<section class="fim-texto"><h1>${t.length?draw?'Empate!':`${esc(t[0].name)} venceu!`:s.first===s.total?'Sinal perfeito.':'Treino concluído.'}</h1>
+      ${t.length?`<ol class="podio">${t.map(x=>`<li style="--time:${x.color}"><b>${esc(x.name)}</b><span>${x.points}</span></li>`).join('')}</ol>`:`<p class="placar">${EQ.bars(EQ.Store.barsFor(100*s.first/s.total))}<span><b>${s.first} de ${s.total}</b> de primeira</span></p>`}
+      <div class="linha-botoes"><button class="btn" data-again>Jogar de novo</button><button class="btn fio" data-go="${o.back}">Voltar</button></div></section></div>`;
+    app.querySelector('[data-again]').addEventListener('click',()=>{if(o.mode==='review')go(o.back);else run(Object.assign({},o,{questions:EQ.Minigames.shuffle(o.questions)}))}); if(o.mode==='review')app.querySelector('[data-again]').remove();
+    app.querySelector('.fim .btn').focus({preventScroll:true});
   }
-  function findMission(id){return EQ.CONTENT.missions.find(m=>m.id===id)}
-  function story(id){
-    const m=findMission(id);if(!m){navigate('worlds');return}setWorld(m.grade);runtime.currentMission=m;const scene=m.story[runtime.storyIndex]||m.story[0],char=EQ.CONTENT.characters[scene.speaker]||{icon:'◉'};
-    const content=`<div class="story-layout"><section class="scene"><div class="scene-art"></div><div class="dialogue-box"><span class="speaker">${char.icon} ${esc(scene.speaker)}</span><p class="dialogue" lang="en">${esc(scene.text)}</p><div class="cta-row"><button class="btn secondary" data-speak-story>▶ Listen</button><button class="btn" data-next-story>${runtime.storyIndex<m.story.length-1?'Continue':'Start mission'}</button></div></div></section><aside class="card"><span class="kicker">Mission briefing</span><h3>${esc(m.title)}</h3><p class="muted">${esc(m.description)}</p><ul class="objective-list">${m.objectives.map(o=>`<li>${esc(o)}</li>`).join('')}</ul><div class="support-banner"><span>◇</span><div><strong>15–25 minutos</strong><div class="tiny">Exploração, prática, decisão e exit ticket.</div></div></div></aside></div>`;
-    app.innerHTML=shell(content,{back:'missions/'+m.grade,wide:true});bindGlobal();app.querySelector('[data-speak-story]').addEventListener('click',()=>EQ.Audio.speak(scene.text,false));app.querySelector('[data-next-story]').addEventListener('click',()=>{if(runtime.storyIndex<m.story.length-1){runtime.storyIndex++;story(id)}else navigate('play/'+id)});
-  }
-  function playMission(id){
-    const m=findMission(id);if(!m){navigate('worlds');return}setWorld(m.grade);runtime.currentMission=m;app.innerHTML=shell('<div id="runner-root"></div>',{back:'missions/'+m.grade,wide:true});bindGlobal();
-    new EQ.Minigames.Runner(document.getElementById('runner-root'),{questions:m.questions,meta:{mode:'mission',missionId:m.id,grade:m.grade,label:m.title},onComplete:(summary,session)=>{runtime.lastSummary=summary;runtime.lastSession=session;navigate('decision/'+m.id)}});
-  }
-  function decision(id){
-    const m=findMission(id);if(!m)return;setWorld(m.grade);const options=[['Share the clue','Compartilhe a pista com todas as equipes.'],['Follow Glitch','Siga Glitch por uma rota instável, mas criativa.'],['Restore a memory','Use a energia recuperada para restaurar uma memória de Echo.']];
-    const content=`<div class="section-head"><div><span class="kicker">Team decision</span><h2>The signal is waiting.</h2><p class="muted">Discuta com o grupo e vote. Não existe uma única escolha correta.</p></div></div><div class="grid three">${options.map((o,i)=>`<button class="mode-card" data-decision="${i}"><span class="mode-icon">${['◇','⌁','◉'][i]}</span><h3>${o[0]}</h3><p class="muted">${o[1]}</p></button>`).join('')}</div>`;app.innerHTML=shell(content,{back:'missions/'+m.grade});bindGlobal();app.querySelectorAll('[data-decision]').forEach(b=>b.addEventListener('click',()=>{runtime.decision=options[Number(b.dataset.decision)][0];EQ.Store.update(d=>d.unlocks.classEnergy=(d.unlocks.classEnergy||0)+25,true);navigate('exit/'+id)}));
-  }
-  function exitTicket(id){
-    const m=findMission(id);if(!m)return;setWorld(m.grade);const content=`<div class="section-head"><div><span class="kicker">Exit ticket</span><h2>Antes de fechar o sinal…</h2><p class="muted">Três respostas rápidas: compreensão, aplicação e autoavaliação.</p></div></div><form id="exit-form" class="card form-grid"><div class="field full"><label for="exit-reflection">${m.exitTicket[0].prompt}</label><textarea id="exit-reflection" name="reflection" required></textarea></div><div class="field full"><label for="exit-application">${m.exitTicket[1].prompt}</label><textarea id="exit-application" name="application" required></textarea></div><div class="field full"><label for="exit-self">${m.exitTicket[2].prompt}</label><select id="exit-self" name="self">${m.exitTicket[2].options.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div><div class="field full"><button class="btn" type="submit">Finalizar missão</button></div></form>`;app.innerHTML=shell(content,{back:'decision/'+id});bindGlobal();app.querySelector('#exit-form').addEventListener('submit',e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.currentTarget));EQ.Store.update(d=>{const s=d.sessions.find(x=>x.id===runtime.lastSession?.id);if(s){s.exitTicket=values;s.teamDecision=runtime.decision}},true);navigate('results/'+id)});
-  }
-  function results(id){
-    const m=findMission(id),s=runtime.lastSummary||{accuracy:0,score:0,correct:0,total:0,durationSeconds:0};if(!m)return;setWorld(m.grade);const content=`<div class="section-head"><div><span class="kicker">Mission complete</span><h2>Signal fragment restored.</h2><p class="muted">${esc(m.title)} agora faz parte da memória de Echo.</p></div></div><div class="grid four"><div class="metric"><strong>${s.accuracy}%</strong><span>Precisão</span></div><div class="metric"><strong>${s.correct}/${s.total}</strong><span>Desafios concluídos</span></div><div class="metric"><strong>${s.score}</strong><span>Energia pessoal</span></div><div class="metric"><strong>${Math.ceil(s.durationSeconds/60)} min</strong><span>Tempo</span></div></div><br><div class="grid two"><section class="card"><span class="kicker">Evidence of learning</span><h3>${esc(EQ.CURRICULUM.grades[m.grade].skills[0].objective)}</h3><p class="muted">${esc(EQ.CURRICULUM.grades[m.grade].skills[0].evidence)}</p><span class="badge">${teacherStatus(s.accuracy)}</span></section><section class="card"><span class="kicker">Next step</span><h3>${s.accuracy<70?'Review mission recommended':'New route unlocked'}</h3><p class="muted">${s.accuracy<70?'Refaça a missão com pistas e tradução ativadas, sem perder o progresso atual.':'Continue para a próxima missão ou explore o modo livre.'}</p></section></div><br><div class="cta-row"><button class="btn" data-nav="missions/${m.grade}">Voltar ao mapa</button><button class="btn secondary" data-replay>Jogar novamente</button></div>`;app.innerHTML=shell(content,{back:'missions/'+m.grade});bindGlobal();app.querySelector('[data-replay]').addEventListener('click',()=>navigate('play/'+id));
-  }
-  function teacherStatus(v){let out=EQ.CURRICULUM.statusLabels[0].label;EQ.CURRICULUM.statusLabels.forEach(x=>{if(v>=x.min)out=x.label});return out}
-  function boss(grade){
-    grade=Number(grade);setWorld(grade);const b=EQ.CONTENT.bosses[grade],ids=b.questionIds,all=EQ.CONTENT.missions.flatMap(m=>m.questions),questions=ids.map(id=>all.find(q=>q.id===id)).filter(Boolean);app.innerHTML=shell(`<div class="section-head"><div><span class="kicker">Class Boss · ${grade}º ano</span><h2>${esc(b.title)}</h2><p class="muted">${esc(b.description)}</p></div></div><div id="runner-root"></div>`,{back:'missions/'+grade,wide:true});bindGlobal();new EQ.Minigames.Runner(document.getElementById('runner-root'),{questions,meta:{mode:'boss',grade,label:b.title},onComplete:(summary,session)=>{runtime.lastSummary=summary;runtime.lastSession=session;showBossResult(grade,b,summary)}});
-  }
-  function showBossResult(grade,b,s){app.innerHTML=shell(`<div class="section-head"><div><span class="kicker">Boss cleared</span><h2>${s.accuracy>=75?'District restored.':'The signal survived.'}</h2><p class="muted">${s.accuracy>=75?'A nova parte da mensagem de Echo foi desbloqueada.':'A turma pode tentar novamente com mais pistas, sem perder pontos.'}</p></div></div><section class="card"><h3>${esc(b.title)}</h3><div class="grid three"><div class="metric"><strong>${s.accuracy}%</strong><span>Precisão coletiva</span></div><div class="metric"><strong>${s.score}</strong><span>Energia</span></div><div class="metric"><strong>${s.attempts}</strong><span>Tentativas</span></div></div></section><br><button class="btn" data-nav="missions/${grade}">Continuar</button>`,{back:'missions/'+grade});bindGlobal()}
-  function progress(){
-    const p=EQ.Store.activeProfile(),sessions=EQ.Store.get().sessions.filter(s=>s.profileId===p?.id&&s.endedAt),byGrade=[6,7,8,9].map(g=>({g,done:EQ.CONTENT.missions.filter(m=>m.grade===g&&p?.completed.includes(m.id)).length}));const content=`<div class="section-head"><div><span class="kicker">Student progress</span><h2>${esc(p?.nickname||'Explorer')}</h2><p class="muted">Progresso privado neste dispositivo. Sem ranking individual público.</p></div><span class="badge">${p?.xp||0} XP</span></div><div class="grid four">${byGrade.map(x=>`<div class="metric"><strong>${x.done}/3</strong><span>${x.g}º ano</span></div>`).join('')}</div><br><div class="grid two"><section class="card"><span class="kicker">Cosmetics</span><h3>Signal Scout</h3><p class="muted">Avatares, molduras e companheiros são recompensas visuais sem dinheiro real.</p><div class="tag-row"><span class="tag">◉ Echo Orb</span><span class="tag">◇ Scout Frame</span><span class="tag">⌁ Glitch Trail</span></div></section><section class="card"><span class="kicker">Recent activity</span><h3>${sessions.length} sessões concluídas</h3><p class="muted">Energia acumulada: ${p?.energy||0}</p><button class="btn secondary" data-nav="worlds">Continuar aventura</button></section></div>`;app.innerHTML=shell(content,{back:'worlds'});bindGlobal();
-  }
-  function teacher(section){
-    section=section||'overview';const labels={overview:'Visão geral',classes:'Turma e equipes',quick:'Desafio rápido',editor:'Editor de conteúdo',reports:'Relatórios',backup:'Backup',accessibility:'Acessibilidade'};let body='';if(section==='overview')body=EQ.Teacher.overviewHTML();if(section==='classes')body=EQ.Teacher.classesHTML();if(section==='quick')body=EQ.Teacher.quickHTML();if(section==='editor')body=EQ.Teacher.editorHTML();if(section==='reports')body=EQ.Teacher.reportsHTML();if(section==='backup')body=EQ.Teacher.backupHTML();if(section==='accessibility')body=`<div class="section-head"><div><span class="kicker">Accessibility</span><h2>Ajustes da experiência</h2><p class="muted">Acessibilidade faz parte da arquitetura principal e vale para a mesma história.</p></div></div>${EQ.Accessibility.settingsHTML()}`;
-    const content=`<div class="dashboard"><aside class="sidebar">${Object.entries(labels).map(([k,v])=>`<button class="${section===k?'active':''}" data-teacher-nav="${k}">${v}</button>`).join('')}<button data-nav="worlds">Abrir mapa</button></aside><section>${body}</section></div>`;app.innerHTML=shell(content,{back:'mode',wide:true});bindGlobal();app.querySelectorAll('[data-teacher-nav]').forEach(b=>b.addEventListener('click',()=>navigate('teacher/'+b.dataset.teacherNav)));EQ.Teacher.bind(app,navigate);if(section==='accessibility')EQ.Accessibility.bind(app);
-  }
-  function accessibility(){const content=`<div class="section-head"><div><span class="kicker">Support Mode</span><h2>Acessibilidade e áudio</h2><p class="muted">Ajustes persistentes para leitura, som, movimento, toque e apoio pedagógico.</p></div></div>${EQ.Accessibility.settingsHTML()}`;app.innerHTML=shell(content,{back:'worlds'});bindGlobal();EQ.Accessibility.bind(app)}
-  function credits(){
-    const chars=Object.entries(EQ.CONTENT.characters);const content=`<div class="section-head"><div><span class="kicker">About the signal</span><h2>Uma aventura de inglês para a sala real.</h2><p class="muted">Narrativa, colaboração, acessibilidade e relatórios locais em HTML, CSS e JavaScript puro.</p></div></div><div class="grid two"><section class="card"><h3>Princípios curriculares</h3><ul class="objective-list"><li>Inglês como língua franca e comunicação significativa.</li><li>Listening, speaking, reading, writing e consciência intercultural.</li><li>Gramática sempre ligada a decisões, histórias e tarefas práticas.</li><li>Códigos BNCC/CRMG não são inventados: a associação deve ser conferida nos documentos oficiais adotados pela escola.</li></ul></section><section class="card"><h3>Privacidade e funcionamento</h3><ul class="objective-list"><li>Sem nome completo, e-mail, telefone, foto ou localização.</li><li>Dados ficam no dispositivo até exportação explícita.</li><li>Funciona offline, por caminhos relativos e sem servidor obrigatório.</li><li>Compatível com mouse, teclado e toque.</li></ul></section></div><br><span class="kicker">Characters</span><div class="grid three">${chars.map(([n,c])=>`<div class="card flat"><span style="font-size:2.4rem;color:${c.color}">${c.icon}</span><h3>${n}</h3><p class="muted">${c.role}</p></div>`).join('')}</div><br><button class="btn" data-nav="title">Voltar ao início</button>`;app.innerHTML=shell(content,{back:'title'});bindGlobal();
-  }
-  function startQuickChallenge(grade,questions){if(!questions.length){toast('Nenhuma questão combina com esses filtros.');return}runtime.quickQuestions=questions;runtime.quickGrade=grade;runtime.challengeMode='quick';runtime.challengeBack='teacher/quick';runtime.challengeLabel='Quick Challenge';navigate('quick-play')}
-  function startReviewChallenge(grade,questions){if(!questions.length){toast('Nenhum erro disponível para revisão.');return}runtime.quickQuestions=questions;runtime.quickGrade=grade;runtime.challengeMode='review';runtime.challengeBack='teacher/overview';runtime.challengeLabel='Review Mission';navigate('quick-play')}
-  function quickPlay(){const qs=runtime.quickQuestions;if(!qs){navigate(runtime.challengeBack||'teacher/quick');return}setWorld(runtime.quickGrade);app.innerHTML=shell('<div id="runner-root"></div>',{back:runtime.challengeBack,wide:true});bindGlobal();new EQ.Minigames.Runner(document.getElementById('runner-root'),{questions:qs,meta:{mode:runtime.challengeMode,grade:runtime.quickGrade,label:runtime.challengeLabel},onComplete:s=>{app.innerHTML=shell(`<div class="section-head"><div><span class="kicker">${runtime.challengeLabel} complete</span><h2>${s.accuracy}% de precisão</h2><p class="muted">${runtime.challengeMode==='review'?'Os conteúdos com maior dificuldade foram praticados novamente.':'A atividade foi registrada nos relatórios da turma.'}</p></div></div><button class="btn" data-nav="teacher/overview">Ver relatório</button>`,{back:'teacher/overview'});bindGlobal()}})}
-  function freePlay(grade){grade=Number(grade);setWorld(grade);const questions=EQ.Minigames.shuffle(EQ.CONTENT.missions.filter(m=>m.grade===grade).flatMap(m=>m.questions)).slice(0,7);app.innerHTML=shell('<div class="section-head"><div><span class="kicker">Free Play</span><h2>Treino sem pressão</h2><p class="muted">Esta sessão não entra nos relatórios formais nem altera a conclusão das missões.</p></div></div><div id="runner-root"></div>',{back:'missions/'+grade,wide:true});bindGlobal();new EQ.Minigames.Runner(document.getElementById('runner-root'),{questions,meta:{mode:'freeplay',grade,label:'Free Play'},onComplete:s=>{app.innerHTML=shell(`<div class="section-head"><div><span class="kicker">Free Play complete</span><h2>${s.accuracy}% de precisão</h2><p class="muted">Treino concluído sem impacto no relatório formal.</p></div></div><button class="btn" data-nav="missions/${grade}">Voltar às missões</button>`,{back:'missions/'+grade});bindGlobal()}})}
+  function practice(g){g=GRADES.includes(+g)?+g:6;const all=[...ORDER[g].map(mission),C.bosses[g]].flatMap(m=>m.questions);run({mode:'practice',grade:g,label:'Treino livre',back:'estacao/'+g,questions:EQ.Minigames.shuffle(all).slice(0,8)})}
+  function review(g){g=GRADES.includes(+g)?+g:6;const q=(EQ.Store.activeProfile()?.review||[]).map(findQ).filter(x=>x&&x.grade===g).slice(0,10);if(!q.length)return go('estacao/'+g);run({mode:'review',grade:g,label:'Revisão',back:'estacao/'+g,questions:EQ.Minigames.shuffle(q)})}
+  function startChallenge(o){challenge=Object.assign({mode:'challenge',label:'Desafio da turma',back:'professor/desafio'},o);go('desafio')}
+
+  /* ---------- rotas ---------- */
+  const OLD={title:'',mode:'',credits:'',accessibility:'','student-entry':'',worlds:'estacao',missions:'estacao',story:'missao',play:'missao',decision:'missao',exit:'missao',results:'missao',boss:'estacao',freeplay:'treino',progress:'estacao',teacher:'professor/turma','quick-play':'professor/desafio'};
   function render(){
-    EQ.Accessibility.apply();const parts=route().split('/'),head=parts[0];
+    if(leave){const f=leave,keep=station&&/^#\/estacao/.test(location.hash);if(!keep){leave=null;f()}}
+    const [head,arg]=location.hash.replace(/^#\/?/,'').split('/');
+    if(head in OLD&&head){const to=OLD[head]+(arg&&!OLD[head].includes('/')&&OLD[head]?'/'+arg:'');history.replaceState(null,'','#/'+to);return render()}
     try{
-      if(head==='title')titleScreen();else if(head==='mode')modeScreen();else if(head==='student-entry')studentEntry();else if(head==='worlds')worlds();else if(head==='missions')missions(parts[1]);else if(head==='story')story(parts[1]);else if(head==='play')playMission(parts[1]);else if(head==='decision')decision(parts[1]);else if(head==='exit')exitTicket(parts[1]);else if(head==='results')results(parts[1]);else if(head==='boss')boss(parts[1]);else if(head==='progress')progress();else if(head==='teacher')teacher(parts[1]);else if(head==='accessibility')accessibility();else if(head==='credits')credits();else if(head==='quick-play')quickPlay();else if(head==='freeplay')freePlay(parts[1]);else titleScreen();
-    }catch(err){console.error(err);app.innerHTML=`<div class="page"><section class="card"><h2>O sinal encontrou um erro.</h2><p class="muted">${esc(err.message)}</p><button class="btn" data-nav="title">Reiniciar navegação</button></section></div>`;bindGlobal()}
-    app.focus({preventScroll:true});
+      if(!head)title(); else if(!EQ.Store.activeProfile()&&/^(estacao|missao|treino|revisao)$/.test(head)){history.replaceState(null,'','#/');title();who()}
+      else if(head==='estacao')stationScreen(arg); else if(head==='missao')missionScreen(arg); else if(head==='treino')practice(arg); else if(head==='revisao')review(arg);
+      else if(head==='desafio')challenge?run(challenge):go('professor/desafio'); else if(head==='professor'){hour(0);leave=EQ.Teacher.screen(app,arg,{top,go})||null} else go('');
+    }catch(err){console.error(err);app.innerHTML=`<div class="fim simples"><section class="fim-texto"><h1>O sinal falhou nesta tela.</h1><p class="recebida-pt">${esc(err.message)}</p><div class="linha-botoes"><button class="btn" data-go="">Voltar ao início</button></div></section></div>`}
+    scrollTo(0,0);
   }
-  window.addEventListener('hashchange',render);window.addEventListener('DOMContentLoaded',()=>{EQ.Accessibility.apply();render()});
-  EQ.App={navigate,render,toast,startQuickChallenge,startReviewChallenge};
+  /** Depois de mudar os ajustes: só a abertura se redesenha; nas outras há jogo ou texto em andamento. */
+  function refresh(){if(/^#\/?$|^$/.test(location.hash))render();else soundIcon()}
+  addEventListener('hashchange',render);
+  EQ.App={go,toast,refresh,startChallenge,findQ,mission,ORDER,bars};
+  document.addEventListener('DOMContentLoaded',()=>{EQ.Accessibility.apply();render();const n=EQ.Store.takeNotice();if(n)toast(n)});
 })();

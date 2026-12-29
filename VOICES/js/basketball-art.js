@@ -141,11 +141,24 @@ window.VoicesModules.define('basketball-art', function () {
         this.athlete(c,s,p,p.x,p.y,64,(s.human&&p.id===0)||s.carrier===p.id);
       }
       this.ball(c,s.ball);
+      for(const line of s.talk?.list||[])this.speech(c,s,line);
       if(hud)this.scoreboard(c,s,480,5,622);
       if(hud&&(M.elapsedSince(s,'announcedAt')<2.65||s.status==='final')){
         c.save();c.textAlign='center';c.font='bold 17px system-ui';c.fillStyle='#fff0ce';
         c.fillText(s.last,480,529,660);c.restore();
       }
+    },
+    // A short call over the player who is speaking, coloured by team.
+    speech(c,s,line) {
+      const p=s.players[line.id],left=line.until-s.elapsed;
+      if(!p||left<=0)return;
+      c.save();c.globalAlpha=Math.min(1,left*4);
+      c.font='700 14px "VOICES Sans",system-ui';c.textAlign='center';c.textBaseline='middle';
+      const w=c.measureText(line.en).width+20,x=Math.max(82+w/2,Math.min(878-w/2,p.x)),y=Math.max(76,p.y-104);
+      c.fillStyle='#0b1f1dd9';c.beginPath();c.roundRect(x-w/2,y-13,w,26,13);
+      c.moveTo(p.x-6,y+12);c.lineTo(p.x+6,y+12);c.lineTo(p.x,y+20);c.fill();
+      c.strokeStyle=M.teams[p.team].color;c.lineWidth=2;c.beginPath();c.roundRect(x-w/2,y-13,w,26,13);c.stroke();
+      c.fillStyle='#fff6df';c.fillText(line.en,x,y+1);c.restore();
     },
     desk(c,x,y,size=64) {
       this.ellipse(c,x,y+1,size*.42,size*.08,'#222b275d');

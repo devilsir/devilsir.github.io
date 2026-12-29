@@ -7,12 +7,11 @@
     root.classList.toggle('large-text', !!settings.largeText);
     root.classList.toggle('dyslexia-friendly', !!settings.dyslexia);
     root.classList.toggle('projector-mode', !!window.LexiconStorage.state.teacher.projector);
+    root.classList.toggle('left-handed', !!settings.leftHanded);
+    root.classList.toggle('touch-controls-hidden', settings.touchControls === false);
     root.style.setProperty('--touch-opacity', String(settings.controlOpacity ?? .78));
-    const hideTouch = settings.touchControls === false;
-    root.classList.toggle('touch-controls-hidden', hideTouch);
-    document.body?.classList.toggle('left-handed', !!settings.leftHanded);
-    document.body?.classList.toggle('touch-controls-hidden', hideTouch);
   }
-  function supportsTouch() { return matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0; }
-  window.LexiconAccessibility = { apply, supportsTouch };
+  function coarsePointer() { return matchMedia('(pointer: coarse)').matches; }
+  function calm() { return !!window.LexiconStorage.state.settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  window.LexiconAccessibility = { apply, coarsePointer, calm };
 })();

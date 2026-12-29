@@ -19,9 +19,9 @@
 <meta name="twitter:description" content="Explore um mundo em blocos, investigue reações e use a tabela periódica em missões de Química na Vila dos Elementos e no Laboratório Carbono.">
 <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/quimicraft.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/QuimiCraft/#webpage","url":"https://devilsir.github.io/QuimiCraft/","name":"QuimiCraft Voxel — Jogo educativo de Química e sobrevivência","description":"Explore um mundo em blocos, investigue reações e use a tabela periódica em missões de Química na Vila dos Elementos e no Laboratório Carbono.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/quimicraft.jpg"}}</script>
-<link rel="stylesheet" href="styles/main.css?v=22">
+<link rel="stylesheet" href="styles/main.css?v=23">
 <link rel="stylesheet" href="styles/character-customization.css?v=2">
-<link rel="stylesheet" href="styles/science.css?v=3">
+<link rel="stylesheet" href="styles/science.css?v=4">
 <link rel="stylesheet" href="styles/alchemy.css?v=2">
 <link rel="stylesheet" href="styles/vehicles.css?v=3">
 <link rel="stylesheet" href="styles/catalog.css?v=14">
@@ -83,7 +83,7 @@
       <div class="setting"><label for="survivalDifficulty">Dificuldade de sobrevivência</label><select id="survivalDifficulty"><option value="relaxed">Relaxada</option><option value="normal" selected>Normal</option><option value="hard">Intensa</option></select></div>
       <div class="setting"><label for="scienceExplanation">Explicações científicas</label><select id="scienceExplanation"><option value="simple">Simplificadas</option><option value="standard" selected>Equilibradas</option><option value="extended">Estendidas</option></select></div>
     </div></div>
-    <div class="save-note">VERSÃO 7.7 · MUNDO EXPANDIDO &nbsp;·&nbsp; Mundo salvo localmente neste dispositivo</div>
+    <div class="save-note">VERSÃO 7.9 · MUNDO EXPANDIDO &nbsp;·&nbsp; Mundo salvo localmente neste dispositivo</div>
   </div>
 </section>
 
@@ -170,7 +170,7 @@
       <small id="vehicleControls" class="vehicle-controls"></small>
     </section>
     <section id="formSkills" aria-label="Poderes da transformação" hidden><strong id="formActiveName"></strong><div id="formSkillButtons"><button type="button"></button><button type="button"></button><button type="button"></button><button type="button"></button><button type="button"></button></div></section>
-    <div id="controls"><kbd>WASD</kbd> mover <kbd>CTRL</kbd> alternar corrida <kbd>ESPAÇO</kbd> nadar/subir <kbd>CLIQUE</kbd> atacar/quebrar <kbd>DIR.</kbd> usar/colocar <kbd>E</kbd> interagir <kbd>J</kbd> jogar item <kbd>K</kbd> invocar <kbd>H</kbd> grade <kbd>B</kbd> mochila <kbd>/</kbd> comandos <kbd>TAB</kbd> inventário <kbd>V</kbd> veículos</div>
+    <div id="controls"><kbd>WASD</kbd> mover <kbd>CTRL</kbd> alternar corrida <kbd>ESPAÇO</kbd> nadar/subir <kbd>CLIQUE</kbd> atacar/quebrar <kbd>DIR.</kbd> usar/colocar <kbd>E</kbd> interagir <kbd>J</kbd> jogar item <kbd>Z</kbd> sacar arma <kbd>K</kbd> invocar <kbd>H</kbd> grade <kbd>B</kbd> mochila <kbd>/</kbd> comandos <kbd>TAB</kbd> inventário <kbd>V</kbd> veículos</div>
     <div id="interaction" class="interaction"></div>
     <div id="combatChip" class="combat-chip">Cajado do Vento · clique para conjurar</div>
     <div id="hotbar" class="hotbar"></div>
@@ -231,7 +231,7 @@
           <div class="mc-character-stage"><canvas id="inventoryAvatar3d" class="avatar-3d" role="img" aria-label="Modelo 3D do personagem equipado"></canvas><div id="inventoryAvatar" class="avatar-pixel mc-avatar" data-hair-style="0" aria-label="Prévia do personagem">
               <span class="avatar-hair-piece avatar-hair-back"></span><span class="avatar-head"></span><span class="avatar-hair-piece avatar-hair-top"></span><span class="avatar-hair-piece avatar-hair-left"></span><span class="avatar-hair-piece avatar-hair-right"></span><span class="avatar-hair-piece avatar-hair-fringe fringe-a"></span><span class="avatar-hair-piece avatar-hair-fringe fringe-b"></span><span class="avatar-hair-piece avatar-hair-fringe fringe-c"></span><span class="avatar-hair-piece avatar-hair-bun"></span><span class="avatar-hair-piece avatar-hair-crest crest-a"></span><span class="avatar-hair-piece avatar-hair-crest crest-b"></span><span class="avatar-hair-piece avatar-hair-crest crest-c"></span><span class="avatar-body"></span><span class="avatar-accent"></span><span class="avatar-arm-l"></span><span class="avatar-arm-r"></span><span class="avatar-leg-l"></span><span class="avatar-leg-r"></span><span class="avatar-eye-l"></span><span class="avatar-eye-r"></span><span class="avatar-beard"></span><span class="avatar-shoes"></span><span class="avatar-emblem"></span>
             </div><span class="mc-stage-shadow"></span></div>
-          <div class="mc-offhand-wrap"><div id="equipBack" class="mc-equipment-slot mc-back" data-equip-slot="back" data-icon="▥" title="Costas" role="button" tabindex="0" aria-label="Equipamento das costas"></div><div id="equipOffhand" class="mc-equipment-slot mc-offhand" data-equip-slot="offhand" data-icon="⬡" title="Mão secundária" role="button" tabindex="0" aria-label="Equipamento da mão secundária"></div></div>
+          <div class="mc-offhand-wrap"><div id="equipBack" class="mc-equipment-slot mc-back" data-equip-slot="back" data-icon="▥" title="Costas" role="button" tabindex="0" aria-label="Equipamento das costas"></div><div id="equipWeapon" class="mc-equipment-slot mc-weapon" data-equip-slot="weapon" data-icon="⚔" title="Arma" role="button" tabindex="0" aria-label="Slot de arma"></div><div id="equipOffhand" class="mc-equipment-slot mc-offhand" data-equip-slot="offhand" data-icon="⬡" title="Mão secundária" role="button" tabindex="0" aria-label="Equipamento da mão secundária"></div></div>
         </div>
         <div class="mc-crafting-area">
           <div class="mc-craft-title"><span>Criação</span><small>grade 2 × 2</small></div>
@@ -242,6 +242,7 @@
           </div>
           <div id="craftRecipeName" class="mc-selected-recipe">Selecione uma receita</div>
           <button id="recipeBookToggle" class="mc-book-button" type="button" aria-expanded="false"><span class="mc-book-icon" aria-hidden="true"></span>Receitas</button>
+          <div id="dropZone" class="mc-drop-zone" role="button" tabindex="0">Jogar fora · solte um item aqui</div>
         </div>
       </div>
       <div class="mc-section-title">Inventário</div>
@@ -255,7 +256,7 @@
         </div>
         <div id="backpackGrid" class="mc-slot-grid backpack-grid" aria-label="Slots extras da mochila equipada"></div>
       </div>
-      <div class="mc-inventory-hint"><kbd>TAB</kbd> fechar <span>•</span> clique para equipar <span>•</span> com a mochila equipada, arraste ou use <kbd>SHIFT</kbd> + clique para guardar itens</div>
+      <div class="mc-inventory-hint"><kbd>TAB</kbd> fechar <span>•</span> clique para equipar <span>•</span> <kbd>J</kbd> joga 1, <kbd>SHIFT</kbd> + <kbd>J</kbd> joga a pilha <span>•</span> <kbd>SHIFT</kbd> + clique guarda na mochila</div>
     </div>
   </div>
 </section>
@@ -683,12 +684,16 @@
 <div id="toast"></div>
 
 <script src="assets/three.min.js"></script>
+<script src="js/model-finish.js?v=1"></script>
+<script src="js/model-batch.js?v=1"></script>
+<script src="js/item-models.js?v=1"></script>
 <script src="js/character-customization.js"></script>
 <script src="js/quimicraft-systems.js"></script>
 <script src="js/field-laboratory.js?v=7"></script>
 <script src="js/arsenal.js?v=19"></script>
+<script src="js/melee-combat.js?v=1"></script>
 <script src="js/science-core.js?v=5"></script>
-<script src="js/science-ui.js?v=3"></script>
+<script src="js/science-ui.js?v=4"></script>
 <script src="js/frontier.js?v=3"></script>
 <script src="js/regions.js?v=2"></script>
 <script src="js/habitats.js"></script>
@@ -707,14 +712,14 @@
 <script src="js/player-input.js"></script>
 <script src="js/inventory-transaction.js?v=4"></script>
 <script src="js/world-storage.js?v=3"></script>
-<script src="js/player-models.js?v=40"></script>
+<script src="js/player-models.js?v=42"></script>
 <script src="js/biome-fauna.js?v=25"></script>
 <script src="js/dragons.js?v=9"></script>
 <script src="js/creature-poses.js?v=22"></script>
 <script src="js/expeditions.js?v=9"></script>
 <script src="js/mounts.js?v=8"></script>
 <script src="js/grove.js?v=5"></script>
-<script src="js/npc-looks.js?v=4"></script>
+<script src="js/npc-looks.js?v=5"></script>
 <script src="js/mob-spawn.js?v=5"></script>
 <script src="js/breeding.js"></script>
 <script src="js/entity-ai.js?v=13"></script>
@@ -724,8 +729,8 @@
 <script src="js/alchemy-world.js?v=4"></script>
 <script src="js/alchemy-ui.js?v=2"></script>
 <script src="js/alchemy-play.js?v=3"></script>
-<script src="js/vehicle-models.js?v=9"></script>
-<script src="js/vehicles.js?v=10"></script>
+<script src="js/vehicle-models.js?v=10"></script>
+<script src="js/vehicles.js?v=11"></script>
 <script src="js/surface-art.js?v=3"></script>
 <script src="js/plant-models.js?v=5"></script>
 <script src="js/faction-ornaments.js?v=3"></script>
@@ -734,8 +739,8 @@
 <script src="js/marine-life.js?v=4"></script>
 <script src="js/depths.js?v=20"></script>
 <script src="js/aquatic.js?v=14"></script>
-<script src="js/wildlife-models.js?v=49"></script>
-<script src="js/fauna-models.js?v=5"></script>
+<script src="js/wildlife-models.js?v=50"></script>
+<script src="js/fauna-models.js?v=6"></script>
 <script src="js/wildlife-behavior.js?v=10"></script>
 <script src="js/catalog-field-guide.js?v=3"></script>
 <script src="js/catalog-lore.js?v=30"></script>
@@ -753,19 +758,19 @@
 <script src="js/world-details.js?v=1"></script>
 <script src="js/faction-routines.js?v=4"></script>
 <script src="js/ancients.js?v=12"></script>
-<script src="js/ancient-models.js?v=6"></script>
+<script src="js/ancient-models.js?v=7"></script>
 <script src="js/divine-factions.js?v=7"></script>
 <script src="js/divine-models.js?v=6"></script>
 <script src="js/dragon-lairs.js?v=3"></script>
 <script src="js/factions.js?v=21"></script>
-<script src="js/faction-models.js?v=11"></script>
+<script src="js/faction-models.js?v=12"></script>
 <script src="js/elemental-rifts.js?v=8"></script>
 <script src="js/leader-specials.js?v=1"></script>
 <script src="js/summon-magic.js?v=3"></script>
 <script src="js/commands.js?v=14"></script>
 <script src="js/build-grid.js?v=2"></script>
 <script src="js/conclave-play.js?v=4"></script>
-<script src="js/transformations-play.js?v=2"></script>
-<script src="js/game.js?v=116"></script>
+<script src="js/transformations-play.js?v=3"></script>
+<script src="js/game.js?v=118"></script>
 </body>
 </html>

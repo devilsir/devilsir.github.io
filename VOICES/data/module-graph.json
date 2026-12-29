@@ -124,7 +124,7 @@
     },
     {
       "id": "african-play-games",
-      "src": "js/african-play-games.js?v=20261030-play1",
+      "src": "js/african-play-games.js?v=20261229-s6",
       "requires": [
         "african-play-art",
         "african-play-data",
@@ -275,12 +275,12 @@
     },
     {
       "id": "basketball-ai",
-      "src": "js/basketball-ai.js?v=20261122-contorno-basquete",
+      "src": "js/basketball-ai.js?v=20261229-s6",
       "requires": []
     },
     {
       "id": "basketball-art",
-      "src": "js/basketball-art.js?v=20261122-basquete-opaco1",
+      "src": "js/basketball-art.js?v=20261229-s6",
       "requires": [
         "asset-loader",
         "basketball-match",
@@ -289,7 +289,7 @@
     },
     {
       "id": "basketball-challenge",
-      "src": "js/basketball-challenge.js?v=20261122-aro1",
+      "src": "js/basketball-challenge.js?v=20261229-s6",
       "requires": [
         "basketball-shot-art",
         "campus-basketball",
@@ -298,7 +298,7 @@
     },
     {
       "id": "basketball-match",
-      "src": "js/basketball-match.js?v=20261122-fechamento1",
+      "src": "js/basketball-match.js?v=20261229-s6",
       "requires": [
         "basketball-ai"
       ]
@@ -454,7 +454,7 @@
     },
     {
       "id": "challenge-economy",
-      "src": "js/challenge-economy.js?v=20261122-ginasio",
+      "src": "js/challenge-economy.js?v=20261229-s6",
       "requires": [
         "cooking-workshop"
       ]
@@ -694,7 +694,7 @@
     },
     {
       "id": "cooking-game",
-      "src": "js/cooking-game.js?v=20261110-design1",
+      "src": "js/cooking-game.js?v=20261229-s6",
       "requires": [
         "cooking-art"
       ]
@@ -708,7 +708,7 @@
     },
     {
       "id": "cooking-workshop",
-      "src": "js/cooking-workshop.js?v=asset-recuts1",
+      "src": "js/cooking-workshop.js?v=20261229-s6",
       "requires": [
         "cooking-workshop-art-data",
         "cooking-workshop-data",
@@ -1333,7 +1333,7 @@
     },
     {
       "id": "learning-arcade",
-      "src": "js/learning-arcade.js",
+      "src": "js/learning-arcade.js?v=20261229-s6",
       "requires": [
         "pix-collection"
       ]
@@ -1731,7 +1731,7 @@
     },
     {
       "id": "play-culture-upgrade",
-      "src": "js/play-culture-upgrade.js?v=20261101-duo1",
+      "src": "js/play-culture-upgrade.js?v=20261229-s6",
       "requires": [
         "african-play-games"
       ]
@@ -1802,7 +1802,7 @@
     },
     {
       "id": "playground-enhanced",
-      "src": "js/playground-enhanced.js?v=20261030-imageopt1",
+      "src": "js/playground-enhanced.js?v=20261229-s6",
       "requires": [
         "playground-final-polish"
       ]
@@ -2297,7 +2297,7 @@
     },
     {
       "id": "workshop-culture",
-      "src": "js/workshop-culture.js",
+      "src": "js/workshop-culture.js?v=20261229-s6",
       "requires": [
         "culture-coach",
         "culture-oware",
@@ -2360,6 +2360,61 @@
       "src": "js/world-signs.js?v=20261114-portas-internas1",
       "requires": [
         "neighbourhood-life"
+      ]
+    },
+    {
+      "id": "challenge-scenes",
+      "src": "js/challenge-scenes.js?v=20261229-s6",
+      "requires": [
+        "challenge-vocabulary",
+        "capoeira-rhythm",
+        "nature-challenge",
+        "basketball-challenge",
+        "play-culture-upgrade"
+      ]
+    },
+    {
+      "id": "challenge-rules",
+      "src": "js/challenge-rules.js?v=20261229-s6",
+      "requires": [
+        "challenge-scenes"
+      ]
+    },
+    {
+      "id": "challenge-flow",
+      "src": "js/challenge-flow.js?v=20261229-s6",
+      "requires": [
+        "challenge-rules",
+        "duo-sleep",
+        "challenge-presentation"
+      ]
+    },
+    {
+      "id": "chapter-challenges",
+      "src": "js/chapter-challenges.js?v=20261229-s6",
+      "requires": [
+        "challenge-flow",
+        "onboarding-lessons"
+      ]
+    },
+    {
+      "id": "cooking-service",
+      "src": "js/cooking-service.js?v=20261229-s6",
+      "requires": [
+        "simple-interface",
+        "cooking-workshop",
+        "pix-world-vocabulary",
+        "food-expansion"
+      ]
+    },
+    {
+      "id": "simple-interface",
+      "src": "js/simple-interface.js?v=20261229-s6",
+      "requires": [
+        "chapter-challenges",
+        "illustrated-interface",
+        "world-assembly",
+        "home-editor-upgrade"
       ]
     }
   ],

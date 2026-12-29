@@ -60,7 +60,7 @@
       c.fill();
       c.stroke();
       c.restore();
-      P.text(c, label, x, y + 43, 13, active ? "#264e3c" : "#47634c");
+      V.ChallengeScenes.sign(c, label, x, y + 40, { size: 11, kind: active ? "gold" : "paper", pad: 8 });
     }
     ampe.draw = function(c, r) {
       const d = r.data, revealed = d.playerFoot !== null, jump = d.phase === "choice" && !V.settings.reducedMotion ? Math.sin(Math.PI * Math.max(0, (d.jump || 0) / 0.5)) * 28 : 0;
@@ -69,8 +69,8 @@
       for (let i = 0; i < 4; i++) A.person(c, i, 0, 145 + i * 220, 223, 63);
       A.person(c, d.peer, revealed ? 2 + d.peerFoot : 0, 480, 326, 122, jump);
       A.player(c, r, 480, 445, revealed ? d.playerFoot === 0 ? "back-left" : "back-right" : "back", 122, jump);
-      P.text(c, "COLEGA \xB7 DE FRENTE", 480, 184, 15, "#254938");
-      P.text(c, "VOC\xCA \xB7 DE COSTAS", 480, 470, 16, "#254938");
+      V.ChallengeScenes.sign(c, "Colega", 480, 180, { size: 13, kind: "dark" });
+      V.ChallengeScenes.sign(c, "Voc\xEA", 480, 474, { size: 13, kind: "dark" });
       const rightViewer = V.DuoChallenges?.isChild && new URLSearchParams(location.search).get("player") === "1";
       footprint(c, 394, 411, true, revealed && d.playerFoot === 0, "SEU ESQUERDO \xB7 " + (rightViewer ? "\u2190" : "A"));
       footprint(c, 566, 411, false, revealed && d.playerFoot === 1, "SEU DIREITO \xB7 " + (rightViewer ? "\u2192" : "D"));
@@ -84,8 +84,8 @@
         P.text(c, "Voc\xEA: " + (d.playerFoot ? "direito" : "esquerdo"), 777, 369, 15, "#fff1c8");
         P.text(c, "Colega: " + (d.peerFoot ? "direito" : "esquerdo"), 777, 394, 15, "#fff1c8");
       } else {
-        P.text(c, "A escolha dela est\xE1 oculta", 738, 327, 16, "#264f3e");
-        P.text(c, "at\xE9 voc\xEA escolher seu p\xE9.", 738, 351, 16, "#264f3e");
+        V.ChallengeScenes.sign(c, "Escolha seu p\xE9: o dela est\xE1 escondido", 742, 336, { size: 13, kind: "paper", limit: 300 });
+        
       }
       AP.bar(c, d.phase === "choice" ? 1 - d.t / d.duration : 1, d.phase === "choice" ? "Escolha o p\xE9 do SEU corpo" : "Frente a frente: o mesmo p\xE9 fica espelhado na tela");
     };
@@ -165,7 +165,7 @@
         c.beginPath();
         c.arc(650, sy - 12, 22, 0, Math.PI * 2);
         c.stroke();
-        if (catchable) P.text(c, "APANHE AGORA", 650, sy - 47, 18, "#214f3b");
+        if (catchable) V.ChallengeScenes.sign(c, "APANHE AGORA", 650, sy - 47, { size: 17, kind: "gold" });
       }
       if (d.flight > 0) {
         const t = 1 - d.flight / 0.7;

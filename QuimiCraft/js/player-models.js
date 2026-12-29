@@ -2,7 +2,7 @@
 
 globalThis.QuimiCraftModels = (() => {
   function create(THREE, options) {
-    const {blocks, block, atlas, texFor, uvTile, itemColor, shadows, detailedBlockMiniature,produceMiniature} = options;
+    const {blocks, block, atlas, texFor, uvTile, itemColor, shadows, detailedBlockMiniature,produceMiniature,batch=null} = options;
     const boxGeo = new THREE.BoxGeometry(1, 1, 1);
     const yAxis = new THREE.Vector3(0, 1, 0);
     const cut = .065;
@@ -24,6 +24,8 @@ globalThis.QuimiCraftModels = (() => {
     const thread = new THREE.MeshLambertMaterial({color:0xd8c4a8});
     const crystal = new THREE.MeshStandardMaterial({color:0x78f0e4, emissive:0x28b8ad, emissiveIntensity:.82, roughness:.14, metalness:.16, transparent:true, opacity:.88, flatShading:true});
     const bufferLiquid=new THREE.MeshStandardMaterial({color:0xb0d75f,roughness:.24,metalness:.12,emissive:0x2d400e,emissiveIntensity:.45,transparent:true,opacity:.86});
+    const {tag,tagAll}=QuimiCraftFinish;
+    tag(stone,"stone");tagAll("wood",wood,lightWood);tagAll("leather",leather,dark);tag(thread,"cloth");tagAll("smooth",crystal,bufferLiquid);
     const globe = new THREE.OctahedronGeometry(1, 0);
     const torus = new THREE.TorusGeometry(1, .048, 6, 26);
     const cyl = new THREE.CylinderGeometry(.5, .5, 1, 14);
@@ -781,7 +783,7 @@ globalThis.QuimiCraftModels = (() => {
           ?new THREE.MeshStandardMaterial({color:gear.color,emissive:0x360d54,emissiveIntensity:.35,roughness:.85,side:THREE.DoubleSide})
           :gear.finish==="light"
             ?new THREE.MeshStandardMaterial({color:gear.color,emissive:0xffd86b,emissiveIntensity:.32,roughness:.42,metalness:.25,side:THREE.DoubleSide})
-            :new THREE.MeshStandardMaterial({color:gear.color,roughness:.94,side:THREE.DoubleSide});
+            :tag(new THREE.MeshStandardMaterial({color:gear.color,roughness:.94,side:THREE.DoubleSide}),"cloth");
         capeModels.set(key,{geometry,material});
       }
       const {geometry,material}=capeModels.get(key);
@@ -1181,7 +1183,8 @@ globalThis.QuimiCraftModels = (() => {
       shape.lineTo(-.60,.54);
       shape.quadraticCurveTo(-.46,.43,-.31,.39);
     }
-    function arminothGlaive(root,w){
+    // Na mão, a lâmina de cima curva sempre para fora: não cobre a mira e as duas ficam simétricas.
+    function arminothGlaive(root,w,held=false){
       const steel=alloyMat(w.style,w.color,.63,.35,0x132f20,.32);
       const green=relicInlay("arminoth-cutting-edge",0x9aed27);
       const gem=relicInlay(w.style+"-gem",w.trim);
@@ -1194,7 +1197,7 @@ globalThis.QuimiCraftModels = (() => {
         const wing=new THREE.Group();
         root.add(wing);
         if(side<0)wing.rotation.z=Math.PI;
-        if(w.style==="arminothDusk")wing.scale.x=-1;
+        if(held||w.style==="arminothDusk")wing.scale.x=-1;
         mesh(wing,blade,steel,[0,0,0],[1,1,1]);
         for(const face of [-1,1]){
           const cuttingEdge=mesh(wing,edge,green,[0,0,face*.021],[1,1,1]);
@@ -1456,11 +1459,44 @@ globalThis.QuimiCraftModels = (() => {
 
     function tint(id, color) {
       const key = id + ":" + color;
-      if (!materialCache.has(key)) materialCache.set(key,new THREE.MeshLambertMaterial({color}));
+      if (!materialCache.has(key)) materialCache.set(key,tag(new THREE.MeshLambertMaterial({color}),
+        /wood|bamboo|stock|rail|bow|staff/.test(id)?"wood":/glove|hide|leather/.test(id)?"leather":/apparel|cloth|felt/.test(id)?"cloth":
+          /crystal|gem|wax|drip/.test(id)?"smooth":"plain"));
       return materialCache.get(key);
     }
 
-    function item(id, view, liquid) {
+    const itemModels=globalThis.QuimiCraftItemModels?.create(THREE,{mesh,tint,alloyMat,glassMat,glowGemMat,glowHalo,itemColor,parts:{metal,edge,brass,dark,wood,lightWood,leather,thread,stone}});
+    // Item sem partes animadas é montado uma vez, com as peças reunidas; as cópias dividem a mesma geometria.
+    const templates=new Map();
+    function isStill(root){
+      if(Object.keys(root.userData).some(key=>key!=="kind"&&key!=="pulseHalos"))return false;
+      let still=true;
+      root.traverse(node=>{if(node!==root&&(node.isSkinnedMesh||Object.keys(node.userData).some(key=>key!=="noShadow"&&!(node.isSprite&&(key==="baseSize"||key==="phase")))))still=false});
+      return still;
+    }
+    function item(id,view,liquid){
+      if(!batch||typeof id==="number")return buildItem(id,view,liquid);
+      const key=id+"|"+view+"|"+(liquid?.color??"");
+      if(!templates.has(key)){
+        const root=buildItem(id,view,liquid);
+        if(!isStill(root)){templates.set(key,null);return root}
+        batch.collapse(root);
+        root.userData={kind:id};
+        root.traverse(node=>{delete node.userData.ownGeometry});
+        templates.set(key,root);
+      }
+      const template=templates.get(key);
+      if(!template)return buildItem(id,view,liquid);
+      const copy=template.clone(true);
+      const halos=[];
+      copy.traverse(node=>{
+        if(node.isMesh)node.castShadow=node.receiveShadow=!node.userData.noShadow&&shadows();
+        else if(node.isSprite)halos.push(node);
+      });
+      if(halos.length)copy.userData.pulseHalos=halos;
+      return copy;
+    }
+    function buildItem(id, view, liquid) {
       const root = new THREE.Group();
       root.userData.kind = id;
       const first = view === "first";
@@ -1471,7 +1507,9 @@ globalThis.QuimiCraftModels = (() => {
       }
       const arsenal=globalThis.QuimiCraftArsenal,weapon=arsenal?.weapons[id],guard=arsenal?.shields[id],artifact=arsenal?.focuses[id],
         gear=arsenal?.apparel[id],produce=produceMiniature?.(id),finisher=globalThis.QuimiCraftBiomeFauna?.exterminationTools[id];
-      if(produce){produce.scale.setScalar(.86);produce.rotation.z=id==="carrot"?-.21:-.10;root.add(produce)}
+      if(!gear&&!weapon&&itemModels?.grown(id)&&itemModels.build(root,id,liquid)){}
+      else if(produce){produce.scale.setScalar(.86);produce.rotation.z=id==="carrot"?-.21:-.10;root.add(produce)}
+      else if(!weapon&&!guard&&!artifact&&!gear&&!finisher&&itemModels?.build(root,id,liquid)){}
       else if(id==="folklore_sieve"){
         mesh(root,torus,lightWood,[0,0,0],[.29,.29,.36]);
         for(let i=-3;i<=3;i++){
@@ -1917,7 +1955,7 @@ globalThis.QuimiCraftModels = (() => {
       }
       else if (weapon?.family==="mace") mace(root,weapon);
       else if (weapon?.style==="wand") wand(root,weapon);
-      else if (weapon?.glaive) arminothGlaive(root,weapon);
+      else if (weapon?.glaive) arminothGlaive(root,weapon,view==="first"||view==="third");
       else if (weapon?.style==="limiarPolar") polarSword(root,weapon);
       else if (weapon&&forgedBlades[weapon.style]) forgedSword(root,weapon);
       else if (weapon?.family==="staff") staffVariant(root,weapon);
@@ -2870,8 +2908,8 @@ globalThis.QuimiCraftModels = (() => {
       if(!Object.hasOwn(alchemistThemes,school))school="wandering";
       const [base,edgeColor,trimColor,sign]=alchemistThemes[school];
       if(!alchemistFabrics.has(school))alchemistFabrics.set(school,{
-        fabric:new THREE.MeshLambertMaterial({color:base}),
-        fold:new THREE.MeshLambertMaterial({color:edgeColor}),
+        fabric:tag(new THREE.MeshLambertMaterial({color:base}),"cloth"),
+        fold:tag(new THREE.MeshLambertMaterial({color:edgeColor}),"cloth"),
         trim:new THREE.MeshStandardMaterial({color:trimColor,metalness:.25,roughness:.48})
       });
       const {fabric,fold,trim}=alchemistFabrics.get(school);
@@ -3017,7 +3055,8 @@ globalThis.QuimiCraftModels = (() => {
       for (const side of [-1,1]) {
         bevel(head,skinShade,[side*.223,-.025,.015],[.064,.122,.108]);
         bevel(head,skinLight,[side*.241,-.019,-.009],[.038,.067,.055]);
-        bevel(head,skinLight,[side*.153,-.071,-.184],[.077,.061,.04]);
+        bevel(head,skin,[side*.150,-.071,-.184],[.080,.061,.04]);
+        bevel(head,skinShade,[side*.247,-.022,-.004],[.022,.052,.040]);
         const eye = new THREE.Group();
         eye.position.set(side*.088,.038,-.191);
         head.add(eye);eyes.push(eye);
@@ -3027,9 +3066,14 @@ globalThis.QuimiCraftModels = (() => {
         box(eye,dark,[side*-.012,-.001,-.03],[.018,.031,.01]);
         box(eye,edge,[.008,.01,-.036],[.01,.009,.005]);
         bevel(head,hair,[side*.092,.104,-.202],[.099,.025,.021],[0,0,side*.09]);
+        box(eye,skinShade,[0,.031,-.012],[.090,.012,.026]);
+        box(eye,skinShade,[0,-.029,-.008],[.078,.008,.020]);
       }
       bevel(head,skinLight,[0,-.026,-.209],[.059,.087,.056]);
-      bevel(head,skinShade,[0,-.119,-.203],[.091,.026,.015]);
+      bevel(head,skinShade,[0,-.068,-.206],[.052,.016,.044]);
+      box(head,leather,[0,-.114,-.2035],[.086,.010,.012]);
+      bevel(head,skinShade,[0,-.126,-.202],[.070,.018,.018]);
+      box(head,skinShade,[0,-.160,-.1985],[.052,.008,.010]);
       const headGear = new THREE.Group();
       head.add(headGear);
       const hairStyles=[];
@@ -3123,8 +3167,8 @@ globalThis.QuimiCraftModels = (() => {
       const gloves=[];
       const shoes=[];
       const footwear=[];
-      const gloveMat = new THREE.MeshLambertMaterial({color:0x526d66});
-      const shoeMat = new THREE.MeshLambertMaterial({color:0x40484e});
+      const gloveMat = tag(new THREE.MeshLambertMaterial({color:0x526d66}),"leather");
+      const shoeMat = tag(new THREE.MeshLambertMaterial({color:0x40484e}),"leather");
 
       function hand(parent, side) {
         const cuff=bevel(parent,gloveMat,[0,.04,-.005],[.161,.091,.163]);
@@ -3325,7 +3369,10 @@ globalThis.QuimiCraftModels = (() => {
 
       let gaitPhase=0,walkBlend=0,walkDirection=0,walkSide=0,walkStride=.63;
       function animate({dt, now, motion, moving, travelSpeed=null, moveForward=0, moveRight=0, sprint, crouch, swim, airborne, pitch, action, firstType, offhand=false,offhandShield=false,offhandAction=0,punchHand=1,
-        shieldLift=0,shieldRecoil=0,activity=null,paired=false,magicPose=null,aspect = 16/9}) {
+        shieldLift=0,shieldRecoil=0,activity=null,paired=false,magicPose=null,aspect = 16/9,slash=null,swingProgress=0,strikeHand=1}) {
+        // Com duas armas, cada golpe move só a mão que ataca; 0 move as duas.
+        const rightAct=strikeHand===-1?0:action,leftAct=strikeHand===1?0:action;
+        const cut=slash?globalThis.QuimiCraftMelee.curve(swingProgress):null;
         const aura=marks[currentBadge].userData.aura;
         const halo=.39+Math.sin(now*.003)*.026*motion;
         aura.scale.set(halo,halo,1);
@@ -3376,20 +3423,34 @@ globalThis.QuimiCraftModels = (() => {
         const twoHandPose=twoHanded&&!offhandShield;
         const magic=(magicPose?.weight??0)*motion,gather=["absorb","channel","bind","raise","transform"].includes(magicPose?.kind),cross=magicPose?.kind==="glaive";
         const reachAcross=magic*(gather?.23:cross?.30:.09);
-        right.position.x=mix(right.position.x,((twoHanded?.31:.55)-(taste?.28:work?.12:0)*envelope-action*(paired?.19:0)-reachAcross)*screenWidth,ease);
-        right.position.y=mix(right.position.y,-.59+(taste?.46:work?.12:0)*envelope+magic*.28,ease);
+        right.position.x=mix(right.position.x,((twoHanded?.31:paired?.63:.55)-(taste?.28:work?.12:0)*envelope-rightAct*(paired?.10:0)-reachAcross)*screenWidth,ease);
+        right.position.y=mix(right.position.y,(paired?-.67:-.59)+(taste?.46:work?.12:0)*envelope+magic*.28,ease);
         right.position.z=mix(right.position.z,-1.03+(taste?.33:0)*envelope-magic*(gather?.14:.26),ease);
         const blocking=1-Math.exp(-dt*34);
-        const handEase=shieldLift>.05?blocking:ease;
-        left.position.x=mix(left.position.x,((twoHandPose?.24:-.56+offhandAction*.19+shieldLift*.29)+reachAcross+action*(paired?.22:0))*screenWidth-shieldRecoil*.059,handEase);
-        left.position.y=mix(left.position.y,(twoHandPose?-.785-action*.022:-.656+offhandAction*.27+shieldLift*.375)-shieldRecoil*.057+magic*.27+action*(paired?.11:0),handEase);
+        const handEase=shieldLift>.05?blocking:ease,blockEase=1-Math.exp(-dt*30);
+        left.position.x=mix(left.position.x,((twoHandPose?.24:(paired?-.63:-.56)+offhandAction*.19+shieldLift*.29)+reachAcross+leftAct*(paired?.10:0))*screenWidth-shieldRecoil*.059,handEase);
+        left.position.y=mix(left.position.y,(twoHandPose?-.785-action*.022:(paired?-.67:-.656)+offhandAction*.27+shieldLift*.375)-shieldRecoil*.057+magic*.27+leftAct*(paired?.11:0),handEase);
         left.position.z=mix(left.position.z,(twoHandPose?-1.08:-1.02-offhandAction*.10+shieldLift*.095)+shieldRecoil*.14-magic*(gather?.16:.28),handEase);
         left.rotation.x=mix(left.rotation.x,-.35-swing*.25-(fishing?.38:work?.35:0)*motion-action*(twoHanded?.86:0)-offhandAction*.63,ease);
-        left.rotation.z=mix(left.rotation.z,(twoHanded?-.31+action*.12:-.15)+magic*(cross?.88:.31)+action*(paired?.39:0),ease);
-        right.rotation.x=mix(right.rotation.x,-.32+swing*.17-action*.94-lift,ease);
-        right.rotation.z=.15-action*.32-(work?pulse*.36:0)-magic*(cross?.88:.31);
-        left.rotation.y=mix(left.rotation.y,0,ease);
-        right.rotation.y=mix(right.rotation.y,0,ease);
+        left.rotation.z=mix(left.rotation.z,(twoHanded?-.31+action*.12:-.15)+magic*(cross?.88:.31)+leftAct*(paired?.39:0),ease);
+        if(!cut)right.rotation.x=mix(right.rotation.x,-.32+swing*.17-rightAct*.94-lift,ease);
+        right.rotation.z=cut?right.rotation.z:mix(right.rotation.z,.15-rightAct*.32-(work?pulse*.36:0)-magic*(cross?.88:.31),blockEase);
+        // Corte com direção: recua para um lado, atravessa a tela e volta à guarda.
+        if(cut)for(const [index,{group:hand}] of hands.entries()){
+          const side=index?1:-1,helping=index===0&&twoHandPose;
+          if(index===0&&(offhandShield||!paired&&!helping)||strikeHand&&strikeHand!==side&&!helping)continue;
+          const {s,env}=cut,grip=helping?1:side,path=slash==="back"?-s:s,quick=1-Math.exp(-dt*42),over=slash==="over",thrust=slash==="thrust";
+          const wide=slash==="spin"?1.3:1,x=helping?.24:side*.55,y=helping?-.785:-.59,z=helping?-1.08:-1.03;
+          const dx=thrust?-grip*.16*env:over?-grip*.10*env:-grip*(path*.40+env*.12)*wide;
+          const dy=thrust?.10*env:over?-s*.17+env*.10:env*.13-Math.abs(s)*.04;
+          hand.position.x=mix(hand.position.x,(x+dx)*screenWidth,quick);
+          hand.position.y=mix(hand.position.y,y+dy,quick);
+          hand.position.z=mix(hand.position.z,z-(thrust?.10+.30*Math.max(0,s):.12)*env,quick);
+          hand.rotation.x=mix(hand.rotation.x,thrust?-.32-1.12*env:over?-.32-s*.92-env*.25:-.32-.78*env,quick);
+          hand.rotation.z=mix(hand.rotation.z,grip*(thrust?.15:over?.15-env*.10:.15+path*.92*wide),quick);
+          hand.rotation.y=mix(hand.rotation.y,thrust||over?0:grip*path*.30,quick);
+        }
+        if(!cut){left.rotation.y=mix(left.rotation.y,0,ease);right.rotation.y=mix(right.rotation.y,0,ease)}
         if(boxing)for(const [index,{group:hand}] of hands.entries()){
           if(index===0&&offhandShield)continue;
           const side=index?1:-1,punch=punchHand===side?action:0,guard=(1-punch)*.08;
@@ -3400,13 +3461,14 @@ globalThis.QuimiCraftModels = (() => {
         const reach=isBlock ? .12 : 0;
         heldFirst.position.set(0,-.046+(isBlock?.09:0),-.094-reach);
         heldThird.position.set(0,-.046+(isBlock?.061:0),-.094-reach*.62);
-        heldFirst.rotation.set(isBlock?.06:work?.13:0,action*.17,isBlock?-.12:-.04);
+        heldFirst.rotation.set(isBlock?.06:work?.13:0,cut?0:rightAct*.17,isBlock?-.12:-.04);
         heldThird.rotation.set(isBlock?.10:work?.16:-.13,0,-.10);
         const holding=firstType!=null;
         hands[1].fingers.flex(holding?(isBlock?.43:.94):action*.52,dt);
         hands[0].fingers.flex(offhandShield?.88:(twoHanded||boxing||paired)?.90:fishing||work||offhand?.64:.12,dt);
         torso.rotation.x = mix(torso.rotation.x,mounted?-.18:swim?-.36:crouch?-.23:sprint?-.14:0,ease);
         torso.rotation.z = mix(torso.rotation.z,driver?steer*.07:-swing*.07,ease);
+        torso.rotation.y = mix(torso.rotation.y,cut&&slash!=="thrust"&&slash!=="over"?(strikeHand===-1?-1:1)*(slash==="back"?-1:1)*cut.s*.30:0,cut?blockEase:ease);
         head.rotation.x = mix(head.rotation.x,Math.max(-.31,Math.min(.31,pitch*.42)),ease);
         const blink = (now/1000)%4.7;
         for (const eye of eyes) eye.scale.y = blink>4.52?Math.max(.09,Math.abs(blink-4.61)*10):1;
@@ -3415,12 +3477,13 @@ globalThis.QuimiCraftModels = (() => {
           const holdingShield=side===-1&&offhandShield;
           const guarding=holdingShield?shieldLift:0,kick=holdingShield?shieldRecoil:0,armEase=guarding>.05?blocking:ease;
           const effect=(side===1?lift:(work||fishing?envelope*.41:0)+offhandAction*.81)+magic*.83;
-          const strike=boxing?(punchHand===side?action:0):side===1?action:twoHanded?action*.88+.18:paired?action*.82:0;
+          const strike=boxing?(punchHand===side?action:0):side===1?rightAct:twoHanded?action*.88+.18:paired?leftAct:0;
+          const sweeping=cut&&(strikeHand===0||strikeHand===side)&&(side===1||paired)&&!["thrust","over"].includes(slash)?cut.s*(slash==="back"?-1:1)*.62:0;
           const shoulderRest=mounted?.69:holdingShield?.14+swing*side*.22:boxing?.66+strike*.68:swing*side+(swim?.65:0)+strike*1.16+effect*.79;
           const elbowRest=mounted?.65:holdingShield?.29:boxing?.98-strike*.91:.14+Math.abs(swing)*.29+strike*.68+effect*(taste?1.22:.72);
           shoulder.rotation.x=mix(shoulder.rotation.x,mix(shoulderRest+steer*side*.19,.67,guarding)-kick*.19,armEase);
           elbow.rotation.x=mix(elbow.rotation.x,mix(elbowRest-steer*side*.14,1.23,guarding)+kick*.25,armEase);
-          shoulder.rotation.y=mix(shoulder.rotation.y,steer*.11-(holdingShield?.13:0)-.27*guarding+kick*.12,armEase);
+          shoulder.rotation.y=mix(shoulder.rotation.y,steer*.11-(holdingShield?.13:0)-.27*guarding+kick*.12+side*sweeping,cut?blockEase:armEase);
           wrist.rotation.set(holdingShield?-.06-.12*guarding:0,holdingShield?mix(.24,-.13,guarding):0,holdingShield?-.08+.12*guarding:0);
           fingers.flex(mounted?.64:side===1?(holding?(isBlock?.43:.94):action*.51):holdingShield?.88:(twoHanded||boxing||paired)?.92:fishing||work||offhand?.64:.12,dt);
           shoulder.rotation.z = twoHandPose&&side===-1?.34+action*.16:side*(.07+Math.abs(swing)*.075+breath)+guarding*.24;

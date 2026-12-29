@@ -346,7 +346,7 @@ window.VoicesModules.define("basketball-match", function() {
     if (!p || s.carrier !== id || s.status !== "play" || s.clock <= 0) return false;
     const rim = goal(p.team), range = distance(p, rim), defender = nearest(s, p, other(p.team)), value = shotValue(p);
     const user = p.id === 0 && s.human;
-    const chance = clamp(user ? 0.27 + 0.67 * timing + clamp((defender.range - 40) * 5e-3, -0.17, 0.14) - Math.max(0, range - 83) * 235e-5 : AI.shotRead(s, p).shot + (timing - 0.65) * 0.1 + (p.team === 1 ? (s.difficulty - 1) * 0.045 : 0), 0.07, 0.97);
+    const chance = clamp(user ? 0.27 + 0.67 * timing + clamp((defender.range - 40) * 5e-3, -0.17, 0.14) - Math.max(0, range - 83) * 235e-5 : AI.shotRead(s, p).shot + (timing - 0.65) * 0.1 + (p.team === 1 ? (s.difficulty - 1) * 0.02 : 0), 0.07, 0.97);
     const style = shotStyle(p, rim, value);
     const bank = style === "layup" && Math.abs(p.y - rim.y) > 29;
     const foul = !s.drill && defender.range < 38 && range < 195 && random(s) < 0.15;
@@ -357,6 +357,7 @@ window.VoicesModules.define("basketball-match", function() {
     if (defender.range < 56) animate(defender.player, "defend", 0.47);
     s.shotMeter = null;
     s.stats.shots[p.team]++;
+    if (user) AI.scout(s, p);
     s.ball = hand(p, 23);
     travel(s, "shot", end, 53 + Math.min(43, range * 0.16), clamp(range / 445 + 0.33, 0.44, 1.11), { id, team: p.team, value, made, foul, style, bank, timing, release: 0.19 });
     announce(s, roster[id][1] + (value === 3 ? " tentou de tr\xEAs" : " foi para a cesta"));
@@ -369,7 +370,9 @@ window.VoicesModules.define("basketball-match", function() {
     if (range > stealReach || s.elapsed < (p.stealAfter || 0)) return false;
     p.stealAfter = s.elapsed + 1.55;
     animate(p, "defend", 0.42);
-    if (!s.drill && random(s) > (range < 28 ? 0.82 : 0.52)) {
+    // The chance depends on where the ball is: easy on the dribbling side, hard behind the body.
+    const near = distance(p, s.ball), open = (range < 28 ? 0.5 : 0.36) + (near < 22 ? 0.2 : near < 32 ? 0.08 : -0.12) - (carrier.team === 1 ? (s.difficulty - 1) * 0.07 : 0);
+    if (!s.drill && random(s) > open) {
       s.cooldown = 0.55;
       return false;
     }
@@ -733,6 +736,7 @@ window.VoicesModules.define("basketball-match", function() {
     dt = clamp(dt, 0, 0.05);
     s.elapsed += dt;
     s.cooldown = Math.max(0, s.cooldown - dt);
+    if (s.talk?.list.length) s.talk.list = s.talk.list.filter((t) => t.until > s.elapsed);
     for (const p of s.players) {
       p.hold = Math.max(0, p.hold - dt);
       p.poseAge = (p.poseAge || 0) + dt;

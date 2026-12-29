@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b0e">
+<title>Atlas Humano — Laboratório virtual de anatomia e fisiologia 3D</title>
+<meta name="description" content="Explore o corpo humano em 3D: camadas anatômicas, órgãos, sistemas digestório, respiratório, circulatório, nervoso, urinário, muscular, endócrino e reprodutor, com animações de fisiologia.">
+<meta name="keywords" content="atlas humano, anatomia 3D, fisiologia, biologia, sistema respiratório, digestório, circulatório, urinário, reprodutor, laboratório virtual, BNCC">
+<link rel="canonical" href="https://devilsir.github.io/Atlas%20Humano/">
+<meta property="og:title" content="Atlas Humano — Anatomia e fisiologia 3D">
+<meta property="og:description" content="Explore camadas anatômicas, órgãos e sistemas do corpo humano em um laboratório virtual interativo.">
+<meta property="og:image" content="https://devilsir.github.io/capas-projetos/atlas-humano.jpg">
+<meta property="og:url" content="https://devilsir.github.io/Atlas%20Humano/">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="produto">
+<aside>
+  <div class="marca">
+    <svg viewBox="0 0 40 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M10 3c0 14 20 14 20 28 0 6-4 10-8 14M30 3c0 14-20 14-20 28 0 6 4 10 8 14"/><path d="M12.5 8h15M17 15h6M12.5 25h15M10.5 31h19M13 38h14" opacity=".55"/></g></svg>
+    <div><strong>Atlas Humano</strong><span>Anatomia e fisiologia</span></div>
+  </div>
+  <div class="sex" role="group" aria-label="Selecionar modelo"><button data-sex="f">Feminino</button><button data-sex="m">Masculino</button></div>
+  <div id="secoes" role="group" aria-label="Área de estudo">
+    <button data-area="camadas">Camadas</button><button data-area="fisio">Fisiologia</button><button data-area="repro">Reprodução</button>
+  </div>
+  <div id="sistemas" hidden>
+    <label for="sistema">Sistema</label>
+    <select id="sistema" aria-label="Escolher sistema do corpo"></select>
+    <div id="atalhos"></div>
+  </div>
+  <nav id="menu" aria-label="Conteúdo do atlas"></nav>
+  <div id="unir"><label><input type="checkbox" id="combinacao"> Combinar camadas</label><button id="isolada">Isolar</button></div>
+  <div class="rodape">
+    <label><input type="checkbox" id="movimento"> Transições animadas</label>
+    <a id="voltar" aria-label="Voltar à Central de Projetos" title="Voltar à Central de Projetos" href="../" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg> <span>Central de Projetos</span></a>
+    <button id="fontes" aria-label="Consultar fontes e notas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-7-2-10-1v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14"/></svg> <span>Fontes e notas</span></button>
+  </div>
+</aside>
+<main>
+  <header>
+    <div class="nomeAula"><span id="secao"></span><h1 id="titulo"></h1></div>
+    <div class="tools">
+      <button id="cinema" title="Modo cinema (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3ZM3 9h18M3 15h18"/></svg><span>Cinema</span></button>
+      <button id="vivo" aria-pressed="true" title="Respiração, pulso e impulsos" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l2.5-7 4.5 14 2.5-7H22"/></svg><span>Vida</span></button>
+      <button id="visual" aria-label="Ajustes visuais" title="Ajustes visuais" aria-controls="ajustes" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h5m5 0h8"/><circle cx="8.5" cy="6" r="2.4"/><circle cx="15.5" cy="12" r="2.4"/><circle cx="10.5" cy="18" r="2.4"/></svg><span>Visual</span></button>
+      <button id="nomes" aria-pressed="true" title="Exibir ou ocultar os nomes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="17" r="2.5"/><path d="m7 15 6-7h8M14 12h7"/></svg><span>Nomes</span></button>
+      <button id="casa" aria-label="Recentrar a câmera" title="Recentrar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg></button>
+      <button id="cheia" title="Tela cheia" aria-label="Alternar tela cheia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+    </div>
+  </header>
+  <section id="ajustes" role="group" aria-label="Ajustes visuais" hidden>
+    <div><strong>Ajustes visuais</strong><button id="fecharVisual" aria-label="Fechar ajustes">×</button></div>
+    <label>Opacidade dos líquidos <output id="valFluidos" for="alfaFluidos">80%</output>
+      <input id="alfaFluidos" type="range" min="10" max="100" step="5" value="80">
+    </label>
+    <label>Opacidade dos tecidos <output id="valTecidos" for="alfaTecidos">100%</output>
+      <input id="alfaTecidos" type="range" min="15" max="100" step="5" value="100">
+    </label>
+    <label><input type="checkbox" id="vetores" checked> Setas de direção</label>
+    <label><input type="checkbox" id="destaque" checked> Realçar atividade muscular</label>
+    <button id="padrao">Restaurar ajustes</button>
+  </section>
+  <div id="vistas">
+    <div id="modos" role="group" aria-label="Vistas disponíveis"></div>
+    <div id="grafico" title="Variação relativa durante a animação, sem escala clínica" hidden>
+      <span id="variavel"></span>
+      <svg viewBox="0 0 126 32" role="img" aria-label="Variação relativa ao longo da animação">
+        <path d="M4 28H122" stroke="#f1e9dc2e"/>
+        <g id="outrasCurvas"></g>
+        <path id="baseCurva" stroke="#f1e9dc66" stroke-width="1.3" fill="none"/>
+        <defs><clipPath id="mascaraCurva"><rect id="trechoCurva" x="0" y="0" height="32" width="4"/></clipPath></defs>
+        <path clip-path="url(#mascaraCurva)" id="feitoCurva" stroke="#e4604f" stroke-width="2.2" fill="none" />
+        <path id="cursorCurva" stroke="#f1e9dc55" stroke-dasharray="2 2"/>
+        <circle id="pontoCurva" r="3.2" fill="#fff6e6" stroke="#0b0d10"/>
+      </svg>
+    </div>
+  </div>
+  <div id="palco">
+    <canvas id="tela" aria-label="Modelo anatômico interativo. Arraste para girar, amplie com a roda do mouse ou com dois dedos e toque para identificar uma estrutura."></canvas>
+    <svg id="guias" aria-hidden="true"></svg><div id="tags" role="list" aria-label="Nomes das estruturas"></div>
+    <div id="dica" role="status" hidden></div>
+    <button id="seguinte" type="button" hidden><span>A seguir</span><strong id="nomeSeguinte"></strong></button>
+    <div id="load" role="status" hidden></div>
+  </div>
+  <div id="estado"><div id="prova" role="group" aria-label="Praticar" hidden><span id="provaPede"></span><strong id="provaNome" aria-live="polite"></strong><span id="provaConta"></span><button id="provaDeNovo" hidden>De novo</button><button id="provaSair">Sair</button></div><span id="nota"></span>
+  <button id="praticar" type="button" class="modo" aria-pressed="false" title="Praticar: achar cada estrutura pelo nome" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12h.01"/></svg><span>Praticar</span></button>
+  <button id="guiada" type="button" class="modo" aria-pressed="true" title="A câmera escolhe a melhor vista em cada etapa" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3ZM14 11l7-4v10l-7-4"/></svg><span>Câmera guiada</span></button>
+  <button id="sequencia" type="button" class="modo" aria-pressed="false" title="Ao terminar, abrir a próxima animação" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M4 12h9M4 18h6M15 13l6 4-6 4Z"/></svg><span>Em sequência</span></button>
+  <button id="pausaAuto" class="modo" type="button" aria-pressed="false" title="Pausar a animação ao entrar em cada nova etapa" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l9 7-9 7Z M16 5v14m5-14v14"/></svg><span>Por etapas</span></button>
+  <div class="zoom"><button id="menos" aria-label="Afastar">−</button><button id="mais" aria-label="Aproximar">+</button></div></div>
+  <section id="leitura" aria-label="Guia da aula">
+    <div id="timeline" hidden>
+      <button id="etapaAntes" class="passo" aria-label="Etapa anterior" title="Etapa anterior (Page Up)"></button>
+      <button id="play" aria-label="Reproduzir"></button>
+      <button id="etapaDepois" class="passo" aria-label="Próxima etapa" title="Próxima etapa (Page Down)"></button>
+      <div id="trilho">
+        <div id="marcos" aria-hidden="true"></div>
+        <input type="range" id="tempo" aria-label="Posição da animação" min="0" max="1000" step="1" value="0">
+        <span id="espia" aria-hidden="true" hidden></span>
+      </div>
+      <output id="numero" for="tempo"></output>
+      <button id="vel" aria-label="Alterar velocidade" title="Velocidade">1×</button>
+    </div>
+    <div id="info"><div><span id="indice"></span><h2 id="etapa"></h2></div><p id="texto"></p></div>
+  </section>
+  <div id="legenda" aria-hidden="true"><span id="legArea"></span><strong id="legTitulo"></strong><p id="legTexto"></p></div>
+  <button id="sair" title="Sair do modo cinema (Esc)">Sair do cinema</button>
+</main>
+</div>
+<div id="abertura" aria-hidden="true"><svg viewBox="0 0 40 48"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M10 3c0 14 20 14 20 28 0 6-4 10-8 14M30 3c0 14-20 14-20 28 0 6 4 10 8 14"/><path d="M12.5 8h15M17 15h6M12.5 25h15M10.5 31h19M13 38h14" opacity=".55"/></g></svg><strong>Atlas Humano</strong><span>Anatomia e fisiologia</span><i></i></div>
+<dialog id="ref">
+  <form method="dialog"><button aria-label="Fechar" class="fechar">×</button></form>
+  <h2>Fontes e notas</h2>
+  <p>As formas, as cores, as aberturas em corte e os tempos foram adaptados para a aula. Os órgãos variam entre pessoas. O atlas não serve para obter medidas clínicas.</p>
+  <p>Na ovulação o ovócito está ampliado. Na gestação as idades são obstétricas, contadas a partir da última menstruação. A posição do feto e a localização da placenta são ilustrativas. Na animação da ereção, as setas indicam o sentido do fluxo. As áreas vermelhas que aumentam representam espaços no tecido que se enchem de sangue. A animação não mede pressão nem velocidade.</p>
+  <p>Em Fisiologia, escolha um sistema para ver os processos relacionados. Uma animação pode aparecer em vários sistemas. Excreção reúne a eliminação de produtos do metabolismo. A evacuação de resíduos da digestão fica em Digestório.</p>
+  <p>“Câmera guiada” troca a vista sozinha em cada etapa. Escolher uma vista desliga a guia. “Em sequência” abre a próxima animação ao terminar. Em “Praticar”, os nomes somem e você aponta no modelo a estrutura pedida.</p>
+  <p>Nos gráficos, cada curva mostra só o sentido da variação, sem escala clínica. O comprimento do feto é uma média aproximada: até 16 semanas, da cabeça às nádegas; depois, da cabeça aos pés.</p>
+  <p>Ative “Por etapas” para a animação parar ao entrar em cada nova etapa. Dê play para continuar. A escolha vale para todas as animações, inclusive as de Reprodução.</p>
+  <p>A linha do tempo é dividida em etapas. Passe o mouse para ver o nome de cada uma e use os botões ao lado do play, ou as teclas Page Up e Page Down, para mudar de etapa. Em Fisiologia, você pode trocar de modelo mantendo a etapa e a vista. Com a animação em pausa, arraste o controle para avançar ou voltar. Na área 3D, arraste para girar e use dois dedos ou a roda do mouse para aproximar. O botão de mira volta ao enquadramento inicial.</p>
+  <p>O modo Cinema, pelo botão ou pela tecla C, esconde os menus e conduz a câmera sozinho. Esc encerra. Em Camadas, as setas para cima e para baixo do teclado trocam de camada, e “Vida” liga a respiração, o pulso e os impulsos nervosos. “Transições animadas”, no menu, desliga os movimentos de tela.</p>
+  <p>Na aba Camadas, ative “Combinar” e escolha as camadas desejadas. “Isolar” volta à última selecionada. Os dois modelos compartilham as bases do esqueleto, da musculatura e das redes nervosa e vascular. A distribuição dos tecidos é aproximada.</p>
+  <p>Em Visual, varie a opacidade dos líquidos e dos tecidos para observar os trajetos por dentro. Os controles disponíveis dependem da vista. O realce alaranjado indica atividade muscular. As pequenas curvas mostram variações relativas durante a animação, sem escala clínica. O ponto amarelo acompanha o tempo. A trajetória do líquido e suas cores são esquemáticas. A convenção azul e vermelha compara a oxigenação do sangue, que é sempre vermelho.</p>
+  <p>Em Fisiologia, as cores e partículas indicam direções e processos. As etapas que se sobrepõem na natureza aparecem em sequência para facilitar a observação. A digestão, a formação de urina e a eliminação não acontecem no tempo de um único gole ou refeição.</p>
+  <h3>Fisiologia</h3>
+  <ul>
+    <li><a href="https://www.nhlbi.nih.gov/health/heart/blood-flow" target="_blank" rel="noopener noreferrer">NHLBI · Circulação e câmaras cardíacas</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK459327/" target="_blank" rel="noopener noreferrer">StatPearls · Ciclo cardíaco</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK541061/" target="_blank" rel="noopener noreferrer">StatPearls · Epitélio respiratório</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/sites/books/NBK538339/" target="_blank" rel="noopener noreferrer">StatPearls · Fisiologia renal</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK526069/" target="_blank" rel="noopener noreferrer">StatPearls · Hormônio antidiurético</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK513323/" target="_blank" rel="noopener noreferrer">StatPearls · Ciclo da ureia</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK513244/" target="_blank" rel="noopener noreferrer">StatPearls · Glândulas sudoríparas</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK544292/" target="_blank" rel="noopener noreferrer">StatPearls · Reflexo de retirada</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK525983/" target="_blank" rel="noopener noreferrer">StatPearls · Ação da insulina</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK541119/" target="_blank" rel="noopener noreferrer">StatPearls · Gliconeogênese</a></li>
+    <li><a href="https://www.niddk.nih.gov/health-information/kidney-disease/kidneys-how-they-work" target="_blank" rel="noopener noreferrer">NIDDK · Filtração e função renal</a></li>
+    <li><a href="https://www.niddk.nih.gov/health-information/urologic-diseases/urinary-tract-how-it-works" target="_blank" rel="noopener noreferrer">NIDDK · Trato urinário e micção</a></li>
+    <li><a href="https://www.nhlbi.nih.gov/health/lungs/breathing-benefits" target="_blank" rel="noopener noreferrer">NHLBI · Respiração e trocas gasosas</a></li>
+    <li><a href="https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs" target="_blank" rel="noopener noreferrer">OpenStax · Músculos do membro superior</a></li>
+    <li><a href="https://openstax.org/books/anatomy-and-physiology-2e/pages/10-3-muscle-fiber-contraction-and-relaxation" target="_blank" rel="noopener noreferrer">OpenStax · Contração e relaxamento das fibras musculares</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK554405/" target="_blank" rel="noopener noreferrer">StatPearls · Deglutição</a></li>
+    <li><a href="https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works" target="_blank" rel="noopener noreferrer">NIDDK · Digestão e absorção</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK542254/" target="_blank" rel="noopener noreferrer">StatPearls · Bile</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK539732/" target="_blank" rel="noopener noreferrer">StatPearls · Defecação</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK557585/" target="_blank" rel="noopener noreferrer">StatPearls · Região anal do períneo</a></li>
+  </ul>
+  <h3>Reprodução</h3>
+  <ul>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK500020/" target="_blank" rel="noopener noreferrer">StatPearls · Ciclo menstrual</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK553142/" target="_blank" rel="noopener noreferrer">StatPearls · Espermatogênese</a></li>
+    <li><a href="https://my.clevelandclinic.org/health/body/9117-male-reproductive-system" target="_blank" rel="noopener noreferrer">Cleveland Clinic · Sistema reprodutor masculino</a></li>
+    <li><a href="https://my.clevelandclinic.org/health/body/9118-female-reproductive-system" target="_blank" rel="noopener noreferrer">Cleveland Clinic · Sistema reprodutor feminino</a></li>
+    <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/pmid/40924132/" target="_blank" rel="noopener noreferrer">Anatomia da vulva e estruturas adjacentes · PMC</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK547660/" target="_blank" rel="noopener noreferrer">StatPearls · Anatomia da tuba uterina</a></li>
+    <li><a href="https://training.seer.cancer.gov/breast/anatomy.html" target="_blank" rel="noopener noreferrer">National Cancer Institute · Anatomia da mama</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/books/NBK148970/" target="_blank" rel="noopener noreferrer">OMS · Fisiologia da amamentação</a></li>
+    <li><a href="https://my.clevelandclinic.org/health/body/21849-corpus-luteum" target="_blank" rel="noopener noreferrer">Cleveland Clinic · Ovulação e corpo lúteo</a></li>
+    <li><a href="https://www.msdmanuals.com/pt/casa/fatos-r%C3%A1pidos-problemas-de-sa%C3%BAde-feminina/gesta%C3%A7%C3%A3o-normal/desenvolvimento-do-feto" target="_blank" rel="noopener noreferrer">Manual MSD · Desenvolvimento do feto</a></li>
+    <li><a href="https://www.ncbi.nlm.nih.gov/sites/books/NBK513278/" target="_blank" rel="noopener noreferrer">StatPearls · Fisiologia da ereção</a></li>
+  </ul>
+  <small>O modelo funciona sem internet. A consulta das fontes abre páginas externas.</small>
+</dialog>
+<script type="text/plain" id="licenca">The MIT License
+
+Copyright © 2010-2024 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+</script>
+
+<script type="module" src="./js/main.js"></script>
+<script src="../central-pwa-nav.js?v=3" defer></script>
+</body>
+</html>

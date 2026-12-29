@@ -34,11 +34,23 @@ globalThis.QuimiCraftFaunaModels=(()=>{
     harpy:{body:[.55,.23,.28,.33],head:[.87,-.15,.149],bill:[.10,.061,0x3e4348],wing:.74,tail:.36,leg:.28},
     jabiru:{body:[.86,.24,.25,.42],head:[1.28,-.31,.106],bill:[.36,.062,0x34363a],wing:.72,tail:.18,leg:.66},
     thrush:{body:[.22,.087,.108,.145],head:[.334,-.090,.061],bill:[.07,.027,0xa98548],wing:.21,tail:.15},
-    rhea:{body:[.96,.32,.36,.52],head:[1.71,-.34,.098],bill:[.125,.046,0x9a8065],wing:.33,tail:.18,leg:.71}
+    rhea:{body:[.96,.32,.36,.52],head:[1.71,-.34,.098],bill:[.125,.046,0x9a8065],wing:.33,tail:.18,leg:.71},
+    heron:{body:[.80,.165,.205,.36],head:[1.37,-.33,.082],bill:[.31,.036,0xd9a23e],wing:.64,tail:.17,leg:.66,neck:.17,plume:1},
+    ibis:{body:[.70,.165,.20,.31],head:[1.27,-.30,.083],bill:[.34,.034,0x4b3b3a],wing:.56,tail:.18,leg:.56,neck:.15,hook:.17},
+    songbird:{body:[.60,.20,.235,.31],head:[.97,-.185,.165],bill:[.12,.050,0xc7974a],wing:.46,tail:.42,leg:.40,crest:1},
+    chicken:{body:[.46,.205,.235,.29],head:[.86,-.235,.105],bill:[.075,.045,0xe0a23c],wing:.23,tail:.26,leg:.30,comb:1}
   };
 
   function create(T){
-    const finish=new T.MeshLambertMaterial({vertexColors:true});
+    const coats={
+      fur:QuimiCraftFinish.tag(new T.MeshStandardMaterial({vertexColors:true,roughness:.84}),"fur"),
+      feather:QuimiCraftFinish.tag(new T.MeshStandardMaterial({vertexColors:true,roughness:.76}),"feather"),
+      hide:QuimiCraftFinish.tag(new T.MeshStandardMaterial({vertexColors:true,roughness:.70}),"hide"),
+      scale:QuimiCraftFinish.tag(new T.MeshStandardMaterial({vertexColors:true,roughness:.52}),"scale"),
+      smooth:QuimiCraftFinish.tag(new T.MeshStandardMaterial({vertexColors:true,roughness:.30}),"smooth")
+    };
+    let finish=coats.fur;
+    const wet=build=>{const coat=finish;finish=coats.smooth;try{return build()}finally{finish=coat}};
     const color=new T.Color();
     const mix=(a,b,f)=>new T.Color(a).lerp(new T.Color(b),f).getHex();
     const pivot=(g,x=0,y=0,z=0)=>{
@@ -47,42 +59,97 @@ globalThis.QuimiCraftFaunaModels=(()=>{
       g.add(joint);
       return joint;
     };
+    // Curva suave entre os anéis de controle (Catmull-Rom), sem deixar a espessura passar de zero.
+    function smoothRings(rings,steps){
+      if(rings.length<3)return {rows:rings,steps:1};
+      const radius=rings[0].length>4?0:2;
+      const rows=[],last=rings.length-1;
+      for(let i=0;i<last;i++)for(let s=0;s<steps;s++){
+        const t=s/steps,before=rings[Math.max(0,i-1)],a=rings[i],b=rings[i+1],after=rings[Math.min(last,i+2)];
+        rows.push(a.map((value,k)=>{
+          const v=value+.5*t*(b[k]-before[k]+t*(2*before[k]-5*value+4*b[k]-after[k]+t*(3*(value-b[k])+after[k]-before[k])));
+          return k===radius||k===radius+1?Math.max(Math.min(value,b[k])*.86,v):v;
+        }));
+      }
+      rows.push(rings[last]);
+      return {rows,steps};
+    }
     function loft(g,rings,sides,paint){
-      const points=[],positions=[],colors=[];
-      for(const [z,y,width,height] of rings)for(let i=0;i<sides;i++){
-        const angle=(i+.5)*Math.PI*2/sides;
-        points.push([Math.sin(angle)*width,y+Math.cos(angle)*height,z]);
-      }
-      function triangle(a,b,c,tint){
-        color.setHex(tint);
-        for(const point of [a,b,c]){
-          positions.push(...point);
-          colors.push(color.r,color.g,color.b);
+      const size=Math.max(...rings.map(ring=>Math.max(ring[2],ring[3]))),patterned=typeof paint==="function"&&rings.length>5;
+      const {rows,steps}=smoothRings(rings,size<.045?1:size<.13?2:3);
+      const around=patterned?Math.max(14,Math.min(24,sides*2)):size<.045?7:size<.10?9:size<.22?12:16,positions=[],colors=[],indices=[];
+      const tint=(row,angle,wobble)=>{
+        if(typeof paint!=="function")return paint;
+        const cell=Math.min(rings.length-2,Math.max(0,Math.floor(row/steps+wobble*.16)));
+        return paint(cell,Math.cos(angle),((Math.floor(angle/(Math.PI*2)*sides+wobble*.2)%sides)+sides)%sides);
+      };
+      // As pontas ganham um anel menor: em vez de uma tampa reta, o volume se fecha arredondado.
+      const lid=(row,way)=>{const [z,y,w,h]=row,r=Math.min(w,h);return [z+way*r*.34,y,w*.64,h*.64]};
+      const shell=[lid(rows[0],-Math.sign(rows[rows.length-1][0]-rows[0][0]||1)),...rows,lid(rows[rows.length-1],Math.sign(rows[rows.length-1][0]-rows[0][0]||1))];
+      shell.forEach(([z,y,width,height],row)=>{
+        for(let i=0;i<around;i++){
+          const angle=(i+.5)*Math.PI*2/around,wobble=Math.sin(row*2.7+i*1.9);
+          positions.push(Math.sin(angle)*width,y+Math.cos(angle)*height,z);
+          color.setHex(tint(Math.min(rows.length-1,Math.max(0,row-1)),angle,wobble));colors.push(color.r,color.g,color.b);
         }
+      });
+      const total=shell.length;
+      for(let row=0;row<total-1;row++)for(let i=0;i<around;i++){
+        const next=(i+1)%around,r=row*around,n=r+around;
+        indices.push(r+i,n+i,r+next,r+next,n+i,n+next);
       }
-      for(let row=0;row<rings.length-1;row++)for(let edge=0;edge<sides;edge++){
-        const next=(edge+1)%sides,r=row*sides,n=r+sides;
-        const tint=typeof paint==="function"?paint(row,Math.cos((edge+1)*Math.PI*2/sides),edge):paint;
-        triangle(points[r+edge],points[n+edge],points[r+next],tint);
-        triangle(points[r+next],points[n+edge],points[n+next],tint);
-      }
-      for(const row of [0,rings.length-1]){
-        const [z,y]=rings[row];
-        for(let edge=0;edge<sides;edge++){
-          const next=(edge+1)%sides,i=row*sides;
-          const tint=typeof paint==="function"?paint(row,0,edge):paint;
-          triangle([0,y,z],points[i+(row===0?edge:next)],points[i+(row===0?next:edge)],tint);
+      for(const row of [0,total-1]){
+        const [z,y,w,h]=shell[row],center=positions.length/3,way=row?1:-1;
+        positions.push(0,y,z+way*Math.sign(shell[total-1][0]-shell[0][0]||1)*Math.min(w,h)*.16);
+        const k=row*around*3;colors.push(colors[k],colors[k+1],colors[k+2]);
+        for(let i=0;i<around;i++){
+          const next=(i+1)%around,a=row*around+i,b=row*around+next;
+          indices.push(center,...(row?[b,a]:[a,b]));
         }
       }
       const geometry=new T.BufferGeometry();
       geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
       geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
-      geometry.computeVertexNormals();
+      geometry.setIndex(indices);geometry.computeVertexNormals();
       const model=new T.Mesh(geometry,finish);
       model.userData.ownGeometry=true;
       g.add(model);
       return model;
     }
+    function sweep(g,path,tint,sides=10){
+      const {rows}=smoothRings(path,3),points=rows.map(([a,b,x,y,z])=>new T.Vector3(x,y,z)),positions=[],colors=[],indices=[];
+      const axis=new T.Vector3(),side=new T.Vector3(),up=new T.Vector3(),last=rows.length-1;
+      const ring=(center,radius,way)=>{
+        for(let i=0;i<sides;i++){
+          const a=i*Math.PI*2/sides;
+          positions.push(center.x+(side.x*Math.cos(a)+up.x*Math.sin(a))*radius+axis.x*way,center.y+(side.y*Math.cos(a)+up.y*Math.sin(a))*radius+axis.y*way,center.z+(side.z*Math.cos(a)+up.z*Math.sin(a))*radius+axis.z*way);
+          colors.push(color.r,color.g,color.b);
+        }
+      };
+      rows.forEach((row,i)=>{
+        color.setHex(typeof tint==="function"?tint(i/last):tint);
+        axis.copy(points[Math.min(last,i+1)]).sub(points[Math.max(0,i-1)]).normalize();
+        side.set(1,0,0).addScaledVector(axis,-axis.x).normalize();up.crossVectors(axis,side);
+        const r=(row[0]+row[1])*.5;
+        if(i===0)ring(points[0],r*.62,-r*.45);
+        ring(points[i],r,0);
+        if(i===last)ring(points[i],r*.62,r*.45);
+      });
+      const total=rows.length+2;
+      for(let row=0;row<total-1;row++)for(let i=0;i<sides;i++){
+        const next=(i+1)%sides,a=row*sides,b=a+sides;
+        indices.push(a+i,a+next,b+i,a+next,b+next,b+i);
+      }
+      for(let i=1;i<sides-1;i++){const end=(total-1)*sides;indices.push(0,i+1,i,end,end+i,end+i+1)}
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+      geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+      geometry.setIndex(indices);geometry.computeVertexNormals();
+      const model=new T.Mesh(geometry,finish);model.userData.ownGeometry=true;g.add(model);
+      return model;
+    }
+    // Ponto do caminho: raio e posição.
+    const knot=(r,x,y,z)=>[r,r,x,y,z];
     function subdivide(rings,count){
       const result=[rings[0]];
       for(let i=1;i<rings.length;i++)for(let j=1;j<=count;j++)
@@ -102,31 +169,15 @@ globalThis.QuimiCraftFaunaModels=(()=>{
       return model;
     }
     function eyes(head,width,height,z,iris){
-      for(const side of [-1,1]){
-        mound(head,side*width,height,z,width*.19,width*.20,width*.17,iris,6);
-        mound(head,side*width*1.095,height+.003,z-width*.065,width*.086,width*.128,width*.086,0x242025,5);
-      }
-    }
-    function batchSurfaces(group,rig){
-      const meshes=group.children.filter(child=>child.isMesh&&child.material===finish&&child!==rig.mane);
-      if(meshes.length>1){
-        const size=meshes.reduce((n,mesh)=>n+mesh.geometry.attributes.position.array.length,0);
-        const attributes={position:new Float32Array(size),normal:new Float32Array(size),color:new Float32Array(size)};
-        let offset=0;
-        for(const mesh of meshes){
-          mesh.updateMatrix();
-          const geometry=mesh.geometry.applyMatrix4(mesh.matrix);
-          for(const [key,array] of Object.entries(attributes))array.set(geometry.attributes[key].array,offset);
-          offset+=geometry.attributes.position.array.length;
-          group.remove(mesh);geometry.dispose();
+      wet(()=>{
+        for(const side of [-1,1]){
+          const r=width*.19;
+          mound(head,side*width,height,z,r*1.06,r*1.10,r*.96,0x2a2224,8);
+          mound(head,side*width*1.055,height+.001,z-r*.34,r*.82,r*.86,r*.70,iris,8);
+          mound(head,side*width*1.095,height+.002,z-r*.68,r*.44,r*.58,r*.44,0x151216,7);
+          mound(head,side*width*1.115+side*r*.10,height+r*.34,z-r*1.02,r*.17,r*.17,r*.12,0xfdf8ea,6);
         }
-        const geometry=new T.BufferGeometry();
-        for(const [key,array] of Object.entries(attributes))geometry.setAttribute(key,new T.BufferAttribute(array,3));
-        const mesh=new T.Mesh(geometry,finish);
-        mesh.userData.ownGeometry=true;
-        group.add(mesh);
-      }
-      for(const joint of group.children)if(joint.isGroup)batchSurfaces(joint,rig);
+      });
     }
     function tamarin(def,g,rig){
       const gold=def.coat,light=def.trim,amber=0xa54913,skin=0x544041,fingers=0x52343a;
@@ -225,7 +276,7 @@ globalThis.QuimiCraftFaunaModels=(()=>{
         (row,side)=>side<0?trim:shape==="hippopotamus"?belly:coat);
       const noseZ=-hy*.70-reach;
       if(cat||dog||bear||["coati","pampas_deer","lumen_deer"].includes(shape))
-        mound(head,0,snoutY+hy*.08,noseZ,hx*.32,hy*.19,hy*.14,ink,6);
+        wet(()=>mound(head,0,snoutY+hy*.08,noseZ-hy*.05,hx*.30,hy*.18,hy*.15,ink,8));
       eyes(head,hx*.76,hy*.24,-hy*.69,def.biolum?(def.glow||0x66fbff):shape==="elephant"?0xb19b80:0xe3b366);
       for(const side of [-1,1]){
         if(shape==="elephant"){
@@ -250,9 +301,8 @@ globalThis.QuimiCraftFaunaModels=(()=>{
       }
       if(shape==="elephant"){
         const trunk=pivot(head,0,-hy*.29,noseZ*.81),length=y*.86;
-        taper(trunk,[0,.04,.02],[0,-length*.42,-.18],.24,.16,coat,8);
-        taper(trunk,[0,-length*.42,-.18],[.05,-length*.76,-.25],.16,.115,warm,8);
-        taper(trunk,[.05,-length*.76,-.25],[.05,-length,-.39],.115,.073,warm,7);
+        sweep(trunk,[knot(.26,0,.06,.04),knot(.205,0,-length*.22,-.12),knot(.155,0,-length*.46,-.19),knot(.112,.03,-length*.76,-.24),knot(.080,.05,-length*.98,-.36),knot(.070,.05,-length*.99,-.45)],t=>t>.5?warm:coat,14);
+        for(let i=0;i<9;i++){const t=i/9;mound(trunk,.02*t,-length*(.10+t*.66),-.075-t*.155,.222-t*.112,.013,.222-t*.112,shade,9)}
         rig.tails.push(trunk);trunk.userData.sway=.32;
         for(const side of [-1,1]){
           taper(head,[side*.33,-.24,noseZ*.81],[side*.43,-.40,noseZ-.33],.13,.086,0xe9dec1);
@@ -303,10 +353,17 @@ globalThis.QuimiCraftFaunaModels=(()=>{
         const paw=[short?side*.072:0,-hip+.04,-(heavy?.045:.031)];
         const radius=w*(heavy?.42:.54);
         const darkLeg=pattern==="blacklegs"?0x322b2d:shade;
-        taper(leg,[-side*radius*.34,Math.max(.07,y-h*.10-hip),0],knee,radius,radius*.72,coat,7);
+        taper(leg,[-side*radius*.34,Math.max(.07,y-h*.10-hip),0],knee,radius*1.04,radius*.70,coat,8);
+        if(!short)mound(leg,-side*radius*.30,Math.max(.03,y-h*.22-hip),end>0?-.012:.012,radius*.98,radius*(end>0?1.62:1.34),radius*(end>0?1.52:1.24),coat,8);
         const lower=pivot(leg,...knee);leg.userData.lower=lower;
-        taper(lower,[0,.022,0],paw.map((value,i)=>value-knee[i]),radius*.72,radius*(heavy?.69:.51),darkLeg,6);
-        mound(lower,paw[0]-knee[0],paw[1]-knee[1],paw[2]-knee[2],radius*.72,.049,radius*.89,darkLeg,6);
+        const at=paw.map((value,i)=>value-knee[i]),hoofed=shape==="pampas_deer"||shape==="lumen_deer",claws=cat||dog||bear||shape==="coati";
+        taper(lower,[0,.022,0],at,radius*.70,radius*(heavy?.69:hoofed?.36:.46),darkLeg,8);
+        if(hoofed)wet(()=>{for(const toe of [-1,1])mound(lower,at[0]+toe*radius*.20,at[1]-.004,at[2]-radius*.20,radius*.24,.038,radius*.52,0x2c2523,7)});
+        else mound(lower,at[0],at[1]+.004,at[2]-radius*.10,radius*(heavy?.78:.70),.048,radius*.84,darkLeg,8);
+        if(claws)for(const toe of [-1,0,1]){
+          mound(lower,at[0]+toe*radius*.40,at[1]-.006,at[2]-radius*(toe?.72:.84),radius*.25,.034,radius*.34,mix(darkLeg,trim,.22),7);
+          if(bear)wet(()=>taper(lower,[at[0]+toe*radius*.40,at[1]-.006,at[2]-radius*1.02],[at[0]+toe*radius*.42,at[1]-.030,at[2]-radius*1.36],.015,.003,0x2b2422,5));
+        }else if(heavy)wet(()=>{for(const toe of [-1,0,1])mound(lower,at[0]+toe*radius*.42,at[1]-.014,at[2]-radius*(toe?.62:.74),radius*.23,.026,radius*.17,mix(trim,0xe8dcc4,.45),7)});
         leg.userData.phase=side===end?0:Math.PI;rig.legs.push(leg);
       }
       const brush=dog&&id!=="dog"&&id!=="wolf",tail=pivot(g,0,y+h*.42,length*(bear?.96:.82));
@@ -319,9 +376,10 @@ globalThis.QuimiCraftFaunaModels=(()=>{
       const lean=shape==="iguana"?.28:1;
       const tailBase=[0,0,0],tailMid=[0,tailLength*(shape==="coati"?.57:-.30*lean),tailLength*.57];
       const tailTip=[0,tailLength*(shape==="coati"?.92:cat?-.25:-.44*lean),tailLength*.87];
-      taper(tail,tailBase,tailMid,thick,thick*.85,coat,7);
-      taper(tail,tailMid,tailTip,thick*.85,thick*.54,brush?trim:shade,7);
-      taper(tail,tailTip,[0,tailTip[1]+(cat?.08:-.015),tailLength],thick*.54,.007,pattern==="blacklegs"||id==="lion"?ink:coat,7);
+      const tailEnd=pattern==="blacklegs"||id==="lion"?ink:brush?trim:cat?shade:coat;
+      sweep(tail,[knot(thick*.86,...tailBase),knot(thick*(brush?1.16:.92),0,tailMid[1]*.52,tailMid[2]*.52),knot(thick*(brush?1.10:.84),...tailMid),knot(thick*.62,...tailTip),
+        knot(thick*(brush?.16:cat?.46:.22),0,tailTip[1]+(cat?.08:-.015),tailLength)],t=>t>.78?tailEnd:stripes&&Math.floor(t*11)%2?shade:brush&&t>.52?shade:coat);
+      if(id==="lion")mound(tail,0,tailTip[1]+.07,tailLength,thick*1.15,thick*1.1,thick*1.7,ink,8);
       if(id==="lumen_fox"){
         const fxGlow=new T.MeshBasicMaterial({color:0x76f7ff,toneMapped:false});
         const fxViolet=new T.MeshBasicMaterial({color:0xb586ff,toneMapped:false});
@@ -345,39 +403,81 @@ globalThis.QuimiCraftFaunaModels=(()=>{
     }
 
     function bird(shape,def,g,rig){
-      const {body:[y,w,h,d],head:[hy,hz,r],bill:[reach,depth,billColor],wing,tail,leg=y*.50}=birds[shape];
-      const {coat,trim}=def,shade=mix(coat,0x29242f,.42),throat=shape==="thrush"||shape==="toucan"?trim:coat;
+      const {body:[y,w,h,d],head:[hy,hz,r],bill:[reach,depth,billColor],wing,tail,leg=y*.50,neck=0,hook=0,plume=0,crest=0,comb=0}=birds[shape];
+      const {coat,trim}=def,shade=mix(coat,0x29242f,.42),throat=["thrush","toucan","songbird","heron"].includes(shape)?trim:coat;
       const breast=shape==="harpy"?trim:throat;
       const body=pivot(g,0,y,0);rig.body=body;
       loft(body,[[-d,0,w*.39,h*.50],[-d*.53,0,w,h],[d*.22,0,w*.93,h*.91],[d*.78,.026,w*.51,h*.57],
-        [d,.06,w*.26,h*.22]],8,(row,side)=>side<-.10||row===0?breast:coat);
+        [d,.06,w*.26,h*.22]],10,(row,side)=>side<-.10||row===0?breast:coat);
       const neckColor=shape==="jabiru"?trim:breast;
-      taper(body,[0,h*.48,-d*.45],[0,hy-y-.025,hz],r*.97,r*.67,neckColor,7);
+      if(neck){
+        // Pescoço em S: sai do peito, recua e volta para a frente até a nuca.
+        const top=hy-y-.02,from=h*.34,path=[[-d*.62,from],[-d*.62-neck*.42,from+(top-from)*.26],[-d*.62+neck*.30,from+(top-from)*.62],[hz+r*.30,top]];
+        sweep(body,path.map(([z,up],i)=>knot(r*[1.75,1.02,.80,.72][i],0,up,z)),neckColor);
+        mound(body,0,h*.22,-d*.52,w*.62,h*.52,d*.34,neckColor,9);
+      }else taper(body,[0,h*(comb||crest?.20:.48),-d*(comb||crest?.42:.45)],[0,hy-y-.025,hz+(comb||crest?r*.2:0)],r*(comb?1.62:crest?1.25:.97),r*(comb||crest?.92:.67),neckColor,8);
       if(shape==="jabiru")taper(body,[0,h*.54,-d*.48],[0,h*.54+.14,-d*.54],r*1.01,r*.90,0xb62e30,7);
       const head=pivot(g,0,hy,hz);rig.head=head;
       mound(head,0,0,0,r,r*.91,r*.94,shape==="jabiru"?trim:shape==="harpy"?breast:coat);
       const tipZ=-r-reach;
-      loft(head,[[tipZ,-depth*.25,r*.10,depth*.154],[tipZ+reach*.34,depth*.08,r*.38,depth*.61],
-        [-r*.59,depth*.17,r*.61,depth]],7,(row,side)=>row===0&&shape==="toucan"?shade:side>.32?mix(billColor,0xffdfa5,.16):billColor);
+      if(hook){
+        // Bico longo e curvo do íbis.
+        wet(()=>sweep(head,[0,.3,.6,.85,1].map(t=>knot(depth*(1.08-t*.86),0,depth*.2-hook*t*t,-r*.62-(reach+r*.3)*t)),billColor,9));
+      }else wet(()=>loft(head,[[tipZ,-depth*.25,r*.10,depth*.154],[tipZ+reach*.34,depth*.08,r*.38,depth*.61],
+        [-r*.59,depth*.17,r*.61,depth]],7,(row,side)=>row===0&&shape==="toucan"?shade:side>.32?mix(billColor,0xffdfa5,.16):billColor));
       if(shape==="macaw")for(const side of [-1,1])mound(head,side*r*.81,-r*.29,-r*.56,r*.29,r*.28,r*.21,0xe7b337,6);
       if(shape==="harpy")for(const side of [-1,1])
         taper(head,[side*.06,r*.64,.012],[side*.103,r*1.6,.060],.045,.009,shade,5);
-      eyes(head,r*.79,r*.18,-r*.60,shape==="macaw"?0xe7b337:0xb78a52);
+      if(plume)for(const side of [-1,1]){
+        taper(head,[side*r*.34,r*.58,-r*.20],[side*r*.52,r*.50,r*2.5],r*.20,.004,mix(coat,0x23303c,.72),6,.6);
+        for(let i=0;i<3;i++)taper(body,[side*w*(.18+i*.12),-h*.30-i*.012,-d*.72],[side*w*(.22+i*.14),-h*.92-i*.03,-d*.86],w*.10,.004,trim,5,.5);
+      }
+      if(crest)for(let i=0;i<3;i++)taper(head,[0,r*(.72-i*.10),r*(.02+i*.28)],[0,r*(1.55-i*.24),r*(.62+i*.42)],r*(.30-i*.05),.006,i%2?shade:coat,6,.55);
+      if(comb){
+        const red=0xc2302c;
+        wet(()=>{
+          for(const [z,height,size] of [[-.62,.95,.30],[-.18,1.26,.36],[.28,1.18,.34],[.70,.86,.27]])mound(head,0,r*height,r*z,r*.13,r*size,r*size*.80,red,7);
+          mound(head,0,r*.80,r*.02,r*.12,r*.24,r*.86,red,7);
+          for(const side of [-1,1]){
+            mound(head,side*r*.24,-r*.86,-r*.86,r*.17,r*.40,r*.22,red,7);
+            mound(head,side*r*.76,r*.10,-r*.34,r*.22,r*.40,r*.38,0xcf4a40,7);
+            mound(head,side*r*.88,-r*.36,r*.10,r*.10,r*.20,r*.15,0xf0e3d0,6);
+          }
+        });
+        // Colar de penas do pescoço
+        for(let i=0;i<9;i++){
+          const a=(i-4)*.52,x=Math.sin(a),z=-Math.cos(a);
+          taper(body,[x*r*.72,(hy-y)*.72,hz*.72+z*r*.62],[x*w*.86,h*.42,-d*.28+z*d*.30],r*.34,.012,i%2?breast:mix(breast,trim,.45),6,.5);
+        }
+      }
+      eyes(head,r*.79,r*.18,-r*.60,shape==="macaw"?0xe7b337:comb?0xd8882e:0xb78a52);
       for(const side of [-1,1]){
         const shoulder=pivot(body,side*w*.83,h*.24,0);
         shoulder.userData.side=side;rig.wings.push(shoulder);
-        taper(shoulder,[0,0,0],[side*wing*.53,-.01,.041],d*.49,d*.30,coat,7,.26);
-        for(let i=0;i<4;i++){
-          const tip=[side*wing*(1-i*.11),-.028,d*(.16+i*.15)];
-          taper(shoulder,[side*wing*.36,0,-d*.21+i*d*.135],tip,d*.122,.006,i%2?shade:coat,5,.32);
+        taper(shoulder,[0,0,0],[side*wing*.53,-.01,.041],d*.49,d*.30,coat,8,.26);
+        for(let i=0;i<8;i++){
+          const t=i/7,tip=[side*wing*(1.02-t*.52),-.030-t*.012,d*(.10+t*.62)];
+          taper(shoulder,[side*wing*(.44-t*.30),-.006,-d*.24+t*d*.44],tip,d*(.082+t*.020),.010,i%2?shade:mix(shade,coat,.45),6,.24);
+        }
+        for(let i=0;i<5;i++){
+          const t=i/4;
+          taper(shoulder,[side*wing*(.40-t*.30),.020,-d*.26+t*d*.32],[side*wing*(.74-t*.42),.004,d*(.02+t*.34)],d*.090,.014,i%2?coat:mix(coat,trim,.22),6,.30);
         }
         const foot=pivot(g,side*w*.50,leg,.04);foot.userData.phase=side>0?0:Math.PI;rig.legs.push(foot);
-        const tint=shape==="harpy"?0xc59349:0x716456;
-        taper(foot,[0,.06,.02],[0,-leg+.045,0],r*.30,r*.22,tint,6);
-        for(const toe of [-1,0,1])taper(foot,[0,-leg+.045,0],[toe*r*.27,-leg+.041,-r*.73],r*.16,.008,tint,5);
+        const tint=shape==="harpy"?0xc59349:comb?0xd99a35:shape==="heron"?0x8d8a52:shape==="ibis"?0xb0674f:0x716456;
+        const plumed=[0,-leg*(neck?.16:.34),.012],thin=Math.max(.0085,r*(comb||crest?.12:neck?.15:.20));
+        taper(foot,[0,.075,.012],plumed,r*(neck?.50:.62),thin*1.4,neck?breast:mix(coat,breast,.5),7);
+        wet(()=>{
+          mound(foot,0,-leg*.50,.004,thin*1.35,thin*1.5,thin*1.35,tint,6);
+          taper(foot,plumed,[0,-leg+.030,0],thin*1.12,thin,tint,6);
+          for(const toe of [-1,0,1])taper(foot,[0,-leg+.028,0],[toe*r*.42,-leg+.012,-r*(toe?.72:.92)],thin*.92,.005,tint,5);
+          taper(foot,[0,-leg+.028,0],[0,-leg+.014,r*.48],thin*.85,.005,tint,5);
+        });
       }
       const fan=pivot(body,0,0,d*.67);rig.tails.push(fan);
-      for(const i of [-1,0,1])taper(fan,[i*w*.14,0,0],[i*tail*.31,-tail*.23,tail],w*.30,w*.14,shade,6,.33);
+      const spread=comb?.24:.42,lift=comb?.95:-.23;
+      for(let i=-3;i<=3;i++)taper(fan,[i*w*.07,.004*Math.abs(i),0],[i*tail*spread*.36,tail*lift*(1-Math.abs(i)*.07),tail*(1-Math.abs(i)*.055)],w*.17,w*.075,
+        comb?(i%2?0x2d2a30:0xb23a30):i%2?mix(shade,coat,.30):shade,6,.24);
     }
 
     function frog(def,g,rig){
@@ -416,16 +516,18 @@ globalThis.QuimiCraftFaunaModels=(()=>{
       }
     }
 
+    const surfaces={elephant:"hide",rhinoceros:"hide",hippopotamus:"hide",tatu:"hide",iguana:"scale",lumen_frog:"scale"};
     function terrestrial(id,def,g,rig,seed){
+      finish=coats[surfaces[def.shape]??(birds[def.shape]?"feather":"fur")];
       if(def.shape==="tamarin")tamarin(def,g,rig);
       else if(def.shape==="lumen_frog")frog(def,g,rig);
       else if(birds[def.shape])bird(def.shape,def,g,rig);
       else quadruped(id,def,g,rig,seed);
-      batchSurfaces(g,rig);
       g.scale.setScalar(def.scale);
     }
 
     function freshwater(id){
+      finish=coats.scale;
       const group=new T.Group(),wings=[],tail=[],stems=[],arms=[];
       const snake=id==="green_anaconda",manatee=id==="amazon_manatee";
       let jaw=null;

@@ -1,83 +1,99 @@
 (function () {
   'use strict';
-  const esc = value => window.LexiconEducationUtils.escapeHTML(value);
+  const { escapeHTML: esc, cleanQuestion, solved } = window.LexiconEducationUtils;
+  const store = window.LexiconStorage, edu = window.LexiconEducation, curriculum = window.LexiconCurriculum;
 
-  function download(name, content, type='text/plain;charset=utf-8') {
-    const blob = new Blob([content], {type});
-    const url = URL.createObjectURL(blob); const a = document.createElement('a');
-    a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),500);
+  function download(name, content, type) {
+    const url = URL.createObjectURL(new Blob([content], { type })), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
-  function csvEscape(value) { const s=String(value??''); return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; }
+  // Ponto e vírgula + BOM: é o que o Excel em português abre direto em colunas e com acentos.
+  function csvCell(value) {
+    let s = String(value ?? ''); if (/^[=+\-@\t]/.test(s)) s = "'" + s;
+    return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+  const option = (value, label, selected) => `<option value="${esc(value)}" ${String(value) === String(selected) ? 'selected' : ''}>${esc(label)}</option>`;
+  const toggle = (name, label, value) => `<label class="toggle"><span>${label}</span><input type="checkbox" name="${name}" ${value ? 'checked' : ''}><i></i></label>`;
+
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
   class TeacherMode {
-    constructor(hooks={}) { this.hooks=hooks; }
-    render(container) {
-      const t=window.LexiconStorage.state.teacher;
-      const year=window.LexiconCurriculum.getYear(t.year);
-      container.innerHTML=`
-        <section class="teacher-console view-panel">
-          <div class="view-heading"><div><span class="micro-label">CLASSROOM CONTROL</span><h1>Teacher Mode</h1><p>Monte uma sessão jogável, projetável ou avaliativa sem login e sem internet.</p></div><button type="button" class="icon-close" data-back aria-label="Voltar">×</button></div>
-          <div class="teacher-grid">
-            <form class="teacher-form" id="teacher-form">
-              <label>Ano escolar<select name="year">${[6,7,8,9].map(y=>`<option value="${y}" ${Number(t.year)===y?'selected':''}>${y}º ano</option>`).join('')}</select></label>
-              <label>Tópico<select name="topic" id="teacher-topic">${this.topicOptions(year,t.topic)}</select></label>
-              <label>Dificuldade<select name="difficulty"><option value="starter" ${t.difficulty==='starter'?'selected':''}>Visual / inicial</option><option value="guided" ${t.difficulty==='guided'?'selected':''}>Prática guiada</option><option value="independent" ${t.difficulty==='independent'?'selected':''}>Desafio independente</option></select></label>
-              <label>Nível de apoio<select name="supportLevel"><option value="1" ${Number(t.supportLevel)===1?'selected':''}>Nível 1 — apoio visual</option><option value="2" ${Number(t.supportLevel)===2?'selected':''}>Nível 2 — guiado</option><option value="3" ${Number(t.supportLevel)===3?'selected':''}>Nível 3 — independente</option></select></label>
-              <label>Quantidade de questões<input name="sessionLength" type="number" min="3" max="40" value="${Number(t.sessionLength)||10}"></label>
-              <label>Modo<select name="mode"><option value="practice" ${t.mode==='practice'?'selected':''}>Prática</option><option value="assessment" ${t.mode==='assessment'?'selected':''}>Avaliação</option><option value="random" ${t.mode==='random'?'selected':''}>Missão aleatória</option></select></label>
-              <div class="switch-grid">
-                ${this.switch('timers','Cronômetro',t.timers)}${this.switch('combat','Combate',t.combat)}${this.switch('bosses','Boss battles',t.bosses)}${this.switch('ptSupport','Apoio em PT-BR',t.ptSupport)}${this.switch('projector','Modo projetor',t.projector)}
-              </div>
-              <div class="teacher-actions"><button type="submit" class="primary-button">Iniciar sessão</button><button type="button" class="secondary-button" id="preview-questions">Pré-visualizar questões</button></div>
-            </form>
-            <aside class="mapping-panel">
-              <span class="micro-label">CURRICULUM MAP</span><h2>${esc(year.label)} · ${esc(year.sector)}</h2>
-              <p>A BNCC é anual. Esta plataforma usa o recorte curricular definido pelo professor para o 2º trimestre de 2026 e mantém os códigos apenas como referências de alinhamento.</p>
-              <div class="code-cloud">${year.bncc.map(code=>`<span>${code}</span>`).join('')}</div>
-              <div id="topic-objective">${this.topicObjective(year,t.topic)}</div>
-              <div class="teacher-tools">
-                <button type="button" class="tool-button" id="export-results">Exportar resultados CSV</button>
-                <button type="button" class="tool-button" id="print-report">Relatório para impressão</button>
-                <button type="button" class="tool-button" id="export-questions">Exportar banco local</button>
-                <label class="tool-button file-tool">Importar questões<input id="import-questions" type="file" accept="application/json"></label>
-                <button type="button" class="tool-button danger" id="reset-progress">Redefinir progresso do perfil</button>
-                <button type="button" class="tool-button danger" id="clear-data">Limpar dados locais da turma</button>
-              </div>
-            </aside>
-          </div>
-          <section class="question-preview" id="question-preview" hidden></section>
-        </section>`;
-      const form=container.querySelector('#teacher-form');
-      container.querySelector('[data-back]').addEventListener('click',()=>this.hooks.back?.());
-      form.year.addEventListener('change',()=>{
-        const y=window.LexiconCurriculum.getYear(form.year.value);container.querySelector('#teacher-topic').innerHTML=this.topicOptions(y,'all');
-        container.querySelector('.mapping-panel h2').textContent=`${y.label} · ${y.sector}`;
-        container.querySelector('.code-cloud').innerHTML=y.bncc.map(code=>`<span>${code}</span>`).join('');
-        container.querySelector('#topic-objective').innerHTML=this.topicObjective(y,'all');
-      });
-      form.topic.addEventListener('change',()=>{const y=window.LexiconCurriculum.getYear(form.year.value);container.querySelector('#topic-objective').innerHTML=this.topicObjective(y,form.topic.value);});
-      form.addEventListener('change',()=>this.persist(form));
-      form.addEventListener('submit',e=>{e.preventDefault();const config=this.persist(form);this.hooks.launch?.(config);});
-      container.querySelector('#preview-questions').addEventListener('click',()=>this.preview(container,form));
-      container.querySelector('#export-results').addEventListener('click',()=>this.exportResults());
-      container.querySelector('#print-report').addEventListener('click',()=>this.printReport());
-      container.querySelector('#export-questions').addEventListener('click',()=>download('lexicon-aegis-question-bank.json',JSON.stringify(window.LexiconEducation.allQuestions(),null,2),'application/json'));
-      container.querySelector('#import-questions').addEventListener('change',e=>this.importQuestions(e));
-      container.querySelector('#reset-progress').addEventListener('click',()=>{const p=window.LexiconStorage.activeProfile();if(p&&confirm(`Redefinir todo o progresso de ${p.name}?`)){window.LexiconStorage.resetProfileProgress(p.id);alert('Progresso redefinido.');}});
-      container.querySelector('#clear-data').addEventListener('click',()=>{if(confirm('Apagar todos os perfis, resultados e configurações locais deste navegador?')){window.LexiconStorage.clearClassroomData();document.documentElement.classList.remove('projector-mode');this.hooks.back?.();window.LexiconApp?.openProfileEditor?.();}});
+    constructor(hooks) { this.hooks = hooks; }
+    get app() { return this.hooks.app; }
+
+    render(root) {
+      const t = store.state.teacher; this.root = root;
+      root.innerHTML = `<section class="sheet teacher">
+        <header class="sheet-head"><div><h1>Professor</h1><p class="lede">Monte a atividade e projete ou deixe a turma jogar. Sem login e sem internet.</p></div></header>
+        <div class="teacher-grid">
+          <form id="teacher-form">
+            <div class="fields two">
+              <label>Atividade<select name="mode">${option('practice', 'Treino com correção', t.mode)}${option('assessment', 'Avaliação', t.mode)}${option('random', 'Missão no jogo', t.mode)}</select></label>
+              <label>Ano<select name="year">${[6, 7, 8, 9].map(y => option(y, `${y}º ano`, t.year)).join('')}</select></label>
+              <label>Tópico<select name="topic"></select></label>
+              <label>Nível<select name="supportLevel">${option(1, 'Com apoio', t.supportLevel)}${option(2, 'Guiado', t.supportLevel)}${option(3, 'Independente', t.supportLevel)}</select></label>
+              <label data-for="questions">Questões<input name="sessionLength" type="number" inputmode="numeric" min="3" max="40" value="${Number(t.sessionLength) || 10}"></label>
+            </div>
+            <div class="toggles">${toggle('timers', '45 segundos por questão', t.timers)}${toggle('ptSupport', 'Instruções em português', t.ptSupport)}${toggle('projector', 'Letras grandes para projetor', t.projector)}<div data-for="mission">${toggle('combat', 'Criaturas no caminho', t.combat)}${toggle('bosses', 'Chefe no final', t.bosses)}</div></div>
+            <div class="row"><button class="primary-button" type="submit">Iniciar</button><button class="quiet-button" type="button" id="preview">Ver questões</button></div>
+            <p class="note" id="pool"></p>
+          </form>
+          <aside class="alignment" id="alignment"></aside>
+        </div>
+        <div id="question-list" hidden></div>
+        <details class="class-data"><summary>Dados da turma</summary>
+          <div class="row"><button class="quiet-button" id="csv">Resultados em planilha</button><button class="quiet-button" id="report">Relatório para imprimir</button><button class="quiet-button" id="bank">Baixar banco de questões</button><label class="quiet-button file">Importar questões<input id="import" type="file" accept="application/json,.json"></label></div>
+          <div class="row"><button class="quiet-button danger" id="reset">Zerar o progresso do perfil atual</button><button class="quiet-button danger" id="clear">Apagar tudo deste aparelho</button></div>
+        </details>
+      </section>`;
+      const $ = s => root.querySelector(s), form = $('#teacher-form'); this.form = form;
+      this.fillTopics(t.topic); this.refresh();
+      form.addEventListener('change', e => { if (e.target.name === 'year') this.fillTopics('all'); this.persist(); this.refresh(); });
+      form.addEventListener('submit', e => { e.preventDefault(); this.hooks.launch(this.persist()); });
+      $('#preview').onclick = () => this.preview(); $('#csv').onclick = () => this.exportResults(); $('#report').onclick = () => this.report();
+      $('#bank').onclick = () => download('lexicon-aegis-questoes.json', JSON.stringify(edu.allQuestions(), null, 2), 'application/json');
+      $('#import').onchange = e => this.importQuestions(e.target);
+      $('#reset').onclick = async () => { const p = store.activeProfile(); if (!p) return this.app.toast('Nenhum perfil ativo.'); if (await this.app.confirm(`Zerar o progresso de ${p.name}?`, 'Missões, Cores e domínio voltam a zero. O histórico de atividades continua nos resultados.', 'Zerar')) { store.resetProfileProgress(p.id); this.app.toast('Progresso zerado.'); } };
+      $('#clear').onclick = async () => { if (await this.app.confirm('Apagar tudo deste aparelho?', 'Todos os perfis, resultados, questões importadas e ajustes serão apagados. Não dá para desfazer.', 'Apagar tudo')) { store.clearClassroomData(); window.LexiconAccessibility.apply(store.state.settings); this.app.showHome(); this.app.openProfile(); } };
     }
-    topicOptions(year,selected){return `<option value="all" ${selected==='all'?'selected':''}>Todos os tópicos</option>`+year.topics.map(topic=>`<option value="${topic.id}" ${selected===topic.id?'selected':''}>${esc(topic.label)}</option>`).join('');}
-    topicObjective(year,topicId){if(topicId==='all')return `<h3>Objetivos do setor</h3><ul>${year.topics.map(t=>`<li><strong>${esc(t.label)}:</strong> ${esc(t.objective)}</li>`).join('')}</ul>`;const t=year.topics.find(x=>x.id===topicId);return `<h3>${esc(t?.label||'Objetivo')}</h3><p>${esc(t?.objective||'')}</p>`;}
-    switch(name,label,value){return `<label class="switch-row"><span>${label}</span><input type="checkbox" name="${name}" ${value?'checked':''}><i></i></label>`;}
-    persist(form){
-      const data=new FormData(form);const config={year:Number(data.get('year')),topic:data.get('topic'),difficulty:data.get('difficulty'),supportLevel:Number(data.get('supportLevel')),sessionLength:clamp(Number(data.get('sessionLength'))||10,3,40),mode:data.get('mode'),timers:form.timers.checked,combat:form.combat.checked,bosses:form.bosses.checked,ptSupport:form.ptSupport.checked,projector:form.projector.checked};
-      window.LexiconStorage.setTeacher(config);window.LexiconAccessibility.apply(window.LexiconStorage.state.settings);document.documentElement.classList.toggle('projector-mode',config.projector);return config;
+    fillTopics(selected) { const year = curriculum.getYear(this.form.year.value); this.form.topic.innerHTML = option('all', 'Todos os tópicos', selected) + year.topics.map(t => option(t.id, t.pt, selected)).join(''); }
+    persist() {
+      const f = this.form, config = { mode: f.mode.value, year: Number(f.year.value), topic: f.topic.value, supportLevel: Number(f.supportLevel.value), sessionLength: Math.max(3, Math.min(40, Number(f.sessionLength.value) || 10)), timers: f.timers.checked, combat: f.combat.checked, bosses: f.bosses.checked, ptSupport: f.ptSupport.checked, projector: f.projector.checked };
+      store.setTeacher(config); window.LexiconAccessibility.apply(store.state.settings); return config;
     }
-    preview(container,form){const config=this.persist(form);const questions=window.LexiconEducation.selectSession(config,Math.min(12,config.sessionLength));const box=container.querySelector('#question-preview');box.hidden=false;box.innerHTML=`<div class="preview-heading"><div><span class="micro-label">QUESTION PREVIEW</span><h2>${questions.length} questões selecionadas</h2></div><button class="text-button" data-close-preview>Fechar</button></div>${questions.map((q,i)=>`<article><span>${String(i+1).padStart(2,'0')} · ${esc(q.type)}</span><h3>${esc(q.prompt)}</h3><p><strong>Resposta:</strong> ${esc(q.correctAnswer)}</p><small>${q.bnccCodes.join(', ')}</small></article>`).join('')}`;box.querySelector('[data-close-preview]').onclick=()=>box.hidden=true;box.scrollIntoView({behavior:window.LexiconStorage.state.settings.reducedMotion?'auto':'smooth'});}
-    exportResults(){const sessions=window.LexiconStorage.state.sessions;const headers=['date','profile','type','year','mission','topic','score','rank','time','correct','incorrect','accuracy'];const rows=sessions.map(s=>{const p=window.LexiconStorage.state.profiles.find(x=>x.id===s.profileId);return [s.date,p?.name||'',s.type||'',s.year||'',s.missionName||'',s.topic||'',s.score||'',s.rank||'',s.time||'',s.correct||0,s.incorrect||0,s.accuracy??''];});download('lexicon-aegis-results.csv',[headers,...rows].map(row=>row.map(csvEscape).join(',')).join('\n'),'text/csv;charset=utf-8');}
-    printReport(){const p=window.LexiconStorage.activeProfile();const sessions=window.LexiconStorage.state.sessions.filter(s=>!p||s.profileId===p.id).slice(0,30);const win=window.open('','_blank','noopener,noreferrer');if(!win)return alert('O navegador bloqueou a janela de impressão.');win.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Lexicon Aegis — Relatório</title><style>body{font:12pt Arial;color:#111;margin:2cm}h1{font-size:22pt}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #999;padding:7px;text-align:left}.mastery{display:grid;grid-template-columns:1fr 1fr;gap:8px}.card{border:1px solid #bbb;padding:10px}@media print{button{display:none}}</style></head><body><h1>Lexicon Aegis — Relatório local</h1><p><strong>Estudante:</strong> ${esc(p?.name||'Turma')} · <strong>Ano:</strong> ${p?.year||'—'}º · <strong>Gerado:</strong> ${new Date().toLocaleString('pt-BR')}</p><h2>Domínio por tópico</h2><div class="mastery">${Object.entries(p?.mastery||{}).map(([id,m])=>`<div class="card"><strong>${esc(id)}</strong><br>${m.state} · ${m.percent}%<br>${m.correct}/${m.attempts} acertos</div>`).join('')}</div><h2>Sessões recentes</h2><table><thead><tr><th>Data</th><th>Atividade</th><th>Acertos</th><th>Precisão</th><th>Tempo</th></tr></thead><tbody>${sessions.map(s=>`<tr><td>${new Date(s.date).toLocaleDateString('pt-BR')}</td><td>${esc(s.missionName||s.topic||s.type)}</td><td>${s.correct||0}/${(s.correct||0)+(s.incorrect||0)}</td><td>${s.accuracy??'—'}%</td><td>${Math.round(s.time||0)}s</td></tr>`).join('')}</tbody></table><button onclick="print()">Imprimir</button></body></html>`);win.document.close();}
-    async importQuestions(event){const file=event.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!Array.isArray(data))throw new Error('O arquivo precisa conter uma lista de questões.');const valid=data.filter(q=>q&&q.id&&q.schoolYear&&q.topic&&q.prompt&&Array.isArray(q.options)&&q.correctAnswer);if(!valid.length)throw new Error('Nenhuma questão válida encontrada.');window.LexiconStorage.state.customQuestions=valid;window.LexiconStorage.save(true);alert(`${valid.length} questões locais importadas.`);}catch(error){alert(`Não foi possível importar: ${error.message}`);}event.target.value='';}
+    refresh() {
+      const f = this.form, year = curriculum.getYear(f.year.value), mission = f.mode.value === 'random', topics = f.topic.value === 'all' ? year.topics : year.topics.filter(t => t.id === f.topic.value), pool = edu.filter({ year: year.id, topic: f.topic.value, supportLevel: Number(f.supportLevel.value) }), codes = f.topic.value === 'all' ? year.bncc : [...new Set(pool.flatMap(q => q.bnccCodes))].sort();
+      this.root.querySelectorAll('[data-for="mission"]').forEach(e => { e.hidden = !mission; }); this.root.querySelectorAll('[data-for="questions"]').forEach(e => { e.hidden = mission; });
+      this.root.querySelector('#pool').textContent = mission ? 'A missão usa as questões do tópico e completa com outras do mesmo ano, se faltar.' : `${count(pool.length, 'questão disponível', 'questões disponíveis')} nesta combinação.`;
+      this.root.querySelector('#alignment').innerHTML = `<h2>Objetivos</h2><ul>${topics.map(t => `<li><b>${esc(t.pt)}</b> ${esc(t.objective)}</li>`).join('')}</ul><h2>BNCC</h2><p class="codes">${codes.map(c => `<span>${esc(c)}</span>`).join('')}</p><p class="note">Os códigos são referência de alinhamento. O recorte por trimestre (2º trimestre de ${curriculum.schoolYear}) é uma escolha do planejamento, não da BNCC.</p>`;
+    }
+    preview() {
+      const config = this.persist(), list = edu.filter(config), box = this.root.querySelector('#question-list'); box.hidden = false;
+      box.innerHTML = `<h2>${count(list.length, 'questão', 'questões')}</h2><ol class="question-list">${list.map(q => `<li>${solved(q)}${q.listenText ? `<p class="note" lang="en">Áudio: ${esc(q.listenText)}</p>` : ''}</li>`).join('')}</ol>`; box.scrollIntoView({ behavior: window.LexiconAccessibility.calm() ? 'auto' : 'smooth' });
+    }
+    describe(s) { return s.missionName || (s.topic === 'all' ? 'Vários tópicos' : curriculum.findTopic(s.topic)?.pt) || 'Treino'; }
+    exportResults() {
+      const types = { practice: 'Treino', assessment: 'Avaliação', campaign: 'Missão', boss: 'Chefe' }, rows = store.state.sessions.map(s => [new Date(s.date).toLocaleString('pt-BR'), store.state.profiles.find(p => p.id === s.profileId)?.name || '', types[s.type] || s.type, s.year ? `${s.year}º` : '', this.describe(s), s.correct || 0, s.incorrect || 0, `${s.accuracy ?? 0}%`, Math.round(s.time || 0), s.rank || '', s.cores ?? '', s.score ?? '']);
+      if (!rows.length) { this.app.toast('Ainda não há resultados para exportar.'); return; }
+      download('lexicon-aegis-resultados.csv', '\ufeff' + [['Data', 'Estudante', 'Atividade', 'Ano', 'Conteúdo', 'Acertos', 'Erros', 'Aproveitamento', 'Tempo (s)', 'Conceito', 'Cores', 'Pontos'], ...rows].map(r => r.map(csvCell).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+    }
+    // O relatório sai em uma moldura invisível: não depende de janela nova, que o navegador costuma bloquear.
+    report() {
+      const p = store.activeProfile(); if (!p) { this.app.toast('Escolha um perfil para gerar o relatório.'); return; }
+      const sessions = store.state.sessions.filter(s => s.profileId === p.id).slice(0, 30), topics = [6, 7, 8, 9].flatMap(y => curriculum.getYear(y).topics.map(t => ({ y, t, m: store.mastery(p, t.id) }))).filter(x => x.m.attempts), frame = document.createElement('iframe'); frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; document.body.appendChild(frame);
+      const doc = frame.contentDocument; doc.open(); doc.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Lexicon Aegis — ${esc(p.name)}</title><style>body{font:11pt/1.45 Georgia,serif;color:#1c1830;margin:1.6cm}h1{font-size:20pt;margin:0}h2{font-size:13pt;margin:22pt 0 6pt}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:5pt 6pt;text-align:left}th{font-weight:600}td:last-child,th:last-child{text-align:right}</style></head><body><h1>${esc(p.name)}</h1><p>${p.year}º ano · ${p.completedMissions.length} missões concluídas · gerado em ${new Date().toLocaleDateString('pt-BR')}</p><h2>Domínio por tópico</h2>${topics.length ? `<table><tr><th>Tópico</th><th>Ano</th><th>Situação</th><th>De primeira</th><th>Domínio</th></tr>${topics.map(({ y, t, m }) => `<tr><td>${esc(t.pt)}</td><td>${y}º</td><td>${edu.stateLabel(m.state)}</td><td>${m.correct} de ${m.attempts}</td><td>${m.percent}%</td></tr>`).join('')}</table>` : '<p>Ainda sem respostas registradas.</p>'}<h2>Atividades recentes</h2>${sessions.length ? `<table><tr><th>Data</th><th>Conteúdo</th><th>Acertos</th><th>Aproveitamento</th></tr>${sessions.map(s => `<tr><td>${new Date(s.date).toLocaleDateString('pt-BR')}</td><td>${esc(this.describe(s))}</td><td>${s.correct || 0} de ${(s.correct || 0) + (s.incorrect || 0)}</td><td>${s.accuracy ?? 0}%</td></tr>`).join('')}</table>` : '<p>Nenhuma atividade ainda.</p>'}</body></html>`); doc.close();
+      setTimeout(() => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); }, 150);
+    }
+    async importQuestions(input) {
+      const file = input.files?.[0]; input.value = ''; if (!file) return;
+      try {
+        let data; try { data = JSON.parse(await file.text()); } catch { throw new Error('o arquivo não é um JSON válido'); }
+        if (!Array.isArray(data)) throw new Error('o arquivo precisa ser uma lista de questões');
+        const own = new Map(window.LEXICON_QUESTIONS.map(q => [q.id, JSON.stringify(q)])), valid = data.map(cleanQuestion).filter(Boolean), fresh = valid.filter(q => own.get(q.id) !== JSON.stringify(data.find(d => d.id === q.id)));
+        if (!valid.length) throw new Error('nenhuma questão válida encontrada'); store.state.customQuestions = fresh; store.save(true); this.refresh(); const skipped = data.length - valid.length;
+        this.app.toast(fresh.length ? `${count(fresh.length, 'questão importada', 'questões importadas')}${skipped ? `; ${count(skipped, 'incompleta ficou', 'incompletas ficaram')} de fora` : ''}.` : 'O arquivo é igual ao banco atual. Nada mudou.');
+      } catch (error) { this.app.toast(`Não foi possível importar: ${error.message}.`); }
+    }
   }
-  function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
-  window.LexiconTeacherMode=TeacherMode;
+  window.LexiconTeacherMode = TeacherMode;
 })();

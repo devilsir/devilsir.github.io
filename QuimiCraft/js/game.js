@@ -770,7 +770,7 @@ function liquidAim(){
 }
 const _liquidDir=new THREE.Vector3(),_liquidOrigin=new THREE.Vector3();
 function useWorldBucket(id){
-  const slot=invSlots[state.selected];if(!slot)return;
+  const slot=heldSlot();if(!slot)return;
   if(id==="bucket"){
     const t=liquidAim();if(!t)return toast("Aponte o balde para água ou lava. Aproxime-se da superfície.");
     if(isLabPlacementRestricted(t.x,t.y,t.z))return toast("Líquidos protegidos do laboratório não podem ser coletados");
@@ -1828,7 +1828,11 @@ const keys={},settings=touchInput
   :{preset:"high",render:horizon.presetRange.high,sense:.5,volume:.7,shadows:2,ao:2,water:2,particles:2,vegetation:2,resolution:1,clouds:true,mobs:2},
   state={playing:false,started:false,startQueued:false,loading:false,awaitingEntry:false,inventory:false,signEditor:false,summonModal:false,chemistry:false,periodic:false,shop:false,character:false,chat:false,devOpen:false,graphics:false,history:false,professor:false,scientificNotebook:false,researchTree:false,scienceStation:false,paused:false,gamemode:"survival",selected:0,left:false,right:false,target:null,breakKey:"",breakTime:0,cameraMode:0,day:.23,dayCount:1,lastFrame:performance.now(),fps:60,frames:0,fpsTime:0};
 let sprintMode=false,sprintTapPending=false,mobileCrouchToggle=false;
-state.attackAnim=0;state.offhandAnim=0;state.focusCooldown=0;state.combatTarget=null;state.combatTargetTime=0;
+state.attackAnim=0;state.attackLength=.3;state.slash=null;state.strikeHand=1;state.offhandAnim=0;state.focusCooldown=0;
+state.weaponDrawn=false;state.attackHeld=false;state.attackBuffer=0;state.swing=null;state.combo=0;state.comboClock=0;
+// Movimento do braço. slash descreve o desenho do golpe; hand diz qual mão golpeia (0 = as duas).
+function swingArm(time=.3,slash=null,hand=1){state.attackAnim=state.attackLength=time;state.slash=slash;state.strikeHand=hand}
+state.combatTarget=null;state.combatTargetTime=0;
 const isCreative=()=>state.gamemode==="creative";
 let lastSpaceTapAt=0,creativeBreakCooldown=0;
 function updateGamemodeHud(){
@@ -1877,11 +1881,17 @@ settings.render=horizon.normalizeRange(settings.render);
 $("qualityPreset").value=settings.preset;$("renderDistance").value=settings.render;$("renderOut").value=settings.render+" chunks";$("shadowQuality").value=settings.shadows;$("aoQuality").value=settings.ao;$("waterQuality").value=settings.water;$("particleQuality").value=settings.particles;$("vegetationQuality").value=settings.vegetation;$("resolutionScale").value=settings.resolution;$("cloudToggle").checked=settings.clouds;$("mobDensity").value=settings.mobs;$("sensitivity").value=Math.round(settings.sense*100);$("volume").value=Math.round(settings.volume*100);
 
 const skinMat=new THREE.MeshLambertMaterial({color:0xb87550}),skinLightMat=new THREE.MeshLambertMaterial({color:0xd79a73}),skinShadeMat=new THREE.MeshLambertMaterial({color:0x9e5d43}),sleeveMat=new THREE.MeshLambertMaterial({color:0x2f7c72}),coatMat=new THREE.MeshLambertMaterial({color:0xe7ece8}),coatShadeMat=new THREE.MeshLambertMaterial({color:0xbccbc5}),pantsMat=new THREE.MeshLambertMaterial({color:0x273e49}),hairMat=new THREE.MeshLambertMaterial({color:0x382921}),bootMat=new THREE.MeshLambertMaterial({color:0x20282b}),eyeMat=new THREE.MeshBasicMaterial({color:0x182024}),metalMat=new THREE.MeshStandardMaterial({color:0xc7d0d4,roughness:.28,metalness:.7,emissive:0x101416}),windMat=new THREE.MeshStandardMaterial({color:0x59ced9,roughness:.16,metalness:.22,emissive:0x19555c,emissiveIntensity:1.15}),leatherMat=new THREE.MeshLambertMaterial({color:0x8d5c36}),goldMat=new THREE.MeshStandardMaterial({color:0xd9b34f,roughness:.25,metalness:.72,emissive:0x302309}),woodLightMat=new THREE.MeshLambertMaterial({color:0xb77a42}),woodDarkMat=new THREE.MeshLambertMaterial({color:0x54341f}),brassMat=new THREE.MeshStandardMaterial({color:0xe1bd62,roughness:.22,metalness:.8}),stringMat=new THREE.MeshLambertMaterial({color:0xe8e1cf}),windGlassMat=new THREE.MeshStandardMaterial({color:0x90f7ff,roughness:.05,metalness:.08,emissive:0x1f7f8c,emissiveIntensity:1.65,transparent:true,opacity:.88});
+QuimiCraftFinish.tagAll("skin",skinMat,skinLightMat,skinShadeMat);
+QuimiCraftFinish.tagAll("cloth",sleeveMat,coatMat,coatShadeMat,pantsMat,stringMat);
+QuimiCraftFinish.tagAll("wood",woodLightMat,woodDarkMat);
+QuimiCraftFinish.tagAll("leather",bootMat,leatherMat);
+QuimiCraftFinish.tag(hairMat,"hair");QuimiCraftFinish.tag(windGlassMat,"smooth");QuimiCraftFinish.pigment(eyeMat);
 const pSkinMat=skinMat.clone(),pSkinLightMat=skinLightMat.clone(),pSkinShadeMat=skinShadeMat.clone(),pSleeveMat=sleeveMat.clone(),pCoatMat=coatMat.clone(),pCoatShadeMat=coatShadeMat.clone(),pPantsMat=pantsMat.clone(),pHairMat=hairMat.clone();
 const cubeGeo=new THREE.BoxGeometry(BLOCK_SIZE,BLOCK_SIZE,BLOCK_SIZE),unitY=new THREE.Vector3(0,1,0);function part(parent,mat,pos,scale,rot=[0,0,0]){const m=new THREE.Mesh(cubeGeo,mat);m.position.set(...pos);m.scale.set(...scale);m.rotation.set(...rot);m.castShadow=settings.shadows>0;m.receiveShadow=settings.shadows>0;parent.add(m);return m}
 function beam(parent,mat,a,b,width=.04,depth=width){const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),dir=bv.clone().sub(av),m=new THREE.Mesh(cubeGeo,mat);m.position.copy(av).add(bv).multiplyScalar(.5);m.scale.set(width,dir.length(),depth);m.quaternion.setFromUnitVectors(unitY,dir.normalize());m.castShadow=settings.shadows>0;m.receiveShadow=settings.shadows>0;parent.add(m);return m}
+const modelBatch=QuimiCraftBatch.create(THREE);
 const playerModels=QuimiCraftModels.create(THREE,{
-  blocks:BDEF,block:BLOCK,atlas,texFor,uvTile,itemColor:id=>itemColor(id),shadows:()=>settings.shadows>0,detailedBlockMiniature,produceMiniature:id=>blockModels.produce.has(id)?detailedBlockMiniature(id):null
+  blocks:BDEF,block:BLOCK,atlas,texFor,uvTile,batch:modelBatch,itemColor:id=>itemColor(id),shadows:()=>settings.shadows>0,detailedBlockMiniature,produceMiniature:id=>blockModels.produce.has(id)?detailedBlockMiniature(id):null
 });
 const playerRig=playerModels.avatar({
   skin:pSkinMat,skinLight:pSkinLightMat,skinShade:pSkinShadeMat,sleeve:pSleeveMat,coat:pCoatMat,
@@ -1911,9 +1921,9 @@ function weaponModel(id,first=false){
   return model;
 }
 function refreshHeldItem(){
-  const slot=invSlots[state.selected];
+  const slot=heldSlot();
   const id=vehicles.current()||riding?null:playerActivity?.prop??slot?.id,liquid=playerActivity?.liquid?.id??(playerActivity?null:slot?.liquid?.id);
-  const pair=transformations.offhand(id);
+  const pair=leftHandWeapon(id);
   if(id===heldId&&liquid===heldLiquid&&pair===heldPair)return;
   heldId=id;
   heldLiquid=liquid;heldPair=pair;
@@ -1922,6 +1932,10 @@ function refreshHeldItem(){
   gloveFirst.clear();
   gloveThird.clear();
   firstWeaponModel=thirdWeaponModel=null;
+  if(pair){
+    gloveFirst.add(playerModels.item(pair,"first"));
+    gloveThird.add(playerModels.item(pair,"third"));
+  }
   if(id==null)return;
   firstWeaponModel=playerModels.item(id,"first",playerActivity?.liquid??slot?.liquid);
   thirdWeaponModel=playerModels.item(id,"third",playerActivity?.liquid??slot?.liquid);
@@ -1930,9 +1944,6 @@ function refreshHeldItem(){
   if(QuimiCraftArsenal.weapons[id]?.family==="gauntlet"){
     gloveFirst.add(playerModels.item(id,"first"));
     gloveThird.add(playerModels.item(id,"third"));
-  }else if(pair){
-    gloveFirst.add(playerModels.item(pair,"first"));
-    gloveThird.add(playerModels.item(pair,"third"));
   }
   if(player.petrified>0)updatePetrifiedAppearance();
 }
@@ -1986,7 +1997,7 @@ function updatePlayerCamera(dt,moving,travel=null){
 state.attackAnim=Math.max(0,state.attackAnim-dt);
   state.offhandAnim=Math.max(0,state.offhandAnim-dt);
   const offhandAction=Math.sin(state.offhandAnim/.4*Math.PI);
-  const hit=state.attackAnim>0?Math.sin((1-state.attackAnim/.3)*Math.PI):0;
+  const swingProgress=state.attackAnim>0?clamp(1-state.attackAnim/state.attackLength,0,1):0,hit=state.attackAnim>0?Math.sin(swingProgress*Math.PI):0;
   const work=state.left&&state.breakTime>0?(.44+.4*Math.sin(now*.016))*motionScale:0;
   const action=Math.max(hit,work);
   const dragonShield=equipped.offhand?.id==="shield_dragon"&&equipmentDefinition("offhand");
@@ -2007,6 +2018,7 @@ state.attackAnim=Math.max(0,state.attackAnim-dt);
   leftWrist.visible=activeOffhand||shieldLift>.05;
   playerRig.animate({dt:player.petrified>0?0:dt,now,motion:player.petrified>0?0:motionScale,moving,travelSpeed,moveForward,moveRight,sprint:player.sprint,crouch:player.crouch,offhand:activeOffhand,offhandShield,offhandAction,shieldLift,shieldRecoil:recoil,paired:!!heldPair,magicPose:transformations.pose(),
     swim:player.inWater,airborne:!player.onGround&&state.playing,pitch:player.pitch,action,firstType:heldId,punchHand:player.punchHand,
+    slash:state.attackAnim>0?state.slash:null,swingProgress,strikeHand:state.attackAnim>0?state.strikeHand:1,
     activity:ride?{kind:"ride",vehicle:true,steer:ride.steer,pedaling:ride.pedaling,
       cadence:ride.rig.pedals?-ride.rig.pedals.rotation.x:ride.rig.cadence}:
       riding?{kind:"ride"}:playerActivity?{kind:playerActivity.kind,phase:clamp(1-playerActivity.left/playerActivity.life,0,1)}:fishingActivity,aspect:camera.aspect});
@@ -2016,8 +2028,9 @@ state.attackAnim=Math.max(0,state.attackAnim-dt);
     family!=="bow"||dev.infinite||isCreative()||countItem("arrow")+countItem("venom_arrow")>0;
   const itemMotion=family==="gauntlet"&&settings.particles===0?0:motionScale;
   const firstPerson=firstHands.visible;
-  playerModels.animateItem(firstPerson?firstWeaponModel:thirdWeaponModel,now,hit,itemMotion,hasArrow);
-  playerModels.animateItem((firstPerson?gloveFirst:gloveThird).children[0],now,hit,itemMotion);
+  playerModels.animateItem(firstPerson?firstWeaponModel:thirdWeaponModel,now,state.strikeHand===-1?0:hit,itemMotion,hasArrow);
+  playerModels.animateItem((firstPerson?gloveFirst:gloveThird).children[0],now,family==="gauntlet"||state.strikeHand!==1?hit:0,itemMotion);
+  updateSlashArc(dt);
   if(activeOffhand&&QuimiCraftArsenal.focuses[equipped.offhand?.id]){
     playerModels.animateItem((firstPerson?heldOffFirst:leftWrist).children[0],now,offhandAction,motionScale);
   }else if(activeOffhand&&(equipped.offhand?.id==="shield"||QuimiCraftArsenal.shields[equipped.offhand?.id])){
@@ -2303,6 +2316,7 @@ function updatePhysics(dt){
   const reloading=player.crossbowArmed&&player.attackCooldown>0;
   player.attackCooldown=Math.max(0,player.attackCooldown-dt);player.dragonSlow=Math.max(0,player.dragonSlow-dt);
   if(reloading&&!player.attackCooldown&&selectedItem()==="crossbow")updateCrossbowHint();
+  updateMelee(dt);
   const magicalFlight=transformations.flying();
   const wasInWater=player.inWater,wasHeadUnderwater=player.headUnderwater;player.inWater=isInWater();player.crouch=!dev.fly&&!magicalFlight&&!player.inWater&&!!keys.ShiftLeft;
   player.sprint=sprintMode&&!player.crouch&&!player.inWater;
@@ -2920,7 +2934,7 @@ function collectScientificSample(){
 }
 function fillWaterContainer(id){
   if(!canCollectWater())return toast("Aponte para a água ou entre nela para encher o recipiente");
-  if(invSlots[state.selected]?.liquid)return toast("Este recipiente já contém uma substância");
+  if(heldSlot()?.liquid)return toast("Este recipiente já contém uma substância");
   const aim=state.target,at=aim?{x:aim.x+aim.n[0],z:aim.z+aim.n[2]}:player.pos;
   const biome=biomeAt(at.x,at.z),profile=scienceSystem?.waterProfileFor({biome,...regionalWater(at.x,at.z).chem})||{id:"fresh",label:"Água doce",purity:72,contamination:8,temperature:19,pH:7.1},requiresReinforced=["acidic","alkaline","industrial"].includes(profile.id);
   if(requiresReinforced&&id!=="hazardous_container")return toast(`${profile.label} exige um recipiente reforçado; copos e baldes comuns são incompatíveis`);
@@ -3263,7 +3277,7 @@ const gridBuild=QuimiCraftBuildGrid.create({
   notify:toast
 });
 function placeSelected(){
-  const target=state.target,slot=invSlots[state.selected],id=slot?.id;
+  const target=state.target,slot=heldSlot(),id=slot?.id;
   queuedPlacement=null;
   if(!target||typeof id!=="number"||!BDEF[id]||slot.count<1)return false;
   const [dx,dy,dz]=target.n;
@@ -3582,21 +3596,21 @@ function throwPetrifier(){
   if(!removeItem("petrifying_vial",1))return;
   const dir=aimDirection();
   launchProjectile("petrifier",attackOrigin().addScaledVector(dir,.48),dir,{speed:17,damage:2,petrify:4.8});
-  player.attackCooldown=.72;state.attackAnim=.3;
+  player.attackCooldown=.72;swingArm();
   saveInventory();renderInventory();sound("splash",.54);
 }
 function castStaff(w,alt){
   if(player.attackCooldown>0)return;
   if(w.school==="summon"&&alt){
     const res=castSummonMagic();
-    if(res?.ok){player.attackCooldown=w.altDelay;state.attackAnim=.3}
+    if(res?.ok){player.attackCooldown=w.altDelay;swingArm()}
     if(res?.msg)toast(res.msg);
     updateVitals();return;
   }
   const cost=magicCost(alt?w.altMana:w.mana),power=1+equipmentStat("magicPower");
   if(player.mana<cost)return toast("Mana insuficiente");
   player.mana-=cost;player.attackCooldown=alt?w.altDelay:w.cooldown;
-  state.attackAnim=.3;sound("magic",.7);wakeNearbyScreamers(player.pos,8);
+  swingArm();sound("magic",.7);wakeNearbyScreamers(player.pos,8);
   const dir=aimDirection(),from=attackOrigin(),focus=!w.style&&countItem("storm_focus")>0;
   const orb=(heading,damage)=>launchProjectile("wind",from.clone().addScaledVector(heading,.65),heading,
     {...w,damage:damage*power,speed:w.speed*(focus?1.12:1)});
@@ -3739,12 +3753,12 @@ function shootArrow(w){
   const cycle=1-equipmentStat("archeryCycle");
   if(!dev.infinite&&!isCreative()&&countItem(ammo)<1){toast("Sem "+(crossbow?"virotes":"flechas"));return false}
   if(crossbow&&!player.crossbowArmed){
-    player.crossbowArmed=true;player.attackCooldown=w.reload*cycle;state.attackAnim=.3;
+    player.crossbowArmed=true;player.attackCooldown=w.reload*cycle;swingArm();
     sound("bow",.31);updateCrossbowHint();
     return false;
   }
   if(crossbow)player.crossbowArmed=false;
-  player.attackCooldown=w.cooldown*cycle;state.attackAnim=.3;
+  player.attackCooldown=w.cooldown*cycle;swingArm();
   const dir=aimDirection();
   launchProjectile("arrow",attackOrigin().addScaledVector(dir,.75),dir,
     {...w,ammo,silver:w.silver||ammo===silverAmmo,venom:ammo==="venom_arrow",speed:w.speed*(1+equipmentStat("archerySpeed")),damage:w.damage*(1+equipmentStat("archeryPower"))});
@@ -3757,51 +3771,161 @@ function shootArrow(w){
   sound("bow",crossbow?.92:.7);wakeNearbyScreamers(player.pos,4.5);
   return true;
 }
-function meleeAttack(w){
-  if(player.attackCooldown>0)return;
-  if(w.glaive&&transformations.offhand(selectedItem()))w={...w,damage:w.damage*1.24,targets:2,arc:.25};
-  player.attackCooldown=w.cooldown;state.attackAnim=.3;sound(w.family==="mace"?"land":"sword",w.twoHanded?.99:.7);wakeNearbyScreamers(player.pos,5);
-  const dir=aimDirection(),eye=attackOrigin();
-  const damage=w.damage*(1+equipmentStat("meleePower"));
-  const slot=invSlots[state.selected],coating=slot?.venomCharges>0;
-  const element=w.family==="gauntlet"?meleeElements[w.element]:null;
-  if(element){
-    player.punchHand=-(player.punchHand??-1);
-    combatParticles(eye.clone().addScaledVector(dir,.94),element.trim,8,element.style);
+function weaponBroken(id){return !!scienceSystem?.equipmentCondition(id)?.broken}
+// Dados da arma com o tratamento que ela recebeu (prata) na mão em que está.
+function handWeapon(id,slot){
+  const weapon=QuimiCraftArsenal.weapons[id];
+  return weapon&&(slot?.silvered?{...weapon,silver:true}:weapon);
+}
+function startSwing(heavy){
+  const id=selectedItem(),main=handWeapon(id,heldSlot()),pair=pairedWeapon(id);
+  const mainBroken=weaponBroken(id),pairBroken=!pair||weaponBroken(pair.id);
+  if(mainBroken)return toast(itemName(id)+" está quebrado · repare no laboratório");
+  if(player.attackCooldown>0){
+    // Clique dado um instante antes da hora ainda vale.
+    if(!heavy&&player.attackCooldown<.24)state.attackBuffer=.24;
+    return;
   }
+  const plan=QuimiCraftMelee.plan({main,off:pairBroken?null:handWeapon(pair.id,pair.slot),
+    step:state.comboClock>0?state.combo:0,heavy,demon:transformations.active()==="demon"});
+  player.attackCooldown=plan.cooldown;
+  state.combo=plan.next;state.comboClock=plan.cooldown+QuimiCraftMelee.comboWindow;state.attackBuffer=0;
+  if(main.family==="gauntlet")player.punchHand=-(player.punchHand??-1);
+  swingArm(plan.time,plan.slash,plan.hand);
+  state.swing={left:plan.delay,plan,id,off:plan.hand===1?null:pair};
+  showSlashArc(plan);
+  sound(plan.weapon.family==="mace"?"land":"sword",plan.weapon.twoHanded||plan.hand===0?.99:.7);
+  wakeNearbyScreamers(player.pos,5);
+  if(pair&&pairBroken&&performance.now()-(state.pairHint??-Infinity)>6000){
+    state.pairHint=performance.now();
+    toast(itemName(pair.id)+" está quebrada · só a mão direita ataca. Repare no laboratório");
+  }
+}
+// Avança o golpe em andamento, a memória da sequência e o ataque contínuo com o botão pressionado.
+function updateMelee(dt){
+  state.comboClock=Math.max(0,state.comboClock-dt);
+  state.attackBuffer=Math.max(0,state.attackBuffer-dt);
+  const swing=state.swing;
+  if(swing){
+    if(player.health<=0||player.petrified>0||gasBlackout>0||labSafe()||selectedItem()!==swing.id)state.swing=null;
+    else if((swing.left-=dt)<=0){state.swing=null;landSwing(swing)}
+  }
+  if((state.attackHeld||state.attackBuffer>0)&&!state.swing&&player.attackCooldown<=0&&!labSafe()&&
+    QuimiCraftMelee.isMelee(QuimiCraftArsenal.weapons[selectedItem()])&&!weaponBroken(selectedItem()))attackSelected(false);
+}
+// Distância até a superfície do corpo, para não ser preciso "entrar" nos animais grandes.
+function meleeBodyDepth(entity){
+  if(hasExtendedCombatBody(entity))return 0;
+  return clamp((entity.aquatic?entity.profile.extent*.62:entityRadius(entity))-.42,0,1.25);
+}
+function landSwing({plan,id,off}){
+  const w=plan.weapon,dir=aimDirection(),eye=attackOrigin();
+  const falling=!player.onGround&&player.vel.y<-1.2&&!player.inWater&&!dev.fly&&!transformations.flying();
+  const damage=plan.damage*(1+equipmentStat("meleePower"))*(falling?1.3:1);
+  const slots=[plan.hand!==-1?heldSlot():null,plan.hand!==1?off?.slot:null].filter(slot=>slot?.venomCharges>0);
+  const element=w.family==="gauntlet"?meleeElements[w.element]:null;
+  if(element)combatParticles(eye.clone().addScaledVector(dir,.94),element.trim,8,element.style);
   const hits=attackableActors().filter(e=>!e.dead).map(entity=>{
-    const point=playerCombatPoint(entity,eye,dir);
-    const reach=point.clone().sub(eye);
-    return {entity,point,distance:reach.length(),dot:reach.normalize().dot(dir)};
-  }).filter(hit=>hit.distance<w.reach&&hit.dot>(w.arc??.48)).sort((a,b)=>a.distance-b.distance);
+    const point=playerCombatPoint(entity,eye,dir),reach=point.clone().sub(eye),length=reach.length();
+    return {entity,point,distance:Math.max(0,length-meleeBodyDepth(entity)),dot:length>.001?reach.multiplyScalar(1/length).dot(dir):1};
+  }).filter(hit=>hit.distance<plan.reach&&(hit.dot>plan.arc||hit.distance<1&&hit.dot>.15)).sort((a,b)=>a.distance-b.distance);
+  // Golpes largos alcançam os lados, mas o alvo sob a mira vem primeiro.
+  if(plan.targets>1)hits.sort((a,b)=>Number(b.dot>.9)-Number(a.dot>.9)||a.distance-b.distance);
   let landed=0;
   for(const {entity,point} of hits){
     if(!combatSegmentClear(eye,point))continue;
-    if(!hitEntity(entity,damage,w.name,point.clone().sub(eye).setY(0).normalize().multiplyScalar(w.knockback??(["stone","wind"].includes(w.element)?8:w.style==="obsidian"?5.5:4)),playerActor,w))continue;
-    slowCreature(entity,w.slow);
+    const push=point.clone().sub(eye).setY(0);
+    if(push.lengthSq()<.0001)push.set(dir.x,0,dir.z);
+    push.normalize().multiplyScalar(plan.knockback*(player.sprint?1.25:1));
+    if(!hitEntity(entity,damage,plan.name,push,playerActor,w))continue;
+    slowCreature(entity,plan.slow);
     if(element){
       afflictCreature(entity,element,playerActor,w);
       combatParticles(point,element.trim,15,element.style);
     }
-    if(coating){
+    if(slots.length){
       afflictCreature(entity,meleeElements.venom,playerActor,w);
       combatParticles(point,meleeElements.venom.trim,6,"venom");
     }
-    if(++landed>=(w.targets??1))break;
+    if(falling||plan.finisher||plan.heavy)combatParticles(point,falling?0xffe08a:w.trim??w.color,falling?12:8);
+    if(++landed>=plan.targets)break;
   }
   if(!landed){
-    if(strikeHallucinationRay(eye,dir,w.reach+1.2))landed=1;
-    else combatParticles(eye.clone().addScaledVector(dir,1.6),w.color,3);
-  }else{
-    if(w.lifesteal){
-      player.health=Math.min(100,player.health+w.lifesteal*landed);
-      updateVitals();
+    if(!strikeHallucinationRay(eye,dir,plan.reach+1.2))combatParticles(eye.clone().addScaledVector(dir,1.6),w.color,3);
+    return;
+  }
+  // A lâmina só gasta quando encontra alguma coisa.
+  const wear=plan.heavy?1.5:1;
+  if(plan.hand!==-1&&EQUIPMENT_DEFS[id])scienceSystem?.damageEquipment(id,wear,"ataque");
+  if(plan.hand!==1&&off&&EQUIPMENT_DEFS[off.id])scienceSystem?.damageEquipment(off.id,wear,"ataque");
+  if(plan.lifesteal){
+    player.health=Math.min(100,player.health+plan.lifesteal*landed);
+    updateVitals();
+  }
+  if(w.corrupted){
+    combatParticles(eye.clone().addScaledVector(dir,1.4),0xd966ff,9,"void");
+    if(Math.random()<.18)triggerAncientWhisper("combat");
+  }
+  if(slots.length){
+    for(const slot of slots)if(--slot.venomCharges<=0)delete slot.venomCharges;
+    saveInventory();saveEquipment();renderHotbar();
+  }
+}
+// Rastro da lâmina: um arco fino que se abre junto com o braço. Uma malha por mão, reaproveitada.
+const slashArcs=[1,-1].map(hand=>{
+  const inner=.70,segments=26,sweep=2.1,position=[],color=[],index=[];
+  for(let i=0;i<=segments;i++){
+    const t=i/segments,a=-sweep/2+sweep*t;
+    position.push(Math.sin(a)*inner,0,-Math.cos(a)*inner,Math.sin(a),0,-Math.cos(a));
+    const glow=Math.pow(t,1.7);color.push(glow*.12,glow*.12,glow*.12,glow,glow,glow);
+    if(i<segments)index.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute("position",new THREE.Float32BufferAttribute(position,3));
+  geometry.setAttribute("color",new THREE.Float32BufferAttribute(color,3));
+  geometry.setIndex(index);
+  const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0,
+    blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,fog:false}));
+  mesh.visible=false;mesh.frustumCulled=false;mesh.name="Rastro da lâmina";scene.add(mesh);
+  return {hand,mesh,left:0,time:.2,wait:0,plan:null};
+});
+const slashTilt={fore:.32,back:-.32,over:1.32,cross:.48,spin:.05};
+const slashView=new THREE.Vector3();
+function showSlashArc(plan){
+  if(!Object.hasOwn(slashTilt,plan.slash??""))return;
+  for(const arc of slashArcs){
+    if(plan.hand&&plan.hand!==arc.hand)continue;
+    const weapon=plan.hand===0?(arc.hand===1?handWeapon(selectedItem(),heldSlot()):handWeapon(pairedWeapon()?.id)):plan.weapon;
+    Object.assign(arc,{plan,wait:plan.time*.24,time:plan.time*.62,left:plan.time*.62});
+    arc.mesh.material.color.set(weapon?.trim??weapon?.color??"#ffffff");
+  }
+}
+function updateSlashArc(dt){
+  const soft=document.documentElement.classList.contains("reduced-flashing")?.5:1;
+  for(const arc of slashArcs){
+    const {mesh}=arc;
+    if(arc.left<=0){mesh.visible=false;continue}
+    if((arc.wait-=dt)>0){mesh.visible=false;continue}
+    arc.left-=dt;
+    const t=clamp(1-arc.left/arc.time,0,1),{plan,hand}=arc,flip=plan.slash==="back"?-hand:hand,roll=flip*slashTilt[plan.slash];
+    const first=state.cameraMode===0,wide=plan.slash==="spin"&&!first?2.6:1,travel=flip*(-.95+1.9*t)*wide;
+    mesh.visible=true;
+    if(first){
+      // De dentro, um arco em volta do corpo seria visto de perfil: ele é desenhado de frente, diante dos olhos.
+      const size=plan.slash==="spin"?1.02:.84;
+      mesh.quaternion.copy(camera.quaternion);mesh.rotateZ(roll);
+      slashView.set(0,-size*.80,-1.42).applyQuaternion(mesh.quaternion);
+      mesh.position.copy(camera.position).add(slashView);
+      mesh.rotateX(Math.PI/2);mesh.rotateY(travel);
+      mesh.scale.set(-size*flip,size,size);
+    }else{
+      const size=Math.min(plan.reach*.66,2.7);
+      mesh.position.set(player.pos.x,player.pos.y+(player.crouch?.92:1.24),player.pos.z);
+      mesh.rotation.set(player.pitch*.86,player.yaw,roll,"YXZ");
+      mesh.rotateY(travel);
+      mesh.scale.set(-size*flip,size,size);
     }
-    if(w.corrupted){
-      combatParticles(eye.clone().addScaledVector(dir,1.4),0xd966ff,9,"void");
-      if(Math.random()<.18)triggerAncientWhisper("combat");
-    }
-    if(coating){slot.venomCharges--;saveInventory();renderHotbar()}
+    mesh.material.opacity=Math.sin(Math.PI*Math.min(1,t*.9+.1))*(first?.50:.62)*soft;
   }
 }
 function attackSelected(alt=false){
@@ -3809,14 +3933,13 @@ function attackSelected(alt=false){
   if(labSafe())return toast("Combate desativado no Laboratório Carbono.");
   const id=selectedItem(),weapon=QuimiCraftArsenal.weapons[id];
   if(!weapon)return;
-  const w=invSlots[state.selected].silvered?{...weapon,silver:true}:weapon;
-  if(scienceSystem?.equipmentCondition(id)?.broken)return toast(itemName(id)+" está quebrado · repare no laboratório");
-  const previous=player.attackCooldown;
-  if(w.family==="staff")castStaff(w,alt);
-  else if(w.family==="bow"||w.family==="crossbow"){if(!shootArrow(w))return}
-  else meleeAttack(w);
-  const staff=w.family==="staff";
-  if(player.attackCooldown>previous)scienceSystem?.damageEquipment(id,staff&&alt?2.2:1,staff?"conjuração":w.reach?"ataque":"disparo");
+  if(QuimiCraftMelee.isMelee(weapon))return startSwing(alt);
+  const w=handWeapon(id,heldSlot());
+  if(weaponBroken(id))return toast(itemName(id)+" está quebrado · repare no laboratório");
+  const previous=player.attackCooldown,staff=w.family==="staff";
+  if(staff)castStaff(w,alt);
+  else if(!shootArrow(w))return;
+  if(player.attackCooldown>previous)scienceSystem?.damageEquipment(id,staff&&alt?2.2:1,staff?"conjuração":"disparo");
 }
 const mobDamageFlashes=new Map(),mobMoveMultiplier=1.30;
 function restoreMobColor(e){
@@ -3839,7 +3962,7 @@ function flashMobDamage(e){
     if(!materials.has(material)){
       const red=material.clone();
       if(strength===1)red.color.copy(hitColor);else red.color.lerp(hitColor,strength);
-      red.vertexColors=false;
+      red.vertexColors=false;red.userData.linearColor=true;
       if(red.emissive){red.emissive.lerp(hitColor,strength*.68);red.emissiveIntensity=.50*strength}
       materials.set(material,red);
     }
@@ -3907,7 +4030,7 @@ function useExterminationTool(id){
     if(--slot.count===0)invSlots[state.selected]=null;
     saveInventory();renderInventory();
   }
-  player.attackCooldown=.55;state.attackAnim=.33;
+  player.attackCooldown=.55;swingArm(.33);
   if(QuimiCraftArsenal.weapons[id])scienceSystem?.damageEquipment(id,1,"extermínio");
   combatParticles(entityAimPoint(e),tool.color,14,tool.effect);
   sound(tool.consumable?"hit":id==="echo_fork"?"magic":"land",.68);
@@ -4109,17 +4232,70 @@ function spawnDrop(id,count,pos,{mob=false,velocity=null,item=null}={}){
   dropRoot.add(group);
   worldDrops.push({id,count,group,item,thrown:!!velocity,
     motion:velocity||new THREE.Vector3(Math.sin(angle)*radius,1.25,Math.cos(angle)*radius),
-    life:65,phase:Math.random()*TAU,pickup:velocity?1.1:.35,age:0});
+    life:velocity?300:65,phase:Math.random()*TAU,pickup:velocity?1.1:.35,age:0,away:!velocity});
 }
-function throwSelectedItem(){
-  if(player.petrified>0||gasBlackout>0||riding||vehicles.current())return;
-  const selected=invSlots[state.selected];
-  if(!selected?.count)return;
-  const item={...selected,count:1};
-  const velocity=aimDirection().multiplyScalar(6.7);velocity.y+=1.35;
-  spawnDrop(item.id,1,attackOrigin(),{velocity,item:Object.keys(item).length>2?item:null});
-  if(--selected.count<=0)invSlots[state.selected]=null;
-  saveInventory();elementMissions?.sync();renderInventory();
+// Lança o item à frente. Ele só volta para a mochila depois que o jogador se afasta e retorna.
+function tossItem(source,count){
+  const item={...source,count},velocity=aimDirection().multiplyScalar(6.7);
+  velocity.y+=1.35;
+  if(state.inventory)velocity.applyAxisAngle(unitY,(Math.random()-.5)*.5);
+  spawnDrop(item.id,count,attackOrigin(),{velocity,item:Object.keys(item).length>2?item:null});
+}
+// pool: "inv", "bag" (mochila das costas) ou "equip". Joga uma unidade ou a pilha inteira.
+function discardItem(pool,key,all=false){
+  if(player.petrified>0||gasBlackout>0||riding||vehicles.current()){toast("Você não pode jogar itens agora.");return false}
+  const store=pool==="equip"?equipped:pool==="bag"?backpackState.slots:invSlots,item=store[key];
+  if(!item?.count)return false;
+  if(pool==="equip"&&key==="back"&&item.id==="explorer_backpack"&&backpackState.slots.some(Boolean)){
+    toast("Esvazie a mochila antes de jogá-la fora.");return false;
+  }
+  const count=all?item.count:1;
+  tossItem(item,count);
+  if((item.count-=count)<=0)store[key]=null;
+  if(pool==="equip"){
+    if(key==="weapon")state.weaponDrawn=false;
+    state.swing=null;saveEquipment();applyEquipmentVisuals();
+  }
+  saveInventory();elementMissions?.sync();renderInventory();sound("pickup",.28);
+  if(state.inventory)toast(count+" × "+itemName(item.id)+" jogado fora");
+  return true;
+}
+function throwSelectedItem(all=false){
+  return weaponInHand()?discardItem("equip","weapon",all):discardItem("inv",state.selected,all);
+}
+function discardHovered(all){
+  const el=document.querySelector("#inventory .inv-slot:hover, #inventory [data-equip-slot]:hover");
+  if(!el)return toast("Passe o mouse sobre um item e aperte J.");
+  if(el.dataset.equipSlot)return discardItem("equip",el.dataset.equipSlot,all);
+  if(el.dataset.bpIndex!==undefined)return discardItem("bag",+el.dataset.bpIndex,all);
+  return discardItem("inv",+el.dataset.index,all);
+}
+// Solta fora da janela, ou na faixa "Jogar fora", o que estiver sendo arrastado.
+function discardDragged(){
+  const done=dragEquipmentSlot?discardItem("equip",dragEquipmentSlot,true):dragBackpackIndex>=0?discardItem("bag",dragBackpackIndex,true):
+    dragIndex>=0?discardItem("inv",dragIndex,true):false;
+  dragIndex=dragBackpackIndex=-1;dragEquipmentSlot="";
+  return done;
+}
+{
+  const modal=$("inventory"),zone=$("dropZone"),outside=target=>!target.closest?.(".mc-inventory-card,.mc-recipe-book");
+  const dragging=()=>dragIndex>=0||dragBackpackIndex>=0||!!dragEquipmentSlot;
+  modal.addEventListener("dragover",e=>{
+    const over=dragging()&&(outside(e.target)||zone.contains(e.target));
+    zone.classList.toggle("drag-over",over);
+    if(over){e.preventDefault();e.dataTransfer.dropEffect="move"}
+  });
+  modal.addEventListener("drop",e=>{
+    zone.classList.remove("drag-over");
+    if(!dragging()||!outside(e.target)&&!zone.contains(e.target))return;
+    e.preventDefault();discardDragged();
+  });
+  modal.addEventListener("dragend",()=>zone.classList.remove("drag-over"));
+  // No toque: escolha o item e depois toque na faixa.
+  zone.addEventListener("click",()=>{
+    if(touchInventoryIndex<0)return toast(touchInput?"Toque num item e depois aqui.":"Arraste um item até aqui, ou passe o mouse nele e aperte J.");
+    const index=touchInventoryIndex;touchInventoryIndex=-1;discardItem("inv",index,true);
+  });
 }
 function pickUpDrop(d){
   if(!d.item)return addItem(d.id,d.count);
@@ -4167,7 +4343,8 @@ function updateDrops(dt,now){
       }
       break;
     }
-    if(d.life>0&&d.ground!=null&&d.pickup<=0&&p.distanceTo(player.pos)<1.52){
+    if(!d.away&&(p.distanceTo(player.pos)>2.6||player.crouch&&d.age>1.5))d.away=true;
+    if(d.life>0&&d.away&&d.ground!=null&&d.pickup<=0&&p.distanceTo(player.pos)<1.52){
       if(pickUpDrop(d)){
         toast("+"+d.count+" "+itemName(d.id));
         sound("pickup",.4);
@@ -4466,8 +4643,11 @@ function ancientWhisperSound(intensity=1){
 function cricket(){if(!audioCtx)return;const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="sine";o.frequency.value=3600+Math.random()*850;g.gain.setValueAtTime(.0001,t);for(let i=0;i<4;i++){g.gain.linearRampToValueAtTime(.018,t+i*.065+.015);g.gain.exponentialRampToValueAtTime(.0001,t+i*.065+.045)}o.connect(g).connect(master);o.start(t);o.stop(t+.3)}
 
 let invSlots=Array(36).fill(null);const starter=[["wind_staff",1],["bow",1],["iron_sword",1],["arrow",32],[BLOCK.GRASS,28],[BLOCK.STONE,32],[BLOCK.WOOD,12],[BLOCK.TORCH,8],[BLOCK.DOOR,2],[BLOCK.DIRT,24],[BLOCK.SAND,18],[BLOCK.LEAVES,12],[BLOCK.PLANK,18],[BLOCK.COAL,6],["stick",8],[BLOCK.CACTUS,3],["water",4],["bucket",1],[BLOCK.FIRE,2]];starter.forEach(([id,count],i)=>invSlots[i]={id,count});
-try{const saved=JSON.parse(localStorage.qc_inventory||"null");if(Array.isArray(saved)&&saved.length>=30){invSlots=Array(36).fill(null);saved.slice(0,36).forEach((v,i)=>invSlots[i]=v)}}catch(e){}
-function pinStarter(id,slot,count=1){let at=invSlots.findIndex(s=>s?.id===id);if(at<0){at=invSlots.findIndex(s=>!s);if(at<0)at=invSlots.length-1;invSlots[at]={id,count}}[invSlots[slot],invSlots[at]]=[invSlots[at],invSlots[slot]]}pinStarter("wind_staff",0);pinStarter("bow",1);pinStarter("iron_sword",2);if(!invSlots.some(s=>s?.id==="arrow")){const i=invSlots.findIndex(s=>!s);if(i>=0)invSlots[i]={id:"arrow",count:32}}
+let restoredInventory=false;
+try{const saved=JSON.parse(localStorage.qc_inventory||"null");if(Array.isArray(saved)&&saved.length>=30){invSlots=Array(36).fill(null);saved.slice(0,36).forEach((v,i)=>invSlots[i]=v);restoredInventory=true}}catch(e){}
+function pinStarter(id,slot,count=1){let at=invSlots.findIndex(s=>s?.id===id);if(at<0){at=invSlots.findIndex(s=>!s);if(at<0)at=invSlots.length-1;invSlots[at]={id,count}}[invSlots[slot],invSlots[at]]=[invSlots[at],invSlots[slot]]}
+// Repor os itens iniciais num mundo já salvo desfazia o descarte, reordenava a barra e, com a mochila cheia, apagava o último item.
+if(!restoredInventory){pinStarter("wind_staff",0);pinStarter("bow",1);pinStarter("iron_sword",2)}
 const ITEM_NAMES={bolt:"Virote",candle:"Vela",stick:"Bastão",wind_staff:"Cajado do Vento",bow:"Arco comum",iron_sword:"Espada de ferro",arrow:"Flecha",hydrogen:"Hidrogênio",oxygen:"Oxigênio",water:"Água destilada",copper_ingot:"Cobre refinado",sulfur:"Enxofre",acid:"Ácido sulfúrico",indicator:"Indicador natural",fertilizer:"Fertilizante mineral",glow_solution:"Solução luminescente",copper_sulfate:"Sulfato de cobre",lab_note:"Caderno de laboratório",acid_gel:"Gel ácido",chitin:"Quitina",wind_essence:"Essência do vento",crystal_shard:"Fragmento prismático",copper_core:"Núcleo de cobre",bronze_ingot:"Lingote de bronze",voltaic_cell:"Célula voltaica",ceramic_plate:"Placa cerâmica",feather:"Pena",hide:"Couro",gold_nugget:"Pepita de ouro",antidote:"Antídoto alcalino",armor_plate:"Placa de quitina",storm_focus:"Foco da tempestade",carbon_dioxide:"Dióxido de carbono",quicklime:"Óxido de cálcio",slaked_lime:"Hidróxido de cálcio",alkali:"Solução alcalina",neutral_salt:"Sal neutralizado",rust_pigment:"Pigmento de óxido de ferro",ammonia:"Solução de amônia",tetraammine:"Complexo de cobre",ethanol:"Etanol",plant_oil:"Óleo vegetal",soap:"Sabão artesanal",ph_kit:"Kit de pH",nitrate_mix:"Mistura de nitratos",bread:"Pão rústico",berries:"Frutas silvestres",honey:"Mel da serra",cheese:"Queijo curado",shield:"Escudo de bronze",chainmail:"Cota de malha",liquid_nitrogen:"Nitrogênio líquido",lucky_charm:"Berloque da sorte",prism_pendant:"Pingente prismático",lab_glassware:"Vidrarias de laboratório",carbon_rod:"Bastão de carbono",carbon_filter:"Filtro de carvão ativado",distillation_flask:"Balão de destilação",spectrometer_lens:"Lente espectrométrica",catalyst:"Catalisador metálico",protective_goggles:"Óculos de proteção",sample_case:"Maleta de amostras",sodium_chloride:"Cloreto de sódio",chlorine:"Cloro",sodium_hydroxide:"Hidróxido de sódio",hydrochloric_acid:"Ácido clorídrico",hydrogen_peroxide:"Peróxido de hidrogênio",activated_carbon:"Carvão ativado",purified_water:"Água purificada",copper_oxide:"Óxido de cobre",silver_dust:"Pó de prata",silver_nitrate:"Nitrato de prata",silver_chloride:"Cloreto de prata",sodium_nitrate:"Nitrato de sódio",chromatography_strip:"Cromatograma",pure_ethanol:"Etanol purificado",carbonate_solution:"Solução de carbonato",copper_crystal:"Cristal de sulfato de cobre",spectral_data:"Registro espectral",plated_iron:"Ferro cobreado",carbon_badge:"Insígnia do Prof. Carbono",periodic_key:"Chave da Tabela Periódica",cup:"Copo vazio",water_cup:"Copo com água",bucket:"Balde vazio",water_bucket:"Balde com água",lava_bucket:"Balde com lava",raw_venison:"Carne crua de cervo",cooked_venison:"Carne assada de cervo",raw_pork:"Carne suína crua",cooked_pork:"Carne suína assada",raw_beef:"Carne bovina crua",cooked_beef:"Carne bovina assada",raw_rabbit:"Carne crua de coelho",cooked_rabbit:"Carne assada de coelho",raw_chicken:"Carne crua de frango",cooked_chicken:"Frango assado",raw_mutton:"Carne crua de ovelha",cooked_mutton:"Carne assada de ovelha",wool:"Lã",iron_helmet:"Capacete de ferro",iron_chestplate:"Peitoral de ferro",iron_leggings:"Calças de ferro",iron_boots:"Botas de ferro",lab_coat:"Jaleco científico",respirator_mask:"Máscara respiratória",rubber_boots:"Botas de borracha",oxygen_tank:"Cilindro de oxigênio",chitin_armor:"Armadura de quitina"};
 Object.assign(ITEM_NAMES,window.QuimiCraftScience?.itemNames||{});
 for(const [id,[name,color]] of Object.entries(fieldLab.items)){ITEM_NAMES[id]=name;ITEM_COLORS[id]=color}
@@ -4502,17 +4682,31 @@ const itemName=id=>typeof id==="number"?(BDEF[id]?.name||"Bloco"):(ITEM_NAMES[id
 const itemColor=id=>ITEM_COLORS[id]||"#777";
 const SCIENCE_ITEM_ALIASES=Object.freeze({iron:BLOCK.IRON,glass:BLOCK.GLASS,plank:BLOCK.PLANK,coal:BLOCK.COAL,copper:BLOCK.COPPER,tin:BLOCK.TIN,limestone:BLOCK.LIMESTONE,sulfur:BLOCK.SULFUR,salt:BLOCK.SALT,wood:BLOCK.WOOD,clay:BLOCK.CLAY,stone:BLOCK.STONE});
 const resolveScienceItemId=id=>SCIENCE_ITEM_ALIASES[id]??(Object.hasOwn(BLOCK,id)?BLOCK[id]:id);
-const EQUIPMENT_SLOTS=Object.freeze(["head","face","chest","hands","legs","feet","back","offhand"]);
+const EQUIPMENT_SLOTS=Object.freeze(["head","face","chest","hands","legs","feet","back","weapon","offhand"]);
 const EQUIPMENT_DEFS=Object.freeze({...window.QuimiCraftScience.equipmentDefinitions});
 const CANDLE_INCOMPATIBLE_HEADGEAR=new Set(["mage_hat","protective_goggles","diving_mask","face_shield","ear_protectors"]);
 function isCandleCompatibleHeadgear(id){
   return !!id&&EQUIPMENT_DEFS[id]?.slot==="head"&&!CANDLE_INCOMPATIBLE_HEADGEAR.has(id);
 }
+// Slot de arma aceita qualquer arma; a mão secundária aceita escudo, foco ou uma lâmina/maça de uma mão.
+function fitsSlot(id,slot){
+  if(slot==="weapon")return !!QuimiCraftArsenal.weapons[id];
+  if(slot==="offhand"&&QuimiCraftMelee.pairs(QuimiCraftArsenal.weapons[id]))return true;
+  return EQUIPMENT_DEFS[id]?.slot===slot;
+}
+// Vela, banho de prata e veneno acompanham o item ao entrar e sair do equipamento.
+function itemMeta(item){
+  const meta={};
+  if(item?.candle&&isCandleCompatibleHeadgear(item.id))meta.candle=true;
+  if(item?.silvered&&QuimiCraftArsenal.weapons[item.id])meta.silvered=true;
+  if(item?.venomCharges>0&&QuimiCraftArsenal.weapons[item.id])meta.venomCharges=Math.min(8,Math.floor(item.venomCharges));
+  return Object.keys(meta).length?meta:null;
+}
 let equipped=Object.fromEntries(EQUIPMENT_SLOTS.map(slot=>[slot,null]));
 try{
   const savedEquipment=JSON.parse(localStorage.qc_equipment_v70||localStorage.qc_equipment_v62||"null");
   if(savedEquipment&&typeof savedEquipment==="object"){
-    for(const slot of EQUIPMENT_SLOTS){const item=savedEquipment[slot];if(item&&EQUIPMENT_DEFS[item.id]?.slot===slot)equipped[slot]={id:item.id,count:1,...(item.candle&&isCandleCompatibleHeadgear(item.id)?{candle:true}:{})}}
+    for(const slot of EQUIPMENT_SLOTS){const item=savedEquipment[slot];if(item&&fitsSlot(item.id,slot))equipped[slot]={id:item.id,count:1,...itemMeta(item)}}
     const legacyOffhand=savedEquipment.offhand;if(!equipped.back&&legacyOffhand&&EQUIPMENT_DEFS[legacyOffhand.id]?.slot==="back")equipped.back={id:legacyOffhand.id,count:1}
   }
 }catch(e){console.warn("[QuimiCraft][Equipamentos] Migração segura aplicada.",e)}equipmentReady=true;
@@ -4558,26 +4752,43 @@ function insertInventoryItem(id,count=1,preferred=-1,extra=null){
   }
   return true;
 }
+// Slot sugerido ao clicar: a segunda arma de uma mão vai para a mão esquerda se ela estiver livre.
+function preferredSlot(id){
+  if(!QuimiCraftArsenal.weapons[id])return EQUIPMENT_DEFS[id]?.slot;
+  return equipped.weapon&&!equipped.offhand&&meleePair(id)&&meleePair(equipped.weapon.id)?"offhand":"weapon";
+}
 function equipFromInventory(index,targetSlot=null){
-  const item=invSlots[index],def=item&&EQUIPMENT_DEFS[item.id];if(!item||!def)return false;
-  const slot=targetSlot||def.slot;if(slot!==def.slot)return toast(`${itemName(item.id)} não pode ser equipado nesse slot`),false;
-  const outgoing=equipped[slot],willFree=item.count===1,canStore=!outgoing||willFree||invSlots.some(entry=>!entry)||(!outgoing.candle&&invSlots.some(entry=>QuimiCraftInventory.canStack(entry,outgoing.id)));
+  const item=invSlots[index];if(!item)return false;
+  const slot=targetSlot||preferredSlot(item.id);if(!EQUIPMENT_SLOTS.includes(slot))return false;
+  if(!fitsSlot(item.id,slot)){
+    const weapon=QuimiCraftArsenal.weapons[item.id];
+    return toast(slot==="offhand"&&weapon?itemName(item.id)+(weapon.twoHanded?" ocupa as duas mãos":" não serve como arma secundária")+". Use uma lâmina ou maça de uma mão.":
+      `${itemName(item.id)} não pode ser equipado nesse slot`),false;
+  }
+  const outgoing=equipped[slot],kept=itemMeta(outgoing),willFree=item.count===1,canStore=!outgoing||willFree||invSlots.some(entry=>!entry)||(!kept&&invSlots.some(entry=>QuimiCraftInventory.canStack(entry,outgoing.id)));
   if(!canStore)return toast("Abra espaço na mochila para trocar o equipamento"),false;
-  const keepCandle=!!(item.candle&&isCandleCompatibleHeadgear(item.id));
+  const meta=itemMeta(item),keepCandle=!!meta?.candle;
   item.count--;if(item.count<=0)invSlots[index]=null;
-  if(outgoing&&!insertInventoryItem(outgoing.id,1,index,outgoing.candle?{candle:true}:null))return false;
-  equipped[slot]={id:item.id,count:1,...(keepCandle?{candle:true}:{})};scienceSystem?.ensureEquipment(item.id);saveInventory();saveEquipment();applyEquipmentVisuals();renderInventory();sound("place",.38);toast(`${itemName(item.id)}${keepCandle?" (com vela)":""} equipado`);
+  if(outgoing&&!insertInventoryItem(outgoing.id,1,index,kept)){
+    if(item.count<=0)invSlots[index]=item;
+    item.count++;
+    return false;
+  }
+  equipped[slot]={id:item.id,count:1,...meta};if(slot==="weapon")state.weaponDrawn=true;state.swing=null;state.combo=0;
+  if(EQUIPMENT_DEFS[item.id])scienceSystem?.ensureEquipment(item.id);saveInventory();saveEquipment();applyEquipmentVisuals();renderInventory();sound("place",.38);toast(`${itemName(item.id)}${keepCandle?" (com vela)":""} equipado`);
   if(QuimiCraftArsenal.isCorrupted(item.id))triggerAncientWhisper("equip",null,true);
   return true
 }
-function unequipSlot(slot,preferred=-1){const item=equipped[slot];if(!item)return false;if(!insertInventoryItem(item.id,1,preferred,item.candle?{candle:true}:null))return toast("Mochila cheia"),false;equipped[slot]=null;saveInventory();saveEquipment();applyEquipmentVisuals();renderInventory();sound("pickup",.32);toast(`${itemName(item.id)} removido`);return true}
+function unequipSlot(slot,preferred=-1){const item=equipped[slot];if(!item)return false;if(!insertInventoryItem(item.id,1,preferred,itemMeta(item)))return toast("Mochila cheia"),false;equipped[slot]=null;if(slot==="weapon")state.weaponDrawn=false;state.swing=null;state.combo=0;saveInventory();saveEquipment();applyEquipmentVisuals();renderInventory();sound("pickup",.32);toast(`${itemName(item.id)} removido`);return true}
 function equipmentTooltip(slot){
   const item=equipped[slot],def=item&&EQUIPMENT_DEFS[item.id],condition=item&&scienceSystem?.equipmentCondition(item.id);
-  if(!item)return `Slot de ${({head:"cabeça",face:"rosto",chest:"peitoral",hands:"mãos",legs:"pernas",feet:"pés",back:"costas",offhand:"mão secundária"})[slot]}`;
-  const hazardBonuses=Object.entries(def.protections||{}).filter(([,value])=>value>0).map(([key,value])=>`${scienceSystem?.hazardLabels?.[key]||key} ${Math.round(value*100)}%`).join(" · ");
+  if(!item)return {weapon:"Slot de arma · qualquer arma. Z saca e guarda",offhand:"Mão secundária · escudo, foco ou arma de uma mão"}[slot]??
+    `Slot de ${({head:"cabeça",face:"rosto",chest:"peitoral",hands:"mãos",legs:"pernas",feet:"pés",back:"costas"})[slot]}`;
+  const weapon=QuimiCraftArsenal.weapons[item.id];
+  const hazardBonuses=Object.entries(def?.protections||{}).filter(([,value])=>value>0).map(([key,value])=>`${scienceSystem?.hazardLabels?.[key]||key} ${Math.round(value*100)}%`).join(" · ");
   const durability=condition?`Durabilidade ${Math.ceil(condition.durability)}/${condition.maximum}${condition.broken?" · QUEBRADO":""}`:"";
   const consumables=[condition?.filter!==null&&condition?.filter!==undefined?`Filtro ${Math.ceil(condition.filter)}/${condition.filterMaximum}`:"",condition?.oxygen!==null&&condition?.oxygen!==undefined?`O₂ ${Math.ceil(condition.oxygen)}/${condition.oxygenMaximum}`:""].filter(Boolean).join(" · ");
-  return [itemName(item.id),item.candle?"Vela acesa (ilumina ao redor)":"",def.effect,hazardBonuses,durability,consumables].filter(Boolean).join(" · ")
+  return [itemDisplayName(item),weapon?.damage?weapon.damage+" de dano":"",def?.effect??weapon?.detail,hazardBonuses,durability,consumables].filter(Boolean).join(" · ")
 }
 
 function applyEquipmentVisuals(){
@@ -4656,6 +4867,7 @@ function applyEquipmentVisuals(){
   else if(offhand==="sample_case")part(leftWrist,leatherMat,[-.01,-.058,.087],[.29,.20,.135]);
   else if(offhand==="underwater_flashlight"){part(leftWrist,metalMat,[-.012,.05,-.138],[.092,.105,.231]);part(leftWrist,windGlassMat,[-.012,.05,-.259],[.113,.121,.061])}
   else if(offhand==="thermal_blanket")part(equipmentVisualRoot,new THREE.MeshLambertMaterial({color:0xd7b568}),[-.38,1.1,.05],[.08,.7,.48]);
+  refreshHeldItem();
   if(player.petrified>0)updatePetrifiedAppearance();
   syncInventoryAvatar();player.breath=Math.min(player.breath,playerBreathMax())
 }
@@ -4746,7 +4958,34 @@ function removeScienceInventoryItem(id,quantity){
   return transactInventory([[id,quantity]],[],LIQUID_REAGENT_PROFILES).ok;
 }
 const WEAPONS=new Set(Object.keys(QuimiCraftArsenal.weapons));function iconHTML(item){return item?`${itemIconMarkup(item.id)}<span class="slot-count">${item.count}</span>`:""}
-function selectedItem(){return invSlots[state.selected]?.id}
+// A arma do slot próprio fica guardada até ser sacada (Z). Sacada, ela vale como item na mão.
+const weaponInHand=()=>state.weaponDrawn&&!!equipped.weapon;
+function heldSlot(){return weaponInHand()?equipped.weapon:invSlots[state.selected]}
+function selectedItem(){return heldSlot()?.id}
+function saveHeld(){if(weaponInHand())saveEquipment();else saveInventory()}
+const meleePair=id=>QuimiCraftMelee.pairs(QuimiCraftArsenal.weapons[id]);
+// Arma secundária em uso: a glaive espelhada da forma de demônio ou a que está no slot da mão esquerda.
+function pairedWeapon(id=selectedItem()){
+  const mirrored=transformations.offhand(id);
+  if(mirrored)return {id:mirrored,slot:equipped.offhand?.id===mirrored?equipped.offhand:{id:mirrored}};
+  const off=equipped.offhand;
+  return off&&meleePair(off.id)&&meleePair(id)?{id:off.id,slot:off}:null;
+}
+function leftHandWeapon(id){
+  const pair=pairedWeapon(id);
+  if(pair)return pair.id;
+  const off=equipped.offhand?.id,weapon=QuimiCraftArsenal.weapons[id];
+  if(!meleePair(off)||typeof id==="number"||riding||vehicles.current()||playerActivity)return null;
+  return weapon&&(weapon.twoHanded||["bow","crossbow","staff"].includes(weapon.family))?null:off;
+}
+function drawWeapon(on=!state.weaponDrawn,silent=false){
+  if(on&&!equipped.weapon)return toast("O slot de arma está vazio. Abra o inventário (TAB) e coloque uma arma nele.");
+  if(state.weaponDrawn===on)return;
+  state.weaponDrawn=on;state.swing=null;state.combo=0;
+  renderHotbar();
+  if(!silent)sound("sword",.24);
+  if(on&&QuimiCraftArsenal.isCorrupted(equipped.weapon.id))triggerAncientWhisper("equip");
+}
 function applyVenomToSlot(from,to){
   const dose=invSlots[from],weapon=invSlots[to];
   if(dose?.id!=="venom"||!QuimiCraftArsenal.melee(QuimiCraftArsenal.weapons[weapon?.id]))return false;
@@ -4755,6 +4994,22 @@ function applyVenomToSlot(from,to){
   weapon.venomCharges=8;
   saveInventory();renderInventory();sound("splash",.45);
   toast(itemName(weapon.id)+" · 8 golpes envenenados");
+  return true;
+}
+// Veneno e banho de prata também podem ser aplicados direto na arma equipada.
+function treatEquipped(from,slot){
+  const dose=invSlots[from],item=equipped[slot],weapon=QuimiCraftArsenal.weapons[item?.id];
+  if(!weapon||!["venom","silver_bath"].includes(dose?.id))return false;
+  if(dose.id==="venom"){
+    if(!QuimiCraftArsenal.melee(weapon))return false;
+    if(item.venomCharges>0){toast("Essa arma ainda tem golpes envenenados.");return true}
+    item.venomCharges=8;toast(itemName(item.id)+" · 8 golpes envenenados");
+  }else{
+    if(item.silvered||weapon.silver){toast("Este equipamento já usa prata.");return true}
+    item.silvered=true;toast(itemName(item.id)+" recebeu banho de prata");
+  }
+  if(--dose.count<=0)invSlots[from]=null;
+  saveInventory();saveEquipment();renderInventory();sound("splash",.5);
   return true;
 }
 function attachCandleToItem(sourceIndex,target,onSuccess){
@@ -4811,7 +5066,16 @@ function applyInventoryTreatment(from,to){
   return true;
 }
 function renderHotbar(){
-  $("hotbar").innerHTML=invSlots.slice(0,9).map((it,i)=>`<div class="slot ${i===state.selected?"active":""}" data-hotbar="${i}" role="button" aria-label="Slot ${i+1}: ${itemDisplayName(it)}"><span class="slot-key">${i+1}</span>${iconHTML(it)}</div>`).join("");
+  $("hotbar").innerHTML=invSlots.slice(0,9).map((it,i)=>`<div class="slot ${i===state.selected&&!weaponInHand()?"active":""}" data-hotbar="${i}" role="button" aria-label="Slot ${i+1}: ${itemDisplayName(it)}"><span class="slot-key">${i+1}</span>${iconHTML(it)}</div>`).join("");
+  // As duas mãos aparecem nas pontas da barra quando há algo nelas.
+  const side=(slot,key,active)=>{
+    const item=equipped[slot],condition=item&&scienceSystem?.equipmentCondition(item.id);
+    return item?`<div class="slot hand-slot ${active?"active":""} ${condition?.broken?"broken":""}" data-hand="${slot}" role="button" title="${itemDisplayName(item)}" aria-label="${slot==="weapon"?"Arma":"Mão secundária"}: ${itemDisplayName(item)}"><span class="slot-key">${key}</span>${iconHTML(item)}</div>`:"";
+  };
+  const paired=!!pairedWeapon();
+  $("hotbar").insertAdjacentHTML("afterbegin",side("weapon","Z",weaponInHand()));
+  $("hotbar").insertAdjacentHTML("beforeend",side("offhand",QuimiCraftArsenal.focuses[equipped.offhand?.id]?"X":"",paired));
+  $("hotbar").querySelectorAll('[data-hand="weapon"]').forEach(slot=>slot.addEventListener("pointerdown",event=>{if(!touchInput)return;event.preventDefault();drawWeapon()}));
   $("hotbar").querySelectorAll("[data-hotbar]").forEach(slot=>slot.addEventListener("pointerdown",event=>{if(!touchInput)return;event.preventDefault();chooseSlot(+slot.dataset.hotbar)}));
   refreshHeldItem();
   updateCombatHint();
@@ -4819,10 +5083,11 @@ function renderHotbar(){
 function updateCombatHint(){
   const id=selectedItem(),tips={stone_pickaxe:"Picareta de pedra · mineração",iron_pickaxe:"Picareta de ferro · mineração rápida",copper_pickaxe:"Picareta de cobre · extrai prata",hoe:"Enxada · use no topo do solo",fishing_rod:"Vara de pesca · mire na água e interaja",reinforced_rod:"Vara reforçada · recolha a linha na fisgada"};
   const weapon=QuimiCraftArsenal.weapons[id],focus=QuimiCraftArsenal.focuses[equipped.offhand?.id];
-  const coating=invSlots[state.selected]?.venomCharges;
+  const coating=heldSlot()?.venomCharges,pair=pairedWeapon(id),strong=QuimiCraftMelee.isMelee(weapon)?
+    QuimiCraftMelee.plan({main:weapon,off:pair&&QuimiCraftArsenal.weapons[pair.id],heavy:true}).name:"";
   const weaponTip=weapon?.family==="crossbow"?crossbowHint():weapon?.family==="bow"?weapon.name+" · "+countItem("arrow")+" comuns · "+countItem("venom_arrow")+" envenenadas · "+countItem("silver_arrow")+" prateadas":
     weapon?.family==="staff"?weapon.name+" · clique: "+(weapon.style==="wand"?"centelha":"orbe")+" · direito: "+weapon.special:
-    weapon?.reach?weapon.name+(coating?" · "+coating+" golpes envenenados":weapon.family==="gauntlet"?" · soco elemental":" · golpe corpo a corpo"):"";
+    weapon?.reach?weapon.name+(pair?" + "+QuimiCraftArsenal.weapons[pair.id].name:"")+(coating?" · "+coating+" golpes envenenados":"")+" · direito: "+strong:"";
   const crop=PLANTING_ITEMS.get(id),fruit=QuimiCraftFrontier.fruitFoods[id];
   const itemTip=crop?itemName(id)+" · interaja com terra arada"+(crop.support?" · leve 1 cerca de madeira":""):
     fruit?itemName(id)+" · use para comer":id==="candle"?"Vela · segure para iluminar ou arraste sobre um elmo compatível":id===BLOCK.TORCH?"Tocha · segure para iluminar ou clique direito para posicionar":id==="petrifying_vial"?"Frasco petrificante · use para lançar":id==="venom"?"Veneno · no inventário, combine com uma arma corpo a corpo":id==="silver_bath"?"Banho de prata · arraste sobre uma arma, cajado, flecha ou virote":"";
@@ -4833,7 +5098,7 @@ function updateCombatHint(){
   const primary=huntTip||weaponTip||tips[id]||utilityTip||itemTip||`${itemName(id??BLOCK.AIR)} · clique para quebrar`;
   const enabled=!!focus&&!weapon?.twoHanded&&!riding&&!vehicles.current();
   $("offhandAction").hidden=!enabled;
-  $("combatChip").textContent=primary+(invSlots[state.selected]?.silvered?" · Banho de prata":"")+(enabled?" · "+(state.focusCooldown?"Foco em recarga":(touchInput?"✧":"X")+" · "+focus.special):"");
+  $("combatChip").textContent=primary+(heldSlot()?.silvered?" · Banho de prata":"")+(enabled?" · "+(state.focusCooldown?"Foco em recarga":(touchInput?"✧":"X")+" · "+focus.special):"");
 }
 let dragIndex=-1,dragBackpackIndex=-1,dragEquipmentSlot="",touchInventoryIndex=-1,selectedRecipeIndex=0,recipeBookOpen=innerWidth>=980;
 function paintAvatarViews(){
@@ -4865,7 +5130,7 @@ function bindInventorySlots(){
     el.addEventListener("dragleave",()=>el.classList.remove("drag-over"));
     el.addEventListener("drop",e=>{e.preventDefault();el.classList.remove("drag-over");const to=+el.dataset.index;if(dragEquipmentSlot){unequipSlot(dragEquipmentSlot,to);dragEquipmentSlot=""}else if(dragBackpackIndex>=0){const src=backpackState.slots[dragBackpackIndex],dst=invSlots[to];if(canMergeSlots(dst,src)){const add=Math.min(src.count,MAX_STACK-dst.count);dst.count+=add;src.count-=add;if(src.count<=0)backpackState.slots[dragBackpackIndex]=null}else{[backpackState.slots[dragBackpackIndex],invSlots[to]]=[dst,src]}dragBackpackIndex=-1}else if(dragIndex>=0&&to!==dragIndex&&!applyInventoryTreatment(dragIndex,to)){const src=invSlots[dragIndex],dst=invSlots[to];if(canMergeSlots(dst,src)){const add=Math.min(src.count,MAX_STACK-dst.count);dst.count+=add;src.count-=add;if(src.count<=0)invSlots[dragIndex]=null}else{[invSlots[dragIndex],invSlots[to]]=[invSlots[to],invSlots[dragIndex]]}}dragIndex=-1;saveInventory();renderInventory()});
     el.addEventListener("click",event=>{
-      const index=+el.dataset.index,slot=EQUIPMENT_DEFS[invSlots[index]?.id]?.slot;
+      const index=+el.dataset.index,slot=invSlots[index]?preferredSlot(invSlots[index].id):null;
       if(event.shiftKey&&hasEquippedBackpack()&&invSlots[index]){
         const slots=backpackState.slots.slice(0,backpackState.capacity);
         if(!transferChestStack(invSlots,index,slots))return toast("Mochila equipada cheia");
@@ -4916,7 +5181,11 @@ function bindInventorySlots(){
   });
 }
 function renderEquipmentSlots(){for(const slot of EQUIPMENT_SLOTS){const el=document.querySelector(`[data-equip-slot="${slot}"]`);if(!el)continue;const item=equipped[slot],def=item&&EQUIPMENT_DEFS[item.id],condition=item&&scienceSystem?.equipmentCondition(item.id),ratio=condition?Math.round(condition.ratio*100):null,candleTag=item?.candle?'<span class="candle-badge" aria-hidden="true">🕯</span>':"";el.innerHTML=item?`${iconHTML(item)}${candleTag}${ratio===null?"":`<i class="item-durability ${condition.broken?"broken":""}" style="--durability:${ratio}%"></i>`}`:"";el.classList.toggle("equipped",!!item);el.classList.toggle("broken",!!condition?.broken);el.dataset.abbr=def?.abbr||"";el.title=equipmentTooltip(slot);el.setAttribute("aria-label",equipmentTooltip(slot));el.draggable=!!item}}
-function bindEquipmentSlots(){document.querySelectorAll("#inventory [data-equip-slot]").forEach(el=>{const slot=el.dataset.equipSlot;el.addEventListener("dragstart",e=>{if(!equipped[slot])return e.preventDefault();dragEquipmentSlot=slot;dragIndex=-1;e.dataTransfer.effectAllowed="move"});el.addEventListener("dragend",()=>dragEquipmentSlot="");el.addEventListener("dragover",e=>{e.preventDefault();el.classList.add("drag-over")});el.addEventListener("dragleave",()=>el.classList.remove("drag-over"));el.addEventListener("drop",e=>{e.preventDefault();el.classList.remove("drag-over");if(dragIndex>=0){if(slot==="head"&&invSlots[dragIndex]?.id==="candle"&&equipped.head)attachCandleToItem(dragIndex,equipped.head);else equipFromInventory(dragIndex,slot)}else if(dragEquipmentSlot&&dragEquipmentSlot!==slot){const source=equipped[dragEquipmentSlot],def=source&&EQUIPMENT_DEFS[source.id];if(def?.slot===slot){equipped[slot]=source;equipped[dragEquipmentSlot]=null;saveEquipment();applyEquipmentVisuals();renderInventory()}}dragIndex=-1;dragEquipmentSlot=""});el.addEventListener("click",()=>unequipSlot(slot));el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();unequipSlot(slot)}})})}
+function bindEquipmentSlots(){document.querySelectorAll("#inventory [data-equip-slot]").forEach(el=>{const slot=el.dataset.equipSlot;el.addEventListener("dragstart",e=>{if(!equipped[slot])return e.preventDefault();dragEquipmentSlot=slot;dragIndex=-1;e.dataTransfer.effectAllowed="move"});el.addEventListener("dragend",()=>dragEquipmentSlot="");el.addEventListener("dragover",e=>{e.preventDefault();el.classList.add("drag-over")});el.addEventListener("dragleave",()=>el.classList.remove("drag-over"));el.addEventListener("drop",e=>{e.preventDefault();el.classList.remove("drag-over");if(dragIndex>=0){if(slot==="head"&&invSlots[dragIndex]?.id==="candle"&&equipped.head)attachCandleToItem(dragIndex,equipped.head);else if(!treatEquipped(dragIndex,slot))equipFromInventory(dragIndex,slot)}else if(dragEquipmentSlot&&dragEquipmentSlot!==slot){const source=equipped[dragEquipmentSlot],def=source&&EQUIPMENT_DEFS[source.id];if(def?.slot===slot||source&&fitsSlot(source.id,slot)){
+      // Entre as duas mãos as armas trocam de lugar; nos demais slots só entra se couber.
+      const other=equipped[slot];
+      if(other&&!fitsSlot(other.id,dragEquipmentSlot))toast(itemName(other.id)+" não cabe no outro slot.");
+      else{equipped[slot]=source;equipped[dragEquipmentSlot]=other??null;if(!equipped.weapon)state.weaponDrawn=false;saveEquipment();applyEquipmentVisuals();renderInventory()}}}dragIndex=-1;dragEquipmentSlot=""});el.addEventListener("click",()=>unequipSlot(slot));el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();unequipSlot(slot)}})})}
 
 function updateRecipeBookState(){const book=$("recipeBook"),toggle=$("recipeBookToggle");if(!book||!toggle)return;book.classList.toggle("open",recipeBookOpen);book.setAttribute("aria-hidden",String(!recipeBookOpen));toggle.setAttribute("aria-expanded",String(recipeBookOpen));}
 function renderInventory(){
@@ -5183,6 +5452,9 @@ scienceUI=window.QuimiCraftScienceUI.createScienceUI({
     itemName,
     huntChemistryGuide:huntChemistryGuide(),
     getEquippedIds:equippedItemIds,
+    // Armas também gastam: entram na manutenção as que estão nas mãos, na barra ou na mochila.
+    getMaintenanceIds:()=>[...EQUIPMENT_SLOTS.map(slot=>equipped[slot]?.id),...[...invSlots,...(hasEquippedBackpack()?backpackState.slots:[])]
+      .map(item=>item?.id).filter(id=>QuimiCraftArsenal.weapons[id])].filter(id=>EQUIPMENT_DEFS[id]),
     toast,
     openModal:openScienceModal,
     closeModal:closeScienceModal,
@@ -5420,6 +5692,12 @@ const mobMats={
   copper:new THREE.MeshStandardMaterial({color:0xb96d43,roughness:.34,metalness:.66,emissive:0x241006}),copperDark:new THREE.MeshStandardMaterial({color:0x613826,roughness:.3,metalness:.72}),dark:new THREE.MeshLambertMaterial({color:0x26343a}),slime:new THREE.MeshStandardMaterial({color:0x70c95b,transparent:true,opacity:.82,roughness:.18,emissive:0x102d0c}),slimeDark:new THREE.MeshLambertMaterial({color:0x3d8039,transparent:true,opacity:.9}),cyan:new THREE.MeshStandardMaterial({color:0x63d7ce,roughness:.16,emissive:0x19443f}),brown:new THREE.MeshLambertMaterial({color:0x8f6242}),furDark:new THREE.MeshLambertMaterial({color:0x593b2c}),furLight:new THREE.MeshLambertMaterial({color:0xb9855b}),cream:new THREE.MeshLambertMaterial({color:0xd2bd98}),eye:new THREE.MeshBasicMaterial({color:0x0b1012}),iris:new THREE.MeshBasicMaterial({color:0xd9f5dc}),purple:new THREE.MeshStandardMaterial({color:0x7e5aa9,roughness:.22,emissive:0x24183a}),obsidian:new THREE.MeshStandardMaterial({color:0x292638,roughness:.3,metalness:.34,emissive:0x110b1b}),lava:new THREE.MeshStandardMaterial({color:0xf15b22,roughness:.2,emissive:0x7a1d05,emissiveIntensity:1.4}),sand:new THREE.MeshLambertMaterial({color:0xc79655}),sandDark:new THREE.MeshLambertMaterial({color:0x765238}),green:new THREE.MeshLambertMaterial({color:0x527349}),moss:new THREE.MeshLambertMaterial({color:0x48603e}),white:new THREE.MeshLambertMaterial({color:0xe8e1cf}),antler:new THREE.MeshLambertMaterial({color:0x765336}),bone:new THREE.MeshLambertMaterial({color:0xd9ceb0}),red:new THREE.MeshLambertMaterial({color:0x9d3f35}),pink:new THREE.MeshLambertMaterial({color:0xd98b92}),pinkDark:new THREE.MeshLambertMaterial({color:0xa95f66}),cowBlack:new THREE.MeshLambertMaterial({color:0x282b2d}),wool:new THREE.MeshLambertMaterial({color:0xe5dfcf}),sheepWool:new THREE.MeshLambertMaterial({color:0xf1ede1}),sheepWoolShade:new THREE.MeshLambertMaterial({color:0xd6cdbd}),sheepFace:new THREE.MeshLambertMaterial({color:0x4b4742}),sheepMuzzle:new THREE.MeshLambertMaterial({color:0xb8a18b}),sheepNose:new THREE.MeshLambertMaterial({color:0x2d2928}),sheepEarInner:new THREE.MeshLambertMaterial({color:0xc88986}),sheepHoof:new THREE.MeshLambertMaterial({color:0x262628}),beak:new THREE.MeshLambertMaterial({color:0xe0a23c})
 };
 Object.assign(mobMats,{eyeBrown:new THREE.MeshBasicMaterial({color:0x6b3f24}),eyeGreen:new THREE.MeshBasicMaterial({color:0x72b985}),eyeAmber:new THREE.MeshBasicMaterial({color:0xe1a83f}),eyeAcid:new THREE.MeshBasicMaterial({color:0x9cf06e}),eyeCrystal:new THREE.MeshBasicMaterial({color:0x70e8f0}),eyeViolet:new THREE.MeshBasicMaterial({color:0xb68cff}),eyeEmber:new THREE.MeshBasicMaterial({color:0xff7a2f})});
+for(const [finish,names] of Object.entries({
+  fur:["brown","furDark","furLight","cream","white","cowBlack","sheepFace","sheepMuzzle","sand","sandDark"],
+  wool:["wool","sheepWool","sheepWoolShade"],skin:["pink","pinkDark","sheepEarInner","sheepNose","red"],
+  hide:["green","moss"],leather:["dark"],stone:["obsidian","lava"],smooth:["beak","bone","sheepHoof","slime","slimeDark","cyan","purple"],wood:["antler"]
+}))QuimiCraftFinish.tagAll(finish,...names.map(name=>mobMats[name]));
+QuimiCraftFinish.pigment(mobMats.eye,mobMats.iris,mobMats.eyeBrown,mobMats.eyeGreen,mobMats.eyeAmber,mobMats.eyeAcid,mobMats.eyeCrystal,mobMats.eyeViolet,mobMats.eyeEmber);
 const NPC_PROFILES={
   npc_extermination_master:{...exterminationMaster,color:0x526469,accent:0xe4ae66,skin:0xac7356,hair:0x3b3338,accessory:"helm"},
   npc_child:{role:"child",name:"Criança da vila",color:0x778f6c,accent:0xf3ca89,skin:0xc38764,hair:0x392b28},
@@ -5464,25 +5742,25 @@ function jointArm(parent,rig,x,y,z,mat,handMat,total=.68,thick=.2){
   const upper=new THREE.Group();upper.position.set(x,y,z);upper.userData.side=Math.sign(x)||1;parent.add(upper);part(upper,mat,[0,-total*.22,0],[thick,total*.44,thick]);
   const lower=new THREE.Group();lower.position.set(0,-total*.41,0);upper.add(lower);part(lower,mat,[0,-total*.24,0],[thick*.88,total*.48,thick*.88]);part(lower,handMat,[0,-total*.53,-.025],[thick*.9,.18,thick*.92]);upper.userData.lower=lower;rig.arms.push(upper);return upper
 }
-function brightEye(parent,x,y,z,size=.06,iris=mobMats.eyeBrown,slit=false){const eye=new THREE.Group();eye.position.set(x,y,z);eye.userData.entityEye=true;eye.userData.size=size;parent.add(eye);part(eye,mobMats.dark,[0,0,.012],[size*2.05,size*1.62,.018]);part(eye,mobMats.white,[0,0,0],[size*1.68,size*1.28,.016]);part(eye,iris,[0,0,-.012],[size*.82,size*.92,.012]);const pupil=part(eye,mobMats.eye,[0,0,-.022],[size*(slit?.2:.38),size*(slit?1.05:.62),.01]);part(eye,mobMats.white,[size*.23,size*.22,-.03],[size*.22,size*.22,.008]);const lid=part(eye,mobMats.dark,[0,size*.72,-.032],[size*1.86,size*.16,.008]);eye.userData.pupil=pupil;eye.userData.lid=lid;return eye}
+function brightEye(parent,x,y,z,size=.06,iris=mobMats.eyeBrown,slit=false){const eye=new THREE.Group();eye.position.set(x,y,z);eye.userData.entityEye=true;eye.userData.size=size;parent.add(eye);part(eye,mobMats.dark,[0,0,.012],[size*2.05,size*1.62,.018]);part(eye,mobMats.white,[0,0,0],[size*1.68,size*1.28,.016]);part(eye,iris,[0,0,-.012],[size*.82,size*.92,.012]);part(eye,mobMats.eye,[0,0,-.022],[size*(slit?.2:.38),size*(slit?1.05:.62),.01]);part(eye,mobMats.white,[size*.23,size*.22,-.03],[size*.22,size*.22,.008]);part(eye,mobMats.dark,[0,size*.72,-.032],[size*1.86,size*.16,.008]);return eye}
 function glassesFrame(parent,x,y,z,w=.14,h=.11){part(parent,metalMat,[x,y+h*.5,z],[w,.018,.014]);part(parent,metalMat,[x,y-h*.5,z],[w,.018,.014]);part(parent,metalMat,[x-w*.5,y,z],[.018,h,.014]);part(parent,metalMat,[x+w*.5,y,z],[.018,h,.014])}
 const FAUNA_VARIANTS={
-  amber_ibis:{model:"owl",name:"Íbis Âmbar",tint:0xd1a766,scale:.96,height:1.49,radius:.36},
+  amber_ibis:{model:"owl",shape:"ibis",coat:0xc98f45,trim:0xf1dcb2,flying:true,name:"Íbis Âmbar",tint:0xd1a766,scale:.96,height:1.49,radius:.36},
   peat_slime:{model:"slime",name:"Geleia de Turfa",tint:0x875330,scale:.87,height:1.0,radius:.48},
   lumen_moth:{model:"moth",name:"Mariposa Lúmen",tint:0x67d7bb,scale:.52,height:.8,radius:.29},
   rime_fox:{model:"fox",name:"Raposa do Gelo Azul",coat:0x9aaebd,trim:0xf3e7d8,shape:"dog",pattern:"ears",scale:.96,height:1.0,radius:.38},
   travertine_guard:{model:"golem",name:"Sentinela de Travertino",tint:0xd7b790,scale:.87,height:1.87,radius:.57},
   iron_armadillo:{model:"armadillo",name:"Tatu de Hematita",scale:.91,height:.87,radius:.49},
-  wild_boar:{model:"pig",name:"Javali do Bosque",tint:0x62483c,scale:1.22,height:1.07,radius:.54},
+  wild_boar:{model:"pig",name:"Javali do Bosque",tint:0x62483c,wash:0x2e4d20,scale:1.22,height:1.07,radius:.54},
   flower_hare:{model:"rabbit",name:"Lebre-dos-Prados",tint:0xb8997c,scale:1.08,height:.79,radius:.30},
   snow_hare:{model:"rabbit",name:"Lebre-da-Neve",tint:0xe4e9f3,scale:.97,height:.74,radius:.28},
   mountain_goat:{model:"sheep",name:"Cabra-das-Cristas",tint:0xaa9a8a,scale:1.17,height:1.48,radius:.51},
   scoria_ram:{model:"sheep",name:"Carneiro da Escória",tint:0x694d49,scale:1.22,height:1.57,radius:.55},
   savanna_gazelle:{model:"deer",name:"Gazela da Savana",tint:0xc99a54,scale:.87,height:1.5,radius:.47},
   cacao_tapir:{model:"capivara",name:"Anta-do-Cacau",tint:0x6e514f,scale:1.29,height:1.31,radius:.60},
-  marsh_heron:{model:"owl",name:"Garça-do-Estuário",tint:0xe4ebde,scale:.95,height:1.45,radius:.37},
-  crystal_heron:{model:"owl",name:"Garça Cristalina",tint:0x86bda9,scale:1.05,height:1.52,radius:.39},
-  lilac_songbird:{model:"owl",name:"Cantor-lilás",tint:0xb78bd3,scale:.71,height:.96,radius:.28},
+  marsh_heron:{model:"owl",shape:"heron",coat:0x8fa3ad,trim:0xf1f2ea,flying:true,name:"Garça-do-Estuário",tint:0xe4ebde,scale:.95,height:1.45,radius:.37},
+  crystal_heron:{model:"owl",shape:"heron",coat:0x5fae9d,trim:0xd5f5ea,flying:true,name:"Garça Cristalina",tint:0x86bda9,scale:1.05,height:1.52,radius:.39},
+  lilac_songbird:{model:"owl",shape:"songbird",coat:0x9a64c4,trim:0xf0d9ee,flying:true,name:"Cantor-lilás",tint:0xb78bd3,scale:.71,height:.96,radius:.28},
   salt_marsh_rabbit:{model:"rabbit",name:"Lebre das Salinas",tint:0xb3ab82,scale:1.12,height:.82,radius:.32},
   pyrite_crawler:{model:"scorpion",name:"Rastejante de Pirita",tint:0xc89542,scale:1.13,height:.89,radius:.47},
   forest_deer:{model:"deer",name:"Cervo das Sequoias",tint:0xb7784e,scale:1.09,height:1.9,radius:.56},
@@ -5490,73 +5768,24 @@ const FAUNA_VARIANTS={
   frost_owl:{model:"owl",name:"Coruja dos Fiordes",tint:0xcbdff4,scale:1.05,height:1.42,radius:.36},
   glass_scorpion:{model:"scorpion",name:"Escorpião Vítreo",tint:0x5d65ac,scale:1.18,height:.91,radius:.49}
 };
+const FARM_BIRD={shape:"chicken",name:"Galinha",coat:0xf0ebdf,trim:0xd9a866,scale:1};
 const faunaMaterials=new Map();
 function faunaDetails(type,variant,g,rig){
   g.scale.setScalar(variant.scale);
   g.traverse(node=>{
-    if(!node.isMesh||!node.material.color)return;
+    if(!node.isMesh||!node.material.color||node.parent.userData.entityEye||node.material.userData.finish==="smooth"&&!["crystal","glass","peat"].some(word=>type.includes(word)))return;
     const key=type+":"+node.material.uuid;
     if(!faunaMaterials.has(key)){
       const mat=node.material.clone();
-      mat.color.lerp(new THREE.Color(variant.tint),["frost_owl","snow_hare","marsh_heron","wild_boar","scoria_ram","amber_ibis","rime_fox","travertine_guard","peat_slime"].includes(type)?.69:.42);
+      mat.color.lerp(new THREE.Color(mat.vertexColors?variant.wash??variant.tint:variant.tint),["frost_owl","snow_hare","marsh_heron","wild_boar","scoria_ram","amber_ibis","rime_fox","travertine_guard","peat_slime"].includes(type)?.69:.42);
       faunaMaterials.set(key,mat);
     }
     node.material=faunaMaterials.get(key);
   });
-  if(type==="wild_boar"){
-    for(const side of [-1,1])beam(rig.head,mobMats.cream,[side*.154,-.071,-.36],[side*.23,.046,-.53],.054);
-    for(let i=0;i<4;i++)part(rig.body,mobMats.furDark,[0,.84,.34-i*.16],[.155,.10,.132],[i*.05,0,0]);
-  }
-  if(type==="mountain_goat"||type==="scoria_ram")for(const side of [-1,1]){
-    const material=type==="scoria_ram"?mobMats.furDark:mobMats.antler;
-    beam(rig.head,material,[side*.131,.2,.02],[side*.24,.43,.075],.064);
-    beam(rig.head,material,[side*.24,.43,.075],[side*.27,.53,.23],.046);
-    if(type==="mountain_goat")part(rig.head,mobMats.furDark,[0,-.25,-.131],[.105,.245,.093],[.35,0,0]);
-  }
-  if(type==="cacao_tapir"){
-    part(rig.head,mobMats.furDark,[0,-.145,-.48],[.208,.176,.162],[.27,0,0]);
-    part(rig.head,mobMats.brown,[0,-.21,-.545],[.184,.125,.13],[.43,0,0]);
-  }
-  if(type==="marsh_heron"||type==="crystal_heron"){
-    const material=type==="marsh_heron"?mobMats.cream:windGlassMat;
-    beam(rig.head,mobMats.beak,[0,-.061,-.24],[0,-.093,-.58],.051);
-    for(const side of [-1,1]){
-      const foot=[side*.14,.012,.12];
-      beam(g,mobMats.beak,[side*.106,.37,.003],foot,.027);
-      beam(g,mobMats.beak,foot,[side*.15,.026,-.125],.019);
-      if(type==="crystal_heron")part(rig.head,material,[side*.192,.189,.06],[.095,.15,.13]);
-    }
-  }
-  if(type==="mangrove_capivara")for(const side of [-1,1]){
-    part(rig.head,mobMats.furDark,[side*.235,.04,-.245],[.088,.19,.03],[0,0,side*.28]);
-    part(rig.body,mobMats.moss,[-.1,.78,side*.265],[.31,.094,.026],[0,0,side*.12]);
-  }
-  if(type==="amber_ibis"){
-    beam(rig.head,mobMats.dark,[0,-.091,-.24],[0,-.185,-.53],.057);
-    beam(rig.head,mobMats.beak,[0,-.181,-.53],[0,-.295,-.68],.041);
-    for(const side of [-1,1]){
-      beam(g,mobMats.beak,[side*.14,.42,.02],[side*.14,.025,.18],.036);
-      beam(g,mobMats.beak,[side*.14,.025,.18],[side*.14,.033,-.03],.027);
-    }
-  }
-  if(type==="lumen_moth"){
-    for(const side of [-1,1]){
-      const wing=new THREE.Group();
-      wing.userData.side=side;
-      wing.position.set(side*.1,.78,.03);
-      part(wing,windGlassMat,[side*.47,.07,.0],[.88,.08,.55],[0,0,side*.19]);
-      part(wing,mobMats.purple,[side*.32,-.14,.24],[.62,.06,.36],[0,0,side*.33]);
-      part(wing,mobMats.slime,[side*.56,.1,-.08],[.19,.085,.18]);
-      beam(g,mobMats.dark,[side*.09,.93,-.2],[side*.26,1.26,-.37],.029);
-      g.add(wing);rig.wings.push(wing);
-    }
-  }
+  wildlife.accents(type,g,rig);
   if(type==="travertine_guard"){
     for(let i=0;i<3;i++)part(g,i%2?mobMats.furLight:mobMats.cream,[0,.75+i*.23,-.37],[.77,.12,.14]);
     for(const side of [-1,1])part(g,brassMat,[side*.50,1.43,.015],[.33,.15,.48]);
-  }
-  if(type==="peat_slime"){
-    for(const [x,z] of [[-.22,-.12],[.19,.06],[0,.18]])part(g,mobMats.moss,[x,.95,z],[.23,.075,.20]);
   }
   if(type==="glass_scorpion"||type==="pyrite_crawler")for(let i=0;i<4;i++){
     const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.13-i*.014,0),windGlassMat);
@@ -5577,7 +5806,7 @@ function createEntity(type,x,z,persistent=false,resident=null,young=false,form){
   if(variant)type=variant.model;const g=new THREE.Group(),h=Number.isFinite(resident?.y)?resident.y:findStandingY(x,z,terrainHeight(x,z)+2),rig=createCreatureRig();g.position.set(x,h,z);let name="Criatura",flying=false,role="",look=null;
   const tree=natureFolk[species],warden=siteWardens[species],legend=folklore.creatures[species];
   const forged=regional?.alloy,gem=regional?.gem;
-  const polygonal=QuimiCraftFaunaModels.has(species)||QuimiCraftFaunaModels.has(regional?.shape);
+  const polygonal=QuimiCraftFaunaModels.has(species)||QuimiCraftFaunaModels.has(regional?.shape)||QuimiCraftFaunaModels.has(variant?.shape);
   const special=!!(ancient||faction||polygonal||forged||gem||regional?.finisher||["magma","elemental","ghost","crab","armadillo","medusa","serpent","spider"].includes(type));
   if(ancient){name=ancient.name;if(ancient.flying)flying=true;ancientModels.build(ancient,ancientPalette,g,rig)}
   else if(tree){name=tree.name;role="nature_folk";wildlife.livingTree(tree,g,rig)}
@@ -5588,7 +5817,7 @@ function createEntity(type,x,z,persistent=false,resident=null,young=false,form){
   else if(warden){name=warden.name;wildlife.siteWarden(warden,g,rig,jointLeg)}
   else if(regional?.finisher)wildlife.exterminationCreature(g,rig,regional);
   else if(polygonal){
-    const style=regional??variant;
+    const style=regional??variant??FARM_BIRD;
     name=style.name;flying=style.flying===true;
     faunaModels.terrestrial(species,style,g,rig,hash(x,z,WORLD_SEED%997));
   }
@@ -5638,6 +5867,7 @@ function createEntity(type,x,z,persistent=false,resident=null,young=false,form){
       bow.position.set(0,-.371,-.098);bow.rotation.set(-.1,0,-.12);
       bow.scale.setScalar(.66);rig.arms[0].userData.lower.add(bow);rig.bow=bow;
     }
+    npcLooks.tailor(g,rig,look,{cloth,skin:skinMat,tone:skinLightMat,pants:pantsMat,boot:bootMat,metal:role==="carbon"?coatShadeMat:brassMat,uniform:role!=="carbon"});
     const label=nameSprite(name,role==="carbon"?"#b8e5d6":"#d8e7a8");label.position.set(0,2.58,0);g.add(label);persistent=true
   }else if(type.startsWith("npc_")){
     const original=NPC_PROFILES[type]||NPC_PROFILES.npc_farmer;
@@ -5652,6 +5882,7 @@ function createEntity(type,x,z,persistent=false,resident=null,young=false,form){
     const npcSkin=new THREE.MeshLambertMaterial({color:p.skin??original.skin}),npcSkinLight=npcSkin.clone(),
       npcHair=new THREE.MeshLambertMaterial({color:p.hair??original.hair});
     npcSkinLight.color.offsetHSL(0,.015,.095);
+    QuimiCraftFinish.tagAll("cloth",cloth,accent);QuimiCraftFinish.tagAll("skin",npcSkin,npcSkinLight);QuimiCraftFinish.tag(npcHair,"hair");
     role=p.role;name=p.name;
     if(!alchemist){
       rig.body=part(g,cloth,[0,1.12,0],look.child?[.50,.68,.30]:[.58,.72,.32]);
@@ -5672,6 +5903,7 @@ function createEntity(type,x,z,persistent=false,resident=null,young=false,form){
       jointLeg(g,rig,sx*(look.child?.14:.17),0,.78,.82,look.child?.176:.22,pantsMat,bootMat,sx>0?Math.PI:0);
     }
     npcLooks.dress(g,rig,look,cloth,accent,p.accessory);
+    npcLooks.tailor(g,rig,look,{cloth,skin:npcSkin,tone:npcSkinLight,pants:pantsMat,boot:bootMat,metal:brassMat,robe:alchemist,uniform:look.attire==="uniform"});
     if(alchemist)rig.cape=playerModels.alchemistAttire(g,head,rig.arms,school);
     if(apprentice){
       part(g,accent,[0,1.091,-.178],[.362,.409,.045]);
@@ -5828,6 +6060,8 @@ function createEntity(type,x,z,persistent=false,resident=null,young=false,form){
   }
   if(regional?.shape==="fantasy"&&!special)wildlife.regionalThreat(species,g,rig);
   if(special)wildlife.ambientEffects(rig,0,0,0,1);
+  // Fantasmas trocam de material peça por peça, então ficam de fora da reunião.
+  if(!ghost&&modelBatch.enabled!==false)modelBatch.collapse(g,rig);
   if(ghost&&!nativeGhost)name=spectral.name(species,name);
   if(ghost&&!rig.ghostMist)spectral.apply(THREE,g);
   g.traverse(node=>{
@@ -6813,7 +7047,7 @@ function scaleAquaticModel(model,scale){
   model.group.scale.multiplyScalar(scale);
   model.bounds.min.multiplyScalar(scale);model.bounds.max.multiplyScalar(scale);
 }
-function aquaticModel(id,detail=false){
+function aquaticModel(id,detail=false,ghost=false){
   const profile=QuimiCraftDepths.fauna[id];
   const freshwater=["green_anaconda","arapaima","amazon_manatee"].includes(id);
   const model=freshwater?faunaModels.freshwater(id):profile?wildlife.creature(id,detail):wildlife.fish(id,fishColors[id]||fishColors.raw_fish,fishStyle(id));
@@ -6823,11 +7057,12 @@ function aquaticModel(id,detail=false){
     const axis=profile.sizeAxis??"z";
     scaleAquaticModel(model,size/(model.bounds.max[axis]-model.bounds.min[axis]));
   }
+  if(!ghost&&modelBatch.enabled!==false)modelBatch.collapse(model.group,model);
   return model;
 }
 const catalogAquaticLengths={dolphin:2.8,pink_boto:2.4,reef_shark:2.2,caiman:2.5};
 function inspectedAquaticModel(id,ghost=false){
-  const model=aquaticModel(id,true);
+  const model=aquaticModel(id,true,ghost);
   model.group.name=id;
   model.group.userData.aquaticRig=model;
   model.ghost=ghost;
@@ -6841,7 +7076,7 @@ function buildFish(x,y,z,water,species=null,ghost=spectral.roll()){
   const base=species??QuimiCraftWorkshops.fishingYield({biome:biomeAt(x,z),kind:regionalWater(x,z).id,depth:water.depth},
     "fishing_rod",null,()=>clamp(Math.random(),.14,.89))[0][0];
   const id=typeof base==="string"&&base!=="raw_piranha"&&(base.startsWith("raw_")||QuimiCraftDepths.fauna[base])?base:"raw_fish";
-  const profile=aquaticProfile(id),large=!!QuimiCraftDepths.fauna[id]&&!profile.small,model=aquaticModel(id);
+  const profile=aquaticProfile(id),large=!!QuimiCraftDepths.fauna[id]&&!profile.small,model=aquaticModel(id,false,ghost);
   const {group}=model;
   if(!large)scaleAquaticModel(model,(id==="raw_shrimp"?.73:1)*(.84+Math.random()*.32));
   const bounds=model.bounds;
@@ -11390,7 +11625,7 @@ function interactHabitatResident(npc){
   if(menus)scienceUI.openStation(menus);
   return true;
 }
-function labMaterial(color,metalness=.08,roughness=.45,emissive=0){return new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:emissive?1.15:0,transparent:false,opacity:1,depthWrite:true,depthTest:true,colorWrite:true,side:THREE.FrontSide})}
+function labMaterial(color,metalness=.08,roughness=.45,emissive=0){return QuimiCraftFinish.tag(new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:emissive?1.15:0,transparent:false,opacity:1,depthWrite:true,depthTest:true,colorWrite:true,side:THREE.FrontSide}),metalness>=.4?"metal":"smooth")}
 function makeBottle(parent,x,y,z,color,scale=1){const glass=new THREE.MeshStandardMaterial({color:0xbdeef2,transparent:true,opacity:.38,roughness:.08,metalness:.02,depthWrite:false,depthTest:true,colorWrite:true}),liquid=new THREE.MeshStandardMaterial({color,transparent:true,opacity:.82,roughness:.2,emissive:color,emissiveIntensity:.18,depthWrite:false,depthTest:true,colorWrite:true});glass.userData.intentionalTransparency=true;liquid.userData.intentionalTransparency=true;const body=new THREE.Mesh(new THREE.CylinderGeometry(.11*scale,.14*scale,.36*scale,10),glass);body.position.set(x,y,z);parent.add(body);const fill=new THREE.Mesh(new THREE.CylinderGeometry(.095*scale,.12*scale,.2*scale,10),liquid);fill.position.set(x,y-.055*scale,z);parent.add(fill);const neck=new THREE.Mesh(new THREE.CylinderGeometry(.055*scale,.065*scale,.15*scale,9),glass);neck.position.set(x,y+.25*scale,z);parent.add(neck);const cap=new THREE.Mesh(new THREE.CylinderGeometry(.067*scale,.067*scale,.055*scale,8),labMaterial(0x26383e,.35,.28));cap.position.set(x,y+.35*scale,z);parent.add(cap)}
 function makeScreen(parent,x,y,z,w,h,rotY=0,color=0x55e8ce){const frame=new THREE.Mesh(new THREE.BoxGeometry(w+.12,h+.12,.09),labMaterial(0x202a30,.72,.25));frame.position.set(x,y,z);frame.rotation.y=rotY;parent.add(frame);const screen=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color,transparent:false,opacity:1,depthWrite:true,depthTest:true,side:THREE.FrontSide}));screen.position.set(x-Math.sin(rotY)*.051,y,z-Math.cos(rotY)*.051);screen.rotation.y=rotY;parent.add(screen);return screen}
 function familyColor(f){return {alkali:0xd87563,alkaline:0xe2a85f,transition:0x63a6b8,post:0x8ca6a7,metalloid:0x6dbb8d,nonmetal:0x6f8fd2,halogen:0xb87bc1,noble:0x8d80d5,lanthanide:0xc7849d,actinide:0xb06f78}[f]||0x78979a}
@@ -11634,6 +11869,8 @@ addBox(root,labDoor.minX-.42,y+1.62,front+.12,.26,3.24,.42,metal);
   recordLabGenerationStep("generate-lighting");
   recordLabGenerationStep("generate-collision-data");
   root.traverse(object=>{if(object.isMesh){object.castShadow=settings.shadows>0;object.receiveShadow=settings.shadows>0;object.visible=true;if(object.material&&!Array.isArray(object.material)&&!object.material.transparent){object.material.opacity=1;object.material.depthWrite=true;object.material.depthTest=true;object.material.colorWrite=true}}})
+  // Átomo e núcleo criogênico giram; o resto da mobília não se mexe e pode ser reunido.
+  modelBatch.collapse(root,{rings:labAtomRoot?[...labAtomRoot.children]:[],core:labCryoCore,wall:[...periodicWallRoot.children]});
 }
 function updateLabDecor(now,dt){
   if(labDecorRoot?.visible&&labAtomRoot){
@@ -12065,7 +12302,7 @@ function chatMessage(author,text,options={}){
   const speaker=String(author||""),fallbackCategory=speaker==="SISTEMA"?"system":speaker==="QUÍMICA"?"chemistry":"dialogue";
   return messageCenter?.add({speaker,text,category:options.category||fallbackCategory,...options})
 }
-function chooseSlot(i){state.selected=(i+9)%9;renderHotbar();if(QuimiCraftArsenal.isCorrupted(selectedItem()))triggerAncientWhisper("equip")}
+function chooseSlot(i){state.selected=(i+9)%9;state.weaponDrawn=false;state.swing=null;state.combo=0;renderHotbar();if(QuimiCraftArsenal.isCorrupted(selectedItem()))triggerAncientWhisper("equip")}
 const explorationMapModal=$("explorationMap");
 const mapGuide=$("mapGuide"),mapGuideArrow=$("mapGuideArrow"),mapGuideName=$("mapGuideName"),mapGuideInfo=$("mapGuideInfo");
 const mapGuideDirection=new THREE.Vector3();
@@ -12246,7 +12483,7 @@ const playerInput=QuimiCraftInput.create({
     if(state.deckTarget?.kind==="deckBlock")return breakDeckTarget();
     if(riding)return attackWithMount();
     if(vehicles.current())return vehicles.operate(state.target);
-    if(WEAPONS.has(selectedItem()))attackSelected(false);
+    if(WEAPONS.has(selectedItem())){state.attackHeld=!!held;attackSelected(false)}
     else{
       if((hallucinationMobs.length||hallucinationBlocks.length)&&strikeHallucinationRay(attackOrigin(),aimDirection(),5.5))return;
       if(held)state.left=true;
@@ -12266,7 +12503,7 @@ function clearInput(){
   sprintTapPending=false;
   mobileCrouchToggle=false;
   syncMobileToggles();
-  state.left=state.right=false;
+  state.left=state.right=state.attackHeld=false;state.attackBuffer=0;
   queuedPlacement=null;
   forwardChunks={x:0,z:0};
   playerInput.clear();
@@ -13265,7 +13502,11 @@ if(e.code==="KeyE"&&activeChest&&!e.repeat){e.preventDefault();return closeInven
   }
   if(e.code==="KeyX"&&state.playing&&!e.repeat){e.preventDefault();return useOffhandFocus()}
   if(sleeping)return;
-  if(e.code==="KeyJ"&&state.playing&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();return throwSelectedItem()}
+  if(e.code==="KeyJ"&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    if(state.playing){e.preventDefault();return throwSelectedItem(e.shiftKey)}
+    if(state.inventory&&$("inventory").classList.contains("open")){e.preventDefault();return discardHovered(e.shiftKey)}
+  }
+  if((e.code==="KeyZ"||e.code==="Digit0")&&state.playing&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!riding&&!vehicles.current()){e.preventDefault();return drawWeapon()}
   if(control){
     if(!e.repeat&&!keys.ControlLeft&&!keys.ControlRight)
       sprintTapPending=canToggleSprint()&&!e.altKey&&!e.shiftKey&&!e.metaKey;
@@ -13282,7 +13523,7 @@ if(e.code==="KeyE"&&activeChest&&!e.repeat){e.preventDefault();return closeInven
       if(state.deckTarget?.kind==="deckBlock")return breakDeckTarget();
       if(riding)return attackWithMount();
       if(vehicles.current())return vehicles.operate(state.target);
-      if(WEAPONS.has(selectedItem()))attackSelected(false);
+      if(WEAPONS.has(selectedItem())){state.attackHeld=true;attackSelected(false)}
       else state.left=true;
     }
     if(e.code==="KeyQ"&&!e.repeat){e.preventDefault();return useOrPlace()}
@@ -13291,7 +13532,7 @@ if(e.code==="KeyE"&&activeChest&&!e.repeat){e.preventDefault();return closeInven
 });
 document.addEventListener("keyup",e=>{
   keys[e.code]=false;
-  if(e.code==="KeyF")state.left=false;
+  if(e.code==="KeyF")state.left=state.attackHeld=false;
   if(!isControlKey(e.code)||keys.ControlLeft||keys.ControlRight)return;
   if(sprintTapPending&&canToggleSprint()){
     sprintMode=!sprintMode;
@@ -13300,9 +13541,15 @@ document.addEventListener("keyup",e=>{
   }
   sprintTapPending=false;
 });
-document.addEventListener("mouseup",e=>{if(e.button===0&&!keys.KeyF)state.left=false});
+document.addEventListener("mouseup",e=>{if(e.button===0&&!keys.KeyF)state.left=state.attackHeld=false});
 window.addEventListener("blur",clearInput);
-renderer.domElement.addEventListener("wheel",e=>{if(state.playing){e.preventDefault();chooseSlot(state.selected+(e.deltaY>0?1:-1))}},{passive:false});
+renderer.domElement.addEventListener("wheel",e=>{if(!state.playing)return;
+  e.preventDefault();
+  // A roda passa também pela arma do slot, que fica entre o 9 e o 1.
+  const step=e.deltaY>0?1:-1;
+  if(weaponInHand())return chooseSlot(step>0?0:8);
+  if(equipped.weapon&&(step>0&&state.selected===8||step<0&&state.selected===0))return drawWeapon(true);
+  chooseSlot(state.selected+step)},{passive:false});
 $("viewChip")?.addEventListener("click",()=>{if(state.playing&&!uiBlocking())cycleCamera()});
 document.querySelectorAll("[data-mobile-key]").forEach(button=>{
   const setPressed=pressed=>{keys[button.dataset.mobileKey]=pressed;button.classList.toggle("pressed",pressed)};
@@ -13313,7 +13560,7 @@ document.querySelectorAll("[data-mobile-action]").forEach(button=>{
   const action=button.dataset.mobileAction;
   const release=()=>{
     if(action!=="sprint"&&action!=="crouch")button.classList.remove("pressed");
-    if(action==="attack")state.left=false;
+    if(action==="attack")state.left=state.attackHeld=false;
     if(action==="jump")keys.Space=false;
     if(action==="crouch"&&button.dataset.holdMode==="true"){
       button.dataset.holdMode="false";
@@ -13364,7 +13611,7 @@ document.querySelectorAll("[data-mobile-action]").forEach(button=>{
     }else if(action==="camera"){cycleCamera()}
     else if(action==="chat"){openChat("")}
     else if(action==="drop"){throwSelectedItem()}
-    else if(action==="attack"){if(state.deckTarget?.kind==="deckBlock")breakDeckTarget();else if(riding)attackWithMount();else if(vehicles.current())vehicles.operate(state.target);else if(WEAPONS.has(selectedItem()))attackSelected(false);else state.left=true}
+    else if(action==="attack"){if(state.deckTarget?.kind==="deckBlock")breakDeckTarget();else if(riding)attackWithMount();else if(vehicles.current())vehicles.operate(state.target);else if(WEAPONS.has(selectedItem())){state.attackHeld=true;attackSelected(false)}else state.left=true}
     else if(action==="use")useOrPlace();else if(action==="focus")useOffhandFocus();else if(action==="interact")interact();else if(action==="sample"&&!vehicles.current()&&!riding)collectScientificSample();else if(action==="vehicle")vehicleQuickAction();else if(action==="inventory")openInventory()
   });
   for(const eventName of ["pointerup","pointercancel","lostpointercapture"])button.addEventListener(eventName,release)
@@ -13825,7 +14072,7 @@ function useAlchemyStation({site,id}){
 }
 
 const vehicles=QuimiCraftVehicles.create({
-  THREE,scene,models:QuimiCraftVehicleModels.create(THREE),player,
+  THREE,scene,models:QuimiCraftVehicleModels.create(THREE,modelBatch),player,
   solid:vehicleSolid,ground:vehicleGround,liquid:(x,y,z)=>!!BDEF[getBlock(x,y,z)]?.liquid,
   water:vehicleWater,
   deckBlock:buildDeckMesh,
@@ -14674,7 +14921,7 @@ function catalogEntries(){
       factionGroup:focus.corrupted?"ancient":focus.lightGear?"light":itemFactionGroup(id),fallback:()=>playerModels.icon(id),
       ...(focus.shape==="orb"||focus.shape==="naaruOrb"?{clips:clips("idle","orbit","glow"),animate:playCatalogItem}:{})
     });
-  const slotLabels={head:"Cabeça",face:"Rosto",chest:"Peitoral",hands:"Mãos",legs:"Pernas",feet:"Pés",back:"Costas",offhand:"Mão secundária",tool:"Ferramenta"};
+  const slotLabels={head:"Cabeça",face:"Rosto",chest:"Peitoral",hands:"Mãos",legs:"Pernas",feet:"Pés",back:"Costas",weapon:"Arma",offhand:"Mão secundária",tool:"Arma"};
   for(const [id,def] of Object.entries(EQUIPMENT_DEFS).sort((a,b)=>byName.compare(itemName(a[0]),itemName(b[0])))){
     if(catalogedIds.has(id)||!ITEM_NAMES[id])continue;
     const hazards=Object.entries(def.protections||{}).filter(([,v])=>v>0).map(([k,v])=>`${scienceSystem?.hazardLabels?.[k]||k} ${Math.round(v*100)}%`).join(", ");
@@ -14733,7 +14980,7 @@ function catalogEntries(){
         ()=>catalogActor(type,{...p,id:p.id+":"+region}),personAngle,{...actorView,factionGroup:"villager",extermination:p.role===exterminationMaster.role,loreData:{region,role:p.role,title:p.title}});
     }
   }
-  const models=QuimiCraftVehicleModels.create(THREE);
+  const models=QuimiCraftVehicleModels.create(THREE,modelBatch);
   const catalogVehicles=new WeakMap();
   function vehicle(kind,motor=false){
     const rig=models.build(kind);

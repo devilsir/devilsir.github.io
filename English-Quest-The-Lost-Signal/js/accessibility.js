@@ -1,50 +1,42 @@
+/* Janelas (dialog) e ajustes de leitura, som e ajuda. */
 (function(){
   window.EQ=window.EQ||{};
+  const esc=EQ.esc, icon=EQ.icon;
+
+  /** Abre uma janela. o: {title, html, wide, mount(el, close), onClose()} */
+  function open(o){
+    const d=document.createElement('dialog'); d.className='janela'+(o.wide?' larga':''); d.setAttribute('aria-labelledby','janela-titulo');
+    d.innerHTML=`<div class="janela-topo"><h2 id="janela-titulo">${esc(o.title)}</h2><button class="ico" data-close aria-label="Fechar">${icon('close')}</button></div><div class="janela-corpo">${o.html}</div>`;
+    const back=document.activeElement; let closed=false;
+    const close=()=>{if(closed)return;closed=true;if(d.open)d.close();d.remove();if(back&&back.isConnected)back.focus({preventScroll:true});if(o.onClose)o.onClose()};
+    d.addEventListener('close',close); d.addEventListener('click',e=>{if(e.target===d)close()}); // toque fora fecha
+    d.querySelector('[data-close]').addEventListener('click',close);
+    document.body.append(d); d.showModal(); if(o.mount)o.mount(d,close); return close;
+  }
+  /** Pergunta com sim/não. */
+  const confirm=(title,text,yes)=>new Promise(ok=>{let r=false;open({title,html:`<p>${esc(text)}</p><div class="linha-botoes"><button class="btn escuro" data-yes>${esc(yes)}</button><button class="btn liso" data-no>Cancelar</button></div>`,mount(d,close){d.querySelector('[data-yes]').addEventListener('click',()=>{r=true;close()});d.querySelector('[data-no]').addEventListener('click',close)},onClose:()=>ok(r)})});
+  const ask=(title,label,value)=>new Promise(ok=>{let r=null;open({title,html:`<form class="campos"><label class="campo">${esc(label)}<input type="text" maxlength="24" value="${esc(value||'')}" required></label><button class="btn escuro">Salvar</button></form>`,mount(d,close){const i=d.querySelector('input');i.select();d.querySelector('form').addEventListener('submit',e=>{e.preventDefault();r=i.value.trim();if(r)close()})},onClose:()=>ok(r)})});
+  EQ.Dialog={open,confirm,ask};
+
   function apply(){
+    const s=EQ.Store.get().settings,h=document.documentElement;
+    h.style.setProperty('--escala',s.size); h.classList.toggle('contraste',s.contrast); h.classList.toggle('leitura',s.readable);
+    h.classList.toggle('parado',!EQ.motion());
+  }
+  function set(k,v){EQ.Store.update(d=>{d.settings[k]=v});apply();EQ.Audio.refresh()}
+
+  function settings(){
     const s=EQ.Store.get().settings;
-    document.documentElement.style.setProperty('--font-scale',String(s.fontScale||1));
-    document.body.classList.toggle('high-contrast',s.contrast==='high');
-    document.body.classList.toggle('dyslexia-font',!!s.dyslexia);
-    document.body.classList.toggle('reduced-motion',!!s.reducedMotion);
-    document.body.classList.toggle('reduced-density',s.interfaceDensity==='compact');
-    document.body.classList.toggle('large-targets',!!s.largeTargets);
-    document.body.classList.toggle('projector',!!s.projector);
-    document.body.classList.toggle('focus-mode',!!s.focusMode);
+    const sw=(k,label,on,note)=>`<label class="chave"><span>${label}${note?`<small>${note}</small>`:''}</span><input type="checkbox" role="switch" data-set="${k}" ${on?'checked':''}><i aria-hidden="true"></i></label>`;
+    const seg=(k,label,opts,cur)=>`<fieldset class="seg"><legend>${label}</legend>${opts.map(([v,t])=>`<label><input type="radio" name="${k}" value="${v}" data-set="${k}" ${String(cur)===String(v)?'checked':''}><span>${t}</span></label>`).join('')}</fieldset>`;
+    open({title:'Ajustes',html:`<div class="ajustes">
+      <section><h3>Som</h3>${sw('voice','Voz automática',s.voice,'Lê diálogos e respostas em inglês')}${sw('sound','Efeitos',s.sound)}${sw('music','Música',s.music)}
+        <label class="campo volume">Volume<input type="range" min="0" max="1" step="0.05" value="${s.volume}" data-set="volume"></label></section>
+      <section><h3>Leitura</h3>${seg('size','Tamanho',[[1,'Normal'],[1.15,'Grande'],[1.35,'Projetor']],s.size)}${sw('motion','Animações',EQ.motion())}${sw('contrast','Alto contraste',s.contrast)}${sw('readable','Letra mais fácil de ler',s.readable)}</section>
+      <section><h3>Ajuda nas questões</h3>${sw('translate','Mostrar sempre a tradução',s.translate)}${seg('options','Alternativas',[[4,'Quatro'],[3,'Três'],[2,'Duas']],s.options)}</section></div>
+      <p class="nota">Pelo teclado: números escolhem, Enter confere, L ouve, P mostra a pista e T traduz.</p>`,
+      mount(d){d.querySelectorAll('[data-set]').forEach(e=>e.addEventListener(e.type==='range'?'input':'change',()=>{const k=e.dataset.set;let v=e.type==='checkbox'?e.checked:+e.value;if(k==='motion')v=v?'on':'off';set(k,v);if(e.type==='checkbox'||e.type==='radio')EQ.Audio.tap()}))},
+      onClose(){EQ.App.refresh()}});
   }
-  function set(name,value){EQ.Store.update(d=>{d.settings[name]=value},true);apply();if(name==='music'||name==='reducedSound')EQ.Audio.syncAmbient(EQ.Store.activeProfile()?.grade||6)}
-  function settingsHTML(){
-    const s=EQ.Store.get().settings;
-    const toggle=(key,label,desc)=>`<div class="toggle-row"><div><strong>${label}</strong><div class="muted tiny">${desc}</div></div><label class="switch"><input data-setting="${key}" type="checkbox" ${s[key]?'checked':''}><span></span></label></div>`;
-    return `<div class="grid two">
-      <section class="card"><span class="kicker">Leitura e interface</span><h3>Visual</h3>
-        <div class="field"><label for="font-scale">Tamanho do texto</label><select id="font-scale" data-setting="fontScale"><option value="0.9" ${s.fontScale==.9?'selected':''}>Pequeno</option><option value="1" ${s.fontScale==1?'selected':''}>Padrão</option><option value="1.15" ${s.fontScale==1.15?'selected':''}>Grande</option><option value="1.3" ${s.fontScale==1.3?'selected':''}>Muito grande</option></select></div>
-        <div class="field"><label for="contrast">Contraste</label><select id="contrast" data-setting="contrast"><option value="standard" ${s.contrast==='standard'?'selected':''}>Padrão</option><option value="high" ${s.contrast==='high'?'selected':''}>Alto contraste</option></select></div>
-        <div class="field"><label for="density">Densidade</label><select id="density" data-setting="interfaceDensity"><option value="comfortable" ${s.interfaceDensity==='comfortable'?'selected':''}>Confortável</option><option value="compact" ${s.interfaceDensity==='compact'?'selected':''}>Compacta</option></select></div>
-        ${toggle('dyslexia','Fonte de alta legibilidade','Usa formas de letras mais distintas.')}
-        ${toggle('largeTargets','Botões maiores','Aumenta áreas de clique e toque.')}
-        ${toggle('reducedMotion','Reduzir animações','Remove movimentos decorativos.')}
-      </section>
-      <section class="card"><span class="kicker">Suporte pedagógico</span><h3>Modo de suporte</h3>
-        <div class="field"><label for="support-level">Nível de suporte</label><select id="support-level" data-setting="supportLevel">${Object.entries(EQ.CURRICULUM.supportLevels).map(([k,v])=>`<option value="${k}" ${String(s.supportLevel)===k?'selected':''}>${v.name}</option>`).join('')}</select></div>
-        <p class="muted">${EQ.CURRICULUM.supportLevels[s.supportLevel||0].description}</p>
-        ${toggle('portugueseSupport','Apoio em português','Exibe tradução opcional nas atividades.')}
-        ${toggle('focusMode','Uma ação por tela','Oculta painéis laterais durante missões.')}
-        ${toggle('timers','Cronômetros','Pode ser desligado sem penalidade.')}
-        ${toggle('sound','Sons de interface','O aplicativo continua funcional sem áudio.')}
-        ${toggle('music','Música ambiente','Trilha procedural original e opcional para cada distrito.')}
-        ${toggle('reducedSound','Reduzir sons','Mantém apenas áudio solicitado pelo usuário.')}
-        ${toggle('projector','Modo projetor','Amplia conteúdo para uso coletivo.')}
-      </section>
-    </div>`;
-  }
-  function bind(root){
-    root.querySelectorAll('[data-setting]').forEach(el=>el.addEventListener('change',()=>{
-      let value=el.type==='checkbox'?el.checked:el.value;
-      if(['fontScale'].includes(el.dataset.setting)) value=Number(value);
-      if(el.dataset.setting==='supportLevel') value=Number(value);
-      set(el.dataset.setting,value);
-      if(window.EQ.App) EQ.App.toast('Preferência atualizada.');
-    }));
-  }
-  EQ.Accessibility={apply,set,settingsHTML,bind};
+  EQ.Accessibility={apply,set,settings};
 })();

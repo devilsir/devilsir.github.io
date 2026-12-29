@@ -21,7 +21,7 @@ const transformations=(()=>{
       Math.abs(location.x)<8e6&&Math.abs(location.z)<8e6&&location.y>16&&location.y<=78?{...location}:null;
   }
 
-  const owns=id=>countItem(id)>0&&!scienceSystem?.equipmentCondition(id)?.broken;
+  const owns=id=>(countItem(id)>0||isEquipped(id))&&!scienceSystem?.equipmentCondition(id)?.broken;
   const unlocked=id=>id==="demon"?rules.relics.every(relic=>claimed.has(relic)):conclave.bladeDiscovered();
   const equippedRelics=id=>id==="demon"?rules.relics.every(owns):owns(QuimiCraftConclave.sword);
   const canUse=()=>!labSafe()&&!riding&&!vehicles.current()&&!sleeping&&!gasBlackout&&!player.petrified&&player.health>0;
@@ -113,7 +113,7 @@ const transformations=(()=>{
     return count;
   }
 
-  function startGesture(kind,time=.55){gestureKind=kind;gesture=gestureDuration=time;state.attackAnim=.30;state.offhandAnim=.4}
+  function startGesture(kind,time=.55){gestureKind=kind;gesture=gestureDuration=time;swingArm(.30,null,0);state.offhandAnim=.4}
 
   function fxMesh(geo,color,position){
     const model=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));

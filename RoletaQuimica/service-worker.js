@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'roleta-quimica-cafe-';
-const CACHE_NAME = CACHE_PREFIX + 'v51-teacher-layout';
+const CACHE_NAME = CACHE_PREFIX + 'v52-professor-bncc';
 const APP_SHELL = [
   './index.html',
   './manifest.webmanifest',
@@ -12,10 +12,15 @@ const APP_SHELL = [
   './cinematic-ui.css',
   './cinematic-ui.js',
   './history-ui.css',
+  './professor.css',
   './payload.js',
   './english-banks.js',
   './english-presets.js',
   './cafe-com-ciencia.js',
+  './perguntas-fundamental.js',
+  './perguntas-medio.js',
+  './banco-extra.js',
+  './professor.js',
   './xlsx-lite.js',
   './index.js',
   './preloader.js',

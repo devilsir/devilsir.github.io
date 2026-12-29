@@ -371,6 +371,8 @@ window.VoicesModules.define('basketball-challenge', function () {
       if(s.status==='free-throw'&&M.canShoot(s,0))support='Seu lance livre. Use Espaço ou Arremessar.';
       else if(s.status!=='play')support=s.last;
       else if(rule.snapshot)support=(margin===0?'Empate':Math.abs(margin)+(margin>0?' à frente':' atrás'))+' · '+support;
+      const call=r.translations!==false&&s.talk?.list.at(-1);
+      if(call&&s.status==='play')support=M.roster[call.id][1]+': “'+call.en+'” = '+call.pt;
       if(s.shotMeter!==null)support='Solte na faixa verde.';
       const goal=r.training?'Treino de basquete':rule.name+(rule.target?' · Meta '+rule.target+' pts':'');
       const box=M.canBoxOut(s,0);

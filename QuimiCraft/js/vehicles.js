@@ -195,9 +195,13 @@ globalThis.QuimiCraftVehicles = (() => {
         ...(v.deck?{deck:{onLand:!!(v.climb?v.park.onLand:v.onLand),sail:v.deck.sail,blocks:[...v.deck.blocks].map(([key,block])=>({key,id:block.id})),
           cargoSlots:v.deck.cargoSlots.map(item=>item&&{...item})}}:{})}))};
     }
+    function discard(v){
+      root.remove(v.rig.root);
+      v.rig.root.traverse(node=>{if(node.userData.ownGeometry)node.geometry.dispose()});
+    }
     function restore(data){
       if(data?.version!==1||!Array.isArray(data.roster))return;
-      for(const v of roster)root.remove(v.rig.root);
+      for(const v of roster)discard(v);
       roster.length=0;serial=0;active=null;
       const seen=new Set();
       for(const row of data.roster.slice(0,48)){
@@ -451,7 +455,7 @@ globalThis.QuimiCraftVehicles = (() => {
       }
       const items=[[types[v.kind].item,1],...(v.motor?[[motor,1]]:[])];
       const result=exchange([],items);
-      if(result.ok){root.remove(v.rig.root);roster.splice(roster.indexOf(v),1);persist();notice("Veículo recolhido.");}
+      if(result.ok){discard(v);roster.splice(roster.indexOf(v),1);persist();notice("Veículo recolhido.");}
       else notice(result.message);
       return true;
     }

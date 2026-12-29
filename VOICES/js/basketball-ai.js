@@ -28,6 +28,15 @@ window.VoicesModules.define('basketball-ai', function () {
   const profiles=traits.map(([role,speed,stride,reaction,range,depth,lane,drive,boards,press],i)=>
     ({role,speed,stride,reaction,range,depth,lane,drive,boards,press,...tendencies[i]}));
   const plays=['Transição','Corte sem bola','Espaçamento','Bloqueio e rolagem','Bola no poste'];
+  // Difficulty changes how well the rivals read the game, not how fast or lucky they are.
+  const levels=[
+    {react:1.45,help:.55,blur:.24,gamble:.55,pace:.97,adapt:0},
+    {react:1.08,help:.84,blur:.15,gamble:.9,pace:1,adapt:.65},
+    {react:.80,help:1,blur:.07,gamble:1.1,pace:1.02,adapt:1}
+  ];
+  const mates={react:.86,help:.96,blur:.09,gamble:1.05,pace:1.01,adapt:0};
+  // Five places to share the floor: top, wings, corners and one beside the rim.
+  const floorSpots=[[238,0,3],[192,-120,3],[192,120,3],[84,-139,3],[84,139,3],[56,-60,2],[56,60,2]];
   const facing=[{x:0,y:1},{x:-1,y:0},{x:1,y:0},{x:0,y:-1}];
   const orders=permutations([0,1,2,3,4]);
 
@@ -53,6 +62,36 @@ window.VoicesModules.define('basketball-ai', function () {
     });
     const relative=(team,depth,lane)=>bounded({x:goal(team).x-direction(team)*depth,y:285+lane});
     const profile=p=>profiles[p.id];
+    const level=(s,team)=>team===1?levels[clamp(Math.round(s.difficulty??1),0,2)]:mates;
+    const blend=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+    const lane=(s,p,at=p)=>passLane(s,{x:at.x,y:at.y,team:p.team},goal(p.team));
+
+    // Short calls in English over the player who is talking. Only when somebody is playing.
+    function say(s,p,en,pt,rest=3.4){
+      if(!s.human||s.drill)return;
+      const talk=s.talk??={list:[],next:[0,0]};
+      if(s.elapsed<talk.next[p.team]||talk.list.some(t=>t.id===p.id))return;
+      talk.list.push({id:p.id,en,pt,until:s.elapsed+1.7});
+      talk.next[p.team]=s.elapsed+rest;
+    }
+
+    // What the rivals learned from the shots taken by the person playing.
+    function scout(s,p){
+      const range=distance(p,goal(p.team)),zone=shotValue(p)===3?'arc':range<96?'rim':'mid';
+      const book=s.scout??={arc:0,mid:0,rim:0,side:0,plan:null};
+      book[zone]++;
+      book.side=book.side*.7+Math.sign(p.y-285)*.3;
+      const total=book.arc+book.mid+book.rim;
+      if(total<3)return;
+      const plan=book.rim/total>=.55?'paint':book.arc/total>=.5?'arc':null;
+      if(plan&&plan!==book.plan&&levels[clamp(Math.round(s.difficulty??1),0,2)].adapt){
+        const captain=s.players[6];
+        s.talk??={list:[],next:[0,0]};
+        s.talk.next[1]=0;
+        say(s,captain,plan==='paint'?'Close the paint!':'Watch the three!',plan==='paint'?'Fechem o garrafão!':'Cuidado com os três!',5);
+      }
+      book.plan=plan;
+    }
     const sample=(s,p,n)=>noise((s.possessionId||0)*239+(s.play||0)*541+p.id*2039+n*193);
     const openness=(s,at,team)=>Math.min(...roster(s,other(team)).map(p=>distance(at,p)));
     const room=(s,at,p)=>Math.min(...roster(s,p.team).filter(q=>q!==p).map(q=>distance(at,q)));
@@ -88,6 +127,7 @@ window.VoicesModules.define('basketball-ai', function () {
       if(data.stamp!==stamp){
         data.stamp=stamp;data.play=teamPlay(s);data.defenseAt=-1;
         data.plans=[];data.pursuit=null;data.screen=null;data.outlets=null;data.pressRoute=null;data.adjusted=false;
+        data.spots=null;data.helper=null;data.cutter=null;
         data.started=s.elapsed;
       }
       if(!data.adjusted&&s.elapsed-data.started>7.5&&s.carrier!=null&&s.shotClock>4){
@@ -126,29 +166,72 @@ window.VoicesModules.define('basketball-ai', function () {
       return assignments;
     }
 
+    // The nearest free defender steps into the path when the ball gets past its marker.
+    function cover(s,data,carrier,own,assignments){
+      const team=other(carrier.team),first=roster(s,team).find(q=>assignments[q.id]===carrier.id);
+      if(!first||distance(carrier,own)>232)return data.helper=null;
+      const beaten=distance(first,own)>distance(carrier,own)-3||distance(first,carrier)>62||first.hold>0;
+      if(!beaten){
+        if(data.helper&&s.elapsed>data.helper.until)data.helper=null;
+        return data.helper;
+      }
+      if(data.helper&&s.elapsed<data.helper.until)return data.helper;
+      const reads=level(s,team).help;
+      if(noise((s.possessionId||0)*907+Math.floor(s.elapsed*1.3)*31+team)>reads)return data.helper=null;
+      const depth=distance(carrier,own),at=blend(carrier,own,clamp(1-44/Math.max(48,depth),.34,.62));
+      const cost=q=>{
+        const mark=s.players[assignments[q.id]];
+        return distance(q,at)-profile(q).help*30+(mark?profile(mark).arc*(shotValue(mark)===3?34:0)+Math.max(0,70-distance(mark,own))*.5:0);
+      };
+      const free=roster(s,team).filter(q=>q!==first&&!(s.human&&q.id===0)&&!q.hold).sort((a,b)=>cost(a)-cost(b))[0];
+      if(!free||distance(free,at)>205)return data.helper=null;
+      if(data.helper?.id!==free.id)say(s,first,'Help!','Ajuda!',4.2);
+      return data.helper={id:free.id,first:first.id,left:assignments[free.id],until:s.elapsed+.62};
+    }
+
     function guard(s,p,data){
       const interception=intercept(s,p);
       if(interception)return interception;
-      const style=profile(p),carrier=s.players[s.carrier],own=baskets[p.team];
+      const style=profile(p),carrier=s.players[s.carrier],own=baskets[p.team],lv=level(s,p.team);
       const assignments=assign(s,data);
       const mark=s.players[assignments[p.id]]||s.players[s.possession*5+p.slot];
       const press=mark===carrier;
+      if(carrier&&!press&&distance(carrier,own)>415&&distance(p,own)>distance(mark,own)-24){
+        return {...bounded(blend(mark,own,.58)),lookId:carrier.id,intent:'retreat'};
+      }
       const route=press&&pressAround(s,p,carrier,data);
       if(route)return route;
-      const threat=carrier&&distance(carrier,own)<161&&Math.abs(carrier.y-own.y)<109;
-      const cover=q=>distance(q,own)*.46+distance(q,carrier)*.34-profile(q).help*67;
-      const help=threat&&!press&&style.help>.62&&distance(p,own)<179&&distance(mark,carrier)>64&&
-        !roster(s,p.team).some(q=>q!==p&&!(s.human&&q.id===0)&&assignments[q.id]!==carrier.id&&profile(q).help>.62&&cover(q)<cover(p));
-      const watch=help?carrier:mark;
-      const span=Math.max(1,distance(watch,own));
-      const closeout=!press&&!help&&profile(mark).arc>.75&&distance(mark,own)<284;
-      const radius=(press?29:closeout?31:43)-(style.press-.55)*15-(s.difficulty-1)*4;
+      const helper=carrier&&cover(s,data,carrier,own,assignments);
+      if(helper?.id===p.id){
+        const depth=distance(carrier,own),at=blend(carrier,own,clamp(1-40/Math.max(44,depth),.3,.56));
+        return {...bounded({x:at.x+(carrier.vx||0)*.12,y:at.y+(carrier.vy||0)*.12}),lookId:carrier.id,intent:'help'};
+      }
+      const span=Math.max(1,distance(mark,own));
+      const far=carrier&&!press?clamp((distance(mark,carrier)-120)/210,0,1):0;
+      const closeout=!press&&profile(mark).arc>.75&&distance(mark,own)<284&&far<.5;
+      let radius=(press?31:closeout?31:42)-(style.press-.55)*14;
+      let side=0;
+      if(press&&s.human&&mark.id===0&&s.scout?.plan&&lv.adapt){
+        radius+=(s.scout.plan==='paint'?15:-7)*lv.adapt;
+        side=s.scout.side*13*lv.adapt;
+      }
       const lead=press?.19:.14;
       const at=bounded({
-        x:watch.x+(own.x-watch.x)*radius/span+(watch.vx||0)*lead,
-        y:watch.y+(own.y-watch.y)*radius/span+(watch.vy||0)*lead
+        x:mark.x+(own.x-mark.x)*radius/span+(mark.vx||0)*lead,
+        y:mark.y+(own.y-mark.y)*radius/span+(mark.vy||0)*lead+side
       });
-      if(help){at.x=at.x*.68+own.x*.32;at.y=at.y*.68+own.y*.32;}
+      // Away from the ball, leave the marker a step and guard the way to the rim.
+      if(far>0){
+        const middle=blend(own,carrier,.30),sag=far*(.20+style.help*.22)*(profile(mark).arc>.85?.7:1);
+        at.x+=(middle.x-at.x)*sag;at.y+=(middle.y-at.y)*sag;
+      }
+      if(helper&&!press){
+        const left=s.players[helper.left],near=roster(s,p.team).filter(q=>q.id!==helper.id&&q.id!==helper.first&&!(s.human&&q.id===0)).sort((a,b)=>distance(a,left)-distance(b,left))[0];
+        if(near===p){
+          const between=blend(at,blend(left,own,38/Math.max(40,distance(left,own))),.46);
+          return {...bounded(between),lookId:left.id,intent:'zone'};
+        }
+      }
       if(closeout&&carrier&&distance(carrier,mark)>85){
         const gap=distance(carrier,mark),deny=19*style.deny;
         at.x+=(carrier.x-mark.x)/gap*deny;at.y+=(carrier.y-mark.y)/gap*deny;
@@ -157,7 +240,7 @@ window.VoicesModules.define('basketball-ai', function () {
       if(press&&screen?.setAt!=null&&s.elapsed-screen.setAt<.75&&distance(p,screen.spot)<40){
         at.y+=screen.side*36;
       }
-      return {...bounded(at),lookId:watch.id,intent:press?'press':help?'help':closeout?'deny':'mark'};
+      return {...bounded(at),lookId:mark.id,intent:press?'press':closeout?'deny':'mark'};
     }
 
     function pressAround(s,p,carrier,data){
@@ -222,20 +305,24 @@ window.VoicesModules.define('basketball-ai', function () {
 
     function drive(s,p,data){
       const style=profile(p),rim=goal(p.team),dir=direction(p.team);
-      const finishing=style.role==='post'?75:style.role==='shooter'&&data.play===2?241:94;
-      const pressureNow=pressure(s,p);
+      const finishing=style.role==='post'?62:style.role==='shooter'&&data.play===2?241:78;
+      const pressureNow=pressure(s,p),gap=distance(p,rim),clear=lane(s,p);
+      // An open way to the rim is always worth taking.
+      if(gap>38&&(gap<265?clear>27-style.drive*6||gap<92&&clear>16:clear>46)&&!(data.screen?.handler===p.id&&data.screen.setAt===null)){
+        return {...bounded({x:rim.x-dir*27,y:rim.y+clamp((p.y-rim.y)*.4,-20,20)}),intent:'attack'};
+      }
       const forward=clamp(68+style.drive*82,80,138);
       const depth=dir*(rim.x-p.x);
       const next=p.x+dir*clamp(depth-finishing,-70,forward);
-      const lane=clamp(p.y-285,-95,95);
-      const options=[bounded({x:next,y:285+lane*.70}),
+      const width=clamp(p.y-285,-95,95);
+      const options=[bounded({x:next,y:285+width*.70}),
         bounded({x:next-dir*22,y:p.y-57}),bounded({x:next-dir*22,y:p.y+57})];
       const screen=data.screen;
       if(screen?.handler===p.id&&screen.setAt!==null&&s.elapsed-screen.setAt<1.18){
         if(distance(p,screen.spot)<137)options.unshift(bounded({x:screen.spot.x+dir*66,y:screen.spot.y+screen.side*27}));
       }
       if(pressureNow<37)options.push(bounded({x:p.x-dir*19,y:p.y+(sample(s,p,8)>.5?83:-83)}));
-      const merit=at=>Math.min(99,openness(s,at,p.team))*.61+passLane(s,p,at)*.51+dir*(at.x-p.x)*.53
+      const merit=at=>Math.min(99,openness(s,at,p.team))*.61+passLane(s,p,at)*.51+lane(s,p,at)*.44+dir*(at.x-p.x)*.47
         -Math.abs(at.y-285)*.19+Math.min(62,room(s,at,p))*.27+(settled(p)?0:momentum(p,at)*25);
       const chosen=options.reduce((best,at)=>merit(at)>merit(best)?at:best);
       return {...chosen,intent:dir*(chosen.x-p.x)>18?'drive':'reset'};
@@ -270,13 +357,13 @@ window.VoicesModules.define('basketball-ai', function () {
 
     function shortOutlets(s,carrier,data){
       const team=carrier.team,dir=direction(team);
-      const backcourt=dir*(goal(team).x-carrier.x)>329;
+      const backcourt=dir*(goal(team).x-carrier.x)>395;
       const nearby=roster(s,other(team)).filter(q=>distance(q,carrier)<61).length;
-      if(!backcourt&&(!nearby||nearby===1&&distance(carrier,goal(team))<122))return null;
+      if(!backcourt&&nearby<2)return null;
       const old=data.outlets;
       if(old?.handler===carrier.id&&s.elapsed<old.until&&distance(old.anchor,carrier)<43)return old.routes;
       const anchor={x:carrier.x,y:carrier.y};
-      const spots=[[-40,85],[43,92],[95,68]].flatMap(([x,y])=>
+      const spots=[[-52,98],[58,110],[122,78]].flatMap(([x,y])=>
         [-1,1].map(side=>bounded({x:anchor.x+dir*x,y:anchor.y+side*y})));
       const teammates=roster(s,team).filter(q=>q!==carrier&&!(s.human&&q.id===0));
       const candidates=teammates.flatMap(q=>spots.filter(at=>distance(at,anchor)>44).map(at=>{
@@ -294,6 +381,35 @@ window.VoicesModules.define('basketball-ai', function () {
       }
       data.outlets={handler:carrier.id,anchor,routes,until:s.elapsed+.91};
       return routes;
+    }
+
+    // Four teammates share seven places: nobody crowds the ball or another player.
+    function share(s,carrier,data){
+      const old=data.spots;
+      if(old&&s.elapsed<old.until&&distance(old.anchor,carrier)<74)return old.at;
+      const team=carrier.team,group=roster(s,team).filter(q=>q!==carrier&&!(s.human&&q.id===0));
+      const person=s.human&&team===0&&carrier.id!==0?s.players[0]:null;
+      const places=floorSpots.map(([depth,width])=>relative(team,depth,width));
+      const cost=group.map(q=>places.map((at,i)=>{
+        const style=profile(q),outside=floorSpots[i][2]===3;
+        return distance(q,at)*.42+(outside?(1-style.arc)*96:(1-style.rim)*120+(style.role==='post'?0:46))
+          +Math.max(0,104-distance(at,carrier))*1.5+(person?Math.max(0,92-distance(at,person))*1.4:0)
+          -Math.min(62,openness(s,at,team))*.42-(old?.index[q.id]===i?30:0);
+      }));
+      let best=null,least=Infinity;
+      const walk=(i,used,sum,picked)=>{
+        if(sum>=least)return;
+        if(i===group.length){least=sum;best=picked;return;}
+        for(let k=0;k<places.length;k++){
+          if(used&1<<k||k>4&&used&96)continue;
+          walk(i+1,used|1<<k,sum+cost[i][k],[...picked,k]);
+        }
+      };
+      walk(0,0,0,[]);
+      const at={},index={};
+      group.forEach((q,i)=>{at[q.id]=places[best[i]];index[q.id]=best[i];});
+      data.spots={at,index,anchor:{x:carrier.x,y:carrier.y},until:s.elapsed+1.25};
+      return at;
     }
 
     function getOpen(s,p,data){
@@ -314,22 +430,40 @@ window.VoicesModules.define('basketball-ai', function () {
         const progress=dir*(support.x-rim.x)+style.depth+(p.slot-2)*29;
         return {...relative(p.team,clamp(-progress,style.depth,610),style.lane),intent:'outlet'};
       }
-      if(data.play===3&&carrier){
+      const asked=carrier&&s.human&&carrier.id===0&&pressure(s,carrier)<43&&distance(carrier,rim)>150;
+      if((data.play===3||asked)&&carrier){
         if(data.screen&&data.screen.handler!==carrier.id)data.screen=null;
         const screen=screenAction(s,p,carrier,data);
-        if(screen)return screen;
+        if(screen){
+          if(screen.intent==='screen'&&data.screen?.setAt!=null)say(s,p,'Screen!','Corta-luz!',5);
+          return screen;
+        }
       }
       const window=6.35-style.cut*2+p.slot*.22;
       const offset=(s.age+1.02+p.slot*.93-stagger)%window;
       const farSide=(support.y-285)*style.lane<0;
       const opening=relative(p.team,style.role==='driver'?91:71,style.lane*(farSide?.44:.86));
-      if(style.cut>.51&&s.age>1.05&&offset>.58&&offset<1.7+style.cut*.9&&distance(p,rim)>68&&
+      const crowded=roster(s,p.team).some(q=>q!==p&&q!==carrier&&distance(q,rim)<96);
+      if(data.cutter&&(s.elapsed>data.cutter.until||data.cutter.id===p.id&&distance(p,rim)<72))data.cutter=null;
+      if((!data.cutter||data.cutter.id===p.id)&&!crowded&&style.cut>.51&&s.age>1.05&&offset>.58&&offset<1.7+style.cut*.9&&distance(p,rim)>68&&
           dir*(rim.x-support.x)>68&&room(s,opening,p)>51&&passLane(s,support,opening)>16){
+        data.cutter??={id:p.id,until:s.elapsed+1.5};
         return {...opening,intent:'cut',lookId:carrier?.id};
       }
       if(style.role==='post'&&data.play===4){
         const side=support.y<285?-31:31;
         return {...relative(p.team,86,side),intent:'post'};
+      }
+      if(carrier&&carrier.team===p.team){
+        const place=share(s,carrier,data)[p.id];
+        if(place){
+          // Slide along the place until the passer can see a clean line.
+          const slides=[place,...[-26,26].map(y=>bounded({x:place.x,y:place.y+y})),bounded({x:place.x-dir*22,y:place.y})];
+          const see=at=>Math.min(60,passLane(s,carrier,at))*.9+Math.min(70,openness(s,at,p.team))*.5-distance(at,place)*.5;
+          const at=slides.reduce((best,x)=>see(x)>see(best)+3?x:best);
+          if(s.human&&carrier.id===0&&distance(p,at)<34&&pressure(s,p)>60&&passLane(s,carrier,p)>27)say(s,p,"I'm open!",'Estou livre!',4.6);
+          return {...at,intent:'space',lookId:carrier.id};
+        }
       }
       const spacing=style.arc>.86&&data.play===2;
       const depth=style.depth+(spacing?44:0);
@@ -364,7 +498,7 @@ window.VoicesModules.define('basketball-ai', function () {
     }
 
     function avoidTraffic(s,p,route){
-      if(!['drive','break','cut','roll','outlet','show'].includes(route.intent))return route;
+      if(!['drive','attack','break','cut','roll','outlet','show','space'].includes(route.intent))return route;
       const length=distance(p,route);
       if(length<54)return route;
       const x=(route.x-p.x)/length,y=(route.y-p.y)/length;
@@ -383,6 +517,22 @@ window.VoicesModules.define('basketball-ai', function () {
       return {...route,...at};
     }
 
+    // Players without the ball read each other too: a teammate who is close pushes the route away.
+    function spread(s,p,route){
+      if(!['break','outlet','show','space','support'].includes(route.intent))return route;
+      let x=0,y=0;
+      for(const q of roster(s,p.team)){
+        if(q===p)continue;
+        const gap=distance(p,q),reach=q.id===s.carrier?72:88;
+        if(gap>=reach)continue;
+        const force=(reach-gap)*(q.id===s.carrier?.9:1.15),side=p.slot<q.slot?-1:1;
+        x+=gap>1?(p.x-q.x)/gap*force:0;y+=gap>1?(p.y-q.y)/gap*force:side*force;
+        // Two players running in line split to different sides of the floor.
+        if(Math.abs(p.y-q.y)<16)y+=side*force*.55;
+      }
+      return x||y?{...route,...bounded({x:route.x+x,y:route.y+y})}:route;
+    }
+
     function move(s,p){
       const data=state(s),style=profile(p),flight=s.flight;
       const receiving=flight?.type==='pass'&&flight.receiver===p.id;
@@ -393,16 +543,16 @@ window.VoicesModules.define('basketball-ai', function () {
       if(!plan||plan.token!==token||(pursuit||receiving)&&plan.flight!==flight||s.elapsed>=plan.next){
         const target=receiving?receive(p,flight):pursuit?recover(s,p,data)
           :token==='ball'?drive(s,p,data):token==='attack'?getOpen(s,p,data):guard(s,p,data);
-        const router=avoidTraffic(s,p,target);
+        const router=avoidTraffic(s,p,spread(s,p,target));
         const delay=receiving?.09:['intercept','flank','contest'].includes(router.intent)?.12:(token==='ball'?.31:router.intent==='cut'?.30:0)
-          +style.reaction*(.85+sample(s,p,Math.floor(s.elapsed*3))*.35);
+          +style.reaction*(.85+sample(s,p,Math.floor(s.elapsed*3))*.35)*level(s,p.team).react*(router.intent==='attack'?.6:1);
         plan={...router,token,flight,next:s.elapsed+delay};
         data.plans[p.id]=plan;
       }
       const look=receiving?flight.from:plan.lookBall?s.ball:s.players[plan.lookId];
-      const guarding=Boolean(look&&distance(p,plan)<74&&['press','mark','help','deny','boxout','contest'].includes(plan.intent));
-      const hustle=['break','rebound','recover','cut','receive','intercept','roll','show'].includes(plan.intent);
-      const adaptation=p.team===1?1+(s.difficulty-1)*.075:1;
+      const guarding=Boolean(look&&distance(p,plan)<74&&['press','mark','deny','boxout','contest'].includes(plan.intent));
+      const hustle=['break','rebound','recover','cut','receive','intercept','roll','show','help','retreat'].includes(plan.intent);
+      const adaptation=level(s,p.team).pace*(plan.intent==='attack'?1.07:1);
       const pace=.87+(p.energy??1)*.13;
       return {...plan,look,speed:style.speed*adaptation*pace*(hustle?1.17:guarding?.79:1),
         stance:guarding?'guard':'idle',stride:style.stride};
@@ -415,11 +565,12 @@ window.VoicesModules.define('basketball-ai', function () {
         const x=q.x-p.x,y=q.y-p.y;
         return Math.hypot(x,y)<53&&x*dx+y*dy>0&&Math.abs(x*dy-y*dx)<29*Math.max(1,range);
       });
-      const skill=value===3?style.arc:style.rim;
-      const space=clamp((open-31)*.0045,-.12,.14);
-      const shot=clamp(.75+space+(skill-.68)*.27-Math.max(0,range-76)*.00155
-        -Math.max(0,range-style.range)*.0021-(contest?.105:0)-(1-(p.energy??1))*.10,.09,.93);
-      return {range,open,value,shot};
+      const space=clamp((open-34)*.005,-.12,.13);
+      const base=value===3?.435+(style.arc-.6)*.36-Math.max(0,range-232)*.0022
+        :range<66?.80+(style.rim-.8)*.35
+        :.645-(range-66)*.00112+((style.rim+style.arc)/2-.68)*.32;
+      const shot=clamp(base+space-(contest?(range<66?.16:.12):0)-(1-(p.energy??1))*.14,.06,.94);
+      return {range,open,value,shot,worth:shot*value};
     }
 
     function passRead(s,p,data){
@@ -432,32 +583,40 @@ window.VoicesModules.define('basketball-ai', function () {
         const returnPass=s.lastPass?.from===q.id&&s.elapsed-s.lastPass.at<1.2;
         const ask=s.human&&q.id===0&&s.requestUntil>s.elapsed;
         const ready=['cut','post','roll','pop','break','show'].includes(data.plans[q.id]?.intent);
-        const quality=shotRead(s,q);
-        const useful=near<profile(q).range&&open>=34?quality.shot*quality.value*16:0;
-        const merit=Math.min(72,route)*(.71+style.reads*.13)+Math.min(92,open)*.41
-          +(reach-near)*(.16+style.reads*.12)-gap*.14+(ask?82:q.id===0&&s.human?17:0)
-          +(ready?10+style.reads*11:0)+useful-(returnPass&&!ask?49:0);
-        return {id:q.id,merit,route,gap,near,ask};
-      }).filter(q=>q.gap>24&&q.gap<401&&q.route>13).sort((a,b)=>b.merit-a.merit)[0];
+        const quality=shotRead(s,q),sure=clamp((route-9)/32,.2,1);
+        const running=ask===false&&q.id===0&&s.human&&(q.vx||0)*dirTo(q)>54&&open>38;
+        const merit=quality.worth*sure*66+Math.min(72,route)*.33+Math.min(92,open)*.20-gap*.055
+          +(ask?82:q.id===0&&s.human?15:0)+(running?24:0)+(ready?7+style.reads*8:0)-(returnPass&&!ask?34:0);
+        return {id:q.id,merit,route,gap,near,ask,open,worth:quality.worth*sure};
+      }).filter(q=>q.gap>24&&q.gap<401&&q.route>(q.ask?13:17+q.gap*.012)).sort((a,b)=>b.merit-a.merit)[0];
     }
 
+    const dirTo=q=>direction(q.team);
+
+    // Shoot when the shot is worth more than what the possession may still bring.
     function decide(s,p){
-      const style=profile(p),look=shotRead(s,p),data=state(s),pass=passRead(s,p,data);
+      const style=profile(p),look=shotRead(s,p),data=state(s),pass=passRead(s,p,data),lv=level(s,p.team);
       const deadline=Math.min(s.shotClock,s.clock),margin=s.score[p.team]-s.score[other(p.team)];
-      const urgency=deadline<3.45;
-      const needThree=margin<=-3&&s.clock<11;
+      const urgency=deadline<3.45,needThree=margin<=-3&&s.clock<11;
       const grade=clamp(.43+look.shot*.44+(sample(s,p,12)-.5)*.13,.41,.91);
       const shoot={type:'shoot',grade};
-      const release=look.range<111&&look.shot>.43||look.range<style.range&&look.shot>(look.value===3?.53:.58);
-      const holdLead=margin>=1&&s.clock<14&&s.shotClock>s.clock+1&&look.range>108;
+      const doubt=(sample(s,p,40+Math.floor(s.elapsed*2))-.5)*2*lv.blur;
+      const bar=.68+.25*clamp((deadline-3)/16,0,1);
+      const clear=lane(s,p),running=look.range>58&&look.range<240&&clear>27;
+      const holdLead=margin>=1&&s.clock<14&&s.shotClock>s.clock+1&&look.range>76;
       if(deadline<1.18||urgency&&look.range<style.range+23&&(!needThree||look.value===3))return shoot;
       if(pass?.ask&&pass.route>22&&deadline>1.55)return {type:'pass',id:pass.id};
-      if(release&&!holdLead&&(!needThree||look.value===3||s.clock>5)&&s.age>.55)return shoot;
-      const pressured=look.open<35&&pass?.merit>39;
-      const creating=pass?.near<look.range-42&&pass.merit>49+Math.max(0,s.passes-3)*6;
-      const swing=s.age>2.4&&s.passes<4&&pass?.merit>65-style.reads*7;
-      if(pass&&deadline>1.55&&(pressured||creating||swing))return {type:'pass',id:pass.id};
-      return {type:'hold',delay:style.reaction*(urgency?.64:1.12)+.07};
+      if(s.age>.5&&!holdLead&&(!needThree||look.value===3||s.clock>5)){
+        if(look.range<64&&look.worth+doubt>.86)return shoot;
+        if(look.worth+doubt>=bar+(running?.13:0)&&look.range<style.range+18)return shoot;
+      }
+      if(pass&&deadline>1.55){
+        const better=pass.worth-look.worth,trapped=look.open<33&&!running;
+        if(better+doubt*.6>.18&&pass.worth>bar-.16&&!(running&&look.range<130&&better<.4))return {type:'pass',id:pass.id};
+        if(trapped&&pass.route>21&&s.age>.7)return {type:'pass',id:pass.id};
+        if(!running&&s.age>2.3+style.drive&&s.passes<4&&pass.route>27&&pass.open>44)return {type:'pass',id:pass.id};
+      }
+      return {type:'hold',delay:(running?.11:style.reaction*(urgency?.64:.82)+.04)*lv.react};
     }
 
     function condition(p,dt,active){
@@ -477,8 +636,9 @@ window.VoicesModules.define('basketball-ai', function () {
         return distance(p,carrier)<reach&&distance(p,s.ball)<reach+3&&(offset<7||side>=-5*offset);
       }).sort((a,b)=>distance(a,s.ball)-distance(b,s.ball))[0];
       if(!defender)return null;
-      if(defender.intent==='contest'&&s.ball.z<13&&distance(defender,s.ball)<=26)return defender;
-      const impulse=dt*(.32+profile(defender).press*.84)*(s.shotMeter!==null?1.45:1);
+      // Reaching in is a gamble: a miss freezes the defender and opens the way.
+      const exposed=s.ball.z<13&&distance(defender,s.ball)<=24,contact=defender.intent==='contest';
+      const impulse=dt*(.05+profile(defender).press*.22)*level(s,defender.team).gamble*(exposed?1.9:.55)*(contact?1.8:1)*(s.shotMeter!==null?1.3:1);
       return random(s)<impulse?defender:null;
     }
 
@@ -506,7 +666,7 @@ window.VoicesModules.define('basketball-ai', function () {
         pose:celebrate?'cheer':'idle',phase:celebrate?(s.elapsed*.94+index*.23)%1:beat};
     }
 
-    return {move,decide,challenge,reaction,profile,condition,shotRead,tactic:s=>plays[state(s).play]};
+    return {move,decide,challenge,reaction,profile,condition,shotRead,scout,say,tactic:s=>plays[state(s).play]};
   }
 
   window.V.BasketballAI={create};

@@ -4,10 +4,10 @@ globalThis.QuimiCraftFactionModels={
   create(THREE,part,beam,jointLeg,jointArm){
     const buildDivine=QuimiCraftDivineModels.create(THREE,part,jointLeg,jointArm);
     const linear=hex=>new THREE.Color(hex).convertSRGBToLinear();
-    const mat=(hex,rough=.65,metal=.15,emissive=0,eInt=0,opts={})=>new THREE.MeshStandardMaterial({
+    const mat=(hex,rough=.65,metal=.15,emissive=0,eInt=0,opts={})=>QuimiCraftFinish.tag(new THREE.MeshStandardMaterial({
       color:linear(hex),roughness:rough,metalness:metal,flatShading:true,
       ...(emissive?{emissive:linear(emissive),emissiveIntensity:eInt}:{}),...opts
-    });
+    }),metal>=.4?"metal":rough>=.8?"cloth":"plain",true);
     const glow=(hex,opts={})=>new THREE.MeshBasicMaterial({color:hex,toneMapped:false,...opts});
 
     const palettes={

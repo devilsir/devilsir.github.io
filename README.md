@@ -59,9 +59,9 @@ O uso de IA varia entre os projetos e **não representa um processo exclusivamen
 
 ## Catálogo de projetos
 
-O catálogo da [página inicial](https://devilsir.github.io/) reúne **47 projetos e experiências**: 43 no catálogo geral e 4 de acesso restrito. A relação abaixo segue os títulos e caminhos da página inicial do repositório. Os projetos sinalizados como **Em construção** mantêm o estado informado no portal.
+O catálogo da [página inicial](https://devilsir.github.io/) reúne **48 projetos e experiências**: 44 no catálogo geral e 4 de acesso restrito. A relação abaixo segue os títulos e caminhos da página inicial do repositório. Os projetos sinalizados como **Em construção** mantêm o estado informado no portal.
 
-### Catálogo geral (43)
+### Catálogo geral (44)
 
 | Projeto | Área ou tipo | Descrição | Estado |
 | --- | --- | --- | --- |
@@ -86,6 +86,7 @@ O catálogo da [página inicial](https://devilsir.github.io/) reúne **47 projet
 | [**Effects Lab**](https://devilsir.github.io/effects/) | Experiência 3D | Laboratório de personagens, animações, pets e efeitos visuais tridimensionais. | Listado no catálogo |
 | [**Festa Genética**](./Festa%20Gen%C3%A9tica/) | Biologia | Jogo de genética com cruzamentos, herança de características e investigação de grupos sanguíneos. | Listado no catálogo |
 | [**Células**](./C%C3%A9lulas/) | Biologia | CitoLab 3D: organelas, divisão celular, metabolismo, histologia e microscopia virtual. | Listado no catálogo |
+| [**Atlas Humano**](./Atlas%20Humano/) | Biologia · Laboratório virtual | Anatomia e fisiologia 3D, camadas e sistemas do corpo humano. | Em construção |
 | [**Roleta Química**](./RoletaQuimica/) | Ciências e Inglês | Quiz gamificado com conteúdos de Química, Física, Biologia e Inglês. | Listado no catálogo |
 | [**Sobre o autor**](./Sobre/) | Portfólio | Portfólio profissional interativo com retrato 3D e apresentação dos trabalhos. | Listado no catálogo |
 | [**GPT World: A Voz Partida**](https://devilsir.github.io/gpt-world/) | RPG | RPG narrativo de fantasia centrado em fragmentos de uma entidade e na disputa pela realidade. | Em construção |

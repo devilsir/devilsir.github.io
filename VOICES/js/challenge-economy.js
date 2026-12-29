@@ -213,7 +213,7 @@
         const s = P.ensure(), list = s.stageRecords[run.game] ||= {}, old = list[stage];
         const mistakes = Math.max(0, (run.mistakes || 0) - (run.stageMistakes || 0));
         const hints = Math.max(0, (run.hints || 0) - (run.stageHints || 0));
-        const stars = mistakes === 0 && hints === 0 ? 3 : mistakes <= 3 ? 2 : 1;
+        const stars = V.Cooking.stars ? V.Cooking.stars(run) : mistakes === 0 && hints === 0 ? 3 : mistakes <= 3 ? 2 : 1;
         list[stage] = { completed: true, stars: Math.max(stars, old?.stars || 0), score: Math.max(run.score, old?.score || 0) };
         const max = P.game(run.game)?.stages || V.CookingData.recipes.length;
         if (Array.from({ length: max }, (_, i) => list[i]?.completed).every(Boolean) && !s.badges.includes(run.game)) {

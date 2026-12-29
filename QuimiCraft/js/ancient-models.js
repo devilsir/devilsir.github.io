@@ -65,6 +65,7 @@ globalThis.QuimiCraftAncientModels={
     const dark=new THREE.MeshLambertMaterial({color:0x171122});
     const bone=new THREE.MeshStandardMaterial({color:new THREE.Color(0xe5d9c0).convertSRGBToLinear(),roughness:.36,metalness:.10});
     const eldritchGold=new THREE.MeshStandardMaterial({color:new THREE.Color(0xd2a44c).convertSRGBToLinear(),roughness:.28,metalness:.80,emissive:new THREE.Color(0x3a2206).convertSRGBToLinear(),emissiveIntensity:.24});
+    QuimiCraftFinish.tag(bone,"smooth",true);QuimiCraftFinish.tag(eldritchGold,"metal",true);
     const pupilMat=new THREE.MeshBasicMaterial({color:0x040108});
     const corneaMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.04,metalness:.22,transparent:true,opacity:.26,depthWrite:false});
     const groupAt=(parent,x,y,z)=>{
@@ -104,6 +105,8 @@ globalThis.QuimiCraftAncientModels={
         glow:new THREE.MeshStandardMaterial({color:accentCol,emissive:accentCol,emissiveIntensity:.95,roughness:.20}),
         accentHex
       };
+      for(const [name,finish] of Object.entries({carapace:"scale",flesh:"hide",shade:"hide",maw:"smooth",sclera:"smooth",irisRing:"smooth",vein:"smooth",sac:"smooth",glow:"smooth"}))
+        QuimiCraftFinish.tag(colors[name],finish,true);
       palettes.set(key,colors);
       return colors;
     }

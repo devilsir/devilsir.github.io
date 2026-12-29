@@ -401,10 +401,10 @@
     }
 
     function renderMaintenance() {
-      const ids = [...new Set(getEquippedIds())];
+      const ids = [...new Set(typeof bridge.getMaintenanceIds === "function" ? bridge.getMaintenanceIds() : getEquippedIds())];
       const conditions = system.getEquipmentConditions(ids);
       if (!conditions.length) {
-        return '<div class="science-empty-panel"><b>Nenhum equipamento científico equipado</b><p>Equipe um EPI, cilindro, filtro ou ferramenta antes de realizar manutenção.</p></div>';
+        return '<div class="science-empty-panel"><b>Nada para reparar</b><p>Equipe um EPI, cilindro ou filtro, ou traga uma arma na mochila.</p></div>';
       }
       return `<div class="maintenance-list">${conditions.map(condition => {
         const ratio = Math.round(condition.ratio * 100);

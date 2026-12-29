@@ -325,6 +325,8 @@
         c.restore();
       },
       drawKitchenBackdrop(c, r) {
+        // The kitchen painting fills the whole stage, sides included.
+        if (V.ChallengeScenes?.backdrop(c, "cozinha-saberes")) return;
         const bg = c.createLinearGradient(0, 0, 0, 540);
         bg.addColorStop(0, "#15362f");
         bg.addColorStop(0.55, "#1f493e");
@@ -353,12 +355,9 @@
       },
       drawStepHeader(c, r) {
         const d = r.data, steps = K.steps(r), activeIdx = r.training ? r.step : d.step;
-        const recipe = K.recipe(r), s = K.step(r);
-        this.text(c, r.training ? "OFICINA COM PIX" : recipe.name.toUpperCase(), 480, 24, 21, "#fff1cc");
-        this.text(c, "ETAPA " + (activeIdx + 1) + "/" + steps.length + " \xB7 " + s.title, 480, 45, 13, "#d5e8d0", "center", "600");
         // Compact recipe step timeline strip
         const count = steps.length, spacing = Math.min(34, 340 / Math.max(1, count - 1));
-        const startX = 480 - (count - 1) * spacing / 2, y = 65;
+        const startX = 480 - (count - 1) * spacing / 2, y = 60, grades = d.results || [];
         if (count > 1) {
           c.strokeStyle = "rgba(229, 213, 168, 0.32)";
           c.lineWidth = 2;
@@ -381,7 +380,8 @@
           c.save();
           c.beginPath();
           c.arc(cx, y, current ? 7.5 : 5.5, 0, Math.PI * 2);
-          c.fillStyle = done ? "#82cf95" : current ? "#f5cf73" : "#254d40";
+          const grade = i === activeIdx ? (d.quality ?? 1) * 100 : grades.find((x) => x.step === i)?.points ?? 100;
+          c.fillStyle = done ? grade >= 92 ? "#ffd766" : grade >= 76 ? "#82cf95" : "#c9a98a" : current ? "#fff1cc" : "#254d40";
           c.fill();
           c.strokeStyle = done ? "#dff8e4" : current ? "#fff5d1" : "#87ab94";
           c.lineWidth = current ? 2.2 : 1.4;
@@ -747,7 +747,7 @@
           c.setLineDash([]);
           c.restore();
         }
-        const placed = complete ? plan.parts.map((_, i) => i) : d.placed;
+        const placed = complete && !(K.orderFor?.(r, "portion") && d.placed.length) ? plan.parts.map((_, i) => i) : d.placed;
         const depth = (i) => plan.parts[i].sauce ? 100 : plan.parts[i].after?.length ? 60 : plan.parts[i].y;
         const flying = (i) => !complete && !V.settings.reducedMotion && d.platingMotion.some((m) => m.index === i && m.age < 0.32);
         const ordered = [...placed].sort((a, b) => depth(a) - depth(b) || a - b);
@@ -858,7 +858,7 @@
         }
         this.drawEffects(c, r);
         const total = this.plan(r).parts.length;
-        this.drawBottomProgress(c, d.placed.length / total, d.phase === "done", d.phase === "done" ? "\u2713 PRATO MONTADO \xB7 SERVINDO SUA RECEITA" : d.placed.length + " de " + total + " por\xE7\xF5es servidas");
+        this.drawBottomProgress(c, d.placed.length / total, d.phase === "done", d.phase === "done" ? "\u2713 PRATO MONTADO \xB7 SERVINDO SUA RECEITA" : K.orderFor?.(r, "portion") ? d.placed.length + " no prato" : d.placed.length + " de " + total);
       },
       // --- COOKWARE & EFFECTS ---
       opening(rect, frame) {
@@ -1597,12 +1597,12 @@
       drawUtensil(c, r) {
         const d = r.data, s = K.step(r);
         if (d.phase !== "work" || heat.has(s.kind) || s.kind === "pour" || s.kind === "plate" || s.kind === "layer" || s.kind === "shape") return;
-        const active = !!(d.stroke || d.animation > 0);
-        const showHover = d.hover?.active && d.hover.x > 190 && d.hover.x < 770 && d.hover.y > 105 && d.hover.y < 415;
+        const active = !!(d.stroke || d.animation > 0), waiting = s.kind === "cut" && !active;
+        const showHover = waiting || d.hover?.active && d.hover.x > 190 && d.hover.x < 770 && d.hover.y > 105 && d.hover.y < 415;
         if (!active && !showHover) return;
-        const tool = active ? d.tool : d.hover;
+        const tool = active ? d.tool : waiting ? { x: K.point(r).x + (d.sway || 0), y: 214 } : d.hover;
         c.save();
-        c.globalAlpha = active ? 0.98 : 0.62;
+        c.globalAlpha = active || waiting ? 0.98 : 0.62;
         c.translate(tool.x, tool.y);
         if (s.kind === "cut") {
           c.rotate(active ? -0.22 : -0.35);
@@ -1862,8 +1862,10 @@
           this.drawMaterials(c, r);
         }
 
+        const zones = s.kind === "pour" && K.pourZones(r);
+        if (zones) this.drawChoices(c, zones, clamp(d.fill, 0, 1), 1, 294, 408, 372, 30, d.pouring ? "solte na medida do pedido" : "segure na tigela ou E");
         // Interactive POUR measuring gauge
-        if (s.kind === "pour") {
+        if (s.kind === "pour" && !zones) {
           const fill = clamp(d.fill, 0, 1), inZone = fill >= 0.55 && fill <= 0.78, exact = fill >= 0.62 && fill <= 0.71;
           const liquidColor = s.liquid || K.recipe(r).palette?.liquid || "#88d0dc";
           this.rounded(c, 294, 412, 372, 32, "#1c3c33", "#e8d6a3", 10, 2);
@@ -1930,6 +1932,18 @@
           }
         }
       },
+      // Three labelled measures: the order says which one, the gauge never does.
+      drawChoices(c, zones, value, limit, x, y, w, h, help) {
+        this.rounded(c, x, y, w, h, "#17322b", "#e8d6a3", 10, 2);
+        const at = (n) => x + 3 + (w - 6) * n / limit, tones = ["#6fb3c9", "#e7b64f", "#d9743f"];
+        zones.forEach((z, i) => {
+          const inside = value >= z.from && value <= z.to;
+          this.rounded(c, at(z.from), y + 3, at(z.to) - at(z.from), h - 6, tones[i], inside ? "#fffbe6" : null, 6, 2.5);
+          this.text(c, z.label, (at(z.from) + at(z.to)) / 2, y + h / 2, 12.5, "#142b25", "center", "700");
+        });
+        this.rounded(c, at(clamp(value, 0, limit)) - 3, y - 6, 6, h + 12, "#fffbe6", "#17322b", 3, 1.6);
+        this.text(c, help, x + w / 2, y + h + 17, 12, "#fff2cf", "center", "600");
+      },
       drawStage(c, r) {
         this.ensure(r);
         if (K.step(r).kind === "plate") return this.drawServing(c, r);
@@ -1953,7 +1967,9 @@
           : d.scorch >= 1
             ? "POR\xC7\xC3O QUEIMADA \xB7 VOLTE \xC0 FAIXA VERDE"
             : Math.round(clamp(progress, 0, 1) * 100) + "% \xB7 " + (s.kind === "pour" ? d.pouring ? "despejando" : "medindo" : s.kind === "fry" ? d.flipped ? "dourando o outro lado" : "dourando o primeiro lado" : "preparando");
-        this.drawBottomProgress(c, progress, d.phase === "done", statusText);
+        const point = d.phase === "work" && !(d.scorch >= 1) && K.doneness(r);
+        if (point && (d.flipped || s.kind === "bake") && d.cooked > 0.5) this.drawChoices(c, point.zones, d.cooked, point.limit, 224, 478, 512, 26, "retire no ponto que o cliente pediu \xB7 E");
+        else if (s.kind !== "pour" || !K.pourZones(r)) this.drawBottomProgress(c, progress, d.phase === "done", d.phase === "done" || d.scorch >= 1 ? statusText : "");
       },
       stage(c, s, progress, x, y, w, h) {
         const r = this.run;

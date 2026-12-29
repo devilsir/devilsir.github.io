@@ -202,8 +202,8 @@
         const d = r.data;
         A.background(c, "terra-mar");
         AP.cue(c, d.want ? "MAR \xB7 SEA" : "TERRA \xB7 LAND", "A linha divide dois lados secos do p\xE1tio");
-        P.text(c, "TERRA / LAND", 285, 180, 25, "#3d4936");
-        P.text(c, "MAR / SEA", 675, 180, 25, "#214e50");
+        V.ChallengeScenes.sign(c, "TERRA / LAND", 285, 180, { size: 17, kind: "dark" });
+        V.ChallengeScenes.sign(c, "MAR / SEA", 675, 180, { size: 17, kind: "dark" });
         for (let i = 0; i < 4; i++) {
           const side = d.phase === "feedback" ? d.want : 0;
           A.person(c, i, d.phase === "feedback" ? 6 : 0, (side ? 560 : 190) + i * 54, 285 + i % 2 * 42, 72, d.phase === "feedback" && !V.settings.reducedMotion ? 15 : 0);
@@ -274,7 +274,7 @@
         A.background(c, "fogo-montanha");
         AP.cue(c, r.translations ? d.cue.pt : d.cue.en, "PALAVRA-CHAVE \xB7 " + d.keyword.toUpperCase() + " / " + d.keywordEn.toUpperCase());
         A.person(c, 2, 0, 480, 282, 95);
-        P.text(c, "L\xEDder", 480, 298, 14, "#214535");
+        V.ChallengeScenes.sign(c, "L\xEDder", 480, 298, { size: 14, kind: "dark" });
         const answered = d.phase === "feedback" || r.training && r.ack, jump = answered && d.response !== 1 && !V.settings.reducedMotion ? r.training ? 25 : Math.sin(Math.PI * (1 - d.delay / 0.85)) * 35 : 0;
         for (let i = 0; i < 4; i++) A.person(c, i, answered && d.response === 2 ? 0 : 1, 250 + i * 150, 347, 85, jump);
         const turn = answered && d.response === 2;
@@ -390,7 +390,7 @@
           c.beginPath();
           c.arc(650, sy - 12, 22, 0, Math.PI * 2);
           c.stroke();
-          if (catchable) P.text(c, "APANHAR / CATCH", 650, sy - 47, 18, "#204c36");
+          if (catchable) V.ChallengeScenes.sign(c, "APANHAR / CATCH", 650, sy - 47, { size: 17, kind: "dark" });
         }
         if (d.flight > 0) {
           const t = 1 - d.flight / 0.7;
@@ -629,8 +629,8 @@
         const jump = d.phase === "choice" && !V.settings.reducedMotion ? Math.sin(Math.PI * (1 - (d.jump || 0) / 0.5)) * 32 : 0;
         A.person(c, d.peer, peerPose, 480, 333, 132, jump);
         A.player(c, r, 480, 445, revealed ? d.playerFoot === 0 ? "back-left" : "back-right" : "back", 130, jump);
-        P.text(c, d.leader === 0 ? "Colega \xB7 desafiante" : "Colega \xB7 l\xEDder", 480, 180, 17, "#294735");
-        P.text(c, d.leader === 0 ? "Voc\xEA \xB7 l\xEDder" : "Voc\xEA \xB7 desafiante", 480, 466, 18, "#294735");
+        V.ChallengeScenes.sign(c, d.leader === 0 ? "Colega \xB7 desafiante" : "Colega \xB7 l\xEDder", 480, 180, { size: 17, kind: "dark" });
+        V.ChallengeScenes.sign(c, d.leader === 0 ? "Voc\xEA \xB7 l\xEDder" : "Voc\xEA \xB7 desafiante", 480, 466, { size: 17, kind: "dark" });
         if (revealed) {
           const foot = (left, x, y, label) => {
             c.fillStyle = left ? "#244f54" : "#865337";

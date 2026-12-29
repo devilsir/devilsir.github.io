@@ -9,6 +9,7 @@ globalThis.QuimiCraftWildlife=(()=>{
     geometry.facet=new T.CylinderGeometry(.47,.57,1,8);
     geometry.shard=new T.IcosahedronGeometry(1,0);
     geometry.chamfer=new T.SphereGeometry(.74,10,6);
+    geometry.puff=new T.SphereGeometry(1,8,6);
     geometry.rounded=new T.BoxGeometry(1,1,1,4,4,4);
     const roundFace=geometry.rounded.getAttribute("position"),base=new T.Vector3(),offset=new T.Vector3();
     for(let i=0;i<roundFace.count;i++){
@@ -19,17 +20,38 @@ globalThis.QuimiCraftWildlife=(()=>{
     }
     geometry.rounded.computeVertexNormals();
     geometry.slime=new T.LatheGeometry([[.005,.08],[.326,.08],[.436,.14],[.492,.295],[.49,.55],
-      [.422,.741],[.239,.856],[.006,.882]].map(([r,y])=>new T.Vector2(r,y)),12);
-    const skinMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,flatShading:true});
+      [.422,.741],[.239,.856],[.006,.882]].reduce((all,[r,y],i,list)=>{
+        const [pr,py]=list[Math.max(0,i-1)],[nr,ny]=list[Math.min(list.length-1,i+1)],[ar,ay]=list[Math.min(list.length-1,i+2)];
+        for(let s=0;s<(i===list.length-1?1:4);s++){
+          const t=s/4,mix=(a,b,c,d)=>b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+          all.push(new T.Vector2(Math.max(.004,mix(pr,r,nr,ar)),mix(py,y,ny,ay)));
+        }
+        return all;
+      },[]),32);
+    const skinMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.68});
     const coatMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});
     const aquaticSkin=new T.MeshStandardMaterial({vertexColors:true,roughness:.48});
+    const {tag,tagAll}=QuimiCraftFinish;
+    const featherMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.80});
+    const woolMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.94});
+    tag(woolMaterial,"wool");
+    tag(skinMaterial,"plain");tag(coatMaterial,"fur");tag(featherMaterial,"feather");tag(aquaticSkin,"scale");
+    // Cobertura do bicho em construção: pelagem, penas ou nada (pele, casca, pedra).
+    let cover=null;
+    function covered(surface,build){
+      const previous=cover;cover=surface;
+      try{return build()}finally{cover=previous}
+    }
     const materials=new Map();
-    function material(color,glow=false,alpha=1){
-      const key=color+":"+glow+":"+alpha;
-      if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({
-        color,roughness:.66,flatShading:true,emissive:glow?color:0,emissiveIntensity:glow?.57:0,
+    function material(color,glow=false,alpha=1,small=true){
+      const solid=!glow&&alpha===1,tone=(color>>16&255)*.3+(color>>8&255)*.59+(color&255)*.11;
+      // Olhos, focinhos e cascos escuros são lisos e úmidos; o resto acompanha a cobertura do bicho.
+      const wet=solid&&cover&&small&&tone<72,finish=!solid||wet?"smooth":cover?cover.userData.finish:"plain";
+      const key=color+":"+glow+":"+alpha+":"+finish;
+      if(!materials.has(key))materials.set(key,tag(new T.MeshStandardMaterial({
+        color,roughness:wet?.32:cover&&solid?.84:.66,emissive:glow?color:0,emissiveIntensity:glow?.57:0,
         transparent:alpha<1,opacity:alpha,depthWrite:alpha===1,side:alpha<1?T.DoubleSide:T.FrontSide
-      }));
+      }),finish));
       return materials.get(key);
     }
     function mutedTint(color){
@@ -37,7 +59,7 @@ globalThis.QuimiCraftWildlife=(()=>{
       return tone.clone().convertSRGBToLinear().lerp(tone,.26).getHex();
     }
     function part(parent,shape,color,pos,size,rotation=[0,0,0],glow=false,alpha=1){
-      const p=new T.Mesh(geometry[shape],material(color,glow,alpha));
+      const p=new T.Mesh(geometry[shape],material(color,glow,alpha,shape==="chamfer"||Math.max(size[0],size[1],size[2])<.075));
       p.position.set(...pos);p.scale.set(...size);p.rotation.set(...rotation);
       p.castShadow=alpha===1;p.receiveShadow=alpha===1;
       parent.add(p);
@@ -84,7 +106,7 @@ globalThis.QuimiCraftWildlife=(()=>{
       const g=new T.BufferGeometry();
       g.setAttribute("position",new T.Float32BufferAttribute(p,3));
       g.setAttribute("color",new T.Float32BufferAttribute(tint,3));g.setIndex(indices);g.computeVertexNormals();
-      const node=new T.Mesh(g,skinMaterial);
+      const node=new T.Mesh(g,cover||skinMaterial);
       node.userData.ownGeometry=true;
       parent.add(node);
       return node;
@@ -202,7 +224,7 @@ globalThis.QuimiCraftWildlife=(()=>{
       mesh.setAttribute("position",new T.Float32BufferAttribute(p,3));
       mesh.setAttribute("color",new T.Float32BufferAttribute(tint,3));
       mesh.setIndex(indices);mesh.computeVertexNormals();
-      const node=new T.Mesh(mesh,finish||(shape?coatMaterial:skinMaterial));
+      const node=new T.Mesh(mesh,cover||finish||(shape?coatMaterial:skinMaterial));
       node.userData.ownGeometry=true;
       node.castShadow=true;node.receiveShadow=true;parent.add(node);
       return node;
@@ -1266,6 +1288,7 @@ globalThis.QuimiCraftWildlife=(()=>{
       return {upper,lower,foot};
     }
     const finMembrane=new T.MeshStandardMaterial({vertexColors:true,roughness:.53,transparent:true,opacity:.68,side:T.DoubleSide,depthWrite:false});
+    tag(finMembrane,"smooth");
     let scaleSkin;
     function hybridScales(mesh,rings,segments,around,along=1){
       if(!scaleSkin){
@@ -1842,16 +1865,83 @@ globalThis.QuimiCraftWildlife=(()=>{
         .296-Math.abs(i-3)*.027],.045,[0,1,0]]);
       plumage(tail,rectrices,[coat,light,dark],"Penas da cauda");
     }
+    const wetLook=tag(new T.MeshStandardMaterial({vertexColors:true,roughness:.30}),"smooth");
+    // Olho redondo e úmido, voltado para o lado, no lugar do olho reto de personagem.
+    function animalEye(eye,r,iris,turn=.55){
+      const side=Math.sign(eye.position.x)||1;
+      if(eye.children.length)eye.remove(...eye.children);
+      eye.rotation.y=-side*turn;
+      part(eye,"oval",0x2a2224,[0,0,.006],[r*1.20,r*1.12,r*.62]);
+      part(eye,"oval",iris,[0,0,-r*.20],[r*.98,r*.96,r*.56]);
+      part(eye,"oval",0x130f12,[0,0,-r*.42],[r*.56,r*.66,r*.47]);
+      part(eye,"oval",0xfdf6e6,[-r*.26,r*.36,-r*.78],[r*.21,r*.21,r*.14]);
+      return eye;
+    }
+    function whiskers(head,side,x,y,z,reach,color){
+      for(let i=0;i<3;i++)link(head,color,[side*x,y-i*.018,z+i*.012],[side*(x+reach),y+.030-i*.038,z+.05+i*.02],.0022).castShadow=false;
+    }
+    // Lã em cachos: pequenos volumes espalhados por igual sobre o corpo.
+    function fleece(parent,center,size,count,tones,r,floor=-.55){
+      for(let i=0;i<count;i++){
+        const y=1-(i+.5)*2/count,ring=Math.sqrt(1-y*y),a=i*2.39996,grow=r*(.86+.30*Math.abs(Math.sin(i*7.3)));
+        if(y<floor)continue;
+        part(parent,"puff",tones[i%tones.length],[center[0]+Math.cos(a)*ring*size[0],center[1]+y*size[1],center[2]+Math.sin(a)*ring*size[2]],[grow,grow*.88,grow]);
+      }
+    }
+    function sheepHead(head,rig){
+      const face=0x4b4742,muzzle=0xb8a18b,wool=[0xf1ede1,0xe6dfd0,0xdcd3c2];
+      if(head.children.length)head.remove(...head.children);
+      covered(coatMaterial,()=>{
+        contour(head,sculptSections([[-.345,-.128,.066,.050],[-.285,-.104,.100,.084],[-.185,-.050,.128,.128],[-.055,.012,.158,.168],
+          [.075,.026,.146,.152],[.150,.018,.078,.090]]),[face,muzzle],"",22,null,(c,z,a)=>{
+            if(z<-.20)c.lerp(new T.Color(muzzle),Math.min(1,(-z-.20)*8)*(.55+.45*Math.abs(Math.sin(a))));
+          });
+        for(const side of [-1,1]){
+          taper(head,[[side*.120,.105,.040,.030,.040],[side*.205,.118,.036,.052,.026],[side*.300,.082,.022,.044,.020],[side*.352,.040,.008,.010,.008]],[face,0x6a635b],9,[0,0,1]).name="Orelha presa à cabeça";
+          taper(head,[[side*.150,.100,.012,.012,.020],[side*.225,.106,.002,.026,.010],[side*.310,.072,-.004,.008,.006]],[0xc88986,0xd9a29b],7,[0,0,1]);
+          const eye=hinge(head,side*.126,.050,-.128);eye.userData.entityEye=true;
+          animalEye(eye,.034,0xb98a3a,.95);
+          part(head,"oval",0x241f1f,[side*.030,-.118,-.352],[.013,.009,.010]);
+        }
+        part(head,"oval",0x2d2928,[0,-.108,-.340],[.042,.026,.022]);
+        link(head,0x2d2928,[0,-.132,-.344],[0,-.160,-.330],.005);
+        for(const side of [-1,1])link(head,0x2d2928,[0,-.160,-.330],[side*.050,-.158,-.290],.0045);
+      });
+      fleece(head,[0,.135,.055],[.128,.100,.130],22,wool,.062,-.35);
+    }
+    function capybaraHead(head,dark,light,coat){
+      for(const side of [-1,1]){
+        taper(head,[[side*.150,.195,.055,.034,.026],[side*.176,.246,.050,.050,.028],[side*.190,.290,.050,.034,.020],[side*.193,.306,.050,.010,.008]],[dark,coat],10,[0,0,1]).name="Orelha presa à cabeça";
+        part(head,"oval",0xa5715f,[side*.182,.256,.024],[.026,.030,.010]);
+        part(head,"oval",0x241c1a,[side*.050,-.010,-.476],[.021,.015,.012],[0,side*.3,side*.35]);
+        part(head,"oval",light,[side*.075,-.105,-.440],[.082,.052,.055]);
+        whiskers(head,side,.120,-.070,-.440,.15,0x3f322a);
+        for(let i=0;i<4;i++)part(head,"oval",0x4c382a,[side*(.080+i*.016),-.070-(i%2)*.022,-.486+i*.012],[.004,.004,.004]);
+        part(head,"rounded",0xefdfb8,[side*.017,-.158,-.446],[.028,.052,.014]);
+      }
+      part(head,"oval",0x4a3528,[0,-.018,-.462],[.092,.046,.034]);
+      link(head,0x3a2a22,[0,-.050,-.486],[0,-.110,-.478],.005);
+    }
     function stockAnimalDetails(type,group,rig,colors){
       const head=rig.head;
       if(!head)return;
+      if(type==="sheep"){
+        for(const mesh of rig.body.children.filter(node=>node.isMesh&&!node.userData.ownGeometry))rig.body.remove(mesh);
+        fleece(rig.body,[0,.745,.045],[.375,.262,.425],64,[0xf1ede1,0xe9e3d5,0xddd5c5,0xf6f3ea],.128);
+        for(const node of group.children)if(node.isGroup&&node!==head&&node!==rig.body&&!rig.legs.includes(node))for(const mesh of [...node.children]){
+          if(!mesh.isMesh||mesh.userData.ownGeometry)continue;
+          mesh.geometry=geometry.oval;mesh.scale.multiplyScalar(rig.tails.includes(node)?.52:.60);
+        }
+        sheepHead(head,rig);
+        return;
+      }
       const [coat,light]=colors,skull=head.children.find(node=>node.isMesh);
       if(skull)skull.geometry=geometry.rounded;
       const dark=pigment(coat,false);
       for(const eye of head.children.filter(node=>node.userData.entityEye)){
         const [x,y,z]=eye.position.toArray(),r=eye.userData.size;
         part(head,"oval",skull?.material.color.getHex()??coat,[x,y,z+r*.38],[r*1.31,r*1.05,r*.69]);
-        for(const layer of eye.children)if(layer.isMesh){layer.geometry=geometry.rounded;}
+        animalEye(eye,r*({cow:1.02,pig:.86,rabbit:1.12,capivara:.80}[type]??.9),{cow:0x4a2d1c,pig:0x5a3a22,rabbit:0x3a241a,capivara:0x46301f}[type]??0x5a3a22,type==="rabbit"?.9:.45);
       }
       if(type==="rabbit"){
         if(skull){
@@ -1869,8 +1959,12 @@ globalThis.QuimiCraftWildlife=(()=>{
           taper(head,path,[coat,light],8);
           fanFin(head,[side*.115,.175,-.032],[[side*.101,.35,-.043],[side*.165,.60,.050],[side*.208,.466,-.002],
             [side*.178,.293,-.043]],[0xb57f80,0xd89897],.008);
-          part(head,"oval",light,[side*.060,-.095,-.170],[.075,.057,.065]);
+          part(head,"oval",light,[side*.045,-.082,-.176],[.060,.048,.052]);
+          whiskers(head,side,.070,-.070,-.200,.13,0xcfc3ae);
         }
+        for(const node of [...head.children])if(node.isMesh&&node.geometry.type==="BoxGeometry"&&node.geometry!==geometry.rounded)head.remove(node);
+        part(head,"oval",0xc9787c,[0,-.036,-.214],[.026,.019,.016]);
+        link(head,0x8d5b57,[0,-.050,-.222],[0,-.080,-.222],.0035);
       }else if(type==="cow"||type==="pig"){
         const bovine=type==="cow",muzzle=head.children.find(node=>node.isMesh&&node.position.z<(bovine?-.25:-.30));
         if(skull){
@@ -1896,6 +1990,11 @@ globalThis.QuimiCraftWildlife=(()=>{
           link(head,bovine?0x715254:0x824658,[side*.019,-.165,snout-.006],
             [side*(bovine?.108:.083),-.159,snout+.022],.006);
           if(bovine){
+            const horn=rig.horns?.[side<0?0:1];
+            if(horn){
+              if(horn.children.length)horn.remove(...horn.children);
+              taper(horn,[[0,0,0,.034],[side*.062,.030,.004,.032],[side*.124,.088,-.006,.025],[side*.142,.164,-.022,.015],[side*.128,.214,-.030,.003]],[0xcdb58c,0x5d4a38],9,[0,0,1]).material=wetLook;
+            }
             const ear=head.children.find(node=>node.isMesh&&node.position.x*side>.21&&node.position.y>.12);
             if(ear){ear.geometry=geometry.chamfer;ear.scale.multiplyScalar(.83);}
           }else{
@@ -1920,15 +2019,6 @@ globalThis.QuimiCraftWildlife=(()=>{
             [.079,.185,.106,.028],[.017,.193,.110,.021],[-.016,.143,.142,.014],[.014,.117,.155,.007]],
             [coat,light],8,[1,0,0]).name="Cauda enrolada";
         }
-      }else if(type==="sheep"){
-        for(const mesh of rig.body.children.filter(node=>node.isMesh&&!node.userData.ownGeometry)){
-          mesh.geometry=geometry.chamfer;mesh.scale.multiplyScalar(.76);
-        }
-        for(const side of [-1,1])for(let i=0;i<4;i++){
-          const z=.303-i*.192;
-          part(rig.body,"chamfer",i%2?0xd8d1bd:0xe3ddcc,[side*(.376+i*.015),.82+(i%2)*.075,z],
-            [.152,.181,.153],[.28,side*.17,side*.28]);
-        }
       }else if(type==="capivara"){
         if(skull){
           head.remove(skull);
@@ -1936,10 +2026,9 @@ globalThis.QuimiCraftWildlife=(()=>{
             [-.192,.001,.239,.211],[-.022,.016,.281,.245],[.143,-.010,.221,.189],
             [.252,-.041,.119,.111]]),[skull.material.color.getHex(),light],"",24,torsoShape);
         }
-        for(const side of [-1,1]){
-          part(head,"oval",dark,[side*.092,-.037,-.441],[.041,.025,.023],[0,side*.25,0]);
-          part(head,"oval",light,[side*.145,-.097,-.368],[.118,.053,.047],[.11,side*.21,0]);
-        }
+        for(const node of [...head.children])if(node.isMesh&&!node.userData.ownGeometry&&(node.geometry.type==="BoxGeometry"))head.remove(node);
+        for(const parent of [group,rig.body])for(const node of [...parent.children])if(node.isMesh&&!node.userData.ownGeometry)parent.remove(node);
+        capybaraHead(head,dark,light,skull?.material.color.getHex()??coat);
       }else if(type==="owl"||type==="chicken"){
         const owl=type==="owl";
         taper(head,[[0,-.038,owl?-.201:-.232,.037],[0,-.053,owl?-.277:-.309,.044],
@@ -1961,6 +2050,10 @@ globalThis.QuimiCraftWildlife=(()=>{
       }
     }
     function refine(type,group,rig){
+      const stock={pig:coatMaterial,cow:coatMaterial,sheep:woolMaterial,rabbit:coatMaterial,capivara:coatMaterial,owl:featherMaterial,chicken:featherMaterial}[type];
+      covered(stock??null,()=>refineShape(type,group,rig));
+    }
+    function refineShape(type,group,rig){
       if(type==="moth"){moth(group,rig);return}
       const animals={pig:[0xb96972,0xeea99d],cow:[0x433c3d,0xbba38d],sheep:[0xaca898,0xebddc8],
         rabbit:[0xc0a181,0xe5caaa],capivara:[0x624634,0xb18a64],
@@ -2019,6 +2112,7 @@ globalThis.QuimiCraftWildlife=(()=>{
         }
         stockAnimalDetails(type,group,rig,colors);
         joinLimbs(type,rig);
+        group.traverse(node=>{if(node.isMesh&&node.geometry.type==="BoxGeometry"&&node.geometry.parameters.widthSegments===1&&node.geometry!==geometry.rounded)node.geometry=geometry.rounded});
         return;
       }
       joinLimbs(type,rig);
@@ -2027,6 +2121,16 @@ globalThis.QuimiCraftWildlife=(()=>{
         main.geometry=geometry.slime;
         main.position.set(0,0,0);main.scale.set(1,1,.96);
         rig.body.remove(crown);
+        for(const node of [...rig.body.children])if(node.isMesh&&node!==main)rig.body.remove(node);
+        for(const node of group.children)if(node.isMesh&&node!==main){node.geometry=geometry.oval;node.scale.set(.155,.095,.165);node.position.y=.088}
+        for(const eye of rig.body.children)if(eye.userData.entityEye){
+          const side=Math.sign(eye.position.x)||1;
+          eye.position.set(side*.175,.555,-.425);
+          covered(wetLook,()=>animalEye(eye,.082,0x9cf06e,.36));
+        }
+        const smile=Array.from({length:9},(_,i)=>{const x=(i-4)*.034;return [x,.375+x*x*2.6,-.96*Math.sqrt(.492*.492-x*x)-.004,.006+.009*(1-Math.abs(i-4)/4)]});
+        taper(rig.body,smile,[0x1f4a24,0x2f6a30],6,[0,0,1]);
+        for(let i=0;i<7;i++){const a=i*1.9+.4,r=.18+i%3*.09;part(rig.body,"oval",0xe9ffd9,[Math.cos(a)*r,.22+i*.085,Math.sin(a)*r],[.020+i%3*.010,.022+i%3*.010,.020+i%3*.010],[0,0,0],true,.62)}
         for(const [x,y,z,color] of [[-.23,.34,-.24,0x9ef884],[.18,.55,-.18,0x56b04b],[.16,.28,.29,0xa2e755],[0,.19,-.14,0xb5d965]]){
           part(rig.body,"diamond",color,[x,y,z],[.08,.09,.073],[.3,.45,0],true,.73);
         }
@@ -2067,6 +2171,59 @@ globalThis.QuimiCraftWildlife=(()=>{
         for(const side of [-1,1]){
           part(group,"diamond",0xa8c7e9,[side*.48,.49,.09],[.068,.176,.067],[.13,.25,side*.4],true);
           part(group,"ring",0x82e5ed,[side*.20,.87,-.18],[.081,.092,.41],[0,side*.38,0],true);
+        }
+      }
+    }
+    // Presas, chifres, barbas e tromba das variantes regionais.
+    function accents(type,g,rig){
+      const head=rig.head;
+      if(type==="wild_boar"){
+        for(const side of [-1,1]){
+          taper(head,[[side*.118,-.120,-.400,.024],[side*.172,-.098,-.446,.023],[side*.200,-.020,-.470,.017],[side*.186,.056,-.462,.004]],[0xe8d9b6,0xf6ecd2],8,[0,0,1]).material=wetLook;
+          covered(coatMaterial,()=>fanFin(head,[side*.200,.02,.02],[[side*.236,-.02,-.02],[side*.262,-.10,.05],[side*.230,-.12,.11],[side*.196,-.06,.10]],[0x3c2f28,0x5b483b],.016));
+        }
+        for(let i=0;i<13;i++)part(rig.body,"spike",i%2?0x2f2521:0x46372e,[Math.sin(i*2.1)*.022,.845-Math.abs(i-4)*.006,-.36+i*.062],[.030,.150-Math.abs(i-4)*.006,.036],[.62,0,Math.sin(i*3.7)*.16]);
+        for(let i=0;i<5;i++)part(head,"spike",0x37291f,[Math.sin(i*2.3)*.03,.232-i*.004,-.10+i*.062],[.028,.115,.032],[.50,0,Math.sin(i*2.9)*.2]);
+      }else if(type==="mountain_goat"||type==="scoria_ram"){
+        const ram=type==="scoria_ram";
+        for(const side of [-1,1]){
+          const path=ram?[[side*.075,.175,.010,.050],[side*.150,.262,.070,.052],[side*.245,.235,.140,.047],[side*.290,.120,.130,.040],[side*.262,.020,.050,.032],[side*.236,.020,-.040,.022],[side*.246,.078,-.080,.006]]:
+            [[side*.062,.180,-.020,.036],[side*.088,.300,.020,.034],[side*.122,.410,.110,.027],[side*.160,.466,.225,.018],[side*.186,.460,.330,.004]];
+          taper(head,path,ram?[0x4a3d36,0x84705c]:[0x6e5a45,0xa88f6c],10,[0,0,1],(c,a,i)=>c.multiplyScalar(i%2?.80:1.06)).material=wetLook;
+          for(let i=1;i<path.length-1;i++)part(head,"ring",ram?0x3a2f2a:0x54442f,path[i].slice(0,3),[path[i][3]*1.02,path[i][3]*1.02,path[i][3]*1.6],[1.1,side*.3,0]);
+        }
+        if(!ram)covered(coatMaterial,()=>taper(head,[[0,-.150,-.215,.040,.046],[0,-.235,-.222,.032,.034],[0,-.330,-.200,.005]],[0xd9cfbd,0xb9ac97],8));
+      }else if(type==="mangrove_capivara"){
+        for(let i=0;i<14;i++){
+          const x=Math.sin(i*2.4)*.21,z=-.22+i*.046;
+          part(rig.body,"oval",i%3?0x48603e:0x647b45,[x,.845-x*x*1.5-Math.abs(z-.05)*.09,z],[.060+i%3*.012,.022,.054]);
+        }
+      }else if(type==="peat_slime"){
+        for(let i=0;i<11;i++){
+          const a=i*2.4,r=.06+i*.021;
+          part(rig.body,"oval",i%2?0x48603e:0x6b7d43,[Math.cos(a)*r,.872-r*r*.72,Math.sin(a)*r],[.082,.034,.074]);
+        }
+        for(const [x,z,h] of [[-.10,.05,.13],[.07,-.05,.10],[.12,.10,.075]]){
+          part(rig.body,"disk",0xe2d3b4,[x,.88+h*.4,z],[.017,h,.017]);
+          part(rig.body,"oval",0xa4553a,[x,.88+h*.92,z],[.050,.030,.050]);
+        }
+      }else if(type==="lumen_moth"){
+        for(const side of [-1,1]){
+          const wing=hinge(g,side*.085,.80,.03);wing.userData.side=side;rig.wings.push(wing);
+          const upper=fanFin(wing,[0,0,-.03],[[side*.16,.085,-.26],[side*.42,.150,-.36],[side*.74,.150,-.30],[side*.88,.105,-.13],[side*.78,.055,.06],[side*.48,.015,.12],[side*.18,-.005,.10]],[0x3f8f9c,0xbdf7ee],.014,2);
+          const lower=fanFin(wing,[0,-.01,.05],[[side*.24,.005,.08],[side*.50,-.015,.16],[side*.62,-.045,.33],[side*.52,-.075,.50],[side*.36,-.090,.62],[side*.20,-.070,.44],[side*.07,-.030,.24]],[0x6a4c9c,0xd9a8f2],.012,2);
+          upper.name="Asa superior";lower.name="Asa inferior";
+          for(const [x,y,z,r,color] of [[.60,.150,-.17,.088,0x5df7d6],[.60,.163,-.17,.045,0x1c3b52],[.42,-.022,.33,.070,0xf0b8ff],[.42,-.010,.33,.034,0x3a245c]])
+            part(wing,"oval",color,[side*x,y,z],[r,.008,r*.92],[0,0,side*(z<0?-.02:-.12)],color!==0x1c3b52&&color!==0x3a245c);
+          for(const [x,z] of [[.80,-.22],[.86,-.12],[.80,0],[.52,.50],[.36,.58]])part(wing,"oval",0xeafff8,[side*x,z<.2?.122:-.082,z],[.018,.007,.018],[0,0,0],true);
+          taper(g,[[side*.035,.94,-.20,.009],[side*.10,1.10,-.30,.008],[side*.20,1.20,-.40,.006],[side*.30,1.21,-.47,.004]],[0x2a3444,0x6c8b9c],6);
+          for(let i=0;i<5;i++){const t=.3+i*.16;part(g,"spike",0x86c9c9,[side*(.035+t*.255),.96+t*.27,-.21-t*.26],[.006,.075-i*.008,.012],[.5,0,side*-1.1])}
+        }
+      }else if(type==="cacao_tapir"){
+        covered(coatMaterial,()=>taper(head,[[0,-.020,-.400,.112,.098],[0,-.058,-.490,.090,.078],[0,-.128,-.552,.066,.062],[0,-.196,-.566,.054,.050],[0,-.214,-.562,.030,.030]],[0x59413d,0x8a6c60],12));
+        for(const side of [-1,1]){
+          part(head,"oval",0x211715,[side*.021,-.206,-.606],[.011,.014,.008]);
+          part(head,"oval",0xe9dfd0,[side*.190,.304,.040],[.026,.016,.016]);
         }
       }
     }
@@ -3079,6 +3236,7 @@ globalThis.QuimiCraftWildlife=(()=>{
     const dragonSkin=new T.MeshStandardMaterial({vertexColors:true,roughness:.72});
     const dragonKeratin=new T.MeshStandardMaterial({vertexColors:true,roughness:.31,metalness:.08});
     const dragonMembrane=new T.MeshStandardMaterial({vertexColors:true,roughness:.77,side:T.DoubleSide});
+    tagAll("scale",dragonSkin,dragonMembrane);tag(dragonKeratin,"smooth");
     const dragonMats=new Map();
     function dragonSpecialMat(key,factory){
       if(!dragonMats.has(key))dragonMats.set(key,factory());
@@ -4974,8 +5132,8 @@ globalThis.QuimiCraftWildlife=(()=>{
     function lordGlow(color,intensity,alpha=1,roughness=.41){
       return dragonSpecialMat(`senhor:${color}:${intensity}:${alpha}:${roughness}`,()=>{
         const light=new T.Color(color).convertSRGBToLinear();
-        return new T.MeshStandardMaterial({color:light,emissive:light,emissiveIntensity:intensity,roughness,
-          transparent:alpha<1,opacity:alpha,depthWrite:alpha===1,side:alpha<1?T.DoubleSide:T.FrontSide});
+        return tag(new T.MeshStandardMaterial({color:light,emissive:light,emissiveIntensity:intensity,roughness,
+          transparent:alpha<1,opacity:alpha,depthWrite:alpha===1,side:alpha<1?T.DoubleSide:T.FrontSide}),"smooth",true);
       });
     }
     function lordCurrent(parent,colors,bands,start,end,turns,alpha){
@@ -6534,7 +6692,8 @@ globalThis.QuimiCraftWildlife=(()=>{
         }
       }
     }
-    return {fish,creature,refine,scorpion,regional,regionalThreat,cowCoat,deer,owl,dragon,livingTree,siteWarden,
+    return {fish,creature,refine,accents,scorpion,regional:(...args)=>covered(coatMaterial,()=>regional(...args)),regionalThreat,cowCoat,
+      deer:(...args)=>covered(coatMaterial,()=>deer(...args)),owl:(...args)=>covered(featherMaterial,()=>owl(...args)),dragon,livingTree,siteWarden,
       magma,elemental,poseElemental,ghost,crab,armadillo,medusa,venomFauna,folklore,screamer,folkloreEffects,ambientEffects,exterminationCreature,geode,shared:geometry};
   }
   return {create};
