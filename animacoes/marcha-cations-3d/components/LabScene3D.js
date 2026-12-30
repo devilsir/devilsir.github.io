@@ -1,24 +1,23 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CATION_MARCH_STAGES, FLAME_TEST_ELEMENTS, FIRST_DROP_IMPACT_PROGRESS, GROUP5_TUBE_END_PROGRESS, getCueIndexForProgress, getFlameTestChoreography, getGroup5FlameTimelineState, getSceneLightingMood, getStageById, } from '../chemistry/marchaData.js';
 import { POEM_REAGENT_SPECS, } from '../chemistry/poemaData.js';
 import { getDatasheetForFreeStage, getDatasheetForPoemReagent, } from '../chemistry/reagentSpecs.js';
 import { createExodoCapSealTexture, createPerforatedRackDeckGeometry, createSupplierBottleLabelTexture, } from './reagentBottleTextures.js';
+import { CAMADA, LUZ_DIR, criarAmbiente, criarBancada, criarMadeira, criarPainel, criarParede, criarRuido3D } from './cena/estudio.js';
+import { criarCobalto, criarComuns, criarTubos, criarVidroAmbar, criarVidroFino, ligarCamera } from './cena/vidro.js';
+import { criarBolhas, criarChama, criarFaiscas, criarFlocos, criarManchas, criarVapor } from './cena/efeitos.js';
+import { Filme } from './cena/filme.js';
+import { criarLente } from './cena/lente.js';
 import { labAudio } from '../utils/audioNarrator.js';
 // Pre-allocated math helpers at module scope (Zero GC in render loop)
 const _dummyObj = new THREE.Object3D();
 const _vec3A = new THREE.Vector3();
 const _vec3B = new THREE.Vector3();
 const _vec3C = new THREE.Vector3();
-const _upAxis = new THREE.Vector3(0, 1, 0);
-const _quatBond = new THREE.Quaternion();
 const _colorA = new THREE.Color();
 const _colorB = new THREE.Color();
 const _colorC = new THREE.Color();
@@ -26,329 +25,94 @@ const TUBE_X_POSITIONS = [-3.6, -1.8, 0.0, 1.8, 3.6];
 const BOTTLE_Z = -1.78;
 const SHELF_TOP_Y = 3.48; // Elevated iron mini-shelf cleanly above test tube rims (y=3.32)
 const BUNSEN_X = 6.55; // Spaced generously to the right of the test tube rack
-function createLabBenchTexture(maxAnisotropy) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#12110F';
-    ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 2000; i++) {
-        const x = Math.random() * 512;
-        const y = Math.random() * 512;
-        const size = Math.random() * 2.2;
-        ctx.fillStyle = i % 3 === 0 ? 'rgba(214, 200, 174, 0.045)' : 'rgba(24, 21, 17, 0.38)';
-        ctx.fillRect(x, y, size, size);
-    }
-    ctx.strokeStyle = 'rgba(253, 230, 138, 0.055)';
-    ctx.lineWidth = 1;
-    const step = 64;
-    for (let i = 0; i <= 512; i += step) {
-        ctx.beginPath();
-        ctx.moveTo(i, 0);
-        ctx.lineTo(i, 512);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(0, i);
-        ctx.lineTo(512, i);
-        ctx.stroke();
-    }
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(8, 8);
-    texture.anisotropy = maxAnisotropy;
-    return texture;
-}
+/** Cor da emissão na chama, em luz linear (a tela só recebe depois da revelação). */
+const EMISSAO = {
+    Na: [1.0, 0.56, 0.02], K: [0.30, 0.10, 0.62], Ca: [1.0, 0.23, 0.03], Ba: [0.3, 0.95, 0.08],
+    Sr: [1.0, 0.045, 0.075], Cu: [0.03, 0.9, 0.5], Li: [1.0, 0.018, 0.035],
+};
+/** Como cada precipitado se comporta: quanto floculam os grãos, tamanho do grumo e brilho de cristal. */
+const JEITO = [
+    { floco: 0.92, escala: 1.0, grao: 0.0, dens: 15, pinta: 0.55, mistura: 0.4 }, // AgCl: coalhado
+    { floco: 0.35, escala: 1.5, grao: 0.12, dens: 19, pinta: 0.66, mistura: 0.75 }, // CuS + CdS: pó fino e escuro
+    { floco: 1.0, escala: 0.62, grao: 0.0, dens: 13, pinta: 0.5, mistura: 0.42 }, // Fe(OH)3: gelatinoso
+    { floco: 0.22, escala: 1.25, grao: 0.35, dens: 13, pinta: 0.55, mistura: 0.7 }, // BaCO3: leitoso e cristalino
+    { floco: 0.6, escala: 1.5, grao: 1.0, dens: 8, pinta: 0.55, mistura: 0.7 }, // MgNH4PO4: cristais
+];
 function createGraduationTexture(groupNum, maxAnisotropy) {
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 512;
+    canvas.width = 512;
+    canvas.height = 1024;
     const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 256, 512);
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.68)';
-    ctx.lineWidth = 3;
-    const romans = ['I', 'II', 'III', 'IV', 'V'];
-    ctx.font = 'bold 22px "IBM Plex Mono", monospace';
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.95)';
-    ctx.fillText(`G-${romans[groupNum - 1] || 'I'}`, 92, 68);
-    ctx.fillStyle = 'rgba(241, 245, 249, 0.78)';
-    ctx.font = '600 16px "IBM Plex Mono", monospace';
-    const mlMarks = [
-        { y: 140, label: '15mL' },
-        { y: 230, label: '10mL' },
-        { y: 320, label: ' 5mL' },
-        { y: 410, label: ' 2mL' },
-    ];
-    for (let y = 110; y <= 430; y += 18) {
-        const isMajor = mlMarks.some((m) => Math.abs(m.y - y) < 6);
+    ctx.scale(2, 2);
+    ctx.strokeStyle = ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+    ctx.lineWidth = 1.8;
+    ctx.font = '600 19px "IBM Plex Mono", monospace';
+    ctx.fillText(['I', 'II', 'III', 'IV', 'V'][groupNum - 1] || 'I', 107, 72);
+    ctx.font = '500 13px "IBM Plex Mono", monospace';
+    // a escala acompanha o nível real do líquido: 10 mL na superfície
+    const mlMarks = [{ y: 107, label: '15' }, { y: 200, label: '10' }, { y: 293, label: '5' }, { y: 349, label: '2' }];
+    for (let ml = 1; ml <= 17; ml++) {
+        const y = 386 - ml * 18.6;
+        const m = mlMarks.find((k) => Number(k.label) === ml);
         ctx.beginPath();
-        ctx.moveTo(105, y);
-        ctx.lineTo(isMajor ? 152 : 128, y);
+        ctx.moveTo(107, y);
+        ctx.lineTo(m ? 146 : 126, y);
         ctx.stroke();
-    }
-    for (const mark of mlMarks) {
-        ctx.fillText(mark.label, 156, mark.y + 5);
+        if (m) ctx.fillText(`${m.label} mL`, 151, y + 4.5);
     }
     const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = maxAnisotropy;
     return texture;
 }
-function createIonBadgeTexture(symbol, colorHex, roleLabel = 'ÍON') {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 192;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 512, 192);
-    // High-contrast dark optical plaque with crisp border
-    ctx.fillStyle = 'rgba(6, 11, 22, 0.94)';
-    ctx.strokeStyle = colorHex;
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.roundRect(16, 16, 480, 160, 28);
-    ctx.fill();
-    ctx.stroke();
-    // Inner subtle highlight rim
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(24, 24, 464, 144, 22);
-    ctx.stroke();
-    // Shaded 3D-like ion color orb on the left
-    ctx.save();
-    const grad = ctx.createRadialGradient(84, 82, 6, 94, 96, 36);
-    grad.addColorStop(0, '#FFFFFF');
-    grad.addColorStop(0.32, colorHex);
-    grad.addColorStop(1, '#0F172A');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(94, 96, 34, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.restore();
-    // Role eyebrow (CÁTION / ÂNION)
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#7DD3FC';
-    ctx.font = '700 28px "IBM Plex Mono", monospace';
-    ctx.fillText(roleLabel, 152, 62, 316);
-    // Crisp, ultra-bold ion symbol
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 68px "IBM Plex Mono", monospace';
-    ctx.fillText(symbol, 152, 122, 320);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    return tex;
-}
-function createLensHeaderPlaqueTexture(maxAnisotropy) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 640, 128);
-    ctx.fillStyle = 'rgba(6, 12, 24, 0.94)';
-    ctx.strokeStyle = '#38BDF8';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.roundRect(14, 14, 612, 100, 22);
-    ctx.fill();
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#E0F2FE';
-    ctx.font = '800 34px "IBM Plex Mono", monospace';
-    ctx.fillText('LENTE 3D · 10⁷× · ESCALA 0,5 nm', 320, 66, 560);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = maxAnisotropy;
-    return tex;
-}
-function createLensDarkfieldBackdropTexture(maxAnisotropy) {
-    const size = 1024;
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    const cx = size / 2;
-    const cy = size / 2;
-    const radius = size * 0.485;
-    ctx.clearRect(0, 0, size, size);
-    // Clip to circular optical aperture
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.clip();
-    // Deep darkfield microscopy chamber gradient so 3D ions & crystal bonds pop cleanly
-    const bgGrad = ctx.createRadialGradient(cx, cy, 24, cx, cy, radius);
-    bgGrad.addColorStop(0, 'rgba(5, 12, 26, 0.92)');
-    bgGrad.addColorStop(0.68, 'rgba(6, 15, 32, 0.89)');
-    bgGrad.addColorStop(0.92, 'rgba(11, 28, 54, 0.84)');
-    bgGrad.addColorStop(1, 'rgba(56, 189, 248, 0.45)');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, size, size);
-    // Precision optical reticle crosshairs
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.20)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([12, 12]);
-    ctx.beginPath();
-    ctx.moveTo(cx - radius, cy);
-    ctx.lineTo(cx + radius, cy);
-    ctx.moveTo(cx, cy - radius);
-    ctx.lineTo(cx, cy + radius);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // Concentric nanometer scale rings (0.5 nm & 1.0 nm)
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.24)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius * 0.44, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.16)';
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius * 0.78, 0, Math.PI * 2);
-    ctx.stroke();
-    // Perimeter Vernier degree graduation ticks (72 ticks)
-    for (let i = 0; i < 72; i++) {
-        const a = (i / 72) * Math.PI * 2;
-        const isMajor = i % 6 === 0;
-        const r0 = radius - (isMajor ? 28 : 14);
-        const r1 = radius - 4;
-        ctx.strokeStyle = isMajor ? 'rgba(186, 230, 253, 0.55)' : 'rgba(56, 189, 248, 0.25)';
-        ctx.lineWidth = isMajor ? 3 : 1.5;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
-        ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-        ctx.stroke();
-    }
-    // Nanometer scale bar at bottom of reticle
-    const barY = cy + radius * 0.80;
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(cx - 72, barY);
-    ctx.lineTo(cx + 72, barY);
-    ctx.moveTo(cx - 72, barY - 10);
-    ctx.lineTo(cx - 72, barY + 10);
-    ctx.moveTo(cx + 72, barY - 10);
-    ctx.lineTo(cx + 72, barY + 10);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(224, 242, 254, 0.86)';
-    ctx.font = '700 24px "IBM Plex Mono", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText('0,5 nm', cx, barY - 10);
-    // Subtle top-left anti-reflective curved glass sheen
-    const sheenGrad = ctx.createLinearGradient(cx - radius, cy - radius, cx, cy);
-    sheenGrad.addColorStop(0, 'rgba(186, 230, 253, 0.16)');
-    sheenGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.03)');
-    sheenGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = sheenGrad;
-    ctx.beginPath();
-    ctx.arc(cx - radius * 0.22, cy - radius * 0.28, radius * 0.72, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = maxAnisotropy;
-    return tex;
-}
+/** Plaqueta de latão gravada, no lugar do letreiro. */
 function createSmallBenchPlaqueTexture(title, subtitle) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 160;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#0F172A';
+    const g = ctx.createLinearGradient(0, 0, 512, 160);
+    [[0, '#8d6a35'], [0.35, '#d9b777'], [0.6, '#b08a4c'], [1, '#7d5c2c']].forEach(([p, c]) => g.addColorStop(p, c));
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, 512, 160);
-    ctx.strokeStyle = '#38BDF8';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, 504, 152);
+    ctx.globalAlpha = 0.07;
+    for (let i = 0; i < 160; i += 2) {
+        ctx.fillStyle = i % 4 ? '#000' : '#fff';
+        ctx.fillRect(0, i, 512, 1);
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(40, 24, 6, 0.75)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(12, 12, 488, 136);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#F8FAFC';
-    ctx.font = '800 44px "IBM Plex Mono", monospace';
-    ctx.fillText(title, 256, 60, 460);
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '600 30px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(subtitle, 256, 116, 460);
+    ctx.fillStyle = 'rgba(255, 236, 190, 0.5)';
+    ctx.font = '700 44px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText(title, 257, 65.5, 460);
+    ctx.fillStyle = '#23150a';
+    ctx.fillText(title, 256, 64, 460);
+    ctx.font = '600 25px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(subtitle, 256, 114, 460);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
 }
-function createPrecipitateBedTexture(primaryHex, secondaryHex, maxAnisotropy) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = primaryHex;
-    ctx.fillRect(0, 0, 256, 256);
-    // Fine granular crystalline speckles so settled precipitate looks powdery/flocculent, never smooth plastic
-    for (let i = 0; i < 2400; i++) {
-        const x = (i * 53) % 256;
-        const y = ((i * 97) + Math.floor(i / 11) * 19) % 256;
-        const r = 0.8 + (i % 4) * 0.75;
-        if (i % 5 === 0) {
-            ctx.fillStyle = secondaryHex;
-            ctx.globalAlpha = 0.45;
-        }
-        else if (i % 2 === 0) {
-            ctx.fillStyle = '#FFFFFF';
-            ctx.globalAlpha = 0.14;
-        }
-        else {
-            ctx.fillStyle = '#020617';
-            ctx.globalAlpha = 0.16;
-        }
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-    }
-    ctx.globalAlpha = 1.0;
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(3, 2);
-    tex.anisotropy = maxAnisotropy;
-    return tex;
-}
+/** Nome do elemento ao lado da chama: só o texto, com sombra própria. */
 function createFlameElementLabelTexture(elementName, symbol, wavelength, colorHex) {
     const canvas = document.createElement('canvas');
     canvas.width = 640;
     canvas.height = 200;
     const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 640, 200);
-    // Soft radial luminous aura behind text matching flame emission color
-    const grad = ctx.createRadialGradient(320, 96, 12, 320, 96, 250);
-    grad.addColorStop(0, `${colorHex}44`);
-    grad.addColorStop(0.55, `${colorHex}18`);
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 640, 200);
-    ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Primary element name + ion symbol in exact same luminous flame color
-    ctx.shadowColor = colorHex;
-    ctx.shadowBlur = 18;
+    ctx.shadowColor = 'rgba(3, 6, 10, 0.95)';
+    ctx.shadowBlur = 14;
     ctx.fillStyle = colorHex;
-    ctx.font = '800 68px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`${elementName} (${symbol})`, 320, 82, 600);
-    // Wavelength & emission tag underneath
-    ctx.shadowBlur = 10;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.globalAlpha = 0.92;
-    ctx.font = '600 32px "IBM Plex Mono", monospace';
-    ctx.fillText(`λ = ${wavelength}`, 320, 146, 560);
-    ctx.globalAlpha = 1.0;
+    ctx.font = '700 80px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText(`${elementName} (${symbol})`, 26, 70, 600);
+    ctx.fillStyle = '#F4EFE4';
+    ctx.font = '600 38px "IBM Plex Mono", monospace';
+    ctx.fillText(/^[\d~]/.test(wavelength) ? `λ = ${wavelength}` : wavelength, 28, 146, 590);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
     return tex;
 }
 function createContactShadowTexture() {
@@ -366,443 +130,34 @@ function createContactShadowTexture() {
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
 }
-// Custom Organic Volumetric Bunsen Flame GLSL Shader
-function createFlameShaderMaterial(baseColorHex, tipColorHex, opacityScale) {
-    return new THREE.ShaderMaterial({
-        uniforms: {
-            uTime: { value: 0 },
-            uExcitation: { value: 0 },
-            uBaseColor: { value: new THREE.Color(baseColorHex) },
-            uTipColor: { value: new THREE.Color(tipColorHex) },
-            uOpacity: { value: opacityScale },
-        },
-        vertexShader: `
-      uniform float uTime;
-      uniform float uExcitation;
-      varying vec2 vUv;
-      varying vec3 vNormalDir;
-      varying vec3 vViewDir;
-
-      void main() {
-        vUv = uv;
-        vec3 pos = position;
-
-        // Smooth rising laminar + turbulent sway stronger toward flame tip
-        float heightFactor = smoothstep(0.0, 1.0, uv.y);
-        float swayX = sin(uTime * 11.0 - uv.y * 5.2) * 0.048 * heightFactor * (1.0 + uExcitation * 0.7);
-        float swayZ = cos(uTime * 9.5 - uv.y * 4.4) * 0.036 * heightFactor * (1.0 + uExcitation * 0.7);
-        float flutter = sin(uTime * 23.0 + uv.y * 10.0) * 0.014 * heightFactor;
-
-        pos.x += swayX + flutter;
-        pos.z += swayZ;
-
-        vec4 worldPos = modelMatrix * vec4(pos, 1.0);
-        vNormalDir = normalize(mat3(modelMatrix) * normal);
-        vViewDir = normalize(cameraPosition - worldPos.xyz);
-
-        gl_Position = projectionMatrix * viewMatrix * worldPos;
-      }
-    `,
-        fragmentShader: `
-      uniform float uTime;
-      uniform float uExcitation;
-      uniform vec3 uBaseColor;
-      uniform vec3 uTipColor;
-      uniform float uOpacity;
-      varying vec2 vUv;
-      varying vec3 vNormalDir;
-      varying vec3 vViewDir;
-
-      float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-      }
-
-      float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        float a = hash(i);
-        float b = hash(i + vec2(1.0, 0.0));
-        float c = hash(i + vec2(0.0, 1.0));
-        float d = hash(i + vec2(1.0, 1.0));
-        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-      }
-
-      void main() {
-        // Rising turbulent plasma wisps
-        vec2 flowUv = vec2(vUv.x * 3.0, vUv.y * 4.2 - uTime * 3.8);
-        float n = noise(flowUv) * 0.6 + noise(flowUv * 2.1 + vec2(1.7, -uTime * 2.2)) * 0.4;
-
-        // Soft Fresnel rim falloff so flame never has sharp geometric edges
-        float ndotv = abs(dot(normalize(vNormalDir), normalize(vViewDir)));
-        float coreDensity = pow(ndotv, 1.35);
-
-        // Smooth fade at bottom nozzle and flickering wispy tip
-        float bottomFade = smoothstep(0.0, 0.16, vUv.y);
-        float tipFade = 1.0 - smoothstep(0.45, 0.98, vUv.y + (n - 0.5) * 0.25);
-
-        // Color gradient from hot luminous blue/white core to emission spectrum color (Na+ gold / K+ violet)
-        vec3 hotWhite = vec3(1.0, 0.98, 0.94);
-        vec3 col = mix(uBaseColor, uTipColor, smoothstep(0.12, 0.68, vUv.y));
-        col = mix(col, hotWhite, pow(coreDensity, 2.5) * (1.0 - vUv.y * 0.65) * 0.55);
-
-        float alpha = coreDensity * bottomFade * tipFade * (0.72 + n * 0.45) * uOpacity;
-        gl_FragColor = vec4(col * (1.25 + uExcitation * 0.65), clamp(alpha, 0.0, 0.95));
-      }
-    `,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-    });
-}
-// Custom Organic Volumetric Colloidal Turbidity & Stokes Settling Shader
-// Conforms smoothly to the entire interior liquid volume (zero hard geometric cones!)
-function createTurbidityShaderMaterial(primaryHex, secondaryHex) {
-    return new THREE.ShaderMaterial({
-        uniforms: {
-            uTime: { value: 0 },
-            uBloom: { value: 0 }, // 0 -> 1: colloidal cloud cascades down from meniscus after drop impact
-            uClarify: { value: 0 }, // 0 -> 1: sedimentation front sinks downward leaving translucent supernatant
-            uDensity: { value: 0.9 },
-            uPrimaryColor: { value: new THREE.Color(primaryHex) },
-            uSecondaryColor: { value: new THREE.Color(secondaryHex) },
-        },
-        vertexShader: `
-      varying vec2 vUv;
-      varying vec3 vLocalPos;
-      varying vec3 vNormalDir;
-      varying vec3 vViewDir;
-
-      void main() {
-        vUv = uv;
-        vLocalPos = position;
-        vec4 worldPos = modelMatrix * vec4(position, 1.0);
-        vNormalDir = normalize(mat3(modelMatrix) * normal);
-        vViewDir = normalize(cameraPosition - worldPos.xyz);
-        gl_Position = projectionMatrix * viewMatrix * worldPos;
-      }
-    `,
-        fragmentShader: `
-      uniform float uTime;
-      uniform float uBloom;
-      uniform float uClarify;
-      uniform float uDensity;
-      uniform vec3 uPrimaryColor;
-      uniform vec3 uSecondaryColor;
-      varying vec2 vUv;
-      varying vec3 vLocalPos;
-      varying vec3 vNormalDir;
-      varying vec3 vViewDir;
-
-      float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-      }
-
-      float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        float a = hash(i);
-        float b = hash(i + vec2(1.0, 0.0));
-        float c = hash(i + vec2(0.0, 1.0));
-        float d = hash(i + vec2(1.0, 1.0));
-        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-      }
-
-      float fbm(vec2 p) {
-        float v = 0.0;
-        float amp = 0.55;
-        for (int i = 0; i < 3; i++) {
-          v += amp * noise(p);
-          p = p * 2.05 + vec2(1.7, 3.1);
-          amp *= 0.5;
+/** Junta as peças paradas de mesmo material numa malha só: menos chamadas de desenho. */
+class Montador {
+    constructor() { this.pecas = new Map(); }
+    por(mat, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+        const g = (geo.index ? geo.toNonIndexed() : geo.clone());
+        for (const nome of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(nome)) g.deleteAttribute(nome);
+        _dummyObj.position.set(x, y, z);
+        _dummyObj.rotation.set(rx, ry, rz);
+        _dummyObj.scale.set(1, 1, 1);
+        _dummyObj.updateMatrix();
+        g.applyMatrix4(_dummyObj.matrix);
+        if (!this.pecas.has(mat)) this.pecas.set(mat, []);
+        this.pecas.get(mat).push(g);
+        return this;
+    }
+    montar(pai) {
+        for (const [mat, lista] of this.pecas) {
+            const malha = new THREE.Mesh(mergeGeometries(lista), mat);
+            malha.castShadow = malha.receiveShadow = true;
+            pai.add(malha);
+            lista.forEach((g) => g.dispose());
         }
-        return v;
-      }
-
-      void main() {
-        if (uBloom <= 0.002) discard;
-
-        // Normalized height inside the liquid column (0.0 = rounded bottom, 1.0 = meniscus)
-        float h = clamp(vLocalPos.y / 1.88, 0.0, 1.0);
-
-        // Swirling downward-drifting colloidal flocculent plumes
-        float angle = atan(vLocalPos.z, vLocalPos.x);
-        vec2 swirlUv = vec2(angle * 1.45 + uTime * 0.22, h * 3.8 + uTime * 0.34);
-        float n1 = fbm(swirlUv);
-        float n2 = fbm(swirlUv * 1.8 - vec2(uTime * 0.18, -uTime * 0.26));
-        float cloudNoise = mix(n1, n2, 0.45);
-
-        // 1. Top-down diffusion front right after first drop strikes the meniscus
-        float diffusionBottom = mix(1.06, -0.18, uBloom);
-        float diffusedMask = smoothstep(diffusionBottom - 0.22, diffusionBottom + 0.16, h + (cloudNoise - 0.5) * 0.24);
-
-        // 2. Stokes gravitational sedimentation front descending from top to bottom during clarification
-        float settleFront = mix(1.18, 0.20, uClarify);
-        float belowSettleFront = 1.0 - smoothstep(settleFront - 0.26, settleFront + 0.12, h + (cloudNoise - 0.5) * 0.16);
-
-        // Extra compaction density near the sinking front & bottom zone
-        float settlingConcentration = smoothstep(0.65, 0.0, h) * 0.32 * uClarify;
-
-        // Soft volumetric cylindrical depth (thicker in middle, gently softened at glass edges)
-        float ndotv = abs(dot(normalize(vNormalDir), normalize(vViewDir)));
-        float volumeProfile = 0.48 + 0.52 * pow(ndotv, 0.65);
-
-        // Fade out residual haze completely as clarification completes (uClarify -> 1.0) so supernatant is crystal-clear!
-        float upperClear = 1.0 - smoothstep(0.45, 0.94, uClarify);
-        float bottomBand = smoothstep(0.26, 0.04, h) * (1.0 - uClarify * 0.72);
-        float settleFade = clamp(upperClear + bottomBand * 0.45, 0.0, 1.0);
-
-        vec3 col = mix(uPrimaryColor, uSecondaryColor, clamp(cloudNoise * 0.85, 0.0, 1.0));
-        // Subtle top lighting gradient for realistic translucent depth
-        col *= (0.86 + 0.24 * h + 0.12 * cloudNoise);
-
-        float alpha = diffusedMask * belowSettleFront * settleFade * volumeProfile;
-        alpha *= (0.58 + 0.42 * cloudNoise + settlingConcentration) * uDensity * uBloom;
-        alpha = clamp(alpha, 0.0, 0.90);
-
-        if (alpha <= 0.005) discard;
-        gl_FragColor = vec4(col, alpha);
-      }
-    `,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.FrontSide,
-    });
+    }
 }
-// Optical Borosilicate Glass Fresnel & Studio Softbox Specular Highlight Shader
-// Produces realistic transparent glass center with crisp studio rim reflections on both GPU & SwiftShader!
-function createGlassRimShaderMaterial(tintHex, rimIntensity) {
-    return new THREE.ShaderMaterial({
-        uniforms: {
-            uTint: { value: new THREE.Color(tintHex) },
-            uIntensity: { value: rimIntensity },
-        },
-        vertexShader: `
-      varying vec3 vNormalDir;
-      varying vec3 vViewDir;
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        vec4 worldPos = modelMatrix * vec4(position, 1.0);
-        vNormalDir = normalize(mat3(modelMatrix) * normal);
-        vViewDir = normalize(cameraPosition - worldPos.xyz);
-        gl_Position = projectionMatrix * viewMatrix * worldPos;
-      }
-    `,
-        fragmentShader: `
-      uniform vec3 uTint;
-      uniform float uIntensity;
-      varying vec3 vNormalDir;
-      varying vec3 vViewDir;
-      varying vec2 vUv;
-      void main() {
-        vec3 N = normalize(vNormalDir);
-        vec3 V = normalize(vViewDir);
-        float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
-
-        // Strong Schlick-like optical Fresnel rim at grazing angles (crystal clear center!)
-        float fresnel = pow(1.0 - ndotv, 2.8);
-
-        // Two crisp vertical studio softbox specular reflection strips on curved borosilicate wall
-        vec3 L1 = normalize(vec3(0.62, 0.35, 0.70));
-        vec3 L2 = normalize(vec3(-0.68, 0.25, 0.68));
-        vec3 H1 = normalize(L1 + V);
-        vec3 H2 = normalize(L2 + V);
-        float spec1 = pow(max(dot(N, H1), 0.0), 96.0);
-        float spec2 = pow(max(dot(N, H2), 0.0), 64.0) * 0.55;
-
-        vec3 col = uTint * (fresnel * 1.15) + vec3(0.96, 0.99, 1.0) * (spec1 * 1.35 + spec2 * 0.85);
-        float alpha = clamp((fresnel * 0.58 + spec1 * 0.82 + spec2 * 0.45) * uIntensity, 0.0, 0.88);
-        if (alpha < 0.01) discard;
-        gl_FragColor = vec4(col, alpha);
-      }
-    `,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.FrontSide,
-    });
-}
-// Photorealistic Mirror-Glossy Deep Dark-Amber Blown Glass Shader:
-// Combines deep UV-protective dark mahogany-amber optical absorption, authentic glass double-wall
-// TIR (bright Fresnel crystal edge -> pitch-dark refractive glass thickness -> glowing dark amber core),
-// razor-sharp curving studio window/softbox reflections, and crisp shoulder catchlights.
-function createSemiTransparentAmberGlassMaterial(sideMode) {
-    const isFront = sideMode === 'front';
-    return new THREE.ShaderMaterial({
-        uniforms: {
-            uLiquidY: { value: 1.72 },
-            uIsFront: { value: isFront ? 1.0 : 0.0 },
-        },
-        vertexShader: `
-      varying vec3 vNormalDir;
-      varying vec3 vViewDir;
-      varying vec3 vLocalPos;
-      void main() {
-        vLocalPos = position;
-        vec4 worldPos = modelMatrix * vec4(position, 1.0);
-        vNormalDir = normalize(mat3(modelMatrix) * normal);
-        vViewDir = normalize(cameraPosition - worldPos.xyz);
-        gl_Position = projectionMatrix * viewMatrix * worldPos;
-      }
-    `,
-        fragmentShader: `
-      uniform float uLiquidY;
-      uniform float uIsFront;
-      varying vec3 vNormalDir;
-      varying vec3 vViewDir;
-      varying vec3 vLocalPos;
-
-      // High-contrast studio glass reflection environment (sharp-edged softbox windows -> unmistakable glass!)
-      vec3 sampleStudioGlassReflection(vec3 R, float localY, float ndotv) {
-        // Dark neutral studio room backdrop so reflections have razor-sharp mirror contrast
-        float horiz = smoothstep(-0.20, 0.70, R.y);
-        vec3 env = mix(vec3(0.05, 0.055, 0.06), vec3(0.32, 0.34, 0.37), horiz);
-
-        // 1. Razor-sharp primary curving vertical studio window strip on the left side (cylinder -> shoulder -> 48° cone!)
-        float leftWindowX = smoothstep(-0.75, -0.725, R.x) * (1.0 - smoothstep(-0.60, -0.575, R.x));
-        float leftWindowY = smoothstep(-0.32, -0.24, R.y) * (1.0 - smoothstep(0.88, 0.94, R.y));
-        float leftWindowZ = smoothstep(-0.18, 0.12, R.z);
-        // Subtle crisp horizontal mullion split so it reads unmistakably as a real reflected lab/studio window
-        float mullionGap = 1.0 - 0.55 * exp(-pow((R.y - 0.34) / 0.022, 2.0));
-        float leftStrip = leftWindowX * leftWindowY * leftWindowZ * mullionGap;
-
-        // 2. Ultra-thin crisp secondary parallel specular pinstripe just beside the left window
-        float leftPinX = smoothstep(-0.495, -0.480, R.x) * (1.0 - smoothstep(-0.455, -0.440, R.x));
-        float leftPin = leftPinX * leftWindowY * smoothstep(0.25, 0.55, R.z);
-
-        // 3. Razor-sharp slender vertical studio reflector strip on the right flank (heel -> body -> conical neck)
-        float rightWindowX = smoothstep(0.66, 0.682, R.x) * (1.0 - smoothstep(0.775, 0.798, R.x));
-        float rightWindowY = smoothstep(-0.28, -0.20, R.y) * (1.0 - smoothstep(0.86, 0.93, R.y));
-        float rightStrip = rightWindowX * rightWindowY * smoothstep(-0.15, 0.15, R.z);
-
-        // 4. Crisp glossy overhead skylight crescent curving across the 48-degree conical shoulder
-        float coneMask = smoothstep(1.74, 1.83, localY) * (1.0 - smoothstep(2.26, 2.32, localY));
-        float coneLeftSpec  = smoothstep(-0.68, -0.64, R.x) * (1.0 - smoothstep(-0.48, -0.44, R.x)) * smoothstep(0.48, 0.62, R.y) * coneMask;
-        float coneRightSpec = smoothstep(0.50, 0.54, R.x) * (1.0 - smoothstep(0.68, 0.72, R.x)) * smoothstep(0.46, 0.60, R.y) * coneMask;
-
-        env += vec3(0.86, 0.89, 0.94) * (leftStrip * 0.64 + rightStrip * 0.50 + leftPin * 0.36);
-        env += vec3(0.92, 0.94, 0.97) * (coneLeftSpec * 0.52 + coneRightSpec * 0.42);
-
-        // Hairline bright crystal-glass outer Fresnel rim right outside the dark TIR wall
-        float crystalRim = pow(1.0 - ndotv, 6.2) * smoothstep(0.06, 0.18, localY);
-        env += vec3(0.90, 0.93, 0.97) * crystalRim * 0.78;
-
-        return env;
-      }
-
-      // Crisp pure-white direct studio specular catchlights calibrated to exodoShoulderBend normals
-      float sampleStudioCatchlights(vec3 R, float localY) {
-        float spec = 0.0;
-
-        // 1. Signature crisp hollow white studio ring-light "O" on upper-right rounded shoulder right below meniscus
-        vec3 ringCenter = normalize(vec3(0.28, 0.27, 0.92));
-        vec3 ringRight  = normalize(cross(vec3(0.0, 1.0, 0.0), ringCenter));
-        vec3 ringUp     = normalize(cross(ringCenter, ringRight));
-        vec3 dRing      = R - ringCenter;
-        float rx = dot(dRing, ringRight) / 1.85;
-        float ry = dot(dRing, ringUp)    / 0.85;
-        float rDist = length(vec2(rx, ry));
-        float ringMask = smoothstep(1.48, 1.56, localY) * (1.0 - smoothstep(1.70, 1.74, localY)) * smoothstep(0.35, 0.75, R.z);
-        float ringO = exp(-pow((rDist - 0.095) / 0.020, 2.0)) * ringMask;
-        spec += ringO * 1.25;
-
-        // 2. Two crisp tiny white studio ceiling-lamp dashes on upper-left rounded shoulder below meniscus
-        vec3 d1Center = normalize(vec3(-0.18, 0.34, 0.92));
-        vec3 d1Delta  = R - d1Center;
-        float dash1 = exp(-pow((d1Delta.x + d1Delta.y * 0.45) / 0.015, 2.0) - pow(d1Delta.y / 0.060, 2.0)) * smoothstep(0.4, 0.8, R.z) * ringMask;
-
-        vec3 d2Center = normalize(vec3(-0.46, 0.26, 0.85));
-        vec3 d2Delta  = R - d2Center;
-        float dash2 = exp(-pow((d2Delta.x - d2Delta.y * 0.55) / 0.032, 2.0) - pow(d2Delta.y / 0.015, 2.0)) * smoothstep(0.3, 0.8, R.z) * ringMask;
-        spec += (dash1 * 0.92 + dash2 * 0.65);
-
-        // 3. Sharp bright pinpoint glint right below the white shrink-seal cap on the glass neck
-        float neckGlint = exp(-pow((R.x - 0.14) / 0.050, 2.0)) * smoothstep(0.55, 0.92, R.y) * smoothstep(2.12, 2.24, localY) * 1.15;
-        spec += neckGlint;
-
-        // 4. Razor-thin specular gleam along the curved bottom glass heel bevel
-        float heelSpec = exp(-pow((localY - 0.082) / 0.016, 2.0)) * smoothstep(0.42, 0.85, R.z) * smoothstep(-0.75, -0.25, R.x) * 0.48;
-        spec += heelSpec;
-
-        return spec;
-      }
-
-      void main() {
-        vec3 N = normalize(vNormalDir);
-        if (uIsFront < 0.5) N = -N;
-        vec3 V = normalize(vViewDir);
-        float ndotv = clamp(dot(N, V), 0.0, 1.0);
-
-        float aboveLiquid = smoothstep(uLiquidY - 0.016, uLiquidY + 0.022, vLocalPos.y);
-        float meniscusLine = exp(-pow((vLocalPos.y - uLiquidY) / 0.014, 2.0));
-        float meniscusGlint = exp(-pow((vLocalPos.y - (uLiquidY - 0.020)) / 0.014, 2.0)) * pow(ndotv, 1.4);
-
-        // Beer-Lambert optical wall thickness + heavy glossy obsidian-amber bottom heel (y = 0..0.32)
-        float wallThick = pow(1.0 - ndotv, 1.25);
-        float heelPool = 1.0 - smoothstep(0.05, 0.32, vLocalPos.y);
-
-        // Deep, dark UV-protective pharmaceutical/analytical amber glass palette:
-        // Darker, denser liquid-filled interior below meniscus -> sleek smoky hollow cone -> pitch-dark TIR walls!
-        vec3 darkAmberCore  = vec3(0.17, 0.064, 0.004); // Deeper, darker amber liquid-filled interior
-        vec3 darkConeCore   = vec3(0.16, 0.068, 0.009); // Very dark sleek smoky-amber hollow conical shoulder
-        vec3 tirDarkWall    = vec3(0.022, 0.008, 0.001); // Pitch-dark total-internal-reflection thick glass wall
-        vec3 heelObsidian   = vec3(0.007, 0.0025, 0.0005); // Heavy glossy black-amber bottom glass heel
-
-        // Focused cylindrical optical caustic: deep rich glowing amber right through the center axis
-        float causticCore = pow(ndotv, 1.85);
-        vec3 centerCol = mix(darkAmberCore, darkConeCore, aboveLiquid);
-        centerCol *= mix(0.58, 1.15, causticCore);
-
-        // Subtle warm deep-amber backlit glow in the lower exposed glass window (y=0.25..0.52)
-        float lowerWindow = smoothstep(0.20, 0.34, vLocalPos.y) * (1.0 - smoothstep(0.46, 0.56, vLocalPos.y));
-        centerCol += vec3(0.028, 0.009, 0.0005) * lowerWindow * causticCore;
-
-        vec3 bodyCol = mix(centerCol, tirDarkWall, smoothstep(0.04, 0.56, wallThick));
-        bodyCol = mix(bodyCol, heelObsidian, smoothstep(0.03, 0.74, heelPool));
-
-        // Razor-crisp dark refractive meniscus line + crisp bright amber-white meniscus specular glint
-        bodyCol = mix(bodyCol, vec3(0.010, 0.003, 0.0005), meniscusLine * 0.96);
-        bodyCol += vec3(0.24, 0.11, 0.020) * meniscusGlint * 0.54;
-
-        if (uIsFront < 0.5) {
-          // Hollow inner back wall pass: deeper dark-amber interior behind liquid & inside cone
-          float backAlpha = mix(0.48, 0.78, wallThick);
-          gl_FragColor = vec4(bodyCol * 0.76, backAlpha);
-          return;
-        }
-
-        // Physical mirror reflection ray & true dielectric glass Schlick Fresnel (IOR = 1.52)
-        vec3 R = reflect(-V, N);
-        vec3 glassRefl = sampleStudioGlassReflection(R, vLocalPos.y, ndotv);
-        float catchlight = sampleStudioCatchlights(R, vLocalPos.y);
-
-        // True polished glass Fresnel: clear dark-amber middle (0.06), mirror-like specular reflection on curved flanks & grazing rim!
-        float fresnel = 0.06 + 0.82 * pow(1.0 - ndotv, 3.1);
-        float reflPeak = max(glassRefl.r, max(glassRefl.g, glassRefl.b));
-        // Sharp studio window strips reflect visibly even across mid-angles (like real polished glass over dark liquid!)
-        float reflStrength = clamp(fresnel * 0.72 + smoothstep(0.38, 0.88, reflPeak) * 0.54, 0.0, 0.86);
-
-        // Front wall translucency: darker denser liquid body (0.89) vs semi-transparent hollow cone (0.64) -> dense reflective walls (0.98)
-        float baseAlpha = mix(0.89, 0.64, aboveLiquid);
-        float alpha = mix(baseAlpha, 0.98, smoothstep(0.08, 0.72, max(wallThick, heelPool)));
-        alpha = clamp(max(alpha, max(reflStrength * 0.88, clamp(catchlight, 0.0, 1.0) * 0.99)), 0.0, 0.99);
-
-        // Composite razor-sharp dark-mirror glass reflections + pure-white specular catchlights over the deep dark-amber body
-        vec3 finalCol = mix(bodyCol, min(glassRefl, vec3(1.0)), reflStrength);
-        finalCol = mix(finalCol, vec3(1.0, 0.996, 0.990), clamp(catchlight, 0.0, 1.0));
-        finalCol = clamp(finalCol, 0.0, 1.0);
-
-        gl_FragColor = vec4(finalCol, alpha);
-      }
-    `,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.NormalBlending,
-        side: isFront ? THREE.FrontSide : THREE.BackSide,
-    });
+/** Cor da solução → absorção por unidade de caminho (Beer-Lambert), para o diâmetro do tubo mostrar a cor certa. */
+function absorcao(cor, forca, destino) {
+    const k = (v) => (-Math.log(Math.max(v, 0.012)) / 0.79) * forca;
+    return destino.set(k(cor.r), k(cor.g), k(cor.b));
 }
 function smoothstep01(t) {
     const c = Math.max(0, Math.min(1, t));
@@ -897,7 +252,7 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
         })();
         const isMobileDevice = (() => {
             if (typeof window === 'undefined')
-                return false;
+            return false;
             const coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
             const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
             return coarse || mobileUa || (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024);
@@ -905,295 +260,142 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
         const isLowEndMobile = isMobileDevice &&
             ((typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4) ||
                 (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 4));
-        const useKeyShadows = !isSoftwareGl && !isLowEndMobile;
-        const useSecondaryShadows = !isSoftwareGl && !isMobileDevice;
+        const leve = isSoftwareGl || isLowEndMobile;
         const width = container.clientWidth || window.innerWidth;
         const height = container.clientHeight || window.innerHeight;
-        const renderer = new THREE.WebGLRenderer({
-            antialias: !isSoftwareGl && !isLowEndMobile,
-            powerPreference: 'high-performance',
-        });
-        renderer.outputColorSpace = THREE.SRGBColorSpace;
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.18;
-        const dpr = window.devicePixelRatio || 1;
-        renderer.setPixelRatio(isSoftwareGl ? 1 : isMobileDevice ? Math.min(dpr, 1.25) : Math.min(dpr, 2));
+        // a imagem é montada em alvos próprios (ver cena/filme.js); a tela só recebe o resultado
+        const renderer = new THREE.WebGLRenderer({ antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+        renderer.autoClear = false;
+        renderer.setClearColor(0x000000, 1);
+        renderer.toneMapping = THREE.NoToneMapping;
+        const limitePixels = () => Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1 : isMobileDevice ? 1.25 : 1.5);
+        renderer.setPixelRatio(limitePixels());
         renderer.setSize(width, height);
-        renderer.shadowMap.enabled = useKeyShadows;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.shadowMap.enabled = !leve;
+        renderer.shadowMap.type = THREE.PCFShadowMap;
+        renderer.shadowMap.autoUpdate = false;
         renderer.domElement.style.touchAction = 'none';
+        renderer.domElement.style.opacity = '0';
+        renderer.domElement.style.transition = 'opacity 0.9s ease';
         container.innerHTML = '';
         container.appendChild(renderer.domElement);
-        const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
-        // Scene & Studio Environment Map (Subtly Warm Halogen-Tinted Laboratory Backdrop)
+        const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        const filme = new Filme(renderer, { reflexo: !leve, foco: !leve && !isMobileDevice, brilho: !isSoftwareGl, escala: leve ? 1 : Math.min(1.2, 1.8 / limitePixels()) });
+        const ambiente = criarAmbiente(renderer, leve ? 128 : 256);
+        const ruido = criarRuido3D();
+        const comuns = criarComuns(ambiente, ruido);
+        comuns.tFundo.value = filme.fundo.texture;
+        comuns.uPainel.value.set(0, 0.6, BOTTLE_Z - 0.66, 4.9);
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x0d0b09);
-        scene.fog = new THREE.FogExp2(0x0d0b09, 0.023);
-        const pmremGenerator = new THREE.PMREMGenerator(renderer);
-        scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-        pmremGenerator.dispose();
+        scene.environment = ambiente.filtrado;
         // Camera & OrbitControls
-        const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 120);
+        const camera = new THREE.PerspectiveCamera(42, width / height, 0.3, 60);
         camera.position.set(0.78, 4.15, 13.7);
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = !isSoftwareGl;
         controls.dampingFactor = 0.06;
         controls.maxPolarAngle = Math.PI * 0.49;
         controls.minDistance = 2.2;
-        controls.maxDistance = 26;
+        controls.maxDistance = 20;
         controls.target.set(0.78, 2.58, -0.45);
         const onControlStart = () => {
             stateRef.current.userControllingCamera = true;
         };
         controls.addEventListener('start', onControlStart);
-        // Three-Point Studio Lighting + Softboxes (Subtly Warmer / Slightly Yellowish Ambient Light)
-        const hemiLight = new THREE.HemisphereLight(0xfdecc8, 0x1c1813, 0.84);
-        hemiLight.position.set(0, 18, 0);
-        scene.add(hemiLight);
-        const keyLight = new THREE.DirectionalLight(0xfff0d1, 2.38);
-        keyLight.position.set(6, 11, 7.5);
-        keyLight.castShadow = useKeyShadows;
-        const keyShadowSize = isMobileDevice ? 512 : 1024;
-        keyLight.shadow.mapSize.width = keyShadowSize;
-        keyLight.shadow.mapSize.height = keyShadowSize;
-        const d = 9;
-        keyLight.shadow.camera.left = -d;
-        keyLight.shadow.camera.right = d;
-        keyLight.shadow.camera.top = d;
-        keyLight.shadow.camera.bottom = -d;
-        keyLight.shadow.camera.near = 1;
-        keyLight.shadow.camera.far = 28;
-        keyLight.shadow.bias = -0.0005;
-        keyLight.shadow.normalBias = 0.02;
-        scene.add(keyLight);
-        const fillLight = new THREE.DirectionalLight(0xfde6ba, 0.62);
-        fillLight.position.set(-7, 5, 4);
-        scene.add(fillLight);
+        // =========================================================================
+        // LUZ: principal com sombra, recorte atrás, facho que segue a cena e o clarão da chama.
+        // O preenchimento vem do mapa de ambiente (janela, difusor e luminária do estúdio).
+        // =========================================================================
+        const keyLight = new THREE.DirectionalLight(0xfff0d1, 2.4);
+        keyLight.position.copy(LUZ_DIR).multiplyScalar(16);
+        keyLight.castShadow = !leve;
+        keyLight.shadow.mapSize.setScalar(isMobileDevice ? 512 : 1024);
+        Object.assign(keyLight.shadow.camera, { left: -8.5, right: 9.5, top: 8, bottom: -5.5, near: 4, far: 28 });
+        keyLight.shadow.bias = -0.0006;
+        keyLight.shadow.normalBias = 0.025;
+        keyLight.shadow.radius = 3;
         const rimLight = new THREE.DirectionalLight(0xfef3c7, 1.48);
-        rimLight.position.set(0, 6.5, -7.5);
-        scene.add(rimLight);
-        if (!isSoftwareGl) {
-            RectAreaLightUniformsLib.init();
-            const softboxLeft = new THREE.RectAreaLight(0xfffaf0, 2.6, 4.5, 6);
-            softboxLeft.position.set(-6.5, 4.5, 3);
-            softboxLeft.lookAt(0, 2, 0);
-            scene.add(softboxLeft);
-            const softboxRight = new THREE.RectAreaLight(0xfff6e5, 2.8, 4.5, 6);
-            softboxRight.position.set(6.5, 4.5, 3);
-            softboxRight.lookAt(0, 2, 0);
-            scene.add(softboxRight);
-        }
-        const activeTubeLight = new THREE.PointLight(0xfde68a, 2.2, 7.5, 2);
-        activeTubeLight.position.set(-3.6, 2.0, 1.35);
-        scene.add(activeTubeLight);
-        // Dynamic Overhead Theatrical Spotlight that tracks each scene & narration strophe (casts soft shadows on GPU)
+        rimLight.position.set(-3, 6.5, -7.5);
         const stropheSpotTarget = new THREE.Object3D();
         stropheSpotTarget.position.set(TUBE_X_POSITIONS[0], 4.2, BOTTLE_Z);
-        scene.add(stropheSpotTarget);
-        const stropheSpotLight = new THREE.SpotLight(0xfef3c7, 6.2, 22, Math.PI / 5.0, 0.68, 1.4);
+        const stropheSpotLight = new THREE.SpotLight(0xfef3c7, 60, 24, Math.PI / 6.2, 0.85, 1.4);
         stropheSpotLight.position.set(0, 9.8, 3.6);
         stropheSpotLight.target = stropheSpotTarget;
-        stropheSpotLight.castShadow = useSecondaryShadows;
-        stropheSpotLight.shadow.mapSize.width = 1024;
-        stropheSpotLight.shadow.mapSize.height = 1024;
-        stropheSpotLight.shadow.bias = -0.0005;
-        scene.add(stropheSpotLight);
-        const flameLight = new THREE.PointLight(0xf59e0b, 1.6, 10, 2);
-        flameLight.position.set(BUNSEN_X, 2.85, 0.2);
-        scene.add(flameLight);
-        // Real Optical Depth-of-Field Post-Processing (BokehPass) on desktop hardware GPUs (bypassed on Mobile & Software WebGL)
-        let composer = null;
-        let bokehPass = null;
-        if (!isSoftwareGl && !isMobileDevice) {
-            composer = new EffectComposer(renderer);
-            composer.addPass(new RenderPass(scene, camera));
-            bokehPass = new BokehPass(scene, camera, {
-                focus: 13.0,
-                aperture: 0.00022,
-                maxblur: 0.0075,
-            });
-            composer.addPass(bokehPass);
-            composer.addPass(new OutputPass());
-        }
-        // Laboratory Bench & Contact Shadows
-        const benchTexture = createLabBenchTexture(maxAnisotropy);
-        const benchMesh = new THREE.Mesh(new THREE.PlaneGeometry(48, 38), new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            map: benchTexture,
-            roughness: 0.32,
-            metalness: 0.24,
-        }));
-        benchMesh.rotation.x = -Math.PI / 2;
-        benchMesh.receiveShadow = true;
-        scene.add(benchMesh);
+        const flameLight = new THREE.PointLight(0xf59e0b, 1.6, 12, 1.8);
+        flameLight.position.set(BUNSEN_X, 3.1, 0.25);
+        [keyLight, rimLight, stropheSpotLight, flameLight].forEach((l) => {
+            l.layers.enableAll();
+            scene.add(l);
+        });
+        scene.add(stropheSpotTarget);
+        // =========================================================================
+        // PALCO: parede, bancada polida, manchas de luz e sombras de contato
+        // =========================================================================
+        const parede = criarParede(ruido);
+        scene.add(parede);
+        const bancada = criarBancada(ruido);
+        scene.add(bancada.malha);
+        const manchas = criarManchas(TUBE_X_POSITIONS);
+        scene.add(manchas.bancada, manchas.base);
         const shadowTex = createContactShadowTexture();
-        const contactShadowMat = new THREE.MeshBasicMaterial({
-            map: shadowTex,
-            transparent: true,
-            opacity: 0.65,
-            depthWrite: false,
-            polygonOffset: true,
-            polygonOffsetFactor: -1,
-            polygonOffsetUnits: -1,
-        });
-        const rackShadow = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 3.4), contactShadowMat);
-        rackShadow.rotation.x = -Math.PI / 2;
-        rackShadow.position.set(0, 0.015, 0);
-        scene.add(rackShadow);
-        const shelfShadow = new THREE.Mesh(new THREE.PlaneGeometry(11.4, 2.4), contactShadowMat);
-        shelfShadow.rotation.x = -Math.PI / 2;
-        shelfShadow.position.set(0, 0.015, BOTTLE_Z);
-        scene.add(shelfShadow);
-        const bunsenShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), contactShadowMat);
-        bunsenShadow.rotation.x = -Math.PI / 2;
-        bunsenShadow.position.set(BUNSEN_X, 0.015, 0);
-        scene.add(bunsenShadow);
-        // Shared Metallic & Glass Materials
-        const rackDarkMetalMat = new THREE.MeshPhysicalMaterial({
-            color: 0x1e293b,
-            metalness: 0.88,
-            roughness: 0.24,
-            anisotropy: 0.7,
-            clearcoat: 0.3,
-        });
-        const rackBrushedSteelMat = new THREE.MeshPhysicalMaterial({
-            color: 0x94a3b8,
-            metalness: 0.92,
-            roughness: 0.2,
-            anisotropy: 0.85,
-        });
-        const rackBrassMat = new THREE.MeshPhysicalMaterial({
-            color: 0xd97706,
-            metalness: 0.94,
-            roughness: 0.18,
-        });
-        const rubberFootMat = new THREE.MeshStandardMaterial({
-            color: 0x090d16,
-            roughness: 0.85,
-            metalness: 0.05,
-        });
-        // Unified Transparent Borosilicate Clear Glass (transmission: 0 keeps ALL clear & amber glass in Three.js's
-        // single transparent pass so renderOrder is 100% respected on real GPUs — prevents amber bottle glass from
-        // ever drawing on top of the pipette or test tubes!)
-        const glassMat = new THREE.MeshPhysicalMaterial({
-            color: 0xf0f9ff,
-            metalness: 0.04,
-            roughness: 0.02,
-            transmission: 0,
-            transparent: true,
-            opacity: 0.16,
-            ior: 1.52,
-            reflectivity: 1.0,
-            envMapIntensity: 2.5,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.02,
-            depthWrite: false,
-            side: THREE.FrontSide,
-        });
-        // True Semi-Transparent Type-III Amber Glass (2-pass BackSide + FrontSide hollow blown glass)
-        const amberGlassBackMat = createSemiTransparentAmberGlassMaterial('back');
-        const amberGlassFrontMat = createSemiTransparentAmberGlassMaterial('front');
-        // Authentic Dinâmica Química Translucent Milky-White Natural HDPE Plastic Bottle Material
-        const dinamicaWhiteHdpeMat = new THREE.MeshPhysicalMaterial({
-            color: 0xe6ecf0,
-            metalness: 0.01,
-            roughness: 0.40,
-            transparent: true,
-            opacity: 0.92,
-            clearcoat: 0.24,
-            clearcoatRoughness: 0.44,
-            reflectivity: 0.45,
-            envMapIntensity: 1.1,
-        });
-        // Authentic Dinâmica Química Opaque Matte-Black UV-Block HDPE Plastic Bottle Material
-        const dinamicaBlackHdpeMat = new THREE.MeshPhysicalMaterial({
-            color: 0x1a1c20,
-            metalness: 0.04,
-            roughness: 0.46,
-            clearcoat: 0.22,
-            clearcoatRoughness: 0.48,
-            reflectivity: 0.50,
-            envMapIntensity: 1.15,
-        });
-        // Optical studio specular shaders for clear test tubes and HDPE bottles
-        const clearGlassRimMat = createGlassRimShaderMaterial('#FEF3C7', 0.90);
-        const whiteHdpeRimMat = createGlassRimShaderMaterial('#F8FAFC', 0.22);
-        const blackHdpeRimMat = createGlassRimShaderMaterial('#94A3B8', 0.20);
+        const contactShadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+        const sombraDeContato = (w, h, x, z, pai = scene, y = 0.004) => {
+            const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), contactShadowMat);
+            s.rotation.x = -Math.PI / 2;
+            s.position.set(x, y, z);
+            s.layers.set(CAMADA.OPACO_SEM_REFLEXO);
+            pai.add(s);
+        };
+        sombraDeContato(11.8, 3.5, 0, 0);
+        sombraDeContato(11.6, 2.6, 0, BOTTLE_Z);
+        sombraDeContato(2.5, 2.5, BUNSEN_X, 0);
         // =========================================================================
-        // 1. ELEVATED WROUGHT-IRON MINI REAGENT SHELF ("MINI ESTANTE DE FERRO")
-        //    Same X & Z behind the rack, elevated above the test tubes (y = 3.48)
+        // MATERIAIS
         // =========================================================================
-        const reagentShelfGroup = new THREE.Group();
-        scene.add(reagentShelfGroup);
-        const wroughtIronMat = new THREE.MeshPhysicalMaterial({
-            color: 0x161c26,
-            metalness: 0.86,
-            roughness: 0.42,
-            clearcoat: 0.15,
-        });
-        // Main top iron shelf plate at y = SHELF_TOP_Y (expanded slightly to cradle larger GL45 reagent bottles)
-        const shelfDeck = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.14, 1.68), wroughtIronMat);
-        shelfDeck.position.set(0, SHELF_TOP_Y - 0.07, BOTTLE_Z);
-        shelfDeck.castShadow = !isSoftwareGl;
-        shelfDeck.receiveShadow = true;
-        reagentShelfGroup.add(shelfDeck);
-        // Subtle brass edge strip along front lip of iron shelf
-        const shelfTrim = new THREE.Mesh(new THREE.BoxGeometry(10.54, 0.04, 0.05), rackBrassMat);
-        shelfTrim.position.set(0, SHELF_TOP_Y - 0.02, BOTTLE_Z + 0.84);
-        reagentShelfGroup.add(shelfTrim);
-        // 4 Vertical Tubular Iron Legs + Grounded Flanged Feet (y = 0 -> SHELF_TOP_Y)
-        const ironLegGeo = new THREE.CylinderGeometry(0.085, 0.095, SHELF_TOP_Y - 0.1, 18);
-        const ironFootGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.08, 18);
-        const ironCollarGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.1, 16);
+        const latao = new THREE.MeshStandardMaterial({ color: 0xd9ab5c, metalness: 1, roughness: 0.24 });
+        const aco = new THREE.MeshStandardMaterial({ color: 0xc9ccce, metalness: 1, roughness: 0.29 });
+        const ferro = new THREE.MeshStandardMaterial({ color: 0x1b1d1e, metalness: 0.75, roughness: 0.46 });
+        const borracha = new THREE.MeshStandardMaterial({ color: 0x0c0d0e, roughness: 0.8, metalness: 0 });
+        const ceramica = new THREE.MeshStandardMaterial({ color: 0x16191a, roughness: 0.28, metalness: 0 });
+        const madeira = criarMadeira(ruido);
+        const vidroFino = criarVidroFino(comuns);
+        const vidroAmbar = criarVidroAmbar(comuns);
+        const plasticoBranco = new THREE.MeshStandardMaterial({ color: 0xdfe3e2, roughness: 0.42, metalness: 0 });
+        const plasticoPreto = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.42, metalness: 0 });
+        const cil = (a, b, h, n = 24) => new THREE.CylinderGeometry(a, b, h, n);
+        const caixa = (w, h, d, r = 0.02) => new RoundedBoxGeometry(w, h, d, 3, r);
+        const vidrar = (malha, ordem) => {
+            malha.layers.set(CAMADA.VIDRO);
+            malha.renderOrder = ordem;
+            return malha;
+        };
+        // =========================================================================
+        // 1. ESTANTE DE FERRO DOS REAGENTES
+        // =========================================================================
+        const fixo = new Montador();
+        fixo.por(ferro, caixa(10.5, 0.14, 1.68, 0.035), 0, SHELF_TOP_Y - 0.07, BOTTLE_Z);
+        fixo.por(latao, caixa(10.52, 0.03, 0.03, 0.01), 0, SHELF_TOP_Y - 0.035, BOTTLE_Z + 0.84);
         [-4.95, 4.95].forEach((lx) => {
             [-0.66, 0.66].forEach((lzOff) => {
                 const lz = BOTTLE_Z + lzOff;
-                const leg = new THREE.Mesh(ironLegGeo, wroughtIronMat);
-                leg.position.set(lx, (SHELF_TOP_Y - 0.1) / 2 + 0.04, lz);
-                leg.castShadow = !isSoftwareGl;
-                reagentShelfGroup.add(leg);
-                const foot = new THREE.Mesh(ironFootGeo, wroughtIronMat);
-                foot.position.set(lx, 0.04, lz);
-                reagentShelfGroup.add(foot);
-                const topCollar = new THREE.Mesh(ironCollarGeo, rackBrassMat);
-                topCollar.position.set(lx, SHELF_TOP_Y - 0.16, lz);
-                reagentShelfGroup.add(topCollar);
+                fixo.por(ferro, cil(0.062, 0.07, SHELF_TOP_Y - 0.1, 20), lx, (SHELF_TOP_Y - 0.1) / 2 + 0.04, lz);
+                fixo.por(ferro, cil(0.13, 0.18, 0.08), lx, 0.04, lz);
+                fixo.por(latao, cil(0.09, 0.09, 0.07), lx, SHELF_TOP_Y - 0.18, lz);
             });
-            // Side structural iron crossbars
-            const sideBarMid = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 1.34), wroughtIronMat);
-            sideBarMid.position.set(lx, 1.75, BOTTLE_Z);
-            reagentShelfGroup.add(sideBarMid);
-            const sideBarLow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 1.34), wroughtIronMat);
-            sideBarLow.position.set(lx, 0.45, BOTTLE_Z);
-            reagentShelfGroup.add(sideBarLow);
-        });
-        // Rear horizontal iron stabilizer beams
-        [0.55, 1.95, 3.15].forEach((by) => {
-            const rearBeam = new THREE.Mesh(new THREE.BoxGeometry(9.9, 0.08, 0.08), wroughtIronMat);
-            rearBeam.position.set(0, by, BOTTLE_Z - 0.66);
-            reagentShelfGroup.add(rearBeam);
-        });
-        // Low decorative back & side guardrails on top of the iron shelf (leaves front 100% open for reading bottle labels!)
-        const backGuard = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 9.9, 12), wroughtIronMat);
-        backGuard.rotation.z = Math.PI / 2;
-        backGuard.position.set(0, SHELF_TOP_Y + 0.28, BOTTLE_Z - 0.76);
-        reagentShelfGroup.add(backGuard);
-        [-4.95, 4.95].forEach((gx) => {
-            const sideGuard = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.48, 12), wroughtIronMat);
-            sideGuard.rotation.x = Math.PI / 2;
-            sideGuard.position.set(gx, SHELF_TOP_Y + 0.28, BOTTLE_Z);
-            reagentShelfGroup.add(sideGuard);
-            [-0.72, 0.72].forEach((pzOff) => {
-                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.3, 12), wroughtIronMat);
-                post.position.set(gx, SHELF_TOP_Y + 0.15, BOTTLE_Z + pzOff);
-                reagentShelfGroup.add(post);
+            fixo.por(ferro, caixa(0.05, 0.05, 1.34), lx, 1.75, BOTTLE_Z);
+            fixo.por(ferro, caixa(0.05, 0.05, 1.34), lx, 0.45, BOTTLE_Z);
+            fixo.por(latao, cil(0.02, 0.02, 1.48, 12), lx, SHELF_TOP_Y + 0.28, BOTTLE_Z, Math.PI / 2);
+            [-0.72, 0.72].forEach((pz) => {
+                fixo.por(latao, cil(0.024, 0.024, 0.3, 12), lx, SHELF_TOP_Y + 0.15, BOTTLE_Z + pz);
+                fixo.por(latao, new THREE.SphereGeometry(0.042, 16, 12), lx, SHELF_TOP_Y + 0.31, BOTTLE_Z + pz);
             });
         });
-        // Low front brass lip rail (only 0.12 high so big thick labels remain 100% unobstructed)
-        const frontGuardRail = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 9.9, 12), rackBrassMat);
-        frontGuardRail.rotation.z = Math.PI / 2;
-        frontGuardRail.position.set(0, SHELF_TOP_Y + 0.12, BOTTLE_Z + 0.76);
-        reagentShelfGroup.add(frontGuardRail);
+        [0.48, 3.22].forEach((by) => fixo.por(ferro, caixa(9.9, 0.06, 0.06), 0, by, BOTTLE_Z - 0.66));
+        const painel = criarPainel(9.8, 2.68);
+        painel.position.set(0, 1.85, BOTTLE_Z - 0.66);
+        scene.add(painel);
+        fixo.por(latao, cil(0.02, 0.02, 9.9, 12), 0, SHELF_TOP_Y + 0.28, BOTTLE_Z - 0.76, 0, 0, Math.PI / 2);
+        fixo.por(latao, cil(0.016, 0.016, 9.9, 12), 0, SHELF_TOP_Y + 0.12, BOTTLE_Z + 0.76, 0, 0, Math.PI / 2);
         // Exact 1000 mL Êxodo Científica Tall Conical Winchester Amber Glass Bottle LatheGeometry (matching image_587a7661.png!)
         const exodoHeelCurve = new THREE.SplineCurve([
             new THREE.Vector2(0.48, 0.0),
@@ -1243,12 +445,6 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
         ];
         const dinamicaHdpeGeo = new THREE.LatheGeometry(dinamicaHdpePoints, 42);
         dinamicaHdpeGeo.computeVertexNormals();
-        const bottleBaseFloorGeo = new THREE.CircleGeometry(0.515, 32);
-        const bottleBaseRingGeo = new THREE.TorusGeometry(0.535, 0.036, 12, 36);
-        const bottleLiquidGeo = new THREE.CylinderGeometry(0.542, 0.542, 1.56, 32);
-        const bottleMeniscusGeo = new THREE.CircleGeometry(0.542, 32);
-        const heelBeadGeo = new THREE.SphereGeometry(0.018, 8, 8);
-        const hdpeInnerPowderGeo = new THREE.CylinderGeometry(0.59, 0.59, 1.56, 28);
         // Êxodo tall 2-tier white-and-navy tamper-evident shrink-seal cap (LatheGeometry with horizontal cap/skirt waist groove!)
         const exodoCapSealTex = createExodoCapSealTexture(maxAnisotropy);
         const exodoCapSideMat = new THREE.MeshStandardMaterial({
@@ -1289,59 +485,12 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
         // Exact vertical span y=0.44..1.40 (height 0.96, radius 0.586) matching image_587a7661.png!
         const exodoLabelWrapGeo = new THREE.CylinderGeometry(0.586, 0.586, 0.96, 48, 1, true, -Math.PI / 2, Math.PI * 2);
         const dinamicaLabelWrapGeo = new THREE.CylinderGeometry(0.654, 0.654, 1.14, 48, 1, true, -Math.PI / 2, Math.PI * 2);
-        const amberBaseFloorMat = new THREE.MeshStandardMaterial({
-            color: 0x1a0d03,
-            roughness: 0.14,
-            metalness: 0.0,
-            transparent: true,
-            opacity: 0.72,
-            depthWrite: false,
-        });
-        const amberDarkBaseRingMat = new THREE.MeshStandardMaterial({
-            color: 0x0b0602,
-            roughness: 0.12,
-            metalness: 0.0,
-            transparent: true,
-            opacity: 0.92,
-            depthWrite: false,
-        });
-        const amberMeniscusDiscMat = new THREE.MeshStandardMaterial({
-            color: 0x0e0601,
-            roughness: 0.06,
-            metalness: 0.04,
-            transparent: true,
-            opacity: 0.78,
-            depthWrite: false,
-        });
-        const amberMeniscusRingMat = new THREE.MeshStandardMaterial({
-            color: 0x090401,
-            roughness: 0.06,
-            metalness: 0.02,
-            transparent: true,
-            opacity: 0.94,
-            depthWrite: false,
-        });
-        const amberMeniscusRingGeo = new THREE.TorusGeometry(0.542, 0.011, 10, 40);
-        const whiteSaltFillMat = new THREE.MeshStandardMaterial({
-            color: 0xf8fafc,
-            roughness: 0.85,
-            metalness: 0.0,
-        });
         const bottleRigs = [];
         const interactableProxies = [];
-        // Pre-generate crisp high-DPI 2048x768 wrap-around Brazilian supplier label textures for all 10 Poem-mode reagents
+        // Os rótulos dos 10 reagentes do poema nascem quando são pedidos (e adiantados nas folgas).
         const poemBottleLabelTextures = {};
-        Object.keys(POEM_REAGENT_SPECS).forEach((rId) => {
-            const sheet = getDatasheetForPoemReagent(rId);
-            poemBottleLabelTextures[rId] = createSupplierBottleLabelTexture(sheet, maxAnisotropy);
-        });
-        const DEFAULT_POEM_SLOT_BOTTLES = [
-            'HCl',
-            'H2S',
-            'NH4_2S',
-            'NH4_2CO3',
-            'H2PtCl6',
-        ];
+        const rotuloDoPoema = (rId) => (poemBottleLabelTextures[rId] ??= createSupplierBottleLabelTexture(getDatasheetForPoemReagent(rId), maxAnisotropy));
+        const DEFAULT_POEM_SLOT_BOTTLES = ['HCl', 'H2S', 'NH4_2S', 'NH4_2CO3', 'H2PtCl6'];
         CATION_MARCH_STAGES.forEach((stage, idx) => {
             const bx = TUBE_X_POSITIONS[idx];
             const freeSheet = getDatasheetForFreeStage(idx);
@@ -1351,90 +500,21 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             const bGroup = new THREE.Group();
             bGroup.position.set(bx, SHELF_TOP_Y, BOTTLE_Z);
             scene.add(bGroup);
-            // Semi-transparent darker deep mahogany-amber internal liquid (y=0.14..1.72)
-            const bLiqMat = new THREE.MeshStandardMaterial({
-                color: new THREE.Color(isExodoGlass ? '#140701' : '#F8FAFC'),
-                roughness: isExodoGlass ? 0.04 : 0.85,
-                metalness: 0.0,
-                transparent: isExodoGlass,
-                opacity: isExodoGlass ? 0.72 : 1.0,
-                depthWrite: !isExodoGlass,
-            });
-            const bLiqMesh = new THREE.Mesh(isExodoGlass ? bottleLiquidGeo : hdpeInnerPowderGeo, isExodoGlass ? bLiqMat : whiteSaltFillMat);
-            bLiqMesh.position.y = isExodoGlass ? 0.94 : 0.82;
-            bLiqMesh.visible = isExodoGlass || isWhiteHdpe;
-            bLiqMesh.renderOrder = 3;
-            bGroup.add(bLiqMesh);
+            const corpo = new THREE.Mesh(isExodoGlass ? exodoBottleGeo : dinamicaHdpeGeo, isExodoGlass ? vidroAmbar : isWhiteHdpe ? plasticoBranco : plasticoPreto);
+            corpo.castShadow = true;
             if (isExodoGlass) {
-                // 1. Hollow inner back-wall pass of the conical Winchester amber bottle
-                const bBackGlassMesh = new THREE.Mesh(exodoBottleGeo, amberGlassBackMat);
-                bBackGlassMesh.renderOrder = 2;
-                bGroup.add(bBackGlassMesh);
-                // 2. Heavy dark pooled espresso-amber glass heel + molded base knurling dimples (like image_587a7661.png!)
-                const baseFloorMesh = new THREE.Mesh(bottleBaseFloorGeo, amberBaseFloorMat);
-                baseFloorMesh.rotation.x = -Math.PI / 2;
-                baseFloorMesh.position.y = 0.04;
-                baseFloorMesh.renderOrder = 3;
-                bGroup.add(baseFloorMesh);
-                const baseRingMesh = new THREE.Mesh(bottleBaseRingGeo, amberDarkBaseRingMat);
-                baseRingMesh.rotation.x = Math.PI / 2;
-                baseRingMesh.position.y = 0.055;
-                baseRingMesh.renderOrder = 4;
-                bGroup.add(baseRingMesh);
-                for (let d = 0; d < 26; d++) {
-                    const ang = (d / 26) * Math.PI * 2;
-                    const bead = new THREE.Mesh(heelBeadGeo, amberDarkBaseRingMat);
-                    bead.position.set(Math.cos(ang) * 0.562, 0.075, Math.sin(ang) * 0.562);
-                    bead.renderOrder = 4;
-                    bGroup.add(bead);
-                }
-                // 3. Crisp dark refractive liquid meniscus sitting high right at the shoulder curve (y=1.72, like image_587a7661.png!)
-                const bMeniscus = new THREE.Mesh(bottleMeniscusGeo, amberMeniscusDiscMat);
-                bMeniscus.rotation.x = -Math.PI / 2;
-                bMeniscus.position.y = 1.72;
-                bMeniscus.renderOrder = 4;
-                bGroup.add(bMeniscus);
-                const bMeniscusRim = new THREE.Mesh(amberMeniscusRingGeo, amberMeniscusRingMat);
-                bMeniscusRim.rotation.x = Math.PI / 2;
-                bMeniscusRim.position.y = 1.72;
-                bMeniscusRim.renderOrder = 4;
-                bGroup.add(bMeniscusRim);
-                // 4. Outer front-wall pass of the conical Winchester amber bottle (golden-cognac glass + studio edge highlights)
-                const bFrontGlassMesh = new THREE.Mesh(exodoBottleGeo, amberGlassFrontMat);
-                bFrontGlassMesh.renderOrder = 5;
-                bGroup.add(bFrontGlassMesh);
+                vidrar(corpo, 1);
+                ligarCamera(corpo, comuns, filme.camEspelho);
             }
             else {
-                // Milky-White or Matte-Black Wide-Mouth HDPE Plastic Bottle (Dinâmica Química Contemporânea)
-                const bodyMat = isWhiteHdpe ? dinamicaWhiteHdpeMat : dinamicaBlackHdpeMat;
-                const rimMat = isWhiteHdpe ? whiteHdpeRimMat : blackHdpeRimMat;
-                const bBodyMesh = new THREE.Mesh(dinamicaHdpeGeo, bodyMat);
-                bBodyMesh.castShadow = !isSoftwareGl;
-                bBodyMesh.receiveShadow = true;
-                bBodyMesh.renderOrder = 5;
-                bGroup.add(bBodyMesh);
-                const bRimMesh = new THREE.Mesh(dinamicaHdpeGeo, rimMat);
-                bRimMesh.scale.setScalar(1.003);
-                bRimMesh.renderOrder = 6;
-                bGroup.add(bRimMesh);
+                corpo.receiveShadow = true;
             }
-            // Flush 360-degree Wrap-Around Brazilian Analytical Label (Front + Back Technical Datasheet, ZERO graduations!)
+            bGroup.add(corpo);
             const labelTex = createSupplierBottleLabelTexture(freeSheet, maxAnisotropy);
-            const labelMat = new THREE.MeshStandardMaterial({
-                color: new THREE.Color(0xdcdde0),
-                map: labelTex,
-                emissive: new THREE.Color(0xffffff),
-                emissiveMap: labelTex,
-                emissiveIntensity: 0.08,
-                roughness: 0.88,
-                metalness: 0.0,
-                polygonOffset: true,
-                polygonOffsetFactor: -1,
-                polygonOffsetUnits: -1,
-            });
+            const labelMat = new THREE.MeshStandardMaterial({ color: 0xc9c7c0, map: labelTex, roughness: 0.7, metalness: 0 });
             const labelMesh = new THREE.Mesh(isExodoGlass ? exodoLabelWrapGeo : dinamicaLabelWrapGeo, labelMat);
             labelMesh.position.y = isExodoGlass ? 0.92 : 1.04;
-            labelMesh.renderOrder = 8;
+            labelMesh.receiveShadow = true;
             bGroup.add(labelMesh);
             // Authentic Cap Group: Tall 2-Tier Molded White/Navy Êxodo Tamper-Seal Cap (renderOrder=9) OR Dinâmica Cap
             const capGroup = new THREE.Group();
@@ -1482,750 +562,345 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             bottleProxy.userData = { stageId: stage.id };
             bGroup.add(bottleProxy);
             interactableProxies.push(bottleProxy);
-            bottleRigs.push({
-                group: bGroup,
-                capGroup,
-                liquidMesh: bLiqMesh,
-                labelMat,
-                defaultLabelTex: labelTex,
-                baseX: bx,
-            });
+            capGroup.traverse((o) => { o.castShadow = true; });
+            bottleRigs.push({ group: bGroup, capGroup, labelMat, defaultLabelTex: labelTex, baseX: bx });
         });
         // =========================================================================
-        // 2. COMPOSITE ANALYTICAL TEST TUBE RACK
+        // 2. SUPORTE DOS TUBOS: nogueira encerada, latão e aço
         // =========================================================================
-        const rackGroup = new THREE.Group();
-        scene.add(rackGroup);
-        const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.22, 2.1), rackDarkMetalMat);
-        basePlinth.position.set(0, 0.16, 0);
-        basePlinth.castShadow = !isSoftwareGl;
-        basePlinth.receiveShadow = true;
-        rackGroup.add(basePlinth);
-        const footGeo = new THREE.CylinderGeometry(0.22, 0.26, 0.08, 20);
-        [-4.5, 4.5].forEach((fx) => {
-            [-0.8, 0.8].forEach((fz) => {
-                const foot = new THREE.Mesh(footGeo, rubberFootMat);
-                foot.position.set(fx, 0.04, fz);
-                rackGroup.add(foot);
-            });
-        });
-        const pillarGeo = new THREE.CylinderGeometry(0.14, 0.14, 2.85, 24);
-        const collarGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.16, 24);
+        fixo.por(madeira, caixa(9.8, 0.22, 2.1, 0.045), 0, 0.16, 0);
+        fixo.por(latao, caixa(9.5, 0.018, 0.016, 0.006), 0, 0.16, 1.046);
+        [-4.5, 4.5].forEach((fx) => [-0.8, 0.8].forEach((fz) => fixo.por(borracha, cil(0.2, 0.23, 0.08, 20), fx, 0.03, fz)));
         [-4.4, 4.4].forEach((px) => {
             [-0.55, 0.55].forEach((pz) => {
-                const pillar = new THREE.Mesh(pillarGeo, rackBrushedSteelMat);
-                pillar.position.set(px, 1.65, pz);
-                pillar.castShadow = !isSoftwareGl;
-                rackGroup.add(pillar);
-                const bottomCollar = new THREE.Mesh(collarGeo, rackBrassMat);
-                bottomCollar.position.set(px, 0.34, pz);
-                rackGroup.add(bottomCollar);
-                const topCollar = new THREE.Mesh(collarGeo, rackBrassMat);
-                topCollar.position.set(px, 2.95, pz);
-                rackGroup.add(topCollar);
+                fixo.por(aco, cil(0.085, 0.085, 2.85), px, 1.65, pz);
+                [[0.31, 0.15, 0.08], [1.25, 0.125, 0.07], [1.45, 0.125, 0.07], [2.74, 0.125, 0.07], [2.96, 0.125, 0.07]].forEach(([y, r, h]) => fixo.por(latao, cil(r, r, h), px, y, pz));
+                fixo.por(latao, new THREE.SphereGeometry(0.105, 24, 16), px, 3.09, pz);
             });
         });
-        const deckMat = new THREE.MeshPhysicalMaterial({
-            color: 0x0f172a,
-            metalness: 0.82,
-            roughness: 0.28,
-            clearcoat: 0.4,
-        });
-        // Real perforated rack decks with 5 physical circular holes cut cleanly around each test tube
-        // so looking down from above NEVER shows rack geometry slicing through the inside of any tube!
-        const lowerDeckGeo = createPerforatedRackDeckGeometry(9.4, 1.6, 0.12, TUBE_X_POSITIONS, 0.485);
-        const lowerDeck = new THREE.Mesh(lowerDeckGeo, deckMat);
-        lowerDeck.position.set(0, 1.35, 0);
-        lowerDeck.castShadow = !isSoftwareGl;
-        lowerDeck.receiveShadow = true;
-        rackGroup.add(lowerDeck);
-        const upperDeckGeo = createPerforatedRackDeckGeometry(9.4, 1.6, 0.14, TUBE_X_POSITIONS, 0.485);
-        const upperDeck = new THREE.Mesh(upperDeckGeo, deckMat);
-        upperDeck.position.set(0, 2.85, 0);
-        upperDeck.castShadow = !isSoftwareGl;
-        upperDeck.receiveShadow = true;
-        rackGroup.add(upperDeck);
-        const guideRingGeo = new THREE.TorusGeometry(0.49, 0.045, 16, 36);
-        const wellPadGeo = new THREE.CylinderGeometry(0.48, 0.52, 0.08, 28);
-        const activeRingMat = new THREE.MeshStandardMaterial({
-            color: 0x38bdf8,
-            emissive: 0x0284c7,
-            emissiveIntensity: 0.9,
-            roughness: 0.2,
-            metalness: 0.6,
-        });
+        fixo.por(madeira, createPerforatedRackDeckGeometry(9.4, 1.6, 0.11, TUBE_X_POSITIONS, 0.485), 0, 1.35, 0);
+        fixo.por(madeira, createPerforatedRackDeckGeometry(9.4, 1.6, 0.13, TUBE_X_POSITIONS, 0.485), 0, 2.85, 0);
+        const guideRingGeo = new THREE.TorusGeometry(0.487, 0.022, 14, 56);
         const tubeSelectorRings = [];
         TUBE_X_POSITIONS.forEach((tx) => {
-            const upperRing = new THREE.Mesh(guideRingGeo, rackBrassMat);
-            upperRing.rotation.x = Math.PI / 2;
-            upperRing.position.set(tx, 2.93, 0);
-            rackGroup.add(upperRing);
-            const lowerRing = new THREE.Mesh(guideRingGeo, rackBrassMat);
-            lowerRing.rotation.x = Math.PI / 2;
-            lowerRing.position.set(tx, 1.42, 0);
-            rackGroup.add(lowerRing);
-            const wellPad = new THREE.Mesh(wellPadGeo, rubberFootMat);
-            wellPad.position.set(tx, 0.3, 0);
-            rackGroup.add(wellPad);
-            const selectorRing = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.035, 14, 36), activeRingMat.clone());
+            fixo.por(latao, guideRingGeo, tx, 2.932, 0, Math.PI / 2);
+            fixo.por(latao, guideRingGeo, tx, 1.422, 0, Math.PI / 2);
+            fixo.por(borracha, cil(0.40, 0.46, 0.07, 40), tx, 0.30, 0);
+            fixo.por(latao, new THREE.TorusGeometry(0.47, 0.014, 10, 56), tx, 0.275, 0, Math.PI / 2);
+            // filete de luz embutido na madeira: marca o tubo em uso
+            const selectorRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.011, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffc46b }));
             selectorRing.rotation.x = Math.PI / 2;
-            selectorRing.position.set(tx, 0.31, 0);
-            rackGroup.add(selectorRing);
+            selectorRing.position.set(tx, 0.274, 0);
+            scene.add(selectorRing);
             tubeSelectorRings.push(selectorRing);
         });
         // =========================================================================
-        // 3. FIVE BOROSILICATE GLASS TEST TUBES (CLARIFYING LIQUID + SETTLING BED)
+        // 3. CINCO TUBOS DE ENSAIO
         // =========================================================================
-        const glassPoints = [];
-        const tubeRadius = 0.44;
-        const tubeWallHeight = 2.9;
-        for (let i = 0; i <= 12; i++) {
-            const angle = (i / 12) * (Math.PI / 2);
-            glassPoints.push(new THREE.Vector2(Math.sin(angle) * tubeRadius, (1 - Math.cos(angle)) * tubeRadius));
-        }
-        glassPoints.push(new THREE.Vector2(tubeRadius, tubeWallHeight));
-        glassPoints.push(new THREE.Vector2(tubeRadius + 0.055, tubeWallHeight + 0.08));
-        const outerGlassGeo = new THREE.LatheGeometry(glassPoints, 36);
-        outerGlassGeo.computeVertexNormals();
         const liqRadius = 0.395;
-        const liqPoints = [];
-        for (let i = 0; i <= 10; i++) {
-            const angle = (i / 10) * (Math.PI / 2);
-            liqPoints.push(new THREE.Vector2(Math.sin(angle) * liqRadius, (1 - Math.cos(angle)) * liqRadius));
-        }
-        liqPoints.push(new THREE.Vector2(liqRadius, 1.88));
-        const liquidGeo = new THREE.LatheGeometry(liqPoints, 32);
-        // Conforming inner liquid volume for the organic volumetric colloidal turbidity shader (ZERO hard cones!)
-        const turbRadius = liqRadius * 0.965;
-        const turbPoints = [];
-        for (let i = 0; i <= 10; i++) {
-            const angle = (i / 10) * (Math.PI / 2);
-            turbPoints.push(new THREE.Vector2(Math.sin(angle) * turbRadius, (1 - Math.cos(angle)) * turbRadius));
-        }
-        turbPoints.push(new THREE.Vector2(turbRadius, 1.85));
-        const turbidityGeo = new THREE.LatheGeometry(turbPoints, 32);
-        turbidityGeo.computeVertexNormals();
-        // Realistic level-topped granular sediment bed conforming tightly to the curved bottom of the test tube
-        // (replaces the awkward pointed cone/dome!)
-        const bedRadius = liqRadius * 0.955;
-        const sedimentBedPoints = [];
-        for (let i = 0; i <= 12; i++) {
-            const angle = (i / 12) * (Math.PI / 2);
-            sedimentBedPoints.push(new THREE.Vector2(Math.sin(angle) * bedRadius, (1 - Math.cos(angle)) * bedRadius));
-        }
-        // Gentle flat-settled horizontal sediment layer with subtle concave capillary edge
-        sedimentBedPoints.push(new THREE.Vector2(bedRadius, 0.46));
-        sedimentBedPoints.push(new THREE.Vector2(bedRadius * 0.78, 0.435));
-        sedimentBedPoints.push(new THREE.Vector2(bedRadius * 0.35, 0.445));
-        sedimentBedPoints.push(new THREE.Vector2(0, 0.44));
-        const sedimentBedGeo = new THREE.LatheGeometry(sedimentBedPoints, 32);
-        sedimentBedGeo.computeVertexNormals();
-        const neutralBedTex = createPrecipitateBedTexture('#F1F5F9', '#CBD5E1', maxAnisotropy);
-        const tubeRigs = [];
-        CATION_MARCH_STAGES.forEach((stage, idx) => {
-            const tx = TUBE_X_POSITIONS[idx];
-            const tGroup = new THREE.Group();
-            tGroup.position.set(tx, 0.34, 0);
-            scene.add(tGroup);
-            const glassMesh = new THREE.Mesh(outerGlassGeo, glassMat);
-            glassMesh.renderOrder = 14;
-            tGroup.add(glassMesh);
-            // Photorealistic Fresnel optical specular & wall-thickness rim on borosilicate test tube
-            const tubeRimMesh = new THREE.Mesh(outerGlassGeo, clearGlassRimMat);
-            tubeRimMesh.scale.setScalar(1.009);
-            tubeRimMesh.renderOrder = 17;
-            tGroup.add(tubeRimMesh);
-            const lipMesh = new THREE.Mesh(new THREE.TorusGeometry(tubeRadius + 0.03, 0.032, 14, 36), glassMat);
-            lipMesh.rotation.x = Math.PI / 2;
-            lipMesh.position.y = tubeWallHeight + 0.06;
-            lipMesh.renderOrder = 15;
-            tGroup.add(lipMesh);
-            const lipSpecMesh = new THREE.Mesh(new THREE.TorusGeometry(tubeRadius + 0.03, 0.033, 14, 36), clearGlassRimMat);
-            lipSpecMesh.rotation.x = Math.PI / 2;
-            lipSpecMesh.position.y = tubeWallHeight + 0.06;
-            lipSpecMesh.renderOrder = 17;
-            tGroup.add(lipSpecMesh);
-            const gradTex = createGraduationTexture(stage.groupNumber, maxAnisotropy);
-            const gradMat = new THREE.MeshBasicMaterial({
-                map: gradTex,
-                transparent: true,
-                depthWrite: false,
-                polygonOffset: true,
-                polygonOffsetFactor: -2,
-                polygonOffsetUnits: -2,
-            });
-            const gradGeo = new THREE.CylinderGeometry(tubeRadius + 0.004, tubeRadius + 0.004, 2.1, 24, 1, true, -Math.PI * 0.32, Math.PI * 0.64);
-            const gradMesh = new THREE.Mesh(gradGeo, gradMat);
-            gradMesh.position.y = 1.65;
-            gradMesh.renderOrder = 16;
-            tGroup.add(gradMesh);
-            // Aqueous solution that shifts from clear initial -> cloudy turbid reaction -> glassy translucent supernatant!
-            const liquidMat = new THREE.MeshPhysicalMaterial({
-                color: new THREE.Color(stage.solutionInitialColorHex),
-                roughness: 0.07,
-                metalness: 0.03,
-                transparent: true,
-                opacity: 0.44,
-                clearcoat: 1.0,
-                clearcoatRoughness: 0.04,
-                depthWrite: false,
-            });
-            const liquidMesh = new THREE.Mesh(liquidGeo, liquidMat);
-            liquidMesh.renderOrder = 7;
-            tGroup.add(liquidMesh);
-            const meniscusMat = new THREE.MeshPhysicalMaterial({
-                color: new THREE.Color(stage.solutionInitialColorHex),
-                roughness: 0.05,
-                metalness: 0.12,
-                transparent: true,
-                opacity: 0.68,
-            });
-            const meniscusMesh = new THREE.Mesh(new THREE.CircleGeometry(liqRadius, 32), meniscusMat);
-            meniscusMesh.rotation.x = -Math.PI / 2;
-            meniscusMesh.position.y = 1.88;
-            meniscusMesh.renderOrder = 10;
-            tGroup.add(meniscusMesh);
-            const rippleRingMat = new THREE.MeshBasicMaterial({
-                color: new THREE.Color(stage.dropColorHex),
-                transparent: true,
-                opacity: 0.0,
-                side: THREE.DoubleSide,
-                depthWrite: false,
-            });
-            const rippleRingMesh = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.12, 28), rippleRingMat);
-            rippleRingMesh.rotation.x = -Math.PI / 2;
-            rippleRingMesh.position.y = 1.895;
-            rippleRingMesh.renderOrder = 11;
-            tGroup.add(rippleRingMesh);
-            // Organic Volumetric Colloidal Turbidity Shader Mesh (fits liquid seamlessly, zero cones!)
-            const turbidityShaderMat = createTurbidityShaderMaterial(stage.precipitateColorHex, stage.precipitateSecondaryColorHex);
-            const turbidityMesh = new THREE.Mesh(turbidityGeo, turbidityShaderMat);
-            turbidityMesh.renderOrder = 8;
-            tGroup.add(turbidityMesh);
-            // Flat-settled granular crystalline precipitate sediment bed at curved bottom of test tube
-            const bedTex = createPrecipitateBedTexture(stage.precipitateColorHex, stage.precipitateSecondaryColorHex, maxAnisotropy);
-            const precipitateBedMat = new THREE.MeshStandardMaterial({
-                map: bedTex,
-                color: new THREE.Color('#FFFFFF'),
-                roughness: 0.88,
-                metalness: 0.04,
-                transparent: true,
-                opacity: 0.0,
-            });
-            const precipitateBedMesh = new THREE.Mesh(sedimentBedGeo, precipitateBedMat);
-            precipitateBedMesh.scale.set(1, 0.02, 1);
-            precipitateBedMesh.visible = false;
-            precipitateBedMesh.renderOrder = 6;
-            tGroup.add(precipitateBedMesh);
-            const hitProxy = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 3.3, 12), new THREE.MeshBasicMaterial({ visible: false }));
+        const tubos = criarTubos(comuns, TUBE_X_POSITIONS, CATION_MARCH_STAGES.map((s) => createGraduationTexture(s.groupNumber, maxAnisotropy)), leve ? 5 : 8, filme.camEspelho);
+        const labioGeo = new THREE.TorusGeometry(0.452, 0.030, 14, 56);
+        const tubeRigs = CATION_MARCH_STAGES.map((stage, idx) => {
+            const { grupo, u } = tubos[idx];
+            scene.add(grupo);
+            const labio = vidrar(new THREE.Mesh(labioGeo, vidroFino), 15);
+            labio.rotation.x = Math.PI / 2;
+            labio.position.y = 2.95;
+            grupo.add(labio);
+            const hitProxy = new THREE.Mesh(cil(0.55, 0.55, 3.3, 12), new THREE.MeshBasicMaterial({ visible: false }));
             hitProxy.position.y = 1.65;
             hitProxy.userData = { stageId: stage.id };
-            tGroup.add(hitProxy);
+            grupo.add(hitProxy);
             interactableProxies.push(hitProxy);
-            tubeRigs.push({
-                group: tGroup,
-                liquidMat,
-                meniscusMesh,
-                rippleRingMat,
-                rippleRingMesh,
-                turbidityShaderMat,
-                turbidityMesh,
-                precipitateBedMat,
-                precipitateBedMesh,
-                defaultBedTex: bedTex,
-            });
+            const j = JEITO[idx];
+            u.uFloco.value = j.floco;
+            u.uEscala.value = j.escala;
+            u.uGrao.value = j.grao;
+            u.uPinta.value = j.pinta;
+            u.uMistura.value = j.mistura;
+            return { grupo, u, impacto: -9 };
         });
         // =========================================================================
-        // 4. ANALYTICAL GRADUATED PIPETTE + 3-VALVE RUBBER SUCTION BULB (PERA)
+        // 4. PIPETA GRADUADA COM PERA DE TRÊS VÁLVULAS
         // =========================================================================
         const pipetteGroup = new THREE.Group();
         pipetteGroup.position.set(TUBE_X_POSITIONS[0], 4.2, BOTTLE_Z);
         scene.add(pipetteGroup);
-        // Dedicated crisp clear borosilicate glass rim for the pipette so it gleams cleanly in front of dark amber bottles
-        const pipetteRimMat = createGlassRimShaderMaterial('#E0F2FE', 0.95);
-        // Tapered Capillary Nozzle
-        const tipGeo = new THREE.CylinderGeometry(0.095, 0.024, 0.68, 24);
-        const tipMesh = new THREE.Mesh(tipGeo, glassMat);
-        tipMesh.position.y = -0.34;
-        tipMesh.renderOrder = 19;
-        pipetteGroup.add(tipMesh);
-        const tipRimMesh = new THREE.Mesh(tipGeo, pipetteRimMat);
-        tipRimMesh.position.y = -0.34;
-        tipRimMesh.scale.set(1.02, 1.0, 1.02);
-        tipRimMesh.renderOrder = 20;
-        pipetteGroup.add(tipRimMesh);
-        // Graduated Glass Pipette Stem
-        const barrelGeo = new THREE.CylinderGeometry(0.11, 0.095, 1.35, 24);
-        const barrelMesh = new THREE.Mesh(barrelGeo, glassMat);
-        barrelMesh.position.y = 0.67;
-        barrelMesh.renderOrder = 19;
+        const pipetaGeo = new THREE.LatheGeometry([[0.020, -0.68], [0.026, -0.60], [0.046, -0.40], [0.084, -0.17], [0.098, -0.05], [0.100, 0.06], [0.100, 1.34]].map(([r, y]) => new THREE.Vector2(r, y)), 28);
+        const barrelMesh = vidrar(new THREE.Mesh(pipetaGeo, criarVidroFino(comuns, { corpo: 0.10 })), 19);
         pipetteGroup.add(barrelMesh);
-        const barrelRimMesh = new THREE.Mesh(barrelGeo, pipetteRimMat);
-        barrelRimMesh.position.y = 0.67;
-        barrelRimMesh.scale.set(1.02, 1.0, 1.02);
-        barrelRimMesh.renderOrder = 20;
-        pipetteGroup.add(barrelRimMesh);
-        // Internal Aspirated Reagent Column (rises during suction, falls during dripping!)
-        const pipetteLiquidMat = new THREE.MeshPhysicalMaterial({
-            color: 0x38bdf8,
-            roughness: 0.08,
-            transparent: true,
-            opacity: 0.88,
-            clearcoat: 0.9,
-            depthWrite: false,
-        });
-        const pipetteLiquidGeo = new THREE.CylinderGeometry(0.082, 0.022, 1.45, 20);
-        // Shift geometry pivot to bottom tip so scale.y fills smoothly from bottom up!
-        pipetteLiquidGeo.translate(0, 0.725, 0);
-        const pipetteLiquidMesh = new THREE.Mesh(pipetteLiquidGeo, pipetteLiquidMat);
-        pipetteLiquidMesh.position.y = -0.58;
-        pipetteLiquidMesh.scale.y = 0.02;
-        pipetteLiquidMesh.renderOrder = 18;
+        const pipetteLiquidMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.05, transparent: true, opacity: 0.72, depthWrite: false });
+        const uCheio = { value: 0.02 };
+        pipetteLiquidMat.onBeforeCompile = (s) => {
+            s.uniforms.uCheio = uCheio;
+            s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uCheio;').replace('#include <begin_vertex>', `
+        float yL = min(position.y, -0.66 + uCheio * 1.75);
+        vec3 transformed = vec3(position.xz * (yL < -0.40 ? mix(0.012, 0.036, (yL + 0.66) / 0.26) : mix(0.036, 0.083, smoothstep(-0.42, -0.04, yL))), yL).xzy;`);
+        };
+        const pipetteLiquidGeo = new THREE.CylinderGeometry(1, 1, 1.9, 24, 24);
+        pipetteLiquidGeo.translate(0, 0.29, 0);
+        const pipetteLiquidMesh = vidrar(new THREE.Mesh(pipetteLiquidGeo, pipetteLiquidMat), 18);
+        pipetteLiquidMesh.frustumCulled = false;
         pipetteGroup.add(pipetteLiquidMesh);
-        // Chrome/Brass Adapter Sleeve
-        const pipetteCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.16, 24), rackBrassMat);
-        pipetteCollar.position.y = 1.4;
+        const pipetteCollar = new THREE.Mesh(cil(0.135, 0.12, 0.14, 28), latao);
+        pipetteCollar.position.y = 1.39;
         pipetteGroup.add(pipetteCollar);
-        // 3-Valve Laboratory Rubber Suction Bulb ("Pera de Sucção")
-        const bulbMat = new THREE.MeshStandardMaterial({
-            color: 0xb91c1c,
-            roughness: 0.45,
-            metalness: 0.06,
-        });
+        const bulbMat = new THREE.MeshStandardMaterial({ color: 0x8e1212, roughness: 0.38, metalness: 0 });
         const peraGroup = new THREE.Group();
         peraGroup.position.y = 1.92;
         pipetteGroup.add(peraGroup);
-        // Main spherical rubber bulb
-        const mainBulbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 24), bulbMat);
+        const mainBulbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.32, 40, 28), bulbMat);
         mainBulbMesh.scale.set(0.95, 1.18, 0.95);
         peraGroup.add(mainBulbMesh);
-        // Top Air-Release Valve ("A")
-        const valveAMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.34, 16), bulbMat);
-        valveAMesh.position.y = 0.46;
-        peraGroup.add(valveAMesh);
-        // Bottom Suction Valve ("S")
-        const valveSMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.24, 16), bulbMat);
-        valveSMesh.position.y = -0.38;
-        peraGroup.add(valveSMesh);
-        // Side Exhaust Valve ("E") with small nozzle
-        const valveEMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.32, 16), bulbMat);
-        valveEMesh.rotation.z = -Math.PI / 2.6;
-        valveEMesh.position.set(0.24, -0.22, 0);
-        peraGroup.add(valveEMesh);
-        // Falling Reagent Teardrop Mesh
-        const fallingDropMat = new THREE.MeshPhysicalMaterial({
-            color: 0xe0f2fe,
-            roughness: 0.04,
-            metalness: 0.05,
-            clearcoat: 1.0,
-        });
-        const fallingDropMesh = new THREE.Mesh(new THREE.SphereGeometry(0.064, 16, 16), fallingDropMat);
-        fallingDropMesh.scale.set(0.84, 1.38, 0.84);
+        const valvula = (alt) => new THREE.LatheGeometry([[0, 0], [0.085, 0], [0.066, 0.05], [0.055, alt * 0.35], [0.078, alt * 0.55], [0.086, alt * 0.68], [0.074, alt * 0.82], [0.05, alt * 0.94], [0.05, alt], [0, alt]].map(([r, y]) => new THREE.Vector2(r, y)), 24);
+        const valveAMesh = new THREE.Mesh(valvula(0.36), bulbMat);
+        valveAMesh.position.y = 0.33;
+        const valveSMesh = new THREE.Mesh(valvula(0.30), bulbMat);
+        valveSMesh.rotation.z = Math.PI;
+        valveSMesh.position.y = -0.33;
+        const valveEMesh = new THREE.Mesh(valvula(0.34), bulbMat);
+        valveEMesh.rotation.z = -Math.PI * 0.62;
+        valveEMesh.position.set(0.10, -0.29, 0);
+        peraGroup.add(valveAMesh, valveSMesh, valveEMesh);
+        pipetteGroup.traverse((o) => { if (o.layers.mask === 1) o.castShadow = true; });
+        const fallingDropMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.82, envMapIntensity: 1.6 });
+        const gotaGeo = new THREE.LatheGeometry(Array.from({ length: 19 }, (_, i) => {
+            const a = (i / 18) * Math.PI;
+            return new THREE.Vector2(Math.max(0, 0.062 * Math.sin(a) * (1 - 0.34 * smoothstep01((i / 18 - 0.45) / 0.55))), -0.062 * Math.cos(a) + (i > 9 ? 0.03 * ((i - 9) / 9) ** 2 : 0));
+        }), 20);
+        // a gota atravessa a boca do tubo: usa a profundidade da parede da frente para não sumir atrás do vidro
+        fallingDropMat.onBeforeCompile = (s) => {
+            s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvec4 frente = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + 0.46, 1.0);\ngl_Position.z = frente.z / frente.w * gl_Position.w;');
+        };
+        const fallingDropMesh = vidrar(new THREE.Mesh(gotaGeo, fallingDropMat), 18);
         fallingDropMesh.visible = false;
         scene.add(fallingDropMesh);
         // =========================================================================
-        // 5. COMPOSITE BUNSEN BURNER WITH CUSTOM GLSL VOLUMETRIC FLAME + SPARKS
+        // 5. BICO DE BUNSEN
         // =========================================================================
         const bunsenGroup = new THREE.Group();
         bunsenGroup.position.set(BUNSEN_X, 0, 0);
         scene.add(bunsenGroup);
-        const bunsenBase = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.85, 0.22, 32), rackDarkMetalMat);
-        bunsenBase.position.y = 0.11;
-        bunsenBase.castShadow = !isSoftwareGl;
-        bunsenGroup.add(bunsenBase);
-        const bunsenCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.35, 24), rackBrassMat);
-        bunsenCollar.position.y = 0.38;
-        bunsenGroup.add(bunsenCollar);
-        const gasInlet = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.75, 16), rackBrassMat);
-        gasInlet.rotation.z = Math.PI / 2;
-        gasInlet.position.set(0.45, 0.34, 0);
-        bunsenGroup.add(gasInlet);
-        const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 1.55, 24), rackBrushedSteelMat);
-        chimney.position.y = 1.3;
-        chimney.castShadow = !isSoftwareGl;
-        bunsenGroup.add(chimney);
-        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.18, 24), rackBrassMat);
-        crown.position.y = 2.12;
-        bunsenGroup.add(crown);
-        // Organic teardrop LatheGeometry for realistic laminar Bunsen flame (zero hard cone edges)
-        const buildFlameLathe = (maxRadius, height) => {
-            const pts = [];
-            const steps = 22;
-            for (let i = 0; i <= steps; i++) {
-                const t = i / steps;
-                // Swells gently above burner crown then tapers into a slender flickering plume
-                const r = maxRadius * Math.sin(Math.pow(t, 0.55) * Math.PI) * (1 - t * 0.22);
-                pts.push(new THREE.Vector2(Math.max(0.002, r), t * height));
-            }
-            const geo = new THREE.LatheGeometry(pts, 28);
-            geo.computeVertexNormals();
-            return geo;
-        };
-        const innerFlameShaderMat = createFlameShaderMaterial('#60A5FA', '#38BDF8', 0.95);
-        const innerFlameMesh = new THREE.Mesh(buildFlameLathe(0.16, 0.88), innerFlameShaderMat);
-        innerFlameMesh.position.y = 2.16;
-        innerFlameMesh.renderOrder = 20;
-        bunsenGroup.add(innerFlameMesh);
-        const outerFlameShaderMat = createFlameShaderMaterial('#38BDF8', '#F59E0B', 0.82);
-        const outerFlameMesh = new THREE.Mesh(buildFlameLathe(0.32, 1.85), outerFlameShaderMat);
-        outerFlameMesh.position.y = 2.14;
-        outerFlameMesh.renderOrder = 21;
-        bunsenGroup.add(outerFlameMesh);
-        // Floating Color-Matched Element Name Sprites Directly Above the Bunsen Flame (All 7 Cations + Cobalt K+)
+        const bico = new Montador();
+        const perfil = (pts, n = 48) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
+        bico.por(ferro, perfil([[0, 0], [0.82, 0], [0.84, 0.03], [0.82, 0.09], [0.70, 0.13], [0.42, 0.17], [0.32, 0.22], [0.30, 0.26], [0, 0.26]]));
+        bico.por(latao, perfil([[0.30, 0.24], [0.31, 0.27], [0.27, 0.33], [0.22, 0.37], [0.22, 0.46], [0.25, 0.48], [0.25, 0.54], [0.20, 0.57], [0.155, 0.58]]));
+        // anel de ar serrilhado
+        bico.por(latao, cil(0.205, 0.205, 0.22, 36), 0, 0.76, 0);
+        for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * Math.PI * 2;
+            bico.por(latao, caixa(0.018, 0.2, 0.018, 0.006), Math.cos(a) * 0.207, 0.76, Math.sin(a) * 0.207, 0, -a, 0);
+        }
+        [0.35, 2.4, 4.5].forEach((a) => bico.por(borracha, cil(0.055, 0.055, 0.03, 20), Math.cos(a) * 0.205, 0.95, Math.sin(a) * 0.205, 0, Math.PI / 2 - a, 0));
+        bico.por(aco, cil(0.148, 0.155, 1.55, 36), 0, 1.33, 0);
+        bico.por(latao, perfil([[0.150, 2.03], [0.185, 2.05], [0.190, 2.12], [0.178, 2.17], [0.150, 2.175], [0.140, 2.12]]));
+        bico.por(latao, cil(0.05, 0.05, 0.42, 18), 0.38, 0.42, 0, 0, 0, Math.PI / 2);
+        [0.50, 0.55, 0.60].forEach((x) => bico.por(latao, cil(0.062, 0.052, 0.035, 18), x, 0.42, 0, 0, 0, Math.PI / 2));
+        const mangueira = new THREE.CatmullRomCurve3([[0.52, 0.42, 0], [0.85, 0.40, -0.04], [1.25, 0.16, -0.4], [1.75, 0.075, -1.4], [1.6, 0.075, -2.9], [2.6, 0.075, -4.6], [4.2, 0.075, -5.4]].map((p) => new THREE.Vector3(...p)));
+        bico.por(new THREE.MeshStandardMaterial({ color: 0x6b2413, roughness: 0.62, metalness: 0 }), new THREE.TubeGeometry(mangueira, 90, 0.072, 14));
+        bico.montar(bunsenGroup);
+        const chama = criarChama(comuns);
+        chama.malha.position.y = 2.17;
+        bunsenGroup.add(chama.malha);
         const flameLabelTextures = {};
         FLAME_TEST_ELEMENTS.forEach((el) => {
             flameLabelTextures[el.id] = createFlameElementLabelTexture(el.elementName, el.id === 'Na' || el.id === 'K' ? el.id : el.symbol, el.wavelength, el.colorHex);
         });
-        const flameKCobaltLabelTex = createFlameElementLabelTexture('POTÁSSIO', 'K', '~404 nm · Filtro de cobalto', '#C084FC');
-        const flameAmmoniumLabelTex = createFlameElementLabelTexture('AMÔNIO', 'NH₄⁺', 'Sem emissão · Chama Azul', '#60A5FA');
-        const flameLabelSpriteMat = new THREE.SpriteMaterial({
-            map: flameLabelTextures.Na,
-            transparent: true,
-            opacity: 0,
-            fog: false,
-            depthWrite: false,
-            depthTest: false,
-        });
+        const flameKCobaltLabelTex = createFlameElementLabelTexture('POTÁSSIO', 'K', '~404 nm · filtro de cobalto', '#C9A2FF');
+        const flameAmmoniumLabelTex = createFlameElementLabelTexture('AMÔNIO', 'NH₄⁺', 'Sem emissão · chama azul', '#8FC0FF');
+        const flameLabelSpriteMat = new THREE.SpriteMaterial({ map: flameLabelTextures.Na, transparent: true, opacity: 0, alphaTest: 0.02 });
         const flameLabelSprite = new THREE.Sprite(flameLabelSpriteMat);
-        flameLabelSprite.position.set(0, 4.32, 0);
-        flameLabelSprite.scale.set(2.15, 0.68, 1);
+        flameLabelSprite.position.set(2.32, 3.66, 0);
+        flameLabelSprite.scale.set(3.0, 0.9375, 1);
         flameLabelSprite.visible = false;
-        flameLabelSprite.renderOrder = 25;
+        flameLabelSprite.renderOrder = 30;
+        flameLabelSprite.layers.set(CAMADA.VIDRO_SEM_REFLEXO);
         bunsenGroup.add(flameLabelSprite);
-        // Rising Incandescent Photon Sparks around Bunsen Flame (40 instances)
-        const SPARK_COUNT = 40;
-        const sparkGeo = new THREE.SphereGeometry(0.022, 8, 8);
-        const sparkMat = new THREE.MeshBasicMaterial({
-            color: 0xfde047,
-            transparent: true,
-            opacity: 0.9,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-        });
-        const sparkInstanced = new THREE.InstancedMesh(sparkGeo, sparkMat, SPARK_COUNT);
-        sparkInstanced.frustumCulled = false;
-        sparkInstanced.renderOrder = 22;
-        bunsenGroup.add(sparkInstanced);
+        const SPARK_COUNT = 24;
+        const faiscas = criarFaiscas(SPARK_COUNT);
+        bunsenGroup.add(faiscas);
         const sparkSeeds = Array.from({ length: SPARK_COUNT }, (_, i) => ({
             angle: (i * 2.17) % (Math.PI * 2),
-            radius: 0.04 + ((i * 19) % 24) / 100,
-            speed: 0.6 + ((i * 23) % 70) / 100,
+            radius: 0.02 + ((i * 19) % 24) / 160,
+            speed: 0.55 + ((i * 23) % 70) / 100,
             phase: (i * 0.31) % 1.0,
             scale: 0.5 + ((i * 13) % 85) / 100,
         }));
         // =========================================================================
-        // 5B. WATCH GLASS ("VIDRO DE RELÓGIO") ON LAB CERAMIC PEDESTAL WITH SALT MOUND
+        // 5B. VIDRO DE RELÓGIO COM OS SAIS
         // =========================================================================
         const watchGlassGroup = new THREE.Group();
-        watchGlassGroup.position.set(-1.12, 0.02, 1.12);
+        watchGlassGroup.position.set(-1.12, 0.0, 1.12);
         bunsenGroup.add(watchGlassGroup);
-        const watchShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), contactShadowMat);
-        watchShadow.rotation.x = -Math.PI / 2;
-        watchShadow.position.y = 0.004;
-        watchGlassGroup.add(watchShadow);
-        // Sleek dark laboratory ceramic pedestal lifting the watch glass cleanly into camera view
-        const watchPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.54, 0.72, 32), rackDarkMetalMat);
-        watchPedestal.position.y = 0.36;
-        watchPedestal.castShadow = !isSoftwareGl;
-        watchPedestal.receiveShadow = true;
-        watchGlassGroup.add(watchPedestal);
-        const watchPedestalTrim = new THREE.Mesh(new THREE.TorusGeometry(0.465, 0.018, 12, 36), rackBrassMat);
-        watchPedestalTrim.rotation.x = Math.PI / 2;
-        watchPedestalTrim.position.y = 0.72;
-        watchGlassGroup.add(watchPedestalTrim);
-        // Concave borosilicate watch glass dish sitting atop pedestal (y = 0.73..0.92)
-        const watchPts = [];
-        for (let i = 0; i <= 14; i++) {
-            const t = i / 14;
-            const r = t * 0.58;
-            const y = 0.73 + t * t * 0.16;
-            watchPts.push(new THREE.Vector2(r, y));
-        }
-        const watchDishGeo = new THREE.LatheGeometry(watchPts, 36);
-        watchDishGeo.computeVertexNormals();
-        const watchDishMesh = new THREE.Mesh(watchDishGeo, glassMat);
-        watchDishMesh.renderOrder = 15;
-        watchGlassGroup.add(watchDishMesh);
-        // Subtle frosted rim ring around watch glass edge
-        const watchRim = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.012, 10, 42), new THREE.MeshPhysicalMaterial({
-            color: 0xe0f2fe,
-            roughness: 0.14,
-            metalness: 0.05,
-            transparent: true,
-            opacity: 0.78,
-        }));
+        sombraDeContato(1.7, 1.7, 0, 0, watchGlassGroup);
+        const relogio = new Montador();
+        relogio.por(ceramica, perfil([[0, 0], [0.50, 0], [0.53, 0.03], [0.50, 0.08], [0.40, 0.16], [0.36, 0.40], [0.40, 0.62], [0.47, 0.69], [0.47, 0.725], [0.40, 0.735], [0, 0.735]]));
+        relogio.por(latao, new THREE.TorusGeometry(0.47, 0.012, 10, 56), 0, 0.71, 0, Math.PI / 2);
+        relogio.montar(watchGlassGroup);
+        const watchDishMesh = vidrar(new THREE.Mesh(perfil(Array.from({ length: 15 }, (_, i) => [(i / 14) * 0.60, 0.745 + (i / 14) ** 2 * 0.15])), criarVidroFino(comuns, { dupla: true, corpo: 0.10 })), 15);
+        const watchRim = vidrar(new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.011, 10, 64), vidroFino), 15);
         watchRim.rotation.x = Math.PI / 2;
-        watchRim.position.y = 0.89;
-        watchGlassGroup.add(watchRim);
-        // Crystalline white salt powder mound (NaCl / KCl) inside watch glass
-        const saltPileMat = new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            roughness: 0.72,
-            metalness: 0.04,
-        });
-        const saltPileMesh = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 16), saltPileMat);
-        saltPileMesh.scale.set(1.0, 0.4, 1.0);
-        saltPileMesh.position.y = 0.79;
-        saltPileMesh.castShadow = !isSoftwareGl;
-        saltPileMesh.receiveShadow = true;
-        watchGlassGroup.add(saltPileMesh);
-        // Sparkling crystalline salt grains scattered across the mound
-        const saltGrainGeo = new THREE.OctahedronGeometry(0.03, 0);
-        const saltGrainMat = new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            roughness: 0.28,
-            metalness: 0.12,
-        });
-        for (let i = 0; i < 18; i++) {
-            const ang = (i * 2.39996) % (Math.PI * 2);
-            const rad = 0.05 + (i / 18) * 0.25;
-            const grain = new THREE.Mesh(saltGrainGeo, saltGrainMat);
-            grain.position.set(Math.cos(ang) * rad, 0.84 + (1 - rad / 0.34) * 0.09, Math.sin(ang) * rad);
-            grain.rotation.set(i * 0.7, i * 1.1, i * 0.4);
-            grain.scale.setScalar(0.7 + (i % 4) * 0.22);
-            watchGlassGroup.add(grain);
+        watchRim.position.y = 0.896;
+        watchGlassGroup.add(watchDishMesh, watchRim);
+        const saltPileMat = new THREE.MeshStandardMaterial({ color: 0xe9e7e1, roughness: 0.78, metalness: 0 });
+        const monte = new THREE.SphereGeometry(0.33, 72, 36, 0, Math.PI * 2, 0, Math.PI / 2);
+        {
+            // monte de sal com perfil de talude e superfície granulada
+            const p = monte.attributes.position;
+            for (let i = 0; i < p.count; i++) {
+                const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z) / 0.33;
+                const g = Math.sin(x * 61 + z * 23) * Math.cos(z * 57 - x * 31) * 0.5 + Math.sin(x * 143 + 1.7) * Math.sin(z * 151) * 0.5;
+                p.setXYZ(i, x * (1 + g * 0.05), 0.78 + 0.185 * Math.max(0, 1 - r) ** 0.9 + 0.012 * g + 0.04 * r, z * (1 + g * 0.05));
+            }
+            monte.computeVertexNormals();
         }
-        // Crisp miniature bench plaque mounted cleanly on front of watch glass pedestal
-        const watchPlaqueTex = createSmallBenchPlaqueTexture('VIDRO DE RELÓGIO', 'Sais Na⁺ · K⁺');
-        const watchPlaque = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 0.33), new THREE.MeshBasicMaterial({ map: watchPlaqueTex, transparent: true }));
-        watchPlaque.position.set(0, 0.38, 0.56);
-        watchPlaque.rotation.x = -0.18;
+        const saltPileMesh = new THREE.Mesh(monte, saltPileMat);
+        saltPileMesh.castShadow = saltPileMesh.receiveShadow = true;
+        watchGlassGroup.add(saltPileMesh);
+        const graos = new Montador();
+        const saltGrainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0 });
+        for (let i = 0; i < 46; i++) {
+            const ang = i * 2.39996, rad = 0.06 + (i / 46) * 0.34, r = Math.min(1, rad / 0.33);
+            const t = 0.016 + (i % 5) * 0.004;
+            graos.por(saltGrainMat, new THREE.BoxGeometry(t, t, t), Math.cos(ang) * rad, 0.785 + 0.185 * Math.max(0, 1 - r) ** 0.9 + 0.045 * r, Math.sin(ang) * rad, i * 0.7, i * 1.1, i * 0.4);
+        }
+        graos.montar(watchGlassGroup);
+        const plaqueta = (tex, w, h) => new THREE.Mesh(new RoundedBoxGeometry(w, h, 0.02, 2, 0.008), [latao, latao, latao, latao, new THREE.MeshStandardMaterial({ map: tex, metalness: 0.35, roughness: 0.4 }), latao]);
+        const watchPlaque = plaqueta(createSmallBenchPlaqueTexture('Vidro de Relógio', 'Sais de Na⁺ e K⁺'), 0.86, 0.27);
+        watchPlaque.position.set(0, 0.135, 0.66);
+        watchPlaque.rotation.x = -0.42;
         watchGlassGroup.add(watchPlaque);
         // =========================================================================
-        // 5C. ARTICULATED PLATINUM WIRE LOOP + VISIBLE SALT POWDER CLUMP ON TIP
+        // 5C. ALÇA DE PLATINA
         // =========================================================================
         const loopHolderGroup = new THREE.Group();
         loopHolderGroup.position.set(-1.18, 2.45, 0.42);
         bunsenGroup.add(loopHolderGroup);
-        const glassRodHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.82, 16), rackDarkMetalMat);
-        glassRodHandle.rotation.z = Math.PI / 2;
-        glassRodHandle.position.x = -0.38;
-        loopHolderGroup.add(glassRodHandle);
-        const handleCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.12, 16), rackBrassMat);
-        handleCollar.rotation.z = Math.PI / 2;
-        handleCollar.position.x = 0.02;
-        loopHolderGroup.add(handleCollar);
-        const platinumWire = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.54, 12), rackBrushedSteelMat);
-        platinumWire.rotation.z = Math.PI / 2;
-        platinumWire.position.x = 0.27;
-        loopHolderGroup.add(platinumWire);
-        const platinumLoop = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.015, 12, 24), rackBrushedSteelMat);
+        const alca = new Montador();
+        alca.por(borracha, perfil([[0, 0], [0.040, 0.01], [0.048, 0.06], [0.044, 0.45], [0.050, 0.62], [0.044, 0.82], [0, 0.82]], 24), -0.80, 0, 0, 0, 0, -Math.PI / 2);
+        alca.por(latao, cil(0.030, 0.052, 0.13, 24), 0.07, 0, 0, 0, 0, -Math.PI / 2);
+        alca.por(aco, cil(0.008, 0.008, 0.38, 10), 0.31, 0, 0, 0, 0, Math.PI / 2);
+        alca.montar(loopHolderGroup);
+        const aroMat = new THREE.MeshStandardMaterial({ color: 0xd4d6d8, metalness: 1, roughness: 0.2, emissive: 0xff5a12, emissiveIntensity: 0 });
+        const platinumLoop = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.008, 12, 36), aroMat);
         platinumLoop.position.x = 0.56;
         loopHolderGroup.add(platinumLoop);
-        // Visible granular white salt clump picked up from the watch glass & vaporized in flame
         const saltOnLoopGroup = new THREE.Group();
         saltOnLoopGroup.position.set(0.56, 0, 0);
         saltOnLoopGroup.visible = false;
         loopHolderGroup.add(saltOnLoopGroup);
-        const saltClumpMat = new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            emissive: 0x000000,
-            emissiveIntensity: 0,
-            roughness: 0.68,
-            metalness: 0.05,
-            transparent: true,
-            opacity: 1,
-        });
-        const saltClumpOffsets = [
-            [0.0, 0.0, 0.0, 1.0],
-            [0.042, 0.024, 0.02, 0.72],
-            [-0.036, 0.028, -0.022, 0.68],
-            [0.022, -0.036, 0.028, 0.66],
-            [-0.028, -0.026, 0.032, 0.62],
-            [0.032, 0.012, -0.035, 0.6],
-            [-0.012, 0.042, 0.012, 0.58],
-        ];
-        const clumpGrainGeo = new THREE.DodecahedronGeometry(0.046, 0);
-        saltClumpOffsets.forEach(([ox, oy, oz, sc], idx) => {
-            const grain = new THREE.Mesh(clumpGrainGeo, saltClumpMat);
-            grain.position.set(ox, oy, oz);
-            grain.rotation.set(idx * 0.8, idx * 1.2, idx * 0.5);
-            grain.scale.setScalar(sc);
-            saltOnLoopGroup.add(grain);
-        });
+        const saltClumpMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x000000, emissiveIntensity: 0, roughness: 0.68, metalness: 0 });
+        const torrao = new Montador();
+        for (let i = 0; i < 26; i++) {
+            const a = i * 2.39996, r = 0.052 * Math.sqrt((i + 0.5) / 26), t = 0.020 + (i % 4) * 0.004;
+            torrao.por(saltClumpMat, new THREE.BoxGeometry(t, t, t), Math.cos(a) * r, Math.sin(a) * r, (((i * 7) % 5) - 2) * 0.008, i * 0.8, i * 1.2, i * 0.5);
+        }
+        torrao.montar(saltOnLoopGroup);
         // =========================================================================
-        // 5D. 3D OPTICAL COBALT-BLUE FILTER GLASS ("VIDRO DE COBALTO") — CENTERED ON STAND, NO COPPER HANDLE
+        // 5D. VIDRO DE COBALTO
         // =========================================================================
         const COBALT_REST_X = 1.92;
         const COBALT_REST_Z = 0.62;
         const COBALT_REST_ROT_Y = -0.26;
         const cobaltPaneW = 1.44;
         const cobaltPaneH = 1.66;
-        const frameThick = 0.062;
-        const frameDepth = 0.082;
-        // Exact Y so bottom steel frame nests flush & centered inside the brass stand slot (slot y = 0.13)
+        const frameThick = 0.045;
         const COBALT_REST_Y = 0.13 + cobaltPaneH / 2 + frameThick;
         const cobaltStandGroup = new THREE.Group();
-        cobaltStandGroup.position.set(COBALT_REST_X, 0.02, COBALT_REST_Z);
+        cobaltStandGroup.position.set(COBALT_REST_X, 0.0, COBALT_REST_Z);
         cobaltStandGroup.rotation.y = COBALT_REST_ROT_Y;
         bunsenGroup.add(cobaltStandGroup);
-        const cobaltStandShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 1.1), contactShadowMat);
-        cobaltStandShadow.rotation.x = -Math.PI / 2;
-        cobaltStandShadow.position.y = 0.004;
-        cobaltStandGroup.add(cobaltStandShadow);
-        const cobaltStandBase = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.12, 0.46), rackDarkMetalMat);
-        cobaltStandBase.position.y = 0.06;
-        cobaltStandBase.castShadow = !isSoftwareGl;
-        cobaltStandBase.receiveShadow = true;
-        cobaltStandGroup.add(cobaltStandBase);
-        // Precision slotted brass channel cradling the framed cobalt glass squarely in the center
-        const cobaltStandSlotFront = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.055, 0.05), rackBrassMat);
-        cobaltStandSlotFront.position.set(0, 0.145, 0.075);
-        cobaltStandGroup.add(cobaltStandSlotFront);
-        const cobaltStandSlotBack = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.055, 0.05), rackBrassMat);
-        cobaltStandSlotBack.position.set(0, 0.145, -0.075);
-        cobaltStandGroup.add(cobaltStandSlotBack);
-        const cobaltPlaqueTex = createSmallBenchPlaqueTexture('VIDRO DE COBALTO', 'Atenua amarelo · Destaca violeta');
-        const cobaltPlaque = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.34), new THREE.MeshBasicMaterial({ map: cobaltPlaqueTex, transparent: true }));
-        cobaltPlaque.position.set(0, 0.12, 0.44);
-        cobaltPlaque.rotation.x = -Math.PI / 3.4;
+        sombraDeContato(2.2, 1.2, 0, 0, cobaltStandGroup);
+        const berco = new Montador();
+        berco.por(madeira, caixa(1.72, 0.13, 0.46, 0.035), 0, 0.065, 0);
+        berco.por(latao, caixa(1.60, 0.05, 0.03, 0.008), 0, 0.15, 0.062);
+        berco.por(latao, caixa(1.60, 0.05, 0.03, 0.008), 0, 0.15, -0.062);
+        berco.montar(cobaltStandGroup);
+        const cobaltPlaque = plaqueta(createSmallBenchPlaqueTexture('Vidro de Cobalto', 'Barra o amarelo · passa o violeta'), 0.92, 0.29);
+        cobaltPlaque.position.set(0, 0.12, 0.40);
+        cobaltPlaque.rotation.x = -0.9;
         cobaltStandGroup.add(cobaltPlaque);
-        // Movable Framed Deep Cobalt-Blue Optical Glass Plate (clean perimeter frame, zero side copper handle)
         const cobaltGlassGroup = new THREE.Group();
         cobaltGlassGroup.position.set(COBALT_REST_X, COBALT_REST_Y, COBALT_REST_Z);
         cobaltGlassGroup.rotation.y = COBALT_REST_ROT_Y;
         bunsenGroup.add(cobaltGlassGroup);
-        const cobaltGlassMat = new THREE.MeshPhysicalMaterial({
-            color: 0x1e40af,
-            emissive: 0x1d4ed8,
-            emissiveIntensity: 0.26,
-            roughness: 0.025,
-            metalness: 0.05,
-            transparent: true,
-            opacity: 0.34,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.02,
-            ior: 1.54,
-            depthWrite: false,
-            side: THREE.DoubleSide,
+        const cobalto = criarCobalto(comuns, cobaltPaneW, cobaltPaneH);
+        cobaltGlassGroup.add(cobalto.grupo);
+        const moldura = new Montador();
+        [1, -1].forEach((s) => {
+            moldura.por(latao, caixa(cobaltPaneW + frameThick * 2, frameThick, 0.07, 0.012), 0, s * (cobaltPaneH + frameThick) / 2, 0);
+            moldura.por(latao, caixa(frameThick, cobaltPaneH, 0.07, 0.012), s * (cobaltPaneW + frameThick) / 2, 0, 0);
         });
-        const cobaltGlassPane = new THREE.Mesh(new THREE.BoxGeometry(cobaltPaneW, cobaltPaneH, 0.05), cobaltGlassMat);
-        cobaltGlassPane.renderOrder = 24;
-        cobaltGlassGroup.add(cobaltGlassPane);
-        // Brushed steel perimeter frame around the cobalt glass plate
-        const topBar = new THREE.Mesh(new THREE.BoxGeometry(cobaltPaneW + frameThick * 2, frameThick, frameDepth), rackBrushedSteelMat);
-        topBar.position.y = cobaltPaneH / 2 + frameThick / 2;
-        cobaltGlassGroup.add(topBar);
-        const botBar = new THREE.Mesh(new THREE.BoxGeometry(cobaltPaneW + frameThick * 2, frameThick, frameDepth), rackBrushedSteelMat);
-        botBar.position.y = -(cobaltPaneH / 2 + frameThick / 2);
-        cobaltGlassGroup.add(botBar);
-        const leftBar = new THREE.Mesh(new THREE.BoxGeometry(frameThick, cobaltPaneH, frameDepth), rackBrushedSteelMat);
-        leftBar.position.x = -(cobaltPaneW / 2 + frameThick / 2);
-        cobaltGlassGroup.add(leftBar);
-        const rightBar = new THREE.Mesh(new THREE.BoxGeometry(frameThick, cobaltPaneH, frameDepth), rackBrushedSteelMat);
-        rightBar.position.x = cobaltPaneW / 2 + frameThick / 2;
-        cobaltGlassGroup.add(rightBar);
-        const bunsenProxy = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 3.8, 12), new THREE.MeshBasicMaterial({ visible: false }));
+        moldura.montar(cobaltGlassGroup);
+        const bunsenProxy = new THREE.Mesh(cil(0.95, 0.95, 3.8, 12), new THREE.MeshBasicMaterial({ visible: false }));
         bunsenProxy.position.y = 1.9;
         bunsenProxy.userData = { stageId: 'grupo-5' };
         bunsenGroup.add(bunsenProxy);
         interactableProxies.push(bunsenProxy);
+        fixo.montar(scene);
         // =========================================================================
-        // 6. HIGH-PERFORMANCE INSTANCED PARTICLE SYSTEMS (CRYSTALS, BUBBLES, VAPOR)
+        // 6. FLOCOS, BOLHAS E VAPOR
         // =========================================================================
-        const CRYSTAL_COUNT = 240;
-        const crystalGeo = new THREE.OctahedronGeometry(0.04, 0);
-        const crystalMat = new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            roughness: 0.32,
-            metalness: 0.14,
-        });
-        const crystalInstanced = new THREE.InstancedMesh(crystalGeo, crystalMat, CRYSTAL_COUNT);
-        crystalInstanced.frustumCulled = false;
-        crystalInstanced.renderOrder = 8;
-        scene.add(crystalInstanced);
+        const CRYSTAL_COUNT = 130;
+        const flocos = criarFlocos(comuns, CRYSTAL_COUNT);
+        scene.add(flocos);
         const crystalSeeds = Array.from({ length: CRYSTAL_COUNT }, (_, i) => ({
             angle: (i * 2.39996) % (Math.PI * 2),
             radiusFactor: 0.12 + ((i * 17) % 86) / 100,
             speed: 0.32 + ((i * 31) % 58) / 100,
             phase: (i * 0.43) % 1.0,
-            scale: 0.62 + ((i * 13) % 72) / 100,
-            rotSpeed: (i % 2 === 0 ? 1 : -1) * (0.7 + (i % 5) * 0.28),
-            isSecondary: i % 3 === 0,
-            settleOffset: (i % 15) * 0.028,
+            scale: 0.55 + ((i * 13) % 72) / 100,
+            rotSpeed: (i % 2 === 0 ? 1 : -1) * (0.25 + (i % 5) * 0.10),
+            semente: ((i * 37) % 101) / 101,
         }));
-        const BUBBLE_COUNT = 160;
-        const bubbleGeo = new THREE.SphereGeometry(0.034, 12, 12);
-        const bubbleMat = new THREE.MeshPhysicalMaterial({
-            color: 0xffffff,
-            roughness: 0.04,
-            metalness: 0.05,
-            transparent: true,
-            opacity: 0.78,
-            clearcoat: 1.0,
-            depthWrite: false,
-        });
-        const bubbleInstanced = new THREE.InstancedMesh(bubbleGeo, bubbleMat, BUBBLE_COUNT);
-        bubbleInstanced.frustumCulled = false;
-        bubbleInstanced.renderOrder = 10;
-        scene.add(bubbleInstanced);
+        const BUBBLE_COUNT = 120;
+        const bolhas = criarBolhas(comuns, BUBBLE_COUNT);
+        scene.add(bolhas);
         const bubbleSeeds = Array.from({ length: BUBBLE_COUNT }, (_, i) => ({
             angle: (i * 1.87) % (Math.PI * 2),
-            radius: 0.04 + ((i * 23) % 28) / 100,
+            radius: 0.04 + ((i * 23) % 30) / 100,
             speed: 0.55 + ((i * 19) % 75) / 100,
             phase: (i * 0.29) % 1.0,
-            scale: 0.48 + ((i * 11) % 85) / 100,
+            scale: 0.35 + (((i * 11) % 85) / 85) ** 2 * 1.15,
         }));
-        const VAPOR_COUNT = 85;
-        const vaporGeo = new THREE.DodecahedronGeometry(0.082, 1);
-        const vaporMat = new THREE.MeshStandardMaterial({
-            color: 0xe2e8f0,
-            roughness: 0.9,
-            metalness: 0.0,
-            transparent: true,
-            opacity: 0.32,
-            depthWrite: false,
-        });
-        const vaporInstanced = new THREE.InstancedMesh(vaporGeo, vaporMat, VAPOR_COUNT);
-        vaporInstanced.frustumCulled = false;
-        vaporInstanced.renderOrder = 16;
-        scene.add(vaporInstanced);
+        const VAPOR_COUNT = 30;
+        const vapor = criarVapor(comuns, VAPOR_COUNT);
+        scene.add(vapor);
         const vaporSeeds = Array.from({ length: VAPOR_COUNT }, (_, i) => ({
             angle: (i * 2.13) % (Math.PI * 2),
-            drift: 0.08 + ((i * 17) % 30) / 100,
-            speed: 0.32 + ((i * 29) % 50) / 100,
+            speed: 0.30 + ((i * 29) % 50) / 130,
             phase: (i * 0.37) % 1.0,
-            scale: 0.68 + ((i * 19) % 88) / 100,
+            scale: 0.75 + ((i * 19) % 88) / 130,
+            semente: ((i * 41) % 97) / 97,
         }));
         // =========================================================================
-        // 6B. POEM-MODE APPARATUS: STAINLESS SALT SPATULA + H₂S GAS BUBBLER TUBE
+        // 6B. MODO POEMA: ESPÁTULA E BORBULHADOR DE H₂S
         // =========================================================================
-        // A) Stainless-steel analytical micro-spatula + falling/dissolving salt grains (Estrofe I)
-        // Enters cleanly from the open left margin directly above Tube 1 mouth (never crosses bottle labels!)
         const saltSpatulaGroup = new THREE.Group();
         saltSpatulaGroup.position.set(TUBE_X_POSITIONS[0] - 1.1, 3.42, 0.04);
         saltSpatulaGroup.visible = false;
         scene.add(saltSpatulaGroup);
-        const spatulaSteelMat = new THREE.MeshStandardMaterial({
-            color: 0xe2e8f0,
-            metalness: 0.92,
-            roughness: 0.18,
-        });
-        const spatulaShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 2.05, 14), spatulaSteelMat);
-        spatulaShaft.rotation.z = Math.PI / 2;
-        spatulaShaft.position.set(-1.08, 0, 0);
-        saltSpatulaGroup.add(spatulaShaft);
-        const spatulaScoop = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.06, 0.42, 16, 1, true, 0, Math.PI), spatulaSteelMat);
-        spatulaScoop.rotation.z = Math.PI / 2;
-        spatulaScoop.rotation.x = Math.PI;
-        spatulaScoop.position.set(0.0, -0.02, 0);
+        const espatula = new Montador();
+        espatula.por(aco, cil(0.022, 0.018, 1.7, 16), -1.05, 0, 0, 0, 0, Math.PI / 2);
+        espatula.por(latao, cil(0.034, 0.034, 0.55, 18), -1.75, 0, 0, 0, 0, Math.PI / 2);
+        espatula.montar(saltSpatulaGroup);
+        const conchaMat = new THREE.MeshStandardMaterial({ color: 0xc9ccce, metalness: 1, roughness: 0.2, side: THREE.DoubleSide });
+        const spatulaScoop = new THREE.Mesh(new THREE.SphereGeometry(0.13, 32, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), conchaMat);
+        spatulaScoop.scale.set(1.7, 0.5, 0.8);
+        spatulaScoop.position.set(0, 0.02, 0);
         saltSpatulaGroup.add(spatulaScoop);
-        const saltMoundMat = new THREE.MeshStandardMaterial({
-            color: 0xf8fafc,
-            roughness: 0.72,
-            metalness: 0.02,
-            emissive: 0xe2e8f0,
-            emissiveIntensity: 0.14,
-        });
-        const saltSpoonMound = new THREE.Mesh(new THREE.DodecahedronGeometry(0.095, 1), saltMoundMat);
+        const saltMoundMat = new THREE.MeshStandardMaterial({ color: 0xf1efe9, roughness: 0.6, metalness: 0 });
+        const saltSpoonMound = new THREE.Mesh(new THREE.IcosahedronGeometry(0.095, 3), saltMoundMat);
         saltSpoonMound.scale.set(1.25, 0.72, 0.95);
-        saltSpoonMound.position.set(0.0, 0.04, 0);
+        saltSpoonMound.position.set(0.0, 0.03, 0);
         saltSpatulaGroup.add(saltSpoonMound);
         const SALT_GRAIN_COUNT = 64;
-        const saltGrainInstanced = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.028, 0), saltMoundMat, SALT_GRAIN_COUNT);
-        saltGrainInstanced.visible = false;
-        saltGrainInstanced.renderOrder = 12;
-        scene.add(saltGrainInstanced);
+        const graosSal = criarFlocos(comuns, SALT_GRAIN_COUNT);
+        graosSal.material.uniforms.uCorA.value.set(0xf4f2ec);
+        graosSal.material.uniforms.uCorB.value.set(0xffffff);
+        graosSal.material.uniforms.uFaisca.value = 0.5;
+        graosSal.renderOrder = 12;
+        scene.add(graosSal);
         const saltGrainSeeds = Array.from({ length: SALT_GRAIN_COUNT }, (_, i) => ({
             delay: (i / SALT_GRAIN_COUNT) * 0.42,
             angle: ((i * 137.5) % 360) * (Math.PI / 180),
@@ -2238,16 +913,7 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
         gasBubblerGroup.position.set(TUBE_X_POSITIONS[1], 2.65, 0);
         gasBubblerGroup.visible = false;
         scene.add(gasBubblerGroup);
-        const gasTubeGlassMat = new THREE.MeshPhysicalMaterial({
-            color: 0xe0f2fe,
-            roughness: 0.06,
-            metalness: 0.04,
-            transparent: true,
-            opacity: 0.82,
-            clearcoat: 1.0,
-            emissive: 0xfef08a,
-            emissiveIntensity: 0.14,
-        });
+        const gasTubeGlassMat = criarVidroFino(comuns, { avanco: 0.42, corpo: 0.34, tinta: 0xfbf6dc });
         const gasDeliveryCurve = new THREE.CatmullRomCurve3([
             new THREE.Vector3(0.0, 0.74, 0.0), // Submerged porous glass diffuser tip inside Tube 2 liquid
             new THREE.Vector3(0.0, 2.75, 0.0), // Vertical borosilicate dip stem inside Tube 2
@@ -2258,200 +924,17 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             new THREE.Vector3(0.0, 6.28, BOTTLE_Z), // Arch peak over open GL45 neck of H₂S (g) bottle
             new THREE.Vector3(0.0, 5.76, BOTTLE_Z), // Connects cleanly into H₂S (g) bottle mouth
         ]);
-        const gasTubeMesh = new THREE.Mesh(new THREE.TubeGeometry(gasDeliveryCurve, 56, 0.044, 14, false), gasTubeGlassMat);
-        gasTubeMesh.renderOrder = 13;
-        gasBubblerGroup.add(gasTubeMesh);
-        const gasDiffuserTip = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.066, 0.18, 16), new THREE.MeshStandardMaterial({
-            color: 0xfef9c3,
-            roughness: 0.65,
-            metalness: 0.05,
-            emissive: 0xfacc15,
-            emissiveIntensity: 0.28,
-        }));
+        gasBubblerGroup.add(vidrar(new THREE.Mesh(new THREE.TubeGeometry(gasDeliveryCurve, 72, 0.044, 16, false), gasTubeGlassMat), 13));
+        const gasDiffuserTip = new THREE.Mesh(cil(0.074, 0.066, 0.18, 20), new THREE.MeshStandardMaterial({ color: 0xe8dcae, roughness: 0.75, metalness: 0 }));
         gasDiffuserTip.position.set(0, 0.72, 0);
         gasBubblerGroup.add(gasDiffuserTip);
-        const gasValveCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.20, 16), rackBrassMat);
+        const gasValveCollar = new THREE.Mesh(cil(0.075, 0.075, 0.20, 20), latao);
         gasValveCollar.position.set(0.86, 4.55, -1.05);
         gasBubblerGroup.add(gasValveCollar);
-        // =========================================================================
-        // 7. UPGRADED 3D DARKFIELD MOLECULAR OPTICAL LOUPE (RETICLE + TRUE LATTICE)
-        // =========================================================================
-        const molecularLensGroup = new THREE.Group();
-        molecularLensGroup.position.set(TUBE_X_POSITIONS[0], 2.15, 1.46);
-        molecularLensGroup.visible = false;
+        const lente = criarLente(comuns, latao, criarVidroFino(comuns, { corpo: 0.01 }));
+        const molecularLensGroup = lente.grupo;
+        molecularLensGroup.position.x = TUBE_X_POSITIONS[0];
         scene.add(molecularLensGroup);
-        // Outer machined dark-titanium optical housing
-        const lensOuterHousing = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.048, 20, 64), rackDarkMetalMat);
-        molecularLensGroup.add(lensOuterHousing);
-        const lensFrameRing = new THREE.Mesh(new THREE.TorusGeometry(0.89, 0.024, 16, 64), new THREE.MeshStandardMaterial({
-            color: 0x38bdf8,
-            emissive: 0x0284c7,
-            emissiveIntensity: 0.92,
-            metalness: 0.78,
-            roughness: 0.16,
-        }));
-        molecularLensGroup.add(lensFrameRing);
-        const lensInnerRing = new THREE.Mesh(new THREE.TorusGeometry(0.83, 0.011, 12, 64), rackBrassMat);
-        molecularLensGroup.add(lensInnerRing);
-        // High-contrast darkfield optical microscopy chamber backdrop (behind ions at z = -0.34)
-        const lensBackdropTex = createLensDarkfieldBackdropTexture(maxAnisotropy);
-        const lensDarkfieldBackdrop = new THREE.Mesh(new THREE.CircleGeometry(0.88, 64), new THREE.MeshBasicMaterial({
-            map: lensBackdropTex,
-            transparent: true,
-            opacity: 0.98,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-        }));
-        lensDarkfieldBackdrop.position.z = -0.34;
-        lensDarkfieldBackdrop.renderOrder = 18;
-        molecularLensGroup.add(lensDarkfieldBackdrop);
-        // Subtle front crystal optical gloss rim
-        const lensFrontCrystal = new THREE.Mesh(new THREE.CircleGeometry(0.86, 48), new THREE.MeshPhysicalMaterial({
-            color: 0x7dd3fc,
-            roughness: 0.04,
-            transparent: true,
-            opacity: 0.055,
-            clearcoat: 1.0,
-            depthWrite: false,
-        }));
-        lensFrontCrystal.position.z = 0.28;
-        lensFrontCrystal.renderOrder = 24;
-        molecularLensGroup.add(lensFrontCrystal);
-        // Subtle cyan optical leader cone connecting the 3D loupe back into the active test tube
-        const lensBeamMat = new THREE.MeshBasicMaterial({
-            color: 0x38bdf8,
-            transparent: true,
-            opacity: 0.18,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-        });
-        const lensLeaderBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.36, 1.38, 24, 1, true), lensBeamMat);
-        lensLeaderBeam.rotation.x = Math.PI / 2;
-        lensLeaderBeam.position.set(0, -0.06, -0.96);
-        molecularLensGroup.add(lensLeaderBeam);
-        // Top optical header badge: LENTE 3D · 10⁷× · ESCALA 0,5 nm
-        const lensHeaderTex = createLensHeaderPlaqueTexture(maxAnisotropy);
-        const lensHeaderSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-            map: lensHeaderTex,
-            transparent: true,
-            depthTest: false,
-            depthWrite: false,
-        }));
-        lensHeaderSprite.position.set(0, 1.08, 0.14);
-        lensHeaderSprite.scale.set(1.18, 0.24, 1);
-        lensHeaderSprite.renderOrder = 27;
-        molecularLensGroup.add(lensHeaderSprite);
-        // Floating High-DPI 3D Cation & Anion Symbol Badges Mounted at Rim of Optical Loupe
-        let lastLensStageId = '';
-        const cationBadgeMat = new THREE.SpriteMaterial({
-            map: createIonBadgeTexture('Ag⁺', '#E2E8F0', 'CÁTION'),
-            transparent: true,
-            depthTest: false,
-            depthWrite: false,
-        });
-        const cationBadgeSprite = new THREE.Sprite(cationBadgeMat);
-        cationBadgeSprite.position.set(-0.76, 0.72, 0.22);
-        cationBadgeSprite.scale.set(0.76, 0.29, 1);
-        cationBadgeSprite.renderOrder = 27;
-        molecularLensGroup.add(cationBadgeSprite);
-        const anionBadgeMat = new THREE.SpriteMaterial({
-            map: createIonBadgeTexture('Cl⁻', '#4ADE80', 'ÂNION'),
-            transparent: true,
-            depthTest: false,
-            depthWrite: false,
-        });
-        const anionBadgeSprite = new THREE.Sprite(anionBadgeMat);
-        anionBadgeSprite.position.set(0.76, -0.72, 0.22);
-        anionBadgeSprite.scale.set(0.76, 0.29, 1);
-        anionBadgeSprite.renderOrder = 27;
-        molecularLensGroup.add(anionBadgeSprite);
-        const ION_NODE_COUNT = 18;
-        const ionAtomGeo = new THREE.SphereGeometry(0.105, 24, 24);
-        const ionBondGeo = new THREE.CylinderGeometry(0.017, 0.017, 1.0, 12);
-        const hydrationRingGeo = new THREE.TorusGeometry(0.165, 0.010, 8, 28);
-        const ionNodes = [];
-        for (let i = 0; i < ION_NODE_COUNT; i++) {
-            const gx = i % 3;
-            const gy = Math.floor(i / 3) % 3;
-            const gz = Math.floor(i / 9);
-            // True 3D alternating checkerboard (rock-salt ionic crystal structure)
-            const isAnion = (gx + gy + gz) % 2 === 1;
-            const mat = new THREE.MeshPhysicalMaterial({
-                color: isAnion ? 0x4ade80 : 0xe2e8f0,
-                emissive: isAnion ? 0x166534 : 0x334155,
-                emissiveIntensity: 0.34,
-                roughness: 0.16,
-                metalness: 0.18,
-                clearcoat: 1.0,
-                clearcoatRoughness: 0.08,
-            });
-            const mesh = new THREE.Mesh(ionAtomGeo, mat);
-            mesh.renderOrder = 22;
-            const lx = (gx - 1) * 0.28;
-            const ly = (gy - 1) * 0.28;
-            const lz = (gz - 0.5) * 0.24;
-            const theta = (i / ION_NODE_COUNT) * Math.PI * 2;
-            const phi = ((i * 7) % 11) * 0.28 - 1.4;
-            const r = 0.44 + (i % 3) * 0.09;
-            const freeOffset = new THREE.Vector3(Math.cos(theta) * r, Math.sin(phi) * 0.46, Math.sin(theta) * 0.18);
-            const latticeOffset = new THREE.Vector3(lx, ly, lz);
-            // Dual orthogonal translucent H₂O solvation shell rings that rupture when Qps > Kps
-            const hydrationMat = new THREE.MeshBasicMaterial({
-                color: 0x38bdf8,
-                transparent: true,
-                opacity: 0.58,
-                depthWrite: false,
-            });
-            const hydrationRing = new THREE.Mesh(hydrationRingGeo, hydrationMat);
-            hydrationRing.renderOrder = 21;
-            const hydrationRingB = new THREE.Mesh(hydrationRingGeo, hydrationMat);
-            hydrationRingB.renderOrder = 21;
-            molecularLensGroup.add(mesh);
-            molecularLensGroup.add(hydrationRing);
-            molecularLensGroup.add(hydrationRingB);
-            ionNodes.push({
-                mesh,
-                mat,
-                hydrationRing,
-                hydrationRingB,
-                hydrationMat,
-                isAnion,
-                gx,
-                gy,
-                gz,
-                freeOffset,
-                latticeOffset,
-            });
-        }
-        // Build authentic nearest-neighbor Cation <-> Anion ionic crystal lattice bonds
-        const latticeBondMat = new THREE.MeshStandardMaterial({
-            color: 0xbae6fd,
-            emissive: 0x38bdf8,
-            emissiveIntensity: 0.72,
-            roughness: 0.22,
-            metalness: 0.3,
-            transparent: true,
-            opacity: 0,
-        });
-        const latticeBonds = [];
-        for (let i = 0; i < ionNodes.length; i++) {
-            for (let j = i + 1; j < ionNodes.length; j++) {
-                const manhattan = Math.abs(ionNodes[i].gx - ionNodes[j].gx) +
-                    Math.abs(ionNodes[i].gy - ionNodes[j].gy) +
-                    Math.abs(ionNodes[i].gz - ionNodes[j].gz);
-                if (manhattan === 1) {
-                    const bondMesh = new THREE.Mesh(ionBondGeo, latticeBondMat);
-                    bondMesh.visible = false;
-                    bondMesh.renderOrder = 20;
-                    molecularLensGroup.add(bondMesh);
-                    latticeBonds.push({ a: i, b: j, mesh: bondMesh });
-                }
-            }
-        }
-        if (!isSoftwareGl) {
-            renderer.compile(scene, camera);
-        }
         // Raycasting for Tube / Bottle / Bunsen selection (primary pointer only; never fire on 2-finger pinch)
         const raycaster = new THREE.Raycaster();
         const pointer = new THREE.Vector2();
@@ -2517,12 +1000,10 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             const h = container.clientHeight || window.innerHeight;
             if (w <= 0 || h <= 0)
                 return;
-            const nextDpr = window.devicePixelRatio || 1;
-            renderer.setPixelRatio(isSoftwareGl ? 1 : isMobileDevice ? Math.min(nextDpr, 1.25) : Math.min(nextDpr, 2));
+            renderer.setPixelRatio(limitePixels());
             camera.aspect = w / h;
             camera.updateProjectionMatrix();
             renderer.setSize(w, h);
-            composer?.setSize(w, h);
         };
         const onOrientationChange = () => {
             onResize();
@@ -2536,6 +1017,7 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
         // Frame-Paced Render Loop (pauses cleanly when tab/app is hidden)
         let frameId = 0;
         let isDisposed = false;
+        let pronto = false;
         let isHiddenPaused = typeof document !== 'undefined' ? document.hidden : false;
         let lastTimeMs = performance.now();
         let elapsed = 0;
@@ -2546,7 +1028,7 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
                 clearTimeout(frameId);
                 frameId = 0;
             }
-            else if (!isDisposed && !frameId) {
+            else if (!isDisposed && !frameId && pronto) {
                 lastTimeMs = performance.now();
                 frameId = requestAnimationFrame(tick);
             }
@@ -2574,12 +1056,34 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             };
             frameId = window.setTimeout(poll, 5);
         }
+        // A resolução da imagem 3D acompanha a placa: desce se o quadro atrasa, sobe se sobra tempo
+        // (os textos da tela não mudam). Se subir atrasou, volta e não tenta de novo.
+        const ritmo = { soma: 0, n: 0, calma: 0, teto: leve ? 1 : 1.5 / Math.max(1, limitePixels() / 1.2) };
+        const cuidarDoRitmo = (seg) => {
+            if (isSoftwareGl || seg > 0.25) return;
+            ritmo.soma += seg;
+            if (++ritmo.n < 40) return;
+            const media = ritmo.soma / ritmo.n;
+            ritmo.soma = ritmo.n = 0;
+            renderer.domElement.dataset.escala = filme.escala.toFixed(2);
+            if (media > 0.0285 && filme.escala > 0.75) {
+                ritmo.teto = Math.min(ritmo.teto, filme.escala);
+                filme.escala = Math.max(0.75, filme.escala * Math.max(0.85, Math.sqrt(0.025 / media)));
+                ritmo.calma = 0;
+            }
+            else if (media < 0.0175 && filme.escala * 1.08 < ritmo.teto && ++ritmo.calma > 4) {
+                filme.escala *= 1.08;
+                ritmo.calma = 0;
+            }
+        };
         function tick() {
             if (isDisposed || isHiddenPaused)
                 return;
             const nowMs = performance.now();
             const dt = Math.min((nowMs - lastTimeMs) / 1000, 0.1);
             lastTimeMs = nowMs;
+            cuidarDoRitmo((nowMs - ritmo.antes || 0) / 1000);
+            ritmo.antes = nowMs;
             const { appMode: curAppMode, poemDirectives: curPoem, activeStageId: curStageId, progress: curProgress, playbackSpeed: curSpeed, cameraPreset: curPreset, molecularLensOpen: curLensOpen, cobaltFilterEnabled: curCobaltFilter, cobaltFilterOverride: curCobaltOverride, selectedFlameElement: curSelectedFlame, dofEnabled: curDofEnabled, userControllingCamera, } = stateRef.current;
             elapsed += dt * curSpeed;
             const isPoemMode = curAppMode === 'poema' && curPoem !== null;
@@ -2609,13 +1113,10 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             const smoothReaction = smoothstep01(reactionFactor);
             const settleFactor = tubeProgActive < 0.68 ? 0 : Math.min(1, (tubeProgActive - 0.68) / 0.32);
             const clarificationRatio = smoothstep01(settleFactor);
-            // Dynamic Per-Scene & Per-Strophe Studio Lighting + Overhead Spotlight Tracking
-            const activePrimaryPptHex = (isPoemMode && curPoem.precipitatePrimaryHex) || activeStage.precipitateColorHex;
-            const activeSecondaryPptHex = (isPoemMode && curPoem.precipitateSecondaryHex) || activeStage.precipitateSecondaryColorHex;
-            _colorA.set(activePrimaryPptHex);
-            _colorB.set((isPoemMode && curPoem.solutionTintHex) || activeStage.solutionMidReactionColorHex);
-            activeTubeLight.color.lerpColors(_colorB, _colorA, 0.35);
-            activeTubeLight.position.x = THREE.MathUtils.damp(activeTubeLight.position.x, activeTubeX, 6, dt);
+            comuns.uTempo.value = elapsed;
+            // =======================================================================
+            // LUZ DA CENA: cada fase tem a sua, com o facho seguindo a ação
+            // =======================================================================
             let spotTargetX = activeTubeX;
             let spotTargetY = 1.9;
             let spotTargetZ = 0.0;
@@ -2638,17 +1139,26 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             stropheSpotTarget.position.y = THREE.MathUtils.damp(stropheSpotTarget.position.y, spotTargetY, 4.5, dt);
             stropheSpotTarget.position.z = THREE.MathUtils.damp(stropheSpotTarget.position.z, spotTargetZ, 4.5, dt);
             stropheSpotLight.position.x = THREE.MathUtils.damp(stropheSpotLight.position.x, spotTargetX * 0.85, 3.2, dt);
-            _colorA.set(lightingMood.spotColorHex);
+            // o facho fica sempre em branco quente: luz colorida mentiria sobre a cor dos precipitados
+            _colorA.set(lightingMood.spotColorHex).lerp(_colorB.set(0xfff1dc), 0.80);
             stropheSpotLight.color.lerp(_colorA, Math.min(1, dt * 4));
-            stropheSpotLight.intensity = THREE.MathUtils.damp(stropheSpotLight.intensity, lightingMood.spotIntensity, 4, dt);
-            _colorA.set(lightingMood.keyColorHex);
+            stropheSpotLight.intensity = THREE.MathUtils.damp(stropheSpotLight.intensity, lightingMood.spotIntensity * 11, 4, dt);
+            _colorA.set(lightingMood.keyColorHex).lerp(_colorB.set(0xffffff), 0.45);
             keyLight.color.lerp(_colorA, Math.min(1, dt * 3.5));
-            keyLight.intensity = THREE.MathUtils.damp(keyLight.intensity, lightingMood.keyIntensity, 4, dt);
-            _colorA.set(lightingMood.rimColorHex);
+            keyLight.intensity = THREE.MathUtils.damp(keyLight.intensity, lightingMood.keyIntensity * 1.3, 4, dt);
+            _colorA.set(lightingMood.rimColorHex).lerp(_colorB.set(0xffe2b4), 0.5);
             rimLight.color.lerp(_colorA, Math.min(1, dt * 3.5));
-            rimLight.intensity = THREE.MathUtils.damp(rimLight.intensity, lightingMood.rimIntensity, 4, dt);
-            hemiLight.intensity = THREE.MathUtils.damp(hemiLight.intensity, 0.78 * lightingMood.ambientFactor, 4, dt);
-            // =======================================================================
+            rimLight.intensity = THREE.MathUtils.damp(rimLight.intensity, lightingMood.rimIntensity * 0.9, 4, dt);
+            scene.environmentIntensity = THREE.MathUtils.damp(scene.environmentIntensity, 0.95 * lightingMood.ambientFactor, 4, dt);
+            comuns.uLuzCor.value.copy(keyLight.color).multiplyScalar(keyLight.intensity * 0.42);
+            comuns.uAmbiente.value.setRGB(0.23, 0.215, 0.20).multiplyScalar(scene.environmentIntensity);
+            manchas.uniforms.uLuzCor.value.copy(keyLight.color).multiplyScalar(keyLight.intensity * 0.45);
+            parede.material.uniforms.uFocoX.value = stropheSpotTarget.position.x;
+            painel.material.uniforms.uFocoX.value = THREE.MathUtils.damp(painel.material.uniforms.uFocoX.value, inFlamePhase ? 3.6 : activeTubeX, 3.2, dt);
+            painel.material.uniforms.uForca.value = THREE.MathUtils.damp(painel.material.uniforms.uForca.value, inFlamePhase ? 0.24 : 0.66, 3, dt);
+            comuns.uPainel.value.x = painel.material.uniforms.uFocoX.value;
+            comuns.uPainel.value.y = painel.material.uniforms.uForca.value;
+            parede.material.uniforms.uForca.value = 0.45 + 0.6 * lightingMood.ambientFactor;
             // A. UPDATE MODE/VERSE BOTTLE LABELS & ANIMATE REAGENT CAPS ON IRON SHELF
             // =======================================================================
             const pipetteProg = isPoemMode && curPoem.pipetteDoseProgress !== null
@@ -2660,16 +1170,11 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
                 const isTargetBottle = idx === activeTubeIdx;
                 // Swap high-DPI bottle label cleanly for all 10 Poem reagents (zero runtime texture creation!)
                 const desiredTex = isPoemMode
-                    ? isTargetBottle
-                        ? poemBottleLabelTextures[curPoem.activeBottleId]
-                        : poemBottleLabelTextures[DEFAULT_POEM_SLOT_BOTTLES[idx]]
+                    ? rotuloDoPoema(isTargetBottle ? curPoem.activeBottleId : DEFAULT_POEM_SLOT_BOTTLES[idx])
                     : bRig.defaultLabelTex;
                 if (bRig.labelMat.map !== desiredTex) {
                     bRig.labelMat.map = desiredTex;
-                    bRig.labelMat.emissiveMap = desiredTex;
-                    bRig.labelMat.needsUpdate = true;
                 }
-                bRig.labelMat.emissiveIntensity = isTargetBottle ? 0.14 : 0.07;
                 // Open cap when pipette aspirates OR when H₂S gas delivery tube connects to Bottle 1
                 const gasOpen = isTargetBottle && gasBubblerDepth > 0.05 ? gasBubblerDepth : 0;
                 const pipOpen = isTargetBottle && !parkPipetteNow && pipetteProg < 0.31
@@ -2752,26 +1257,15 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             pipetteGroup.position.x = THREE.MathUtils.damp(pipetteGroup.position.x, targetPipX, 8.5, dt);
             pipetteGroup.position.y = THREE.MathUtils.damp(pipetteGroup.position.y, targetPipY, 8.5, dt);
             pipetteGroup.position.z = THREE.MathUtils.damp(pipetteGroup.position.z, targetPipZ, 8.5, dt);
-            // Dynamically sort pipette glass & liquid against amber reagent bottles (renderOrder 2..5):
-            // - When dipping inside the bottle neck OR viewed from behind the shelf -> sort inside/behind bottle front glass (3..4)
-            // - When hovering/gliding in front of the bottle -> sort strictly in front of ALL bottle & tube glass (18..20)
-            const pipetteInsideBottle = Math.abs(pipetteGroup.position.z - BOTTLE_Z) < 0.52 &&
-                pipetteGroup.position.y < SHELF_TOP_Y + 2.95;
-            const pipCamDistSq = (camera.position.x - pipetteGroup.position.x) ** 2 +
-                (camera.position.z - pipetteGroup.position.z) ** 2;
-            const bottlePlaneDistSq = (camera.position.x - pipetteGroup.position.x) ** 2 +
-                (camera.position.z - BOTTLE_Z) ** 2;
-            const sortPipetteBehindAmber = pipetteInsideBottle || pipCamDistSq > bottlePlaneDistSq + 0.18;
-            pipetteLiquidMesh.renderOrder = sortPipetteBehindAmber ? 3 : 18;
-            tipMesh.renderOrder = sortPipetteBehindAmber ? 4 : 19;
-            barrelMesh.renderOrder = sortPipetteBehindAmber ? 4 : 19;
-            tipRimMesh.renderOrder = sortPipetteBehindAmber ? 4 : 20;
-            barrelRimMesh.renderOrder = sortPipetteBehindAmber ? 4 : 20;
             const velZ = targetPipZ - pipetteGroup.position.z;
             pipetteGroup.rotation.x = THREE.MathUtils.damp(pipetteGroup.rotation.x, THREE.MathUtils.clamp(velZ * 0.11, -0.16, 0.16), 8, dt);
             pipetteLiquidMat.color.set(activeDropColor);
-            pipetteLiquidMesh.scale.y = THREE.MathUtils.damp(pipetteLiquidMesh.scale.y, targetPipLiquidFill, 8, dt);
+            uCheio.value = THREE.MathUtils.damp(uCheio.value, targetPipLiquidFill, 8, dt);
             fallingDropMat.color.set(activeDropColor);
+            // reagente incolor continua transparente na pipeta e na gota
+            const c = fallingDropMat.color, intensidadeCor = Math.min(1, (Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b)) * 1.3);
+            pipetteLiquidMat.opacity = 0.20 + 0.62 * intensidadeCor;
+            fallingDropMat.opacity = 0.42 + 0.48 * intensidadeCor;
             // BRISK NATURAL FIRST DROPLET (0.360 -> 0.405 in pipetteProg)
             const activeRig = tubeRigs[activeTubeIdx];
             const tipWorldY = pipetteGroup.position.y - 0.68;
@@ -2791,7 +1285,6 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
                     fallingDropMesh.scale.set(0.78 - fallT * 0.1, 1.12 + fallT * 0.65, 0.78 - fallT * 0.1);
                     fallingDropMesh.position.set(pipetteGroup.position.x, THREE.MathUtils.lerp(tipWorldY - 0.06, meniscusWorldY, fallT * fallT), pipetteGroup.position.z);
                 }
-                activeRig.rippleRingMat.opacity = 0;
             }
             else if (!parkPipetteNow && pipetteProg >= FIRST_DROP_IMPACT_PROGRESS && pipetteProg <= 0.68) {
                 const dropCycleProgress = (elapsed * 1.95) % 1.0;
@@ -2809,19 +1302,15 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
                     fallingDropMesh.visible = false;
                     if (stateRef.current.lastDropCycle !== dropCycleIndex) {
                         stateRef.current.lastDropCycle = dropCycleIndex;
+                        activeRig.impacto = elapsed;
                         if (stateRef.current.isPlaying) {
                             labAudio.playDropSound();
                         }
                     }
-                    const rippleT = (dropCycleProgress - 0.38) / 0.62;
-                    const rippleScale = 0.4 + rippleT * 3.1;
-                    activeRig.rippleRingMesh.scale.set(rippleScale, rippleScale, 1);
-                    activeRig.rippleRingMat.opacity = (1 - rippleT) * 0.82;
                 }
             }
             else {
                 fallingDropMesh.visible = false;
-                activeRig.rippleRingMat.opacity = 0;
             }
             // Apply smooth rubber bulb squeeze deformation
             const bulbXZ = 0.95 - targetBulbSqueeze;
@@ -2835,7 +1324,7 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             const saltProg = isPoemMode ? curPoem.saltDissolveProgress : 0;
             const showSpatula = isPoemMode && curPoem.specialAction === 'salt-dissolve';
             saltSpatulaGroup.visible = showSpatula;
-            saltGrainInstanced.visible = showSpatula;
+            graosSal.comecar();
             if (showSpatula) {
                 const approachT = smoothstep01(Math.min(1, saltProg / 0.22));
                 const pourT = smoothstep01(Math.max(0, Math.min(1, (saltProg - 0.18) / 0.46)));
@@ -2854,26 +1343,18 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
                     const seed = saltGrainSeeds[i];
                     const localGrainT = (saltProg - 0.16 - seed.delay) / 0.50;
                     if (localGrainT <= 0 || localGrainT >= 1.0) {
-                        _dummyObj.position.set(0, -10, 0);
-                        _dummyObj.scale.setScalar(0.001);
+                        continue;
                     }
-                    else {
-                        const y = THREE.MathUtils.lerp(3.34, 0.74, Math.pow(localGrainT, 0.88));
-                        const inWater = y < meniscusWorldY;
-                        const swirl = inWater ? (meniscusWorldY - y) * 1.9 : 0;
-                        const rad = inWater ? seed.radius * (0.65 + localGrainT * 0.95) : seed.radius * 0.30;
-                        const gx = TUBE_X_POSITIONS[0] + Math.cos(seed.angle + swirl + elapsed * 2.2) * rad;
-                        const gz = Math.sin(seed.angle + swirl + elapsed * 2.2) * rad;
-                        const dissolveScale = localGrainT > 0.58 ? Math.max(0.01, 1 - (localGrainT - 0.58) / 0.42) : 1.0;
-                        _dummyObj.position.set(gx, y, gz);
-                        _dummyObj.rotation.set(elapsed * 3 + i, seed.angle, i);
-                        _dummyObj.scale.setScalar(dissolveScale * (0.82 + (i % 4) * 0.14));
-                    }
-                    _dummyObj.updateMatrix();
-                    saltGrainInstanced.setMatrixAt(i, _dummyObj.matrix);
+                    const y = THREE.MathUtils.lerp(3.34, 0.74, Math.pow(localGrainT, 0.88));
+                    const inWater = y < meniscusWorldY;
+                    const swirl = inWater ? (meniscusWorldY - y) * 1.9 : 0;
+                    const rad = inWater ? seed.radius * (0.65 + localGrainT * 0.95) : seed.radius * 0.30;
+                    const some = localGrainT > 0.58 ? Math.max(0, 1 - (localGrainT - 0.58) / 0.42) : 1.0;
+                    graosSal.por(TUBE_X_POSITIONS[0] + Math.cos(seed.angle + swirl + elapsed * 2.2) * rad, y, Math.sin(seed.angle + swirl + elapsed * 2.2) * rad, some * (0.050 + (i % 4) * 0.010), Math.min(1, some * 1.6), (i * 0.37) % 1);
                 }
-                saltGrainInstanced.instanceMatrix.needsUpdate = true;
             }
+            graosSal.terminar();
+            graosSal.material.uniforms.uEixo.value.set(TUBE_X_POSITIONS[0], 0);
             // Borosilicate H₂S gas delivery bubbler tube (Estrofe III)
             const showGasBubbler = gasBubblerDepth > 0.01;
             gasBubblerGroup.visible = showGasBubbler;
@@ -2883,156 +1364,92 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
                 gasBubblerGroup.position.y = THREE.MathUtils.damp(gasBubblerGroup.position.y, targetGasY, 15, dt);
             }
             // =======================================================================
-            // C. UPDATE ALL 5 TEST TUBES: CLEAR -> ORGANIC VOLUMETRIC TURBIDITY -> FLAT GRANULAR BED + TRANSLUCENT SUPERNATANT
+            // C. OS CINCO TUBOS: cor da solução, nuvem, decantação e leito
             // =======================================================================
             CATION_MARCH_STAGES.forEach((stage, idx) => {
-                const rig = tubeRigs[idx];
-                const selectorRing = tubeSelectorRings[idx];
+                const rig = tubeRigs[idx], u = rig.u;
                 const isCurrent = idx === activeTubeIdx;
                 const isCompleted = idx < activeTubeIdx;
                 const tubeProg = isCurrent ? tubeProgActive : isCompleted ? 1.0 : 0.0;
-                // Turbid colloidal diffusion cascades downward right after impact (0.405 -> 0.58)
-                const tTurbidSurge = smoothstep01(tubeProg < FIRST_DROP_IMPACT_PROGRESS
-                    ? 0
-                    : (tubeProg - FIRST_DROP_IMPACT_PROGRESS) / 0.175);
-                // Gravitational Stokes sedimentation & supernatant clarification (0.64 -> 1.00)
+                const tTurbidSurge = smoothstep01(tubeProg < FIRST_DROP_IMPACT_PROGRESS ? 0 : (tubeProg - FIRST_DROP_IMPACT_PROGRESS) / 0.175);
                 const tClarify = smoothstep01(tubeProg < 0.64 ? 0 : (tubeProg - 0.64) / 0.36);
-                const ringMat = selectorRing.material;
-                ringMat.emissiveIntensity = isCurrent ? 1.1 + Math.sin(elapsed * 3.2) * 0.2 : 0.08;
-                selectorRing.scale.setScalar(isCurrent ? 1.08 : 0.92);
-                // Aqueous color transition: Initial clear -> Turbid mid-reaction -> Crystal-clear translucent supernatant
-                const poemSolOverride = isCurrent && isPoemMode ? curPoem.solutionTintHex : null;
-                const poemPptPrimary = isCurrent && isPoemMode ? curPoem.precipitatePrimaryHex : null;
-                const poemPptSecondary = isCurrent && isPoemMode ? curPoem.precipitateSecondaryHex : null;
-                const poemClarifiedOp = isCurrent && isPoemMode ? curPoem.solutionClarifiedOverride : null;
+                const anel = tubeSelectorRings[idx].material.color;
+                anel.setRGB(1.0, 0.52, 0.14).multiplyScalar(isCurrent ? 1.15 + Math.sin(elapsed * 3.2) * 0.25 : 0.04);
+                // cor da solução, em absorção
+                const poem = isCurrent && isPoemMode ? curPoem : null;
                 _colorA.set(stage.solutionInitialColorHex);
-                _colorB.set(poemSolOverride ?? stage.solutionMidReactionColorHex);
-                _colorC.set(poemSolOverride ?? stage.solutionClarifiedColorHex);
-                if (tClarify <= 0.001) {
-                    rig.liquidMat.color.lerpColors(_colorA, _colorB, tTurbidSurge);
-                }
-                else {
-                    _colorA.lerpColors(_colorA, _colorB, tTurbidSurge);
-                    rig.liquidMat.color.lerpColors(_colorA, _colorC, tClarify);
-                }
-                const meniscusMatRef = rig.meniscusMesh.material;
-                meniscusMatRef.color.copy(rig.liquidMat.color);
-                meniscusMatRef.opacity = THREE.MathUtils.lerp(0.62, 0.26, tClarify);
-                // Smooth glassy translucent -> cloudy/turbid suspension -> crystal-clear translucent supernatant!
-                const turbidOpacity = 0.36 + tTurbidSurge * 0.44;
-                rig.liquidMat.opacity = THREE.MathUtils.lerp(turbidOpacity, poemClarifiedOp ?? stage.solutionClarifiedOpacity, tClarify);
-                const turbidRoughness = 0.05 + tTurbidSurge * 0.38;
-                rig.liquidMat.roughness = THREE.MathUtils.lerp(turbidRoughness, 0.02, tClarify);
-                // Update Organic Volumetric Colloidal Turbidity GLSL Shader (live poem colors, blackening wave, or default stage colors)
-                const isBlackening = isCurrent && isPoemMode && curPoem.specialAction === 'blacken-react';
+                _colorB.set(poem?.solutionTintHex ?? stage.solutionMidReactionColorHex);
+                _colorC.set(poem?.solutionTintHex ?? stage.solutionClarifiedColorHex);
+                if (idx === 1) _vec3A.set(3.3, 0.95, 0.10);
+                else absorcao(_colorA, idx === 2 ? 0.85 : 0.22, _vec3A);
+                absorcao(_colorB, idx === 2 ? 1.0 : 0.35, _vec3B);
+                absorcao(_colorC, idx === 2 ? 0.8 : 0.28, _vec3C);
+                _vec3A.lerp(_vec3B, tTurbidSurge).lerp(_vec3C, tClarify);
+                u.uAbs.value.lerp(_vec3A, Math.min(1, dt * 10));
+                // cor do precipitado (o poema troca de metal; o calomelano enegrece com a amônia)
+                const isBlackening = poem?.specialAction === 'blacken-react';
                 if (isBlackening) {
-                    _colorA.set('#F8FAFC').lerp(_colorC.set('#0F172A'), curPoem.blackenBlend);
-                    _colorB.set('#CBD5E1').lerp(_colorC.set('#334155'), curPoem.blackenBlend);
+                    _colorA.set('#F8FAFC').lerp(_colorC.set('#0A0D14'), curPoem.blackenBlend);
+                    _colorB.set('#CBD5E1').lerp(_colorC.set('#232A36'), curPoem.blackenBlend);
                 }
                 else {
-                    _colorA.set(poemPptPrimary ?? stage.precipitateColorHex);
-                    _colorB.set(poemPptSecondary ?? stage.precipitateSecondaryColorHex);
+                    _colorA.set(poem?.precipitatePrimaryHex ?? stage.precipitateColorHex);
+                    _colorB.set(poem?.precipitateSecondaryHex ?? stage.precipitateSecondaryColorHex);
                 }
-                rig.turbidityShaderMat.uniforms.uPrimaryColor.value.lerp(_colorA, Math.min(1, dt * 16));
-                rig.turbidityShaderMat.uniforms.uSecondaryColor.value.lerp(_colorB, Math.min(1, dt * 16));
-                rig.turbidityShaderMat.uniforms.uTime.value = elapsed + idx * 1.7;
-                const blackenCloudPulse = isBlackening
-                    ? Math.sin(curPoem.blackenBlend * Math.PI) * 0.72
-                    : 0;
-                rig.turbidityShaderMat.uniforms.uBloom.value =
-                    tubeProg < FIRST_DROP_IMPACT_PROGRESS ? blackenCloudPulse : Math.max(tTurbidSurge, blackenCloudPulse);
-                rig.turbidityShaderMat.uniforms.uClarify.value = isBlackening
-                    ? Math.max(0.25, tClarify - blackenCloudPulse * 0.65)
-                    : tClarify;
-                const effectivePptDensity = isCurrent && isPoemMode && curPoem.precipitatePrimaryHex
-                    ? Math.max(stage.precipitateDensity, 0.92)
-                    : stage.precipitateDensity;
-                rig.turbidityShaderMat.uniforms.uDensity.value = effectivePptDensity;
-                // Flat-settled granular sediment bed accumulates smoothly & shrinks cleanly on NH₃ / NH₄HS redissolution!
-                const bedMult = isCurrent && isPoemMode ? curPoem.bedScaleMultiplier : 1.0;
+                // precipitado escuro é preto neutro (o tom azulado era da interface)
+                for (const c of [_colorA, _colorB]) {
+                    const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+                    if (l < 0.03) c.setScalar(l * 0.75);
+                }
+                u.uCorA.value.lerp(_colorA, Math.min(1, dt * 14));
+                u.uCorB.value.lerp(_colorB, Math.min(1, dt * 14));
+                const pulso = isBlackening ? Math.sin(curPoem.blackenBlend * Math.PI) * 0.72 : 0;
+                const nuvem = tubeProg < FIRST_DROP_IMPACT_PROGRESS ? pulso : Math.max(tTurbidSurge, pulso);
+                const clarear = isBlackening ? Math.max(0.25, tClarify - pulso * 0.65) : tClarify;
+                const densidade = poem?.precipitatePrimaryHex ? Math.max(stage.precipitateDensity, 0.92) : stage.precipitateDensity;
+                u.uTurvo.value = clarear > 0.995 ? 0 : nuvem;
+                u.uClarear.value = clarear;
+                u.uDens.value = densidade * JEITO[idx].dens;
+                const bedMult = poem ? curPoem.bedScaleMultiplier : 1.0;
                 const bedGrowth = smoothstep01(tubeProg < 0.56 ? 0 : (tubeProg - 0.56) / 0.40) * bedMult;
-                const showBed = bedGrowth > 0.015;
-                rig.precipitateBedMesh.visible = showBed;
-                if (showBed) {
-                    if (poemPptPrimary || isBlackening) {
-                        if (rig.precipitateBedMat.map !== neutralBedTex) {
-                            rig.precipitateBedMat.map = neutralBedTex;
-                            rig.precipitateBedMat.needsUpdate = true;
-                        }
-                        if (isBlackening) {
-                            _colorA.set('#F8FAFC').lerp(_colorC.set('#0F172A'), curPoem.blackenBlend);
-                        }
-                        else {
-                            _colorA.set(poemPptPrimary);
-                        }
-                        rig.precipitateBedMat.color.lerp(_colorA, Math.min(1, dt * 18));
-                    }
-                    else {
-                        if (rig.precipitateBedMat.map !== rig.defaultBedTex) {
-                            rig.precipitateBedMat.map = rig.defaultBedTex;
-                            rig.precipitateBedMat.needsUpdate = true;
-                        }
-                        rig.precipitateBedMat.color.setHex(0xffffff);
-                    }
-                    const bedHeightScale = 0.22 + bedGrowth * 0.88 * effectivePptDensity;
-                    // Always full tube width (x=1, z=1) so it conforms cleanly to the rounded glass bottom — NEVER a narrow cone!
-                    rig.precipitateBedMesh.scale.set(1.0, bedHeightScale, 1.0);
-                    rig.precipitateBedMat.opacity = Math.min(1.0, bedGrowth * 1.4);
-                }
+                u.uLeito.value = bedGrowth > 0.012 ? 0.06 + bedGrowth * 0.44 * densidade : 0;
+                u.uOndaT.value = Math.max(0, elapsed - rig.impacto);
+                u.uOndaF.value = isCurrent ? 1 : 0;
+                // mancha de luz na bancada: mesma absorção do líquido
+                const a = u.uAbs.value;
+                manchas.uniforms.uCor.value[idx].set(Math.exp(-a.x * 0.79), Math.exp(-a.y * 0.79), Math.exp(-a.z * 0.79));
+                manchas.uniforms.uTurvo.value[idx] = u.uTurvo.value * (1 - clarear);
+                manchas.uniforms.uLeito.value[idx] = u.uLeito.value;
             });
             // =======================================================================
-            // D. UPDATE SETTLING MICRO-CRYSTAL FLOCS (SWIRL IN CLOUD -> PACK ONTO FLAT BED)
+            // D. FLOCOS EM QUEDA
             // =======================================================================
-            if (isPoemMode && curPoem.specialAction === 'blacken-react') {
-                _colorA.set('#F8FAFC').lerp(_colorC.set('#0F172A'), curPoem.blackenBlend);
-                _colorB.set('#CBD5E1').lerp(_colorC.set('#334155'), curPoem.blackenBlend);
-            }
-            else {
-                _colorA.set(activePrimaryPptHex);
-                _colorB.set(activeSecondaryPptHex);
-            }
+            const ativo = tubeRigs[activeTubeIdx].u;
+            const topoLeito = 0.34 + Math.max(0.06, ativo.uLeito.value);
             const crystalMult = isPoemMode ? curPoem.bedScaleMultiplier : 1.0;
-            const activeCrystalDensity = isPoemMode && curPoem.precipitatePrimaryHex
-                ? Math.max(activeStage.precipitateDensity, 0.92)
-                : activeStage.precipitateDensity;
-            const activeCrystalCount = Math.floor(CRYSTAL_COUNT * smoothReaction * activeCrystalDensity * crystalMult);
-            for (let i = 0; i < CRYSTAL_COUNT; i++) {
-                if (i >= activeCrystalCount) {
-                    _dummyObj.position.set(0, -10, 0);
-                    _dummyObj.scale.setScalar(0.001);
-                    _dummyObj.updateMatrix();
-                    crystalInstanced.setMatrixAt(i, _dummyObj.matrix);
-                    continue;
-                }
+            const nFlocos = Math.floor(CRYSTAL_COUNT * Math.min(1, smoothReaction * 2.2) * crystalMult * (1 - clarificationRatio * 0.55) * (inFlamePhase ? 0 : 1));
+            flocos.comecar();
+            for (let i = 0; i < nFlocos; i++) {
                 const seed = crystalSeeds[i];
-                // As clarification advances, settling ceiling drops down to the level sediment bed top (world y ~ 0.72)
-                const fallCycle = (elapsed * seed.speed * (1 - clarificationRatio * 0.78) * 0.34 + seed.phase) % 1.0;
-                const topCeilingY = THREE.MathUtils.lerp(2.14, 0.78, clarificationRatio);
-                const floorY = 0.50 + seed.settleOffset * (0.4 + clarificationRatio * 0.55);
-                const y = THREE.MathUtils.lerp(topCeilingY, floorY, Math.min(1, fallCycle + clarificationRatio * 0.72));
-                const swirlAngle = seed.angle + elapsed * seed.rotSpeed * (1 - clarificationRatio * 0.9);
-                // Fit inside rounded bottom at low y and full cylinder radius higher up
-                const localY = Math.max(0.04, y - 0.34);
-                const wallRadiusAtY = localY < liqRadius
-                    ? Math.sqrt(Math.max(0.01, liqRadius * liqRadius - (liqRadius - localY) * (liqRadius - localY)))
-                    : liqRadius;
-                const maxR = wallRadiusAtY * 0.84 * seed.radiusFactor;
-                const x = activeTubeX + Math.cos(swirlAngle) * maxR;
-                const z = Math.sin(swirlAngle) * maxR;
-                _dummyObj.position.set(x, y, z);
-                _dummyObj.rotation.set(elapsed * seed.rotSpeed * (1 - clarificationRatio * 0.85), elapsed * seed.rotSpeed * 0.5, seed.angle);
-                _dummyObj.scale.setScalar(seed.scale * 0.78 * Math.min(1, smoothReaction * 1.5));
-                _dummyObj.updateMatrix();
-                crystalInstanced.setMatrixAt(i, _dummyObj.matrix);
-                crystalInstanced.setColorAt(i, seed.isSecondary ? _colorB : _colorA);
+                const queda = (elapsed * seed.speed * 0.20 + seed.phase) % 1.0;
+                const teto = THREE.MathUtils.lerp(2.16, topoLeito + 0.25, clarificationRatio ** 1.6);
+                const y = THREE.MathUtils.lerp(teto, topoLeito, queda);
+                const ang = seed.angle + elapsed * seed.rotSpeed * (1 - clarificationRatio * 0.6);
+                const localY = Math.max(0.05, y - 0.34);
+                const rParede = localY < 0.44 ? Math.sqrt(Math.max(0.01, liqRadius * liqRadius - (0.44 - localY) * (0.44 - localY))) : liqRadius;
+                const r = rParede * 0.92 * Math.sqrt(seed.radiusFactor);
+                const vida = Math.min(1, queda * 8, (1 - queda) * 10);
+                flocos.por(activeTubeX + Math.cos(ang) * r, y, Math.sin(ang) * r, seed.scale * (0.020 + 0.026 * JEITO[activeTubeIdx].floco), vida * 0.85, seed.semente);
             }
-            crystalInstanced.instanceMatrix.needsUpdate = true;
-            if (crystalInstanced.instanceColor)
-                crystalInstanced.instanceColor.needsUpdate = true;
+            flocos.terminar();
+            flocos.material.uniforms.uEixo.value.set(activeTubeX, 0);
+            flocos.material.uniforms.uCorA.value.copy(ativo.uCorA.value);
+            flocos.material.uniforms.uCorB.value.copy(ativo.uCorB.value);
+            flocos.material.uniforms.uFaisca.value = JEITO[activeTubeIdx].grao;
             // =======================================================================
-            // E. UPDATE EFFERVESCENCE BUBBLES, H₂S GAS STREAM & VOLUMETRIC VAPOR PLUME
+            // E. BOLHAS E VAPOR
             // =======================================================================
-            bubbleMat.color.set(activeStage.gasColorHex);
+            bolhas.material.uniforms.uCor.value.set(activeStage.gasColorHex).lerp(_colorC.set(0xffffff), 0.5);
             const effectiveBubbleIntensity = isPoemMode && curPoem.bubbleBoost !== null
                 ? curPoem.bubbleBoost
                 : activeStage.bubbleIntensity;
@@ -3046,62 +1463,39 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
                             0.08)
                     : 0;
             const activeBubbleCount = Math.floor(BUBBLE_COUNT * bubbleActivity);
-            for (let i = 0; i < BUBBLE_COUNT; i++) {
-                if (i >= activeBubbleCount) {
-                    _dummyObj.position.set(0, -10, 0);
-                    _dummyObj.scale.setScalar(0.001);
-                    _dummyObj.updateMatrix();
-                    bubbleInstanced.setMatrixAt(i, _dummyObj.matrix);
-                    continue;
-                }
+            const comGas = gasBubblerDepth > 0.25;
+            const nasce = comGas ? 1.06 : topoLeito;
+            bolhas.comecar();
+            for (let i = 0; i < activeBubbleCount; i++) {
                 const seed = bubbleSeeds[i];
-                const riseT = (elapsed * seed.speed * (gasBubblerDepth > 0.25 ? 1.18 : 0.88) + seed.phase) % 1.0;
-                const y = 0.48 + riseT * 1.72;
-                const wobble = Math.sin(elapsed * 4.5 + i) * 0.032;
-                const streamSpread = gasBubblerDepth > 0.25 ? 0.35 + riseT * 0.85 : 1.0;
-                const x = activeTubeX + Math.cos(seed.angle + elapsed * 1.2) * seed.radius * streamSpread + wobble;
-                const z = Math.sin(seed.angle + elapsed * 1.2) * seed.radius * streamSpread;
-                _dummyObj.position.set(x, y, z);
-                _dummyObj.scale.setScalar(seed.scale * (0.6 + riseT * 0.65));
-                _dummyObj.updateMatrix();
-                bubbleInstanced.setMatrixAt(i, _dummyObj.matrix);
+                const riseT = (elapsed * seed.speed * (comGas ? 1.1 : 0.62) * (0.7 + seed.scale * 0.5) + seed.phase) % 1.0;
+                const y = nasce + riseT * (2.20 - nasce);
+                const abre = comGas ? 0.18 + riseT * 0.95 : 1.0;
+                const balanco = Math.sin(elapsed * 5.2 + i * 1.7) * 0.020 * (0.4 + seed.scale);
+                const raio = Math.min(0.33, seed.radius) * abre;
+                const some = Math.min(1, riseT * 12, (1 - riseT) * 22);
+                bolhas.por(activeTubeX + Math.cos(seed.angle + elapsed * 0.35) * raio + balanco, y, Math.sin(seed.angle + elapsed * 0.35) * raio, seed.scale * (0.034 + riseT * 0.026), some, seed.phase);
             }
-            bubbleInstanced.instanceMatrix.needsUpdate = true;
-            // Volatile NH₃+HCl white vapor above the blue Bunsen flame when testing NH₄⁺ ("O amônio na chama nada faz")
+            bolhas.terminar();
+            bolhas.material.uniforms.uEixo.value.set(activeTubeX, 0);
+            ativo.uAgita.value = THREE.MathUtils.damp(ativo.uAgita.value, bubbleActivity, 4, dt);
             const ammoniumVapor = isPoemMode ? curPoem.ammoniumVaporIntensity : 0;
             const showAmmoniumVapor = ammoniumVapor > 0.04;
-            vaporMat.color.set(showAmmoniumVapor ? '#F8FAFC' : activeStage.gasColorHex);
-            vaporMat.opacity = showAmmoniumVapor ? 0.52 : 0.22;
+            vapor.material.uniforms.uCor.value.set(showAmmoniumVapor ? '#F8FAFC' : activeStage.gasColorHex).lerp(_colorC.set(0xffffff), 0.55);
             const activeVaporCount = showAmmoniumVapor
                 ? Math.floor(VAPOR_COUNT * Math.min(1, ammoniumVapor * 1.15))
-                : activeStage.gasFormula
-                    ? Math.floor(VAPOR_COUNT * bubbleActivity)
-                    : 0;
-            for (let i = 0; i < VAPOR_COUNT; i++) {
-                if (i >= activeVaporCount) {
-                    _dummyObj.position.set(0, -10, 0);
-                    _dummyObj.scale.setScalar(0.001);
-                    _dummyObj.updateMatrix();
-                    vaporInstanced.setMatrixAt(i, _dummyObj.matrix);
-                    continue;
-                }
+                : activeStage.gasFormula ? Math.floor(VAPOR_COUNT * Math.min(1, bubbleActivity * 1.1)) : 0;
+            vapor.comecar();
+            for (let i = 0; i < activeVaporCount; i++) {
                 const seed = vaporSeeds[i];
-                const plumeT = (elapsed * seed.speed * 0.48 + seed.phase) % 1.0;
-                const originX = showAmmoniumVapor ? BUNSEN_X - 0.14 : activeTubeX;
-                const originY = showAmmoniumVapor ? 2.95 : 3.25;
-                const originZ = showAmmoniumVapor ? 0.14 : 0.0;
-                const y = originY + plumeT * (showAmmoniumVapor ? 1.85 : 1.65);
-                const spread = 0.08 + plumeT * (showAmmoniumVapor ? 0.52 : 0.44);
-                const x = originX + Math.cos(seed.angle + elapsed * 0.8) * spread;
-                const z = originZ + Math.sin(seed.angle + elapsed * 0.8) * spread;
-                _dummyObj.position.set(x, y, z);
-                _dummyObj.rotation.set(elapsed * 0.5, seed.angle, elapsed * 0.3);
-                const puffScale = seed.scale * Math.sin(plumeT * Math.PI) * (showAmmoniumVapor ? 1.75 : 1.3);
-                _dummyObj.scale.setScalar(Math.max(0.01, puffScale));
-                _dummyObj.updateMatrix();
-                vaporInstanced.setMatrixAt(i, _dummyObj.matrix);
+                const t = (elapsed * seed.speed * 0.30 + seed.phase) % 1.0;
+                const ox = showAmmoniumVapor ? BUNSEN_X : activeTubeX;
+                const y = (showAmmoniumVapor ? 3.3 : 3.12) + t * (showAmmoniumVapor ? 2.3 : 1.7);
+                const abre = 0.05 + t * 0.34;
+                const x = ox + Math.cos(seed.angle + elapsed * 0.25) * abre + Math.sin(y * 1.9 - elapsed * 0.7) * 0.16 * t;
+                vapor.por(x, y, 0.02 + Math.sin(seed.angle + elapsed * 0.25) * abre, seed.scale * (0.34 + t * 0.95), Math.sin(t * Math.PI) ** 1.2 * (showAmmoniumVapor ? 0.34 : 0.13), seed.semente);
             }
-            vaporInstanced.instanceMatrix.needsUpdate = true;
+            vapor.terminar();
             // =======================================================================
             // F. SEQUENTIAL WATCH GLASS SALT PICKUP -> FLAME COLOR BURN-OFF -> COBALT GLASS STAGE
             //    NEVER runs simultaneously with tube dripping!
@@ -3166,18 +1560,17 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             const showSaltClump = flameChoreo.saltOnLoop > 0.02;
             saltOnLoopGroup.visible = showSaltClump;
             if (showSaltClump) {
-                const clumpScale = 0.22 + flameChoreo.saltOnLoop * 0.92;
-                saltOnLoopGroup.scale.setScalar(clumpScale);
-                saltClumpMat.opacity = Math.min(1, flameChoreo.saltOnLoop * 1.45);
+                saltOnLoopGroup.scale.setScalar(0.3 + flameChoreo.saltOnLoop * 0.8);
                 if (flameChoreo.phase === 'burn') {
                     saltClumpMat.emissive.set(flameChoreo.colorHex);
-                    saltClumpMat.emissiveIntensity = 0.45 + flameChoreo.emissionIntensity * 1.35;
+                    saltClumpMat.emissiveIntensity = 0.6 + flameChoreo.emissionIntensity * 3.2;
                 }
                 else {
-                    saltClumpMat.emissive.set(0x000000);
                     saltClumpMat.emissiveIntensity = 0;
                 }
             }
+            const naChama = flameChoreo.phase === 'burn' ? 1 : 0;
+            aroMat.emissiveIntensity = THREE.MathUtils.damp(aroMat.emissiveIntensity, naChama * 2.4, naChama ? 3 : 5, dt);
             // Smoothly glide Cobalt-Blue Optical Filter Glass from its centered base stand directly in front of the flame
             const targetCobaltX = cobaltInPlace ? -0.04 : COBALT_REST_X;
             const targetCobaltY = cobaltInPlace ? 3.02 : COBALT_REST_Y;
@@ -3187,145 +1580,55 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             cobaltGlassGroup.position.y = THREE.MathUtils.damp(cobaltGlassGroup.position.y, targetCobaltY, 6, dt);
             cobaltGlassGroup.position.z = THREE.MathUtils.damp(cobaltGlassGroup.position.z, targetCobaltZ, 6, dt);
             cobaltGlassGroup.rotation.y = THREE.MathUtils.damp(cobaltGlassGroup.rotation.y, targetCobaltRotY, 6, dt);
-            cobaltGlassMat.emissiveIntensity = THREE.MathUtils.damp(cobaltGlassMat.emissiveIntensity, cobaltInPlace ? 0.46 : 0.20, 6, dt);
-            // Update Volumetric Flame Shaders: brightly colored during salt burn, cleanly returning to blue once burned out!
+            cobalto.uBrilho.value = THREE.MathUtils.damp(cobalto.uBrilho.value, cobaltInPlace ? 0.5 : 0, 6, dt);
+            // Com o vidro de cobalto na frente, a chama continua amarela de sódio com violeta de potássio:
+            // quem separa as duas cores é o filtro, não a chama.
             const liveEmission = flameChoreo.emissionIntensity;
-            innerFlameShaderMat.uniforms.uTime.value = elapsed;
-            innerFlameShaderMat.uniforms.uExcitation.value = liveEmission;
-            outerFlameShaderMat.uniforms.uTime.value = elapsed;
-            outerFlameShaderMat.uniforms.uExcitation.value = liveEmission;
-            const organicPulse = 1 + Math.sin(elapsed * 14) * 0.04 + Math.cos(elapsed * 21) * 0.03;
-            outerFlameMesh.scale.set(1 + liveEmission * 0.36, organicPulse * (1 + liveEmission * 0.4), 1 + liveEmission * 0.36);
-            _colorA.set(flameChoreo.colorHex);
-            _colorB.set(flameChoreo.baseColorHex);
-            outerFlameShaderMat.uniforms.uTipColor.value.lerp(_colorA, Math.min(1, dt * 8.5));
-            outerFlameShaderMat.uniforms.uBaseColor.value.lerp(_colorB, Math.min(1, dt * 8.5));
-            outerFlameShaderMat.uniforms.uOpacity.value = THREE.MathUtils.lerp(0.7, 0.95, liveEmission);
-            sparkMat.color.lerp(_colorA, Math.min(1, dt * 8.5));
-            flameLight.color.lerp(_colorA, Math.min(1, dt * 8.5));
-            flameLight.intensity = THREE.MathUtils.lerp(1.45, 4.1, liveEmission) * organicPulse;
-            // Floating Element Name Directly Above Flame (All 7 Cations + Cobalt K+ + Blue-Idle NH₄⁺!)
-            if (flameChoreo.labelAlpha > 0.03 &&
-                (flameChoreo.visibleElementId !== 'none' || flameChoreo.symbol === 'NH₄⁺')) {
+            const cu = chama.uniforms;
+            const cor = EMISSAO[flameChoreo.visibleElementId] ?? EMISSAO.Na;
+            const filtrado = flameChoreo.filteredByCobalt;
+            cu.uSal.value = liveEmission;
+            if (liveEmission > 0.04) cu.uCorSal.value.setRGB(cor[0], cor[1], cor[2]).multiplyScalar(filtrado ? 0.32 : 1);
+            cu.uSodio.value = filtrado ? liveEmission * 1.15 : 0;
+            cu.uAlcaY.value = loopHolderGroup.position.y - chama.malha.position.y;
+            cu.uAlcaX.value = THREE.MathUtils.clamp(loopHolderGroup.position.x + 0.56, -0.2, 0.2);
+            const organicPulse = 1 + Math.sin(elapsed * 14) * 0.05 + Math.cos(elapsed * 21) * 0.035;
+            _colorA.setRGB(0.16, 0.42, 1.0).lerp(_colorB.setRGB(cor[0] * 0.8 + cu.uSodio.value, cor[1] * 0.8 + cu.uSodio.value * 0.5, cor[2] * 0.8), liveEmission);
+            flameLight.color.lerp(_colorA, Math.min(1, dt * 9));
+            flameLight.intensity = THREE.MathUtils.lerp(1.6, 17, liveEmission) * organicPulse;
+            parede.material.uniforms.uChama.value.copy(flameLight.color).multiplyScalar(flameLight.intensity * 0.034);
+            faiscas.material.uniforms.uCor.value.setRGB(cor[0], cor[1], cor[2]);
+            if (flameChoreo.labelAlpha > 0.03 && (flameChoreo.visibleElementId !== 'none' || flameChoreo.symbol === 'NH₄⁺')) {
                 const nextTex = flameChoreo.symbol === 'NH₄⁺'
                     ? flameAmmoniumLabelTex
-                    : flameChoreo.visibleElementId === 'K' && flameChoreo.filteredByCobalt
+                    : flameChoreo.visibleElementId === 'K' && filtrado
                         ? flameKCobaltLabelTex
                         : flameLabelTextures[flameChoreo.visibleElementId];
-                if (flameLabelSpriteMat.map !== nextTex) {
-                    flameLabelSpriteMat.map = nextTex;
-                    flameLabelSpriteMat.needsUpdate = true;
-                }
+                flameLabelSpriteMat.map = nextTex;
                 flameLabelSprite.visible = true;
+                // em tela estreita o nome encolhe para caber ao lado da chama
+                const s = camera.aspect < 1 ? 0.58 : 1;
+                flameLabelSprite.scale.set(3.0 * s, 0.9375 * s, 1);
+                flameLabelSprite.position.set(0.82 * (s < 1 ? 0.5 : 1) + 1.5 * s, s < 1 ? 2.95 : 3.66, 0);
                 flameLabelSpriteMat.opacity = flameChoreo.labelAlpha;
-                flameLabelSprite.position.y = 4.34 + Math.sin(elapsed * 2.4) * 0.045;
             }
             else {
                 flameLabelSprite.visible = false;
-                flameLabelSpriteMat.opacity = 0;
             }
-            // Animate rising luminous sparks in the flame plume
-            const activeSparkCount = Math.floor(SPARK_COUNT * (0.2 + liveEmission * 0.8));
-            for (let i = 0; i < SPARK_COUNT; i++) {
-                if (i >= activeSparkCount) {
-                    _dummyObj.position.set(0, -10, 0);
-                    _dummyObj.scale.setScalar(0.001);
-                    _dummyObj.updateMatrix();
-                    sparkInstanced.setMatrixAt(i, _dummyObj.matrix);
-                    continue;
-                }
+            faiscas.comecar();
+            const activeSparkCount = Math.floor(SPARK_COUNT * liveEmission);
+            for (let i = 0; i < activeSparkCount; i++) {
                 const seed = sparkSeeds[i];
                 const t = (elapsed * seed.speed + seed.phase) % 1.0;
-                const y = 2.35 + t * (1.6 + liveEmission * 0.9);
-                const r = seed.radius * (1 - t * 0.55);
-                const x = Math.cos(seed.angle + elapsed * 3.2) * r + Math.sin(elapsed * 9 + i) * 0.03;
-                const z = Math.sin(seed.angle + elapsed * 3.2) * r;
-                _dummyObj.position.set(x, y, z);
-                _dummyObj.scale.setScalar(seed.scale * Math.sin(t * Math.PI));
-                _dummyObj.updateMatrix();
-                sparkInstanced.setMatrixAt(i, _dummyObj.matrix);
+                const r = seed.radius * (0.3 + t * 0.9);
+                faiscas.por(Math.cos(seed.angle + elapsed * 1.6) * r + Math.sin(elapsed * 6 + i) * 0.03 * t, 2.98 + t * 1.9, Math.sin(seed.angle + elapsed * 1.6) * r, seed.scale * 0.022, Math.sin(t * Math.PI) * liveEmission);
             }
-            sparkInstanced.instanceMatrix.needsUpdate = true;
-            // =======================================================================
-            // G. UPDATE 3D DARKFIELD MOLECULAR OPTICAL LOUPE (H₂O RINGS + IONIC LATTICE)
-            // =======================================================================
+            faiscas.terminar();
             const showLens = curLensOpen || curPreset === 'molecular';
             molecularLensGroup.visible = showLens;
             if (showLens) {
                 molecularLensGroup.position.x = THREE.MathUtils.damp(molecularLensGroup.position.x, activeTubeX, 7, dt);
-                molecularLensGroup.rotation.y = Math.sin(elapsed * 0.48) * 0.12;
-                lensInnerRing.rotation.z = elapsed * 0.38;
-                const cationIon = activeStage.ions.find((ion) => ion.role === 'cation') || activeStage.ions[0];
-                const anionIon = activeStage.ions.find((ion) => ion.role === 'reagent_anion') ||
-                    activeStage.ions[1] ||
-                    cationIon;
-                // Refresh high-DPI floating 3D ion symbol badges when stage changes
-                if (lastLensStageId !== activeStage.id) {
-                    lastLensStageId = activeStage.id;
-                    cationBadgeMat.map?.dispose();
-                    cationBadgeMat.map = createIonBadgeTexture(cationIon.symbol, cationIon.colorHex, 'CÁTION');
-                    cationBadgeMat.needsUpdate = true;
-                    anionBadgeMat.map?.dispose();
-                    anionBadgeMat.map = createIonBadgeTexture(anionIon.symbol, anionIon.colorHex, 'ÂNION');
-                    anionBadgeMat.needsUpdate = true;
-                }
-                // Hydration shells (camadas de solvatação H₂O) visibly rupture & shrink as nucleation builds
-                const hydrationVisibility = Math.max(0, 1 - smoothReaction * 1.45);
-                ionNodes.forEach((node, idx) => {
-                    const hex = node.isAnion ? anionIon.colorHex : cationIon.colorHex;
-                    node.mat.color.set(hex);
-                    node.mat.emissive.set(hex);
-                    node.mat.emissiveIntensity = 0.28 + smoothReaction * 0.14;
-                    const scaleR = node.isAnion ? anionIon.radius * 0.84 : cationIon.radius * 0.78;
-                    node.mesh.scale.setScalar(scaleR);
-                    _vec3A.copy(node.freeOffset);
-                    _vec3A.x += Math.sin(elapsed * 2.0 + idx) * 0.07;
-                    _vec3A.y += Math.cos(elapsed * 1.7 + idx * 1.3) * 0.07;
-                    _vec3A.z += Math.sin(elapsed * 1.5 + idx * 0.7) * 0.04;
-                    node.mesh.position.lerpVectors(_vec3A, node.latticeOffset, smoothReaction);
-                    if (hydrationVisibility > 0.03) {
-                        node.hydrationRing.visible = true;
-                        node.hydrationRingB.visible = true;
-                        node.hydrationRing.position.copy(node.mesh.position);
-                        node.hydrationRingB.position.copy(node.mesh.position);
-                        node.hydrationRing.rotation.set(elapsed * 1.4 + idx * 0.5, elapsed * 1.1 + idx * 0.8, idx * 0.3);
-                        node.hydrationRingB.rotation.set(elapsed * 1.4 + idx * 0.5 + Math.PI * 0.5, -elapsed * 1.0 + idx * 0.6, idx * 0.4 + Math.PI * 0.5);
-                        const ringExpand = scaleR * (1.02 + (1 - hydrationVisibility) * 0.52);
-                        node.hydrationRing.scale.setScalar(ringExpand);
-                        node.hydrationRingB.scale.setScalar(ringExpand * 0.92);
-                        node.hydrationMat.opacity = hydrationVisibility * 0.58;
-                    }
-                    else {
-                        node.hydrationRing.visible = false;
-                        node.hydrationRingB.visible = false;
-                    }
-                });
-                // Update authentic nearest-neighbor Cation <-> Anion crystal lattice bonds
-                const bondStrength = THREE.MathUtils.clamp((smoothReaction - 0.32) / 0.45, 0, 1);
-                latticeBondMat.opacity = bondStrength * 0.82;
-                for (let bIdx = 0; bIdx < latticeBonds.length; bIdx++) {
-                    const bond = latticeBonds[bIdx];
-                    if (bondStrength > 0.02) {
-                        const pA = ionNodes[bond.a].mesh.position;
-                        const pB = ionNodes[bond.b].mesh.position;
-                        _vec3C.subVectors(pB, pA);
-                        const dist = _vec3C.length();
-                        if (dist > 0.001) {
-                            bond.mesh.visible = true;
-                            bond.mesh.position.addVectors(pA, pB).multiplyScalar(0.5);
-                            _vec3C.divideScalar(dist);
-                            _quatBond.setFromUnitVectors(_upAxis, _vec3C);
-                            bond.mesh.quaternion.copy(_quatBond);
-                            bond.mesh.scale.set(1, dist, 1);
-                        }
-                        else {
-                            bond.mesh.visible = false;
-                        }
-                    }
-                    else {
-                        bond.mesh.visible = false;
-                    }
-                }
+                lente.atualizar(elapsed, activeStage, smoothReaction);
             }
             // =======================================================================
             // H. SMOOTH CINEMATIC CAMERA CHOREOGRAPHY (FRAMES LARGER GL45 BOTTLES + WATCH GLASS + COBALT GLASS)
@@ -3357,8 +1660,10 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
                     desiredLookAt.set(activeTubeX, 3.20, pipetteProg < 0.31 ? -1.1 : -0.15);
                 }
                 else {
-                    desiredCamPos.set(1.15 + activeTubeX * 0.15 + Math.sin(elapsed * 0.16) * 0.22, 4.55, 15.05);
-                    desiredLookAt.set(1.05 + activeTubeX * 0.16, 2.84, -0.45);
+                    // tela em pé não mostra os cinco tubos: a câmera acompanha o que está em uso
+                    const telaEstreita = THREE.MathUtils.clamp((1.15 - camera.aspect) / 0.5, 0, 1);
+                    desiredCamPos.set(THREE.MathUtils.lerp(1.15 + activeTubeX * 0.15, activeTubeX + 0.2, telaEstreita) + Math.sin(elapsed * 0.16) * 0.22, 4.55, 15.05);
+                    desiredLookAt.set(THREE.MathUtils.lerp(1.05 + activeTubeX * 0.16, activeTubeX + 0.15, telaEstreita), 2.84, -0.45);
                 }
                 camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredCamPos.x, 3.8, dt);
                 camera.position.y = THREE.MathUtils.damp(camera.position.y, desiredCamPos.y, 3.8, dt);
@@ -3368,23 +1673,15 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
                 controls.target.z = THREE.MathUtils.damp(controls.target.z, desiredLookAt.z, 4.4, dt);
             }
             controls.update();
-            // Dynamic Autofocus Depth-of-Field (hardware GPU BokehPass)
-            if (composer && bokehPass && curDofEnabled) {
-                const focusPoint = showLens ? molecularLensGroup.position : stropheSpotTarget.position;
-                const focusDist = camera.position.distanceTo(focusPoint);
-                const uniforms = bokehPass.uniforms;
-                if (uniforms.focus) {
-                    uniforms.focus.value = THREE.MathUtils.damp(uniforms.focus.value, focusDist, 5, dt);
-                }
-                if (uniforms.aperture) {
-                    const targetAperture = showLens ? 0.00038 : lightingMood.dofAperture;
-                    uniforms.aperture.value = THREE.MathUtils.damp(uniforms.aperture.value, targetAperture, 4, dt);
-                }
-                composer.render();
+            // foco no ponto da ação; o fundo e o primeiro plano amaciam
+            if (curDofEnabled) {
+                const focusDist = camera.position.distanceTo(showLens ? molecularLensGroup.position : stropheSpotTarget.position);
+                const f = filme.uFoco.value;
+                f.x = THREE.MathUtils.damp(f.x, focusDist, 5, dt);
+                f.y = THREE.MathUtils.damp(f.y, focusDist * focusDist * 0.055 * (showLens ? 1.3 : 0.7 + lightingMood.dofAperture * 900), 4, dt);
             }
-            else {
-                renderer.render(scene, camera);
-            }
+            filme.exposicao = 1.12;
+            filme.desenhar(scene, camera, bancada, curDofEnabled);
             if (isSoftwareGl) {
                 afterDraw(tick);
             }
@@ -3392,11 +1689,31 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
                 frameId = requestAnimationFrame(tick);
             }
         }
-        if (!isHiddenPaused) {
-            tick();
-        }
+        // Compila os materiais antes do primeiro quadro e abre a cena já pronta.
+        let folga = 0;
+        const adiantarRotulos = () => {
+            const falta = Object.keys(POEM_REAGENT_SPECS).find((id) => !poemBottleLabelTextures[id]);
+            if (isDisposed || !falta) return;
+            rotuloDoPoema(falta);
+            folga = window.setTimeout(adiantarRotulos, 900);
+        };
+        camera.layers.enableAll();
+        filme.ajustar();
+        renderer.setRenderTarget(filme.cena);
+        const preparo = renderer.compileAsync(scene, camera).catch(() => { });
+        // placa ocupada não segura a abertura: depois de 6 s a cena começa e termina de compilar desenhando
+        Promise.race([preparo, new Promise((r) => window.setTimeout(r, 6000))]).then(() => {
+            if (isDisposed) return;
+            pronto = true;
+            lastTimeMs = performance.now();
+            if (!isHiddenPaused) tick();
+            renderer.domElement.style.opacity = '1';
+            if (!isMobileDevice) folga = window.setTimeout(adiantarRotulos, 4000);
+        });
+        renderer.setRenderTarget(null);
         return () => {
             isDisposed = true;
+            window.clearTimeout(folga);
             cancelAnimationFrame(frameId);
             clearTimeout(frameId);
             if (orientationResizeTimer !== null) {
@@ -3410,7 +1727,8 @@ export const LabScene3D = ({ appMode, poemDirectives, activeStageId, progress, i
             renderer.domElement.removeEventListener('pointerdown', onPointerDown);
             renderer.domElement.removeEventListener('pointerup', onPointerUp);
             renderer.domElement.removeEventListener('pointercancel', onPointerCancel);
-            composer?.dispose();
+            filme.descartar();
+            ambiente.descartar();
             renderer.dispose();
         };
     }, []);

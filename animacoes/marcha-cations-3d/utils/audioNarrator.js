@@ -1,4 +1,10 @@
-// Procedural Web Audio API sound effects + reliable Web Speech API Portuguese narration
+// Efeitos sonoros procedurais e dublagem gravada (pasta narracao/, feita por narracao/gerar.py).
+// A voz do navegador só entra se uma gravação faltar ou não carregar.
+import { FALAS } from '../narracao/falas.js';
+/** 'livre-grupo-1-phase-0' → 'grupo-1-0' · 'poem-e1-c1' → 'e1-c1' */
+function nomeDaFala(key) {
+    return key.replace(/^livre-|^poem-/, '').replace('-phase-', '-');
+}
 function detectMobileTouchDevice() {
     if (typeof window === 'undefined')
         return false;
@@ -20,10 +26,13 @@ class LabAudioNarrator {
         this.startWatchdogTimer = null;
         this.isMobileTouch = detectMobileTouchDevice();
         this.hasUserGesture = !this.isMobileTouch;
+        this.gravacao = null; // <audio> tocando agora
+        this.prontas = new Map(); // falas já baixadas
+        this.pendente = null; // fala barrada pelo navegador até o primeiro toque
         this.bindGestureUnlock();
     }
     bindGestureUnlock() {
-        if (typeof window === 'undefined' || this.hasUserGesture)
+        if (typeof window === 'undefined')
             return;
         const unlock = () => {
             this.markUserGesture();
@@ -41,6 +50,16 @@ class LabAudioNarrator {
         this.hasUserGesture = true;
         if (this.ctx && this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => { });
+        }
+        const p = this.pendente;
+        if (p) {
+            // espera o clique terminar: se ele pausou ou trocou de cena, a fala antiga já foi descartada
+            window.setTimeout(() => {
+                if (this.pendente !== p)
+                    return;
+                this.pendente = null;
+                this.speakNarration(p.key, p.text, true);
+            }, 0);
         }
     }
     clearSpeechTimers() {
@@ -73,6 +92,9 @@ class LabAudioNarrator {
     }
     setPlaybackRate(rate) {
         this.playbackRate = Math.max(0.85, Math.min(2.5, rate));
+        if (this.gravacao) {
+            this.gravacao.playbackRate = this.playbackRate;
+        }
     }
     setVoiceEnabled(enabled) {
         this.voiceEnabled = enabled;
@@ -83,7 +105,7 @@ class LabAudioNarrator {
     isCurrentlySpeaking() {
         if (!this.voiceEnabled)
             return false;
-        if (typeof window === 'undefined' || !('speechSynthesis' in window))
+        if (typeof window === 'undefined')
             return false;
         if (this.isMobileTouch && !this.hasUserGesture)
             return false;
@@ -92,7 +114,7 @@ class LabAudioNarrator {
         if (now < this.holdUntilTimestamp) {
             return true;
         }
-        return this.speaking || (this.activeUtterance !== null && window.speechSynthesis.speaking);
+        return this.speaking || (this.activeUtterance !== null && Boolean(window.speechSynthesis?.speaking));
     }
     playDropSound() {
         const ctx = this.getContext();
@@ -189,21 +211,102 @@ class LabAudioNarrator {
             // Ignore
         }
     }
+    /** Abre a gravação da fala e deixa a seguinte da mesma cena já baixando. */
+    abrirGravacao(nome) {
+        if (!(nome in FALAS))
+            return null;
+        if (!this.prontas.has(nome)) {
+            const a = new Audio(new URL(`../narracao/${nome}.mp3`, import.meta.url).href);
+            a.preload = 'auto';
+            a.preservesPitch = true;
+            this.prontas.set(nome, a);
+            if (this.prontas.size > 6) {
+                const antiga = [...this.prontas.keys()].find((k) => this.prontas.get(k) !== this.gravacao && k !== nome);
+                this.prontas.delete(antiga);
+            }
+        }
+        return this.prontas.get(nome);
+    }
+    tocarGravacao(key, text) {
+        const nome = nomeDaFala(key);
+        const a = this.abrirGravacao(nome);
+        if (!a)
+            return false;
+        const terminar = (pausa) => {
+            if (this.gravacao !== a)
+                return;
+            a.onended = a.onerror = null;
+            this.gravacao = null;
+            this.speaking = false;
+            this.holdUntilTimestamp = pausa ? Date.now() + Math.round(450 / this.playbackRate) : 0;
+            this.clearSpeechTimers();
+        };
+        const reserva = () => {
+            if (this.gravacao !== a)
+                return;
+            terminar(false);
+            this.prontas.delete(nome);
+            this.falarComNavegador(text);
+        };
+        this.gravacao = a;
+        this.speaking = true;
+        this.holdUntilTimestamp = 0;
+        a.currentTime = 0;
+        a.playbackRate = this.playbackRate;
+        a.onended = () => terminar(true);
+        a.onerror = reserva;
+        // rede parada não pode prender a linha do tempo
+        const limite = (FALAS[nome] / 0.85) * 1000 + 6000;
+        this.fallbackEndTimer = window.setTimeout(() => { a.pause(); terminar(true); }, limite);
+        a.play().then(() => {
+            const [, base, n] = nome.match(/^(.*?)(\d+)$/);
+            this.abrirGravacao(`${base}${Number(n) + 1}`);
+        }, (erro) => {
+            if (erro?.name === 'NotAllowedError' && this.gravacao === a) {
+                terminar(false);
+                this.pendente = { key, text };
+            }
+            else if (erro?.name !== 'AbortError') {
+                reserva();
+            }
+        });
+        return true;
+    }
+    pararGravacao() {
+        const a = this.gravacao;
+        this.gravacao = null;
+        if (a) {
+            a.onended = a.onerror = null;
+            a.pause();
+        }
+    }
     speakNarration(key, text, force = false) {
-        if (!this.voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        if (!this.voiceEnabled || typeof window === 'undefined') {
             return;
         }
         if (this.isMobileTouch && !this.hasUserGesture && !force) {
             // Avoid silently locking timeline on mobile autoplay restriction before first user gesture
             this.speaking = false;
             this.holdUntilTimestamp = 0;
+            this.pendente = { key, text };
             return;
         }
         if (!force && this.lastSpokenKey === key) {
             return;
         }
         this.lastSpokenKey = key;
+        this.pendente = null;
         this.clearSpeechTimers();
+        this.pararGravacao();
+        window.speechSynthesis?.cancel();
+        if (!this.tocarGravacao(key, text)) {
+            this.falarComNavegador(text);
+        }
+    }
+    falarComNavegador(text) {
+        if (!('speechSynthesis' in window)) {
+            return;
+        }
         try {
             window.speechSynthesis.cancel();
             const voices = window.speechSynthesis.getVoices();
@@ -283,6 +386,8 @@ class LabAudioNarrator {
         this.speaking = false;
         this.activeUtterance = null;
         this.holdUntilTimestamp = 0;
+        this.pendente = null;
+        this.pararGravacao();
         if (clearLastKey) {
             this.lastSpokenKey = '';
         }

@@ -19,8 +19,7 @@ export const daysBetweenDateKeys = (from, to) => {
   return start === null || end === null ? null : end - start;
 };
 export const formatTimeAway = (milliseconds) => {
-  const minutes = Math.max(0, Math.floor(milliseconds / 60000));
-  if (minutes < 1) return 'just now';
+  const minutes = Math.max(1, Math.floor(milliseconds / 60000));
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ${minutes % 60}m`;

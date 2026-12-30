@@ -663,13 +663,18 @@ export class LivingSystems extends EventTarget {
     return { ok: true, success };
   }
 
+  hasCommandClip(name) {
+    const pet = this.scene.currentPet;
+    if (pet?.id === this.slot.companionId && pet.controller) return pet.controller.has(name);
+    return (ANIMATION_CAPABILITIES[this.slot.companionId] || ['idle']).includes(name);
+  }
+
   commandAvailability(commandId) {
     const definition = COMMANDS[commandId];
     if (!definition) return { available: false, reason: 'unknown' };
     const room = this.scene.travelLocation || this.slot.activeRoom;
     if (Array.isArray(definition.rooms) && !definition.rooms.includes(room)) return { available: false, reason: 'room' };
-    const capability = new Set(ANIMATION_CAPABILITIES[this.slot.companionId] || ['idle']);
-    const missing = (definition.requiredAnimations || []).filter((clip) => !capability.has(clip));
+    const missing = (definition.requiredAnimations || []).filter((clip) => !this.hasCommandClip(clip));
     if (missing.length) return { available: false, reason: 'animation', missing };
     const species = speciesForPet(this.slot.companionId);
     const objects = this.scene.getSemanticEnvironmentObjects?.(room, species) || [];
@@ -688,8 +693,7 @@ export class LivingSystems extends EventTarget {
 
   commandAnimation(commandId) {
     if (!this.commandAvailability(commandId).available) return null;
-    const capability = new Set(ANIMATION_CAPABILITIES[this.slot.companionId] || ['idle']);
-    return COMMANDS[commandId]?.requiredAnimations?.find((clip) => capability.has(clip)) || null;
+    return COMMANDS[commandId]?.requiredAnimations?.find((clip) => this.hasCommandClip(clip)) || null;
   }
 
   async performCommandPose(commandId, { practice = false } = {}) {

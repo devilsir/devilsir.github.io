@@ -1,13 +1,13 @@
 {
   "name": "Pocket Companions",
   "short_name": "Companions",
-  "description": "Cuide de um pet virtual 3D e cresçam juntos.",
+  "description": "Adote um cão ou gato em 3D e cresçam juntos.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f8eedc",
-  "theme_color": "#f6ead7",
+  "background_color": "#231914",
+  "theme_color": "#2a1d18",
   "icons": [
     {
       "src": "assets/icons/icon-192.png",

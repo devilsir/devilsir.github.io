@@ -3,6 +3,14 @@ import { ACCESSORIES, PET_ACCESSORY_FITS } from '../living-data.js';
 import { refineAccessorySurface } from './accessory-finish.js';
 import { makeApolloCape } from './apollo-cape.js';
 
+function matchesFit(fit, defaults) {
+  return ['position', 'rotation', 'scale'].every((key) => {
+    if (fit[key] == null) return true;
+    const expected = defaults[key];
+    return [].concat(fit[key]).every((v, i) => Math.abs(v - (Array.isArray(expected) ? expected[i] : expected)) < 0.000002);
+  });
+}
+
 export const accessoriesMethods = {
   findAttachmentBone(record, anchor = 'neck') {
     const preferences = anchor === 'head'
@@ -53,7 +61,10 @@ export const accessoriesMethods = {
     const runtimeAccessory = this.accessoryFitOverrides?.pets?.[pet.id]?.accessories?.[id]
       || this.accessoryFitOverrides?.pets?.[pet.id]?.accessories?.[fitId]
       || {};
-    const petAccessory = { ...configuredAccessory, ...runtimeAccessory };
+    const rigFit = pet.motionProfile?.fits?.[fitId];
+    const petAccessory = rigFit && matchesFit(runtimeAccessory, configuredAccessory)
+      ? rigFit
+      : { ...configuredAccessory, ...runtimeAccessory };
     const size = pet.size || { x: 1, y: 1, z: 1 };
     const anchorOffset = this.vectorFromScaledArray(petFit[anchorType] || defaults[anchorType] || [0, 0, 0], size);
     const localOffset = this.vectorFromScaledArray(petAccessory.position || defaultAccessory.position || [0, 0, 0], size);
@@ -236,7 +247,7 @@ export const accessoriesMethods = {
         holder: pet.modelHolder,
         anchorOffset: transform.anchorOffset.clone(),
         orientationCorrection: (pet.accessoryRestOrientation?.[anchorType] || relativeBoneQuaternion).clone().invert(),
-        rigid: pet.id === 'apollo'
+        rigid: pet.id === 'apollo' || Boolean(pet.motionProfile?.fits)
       };
     } else {
       root.position.copy(this.getFallbackAccessoryAnchor(anchorType, pet)).add(transform.anchorOffset);
@@ -248,7 +259,7 @@ export const accessoriesMethods = {
 
 
     const clothSurface = fitId === 'cape' ? pet.capeSurface : fitId === 'bandana' ? pet.bandanaSurface : null;
-    if (pet.id === 'apollo' && clothSurface) {
+    if (clothSurface) {
       const cape = makeApolloCape(id, clothSurface, root, fitId);
       this.configureAccessoryMeshes(cape);
       group.add(cape);
@@ -277,7 +288,7 @@ export const accessoriesMethods = {
           const restored=refineAccessorySurface(gltf.scene,id,{petId:pet.id});
           const imported = this.prepareLoadedAccessory(restored, definition);
           group.add(imported);
-          if (pet.id === 'apollo' && fitId === 'backpack' && pet.capeSurface && this.accessoryBinding) {
+          if (fitId === 'backpack' && pet.capeSurface && this.accessoryBinding) {
             const harness = makeApolloCape(id, pet.capeSurface, root, 'backpack');
             this.configureAccessoryMeshes(harness);
             root.add(harness);

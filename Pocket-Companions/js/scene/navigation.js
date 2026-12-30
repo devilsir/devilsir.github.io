@@ -21,6 +21,11 @@ export const navigationMethods = {
     if (!pet?.controller) return;
     const controller = pet.controller;
     const location = this.autonomousPoseLocation(action);
+    if (['eat', 'drink'].includes(action?.id) && controller.has('eat')) {
+      this.clearAutonomousPose(pet);
+      controller.play('eat', { fade: 0.36, loop: true });
+      return;
+    }
     const interactionStillActive = () => secondary
       ? this.secondaryAction === action && this.secondaryPetId && this.pets.get(this.secondaryPetId) === pet
       : this.activeAutonomousAction === action && this.currentPet === pet;
@@ -311,7 +316,9 @@ export const navigationMethods = {
     if (!blocked && !overlapping) return false;
     const fallback = preferred?.isVector3 ? preferred : position.clone();
     const safe = this.findSafeEntityPosition(fallback, radius, pet);
+    const before = pet.stage.position.clone();
     pet.stage.position.set(safe.x, 0, safe.z);
+    this.glide?.(pet, before, { duration: 0.3 });
     pet.modelHolder.rotation.x = 0;
     pet.modelHolder.rotation.z = 0;
     return true;
@@ -335,6 +342,7 @@ export const navigationMethods = {
 
   clearMovementPath() {
     this.target = null;
+    this.moveSpeed = 0;
     this.pathWaypoints = [];
     this.finalTarget = null;
     this.pathRun = false;
@@ -354,7 +362,7 @@ export const navigationMethods = {
     if (pet) {
       pet.stage.position.y = 0;
       this.clearAutonomousPose(pet);
-      pet.controller.play('idle', { fade: 0.2 });
+      if (outcome !== 'arrived' || !this.isJumping(pet)) pet.controller.play('idle', { fade: 0.2 });
     }
     this.onMovement?.(outcome === 'blocked' ? 'blocked' : 'stop');
     if (outcome === 'blocked') {
@@ -525,8 +533,11 @@ export const navigationMethods = {
 
   alignPetToSurface(pet, surfaceY) {
     if (!pet?.model || !Number.isFinite(surfaceY)) return;
+    const airborne = pet.modelHolder.position.clone();
+    pet.modelHolder.position.set(0, 0, 0);
     pet.stage.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(pet.model);
+    pet.modelHolder.position.copy(airborne);
     if (bounds.isEmpty()) return;
     const correction = surfaceY + 0.012 - bounds.min.y;
     if (Number.isFinite(correction)) pet.stage.position.y += correction;
@@ -536,11 +547,15 @@ export const navigationMethods = {
   placePetOnActionSurface(pet, action) {
     const pose = this.surfacePoseFor(pet, action);
     if (!pose) return false;
+    const before = pet.stage.position.clone();
     pet.model.position.copy(pet.baseModelPosition);
     pet.model.rotation.copy(pet.baseModelRotation);
-    pet.modelHolder.rotation.set(0, pose.yaw, 0);
+    pet.modelHolder.rotation.set(0, pet.modelHolder.rotation.y, 0);
+    pet.modelHolder.position.set(0, 0, 0);
+    pet.turnTo = pose.yaw;
     pet.stage.position.set(pose.x, pose.y, pose.z);
     this.alignPetToSurface(pet, pose.y);
+    this.glide?.(pet, before, { arc: 0.28 + Math.abs(pose.y - before.y) * 0.3 });
     action.resolvedSurfacePose = { ...pose };
     return true;
   },
@@ -549,7 +564,7 @@ export const navigationMethods = {
     if (!pet || !point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return;
     const dx = point.x - pet.stage.position.x;
     const dz = point.z - pet.stage.position.z;
-    if (Math.hypot(dx, dz) > 0.001) pet.modelHolder.rotation.y = Math.atan2(dx, dz);
+    if (Math.hypot(dx, dz) > 0.001) pet.turnTo = Math.atan2(dx, dz);
   },
 
   interpolateTrainingPath(points, progress) {
@@ -586,15 +601,17 @@ export const navigationMethods = {
       ? traversal.animation
       : pet.controller.has('jump') ? 'jump' : pet.controller.has('run') ? 'run' : 'walk';
     const isJump = traversal.kind === 'jump' || traversal.kind === 'platform';
-    pet.controller.play(animation, {
+    const duration = clamp(Number(traversal.duration) || (isJump ? 950 : 1600), 650, 4200);
+    const travel = isJump && animation === 'jump' && pet.controller.has('jump_travel');
+    const traversalAction = pet.controller.play(travel ? 'jump_travel' : animation, {
       fade: 0.12,
       force: true,
       loop: !isJump,
       timeScale: isJump ? 1.06 : traversal.kind === 'weave' ? 1.12 : 1.18
     });
+    if (travel) traversalAction.setDuration(duration / 1000);
     if (isJump) this.soundPlayer?.('jump', { volume: 0.34, caption: false });
 
-    const duration = clamp(Number(traversal.duration) || (isJump ? 950 : 1600), 650, 4200);
     const jumpHeight = Math.max(0, Number(traversal.jumpHeight) || 0);
     const startedAt = performance.now();
     const step = (now) => {
@@ -672,9 +689,11 @@ export const navigationMethods = {
     if (this.trainingTraversalState?.action === action) this.trainingTraversalState = null;
     if (!action) return;
     if (pet) {
+      const before = pet.stage.position.clone();
       const fallback = action.point ? new THREE.Vector3(action.point.x, 0, action.point.z) : this.autonomyReturnPoint;
-      if (fallback) pet.stage.position.copy(this.findSafePetPosition(fallback, pet));
+      if (fallback && (action.surface || before.y > 0.02)) pet.stage.position.copy(this.findSafePetPosition(fallback, pet));
       pet.stage.position.y = 0;
+      this.glide?.(pet, before, { arc: before.y > 0.15 ? 0.22 : 0 });
       const keepQuietSit = this.isQuietCornerAction(action) && pet.autonomousPose?.location === 'quiet-corner';
       if (keepQuietSit) {
         pet.autonomousPose = { kind: 'sitting', location: 'quiet-corner' };
@@ -718,8 +737,14 @@ export const navigationMethods = {
     }
 
     direction.normalize();
-    const running = Boolean(this.pathRun) || distance > 3.4;
-    const speed = running ? 2.55 : 1.2;
+    // Acelera ao sair e freia perto do destino, com o passo do clipe no mesmo ritmo.
+    const remaining = this.finalTarget ? Math.hypot(this.finalTarget.x - position.x, this.finalTarget.z - position.z) : distance;
+    const running = Boolean(this.pathRun) || (this.wasRunning ? remaining > 1.4 : remaining > 3.4);
+    this.wasRunning = running;
+    const cruise = running ? 2.55 : 1.2;
+    const wanted = cruise * clamp(0.38 + remaining / (running ? 1.5 : 0.7), 0.4, 1);
+    this.moveSpeed = lerp(this.moveSpeed || 0, wanted, 1 - Math.exp(-(wanted > (this.moveSpeed || 0) ? 5 : 9) * delta));
+    const speed = Math.max(0.28, this.moveSpeed);
     const step = Math.min(distance, speed * delta);
     const substeps = Math.max(1, Math.ceil(step / 0.055));
     const substepDistance = step / substeps;
@@ -754,12 +779,15 @@ export const navigationMethods = {
 
     const desiredYaw = Math.atan2(direction.x, direction.z);
     pet.modelHolder.rotation.y = this.smoothAngle(pet.modelHolder.rotation.y, desiredYaw, Math.min(1, delta * 8));
-    pet.controller.play(running ? 'run' : 'walk', { fade: 0.18 });
+    if (this.isJumping(pet)) return;
+    pet.controller.play(running ? 'run' : 'walk', { fade: 0.22 });
+    pet.controller.setRate(clamp(speed / cruise, 0.45, 1.05));
     const stepNow = performance.now();
     const stepInterval = running ? 285 : 520;
     if (stepNow - (this.lastFootstepAt || 0) > stepInterval) {
       this.lastFootstepAt = stepNow;
       const outdoor = ['garden','park','training'].includes(this.roomId) || this.travelLocation;
+      if (running && outdoor) this.spawnParticles?.('dust', 2, position.clone());
       this.soundPlayer?.('land', { volume: running ? 0.09 : 0.055, rate: outdoor ? 0.82 + Math.random() * 0.08 : 1.04 + Math.random() * 0.1, caption: false });
     }
     this.onMovement?.(running ? 'run' : 'walk');
@@ -779,6 +807,7 @@ export const navigationMethods = {
       return object.userData?.excludeFromOcclusion !== true;
     });
     this.occlusionEnvironmentChildCount = this.environment.children.length;
+    this.occlusionBoxes = new Map(this.occludableObjects.map((object) => [object, new THREE.Box3().setFromObject(object)]));
   },
 
   prepareOcclusionMaterials(root) {
@@ -835,7 +864,7 @@ export const navigationMethods = {
 
   updateFurnitureOcclusion(delta) {
     const pet = this.currentPet;
-    if (!pet || !this.camera || !this.environment || this.mode === 'selection') {
+    if (!pet || !this.camera || !this.environment || this.mode === 'selection' || this.buildGizmoEnabled) {
       this.restoreFurnitureOcclusion(false);
       return;
     }
@@ -858,10 +887,19 @@ export const navigationMethods = {
       if (root?.parent === this.environment && root.visible) blocked.add(root);
     });
 
+    // Móvel colado na câmera some de vez: ele não esconde o pet, mas esconde a cena.
+    const crowding = new Set();
+    for (const [object, box] of this.occlusionBoxes || []) {
+      // Conjunto de cenário (a praia inteira é um grupo só) não é móvel.
+      if (box.max.x - box.min.x > 4.6 || box.max.z - box.min.z > 4.6) continue;
+      const near = box.distanceToPoint(this.camera.position);
+      if (near < Math.min(3.1, distance - 0.7) && box.max.y > 0.5 && box.max.z > pet.stage.position.z + 0.5) crowding.add(object);
+    }
     const fadeSpeed = Math.min(1, delta * 8.5);
     this.occludableObjects.forEach((object) => {
       const current = object.userData?.occlusionFactor ?? 1;
-      const desired = blocked.has(object) ? 0.2 : 1;
+      const desired = crowding.has(object) ? 0 : blocked.has(object) ? 0.2 : 1;
+      object.visible = !(current < 0.03 && desired === 0);
       const next = lerp(current, desired, fadeSpeed);
       if (Math.abs(next - current) > 0.002 || (desired === 1 && current < 0.995)) this.applyOcclusionFactor(object, desired === 1 && next > 0.992 ? 1 : next);
     });
@@ -871,7 +909,7 @@ export const navigationMethods = {
   updateCamera(delta) {
     const pet = this.currentPet;
     const settings = this.settingsProvider();
-    const ease = settings.reducedMotion ? 1 : Math.min(1, delta * 3.5);
+    const ease = settings.reducedMotion ? 1 : 1 - Math.exp(-3.1 * delta);
 
     if (this.buildGizmoEnabled) {
       const rect = this.canvas?.getBoundingClientRect?.();
@@ -905,12 +943,20 @@ export const navigationMethods = {
 
     const contextual = settings.contextualCamera !== false && !settings.reducedMotion ? this.contextualFocus : null;
     const focus = contextual || (pet ? pet.stage.position.clone().add(new THREE.Vector3(0, pet.size.y * 0.47, 0)) : this.cameraTarget);
+    if (pet && this.mode === 'selection') focus.set(0, pet.size.y * 0.33, 0);
+    if (pet && this.mode === 'title') focus.set(pet.stage.position.x, pet.size.y * 0.56, pet.stage.position.z);
     let desired = new THREE.Vector3(this.baseCamera.x, this.baseCamera.y, this.baseCamera.z);
     if (pet && this.mode !== 'selection') {
       desired.x += pet.stage.position.x * 0.22;
       desired.z += pet.stage.position.z * 0.2;
       if (this.target?.run) desired.z += 0.65;
-      if (this.mode === 'clean') desired.z -= 0.85;
+      if (this.mode === 'clean') { desired.z -= 0.7; desired.y += 0.35; }
+      if (this.mode === 'title') { desired.x -= 0.7; desired.z -= 0.45; desired.y -= 0.55; }
+      if (!settings.reducedMotion && ['home', 'title', 'sleep'].includes(this.mode)) {
+        const now = performance.now();
+        desired.x += Math.sin(now * 0.00021) * 0.07;
+        desired.y += Math.sin(now * 0.00033 + 1) * 0.035;
+      }
       if (contextual) {
         desired.x += (contextual.x - pet.stage.position.x) * 0.18;
         desired.z -= 0.35;
@@ -930,7 +976,7 @@ export const navigationMethods = {
     } else {
       this.camera.position.lerp(desired, ease);
     }
-    this.cameraTarget.lerp(focus, ease);
+    this.cameraTarget.lerp(focus, settings.reducedMotion ? 1 : 1 - Math.exp(-5.2 * delta));
     this.camera.lookAt(this.cameraTarget);
   },
 
@@ -1066,9 +1112,11 @@ export const navigationMethods = {
     const secondary = this.secondaryPetId ? this.pets.get(this.secondaryPetId) : null;
     if (!action) return;
     if (secondary) {
+      const before = secondary.stage.position.clone();
       const fallback = action.point ? new THREE.Vector3(action.point.x, 0, action.point.z) : this.secondaryReturnPoint;
       if (fallback) secondary.stage.position.copy(this.findSafePetPosition(fallback, secondary));
       secondary.stage.position.y = 0;
+      this.glide?.(secondary, before, { arc: before.y > 0.15 ? 0.22 : 0 });
       const keepQuietSit = this.isQuietCornerAction(action) && secondary.autonomousPose?.location === 'quiet-corner';
       if (keepQuietSit) {
         secondary.autonomousPose = { kind: 'sitting', location: 'quiet-corner' };
@@ -1097,9 +1145,11 @@ export const navigationMethods = {
     this.stopMovement('social');
     const midpoint = primary.stage.position.clone().add(secondary.stage.position).multiplyScalar(0.5);
     const offset = new THREE.Vector3(0.55,0,0);
-    primary.stage.position.copy(this.findSafePetPosition(midpoint.clone().sub(offset), primary));
-    secondary.stage.position.copy(this.findSafePetPosition(midpoint.clone().add(offset), secondary));
-    primary.modelHolder.rotation.y=Math.PI/2; secondary.modelHolder.rotation.y=-Math.PI/2;
+    const from = [primary, secondary].map((pet) => pet.stage.position.clone());
+    primary.stage.position.copy(this.findSafePetPosition(midpoint.clone().sub(offset), primary, { avoidEntities: false }));
+    secondary.stage.position.copy(this.findSafePetPosition(midpoint.clone().add(offset), secondary, { avoidEntities: false }));
+    [primary, secondary].forEach((pet, index) => { this.glide?.(pet, from[index], { arc: 0.12 }); pet.turnTo = index ? -Math.PI / 2 : Math.PI / 2; pet.joyUntil = performance.now() + 2600; });
+    this.spawnParticles('heart', 6, midpoint.clone().add(new THREE.Vector3(0, primary.size.y, 0)));
     const action = kind === 'play' && primary.controller.has('give_paw') ? 'give_paw' : kind === 'rest' && primary.controller.has('lie_down') ? 'lie_down' : 'idle';
     const secondAction = kind === 'play' && secondary.controller.has('give_paw') ? 'give_paw' : kind === 'rest' && secondary.controller.has('lie_down') ? 'lie_down' : 'idle';
     primary.controller.play(action,{force:true,loop:false,fade:0.2}); secondary.controller.play(secondAction,{force:true,loop:false,fade:0.2});

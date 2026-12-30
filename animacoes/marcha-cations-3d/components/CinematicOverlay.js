@@ -112,7 +112,7 @@ export const CinematicOverlay = ({ appMode, activeStanza, poemProgress, poemDire
         : metrics.phaseIndex === 0
             ? {
                 badge: 'Fase 1 · Solvatação Aquosa',
-                text: 'Os cátions flutuam livres cercados por camadas de hidratação (anéis de H₂O) que estabilizam a carga e impedem a agregação espontânea.',
+                text: 'Os cátions flutuam livres cercados por camadas de hidratação (moléculas de H₂O) que estabilizam a carga e impedem a agregação espontânea.',
                 footerStatus: 'Equilíbrio: Qps < Kps · Íons livres solvatados',
             }
             : metrics.phaseIndex === 1

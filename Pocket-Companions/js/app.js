@@ -5,624 +5,1161 @@ import { GameStore } from './store.js';
 import { AudioSystem } from './audio.js';
 import { CompanionScene } from './scene.js';
 import { MinigameManager } from './games.js';
-import * as CONFIG from './config.js';
-
-const { PETS, NEEDS, FOODS, ROOMS, MINIGAMES } = CONFIG;
-const SHOP_OFFERS = (Array.isArray(CONFIG.SHOP_OFFERS)
-  ? CONFIG.SHOP_OFFERS
-  : [
-      { id: 'meal', name: 'Balanced meal', description: 'A complete meal for hunger and health.', cost: 12, amount: 1, symbol: '◆' },
-      { id: 'snack', name: 'Crunchy snack', description: 'A quick snack with a happiness boost.', cost: 8, amount: 1, symbol: '◇' },
-      { id: 'treat', name: 'Star treat', description: 'A special treat for extra happiness.', cost: 10, amount: 1, symbol: '★' },
-      { id: 'water', name: 'Fresh water', description: 'Restores hydration, health, and energy.', cost: 5, amount: 1, symbol: '◒' },
-      { id: 'medicine', name: 'Gentle medicine', description: 'A care supply for moments of low health.', cost: 20, amount: 1, symbol: '+' }
-    ]).filter((offer) => !String(offer?.id || '').startsWith('robot-'));
+import { PETS, FOODS, ROOMS } from './config.js';
 import { clamp, choose, downloadBlob, formatTimeAway, wait } from './utils.js';
 import { getLanguage, initI18n, setLanguage, translate } from './i18n.js';
 import { LivingSystems } from './living-systems.js';
 import { LivingUI } from './living-ui.js';
-import { ACCESSORIES, FURNITURE } from './living-data.js';
 import { WardrobeController } from './wardrobe.js';
 import { BuildModeController } from './build-mode.js';
 import { DevTools } from './dev-tools.js';
 import { formatOfflineEvent } from './simulation/offline-simulation.js';
 import { eventLabel, responseLabel } from './simulation/events.js';
+import { PhotoAlbum } from './photos.js';
+import { icon, fillIcons } from './ui/icons.js';
+import { createPages, esc, itemName, make, tr } from './ui/pages.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-
-
-const BODY_LANGUAGE_LABELS = {
-  relaxed: { en: 'relaxed', pt: 'relaxado' },
-  approaching: { en: 'approaching', pt: 'se aproximando' },
-  watchful: { en: 'watchful', pt: 'atento' },
-  'slow-looking': { en: 'looking around slowly', pt: 'observando devagar' },
-  'play-bow': { en: 'play bow', pt: 'convite para brincar' },
-  bouncy: { en: 'bouncy', pt: 'saltitante' },
-  'head-tilt': { en: 'head tilt', pt: 'cabeça inclinada' },
-  pacing: { en: 'pacing', pt: 'andando de um lado para o outro' },
-  upright: { en: 'upright posture', pt: 'postura ereta' },
-  'low-and-close': { en: 'low and close', pt: 'corpo baixo e recolhido' },
-  heavy: { en: 'heavy posture', pt: 'postura pesada e sonolenta' }
-};
-
-function bodyLanguageLabel(id) {
-  const language = getLanguage() === 'en' ? 'en' : 'pt';
-  return BODY_LANGUAGE_LABELS[id]?.[language] || String(id || 'relaxed').replaceAll('-', ' ');
-}
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 
 const store = new GameStore();
-initI18n({
-  language: store.settings.language || 'pt-BR',
-  onChange: (language) => {
-    store.updateSettings({ language });
-    syncMobilePauseLabel();
-    if (store.active) {
-      updateUI(true);
-      renderDaily();
-      if (!drawer.hidden && activePanel !== 'home') renderDrawer(activePanel, false);
-    }
-  }
-});
 const audio = new AudioSystem(() => store.settings);
 audio.bindGestureUnlock(document);
 const scene = new CompanionScene($('#companion-canvas'), () => store.settings, (name, options) => playSound(name, options));
 const living = new LivingSystems({ store, scene, playSound, showDialogue, toast, onWorldChange: updateAmbient });
-const livingUI = new LivingUI({ systems: living, store, scene, toast, showDialogue, playSound, refreshMain: () => updateUI(true), openGame });
-const wardrobe = new WardrobeController({ scene, store, living, toast, closeDrawer, languageProvider: getLanguage });
-const builder = new BuildModeController({ scene, store, living, toast, closeDrawer, refreshMain: () => updateUI(true), languageProvider: getLanguage });
-const devTools = new DevTools({ store, scene, living, toast, refreshMain: () => updateUI(true) });
+const album = new PhotoAlbum(store.repository);
+const livingUI = new LivingUI({
+  systems: living, store, scene, toast, showDialogue, playSound,
+  refreshMain: () => updateHud(true), navigate: openLivingPage, openTool: (id) => go(id), leaveSheet: () => closeSheet({ focus: false }), transition: withVeil
+});
+// Passeios trocam de cenário por trás da íris, como os cômodos.
+const buildTravel = scene.buildTravelEnvironment.bind(scene);
+scene.buildTravelEnvironment = (...args) => withVeil(async () => { await buildTravel(...args); scene.placePetSafely(); updateAmbient(); });
+const wardrobe = new WardrobeController({ scene, store, living, toast, closeDrawer: closeSheet, languageProvider: getLanguage, onChange: () => { updateHud(true); applyInset(); } });
+const builder = new BuildModeController({ scene, store, living, toast, closeDrawer: closeSheet, refreshMain: () => { updateHud(true); applyInset(); }, languageProvider: getLanguage });
+new DevTools({ store, scene, living, toast, refreshMain: () => updateHud(true) });
 
-const screens = {
-  loading: $('#loading-screen'),
-  title: $('#title-screen'),
-  selection: $('#selection-screen'),
-  game: $('#game-interface')
-};
+const screens = { loading: $('#loading-screen'), title: $('#title-screen'), selection: $('#selection-screen'), game: $('#game-interface') };
+const stage = $('#stage');
+const dialogue = $('#dialogue-bubble');
+const wishButton = $('#wish');
+const follow = $('#follow');
+const sheet = $('#sheet');
+const sheetBody = $('#sheet-body');
+const sheetTabs = $('#sheet-tabs');
+const sponge = $('#clean-sponge');
+const veil = $('#veil');
 
-const loadingProgress = $('#loading-progress');
-const loadingPercent = $('#loading-percent');
-const loadingMessage = $('#loading-message');
-const loadingError = $('#loading-error');
-const loadingErrorMessage = $('#loading-error-message');
-const dialogueBubble = $('#dialogue-bubble');
-const sceneCaption = $('#scene-caption');
-const stageElement = $('#stage');
-const cleanSponge = $('#clean-sponge');
-const drawer = $('#drawer');
-const drawerTitle = $('#drawer-title');
-const drawerContent = $('#drawer-content');
-const drawerExpand = $('#drawer-expand');
-const toastRegion = $('#toast-region');
-const mobileMenuButton = $('#mobile-menu-button');
-const mobileMenuSheet = $('#mobile-menu-sheet');
-const mobileMenuScrim = $('#mobile-menu-scrim');
-const mobileVitals = $('#mobile-vitals');
-const mobileVitalsFill = $('#mobile-vitals-fill');
-
-let pendingSlotIndex = 0;
+const petOrder = Object.keys(PETS);
+let pendingSlot = 0;
 let selectionIndex = 0;
-let selectionAppearance = 'classic';
+let selectionLook = 'classic';
 let selectionRequest = 0;
-let activePanel = 'home';
-let lastUiUpdate = 0;
-let autosaveTimer = null;
+let paused = false;
+let sheetState = null;
+let sheetTrigger = null;
 let tickTimer = null;
+let saveTimer = null;
 let dialogueTimer = null;
 let captionTimer = null;
-let paused = false;
-let movementTracked = false;
+let hintTimer = null;
+let lastHud = 0;
 let currentGameId = null;
 let confirmCallback = null;
-let lastAwayMilliseconds = 0;
-let sleepTransitioning = false;
-let lastScrubSoundAt = 0;
-let lastWaterSoundAt = 0;
-let lastSpongePoint = null;
-let photoCaptureInProgress = false;
-let lastPetVoiceAt = 0;
-let lastDrawerTrigger = null;
-let mobileInventoryCategory = 'supplies';
-let mobileInventorySelection = null;
+let sleepChanging = false;
+let busyWithCare = false;
+let movementTracked = false;
+let lastVoiceAt = 0;
+let lastScrubAt = 0;
+let lastSponge = null;
+let wish = null;
+let nextWishAt = 0;
+let printed = null;
 
-const mobileUiQuery = window.matchMedia('(max-width: 900px), (max-height: 560px) and (pointer: coarse)');
-const isMobileUi = () => mobileUiQuery.matches;
-const uiText = (english, portuguese) => getLanguage() === 'en' ? english : portuguese;
+const onScreen = (name) => document.body.dataset.screen === name;
 
-function unlockAudioFromGesture() {
-  // Mobile browsers may leave AudioContext.resume() pending even after a valid
-  // tap. Audio enhancement must never block navigation or opening a panel.
-  void audio.unlock({ fromGesture: true }).catch((error) => {
-    console.warn('[Pocket Companions] Audio unlock deferred:', error);
+// ---------------------------------------------------------------- textos fixos
+function applyStaticText() {
+  $$('[data-t]').forEach((element) => {
+    const [pt, en] = element.dataset.t.split('|');
+    element.textContent = tr(pt, en ?? pt);
+  });
+  $$('[data-t-label]').forEach((element) => {
+    const [pt, en] = element.dataset.tLabel.split('|');
+    const text = tr(pt, en ?? pt);
+    element.setAttribute('aria-label', text);
+    if (element.tagName === 'BUTTON') element.title = text;
   });
 }
 
-function syncMobilePauseLabel() {
-  const label = $('[data-mobile-command="pause"] strong');
-  if (label) label.textContent = paused ? uiText('Resume', 'Retomar') : uiText('Pause', 'Pausar');
-}
-
-function closeMobileNeeds() {
-  const panel = $('#needs-panel');
-  panel?.classList.remove('is-mobile-open');
-  document.body.classList.remove('mobile-needs-open');
-  $('#needs-toggle')?.setAttribute('aria-expanded', isMobileUi() ? 'false' : String(!panel?.classList.contains('is-collapsed')));
-}
-
-function closeMobileMenu({ restoreFocus = false } = {}) {
-  if (mobileMenuSheet) mobileMenuSheet.hidden = true;
-  if (mobileMenuScrim) mobileMenuScrim.hidden = true;
-  document.body.classList.remove('mobile-menu-open');
-  mobileMenuButton?.setAttribute('aria-expanded', 'false');
-  if (restoreFocus) requestAnimationFrame(() => mobileMenuButton?.focus({ preventScroll: true }));
-}
-
-function openMobileMenu() {
-  if (!isMobileUi() || !store.active || builder.isOpen || wardrobe.isOpen) return;
-  closeMobileNeeds();
-  closeDrawer({ restoreFocus: false });
-  mobileMenuSheet.hidden = false;
-  mobileMenuScrim.hidden = false;
-  document.body.classList.add('mobile-menu-open');
-  mobileMenuButton?.setAttribute('aria-expanded', 'true');
-  requestAnimationFrame(() => $('[data-mobile-command]', mobileMenuSheet)?.focus({ preventScroll: true }));
-}
-
-const petOrder = Object.keys(PETS);
-const tutorialSteps = [
-  { title: 'Say hello', copy: 'Tap or gently drag over the actual 3D companion. Little moments of attention build happiness and bond.' },
-  { title: 'Read their needs', copy: 'The needs panel shows food, happiness, energy, hygiene, health, and bond. Words accompany every color.' },
-  { title: 'Share a meal', copy: 'Choose Feed, then select a balanced meal, snack, treat, or water. Full companions will politely slow down.' },
-  { title: 'Play together', copy: 'Open Play for eight polished activities with combos, memory, rhythm, puzzles, and action. Mouse, keyboard, and touch are all supported.' },
-  { title: 'Your progress is safe', copy: 'Pocket Companions saves automatically in this browser. Settings also lets you export and import a backup.' }
+// ---------------------------------------------------------------- barra de cuidados
+const CARE = [
+  { action: 'feed', need: 'hunger', icon: 'bowl', label: () => tr('Comida', 'Food') },
+  { action: 'play', need: 'happiness', icon: 'ball', label: () => tr('Brincar', 'Play') },
+  { action: 'pet', need: 'social', icon: 'hand', label: () => tr('Carinho', 'Pet') },
+  { action: 'clean', need: 'hygiene', icon: 'tub', label: () => tr('Banho', 'Bath') },
+  { action: 'sleep', need: 'energy', icon: 'moon', label: () => tr('Dormir', 'Sleep') },
+  { action: 'health', need: 'health', icon: 'care', label: () => tr('Saúde', 'Health') }
 ];
 
-const games = new MinigameManager({
-  root: $('#game-area'),
-  scene,
-  store,
-  audio,
-  onCaption: caption,
-  onComplete: ({ success, currency, xp, game, rating, detail, score }) => {
-    const skillBonus = success ? Math.round(currency * living.skillEffect('minigame')) : 0;
-    if (skillBonus > 0) store.gainProgress(0, skillBonus);
-    const rewardCurrency = currency + skillBonus;
-    const record = store.recordMinigame(game.id, { success, rating, score });
-    const result = $('#game-result');
-    const stars = `${'★'.repeat(rating)}${'☆'.repeat(3 - rating)}`;
-    result.hidden = false;
-    result.innerHTML = `
-      <div class="game-result-copy">
-        <span class="game-result-stars" aria-label="${rating} out of 3 stars">${stars}</span>
-        <div>
-          <strong>${success ? `${game.name} complete!` : 'Good try!'}</strong>
-          <small>${detail || (success ? 'Great teamwork.' : 'Your companion still enjoyed playing.')}</small>
-        </div>
-        <div class="game-result-rewards">
-          ${record.isNewRecord ? '<span class="game-record-badge">New record!</span>' : ''}
-          <span>+${rewardCurrency} coins</span>
-          <span>+${xp} XP</span>
-        </div>
-      </div>
-      <div class="game-result-actions">
-        <button id="replay-game" class="button button-primary" type="button">Play again</button>
-        <button id="finish-game" class="button button-secondary" type="button">Back to games</button>
-      </div>
-    `;
-    result.querySelector('#replay-game').addEventListener('click', () => {
-      result.hidden = true;
-      games.start(currentGameId);
+function buildDock() {
+  const dock = $('#dock');
+  dock.setAttribute('aria-label', tr('Cuidados', 'Care'));
+  dock.innerHTML = '';
+  CARE.forEach((care) => {
+    const button = make('button', 'care', `<span class="care-disc"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="care-track" cx="32" cy="32" r="29"/><circle class="care-ring" cx="32" cy="32" r="29" pathLength="100"/></svg>${icon(care.icon)}</span><span class="care-name">${care.label()}</span>`);
+    button.dataset.action = care.action;
+    button.dataset.need = care.need;
+    button.addEventListener('click', () => { unlockAudio(); handleCare(care.action, button); });
+    dock.append(button);
+  });
+}
+
+// O navegador pode deixar a liberação do áudio pendente; ela nunca segura um toque.
+function unlockAudio() { audio.unlock({ fromGesture: true }).catch(() => {}); }
+
+function handleCare(action, trigger = null) {
+  if (!store.active || paused || builder.isOpen || wardrobe.isOpen || busyWithCare || scene.cleanMode) return;
+  playSound('click', { caption: false });
+  if (action === 'feed') openSheet('feed', null, trigger);
+  if (action === 'play') openSheet('play', null, trigger);
+  if (action === 'health') openSheet('health', null, trigger);
+  if (action === 'pet') strokePet();
+  if (action === 'clean') startCleaning();
+  if (action === 'sleep') toggleSleep();
+}
+
+// ---------------------------------------------------------------- painel único
+const LIVING_PAGES = {
+  overview: ['life', 'profile'], training: ['life', 'training'], skills: ['life', 'skills'], social: ['life', 'friends'],
+  kitchen: ['feed', 'cook'], activities: ['play', 'room'], grooming: ['health', 'groom'], health: ['health', 'clinic'],
+  walks: ['places', 'walks'], memories: ['album', 'moments'], quest: ['stories', 'quest'], events: ['stories', 'events'], dreams: ['stories', 'dreams']
+};
+const page = (id) => (root) => livingUI.render(root, id);
+
+const SHEETS = {
+  menu: { title: () => 'Menu', tabs: [['list', null, (root) => pages.menu(root)]] },
+  feed: { title: () => tr('Comida', 'Food'), tabs: [['serve', () => tr('Servir', 'Serve'), (root) => pages.serve(root)], ['cook', () => tr('Cozinhar', 'Cook'), page('kitchen')]] },
+  play: { title: () => tr('Brincar', 'Play'), tabs: [['games', () => tr('Jogos', 'Games'), (root) => pages.games(root)], ['room', () => tr('Aqui mesmo', 'Right here'), page('activities')]] },
+  health: { title: () => tr('Saúde', 'Health'), tabs: [['now', () => tr('Como está', 'Right now'), (root) => pages.health(root)], ['groom', () => tr('Cuidados', 'Grooming'), page('grooming')], ['clinic', () => tr('Clínica', 'Clinic'), page('health')]] },
+  places: { title: () => tr('Casa e passeios', 'Home and walks'), tabs: [['rooms', () => tr('Cômodos', 'Rooms'), (root) => pages.rooms(root)], ['walks', () => tr('Passeios', 'Walks'), page('walks')]] },
+  life: { title: () => store.active?.petName || '', tabs: [['profile', () => tr('Perfil', 'Profile'), page('overview')], ['training', () => tr('Treino', 'Training'), page('training')], ['skills', () => tr('Talentos', 'Skills'), page('skills')], ['friends', () => tr('Amigos', 'Friends'), page('social')]] },
+  album: { title: () => tr('Álbum', 'Album'), tabs: [['photos', () => tr('Fotos', 'Photos'), (root) => pages.photos(root)], ['moments', () => tr('Momentos', 'Moments'), page('memories')], ['collection', () => tr('Coleção', 'Collection'), (root) => pages.collection(root)]] },
+  stories: { title: () => tr('Histórias', 'Stories'), tabs: [['quest', () => tr('Missão', 'Quest'), page('quest')], ['events', () => tr('Eventos', 'Events'), page('events')], ['dreams', () => tr('Sonhos', 'Dreams'), page('dreams')]] },
+  goals: { title: () => tr('Metas do dia', 'Daily goals'), tabs: [['list', null, (root) => pages.goals(root, livingUI)]] },
+  shop: { title: () => tr('Loja', 'Shop'), tabs: [['pantry', null, (root) => pages.shop(root)]] },
+  pets: { title: () => tr('Meus pets', 'My pets'), tabs: [['list', null, (root) => pages.slots(root)]] },
+  settings: { title: () => tr('Ajustes', 'Settings'), tabs: [['look', () => tr('Visual', 'Look'), (root) => pages.settings.look(root)], ['sound', () => tr('Som', 'Sound'), (root) => pages.settings.sound(root)], ['game', () => tr('Jogo', 'Game'), (root) => pages.settings.game(root)], ['data', () => tr('Dados', 'Data'), (root) => pages.settings.data(root)]] }
+};
+
+function openSheet(id, tab = null, trigger = null) {
+  const definition = SHEETS[id];
+  if (!definition || !store.active) return;
+  if (!sheet.hidden && sheetState?.id === id && !tab) { closeSheet(); return; }
+  if (sheet.hidden) sheetTrigger = trigger || document.activeElement;
+  const same = !sheet.hidden && sheetState?.id === id;
+  const viaMenu = same ? sheetState.viaMenu : !trigger && !sheet.hidden && (sheetState?.id === 'menu' || Boolean(sheetState?.viaMenu)) && id !== 'menu';
+  sheetState = { id, viaMenu, tab: definition.tabs.some(([key]) => key === tab) ? tab : definition.tabs[0][0] };
+  sheet.hidden = false;
+  document.body.classList.add('sheet-open');
+  renderSheet({ top: true });
+  applyInset();
+  if (!same) sheet.focus({ preventScroll: true });
+}
+
+function renderSheet({ top = false } = {}) {
+  if (!sheetState || sheet.hidden) return;
+  const definition = SHEETS[sheetState.id];
+  const scroll = top ? 0 : sheetBody.scrollTop;
+  $('#sheet-title').textContent = definition.title();
+  $('#sheet-back').hidden = !sheetState.viaMenu;
+  sheetTabs.hidden = definition.tabs.length < 2;
+  sheetTabs.innerHTML = '';
+  if (definition.tabs.length > 1) {
+    definition.tabs.forEach(([key, label]) => {
+      const selected = key === sheetState.tab;
+      const button = make('button', selected ? 'is-active' : '', esc(label()));
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-selected', String(selected));
+      button.addEventListener('click', () => { if (!selected) openSheet(sheetState.id, key); });
+      sheetTabs.append(button);
     });
-    result.querySelector('#finish-game').addEventListener('click', () => {
-      games.stop();
-      closeDialog($('#game-modal'));
-      currentGameId = null;
-      if (activePanel === 'play') renderPlayDrawer();
-    });
-    living.record('play', { gameId: game.id, success, rating }, { timeline: true });
-    updateUI(true);
-    showDialogue(success ? choose(['That was amazing!', 'Again sometime?', 'We make a great team!']) : 'That was still fun!', 2);
-    if (store.active) playPetVoice(success ? 'happy' : 'calm', store.active.companionId, { probability: success ? 0.78 : 0.42, volume: 0.62 });
+  }
+  sheetBody.innerHTML = '';
+  delete sheetBody.dataset.lifeFeature;
+  definition.tabs.find(([key]) => key === sheetState.tab)[2](sheetBody);
+  sheetBody.scrollTop = scroll;
+}
+
+function closeSheet({ focus = true } = {}) {
+  if (sheet.hidden) return;
+  sheet.hidden = true;
+  sheetState = null;
+  document.body.classList.remove('sheet-open');
+  applyInset();
+  if (focus && sheetTrigger?.isConnected) sheetTrigger.focus({ preventScroll: true });
+}
+
+function openLivingPage(id) { openSheet(...(LIVING_PAGES[id] || LIVING_PAGES.overview)); }
+
+async function go(id) {
+  if (id !== 'wardrobe' && id !== 'decorate') { openSheet(id); return; }
+  if (store.active?.isSleeping) { toast(tr('Acorde seu pet primeiro.', 'Wake your pet first.')); return; }
+  if (scene.travelLocation) { toast(tr('Volte para casa primeiro.', 'Go back home first.')); return; }
+  closeSheet({ focus: false });
+  setWish(null);
+  if (id === 'wardrobe') await withVeil(() => wardrobe.open());
+  else await builder.open();
+  applyInset();
+}
+
+// O pet fica no meio do espaço livre, não atrás do painel.
+function applyInset() {
+  const wide = window.innerWidth > 820;
+  const panel = onScreen('game') && [sheet, $('#wardrobe-panel'), $('#build-panel')].find((element) => !element.hidden);
+  const tall = window.innerHeight > window.innerWidth * 1.35;
+  if (onScreen('title')) scene.setInset(wide ? -0.22 : 0, wide ? 0.02 : 0.15, tall ? 0.86 : 1);
+  else if (onScreen('selection')) scene.setInset(0, wide ? 0.2 : 0.19);
+  else if (document.body.classList.contains('is-photo')) {
+    const finder = viewfinder();
+    scene.setInset(0, 0.5 - (finder.y + finder.height / 2), finder.height / 0.76);
+  } else if (panel) scene.setInset(wide ? panel.offsetWidth / window.innerWidth / 2 : 0, wide ? 0 : 0.27, wide ? 1 : 0.56);
+  else scene.setInset(0, 0.03, tall ? 0.86 : 1);
+}
+
+// ---------------------------------------------------------------- páginas
+const pages = createPages({
+  store, living, album,
+  actions: {
+    go,
+    pause: togglePause,
+    title: () => withVeil(leaveGame),
+    feed: (id) => feedPet(id),
+    game: openGame,
+    sleep: () => { closeSheet({ focus: false }); toggleSleep(true); },
+    clean: () => { closeSheet({ focus: false }); startCleaning(); },
+    pet: () => { closeSheet({ focus: false }); strokePet(); },
+    medicine: useMedicine,
+    room: selectRoom,
+    travelling: () => Boolean(scene.travelLocation),
+    buy: buySupply,
+    photo: openPhotoMode,
+    photosChanged: () => { syncWallPhotos(); renderSheet(); },
+    confirm: confirmAction,
+    adopt: (index) => { closeDialog($('#slots-modal')); withVeil(() => beginSelection(index)); },
+    load: (index) => { closeDialog($('#slots-modal')); loadSlot(index); },
+    remove: removeSlot,
+    setting: updateSetting,
+    dayTime: (value) => {
+      store.updateSettings(value === 'auto' ? { realTimeLighting: true } : { realTimeLighting: false, fixedVisualTime: value });
+      scene.setWorldState({});
+      updateAmbient();
+    },
+    coat: changeCoat,
+    resetRoutine: () => confirmAction(tr('Esquecer a rotina?', 'Forget the routine?'), tr('Hábitos e memórias ficam. Só os horários recomeçam.', 'Habits and memories stay. Only the timings start over.'), tr('Esquecer', 'Forget'), () => {
+      living.resetLearnedRoutines();
+      toast(tr('Rotina zerada.', 'Routine cleared.'));
+    }),
+    exportSave: () => {
+      downloadBlob(new Blob([store.exportData()], { type: 'application/json' }), `pocket-companions-${new Date().toISOString().slice(0, 10)}.json`);
+      toast(tr('Cópia baixada.', 'Copy downloaded.'));
+    },
+    importSave
   }
 });
 
+const games = new MinigameManager({
+  root: $('#game-area'), scene, store, audio,
+  onCaption: caption,
+  onComplete: ({ success, currency, xp, game, rating, detail, score }) => {
+    const bonus = success ? Math.round(currency * living.skillEffect('minigame')) : 0;
+    if (bonus > 0) store.gainProgress(0, bonus);
+    const { isNewRecord } = store.recordMinigame(game.id, { success, rating, score });
+    const result = $('#game-result');
+    result.hidden = false;
+    result.innerHTML = `
+      <div class="result-stars" aria-label="${success ? rating : 0}/3">${[1, 2, 3].map((n) => `<i class="${success && n <= rating ? 'is-on' : ''}" style="--n:${n}">${icon('star')}</i>`).join('')}</div>
+      <h3>${success ? tr('Conseguiram!', 'You did it!') : tr('Quase lá', 'So close')}</h3>
+      <p>${detail ? esc(translate(detail)) : ''}${isNewRecord ? ` · <b>${tr('recorde novo', 'new record')}</b>` : ''}</p>
+      <p class="result-prize">${icon('coin')} +${currency + bonus} <span>+${xp} XP</span></p>`;
+    const row = make('div', 'button-row');
+    const again = make('button', 'button button-primary', tr('Jogar de novo', 'Play again'));
+    again.addEventListener('click', () => { result.hidden = true; games.start(currentGameId); });
+    const leave = make('button', 'button', tr('Voltar', 'Back'));
+    leave.addEventListener('click', () => closeDialog($('#game-modal')));
+    row.append(again, leave);
+    result.append(row);
+    again.focus({ preventScroll: true });
+    living.record('play', { gameId: game.id, success, rating }, { timeline: true });
+    grantWish('play');
+    updateHud(true);
+    playPetVoice(success ? 'happy' : 'calm', { probability: success ? 0.78 : 0.42, volume: 0.62 });
+  }
+});
+
+// ---------------------------------------------------------------- abertura
 async function init() {
-  bindGlobalControls();
-  applySettingsToDocument();
-  syncSettingsInputs();
-  await loadExperience();
+  initI18n({ language: store.settings.language || 'pt-BR' });
+  buildDock();
+  fillIcons();
+  applyStaticText();
+  bindControls();
+  applySettings();
+  veil.classList.remove('is-closed');
+  try {
+    setLoading(6, tr('Abrindo as janelas', 'Opening the windows'));
+    await store.ready;
+    if (getLanguage() !== store.settings.language) changeLanguage(store.settings.language);
+    await scene.init();
+    scene.onFrame = followPet;
+    setLoading(30, tr('Chamando o pet', 'Calling your pet'));
+    const last = lastPlayedSlot();
+    // Só o pet que vai aparecer. Antes o jogo baixava os onze (107 MB) nesta tela.
+    await Promise.all([
+      scene.setPet(last?.companionId || 'apollo', { selection: false, appearance: last?.appearance || 'classic', onProgress: (value) => setLoading(30 + value * 62) }),
+      document.fonts?.ready
+    ]);
+    if (last) { await album.open(last.id); syncWallPhotos(); }
+    setLoading(94, tr('Acendendo as luzes', 'Turning on the lights'));
+    await scene.warmUp();
+    setLoading(100, '');
+    await withVeil(showTitle);
+  } catch (error) {
+    console.error('[Pocket Companions] Startup failed:', error);
+    $('#loading-error-message').textContent = error?.message || '';
+    $('#loading-error').hidden = false;
+    $('#loading-message').textContent = '';
+  }
   registerServiceWorker();
 }
 
-async function loadExperience() {
-  try {
-    loadingError.hidden = true;
-    loadingMessage.textContent = 'Restoring persistent companion memories…';
-    await store.ready;
-    applySettingsToDocument();
-    syncSettingsInputs();
-    loadingMessage.textContent = 'Building the room and preparing the renderer…';
-    setLoading(4);
-    await scene.init();
-    loadingMessage.textContent = `Inspecting all ${petOrder.length} companions…`;
-    await scene.preloadAll((value) => setLoading(8 + value * 0.84));
-    loadingMessage.textContent = 'Framing paws, checking textures, and rendering the first stable frame…';
-    await scene.setPet('apollo', { selection: false });
-    await scene.renderStableFrame();
-    setLoading(100);
-    await wait(store.settings.reducedMotion ? 20 : 260);
-    showTitle();
-  } catch (error) {
-    console.error('[Pocket Companions] Startup failed:', error);
-    loadingErrorMessage.textContent = error?.message || 'An unknown loading error occurred.';
-    loadingError.hidden = false;
-    loadingMessage.textContent = 'The cozy world needs a quick retry.';
-  }
+function setLoading(value, message) {
+  $('#loading-ring').style.strokeDashoffset = String(100 - clamp(value));
+  if (message !== undefined) $('#loading-message').textContent = message;
 }
 
-function setLoading(value) {
-  const safe = clamp(value, 0, 100);
-  loadingProgress.style.width = `${safe}%`;
-  loadingPercent.textContent = `${Math.round(safe)}%`;
+function lastPlayedSlot() {
+  return store.data.slots.filter(Boolean).sort((a, b) => b.lastActive - a.lastActive)[0] || null;
 }
 
 function showOnly(name) {
   document.body.dataset.screen = name;
-  if (name !== 'game') {
-    closeMobileMenu();
-    closeMobileNeeds();
-    document.body.classList.remove('drawer-open');
-    document.body.classList.remove('emergent-event-open');
-    document.body.classList.remove('clean-mode-active');
+  Object.entries(screens).forEach(([key, element]) => { element.hidden = key !== name; });
+  if (name !== 'game') closeSheet({ focus: false });
+  applyInset();
+}
+
+// Transição em íris: fecha, troca a cena por trás e abre.
+async function withVeil(work) {
+  if (veil.classList.contains('is-closed')) { await work(); return; }
+  veil.classList.add('is-closed');
+  await wait(store.settings.reducedMotion ? 60 : 440);
+  try { await work(); } finally {
+    await scene.renderStableFrame();
+    veil.classList.remove('is-closed');
   }
-  Object.entries(screens).forEach(([key, element]) => {
-    element.hidden = key !== name;
-    element.classList.toggle('is-visible', key === name);
-  });
 }
 
 function showTitle() {
+  const last = lastPlayedSlot();
   showOnly('title');
   scene.setMode('title');
   scene.setAutonomous(false);
-  $('#continue-button').hidden = !store.hasSaves();
+  if (scene.roomId !== 'living' || scene.travelLocation) scene.buildEnvironment('living');
+  scene.placePetSafely(new THREE.Vector3(0.2, 0, 1.1));
+  const resume = $('#continue-button');
+  const start = $('#start-button');
+  resume.hidden = !last;
+  if (last) resume.textContent = tr(`Voltar para ${last.petName}`, `Back to ${last.petName}`);
+  start.textContent = last ? tr('Adotar outro pet', 'Adopt another pet') : tr('Adotar um pet', 'Adopt a pet');
+  start.classList.toggle('button-primary', !last);
+  $('#title-pets').hidden = !last;
+  $('#language-toggle').textContent = getLanguage() === 'en' ? 'Em português' : 'In English';
+  setTheme(PETS[last?.companionId || 'apollo']);
   audio.stopAmbient();
   audio.stopMusic();
 }
 
-function startNewFlow() {
-  renderSlots('new');
-  openDialog($('#slots-modal'));
+// Encerra a visita atual sem decidir qual tela vem depois.
+function endSession() {
+  if (paused) togglePause();
+  clearInterval(tickTimer);
+  clearInterval(saveTimer);
+  if (store.active) {
+    if (scene.travelLocation) living.returnHome();
+    if (store.active.isSleeping) scene.enterSleepMode(false);
+    store.persist();
+  }
+  if (scene.cleanMode) endCleaning();
+  setSleepUi(false);
+  scene.setAutonomous(false);
+  scene.clearWorldActivity();
+  scene.setEmergentEvent(null);
+  scene.setEventTheme(null);
+  hideMoment();
+  setWish(null);
+  dialogue.hidden = true;
+  $('#interaction-hint').hidden = true;
+  closeSheet({ focus: false });
+  store.leaveSlot();
 }
 
-function continueFlow() {
-  renderSlots('continue');
-  openDialog($('#slots-modal'));
+async function leaveGame() {
+  endSession();
+  const last = lastPlayedSlot();
+  const wanted = last?.companionId || 'apollo';
+  if (scene.currentPetId !== wanted) await scene.setPet(wanted, { selection: false, appearance: last?.appearance || 'classic' });
+  showTitle();
 }
 
-function renderSlots(mode = 'continue') {
+function startNew() {
+  if (!onScreen('title')) return;
+  const free = store.data.slots.findIndex((entry) => !entry);
+  if (free >= 0) { withVeil(() => beginSelection(free)); return; }
+  openSlots();
+  toast(tr('Os três lugares estão ocupados. Apague um para adotar outro.', 'All three spots are taken. Delete one to adopt another.'));
+}
+
+function openSlots() {
   const list = $('#slots-list');
   list.innerHTML = '';
-  store.data.slots.forEach((slot, index) => {
-    const card = document.createElement('article');
-    card.className = `slot-card ${slot ? '' : 'slot-card-empty'}`;
-    if (!slot) {
-      const title = document.createElement('h3');
-      title.textContent = `Slot ${index + 1}`;
-      const copy = document.createElement('p');
-      copy.textContent = 'A fresh space for a new companion.';
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'button button-primary';
-      button.textContent = 'Create save';
-      button.addEventListener('click', () => beginSelection(index));
-      card.append(title, copy, button);
-    } else {
-      const pet = PETS[slot.companionId];
-      const title = document.createElement('h3');
-      title.textContent = slot.petName;
-      const copy = document.createElement('p');
-      copy.textContent = `${pet?.name || 'Companion'} · Level ${slot.level} · ${Math.round(slot.stats.bond)} bond`;
-      const active = document.createElement('p');
-      active.textContent = `Last cared for ${formatTimeAway(Date.now() - slot.lastActive)} ago`;
-      const actions = document.createElement('div');
-      actions.className = 'slot-actions';
-      const load = document.createElement('button');
-      load.type = 'button';
-      load.className = 'button button-primary';
-      load.textContent = 'Continue';
-      load.addEventListener('click', () => loadSlot(index));
-      const reset = document.createElement('button');
-      reset.type = 'button';
-      reset.className = 'button button-ghost';
-      reset.textContent = 'Reset slot';
-      reset.addEventListener('click', () => confirmAction(
-        'Reset this save?',
-        `This permanently removes ${slot.petName} from Slot ${index + 1}. Export a backup first if you may want it later.`,
-        () => {
-          store.deleteSlot(index);
-          renderSlots(mode);
-          $('#continue-button').hidden = !store.hasSaves();
-          toast(`Slot ${index + 1} was reset.`);
-        }
-      ));
-      actions.append(load, reset);
-      card.append(title, copy, active, actions);
-    }
-    if (mode === 'new' && slot) card.classList.add('is-occupied');
-    list.append(card);
-  });
+  pages.slots(list);
+  openDialog($('#slots-modal'));
 }
 
-function beginSelection(slotIndex) {
-  pendingSlotIndex = slotIndex;
-  closeDialog($('#slots-modal'));
-  selectionIndex = 0;
-  selectionAppearance = 'classic';
+function removeSlot(index) {
+  const entry = store.data.slots[index];
+  if (!entry) return;
+  const current = store.active === entry && onScreen('game');
+  if (current) endSession();
+  album.forget(entry.id);
+  store.deleteSlot(index);
+  toast(tr(`${entry.petName} foi apagado.`, `${entry.petName} was deleted.`));
+  if (current) { withVeil(leaveGame); return; }
+  if ($('#slots-modal').open) openSlots();
+  if (onScreen('title')) leaveGame();
+  else renderSheet();
+}
+
+// ---------------------------------------------------------------- escolha do pet
+async function beginSelection(index) {
+  if (onScreen('game')) endSession();
+  pendingSlot = index;
+  const taken = new Set(store.data.slots.filter(Boolean).map((entry) => entry.companionId));
+  selectionIndex = Math.max(0, petOrder.findIndex((id) => !taken.has(id)));
+  selectionLook = 'classic';
   showOnly('selection');
   scene.setMode('selection');
-  void updateSelection();
   scene.setAutonomous(false);
+  scene.clearAccessory?.();
+  await updateSelection();
 }
 
 async function updateSelection() {
   const id = petOrder[selectionIndex];
   const pet = PETS[id];
   setTheme(pet);
+  scene.setStudioAccent(pet.accent);
   $('#selection-name').textContent = pet.name;
-  $('#selection-profile-button').textContent = uiText('About this pet', 'Sobre o pet');
-  $$('[data-pet-dot]').forEach((dot) => {
-    const active = dot.dataset.petDot === id;
-    dot.classList.toggle('is-active', active);
-    dot.setAttribute('aria-selected', String(active));
+  $('#selection-trait').textContent = `${pet.species === 'cat' ? tr('Gato', 'Cat') : tr('Cão', 'Dog')} · ${translate(pet.trait)}`;
+  $('#selection-copy').textContent = translate(pet.personality);
+  $('#choose-pet').textContent = tr(`Adotar ${pet.name}`, `Adopt ${pet.name}`);
+  $$('.selection-names button').forEach((button) => {
+    const active = button.dataset.pet === id;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-selected', String(active));
+    if (active) button.scrollIntoView({ inline: 'center', block: 'nearest', behavior: store.settings.reducedMotion ? 'auto' : 'smooth' });
   });
-  syncSelectionDots();
-  const request = ++selectionRequest;
-  const choices = $('#lilith-looks');
-  if (choices.dataset.pet !== id) selectionAppearance = 'classic';
-  choices.dataset.pet = id;
-  choices.hidden = !pet.alternateModel;
-  choices.setAttribute('aria-label', id === 'pacoca' ? "Paçoca's appearance" : "Lilith's appearance");
-  const extra = choices.querySelector('[data-look]:last-child');
+  const looks = $('#lilith-looks');
+  if (looks.dataset.pet !== id) selectionLook = 'classic';
+  looks.dataset.pet = id;
+  looks.hidden = !pet.alternateModel;
+  const extra = looks.querySelector('[data-look]:last-child');
   extra.dataset.look = id === 'pacoca' ? 'mel' : 'onix';
-  extra.textContent = id === 'pacoca' ? 'Mel' : 'Onyx';
-  $$('[data-look]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.look === selectionAppearance)));
+  extra.textContent = id === 'pacoca' ? 'Mel' : tr('Ônix', 'Onyx');
+  $$('[data-look]', looks).forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.look === selectionLook)));
+
+  const request = ++selectionRequest;
   $('#choose-pet').disabled = true;
+  screens.selection.classList.add('is-loading');
   try {
-    const ready = await scene.setPet(id, { selection: true, appearance: selectionAppearance });
-    if (request === selectionRequest && ready) $('#choose-pet').disabled = false;
+    const ready = await scene.setPet(id, { selection: true, appearance: selectionLook });
+    if (request !== selectionRequest || !ready) return;
+    $('#choose-pet').disabled = false;
+    scene.cheer(1800);
+    [1, -1].forEach((step) => scene.prefetchPet(petOrder[(selectionIndex + step + petOrder.length) % petOrder.length]));
   } catch (error) {
-    if (request === selectionRequest) reportAppearanceError(error);
+    if (request === selectionRequest) modelError(error);
+  } finally {
+    if (request === selectionRequest) screens.selection.classList.remove('is-loading');
   }
 }
 
-const SELECTION_PROFILE_TIPS = {
-  apollo: ['Try an obstacle course together.', 'Experimente um circuito de obstáculos com ele.'],
-  lilith: ['Let her explore and approach you on her own.', 'Deixe que ela explore e se aproxime no próprio ritmo.'],
-  pandora: ['Start with a quiet corner to explore.', 'Um cantinho tranquilo é um bom lugar para começar a explorar.'],
-  pietro: ['Alternate play with a little shared quiet time.', 'Alterne brincadeiras com um momento tranquilo ao lado dele.'],
-  chica: ['Start her routine with gentle attention.', 'Carinho delicado é um bom começo para a rotina dela.'],
-  kate: ['Try a short, calm play session and stay nearby.', 'Faça uma brincadeira curta e tranquila e fique por perto.'],
-  bolt: ['Take him to the agility area when he wants to play.', 'Leve-o à área de agilidade quando ele quiser brincar.'],
-  caramelo: ['Mix a walk with a little quiet company.', 'Combine um passeio com um tempo tranquilo juntos.'],
-  kiara: ['Explore together and give her time to investigate.', 'Explore com ela e dê tempo para investigar o lugar.'],
-  pacoca: ['Start with a quiet routine and gentle affection.', 'Comece com uma rotina calma e carinho delicado.'],
-  simba: ['Give him room to run and play before winding down.', 'Dê espaço para ele correr e brincar antes da hora de descansar.']
-};
-
-function openSelectionProfile() {
-  const id = petOrder[selectionIndex];
-  const pet = PETS[id];
-  if (!pet || screens.selection.hidden) return;
-  $('#pet-profile-title').textContent = pet.name;
-  $('#pet-profile-eyebrow').textContent = uiText('Companion profile', 'Ficha do pet');
-  $('#pet-profile-close').textContent = uiText('Close', 'Fechar');
-  $('#pet-profile-species').textContent = pet.species === 'cat' ? uiText('Cat', 'Felino') : uiText('Dog', 'Canino');
-  const trait = $('#pet-profile-trait');
-  trait.hidden = !pet.trait;
-  trait.textContent = pet.trait ? translate(pet.trait) : '';
-  const look = $('#pet-profile-appearance');
-  look.hidden = !pet.alternateModel;
-  look.textContent = selectionAppearance === 'onix' ? uiText('Onyx', 'Ônix')
-    : selectionAppearance === 'mel' ? 'Mel' : uiText('Classic', 'Clássica');
-  $('#pet-profile-description').textContent = pet.personality ? translate(pet.personality)
-    : uiText('Get to know this companion through play, exploration and care.',
-      'Conheça este pet aos poucos, alternando brincadeiras, exploração e cuidados.');
-  const tip = SELECTION_PROFILE_TIPS[id] || ['Try a short activity together.', 'Experimente uma atividade curta juntos.'];
-  $('#pet-profile-tip-title').textContent = uiText('To get started', 'Para começar');
-  $('#pet-profile-tip').textContent = uiText(tip[0], tip[1]);
-  openDialog($('#pet-profile-modal'));
+function selectPet(index) {
+  selectionIndex = (index + petOrder.length) % petOrder.length;
+  playSound('click', { caption: false });
+  updateSelection();
 }
 
-function syncSelectionDots() {
-  $$('[data-pet-dot]').forEach((dot, index) => {
-    if (!isMobileUi()) {
-      dot.classList.remove('is-mobile-nearby');
-      dot.style.removeProperty('order');
-      return;
-    }
-    const count = petOrder.length;
-    let offset = (index - selectionIndex + count) % count;
-    if (offset > count / 2) offset -= count;
-    const nearby = Math.abs(offset) <= 2;
-    dot.classList.toggle('is-mobile-nearby', nearby);
-    dot.style.order = String(offset + 2);
+function buildSelectionNames() {
+  const list = $('.selection-names');
+  petOrder.forEach((id, index) => {
+    const button = make('button', '', PETS[id].name);
+    button.dataset.pet = id;
+    button.setAttribute('role', 'tab');
+    button.addEventListener('click', () => selectPet(index));
+    list.append(button);
   });
 }
 
-function shiftSelection(direction) {
-  selectionIndex = (selectionIndex + direction + petOrder.length) % petOrder.length;
-  void updateSelection();
-  playSound('click');
-}
-
-function chooseSelection() {
-  if ($('#choose-pet').disabled) return;
-  const id = petOrder[selectionIndex];
-  const pet = PETS[id];
-  $('#pet-name-input').value = pet.name;
-  $('#name-pet-summary').textContent = `${pet.name} will live in Slot ${pendingSlotIndex + 1}.`;
-  openDialog($('#name-modal'));
-  setTimeout(() => $('#pet-name-input').select(), 50);
-}
-
+// ---------------------------------------------------------------- entrar em casa
 async function loadSlot(index) {
-  const slot = store.data.slots[index];
-  if (!slot) return;
-  lastAwayMilliseconds = Math.max(0, Date.now() - slot.lastActive);
-  store.selectSlot(index);
-  closeDialog($('#slots-modal'));
-  await enterGame();
+  const entry = store.data.slots[index];
+  if (!entry || veil.classList.contains('is-closed')) return;
+  const away = Math.max(0, Date.now() - entry.lastActive);
+  await withVeil(async () => {
+    if (onScreen('game')) endSession();
+    store.selectSlot(index);
+    await enterGame(away);
+  });
 }
 
-async function enterGame() {
+async function enterGame(away = 0) {
   const slot = store.active;
   if (!slot) return;
   showOnly('game');
   setTheme(PETS[slot.companionId]);
   await scene.setPet(slot.companionId, { selection: false, appearance: slot.appearance || 'classic' });
-  const activeLivingState = living.ensure();
-  scene.setRoomUpgrades(activeLivingState?.roomUpgrades || {});
+  const state = living.ensure();
+  await album.open(slot.id);
+  scene.wallPhotos = album.photos.slice(0, 3).map((photo) => photo.url);
+  scene.setRoomUpgrades(state?.roomUpgrades || {});
   scene.buildEnvironment(slot.activeRoom);
-  scene.setLivingWorldState?.({ roomId: slot.activeRoom, inventory: slot.inventory, petId: slot.companionId });
+  scene.setLivingWorldState({ roomId: slot.activeRoom, inventory: slot.inventory, petId: slot.companionId });
   const activation = await living.activate();
-  devTools.onGameEntered();
   if (slot.isSleeping) scene.enterSleepMode(true);
   else scene.placePetSafely();
   scene.setAutonomous(!slot.isSleeping);
-  $('#sleep-overlay').hidden = !slot.isSleeping;
-  $$('[data-action="sleep"] span').forEach((element) => { element.textContent = slot.isSleeping ? 'Wake' : 'Sleep'; });
+  setSleepUi(slot.isSleeping);
+  $('#pet-avatar').src = scene.getPetAvatarDataUrl();
   updateAmbient();
-  updateUI(true);
-  renderDaily();
+  updateHud(true);
   startLoops();
-  $('#interaction-hint').hidden = false;
-  setTimeout(() => { $('#interaction-hint').hidden = true; }, 5500);
-  if (activation?.offlineSummary) {
-    showOfflineSummary(activation.offlineSummary);
-    showDialogue(activation.offlineSummary.text, 3);
-  } else if (lastAwayMilliseconds > 60000) {
-    showDialogue(returnGreeting(lastAwayMilliseconds), 2);
-  } else {
-    showDialogue(`Hi! I’m ${slot.petName}.`, 1);
-  }
-  if (!slot.tutorialComplete) showTutorial(slot.tutorialStep || 0);
-  await scene.renderStableFrame();
-  if (!slot.isSleeping) playPetVoice('call', slot.companionId, { probability: 0.58, cooldown: 0 });
+  nextWishAt = Date.now() + 25000;
+  if (!slot.tutorialComplete) firstSteps();
+  else if (activation?.offlineSummary) showOfflineSummary(activation.offlineSummary);
+  else if (away > 60000) showDialogue(tr(`Você voltou! Fazia ${formatTimeAway(away)}.`, `You’re back! It has been ${formatTimeAway(away)}.`), 2);
+  else showDialogue(tr(`Oi! Eu sou ${slot.petName}.`, `Hi! I’m ${slot.petName}.`), 1);
+  if (!slot.isSleeping) playPetVoice('call', { probability: 0.58, cooldown: 0 });
+}
+
+// O tutorial são três dicas na própria cena; cada uma some quando a pessoa faz.
+const FIRST_STEPS = [
+  { done: 'pet', text: () => tr('Passe a mão no pet para dizer oi', 'Stroke your pet to say hello') },
+  { done: 'walk', text: () => tr('Toque no chão para ele andar até lá', 'Tap the floor to make them walk there') },
+  { done: 'feed', text: () => tr('O anel de cada botão mostra a necessidade. Comece pela comida', 'Each button’s ring shows a need. Start with food') }
+];
+
+function firstSteps() {
+  const slot = store.active;
+  const step = FIRST_STEPS[slot?.tutorialStep || 0];
+  if (!slot || slot.tutorialComplete || !step || !onScreen('game')) return;
+  const element = $('#interaction-hint');
+  element.textContent = step.text();
+  element.hidden = false;
+  $('.care[data-action="feed"]').classList.toggle('is-hinted', step.done === 'feed');
+}
+
+function stepDone(kind) {
+  const slot = store.active;
+  if (!slot || slot.tutorialComplete || FIRST_STEPS[slot.tutorialStep || 0]?.done !== kind) return;
+  slot.tutorialStep = (slot.tutorialStep || 0) + 1;
+  $('#interaction-hint').hidden = true;
+  $('.care[data-action="feed"]').classList.remove('is-hinted');
+  if (slot.tutorialStep >= FIRST_STEPS.length) {
+    slot.tutorialComplete = true;
+    toast(tr('Pronto, vocês já se conhecem.', 'There, you know each other now.'));
+  } else setTimeout(firstSteps, 1400);
+  store.persist();
 }
 
 function startLoops() {
   clearInterval(tickTimer);
-  clearInterval(autosaveTimer);
+  clearInterval(saveTimer);
+  store.resume();
   tickTimer = setInterval(() => {
-    if (!paused) {
-      const wasSleeping = Boolean(store.active?.isSleeping);
-      store.tick();
-      living.tick();
-      if (wasSleeping && store.active && !store.active.isSleeping) {
-        scene.enterSleepMode(false);
-        scene.setAutonomous(true);
-        $('#sleep-overlay').hidden = true;
-        $$('[data-action="sleep"] span').forEach((element) => { element.textContent = 'Sleep'; });
-        updateAmbient();
-        showDialogue('I woke up naturally. I feel rested!', 3);
-        if (!playPetVoice('happy', store.active.companionId, { probability: 0.82, volume: 0.68 })) playSound('positive', { volume: 0.45 });
-      }
-      updateUI();
-      maybeContextDialogue();
+    if (paused || !store.active) return;
+    const wasSleeping = store.active.isSleeping;
+    store.tick();
+    living.tick();
+    if (wasSleeping && !store.active.isSleeping) {
+      scene.enterSleepMode(false);
+      scene.setAutonomous(true);
+      setSleepUi(false);
+      updateAmbient();
+      showDialogue(tr('Dormi tão bem!', 'I slept so well!'), 3);
+      playPetVoice('happy', { probability: 0.82, volume: 0.68 });
     }
+    updateHud();
+    updateWish();
   }, 1000);
-  autosaveTimer = setInterval(() => store.persist(), 10000);
+  saveTimer = setInterval(() => store.persist(), 10000);
 }
 
-function updateUI(force = false) {
+// ---------------------------------------------------------------- HUD
+function updateHud(force = false) {
   const slot = store.active;
-  if (!slot) return;
+  if (!slot || !onScreen('game')) return;
   const now = performance.now();
-  if (!force && now - lastUiUpdate < 450) return;
-  lastUiUpdate = now;
+  if (!force && now - lastHud < 450) return;
+  lastHud = now;
   $('#pet-name').textContent = slot.petName;
-  $('#slot-button').textContent = `Slot ${slot.slotIndex + 1}`;
-  $('#level-label').textContent = `Level ${slot.level}`;
-  $('#currency-label').textContent = `${slot.currency} coins`;
-  const bond = clamp(slot.stats.bond);
-  if (mobileVitalsFill) mobileVitalsFill.style.width = `${bond}%`;
-  mobileVitals?.setAttribute('aria-valuenow', String(Math.round(bond)));
-  const threshold = store.levelThreshold(slot.level);
-  $('#xp-fill').style.width = `${clamp(slot.stats.experience / threshold * 100)}%`;
-  const emotion = living.state ? living.emotionLabel() : determineEmotion(slot.stats, slot.isSleeping);
-  $('#pet-emotion').textContent = emotion;
-  document.body.dataset.emotion = living.state?.emotion?.id || emotion.toLowerCase();
-  const bodyHint = $('#body-language-hint');
-  if (bodyHint && living.state && store.settings.bodyLanguageDescriptions) {
-    const interpretation = living.interpretHiddenDesire({ accessibility: true });
-    const posture = bodyLanguageLabel(living.state.bodyLanguage.last);
-    bodyHint.textContent = interpretation || `${getLanguage() === 'en' ? 'Body language' : 'Linguagem corporal'}: ${posture}.`;
-    bodyHint.hidden = false;
-  } else if (bodyHint) bodyHint.hidden = true;
+  $('#level-label').textContent = slot.level;
+  $('#xp-ring').style.strokeDashoffset = String(100 - clamp((slot.stats.experience / store.levelThreshold(slot.level)) * 100));
+  $('#nameplate').setAttribute('aria-label', tr(`${slot.petName}, nível ${slot.level}. Abrir perfil`, `${slot.petName}, level ${slot.level}. Open profile`));
+  $('#currency-value').textContent = slot.currency;
+  $('#currency-label').setAttribute('aria-label', tr(`${slot.currency} moedas. Abrir loja`, `${slot.currency} coins. Open shop`));
+
+  const mood = living.state ? living.emotionLabel() : '';
+  const body = store.settings.bodyLanguageDescriptions && living.state ? bodyLanguage(living.state.bodyLanguage.last) : '';
+  $('#pet-emotion').textContent = [mood, body].filter(Boolean).join(', ').toLowerCase();
+
+  $$('.care').forEach((button) => {
+    const value = clamp(slot.stats[button.dataset.need]);
+    $('.care-ring', button).style.strokeDashoffset = String(100 - value);
+    button.classList.toggle('is-low', value < 35);
+    button.classList.toggle('is-mid', value >= 35 && value < 60);
+    button.setAttribute('aria-label', `${$('.care-name', button).textContent}, ${Math.round(value)}%`);
+    button.title = `${Math.round(value)}%`;
+  });
+
+  const pending = slot.daily.objectives.find((goal) => !goal.complete);
+  $('#goal-text').textContent = pending ? translate(pending.label) : tr('Metas cumpridas', 'Goals done');
+  $('#goal-chip').classList.toggle('is-done', !pending);
+  $('#goal-chip').setAttribute('aria-label', `${tr('Metas do dia', 'Daily goals')}: ${$('#goal-text').textContent}`);
+
+  scene.hygieneHint = slot.stats.hygiene;
   const debug = $('#simulation-debug');
-  if (debug) {
-    debug.hidden = !store.settings.simulationDebug;
-    if (!debug.hidden) $('#simulation-debug-content').textContent = JSON.stringify(living.simulationDebugSnapshot(), null, 2);
-  }
-  scene.setLivingWorldState?.({ roomId: slot.activeRoom, inventory: slot.inventory, petId: slot.companionId });
-  renderNeeds();
-  if (slot.isSleeping) {
-    $('#sleep-status').textContent = `Energy ${Math.round(slot.stats.energy)}%. It will recover faster while resting.`;
-  }
-  if (activePanel === 'life' && !drawer.hidden) livingUI.updateLiveData();
+  debug.hidden = !store.settings.simulationDebug;
+  if (!debug.hidden) $('#simulation-debug-content').textContent = JSON.stringify(living.simulationDebugSnapshot(), null, 2);
+  if (!scene.travelLocation) scene.setLivingWorldState({ roomId: slot.activeRoom, inventory: slot.inventory, petId: slot.companionId });
+  if (slot.isSleeping) $('#sleep-status').textContent = tr(`Descansando · energia ${Math.round(slot.stats.energy)}%`, `Resting · energy ${Math.round(slot.stats.energy)}%`);
+  livingUI.updateLiveData();
   store.applyLevelUnlocks();
 }
 
-function renderNeeds() {
+const BODY = {
+  approaching: ['vindo até você', 'coming to you'], watchful: ['de olho em algo', 'watching something'], 'slow-looking': ['olhando em volta', 'looking around'],
+  'play-bow': ['querendo brincar', 'wants to play'], bouncy: ['saltitante', 'bouncy'], 'head-tilt': ['prestando atenção', 'listening'], pacing: ['de lá para cá', 'pacing'],
+  upright: ['de peito erguido', 'standing tall'], 'low-and-close': ['meio encolhido', 'staying low'], heavy: ['com sono', 'drowsy']
+};
+function bodyLanguage(id) { return BODY[id] ? tr(...BODY[id]) : ''; }
+
+// Balão e desejo acompanham a cabeça do pet na tela.
+const anchor = new THREE.Vector3();
+function followPet() {
+  if (!onScreen('game') || (dialogue.hidden && wishButton.hidden) || !scene.currentPet) return;
+  scene.petHeadPosition(anchor);
+  anchor.y += scene.currentPet.size.y * 0.27;
+  anchor.project(scene.camera);
+  const x = clamp((anchor.x * 0.5 + 0.5) * stage.clientWidth, 90, stage.clientWidth - 90);
+  const y = clamp((0.5 - anchor.y * 0.5) * stage.clientHeight, 140, stage.clientHeight - 150);
+  follow.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+}
+
+function showDialogue(text, priority = 1, duration = 4200) {
   const slot = store.active;
-  const list = $('#needs-list');
-  if (!slot) return;
-  if (!list.children.length) {
-    NEEDS.forEach((need) => {
-      const row = document.createElement('div');
-      row.className = 'need-row';
-      row.dataset.need = need.key;
-      row.innerHTML = `<span class="need-name">${need.label}</span><span class="need-value">0</span><div class="need-track"><div class="need-fill"></div></div><span class="need-status"></span>`;
-      list.append(row);
-    });
+  if (!slot || !onScreen('game')) return;
+  const now = Date.now();
+  if (priority < 3 && now - slot.interactions.lastDialogueAt < 14000) return;
+  slot.interactions.lastDialogueAt = now;
+  clearTimeout(dialogueTimer);
+  dialogue.textContent = text;
+  dialogue.hidden = false;
+  scene.tiltHead(900);
+  followPet();
+  dialogueTimer = setTimeout(() => { dialogue.hidden = true; }, duration);
+}
+
+function hint(text, duration = 3600) {
+  clearTimeout(hintTimer);
+  const element = $('#interaction-hint');
+  element.textContent = text;
+  element.hidden = false;
+  hintTimer = setTimeout(() => { element.hidden = true; firstSteps(); }, duration);
+}
+
+function caption(text) {
+  if (!store.settings.captions || !text) return;
+  clearTimeout(captionTimer);
+  const element = $('#scene-caption');
+  element.textContent = text;
+  element.classList.add('is-visible');
+  captionTimer = setTimeout(() => element.classList.remove('is-visible'), 1800);
+}
+
+function toast(message) {
+  const region = $('#toast-region');
+  while (region.children.length > 2) region.firstChild.remove();
+  const item = make('div', 'toast');
+  item.textContent = message;
+  region.append(item);
+  setTimeout(() => item.classList.add('is-leaving'), 3200);
+  setTimeout(() => item.remove(), 3600);
+}
+
+// ---------------------------------------------------------------- desejos
+const WISHES = {
+  feed: { icon: 'bowl', need: 'hunger' }, play: { icon: 'ball', need: 'happiness' }, pet: { icon: 'hand', need: 'social' },
+  clean: { icon: 'tub', need: 'hygiene' }, sleep: { icon: 'moon', need: 'energy' }
+};
+
+function setWish(type) {
+  wish = type ? { type, until: Date.now() + 50000 } : null;
+  wishButton.hidden = !type;
+  if (!type) return;
+  wishButton.innerHTML = icon(WISHES[type].icon);
+  wishButton.setAttribute('aria-label', tr('Seu pet quer isto', 'Your pet wants this'));
+  followPet();
+}
+
+function updateWish() {
+  const slot = store.active;
+  const now = Date.now();
+  if (wish && now > wish.until) { setWish(null); nextWishAt = now + 60000; }
+  if (wish || now < nextWishAt || slot.isSleeping || !slot.tutorialComplete || scene.mode !== 'home' || scene.activityState || scene.travelLocation) return;
+  const lowest = Object.entries(WISHES).sort((a, b) => slot.stats[a[1].need] - slot.stats[b[1].need])[0];
+  setWish(slot.stats[lowest[1].need] < 48 ? lowest[0] : choose(['pet', 'play']));
+  playPetVoice('call', { probability: 0.5, volume: 0.5 });
+}
+
+function grantWish(type) {
+  if (wish?.type !== type) return;
+  setWish(null);
+  nextWishAt = Date.now() + 80000;
+  store.modifyStats({ bond: 2, happiness: 3 }, 'wish');
+  store.gainProgress(6, 6);
+  scene.cheer(3000);
+  scene.spawnParticles('note', 5);
+  toast(tr(`Era isso que ${store.active.petName} queria: +6 moedas`, `Just what ${store.active.petName} wanted: +6 coins`));
+}
+
+// ---------------------------------------------------------------- comida
+async function feedPet(foodId) {
+  const slot = store.active;
+  const food = FOODS[foodId];
+  if (!slot || !food || busyWithCare || (slot.inventory[foodId] ?? 0) <= 0) return;
+  const limit = foodId === 'water' ? 98 : foodId === 'treat' ? 92 : 82;
+  if (slot.stats.fullness > limit) { showDialogue(tr('Estou de barriga cheia. Mais tarde?', 'I’m full right now. Maybe later?'), 4); return; }
+  closeSheet({ focus: false });
+  if (!living.foodReaction(foodId).allow) {
+    showDialogue(tr('Dessa eu não gosto… tem outra?', 'Not that one… is there another?'), 4);
+    scene.shakePet(0.6);
+    living.evaluateEmotion(true);
+    updateHud(true);
+    return;
   }
-  NEEDS.forEach((need) => {
-    const value = clamp(slot.stats[need.key]);
-    const row = $(`[data-need="${need.key}"]`, list);
-    row.querySelector('.need-value').textContent = `${Math.round(value)}%`;
-    row.querySelector('.need-fill').style.width = `${value}%`;
-    row.querySelector('.need-status').textContent = value >= 65 ? need.good : value < 35 ? need.low : 'Could use a little care';
-    row.classList.toggle('is-low', value < 35);
-    row.classList.toggle('is-mid', value >= 35 && value < 65);
+  busyWithCare = true;
+  try {
+    if (slot.isSleeping) await toggleSleep(false);
+    if (scene.travelLocation) living.returnHome();
+    if (!scene.getFeedingStation(foodId)) {
+      await withVeil(() => {
+        store.setRoom('living');
+        scene.buildEnvironment('living');
+        scene.placePetSafely();
+        updateAmbient();
+      });
+    }
+    slot.inventory[foodId] -= 1;
+    slot.discoveredFoods = Array.isArray(slot.discoveredFoods) ? slot.discoveredFoods : [];
+    if (!slot.discoveredFoods.includes(foodId)) slot.discoveredFoods.push(foodId);
+    scene.setAutonomous(false);
+    const approach = scene.getFeedApproach(foodId);
+    showDialogue(choose([tr('Que cheiro bom!', 'That smells wonderful!'), tr('Oba, hora de comer!', 'Snack time!'), tr('Era disso que eu precisava.', 'Just what I needed.')]), 3);
+    scene.showBowlContents(foodId);
+    await scene.moveToAndWait(approach.x, approach.z, { timeout: 6000 });
+    if (store.active !== slot) return;
+    playSound(food.sound, { volume: foodId === 'water' ? 0.75 : 0.9 });
+    const bowl = scene.feedAnchor.clone();
+    bowl.y = 0.24;
+    const crumbs = setInterval(() => scene.spawnParticles(foodId === 'water' ? 'drop' : 'crumb', foodId === 'water' ? 3 : 4, bowl), 320);
+    await scene.playEatingSequence(foodId, 2300);
+    clearInterval(crumbs);
+    if (store.active !== slot) return;
+    const joy = PETS[slot.companionId].modifiers.foodJoy || 1;
+    store.modifyStats({ hunger: food.hunger, happiness: food.happiness * joy, health: food.health, energy: food.energy, bond: 1.2, fullness: food.fullness }, `feed-${foodId}`);
+    if (foodId === 'water') living.hydrate(24, 'bowl-water');
+    else if (food.health > 0) living.hydrate(Math.min(4, food.health), foodId);
+    store.gainProgress(7, 3);
+    store.track('feed');
+    living.record('feed', { foodId }, { timeline: true });
+    scene.spawnParticles(foodId === 'treat' ? 'star' : 'heart', foodId === 'treat' ? 9 : 5);
+    scene.cheer();
+    showDialogue(foodId === 'water' ? tr('Refrescante!', 'Refreshing!') : tr('Hum, que delícia!', 'Yum, that hit the spot!'), 3);
+    playPetVoice('happy', { probability: foodId === 'treat' ? 0.82 : 0.58, volume: 0.68 });
+    grantWish('feed');
+    stepDone('feed');
+  } finally {
+    busyWithCare = false;
+    if (store.active === slot) {
+      scene.setAutonomous(!slot.isSleeping);
+      updateHud(true);
+      store.persist();
+    }
+  }
+}
+
+function useMedicine() {
+  const slot = store.active;
+  if ((slot.inventory.medicine ?? 0) <= 0) { toast(tr('Acabou o remédio. Tem na loja.', 'Out of medicine. The shop has some.')); return; }
+  const sick = Boolean(living.state?.conditions?.length);
+  if (slot.stats.health > 92 && !sick) { toast(tr('Não precisa de remédio agora.', 'No medicine needed right now.')); return; }
+  const effective = living.treatCondition('medicine');
+  if (!effective && sick) { toast(tr('Esse remédio não é para isso. Veja a Clínica.', 'This medicine is not for that. Check the Clinic.')); return; }
+  slot.inventory.medicine -= 1;
+  store.modifyStats({ health: effective ? 12 : 5, energy: -2, happiness: 2 }, 'medicine');
+  store.gainProgress(6, 0);
+  playSound('medicine');
+  scene.spawnParticles('star', 6);
+  store.persist();
+  updateHud(true);
+  renderSheet();
+}
+
+function buySupply(offer) {
+  if (!store.purchaseItem(offer.id, offer.cost, offer.amount)) { toast(tr('Faltam moedas.', 'Not enough coins.')); return; }
+  playSound('positive', { volume: 0.42 });
+  toast(`${itemName(offer.id)} +${offer.amount}`);
+  updateHud(true);
+  renderSheet();
+}
+
+// ---------------------------------------------------------------- carinho
+async function strokePet() {
+  const pet = scene.currentPet;
+  if (!pet) return;
+  if (store.active.isSleeping) { toast(tr('Está dormindo tão bem…', 'Sleeping so soundly…')); return; }
+  if (store.active.tutorialComplete && store.active.interactions.totalPetting < 6) hint(tr('Também dá para passar a mão direto no pet', 'You can also stroke your pet directly'), 3000);
+  for (let i = 0; i < 3; i += 1) {
+    pet.affection = 1;
+    pet.affectionSide = i % 2 ? -0.7 : 0.7;
+    scene.spawnParticles('heart', 3, scene.petHeadPosition().add(new THREE.Vector3(0, 0.18, 0.12)));
+    if (i === 0) petAttention({ kind: 'accessible-gentle', region: 'head', speed: 240, duration: 950, dragging: false, accessible: true });
+    await wait(420);
+    if (scene.currentPet !== pet) return;
+  }
+}
+
+function petAttention(gesture = {}) {
+  const slot = store.active;
+  if (!slot || !onScreen('game')) return;
+  const now = Date.now();
+  const recent = slot.interactions.petTimestamps.filter((time) => now - time < 60000);
+  slot.interactions.petTimestamps = recent;
+  if (recent.length >= 14) {
+    if (!gesture.dragging) showDialogue(tr('Calma, um carinho de cada vez.', 'Easy, one stroke at a time.'), 2);
+    return;
+  }
+  recent.push(now);
+  slot.interactions.totalPetting = (slot.interactions.totalPetting || 0) + 1;
+  if (slot.interactions.totalPetting >= 20 && !slot.achievements.includes('gentle-friend')) {
+    slot.achievements.push('gentle-friend');
+    toast(tr('Conquista: Mão leve', 'Achievement: Gentle hand'));
+  }
+  const reaction = living.directInteraction(gesture);
+  const sensitivity = store.settings.interactionSensitivity || 1;
+  store.modifyStats(Object.fromEntries(Object.entries(reaction.changes || {}).map(([key, value]) => [key, value * sensitivity])), 'pet');
+  if (reaction.overstimulated) {
+    const { position } = scene.currentPet.stage;
+    scene.moveTo(position.x - 0.8, position.z + 0.35, false);
+    showDialogue(tr('Um pouquinho de espaço, por favor.', 'A little space, please.'), 4);
+  } else {
+    if (!gesture.dragging && !playPetVoice('happy', { probability: 0.46, volume: 0.62 })) playSound('positive', { volume: 0.2, rate: 1.2, caption: false });
+    grantWish('pet');
+    stepDone('pet');
+  }
+  if (recent.length % 5 === 0) store.gainProgress(2, 1);
+}
+
+// ---------------------------------------------------------------- banho
+async function startCleaning() {
+  if (scene.cleanMode || scene.activityState || busyWithCare) return;
+  if (store.active.isSleeping) await toggleSleep(false);
+  if (scene.travelLocation) living.returnHome();
+  closeSheet({ focus: false });
+  setWish(null);
+  scene.setAutonomous(false);
+  document.body.classList.add('is-bathing');
+  $('#clean-overlay').hidden = false;
+  $('#clean-title').textContent = tr('Esfregue até cobrir de espuma', 'Scrub until covered in foam');
+  $('#clean-progress').style.width = '0%';
+  $('#finish-clean').disabled = true;
+  $('#cancel-clean').disabled = false;
+  scene.startCleanMode();
+  stage.classList.add('is-cleaning');
+  sponge.hidden = false;
+  sponge.style.transform = 'translate3d(-200px, -200px, 0)';
+  lastSponge = null;
+  playSound('water', { volume: 0.3 });
+}
+
+function endCleaning() {
+  $('#clean-overlay').hidden = true;
+  document.body.classList.remove('is-bathing');
+  stage.classList.remove('is-cleaning');
+  sponge.hidden = true;
+  scene.stopCleanMode();
+  scene.setAutonomous(true);
+}
+
+async function finishCleaning() {
+  const progress = scene.cleanProgress;
+  if (progress < 60 || scene.cleanPhase !== 'soap') return;
+  $('#finish-clean').disabled = true;
+  $('#cancel-clean').disabled = true;
+  $('#clean-title').textContent = tr('Enxaguando', 'Rinsing');
+  sponge.hidden = true;
+  stage.classList.remove('is-cleaning');
+  const slot = store.active;
+  const done = await scene.rinsePet({ playSound });
+  if (store.active !== slot) return;
+  endCleaning();
+  if (!done) return;
+  store.modifyStats({ hygiene: Math.max(24, progress * 0.45), happiness: 6, health: 2, bond: 2 }, 'clean');
+  store.gainProgress(10, 5);
+  store.track('clean');
+  living.record('groom', { actionId: 'bath' }, { timeline: true });
+  living.treatCondition('bath');
+  playSound('positive');
+  showDialogue(tr('Cheiroso e fofinho!', 'Fresh and fluffy!'), 3);
+  playPetVoice('happy', { probability: 0.62, volume: 0.64 });
+  grantWish('clean');
+  updateHud(true);
+}
+
+function moveSponge(event) {
+  if (!stage.classList.contains('is-cleaning') || typeof event?.clientX !== 'number') return;
+  const rect = stage.getBoundingClientRect();
+  const x = clamp(event.clientX - rect.left, 0, rect.width);
+  const y = clamp(event.clientY - rect.top, 0, rect.height);
+  const pressed = scene.pointerState.down;
+  const speed = lastSponge ? Math.hypot(x - lastSponge.x, y - lastSponge.y) : 0;
+  const tilt = lastSponge ? clamp((x - lastSponge.x) * 0.9, -22, 22) : 0;
+  sponge.style.transform = `translate3d(${x - 34}px, ${y - 30}px, 0) rotate(${tilt - 8}deg) scale(${pressed ? 0.88 : 1})`;
+  lastSponge = { x, y };
+  const now = performance.now();
+  if (pressed && speed > 5 && now - lastScrubAt > 120) {
+    lastScrubAt = now;
+    audio.play('clean', { volume: 0.16 + Math.min(speed / 130, 0.12), rate: 0.94 + Math.min(speed / 180, 0.22) });
+  }
+}
+
+// ---------------------------------------------------------------- sono
+function setSleepUi(sleeping) {
+  document.body.classList.toggle('is-sleeping', sleeping);
+  $('#sleep-overlay').hidden = !sleeping;
+}
+
+async function toggleSleep(force) {
+  const slot = store.active;
+  if (!slot || sleepChanging) return;
+  const sleeping = typeof force === 'boolean' ? force : !slot.isSleeping;
+  if (sleeping === slot.isSleeping) return;
+  sleepChanging = true;
+  try {
+    if (sleeping) {
+      closeSheet({ focus: false });
+      if (scene.travelLocation) living.returnHome();
+      if (!['living', 'bedroom'].includes(slot.activeRoom)) {
+        const room = slot.unlockedRooms.includes('bedroom') ? 'bedroom' : 'living';
+        await withVeil(() => { store.setRoom(room); scene.buildEnvironment(room); scene.placePetSafely(); });
+      }
+      setWish(null);
+      scene.setAutonomous(false);
+      showDialogue(tr('Que sono…', 'So sleepy…'), 3, 2200);
+      await scene.moveToAndWait(scene.wakeAnchor.x, scene.wakeAnchor.z, { timeout: 7000 });
+      if (store.active !== slot) return;
+    }
+    store.setSleeping(sleeping);
+    const wakes = sleeping ? 0 : living.state.recentActions.filter((action) => action.type === 'wake' && Date.now() - action.at < 600000).length;
+    living.record(sleeping ? 'sleep' : 'wake', sleeping ? {} : { repeated: wakes >= 2 }, { timeline: sleeping });
+    scene.enterSleepMode(sleeping);
+    scene.setAutonomous(!sleeping);
+    setSleepUi(sleeping);
+    if (sleeping) {
+      playSound('sleep');
+      setTimeout(() => playPetVoice('calm', { probability: 0.86, volume: 0.48, cooldown: 0 }), 900);
+    } else {
+      scene.endDream();
+      if (!playPetVoice('happy', { probability: 0.84, volume: 0.66, cooldown: 0 })) playSound('positive', { volume: 0.45 });
+    }
+    updateAmbient();
+    updateHud(true);
+  } finally {
+    sleepChanging = false;
+  }
+}
+
+// ---------------------------------------------------------------- lugares
+function selectRoom(roomId) {
+  const slot = store.active;
+  const room = ROOMS[roomId];
+  if (!slot || !room) return;
+  if (slot.isSleeping) { toast(tr('Acorde seu pet antes de trocar de cômodo.', 'Wake your pet before changing rooms.')); return; }
+  if (!slot.unlockedRooms.includes(roomId)) {
+    if (!store.unlockRoom(roomId)) return;
+    playSound('positive');
+    toast(tr(`${translate(room.name)}: agora é de vocês`, `${room.name} is yours now`));
+  }
+  closeSheet({ focus: false });
+  withVeil(() => {
+    const first = !slot.visitedRooms?.includes(roomId);
+    if (scene.travelLocation) living.returnHome();
+    store.setRoom(roomId);
+    if (roomId === 'park' && scene.dayPhase === 'night' && !slot.unlockedItems.includes('stargazer-memory')) {
+      slot.unlockedItems.push('stargazer-memory');
+      slot.memories.push('stargazer-memory');
+    }
+    scene.decorationRecords = living.state.decorations;
+    scene.worldState = { weather: living.currentWeather(), season: living.currentSeason() };
+    scene.buildEnvironment(roomId);
+    scene.placePetSafely();
+    living.record('walk', { room: roomId }, { timeline: first });
+    updateAmbient();
+    updateHud(true);
+    showDialogue(roomGreeting(roomId), 3);
   });
 }
 
-function determineEmotion(stats, sleeping) {
-  if (sleeping) return 'Sleepy';
-  if (stats.health < 32) return 'Sick';
-  if (stats.energy < 24) return 'Tired';
-  if (stats.hunger < 25) return 'Hungry';
-  if (stats.hygiene < 25) return 'Dirty';
-  if (stats.happiness < 30) return 'Sad';
-  if (stats.happiness > 88 && stats.energy > 55) return 'Excited';
-  if (stats.bond > 65 && stats.happiness > 70) return 'Happy';
-  if (stats.energy > 68 && stats.happiness > 60) return 'Curious';
-  return 'Calm';
+function roomGreeting(id) {
+  const lines = {
+    living: ['Lar, doce lar.', 'Home, sweet home.'], garden: ['Quanta coisa para cheirar!', 'So many things to sniff!'], bedroom: ['Aqui é bem quietinho.', 'It’s so quiet here.'],
+    kitchen: ['Senti cheiro de comida.', 'I smell food.'], playroom: ['Olha quanto brinquedo!', 'Look at all these toys!'], park: ['Vamos correr até o fim!', 'Let’s run all the way!'],
+    bathroom: ['Não é para o banho, né?', 'Not bath time, right?'], training: ['Preparar, apontar, pular!', 'Ready, set, jump!']
+  };
+  return tr(...(lines[id] || ['Um lugar novo!', 'A new place!']));
 }
 
-function returnGreeting(milliseconds) {
-  const label = formatTimeAway(milliseconds);
-  return choose([
-    `You’re back! It has been ${label}.`,
-    `I saved you a cozy spot. Welcome back after ${label}!`,
-    `There you are! I missed our little routine.`
-  ]);
+// ---------------------------------------------------------------- jogos
+function openGame(id) {
+  if (store.active.isSleeping) { toast(tr('Seu pet está dormindo.', 'Your pet is asleep.')); return; }
+  currentGameId = id;
+  scene.setAutonomous(false);
+  $('#game-title').textContent = translate(games.getGame(id)?.name || '');
+  $('#game-result').hidden = true;
+  openDialog($('#game-modal'));
+  games.start(id);
 }
+
+function onGameClosed() {
+  if (!currentGameId) return;
+  currentGameId = null;
+  games.stop();
+  if (store.active && !store.active.isSleeping) scene.setAutonomous(true);
+  renderSheet();
+}
+
+// ---------------------------------------------------------------- câmera
+const POSES = [
+  ['idle', () => tr('Em pé', 'Standing')], ['sit', () => tr('Sentado', 'Sitting')], ['give_paw', () => tr('Dando a pata', 'Paw')],
+  ['lie_down', () => tr('Deitado', 'Lying down')], ['tongue_out', () => tr('Língua', 'Tongue')]
+];
+
+function openPhotoMode() {
+  if (!store.active || scene.cleanMode || scene.activityState || busyWithCare) return;
+  if (store.active.isSleeping) { toast(tr('Deixe dormir. A foto fica para depois.', 'Let them sleep. The photo can wait.')); return; }
+  closeSheet({ focus: false });
+  setWish(null);
+  dialogue.hidden = true;
+  scene.setAutonomous(false);
+  scene.setPhotoMode(true);
+  document.body.classList.add('is-photo');
+  $('#photo-overlay').hidden = false;
+  $('#photo-print').hidden = true;
+  applyInset();
+  const poses = $('#photo-poses');
+  poses.innerHTML = '';
+  POSES.filter(([clip]) => scene.currentPet.controller.has(clip)).forEach(([clip, label]) => {
+    const button = make('button', clip === 'idle' ? 'is-active' : '', esc(label()));
+    button.addEventListener('click', () => {
+      $$('button', poses).forEach((other) => other.classList.toggle('is-active', other === button));
+      const action = scene.playAnimation(clip, { fade: 0.3, force: true, loop: clip === 'idle' });
+      const pose = scene.currentPet.motionProfile?.photoPoses?.[clip];
+      if (action && Number.isFinite(pose)) {
+        action.time = action.getClip().duration * pose;
+        action.paused = true;
+      }
+    });
+    poses.append(button);
+  });
+}
+
+function closePhotoMode() {
+  if ($('#photo-overlay').hidden) return;
+  $('#photo-overlay').hidden = true;
+  document.body.classList.remove('is-photo');
+  applyInset();
+  scene.setPhotoMode(false);
+  scene.playAnimation('idle', { fade: 0.25, force: true });
+  scene.setAutonomous(true);
+  printed = null;
+}
+
+function viewfinder() {
+  const frame = $('.photo-mask i').getBoundingClientRect();
+  const { width, height } = stage.getBoundingClientRect();
+  return { x: frame.left / width, y: frame.top / height, width: frame.width / width, height: frame.height / height };
+}
+
+async function takePhoto() {
+  const slot = store.active;
+  const overlay = $('#photo-overlay');
+  if (!slot || overlay.classList.contains('is-flash') || !$('#photo-print').hidden) return;
+  playSound('click', { caption: false });
+  const canvas = scene.captureCanvas();
+  overlay.classList.add('is-flash');
+  setTimeout(() => overlay.classList.remove('is-flash'), 420);
+  const { photo, stored } = await album.add(canvas, { name: slot.petName, room: slot.activeRoom, crop: viewfinder() });
+  printed = photo;
+  if (!stored) toast(tr('O navegador não deixou guardar. Baixe a foto antes de sair.', 'The browser refused to store it. Download it before leaving.'));
+  slot.photoCount = (slot.photoCount || 0) + 1;
+  living.recordPhoto(photo.id);
+  store.gainProgress(3, 1);
+  store.persist();
+  syncWallPhotos();
+  const print = $('#photo-print');
+  $('img', print).src = photo.url;
+  $('figcaption', print).textContent = slot.petName;
+  print.hidden = false;
+}
+
+function syncWallPhotos() { scene.setWallPhotos(album.photos.slice(0, 3).map((photo) => photo.url)); }
+
+// ---------------------------------------------------------------- acontecimentos
+function showMoment({ phase, event }) {
+  if (phase === 'resolved' || !event) { hideMoment(); return; }
+  $('#moment-title').textContent = eventLabel(event.id, getLanguage());
+  const row = $('#moment-actions');
+  row.innerHTML = '';
+  event.responses.forEach((response) => {
+    const button = make('button', 'button button-small', esc(responseLabel(response, getLanguage())));
+    button.addEventListener('click', () => {
+      if (!living.respondToEmergentEvent(response)) return;
+      hideMoment();
+      scene.cheer();
+      updateHud(true);
+    });
+    row.append(button);
+  });
+  $('#moment-card').hidden = false;
+}
+
+function hideMoment() { $('#moment-card').hidden = true; }
 
 function showOfflineSummary(summary) {
-  if (!summary) return;
-  $('#offline-summary-title').textContent = getLanguage() === 'en' ? 'While you were away' : 'Enquanto você estava fora';
+  $('#offline-summary-title').textContent = tr('Enquanto você estava fora', 'While you were away');
   $('#offline-summary-copy').textContent = summary.text;
   const list = $('#offline-event-list');
   list.innerHTML = '';
@@ -631,1583 +1168,294 @@ function showOfflineSummary(summary) {
     item.textContent = formatOfflineEvent(event, store.active.petName, getLanguage());
     list.append(item);
   });
-  $('#offline-cap-note').hidden = !summary.capped;
   openDialog($('#offline-summary-modal'));
 }
 
-function renderEmergentEvent(detail) {
-  const panel = $('#emergent-event-panel');
-  if (!panel) return;
-  if (detail.phase === 'resolved' || !detail.event) {
-    panel.hidden = true;
-    document.body.classList.remove('emergent-event-open');
-    $('#emergent-event-actions').innerHTML = '';
-    return;
-  }
-  const event = detail.event;
-  panel.hidden = false;
-  document.body.classList.add('emergent-event-open');
-  $('#emergent-event-title').textContent = eventLabel(event.id, getLanguage());
-  $('#emergent-event-copy').textContent = getLanguage() === 'en' ? 'Something unexpected is happening in the room. Your response will become part of the companion’s memory.' : 'Algo inesperado está acontecendo no ambiente. Sua resposta fará parte da memória do pet.';
-  const actions = $('#emergent-event-actions');
-  actions.innerHTML = '';
-  event.responses.forEach((response) => {
-    const control = document.createElement('button');
-    control.type = 'button';
-    control.className = 'button button-secondary';
-    control.textContent = responseLabel(response, getLanguage());
-    control.addEventListener('click', () => {
-      if (living.respondToEmergentEvent(response)) {
-        panel.hidden = true;
-        document.body.classList.remove('emergent-event-open');
-        toast(getLanguage() === 'en' ? 'Your response became a lasting memory.' : 'Sua resposta virou uma memória duradoura.');
-        updateUI(true);
-      }
-    });
-    actions.append(control);
-  });
-}
-
-function maybeContextDialogue() {
-  const slot = store.active;
-  if (!slot || dialogueBubble.hidden === false) return;
-  const now = Date.now();
-  if (now - slot.interactions.lastDialogueAt < 70000) return;
-  const candidates = [];
-  if (slot.stats.hunger < 30) candidates.push({ priority: 5, text: 'Could we find something tasty?' });
-  if (slot.stats.energy < 28) candidates.push({ priority: 5, text: 'My bed looks extra cozy right now…' });
-  if (slot.stats.hygiene < 30) candidates.push({ priority: 4, text: 'I think I brought half the garden inside.' });
-  if (slot.stats.happiness < 35) candidates.push({ priority: 4, text: 'A tiny game might cheer me up.' });
-  if (slot.stats.health < 40) candidates.push({ priority: 6, text: 'I’m feeling a little off. Can we take it easy?' });
-  if (!candidates.length && Math.random() < 0.22) candidates.push({ priority: 1, text: choose(['What should we explore next?', 'This room feels like home.', 'I wonder what is behind that door.', 'Can we take a photo together?']) });
-  if (!candidates.length) return;
-  candidates.sort((a, b) => b.priority - a.priority);
-  showDialogue(candidates[0].text, candidates[0].priority);
-}
-
-function showDialogue(text, priority = 1, duration = 4200) {
-  const slot = store.active;
-  if (slot) {
-    const now = Date.now();
-    if (priority < 3 && now - slot.interactions.lastDialogueAt < 14000) return;
-    slot.interactions.lastDialogueAt = now;
-  }
-  clearTimeout(dialogueTimer);
-  dialogueBubble.textContent = text;
-  dialogueBubble.hidden = false;
-  dialogueTimer = setTimeout(() => { dialogueBubble.hidden = true; }, duration);
-}
-
-function caption(text) {
-  if (!store.settings.captions || !text) return;
-  clearTimeout(captionTimer);
-  sceneCaption.textContent = text;
-  sceneCaption.classList.add('is-visible');
-  captionTimer = setTimeout(() => sceneCaption.classList.remove('is-visible'), 1800);
-}
+// ---------------------------------------------------------------- som
+const SOUND_TEXT = {
+  positive: ['Toque alegre', 'Bright chime'], feed: ['Comendo', 'Eating'], crunch: ['Croc croc', 'Crunch'], treat: ['Toque de festa', 'Happy chime'],
+  water: ['Água correndo', 'Water trickles'], clean: ['Esponja e espuma', 'Sponge and foam'], toy: ['Brinquedo apitando', 'Toy squeak'],
+  sleep: ['Canção de ninar', 'Sleepy tune'], medicine: ['Toque de cuidado', 'Gentle chime']
+};
 
 function playSound(name, options = {}) {
-  const captions = {
-    click: 'Soft click', positive: 'Bright success chime', feed: 'Gentle eating sounds', crunch: 'Crunch', treat: 'Happy treat chime',
-    water: 'Water trickles', clean: 'Bubbles and brushing', toy: 'Toy squeak', jump: 'Jump', land: 'Soft landing', sleep: 'Calm sleepy tone', medicine: 'Gentle care chime'
-  };
   audio.play(name, options);
-  if (captions[name] && options.caption !== false) caption(captions[name]);
+  if (SOUND_TEXT[name] && options.caption !== false) caption(tr(...SOUND_TEXT[name]));
 }
 
-
-function playPetVoice(context = 'call', petId = null, options = {}) {
-  const resolvedId = petId || store.active?.companionId || petOrder[selectionIndex];
-  const pet = PETS[resolvedId];
-  if (!pet?.voices) return false;
-  const probability = options.probability ?? 1;
-  if (Math.random() > probability) return false;
+function playPetVoice(context = 'call', options = {}) {
+  const pet = PETS[options.petId || store.active?.companionId || petOrder[selectionIndex]];
   const now = performance.now();
-  const cooldown = options.cooldown ?? 1350;
-  if (!options.force && now - lastPetVoiceAt < cooldown) return false;
-  const pool = Array.isArray(pet.voices[context]) ? pet.voices[context] : [pet.voices[context] || pet.voices.call];
-  const sound = choose(pool.filter(Boolean));
+  if (!pet?.voices || Math.random() > (options.probability ?? 1)) return false;
+  if (now - lastVoiceAt < (options.cooldown ?? 1350)) return false;
+  const sound = pet.voices[context] || pet.voices.call;
   if (!sound) return false;
-  lastPetVoiceAt = now;
+  lastVoiceAt = now;
   const base = pet.voiceOptions || {};
-  const naturalRateVariation = 1 + (Math.random() - 0.5) * 0.022;
-  audio.play(sound, {
-    ...base,
-    ...options,
-    rate: (options.rate ?? base.rate ?? 1) * naturalRateVariation,
-    volume: options.volume ?? base.volume ?? 0.82
-  });
-  const language = getLanguage();
-  const captions = language === 'en'
-    ? {
-        cat: { call: `${pet.name} meows.`, happy: `${pet.name} chirps happily.`, calm: `${pet.name} purrs softly.` },
-        dog: { call: `${pet.name} barks.`, happy: `${pet.name} lets out a playful yip.`, calm: `${pet.name} makes a soft, calm sound.` }
-      }
-    : {
-        cat: { call: `${pet.name} mia.`, happy: `${pet.name} solta um trinado feliz.`, calm: `${pet.name} ronrona baixinho.` },
-        dog: { call: `${pet.name} late.`, happy: `${pet.name} solta um latido brincalhão.`, calm: `${pet.name} faz um som calmo e baixinho.` }
-      };
-  caption(captions[pet.species]?.[context] || captions[pet.species]?.call || '');
+  audio.play(sound, { ...base, volume: options.volume ?? base.volume ?? 0.82, rate: (base.rate ?? 1) * (1 + (Math.random() - 0.5) * 0.022) });
+  const name = (!options.petId && store.active?.petName) || pet.name;
+  const lines = pet.species === 'cat'
+    ? { call: [`${name} mia`, `${name} meows`], happy: [`${name} solta um trinado`, `${name} chirps`], calm: [`${name} ronrona`, `${name} purrs`] }
+    : { call: [`${name} late`, `${name} barks`], happy: [`${name} late feliz`, `${name} yips`], calm: [`${name} suspira`, `${name} sighs`] };
+  caption(tr(...(lines[context] || lines.call)));
   return true;
 }
 
-function handleAction(action) {
-  if (!store.active || paused || builder.isOpen) return;
-  playSound('click');
-  if (action === 'feed') openFoodModal();
-  if (action === 'play') openPanel('play');
-  if (action === 'pet') encouragePetting();
-  if (action === 'clean') startCleaning();
-  if (action === 'sleep') toggleSleep();
-  if (action === 'medicine') openCareModal();
+function updateAmbient() {
+  if (!store.active || !onScreen('game')) return;
+  if (store.settings.muted) { audio.applyVolumes(); return; }
+  audio.setMusic('music-home');
+  const outdoors = ['garden', 'park', 'training'].includes(store.active.activeRoom) || scene.travelLocation;
+  if (store.active.isSleeping || scene.dayPhase === 'night') audio.setAmbient('ambient-night');
+  else audio.setAmbient(outdoors ? 'ambient-garden' : 'ambient-room');
 }
 
-function openFoodModal() {
-  renderFoods($('#food-list'));
-  const fullness = Math.round(store.active.stats.fullness);
-  $('#fullness-note').textContent = fullness > 82
-    ? `${store.active.petName} is comfortably full. Water is still okay.`
-    : `Fullness ${fullness}%. Meals are most effective when there is room.`;
-  openDialog($('#food-modal'));
-}
-
-function renderFoods(container, compact = false) {
-  container.innerHTML = '';
-  const slot = store.active;
-  Object.values(FOODS).forEach((food) => {
-    const count = slot.inventory[food.id] ?? 0;
-    const tooFull = slot.stats.fullness > (food.id === 'water' ? 98 : food.id === 'treat' ? 92 : 82);
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = compact ? 'card-button' : 'food-card';
-    button.disabled = count <= 0 || tooFull;
-    button.innerHTML = `<strong>${food.name}</strong><span>${food.description}</span><div class="food-stats"><small>Food +${food.hunger}</small><small>Joy +${food.happiness}</small><small>${count} left</small></div>`;
-    button.addEventListener('click', () => feedPet(food.id));
-    container.append(button);
-  });
-}
-
-async function feedPet(foodId) {
-  const slot = store.active;
-  const food = FOODS[foodId];
-  if (!slot || !food || (slot.inventory[foodId] ?? 0) <= 0) return;
-  const maxFullness = foodId === 'water' ? 98 : foodId === 'treat' ? 92 : 82;
-  if (slot.stats.fullness > maxFullness) {
-    showDialogue('I’m happily full right now. Maybe later?', 4);
-    return;
-  }
-  const reaction = living.foodReaction(foodId);
-  if (!reaction.allow) {
-    showDialogue(getLanguage() === 'en' ? 'I remember this one… could we try something else?' : 'Eu lembro dessa comida… podemos tentar outra?', 4);
-    scene.playAnimation?.('idle', { force: true, fade: 0.2 });
-    living.evaluateEmotion(true);
-    updateUI(true);
-    return;
-  }
-  closeDialog($('#food-modal'));
-  if (slot.isSleeping) await toggleSleep(false);
-  if (slot.activeRoom !== 'living' && !scene.getFeedingStation(foodId)) {
-    store.setRoom('living');
-    scene.buildEnvironment('living');
-    scene.placePetSafely();
-    updateAmbient();
-  }
-  slot.inventory[foodId] -= 1;
-  slot.discoveredFoods = Array.isArray(slot.discoveredFoods) ? slot.discoveredFoods : [];
-  if (!slot.discoveredFoods.includes(foodId)) slot.discoveredFoods.push(foodId);
-  const approach = scene.getFeedApproach(foodId);
-  showDialogue(choose(['That smells wonderful!', 'Snack time!', 'Just what I needed.']), 2);
-  if (store.settings.reducedMotion) scene.placePetSafely(approach);
-  else await scene.moveToAndWait(approach.x, approach.z, { timeout: 1700 });
-  scene.showBowlContents(foodId);
-  playSound(food.sound, { volume: foodId === 'water' ? 0.75 : 0.9 });
-  await scene.playEatingSequence(foodId, store.settings.reducedMotion ? 900 : 1800);
-  const modifier = PETS[slot.companionId].modifiers.foodJoy || 1;
-  store.modifyStats({
-    hunger: food.hunger,
-    happiness: food.happiness * modifier,
-    health: food.health,
-    energy: food.energy,
-    bond: 1.2,
-    fullness: food.fullness
-  }, `feed-${foodId}`);
-  if (foodId === 'water') living.hydrate(24, 'bowl-water');
-  else if (food.health > 0) living.hydrate(Math.min(4, food.health), foodId);
-  store.gainProgress(7, 3);
-  store.track('feed');
-  living.record('feed', { foodId }, { timeline: true });
-  scene.spawnParticles(foodId === 'treat' ? 'star' : 'heart', foodId === 'treat' ? 9 : 5);
-  showDialogue(foodId === 'water' ? 'Refreshing!' : 'Yum, that hit the spot!', 2.4);
-  playPetVoice('happy', slot.companionId, { probability: foodId === 'treat' ? 0.82 : 0.58, volume: 0.68 });
-  updateUI(true);
-  store.persist();
-}
-
-function encouragePetting() {
-  $('#interaction-hint').textContent = 'Tap or gently drag directly over your 3D companion.';
-  $('#interaction-hint').hidden = false;
-  setTimeout(() => { $('#interaction-hint').hidden = true; }, 3500);
-  scene.spawnParticles('heart', 4);
-  processPetAttention({ kind: 'accessible-gentle', region: 'head', speed: 240, duration: 950, dragging: false, accessible: true });
-}
-
-function activateCleanCursor() {
-  stageElement.classList.add('is-cleaning');
-  cleanSponge.hidden = false;
-  cleanSponge.classList.add('is-visible');
-  cleanSponge.classList.remove('is-scrubbing');
-  lastSpongePoint = null;
-  lastScrubSoundAt = 0;
-  lastWaterSoundAt = 0;
-  const rect = stageElement.getBoundingClientRect();
-  positionCleanSponge({ clientX: rect.left + rect.width * 0.55, clientY: rect.top + rect.height * 0.45 });
-}
-
-function deactivateCleanCursor() {
-  stageElement.classList.remove('is-cleaning');
-  cleanSponge.classList.remove('is-visible', 'is-scrubbing');
-  cleanSponge.hidden = true;
-  lastSpongePoint = null;
-}
-
-function positionCleanSponge(event) {
-  if (cleanSponge.hidden) return;
-  const rect = stageElement.getBoundingClientRect();
-  const x = clamp(event.clientX - rect.left, 10, rect.width - 10);
-  const y = clamp(event.clientY - rect.top, 10, rect.height - 10);
-  const pressed = cleanSponge.classList.contains('is-scrubbing');
-  let angle = pressed ? -18 : -12;
-  let scale = pressed ? 0.92 : 1;
-  if (lastSpongePoint) {
-    const dx = x - lastSpongePoint.x;
-    const dy = y - lastSpongePoint.y;
-    const speed = Math.min(Math.hypot(dx, dy), 38);
-    if (pressed) {
-      angle += clamp(dx * 0.55, -18, 18);
-      scale = 0.88 + Math.min(speed / 190, 0.08);
-    } else {
-      angle += clamp(dx * 0.16, -8, 8);
-    }
-  }
-  cleanSponge.style.transform = `translate3d(${x - 20}px, ${y - 24}px, 0) rotate(${angle}deg) scale(${scale})`;
-  lastSpongePoint = { x, y };
-}
-
-function scrubAudioFeedback(event) {
-  if (!stageElement.classList.contains('is-cleaning') || !cleanSponge.classList.contains('is-scrubbing')) return;
-  if (!event || typeof event.clientX !== 'number' || typeof event.clientY !== 'number') return;
-  const rect = stageElement.getBoundingClientRect();
-  const x = clamp(event.clientX - rect.left, 10, rect.width - 10);
-  const y = clamp(event.clientY - rect.top, 10, rect.height - 10);
-  const now = performance.now();
-  if (lastSpongePoint) {
-    const distance = Math.hypot(x - lastSpongePoint.x, y - lastSpongePoint.y);
-    if (distance > 6 && now - lastScrubSoundAt > 105) {
-      lastScrubSoundAt = now;
-      audio.play('clean', { volume: 0.16 + Math.min(distance / 120, 0.1), rate: 0.94 + Math.min(distance / 180, 0.22) });
-    }
-    if (distance > 10 && now - lastWaterSoundAt > 280) {
-      lastWaterSoundAt = now;
-      audio.play('water', { volume: 0.08, rate: 1.05 + Math.min(distance / 200, 0.12) });
-    }
-  }
-}
-
-function syncCleanSponge(event) {
-  if (!stageElement.classList.contains('is-cleaning')) return;
-  if (!event || typeof event.clientX !== 'number' || typeof event.clientY !== 'number') return;
-  if (cleanSponge.hidden) {
-    cleanSponge.hidden = false;
-    cleanSponge.classList.add('is-visible');
-  }
-  scrubAudioFeedback(event);
-  positionCleanSponge(event);
-}
-
-function processPetAttention(gesture = {}) {
-  const slot = store.active;
-  if (!slot) return;
-  const dragging = Boolean(gesture.dragging);
-  const now = Date.now();
-  const timestamps = slot.interactions.petTimestamps.filter((time) => now - time < 60000);
-  const cap = 14;
-  if (timestamps.length >= cap) {
-    if (!dragging) showDialogue('I love the attention. Let’s enjoy the moment slowly.', 2);
-    slot.interactions.petTimestamps = timestamps;
-    return;
-  }
-  timestamps.push(now);
-  slot.interactions.petTimestamps = timestamps;
-  slot.interactions.totalPetting = (slot.interactions.totalPetting || 0) + 1;
-  if (slot.interactions.totalPetting >= 20 && !slot.achievements.includes('gentle-friend')) slot.achievements.push('gentle-friend');
-  const sensitivity = store.settings.interactionSensitivity || 1;
-  const reaction = living.directInteraction(gesture);
-  store.modifyStats(Object.fromEntries(Object.entries(reaction.changes || {}).map(([key, value]) => [key, value * sensitivity])), 'pet');
-  if (reaction.overstimulated) {
-    scene.moveTo?.(scene.currentPet.stage.position.x - 0.7, scene.currentPet.stage.position.z + 0.35, false);
-    showDialogue(getLanguage() === 'en' ? 'A little space, please.' : 'Um pouquinho de espaço, por favor.', 4);
-  } else if (reaction.accepted && !dragging && !playPetVoice('happy', slot.companionId, { probability: 0.46, volume: 0.62 })) {
-    playSound('positive', { volume: 0.24, rate: 1.2 });
-  }
-  if (timestamps.length % 5 === 0) store.gainProgress(2, 1);
-}
-
-function startCleaning() {
-  if (store.active.isSleeping) toggleSleep();
-  closeMobileMenu();
-  closeMobileNeeds();
-  closeDrawer();
-  document.body.classList.add('clean-mode-active');
-  $('#clean-overlay').hidden = false;
-  $('#clean-progress').style.width = '0%';
-  $('#finish-clean').disabled = true;
-  scene.startCleanMode();
-  activateCleanCursor();
-  showDialogue('Soapy spa time! Scrub the dirt away with the sponge.', 2.3);
-  playSound('clean', { volume: 0.42, rate: 0.96 });
-  playSound('water', { volume: 0.16, rate: 1.04 });
-}
-
-function finishCleaning() {
-  const progress = scene.cleanProgress;
-  if (progress < 68) return;
-  $('#clean-overlay').hidden = true;
-  document.body.classList.remove('clean-mode-active');
-  scene.stopCleanMode();
-  deactivateCleanCursor();
-  store.modifyStats({ hygiene: Math.max(18, progress * 0.35), happiness: 6, health: 2, bond: 2 }, 'clean');
-  store.gainProgress(10, 5);
-  store.track('clean');
-  living.record('groom', { actionId: 'bath' }, { timeline: true });
-  living.treatCondition('bath');
-  playSound('positive');
-  scene.spawnParticles('clean', 12);
-  playSound('water', { volume: 0.12, rate: 1.08 });
-  showDialogue('Fresh, fluffy, and sparkling clean!', 3);
-  playPetVoice('happy', store.active.companionId, { probability: 0.62, volume: 0.64 });
-  updateUI(true);
-}
-
-async function toggleSleep(forceValue) {
-  const slot = store.active;
-  if (!slot || sleepTransitioning) return;
-  const sleeping = typeof forceValue === 'boolean' ? forceValue : !slot.isSleeping;
-  sleepTransitioning = true;
-  try {
-    if (sleeping && !slot.isSleeping) {
-      if (!['living', 'bedroom'].includes(slot.activeRoom)) {
-        const restRoom = slot.unlockedRooms.includes('bedroom') ? 'bedroom' : 'living';
-        store.setRoom(restRoom);
-        scene.buildEnvironment(restRoom);
-        scene.placePetSafely();
-      }
-      showDialogue('Climbing into my cozy bed…', 2);
-      await wait(store.settings.reducedMotion ? 60 : 420);
-    }
-
-    store.setSleeping(sleeping);
-    const recentWakes = sleeping ? 0 : living.state.recentActions.filter((action) => action.type === 'wake' && Date.now() - action.at < 10 * 60000).length;
-    living.record(sleeping ? 'sleep' : 'wake', sleeping ? {} : { repeated: recentWakes >= 2 }, { timeline: sleeping });
-    scene.enterSleepMode(sleeping);
-    scene.setAutonomous(!sleeping);
-    $('#sleep-overlay').hidden = !sleeping;
-    $$('[data-action="sleep"] span').forEach((element) => { element.textContent = sleeping ? 'Wake' : 'Sleep'; });
-    if (sleeping) {
-      playSound('sleep');
-      setTimeout(() => playPetVoice('calm', slot.companionId, { probability: 0.86, volume: 0.48, cooldown: 0 }), 180);
-      showDialogue('Good night. I’ll be right here.', 3);
-    } else {
-      if (!playPetVoice('happy', slot.companionId, { probability: 0.84, volume: 0.66, cooldown: 0 })) playSound('positive', { volume: 0.45 });
-      showDialogue('I’m awake and feeling brighter!', 2);
-    }
-    updateAmbient();
-  } finally {
-    sleepTransitioning = false;
-  }
-}
-
-function openCareModal() {
-  renderSymptoms();
-  openDialog($('#care-modal'));
-}
-
-function renderSymptoms() {
-  const slot = store.active;
-  const symptoms = [];
-  if (slot.stats.health < 45) symptoms.push('Low health');
-  if (slot.stats.hunger < 35) symptoms.push('Hungry');
-  if (slot.stats.energy < 35) symptoms.push('Tired');
-  if (slot.stats.hygiene < 35) symptoms.push('Dirty');
-  if (slot.stats.happiness < 35) symptoms.push('Sad or unmotivated');
-  const summary = $('#symptom-summary');
-  summary.textContent = symptoms.length
-    ? `${slot.petName} seems ${symptoms.join(', ').toLowerCase()}. Gentle care can always restore them.`
-    : `${slot.petName} looks comfortable. A little preventive care is still welcome.`;
-}
-
-function useMedicine() {
-  const slot = store.active;
-  if ((slot.inventory.medicine ?? 0) <= 0) {
-    toast('No gentle medicine is left in this save.');
-    return;
-  }
-  if (slot.stats.health > 92) {
-    showDialogue('I feel okay. Let’s save that for when it is useful.', 3);
-    return;
-  }
-  const effective = living.treatCondition('medicine');
-  if (!effective && living.state?.conditions?.length) {
-    showDialogue('That medicine does not match the current symptoms. Let’s use the recommended care instead.', 4);
-    return;
-  }
-  slot.inventory.medicine -= 1;
-  store.modifyStats({ health: effective ? 12 : 5, energy: -2, happiness: 2 }, 'medicine');
-  store.gainProgress(6, 0);
-  playSound('medicine');
-  showDialogue('A little rest should help too.', 4);
-  closeDialog($('#care-modal'));
-  updateUI(true);
-}
-
-function openPanel(panel, trigger = null) {
-  closeMobileMenu();
-  closeMobileNeeds();
-  if (panel === 'home') {
-    const homeTrigger = trigger || document.querySelector('.nav-button[data-panel="home"]');
-    closeDrawer({ restoreFocus: false });
-    setActiveNav('home');
-    requestAnimationFrame(() => homeTrigger?.focus({ preventScroll: true }));
-    return;
-  }
-  const changingPanel = activePanel !== panel;
-  lastDrawerTrigger = trigger || document.activeElement || document.querySelector(`.nav-button[data-panel="${panel}"]`);
-  activePanel = panel;
-  drawer.hidden = false;
-  document.body.classList.add('drawer-open');
-  drawer.classList.remove('is-closing');
-  drawer.classList.toggle('is-life', panel === 'life');
-  drawerExpand?.setAttribute('aria-expanded', String(drawer.classList.contains('is-expanded')));
-  renderDrawer(panel, changingPanel);
-  setActiveNav(panel);
-  requestAnimationFrame(() => drawerContent.focus({ preventScroll: true }));
-}
-
-function renderDrawer(panel, scrollTop = false) {
-  const panelLabels = {
-    care: getLanguage() === 'en' ? 'Care' : 'Cuidado',
-    play: getLanguage() === 'en' ? 'Play' : 'Brincar',
-    shop: getLanguage() === 'en' ? 'Shop' : 'Loja',
-    explore: getLanguage() === 'en' ? 'Explore' : 'Explorar',
-    collection: isMobileUi() ? uiText('Items', 'Itens') : getLanguage() === 'en' ? 'Collection' : 'Coleção',
-    life: getLanguage() === 'en' ? 'Life' : 'Vida'
-  };
-  const previousScroll = drawerContent.scrollTop;
-  if (panel !== 'life') delete drawerContent.dataset.lifeFeature;
-  drawerTitle.textContent = panelLabels[panel] || panel;
-  if (panel === 'care') renderCareDrawer();
-  if (panel === 'play') renderPlayDrawer();
-  if (panel === 'shop') renderShopDrawer();
-  if (panel === 'explore') renderExploreDrawer();
-  if (panel === 'collection') {
-    if (isMobileUi()) renderMobileInventoryDrawer();
-    else renderCollectionDrawer();
-  }
-  if (panel === 'life') livingUI.render(drawerContent, livingUI.tab, { preserveScroll: !scrollTop });
-  if (panel !== 'life') drawerContent.scrollTop = scrollTop ? 0 : Math.min(previousScroll, Math.max(0, drawerContent.scrollHeight - drawerContent.clientHeight));
-}
-
-function renderCareDrawer() {
-  const slot = store.active;
-  drawerContent.innerHTML = '';
-  const status = document.createElement('section');
-  status.className = 'drawer-section';
-  status.innerHTML = `<h3>Right now</h3><p>${slot.petName} is ${determineEmotion(slot.stats, slot.isSleeping).toLowerCase()}. Fullness is ${Math.round(slot.stats.fullness)}% and ${slot.inventory.medicine ?? 0} medicine items remain.</p>`;
-  const foodSection = document.createElement('section');
-  foodSection.className = 'drawer-section';
-  foodSection.innerHTML = '<h3>Food and water</h3>';
-  const grid = document.createElement('div');
-  grid.className = 'card-grid';
-  renderFoods(grid, true);
-  foodSection.append(grid);
-  const careSection = document.createElement('section');
-  careSection.className = 'drawer-section';
-  careSection.innerHTML = '<h3>Care actions</h3>';
-  const careGrid = document.createElement('div');
-  careGrid.className = 'card-grid';
-  [['Clean', 'clean'], [slot.isSleeping ? 'Wake up' : 'Sleep', 'sleep'], ['Check symptoms', 'medicine']].forEach(([label, action]) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'card-button';
-    button.innerHTML = `<strong>${label}</strong><span>Support hygiene, energy, or health.</span>`;
-    button.addEventListener('click', () => handleAction(action));
-    careGrid.append(button);
-  });
-  careSection.append(careGrid);
-
-  const shopShortcut = document.createElement('section');
-  shopShortcut.className = 'drawer-section shop-shortcut';
-  shopShortcut.innerHTML = '<h3>Need more supplies?</h3><p>Earn coins in minigames and use them to restock food, water, and medicine.</p>';
-  const shopButton = document.createElement('button');
-  shopButton.type = 'button';
-  shopButton.className = 'button button-secondary';
-  shopButton.textContent = 'Open supply shop';
-  shopButton.addEventListener('click', () => openPanel('shop'));
-  shopShortcut.append(shopButton);
-  drawerContent.append(status, foodSection, careSection, shopShortcut);
-}
-
-function renderShopDrawer() {
-  const slot = store.active;
-  drawerContent.innerHTML = '';
-
-  const intro = document.createElement('section');
-  intro.className = 'drawer-section';
-  intro.innerHTML = '<p class="eyebrow">Supply shop</p><h3>Restock your companion’s essentials</h3><p>Coins are earned by completing minigames and daily activities. Every purchase is stored in this save.</p>';
-
-  const wallet = document.createElement('div');
-  wallet.className = 'shop-wallet';
-  wallet.innerHTML = `<span class="shop-coin" aria-hidden="true">●</span><div><small>Coin balance</small><strong>${slot.currency} coins</strong></div>`;
-
-  const grid = document.createElement('div');
-  grid.className = 'shop-grid';
-  SHOP_OFFERS.forEach((offer) => {
-    const owned = slot.inventory[offer.id] ?? 0;
-    const isSingleUnlock = offer.id.startsWith('robot-');
-    const hasAnyRobot = Number(slot.inventory['robot-dog'] || 0) + Number(slot.inventory['robot-cat'] || 0) > 0;
-    const alreadyUnlocked = isSingleUnlock && (owned >= 1 || hasAnyRobot);
-    const canBuy = !alreadyUnlocked && slot.currency >= offer.cost;
-    const card = document.createElement('article');
-    card.className = `shop-card ${canBuy ? '' : 'is-unaffordable'}`;
-    card.innerHTML = `
-      <div class="shop-card-heading">
-        <span class="shop-item-symbol" aria-hidden="true">${offer.symbol}</span>
-        <span class="shop-owned">${offer.id.startsWith('robot-') ? `${owned ? 'Unlocked' : 'Not owned yet'}` : `${owned} in inventory`}</span>
-      </div>
-      <strong>${offer.name}</strong>
-      <p>${offer.description}</p>
-    `;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'shop-buy-button';
-    button.disabled = !canBuy;
-    button.innerHTML = alreadyUnlocked
-      ? `<span>Owned</span><strong>✓</strong>`
-      : `<span>${isSingleUnlock ? 'Unlock companion' : `Buy +${offer.amount}`}</span><strong>${offer.cost} coins</strong>`;
-    button.addEventListener('click', () => {
-      if (!store.purchaseItem(offer.id, offer.cost, offer.amount)) {
-        toast(`You need ${offer.cost} coins for ${offer.name}.`);
-        return;
-      }
-      playSound('positive', { volume: 0.42 });
-      toast(`${offer.name} purchased.`);
-      updateUI(true);
-      renderShopDrawer();
-    });
-    card.append(button);
-    grid.append(card);
-  });
-
-  drawerContent.append(intro, wallet, grid);
-}
-
-function renderPlayDrawer() {
-  const stats = store.active?.minigameStats || {};
-  const earnedStars = MINIGAMES.reduce((sum, game) => sum + (stats[game.id]?.bestRating || 0), 0);
-  const maxStars = MINIGAMES.length * 3;
-  drawerContent.innerHTML = `<section class="drawer-section"><p class="eyebrow">Play collection</p><h3>Eight games with actual depth</h3><p>Build combos, solve puzzles, master rhythm tracks, memorize patterns, and guide your companion through action challenges.</p><div class="play-stars-summary"><span>★ ${earnedStars}/${maxStars}</span></div></section>`;
-  const grid = document.createElement('div');
-  grid.className = 'card-grid game-card-grid';
-  MINIGAMES.forEach((game) => {
-    const entry = stats[game.id];
-    const bestStars = entry?.bestRating || 0;
-    const starText = `${'★'.repeat(bestStars)}${'☆'.repeat(3 - bestStars)}`;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = `game-card game-card-${game.id}`;
-    button.innerHTML = `
-      <div class="game-card-heading">
-        <span class="game-card-type">${game.type}</span>
-        <span class="game-card-stars" aria-label="${bestStars} out of 3 stars">${starText}</span>
-        <span class="game-card-difficulty">${game.difficulty}</span>
-      </div>
-      <strong>${game.name}</strong>
-      <span>${game.description}</span>
-      <small class="game-card-controls">${game.controls}</small>
-      <div class="room-meta"><span>+${game.reward} coins</span><span>+${game.xp} XP</span>${entry?.bestScore ? `<span class="game-card-best">Best ${entry.bestScore}</span>` : ''}</div>
-    `;
-    button.addEventListener('click', () => openGame(game.id));
-    grid.append(button);
-  });
-  drawerContent.append(grid);
-}
-
-function openGame(id) {
-  currentGameId = id;
-  scene.setAutonomous(false);
-  const game = MINIGAMES.find((item) => item.id === id);
-  $('#game-title').textContent = game?.name || 'Minigame';
-  $('#game-result').hidden = true;
-  $('#game-result').innerHTML = '';
-  openDialog($('#game-modal'));
-  games.start(id);
-}
-
-function renderExploreDrawer() {
-  const slot = store.active;
-  drawerContent.innerHTML = '<section class="drawer-section"><h3>Small worlds to discover</h3><p>New spaces unlock through care, levels, and coins. Essential actions remain available everywhere.</p></section>';
-  const grid = document.createElement('div');
-  grid.className = 'card-grid';
-  Object.values(ROOMS).forEach((room) => {
-    const unlocked = slot.unlockedRooms.includes(room.id);
-    const current = slot.activeRoom === room.id;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = `room-card ${current ? 'is-current' : ''}`;
-    button.innerHTML = `<strong>${room.name}</strong><span>${room.description}</span><div class="room-meta"><span>${unlocked ? (current ? 'Current room' : 'Unlocked') : `Level ${room.unlockLevel}`}</span><span>${unlocked ? '' : `${room.cost} coins`}</span></div>`;
-    button.addEventListener('click', () => selectRoom(room.id));
-    grid.append(button);
-  });
-  drawerContent.append(grid);
-}
-
-function selectRoom(roomId) {
-  const slot = store.active;
-  const room = ROOMS[roomId];
-  if (!slot || !room) return;
-  if (slot.isSleeping) {
-    toast('Wake your companion before changing rooms.');
-    return;
-  }
-  if (!slot.unlockedRooms.includes(roomId)) {
-    if (slot.level < room.unlockLevel) {
-      toast(`${room.name} unlocks at level ${room.unlockLevel}.`);
-      return;
-    }
-    if (slot.currency < room.cost) {
-      toast(`${room.name} needs ${room.cost} coins.`);
-      return;
-    }
-    if (!store.unlockRoom(roomId)) return;
-    toast(`${room.name} unlocked.`);
-    playSound('positive');
-  }
-  const firstVisit = !slot.visitedRooms?.includes(roomId);
-  store.setRoom(roomId);
-  if (roomId === 'park' && scene.dayPhase === 'night' && !slot.unlockedItems.includes('stargazer-memory')) {
-    slot.unlockedItems.push('stargazer-memory');
-    slot.memories.push('stargazer-memory');
-  }
-  scene.buildEnvironment(roomId);
-  scene.setWorldState({ weather: living.currentWeather(), season: living.currentSeason() });
-  scene.setDecorations(living.state.decorations);
-  scene.placePetSafely();
-  living.record('walk', { room: roomId }, { timeline: firstVisit });
-  updateAmbient();
-  showDialogue(roomGreeting(roomId), 2);
-  renderExploreDrawer();
-  updateUI(true);
-}
-
-function roomGreeting(roomId) {
-  const messages = {
-    living: 'Home, sweet home.',
-    garden: 'There are so many little things to sniff out here!',
-    bedroom: 'This room feels peaceful.',
-    kitchen: 'Something delicious could happen here.',
-    playroom: 'Look at all these toys!',
-    park: 'Let’s run all the way across!',
-    bathroom: 'Fresh, tidy, and ready for a spa moment.',
-    training: 'Ready, set, jump!'
-  };
-  return messages[roomId] || 'A new place to explore!';
-}
-
-function renderCollectionDrawer() {
-  const slot = store.active;
-  drawerContent.innerHTML = '<section class="drawer-section"><h3>Your shared collection</h3><p>Everything here comes from care, discovery, and time together.</p></section>';
-
-  const sections = [];
-  const pushSection = (title, cards) => sections.push({ title, cards });
-  const baseItems = store.getCollection();
-  pushSection('Toys and decorations', baseItems.filter((item) => ['Toy', 'Decor', 'Bed', 'Lamp'].includes(item.type)).map((item) => ({
-    name: item.unlocked ? item.name : 'Undiscovered',
-    description: item.unlocked ? item.description : item.condition,
-    unlocked: item.unlocked,
-    icon: item.type.slice(0, 2).toUpperCase()
-  })));
-
-  pushSection('Foods discovered', Object.values(FOODS).map((food) => {
-    const unlocked = slot.discoveredFoods?.includes(food.id);
-    return { name: unlocked ? food.name : 'Unknown recipe', description: unlocked ? food.description : 'Offer this food to discover it.', unlocked, icon: 'FD' };
-  }));
-
-  pushSection('Photos', [{
-    name: slot.photoCount > 0 ? `${slot.photoCount} saved ${slot.photoCount === 1 ? 'memory' : 'memories'}` : 'First snapshot',
-    description: slot.photoCount > 0 ? 'Photos are saved directly to your device.' : 'Open photo mode and capture a picture.',
-    unlocked: slot.photoCount > 0,
-    icon: 'PH'
-  }]);
-
-  const achievementDefs = [
-    ['first-level', 'Growing together', 'Reach level 2.'],
-    ['daily-rhythm', 'Gentle rhythm', 'Complete all three daily activities.'],
-    ['gentle-friend', 'Gentle friend', 'Share twenty calm petting interactions.'],
-    ['first-game', 'Play partners', 'Complete a minigame together.']
-  ];
-  pushSection('Achievements', achievementDefs.map(([id, name, condition]) => ({ name: slot.achievements.includes(id) ? name : 'Hidden achievement', description: slot.achievements.includes(id) ? condition : condition, unlocked: slot.achievements.includes(id), icon: 'AC' })));
-
-  pushSection('Memories and interactions', [
-    { name: slot.unlockedItems.includes('stargazer-memory') ? 'First stargazing' : 'Night-sky memory', description: slot.unlockedItems.includes('stargazer-memory') ? 'A quiet moment together in the park at night.' : 'Visit the park at night.', unlocked: slot.unlockedItems.includes('stargazer-memory'), icon: 'ME' },
-    { name: (slot.interactions.totalPetting || 0) >= 20 ? 'Trusted touch' : 'A calmer bond', description: (slot.interactions.totalPetting || 0) >= 20 ? 'Your companion recognizes your gentle attention.' : 'Keep interacting calmly over time.', unlocked: (slot.interactions.totalPetting || 0) >= 20, icon: 'IN' }
-  ]);
-
-  pushSection('Visited environments', Object.values(ROOMS).map((room) => {
-    const unlocked = slot.visitedRooms?.includes(room.id);
-    return { name: unlocked ? room.name : 'Unvisited place', description: unlocked ? room.description : `Unlock and visit ${room.name}.`, unlocked, icon: 'EX' };
-  }));
-
-  sections.forEach((section) => {
-    const wrapper = document.createElement('section');
-    wrapper.className = 'drawer-section';
-    const heading = document.createElement('h3');
-    heading.textContent = section.title;
-    const grid = document.createElement('div');
-    grid.className = 'card-grid';
-    section.cards.forEach((item) => {
-      const card = document.createElement('article');
-      card.className = `collection-card ${item.unlocked ? '' : 'is-locked'}`;
-      card.innerHTML = `<div class="collection-icon" aria-hidden="true">${item.icon}</div><strong>${item.name}</strong><span>${item.description}</span><div class="room-meta"><span>${item.unlocked ? 'Unlocked' : 'Locked'}</span></div>`;
-      grid.append(card);
-    });
-    wrapper.append(heading, grid);
-    drawerContent.append(wrapper);
-  });
-}
-
-function mobileInventoryItems(category) {
-  const slot = store.active;
-  if (!slot) return [];
-
-  if (category === 'supplies') {
-    const foodItems = Object.values(FOODS).map((food) => ({
-      id: food.id,
-      name: food.name,
-      description: food.description,
-      quantity: Number(slot.inventory[food.id] || 0),
-      preview: { meal: '◆', snack: '◇', treat: '★', water: '◒' }[food.id] || '•',
-      rarity: food.id === 'treat' ? 'rare' : food.id === 'water' ? 'uncommon' : 'common',
-      kind: 'food'
-    }));
-    return [...foodItems, {
-      id: 'medicine',
-      name: uiText('Gentle medicine', 'Remédio suave'),
-      description: uiText('Use when your companion needs a little extra health care.', 'Use quando seu companheiro precisar de um cuidado extra de saúde.'),
-      quantity: Number(slot.inventory.medicine || 0),
-      preview: '✚',
-      rarity: 'rare',
-      kind: 'medicine'
-    }];
-  }
-
-  if (category === 'style') {
-    const owned = new Set(living.state?.accessories?.owned || []);
-    return Object.entries(ACCESSORIES).filter(([id]) => owned.has(id)).map(([id, accessory]) => ({
-      id,
-      name: accessory.name?.[getLanguage() === 'en' ? 'en' : 'pt'] || accessory.name?.pt || accessory.name?.en || id,
-      description: uiText(
-        `${accessory.anchor === 'head' ? 'Head' : accessory.anchor === 'neck' ? 'Neck' : 'Body'} accessory ready to equip.`,
-        `Acessório de ${accessory.anchor === 'head' ? 'cabeça' : accessory.anchor === 'neck' ? 'pescoço' : 'corpo'} pronto para equipar.`
-      ),
-      quantity: 1,
-      preview: accessory.anchor === 'head' ? '◉' : accessory.anchor === 'neck' ? '⌁' : '◇',
-      rarity: accessory.cost >= 90 ? 'special' : accessory.cost >= 75 ? 'rare' : 'uncommon',
-      kind: 'accessory'
-    }));
-  }
-
-  if (category === 'furniture') {
-    return Object.entries(FURNITURE).filter(([id]) => Number(living.state?.furnitureInventory?.[id] || 0) > 0).map(([id, furniture]) => ({
-      id,
-      name: furniture.name?.[getLanguage() === 'en' ? 'en' : 'pt'] || furniture.name?.pt || furniture.name?.en || id,
-      description: uiText(`Stored decoration · comfort +${furniture.comfort}.`, `Decoração guardada · conforto +${furniture.comfort}.`),
-      quantity: Number(living.state.furnitureInventory[id] || 0),
-      preview: furniture.kind === 'lamp' ? '✦' : furniture.kind === 'bed' ? '⌒' : furniture.kind === 'plant' ? '♧' : '▦',
-      rarity: furniture.cost >= 120 ? 'special' : furniture.cost >= 90 ? 'rare' : furniture.cost >= 60 ? 'uncommon' : 'common',
-      kind: 'furniture'
-    }));
-  }
-
-  return store.getCollection().map((item) => ({
-    id: item.id,
-    name: item.unlocked ? item.name : uiText('Undiscovered', 'Não descoberto'),
-    description: item.unlocked ? item.description : item.condition,
-    quantity: item.unlocked ? 1 : 0,
-    preview: item.unlocked ? item.type.slice(0, 2).toUpperCase() : '?',
-    rarity: item.type === 'Memory' || item.type === 'Photo' ? 'special' : item.type === 'Toy' ? 'rare' : 'uncommon',
-    kind: 'collection',
-    unlocked: item.unlocked
-  }));
-}
-
-function renderMobileInventoryDrawer() {
-  const slot = store.active;
-  if (!slot) return;
-  drawerContent.innerHTML = '';
-
-  const shell = document.createElement('div');
-  shell.className = 'mobile-inventory-shell';
-  const summary = document.createElement('div');
-  summary.className = 'mobile-inventory-summary';
-  const summaryCopy = document.createElement('div');
-  const summaryTitle = document.createElement('strong');
-  summaryTitle.textContent = uiText('Pocket inventory', 'Inventário de bolso');
-  const summaryHelp = document.createElement('small');
-  summaryHelp.textContent = uiText('Tap an item to see its details.', 'Toque em um item para ver os detalhes.');
-  summaryCopy.append(summaryTitle, summaryHelp);
-  const count = document.createElement('span');
-  count.className = 'mobile-inventory-count';
-  summary.append(summaryCopy, count);
-
-  const tabs = document.createElement('div');
-  tabs.className = 'mobile-inventory-tabs';
-  tabs.setAttribute('role', 'tablist');
-  const categories = [
-    ['supplies', uiText('Supplies', 'Cuidados')],
-    ['style', uiText('Style', 'Estilo')],
-    ['furniture', uiText('Furniture', 'Móveis')],
-    ['collection', uiText('Memories', 'Memórias')]
-  ];
-  categories.forEach(([id, label]) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = `mobile-inventory-tab ${mobileInventoryCategory === id ? 'is-active' : ''}`;
-    button.textContent = label;
-    button.setAttribute('role', 'tab');
-    button.setAttribute('aria-selected', String(mobileInventoryCategory === id));
-    button.addEventListener('click', () => {
-      mobileInventoryCategory = id;
-      mobileInventorySelection = null;
-      renderMobileInventoryDrawer();
-    });
-    tabs.append(button);
-  });
-
-  const items = mobileInventoryItems(mobileInventoryCategory);
-  const ownedCount = items.reduce((total, item) => total + Math.max(0, Number(item.quantity || 0)), 0);
-  count.textContent = uiText(`${ownedCount} owned`, `${ownedCount} itens`);
-  const selectedKey = items.some((item) => `${mobileInventoryCategory}:${item.id}` === mobileInventorySelection)
-    ? mobileInventorySelection
-    : items.length ? `${mobileInventoryCategory}:${items[0].id}` : null;
-  mobileInventorySelection = selectedKey;
-
-  const grid = document.createElement('div');
-  grid.className = 'mobile-inventory-grid';
-  if (!items.length) {
-    const empty = document.createElement('p');
-    empty.className = 'field-help';
-    empty.textContent = mobileInventoryCategory === 'style'
-      ? uiText('No accessories unlocked yet. Find them in the shop and through adventures.', 'Nenhum acessório desbloqueado. Encontre itens na loja e nas aventuras.')
-      : uiText('Nothing stored in this category yet.', 'Ainda não há itens guardados nesta categoria.');
-    grid.append(empty);
-  }
-
-  items.forEach((item) => {
-    const key = `${mobileInventoryCategory}:${item.id}`;
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = `mobile-inventory-card ${selectedKey === key ? 'is-selected' : ''}`;
-    card.setAttribute('aria-pressed', String(selectedKey === key));
-    card.setAttribute('aria-label', `${item.name}, ${item.quantity} ${uiText('owned', 'disponíveis')}`);
-    const preview = document.createElement('span');
-    preview.className = 'mobile-item-preview';
-    preview.setAttribute('aria-hidden', 'true');
-    preview.textContent = item.preview;
-    const name = document.createElement('strong');
-    name.textContent = item.name;
-    const quantity = document.createElement('span');
-    quantity.className = 'mobile-item-quantity';
-    quantity.textContent = `×${item.quantity}`;
-    const rarity = document.createElement('span');
-    rarity.className = `mobile-item-rarity ${item.rarity === 'common' ? '' : `is-${item.rarity}`}`;
-    rarity.setAttribute('aria-hidden', 'true');
-    card.append(preview, name, quantity, rarity);
-    card.addEventListener('click', () => {
-      mobileInventorySelection = key;
-      renderMobileInventoryDrawer();
-      requestAnimationFrame(() => $('.mobile-item-detail', drawerContent)?.scrollIntoView({ block: 'nearest', behavior: store.settings.reducedMotion ? 'auto' : 'smooth' }));
-    });
-    grid.append(card);
-  });
-
-  shell.append(summary, tabs, grid);
-  const selected = items.find((item) => `${mobileInventoryCategory}:${item.id}` === selectedKey);
-  if (selected) shell.append(renderMobileItemDetail(selected));
-  drawerContent.append(shell);
-}
-
-function renderMobileItemDetail(item) {
-  const detail = document.createElement('section');
-  detail.className = 'mobile-item-detail';
-  const copy = document.createElement('div');
-  const title = document.createElement('h3');
-  title.textContent = item.name;
-  const description = document.createElement('p');
-  description.textContent = item.description;
-  copy.append(title, description);
-  const actions = document.createElement('div');
-  actions.className = 'mobile-item-detail-actions';
-
-  const addAction = (label, handler, { disabled = false, secondary = false } = {}) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = `button ${secondary ? 'button-secondary' : 'button-primary'}`;
-    button.textContent = label;
-    button.disabled = disabled;
-    button.addEventListener('click', handler);
-    actions.append(button);
-  };
-
-  if (item.kind === 'food') {
-    addAction(uiText('Use', 'Usar'), async () => {
-      closeDrawer({ restoreFocus: false });
-      await feedPet(item.id);
-    }, { disabled: item.quantity <= 0 });
-  } else if (item.kind === 'medicine') {
-    addAction(uiText('Check health', 'Ver saúde'), () => {
-      closeDrawer({ restoreFocus: false });
-      openCareModal();
-    }, { disabled: item.quantity <= 0 });
-  } else if (item.kind === 'accessory') {
-    const equipped = living.state?.accessories?.equipped === item.id;
-    addAction(equipped ? uiText('Remove', 'Remover') : uiText('Equip', 'Equipar'), () => {
-      living.equipAccessory(equipped ? null : item.id);
-      store.persist();
-      playSound('click');
-      renderMobileInventoryDrawer();
-      updateUI(true);
-    });
-    addAction(uiText('Preview', 'Experimentar'), () => {
-      closeDrawer({ restoreFocus: false });
-      wardrobe.open();
-    }, { secondary: true });
-  } else if (item.kind === 'furniture') {
-    addAction(uiText('Place', 'Posicionar'), async () => {
-      closeDrawer({ restoreFocus: false });
-      await builder.open();
-      builder.setTab('place');
-    });
-  } else if (item.kind === 'collection' && item.unlocked) {
-    const isPhoto = item.id === 'sparkle-pose';
-    if (isPhoto) addAction(uiText('Open camera', 'Abrir câmera'), () => {
-      closeDrawer({ restoreFocus: false });
-      openPhotoMode();
-    });
-  }
-
-  detail.append(copy);
-  if (actions.children.length) detail.append(actions);
-  return detail;
-}
-
-function closeDrawer({ restoreFocus = true } = {}) {
-  document.body.classList.remove('drawer-open');
-  if (drawer.hidden) return;
-  drawer.hidden = true;
-  drawer.classList.remove('is-expanded', 'is-life');
-  drawerExpand?.setAttribute('aria-expanded', 'false');
-  activePanel = 'home';
-  setActiveNav('home');
-  if (restoreFocus) {
-    const target = lastDrawerTrigger?.isConnected ? lastDrawerTrigger : document.querySelector('.nav-button[data-panel="home"]');
-    requestAnimationFrame(() => target?.focus({ preventScroll: true }));
-  }
-}
-
-function setActiveNav(panel) {
-  $$('.nav-button').forEach((button) => {
-    const active = button.dataset.panel === panel;
-    button.classList.toggle('is-active', active);
-    if (active) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
-  });
-}
-
-function renderDaily() {
-  const slot = store.active;
-  if (!slot) return;
-  $('#streak-summary').innerHTML = `<strong>${slot.streak.current}-day rhythm</strong><span>Best ${slot.streak.best} · Grace ${slot.streak.graceAvailable ? 'available' : 'used'}</span>`;
-  const list = $('#daily-list');
-  list.innerHTML = '';
-  slot.daily.objectives.forEach((objective) => {
-    const item = document.createElement('article');
-    item.className = `daily-item ${objective.complete ? 'is-complete' : ''}`;
-    const percent = clamp(objective.progress / objective.target * 100);
-    item.innerHTML = `<div class="daily-item-header"><span>${objective.label}</span><span>${objective.complete ? 'Done' : `${Math.min(objective.progress, objective.target)}/${objective.target}`}</span></div><div class="progress-track"><div class="progress-fill" style="width:${percent}%"></div></div>`;
-    list.append(item);
-  });
-  if (slot.daily.claimed) {
-    const reward = document.createElement('p');
-    reward.className = 'field-help';
-    reward.textContent = 'Today’s gentle milestone reward has been added: 55 coins and 35 XP.';
-    list.append(reward);
-  }
-}
-
-function openPhotoMode() {
-  if (!store.active || photoCaptureInProgress) return;
-  closeMobileMenu();
-  closeMobileNeeds();
-  closeDrawer();
-  const overlay = $('#photo-overlay');
-  scene.setPhotoMode(true);
-  document.body.classList.add('photo-mode-active');
-  overlay.hidden = false;
-  overlay.classList.remove('is-capturing');
-  scene.playAnimation('idle', { fade: 0.25, force: true });
-  requestAnimationFrame(() => $('#capture-photo')?.focus({ preventScroll: true }));
-}
-
-function closePhotoMode() {
-  const overlay = $('#photo-overlay');
-  overlay.hidden = true;
-  overlay.classList.remove('is-capturing');
-  document.body.classList.remove('photo-mode-active');
-  scene.setPhotoMode(false);
-  scene.playAnimation('idle', { fade: 0.25, force: true });
-}
-
-async function capturePhoto() {
-  const slot = store.active;
-  const overlay = $('#photo-overlay');
-  if (!slot || overlay.hidden || photoCaptureInProgress) return;
-
-  photoCaptureInProgress = true;
-  overlay.classList.add('is-capturing');
-  playSound('click');
-
-  try {
-    await wait(90);
-    const sourceUrl = scene.captureImage();
-    const link = document.createElement('a');
-    link.href = sourceUrl;
-    link.download = `${slot.petName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'companion'}-${Date.now()}.png`;
-    living.recordPhoto(link.download);
-    document.body.append(link);
-    link.click();
-    link.remove();
-
-    slot.photoCount = (slot.photoCount || 0) + 1;
-    store.gainProgress(3, 1);
-    store.persist();
-
-    await wait(280);
-    closePhotoMode();
-    toast('Photo saved locally.');
-  } finally {
-    photoCaptureInProgress = false;
-    overlay.classList.remove('is-capturing');
-  }
-}
-
-function showTutorial(index = 0) {
-  const slot = store.active;
-  if (!slot) return;
-  const safeIndex = clamp(index, 0, tutorialSteps.length - 1);
-  slot.tutorialStep = safeIndex;
-  const step = tutorialSteps[safeIndex];
-  $('#tutorial-count').textContent = `Step ${safeIndex + 1} of ${tutorialSteps.length}`;
-  $('#tutorial-title').textContent = step.title;
-  $('#tutorial-copy').textContent = step.copy;
-  $('#next-tutorial').textContent = safeIndex === tutorialSteps.length - 1 ? 'Finish' : 'Next';
-  openDialog($('#tutorial-modal'));
-}
-
-function advanceTutorial() {
-  const slot = store.active;
-  if (!slot) return;
-  if (slot.tutorialStep >= tutorialSteps.length - 1) {
-    slot.tutorialComplete = true;
-    closeDialog($('#tutorial-modal'));
-    store.persist();
-    toast('Tutorial complete. You can explore freely.');
-  } else {
-    showTutorial(slot.tutorialStep + 1);
-  }
-}
-
-function skipTutorial() {
-  if (!store.active) return;
-  store.active.tutorialComplete = true;
-  closeDialog($('#tutorial-modal'));
-  store.persist();
-}
-
+// ---------------------------------------------------------------- ajustes
 function setTheme(pet) {
-  if (!pet) return;
-  document.documentElement.style.setProperty('--accent', pet.accent);
-  document.documentElement.style.setProperty('--accent-2', pet.accent2);
-  document.documentElement.style.setProperty('--accent-soft', colorWithAlpha(pet.accent, 0.23));
+  if (pet) document.documentElement.style.setProperty('--accent', pet.accent);
 }
 
-function colorWithAlpha(hex, alpha) {
-  const value = hex.replace('#', '');
-  const number = Number.parseInt(value, 16);
-  const r = (number >> 16) & 255;
-  const g = (number >> 8) & 255;
-  const b = number & 255;
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+function changeLanguage(language) {
+  if (store.settings.language !== language) store.updateSettings({ language });
+  setLanguage(language);
+  applyStaticText();
+  buildDock();
+  if (onScreen('title')) showTitle();
+  if (onScreen('selection')) updateSelection();
+  updateHud(true);
+  renderSheet();
+  if ($('#settings-modal').open) renderTitleSettings();
 }
 
-function applySettingsToDocument() {
-  if (getLanguage() !== (store.settings.language || 'pt-BR')) setLanguage(store.settings.language || 'pt-BR');
-  document.body.classList.toggle('high-contrast', store.settings.highContrast);
-  document.body.classList.toggle('reduced-motion', store.settings.reducedMotion);
-  document.documentElement.style.setProperty('--text-scale', store.settings.textScale);
-  scene.setReducedMotion?.();
-  document.body.classList.toggle('low-performance', store.settings.lowPerformanceMode);
-  const debugOverlay = $('#simulation-debug');
-  if (debugOverlay) debugOverlay.hidden = !store.settings.simulationDebug || !store.active;
-  scene.setWorldState?.({ weather: living.currentWeather(), season: living.currentSeason() });
-  if (!store.settings.multiPetRendering) scene.setSecondaryPet?.(null);
-  else if (living.state?.secondaryPetId) scene.setSecondaryPet?.(living.state.secondaryPetId);
+function applySettings() {
+  const { settings } = store;
+  document.body.classList.toggle('high-contrast', settings.highContrast);
+  document.body.classList.toggle('reduced-motion', settings.reducedMotion);
+  document.documentElement.style.setProperty('--text-scale', settings.textScale);
   audio.applyVolumes();
 }
 
-function reportAppearanceError(error) {
-  console.error(error);
-  toast(uiText('Could not load this model. Try again.', 'Não foi possível carregar o modelo. Tente novamente.'));
+function updateSetting(key, value) {
+  if (key === 'language') { changeLanguage(value); return; }
+  store.updateSettings({ [key]: value });
+  applySettings();
+  if (key === 'lowPerformanceMode') scene.setReducedMotion();
+  if (['reducedMotion', 'lowPerformanceMode'].includes(key)) scene.setWorldState({});
+  if (key === 'advancedDirtEffects' && living.state?.simulation?.dirt) scene.setPetDirtState(living.state.simulation.dirt);
+  if (key === 'multiPetRendering') scene.setSecondaryPet(value ? living.state?.secondaryPetId : null);
+  updateAmbient();
+  updateHud(true);
 }
 
-async function changeCompanionLook(event) {
-  const select = event.currentTarget;
+async function changeCoat(appearance) {
   const slot = store.active;
-  if (!PETS[slot?.companionId]?.alternateModel || scene.currentPetId !== slot.companionId) return;
-  const appearance = select.value;
-  select.disabled = true;
+  if (!slot || !PETS[slot.companionId]?.alternateModel) return;
   try {
     const ready = await scene.setPet(slot.companionId, { appearance, keepPose: true });
     if (!ready || store.active !== slot) return;
     slot.appearance = appearance;
     store.persist();
     scene.setAccessory(living.state?.accessories?.equipped || null);
-  } catch (error) {
-    reportAppearanceError(error);
-  } finally {
-    select.disabled = false;
-    select.value = store.active?.appearance || 'classic';
-  }
+    $('#pet-avatar').src = scene.getPetAvatarDataUrl();
+  } catch (error) { modelError(error); }
 }
 
-function syncSettingsInputs() {
-  const settingsLook = $('#lilith-look-setting');
-  const dog = store.active?.companionId === 'pacoca';
-  settingsLook.hidden = document.body.dataset.screen !== 'game' || !PETS[store.active?.companionId]?.alternateModel;
-  settingsLook.querySelector('span').textContent = dog ? "Paçoca's appearance" : "Lilith's appearance";
-  const option = $('#lilith-look-select').options[1];
-  option.value = dog ? 'mel' : 'onix';
-  option.textContent = dog ? 'Mel' : 'Onyx';
-  $('#lilith-look-select').value = store.active?.appearance || 'classic';
-  const mapping = {
-    '#master-volume': ['masterVolume', 'value'],
-    '#music-volume': ['musicVolume', 'value'],
-    '#effects-volume': ['effectsVolume', 'value'],
-    '#ambient-volume': ['ambientVolume', 'value'],
-    '#mute-audio': ['muted', 'checked'],
-    '#real-time-decay': ['realTimeDecay', 'checked'],
-    '#real-time-lighting': ['realTimeLighting', 'checked'],
-    '#fixed-time': ['fixedVisualTime', 'value'],
-    '#high-contrast': ['highContrast', 'checked'],
-    '#reduced-motion': ['reducedMotion', 'checked'],
-    '#simplified-games': ['simplifiedGames', 'checked'],
-    '#sound-captions': ['captions', 'checked'],
-    '#reduced-weather-effects': ['reducedWeatherEffects', 'checked'],
-    '#emotion-hints': ['emotionHints', 'checked'],
-    '#body-language-descriptions': ['bodyLanguageDescriptions', 'checked'],
-    '#multi-pet-rendering': ['multiPetRendering', 'checked'],
-    '#low-performance-mode': ['lowPerformanceMode', 'checked'],
-    '#routine-learning': ['routineLearning', 'checked'],
-    '#routine-anticipation': ['routineAnticipation', 'value'],
-    '#contextual-camera': ['contextualCamera', 'checked'],
-    '#advanced-dirt-effects': ['advancedDirtEffects', 'checked'],
-    '#simulation-debug-setting': ['simulationDebug', 'checked'],
-    '#text-scale': ['textScale', 'value'],
-    '#interaction-sensitivity': ['interactionSensitivity', 'value']
-  };
-  Object.entries(mapping).forEach(([selector, [key, property]]) => {
-    const element = $(selector);
-    if (element) element[property] = store.settings[key];
+function modelError(error) {
+  console.error(error);
+  toast(tr('O modelo não carregou. Tente de novo.', 'The model did not load. Try again.'));
+}
+
+// Na tela inicial os ajustes abrem em janela, com as páginas em sequência.
+function renderTitleSettings() {
+  const root = $('#settings-body');
+  root.innerHTML = '';
+  SHEETS.settings.tabs.forEach(([, label, render]) => {
+    root.append(make('h3', 'section-title', esc(label())));
+    render(root);
   });
 }
 
-function updateSetting(key, value) {
-  store.updateSettings({ [key]: value });
-  applySettingsToDocument();
-  if (['realTimeLighting', 'fixedVisualTime'].includes(key)) scene.applyLighting();
-  if (['reducedWeatherEffects', 'lowPerformanceMode'].includes(key)) scene.setWorldState?.({ weather: living.currentWeather(), season: living.currentSeason() });
-  if (key === 'advancedDirtEffects' && living.state?.simulation?.dirt) scene.setPetDirtState?.(living.state.simulation.dirt);
-  if (key === 'multiPetRendering') scene.setSecondaryPet?.(value ? living.state?.secondaryPetId : null);
-  if (['masterVolume', 'musicVolume', 'effectsVolume', 'ambientVolume', 'muted'].includes(key)) audio.applyVolumes();
-  updateAmbient();
-}
-
-function updateAmbient() {
-  if (!store.active) return;
-  scene.setLivingWorldState?.({ roomId: store.active.activeRoom, inventory: store.active.inventory, petId: store.active.companionId });
-  if (store.settings.muted) {
-    audio.applyVolumes();
-    return;
+async function importSave(file) {
+  try {
+    const text = await file.text();
+    if (onScreen('game')) { store.validateBackup(text); endSession(); }
+    store.importData(text);
+    applySettings();
+    closeDialog($('#settings-modal'));
+    await withVeil(async () => { await leaveGame(); changeLanguage(store.settings.language); });
+    toast(tr('Cópia aberta.', 'Copy loaded.'));
+  } catch (error) {
+    console.error('[Pocket Companions] Import failed:', error);
+    toast(tr('Esse arquivo não é uma cópia do jogo.', 'That file is not a game copy.'));
   }
-  audio.setMusic('music-home');
-  if (store.active.isSleeping || scene.dayPhase === 'night') audio.setAmbient('ambient-night');
-  else if (['garden', 'park', 'training'].includes(store.active.activeRoom)) audio.setAmbient('ambient-garden');
-  else audio.setAmbient('ambient-room');
 }
 
 function togglePause() {
   paused = !paused;
   scene.pause(paused);
-  $('#pause-button').setAttribute('aria-pressed', String(paused));
-  $('#pause-button').textContent = paused ? 'Resume' : 'Pause';
-  syncMobilePauseLabel();
-  toast(paused ? 'Paused. Needs are frozen while this screen is paused.' : 'Resumed.');
+  if (!paused) store.resume();
+  document.body.classList.toggle('is-paused', paused);
+  closeSheet({ focus: false });
+  clearTimeout(hintTimer);
+  const element = $('#interaction-hint');
+  element.hidden = !paused;
+  if (paused) element.textContent = tr('Jogo pausado. Toque para continuar', 'Paused. Tap to continue');
 }
 
-function openDialog(dialog) {
-  if (!dialog || dialog.open) return;
-  closeMobileMenu();
-  closeMobileNeeds();
-  if (isMobileUi()) closeDrawer({ restoreFocus: false });
-  dialog.showModal();
-}
+// ---------------------------------------------------------------- janelas
+function openDialog(dialog) { if (dialog && !dialog.open) dialog.showModal(); }
+function closeDialog(dialog) { if (dialog?.open) dialog.close(); }
 
-function closeDialog(dialog) {
-  if (dialog?.open) dialog.close();
-}
-
-function confirmAction(title, copy, callback) {
+function confirmAction(title, copy, label, callback) {
   $('#confirm-title').textContent = title;
   $('#confirm-copy').textContent = copy;
+  $('#confirm-action').textContent = label;
   confirmCallback = callback;
+  $('#confirm-modal').returnValue = '';
   openDialog($('#confirm-modal'));
 }
 
-function toast(message) {
-  const item = document.createElement('div');
-  item.className = 'toast';
-  item.textContent = message;
-  toastRegion.append(item);
-  setTimeout(() => item.remove(), 3600);
-}
-
-function renderPetDots() {
-  const container = $('.selection-dots');
-  container.innerHTML = '';
-  petOrder.forEach((id, index) => {
-    const pet = PETS[id];
-    const dot = document.createElement('button');
-    dot.type = 'button';
-    dot.dataset.petDot = id;
-    dot.setAttribute('role', 'tab');
-    dot.setAttribute('aria-label', `Select ${pet.name}`);
-    dot.title = pet.name;
-    dot.addEventListener('click', () => {
-      selectionIndex = index;
-      updateSelection();
-    });
-    container.append(dot);
-  });
-}
-
-async function handleMobileCommand(command) {
-  closeMobileMenu();
-  unlockAudioFromGesture();
-  if (command === 'play' || command === 'explore' || command === 'life') {
-    openPanel(command, mobileMenuButton);
-    return;
-  }
-  if (command === 'wardrobe') {
-    await wardrobe.open();
-    return;
-  }
-  if (command === 'build') {
-    await builder.open();
-    return;
-  }
-  if (command === 'daily') {
-    renderDaily();
-    openDialog($('#daily-modal'));
-    return;
-  }
-  if (command === 'slots') {
-    renderSlots('continue');
-    openDialog($('#slots-modal'));
-    return;
-  }
-  if (command === 'settings') {
-    syncSettingsInputs();
-    openDialog($('#settings-modal'));
-    return;
-  }
-  if (command === 'pause') togglePause();
-}
-
-function bindGlobalControls() {
-  $('#lilith-look-select').addEventListener('change', changeCompanionLook);
-  $$('[data-look]').forEach(button => button.addEventListener('click', () => {
-    selectionAppearance = button.dataset.look;
-    void updateSelection();
-  }));
+// ---------------------------------------------------------------- ligações
+function bindControls() {
+  buildSelectionNames();
   $('#retry-loading').addEventListener('click', () => location.reload());
-  $('#start-button').addEventListener('click', () => { unlockAudioFromGesture(); startNewFlow(); });
-  $('#continue-button').addEventListener('click', () => { unlockAudioFromGesture(); continueFlow(); });
-  $('#selection-back').addEventListener('click', showTitle);
-  $('#selection-profile-button').addEventListener('click', openSelectionProfile);
-  const profileModal = $('#pet-profile-modal');
-  profileModal.addEventListener('click', (event) => { if (event.target === profileModal) closeDialog(profileModal); });
-  $('#previous-pet').addEventListener('click', () => shiftSelection(-1));
-  $('#next-pet').addEventListener('click', () => shiftSelection(1));
-  $('#choose-pet').addEventListener('click', chooseSelection);
-  $('#selection-sound').addEventListener('click', () => {
-    const pet = PETS[petOrder[selectionIndex]];
-    playPetVoice('call', pet.id, { force: true, cooldown: 0 });
-  });
-  renderPetDots();
+  $('#start-button').addEventListener('click', startNew);
+  $('#continue-button').addEventListener('click', () => { const last = lastPlayedSlot(); if (last) loadSlot(last.slotIndex); });
+  $('#title-pets').addEventListener('click', openSlots);
+  $('#title-settings').addEventListener('click', () => { renderTitleSettings(); openDialog($('#settings-modal')); });
+  $('#language-toggle').addEventListener('click', () => changeLanguage(getLanguage() === 'en' ? 'pt-BR' : 'en'));
 
-  $('#name-form').addEventListener('submit', async (event) => {
+  $('#selection-back').addEventListener('click', () => withVeil(leaveGame));
+  $('#previous-pet').addEventListener('click', () => selectPet(selectionIndex - 1));
+  $('#next-pet').addEventListener('click', () => selectPet(selectionIndex + 1));
+  $('#selection-sound').addEventListener('click', () => { unlockAudio(); playPetVoice('call', { petId: petOrder[selectionIndex], cooldown: 0 }); scene.tiltHead(1400); });
+  $$('#lilith-looks [data-look]').forEach((button) => button.addEventListener('click', () => { selectionLook = button.dataset.look; updateSelection(); }));
+  $('#choose-pet').addEventListener('click', () => {
+    $('#name-title').textContent = tr('Como vai se chamar?', 'What will you call them?');
+    $('#pet-name-input').value = PETS[petOrder[selectionIndex]].name;
+    openDialog($('#name-modal'));
+    $('#pet-name-input').select();
+  });
+  $('#name-form').addEventListener('submit', (event) => {
     event.preventDefault();
     const name = $('#pet-name-input').value.trim();
     if (!name) return;
-    store.createSlot(pendingSlotIndex, petOrder[selectionIndex], name, selectionAppearance);
     closeDialog($('#name-modal'));
-    lastAwayMilliseconds = 0;
-    await enterGame();
+    withVeil(async () => { store.createSlot(pendingSlot, petOrder[selectionIndex], name, selectionLook); await enterGame(); });
   });
 
   $$('[data-close-modal]').forEach((button) => button.addEventListener('click', () => closeDialog($(`#${button.dataset.closeModal}`))));
-  $$('[data-open-modal]').forEach((button) => button.addEventListener('click', () => {
-    unlockAudioFromGesture();
-    syncSettingsInputs();
-    openDialog($(`#${button.dataset.openModal}`));
+  $$('[data-panel]').forEach((button) => button.addEventListener('click', () => {
+    if (paused) { togglePause(); return; }
+    if (scene.cleanMode || busyWithCare) return;
+    playSound('click', { caption: false });
+    openSheet(button.dataset.panel, null, button);
   }));
-
-  $$('.action-button').forEach((button) => button.addEventListener('click', () => handleAction(button.dataset.action)));
-  $$('.nav-button').forEach((button) => button.addEventListener('click', () => openPanel(button.dataset.panel, button)));
-  $('#close-drawer').addEventListener('click', () => closeDrawer());
-  drawerExpand?.addEventListener('click', () => {
-    const expanded = drawer.classList.toggle('is-expanded');
-    drawerExpand.setAttribute('aria-expanded', String(expanded));
-    drawerExpand.setAttribute('aria-label', expanded ? (getLanguage() === 'en' ? 'Collapse panel' : 'Recolher painel') : (getLanguage() === 'en' ? 'Expand panel' : 'Expandir painel'));
-  });
-  ['pointerdown', 'click', 'dblclick', 'contextmenu'].forEach((type) => drawer.addEventListener(type, (event) => event.stopPropagation()));
-  drawer.addEventListener('wheel', (event) => event.stopPropagation(), { passive: true });
-  $('#needs-toggle').addEventListener('click', () => {
-    const panel = $('#needs-panel');
-    if (isMobileUi()) {
-      const opening = !panel.classList.contains('is-mobile-open');
-      closeMobileMenu();
-      if (opening) closeDrawer({ restoreFocus: false });
-      panel.classList.toggle('is-mobile-open', opening);
-      document.body.classList.toggle('mobile-needs-open', opening);
-      $('#needs-toggle').setAttribute('aria-expanded', String(opening));
-      return;
-    }
-    panel.classList.toggle('is-collapsed');
-    $('#needs-toggle').setAttribute('aria-expanded', String(!panel.classList.contains('is-collapsed')));
-  });
-  mobileMenuButton?.addEventListener('click', () => {
-    if (mobileMenuSheet.hidden) openMobileMenu();
-    else closeMobileMenu({ restoreFocus: true });
-  });
-  $('#mobile-menu-close')?.addEventListener('click', () => closeMobileMenu({ restoreFocus: true }));
-  mobileMenuScrim?.addEventListener('click', () => closeMobileMenu({ restoreFocus: true }));
-  $$('[data-mobile-command]').forEach((button) => button.addEventListener('click', () => handleMobileCommand(button.dataset.mobileCommand)));
-  mobileMenuSheet?.addEventListener('keydown', (event) => {
-    if (event.key !== 'Tab') return;
-    const focusable = $$('button:not(:disabled)', mobileMenuSheet).filter((button) => button.offsetParent !== null);
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (!first || !last) return;
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  });
-  [mobileMenuSheet, mobileMenuScrim, $('#needs-panel')].filter(Boolean).forEach((element) => {
-    ['pointerdown', 'pointermove', 'click', 'dblclick', 'contextmenu'].forEach((type) => element.addEventListener(type, (event) => event.stopPropagation()));
-    element.addEventListener('wheel', (event) => event.stopPropagation(), { passive: true });
-  });
-  $('#slot-button').addEventListener('click', () => { renderSlots('continue'); openDialog($('#slots-modal')); });
-  $('#daily-button').addEventListener('click', () => { renderDaily(); openDialog($('#daily-modal')); });
+  $('#sheet-close').addEventListener('click', () => closeSheet());
+  $('#sheet-back').addEventListener('click', () => { sheetState = null; sheet.hidden = true; openSheet('menu'); });
   $('#photo-button').addEventListener('click', openPhotoMode);
-  $('#photo-close')?.addEventListener('click', closePhotoMode);
-  $('#pause-button').addEventListener('click', togglePause);
+  $('#photo-close').addEventListener('click', closePhotoMode);
+  $('#photo-done').addEventListener('click', closePhotoMode);
+  $('#photo-again').addEventListener('click', () => { $('#photo-print').hidden = true; });
+  $('#photo-download').addEventListener('click', async () => {
+    if (printed) downloadBlob(await album.print(printed, getLanguage()), `${printed.name.toLowerCase().replace(/[^a-z0-9]+/gi, '-') || 'pet'}.jpg`);
+  });
+  $('#capture-photo').addEventListener('click', takePhoto);
   $('#finish-clean').addEventListener('click', finishCleaning);
+  $('#cancel-clean').addEventListener('click', endCleaning);
   $('#wake-button').addEventListener('click', () => toggleSleep(false));
+  wishButton.addEventListener('click', () => { if (wish) handleCare(wish.type, wishButton); });
 
-  stageElement.addEventListener('pointerenter', (event) => syncCleanSponge(event));
-  stageElement.addEventListener('pointermove', (event) => syncCleanSponge(event));
-  stageElement.addEventListener('pointerleave', () => { if (stageElement.classList.contains('is-cleaning')) cleanSponge.classList.remove('is-visible'); });
-  stageElement.addEventListener('pointerdown', (event) => { if (!stageElement.classList.contains('is-cleaning')) return; cleanSponge.classList.add('is-scrubbing'); syncCleanSponge(event); });
-  window.addEventListener('pointermove', syncCleanSponge);
-  window.addEventListener('pointerup', () => { cleanSponge.classList.remove('is-scrubbing'); if (stageElement.classList.contains('is-cleaning')) cleanSponge.classList.add('is-visible'); });
+  stage.addEventListener('pointermove', moveSponge);
+  stage.addEventListener('pointerdown', (event) => {
+    if (paused) { togglePause(); return; }
+    moveSponge(event);
+    if (!sheet.hidden && window.innerWidth <= 820) closeSheet({ focus: false });
+  });
 
-  const finishGameModal = () => { games.stop(); if (store.active && !store.active.isSleeping) scene.setAutonomous(true); currentGameId = null; };
-  $('#close-game').addEventListener('click', () => { finishGameModal(); closeDialog($('#game-modal')); });
-  $('#game-modal').addEventListener('cancel', finishGameModal);
-  $('#game-modal').addEventListener('close', finishGameModal);
-
-  $$('[data-care-option]').forEach((button) => button.addEventListener('click', () => {
-    const option = button.dataset.careOption;
-    if (option === 'clean') { closeDialog($('#care-modal')); startCleaning(); }
-    if (option === 'rest') { closeDialog($('#care-modal')); toggleSleep(true); }
-    if (option === 'food') { closeDialog($('#care-modal')); openFoodModal(); }
-    if (option === 'medicine') useMedicine();
-  }));
-
-  $('#capture-photo').addEventListener('click', capturePhoto);
-
-  $('#next-tutorial').addEventListener('click', advanceTutorial);
-  $('#skip-tutorial').addEventListener('click', skipTutorial);
-
+  $('#close-game').addEventListener('click', () => closeDialog($('#game-modal')));
+  $('#game-modal').addEventListener('close', onGameClosed);
   $('#confirm-modal').addEventListener('close', () => {
-    if ($('#confirm-modal').returnValue === 'confirm') confirmCallback?.();
+    const callback = confirmCallback;
     confirmCallback = null;
+    if ($('#confirm-modal').returnValue === 'confirm') callback?.();
   });
 
-  const numericSettings = [
-    ['#master-volume', 'masterVolume'], ['#music-volume', 'musicVolume'], ['#effects-volume', 'effectsVolume'], ['#ambient-volume', 'ambientVolume'],
-    ['#text-scale', 'textScale'], ['#interaction-sensitivity', 'interactionSensitivity'], ['#routine-anticipation', 'routineAnticipation']
-  ];
-  numericSettings.forEach(([selector, key]) => $(selector).addEventListener('input', (event) => updateSetting(key, Number(event.target.value))));
-  const booleanSettings = [
-    ['#mute-audio', 'muted'], ['#real-time-decay', 'realTimeDecay'], ['#real-time-lighting', 'realTimeLighting'],
-    ['#high-contrast', 'highContrast'], ['#reduced-motion', 'reducedMotion'], ['#simplified-games', 'simplifiedGames'], ['#sound-captions', 'captions'],
-    ['#reduced-weather-effects', 'reducedWeatherEffects'], ['#emotion-hints', 'emotionHints'], ['#body-language-descriptions', 'bodyLanguageDescriptions'], ['#multi-pet-rendering', 'multiPetRendering'], ['#low-performance-mode', 'lowPerformanceMode'],
-    ['#routine-learning', 'routineLearning'], ['#contextual-camera', 'contextualCamera'], ['#advanced-dirt-effects', 'advancedDirtEffects'], ['#simulation-debug-setting', 'simulationDebug']
-  ];
-  booleanSettings.forEach(([selector, key]) => $(selector).addEventListener('change', (event) => updateSetting(key, event.target.checked)));
-  $('#fixed-time').addEventListener('change', (event) => updateSetting('fixedVisualTime', event.target.value));
-  $('#reset-learned-routines').addEventListener('click', () => confirmAction(
-    getLanguage() === 'en' ? 'Reset learned routines?' : 'Redefinir rotinas aprendidas?',
-    getLanguage() === 'en' ? 'Habits and memories remain, but time-based routine confidence will start over.' : 'Hábitos e memórias permanecem, mas a confiança das rotinas por horário recomeçará.',
-    () => { living.resetLearnedRoutines(); toast(getLanguage() === 'en' ? 'Learned routines reset.' : 'Rotinas aprendidas redefinidas.'); }
-  ));
-  $('#close-offline-summary').addEventListener('click', () => closeDialog($('#offline-summary-modal')));
-
-  $('#export-save').addEventListener('click', () => {
-    const blob = new Blob([store.exportData()], { type: 'application/json' });
-    downloadBlob(blob, `pocket-companions-backup-${new Date().toISOString().slice(0, 10)}.json`);
-    toast('Backup exported.');
-  });
-  $('#import-save').addEventListener('change', async (event) => {
-    const [file] = event.target.files;
-    if (!file) return;
-    try {
-      store.importData(await file.text());
-      setLanguage(store.settings.language || 'pt-BR');
-      syncSettingsInputs();
-      applySettingsToDocument();
-      toast('Backup imported successfully.');
-      closeDialog($('#settings-modal'));
-      showTitle();
-    } catch (error) {
-      console.error('[Pocket Companions] Import failed:', error);
-      toast(error.message || 'Could not import this backup.');
-    } finally {
-      event.target.value = '';
-    }
-  });
-
-  scene.onPetGesture = (gesture) => processPetAttention(gesture);
+  scene.onPetGesture = petAttention;
   scene.onCleanProgress = (progress) => {
     $('#clean-progress').style.width = `${progress}%`;
-    $('#finish-clean').disabled = progress < 68;
+    if (progress >= 60 && $('#finish-clean').disabled && scene.cleanPhase === 'soap') {
+      $('#finish-clean').disabled = false;
+      $('#clean-title').textContent = tr('Já dá para enxaguar', 'Ready to rinse');
+    }
   };
   scene.onMovement = (state) => {
-    if ((state === 'walk' || state === 'run') && !movementTracked) {
-      movementTracked = true;
-      store.track('walk');
-      setTimeout(() => { movementTracked = false; }, 10000);
-    }
+    if ((state !== 'walk' && state !== 'run') || !store.active) return;
+    if (!scene.activeAutonomousAction) stepDone('walk');
+    if (movementTracked) return;
+    movementTracked = true;
+    store.track('walk');
+    setTimeout(() => { movementTracked = false; }, 10000);
   };
   scene.addEventListener('dayphase', updateAmbient);
-  scene.addEventListener('autonomous', () => {
-    if (Math.random() < 0.28) showDialogue(choose(['Just stretching my legs.', 'I found a favorite spot.', 'Come see this side of the room!']), 1);
-  });
-  living.addEventListener('emergent-event', (event) => renderEmergentEvent(event.detail));
+  living.addEventListener('emergent-event', (event) => showMoment(event.detail));
 
-  store.addEventListener('stats', () => updateUI(true));
-  store.addEventListener('inventory', () => {
-    updateUI(true);
-    if (isMobileUi() && activePanel === 'collection' && !drawer.hidden) renderMobileInventoryDrawer();
-  });
+  store.addEventListener('recovered', () => { if (onScreen('title')) leaveGame(); });
+  store.addEventListener('stats', () => updateHud(true));
+  store.addEventListener('inventory', () => updateHud(true));
   store.addEventListener('progress', (event) => {
     if (event.detail.leveled) {
+      const { level } = store.active;
       playSound('positive');
-      scene.spawnParticles('star', 15);
-      toast(`Level ${store.active.level} reached. New discoveries may be available.`);
+      scene.spawnParticles('star', 18);
+      scene.cheer(4000);
+      const opened = Object.values(ROOMS).filter((room) => room.unlockLevel === level).map((room) => translate(room.name).toLowerCase());
+      toast(opened.length
+        ? tr(`Nível ${level}! Já dá para abrir: ${opened.join(' e ')}`, `Level ${level}! You can open: ${opened.join(' and ')}`)
+        : tr(`Nível ${level}!`, `Level ${level}!`));
     }
-    updateUI(true);
+    updateHud(true);
   });
-  store.addEventListener('daily', renderDaily);
+  store.addEventListener('daily', () => { updateHud(true); if (sheetState?.id === 'goals') renderSheet(); });
   store.addEventListener('daily-complete', () => {
     playSound('positive');
-    toast('Daily activities complete: +55 coins and +35 XP.');
-    renderDaily();
+    scene.spawnParticles('star', 16);
+    toast(tr('Metas do dia cumpridas: +55 moedas', 'Daily goals done: +55 coins'));
   });
-  store.addEventListener('settings', applySettingsToDocument);
 
-  const syncResponsiveUi = () => {
-    closeMobileMenu();
-    closeMobileNeeds();
-    syncSelectionDots();
-    if (!drawer.hidden && activePanel === 'collection') renderDrawer('collection', false);
-  };
-  if (mobileUiQuery.addEventListener) mobileUiQuery.addEventListener('change', syncResponsiveUi);
-  else mobileUiQuery.addListener?.(syncResponsiveUi);
-
-  window.addEventListener('keydown', handleKeyboardShortcuts);
-  window.addEventListener('beforeunload', () => {
-    store.persist();
-    store.flushPersistentStorage(true);
-  });
+  window.addEventListener('resize', applyInset);
+  window.addEventListener('keydown', handleKeys);
+  window.addEventListener('beforeunload', () => { store.persist(); store.flushPersistentStorage(true); });
 }
 
-function handleKeyboardShortcuts(event) {
-  if (!store.active) return;
-  if (builder.isOpen) {
-    if (event.key === 'Escape') builder.close();
+function handleKeys(event) {
+  const typing = event.target.matches?.('input, select, textarea, [contenteditable="true"]');
+  if ($('dialog[open]')) return;
+  if (onScreen('selection') && !typing) {
+    if (event.key === 'ArrowLeft') selectPet(selectionIndex - 1);
+    if (event.key === 'ArrowRight') selectPet(selectionIndex + 1);
     return;
   }
+  if (!onScreen('game')) return;
   if (event.key === 'Escape') {
-    if (!mobileMenuSheet?.hidden) closeMobileMenu({ restoreFocus: true });
-    else if ($('#needs-panel')?.classList.contains('is-mobile-open')) closeMobileNeeds();
+    if (builder.isOpen) builder.close();
+    else if (wardrobe.isOpen) return;
     else if (!$('#photo-overlay').hidden) closePhotoMode();
-    else if (!drawer.hidden) closeDrawer();
+    else if (scene.cleanMode && scene.cleanPhase === 'soap') endCleaning();
+    else if (!sheet.hidden) closeSheet();
+    applyInset();
     return;
   }
-  if (event.target.matches('input, select, textarea, button, summary, [role="button"]')) return;
-  const keyMap = { f: 'feed', p: 'play', c: 'clean', s: 'sleep', m: 'medicine' };
-  const action = keyMap[event.key.toLowerCase()];
-  if (action) {
-    event.preventDefault();
-    handleAction(action);
-  }
-  if (event.code === 'Space' && !$('#game-modal').open) {
-    event.preventDefault();
-    scene.triggerJump();
-  }
+  if (typing || builder.isOpen || wardrobe.isOpen || scene.mode === 'photo' || event.ctrlKey || event.metaKey || event.altKey) return;
+  const action = { 1: 'feed', 2: 'play', 3: 'pet', 4: 'clean', 5: 'sleep', 6: 'health' }[event.key];
+  if (action) { event.preventDefault(); handleCare(action); }
+  if (event.code === 'Space' && !event.target.matches?.('button, summary, a')) { event.preventDefault(); scene.triggerJump(); }
 }
 
 function registerServiceWorker() {
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=65-mobile-touch-actions')
-      .then((registration) => registration.update())
-      .catch((error) => console.warn('[Pocket Companions] Service worker registration failed:', error));
-  }
+  if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http') || LOCAL) return;
+  navigator.serviceWorker.register('sw.js').catch((error) => console.warn('[Pocket Companions] Service worker registration failed:', error));
 }
 
+if (LOCAL) window.__pocket = { store, scene, living, livingUI, wardrobe, builder, audio, games, album, openSheet, closeSheet, setWish, showMoment, toast, updateHud };
 init();

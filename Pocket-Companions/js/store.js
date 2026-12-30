@@ -2,7 +2,7 @@ import {
   APP_VERSION, STORAGE_KEY, SETTINGS_KEY, DEFAULT_SETTINGS, DECAY_PER_HOUR,
   MAX_OFFLINE_HOURS, PETS, ROOMS, COLLECTION_ITEMS
 } from './config.js';
-import { clamp, safeParse, todayKey, daysBetweenDateKeys, uid } from './utils.js';
+import { clamp, safeParse, todayKey, daysBetweenDateKeys, uid, wait } from './utils.js';
 import { PersistentRepository } from './persistence.js';
 import { migrateLivingState } from './living-systems.js';
 
@@ -12,7 +12,7 @@ const OBJECTIVE_POOL = [
   { id: 'clean-1', label: 'Give your companion a clean', type: 'clean', target: 1 },
   { id: 'garden-1', label: 'Spend time in the garden', type: 'visit-garden', target: 1 },
   { id: 'hidden-1', label: 'Find a hidden treat', type: 'play-hidden', target: 1 },
-  { id: 'happy-75', label: 'Keep happiness above 75', type: 'happiness', target: 75 },
+  { id: 'happy-90', label: 'Bring happiness to 90', type: 'happiness', target: 90 },
   { id: 'walk-1', label: 'Take a short walk', type: 'walk', target: 1 }
 ];
 
@@ -83,6 +83,8 @@ function createDailyState() {
 
 function migrateSlot(slot, slotIndex) {
   if (!slot || typeof slot !== 'object') return null;
+  // Uma cópia antiga ou editada pode citar um pet que não existe mais.
+  if (!PETS[slot.companionId]) slot = { ...slot, companionId: 'apollo' };
   const migrated = {
     ...baseSlot(slotIndex, slot.companionId || 'apollo', slot.petName || 'Companion'),
     ...slot,
@@ -146,18 +148,34 @@ export class GameStore extends EventTarget {
     };
   }
 
+  // O espelho do localStorage basta para abrir. O banco é conferido por trás, porque em
+  // alguns navegadores ele leva muitos segundos para responder na primeira visita.
   async initializePersistence() {
+    this.openedAt = this.data.updatedAt || 0;
+    this.repository.requestDurableStorage();
+    const recovery = this.recoverFromDatabase();
+    if (!this.hasSaves()) await Promise.race([recovery, wait(2500)]);
+  }
+
+  async recoverFromDatabase() {
     try {
-      await this.repository.requestDurableStorage();
       const [primary, backup, settingsRecord] = await Promise.all([
         this.repository.get('game'),
         this.repository.get('game-backup'),
         this.repository.get('settings')
       ]);
-      const candidates = [primary, backup, { value: this.data, savedAt: this.data.updatedAt || 0 }]
+      const newest = [primary, backup]
         .filter((entry) => entry?.value?.slots)
-        .sort((a, b) => (b.savedAt || b.value?.updatedAt || 0) - (a.savedAt || a.value?.updatedAt || 0));
-      if (candidates[0]) this.data = this.normalizeData(candidates[0].value);
+        .sort((x, y) => (y.savedAt || 0) - (x.savedAt || 0))[0];
+      // Só entra no lugar do espelho se for mais novo do que ele era ao abrir, e nunca
+      // por cima de um pet criado enquanto o banco respondia.
+      if (newest && (newest.savedAt || 0) > this.openedAt) {
+        const recovered = this.normalizeData(newest.value);
+        const touched = (this.data.updatedAt || 0) > this.openedAt;
+        if (touched) this.data.slots = this.data.slots.map((slot, index) => slot || recovered.slots[index]);
+        else this.data = { ...recovered, activeSlot: null };
+        this.emit('recovered');
+      }
       if (!this.hasLocalSettings && settingsRecord?.value) this.settings = { ...DEFAULT_SETTINGS, ...settingsRecord.value };
     } catch (error) {
       console.warn('[Pocket Companions] Persistent memory recovery fell back to the local mirror.', error);
@@ -165,7 +183,7 @@ export class GameStore extends EventTarget {
     this.ensureDaily();
     this.persistenceReady = true;
     this.writeLocalMirror();
-    await this.flushPersistentStorage(true);
+    this.flushPersistentStorage(true);
   }
 
   get active() {
@@ -181,14 +199,26 @@ export class GameStore extends EventTarget {
     if (companionId === 'lilith') this.data.slots[index].appearance = appearance === 'onix' ? 'onix' : 'classic';
     this.data.slots[index].living = migrateLivingState(this.data.slots[index]);
     this.data.activeSlot = index;
+    this.resume();
     this.persist();
     this.emit('slot-created');
     return this.active;
   }
 
+  // Zera o relógio das necessidades. Sem isso, o tempo pausado ou parado na tela
+  // inicial era cobrado de uma vez no primeiro tique.
+  resume() { this.lastTick = Date.now(); }
+
+  leaveSlot() {
+    if (this.active) this.persist();
+    this.data.activeSlot = null;
+    this.persist();
+  }
+
   selectSlot(index) {
     if (!this.data.slots[index]) return false;
     this.data.activeSlot = index;
+    this.resume();
     this.applyOfflineProgress();
     this.ensureDaily();
     this.persist();
@@ -373,6 +403,7 @@ export class GameStore extends EventTarget {
     if (!slot) return;
     slot.daily.objectives.forEach((objective) => {
       if (objective.type === 'happiness') {
+        if (objective.complete) return;
         objective.progress = Math.floor(slot.stats.happiness);
         objective.complete = objective.progress >= objective.target;
       }
@@ -385,8 +416,8 @@ export class GameStore extends EventTarget {
     if (!slot || slot.daily.claimed || !slot.daily.objectives.every((objective) => objective.complete)) return;
     slot.daily.claimed = true;
     if (!slot.achievements.includes('daily-rhythm')) slot.achievements.push('daily-rhythm');
-    slot.currency += 55;
-    slot.stats.experience += 35;
+    // Passa pelo mesmo caminho dos outros prêmios, senão os 35 pontos não subiam o nível.
+    this.gainProgress(35, 55);
 
     const date = todayKey();
     const streak = slot.streak;
@@ -453,7 +484,6 @@ export class GameStore extends EventTarget {
     const ownsAnyRobot = Number(slot.inventory['robot-dog'] || 0) + Number(slot.inventory['robot-cat'] || 0) > 0;
     if (singleUnlockItems.has(itemId) && (currentOwned >= 1 || ownsAnyRobot)) return false;
     const finalAmount = singleUnlockItems.has(itemId) ? 1 : amount;
-    if (slot.currency < cost) return false;
     slot.currency -= cost;
     slot.inventory[itemId] = singleUnlockItems.has(itemId) ? 1 : currentOwned + finalAmount;
     this.persist();
@@ -479,13 +509,18 @@ export class GameStore extends EventTarget {
     return JSON.stringify({ app: 'Pocket Companions', version: APP_VERSION, exportedAt: Date.now(), data: this.data, settings: this.settings }, null, 2);
   }
 
-  importData(text) {
+  validateBackup(text) {
     const parsed = safeParse(text, null);
     if (!parsed?.data?.slots || !Array.isArray(parsed.data.slots)) throw new Error('This backup is not valid.');
+    return parsed;
+  }
+
+  importData(text) {
+    const parsed = this.validateBackup(text);
     this.data = {
       version: APP_VERSION,
       slots: [0, 1, 2].map((index) => migrateSlot(parsed.data.slots[index], index)),
-      activeSlot: Number.isInteger(parsed.data.activeSlot) ? parsed.data.activeSlot : null
+      activeSlot: null
     };
     this.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
     this.ensureDaily();

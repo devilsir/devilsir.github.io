@@ -1,19 +1,18 @@
 import * as THREE from '../../vendor/three.module.js';
-import { clamp, lerp, randomBetween } from '../utils.js';
+import { clamp } from '../utils.js';
 
 export const interactionsMethods = {
   isUiInteractionTarget(target) {
     const element = target instanceof Element ? target : null;
     return Boolean(element?.closest?.([
       'input', 'select', 'textarea', 'button', 'summary', '[contenteditable="true"]',
-      'dialog', '.drawer', '.modal-card', '.wardrobe-panel', '.build-panel', '.dev-panel',
-      '.bottom-navigation', '.topbar', '.primary-actions', '.needs-panel', '.living-tab-rail',
-      '.mobile-menu-sheet', '.mobile-menu-scrim', '.photo-top-controls', '.photo-capture-control',
-      '.clean-overlay', '.sleep-overlay', '.language-switcher', '.screen'
+      'dialog', '.sheet', '.modal-card', '.wardrobe-panel', '.build-panel', '.dev-panel', '.dock', '.hud-top',
+      '.photo-bar', '.bath-bar', '.sleep-card', '.moment-card'
     ].join(', ')));
   },
 
-  renderStableFrame() {
+  async renderStableFrame() {
+    await this.warmUp();
     return new Promise((resolve) => {
       requestAnimationFrame(() => {
         this.renderer.render(this.scene, this.camera);
@@ -23,6 +22,7 @@ export const interactionsMethods = {
   },
 
   bindEvents() {
+    this.handleViewportPointerMove = this.handleViewportPointerMove.bind(this);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.canvas.parentElement || this.canvas);
     window.addEventListener('resize', this.resize);
@@ -48,25 +48,13 @@ export const interactionsMethods = {
     this.raycaster.setFromCamera(this.pointer, this.camera);
   },
 
+  // Um toque testa ~600 pontos da pelagem, não os triângulos do modelo.
   raycastPet() {
     const pet = this.currentPet;
     if (!pet) return [];
-    return this.raycaster.intersectObject(pet.model, true);
-  },
-
-  petBodyRegion(hit) {
-    const pet = this.currentPet;
-    if (!pet || !hit?.point) return 'back';
-    const point = pet.model.worldToLocal(hit.point.clone());
-    const box = new THREE.Box3().setFromObject(pet.model);
-    const localMin = pet.model.worldToLocal(box.min.clone());
-    const localMax = pet.model.worldToLocal(box.max.clone());
-    const height = Math.max(0.001, Math.abs(localMax.y - localMin.y));
-    const normalizedY = clamp((point.y - Math.min(localMin.y, localMax.y)) / height, 0, 1);
-    if (normalizedY > 0.72) return 'head';
-    if (normalizedY < 0.2) return 'paws';
-    if (Math.abs(point.x) > (pet.size.x || 1) * 0.23) return 'flank';
-    return normalizedY > 0.48 ? 'back' : 'chest';
+    if (!pet.surface) return this.raycaster.intersectObject(pet.model, true);
+    const hit = pet.surface.hit(this.raycaster.ray);
+    return hit ? [hit] : [];
   },
 
   processPetGesture(hit, dragging = false) {
@@ -74,9 +62,15 @@ export const interactionsMethods = {
     const now = performance.now();
     if (now - this.pointerState.lastPetAt < (dragging ? 160 : 70)) return;
     this.pointerState.lastPetAt = now;
-    this.spawnParticles('heart', dragging ? 2 : 5, hit.point);
     const pet = this.currentPet;
-    if (pet) pet.modelHolder.rotation.z = lerp(pet.modelHolder.rotation.z, randomBetween(-0.07, 0.07), 0.5);
+    if (pet) {
+      pet.affection = Math.min(1, (pet.affection || 0) + (dragging ? 0.3 : 0.5));
+      const right = new THREE.Vector3(Math.cos(pet.modelHolder.rotation.y), 0, -Math.sin(pet.modelHolder.rotation.y));
+      pet.affectionSide = clamp(right.dot(hit.point.clone().sub(pet.stage.position)) / Math.max(0.1, pet.size.x * 0.4), -1, 1) || 0.4;
+      if (!dragging) pet.squashVelocity = (pet.squashVelocity || 0) - 0.45;
+      pet.joyUntil = now + 1800;
+    }
+    if (!dragging || Math.random() < 0.55) this.spawnParticles('heart', dragging ? 1 : 4, hit.point.clone().add(new THREE.Vector3(0, 0.08, 0.06)));
     const duration = Math.max(0, now - (this.pointerState.startedAt || now));
     const direction = Math.abs(this.pointerState.totalDx) >= Math.abs(this.pointerState.totalDy)
       ? (this.pointerState.totalDx < 0 ? 'left' : 'right')
@@ -84,7 +78,7 @@ export const interactionsMethods = {
     this.onPetGesture?.({
       dragging,
       kind: dragging ? 'stroke' : 'tap',
-      region: this.petBodyRegion(hit),
+      region: hit.region || 'back',
       point: hit.point.clone(),
       duration,
       speed: this.pointerState.gestureSpeed || 0,
@@ -94,6 +88,12 @@ export const interactionsMethods = {
 
   handleViewportPointerMove(event) {
     if (!this.canvas || !this.buildViewportPointer) return;
+    const frame = this.canvas.getBoundingClientRect();
+    if (event.pointerType !== 'touch' || this.pointerState.down) {
+      this.gazePointer ||= { ndc: new THREE.Vector2(), at: 0 };
+      this.gazePointer.ndc.set(((event.clientX - frame.left) / frame.width) * 2 - 1, 1 - ((event.clientY - frame.top) / frame.height) * 2);
+      this.gazePointer.at = performance.now();
+    }
     if (event.pointerType === 'touch') {
       this.buildViewportPointer.inside = false;
       this.buildViewportPointer.pointerType = 'touch';
@@ -119,21 +119,6 @@ export const interactionsMethods = {
     if (event?.pointerType === 'touch' || event?.type === 'pointercancel') {
       this.handleViewportPointerLeave();
     }
-  },
-
-  processCleanHit(hit) {
-    if (this.petControlsLocked) return;
-    const now = performance.now();
-    if (now - this.pointerState.lastPetAt < 70) return;
-    this.pointerState.lastPetAt = now;
-    for (let i = 0; i < 2; i += 1) this.addBubble(hit.point);
-    this.addFoam(hit.point);
-    this.addWaterSplash(hit.point);
-    if (Math.random() > 0.62) this.spawnParticles('clean', 1, hit.point);
-    const dirtLifted = this.cleanNearbyDirt(hit.point);
-    const gain = dirtLifted > 0 ? 3.1 + dirtLifted * 0.9 : 1.8;
-    this.cleanProgress = clamp(this.cleanProgress + gain, 0, 100);
-    this.onCleanProgress?.(this.cleanProgress);
   },
 
   rotateSelection(delta) {

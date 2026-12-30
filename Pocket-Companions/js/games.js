@@ -1,8 +1,16 @@
-import * as THREE from '../vendor/three.module.js';
-globalThis.THREE = THREE;
-
 import { MINIGAMES, PETS } from './config.js';
 import { clamp, randomBetween, wait } from './utils.js';
+
+const GOALS = {
+  chase: ['Pegue o novelo aceso antes que o anel se feche. O dourado vale dois.', 'Grab the glowing yarn before its ring closes. Gold counts double.'],
+  stars: ['Apare as estrelas com a cesta e desvie das nuvens de chuva.', 'Catch stars in the basket and dodge the storm clouds.'],
+  light: ['Veja a ordem em que as lanternas acendem e repita.', 'Watch the order the lanterns light up, then repeat it.'],
+  hidden: ['Abra as caixas. Quanto mais quente, mais perto está o petisco.', 'Open the boxes. The warmer it gets, the closer the treat.'],
+  rhythm: ['Toque cada nota quando ela cruzar a linha.', 'Hit each note as it crosses the line.'],
+  obstacle: ['Pule as caixas, abaixe nas fitas e pegue os petiscos.', 'Jump over crates, duck under ribbons and grab treats.'],
+  memory: ['Decore as cartas na espiada e encontre os pares.', 'Memorize the cards during the peek, then find the pairs.'],
+  maze: ['Leve seu pet até o portão e recolha o orvalho no caminho.', 'Guide your pet to the gate and collect dew on the way.']
+};
 
 const shuffle = (items) => {
   const copy = [...items];
@@ -76,6 +84,8 @@ export class MinigameManager {
     this.cleanups = [];
   }
 
+  get language() { return this.store.settings.language; }
+
   getGame(id) { return MINIGAMES.find((game) => game.id === id); }
 
   async start(id) {
@@ -91,13 +101,23 @@ export class MinigameManager {
     intro.className = 'game-intro';
     intro.innerHTML = `
       ${avatarUrl ? `<img class="game-intro-avatar" src="${avatarUrl}" alt="" draggable="false">` : ''}
-      <span class="game-intro-kicker">${game.type || 'Quick activity'}</span>
-      <strong>${game.name}</strong>
-      <span>${game.description}</span>
-      <small>${game.controls || 'Mouse, keyboard, or touch'}</small>
+      <p>${GOALS[id]?.[this.language === 'en' ? 1 : 0] || game.description}</p>
+      <small>${game.controls || ''}</small>
     `;
+    const begin = document.createElement('button');
+    begin.type = 'button';
+    begin.className = 'button button-large';
+    begin.textContent = this.language === 'en' ? 'Start' : 'Começar';
+    intro.append(begin);
     this.root.append(intro);
-    await wait(this.store.settings.reducedMotion ? 180 : 620);
+    begin.focus({ preventScroll: true });
+    const token = this.active;
+    const started = await new Promise((resolve) => {
+      begin.addEventListener('click', () => resolve(true), { once: true });
+      this.register(() => resolve(false));
+    });
+    if (!started || this.active !== token) return;
+    this.cleanups.length = 0;
     intro.remove();
     if (!this.active || this.active.id !== id) return;
     const handler = this[`run_${id}`]?.bind(this);

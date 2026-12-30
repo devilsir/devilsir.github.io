@@ -8,6 +8,7 @@ export class AnimationController {
     this.currentName = null;
     this.currentAction = null;
     this.sequenceToken = 0;
+    this.pending = new Set();
     this.onSound = onSound;
 
     clips.forEach((clip) => {
@@ -26,65 +27,84 @@ export class AnimationController {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  // Uma sequência nova encerra quem ainda esperava a anterior terminar. Sem isso,
+  // a promessa ficava pendurada para sempre e o ouvinte nunca saía do mixer.
+  nextToken() {
+    this.sequenceToken += 1;
+    for (const settle of [...this.pending]) settle(false);
+    return this.sequenceToken;
+  }
+
   play(name, { fade = 0.28, loop = true, timeScale = 1, force = false } = {}) {
     const next = this.actions.get(name);
     if (!next) return null;
+    const same = this.currentAction === next;
     if (!force && this.currentName === name && next.isRunning()) return next;
 
-    this.sequenceToken += 1;
+    this.nextToken();
     next.enabled = true;
     next.setEffectiveTimeScale(timeScale);
+    // Pedir de novo o clipe que já está em laço não pode reiniciá-lo: com peso zero
+    // o modelo voltava à pose de repouso por um instante e o pet "piscava".
+    if (same && loop && next.isRunning() && next.loop === THREE.LoopRepeat) {
+      next.paused = false;
+      next.setEffectiveWeight(1);
+      return next;
+    }
     next.setEffectiveWeight(1);
     next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
     next.clampWhenFinished = !loop;
     next.reset();
     next.play();
-
-    if (this.currentAction && this.currentAction !== next) {
-      this.currentAction.crossFadeTo(next, fade, false);
-    } else {
-      next.fadeIn(fade);
-    }
+    if (this.currentAction && !same) this.currentAction.crossFadeTo(next, fade, false);
 
     this.currentAction = next;
     this.currentName = name;
     return next;
   }
 
+  setRate(rate) {
+    if (this.currentAction) this.currentAction.setEffectiveTimeScale(rate);
+  }
+
+  waitFinish(action, token) {
+    return new Promise((resolve) => {
+      const settle = (finished) => {
+        this.mixer.removeEventListener('finished', handler);
+        this.pending.delete(settle);
+        resolve(finished && token === this.sequenceToken);
+      };
+      const handler = (event) => { if (event.action === action) settle(true); };
+      this.mixer.addEventListener('finished', handler);
+      this.pending.add(settle);
+    });
+  }
+
   async playOnce(name, options = {}) {
     const action = this.play(name, { ...options, loop: false, force: true });
-    if (!action) return;
-    const token = this.sequenceToken;
-    await new Promise((resolve) => {
-      const handler = (event) => {
-        if (event.action !== action) return;
-        this.mixer.removeEventListener('finished', handler);
-        resolve();
-      };
-      this.mixer.addEventListener('finished', handler);
-    });
-    return token === this.sequenceToken;
+    if (!action) return false;
+    return this.waitFinish(action, this.sequenceToken);
   }
 
   async jumpSequence({ fullClip = false } = {}) {
-    const token = ++this.sequenceToken;
+    const token = this.nextToken();
     this.onSound('jump');
-    // Some models already include takeoff, flight and landing in one clip.
-    if (!fullClip && this.has('jump_start')) await this.playOnceInternal('jump_start', token, 0.12);
-    if (token !== this.sequenceToken) return;
-    if (this.has('jump')) await this.playOnceInternal('jump', token, 0.12, fullClip ? 1 : 1.25);
-    if (token !== this.sequenceToken) return;
-    if (!fullClip && this.has('jump_fall')) await this.playOnceInternal('jump_fall', token, 0.1, 1.35);
-    if (token !== this.sequenceToken) return;
-    if (!fullClip && this.has('jump_end')) await this.playOnceInternal('jump_end', token, 0.08, 1.15);
-    if (token !== this.sequenceToken) return;
+    // Alguns modelos já trazem impulso, voo e pouso no mesmo clipe.
+    const steps = fullClip
+      ? [['jump', 0.12, 1]]
+      : [['jump_start', 0.12, 1], ['jump', 0.12, 1.25], ['jump_fall', 0.1, 1.35], ['jump_end', 0.08, 1.15]];
+    for (const [name, fade, rate] of steps) {
+      if (!this.has(name)) continue;
+      if (!await this.playStep(name, token, fade, rate)) return false;
+    }
     this.onSound('land');
     this.play('idle', { fade: 0.22, force: true });
+    return true;
   }
 
-  playOnceInternal(name, token, fade, timeScale = 1) {
+  playStep(name, token, fade, timeScale = 1) {
     const action = this.actions.get(name);
-    if (!action) return Promise.resolve();
+    if (!action) return Promise.resolve(true);
     action.enabled = true;
     action.setEffectiveTimeScale(timeScale);
     action.setEffectiveWeight(1);
@@ -94,20 +114,13 @@ export class AnimationController {
     if (this.currentAction && this.currentAction !== action) this.currentAction.crossFadeTo(action, fade, false);
     this.currentAction = action;
     this.currentName = name;
-    return new Promise((resolve) => {
-      const handler = (event) => {
-        if (event.action !== action) return;
-        this.mixer.removeEventListener('finished', handler);
-        resolve(token === this.sequenceToken);
-      };
-      this.mixer.addEventListener('finished', handler);
-    });
+    return this.waitFinish(action, token);
   }
 
   update(delta) { this.mixer.update(delta); }
 
   stop() {
-    this.sequenceToken += 1;
+    this.nextToken();
     this.mixer.stopAllAction();
     this.currentAction = null;
     this.currentName = null;

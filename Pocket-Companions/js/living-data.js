@@ -560,16 +560,23 @@ export const DREAMS = {
   memory: { name: { en: 'A Remembered Place', pt: 'Um Lugar Lembrado' } }, friends: { name: { en: 'Symbolic Friends', pt: 'Amigos Simbólicos' } }
 };
 
+const RIG_ANIMATIONS = [
+  'idle', 'walk', 'run', 'sit', 'sitting_idle', 'get_up_from_sitting',
+  'lie_down', 'lying_down_idle', 'get_up_from_lying_down', 'sleep',
+  'give_paw', 'paw_attack', 'bite_attack', 'threaten', 'jump', 'jump_travel',
+  'jump_start', 'jump_fall', 'jump_end', 'tongue_out', 'eat'
+];
+
 export const ANIMATION_CAPABILITIES = {
   apollo: ['bite_attack','get_up_from_lying_down','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','walk'],
-  lilith: ['bite_attack','get_up_from_lying_down','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','tongue_out','walk'],
+  lilith: RIG_ANIMATIONS,
   pandora: ['bite_attack','get_up_from_lying_down','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','walk'],
-  pietro: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','walk'],
-  caramelo: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','threaten','walk'],
+  pietro: RIG_ANIMATIONS,
+  caramelo: RIG_ANIMATIONS,
   bolt: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','threaten','walk'],
   chica: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','threaten','walk'],
   kate: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','threaten','walk'],
-  kiara: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','threaten','walk'],
-  pacoca: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','threaten','walk'],
+  kiara: RIG_ANIMATIONS,
+  pacoca: RIG_ANIMATIONS,
   simba: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','threaten','walk']
 };

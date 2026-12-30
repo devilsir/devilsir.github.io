@@ -45,6 +45,8 @@ export default function App() {
     const [dofEnabled, setDofEnabled] = useState(() => !isTouchMobileDevice());
     const [dockCollapsed, setDockCollapsed] = useState(false);
     const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
+    // Sobe a cada recomeço pedido pela pessoa, para a fala da fase atual tocar de novo mesmo sem trocar de fase
+    const [recomecos, setRecomecos] = useState(0);
     const activeStanza = useMemo(() => getStanzaById(activeStanzaId), [activeStanzaId]);
     const poemDirectives = useMemo(() => appMode === 'poema'
         ? getPoemSceneDirectives(activeStanzaId, poemProgress, cobaltFilterOverride)
@@ -113,6 +115,7 @@ export default function App() {
         metrics.activeCue.narrationText,
         voiceEnabled,
         isPlaying,
+        recomecos,
     ]);
     // Advance timeline smoothly (for Modo Livre OR Modo Poema), holding softly at boundaries until narration completes
     useEffect(() => {
@@ -201,6 +204,7 @@ export default function App() {
     const handleSelectStage = useCallback((stageId) => {
         labAudio.markUserGesture();
         labAudio.stopSpeech(true);
+        setRecomecos((n) => n + 1);
         if (appMode === 'poema') {
             const mappedStanzaId = STAGE_TO_STANZA_ID[stageId] ?? 'estrofe-1';
             setActiveStanzaId(mappedStanzaId);
@@ -226,6 +230,7 @@ export default function App() {
     const handleSelectStanza = useCallback((stanzaId, initialProgress = 0.02) => {
         labAudio.markUserGesture();
         labAudio.stopSpeech(true);
+        setRecomecos((n) => n + 1);
         const target = getStanzaById(stanzaId);
         setActiveStanzaId(target.id);
         setPoemProgress(initialProgress);
@@ -303,7 +308,6 @@ export default function App() {
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [handleNext, handlePrev, handleTogglePlay]);
     const handleScrubProgress = useCallback((val) => {
-        labAudio.stopSpeech(true);
         setCobaltFilterOverride(null);
         if (appMode === 'poema') {
             setPoemProgress(val);
@@ -333,6 +337,7 @@ export default function App() {
     }, [appMode, activeStage.groupNumber]);
     const handleResetCurrent = useCallback(() => {
         labAudio.stopSpeech(true);
+        setRecomecos((n) => n + 1);
         setCobaltFilterOverride(null);
         setSelectedFlameElement('auto');
         if (appMode === 'poema') {

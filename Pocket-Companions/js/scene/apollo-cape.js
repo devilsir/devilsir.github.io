@@ -3,12 +3,40 @@ import * as T from '../../vendor/three.module.js';
 
 const across=14, along=15;
 
+// Posição de cada vértice já com o esqueleto aplicado, calculada uma vez só. O raio comum
+// refazia essa conta para cada um dos 27 mil triângulos, 480 vezes: eram 12 s de tela parada.
+function posedTriangles(mesh){
+  const {position,index}=mesh.geometry.attributes.position?{position:mesh.geometry.attributes.position,index:mesh.geometry.index}:{};
+  const world=new Float32Array(position.count*3),v=new T.Vector3();
+  for(let i=0;i<position.count;i++){mesh.getVertexPosition(i,v);mesh.localToWorld(v);v.toArray(world,i*3);}
+  const count=index?index.count:position.count,list=new Uint32Array(count);
+  for(let i=0;i<count;i++)list[i]=index?index.getX(i):i;
+  return {mesh,world,list,cull:mesh.material.side===T.FrontSide};
+}
+
+function nearestTriangle(sets,o,d,near,far){
+  let best=null,limit=far;
+  for(const {mesh,world:p,list,cull} of sets)for(let i=0;i<list.length;i+=3){
+    const a=list[i]*3,b=list[i+1]*3,c=list[i+2]*3;
+    const e1x=p[b]-p[a],e1y=p[b+1]-p[a+1],e1z=p[b+2]-p[a+2],e2x=p[c]-p[a],e2y=p[c+1]-p[a+1],e2z=p[c+2]-p[a+2];
+    const px=d.y*e2z-d.z*e2y,py=d.z*e2x-d.x*e2z,pz=d.x*e2y-d.y*e2x,det=e1x*px+e1y*py+e1z*pz;
+    if(cull?det<1e-12:Math.abs(det)<1e-12)continue;
+    const inv=1/det,tx=o.x-p[a],ty=o.y-p[a+1],tz=o.z-p[a+2],u=(tx*px+ty*py+tz*pz)*inv;
+    if(u<0||u>1)continue;
+    const qx=ty*e1z-tz*e1y,qy=tz*e1x-tx*e1z,qz=tx*e1y-ty*e1x,w=(d.x*qx+d.y*qy+d.z*qz)*inv;
+    if(w<0||u+w>1)continue;
+    const t=(e2x*qx+e2y*qy+e2z*qz)*inv;
+    if(t>near&&t<limit){limit=t;best={mesh,ia:list[i],ib:list[i+1],ic:list[i+2],point:new T.Vector3(o.x+d.x*t,o.y+d.y*t,o.z+d.z*t)};}
+  }
+  return best;
+}
+
 // Measure the neutral body's outer surface, keeping triangle references rather than a rigid shell.
 export function sampleApolloCape(model, holder, kind = "cape") {
   const meshes=[];
-  model.traverse(o=>{if(o.isSkinnedMesh){o.computeBoundingBox();o.computeBoundingSphere();meshes.push(o);}});
+  model.traverse(o=>{if(o.isSkinnedMesh)meshes.push(posedTriangles(o));});
   if(!meshes.length)return null;
-  const ray=new T.Raycaster(), direction=new T.Vector3(), origin=new T.Vector3(), center=new T.Vector3();
+  const direction=new T.Vector3(), origin=new T.Vector3(), center=new T.Vector3();
   const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),weights=new T.Vector3();
   const samples=[];
   for(let j=0;j<=along;j++)for(let i=0;i<=across;i++){
@@ -27,16 +55,14 @@ export function sampleApolloCape(model, holder, kind = "cape") {
     origin.copy(center).addScaledVector(direction,.65);
     holder.localToWorld(origin);
     direction.transformDirection(holder.matrixWorld).negate();
-    ray.set(origin,direction);ray.far=.75;
-    const hit=ray.intersectObjects(meshes,false).find(h=>h.face && h.distance>.25);
+    const hit=nearestTriangle(meshes,origin,direction,.25,.75);
     if(!hit){samples.push(null);continue;}
-    const mesh=hit.object,{a:ia,b:ib,c:ic}=hit.face;
+    const {mesh,ia,ib,ic}=hit;
     mesh.getVertexPosition(ia,a);mesh.getVertexPosition(ib,b);mesh.getVertexPosition(ic,c);
     T.Triangle.getBarycoord(mesh.worldToLocal(hit.point.clone()),a,b,c,weights);
     const normal=b.sub(a).cross(c.sub(a)).normalize().transformDirection(mesh.matrixWorld);
     samples.push({mesh,ia,ib,ic,weights:weights.clone(),flip:normal.dot(direction)>0?-1:1,u,v});
   }
-  meshes.forEach(m=>{m.boundingBox=null;m.boundingSphere=null});
   // A few mesh holes can be bridged from adjacent surface samples.
   if(samples.filter(Boolean).length<samples.length*.9)return null;
   for(let i=0;i<samples.length;i++)if(!samples[i]){

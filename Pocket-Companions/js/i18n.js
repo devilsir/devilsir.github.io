@@ -1,4 +1,5 @@
 const EXACT_PT = {
+  "Bring happiness to 90": "Deixe a alegria em 90",
   "Paçoca's appearance": "Aparência da Paçoca",
   "Lilith's appearance": "Aparência da Lilith",
   "Classic": "Clássica",

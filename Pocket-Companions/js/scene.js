@@ -12,7 +12,11 @@ import { sampleApolloCape } from './scene/apollo-cape.js';
 import { mediaMethods } from './scene/media.js';
 import { activitiesMethods } from './scene/activities.js';
 import { buildingMethods } from './scene/building.js';
-import { physicalProfile } from './simulation/species-behaviors.js';
+import { atmosphereMethods, addFurRim } from './scene/atmosphere.js';
+import { bathMethods } from './scene/bath.js';
+import { livelinessMethods, findRig } from './scene/liveliness.js';
+import { buildPetSurface } from './scene/pet-surface.js';
+import { physicalProfile, speciesForPet } from './simulation/species-behaviors.js';
 import { clamp, lerp, randomBetween } from './utils.js';
 
 function neutralizeHorizontalRootMotion(clip) {
@@ -44,20 +48,6 @@ function stripExtremeScaleTracks(clip) {
   });
   return cloned;
 }
-
-function findExpressionBones(model) {
-  const bones = [];
-  model.traverse((child) => { if (child.isBone) bones.push(child); });
-  const ranked = (pattern) => bones.filter((bone) => pattern.test(bone.name)).sort((a, b) => a.name.length - b.name.length);
-  return {
-    head: ranked(/(^|[_ .-])(head|skull)(\d*|[_ .-]|$)/i)[0] || null,
-    ears: ranked(/ear/i).filter((bone) => !/end|tip/i.test(bone.name)).slice(0, 2),
-    tail: ranked(/tail/i).filter((bone) => !/end|tip/i.test(bone.name))[0] || null,
-    delta: new THREE.Quaternion(),
-    euler: new THREE.Euler()
-  };
-}
-
 
 function normalizeActionName(name = '') {
   return String(name).trim().toLowerCase();
@@ -152,11 +142,10 @@ export class CompanionScene extends EventTarget {
     this.pinchDistance = null;
     this.cleanMode = false;
     this.cleanProgress = 0;
-    this.bubbles = [];
-    this.foamMarks = [];
-    this.dirtMarks = [];
-    this.waterDrops = [];
-    this.particles = [];
+    this.cleanPhase = null;
+    this.gazePointer = null;
+    this.moveSpeed = 0;
+    this.occlusionClock = 0;
     this.roomId = 'living';
     this.obstacles = [];
     this.dayPhase = 'day';
@@ -191,8 +180,6 @@ export class CompanionScene extends EventTarget {
     this.secondaryAction = null;
     this.secondaryHoldUntil = 0;
     this.secondaryReturnPoint = null;
-    this.weatherGroup = new THREE.Group();
-    this.weatherParticles = [];
     this.worldState = { weather: 'clear', season: 'spring' };
     this.decorationRecords = [];
     this.decorationGroup = null;
@@ -224,7 +211,6 @@ export class CompanionScene extends EventTarget {
     this.activityState = null;
     this.contextualFocus = null;
     this.contextualFollow = false;
-    this.persistentDirtMarks = [];
     this.decorationPreview = null;
     this.travelLocation = null;
     this.roomUpgradeLevels = {};
@@ -253,12 +239,10 @@ export class CompanionScene extends EventTarget {
   async init() {
     const settings = this.settingsProvider();
     const lowPerf = Boolean(settings.lowPerformanceMode);
-    const coarseMobile = this.isCoarsePointer() || this.isMobile();
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: !lowPerf,
       alpha: true,
-      preserveDrawingBuffer: !(coarseMobile || lowPerf),
       powerPreference: lowPerf ? 'default' : 'high-performance'
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -277,12 +261,12 @@ export class CompanionScene extends EventTarget {
 
     this.scene.add(this.environment);
     this.scene.add(this.petStage);
-    this.scene.add(this.weatherGroup);
     this.scene.add(this.ambientPopulationGroup);
     this.scene.add(this.wildlifeGroup);
     this.scene.add(this.robotCompanionGroup);
     this.createLights();
     this.createSelectionLamp();
+    this.createSpriteFields();
     this.buildEnvironment('living');
     this.accessoryGizmo = new AccessoryTransformGizmo({
       scene: this.scene,
@@ -309,31 +293,27 @@ export class CompanionScene extends EventTarget {
     this.buildGizmo.setUniformScale(true);
     this.bindEvents();
     this.resize();
+    // O primeiro quadro só sai depois de warmUp(): desenhar antes obrigaria a placa a
+    // compilar os shaders em fila, com a página parada.
+    this.holdFrames = true;
     this.running = true;
     this.animate();
   }
 
-  async preloadAll(progressCallback = () => {}) {
-    const entries = Object.values(PETS);
-    let completed = 0;
-    let cursor = 0;
-    const workers = Array.from({ length: Math.min(3, entries.length) }, async () => {
-      while (cursor < entries.length) {
-        const pet = entries[cursor];
-        cursor += 1;
-        try {
-          const response = await fetch(pet.model, { cache: 'force-cache' });
-          if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-          await response.arrayBuffer();
-        } catch (error) {
-          console.warn(`[Pocket Companions] Could not warm the cache for ${pet.model}.`, error);
-        }
-        completed += 1;
-        progressCallback((completed / entries.length) * 100);
+  // Compila em paralelo o que a cena atual precisa, sem segurar a página.
+  async warmUp() {
+    const turn = this.warmTurn = (this.warmTurn || 0) + 1;
+    this.holdFrames = true;
+    try {
+      await this.renderer.compileAsync(this.scene, this.camera);
+    } catch (error) {
+      console.warn('[Pocket Companions] Shader warm-up skipped:', error);
+    } finally {
+      if (turn === this.warmTurn) {
+        this.clock.getDelta();
+        this.holdFrames = false;
       }
-    });
-    await Promise.all(workers);
-    progressCallback(100);
+    }
   }
 
   loadModel(url, progressCallback = () => {}) {
@@ -349,6 +329,7 @@ export class CompanionScene extends EventTarget {
 
   preparePet(id, gltf) {
     const model = gltf.scene;
+    const motionProfile = gltf.asset?.extras?.pocketCompanions;
     const normalizedAnimations = gltf.animations.map((clip) => {
       const normalizedName = clip.name.split('|').pop().trim();
       const normalizedClip = neutralizeHorizontalRootMotion(clip);
@@ -363,6 +344,9 @@ export class CompanionScene extends EventTarget {
         child.castShadow = true;
         child.receiveShadow = true;
         child.frustumCulled = child.isSkinnedMesh ? false : true;
+        for (const material of [].concat(child.material || [])) {
+          if (!material.name.endsWith('_Expression')) addFurRim(material);
+        }
         // Keep black fur readable in the warm light of the room.
         if (id === 'lilith' && /Fur_Mat|veludo preto|Crânio e face|Pelagem/.test(child.material?.name)) {
           child.material.color.multiplyScalar(1.55);
@@ -385,7 +369,7 @@ export class CompanionScene extends EventTarget {
 
     const box = new THREE.Box3().setFromObject(model);
     const center = box.getCenter(new THREE.Vector3());
-    model.position.x -= center.x;
+    if (!motionProfile) model.position.x -= center.x;
     model.position.z -= center.z;
     model.position.y -= box.min.y;
     model.updateMatrixWorld(true);
@@ -396,7 +380,8 @@ export class CompanionScene extends EventTarget {
     stage.position.set(0, 0, 0);
 
     // Use the same neutral orientation when dressing Apollo during any animation.
-    let accessoryRestOrientation, capeSurface, bandanaSurface;
+    let accessoryRestOrientation;
+    const tailoring = {};
     const referenceIdle = id === 'apollo' && normalizedAnimations.find((clip) => clip.name === 'idle');
     if (referenceIdle) {
       const fitMixer = new THREE.AnimationMixer(model);
@@ -408,18 +393,58 @@ export class CompanionScene extends EventTarget {
         const bone = this.findAttachmentBone({ model }, anchor);
         return bone ? [[anchor, inverseHolder.clone().multiply(bone.getWorldQuaternion(new THREE.Quaternion()))]] : [];
       }));
-      capeSurface = sampleApolloCape(model, modelHolder);
-      bandanaSurface = sampleApolloCape(model, modelHolder, "bandana");
       fitMixer.stopAllAction();
       stage.updateMatrixWorld(true);
+      // O molde da capa e da bandana só é tirado quando alguém as veste.
+      const measure = (kind) => {
+        const poser = new THREE.AnimationMixer(model);
+        poser.clipAction(referenceIdle).play();
+        poser.update(0.18);
+        stage.updateMatrixWorld(true);
+        const surface = sampleApolloCape(model, modelHolder, kind);
+        poser.stopAllAction();
+        poser.uncacheRoot(model);
+        stage.updateMatrixWorld(true);
+        return surface;
+      };
+      for (const [name, kind] of [['capeSurface', 'cape'], ['bandanaSurface', 'bandana']]) {
+        let surface;
+        Object.defineProperty(tailoring, name, { enumerable: true, get: () => (surface === undefined ? surface = measure(kind) : surface) });
+      }
+    }
+    if (motionProfile?.drapes) {
+      let coat;
+      model.traverse((mesh) => {
+        if (mesh.isSkinnedMesh && mesh.material.map) coat = mesh;
+      });
+      if (coat) {
+        const indices = coat.geometry.index;
+        for (const kind of ['cape', 'bandana']) {
+          const samples = motionProfile.drapes[kind];
+          if (!samples) continue;
+          tailoring[`${kind}Surface`] = samples.map(([triangle, b, c], i) => ({
+            mesh: coat,
+            ia: indices.getX(triangle * 3),
+            ib: indices.getX(triangle * 3 + 1),
+            ic: indices.getX(triangle * 3 + 2),
+            weights: new THREE.Vector3(1 - b - c, b, c),
+            flip: 1,
+            u: (i % 15) / 7 - 1,
+            v: Math.floor(i / 15) / 15
+          }));
+        }
+      }
+      accessoryRestOrientation = { head: new THREE.Quaternion(), neck: new THREE.Quaternion(), back: new THREE.Quaternion() };
     }
     const controller = new AnimationController(model, normalizedAnimations, (sound) => this.soundPlayer(sound));
     controller.play('idle', { fade: 0.01, force: true });
 
     const finalBox = new THREE.Box3().setFromObject(model);
     const finalSize = finalBox.getSize(new THREE.Vector3());
-    return {
+    const pet = {
       id,
+      motionProfile,
+      species: speciesForPet(id),
       stage,
       modelHolder,
       model,
@@ -428,15 +453,25 @@ export class CompanionScene extends EventTarget {
       baseModelPosition,
       baseModelRotation,
       accessoryRestOrientation,
-      capeSurface,
-      bandanaSurface,
       floorOffset: 0,
       navigationRadius: profile.radius,
       physicalSize: profile.size,
-      expressionBones: findExpressionBones(model),
+      rig: findRig(model),
+      surface: buildPetSurface(stage, model, finalSize.y),
       displayYaw: 0,
       loaded: true
     };
+    Object.defineProperties(pet, Object.getOwnPropertyDescriptors(tailoring));
+    this.createPetShadow(pet);
+    return pet;
+  }
+
+  // Adianta o download de um pet vizinho no carrossel; o cache do navegador guarda.
+  prefetchPet(id) {
+    const url = PETS[id]?.model;
+    if (!url || this.pets.has(id) || (this.prefetched ??= new Set()).has(id) || navigator.connection?.saveData) return;
+    this.prefetched.add(id);
+    fetch(url, { priority: 'low' }).then((response) => response.ok && response.arrayBuffer()).catch(() => this.prefetched.delete(id));
   }
 
 
@@ -540,18 +575,20 @@ export class CompanionScene extends EventTarget {
     this.clearOutdoorPopulation();
     if (this.robotCompanionGroup) this.robotCompanionGroup.visible = false;
     const bounds = this.getWalkBounds(0.9);
-    if (outdoors) {
-      const ambientIds = Object.keys(PETS).filter((id) => id !== petId).slice(0, 3);
-    for (let i = 0; i < Math.min(3, ambientIds.length); i += 1) {
+    const settings = this.settingsProvider();
+    if (outdoors && !settings.lowPerformanceMode) {
+      // Visitas no jardim e no parque: só os modelos leves, e com a cor que eles têm.
+      const ambientIds = ['pandora', 'apollo', 'bolt', 'simba'].filter((id) => id !== petId && id !== this.secondaryPetId).slice(0, this.isMobile() ? 1 : 2);
+    for (let i = 0; i < ambientIds.length; i += 1) {
       const id = ambientIds[i];
       const profile = physicalProfile(id);
-      const record = await this.loadLooseRecordSafe(PETS[id].model, { targetHeight: Math.max(0.9, profile.targetHeight * (0.9 + i * 0.03)), hueShift: 0.08 * (i + 1), saturationBoost: 0.08, brightnessBoost: 0.03 });
+      const record = await this.loadLooseRecordSafe(PETS[id].model, { targetHeight: profile.targetHeight });
       if (!record) continue;
       if (token !== this.worldPopulationToken) { record.controller?.dispose?.(); this.disposeObject(record.stage); return; }
       record.kind = 'ambient-pet';
       record.wanderSpeed = 0.42 + i * 0.04;
-      record.target = new THREE.Vector3(randomBetween(bounds.minX, bounds.maxX), 0, randomBetween(bounds.minZ, bounds.maxZ));
-      record.stage.position.copy(record.target.clone().add(new THREE.Vector3(randomBetween(-0.6, 0.6), 0, randomBetween(-0.6, 0.6))));
+      record.radius = profile.radius;
+      record.stage.position.copy(this.findSafeEntityPosition(new THREE.Vector3(randomBetween(bounds.minX, bounds.maxX), 0, randomBetween(bounds.minZ, bounds.maxZ)), profile.radius, record));
       this.ambientPopulation.push(record);
       this.ambientPopulationGroup.add(record.stage);
     }
@@ -617,12 +654,29 @@ export class CompanionScene extends EventTarget {
   }
 
   updateAmbientOutdoorLife(delta, time) {
+    if (!this.ambientPopulation.length && !this.wildlifePopulation.length && !this.robotCompanions.length) return;
     const bounds = this.getWalkBounds(0.9);
     const updateWalker = (entry, speedMultiplier = 1) => {
       if (!entry?.stage) return;
       entry.controller?.update?.(delta);
+      if (entry.restUntil > time) return;
       if (!entry.target || entry.stage.position.distanceTo(entry.target) < 0.25) {
-        entry.target = new THREE.Vector3(randomBetween(bounds.minX, bounds.maxX), 0, randomBetween(bounds.minZ, bounds.maxZ));
+        const arrived = Boolean(entry.target);
+        entry.target = null;
+        for (let attempt = 0; attempt < 10 && !entry.target; attempt += 1) {
+          const candidate = new THREE.Vector3(randomBetween(bounds.minX, bounds.maxX), 0, randomBetween(bounds.minZ, bounds.maxZ));
+          if (this.hasClearPath(entry.stage.position, candidate, entry.radius || 0.3)) entry.target = candidate;
+        }
+        if (arrived || !entry.target) {
+          entry.restUntil = time + randomBetween(1400, 5200);
+          if (entry.controller && entry.idleClip) entry.controller.play(entry.idleClip, { force: true, fade: 0.25, loop: true });
+        }
+        return;
+      }
+      if (this.livingEntityCollisionAt(entry.stage.position.x, entry.stage.position.z, entry.radius || 0.3, entry, 0.05)) {
+        entry.target = null;
+        entry.stage.position.copy(this.findSafeEntityPosition(entry.stage.position, entry.radius || 0.3, entry));
+        return;
       }
       const dir = entry.target.clone().sub(entry.stage.position);
       const dist = Math.hypot(dir.x, dir.z);
@@ -631,7 +685,7 @@ export class CompanionScene extends EventTarget {
         const step = Math.min(dist, (entry.wanderSpeed || 0.45) * speedMultiplier * delta);
         entry.stage.position.x += dir.x * step;
         entry.stage.position.z += dir.z * step;
-        entry.modelHolder.rotation.y = Math.atan2(dir.x, dir.z);
+        entry.modelHolder.rotation.y = dampAngle(entry.modelHolder.rotation.y, Math.atan2(dir.x, dir.z), 6, delta);
         if (entry.controller && entry.moveClip && entry.controller.currentName !== entry.moveClip) entry.controller.play(entry.moveClip, { force: true, fade: 0.18, loop: true });
       } else if (entry.controller && entry.idleClip) {
         if (entry.controller.currentName !== entry.idleClip) entry.controller.play(entry.idleClip, { force: true, fade: 0.18, loop: true });
@@ -710,7 +764,7 @@ export class CompanionScene extends EventTarget {
     });
   }
 
-  async setPet(id, { selection = false, appearance = this.petLooks?.[id] || 'classic', keepPose = false } = {}) {
+  async setPet(id, { selection = false, appearance = this.petLooks?.[id] || 'classic', keepPose = false, onProgress = () => {} } = {}) {
     if (!PETS[id]) throw new Error(`Unknown pet ${id}.`);
     const requestId = ++this.petLoadRequest;
     let record = this.pets.get(id);
@@ -718,7 +772,7 @@ export class CompanionScene extends EventTarget {
     const look = id === 'pacoca' && appearance === 'mel' ? 'mel' : id === 'lilith' && appearance === 'onix' ? 'onix' : 'classic';
     const previous = record;
     if (!record || (record.appearance || 'classic') !== look) {
-      const gltf = await this.loadModel(look !== 'classic' ? PETS[id].alternateModel : PETS[id].model);
+      const gltf = await this.loadModel(look !== 'classic' ? PETS[id].alternateModel : PETS[id].model, onProgress);
       record = this.preparePet(id, gltf);
       if (requestId !== this.petLoadRequest) {
         this.disposePetRecord(record);
@@ -768,6 +822,12 @@ export class CompanionScene extends EventTarget {
     }
     this.currentPetId = id;
     if (this.secondaryPetId === id) this.secondaryPetId = null;
+    record.glide = null;
+    record.turnTo = null;
+    record.modelHolder.position.set(0, 0, 0);
+    record.modelHolder.scale.setScalar(1);
+    this.coat.anchored.length = 0;
+    this.setStudioAccent(PETS[id].accent);
     record.stage.visible = true;
     record.stage.position.set(0, 0, 0);
     record.modelHolder.rotation.set(0, 0, 0);
@@ -789,10 +849,10 @@ export class CompanionScene extends EventTarget {
     const pet = this.currentPet;
     if (!pet) return;
     const height = pet.size.y || 2.3;
-    const width = pet.size.x || 1.4;
-    const distance = Math.max(4.5, height * 2.15 + width * 0.55);
+    // Cães compridos de lado enchiam a tela; o comprimento entra na conta.
+    const distance = Math.max(4.7, height * 2 + pet.size.z * 0.95);
     this.baseCamera = selection
-      ? { x: 0, y: height * 0.72, z: distance * 0.92 }
+      ? { x: 0, y: height * 0.95, z: distance * 1.12 }
       : { x: 0, y: height * 0.8, z: distance };
     this.cameraOrbitYaw = 0;
     this.cameraOrbitPitch = 0;
@@ -800,8 +860,9 @@ export class CompanionScene extends EventTarget {
   }
 
   setMode(mode) {
+    const before = this.mode;
     this.mode = mode;
-    if (this.selectionLamp) this.selectionLamp.visible = mode === 'selection';
+    if (this.studio && (before === 'selection') !== (mode === 'selection')) this.showStudio(mode === 'selection');
     if (mode !== 'clean') this.cleanMode = false;
   }
 
@@ -832,7 +893,7 @@ export class CompanionScene extends EventTarget {
     if (!this.renderer) return;
     const settings = this.settingsProvider();
     const lowPerf = Boolean(settings.lowPerformanceMode);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, settings.reducedMotion || lowPerf ? 1.05 : (this.isMobile() || this.isCoarsePointer()) ? 1.45 : 1.8));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPerf ? 1 : (this.isMobile() || this.isCoarsePointer()) ? 1.45 : 1.8));
     const shadowsEnabled = !lowPerf;
     if (this.renderer.shadowMap.enabled !== shadowsEnabled) {
       this.renderer.shadowMap.enabled = shadowsEnabled;
@@ -844,7 +905,7 @@ export class CompanionScene extends EventTarget {
   animate = () => {
     if (!this.running) return;
     this.frameId = requestAnimationFrame(this.animate);
-    if (this.paused || document.hidden) return;
+    if (this.paused || this.holdFrames || document.hidden) return;
     const delta = Math.min(this.clock.getDelta(), 0.05);
     const time = performance.now();
     this.pets.forEach((record) => {
@@ -855,8 +916,12 @@ export class CompanionScene extends EventTarget {
     this.updateSecondary(delta, time);
     this.updateWorldEffects(delta);
     this.updateAmbientOutdoorLife(delta, time);
+    if (!this.staticPetPreview) {
+      this.updateActionPose(delta);
+      this.updateLiveliness(delta, time);
+    }
+    this.updatePetShadows();
     this.updateParticles(delta);
-    if (!this.staticPetPreview) this.updateActionPose(delta);
     this.updateAccessoryBinding(delta);
     this.updateSceneNarratives?.(delta);
     if ((this.emergentVisualState || this.eventGroup) && time - (this.lastEventSpawnSafetyAt || 0) > 500) {
@@ -866,31 +931,37 @@ export class CompanionScene extends EventTarget {
       if (secondary) this.ensurePetOutsideObstacles?.(secondary, secondary.stage?.position?.clone?.());
     }
     this.updateCamera(delta);
-    this.updateFurnitureOcclusion?.(delta);
+    this.applyInset(delta);
+    // Dez vezes por segundo bastam para decidir qual móvel fica transparente.
+    this.occlusionClock += delta;
+    if (this.occlusionClock > 0.1) {
+      this.updateFurnitureOcclusion?.(Math.min(0.12, this.occlusionClock));
+      this.occlusionClock = 0;
+    }
     this.accessoryGizmo?.update();
     this.buildGizmo?.update();
     this.updateSelectionMagic(time);
+    this.onFrame?.();
     this.renderer.render(this.scene, this.camera);
   };
 
-  handleViewportPointerMove = (event) => {
-    if (!this.canvas || !this.buildViewportPointer) return;
-    if (event.pointerType === 'touch') {
-      this.buildViewportPointer.inside = false;
-      this.buildViewportPointer.pointerType = 'touch';
-      return;
-    }
-    if (this.isUiInteractionTarget?.(event.target)) {
-      this.buildViewportPointer.inside = false;
-      return;
-    }
-    const rect = this.canvas.getBoundingClientRect();
-    const inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
-    this.buildViewportPointer.x = event.clientX;
-    this.buildViewportPointer.y = event.clientY;
-    this.buildViewportPointer.pointerType = event.pointerType || 'mouse';
-    this.buildViewportPointer.inside = inside;
-  };
+  // Desloca o enquadramento (fração da tela) para o pet ficar no espaço livre do painel.
+  setInset(x = 0, y = 0, zoom = 1) {
+    this.insetGoal = { x, y, zoom };
+    this.inset ??= { x, y, zoom };
+  }
+
+  applyInset(delta) {
+    if (!this.insetGoal) return;
+    const ease = this.settingsProvider().reducedMotion ? 1 : 1 - Math.exp(-6 * delta);
+    this.inset.x = lerp(this.inset.x, this.insetGoal.x, ease);
+    this.inset.y = lerp(this.inset.y, this.insetGoal.y, ease);
+    this.camera.zoom = lerp(this.camera.zoom, this.insetGoal.zoom, ease);
+    const { width, height } = this.renderer.getSize(this.viewSize ??= new THREE.Vector2());
+    const x = Math.abs(this.inset.x) < 0.0005 ? 0 : this.inset.x;
+    const y = Math.abs(this.inset.y) < 0.0005 ? 0 : this.inset.y;
+    this.camera.setViewOffset(width, height, x * width, y * height, width, height);
+  }
 
   handleViewportPointerLeave = () => {
     if (this.buildViewportPointer) this.buildViewportPointer.inside = false;
@@ -977,7 +1048,6 @@ export class CompanionScene extends EventTarget {
   };
 
   handlePointerMove = (event) => {
-    this.handleViewportPointerMove(event);
     if (this.petControlsLocked) {
       if (this.buildGizmoDragging || !this.pointerState.down) return;
       if (event.pointerType !== 'mouse') event.preventDefault();
@@ -1051,7 +1121,15 @@ export class CompanionScene extends EventTarget {
     this.updatePointer(event);
 
     if (this.mode === 'selection' && this.currentPet) {
-      if (this.pointerState.onPet) this.currentPet.modelHolder.rotation.y += dx * 0.008;
+      this.currentPet.modelHolder.rotation.y += dx * 0.009;
+      return;
+    }
+    // No banho, arrastar fora do pet gira a banheira para alcançar o outro lado.
+    if (this.cleanMode && !this.pointerState.onPet) {
+      if (this.currentPet) {
+        this.currentPet.turnTo = null;
+        this.currentPet.modelHolder.rotation.y += dx * 0.01;
+      }
       return;
     }
 
@@ -1062,6 +1140,7 @@ export class CompanionScene extends EventTarget {
       return;
     }
 
+    if (!this.pointerState.onPet && !this.cleanMode) return;
     const hits = this.raycastPet();
     if (hits.length && this.cleanMode) this.processCleanHit(hits[0]);
     else if (hits.length && this.pointerState.onPet && performance.now() - this.pointerState.lastPetAt > 180) this.processPetGesture(hits[0], true);
@@ -1215,5 +1294,8 @@ Object.assign(
   accessoriesMethods,
   mediaMethods,
   activitiesMethods,
-  buildingMethods
+  buildingMethods,
+  atmosphereMethods,
+  bathMethods,
+  livelinessMethods
 );

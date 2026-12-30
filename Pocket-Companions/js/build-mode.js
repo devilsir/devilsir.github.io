@@ -55,7 +55,6 @@ export class BuildModeController {
   }
 
   bind() {
-    document.querySelector('#build-button')?.addEventListener('click', () => this.open());
     document.querySelector('#build-close')?.addEventListener('click', () => this.close());
     document.querySelectorAll('[data-build-tab]').forEach((button) => button.addEventListener('click', () => this.setTab(button.dataset.buildTab)));
     document.querySelectorAll('[data-build-gizmo]').forEach((button) => {
@@ -169,7 +168,7 @@ export class BuildModeController {
   refresh() {
     const roomData = ROOM_UPGRADES[this.room];
     if (this.roomName) this.roomName.textContent = localized(roomData?.name, this.language) || this.room;
-    if (this.wallet) this.wallet.textContent = `${this.store.active?.currency || 0} moedas`;
+    if (this.wallet) this.wallet.textContent = `${this.store.active?.currency || 0} ${this.language === 'en' ? 'coins' : 'moedas'}`;
     this.renderUpgrade();
     this.renderShop();
     this.renderInventory();
@@ -183,11 +182,11 @@ export class BuildModeController {
     const cost = data?.costs?.[level] || 0;
     const scale = Math.round((data?.scales?.[level] || 1) * 100);
     if (this.upgradeCopy) this.upgradeCopy.textContent = max
-      ? `Nível ${level}/3 · ${scale}% do tamanho-base · expansão máxima.`
-      : `Nível ${level}/3 · ${scale}% do tamanho-base. Próxima expansão: ${cost} moedas.`;
+      ? (this.language === 'en' ? 'Already at full size.' : 'Já está no tamanho máximo.')
+      : (this.language === 'en' ? `Now at ${scale}% of the original size.` : `Hoje com ${scale}% do tamanho original.`);
     if (this.upgradeButton) {
       this.upgradeButton.disabled = max || (this.store.active?.currency || 0) < cost;
-      this.upgradeButton.textContent = max ? 'Máximo' : `Expandir · ${cost}`;
+      this.upgradeButton.textContent = max ? '✓' : `${cost} ${this.language === 'en' ? 'coins' : 'moedas'}`;
     }
   }
 
@@ -198,17 +197,21 @@ export class BuildModeController {
       const owned = this.living.state.furnitureInventory[id] || 0;
       const card = document.createElement('article');
       card.className = 'build-furniture-card';
-      card.innerHTML = `<strong>${localized(item.name, this.language)}</strong><small>${item.size[0].toFixed(1)} × ${item.size[1].toFixed(1)} · +${item.comfort} conforto</small><div class="build-furniture-meta"><span>${item.cost} moedas</span><span>${owned} guardado${owned === 1 ? '' : 's'}</span></div>`;
+      card.innerHTML = `<strong>${localized(item.name, this.language)}</strong><small>${this.language === 'en' ? `${item.cost} coins${owned ? ` · ${owned} stored` : ''}` : `${item.cost} moedas${owned ? ` · ${owned} guardado${owned === 1 ? '' : 's'}` : ''}`}</small>`;
       const buy = document.createElement('button');
       buy.type = 'button';
       buy.className = 'button button-primary';
-      buy.textContent = 'Comprar';
+      buy.textContent = this.language === 'en' ? 'Buy' : 'Comprar';
       buy.disabled = (this.store.active?.currency || 0) < item.cost;
       buy.addEventListener('click', () => {
-        if (!this.living.buyFurniture(id)) return this.toast('Moedas insuficientes.');
-        this.toast(`${localized(item.name, this.language)} foi para o inventário de construção.`);
-        this.refresh();
+        if (!this.living.buyFurniture(id)) return this.toast(this.language === 'en' ? 'Not enough coins.' : 'Faltam moedas.');
         this.refreshMain?.();
+        // Comprou, já aparece no cômodo; só vai para os guardados quando não cabe.
+        const placed = this.living.placeOwnedFurniture(id);
+        this.refresh();
+        if (!placed.ok) return this.toast(this.language === 'en' ? 'No free spot here, so it went to storage.' : 'Não coube aqui, então ficou guardado.');
+        this.setTab('place');
+        this.selectPlaced(placed.record.id);
       });
       card.append(buy);
       this.shopGrid.append(card);
@@ -222,7 +225,7 @@ export class BuildModeController {
     if (!entries.length) {
       const empty = document.createElement('p');
       empty.className = 'build-empty';
-      empty.textContent = 'Nenhum móvel compatível está guardado. Compre na aba Loja da área.';
+      empty.textContent = this.language === 'en' ? 'Nothing in storage.' : 'Nada guardado.';
       this.inventoryGrid.append(empty);
       return;
     }
@@ -230,18 +233,17 @@ export class BuildModeController {
       const owned = this.living.state.furnitureInventory[id] || 0;
       const card = document.createElement('article');
       card.className = 'build-furniture-card';
-      card.innerHTML = `<strong>${localized(item.name, this.language)}</strong><small>${owned} unidade${owned === 1 ? '' : 's'} disponível${owned === 1 ? '' : 'is'}</small>`;
+      card.innerHTML = `<strong>${localized(item.name, this.language)}</strong><small>${owned}×</small>`;
       const place = document.createElement('button');
       place.type = 'button';
       place.className = 'button button-primary';
-      place.textContent = 'Posicionar';
+      place.textContent = this.language === 'en' ? 'Place' : 'Colocar';
       place.addEventListener('click', () => {
         const result = this.living.placeOwnedFurniture(id);
-        if (!result.ok) return this.toast(result.reason === 'space' ? 'Não há um espaço livre válido. Expanda o cômodo ou guarde outro móvel.' : 'Este item não está disponível.');
+        if (!result.ok) return this.toast(result.reason === 'space' ? 'Não há espaço livre. Aumente o cômodo ou guarde outro móvel.' : 'Este móvel não está disponível.');
         this.refresh();
         this.setTab('place');
         this.selectPlaced(result.record.id);
-        this.toast('Móvel posicionado. Arraste os eixos para ajustar.');
       });
       card.append(place);
       this.inventoryGrid.append(card);

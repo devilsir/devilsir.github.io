@@ -4,8 +4,8 @@
   const Q = window.Quimica, C = window.Cena, De = window.Desafios, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const LUGARES = ['preparo', 'diluir', 'titular', 'desafios'], RITMO = 20, CHAVE = 'cafe-lab:v1', D = C.D;
   const guardado = (() => { try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch (_) { return {}; } })(), menos = matchMedia('(prefers-reduced-motion: reduce)');
-  const G = { som: guardado.som !== false, mov: guardado.mov === undefined ? !menos.matches : !!guardado.mov, leve: !!guardado.leve, recorde: guardado.recorde || 0, escolheu: guardado.mov !== undefined };
-  const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify({ som: G.som, leve: G.leve, recorde: G.recorde, ...(G.escolheu ? { mov: G.mov } : {}) })); } catch (_) { /* navegação privada */ } };
+  const G = { som: guardado.som !== false, mov: guardado.mov === undefined ? !menos.matches : !!guardado.mov, leve: !!guardado.leve, recorde: guardado.recorde || 0, escolheu: guardado.mov !== undefined, girou: !!guardado.girou };
+  const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify({ som: G.som, leve: G.leve, recorde: G.recorde, girou: G.girou, ...(G.escolheu ? { mov: G.mov } : {}) })); } catch (_) { /* navegação privada */ } };
 
   /* ---------- Números em português ---------- */
   const f = (v, c = 0) => v.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: c }), fx = (v, c) => v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
@@ -78,7 +78,6 @@
   const escolher = i => { if (S.quem === i) return; S.quem = i; Som.toque(); if (S.ajuste) { pintarAjuste(); } mudou(); };
   $$('[data-quem]').forEach(b => { b.onclick = () => escolher(Number(b.dataset.quem)); });
   $$('[data-soluto]').forEach(b => { b.onclick = () => { S.soluto = b.dataset.soluto; mudou(); }; });
-  $('#cena').addEventListener('click', e => { if (S.lugar === 'preparo' && S.comparar) escolher(e.clientX > (C.projetar(0, 1, 0).x) ? 1 : 0); });
 
   const dado = l => S.soluto === 'cafeina' ? { n: f(l.cafeina.C * 1000), un: 'mg/L', m: fx(l.cafeina.g * 1000, l.cafeina.g < 0.01 ? 1 : 0) + ' mg', de: 'de cafeína', mol: l.cafeina.M } : { n: f(l.sacarose.C, l.sacarose.C < 100 ? 1 : 0), un: 'g/L', m: f(l.sacarose.g, 1) + ' g', de: 'de açúcar dissolvido', mol: l.sacarose.M };
   const fracao = (d, l) => `<div class="fracao"><div><p>${d.m} <small>${d.de}</small></p><p>${fx(l.L, 3)} L <small>de bebida</small></p></div></div>`;
@@ -206,12 +205,30 @@
   /* ---------- Navegação ---------- */
   function ir(l) {
     if (l === S.lugar && S.visitou[l]) return; const antes = S.lugar, nova = !S.visitou[l]; S.lugar = l; S.visitou[l] = true; fechar(); if (antes === 'titular') S.tit.aberta = false; document.body.dataset.lugar = l; $$('[data-de]').forEach(e => { e.hidden = e.dataset.de !== l; });
-    $$('[data-ir]').forEach(b => { if (b.dataset.ir === l) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); D.lugar = LUGARES.indexOf(l);
+    $$('[data-ir]').forEach(b => { if (b.dataset.ir === l) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); D.lugar = LUGARES.indexOf(l); C.olhar(false); pintarCamera();
     if (l === 'desafios') { if (!S.quiz) novaRodada(); else if (!S.quiz.resp || !S.tarefa) pintarQuiz(false); } mudou(); medirVao(false);
     /* Na primeira visita, o controle que faz a mágica já aparece aberto. */
     if (l === 'diluir' && nova && !S.tarefa) setTimeout(() => { if (S.lugar === 'diluir' && !S.ajuste) abrir('v2', false); }, G.mov ? 1500 : 60);
   }
   $$('[data-ir]').forEach(b => { b.onclick = () => { ir(b.dataset.ir); Som.toque(); }; });
+
+  /* ---------- Câmera: arrastar gira, roda ou pinça aproxima, setas fazem o mesmo pelo teclado ---------- */
+  const tela = $('#cena'), dedos = new Map(); let andado = 0;
+  const usou = () => { if (!G.girou) { G.girou = true; salvar(); } pintarCamera(); }, deCima = () => C.alvoOrb.i > 0.8;
+  function pintarCamera() { const c = deCima(); $('#b-cima').setAttribute('aria-pressed', c); por($('#b-cima span'), c ? 'Ver de frente' : 'Ver de cima'); $('#dica-camera').hidden = G.girou || c; }
+  tela.addEventListener('pointerdown', e => { if (e.button > 0) return; if (!dedos.size) andado = 0; dedos.set(e.pointerId, [e.clientX, e.clientY]); tela.setPointerCapture(e.pointerId); });
+  tela.addEventListener('pointermove', e => {
+    const a = dedos.get(e.pointerId); if (!a || !C.pronto) return; const dx = e.clientX - a[0], dy = e.clientY - a[1];
+    if (dedos.size === 1) { andado += Math.hypot(dx, dy); if (andado < 6) { return; } a[0] = e.clientX; a[1] = e.clientY; tela.classList.add('girando'); C.girar(dx, dy); }
+    else { const o = [...dedos].find(d => d[0] !== e.pointerId)[1], antes = Math.hypot(a[0] - o[0], a[1] - o[1]); a[0] = e.clientX; a[1] = e.clientY; andado = 99; C.aproximar(antes / Math.max(20, Math.hypot(a[0] - o[0], a[1] - o[1])), (a[0] + o[0]) / 2, (a[1] + o[1]) / 2); C.deslocar(dx / 2, dy / 2); }
+    usou(); pintarCamera();
+  });
+  const soltar = e => { if (!dedos.delete(e.pointerId)) return; if (!dedos.size) tela.classList.remove('girando'); if (e.type === 'pointerup' && andado < 6 && S.lugar === 'preparo' && S.comparar) escolher(e.clientX > C.projetar(0, 1, 0).x ? 1 : 0); };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => tela.addEventListener(t, soltar));
+  tela.addEventListener('wheel', e => { if (e.ctrlKey || !C.pronto) return; e.preventDefault(); C.aproximar(Math.exp(Q.limitar(e.deltaY * (e.deltaMode ? 30 : 1), -160, 160) * 0.0016), e.clientX, e.clientY); usou(); }, { passive: false });
+  tela.addEventListener('dblclick', () => { C.olhar(false); pintarCamera(); });
+  tela.addEventListener('keydown', e => { const g = { ArrowLeft: [24, 0], ArrowRight: [-24, 0], ArrowUp: [0, 24], ArrowDown: [0, -24] }[e.key]; if (e.ctrlKey || e.altKey || e.metaKey) return; if (g) C.girar(...g); else if (e.key === '+' || e.key === '=') C.aproximar(0.88); else if (e.key === '-') C.aproximar(1 / 0.88); else if (e.key === 'Home') C.olhar(false); else return; e.preventDefault(); usou(); pintarCamera(); });
+  $('#b-cima').onclick = () => { C.olhar(!deCima()); Som.toque(); pintarCamera(); };
 
   /* ---------- Barra e painel ---------- */
   function mudou() {
@@ -237,7 +254,8 @@
       const l = Q.leitura(p), r = S.rec[i], e = D.p[i]; e.nivel = l.nivel; e.cor = Q.absorcaoCafe(l.solidos); e.acucar = p.comecou ? l.volSolto : r.acucar / 0.845; e.po = p.comecou ? l.volPo : r.cafe / Q.MOAGENS[r.moagem].granel; e.moagem = p.comecou && p.camadas.length ? p.camadas[p.camadas.length - 1].moagem : r.moagem; e.filtro = filtros.indexOf(p.comecou ? p.coador : r.coador);
       e.agua += (l.livre - e.agua) * Math.min(1, dt * 14); if (l.livre === 0 && e.agua < 0.5) e.agua = 0; e.molhado = l.molhado > 0 ? Math.max(e.molhado, l.molhado) : 0; e.jato = p.fila.length ? Math.max(0.35, p.chaleira) : 0; e.gotejo = l.po > 0 ? p.gotejo : 0; if (p.fila.length && l.po > 0 && p.chaleira < 0.05) e.jato = 0.35;
       e.mexer = p.mexer && l.L > 0 && p.acucar > 0 ? 1 : 0; if (e.mexer && l.solido <= 0.011 && !passando(p, l)) { e.parar = (e.parar || 0) + dt; if (e.parar > 1.6) { p.mexer = false; e.parar = 0; mudou(); } } else e.parar = 0;
-      const q = T => Q.limitar((T - 42) / 50, 0, 1); e.calor = p.comecou && l.po > 0 ? q(l.tFiltro) * (l.livre > 0 || p.fila.length ? 1 : 0.55) : 0; e.calorJarra = l.bebida > 15 ? q(l.T) : 0; e.espuma += ((p.fila.length ? 0.85 : 0) - e.espuma) * Math.min(1, dt * (p.fila.length ? 2.5 : 0.9)); if (!p.fila.length && e.espuma < 0.03) e.espuma = 0;
+      const q = T => Q.limitar((T - 42) / 50, 0, 1); e.calor = p.comecou && l.po > 0 ? q(l.tFiltro) * (l.livre > 0 || p.fila.length ? 1 : 0.55) : 0; e.calorJarra = l.bebida > 15 ? q(l.T) : 0; /* A espuma vem do gás preso no pó: quase nada no grão inteiro, pouca em água fria. */
+      const gas = [0, 0.62, 0.85, 0.95][e.moagem] * Q.limitar((r.temp + 12) / 100, 0.35, 1); e.espuma += ((p.fila.length ? gas : 0) - e.espuma) * Math.min(1, dt * (p.fila.length ? 2.5 : 0.9)); if (!p.fila.length && e.espuma < 0.03) e.espuma = 0;
       if (e.jato && C.anim.chal[i] > 0.8) { jato = Math.max(jato, e.jato); cheio = Math.max(cheio, l.bebida / 500); } if (e.mexer) mexe = true;
     });
     const d = S.dil; if (S.lugar === 'diluir') { const falta = d.V2 - d.visto; if (falta > 0.5) { D.dil.jato = 1; if (C.anim.chal[2] > 0.86 || !G.mov || !C.pronto) d.visto = Math.min(d.V2, d.visto + Math.max(75, falta * 0.55) * dt * (G.mov ? 1 : 9)); if (C.anim.chal[2] > 0.8) { jato = 0.8; cheio = d.visto / 500; } } else { D.dil.jato = 0; if (falta < 0) d.visto = Math.max(d.V2, d.visto + Math.min(-60, falta * 5) * dt); else d.visto = d.V2; } } else D.dil.jato = 0;
@@ -249,8 +267,10 @@
 
   const rot = $('#rotulos'); let rotulos = [];
   function rotular() {
-    const l = S.lugar === 'preparo' && S.comparar ? [['A', C.anim.x[0] - 0.62, 0.06], ['B', C.anim.x[1] - 0.62, 0.06]] : S.lugar === 'diluir' ? [['1', C.PASSO - 1.04, 0.72], ['2', C.PASSO + 0.22, 0.72]] : []; while (rotulos.length < l.length) { const b = document.createElement('b'); rot.append(b); rotulos.push(b); }
-    rotulos.forEach((b, i) => { b.hidden = !l[i] || !C.pronto; if (!l[i]) return; por(b, l[i][0]); const p = C.projetar(l[i][1], 0, l[i][2]); b.style.left = p.x.toFixed(1) + 'px'; b.style.top = p.y.toFixed(1) + 'px'; });
+    /* Cada rótulo fica à esquerda e à frente do seu copo, do ponto de vista da câmera. Vistos de cima, A e B sobem para a altura da boca do coador. */
+    const k = C.cima(), cg = Math.cos(C.orb.g), sg = Math.sin(C.orb.g), perto = (t, x, lado, frente, y) => [t, x + lado * cg + frente * sg, frente * cg - lado * sg, y];
+    const l = S.lugar === 'preparo' && S.comparar ? [0, 1].map(i => perto('AB'[i], C.anim.x[i], -0.62 - 0.02 * k, 0.06 + 0.52 * k, 2.4 * k)) : S.lugar === 'diluir' ? [perto('1', C.PASSO - 0.74, -0.30, 0.72, 0), perto('2', C.PASSO + 0.52, -0.30, 0.72, 0)] : []; while (rotulos.length < l.length) { const b = document.createElement('b'); rot.append(b); rotulos.push(b); }
+    rotulos.forEach((b, i) => { b.hidden = !l[i] || !C.pronto; if (!l[i]) return; por(b, l[i][0]); const p = C.projetar(l[i][1], l[i][3], l[i][2]); b.style.left = p.x.toFixed(1) + 'px'; b.style.top = p.y.toFixed(1) + 'px'; });
   }
 
   /* ---------- Enquadramento e relógio ---------- */
@@ -281,6 +301,6 @@
   addEventListener('load', () => document.body.classList.toggle('central', !!document.getElementById('central-pwa-nav')));
   /* Os gráficos são pintados quase invisíveis enquanto a bancada carrega: assim o navegador não engasga na primeira troca de aba. */
   function ensaio() { pintarDiluir(); pintarTitular(); const e = document.createElement('div'); e.id = 'ensaio'; e.setAttribute('aria-hidden', 'true'); ['#areas', '#curva', '#fala-titular', '#d-conta .topo', '#ajuste'].forEach(s => { const c = $(s).cloneNode(true); c.hidden = false; c.removeAttribute('id'); e.append(c); }); document.body.append(e); return () => e.remove(); }
-  S.visitou.preparo = true; opcoes(); mudou(); const fimEnsaio = ensaio(); (document.fonts && document.fonts.load ? Promise.race([document.fonts.load('600 40px Manrope'), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve()).catch(() => {}).then(ligarCena); requestAnimationFrame(t => { ult = t; quadro(t); });
+  pintarCamera(); S.visitou.preparo = true; opcoes(); mudou(); const fimEnsaio = ensaio(); (document.fonts && document.fonts.load ? Promise.race([document.fonts.load('600 40px Manrope'), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve()).catch(() => {}).then(ligarCena); requestAnimationFrame(t => { ult = t; quadro(t); });
   window.CafeLab = { S, G, passo, ir, passar, mudou, gota, final, entregar, recomecar };
 })();

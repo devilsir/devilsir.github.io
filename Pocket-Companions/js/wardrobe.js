@@ -1,6 +1,10 @@
 import { PETS } from './config.js';
 import { ACCESSORIES, PET_ACCESSORY_FITS, APOLLO_LEGACY_ACCESSORY_FITS } from './living-data.js';
 import { downloadBlob } from './utils.js';
+import { icon } from './ui/icons.js';
+import { esc, make, tr } from './ui/pages.js';
+
+const ANCHOR_ICON = { head: 'star', neck: 'paw', back: 'hanger' };
 
 const STORAGE_KEY = 'pocket-companions:wardrobe-calibration-v1';
 const SCHEMA = 'pocket-companions-accessory-calibration';
@@ -86,7 +90,10 @@ function mergeCalibration(base, saved, { migrateApollo = false } = {}) {
 }
 
 export class WardrobeController {
-  constructor({ scene, store, living, toast, closeDrawer, languageProvider }) {
+  constructor({ scene, store, living, toast, closeDrawer, languageProvider, onChange = () => {} }) {
+    this.onChange = onChange;
+    this.trying = null;
+    this.offer = document.querySelector('#wardrobe-offer');
     this.scene = scene;
     this.store = store;
     this.living = living;
@@ -147,7 +154,7 @@ export class WardrobeController {
     if (!owned.length) {
       const option = document.createElement('option');
       option.value = '';
-      option.textContent = 'Nenhum acessório desbloqueado';
+      option.textContent = tr('Nenhum ainda', 'None yet');
       this.accessorySelect.append(option);
       this.accessorySelect.disabled = true;
       this.accessoryId = null;
@@ -178,67 +185,76 @@ export class WardrobeController {
     return selected;
   }
 
+  // Mostra todos os acessórios: os da casa vestem na hora, os da loja dá para provar antes.
   renderMobileAccessoryBrowser(owned = this.ownedAccessoryIds(), equipped = this.living.state?.accessories?.equipped || null) {
     if (!this.categoryTabs || !this.itemGrid) return;
-    const categories = [
-      ['all', this.language === 'en' ? 'All' : 'Todos'],
-      ['head', this.language === 'en' ? 'Head' : 'Cabeça'],
-      ['neck', this.language === 'en' ? 'Neck' : 'Pescoço'],
-      ['back', this.language === 'en' ? 'Body' : 'Corpo']
-    ];
     this.categoryTabs.innerHTML = '';
-    categories.forEach(([id, label]) => {
-      const button = document.createElement('button');
+    [['all', tr('Todos', 'All')], ['head', tr('Cabeça', 'Head')], ['neck', tr('Pescoço', 'Neck')], ['back', tr('Corpo', 'Body')]].forEach(([id, label]) => {
       const active = this.mobileCategory === id;
-      button.type = 'button';
-      button.className = `wardrobe-category-tab ${active ? 'is-active' : ''}`;
-      button.textContent = label;
+      const button = make('button', active ? 'is-active' : '', esc(label));
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-selected', String(active));
-      button.addEventListener('click', () => {
-        this.mobileCategory = id;
-        this.renderMobileAccessoryBrowser();
-      });
+      button.addEventListener('click', () => { this.mobileCategory = id; this.renderMobileAccessoryBrowser(); });
       this.categoryTabs.append(button);
     });
-
-    const filtered = owned.filter((id) => this.mobileCategory === 'all' || ACCESSORIES[id]?.anchor === this.mobileCategory);
     this.itemGrid.innerHTML = '';
-    if (this.mobileCategory === 'all') {
-      const clear = document.createElement('button');
-      clear.type = 'button';
-      clear.className = `wardrobe-item-card ${equipped ? '' : 'is-equipped'}`;
-      clear.setAttribute('aria-pressed', String(!equipped));
-      clear.innerHTML = `<span class="wardrobe-item-preview" aria-hidden="true">×</span><strong>${this.language === 'en' ? 'No accessory' : 'Sem acessório'}</strong>${equipped ? '' : '<span class="wardrobe-equipped-mark" aria-hidden="true">✓</span>'}`;
-      clear.addEventListener('click', () => this.clearEquippedAccessory());
-      this.itemGrid.append(clear);
-    }
+    const wearing = this.trying || equipped;
+    const card = (label, symbol, active, detail, handler) => {
+      const button = make('button', `wardrobe-item-card ${active ? 'is-equipped' : ''}`, `${icon(symbol)}<strong>${esc(label)}</strong>${detail}`);
+      button.setAttribute('aria-pressed', String(active));
+      button.addEventListener('click', handler);
+      this.itemGrid.append(button);
+    };
+    card(tr('Sem nada', 'Nothing'), 'close', !wearing, '', () => this.clearEquippedAccessory());
+    Object.entries(ACCESSORIES)
+      .filter(([, item]) => item.model && (this.mobileCategory === 'all' || item.anchor === this.mobileCategory))
+      .sort((a, b) => Number(owned.includes(b[0])) - Number(owned.includes(a[0])))
+      .forEach(([id, item]) => {
+        const mine = owned.includes(id);
+        card(localized(item.name, this.language), ANCHOR_ICON[item.anchor] || 'hanger', wearing === id, mine ? '' : `<small>${icon('coin')}${item.cost}</small>`, () => (mine ? this.selectAccessory(id) : this.tryOn(id)));
+      });
+    this.renderOffer();
+  }
 
-    filtered.forEach((id) => {
-      const accessory = ACCESSORIES[id];
-      const active = equipped === id;
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `wardrobe-item-card ${active ? 'is-equipped' : ''}`;
-      card.setAttribute('aria-pressed', String(active));
-      card.setAttribute('aria-label', `${localized(accessory.name, this.language)}${active ? (this.language === 'en' ? ', equipped' : ', equipado') : ''}`);
-      const symbol = accessory.anchor === 'head' ? '◉' : accessory.anchor === 'neck' ? '⌁' : '◇';
-      card.innerHTML = `<span class="wardrobe-item-preview" aria-hidden="true">${symbol}</span><strong>${localized(accessory.name, this.language)}</strong>${active ? '<span class="wardrobe-equipped-mark" aria-hidden="true">✓</span>' : ''}`;
-      card.addEventListener('click', () => this.selectAccessory(id));
-      this.itemGrid.append(card);
+  renderOffer() {
+    if (!this.offer) return;
+    const item = ACCESSORIES[this.trying];
+    this.offer.hidden = !item;
+    if (!item) return;
+    const { currency } = this.store.active;
+    this.offer.innerHTML = `<span>${esc(localized(item.name, this.language))}</span>`;
+    const buy = make('button', 'button button-small button-primary', `${icon('coin')} ${item.cost}`);
+    buy.disabled = currency < item.cost;
+    buy.setAttribute('aria-label', tr(`Comprar por ${item.cost} moedas`, `Buy for ${item.cost} coins`));
+    buy.addEventListener('click', async () => {
+      const id = this.trying;
+      if (!this.living.buyAccessory(id)) return;
+      this.trying = null;
+      this.populateAccessories(id);
+      await this.selectAccessory(id);
+      this.onChange();
     });
+    this.offer.append(buy);
+    if (currency < item.cost) this.offer.append(make('small', '', tr(`Faltam ${item.cost - currency} moedas`, `${item.cost - currency} coins short`)));
+  }
 
-    if (!filtered.length && this.mobileCategory !== 'all') {
-      const empty = document.createElement('p');
-      empty.className = 'field-help';
-      empty.textContent = this.language === 'en' ? 'No unlocked items in this category yet.' : 'Nenhum item desbloqueado nesta categoria.';
-      this.itemGrid.append(empty);
-    }
+  async tryOn(id) {
+    if (!this.isOpen) return;
+    this.captureCurrentSceneFit();
+    this.persist();
+    this.trying = id;
+    this.accessoryId = null;
+    this.setEditorEnabled(false);
+    await this.scene.setAccessory(id);
+    this.scene.setStaticPetPreview?.(true);
+    this.renderMobileAccessoryBrowser();
+    this.setStatus('');
   }
 
   async clearEquippedAccessory() {
     if (!this.isOpen || !this.store.active) return false;
     this.captureCurrentSceneFit();
+    this.trying = null;
     this.persist();
     this.living.state.accessories.equipped = null;
     this.store.persist();
@@ -248,14 +264,14 @@ export class WardrobeController {
     this.setEditorEnabled(false);
     this.renderMobileAccessoryBrowser(this.ownedAccessoryIds(), null);
     await this.scene.renderStableFrame?.();
-    this.setStatus(this.language === 'en' ? 'Accessory removed. Your companion stays visible for the next choice.' : 'Acessório removido. Seu pet continua visível para a próxima escolha.');
+    this.setStatus('');
     return true;
   }
 
   setEditorEnabled(enabled) {
     const active = Boolean(enabled);
     const mobileUi = window.matchMedia('(max-width: 900px), (max-height: 560px) and (pointer: coarse)').matches;
-    this.scene.setAccessoryGizmoEnabled?.(this.isOpen && active && !mobileUi);
+    this.scene.setAccessoryGizmoEnabled?.(this.isOpen && active && !mobileUi && Boolean(this.panel?.querySelector('.fine-tune')?.open));
     this.gizmoButtons.forEach((button) => { button.disabled = !active; });
     document.querySelectorAll('#wardrobe-reset-current, #wardrobe-reset-all, .wardrobe-axis-grid input')
       .forEach((control) => { control.disabled = !active; });
@@ -265,7 +281,7 @@ export class WardrobeController {
   }
 
   bind() {
-    document.querySelector('#wardrobe-button')?.addEventListener('click', () => this.open());
+    this.panel?.querySelector('.fine-tune')?.addEventListener('toggle', () => { if (this.isOpen) this.setEditorEnabled(Boolean(this.accessoryId)); });
     document.querySelector('#wardrobe-close')?.addEventListener('click', () => this.close());
     this.accessorySelect?.addEventListener('change', () => this.selectAccessory(this.accessorySelect.value));
     this.linkScale?.addEventListener('change', () => {
@@ -335,9 +351,7 @@ export class WardrobeController {
     this.setGizmoMode(this.gizmoMode, false);
     this.setEditorEnabled(Boolean(selected));
     await this.scene.renderStableFrame?.();
-    this.setStatus(selected
-      ? `Editando apenas ${PETS[this.petId]?.name || 'o pet ativo'}. O modelo fica estático e somente acessórios desbloqueados aparecem aqui.`
-      : 'Este pet ainda não desbloqueou acessórios. Compre um item na Loja para personalizá-lo.');
+    this.setStatus('');
   }
 
   async close() {
@@ -345,6 +359,7 @@ export class WardrobeController {
     this.captureCurrentSceneFit();
     this.persist();
     this.isOpen = false;
+    this.trying = null;
     this.scene.setAccessoryGizmoEnabled?.(false);
     this.scene.setStaticPetPreview?.(false);
     this.panel.hidden = true;
@@ -364,6 +379,7 @@ export class WardrobeController {
       this.scene.setAutonomous?.(!previous.sleeping);
     }
     this.previous = null;
+    this.onChange();
   }
 
   async selectAccessory(accessoryId, announce = true, equip = true) {
@@ -376,6 +392,7 @@ export class WardrobeController {
     const activeSlot = this.store.active;
     if (!activeSlot || activeSlot.id !== this.previous?.slotId || activeSlot.companionId !== this.petId) return false;
 
+    this.trying = null;
     this.accessoryId = accessoryId;
     this.accessorySelect.value = accessoryId;
     if (equip) {
@@ -388,7 +405,7 @@ export class WardrobeController {
     this.renderInputs();
     await this.scene.renderStableFrame?.();
     this.renderMobileAccessoryBrowser();
-    if (announce) this.setStatus(`${localized(ACCESSORIES[accessoryId].name, this.language)} equipado somente em ${PETS[this.petId]?.name || 'seu pet'}.`);
+    if (announce) this.setStatus('');
     return true;
   }
 
@@ -402,8 +419,7 @@ export class WardrobeController {
       button.setAttribute('aria-pressed', String(active));
     });
     if (announce) {
-      const labels = { translate: 'Mover', rotate: 'Rotacionar', scale: 'Escalar' };
-      this.setStatus(`${labels[mode]} ativo. Arraste os eixos coloridos diretamente no acessório.`);
+      this.setStatus(tr('Arraste as setas coloridas no próprio acessório.', 'Drag the colored arrows on the accessory itself.'));
     }
   }
 
@@ -434,8 +450,7 @@ export class WardrobeController {
       this.gizmoSyncFrame = requestAnimationFrame(() => {
         this.gizmoSyncFrame = null;
         this.renderInputs();
-        const phase = detail.phase === 'end' ? 'Ajuste salvo.' : 'Ajustando pelo gizmo…';
-        this.setStatus(phase);
+        this.setStatus(detail.phase === 'end' ? tr('Encaixe salvo.', 'Fit saved.') : '');
       });
     }
   }

@@ -24,7 +24,7 @@ export const PETS = {
   lilith: {
     id: 'lilith',
     name: 'Lilith',
-    model: 'assets/models/lilith_todas_animacoes.glb',
+    model: 'assets/models/lilith_rig.glb',
     alternateModel: 'assets/models/lilith_onix_todas_animacoes.glb?v=idle2',
     accent: '#a988ff',
     accent2: '#ff91bd',
@@ -59,7 +59,7 @@ export const PETS = {
   pietro: {
     id: 'pietro',
     name: 'Pietro',
-    model: 'assets/models/pietro_todas_animacoes.glb',
+    model: 'assets/models/pietro_rig.glb',
     accent: '#78dfbd',
     accent2: '#ffd66b',
     personality: 'Affectionate, playful, and delightfully food-motivated. Pietro recovers happiness quickly when cared for.',
@@ -127,7 +127,7 @@ export const PETS = {
   caramelo: {
     id: 'caramelo',
     name: 'Caramelo',
-    model: 'assets/models/caramelo_todas_animacoes.glb',
+    model: 'assets/models/caramelo_rig.glb',
     accent: '#d99458',
     accent2: '#79d3b4',
     personality: 'Friendly, loyal, and impossible not to love. Caramelo is happiest near you and appreciates snacks almost as much as affection.',
@@ -144,7 +144,7 @@ export const PETS = {
   kiara: {
     id: 'kiara',
     name: 'Kiara',
-    model: 'assets/models/kiara_todas_animacoes.glb',
+    model: 'assets/models/kiara_rig.glb',
     accent: '#ae8cf2',
     accent2: '#f2a7bc',
     personality: 'Confident, attentive, and deeply loyal. Kiara enjoys exploring but forms her strongest bond through patient companionship.',
@@ -161,7 +161,7 @@ export const PETS = {
   pacoca: {
     id: 'pacoca',
     name: 'Paçoca',
-    model: 'assets/models/pacoca_todas_animacoes.glb',
+    model: 'assets/models/pacoca_rig.glb',
     alternateModel: 'assets/models/pacoca_mel_todas_animacoes.glb',
     accent: '#d8a06f',
     accent2: '#fff0a6',
