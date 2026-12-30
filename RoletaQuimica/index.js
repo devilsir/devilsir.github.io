@@ -457,10 +457,10 @@ function openModePopup(){
   $('#introCancel').onclick=closePopup;
 }
 let teacherPresetObserver;
-function renderHome(){teacherPresetObserver?.disconnect();const c=$('#homeControls');c.innerHTML='';let p=POS.home||{};makeSelect(c,'spinner_game_mode',MODES,'Escolher',p.spinner_game_mode?.[0]??872,p.spinner_game_mode?.[1]??415,180,80);makeSelect(c,'spinner_equipes',['2','3','4','5','6','7','8'],'2',p.spinner_equipes?.[0]??871,p.spinner_equipes?.[1]??625,180,80);makeSelect(c,'spinner_tempo',TIMES,'1:00',p.spinner_tempo?.[0]??871,p.spinner_tempo?.[1]??520,180,80);const homePredefSel=makeSelect(c,'spinner_predefinicao',['Predefinições',...Object.keys(PRE)],'Escolher Predefinição',p.spinner_predefinicao?.[0]??50,p.spinner_predefinicao?.[1]??50,250,60,'botao generico telainicial.png','botao generico telainicial_hover.png',n=>{if(n!=='Escolher Predefinição')openPredefStart(n)});homePredefSel.dataset.forceUp='true';imgBtn(c,'btn_iniciar','iniciar jogo.png',p.btn_iniciar?.[0]??761,p.btn_iniciar?.[1]??275,237.5,95,startFilterPopup,'iniciar jogo_hover.png');imgBtn(c,'btn_volume','volume.png',p.btn_volume?.[0]??1200,p.btn_volume?.[1]??600,90,90,openVolume,'volume_hover.png');imgBtn(c,'btn_adicionar','adicionar perguntas.png',p.btn_adicionar?.[0]??335,p.btn_adicionar?.[1]??275,237.5,95,()=>PROF.exigir(()=>{editingIndex=null;show('addedit')}),'adicionar perguntas_hover.png');imgBtn(c,'btn_listar','listar perguntas.png',p.btn_listar?.[0]??761,p.btn_listar?.[1]??175,237.5,95,()=>PROF.exigir(()=>show('list')),'listar perguntas_hover.png');imgBtn(c,'btn_voltar','setavoltar.png',p.btn_voltar?.[0]??99,p.btn_voltar?.[1]??586,180,80,()=>show('intro'),'setavoltar_hover.png');imgBtn(c,'btn_predefinicoes','predefinições.png',p.btn_predefinicoes?.[0]??335,p.btn_predefinicoes?.[1]??175,237.5,95,()=>PROF.exigir(()=>show('predef')),'predefinições_hover.png');imgBtn(c,'btn_historico','historico.png',p.btn_historico?.[0]??1050,p.btn_historico?.[1]??45,237.5,95,()=>show('history'),'historico_hover.png');
+function renderHome(){teacherPresetObserver?.disconnect();const c=$('#homeControls');c.innerHTML='';let p=POS.home||{};makeSelect(c,'spinner_game_mode',MODES,'Escolher',p.spinner_game_mode?.[0]??872,p.spinner_game_mode?.[1]??415,180,80);makeSelect(c,'spinner_equipes',['2','3','4','5','6','7','8'],'2',p.spinner_equipes?.[0]??871,p.spinner_equipes?.[1]??625,180,80);makeSelect(c,'spinner_tempo',TIMES,'1:00',p.spinner_tempo?.[0]??871,p.spinner_tempo?.[1]??520,180,80);const homePredefSel=makeSelect(c,'spinner_predefinicao',['Predefinições',...Object.keys(PRE)],'Escolher Predefinição',p.spinner_predefinicao?.[0]??50,p.spinner_predefinicao?.[1]??50,250,60,'botao generico telainicial.png','botao generico telainicial_hover.png',n=>{if(n!=='Escolher Predefinição')openPredefStart(n)});homePredefSel.dataset.forceUp='true';imgBtn(c,'btn_iniciar','iniciar jogo.png',p.btn_iniciar?.[0]??761,p.btn_iniciar?.[1]??275,237.5,95,startFilterPopup,'iniciar jogo_hover.png');imgBtn(c,'btn_volume','volume.png',p.btn_volume?.[0]??1200,p.btn_volume?.[1]??600,90,90,openVolume,'volume_hover.png');imgBtn(c,'btn_adicionar','adicionar perguntas.png',p.btn_adicionar?.[0]??335,p.btn_adicionar?.[1]??275,237.5,95,()=>{editingIndex=null;show('addedit')},'adicionar perguntas_hover.png');imgBtn(c,'btn_listar','listar perguntas.png',p.btn_listar?.[0]??761,p.btn_listar?.[1]??175,237.5,95,()=>show('list'),'listar perguntas_hover.png');imgBtn(c,'btn_voltar','setavoltar.png',p.btn_voltar?.[0]??99,p.btn_voltar?.[1]??586,180,80,()=>show('intro'),'setavoltar_hover.png');imgBtn(c,'btn_predefinicoes','predefinições.png',p.btn_predefinicoes?.[0]??335,p.btn_predefinicoes?.[1]??175,237.5,95,()=>show('predef'),'predefinições_hover.png');imgBtn(c,'btn_historico','historico.png',p.btn_historico?.[0]??1050,p.btn_historico?.[1]??45,237.5,95,()=>show('history'),'historico_hover.png');
   const teacher=document.createElement('button');
   teacher.type='button';teacher.id='teacherSkipSettings';teacher.className='teacherSkipSettings';
-  teacher.textContent=PROF.atual()?.nome||'Área do professor';teacher.onclick=()=>PROF.abrir();c.appendChild(teacher);
+  teacher.textContent=PROF.atual()?.nome||(PROF.existe()?'Entrar como professor':'Criar conta de professor');teacher.onclick=()=>PROF.abrir();c.appendChild(teacher);
   const presetHead=$('.selHead',homePredefSel);
   const normal=A['botao generico telainicial.png'],hover=A['botao generico telainicial_hover.png']||normal;
   const setTeacherFace=(src)=>{teacher.style.backgroundImage=`url("${src||''}")`};
@@ -541,6 +541,7 @@ function setupGame(mode,teams,timeLimit,areas,difs,subjects,preQs){
   game={
     id:'s'+Date.now(),
     game_mode:mode,
+    professor_id:PROF.atual()?.id||'',
     num_teams:teams,
     time_limit_secs:timeLimit,
     areas_selected:areas,
@@ -1251,13 +1252,15 @@ function questionPopup(area,q){
     if(skipAuthOpen)return;
     skipAuthOpen=true;
     const host=$('#popupHost');
+    // Sem nenhuma conta de professor neste navegador, basta confirmar.
+    const comSenha=PROF.existe();
     const layer=document.createElement('div');
     layer.className='hintLayer skipAuthLayer';
     layer.innerHTML=`<form class="hintCard skipAuthCard" autocomplete="off">
       <h2>Anular pergunta</h2>
-      <p>Somente o professor pode anular. A equipe mantém os pontos e joga novamente.</p>
-      <label for="skipAuthPassword">Senha do professor</label>
-      <input id="skipAuthPassword" name="skipAuthPassword" class="skipAuthInput" type="password" autocomplete="current-password" maxlength="64" spellcheck="false" required aria-required="true" placeholder="••••••">
+      <p>A equipe mantém os pontos e joga novamente.${comSenha?'':' Para exigir senha aqui, crie uma conta de professor em Configurações.'}</p>
+      ${comSenha?'<label for="skipAuthPassword">Senha do professor</label>':''}
+      <input ${comSenha?'':'hidden disabled'} id="skipAuthPassword" name="skipAuthPassword" class="skipAuthInput" type="password" autocomplete="current-password" maxlength="64" spellcheck="false" required aria-required="true" placeholder="••••••">
       <div id="skipAuthError" class="skipAuthError" aria-live="polite"></div>
       <div class="skipAuthActions"><button class="hintOk skipAuthConfirm" type="submit">Confirmar</button><button class="hintOk skipAuthCancel" type="button">Voltar</button></div>
     </form>`;
@@ -1272,7 +1275,7 @@ function questionPopup(area,q){
       if(confirm.disabled)return;
       confirm.disabled=true;
       try{
-        const authorized=await PROF.senhaValida(input.value);
+        const authorized=!comSenha||await PROF.senhaValida(input.value,game?.professor_id);
         if(!layer.isConnected)return;
         if(!authorized){
           feedback.textContent='Senha incorreta. A pergunta continua valendo.';
@@ -1939,14 +1942,12 @@ function renameHistory(index){
   $('#historyRenameSave').onclick=commit;if(input)input.onkeydown=e=>{if(e.key==='Enter')commit()};
 }
 function deleteHistory(index){
-  if(!PROF.atual()){PROF.exigir(()=>deleteHistory(index));return}
   const hist=load(HIST_KEY,[]),s=hist[index];if(!s)return;
   popup(`<div class="historyConfirmBox"><h2>Excluir histórico?</h2><p>“${esc(historyName(s,index))}” será removido permanentemente deste dispositivo.</p><div class="historyDialogActions"><button id="historyDeleteConfirm" class="historyDangerBtn">Excluir</button><button id="historyDeleteCancel" class="historyBackBtn">Cancelar</button></div></div>`,620,320);
   $('#historyDeleteCancel').onclick=closePopup;
   $('#historyDeleteConfirm').onclick=()=>{hist.splice(index,1);save(HIST_KEY,hist);closePopup();renderHistory();toast('Histórico removido.')};
 }
 function clearAllHistory(){
-  if(!PROF.atual()){PROF.exigir(clearAllHistory);return}
   const hist=load(HIST_KEY,[]);if(!hist.length){toast('O histórico já está vazio.');return}
   popup(`<div class="historyConfirmBox"><h2>Limpar todo o histórico?</h2><p>As ${hist.length} partidas salvas serão apagadas deste dispositivo. Se quiser guardar uma cópia, exporte tudo antes.</p><div class="historyDialogActions"><button id="historyClearConfirm" class="historyDangerBtn">Apagar tudo</button><button id="historyClearCancel" class="historyBackBtn">Cancelar</button></div></div>`,650,330);
   $('#historyClearCancel').onclick=closePopup;
@@ -2837,7 +2838,7 @@ function initLayoutEditorV3(){
     return result;
   };
   const oldShow=show;
-  show=function(id){oldShow(id);schedule()};
+  show=function(id){oldShow(id);schedule();if(id==='home')setTimeout(()=>{if(current==='home'&&!$('#overlay').classList.contains('show'))PROF.primeiraVisita()},900)};
   const oldPopup=popup;
   popup=function(html,w=820,h=520,bg='popup genérico HD.png',closeOnOutside=false){const ret=oldPopup(html,w,h,bg,closeOnOutside);schedule();return ret};
   const oldClose=closePopup;

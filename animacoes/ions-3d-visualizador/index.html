@@ -1,30 +1,107 @@
 <!doctype html>
-<html lang="en">
-  <head>
-<meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Íons 3D — Visualizador de átomos, cátions e ânions</title>
-    <meta name="description" content="Compare átomos, cátions e ânions em 3D. Mude o número de prótons ou elétrons e observe o que acontece com a eletrosfera.">
-    <link rel="canonical" href="https://devilsir.github.io/animacoes/ions-3d-visualizador/">
-    <meta property="og:type" content="website">
-    <meta property="og:locale" content="pt_BR">
-    <meta property="og:site_name" content="Central de Projetos">
-    <meta property="og:title" content="Íons 3D — Visualizador de átomos, cátions e ânions">
-    <meta property="og:description" content="Compare átomos, cátions e ânions em 3D. Mude o número de prótons ou elétrons e observe o que acontece com a eletrosfera.">
-    <meta property="og:url" content="https://devilsir.github.io/animacoes/ions-3d-visualizador/">
-    <meta property="og:image" content="https://devilsir.github.io/capas-projetos/ions-3d-visualizador.jpg">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Íons 3D — Visualizador de átomos, cátions e ânions">
-    <meta name="twitter:description" content="Compare átomos, cátions e ânions em 3D. Mude o número de prótons ou elétrons e observe o que acontece com a eletrosfera.">
-    <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/ions-3d-visualizador.jpg">
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/ions-3d-visualizador/#webpage","url":"https://devilsir.github.io/animacoes/ions-3d-visualizador/","name":"Íons 3D — Visualizador de átomos, cátions e ânions","description":"Compare átomos, cátions e ânions em 3D. Mude o número de prótons ou elétrons e observe o que acontece com a eletrosfera.","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/ions-3d-visualizador.jpg"}}</script>
-    <script type="module" src="script.js"></script>
-    <script defer src="mobile-enhance.js"></script>
-    <link rel="stylesheet" href="style.css">
-  
-<script src="/central-pwa-nav.js?v=1" defer></script>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e191f">
+  <title>Íons 3D — Visualizador de átomos, cátions e ânions</title>
+  <meta name="description" content="Tire ou dê elétrons a um átomo em 3D e veja o tamanho mudar na régua. Compare átomos, cátions e ânions do hidrogênio ao criptônio.">
+  <link rel="canonical" href="https://devilsir.github.io/animacoes/ions-3d-visualizador/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Central de Projetos">
+  <meta property="og:title" content="Íons 3D — Visualizador de átomos, cátions e ânions">
+  <meta property="og:description" content="Tire ou dê elétrons a um átomo em 3D e veja o tamanho mudar na régua. Compare átomos, cátions e ânions do hidrogênio ao criptônio.">
+  <meta property="og:url" content="https://devilsir.github.io/animacoes/ions-3d-visualizador/">
+  <meta property="og:image" content="https://devilsir.github.io/capas-projetos/ions-3d-visualizador.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Íons 3D — Visualizador de átomos, cátions e ânions">
+  <meta name="twitter:description" content="Tire ou dê elétrons a um átomo em 3D e veja o tamanho mudar na régua. Compare átomos, cátions e ânions do hidrogênio ao criptônio.">
+  <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/ions-3d-visualizador.jpg">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/ions-3d-visualizador/#webpage","url":"https://devilsir.github.io/animacoes/ions-3d-visualizador/","name":"Íons 3D — Visualizador de átomos, cátions e ânions","description":"Tire ou dê elétrons a um átomo em 3D e veja o tamanho mudar na régua. Compare átomos, cátions e ânions do hidrogênio ao criptônio.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/ions-3d-visualizador.jpg"}}</script>
+  <link rel="preload" href="assets/fontes/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="estilo.css">
 </head>
-  <body>
-    <div id="root" data-nosnippet></div>
-  </body>
+<body data-modo="explorar">
+  <canvas id="cena" tabindex="0" role="img" aria-label="Modelo 3D do átomo"></canvas>
+  <div id="sem3d" hidden></div>
+  <div id="legendas"></div>
+  <div id="letras" aria-hidden="true"></div>
+
+  <header>
+    <h1>Íons 3D</h1>
+    <nav aria-label="Modo">
+      <button type="button" data-modo="explorar" aria-pressed="true">Explorar</button>
+      <button type="button" data-modo="comparar" aria-pressed="false">Comparar</button>
+      <button type="button" data-modo="desafio" aria-pressed="false">Desafio</button>
+    </nav>
+    <div id="icones">
+      <button type="button" id="b-plano" aria-pressed="false" title="Ver de cima, como no livro" aria-label="Ver de cima, como no livro"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle class="cheio" cx="12" cy="12" r="1.6"/><circle class="cheio" cx="12" cy="3" r="1.5"/><circle class="cheio" cx="16.4" cy="14.4" r="1.5"/></svg></button>
+      <button type="button" id="b-pausa" aria-pressed="false" title="Pausar os elétrons" aria-label="Pausar os elétrons"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pausa" d="M8.5 6v12M15.5 6v12"/><path class="toca cheio" d="M8 5.5v13l10.5-6.5z"/></svg></button>
+      <button type="button" id="b-sobre" title="Sobre o modelo" aria-label="Sobre o modelo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9.2a3.1 3.1 0 1 1 4.6 2.7c-1 .6-1.6 1.2-1.6 2.4"/><circle class="cheio" cx="12" cy="17.8" r="1.1"/></svg></button>
+    </div>
+  </header>
+
+  <section id="ficha" aria-label="Átomo escolhido">
+    <div id="troca">
+      <button type="button" id="b-antes" aria-label="Elemento anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+      <button type="button" id="b-tabela" aria-haspopup="dialog">Trocar elemento</button>
+      <button type="button" id="b-depois" aria-label="Próximo elemento"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>
+    </div>
+    <h2 id="simbolo"></h2>
+    <p id="nome"></p>
+    <p id="frase" aria-live="polite"></p>
+    <button type="button" id="b-mais" aria-expanded="false" aria-controls="mais">Detalhes</button>
+    <div id="mais">
+      <div id="balanca" role="img"></div>
+      <dl id="dados"></dl>
+    </div>
+  </section>
+
+  <section id="acoes" aria-label="Elétrons">
+    <p id="aviso" role="status"></p>
+    <div>
+      <button type="button" id="b-tirar"><svg viewBox="0 0 34 24" aria-hidden="true"><circle class="conta" cx="9" cy="12" r="6"/><path d="M6.6 12h4.8M19 12h11M26 8l4 4-4 4"/></svg><span><b>Tirar elétron</b><small></small></span></button>
+      <button type="button" id="b-dar"><svg viewBox="0 0 34 24" aria-hidden="true"><circle class="conta" cx="25" cy="12" r="6"/><path d="M22.6 12h4.8M3 12h11M10 8l4 4-4 4"/></svg><span><b>Dar elétron</b><small></small></span></button>
+    </div>
+    <button type="button" id="b-neutro">Voltar ao átomo neutro</button>
+  </section>
+
+  <section id="comparar" aria-label="Comparar tamanhos">
+    <p id="c-texto" aria-live="polite"></p>
+    <div id="c-series" role="tablist" aria-label="O que comparar"></div>
+  </section>
+
+  <section id="desafio" aria-label="Desafio">
+    <p id="d-conta"></p>
+    <h2 id="d-pergunta">Qual é o maior?</h2>
+    <p id="d-porque" role="status"></p>
+    <button type="button" id="d-segue">Próxima</button>
+  </section>
+
+  <dialog id="tabela" aria-labelledby="t-titulo">
+    <div class="topo"><h2 id="t-titulo">Escolha um elemento</h2><button type="button" class="fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div id="t-grade"></div>
+    <p id="t-legenda"><span>O círculo mostra o tamanho do átomo.</span><span class="mais">Costuma virar cátion</span><span class="menos">Costuma virar ânion</span><span class="nada">Quase não forma íon</span></p>
+  </dialog>
+
+  <dialog id="sobre" aria-labelledby="s-titulo">
+    <div class="topo"><h2 id="s-titulo">Sobre o modelo</h2><button type="button" class="fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <h3>O que está em escala</h3>
+    <p>A esfera de vidro tem o raio do átomo ou do íon. A sombra colorida no piso marca esse raio na régua, em picômetros (pm). A linha tracejada é o tamanho do átomo neutro.</p>
+    <h3>O que é simplificado</h3>
+    <p>O núcleo está muito ampliado: o de verdade é dezenas de milhares de vezes menor que o átomo. Elétrons também não giram em trilhos. Cada anel representa uma camada, e a névoa azul lembra que eles se espalham pelo espaço.</p>
+    <h3>De onde vêm os números</h3>
+    <p>Átomos neutros: raio covalente (Cordero e outros, 2008). Íons: raio iônico (Shannon, 1976), e os de C, Si, Ge e As negativos, de Pauling. Como os dois raios são medidos de modos diferentes, a comparação entre átomo e íon vale como tendência. “Cerca de” indica um valor estimado, para íons que quase não existem. O custo para tirar elétrons é a energia de ionização.</p>
+    <h3>Atalhos</h3>
+    <p>Setas para os lados trocam o elemento, seta para baixo tira um elétron e seta para cima dá um. Shift com as setas gira o modelo.</p>
+  </dialog>
+
+  <noscript><p class="sem-js">O Íons 3D precisa de JavaScript para funcionar.</p></noscript>
+  <script src="js/quimica.js"></script>
+  <script src="js/cena-shaders.js"></script>
+  <script src="js/cena.js"></script>
+  <script src="js/app.js"></script>
+  <script src="/central-pwa-nav.js?v=1" defer></script>
+</body>
 </html>

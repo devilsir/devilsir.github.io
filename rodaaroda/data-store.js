@@ -1,4 +1,4 @@
-import { wordBank } from './word-bank.js?v=20261229-gala';
+import { wordBank } from './word-bank.js?v=20261229-falas';
 
 const DB_NAME = 'rodaARoda.platform';
 const DB_VERSION = 3;

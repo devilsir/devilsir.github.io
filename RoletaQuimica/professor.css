@@ -36,11 +36,6 @@
 .profBt:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .profBt:disabled{opacity:.6;cursor:wait}
 .profAcoes{display:flex;flex-wrap:wrap;gap:12px}
-.profOutros{display:flex;flex-direction:column;gap:8px;font-size:17px}
-.profOutros>span{color:#f6ddb0;font-weight:700;font-size:16px}
-.profOutros>div{display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:10px;background:rgba(18,7,1,.4)}
-.profOutros i{flex:1;font-style:normal;opacity:.7}
-.profOutros button{min-height:34px;padding:0 14px;border-radius:8px;border:1px solid rgba(255,170,140,.5);background:none;color:#ffc4b0;font:700 15px Arial,sans-serif;cursor:pointer}
 
 /* Correção com resposta certa e explicação */
 .fbCaixa{display:flex;flex-direction:column;gap:16px;height:100%;padding:26px 34px 22px;box-sizing:border-box}
@@ -53,3 +48,21 @@
 /* Listar perguntas */
 .listRow .listDelBtn{flex:0 0 auto;min-height:38px;margin-left:8px;padding:0 14px;border-radius:9px;border:1px solid rgba(255,170,140,.6);background:#6d2110;color:#ffe3d8;font:700 15px Arial,sans-serif;cursor:pointer}
 .listRow .listDelBtn:hover{filter:brightness(1.2)}
+
+/* Tutorial da primeira visita */
+.tutPasso{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.profCard .tutPasso p{margin:0;font-size:20px;line-height:1.4;color:#fff0d6}
+.tutPasso b{color:#ffd98f}
+.tutCena{display:grid;place-items:center;min-height:112px}
+.tutCena svg{width:108px;fill:none;stroke:#ffd98f;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 16px rgba(255,190,100,.45))}
+.tutCena svg circle:first-child{stroke-width:1.5;opacity:.5;fill:rgba(255,205,130,.09)}
+.tutBarra{display:flex;align-items:center;gap:18px;padding:16px 26px;border-radius:14px;border:1px solid rgba(255,214,150,.35);background:rgba(18,7,1,.55);font-size:20px;font-weight:700}
+.tutBarra span{padding:5px 11px;border-radius:7px;border:2px solid #ffdc94;background:linear-gradient(180deg,#8b451b,#57220d);font-weight:800;animation:tutPulso 1.8s ease-in-out infinite}
+@keyframes tutPulso{50%{box-shadow:0 0 0 7px rgba(255,214,140,.2),0 0 24px rgba(255,200,110,.6)}}
+@media (prefers-reduced-motion:reduce){.tutBarra span{animation:none}}
+.tutLista{display:flex;flex-direction:column;gap:16px;margin:0;padding:0;list-style:none;counter-reset:p}
+.tutLista li{display:grid;grid-template-columns:38px 1fr;gap:16px;align-items:start;font-size:20px;line-height:1.35;color:#fff0d6;counter-increment:p}
+.tutLista li::before{content:counter(p);display:grid;place-items:center;height:38px;border-radius:50%;background:#ffd58a;color:#3a1703;font:700 19px Arial,sans-serif;text-shadow:none}
+.tutPontos{display:flex;justify-content:center;gap:9px}
+.tutPontos i{width:9px;height:9px;border-radius:9px;background:rgba(255,226,170,.3)}
+.tutPontos i.on{width:28px;background:#ffd58a}

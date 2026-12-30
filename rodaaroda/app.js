@@ -1,10 +1,10 @@
-import { dataStore, uid, nowIso } from './data-store.js?v=20261229-gala';
-import { createLibrary } from './platform-ui.js?v=20261229-gala';
-import { createWheel } from './wheel.js?v=20261229-gala';
-import { createOnline, decodeName, normalizeCode } from './online.js?v=20261229-gala';
-import { paintStage } from './palco.js?v=20261229-gala';
-import { $, $$, esc, num, plural, icon, toast, wireDialog, confirmAsk } from './ui.js?v=20261229-gala';
-import * as fx from './fx.js?v=20261229-gala';
+import { dataStore, uid, nowIso } from './data-store.js?v=20261229-falas';
+import { createLibrary } from './platform-ui.js?v=20261229-falas';
+import { createWheel } from './wheel.js?v=20261229-falas';
+import { createOnline, decodeName, normalizeCode } from './online.js?v=20261229-falas';
+import { paintStage } from './palco.js?v=20261229-falas';
+import { $, $$, esc, num, plural, icon, toast, wireDialog, confirmAsk } from './ui.js?v=20261229-falas';
+import * as fx from './fx.js?v=20261229-falas';
 
 const { sfx, prefs } = fx;
 const config = window.SILVIO_CONFIG || {};
@@ -499,7 +499,7 @@ async function bootHost() {
   if (off) { el.hostStatus.hidden = true; return; }
   try {
     if (!host) {
-      const { createHost } = await import('./host3d.js?v=20261229-gala');
+      const { createHost } = await import('./host3d.js?v=20261229-falas');
       host = createHost(el.viewer, { characters: config.characters, onTap: () => speak('toque'), onState: hostState });
     }
     await host.load(hostIndex());
@@ -944,8 +944,10 @@ async function startOnlineMatch(lobby) {
   net.started = true;
   await startMatch(setup, lobby.players.map((p, i) => ({ id: p.id, name: decodeName(p.name, `Jogador ${i + 1}`), character: 0 })));
 }
+// Da sala só tocam as falas da lista: quem estiver com a versão antiga aberta não consegue mandar outras.
+const allowedVoices = new Set(Object.values(config.voices || {}).flatMap((v) => v.files.map((file) => `./assets/audio/${file}`)));
 async function onEvent(event, late) {
-  if (event.type === 'audio') { const src = String(event.payload?.src || ''); if (/^\.\/assets\/audio\/[\w.-]+$/.test(src)) voiceNow(src); return; }
+  if (event.type === 'audio') { const src = String(event.payload?.src || ''); if (allowedVoices.has(src)) voiceNow(src); return; }
   if (event.type !== 'wheel-spin') return;
   const mine = event.playerId === net.playerId;
   const index = clamp(Number(event.payload?.selectedIndex) || 0, 0, segments.length - 1);

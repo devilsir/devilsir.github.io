@@ -1,6 +1,6 @@
 // Biblioteca do jogo: perguntas, histórico, estatísticas e regras numa janela só.
-import { uid, normalizeKey } from './data-store.js?v=20261229-gala';
-import { $, $$, esc, num, plural, icon, ask, confirmAsk, wireDialog } from './ui.js?v=20261229-gala';
+import { uid, normalizeKey } from './data-store.js?v=20261229-falas';
+import { $, $$, esc, num, plural, icon, ask, confirmAsk, wireDialog } from './ui.js?v=20261229-falas';
 
 const LEVELS = { easy: 'Fácil', medium: 'Média', hard: 'Difícil' };
 const TABS = { content: 'Perguntas', history: 'Histórico', stats: 'Estatísticas', rules: 'Regras' };

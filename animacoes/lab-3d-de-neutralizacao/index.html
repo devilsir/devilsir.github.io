@@ -1,30 +1,99 @@
 <!doctype html>
-<html lang="en">
-  <head>
-<meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Lab 3D de Neutralização — Simulador de titulação ácido-base</title>
-    <meta name="description" content="Simule titulações ácido-base em 3D, ajuste reagentes e concentrações e compare curvas de pH, indicadores e pontos de equivalência.">
-    <link rel="canonical" href="https://devilsir.github.io/animacoes/lab-3d-de-neutralizacao/">
-    <meta property="og:type" content="website">
-    <meta property="og:locale" content="pt_BR">
-    <meta property="og:site_name" content="Central de Projetos">
-    <meta property="og:title" content="Lab 3D de Neutralização — Simulador de titulação ácido-base">
-    <meta property="og:description" content="Simule titulações ácido-base em 3D, ajuste reagentes e concentrações e compare curvas de pH, indicadores e pontos de equivalência.">
-    <meta property="og:url" content="https://devilsir.github.io/animacoes/lab-3d-de-neutralizacao/">
-    <meta property="og:image" content="https://devilsir.github.io/capas-projetos/lab-3d-de-neutralizacao.jpg">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Lab 3D de Neutralização — Simulador de titulação ácido-base">
-    <meta name="twitter:description" content="Simule titulações ácido-base em 3D, ajuste reagentes e concentrações e compare curvas de pH, indicadores e pontos de equivalência.">
-    <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/lab-3d-de-neutralizacao.jpg">
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/lab-3d-de-neutralizacao/#webpage","url":"https://devilsir.github.io/animacoes/lab-3d-de-neutralizacao/","name":"Lab 3D de Neutralização — Simulador de titulação ácido-base","description":"Simule titulações ácido-base em 3D, ajuste reagentes e concentrações e compare curvas de pH, indicadores e pontos de equivalência.","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/lab-3d-de-neutralizacao.jpg"}}</script>
-    <script type="module" src="script.js"></script>
-    <script defer src="mobile-enhance.js"></script>
-    <link rel="stylesheet" href="style.css">
-  
-<script src="/central-pwa-nav.js?v=1" defer></script>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#dfe5e6">
+  <title>Lab 3D de Neutralização — Simulador de titulação ácido-base</title>
+  <meta name="description" content="Simule titulações ácido-base em 3D, ajuste reagentes e concentrações e compare curvas de pH, indicadores e pontos de equivalência.">
+  <link rel="canonical" href="https://devilsir.github.io/animacoes/lab-3d-de-neutralizacao/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Central de Projetos">
+  <meta property="og:title" content="Lab 3D de Neutralização — Simulador de titulação ácido-base">
+  <meta property="og:description" content="Simule titulações ácido-base em 3D, ajuste reagentes e concentrações e compare curvas de pH, indicadores e pontos de equivalência.">
+  <meta property="og:url" content="https://devilsir.github.io/animacoes/lab-3d-de-neutralizacao/">
+  <meta property="og:image" content="https://devilsir.github.io/capas-projetos/lab-3d-de-neutralizacao.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Lab 3D de Neutralização — Simulador de titulação ácido-base">
+  <meta name="twitter:description" content="Simule titulações ácido-base em 3D, ajuste reagentes e concentrações e compare curvas de pH, indicadores e pontos de equivalência.">
+  <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/lab-3d-de-neutralizacao.jpg">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/lab-3d-de-neutralizacao/#webpage","url":"https://devilsir.github.io/animacoes/lab-3d-de-neutralizacao/","name":"Lab 3D de Neutralização — Simulador de titulação ácido-base","description":"Simule titulações ácido-base em 3D, ajuste reagentes e concentrações e compare curvas de pH, indicadores e pontos de equivalência.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/lab-3d-de-neutralizacao.jpg"}}</script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M12 3h8v8l8 15a2 2 0 0 1-2 3H6a2 2 0 0 1-2-3l8-15z' fill='%23f4f7f7' stroke='%23123a42' stroke-width='2'/%3E%3Cpath d='M9 19h14l4 8H5z' fill='%23e0408f'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="estilo.css">
 </head>
-  <body>
-    <div id="root"></div>
-  </body>
+<body data-modo="explorar">
+  <canvas id="cena" role="img" aria-label="Bancada com bureta, erlenmeyer sobre agitador e frasco de indicador"></canvas>
+  <div id="sem3d" hidden>
+    <svg viewBox="0 0 120 150" aria-hidden="true"><defs><clipPath id="corte"><path d="M46 8h28v44l38 78q4 12-8 12H16q-12 0-8-12l38-78z"/></clipPath></defs><g clip-path="url(#corte)"><rect id="nivel2d" x="0" y="100" width="120" height="50"/></g><path d="M42 8h36M46 8v44L8 130q-4 12 8 12h88q12 0 8-12L74 52V8" fill="none" stroke="#1b3138" stroke-width="3"/></svg>
+    <p>Este navegador não mostra a cena 3D. A titulação, a curva e as contas funcionam normalmente.</p>
+  </div>
+
+  <header>
+    <h1>Neutralização</h1>
+    <nav aria-label="Modo">
+      <button type="button" data-modo="explorar" aria-pressed="true">Explorar</button>
+      <button type="button" data-modo="desafio" aria-pressed="false">Desafio</button>
+    </nav>
+  </header>
+
+  <section id="montagem" aria-label="Montagem">
+    <button type="button" class="linha" data-abre="amostra" aria-expanded="false"><small>Amostra</small><span id="r-amostra"></span></button>
+    <button type="button" class="linha" data-abre="frasco" aria-expanded="false"><small>No frasco</small><span id="r-frasco"></span></button>
+    <button type="button" class="linha" data-abre="bureta" aria-expanded="false"><small>Na bureta</small><span id="r-bureta"></span></button>
+    <button type="button" class="linha" data-abre="indicador" aria-expanded="false"><small>Indicador</small><span id="r-indicador"></span></button>
+  </section>
+
+  <aside id="folha" role="dialog" aria-labelledby="folha-titulo" hidden></aside>
+
+  <div id="icones">
+    <button type="button" id="b-vista" class="icone" aria-pressed="false" title="Ver a montagem inteira" aria-label="Ver a montagem inteira"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button type="button" id="b-som" class="icone" aria-pressed="true" title="Som" aria-label="Som"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4z"/><path class="ondas" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="mudo" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
+  </div>
+
+  <section id="leitura" aria-label="Leitura">
+    <div id="bloco-ph"><small>pH</small><span id="ph">1,00</span></div>
+    <div id="bloco-vol"><canvas id="lupa" width="216" height="216" aria-hidden="true"></canvas><p><small>Saiu da bureta</small><span id="vol">0,00 mL</span></p></div>
+
+    <div id="bloco-curva">
+      <div class="abas" role="tablist" aria-label="Curva ou contas">
+        <button type="button" role="tab" id="aba-curva" aria-controls="p-curva" aria-selected="true">Curva</button>
+        <button type="button" role="tab" id="aba-contas" aria-controls="p-contas" aria-selected="false" tabindex="-1">Contas</button>
+      </div>
+      <div id="p-curva" role="tabpanel" aria-labelledby="aba-curva"><svg id="grafico" role="img" aria-label="Curva de titulação"></svg><ul id="anteriores" aria-label="Curvas anteriores"></ul></div>
+      <div id="p-contas" role="tabpanel" aria-labelledby="aba-contas" tabindex="0" hidden></div>
+    </div>
+
+    <form id="bloco-resposta" autocomplete="off" novalidate>
+      <p id="enunciado"></p>
+      <label for="resposta">Concentração da amostra</label>
+      <div class="campo"><input type="text" id="resposta" inputmode="decimal" placeholder="0,000"><span>mol/L</span><button type="submit" class="cheio">Conferir</button></div>
+      <details id="dica"><summary>Como calcular</summary><div id="dica-texto"></div></details>
+      <div id="correcao" role="status"></div>
+    </form>
+  </section>
+
+  <p id="legenda" role="status"></p>
+
+  <div id="painel" role="group" aria-label="Torneira da bureta">
+    <button type="button" id="b-gota" title="Uma gota tem 0,05 mL. Atalho: barra de espaço"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c3.4 4.2 5.8 7.2 5.8 10.6a5.8 5.8 0 0 1-11.6 0C6.2 10.7 8.6 7.7 12 3.5z"/></svg>1 gota</button>
+    <div id="torneira" role="radiogroup" aria-label="Abertura da torneira">
+      <button type="button" role="radio" aria-checked="true" data-t="0">Fechada</button>
+      <button type="button" role="radio" aria-checked="false" data-t="1" tabindex="-1">Gota a gota</button>
+      <button type="button" role="radio" aria-checked="false" data-t="2" tabindex="-1">Fio</button>
+      <i aria-hidden="true"></i>
+    </div>
+    <button type="button" id="b-auto" aria-pressed="false" title="O laboratório faz a titulação sozinho e para na viragem">Automático</button>
+    <button type="button" id="b-curva" aria-expanded="false">Curva</button>
+    <button type="button" id="b-recomecar" aria-label="Recomeçar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M7 2.8v4h4"/></svg><span>Recomeçar</span></button>
+  </div>
+
+  <noscript><p class="aviso">Este laboratório precisa de JavaScript para funcionar.</p></noscript>
+  <script src="js/quimica.js"></script>
+  <script src="js/som.js"></script>
+  <script src="js/cena-shaders.js"></script>
+  <script src="js/cena.js"></script>
+  <script src="js/app.js"></script>
+  <script src="/central-pwa-nav.js?v=1" defer></script>
+</body>
 </html>

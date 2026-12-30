@@ -1,128 +1,93 @@
-<!DOCTYPE html>
-
+<!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
-<title>Geometria Molecular 3D — Simulador de Química (VSEPR)</title>
-<meta name="description" content="Explore geometrias moleculares em 3D, ângulos de ligação, pares de elétrons não ligantes e arranjos VSEPR em um simulador interativo.">
-<link rel="canonical" href="https://devilsir.github.io/animacoes/geometria-3d/">
-<meta property="og:type" content="website">
-<meta property="og:locale" content="pt_BR">
-<meta property="og:site_name" content="Central de Projetos">
-<meta property="og:title" content="Geometria Molecular 3D — Simulador de Química (VSEPR)">
-<meta property="og:description" content="Explore geometrias moleculares em 3D, ângulos de ligação, pares de elétrons não ligantes e arranjos VSEPR em um simulador interativo.">
-<meta property="og:url" content="https://devilsir.github.io/animacoes/geometria-3d/">
-<meta property="og:image" content="https://devilsir.github.io/capas-projetos/geometria-3d.jpg">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Geometria Molecular 3D — Simulador de Química (VSEPR)">
-<meta name="twitter:description" content="Explore geometrias moleculares em 3D, ângulos de ligação, pares de elétrons não ligantes e arranjos VSEPR em um simulador interativo.">
-<meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/geometria-3d.jpg">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/geometria-3d/#webpage","url":"https://devilsir.github.io/animacoes/geometria-3d/","name":"Geometria Molecular 3D — Simulador de Química (VSEPR)","description":"Explore geometrias moleculares em 3D, ângulos de ligação, pares de elétrons não ligantes e arranjos VSEPR em um simulador interativo.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/geometria-3d.jpg"}}</script>
-
-<link href="style.css" rel="stylesheet"/>
-
-<script src="/central-pwa-nav.js?v=1" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#124653">
+  <title>Geometria Molecular 3D — Simulador de Química (VSEPR)</title>
+  <meta name="description" content="Veja as 13 formas das moléculas nascerem da repulsão entre elétrons. Puxe um átomo, leia os ângulos medidos, siga o passo a passo e teste no desafio.">
+  <link rel="canonical" href="https://devilsir.github.io/animacoes/geometria-3d/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Central de Projetos">
+  <meta property="og:title" content="Geometria Molecular 3D — Simulador de Química (VSEPR)">
+  <meta property="og:description" content="Veja as 13 formas das moléculas nascerem da repulsão entre elétrons. Puxe um átomo, leia os ângulos medidos, siga o passo a passo e teste no desafio.">
+  <meta property="og:url" content="https://devilsir.github.io/animacoes/geometria-3d/">
+  <meta property="og:image" content="https://devilsir.github.io/capas-projetos/geometria-3d.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Geometria Molecular 3D — Simulador de Química (VSEPR)">
+  <meta name="twitter:description" content="Veja as 13 formas das moléculas nascerem da repulsão entre elétrons. Puxe um átomo, leia os ângulos medidos, siga o passo a passo e teste no desafio.">
+  <meta name="twitter:image" content="https://devilsir.github.io/capas-projetos/geometria-3d.jpg">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","@id":"https://devilsir.github.io/animacoes/geometria-3d/#webpage","url":"https://devilsir.github.io/animacoes/geometria-3d/","name":"Geometria Molecular 3D — Simulador de Química (VSEPR)","description":"Veja as 13 formas das moléculas nascerem da repulsão entre elétrons. Puxe um átomo, leia os ângulos medidos, siga o passo a passo e teste no desafio.","inLanguage":"pt-BR","isPartOf":{"@type":"WebSite","name":"Central de Projetos","url":"https://devilsir.github.io/"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://devilsir.github.io/capas-projetos/geometria-3d.jpg"}}</script>
+  <link rel="preload" href="assets/fontes/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="estilo.css">
 </head>
-<body>
-<div class="app">
-<aside id="controlsPanel">
-<div class="panel-header">
-<h1>Geometria Molecular 3D</h1>
-<button aria-label="Fechar controles" class="panel-close" id="panelClose" type="button">✕</button>
-</div>
-<fieldset>
-<legend>Geometria (VSEPR)</legend>
-<label for="geom">Escolha um arranjo</label>
-<select id="geom">
-<optgroup label="Sem pares não-ligantes (E=0)">
-<option value="linear">Linear (AX2)</option>
-<option value="trigonal_planar">Trigonal planar (AX3)</option>
-<option selected="" value="tetrahedral">Tetraédrica (AX4)</option>
-<option value="trigonal_bipyramidal">Bipirâmide trigonal (AX5)</option>
-<option value="octahedral">Octaédrica (AX6)</option>
-</optgroup>
-<optgroup label="Com pares não-ligantes">
-<option value="bent_tp">Angular (AX2E, base trigonal planar)</option>
-<option value="trigonal_pyramidal">Piramidal trigonal (AX3E)</option>
-<option value="bent_tet">Angular (AX2E2, base tetraédrica)</option>
-<option value="see_saw">Gangorra / Seesaw (AX4E)</option>
-<option value="t_shaped">Em T (AX3E2)</option>
-<option value="linear_tbp">Linear (AX2E3, base TBP)</option>
-<option value="square_pyramidal">Piramidal quadrada (AX5E)</option>
-<option value="square_planar">Quadrada planar (AX4E2)</option>
-</optgroup>
-</select>
-<div class="row">
-<div><label for="bondLen">Comprimento de ligação</label><input id="bondLen" max="2.2" min="0.6" step="0.01" type="range" value="1.25"/></div>
-<div><label for="size">Raio do átomo central</label><input id="size" max="1.2" min="0.35" step="0.01" type="range" value="0.64"/></div>
-</div>
-<div class="row">
-<div><label for="ligandRadius">Raio dos ligantes</label><input id="ligandRadius" max="0.8" min="0.18" step="0.01" type="range" value="0.44"/></div>
-<div><label for="bondRadius">Raio da ligação</label><input id="bondRadius" max="0.18" min="0.03" step="0.005" type="range" value="0.085"/></div>
-</div>
-<div class="row">
-<div><label for="lpScale">Tamanho do par não-ligante</label><input id="lpScale" max="1.8" min="0.6" step="0.01" type="range" value="1.0"/></div>
-<div><label for="ambient">Luz ambiente</label><input id="ambient" max="1" min="0" step="0.01" type="range" value="0.45"/></div>
-</div>
-<div class="row">
-<div><label for="sat">Saturação</label><input id="sat" max="2" min="0" step="0.01" type="range" value="1.25"/></div>
-<div><label for="specK">Brilho especular</label><input id="specK" max="0.6" min="0" step="0.005" type="range" value="0.14"/></div>
-</div>
-<div class="row">
-<div><label for="refl">Reflexo (ambiente)</label><input id="refl" max="0.8" min="0" step="0.01" type="range" value="0.18"/></div>
-<div></div>
-</div>
-<div class="row">
-<div><label for="ligandColor">Cor dos ligantes</label><input id="ligandColor" type="color" value="#0b2e87"/></div>
-<div><label for="lpColor">Cor dos pares não-ligantes</label><input id="lpColor" type="color" value="#ffcf4d"/></div>
-</div>
-<div><label for="coreColor">Cor do átomo central</label><input id="coreColor" type="color" value="#ffffff"/></div>
-<div class="row">
-<div>
-<label for="bondType">Tipo de ligação</label>
-<select id="bondType">
-<option selected="" value="1">Simples (–)</option>
-<option value="2">Dupla (=)</option>
-<option value="3">Tripla (≡)</option>
-</select>
-</div>
-<div>
-<label class="small"><input checked="" id="showAxes" type="checkbox"/> Mostrar eixos XYZ</label>
-</div>
-</div>
-<button class="btn" id="save">Salvar imagem (PNG)</button>
-</fieldset>
-<fieldset>
-<legend>Fundo espacial</legend>
-<div class="row">
-<div><label for="bgBrightness">Brilho</label><input id="bgBrightness" max="1.6" min="0" step="0.01" type="range" value="1.0"/></div>
-<div><label for="bgStars">Densidade de estrelas</label><input id="bgStars" max="2.5" min="0" step="0.01" type="range" value="1.3"/></div>
-</div>
-</fieldset>
-<fieldset>
-<legend>Rotação do modelo</legend>
-<div class="row3">
-<div><label for="rotXS">Ângulo X (°)</label><input id="rotXS" max="180" min="-180" step="1" type="range" value="0"/></div>
-<div><label for="rotYS">Ângulo Y (°)</label><input id="rotYS" max="180" min="-180" step="1" type="range" value="0"/></div>
-<div><label for="rotZS">Ângulo Z (°)</label><input id="rotZS" max="180" min="-180" step="1" type="range" value="0"/></div>
-</div>
-<button class="btn" id="rotReset">Resetar rotação</button>
-</fieldset>
-<fieldset id="infoBox">
-<legend>Geometria selecionada</legend>
-<div class="badges"><div class="badge" id="infoName">—</div><div class="badge" id="infoArr">—</div></div>
-<div class="small" id="infoIdeal" style="margin-top:6px">—</div>
-</fieldset>
-</aside>
-<div aria-hidden="true" class="drawer-backdrop" id="drawerBackdrop"></div>
-<main>
-<canvas id="gl"></canvas>
-<button aria-controls="controlsPanel" aria-expanded="false" class="drawer-toggle" id="drawerToggle" type="button">☰ Controles</button>
-<div class="hud" id="hud">—</div>
-</main>
-</div>
+<body data-tela="explorar">
+  <canvas id="cena" tabindex="0" role="img" aria-label="Modelo da molécula em 3D"></canvas>
+  <div id="rotulos" aria-hidden="true"><span></span><span></span></div>
 
-<script src="script.js"></script>
+  <header>
+    <h1>Geometria molecular</h1>
+    <nav aria-label="Modo">
+      <button type="button" id="b-explorar">Explorar</button>
+      <button type="button" id="b-desafio">Desafio</button>
+    </nav>
+    <div id="icones">
+      <button type="button" id="b-foto" aria-label="Salvar imagem" title="Salvar imagem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3.4L9 6h6l1.6 2.5H20v10H4z"/><circle cx="12" cy="13.2" r="3.3"/></svg></button>
+      <button type="button" id="b-som" aria-pressed="false" aria-label="Som" title="Ligar o som"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path class="liga" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="corta" d="m15.8 9.8 4.4 4.4m0-4.4-4.4 4.4"/></svg></button>
+      <button type="button" id="b-mover" aria-pressed="true" aria-label="Movimento contínuo" title="Parar o movimento"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="liga" d="M9 6.5v11M15 6.5v11"/><path class="corta cheio" d="M8.5 6v12l9.5-6z"/></svg></button>
+      <button type="button" id="b-sobre" aria-haspopup="dialog" aria-label="Sobre o modelo" title="Sobre o modelo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9.2a3.1 3.1 0 1 1 4.6 2.7c-1 .6-1.6 1.2-1.6 2.4"/><circle class="cheio" cx="12" cy="17.8" r="1.1"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <section id="fala" aria-label="Forma">
+      <div aria-live="polite">
+        <p id="f-conta"></p>
+        <h2 id="f-titulo"></h2>
+      </div>
+      <div id="f-exemplos" role="group" aria-label="Moléculas com esta forma"></div>
+      <p id="f-texto" aria-live="polite"></p>
+      <div id="f-botoes"></div>
+    </section>
+
+    <div id="vistas" role="group" aria-label="O que mostrar no modelo">
+      <button type="button" data-vista="angulos">Ângulos</button>
+      <button type="button" data-vista="poliedro">Poliedro</button>
+      <button type="button" data-vista="polar">Polaridade</button>
+    </div>
+    <p id="convite" aria-hidden="true">Puxe um átomo e solte</p>
+
+    <section id="mapa" aria-labelledby="m-titulo">
+      <p id="m-titulo">Pares livres</p>
+      <div id="m-grade" role="group" aria-label="As 13 formas, por número de domínios e de pares livres"></div>
+      <p id="m-nome" aria-hidden="true"></p>
+    </section>
+  </main>
+
+  <dialog id="d-sobre" aria-labelledby="ds-titulo">
+    <div class="topo"><h2 id="ds-titulo">Sobre o modelo</h2><button type="button" class="fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <h3>A ideia</h3>
+    <p>Cada ligação e cada par livre em volta do átomo central é um domínio de elétrons. Domínios se repelem e se afastam o máximo que conseguem. Essa é a teoria da repulsão dos pares de elétrons da camada de valência (VSEPR). Ligação dupla ou tripla conta como um domínio só.</p>
+    <h3>O que vem de medidas</h3>
+    <p>Os ângulos escritos são os medidos para cada molécula, e as hastes seguem a proporção dos comprimentos de ligação. Quando você puxa um átomo, o número passa a ser o do modelo deformado.</p>
+    <h3>O que é ilustração</h3>
+    <p>Átomos não são bolas de madeira, e pares livres não são balões. As cores seguem o costume dos modelos de química. O tamanho das bolas acompanha o raio covalente, reduzido para as hastes aparecerem. O ângulo entre os pares livres da água não é medido: foi escolhido para o desenho.</p>
+    <h3>Onde a regra falha</h3>
+    <p>A teoria acerta a forma, mas nem sempre o tamanho do desvio. A fosfina e o sulfeto de hidrogênio têm ângulos perto de 90°, bem abaixo do que a contagem de pares sugere. A teoria também não serve para a maioria dos metais de transição.</p>
+    <h3>De onde vêm os números</h3>
+    <p>Ângulos e momentos de dipolo: <a href="https://cccbdb.nist.gov/" target="_blank" rel="noopener noreferrer">NIST CCCBDB</a>. BrF₃: <a href="https://en.wikipedia.org/wiki/Bromine_trifluoride" target="_blank" rel="noopener noreferrer">Wikipédia em inglês</a>. BrF₅: <a href="https://doi.org/10.1039/C29710001567" target="_blank" rel="noopener noreferrer">Robiette, Bradley e Brier (1971)</a>. Os ângulos de 90°, 109,5°, 120° e 180° vêm da simetria.</p>
+    <h3>Mão na massa</h3>
+    <p>Arraste o fundo para girar e um átomo ou par livre para puxar. A roda do mouse ou dois dedos aproximam, e dois toques voltam ao começo. No teclado, as setas giram e + e − aproximam. O endereço da página guarda a molécula, então dá para copiar o link e mandar para a turma.</p>
+    <p><a href="../">Ver todas as animações</a></p>
+  </dialog>
+
+  <noscript><p class="aviso">O simulador precisa de JavaScript para funcionar.</p></noscript>
+  <script src="js/quimica.js"></script>
+  <script src="js/shaders.js"></script>
+  <script src="js/cena.js"></script>
+  <script src="js/som.js"></script>
+  <script src="js/app.js"></script>
+  <script src="/central-pwa-nav.js?v=1" defer></script>
 </body>
 </html>

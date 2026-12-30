@@ -345,6 +345,7 @@
       });
       for (const o of r.olhos) o.globoOcular.children[0].castShadow = false;
       scene.add(r.grupo);
+      renderer.shadowMap.needsUpdate = true;
       aviso.classList.add("saiu");
       setTimeout(() => { aviso.hidden = true; }, 700);
       raiz.classList.add("pronto");

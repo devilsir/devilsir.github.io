@@ -158,13 +158,13 @@
 
   /* -------------------------------------------------------------------- busto */
 
-  // Seções elípticas empilhadas: [y, meia-largura, meia-profundidade, centro z]
+  // Seções elípticas empilhadas: [y, meia-largura, meia-profundidade]
   function tubo(secoes, lados, relevo) {
     const P = [], I = [];
-    secoes.forEach(([y, rx, rz, cz], i) => {
+    secoes.forEach(([y, rx, rz], i) => {
       for (let j = 0; j <= lados; j++) {
-        const a = (j / lados) * Math.PI * 2, k = relevo ? relevo(i / (secoes.length - 1), a) : 0;
-        P.push(Math.sin(a) * (rx + k), y, cz + Math.cos(a) * (rz + k));
+        const a = (j / lados) * Math.PI * 2, k = relevo(i, a);
+        P.push(Math.sin(a) * (rx + k), y, Math.cos(a) * (rz + k));
       }
     });
     const w = lados + 1;
@@ -172,6 +172,9 @@
       const a = i * w + j;
       I.push(a, a + w, a + 1, a + 1, a + w, a + w + 1);
     }
+    const fundo = P.length / 3;
+    P.push(0, secoes[0][0], 0);
+    for (let j = 0; j < lados; j++) I.push(fundo, j, j + 1);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
     g.setIndex(I);
@@ -188,27 +191,58 @@
 
   function amostrar(pontos, quantos) {
     const curva = new THREE.CatmullRomCurve3(pontos.map(([y, rx, rz]) => new Vector3(rx, y, rz)), false, "centripetal");
-    const cz = pontos.map((p) => p[3]);
     return Array.from({ length: quantos + 1 }, (_, i) => {
-      const t = i / quantos, v = curva.getPoint(t), f = t * (cz.length - 1), k = Math.min(cz.length - 2, Math.floor(f));
-      return [v.y, v.x, v.z, M.lerp(cz[k], cz[k + 1], f - k)];
+      const v = curva.getPoint(i / quantos);
+      return [v.y, v.x, v.z];
     });
   }
 
+  const eixoGola = new Vector3(0.008, 0, -0.068);
+
+  function articularPescoco(geometria, pele, busto, cabeca) {
+    const { position: p, normal: n } = geometria.attributes;
+    const indices = new THREE.BufferAttribute(new Uint8Array(p.count * 4), 4);
+    const pesos = new THREE.BufferAttribute(new Float32Array(p.count * 4), 4);
+    const radial = new Vector3(), normal = new Vector3();
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      // A base do GLB tem um corte oblíquo. A mandíbula fica rígida à frente dele.
+      const altura = y + 0.30 * z;
+      const queixo = M.smoothstep(z, 0.098, 0.165);
+      const movel = Math.max(queixo, M.smoothstep(altura, 0.066, 0.177));
+      indices.setX(i, 1);
+      pesos.setXY(i, movel, 1 - movel);
+      const base = 1 - Math.max(queixo, M.smoothstep(altura, 0.05, 0.151));
+      if (!base) continue;
+      const dx = x - eixoGola.x, dz = z + 0.074;
+      p.setXYZ(i, x - base * dx * 0.12, M.lerp(y, altura - 0.113, base), M.lerp(z, eixoGola.z + dz * 0.88, base));
+      radial.set(dx, 0, dz).normalize();
+      normal.fromBufferAttribute(n, i).normalize().lerp(radial, base).normalize().multiplyScalar(32767).round();
+      n.setXYZ(i, normal.x, normal.y, normal.z);
+    }
+    geometria.setAttribute("skinIndex", indices);
+    geometria.setAttribute("skinWeight", pesos);
+    const rosto = new THREE.SkinnedMesh(geometria, pele);
+    busto.updateMatrixWorld(true);
+    rosto.bind(new THREE.Skeleton([busto, cabeca]));
+    return rosto;
+  }
+
   function criarBusto() {
-    const grupo = new THREE.Group();
     const malha = receberGlobo(new THREE.MeshPhongMaterial({ color: 0x060908, specular: 0x000000, shininess: 1 }), { ganho: 2.2 });
-    const corpo = tubo(amostrar([
-      [0.03, 0.205, 0.195, -0.045], [-0.03, 0.225, 0.21, -0.045], [-0.085, 0.30, 0.235, -0.05], [-0.15, 0.435, 0.265, -0.055],
-      [-0.24, 0.555, 0.285, -0.06], [-0.37, 0.615, 0.30, -0.06], [-0.60, 0.625, 0.31, -0.06], [-1.5, 0.60, 0.31, -0.06]
-    ], 44), 96);
-    const canelado = (t, a) => 0.0042 * Math.pow(Math.abs(Math.cos(a * 34)), 0.7) * Math.sin(Math.PI * M.clamp(t, 0.04, 0.96));
-    const gola = tubo(amostrar([
-      [0.058, 0.196, 0.186, -0.045], [0.074, 0.206, 0.196, -0.045], [0.078, 0.220, 0.210, -0.045], [0.066, 0.231, 0.221, -0.045],
-      [0.03, 0.236, 0.226, -0.045], [-0.012, 0.238, 0.228, -0.045], [-0.03, 0.232, 0.222, -0.045], [-0.028, 0.215, 0.205, -0.045]
-    ], 22), 340, canelado);
-    grupo.add(new THREE.Mesh(corpo, malha), new THREE.Mesh(gola, malha));
-    return grupo;
+    const gola = amostrar([
+      [-0.114, 0.196, 0.188], [-0.028, 0.196, 0.188], [-0.012, 0.206, 0.198], [-0.008, 0.220, 0.212],
+      [-0.02, 0.231, 0.223], [-0.05, 0.236, 0.228], [-0.087, 0.238, 0.23], [-0.102, 0.234, 0.226], [-0.106, 0.226, 0.218]
+    ], 24);
+    const corpo = amostrar([
+      gola[gola.length - 1], [-0.112, 0.243, 0.222], [-0.132, 0.31, 0.244], [-0.182, 0.435, 0.265],
+      [-0.26, 0.555, 0.285], [-0.37, 0.615, 0.30], [-0.60, 0.625, 0.31], [-1.5, 0.60, 0.31]
+    ], 24);
+    const canelado = (i, a) => i >= gola.length - 1 ? 0 :
+      0.0042 * Math.pow(Math.abs(Math.cos(a * 34)), 0.7) * Math.sin(Math.PI * i / (gola.length - 1));
+    const camisa = new THREE.Mesh(tubo(gola.concat(corpo.slice(1)), 340, canelado), malha);
+    camisa.position.copy(eixoGola);
+    return camisa;
   }
 
   /* ------------------------------------------------------------------- lentes */
@@ -246,17 +280,17 @@
     const nos = await lerGLB(await buscar(config, aoProgresso));
     prepararBoca(nos.Cabeca);
 
-    const busto = new THREE.Group();
-    const cabeca = new THREE.Group();          // gira a partir da base do pescoço
-    const base = new Vector3(0.008, 0.03, -0.045);
+    const busto = new THREE.Bone();
+    const cabeca = new THREE.Bone();
+    const base = new Vector3(eixoGola.x, 0.16, -0.018);
     cabeca.position.copy(base);
     const dentro = new THREE.Group();
     dentro.position.copy(base).negate();
     cabeca.add(dentro);
     busto.add(cabeca, criarBusto());
 
-    const pele = receberGlobo(new THREE.MeshStandardMaterial({ map: nos.Cabeca.textura, roughness: 0.66, metalness: 0 }), { rosto: true });
-    dentro.add(new THREE.Mesh(nos.Cabeca.geometria, pele));
+    const pele = receberGlobo(new THREE.MeshStandardMaterial({ map: nos.Cabeca.textura, roughness: 0.66, metalness: 0, skinning: true }), { rosto: true });
+    busto.add(articularPescoco(nos.Cabeca.geometria, pele, busto, cabeca));
 
     const fundoBoca = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0x140403 }));
     fundoBoca.scale.set(0.128, 0.056, 0.085);
@@ -302,13 +336,16 @@
       // raio contra uma elipse do tamanho da cabeça: antes eram 629 mil triângulos por movimento do mouse
       acerta(raio) {
         cabeca.updateMatrixWorld();
-        const r = raio.clone().applyMatrix4(new THREE.Matrix4().copy(dentro.matrixWorld).invert());
+        const inversa = new THREE.Matrix4();
+        const r = raio.clone().applyMatrix4(inversa.copy(dentro.matrixWorld).invert());
         const testa = (cx, cy, cz, rx, ry, rz) => {
           const o = new Vector3((r.origin.x - cx) / rx, (r.origin.y - cy) / ry, (r.origin.z - cz) / rz), d = new Vector3(r.direction.x / rx, r.direction.y / ry, r.direction.z / rz);
           const a = d.dot(d), b = o.dot(d), c = o.dot(o) - 1;
           return b * b - a * c >= 0;
         };
-        return testa(0.006, 0.53, 0, 0.315, 0.49, 0.36) || testa(0.006, 0.45, -0.02, 0.385, 0.12, 0.1) || testa(0.008, 0.1, -0.03, 0.2, 0.16, 0.2);
+        if (testa(0.006, 0.53, 0, 0.315, 0.49, 0.36) || testa(0.006, 0.45, -0.02, 0.385, 0.12, 0.1)) return true;
+        r.copy(raio).applyMatrix4(inversa.copy(busto.matrixWorld).invert());
+        return testa(eixoGola.x, 0.09, eixoGola.z, 0.19, 0.13, 0.18);
       },
 
       atualizar(tempo, dt, { calmo, estrobo, balanco }) {
@@ -322,17 +359,20 @@
             e.vInclina += (-k * 1.4 * e.inclina - c * e.vInclina) * h; e.inclina += e.vInclina * h;
           }
         }
-        busto.rotation.y = e.arrasto;
+        const inclinacaoTronco = e.inclina * 0.85;
+        busto.rotation.set(inclinacaoTronco, e.arrasto, 0, "YXZ");
 
         // a cabeça acompanha com um terço do movimento, os olhos fazem o resto
         e.olhar.lerp(alvoOlhar, 1 - Math.exp(-dt * 9));
-        tmp.copy(e.olhar).sub(cabeca.getWorldPosition(new Vector3()).add(new Vector3(0, 0.45, 0)));
+        cabeca.getWorldPosition(tmp);
+        tmp.y += 0.48 - base.y;
+        tmp.subVectors(e.olhar, tmp);
         const yaw = Math.atan2(tmp.x, Math.max(0.4, tmp.z)), pitch = Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z));
         const s = 1 - Math.exp(-dt * (calmo ? 3.2 : 5));
         e.yaw += (M.clamp(yaw * 0.62, -0.42, 0.42) - e.yaw) * s;
         e.pitch += (M.clamp(-pitch * 0.5, -0.22, 0.2) - e.pitch) * s;
         const respira = Math.sin(tempo * 1.1) * 0.006;
-        cabeca.rotation.set(e.pitch + e.inclina + respira + (balanco || 0), e.yaw, -e.yaw * 0.10 + (calmo ? 0 : Math.sin(tempo * 0.7) * 0.008), "YXZ");
+        cabeca.rotation.set(e.pitch + e.inclina - inclinacaoTronco + respira + (balanco || 0), e.yaw, -e.yaw * 0.10 + (calmo ? 0 : Math.sin(tempo * 0.7) * 0.008), "YXZ");
         busto.updateMatrixWorld(true);
 
         for (const o of olhos) {

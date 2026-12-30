@@ -1,6 +1,6 @@
 // A roda. O disco é desenhado uma vez só; ao girar, quem trabalha é a placa de vídeo
 // (rotação por CSS), então a animação fica lisa mesmo em computador simples.
-import { isFull, sfx } from './fx.js?v=20261229-gala';
+import { isFull, sfx } from './fx.js?v=20261229-falas';
 
 const TAU = Math.PI * 2;
 const mod = (v, n) => ((v % n) + n) % n;

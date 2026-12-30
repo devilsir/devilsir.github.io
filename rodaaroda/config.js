@@ -9,13 +9,14 @@ window.SILVIO_CONFIG = {
   finalAudio: './assets/audio/parabens-final.aac',
 
   // Falas por acontecimento. "chance" é a probabilidade de ele falar naquele momento (1 = sempre).
+  // Jogo didático: só entram aqui falas sem palavrão nem duplo sentido. Fora desta lista, nada toca.
   voices: {
-    acerto: { chance: 0.4, files: ['e-ta-bom.mp3', 'e-mesmo-e-verdade-silvio-santos.mp3'] },
-    erro: { chance: 0.75, files: ['silvio_santos_diz_que_pena_1_.mp3', 'silvio-santos-nao-naaaaao.mp3', 'nao-consegue-ne-moises-meme_04Iqgj4.mp3', 'como_ZQTTFwJ.mp3'] },
+    acerto: { chance: 0.4, files: ['e-ta-bom.mp3', 'e-mesmo-e-verdade-silvio-santos.mp3', 'e-isso-ai.mp3'] },
+    erro: { chance: 0.75, files: ['silvio_santos_diz_que_pena_1_.mp3', 'silvio-santos-nao-naaaaao.mp3', 'nao-consegue-ne-moises-meme_04Iqgj4.mp3', 'como_ZQTTFwJ.mp3', 'errar-faz-parte.mp3'] },
     passa: { chance: 0.8, files: ['silvio-santos-que-eu-faco.mp3', 'silvio-santos-sera-que-e-bom.mp3'] },
     perdeTudo: { chance: 1, files: ['silvio-santos-nao-naaaaao.mp3', 'silvio_santos_diz_que_pena_1_.mp3'] },
     tempo: { chance: 1, files: ['silvio-santos-o-seu-tempo-acabou.mp3'] },
-    toque: { chance: 1, files: ['silvio_santos_e_o_bambu_mp3cut.mp3', 'e-ta-bom.mp3', 'nao-consegue-ne-moises-meme_04Iqgj4.mp3', 'silvio-santos-sera-que-e-bom.mp3', 'silvio-santos-que-eu-faco.mp3', 'e-mesmo-e-verdade-silvio-santos.mp3', 'tmp9ynyqwxm.mp3', 'como_ZQTTFwJ.mp3', 'silvio-santos-cala-a-boca.mp3', 'silvio-santos-erotismo.mp3'] }
+    toque: { chance: 1, files: ['quem-sabe-responde.mp3', 'olha-a-roda.mp3', 'palmas-para-quem-estuda.mp3', 'esta-valendo.mp3', 'e-ta-bom.mp3', 'nao-consegue-ne-moises-meme_04Iqgj4.mp3', 'silvio-santos-sera-que-e-bom.mp3', 'silvio-santos-que-eu-faco.mp3', 'e-mesmo-e-verdade-silvio-santos.mp3', 'tmp9ynyqwxm.mp3', 'como_ZQTTFwJ.mp3'] }
   },
 
   defaultRules: {
