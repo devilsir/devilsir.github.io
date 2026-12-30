@@ -15,6 +15,7 @@ import { buildingMethods } from './scene/building.js';
 import { atmosphereMethods, addFurRim } from './scene/atmosphere.js';
 import { bathMethods } from './scene/bath.js';
 import { livelinessMethods, findRig } from './scene/liveliness.js';
+import { configureLilithBlink } from './scene/lilith-blink.js';
 import { buildPetSurface } from './scene/pet-surface.js';
 import { physicalProfile, speciesForPet } from './simulation/species-behaviors.js';
 import { clamp, lerp, randomBetween } from './utils.js';
@@ -353,6 +354,8 @@ export class CompanionScene extends EventTarget {
         }
       }
     });
+
+    if (id === 'lilith') configureLilithBlink(model);
 
     const stage = new THREE.Group();
     const modelHolder = new THREE.Group();
