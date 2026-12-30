@@ -669,7 +669,7 @@ export class SimulationRuntime {
     if (accepted && !overstimulated) interaction.preferredRegions[region] = clamp((interaction.preferredRegions[region] || 0) + 0.22, 0, 20);
     else interaction.avoidedRegions[region] = clamp((interaction.avoidedRegions[region] || 0) + 0.35, 0, 20);
     const changes = accepted && !overstimulated
-      ? { happiness: 0.7 + Math.min(0.6, duration / 2500), bond: 0.35 + this.living.personality.affectionate / 300 }
+      ? { happiness: 0.7 + Math.min(0.6, duration / 2500), bond: 0.35 + this.living.personality.affectionate / 300, social: 3 + Math.min(2, duration / 1000) }
       : { happiness: overstimulated ? -0.35 : -0.15, bond: 0.05 };
     const reaction = overstimulated ? 'move-away' : accepted ? (comfortScore > 35 ? 'lean-in' : 'relax') : 'avoid-affection';
     observeHiddenDesire(state, 1);

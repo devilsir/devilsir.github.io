@@ -1,6 +1,6 @@
 // O núcleo (página, código, fontes e sons curtos) entra na instalação. Modelos, músicas e
 // vozes entram quando são usados: instalar tudo de uma vez baixava 230 MB na primeira visita.
-const CACHE_NAME = 'pocket-companions-v201-pets';
+const CACHE_NAME = 'pocket-companions-v202-affection';
 const CORE = [
   './',
   './index.html',
