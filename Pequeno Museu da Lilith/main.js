@@ -6,6 +6,7 @@ import { POND, pondDistance, gardenBark, makeTurf, createGardenScenery } from ".
 import { materialDetail } from "./museum-materials.js?v=1";
 import { createCatInteractions, pairOffset } from "./cat-interactions.js?v=3";
 import { configureLilithBlink } from "./lilith-blink.js?v=1";
+import { configurePetBlink } from "./pet-blink.js?v=1";
 import { makeCatSocial, rubbingPosts } from "./garden-cat-social.js?v=3";
 const museumData = window.museumData;
 if (!museumData) throw new Error("Lilith museum data failed to load.");
@@ -2010,6 +2011,7 @@ function loadGardenCompanion(config) {
     (gltf) => {
       const model = gltf.scene;
       if (config.metricRig) gltf.animations = gardenMetricAnimations(gltf.animations);
+      const faceBlink = config.blinkProfile ? configurePetBlink(model, config.blinkProfile) : null;
       let gestures = null;
       try { gestures = createCatInteractions(THREE,gltf,{ metricRig: Boolean(config.metricRig) }); }
       catch (error) { console.warn("Gestos indisponíveis para " + config.name,error); }
@@ -2040,6 +2042,7 @@ function loadGardenCompanion(config) {
         model,
         mixer,
         actions,
+        faceBlink,
         clips: gltf.animations,
         gestures,
         social: false,
@@ -2114,6 +2117,7 @@ function createGardenCompanions() {
       rotationY: Math.PI * .85,
       scale: .96,
       metricRig: true,
+      blinkProfile: "pietro",
       wanderRadius: 1.8,
       walkSpeed: .7,
       bobAmount: .006,
@@ -2148,6 +2152,7 @@ function updateGardenCompanions(delta, time) {
   gardenSocial.advance(delta);
   gardenCompanions.forEach((actor) => {
     actor.mixer.update(delta);
+    actor.faceBlink?.step(delta, null, false);
     for (const [action,expires] of actor.fadingActions) {
       if (actor.mixer.time >= expires) { if (action !== actor.currentAction) action.stop(); actor.fadingActions.delete(action); }
     }

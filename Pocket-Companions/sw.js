@@ -1,6 +1,6 @@
 // O núcleo (página, código, fontes e sons curtos) entra na instalação. Modelos, músicas e
 // vozes entram quando são usados: instalar tudo de uma vez baixava 230 MB na primeira visita.
-const CACHE_NAME = 'pocket-companions-v203-lilith';
+const CACHE_NAME = 'pocket-companions-v204-blinks';
 const CORE = [
   './',
   './index.html',
@@ -46,6 +46,9 @@ const CORE = [
   './js/scene/interactions.js',
   './js/scene/liveliness.js',
   './js/scene/lilith-blink.js',
+  './js/scene/pet-blink.js',
+  './js/scene/blink-profiles.js',
+  './assets/models/pet-blinks.png',
   './assets/models/lilith-blink.png',
   './js/scene/media.js',
   './js/scene/navigation.js',

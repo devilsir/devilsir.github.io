@@ -16,6 +16,7 @@ import { atmosphereMethods, addFurRim } from './scene/atmosphere.js';
 import { bathMethods } from './scene/bath.js';
 import { livelinessMethods, findRig } from './scene/liveliness.js';
 import { configureLilithBlink } from './scene/lilith-blink.js';
+import { configurePetBlink } from './scene/pet-blink.js';
 import { buildPetSurface } from './scene/pet-surface.js';
 import { physicalProfile, speciesForPet } from './simulation/species-behaviors.js';
 import { clamp, lerp, randomBetween } from './utils.js';
@@ -355,7 +356,7 @@ export class CompanionScene extends EventTarget {
       }
     });
 
-    if (id === 'lilith') configureLilithBlink(model);
+    const faceBlink = id === 'lilith' ? (configureLilithBlink(model) ? null : configurePetBlink(model, 'lilith-onix')) : configurePetBlink(model, id);
 
     const stage = new THREE.Group();
     const modelHolder = new THREE.Group();
@@ -446,6 +447,7 @@ export class CompanionScene extends EventTarget {
     const finalSize = finalBox.getSize(new THREE.Vector3());
     const pet = {
       id,
+      faceBlink,
       motionProfile,
       species: speciesForPet(id),
       stage,
@@ -923,6 +925,11 @@ export class CompanionScene extends EventTarget {
       this.updateActionPose(delta);
       this.updateLiveliness(delta, time);
     }
+    this.pets.forEach(record => {
+      if (record.stage.visible && !(this.staticPetPreview && record === this.currentPet)) {
+        record.faceBlink?.step(delta, record, record.controller.currentName === 'sleep' || (this.mode === 'sleep' && record === this.currentPet));
+      }
+    });
     this.updatePetShadows();
     this.updateParticles(delta);
     this.updateAccessoryBinding(delta);
