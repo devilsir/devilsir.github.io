@@ -18,11 +18,11 @@ function beat(t, start, length) {
   return ease(x/.36) * ease((1-x)/.64);
 }
 
-export function createCatInteractions(T, {scene, animations}) {
+export function createCatInteractions(T, {scene, animations}, {metricRig = false} = {}) {
   const idle = animations.find(c => c.name === 'idle');
   const tongue = animations.find(c => c.name === 'tongue_out');
   const extra = new Map(tongue?.tracks.map(t => [t.name,t.createInterpolant()]));
-  // Apollo has no jaw joint. Only the two Lilith rigs have a tongue clip.
+  const unit = metricRig ? .01 : 1;
   const apollo = !scene.getObjectByName('jaw');
   const points = {};
   // Copy only the relevant transform hierarchy. Never pose the live model.
@@ -39,8 +39,17 @@ export function createCatInteractions(T, {scene, animations}) {
   }
   const joint = name => copy(scene.getObjectByName(name));
   const head = joint('head0');
-  const muzzle = joint('head0_end');
-  const tip = tongue && joint('tongue_tip');
+  const anchor = (name, fallback, offset) => {
+    const source = scene.getObjectByName(name);
+    if (source) return copy(source);
+    const point = new T.Object3D();
+    point.position.set(...offset);
+    joint(fallback).add(point);
+    return point;
+  };
+  const muzzle = anchor('head0_end', 'jaw', [0, 0, .038]);
+  const tip = tongue && anchor('tongue_tip', 'tongue', [0, 0, .024]);
+  const tongueChannel = name => /^tongue(?:_|$)/.test(name) || (metricRig && name === 'jaw');
   const tail = Array.from({length:7}, (_,i) => joint('tail'+i));
   const channels = [];
   for (const track of idle.tracks) {
@@ -66,7 +75,7 @@ export function createCatInteractions(T, {scene, animations}) {
     const count = Math.round(duration*24);
     const times = [], baked = new Map();
     for (const c of channels) {
-      if (c.key === 'quaternion' || c.name.startsWith('tongue_')) baked.set(c.track,[]);
+      if (c.key === 'quaternion' || tongueChannel(c.name)) baked.set(c.track,[]);
     }
     for (let i=0; i<=count; i++) {
       const u = i/count, t = u*duration;
@@ -85,7 +94,7 @@ export function createCatInteractions(T, {scene, animations}) {
         if (c.key === 'quaternion' && /^(neck|head)/.test(c.name)) {
           value.slerp(new T.Quaternion().fromArray(c.sample.evaluate(0)),weight);
         }
-        if (!response && !rub && !receive && lick && c.name.startsWith('tongue_')) {
+        if (!response && !rub && !receive && lick && tongueChannel(c.name)) {
           const sample = extra.get(c.track.name)?.evaluate(tongue.duration*.5);
           if (sample) {
             const target = value.clone().fromArray(sample);
@@ -142,8 +151,8 @@ export function createCatInteractions(T, {scene, animations}) {
       if (!response && i === Math.round(1.14*count/duration)) {
         root.updateMatrixWorld(true);
         const at = bone => bone.getWorldPosition(new T.Vector3());
-        if (rub) points.rubPoint = at(head).lerp(at(muzzle),.38).add(new T.Vector3(apollo?9:7,0,0));
-        else if (receive) points.crown = at(head).add(new T.Vector3(apollo?6:5,5,1));
+        if (rub) points.rubPoint = at(head).lerp(at(muzzle),.38).add(new T.Vector3((apollo?9:7)*unit,0,0));
+        else if (receive) points.crown = at(head).add(new T.Vector3((apollo?6:5)*unit,5*unit,unit));
         else if (!self) points.mouth = at(tip || muzzle);
       }
       for (const c of channels) {

@@ -4,7 +4,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { POND, pondDistance, gardenBark, makeTurf, createGardenScenery } from "./garden-detail.js?v=3";
 import { materialDetail } from "./museum-materials.js?v=1";
-import { createCatInteractions, pairOffset } from "./cat-interactions.js?v=2";
+import { createCatInteractions, pairOffset } from "./cat-interactions.js?v=3";
+import { configureLilithBlink } from "./lilith-blink.js?v=1";
 import { makeCatSocial, rubbingPosts } from "./garden-cat-social.js?v=3";
 const museumData = window.museumData;
 if (!museumData) throw new Error("Lilith museum data failed to load.");
@@ -1986,13 +1987,31 @@ function chooseNextCompanionBehavior(actor, immediate = false) {
   if (immediate && nextState !== "walk") actor.stateTimer *= .75;
 }
 
+function gardenMetricAnimations(clips) {
+  return clips.map(source => {
+    const clip = source.clone();
+    clip.tracks.forEach(track => {
+      if (!track.name.endsWith(".position") || !/(^|[/.|:])(root|armature|hips|pelvis)([/.|:]|$)/i.test(track.name)) return;
+      const { values } = track;
+      if (values.length < 3 || values.length % 3) return;
+      const x = values[0], z = values[2];
+      for (let i = 0; i < values.length; i += 3) {
+        values[i] = x;
+        values[i + 2] = z;
+      }
+    });
+    return clip;
+  });
+}
+
 function loadGardenCompanion(config) {
   gltfLoader.load(
     config.url,
     (gltf) => {
       const model = gltf.scene;
+      if (config.metricRig) gltf.animations = gardenMetricAnimations(gltf.animations);
       let gestures = null;
-      try { gestures = createCatInteractions(THREE,gltf); }
+      try { gestures = createCatInteractions(THREE,gltf,{ metricRig: Boolean(config.metricRig) }); }
       catch (error) { console.warn("Gestos indisponíveis para " + config.name,error); }
       model.position.copy(config.position);
       model.rotation.y = config.rotationY || 0;
@@ -2001,13 +2020,14 @@ function loadGardenCompanion(config) {
         if (node.isMesh) {
           node.castShadow = false;
           node.receiveShadow = true;
-          node.frustumCulled = true;
+          node.frustumCulled = config.metricRig && node.isSkinnedMesh ? false : true;
           if (node.material) {
             node.material.transparent = false;
             node.material.needsUpdate = true;
           }
         }
       });
+      if (config.blinkCorrection) configureLilithBlink(model);
       scene.add(model);
 
       const mixer = new THREE.AnimationMixer(model);
@@ -2054,10 +2074,12 @@ function createGardenCompanions() {
   const configs = [
     {
       name: "Lilith",
-      url: "./models/lilith.glb?v=mel1",
-      position: new THREE.Vector3(-2.4, .46, -39.4),
+      url: "./models/lilith.glb?v=20261230-rig",
+      position: new THREE.Vector3(-2.4, .01, -39.4),
       rotationY: Math.PI * .2,
-      scale: .0115,
+      scale: .88,
+      metricRig: true,
+      blinkCorrection: true,
       wanderRadius: 2.1,
       walkSpeed: .68,
       bobAmount: .006,
@@ -2087,10 +2109,11 @@ function createGardenCompanions() {
     },
     {
       name: "Pietro",
-      url: "./models/pietro.glb?v=mel1",
-      position: new THREE.Vector3(4.2, .41, -46.0),
+      url: "./models/pietro.glb?v=20261230-rig",
+      position: new THREE.Vector3(4.2, .01, -46.0),
       rotationY: Math.PI * .85,
-      scale: .012,
+      scale: .96,
+      metricRig: true,
       wanderRadius: 1.8,
       walkSpeed: .7,
       bobAmount: .006,
