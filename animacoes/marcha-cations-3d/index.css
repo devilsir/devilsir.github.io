@@ -2000,3 +2000,28 @@ html, body, #root {
     max-height: min(62dvh, 14rem);
   }
 }
+
+.marcha-lens-step {
+  cursor: pointer;
+  min-height: 36px;
+  line-height: 1.3;
+}
+.marcha-lens-step:not(:disabled):not([aria-pressed="true"]):hover {
+  border-color: #7dd3fc;
+  color: #e0f2fe;
+  background: rgba(14, 165, 233, 0.18);
+}
+.marcha-lens-step[aria-pressed="true"] {
+  border-color: #38bdf8;
+  color: #e0f2fe;
+  background: rgba(14, 165, 233, 0.24);
+  font-weight: 600;
+}
+.marcha-lens-step:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+}
+.marcha-lens-step:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}

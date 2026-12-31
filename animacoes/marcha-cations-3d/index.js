@@ -3,7 +3,7 @@ const container = document.getElementById('root');
 async function start() {
   try {
     const [{ default: React }, { createRoot }, { default: App }] = await Promise.all([
-      import('react'), import('react-dom/client'), import('./App.js?v=20261229-vidro'),
+      import('react'), import('react-dom/client'), import('./App.js?v=20261231-lente'),
     ]);
     createRoot(container).render(React.createElement(App));
   } catch (error) {

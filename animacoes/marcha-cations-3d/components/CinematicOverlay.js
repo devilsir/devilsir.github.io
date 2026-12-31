@@ -53,7 +53,7 @@ function renderChemicalNotation(text) {
         return React.createElement(React.Fragment, { key: idx }, part);
     });
 }
-export const CinematicOverlay = ({ appMode, activeStanza, poemProgress, poemDirectives, poemSheetOpen, activeStage, metrics, isPlaying, playbackSpeed, autoAdvance, voiceEnabled, soundEnabled, cameraPreset, molecularLensOpen, cobaltFilterEnabled, selectedFlameElement, dofEnabled, dockCollapsed, onChangeAppMode, onSelectStage, onSelectStanza, onTogglePoemSheet, onTogglePlay, onChangePlaybackSpeed, onPrevStage, onNextStage, onScrubProgress, onInjectReagentBoost, onResetStage, onChangeCameraPreset, onToggleMolecularLens, onToggleCobaltFilter, onSelectFlameElement, onToggleDof, onToggleVoice, onToggleSound, onToggleAutoAdvance, onToggleDockCollapsed, onOpenGuideModal, }) => {
+export const CinematicOverlay = ({ appMode, activeStanza, poemProgress, poemDirectives, poemSheetOpen, activeStage, metrics, isPlaying, playbackSpeed, autoAdvance, voiceEnabled, soundEnabled, cameraPreset, molecularLensOpen, lensPhaseIndex, lensPhaseTargets, onSelectLensPhase, cobaltFilterEnabled, selectedFlameElement, dofEnabled, dockCollapsed, onChangeAppMode, onSelectStage, onSelectStanza, onTogglePoemSheet, onTogglePlay, onChangePlaybackSpeed, onPrevStage, onNextStage, onScrubProgress, onInjectReagentBoost, onResetStage, onChangeCameraPreset, onToggleMolecularLens, onToggleCobaltFilter, onSelectFlameElement, onToggleDof, onToggleVoice, onToggleSound, onToggleAutoAdvance, onToggleDockCollapsed, onOpenGuideModal, }) => {
     const [openMenu, setOpenMenu] = useState(null);
     const menuContainerRef = useRef(null);
     const isPoemMode = appMode === 'poema' && poemDirectives !== null;
@@ -64,9 +64,12 @@ export const CinematicOverlay = ({ appMode, activeStanza, poemProgress, poemDire
         ? Boolean(poemDirectives?.isFlameCue) || cameraPreset === 'bunsen'
         : activeStage.groupNumber === 5 || cameraPreset === 'bunsen';
     const activeFlameSpec = selectedFlameElement === 'auto' ? null : getFlameElementSpec(selectedFlameElement);
-    const isFlameLensPhase = activeStage.groupNumber === 5 && metrics.phaseIndex >= 2;
-    const lensPhaseSteps = isFlameLensPhase
+    const isGroup5 = activeStage.groupNumber === 5;
+    const isFlameLensPhase = isGroup5 && lensPhaseIndex >= 2;
+    const lensPhaseSteps = isGroup5
         ? [
+            { id: 0, shortLabel: '1. Solvatação' },
+            { id: 1, shortLabel: '2. Decantação' },
             { id: 2, shortLabel: '3. Chama Na⁺' },
             { id: 3, shortLabel: '4. Cobalto K⁺' },
             { id: 4, shortLabel: '5. Espectro' },
@@ -77,28 +80,28 @@ export const CinematicOverlay = ({ appMode, activeStanza, poemProgress, poemDire
             { id: 2, shortLabel: '3. Retículo' },
         ];
     const lensDiagramMode = isFlameLensPhase
-        ? metrics.phaseIndex === 3
+        ? lensPhaseIndex === 3
             ? 'cobalt_filter'
-            : metrics.phaseIndex === 4
+            : lensPhaseIndex === 4
                 ? 'spectrum'
                 : 'flame_excitation'
-        : metrics.phaseIndex === 0
+        : lensPhaseIndex === 0
             ? 'solvation'
-            : metrics.phaseIndex === 1
+            : lensPhaseIndex === 1 && !isGroup5
                 ? 'collision'
                 : 'lattice';
     const primaryCationIon = activeStage.ions.find((ion) => ion.role === 'cation') ?? activeStage.ions[0];
     const primaryAnionIon = activeStage.ions.find((ion) => ion.role === 'reagent_anion') ??
         activeStage.ions[1] ??
         primaryCationIon;
-    const lensPhaseExplanation = isFlameLensPhase
-        ? metrics.phaseIndex === 3
+    const freeLensPhaseExplanation = isFlameLensPhase
+        ? lensPhaseIndex === 3
             ? {
                 badge: 'Fase 4 · Filtragem Óptica (Vidro de Cobalto)',
                 text: 'O vidro de cobalto atenua o amarelo do Na neutro (~589 nm), deixando mais visíveis as linhas violetas do K neutro (404,4 e 404,7 nm; transição 5p → 4s).',
                 footerStatus: 'Filtro de cobalto ativo · Atenua ~589 nm',
             }
-            : metrics.phaseIndex === 4
+            : lensPhaseIndex === 4
                 ? {
                     badge: 'Fase 5 · Espectro Comparativo dos Cátions',
                     text: 'Cada metal emite fótons de energia quantizada distinta (ΔE = hc/λ): Ca²⁺ laranja-tijolo, Ba²⁺ verde-maçã, Sr²⁺ carmim, Cu²⁺ verde-esmeralda e Li⁺ vermelho.',
@@ -109,13 +112,19 @@ export const CinematicOverlay = ({ appMode, activeStanza, poemProgress, poemDire
                     text: 'Os sais coletados no vidro de relógio vaporizam na chama oxidante; átomos neutros de Na emitem luz amarela (~589 nm) na transição 3p → 3s.',
                     footerStatus: 'Excitação Térmica · Transição Eletrônica 3p → 3s',
                 }
-        : metrics.phaseIndex === 0
+        : lensPhaseIndex === 0
             ? {
                 badge: 'Fase 1 · Solvatação Aquosa',
                 text: 'Os cátions flutuam livres cercados por camadas de hidratação (moléculas de H₂O) que estabilizam a carga e impedem a agregação espontânea.',
                 footerStatus: 'Equilíbrio: Qps < Kps · Íons livres solvatados',
             }
-            : metrics.phaseIndex === 1
+            : lensPhaseIndex === 1 && isGroup5
+                ? {
+                    badge: 'Fase 2 · Retículo e Decantação',
+                    text: 'Os cristais de fosfato amoniacal de magnésio sedimentam enquanto a amônia se libera da solução; os íons solúveis seguem para o teste de chama.',
+                    footerStatus: 'Decantação · Sobrenadante translúcido',
+                }
+                : lensPhaseIndex === 1
                 ? {
                     badge: 'Fase 2 · Colisão Efetiva (Qps > Kps)',
                     text: 'Os ânions reagentes rompem a camada de hidratação e estabelecem ligações iônicas diretas, nucleando os primeiros cristais do precipitado.',
@@ -126,6 +135,9 @@ export const CinematicOverlay = ({ appMode, activeStanza, poemProgress, poemDire
                     text: 'Os íons travam em uma rede cristalina ordenada insolúvel que sedimenta por gravidade, deixando o sobrenadante límpido e translúcido.',
                     footerStatus: 'Fase Sólida Estável · Sobrenadante translúcido',
                 };
+    const lensPhaseExplanation = isPoemMode
+        ? { ...freeLensPhaseExplanation, text: poemDirectives.cue.chemicalNote, footerStatus: poemDirectives.cue.chemicalEquation }
+        : freeLensPhaseExplanation;
     // Close popovers when clicking outside
     useEffect(() => {
         if (!openMenu)
@@ -282,15 +294,19 @@ export const CinematicOverlay = ({ appMode, activeStanza, poemProgress, poemDire
                     React.createElement("button", { type: "button", onClick: onToggleMolecularLens, "aria-label": "Fechar Lente Molecular 3D", className: "p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0" },
                         React.createElement(IconClose, { className: "w-4 h-4" }))),
                 React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto px-4 py-3.5 space-y-3.5" },
-                    React.createElement("div", { className: "grid grid-cols-3 gap-1.5", "aria-label": "Etapas Moleculares" }, lensPhaseSteps.map((step) => {
-                        const isStepActive = metrics.phaseIndex === step.id;
-                        const isStepDone = metrics.phaseIndex > step.id;
-                        return (React.createElement("div", { key: step.id, className: `px-2 py-1.5 rounded-lg border text-center text-[11px] font-mono transition-colors ${isStepActive
+                    React.createElement("div", { className: "grid grid-cols-3 gap-1.5", role: "group", "aria-label": "Etapas Moleculares" }, lensPhaseSteps.map((step) => {
+                        const isStepActive = lensPhaseIndex === step.id;
+                        const isStepDone = lensPhaseIndex > step.id;
+                        const target = lensPhaseTargets[step.id];
+                        const available = Boolean(target);
+                        const otherStanza = target?.stanzaId && target.stanzaId !== activeStanza.id;
+                        return (React.createElement("button", { key: step.id, type: "button", "data-testid": `lens-phase-${step.id}`, "aria-pressed": isStepActive, disabled: !available, title: available ? `Visualizar ${step.shortLabel}${otherStanza ? ` na estrofe ${target.stanzaId.split('-').pop()}` : ''}` : 'Esta fase não ocorre neste grupo do poema', onClick: () => onSelectLensPhase(step.id), className: `marcha-lens-step px-2 py-1.5 rounded-lg border text-center text-[11px] font-mono transition-colors ${isStepActive
                                 ? 'bg-sky-500/20 border-sky-400/70 text-sky-100 font-semibold'
                                 : isStepDone
                                     ? 'bg-slate-900/90 border-emerald-500/35 text-emerald-300'
                                     : 'bg-slate-900/60 border-slate-800 text-slate-400'}` }, step.shortLabel));
                     })),
+                    React.createElement("p", { className: "text-[11px] text-slate-400", role: "status" }, isPoemMode ? 'Selecione uma etapa para observar. Se necessário, a lente vai à estrofe correspondente. Play retoma a narração.' : 'Selecione uma etapa para observar. Play retoma a animação.'),
                     React.createElement("div", { className: "rounded-xl bg-[#0D1627] border border-sky-500/30 p-3 space-y-2.5" },
                         React.createElement("div", { className: "flex items-center justify-between gap-2" },
                             React.createElement("span", { className: "text-xs font-mono text-amber-300 font-semibold leading-snug" }, renderChemicalNotation(lensPhaseExplanation.badge))),

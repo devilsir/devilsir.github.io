@@ -5,8 +5,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { GROUP5_TUBE_END_PROGRESS, GROUP5_COBALT_START_PROGRESS, GROUP5_COBALT_END_PROGRESS, getStageById, getNextStageId, getPreviousStageId, computeSimulationMetrics, advanceProgressWithNarrationLock, } from './chemistry/marchaData.js';
 import { getStanzaById, getNextStanzaId, getPreviousStanzaId, advancePoemProgressWithNarrationLock, getPoemSceneDirectives, } from './chemistry/poemaData.js';
+import { getLensPhaseIndex, getLensPhaseTargets } from './chemistry/lensNavigation.js';
 import { LabScene3D } from './components/LabScene3D.js';
-import { CinematicOverlay } from './components/CinematicOverlay.js';
+import { CinematicOverlay } from './components/CinematicOverlay.js?v=20261231-lente';
 import { AnalyticalGuideModal } from './components/AnalyticalGuideModal.js';
 import { labAudio } from './utils/audioNarrator.js';
 const STAGE_TO_STANZA_ID = {
@@ -55,6 +56,8 @@ export default function App() {
     const activeStage = useMemo(() => getStageById(effectiveStageId), [effectiveStageId]);
     const effectiveProgressForMetrics = appMode === 'poema' && poemDirectives ? poemDirectives.tubeProgress : progress;
     const metrics = useMemo(() => computeSimulationMetrics(activeStage, effectiveProgressForMetrics), [activeStage, effectiveProgressForMetrics]);
+    const lensPhaseIndex = getLensPhaseIndex(activeStage, progress, poemDirectives);
+    const lensPhaseTargets = useMemo(() => getLensPhaseTargets(activeStage, appMode === 'poema' ? activeStanza : null), [activeStage, appMode, activeStanza]);
     // Automatic Cobalt Blue Glass activation (Group V Phase 4 in Livre, or K+ lilac verse in Poema)
     const autoCobaltActive = appMode === 'poema' && poemDirectives
         ? Boolean(poemDirectives.cue.useCobaltGlass)
@@ -316,6 +319,25 @@ export default function App() {
             setProgress(val);
         }
     }, [appMode]);
+    const handleSelectLensPhase = useCallback((phase) => {
+        const target = lensPhaseTargets[phase];
+        if (!target || !Number.isFinite(target.progress)) return;
+        labAudio.markUserGesture();
+        labAudio.stopSpeech(true);
+        setIsPlaying(false);
+        setCobaltFilterOverride(null);
+        setRecomecos((n) => n + 1);
+        if (appMode === 'poema') {
+            if (target.stanzaId && target.stanzaId !== activeStanzaId) setActiveStanzaId(target.stanzaId);
+            setPoemProgress(target.progress);
+        }
+        else {
+            setSelectedFlameElement('auto');
+            setProgress(target.progress);
+        }
+        setMolecularLensOpen(true);
+        setCameraPreset('molecular');
+    }, [appMode, activeStanzaId, lensPhaseTargets]);
     const handleInjectReagentBoost = useCallback(() => {
         labAudio.playDropSound();
         labAudio.playBubbleSound();
@@ -416,7 +438,7 @@ export default function App() {
     }, []);
     return (React.createElement("main", { className: "relative w-screen h-screen marcha-root overflow-hidden bg-[#0B0A08] select-none" },
         React.createElement(LabScene3D, { appMode: appMode, poemDirectives: poemDirectives, activeStageId: effectiveStageId, progress: appMode === 'poema' ? poemProgress : progress, isPlaying: isPlaying, playbackSpeed: playbackSpeed, cameraPreset: cameraPreset, molecularLensOpen: molecularLensOpen, cobaltFilterEnabled: cobaltFilterEnabled, cobaltFilterOverride: cobaltFilterOverride, selectedFlameElement: selectedFlameElement, dofEnabled: dofEnabled, onSelectStage: handleSelectStage, onInjectReagentBoost: handleInjectReagentBoost }),
-        React.createElement(CinematicOverlay, { appMode: appMode, activeStanza: activeStanza, poemProgress: poemProgress, poemDirectives: poemDirectives, poemSheetOpen: poemSheetOpen, activeStage: activeStage, metrics: metrics, isPlaying: isPlaying, playbackSpeed: playbackSpeed, autoAdvance: autoAdvance, voiceEnabled: voiceEnabled, soundEnabled: soundEnabled, cameraPreset: cameraPreset, molecularLensOpen: molecularLensOpen, cobaltFilterEnabled: cobaltFilterEnabled, selectedFlameElement: selectedFlameElement, dofEnabled: dofEnabled, dockCollapsed: dockCollapsed, onChangeAppMode: handleChangeAppMode, onSelectStage: handleSelectStage, onSelectStanza: handleSelectStanza, onTogglePoemSheet: handleTogglePoemSheet, onTogglePlay: handleTogglePlay, onChangePlaybackSpeed: setPlaybackSpeed, onPrevStage: handlePrev, onNextStage: handleNext, onScrubProgress: handleScrubProgress, onInjectReagentBoost: handleInjectReagentBoost, onResetStage: handleResetCurrent, onChangeCameraPreset: handleChangeCameraPreset, onToggleMolecularLens: handleToggleMolecularLens, onToggleCobaltFilter: handleToggleCobaltFilter, onSelectFlameElement: handleSelectFlameElement, onToggleDof: () => setDofEnabled((d) => !d), onToggleVoice: handleToggleVoice, onToggleSound: handleToggleSound, onToggleAutoAdvance: () => setAutoAdvance((a) => !a), onToggleDockCollapsed: () => setDockCollapsed((c) => !c), onOpenGuideModal: () => setIsGuideModalOpen(true) }),
+        React.createElement(CinematicOverlay, { appMode: appMode, activeStanza: activeStanza, poemProgress: poemProgress, poemDirectives: poemDirectives, poemSheetOpen: poemSheetOpen, activeStage: activeStage, metrics: metrics, isPlaying: isPlaying, playbackSpeed: playbackSpeed, autoAdvance: autoAdvance, voiceEnabled: voiceEnabled, soundEnabled: soundEnabled, cameraPreset: cameraPreset, molecularLensOpen: molecularLensOpen, lensPhaseIndex: lensPhaseIndex, lensPhaseTargets: lensPhaseTargets, onSelectLensPhase: handleSelectLensPhase, cobaltFilterEnabled: cobaltFilterEnabled, selectedFlameElement: selectedFlameElement, dofEnabled: dofEnabled, dockCollapsed: dockCollapsed, onChangeAppMode: handleChangeAppMode, onSelectStage: handleSelectStage, onSelectStanza: handleSelectStanza, onTogglePoemSheet: handleTogglePoemSheet, onTogglePlay: handleTogglePlay, onChangePlaybackSpeed: setPlaybackSpeed, onPrevStage: handlePrev, onNextStage: handleNext, onScrubProgress: handleScrubProgress, onInjectReagentBoost: handleInjectReagentBoost, onResetStage: handleResetCurrent, onChangeCameraPreset: handleChangeCameraPreset, onToggleMolecularLens: handleToggleMolecularLens, onToggleCobaltFilter: handleToggleCobaltFilter, onSelectFlameElement: handleSelectFlameElement, onToggleDof: () => setDofEnabled((d) => !d), onToggleVoice: handleToggleVoice, onToggleSound: handleToggleSound, onToggleAutoAdvance: () => setAutoAdvance((a) => !a), onToggleDockCollapsed: () => setDockCollapsed((c) => !c), onOpenGuideModal: () => setIsGuideModalOpen(true) }),
         React.createElement(AnalyticalGuideModal, { isOpen: isGuideModalOpen, onClose: () => setIsGuideModalOpen(false), activeStageId: effectiveStageId, onSelectStage: (id) => {
                 setAppMode('livre');
                 handleSelectStage(id);
