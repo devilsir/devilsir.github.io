@@ -1689,6 +1689,17 @@ html, body, #root {
   display: none;
 }
 
+.marcha-dock button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.marcha-dock button > svg {
+  flex-shrink: 0;
+}
+
 .marcha-mobile-pill {
   flex: 0 0 auto;
   display: inline-flex;
