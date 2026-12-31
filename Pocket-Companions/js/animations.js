@@ -117,11 +117,26 @@ export class AnimationController {
     return this.waitFinish(action, token);
   }
 
-  update(delta) { this.mixer.update(delta); }
+  update(delta) {
+    const blink = this.actions.get('blink');
+    if (blink && (this.currentName === 'walk' || this.currentName === 'run')) {
+      this.blinkDelay = (this.blinkDelay ?? 2.4) - delta;
+      if (this.blinkDelay <= 0 && !blink.isRunning()) {
+        blink.clampWhenFinished = false;
+        blink.reset().setLoop(THREE.LoopOnce, 1).setEffectiveWeight(1).setEffectiveTimeScale(1).play();
+        this.blinkDelay = 2.8 + Math.random() * 2.4;
+      }
+    } else {
+      if (blink && blink !== this.currentAction && blink.isRunning()) blink.stop();
+      this.blinkDelay = null;
+    }
+    this.mixer.update(delta);
+  }
 
   stop() {
     this.nextToken();
     this.mixer.stopAllAction();
+    this.blinkDelay = null;
     this.currentAction = null;
     this.currentName = null;
   }

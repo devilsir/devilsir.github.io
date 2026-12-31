@@ -4,6 +4,7 @@ export const PET_PHYSICAL_PROFILES = {
   apollo: { targetHeight: 1.08, radius: 0.31, size: 'cat' },
   lilith: { targetHeight: 1.08, radius: 0.31, size: 'cat' },
   pandora: { targetHeight: 1.08, radius: 0.32, size: 'cat' },
+  antonio: { targetHeight: 1.13, radius: 0.33, size: 'cat' },
   pietro: { targetHeight: 1.12, radius: 0.33, size: 'cat' },
   // Dog sizes aligned with the reference app proportions:
   // small dogs ≈ 1.2x cat height, medium ≈ 1.35x, large ≈ 1.5x+

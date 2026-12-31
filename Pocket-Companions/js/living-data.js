@@ -7,6 +7,7 @@ export const PET_TRAIT_SEEDS = {
   lilith: { playful: 45, lazy: 44, affectionate: 67, brave: 55, stubborn: 49, foodMotivated: 40, sociable: 48, independent: 73, curious: 86, calm: 78 },
   pandora: { playful: 58, lazy: 46, affectionate: 74, brave: 57, stubborn: 44, foodMotivated: 45, sociable: 55, independent: 68, curious: 91, calm: 76 },
   pietro: { playful: 74, lazy: 48, affectionate: 88, brave: 50, stubborn: 45, foodMotivated: 86, sociable: 72, independent: 35, curious: 68, calm: 58 },
+  antonio: { playful: 73, lazy: 35, affectionate: 72, brave: 64, stubborn: 47, foodMotivated: 55, sociable: 61, independent: 65, curious: 90, calm: 75 },
   chica: { playful: 63, lazy: 38, affectionate: 78, brave: 58, stubborn: 38, foodMotivated: 61, sociable: 75, independent: 38, curious: 71, calm: 66 },
   kate: { playful: 49, lazy: 42, affectionate: 68, brave: 61, stubborn: 52, foodMotivated: 46, sociable: 55, independent: 70, curious: 77, calm: 80 },
   bolt: { playful: 92, lazy: 12, affectionate: 64, brave: 78, stubborn: 61, foodMotivated: 55, sociable: 76, independent: 46, curious: 82, calm: 22 },
@@ -156,6 +157,7 @@ export const PET_QUESTS = {
   lilith: { title: { en: 'Moonlit Footprints', pt: 'Pegadas ao Luar' }, steps: [{ en: 'Visit the night park.', pt: 'Visite o parque noturno.' }, { en: 'Follow the silver clues.', pt: 'Siga as pistas prateadas.' }, { en: 'Meet the friendly apparition.', pt: 'Encontre a aparição amigável.' }] },
   pandora: { title: { en: 'Pandora and the Hidden Glow', pt: 'Pandora e o Brilho Escondido' }, steps: [{ en: 'Explore the garden together.', pt: 'Explore o jardim com ela.' }, { en: 'Discover a hidden secret.', pt: 'Descubra um segredo escondido.' }, { en: 'Take a memory photo.', pt: 'Tire uma foto de lembrança.' }] },
   pietro: { title: { en: 'The Curious Little Lock', pt: 'A Fechadura Curiosa' }, steps: [{ en: 'Find three puzzle marks.', pt: 'Encontre três marcas de quebra-cabeça.' }, { en: 'Solve the garden pattern.', pt: 'Resolva o padrão do jardim.' }, { en: 'Open the tiny secret door.', pt: 'Abra a pequena porta secreta.' }] },
+  antonio: { title: { en: 'A Garden Portrait', pt: 'Um Retrato no Jardim' }, steps: [{ en: 'Explore the garden with Antonio.', pt: 'Explore o jardim com Antonio.' }, { en: 'Ask Antonio for his paw.', pt: 'Peça a pata ao Antonio.' }, { en: 'Take a photo of Antonio.', pt: 'Tire uma foto do Antonio.' }] },
   kate: { title: { en: 'A Helping Paw', pt: 'Uma Patinha Amiga' }, steps: [{ en: 'Meet a companion pet.', pt: 'Encontre outro pet.' }, { en: 'Share a toy peacefully.', pt: 'Compartilhe um brinquedo em paz.' }, { en: 'Complete a social memory.', pt: 'Complete uma memória social.' }] },
   caramelo: { title: { en: 'The Mysterious Trail', pt: 'A Trilha Misteriosa' }, steps: [{ en: 'Find the first scent clue.', pt: 'Encontre a primeira pista de cheiro.' }, { en: 'Track it through the town square.', pt: 'Siga pela praça.' }, { en: 'Discover the hidden picnic.', pt: 'Descubra o piquenique escondido.' }] }
 };
@@ -205,6 +207,11 @@ export const PET_QUEST_TRIGGERS = {
     { type: 'play', any: [{ key: 'gameId', value: 'hidden' }, { key: 'gameId', value: 'memory' }] },
     { type: 'scent' },
     { type: 'secret', key: 'id', value: 'secret-door' }
+  ],
+  antonio: [
+    { type: 'walk', key: 'room', value: 'garden' },
+    { type: 'command', key: 'commandId', value: 'paw' },
+    { type: 'photo' }
   ],
   kate: [
     { type: 'social' },
@@ -467,6 +474,18 @@ export const PET_ACCESSORY_FITS = {
       cape: { position: [0, 0.08, -0.01], rotation: [0, 0, 0], scale: 0.94 },
     }
   },
+  antonio: {
+    scale: 1,
+    bones: { head: 'head0', neck: 'neck0', back: 'body_top0' },
+    accessories: {
+      bandana: { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 },
+      bow: { position: [0.074, 0.123, 0.083], rotation: [0.12, 0.27, 0.3], scale: 0.38 },
+      hat: { position: [0, 0.158, 0.03], rotation: [0, 0, 0], scale: 0.39 },
+      glasses: { position: [0, 0.042, 0.057], rotation: [0, 0, 0], scale: [0.98, 0.81, 0.7] },
+      backpack: { position: [0, 0.283, -0.105], rotation: [-0.44, Math.PI, 0], scale: 0.78 },
+      cape: { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 }
+    }
+  },
   chica: {
     scale: 1,
     bones: { head: 'head0', neck: 'neck0', back: 'body_top0' },
@@ -572,6 +591,7 @@ export const ANIMATION_CAPABILITIES = {
   lilith: RIG_ANIMATIONS,
   pandora: ['bite_attack','get_up_from_lying_down','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','walk'],
   pietro: RIG_ANIMATIONS,
+  antonio: [...RIG_ANIMATIONS, 'blink'],
   caramelo: RIG_ANIMATIONS,
   bolt: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','threaten','walk'],
   chica: ['bite_attack','get_up_from_lying_down','get_up_from_sitting','give_paw','idle','jump','jump_end','jump_fall','jump_start','lie_down','lying_down_idle','paw_attack','run','sit','sitting_idle','sleep','threaten','walk'],

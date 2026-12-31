@@ -73,6 +73,23 @@ export const PETS = {
     voiceOptions: { volume: 0.84 },
     modifiers: { boredom: 1.0, obstacle: 1.0, calmBond: 1.08, foodJoy: 1.22 }
   },
+  antonio: {
+    id: 'antonio',
+    name: 'Antonio',
+    model: 'assets/models/antonio_rig.glb',
+    accent: '#e8b766',
+    accent2: '#71d4c0',
+    personality: 'Antonio watches every leaf in the garden. This patient tabby loves a good chase and a quiet cuddle afterwards.',
+    trait: 'Sharp Eyes',
+    species: 'cat',
+    voices: {
+      call: 'voice-apollo-call',
+      happy: 'voice-apollo-happy',
+      calm: 'voice-apollo-calm'
+    },
+    voiceOptions: { volume: 0.8, rate: 0.93 },
+    modifiers: { boredom: 0.96, obstacle: 1.1, calmBond: 1.16, foodJoy: 1.0 }
+  },
   chica: {
     id: 'chica',
     name: 'Chica',

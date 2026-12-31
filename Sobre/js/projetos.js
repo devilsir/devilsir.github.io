@@ -64,7 +64,7 @@
       itens: [
         { nome: "Effects Lab", capa: "effects-lab.jpg", link: site + "effects/", texto: "Escolha um personagem, troque as ações e teste efeitos de fogo, gelo e luz." },
         { nome: "Chora Timbó", capa: "chora-timbo.jpg", link: site + "choratimbo/", texto: "Uma cena de humor em 3D: interaja com o personagem e descubra como ele reage." },
-        { nome: "Pocket Companions", capa: "pocket-companions.jpg", link: site + "Pocket-Companions/", texto: "Apollo, Lilith, Pietro, Caramelo, Kiara e Paçoca em versão de bolso, para alimentar, brincar e ver crescer." },
+        { nome: "Pocket Companions", capa: "pocket-companions.jpg", link: site + "Pocket-Companions/", texto: "Apollo, Lilith, Pietro, Antônio, Caramelo, Kiara e Paçoca em versão de bolso, para alimentar, brincar e ver crescer." },
         { nome: "O Pequeno Museu da Lilith", capa: "museu-lilith.jpg", link: site + "Pequeno%20Museu%20da%20Lilith/", texto: "Visite um memorial interativo em 3D e descubra fotos, objetos e histórias da vida de Lilith." }
       ]
     },
