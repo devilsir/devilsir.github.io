@@ -129,3 +129,5 @@ Em Modelos, o treinamento contínuo é opcional: usa dados compatíveis, 60% da 
 
 ### Vida urbana
 Os cenários têm quiosques de sorvete e minimercado, comerciantes e clientes com compra e saída real, encontros de pedestres, cachorro com guia e passada, ônibus com porta animada e embarque/desembarque, semáforos e travessias protegidas. Os veículos seguem distância e semáforo; entregas têm faixa de serviço junto à calçada e prioridade antes do embarque ou travessia. A atividade respeita a pausa do jogo, o horário e a chuva, sem alterar a economia da empresa.
+
+As barreiras agora recalculam a ligação ao encontrar grades adjacentes, inclusive em saves anteriores. Quando a forma original não cobre todas as direções, a grade se completa formando reta, quina, T ou cruz. O recuo em U permanece quando compatível; a catraca mantém a passagem livre, as ligações não atravessam andares nem ocupam células vazias. Prévia, modelo renderizado, navegação e proteção usam a mesma topologia.

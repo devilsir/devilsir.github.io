@@ -264,19 +264,28 @@ export const BUILD = {
 
 };
 function gradeDobrada(k,d,type) {
-  const path=FENCE_PATHS[type].map(([x,z])=>[x,z]);
+  const paths=d.fencePaths||[FENCE_PATHS[type]],points=new Map(),segments=new Map();
+  for(const path of paths)for(let i=0;i<path.length;i++){
+    const pt=path[i],key=pt.join(',');points.set(key,pt);
+    if(i){const a=path[i-1],b=pt,k=[a.join(','),b.join(',')].sort().join(';');segments.set(k,[a,b]);}
+  }
   const inset=([x,z])=>[Math.abs(x)===.5?Math.sign(x)*.468:x,Math.abs(z)===.5?Math.sign(z)*.468:z];
-  for(const pt of path){
+  for(const pt of points.values()){
     const [x,z]=inset(pt);
     k.caixa(.058,.055,.058,P.grafite,x,0,z,{b:.008});
     k.caixa(.042,1.23,.042,P.aco,x,.055,z,{b:.006});
     k.caixa(.062,.05,.062,P.grafite,x,1.25,z,{b:.01});
   }
-  for(let i=1;i<path.length;i++){
-    const [ax,az]=path[i-1],[bx,bz]=path[i],len=Math.hypot(bx-ax,bz-az),ry=-Math.atan2(bz-az,bx-ax);
+  for(const [[ax,az],[bx,bz]] of segments.values()){
+    const len=Math.hypot(bx-ax,bz-az),ry=-Math.atan2(bz-az,bx-ax);
+    if(len<.005)continue;
+    const aEdge=Math.abs(ax)===.5||Math.abs(az)===.5,bEdge=Math.abs(bx)===.5||Math.abs(bz)===.5;
+    const insetA=aEdge?.0005:.018,insetB=bEdge?.0005:.018,railLen=len-insetA-insetB;
+    if(railLen<=0)continue;
     k.em((ax+bx)/2,0,(az+bz)/2,ry,0,0,k=>{
-      for(const y of [.18,1.18])k.caixa(len-.001,.044,.045,P.grafite,0,y,0,{b:.005});
-      k.caixa(len-.001,.022,.024,P.aco,0,.65,0,{b:.003});
+      const offset=(insetA-insetB)/2;
+      for(const y of [.18,1.18])k.caixa(railLen,.044,.045,P.grafite,offset,y,0,{b:.005});
+      k.caixa(railLen,.022,.024,P.aco,offset,.65,0,{b:.003});
       const n=Math.max(0,Math.ceil(len/.1)-1);
       for(let j=1;j<=n;j++)k.caixa(.017,1,.025,P.aco,-len/2+len*j/(n+1),.224,0,{b:.003});
     });

@@ -159,9 +159,9 @@ export const MODULES = {
   firewall: { n: 'Gateway de segurança', g: 'Segurança', w: 1, h: 1, price: 9500, cyber: 1, pw: .25, d: 'Reduz a chance de interrupções digitais na instalação, sem eliminar o risco.' },
   backupseg:{ n: 'Cofre de backup e recuperação', g: 'Segurança', w: 1, h: 1, price: 18000, backup: 1, pw: .4, d: 'Limita a perda de progresso de treinos próprios e reduz o custo de recuperação de incidentes.' },
   seguranca:{ n: 'Segurança física (catraca)', g: 'Segurança', w: 1, h: 1, price: 5200, guard: 1, d: 'Passagem controlada: funcionários atravessam pelo centro. Use barreiras metálicas ao lado para delimitar a entrada.' },
-  barreira: { n: 'Barreira metálica', g: 'Segurança', w: 1, h: 1, price: 420, fence: 1, d: 'Grade metálica de 1 bloco, giratória em 90°. Bloqueia passagem de pessoas; conecte trechos para cercar a área.' },
-  barreira_l: { n: 'Barreira metálica de quina (L)', g: 'Segurança', w: 1, h: 1, price: 520, fence: 1, d: 'Quina de 90° para unir dois trechos perpendiculares. Encaixa automaticamente com as grades vizinhas; use Girar para escolher a orientação. Ocupa um bloco.' },
-  barreira_u: { n: 'Barreira metálica em U', g: 'Segurança', w: 1, h: 1, price: 680, fence: 1, d: 'Grade em U para unir duas barreiras retas com um recuo. Encaixa automaticamente com as grades vizinhas; use Girar para mudar o lado aberto. Ocupa um bloco.' },
+  barreira: { n: 'Barreira metálica', g: 'Segurança', w: 1, h: 1, price: 420, fence: 1, d: 'Grade metálica de 1 bloco, giratória em 90°. Bloqueia passagem de pessoas; conecta automaticamente às grades vizinhas, inclusive em quinas e junções.' },
+  barreira_l: { n: 'Barreira metálica de quina (L)', g: 'Segurança', w: 1, h: 1, price: 520, fence: 1, d: 'Quina de 90° para unir dois trechos perpendiculares. Completa automaticamente as ligações com grades vizinhas; use Girar para orientar peças livres. Ocupa um bloco.' },
+  barreira_u: { n: 'Barreira metálica em U', g: 'Segurança', w: 1, h: 1, price: 680, fence: 1, d: 'Grade em U para unir duas barreiras retas com um recuo. Completa automaticamente as ligações com grades vizinhas; o recuo em U é preservado quando compatível. Ocupa um bloco.' },
   cameras: { n: 'Câmera de segurança', g: 'Segurança', w: 1, h: 1, price: 1700, camera: 1, pw: .05, d: 'Monitoramento visual independente da catraca; melhora a detecção e reduz danos em incidentes físicos.' },
 };
 export const MODULE_GROUPS = ['Escritório', 'Laboratório', 'Computação', 'Energia', 'Refrigeração', 'Segurança'];

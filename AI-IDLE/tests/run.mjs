@@ -488,7 +488,8 @@ t('barreiras em L e U: catálogo, rotacionar, mover, proteção, pátio, laje e 
  ok(I.place(S,st,'barreira_l',5,0,0).ok);
  const p=physicalProtection(S,st);eq(p.fences,2);eq(p.guarded,1);
  const corner=st.mods.find(m=>m.t==='barreira_l');
- ok(I.moveMod(S,st,corner.id,5,0,2).ok);eq(physicalProtection(S,st).guarded,0);
+ ok(I.moveMod(S,st,corner.id,5,0,2).ok);eq(physicalProtection(S,st).guarded,1);
+ ok(I.moveMod(S,st,corner.id,5,1,2).ok);eq(physicalProtection(S,st).guarded,0);
  ok(I.moveMod(S,st,corner.id,5,0,0).ok);eq(physicalProtection(S,st).guarded,1);
  st.patio=5;ok(I.place(S,st,'barreira_u',0,0,1,'p').ok);
  ok(I.place(S,st,'barreira_l',0,0,3,'r').ok);

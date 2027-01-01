@@ -26,9 +26,8 @@ export class Nav {
     }
     return this;
   }
-  barreira(x,z,rot,type='barreira') {
-    const path=fencePath(type,rot);
-    for(let i=1;i<path.length;i++){
+  barreira(x,z,rot,type='barreira',paths=null) {
+    for(const path of paths||[fencePath(type,rot)])for(let i=1;i<path.length;i++){
       const [a,b]=path[i-1],[c,d]=path[i];
       this.bloquear(x+(a+c)/2,z+(b+d)/2,Math.max(.045,Math.abs(a-c)/2),Math.max(.045,Math.abs(b-d)/2));
     }

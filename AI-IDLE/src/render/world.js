@@ -9,7 +9,7 @@ import { montarCenario, assarLuz, letreiro, carro } from './cenario.js';
 import { pessoa, animar, guardaChuva, agente, animarAgente } from './pessoas.js';
 import { criarPos, criarReflexo } from './pos.js';
 import { MODULES } from '../data/hardware.js';
-import { fenceRotation } from '../data/fence-shapes.js';
+import { fenceRotation, fencePlan, fenceLocalPlan, isFence } from '../data/fence-shapes.js';
 import { ROLES, AGENT_ROLES, DEPTS } from '../data/people.js';
 import { layout, dims, fits, center } from '../sim/infra.js';
 import { ST, departmentActivity } from '../sim/work.js';
@@ -84,12 +84,12 @@ export function createWorld(el, getS, opts) {
     // módulos: um lote para os prontos, outro (holográfico) para os que aguardam entrega
     const lote = new Lote(), espera = new Lote(), caixas = [], luzes = [...cen.luzes], L = layout(S, st);
     nPosto = 1; const ext = (nivel === 0 || nivel==='p' || nivel==='f') && st.patio ? st.patio + 1 : 0; nav = new Nav(W + ext, H, ext / 2); if (ext) { const zd = H * .175; for (const [z0, z1] of [[-H / 2, zd - .6], [zd + .6, H / 2]]) nav.caixa(W / 2 + .2, (z0 + z1) / 2, .18, (z1 - z0) / 2); } for (const m of emVista(st)) {
-      const ini = [lote.buf.op.i.length, lote.buf.vd.i.length, lote.buf.tl.p.length / 3], [w, h] = dims(m.t, m.r), c = cell2w(m.x + desloca(st, m.f) + w / 2, m.y + h / 2), ry = -m.r * Math.PI / 2, k = m.wait > 0 ? espera : lote, d = dados(m.id), M = MODULES[m.t]; if(m.f==='r')c.y=(nivel==='r'?0:ALT*((st.up||0)+1))+.037; k.reset(); k.em(c.x, c.y, c.z, ry, 0, 0, k => (BUILD[m.t] || (k => k.caixa(.8, .8, .8, P.cinza)))(k, d));
+      const ini = [lote.buf.op.i.length, lote.buf.vd.i.length, lote.buf.tl.p.length / 3], [w, h] = dims(m.t, m.r), c = cell2w(m.x + desloca(st, m.f) + w / 2, m.y + h / 2), ry = -m.r * Math.PI / 2, k = m.wait > 0 ? espera : lote, d = dados(m.id), M = MODULES[m.t]; if(isFence(m.t))d.fencePaths=fenceLocalPlan(m,st.mods);if(m.f==='r')c.y=(nivel==='r'?0:ALT*((st.up||0)+1))+.037; k.reset(); k.em(c.x, c.y, c.z, ry, 0, 0, k => (BUILD[m.t] || (k => k.caixa(.8, .8, .8, P.cinza)))(k, d));
       const g = new THREE.Group(); g.position.copy(c); g.rotation.y = ry; g.updateMatrixWorld(true); g.userData = { pick: { kind: 'mod', id: m.id }, mod: m, d, topo: k.max.y }; root.add(g); modG.set(m.id, g); pickables.push(g); const t = k.max.clone().sub(k.min), alvo = new THREE.Mesh(new THREE.BoxGeometry(Math.max(.2, t.x), Math.max(.2, t.y), Math.max(.2, t.z)), INVIS); alvo.position.copy(k.min).add(k.max).multiplyScalar(.5).sub(c).applyAxisAngle(EIXO_Y, -ry); alvo.rotation.y = -ry; alvo.visible = false; g.add(alvo);
       if (m.wait > 0) { labels.push({ el: lbl('', ''), pos: c.clone().setY(k.max.y + .35), mod: m }); continue; }
       const postos = postosDe(lote.buf.tl, ini[2], d.assentos.map(a => V(a[0], 0, a[1]).applyMatrix4(g.matrixWorld)));
       nav.rasterizar(lote.buf.op, ini[0]); nav.rasterizar(lote.buf.vd, ini[1]);
-      if(d.fence&&(m.f!=='r'||nivel==='r'))nav.barreira(c.x,c.z,m.r,m.t);
+      if(d.fence&&(m.f!=='r'||nivel==='r'))nav.barreira(c.x,c.z,m.r,m.t,fencePlan(m,st.mods));
       if(d.gate){
         nav.catraca(c.x,c.z,m.r);
         const leaves=[],glass=new THREE.MeshStandardMaterial({color:0x78cce8,transparent:true,opacity:.55,metalness:.18,roughness:.22,depthWrite:false});
@@ -496,6 +496,16 @@ export function createWorld(el, getS, opts) {
     if(build.manualNext){build.manualCell=key;build.manualNext=false;}
     if(build.manualCell!==key&&(MODULES[build.t]?.fence||build.t==='seguranca'))build.r=fenceRotation(build.t,build.r,st.mods,x-dx,y,fp,build.move);
     build.key=key;
+    if(isFence(build.t)){
+      const candidate={id:build.move||'preview',t:build.t,r:build.r,x:x-dx,y,f:fp};
+      const paths=fenceLocalPlan(candidate,st.mods.filter(m=>m.id!==build.move)),shape=JSON.stringify(paths);
+      if(ghost.userData.fenceKey!==shape){
+        for(const child of [...ghost.children])if(child!==ghost.userData.pad){ghost.remove(child);child.geometry?.dispose();}
+        const k=new Lote(),d=dados('fantasma');d.fencePaths=paths;BUILD[build.t](k,d);
+        for(const q of ['op','fo','vd','tl']){const g=k.geometria(q);if(g)ghost.add(new THREE.Mesh(g,FANTASMA));}
+        ghost.userData.fenceKey=shape;
+      }
+    }
     const ok=nivel!=='f'&&fits(st,build.t,x-dx,y,build.r,build.move,fp),k=ok?0x59d39a:0xff5050;
     ghost.position.copy(cell2w(x+w/2,y+h/2));ghost.rotation.y=-build.r*Math.PI/2;FANTASMA.uniforms.c.value.set(k);ghost.userData.pad.material.color.set(k);
     return {x:x-dx,y,r:build.r,f:fp,ok};

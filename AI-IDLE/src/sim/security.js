@@ -1,6 +1,6 @@
 import { layout } from './infra.js';
 import { MODULES } from '../data/hardware.js';
-import { fenceConnects } from '../data/fence-shapes.js';
+import { fencePlanConnects } from '../data/fence-shapes.js';
 import { can, post, yes, no, note, clamp, sum, rnd, inflation, uid } from './core.js';
 import { deptPower } from './work.js';
 
@@ -18,7 +18,7 @@ export function physicalProtection(S,st) {
   let guarded=0;
   for(const g of gates){
     const dx=g.r%2?0:1,dy=g.r%2?1:0;
-    const beside=side=>fences.some(f=>(f.f||0)===(g.f||0)&&f.x===g.x+dx*side&&f.y===g.y+dy*side&&fenceConnects(f.t,f.r,-dx*side,-dy*side));
+    const beside=side=>fences.some(f=>(f.f||0)===(g.f||0)&&f.x===g.x+dx*side&&f.y===g.y+dy*side&&fencePlanConnects(f,st.mods,-dx*side,-dy*side));
     guarded+=Number(beside(-1)&&beside(1));
   }
   const camera=l.camera||0,gate=l.guard||0,team=deptPower(S,'qualidade','seg');

@@ -5,7 +5,7 @@ const THREE=await import('three');
 const {Lote}=await import('../src/render/lote.js');
 const {BUILD,dados}=await import('../src/render/models3d.js');
 const {Nav}=await import('../src/render/nav.js');
-const {fencePath,fenceConnects,fenceRotation}=await import('../src/data/fence-shapes.js');
+const {fencePath,fenceConnects,fenceRotation,fencePlan,fenceLocalPlan,fencePlanConnects}=await import('../src/data/fence-shapes.js');
 const {routeClear}=await import('../src/render/seat-access.js');
 function add(nav,type,x,z,rot){
  const l=new Lote(),d=dados(type);l.em(x,0,z,-rot*Math.PI/2,0,0,k=>BUILD[type](k,d));
@@ -133,3 +133,47 @@ for(let rot=0;rot<4;rot++){
  assert.ok(!nav.passoLivre(front,inside),'C fechado na frente');
 }
 console.log('C de cinco peças: três na frente e uma lateral de cada lado, quatro orientações, abertura correta e todas as junções encaixadas.');
+
+function actualFence(mesh,mods){
+ const l=new Lote(),d=dados(mesh.id);
+ if(mesh.t!=='seguranca')d.fencePaths=fenceLocalPlan(mesh,mods);
+ l.em(mesh.x,0,mesh.y,-mesh.r*Math.PI/2,0,0,k=>BUILD[mesh.t](k,d));
+ return {l,mesh:new THREE.Mesh(l.geometria('op'),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}))};
+}
+function connected(p,q,mods){
+ const dx=q.x-p.x,dz=q.y-p.y;
+ assert.ok(fencePlanConnects(p,mods,dx,dz)&&fencePlanConnects(q,mods,-dx,-dz),'ports must align');
+ const x=p.x+dx*.5,z=p.y+dz*.5;
+ const a=actualFence(p,mods),b=actualFence(q,mods);
+ const gap=gapAt(a.mesh,dx,dz,x,z,.2,-1)+gapAt(b.mesh,dx,dz,x,z,.2,1);
+ assert.ok(gap<.002,'actual vertices leave gap '+gap);
+}
+for(let rot=0;rot<4;rot++){
+ const rotate=([x,z])=>rot===0?[x,z]:rot===1?[-z,x]:rot===2?[-x,-z]:[z,-x];
+ for(let mis=0;mis<4;mis++){
+  // The five-piece C, saved with arbitrary WRONG rotations, no reliance on placement order.
+  const mods=[['barreira',0,-1],['barreira_l',-1,-1],['barreira_l',1,-1],['barreira',-1,0],['barreira',1,0]].map(([t,x,y],i)=>{
+   const [a,b]=rotate([x,y]);return {id:'old-'+i,t,x:a,y:b,r:(mis+i*3)%4};
+  });
+  const nav=new Nav(9,9);
+  for(const p of mods){
+   const {l}=actualFence(p,mods);nav.rasterizar(l.buf.op);nav.barreira(p.x,p.y,p.r,p.t,fencePlan(p,mods));
+   for(const q of mods)if(p.id<q.id&&Math.abs(p.x-q.x)+Math.abs(p.y-q.y)===1)connected(p,q,mods);
+  }
+  nav.folga();
+  assert.ok(nav.passoLivre(rotate([0,2]),rotate([0,0])),'C must keep intended opening');
+  assert.ok(!nav.passoLivre(rotate([0,-2]),rotate([0,0])),'C must block front');
+  // Extension placed AFTER the old corner must update that corner automatically.
+  const corner=mods[1],rest=mods.filter(p=>p!==mods[3]),before=fencePlan(corner,rest),after=fencePlan(corner,mods);
+  assert.ok(fencePlanConnects(corner,mods,mods[3].x-corner.x,mods[3].y-corner.y));
+  for(const q of [mods[0],mods[3]])connected(corner,q,mods);
+ }
+}
+const tee=[{id:'c',t:'barreira',x:0,y:0,r:0},...[[1,0],[-1,0],[0,1],[0,-1]].map(([x,y],i)=>({id:'n'+i,t:i===0?'seguranca':'barreira_l',x,y,r:0}))];
+for(const q of tee.slice(1))connected(tee[0],q,tee);
+assert.equal(fencePlan(tee[0],tee).length,4);
+const gate=tee[1];
+assert.ok(!fencePlanConnects(gate,tee,0,1),'gate passage remains clear');
+const floors=[{id:'a',t:'barreira',x:0,y:0,r:0,f:0},{id:'b',t:'barreira',x:0,y:1,r:0,f:1}];
+assert.deepEqual(fencePlan(floors[0],floors),[fencePath('barreira',0)]);
+console.log('Auto-completar: 16 C com rotações incorretas, junção de todas as peças, cruz/T, acesso de catraca e andares independentes.');
