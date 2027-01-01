@@ -1,3 +1,4 @@
+import {preTrainMem} from './compute.js';
 import {cleanBrand} from '../data/branding.js';
 // Laboratório: dados → arquitetura → treinamento → pós-treino → avaliação → publicação.
 // O modelo de desempenho é uma lei de escala SIMPLIFICADA (estilo Chinchilla) e não reproduz números reais.
@@ -94,15 +95,15 @@ export const PURPOSE = {
   traducao: { n: 'Tradução', dom: { tra: 1.6, ling: .5 } }, educacao: { n: 'Educação', dom: { fac: 1.2, seg: .8, ling: .5 } }, visao: { n: 'Visão', dom: { vis: 1.6 }, mod: 'vis' }, voz: { n: 'Voz', dom: { aud: 1.6, ling: .3 }, mod: 'aud' }, midia: { n: 'Imagem e vídeo (multimodal)', dom: { vid: 1.6, vis: .6 }, mod: 'vid' }, imagem: { n:'Geração de imagens',dom:{vis:1.8,ling:.2},mod:'vis',need:'video',media:1 }, video:{n:'Geração de vídeo',dom:{vid:1.8,vis:.6},mod:'vid',media:1}, sinteseVoz:{n:'Síntese de voz',dom:{aud:1.8,ling:.5},mod:'aud',media:1},
 };
 export function planSpec(o) {
-  const p = clamp(+o.p || 1, .1, 2000), a = o.arch === 'moe' ? +(p * clamp(+o.act || .15, .03, .5)).toFixed(2) : p, ctx = clamp(Math.round(+o.ctx || 4), 2, 1000);
-  return { n: (o.n || 'Modelo').slice(0, 24), p, a, ctx, arch: o.arch || 'denso', purpose: o.purpose || 'geral', layers: Math.round(8 + Math.pow(p, .36) * 9), dim: Math.round(256 * Math.pow(p, .33) / 64) * 64, heads: Math.max(4, Math.round(Math.pow(p, .33) * 6)), experts: o.arch === 'moe' ? Math.round(1 / clamp(+o.act || .15, .03, .5)) * 2 : 1 };
+  const p = clamp(+o.p || 1, .1, 2000), a = o.arch === 'moe' ? Math.max(.001,+(p * clamp(+o.act || .15, .03, .5)).toFixed(3)) : p, ctx = clamp(Math.round(+o.ctx || 4), 2, 1000);
+  return { n: (o.n || 'Modelo').slice(0, 24), p, a, ctx,contextVersion:1, arch: o.arch || 'denso', purpose: o.purpose || 'geral', layers: Math.round(8 + Math.pow(p, .36) * 9), dim: Math.round(256 * Math.pow(p, .33) / 64) * 64, heads: Math.max(4, Math.round(Math.pow(p, .33) * 6)), experts: o.arch === 'moe' ? Math.round(1 / clamp(+o.act || .15, .03, .5)) * 2 : 1 };
 }
 /** FLOPs de treino ≈ 6 × parâmetros ativos × tokens */
 export const flops = (a, tokB, epochs = 1) => 6 * a * 1e9 * tokB * 1e9 * epochs;
 export function trainingEstimate(S,o,tokens) {
   const sp=planSpec(o),epochs=clamp(+o.epochs||1,1,8),batch=+o.batch||512,prec=o.prec||'bf16';
-  const fl=flops(sp.a,tokens,epochs),mem=trainMem(sp.p,prec,'full',batch),plan=trainingAllocations(S,{key:'estimate',kind:'pre',where:o.where||'all',mem,order:S.hour+1}).get('estimate'),pool=plan.pool,factor=(prec==='fp8'?1.55:prec==='fp32'?.5:1)*(batch<128?.7:batch>4096?.9:1),hrs=pool.eff?fl/(pool.eff*factor*3600):Infinity;
-  return {sp,pool,epochs,batch,prec,fl,mem,hrs,available:plan.available,fits:plan.fits};
+  const fl=flops(sp.a,tokens,epochs),mem=preTrainMem(sp,prec,batch),plan=trainingAllocations(S,{key:'estimate',kind:'pre',where:o.where||'all',mem,order:S.hour+1}).get('estimate'),pool=plan.pool,factor=(prec==='fp8'?1.55:prec==='fp32'?.5:1)*(batch<128?.7:batch>4096?.9:1),hrs=pool.eff?fl/(pool.eff*factor*3600):Infinity;
+  return {sp,pool,epochs,batch,prec,fl,mem,hrs,factor,available:plan.available,fits:plan.fits};
 }
 
 // ---------- treinamento
@@ -110,8 +111,9 @@ export function trainingTechRequirements(o){
   const sp=planSpec(o),p=PURPOSE[sp.purpose],need=[ARCH[sp.arch]?.need,sp.ctx>32?'atencao':null,p?.need,p?.mod==='vid'?'video':p?.mod==='vis'?'visao':p?.mod==='aud'?'audio':null];
   return [...new Set(need.filter(Boolean))];
 }
+export const eligiblePretrain=d=>!d.human&&!d.work&&Number.isFinite(d.tok)&&d.tok>0;
 export function trainingInputs(S,o) {
-  const sp=planSpec(o), ds=(o.data||[]).map(id=>S.datasets.find(d=>d.id===id)).filter(d=>d&&!d.work&&!d.human), dat=trainingDataStats(ds), tok=dat.total;
+  const sp=planSpec(o), ds=[...new Set(o.data||[])].map(id=>S.datasets.find(d=>d.id===id)).filter(d=>d&&eligiblePretrain(d)), dat=trainingDataStats(ds), tok=dat.total;
   const mean=key=>tok?sum(ds,d=>(d[key]||0)*d.tok)/tok:0;
   return {sp,ds,data:ds.map(d=>d.id),tok,epochs:clamp(+o.epochs||1,1,8),lr:clamp(+o.lr||3,.1,30),batch:+o.batch||512,prec:o.prec||'bf16',val:clamp(+o.val||.05,.01,.2),where:o.where||'all',ckEvery:clamp(+o.ck||5,1,25),mix:mixOf(ds),q:mean('q'),uniqueTok:dat.unique,dup:dat.dup,div:mean('div'),pii:mean('pii'),contam:mean('contam'),risk:ds.length?Math.max(...ds.map(d=>d.risk||0)):0,synth:tok?sum(ds,d=>d.synth?d.tok:0)/tok:0,diverged:0};
 }
@@ -126,7 +128,7 @@ export function startTraining(S, o) {
   if(P.media&&!ds.some(d=>(d.mix?.[P.mod]||0)>0))return no('Selecione dados da modalidade escolhida.');
   const steps = flops(sp.a, tok, epochs), pool = trainPool(S, where);
   if (!pool.raw) return no('Nenhum servidor ou GPU alugada na função Treino.');
-  const mem = trainMem(sp.p, prec, 'full', batch); if (mem > pool.vram * .92) return no(`Memória insuficiente: precisa de ~${Math.ceil(mem)} GB de VRAM entre as GPUs de treino; há ${pool.vram} GB. Reduza o modelo ou some GPUs.`);
+  const mem = preTrainMem(sp,prec,batch); if (mem > pool.vram * .92) return no(`Memória insuficiente: precisa de ~${Math.ceil(mem)} GB de VRAM entre as GPUs de treino; há ${pool.vram} GB. Reduza o modelo ou some GPUs.`);
   if(!canAllocate(S,{key:'new',kind:'pre',where:o.where||'all',mem,order:S.hour+1}))return no('Memória compartilhada insuficiente: pause outro treino ou adicione GPUs.');
   const {ds: selected,...inputs}=config;
   const t={...inputs,brand:cleanBrand(o.brand,S.company),id:uid(S,'tr'),started:S.hour,status:'rodando',done:0,total:steps,last:0,ck:0,loss:[],vloss:[],log:[],hours:0,cost:0,kwh:0,fail:0};
@@ -171,10 +173,11 @@ export function trainCtl(S, id, a) {
 /** Resultado: notas por domínio a partir da perda final, mistura de dados e propósito */
 export function trainingOutcome(S,t,f=1) {
   const L = lossAt(t, f), gen = clamp(82 - (L.va - 1.9) * 36, 5, 96), P = PURPOSE[t.sp.purpose], spec = t.sp.arch === 'especialista';
+  const dataSupport=clamp(Math.sqrt((t.uniqueTok??t.tok)*f/Math.max(.1,t.sp.a*4)),0,1),contextGain=t.sp.contextVersion?Math.min(3,Math.max(0,Math.log2(t.sp.ctx/4))*.65)*dataSupport:0;
   const s = {}; for (const k of DK) {
     const mod = k === 'vis' || k === 'aud' || k === 'vid'; if (mod && !(P.mod === k || (t.sp.arch === 'multimodal' && (k === 'vis' || (k === 'aud' && has(S, 'audio')))) || (P.mod === 'vid' && k === 'vis'))) { s[k] = 0; continue; }
     const d = t.mix[k] || 0, foc = P.dom[k] || 0, cover = clamp(Math.sqrt(d * 6), .25, 1.25);
-    s[k] = clamp(gen * (.55 + .45 * cover) + foc * (spec ? 12 : 6) - (spec && !foc ? 14 : 0) - t.synth * 18 + (k === 'seg' ? -12 - t.risk * 4 : 0) + (k === 'fac' ? -8 : 0) - (mod && !d ? 25 : 0), 3, 97);
+    s[k] = clamp(gen * (.55 + .45 * cover) + foc * (spec ? 12 : 6) - (spec && !foc ? 14 : 0) - t.synth * 18 + (k === 'seg' ? -12 - t.risk * 4 : 0) + (k === 'fac' ? -8 : 0) - (mod && !d ? 25 : 0) + (k==='rob'?contextGain:k==='fac'?contextGain*.55:0), 3, 97);
   }
   return {s,L};
 }
@@ -182,7 +185,7 @@ function finishTraining(S, t) {
   const existing = S.models.find(m => m.id === t.modelId) || S.models.find(m => m.train === t.id && !m.derivedFrom && !m.stage?.includes('destilado'));
   if (existing) { t.modelId = existing.id; return; }
   const f=clamp(t.done/flops(t.sp.a,t.tok,t.epochs),0,1), {s,L}=trainingOutcome(S,t,f);
-  const m = { id: uid(S, 'md'), n: t.sp.n,brand:cleanBrand(t.brand,S.company), ...nextModelVersion(S,t.sp.n), sp: t.sp, p: t.sp.p, a: t.sp.a, ctx: t.sp.ctx, base: { ...s }, s, stage: ['pré-treino'], data: t.data, contam: t.contam, pii: t.pii, risk: t.risk, published: false, lic: 'prop', access: [], card: '', users: 0, evals: [], born: S.hour, gen: L.va, trust: 0, vers: [], train: t.id };
+  const m = { id: uid(S, 'md'), n: t.sp.n,brand:cleanBrand(t.brand,S.company), ...nextModelVersion(S,t.sp.n), sp: t.sp, p: t.sp.p, a: t.sp.a, ctx: t.sp.ctx, base: { ...s }, s, stage: ['pré-treino'], data: t.data, contam: t.contam, pii: t.pii, risk: t.risk, published: false, retired:false, lic: 'prop', access: [], card: '', users: 0, evals: [], born: S.hour,versionAt:S.hour, gen: L.va, trust: 0, vers: [], train: t.id };
   t.modelId = m.id; S.models.push(m); S.stat.bestModel = Math.max(S.stat.bestModel || 0, avgScore(s)); emit('sfx', 'success');
   note(S, 'bom', `${m.n} terminou o pré-treinamento. Perda de validação: ${L.va.toFixed(2)}. Avalie antes de publicar.`, 'laboratorio');
 }
@@ -218,8 +221,8 @@ export function tickPost(S,alloc=trainingAllocations(S)) {
     if (P.dom) { const k = j.dom; m.s[k] = clamp(m.s[k] + (P.full ? 12 : 9) * qa * (1 - m.s[k] / 115), 1, 97); if (P.full) for (const q of DK) if (q !== k && m.s[q] > 0) m.s[q] = clamp(m.s[q] - 2.5, 1, 97); }
     if (j.kind === 'raciocinio') m.reason = 1;
     if (j.kind === 'interp') { const k = DK.filter(q => m.s[q] > 0).sort((a, b) => m.s[a] - m.s[b])[0]; m.s[k] = clamp(m.s[k] + 10, 1, 97); }
-    if (j.kind === 'destila') { const r = j.ratio, d = { ...m, brand:cleanBrand(m.brand,S.company), id: uid(S, 'md'), derivedFrom: m.id, continuous: null,n: `${m.n} Mini`, ...nextModelVersion(S,m.n+' Mini'), evalOk:null, p: +(m.p * r).toFixed(2), a: +(m.a * r).toFixed(2), s: {}, published: false, users: 0, evals: [], vers: [], born: S.hour, stage: [...m.stage, 'destilado'], access: [], lic: 'prop' }; for (const k of DK) d.s[k] = m.s[k] ? clamp(m.s[k] - (1 - r) * 14, 1, 97) : 0; S.models.push(d); note(S, 'bom', `${d.n} criado por destilação: ${d.p}B parâmetros.`, 'laboratorio'); m.vers.pop(); continue; }
-    Object.assign(m,nextModelVersion(S,m.n)); m.stage.push(P.n); S.stat.bestModel = Math.max(S.stat.bestModel || 0, avgScore(m.s)); note(S, 'bom', `${m.n} ${m.ver}: ${P.n} concluído.`, 'laboratorio'); }
+    if (j.kind === 'destila') { const r = j.ratio, d = { ...m, brand:cleanBrand(m.brand,S.company), id: uid(S, 'md'), derivedFrom: m.id, continuous: null,n: `${m.n} Mini`, ...nextModelVersion(S,m.n+' Mini'), evalOk:null, p: +(m.p * r).toFixed(2), a: +(m.a * r).toFixed(2), s: {}, published: false, retired:false,retiredAt:null,pubAt:null, users: 0, evals: [], vers: [], born: S.hour,versionAt:S.hour, stage: [...m.stage, 'destilado'], access: [], lic: 'prop' }; for (const k of DK) d.s[k] = m.s[k] ? clamp(m.s[k] - (1 - r) * 14, 1, 97) : 0; S.models.push(d); note(S, 'bom', `${d.n} criado por destilação: ${d.p}B parâmetros.`, 'laboratorio'); m.vers.pop(); continue; }
+    Object.assign(m,nextModelVersion(S,m.n));m.versionAt=S.hour; m.stage.push(P.n); S.stat.bestModel = Math.max(S.stat.bestModel || 0, avgScore(m.s)); note(S, 'bom', `${m.n} ${m.ver}: ${P.n} concluído.`, 'laboratorio'); }
 }
 export function rollback(S, mid) { const m = S.models.find(x => x.id === mid); const v = m?.vers.pop(); if (!v) return no('Não há versão anterior.'); m.s = v.s; m.stage = v.stage; m.ver = v.ver; ensureUniqueCurrentVersion(S,m); S._host = null; return yes(`Voltou para ${m.ver}.`); }
 
@@ -244,7 +247,7 @@ export function publish(S, mid, o) {
   const m = S.models.find(x => x.id === mid); if (!m) return no('Modelo inexistente.'); if (m.job) return no('Aguarde o processamento terminar.');
   const lic = o.lic || 'prop', acc = (o.access || []).filter(a => ACCESS[a]); if (!acc.length) return no('Escolha ao menos uma forma de acesso.');
   if (acc.includes('pesos') && lic === 'prop') return no('Pesos abertos precisam de uma licença: Apache 2.0, MIT ou licença própria com condições.');
-  m.published = true; m.lic = lic; m.access = acc; m.card = (o.card || '').slice(0, 600); m.n = (o.n || m.n).trim().slice(0, 24) || m.n; ensureUniqueCurrentVersion(S,m); m.pubAt = S.hour;
+  m.published = true;m.retired=false;m.retiredAt=null; m.lic = lic; m.access = acc; m.card = (o.card || '').slice(0, 600); m.n = (o.n || m.n).trim().slice(0, 24) || m.n; ensureUniqueCurrentVersion(S,m); m.pubAt = S.hour;
   const docs = m.card.length > 60 ? 1 : 0, evaled = m.evalOk === m.ver, safe = m.s.seg; m.trust = clamp(40 + docs * 12 + (evaled ? 14 : -8) + (safe - 50) * .4 - m.risk * 18, 0, 100);
   if (!evaled) { S.rep.trust -= 3; note(S, 'alerta', 'Lançado sem avaliação: maior risco de incidentes e desconfiança de especialistas.'); }
   if (acc.includes('pesos')) { S.rep.transp = clamp(S.rep.transp + 8, 0, 100); S.society[S.company.region].groups.pesquisadores.tmp += 6; for (const r of Object.values(S.society)) r.groups.pesquisadores.v = clamp(r.groups.pesquisadores.v + 2, 0, 100); m.dl = 0; }
@@ -252,7 +255,7 @@ export function publish(S, mid, o) {
   S.stat.bestModel = Math.max(S.stat.bestModel || 0, avgScore(m.s)); emit('launch', m); emit('sfx', 'launch');
   return yes(`${m.n} ${m.ver} publicado.`);
 }
-export function retire(S, mid) { const m = S.models.find(x => x.id === mid); if (!m) return no('Modelo inexistente.'); m.published = false;if(m.continuous?.on)setContinuous(S,m.id,false); for (const p of S.products) if (p.ref === `own:${mid}`) p.ref = null; S.rep.trust -= m.users > 1000 ? 1 : 0; return yes('Modelo descontinuado. Produtos que o usavam ficaram sem modelo.'); }
+export function retire(S, mid) { const m = S.models.find(x => x.id === mid); if (!m) return no('Modelo inexistente.');if(!m.published)return no('O modelo não está publicado.'); m.published = false;m.retired=true;m.retiredAt=S.hour;if(m.continuous?.on)setContinuous(S,m.id,false); for (const p of S.products) if (p.ref === `own:${mid}`) p.ref = null; S.rep.trust -= m.users > 1000 ? 1 : 0; return yes('Modelo descontinuado. Produtos que o usavam ficaram sem modelo.'); }
 /** Manutenção: modelos publicados envelhecem frente à fronteira e precisam de atualizações */
 export function dailyModels(S) {
   for (const m of S.models.filter(x => x.published)) { const gap = frontier(S) - avgScore(m.s); m.stale = clamp(gap / 30, 0, 1); if (m.access.includes('pesos')) { m.dl = (m.dl || 0) + Math.round(40 * Math.max(0, avgScore(m.s) - 30) * (1 - m.stale) * (S.stat.hype || 1)); } }
@@ -308,7 +311,7 @@ export function tickContinuous(S,alloc=trainingAllocations(S)){
    m.s[k]=clamp(m.s[k]+(.15+Math.sqrt(coverage)*1.5)*c.quality*(1-m.s[k]/100)/(1+.12*c.cycles),1,97);
   }
   m.risk=Math.max(m.risk||0,c.risk);m.contam=Math.max(m.contam||0,c.contam*.35);m.pii=Math.max(m.pii||0,c.pii*.35);
-  Object.assign(m,nextModelVersion(S,m.n));if(!m.stage.includes('treinamento contínuo'))m.stage.push('treinamento contínuo');
+  Object.assign(m,nextModelVersion(S,m.n));m.versionAt=S.hour;if(!m.stage.includes('treinamento contínuo'))m.stage.push('treinamento contínuo');
   c.cycles++;c.total=0;c.done=0;c.next=Math.max(S.hour+1,c.started+CONTINUOUS_INTERVAL);S._host=null;
   S.stat.bestModel=Math.max(S.stat.bestModel||0,avgScore(m.s));
   note(S,'bom',m.n+' '+m.ver+': nova versão automática do treinamento contínuo. Reavalie o modelo.','laboratorio');

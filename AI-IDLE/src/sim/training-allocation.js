@@ -1,7 +1,7 @@
-import { trainPool, trainMem } from './compute.js';
+import { trainPool, trainMem, preTrainMem } from './compute.js';
 
 const whereOf=j=>['own','cloud'].includes(j.where)?j.where:'all';
-export const preJob=t=>({key:t.id,kind:'pre',where:whereOf(t),mem:trainMem(t.sp.p,t.prec,'full',t.batch),order:t.sequence??t.started??0});
+export const preJob=t=>({key:t.id,kind:'pre',where:whereOf(t),mem:preTrainMem(t.sp,t.prec,t.batch),order:t.sequence??t.started??0});
 const postJob=m=>({key:'post:'+m.id,kind:'post',where:'all',mem:m.job.mem??trainMem(m.p,'bf16',m.job.kind==='lora'?'lora':'full',256),order:m.job.started??0});
 const autoJob=m=>({key:'auto:'+m.id,kind:'auto',where:whereOf(m.continuous),mem:trainMem(m.p,'bf16','lora',256),order:m.continuous.started??0});
 export function trainingJobs(S){

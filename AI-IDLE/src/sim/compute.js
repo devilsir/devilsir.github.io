@@ -112,6 +112,11 @@ export function trainMem(p, prec, mode = 'full', batchK = 512) {
   return p * per * (1 + Math.min(.35, batchK / 8192));
 }
 
+export function preTrainMem(sp,prec,batch){
+ const base=trainMem(sp.p,prec,'full',batch);
+ return base*(1+(sp.contextVersion?Math.min(.2,Math.max(0,Math.log2(sp.ctx/4))*.025):0));
+}
+
 export const cloudPrice = (S, gpu) => { const c = CLOUD.find(x => x.gpu === gpu); return c.price * Math.pow(idx(S, 'chips'), 1.1) * Math.pow(.86, Math.max(0, (now(S) - Date.parse(c.from)) / 31536e6)); };
 export const cloudQuota = (S, gpu) => Math.max(0, Math.round((PARTS[gpu].cls === 'datacenter' ? 48 : 96) * Math.pow(idx(S, 'chips'), -2.4) * (1 + S.hour / 5000)) - sum(S.cloud.filter(c => c.gpu === gpu && !c.res), c => c.n));
 export const canHost = m => m.own ? true : !!(m.p && LIC[m.lic].host);

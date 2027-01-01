@@ -7,6 +7,15 @@ const versionNumber=v=>{const m=/^v(\d+)$/i.exec(String(v||'').trim());return m?
 const familyModels=(S,name)=>S.models.filter(m=>familyName(m.n)===familyName(name));
 const labels=m=>[m.ver,...(m.vers||[]).map(v=>v.ver)];
 const sameTraining=(a,b)=>a.train&&a.train===b.train&&!a.derivedFrom&&!b.derivedFrom&&!a.stage?.includes('destilado')&&!b.stage?.includes('destilado')&&a.p===b.p&&DK.every(k=>(a.s?.[k]||0)===(b.s?.[k]||0));
+const chronology=m=>Math.max(Number.isFinite(m.born)?m.born:-1,Number.isFinite(m.versionAt)?m.versionAt:-1);
+export function ownModelsNewest(S){
+ return (S.models||[]).map((m,i)=>({m,i})).sort((a,b)=>chronology(b.m)-chronology(a.m)||b.i-a.i).map(x=>x.m);
+}
+export function ownModelRetired(m){
+ if(m.published)return false;
+ if(typeof m.retired==='boolean')return m.retired;
+ return Number.isFinite(m.pubAt)&&(!m.derivedFrom||m.pubAt>(m.born??Infinity));
+}
 function remember(S,name,n){
   const c=S.modelVersionCounters||={},key=familyName(name);c[key]=Math.max(c[key]||0,n);S.modelVersionCounters=c;
 }
@@ -41,6 +50,7 @@ export function migrateModelVersions(S){
   if(!Array.isArray(S.models))return;
   for(const m of S.models){
     m.ver ||= 'v1';
+    m.retired=ownModelRetired(m);
     m.versionSeq=Math.max(m.versionSeq||0,1,...labels(m).map(versionNumber));
     remember(S,m.n,m.versionSeq);
   }

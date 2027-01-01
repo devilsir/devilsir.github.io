@@ -54,7 +54,8 @@ assert.ok(trainingForecast(S,{...o,lr:20,prec:'fp8',batch:32}).risk>f.risk);
 assert.notEqual(trainingForecast(S,{...o,data:['dirty']}).overall.value,f.overall.value);
 assert.notEqual(trainingForecast(S,{...o,purpose:'codigo'}).overall.value,f.overall.value);
 assert.notEqual(trainingForecast(S,{...o,arch:'moe',act:.25}).overall.value,f.overall.value);
-assert.equal(trainingForecast(S,{...o,ctx:16,ck:10}).overall.value,f.overall.value);
+assert.ok(trainingForecast(S,{...o,ctx:16,ck:10}).overall.value>f.overall.value);
+assert.ok(trainingForecast(S,{...o,ctx:16,ck:10}).mem>f.mem);
 assert.equal(trainingForecast(S,{...o,ctx:16,ck:10}).checkpoint,10);
 assert.equal(trainingForecast(S,{...o,purpose:'video',data:['dirty']}).needMedia,true);
 for(const opts of [o,{...o,arch:'multimodal',purpose:'video'},{...o,purpose:'codigo',lr:10,epochs:2},{...o,p:.2,data:['dirty']}]){
@@ -68,8 +69,10 @@ for(const opts of [o,{...o,arch:'multimodal',purpose:'video'},{...o,purpose:'cod
 page=laboratorio.render(G,'Treinar');
 const card=page.querySelector('.forecast-card');assert.ok(card);
 assert.ok(card.textContent.includes('Margem ±5%'));
-const seg=card.querySelectorAll('.forecast-choice');assert.ok(seg.length>=14);
-seg.find(x=>x.textContent.includes('Épocas')).click();
+assert.equal(card.querySelectorAll('.forecast-choice').length,0);
+const seg=card.querySelectorAll('.forecast-segment');assert.ok(seg.length>=8);
+const selectors=card.querySelectorAll('.forecast-selector');assert.equal(selectors.length,2);
+selectors[0].events.change({target:{value:'epochs'}});
 assert.equal(G.form['forecast.factor'],'epochs');assert.ok(card.querySelectorAll('.forecast-detail')[0].textContent.includes('Épocas'));
 G.form['tr.p']=3;
 page.querySelectorAll('[data-live-readout]').forEach(x=>x._refreshReadout?.());

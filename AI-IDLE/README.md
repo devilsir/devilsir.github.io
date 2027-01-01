@@ -188,3 +188,20 @@ Em Mundo → Rede social e ética, o jogador acompanha opiniões divergentes (pr
 - `src/ui/civic.js`, `panelsC.js`, `nav.js`, `menu-search-index.js`, `tv-news.js` e CSS: acesso ao painel de debates, filtros, fontes, opiniões, decisões e telejornal.
 - `tests/civic.mjs`: cronologia, fontes, cenários futuros, fluxo real de demanda, risco, custos, sanção, prazo, incidentes, interação no painel e saves. `tests/tv-news.mjs` confirma que a distinção entre fato, projeção e cenário é mantida.
 
+
+## Seleção de dados e previsão interativa do treinamento
+
+Em Laboratório → Treinar, selecione a família de um modelo já treinado para criar uma nova versão com o mesmo nome (sem apagar versões anteriores), ou escolha Novo modelo e digite um nome independente. A identidade visual pode ser copiada explicitamente da família, mas não altera pesos ou hiperparâmetros.
+
+A seleção de dados usa as mesmas categorias do catálogo: Selecionar todos aptos, Selecionar visíveis e Limpar seleção. Mudar categoria conserva conjuntos selecionados fora do filtro. Dados humanos, em processamento, sem volume e IDs antigos ou duplicados são descartados também pela lógica efetiva de treinamento. Os totais de tokens brutos e únicos, requisitos, estimativas e previsão respondem às mudanças mesmo com o jogo pausado.
+
+A previsão mantém os três níveis pesquisáveis (±20%, ±10%, ±5%). As barras coloridas são clicáveis; um seletor compacto e escuro dá acesso aos ajustes e domínios de peso zero ou modalidades indisponíveis, sem duplicar a legenda em caixas. O peso mostrado representa a máxima variação absoluta entre alternativas locais exibidas, dividida pela soma dessas variações. Não é atribuição causal de pontos; os fatores podem interagir. As alternativas usam a mesma função de resultado do treinamento. Parâmetros, arquitetura, fração ativa MoE, volume, qualidade/duplicatas, mistura, finalidade, contexto, épocas e aprendizado têm comparações explícitas; lote, precisão, checkpoint, origem da computação e identidade visual têm explicações separadas da influência estável, incluindo vazão, risco, comunicação e memória quando aplicável. A nota geral continua usando os oito domínios gerais.
+
+Nos novos treinamentos, contexto acima de 4 mil tokens acrescenta até 20% à estimativa e reserva real de VRAM de treino e um ganho pequeno, limitado a 3 pontos de robustez e 1,65 de factualidade, condicionado ao volume útil por parâmetro e ao progresso realizado. É um modelo pedagógico, não uma garantia de precisão em documentos longos. O custo de atenção em FLOPs permanece aproximado; a janela também influencia memória KV na inferência. A regra só se aplica a treinos novos, preservando pesos, notas e requisitos de VRAM de treinos antigos já salvos. A fração ativa de MoE usa três casas decimais para evitar zero parâmetros ativos em modelos pequenos.
+
+- `src/ui/training-selection.js`: famílias, filtros, ações em lote e seleção validada.
+- `src/sim/training-forecast.js`, `src/ui/training-forecast.js`: cenários locais e operacionalização dos resultados.
+- `src/sim/lab.js`, `compute.js`, `training-allocation.js`: deduplicação de seleção, regra versionada de contexto e memória compartilhada.
+- `tests/training-selection.mjs` e `tests/training-forecast.mjs`: ações nos painéis, valores enquanto pausado, preservação de versões/saves, margens, sensibilidades e comparação com treino real.
+
+Em Laboratório → Seus modelos, as opções agora aparecem da criação ou última versão nova mais recente para a mais antiga. A primeira abertura escolhe o mais recente e preserva o ID escolhido durante a partida, mesmo quando a ordenação mudar. Saves com datas ausentes usam a ordem anterior de inserção como desempate. Versões de famílias diferentes não são comparadas pelo número de versão. Descontinuar um modelo marca o estado persistente “(desativado)”; modelos privados nunca publicados não recebem essa marca. Republicação limpa o estado. Saves anteriores só recebem a informação de desativação quando há evidência de publicação passada (sem inferir a partir de um modelo derivado que herdou dados ambíguos de seu progenitor).
