@@ -103,6 +103,8 @@ Veja [docs/FORMULAS.md](docs/FORMULAS.md) e [docs/FONTES.md](docs/FONTES.md).
 - `src/sim/security.js`: proteção de acesso por instalação (catraca, cercamento adjacente, câmeras), incidentes físicos simulados e consequências de custos, confiança, vazamento e reparo. O histórico distingue incidentes digitais e físicos.
 - `tests/security-passage.mjs`: geometria de um bloco, rotas de ida e volta nas quatro rotações e bloqueio de passagem sem abertura.
 
+- `src/data/fence-shapes.js`: caminhos e conexões compartilhados entre grades retas, quinas em L e recuos em U. Cada peça ocupa uma célula, gira em quatro orientações, conecta à catraca quando a extremidade está voltada para ela e bloqueia a navegação ao longo dos segmentos reais.
+
 ### Gerenciamento de agentes em lote
 - `src/ui/agent-bulk.js`, `src/ui/panelsA.js` e `src/ui/style.css`: seleção individual e coletiva, filtros por função e modelo, agrupamento, troca de modelo e configurações, desativação em duas etapas. O menu permanece estável durante a simulação.
 - `src/sim/work.js`: valida todas as seleções e pré-requisitos antes de aplicar mudanças; trocar modelo preserva experiência, custos e tarefas, desativar libera a referência do executor sem descartar o progresso. `tests/run.mjs` e `tests/menu-search.mjs` verificam esses comportamentos.

@@ -1,5 +1,6 @@
 // Navegação: grade de 25 cm feita com a geometria real. Cada célula tem um custo:
 //   1 livre · 6 rente a um objeto (passa se não houver outro jeito) · 90 ocupada (só para entrar e sair de assentos)
+import { fencePath } from '../data/fence-shapes.js';
 const LIVRE = 1, RENTE = 6, CHEIO = 90, BLOQUEADO = 255;
 
 export class Nav {
@@ -25,7 +26,14 @@ export class Nav {
     }
     return this;
   }
-  barreira(x,z,rot) { return rot%2?this.bloquear(x,z,.045,.5):this.bloquear(x,z,.5,.045); }
+  barreira(x,z,rot,type='barreira') {
+    const path=fencePath(type,rot);
+    for(let i=1;i<path.length;i++){
+      const [a,b]=path[i-1],[c,d]=path[i];
+      this.bloquear(x+(a+c)/2,z+(b+d)/2,Math.max(.045,Math.abs(a-c)/2),Math.max(.045,Math.abs(b-d)/2));
+    }
+    return this;
+  }
   catraca(x,z,rot) {
     const angle=-rot*Math.PI/2,ux=Math.cos(angle),uz=-Math.sin(angle),vx=Math.sin(angle),vz=Math.cos(angle);
     const local=(a,b)=>[(a-x)*ux+(b-z)*uz,(a-x)*vx+(b-z)*vz];

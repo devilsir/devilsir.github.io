@@ -3,6 +3,7 @@
 //   assentos [x, z, rotY, alturaQuadril, pose] · slots [x, y, z, w, h, d, camada] (frentes com LED)
 //   ventos (hélices) · luzes [x, z, raio, cor, força] · brilho, nevoa, fumaca, holo, gira
 import { CAMADA } from './texturas.js';
+import { FENCE_PATHS } from '../data/fence-shapes.js';
 import { copa, CEL } from './flora.js';
 
 /** Paleta: c cor · m metal · r rugosidade · l textura · e emissão · q lote (vd = vidro, fo = folha dupla) */
@@ -240,6 +241,8 @@ export const BUILD = {
     k.caixa(.94,.022,.024,P.aco,0,.65,0,{b:.003});
     d.fence=true;
   },
+  barreira_l(k,d) { gradeDobrada(k,d,'barreira_l'); },
+  barreira_u(k,d) { gradeDobrada(k,d,'barreira_u'); },
   cameras(k,d) {
     k.cil(.16,.18,.045,P.grafite,0,0,0,16);k.cil(.036,.04,2.15,P.aco,0,.045,0,12);
     k.caixa(.22,.035,.045,P.grafite,0,2.12,0,{b:.008});
@@ -253,6 +256,24 @@ export const BUILD = {
   },
 
 };
+function gradeDobrada(k,d,type) {
+  const path=FENCE_PATHS[type].map(([x,z])=>[x*.94,z*.94]);
+  for(const [x,z] of path){
+    k.caixa(.058,.055,.058,P.grafite,x,0,z,{b:.008});
+    k.caixa(.042,1.23,.042,P.aco,x,.055,z,{b:.006});
+    k.caixa(.062,.05,.062,P.grafite,x,1.25,z,{b:.01});
+  }
+  for(let i=1;i<path.length;i++){
+    const [ax,az]=path[i-1],[bx,bz]=path[i],len=Math.hypot(bx-ax,bz-az),ry=-Math.atan2(bz-az,bx-ax);
+    k.em((ax+bx)/2,0,(az+bz)/2,ry,0,0,k=>{
+      for(const y of [.18,1.18])k.caixa(len-.042,.044,.045,P.grafite,0,y,0,{b:.005});
+      k.caixa(len-.042,.022,.024,P.aco,0,.65,0,{b:.003});
+      const n=Math.max(0,Math.ceil(len/.1)-1);
+      for(let j=1;j<=n;j++)k.caixa(.017,1,.025,P.aco,-len/2+len*j/(n+1),.224,0,{b:.003});
+    });
+  }
+  d.fence=true;
+}
 const vasinho = (k, x, y, z) => { k.cil(.05, .04, .08, P.ceramica, x, y, z, 10); for (let i = 0; i < 5; i++) folhao(k, x, y + .07, z, i * 1.26, .14, .04, .6, P.folha2); };
 BUILD.rackliq = (k, d) => BUILD.rack(k, d, true); BUILD.switch2 = BUILD.switch; BUILD.salaoliq = (k, d) => BUILD.salao(k, d, true);
 

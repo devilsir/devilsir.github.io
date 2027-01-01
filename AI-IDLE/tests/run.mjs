@@ -478,6 +478,24 @@ t('segurança física: passagem cercada, câmeras, consequências e saves',()=>{
  const p=physicalProtection(S,st);eq(p.guarded,1);eq(p.camera,1);eq(p.fences,2);ok(p.risk<base.risk);eq(parse(serialize(S)).securityLog.length,2);
  const fence=st.mods.find(x=>x.t==='barreira');ok(I.removeMod(S,st,fence.id).ok);eq(physicalProtection(S,st).guarded,0);ok(physicalProtection(S,st).risk>p.risk);
 });
+t('barreiras em L e U: catálogo, rotacionar, mover, proteção, pátio, laje e save',()=>{
+ const S=fresh(),st=S.sites[0];
+ S.datasets.push({id:'dados',tok:1});
+ ok(I.place(S,st,'seguranca',4,0).ok);
+ ok(I.place(S,st,'barreira_u',3,0).ok);
+ ok(I.place(S,st,'barreira_l',5,0,0).ok);
+ const p=physicalProtection(S,st);eq(p.fences,2);eq(p.guarded,1);
+ const corner=st.mods.find(m=>m.t==='barreira_l');
+ ok(I.moveMod(S,st,corner.id,5,0,2).ok);eq(physicalProtection(S,st).guarded,0);
+ ok(I.moveMod(S,st,corner.id,5,0,0).ok);eq(physicalProtection(S,st).guarded,1);
+ st.patio=5;ok(I.place(S,st,'barreira_u',0,0,1,'p').ok);
+ ok(I.place(S,st,'barreira_l',0,0,3,'r').ok);
+ const saved=parse(serialize(S)),s2=saved.sites[0];
+ eq(s2.mods.filter(m=>m.t==='barreira_u').length,2);
+ eq(s2.mods.find(m=>m.t==='barreira_l'&&m.f==='r').r,3);
+ eq(physicalProtection(saved,s2).fences,4);
+ eq(physicalProtection(saved,s2).guarded,1);
+});
 t('agentes em lote: atualizar modelos, preservar tarefas, validar antes de alterar e desativar',()=>{
  const S=fresh({startDate:'2024-06-01'});W.signApi(S,'openai','t1');
  const a=W.hireAgent(S,'programador','mkt:gpt35','A').agent,b=W.hireAgent(S,'programador','mkt:gpt35','B').agent,c=W.hireAgent(S,'qa','mkt:gpt35','C').agent;ok(a&&b&&c);

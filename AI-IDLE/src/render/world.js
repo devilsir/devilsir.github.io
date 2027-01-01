@@ -87,7 +87,7 @@ export function createWorld(el, getS, opts) {
       if (m.wait > 0) { labels.push({ el: lbl('', ''), pos: c.clone().setY(k.max.y + .35), mod: m }); continue; }
       const postos = postosDe(lote.buf.tl, ini[2], d.assentos.map(a => V(a[0], 0, a[1]).applyMatrix4(g.matrixWorld)));
       nav.rasterizar(lote.buf.op, ini[0]); nav.rasterizar(lote.buf.vd, ini[1]);
-      if(d.fence)nav.barreira(c.x,c.z,m.r);
+      if(d.fence&&(m.f!=='r'||nivel==='r'))nav.barreira(c.x,c.z,m.r,m.t);
       if(d.gate){
         nav.catraca(c.x,c.z,m.r);
         const leaves=[],glass=new THREE.MeshStandardMaterial({color:0x78cce8,transparent:true,opacity:.55,metalness:.18,roughness:.22,depthWrite:false});

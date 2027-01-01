@@ -4,11 +4,12 @@ registerHooks({resolve(id,c,n){if(id==='three')return {url:new URL('../vendor/th
 const {Lote}=await import('../src/render/lote.js');
 const {BUILD,dados}=await import('../src/render/models3d.js');
 const {Nav}=await import('../src/render/nav.js');
+const {fencePath,fenceConnects}=await import('../src/data/fence-shapes.js');
 const {routeClear}=await import('../src/render/seat-access.js');
 function add(nav,type,x,z,rot){
  const l=new Lote(),d=dados(type);l.em(x,0,z,-rot*Math.PI/2,0,0,k=>BUILD[type](k,d));
  nav.rasterizar(l.buf.op);nav.rasterizar(l.buf.vd);
- if(d.fence)nav.barreira(x,z,rot);
+ if(d.fence)nav.barreira(x,z,rot,type);
  if(d.gate)nav.catraca(x,z,rot);
  assert.ok(l.buf.op.p.every(Number.isFinite));
 }
@@ -34,9 +35,34 @@ for(let rot=0;rot<4;rot++){
  console.log('Rotação',rot,': passagem central de ida e volta e bloqueio total sem abertura.');
 }
 
-for(const type of ['seguranca','barreira','cameras']){
+for(const type of ['seguranca','barreira','barreira_l','barreira_u','cameras']){
  const l=new Lote();BUILD[type](l,dados(type));assert.ok(l.buf.op.p.length>100);
  assert.ok(l.min.x>=-.51&&l.max.x<=.51&&l.min.z>=-.51&&l.max.z<=.51,type+' cabe em um bloco');
  assert.ok(l.min.y>=-.03&&l.max.y<3);
 }
 console.log('Catraca, barreira e câmera: geometrias reais cabem em um bloco.');
+
+for(const type of ['barreira_l','barreira_u']){
+ for(let rot=0;rot<4;rot++){
+  const nav=new Nav(7,7);add(nav,type,0,0,rot);nav.folga();
+  const path=fencePath(type,rot);
+  sample(path,(x,z)=>assert.equal(nav.custo(x,z),255,type+' região sólida'));
+  const ends=path.filter(([x,z])=>Math.abs(x)===.5||Math.abs(z)===.5);
+  assert.equal(ends.length,2);
+  for(const [x,z] of ends){
+   assert.ok(fenceConnects(type,rot,x*2,z*2));
+   add(nav,'barreira',x*2,z*2,x===0?1:0);
+   assert.equal(nav.custo(x*1.1,z*1.1),255,'junção bloqueada');
+  }
+ }
+}
+const square=new Nav(9,9);
+for(const [x,z,r] of [[-2,-2,3],[2,-2,0],[2,2,1],[-2,2,2]])add(square,'barreira_l',x,z,r);
+for(const p of [-1,0,1]){
+ add(square,'barreira',-2,p,1);add(square,'barreira',2,p,1);
+ add(square,p===0?'barreira_u':'barreira',p,-2,0);add(square,'barreira',p,2,0);
+}
+square.folga();
+assert.ok(square.rota(0,0,3,3).blocked,'perímetro fechado por quinas e U');
+assert.ok(!square.rota(0,0,1,0).blocked,'interior utilizável');
+console.log('Quinas L e recuos U: quatro rotações, junções contínuas e perímetro fechado.');

@@ -50,6 +50,8 @@ const queries={
   'salvar jogo':'ajustes:Jogo',
   'notificacao':'notificacoes',
   'construir mesa':'module:mesa',
+  'construir barreira metálica em U':'module:barreira_u',
+  'construir barreira metálica de quina':'module:barreira_l',
   'comprar rack':'module:rack',
   'criar chatbot':'product:chatbot',
   'abrir datacenter':'mundo:Regiões',

@@ -15,9 +15,9 @@ export const tamanho = (st, f = 0) => f === 'r' ? [st.w,st.h] : f === 'p' ? (st.
 /** Deslocamento do pátio na malha do térreo */
 export const desloca = (st, f) => f === 'p' ? st.w + 1 : 0;
 
-const FORA = new Set(['solar', 'torre', 'freecool', 'gerador', 'trafo', 'subest', 'reservatorio', 'etar', 'bateria', 'calor', 'fibra', 'planta', 'arte', 'sofa', 'seguranca', 'barreira', 'cameras']);
+const FORA = new Set(['solar', 'torre', 'freecool', 'gerador', 'trafo', 'subest', 'reservatorio', 'etar', 'bateria', 'calor', 'fibra', 'planta', 'arte', 'sofa', 'seguranca', 'barreira', 'barreira_l', 'barreira_u', 'cameras']);
 const AR_LIVRE = new Set(['solar', 'torre', 'freecool', 'subest']), PESADO = new Set(['trafo', 'gerador', 'reservatorio', 'etar']);
-const LAJE = new Set(['solar','torre','freecool','planta','arte','barreira','cameras']);
+const LAJE = new Set(['solar','torre','freecool','planta','arte','barreira','barreira_l','barreira_u','cameras']);
 export const serveLaje = t => LAJE.has(t);
 export const precisaArLivre = t => AR_LIVRE.has(t);
 export function impedido(t, f = 0) {
