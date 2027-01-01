@@ -1,3 +1,5 @@
+import {createRoutineEngine} from './npc-routines.js';
+import {createEquipmentBatch,equipmentContext,motionDelta,motorFrame,fanRate,fanBlades} from './equipment-motion.js';
 import {timeAt,calendarDuration} from '../sim/calendar.js';
 // Mundo 3D: instalação atual (escritório ou datacenter) refletindo o estado da simulação.
 // Tudo que não se mexe é fundido em um lote por instalação; só o que anima fica em malhas próprias.
@@ -63,6 +65,7 @@ export function createWorld(el, getS, opts) {
 
   // ---------- estado da cena
   let nivel = 0, bloco = null, blocoCh = '', siteId = null, root = null, cen = null, cenCh = '', placa = null, W = 0, H = 0, modG = new Map(), leds = null, ledInfo = [], helices = null, ventos = [], links = [], tubos = {}, packets = null, mist = null, smoke = null, holos = [], brilhos = null, brilhoInfo = [], spins = [], tanques = [], gates = [], mapa = null, overlay = 'normal', walkers = new Map(), crowd = [], crowdCh = '', manchas = null, nav = null, nPosto = 1, ghost = null, build = null, labels = [], pickables = [], obra = null, assentos = { desk: [], rest: [], meet: [] };
+  const equipmentPhases=new Map(),gateStates=new Map();let equipment=null;
   const deliveryQueue = new Map(); let deliveryLabel = null;
   const labelsEl = document.getElementById('labels'), ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
   const lbl = (txt, cls) => { const d = document.createElement('div'); d.className = 'lbl ' + (cls || ''); d.textContent = txt; labelsEl.appendChild(d); return d; };
@@ -85,9 +88,10 @@ export function createWorld(el, getS, opts) {
     const alc = Math.max(W, H) * .5 + 7; const fs = Math.max(1, W / 24); sun.position.set((W * .55 + 10), 16 * fs, H * .1 + 2.5); Object.assign(sun.shadow.camera, { left: -alc, right: alc, top: alc * .8, bottom: -alc * .8, near: 1, far: 70 * fs }); sun.shadow.camera.updateProjectionMatrix();
     if (st.building) { const k = new Lote(); andaimes(k); obra = new THREE.Group(); k.malhas(R, obra); root.add(obra); labels.push({ el: lbl('Em obra', 'alert'), pos: V(0, 4, 0) }); }
     // módulos: um lote para os prontos, outro (holográfico) para os que aguardam entrega
-    const lote = new Lote(), espera = new Lote(), caixas = [], luzes = [...cen.luzes], L = layout(S, st);
+    const validIds=new Set(S.sites.flatMap(s=>s.mods.map(m=>m.id)));for(const key of equipmentPhases.keys())if(!validIds.has(key.split(':')[0]))equipmentPhases.delete(key);for(const key of gateStates.keys())if(!validIds.has(key))gateStates.delete(key);
+    const equipmentRecords=[];const lote = new Lote(), espera = new Lote(), caixas = [], luzes = [...cen.luzes], L = layout(S, st);
     nPosto = 1; const ext = (nivel === 0 || nivel==='p' || nivel==='f') && st.patio ? st.patio + 1 : 0; nav = new Nav(W + ext, H, ext / 2); if (ext) { const zd = H * .175; for (const [z0, z1] of [[-H / 2, zd - .6], [zd + .6, H / 2]]) nav.caixa(W / 2 + .2, (z0 + z1) / 2, .18, (z1 - z0) / 2); } for (const m of emVista(st)) {
-      const ini = [lote.buf.op.i.length, lote.buf.vd.i.length, lote.buf.tl.p.length / 3], [w, h] = dims(m.t, m.r), c = cell2w(m.x + desloca(st, m.f) + w / 2, m.y + h / 2), ry = -m.r * Math.PI / 2, k = m.wait > 0 ? espera : lote, d = dados(m.id), M = MODULES[m.t]; if(isFence(m.t))d.fencePaths=fenceLocalPlan(m,st.mods);if(m.f==='r')c.y=(nivel==='r'?0:ALT*((st.up||0)+1))+.037; k.reset(); k.em(c.x, c.y, c.z, ry, 0, 0, k => (BUILD[m.t] || (k => k.caixa(.8, .8, .8, P.cinza)))(k, d));
+      const ini = [lote.buf.op.i.length, lote.buf.vd.i.length, lote.buf.tl.p.length / 3], [w, h] = dims(m.t, m.r), c = cell2w(m.x + desloca(st, m.f) + w / 2, m.y + h / 2), ry = -m.r * Math.PI / 2, k = m.wait > 0 ? espera : lote, d = dados(m.id), M = MODULES[m.t];d.dynamicMotion=m.wait<=0||!m.wait; if(isFence(m.t))d.fencePaths=fenceLocalPlan(m,st.mods);if(m.f==='r')c.y=(nivel==='r'?0:ALT*((st.up||0)+1))+.037; k.reset(); k.em(c.x, c.y, c.z, ry, 0, 0, k => (BUILD[m.t] || (k => k.caixa(.8, .8, .8, P.cinza)))(k, d));
       const g = new THREE.Group(); g.position.copy(c); g.rotation.y = ry; g.updateMatrixWorld(true); g.userData = { pick: { kind: 'mod', id: m.id }, mod: m, d, topo: k.max.y }; root.add(g); modG.set(m.id, g); pickables.push(g); const t = k.max.clone().sub(k.min), alvo = new THREE.Mesh(new THREE.BoxGeometry(Math.max(.2, t.x), Math.max(.2, t.y), Math.max(.2, t.z)), INVIS); alvo.position.copy(k.min).add(k.max).multiplyScalar(.5).sub(c).applyAxisAngle(EIXO_Y, -ry); alvo.rotation.y = -ry; alvo.visible = false; g.add(alvo);
       if (m.wait > 0) { labels.push({ el: lbl('', ''), pos: c.clone().setY(k.max.y + .35), mod: m }); continue; }
       const postos = postosDe(lote.buf.tl, ini[2], d.assentos.map(a => V(a[0], 0, a[1]).applyMatrix4(g.matrixWorld)),desktopGroup(hash(m.id)));
@@ -100,12 +104,13 @@ export function createWorld(el, getS, opts) {
           const leaf=new THREE.Mesh(CUBO,glass);
           leaf.position.set(side*.165,.46,0);leaf.scale.set(.31,.44,.035);g.add(leaf);leaves.push({leaf,side});
         }
-        gates.push({g,leaves,open:0});
+        const gate={g,leaves,open:gateStates.get(m.id)||0};setGateLeaves(gate);gates.push(gate);
       }
+      for(const motion of d.motion)equipmentRecords.push({m,d:motion,matrix:g.matrixWorld.clone()});
       const loc = (x, y, z) => V(x, y, z).applyMatrix4(g.matrixWorld); if (!['arte', 'solar', 'subest', 'sofa', 'reuniao'].includes(m.t)) caixas.push([k.min.x, k.min.z, k.max.x, k.max.z]);
       for (const [x, z, r, cor, f] of d.luzes) { const p = loc(x, 0, z); luzes.push([p.x, p.z, r, cor, f]); }
-      d.slots.forEach((s, i) => ledInfo.push({ m, s, i, M: g.matrixWorld })); for (const [x, y, z, r, vert] of d.ventos) ventos.push({ m, a: Math.random() * 6, r, M: new THREE.Matrix4().multiplyMatrices(g.matrixWorld, new THREE.Matrix4().makeRotationX(vert ? 0 : -Math.PI / 2).setPosition(x, y, z)) });
-      for (const b of d.brilhos || (d.brilho ? [d.brilho] : [])) brilhoInfo.push({ m, p: loc(...b) }); if (d.nivel) { const [x, y, z, w, h, e] = d.nivel, q = new THREE.Mesh(CUBO, TANQUE); q.position.copy(loc(x, y, z)); q.rotation.y = ry; q.scale.set(w, .01, e); q.raycast = () => {}; root.add(q); tanques.push({ q, h, y }); } if (d.holo) { const h = holograma(); h.g.position.copy(loc(...d.holo)); root.add(h.g); h.grupo = postos[0]; holos.push(h); }
+      d.slots.forEach((s, i) => ledInfo.push({ m, s, i, M: g.matrixWorld })); for (const [x, y, z, r, vert] of d.ventos) ventos.push({ m, key:m.id+':fan:'+x+':'+z, r, M: new THREE.Matrix4().multiplyMatrices(g.matrixWorld, new THREE.Matrix4().makeRotationX(vert ? 0 : -Math.PI / 2).setPosition(x, y, z)) });
+      for (const b of d.brilhos || (d.brilho ? [d.brilho] : [])) brilhoInfo.push({ m, p: loc(...b) }); if (d.nivel) { const [x, y, z, w, h, e] = d.nivel, q = new THREE.Mesh(CUBO, TANQUE); q.position.copy(loc(x, y, z)); q.rotation.y = ry; const baseY=q.position.y,f=Math.max(.012,L.tank?(st.live.tank||0)/L.tank:0);q.scale.set(w,h*f,e);q.position.y=baseY+q.scale.y/2;q.raycast = () => {}; root.add(q); tanques.push({ q, h, y:baseY }); } if (d.holo) { const h = holograma(); h.g.position.copy(loc(...d.holo)); root.add(h.g); h.grupo = postos[0]; holos.push(h); }
       if (d.gira) { const q = new THREE.Mesh(new THREE.TorusKnotGeometry(.24, .068, 120, 14), OURO); q.position.copy(loc(...d.gira)); q.castShadow = true; q.raycast = () => {}; root.add(q); spins.push(q); }
       const tipo = M.desk || M.lab || M.data || M.noc || M.secmon ? 'desk' : M.rest ? 'rest' : M.meet ? 'meet' : null; if (tipo) for (const [i, [x, z, r, q, pose]] of d.assentos.entries()) { const p = loc(x, 0, z), posto = postos[i + 1], grupo = postos[0]; assentos[tipo].push({ key:m.id+':'+i,posto, grupo, p, ry: ry + r, h: q, pose, m, g, pr: M.desk ? 0 : 1 }); if (M.holo) assentos.meet.push({ posto, grupo, p, ry: ry + r, h: q, pose, m, g }); }
     }
@@ -117,6 +122,9 @@ export function createWorld(el, getS, opts) {
     ledInfo.forEach((q, i) => { const [x, y, z, w, h, e, c] = q.s; o.position.set(x, y + h / 2, z); o.scale.set(w, h, e); o.updateMatrix(); leds.setMatrixAt(i, o.matrix.clone().premultiply(q.M)); al[i * 2] = CAMADA[c]; al[i * 2 + 1] = i * 7; leds.setColorAt(i, col.set(0x203040)); }); leds.geometry.setAttribute('aLed', new THREE.InstancedBufferAttribute(al, 2)); root.add(leds);
     helices = new THREE.InstancedMesh(PAS, PASMAT, Math.max(1, ventos.length)); helices.count = ventos.length; helices.raycast = () => {}; helices.frustumCulled = false; root.add(helices);
     brilhos = new THREE.InstancedMesh(PLANO, BRILHO, Math.max(1, brilhoInfo.length)); brilhos.count = brilhoInfo.length; brilhos.raycast = () => {}; brilhos.frustumCulled = false; brilhos.renderOrder = 4; brilhoInfo.forEach((b, i) => { o.position.copy(b.p); o.rotation.set(-Math.PI / 2, 0, 0); o.scale.setScalar(1.7); o.updateMatrix(); brilhos.setMatrixAt(i, o.matrix); brilhos.setColorAt(i, col.set(0)); }); root.add(brilhos);
+    equipment=createEquipmentBatch(equipmentRecords,root,R,equipmentPhases);
+    const byMod=new Map();for(const v of st.servers){const l=byMod.get(v.mod)||[];l.push(v);byMod.set(v.mod,l);}
+    const eq=equipmentContext(S,st,L,byMod,gates);equipment.update(eq,0);updateFans(eq,0);
     ligar(L); packets = new THREE.InstancedMesh(ESFERA, PACOTE, 240); packets.count = 0; packets.raycast = () => {}; packets.frustumCulled = false; root.add(packets);
     manchas = new THREE.InstancedMesh(PLANO, MANCHA, 96); manchas.count = 0; manchas.raycast = () => {}; manchas.frustumCulled = false; manchas.renderOrder = 1; root.add(manchas);
     mist = particles(0xdcebfa, 260, 1.1, .16); smoke = particles(0x6b7078, 90, .8, .3); root.add(mist.pts, smoke.pts);
@@ -369,8 +377,7 @@ export function createWorld(el, getS, opts) {
     }
     for(const gate of gates){
       const nearby=[...walkers.values()].some(w=>{if(w.kind==='a')return false;const q=w.g.position.clone().sub(gate.g.position).applyAxisAngle(EIXO_Y,-gate.g.rotation.y);return Math.abs(q.x)<.58&&Math.abs(q.z)<1.25;});
-      gate.open+=(Number(nearby)-gate.open)*Math.min(1,dt*10);
-      for(const {leaf,side} of gate.leaves){leaf.scale.x=Math.max(.018,.31*(1-gate.open));leaf.position.x=side*(.165+.253*gate.open);}
+      gate.open+=(Number(nearby)-gate.open)*Math.min(1,dt*10);gateStates.set(gate.g.userData.mod.id,gate.open);setGateLeaves(gate);
     }
     for (const c of crowd) { animar(c.g, 'protesta', t, dt, { cartaz: c.cz }); sombra(c.g.position, .66, -.03); if (c.lbl) project(c.lbl, v2.copy(c.g.position).setY(2.15)); }
     animarRua(dt, t, sombra); manchas.count = nm; manchas.instanceMatrix.needsUpdate = true;
@@ -392,7 +399,7 @@ export function createWorld(el, getS, opts) {
 
   // ---------- animação contínua refletindo o estado
   const tmpO = new THREE.Object3D(), tmpM = new THREE.Matrix4(), rotM = new THREE.Matrix4(), v2 = V(0, 0, 0), col = new THREE.Color(), cor = h => new THREE.Color(h), cIdle = cor(0x1d3a5a), cOk = cor(0x35f0b8), cHot = cor(0xff6a1c), cFail = cor(0xff2030), cOff = cor(0x05070a), cLink = cor(0x7ec8ff);
-  const PAS = (() => { const k = new Lote(); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; k.caixa(.6, .24, .02, { c: 0x4a525e, m: .3, r: .4 }, Math.cos(a) * .52, Math.sin(a) * .52 - .12, 0, { rz: a, rx: .5, b: .006 }); } const g = k.geometria('op'); g.userData.keep = 1; return g; })(), PASMAT = R.op;
+  const PAS = (() => { const k = new Lote(); fanBlades(k); const g = k.geometria('op'); g.userData.keep = 1; return g; })(), PASMAT = R.op;
   const CUBO = new THREE.BoxGeometry(1, 1, 1), TANQUE = new THREE.MeshBasicMaterial({ color: 0x3fb4ff, toneMapped: false }), PLANO = new THREE.PlaneGeometry(1, 1), ESFERA = new THREE.SphereGeometry(.036, 8, 6), INVIS = new THREE.MeshBasicMaterial(), BRILHO = new THREE.MeshBasicMaterial({ map: R.mancha, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), MANCHA = new THREE.MeshBasicMaterial({ color: 0x05060a, map: R.manchaDura, transparent: true, opacity: .62, depthWrite: false, fog: false }), PACOTE = new THREE.MeshBasicMaterial({ toneMapped: false }), OURO = new THREE.MeshStandardMaterial({ color: 0xf2b35d, metalness: 1, roughness: .16, emissive: 0x7a3f08, emissiveIntensity: .5 }); PLANO.userData.keep = ESFERA.userData.keep = CUBO.userData.keep = 1;
   const holoMat = (c, op) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Color(c) }, o: { value: op }, t: U.uTempo }, vertexShader: 'varying vec3 n, v; varying float y; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -p.xyz; y = (modelMatrix * vec4(position, 1.)).y; gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform vec3 c; uniform float o, t; varying vec3 n, v; varying float y; void main(){ float f = pow(clamp(1. - abs(dot(normalize(n), normalize(v))), 0., 1.), 1.6), l = .82 + .18 * sin(y * 70. - t * 4.); gl_FragColor = vec4(c * (.7 + f), o * (.35 + f) * l); }' }), PROJETO = holoMat(0x5aa8ff, .5), FANTASMA = holoMat(0x59d39a, .8);
   const fluxo = (a, b, k, br, w0 = br > 1 ? '.6' : '.1') => new THREE.ShaderMaterial({ uniforms: { a: { value: cor(a) }, b: { value: cor(b) }, f: { value: new Float32Array(64) } }, vertexShader: 'varying vec2 u; varying vec3 n; void main(){ u = uv; n = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `uniform vec3 a, b; uniform float f[64]; varying vec2 u; varying vec3 n; void main(){ float p = fract(u.x * ${k} - f[int(u.y + .5)]), w = smoothstep(${w0}, .9, p) * smoothstep(1., .94, p), l = .35 + .65 * max(0., dot(normalize(n), normalize(vec3(.4, .8, .45)))); gl_FragColor = vec4(b * l + a * w * ${br}, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }), FLUXO = { agua: fluxo(0x3aa0ff, 0x2a5684, '1.1', '.5'), net: fluxo(0xffa928, 0x4a4436, '.9', '1.3') };
@@ -407,24 +414,27 @@ export function createWorld(el, getS, opts) {
 
   const pulsos = []; let marcador = null; const FAROL = new THREE.MeshBasicMaterial({ map: R.mancha, color: 0xffdca0, transparent: true, opacity: .34, blending: THREE.AdditiveBlending, depthWrite: false });
   let floorT = 0, syncT = 0, maxGap = 0, lastFrame = performance.now(), fpsAcc = 0, fpsN = 0, lowFps = 0, ladoAtual = -1;
+  function setGateLeaves(gate){for(const {leaf,side} of gate.leaves){leaf.scale.x=Math.max(.018,.31*(1-gate.open));leaf.position.x=side*(.165+.253*gate.open);}}
+  function updateFans(ctx,dt){ventos.forEach((f,i)=>{const a=motorFrame(equipmentPhases,f.key,dt,fanRate(ctx,f.m,f.r));tmpM.multiplyMatrices(f.M,rotM.makeRotationZ(a)).scale(v2.set(f.r,f.r,1));helices.setMatrixAt(i,tmpM);});if(ventos.length)helices.instanceMatrix.needsUpdate=true;}
   function animate(t, dt) {
     const S = getS(), st = S.sites.find(s => s.id === siteId); if (!st || !root) return; const L = layout(S, st), q = st.live, fx = Q.fx * (opts.reduce ? .3 : 1), porMod = new Map(); for (const s of st.servers) { const l = porMod.get(s.mod); l ? l.push(s) : porMod.set(s.mod, [s]); }
+    const eq=equipmentContext(S,st,L,porMod,gates),cl=eq.cool,md=motionDelta(dt,opts.simulationSpeed??1,false,opts.reduce);
     U.uTempo.value += dt * (opts.reduce ? .3 : 1); if ((syncT -= dt) <= 0) { syncT = .8; syncActors(); } animarAmbiente(S, st, dt);
     // LEDs: atividade, calor, falha, desligado (o piscar de cada LED é feito no shader)
     ledInfo.forEach((li, i) => { const M = MODULES[li.m.t];
-      if (M.slots) { const v = porMod.get(li.m.id)?.[li.i]; if (!v) col.copy(cOff); else if (v.state === 'falha') col.copy(Math.sin(t * 8) > 0 ? cFail : cOff).multiplyScalar(1.6); else if (!v.on || v.off || !q.powered || q.hot) col.copy(cIdle).multiplyScalar(.25); else col.copy(cIdle).lerp(v.temp > 70 ? cHot : cOk, .35 + v.util * .65).multiplyScalar(.6 + v.util * .7); }
-      else if (M.ups) col.set(q.out ? (Math.sin(t * 6) > 0 ? 0xffb020 : 0x201000) : 0x40ff80); else if (M.cool) col.set(0x40a0ff).multiplyScalar(.6 + (li.m.use || 0) * .6); else if (M.kwCap || M.gen) col.set(q.over ? 0xff5030 : 0x59d39a); else col.copy(cLink); leds.setColorAt(i, col); });
+      if (M.slots) { const v = porMod.get(li.m.id)?.[li.i]; if (!v) col.copy(cOff); else if (v.state === 'falha') col.copy(opts.reduce||Math.sin(t * 8) > 0 ? cFail : cOff).multiplyScalar(1.6); else if (!v.on || v.off || !q.powered || q.hot) col.copy(cIdle).multiplyScalar(.25); else col.copy(cIdle).lerp(v.temp > 70 ? cHot : cOk, .35 + v.util * .65).multiplyScalar(.6 + v.util * .7); }
+      else if (M.ups) col.set(q.out&&!q.powered?0x26343b:q.out ? (opts.reduce||Math.sin(t * 6) > 0 ? 0xffb020 : 0x201000) : 0x40ff80); else if(M.gen)col.set(q.gen>0?0x59d39a:0x273945);else if(!q.powered)col.set(0x26343b);else if(M.cool)col.set(0x40a0ff).multiplyScalar(.25+(cl.get(li.m.id)||0)*.9);else if(M.ports)col.set(eq.net.has(li.m.id)?0x5edeba:0x304a58);else if(M.kwCap)col.set(q.over?0xff5030:0x59d39a);else col.copy(cLink); leds.setColorAt(i, col); });
     if (leds.instanceColor) leds.instanceColor.needsUpdate = true;
     // calor sobre os racks
-    brilhoInfo.forEach((g, i) => { let temp = 0; for (const s of porMod.get(g.m.id) || []) if (s.state === 'ok' && !s.off) temp = Math.max(temp, s.temp); const k = Math.max(0, Math.min(.8, ((temp || q.room) - 48) / 45)) * (.85 + Math.sin(t * 3 + i) * .15); brilhos.setColorAt(i, col.set(temp > 80 ? 0xff2a0c : 0xff7a26).multiplyScalar(k * .36)); }); if (brilhos.instanceColor) brilhos.instanceColor.needsUpdate = true;
+    brilhoInfo.forEach((g, i) => { let temp = 0; for (const s of porMod.get(g.m.id) || []) if (s.state === 'ok' && !s.off) temp = Math.max(temp, s.temp); const k = Math.max(0, Math.min(.8, ((temp || q.room) - 48) / 45)) * (opts.reduce?1:.85+Math.sin(t*3+i)*.15); brilhos.setColorAt(i, col.set(temp > 80 ? 0xff2a0c : 0xff7a26).multiplyScalar(k * .36)); }); if (brilhos.instanceColor) brilhos.instanceColor.needsUpdate = true;
     // ventoinhas: velocidade conforme o uso de refrigeração
-    const cl = new Map([...L.air, ...L.liq].map(c => [c.m.id, c.use || 0])); ventos.forEach((f, i) => { f.a += dt * (2 + 24 * (cl.get(f.m.id) ?? .2)) * (q.powered ? 1 : 0) * (opts.reduce ? .25 : 1) * Math.min(1, .5 / f.r); tmpM.multiplyMatrices(f.M, rotM.makeRotationZ(f.a)).scale(v2.set(f.r * 1.05, f.r * 1.05, 1)); helices.setMatrixAt(i, tmpM); }); if (ventos.length) helices.instanceMatrix.needsUpdate = true;
+    updateFans(eq,md);equipment?.update(eq,md);
     // água e dados circulando, conforme calor removido e uso dos servidores
-    for (const n of links) { let u = 0; if (n.agua) u = .3 + (cl.get(n.a) ?? 0) * 2.2; else { const sv = porMod.get(n.b); if (sv) { for (const s of sv) u += s.util; u /= sv.length; } if (Math.random() < u * dt * 3 * fx && packets.count < 240) pacote({ curve: n.curve, v: 1.9 / Math.max(1, n.len), t: 0, c: new THREE.Color(0xffd27a) }); u *= 2.4; } n.fase = (n.fase + dt * u) % 1; FLUXO[n.agua ? 'agua' : 'net'].uniforms.f.value[n.id] = n.fase; }
+    for (const n of links) { let u = 0; if (n.agua) u = q.powered?(cl.get(n.a)??0)*2.5:0; else { const sv = porMod.get(n.b); if (sv&&q.powered) { for (const s of sv) if(s.on&&!s.off&&s.state==='ok')u += s.util; u /= sv.length; } if (Math.random() < u * dt * 3 * fx && packets.count < 240) pacote({ curve: n.curve, v: 1.9 / Math.max(1, n.len), t: 0, c: new THREE.Color(0xffd27a) }); u *= 2.4; } n.fase = (n.fase + dt * u) % 1; FLUXO[n.agua ? 'agua' : 'net'].uniforms.f.value[n.id] = n.fase; }
     // pacotes
     const list = packets.userData.list || []; let k = 0; for (let i = 0; i < packets.count; i++) { const p = list[i]; p.t += dt * (p.v || .8); if (p.t >= 1) continue; if (p.curve) p.curve.getPointAt(p.t, tmpO.position); else tmpO.position.lerpVectors(p.a, p.b, p.t).setY(p.a.y + Math.sin(p.t * Math.PI) * .8); tmpO.rotation.set(0, 0, 0); tmpO.scale.setScalar(1); tmpO.updateMatrix(); packets.setMatrixAt(k, tmpO.matrix); packets.setColorAt(k, p.c); list[k++] = p; } packets.count = k; packets.instanceMatrix.needsUpdate = true; if (packets.instanceColor) packets.instanceColor.needsUpdate = true;
     // vapor das torres (água evaporada) e fumaça dos geradores
-    for (const g of modG.values()) { const d = g.userData.d, m = g.userData.mod; if (m.wait > 0) continue; if (d.nevoa && Math.random() < (cl.get(m.id) || 0) * dt * 30 * fx) { v2.set(...d.nevoa).applyMatrix4(g.matrixWorld); emitP(mist, v2.x, v2.y, v2.z, 1); } if (d.fumaca && q.out > 0 && L.gen && Math.random() < dt * 20 * fx) { v2.set(...d.fumaca).applyMatrix4(g.matrixWorld); emitP(smoke, v2.x, v2.y, v2.z, .1); } }
+    for (const g of modG.values()) { const d = g.userData.d, m = g.userData.mod; if (m.wait > 0) continue; if (d.nevoa && Math.random() < (cl.get(m.id) || 0) * dt * 30 * fx) { v2.set(...d.nevoa).applyMatrix4(g.matrixWorld); emitP(mist, v2.x, v2.y, v2.z, 1); } if (d.fumaca && q.gen > 0 && Math.random() < dt * 20 * fx) { v2.set(...d.fumaca).applyMatrix4(g.matrixWorld); emitP(smoke, v2.x, v2.y, v2.z, .1); } }
     tickP(mist, dt, .35); tickP(smoke, dt, .5);
     // telas: acesas e em movimento só com alguém trabalhando nelas
     animarTelas(S, dt);

@@ -361,7 +361,7 @@ export function tickInfra(S, infraPower) {
     const wdm = agua.cap, cm = evap / 1000; q.wue = it > .05 ? evap / it : 0;
     const co2 = grid * R.co2 * (1 - C.green) + gen * 750; // g
     if (L.heatrec && q.heat > 5) { const k = Math.min(L.heatrec, q.heat * .6) * (amb < 16 ? 1 : .25); post(S, 'calor', k * .022); q.rec = k; } else q.rec = 0;
-    q.it = it; q.tot = tot; q.pue = it > .05 ? tot / it : 0; q.thr = thr; q.price = price; q.amb = amb; q.powered = powered;
+    q.it = it; q.tot = tot; q.pue = it > .05 ? tot / it : 0; q.thr = thr; q.price = price; q.amb = amb; q.powered = powered; q.gen = gen;
     q.dW += wdm; q.dC += cm; q.dE += grid; q.dI += it; q.dT += tot; q.dG += co2; q.peak = Math.max(q.peak, tot);
     IT += it; TOT += tot; WAT += cm; CO2 += co2;
     // desgaste e falhas
