@@ -13,11 +13,12 @@ import { stationRoster } from '../sim/stations.js';
 import { agentBulk } from './agent-bulk.js';
 import { activeCatalog, archivedCatalog, modelRetired } from '../sim/model-lifecycle.js';
 import { nomeNivel } from '../sim/niveis.js';
+import { modelIdentityLabel } from './model-identity.js';
 
 export const field = (G, k, def) => G.form[k] ?? def;
 export function inp(G, k, def, a = {}) { const v = field(G, k, def); const el = h('input', { type: a.type || 'number', value: v, min: a.min, max: a.max, step: a.step || 'any', 'aria-label': a.label || k, style: a.w ? { width: a.w } : null, placeholder: a.ph, oninput: e => { G.form[k] = a.type === 'text' ? e.target.value : +e.target.value; a.on?.(); } }); return el; }
 export function sel(G, k, def, opts, a = {}) { let v = field(G, k, def);if(opts.length&&!opts.some(([id])=>String(id)===String(v))){v=opts.find(([id])=>String(id)===String(def))?.[0]??opts.find(([, ,dis])=>!dis)?.[0]??opts[0][0];G.form[k]=v;} return h('select', { 'aria-label': a.label || k, onchange: e => { G.form[k] = e.target.value; a.on ? a.on() : G.rerender(); } }, opts.map(([val, txt, dis]) => h('option', { value: val, selected: String(val) === String(v), disabled: dis }, txt))); }
-export const modelOpts = (S, o = {}) => { const r = []; for (const m of activeCatalog(S)) if ( (!o.host || (m.p && LIC[m.lic].host)) && (!o.api || m.pin)) r.push([`mkt:${m.id}`, `${m.n} · ${VENDORS[m.v].n}${m.pin ? '' : ' (pesos)'}`]); for (const m of S.models) r.push([`own:${m.id}`, `★ ${m.n} ${m.ver} (seu)`]); return r; };
+export const modelOpts = (S, o = {}) => { const r = []; for (const m of activeCatalog(S)) if ( (!o.host || (m.p && LIC[m.lic].host)) && (!o.api || m.pin)) r.push([`mkt:${m.id}`, `${m.n} · ${VENDORS[m.v].n}${m.pin ? '' : ' (pesos)'}`]); for (const m of S.models) r.push([`own:${m.id}`, `★ ${m.n} ${m.ver} · ${modelIdentityLabel(m)} (seu)`]); return r; };
 const avail = activeCatalog;
 export function currentModelOption(S,ref,opts){return ref&&!opts.some(([id])=>id===ref)?[[ref,(getModel(S,ref)?.n||ref)+' · descontinuado',true],...opts]:opts;}
 
