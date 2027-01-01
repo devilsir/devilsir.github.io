@@ -120,6 +120,9 @@ export const MODULES = {
   labor:    { n: 'Bancada de pesquisa', g: 'Laboratório', w: 2, h: 2, price: 9000, lab: 1, d: 'Mais velocidade de pesquisa. Necessária para temas avançados.' },
   holo:     { n: 'Mesa holográfica', g: 'Laboratório', w: 2, h: 2, price: 26000, lab: 2, holo: 1, d: 'Visualiza o modelo em treinamento e reduz falhas de pesquisa.' },
   anotacao: { n: 'Estúdio de dados', g: 'Laboratório', w: 2, h: 2, price: 7000, data: 1, d: 'Acelera limpeza e curadoria de dados.' },
+  avalia:   { n: 'Estação de avaliação de IA', g: 'Laboratório', w: 2, h: 2, price: 12500, lab: 1, audit: 1, pw: .35, d: 'Reduz o custo de auditorias de modelos em até 40%. Teste segurança, robustez e privacidade.' },
+  curadoria:{ n: 'Laboratório de curadoria', g: 'Laboratório', w: 2, h: 2, price: 14500, data: 2, pw: .45, d: 'Acelera a limpeza de dados e reduz contaminação em conjuntos processados.' },
+  simulador:{ n: 'Centro de experimentos', g: 'Laboratório', w: 3, h: 2, price: 32000, lab: 3, experiment: 1, pw: .8, d: 'Acelera pesquisa e reduz a chance de experimentos falharem.' },
   // Computação
   rack:     { n: 'Rack a ar', g: 'Computação', w: 1, h: 1, price: 3200, slots: 4, kw: 22, d: '4 servidores, até 22 kW com ar.' },
   rackliq:  { n: 'Rack de alta densidade', g: 'Computação', w: 1, h: 1, price: 11000, slots: 6, kw: 110, liquid: true, need: 'refrig_liquida', d: '6 servidores, até 110 kW. Precisa de distribuidor líquido (CDU).' },
@@ -149,6 +152,9 @@ export const MODULES = {
   calor:    { n: 'Recuperador de calor', g: 'Refrigeração', w: 2, h: 1, price: 60000, heatrec: 300, need: 'calor_util', d: 'Vende até 300 kW de calor para aquecimento local.' },
   // Segurança
   incendio: { n: 'Proteção contra incêndio', g: 'Segurança', w: 1, h: 1, price: 6500, fire: 1, d: 'Contém incêndios por sobrecarga.' },
+  socsec:   { n: 'Central de monitoramento de segurança', g: 'Segurança', w: 3, h: 2, price: 25000, secmon: 1, pw: .7, d: 'Reforça a supervisão de produtos e diminui o risco de incidentes digitais.' },
+  firewall: { n: 'Gateway de segurança', g: 'Segurança', w: 1, h: 1, price: 9500, cyber: 1, pw: .25, d: 'Reduz a chance de interrupções digitais na instalação, sem eliminar o risco.' },
+  backupseg:{ n: 'Cofre de backup e recuperação', g: 'Segurança', w: 1, h: 1, price: 18000, backup: 1, pw: .4, d: 'Limita a perda de progresso de treinos próprios e reduz o custo de recuperação de incidentes.' },
   seguranca:{ n: 'Segurança física', g: 'Segurança', w: 1, h: 1, price: 5200, guard: 1, d: 'Controle de acesso exigido por clientes corporativos.' },
 };
 export const MODULE_GROUPS = ['Escritório', 'Laboratório', 'Computação', 'Energia', 'Refrigeração', 'Segurança'];

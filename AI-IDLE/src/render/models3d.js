@@ -176,6 +176,47 @@ export const BUILD = {
   freecool(k, d) { for (const x of [-1.25, 0, 1.25]) for (const z of [-.3, .3]) k.caixa(.08, .36, .08, P.aco, x, 0, z); k.caixa(2.84, .52, .82, P.claro, 0, .34, 0, { b: .025 }); for (const s of [-1, 1]) k.caixa(2.7, .4, .012, { ...P.chapa, gira: 0 }, 0, .4, s * .412, { b: 0 }); for (const x of [-.92, 0, .92]) ventilador(k, d, x, .9, 0, .35); k.cil(.05, .05, .5, P.azul, 1.44, .5, -.2, 10, { rz: Math.PI / 2 }); k.cil(.05, .05, .5, P.vermelho, 1.44, .5, .15, 10, { rz: Math.PI / 2 }); },
   cdu(k, d) { k.caixa(.84, .07, .78, P.preto); k.caixa(.84, 1.62, .78, P.claro, 0, .07, 0, { b: .025 }); k.caixa(.72, .82, .012, P.vidro, 0, .16, .4, { b: 0 }); k.caixa(.7, .8, .01, P.preto, 0, .17, .388, { b: 0 }); for (const [x, m] of [[-.18, P.azul], [.18, P.vermelho]]) { k.cil(.045, .045, .74, m, x, .2, .39, 12); k.cil(.09, .09, .16, P.grafite, x, .42, .39, 14); k.cil(.07, .07, .56, m, x, 1.69, 0, 12); k.cil(.095, .095, .05, P.aco, x, 1.72, 0, 14); k.toro(.075, .012, P.amarelo, x, 1.98, .1, { s1: 6, s2: 14 }); } d.slots.push([0, 1.2, .17, .4, .24, .46, 'visor']); d.luzes.push([0, .6, .9, 0x54b8ff, .3]); },
   calor(k, d) { k.caixa(1.84, .1, .72, P.preto); k.caixa(1.8, .62, .68, P.claro, 0, .1, 0, { b: .025 }); for (let i = 0; i < 6; i++) k.cil(.042, .042, 1.5, P.cobre, 0, .82 + (i % 2) * .13 - .75, -.24 + i * .095, 12, { rz: Math.PI / 2 }); for (const s of [-1, 1]) k.caixa(.05, .32, .62, P.grafite, s * .76, .72, 0); k.quad(.5, .05, luz(0xff8a40, 2), 0, .5, .345); aletas(k, 1.2, .24, .015, P.cinza, 0, .18, .342, 6); k.cil(.06, .06, .5, P.vermelho, .84, .3, -.2, 12, { rz: Math.PI / 2 }); d.luzes.push([0, .4, 1.1, 0xff8a40, .4]); },
+  avalia(k, d) {
+    k.caixa(1.7,.07,.76,P.claro,0,.7,-.28);
+    for(const x of [-.78,.78]) k.caixa(.1,.7,.62,P.grafite,x,0,-.28);
+    monitor(k,-.48,.77,-.48,'graficos',.66,.38,.12); monitor(k,.48,.77,-.48,'terminal',.66,.38,-.12);
+    teclado(k,0,.77,-.04); k.caixa(.18,.28,.35,P.preto,.74,.77,-.31);
+    cadeira(k,0,.48,Math.PI,0x315b76);d.assentos.push([0,.48,Math.PI,.47,'digita']);
+    d.luzes.push([0,-.1,1.25,0x6cb9ff,.5]);
+  },
+  curadoria(k,d) {
+    k.caixa(1.76,.08,.84,P.madeira,0,.72,-.28);
+    for(const x of [-.79,.79])k.caixa(.13,.72,.78,P.grafite,x,0,-.28);
+    monitor(k,-.48,.8,-.48,'texto',.65,.36,.1); monitor(k,.3,.8,-.48,'graficos',.65,.36,-.1);teclado(k,-.1,.8,-.04);
+    for(let i=0;i<4;i++){k.caixa(.25,.055,.3,P.aco,.68,.8+i*.075,.02);k.quad(.045,.024,luz(0x66e1a9,3),.68,.831+i*.075,.173);}
+    cadeira(k,0,.48,Math.PI,0x3f7165);d.assentos.push([0,.48,Math.PI,.47,'digita']);
+  },
+  simulador(k,d) {
+    k.caixa(2.68,.09,.8,P.grafite,0,.7,-.42);
+    for(const x of [-1.16,1.16])k.caixa(.22,.7,.75,P.claro,x,0,-.42);
+    for(const x of [-.9,0,.9])monitor(k,x,.79,-.61,'perda',.75,.42,x*.13);
+    teclado(k,-.88,.79,-.15);teclado(k,.88,.79,-.15);
+    for(const x of [-.88,.88]){cadeira(k,x,.43,Math.PI,0x57518a);d.assentos.push([x,.43,Math.PI,.47,'digita']);}
+    k.cil(.16,.2,.07,P.aco,0,.79,-.16,18);k.esf(.12,luz(0x8ac4ff,2),0,1.02,-.16,{seg:12});d.luzes.push([0,-.2,1.4,0x9b86ff,.45]);
+  },
+  socsec(k,d) {
+    k.caixa(2.72,.1,.82,P.escuro,0,.72,-.42);
+    for(const x of [-1.19,1.19])k.caixa(.2,.72,.72,P.grafite,x,0,-.42);
+    for(const x of [-.91,0,.91]){monitor(k,x,.82,-.61,'graficos',.78,.41,x*.12); k.quad(.09,.025,luz(0x57e6aa,2),x, .88,-.12);}
+    for(const x of [-.84,.84]){teclado(k,x,.82,-.18);cadeira(k,x,.47,Math.PI,0x294b54);d.assentos.push([x,.47,Math.PI,.47,'digita']);}
+    d.luzes.push([0,-.1,1.5,0x43e0ba,.4]);
+  },
+  firewall(k,d) {
+    k.caixa(.82,.08,.68,P.grafite,0,0,0); k.caixa(.75,1.1,.62,P.escuro,0,.08,0);
+    for(let i=0;i<5;i++){k.caixa(.66,.13,.025,P.aco,0,.15+i*.19,.323);for(let j=0;j<4;j++)k.quad(.025,.025,luz(j%2?0x55df9a:0x62baff,3),-.24+j*.075,.21+i*.19,.34);}
+    k.quad(.3,.07,P.amarelo,0,1.09,.342);d.luzes.push([0,.35,1,0x41b5ff,.25]);
+  },
+  backupseg(k,d) {
+    k.caixa(.84,.08,.8,P.grafite,0,0,0);k.caixa(.78,1.42,.74,P.claro,0,.08,0);
+    k.caixa(.7,1.28,.05,P.grafite,0,.15,.395,{b:.015});
+    for(let i=0;i<4;i++){k.caixa(.54,.15,.035,P.aco,0,.27+i*.22,.435);k.quad(.035,.035,luz(0x72d6ff,2.5),.2,.32+i*.22,.456);}
+    k.toro(.09,.016,P.cromo,-.18,1.26,.439,{s1:8,s2:18});k.caixa(.17,.027,.027,P.cromo,-.18,1.245,.451);
+  },
   incendio(k, d) { k.caixa(.5, .04, .34, P.grafite); for (const x of [-.12, .12]) { k.cil(.095, .095, .8, P.vermelho, x, .04, 0, 16, { b: .04 }); k.esf(.095, P.vermelho, x, .84, 0, { t1: .5, sy: .7, seg: 14 }); k.cil(.025, .035, .1, P.latao, x, .89, 0, 10); k.toro(.05, .008, P.vermelho, x, 1.01, 0, { rx: Math.PI / 2, s1: 5, s2: 12 }); etiqueta(k, x, .5, .097, .1); } k.tubo([[-.12, .96, 0], [0, 1.08, .02], [.12, .96, 0]], .014, P.cromo); k.caixa(.46, .03, .02, P.aco, 0, .55, -.1); k.caixa(.03, 1.5, .03, P.vermelho, -.24, 0, -.12); k.quad(.26, .26, P.vermelho, -.12, 1.42, -.1); k.quad(.08, .16, P.branco, -.12, 1.42, -.098); },
   seguranca(k, d) { k.cil(.13, .15, .03, P.grafite, .25, 0, -.25, 16); k.cil(.03, .035, 2, P.grafite, .25, .03, -.25, 10); k.caixa(.22, .03, .03, P.grafite, .17, 1.98, -.25); k.em(.06, 1.94, -.2, -.5, .35, 0, k => { k.caixa(.13, .11, .28, P.branco, 0, -.05, 0, { b: .02 }); k.cil(.045, .045, .03, P.preto, 0, -.012, .145, 12, { rx: Math.PI / 2 }); k.quad(.014, .014, luz(0xff3030, 5), .045, .035, .142); }); for (const x of [-.36, .02]) { k.caixa(.13, .72, .62, P.claro, x, 0, .08, { b: .03 }); k.caixa(.11, .012, .5, P.preto, x, .72, .08); k.quad(.07, .07, luz(x < 0 ? 0x59d39a : 0x4ab4ff, 2.6), x, .64, .393); } k.caixa(.22, .42, .02, P.vidro, -.17, .22, .1, { b: 0 }); },
 };

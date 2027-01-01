@@ -116,12 +116,12 @@ export function newSite(S, type, reg, name, porte = 'regional') {
 /** Resumo derivado da planta: capacidades e conexões automáticas por proximidade */
 export function layout(S, st) {
   if (st._l) return st._l;
-  const L = { kw: tipoDe(st).grid, tank: 0, reuso: 0, desks: 0, slots: [], ups: 0, gen: 0, batt: 0, solar: 0, lab: 0, holo: 0, rest: 0, joy: 0, meet: 0, learn: 0, data: 0, noc: 0, tb: 0, fiber: st.type === 'escritorio' ? 4 : 0, fire: 0, guard: 0, pw: .25, air: [], liq: [], links: [], heatrec: 0, heads: [] };
+  const L = { kw: tipoDe(st).grid, tank: 0, reuso: 0, desks: 0, slots: [], ups: 0, gen: 0, batt: 0, solar: 0, lab: 0, holo: 0, rest: 0, joy: 0, meet: 0, learn: 0, data: 0, noc: 0, tb: 0, fiber: st.type === 'escritorio' ? 4 : 0, fire: 0, guard: 0, audit: 0, experiment: 0, secmon: 0, cyber: 0, backup: 0, pw: .25, air: [], liq: [], links: [], heatrec: 0, heads: [] };
   const sw = [], racks = [];
   for (const m of st.mods) {
     const gn = ganho(m), M = gn === 1 ? MODULES[m.t] : { ...MODULES[m.t], ...(MODULES[m.t].cool ? { cool: MODULES[m.t].cool * gn } : { solar: MODULES[m.t].solar * gn }) }; if (m.wait > 0) continue;
     if (M.kwCap) L.kw += M.kwCap; if (M.desk) L.desks++; if (M.ups) L.ups += M.ups; if (M.gen) L.gen += M.gen; if (M.batt) L.batt += M.batt; if (M.solar) L.solar += M.solar;
-    for (const k of ['lab', 'holo', 'rest', 'joy', 'meet', 'learn', 'data', 'noc', 'tb', 'fiber', 'fire', 'guard', 'heatrec', 'tank', 'reuso']) if (M[k]) L[k] += M[k] * (k==='lab'?researchMultiplier(m):1);
+    for (const k of ['lab', 'holo', 'rest', 'joy', 'meet', 'learn', 'data', 'noc', 'tb', 'fiber', 'fire', 'guard', 'audit', 'experiment', 'secmon', 'cyber', 'backup', 'heatrec', 'tank', 'reuso']) if (M[k]) L[k] += M[k] * (k==='lab'?researchMultiplier(m):1);
     if (M.pw) L.pw += M.pw; if (M.ports) sw.push({ m, left: M.ports, fast: M.gbps >= 400 });
     if (M.cool) (M.liq ? L.liq : L.air).push({ m, M, left: M.cool }); if (M.slots) racks.push(m);
   }
@@ -274,6 +274,7 @@ export function tickInfra(S, infraPower) {
     let it = 0, air = 0, liq = 0;
     for (const v of st.servers) {
       const s = L.byMod[v.mod]; v.off = false; v.fast = s?.fast;
+      if(q.secUntil>S.hour){v.off=true;v.kw=0;continue;}
       if (!s || (!s.M.small && !s.net) || (s.M.liquid && !s.cdu)) { v.off = true; v.kw = 0; continue; }
       if (v.state !== 'ok' || !v.on || q.hot) { v.kw = 0; continue; }
       if (v.role === 'treino') v.util = S.trainings.some(t => t.status === 'rodando' && t.where !== 'cloud') ? .97 : .02;

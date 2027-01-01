@@ -1,5 +1,5 @@
 // Painéis: Produtos, Mercado, Pesquisa, Finanças, Sociedade, Notícias, Mundo, Enciclopédia, Ajustes.
-import { h, g, num, short, usd, pct, tok, kw, kwh, dateStr, params, bar, meter, stat, liveReadout, tag, btn, edu, chart, hbars, RES, tt, toast } from './dom.js';
+import { h, g, num, short, usd, pct, tok, kw, kwh, dateStr, params, bar, meter, stat, liveReadout, refreshReadouts, tag, btn, edu, chart, hbars, RES, tt, toast } from './dom.js';
 import { PRODUCTS } from '../data/market.js';
 import { DOM } from '../data/models.js';
 import { REGIONS } from '../data/regions.js';
@@ -25,8 +25,57 @@ import * as A from '../audio.js';
 import { save, download, parse, meta, remove } from '../sim/save.js';
 
 // ================================================================ PRODUTOS
+const productStructure=S=>JSON.stringify(S.products.map(p=>[p.id,p.kind,p.state,p.ref]));
+const quotaNames={principal:'Cota principal',h5:'Limite de 5 horas',semana:'Limite semanal'};
+const tokenText=v=>num(Math.round(v*1e6))+' tokens';
+function quotaReadouts(S,p,k) {
+  const box=h('div.live-readout',{'data-live-readout':''}), rows=new Map();
+  const user=h('b');box.append(user);
+  box._refreshReadout=()=>{
+    const plan=p.plans[k],states=Mk.planQuotaStatus(S,plan),keys=new Set(states.map(q=>q.key));
+    for(const [key,row] of rows)if(!keys.has(key)){row.remove();rows.delete(key);}
+    for(const q of states){
+      let row=rows.get(q.key);
+      const value=tokenText(q.used)+' / '+tokenText(q.cap), ratio=q.cap?q.used/q.cap:1, r=Math.min(1,Math.max(0,ratio)), color=ratio>=1?'b':ratio>=.8?'w':'g';
+      if(!row){row=meter(quotaNames[q.key],value,ratio,'Renova em '+q.reset+' h',true);rows.set(q.key,row);box.append(row);}
+      const val=row.querySelector('b'), track=row.querySelector('.bar'), desc=row.querySelector('.muted'), fill=track.querySelector('i');
+      if(val.textContent!==value)val.textContent=value;
+      const reset='Renova em '+q.reset+' h';if(desc.textContent!==reset)desc.textContent=reset;
+      if(track.className!=='bar meter-track '+color)track.className='bar meter-track '+color;
+      if(fill.style.width!==(r*100)+'%')fill.style.width=(r*100)+'%';
+      track.setAttribute('aria-valuenow',Math.round(r*100));track.setAttribute('aria-valuetext',value);
+    }
+    const n=short(p.users[k])+' usuários';if(user.textContent!==n)user.textContent=n;
+  };
+  box._refreshReadout();return box;
+}
+function quotaEditor(G,p,k,n){
+  const S=G.S, plan=p.plans[k], live=quotaReadouts(S,p,k), f=v=>Math.round(v*1e6), update=(key,value)=>{const r=Mk.setPlanPolicy(S,p.id,k,{[key]:value/1e6});if(!r.ok)RES(r);live._refreshReadout();return r;};
+  const control=(key,label)=>{
+    const val=()=>f(plan[key]||0), minimum=key==='quota'?0:1, step=()=>Math.max(1000,10**Math.floor(Math.log10(Math.max(1000,val()/5))));
+    const input=h('input.quota-input',{type:'number',min:minimum,max:1e12,step:1,inputMode:'numeric',value:val(),'aria-label':n+' '+label+' em tokens',onchange:e=>{const v=Number(e.target.value);if(e.target.value!==''&&Number.isFinite(v)&&v>=minimum&&v<=1e12)update(key,Math.round(v));e.target.value=val();}});
+    const move=dir=>{update(key,Math.min(1e12,Math.max(minimum,val()+dir*step())));input.value=val();};
+    return h('div.quota-control',h('small',label+' (tokens por pessoa)'),h('div.quota-stepper',btn('−',()=>move(-1),{cls:'sm',label:'Diminuir '+label}),input,btn('+',()=>move(1),{cls:'sm',label:'Aumentar '+label})));
+  };
+  const extra=(key,label)=>{
+    const ctl=control(key,label), input=ctl.querySelector('input');
+    ctl.hidden=!(plan[key]>0);
+    const checkbox=h('input',{type:'checkbox',checked:!ctl.hidden,onchange:e=>{const active=e.target.checked;update(key,active?Math.max(1000,Math.round(f(plan.quota)/(key==='limit5'?Math.max(1,Mk.quotaHours(plan)/5):Math.max(1,Mk.quotaHours(plan)/168)))):0);input.value=f(plan[key]||0);ctl.hidden=!active;}});
+    return h('div.quota-extra',h('label.ck',checkbox,label),ctl);
+  };
+  return h('div.stat.plan-policy',h('small',n),h('label.ck',h('input',{type:'checkbox',checked:plan.on,onchange:e=>{plan.on=e.target.checked;G.rerender();}}),'Plano ativo'),
+    k!=='free'?h('label.f','Mensalidade (US$)',h('input',{type:'number',min:0,value:plan.price,onchange:e=>{RES(Mk.setPlanPolicy(S,p.id,k,{price:+e.target.value}));e.target.value=plan.price;}})):null,
+    control('quota','Quantidade liberada'),h('label.f','Renovar a cada',sel(G,'period.'+p.id+'.'+k,plan.period||'mes',[['h5','5 horas'],['dia','24 horas'],['semana','7 dias'],['mes','730 horas (~mês)']],{on:()=>{RES(Mk.setPlanPolicy(S,p.id,k,{period:G.form['period.'+p.id+'.'+k]}));live._refreshReadout();}})),
+    h('details.mais.quota-extras',h('summary','Limites extras (opcionais)'),h('div.corpo',h('p.muted','Se ativar, o uso é limitado também por estas janelas.'),extra('limit5','Limitar a cada 5 horas'),extra('limitWeek','Limitar a cada 7 dias'))),live);
+}
 export const produtos = {
   id: 'produtos', n: 'Produtos', tabs: ['Seus produtos', 'Novo produto'], wide: true,
+  refresh(G,root,tab) {
+    if(tab!=='Seus produtos'||!root)return false;
+    const content=root.querySelector('[data-product-structure]');
+    if(!content||content.dataset.productStructure!==productStructure(G.S))return false;
+    refreshReadouts(content);return true;
+  },
   render(G, tab) {
     const S = G.S;
     if (tab === 'Novo produto') { const k = field(G, 'np.k', 'chatbot'), P = PRODUCTS[k], opts = modelOpts(S, { host: P.own }).filter(([ref])=>Mk.acceptsProductModel(P,getModel(S,ref)));
@@ -35,26 +84,26 @@ export const produtos = {
           P.kind !== 'gpu' ? h('div.row', 'Modelo: ', sel(G, 'np.ref', opts[0]?.[0], opts)) : null, h('div.row', 'Nome: ', inp(G, 'np.n', P.n, { type: 'text', w: '220px' })),
           h('p.muted', 'A equipe precisa construir o produto (aparece em Trabalho). Depois do lançamento, você ajusta preço, planos e capacidade.'), btn('Iniciar projeto', () => { RES(Mk.createProduct(S, k, field(G, 'np.ref', opts[0]?.[0]), field(G, 'np.n', P.n))); G.go('produtos', 'Seus produtos'); }, { cls: 'pri' })));
     }
-    if (!S.products.length) return h('div.empty', 'Nenhum produto ainda. Crie o primeiro no botão acima.');
-    return h('div', liveReadout(()=>stat('Total de usuários dos produtos ativos',short(Mk.currentUsers(S)), 'Mesmo total do cabeçalho; o jogo soma as contas por produto.')), S.products.map(p => prodCard(G, p)));
+    if (!S.products.length) return h('div.empty',{'data-product-structure':productStructure(S)}, 'Nenhum produto ainda. Crie o primeiro no botão acima.');
+    return h('div',{'data-product-structure':productStructure(S)}, liveReadout(()=>stat('Total de usuários dos produtos ativos',short(Mk.currentUsers(S)), 'Mesmo total do cabeçalho; o jogo soma as contas por produto.')), S.products.map(p => prodCard(G, p)));
   },
 };
 function prodCard(G, p) {
   const S = G.S, P = PRODUCTS[p.kind], m = getModel(S, p.ref), u = Mk.totalUsers(p), last = p.hist[p.hist.length - 1];
   if (p.state === 'obra') return h('div.card', h('h4', p.n, h('span.r', tag('em construção', 'i'))), h('p.muted', 'Acompanhe em Trabalho.'));
   const tokM = p.tokH * 730, costM = m && !m.own && m.m.pin ? (p.tokH * P.ratio * m.m.pin + p.tokH * m.m.pout) * 730 * idx(S, 'apiPrice') : 0;
-  const pl = (k, n) => h('div.stat.plan-policy', h('small', n), h('div.row', h('label.ck', h('input', { type: 'checkbox', checked: p.plans[k].on, onchange: e => { p.plans[k].on = e.target.checked; G.rerender(); } }), 'ativo')), k !== 'free' ? h('div.row', 'US$ ', h('input', { type: 'number', value: p.plans[k].price, min: 0, style: { width: '64px' }, onchange: e => { RES(Mk.setPlanPolicy(S,p.id,k,{price:+e.target.value})); } }), '/mês') : null, h('div.row', 'cota ', h('input', { type: 'number', value: p.plans[k].quota, min: 0, step: .01, style: { width: '64px' }, onchange: e => { RES(Mk.setPlanPolicy(S,p.id,k,{quota:+e.target.value})); } }), ' mi tok'), h('label.f','Renovação da cota',sel(G,'period.'+p.id+'.'+k,p.plans[k].period||'mes',[['h5','5 horas'],['dia','24 horas'],['semana','7 dias'],['mes','730 horas (~mês)']],{on:()=>{RES(Mk.setPlanPolicy(S,p.id,k,{period:G.form['period.'+p.id+'.'+k]}));G.rerender();}})), h('details.mais',h('summary','Limites simultâneos'),h('div.corpo',h('label.f','Limite extra em 5 h (mi tok; 0 = sem extra)',h('input',{type:'number',min:0,step:.001,value:p.plans[k].limit5||0,onchange:e=>RES(Mk.setPlanPolicy(S,p.id,k,{limit5:+e.target.value}))})),h('label.f','Limite extra em 7 dias (mi tok; 0 = sem extra)',h('input',{type:'number',min:0,step:.001,value:p.plans[k].limitWeek||0,onchange:e=>RES(Mk.setPlanPolicy(S,p.id,k,{limitWeek:+e.target.value}))})))),liveReadout(()=>h('div',Mk.planQuotaStatus(S,p.plans[k]).map(q=>meter(q.key==='principal'?'Cota usada':q.key==='h5'?'Limite 5 h':'Limite semanal',num(q.used,3)+' / '+num(q.cap,3)+' mi',q.cap?q.used/q.cap:1,'Renova em '+q.reset+' h',true)),h('b',short(p.users[k])+' usuários'))));
-  return h('div.card' + (p.served < .9 ? '.bad' : ''), h('h4', p.n, h('span.r', p.state === 'pausa' ? tag('fora do ar', 'b') : p.viral ? tag('VIRALIZANDO', 'w') : tag('no ar', 'g'))),
+  const pl=(k,n)=>quotaEditor(G,p,k,n);
+  return h('div.card' + (p.served < .9 ? '.bad' : ''), h('h4', p.n, h('span.r',liveReadout(()=>p.state === 'pausa' ? tag('fora do ar','b') : p.viral ? tag('VIRALIZANDO','w') : tag('no ar','g')))),
     P.kind === 'api' ? apiProd(G, p) : P.kind === 'gpu' ? gpuProd(G, p) : [
       h('div.grid3', liveReadout(()=>stat('Usuários', short(Mk.totalUsers(p)), p.ent ? `+${short(p.ent)} corporativos` : '')), liveReadout(()=>stat('Receita/dia', usd(p.hist.at(-1)?.[2] || 0))), liveReadout(()=>meter('Satisfação', pct(p.sat/100), p.sat/100, `cancelamento ${pct(p.churn, 1)}/dia`)), liveReadout(()=>meter('Atendidos', pct(p.served), p.served, p.queue > 0 ? `fila ${num(p.queue, 2)} mi tok` : '')), liveReadout(()=>stat(h('span', g('latencia', 'Latência')), `${num(p.lat, 1)} s`, `tolerância ${P.tol} s`)), liveReadout(()=>{const t=p.tokH||0,c=getModel(S,p.ref),cost=c&&!c.own&&c.m.pin?(t*P.ratio*c.m.pin+t*c.m.pout)*730*idx(S,'apiPrice'):0;return stat('Tokens/mês',tok(t*730),cost?`≈ ${usd(cost)} de API/mês`:c?.own||c?.p?'servidor próprio':'');})),
       h('div.row', { style: { margin: '6px 0' } }, 'Modelo: ', sel(G, 'pm.' + p.id, p.ref, modelOpts(S, { host: P.own }).filter(([ref])=>Mk.acceptsProductModel(P,getModel(S,ref))), { on: () => { RES(Mk.setProduct(S, p.id, { ref: G.form['pm.' + p.id] })); G.rerender(); } }), h('label.ck', tt('Busca documentos e coloca no contexto: mais factualidade, mais tokens de entrada. Não altera os pesos.'), h('input', { type: 'checkbox', checked: p.rag, disabled: !has(S, 'rag'), onchange: e => { RES(Mk.setProduct(S, p.id, { rag: e.target.checked })); } }), 'RAG'), 'Suporte ', sel(G, 'ps.' + p.id, p.support, [[.5, 'mínimo'], [1, 'padrão'], [1.5, 'premium']], { on: () => { RES(Mk.setProduct(S,p.id,{support:+G.form['ps.' + p.id]})); G.rerender(); } })), liveReadout(()=>h('p.muted', `Suporte: ≈ ${usd(Mk.supportMonthlyCost(p),2)}/mês · mínimo US$ 0,02, padrão US$ 0,06, premium US$ 0,18 por usuário/mês. O benefício depende da equipe de suporte; valores simulados.`)),
       h('p.muted','Cotas por usuário médio de cada plano, com janelas fixas no relógio do jogo. O primeiro limite atingido restringe novas solicitações. Mensalidade independente da janela.'), h('div.grid3.plan-grid', pl('free', 'Gratuito'), pl('basic', 'Básico'), pl('pro', 'Profissional')),
       edu(h('b', 'Margem: '), `cada usuário consome tokens. Com ${m?.m?.pin ? 'API' : 'servidor próprio'}, ${m?.m?.pin ? `1 milhão de tokens de saída custa ${usd(m.m.pout * idx(S, 'apiPrice'), 2)}` : 'o custo é energia, aluguel e depreciação dos servidores'}. Cotas generosas no plano gratuito atraem usuários, mas podem consumir toda a receita.`),
-      p.hist.length > 2 ? chart([{ n: 'Usuários', c: '#7ec8e3', d: p.hist.map(r => [r[0], r[1]]) }, { n: 'Receita/dia', c: '#f2b35d', d: p.hist.map(r => [r[0], r[2]]), fmt: usd }], { sep: true }) : null],
+      liveReadout(()=>p.hist.length>2?chart([{n:'Usuários',c:'#7ec8e3',d:p.hist.map(r=>[r[0],r[1]])},{n:'Receita/dia',c:'#f2b35d',d:p.hist.map(r=>[r[0],r[2]]),fmt:usd}],{sep:true}):h('div'),()=>p.hist.at(-1)?.join('|')||'')],
     h('div.row', { style: { marginTop: '6px' } }, btn('Campanha (US$ 5 mil)', () => { RES(doMarketing(S, 5000, p.id)); }, { cls: 'sm' }), btn('Descontinuar', () => { if (confirm('Descontinuar o produto?')) { RES(Mk.closeProduct(S, p.id)); G.rerender(); } }, { cls: 'sm dng' })));
 }
-function apiProd(G, p) { const S = G.S; return [h('div.grid3', stat('Tokens servidos/h', tok(p.tokH || 0)), meter('Atendimento', pct(p.served || 0), p.served || 0), stat('Receita acumulada', usd(p.rev))), h('div.row', 'Modelo: ', sel(G, 'pm.' + p.id, p.ref, modelOpts(S, { host: true }), { on: () => { RES(Mk.setProduct(S, p.id, { ref: G.form['pm.' + p.id] })); G.rerender(); } })), h('div.row', 'Preço por milhão: entrada US$ ', h('input', { type: 'number', value: p.apiPrice.in, step: .05, style: { width: '70px' }, onchange: e => RES(Mk.setApiPrice(S, p.id, e.target.value, p.apiPrice.out)) }), ' saída US$ ', h('input', { type: 'number', value: p.apiPrice.out, step: .05, style: { width: '70px' }, onchange: e => RES(Mk.setApiPrice(S, p.id, p.apiPrice.in, e.target.value)) })), edu('Desenvolvedores comparam qualidade e preço com o mercado. Sua capacidade de inferência limita quanto você vende: o que não couber vira demanda perdida.')]; }
-function gpuProd(G, p) { const S = G.S; return [h('div.grid3', stat('GPU-horas vendidas/h', num(p.tokH || 0, 1)), meter('Ocupação', pct(p.served || 0), p.served || 0, null, true), stat('Receita acumulada', usd(p.rev))), h('div.row', 'Preço por GPU-hora: US$ ', h('input', { type: 'number', value: p.gpuPrice, step: .1, style: { width: '70px' }, onchange: e => { p.gpuPrice = Math.max(.1, +e.target.value); } })), edu('Coloque servidores na função "Aluguel" em Hardware. Preço abaixo do mercado aumenta a ocupação; GPUs paradas continuam custando energia em repouso e depreciação.')]; }
+function apiProd(G, p) { const S = G.S; return [h('div.grid3', liveReadout(()=>stat('Tokens servidos/h', tok(p.tokH || 0))), liveReadout(()=>meter('Atendimento',pct(p.served||0),p.served||0)), liveReadout(()=>stat('Receita acumulada',usd(p.rev)))), h('div.row', 'Modelo: ', sel(G, 'pm.' + p.id, p.ref, modelOpts(S, { host: true }), { on: () => { RES(Mk.setProduct(S, p.id, { ref: G.form['pm.' + p.id] })); G.rerender(); } })), h('div.row', 'Preço por milhão: entrada US$ ', h('input', { type: 'number', value: p.apiPrice.in, step: .05, style: { width: '70px' }, onchange: e => RES(Mk.setApiPrice(S, p.id, e.target.value, p.apiPrice.out)) }), ' saída US$ ', h('input', { type: 'number', value: p.apiPrice.out, step: .05, style: { width: '70px' }, onchange: e => RES(Mk.setApiPrice(S, p.id, p.apiPrice.in, e.target.value)) })), edu('Desenvolvedores comparam qualidade e preço com o mercado. Sua capacidade de inferência limita quanto você vende: o que não couber vira demanda perdida.')]; }
+function gpuProd(G, p) { const S = G.S; return [h('div.grid3', liveReadout(()=>stat('GPU-horas vendidas/h',num(p.tokH||0,1))),liveReadout(()=>meter('Ocupação',pct(p.served||0),p.served||0,null,true)),liveReadout(()=>stat('Receita acumulada',usd(p.rev)))), h('div.row', 'Preço por GPU-hora: US$ ', h('input', { type: 'number', value: p.gpuPrice, step: .1, style: { width: '70px' }, onchange: e => { p.gpuPrice = Math.max(.1, +e.target.value); } })), edu('Coloque servidores na função "Aluguel" em Hardware. Preço abaixo do mercado aumenta a ocupação; GPUs paradas continuam custando energia em repouso e depreciação.')]; }
 
 // ================================================================ MERCADO
 export const mercado = {

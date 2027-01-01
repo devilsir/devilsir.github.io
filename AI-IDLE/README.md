@@ -88,3 +88,11 @@ Veja [docs/FORMULAS.md](docs/FORMULAS.md) e [docs/FONTES.md](docs/FONTES.md).
 - `src/data/hardware.js`: 29 novos componentes fictícios, com disponibilidade por data; `src/sim/infra.js` avisa lançamentos e permite melhorar estações e bancadas de pesquisa.
 - `src/sim/stations.js`: benefícios por nível, sem alterar posição ou vagas. `src/sim/work.js`: procura, ocupação, atividades departamentais; `src/sim/market.js` calcula fama separada da confiança.
 - `src/render/workflow-screen.js`: sete animações por departamento, além de etapas de projeto, e identificação opcional das pessoas no cenário.
+
+### Laboratório, segurança e planos
+- `src/sim/security.js`: capacidade dos novos equipamentos, auditorias por versão, proteção e incidentes digitais simulados, recuperação por backup. Dados de auditoria e histórico são campos opcionais no save, mantendo compatibilidade com partidas anteriores.
+- `src/data/hardware.js` e `src/render/models3d.js`: seis módulos de laboratório/segurança, preços, dimensões, consumo, efeitos e geometrias procedurais. `src/sim/infra.js` agrega capacidades da instalação e interrompe os servidores durante incidentes digitais.
+- `src/sim/game.js`, `src/sim/lab.js`, `src/sim/market.js`: integram incidentes, curadoria, redução de falhas, checkpoints e proteção de produtos.
+- `src/ui/panelsB.js`, `src/ui/nav.js`, `src/ui/menu-search-index.js`: abas Experimentos e Segurança, histórico e atalhos de construção.
+- `src/ui/panelsC.js`, `src/ui/dom.js`, `src/ui/style.css`, `src/main.js`: controles de franquia em tokens com passos, limites extras opcionais e atualização estável sem desmontar a interface.
+- Verificação: `node tests/run.mjs`, `node tests/menu-search.mjs` e `node tests/lab-security-geometry.mjs`.

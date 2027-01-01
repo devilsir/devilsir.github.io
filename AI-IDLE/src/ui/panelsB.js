@@ -8,6 +8,7 @@ import * as I from '../sim/infra.js';
 import { mailbox, incoming, collectDelivery, readyCount, TRANSPORTS, transportFor } from '../sim/deliveries.js';
 import { andares, nomeNivel, impedido, tamanho, areaPaga, precisaArLivre, serveLaje } from '../sim/niveis.js';
 import * as L from '../sim/lab.js';
+import { facilities, protection, AUDITS, auditQuote, runAudit } from '../sim/security.js';
 import { inferCap, getModel, hosting, serverWatts, gpuLot, trainPool, trainMem, cloudPrice, cloudQuota, avgScore, BITS } from '../sim/compute.js';
 import { field, inp, sel, modelOpts } from './panelsA.js';
 import { helpHeading, helpField } from './training-help.js';
@@ -83,10 +84,15 @@ function fitSim(G) {
 
 // ================================================================ CONSTRUIR
 export const construir = {
-  id: 'construir', n: 'Construir', tabs: ['Instalação', 'Módulos', 'Ampliar', 'Energia', 'Água'],
+  id: 'construir', n: 'Construir', tabs: ['Instalação', 'Módulos', 'Ampliar', 'Energia', 'Água', 'Segurança'],
   render(G, tab) {
     const S = G.S, st = S.sites.find(s => s.id === G.world.site) || S.sites[0], Lo = I.layout(S, st), q = st.live, R = REGIONS[st.region];
     const PT = porteDe(st), head = h('div.row', 'Local: ', sel(G, 'site', st.id, S.sites.map(s => [s.id, `${s.name}${s.building ? ' (em obra)' : ''}`]), { on: () => { G.world.show(G.form.site); G.rerender(); } }), PT ? tag(PT.n) : null);
+    if (tab === 'Segurança') {
+      const p=protection(S,st), log=(S.securityLog||[]).filter(e=>e.site===st.id);
+      return h('div',head,h('h3','Proteção da instalação'),h('div.card',st.live.secUntil>S.hour?tag('Interrupção digital: '+(st.live.secUntil-S.hour)+' h restantes','b'):null,meter('Cobertura preventiva',pct(p.coverage),p.coverage),h('p.muted',st.servers.length ? 'Risco diário simulado: '+pct(p.risk,2)+'; proteção não elimina incidentes.' : 'Sem servidores instalados: risco digital não simulado.'),h('div.row',tag('Acesso físico '+(p.physical?'ativo':'ausente'),p.physical?'g':'w'),tag('Incêndio '+(p.fire?'protegido':'desprotegido'),p.fire?'g':'w'),tag('Monitoramento '+p.monitor),tag('Gateways '+p.gateway),tag('Backups '+p.backup)),btn('Construir equipamentos de segurança',()=>{G.form['b.g']='Segurança';G.go('construir','Módulos');},{cls:'pri sm'})),
+        h('h3','Histórico de incidentes'),log.length?log.map(e=>h('div.card',h('h4',dateStr(S.start+e.hour*36e5),h('span.r',usd(e.cost))),h('p',e.description),h('p.muted',e.hours+' h de indisponibilidade simulada'))):h('div.empty','Nenhum incidente digital registrado nesta instalação.'),edu('O controle de acesso, a prevenção de incêndios, o monitoramento e o backup têm papéis diferentes. Backups reduzem perdas, não impedem a ocorrência de incidentes.'));
+    }
     if (tab === 'Ampliar') {
       const lateral = I.expandInfo(S, st);
       return h('div', head, h('p', ['Laje',...andares(st).reverse().map(nomeNivel), st.patio ? `Pátio de ${st.patio}×${st.h} m` : null].filter(Boolean).join(', ') + `. ${st.w}×${st.h} m por andar.`),
@@ -132,9 +138,15 @@ export const construir = {
 
 // ================================================================ LABORATÓRIO
 export const laboratorio = {
-  id: 'laboratorio', n: 'Laboratório', tabs: ['Dados', 'Treinar', 'Modelos', 'Arquitetura'], wide: true,
-  render(G, tab) { return ({ Treinar: trainTab, Modelos: modelsTab, Arquitetura: archTab }[tab] || dataTab)(G); },
+  id: 'laboratorio', n: 'Laboratório', tabs: ['Dados', 'Treinar', 'Modelos', 'Arquitetura', 'Experimentos'], wide: true,
+  render(G, tab) { return ({ Treinar: trainTab, Modelos: modelsTab, Arquitetura: archTab, Experimentos: experimentsTab }[tab] || dataTab)(G); },
 };
+function experimentsTab(G) {
+  const S=G.S, f=facilities(S),m=S.models.find(x=>x.id===field(G,'audit.model',''))||S.models.at(-1), reports=(S.modelAudits||[]).filter(r=>!m||r.mid===m.id);
+  return h('div',h('h3','Laboratório de experimentos'),h('div.card',h('div.row',tag('Estações de avaliação: '+f.audit),tag('Capacidade de curadoria: '+f.data),tag('Centros de experimentos: '+f.experiment)),h('p.muted','Equipamentos aceleram pesquisa, curadoria e avaliação. Você pode executar auditorias sem uma estação dedicada, pagando mais.'),btn('Construir equipamentos de laboratório',()=>{G.form['b.g']='Laboratório';G.go('construir','Módulos');},{cls:'pri sm'})),
+    h('h3','Auditorias especializadas'),m?h('div',h('label.f','Modelo a testar',sel(G,'audit.model',m.id,S.models.map(x=>[x.id,x.n+' '+x.ver+' · '+x.id]))),Object.entries(AUDITS).map(([key,a])=>h('div.card',h('h4',a.n,h('span.r',usd(auditQuote(S,key)))),h('p',a.d),btn('Executar auditoria',()=>{RES(runAudit(S,m.id,key));G.rerender();},{cls:'sm',disabled:!!m.job})))):h('div.empty','Treine seu primeiro modelo para avaliá-lo.',btn('Treinar modelo',()=>G.go('laboratorio','Treinar'),{cls:'pri sm'})),
+    h('h3','Resultados'),reports.length?reports.map(r=>h('div.card',h('h4',AUDITS[r.key]?.n||r.key,h('span.r',r.version)),h('p.muted',r.name+' · '+dateStr(S.start+r.hour*36e5)),r.metrics.map(([label,value])=>meter(label,num(value,1)+'/100',value/100)),m&&m.ver!==r.version?tag('Versão anterior','w'):null,h('p.muted',r.score<65?'Pontos fracos: avalie dados e pós-treinamento antes de publicar.':'Resultado favorável nesta simulação, não uma garantia.'))):h('div.empty','Nenhum relatório de auditoria.'),edu('Resultados são indicadores didáticos simulados. Auditar identifica riscos; não corrige o modelo, não altera a licença dos dados e não substitui revisão humana.'));
+}
 function dataTab(G) {
   const S = G.S,cat=field(G,'data.category','all');
   return h('div', edu('Qualidade, diversidade, duplicatas, direitos autorais, consentimento e dados pessoais importam tanto quanto o volume. Limpar remove duplicatas e dados pessoais, mas reduz o volume. Dados sem autorização trazem risco jurídico e reação de criadores.'),

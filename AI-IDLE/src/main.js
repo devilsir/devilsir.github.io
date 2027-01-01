@@ -121,7 +121,7 @@ function renderPanel(force, entra) {
   if (!force && panelEl.contains(a) && (/INPUT|SELECT|TEXTAREA/.test(a.tagName) || a.closest?.('.menu-search'))) return; // não atrapalhar quem está digitando
   if (!force && (pressing || (panelEl.matches(':hover') && performance.now() - lastHover < 250) || performance.now() - lastClick < 1200)) return;
   const body = panelEl.querySelector('.pb');
-  if (P.hub && !entra && panelEl.dataset.panelKey === P.id && P.refresh(G, body?.querySelector('.hub'))) { lastRender = performance.now(); return; }
+  if (!entra && panelEl.dataset.panelKey === P.id && ((P.hub && P.refresh(G,body?.querySelector('.hub'))) || (!force && !P.hub && P.refresh?.(G,body,G.tab)))) { lastRender=performance.now();return; }
   const sc = entra ? 0 : body?.scrollTop || 0, abertos = entra ? [] : [...panelEl.querySelectorAll('details:not([data-k])')].map(d => d.open); let content;
   try { content = P.render(G, G.tab); if (!P.hub) content = enxugar(content, G.panel + '/' + G.tab, G); } catch (e) { console.error(e); content = h('div.card.bad', 'Erro ao desenhar este painel: ' + e.message); }
   panelEl.dataset.panelKey = P.id; panelEl.className = 'panel' + (P.wide ? ' wide' : '') + (entra ? ' entra' : ''); const q = grupoDe(P.id), pg = P.hub ? null : pagina(P.id, G.tab), at = pg?.[4];

@@ -11,6 +11,7 @@ import { notificationList, addNotification, unreadNotifications, markNotificatio
 import * as W from '../src/sim/work.js';
 import * as L from '../src/sim/lab.js';
 import * as M from '../src/sim/market.js';
+import { facilities, protection, productProtection, checkpointRecovery, auditQuote, runAudit, dailySecurity } from '../src/sim/security.js';
 import {runBenchmark,dailyBenchmarks,benchmarkScores,benchmarkHistory} from '../src/sim/benchmarks.js';
 import * as F from '../src/sim/finance.js';
 import * as So from '../src/sim/society.js';
@@ -431,6 +432,29 @@ t('estimativa respeita nuvem ou servidores próprios',()=>{
 t('fama e procura aumentam com alcance, departamentos explicam ocupação',()=>{
  const S=fresh(),b=M.fame(S).score,d=W.offerDemand(S).rate;S.stat.jobsOk=100;ok(M.fame(S).score>b);ok(W.offerDemand(S).rate>d);
  const p=S.staff[0];p.dept='pesquisa';ok(!W.departmentActivity(S,p));S.research.active={id:'atencao',pts:0};ok(W.departmentActivity(S,p).label==='Pesquisa tecnológica');p.dept='projetos';ok(W.staffingStatus(S).waiting>=1);
+});
+t('novos módulos de laboratório e segurança: instalação, benefícios, exclusão e save',()=>{
+ const S=fresh(),st=S.sites[0];const pos=[['avalia',0,4],['curadoria',0,6],['simulador',2,5],['socsec',5,5],['firewall',1,0],['backupseg',2,0]];
+ const initial=facilities(S);eq(initial.audit,0);const cost=auditQuote(S,'seguranca');
+ for(const [id,x,y] of pos)ok(I.place(S,st,id,x,y).ok,id);
+ const f=facilities(S);eq(f.audit,1);eq(f.data,2);eq(f.experiment,1);eq(f.secmon,1);eq(f.cyber,1);eq(f.backup,1);
+ ok(auditQuote(S,'seguranca')<cost);ok(productProtection(S)<1);
+ const before=protection(S,st);ok(before.coverage>0);ok(!I.place(S,st,'avalia',0,0,0,'r').ok);
+ eq(facilities(parse(serialize(S))).backup,1);
+ const m=st.mods.find(x=>x.t==='firewall');ok(I.removeMod(S,st,m.id).ok);ok(protection(S,st).coverage<before.coverage);
+});
+t('auditorias especializadas: cobram, preservam pesos e versionam resultados',()=>{
+ const S=fresh(),m={id:'mtest',n:'Teste',ver:'v1',s:{fac:80,rob:70,seg:55},pii:.1,contam:.2,risk:.7};S.models.push(m);
+ const cash=S.cash,score=JSON.stringify(m.s);const r=runAudit(S,m.id,'privacidade');ok(r.ok);eq(S.cash,cash-r.report.cost);eq(JSON.stringify(m.s),score);eq(r.report.metrics[2][1],30.000000000000004);
+ m.ver='v2';ok(runAudit(S,m.id,'seguranca').ok);const restored=parse(serialize(S));eq(restored.modelAudits.length,2);eq(restored.modelAudits[1].version,'v1');eq(restored.modelAudits[0].version,'v2');
+});
+t('proteção digital: risco reduzido, recuperação e custo, backup preserva parte do progresso',()=>{
+ const S=fresh({startDate:'2025-06-01'}),st=S.sites[0];st.servers.push({id:'sv',role:'treino',on:true,state:'ok',mod:st.mods.find(x=>x.t==='bancada').id});
+ const t={where:'own',ck:30,done:100};eq(checkpointRecovery(S,t),30);
+ const risk=protection(S,st).risk;ok(I.place(S,st,'backupseg',2,0).ok);eq(checkpointRecovery(S,t),65);eq(checkpointRecovery(S,{...t,where:'cloud'}),30);
+ ok(I.place(S,st,'firewall',1,0).ok);ok(protection(S,st).risk<risk);
+ S.diff.risk=100;let count=0;const cash=S.cash;while(!S.securityLog?.length&&count++<1000)dailySecurity(S);ok(S.securityLog?.length===1);ok(S.cash<cash);ok(st.servers[0].off&&st.live.secUntil>S.hour);
+ const e=S.securityLog[0];ok(e.hours>=1&&e.cost>0);const saved=parse(serialize(S));eq(saved.sites[0].live.secUntil,st.live.secUntil);
 });
 console.log(out.join('\n')); console.log(`\n${pass} ok, ${fail} falhas`); process.exit(fail ? 1 : 0);
 

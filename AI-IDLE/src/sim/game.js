@@ -14,6 +14,7 @@ import { dailyFinance, monthly, snapshot, valuation } from './finance.js';
 import { hosting, cloudPrice } from './compute.js';
 import { CLOUD } from '../data/hardware.js';
 import { MISSIONS, ACH } from './missions.js';
+import { dailySecurity, facilities } from './security.js';
 import { dailyBenchmarks } from './benchmarks.js';
 
 on('taskdone', onTaskDone);
@@ -29,7 +30,7 @@ export function startResearch(S, id) {
 export const cancelResearch = S => { S.research.active = null; return yes('Pesquisa cancelada (o investimento não volta).'); };
 function dailyResearch(S) {
   const a = S.research.active; if (!a) return; const T = TECHMAP[a.id], r = researchRate(S);
-  if (rnd(S) < .02 * (labLevel(S) ? .6 : 1) * (sum(S.sites.map(s => layout(S, s).holo)) ? .5 : 1)) { const lost = a.pts * .2; a.pts -= lost; a.setback++; note(S, 'ruim', `${T.n}: um experimento falhou e parte do caminho precisou ser refeita.`, 'pesquisa'); }
+  if (rnd(S) < .02 * (labLevel(S) ? .6 : 1) * (sum(S.sites.map(s => layout(S, s).holo)) ? .5 : 1) / (1 + .65 * facilities(S).experiment)) { const lost = a.pts * .2; a.pts -= lost; a.setback++; note(S, 'ruim', `${T.n}: um experimento falhou e parte do caminho precisou ser refeita.`, 'pesquisa'); }
   a.pts += r; if (rnd(S) < .015) { a.pts += T.pts * .25; note(S, 'bom', `${T.n}: descoberta inesperada acelerou a pesquisa!`, 'pesquisa'); }
   if (a.pts >= T.pts) { S.research.done.push(a.id); S.research.active = null; S.research.log.unshift({ h: S.hour, id: a.id }); note(S, 'bom', `Pesquisa concluída: ${T.n}. ${T.u}`, 'pesquisa'); emit('sfx', 'success'); emit('tech', a.id); }
 }
@@ -51,7 +52,7 @@ function hourly(S) {
   for (const c of S.cloud) if (c.role === 'inf') { const h = H[c.model]; c.util = h?.cap ? clamp((h.used || 0) / h.cap, 0, 1) : 0; }
 }
 function daily(S) {
-  dailyInfra(S); dailyHardwareReleases(S); dailyAgua(S); dailyGeo(S); dailyStaff(S); dailyOffers(S); dailyData(S); dailyModels(S); dailyProducts(S); dailyDeals(S); dailyRivals(S); dailyEvents(S); dailySociety(S); dailyResearch(S); dailyBenchmarks(S); S.stat.users=currentUsers(S); dailyFinance(S);
+  dailyInfra(S); dailyHardwareReleases(S); dailyAgua(S); dailyGeo(S); dailyStaff(S); dailyOffers(S); dailyData(S); dailyModels(S); dailyProducts(S); dailyDeals(S); dailyRivals(S); dailyEvents(S); dailySociety(S); dailyResearch(S); dailyBenchmarks(S); dailySecurity(S); S.stat.users=currentUsers(S); dailyFinance(S);
   S.marketing = Math.max(0, S.marketing * .96); for (const p of S.products) p.mk = (p.mk || 0) * .95;
   S.stat.devs = sum(S.models.filter(m => m.published && m.access.includes('pesos')), m => m.dl || 0) / 1000;
   S.stat.hype = clamp((S.stat.hype || 1) + (1 - (S.stat.hype || 1)) * .02, .8, 1.3);

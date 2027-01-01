@@ -102,13 +102,13 @@ liveForm.append(readout,liveInput);liveInput.focus();users=41;refreshReadouts(li
 console.log('Indicadores atualizados sem remontar controle focado: OK.');
 
 const {produtos,mercado}=await import('../src/ui/panelsC.js');
-const {hardware,laboratorio}=await import('../src/ui/panelsB.js');
+const {hardware,laboratorio,construir}=await import('../src/ui/panelsB.js');
 const Market=await import('../src/sim/market.js');
 const sLive=newGame({seed:10,mode:'sandbox',cash:2000000,startDate:'2025-06-01'});
 const created=Market.createProduct(sLive,'chatbot','mkt:gpt35','Teste');assert.ok(created.ok);
 const product=created.product;product.state='ativo';product.users.free=10;
 const gl={S:sLive,form:{},world:{site:'s0'},rerender(){},go(){}};
-let rendered=produtos.render(gl,'Seus produtos');assert.ok(rendered.textContent.includes('Total de usuários dos produtos ativos'));assert.ok(rendered.textContent.includes('Limites simultâneos'));
+let rendered=produtos.render(gl,'Seus produtos');assert.ok(rendered.textContent.includes('Total de usuários dos produtos ativos'));assert.ok(rendered.textContent.includes('Limites extras (opcionais)'));
 const select=rendered.querySelector('select');select.focus();product.users.free=45;product.sat=80;refreshReadouts(rendered);
 assert.equal(document.activeElement,select);assert.ok(rendered.textContent.includes('45 usuários'));assert.ok(rendered.textContent.includes('80%'));
 assert.ok(hardware.render(gl,'Comprar').textContent.includes('Modalidade de entrega'));
@@ -122,3 +122,16 @@ assert.ok(training.textContent.includes('Comprar GPU'));assert.ok(training.textC
 const question=training.querySelectorAll('button').find(b=>b.attrs['aria-label']==='Ajuda: Parâmetros totais (bilhões)');assert.ok(question);question.click();assert.equal(helpGame.form['help.parametros'],true);
 const cart=training.querySelectorAll('button').find(b=>b.textContent.includes('Comprar GPU'));cart.click();assert.deepEqual(helpGame.destination,['hardware','Comprar']);assert.equal(helpGame.form['hw.t'],'gpu');
 console.log('Ajuda interativa de treinamento e atalho de compra: OK.');
+
+const wrap=document.createElement('div');wrap.append(rendered);
+const limit=rendered.querySelectorAll('details').find(d=>d.textContent.includes('Limites extras'));limit.open=true;
+const initialInput=rendered.querySelector('.quota-input'), beforeQuota=product.plans.free.quota;
+const plus=rendered.querySelectorAll('button').find(b=>b.attrs['aria-label']==='Aumentar Quantidade liberada');plus.click();
+assert.ok(product.plans.free.quota>beforeQuota);
+const firstRow=rendered.querySelectorAll('.meter').find(e=>e.textContent.includes('Cota principal'));
+for(let i=0;i<30;i++){sLive.hour++;product.users.free++;assert.ok(produtos.refresh(gl,wrap,'Seus produtos'));assert.ok(limit.open);assert.equal(rendered.querySelector('.quota-input'),initialInput);assert.equal(rendered.querySelectorAll('.meter').find(e=>e.textContent.includes('Cota principal')),firstRow);}
+assert.equal(localizarNoMenu(HUBS,'auditar modelo')[0]?.key,'laboratorio:Experimentos');
+assert.equal(localizarNoMenu(HUBS,'segurança da instalação')[0]?.key,'construir:Segurança');
+assert.ok(laboratorio.render(gl,'Experimentos').textContent.includes('Auditorias especializadas'));
+assert.ok(construir.render(gl,'Segurança').textContent.includes('Proteção da instalação'));
+console.log('Limites editáveis em tokens, painel e medidores mantidos, menus de laboratório e segurança: OK.');

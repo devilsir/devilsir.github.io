@@ -5,6 +5,7 @@ import { MODEL, VENDORS, LIC } from '../data/models.js';
 import { rnd, rr, pick, uid, post, can, no, yes, note, emit, idx, has, now, day, clamp, sum, sig, inflation, frontier, growth, trendOn } from './core.js';
 import { getModel, hosting, units, usable, gpuLot, cloudPrice } from './compute.js';
 import { useApi, deptPower, makeTask } from './work.js';
+import { productProtection } from './security.js';
 import { layout } from './infra.js';
 
 export const QUOTA_WINDOWS = Object.freeze({ h5:5,dia:24,semana:168,mes:730 });
@@ -103,7 +104,7 @@ export function dailyProducts(S) {
   }
   S.stat.users = currentUsers(S); for (const p of S.products) p.cost = 0;
 }
-function incidentRisk(S, P, m, p) { const u = totalUsers(p); if (u < 300) return 0; const seg = m.s.seg || 50, fac = m.s.fac || 50, aud = deptPower(S, 'qualidade', 'seg'); return clamp(((60 - seg) / 900 + (55 - fac) / 1400 + (P.priv ? .002 : 0) + (m.own && m.m.evalOk !== m.m.ver ? .004 : 0)) * Math.log10(u) / 3 * S.diff.risk * (1 - Math.min(.6, aud * .1)) * (has(S, 'redteam') ? .7 : 1), 0, .05); }
+function incidentRisk(S, P, m, p) { const u = totalUsers(p); if (u < 300) return 0; const seg = m.s.seg || 50, fac = m.s.fac || 50, aud = deptPower(S, 'qualidade', 'seg'); return clamp(((60 - seg) / 900 + (55 - fac) / 1400 + (P.priv ? .002 : 0) + (m.own && m.m.evalOk !== m.m.ver ? .004 : 0)) * Math.log10(u) / 3 * S.diff.risk * (1 - Math.min(.6, aud * .1)) * (has(S, 'redteam') ? .7 : 1) * productProtection(S), 0, .05); }
 function incident(S, p, P, m) {
   const kind = (m.s.seg || 50) < (m.s.fac || 50) ? 'seg' : 'fac', txt = kind === 'seg' ? `${p.n} ajudou num pedido que deveria recusar. Usuários e jornalistas reagiram.` : `${p.n} inventou informações num caso de grande repercussão.`;
   p.inc = 7; S.stat.incidents++; S.rep.trust = clamp(S.rep.trust - 3.5, 0, 100); S.society[S.company.region].groups.reguladores.tmp -= 6;

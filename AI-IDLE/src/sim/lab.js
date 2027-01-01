@@ -3,6 +3,7 @@
 import { DK, DOM, LIC } from '../data/models.js';
 import { rnd, rr, uid, post, can, no, yes, note, emit, has, clamp, sum, sig, inflation, frontier, now, day, idx } from './core.js';
 import { trainPool, trainMem, getModel, avgScore, cloudPrice } from './compute.js';
+import { facilities, checkpointRecovery } from './security.js';
 import { deptPower } from './work.js';
 
 // ---------- dados
@@ -71,9 +72,9 @@ export function clean(S, id, level) {
 }
 export function dailyData(S) {
   for (const d of Object.values(SOURCES)) if (d.release && day(S) === d.release) note(S,'info', 'Novo conjunto de dados no mercado: '+d.n, 'laboratorio', {tab:'Dados'});
-  const pw = 1 + deptPower(S, 'modelos', 'dad') + sum(S.sites.filter(s => !s.building), s => s.mods.filter(m => m.t === 'anotacao').length) * .8;
+  const pw = 1 + deptPower(S, 'modelos', 'dad') + facilities(S).data * .8;
   for (const d of S.datasets) if (d.work) { d.wleft -= pw; if (d.wleft <= 0) {
-    const f = d.work === 2, dd = has(S, 'dedup') ? (f ? .88 : .6) : (f ? .55 : .3); d.tok = +(d.tok * (1 - d.dup * dd) * (f ? .92 : .97)).toFixed(2); d.dup *= 1 - dd; d.pii *= f ? .1 : .45; d.q = Math.min(.98, d.q + (f ? .14 : .06)); if (has(S, 'contam')) d.contam *= .15; d.clean = Math.max(d.clean, d.work); d.work = 0;
+    const f = d.work === 2, dd = has(S, 'dedup') ? (f ? .88 : .6) : (f ? .55 : .3); d.tok = +(d.tok * (1 - d.dup * dd) * (f ? .92 : .97)).toFixed(2); d.dup *= 1 - dd; d.pii *= f ? .1 : .45; d.q = Math.min(.98, d.q + (f ? .14 : .06)); if (has(S, 'contam')) d.contam *= .15; else if (facilities(S).data >= 2) d.contam *= .7; d.clean = Math.max(d.clean, d.work); d.work = 0;
     note(S, 'bom', `${d.n}: limpeza concluída (${d.tok} bi tokens restantes).`, 'laboratorio'); } }
 }
 export const dropData = (S, id) => { S.datasets = S.datasets.filter(d => d.id !== id); return yes('Conjunto descartado.'); };
@@ -136,7 +137,7 @@ export function tickTraining(S) {
   const risk = Math.max(0, t.lr - 8) * .0006 + (t.prec === 'fp8' ? (has(S, 'quant8') ? .00006 : .00025) : 0) + (t.batch < 64 ? .0004 : 0);
   if (!t.diverged && rnd(S) < risk) { t.diverged = 1; tlogT(S, t, 'Loss explodiu (divergência). Volte a um checkpoint e reduza a taxa de aprendizado.'); note(S, 'ruim', `${t.sp.n}: a perda explodiu.`, 'laboratorio'); emit('sfx', 'fail'); }
   // falhas de hardware: muitas GPUs → interrupções frequentes; sem checkpoint, perde-se progresso
-  if (rnd(S) < pool.n * .00004 * S.diff.risk * (has(S, 'prevent') ? .6 : 1)) { const lost = t.done - t.ck; t.done = t.ck; t.fail++; tlogT(S, t, `Falha de nó: retomado do checkpoint, ${(lost / t.total * 100).toFixed(1)}% de progresso perdido.`); emit('sfx', 'fail'); }
+  if (rnd(S) < pool.n * .00004 * S.diff.risk * (has(S, 'prevent') ? .6 : 1)) { const recovered = checkpointRecovery(S,t), lost = t.done - recovered; t.done = recovered; t.fail++; tlogT(S, t, `Falha de nó: retomado do checkpoint, ${(lost / t.total * 100).toFixed(1)}% de progresso perdido.`); emit('sfx', 'fail'); }
   const f = clamp(t.done / t.total, 0, 1), ck = t.ckEvery / 100; if (Math.floor(f / ck) > Math.floor(t.last / ck) || f >= 1) { t.ck = t.done; t.ckN = (t.ckN || 0) + 1; const L = lossAt(t, f); t.loss.push(+L.tr.toFixed(3)); t.vloss.push(+L.va.toFixed(3)); post(S, 'dados', -t.tok * 4 * ck); }
   t.last = f; if (f >= 1) { t.status = 'concluido'; finishTraining(S, t); }
 }

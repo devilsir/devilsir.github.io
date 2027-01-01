@@ -39,9 +39,11 @@ export function meter(label, value, ratio, extra, highBad = false) {
   return h('div.stat.meter', h('small', label), h('b', value), h('div.bar.meter-track' + (color ? '.' + color : ''), { role: 'meter', 'aria-label': typeof label === 'string' ? label : label.textContent, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': finite ? Math.round(r * 100) : null, 'aria-valuetext': String(value) }, h('i', { style: { width: (r * 100) + '%' } })), extra ? h('div.muted', extra) : null);
 }
 export const stat = (label, value, extra) => h('div.stat', h('small', label), h('b', value), extra ? h('div.muted', extra) : null);
-export function liveReadout(make) {
+export function liveReadout(make, key) {
   const el = h('div.live-readout', {'data-live-readout': ''});
+  let lastKey;
   el._refreshReadout = () => {
+    if(key){const k=key();if(k===lastKey)return;lastKey=k;fill(el,make());return;}
     const next = make(), before = el.firstChild || el.children[0];
     if (!before || before.textContent !== next.textContent || before.querySelector('.bar')?.getAttribute?.('aria-valuenow') !== next.querySelector('.bar')?.getAttribute?.('aria-valuenow')) fill(el,next);
   };
