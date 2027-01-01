@@ -8,6 +8,7 @@ import { PORTES, porteDe } from '../data/geo.js';
 import { disponivel, usar } from './agua.js';
 import { idxP, moratoria } from './geo.js';
 import { tempPacifico } from './clima.js';
+import { limites, nivelDe, nomeNivel, tamanho, desloca, impedido, ganho, subida, areaPaga } from './niveis.js';
 
 /** Parâmetros da instalação: escritório ou o porte do datacenter */
 export const tipoDe = st => porteDe(st) || SITE_TYPES[st.type];
@@ -16,31 +17,31 @@ export const tipoDe = st => porteDe(st) || SITE_TYPES[st.type];
 export const site = (S, id) => S.sites.find(s => s.id === id);
 export const dims = (type, rot) => { const m = MODULES[type]; return rot % 2 ? [m.h, m.w] : [m.w, m.h]; };
 export const center = m => { const [w, h] = dims(m.t, m.r); return [m.x + w / 2, m.y + h / 2]; };
-export function fits(st, type, x, y, r, ignore) {
-  const [w, h] = dims(type, r); if (x < 0 || y < 0 || x + w > st.w || y + h > st.h) return false;
-  for (const m of st.mods) { if (m.id === ignore) continue; const [a, b] = dims(m.t, m.r); if (x < m.x + a && x + w > m.x && y < m.y + b && y + h > m.y) return false; }
+export function fits(st, type, x, y, r, ignore, f = 0) {
+  const [w, h] = dims(type, r), T = tamanho(st, f); if (!T || impedido(type, f) || x < 0 || y < 0 || x + w > T[0] || y + h > T[1]) return false;
+  for (const m of st.mods) { if (m.id === ignore || nivelDe(m) !== f) continue; const [a, b] = dims(m.t, m.r); if (x < m.x + a && x + w > m.x && y < m.y + b && y + h > m.y) return false; }
   return true;
 }
 export const modPrice = (S, t, reg) => Math.round(MODULES[t].price * inflation(S) * S.diff.cost * (MODULES[t].g === 'Energia' && MODULES[t].lead ? idx(S, 'trafo') : 1) * (reg ? .7 + REGIONS[reg].rent * .3 : 1));
-export function place(S, st, t, x, y, r = 0) {
+export function place(S, st, t, x, y, r = 0, f = 0) {
   const M = MODULES[t]; if (!M) return no('Módulo desconhecido.');
   if (st.building) return no('A obra desta instalação ainda não terminou.');
   if (M.need && !has(S, M.need)) return no('Requer pesquisa antes.');
-  if (!fits(st, t, x, y, r)) return no('Não cabe aqui.');
+  const imp = impedido(t, f); if (imp) return no(imp); if (!fits(st, t, x, y, r, null, f)) return no('Não cabe aqui.');
   if (st.type === 'escritorio' && ['subest', 'torre'].includes(t)) return no('Só em datacenters.');
   const c = modPrice(S, t, st.region); if (!can(S, c)) return no('Caixa insuficiente.');
   if (M.kwCap >= 8000 && siteGrid(S, st.region) + M.kwCap > REGIONS[st.region].grid * 2.2) return no('A rede elétrica local não comporta mais essa conexão. Considere outra região.');
-  post(S, 'obras', -c); const m = { id: uid(S, 'm'), t, x, y, r, w: 0 };
+  post(S, 'obras', -c); const m = { id: uid(S, 'm'), t, x, y, r, w: 0 }; if (f) m.f = f;
   if (M.lead) m.wait = Math.round(M.lead * idx(S, 'trafo') * (protest(S, st.region) ? 1.6 : 1)) * 24;
   st.mods.push(m); st._l = null; S.stat.placed++; emit('site', st.id); emit('sfx', 'place');
   return yes(m.wait ? `${M.n} encomendado: ${m.wait / 24} dias até energizar.` : `${M.n} instalado.`);
 }
 const protest = (S, reg) => S.society[reg].protests.length > 0;
 const siteGrid = (S, reg) => sum(S.sites.filter(s => s.region === reg), s => layout(S, s).kw);
-export function moveMod(S, st, id, x, y, r) {
+export function moveMod(S, st, id, x, y, r, f = 0) {
   const m = st.mods.find(q => q.id === id); if (!m) return no('Módulo não encontrado.');
-  if (!fits(st, m.t, x, y, r, id)) return no('Não cabe aqui.');
-  m.x = x; m.y = y; m.r = r; st._l = null; emit('site', st.id); return yes('Reposicionado.');
+  const imp = impedido(m.t, f); if (imp) return no(imp); if (!fits(st, m.t, x, y, r, id, f)) return no('Não cabe aqui.');
+  if (f) m.f = f; else delete m.f; m.x = x; m.y = y; m.r = r; st._l = null; emit('site', st.id); return yes('Reposicionado.');
 }
 export function removeMod(S, st, id) {
   const i = st.mods.findIndex(q => q.id === id); if (i < 0) return no('Módulo não encontrado.');
@@ -53,7 +54,19 @@ export function expand(S, st) {
   const c = expandCost(S, st); if (!can(S, c)) return no('Caixa insuficiente.');
   post(S, 'obras', -c); st.w += 4; st.h += 2; st._l = null; emit('site', st.id); return yes(`${st.name} ampliado.`);
 }
-export const expandCost = (S, st) => Math.round((st.type === 'escritorio' ? 85 : 260) * (4 * (st.h + 2) + 2 * st.w) * REGIONS[st.region].rent * inflation(S) * S.diff.cost);
+export const expandCost = (S, st) => Math.round((st.type === 'escritorio' ? 85 : 260) * (4 * (st.h + 2) + 2 * st.w) * (1 + (st.up || 0) * .8 + (st.sub || 0) * 1.2) * REGIONS[st.region].rent * inflation(S) * S.diff.cost);
+/** Obras no prédio: um andar, o subsolo ou mais 5 m de pátio. Ficam prontas depois de alguns dias, sem parar a operação */
+export const OBRAS = { andar: { n: 'Mais um andar', k: 'up', d: 'Espaço coberto novo, sem ocupar terreno.' }, subsolo: { n: 'Subsolo', k: 'sub', d: 'Nível enterrado para servidores, baterias e reservatórios.' }, patio: { n: 'Pátio externo', k: 'patio', d: 'Área a céu aberto ao lado do prédio para torres, geradores e painéis solares.' } };
+export function obraInfo(S, st, q) {
+  const o = OBRAS[q], lim = limites(st), dc = st.type === 'datacenter', passo = q === 'patio' ? 5 : 1, atual = st[o.k] || 0, area = st.w * st.h, taxa = (dc ? 260 : 85) * REGIONS[st.region].rent * inflation(S) * S.diff.cost;
+  return { atual, max: lim[o.k], passo, cheio: atual + passo > lim[o.k], custo: Math.round(taxa * (q === 'andar' ? area * 1.1 * (1 + .15 * atual) : q === 'subsolo' ? area * 1.7 : 5 * st.h * .35)), dias: Math.round((q === 'andar' ? (dc ? 20 : 12) : q === 'subsolo' ? (dc ? 30 : 18) : 4) * (protest(S, st.region) ? 1.6 : 1)) };
+}
+export function ampliar(S, st, q) {
+  if (!OBRAS[q]) return no('Obra inválida.'); if (st.building) return no('A obra desta instalação ainda não terminou.'); if (st.obra) return no('Já há uma obra em andamento neste prédio.');
+  const i = obraInfo(S, st, q); if (i.cheio) return no('O limite deste prédio já foi atingido.'); const mo = q !== 'patio' && st.type === 'datacenter' && moratoria(S, st.region, st.porte); if (mo) return no(`Moratória em vigor: ${mo.t}.`);
+  if (!can(S, i.custo)) return no('Caixa insuficiente.'); post(S, 'obras', -i.custo); st.obra = { q, h: i.dias * 24 }; emit('sfx', 'build'); return yes(`Obra iniciada: ${i.dias} dias.`);
+}
+function tocarObra(S, st) { const o = st.obra; if (!o || --o.h > 0) return; const i = obraInfo(S, st, o.q); st[OBRAS[o.q].k] = i.atual + i.passo; st.obra = null; st._l = null; note(S, 'bom', `${st.name}: ${o.q === 'andar' ? nomeNivel(st.up) : OBRAS[o.q].n.toLowerCase()} pronto.`, 'construir'); emit('site', st.id); }
 export const newSiteCost = (S, type, reg, porte = 'regional') => Math.round((type === 'escritorio' ? 9000 : PORTES[porte].base * idx(S, 'obra', reg)) * REGIONS[reg].rent * inflation(S) * S.diff.cost);
 export function newSite(S, type, reg, name, porte = 'regional') {
   const P = type === 'datacenter' ? PORTES[porte] : null; if (type === 'datacenter' && !P) return no('Porte inválido.'); const c = newSiteCost(S, type, reg, porte); if (!can(S, c)) return no('Caixa insuficiente.');
@@ -74,14 +87,14 @@ export function layout(S, st) {
   const L = { kw: tipoDe(st).grid, tank: 0, reuso: 0, desks: 0, slots: [], ups: 0, gen: 0, batt: 0, solar: 0, lab: 0, holo: 0, rest: 0, joy: 0, meet: 0, learn: 0, data: 0, noc: 0, tb: 0, fiber: st.type === 'escritorio' ? 4 : 0, fire: 0, guard: 0, pw: .25, air: [], liq: [], links: [], heatrec: 0, heads: [] };
   const sw = [], racks = [];
   for (const m of st.mods) {
-    const M = MODULES[m.t]; if (m.wait > 0) continue;
+    const gn = ganho(m), M = gn === 1 ? MODULES[m.t] : { ...MODULES[m.t], ...(MODULES[m.t].cool ? { cool: MODULES[m.t].cool * gn } : { solar: MODULES[m.t].solar * gn }) }; if (m.wait > 0) continue;
     if (M.kwCap) L.kw += M.kwCap; if (M.desk) L.desks++; if (M.ups) L.ups += M.ups; if (M.gen) L.gen += M.gen; if (M.batt) L.batt += M.batt; if (M.solar) L.solar += M.solar;
     for (const k of ['lab', 'holo', 'rest', 'joy', 'meet', 'learn', 'data', 'noc', 'tb', 'fiber', 'fire', 'guard', 'heatrec', 'tank', 'reuso']) if (M[k]) L[k] += M[k];
     if (M.pw) L.pw += M.pw; if (M.ports) sw.push({ m, left: M.ports, fast: M.gbps >= 400 });
     if (M.cool) (M.liq ? L.liq : L.air).push({ m, M, left: M.cool }); if (M.slots) racks.push(m);
   }
   L.kwBuilt = L.kw; L.air.sort((a, b) => b.M.cop - a.M.cop);
-  const dist = (a, b) => { const p = center(a), q = center(b); return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]); };
+  const dist = (a, b) => { const p = center(a), q = center(b); return Math.abs(p[0] + desloca(st, a.f) - q[0] - desloca(st, b.f)) + Math.abs(p[1] - q[1]) + subida(a, b); };
   const liqLeft = L.liq.map(x => ({ x, left: x.M.cool }));
   for (const r of racks) {
     const M = MODULES[r.t], o = { m: r, M, net: M.small ? 1 : 0, fast: false, cdu: null };
@@ -211,7 +224,7 @@ export function tickInfra(S, infraPower) {
   for (const st of S.sites) {
     if (st.building > 0) { if (--st.building <= 0) { note(S, 'bom', `${st.name}: obra concluída.`, 'construir'); emit('site', st.id); } continue; }
     for (const m of st.mods) if (m.wait > 0 && --m.wait <= 0) { st._l = null; note(S, 'bom', `${MODULES[m.t].n} energizado em ${st.name}.`); emit('site', st.id); }
-    const L = layout(S, st), R = REGIONS[st.region], amb = ambient(S, st.region), q = st.live;
+    tocarObra(S, st); const L = layout(S, st), R = REGIONS[st.region], amb = ambient(S, st.region), q = st.live;
     // queda de energia
     if (q.out > 0) q.out--; else if (rnd(S) < .00022 * (R.link < .7 ? 1.7 : 1) * S.diff.risk * (idx(S, 'energia', st.region) > 1.35 ? 2 : 1) * idx(S, 'risco', st.region) * (amb > 36 ? (S.protec?.clima ? 1.3 : 2.4) : 1)) { q.out = Math.ceil(rr(S, 1, 9)); q.outN = 0; note(S, 'alerta', `Queda de energia em ${st.name}.`, 'construir'); emit('sfx', 'alarm'); }
     // potência de TI
@@ -281,7 +294,7 @@ export function dailyInfra(S) {
     st.hist.push([day(S), +(q.dE).toFixed(1), +(q.dW).toFixed(2), +(q.dC).toFixed(2), +(q.dI ? q.dT / q.dI : 0).toFixed(3), +q.room.toFixed(1), +(q.dG / 1000).toFixed(1)]); if (st.hist.length > 400) st.hist.shift();
     S.tot.kwh += q.dE; S.tot.wd += q.dW; S.tot.wc += q.dC; S.tot.co2 += q.dG / 1000;
     q.yWue = q.dI > .5 ? q.dC * 1000 / q.dI : 0; q.yIT = q.dI; q.yE = q.dE; q.yW = q.dW; q.yC = q.dC; q.yG = q.dG / 1000; q.dE = q.dW = q.dC = q.dI = q.dT = q.dG = 0;
-    post(S, 'predios', -T.rent * REGIONS[st.region].rent * (st.w * st.h) / (T.w * T.h) / 30 * inflation(S) * S.diff.cost);
+    post(S, 'predios', -T.rent * REGIONS[st.region].rent * areaPaga(st) / (T.w * T.h) / 30 * inflation(S) * S.diff.cost);
     if (st.energy.until && st.energy.until <= S.hour) { st.energy = { type: 'spot', price: 0, until: 0 }; note(S, 'info', `${st.name}: contrato de energia terminou. Voltou ao mercado à vista.`, 'construir'); }
   }
   S.stat.pueDay = dI > .5 ? dT / dI : 0; const bons = S.sites.filter(s => !s.building && s.live.yIT >= 100 * 24 && s.live.yWue <= .4 && !s.live.seco).length; S.stat.aguaStreak = bons && !hot ? (S.stat.aguaStreak || 0) + 1 : 0;

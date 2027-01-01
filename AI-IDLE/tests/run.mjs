@@ -133,6 +133,12 @@ t('navegação: rota contorna móveis, sai de assento e respeita a folga do corp
   const buf = { p: [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, .7, -1, 1, .7, -1, 1, .7, 1, 3, 2.5, 3, 4, 2.5, 3, 4, 2.5, 4], i: [0, 1, 2, 3, 4, 5, 6, 7, 8] }, g = new Nav(10, 10).rasterizar(buf); eq(g.custo(.6, -.5), 90, 'tampo bloqueia'); eq(g.custo(3.8, 3.3), 1, 'luminária no alto não bloqueia'); eq(g.custo(-.8, .8), 1);
 });
 t('clima: nomes, aparência e save antigo', () => { const ids = new Set(FENOMENOS.map(f => f.id)); for (const f of FENOMENOS) { ok(NOME_FENOMENO[f.id], f.id); ok(TEMPO[f.clima], f.clima); } eq(ids.size, FENOMENOS.length); const o = JSON.parse(serialize(fresh())); o.v = 2; o.S.v = 2; const M = parse(JSON.stringify(o)); eq(M.v, 3); ok(Number.isFinite(Cl.oni(M))); });
+t('níveis: andar, subsolo e pátio com regras, cabos e aluguel', () => {
+  const S = fresh({ startDate: '2025-06-01' }); S.cash = 9e7; const st = I.newSite(S, 'datacenter', 'br').site; st.building = 0; ok(!I.place(S, st, 'rack', 0, 0, 0, 1).ok, 'andar inexistente'); ok(!I.place(S, st, 'torre', 0, 0, 0, 'p').ok, 'pátio inexistente');
+  for (const q of ['andar', 'subsolo', 'patio']) { ok(I.ampliar(S, st, q).ok, q); ok(!I.ampliar(S, st, q).ok, 'uma obra por vez'); step(S, 24 * 50); S.decisions = []; } eq([st.up, st.sub, st.patio].join(), '1,1,5');
+  ok(I.place(S, st, 'switch', 0, 0).ok); ok(I.place(S, st, 'rack', 0, 0, 0, 1).ok, 'mesma célula, outro andar'); ok(I.place(S, st, 'rack', 0, 0, 0, -1).ok); ok(!I.place(S, st, 'rack', 0, 0, 0, 1).ok, 'ocupado'); ok(!I.place(S, st, 'rack', 1, 1, 0, 'p').ok, 'rack não fica na chuva'); ok(!I.place(S, st, 'torre', 2, 2, 0, -1).ok, 'torre não fica enterrada'); ok(I.place(S, st, 'torre', 0, 0, 0, 'p').ok); ok(!I.place(S, st, 'torre', 4, 0, 0, 'p').ok, 'fora do pátio');
+  const L = I.layout(S, st); eq(L.slots.filter(s => s.net).length, 2, 'rede sobe e desce'); near(L.air.find(a => a.m.t === 'torre').left, 900 * 1.15, 1); const m = st.mods.find(m => m.f === 1); ok(I.moveMod(S, st, m.id, 3, 3, 0, 0).ok); eq(m.f, undefined); const S2 = parse(serialize(S)); eq(S2.sites.at(-1).patio, 5); step(S, 48);
+});
 t('falência após 45 dias de caixa negativo', () => { const S = newGame({ seed: 3, cash: -1000 }); step(S, 24 * 50); eq(S.over, 'falencia'); });
 
 // ---------- simulação de equilíbrio: estratégia passiva x ativa

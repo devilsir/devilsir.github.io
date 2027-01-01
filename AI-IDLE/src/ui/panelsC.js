@@ -32,7 +32,7 @@ export const produtos = {
           P.kind !== 'gpu' ? h('div.row', 'Modelo: ', sel(G, 'np.ref', opts[0]?.[0], opts)) : null, h('div.row', 'Nome: ', inp(G, 'np.n', P.n, { type: 'text', w: '220px' })),
           h('p.muted', 'A equipe precisa construir o produto (aparece em Trabalho). Depois do lançamento, você ajusta preço, planos e capacidade.'), btn('Iniciar projeto', () => { RES(Mk.createProduct(S, k, field(G, 'np.ref', opts[0]?.[0]), field(G, 'np.n', P.n))); G.go('produtos', 'Seus produtos'); }, { cls: 'pri' })));
     }
-    if (!S.products.length) return h('div.empty', 'Nenhum produto. Crie um em "Novo produto".');
+    if (!S.products.length) return h('div.empty', 'Nenhum produto ainda. Crie o primeiro no botão acima.');
     return h('div', S.products.map(p => prodCard(G, p)));
   },
 };
@@ -199,7 +199,7 @@ export const ajustes = {
       h('h3', 'Imagem'), h('label.f', 'Qualidade', sel(G, 'q', o.quality, [['baixo', 'Baixa, para computadores modestos'], ['medio', 'Média'], ['alto', 'Alta, com reflexos e sombras dinâmicas'], ['ultra', 'Ultra']], { on: () => { o.quality = G.form.q; G.world.setQuality(o.quality); G.saveOpts(); } })),
       h('label.ck', h('input', { type: 'checkbox', checked: o.auto, onchange: e => { o.auto = e.target.checked; G.saveOpts(); } }), 'Reduzir sozinho se o jogo ficar lento'), h('label.ck', h('input', { type: 'checkbox', checked: o.bubbles, onchange: e => { o.bubbles = e.target.checked; G.saveOpts(); } }), 'Balões de status dos agentes'), h('p.muted', `${num(G.world.fps, 0)} quadros por segundo agora.`));
     if (tab === 'Acessibilidade') return h('div', [['reduce', 'Reduzir movimento e animações'], ['contrast', 'Alto contraste'], ['bigtext', 'Texto maior']].map(([k, n]) => h('label.ck', { style: { margin: '6px 0' } }, h('input', { type: 'checkbox', checked: o[k], onchange: e => { o[k] = e.target.checked; G.applyOpts(); G.saveOpts(); } }), n)),
-      h('h3', 'Atalhos de teclado'), h('table.t', [['Espaço', 'Pausar / continuar'], ['1 a 4', 'Velocidade'], ['G', 'Alternar globo e instalação'], ['R', 'Girar módulo (construção)'], ['Esc', 'Fechar painel ou cancelar construção'], ['F1 a F7', 'Abrir as seções'], ['Tab', 'Navegar pelos controles']].map(([a, b]) => h('tr', h('td', h('b', a)), h('td', b)))));
+      h('h3', 'Atalhos de teclado'), h('table.t', [['Espaço', 'Pausar / continuar'], ['1 a 4', 'Velocidade'], ['G', 'Alternar globo e instalação'], ['R', 'Girar módulo (construção)'], ['Esc', 'Fechar painel ou cancelar construção'], ['F1 a F5', 'Abrir as seções'], ['Tab', 'Navegar pelos controles']].map(([a, b]) => h('tr', h('td', h('b', a)), h('td', b)))));
     const M = meta();
     return h('div', h('h3', 'Salvar'), h('div.row', btn('Salvar agora', () => { RES(save(S, 'manual') ? { ok: true, msg: 'Jogo salvo.' } : { ok: false, msg: 'Falha ao salvar (armazenamento cheio?).' }); G.rerender(); }, { cls: 'pri sm' }), btn('Exportar arquivo', () => download(S), { cls: 'sm' }), h('label.btn.sm', { style: { cursor: 'pointer' } }, 'Importar arquivo', h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async e => { try { const S2 = parse(await e.target.files[0].text()); G.load(S2); toast('Save importado.', 'bom'); } catch (err) { toast(err.message, 'erro'); } } }))),
       h('table.t', Object.entries(M).map(([k, m]) => h('tr', h('td', k === 'auto' ? 'Automático' : 'Manual'), h('td', m.name), h('td', dateStr(m.date)), h('td.muted', new Date(m.t).toLocaleString('pt-BR'))))),

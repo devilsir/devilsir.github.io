@@ -56,6 +56,13 @@ Os números do jogo são **simulados**, em ordens de grandeza plausíveis, e ser
 - Borda, regional, campus e hiperescala mudam terreno, energia inicial, outorga, prazo, aluguel, tarifa (de +5% a −10%) e a aprovação mínima da comunidade (15, 30, 38 e 46).
 - Moratórias barram campus e hiperescala; as de alcance total só poupam a borda. O índice "obras" multiplica custo e prazo.
 
+## Andares, subsolo e pátio (`src/sim/niveis.js`)
+
+- Limites: escritório e datacenter regional têm até 3 andares extras, 1 subsolo e 10 m de pátio; borda tem 1 andar e 5 m; campus e hiperescala têm 15 m de pátio e até 3 e 2 andares.
+- Aluguel: cada andar soma 55% da área do térreo, o subsolo 35% e o pátio 15% por célula.
+- Cabos e tubos ligam níveis diferentes, mas cada andar de diferença conta como 3 células na distância máxima.
+- No pátio, torres e resfriadores rendem 15% mais e painéis solares, 25%. Racks, mesas e no-breaks precisam de cobertura. Torres, resfriadores secos, painéis e subestações não funcionam no subsolo nem nos andares.
+
 ## Geopolítica (`src/sim/geo.js`)
 
 - Um acontecimento pode pesar por rota (Ormuz, Suez, Panamá, Malaca) ou por controle de exportação. O efeito é multiplicado pela exposição de cada região.

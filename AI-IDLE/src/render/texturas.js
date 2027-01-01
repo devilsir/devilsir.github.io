@@ -69,6 +69,22 @@ const DEF = {
     const a = u * 6, b = v * 4, fa = a % 1, fb = b % 1, jan = fa > .2 && fa < .8 && fb > .24 && fb < .8, n = fbm(u, v, 6, 41), ac = rnd2(Math.floor(a), Math.floor(b), 13), c2 = rnd2(Math.floor(a), Math.floor(b), 17); let k = .7 + n * .2, h = 1, r = 1, e = 0;
     if (jan) { const bx = Math.min(fa - .2, .8 - fa), by = Math.min(fb - .24, .8 - fb); k = .1; h = 0; r = .25; if (bx < .03 || by < .03 || Math.abs(fa - .5) < .014) { k = .82; h = .7; r = .8; } else if (ac > .46) { const cortina = c2 > .5 && (fa < .34 || fa > .66); e = (.35 + ac * .55) * (cortina ? .45 + .2 * Math.sin(fa * 90) : 1) * (.62 + .5 * (fb - .24) / .56); } } else if (fb > .185 && fb < .24 && fa > .16 && fa < .84) { k = .95; h = 1.6; } else if (fb < .05) { k *= .72; h = 1.3; }
     o[0] = k; o[1] = k * .98; o[2] = k * .95; o[3] = r; o[4] = h; o[5] = e; } },
+  tijolo: { esc: 9, f: 1.8, g(u, v, o) { // tijolo aparente, janelas altas de caixilho branco
+    const a = u * 6, b = v * 4, fa = a % 1, fb = b % 1, L = Math.floor(v * 64), x = u * 36 + (L & 1) * .5, t = rnd2(Math.floor(x), L, 7), jt = (v * 64) % 1 < .2 || x % 1 < .1, ac = rnd2(Math.floor(a), Math.floor(b), 23); let k = jt ? .9 : .6 + t * .3, h = jt ? .4 : .9, r = 1, e = 0;
+    if (fa > .27 && fa < .73 && fb > .2 && fb < .84) { const bx = Math.min(fa - .27, .73 - fa), by = Math.min(fb - .2, .84 - fb); k = .12; h = 0; r = .25; if (bx < .035 || by < .035 || Math.abs(fa - .5) < .012 || Math.abs(fb - .52) < .012) { k = 1.5; h = .8; r = .7; } else if (ac > .5) e = .4 + ac * .5; } else if (fa > .22 && fa < .78 && (fb > .14 && fb < .2 || fb > .84 && fb < .92)) { k = 1.3; h = 1.5; }
+    o[0] = k; o[1] = k * .97; o[2] = k * .94; o[3] = r; o[4] = h; o[5] = e; } },
+  tabua: { esc: 9, f: 1.8, g(u, v, o) { // tábuas pintadas, janelas quadradas com moldura clara
+    const a = u * 6, b = v * 4, fa = a % 1, fb = b % 1, y = (v * 44) % 1, n = ruido(u, v, 6, 60, 3), ac = rnd2(Math.floor(a), Math.floor(b), 31); let k = .74 + n * .16 - (y < .16 ? .26 : 0), h = y < .16 ? .3 : .6 + y * .4, r = 1, e = 0; const w = Math.floor(a) % 2 === 0;
+    if (w && fa > .16 && fa < .84 && fb > .28 && fb < .78) { const bx = Math.min(fa - .16, .84 - fa), by = Math.min(fb - .28, .78 - fb); k = .12; h = 0; r = .25; if (bx < .075 || by < .05 || Math.abs(fa - .5) < .018 || Math.abs(fb - .53) < .012) { k = 1.9; h = 1.3; r = .8; } else if (ac > .36) e = .5 + ac * .5; }
+    o[0] = k; o[1] = k; o[2] = k * .98; o[3] = r; o[4] = h; o[5] = e; } },
+  vidraca: { esc: 9, f: 1.2, g(u, v, o) { // torre de vidro
+    const a = u * 12, b = v * 8, fa = a % 1, fb = b % 1, t = rnd2(Math.floor(a), Math.floor(b), 51), g = ruido(u, v, 3, 2, 8); let k = .3 + t * .12 + g * .3, h = .2, r = .22, e = t > .66 && fb > .3 ? .25 + (t - .66) * 1.5 : 0; if (fa < .06 || fb < .08) { k = .9; h = 1; r = .6; e = 0; } else if (fb < .28) { k *= .6; e = 0; }
+    o[0] = k * .92; o[1] = k; o[2] = k * 1.08; o[3] = r; o[4] = h; o[5] = e; } },
+  arcos: { esc: 9, f: 2, g(u, v, o) { // reboco com janelas em arco
+    const a = u * 5, b = v * 4, fa = a % 1, fb = b % 1, n = fbm(u, v, 6, 61), dx = Math.abs(fa - .5) * 1.8, dy = (fb - .58) * 2.25, d = fb > .58 ? Math.hypot(dx, dy) : dx, ac = rnd2(Math.floor(a), Math.floor(b), 71); let k = .74 + n * .2, h = 1, r = 1, e = 0;
+    if (fb > .18 && d < .36) { k = .11; h = 0; r = .3; if (dx < .02 || Math.abs(fb - .58) < .012 || d > .32) { k = .5; h = .5; } else if (ac > .42) e = .4 + ac * .55; } else if (fb > .12 && d < .46) { k = 1.12; h = 1.5; } else if (fb < .05) { k *= .78; h = 1.4; }
+    o[0] = k; o[1] = k * .98; o[2] = k * .94; o[3] = r; o[4] = h; o[5] = e; } },
+  telha: { esc: 1.6, f: 4, g(u, v, o) { const a = (u * 8) % 1, b = (v * 5) % 1, t = rnd2(Math.floor(u * 8), Math.floor(v * 5), 81), s = Math.sin(a * Math.PI); const k = .52 + s * .3 + t * .2 - (b < .12 ? .25 : 0); o[0] = k; o[1] = k * .97; o[2] = k * .95; o[3] = 1; o[4] = s * .8 + (1 - b) * .6; } },
 };
 export const NOMES = Object.keys(DEF), CAMADA = Object.fromEntries(NOMES.map((n, i) => [n, i])), ESCALA = NOMES.map(n => DEF[n].esc), EMISSIVA = CAMADA.srv;
 

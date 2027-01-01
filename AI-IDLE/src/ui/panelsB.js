@@ -5,6 +5,7 @@ import { REGIONS, ENERGY_CONTRACTS } from '../data/regions.js';
 import { MODEL, DOM, DK, LIC } from '../data/models.js';
 import { now, has, sum, clamp, idx, post } from '../sim/core.js';
 import * as I from '../sim/infra.js';
+import { andares, nomeNivel, impedido, tamanho, areaPaga } from '../sim/niveis.js';
 import * as L from '../sim/lab.js';
 import { inferCap, getModel, hosting, serverWatts, gpuLot, trainPool, trainMem, cloudPrice, cloudQuota, avgScore, BITS } from '../sim/compute.js';
 import { field, inp, sel, modelOpts } from './panelsA.js';
@@ -19,9 +20,9 @@ export const hardware = {
 function buy(G) {
   const S = G.S, sup = field(G, 'hw.sup', 'global'), reg = S.company.region, t = field(G, 'hw.t', 'kit');
   return h('div', edu(h('b', 'Escassez afeta a quantidade disponível, não só o preço. '), 'Prazos dependem do fornecedor, do frete, da sua região e de controles de exportação simulados. Fabricantes e números são fictícios, em ordens de grandeza plausíveis.'),
-    h('div.row', 'Fornecedor ', sel(G, 'hw.sup', 'global', SUPPLIERS.map(u => [u.id, u.n])), h('span.muted', SUPPLIERS.find(u => u.id === sup).d)),
+    h('details.mais', { open: t !== 'kit' || sup !== 'global' }, h('summary', 'Peças avulsas e fornecedor'), h('div.corpo', h('div.row', 'Fornecedor ', sel(G, 'hw.sup', 'global', SUPPLIERS.map(u => [u.id, u.n])), h('span.muted', SUPPLIERS.find(u => u.id === sup).d)),
     h('div.row', { style: { margin: '6px 0' } }, 'Índices hoje: ', tag(`chips ×${num(idx(S, 'chips', reg), 2)}`, idx(S, 'chips', reg) > 1.15 ? 'w' : ''), tag(`memória ×${num(idx(S, 'memoria'), 2)}`, idx(S, 'memoria') > 1.15 ? 'w' : ''), tag(`frete ×${num(idx(S, 'frete', reg), 2)}`, idx(S, 'frete', reg) > 1.15 ? 'w' : '')),
-    h('div.tabs', { style: { padding: 0 } }, [['kit', 'Kits prontos'], ...Object.entries(PART_TYPES)].map(([k, n]) => h('button' + (t === k ? '.on' : ''), { onclick: () => { G.form['hw.t'] = k; G.rerender(); } }, n))),
+    h('div.tabs', { style: { padding: 0 } }, [['kit', 'Kits prontos'], ...Object.entries(PART_TYPES)].map(([k, n]) => h('button' + (t === k ? '.on' : ''), { onclick: () => { G.form['hw.t'] = k; G.rerender(); } }, n))))),
     t === 'kit' ? KITS.filter(k => !k.need || has(S, k.need)).map(k => { const ok = I.kitParts(k).every(([id]) => I.available(S, id)), price = I.kitPrice(S, k, sup, reg), G0 = PARTS[k.parts.gpu[0]], w = serverWatts({ parts: k.parts });
       return h('div.card', h('h4', k.n, h('span.r', ok ? usd(price) : 'indisponível')), h('p', k.d), h('div.row', tag(`${k.parts.gpu[1]}× ${G0.n}`), tag(`${k.parts.gpu[1] * G0.vram} GB ${G0.mem}`), tag(`${num(k.parts.gpu[1] * G0.tf)} TFLOPS`), tag(`${num(w / 1000, 2)} kW`), tag(`prazo ~${Math.max(...I.kitParts(k).map(([id]) => I.leadDays(S, id, sup, reg)))} dias`, 'i')),
         h('div.row', { style: { marginTop: '6px' } }, inp(G, 'kq.' + k.id, 1, { min: 1, w: '60px' }), btn('Encomendar peças', () => { RES(I.buyKit(S, k.id, field(G, 'kq.' + k.id, 1), sup, reg)); G.rerender(); }, { cls: 'pri sm', disabled: !ok }))); })
@@ -69,15 +70,19 @@ function fitSim(G) {
 
 // ================================================================ CONSTRUIR
 export const construir = {
-  id: 'construir', n: 'Construir', tabs: ['Instalação', 'Módulos', 'Energia', 'Água'],
+  id: 'construir', n: 'Construir', tabs: ['Instalação', 'Módulos', 'Ampliar', 'Energia', 'Água'],
   render(G, tab) {
     const S = G.S, st = S.sites.find(s => s.id === G.world.site) || S.sites[0], Lo = I.layout(S, st), q = st.live, R = REGIONS[st.region];
     const PT = porteDe(st), head = h('div.row', 'Local: ', sel(G, 'site', st.id, S.sites.map(s => [s.id, `${s.name}${s.building ? ' (em obra)' : ''}`]), { on: () => { G.world.show(G.form.site); G.rerender(); } }), PT ? tag(PT.n) : null);
+    if (tab === 'Ampliar') return h('div', head, h('p', [...andares(st).reverse().map(nomeNivel), st.patio ? `Pátio de ${st.patio}×${st.h} m` : null].filter(Boolean).join(', ') + `. ${st.w}×${st.h} m por andar.`), st.obra ? h('div.card.hl', h('h4', I.OBRAS[st.obra.q].n, h('span.r', `${Math.ceil(st.obra.h / 24)} dias`)), h('p', 'Em obra. A operação continua normalmente.')) : null,
+      Object.entries(I.OBRAS).map(([q, o]) => { const i = I.obraInfo(S, st, q); return h('div.card', h('h4', q === 'patio' && i.atual ? 'Mais 5 m de pátio' : o.n, h('span.r', i.cheio ? 'no limite' : `${usd(i.custo)} · ${i.dias} dias`)), h('p', o.d), i.cheio ? null : btn('Construir', () => { RES(I.ampliar(S, st, q)); G.rerender(); }, { cls: 'sm', disabled: !!st.obra || !!st.building })); }),
+      h('div.card', h('h4', 'Terreno maior', h('span.r', usd(I.expandCost(S, st)))), h('p', 'Mais 4 m de largura e 2 m de fundo em todos os níveis, na hora.'), btn('Ampliar', () => { RES(I.expand(S, st)); G.world.rebuild(); G.rerender(); }, { cls: 'sm' })), h('p.muted', `Aluguel atual: ${usd(I.tipoDe(st).rent * R.rent * areaPaga(st) / (I.tipoDe(st).w * I.tipoDe(st).h))} por mês.`));
     if (tab === 'Módulos') {
+      const nv = G.world.nivel, alvo = nv === 'f' ? 0 : nv, pode = k => !impedido(k, alvo) || (alvo === 0 && st.patio && !impedido(k, 'p')), motivo = k => pode(k) ? '' : ' ' + impedido(k, alvo);
       const grp = field(G, 'b.g', 'Escritório');
-      return h('div', head, h('p', 'Escolha um módulo e clique no piso. ', h('b', 'R'), ' gira, ', h('b', 'Esc'), ' encerra.'), edu('Racks se ligam automaticamente ao switch e ao CDU mais próximos (até 12 células). Clique num módulo construído para mover ou remover.'),
+      return h('div', head, h('p', h('b', nomeNivel(alvo) + (alvo === 0 && st.patio ? ' e pátio' : '') + '. '), 'Escolha um módulo e clique no piso. ', h('b', 'R'), ' gira, ', h('b', 'Esc'), ' encerra.'), edu('Racks se ligam automaticamente ao switch e ao CDU mais próximos (até 12 células). Clique num módulo construído para mover ou remover.'),
         h('div.tabs', { style: { padding: 0 } }, MODULE_GROUPS.map(gk => h('button' + (grp === gk ? '.on' : ''), { onclick: () => { G.form['b.g'] = gk; G.rerender(); } }, gk))),
-        h('div.pal', { style: { marginTop: '8px' } }, Object.entries(MODULES).filter(([, m]) => m.g === grp).map(([k, m]) => { const lock = m.need && !has(S, m.need), ws = st.type === 'escritorio' && ['subest', 'torre'].includes(k); return h('button' + (G.world.build?.t === k ? '.on' : ''), { type: 'button', disabled: lock || ws || st.building, onclick: () => { G.startBuild(k); }, 'data-t': `${m.d}${lock ? ' (requer pesquisa)' : ''}` }, h('b', m.n), h('small', `${usd(I.modPrice(S, k, st.region))} · ${m.w}×${m.h}`)); })));
+        h('div.pal', { style: { marginTop: '8px' } }, Object.entries(MODULES).filter(([, m]) => m.g === grp).map(([k, m]) => { const lock = m.need && !has(S, m.need), ws = st.type === 'escritorio' && ['subest', 'torre'].includes(k); return h('button' + (G.world.build?.t === k ? '.on' : ''), { type: 'button', disabled: lock || ws || st.building || !pode(k), onclick: () => { if (nv === 'f') G.nivel(0); G.startBuild(k); }, 'data-t': `${m.d}${lock ? ' (requer pesquisa)' : motivo(k)}` }, h('b', m.n), h('small', `${usd(I.modPrice(S, k, st.region))} · ${m.w}×${m.h}`)); })));
     }
     if (tab === 'Água') {
       if (st.type !== 'datacenter') return h('div', head, h('div.empty', 'Escritórios usam água só para as pessoas. Abra um datacenter para gerir captação, outorga e reservatórios.'));
@@ -103,7 +108,6 @@ export const construir = {
     return h('div', head, st.building ? h('div.card.hl', h('h4', 'Em obra'), h('p', `Faltam ${Math.ceil(st.building / 24)} dias.`)) : null,
       h('div.grid3', stat('TI (servidores)', kw(q.it)), stat('Total da instalação', kw(q.tot), `pico ${kw(q.peak)}`), stat(h('span', g('pue', 'PUE')), q.pue ? num(q.pue, 2) : '—'), stat('Potência disponível', kw(Lo.kw), q.over ? 'excedida!' : `${pct(q.tot / Lo.kw)} usada`), stat('Refrigeração', kw(q.cool), `calor ${kw(q.heat)}`), stat('Sala / externo', `${num(q.room, 0)} °C / ${num(q.amb, 0)} °C`, q.hot ? 'DESLIGADA POR CALOR' : ''), stat('Água ontem', `${num(q.yC, 1)} m³`, `captada ${num(q.yW, 1)} m³`), stat('Energia ontem', kwh(q.yE)), stat('Emissões ontem', `${num(q.yG, 0)} kg CO₂`)),
       q.sun ? h('p', `Painéis solares fornecem ${kw(q.sun)} agora.`) : null,
-      h('div.row', btn(`Ampliar terreno (${usd(I.expandCost(S, st))})`, () => { RES(I.expand(S, st)); G.world.rebuild(); G.rerender(); }, { cls: 'sm' }), h('span.muted', `${st.w}×${st.h} células · aluguel ${usd(I.tipoDe(st).rent * R.rent * st.w * st.h / (I.tipoDe(st).w * I.tipoDe(st).h))}/mês`)),
       h('h3', 'Conexões'), h('p.muted', `${Lo.slots.length} posições de servidor · ${Lo.slots.filter(s => !s.net).length} sem rede · ${Lo.slots.filter(s => s.M.liquid && !s.cdu).length} racks líquidos sem CDU · UPS ${kw(Lo.ups)} · gerador ${kw(Lo.gen)}`));
   },
 };
@@ -130,7 +134,7 @@ function trainTab(G) {
     h('div.grid2', h('label.f', 'Nome', inp(G, 'tr.n', 'Aurora', { type: 'text' })), h('label.f', 'Finalidade', sel(G, 'tr.purpose', 'geral', Object.entries(L.PURPOSE).map(([k, p]) => [k, p.n]))), h('label.f', 'Arquitetura', sel(G, 'tr.arch', 'denso', Object.entries(L.ARCH).map(([k, a]) => [k, a.n + (a.need && !has(S, a.need) ? ' (requer pesquisa)' : ''), a.need && !has(S, a.need)]))), h('label.f', h('span', g('parametro', 'Parâmetros'), ' totais (bilhões)'), inp(G, 'tr.p', 1, { min: .1, max: 2000, on: () => G.rerender() })),
       f('arch') === 'moe' ? h('label.f', h('span', 'Fração ', g('ativos', 'ativa')), inp(G, 'tr.act', .15, { min: .03, max: .5, step: .01, on: () => G.rerender() })) : null, h('label.f', h('span', g('contexto', 'Contexto'), ' (mil tokens)'), inp(G, 'tr.ctx', 4, { min: 2, max: has(S, 'atencao') ? 1000 : 32, on: () => G.rerender() })), h('label.f', h('span', g('epoca', 'Épocas')), inp(G, 'tr.epochs', 1, { min: 1, max: 8, on: () => G.rerender() })), h('label.f', h('span', g('lr', 'Taxa de aprendizado'), ' (×10⁻⁴)'), inp(G, 'tr.lr', 3, { min: .1, max: 30, step: .1 })),
       h('label.f', 'Tamanho do lote (sequências)', sel(G, 'tr.batch', 512, [[32, '32'], [128, '128'], [512, '512'], [2048, '2048'], [8192, '8192']])), h('label.f', 'Precisão numérica', sel(G, 'tr.prec', 'bf16', [['fp32', 'FP32 (lento, estável)'], ['bf16', 'BF16 (padrão)'], ['fp8', 'FP8 (rápido, instável)']])), h('label.f', h('span', g('checkpoint', 'Checkpoint'), ' a cada (%)'), inp(G, 'tr.ck', 5, { min: 1, max: 25 })), h('label.f', 'Onde', sel(G, 'tr.where', 'all', [['all', 'Próprios + nuvem'], ['own', 'Só próprios'], ['cloud', 'Só nuvem']]))),
-    h('h3', 'Dados de pré-treino'), pre.length ? pre.map(d => h('label.ck', h('input', { type: 'checkbox', checked: chosen.includes(d.id), onchange: e => { if (e.target.checked) chosen.push(d.id); else chosen.splice(chosen.indexOf(d.id), 1); G.rerender(); } }), `${d.n} · ${num(d.tok, 2)} bi tokens · qualidade ${pct(d.q)}`)) : h('div.empty', 'Adquira dados na aba Dados.'),
+    h('h3', 'Dados de pré-treino'), pre.length ? pre.map(d => h('label.ck', h('input', { type: 'checkbox', checked: chosen.includes(d.id), onchange: e => { if (e.target.checked) chosen.push(d.id); else chosen.splice(chosen.indexOf(d.id), 1); G.rerender(); } }), `${d.n} · ${num(d.tok, 2)} bi tokens · qualidade ${pct(d.q)}`)) : h('div.empty', 'Compre dados primeiro, no botão acima.'),
     h('div.card', h('h4', 'Estimativa'), h('div.formula', `FLOPs ≈ 6 × ${params(sp.a)} ativos × ${num(tokB, 2)} bi tokens × ${f('epochs')} época(s) = ${short(fl)}\nMemória ≈ ${num(sp.p)} bi × ~16 bytes (pesos + gradientes + otimizador) = ${num(mem)} GB  (disponível: ${num(pool.vram)} GB)\nTempo ≈ ${Number.isFinite(hrs) ? num(hrs / 24, 1) + ' dias de jogo' : '—'}`),
       tokB && sp.p ? h('p.muted', `Tokens por parâmetro: ${num(tokB / sp.p, 1)}. Pesquisas sugerem algo da ordem de 20 tokens por parâmetro para usar bem a computação; modelos pequenos costumam ganhar com muito mais.`) : null, mem > pool.vram * .92 ? h('p', { style: { color: 'var(--bad)' } }, 'Memória insuficiente para estes parâmetros.') : null,
       btn('Iniciar treinamento', () => { RES(L.startTraining(S, { n: f('n'), p: f('p'), act: f('act'), ctx: f('ctx'), arch: f('arch'), purpose: f('purpose'), epochs: f('epochs'), lr: f('lr'), batch: +f('batch'), prec: f('prec'), ck: f('ck'), where: f('where'), data: chosen })); G.rerender(); }, { cls: 'pri', disabled: !!run })),
@@ -147,7 +151,7 @@ function trainView(G, t) {
     h('div.row', { style: { marginTop: '6px' } }, t.status === 'rodando' ? btn('Pausar', () => { RES(L.trainCtl(S, t.id, 'pausar')); G.rerender(); }, { cls: 'sm' }) : btn('Retomar', () => { RES(L.trainCtl(S, t.id, 'retomar')); G.rerender(); }, { cls: 'sm pri' }), btn('Voltar ao checkpoint', () => { RES(L.trainCtl(S, t.id, 'checkpoint')); G.rerender(); }, { cls: 'sm' }), btn('Parar e salvar modelo', () => { RES(L.trainCtl(S, t.id, 'parar')); G.rerender(); }, { cls: 'sm' }), btn('Cancelar', () => { RES(L.trainCtl(S, t.id, 'cancelar')); G.rerender(); }, { cls: 'sm dng' })));
 }
 function modelsTab(G) {
-  const S = G.S; if (!S.models.length) return h('div.empty', 'Nenhum modelo próprio ainda. Treine na aba Treinar.');
+  const S = G.S; if (!S.models.length) return h('div.empty', 'Nenhum modelo próprio ainda. Comece em Treinar um modelo.');
   const m = S.models.find(x => x.id === G.form.labM) || S.models[S.models.length - 1], ev = m.evals[0];
   return h('div', h('div.row', 'Modelo: ', sel(G, 'labM', m.id, S.models.map(x => [x.id, `${x.n} ${x.ver}${x.published ? ' (publicado)' : ''}`]))),
     h('div.card.hl', h('h4', `${m.n} ${m.ver}`, h('span.r', `${params(m.p)}${m.a !== m.p ? ` (${params(m.a)} ativos)` : ''}`)), h('div.row', m.stage.map(s => tag(s, 'v')), m.job ? tag(`${L.POST[m.job.kind].n}: ${pct(1 - m.job.left / m.job.tot)}`, 'i') : null),

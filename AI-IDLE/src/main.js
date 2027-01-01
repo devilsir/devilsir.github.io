@@ -1,6 +1,7 @@
 // Ponto de entrada: menu, HUD, navegação, relógio de simulação (separado do FPS), saves e entrada.
 import { h, fill, num, short, usd, pct, dateStr, tag, btn, toast, RES, initTips, bar, stat } from './ui/dom.js';
 import { icone, logo } from './ui/icones.js';
+import { andares, nomeNivel } from './sim/niveis.js';
 import { createWorld } from './render/world.js';
 import { newGame } from './sim/state0.js';
 import { step, offline } from './sim/game.js';
@@ -16,16 +17,14 @@ import { ROLES, AGENT_ROLES, SK } from './data/people.js';
 import { painel, modelos, trabalho, pessoas, agentCard, personCard } from './ui/panelsA.js';
 import { hardware, construir, laboratorio } from './ui/panelsB.js';
 import { produtos, mercado, pesquisa, financas, sociedade, noticias, mundo, enciclopedia, ajustes } from './ui/panelsC.js';
+import { HUBS, MISSAO, hubDe, pagina, painelHub, enxugar } from './ui/nav.js';
 import * as A from './audio.js';
 import { getModel } from './sim/compute.js';
 
 const PANELS = [painel, trabalho, modelos, pessoas, hardware, construir, laboratorio, produtos, mercado, pesquisa, financas, sociedade, noticias, mundo, enciclopedia, ajustes];
-/** Navegação: sete destinos; cada um reúne painéis irmãos, trocados no cabeçalho do painel */
-const GRUPOS = [
-  { id: 'empresa', n: 'Empresa', p: ['painel', 'pessoas', 'financas'] }, { id: 'trabalho', n: 'Trabalho', p: ['trabalho', 'produtos', 'mercado'] }, { id: 'ia', n: 'IA', p: ['modelos', 'laboratorio', 'pesquisa'] },
-  { id: 'infra', n: 'Infra', p: ['construir', 'hardware'] }, { id: 'mundo', n: 'Mundo', p: ['mundo', 'sociedade', 'noticias'] }, { id: 'saber', n: 'Aprender', p: ['enciclopedia'], fim: 1 }, { id: 'ajustes', n: 'Ajustes', p: ['ajustes'] },
-];
-const NOME = { painel: 'Resumo', trabalho: 'Tarefas', mundo: 'Regiões', enciclopedia: 'Aprender' }, grupoDe = id => GRUPOS.find(g => g.p.includes(id)), ultimo = {};
+/** Navegação: cinco destinos na lateral e o menu no topo (ver ui/nav.js). Cada um abre uma lista; cada linha, uma tela */
+const grupoDe = id => hubDe(id), TRILHO = HUBS.filter(q => !q.fora);
+for (const q of HUBS) PANELS.push(painelHub(q, (id, aba) => badge(id) && pagina(id)[1] === aba, q.id === 'empresa' ? G => G.S.decisions.map(d => G.decisionCard(d)) : null));
 
 // ---------- opções persistentes
 const OPT_KEY = 'aiidle.opts';
@@ -46,7 +45,7 @@ const world = createWorld(document.getElementById('stage'), () => S || DEMO, { .
 G.world = world;
 
 // ---------- HUD
-let top, rail, panelEl, bottom, missionEl, inspEl, alertsEl, buildEl, overEl, camadasEl, kp = {}, assin = {};
+let top, rail, panelEl, bottom, missionEl, inspEl, andaresEl, alertsEl, buildEl, overEl, camadasEl, kp = {}, assin = {};
 const VEL = ['Pausar', '1×', '4×', '16×', '48×'], CAMADAS = [['normal', 'Nenhuma'], ['calor', 'Calor'], ['energia', 'Energia'], ['rede', 'Rede'], ['agua', 'Água']];
 /** Redesenha um trecho só quando a assinatura muda, para não derrubar cliques e animações */
 const seMudou = (k, v, f) => { const s = JSON.stringify(v); if (assin[k] !== s) { assin[k] = s; f(); } };
@@ -54,68 +53,69 @@ function buildHUD() {
   app.innerHTML = ''; kp = {}; assin = {}; marca(S.company.color);
   const ind = (k, n, ir, dica) => { const b = h('b', '—'); kp[k] = b; return h('button.kpi', { type: 'button', onclick: () => go(...ir), 'data-t': dica }, h('small', n), b); };
   top = h('header.top', h('div.brand', logo(S.company.color), h('b', S.company.name)),
-    h('div.kpis', ind('caixa', 'Caixa', ['financas'], 'Dinheiro disponível agora.'), ind('mes', 'Mês', ['financas'], 'Receita menos gastos do último mês fechado.'), ind('usuarios', 'Usuários', ['produtos'], 'Pessoas usando seus produtos.'), ind('confianca', 'Confiança', ['painel'], 'Reputação pública, de 0 a 100. Atrai clientes e protege em crises.')),
-    h('div.clock', { role: 'group', 'aria-label': 'Tempo' }, h('span.date'), h('button.spd.play', { type: 'button', onclick: () => setSpeed(speed ? 0 : lastSpeed) }), ...[1, 2, 3, 4].map(i => h('button.spd', { type: 'button', 'data-s': i, title: `${SPEEDS[i]} hora(s) de jogo por segundo (tecla ${i})`, 'aria-label': `Velocidade ${VEL[i]}`, onclick: () => setSpeed(i) }, VEL[i]))),
-    h('button.iconbtn', { type: 'button', 'data-som': 1, onclick: () => { opts.muted = !opts.muted; A.setMuted(opts.muted); saveOpts(); refreshHUD(); } }));
-  rail = h('nav.rail', { 'aria-label': 'Navegação' }, GRUPOS.map((q, i) => h('button' + (q.fim ? '.fim' : ''), { type: 'button', 'data-g2': q.id, title: `${q.p.map(id => NOME[id] || PANELS.find(x => x.id === id).n).join(' · ')} (F${i + 1})`, onclick: () => toggleGrupo(q) }, icone(q.id, 22), q.n)));
+    h('div.kpis', h('button.kpi', { type: 'button', onclick: () => go('financas', 'Resultado'), 'data-t': 'Dinheiro disponível e resultado do último mês fechado.' }, kp.caixa = h('b', '—'), kp.mes = h('b.mes', '—')), ind('usuarios', 'Usuários', ['produtos'], 'Pessoas usando seus produtos.')),
+    h('div.clock', { role: 'group', 'aria-label': 'Tempo' }, h('span.date'), h('button.spd.play', { type: 'button', onclick: () => setSpeed(speed ? 0 : lastSpeed) }), h('button.spd.vel', { type: 'button', onclick: () => setSpeed(lastSpeed % 4 + 1) })),
+    h('button.iconbtn', { type: 'button', 'data-g2': 'menu', title: 'Menu: salvar, som, imagem e ajuda', 'aria-label': 'Menu', onclick: () => toggleGrupo(HUBS.at(-1)) }, icone('menu', 19)));
+  rail = h('nav.rail', { 'aria-label': 'Navegação' }, TRILHO.map((q, i) => h('button', { type: 'button', 'data-g2': q.id, title: `${q.n} (F${i + 1})`, onclick: () => toggleGrupo(q) }, icone(q.id, 22), q.n)));
   panelEl = h('section.panel.closed', { id: 'panel', 'aria-live': 'off', tabIndex: -1 });
   camadasEl = h('div.pop', { hidden: true });
-  bottom = h('div.bottom', h('button.ticker', { type: 'button', onclick: () => go('noticias'), title: 'Abrir notícias' }),
+  bottom = h('div.bottom', h('button.ticker', { type: 'button', onclick: () => go('noticias', 'Manchetes'), title: 'Abrir notícias' }),
     h('div.views', camadasEl, h('button', { type: 'button', 'data-camadas': 1, onclick: () => { camadasEl.hidden = !camadasEl.hidden; } }, icone('camadas', 17), h('span', 'Camadas'))),
-    h('div.views', h('button', { type: 'button', 'data-v': 'site', onclick: () => setView('site') }, icone('local', 17), 'Local'), h('button', { type: 'button', 'data-v': 'globe', onclick: () => setView('globe') }, icone('mundo', 17), 'Globo')));
-  missionEl = h('aside.mission', { hidden: true, 'aria-live': 'polite' }); alertsEl = h('div.alerts'); inspEl = h('aside.insp', { hidden: true }); buildEl = h('div.buildbar', { hidden: true }); overEl = h('div');
-  app.append(top, rail, panelEl, bottom, missionEl, alertsEl, inspEl, buildEl, overEl); refreshHUD();
+    h('div.views', h('button', { type: 'button', 'data-vista': 1, onclick: () => setView(G.view === 'site' ? 'globe' : 'site') })));
+  missionEl = h('aside.mission', { hidden: true, 'aria-live': 'polite' }); alertsEl = h('div.alerts'); inspEl = h('aside.insp', { hidden: true }); buildEl = h('div.buildbar', { hidden: true }); overEl = h('div'); andaresEl = h('div.andares', { hidden: true, role: 'group', 'aria-label': 'Andares' });
+  app.append(top, rail, panelEl, bottom, andaresEl, missionEl, alertsEl, inspEl, buildEl, overEl); refreshHUD();
 }
-function indicador(k, txt, cls = '') { const b = kp[k]; if (b.textContent === txt && b.dataset.c === cls) return; const era = b.textContent; b.textContent = txt; b.dataset.c = cls; b.className = cls; if (era !== '—' && k !== 'caixa') { void b.offsetWidth; b.classList.add('pulso'); } }
+function indicador(k, txt, cls = '') { const b = kp[k]; if (b.textContent === txt && b.dataset.c === cls) return; const era = b.textContent; b.textContent = txt; b.dataset.c = cls; b.className = (k === 'mes' ? 'mes ' : '') + cls; if (era !== '—' && k !== 'caixa') { void b.offsetWidth; b.classList.add('pulso'); } }
 function refreshHUD() {
   if (!S || !top) return; const M = S.months[S.months.length - 1], prof = M ? M.rev - M.exp : 0;
-  indicador('caixa', usd(S.cash), S.cash < 0 ? 'dn' : ''); indicador('mes', (prof > 0 ? '+' : '') + usd(prof), prof > 0 ? 'up' : prof < 0 ? 'dn' : ''); indicador('usuarios', short(S.stat.users)); indicador('confianca', num(S.rep.trust, 0), S.rep.trust < 35 ? 'dn' : '');
+  indicador('caixa', usd(S.cash), S.cash < 0 ? 'dn' : ''); indicador('mes', M ? (prof > 0 ? '+' : '') + usd(prof) + '/mês' : '', prof > 0 ? 'up' : prof < 0 ? 'dn' : ''); indicador('usuarios', short(S.stat.users));
   seMudou('data', [now(S)], () => fill(top.querySelector('.date'), dateStr(now(S)), h('small', String(S.hour % 24).padStart(2, '0') + 'h')));
-  seMudou('vel', [speed, lastSpeed], () => { const b = top.querySelector('.play'); b.classList.toggle('parado', !speed); fill(b, icone(speed ? 'pausa' : 'toca', 17)); b.title = (speed ? 'Pausar' : 'Continuar') + ' (Espaço)'; b.setAttribute('aria-label', speed ? 'Pausar' : 'Continuar'); top.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', +x.dataset.s === (speed || lastSpeed))); });
-  seMudou('som', [opts.muted], () => { const b = top.querySelector('[data-som]'); fill(b, icone(opts.muted ? 'mudo' : 'som', 19)); b.title = opts.muted ? 'Ligar som' : 'Desligar som'; b.setAttribute('aria-label', b.title); });
-  const gr = G.panel && grupoDe(G.panel).id, av = GRUPOS.map(q => q.p.some(id => badge(id)));
-  seMudou('rail', [gr, av], () => rail.querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', b.dataset.g2 === gr); b.querySelector('.dot')?.remove(); if (av[i]) b.appendChild(h('span.dot')); }));
-  seMudou('vista', [G.view, world.overlay], () => {
-    bottom.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === G.view)); const c = bottom.querySelector('[data-camadas]'), nome = CAMADAS.find(x => x[0] === world.overlay)[1]; c.classList.toggle('on', world.overlay !== 'normal'); c.lastChild.textContent = world.overlay === 'normal' ? 'Camadas' : nome; c.parentNode.hidden = G.view !== 'site';
+  seMudou('vel', [speed, lastSpeed], () => { const b = top.querySelector('.play'); b.classList.toggle('parado', !speed); fill(b, icone(speed ? 'pausa' : 'toca', 17)); b.title = (speed ? 'Pausar' : 'Continuar') + ' (Espaço)'; b.setAttribute('aria-label', speed ? 'Pausar' : 'Continuar'); const v = top.querySelector('.vel'); v.textContent = VEL[speed || lastSpeed]; v.title = 'Mudar a velocidade (teclas 1 a 4)'; v.setAttribute('aria-label', `Velocidade ${VEL[speed || lastSpeed]}. Mudar`); });
+  const gr = G.panel && grupoDe(G.panel)?.id, av = TRILHO.map(q => [...q.p, ...q.mais].some(l => badge(l[0])));
+  seMudou('rail', [gr, av], () => { top.querySelector('[data-g2]').classList.toggle('on', gr === 'menu'); rail.querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', b.dataset.g2 === gr); b.querySelector('.dot')?.remove(); if (av[i]) b.appendChild(h('span.dot')); }); });
+  const tecnico = gr === 'infra' || world.overlay !== 'normal'; seMudou('vista', [G.view, world.overlay, tecnico], () => {
+    { const b = bottom.querySelector('[data-vista]'), s = G.view === 'site'; fill(b, icone(s ? 'mundo' : 'local', 17), s ? 'Ver globo' : 'Voltar ao local'); b.title = 'Tecla G'; } const c = bottom.querySelector('[data-camadas]'), nome = CAMADAS.find(x => x[0] === world.overlay)[1]; c.classList.toggle('on', world.overlay !== 'normal'); c.lastChild.textContent = world.overlay === 'normal' ? 'Camadas' : nome; c.parentNode.hidden = G.view !== 'site' || !tecnico;
     fill(camadasEl, CAMADAS.map(([k, n]) => h('button' + (k === world.overlay ? '.on' : ''), { type: 'button', onclick: () => { world.setOverlay(k); camadasEl.hidden = true; refreshHUD(); if (G.panel === 'construir') renderPanel(true); } }, n)));
   });
+  const sitio = S.sites.find(s => s.id === world.site), nv = sitio ? andares(sitio) : []; andaresEl.hidden = G.view !== 'site' || nv.length < 2;
+  seMudou('andares', [nv, world.nivel], () => fill(andaresEl, [['f', 'Prédio'], ...nv.map(f => [f, nomeNivel(f)])].map(([f, nome]) => h('button' + (world.nivel === f ? '.on' : ''), { type: 'button', onclick: () => G.nivel(f) }, nome))));
   const n = S.news[0]; seMudou('noticia', [n?.t], () => fill(bottom.querySelector('.ticker'), n ? h('span.novo', h('b', So.kindName(n.kind)), '  ' + n.t) : ''));
-  const m = MISSIONS[S.missions.cur], some = !m || opts.missionHidden || G.view !== 'site' || (!!G.panel && innerWidth < 1360) || !buildEl.hidden;
-  seMudou('missao', [m?.id, some], () => { missionEl.hidden = some; if (!some) fill(missionEl, h('small', `Próximo passo · ${S.missions.cur + 1} de ${MISSIONS.length}`), h('h4', { 'data-t': m.learn }, m.t), h('p', m.d), btn('Mostrar', () => go(m.go), { cls: 'sm pri' }), h('button.iconbtn.x', { type: 'button', 'aria-label': 'Ocultar missão', title: 'Ocultar', onclick: () => { opts.missionHidden = true; saveOpts(); refreshHUD(); } }, icone('fechar', 15))); });
+  const m = MISSIONS[S.missions.cur], some = !m || opts.missionHidden || G.view !== 'site' || !!G.panel || !buildEl.hidden;
+  seMudou('missao', [m?.id, some], () => { missionEl.hidden = some; if (!some) fill(missionEl, h('small', 'Próximo passo'), h('h4', { 'data-t': m.learn }, m.t), h('p', m.d), btn('Ir', () => G.missao(m), { cls: 'sm pri' }), h('button.iconbtn.x', { type: 'button', 'aria-label': 'Ocultar missão', title: 'Ocultar', onclick: () => { opts.missionHidden = true; saveOpts(); refreshHUD(); } }, icone('fechar', 15))); });
   // avisos: uma linha cada, clicáveis por inteiro
-  const al = []; if (S.decisions.length) al.push([S.decisions[0].t, 'painel']); if (S.strike) al.push(['Greve em andamento', 'pessoas', null, 1]);
+  const al = []; if (S.decisions.length) al.push([S.decisions[0].t, 'h.empresa']); if (S.strike) al.push(['Greve em andamento', 'pessoas', null, 1]);
   const tired = S.staff.filter(p => p.energy < 25 && !p.off).length; if (tired) al.push([tired === 1 ? 'Uma pessoa está exausta' : `${tired} pessoas exaustas`, 'pessoas', null, 1]);
   if (S.cash < 0) al.push([`Caixa negativo há ${S.bankrupt} dia(s)`, 'financas', 'Crédito', 1]);
   for (const st of S.sites) if (st.live.hot || st.live.over || st.live.seco) al.push([`${st.name}: ${st.live.hot ? 'desligada por calor' : st.live.over ? 'potência insuficiente' : 'falta água para as torres'}`, 'construir', st.live.seco && !st.live.hot ? 'Água' : null, 1, st.id]);
   if (S.tasks.some(t => t.wait)) al.push(['Uma tarefa espera sua decisão', 'trabalho']);
   const esconde = !inspEl.hidden || !buildEl.hidden || !al.length; alertsEl.hidden = esconde;
-  seMudou('avisos', al, () => fill(alertsEl, al.slice(0, 3).map(([tx, id, aba, ruim, lugar]) => h('button.alerta', { type: 'button', onclick: () => { if (lugar) world.show(lugar); go(id, aba); } }, h('span.dot' + (ruim ? '.b' : '')), tx, icone('seta', 15)))));
+  seMudou('avisos', al, () => fill(alertsEl, al.slice(0, 2).map(([tx, id, aba, ruim, lugar]) => h('button.alerta', { type: 'button', onclick: () => { if (lugar) world.show(lugar); go(id, aba); } }, h('span.dot' + (ruim ? '.b' : '')), tx, icone('seta', 15)))));
 }
 document.addEventListener('pointerdown', e => { if (camadasEl && !camadasEl.hidden && !camadasEl.parentNode.contains(e.target)) camadasEl.hidden = true; });
 const badge = id => ({ trabalho: S.tasks.some(t => t.wait) || (S.offers.length > 0 && !S.tasks.length), pessoas: !!S.strike, painel: S.decisions.length > 0, sociedade: Object.values(S.society).some(r => r.protests.length), hardware: S.stock.length > 0 || S.sites.some(s => s.servers.some(v => v.state === 'falha')) }[id]);
 
 // ---------- painéis
-function toggleGrupo(q) { if (G.panel && grupoDe(G.panel) === q) closePanel(); else go(q.p.find(id => badge(id)) || ultimo[q.id] || q.p[0]); }
+function toggleGrupo(q) { if (G.panel && grupoDe(G.panel) === q) closePanel(); else go('h.' + q.id); }
 /** Desloca a cena para o centro da área livre ao lado do painel */
 const centralizar = () => { const largo = panelEl.classList.contains('wide'); document.body.classList.toggle('com-painel', !!G.panel); document.body.classList.toggle('com-largo', !!G.panel && largo); world.deslocar(G.panel && innerWidth > 900 ? -(largo ? 712 : 452) / 2 : 0); };
-function go(id, tab) { const P = PANELS.find(p => p.id === id); if (!P) return; const novo = G.panel !== id; if (!G.panel) A.sfx('open'); G.panel = id; ultimo[grupoDe(id).id] = id; G.tab = tab && P.tabs.includes(tab) ? tab : P.tabs.includes(G.tab) && !tab ? G.tab : P.tabs[0]; if (id === 'construir' && G.view !== 'site') setView('site'); renderPanel(true, novo); centralizar(); refreshHUD(); }
+function go(id, tab) { const P = PANELS.find(p => p.id === id); if (!P) return; const novo = G.panel !== id; if (!G.panel) A.sfx('open'); G.panel = id; const troca = novo || (tab && tab !== G.tab); G.tab = tab && P.tabs.includes(tab) ? tab : P.hub ? '' : pagina(id)?.[1] || P.tabs[0]; if (id === 'construir' && G.view !== 'site') setView('site'); renderPanel(true, troca); centralizar(); refreshHUD(); }
 function closePanel() { if (!G.panel) return; G.panel = null; panelEl.classList.add('closed'); A.sfx('close'); world.setBuild(null); buildEl.hidden = true; centralizar(); refreshHUD(); }
 let lastRender = 0;
 function renderPanel(force, entra) {
   if (!G.panel || !S) return; const P = PANELS.find(p => p.id === G.panel), a = document.activeElement;
   if (!force && panelEl.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return; // não atrapalhar quem está digitando
   if (!force && (pressing || (panelEl.matches(':hover') && performance.now() - lastHover < 2500) || performance.now() - lastClick < 1200)) return;
-  const body = panelEl.querySelector('.pb'), sc = entra ? 0 : body?.scrollTop || 0, abertos = entra ? [] : [...panelEl.querySelectorAll('details')].map(d => d.open); let content;
-  try { content = P.render(G, G.tab); } catch (e) { console.error(e); content = h('div.card.bad', 'Erro ao desenhar este painel: ' + e.message); }
-  panelEl.className = 'panel' + (P.wide ? ' wide' : '') + (entra ? ' entra' : ''); const irmaos = grupoDe(P.id).p;
-  fill(panelEl, h('div.ph', h('nav', { 'aria-label': 'Seções' }, irmaos.map(id => h('button' + (id === P.id ? '.on' : ''), { type: 'button', 'aria-current': id === P.id ? 'page' : null, onclick: () => { if (id !== G.panel) { A.sfx('click'); go(id); } } }, NOME[id] || PANELS.find(x => x.id === id).n, badge(id) && id !== P.id ? h('span.dot') : null))), h('button.iconbtn', { type: 'button', 'aria-label': 'Fechar painel', title: 'Fechar (Esc)', onclick: closePanel }, icone('fechar', 18))), P.tabs.length > 1 ? h('div.tabs', { role: 'tablist' }, P.tabs.map(t => h('button' + (t === G.tab ? '.on' : ''), { type: 'button', role: 'tab', 'aria-selected': t === G.tab, onclick: () => { G.tab = t; A.sfx('click'); renderPanel(true, true); } }, t))) : null, h('div.pb', content));
-  panelEl.querySelectorAll('details').forEach((d, i) => { if (abertos[i]) d.open = true; }); // a atualização periódica não fecha o que você abriu
+  const body = panelEl.querySelector('.pb'), sc = entra ? 0 : body?.scrollTop || 0, abertos = entra ? [] : [...panelEl.querySelectorAll('details:not([data-k])')].map(d => d.open); let content;
+  try { content = P.render(G, G.tab); if (!P.hub) content = enxugar(content, G.panel + '/' + G.tab, G); } catch (e) { console.error(e); content = h('div.card.bad', 'Erro ao desenhar este painel: ' + e.message); }
+  panelEl.className = 'panel' + (P.wide ? ' wide' : '') + (entra ? ' entra' : ''); const q = grupoDe(P.id), pg = P.hub ? null : pagina(P.id, G.tab), at = pg?.[4];
+  fill(panelEl, h('div.ph', P.hub ? null : h('button.iconbtn.volta', { type: 'button', 'aria-label': 'Voltar para ' + q.n, title: 'Voltar para ' + q.n, onclick: () => { A.sfx('click'); go('h.' + q.id); } }, icone('volta', 20)), h('h2', P.hub ? q.n : pg[2]), at ? btn(at[0], () => go(at[1], at[2]), { cls: 'sm pri' }) : null, h('button.iconbtn', { type: 'button', 'aria-label': 'Fechar painel', title: 'Fechar (Esc)', onclick: closePanel }, icone('fechar', 18))), h('div.pb', content));
+  panelEl.querySelectorAll('details:not([data-k])').forEach((d, i) => { if (abertos[i]) d.open = true; }); // a atualização periódica não fecha o que você abriu
   panelEl.querySelector('.pb').scrollTop = sc; lastRender = performance.now();
 }
 let lastHover = 0, lastClick = 0, pressing = false; document.addEventListener('pointermove', e => { if (panelEl?.contains(e.target)) lastHover = performance.now(); });
 document.addEventListener('pointerdown', e => { if (panelEl?.contains(e.target)) { pressing = true; lastClick = performance.now(); } }, true); document.addEventListener('pointerup', () => { pressing = false; }, true);
 G.rerender = () => { renderPanel(true); refreshHUD(); };
-G.go = go; G.setView = setView;
+G.nivel = f => { inspect(null); buildEl.hidden = true; G._move = null; world.setNivel(f); A.sfx('click'); G.rerender(); }; G.go = go; G.setView = setView; G.missao = m => go(...(MISSAO[m.id] || [m.go]));
 G.decisionCard = d => h('div.card.hl', h('h4', d.t, d.ate ? h('span.r', `${Math.max(1, Math.ceil((d.ate - S.hour) / 24))} dias`) : null), h('p', d.x), d.opts.map(([k, n, x]) => h('div.opcao', btn(n, () => { RES(So.decide(S, d.id, k)); G.rerender(); }, { cls: 'sm' }), x ? h('span.muted', x) : null)));
 G.startBuild = t => { world.setBuild(t); buildEl.hidden = false; fill(buildEl, h('b', MODULES[t].n), h('span.muted', `${usd(I.modPrice(S, t, S.sites.find(s => s.id === world.site).region))} · clique no piso`), btn('Girar', () => world.rotateBuild(), { cls: 'sm', title: 'R' }), btn('Concluir', () => { world.setBuild(null); buildEl.hidden = true; G.rerender(); }, { cls: 'sm' })); renderPanel(true); };
 G.menu = () => { speed = 0; S = null; showMenu(); };
@@ -134,9 +134,9 @@ function inspect(p) {
       sv.map(v => h('div.row', { style: { fontSize: '12.5px' } }, h('b', v.name), tag(v.state === 'falha' ? 'falha' : v.on ? `${pct(v.util)} uso` : 'desligado', v.state === 'falha' ? 'b' : ''), tag(`${num(v.temp, 0)} °C`, v.temp > 75 ? 'b' : ''), tag(v.role === 'inf' ? getModel(S, v.model)?.n || 'sem modelo' : v.role))),
       slot && sv.length < M.slots && S.stock.length ? h('div.row', btn(`Instalar ${S.stock[0].name} aqui`, () => { RES(I.install(S, S.stock[0].id, st.id, m.id)); world.rebuild(); inspect(p); }, { cls: 'sm pri' })) : null,
       h('div.row', { style: { marginTop: '6px' } }, btn('Mover', () => { const t = m.t; world.setBuild(t, m.id); G._move = m.id; buildEl.hidden = false; fill(buildEl, h('b', `Mover ${M.n}`), btn('Girar (R)', () => world.rotateBuild(), { cls: 'sm' }), btn('Cancelar', () => { world.setBuild(null); G._move = null; buildEl.hidden = true; }, { cls: 'sm' })); inspect(null); }, { cls: 'sm' }), btn('Remover', () => { RES(I.removeMod(S, st, m.id)); world.rebuild(); inspect(null); }, { cls: 'sm dng' }))]; }
-  if (p.kind === 'person') { const x = S.staff.find(q => q.id === p.id); if (!x) return; const t = S.tasks.find(q => q.id === x.task); body = [h('h4', x.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('div.row', tag(ROLES[x.role].n, 'v'), tag(x.dept)), h('p.muted', t ? `Trabalhando em: ${t.t}` : x.off ? 'De folga.' : x.energy < 35 ? 'Cansado(a), procurando descanso.' : 'Disponível.'), h('div.grid2', h('div', h('small.muted', 'Energia'), bar(x.energy / 100, x.energy < 30 ? 'b' : 'g')), h('div', h('small.muted', 'Satisfação'), bar(x.mood / 100))), h('div.row', Object.entries(x.sk).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => tag(`${SK[k]} ${Math.round(v)}`))), btn('Abrir em Pessoas', () => go('pessoas'), { cls: 'sm' })]; }
+  if (p.kind === 'person') { const x = S.staff.find(q => q.id === p.id); if (!x) return; const t = S.tasks.find(q => q.id === x.task); body = [h('h4', x.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('div.row', tag(ROLES[x.role].n, 'v'), tag(x.dept)), h('p.muted', t ? `Trabalhando em: ${t.t}` : x.off ? 'De folga.' : x.energy < 35 ? 'Cansado(a), procurando descanso.' : 'Disponível.'), h('div.grid2', h('div', h('small.muted', 'Energia'), bar(x.energy / 100, x.energy < 30 ? 'b' : 'g')), h('div', h('small.muted', 'Satisfação'), bar(x.mood / 100))), h('div.row', Object.entries(x.sk).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => tag(`${SK[k]} ${Math.round(v)}`))), btn('Abrir em Pessoas', () => go('pessoas', 'Equipe'), { cls: 'sm' })]; }
   if (p.kind === 'agent') { const a = S.agents.find(q => q.id === p.id); if (!a) return; const t = S.tasks.find(q => q.id === a.task); body = [h('h4', a.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('div.row', tag(AGENT_ROLES[a.role].n, 'v'), tag(getModel(S, a.ref)?.n || '—', 'i'), tag(a.st, a.st === 'trabalhando' ? 'g' : a.st === 'sem modelo' ? 'b' : '')), h('p.muted', t ? `Tarefa: ${t.t} · etapa ${['planejar', 'implementar', 'testar', 'revisar'][t.st]}` : 'Sem tarefa.'), h('p', `Acertos ${a.ok}/${a.ok + a.bad} · custo ${usd(a.cost, 2)} · ${a.ok ? usd(a.cost / a.ok, 3) + ' por acerto' : ''}`), btn('Configurar', () => { G.form.agSel = a.id; go('trabalho', 'Agentes'); }, { cls: 'sm' })]; }
-  if (p.kind === 'region') { G.form['w.r'] = p.id; go('mundo'); return; }
+  if (p.kind === 'region') { G.form['w.r'] = p.id; go('mundo', 'Regiões'); return; }
   if (p.kind === 'site') { setView('site'); world.show(p.id); return; }
   if (!body) return; fill(inspEl, ...body); inspEl.hidden = true; void inspEl.offsetWidth; inspEl.hidden = false; alertsEl.hidden = true; A.sfx('click');
 }
@@ -147,7 +147,7 @@ cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY, e.button
 cv.addEventListener('pointermove', e => { if (world.build) world.ghostAt(e); });
 cv.addEventListener('pointerup', e => {
   if (!down || !S) return; const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5; if (moved || down[2] !== 0) { down = null; return; } down = null;
-  if (world.build) { const g = world.ghostAt(e); if (!g) return; const st = S.sites.find(s => s.id === world.site); const r = G._move ? I.moveMod(S, st, G._move, g.x, g.y, g.r) : I.place(S, st, world.build.t, g.x, g.y, g.r); RES(r); if (r.ok) { world.rebuild(); if (G._move) { G._move = null; world.setBuild(null); buildEl.hidden = true; } else if (!e.shiftKey) { /* continua no modo construção para posicionar outro */ } } else A.sfx('error'); renderPanel(true); return; }
+  if (world.build) { const g = world.ghostAt(e); if (!g) return; const st = S.sites.find(s => s.id === world.site); const r = G._move ? I.moveMod(S, st, G._move, g.x, g.y, g.r, g.f) : I.place(S, st, world.build.t, g.x, g.y, g.r, g.f); RES(r); if (r.ok) { world.rebuild(); if (G._move) { G._move = null; world.setBuild(null); buildEl.hidden = true; } else if (!e.shiftKey) { /* continua no modo construção para posicionar outro */ } } else A.sfx('error'); renderPanel(true); return; }
   inspect(world.pick(e));
 });
 cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -158,7 +158,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'r' || e.key === 'R') world.rotateBuild();
   else if (e.key === 'g' || e.key === 'G') setView(G.view === 'site' ? 'globe' : 'site');
   else if (e.key === 'Escape') { if (world.build) { world.setBuild(null); G._move = null; buildEl.hidden = true; renderPanel(true); } else if (!inspEl.hidden) inspect(null); else closePanel(); }
-  else if (/^F[1-7]$/.test(e.key)) { e.preventDefault(); toggleGrupo(GRUPOS[+e.key.slice(1) - 1]); }
+  else if (/^F[1-5]$/.test(e.key)) { e.preventDefault(); toggleGrupo(TRILHO[+e.key.slice(1) - 1]); }
 });
 
 // ---------- eventos da simulação → som, mundo, avisos

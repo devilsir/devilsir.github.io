@@ -24,9 +24,11 @@ Para acelerar, rode as partes `1/3`, `2/3` e `3/3` em terminais separados (`node
 
 ## O que há no jogo
 
+A navegação tem cinco destinos na lateral (Trabalho, IA, Servidores, Mundo e Empresa) e um menu no topo para salvar, ajustar e aprender. Cada destino abre uma lista curta; o que é menos usado fica em "Mais opções". O mapa está em `src/ui/nav.js`.
+
 | Tela | O que você faz |
 |---|---|
-| Instalação 3D | Escritório ou datacenter vivo, com rua, comércio e vegetação de cada região: pessoas andam, sentam, descansam e se reúnem; agentes holográficos mudam de estado conforme a tarefa; racks esquentam, ventoinhas giram conforme a carga de refrigeração, água circula pelos CDUs, pacotes trafegam pela rede, torres soltam vapor e protestos aparecem do lado de fora. Todos desviam de móveis, mesas e canteiros. Chuva, tempestade, enchente, neve, areia e fumaça mudam a cena. Camadas de calor, energia, rede e água. |
+| Instalação 3D | Escritório ou datacenter vivo, com arquitetura, marcos, rua e vegetação próprios de cada uma das nove regiões: pessoas andam, sentam, descansam e se reúnem; agentes holográficos mudam de estado conforme a tarefa; racks esquentam, ventoinhas giram conforme a carga de refrigeração, água circula pelos CDUs, pacotes trafegam pela rede, torres soltam vapor e protestos aparecem do lado de fora. Todos desviam de móveis, mesas e canteiros. As telas só acendem com alguém trabalhando nelas. Chuva, tempestade, enchente, neve, areia e fumaça mudam a cena. Camadas de calor, energia, rede e água. |
 | Globo | Regiões, instalações, nível dos mananciais, rotas de suprimento, navios e quatro passagens estratégicas (Ormuz, Suez, Panamá e Malaca). Quando uma aperta, o tráfego cai ou desvia. O El Niño ou a La Niña aparece no Pacífico, e os fenômenos em curso, sobre cada região. |
 | Mundo | Quatro portes de datacenter, da borda à hiperescala; exposição geopolítica, proteções e acontecimentos em curso. Aba Clima: El Niño e La Niña com projeção de seis meses, efeito em cada região e riscos da estação. |
 | Empresa | Indicadores, reputação, missões tutoriais e diário. |
@@ -34,7 +36,7 @@ Para acelerar, rode as partes `1/3`, `2/3` e `3/3` em terminais separados (`node
 | Modelos | Mercado com modelos reais (datas, licenças e parâmetros com fonte) e atributos simulados; contratos de API por nível; planos de aplicativo; calculadora de custo. |
 | Pessoas | Contratação com currículos, departamentos, formação, promoção, satisfação, cansaço e greves. |
 | Hardware | Peças, kits, montagem com regras físicas, servidores, nuvem e o simulador "Cabe?" (memória, quantização, contexto e lote). |
-| Construir | Editor de instalações com módulos de escritório, laboratório, computação (do rack ao salão modular), energia, refrigeração e segurança; contratos de energia; PUE e emissões. Aba Água: manancial da região, racionamento, outorga, fontes, reservatório e WUE. |
+| Construir | Editor de instalações com módulos de escritório, laboratório, computação (do rack ao salão modular), energia, refrigeração e segurança; contratos de energia; PUE e emissões. Ampliar: andares, subsolo e pátio externo, cada um com regras próprias. Água: manancial da região, racionamento, outorga, fontes, reservatório e WUE. |
 | Laboratório | Dados (licenças, duplicatas, dados pessoais), arquitetura visual, treinamento com curvas de perda, checkpoints, falhas e overfitting, pós-treino, avaliação com contaminação e publicação. |
 | Produtos | Assistentes, tutores, copilotos, voz, visão, mídia, agentes, API própria e aluguel de GPUs, com planos, cotas, filas, latência, viralização e incidentes. |
 | Mercado, Pesquisa, Finanças | Concorrentes, contratos com SLA, modas; árvore de 37 tecnologias; resultado mensal, gráficos, crédito e investidores. |
@@ -45,7 +47,7 @@ Modalidades: campanha histórica (a partir de dezembro de 2022), modo livre, san
 
 Gráficos: quatro níveis em Ajustes. Baixa e Média usam sombra calculada uma vez por mudança na instalação; Alta e Ultra ligam sombras dinâmicas, reflexo do piso e oclusão ambiente. O jogo reduz o nível sozinho se o FPS cair. O ajuste fino fica em `QUALITY`, em `src/render/world.js`.
 
-Teclado: Espaço pausa, 1 a 4 mudam a velocidade, G alterna o globo, R gira o módulo, Esc fecha e F1 a F7 abrem as seções.
+Teclado: Espaço pausa, 1 a 4 mudam a velocidade, G alterna o globo, R gira o módulo, Esc fecha e F1 a F5 abrem as seções.
 
 ## Estrutura
 
@@ -53,7 +55,7 @@ Teclado: Espaço pausa, 1 a 4 mudam a velocidade, G alterna o globo, R gira o m�
 index.html, server.mjs
 src/data/     catálogos expansíveis: modelos, hardware, regiões, linha do tempo, pessoas, mercado, pesquisa
 src/sim/      simulação pura, sem DOM: núcleo, computação, infraestrutura, trabalho, laboratório, mercado, sociedade, clima, finanças, jogo, saves
-src/render/   Three.js, tudo procedural: world (cena e animação), models3d (módulos), pessoas (NPCs e agentes), cenario (paredes, rua, regiões, mapa de luz), flora (árvores, cercas e capim com vento), lote (geometria em lote), texturas e materiais (PBR), pos (brilho, oclusão, reflexo), paisagem (manancial, captação, entorno e clima), nav (grade de obstáculos e rotas das pessoas), globe
+src/render/   Three.js, tudo procedural: world (cena e animação), models3d (módulos), pessoas (NPCs e agentes), cenario (paredes, rua, regiões, mapa de luz), predios (arquitetura e marcos por região), blocos (andares, subsolo e pátio da empresa), flora (árvores, cercas e capim com vento), lote (geometria em lote), texturas e materiais (PBR), pos (brilho, oclusão, reflexo), paisagem (manancial, captação, entorno e clima), nav (grade de obstáculos e rotas das pessoas), globe
 src/ui/       painéis, componentes, gráficos, glossário, estilos
 src/audio.js  sons sintetizados com Web Audio (nada externo)
 vendor/three/ Three.js r188 (MIT), somente os arquivos usados

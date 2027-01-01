@@ -23,7 +23,7 @@ export const painel = {
     if (tab === 'Metas') {
       const goal = GOALS[S.goal], m = MISSIONS[S.missions.cur];
       return h('div', h('h3', 'Objetivo da partida'), h('div.card.hl', h('h4', goal.n, h('span.r', pct(Math.min(1, goal.get(S))))), h('p', goal.d), bar(goal.get(S))),
-        h('h3', 'Missões (tutorial interativo)'), MISSIONS.map((q, i) => h('div.card' + (i === S.missions.cur ? '.hl' : ''), { style: { opacity: i > S.missions.cur ? .55 : 1 } }, h('h4', S.missions.done.includes(q.id) ? '✓ ' : i === S.missions.cur ? '▶ ' : '', q.t, q.prize ? h('span.r.muted', '+' + usd(q.prize)) : null), i <= S.missions.cur ? [h('p', q.d), h('div.edu', h('b', 'Conceito: '), q.learn), i === S.missions.cur ? btn('Ir para a tela', () => G.go(q.go), { cls: 'sm' }) : null] : null)));
+        h('h3', 'Missões'), MISSIONS.map((q, i) => i > S.missions.cur + 1 ? null : h('div.card' + (i === S.missions.cur ? '.hl' : ''), { style: { opacity: i > S.missions.cur ? .55 : 1 } }, h('h4', S.missions.done.includes(q.id) ? '✓ ' : i === S.missions.cur ? '▶ ' : '', q.t, q.prize ? h('span.r.muted', '+' + usd(q.prize)) : null), i <= S.missions.cur ? [h('p', q.d), h('div.edu', h('b', 'Conceito: '), q.learn), i === S.missions.cur ? btn('Ir para a tela', () => G.missao(q), { cls: 'sm' }) : null] : null)));
     }
     if (tab === 'Diário') return h('div', h('h3', 'Registro de acontecimentos'), S.log.slice(0, 120).map(l => h('div.row', { style: { padding: '3px 0', borderBottom: '1px solid var(--line)', fontSize: '12.5px' } }, h('span.muted', { style: { width: '78px' } }, dateStr(S.start + l.h * 36e5)), tag(l.k, l.k === 'bom' ? 'g' : l.k === 'ruim' ? 'b' : l.k === 'alerta' ? 'w' : 'i'), h('span', { style: { flex: 1 } }, l.x), l.l ? btn('ver', () => G.go(l.l), { cls: 'sm' }) : null)));
     const hist = S.hist.slice(-240), dates = x => dateStr(S.start + x * 864e5);
@@ -105,10 +105,10 @@ export const trabalho = {
     if (tab === 'Agentes') return agents(G);
     if (tab === 'Fluxo') return flow(G);
     const sum1 = S.stat.jobsOk + S.stat.jobsBad;
-    return h('div', h('div.grid3', stat('Entregues corretas', S.stat.jobsOk), stat('Com falhas', S.stat.jobsBad), stat('Custo médio por tarefa', usd((S.stat.taskCost || 0) / Math.max(1, sum1)), 'tokens + horas humanas')),
-      h('h3', 'Propostas de clientes'), S.offers.length ? S.offers.map(o => h('div.card', h('h4', o.t, h('span.r', usd(o.pay))), h('div.row', tag(`dificuldade ${o.dif}`, o.dif > 60 ? 'w' : ''), tag(`prazo ${o.days} dias`), tag(SK[o.k] || 'Educação'), o.priv ? tag('dados sensíveis', 'b') : null, o.soc ? tag('impacto social', 'g') : null, h('span.muted', `${num(sum(o.u))} h de esforço`)), h('div.row', { style: { marginTop: '6px' } }, btn('Aceitar', () => { RES(W.acceptOffer(S, o.id)); G.rerender(); }, { cls: 'pri sm' })))) : h('div.empty', 'Nenhuma proposta agora. A área comercial e a confiança pública atraem clientes.'),
+    return h('div', h('h3', 'Propostas de clientes'), S.offers.length ? S.offers.map(o => h('div.card', h('h4', o.t, h('span.r', usd(o.pay))), h('div.row', tag(`dificuldade ${o.dif}`, o.dif > 60 ? 'w' : ''), tag(`prazo ${o.days} dias`), tag(SK[o.k] || 'Educação'), o.priv ? tag('dados sensíveis', 'b') : null, o.soc ? tag('impacto social', 'g') : null, h('span.muted', `${num(sum(o.u))} h de esforço`)), h('div.row', { style: { marginTop: '6px' } }, btn('Aceitar', () => { RES(W.acceptOffer(S, o.id)); G.rerender(); }, { cls: 'pri sm' })))) : h('div.empty', 'Nenhuma proposta agora. A área comercial e a confiança pública atraem clientes.'),
       h('label.ck', h('input', { type: 'checkbox', checked: S.flow.auto, onchange: e => { S.flow.auto = e.target.checked; } }), 'Aceitar automaticamente quando houver equipe livre'),
-      h('h3', 'Em andamento'), S.tasks.length ? S.tasks.map(t => taskCard(G, t)) : h('div.empty', 'Nada em andamento.'));
+      h('h3', 'Em andamento'), S.tasks.length ? S.tasks.map(t => taskCard(G, t)) : h('div.empty', 'Nada em andamento.'),
+      sum1 ? [h('h3', 'Histórico'), h('div.grid3', stat('Entregues corretas', S.stat.jobsOk), stat('Com falhas', S.stat.jobsBad), stat('Custo médio por tarefa', usd((S.stat.taskCost || 0) / sum1), 'tokens + horas humanas'))] : null);
   },
 };
 export function taskCard(G, t) {

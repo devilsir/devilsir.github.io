@@ -10,7 +10,9 @@ const vazia = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([
 export const U = {
   tAlb: { value: null }, tNor: { value: null }, tLuz: { value: vazia(128, 128, 128, 255) }, uLuz: { value: new THREE.Vector4(0, 0, 1, 1) },
   tMapa: { value: vazia(0, 0, 0, 0) }, uPiso: { value: new THREE.Vector4(0, 0, 1, 1) }, uGrade: { value: 0 },
-  tRef: { value: vazia(0, 0, 0, 255) }, uRefM: { value: new THREE.Matrix4() }, uRef: { value: 0 }, uTempo: { value: 0 }, tTelas: { value: null }, tFolha: { value: null }, uUso: { value: .3 },
+  tRef: { value: vazia(0, 0, 0, 255) }, uRefM: { value: new THREE.Matrix4() }, uRef: { value: 0 }, uTempo: { value: 0 }, tTelas: { value: null }, tFolha: { value: null },
+  // um texel por posto de trabalho: r = brilho da tela, g = tempo de uso acumulado (a rolagem para quando a pessoa sai)
+  tPosto: { value: (() => { const t = new THREE.DataTexture(new Float32Array(1024 * 4), 1024, 1, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; })() },
   // estado do lugar: seca (0..1), chão molhado, apagão interno e apagão da rua
   uSeca: { value: 0 }, uMolhado: { value: 0 }, uApagao: { value: 0 }, uRuaOff: { value: 0 },
   // tempo: rajadas nas copas, neve acumulada e pó de areia nas superfícies de fora
@@ -163,12 +165,13 @@ export function recursos(tam, aniso) {
     vd: estender(base({ transparent: true, opacity: .13, depthWrite: false }), { VIDRO: '' }),
     leds: estender(base(), { LEDS: '' }),
     tl: new THREE.ShaderMaterial({ // telas: conteúdo em camadas, rolagem no código e no terminal
-      uniforms: { tTelas: U.tTelas, uTempo: U.uTempo, uUso: U.uUso, uApagao: U.uApagao }, defines: {},
-      vertexShader: 'attribute vec4 aSurf; varying vec2 vU; varying float vT; varying float vF; varying vec3 vN2, vV2; void main(){ vU = uv; vT = aSurf.z; vF = aSurf.w; vec4 mv = modelViewMatrix * vec4(position, 1.); vN2 = normalMatrix * normal; vV2 = -mv.xyz; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: `precision highp sampler2DArray; uniform sampler2DArray tTelas; uniform float uTempo, uUso, uApagao; varying vec2 vU; varying float vT, vF; varying vec3 vN2, vV2;
-        void main(){ float c = floor(vT + .5); vec2 u = vU; float rola = c < 1.5 ? 1. : 0.; u.y -= rola * floor(uTempo * uUso * (2. + vF * 3.) + vF * 20.) / 20.;
+      uniforms: { tTelas: U.tTelas, tPosto: U.tPosto, uApagao: U.uApagao }, defines: {},
+      vertexShader: 'precision highp sampler2D; uniform sampler2D tPosto; attribute vec4 aSurf; varying vec2 vU; varying float vT; varying float vF; varying vec2 vP; varying vec3 vN2, vV2; void main(){ vU = uv; vP = texelFetch(tPosto, ivec2(int(aSurf.x + .5), 0), 0).rg; vT = aSurf.z; vF = aSurf.w; vec4 mv = modelViewMatrix * vec4(position, 1.); vN2 = normalMatrix * normal; vV2 = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `precision highp sampler2DArray; uniform sampler2DArray tTelas; uniform float uApagao; varying vec2 vU, vP; varying float vT, vF; varying vec3 vN2, vV2;
+        void main(){ float c = floor(vT + .5); vec2 u = vU; float rola = c < 1.5 ? 1. : 0.; u.y -= rola * floor(vP.y * (2. + vF * 3.) + vF * 20.) / 20.;
           vec3 k = texture(tTelas, vec3(u, c)).rgb; float nv = max(0., dot(normalize(vN2), normalize(vV2))), borda = smoothstep(0., .02, min(min(vU.x, 1. - vU.x), min(vU.y, 1. - vU.y)));
-          gl_FragColor = vec4(k * (.4 + .95 * uUso) * (1. - .97 * uApagao) * (.55 + .45 * nv) * borda + vec3(.05, .07, .1) * pow(clamp(1. - nv, 0., 1.), 3.), 1.);
+          vec2 pt = (vU - vec2(.955, .07)) * vec2(1.7, 1.); float led = (1. - smoothstep(.008, .018, length(pt))) * (1. - vP.x) * (1. - uApagao);
+          gl_FragColor = vec4(vec3(.9, .42, .08) * led + k * 1.35 * vP.x * (1. - .97 * uApagao) * (.55 + .45 * nv) * borda + vec3(.05, .07, .1) * pow(clamp(1. - nv, 0., 1.), 3.), 1.);
           #include <colorspace_fragment>
         }` }),
     mancha: mancha(1), manchaDura: mancha(.6),

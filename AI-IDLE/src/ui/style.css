@@ -178,3 +178,19 @@ div.edu { color: var(--dim); font-size: 13.500px; margin: 8px 0; } .edu b { colo
 }
 
 .opcao { display: flex; align-items: center; gap: 12px; margin-top: 8px; } .opcao .btn { flex: none; white-space: normal; text-align: left; max-width: 58%; }
+
+/* ---------- listas de navegação e seções recolhidas */
+.ph h2 { flex: 1; min-width: 0; margin: 0; font: 650 20px/1.3 var(--disp); letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ph { gap: 10px; padding-bottom: 10px; } .ph .volta { margin: 0 -2px 0 -10px; }
+.linhas { display: grid; gap: 2px; margin: 0 -12px; } .hub > .card { margin-bottom: 14px; }
+.linha { display: flex; align-items: center; gap: 12px; width: 100%; padding: 15px 12px; border: 0; border-radius: 13px; background: none; text-align: left; color: var(--ink); transition: background .15s; } .linha:hover, .linha:focus-visible { background: var(--card2); }
+.linha .nome { flex: none; font: 600 16px var(--disp); } .linha .dot { margin-left: 8px; vertical-align: 2px; } .linha small { flex: 1; min-width: 0; text-align: right; color: var(--dim); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .linha svg { flex: none; color: var(--faint); }
+.hub > details.mais { margin-top: 12px; } .hub .corpo .linha { padding: 10px 12px; } .hub .corpo .nome { font-size: 14.5px; font-weight: 500; }
+details.sec { border-top: 1px solid var(--line); } details.sec > summary { display: flex; align-items: center; justify-content: space-between; padding: 13px 2px; font: 600 15px var(--disp); color: var(--ink); } details.sec > summary::after { content: ''; width: 7px; height: 7px; margin-right: 6px; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(45deg); transition: transform .2s; } details.sec[open] > summary::after { transform: rotate(-135deg); } details.sec > summary:hover { color: var(--acc); } details.sec > .corpo { padding-bottom: 14px; }
+.pb > div > details.sec { margin-top: 0; } .pb > div > details.sec:first-of-type { margin-top: 20px; } details.sec + h3 { margin-top: 20px; }
+.kpi b.mes { font-weight: 500; font-size: 13px; color: var(--dim); } .kpi b.mes.up { color: var(--good); } .kpi b.mes.dn { color: var(--bad); } .spd.vel { min-width: 42px; color: var(--ink); }
+@media (max-width: 900px) { .top > .iconbtn { display: grid; margin-left: 0; } .clock .spd:nth-last-child(-n+2) { display: grid; } .kpi b.mes { display: none; } }
+.com-painel .ticker { display: none; } .com-painel .bottom { justify-content: flex-end; }
+.pb > div > details.edu { margin-top: 20px; }
+@media (max-width: 480px) { .clock .date { padding: 0 4px 0 6px; font-size: 12px; } .spd { min-width: 30px; padding: 0 4px; } .spd.vel { min-width: 32px; } .kpi b { font-size: 13.5px; } .kpi:nth-child(n+2) { display: none; } .top { gap: 4px; padding-left: 10px; } }
+.andares { position: absolute; right: 14px; bottom: 64px; display: grid; gap: 2px; padding: 4px; background: var(--surf); border-radius: 14px; transition: right .38s var(--sai); } .andares[hidden] { display: none; } .andares button { border: 0; background: transparent; padding: 7px 12px; border-radius: 10px; color: var(--dim); font-weight: 600; font-size: 13px; text-align: left; } .andares button:hover { color: var(--ink); } .andares button.on { background: var(--card2); color: var(--ink); } .com-painel .andares { right: 464px; } .com-largo .andares { right: 724px; }
+@media (max-width: 900px) { .andares { bottom: 122px; right: 10px; } .com-painel .andares, .com-largo .andares { display: none; } }
