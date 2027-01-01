@@ -15,6 +15,7 @@ import { readyCount } from './sim/deliveries.js';
 import { dayLight, weatherAt, formatLocalHour } from './sim/daylight.js';
 import { addNotification } from './sim/notifications.js';
 import { createNotifications } from './ui/notifications.js';
+import {createHudReadouts} from './ui/hud-metrics.js';
 import { createTVNews } from './ui/tv-news.js';
 import * as So from './sim/society.js';
 import { MISSIONS, ACH } from './sim/missions.js';
@@ -54,13 +55,14 @@ const world = createWorld(document.getElementById('stage'), () => S || DEMO, { .
 G.world = world; G.openNotifications = () => notificationsUI?.open();
 
 // ---------- HUD
-let tvNews, notificationsUI, top, rail, panelEl, bottom, missionEl, inspEl, andaresEl, alertsEl, buildEl, overEl, camadasEl, kp = {}, assin = {};
+let hudReadouts,tvNews, notificationsUI, top, rail, panelEl, bottom, missionEl, inspEl, andaresEl, alertsEl, buildEl, overEl, camadasEl, kp = {}, assin = {};
 const VEL = ['Pausar', '1×', '4×', '16×', '48×'], CAMADAS = [['normal', 'Nenhuma'], ['calor', 'Calor'], ['energia', 'Energia'], ['rede', 'Rede'], ['agua', 'Água']];
 /** Redesenha um trecho só quando a assinatura muda, para não derrubar cliques e animações */
 const seMudou = (k, v, f) => { const s = JSON.stringify(v); if (assin[k] !== s) { assin[k] = s; f(); } };
 function buildHUD() {
   app.innerHTML = ''; kp = {}; assin = {}; marca(S.company.color);
-  const ind = (k, n, ir, dica) => { const b = h('b', '—'); kp[k] = b; return h('button.kpi', { type: 'button', onclick: () => go(...ir), 'data-t': dica }, h('small', n), b); };
+  hudReadouts=createHudReadouts();
+  const ind = (k,n,ir,dica)=>{const b=h('b','—');kp[k]=b;const line=k==='usuarios'?hudReadouts.userLine:k==='tarefas'?hudReadouts.taskLine:null;const el=h('button.kpi'+(line?'.kpi-metric.kpi-'+k:''),{type:'button',onclick:()=>go(...ir),'data-t':dica},h('small',n),b,line);if(k==='usuarios')hudReadouts.bindUsers(el);if(k==='tarefas')hudReadouts.bindTasks(el);return el;};
   tvNews = createTVNews(G,()=>go('noticias','Manchetes'));
   G.replayNews = n => { notificationsUI?.close(); closePanel(); inspect(null); tvNews.replay(n); };
   notificationsUI = createNotifications(G, n => { if (n.site) { world.show(n.site); if(n.link==='construir')G.form.site=n.site; else G.form['mail.site'] = n.site; } go(n.link, n.tab); }, () => { if (G.panel) closePanel(); });
@@ -78,10 +80,10 @@ function buildHUD() {
   missionEl = h('aside.mission', { hidden: true, 'aria-live': 'polite' }); alertsEl = h('div.alerts'); inspEl = h('aside.insp', { hidden: true }); buildEl = h('div.buildbar', { hidden: true }); overEl = h('div'); andaresEl = h('div.andares', { hidden: true, role: 'group', 'aria-label': 'Andares' });
   app.append(top, rail, panelEl, notificationsUI.drawer, bottom, andaresEl, missionEl, alertsEl, inspEl, buildEl, tvNews.panel, overEl); refreshHUD();
 }
-function indicador(k, txt, cls = '') { const b = kp[k]; if (b.textContent === txt && b.dataset.c === cls) return; const era = b.textContent; b.textContent = txt; b.dataset.c = cls; b.className = (k === 'mes' ? 'mes ' : '') + cls; if (era !== '—' && k !== 'caixa') { void b.offsetWidth; b.classList.add('pulso'); } }
+function indicador(k, txt, cls = '') { const b = kp[k]; if (b.textContent === txt && b.dataset.c === cls) return; const era = b.textContent; b.textContent = txt; b.dataset.c = cls; b.className = (k === 'mes' ? 'mes ' : '') + cls; if (era !== '—' && !['caixa','usuarios','tarefas'].includes(k)) { void b.offsetWidth; b.classList.add('pulso'); } }
 function refreshHUD() {
   if (!S || !top) return; updateMissions(S); notificationsUI?.update(); if (G.panel) refreshReadouts(panelEl); if (!inspEl.hidden) refreshReadouts(inspEl); const M = S.months[S.months.length - 1], prof = M ? M.rev - M.exp : 0;
-  indicador('caixa', usd(S.cash) + (sandboxUnlimited(S) ? ' ∞' : ''), S.cash < 0 ? 'dn' : ''); indicador('mes', M ? (prof > 0 ? '+' : '') + usd(prof) + '/mês' : '', prof > 0 ? 'up' : prof < 0 ? 'dn' : ''); indicador('usuarios', short(Mk.currentUsers(S))); indicador('fama',num(Mk.fame(S).score,0)+'/100'); indicador('tarefas',short(S.stat.jobsOk||0));
+  indicador('caixa', usd(S.cash) + (sandboxUnlimited(S) ? ' ∞' : ''), S.cash < 0 ? 'dn' : ''); indicador('mes', M ? (prof > 0 ? '+' : '') + usd(prof) + '/mês' : '', prof > 0 ? 'up' : prof < 0 ? 'dn' : ''); indicador('usuarios', short(Mk.currentUsers(S))); indicador('fama',num(Mk.fame(S).score,0)+'/100'); indicador('tarefas',short(S.stat.jobsOk||0)); hudReadouts.update(S,Mk.currentUsers(S),S.stat.jobsOk||0);
   seMudou('data', [now(S)], () => fill(top.querySelector('.date'), dateStr(now(S)), h('small', String(S.hour % 24).padStart(2, '0') + 'h')));
   seMudou('vel', [speed, lastSpeed], () => { const b = top.querySelector('.play'); b.classList.toggle('parado', !speed); fill(b, icone(speed ? 'pausa' : 'toca', 17)); b.title = (speed ? 'Pausar' : 'Continuar') + ' (Espaço)'; b.setAttribute('aria-label', speed ? 'Pausar' : 'Continuar'); const v = top.querySelector('.vel'); v.textContent = VEL[speed || lastSpeed]; v.title = 'Mudar a velocidade (teclas 1 a 4)'; v.setAttribute('aria-label', `Velocidade ${VEL[speed || lastSpeed]}. Mudar`); });
   const gr = G.panel && grupoDe(G.panel)?.id, av = TRILHO.map(q => [...q.p, ...q.mais].some(l => badge(l[0])));

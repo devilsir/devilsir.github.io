@@ -1,4 +1,5 @@
 // Produtos, usuários, filas de inferência, contratos corporativos, API própria, aluguel de GPUs e concorrentes.
+import {recordUserFlow,registeredUsers,evolveUserPlans} from './hud-metrics.js';
 import { PRODUCTS, RIVALS, CLIENTS } from '../data/market.js';
 import { REGIONS } from '../data/regions.js';
 import { MODEL, VENDORS, LIC } from '../data/models.js';
@@ -45,11 +46,13 @@ export function createProduct(S, kind, ref, name) {
 }
 export function onTaskDone({ S, t }) {
   if (t.kind !== 'product') return; const p = S.products.find(x => x.id === t.ref); if (!p) return;
-  p.state = 'ativo'; p.launched = S.hour; p.qual = t.bugs ? .85 : 1; p.users.free = Math.round(150 + S.rep.trust * 8 + S.stat.users * .03);
+  const initial = Math.round(150 + S.rep.trust * 8 + S.stat.users * .03);
+  if(!['api','gpu'].includes(PRODUCTS[p.kind]?.kind))recordUserFlow(S,initial,0);
+  p.state = 'ativo'; p.launched = S.hour; p.qual = t.bugs ? .85 : 1; p.users.free = initial;
   note(S, 'bom', `${p.n} foi lançado${t.bugs ? ' com defeitos conhecidos' : ''}!`, 'produtos'); emit('launch', p); emit('sfx', 'launch');
 }
 export function setProduct(S, id, o) { const p = S.products.find(x => x.id === id); if (!p) return no('Produto inexistente.'); if (o.ref !== undefined && o.ref) { const m = getModel(S, o.ref); if (!m) return no('Modelo inválido.');const retired=marketRefError(S,o.ref,{local:true});if(retired)return no(retired); const P = PRODUCTS[p.kind]; if (!acceptsProductModel(P,m)) return no('Modelo sem a modalidade ou finalidade exigida.'); } if (o.support !== undefined && !Object.hasOwn(SUPPORT_LEVELS, o.support)) return no('Nível de suporte inválido.'); if (o.rag && !has(S, 'rag')) return no('Pesquise RAG.'); Object.assign(p, o); return yes('Produto atualizado.'); }
-export function closeProduct(S, id) { const p = S.products.find(x => x.id === id); if (!p) return no('Produto inexistente.'); const u = totalUsers(p); S.products = S.products.filter(x => x !== p); if (u > 500) { S.rep.trust = clamp(S.rep.trust - 2, 0, 100); } return yes('Produto descontinuado.'); }
+export function closeProduct(S, id) { const p = S.products.find(x => x.id === id); if (!p) return no('Produto inexistente.'); const u = totalUsers(p); recordUserFlow(S,0,registeredUsers(p)); S.products = S.products.filter(x => x !== p); if (u > 500) { S.rep.trust = clamp(S.rep.trust - 2, 0, 100); } return yes('Produto descontinuado.'); }
 export const totalUsers = p => p.users.free + p.users.basic + p.users.pro;
 export function fame(S){
   const u=currentUsers(S),jobs=(S.stat.jobsOk||0)+(S.stat.jobsBad||0),pub=S.models.filter(m=>m.published),dl=sum(pub,m=>m.dl||0),campaign=sum(S.products,p=>p.mk||0);
@@ -94,9 +97,8 @@ export function dailyProducts(S) {
     const sat = clamp(52 + (q - rq) * 1.5 + (P.ref * inflation(S) / Math.max(1, price) - 1) * 10 - latPen * 22 - down * 70 + Math.min(14, sup * 40 / Math.max(1, cur / 1000)) * p.support - (p.inc ? 15 : 0), 0, 100); p.sat += (sat - p.sat) * .15;
     const churn = clamp(.004 + (70 - p.sat) / 1600 + down * .1 + (gap < 0 ? -gap / Math.max(cur, 1) * .04 : 0), .001, .25); p.churn = churn;
     const conv = clamp(.006 + (p.sat - 50) / 4000, .001, .02) * (p.plans.basic.on ? 1 : .4), up = clamp(.003 + (p.sat - 55) / 6000, 0, .012);
-    const U = p.users, nf = U.free * conv, nb = U.basic * up; U.free = Math.max(0, U.free + add * (p.plans.free.on ? .8 : 0) - nf - U.free * churn * 1.3); U.basic = Math.max(0, U.basic + nf * (p.plans.basic.on ? 1 : 0) + add * (p.plans.free.on ? .15 : .7) - nb - U.basic * churn); U.pro = Math.max(0, U.pro + nb * (p.plans.pro.on ? 1 : 0) + add * .05 - U.pro * churn * .8);
-    if (!p.plans.free.on) U.free *= .7; if (!p.plans.basic.on) { U.pro += U.basic * .2; U.basic *= .6; } if (!p.plans.pro.on) { U.basic += U.pro * .5; U.pro *= .5; }
-    for (const k in U) U[k] = Math.round(U[k]);
+    const flow=evolveUserPlans(p.users,p.plans,add,churn,conv,up);recordUserFlow(S,flow.gained,flow.lost);
+    const U=p.users;Object.assign(U,flow.next);
     const rev = (U.basic * p.plans.basic.price + U.pro * p.plans.pro.price) / 30; post(S, 'assinaturas', rev); p.rev += rev; post(S, 'suporte', -supportMonthlyCost(p) / 30);
     if (p.viral) p.viral = Math.max(0, p.viral - .06);
     if (p._h > 10 && totalUsers(p) > 500) { note(S, 'alerta', `${p.n}: fila longa, ${Math.round((1 - p.served) * 100)}% dos pedidos sem resposta.`, 'produtos'); S.rep.trust = clamp(S.rep.trust - .3, 0, 100); } p._h = 0;
@@ -112,7 +114,7 @@ function incident(S, p, P, m) {
   S.decisions.push({ id: uid(S, 'dc'), t: 'Incidente com produto', x: txt, opts: [['transparencia', 'Publicar análise do incidente e correção'], ['pausar', 'Tirar o produto do ar por 3 dias para corrigir'], ['silencio', 'Não comentar']], ctx: { p: p.id, kind } });
   note(S, 'ruim', txt, 'produtos'); emit('sfx', 'alarm');
 }
-export function makeViral(S) { const ps = S.products.filter(p => p.state === 'ativo' && PRODUCTS[p.kind].size); if (!ps.length) return null; const p = pick(S, ps); p.viral = 1; p.users.free += Math.round(PRODUCTS[p.kind].size * growth(S) * .05); note(S, 'alerta', `${p.n} viralizou! Prepare capacidade de inferência.`, 'produtos'); emit('sfx', 'viral'); return p; }
+export function makeViral(S) { const ps = S.products.filter(p => p.state === 'ativo' && PRODUCTS[p.kind].size); if (!ps.length) return null; const p = pick(S, ps); p.viral = 1; const newcomers=Math.round(PRODUCTS[p.kind].size * growth(S) * .05);recordUserFlow(S,newcomers,0);p.users.free += newcomers; note(S, 'alerta', `${p.n} viralizou! Prepare capacidade de inferência.`, 'produtos'); emit('sfx', 'viral'); return p; }
 
 // ---------- contratos corporativos (SLA)
 export function dailyDeals(S) {
@@ -125,7 +127,7 @@ export function dailyDeals(S) {
     post(S, 'contratos', d.seats * d.price / 30 * (ok ? 1 : .6)); if (!ok) { d.miss = (d.miss || 0) + 1; if (d.miss % 5 === 1) note(S, 'alerta', `Contrato com ${d.cli}: SLA descumprido. Desconto aplicado.`, 'produtos'); }
     if (S.hour >= d.until) { d.end = 1; if ((d.miss || 0) < 10) { S.rep.trust = clamp(S.rep.trust + 1, 0, 100); note(S, 'bom', `Contrato com ${d.cli} concluído. Cliente satisfeito.`, 'produtos'); } }
   }
-  S.deals = S.deals.filter(d => !d.end); for (const p of S.products) p.ent = sum(S.deals.filter(d => d.prod === p.id), d => d.seats);
+  S.deals = S.deals.filter(d => !d.end); for (const p of S.products) {const ent=sum(S.deals.filter(d => d.prod === p.id), d => d.seats);if(p.state!=='obra'&&['api','gpu'].includes(PRODUCTS[p.kind]?.kind)){const delta=ent-(p.ent||0);recordUserFlow(S,Math.max(0,delta),Math.max(0,-delta));}p.ent=ent;}
 }
 export function signDeal(S, id) {
   const i = S.dealOffers.findIndex(d => d.id === id); if (i < 0) return no('Proposta expirou.'); const d = S.dealOffers[i];

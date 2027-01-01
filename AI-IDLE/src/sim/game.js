@@ -1,4 +1,5 @@
 // Laço da simulação: relógio separado do FPS, passo de 1 hora, rotinas diárias e mensais.
+import {sampleHudMetrics} from './hud-metrics.js';
 import { TECH, TECHMAP } from '../data/research.js';
 import { GOALS, CHALLENGES, MODES } from '../data/market.js';
 import { activeCatalog,syncModelLifecycle } from './model-lifecycle.js';
@@ -63,7 +64,7 @@ function daily(S) {
 export function step(S, hours = 1) {
   if (!S.over) updateMissions(S);
   for (let i = 0; i < hours && !S.over; i++) {
-    S.hour++; hourly(S); S.stat.users=currentUsers(S);
+    S.hour++; sampleHudMetrics(S); hourly(S); S.stat.users=currentUsers(S);
     if (S.hour % 24 === 0) daily(S); else updateMissions(S);
     const d = new Date(now(S)); if (d.getUTCDate() === 1 && d.getUTCHours() === 0) { monthlyApis(S); monthly(S); }
   }

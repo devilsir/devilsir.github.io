@@ -157,3 +157,12 @@ O telejornal apresenta os novos acontecimentos relevantes em duas telas: notíci
 - `src/main.js`: ligação ao evento real de notícia e relógio/pausa.
 - `src/ui/panelsC.js` e `src/ui/notifications.js`: acesso à reprise.
 - `tests/tv-news.mjs`: gatilhos reais, efeitos, pausa, fila, revisão e compatibilidade de saves.
+
+## Indicadores de fluxo no HUD
+
+Os indicadores Usuários e Entregues mantêm seus totais e exibem as novas adesões e cancelamentos/perdas separadamente (setas verde e vermelha), além do número de encomendas em execução e entregas corretas nas últimas 24 horas de jogo. A base dos percentuais é a população registrada no início da janela, incluindo contas gratuitas e pagas por produto. Mudanças internas de plano não contam como novos usuários; pausas temporárias não contam como cancelamento. As adesões são os novos usuários efetivamente incluídos após a aplicação das políticas de planos; perdas incluem usuários anteriores removidos e encerramento definitivo do produto. A contagem de usuários ativos continua refletindo apenas produtos em operação. A simulação não identifica pessoas únicas entre produtos diferentes, portanto os indicadores são contas por produto.
+
+- `src/sim/hud-metrics.js`: separação das coortes nova/anterior na simulação de usuários e amostragem horária limitada a 24 registros; sem base anterior, exibe contagem ou ausência de percentual. Saves antigos começam a medir na hora em que forem abertos, sem inventar histórico.
+- `src/sim/market.js`, `src/sim/work.js`, `src/sim/game.js`: registros de lançamentos, adesão, cancelamentos, viralização, descontinuação e entregas. Entrega correta não é contada duas vezes.
+- `src/ui/hud-metrics.js`, `src/main.js` e CSS: atualização direta dos textos, explicações acessíveis, segundo nível do HUD no celular sem eliminar os controles de tempo.
+- `tests/hud-metrics.mjs`: teste do progresso real, coortes, janela de tempo, versões antigas de save e DOM.

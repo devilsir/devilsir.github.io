@@ -1,3 +1,4 @@
+import {recordDelivered} from './hud-metrics.js';
 import { stationSlots, memberStationBonus } from './stations.js';
 // Trabalho: contratos de IA, agentes, encomendas, fluxo planejar→implementar→testar→revisar e RH.
 import { AGENT_ROLES, ROLES, TRAITS, DEPTS } from '../data/people.js';
@@ -206,7 +207,7 @@ export function tickWork(S) {
   for(const a of S.agents)if(a.ref?.startsWith('mkt:')&&marketRefError(S,a.ref,{local:true})){release(S,a);a.st='sem modelo';}
   const free = S.agents.filter(a => !a.task && AGENT_ROLES[a.role].st[0] !== 'atender' && a.role !== 'infra'), ppl = S.staff.filter(p => p.dept === 'projetos' && !p.task && !p.off && p.energy > 12);
   for (const t of S.tasks) {
-    if (t.wait) continue; const s = ST[t.st], cap = s === 'fazer' ? (has(S, 'orquestra') ? 3 : t.kind === 'product' ? 2 : 1) + (t.u[1] > 40 ? 1 : 0) : 1, W = t.cfg.who[s];
+    if (t.end || t.wait) continue; const s = ST[t.st], cap = s === 'fazer' ? (has(S, 'orquestra') ? 3 : t.kind === 'product' ? 2 : 1) + (t.u[1] > 40 ? 1 : 0) : 1, W = t.cfg.who[s];
     while (t.by.length < cap) {
       let w = null; if (W !== 'humano') { const i = free.findIndex(a => canAgent(a, t) && !refOk(S, a.ref)); if (i >= 0) w = free.splice(i, 1)[0]; }
       if (!w && W !== 'agente' && ppl.length && !(t.by.length && s !== 'fazer')) { ppl.sort((a, b) => skillFor(b, t) - skillFor(a, t)); w = ppl.shift(); }
@@ -215,7 +216,7 @@ export function tickWork(S) {
   }
   const meet = S.sites.some(x => !x.building && layout(S, x).meet);
   for (const t of S.tasks) {
-    if (t.wait || !t.by.length) continue; const s = ST[t.st];
+    if (t.end || t.wait || !t.by.length) continue; const s = ST[t.st];
     const kinds = new Set(t.by.map(id => S.staff.find(p => p.id === id)?.role).filter(Boolean)), team = 1 + (kinds.size > 1 ? .12 : 0) * (meet ? 2 : 1);
     for (const id of t.by) {
       const a = S.agents.find(x => x.id === id), p = a ? null : S.staff.find(x => x.id === id); if (!a && !p) { t.by = t.by.filter(x => x !== id); break; }
@@ -245,11 +246,12 @@ function stageDone(S, t, a, p) {
   if (t.cfg.approve) { t.wait = 'aprovar'; note(S, 'info', `${t.t} aguarda sua aprovação.`, 'trabalho'); } else finish(S, t);
 }
 function finish(S, t) {
+  if(t.end)return;
   t.end = 1; S.stat.taskCost = (S.stat.taskCost || 0) + t.spent + t.spentH;
   if (t.kind === 'job') {
     const late = t.due && S.hour > t.due ? .8 : 1, k = t.bugs ? .55 : 1, v = Math.round(t.pay * late * k); post(S, 'encomendas', v); emit('pay', v);
     if (t.bugs) { S.stat.jobsBad++; S.rep.trust = clamp(S.rep.trust - 1.6 - (t.priv ? 1.5 : 0), 0, 100); note(S, 'ruim', `${t.t}: o cliente encontrou falhas e pagou parte (US$ ${v}).`, 'trabalho'); }
-    else { S.stat.jobsOk++; S.rep.trust = clamp(S.rep.trust + .5 * (late === 1 ? 1 : 0) + (t.soc ? .4 : 0), 0, 100); note(S, 'bom', `${t.t} entregue${late < 1 ? ' com atraso' : ''}: US$ ${v}.`, 'trabalho'); }
+    else { recordDelivered(S); S.stat.jobsOk++; S.rep.trust = clamp(S.rep.trust + .5 * (late === 1 ? 1 : 0) + (t.soc ? .4 : 0), 0, 100); note(S, 'bom', `${t.t} entregue${late < 1 ? ' com atraso' : ''}: US$ ${v}.`, 'trabalho'); }
   } else emit('taskdone', { S, t });
 }
 

@@ -278,3 +278,19 @@ input.menu-search-input:focus-visible { outline:0; }
 @media(prefers-reduced-motion:reduce){.tv-news *{animation:none!important}}
 @media(max-width:900px){.tv-news{top:auto;bottom:128px;right:10px;width:min(318px,calc(100vw - 20px));max-height:calc(100vh - var(--top) - 132px);max-height:min(42vh,calc(100dvh - var(--top) - 132px))}.tv-news .tv-screen{aspect-ratio:3/1.12}}
 @media(max-height:500px){.tv-news .tv-screen{display:none}.tv-dialogue{max-height:78px}}
+
+.kpi.kpi-metric{display:grid;grid-template-columns:max-content max-content;grid-template-rows:auto auto;column-gap:5px;row-gap:1px;align-items:center;align-content:center;text-align:left}
+.kpi-metric small{grid-column:1;grid-row:1}.kpi-metric b{grid-column:2;grid-row:1}.hud-metrics{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:7px;font-size:11px;line-height:1.25;font-variant-numeric:tabular-nums;font-weight:600}
+.hud-change.hud-up{color:var(--good)}.hud-change.hud-down{color:var(--bad)}.hud-rate{color:var(--dim)}
+@media(min-width:901px) and (max-width:1180px){.kpis .kpi:nth-child(3){display:none}.kpis .kpi.kpi-tarefas{display:grid}.kpis .kpi.kpi-metric{padding:4px 5px}.hud-metrics{gap:4px}}
+@media(max-width:900px){
+ :root{--top:104px}
+ .top{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto auto;grid-template-rows:48px 47px;grid-template-areas:"brand cash clock notice menu" "users users users tasks tasks";align-items:center;column-gap:5px;row-gap:3px;padding:2px 10px 4px}
+ .top .brand{grid-area:brand}.top .clock{grid-area:clock}.top .notify-toggle{grid-area:notice}.top>.iconbtn{grid-area:menu}.top .kpis{display:contents}
+ .kpis .kpi:first-child{grid-area:cash;display:flex;overflow:hidden;padding:4px 0}.kpis .kpi:first-child b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+ .kpis .kpi:nth-child(3){display:none}.kpis .kpi.kpi-usuarios{grid-area:users}.kpis .kpi.kpi-tarefas{grid-area:tasks}
+ .kpis .kpi.kpi-metric{display:grid;grid-template-columns:max-content max-content;justify-content:center;align-content:center;gap:1px 6px;align-items:center;padding:4px 6px;background:var(--surf);min-width:0;height:44px}
+ .kpis .kpi.kpi-metric small{display:block;font-size:11px}.kpis .kpi.kpi-metric b{font-size:14px}.hud-metrics{font-size:11px;gap:5px;justify-content:center}
+}
+@media(max-width:380px){.top{grid-template-columns:0 minmax(0,1fr) auto auto auto;padding-inline:6px;column-gap:3px}.top .brand{visibility:hidden}.top .notify-toggle,.top>.iconbtn{width:30px}.top .clock .date{padding-inline:3px;font-size:11px}}
+@media(min-width:901px) and (max-width:1080px){.top .brand b,.top .kpi b.mes{display:none}}

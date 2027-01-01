@@ -1,4 +1,5 @@
 // Persistência: localStorage com versão, cópia de segurança, verificação e migração.
+import {initHudMetrics} from './hud-metrics.js';
 import { migrateModelVersions } from './model-versions.js';
 import { VERSION, S0 } from './state0.js';
 import { DIFFS } from '../data/market.js';
@@ -28,7 +29,7 @@ export function migrate(S, v) {
   } // marcos novos da campanha
   S.protec ??= { carga: 0, chips: 0, clima: 0, lic: 0 };
   for (const st of S.sites) { if (st.type === 'datacenter') { st.porte ??= 'regional'; if (!st.agua) { const torres = st.mods.filter(m => m.t === 'torre').length; st.agua = { fonte: 'rede', extra: Math.max(0, torres * 42 - 60) }; } }  st.live = { ...S0.site('x', st.type, st.region).live, ...st.live }; realocarLegado(st); st._l = null; }
-  migrateModelVersions(S);
+  migrateModelVersions(S);initHudMetrics(S);
   return S;
 }
 export const parse = txt => check(JSON.parse(txt));
