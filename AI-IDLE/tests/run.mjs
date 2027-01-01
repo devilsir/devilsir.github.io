@@ -10,6 +10,7 @@ import { mailbox, incoming, collectDelivery, readyCount, TRANSPORTS, transportIn
 import { notificationList, addNotification, unreadNotifications, markNotificationsRead, dismissNotification, clearNotifications } from '../src/sim/notifications.js';
 import * as W from '../src/sim/work.js';
 import * as L from '../src/sim/lab.js';
+import { renameModelVersion, nextModelVersion } from '../src/sim/model-versions.js';
 import * as M from '../src/sim/market.js';
 import { facilities, protection, physicalProtection, physicalIncident, productProtection, checkpointRecovery, auditQuote, runAudit, dailySecurity } from '../src/sim/security.js';
 import {runBenchmark,dailyBenchmarks,benchmarkScores,benchmarkHistory} from '../src/sim/benchmarks.js';
@@ -486,6 +487,26 @@ t('agentes em lote: atualizar modelos, preservar tarefas, validar antes de alter
  ok(W.bulkSetAgents(S,[a.id,b.id],{sup:false}).ok);ok(!a.sup&&!b.sup&&c.sup);
  ok(!W.bulkFireAgents(S,[a.id,'missing']).ok);eq(S.agents.length,3);
  ok(W.bulkFireAgents(S,[a.id,b.id]).ok);eq(S.agents.length,1);eq(S.agents[0].id,c.id);eq(S.tasks[0].by.join(','),c.id);eq(S.tasks[0].left[1],4);
+});
+t('versões por família: treinamentos reais recebem v1, v2 e nomes diferentes começam em v1',()=>{
+ const S=fresh({startDate:'2024-06-01'});L.buyData(S,'web',1);I.rent(S,'a80',32);
+ function train(n){const r=L.startTraining(S,{n,p:.5,data:[S.datasets[0].id]});ok(r.ok,r.msg);const t=S.trainings[0];t.done=t.total;ok(L.trainCtl(S,t.id,'parar').ok);return S.models.at(-1);}
+ const a=train('Aurora'),b=train('aurora'),c=train('Outro');
+ eq(a.ver,'v1');eq(b.ver,'v2');eq(c.ver,'v1');ok(a.id!==b.id);
+ ok(L.evaluate(S,a.id).ok);runAudit(S,a.id,'seguranca');const report=runBenchmark(S,'interno',true).report;
+ const scores=JSON.stringify(a.s),cash=S.cash;ok(!renameModelVersion(S,a.id,'V2').ok);ok(renameModelVersion(S,a.id,'Beta').ok);eq(a.evalOk,'Beta');eq(a.evals[0].ver,'Beta');eq(S.modelAudits[0].version,'Beta');ok(report.rows.some(r=>r.id==='own:'+a.id&&r.n==='Aurora Beta'));eq(JSON.stringify(a.s),scores);eq(S.cash,cash);
+ const d=train('Aurora');eq(d.ver,'v3');const saved=parse(serialize(S));eq(saved.models.find(m=>m.id===a.id).ver,'Beta');
+ a.job={kind:'lora',dom:'cod',left:1,tot:1};L.tickPost(S);eq(a.ver,'v4');ok(L.rollback(S,a.id).ok);eq(a.ver,'Beta');
+ eq(nextModelVersion(S,'Aurora').ver,'v5');
+});
+t('saves antigos: homônimos de treinos distintos ganham versões diferentes, duplicata real permanece',()=>{
+ const S=fresh(),m={id:'a',n:'Modelo',ver:'v1',s:{ling:60},p:1,train:'t1',evalOk:'v1',evals:[{ver:'v1'}],vers:[],born:1};
+ S.models.push(m,{...m,id:'dup',evals:[],born:1},{...m,id:'b',train:'t2',evals:[{ver:'v1'}],born:2});
+ const T=parse(serialize(S));eq(T.models[0].ver,'v1');eq(T.models[1].ver,'v1');eq(T.models[2].ver,'v2');eq(T.models[2].evalOk,'v2');eq(T.models[2].evals[0].ver,'v2');
+ eq(benchmarkScores(T,true).filter(r=>r.own).length,2);eq(parse(serialize(T)).models[2].ver,'v2');
+});
+t('requisitos de treino: finalidade aponta a geração de mídia, visão e áudio',()=>{
+ ok(L.trainingTechRequirements({purpose:'imagem'}).includes('video'));ok(L.trainingTechRequirements({purpose:'imagem'}).includes('visao'));ok(L.trainingTechRequirements({purpose:'sinteseVoz'}).includes('audio'));ok(L.trainingTechRequirements({arch:'moe'}).includes('moe'));
 });
 console.log(out.join('\n')); console.log(`\n${pass} ok, ${fail} falhas`); process.exit(fail ? 1 : 0);
 

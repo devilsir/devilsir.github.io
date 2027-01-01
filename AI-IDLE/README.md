@@ -108,3 +108,7 @@ Veja [docs/FORMULAS.md](docs/FORMULAS.md) e [docs/FONTES.md](docs/FONTES.md).
 - `src/sim/work.js`: valida todas as seleções e pré-requisitos antes de aplicar mudanças; trocar modelo preserva experiência, custos e tarefas, desativar libera a referência do executor sem descartar o progresso. `tests/run.mjs` e `tests/menu-search.mjs` verificam esses comportamentos.
 
 - Velocidade das entregas: `src/render/delivery-sequence.js` recebe a velocidade de simulação por `src/main.js` e `src/render/world.js`; entrada, descarga e saída usam o mesmo relógio visual. A escala suavizada (raiz quadrada) preserva a legibilidade em 48× e a pausa congela a fase sem liberar encomendas antes da descarga.
+
+### Versões e navegação estratégica do laboratório
+- `src/sim/model-versions.js`, `src/sim/lab.js`, `src/sim/save.js`: contador por nome de família, versões sequenciais para treinos independentes, pós-treino e destilação; renomeação mantém avaliações, histórico e referências por ID. Saves antigos são migrados sem remover modelos.
+- `src/ui/requirement-links.js`, `src/ui/panelsB.js` e `src/ui/panelsC.js`: atalhos de avaliação, benchmark, auditoria e pós-treino; requisitos de tecnologia abrem a pesquisa selecionada, e requisitos de dados ou infraestrutura abrem a aquisição correspondente. Treinos concluídos têm atalho para abrir a versão criada.

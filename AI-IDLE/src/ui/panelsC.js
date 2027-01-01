@@ -10,6 +10,7 @@ import { estagio, nivel, alvoManancial } from '../sim/agua.js';
 import { oni, fase, riscos, tempPacifico, chuvaPacifico } from '../sim/clima.js';
 import { dayLight, weatherAt, formatLocalHour } from '../sim/daylight.js';
 import { TELE, TEMPO, NOME_FENOMENO } from '../data/clima.js';
+import { techLink, targetLink, jumpSection } from './requirement-links.js';
 import { TECH, TECHMAP, BRANCHES } from '../data/research.js';
 import { ENCYCLO, GLOSS } from './glossary.js';
 import { CATS, has, sum, idx, now, day, growth, frontier, trendOn, inflation, envelope, sandboxUnlimited, setSandboxCash, setSandboxUnlimited, MAX_SANDBOX_CASH } from '../sim/core.js';
@@ -79,10 +80,10 @@ export const produtos = {
   render(G, tab) {
     const S = G.S;
     if (tab === 'Novo produto') { const k = field(G, 'np.k', 'chatbot'), P = PRODUCTS[k], opts = modelOpts(S, { host: P.own }).filter(([ref])=>Mk.acceptsProductModel(P,getModel(S,ref)));
-      return h('div', h('div.choices', Object.entries(PRODUCTS).map(([id, p]) => h('button.choice' + (k === id ? '.on' : ''), { type: 'button', disabled: p.need && !has(S, p.need), onclick: () => { G.form['np.k'] = id; G.rerender(); } }, h('b', p.n), h('small', p.d + (p.need && !has(S, p.need) ? ' (requer pesquisa)' : ''))))),
+      return h('div', h('div.choices', Object.entries(PRODUCTS).map(([id, p]) => h('button.choice' + (k === id ? '.on' : ''), { type: 'button', onclick: () => { G.form['np.k'] = id; G.rerender(); } }, h('b', p.n), h('small', p.d + (p.need && !has(S, p.need) ? ' (requer pesquisa)' : ''))))),
         h('div.card.hl', h('h4', P.n), P.size ? h('div.row', tag(`mercado potencial ${short(P.size * growth(S))} pessoas agora`), tag(`~${tok(P.tok)} tokens de saída por usuário/mês`), tag(`latência tolerada ${P.tol} s`), P.trend ? tag(`moda: ${pct(trendOn(S, P.trend))}`, 'i') : null) : null,
           P.kind !== 'gpu' ? h('div.row', 'Modelo: ', sel(G, 'np.ref', opts[0]?.[0], opts)) : null, h('div.row', 'Nome: ', inp(G, 'np.n', P.n, { type: 'text', w: '220px' })),
-          h('p.muted', 'A equipe precisa construir o produto (aparece em Trabalho). Depois do lançamento, você ajusta preço, planos e capacidade.'), btn('Iniciar projeto', () => { RES(Mk.createProduct(S, k, field(G, 'np.ref', opts[0]?.[0]), field(G, 'np.n', P.n))); G.go('produtos', 'Seus produtos'); }, { cls: 'pri' })));
+          P.need&&!has(S,P.need)?techLink(G,P.need):null,h('p.muted', 'A equipe precisa construir o produto (aparece em Trabalho). Depois do lançamento, você ajusta preço, planos e capacidade.'), btn('Iniciar projeto', () => { RES(Mk.createProduct(S, k, field(G, 'np.ref', opts[0]?.[0]), field(G, 'np.n', P.n))); G.go('produtos', 'Seus produtos'); }, { cls: 'pri',disabled:!!(P.need&&!has(S,P.need)) })));
     }
     if (!S.products.length) return h('div.empty',{'data-product-structure':productStructure(S)}, 'Nenhum produto ainda. Crie o primeiro no botão acima.');
     return h('div',{'data-product-structure':productStructure(S)}, liveReadout(()=>stat('Total de usuários dos produtos ativos',short(Mk.currentUsers(S)), 'Mesmo total do cabeçalho; o jogo soma as contas por produto.')), S.products.map(p => prodCard(G, p)));
@@ -134,13 +135,14 @@ function benchmarkPanel(G){
 export const pesquisa = {
   id: 'pesquisa', n: 'Pesquisa', tabs: ['Árvore', 'Publicações'], wide: true,
   render(G, tab) {
-    const S = G.S, a = S.research.active;
+    const S = G.S, a = S.research.active, focus=TECHMAP[G.form.tech];
     if (tab === 'Publicações') return h('div', edu('Publicar aumenta a transparência e atrai pesquisadores, mas também ajuda os concorrentes. Licenciar uma tecnologia rende dinheiro agora.'), h('div.row', btn('Publicar artigo', () => { RES(publishPaper(S)); G.rerender(); }, { cls: 'pri' }), h('span.muted', `${S.research.pubs} publicações`)),
       h('h3', 'Licenciar tecnologias dominadas'), S.research.done.map(id => h('div.row.sp', { style: { padding: '3px 0' } }, TECHMAP[id].n, (S.licensed || []).includes(id) ? tag('licenciada', 'g') : btn(`Licenciar (${usd(TECHMAP[id].cost * 1.4 * inflation(S))})`, () => { RES(licenseTech(S, id)); G.rerender(); }, { cls: 'sm' }))));
     return h('div', h('div.grid3', stat('Ritmo', `${num(researchRate(S), 1)} pts/dia`), stat('Laboratório', `nível ${labLevel(S)}`), stat('Concluídas', `${S.research.done.length}/${TECH.length}`)),
       a ? h('div.card.hl', h('h4', TECHMAP[a.id].n, h('span.r', `${num(a.pts, 0)}/${TECHMAP[a.id].pts}`)), bar(a.pts / TECHMAP[a.id].pts), h('p.muted', `≈ ${Math.ceil((TECHMAP[a.id].pts - a.pts) / researchRate(S))} dias · ${a.setback} revés(es)`), btn('Cancelar', () => { RES(cancelResearch(S)); G.rerender(); }, { cls: 'sm dng' })) : h('p', 'Nenhuma pesquisa em andamento. Pesquisadores, engenheiros de ML e bancadas aceleram o ritmo.'),
+      focus?h('div.card.hl.tech-focus',{id:'tech-focused'},h('h4',focus.n,h('span.r',tag(has(S,focus.id)?'Concluída':a?.id===focus.id?'Em andamento':'Pesquisa','i'))),h('p',focus.u),h('p.muted',focus.e),h('p.muted',focus.pts+' pontos · '+usd(focus.cost*inflation(S))),focus.req.length?h('div.row',focus.req.map(id=>techLink(G,id))):null,(focus.lab||0)>labLevel(S)?targetLink(G,'Construir laboratório nível '+focus.lab,'construir','Módulos',()=>{G.form['b.g']='Laboratório';}):null,!has(S,focus.id)&&focus.req.every(id=>has(S,id))&&(focus.lab||0)<=labLevel(S)&&!a?btn('Pesquisar '+focus.n,()=>{RES(startResearch(S,focus.id));G.rerender();},{cls:'pri sm'}):null):null,
       Object.entries(BRANCHES).map(([b, B]) => [h('h3', { style: { color: B.c } }, B.n), h('div.tree', TECH.filter(t => t.b === b).map(t => { const done = has(S, t.id), lock = t.req.some(r => !has(S, r)) || (t.lab || 0) > labLevel(S);
-        return h('div.tech' + (done ? '.done' : lock ? '.lock' : a?.id === t.id ? '.act' : ''), { tabIndex: 0, role: 'button', onclick: () => { G.form.tech = t.id; G.rerender(); } }, h('b', (done ? '✓ ' : '') + t.n), h('small', `${t.pts} pts · ${usd(t.cost * inflation(S))}${t.lab ? ` · lab ${t.lab}` : ''}`), G.form.tech === t.id ? [h('p', { style: { fontSize: '12px', margin: '4px 0' } }, h('b', 'Desbloqueia: '), t.u), h('p.muted', t.e), t.req.length ? h('small', 'Requer: ' + t.req.map(r => TECHMAP[r].n).join(', ')) : null, !done && !lock && !a ? btn('Pesquisar', e => { e.stopPropagation(); RES(startResearch(S, t.id)); G.rerender(); }, { cls: 'pri sm' }) : null] : null); }))]));
+        return h('div.tech' + (done ? '.done' : lock ? '.lock' : a?.id === t.id ? '.act' : ''), { tabIndex: 0, role: 'button', onclick: () => { G.form.tech = t.id; G.rerender();jumpSection('tech-focused'); } }, h('b', (done ? '✓ ' : '') + t.n), h('small', `${t.pts} pts · ${usd(t.cost * inflation(S))}${t.lab ? ` · lab ${t.lab}` : ''}`), G.form.tech === t.id ? [h('p', { style: { fontSize: '12px', margin: '4px 0' } }, h('b', 'Desbloqueia: '), t.u), h('p.muted', t.e), t.req.length?h('div.row',t.req.map(id=>techLink(G,id))):null,(t.lab||0)>labLevel(S)?targetLink(G,'Construir laboratório','construir','Módulos',()=>G.form['b.g']='Laboratório'):null, !done && !lock && !a ? btn('Pesquisar', e => { e.stopPropagation(); RES(startResearch(S, t.id)); G.rerender(); }, { cls: 'pri sm' }) : null] : null); }))]));
   },
 };
 

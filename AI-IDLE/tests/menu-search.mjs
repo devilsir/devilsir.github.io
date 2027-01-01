@@ -174,3 +174,20 @@ press('Desativar selecionados');assert.equal(ga.S.agents.length,3);press('Cancel
 press('Desativar selecionados');press('Confirmar desativação');assert.equal(ga.S.agents.length,1);assert.equal(ga.S.agents[0].id,a3.id);
 assert.equal(localizarNoMenu(HUBS,'trocar modelo dos agentes')[0]?.key,'trabalho:Agentes');
 console.log('Gestão em lote: filtros, seleção de grupo, troca preservando agente, confirmação e desativação sem afetar demais funções.');
+
+const {pesquisa}=await import('../src/ui/panelsC.js');
+const gr={S:newGame({mode:'sandbox',cash:1e6,seed:12}),form:{'tr.purpose':'imagem'},go(...args){this.destination=args;},rerender(){}};
+let tr= laboratorio.render(gr,'Treinar');
+const tech=tr.querySelectorAll('button').find(b=>b.attrs['aria-label']==='Pesquisar Geração de mídia');assert.ok(tech);tech.click();assert.deepEqual(gr.destination,['pesquisa','Árvore']);assert.equal(gr.form.tech,'video');
+let tree=pesquisa.render(gr,'Árvore');assert.ok(tree.textContent.includes('Geração de mídia'));const prereq=tree.querySelectorAll('button').find(b=>b.attrs['aria-label']==='Pesquisar Codificador de visão');assert.ok(prereq);prereq.click();assert.equal(gr.form.tech,'visao');
+gr.form['np.k']='imagem';const prod=produtos.render(gr,'Novo produto');assert.ok(prod.querySelectorAll('button').some(b=>b.attrs['aria-label']==='Pesquisar Geração de mídia'));
+globalThis.requestAnimationFrame=()=>0;
+const mi={id:'m1',n:'Modelo',ver:'v1',p:1,a:1,s:{fac:55,ling:70},stage:['pré-treino'],vers:[],evals:[],published:false,access:[]};
+gr.S.models.push(mi);gr.form.labM=mi.id;
+const modelpanel=laboratorio.render(gr,'Modelos');
+for(const label of ['Avaliar (US$ 900)','Comparar modelos →','Auditorias →','Ir para pós-treino →','Renomear versão'])assert.ok(modelpanel.querySelectorAll('button').some(b=>b.textContent===label),label);
+const versionInput=modelpanel.querySelectorAll('input').find(b=>b.attrs['aria-label']==='Nome da versão');versionInput.events.input({target:{value:'Beta'}});
+modelpanel.querySelectorAll('button').find(b=>b.textContent==='Renomear versão').click();assert.equal(mi.ver,'Beta');
+modelpanel.querySelectorAll('button').find(b=>b.textContent==='Comparar modelos →').click();assert.deepEqual(gr.destination,['mercado','Benchmarks']);
+modelpanel.querySelectorAll('button').find(b=>b.textContent==='Auditorias →').click();assert.deepEqual(gr.destination,['laboratorio','Experimentos']);assert.equal(gr.form['audit.model'],'m1');
+console.log('Requisitos com navegação direta, atalhos estratégicos de modelo e renomeação: OK.');

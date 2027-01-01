@@ -3,6 +3,7 @@
 import { DK, DOM, LIC } from '../data/models.js';
 import { rnd, rr, uid, post, can, no, yes, note, emit, has, clamp, sum, sig, inflation, frontier, now, day, idx } from './core.js';
 import { trainPool, trainMem, getModel, avgScore, cloudPrice } from './compute.js';
+import {nextModelVersion, ensureUniqueCurrentVersion} from './model-versions.js';
 import { facilities, checkpointRecovery } from './security.js';
 import { deptPower } from './work.js';
 
@@ -103,6 +104,10 @@ export function trainingEstimate(S,o,tokens) {
 }
 
 // ---------- treinamento
+export function trainingTechRequirements(o){
+  const sp=planSpec(o),p=PURPOSE[sp.purpose],need=[ARCH[sp.arch]?.need,sp.ctx>32?'atencao':null,p?.need,p?.mod==='vid'?'video':p?.mod==='vis'?'visao':p?.mod==='aud'?'audio':null];
+  return [...new Set(need.filter(Boolean))];
+}
 export function startTraining(S, o) {
   if (S.trainings.some(t => t.status === 'rodando' || t.status === 'pausado')) return no('Já existe um treinamento em andamento. Pause ou cancele antes.');
   const sp = planSpec(o); if (sp.arch !== 'denso' && sp.arch !== 'especialista' && ARCH[sp.arch].need && !has(S, ARCH[sp.arch].need)) return no('Requer pesquisa antes.');
@@ -160,7 +165,7 @@ function finishTraining(S, t) {
     const d = t.mix[k] || 0, foc = P.dom[k] || 0, cover = clamp(Math.sqrt(d * 6), .25, 1.25);
     s[k] = clamp(gen * (.55 + .45 * cover) + foc * (spec ? 12 : 6) - (spec && !foc ? 14 : 0) - t.synth * 18 + (k === 'seg' ? -12 - t.risk * 4 : 0) + (k === 'fac' ? -8 : 0) - (mod && !d ? 25 : 0), 3, 97);
   }
-  const m = { id: uid(S, 'md'), n: t.sp.n, ver: 'v1', sp: t.sp, p: t.sp.p, a: t.sp.a, ctx: t.sp.ctx, base: { ...s }, s, stage: ['pré-treino'], data: t.data, contam: t.contam, pii: t.pii, risk: t.risk, published: false, lic: 'prop', access: [], card: '', users: 0, evals: [], born: S.hour, gen: L.va, trust: 0, vers: [], train: t.id };
+  const m = { id: uid(S, 'md'), n: t.sp.n, ...nextModelVersion(S,t.sp.n), sp: t.sp, p: t.sp.p, a: t.sp.a, ctx: t.sp.ctx, base: { ...s }, s, stage: ['pré-treino'], data: t.data, contam: t.contam, pii: t.pii, risk: t.risk, published: false, lic: 'prop', access: [], card: '', users: 0, evals: [], born: S.hour, gen: L.va, trust: 0, vers: [], train: t.id };
   t.modelId = m.id; S.models.push(m); S.stat.bestModel = Math.max(S.stat.bestModel || 0, avgScore(s)); emit('sfx', 'success');
   note(S, 'bom', `${m.n} terminou o pré-treinamento. Perda de validação: ${L.va.toFixed(2)}. Avalie antes de publicar.`, 'laboratorio');
 }
@@ -189,16 +194,16 @@ export function postTrain(S, mid, kind, o = {}) {
 }
 export function tickPost(S) {
   for (const m of S.models) { if (!m.job) continue; if (!trainPool(S).eff) continue; if (--m.job.left > 0) continue;
-    const j = m.job, P = POST[j.kind]; m.job = null; m.vers.push({ ver: m.ver, s: { ...m.s }, stage: [...m.stage] }); const v = +(m.ver.slice(1)) || 1;
+    const j = m.job, P = POST[j.kind]; m.job = null; m.vers.push({ ver: m.ver, s: { ...m.s }, stage: [...m.stage] });
     const qa = 1 + deptPower(S, 'modelos', 'ml') * .08;
     if (P.eff) for (const k in P.eff) if (m.s[k] > 0) m.s[k] = clamp(m.s[k] + P.eff[k] * qa * (1 - m.s[k] / 120), 1, 97);
     if (P.dom) { const k = j.dom; m.s[k] = clamp(m.s[k] + (P.full ? 12 : 9) * qa * (1 - m.s[k] / 115), 1, 97); if (P.full) for (const q of DK) if (q !== k && m.s[q] > 0) m.s[q] = clamp(m.s[q] - 2.5, 1, 97); }
     if (j.kind === 'raciocinio') m.reason = 1;
     if (j.kind === 'interp') { const k = DK.filter(q => m.s[q] > 0).sort((a, b) => m.s[a] - m.s[b])[0]; m.s[k] = clamp(m.s[k] + 10, 1, 97); }
-    if (j.kind === 'destila') { const r = j.ratio, d = { ...m, id: uid(S, 'md'), derivedFrom: m.id, n: `${m.n} Mini`, ver: 'v1', p: +(m.p * r).toFixed(2), a: +(m.a * r).toFixed(2), s: {}, published: false, users: 0, evals: [], vers: [], born: S.hour, stage: [...m.stage, 'destilado'], access: [], lic: 'prop' }; for (const k of DK) d.s[k] = m.s[k] ? clamp(m.s[k] - (1 - r) * 14, 1, 97) : 0; S.models.push(d); note(S, 'bom', `${d.n} criado por destilação: ${d.p}B parâmetros.`, 'laboratorio'); m.vers.pop(); continue; }
-    m.ver = `v${v + 1}`; m.stage.push(P.n); S.stat.bestModel = Math.max(S.stat.bestModel || 0, avgScore(m.s)); note(S, 'bom', `${m.n} ${m.ver}: ${P.n} concluído.`, 'laboratorio'); }
+    if (j.kind === 'destila') { const r = j.ratio, d = { ...m, id: uid(S, 'md'), derivedFrom: m.id, n: `${m.n} Mini`, ...nextModelVersion(S,m.n+' Mini'), evalOk:null, p: +(m.p * r).toFixed(2), a: +(m.a * r).toFixed(2), s: {}, published: false, users: 0, evals: [], vers: [], born: S.hour, stage: [...m.stage, 'destilado'], access: [], lic: 'prop' }; for (const k of DK) d.s[k] = m.s[k] ? clamp(m.s[k] - (1 - r) * 14, 1, 97) : 0; S.models.push(d); note(S, 'bom', `${d.n} criado por destilação: ${d.p}B parâmetros.`, 'laboratorio'); m.vers.pop(); continue; }
+    Object.assign(m,nextModelVersion(S,m.n)); m.stage.push(P.n); S.stat.bestModel = Math.max(S.stat.bestModel || 0, avgScore(m.s)); note(S, 'bom', `${m.n} ${m.ver}: ${P.n} concluído.`, 'laboratorio'); }
 }
-export function rollback(S, mid) { const m = S.models.find(x => x.id === mid); const v = m?.vers.pop(); if (!v) return no('Não há versão anterior.'); m.s = v.s; m.stage = v.stage; m.ver = v.ver; S._host = null; return yes(`Voltou para ${m.ver}.`); }
+export function rollback(S, mid) { const m = S.models.find(x => x.id === mid); const v = m?.vers.pop(); if (!v) return no('Não há versão anterior.'); m.s = v.s; m.stage = v.stage; m.ver = v.ver; ensureUniqueCurrentVersion(S,m); S._host = null; return yes(`Voltou para ${m.ver}.`); }
 
 // ---------- avaliação
 export const BENCH = { cod: 'Programação', mat: 'Matemática', cie: 'Ciências', ling: 'Linguagem', tra: 'Tradução', vis: 'Visão', aud: 'Áudio', vid: 'Vídeo', fac: 'Factualidade', rob: 'Robustez', seg: 'Segurança' };
@@ -221,7 +226,7 @@ export function publish(S, mid, o) {
   const m = S.models.find(x => x.id === mid); if (!m) return no('Modelo inexistente.'); if (m.job) return no('Aguarde o processamento terminar.');
   const lic = o.lic || 'prop', acc = (o.access || []).filter(a => ACCESS[a]); if (!acc.length) return no('Escolha ao menos uma forma de acesso.');
   if (acc.includes('pesos') && lic === 'prop') return no('Pesos abertos precisam de uma licença: Apache 2.0, MIT ou licença própria com condições.');
-  m.published = true; m.lic = lic; m.access = acc; m.card = (o.card || '').slice(0, 600); m.n = (o.n || m.n).slice(0, 24); m.pubAt = S.hour;
+  m.published = true; m.lic = lic; m.access = acc; m.card = (o.card || '').slice(0, 600); m.n = (o.n || m.n).trim().slice(0, 24) || m.n; ensureUniqueCurrentVersion(S,m); m.pubAt = S.hour;
   const docs = m.card.length > 60 ? 1 : 0, evaled = m.evalOk === m.ver, safe = m.s.seg; m.trust = clamp(40 + docs * 12 + (evaled ? 14 : -8) + (safe - 50) * .4 - m.risk * 18, 0, 100);
   if (!evaled) { S.rep.trust -= 3; note(S, 'alerta', 'Lançado sem avaliação: maior risco de incidentes e desconfiança de especialistas.'); }
   if (acc.includes('pesos')) { S.rep.transp = clamp(S.rep.transp + 8, 0, 100); S.society[S.company.region].groups.pesquisadores.tmp += 6; for (const r of Object.values(S.society)) r.groups.pesquisadores.v = clamp(r.groups.pesquisadores.v + 2, 0, 100); m.dl = 0; }
