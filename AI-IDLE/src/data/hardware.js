@@ -1,3 +1,4 @@
+import {NAMED_PARTS, NEW_KITS} from './hardware-expansion.js';
 // Catálogo de hardware. Fabricantes, preços e números são FICTÍCIOS, calibrados em ordens de
 // grandeza plausíveis. Para expandir: acrescente uma linha; nada mais precisa mudar.
 // GPU: vram GB · bw GB/s (memória) · tf TFLOPS em 16 bits · w watts · link GB/s entre GPUs
@@ -70,6 +71,7 @@ export const PARTS = {
   p3k:  { t: 'psu', n: 'Fontes redundantes 3,2 kW', out: 3200, eff: .94, w: 0, price: 1100, from: '2021-01-01', lead: 4 },
   p12k: { t: 'psu', n: 'Fontes redundantes 12 kW', out: 12000, eff: .95, w: 0, price: 4600, from: '2021-01-01', lead: 6 },
   p20k: { t: 'psu', n: 'Barramento 20 kW', out: 20000, eff: .965, w: 0, price: 7800, from: '2025-01-01', lead: 8 },
+  ...NAMED_PARTS,
 };
 export const PART_TYPES = { gpu: 'GPUs e aceleradores', cpu: 'Processadores', ram: 'Memória RAM', ssd: 'Armazenamento', board: 'Placas-mãe e chassis', psu: 'Fontes' };
 
@@ -86,6 +88,7 @@ export const KITS = [
   { id: 'k_b192', n: 'Nó 8× B192', parts: { board: 'bsv8', cpu: 'c96', ram: ['r128', 24], ssd: ['s15', 4], gpu: ['b192', 8], psu: 'p12k' }, d: 'Alta densidade: pede refrigeração líquida.' },
   { id: 'k_r288', n: 'Nó 8× R288', parts: { board: 'bsv8', cpu: 'c96', ram: ['r128', 32], ssd: ['s15', 4], gpu: ['r288', 8], psu: 'p20k' }, d: 'Fronteira de 2026.' },
   { id: 'k_own', n: 'Nó 8× acelerador próprio', parts: { board: 'bsv8', cpu: 'c96', ram: ['r128', 16], ssd: ['s15', 2], gpu: ['own1', 8], psu: 'p12k' }, d: 'Seu chip, seus servidores.', need: 'chip_proprio' },
+  ...NEW_KITS,
 ];
 
 export const SUPPLIERS = [
@@ -96,6 +99,12 @@ export const SUPPLIERS = [
 
 // Aluguel de GPUs em nuvem: US$ simulados por GPU-hora
 export const CLOUD = [
+  {gpu:'amdMI300X',price:3.6,from:'2024-03-01'},
+  {gpu:'amdMI500',price:7.1,from:'2027-10-01'},
+  {gpu:'nvRubinU',price:7.6,from:'2027-09-01'},
+  {gpu:'nvFeynman',price:9.1,from:'2028-10-01'},
+  {gpu:'futureGpu29',price:9.3,from:'2029-07-01'},
+  {gpu:'futureGpu30',price:10,from:'2030-07-01'},
   { gpu: 'a80', price: 1.9, from: '2021-01-01' },
   { gpu: 'h80', price: 3.4, from: '2023-05-01' },
   { gpu: 'h141', price: 3.9, from: '2024-10-01' },

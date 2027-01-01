@@ -4,6 +4,7 @@ import { SITE_TYPES } from '../data/hardware.js';
 import { PORTES } from '../data/geo.js';
 import { ROLES, SK, FIRST, LAST, EDU, TRAITS } from '../data/people.js';
 import { SPECS, DIFFS, RIVALS, CHALLENGES } from '../data/market.js';
+import { FORECAST_END } from '../data/market-expansion.js';
 import { TECH } from '../data/research.js';
 import { rnd, rr, pick, uid, clamp, MAX_SANDBOX_CASH } from './core.js';
 
@@ -27,7 +28,7 @@ export function newGame(o = {}) {
   const D = DIFFS[o.diff] || DIFFS.normal, sp = SPECS[o.spec] ? o.spec : 'agentes', reg = ch?.region || (REGIONS[o.region] ? o.region : 'br');
   const sandbox = o.mode === 'sandbox';
   const chosenDate = typeof o.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.startDate) ? Date.parse(o.startDate) : NaN;
-  const start = sandbox ? (Number.isFinite(chosenDate) ? clamp(chosenDate, Date.parse('2022-12-01'), Date.parse('2026-12-31')) : Date.parse('2024-01-01')) : Date.parse(ch?.start || '2022-12-01');
+  const start = sandbox ? (Number.isFinite(chosenDate) ? clamp(chosenDate, Date.parse('2022-12-01'), Date.parse(FORECAST_END)) : Date.parse('2024-01-01')) : Date.parse(ch?.start || '2022-12-01');
   const initialCash = sandbox ? (Number.isFinite(o.cash) ? Math.round(clamp(o.cash, 0, MAX_SANDBOX_CASH)) : 200000) : Math.round(ch?.cash ?? o.cash ?? D.cash);
   const S = {
     v: VERSION, seed: (o.seed ?? Math.floor(Math.random() * 1e9)) | 0, rng: 0, nextId: 1, start, hour: 8, mode: o.mode || 'historico', challenge: ch?.id || null, diffKey: DIFFS[o.diff] ? o.diff : 'normal', diff: { ...D }, goal: o.goal || 'valor',

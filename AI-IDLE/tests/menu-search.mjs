@@ -218,3 +218,25 @@ assert.equal(localizarNoMenu(HUBS,'treinamento contínuo')[0]?.key,'laboratorio:
 assert.equal(localizarNoMenu(HUBS,'treinar dois modelos')[0]?.key,'laboratorio:Treinar');
 assert.ok(modelpanel.textContent.includes('Ativar treinamento contínuo'));
 console.log('Mercado arquivado, dois cartões de treino com controles individuais e atalho contínuo: OK.');
+
+const {modelos:futureModelos}=await import('../src/ui/panelsA.js');
+const {hardware:futureHardware}=await import('../src/ui/panelsB.js');
+const futureGame={S:newGame({mode:'sandbox',startDate:'2026-12-31',seed:42,allTech:true,cash:1e8}),form:{'mk.f':'futuro',mk:'scenario_gpt_2027'},rerender:()=>{},go:()=>{}};
+let forecastView=futureModelos.render(futureGame,'Mercado');
+assert.match(forecastView.textContent,/Cenário hipotético/);
+assert.match(forecastView.textContent,/Sem fonte factual/);
+assert.match(forecastView.textContent,/Ainda não disponível/);
+assert.ok(!forecastView.querySelectorAll('button').some(b=>b.textContent.includes('Contratar API')));
+futureGame.form['mk.f']='anunciados';futureGame.form.mk='nemotron4super';
+forecastView=futureModelos.render(futureGame,'Mercado');
+assert.match(forecastView.textContent,/Anúncio oficial/);assert.match(forecastView.textContent,/Fonte:/);
+assert.ok(!forecastView.textContent.includes('Contratar API NVIDIA'));
+futureGame.form['mk.f']='todos';futureGame.form['mk.vendor']='adobe';futureGame.form.mk='firefly4';
+let activeView=futureModelos.render(futureGame,'Mercado');
+assert.match(activeView.textContent,/Firefly Image Model 4/);
+assert.match(activeView.textContent,/Contratar API Adobe/);
+assert.ok(!activeView.textContent.includes('Kimi K3.2 Flash'));
+futureGame.form['hw.t']='gpu';
+const hView=futureHardware.render(futureGame,'Comprar');
+assert.match(hView.textContent,/NVIDIA GeForce RTX 5090/);assert.match(hView.textContent,/AMD Instinct MI500 \(projeção\)/);assert.match(hView.textContent,/Fonte oficial/);
+console.log('Roadmap e hardware: fontes, filtros, estados futuros bloqueados e catálogo real ativo no DOM.');

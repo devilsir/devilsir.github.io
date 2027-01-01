@@ -437,7 +437,7 @@ t('melhorias de estação preservam posição, ocupação e aumentam produtivida
  ok(I.upgradeModule(S,st,id).ok);ok(!I.upgradeModule(S,st,id).ok);ok(stationRoster(S).stations[0].moduleId===id);ok(Math.abs(memberStationBonus(S,p.id)-1.25)<1e-9);
 });
 t('hardware adicional: categorias, data de liberação, saldo e compra avulsa',()=>{
- const S=fresh(),st=S.sites[0];ok(Object.keys(PARTS).length===58);ok(!I.available(S,'s60'));S.hour=4*365*24;ok(I.available(S,'s60'));const before=S.cash;ok(I.buyPart(S,'s60',1,'global',st.region,st.id,'caminhao').ok);ok(S.orders.at(-1).part==='s60'&&S.cash<before);
+ const S=fresh(),st=S.sites[0];ok(Object.keys(PARTS).length>=58);ok(!I.available(S,'s60'));S.hour=4*365*24;ok(I.available(S,'s60'));const before=S.cash;ok(I.buyPart(S,'s60',1,'global',st.region,st.id,'caminhao').ok);ok(S.orders.at(-1).part==='s60'&&S.cash<before);
 });
 t('estimativa respeita nuvem ou servidores próprios',()=>{
  const S=fresh();I.rent(S,'a80',2);const o={p:1,epochs:2,prec:'bf16',batch:512};const a=L.trainingEstimate(S,{...o,where:'all'},10),b=L.trainingEstimate(S,{...o,where:'own'},10),c=L.trainingEstimate(S,{...o,where:'cloud'},10);

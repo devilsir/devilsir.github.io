@@ -35,7 +35,7 @@ export function setPlanPolicy(S,id,k,change) {
   Object.assign(p,change);return yes('Política de uso atualizada.');
 }
 export const defaultPlans = P => ({ free: { on: true, price: 0, quota: Math.round(P.tok * .25 * 1000) / 1000 }, basic: { on: true, price: Math.round(P.ref * .6), quota: P.tok }, pro: { on: true, price: Math.round(P.ref * 2.2), quota: +(P.tok * 4).toFixed(3) } });
-export const acceptsProductModel=(P,m)=>!!m&&(!P.mod||m.s[P.mod]>0)&&(!P.mediaPurpose||m.own&&P.mediaPurpose.includes(m.m.sp?.purpose));
+export const acceptsProductModel=(P,m)=>!!m&&(!P.mod||m.s[P.mod]>0)&&(!m.m.mediaPurpose||P.mediaPurpose?.includes(m.m.mediaPurpose)||(P.trend==='midia'&&P.mod==='vid'&&m.m.mediaPurpose==='video'))&&(!P.mediaPurpose||P.mediaPurpose.includes(m.own?m.m.sp?.purpose:m.m.mediaPurpose));
 export function createProduct(S, kind, ref, name) {
   const P = PRODUCTS[kind]; if (!P) return no('Produto inválido.'); if (P.need && !has(S, P.need)) return no('Requer pesquisa antes.');
   if (P.kind !== 'gpu') { const m = getModel(S, ref); if (!m) return no('Escolha um modelo.');const retired=marketRefError(S,ref,{local:true});if(retired)return no(retired); if (!m.own && !LIC[m.lic].com) return no('A licença deste modelo proíbe uso comercial.'); if (P.own && !m.own && !m.p) return no('Sua API só pode servir modelos hospedados por você.'); if (!acceptsProductModel(P,m)) return no('Este modelo não tem a modalidade ou finalidade exigida.'); }

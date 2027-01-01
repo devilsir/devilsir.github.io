@@ -1,3 +1,4 @@
+import { HISTORY_END } from '../data/market-expansion.js';
 // Acontecimentos, sociedade, protestos, decisões éticas, programas e impacto por região.
 import { TIMELINE, PROCEDURAL } from '../data/timeline.js';
 import { REGIONS, ROTAS } from '../data/regions.js';
@@ -35,10 +36,13 @@ function fire(S, e, extra = {}) {
 }
 export function dailyEvents(S) {
   const t = now(S);
-  if (S.mode === 'historico') for (const e of TIMELINE) if (!S.fired[e.id] && e.at <= t) fire(S, e);
+  if (S.mode === 'historico') for (const e of TIMELINE) if (!(e.id in S.fired) && e.at <= t) {
+    if(e.expansion&&t>e.at+(e.dur||60)*864e5)S.fired[e.id]=S.hour;
+    else fire(S,e);
+  }
   for (const { f, reg } of fenomenosDoDia(S)) { const { onde, dano, ...e } = f; fire(S, { ...e, kind: 'clima', tempo: 1 }, { t: f.t.replace('{reg}', nomeRegiao(reg)), region: reg, sfx: '#' + S.hour }); danos(S, f, reg); }
   // acontecimentos procedurais: depois do fim da história ou fora da campanha
-  const last = TIMELINE[TIMELINE.length - 1].at, proc = S.mode !== 'historico' || t > last + 20 * 864e5;
+  const proc = S.mode !== 'historico' || t > Date.parse(HISTORY_END);
   if (proc && rnd(S) < (S.mode === 'historico' ? .05 : .065) * S.diff.risk) {
     const pool = PROCEDURAL.filter(p => !S.events.some(e => e.id.startsWith(p.id) && day(S) - e.d0 < e.dur + 30)), W = sum(pool, p => p.w); let r = rnd(S) * W;
     for (const p of pool) { r -= p.w; if (r > 0) continue; let region, vendor;

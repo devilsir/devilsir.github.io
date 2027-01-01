@@ -13,7 +13,7 @@ const familyGroups={
  mistral:['mistral7','mistrals3']
 };
 const group=Object.fromEntries(Object.entries(familyGroups).flatMap(([k,ids])=>ids.map(id=>[id,k])));
-export const modelFamily=m=>group[m.id]||m.v+':'+m.id;
+export const modelFamily=m=>m.family||group[m.id]||m.v+':'+m.id;
 const cache=new Map();
 export function catalogAt(time){
  const key=Math.floor(time/864e5);if(cache.has(key))return cache.get(key);

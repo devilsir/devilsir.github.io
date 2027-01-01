@@ -1,0 +1,22 @@
+import {ANNOUNCEMENTS} from './market-expansion.js';
+
+export const NAMED_PARTS = {
+  nv4090:{t:'gpu',n:'NVIDIA GeForce RTX 4090',maker:'NVIDIA',cls:'consumo',vram:24,mem:'GDDR6X',bw:1000,tf:80,w:450,link:16,price:1750,from:'2022-10-12',lead:6,ctrl:true,src:'https://www.nvidia.com/en-us/geforce/news/gfecnt/20229/rtx-40-series-graphics-cards-announcements/',tag:'Lançamento histórico · desempenho, preço e estoque simulados.'},
+  amd7900:{t:'gpu',n:'AMD Radeon RX 7900 XTX',maker:'AMD',cls:'consumo',vram:24,mem:'GDDR6',bw:960,tf:65,w:355,link:16,price:1120,from:'2022-12-13',lead:5,src:'https://ir.amd.com/news-events/press-releases/detail/1099/amd-unveils-worlds-most-advanced-gaming-graphics-cards-built-on-groundbreaking-amd-rdna-3-architecture-with-chiplet-design',tag:'Lançamento histórico · desempenho, preço e estoque simulados.'},
+  amdMI300X:{t:'gpu',n:'AMD Instinct MI300X',maker:'AMD',cls:'datacenter',vram:192,mem:'HBM3',bw:5300,tf:1250,w:750,link:896,price:28500,from:'2023-12-06',lead:32,ctrl:true,src:'https://www.amd.com/en/newsroom/press-releases/2023-12-6-amd-delivers-leadership-portfolio-of-data-center-a.html',tag:'Lançamento histórico · alto volume de memória, especificações de jogo simplificadas.'},
+  nv5090:{t:'gpu',n:'NVIDIA GeForce RTX 5090',maker:'NVIDIA',cls:'consumo',vram:32,mem:'GDDR7',bw:1792,tf:115,w:575,link:24,price:2300,from:'2025-01-30',lead:10,ctrl:true,src:'https://www.nvidia.com/pt-br/geforce/news/rtx-5090-5080-out-now/',tag:'Lançamento histórico · desempenho, preço e estoque simulados.'},
+  amd9070:{t:'gpu',n:'AMD Radeon RX 9070 XT',maker:'AMD',cls:'consumo',vram:16,mem:'GDDR6',bw:640,tf:75,w:304,link:16,price:740,from:'2025-03-06',lead:8,src:'https://ir.amd.com/news-events/press-releases/detail/1238/amd-unveils-next-generation-amd-rdna-4-architecture-with-the-launch-of-amd-radeon-rx-9000-series-graphics-cards',tag:'Lançamento histórico · desempenho, preço e estoque simulados.'},
+  amdMI500:{t:'gpu',n:'AMD Instinct MI500 (projeção)',maker:'AMD',cls:'datacenter',vram:384,mem:'HBM4E',bw:18000,tf:4200,w:1600,link:2800,price:62000,from:'2027-10-01',lead:44,ctrl:true,status:'announced',src:ANNOUNCEMENTS.mi500,tag:'Roadmap de 2027 confirmado; dia, potência, capacidade, preço e estoque simulados.'},
+  nvRubinU:{t:'gpu',n:'NVIDIA Rubin Ultra (projeção)',maker:'NVIDIA',cls:'datacenter',vram:384,mem:'HBM4E',bw:24000,tf:4800,w:1800,link:3600,price:72000,from:'2027-09-01',lead:46,ctrl:true,status:'announced',src:ANNOUNCEMENTS.rubinUltra,tag:'Roadmap para 2º semestre de 2027; ficha, preço e dia simulados.'},
+  nvFeynman:{t:'gpu',n:'NVIDIA Feynman (projeção)',maker:'NVIDIA',cls:'datacenter',vram:512,mem:'HBM de nova geração',bw:28000,tf:5700,w:1900,link:4000,price:85000,from:'2028-10-01',lead:50,ctrl:true,status:'announced',src:ANNOUNCEMENTS.feynman,tag:'Arquitetura no roadmap de 2028; ficha, preço e data exata simulados.'},
+  futureGpu29:{t:'gpu',n:'Acelerador Aurora 2029 (sim.)',maker:'Fictício',cls:'datacenter',vram:640,mem:'HBM de nova geração',bw:32000,tf:6500,w:1800,link:4800,price:90000,from:'2029-07-01',lead:48,ctrl:true,status:'scenario',tag:'Cenário fictício, não anúncio comercial.'},
+  futureGpu30:{t:'gpu',n:'Acelerador Aurora 2030 (sim.)',maker:'Fictício',cls:'datacenter',vram:768,mem:'HBM de nova geração',bw:38000,tf:7600,w:1800,link:5600,price:110000,from:'2030-07-01',lead:48,ctrl:true,status:'scenario',tag:'Cenário fictício, não anúncio comercial.'},
+};
+export const NEW_KITS = [
+  {id:'kitnv4090',n:'PC NVIDIA RTX 4090',parts:{board:'bmini',cpu:'c8',ram:['r32',2],ssd:['s2',1],gpu:['nv4090',1],psu:'p850'},d:'Estação de consumo e criação local.'},
+  {id:'kitamd7900',n:'PC AMD Radeon 7900 XTX',parts:{board:'bmini',cpu:'c8',ram:['r32',2],ssd:['s2',1],gpu:['amd7900',1],psu:'p850'},d:'Alternativa de 24 GB à estação NVIDIA.'},
+  {id:'kitnv5090',n:'PC NVIDIA RTX 5090',parts:{board:'bmini',cpu:'c8',ram:['r32',2],ssd:['s2',1],gpu:['nv5090',1],psu:'p1200'},d:'GPU de consumo de 32 GB.'},
+  {id:'kitamdMI300X',n:'Servidor 4× AMD MI300X',parts:{board:'bsv4',cpu:'c96',ram:['r128',8],ssd:['s15',1],gpu:['amdMI300X',4],psu:'p6k'},d:'Treino e inferência de modelos extensos.'},
+  {id:'kitamdMI500',n:'Servidor 4× AMD MI500 (proj.)',parts:{board:'bsv4',cpu:'c96',ram:['r128',16],ssd:['s15',2],gpu:['amdMI500',4],psu:'p12k'},d:'Hipótese de montagem para a geração anunciada.'},
+  {id:'kitnvFeynman',n:'Servidor 4× NVIDIA Feynman (proj.)',parts:{board:'bsv4',cpu:'c96',ram:['r128',16],ssd:['s15',2],gpu:['nvFeynman',4],psu:'p12k'},d:'Hipótese de montagem para o roadmap de 2028.'},
+];

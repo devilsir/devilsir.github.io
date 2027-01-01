@@ -1,3 +1,4 @@
+import { EXTRA_VENDORS, additionalModels, simulatedModels } from './market-expansion.js';
 // Mercado de modelos.
 // FATO (com fonte): nome, fornecedor, data, tipo de acesso, licença, parâmetros divulgados.
 // SIMULADO: notas por domínio (s), preços (pin/pout por milhão de tokens), velocidade e confiabilidade.
@@ -12,11 +13,15 @@ export const DK = Object.keys(DOM);
 const s = (b, d = {}) => { const o = {}; for (const k of DK) o[k] = 'vis aud vid'.includes(k) ? 0 : b; for (const k in d) o[k] = k in o && o[k] ? b + d[k] : d[k]; return o; };
 
 export const VENDORS = {
+  ...EXTRA_VENDORS,
   openai: { n: 'OpenAI', c: '#8fd6bf' }, anthropic: { n: 'Anthropic', c: '#e0a07a' }, google: { n: 'Google', c: '#8ab4f8' },
   xai: { n: 'xAI', c: '#cfd6dd' }, mistral: { n: 'Mistral AI', c: '#ffb25e' }, alibaba: { n: 'Alibaba · Qwen', c: '#a99bf5' },
   deepseek: { n: 'DeepSeek', c: '#6f9bff' }, meta: { n: 'Meta', c: '#74b3ff' },
 };
 export const LIC = {
+  servico: { n:'Serviço (pesos não catalogados)',host:0,com:1,tune:0,d:'Representa o acesso gerenciado pelo fornecedor; não afirma que existam ou não pesos abertos fora deste catálogo.' },
+  nemotron: { n:'NVIDIA Nemotron Open Model License',host:1,com:1,tune:1,cond:1,d:'Licença própria NVIDIA para pesos abertos. No jogo, permite hospedagem e uso comercial; consulte seus termos na vida real.' },
+  sim_aberta: { n:'Licença aberta simulada',host:1,com:1,tune:1,d:'Hipótese de licença para esta geração futura do jogo; não representa termos de uso reais.' },
   prop:   { n: 'Proprietária (somente serviço)', host: 0, com: 1, tune: 0, d: 'Pesos não disponíveis. Você usa pelo aplicativo ou pela API do fornecedor, conforme os termos dele.' },
   apache: { n: 'Apache 2.0 (permissiva)', host: 1, com: 1, tune: 1, d: 'Permite uso comercial, modificação e redistribuição, mantendo avisos. Ainda assim, dados e código de treino podem não estar disponíveis.' },
   mit:    { n: 'MIT (permissiva)', host: 1, com: 1, tune: 1, d: 'Muito permissiva: exige manter o aviso de licença.' },
@@ -64,6 +69,7 @@ export const MODELS = [
   { id: 'sonnet56', n: 'Claude Sonnet 5.6', v: 'anthropic', date: '2026-12-21', lic: 'prop', ctx: 1000, s: s(90, { cod: 5, vis: 85, seg: 4 }), pin: 2.2, pout: 11, tps: 95, rel: .975, src: 'https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6', chk: 'pagina', note: 'O contexto usado no jogo é simulado: o trecho lido da página não informa.' },
   { id: 'opus56', n: 'Claude Opus 5.6', v: 'anthropic', date: '2026-12-21', lic: 'prop', ctx: 1000, s: s(94, { cod: 4, vis: 88, seg: 4 }), pin: 4.5, pout: 21, tps: 75, rel: .975, src: 'https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6', chk: 'pagina', note: 'O contexto usado no jogo é simulado: o trecho lido da página não informa.' },
 ];
+MODELS.push(...additionalModels(s), ...simulatedModels(s));
 for (const m of MODELS) { if (m.p && !m.a) m.a = m.p; m.t = Date.parse(m.date); }
 export const MODEL = Object.fromEntries(MODELS.map(m => [m.id, m]));
 

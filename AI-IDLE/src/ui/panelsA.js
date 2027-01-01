@@ -61,26 +61,28 @@ export const modelos = {
     if (tab === 'Contratos') return contracts(G);
     if (tab === 'Planos') return plans(G);
     if (tab === 'Calculadora') return calc(G);
-    const f = field(G, 'mk.f', 'todos'), list = (f==='arquivo'?archivedCatalog(S):avail(S)).filter(m => f==='arquivo'||f === 'todos' || (f === 'api' && m.pin) || (f === 'pesos' && m.p) || (f === LIC[m.lic] && 0) || (f === 'permissiva' && (m.lic === 'apache' || m.lic === 'mit'))).sort((a, b) => b.t - a.t);
+    const f = field(G, 'mk.f', 'todos'), vendor = field(G,'mk.vendor','todos'), future=f==='futuro'||f==='anunciados';
+    const pool = future?MODELS.filter(m=>m.t>now(S)&&(f==='futuro'||m.status==='announced')):f==='arquivo'?archivedCatalog(S):avail(S);
+    const list = pool.filter(m=>(vendor==='todos'||m.v===vendor)&&(future||f==='arquivo'||f==='todos'||(f==='api'&&m.pin)||(f==='pesos'&&m.p)||(f==='permissiva'&&(m.lic==='apache'||m.lic==='mit')))).sort((a,b)=>future?a.t-b.t:b.t-a.t);
     return h('div',
-      edu('Diferencie: ', g('api', 'API'), ' (cobrança por milhão de tokens), ', g('assinatura', 'assinatura de aplicativo'), ' (cota por pessoa) e ', g('pesos_abertos', 'pesos abertos'), ' (você hospeda, segundo a licença). Notas por domínio, preços e velocidades são ', h('b', 'simulados'), ' para o jogo. Datas, licenças e parâmetros vêm das fontes indicadas em cada modelo.'),
-      h('div.row', 'Filtrar: ', sel(G, 'mk.f', 'todos', [['todos', 'Todos'], ['api', 'Com API'], ['pesos', 'Pesos abertos'], ['permissiva', 'Licença permissiva'],['arquivo','Descontinuados (histórico)']])),
+      edu('Diferencie: ', g('api', 'API'), ' (cobrança por milhão de tokens), ', g('assinatura', 'assinatura de aplicativo'), ' (cota por pessoa) e ', g('pesos_abertos', 'pesos abertos'), ' (você hospeda, segundo a licença). Notas por domínio, preços e velocidades são ', h('b', 'simulados'), ' para o jogo. Dados históricos vêm das fontes indicadas. Após dezembro de 2026, há anúncios com datas aproximadas e cenários hipotéticos explicitamente marcados; não são confirmação de lançamentos reais.'),
+      h('div.row', 'Filtrar: ', sel(G, 'mk.f', 'todos', [['todos', 'Todos'], ['api', 'Com API'], ['pesos', 'Pesos abertos'], ['permissiva', 'Licença permissiva'],['arquivo','Descontinuados (histórico)'],['anunciados','Anunciados, ainda não lançados no jogo'],['futuro','Cronograma futuro até 2030']]), 'Empresa ',sel(G,'mk.vendor','todos',[['todos','Todas'],...Object.entries(VENDORS).map(([id,v])=>[id,v.n])])),
       h('table.t', h('thead', h('tr', h('th', 'Modelo'), h('th', 'Acesso e licença'), h('th.n', 'Média'), h('th.n', 'Entrada'), h('th.n', 'Saída'), h('th.n', 'Contexto'), h('th', ''))),
-        h('tbody', list.map(m => h('tr.click', { onclick: () => { G.form.mk = m.id; G.rerender(); } }, h('td', h('b', m.n), h('div.muted', `${VENDORS[m.v].n} · ${dateStr(m.t)}`)), h('td', m.pin ? tag('API', 'i') : null, m.p ? tag(LIC[m.lic].n.split(' ')[0], m.lic === 'pesquisa' ? 'w' : 'g') : tag('proprietária', 'v'), m.p ? h('div.muted', `${params(m.p)}${m.a !== m.p ? ` (${params(m.a)} ativos)` : ''}`) : null),
+        h('tbody', list.map(m => h('tr.click', { onclick: () => { G.form.mk = m.id; G.rerender(); } }, h('td', h('b', m.n), h('div.muted', `${VENDORS[m.v].n} · ${dateStr(m.t)}`),m.status?tag(m.status==='announced'?'Anúncio oficial · data simulada':'Cenário hipotético','w'):null,m.mediaPurpose?tag('Geração de '+(m.mediaPurpose==='imagem'?'imagem':'vídeo'),'i'):null), h('td', m.t>now(S)?tag('Ainda não disponível','w'):m.pin ? tag('API', 'i') : null, m.p ? tag(LIC[m.lic].n.split(' ')[0], m.lic === 'pesquisa' ? 'w' : 'g') : tag(m.lic==='servico'?'serviço':'proprietária', 'v'), m.p ? h('div.muted', `${params(m.p)}${m.a !== m.p ? ` (${params(m.a)} ativos)` : ''}`) : null),
           h('td.n', num(avgScore(m.s))), h('td.n', m.pin ? usd(W.apiPrice(S, m.id, 'in'), 2) : '—'), h('td.n', m.pin ? usd(W.apiPrice(S, m.id, 'out'), 2) : '—'), h('td.n', m.ctx >= 1000 ? `${num(m.ctx / 1000, 0)} mi` : `${m.ctx} mil`), h('td', G.form.mk === m.id ? '▼' : '›'))))),
       h('div.muted', 'Duas gerações mais recentes por família. Modelos descontinuados permanecem no histórico; pesos já hospedados continuam locais. Preços em US$ simulados por milhão de tokens.'),
-      G.form.mk && MODEL[G.form.mk] ? modelCard(G, MODEL[G.form.mk]) : null);
+      G.form.mk && list.some(m=>m.id===G.form.mk) ? modelCard(G, MODEL[G.form.mk]) : null);
   },
 };
 function modelCard(G, m) {
-  const S = G.S, L = LIC[m.lic], A = S.apis[m.v], retired=modelRetired(S,m.id);
+  const S = G.S, L = LIC[m.lic], A = S.apis[m.v], retired=modelRetired(S,m.id),upcoming=m.t>now(S);
   return h('div.card.hl', h('h4', m.n, h('span.r', VENDORS[m.v].n)),
-    h('div.row', tag(L.n, m.lic === 'prop' ? 'v' : m.lic === 'pesquisa' ? 'w' : 'g'), retired?tag('Descontinuado','w'):m.pin ? tag('Disponível por API', 'i') : null, m.p ? tag(`${params(m.p)} parâmetros${m.a !== m.p ? `, ${params(m.a)} ativos` : ''}`) : null, tag(`contexto ${m.ctx >= 1000 ? num(m.ctx / 1000, 0) + ' milhão' : m.ctx + ' mil'} de tokens`)),
+    h('div.row', tag(L.n, m.lic === 'prop' ? 'v' : m.lic === 'pesquisa' ? 'w' : 'g'), upcoming?tag('Ainda não disponível','w'):retired?tag('Descontinuado','w'):m.pin ? tag('Disponível por API', 'i') : null,m.status?tag(m.status==='announced'?'Anúncio oficial · data simulada':'Cenário hipotético','w'):null, m.p ? tag(`${params(m.p)} parâmetros${m.a !== m.p ? `, ${params(m.a)} ativos` : ''}`) : null, tag(`contexto ${m.ctx >= 1000 ? num(m.ctx / 1000, 0) + ' milhão' : m.ctx + ' mil'} de tokens`)),
     h('p', L.d), m.note ? h('p.muted', 'Nota: ', m.note) : null,
     hbars(DK.filter(k => m.s[k] > 0).map(k => [DOM[k], m.s[k]]), v => num(v, 0), 100),
-    h('div.src', `Fonte: `, h('a', { href: m.src, target: '_blank', rel: 'noopener' }, m.src), ` · verificação: ${m.chk === 'pagina' ? 'página oficial (31/12/2026)' : m.chk === 'imprensa' ? 'cobertura de imprensa' : 'conhecimento geral'}`),
-    h('div.row', { style: { marginTop: '8px' } }, !retired&&m.pin ? (A ? tag(`API contratada (${API_TIERS.find(t => t.id === A.tier).n})`, 'g') : btn(`Contratar API ${VENDORS[m.v].n}`, () => RES(W.signApi(S, m.v, 't1')) && G.rerender(), { cls: 'pri sm' })) : null,
-      !retired&&m.p && L.host ? btn('Hospedar em servidor próprio', () => G.go('hardware', 'Servidores'), { cls: 'sm' }) : null, m.p && !L.com ? tag('Uso comercial proibido', 'b') : null));
+    m.src?h('div.src', 'Fonte: ', h('a', { href: m.src, target: '_blank', rel: 'noopener' }, m.src), ' · '+(m.chk==='pagina'?'página oficial':m.chk==='busca'?'resumo da fonte oficial':m.chk==='imprensa'?'cobertura de imprensa':'conhecimento geral')):h('p.muted','Sem fonte factual: esta geração é inteiramente hipotética.'),
+    h('div.row', { style: { marginTop: '8px' } }, !upcoming&&!retired&&m.pin ? (A ? tag(`API contratada (${API_TIERS.find(t => t.id === A.tier).n})`, 'g') : btn(`Contratar API ${VENDORS[m.v].n}`, () => RES(W.signApi(S, m.v, 't1')) && G.rerender(), { cls: 'pri sm' })) : null,
+      !upcoming&&!retired&&m.p && L.host ? btn('Hospedar em servidor próprio', () => G.go('hardware', 'Servidores'), { cls: 'sm' }) : null, m.p && !L.com ? tag('Uso comercial proibido', 'b') : null));
 }
 function contracts(G) {
   const S = G.S, vs = Object.keys(S.apis);
@@ -92,7 +94,7 @@ function contracts(G) {
     h('h3', 'Níveis disponíveis'), h('table.t', h('tr', h('th', 'Nível'), h('th.n', 'Limite'), h('th.n', 'Desconto'), h('th.n', 'Mínimo mensal')), API_TIERS.map(t => h('tr', h('td', t.n), h('td.n', `${t.mtph} mi tok/h`), h('td.n', pct(t.disc)), h('td.n', usd(t.commit))))));
 }
 function plans(G) {
-  const S = G.S, vs = [...new Set(avail(S).filter(m => m.pin).map(m => m.v))];
+  const S = G.S, vs = [...new Set(avail(S).filter(m => m.pin && !m.mediaPurpose).map(m => m.v))];
   return h('div', edu(h('b', 'Assinatura não é API. '), 'Planos dão a cada pessoa da equipe um assistente no aplicativo, com cota mensal de mensagens, e aumentam a produtividade humana. Agentes e produtos não podem usar assinaturas. Nomes e valores são equivalentes simulados, não ofertas reais.'),
     h('div.row', 'Fornecedor ', sel(G, 'pl.v', vs[0], vs.map(v => [v, VENDORS[v].n])), 'Assentos ', inp(G, 'pl.n', Math.max(1, S.staff.length), { min: 1, w: '70px' })),
     h('div.choices', { style: { marginTop: '8px' } }, PLANS.map(p => h('button.choice', { type: 'button', onclick: () => { RES(W.subscribe(S, field(G, 'pl.v', vs[0]), p.id, field(G, 'pl.n', Math.max(1, S.staff.length)))); G.rerender(); } }, h('b', `${p.n} · ${usd(p.price)}/mês`), h('small', `${num(p.msgs)} mensagens por assento · +${pct(p.boost)} de produtividade. ${p.d}`)))),
