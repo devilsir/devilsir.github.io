@@ -6,10 +6,11 @@ import {on} from '../src/sim/core.js';
 import {parse,serialize} from '../src/sim/save.js';
 class El{
  constructor(tag,text=''){this.tagName=tag.toUpperCase();this.txt=text;this.children=[];this.attrs={};this.dataset={};this.events={};this.hidden=false;this.style={};this.className='';}
- setAttribute(k,v){this.attrs[k]=String(v);}
+ setAttribute(k,v){this.attrs[k]=String(v);if(k==='class')this.className=String(v);}
+ cloneNode(deep){const e=new El(this.tagName,this.txt);e.attrs={...this.attrs};e.className=this.className;if(deep)e.children=this.children.map(c=>c.cloneNode(true));return e;}
  appendChild(c){this.children.push(c);return c;}
  addEventListener(k,f){this.events[k]=f;}
- replaceChildren(){this.children=[];this.txt='';}
+ replaceChildren(...c){this.children=c;this.txt='';}
  get textContent(){return this.txt+this.children.map(x=>x.textContent).join('');}
  set textContent(t){this.txt=String(t);this.children=[];}
  contains(x){return this===x||this.children.some(c=>c.contains(x));}
@@ -20,6 +21,8 @@ class El{
 }
 globalThis.Node=El;
 globalThis.document={createElement:t=>new El(t),createElementNS:(_,t)=>new El(t),createTextNode:t=>new El('#text',t),getElementById:()=>null,activeElement:null};
+const {mouthShapes}=await import('../src/ui/tv-studio.js');
+assert.ok(mouthShapes('A, O. P!').includes('wide'));assert.ok(mouthShapes('A, O. P!').includes('round'));assert.ok(mouthShapes('A, O. P!').includes('closed'));
 const {createTVNews,broadcastStory,broadcastEligible}=await import('../src/ui/tv-news.js');
 const {noticias}=await import('../src/ui/panelsC.js');
 const {createNotifications}=await import('../src/ui/notifications.js');
@@ -40,14 +43,20 @@ assert.equal(tv.enqueue(news),false);
 tv.update(1,true,false);assert.ok(tv.panel.hidden);
 tv.update(1,false,true);assert.ok(tv.panel.hidden);
 tv.update(1,false,false);assert.equal(tv.active,news);assert.equal(tv.panel.hidden,false);
-assert.equal(tv.panel.querySelector('.tv-mouth').tagName,'I');
-assert.equal(tv.panel.querySelector('.tv-arm').tagName,'DIV');
-tv.update(100,true,false);assert.equal(tv.page,0);assert.equal(tv.panel.attrs['data-paused'],'true');
+assert.equal(tv.panel.querySelector('.tv-mouth').tagName,'PATH');
+assert.equal(tv.panel.querySelector('.tv-arm').tagName,'G');
+const mouth=tv.panel.querySelector('.tv-mouth'),initialMouth=mouth.attrs.d;
+const head=tv.panel.querySelector('.tv-head-art'),initialHead=head.attrs.transform;
+const poses=new Set();for(let i=0;i<12;i++){tv.update(.15,false,false);poses.add(mouth.attrs.d);}assert.ok(poses.size>2);assert.notEqual(initialHead,head.attrs.transform);
+assert.equal(tv.panel.querySelector('.tv-studio-svg').attrs.viewBox,'0 0 384 208');
+assert.ok(tv.panel.querySelector('.tv-topic-art').children.length>0);
+const frozen=mouth.attrs.d;tv.update(100,true,false);assert.equal(mouth.attrs.d,frozen);assert.equal(tv.page,0);assert.equal(tv.panel.attrs['data-paused'],'true');
 tv.update(100,false,true);assert.ok(tv.panel.hidden);assert.equal(tv.page,0);
 tv.update(1,false,false);assert.ok(!tv.panel.hidden);
 const button=(text,scope=tv.panel)=>scope.querySelectorAll('button').find(x=>x.textContent===text);
-button('Próximo').click();assert.equal(tv.page,1);assert.match(tv.panel.querySelector('.tv-dialogue').textContent,/\+35%/);
+button('Próximo').click();assert.equal(tv.page,1);assert.equal(tv.panel.attrs['data-page'],'1');assert.match(tv.panel.querySelector('.tv-dialogue').textContent,/\+35%/);
 button('Voltar').click();assert.equal(tv.page,0);
+G.opts.reduce=true;tv.update(.5,false,false);assert.equal(mouth.attrs.d,initialMouth);assert.equal(head.attrs.transform,initialHead);G.opts.reduce=false;
 tv.update(100,false,false);assert.equal(tv.page,1);
 for(let i=0;i<100;i++)tv.enqueue({...news,id:'q'+i});
 assert.equal(tv.queued,6);

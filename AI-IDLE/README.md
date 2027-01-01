@@ -214,3 +214,11 @@ O calendário público avança quatro vezes mais devagar, sem alterar as duraç�
 - Receitas, despesas, salários, dívidas, tributos, ciclos diários, janelas de tokens e faturamento mensal preservam o ritmo operacional anterior, evitando uma aceleração ou redução artificial de apenas um lado da economia. As métricas de taxas são rotuladas em horas operacionais, e suas equivalências ficam indicadas na interface. Um mês financeiro é um ciclo operacional, não o intervalo entre duas viradas do mês histórico.
 - Saves antigos mantêm a data absoluta de carregamento, os identificadores e o trabalho já feito. O novo calendário é ancorado na hora daquele save e só avança em ritmo reduzido a partir daí; não reescala pagamentos nem futuros trabalhos já iniciados. A pausa explícita é persistente; não há avanço offline de jogo pausado. Para jogos não pausados, a retomada offline segue o limite anterior de horas operacionais.
 - `src/sim/calendar.js`: relógio histórico e conversões; `core.js`, `game.js` e `save.js`: relógio operacional, cronologia e migração; `tests/calendar.mjs`: quatro velocidades, pesquisa de 17 dias, conclusão de treino e entrega, data exata de lançamento, migração, cobrança e cotas, pausa e progresso offline.
+
+## Telejornal ilustrado
+
+O estúdio usa SVG original responsivo, sem imagens ou dependências externas. O apresentador tem postura articulada, piscadas, movimentos de cabeça, mãos e tronco; a boca alterna aproximadamente as formas de vogais e consoantes do texto exibido (não é sincronização fonética de áudio). A abertura, a passagem da manchete aos efeitos e o gráfico temático acompanham o boletim. A legenda de efeitos apresenta os valores reais da notícia no jogo. A pausa congela as poses, e a redução de movimento mantém uma apresentação estática. O painel continua dispensável, navegável e recuperável pelo histórico; não adiciona som.
+
+- `src/ui/tv-studio.js`: geometria SVG, temas, abertura, expressões e temporização.
+- `src/ui/tv-news.js`: manchetes, efeitos, temporização, pausa, fila e reprodução.
+- `tests/tv-news.mjs`: gatilhos reais, histórico, geometria, formas da boca, mudanças de pose e redução de movimento.

@@ -1,5 +1,6 @@
 import {h,fill,btn,dateStr,num} from './dom.js';
 import {REGIONS,ROTAS} from '../data/regions.js';
+import {presenter} from './tv-studio.js';
 import {kindName} from '../sim/society.js';
 
 const FX={
@@ -30,28 +31,21 @@ export function broadcastStory(n){
  return {label,headline,introduction,impact,effects};
 }
 
-function presenter(){
- return h('div.tv-screen',{'aria-hidden':'true'},
-   h('div.tv-studio',h('div.tv-world','◎'),h('span.tv-live','● BOLETIM'),h('div.tv-anchor',
-     h('div.tv-hair'),h('div.tv-face',h('i.tv-brow.left'),h('i.tv-brow.right'),h('i.tv-eye.left'),h('i.tv-eye.right'),h('i.tv-nose'),h('i.tv-mouth')),
-     h('div.tv-neck'),h('div.tv-jacket',h('i.tv-lapel.left'),h('i.tv-lapel.right'),h('i.tv-shirt'),h('i.tv-tie')),
-     h('div.tv-arm',h('i.tv-hand')),h('div.tv-desk',h('i.tv-paper'))),
-     h('div.tv-station','AI / NEWS')));
-}
-
 export function createTVNews(G,openHistory){
+ const studio=presenter();
  const title=h('h3'),label=h('span.tv-label'),speech=h('p.tv-dialogue',{'aria-live':'polite'}),pageText=h('span.tv-page');
  const source=h('a.tv-source',{target:'_blank',rel:'noopener'},'Fonte do acontecimento');
  const next=btn('Próximo',()=>advance(),{cls:'sm'}), prev=btn('Voltar',()=>showPage(0),{cls:'sm'});
  const panel=h('aside.tv-news',{hidden:true,'aria-label':'Telejornal do jogo'},
    h('header.tv-head',h('strong','Telejornal'),label,h('button.tv-x',{type:'button','aria-label':'Fechar telejornal',title:'Fechar',onclick:()=>dismiss()},'×')),
-   presenter(),title,speech,source,
+   studio.node,title,speech,source,
    h('footer.tv-footer',prev,pageText,next,btn('Histórico',()=>{dismiss();openHistory();},{cls:'sm'})));
  const pending=[];let active=null,story=null,page=0,remaining=0,cooldown=0;
  function showPage(p){
    if(!active)return;page=p;speech.textContent=p?story.impact:story.introduction;
    speech.scrollTop=0;pageText.textContent=(p+1)+'/2';prev.hidden=p===0;
    next.textContent=p?'Encerrar':'Próximo';remaining=Math.max(8,Math.min(45,4+speech.textContent.length/15));
+   studio.story(active,story,p,speech.textContent,remaining);panel.setAttribute('data-page',p);
  }
  function start(n){active=n;story=broadcastStory(n);label.textContent=story.label;title.textContent=story.headline;source.hidden=!/^https?:\/\//i.test(n.src||'');if(!source.hidden)source.setAttribute('href',n.src);showPage(0);panel.hidden=false;}
  function dismiss(){active=null;panel.hidden=true;cooldown=7;}
@@ -65,7 +59,7 @@ export function createTVNews(G,openHistory){
  function update(dt,paused,blocked){
    panel.setAttribute('data-paused',paused||blocked?'true':'false');
    if(blocked){panel.hidden=true;return;}
-   if(active){if(panel.hidden)panel.hidden=false;if(!paused&&!(panel.matches?.(':hover'))&&!panel.contains?.(document.activeElement)){remaining-=dt;if(remaining<=0)advance();}return;}
+   if(active){studio.update(dt,paused,G.opts?.reduce||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);if(panel.hidden)panel.hidden=false;if(!paused&&!(panel.matches?.(':hover'))&&!panel.contains?.(document.activeElement)){remaining-=dt;if(remaining<=0)advance();}return;}
    if(paused)return;
    cooldown=Math.max(0,cooldown-dt);
    if(!cooldown&&pending.length)start(pending.shift());
