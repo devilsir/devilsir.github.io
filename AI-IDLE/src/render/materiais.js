@@ -3,6 +3,7 @@
 // O mapa de luz (tLuz) cobre o terreno visto de cima: rgb = luz ambiente local, a = oclusão de contato.
 import * as THREE from 'three';
 import { atlasFolhas } from './flora.js';
+import { workflowScreenGLSL } from './workflow-screen.js';
 import { criarTexturas, criarTelas, mancha, EMISSIVA, CAMADA } from './texturas.js';
 
 const vazia = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
@@ -166,10 +167,11 @@ export function recursos(tam, aniso) {
     leds: estender(base(), { LEDS: '' }),
     tl: new THREE.ShaderMaterial({ // telas: conteúdo em camadas, rolagem no código e no terminal
       uniforms: { tTelas: U.tTelas, tPosto: U.tPosto, uApagao: U.uApagao }, defines: {},
-      vertexShader: 'precision highp sampler2D; uniform sampler2D tPosto; attribute vec4 aSurf; varying vec2 vU; varying float vT; varying float vF; varying vec2 vP; varying vec3 vN2, vV2; void main(){ vU = uv; vP = texelFetch(tPosto, ivec2(int(aSurf.x + .5), 0), 0).rg; vT = aSurf.z; vF = aSurf.w; vec4 mv = modelViewMatrix * vec4(position, 1.); vN2 = normalMatrix * normal; vV2 = -mv.xyz; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: `precision highp sampler2DArray; uniform sampler2DArray tTelas; uniform float uApagao; varying vec2 vU, vP; varying float vT, vF; varying vec3 vN2, vV2;
+      vertexShader: 'precision highp sampler2D; uniform sampler2D tPosto; attribute vec4 aSurf; varying vec2 vU; varying float vT; varying float vF; varying vec4 vP; varying vec3 vN2, vV2; void main(){ vU = uv; vP = texelFetch(tPosto, ivec2(int(aSurf.x + .5), 0), 0); vT = aSurf.z; vF = aSurf.w; vec4 mv = modelViewMatrix * vec4(position, 1.); vN2 = normalMatrix * normal; vV2 = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `precision highp sampler2DArray; uniform sampler2DArray tTelas; uniform float uApagao; varying vec2 vU; varying vec4 vP; varying float vT, vF; varying vec3 vN2, vV2;
+        ${workflowScreenGLSL}
         void main(){ float c = floor(vT + .5); vec2 u = vU; float rola = c < 1.5 ? 1. : 0.; u.y -= rola * floor(vP.y * (2. + vF * 3.) + vF * 20.) / 20.;
-          vec3 k = texture(tTelas, vec3(u, c)).rgb; float nv = max(0., dot(normalize(vN2), normalize(vV2))), borda = smoothstep(0., .02, min(min(vU.x, 1. - vU.x), min(vU.y, 1. - vU.y)));
+          vec3 k = vP.z > .5 ? workflowScreen(vU, vP.z, vP.w, vP.y, vF) : texture(tTelas, vec3(u, c)).rgb; float nv = max(0., dot(normalize(vN2), normalize(vV2))), borda = smoothstep(0., .02, min(min(vU.x, 1. - vU.x), min(vU.y, 1. - vU.y)));
           vec2 pt = (vU - vec2(.955, .07)) * vec2(1.7, 1.); float led = (1. - smoothstep(.008, .018, length(pt))) * (1. - vP.x) * (1. - uApagao);
           gl_FragColor = vec4(vec3(.9, .42, .08) * led + k * 1.35 * vP.x * (1. - .97 * uApagao) * (.55 + .45 * nv) * borda + vec3(.05, .07, .1) * pow(clamp(1. - nv, 0., 1.), 3.), 1.);
           #include <colorspace_fragment>

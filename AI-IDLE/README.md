@@ -28,7 +28,7 @@ A navegação tem cinco destinos na lateral (Trabalho, IA, Servidores, Mundo e E
 
 | Tela | O que você faz |
 |---|---|
-| Instalação 3D | Escritório ou datacenter vivo, com arquitetura, marcos, rua e vegetação próprios de cada uma das nove regiões: pessoas andam, sentam, descansam e se reúnem; agentes holográficos mudam de estado conforme a tarefa; racks esquentam, ventoinhas giram conforme a carga de refrigeração, água circula pelos CDUs, pacotes trafegam pela rede, torres soltam vapor e protestos aparecem do lado de fora. Todos desviam de móveis, mesas e canteiros. As telas só acendem com alguém trabalhando nelas. Chuva, tempestade, enchente, neve, areia e fumaça mudam a cena. Camadas de calor, energia, rede e água. |
+| Instalação 3D | Escritório ou datacenter vivo, com arquitetura, marcos, rua e vegetação próprios de cada uma das nove regiões: pessoas andam, sentam, descansam e se reúnem; agentes holográficos mudam de estado conforme a tarefa; racks esquentam, ventoinhas giram conforme a carga de refrigeração, água circula pelos CDUs, pacotes trafegam pela rede, torres soltam vapor e protestos aparecem do lado de fora. Todos desviam de móveis, mesas e canteiros. Cada estação acomoda uma pessoa e dois agentes simultaneamente, mesmo em outros andares e filiais. As telas acendem quando alguém trabalha; 24 animações procedurais (seis por etapa de planejamento, desenvolvimento, testes e revisão) acompanham a etapa e o progresso reais da tarefa. Chuva, tempestade, enchente, neve, areia e fumaça mudam a cena. Camadas de calor, energia, rede e água. |
 | Globo | Regiões, instalações, nível dos mananciais, rotas de suprimento, navios e quatro passagens estratégicas (Ormuz, Suez, Panamá e Malaca). Quando uma aperta, o tráfego cai ou desvia. O El Niño ou a La Niña aparece no Pacífico, e os fenômenos em curso, sobre cada região. |
 | Mundo | Quatro portes de datacenter, da borda à hiperescala; exposição geopolítica, proteções e acontecimentos em curso. Aba Clima: El Niño e La Niña com projeção de seis meses, efeito em cada região e riscos da estação. |
 | Empresa | Indicadores, reputação, missões tutoriais e diário. |
@@ -54,8 +54,8 @@ Teclado: Espaço pausa, 1 a 4 mudam a velocidade, G alterna o globo, R gira o m�
 ```
 index.html, server.mjs
 src/data/     catálogos expansíveis: modelos, hardware, regiões, linha do tempo, pessoas, mercado, pesquisa
-src/sim/      simulação pura, sem DOM: núcleo, computação, infraestrutura, trabalho, laboratório, mercado, sociedade, clima, finanças, jogo, saves
-src/render/   Three.js, tudo procedural: world (cena e animação), models3d (módulos), pessoas (NPCs e agentes), cenario (paredes, rua, regiões, mapa de luz), predios (arquitetura e marcos por região), blocos (andares, subsolo e pátio da empresa), flora (árvores, cercas e capim com vento), lote (geometria em lote), texturas e materiais (PBR), pos (brilho, oclusão, reflexo), paisagem (manancial, captação, entorno e clima), nav (grade de obstáculos e rotas das pessoas), globe
+src/sim/      simulação pura, sem DOM: núcleo, computação, infraestrutura, stations (capacidade e distribuição independente de pessoas e agentes), trabalho, laboratório, mercado, sociedade, clima, finanças, jogo, saves
+src/render/   Three.js, tudo procedural: world (cena e animação), workflow-screen (24 animações dos monitores ligadas às etapas), models3d (módulos), pessoas (NPCs e agentes), cenario (paredes, rua, regiões, mapa de luz), predios (arquitetura e marcos por região), blocos (andares, subsolo e pátio da empresa), flora (árvores, cercas e capim com vento), lote (geometria em lote), texturas e materiais (PBR), pos (brilho, oclusão, reflexo), paisagem (manancial, captação, entorno e clima), nav (grade de obstáculos e rotas das pessoas), globe
 src/ui/       painéis, componentes, gráficos, glossário, estilos
 src/audio.js  sons sintetizados com Web Audio (nada externo)
 vendor/three/ Three.js r188 (MIT), somente os arquivos usados

@@ -1,6 +1,6 @@
 // Testes automáticos da simulação (sem navegador): node tests/run.mjs
 // Em paralelo, cada processo com uma parte: node tests/run.mjs 1/3, 2/3 e 3/3
-import { newGame, S0 } from '../src/sim/state0.js';
+import { newGame, S0, makePerson } from '../src/sim/state0.js';
 import { step, startResearch, offline } from '../src/sim/game.js';
 import * as I from '../src/sim/infra.js';
 import * as W from '../src/sim/work.js';
@@ -12,6 +12,8 @@ import * as Ag from '../src/sim/agua.js';
 import * as Ge from '../src/sim/geo.js';
 import * as Cl from '../src/sim/clima.js';
 import { FENOMENOS, TELE, TEMPO, NOME_FENOMENO } from '../src/data/clima.js';
+import { stationSlots, stationRoster } from '../src/sim/stations.js';
+import { monitorTask, WORKFLOW_VARIANTS, workflowVariant } from '../src/render/workflow-screen.js';
 import { Nav } from '../src/render/nav.js';
 import { TIMELINE } from '../src/data/timeline.js';
 import { PORTES } from '../src/data/geo.js';
@@ -168,6 +170,34 @@ t('obras independentes podem coexistir com expansão lateral e preservam móveis
   ok(I.ampliar(S, st, 'patio').ok); ok(I.ampliar(S, st, 'andar').ok); ok(!I.ampliar(S, st, 'subsolo').ok);
 });
 
+t('uma pessoa e dois agentes ativos por estação sem consumir as vagas uns dos outros', () => {
+  const S = newGame({ seed: 9, cash: 5e6 }); const st = S.sites[0];
+  S.staff.push(makePerson(S, 'dev')); eq(W.desks(S), 2); eq(W.agentCap(S), 4);
+  ok(W.signApi(S, 'openai', 't1').ok);
+  for (let i = 0; i < 4; i++) ok(W.hireAgent(S, 'programador', 'mkt:gpt35').ok);
+  ok(!W.hireAgent(S, 'programador', 'mkt:gpt35').ok);
+  let r = stationRoster(S); eq(r.stations.length, 2);
+  ok(r.stations.every(x => !!x.person && x.agents.length === 2));
+  const m = st.mods.find(m => m.t === 'mesa'); ok(I.removeMod(S, st, m.id).ok); eq(W.agentCap(S), 2);
+  r = stationRoster(S); eq(r.stations[0].agents.length, 2); eq(r.extraPeople.length, 1); eq(r.extraAgents.length, 2); eq(S.agents.length, 4);
+  ok(I.removeMod(S, st, st.mods.find(m => m.t === 'mesa').id).ok); eq(W.agentCap(S), 0);
+});
+t('estações em outros andares e filiais têm vagas e atores independentes', () => {
+  const S = newGame({ seed: 3, cash: 5e6 }), a = S.sites[0]; a.up = 1; a.sub = 1;
+  ok(I.place(S, a, 'mesa', 0, 0, 0, 1).ok); ok(I.place(S, a, 'mesa', 0, 0, 0, -1).ok);
+  const b = S0.site('filial', 'escritorio', 'br', 'Filial'); S.sites.push(b); ok(I.place(S, b, 'mesa', 0, 0).ok);
+  b.building = 12; eq(W.agentCap(S), 8); b.building = 0; eq(W.agentCap(S), 10);
+  for (let i = 0; i < 4; i++) S.staff.push(makePerson(S, 'dev'));
+  ok(W.signApi(S, 'openai', 't1').ok); for(let i=0;i<10;i++)ok(W.hireAgent(S, 'programador', 'mkt:gpt35').ok);
+  const r = stationRoster(S); eq(r.stations.map(x=>x.floor).join(','),'0,0,1,-1,0'); eq(r.stations.at(-1).siteId,'filial');
+  eq(new Set(r.stations.flatMap(x => x.agents.map(y => y.id))).size,10); eq(new Set(r.stations.map(x=>x.person.id)).size,5);eq(r.extraAgents.length,0);
+});
+t('monitores refletem quatro etapas reais e seis variações por etapa', () => {
+  eq(WORKFLOW_VARIANTS.length,4); ok(WORKFLOW_VARIANTS.every(x=>x.length===6)); eq(new Set(WORKFLOW_VARIANTS.flat()).size,24);
+  for(let stage=0;stage<4;stage++){const z=monitorTask({st:stage,u:[10,10,10,10],left:[5,5,5,5]});eq(z.stage,stage+1);near(z.progress,.5,1e-9);}
+  eq(monitorTask(null).stage,0);eq(monitorTask({st:2,wait:'aprovar'}).stage,0);
+  eq(new Set(Array.from({length:6},(_,i)=>workflowVariant(.24,i*8))).size,6);
+});
 t('falência após 45 dias de caixa negativo', () => { const S = newGame({ seed: 3, cash: -1000 }); step(S, 24 * 50); eq(S.over, 'falencia'); });
 
 t('sandbox: caixa inicial e data configuráveis, sem valores inválidos', () => {

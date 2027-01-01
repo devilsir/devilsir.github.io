@@ -1,3 +1,4 @@
+import { stationSlots } from './stations.js';
 // Trabalho: contratos de IA, agentes, encomendas, fluxo planejar→implementar→testar→revisar e RH.
 import { AGENT_ROLES, ROLES, TRAITS, DEPTS } from '../data/people.js';
 import { PLANS, API_TIERS, MODEL, LIC } from '../data/models.js';
@@ -46,12 +47,12 @@ export function subBoost(S) { let left = S.staff.length, b = 0; for (const s of 
 // ======================= agentes
 export const refOk = (S, ref) => { const m = getModel(S, ref); if (!m) return 'Modelo inexistente.'; if (!m.own && LIC[m.lic] && !LIC[m.lic].com) return 'Licença de pesquisa: uso comercial proibido.'; if (ref.startsWith('mkt:') && m.m.t > now(S)) return 'Modelo ainda não lançado.'; if (m.m.pin && ref.startsWith('mkt:')) { return S.apis[m.m.v] ? '' : 'Contrate a API do fornecedor antes.'; } const h = hosting(S)[ref]; return h?.fits ? '' : 'Hospede este modelo em um servidor de inferência.'; };
 export function hireAgent(S, role, ref, name) {
-  if (!AGENT_ROLES[role]) return no('Função inválida.'); const bad = refOk(S, ref); if (bad) return no(bad); if (S.agents.length >= agentCap(S)) return no('Sem estações livres: cada mesa comporta 1 pessoa ou 2 agentes.');
+  if (!AGENT_ROLES[role]) return no('Função inválida.'); const bad = refOk(S, ref); if (bad) return no(bad); if (S.agents.length >= agentCap(S)) return no('Sem estações livres: cada estação comporta 1 pessoa e 2 agentes simultaneamente.');
   const a = { id: uid(S, 'a'), n: (name || `${AGENT_ROLES[role].n} ${S.agents.filter(x => x.role === role).length + 1}`).slice(0, 26), role, ref, tools: has(S, 'ferramentas'), rag: false, mem: false, sup: true, xp: 0, ok: 0, bad: 0, tok: 0, cost: 0, task: null, st: 'livre' };
   S.agents.push(a); emit('sites'); return yes(`${a.n} entrou em operação.`, { agent: a });
 }
-export const desks = S => sum(S.sites.filter(s => !s.building), s => layout(S, s).desks);
-export const agentCap = S => Math.max(2, Math.floor((desks(S) - S.staff.length) * 2) + 2);
+export const desks = S => stationSlots(S).length;
+export const agentCap = S => desks(S) * 2;
 export function fireAgent(S, id) { const a = S.agents.find(x => x.id === id); if (!a) return no('Agente não encontrado.'); release(S, a); S.agents = S.agents.filter(x => x.id !== id); emit('sites'); return yes('Agente desativado.'); }
 export function setAgent(S, a, o) {
   if (o.ref) { const b = refOk(S, o.ref); if (b) return no(b); } if (o.tools && !has(S, 'ferramentas')) return no('Pesquise Uso de ferramentas.'); if (o.rag && !has(S, 'rag')) return no('Pesquise RAG.'); if (o.mem && !has(S, 'memoria')) return no('Pesquise Memória externa.');
@@ -199,3 +200,4 @@ function finish(S, t) {
 
 /** Por que uma etapa está parada? (para a interface) */
 export function stallReason(S, t) { const s = ST[t.st], W = t.cfg.who[s]; const ag = S.agents.some(a => canAgent(a, t)), pp = S.staff.some(p => p.dept === 'projetos' && !p.off && p.energy > 12); if (W === 'agente' && !ag) return `Nenhum agente sabe executar esta etapa: ative um .`; if (W === 'humano' && !pp) return 'Nenhuma pessoa disponível em Projetos (cansaço, folga ou greve).'; if (!ag && !pp) return `Sem agente capaz () e sem pessoa disponível em Projetos.`; return 'Aguardando alguém terminar outra tarefa.'; }
+

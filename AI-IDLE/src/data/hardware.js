@@ -78,7 +78,7 @@ export const CLOUD = [
 // evap: litros evaporados por kWh de calor · wd: litros captados por kWh de calor
 export const MODULES = {
   // Escritório
-  mesa:     { n: 'Estação de trabalho', g: 'Escritório', w: 2, h: 1, price: 900, desk: 1, d: 'Lugar para 1 pessoa ou 2 agentes digitais. Sem mesa, a produtividade cai pela metade.' },
+  mesa:     { n: 'Estação de trabalho', g: 'Escritório', w: 2, h: 1, price: 900, desk: 1, d: 'Lugar para 1 pessoa e 2 agentes de IA simultaneamente. A falta de uma estação reduz a produtividade humana.' },
   bancada:  { n: 'Bancada de computador', g: 'Escritório', w: 1, h: 1, price: 350, slots: 1, small: true, d: 'Abriga 1 computador pequeno (até 1,2 kW).' },
   reuniao:  { n: 'Sala de reunião', g: 'Escritório', w: 3, h: 2, price: 4200, meet: 1, d: 'Equipes complementares rendem mais nos projetos.' },
   cafe:     { n: 'Copa', g: 'Escritório', w: 2, h: 1, price: 1800, rest: 5, d: 'Recupera energia da equipe.' },
@@ -126,3 +126,4 @@ export const SITE_TYPES = {
   escritorio: { n: 'Escritório', base: 0, rent: 900, w: 10, h: 8, max: 22, grid: 25, d: 'Pessoas, agentes e poucos computadores.' },
   datacenter: { n: 'Datacenter regional', base: 140000, rent: 5200, w: 16, h: 12, max: 34, grid: 60, build: 30, d: 'Terreno industrial para racks, energia e refrigeração.' },
 };
+

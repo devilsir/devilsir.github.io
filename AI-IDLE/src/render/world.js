@@ -12,6 +12,8 @@ import { MODULES } from '../data/hardware.js';
 import { ROLES, AGENT_ROLES } from '../data/people.js';
 import { layout, dims, fits, center } from '../sim/infra.js';
 import { ST } from '../sim/work.js';
+import { stationRoster } from '../sim/stations.js';
+import { monitorTask } from './workflow-screen.js';
 import { createGlobe } from './globe.js';
 import { Nav } from './nav.js';
 import { corpo, subsolo, elevador, ALT } from './blocos.js';
@@ -106,9 +108,6 @@ export function createWorld(el, getS, opts) {
     cen.entrada.visible = nivel === 0; cen.rodape.visible = nivel !== -1;
     cen.fora.visible = nivel !== -1; cen.fora.position.y = nivel > 0 ? -ALT * nivel : 0; cen.dentro.visible = nivel !== 'f'; cen.piso.visible = nivel !== -1;
   }
-  /** Quem trabalha neste nível: as pessoas ocupam as mesas em ordem, do térreo para cima e por fim o subsolo */
-  const LUGARES = { mesa: 1, labor: 1, anotacao: 3, noc: 2 };
-  function turno(st) { let ini = 0, r = [0, 0]; for (const f of [...andares(st).filter(x => x >= 0).reverse(), ...(st.sub ? [-1] : [])]) { let n = 0; for (const m of st.mods) if (nivelDe(m) === f && !(m.wait > 0)) n += LUGARES[m.t] || 0; if (f === nivel) r = [ini, ini + n]; ini += n; } return { ini: r[0], fim: r[1], total: ini }; }
   /** Tubulações de água (CDU → racks) e cabos de rede (switch → racks), pelo alto, em uma malha por tipo */
   function ligar(L) {
     tubos = {}; const pr = { agua: [], net: [] };
@@ -124,10 +123,34 @@ export function createWorld(el, getS, opts) {
   function postosDe(B, ini, seats) {
     const g = Math.min(1023, nPosto++), ids = [g, ...seats.map(() => Math.min(1023, nPosto++))]; for (let v = ini; v < B.p.length / 3; v += 4) { let x = 0, y = 0, z = 0; for (let i = 0; i < 4; i++) { x += B.p[(v + i) * 3] / 4; y += B.p[(v + i) * 3 + 1] / 4; z += B.p[(v + i) * 3 + 2] / 4; } let id = 0, md = 1.35; if (y > 1.05) id = g; else seats.forEach((s, i) => { const dx = s.x - x, dz = s.z - z, nx = B.n[v * 3], nz = B.n[v * 3 + 2], fr = dx * nx + dz * nz, d = Math.hypot(dx, dz); if (fr > .08 && Math.abs(dx * nz - dz * nx) < .82 && d < md) { md = d; id = ids[i + 1]; } }); for (let i = 0; i < 4; i++) B.s[(v + i) * 4] = id; } return ids;
   }
-  /** Só há movimento na tela de quem está sentado trabalhando (ou de um agente em tarefa sobre a estação) */
-  const emUso = new Set(); function animarTelas(S, dt) {
-    emUso.clear(); for (const w of walkers.values()) { if (w.kind !== 'a') { if (w.lugar && !w.path.length && !w.trans) { emUso.add(w.lugar.posto); emUso.add(w.lugar.grupo); } continue; } const a = S.agents.find(x => x.id === w.id), l = assentos.desk, d = l[Math.floor(w.ordem / 2) % Math.max(1, l.length)]; if (d && a?.task && a.st === 'trabalhando') emUso.add(d.posto); }
-    const D = U.tPosto.value.image.data; for (let i = 1; i < Math.min(1024, nPosto); i++) { const on = emUso.has(i) ? 1 : 0; D[i * 4] = Math.max(0, Math.min(1, D[i * 4] + (on ? 2.5 : -.9) * dt)); if (on) D[i * 4 + 1] += dt; } U.tPosto.value.needsUpdate = true;
+  const emUso = new Set(), stageByScreen = new Map();
+  function animarTelas(S, dt) {
+    emUso.clear(); stageByScreen.clear();
+    const tasks = new Map(S.tasks.map(t => [t.id, t])), people = new Map(S.staff.map(p => [p.id, p])), agents = new Map(S.agents.map(a => [a.id, a]));
+    const acender = (seat, info, priority) => {
+      if (!seat) return;
+      for (const id of [seat.posto, seat.grupo]) {
+        if (!id) continue; emUso.add(id);
+        if (info.stage && (!stageByScreen.has(id) || stageByScreen.get(id).priority < priority)) stageByScreen.set(id, { ...info, priority });
+      }
+    };
+    for (const w of walkers.values()) {
+      if (w.kind === 'a') {
+        const a = agents.get(w.id); if (a?.task && a.st === 'trabalhando') acender(w.station, monitorTask(tasks.get(a.task)), 1);
+      } else {
+        const p = people.get(w.id);
+        if (w.lugar && !w.path.length && !w.trans) acender(w.lugar, monitorTask(p && !p.off && !S.strike ? tasks.get(p.task) : null), 2);
+      }
+    }
+    const D = U.tPosto.value.image.data;
+    for (let i = 1; i < Math.min(1024, nPosto); i++) {
+      const on = emUso.has(i), info = stageByScreen.get(i);
+      D[i * 4] = Math.max(0, Math.min(1, D[i * 4] + (on ? 2.5 : -.9) * dt));
+      if (on) D[i * 4 + 1] += dt;
+      if (on) { D[i * 4 + 2] = info?.stage || 0; D[i * 4 + 3] = info?.progress || 0; }
+      else if (!D[i * 4]) { D[i * 4 + 2] = 0; D[i * 4 + 3] = 0; }
+    }
+    U.tPosto.value.needsUpdate = true;
   }
   /** Rua: pedestres na calçada oposta, alguém no ponto e na mesa da praça, e carros com farol */
   function povoar(st) {
@@ -203,8 +226,18 @@ export function createWorld(el, getS, opts) {
   function syncActors() {
     const S = getS(), st = S.sites.find(s => s.id === siteId); if (!st || st.building) return; const home = st.id === S.sites[0].id, ids = new Set(); let novo = false;
     const entra = (id, mk, kind, rid, pick, extra) => { ids.add(id); let w = walkers.get(id); if (!w) { const g = mk(); if (pick) { g.userData.pick = pick; pickables.push(g); } root.add(g); w = { g, kind, id: rid, path: [], st: 'parado', t: Math.random() * .6, h: hash(rid) }; walkers.set(id, w); novo = true; if (kind !== 'a') { const [x, z] = nivel === 0 ? lugarLivre((w.h % 5) * .7 - 1.4, H / 2 - .5, w) : lugarLivre(W / 2 - 1, -H / 2 + .8, w); g.position.set(x, 0, z); g.rotation.y = Math.PI; } } Object.assign(w, extra); };
-    const T = turno(st), aqui = (i, d = i) => nivel !== 'f' && ((d >= T.ini && d < T.fim) || (nivel === 0 && d >= T.total)); if (home) { S.staff.forEach((p, i) => aqui(i) && entra(p.id, () => pessoa(R, ROLES[p.role].c, p.look, p.role, { v: hash(p.id) % 12 }), 'p', p.id, { kind: 'person', id: p.id }, { mesa: i < T.fim ? assentos.desk[i - T.ini] || null : null, ordem: i < T.fim ? i - T.ini : i })); S.agents.forEach((a, i) => aqui(i, i >> 1) && entra(a.id, () => agente(R, AGENT_ROLES[a.role].c), 'a', a.id, { kind: 'agent', id: a.id }, { ordem: (i >> 1) < T.fim ? i - T.ini * 2 : i })); }
-    if (st.type === 'datacenter' && nivel !== 'f') for (const p of S.staff.filter(p => p.dept === 'infra').slice(0, 4)) entra('t' + p.id, () => pessoa(R, ROLES[p.role].c, p.look, p.role, { capacete: 1, v: hash(p.id) % 12 }), 't', p.id);
+    if (nivel !== 'f') {
+      const roster = stationRoster(S), seats = new Map(assentos.desk.filter(a => MODULES[a.m.t]?.desk).map(a => [a.m.id, a]));
+      const personAt = (p, seat, i) => entra(p.id, () => pessoa(R, ROLES[p.role].c, p.look, p.role, { v: hash(p.id) % 12 }), 'p', p.id, { kind: 'person', id: p.id }, { mesa: seat || null, ordem: i });
+      for (const [i, station] of roster.stations.entries()) {
+        if (station.siteId !== siteId || station.floor !== nivel) continue;
+        const seat = seats.get(station.moduleId); if (!seat) continue;
+        if (station.person) personAt(station.person, seat, i);
+        station.agents.forEach((a, lane) => entra(a.id, () => agente(R, AGENT_ROLES[a.role].c), 'a', a.id, { kind: 'agent', id: a.id }, { station: seat, lane, ordem: i * 2 + lane }));
+      }
+      if (home && nivel === 0) roster.extraPeople.forEach((p, i) => personAt(p, null, i + roster.stations.length));
+      if (st.type === 'datacenter') for (const p of S.staff.filter(p => p.dept === 'infra' && !ids.has(p.id)).slice(0, 4)) entra('t' + p.id, () => pessoa(R, ROLES[p.role].c, p.look, p.role, { capacete: 1, v: hash(p.id) % 12 }), 't', p.id);
+    }
     for (const [id, w] of walkers) if (!ids.has(id)) { tira(w); walkers.delete(id); }
     // manifestantes do lado de fora, se houver protesto na região (refeitos só quando o protesto muda)
     const pr = nivel === 0 || nivel === 'f' ? S.society[st.region]?.protests || [] : [], ch = pr.map(p => p.g + Math.min(16, 4 + Math.round(p.size / 25))).join(); if (ch !== crowdCh) {
@@ -222,7 +255,7 @@ export function createWorld(el, getS, opts) {
   }
   function decidir(w, p, S, st) { // próxima ação a partir do estado real da simulação: [x, z, pose, assento?]
     const vago = l => { const u = new Set([...walkers.values()].filter(q => q !== w).map(q => q.lugar)); return l.filter(a => !u.has(a)); }, vai = a => { w.lugar = a; return [a.p.x, a.p.z, a.pose, 1]; }, em = (x, z, pose) => [...lugarLivre(x, z, w), pose], antes = w.lugar; w.lugar = null; w.olha = null;
-    if (w.kind === 't') { const racks = [...new Set(st.servers.filter(v => v.state === 'falha').map(v => v.mod))], n = [...walkers.values()].filter(q => q.kind === 't').indexOf(w), bad = racks[n] ? modG.get(racks[n]) : null, noc = !bad && n < 1 ? vago(assentos.desk) : []; if (noc.length) return vai(noc.includes(antes) ? antes : noc[0]); const g = bad || [...modG.values()][Math.floor(Math.random() * modG.size)]; if (!g) return null; const [, h] = dims(g.userData.mod.t, 0), f = V(0, 0, h / 2 + .4).applyMatrix4(g.matrixWorld); w.olha = bad ? g.position : Math.random() < .5 ? g.position : null; return em(f.x, f.z, bad ? 'conserta' : 'parado'); }
+    if (w.kind === 't') { const racks = [...new Set(st.servers.filter(v => v.state === 'falha').map(v => v.mod))], n = [...walkers.values()].filter(q => q.kind === 't').indexOf(w), bad = racks[n] ? modG.get(racks[n]) : null, noc = !bad && n < 1 ? vago(assentos.desk.filter(a => ![...walkers.values()].some(q => q.kind === 'p' && q.mesa === a))) : []; if (noc.length) return vai(noc.includes(antes) ? antes : noc[0]); const g = bad || [...modG.values()][Math.floor(Math.random() * modG.size)]; if (!g) return null; const [, h] = dims(g.userData.mod.t, 0), f = V(0, 0, h / 2 + .4).applyMatrix4(g.matrixWorld); w.olha = bad ? g.position : Math.random() < .5 ? g.position : null; return em(f.x, f.z, bad ? 'conserta' : 'parado'); }
     if (p.off || S.strike) return em((w.h % 7 - 3) * .7, H / 2 - .6, S.strike ? 'protesta' : 'parado');
     if (p.energy < 35) { const l = vago(assentos.rest); if (l.length) return vai(l.includes(antes) ? antes : l[w.h % l.length]); }
     const task = S.tasks.find(x => x.id === p.task); if (task && (task.st === 0 || task.st === 3)) { const l = vago(assentos.meet); if (l.length) return vai(l.includes(antes) ? antes : l[w.h % l.length]); }
@@ -233,7 +266,7 @@ export function createWorld(el, getS, opts) {
     const S = getS(), st = S.sites.find(s => s.id === siteId); if (!st || !root) return; let nm = 0; const o = tmpO, sombra = (p, r, y = .02) => { if (nm < 96) { o.position.set(p.x, y, p.z); o.rotation.set(-Math.PI / 2, 0, 0); o.scale.setScalar(r); o.updateMatrix(); manchas.setMatrixAt(nm++, o.matrix); } };
     for (const w of walkers.values()) {
       if (w.kind === 'a') { // agentes flutuam sobre as estações
-        const a = S.agents.find(x => x.id === w.id); if (!a) continue; const l = assentos.desk, d = l[Math.floor(w.ordem / 2) % Math.max(1, l.length)], base = d ? V(w.ordem % 2 ? .62 : -.62, 1.72, -.62).applyAxisAngle(EIXO_Y, d.ry + Math.PI).add(d.p) : cell2w(2 + w.ordem, 2).setY(1.7); base.x = Math.max(-W / 2 + .36, Math.min(W / 2 - .36, base.x)); base.z = Math.max(-H / 2 + .36, Math.min(H / 2 - .36, base.z));
+        const a = S.agents.find(x => x.id === w.id); if (!a) continue; const d = w.station; if (!d) continue; const base = V(w.lane ? .63 : -.63, 1.90, -.72).applyAxisAngle(EIXO_Y, d.ry + Math.PI).add(d.p); base.x = Math.max(-W / 2 + .36, Math.min(W / 2 - .36, base.x)); base.z = Math.max(-H / 2 + .36, Math.min(H / 2 - .36, base.z));
         base.y += Math.sin(t * 1.6 + w.ordem) * .05; if (!w.pos) { w.pos = 1; w.g.position.copy(base); } else w.g.position.lerp(base, Math.min(1, dt * 3)); w.g.rotation.y = d ? d.ry + Math.PI : 0;
         const busy = a.st === 'trabalhando' && a.task, err = a.st === 'sem modelo', task = busy ? S.tasks.find(x => x.id === a.task) : null; animarAgente(w.g, w.ordem, err ? 'erro' : busy ? 'ocupado' : 'ocioso', t, dt); sombra(w.g.position, .5, .03);
         if (task && Math.random() < dt * 2 && packets.count < 240) pacote({ a: w.g.position.clone(), b: cell2w(W / 2, 1).setY(2.6), t: 0, c: new THREE.Color(task.st === 2 || task.st === 3 ? 0xff9a7a : 0x9ad8ff) });
@@ -389,3 +422,4 @@ export function createWorld(el, getS, opts) {
   setQuality(opts.quality); frame();
   return world;
 }
+
