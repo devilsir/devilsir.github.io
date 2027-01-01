@@ -15,7 +15,7 @@ import { ENCYCLO, GLOSS } from './glossary.js';
 import { CATS, has, sum, idx, now, day, growth, frontier, trendOn, inflation, envelope, sandboxUnlimited, setSandboxCash, setSandboxUnlimited, MAX_SANDBOX_CASH } from '../sim/core.js';
 import { getModel, hosting } from '../sim/compute.js';
 import * as Mk from '../sim/market.js';
-import { benchmarkScores, runBenchmark } from '../sim/benchmarks.js';
+import { benchmarkScores, runBenchmark, benchmarkHistory } from '../sim/benchmarks.js';
 import * as F from '../sim/finance.js';
 import * as So from '../sim/society.js';
 import * as I from '../sim/infra.js';
@@ -75,10 +75,10 @@ export const mercado = {
 };
 
 function benchmarkPanel(G){
-  const S=G.S, reports=S.benchmarks||[], pick=field(G,'bench.report','atual'), report=reports.find(r=>String(r.hour)+':'+r.internal===pick), domain=field(G,'bench.domain','overall'), rows=(report?.rows||benchmarkScores(S,false)).filter(r=>(domain==='overall'?r.overall:r.scores[domain])!=null).sort((a,b)=>(domain==='overall'?b.overall-a.overall:b.scores[domain]-a.scores[domain]));
+  const S=G.S, reports=benchmarkHistory(S), pick=field(G,'bench.report','atual'), report=reports.find(r=>r.id===pick), domain=field(G,'bench.domain','overall'), rows=(report?.rows||benchmarkScores(S,false)).filter(r=>(domain==='overall'?r.overall:r.scores[domain])!=null).sort((a,b)=>(domain==='overall'?b.overall-a.overall:b.scores[domain]-a.scores[domain]));
   return h('div',h('h3','Avaliações comparativas'),h('p.muted','Notas, custos e velocidades são simulados para o jogo, não resultados oficiais. A média geral cobre domínios textuais; selecione uma modalidade para comparar especialistas. Modelos privados só aparecem numa avaliação interna.'),
-    h('div.row',sel(G,'bench.report',pick,[['atual','Comparação atual'],...reports.map(r=>[String(r.hour)+':'+r.internal,dateStr(S.start+r.hour*36e5)+' · '+(r.internal?'interno':r.reason)])]),sel(G,'bench.domain',domain,[['overall','Média geral'],...Object.entries(DOM)])),
-    h('div.row',btn('Avaliação interna (US$ 1.200)',()=>{const r=runBenchmark(S,'avaliação interna',true);RES(r);if(r.ok)G.form['bench.report']=String(r.report.hour)+':true';G.rerender();},{cls:'pri sm'})),rows.length?h('table.t',h('tr',h('th','#'),h('th','Modelo'),h('th','Nota /100'),h('th','Custo / tarefa'),h('th','Velocidade')),rows.map((r,i)=>h('tr',h('td',i+1),h('td',h('b',r.n),h('div.muted',r.company),r.own?tag(r.private?'Seu modelo privado':'Seu modelo','g'):null),h('td',meter('Nota',num(domain==='overall'?r.overall:r.scores[domain],1),(domain==='overall'?r.overall:r.scores[domain])/100)),h('td',r.cost==null?'—':usd(r.cost,4)),h('td',r.speed==null?'—':num(r.speed)+' tok/s')))):h('div.empty','Nenhum modelo disponível nesta modalidade.'));
+    h('div.row',sel(G,'bench.report',pick,[['atual','Comparação atual'],...reports.map(r=>[r.id,dateStr(S.start+r.hour*36e5)+' · '+(r.internal?'interno':r.reason)])]),sel(G,'bench.domain',domain,[['overall','Média geral'],...Object.entries(DOM)])),
+    h('div.row',btn('Avaliação interna (US$ 1.200)',()=>{const r=runBenchmark(S,'avaliação interna',true);RES(r);if(r.ok)G.form['bench.report']=r.report.id;G.rerender();},{cls:'pri sm'})),rows.length?h('table.t',h('tr',h('th','#'),h('th','Modelo'),h('th','Nota /100'),h('th','Custo / tarefa'),h('th','Velocidade')),rows.map((r,i)=>h('tr',h('td',i+1),h('td',h('b',r.label||r.n),h('div.muted',r.company),r.own?tag(r.private?'Seu modelo privado':'Seu modelo','g'):null),h('td',meter('Nota',num(domain==='overall'?r.overall:r.scores[domain],1),(domain==='overall'?r.overall:r.scores[domain])/100)),h('td',r.cost==null?'—':usd(r.cost,4)),h('td',r.speed==null?'—':num(r.speed)+' tok/s')))):h('div.empty','Nenhum modelo disponível nesta modalidade.'));
 }
 
 // ================================================================ PESQUISA

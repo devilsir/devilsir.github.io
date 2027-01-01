@@ -11,7 +11,7 @@ import { notificationList, addNotification, unreadNotifications, markNotificatio
 import * as W from '../src/sim/work.js';
 import * as L from '../src/sim/lab.js';
 import * as M from '../src/sim/market.js';
-import {runBenchmark,dailyBenchmarks,benchmarkScores} from '../src/sim/benchmarks.js';
+import {runBenchmark,dailyBenchmarks,benchmarkScores,benchmarkHistory} from '../src/sim/benchmarks.js';
 import * as F from '../src/sim/finance.js';
 import * as So from '../src/sim/society.js';
 import * as Ag from '../src/sim/agua.js';
@@ -81,6 +81,7 @@ t('treinamento: memória insuficiente é recusada; treino conclui e cria modelo'
   I.rent(S, 'a80', 32); const big = L.startTraining(S, { n: 'Big', p: 200, data: [S.datasets[0].id] }); ok(!big.ok && /Memória/.test(big.msg), big.msg);
   const r = L.startTraining(S, { n: 'Mini', p: .5, data: [S.datasets[0].id], lr: 3 }); ok(r.ok, r.msg); let k = 0; while (S.trainings[0].status === 'rodando' && k++ < 24 * 60) step(S, 1);
   eq(S.trainings[0].status, 'concluido', 'status'); ok(S.models.length === 1 && S.trainings[0].vloss.length > 3, 'modelo');
+  ok(!L.trainCtl(S,S.trainings[0].id,'parar').ok && S.models.length===1); ok(!L.trainCtl(S,S.trainings[0].id,'checkpoint').ok); eq(S.trainings[0].modelId,S.models[0].id);
 });
 t('overfitting: muitas épocas em poucos dados piora a validação', () => {
   const T = d => { const S = fresh({ startDate: '2024-03-01' }); S.datasets.push({ id: 'd', n: 'd', tok: .3, q: .7, dup: .3, div: .5, mix: { ling: 1 }, contam: 0, pii: 0, risk: 0 }); I.rent(S, 'h80', 32); L.startTraining(S, { n: 'O', p: 3, data: ['d'], epochs: d }); let k = 0; while (S.trainings[0].status === 'rodando' && k++ < 24 * 300) step(S, 1); const tr = S.trainings[0]; return tr.vloss[tr.vloss.length - 1] - Math.min(...tr.vloss); };
@@ -401,6 +402,19 @@ t('benchmarks: lançamentos, periodicidade, ranking por domínio, privacidade',(
   S.hour=90*24;dailyBenchmarks(S);ok(S.benchmarks[0].rows.length>initial);
   const m={id:'priv',n:'Privado',ver:'v1',s:{ling:90,mat:95},a:1,sp:{purpose:'geral'},published:false};S.models.push(m);
   ok(!benchmarkScores(S).some(r=>r.id==='own:priv'));const before=S.cash;const report=runBenchmark(S,'teste interno',true);ok(report.ok&&S.cash===before-1200);ok(report.report.rows.some(r=>r.id==='own:priv'&&r.private));ok(!benchmarkScores(S).some(r=>r.id==='own:priv'));
+});
+t('benchmark elimina duplicatas sem remover modelos homônimos ou derivados',()=>{
+ const S=fresh(),m={id:'a',n:'Modelo',ver:'v1',s:{ling:90,mat:95},a:1,p:1,train:'t1',sp:{purpose:'geral'},published:false};
+ S.models.push(m,{...m,id:'b',published:true},{...m,id:'c',train:'t2'},{...m,id:'d',derivedFrom:'a'});
+ const own=benchmarkScores(S,true).filter(r=>r.own);
+ eq(own.length,3);ok(own.some(r=>r.id==='own:b'&&!r.private));ok(own.some(r=>r.id==='own:c'));ok(own.some(r=>r.id==='own:d'));eq(new Set(own.map(r=>r.label)).size,3);eq(S.models.length,4);
+ const older={...own[0],id:'own:a',private:true};
+ S.benchmarks=[{hour:1,internal:true,rows:[...own,older]},{hour:1,internal:true,rows:own}];
+ const legacy=benchmarkHistory(S);eq(legacy[0].rows.length,3);ok(legacy[0].id!==legacy[1].id);
+});
+t('benchmark distingue avaliações realizadas na mesma hora',()=>{
+ const S=fresh(),a=runBenchmark(S,'interno',true),b=runBenchmark(S,'interno',true);
+ ok(a.ok&&b.ok&&a.report.id!==b.report.id);eq(benchmarkHistory(S).length,2);
 });
 t('melhorias de estação preservam posição, ocupação e aumentam produtividade',()=>{
  const S=fresh(),st=S.sites[0],p=S.staff[0],slot=stationRoster(S).stations[0],m=st.mods.find(x=>x.id===slot?.moduleId);ok(!!m);
