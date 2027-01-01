@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+class El {
+  constructor(tag,text='') { this.tagName=tag.toUpperCase();this.txt=text;this.className='';this.children=[];this.attrs={};this.dataset={};this.style={};this.events={};this.hidden=false;this.open=false;this.value='';this.parent=null; }
+  setAttribute(k,v) { this.attrs[k]=String(v);if(k.startsWith('data-'))this.dataset[k.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=String(v); }
+  appendChild(c) { c.parent=this;this.children.push(c);return c; }
+  append(...nodes) { nodes.forEach(n=>this.appendChild(n)); }
+  replaceChildren(...nodes) { this.children=[];this.append(...nodes); }
+  remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);}
+  addEventListener(k,f) { this.events[k]=f; }
+  get textContent(){return this.txt+this.children.map(c=>c.textContent).join('');}
+  set textContent(t){this.txt=String(t);this.children=[];}
+  matches(s){return s[0]==='.'?this.className.split(' ').includes(s.slice(1)):s[0]==='['?Object.hasOwn(this.attrs,s.slice(1,-1)):this.tagName===s.toUpperCase();}
+  querySelectorAll(s){return this.children.flatMap(c=>[...(c.matches(s)?[c]:[]),...c.querySelectorAll(s)]);}
+  querySelector(s){return this.querySelectorAll(s)[0]||null;}
+  contains(el){return this===el||this.children.some(c=>c.contains(el));}
+  click(){this.events.click?.({target:this});}
+  focus(){document.activeElement=this;this.events.focus?.({target:this});}
+}
+globalThis.Node=El;
+globalThis.document={activeElement:null,createElement:t=>new El(t),createElementNS:(_,t)=>new El(t),createTextNode:t=>new El('#text',t),getElementById:()=>null};
+const {HUBS,painelHub}=await import('../src/ui/nav.js');
+const {catalogoMenu,localizarNoMenu}=await import('../src/ui/menu-search-index.js');
+const {montarBuscaMenu}=await import('../src/ui/menu-search.js');
+const {newGame}=await import('../src/sim/state0.js');
+const queries={
+  'contratar alguém':'pessoas:Contratar',
+  'contratar funconário':'pessoas:Contratar',
+  'contratar agente':'trabalho:Agentes',
+  'ativar agente programador':'agent:programador',
+  'comprar gpu':'part:gpu',
+  'comprar placa de vídeo':'part:gpu',
+  'comprar ram':'part:ram',
+  'minha encomenda chegou':'hardware:Entregas',
+  'onde está minha encomenda':'hardware:Entregas',
+  'recolher peças':'hardware:Entregas',
+  'caixa de correio':'hardware:Entregas',
+  'criar minha ia':'laboratorio:Treinar',
+  'contratar api':'modelos:Contratos',
+  'treinar modelo':'laboratorio:Treinar',
+  'comprar dados':'laboratorio:Dados',
+  'publicar modelo':'laboratorio:Modelos',
+  'ampliar escritório':'construir:Ampliar',
+  'criar subsolo':'construir:Ampliar',
+  'fazer um andar':'construir:Ampliar',
+  'area externa':'construir:Ampliar',
+  'dinheiro infinito':'financas:Resultado',
+  'melhorar desempenho':'ajustes:Som e imagem',
+  'jogo travando':'ajustes:Som e imagem',
+  'desligar som':'ajustes:Som e imagem',
+  'salvar jogo':'ajustes:Jogo',
+  'notificacao':'notificacoes',
+  'construir mesa':'module:mesa',
+  'comprar rack':'module:rack',
+  'criar chatbot':'product:chatbot',
+  'abrir datacenter':'mundo:Regiões',
+  'ver datacenter':'mundo:Instalações',
+  'calcular custo tokens':'modelos:Calculadora',
+  'calcular vram':'hardware:Cabe?',
+  'falta água':'construir:Água',
+  'gerenciar protestos':'sociedade:Regiões',
+  'como vejo as encomendas':'hardware:Entregas'
+};
+for(const [q,key] of Object.entries(queries)) assert.equal(localizarNoMenu(HUBS,q)[0]?.key,key,q);
+assert.equal(localizarNoMenu(HUBS,'zebra banana 123').length,0);
+const index=catalogoMenu(HUBS),routes=HUBS.flatMap(g=>[...g.p,...g.mais]).map(([p,t])=>p+':'+t);
+assert.equal(new Set(index.map(r=>r.key)).size,index.length);
+for(const key of routes)assert.ok(index.some(r=>r.key===key&&r.description),key);
+for(const item of index)if(item.panel)assert.ok(routes.includes(item.panel+':'+item.tab),item.key);
+const G={S:newGame({seed:23}),form:{},go:(panel,tab)=>{G.destination=[panel,tab];},openNotifications:()=>{G.bell=true;}};
+const form=montarBuscaMenu(HUBS,G),input=form.querySelector('input');
+input.focus();assert.ok(form.querySelector('ul').children.length);
+input.value='comprar gpu';input.events.input();let first=form.querySelector('.menu-search-result');first.click();
+assert.deepEqual(G.destination,['hardware','Comprar']);assert.equal(G.form['hw.t'],'gpu');assert.equal(G.form['menu.query'],'');
+input.value='notificacoes';input.events.input();form.querySelector('.menu-search-result').click();assert.ok(G.bell);
+const ia=HUBS.find(q=>q.id==='ia'),P=painelHub(ia,()=>false);
+const root=P.render(G),details=root.querySelector('details'),rows=root.querySelectorAll('[data-nav-key]');details.open=true;const row=rows.find(r=>r.dataset.navKey==='modelos:Planos');
+assert.equal(row.querySelector('small').textContent,'nenhuma ainda');
+G.S.subs.push({v:'openai'});for(let i=0;i<30;i++){assert.ok(P.refresh(G,root));assert.equal(root.querySelector('details'),details);assert.ok(details.open);assert.equal(root.querySelectorAll('[data-nav-key]').find(r=>r.dataset.navKey==='modelos:Planos'),row);}
+assert.equal(row.querySelector('small').textContent,'1 ativa');
+const empresa=HUBS.find(q=>q.id==='empresa'),PE=painelHub(empresa,()=>false,g=>g.S.decisions.map(d=>{const el=document.createElement('div');el.textContent=d.t;return el;}));
+const E=PE.render(G),other=E.querySelector('details');other.open=true;G.S.decisions.push({t:'Teste decisão'});PE.refresh(G,E);
+assert.ok(E.querySelector('.hub-urgent').textContent.includes('Teste decisão'));assert.equal(E.querySelector('details'),other);assert.ok(other.open);
+console.log(`${Object.keys(queries).length} consultas, ${routes.length} rotas, ${index.length} entradas, navegação/forma e 30 atualizações sem remontagem: OK.`);

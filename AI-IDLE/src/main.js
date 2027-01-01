@@ -21,6 +21,7 @@ import { painel, modelos, trabalho, pessoas, agentCard, personCard } from './ui/
 import { hardware, construir, laboratorio } from './ui/panelsB.js';
 import { produtos, mercado, pesquisa, financas, sociedade, noticias, mundo, enciclopedia, ajustes } from './ui/panelsC.js';
 import { HUBS, MISSAO, hubDe, pagina, painelHub, enxugar } from './ui/nav.js';
+import { montarBuscaMenu } from './ui/menu-search.js';
 import * as A from './audio.js';
 import { getModel } from './sim/compute.js';
 
@@ -45,7 +46,7 @@ const app = document.getElementById('app');
 const G = { form: {}, opts, saveOpts, applyOpts, view: 'site', panel: null, tab: null, ACH, get S() { return S; } };
 const DEMO = (() => { const d = newGame({ seed: 5, name: 'Demo' }); const st = d.sites[0]; for (const [t, x, y] of [['reuniao', 0, 5], ['cafe', 7, 0], ['sofa', 8, 5], ['estante', 0, 0], ['holo', 4, 5], ['arte', 9, 3]]) if (I.fits(st, t, x, y, 0)) st.mods.push({ id: 'dm' + x + y, t, x, y, r: 0 }); return d; })();
 const world = createWorld(document.getElementById('stage'), () => S || DEMO, { ...opts, get paused() { return !!S && speed === 0; }, get quality() { return opts.quality; }, set quality(v) { opts.quality = v; }, get auto() { return opts.auto; }, get reduce() { return opts.reduce; }, get bubbles() { return opts.bubbles; }, onQuality: q => { toast(`Qualidade gráfica reduzida para "${q}" para manter a fluidez.`, 'info'); saveOpts(); } });
-G.world = world;
+G.world = world; G.openNotifications = () => notificationsUI?.open();
 
 // ---------- HUD
 let notificationsUI, top, rail, panelEl, bottom, missionEl, inspEl, andaresEl, alertsEl, buildEl, overEl, camadasEl, kp = {}, assin = {};
@@ -102,17 +103,19 @@ const badge = id => ({ trabalho: S.tasks.some(t => t.wait) || (S.offers.length >
 function toggleGrupo(q) { if (G.panel && grupoDe(G.panel) === q) closePanel(); else go('h.' + q.id); }
 /** Desloca a cena para o centro da área livre ao lado do painel */
 const centralizar = () => { const largo = panelEl.classList.contains('wide'); document.body.classList.toggle('com-painel', !!G.panel); document.body.classList.toggle('com-largo', !!G.panel && largo); world.deslocar(G.panel && innerWidth > 900 ? -(largo ? 712 : 452) / 2 : 0); };
-function go(id, tab) { notificationsUI?.close(); const P = PANELS.find(p => p.id === id); if (!P) return; const novo = G.panel !== id; if (!G.panel) A.sfx('open'); G.panel = id; const troca = novo || (tab && tab !== G.tab); G.tab = tab && P.tabs.includes(tab) ? tab : P.hub ? '' : pagina(id)?.[1] || P.tabs[0]; if (id === 'construir' && G.view !== 'site') setView('site'); renderPanel(true, troca); centralizar(); refreshHUD(); }
+function go(id, tab) { notificationsUI?.close(); const P = PANELS.find(p => p.id === id); if (!P) return; const novo = G.panel !== id; if (!G.panel) A.sfx('open'); G.panel = id; const troca = novo || (tab && tab !== G.tab); if (troca) G.form['menu.query'] = ''; G.tab = tab && P.tabs.includes(tab) ? tab : P.hub ? '' : pagina(id)?.[1] || P.tabs[0]; if (id === 'construir' && G.view !== 'site') setView('site'); renderPanel(true, troca); centralizar(); refreshHUD(); }
 function closePanel() { if (!G.panel) return; G.panel = null; panelEl.classList.add('closed'); A.sfx('close'); world.setBuild(null); buildEl.hidden = true; centralizar(); refreshHUD(); }
 let lastRender = 0;
 function renderPanel(force, entra) {
   if (!G.panel || !S) return; const P = PANELS.find(p => p.id === G.panel), a = document.activeElement;
-  if (!force && panelEl.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return; // não atrapalhar quem está digitando
+  if (!force && panelEl.contains(a) && (/INPUT|SELECT|TEXTAREA/.test(a.tagName) || a.closest?.('.menu-search'))) return; // não atrapalhar quem está digitando
   if (!force && (pressing || (panelEl.matches(':hover') && performance.now() - lastHover < 2500) || performance.now() - lastClick < 1200)) return;
-  const body = panelEl.querySelector('.pb'), sc = entra ? 0 : body?.scrollTop || 0, abertos = entra ? [] : [...panelEl.querySelectorAll('details:not([data-k])')].map(d => d.open); let content;
+  const body = panelEl.querySelector('.pb');
+  if (P.hub && !entra && panelEl.dataset.panelKey === P.id && P.refresh(G, body?.querySelector('.hub'))) { lastRender = performance.now(); return; }
+  const sc = entra ? 0 : body?.scrollTop || 0, abertos = entra ? [] : [...panelEl.querySelectorAll('details:not([data-k])')].map(d => d.open); let content;
   try { content = P.render(G, G.tab); if (!P.hub) content = enxugar(content, G.panel + '/' + G.tab, G); } catch (e) { console.error(e); content = h('div.card.bad', 'Erro ao desenhar este painel: ' + e.message); }
-  panelEl.className = 'panel' + (P.wide ? ' wide' : '') + (entra ? ' entra' : ''); const q = grupoDe(P.id), pg = P.hub ? null : pagina(P.id, G.tab), at = pg?.[4];
-  fill(panelEl, h('div.ph', P.hub ? null : h('button.iconbtn.volta', { type: 'button', 'aria-label': 'Voltar para ' + q.n, title: 'Voltar para ' + q.n, onclick: () => { A.sfx('click'); go('h.' + q.id); } }, icone('volta', 20)), h('h2', P.hub ? q.n : pg[2]), at ? btn(at[0], () => go(at[1], at[2]), { cls: 'sm pri' }) : null, h('button.iconbtn', { type: 'button', 'aria-label': 'Fechar painel', title: 'Fechar (Esc)', onclick: closePanel }, icone('fechar', 18))), h('div.pb', content));
+  panelEl.dataset.panelKey = P.id; panelEl.className = 'panel' + (P.wide ? ' wide' : '') + (entra ? ' entra' : ''); const q = grupoDe(P.id), pg = P.hub ? null : pagina(P.id, G.tab), at = pg?.[4];
+  fill(panelEl, h('div.ph', P.hub ? null : h('button.iconbtn.volta', { type: 'button', 'aria-label': 'Voltar para ' + q.n, title: 'Voltar para ' + q.n, onclick: () => { A.sfx('click'); go('h.' + q.id); } }, icone('volta', 20)), h('h2', P.hub ? q.n : pg[2]), at ? btn(at[0], () => go(at[1], at[2]), { cls: 'sm pri' }) : null, h('button.iconbtn', { type: 'button', 'aria-label': 'Fechar painel', title: 'Fechar (Esc)', onclick: closePanel }, icone('fechar', 18))), h('div.pb', montarBuscaMenu(HUBS, G), content));
   panelEl.querySelectorAll('details:not([data-k])').forEach((d, i) => { if (abertos[i]) d.open = true; }); // a atualização periódica não fecha o que você abriu
   panelEl.querySelector('.pb').scrollTop = sc; lastRender = performance.now();
 }

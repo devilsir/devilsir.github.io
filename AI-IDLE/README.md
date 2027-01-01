@@ -18,13 +18,14 @@ Testes automáticos da simulação:
 
 ```powershell
 node tests/run.mjs
+node tests/menu-search.mjs
 ```
 
 Para acelerar, rode as partes `1/3`, `2/3` e `3/3` em terminais separados (`node tests/run.mjs 1/3`).
 
 ## O que há no jogo
 
-A navegação tem cinco destinos na lateral (Trabalho, IA, Servidores, Mundo e Empresa) e um menu no topo para salvar, ajustar e aprender. Cada destino abre uma lista curta; o que é menos usado fica em "Mais opções". O mapa está em `src/ui/nav.js`.
+A navegação tem cinco destinos na lateral (Trabalho, IA, Servidores, Mundo e Empresa) e um menu no topo para salvar, ajustar e aprender. Cada destino abre uma lista curta; o que é menos usado fica em "Mais opções". O mapa está em `src/ui/nav.js`. Há busca inteligente em todas as telas dos menus, com sinônimos, pequenas correções ortográficas e atalhos para a função escolhida; os destinos estão em `src/ui/menu-search-index.js` e o campo em `src/ui/menu-search.js`. Os menus principais atualizam os indicadores sem remontar as opções abertas.
 
 | Tela | O que você faz |
 |---|---|

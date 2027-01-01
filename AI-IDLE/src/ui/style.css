@@ -217,3 +217,24 @@ details.sec { border-top: 1px solid var(--line); } details.sec > summary { displ
   .notify-drawer { right:10px; width:calc(100vw - 20px); max-height:calc(100vh - var(--top) - 80px); }
   #toasts,.com-painel #toasts,.com-largo #toasts { right:10px; width:min(330px,calc(100vw - 20px)); }
 }
+
+.menu-search { margin:0 0 13px; padding:0; }
+.menu-search-field { display:flex; align-items:center; gap:8px; padding:5px 9px; background:var(--card); border:1px solid var(--line2); border-radius:12px; }
+.menu-search-field > svg { flex:none; color:var(--dim); }
+input.menu-search-input { width:100%; min-width:0; height:33px; padding:0 2px; background:transparent; border:0; color:var(--ink); outline:none; font:500 14px var(--font); }
+.menu-search-field:focus-within { border-color:var(--acc); box-shadow:0 0 0 1px var(--acc-a); }
+input.menu-search-input:focus-visible { outline:0; }
+.menu-search-input::-webkit-search-cancel-button { display:none; }
+.menu-search-clear { display:grid; place-items:center; width:28px; height:28px; flex:none; border:0; border-radius:8px; background:transparent; color:var(--dim); padding:0; }
+.menu-search-clear:hover { background:var(--card2); color:var(--ink); }
+.menu-search-feedback { font-size:11.5px; color:var(--faint); margin:6px 2px 3px; }
+.menu-search-results { padding:0; margin:0; list-style:none; display:grid; gap:4px; max-height:min(330px,42vh); overflow:auto; scrollbar-width:thin; }
+.menu-search-result { display:flex; align-items:center; width:100%; gap:9px; padding:9px; background:var(--card); border:0; border-radius:10px; color:var(--ink); text-align:left; }
+.menu-search-result:hover,.menu-search-result:focus-visible { background:var(--card2); }
+.menu-search-result > svg { flex:none; color:var(--acc); }
+.menu-search-summary { flex:1; min-width:0; }
+.menu-search-summary strong,.menu-search-summary small { display:block; overflow-wrap:anywhere; }
+.menu-search-summary small { font-size:11.5px; color:var(--dim); line-height:1.35; margin-top:2px; }
+.menu-search-path { max-width:28%; font-size:11px; color:var(--acc2); line-height:1.25; text-align:right; overflow-wrap:anywhere; }
+.hub-urgent:empty { display:none; }
+@media(max-width:480px){.menu-search-path{max-width:23%;font-size:10px}.menu-search-result{padding:7px;gap:6px}.menu-search-input{font-size:16px}}

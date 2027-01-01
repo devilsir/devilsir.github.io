@@ -28,5 +28,5 @@ export function createNotifications(G, navigate, closeOther) {
       h('button.notify-dismiss',{type:'button','aria-label':'Excluir notificação',title:'Excluir',onclick:()=>{dismissNotification(S,x.id);update(true)}},icone('fechar',15)))):empty);
     list.scrollTop=sc;
   }
-  return {trigger,drawer,update,close,get opened(){return !drawer.hidden}};
+  return {trigger,drawer,update,open,close,get opened(){return !drawer.hidden}};
 }

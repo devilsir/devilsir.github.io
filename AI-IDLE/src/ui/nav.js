@@ -49,9 +49,33 @@ const todas = q => [...q.p, ...q.mais];
 export const hubDe = id => HUBS.find(q => 'h.' + q.id === id || todas(q).some(l => l[0] === id));
 export const pagina = (id, aba) => { const l = HUBS.flatMap(todas).filter(l => l[0] === id); return l.find(l => l[1] === aba) || l[0]; };
 
-const linha = (G, l, aviso) => h('button.linha', { type: 'button', onclick: () => G.go(l[0], l[1]) }, h('span.nome', l[2], aviso ? h('span.dot') : null), h('small', l[3]?.(G.S) || ''), icone('seta', 16));
-/** Lista de um destino. topo = conteúdo urgente, como decisões pendentes */
-export const painelHub = (q, avisos, topo) => ({ id: 'h.' + q.id, n: q.n, tabs: [''], hub: q, render: G => h('div.hub', topo?.(G), h('div.linhas', q.p.map(l => linha(G, l, avisos(l[0], l[1])))), q.mais.length ? h('details.mais', h('summary', 'Mais opções'), h('div.corpo.linhas', q.mais.map(l => linha(G, l, avisos(l[0], l[1]))))) : null) });
+const lineKey = l => l[0] + ':' + l[1];
+const linha = (G, l, aviso) => h('button.linha', { type: 'button', 'data-nav-key': lineKey(l), onclick: () => G.go(l[0], l[1]) }, h('span.nome', l[2], aviso ? h('span.dot') : null), h('small', l[3]?.(G.S) || ''), icone('seta', 16));
+export const painelHub = (q, avisos, topo) => ({
+  id: 'h.' + q.id, n: q.n, tabs: [''], hub: q,
+  render(G) {
+    const root = h('div.hub', h('div.hub-urgent', topo?.(G)), h('div.linhas', q.p.map(l => linha(G, l, avisos(l[0], l[1])))),
+      q.mais.length ? h('details.mais', h('summary', 'Mais opções'), h('div.corpo.linhas', q.mais.map(l => linha(G, l, avisos(l[0], l[1]))))) : null);
+    root._urgentKey = JSON.stringify(G.S.decisions || []);
+    return root;
+  },
+  refresh(G, root) {
+    if (!root) return false;
+    const rows = new Map([...root.querySelectorAll('[data-nav-key]')].map(el => [el.dataset.navKey, el]));
+    for (const l of todas(q)) {
+      const el = rows.get(lineKey(l)); if (!el) continue;
+      const small = el.querySelector('small'), text = l[3]?.(G.S) || '';
+      if (small.textContent !== text) small.textContent = text;
+      const nome = el.querySelector('.nome'), dot = nome.querySelector('.dot'), show = avisos(l[0], l[1]);
+      if (show && !dot) nome.append(h('span.dot')); else if (!show && dot) dot.remove();
+    }
+    if (topo) {
+      const key = JSON.stringify(G.S.decisions || []);
+      if (root._urgentKey !== key) { root._urgentKey = key; root.querySelector('.hub-urgent').replaceChildren(...(topo(G) || []).flat(Infinity).filter(Boolean)); }
+    }
+    return true;
+  },
+});
 
 // Seções que nunca ficam recolhidas: o que é ação ou urgência
 const ABERTA = /^(Caixa de entregas|Disponíveis para retirada|Em trânsito|Decis|Propostas|Em andamento|Novo trein|Construir um|Seus conj|Entregas|Servidores (instalados|prontos)|Missões|Grupos|Contratos (ativos|de energia)|Implantar|Assinaturas|Onde você|Respostas|Montar|Imagem|Dados de pré|Investidores)/;
