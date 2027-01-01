@@ -3,6 +3,8 @@
 import { newGame, S0, makePerson } from '../src/sim/state0.js';
 import { step, startResearch, offline, updateMissions } from '../src/sim/game.js';
 import * as I from '../src/sim/infra.js';
+import { mailbox, incoming, collectDelivery, readyCount } from '../src/sim/deliveries.js';
+import { notificationList, addNotification, unreadNotifications, markNotificationsRead, dismissNotification, clearNotifications } from '../src/sim/notifications.js';
 import * as W from '../src/sim/work.js';
 import * as L from '../src/sim/lab.js';
 import * as M from '../src/sim/market.js';
@@ -21,7 +23,7 @@ import { inferCap, hosting, trainMem, getModel } from '../src/sim/compute.js';
 import { serialize, parse } from '../src/sim/save.js';
 import { PARTS, KITS } from '../src/data/hardware.js';
 import { MODEL } from '../src/data/models.js';
-import { now, fmtDate, post, can, setSandboxCash, setSandboxUnlimited, sandboxUnlimited, MAX_SANDBOX_CASH } from '../src/sim/core.js';
+import { now, fmtDate, post, can, note, setSandboxCash, setSandboxUnlimited, sandboxUnlimited, MAX_SANDBOX_CASH } from '../src/sim/core.js';
 
 let pass = 0, fail = 0; const out = [];
 const [parte, de] = (process.argv[2] || '1/1').split('/').map(Number); let vez = 0; const minha = () => vez++ % de === parte - 1;
@@ -53,7 +55,7 @@ t('montagem: regras físicas (encaixe, fonte, slots)', () => {
   ok(I.checkBuild({ ...KITS[0].parts, gpu: ['h80', 1] }).some(e => /classe/.test(e)), 'H80 em placa desk'); ok(I.checkBuild({ ...KITS[1].parts, psu: 'p850' }).some(e => /Fonte/.test(e)), 'fonte');
 });
 t('compra → entrega → montagem → instalação → hospedagem', () => {
-  const S = fresh({ startDate: '2023-10-01' }); ok(I.buyKit(S, 'k_desk', 1, 'global', 'br').ok); ok(S.orders.length >= 6); step(S, 24 * 40); eq(S.orders.length, 0, 'entregue');
+  const S = fresh({ startDate: '2023-10-01' }); ok(I.buyKit(S, 'k_desk', 1, 'global', 'br').ok); ok(S.orders.length >= 6); step(S, 24 * 40); eq(S.orders.length, 0, 'entregue'); ok(mailbox(S.sites[0]).length >= 6); eq(S.inventory.length, 0); ok(collectDelivery(S, S.sites[0].id).ok);
   const r = I.assemble(S, KITS[0].parts); ok(r.ok, r.msg); ok(I.install(S, r.server.id, 's0').ok); const v = S.sites[0].servers[0]; I.setServer(S, v, { model: 'mkt:mistral7', bits: 4 }); step(S, 2);
   ok(hosting(S)['mkt:mistral7'].fits && hosting(S)['mkt:mistral7'].cap > 0, 'hospeda'); ok(S.sites[0].live.it > 0.05, 'consome energia');
 });
@@ -222,9 +224,46 @@ t('sandbox: mesmos eventos procedurais e climáticos do modo livre, mais contraf
   const L = newGame({ seed: 55, mode: 'livre', region: 'in', cash: 200000 }), S = newGame({ seed: 55, mode: 'sandbox', region: 'in', cash: 200000, startDate: '2022-12-01', unlimited: false });
   for (let d = 1; d <= 365; d++) { L.hour = S.hour = d * 24; So.dailyEvents(L); So.dailyEvents(S); }
   eq(JSON.stringify(L.news), JSON.stringify(S.news)); eq(JSON.stringify(L.events), JSON.stringify(S.events)); ok(S.news.some(e => e.kind === 'ficcao')); ok(S.news.some(e => e.kind === 'clima'));
-  ok(So.scenario(S, 'chips').ok); ok(S.events.some(e => e.id.startsWith('cf_chips'))); ok(!So.scenario(L, 'chips').ok);
+  ok(So.scenario(S, 'chips').ok); ok(S.events.some(e => e.id.startsWith('cf_chips'))); ok(!So.scenario(L, 'chips').ok); eq(So.kindName('ficcao'), 'Simulação'); eq(S.news[0].kind, 'ficcao'); eq(So.kindName('fato'), 'Fato histórico');
 });
 
+t('notificações: histórico separado do diário, leitura, exclusão e save', () => {
+  const S=fresh(); note(S,'bom','Entrega de teste','hardware',{tab:'Entregas',site:'s0'});
+  eq(unreadNotifications(S),1); eq(notificationList(S)[0].site,'s0'); eq(notificationList(S)[0].tab,'Entregas');
+  addNotification(S,'info','Ação da interface'); eq(unreadNotifications(S),2);
+  markNotificationsRead(S); eq(unreadNotifications(S),0);
+  const T=parse(serialize(S)); eq(notificationList(T).length,2); eq(T.log.length,S.log.length);
+  dismissNotification(T,notificationList(T)[0].id); eq(notificationList(T).length,1);
+  clearNotifications(T); eq(notificationList(T).length,0); eq(T.log.length,S.log.length);
+  const U=parse(serialize(T)); eq(notificationList(U).length,0);
+  delete T.notifications; eq(notificationList(T).length,T.log.length); eq(unreadNotifications(T),0);
+});
+t('notificações: limite e IDs únicos, sem repetir a mesma mensagem imediata', () => {
+  const S=fresh();for(let i=0;i<250;i++)addNotification(S,'info','Evento '+i);
+  eq(notificationList(S).length,200);eq(new Set(notificationList(S).map(n=>n.id)).size,200);
+  addNotification(S,'info','Evento 249');eq(notificationList(S)[0].text,'Evento 249');eq(S.notificationSeq,250);
+});
+t('entregas: endereço por instalação, tempo e retirada sem duplicação', () => {
+  const S = fresh({ startDate: '2025-06-01' }), A = S.sites[0], B = I.newSite(S, 'datacenter', 'no').site;
+  B.building = 0;
+  ok(I.buyPart(S, 'g12', 2, 'global', A.region, A.id).ok);
+  ok(I.buyPart(S, 'g12', 3, 'global', B.region, B.id).ok);
+  eq(incoming(S,A).length,1); eq(incoming(S,B).length,1); eq(S.orders[1].reg,B.region);
+  S.orders[0].eta=1; S.orders[1].eta=2; const cash=S.cash; step(S,1);
+  eq(mailbox(A).length,1); eq(mailbox(B).length,0); eq(I.inv(S,'g12'),0);
+  const id=mailbox(A)[0].id; ok(!collectDelivery(S,B.id,id).ok);
+  step(S,1); eq(readyCount(S),2);
+  const T=parse(serialize(S)); eq(readyCount(T),2); ok(collectDelivery(T,A.id,id).ok); eq(I.inv(T,'g12'),2);
+  ok(!collectDelivery(T,A.id,id).ok); eq(I.inv(T,'g12'),2); ok(collectDelivery(T,B.id).ok); eq(I.inv(T,'g12'),5);
+  eq(readyCount(T),0); ok(!collectDelivery(T,B.id).ok); ok(T.cash<=cash);
+});
+t('entregas: pedido de save antigo e destino em obra', () => {
+  const S=fresh({startDate:'2025-06-01'}), B=I.newSite(S,'datacenter','no').site;
+  ok(I.buyPart(S,'g12',1,'usado',B.region,B.id).ok); const o=S.orders[0]; delete o.site; o.eta=1;
+  B.building=2; step(S,1); eq(S.orders.length,1); eq(mailbox(B).length,0);
+  const T=parse(serialize(S)); step(T,2);
+  eq(mailbox(T.sites[1]).length,1); ok(collectDelivery(T,B.id).ok); eq(T.inventory[0].qty,1); eq(T.inventory[0].used,true);
+});
 t('tutorial: contratar antes das três primeiras missões registra a missão imediatamente', () => {
   const S = fresh(), hour = S.hour;
   W.refreshPool(S); ok(W.hire(S, S.pool[0].id).ok);

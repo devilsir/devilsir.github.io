@@ -11,7 +11,7 @@ export const VERSION = 3;
 export const S0 = {
   site(id, type, region, name, porte = 'regional') {
     const T = type === 'datacenter' ? PORTES[porte] : SITE_TYPES[type];
-    return { id, type, region, name, ...(type === 'datacenter' ? { porte, agua: { fonte: 'rede', extra: 0 } } : {}), w: T.w, h: T.h, mods: [], servers: [], building: 0, energy: { type: 'spot', price: 0, until: 0 }, hist: [], live: { room: 23, it: 0, tot: 0, pue: 0, thr: 1, out: 0, hot: 0, bat: 0, dW: 0, dC: 0, dE: 0, dI: 0, dT: 0, dG: 0, peak: 0, yE: 0, yW: 0, yC: 0, yG: 0, price: 0, amb: 20, heat: 0, cool: 0, sun: 0, powered: true, tank: 0, wue: 0, yWue: 0, seco: 0 } };
+    return { id, type, region, name, ...(type === 'datacenter' ? { porte, agua: { fonte: 'rede', extra: 0 } } : {}), w: T.w, h: T.h, mods: [], servers: [], mailbox: [], building: 0, energy: { type: 'spot', price: 0, until: 0 }, hist: [], live: { room: 23, it: 0, tot: 0, pue: 0, thr: 1, out: 0, hot: 0, bat: 0, dW: 0, dC: 0, dE: 0, dI: 0, dT: 0, dG: 0, peak: 0, yE: 0, yW: 0, yC: 0, yG: 0, price: 0, amb: 20, heat: 0, cool: 0, sun: 0, powered: true, tank: 0, wue: 0, yWue: 0, seco: 0 } };
   },
 };
 export function makePerson(S, role, lvl = 1, kind = 'fixo') {
@@ -32,7 +32,7 @@ export function newGame(o = {}) {
   const S = {
     v: VERSION, seed: (o.seed ?? Math.floor(Math.random() * 1e9)) | 0, rng: 0, nextId: 1, start, hour: 8, mode: o.mode || 'historico', challenge: ch?.id || null, diffKey: DIFFS[o.diff] ? o.diff : 'normal', diff: { ...D }, goal: o.goal || 'valor',
     company: { name: (o.name || 'Aurora IA').slice(0, 28), color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#f2b35d', logo: o.logo || 'prisma', region: reg, spec: sp }, specBonus: { ...SPECS[sp].bonus },
-    cash: initialCash, ...(sandbox ? { sandbox: { unlimited: o.unlimited === true } } : {}), assets: 0, month: {}, today: {}, months: [], hist: [], loans: [], equity: 1, log: [], news: [], events: [], fired: {}, econ: { infl: 1, energia: 1, juros: 1 },
+    cash: initialCash, ...(sandbox ? { sandbox: { unlimited: o.unlimited === true } } : {}), assets: 0, month: {}, today: {}, months: [], hist: [], loans: [], equity: 1, log: [], notifications: [], notificationSeq: 0, news: [], events: [], fired: {}, econ: { infl: 1, energia: 1, juros: 1 },
     rep: { trust: 50 + (SPECS[sp].bonus.trust || 0), green: 50, transp: 45 }, stat: { valuation: 0, users: 0, profitTotal: 0, placed: 0, failures: 0, overheats: 0, jobsOk: 0, jobsBad: 0, tokIn: 0, tokOut: 0, incidents: 0, gpuOcc: .5, agentsCost: 0, kwIT: 0 }, tot: { kwh: 0, wd: 0, wc: 0, co2: 0 },
     staff: [], pool: [], agents: [], tasks: [], offers: [], flow: { rounds: 3, budget: 60, timeout: 45, approve: false, who: { plano: 'qualquer', fazer: 'qualquer', testar: 'qualquer', revisar: 'qualquer' }, auto: false }, reuse: 0,
     subs: [], apis: {}, spentTok: {}, sites: [], stock: [], inventory: [], orders: [], sold: {}, cloud: [], datasets: [], models: [], trainings: [], products: [], deals: [], dealOffers: [], rivals: [], research: { done: [], active: null, pts: 0, log: [], pubs: 0 }, society: {}, programs: { requal: 0, criadores: 0, relatorio: 0, water: 0 }, protec: { carga: 0, chips: 0, clima: 0, lic: 0 }, marketing: 0,

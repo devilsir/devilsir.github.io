@@ -1,3 +1,4 @@
+import { addNotification } from './notifications.js';
 // Base da simulação: tempo, aleatoriedade reproduzível, índices econômicos, lançamentos contábeis.
 // O estado S é um objeto JSON puro. Chaves iniciadas por "_" são cache e não vão para o save.
 import { REGIONS } from '../data/regions.js';
@@ -25,7 +26,8 @@ const subs = {};
 export const on = (t, f) => { (subs[t] ||= []).push(f); };
 export const emit = (t, d) => { for (const f of subs[t] || []) f(d); };
 
-export function note(S, kind, text, link) { // kind: bom | ruim | info | alerta
+export function note(S, kind, text, link, details = {}) { // kind: bom | ruim | info | alerta
+  addNotification(S, kind, text, link, details.tab, details.site);
   S.log.unshift({ h: S.hour, k: kind, x: text, l: link });
   if (S.log.length > 160) S.log.length = 160;
   emit('note', { kind, text, link });

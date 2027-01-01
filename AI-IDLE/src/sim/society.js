@@ -19,7 +19,7 @@ export const GROUP_INFO = {
   pesquisadores: { n: 'Pesquisadores', d: 'Valorizam transparência, publicações e pesos abertos.' },
   reguladores: { n: 'Órgãos reguladores', d: 'Exigem documentação, segurança e cumprimento das regras.' },
 };
-const KINDS = { fato: 'Fato histórico', anuncio: 'Anúncio', lancamento: 'Lançamento', projecao: 'Projeção', rumor: 'Rumor', ficcao: 'Cenário fictício', clima: 'Tempo simulado' };
+const KINDS = { fato: 'Fato histórico', anuncio: 'Anúncio', lancamento: 'Lançamento', projecao: 'Projeção', rumor: 'Rumor', ficcao: 'Simulação', clima: 'Tempo simulado' };
 export const kindName = k => KINDS[k] || k;
 
 function fire(S, e, extra = {}) {

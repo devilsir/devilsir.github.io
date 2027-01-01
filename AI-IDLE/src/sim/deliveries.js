@@ -1,0 +1,41 @@
+import { PARTS } from '../data/hardware.js';
+import { note, emit, yes, no } from './core.js';
+
+export const destination = (S, region, id) => S.sites.find(st => st.id === id) || S.sites.find(st => st.region === region) || S.sites[0];
+export const mailbox = st => st.mailbox || [];
+export const incoming = (S, st) => S.orders.filter(o => destination(S, o.reg, o.site)?.id === st.id);
+export const readyCount = S => S.sites.reduce((n, st) => n + mailbox(st).length, 0);
+export function putInStock(S, part, qty, used) {
+  const i = S.inventory.find(x => x.part === part && !!x.used === !!used);
+  if (i) i.qty += qty; else S.inventory.push({ part, qty, used: !!used });
+}
+export function advanceDeliveries(S) {
+  const batches = new Map(), pending = [];
+  for (const o of S.orders) {
+    if (--o.eta > 0) { pending.push(o); continue; }
+    const st = destination(S, o.reg, o.site);
+    if (!st || st.building > 0) { o.eta = 1; pending.push(o); continue; }
+    (st.mailbox ||= []).push({ ...o, site: st.id, eta: 0, arrived: S.hour });
+    batches.set(st.id, (batches.get(st.id) || 0) + 1);
+  }
+  S.orders = pending;
+  for (const [id, count] of batches) {
+    const st = S.sites.find(x => x.id === id);
+    note(S, 'bom', `Entrega em ${st.name}: ${count} ${count === 1 ? 'encomenda' : 'encomendas'} aguardando retirada.`, 'hardware', {tab:'Entregas',site:id});
+    emit('delivery', { site: id, count });
+    emit('sfx', 'deliver');
+  }
+}
+export function collectDelivery(S, siteId, id = null) {
+  const st = S.sites.find(s => s.id === siteId);
+  if (!st) return no('Instalação não encontrada.');
+  const picked = mailbox(st).filter(o => id === null || o.id === id);
+  if (!picked.length) return no('Nenhuma encomenda disponível para retirada.');
+  const ids = new Set(picked.map(o => o.id));
+  st.mailbox = mailbox(st).filter(o => !ids.has(o.id));
+  for (const o of picked) putInStock(S, o.part, o.qty, o.used);
+  emit('pickup', { site: siteId, count: picked.length });
+  emit('sfx', 'success');
+  const q = picked.reduce((v, o) => v + o.qty, 0);
+  return yes(`${q} ${q === 1 ? 'peça recolhida' : 'peças recolhidas'} em ${st.name}, disponíveis no estoque.`);
+}

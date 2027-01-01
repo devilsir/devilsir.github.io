@@ -1,5 +1,6 @@
 // Utilidades de interface: criação de elementos, formatação PT-BR, gráficos em canvas, dicas.
 import { GLOSS } from './glossary.js';
+import { emit } from '../sim/core.js';
 
 export function h(tag, attrs, ...kids) {
   const [t, ...cls] = tag.split('.'), el = document.createElement(t || 'div'); if (cls.length) el.className = cls.join(' ');
@@ -67,5 +68,14 @@ export function radar(sets, keys, names) {
     for (const s of sets) { x.beginPath(); keys.forEach((k, i) => { const a = ang(i), v = (s.v[k] || 0) / 100; x.lineTo(cx + Math.cos(a) * R * v, cy + Math.sin(a) * R * v); }); x.closePath(); x.strokeStyle = s.c; x.lineWidth = 1.6; x.stroke(); x.fillStyle = s.c + '26'; x.fill(); } });
   return c;
 }
-export function toast(msg, kind = 'info', ms = 3800) { const el = h('div.toast.' + kind, msg), cx = document.getElementById('toasts'); while (cx.children.length > 2) cx.firstChild.remove(); cx.appendChild(el); setTimeout(() => { el.classList.add('sai'); setTimeout(() => el.remove(), 260); }, ms); }
+export function toast(msg, kind = 'info', ms = 3800, record = true) {
+  if (record) emit('ui-notice', {kind,text:msg});
+  const cx = document.getElementById('toasts');
+  if (!cx) return;
+  let timer, dismissed=false;
+  const dismiss = () => { if (dismissed) return; dismissed=true; clearTimeout(timer); el.classList.add('sai'); setTimeout(()=>el.remove(),260); };
+  const el = h('div.toast.' + kind, h('span.toast-copy',msg), h('button.toast-close',{type:'button',title:'Fechar aviso','aria-label':'Fechar aviso',onclick:dismiss},'×'));
+  while (cx.children.length > 2) cx.firstChild.remove();
+  cx.appendChild(el); timer=setTimeout(dismiss,ms);
+}
 export const RES = r => { if (r) toast(r.msg, r.ok ? 'bom' : 'erro'); return r; };

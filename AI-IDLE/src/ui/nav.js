@@ -5,6 +5,7 @@ import { icone } from './icones.js';
 import { REGIONS } from '../data/regions.js';
 import { oni, fase } from '../sim/clima.js';
 import { rotas } from '../sim/geo.js';
+import { readyCount } from '../sim/deliveries.js';
 
 const n = (q, um, varios, zero) => q ? `${q} ${q === 1 ? um : varios}` : zero, protestos = S => Object.values(S.society).filter(r => r.protests.length).length;
 export const HUBS = [
@@ -22,6 +23,7 @@ export const HUBS = [
   { id: 'infra', n: 'Servidores', p: [
     ['hardware', 'Servidores', 'Seus servidores', S => { const v = S.sites.flatMap(s => s.servers), f = v.filter(x => x.state === 'falha').length; return f ? `${f} com defeito` : n(v.length, 'instalado', 'instalados', 'nenhum ainda'); }, ['Comprar', 'hardware', 'Comprar']],
     ['construir', 'Módulos', 'Construir', () => 'móveis, racks e refrigeração'],
+    ['hardware', 'Entregas', 'Caixa de entregas', S => readyCount(S) ? n(readyCount(S), 'encomenda para retirar', 'encomendas para retirar') : n(S.orders.length, 'entrega a caminho', 'entregas a caminho', 'nenhuma encomenda')],
     ['construir', 'Ampliar', 'Ampliar o prédio', S => S.sites.some(s => s.obra) ? 'obra em andamento' : 'andares, subsolo e pátio'],
     ['construir', 'Instalação', 'Energia e temperatura', S => kw(S.stat.kwIT) + ' em uso'],
   ], mais: [['hardware', 'Comprar', 'Comprar', S => n(S.orders.length, 'entrega a caminho', 'entregas a caminho', 'kits e peças')], ['hardware', 'Estoque', 'Montar e instalar', S => n(S.stock.length, 'pronto para instalar', 'prontos para instalar', '')], ['hardware', 'Nuvem', 'Alugar na nuvem', S => n(S.cloud.length, 'aluguel', 'aluguéis', '')], ['construir', 'Energia', 'Contrato de energia'], ['construir', 'Água', 'Água'], ['hardware', 'Cabe?', 'O modelo cabe?']] },
@@ -52,7 +54,7 @@ const linha = (G, l, aviso) => h('button.linha', { type: 'button', onclick: () =
 export const painelHub = (q, avisos, topo) => ({ id: 'h.' + q.id, n: q.n, tabs: [''], hub: q, render: G => h('div.hub', topo?.(G), h('div.linhas', q.p.map(l => linha(G, l, avisos(l[0], l[1])))), q.mais.length ? h('details.mais', h('summary', 'Mais opções'), h('div.corpo.linhas', q.mais.map(l => linha(G, l, avisos(l[0], l[1]))))) : null) });
 
 // Seções que nunca ficam recolhidas: o que é ação ou urgência
-const ABERTA = /^(Decis|Propostas|Em andamento|Novo trein|Construir um|Seus conj|Entregas|Servidores (instalados|prontos)|Missões|Grupos|Contratos (ativos|de energia)|Implantar|Assinaturas|Onde você|Respostas|Montar|Imagem|Dados de pré|Investidores)/;
+const ABERTA = /^(Caixa de entregas|Disponíveis para retirada|Em trânsito|Decis|Propostas|Em andamento|Novo trein|Construir um|Seus conj|Entregas|Servidores (instalados|prontos)|Missões|Grupos|Contratos (ativos|de energia)|Implantar|Assinaturas|Onde você|Respostas|Montar|Imagem|Dados de pré|Investidores)/;
 /** Enxuga uma tela: mostra a primeira seção, recolhe as demais pelo título e deixa só três números à vista */
 export function enxugar(raiz, chave, G) {
   if (!raiz || raiz.tagName !== 'DIV') return raiz; const mem = G.abertas ||= {};

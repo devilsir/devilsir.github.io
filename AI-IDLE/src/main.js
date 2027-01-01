@@ -8,6 +8,9 @@ import { step, offline, updateMissions } from './sim/game.js';
 import { on, now, note, sandboxUnlimited, MAX_SANDBOX_CASH } from './sim/core.js';
 import { save, load, meta } from './sim/save.js';
 import * as I from './sim/infra.js';
+import { readyCount } from './sim/deliveries.js';
+import { addNotification } from './sim/notifications.js';
+import { createNotifications } from './ui/notifications.js';
 import * as So from './sim/society.js';
 import { MISSIONS, ACH } from './sim/missions.js';
 import { REGIONS } from './data/regions.js';
@@ -41,21 +44,22 @@ const SPEEDS = [0, 1, 4, 16, 48]; // horas de jogo por segundo real
 const app = document.getElementById('app');
 const G = { form: {}, opts, saveOpts, applyOpts, view: 'site', panel: null, tab: null, ACH, get S() { return S; } };
 const DEMO = (() => { const d = newGame({ seed: 5, name: 'Demo' }); const st = d.sites[0]; for (const [t, x, y] of [['reuniao', 0, 5], ['cafe', 7, 0], ['sofa', 8, 5], ['estante', 0, 0], ['holo', 4, 5], ['arte', 9, 3]]) if (I.fits(st, t, x, y, 0)) st.mods.push({ id: 'dm' + x + y, t, x, y, r: 0 }); return d; })();
-const world = createWorld(document.getElementById('stage'), () => S || DEMO, { ...opts, get quality() { return opts.quality; }, set quality(v) { opts.quality = v; }, get auto() { return opts.auto; }, get reduce() { return opts.reduce; }, get bubbles() { return opts.bubbles; }, onQuality: q => { toast(`Qualidade gráfica reduzida para "${q}" para manter a fluidez.`, 'info'); saveOpts(); } });
+const world = createWorld(document.getElementById('stage'), () => S || DEMO, { ...opts, get paused() { return !!S && speed === 0; }, get quality() { return opts.quality; }, set quality(v) { opts.quality = v; }, get auto() { return opts.auto; }, get reduce() { return opts.reduce; }, get bubbles() { return opts.bubbles; }, onQuality: q => { toast(`Qualidade gráfica reduzida para "${q}" para manter a fluidez.`, 'info'); saveOpts(); } });
 G.world = world;
 
 // ---------- HUD
-let top, rail, panelEl, bottom, missionEl, inspEl, andaresEl, alertsEl, buildEl, overEl, camadasEl, kp = {}, assin = {};
+let notificationsUI, top, rail, panelEl, bottom, missionEl, inspEl, andaresEl, alertsEl, buildEl, overEl, camadasEl, kp = {}, assin = {};
 const VEL = ['Pausar', '1×', '4×', '16×', '48×'], CAMADAS = [['normal', 'Nenhuma'], ['calor', 'Calor'], ['energia', 'Energia'], ['rede', 'Rede'], ['agua', 'Água']];
 /** Redesenha um trecho só quando a assinatura muda, para não derrubar cliques e animações */
 const seMudou = (k, v, f) => { const s = JSON.stringify(v); if (assin[k] !== s) { assin[k] = s; f(); } };
 function buildHUD() {
   app.innerHTML = ''; kp = {}; assin = {}; marca(S.company.color);
   const ind = (k, n, ir, dica) => { const b = h('b', '—'); kp[k] = b; return h('button.kpi', { type: 'button', onclick: () => go(...ir), 'data-t': dica }, h('small', n), b); };
+  notificationsUI = createNotifications(G, n => { if (n.site) { world.show(n.site); G.form['mail.site'] = n.site; } go(n.link, n.tab); }, () => { if (G.panel) closePanel(); });
   top = h('header.top', h('div.brand', logo(S.company.color), h('b', S.company.name)),
     h('div.kpis', h('button.kpi', { type: 'button', onclick: () => go('financas', 'Resultado'), 'data-t': 'Dinheiro disponível e resultado do último mês fechado.' }, kp.caixa = h('b', '—'), kp.mes = h('b.mes', '—')), ind('usuarios', 'Usuários', ['produtos'], 'Pessoas usando seus produtos.')),
     h('div.clock', { role: 'group', 'aria-label': 'Tempo' }, h('span.date'), h('button.spd.play', { type: 'button', onclick: () => setSpeed(speed ? 0 : lastSpeed) }), h('button.spd.vel', { type: 'button', onclick: () => setSpeed(lastSpeed % 4 + 1) })),
-    h('button.iconbtn', { type: 'button', 'data-g2': 'menu', title: 'Menu: salvar, som, imagem e ajuda', 'aria-label': 'Menu', onclick: () => toggleGrupo(HUBS.at(-1)) }, icone('menu', 19)));
+    notificationsUI.trigger, h('button.iconbtn', { type: 'button', 'data-g2': 'menu', title: 'Menu: salvar, som, imagem e ajuda', 'aria-label': 'Menu', onclick: () => toggleGrupo(HUBS.at(-1)) }, icone('menu', 19)));
   rail = h('nav.rail', { 'aria-label': 'Navegação' }, TRILHO.map((q, i) => h('button', { type: 'button', 'data-g2': q.id, title: `${q.n} (F${i + 1})`, onclick: () => toggleGrupo(q) }, icone(q.id, 22), q.n)));
   panelEl = h('section.panel.closed', { id: 'panel', 'aria-live': 'off', tabIndex: -1 });
   camadasEl = h('div.pop', { hidden: true });
@@ -63,11 +67,11 @@ function buildHUD() {
     h('div.views', camadasEl, h('button', { type: 'button', 'data-camadas': 1, onclick: () => { camadasEl.hidden = !camadasEl.hidden; } }, icone('camadas', 17), h('span', 'Camadas'))),
     h('div.views', h('button', { type: 'button', 'data-vista': 1, onclick: () => setView(G.view === 'site' ? 'globe' : 'site') })));
   missionEl = h('aside.mission', { hidden: true, 'aria-live': 'polite' }); alertsEl = h('div.alerts'); inspEl = h('aside.insp', { hidden: true }); buildEl = h('div.buildbar', { hidden: true }); overEl = h('div'); andaresEl = h('div.andares', { hidden: true, role: 'group', 'aria-label': 'Andares' });
-  app.append(top, rail, panelEl, bottom, andaresEl, missionEl, alertsEl, inspEl, buildEl, overEl); refreshHUD();
+  app.append(top, rail, panelEl, notificationsUI.drawer, bottom, andaresEl, missionEl, alertsEl, inspEl, buildEl, overEl); refreshHUD();
 }
 function indicador(k, txt, cls = '') { const b = kp[k]; if (b.textContent === txt && b.dataset.c === cls) return; const era = b.textContent; b.textContent = txt; b.dataset.c = cls; b.className = (k === 'mes' ? 'mes ' : '') + cls; if (era !== '—' && k !== 'caixa') { void b.offsetWidth; b.classList.add('pulso'); } }
 function refreshHUD() {
-  if (!S || !top) return; updateMissions(S); const M = S.months[S.months.length - 1], prof = M ? M.rev - M.exp : 0;
+  if (!S || !top) return; updateMissions(S); notificationsUI?.update(); const M = S.months[S.months.length - 1], prof = M ? M.rev - M.exp : 0;
   indicador('caixa', usd(S.cash) + (sandboxUnlimited(S) ? ' ∞' : ''), S.cash < 0 ? 'dn' : ''); indicador('mes', M ? (prof > 0 ? '+' : '') + usd(prof) + '/mês' : '', prof > 0 ? 'up' : prof < 0 ? 'dn' : ''); indicador('usuarios', short(S.stat.users));
   seMudou('data', [now(S)], () => fill(top.querySelector('.date'), dateStr(now(S)), h('small', String(S.hour % 24).padStart(2, '0') + 'h')));
   seMudou('vel', [speed, lastSpeed], () => { const b = top.querySelector('.play'); b.classList.toggle('parado', !speed); fill(b, icone(speed ? 'pausa' : 'toca', 17)); b.title = (speed ? 'Pausar' : 'Continuar') + ' (Espaço)'; b.setAttribute('aria-label', speed ? 'Pausar' : 'Continuar'); const v = top.querySelector('.vel'); v.textContent = VEL[speed || lastSpeed]; v.title = 'Mudar a velocidade (teclas 1 a 4)'; v.setAttribute('aria-label', `Velocidade ${VEL[speed || lastSpeed]}. Mudar`); });
@@ -79,7 +83,7 @@ function refreshHUD() {
   });
   const sitio = S.sites.find(s => s.id === world.site), nv = sitio ? andares(sitio) : []; andaresEl.hidden = G.view !== 'site' || nv.length < 2;
   seMudou('andares', [nv, world.nivel], () => fill(andaresEl, [['f', 'Prédio'], ...nv.map(f => [f, nomeNivel(f)])].map(([f, nome]) => h('button' + (world.nivel === f ? '.on' : ''), { type: 'button', onclick: () => G.nivel(f) }, nome))));
-  const n = S.news[0]; seMudou('noticia', [n?.t], () => fill(bottom.querySelector('.ticker'), n ? h('span.novo', h('b', So.kindName(n.kind)), '  ' + n.t) : ''));
+  const n = S.news[0]; seMudou('noticia', [n?.t, n?.kind], () => fill(bottom.querySelector('.ticker'), n ? h('span.novo', n.kind === 'ficcao' ? n.t : [h('b', So.kindName(n.kind)), '  ' + n.t]) : ''));
   const m = MISSIONS[S.missions.cur], some = !m || opts.missionHidden || G.view !== 'site' || !!G.panel || !buildEl.hidden;
   seMudou('missao', [m?.id, some], () => { missionEl.hidden = some; if (!some) fill(missionEl, h('small', 'Próximo passo'), h('h4', { 'data-t': m.learn }, m.t), h('p', m.d), btn('Ir', () => G.missao(m), { cls: 'sm pri' }), h('button.iconbtn.x', { type: 'button', 'aria-label': 'Ocultar missão', title: 'Ocultar', onclick: () => { opts.missionHidden = true; saveOpts(); refreshHUD(); } }, icone('fechar', 15))); });
   // avisos: uma linha cada, clicáveis por inteiro
@@ -92,13 +96,13 @@ function refreshHUD() {
   seMudou('avisos', al, () => fill(alertsEl, al.slice(0, 2).map(([tx, id, aba, ruim, lugar]) => h('button.alerta', { type: 'button', onclick: () => { if (lugar) world.show(lugar); go(id, aba); } }, h('span.dot' + (ruim ? '.b' : '')), tx, icone('seta', 15)))));
 }
 document.addEventListener('pointerdown', e => { if (camadasEl && !camadasEl.hidden && !camadasEl.parentNode.contains(e.target)) camadasEl.hidden = true; });
-const badge = id => ({ trabalho: S.tasks.some(t => t.wait) || (S.offers.length > 0 && !S.tasks.length), pessoas: !!S.strike, painel: S.decisions.length > 0, sociedade: Object.values(S.society).some(r => r.protests.length), hardware: S.stock.length > 0 || S.sites.some(s => s.servers.some(v => v.state === 'falha')) }[id]);
+const badge = id => ({ trabalho: S.tasks.some(t => t.wait) || (S.offers.length > 0 && !S.tasks.length), pessoas: !!S.strike, painel: S.decisions.length > 0, sociedade: Object.values(S.society).some(r => r.protests.length), hardware: readyCount(S) > 0 || S.stock.length > 0 || S.sites.some(s => s.servers.some(v => v.state === 'falha')) }[id]);
 
 // ---------- painéis
 function toggleGrupo(q) { if (G.panel && grupoDe(G.panel) === q) closePanel(); else go('h.' + q.id); }
 /** Desloca a cena para o centro da área livre ao lado do painel */
 const centralizar = () => { const largo = panelEl.classList.contains('wide'); document.body.classList.toggle('com-painel', !!G.panel); document.body.classList.toggle('com-largo', !!G.panel && largo); world.deslocar(G.panel && innerWidth > 900 ? -(largo ? 712 : 452) / 2 : 0); };
-function go(id, tab) { const P = PANELS.find(p => p.id === id); if (!P) return; const novo = G.panel !== id; if (!G.panel) A.sfx('open'); G.panel = id; const troca = novo || (tab && tab !== G.tab); G.tab = tab && P.tabs.includes(tab) ? tab : P.hub ? '' : pagina(id)?.[1] || P.tabs[0]; if (id === 'construir' && G.view !== 'site') setView('site'); renderPanel(true, troca); centralizar(); refreshHUD(); }
+function go(id, tab) { notificationsUI?.close(); const P = PANELS.find(p => p.id === id); if (!P) return; const novo = G.panel !== id; if (!G.panel) A.sfx('open'); G.panel = id; const troca = novo || (tab && tab !== G.tab); G.tab = tab && P.tabs.includes(tab) ? tab : P.hub ? '' : pagina(id)?.[1] || P.tabs[0]; if (id === 'construir' && G.view !== 'site') setView('site'); renderPanel(true, troca); centralizar(); refreshHUD(); }
 function closePanel() { if (!G.panel) return; G.panel = null; panelEl.classList.add('closed'); A.sfx('close'); world.setBuild(null); buildEl.hidden = true; centralizar(); refreshHUD(); }
 let lastRender = 0;
 function renderPanel(force, entra) {
@@ -136,6 +140,7 @@ function inspect(p) {
       h('div.row', { style: { marginTop: '6px' } }, btn('Mover', () => { const t = m.t; world.setBuild(t, m.id); G._move = m.id; buildEl.hidden = false; fill(buildEl, h('b', `Mover ${M.n}`), btn('Girar (R)', () => world.rotateBuild(), { cls: 'sm' }), btn('Cancelar', () => { world.setBuild(null); G._move = null; buildEl.hidden = true; }, { cls: 'sm' })); inspect(null); }, { cls: 'sm' }), btn('Remover', () => { RES(I.removeMod(S, st, m.id)); world.rebuild(); inspect(null); }, { cls: 'sm dng' }))]; }
   if (p.kind === 'person') { const x = S.staff.find(q => q.id === p.id); if (!x) return; const t = S.tasks.find(q => q.id === x.task); body = [h('h4', x.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('div.row', tag(ROLES[x.role].n, 'v'), tag(x.dept)), h('p.muted', t ? `Trabalhando em: ${t.t}` : x.off ? 'De folga.' : x.energy < 35 ? 'Cansado(a), procurando descanso.' : 'Disponível.'), h('div.grid2', h('div', h('small.muted', 'Energia'), bar(x.energy / 100, x.energy < 30 ? 'b' : 'g')), h('div', h('small.muted', 'Satisfação'), bar(x.mood / 100))), h('div.row', Object.entries(x.sk).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => tag(`${SK[k]} ${Math.round(v)}`))), btn('Abrir em Pessoas', () => go('pessoas', 'Equipe'), { cls: 'sm' })]; }
   if (p.kind === 'agent') { const a = S.agents.find(q => q.id === p.id); if (!a) return; const t = S.tasks.find(q => q.id === a.task); body = [h('h4', a.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('div.row', tag(AGENT_ROLES[a.role].n, 'v'), tag(getModel(S, a.ref)?.n || '—', 'i'), tag(a.st, a.st === 'trabalhando' ? 'g' : a.st === 'sem modelo' ? 'b' : '')), h('p.muted', t ? `Tarefa: ${t.t} · etapa ${['planejar', 'implementar', 'testar', 'revisar'][t.st]}` : 'Sem tarefa.'), h('p', `Acertos ${a.ok}/${a.ok + a.bad} · custo ${usd(a.cost, 2)} · ${a.ok ? usd(a.cost / a.ok, 3) + ' por acerto' : ''}`), btn('Configurar', () => { G.form.agSel = a.id; go('trabalho', 'Agentes'); }, { cls: 'sm' })]; }
+  if (p.kind === 'mailbox') { G.form['mail.site'] = p.id; inspEl.hidden = true; go('hardware', 'Entregas'); return; }
   if (p.kind === 'region') { G.form['w.r'] = p.id; go('mundo', 'Regiões'); return; }
   if (p.kind === 'site') { setView('site'); world.show(p.id); return; }
   if (!body) return; fill(inspEl, ...body); inspEl.hidden = true; void inspEl.offsetWidth; inspEl.hidden = false; alertsEl.hidden = true; A.sfx('click');
@@ -157,14 +162,15 @@ addEventListener('keydown', e => {
   else if (/^Digit[1-4]$/.test(e.code)) setSpeed(+e.code.slice(5));
   else if (e.key === 'r' || e.key === 'R') world.rotateBuild();
   else if (e.key === 'g' || e.key === 'G') setView(G.view === 'site' ? 'globe' : 'site');
-  else if (e.key === 'Escape') { if (world.build) { world.setBuild(null); G._move = null; buildEl.hidden = true; renderPanel(true); } else if (!inspEl.hidden) inspect(null); else closePanel(); }
+  else if (e.key === 'Escape') { if (notificationsUI?.opened) { notificationsUI.close(); } else if (world.build) { world.setBuild(null); G._move = null; buildEl.hidden = true; renderPanel(true); } else if (!inspEl.hidden) inspect(null); else closePanel(); }
   else if (/^F[1-5]$/.test(e.key)) { e.preventDefault(); toggleGrupo(TRILHO[+e.key.slice(1) - 1]); }
 });
 
 // ---------- eventos da simulação → som, mundo, avisos
-on('note', ({ kind, text }) => { if (S && (kind === 'alerta' || kind === 'ruim' || /Missão|Conquista|Pesquisa concluída|lançado|publicado/.test(text))) toast(text, kind, 5200); });
+on('note', ({ kind, text }) => { if (S) { toast(text, kind, 5200, false); notificationsUI?.update(); } });
+on('ui-notice', ({ kind, text }) => { if (S) { addNotification(S,kind,text); notificationsUI?.update(); } });
 on('sfx', k => A.sfx(k)); on('pay', () => A.sfx('pay')); on('news', () => A.sfx('news'));
-on('site', id => { if (S && id === world.site) world.rebuild(); }); on('sites', () => {}); on('protest', () => { if (S) world.rebuild(); });
+on('site', id => { if (S && id === world.site) world.rebuild(); }); on('sites', () => { if (S) world.syncActors(); }); on('protest', () => { if (S) world.rebuild(); });
 on('clima', () => { if (S) refreshHUD(); });
 on('mission', () => { opts.missionHidden = false; });
 
@@ -173,7 +179,7 @@ let last = performance.now(), hudT = 0, panelT = 0, saveT = 0;
 function loop() {
   requestAnimationFrame(loop); const t = performance.now(), dt = Math.min(250, t - last) / 1000; last = t; if (!S) return;
   if (speed && !S.over) { acc += dt * SPEEDS[speed]; let n = Math.floor(acc); acc -= n; n = Math.min(n, 48); if (n) { try { step(S, n); } catch (e) { console.error(e); speed = 0; toast('Erro na simulação: ' + e.message, 'erro', 9000); } } }
-  if ((hudT -= dt) <= 0) { hudT = .5; refreshHUD(); const st = S.sites.find(s => s.id === world.site); if (st) A.ambience(st.live.it, Math.min(1, st.live.heat / Math.max(1, st.live.cool)), st.type === 'datacenter'); const cl = world.tempo, fora = world.view === 'site' ? 1 : 0; A.clima(Math.max(cl.chuva, 0) * fora, Math.max(cl.vento, cl.areia) * fora); }
+  if ((hudT -= dt) <= 0) { hudT = .5; refreshHUD(); const st = S.sites.find(s => s.id === world.site); if (st) A.ambience(speed ? st.live.it : 0, speed ? Math.min(1, st.live.heat / Math.max(1, st.live.cool)) : 0, st.type === 'datacenter'); const cl = world.tempo, fora = world.view === 'site' && speed ? 1 : 0; A.clima(Math.max(cl.chuva, 0) * fora, Math.max(cl.vento, cl.areia) * fora); }
   if ((panelT -= dt) <= 0) { panelT = speed ? 1 : 2.5; renderPanel(false); }
   if ((saveT += dt) > 60) { saveT = 0; save(S, 'auto'); }
   if (S.over && !overEl.hasChildNodes()) gameOver();
@@ -190,7 +196,7 @@ function gameOver() {
 
 // ---------- início de partida
 function startGame(state, off) {
-  S = state; G.form = {}; G.panel = null; document.body.classList.remove('com-painel', 'com-largo'); world.menu(false); world.deslocar(0); world.setView('site'); G.view = 'site'; world.show(S.sites[0].id); world.frameSite(); buildHUD(); speed = 0;
+  S = state; world.resetDeliveries(); G.form = {}; G.panel = null; document.body.classList.remove('com-painel', 'com-largo'); world.menu(false); world.deslocar(0); world.setView('site'); G.view = 'site'; world.show(S.sites[0].id); world.frameSite(); buildHUD(); speed = 0;
   if (off) { const r = offline(S, off); if (r) toast(`Enquanto você esteve fora (${num(r.real, 1)} h, limitado a 8 h): ${r.game / 24 | 0} dia(s) de jogo simulados em ritmo reduzido. Caixa ${r.cash >= 0 ? '+' : ''}${usd(r.cash)}, usuários ${r.users >= 0 ? '+' : ''}${short(r.users)}.`, 'info', 9000); }
   setTimeout(() => setSpeed(1), 400);
 }
