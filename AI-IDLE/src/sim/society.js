@@ -1,3 +1,4 @@
+import {civicNews} from './civic.js';
 import { HISTORY_END } from '../data/market-expansion.js';
 // Acontecimentos, sociedade, protestos, decisões éticas, programas e impacto por região.
 import { TIMELINE, PROCEDURAL } from '../data/timeline.js';
@@ -20,18 +21,19 @@ export const GROUP_INFO = {
   pesquisadores: { n: 'Pesquisadores', d: 'Valorizam transparência, publicações e pesos abertos.' },
   reguladores: { n: 'Órgãos reguladores', d: 'Exigem documentação, segurança e cumprimento das regras.' },
 };
-const KINDS = { fato: 'Fato histórico', anuncio: 'Anúncio', lancamento: 'Lançamento', projecao: 'Projeção', rumor: 'Rumor', ficcao: 'Simulação', clima: 'Tempo simulado' };
+const KINDS = { fato: 'Fato histórico', anuncio: 'Anúncio', lancamento: 'Lançamento', projecao: 'Projeção', rumor: 'Rumor', ficcao: 'Cenário', clima: 'Tempo simulado' };
 export const kindName = k => KINDS[k] || k;
 
 function fire(S, e, extra = {}) {
   const ev = { id: e.id + (extra.sfx || ''), t: extra.t || e.t, kind: e.kind || 'ficcao', d0: day(S), dur: e.dur || 60, ramp: e.ramp || 1, fx: e.fx, reg: e.reg, trend: e.trend, mor: e.mor, clima: e.clima, tempo: e.tempo, region: extra.region ??= e.region, int: extra.int ?? 1, apiDown: e.apiDown, vendor: extra.vendor, cf: extra.cf };
   S.events.push(ev); S.fired[ev.id] = S.hour;
-  const n = { h: S.hour, id: ev.id, t: ev.t, kind: ev.kind, f: e.f || e.c, c: e.c, areas: e.areas || [], src: e.src, chk: e.chk, dur: ev.dur, int: ev.int, date: e.date, human: e.human, fx: e.fx, region: extra.region, reg: e.reg, mor: e.mor, cf: extra.cf };
+  const n = { h: S.hour, id: ev.id, t: ev.t, kind: ev.kind, f: e.f || e.c, c: e.c, areas: e.areas || [], src: e.src, chk: e.chk, dur: ev.dur, int: ev.int, date: e.date, human: e.human, fx: e.fx, region: extra.region, reg: e.reg, mor: e.mor, cf: extra.cf, ethics:e.ethics };
   S.news.unshift(n); if (S.news.length > 120) S.news.length = 120;
   if (e.soc) for (const r of Object.keys(REGIONS)) if (!extra.region || r === extra.region) for (const g in e.soc) S.society[r].groups[g].tmp += e.soc[g] * (extra.region ? 1 : .6);
   if (e.cheia) for (const r in S.society) if (!extra.region || r === extra.region) S.society[r].res = Math.min(100, (S.society[r].res ?? 75) + e.cheia);
   if (e.viral) makeViral(S); if (e.dil) abrirDilema(S, e.dil, { r: extra.region, rota: e.reg }); emit('clima', extra.region);
   if (e.legal && S.legal > .3) { const fine = Math.round(20000 * S.legal * inflation(S) * (1 + S.stat.users / 50000)); post(S, 'multas', -fine); note(S, 'ruim', `Acordo judicial por dados de treino sem autorização: US$ ${fine}.`, 'sociedade'); }
+  if(e.ethics)civicNews(S,n,e.ethics);
   emit('news', n); note(S, e.human || e.tempo ? 'alerta' : 'info', `${kindName(ev.kind)}: ${ev.t}`, 'noticias');
 }
 export function dailyEvents(S) {

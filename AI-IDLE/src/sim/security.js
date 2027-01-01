@@ -1,3 +1,4 @@
+import {civicCyberRisk,civicIncident} from './civic.js';
 import { layout } from './infra.js';
 import { MODULES } from '../data/hardware.js';
 import { fencePlanConnects } from '../data/fence-shapes.js';
@@ -54,12 +55,13 @@ export function physicalIncident(S,st,kind) {
   S.stat.physicalIncidents=(S.stat.physicalIncidents||0)+1;
   const e={id:uid(S,'sec'),hour:S.hour,site:st.id,name:st.name,cost:loss,hours,kind,description:text};
   (S.securityLog||=[]).unshift(e);S.securityLog.length=Math.min(S.securityLog.length,30);
+  if(kind==='dados')civicIncident(S,'privacidade','Vazamento relatado na sua empresa','Um acesso indevido levantou dúvidas sobre proteção de dados e acompanhamento das pessoas afetadas.');
   note(S,'alerta',st.name+': '+text,'construir',{tab:'Segurança',site:st.id});
   return e;
 }
 export function protection(S,st) {
   const l=layout(S,st),team=deptPower(S,'qualidade','seg');
-  const risk=clamp(.007*S.diff.risk*(st.servers.length?1:0)*(1/(1+.8*l.cyber+.4*l.secmon+.2*l.guard+.18*team)),0,.03);
+  const risk=clamp(.007*S.diff.risk*civicCyberRisk(S)*(st.servers.length?1:0)*(1/(1+.8*l.cyber+.4*l.secmon+.2*l.guard+.18*team)),0,.03);
   const coverage=clamp(1-1/(1+.8*l.cyber+.4*l.secmon+.2*l.guard+.18*team),0,1);
   return {risk,coverage,backup:l.backup||0,monitor:l.secmon||0,gateway:l.cyber||0,physical:l.guard||0,fire:l.fire||0};
 }
@@ -88,6 +90,7 @@ export function dailySecurity(S) {
     S.rep.trust=clamp(S.rep.trust-(p.monitor?.5:1.5),0,100);
     const e={id:uid(S,'sec'),hour:S.hour,site:st.id,name:st.name,cost:loss,hours,kind:'digital',description:p.backup?'Interrupção digital simulada; backup reduziu o custo de recuperação.':'Interrupção digital simulada; equipe conteve o problema e restaurou o serviço.'};
     (S.securityLog||=[]).unshift(e); S.securityLog.length=Math.min(S.securityLog.length,30);
+    civicIncident(S,'privacidade','Interrupção digital preocupa clientes','Uma interrupção de serviços na sua empresa ampliou a discussão sobre continuidade e resposta a incidentes. Não confirma vazamento de dados.');
     note(S,'alerta',st.name+': '+e.description+' Previsão de normalização: '+hours+' h.','construir',{tab:'Segurança',site:st.id});
   }
 }

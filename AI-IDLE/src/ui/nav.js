@@ -32,7 +32,7 @@ export const HUBS = [
     ['noticias', 'Manchetes', 'Notícias', S => S.news[0]?.t || ''],
     ['mundo', 'Clima', 'Clima', S => { const f = fase(oni(S)); return f.k ? `${f.n} ${f.f}` : 'sem El Niño'; }],
     ['sociedade', 'Regiões', 'Opinião pública', S => n(protestos(S), 'região com protesto', 'regiões com protesto', 'tudo calmo')],
-  ], mais: [['mundo', 'Instalações', 'Seus locais'], ['mundo', 'Geopolítica', 'Rotas e proteções', S => n(Object.values(rotas(S)).filter(x => x > .12).length, 'rota apertada', 'rotas apertadas', '')], ['sociedade', 'Programas', 'Programas sociais'], ['noticias', 'Índices', 'Índices de preços']] },
+  ], mais: [['mundo', 'Instalações', 'Seus locais'], ['mundo', 'Geopolítica', 'Rotas e proteções', S => n(Object.values(rotas(S)).filter(x => x > .12).length, 'rota apertada', 'rotas apertadas', '')], ['sociedade', 'Programas', 'Programas sociais'],['sociedade','Debates','Rede social e ética',S=>n((S.civic?.cases||[]).filter(c=>c.status==='pendente').length,'decisão pendente','decisões pendentes','sem decisões')], ['noticias', 'Índices', 'Índices de preços']] },
   { id: 'empresa', n: 'Empresa', p: [
     ['pessoas', 'Equipe', 'Equipe', S => S.strike ? 'em greve' : n(S.staff.length, 'pessoa', 'pessoas'), ['Contratar', 'pessoas', 'Contratar']],
     ['financas', 'Resultado', 'Dinheiro', S => usd(S.cash) + ' em caixa'],

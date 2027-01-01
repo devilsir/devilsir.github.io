@@ -1,3 +1,4 @@
+import {civicDemand,civicProductRisk,civicIncident} from './civic.js';
 // Produtos, usuários, filas de inferência, contratos corporativos, API própria, aluguel de GPUs e concorrentes.
 import {recordUserFlow,registeredUsers,evolveUserPlans} from './hud-metrics.js';
 import { PRODUCTS, RIVALS, CLIENTS } from '../data/market.js';
@@ -93,7 +94,7 @@ export function dailyProducts(S) {
     const rivals = RIVALS.filter(r => r.foc.includes(p.kind)).map(r => ({ r, s: S.rivals.find(x => x.id === r.id) })), rq = rivals.length ? Math.max(...rivals.map(x => F * x.r.q * (.94 + x.s.ver * .02))) : F * .9;
     const price = p.plans.basic.on ? p.plans.basic.price : p.plans.pro.price / 3, val = (q - rq) / 6 + (P.ref * inflation(S) / Math.max(1, price) - 1) * 1.1 + (S.rep.trust - 50) / 25 - latPen * 2.2 - down * 6 + (p.rag && P.rag ? .5 : 0) + (p.mk || 0) * .15;
     const share = clamp(sig(val) * .35, .003, .6), trend = 1 + trendOn(S, P.trend) * .9, size = P.size * G * trend * idx(S, 'demanda') * S.diff.demand * (1 + (has(S, 'ecossistema') ? .25 : 0)) * (REGIONS[S.company.region].link * idx(S, 'rede', S.company.region) * .5 + .7) * (S.stat.hype || 1);
-    const tgt = size * share, cur = totalUsers(p), gap = tgt - cur, add = gap > 0 ? gap * (.03 + com * .006 + (p.viral ? .3 : 0) + (p.mk || 0) * .01) : 0;
+    const tgt = size * share * civicDemand(S,p), cur = totalUsers(p), gap = tgt - cur, add = gap > 0 ? gap * (.03 + com * .006 + (p.viral ? .3 : 0) + (p.mk || 0) * .01) : 0;
     const sat = clamp(52 + (q - rq) * 1.5 + (P.ref * inflation(S) / Math.max(1, price) - 1) * 10 - latPen * 22 - down * 70 + Math.min(14, sup * 40 / Math.max(1, cur / 1000)) * p.support - (p.inc ? 15 : 0), 0, 100); p.sat += (sat - p.sat) * .15;
     const churn = clamp(.004 + (70 - p.sat) / 1600 + down * .1 + (gap < 0 ? -gap / Math.max(cur, 1) * .04 : 0), .001, .25); p.churn = churn;
     const conv = clamp(.006 + (p.sat - 50) / 4000, .001, .02) * (p.plans.basic.on ? 1 : .4), up = clamp(.003 + (p.sat - 55) / 6000, 0, .012);
@@ -107,11 +108,12 @@ export function dailyProducts(S) {
   }
   S.stat.users = currentUsers(S); for (const p of S.products) p.cost = 0;
 }
-function incidentRisk(S, P, m, p) { const u = totalUsers(p); if (u < 300) return 0; const seg = m.s.seg || 50, fac = m.s.fac || 50, aud = deptPower(S, 'qualidade', 'seg'); return clamp(((60 - seg) / 900 + (55 - fac) / 1400 + (P.priv ? .002 : 0) + (m.own && m.m.evalOk !== m.m.ver ? .004 : 0)) * Math.log10(u) / 3 * S.diff.risk * (1 - Math.min(.6, aud * .1)) * (has(S, 'redteam') ? .7 : 1) * productProtection(S), 0, .05); }
+function incidentRisk(S, P, m, p) { const u = totalUsers(p); if (u < 300) return 0; const seg = m.s.seg || 50, fac = m.s.fac || 50, aud = deptPower(S, 'qualidade', 'seg'); return clamp(((60 - seg) / 900 + (55 - fac) / 1400 + (P.priv ? .002 : 0) + (m.own && m.m.evalOk !== m.m.ver ? .004 : 0)) * Math.log10(u) / 3 * S.diff.risk * (1 - Math.min(.6, aud * .1)) * (has(S, 'redteam') ? .7 : 1) * productProtection(S) * civicProductRisk(S,p), 0, .05); }
 function incident(S, p, P, m) {
   const kind = (m.s.seg || 50) < (m.s.fac || 50) ? 'seg' : 'fac', txt = kind === 'seg' ? `${p.n} ajudou num pedido que deveria recusar. Usuários e jornalistas reagiram.` : `${p.n} inventou informações num caso de grande repercussão.`;
   p.inc = 7; S.stat.incidents++; S.rep.trust = clamp(S.rep.trust - 3.5, 0, 100); S.society[S.company.region].groups.reguladores.tmp -= 6;
   S.decisions.push({ id: uid(S, 'dc'), t: 'Incidente com produto', x: txt, opts: [['transparencia', 'Publicar análise do incidente e correção'], ['pausar', 'Tirar o produto do ar por 3 dias para corrigir'], ['silencio', 'Não comentar']], ctx: { p: p.id, kind } });
+  civicIncident(S,PRODUCTS[p.kind].priv?'privacidade':'slop','Clientes questionam confiabilidade de '+p.n,txt);
   note(S, 'ruim', txt, 'produtos'); emit('sfx', 'alarm');
 }
 export function makeViral(S) { const ps = S.products.filter(p => p.state === 'ativo' && PRODUCTS[p.kind].size); if (!ps.length) return null; const p = pick(S, ps); p.viral = 1; const newcomers=Math.round(PRODUCTS[p.kind].size * growth(S) * .05);recordUserFlow(S,newcomers,0);p.users.free += newcomers; note(S, 'alerta', `${p.n} viralizou! Prepare capacidade de inferência.`, 'produtos'); emit('sfx', 'viral'); return p; }

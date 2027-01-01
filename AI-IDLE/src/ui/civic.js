@@ -1,0 +1,21 @@
+import {h,btn,tag,num,usd,dateStr,meter,edu} from './dom.js';
+import {CIVIC_TOPICS,CIVIC_POLICIES,civicState,civicCost,civicPolicy,civicQuote,civicRespond,civicExposure,civicDemand,civicCyberRisk} from '../sim/civic.js';
+import {PRODUCTS} from '../data/market.js';
+import {RES} from './dom.js';
+
+export function civicPanel(G){
+ const S=G.S,d=civicState(S),filter=G.form['civic.filter']||'all',pending=d.cases.filter(c=>c.status==='pendente').length;
+ const choices=[['all','Todos'],...Object.entries(CIVIC_TOPICS).map(([k,t])=>[k,t.n])];
+ const status={pendente:'Decisão disponível',respondido:'Respondido',expirado:'Prazo encerrado',arquivado:'Arquivado'};
+ const cards=d.cases.filter(c=>filter==='all'||c.topic===filter);
+ return h('div.civic-panel',
+  h('h3','Debates públicos'),h('p.muted','Rede de opiniões simuladas: os participantes representam posições diferentes, não pessoas reais nem unanimidade. Notícias documentadas mantêm fontes.'),h('div.grid3',meter('Exposição jurídica e de dados',num(civicExposure(S)*100,0)+'/100',civicExposure(S),'Modelos publicados, em uso e passivos de dados',true),meter('Proteção preventiva adicional',num((1-civicCyberRisk(S))*100,0)+'%',1-civicCyberRisk(S),'Redução do risco digital pelo programa'),h('div.stat',h('small','Decisões pendentes'),h('b',pending))),
+  h('h3','Políticas permanentes'),Object.entries(CIVIC_POLICIES).map(([k,p])=>h('div.card',h('h4',p.n,tag(d.policies[k]?'Ativa':'Inativa',d.policies[k]?'g':'')),h('p',p.d),h('div.row',tag(usd(civicCost(S,k))+'/dia'),btn(d.policies[k]?'Encerrar':'Ativar',()=>{RES(civicPolicy(S,k,!d.policies[k]));G.rerender();},{cls:'sm'})))),
+  h('p.muted','Programas têm custo diário. Não alteram licenças nem pesos de modelos. Consulte auditorias, revise dados e trate incidentes.'),h('div.row',btn('Auditorias de modelos →',()=>G.go('laboratorio','Experimentos'),{cls:'sm'}),btn('Segurança da instalação →',()=>G.go('construir','Segurança'),{cls:'sm'}),btn('Programas sociais →',()=>G.go('sociedade','Programas'),{cls:'sm'})),
+  h('h3','Efeito na demanda dos seus produtos'),S.products.length?S.products.map(p=>{const v=(civicDemand(S,p)-1)*100;return h('div.row.sp',h('b',p.n||PRODUCTS[p.kind]?.n),tag((v>=0?'+':'')+num(v,1)+'%',v>=0?'g':'w'));}):h('p.muted','Ainda não há produtos. As políticas e respostas serão consideradas quando forem lançados.'),
+  h('h3','Rede social · opiniões e decisões'),h('label.f','Tema',h('select',{value:filter,onchange:e=>{G.form['civic.filter']=e.target.value;G.rerender();}},choices.map(([k,label])=>h('option',{value:k,selected:k===filter},label)))),
+  cards.length?cards.map(c=>h('article.card.civic-case',h('h4',CIVIC_TOPICS[c.topic].n,tag(status[c.status],c.status==='pendente'?'w':'g')),h('p',c.headline),h('p.muted',dateStr(S.start+c.h*36e5),' · ',c.kind==='ficcao'?'Cenário':c.kind==='projecao'?'Projeção':'Acontecimento documentado'),c.src?h('a',{href:c.src,target:'_blank',rel:'noopener'},'Fonte do acontecimento'):null,
+    h('div.civic-voices',c.voices.map(([who,msg,tone])=>h('div.civic-post',h('div.row.sp',h('b',who),tag(tone==='apoio'?'Oportunidade':tone==='cautela'?'Preocupação':'Diálogo',tone==='apoio'?'g':tone==='cautela'?'w':'i')),h('p',msg)))),
+    c.status==='pendente'?h('div.civic-response',h('p.muted','Prazo: '+Math.max(0,Math.ceil((c.until-S.hour)/24))+' dias de jogo.'),h('div.row',btn('Financiar plano ('+usd(civicQuote(S,c))+')',()=>{RES(civicRespond(S,c.id,'investir'));G.rerender();},{cls:'sm pri'}),btn('Dialogar e publicar posição',()=>{RES(civicRespond(S,c.id,'dialogar'));G.rerender();},{cls:'sm'}),btn('Acompanhar',()=>{RES(civicRespond(S,c.id,'acompanhar'));G.rerender();},{cls:'sm'})),h('small','Plano financiado: efeito específico por 60 dias. Diálogo: efeito menor. Acompanhar não gera custo nem bônus.')):c.boostUntil>S.hour?h('p.muted','Plano financiado em vigor: '+Math.ceil((c.boostUntil-S.hour)/24)+' dias restantes.'):null)):h('div.empty','Nenhum debate deste tema ainda. Novos debates aparecem junto de notícias e acontecimentos.'),
+  edu('Como funciona: pressão e benefícios afetam a demanda de produtos relacionados, e não todas as empresas da mesma forma. A fiscalização simulada só pode gerar sanções quando há exposição a riscos em modelos publicados, com intervalo mínimo de 90 dias. Não há multas pelo simples fato de discordar ou por deixar de responder a uma opinião.'));
+}

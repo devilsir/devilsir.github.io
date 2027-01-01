@@ -22,12 +22,11 @@ export function broadcastStory(n){
    return {label,detail,rendered};
  });
  const scope=n.region?REGIONS[n.region]?.n:n.reg?(ROTAS[n.reg]?.n||'exposição a controles comerciais'):null;
- const label=kindName(n.kind)||'Notícia';
+ const label=n.kind==='ficcao'?'Cenário':kindName(n.kind)||'Notícia';
  const specific=n.human?'Crise humanitária e efeitos econômicos em destaque. ':'';
- const historic=n.kind==='fato'||n.kind==='lancamento'||n.kind==='anuncio';
- const headline=n.id==='nuvemgolfo'?'Conflito afeta infraestrutura civil no Golfo':n.t;
+ const headline=n.id==='nuvemgolfo'?'Conflito afeta infraestrutura civil no Golfo':n.t.replace(/^Cenário:\s*/i,'');
  const introduction=specific+(n.human&&n.id==='iran'?'A escalada de um conflito internacional provocou preocupação com a população civil e apelos da ONU pelo fim das hostilidades.':n.f||headline);
- const impact=(n.c&&n.c!==n.f?n.c+' ':'')+(effects.length?'Na simulação, no auge: '+effects.map(e=>e.label+' '+e.rendered+' ('+e.detail+')').join('; ')+'. ':'')+(n.dur&&effects.length?'Duração aproximada no jogo: '+n.dur+' dias. ':'')+(scope?'Exposição: '+scope+'. ':'')+(!effects.length&&!n.c?'Sem multiplicador econômico direto registrado para este boletim. ':'')+(historic?'As consequências econômicas são simuladas, não medições reais.':n.kind==='projecao'?'Projeção, não confirmação de que ocorrerá. Efeitos simulados.':'Cenário de jogo; não é notícia real.');
+ const impact=(n.c&&n.c!==n.f?n.c.replace(/^Na simulação, /i,'')+' ':'')+(effects.length?'Impacto no jogo, no auge: '+effects.map(e=>e.label+' '+e.rendered+' ('+e.detail+')').join('; ')+'. ':'')+(n.dur&&effects.length?'Duração aproximada no jogo: '+n.dur+' dias. ':'')+(scope?'Exposição: '+scope+'. ':'')+(!effects.length&&!n.c?'Sem alteração direta de índices neste boletim. ':'')+(n.ethics?'Opiniões e decisões em Mundo → Rede social e ética.':'');
  return {label,headline,introduction,impact,effects};
 }
 

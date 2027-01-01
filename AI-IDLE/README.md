@@ -176,3 +176,15 @@ A empresa e cada IA própria podem ter símbolos e cores independentes. O menu d
 - `src/ui/branding.js`, `src/ui/icones.js`, menus e CSS: seletor reutilizável com prévia, opções acessíveis e layout móvel.
 - `src/render/cenario.js`/`world.js`: símbolo selecionado também no letreiro, com a mesma geometria vetorial.
 - `tests/branding.mjs`: catálogo, cor personalizada, treinamento, seleção nos painéis, independência modelo/empresa e saves.
+
+## Rede social, ética e ciência
+
+Em Mundo → Rede social e ética, o jogador acompanha opiniões divergentes (preocupações, oportunidades e diálogo) sobre direitos autorais, IA slop, privacidade, vigilância, proteção de civis, condições de trabalho, ciência e matemática. São personagens e falas fictícios, sem acesso a redes ou dados pessoais reais. Acontecimentos históricos documentados levam a debates com opções de financiamento, diálogo e acompanhamento; após 2026 há cenários prospectivos e também ocorrências procedurais no modo livre. Incidentes de segurança e confiabilidade da própria empresa podem iniciar novos debates e boletins. Não há jogabilidade de armas, vigilância abusiva ou roubo de dados; controvérsias humanitárias são tratadas pelo enfoque de proteção civil e responsabilidade.
+
+- **História e evidência:** 14 marcos documentados (MASAI, AlphaFold 3, IMO, OIT, ANPD brasileira, EDPB, FTC, FCC, Copyright Office, CICV e pesquisa sobre spam em redes sociais), 4 cenários datados até 2030 e 8 acontecimentos procedurais. Fontes e datas aparecem no histórico. Projeções e acontecimentos fictícios mantêm categoria discreta; os índices dizem “Impacto no jogo”, sem repetir avisos.
+- **Mecânicas:** 5 políticas permanentes com custos diários e suspensão por falta de caixa. Financiamento pontual tem efeito específico por 60 dias; diálogo tem efeito menor. Cada debate só é respondido uma vez, possui prazo e não gera efeito punitivo por simples discordância. Demanda é afetada apenas em categorias de produtos relacionadas; multiplicadores são limitados a 0,88–1,16. Segurança e resposta a incidentes reduzem o risco sem eliminá-lo. Fiscalização simulada só ocorre com exposição a risco em modelos publicados, com intervalo mínimo de 90 dias; não regulariza licenças. Benefícios de ciência são de colaboração e validação, não alegações de cura.
+- `src/data/civic-events.js` e `src/data/timeline.js`: cronologia revisável e procedurais.
+- `src/sim/civic.js`, `society.js`, `market.js`, `security.js`, `game.js`, `save.js`: políticas, demanda, risco, sanções, incidentes, histórico limitado e migração.
+- `src/ui/civic.js`, `panelsC.js`, `nav.js`, `menu-search-index.js`, `tv-news.js` e CSS: acesso ao painel de debates, filtros, fontes, opiniões, decisões e telejornal.
+- `tests/civic.mjs`: cronologia, fontes, cenários futuros, fluxo real de demanda, risco, custos, sanção, prazo, incidentes, interação no painel e saves. `tests/tv-news.mjs` confirma que a distinção entre fato, projeção e cenário é mantida.
+

@@ -1,3 +1,4 @@
+import {dailyCivic} from './civic.js';
 // Laço da simulação: relógio separado do FPS, passo de 1 hora, rotinas diárias e mensais.
 import {sampleHudMetrics} from './hud-metrics.js';
 import { TECH, TECHMAP } from '../data/research.js';
@@ -54,7 +55,7 @@ function hourly(S) {
   for (const c of S.cloud) if (c.role === 'inf') { const h = H[c.model]; c.util = h?.cap ? clamp((h.used || 0) / h.cap, 0, 1) : 0; }
 }
 function daily(S) {
-  dailyInfra(S); dailyHardwareReleases(S); dailyAgua(S); dailyGeo(S); dailyStaff(S); dailyOffers(S); dailyData(S); dailyModels(S); dailyProducts(S); dailyDeals(S); dailyRivals(S); dailyEvents(S); dailySociety(S); dailyResearch(S); dailyBenchmarks(S); dailySecurity(S); S.stat.users=currentUsers(S); dailyFinance(S);
+  dailyInfra(S); dailyHardwareReleases(S); dailyAgua(S); dailyGeo(S); dailyStaff(S); dailyOffers(S); dailyData(S); dailyModels(S); dailyProducts(S); dailyDeals(S); dailyRivals(S); dailyEvents(S); dailyCivic(S); dailySociety(S); dailyResearch(S); dailyBenchmarks(S); dailySecurity(S); S.stat.users=currentUsers(S); dailyFinance(S);
   S.marketing = Math.max(0, S.marketing * .96); for (const p of S.products) p.mk = (p.mk || 0) * .95;
   S.stat.devs = sum(S.models.filter(m => m.published && m.access.includes('pesos')), m => m.dl || 0) / 1000;
   S.stat.hype = clamp((S.stat.hype || 1) + (1 - (S.stat.hype || 1)) * .02, .8, 1.3);

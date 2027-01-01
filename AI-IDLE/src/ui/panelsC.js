@@ -1,3 +1,4 @@
+import {civicPanel} from './civic.js';
 import {brandPicker,brandBadge} from './branding.js';
 import {setBrand} from '../sim/branding.js';
 // Painéis: Produtos, Mercado, Pesquisa, Finanças, Sociedade, Notícias, Mundo, Enciclopédia, Ajustes.
@@ -172,9 +173,10 @@ export const financas = {
 
 // ================================================================ SOCIEDADE
 export const sociedade = {
-  id: 'sociedade', n: 'Sociedade', tabs: ['Regiões', 'Programas'],
+  id: 'sociedade', n: 'Sociedade', tabs: ['Regiões', 'Programas','Debates'],
   render(G, tab) {
     const S = G.S;
+    if(tab==='Debates')return civicPanel(G);
     if (tab === 'Programas') return h('div', edu('Programas contínuos custam por dia e mudam a relação com grupos sociais. Responsabilidade é estratégia: melhora contratação, licenças, demanda e confiança.'),
       [['requal', 'Requalificação profissional', 'Formação para trabalhadores afetados pela automação.'], ['criadores', 'Fundo para criadores', 'Remunera artistas e autores cujos dados são usados.'], ['relatorio', 'Relatório público de transparência', 'Divulga incidentes, uso de dados e impactos.']].map(([k, n, d]) => h('div.card', h('h4', n, h('span.r', S.programs[k] ? tag('ativo', 'g') : tag('inativo'))), h('p', d), btn(S.programs[k] ? 'Encerrar' : `Ativar (${usd(120 * inflation(S))}/dia)`, () => { RES(So.program(S, k, !S.programs[k])); G.rerender(); }, { cls: 'sm' }))),
       S.decisions.length ? [h('h3', 'Decisões pendentes'), S.decisions.map(d => G.decisionCard(d))] : null);
@@ -195,9 +197,9 @@ export const noticias = {
   render(G, tab) {
     const S = G.S;
     if (tab === 'Índices') { const reg = S.company.region; return h('div', edu('Índices de jogo: 1,00 = normal. São efeitos simulados dos acontecimentos (hipóteses), não medições reais. Choques regionais pesam conforme a exposição de cada região.'), hbars([['Energia (sua região)', idx(S, 'energia', reg)], ['Chips', idx(S, 'chips', reg)], ['Memória', idx(S, 'memoria')], ['Frete', idx(S, 'frete', reg)], ['Juros', idx(S, 'juros')], ['Demanda', idx(S, 'demanda')], ['Preço de APIs', idx(S, 'apiPrice')], ['Prazo de transformadores', idx(S, 'trafo')], ['Salários de especialistas', idx(S, 'talento')]], v => '×' + num(v, 2), 2.2), S.mode === 'sandbox' ? [h('h3', 'Cenários contrafactuais (sandbox)'), h('p.muted', 'Explorações hipotéticas: não são previsões nem fatos.'), h('div.row', Object.entries(So.SCENARIOS).map(([k, x]) => btn(x.t.replace('Contrafactual: ', ''), () => { RES(So.scenario(S, k)); G.rerender(); }, { cls: 'sm' })))] : null); }
-    return h('div', S.news.length ? S.news.map(n => h('div.card', h('h4', h('span.kind.' + n.kind, So.kindName(n.kind)), n.t), h('div.muted', dateStr(S.start + n.h * 36e5), n.date ? ` · data do acontecimento: ${dateStr(Date.parse(n.date))}` : ''), h('p', n.f), n.c && n.c !== n.f ? h('p', h('b', 'Possíveis consequências: '), n.c) : null, n.areas?.length ? h('div.row', n.areas.map(a => tag(a))) : null,
-      G.replayNews ? btn('Rever telejornal',()=>G.replayNews(n),{cls:'sm'}) : null,
-      n.fx ? h('div.muted', `Efeito simulado no auge: ${Object.entries(n.fx).map(([k, v]) => `${NOME_FX[k] || k} ${efeito(k, v)}`).join(', ')}, por cerca de ${n.dur} dias${n.region ? `, só em ${REGIONS[n.region].n.split(' · ')[0]}` : n.reg && ROTAS[n.reg] ? ', conforme a dependência da rota' : ''}`) : null, n.src ? h('div.src', 'Fonte: ', h('a', { href: n.src, target: '_blank', rel: 'noopener' }, n.src), n.chk === 'imprensa' ? ' (confirmado em cobertura de imprensa; página original inacessível para verificação automática)' : n.chk === 'busca' ? ' (conferido em resumo de busca da própria fonte)' : n.chk === 'geral' ? ' (contexto geral; data aproximada, não verificada diretamente)' : '') : null)) : h('div.empty', 'Nenhuma notícia ainda.'));
+    return h('div', S.news.length ? S.news.map(n => h('div.card', h('h4', h('span.kind.' + n.kind, So.kindName(n.kind)), n.kind==='ficcao'?n.t.replace(/^Cenário:\s*/i,''):n.t), h('div.muted', dateStr(S.start + n.h * 36e5), n.date ? ` · data do acontecimento: ${dateStr(Date.parse(n.date))}` : ''), h('p', n.f), n.c && n.c !== n.f ? h('p', h('b', 'Consequências no jogo: '), n.c.replace(/^Na simulação, /i,'')) : null, n.areas?.length ? h('div.row', n.areas.map(a => tag(a))) : null,
+      G.replayNews ? btn('Rever telejornal',()=>G.replayNews(n),{cls:'sm'}) : null,n.ethics?btn('Ver debate →',()=>{G.form['civic.filter']=n.ethics;G.go('sociedade','Debates');},{cls:'sm'}):null,
+      n.fx ? h('div.muted', `Impacto no jogo, no auge: ${Object.entries(n.fx).map(([k, v]) => `${NOME_FX[k] || k} ${efeito(k, v)}`).join(', ')}, por cerca de ${n.dur} dias${n.region ? `, só em ${REGIONS[n.region].n.split(' · ')[0]}` : n.reg && ROTAS[n.reg] ? ', conforme a dependência da rota' : ''}`) : null, n.src ? h('div.src', 'Fonte: ', h('a', { href: n.src, target: '_blank', rel: 'noopener' }, n.src), n.chk === 'imprensa' ? ' (confirmado em cobertura de imprensa; página original inacessível para verificação automática)' : n.chk === 'busca' ? ' (conferido em resumo de busca da própria fonte)' : n.chk === 'geral' ? ' (contexto geral; data aproximada, não verificada diretamente)' : '') : null)) : h('div.empty', 'Nenhuma notícia ainda.'));
   },
 };
 

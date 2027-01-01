@@ -233,7 +233,7 @@ t('sandbox: mesmos eventos procedurais e climáticos do modo livre, mais contraf
   const L = newGame({ seed: 55, mode: 'livre', region: 'in', cash: 200000 }), S = newGame({ seed: 55, mode: 'sandbox', region: 'in', cash: 200000, startDate: '2022-12-01', unlimited: false });
   for (let d = 1; d <= 365; d++) { L.hour = S.hour = d * 24; So.dailyEvents(L); So.dailyEvents(S); }
   eq(JSON.stringify(L.news), JSON.stringify(S.news)); eq(JSON.stringify(L.events), JSON.stringify(S.events)); ok(S.news.some(e => e.kind === 'ficcao')); ok(S.news.some(e => e.kind === 'clima'));
-  ok(So.scenario(S, 'chips').ok); ok(S.events.some(e => e.id.startsWith('cf_chips'))); ok(!So.scenario(L, 'chips').ok); eq(So.kindName('ficcao'), 'Simulação'); eq(S.news[0].kind, 'ficcao'); eq(So.kindName('fato'), 'Fato histórico');
+  ok(So.scenario(S, 'chips').ok); ok(S.events.some(e => e.id.startsWith('cf_chips'))); ok(!So.scenario(L, 'chips').ok); eq(So.kindName('ficcao'), 'Cenário'); eq(S.news[0].kind, 'ficcao'); eq(So.kindName('fato'), 'Fato histórico');
 });
 
 t('dia e noite: posição do Sol, fusos regionais e estações', () => {
