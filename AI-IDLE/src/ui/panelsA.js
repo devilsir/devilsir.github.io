@@ -11,13 +11,15 @@ import { researchRate } from '../sim/game.js';
 import { fame, currentUsers } from '../sim/market.js';
 import { stationRoster } from '../sim/stations.js';
 import { agentBulk } from './agent-bulk.js';
+import { activeCatalog, archivedCatalog, modelRetired } from '../sim/model-lifecycle.js';
 import { nomeNivel } from '../sim/niveis.js';
 
 export const field = (G, k, def) => G.form[k] ?? def;
 export function inp(G, k, def, a = {}) { const v = field(G, k, def); const el = h('input', { type: a.type || 'number', value: v, min: a.min, max: a.max, step: a.step || 'any', 'aria-label': a.label || k, style: a.w ? { width: a.w } : null, placeholder: a.ph, oninput: e => { G.form[k] = a.type === 'text' ? e.target.value : +e.target.value; a.on?.(); } }); return el; }
-export function sel(G, k, def, opts, a = {}) { const v = field(G, k, def); return h('select', { 'aria-label': a.label || k, onchange: e => { G.form[k] = e.target.value; a.on ? a.on() : G.rerender(); } }, opts.map(([val, txt, dis]) => h('option', { value: val, selected: String(val) === String(v), disabled: dis }, txt))); }
-export const modelOpts = (S, o = {}) => { const r = []; for (const m of MODELS) if (m.t <= now(S) && (!o.host || (m.p && LIC[m.lic].host)) && (!o.api || m.pin)) r.push([`mkt:${m.id}`, `${m.n} · ${VENDORS[m.v].n}${m.pin ? '' : ' (pesos)'}`]); for (const m of S.models) r.push([`own:${m.id}`, `★ ${m.n} ${m.ver} (seu)`]); return r; };
-const avail = S => MODELS.filter(m => m.t <= now(S));
+export function sel(G, k, def, opts, a = {}) { let v = field(G, k, def);if(opts.length&&!opts.some(([id])=>String(id)===String(v))){v=opts.find(([id])=>String(id)===String(def))?.[0]??opts.find(([, ,dis])=>!dis)?.[0]??opts[0][0];G.form[k]=v;} return h('select', { 'aria-label': a.label || k, onchange: e => { G.form[k] = e.target.value; a.on ? a.on() : G.rerender(); } }, opts.map(([val, txt, dis]) => h('option', { value: val, selected: String(val) === String(v), disabled: dis }, txt))); }
+export const modelOpts = (S, o = {}) => { const r = []; for (const m of activeCatalog(S)) if ( (!o.host || (m.p && LIC[m.lic].host)) && (!o.api || m.pin)) r.push([`mkt:${m.id}`, `${m.n} · ${VENDORS[m.v].n}${m.pin ? '' : ' (pesos)'}`]); for (const m of S.models) r.push([`own:${m.id}`, `★ ${m.n} ${m.ver} (seu)`]); return r; };
+const avail = activeCatalog;
+export function currentModelOption(S,ref,opts){return ref&&!opts.some(([id])=>id===ref)?[[ref,(getModel(S,ref)?.n||ref)+' · descontinuado',true],...opts]:opts;}
 
 // ================================================================ EMPRESA
 export const painel = {
@@ -58,26 +60,26 @@ export const modelos = {
     if (tab === 'Contratos') return contracts(G);
     if (tab === 'Planos') return plans(G);
     if (tab === 'Calculadora') return calc(G);
-    const f = field(G, 'mk.f', 'todos'), list = avail(S).filter(m => f === 'todos' || (f === 'api' && m.pin) || (f === 'pesos' && m.p) || (f === LIC[m.lic] && 0) || (f === 'permissiva' && (m.lic === 'apache' || m.lic === 'mit'))).sort((a, b) => b.t - a.t);
+    const f = field(G, 'mk.f', 'todos'), list = (f==='arquivo'?archivedCatalog(S):avail(S)).filter(m => f==='arquivo'||f === 'todos' || (f === 'api' && m.pin) || (f === 'pesos' && m.p) || (f === LIC[m.lic] && 0) || (f === 'permissiva' && (m.lic === 'apache' || m.lic === 'mit'))).sort((a, b) => b.t - a.t);
     return h('div',
       edu('Diferencie: ', g('api', 'API'), ' (cobrança por milhão de tokens), ', g('assinatura', 'assinatura de aplicativo'), ' (cota por pessoa) e ', g('pesos_abertos', 'pesos abertos'), ' (você hospeda, segundo a licença). Notas por domínio, preços e velocidades são ', h('b', 'simulados'), ' para o jogo. Datas, licenças e parâmetros vêm das fontes indicadas em cada modelo.'),
-      h('div.row', 'Filtrar: ', sel(G, 'mk.f', 'todos', [['todos', 'Todos'], ['api', 'Com API'], ['pesos', 'Pesos abertos'], ['permissiva', 'Licença permissiva']])),
+      h('div.row', 'Filtrar: ', sel(G, 'mk.f', 'todos', [['todos', 'Todos'], ['api', 'Com API'], ['pesos', 'Pesos abertos'], ['permissiva', 'Licença permissiva'],['arquivo','Descontinuados (histórico)']])),
       h('table.t', h('thead', h('tr', h('th', 'Modelo'), h('th', 'Acesso e licença'), h('th.n', 'Média'), h('th.n', 'Entrada'), h('th.n', 'Saída'), h('th.n', 'Contexto'), h('th', ''))),
         h('tbody', list.map(m => h('tr.click', { onclick: () => { G.form.mk = m.id; G.rerender(); } }, h('td', h('b', m.n), h('div.muted', `${VENDORS[m.v].n} · ${dateStr(m.t)}`)), h('td', m.pin ? tag('API', 'i') : null, m.p ? tag(LIC[m.lic].n.split(' ')[0], m.lic === 'pesquisa' ? 'w' : 'g') : tag('proprietária', 'v'), m.p ? h('div.muted', `${params(m.p)}${m.a !== m.p ? ` (${params(m.a)} ativos)` : ''}`) : null),
           h('td.n', num(avgScore(m.s))), h('td.n', m.pin ? usd(W.apiPrice(S, m.id, 'in'), 2) : '—'), h('td.n', m.pin ? usd(W.apiPrice(S, m.id, 'out'), 2) : '—'), h('td.n', m.ctx >= 1000 ? `${num(m.ctx / 1000, 0)} mi` : `${m.ctx} mil`), h('td', G.form.mk === m.id ? '▼' : '›'))))),
-      h('div.muted', 'Preços em US$ simulados por milhão de tokens.'),
+      h('div.muted', 'Duas gerações mais recentes por família. Modelos descontinuados permanecem no histórico; pesos já hospedados continuam locais. Preços em US$ simulados por milhão de tokens.'),
       G.form.mk && MODEL[G.form.mk] ? modelCard(G, MODEL[G.form.mk]) : null);
   },
 };
 function modelCard(G, m) {
-  const S = G.S, L = LIC[m.lic], A = S.apis[m.v];
+  const S = G.S, L = LIC[m.lic], A = S.apis[m.v], retired=modelRetired(S,m.id);
   return h('div.card.hl', h('h4', m.n, h('span.r', VENDORS[m.v].n)),
-    h('div.row', tag(L.n, m.lic === 'prop' ? 'v' : m.lic === 'pesquisa' ? 'w' : 'g'), m.pin ? tag('Disponível por API', 'i') : null, m.p ? tag(`${params(m.p)} parâmetros${m.a !== m.p ? `, ${params(m.a)} ativos` : ''}`) : null, tag(`contexto ${m.ctx >= 1000 ? num(m.ctx / 1000, 0) + ' milhão' : m.ctx + ' mil'} de tokens`)),
+    h('div.row', tag(L.n, m.lic === 'prop' ? 'v' : m.lic === 'pesquisa' ? 'w' : 'g'), retired?tag('Descontinuado','w'):m.pin ? tag('Disponível por API', 'i') : null, m.p ? tag(`${params(m.p)} parâmetros${m.a !== m.p ? `, ${params(m.a)} ativos` : ''}`) : null, tag(`contexto ${m.ctx >= 1000 ? num(m.ctx / 1000, 0) + ' milhão' : m.ctx + ' mil'} de tokens`)),
     h('p', L.d), m.note ? h('p.muted', 'Nota: ', m.note) : null,
     hbars(DK.filter(k => m.s[k] > 0).map(k => [DOM[k], m.s[k]]), v => num(v, 0), 100),
     h('div.src', `Fonte: `, h('a', { href: m.src, target: '_blank', rel: 'noopener' }, m.src), ` · verificação: ${m.chk === 'pagina' ? 'página oficial (31/12/2026)' : m.chk === 'imprensa' ? 'cobertura de imprensa' : 'conhecimento geral'}`),
-    h('div.row', { style: { marginTop: '8px' } }, m.pin ? (A ? tag(`API contratada (${API_TIERS.find(t => t.id === A.tier).n})`, 'g') : btn(`Contratar API ${VENDORS[m.v].n}`, () => RES(W.signApi(S, m.v, 't1')) && G.rerender(), { cls: 'pri sm' })) : null,
-      m.p && L.host ? btn('Hospedar em servidor próprio', () => G.go('hardware', 'Servidores'), { cls: 'sm' }) : null, m.p && !L.com ? tag('Uso comercial proibido', 'b') : null));
+    h('div.row', { style: { marginTop: '8px' } }, !retired&&m.pin ? (A ? tag(`API contratada (${API_TIERS.find(t => t.id === A.tier).n})`, 'g') : btn(`Contratar API ${VENDORS[m.v].n}`, () => RES(W.signApi(S, m.v, 't1')) && G.rerender(), { cls: 'pri sm' })) : null,
+      !retired&&m.p && L.host ? btn('Hospedar em servidor próprio', () => G.go('hardware', 'Servidores'), { cls: 'sm' }) : null, m.p && !L.com ? tag('Uso comercial proibido', 'b') : null));
 }
 function contracts(G) {
   const S = G.S, vs = Object.keys(S.apis);
@@ -97,7 +99,7 @@ function plans(G) {
     h('p.muted', `Ganho médio de produtividade da equipe: ${pct(W.subBoost(S))}. Pessoas sem assento não ganham nada.`));
 }
 function calc(G) {
-  const S = G.S, apis = avail(S).filter(m => m.pin), id = field(G, 'c.m', apis[apis.length - 1]?.id), m = MODEL[id], inM = field(G, 'c.in', 300), outM = field(G, 'c.out', 60), cache = field(G, 'c.cache', 0), batch = field(G, 'c.batch', 0);
+  const S = G.S, apis = avail(S).filter(m => m.pin), id = apis.some(m=>m.id===G.form['c.m'])?G.form['c.m']:apis.at(-1)?.id, m = MODEL[id], inM = field(G, 'c.in', 300), outM = field(G, 'c.out', 60), cache = field(G, 'c.cache', 0), batch = field(G, 'c.batch', 0);
   const c = t => W.apiCost(S, id, inM, outM, { tier: t, cache: !!cache, batch: !!batch });
   return h('div', h('h3', 'Quanto custa um volume mensal?'), h('div.row', 'Modelo ', sel(G, 'c.m', id, apis.map(m => [m.id, m.n]))),
     h('div.row', { style: { marginTop: '6px' } }, 'Entrada (mi tokens/mês) ', inp(G, 'c.in', 300, { on: () => G.rerender() }), 'Saída ', inp(G, 'c.out', 60, { on: () => G.rerender() })),
@@ -149,7 +151,7 @@ function agents(G) {
 }
 export function agentCard(G, a) {
   const S = G.S; const opt = (k, n, need) => h('label.ck', tt(need && !has(S, need) ? 'Requer pesquisa.' : ''), h('input', { type: 'checkbox', checked: a[k], disabled: need && !has(S, need), onchange: e => { RES(W.setAgent(S, a, { [k]: e.target.checked })); G.rerender(); } }), n);
-  return h('div.card.hl', h('h4', a.n, h('span.r', tag(AGENT_ROLES[a.role].n, 'v'))), h('div.row', 'Modelo: ', sel(G, 'agm.' + a.id, a.ref, modelOpts(S).map(([r, n]) => [r, n, !!W.refOk(S, r)]), { on: () => { RES(W.setAgent(S, a, { ref: G.form['agm.' + a.id] })); G.rerender(); } })),
+  return h('div.card.hl', W.refOk(S,a.ref)?h('p.muted',W.refOk(S,a.ref)):null,h('h4', a.n, h('span.r', tag(AGENT_ROLES[a.role].n, 'v'))), h('div.row', 'Modelo: ', sel(G, 'agm.' + a.id, a.ref, currentModelOption(S,a.ref,modelOpts(S).map(([r, n]) => [r, n, !!W.refOk(S, r)])), { on: () => { RES(W.setAgent(S, a, { ref: G.form['agm.' + a.id] })); G.rerender(); } })),
     h('div.row', opt('tools', 'Ferramentas', 'ferramentas'), opt('rag', 'RAG', 'rag'), opt('mem', 'Memória externa', 'memoria'), opt('sup', 'Supervisão humana', null)),
     h('p.muted', `Supervisão disponível: ${pct(W.supervision(S))} (pessoas de Qualidade e o fundador dividem a atenção entre os agentes supervisionados). Tokens consumidos: ${tok(a.tok)}.`),
     btn('Desativar', () => { if(!confirm('Desativar '+a.n+'?'))return; RES(W.fireAgent(S, a.id)); G.form.agSel = null; G.rerender(); }, { cls: 'sm dng' }));

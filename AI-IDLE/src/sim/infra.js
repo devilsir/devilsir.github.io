@@ -9,6 +9,7 @@ import { PORTES, porteDe } from '../data/geo.js';
 import { disponivel, usar } from './agua.js';
 import { idxP, moratoria } from './geo.js';
 import { dayLight, weatherAt, strikeLightning } from './daylight.js';
+import { marketRefError } from './model-lifecycle.js';
 import { upgradeLevel,stationMultiplier,researchMultiplier } from './stations.js';
 import { limites, nivelDe, nomeNivel, tamanho, desloca, impedido, ganho, subida, areaPaga } from './niveis.js';
 
@@ -238,7 +239,7 @@ export function uninstall(S, st, vid) { const i = st.servers.findIndex(v => v.id
 export function disassemble(S, vid) { const i = S.stock.findIndex(v => v.id === vid); if (i < 0) return no('Retire o servidor do rack antes.'); const v = S.stock.splice(i, 1)[0]; for (const [id, q] of kitParts(v)) give(S, id, q, v.hp < 95); return yes('Peças devolvidas ao estoque.'); }
 export const resale = (S, id, used) => partPrice(S, id, 'usado') * (used ? .55 : .75);
 export function sellPart(S, id, used, qty) { const i = S.inventory.find(x => x.part === id && !!x.used === !!used); if (!i) return no('Sem estoque.'); qty = Math.min(qty, i.qty); const v = resale(S, id, used) * qty; i.qty -= qty; S.inventory = S.inventory.filter(x => x.qty > 0); post(S, 'revenda', v); return yes(`Vendido por US$ ${Math.round(v)}.`); }
-export function setServer(S, v, o) { Object.assign(v, o); S._host = null; return yes('Configuração aplicada.'); }
+export function setServer(S, v, o) { if(o.model&&o.model!==v.model){const bad=marketRefError(S,o.model);if(bad)return no(bad);} Object.assign(v, o); S._host = null; return yes('Configuração aplicada.'); }
 export function repairNow(S, v) { const c = Math.round(sum(kitParts(v), ([id, q]) => partPrice(S, id, 'regional') * q) * .05 + 60); if (!can(S, c)) return no('Caixa insuficiente.'); post(S, 'manutencao', -c); v.state = 'ok'; v.rep = 0; v.hp = Math.max(v.hp, 88); return yes('Assistência externa concluiu o reparo.'); }
 
 // ---------- nuvem
@@ -279,7 +280,7 @@ export function tickInfra(S, infraPower) {
       if(q.secUntil>S.hour){v.off=true;v.kw=0;continue;}
       if (!s || (!s.M.small && !s.net) || (s.M.liquid && !s.cdu)) { v.off = true; v.kw = 0; continue; }
       if (v.state !== 'ok' || !v.on || q.hot) { v.kw = 0; continue; }
-      if (v.role === 'treino') v.util = S.trainings.some(t => t.status === 'rodando' && t.where !== 'cloud') ? .97 : .02;
+      if (v.role === 'treino') v.util = (S.trainings.some(t => t.status === 'rodando' && t.where !== 'cloud')||S.models.some(m=>m.job||m.continuous?.on&&m.continuous.total>0&&S.hour>=m.continuous.next&&m.continuous.where!=='cloud')) ? .97 : .02;
       else if (v.role === 'aluguel') v.util = S.stat.gpuOcc || 0;
       v.kw = serverWatts(v) / 1000 * (.18 + .82 * v.util); it += v.kw; if (s.M.liquid) { liq += v.kw * .85; air += v.kw * .15; } else air += v.kw;
     }
@@ -328,7 +329,7 @@ export function tickInfra(S, infraPower) {
   for (const c of S.cloud) {
     const p = S._cp?.[c.gpu] ?? 0; post(S, 'nuvem', -(c.price || p) * c.n);
     if (c.res && c.res <= S.hour) { c.res = 0; c.price = 0; note(S, 'info', 'Reserva de nuvem terminou: agora vale o preço à vista.'); }
-    if (c.role === 'treino') c.util = S.trainings.some(t => t.status === 'rodando' && t.where !== 'own') ? .97 : 0;
+    if (c.role === 'treino') c.util = (S.trainings.some(t => t.status === 'rodando' && t.where !== 'own')||S.models.some(m=>m.job||m.continuous?.on&&m.continuous.total>0&&S.hour>=m.continuous.next&&m.continuous.where!=='own')) ? .97 : 0;
   }
   S.stat.kwIT = IT; S.stat.kwTot = TOT; S.stat.waterH = WAT; S.stat.co2H = CO2;
 }

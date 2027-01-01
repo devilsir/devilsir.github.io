@@ -3,6 +3,7 @@
 import { DK, DOM, LIC } from '../data/models.js';
 import { rnd, rr, uid, post, can, no, yes, note, emit, has, clamp, sum, sig, inflation, frontier, now, day, idx } from './core.js';
 import { trainPool, trainMem, getModel, avgScore, cloudPrice } from './compute.js';
+import { trainingAllocations, canAllocate, preJob } from './training-allocation.js';
 import {nextModelVersion, ensureUniqueCurrentVersion} from './model-versions.js';
 import { facilities, checkpointRecovery } from './security.js';
 import { deptPower } from './work.js';
@@ -98,9 +99,9 @@ export function planSpec(o) {
 /** FLOPs de treino ≈ 6 × parâmetros ativos × tokens */
 export const flops = (a, tokB, epochs = 1) => 6 * a * 1e9 * tokB * 1e9 * epochs;
 export function trainingEstimate(S,o,tokens) {
-  const sp=planSpec(o),pool=trainPool(S,o.where||'all'),epochs=clamp(+o.epochs||1,1,8),batch=+o.batch||512,prec=o.prec||'bf16';
-  const fl=flops(sp.a,tokens,epochs),mem=trainMem(sp.p,prec,'full',batch),factor=(prec==='fp8'?1.55:prec==='fp32'?.5:1)*(batch<128?.7:batch>4096?.9:1),hrs=pool.eff?fl/(pool.eff*factor*3600):Infinity;
-  return {sp,pool,epochs,batch,prec,fl,mem,hrs};
+  const sp=planSpec(o),epochs=clamp(+o.epochs||1,1,8),batch=+o.batch||512,prec=o.prec||'bf16';
+  const fl=flops(sp.a,tokens,epochs),mem=trainMem(sp.p,prec,'full',batch),plan=trainingAllocations(S,{key:'estimate',kind:'pre',where:o.where||'all',mem,order:S.hour+1}).get('estimate'),pool=plan.pool,factor=(prec==='fp8'?1.55:prec==='fp32'?.5:1)*(batch<128?.7:batch>4096?.9:1),hrs=pool.eff?fl/(pool.eff*factor*3600):Infinity;
+  return {sp,pool,epochs,batch,prec,fl,mem,hrs,available:plan.available,fits:plan.fits};
 }
 
 // ---------- treinamento
@@ -109,7 +110,6 @@ export function trainingTechRequirements(o){
   return [...new Set(need.filter(Boolean))];
 }
 export function startTraining(S, o) {
-  if (S.trainings.some(t => t.status === 'rodando' || t.status === 'pausado')) return no('Já existe um treinamento em andamento. Pause ou cancele antes.');
   const sp = planSpec(o); if (sp.arch !== 'denso' && sp.arch !== 'especialista' && ARCH[sp.arch].need && !has(S, ARCH[sp.arch].need)) return no('Requer pesquisa antes.');
   if (sp.ctx > 32 && !has(S, 'atencao')) return no('Contextos acima de 32 mil tokens exigem Atenção eficiente.');
   const P = PURPOSE[sp.purpose]; if (!P) return no('Finalidade inválida.'); if (P.need&&!has(S,P.need)) return no('Requer Geração de mídia.'); if (P.mod === 'vid' && !has(S, 'video')) return no('Requer Geração de mídia.'); if (P.mod === 'vis' && !has(S, 'visao')) return no('Requer Codificador de visão.'); if (P.mod === 'aud' && !has(S, 'audio')) return no('Requer Fala e som.');
@@ -118,13 +118,15 @@ export function startTraining(S, o) {
   const dat = trainingDataStats(ds), tok = dat.total, epochs = clamp(+o.epochs || 1, 1, 8), steps = flops(sp.a, tok, epochs), pool = trainPool(S, o.where || 'all');
   if (!pool.raw) return no('Nenhum servidor ou GPU alugada na função Treino.');
   const prec = o.prec || 'bf16', mem = trainMem(sp.p, prec, 'full', +o.batch || 512); if (mem > pool.vram * .92) return no(`Memória insuficiente: precisa de ~${Math.ceil(mem)} GB de VRAM entre as GPUs de treino; há ${pool.vram} GB. Reduza o modelo ou some GPUs.`);
+  if(!canAllocate(S,{key:'new',kind:'pre',where:o.where||'all',mem,order:S.hour+1}))return no('Memória compartilhada insuficiente: pause outro treino ou adicione GPUs.');
   const val = clamp(+o.val || .05, .01, .2), t = {
-    id: uid(S, 'tr'), sp, data: ds.map(d => d.id), tok, epochs, lr: clamp(+o.lr || 3, .1, 30), batch: +o.batch || 512, prec, val, where: o.where || 'all', ckEvery: clamp(+o.ck || 5, 1, 25), status: 'rodando', done: 0, total: steps, last: 0, ck: 0, loss: [], vloss: [], log: [], hours: 0, cost: 0, kwh: 0, fail: 0,
+    id: uid(S, 'tr'), started:S.hour, sp, data: ds.map(d => d.id), tok, epochs, lr: clamp(+o.lr || 3, .1, 30), batch: +o.batch || 512, prec, val, where: o.where || 'all', ckEvery: clamp(+o.ck || 5, 1, 25), status: 'rodando', done: 0, total: steps, last: 0, ck: 0, loss: [], vloss: [], log: [], hours: 0, cost: 0, kwh: 0, fail: 0,
     mix: mixOf(ds), q: sum(ds, d => d.q * d.tok) / tok, uniqueTok:dat.unique, dup:dat.dup, div: sum(ds, d => d.div * d.tok) / tok, pii: sum(ds, d => d.pii * d.tok) / tok, contam: sum(ds, d => d.contam * d.tok) / tok, risk: Math.max(...ds.map(d => d.risk)), synth: sum(ds, d => (d.synth ? d.tok : 0)) / tok, diverged: 0,
   };
-  S.trainings.unshift(t); S.trainings = S.trainings.slice(0, 12); emit('sfx', 'train'); note(S, 'info', `Treinamento de ${sp.n} iniciado: ${(steps / 1e21).toFixed(2)} ZFLOP necessários.`, 'laboratorio');
+  S.trainings.unshift(t); trimTrainings(S); emit('sfx', 'train'); note(S, 'info', `Treinamento de ${sp.n} iniciado: ${(steps / 1e21).toFixed(2)} ZFLOP necessários.`, 'laboratorio');
   return yes('Treinamento iniciado. Acompanhe a perda (loss) de treino e validação.', { t });
 }
+function trimTrainings(S){let ended=0;S.trainings=S.trainings.filter(t=>['rodando','pausado'].includes(t.status)||++ended<=12);}
 const mixOf = ds => { const m = {}, T = sum(ds, d => d.tok); for (const d of ds) for (const k in d.mix || {}) m[k] = (m[k] || 0) + d.mix[k] * d.tok / T; return m; };
 /** Curvas de perda. Overfitting aparece quando as épocas repetem dados demais ou a taxa de aprendizado é alta */
 function lossAt(t, f) {
@@ -133,11 +135,13 @@ function lossAt(t, f) {
   const ep = f * t.epochs, over = Math.max(0, ep - 1.15) * (.09 + t.dup * .4) * (60 / (t.tok + 6)) * Math.min(3, t.sp.a / 7 + .4);
   return { tr: base - over * .7, va: base + over + (t.diverged ? .6 : 0) };
 }
-export function tickTraining(S) {
-  const t = S.trainings.find(x => x.status === 'rodando'); if (!t) return;
-  const pool = trainPool(S, t.where); if (!pool.eff) { if (!t.idleW) { t.idleW = 1; note(S, 'alerta', 'Treinamento parado: sem GPUs de treino operando (falha, calor, energia?).', 'laboratorio'); } return; } t.idleW = 0;
+export function tickTraining(S,alloc=trainingAllocations(S)) {
+ for(const t of S.trainings.filter(x=>x.status==='rodando'&&x.sp)){
+  const plan=alloc.get(t.id),pool=plan?.pool;
+  if(!pool?.eff){t.thr=0;if(!t.idleW){t.idleW=1;note(S,'alerta',t.sp.n+': treino aguardando GPUs ou VRAM disponível.','laboratorio');}continue;}
+  t.idleW=0;
   const prec = t.prec === 'fp8' ? 1.55 : t.prec === 'fp32' ? .5 : 1, bs = t.batch < 128 ? .7 : t.batch > 4096 ? .9 : 1, thr = pool.eff * prec * bs * 3600;
-  t.done += thr; t.hours++; t.thr = thr / 3600; t.pool = pool;
+  t.done = Math.min(t.total,t.done+thr); t.hours++; t.thr = thr / 3600; t.pool = pool;
   // instabilidade: taxa de aprendizado alta demais ou precisão de 8 bits sem cuidado
   const risk = Math.max(0, t.lr - 8) * .0006 + (t.prec === 'fp8' ? (has(S, 'quant8') ? .00006 : .00025) : 0) + (t.batch < 64 ? .0004 : 0);
   if (!t.diverged && rnd(S) < risk) { t.diverged = 1; tlogT(S, t, 'Loss explodiu (divergência). Volte a um checkpoint e reduza a taxa de aprendizado.'); note(S, 'ruim', `${t.sp.n}: a perda explodiu.`, 'laboratorio'); emit('sfx', 'fail'); }
@@ -145,12 +149,14 @@ export function tickTraining(S) {
   if (rnd(S) < pool.n * .00004 * S.diff.risk * (has(S, 'prevent') ? .6 : 1)) { const recovered = checkpointRecovery(S,t), lost = t.done - recovered; t.done = recovered; t.fail++; tlogT(S, t, `Falha de nó: retomado do checkpoint, ${(lost / t.total * 100).toFixed(1)}% de progresso perdido.`); emit('sfx', 'fail'); }
   const f = clamp(t.done / t.total, 0, 1), ck = t.ckEvery / 100; if (Math.floor(f / ck) > Math.floor(t.last / ck) || f >= 1) { t.ck = t.done; t.ckN = (t.ckN || 0) + 1; const L = lossAt(t, f); t.loss.push(+L.tr.toFixed(3)); t.vloss.push(+L.va.toFixed(3)); post(S, 'dados', -t.tok * 4 * ck); }
   t.last = f; if (f >= 1) { t.status = 'concluido'; finishTraining(S, t); }
+ }
+ trimTrainings(S);
 }
 const tlogT = (S, t, x) => { t.log.unshift({ h: S.hour, x }); t.log.length = Math.min(t.log.length, 20); };
 export function trainCtl(S, id, a) {
   const t = S.trainings.find(x => x.id === id); if (!t) return no('Treino não encontrado.');
   if (!['rodando', 'pausado'].includes(t.status)) return no('Treinamento já encerrado.');
-  if (a === 'pausar' && t.status === 'rodando') t.status = 'pausado'; else if (a === 'retomar' && t.status === 'pausado') { if (S.trainings.some(x => x.status === 'rodando')) return no('Outro treino está rodando.'); t.status = 'rodando'; }
+  if (a === 'pausar' && t.status === 'rodando') {t.status = 'pausado';t.thr=0;} else if (a === 'retomar' && t.status === 'pausado') { if(!canAllocate(S,preJob(t)))return no('Memória insuficiente para retomar junto com os outros treinos.');t.status = 'rodando'; }
   else if (a === 'checkpoint' && t.ck) { t.done = Math.max(0, t.ck - t.total * t.ckEvery / 100); t.diverged = 0; t.lr = Math.min(t.lr, 3); t.loss = t.loss.slice(0, -1); t.vloss = t.vloss.slice(0, -1); tlogT(S, t, 'Voltou ao checkpoint anterior com taxa de aprendizado reduzida.'); }
   else if (a === 'parar') { if (t.done / t.total < .15) return no('Pouco treinado para salvar um modelo.'); t.status = 'concluido'; t.total = t.done; finishTraining(S, t); }
   else if (a === 'cancelar') t.status = 'cancelado'; else return no('Ação indisponível.'); return yes('Feito.');
@@ -184,23 +190,24 @@ export const POST = {
 export function postTrain(S, mid, kind, o = {}) {
   const m = S.models.find(x => x.id === mid), P = POST[kind]; if (!m || !P) return no('Inválido.'); if (P.need && !has(S, P.need)) return no('Requer pesquisa antes.'); if (m.job) return no('O modelo já está em processamento.');
   const pool = trainPool(S); if (!pool.raw) return no('Precisa de GPUs na função Treino.');
-  const mem = trainMem(m.p, 'bf16', kind === 'lora' ? 'lora' : 'full', 256); if (kind !== 'destila' && mem > pool.vram * .92) return no(`Memória insuficiente para esta técnica: ~${Math.ceil(mem)} GB necessários, ${pool.vram} GB disponíveis.${kind === 'full' && has(S, 'lora') ? ' Experimente LoRA.' : ''}`);
+  const mem = trainMem(m.p, 'bf16', kind === 'lora' ? 'lora' : 'full', 256); if (mem > pool.vram * .92) return no(`Memória insuficiente para esta técnica: ~${Math.ceil(mem)} GB necessários, ${pool.vram} GB disponíveis.${kind === 'full' && has(S, 'lora') ? ' Experimente LoRA.' : ''}`);
+  if(!canAllocate(S,{key:'post:'+m.id,kind:'post',where:'all',mem,order:S.hour+1}))return no('Memória compartilhada insuficiente para este pós-treino.');
   if (kind === 'sft' && !S.datasets.some(d => d.human)) return no('Compre demonstrações de especialistas (dados humanos) antes.');
   if (kind === 'rlhf' && !S.staff.some(p => p.role === 'avaliador' || p.role === 'seguranca')) return no('Contrate avaliadores humanos ou pessoas de segurança.');
   if (P.dom && !DOM[o.dom]) return no('Escolha um domínio.');
   const c = Math.round(P.cost * Math.max(1, Math.sqrt(m.p / 7)) * inflation(S)); if (!can(S, c)) return no('Caixa insuficiente.'); post(S, 'pesquisa', -c);
-  m.job = { kind, dom: o.dom, ratio: clamp(+o.ratio || .3, .05, .7), left: Math.round(clamp(40 + m.a * 3 / Math.max(.2, pool.eff / 1e15), 24, 2400) * (kind === 'lora' ? .4 : 1)), tot: 0 }; m.job.tot = m.job.left;
+  m.job = { kind, mem, nominal:pool.eff, started:S.hour, dom: o.dom, ratio: clamp(+o.ratio || .3, .05, .7), left: Math.round(clamp(40 + m.a * 3 / Math.max(.2, pool.eff / 1e15), 24, 2400) * (kind === 'lora' ? .4 : 1)), tot: 0 }; m.job.tot = m.job.left;
   return yes(`${P.n} iniciado: cerca de ${Math.ceil(m.job.left / 24)} dia(s).`);
 }
-export function tickPost(S) {
-  for (const m of S.models) { if (!m.job) continue; if (!trainPool(S).eff) continue; if (--m.job.left > 0) continue;
+export function tickPost(S,alloc=trainingAllocations(S)) {
+  for (const m of S.models) { if (!m.job) continue; const pool=alloc.get('post:'+m.id)?.pool;if(!pool?.eff)continue;const nominal=m.job.nominal||trainPool(S).eff;m.job.left-=pool.eff/Math.max(1,nominal);if(m.job.left>0)continue;
     const j = m.job, P = POST[j.kind]; m.job = null; m.vers.push({ ver: m.ver, s: { ...m.s }, stage: [...m.stage] });
     const qa = 1 + deptPower(S, 'modelos', 'ml') * .08;
     if (P.eff) for (const k in P.eff) if (m.s[k] > 0) m.s[k] = clamp(m.s[k] + P.eff[k] * qa * (1 - m.s[k] / 120), 1, 97);
     if (P.dom) { const k = j.dom; m.s[k] = clamp(m.s[k] + (P.full ? 12 : 9) * qa * (1 - m.s[k] / 115), 1, 97); if (P.full) for (const q of DK) if (q !== k && m.s[q] > 0) m.s[q] = clamp(m.s[q] - 2.5, 1, 97); }
     if (j.kind === 'raciocinio') m.reason = 1;
     if (j.kind === 'interp') { const k = DK.filter(q => m.s[q] > 0).sort((a, b) => m.s[a] - m.s[b])[0]; m.s[k] = clamp(m.s[k] + 10, 1, 97); }
-    if (j.kind === 'destila') { const r = j.ratio, d = { ...m, id: uid(S, 'md'), derivedFrom: m.id, n: `${m.n} Mini`, ...nextModelVersion(S,m.n+' Mini'), evalOk:null, p: +(m.p * r).toFixed(2), a: +(m.a * r).toFixed(2), s: {}, published: false, users: 0, evals: [], vers: [], born: S.hour, stage: [...m.stage, 'destilado'], access: [], lic: 'prop' }; for (const k of DK) d.s[k] = m.s[k] ? clamp(m.s[k] - (1 - r) * 14, 1, 97) : 0; S.models.push(d); note(S, 'bom', `${d.n} criado por destilação: ${d.p}B parâmetros.`, 'laboratorio'); m.vers.pop(); continue; }
+    if (j.kind === 'destila') { const r = j.ratio, d = { ...m, id: uid(S, 'md'), derivedFrom: m.id, continuous: null,n: `${m.n} Mini`, ...nextModelVersion(S,m.n+' Mini'), evalOk:null, p: +(m.p * r).toFixed(2), a: +(m.a * r).toFixed(2), s: {}, published: false, users: 0, evals: [], vers: [], born: S.hour, stage: [...m.stage, 'destilado'], access: [], lic: 'prop' }; for (const k of DK) d.s[k] = m.s[k] ? clamp(m.s[k] - (1 - r) * 14, 1, 97) : 0; S.models.push(d); note(S, 'bom', `${d.n} criado por destilação: ${d.p}B parâmetros.`, 'laboratorio'); m.vers.pop(); continue; }
     Object.assign(m,nextModelVersion(S,m.n)); m.stage.push(P.n); S.stat.bestModel = Math.max(S.stat.bestModel || 0, avgScore(m.s)); note(S, 'bom', `${m.n} ${m.ver}: ${P.n} concluído.`, 'laboratorio'); }
 }
 export function rollback(S, mid) { const m = S.models.find(x => x.id === mid); const v = m?.vers.pop(); if (!v) return no('Não há versão anterior.'); m.s = v.s; m.stage = v.stage; m.ver = v.ver; ensureUniqueCurrentVersion(S,m); S._host = null; return yes(`Voltou para ${m.ver}.`); }
@@ -234,9 +241,65 @@ export function publish(S, mid, o) {
   S.stat.bestModel = Math.max(S.stat.bestModel || 0, avgScore(m.s)); emit('launch', m); emit('sfx', 'launch');
   return yes(`${m.n} ${m.ver} publicado.`);
 }
-export function retire(S, mid) { const m = S.models.find(x => x.id === mid); if (!m) return no('Modelo inexistente.'); m.published = false; for (const p of S.products) if (p.ref === `own:${mid}`) p.ref = null; S.rep.trust -= m.users > 1000 ? 1 : 0; return yes('Modelo descontinuado. Produtos que o usavam ficaram sem modelo.'); }
+export function retire(S, mid) { const m = S.models.find(x => x.id === mid); if (!m) return no('Modelo inexistente.'); m.published = false;if(m.continuous?.on)setContinuous(S,m.id,false); for (const p of S.products) if (p.ref === `own:${mid}`) p.ref = null; S.rep.trust -= m.users > 1000 ? 1 : 0; return yes('Modelo descontinuado. Produtos que o usavam ficaram sem modelo.'); }
 /** Manutenção: modelos publicados envelhecem frente à fronteira e precisam de atualizações */
 export function dailyModels(S) {
   for (const m of S.models.filter(x => x.published)) { const gap = frontier(S) - avgScore(m.s); m.stale = clamp(gap / 30, 0, 1); if (m.access.includes('pesos')) { m.dl = (m.dl || 0) + Math.round(40 * Math.max(0, avgScore(m.s) - 30) * (1 - m.stale) * (S.stat.hype || 1)); } }
 }
 
+
+export const CONTINUOUS_INTERVAL=7*24;
+export const CONTINUOUS_EFFICIENCY=.6;
+export function continuousData(S,m){
+ const mode=PURPOSE[m.sp?.purpose]?.mod;
+ return S.datasets.filter(d=>!d.work&&!d.human&&d.tok>0&&(!mode||(d.mix?.[mode]||0)>0));
+}
+export function continuousQuote(S,m){
+ const ds=continuousData(S,m),data=trainingDataStats(ds),tokens=Math.min(data.unique,Math.max(.05,m.p*.25));
+ const mem=trainMem(m.p,'bf16','lora',256),total=flops(m.a,tokens,1);
+ return {ds,tokens,mem,total,cost:Math.round((2200+tokens*5500+500*Math.sqrt(m.p))*inflation(S)*1.5)};
+}
+export function setContinuous(S,id,on,where='all'){
+ const m=S.models.find(x=>x.id===id);if(!m)return no('Modelo inexistente.');
+ if(!on){if(m.continuous){m.continuous.on=false;m.continuous.total=0;m.continuous.done=0;m.continuous.blocked='';}return yes('Treinamento contínuo desativado. A versão atual foi preservada.');}
+ if(m.continuous?.on)return no('Treinamento contínuo já ativado.');
+ if(!['all','own','cloud'].includes(where))return no('Origem de GPUs inválida.');
+ const q=continuousQuote(S,m);if(!q.tokens)return no('Adquira dados compatíveis para o treino contínuo.');
+ const p=trainPool(S,where);if(q.mem>p.vram*.92||!p.raw)return no('Precisa de GPUs de treino e VRAM suficientes.');
+ m.continuous={on:true,where,next:S.hour,started:S.hour,done:0,total:0,cost:0,cycles:m.continuous?.cycles||0,paid:m.continuous?.paid||0,blocked:''};
+ return yes('Treinamento contínuo ativado. As novas versões são geradas automaticamente a cada ciclo.');
+}
+export function prepareContinuous(S){
+ for(const m of S.models){
+  const c=m.continuous;if(!c?.on)continue;
+  if(m.job||S.hour<c.next)continue;
+  if(c.total>0){if(c.blocked==='caixa'&&can(S,c.nextCost??1))c.blocked='';continue;}
+  const q=continuousQuote(S,m);
+  if(!q.tokens){c.blocked='dados';continue;}
+  c.done=0;c.total=q.total;c.cost=q.cost;c.spent=0;c.started=S.hour;c.blocked='';
+  const n=sum(q.ds,d=>d.tok);c.quality=sum(q.ds,d=>d.q*d.tok)/n;c.mix=mixOf(q.ds);
+  c.risk=Math.max(...q.ds.map(d=>d.risk||0));c.contam=sum(q.ds,d=>(d.contam||0)*d.tok)/n;c.pii=sum(q.ds,d=>(d.pii||0)*d.tok)/n;
+ }
+}
+export function tickContinuous(S,alloc=trainingAllocations(S)){
+ for(const m of S.models){
+  const c=m.continuous;if(!c?.on||!c.total||m.job||S.hour<c.next)continue;
+  const pool=alloc.get('auto:'+m.id)?.pool;
+  if(!pool?.eff){if(c.blocked!=='caixa')c.blocked='memória';continue;}
+  const delta=Math.min(c.total-c.done,pool.eff*3600*CONTINUOUS_EFFICIENCY),cost=c.cost*delta/c.total;
+  if(!can(S,cost)){c.blocked='caixa';c.nextCost=cost;continue;}
+  c.blocked='';delete c.nextCost;post(S,'pesquisa',-cost);c.spent+=cost;c.paid+=cost;c.done+=delta;
+  if(c.done+1e-6<c.total)continue;
+  m.vers||=[];m.vers.push({ver:m.ver,s:{...m.s},stage:[...m.stage]});
+  if(m.vers.length>12)m.vers.shift();
+  for(const k of DK)if(m.s[k]>0){
+   const coverage=c.mix[k]||0;
+   m.s[k]=clamp(m.s[k]+(.15+Math.sqrt(coverage)*1.5)*c.quality*(1-m.s[k]/100)/(1+.12*c.cycles),1,97);
+  }
+  m.risk=Math.max(m.risk||0,c.risk);m.contam=Math.max(m.contam||0,c.contam*.35);m.pii=Math.max(m.pii||0,c.pii*.35);
+  Object.assign(m,nextModelVersion(S,m.n));if(!m.stage.includes('treinamento contínuo'))m.stage.push('treinamento contínuo');
+  c.cycles++;c.total=0;c.done=0;c.next=Math.max(S.hour+1,c.started+CONTINUOUS_INTERVAL);S._host=null;
+  S.stat.bestModel=Math.max(S.stat.bestModel||0,avgScore(m.s));
+  note(S,'bom',m.n+' '+m.ver+': nova versão automática do treinamento contínuo. Reavalie o modelo.','laboratorio');
+ }
+}

@@ -10,6 +10,7 @@ import { rnd, rr, pick, uid, post, can, no, yes, note, emit, idx, has, now, day,
 import { getModel, hosting, canHost } from './compute.js';
 import { layout } from './infra.js';
 import { fame } from './market.js';
+import { marketRefError, modelActive, modelRetired } from './model-lifecycle.js';
 
 // ======================= APIs e assinaturas
 export const apiPrice = (S, id, dir) => MODEL[id][dir === 'in' ? 'pin' : 'pout'] * idx(S, 'apiPrice') * Math.pow(.9, Math.max(0, (now(S) - MODEL[id].t) / 31536e6));
@@ -26,7 +27,7 @@ export function signApi(S, v, tier) {
 export function dropApi(S, v) { const A = S.apis[v]; if (!A) return no('Sem contrato.'); settleApi(S, v); delete S.apis[v]; return yes('Contrato encerrado e consumo faturado.'); }
 /** Consome tokens (milhões). Devolve a fração atendida: contrato, limite por hora e disponibilidade importam */
 export function useApi(S, id, inM, outM, o = {}) {
-  const M = MODEL[id], A = S.apis[M?.v]; if (!A || M.lic !== 'prop' && !M.pin || M.t > now(S)) return 0;
+  const M = MODEL[id], A = S.apis[M?.v]; if (!A || M.lic !== 'prop' && !M.pin || !modelActive(S,id)) return 0;
   if (S.events.some(e => e.apiDown && e.vendor === M.v)) return 0;
   const T = API_TIERS.find(t => t.id === A.tier), tot = inM + outM; if (tot <= 0) return 1;
   const f = clamp((T.mtph - A.h) / tot, 0, 1); if (f <= 0) return 0; A.h += tot * f;
@@ -46,7 +47,7 @@ export const unsubscribe = (S, v) => { S.subs = S.subs.filter(s => s.v !== v); r
 export function subBoost(S) { let left = S.staff.length, b = 0; for (const s of [...S.subs].sort((a, b) => PLANS.find(p => p.id === b.plan).boost - PLANS.find(p => p.id === a.plan).boost)) { const P = PLANS.find(p => p.id === s.plan), k = Math.min(left, s.seats), q = s.used < P.msgs * s.seats ? 1 : .15; b += k * P.boost * q; left -= k; } return S.staff.length ? b / S.staff.length : 0; }
 
 // ======================= agentes
-export const refOk = (S, ref) => { const m = getModel(S, ref); if (!m) return 'Modelo inexistente.'; if (!m.own && LIC[m.lic] && !LIC[m.lic].com) return 'Licença de pesquisa: uso comercial proibido.'; if (ref.startsWith('mkt:') && m.m.t > now(S)) return 'Modelo ainda não lançado.'; if (m.m.pin && ref.startsWith('mkt:')) { return S.apis[m.m.v] ? '' : 'Contrate a API do fornecedor antes.'; } const h = hosting(S)[ref]; return h?.fits ? '' : 'Hospede este modelo em um servidor de inferência.'; };
+export const refOk = (S, ref) => { const m = getModel(S, ref); if (!m) return 'Modelo inexistente.'; if (!m.own && LIC[m.lic] && !LIC[m.lic].com) return 'Licença de pesquisa: uso comercial proibido.'; const archived=ref.startsWith('mkt:')&&modelRetired(S,m.m.id);const retired=marketRefError(S,ref,{local:true});if(retired)return retired; if (m.m.pin && ref.startsWith('mkt:')&&!archived) { return S.apis[m.m.v] ? '' : 'Contrate a API do fornecedor antes.'; } const h = hosting(S)[ref]; return h?.fits ? '' : 'Hospede este modelo em um servidor de inferência.'; };
 export function hireAgent(S, role, ref, name) {
   if (!AGENT_ROLES[role]) return no('Função inválida.'); const bad = refOk(S, ref); if (bad) return no(bad); if (S.agents.length >= agentCap(S)) return no('Sem estações livres: cada estação comporta 1 pessoa e 2 agentes simultaneamente.');
   const a = { id: uid(S, 'a'), n: (name || `${AGENT_ROLES[role].n} ${S.agents.filter(x => x.role === role).length + 1}`).slice(0, 26), role, ref, tools: has(S, 'ferramentas'), rag: false, mem: false, sup: true, xp: 0, ok: 0, bad: 0, tok: 0, cost: 0, task: null, st: 'livre' };
@@ -101,14 +102,14 @@ export const TOK_UNIT = { in: .22, out: .035 };
 
 /** Um agente trabalha uma hora: consome tokens e devolve o esforço realizado */
 function agentHour(S, a, task) {
-  const m = getModel(S, a.ref); if (!m) return 0; const speed = clamp(Math.sqrt((m.own || !m.m.tps ? hosting(S)[a.ref]?.single || 0 : m.m.tps) / 60), .35, 1.4), u = .85 * speed * memberStationBonus(S,a.id,true), reuse = a.mem ? .82 : 1;
+  const m = getModel(S, a.ref); if (!m) return 0; const speed = clamp(Math.sqrt((m.own || !m.m.tps || modelRetired(S,m.m.id) ? hosting(S)[a.ref]?.single || 0 : m.m.tps) / 60), .35, 1.4), u = .85 * speed * memberStationBonus(S,a.id,true), reuse = a.mem ? .82 : 1;
   const i = TOK_UNIT.in * u * reuse * (a.rag ? 1.25 : 1) * (a.sup ? 1.05 : 1), o = TOK_UNIT.out * u, f = askModel(S, a.ref, i, o), c0 = f.cost;
   if (!f.f) { a.st = 'sem modelo'; return 0; } a.tok += (i + o) * f.f; a.cost += c0; S.stat.agentsCost += c0; if (task) task.spent += c0; a.st = 'trabalhando'; return u * f.f;
 }
 /** Encaminha tokens para a API contratada ou para o próprio cluster */
 export function askModel(S, ref, inM, outM, o) {
   const m = getModel(S, ref); if (!m) return { f: 0, cost: 0 };
-  if (!m.own && m.m.pin) { const A = S.apis[m.m.v], b = A ? A.all : 0, f = useApi(S, m.m.id, inM, outM, o); return { f, cost: (S.apis[m.m.v]?.all || 0) - b }; }
+  if (!m.own && m.m.pin&&!modelRetired(S,m.m.id)) { const A = S.apis[m.m.v], b = A ? A.all : 0, f = useApi(S, m.m.id, inM, outM, o); return { f, cost: (S.apis[m.m.v]?.all || 0) - b }; }
   const h = hosting(S)[ref]; if (!h?.cap) return { f: 0, cost: 0 }; const need = outM + inM / 8 * (has(S, 'cache') ? .7 : 1); h.used = h.used || 0; const f = clamp((h.cap - h.used) / need, 0, 1); h.used += need * f; S.stat.tokIn += inM * f; S.stat.tokOut += outM * f; return { f, cost: 0 };
 }
 
@@ -202,6 +203,7 @@ export function decideTask(S, id, how) {
 
 export function tickWork(S) {
   for (const v in S.apis) S.apis[v].h = 0;
+  for(const a of S.agents)if(a.ref?.startsWith('mkt:')&&marketRefError(S,a.ref,{local:true})){release(S,a);a.st='sem modelo';}
   const free = S.agents.filter(a => !a.task && AGENT_ROLES[a.role].st[0] !== 'atender' && a.role !== 'infra'), ppl = S.staff.filter(p => p.dept === 'projetos' && !p.task && !p.off && p.energy > 12);
   for (const t of S.tasks) {
     if (t.wait) continue; const s = ST[t.st], cap = s === 'fazer' ? (has(S, 'orquestra') ? 3 : t.kind === 'product' ? 2 : 1) + (t.u[1] > 40 ? 1 : 0) : 1, W = t.cfg.who[s];

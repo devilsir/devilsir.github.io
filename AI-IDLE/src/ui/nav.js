@@ -17,7 +17,7 @@ export const HUBS = [
   { id: 'ia', n: 'IA', p: [
     ['modelos', 'Mercado', 'Modelos à venda', () => 'comparar e contratar'],
     ['modelos', 'Planos', 'Assinaturas', S => n(S.subs.length, 'ativa', 'ativas', 'nenhuma ainda')],
-    ['laboratorio', 'Treinar', 'Treinar um modelo', S => S.trainings.some(t => t.status === 'rodando') ? 'treino em andamento' : n(S.models.length, 'modelo seu', 'modelos seus', 'nenhum ainda'), ['Comprar dados', 'laboratorio', 'Dados']],
+    ['laboratorio', 'Treinar', 'Treinar um modelo', S => S.trainings.some(t => t.status === 'rodando') ? n(S.trainings.filter(t=>t.status==='rodando').length,'treino em andamento','treinos em andamento','') : n(S.models.length, 'modelo seu', 'modelos seus', 'nenhum ainda'), ['Comprar dados', 'laboratorio', 'Dados']],
     ['pesquisa', 'Árvore', 'Pesquisa', S => S.research.active ? 'em andamento' : 'parada'],
   ], mais: [['laboratorio', 'Dados', 'Dados de treino', S => n(S.datasets.length, 'conjunto', 'conjuntos', '')], ['laboratorio', 'Modelos', 'Seus modelos', S => n(S.models.length, 'modelo', 'modelos', '')], ['modelos', 'Contratos', 'Contratos de API'], ['modelos', 'Calculadora', 'Calcular custo'], ['laboratorio', 'Experimentos', 'Experimentos e auditorias'], ['laboratorio', 'Arquitetura', 'Arquitetura do modelo'], ['pesquisa', 'Publicações', 'Publicações']] },
   { id: 'infra', n: 'Servidores', p: [

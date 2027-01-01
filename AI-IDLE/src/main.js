@@ -1,4 +1,5 @@
 // Ponto de entrada: menu, HUD, navegação, relógio de simulação (separado do FPS), saves e entrada.
+import { syncModelLifecycle } from './sim/model-lifecycle.js';
 import { h, fill, num, short, usd, pct, dateStr, tag, btn, toast, RES, initTips, bar, meter, stat, refreshReadouts, liveReadout } from './ui/dom.js';
 import { icone, logo } from './ui/icones.js';
 import { niveisVisiveis, nomeNivel } from './sim/niveis.js';
@@ -213,7 +214,7 @@ function gameOver() {
 
 // ---------- início de partida
 function startGame(state, off) {
-  S = state; world.resetDeliveries(); G.form = {}; G.panel = null; document.body.classList.remove('com-painel', 'com-largo'); world.menu(false); world.deslocar(0); world.setView('site'); G.view = 'site'; world.show(S.sites[0].id); world.frameSite(); buildHUD(); speed = 0;
+  S = state;syncModelLifecycle(S); world.resetDeliveries(); G.form = {}; G.panel = null; document.body.classList.remove('com-painel', 'com-largo'); world.menu(false); world.deslocar(0); world.setView('site'); G.view = 'site'; world.show(S.sites[0].id); world.frameSite(); buildHUD(); speed = 0;
   if (off) { const r = offline(S, off); if (r) toast(`Enquanto você esteve fora (${num(r.real, 1)} h, limitado a 8 h): ${r.game / 24 | 0} dia(s) de jogo simulados em ritmo reduzido. Caixa ${r.cash >= 0 ? '+' : ''}${usd(r.cash)}, usuários ${r.users >= 0 ? '+' : ''}${short(r.users)}.`, 'info', 9000); }
   setTimeout(() => setSpeed(1), 400);
 }

@@ -7,6 +7,7 @@ import { getModel, hosting, units, usable, gpuLot, cloudPrice } from './compute.
 import { useApi, deptPower, makeTask } from './work.js';
 import { productProtection } from './security.js';
 import { layout } from './infra.js';
+import { marketRefError, modelRetired } from './model-lifecycle.js';
 
 export const QUOTA_WINDOWS = Object.freeze({ h5:5,dia:24,semana:168,mes:730 });
 export const quotaHours = p => QUOTA_WINDOWS[p.period] || 730;
@@ -37,7 +38,7 @@ export const defaultPlans = P => ({ free: { on: true, price: 0, quota: Math.roun
 export const acceptsProductModel=(P,m)=>!!m&&(!P.mod||m.s[P.mod]>0)&&(!P.mediaPurpose||m.own&&P.mediaPurpose.includes(m.m.sp?.purpose));
 export function createProduct(S, kind, ref, name) {
   const P = PRODUCTS[kind]; if (!P) return no('Produto inválido.'); if (P.need && !has(S, P.need)) return no('Requer pesquisa antes.');
-  if (P.kind !== 'gpu') { const m = getModel(S, ref); if (!m) return no('Escolha um modelo.'); if (!m.own && !LIC[m.lic].com) return no('A licença deste modelo proíbe uso comercial.'); if (P.own && !m.own && !m.p) return no('Sua API só pode servir modelos hospedados por você.'); if (!acceptsProductModel(P,m)) return no('Este modelo não tem a modalidade ou finalidade exigida.'); }
+  if (P.kind !== 'gpu') { const m = getModel(S, ref); if (!m) return no('Escolha um modelo.');const retired=marketRefError(S,ref,{local:true});if(retired)return no(retired); if (!m.own && !LIC[m.lic].com) return no('A licença deste modelo proíbe uso comercial.'); if (P.own && !m.own && !m.p) return no('Sua API só pode servir modelos hospedados por você.'); if (!acceptsProductModel(P,m)) return no('Este modelo não tem a modalidade ou finalidade exigida.'); }
   const p = { id: uid(S, 'pr'), kind, n: (name || P.n).slice(0, 26), ref, state: 'obra', users: { free: 0, basic: 0, pro: 0 }, ent: 0, plans: defaultPlans(P), apiPrice: { in: 1, out: 4 }, gpuPrice: 2.5, support: 1, rag: false, queue: 0, lat: 0, served: 1, sat: 70, churn: 0, mk: 0, hist: [], rev: 0, cost: 0, launched: 0, viral: 0, inc: 0 };
   S.products.push(p); S.tasks.push(makeTask(S, { kind: 'product', t: `Construir ${p.n}`, k: kind === 'tutor' ? 'edu' : 'sof', dom: Object.keys(P.dom)[0] || 'cod', dif: 30 + P.units * .25, u: [Math.ceil(P.units * .1), Math.ceil(P.units * .6), Math.ceil(P.units * .2), Math.ceil(P.units * .1)], ref: p.id }));
   return yes(`Projeto iniciado: ${p.n}. A equipe precisa construí-lo.`, { product: p });
@@ -47,7 +48,7 @@ export function onTaskDone({ S, t }) {
   p.state = 'ativo'; p.launched = S.hour; p.qual = t.bugs ? .85 : 1; p.users.free = Math.round(150 + S.rep.trust * 8 + S.stat.users * .03);
   note(S, 'bom', `${p.n} foi lançado${t.bugs ? ' com defeitos conhecidos' : ''}!`, 'produtos'); emit('launch', p); emit('sfx', 'launch');
 }
-export function setProduct(S, id, o) { const p = S.products.find(x => x.id === id); if (!p) return no('Produto inexistente.'); if (o.ref !== undefined && o.ref) { const m = getModel(S, o.ref); if (!m) return no('Modelo inválido.'); const P = PRODUCTS[p.kind]; if (!acceptsProductModel(P,m)) return no('Modelo sem a modalidade ou finalidade exigida.'); } if (o.support !== undefined && !Object.hasOwn(SUPPORT_LEVELS, o.support)) return no('Nível de suporte inválido.'); if (o.rag && !has(S, 'rag')) return no('Pesquise RAG.'); Object.assign(p, o); return yes('Produto atualizado.'); }
+export function setProduct(S, id, o) { const p = S.products.find(x => x.id === id); if (!p) return no('Produto inexistente.'); if (o.ref !== undefined && o.ref) { const m = getModel(S, o.ref); if (!m) return no('Modelo inválido.');const retired=marketRefError(S,o.ref,{local:true});if(retired)return no(retired); const P = PRODUCTS[p.kind]; if (!acceptsProductModel(P,m)) return no('Modelo sem a modalidade ou finalidade exigida.'); } if (o.support !== undefined && !Object.hasOwn(SUPPORT_LEVELS, o.support)) return no('Nível de suporte inválido.'); if (o.rag && !has(S, 'rag')) return no('Pesquise RAG.'); Object.assign(p, o); return yes('Produto atualizado.'); }
 export function closeProduct(S, id) { const p = S.products.find(x => x.id === id); if (!p) return no('Produto inexistente.'); const u = totalUsers(p); S.products = S.products.filter(x => x !== p); if (u > 500) { S.rep.trust = clamp(S.rep.trust - 2, 0, 100); } return yes('Produto descontinuado.'); }
 export const totalUsers = p => p.users.free + p.users.basic + p.users.pro;
 export function fame(S){
@@ -72,10 +73,10 @@ export function tickProducts(S) {
     const h = S.hour % 24, wave = (.55 + .9 * Math.max(0, Math.sin((h - 7) / 16 * Math.PI))) * (1 + p.viral * 2.5);
     const out = ['free','basic','pro'].reduce((v,k)=>{const plan=p.plans[k],want=plan.quota/quotaHours(plan)*wave*(k==='pro'?.55:1);return v+p.users[k]*admitPlan(S,plan,want);},0)+p.ent*P.tok*30/730*wave, inn = out * P.ratio * (m?.m?.reason ? 1.6 : 1), want = out + p.queue;
     let f = 0, cost = 0;
-    if (m && !m.own && m.m.pin) { const b = S.apis[m.m.v]?.all || 0; f = useApi(S, m.m.id, inn * want / Math.max(out, 1e-9), want); cost = (S.apis[m.m.v]?.all || 0) - b; }
+    if (m && !m.own && m.m.pin&&!modelRetired(S,m.m.id)) { const b = S.apis[m.m.v]?.all || 0; f = useApi(S, m.m.id, inn * want / Math.max(out, 1e-9), want); cost = (S.apis[m.m.v]?.all || 0) - b; }
     else if (m) { const c = H[p.ref]; if (c?.cap) { const need = want + inn / 8 * (has(S, 'cache') ? .7 : 1) * want / Math.max(out, 1e-9); f = clamp((c.cap - c.used) / need, 0, 1); c.used += need * f; S.stat.tokOut += want * f; S.stat.tokIn += inn * f; } }
     const served = want * f; p.queue = Math.min(out * 6, want - served); p.served = out > 1e-9 ? clamp(served / want, 0, 1) : 1;
-    const base = m ? (m.own || !m.m.tps ? Math.max(.3, 400 / Math.max(10, H[p.ref]?.single || 10)) : 400 / m.m.tps) : 99; p.lat = base * (1 + (out > 0 ? p.queue / Math.max(out, 1e-9) : 0) * 1.5) * (p.served < .98 ? 1.6 : 1);
+    const base = m ? (m.own || !m.m.tps || modelRetired(S,m.m.id) ? Math.max(.3, 400 / Math.max(10, H[p.ref]?.single || 10)) : 400 / m.m.tps) : 99; p.lat = base * (1 + (out > 0 ? p.queue / Math.max(out, 1e-9) : 0) * 1.5) * (p.served < .98 ? 1.6 : 1);
     p.cost += cost; p._h = (p._h || 0) + (p.served < .9 ? 1 : 0); p.tokH = out;
   }
 }

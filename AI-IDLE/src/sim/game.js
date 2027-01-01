@@ -1,11 +1,12 @@
 // Laço da simulação: relógio separado do FPS, passo de 1 hora, rotinas diárias e mensais.
 import { TECH, TECHMAP } from '../data/research.js';
 import { GOALS, CHALLENGES, MODES } from '../data/market.js';
-import { MODELS } from '../data/models.js';
+import { activeCatalog,syncModelLifecycle } from './model-lifecycle.js';
+import { trainingAllocations } from './training-allocation.js';
 import { rnd, rr, uid, post, can, no, yes, note, emit, has, now, day, clamp, sum, inflation, on, DAY } from './core.js';
 import { tickInfra, dailyInfra, layout, dailyHardwareReleases } from './infra.js';
 import { tickWork, dailyStaff, dailyOffers, deptPower, monthlyApis } from './work.js';
-import { tickTraining, tickPost, dailyData, dailyModels } from './lab.js';
+import { tickTraining, tickPost, tickContinuous, prepareContinuous, dailyData, dailyModels } from './lab.js';
 import { tickProducts, dailyProducts, dailyDeals, tickSales, dailyRivals, onTaskDone, currentUsers } from './market.js';
 import { dailyEvents, dailySociety, hourlySociety } from './society.js';
 import { dailyAgua } from './agua.js';
@@ -46,7 +47,7 @@ function hourly(S) {
   S._cp = {}; for (const c of CLOUD) if (S.cloud.some(x => x.gpu === c.gpu)) S._cp[c.gpu] = cloudPrice(S, c.gpu);
   S._host = null; const H = hosting(S); for (const k in H) H[k].used = 0;
   tickInfra(S, deptPower(S, 'infra', 'inf') + S.agents.filter(a => a.role === 'infra').length * .3);
-  tickWork(S); tickProducts(S); tickSales(S); tickTraining(S); tickPost(S); hourlySociety(S);
+  syncModelLifecycle(S); tickWork(S); tickProducts(S); tickSales(S); prepareContinuous(S);const alloc=trainingAllocations(S);tickTraining(S,alloc);tickPost(S,alloc);tickContinuous(S,alloc);hourlySociety(S);
   let used = 0, cap = 0; for (const k in H) { used += H[k].used || 0; cap += H[k].cap; } S.stat.inferUse = cap ? used / cap : 0;
   for (const s of S.sites) for (const v of s.servers) if (v.role === 'inf') { const h = H[v.model]; v.util = h?.cap ? clamp((h.used || 0) / h.cap, 0, 1) : 0; }
   for (const c of S.cloud) if (c.role === 'inf') { const h = H[c.model]; c.util = h?.cap ? clamp((h.used || 0) / h.cap, 0, 1) : 0; }
@@ -101,5 +102,5 @@ function checkEnd(S) {
   if (S.mode === 'desafio') { const C = CHALLENGES.find(c => c.id === S.challenge), d = day(S); if (!C) return; const ok = C.test(S); if (ok && !C.endOnly) { S.over = 'vitoria'; note(S, 'bom', `Desafio vencido: ${C.n}!`); } else if (d >= C.days) S.over = ok ? 'vitoria' : 'derrota'; }
   else if (!S.goalDone && GOALS[S.goal].get(S) >= 1) { S.goalDone = S.hour; note(S, 'bom', `Objetivo alcançado: ${GOALS[S.goal].n}! Você pode continuar jogando.`); emit('goal'); }
 }
-export const marketModels = S => MODELS.filter(m => m.t <= now(S));
+export const marketModels = activeCatalog;
 export function doMarketing(S, v, pid) { v = Math.round(v); if (!can(S, v)) return no('Caixa insuficiente.'); post(S, 'marketing', -v); const p = S.products.find(x => x.id === pid); if (p) p.mk = (p.mk || 0) + Math.log10(1 + v / 1000) * 3; return yes('Campanha no ar: mais visibilidade por algumas semanas.'); }

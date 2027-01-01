@@ -121,3 +121,11 @@ Veja [docs/FORMULAS.md](docs/FORMULAS.md) e [docs/FONTES.md](docs/FONTES.md).
 - `src/ui/requirement-links.js`, `src/ui/panelsB.js` e `src/ui/panelsC.js`: atalhos de avaliação, benchmark, auditoria e pós-treino; requisitos de tecnologia abrem a pesquisa selecionada, e requisitos de dados ou infraestrutura abrem a aquisição correspondente. Treinos concluídos têm atalho para abrir a versão criada.
 
 As barreiras retas, em L e em U e as catracas usam pontos de conexão comuns no centro das bordas de cada bloco. Na construção, a prévia orienta a peça para maximizar as conexões com vizinhas do mesmo piso; Girar permite escolher manualmente a orientação da célula atual. As travessas se encontram na borda do bloco, sem o vão anterior.
+
+### Ciclo de modelos e treinos
+O mercado conserva as duas gerações mais recentes de cada linha: GPT, Claude Sonnet, Claude Opus, Gemini, Qwen, Llama e outras. Variantes lançadas juntas contam como uma geração. Descontinuados ficam arquivados; APIs antigas param e pesos já hospedados podem permanecer locais. Modelos próprios não são removidos.
+Treinos simultâneos dividem recursos de GPU próprios e/ou alugados, reservando VRAM para cada trabalho ativo. Pausar libera a vaga; retomar requer memória. A estimativa usa a divisão real de recursos. O pós-treino e treino contínuo compartilham a mesma capacidade.
+Em Modelos, o treinamento contínuo é opcional: usa dados compatíveis, 60% da vazão padrão, custo adicional proporcional ao avanço e ganhos graduais. Cada ciclo gera nova versão, com intervalo mínimo de sete dias desde o início anterior, guarda rollback e requer nova avaliação.
+
+### Vida urbana
+Os cenários têm quiosques de sorvete e minimercado, comerciantes e clientes com compra e saída real, encontros de pedestres, cachorro com guia e passada, ônibus com porta animada e embarque/desembarque, semáforos e travessias protegidas. Os veículos seguem distância e semáforo; entregas têm faixa de serviço junto à calçada e prioridade antes do embarque ou travessia. A atividade respeita a pausa do jogo, o horário e a chuva, sem alterar a economia da empresa.

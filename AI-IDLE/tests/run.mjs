@@ -28,6 +28,8 @@ import { PORTES } from '../src/data/geo.js';
 import { inferCap, hosting, trainMem, getModel, trainPool } from '../src/sim/compute.js';
 import { serialize, parse } from '../src/sim/save.js';
 import { PARTS, KITS } from '../src/data/hardware.js';
+import { activeCatalog,modelRetired,syncModelLifecycle,modelFamily } from '../src/sim/model-lifecycle.js';
+import { trainingAllocations } from '../src/sim/training-allocation.js';
 import { MODEL } from '../src/data/models.js';
 import { now, fmtDate, post, can, note, setSandboxCash, setSandboxUnlimited, sandboxUnlimited, MAX_SANDBOX_CASH } from '../src/sim/core.js';
 
@@ -529,10 +531,10 @@ t('rede acelera treinamento já em andamento sem reiniciar',()=>{
 });
 t('agentes em lote: atualizar modelos, preservar tarefas, validar antes de alterar e desativar',()=>{
  const S=fresh({startDate:'2024-06-01'});W.signApi(S,'openai','t1');
- const a=W.hireAgent(S,'programador','mkt:gpt35','A').agent,b=W.hireAgent(S,'programador','mkt:gpt35','B').agent,c=W.hireAgent(S,'qa','mkt:gpt35','C').agent;ok(a&&b&&c);
+ const a=W.hireAgent(S,'programador','mkt:gpt4','A').agent,b=W.hireAgent(S,'programador','mkt:gpt4','B').agent,c=W.hireAgent(S,'qa','mkt:gpt4','C').agent;ok(a&&b&&c);
  a.xp=18;a.ok=3;a.cost=7;a.task='t1';b.task='t1';S.tasks.push({id:'t1',by:[a.id,b.id,c.id],left:[2,4,1,1]});
- ok(!W.bulkSetAgents(S,[a.id,'nao-existe'],{ref:'mkt:gpt4o'}).ok);eq(a.ref,'mkt:gpt35');ok(!W.bulkSetAgents(S,[a.id,b.id],{ref:'mkt:gpt4o',mem:true}).ok);eq(a.ref,'mkt:gpt35');eq(b.ref,'mkt:gpt35');
- const r=W.bulkSetAgents(S,[a.id,b.id,a.id],{ref:'mkt:gpt4o'});ok(r.ok);eq(r.changed,2);eq(a.ref,'mkt:gpt4o');eq(b.ref,'mkt:gpt4o');eq(c.ref,'mkt:gpt35');eq(a.task,'t1');eq(a.xp,18);eq(a.ok,3);eq(a.cost,7);
+ ok(!W.bulkSetAgents(S,[a.id,'nao-existe'],{ref:'mkt:gpt4o'}).ok);eq(a.ref,'mkt:gpt4');ok(!W.bulkSetAgents(S,[a.id,b.id],{ref:'mkt:gpt4o',mem:true}).ok);eq(a.ref,'mkt:gpt4');eq(b.ref,'mkt:gpt4');
+ const r=W.bulkSetAgents(S,[a.id,b.id,a.id],{ref:'mkt:gpt4o'});ok(r.ok);eq(r.changed,2);eq(a.ref,'mkt:gpt4o');eq(b.ref,'mkt:gpt4o');eq(c.ref,'mkt:gpt4');eq(a.task,'t1');eq(a.xp,18);eq(a.ok,3);eq(a.cost,7);
  ok(W.bulkSetAgents(S,[a.id,b.id],{sup:false}).ok);ok(!a.sup&&!b.sup&&c.sup);
  ok(!W.bulkFireAgents(S,[a.id,'missing']).ok);eq(S.agents.length,3);
  ok(W.bulkFireAgents(S,[a.id,b.id]).ok);eq(S.agents.length,1);eq(S.agents[0].id,c.id);eq(S.tasks[0].by.join(','),c.id);eq(S.tasks[0].left[1],4);
@@ -556,6 +558,43 @@ t('saves antigos: homônimos de treinos distintos ganham versões diferentes, du
 });
 t('requisitos de treino: finalidade aponta a geração de mídia, visão e áudio',()=>{
  ok(L.trainingTechRequirements({purpose:'imagem'}).includes('video'));ok(L.trainingTechRequirements({purpose:'imagem'}).includes('visao'));ok(L.trainingTechRequirements({purpose:'sinteseVoz'}).includes('audio'));ok(L.trainingTechRequirements({arch:'moe'}).includes('moe'));
+});
+
+t('mercado mantém duas gerações por linha, histórico e pesos locais',()=>{
+ const S=fresh({startDate:'2024-05-12'});W.signApi(S,'openai','t1');syncModelLifecycle(S);
+ ok(activeCatalog(S).some(m=>m.id==='gpt35'));const agent=W.hireAgent(S,'programador','mkt:gpt35').agent;ok(agent);
+ const report=runBenchmark(S).report;S.hour=48;syncModelLifecycle(S);
+ ok(modelRetired(S,'gpt35'));ok(!activeCatalog(S).some(m=>m.id==='gpt35'));eq(W.useApi(S,'gpt35',1,1),0);
+ ok(W.refOk(S,agent.ref).includes('descontinuado'));ok(!W.hireAgent(S,'qa','mkt:gpt35').ok);ok(!M.createProduct(S,'chatbot','mkt:gpt35').ok);
+ ok(report.rows.some(m=>m.id==='mkt:gpt35')); const task=W.makeTask(S,{kind:'project',t:'Exemplo',k:'sof',dom:'cod',dif:40,u:[1,2,1,1]});task.by=[agent.id];agent.task=task.id;S.tasks.push(task);W.tickWork(S);ok(!task.by.includes(agent.id));eq(agent.st,'sem modelo');ok(!benchmarkScores(S).some(m=>m.id==='mkt:gpt35'));ok(W.setAgent(S,agent,{ref:'mkt:gpt4o'}).ok);
+ const T=fresh({startDate:'2026-12-31'});for(const m of activeCatalog(T)){
+  const dates=new Set(activeCatalog(T).filter(v=>modelFamily(v)===modelFamily(m)).map(v=>v.t));ok(dates.size<=2);
+ }
+ ok(activeCatalog(T).some(m=>m.id==='llama31_405')&&activeCatalog(T).some(m=>m.id==='llama31_8')&&activeCatalog(T).some(m=>m.id==='llama4s'));
+ ok(activeCatalog(T).some(m=>m.id==='opus45')&&activeCatalog(T).some(m=>m.id==='opus56'));
+});
+t('treinos simultâneos compartilham FLOPS e VRAM, pausa libera, save preserva',()=>{
+ const S=fresh({startDate:'2024-03-01'});L.buyData(S,'web',1);I.rent(S,'a80',2);
+ const o={p:1,data:[S.datasets[0].id],where:'cloud',epochs:8};
+ const a=L.startTraining(S,{...o,n:'Paralelo A'}).t,b=L.startTraining(S,{...o,n:'Paralelo B'}).t;ok(a&&b);
+ const pool=trainPool(S,'cloud'),al=trainingAllocations(S);near(al.get(a.id).pool.raw+al.get(b.id).pool.raw,pool.raw,pool.raw*1e-9);near(al.get(a.id).pool.vram+al.get(b.id).pool.vram,pool.vram,1e-8);
+ L.tickTraining(S);ok(a.done>0&&b.done>0);const speed=b.thr,old=a.done;
+ ok(L.trainCtl(S,a.id,'pausar').ok);L.tickTraining(S);eq(a.done,old);ok(b.thr>speed);
+ ok(L.trainCtl(S,a.id,'retomar').ok);ok(!L.startTraining(S,{...o,p:100}).ok);
+ const T=parse(serialize(S));eq(T.trainings.filter(t=>t.status==='rodando').length,2);
+ const ta=T.trainings.find(t=>t.id===a.id),tb=T.trainings.find(t=>t.id===b.id);ta.done=ta.total;tb.done=tb.total;
+ L.tickTraining(T);eq(T.models.length,2);ok(T.models[0].id!==T.models[1].id);
+});
+t('treinamento contínuo: melhorias graduais, versões, cobrança, pausa e intervalo',()=>{
+ const S=fresh({startDate:'2024-03-01'});L.buyData(S,'documentos',1);I.rent(S,'a80',2);
+ const t=L.startTraining(S,{n:'Auto',p:.1,data:[S.datasets[0].id],where:'cloud'}).t;ok(t);t.done=t.total;L.trainCtl(S,t.id,'parar');
+ const m=S.models[0];ok(L.setContinuous(S,m.id,true,'cloud').ok);L.prepareContinuous(S);ok(m.continuous.total>0);
+ const quote=L.continuousQuote(S,m),c=m.continuous,score=m.s.ling,ver=m.ver;const cash=S.cash,a=trainingAllocations(S);
+ L.tickContinuous(S,a);ok(c.done>0||c.cycles===1);ok(S.cash<cash);ok(c.paid>0&&c.paid<=quote.cost+.01);
+ c.done=c.total-Math.min(c.total,1e10);L.tickContinuous(S,trainingAllocations(S));ok(m.ver!==ver);ok(m.s.ling>score);eq(c.cycles,1);ok(c.next>S.hour);ok(m.vers.length===1);
+ const T=parse(serialize(S));ok(T.models[0].continuous.on);eq(T.models[0].continuous.cycles,1);
+ L.prepareContinuous(T);eq(T.models[0].continuous.total,0);
+ ok(L.setContinuous(T,m.id,false).ok);ok(!T.models[0].continuous.on);eq(T.models[0].ver,m.ver);
 });
 console.log(out.join('\n')); console.log(`\n${pass} ok, ${fail} falhas`); process.exit(fail ? 1 : 0);
 

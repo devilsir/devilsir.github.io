@@ -21,6 +21,7 @@ import { monitorTask, monitorDepartment } from './workflow-screen.js';
 import { meetingAccess,routeClear } from './seat-access.js';
 import { createGlobe } from './globe.js';
 import { Nav } from './nav.js';
+import { createStreetLife,tickStreetLife } from './street-life.js';
 import { corpo, subsolo, elevador, laje, ALT } from './blocos.js';
 import { andares, niveisVisiveis, desloca, nivelDe, nomeNivel } from '../sim/niveis.js';
 import { materialAgua, criarClima, caminhao, NIVEL } from './paisagem.js';
@@ -188,6 +189,7 @@ export function createWorld(el, getS, opts) {
     const fx = [cen.calcada.faixa(z + larg + .42), cen.calcada.faixa(z + larg + 1.08)];
     cen.peds = Array.from({ length: cheio ? 5 : 3 }, (_, i) => gente(i, (i - 2) * 8 + (i % 2) * 3, z + larg + (i % 2 ? .42 : 1.08), { fx: fx[i % 2 ? 0 : 1], dir: i % 2 ? 1 : -1, vel: 1.05 + (i % 3) * .16 })); for (const p of cen.peds) { p.g.rotation.y = p.dir * Math.PI / 2; p.g.position.z = p.fx(p.g.position.x); } cen.quietos = [gente(3, W * .5 * .62 - .4, z - .93, { pose: 'relaxa', q: .44 })]; if (st.type !== 'datacenter') { const p = gente(4, -W * .26 + Math.cos(.5) * .58, H / 2 + 2.1 + Math.sin(.5) * .58, { pose: 'bebe', q: .42, mesa: 1 }); p.g.rotation.y = Math.atan2(-Math.cos(.5), -Math.sin(.5)); cen.quietos.push(p); }
     cen.carros = Array.from({ length: cheio ? 3 : 2 }, (_, i) => { const k = new Lote(), g = new THREE.Group(), dir = i % 2 ? -1 : 1; carro(k, 0, 0, 0, [0x2f8f8a, 0xe8e4da, 0x7a3f8f][i], i === 1); k.malhas(R, g, 0, 2); const f = new THREE.Mesh(PLANO, FAROL); f.rotation.x = -Math.PI / 2; f.scale.set(3.6, 1.5, 1); f.position.set(2.5, -.085, 0); f.raycast = () => {}; f.renderOrder = 3; g.add(f); g.rotation.y = dir > 0 ? 0 : Math.PI; g.position.set(-30 + i * 23, 0, z + larg / 2 + dir * -.52); cen.fora.add(g); return { g, dir, vel: 4.2 + i * .7, v: 4, headlight:f }; });
+    cen.streetLife=createStreetLife(R,cen,st,gente);
   }
   /** Água do manancial regional: o nível visto é o da simulação */
   function manancial(S, st) {
@@ -213,9 +215,9 @@ export function createWorld(el, getS, opts) {
     const pending=d.incoming||0;
     if(!canWatchDelivery()||opts.reduce)abandonDelivery();
     const queued=(deliveryQueue.get(st.id)||[]).filter(id=>mailbox(st).some(o=>o.id===id));
-    if(c.fora&&queued.length&&dt>0&&canWatchDelivery()&&!opts.reduce){
+    if(c.fora&&queued.length&&dt>0&&canWatchDelivery()&&!opts.reduce&&!cen.streetLife?.crossing&&cen.streetLife?.bus.phase!=='boarding'){
       d.inFlight=queued.length;deliveryQueue.delete(st.id);
-      c.fora=false;c.g.visible=true;c.activeIds=queued;c.elapsed=0;c.startX=d.x-Math.max(9,Math.min(W*.75,20));c.stopX=d.x+1.5;c.endX=d.x+Math.max(13,Math.min(W*.75,24));c.g.position.set(c.startX,0,cen.rua.z+cen.rua.larg/2-.52);
+      c.fora=false;c.g.visible=true;c.activeIds=queued;c.elapsed=0;c.startX=d.x-Math.max(9,Math.min(W*.75,20));c.stopX=d.x+1.5;c.endX=d.x+Math.max(13,Math.min(W*.75,24));c.g.position.set(c.startX,0,cen.street?.serviceZ??cen.rua.z+.58);
     }
     if(!c.fora){
       c.elapsed+=dt;const frame=deliveryFrame(c.elapsed,c.startX,c.stopX,c.endX);c.deliveryPhase=frame.phase;c.unloadProgress=frame.unloading;c.parar=frame.phase==='unload'?c.stopX:null;
@@ -275,7 +277,7 @@ export function createWorld(el, getS, opts) {
   }
   function animarRua(dt, t, sombra0) {
     if (!cen?.peds || nivel === -1) return; const oy = cen.fora.position.y, sombra = (p, r, y) => sombra0(p, r, y + oy); const lim = W / 2 + 30, molha = est.chuva > .22, pressa = 1 + Math.max(est.chuva, est.areia, est.vento * .5) * .35; for (const [i,p] of cen.peds.entries()) { p.g.visible = !visualLight || visualLight.daylight>.28 || i===0; if (!p.g.visible) continue; p.gc.visible = molha && est.vento < .8; let v = p.vel; for (const o of cen.peds) if (o !== p && o.dir === p.dir) { const d = (o.g.position.x - p.g.position.x) * p.dir; if (d > 0 && d < 1.5) v = Math.min(v, o.vel * (d < 1.1 ? .8 : 1)); } p.v = (p.v ?? v) + (v - (p.v ?? v)) * Math.min(1, dt * 3); p.g.position.x += p.dir * p.v * pressa * dt; const dz = p.fx(p.g.position.x + p.dir * .35) - p.g.position.z, pz = Math.max(-1, Math.min(1, dz * 4)) * Math.min(Math.abs(dz), .9 * dt); p.g.position.z += pz; if (p.g.position.x * p.dir > lim) p.g.position.x = -lim * p.dir; vira(p.g, Math.atan2(p.dir * p.v, dt ? pz / dt : 0), dt, 7); animar(p.g, 'andar', t, dt, { vel: p.v * pressa, guarda: p.gc.visible }); sombra(p.g.position, .62, -.04); } for (const p of cen.quietos) { if (p.mesa) { p.g.visible = (!visualLight || visualLight.daylight>.22) && Math.max(est.chuva, est.areia, est.neve, est.cheia) < .35; if (!p.g.visible) continue; } animar(p.g, p.pose, t, dt, { quadril: p.q }); sombra(p.g.position, .62, -.03); }
-    for (const c of cen.carros) { if (c.fora) continue; if(c.headlight)c.headlight.visible=!visualLight||visualLight.daylight<.65||est.chuva>.45; let livre = 9; if (c.parar != null) { livre = Math.max(0, c.parar - c.g.position.x); if (livre < .25) { c.espera -= dt; if (c.espera <= 0) c.parar = null; } }  for (const o of cen.carros) if (o !== c && !o.fora && o.dir === c.dir) { const d = (o.g.position.x - c.g.position.x) * c.dir; if (d > 0) livre = Math.min(livre, d - 2.6); } c.v += (Math.min(c.vel * (1 - .55 * Math.max(est.cheia, est.neve * .6, est.areia * .5)), Math.max(0, livre)) - c.v) * Math.min(1, dt * 1.5); c.g.position.x += c.dir * c.v * dt; c.g.position.y = Math.sin(t * 11 + c.vel) * .003; if (c.g.position.x * c.dir > lim + 14) { if (c === cen.caminhao) { c.fora = true; c.g.visible = false; } else c.g.position.x = -(lim + 14) * c.dir; } }
+    tickStreetLife(cen.streetLife,cen.carros,dt,t,est,visualLight?.daylight,sombra,Q.fx,!!cen.caminhao&&!cen.caminhao.fora);
   }
   /** Efeito de instalação: moldura que se expande e um sopro de poeira */
   function assentar(g) { const [w, h] = dims(g.userData.mod.t, g.userData.mod.r), m = new THREE.Mesh(PLANO, solto(moldura())); m.rotation.x = -Math.PI / 2; m.position.copy(g.position).setY(.03); m.raycast = () => {}; m.renderOrder = 4; root.add(m); pulsos.push({ m, w, h, t: 0 }); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; emitP(mist, g.position.x + Math.cos(a) * w * .5, .08, g.position.z + Math.sin(a) * h * .5, .15); } }
