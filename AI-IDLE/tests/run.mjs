@@ -6,11 +6,12 @@ import * as I from '../src/sim/infra.js';
 import { deliveryFrame, DELIVERY_TIMES } from '../src/render/delivery-sequence.js';
 import { dayLight, localTime, weatherAt, lightningRisk, strikeLightning, subsolarPoint } from '../src/sim/daylight.js';
 import { impedido, tamanho, niveisVisiveis, limites, realocarLegado, subida } from '../src/sim/niveis.js';
-import { mailbox, incoming, collectDelivery, readyCount } from '../src/sim/deliveries.js';
+import { mailbox, incoming, collectDelivery, readyCount, TRANSPORTS, transportIncident, advanceDeliveries } from '../src/sim/deliveries.js';
 import { notificationList, addNotification, unreadNotifications, markNotificationsRead, dismissNotification, clearNotifications } from '../src/sim/notifications.js';
 import * as W from '../src/sim/work.js';
 import * as L from '../src/sim/lab.js';
 import * as M from '../src/sim/market.js';
+import {runBenchmark,dailyBenchmarks,benchmarkScores} from '../src/sim/benchmarks.js';
 import * as F from '../src/sim/finance.js';
 import * as So from '../src/sim/society.js';
 import * as Ag from '../src/sim/agua.js';
@@ -354,5 +355,52 @@ const active = lazy(() => sim('agentes', (S, init, d) => {
 t('equilíbrio: jogar ativamente supera ficar parado', () => { const a = active(), i = idle(); out.push('   ' + JSON.stringify(a), '   ' + JSON.stringify(i)); ok(a.cash > i.cash + 10000, `${a.cash} vs ${i.cash}`); });
 t('equilíbrio: ficar parado não gera dinheiro infinito', () => ok(idle().cash < 46000, 'parado ' + idle().cash));
 
+t('modalidades: prazo e frete diferentes; compras registram o preço exato', () => {
+  const S=fresh(),st=S.sites[0],q=Object.keys(TRANSPORTS).map(m=>I.partQuote(S,'g12',1,'global',st.region,m));
+  ok(q[0].shipping<q[1].shipping && q[1].shipping<q[2].shipping && q[2].shipping<q[3].shipping);ok(q[0].days>=q[1].days && q[1].days>=q[2].days && q[2].days>=q[3].days);
+  const before=S.cash,r=I.buyPart(S,'g12',1,'global',st.region,st.id,'aviao');ok(r.ok,r.msg);ok(Math.abs(before-S.cash-q[3].total)<1e-6);ok(S.orders[0].transport==='aviao');
+});
+t('modalidades: kit sem caixa para frete aéreo não compra parcialmente',()=>{
+  const S=fresh(),st=S.sites[0],k=KITS[0],q=I.kitQuote(S,k,1,'global',st.region,'aviao');S.cash=q.total-1;
+  const r=I.buyKit(S,k.id,1,'global',st.region,st.id,'aviao');ok(!r.ok && S.orders.length===0);ok(S.cash===q.total-1);
+});
+t('imprevistos: atraso único, carga preservada e retirada sem duplicação',()=>{
+  const S=fresh(),st=S.sites[0];let found=false;
+  for(let x=0;x<5000&&!found;x++){S.rng=x;const o={id:'test',part:'g12',qty:2,site:st.id,reg:st.region,eta:12,tot:24,transport:'caminhao'};transportIncident(S,o);if(o.incident){found=true;ok(o.eta===48&&o.tot===60);const eta=o.eta;transportIncident(S,o);ok(eta===o.eta);S.orders=[o];for(let i=0;i<eta;i++)advanceDeliveries(S);ok(mailbox(st).length===1);ok(collectDelivery(S,st.id).ok);ok(I.inv(S,'g12')===2);ok(!collectDelivery(S,st.id).ok);}}
+  ok(found);
+});
+t('suporte premium tem custo maior, padrão contabilizado e nível inválido rejeitado',()=>{
+  const S=fresh(),r=M.createProduct(S,'chatbot','mkt:gpt35','teste');ok(r.ok,r.msg);const p=r.product;p.state='ativo';p.users.free=1000;
+  ok(M.supportMonthlyCost(p,.5)===20 && M.supportMonthlyCost(p,1)===60 && M.supportMonthlyCost(p,1.5)===180);
+  ok(!M.setProduct(S,p.id,{support:100}).ok);ok(M.setProduct(S,p.id,{support:1.5}).ok);M.dailyProducts(S);ok(Math.abs(S.today.suporte+M.supportMonthlyCost(p)/30)<1e-7);
+});
+t('usuários do cabeçalho e produtos derivam da mesma fonte viva',()=>{
+  const S=fresh(),r=M.createProduct(S,'chatbot','mkt:gpt35','teste');ok(r.ok);r.product.state='ativo';r.product.users.free=1234;ok(M.currentUsers(S)===1234);r.product.users.pro=66;ok(M.currentUsers(S)===1300);r.product.state='pausa';ok(M.currentUsers(S)===0);
+});
+t('dados de treino: escala, novas categorias e lançamentos temporais',()=>{
+  const S=fresh(),d=L.SOURCES.educacao;ok(!L.sourceAvailable(S,d));ok(!L.buyData(S,'educacao').ok);S.hour=30*24;ok(L.sourceAvailable(S,d));const q=L.dataQuote(S,d,2);ok(q.tokens===5);ok(L.buyData(S,'educacao',2).ok);ok(S.datasets.at(-1).tok===5);ok(Object.keys(L.DATA_CATEGORIES).length===8);ok(Object.keys(L.SOURCES).every(k=>L.sourceInfo(k).provider));
+});
+t('dados repetidos têm menos tokens únicos que lotes de fontes diferentes',()=>{
+  const a={id:'a',src:'web',tok:10,dup:.1},b={id:'b',src:'web',tok:10,dup:.1},c={...b,src:'livros'};const repeated=L.trainingDataStats([a,b]),diverse=L.trainingDataStats([a,c]);ok(repeated.total===20&&diverse.total===20);ok(repeated.unique<diverse.unique);ok(L.trainingDataStats([a]).unique===9);
+});
+t('políticas: cotas simultâneas, janela de 5h, semanal, pausa e saves',()=>{
+  const S=fresh(),p={on:true,quota:100,period:'mes',limit5:2,limitWeek:3};S.hour=0;
+  ok(M.admitPlan(S,p,4)===2);ok(M.admitPlan(S,p,1)===0);S.hour=5;ok(M.admitPlan(S,p,2)===1);ok(M.admitPlan(S,p,2)===0);
+  S.hour=168;ok(M.admitPlan(S,p,2)===2);p.on=false;ok(M.admitPlan(S,p,1)===0);
+});
+t('geração multimídia: finalidade própria distingue leitura de geração',()=>{
+  const S=fresh();S.research.done.push('visao','audio','video');
+  ok(!M.createProduct(S,'imagem','mkt:gpt4').ok);
+  const own={id:'art',n:'Art',ver:'v1',sp:{purpose:'imagem'},s:{vis:70},published:true,p:1,a:1};S.models.push(own);
+  ok(M.createProduct(S,'imagem','own:art').ok);ok(!M.createProduct(S,'video','own:art').ok);
+  ok(Object.hasOwn(L.PURPOSE,'video')&&Object.hasOwn(L.PURPOSE,'sinteseVoz'));
+});
+t('benchmarks: lançamentos, periodicidade, ranking por domínio, privacidade',()=>{
+  const S=fresh();dailyBenchmarks(S);ok(S.benchmarks.length===1);dailyBenchmarks(S);ok(S.benchmarks.length===1);
+  const initial=S.benchmarks[0].rows.length;S.hour=28*24;dailyBenchmarks(S);ok(S.benchmarks.length===2);
+  S.hour=90*24;dailyBenchmarks(S);ok(S.benchmarks[0].rows.length>initial);
+  const m={id:'priv',n:'Privado',ver:'v1',s:{ling:90,mat:95},a:1,sp:{purpose:'geral'},published:false};S.models.push(m);
+  ok(!benchmarkScores(S).some(r=>r.id==='own:priv'));const before=S.cash;const report=runBenchmark(S,'teste interno',true);ok(report.ok&&S.cash===before-1200);ok(report.report.rows.some(r=>r.id==='own:priv'&&r.private));ok(!benchmarkScores(S).some(r=>r.id==='own:priv'));
+});
 console.log(out.join('\n')); console.log(`\n${pass} ok, ${fail} falhas`); process.exit(fail ? 1 : 0);
 

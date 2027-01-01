@@ -7,6 +7,17 @@ import { deptPower } from './work.js';
 
 // ---------- dados
 export const SOURCES = {
+  documentos: { n: 'Documentos de domínio público', tok: 5, cost: 2500, q:.74,dup:.13,div:.8,lic:'domínio público',risk:0,pii:.05,contam:.06,mix:{ling:.4,fac:.4,tra:.2},d:'Arquivos históricos e documentos públicos com direitos verificados.' },
+  matematica: { n: 'Problemas de matemática verificados', tok: 1.8,cost:12000,q:.93,dup:.05,div:.55,lic:'licenciado',risk:0,pii:0,contam:.04,mix:{mat:.85,cie:.15},d:'Resoluções verificadas; bom para raciocínio quantitativo.' },
+  dialogos: { n: 'Diálogos multilíngues autorizados', tok:4,cost:8400,q:.79,dup:.1,div:.82,lic:'consentido',risk:0,pii:.03,contam:.04,mix:{ling:.55,tra:.35,rob:.1},d:'Conversas revisadas com variação de idiomas e estilos.' },
+  educacao: { n: 'Material didático aberto', release:30,tok:2.5,cost:6800,q:.88,dup:.08,div:.62,lic:'aberta',risk:.01,pii:.01,contam:.05,mix:{cie:.35,mat:.25,ling:.25,fac:.15},d:'Atividades e explicações licenciadas para educação.' },
+  testesCodigo: { n: 'Código e testes de software', release:60,tok:7,cost:16000,q:.86,dup:.13,div:.62,lic:'permissiva',risk:.03,pii:.01,contam:.08,mix:{cod:.75,rob:.2,mat:.05},d:'Projetos com casos de teste e correções verificadas.' },
+  cienciaDados: { n: 'Bases científicas experimentais', release:90,tok:3,cost:14500,q:.92,dup:.04,div:.58,lic:'aberta',risk:.01,pii:0,contam:.02,mix:{cie:.7,mat:.2,fac:.1},d:'Medições e metadados de estudos com licença compatível.' },
+  seguranca: { n: 'Exemplos de segurança e avaliação humana', release:120,tok:.6,cost:22000,q:.94,dup:.02,div:.6,lic:'próprio',risk:0,pii:0,contam:0,mix:{seg:.55,rob:.35,fac:.1},d:'Avaliações revisadas para robustez e segurança; não são um benchmark real.' },
+  idiomasRaros: { n: 'Corpus de idiomas sub-representados', release:180,tok:2,cost:18500,q:.84,dup:.06,div:.95,lic:'consentido',risk:0,pii:.02,contam:.02,mix:{tra:.65,ling:.35},d:'Aumenta a diversidade linguística e cultural.' },
+  imagemMedica: { n: 'Imagens científicas anotadas',release:240,tok:4,cost:39000,q:.91,dup:.05,div:.6,lic:'licenciado',risk:.01,pii:0,contam:.03,mix:{vis:.7,cie:.3},need:'visao',d:'Diagramas, imagens experimentais e descrições sem dados pessoais.' },
+  audioAmbiente: { n: 'Áudio ambiental e sons licenciados',release:300,tok:5,cost:33000,q:.84,dup:.09,div:.7,lic:'licenciado',risk:0,pii:0,contam:.02,mix:{aud:.9,cie:.1},need:'audio',d:'Sons de ambientes variados com metadados.' },
+
   web:      { n: 'Raspagem da web pública', tok: 60, cost: 3500, q: .45, dup: .32, div: .85, lic: 'incerto', risk: .55, pii: .35, contam: .3, mix: { ling: .45, cod: .15, fac: .15, tra: .15, cie: .1 }, d: 'Enorme e barata, porém repetitiva, com dados pessoais e direitos incertos.' },
   livros:   { n: 'Acervo licenciado de livros e artigos', tok: 8, cost: 52000, q: .9, dup: .05, div: .6, lic: 'licenciado', risk: 0, pii: .02, contam: .05, mix: { ling: .4, cie: .3, fac: .2, mat: .1 }, d: 'Alta qualidade com autorização e remuneração.' },
   codigo:   { n: 'Repositórios de código com licença permissiva', tok: 12, cost: 9000, q: .7, dup: .25, div: .5, lic: 'permissiva', risk: .08, pii: .05, contam: .2, mix: { cod: .85, mat: .1, ling: .05 }, d: 'Bom para programação; respeite as atribuições.' },
@@ -19,12 +30,36 @@ export const SOURCES = {
   humanos:  { n: 'Demonstrações escritas por especialistas', tok: .25, cost: 30000, q: .97, dup: .01, div: .5, lic: 'próprio', risk: 0, pii: .01, contam: 0, mix: { fac: .3, seg: .3, ling: .2, cod: .2 }, post: 1, d: 'Poucos tokens, excelentes para ajuste supervisionado.' },
   sintetico:{ n: 'Dados sintéticos dos seus modelos', tok: 6, cost: 0, q: .62, dup: .18, div: .3, lic: 'próprio', risk: 0, pii: 0, contam: .15, mix: null, need: 'sintetico', synth: 1, d: 'Gerados por um modelo seu. Diversidade baixa; abuso degrada o modelo.' },
 };
+export const DATA_CATEGORIES = Object.freeze({
+  geral:'Linguagem e conhecimento geral', pesquisa:'Pesquisa e ciência', educacao:'Educação e matemática', codigo:'Programação e engenharia', idiomas:'Idiomas e tradução', multimodal:'Imagem, áudio e vídeo', seguranca:'Segurança e pós-treino', sintetico:'Dados sintéticos'
+});
+const sourceMeta = {
+  documentos:['geral','Arquivo Horizonte'],web:['geral','Rede Atlas Web'],livros:['geral','Consórcio Biblioteca Aberta'],
+  matematica:['educacao','Instituto Vetor'],educacao:['educacao','Fundação Aula Aberta'],
+  codigo:['codigo','Comunidade Código Livre'],testesCodigo:['codigo','Laboratório TestForge'],
+  ciencia:['pesquisa','Consórcio Ciência Aberta'],cienciaDados:['pesquisa','Instituto Prisma de Pesquisa'],
+  paralelo:['idiomas','Centro Línguas em Rede'],dialogos:['idiomas','Observatório Linguístico Aurora'],idiomasRaros:['idiomas','Aliança de Diversidade Linguística'],
+  imagens:['multimodal','Coletivo Lente Livre'],falas:['multimodal','Instituto Vozes'],video:['multimodal','Estúdio Licença Viva'],midiaweb:['multimodal','Agregador Mídia Global'],imagemMedica:['multimodal','Instituto Prisma de Pesquisa'],audioAmbiente:['multimodal','Arquivo Sonora'],
+  seguranca:['seguranca','Laboratório Avalia IA'],humanos:['seguranca','Rede de Especialistas'],sintetico:['sintetico','Sua empresa']
+};
+export const sourceInfo = key => {const [category,provider]=sourceMeta[key]||['geral','Fornecedor independente'];return {category,provider};};
+export const sourceAvailable = (S,d) => day(S) >= (d.release || 0);
+export const dataQuote = (S,d,scale=1) => {const n=clamp(+scale||1,.25,20);return {scale:n,tokens:+(d.tok*n).toFixed(2),cost:Math.round((d.cost||1500*n)*n*inflation(S))};};
+export function trainingDataStats(ds) {
+  const groups = new Map(); let total=0,unique=0;
+  for (const d of [...ds].sort((a,b)=>b.tok-a.tok)) {
+    total+=d.tok;const clean=d.tok*(1-clamp(d.dup||0,0,.98)), key=d.src||d.id, seen=groups.get(key)||0;
+    const overlap=Math.min(clean,seen)*.65;
+    unique+=Math.max(0,clean-overlap);groups.set(key,seen+clean-overlap);
+  }
+  return {total,unique,dup:total?clamp(1-unique/total,0,.98):0};
+}
 export function buyData(S, src, scale = 1) {
-  const D = SOURCES[src]; if (!D) return no('Fonte inválida.'); if (D.need && !has(S, D.need)) return no('Requer pesquisa antes.'); scale = clamp(+scale || 1, .25, 20);
+  const D = SOURCES[src]; if (!D) return no('Fonte inválida.'); if (!sourceAvailable(S,D)) return no('Este lote ainda não chegou ao mercado.'); if (D.need && !has(S, D.need)) return no('Requer pesquisa antes.'); scale = clamp(+scale || 1, .25, 20);
   let mix = D.mix, q = D.q;
   if (D.synth) { const m = S.models.filter(x => x.published).sort((a, b) => avgScore(b.s) - avgScore(a.s))[0]; if (!m) return no('Publique um modelo próprio para gerar dados sintéticos.'); mix = Object.fromEntries(DK.filter(k => m.s[k] > 0).map(k => [k, 1 / DK.filter(k => m.s[k] > 0).length])); q = clamp(avgScore(m.s) / 100, .3, .8); }
-  const c = Math.round((D.cost || 1500 * scale) * scale * inflation(S)); if (!can(S, c)) return no('Caixa insuficiente.');
-  post(S, 'dados', -c); const d = { id: uid(S, 'd'), n: `${D.n}${scale !== 1 ? ` ×${scale}` : ''}`, src, tok: +(D.tok * scale).toFixed(2), q, dup: D.dup, div: D.div, lic: D.lic, risk: D.risk, pii: D.pii, contam: D.contam, mix, work: 0, human: D.post ? 1 : 0, synth: D.synth || 0, clean: 0 };
+  const c = dataQuote(S,D,scale).cost; if (!can(S, c)) return no('Caixa insuficiente.');
+  post(S, 'dados', -c); const d = { id: uid(S, 'd'), n: `${D.n}${scale !== 1 ? ` ×${scale}` : ''} · lote ${S.nextId-1}`, src, tok: +(D.tok * scale).toFixed(2), q, dup: D.dup, div: D.div, lic: D.lic, risk: D.risk, pii: D.pii, contam: D.contam, mix, work: 0, human: D.post ? 1 : 0, synth: D.synth || 0, clean: 0 };
   S.datasets.push(d); if (D.risk > .5) S.rep.transp = Math.max(0, S.rep.transp - 1);
   return yes(`Conjunto adquirido: ${d.tok} bilhões de tokens.`);
 }
@@ -35,6 +70,7 @@ export function clean(S, id, level) {
   post(S, 'dados', -c); d.work = level === 'forte' ? 2 : 1; d.wleft = (level === 'forte' ? 9 : 4) * Math.max(1, Math.sqrt(d.tok) / 3); return yes('Processamento iniciado. A equipe de Dados e modelos acelera.');
 }
 export function dailyData(S) {
+  for (const d of Object.values(SOURCES)) if (d.release && day(S) === d.release) note(S,'info', 'Novo conjunto de dados no mercado: '+d.n, 'laboratorio', {tab:'Dados'});
   const pw = 1 + deptPower(S, 'modelos', 'dad') + sum(S.sites.filter(s => !s.building), s => s.mods.filter(m => m.t === 'anotacao').length) * .8;
   for (const d of S.datasets) if (d.work) { d.wleft -= pw; if (d.wleft <= 0) {
     const f = d.work === 2, dd = has(S, 'dedup') ? (f ? .88 : .6) : (f ? .55 : .3); d.tok = +(d.tok * (1 - d.dup * dd) * (f ? .92 : .97)).toFixed(2); d.dup *= 1 - dd; d.pii *= f ? .1 : .45; d.q = Math.min(.98, d.q + (f ? .14 : .06)); if (has(S, 'contam')) d.contam *= .15; d.clean = Math.max(d.clean, d.work); d.work = 0;
@@ -51,7 +87,7 @@ export const ARCH = {
 };
 export const PURPOSE = {
   geral: { n: 'Assistente geral', dom: {} }, codigo: { n: 'Programação', dom: { cod: 1.5, mat: .4 } }, ciencia: { n: 'Ciência e raciocínio', dom: { cie: 1.3, mat: 1, fac: .5 } },
-  traducao: { n: 'Tradução', dom: { tra: 1.6, ling: .5 } }, educacao: { n: 'Educação', dom: { fac: 1.2, seg: .8, ling: .5 } }, visao: { n: 'Visão', dom: { vis: 1.6 }, mod: 'vis' }, voz: { n: 'Voz', dom: { aud: 1.6, ling: .3 }, mod: 'aud' }, midia: { n: 'Imagem e vídeo', dom: { vid: 1.6, vis: .6 }, mod: 'vid' },
+  traducao: { n: 'Tradução', dom: { tra: 1.6, ling: .5 } }, educacao: { n: 'Educação', dom: { fac: 1.2, seg: .8, ling: .5 } }, visao: { n: 'Visão', dom: { vis: 1.6 }, mod: 'vis' }, voz: { n: 'Voz', dom: { aud: 1.6, ling: .3 }, mod: 'aud' }, midia: { n: 'Imagem e vídeo (multimodal)', dom: { vid: 1.6, vis: .6 }, mod: 'vid' }, imagem: { n:'Geração de imagens',dom:{vis:1.8,ling:.2},mod:'vis',need:'video',media:1 }, video:{n:'Geração de vídeo',dom:{vid:1.8,vis:.6},mod:'vid',media:1}, sinteseVoz:{n:'Síntese de voz',dom:{aud:1.8,ling:.5},mod:'aud',media:1},
 };
 export function planSpec(o) {
   const p = clamp(+o.p || 1, .1, 2000), a = o.arch === 'moe' ? +(p * clamp(+o.act || .15, .03, .5)).toFixed(2) : p, ctx = clamp(Math.round(+o.ctx || 4), 2, 1000);
@@ -65,14 +101,15 @@ export function startTraining(S, o) {
   if (S.trainings.some(t => t.status === 'rodando' || t.status === 'pausado')) return no('Já existe um treinamento em andamento. Pause ou cancele antes.');
   const sp = planSpec(o); if (sp.arch !== 'denso' && sp.arch !== 'especialista' && ARCH[sp.arch].need && !has(S, ARCH[sp.arch].need)) return no('Requer pesquisa antes.');
   if (sp.ctx > 32 && !has(S, 'atencao')) return no('Contextos acima de 32 mil tokens exigem Atenção eficiente.');
-  const P = PURPOSE[sp.purpose]; if (P.mod === 'vid' && !has(S, 'video')) return no('Requer Geração de mídia.'); if (P.mod === 'vis' && !has(S, 'visao')) return no('Requer Codificador de visão.'); if (P.mod === 'aud' && !has(S, 'audio')) return no('Requer Fala e som.');
+  const P = PURPOSE[sp.purpose]; if (!P) return no('Finalidade inválida.'); if (P.need&&!has(S,P.need)) return no('Requer Geração de mídia.'); if (P.mod === 'vid' && !has(S, 'video')) return no('Requer Geração de mídia.'); if (P.mod === 'vis' && !has(S, 'visao')) return no('Requer Codificador de visão.'); if (P.mod === 'aud' && !has(S, 'audio')) return no('Requer Fala e som.');
   const ds = (o.data || []).map(id => S.datasets.find(d => d.id === id)).filter(d => d && !d.work && !d.human); if (!ds.length) return no('Selecione ao menos um conjunto de dados de pré-treino.');
-  const tok = sum(ds, d => d.tok), epochs = clamp(+o.epochs || 1, 1, 8), steps = flops(sp.a, tok, epochs), pool = trainPool(S, o.where || 'all');
+  if(P.media&&!ds.some(d=>(d.mix?.[P.mod]||0)>0))return no('Selecione dados da modalidade escolhida.');
+  const dat = trainingDataStats(ds), tok = dat.total, epochs = clamp(+o.epochs || 1, 1, 8), steps = flops(sp.a, tok, epochs), pool = trainPool(S, o.where || 'all');
   if (!pool.raw) return no('Nenhum servidor ou GPU alugada na função Treino.');
   const prec = o.prec || 'bf16', mem = trainMem(sp.p, prec, 'full', +o.batch || 512); if (mem > pool.vram * .92) return no(`Memória insuficiente: precisa de ~${Math.ceil(mem)} GB de VRAM entre as GPUs de treino; há ${pool.vram} GB. Reduza o modelo ou some GPUs.`);
   const val = clamp(+o.val || .05, .01, .2), t = {
     id: uid(S, 'tr'), sp, data: ds.map(d => d.id), tok, epochs, lr: clamp(+o.lr || 3, .1, 30), batch: +o.batch || 512, prec, val, where: o.where || 'all', ckEvery: clamp(+o.ck || 5, 1, 25), status: 'rodando', done: 0, total: steps, last: 0, ck: 0, loss: [], vloss: [], log: [], hours: 0, cost: 0, kwh: 0, fail: 0,
-    mix: mixOf(ds), q: sum(ds, d => d.q * d.tok) / tok, dup: sum(ds, d => d.dup * d.tok) / tok, div: sum(ds, d => d.div * d.tok) / tok, pii: sum(ds, d => d.pii * d.tok) / tok, contam: sum(ds, d => d.contam * d.tok) / tok, risk: Math.max(...ds.map(d => d.risk)), synth: sum(ds, d => (d.synth ? d.tok : 0)) / tok, diverged: 0,
+    mix: mixOf(ds), q: sum(ds, d => d.q * d.tok) / tok, uniqueTok:dat.unique, dup:dat.dup, div: sum(ds, d => d.div * d.tok) / tok, pii: sum(ds, d => d.pii * d.tok) / tok, contam: sum(ds, d => d.contam * d.tok) / tok, risk: Math.max(...ds.map(d => d.risk)), synth: sum(ds, d => (d.synth ? d.tok : 0)) / tok, diverged: 0,
   };
   S.trainings.unshift(t); S.trainings = S.trainings.slice(0, 12); emit('sfx', 'train'); note(S, 'info', `Treinamento de ${sp.n} iniciado: ${(steps / 1e21).toFixed(2)} ZFLOP necessários.`, 'laboratorio');
   return yes('Treinamento iniciado. Acompanhe a perda (loss) de treino e validação.', { t });
@@ -80,7 +117,7 @@ export function startTraining(S, o) {
 const mixOf = ds => { const m = {}, T = sum(ds, d => d.tok); for (const d of ds) for (const k in d.mix || {}) m[k] = (m[k] || 0) + d.mix[k] * d.tok / T; return m; };
 /** Curvas de perda. Overfitting aparece quando as épocas repetem dados demais ou a taxa de aprendizado é alta */
 function lossAt(t, f) {
-  const N = t.sp.a * 1e9 * (t.sp.arch === 'moe' ? 1.9 : 1), D = Math.max(1, t.tok * 1e9 * f * t.epochs), qd = .6 + t.q * .6 - t.dup * .5, lrBad = Math.abs(Math.log(t.lr / 3)) * .18;
+  const N = t.sp.a * 1e9 * (t.sp.arch === 'moe' ? 1.9 : 1), D = Math.max(1, (t.uniqueTok ?? t.tok) * 1e9 * f * t.epochs), qd = .6 + t.q * .6 - t.dup * .5, lrBad = Math.abs(Math.log(t.lr / 3)) * .18;
   const base = 1.69 + 406.4 / Math.pow(N, .34) + 410.7 / Math.pow(D * qd, .28) + lrBad * .4;
   const ep = f * t.epochs, over = Math.max(0, ep - 1.15) * (.09 + t.dup * .4) * (60 / (t.tok + 6)) * Math.min(3, t.sp.a / 7 + .4);
   return { tr: base - over * .7, va: base + over + (t.diverged ? .6 : 0) };
@@ -188,3 +225,4 @@ export function retire(S, mid) { const m = S.models.find(x => x.id === mid); if 
 export function dailyModels(S) {
   for (const m of S.models.filter(x => x.published)) { const gap = frontier(S) - avgScore(m.s); m.stale = clamp(gap / 30, 0, 1); if (m.access.includes('pesos')) { m.dl = (m.dl || 0) + Math.round(40 * Math.max(0, avgScore(m.s) - 30) * (1 - m.stale) * (S.stat.hype || 1)); } }
 }
+

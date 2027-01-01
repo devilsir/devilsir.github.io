@@ -95,3 +95,23 @@ assert.ok(collect.attrs.disabled!==undefined);collect.click();assert.equal(inv(L
 locked=false; panel=deliveries(GD);collect=buttonsOf(panel).find(b=>b.textContent==='Recolher todas');
 assert.equal(collect.attrs.disabled,undefined);collect.click();assert.equal(inv(L,'g12'),2);assert.equal(L.sites[0].mailbox.length,0);
 console.log('Coleta bloqueada durante a descarga e liberada após conclusão: OK.');
+
+const {liveReadout,refreshReadouts,meter}=await import('../src/ui/dom.js');
+let users=10;const readout=liveReadout(()=>meter('Usuários',String(users),users/100));const liveForm=document.createElement('div'), liveInput=document.createElement('input');
+liveForm.append(readout,liveInput);liveInput.focus();users=41;refreshReadouts(liveForm);assert.equal(document.activeElement,liveInput);assert.equal(liveForm.children[0],readout);assert.ok(readout.textContent.includes('41'));assert.equal(readout.querySelector('.bar').children[0].style.width,'41%');
+console.log('Indicadores atualizados sem remontar controle focado: OK.');
+
+const {produtos,mercado}=await import('../src/ui/panelsC.js');
+const {hardware,laboratorio}=await import('../src/ui/panelsB.js');
+const Market=await import('../src/sim/market.js');
+const sLive=newGame({seed:10,mode:'sandbox',cash:2000000,startDate:'2025-06-01'});
+const created=Market.createProduct(sLive,'chatbot','mkt:gpt35','Teste');assert.ok(created.ok);
+const product=created.product;product.state='ativo';product.users.free=10;
+const gl={S:sLive,form:{},world:{site:'s0'},rerender(){},go(){}};
+let rendered=produtos.render(gl,'Seus produtos');assert.ok(rendered.textContent.includes('Total de usuários dos produtos ativos'));assert.ok(rendered.textContent.includes('Limites simultâneos'));
+const select=rendered.querySelector('select');select.focus();product.users.free=45;product.sat=80;refreshReadouts(rendered);
+assert.equal(document.activeElement,select);assert.ok(rendered.textContent.includes('45 usuários'));assert.ok(rendered.textContent.includes('80%'));
+assert.ok(hardware.render(gl,'Comprar').textContent.includes('Modalidade de entrega'));
+assert.ok(laboratorio.render(gl,'Dados').textContent.includes('Categoria de dados'));
+assert.ok(mercado.render(gl,'Benchmarks').textContent.includes('Avaliação interna'));
+console.log('Painéis reais (DOM simulado): produtos, frete, dados e benchmarks renderizam; valores atualizam com foco preservado: OK.');

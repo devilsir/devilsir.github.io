@@ -1,5 +1,5 @@
 // Painéis: Empresa, Modelos (mercado, contratos, calculadora), Trabalho (agentes, fluxo), Pessoas (RH).
-import { h, g, num, short, usd, pct, tok, dateStr, params, bar, stat, tag, btn, edu, chart, hbars, RES, tt } from './dom.js';
+import { h, g, num, short, usd, pct, tok, dateStr, params, bar, meter, stat, liveReadout, tag, btn, edu, chart, hbars, RES, tt } from './dom.js';
 import { MODELS, MODEL, VENDORS, LIC, PLANS, API_TIERS, DOM, DK } from '../data/models.js';
 import { AGENT_ROLES, ROLES, DEPTS, SK, TRAITS, STAGES } from '../data/people.js';
 import { GOALS } from '../data/market.js';
@@ -149,7 +149,7 @@ function flow(G) {
     h('div.card', h('h4', 'Configuração padrão para novas tarefas'),
       h('div.grid2', h('label.f', 'Limite de rodadas de correção', inp(G, 'fl.r', F.rounds, { min: 0, max: 12, on: () => F.rounds = G.form['fl.r'] })), h('label.f', 'Orçamento de tokens por tarefa (US$)', inp(G, 'fl.b', F.budget, { min: 1, on: () => F.budget = G.form['fl.b'] })), h('label.f', 'Prazo interno (dias)', inp(G, 'fl.t', F.timeout, { min: 3, on: () => F.timeout = G.form['fl.t'] })), h('label.ck', h('input', { type: 'checkbox', checked: F.approve, onchange: e => F.approve = e.target.checked }), 'Exigir minha aprovação antes da entrega')),
       h('h3', 'Quem executa cada etapa'), h('div.grid2', W.ST.map(s => h('label.f', STAGES[s], sel(G, 'fw.' + s, F.who[s], who, { on: () => F.who[s] = G.form['fw.' + s] }))))),
-    h('h3', 'Desempenho do fluxo'), h('div.grid3', stat('Retrabalhos', S.stat.rework || 0), stat('Custo de tokens dos agentes', usd(S.stat.agentsCost)), stat('Supervisão', pct(W.supervision(S)))));
+    h('h3', 'Desempenho do fluxo'), h('div.grid3', stat('Retrabalhos', S.stat.rework || 0), stat('Custo de tokens dos agentes', usd(S.stat.agentsCost)), meter('Supervisão', pct(W.supervision(S)), W.supervision(S))));
 }
 
 // ================================================================ PESSOAS
@@ -161,7 +161,7 @@ export const pessoas = {
       S.pool.map(p => personCard(G, p, true)));
     if (tab === 'Departamentos') return h('div', Object.entries(DEPTS).map(([k, d]) => { const ps = S.staff.filter(p => p.dept === k); return h('div.card', h('h4', d.n, h('span.r', `${ps.length} · força ${num(W.deptPower(S, k), 1)}`)), h('p', d.d), h('div.muted', ps.map(p => p.n).join(', ') || 'ninguém')); }));
     return h('div', S.strike ? h('div.card.bad', h('h4', 'Greve em andamento'), h('p', 'A equipe parou. Satisfação média baixa: salários, carga ou ambiente.'), h('div.row', btn('Acordo: +8% e jornada revista', () => { RES(W.settleStrike(S, 'acordo')); G.rerender(); }, { cls: 'pri sm' }), btn('Folga coletiva de 6 dias', () => { RES(W.settleStrike(S, 'folga')); G.rerender(); }, { cls: 'sm' }))) : null,
-      h('div.grid3', stat('Pessoas', S.staff.length), stat('Folha mensal', usd(sum(S.staff, p => p.sal))), stat('Mesas', `${W.desks(S)} para ${S.staff.length}`, W.desks(S) < S.staff.length ? 'faltam mesas!' : ''), stat('Vagas de IA', `${S.agents.length}/${W.agentCap(S)}`, '2 agentes por estação, sem ocupar o assento humano')),
+      h('div.grid3', stat('Pessoas', S.staff.length), stat('Folha mensal', usd(sum(S.staff, p => p.sal))), meter('Mesas ocupadas', `${S.staff.length}/${W.desks(S)}`, W.desks(S) ? S.staff.length / W.desks(S) : 1, W.desks(S) < S.staff.length ? 'faltam mesas!' : '', true), meter('Vagas de IA', `${S.agents.length}/${W.agentCap(S)}`, W.agentCap(S) ? S.agents.length / W.agentCap(S) : 1, '2 agentes por estação', true)),
       S.staff.map(p => personCard(G, p, false)));
   },
 };
@@ -171,7 +171,7 @@ export function personCard(G, p, hire) {
   const situ = [p.kind === 'temp' ? tag('temporário', 'w') : p.kind !== 'fixo' ? tag('terceirizado', 'w') : null, p.course ? tag('em formação', 'i') : null, p.off ? tag('de folga', 'w') : null].filter(Boolean);
   return h('div.card', h('div.pessoa', h('span.av', { style: { background: R.c } }, p.n.split(' ').map(x => x[0]).slice(0, 2).join('')), h('b', p.n), h('span.sal', p.role === 'fundador' ? 'sócio(a)' : usd(p.sal) + '/mês'), h('span.muted', `${R.n}${p.lvl > 1 ? ` · nível ${p.lvl}` : ''}`), h('span')),
     situ.length ? h('div.row', { style: { marginTop: '8px' } }, situ) : null,
-    hire ? h('p.muted', `${p.exp} anos de experiência · ${p.edu} · ${top.map(([k, v]) => `${SK[k]} ${Math.round(v)}`).join(', ')}`) : h('div.medidas', 'Energia', bar(p.energy / 100, p.energy < 30 ? 'b' : 'g'), 'Satisfação', bar(p.mood / 100, p.mood < 35 ? 'b' : p.mood > 65 ? 'g' : '')),
+    hire ? h('p.muted', `${p.exp} anos de experiência · ${p.edu} · ${top.map(([k, v]) => `${SK[k]} ${Math.round(v)}`).join(', ')}`) : h('div.grid2.need-grid', liveReadout(()=>meter('Energia', pct(p.energy / 100), p.energy / 100)), liveReadout(()=>meter('Satisfação', pct(p.mood / 100), p.mood / 100))),
     hire ? h('div.row', btn('Contratar', () => { RES(W.hire(S, p.id)); G.rerender(); }, { cls: 'pri sm', title: 'Taxa única de contratação' }), h('span.muted', `taxa de ${usd(p.sal * .25)} · ${T.n}: ${T.d}`))
       : h('details.mais', h('summary', 'Detalhes e ações'), h('div.corpo', h('p.muted', { style: { marginTop: 0 } }, `${p.exp} anos de experiência · ${p.edu} · ${T.n}: ${T.d}`), h('div.row', top.map(([k, v]) => tag(`${SK[k]} ${Math.round(v)}`))),
         h('label.f', 'Departamento', dep), p.role === 'fundador' ? faz('Tirar folga (10 dias)', () => W.vacation(S, p)) : [h('label.f', 'Formação', h('div.row', sel(G, 'crs.' + p.id, 'ml', Object.entries(SK).map(([k, n]) => [k, n]), { label: 'Curso', on: () => {} }), faz('Matricular (US$ 700)', () => W.train(S, p, field(G, 'crs.' + p.id, 'ml'))))),

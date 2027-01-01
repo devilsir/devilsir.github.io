@@ -10,6 +10,9 @@ export const PRODUCTS = {
   visao:    { n: 'Visão e documentos', dom: { vis: 5, rob: 2 }, size: 120e3, tok: .09, ratio: 9, ref: 26, tol: 15, units: 75, mod: 'vis', priv: 1, d: 'Leitura de imagens e formulários para empresas.' },
   voz:      { n: 'Assistente de voz', dom: { aud: 4, ling: 2, rob: 1 }, size: 240e3, tok: .22, ratio: 2, ref: 15, tol: 1.6, units: 85, mod: 'aud', trend: 'voz', d: 'Latência alta estraga a conversa.' },
   midia:    { n: 'Estúdio de mídia gerada', dom: { vid: 4, vis: 2, aud: 1 }, size: 210e3, tok: 1.1, ratio: .4, ref: 27, tol: 60, units: 110, mod: 'vid', trend: 'midia', art: 1, d: 'Alto valor, alto consumo e questões autorais.' },
+  imagem: { n:'Gerador de imagens', dom:{vis:5,ling:1},size:180e3,tok:.28,ratio:.5,ref:14,tol:20,units:75,mod:'vis',mediaPurpose:['imagem','midia'],need:'video',trend:'midia',art:1,d:'Gera imagens; requer modelo próprio treinado para geração.' },
+  video: { n:'Gerador de vídeos',dom:{vid:5,vis:2},size:130e3,tok:1.6,ratio:.5,ref:35,tol:80,units:110,mod:'vid',mediaPurpose:['video','midia'],need:'video',trend:'midia',art:1,d:'Gera vídeo; demanda mais computação por sequência.' },
+  sinteseVoz: { n:'Síntese de voz',dom:{aud:5,ling:1},size:140e3,tok:.18,ratio:.4,ref:16,tol:5,units:70,mod:'aud',mediaPurpose:['sinteseVoz'],need:'audio',trend:'voz',d:'Texto em fala, com um modelo de voz treinado.' },
   agentes:  { n: 'Automação com agentes', dom: { cod: 2, ling: 2, rob: 3, seg: 1 }, size: 110e3, tok: 1.9, ratio: 7, ref: 60, tol: 40, units: 100, need: 'ferramentas', trend: 'agentes', priv: 1, job: 1, d: 'Empresas pagam bem, mas cobram confiabilidade.' },
   api:      { n: 'API de modelos', kind: 'api', dom: { ling: 2, cod: 2, rob: 1 }, units: 60, need: 'api_publica', own: 1, d: 'Cobra por milhão de tokens. Exige modelo hospedado por você.' },
   gpu:      { n: 'Aluguel de capacidade', kind: 'gpu', dom: {}, units: 30, d: 'Vende GPU-horas ociosas dos seus servidores.' },
@@ -77,3 +80,4 @@ export const CHALLENGES = [
   { id: 'dialogo', n: 'Boa vizinhança', d: 'Na Índia, com a comunidade insatisfeita desde o início, leve todos os grupos locais a 55 de aprovação. 365 dias.', days: 365, start: '2025-02-01', cash: 2.5e6, region: 'in', tense: 1, test: S => Object.values(S.society.in.groups).every(g => g.v >= 55) },
   { id: 'energia', n: 'Choque de energia', d: 'Comece em fevereiro de 2026, na Irlanda, e termine 300 dias com caixa acima do inicial.', days: 300, start: '2026-02-10', cash: 900000, region: 'eu', endOnly: 1, test: S => S.cash > 900000 },
 ];
+

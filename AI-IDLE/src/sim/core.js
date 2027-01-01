@@ -36,7 +36,7 @@ export function note(S, kind, text, link, details = {}) { // kind: bom | ruim | 
 // ---------- contabilidade
 export const CATS = {
   encomendas: ['Encomendas', 1], assinaturas: ['Assinaturas', 1], api: ['API vendida', 1], contratos: ['Contratos corporativos', 1], capacidade: ['Aluguel de GPUs', 1], licencas: ['Licenciamento', 1], calor: ['Venda de calor', 1], revenda: ['Revenda de equipamentos', 1, 'cap'],
-  salarios: ['Salários', 0], predios: ['Aluguel de imóveis', 0], energia: ['Energia', 0], agua: ['Água', 0], nuvem: ['GPUs em nuvem', 0], apis: ['APIs contratadas', 0], planos: ['Planos de aplicativo', 0], dados: ['Dados', 0], pesquisa: ['Pesquisa', 0], marketing: ['Marketing', 0], manutencao: ['Manutenção', 0], rh: ['Seleção e formação', 0], social: ['Programas sociais', 0], multas: ['Multas e indenizações', 0], juros: ['Juros', 0], impostos: ['Impostos', 0], logistica: ['Frete e importação', 0],
+  salarios: ['Salários', 0], predios: ['Aluguel de imóveis', 0], energia: ['Energia', 0], agua: ['Água', 0], nuvem: ['GPUs em nuvem', 0], apis: ['APIs contratadas', 0], planos: ['Planos de aplicativo', 0], dados: ['Dados', 0], pesquisa: ['Pesquisa', 0], marketing: ['Marketing', 0], suporte: ['Operação de suporte', 0], manutencao: ['Manutenção', 0], rh: ['Seleção e formação', 0], social: ['Programas sociais', 0], multas: ['Multas e indenizações', 0], juros: ['Juros', 0], impostos: ['Impostos', 0], logistica: ['Frete e importação', 0],
   sandbox: ['Ajustes de caixa (sandbox)', 1, 'fin'],
   hardware: ['Compra de hardware', 0, 'cap'], obras: ['Obras e módulos', 0, 'cap'], emprestimo: ['Empréstimos (entrada/amortização)', 1, 'fin'], investidores: ['Aportes de investidores', 1, 'fin'],
 };

@@ -33,7 +33,25 @@ export function initTips() {
 export const tt = (text) => ({ 'data-t': text });
 
 export const bar = (v, cls = '') => h('div.bar' + (cls ? '.' + cls : ''), h('i', { style: { width: Math.max(0, Math.min(100, v * 100)) + '%' } }));
+export function meter(label, value, ratio, extra, highBad = false) {
+  const finite = Number.isFinite(ratio), r = finite ? Math.max(0, Math.min(1, ratio)) : 0;
+  const color = !finite ? '' : highBad ? (ratio >= 1 ? 'b' : ratio >= .8 ? 'w' : 'g') : (r < .35 ? 'b' : r < .65 ? 'w' : 'g');
+  return h('div.stat.meter', h('small', label), h('b', value), h('div.bar.meter-track' + (color ? '.' + color : ''), { role: 'meter', 'aria-label': typeof label === 'string' ? label : label.textContent, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': finite ? Math.round(r * 100) : null, 'aria-valuetext': String(value) }, h('i', { style: { width: (r * 100) + '%' } })), extra ? h('div.muted', extra) : null);
+}
 export const stat = (label, value, extra) => h('div.stat', h('small', label), h('b', value), extra ? h('div.muted', extra) : null);
+export function liveReadout(make) {
+  const el = h('div.live-readout', {'data-live-readout': ''});
+  el._refreshReadout = () => {
+    const next = make(), before = el.firstChild || el.children[0];
+    if (!before || before.textContent !== next.textContent || before.querySelector('.bar')?.getAttribute?.('aria-valuenow') !== next.querySelector('.bar')?.getAttribute?.('aria-valuenow')) fill(el,next);
+  };
+  el._refreshReadout(); return el;
+}
+export function refreshReadouts(root) {
+  if (!root) return;
+  for (const el of root.querySelectorAll('[data-live-readout]')) el._refreshReadout?.();
+}
+
 export const tag = (txt, c = '') => h('span.tag' + (c ? '.' + c : ''), txt);
 export const btn = (txt, on, o = {}) => h('button.btn' + (o.cls ? '.' + o.cls.split(' ').join('.') : ''), { onclick: on, disabled: o.disabled, title: o.title, type: 'button', 'aria-label': o.label }, txt);
 /** Explicação recolhida: um toque abre */

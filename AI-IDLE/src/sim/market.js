@@ -7,10 +7,36 @@ import { getModel, hosting, units, usable, gpuLot, cloudPrice } from './compute.
 import { useApi, deptPower, makeTask } from './work.js';
 import { layout } from './infra.js';
 
+export const QUOTA_WINDOWS = Object.freeze({ h5:5,dia:24,semana:168,mes:730 });
+export const quotaHours = p => QUOTA_WINDOWS[p.period] || 730;
+export function quotaEntries(p) {
+  const entries=[{key:'principal',hours:quotaHours(p),cap:Math.max(0,p.quota||0)}];
+  if(p.limit5>0)entries.push({key:'h5',hours:5,cap:p.limit5});
+  if(p.limitWeek>0)entries.push({key:'semana',hours:168,cap:p.limitWeek});
+  return entries;
+}
+export function planQuotaStatus(S,p) {
+  return quotaEntries(p).map(x=>{const w=p.usage?.[x.key],id=Math.floor(S.hour/x.hours);return {...x,used:w?.id===id&&w.hours===x.hours?w.used:0,reset:x.hours-S.hour%x.hours};});
+}
+export function admitPlan(S,p,perUserDemand) {
+  if(!p.on)return 0;
+  const states=planQuotaStatus(S,p), admitted=Math.max(0,Math.min(perUserDemand,...states.map(x=>Math.max(0,x.cap-x.used))));
+  p.usage||={};
+  for(const x of states)p.usage[x.key]={id:Math.floor(S.hour/x.hours),hours:x.hours,used:x.used+admitted};
+  return admitted;
+}
+export function setPlanPolicy(S,id,k,change) {
+  const p=S.products.find(v=>v.id===id)?.plans?.[k];if(!p)return no('Plano inválido.');
+  if(change.period!==undefined&&!Object.hasOwn(QUOTA_WINDOWS,change.period))return no('Janela inválida.');
+  for(const key of ['price','quota','limit5','limitWeek'])if(change[key]!==undefined&&(!Number.isFinite(change[key])||change[key]<0))return no('Valor inválido.');
+  if(k==='free'&&change.price!==undefined&&change.price!==0)return no('O plano gratuito não tem mensalidade.');
+  Object.assign(p,change);return yes('Política de uso atualizada.');
+}
 export const defaultPlans = P => ({ free: { on: true, price: 0, quota: Math.round(P.tok * .25 * 1000) / 1000 }, basic: { on: true, price: Math.round(P.ref * .6), quota: P.tok }, pro: { on: true, price: Math.round(P.ref * 2.2), quota: +(P.tok * 4).toFixed(3) } });
+export const acceptsProductModel=(P,m)=>!!m&&(!P.mod||m.s[P.mod]>0)&&(!P.mediaPurpose||m.own&&P.mediaPurpose.includes(m.m.sp?.purpose));
 export function createProduct(S, kind, ref, name) {
   const P = PRODUCTS[kind]; if (!P) return no('Produto inválido.'); if (P.need && !has(S, P.need)) return no('Requer pesquisa antes.');
-  if (P.kind !== 'gpu') { const m = getModel(S, ref); if (!m) return no('Escolha um modelo.'); if (!m.own && !LIC[m.lic].com) return no('A licença deste modelo proíbe uso comercial.'); if (P.own && !m.own && !m.p) return no('Sua API só pode servir modelos hospedados por você.'); if (P.mod && !(m.s[P.mod] > 0)) return no('Este modelo não tem a modalidade exigida.'); }
+  if (P.kind !== 'gpu') { const m = getModel(S, ref); if (!m) return no('Escolha um modelo.'); if (!m.own && !LIC[m.lic].com) return no('A licença deste modelo proíbe uso comercial.'); if (P.own && !m.own && !m.p) return no('Sua API só pode servir modelos hospedados por você.'); if (!acceptsProductModel(P,m)) return no('Este modelo não tem a modalidade ou finalidade exigida.'); }
   const p = { id: uid(S, 'pr'), kind, n: (name || P.n).slice(0, 26), ref, state: 'obra', users: { free: 0, basic: 0, pro: 0 }, ent: 0, plans: defaultPlans(P), apiPrice: { in: 1, out: 4 }, gpuPrice: 2.5, support: 1, rag: false, queue: 0, lat: 0, served: 1, sat: 70, churn: 0, mk: 0, hist: [], rev: 0, cost: 0, launched: 0, viral: 0, inc: 0 };
   S.products.push(p); S.tasks.push(makeTask(S, { kind: 'product', t: `Construir ${p.n}`, k: kind === 'tutor' ? 'edu' : 'sof', dom: Object.keys(P.dom)[0] || 'cod', dif: 30 + P.units * .25, u: [Math.ceil(P.units * .1), Math.ceil(P.units * .6), Math.ceil(P.units * .2), Math.ceil(P.units * .1)], ref: p.id }));
   return yes(`Projeto iniciado: ${p.n}. A equipe precisa construí-lo.`, { product: p });
@@ -20,9 +46,13 @@ export function onTaskDone({ S, t }) {
   p.state = 'ativo'; p.launched = S.hour; p.qual = t.bugs ? .85 : 1; p.users.free = Math.round(150 + S.rep.trust * 8 + S.stat.users * .03);
   note(S, 'bom', `${p.n} foi lançado${t.bugs ? ' com defeitos conhecidos' : ''}!`, 'produtos'); emit('launch', p); emit('sfx', 'launch');
 }
-export function setProduct(S, id, o) { const p = S.products.find(x => x.id === id); if (!p) return no('Produto inexistente.'); if (o.ref !== undefined && o.ref) { const m = getModel(S, o.ref); if (!m) return no('Modelo inválido.'); const P = PRODUCTS[p.kind]; if (P.mod && !(m.s[P.mod] > 0)) return no('Modelo sem a modalidade exigida.'); } if (o.rag && !has(S, 'rag')) return no('Pesquise RAG.'); Object.assign(p, o); return yes('Produto atualizado.'); }
+export function setProduct(S, id, o) { const p = S.products.find(x => x.id === id); if (!p) return no('Produto inexistente.'); if (o.ref !== undefined && o.ref) { const m = getModel(S, o.ref); if (!m) return no('Modelo inválido.'); const P = PRODUCTS[p.kind]; if (!acceptsProductModel(P,m)) return no('Modelo sem a modalidade ou finalidade exigida.'); } if (o.support !== undefined && !Object.hasOwn(SUPPORT_LEVELS, o.support)) return no('Nível de suporte inválido.'); if (o.rag && !has(S, 'rag')) return no('Pesquise RAG.'); Object.assign(p, o); return yes('Produto atualizado.'); }
 export function closeProduct(S, id) { const p = S.products.find(x => x.id === id); if (!p) return no('Produto inexistente.'); const u = totalUsers(p); S.products = S.products.filter(x => x !== p); if (u > 500) { S.rep.trust = clamp(S.rep.trust - 2, 0, 100); } return yes('Produto descontinuado.'); }
 export const totalUsers = p => p.users.free + p.users.basic + p.users.pro;
+export const currentUsers = S => sum(S.products.filter(p=>p.state==='ativo'),p=>['gpu','api'].includes(PRODUCTS[p.kind]?.kind)?p.ent:totalUsers(p));
+export const SUPPORT_LEVELS = Object.freeze({ '0.5': { name: 'mínimo', cost: .02 }, '1': { name: 'padrão', cost: .06 }, '1.5': { name: 'premium', cost: .18 } });
+export const supportMonthlyCost = (p, level = p.support) => totalUsers(p) * (SUPPORT_LEVELS[level] || SUPPORT_LEVELS[1]).cost;
+
 
 /** Qualidade percebida (0-100) de um modelo numa tarefa de produto */
 export function fitScore(S, P, m, p) { let w = 0, s = 0; for (const k in P.dom) { w += P.dom[k]; s += (m.s[k] || 0) * P.dom[k]; } let q = w ? s / w : 50; if (p?.rag && P.rag) q += 6; if (p?.rag && !P.rag) q += 2; if (m.m?.stale) q -= m.m.stale * 6; return q * (p?.qual ?? 1); }
@@ -32,8 +62,9 @@ export function tickProducts(S) {
   const H = hosting(S); for (const k in H) H[k].used = H[k].used || 0;
   for (const p of S.products) {
     if (p.state !== 'ativo') continue; const P = PRODUCTS[p.kind]; if (P.kind === 'gpu' || P.kind === 'api') continue;
-    const m = getModel(S, p.ref); const u = p.users.free * p.plans.free.quota + p.users.basic * p.plans.basic.quota + p.users.pro * p.plans.pro.quota * .55 + p.ent * P.tok * 30;
-    const h = S.hour % 24, wave = .55 + .9 * Math.max(0, Math.sin((h - 7) / 16 * Math.PI)), out = u / 730 * wave * (1 + p.viral * 2.5), inn = out * P.ratio * (m?.m?.reason ? 1.6 : 1), want = out + p.queue;
+    const m = getModel(S, p.ref);
+    const h = S.hour % 24, wave = (.55 + .9 * Math.max(0, Math.sin((h - 7) / 16 * Math.PI))) * (1 + p.viral * 2.5);
+    const out = ['free','basic','pro'].reduce((v,k)=>{const plan=p.plans[k],want=plan.quota/quotaHours(plan)*wave*(k==='pro'?.55:1);return v+p.users[k]*admitPlan(S,plan,want);},0)+p.ent*P.tok*30/730*wave, inn = out * P.ratio * (m?.m?.reason ? 1.6 : 1), want = out + p.queue;
     let f = 0, cost = 0;
     if (m && !m.own && m.m.pin) { const b = S.apis[m.m.v]?.all || 0; f = useApi(S, m.m.id, inn * want / Math.max(out, 1e-9), want); cost = (S.apis[m.m.v]?.all || 0) - b; }
     else if (m) { const c = H[p.ref]; if (c?.cap) { const need = want + inn / 8 * (has(S, 'cache') ? .7 : 1) * want / Math.max(out, 1e-9); f = clamp((c.cap - c.used) / need, 0, 1); c.used += need * f; S.stat.tokOut += want * f; S.stat.tokIn += inn * f; } }
@@ -59,13 +90,13 @@ export function dailyProducts(S) {
     const U = p.users, nf = U.free * conv, nb = U.basic * up; U.free = Math.max(0, U.free + add * (p.plans.free.on ? .8 : 0) - nf - U.free * churn * 1.3); U.basic = Math.max(0, U.basic + nf * (p.plans.basic.on ? 1 : 0) + add * (p.plans.free.on ? .15 : .7) - nb - U.basic * churn); U.pro = Math.max(0, U.pro + nb * (p.plans.pro.on ? 1 : 0) + add * .05 - U.pro * churn * .8);
     if (!p.plans.free.on) U.free *= .7; if (!p.plans.basic.on) { U.pro += U.basic * .2; U.basic *= .6; } if (!p.plans.pro.on) { U.basic += U.pro * .5; U.pro *= .5; }
     for (const k in U) U[k] = Math.round(U[k]);
-    const rev = (U.basic * p.plans.basic.price + U.pro * p.plans.pro.price) / 30; post(S, 'assinaturas', rev); p.rev += rev;
+    const rev = (U.basic * p.plans.basic.price + U.pro * p.plans.pro.price) / 30; post(S, 'assinaturas', rev); p.rev += rev; post(S, 'suporte', -supportMonthlyCost(p) / 30);
     if (p.viral) p.viral = Math.max(0, p.viral - .06);
     if (p._h > 10 && totalUsers(p) > 500) { note(S, 'alerta', `${p.n}: fila longa, ${Math.round((1 - p.served) * 100)}% dos pedidos sem resposta.`, 'produtos'); S.rep.trust = clamp(S.rep.trust - .3, 0, 100); } p._h = 0;
     if (p.inc) p.inc--; if (m && rnd(S) < incidentRisk(S, P, m, p)) incident(S, p, P, m);
     p.hist.push([day(S), totalUsers(p), Math.round(rev), Math.round(p.sat)]); if (p.hist.length > 365) p.hist.shift(); users += totalUsers(p);
   }
-  S.stat.users = users; for (const p of S.products) p.cost = 0;
+  S.stat.users = currentUsers(S); for (const p of S.products) p.cost = 0;
 }
 function incidentRisk(S, P, m, p) { const u = totalUsers(p); if (u < 300) return 0; const seg = m.s.seg || 50, fac = m.s.fac || 50, aud = deptPower(S, 'qualidade', 'seg'); return clamp(((60 - seg) / 900 + (55 - fac) / 1400 + (P.priv ? .002 : 0) + (m.own && m.m.evalOk !== m.m.ver ? .004 : 0)) * Math.log10(u) / 3 * S.diff.risk * (1 - Math.min(.6, aud * .1)) * (has(S, 'redteam') ? .7 : 1), 0, .05); }
 function incident(S, p, P, m) {
@@ -125,3 +156,4 @@ export function dailyRivals(S) {
     r.mom += (1 - r.mom) * .03; }
 }
 export const rivalTable = S => RIVALS.map(R => { const r = S.rivals.find(x => x.id === R.id); return { ...R, ver: r.ver, trust: r.trust, qual: frontier(S) * R.q * (.94 + r.ver * .02) }; });
+

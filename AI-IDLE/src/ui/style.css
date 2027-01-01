@@ -103,7 +103,7 @@ input[type=range], input[type=checkbox], input[type=radio] { accent-color: var(-
 label.f { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--dim); margin: 6px 0; } label.ck { display: flex; align-items: center; gap: 9px; cursor: pointer; margin: 7px 0; }
 .bar { height: 4px; border-radius: 5px; background: var(--card2); overflow: hidden; min-width: 40px; } .row > .bar { flex: 1; }
 .bar i { display: block; height: 100%; background: var(--acc); border-radius: inherit; transition: width .6s var(--sai); }
-.bar.g i { background: var(--good); } .bar.b i { background: var(--bad); } .bar.w i { background: var(--warn); }
+.live-readout { min-width: 0; } .plan-policy { min-width:0; padding:9px; border:1px solid var(--line); border-radius:8px; } .plan-policy input,.plan-policy select { max-width:100%; } @media(max-width:680px){.grid3.plan-grid{grid-template-columns:1fr;}} .need-grid { gap: 12px; margin: 10px 0; } .meter { padding: 8px 0; } .meter .meter-track { height: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card2); } .meter b { white-space: normal; overflow-wrap: anywhere; } .meter .muted { margin-top: 5px; } .bar.g i { background: var(--good); } .bar.b i { background: var(--bad); } .bar.w i { background: var(--warn); }
 table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
 table.t th { text-align: left; color: var(--faint); font-weight: 500; padding: 7px 8px; font-size: 12.500px; } table.t td { padding: 9px 8px; border-top: 1px solid var(--line); vertical-align: middle; }
 table.t th:first-child, table.t td:first-child { padding-left: 0; } table.t th:last-child, table.t td:last-child { padding-right: 0; }

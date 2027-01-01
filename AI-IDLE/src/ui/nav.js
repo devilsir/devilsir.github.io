@@ -13,7 +13,7 @@ export const HUBS = [
     ['trabalho', 'Tarefas', 'Tarefas', S => [n(S.offers.length, 'proposta nova', 'propostas novas'), n(S.tasks.length, 'em andamento', 'em andamento')].filter(Boolean).join(', ') || 'nenhuma agora'],
     ['trabalho', 'Agentes', 'Agentes de IA', S => n(S.agents.length, 'agente', 'agentes', 'nenhum ainda')],
     ['produtos', 'Seus produtos', 'Produtos', S => S.products.length ? `${S.products.length} no total, ${short(S.stat.users)} usuários` : 'nenhum ainda', ['Novo produto', 'produtos', 'Novo produto']],
-  ], mais: [['mercado', 'Contratos corporativos', 'Contratos com empresas', S => n(S.dealOffers.length, 'proposta', 'propostas', '')], ['mercado', 'Concorrentes', 'Concorrentes'], ['mercado', 'Tendências', 'Tendências'], ['trabalho', 'Fluxo', 'Etapas do trabalho'], ['produtos', 'Novo produto', 'Novo produto']] },
+  ], mais: [['mercado', 'Contratos corporativos', 'Contratos com empresas', S => n(S.dealOffers.length, 'proposta', 'propostas', '')], ['mercado', 'Concorrentes', 'Concorrentes'], ['mercado','Benchmarks','Benchmarks'], ['mercado', 'Tendências', 'Tendências'], ['trabalho', 'Fluxo', 'Etapas do trabalho'], ['produtos', 'Novo produto', 'Novo produto']] },
   { id: 'ia', n: 'IA', p: [
     ['modelos', 'Mercado', 'Modelos à venda', () => 'comparar e contratar'],
     ['modelos', 'Planos', 'Assinaturas', S => n(S.subs.length, 'ativa', 'ativas', 'nenhuma ainda')],

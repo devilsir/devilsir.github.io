@@ -70,3 +70,14 @@ Para expandir o conteúdo, basta acrescentar linhas em `src/data/*.js`: modelos,
 
 Veja [docs/FORMULAS.md](docs/FORMULAS.md) e [docs/FONTES.md](docs/FONTES.md).
 
+
+### Indicadores, logística e dados de treino
+
+- `src/ui/dom.js`: medidores acessíveis e leituras atualizadas sem substituir entradas focadas. `src/ui/panelsA.js`, `panelsB.js`, `panelsC.js` mostram necessidades, uso e satisfação.
+- `src/sim/deliveries.js`: tarifas e risco por transporte; imprevistos atrasam encomendas e preservam a carga/reposição. `src/sim/infra.js` calcula frete, prazo e orçamento completo antes de comprar kits.
+- `src/sim/market.js`: total atual de usuários e custo operacional de suporte por nível.
+- `src/sim/lab.js`: catálogo de dados com categorias, fornecedores fictícios, datas de liberação e estimativa de tokens únicos, descontando duplicação e sobreposição. O custo computacional considera os tokens brutos.
+
+- `src/sim/market.js`: franquias de consumo por plano, janelas de 5 h, 24 h, 7 dias ou 730 h, limites extras simultâneos; médias por usuário.
+- `src/sim/benchmarks.js`: relatórios comparativos simulados a cada 28 dias e em lançamentos, avaliação interna opcional incluindo modelos privados.
+- `src/data/market.js` e `src/sim/lab.js`: finalidades e produtos distintos para síntese de voz, geração de imagem e vídeo; modelos próprios compatíveis.

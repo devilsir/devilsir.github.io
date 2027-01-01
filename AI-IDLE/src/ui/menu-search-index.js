@@ -8,6 +8,7 @@ const meta = {
   'produtos:Seus produtos':['Gerencie preço, usuários, capacidade e planos de produtos existentes.','produto aplicativo cliente usuário preço assinatura receita consumo fila latência plano editar comercializar vender','alterar preço|mudar preço produto|gerenciar produtos|usuários'],
   'produtos:Novo produto':['Crie um produto e escolha o modelo de IA.','criar aplicativo lançar produto novo serviço desenvolver vender comercializar chatbot api','criar produto|novo produto|lançar produto|criar aplicativo'],
   'mercado:Contratos corporativos':['Veja propostas e contratos de clientes empresariais.','contrato empresa corporação cliente corporativo sla proposta negócio vender serviço','contrato corporativo|contratos empresa'],
+  'mercado:Benchmarks':['Compare avaliações simuladas, suas IAs e as concorrentes.','benchmark benchmarks avaliação ranking capacidade classificação velocidade custo modelo teste','benchmark|ranking de modelos|avaliar modelos|testar modelos'],
   'mercado:Concorrentes':['Compare empresas e modelos rivais.','rival concorrente mercado competição ranking empresa','concorrentes'],
   'mercado:Tendências':['Veja demanda e modas do mercado.','mercado tendência moda demanda interesse clientes hype','tendências do mercado'],
   'trabalho:Fluxo':['Defina responsáveis, etapas, rodadas, orçamento e supervisão.','workflow fluxo trabalho rodadas revisao testar teste planejar desenvolver implementar aprovação automatizar auto orçamento prazo','fluxo de trabalho|rodadas|limite de rodadas|aprovação humana|automatizar tarefas'],

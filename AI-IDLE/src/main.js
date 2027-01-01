@@ -1,5 +1,5 @@
 // Ponto de entrada: menu, HUD, navegação, relógio de simulação (separado do FPS), saves e entrada.
-import { h, fill, num, short, usd, pct, dateStr, tag, btn, toast, RES, initTips, bar, stat } from './ui/dom.js';
+import { h, fill, num, short, usd, pct, dateStr, tag, btn, toast, RES, initTips, bar, meter, stat, refreshReadouts, liveReadout } from './ui/dom.js';
 import { icone, logo } from './ui/icones.js';
 import { niveisVisiveis, nomeNivel } from './sim/niveis.js';
 import { createWorld } from './render/world.js';
@@ -8,6 +8,7 @@ import { step, offline, updateMissions } from './sim/game.js';
 import { on, now, note, sandboxUnlimited, MAX_SANDBOX_CASH } from './sim/core.js';
 import { save, load, meta } from './sim/save.js';
 import * as I from './sim/infra.js';
+import * as Mk from './sim/market.js';
 import { readyCount } from './sim/deliveries.js';
 import { dayLight, weatherAt, formatLocalHour } from './sim/daylight.js';
 import { addNotification } from './sim/notifications.js';
@@ -74,8 +75,8 @@ function buildHUD() {
 }
 function indicador(k, txt, cls = '') { const b = kp[k]; if (b.textContent === txt && b.dataset.c === cls) return; const era = b.textContent; b.textContent = txt; b.dataset.c = cls; b.className = (k === 'mes' ? 'mes ' : '') + cls; if (era !== '—' && k !== 'caixa') { void b.offsetWidth; b.classList.add('pulso'); } }
 function refreshHUD() {
-  if (!S || !top) return; updateMissions(S); notificationsUI?.update(); const M = S.months[S.months.length - 1], prof = M ? M.rev - M.exp : 0;
-  indicador('caixa', usd(S.cash) + (sandboxUnlimited(S) ? ' ∞' : ''), S.cash < 0 ? 'dn' : ''); indicador('mes', M ? (prof > 0 ? '+' : '') + usd(prof) + '/mês' : '', prof > 0 ? 'up' : prof < 0 ? 'dn' : ''); indicador('usuarios', short(S.stat.users));
+  if (!S || !top) return; updateMissions(S); notificationsUI?.update(); if (G.panel) refreshReadouts(panelEl); if (!inspEl.hidden) refreshReadouts(inspEl); const M = S.months[S.months.length - 1], prof = M ? M.rev - M.exp : 0;
+  indicador('caixa', usd(S.cash) + (sandboxUnlimited(S) ? ' ∞' : ''), S.cash < 0 ? 'dn' : ''); indicador('mes', M ? (prof > 0 ? '+' : '') + usd(prof) + '/mês' : '', prof > 0 ? 'up' : prof < 0 ? 'dn' : ''); indicador('usuarios', short(Mk.currentUsers(S)));
   seMudou('data', [now(S)], () => fill(top.querySelector('.date'), dateStr(now(S)), h('small', String(S.hour % 24).padStart(2, '0') + 'h')));
   seMudou('vel', [speed, lastSpeed], () => { const b = top.querySelector('.play'); b.classList.toggle('parado', !speed); fill(b, icone(speed ? 'pausa' : 'toca', 17)); b.title = (speed ? 'Pausar' : 'Continuar') + ' (Espaço)'; b.setAttribute('aria-label', speed ? 'Pausar' : 'Continuar'); const v = top.querySelector('.vel'); v.textContent = VEL[speed || lastSpeed]; v.title = 'Mudar a velocidade (teclas 1 a 4)'; v.setAttribute('aria-label', `Velocidade ${VEL[speed || lastSpeed]}. Mudar`); });
   const gr = G.panel && grupoDe(G.panel)?.id, av = TRILHO.map(q => [...q.p, ...q.mais].some(l => badge(l[0])));
@@ -117,7 +118,7 @@ let lastRender = 0;
 function renderPanel(force, entra) {
   if (!G.panel || !S) return; const P = PANELS.find(p => p.id === G.panel), a = document.activeElement;
   if (!force && panelEl.contains(a) && (/INPUT|SELECT|TEXTAREA/.test(a.tagName) || a.closest?.('.menu-search'))) return; // não atrapalhar quem está digitando
-  if (!force && (pressing || (panelEl.matches(':hover') && performance.now() - lastHover < 2500) || performance.now() - lastClick < 1200)) return;
+  if (!force && (pressing || (panelEl.matches(':hover') && performance.now() - lastHover < 250) || performance.now() - lastClick < 1200)) return;
   const body = panelEl.querySelector('.pb');
   if (P.hub && !entra && panelEl.dataset.panelKey === P.id && P.refresh(G, body?.querySelector('.hub'))) { lastRender = performance.now(); return; }
   const sc = entra ? 0 : body?.scrollTop || 0, abertos = entra ? [] : [...panelEl.querySelectorAll('details:not([data-k])')].map(d => d.open); let content;
@@ -149,7 +150,7 @@ function inspect(p) {
       sv.map(v => h('div.row', { style: { fontSize: '12.5px' } }, h('b', v.name), tag(v.state === 'falha' ? 'falha' : v.on ? `${pct(v.util)} uso` : 'desligado', v.state === 'falha' ? 'b' : ''), tag(`${num(v.temp, 0)} °C`, v.temp > 75 ? 'b' : ''), tag(v.role === 'inf' ? getModel(S, v.model)?.n || 'sem modelo' : v.role))),
       slot && sv.length < M.slots && S.stock.length ? h('div.row', btn(`Instalar ${S.stock[0].name} aqui`, () => { RES(I.install(S, S.stock[0].id, st.id, m.id)); world.rebuild(); inspect(p); }, { cls: 'sm pri' })) : null,
       h('div.row', { style: { marginTop: '6px' } }, btn('Mover', () => { const t = m.t; world.setBuild(t, m.id); G._move = m.id; buildEl.hidden = false; fill(buildEl, h('b', `Mover ${M.n}`), btn('Girar (R)', () => world.rotateBuild(), { cls: 'sm' }), btn('Cancelar', () => { world.setBuild(null); G._move = null; buildEl.hidden = true; }, { cls: 'sm' })); inspect(null); }, { cls: 'sm' }), btn('Remover', () => { RES(I.removeMod(S, st, m.id)); world.rebuild(); inspect(null); }, { cls: 'sm dng' }))]; }
-  if (p.kind === 'person') { const x = S.staff.find(q => q.id === p.id); if (!x) return; const t = S.tasks.find(q => q.id === x.task); body = [h('h4', x.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('div.row', tag(ROLES[x.role].n, 'v'), tag(x.dept)), h('p.muted', t ? `Trabalhando em: ${t.t}` : x.off ? 'De folga.' : x.energy < 35 ? 'Cansado(a), procurando descanso.' : 'Disponível.'), h('div.grid2', h('div', h('small.muted', 'Energia'), bar(x.energy / 100, x.energy < 30 ? 'b' : 'g')), h('div', h('small.muted', 'Satisfação'), bar(x.mood / 100))), h('div.row', Object.entries(x.sk).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => tag(`${SK[k]} ${Math.round(v)}`))), btn('Abrir em Pessoas', () => go('pessoas', 'Equipe'), { cls: 'sm' })]; }
+  if (p.kind === 'person') { const x = S.staff.find(q => q.id === p.id); if (!x) return; const t = S.tasks.find(q => q.id === x.task); body = [h('h4', x.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('div.row', tag(ROLES[x.role].n, 'v'), tag(x.dept)), h('p.muted', t ? `Trabalhando em: ${t.t}` : x.off ? 'De folga.' : x.energy < 35 ? 'Cansado(a), procurando descanso.' : 'Disponível.'), h('div.grid2.need-grid', liveReadout(()=>meter('Energia', pct(x.energy / 100), x.energy / 100)), liveReadout(()=>meter('Satisfação', pct(x.mood / 100), x.mood / 100))), h('div.row', Object.entries(x.sk).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => tag(`${SK[k]} ${Math.round(v)}`))), btn('Abrir em Pessoas', () => go('pessoas', 'Equipe'), { cls: 'sm' })]; }
   if (p.kind === 'agent') { const a = S.agents.find(q => q.id === p.id); if (!a) return; const t = S.tasks.find(q => q.id === a.task); body = [h('h4', a.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('div.row', tag(AGENT_ROLES[a.role].n, 'v'), tag(getModel(S, a.ref)?.n || '—', 'i'), tag(a.st, a.st === 'trabalhando' ? 'g' : a.st === 'sem modelo' ? 'b' : '')), h('p.muted', t ? `Tarefa: ${t.t} · etapa ${['planejar', 'implementar', 'testar', 'revisar'][t.st]}` : 'Sem tarefa.'), h('p', `Acertos ${a.ok}/${a.ok + a.bad} · custo ${usd(a.cost, 2)} · ${a.ok ? usd(a.cost / a.ok, 3) + ' por acerto' : ''}`), btn('Configurar', () => { G.form.agSel = a.id; go('trabalho', 'Agentes'); }, { cls: 'sm' })]; }
   if (p.kind === 'mailbox') { G.form['mail.site'] = p.id; inspEl.hidden = true; go('hardware', 'Entregas'); return; }
   if (p.kind === 'region') { G.form['w.r'] = p.id; go('mundo', 'Regiões'); return; }

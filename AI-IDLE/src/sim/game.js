@@ -6,7 +6,7 @@ import { rnd, rr, uid, post, can, no, yes, note, emit, has, now, day, clamp, sum
 import { tickInfra, dailyInfra, layout } from './infra.js';
 import { tickWork, dailyStaff, dailyOffers, deptPower, monthlyApis } from './work.js';
 import { tickTraining, tickPost, dailyData, dailyModels } from './lab.js';
-import { tickProducts, dailyProducts, dailyDeals, tickSales, dailyRivals, onTaskDone } from './market.js';
+import { tickProducts, dailyProducts, dailyDeals, tickSales, dailyRivals, onTaskDone, currentUsers } from './market.js';
 import { dailyEvents, dailySociety, hourlySociety } from './society.js';
 import { dailyAgua } from './agua.js';
 import { dailyGeo } from './geo.js';
@@ -14,6 +14,7 @@ import { dailyFinance, monthly, snapshot, valuation } from './finance.js';
 import { hosting, cloudPrice } from './compute.js';
 import { CLOUD } from '../data/hardware.js';
 import { MISSIONS, ACH } from './missions.js';
+import { dailyBenchmarks } from './benchmarks.js';
 
 on('taskdone', onTaskDone);
 
@@ -50,7 +51,7 @@ function hourly(S) {
   for (const c of S.cloud) if (c.role === 'inf') { const h = H[c.model]; c.util = h?.cap ? clamp((h.used || 0) / h.cap, 0, 1) : 0; }
 }
 function daily(S) {
-  dailyInfra(S); dailyAgua(S); dailyGeo(S); dailyStaff(S); dailyOffers(S); dailyData(S); dailyModels(S); dailyProducts(S); dailyDeals(S); dailyRivals(S); dailyEvents(S); dailySociety(S); dailyResearch(S); dailyFinance(S);
+  dailyInfra(S); dailyAgua(S); dailyGeo(S); dailyStaff(S); dailyOffers(S); dailyData(S); dailyModels(S); dailyProducts(S); dailyDeals(S); dailyRivals(S); dailyEvents(S); dailySociety(S); dailyResearch(S); dailyBenchmarks(S); S.stat.users=currentUsers(S); dailyFinance(S);
   S.marketing = Math.max(0, S.marketing * .96); for (const p of S.products) p.mk = (p.mk || 0) * .95;
   S.stat.devs = sum(S.models.filter(m => m.published && m.access.includes('pesos')), m => m.dl || 0) / 1000;
   S.stat.hype = clamp((S.stat.hype || 1) + (1 - (S.stat.hype || 1)) * .02, .8, 1.3);
@@ -60,7 +61,7 @@ function daily(S) {
 export function step(S, hours = 1) {
   if (!S.over) updateMissions(S);
   for (let i = 0; i < hours && !S.over; i++) {
-    S.hour++; hourly(S);
+    S.hour++; hourly(S); S.stat.users=currentUsers(S);
     if (S.hour % 24 === 0) daily(S); else updateMissions(S);
     const d = new Date(now(S)); if (d.getUTCDate() === 1 && d.getUTCHours() === 0) { monthlyApis(S); monthly(S); }
   }

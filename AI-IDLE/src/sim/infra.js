@@ -2,7 +2,7 @@
 import { MODULES, PARTS, SITE_TYPES, SUPPLIERS, KITS, CLOUD } from '../data/hardware.js';
 import { REGIONS, ENERGY_CONTRACTS } from '../data/regions.js';
 import { S0 } from './state0.js';
-import { destination, advanceDeliveries, putInStock } from './deliveries.js';
+import { destination, advanceDeliveries, putInStock, transportFor, TRANSPORTS } from './deliveries.js';
 import { rnd, rr, uid, post, can, no, yes, note, emit, idx, has, now, day, clamp, sum, inflation, DAY } from './core.js';
 import { serverWatts, cloudPrice, cloudQuota } from './compute.js';
 import { PORTES, porteDe } from '../data/geo.js';
@@ -135,11 +135,11 @@ export function partPrice(S, id, sup = 'global', reg = S.company.region) {
   return base * k * U.price * spec1(S, 'hw') * S.diff.cost * (1 + (idxP(S, 'frete', reg) - 1) * .2 * U.exposure);
 }
 const spec1 = (S, k) => S.specBonus[k] || 1;
-export const freight = (S, sup, reg, val) => { const U = SUPPLIERS.find(u => u.id === sup); return val * .035 * REGIONS[reg].port * idxP(S, 'frete', reg) * U.exposure + 12; };
-export function leadDays(S, id, sup, reg) {
+export const freight = (S, sup, reg, val, mode = 'caminhao') => { const U = SUPPLIERS.find(u => u.id === sup); return (val * .035 * REGIONS[reg].port * idxP(S, 'frete', reg) * U.exposure + 12) * transportFor(mode).price; };
+export function leadDays(S, id, sup, reg, mode = 'caminhao') {
   const P = PARTS[id], U = SUPPLIERS.find(u => u.id === sup), R = REGIONS[reg];
   let d = P.lead * U.lead * Math.pow(P.t === 'gpu' ? idxP(S, 'chips', reg) : idxP(S, 'memoria'), 1.6) + 2 * R.port * U.exposure * Math.pow(idxP(S, 'frete', reg), 1.5);
-  if (P.ctrl && R.ctrl) d *= 1 + 2.2 * R.ctrl; return Math.max(1, Math.round(d));
+  if (P.ctrl && R.ctrl) d *= 1 + 2.2 * R.ctrl; return Math.max(1, Math.round(d * transportFor(mode).time));
 }
 /** Escassez limita a quantidade disponível, não só o preço */
 export function stockOf(S, id, sup) {
@@ -147,26 +147,32 @@ export function stockOf(S, id, sup) {
   q *= Math.pow(P.t === 'gpu' ? idxP(S, 'chips') : P.t === 'ram' || P.t === 'ssd' ? idxP(S, 'memoria') : 1, -2.2) * (sup === 'global' ? 1 : sup === 'regional' ? .35 : .2) * (1 + S.hour / 3000);
   return Math.max(0, Math.floor(q) - (S.sold[id + sup] || 0));
 }
-export function buyPart(S, id, qty, sup = 'global', reg = S.company.region, siteId) {
+export function partQuote(S, id, qty, sup, reg, mode = 'caminhao') {
+  const disc = qty >= 64 ? .9 : qty >= 16 ? .95 : 1, value = partPrice(S,id,sup,reg) * qty * disc;
+  const shipping = freight(S,sup,reg,value,mode);
+  return { value, shipping, total:value+shipping, days:leadDays(S,id,sup,reg,mode) };
+}
+export function buyPart(S, id, qty, sup = 'global', reg = S.company.region, siteId, mode = 'caminhao') {
   const dest = destination(S, reg, siteId); if (!dest || (siteId && dest.id !== siteId)) return no('Escolha uma instalação para receber a entrega.'); reg = dest.region;
   qty = Math.floor(qty); if (!(qty > 0)) return no('Quantidade inválida.'); if (!available(S, id)) return no('Ainda não disponível.');
   const P = PARTS[id]; if (P.ctrl && REGIONS[reg].ctrl >= 1 && P.tf > 2400) return no('Exportação deste acelerador não licenciada para a região (regra simulada). Avalie a cadeia alternativa.');
   if (stockOf(S, id, sup) < qty) return no(`Estoque do fornecedor: ${stockOf(S, id, sup)} un.`);
-  const disc = qty >= 64 ? .9 : qty >= 16 ? .95 : 1, v = partPrice(S, id, sup, reg) * qty * disc, f = freight(S, sup, reg, v);
+  if (!Object.hasOwn(TRANSPORTS,mode)) return no('Transporte inválido.'); const {value:v,shipping:f,days} = partQuote(S,id,qty,sup,reg,mode);
   if (!can(S, v + f)) return no('Caixa insuficiente.');
   post(S, 'hardware', -v); post(S, 'logistica', -f); S.sold[id + sup] = (S.sold[id + sup] || 0) + qty;
-  const late = rnd(S) > SUPPLIERS.find(u => u.id === sup).rel ? 1.6 : 1, eta = Math.round(leadDays(S, id, sup, reg) * late) * 24;
-  S.orders.push({ id: uid(S, 'o'), part: id, qty, eta, tot: eta, sup, reg, site: dest.id, used: sup === 'usado', late: late > 1 });
+  const late = rnd(S) > SUPPLIERS.find(u => u.id === sup).rel ? 1.6 : 1, eta = Math.round(days * late) * 24;
+  S.orders.push({ id: uid(S, 'o'), part: id, qty, eta, tot: eta, sup, reg, site: dest.id, used: sup === 'usado', late: late > 1, transport: mode, shipping: f });
   return yes(`${qty}× ${P.n}: chega em ${dest.name} em ${Math.round(eta / 24)} dias.`);
 }
 export const kitParts = k => { const p = k.parts; return [[p.board, 1], [p.cpu, 1], p.ram, p.ssd, p.gpu, [p.psu, 1]]; };
 export const kitPrice = (S, k, sup, reg) => sum(kitParts(k), ([id, q]) => partPrice(S, id, sup, reg) * q);
-export function buyKit(S, kid, qty, sup = 'global', reg = S.company.region, siteId) {
+export const kitQuote = (S,k,qty,sup,reg,mode='caminhao') => kitParts(k).reduce((a,[id,n])=> {const q=partQuote(S,id,n*qty,sup,reg,mode);return {value:a.value+q.value,shipping:a.shipping+q.shipping,total:a.total+q.total,days:Math.max(a.days,q.days)};},{value:0,shipping:0,total:0,days:0});
+export function buyKit(S, kid, qty, sup = 'global', reg = S.company.region, siteId, mode = 'caminhao') {
   const dest = destination(S, reg, siteId); if (!dest || (siteId && dest.id !== siteId)) return no('Escolha uma instalação para receber a entrega.'); reg = dest.region;
-  const k = KITS.find(x => x.id === kid); qty = Math.floor(qty); if (!(qty > 0)) return no('Quantidade inválida.');
-  for (const [id, q] of kitParts(k)) { if (!available(S, id)) return no(`${PARTS[id].n} ainda não está disponível.`); if (stockOf(S, id, sup) < q * qty) return no(`Sem estoque suficiente de ${PARTS[id].n}: ${stockOf(S, id, sup)} un.`); }
-  const v = kitPrice(S, k, sup, reg) * qty; if (!can(S, v * 1.1)) return no('Caixa insuficiente (inclui frete).');
-  for (const [id, q] of kitParts(k)) { const r = buyPart(S, id, q * qty, sup, reg, dest.id); if (!r.ok) return r; }
+  const k = KITS.find(x => x.id === kid); if (!k || !Object.hasOwn(TRANSPORTS,mode)) return no('Kit ou transporte inválido.'); qty = Math.floor(qty); if (!(qty > 0)) return no('Quantidade inválida.');
+  for (const [id, q] of kitParts(k)) { if (!available(S, id)) return no(`${PARTS[id].n} ainda não está disponível.`); if (PARTS[id].ctrl && REGIONS[reg].ctrl >= 1 && PARTS[id].tf > 2400) return no('Exportação deste acelerador não licenciada para a região.'); if (stockOf(S, id, sup) < q * qty) return no(`Sem estoque suficiente de ${PARTS[id].n}: ${stockOf(S, id, sup)} un.`); }
+  const v = kitQuote(S,k,qty,sup,reg,mode).total; if (!can(S, v)) return no('Caixa insuficiente (inclui frete).');
+  for (const [id, q] of kitParts(k)) { const r = buyPart(S, id, q * qty, sup, reg, dest.id, mode); if (!r.ok) return r; }
   return yes(`Peças de ${qty}× ${k.n} encomendadas. Retire as peças na caixa de entregas de ${dest.name} para montar o servidor.`);
 }
 export const inv = (S, id) => sum(S.inventory.filter(i => i.part === id), i => i.qty);
