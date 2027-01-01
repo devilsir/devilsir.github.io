@@ -222,3 +222,12 @@ O estúdio usa SVG original responsivo, sem imagens ou dependências externas. O
 - `src/ui/tv-studio.js`: geometria SVG, temas, abertura, expressões e temporização.
 - `src/ui/tv-news.js`: manchetes, efeitos, temporização, pausa, fila e reprodução.
 - `tests/tv-news.mjs`: gatilhos reais, histórico, geometria, formas da boca, mudanças de pose e redução de movimento.
+
+## Refinamento de mobiliário e equipamentos
+
+As estações, cadeiras, bancadas, salas de reunião, laboratório, copa, descanso, NOC e módulos de computação receberam formas e detalhes procedurais: assentos com estrutura e apoio lombar, rodízios, mesas com rodapés e guias de cabos, bases de monitores, teclados e mouses modelados, gabinetes ventilados, instrumentação laboratorial, puxadores, máquinas de café e almofadas, racks com molduras, alças, guias e grelhas de serviço. Nada altera preço, capacidade, nível, requisitos, posicionamento, ocupação ou a função das estações.
+
+Os detalhes utilizam os mesmos lotes de materiais e texturas, sem novos modelos externos ou chamadas de desenho por componente. A comparação de 22 tipos/variantes e quatro rotações verifica limites geométricos anteriores, assentos, encaixes de equipamentos, buffers e preservação das colocações no save. Os itens que já tinham partes visuais além de sua célula mantêm ou reduzem esse alcance; pequenas molduras permanecem no limite de tolerância de 1,8 cm. O acréscimo combinado de triângulos ficou abaixo de 45%; a lógica de renderização das telas continua a mesma.
+
+- `src/render/models3d.js`: componentes reaproveitados e geometria refinada.
+- `tests/furniture-polished.mjs`: referências geométricas anteriores, quatro rotações, orçamento de vértices, assentos/encaixes e carregamento de saves.
