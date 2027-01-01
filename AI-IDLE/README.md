@@ -148,3 +148,12 @@ A campanha continua com gerações prospectivas da indústria a partir de 2027. 
 - `src/data/hardware-expansion.js`: placas NVIDIA GeForce RTX 4090/5090, AMD Radeon RX 7900 XTX/9070 XT, acelerador MI300X, roadmaps NVIDIA Rubin Ultra/Feynman e AMD MI500, além de aceleradores fictícios para 2029 e 2030. Preços, desempenho e disponibilidade são simulados. Compras, montagem, alugueis, estoque e revenda usam os fluxos já existentes.
 - `src/data/future-events.js`, `src/data/timeline.js`, `src/sim/society.js`: anúncios oficiais, eventos históricos de comércio de chips e notícias prospectivas. Os efeitos sobre preços, estoque e fretes são abstrações calculadas pelo jogo; eventos procedurais continuam após dezembro de 2026 e não são interrompidos pelas novas datas. Novos eventos antigos já expirados não são reativados em saves existentes.
 - `tests/future-market.mjs` e `tests/menu-search.mjs`: datas, acesso e arquivamento, disponibilidade de GPU, compras, licenças, mídia, fontes, menus e consequências materiais de uma crise comercial. Execute `node tests/future-market.mjs`.
+
+## Telejornal
+
+O telejornal apresenta os novos acontecimentos relevantes em duas telas: notícia e possíveis efeitos. O apresentador procedural tem boca, piscadas e gestos animados sem dependência de imagens externas. Não usa narração automática. A fila tem até seis boletins e intervalo real entre eles; o histórico preserva as notícias independentemente da fila. Os efeitos usam os multiplicadores do próprio acontecimento, a intensidade e o escopo geográfico, sem tratar os valores como medições reais. A pausa congela a apresentação automática; navegar pelos textos, fechar e rever notícias continuam disponíveis. Menus e inspetor têm prioridade sobre o telejornal. Para rever, abra Notícias → Manchetes ou use a notificação correspondente.
+
+- `src/ui/tv-news.js`: textos, efeitos, fila, controles e apresentador.
+- `src/main.js`: ligação ao evento real de notícia e relógio/pausa.
+- `src/ui/panelsC.js` e `src/ui/notifications.js`: acesso à reprise.
+- `tests/tv-news.mjs`: gatilhos reais, efeitos, pausa, fila, revisão e compatibilidade de saves.

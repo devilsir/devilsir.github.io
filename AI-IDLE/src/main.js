@@ -15,6 +15,7 @@ import { readyCount } from './sim/deliveries.js';
 import { dayLight, weatherAt, formatLocalHour } from './sim/daylight.js';
 import { addNotification } from './sim/notifications.js';
 import { createNotifications } from './ui/notifications.js';
+import { createTVNews } from './ui/tv-news.js';
 import * as So from './sim/society.js';
 import { MISSIONS, ACH } from './sim/missions.js';
 import { REGIONS } from './data/regions.js';
@@ -53,13 +54,15 @@ const world = createWorld(document.getElementById('stage'), () => S || DEMO, { .
 G.world = world; G.openNotifications = () => notificationsUI?.open();
 
 // ---------- HUD
-let notificationsUI, top, rail, panelEl, bottom, missionEl, inspEl, andaresEl, alertsEl, buildEl, overEl, camadasEl, kp = {}, assin = {};
+let tvNews, notificationsUI, top, rail, panelEl, bottom, missionEl, inspEl, andaresEl, alertsEl, buildEl, overEl, camadasEl, kp = {}, assin = {};
 const VEL = ['Pausar', '1×', '4×', '16×', '48×'], CAMADAS = [['normal', 'Nenhuma'], ['calor', 'Calor'], ['energia', 'Energia'], ['rede', 'Rede'], ['agua', 'Água']];
 /** Redesenha um trecho só quando a assinatura muda, para não derrubar cliques e animações */
 const seMudou = (k, v, f) => { const s = JSON.stringify(v); if (assin[k] !== s) { assin[k] = s; f(); } };
 function buildHUD() {
   app.innerHTML = ''; kp = {}; assin = {}; marca(S.company.color);
   const ind = (k, n, ir, dica) => { const b = h('b', '—'); kp[k] = b; return h('button.kpi', { type: 'button', onclick: () => go(...ir), 'data-t': dica }, h('small', n), b); };
+  tvNews = createTVNews(G,()=>go('noticias','Manchetes'));
+  G.replayNews = n => { notificationsUI?.close(); closePanel(); inspect(null); tvNews.replay(n); };
   notificationsUI = createNotifications(G, n => { if (n.site) { world.show(n.site); if(n.link==='construir')G.form.site=n.site; else G.form['mail.site'] = n.site; } go(n.link, n.tab); }, () => { if (G.panel) closePanel(); });
   top = h('header.top', h('div.brand', logo(S.company.color), h('b', S.company.name)),
     h('div.kpis', h('button.kpi', { type: 'button', onclick: () => go('financas', 'Resultado'), 'data-t': 'Dinheiro disponível e resultado do último mês fechado.' }, kp.caixa = h('b', '—'), kp.mes = h('b.mes', '—')), ind('usuarios', 'Usuários', ['produtos'], 'Pessoas usando seus produtos.'),ind('fama','Fama',['painel','Visão geral'],'Reconhecimento de mercado por usuários, tarefas, modelos, pesquisa e divulgação. Não é confiança.'),ind('tarefas','Entregues',['trabalho','Tarefas'],'Encomendas entregues corretamente.')),
@@ -73,7 +76,7 @@ function buildHUD() {
     h('div.views', camadasEl, h('button', { type: 'button', 'data-camadas': 1, onclick: () => { camadasEl.hidden = !camadasEl.hidden; } }, icone('camadas', 17), h('span', 'Camadas'))),
     h('div.views', h('button', { type: 'button', 'data-vista': 1, onclick: () => setView(G.view === 'site' ? 'globe' : 'site') })));
   missionEl = h('aside.mission', { hidden: true, 'aria-live': 'polite' }); alertsEl = h('div.alerts'); inspEl = h('aside.insp', { hidden: true }); buildEl = h('div.buildbar', { hidden: true }); overEl = h('div'); andaresEl = h('div.andares', { hidden: true, role: 'group', 'aria-label': 'Andares' });
-  app.append(top, rail, panelEl, notificationsUI.drawer, bottom, andaresEl, missionEl, alertsEl, inspEl, buildEl, overEl); refreshHUD();
+  app.append(top, rail, panelEl, notificationsUI.drawer, bottom, andaresEl, missionEl, alertsEl, inspEl, buildEl, tvNews.panel, overEl); refreshHUD();
 }
 function indicador(k, txt, cls = '') { const b = kp[k]; if (b.textContent === txt && b.dataset.c === cls) return; const era = b.textContent; b.textContent = txt; b.dataset.c = cls; b.className = (k === 'mes' ? 'mes ' : '') + cls; if (era !== '—' && k !== 'caixa') { void b.offsetWidth; b.classList.add('pulso'); } }
 function refreshHUD() {
@@ -180,14 +183,14 @@ addEventListener('keydown', e => {
   else if (/^Digit[1-4]$/.test(e.code)) setSpeed(+e.code.slice(5));
   else if (e.key === 'r' || e.key === 'R') world.rotateBuild();
   else if (e.key === 'g' || e.key === 'G') setView(G.view === 'site' ? 'globe' : 'site');
-  else if (e.key === 'Escape') { if (notificationsUI?.opened) { notificationsUI.close(); } else if (world.build) { world.setBuild(null); G._move = null; buildEl.hidden = true; renderPanel(true); } else if (!inspEl.hidden) inspect(null); else closePanel(); }
+  else if (e.key === 'Escape') { if (notificationsUI?.opened) { notificationsUI.close(); } else if (tvNews?.active && !tvNews.panel.hidden) { tvNews.dismiss(); } else if (world.build) { world.setBuild(null); G._move = null; buildEl.hidden = true; renderPanel(true); } else if (!inspEl.hidden) inspect(null); else closePanel(); }
   else if (/^F[1-5]$/.test(e.key)) { e.preventDefault(); toggleGrupo(TRILHO[+e.key.slice(1) - 1]); }
 });
 
 // ---------- eventos da simulação → som, mundo, avisos
 on('note', ({ kind, text }) => { if (S) { toast(text, kind, 5200, false); notificationsUI?.update(); } });
 on('ui-notice', ({ kind, text }) => { if (S) { addNotification(S,kind,text); notificationsUI?.update(); } });
-on('sfx', k => A.sfx(k)); on('pay', () => A.sfx('pay')); on('news', () => A.sfx('news'));
+on('sfx', k => A.sfx(k)); on('pay', () => A.sfx('pay')); on('news', n => { A.sfx('news'); if(S)tvNews?.enqueue(n); });
 on('site', id => { if (S && id === world.site) world.rebuild(); }); on('sites', () => { if (S) world.syncActors(); }); on('protest', () => { if (S) world.rebuild(); });
 on('clima', () => { if (S) refreshHUD(); });
 on('mission', () => { opts.missionHidden = false; });
@@ -197,6 +200,7 @@ let last = performance.now(), hudT = 0, panelT = 0, saveT = 0;
 function loop() {
   requestAnimationFrame(loop); const t = performance.now(), dt = Math.min(250, t - last) / 1000; last = t; if (!S) return;
   if (speed && !S.over) { acc += dt * SPEEDS[speed]; let n = Math.floor(acc); acc -= n; n = Math.min(n, 48); if (n) { try { step(S, n); } catch (e) { console.error(e); speed = 0; toast('Erro na simulação: ' + e.message, 'erro', 9000); } } }
+  tvNews?.update(dt,!speed||!!S.over,!!G.panel||notificationsUI?.opened||!inspEl.hidden||!buildEl.hidden||!!S.over);
   if ((hudT -= dt) <= 0) { hudT = .5; refreshHUD(); const st = S.sites.find(s => s.id === world.site); if (st) A.ambience(speed ? st.live.it : 0, speed ? Math.min(1, st.live.heat / Math.max(1, st.live.cool)) : 0, st.type === 'datacenter'); const cl = world.tempo, fora = world.view === 'site' && speed ? 1 : 0; A.clima(Math.max(cl.chuva, 0) * fora, Math.max(cl.vento, cl.areia) * fora); }
   if ((panelT -= dt) <= 0) { panelT = speed ? 1 : 2.5; renderPanel(false); }
   if ((saveT += dt) > 60) { saveT = 0; save(S, 'auto'); }
