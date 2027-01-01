@@ -11,7 +11,7 @@ import { notificationList, addNotification, unreadNotifications, markNotificatio
 import * as W from '../src/sim/work.js';
 import * as L from '../src/sim/lab.js';
 import * as M from '../src/sim/market.js';
-import { facilities, protection, productProtection, checkpointRecovery, auditQuote, runAudit, dailySecurity } from '../src/sim/security.js';
+import { facilities, protection, physicalProtection, physicalIncident, productProtection, checkpointRecovery, auditQuote, runAudit, dailySecurity } from '../src/sim/security.js';
 import {runBenchmark,dailyBenchmarks,benchmarkScores,benchmarkHistory} from '../src/sim/benchmarks.js';
 import * as F from '../src/sim/finance.js';
 import * as So from '../src/sim/society.js';
@@ -453,8 +453,28 @@ t('proteção digital: risco reduzido, recuperação e custo, backup preserva pa
  const t={where:'own',ck:30,done:100};eq(checkpointRecovery(S,t),30);
  const risk=protection(S,st).risk;ok(I.place(S,st,'backupseg',2,0).ok);eq(checkpointRecovery(S,t),65);eq(checkpointRecovery(S,{...t,where:'cloud'}),30);
  ok(I.place(S,st,'firewall',1,0).ok);ok(protection(S,st).risk<risk);
- S.diff.risk=100;let count=0;const cash=S.cash;while(!S.securityLog?.length&&count++<1000)dailySecurity(S);ok(S.securityLog?.length===1);ok(S.cash<cash);ok(st.servers[0].off&&st.live.secUntil>S.hour);
- const e=S.securityLog[0];ok(e.hours>=1&&e.cost>0);const saved=parse(serialize(S));eq(saved.sites[0].live.secUntil,st.live.secUntil);
+ S.diff.risk=100;let count=0;const cash=S.cash;while(!S.securityLog?.some(e=>e.kind==='digital')&&count++<1000)dailySecurity(S);ok(S.securityLog?.some(e=>e.kind==='digital'));ok(S.cash<cash);ok(st.servers[0].off&&st.live.secUntil>S.hour);
+ const e=S.securityLog.find(e=>e.kind==='digital');ok(e.hours>=1&&e.cost>0);const saved=parse(serialize(S));eq(saved.sites[0].live.secUntil,st.live.secUntil);
+});
+t('segurança física: passagem cercada, câmeras, consequências e saves',()=>{
+ const S=fresh(),st=S.sites[0];S.datasets.push({id:'data',tok:1});
+ st.servers.push({id:'sv',role:'treino',on:true,state:'ok',hp:98});
+ const base=physicalProtection(S,st);ok(base.eligible&&base.risk>0);
+ const initial=S.cash,trust=S.rep.trust,leak=physicalIncident(S,st,'dados');eq(leak.kind,'dados');ok(S.cash<initial&&S.rep.trust<trust&&S.legal>0);
+ const damage=physicalIncident(S,st,'dano');eq(damage.kind,'dano');eq(st.servers[0].state,'falha');eq(st.servers[0].rep,24);
+ ok(I.place(S,st,'seguranca',4,0).ok);ok(I.place(S,st,'barreira',3,0).ok);ok(I.place(S,st,'barreira',5,0).ok);ok(I.place(S,st,'cameras',6,0).ok);
+ const p=physicalProtection(S,st);eq(p.guarded,1);eq(p.camera,1);eq(p.fences,2);ok(p.risk<base.risk);eq(parse(serialize(S)).securityLog.length,2);
+ const fence=st.mods.find(x=>x.t==='barreira');ok(I.removeMod(S,st,fence.id).ok);eq(physicalProtection(S,st).guarded,0);ok(physicalProtection(S,st).risk>p.risk);
+});
+t('agentes em lote: atualizar modelos, preservar tarefas, validar antes de alterar e desativar',()=>{
+ const S=fresh({startDate:'2024-06-01'});W.signApi(S,'openai','t1');
+ const a=W.hireAgent(S,'programador','mkt:gpt35','A').agent,b=W.hireAgent(S,'programador','mkt:gpt35','B').agent,c=W.hireAgent(S,'qa','mkt:gpt35','C').agent;ok(a&&b&&c);
+ a.xp=18;a.ok=3;a.cost=7;a.task='t1';b.task='t1';S.tasks.push({id:'t1',by:[a.id,b.id,c.id],left:[2,4,1,1]});
+ ok(!W.bulkSetAgents(S,[a.id,'nao-existe'],{ref:'mkt:gpt4o'}).ok);eq(a.ref,'mkt:gpt35');ok(!W.bulkSetAgents(S,[a.id,b.id],{ref:'mkt:gpt4o',mem:true}).ok);eq(a.ref,'mkt:gpt35');eq(b.ref,'mkt:gpt35');
+ const r=W.bulkSetAgents(S,[a.id,b.id,a.id],{ref:'mkt:gpt4o'});ok(r.ok);eq(r.changed,2);eq(a.ref,'mkt:gpt4o');eq(b.ref,'mkt:gpt4o');eq(c.ref,'mkt:gpt35');eq(a.task,'t1');eq(a.xp,18);eq(a.ok,3);eq(a.cost,7);
+ ok(W.bulkSetAgents(S,[a.id,b.id],{sup:false}).ok);ok(!a.sup&&!b.sup&&c.sup);
+ ok(!W.bulkFireAgents(S,[a.id,'missing']).ok);eq(S.agents.length,3);
+ ok(W.bulkFireAgents(S,[a.id,b.id]).ok);eq(S.agents.length,1);eq(S.agents[0].id,c.id);eq(S.tasks[0].by.join(','),c.id);eq(S.tasks[0].left[1],4);
 });
 console.log(out.join('\n')); console.log(`\n${pass} ok, ${fail} falhas`); process.exit(fail ? 1 : 0);
 

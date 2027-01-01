@@ -135,3 +135,42 @@ assert.equal(localizarNoMenu(HUBS,'segurança da instalação')[0]?.key,'constru
 assert.ok(laboratorio.render(gl,'Experimentos').textContent.includes('Auditorias especializadas'));
 assert.ok(construir.render(gl,'Segurança').textContent.includes('Proteção da instalação'));
 console.log('Limites editáveis em tokens, painel e medidores mantidos, menus de laboratório e segurança: OK.');
+
+const globalQueries={'contratar alguém':'pessoas:Contratar','comprar gpu':'part:gpu','auditar modelo':'laboratorio:Experimentos','clima':'mundo:Clima','salvar jogo':'ajustes:Jogo','limite semanal':'produtos:Seus produtos'};
+for(const group of HUBS){
+ const g={S:newGame({seed:8}),form:{},panel:'h.'+group.id,go:(panel,tab)=>{g.target=panel+':'+tab;}};
+ const search=montarBuscaMenu(HUBS,g), input=search.querySelector('input');
+ assert.ok(search.textContent.includes('Busca global'));
+ for(const [query,destination] of Object.entries(globalQueries)){
+   input.value=query;input.events.input();
+   const found=search.querySelectorAll('.menu-search-result')[0];
+   assert.equal(found.dataset.menuDestination,destination,group.id+': '+query);
+   found.click();assert.equal(g.target,destination==='part:gpu'?'hardware:Comprar':destination);
+ }
+ input.value='comprar';input.events.input();
+ const matches=localizarNoMenu(HUBS,'comprar',null);
+ assert.ok(matches.length>7);
+ const more=search.querySelector('.menu-search-more');assert.ok(!more.hidden);more.click();
+ assert.equal(search.querySelectorAll('.menu-search-result').length,matches.length);
+ more.click();assert.equal(search.querySelectorAll('.menu-search-result').length,7);
+}
+console.log('Busca global confirmada nos seis menus, destinos cruzados e acesso a todos os resultados.');
+
+const {trabalho}=await import('../src/ui/panelsA.js');
+const Work=await import('../src/sim/work.js');
+const ga={S:newGame({mode:'sandbox',seed:51,startDate:'2024-06-01',cash:1e6}),form:{},go(...args){this.destination=args;},rerender(){this.root=trabalho.render(this,'Agentes');}};
+Work.signApi(ga.S,'openai','t1');
+const a1=Work.hireAgent(ga.S,'programador','mkt:gpt35','Primeiro').agent,a2=Work.hireAgent(ga.S,'programador','mkt:gpt35','Segundo').agent,a3=Work.hireAgent(ga.S,'qa','mkt:gpt35','Revisor').agent;
+ga.rerender();assert.ok(ga.root.textContent.includes('Gerenciar agentes'));
+const filter=()=>ga.root.querySelectorAll('select').find(x=>x.attrs['aria-label']==='Filtrar por função');
+filter().events.change({target:{value:'programador'}});assert.equal(ga.root.querySelectorAll('.agent-row').length,2);
+const press=text=>ga.root.querySelectorAll('button').find(b=>b.textContent===text).click();
+press('Selecionar grupo');assert.deepEqual(new Set(ga.form.agBulkIds),new Set([a1.id,a2.id]));
+const model=ga.root.querySelectorAll('select').find(q=>q.attrs['aria-label']==='Novo modelo dos agentes selecionados');
+model.events.change({target:{value:'mkt:gpt4o'}});press('Trocar modelo (2)');assert.equal(a1.ref,'mkt:gpt4o');assert.equal(a2.ref,'mkt:gpt4o');assert.equal(a3.ref,'mkt:gpt35');
+const controls=ga.root.querySelector('.agent-bulk-controls'),parent=document.createElement('div');parent.append(ga.root);a1.ok++;
+for(let i=0;i<30;i++){assert.ok(trabalho.refresh(ga,parent,'Agentes'));assert.equal(ga.root.querySelector('.agent-bulk-controls'),controls);}
+press('Desativar selecionados');assert.equal(ga.S.agents.length,3);press('Cancelar');assert.equal(ga.S.agents.length,3);
+press('Desativar selecionados');press('Confirmar desativação');assert.equal(ga.S.agents.length,1);assert.equal(ga.S.agents[0].id,a3.id);
+assert.equal(localizarNoMenu(HUBS,'trocar modelo dos agentes')[0]?.key,'trabalho:Agentes');
+console.log('Gestão em lote: filtros, seleção de grupo, troca preservando agente, confirmação e desativação sem afetar demais funções.');

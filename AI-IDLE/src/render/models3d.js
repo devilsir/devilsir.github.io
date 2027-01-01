@@ -218,7 +218,40 @@ export const BUILD = {
     k.toro(.09,.016,P.cromo,-.18,1.26,.439,{s1:8,s2:18});k.caixa(.17,.027,.027,P.cromo,-.18,1.245,.451);
   },
   incendio(k, d) { k.caixa(.5, .04, .34, P.grafite); for (const x of [-.12, .12]) { k.cil(.095, .095, .8, P.vermelho, x, .04, 0, 16, { b: .04 }); k.esf(.095, P.vermelho, x, .84, 0, { t1: .5, sy: .7, seg: 14 }); k.cil(.025, .035, .1, P.latao, x, .89, 0, 10); k.toro(.05, .008, P.vermelho, x, 1.01, 0, { rx: Math.PI / 2, s1: 5, s2: 12 }); etiqueta(k, x, .5, .097, .1); } k.tubo([[-.12, .96, 0], [0, 1.08, .02], [.12, .96, 0]], .014, P.cromo); k.caixa(.46, .03, .02, P.aco, 0, .55, -.1); k.caixa(.03, 1.5, .03, P.vermelho, -.24, 0, -.12); k.quad(.26, .26, P.vermelho, -.12, 1.42, -.1); k.quad(.08, .16, P.branco, -.12, 1.42, -.098); },
-  seguranca(k, d) { k.cil(.13, .15, .03, P.grafite, .25, 0, -.25, 16); k.cil(.03, .035, 2, P.grafite, .25, .03, -.25, 10); k.caixa(.22, .03, .03, P.grafite, .17, 1.98, -.25); k.em(.06, 1.94, -.2, -.5, .35, 0, k => { k.caixa(.13, .11, .28, P.branco, 0, -.05, 0, { b: .02 }); k.cil(.045, .045, .03, P.preto, 0, -.012, .145, 12, { rx: Math.PI / 2 }); k.quad(.014, .014, luz(0xff3030, 5), .045, .035, .142); }); for (const x of [-.36, .02]) { k.caixa(.13, .72, .62, P.claro, x, 0, .08, { b: .03 }); k.caixa(.11, .012, .5, P.preto, x, .72, .08); k.quad(.07, .07, luz(x < 0 ? 0x59d39a : 0x4ab4ff, 2.6), x, .64, .393); } k.caixa(.22, .42, .02, P.vidro, -.17, .22, .1, { b: 0 }); },
+  seguranca(k,d) {
+    for(const x of [-.43,.43]){
+      k.caixa(.12,.77,.74,P.aco,x,0,0,{b:.012});
+      k.caixa(.12,.035,.74,P.grafite,x,.77,0,{b:.01});
+      k.quad(.07,.032,luz(0x59d39a,3),x,.69,.376);
+      k.quad(.07,.07,luz(0x59d39a,2.5),x,.8,.22,{rx:-Math.PI/2});
+    }
+    k.caixa(.68,.012,.04,P.amarelo,0,.014,-.37,{b:0});
+    k.caixa(.68,.012,.04,P.amarelo,0,.014,.37,{b:0});
+    d.gate=true;
+  },
+  barreira(k,d) {
+    for(const x of [-.47,.47]){
+      k.caixa(.058,.055,.19,P.grafite,x,0,0,{b:.008});
+      k.caixa(.042,1.23,.048,P.aco,x,.055,0,{b:.006});
+      k.caixa(.062,.05,.065,P.grafite,x,1.25,0,{b:.01});
+    }
+    for(const y of [.18,1.18])k.caixa(.94,.044,.045,P.grafite,0,y,0,{b:.005});
+    for(let i=0;i<9;i++)k.caixa(.017,1,.025,P.aco,-.4+i*.1,.224,0,{b:.003});
+    k.caixa(.94,.022,.024,P.aco,0,.65,0,{b:.003});
+    d.fence=true;
+  },
+  cameras(k,d) {
+    k.cil(.16,.18,.045,P.grafite,0,0,0,16);k.cil(.036,.04,2.15,P.aco,0,.045,0,12);
+    k.caixa(.22,.035,.045,P.grafite,0,2.12,0,{b:.008});
+    k.em(.13,2.13,.02,.25,.28,0,k=>{
+      k.caixa(.18,.14,.3,P.branco,0,-.06,0,{b:.015});
+      k.cil(.061,.061,.035,P.preto,0,.012,.161,16,{rx:Math.PI/2});
+      k.quad(.018,.018,luz(0xe84735,3),.065,.06,.153);
+      k.caixa(.22,.025,.33,P.grafite,0,.08,0,{b:.006});
+    });
+    d.luzes.push([0,0,1.3,0x99b8dc,.16]);
+  },
+
 };
 const vasinho = (k, x, y, z) => { k.cil(.05, .04, .08, P.ceramica, x, y, z, 10); for (let i = 0; i < 5; i++) folhao(k, x, y + .07, z, i * 1.26, .14, .04, .6, P.folha2); };
 BUILD.rackliq = (k, d) => BUILD.rack(k, d, true); BUILD.switch2 = BUILD.switch; BUILD.salaoliq = (k, d) => BUILD.salao(k, d, true);

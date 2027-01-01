@@ -102,6 +102,10 @@ function refreshHUD() {
   const tired = S.staff.filter(p => p.energy < 25 && !p.off).length; if (tired) al.push([tired === 1 ? 'Uma pessoa está exausta' : `${tired} pessoas exaustas`, 'pessoas', null, 1]);
   if (S.cash < 0) al.push([`Caixa negativo há ${S.bankrupt} dia(s)`, 'financas', 'Crédito', 1]);
   for (const st of S.sites) if (st.live.hot || st.live.over || st.live.seco) al.push([`${st.name}: ${st.live.hot ? 'desligada por calor' : st.live.over ? 'potência insuficiente' : 'falta água para as torres'}`, 'construir', st.live.seco && !st.live.hot ? 'Água' : null, 1, st.id]);
+  const recentSecurity=(S.securityLog||[]).find(e=>e.kind&&e.kind!=='digital'&&S.hour-e.hour<6);
+  if(recentSecurity)al.push([recentSecurity.name+': incidente de segurança','construir','Segurança',1,recentSecurity.site]);
+  const secSite=S.sites.find(s=>s.live.secUntil>S.hour);
+  if(secSite)al.push([secSite.name+': interrupção digital','construir','Segurança',1,secSite.id]);
   if (S.tasks.some(t => t.wait)) al.push(['Uma tarefa espera sua decisão', 'trabalho']);
   const esconde = !inspEl.hidden || !buildEl.hidden || !al.length; alertsEl.hidden = esconde;
   seMudou('avisos', al, () => fill(alertsEl, al.slice(0, 2).map(([tx, id, aba, ruim, lugar]) => h('button.alerta', { type: 'button', onclick: () => { if (lugar) world.show(lugar); go(id, aba); } }, h('span.dot' + (ruim ? '.b' : '')), tx, icone('seta', 15)))));

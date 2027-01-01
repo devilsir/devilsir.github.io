@@ -58,7 +58,7 @@ export function createWorld(el, getS, opts) {
   addEventListener('resize', resize);
 
   // ---------- estado da cena
-  let nivel = 0, bloco = null, blocoCh = '', siteId = null, root = null, cen = null, cenCh = '', placa = null, W = 0, H = 0, modG = new Map(), leds = null, ledInfo = [], helices = null, ventos = [], links = [], tubos = {}, packets = null, mist = null, smoke = null, holos = [], brilhos = null, brilhoInfo = [], spins = [], tanques = [], mapa = null, overlay = 'normal', walkers = new Map(), crowd = [], crowdCh = '', manchas = null, nav = null, nPosto = 1, ghost = null, build = null, labels = [], pickables = [], obra = null, assentos = { desk: [], rest: [], meet: [] };
+  let nivel = 0, bloco = null, blocoCh = '', siteId = null, root = null, cen = null, cenCh = '', placa = null, W = 0, H = 0, modG = new Map(), leds = null, ledInfo = [], helices = null, ventos = [], links = [], tubos = {}, packets = null, mist = null, smoke = null, holos = [], brilhos = null, brilhoInfo = [], spins = [], tanques = [], gates = [], mapa = null, overlay = 'normal', walkers = new Map(), crowd = [], crowdCh = '', manchas = null, nav = null, nPosto = 1, ghost = null, build = null, labels = [], pickables = [], obra = null, assentos = { desk: [], rest: [], meet: [] };
   const deliveryQueue = new Map(); let deliveryLabel = null;
   const labelsEl = document.getElementById('labels'), ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
   const lbl = (txt, cls) => { const d = document.createElement('div'); d.className = 'lbl ' + (cls || ''); d.textContent = txt; labelsEl.appendChild(d); return d; };
@@ -71,7 +71,7 @@ export function createWorld(el, getS, opts) {
   const emVista = st => st.mods.filter(m => m.f==='r' ? ['r','f','p'].includes(nivel) : m.f==='p' ? [0,'f','p'].includes(nivel) : nivelDe(m)===nivel);
   function rebuild() {
     const S = getS(), st = S.sites.find(s => s.id === siteId) || S.sites[0]; if (!st) return; if (nivel !== 'f' && !niveisVisiveis(st).includes(nivel)) nivel = 0; const mudou = nivelAnt !== nivel; nivelAnt = nivel; const antes = new Map(st.id === siteId && !mudou ? [...walkers].map(([id, w]) => [id, w.g.position.clone()]) : []);
-    const havia = st.id === siteId && !mudou && modG.size ? new Set(modG.keys()) : null; clear(); siteId = st.id; W = st.w; H = st.h; root = new THREE.Group(); scene.add(root); modG = new Map(); ledInfo = []; ventos = []; links = []; holos = []; brilhoInfo = []; spins = []; tanques = []; pickables = []; obra = null; assentos = { desk: [], rest: [], meet: [] };
+    const havia = st.id === siteId && !mudou && modG.size ? new Set(modG.keys()) : null; clear(); siteId = st.id; W = st.w; H = st.h; root = new THREE.Group(); scene.add(root); modG = new Map(); ledInfo = []; ventos = []; links = []; holos = []; brilhoInfo = []; spins = []; tanques = []; gates = []; pickables = []; obra = null; assentos = { desk: [], rest: [], meet: [] };
     const dc = st.type === 'datacenter'; scene.environment = envs[st.type] ||= ambiente(renderer, dc); hemi.intensity = dc ? .7 : .5; sun.color.set(dc ? 0xffeedd : 0xffcf9e); sun.intensity = dc ? 3.6 : 4.6;
     // cenário: refeito apenas quando muda o terreno, a região ou a marca
     const ch = [st.id, W, H, st.type, st.porte, st.patio || 0, st.agua?.fonte, st.region, S.company.color, S.company.name].join('|');
@@ -87,6 +87,16 @@ export function createWorld(el, getS, opts) {
       if (m.wait > 0) { labels.push({ el: lbl('', ''), pos: c.clone().setY(k.max.y + .35), mod: m }); continue; }
       const postos = postosDe(lote.buf.tl, ini[2], d.assentos.map(a => V(a[0], 0, a[1]).applyMatrix4(g.matrixWorld)));
       nav.rasterizar(lote.buf.op, ini[0]); nav.rasterizar(lote.buf.vd, ini[1]);
+      if(d.fence)nav.barreira(c.x,c.z,m.r);
+      if(d.gate){
+        nav.catraca(c.x,c.z,m.r);
+        const leaves=[],glass=new THREE.MeshStandardMaterial({color:0x78cce8,transparent:true,opacity:.55,metalness:.18,roughness:.22,depthWrite:false});
+        for(const side of [-1,1]){
+          const leaf=new THREE.Mesh(CUBO,glass);
+          leaf.position.set(side*.165,.46,0);leaf.scale.set(.31,.44,.035);g.add(leaf);leaves.push({leaf,side});
+        }
+        gates.push({g,leaves,open:0});
+      }
       const loc = (x, y, z) => V(x, y, z).applyMatrix4(g.matrixWorld); if (!['arte', 'solar', 'subest', 'sofa', 'reuniao'].includes(m.t)) caixas.push([k.min.x, k.min.z, k.max.x, k.max.z]);
       for (const [x, z, r, cor, f] of d.luzes) { const p = loc(x, 0, z); luzes.push([p.x, p.z, r, cor, f]); }
       d.slots.forEach((s, i) => ledInfo.push({ m, s, i, M: g.matrixWorld })); for (const [x, y, z, r, vert] of d.ventos) ventos.push({ m, a: Math.random() * 6, r, M: new THREE.Matrix4().multiplyMatrices(g.matrixWorld, new THREE.Matrix4().makeRotationX(vert ? 0 : -Math.PI / 2).setPosition(x, y, z)) });
@@ -356,7 +366,7 @@ export function createWorld(el, getS, opts) {
       const p = S.staff.find(x => x.id === w.id); if (!p) continue; w.t -= dt; const g = w.g, P0 = g.position;
       if (w.t <= 0 && !w.path.length && !w.trans) {
         const de = w.sentado && w.lugar, r = decidir(w, p, S, st); if (r) { const a = r[3] && w.lugar?.h > .1 ? w.lugar : null, fim = a ? acesso(a).p : r; w.fim = [fim[0], fim[1]];
-          if (de !== a && Math.hypot(r[0] - P0.x, r[1] - P0.z) > .12) { const ini = de ? acesso(de).p : [P0.x, P0.z]; w.path = nav.rota(ini[0], ini[1], fim[0], fim[1]).pts; w.entra = a; if (de) w.trans = { tipo: 'levantar', de: [P0.x, P0.z], q: acesso(de).q, para: ini, h: de.h, t: 0, d: 1.5 }; w.sentado = false; } w.st = r[2]; } w.t = 4 + Math.random() * 6;
+          if (de !== a && Math.hypot(r[0] - P0.x, r[1] - P0.z) > .12) { const ini = de ? acesso(de).p : [P0.x, P0.z], route=nav.rota(ini[0],ini[1],fim[0],fim[1]); if(route.blocked){w.path=[];w.entra=null;w.lugar=de||null;w.fim=null;w.st=de?.pose||'parado';w.t=2+Math.random()*2;continue;} w.path = route.pts; w.entra = a; if (de) w.trans = { tipo: 'levantar', de: [P0.x, P0.z], q: acesso(de).q, para: ini, h: de.h, t: 0, d: 1.5 }; w.sentado = false; } w.st = r[2]; } w.t = 4 + Math.random() * 6;
       }
       if (w.trans) { // sentar e levantar: passa por um ponto em pé junto ao assento, para as pernas não cruzarem o móvel
         const T = w.trans, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, vai = (a, b, k) => { P0.x = a[0] + (b[0] - a[0]) * k; P0.z = a[1] + (b[1] - a[1]) * k; }; T.t = Math.min(1, T.t + dt / T.d);
@@ -374,13 +384,18 @@ export function createWorld(el, getS, opts) {
           let dif = Math.atan2(dx, dz) - g.rotation.y; dif = Math.abs(Math.atan2(Math.sin(dif), Math.cos(dif))); vira(g, Math.atan2(dx, dz), dt, 8); let passo = w.v * (dif > 1.2 ? .12 : 1 - dif * .45) * dt, vx = dx / L * Math.min(L, passo), vz = dz / L * Math.min(L, passo);
           // desvio entre pessoas: cada uma cede para a própria direita, sem entrar em objetos
           for (const o of walkers.values()) { if (o === w || o.kind === 'a') continue; const ex = P0.x - o.g.position.x, ez = P0.z - o.g.position.z, e = Math.hypot(ex, ez); if (e < .01 || e > .75) continue; const frente = -(ex * dx + ez * dz) / (e * L), q = (.75 - e) * dt * (o.path.length ? 1.5 : 2.1); if (e < .46) { vx += ex / e * q; vz += ez / e * q; } if (frente > .3) { vx += -dz / L * q; vz += dx / L * q; if (e < .5) { vx *= .55; vz *= .55; } } }
-          const c0 = nav.custo(P0.x, P0.z), ok = (a, b) => nav.custo(a, b) <= Math.max(6, c0); if (ok(P0.x + vx, P0.z + vz)) { P0.x += vx; P0.z += vz; } else if (ok(P0.x + dx / L * passo, P0.z + dz / L * passo) || c0 === 90) { P0.x += dx / L * passo; P0.z += dz / L * passo; } else if (ok(P0.x + vx, P0.z)) P0.x += vx; else if (ok(P0.x, P0.z + vz)) P0.z += vz;
-          w.preso = (w.preso || 0) + (Math.hypot(P0.x - (w.ux ?? 1e9), P0.z - (w.uz ?? 1e9)) < passo * .2 ? dt : -dt); w.preso = Math.max(0, w.preso); w.ux = P0.x; w.uz = P0.z; if (w.preso > 1.4) { w.preso = 0; const f = w.path.at(-1), q = nav.rota(P0.x, P0.z, f[0], f[1]); w.path = q.pts; }
+          const c0=nav.custo(P0.x,P0.z),ok=(a,b)=>nav.custo(a,b)<255&&nav.custo(a,b)<=Math.max(6,c0); if (ok(P0.x + vx, P0.z + vz)) { P0.x += vx; P0.z += vz; } else if (ok(P0.x + dx / L * passo, P0.z + dz / L * passo) || (c0 === 90 && nav.custo(P0.x+dx/L*passo,P0.z+dz/L*passo)<255)) { P0.x += dx / L * passo; P0.z += dz / L * passo; } else if (ok(P0.x + vx, P0.z)) P0.x += vx; else if (ok(P0.x, P0.z + vz)) P0.z += vz;
+          w.preso = (w.preso || 0) + (Math.hypot(P0.x - (w.ux ?? 1e9), P0.z - (w.uz ?? 1e9)) < passo * .2 ? dt : -dt); w.preso = Math.max(0, w.preso); w.ux = P0.x; w.uz = P0.z; if (w.preso > 1.4) { w.preso = 0; const f = w.path.at(-1), q = nav.rota(P0.x, P0.z, f[0], f[1]); w.path=q.pts;if(q.blocked){w.lugar=null;w.entra=null;w.fim=null;w.st='parado';w.v=0;} }
         }
         animar(g, 'andar', t, dt, { vel: Math.max(.3, w.v || 0) });
       } else { const a = w.lugar; let pose = w.st; if (a) { P0.x += (a.p.x - P0.x) * Math.min(1, dt * 5); P0.z += (a.p.z - P0.z) * Math.min(1, dt * 5); w.sentado = a.h > .1; vira(g, a.ry, dt, 6); } else if (w.olha) vira(g, Math.atan2(w.olha.x - P0.x, w.olha.z - P0.z), dt, 5); else if (w.st === 'protesta' || p.off) vira(g, 0, dt, 3);
         if (w.aceno > 0) { w.aceno -= dt; pose = 'acena'; if (!a) vira(g, Math.atan2(camera.position.x - P0.x, camera.position.z - P0.z), dt, 9); } else if (pose === 'parado') { const q = Math.sin(t * .17 + w.h); pose = q > .55 ? 'telefone' : q < -.35 ? 'cruzado' : pose; } animar(g, pose, t, dt, { quadril: a?.h || undefined, sentado: a?.h > .1 }); }
       sombra(g.position, w.lugar && !w.path.length ? .8 : .66);
+    }
+    for(const gate of gates){
+      const nearby=[...walkers.values()].some(w=>{if(w.kind==='a')return false;const q=w.g.position.clone().sub(gate.g.position).applyAxisAngle(EIXO_Y,-gate.g.rotation.y);return Math.abs(q.x)<.58&&Math.abs(q.z)<1.25;});
+      gate.open+=(Number(nearby)-gate.open)*Math.min(1,dt*10);
+      for(const {leaf,side} of gate.leaves){leaf.scale.x=Math.max(.018,.31*(1-gate.open));leaf.position.x=side*(.165+.253*gate.open);}
     }
     for (const c of crowd) { animar(c.g, 'protesta', t, dt, { cartaz: c.cz }); sombra(c.g.position, .66, -.03); if (c.lbl) project(c.lbl, v2.copy(c.g.position).setY(2.15)); }
     animarRua(dt, t, sombra); manchas.count = nm; manchas.instanceMatrix.needsUpdate = true;
@@ -445,6 +460,9 @@ export function createWorld(el, getS, opts) {
   }
   let alertEls = []; function alertLabels(S, st) {
     const want = []; if (st.live.hot) want.push(['Desligamento térmico', 0, 3.6, 0]); else if (st.live.room > 34) want.push([`${Math.round(st.live.room)} °C`, 0, 3.6, 0]); if (st.live.out) want.push(['Queda de energia', 2, 3.6, 0]); if (st.live.over) want.push(['Potência insuficiente', -2, 3.6, 0]);
+    const security=(S.securityLog||[]).find(e=>e.site===st.id&&e.kind&&e.kind!=='digital'&&S.hour-e.hour<6);
+    if(security){const g=gates[0]?.g;want.push(['Incidente de segurança',g?.position.x??0,2.6,g?.position.z??(H/2-.7)]);}
+    if(st.live.secUntil>S.hour)want.push(['Interrupção digital',-2,3.3,1]);
     for (const v of st.servers) if (v.state === 'falha') { const g = modG.get(v.mod); if (g) want.push([`${v.name} em falha`, g.position.x, 2.9, g.position.z]); }
     while (alertEls.length < want.length) alertEls.push(lbl('', 'alert')); alertEls.forEach((e, i) => { const w = want[i]; e.style.display = w ? '' : 'none'; if (w) { const tx = '⚠ ' + w[0]; if (e.textContent !== tx) e.textContent = tx; project(e, v2.set(w[1], w[2], w[3])); } });
   }
@@ -515,7 +533,7 @@ export function createWorld(el, getS, opts) {
     focusOn(kind, id) { const g = kind === 'mod' ? modG.get(id) : walkers.get(id)?.g; if (g) focus = g.position.clone().setY(0); },
     setView(v) { if(v==='globe')abandonDelivery(); view = v; labelsEl.style.display = v === 'site' ? '' : 'none'; ctl.enabled = v === 'site'; if (v === 'globe') globe.refresh(); else globe.hide(); }, get view() { return view; },
     /** Apoio a testes: quem está com o corpo dentro de um objeto sem estar sentando, sentado ou levantando */
-    colisoes() { const r = []; for (const [id, w] of walkers) if (w.kind !== 'a' && !w.trans && !(w.lugar && !w.path.length) && nav.custo(w.g.position.x, w.g.position.z) === 90) r.push(id); const l = [...walkers.values()].filter(w => w.kind !== 'a'); let pares = 0; for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) if (l[i].g.position.distanceTo(l[j].g.position) < .24) pares++; return { dentro: r, pares, andando: l.filter(w => w.path.length).length, sentados: l.filter(w => w.sentado).length, rua: cen.peds.filter(p => cen.calcada.custo(p.g.position.x, p.g.position.z) === 90).length, praca: crowd.filter(c => cen.praca.custo(c.g.position.x, c.g.position.z) === 90).length }; },
+    colisoes() { const r = []; for (const [id, w] of walkers) if (w.kind !== 'a' && !w.trans && !(w.lugar && !w.path.length) && nav.custo(w.g.position.x, w.g.position.z) >= 90) r.push(id); const l = [...walkers.values()].filter(w => w.kind !== 'a'); let pares = 0; for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) if (l[i].g.position.distanceTo(l[j].g.position) < .24) pares++; return { dentro: r, pares, andando: l.filter(w => w.path.length).length, sentados: l.filter(w => w.sentado).length, rua: cen.peds.filter(p => cen.calcada.custo(p.g.position.x, p.g.position.z) === 90).length, praca: crowd.filter(c => cen.praca.custo(c.g.position.x, c.g.position.z) === 90).length }; },
     /** Nível em vista: -1, 0, 1.. ou 'f' (prédio inteiro por fora) */
     get nivel() { return nivel; }, setNivel(n) { if (n === nivel) return; const old=nivel; if(![0,'p','f'].includes(n))abandonDelivery(); nivel=n; if(build?.move){build.cell=null;}else if(build){build=null;ghost=null;U.uGrade.value=0;} rebuild(); if(['p','r','f'].includes(n)||['p','r','f'].includes(old))this.frameSite(); },
     /** Aparência do tempo agora, para o som e os testes */

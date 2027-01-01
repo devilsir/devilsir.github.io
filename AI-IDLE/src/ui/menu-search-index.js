@@ -4,8 +4,8 @@ import { PRODUCTS } from '../data/market.js';
 
 const meta = {
   'trabalho:Tarefas':['Aceite encomendas de clientes e acompanhe as tarefas.','trabalhar missão encomenda cliente aceitar proposta projeto entrega serviço tarefa','aceitar tarefa|pegar encomenda|trabalhar|ganhar dinheiro com encomendas'],
-  'trabalho:Agentes':['Ative e configure agentes de IA, modelos e ferramentas.','criar agente contratar ia assistente robô configurar modelo rag memória ferramenta supervisão','contratar agente|criar agente|ativar agente|contratar ia|agentes'],
-  'produtos:Seus produtos':['Gerencie preço, usuários, capacidade e planos de produtos existentes.','produto aplicativo cliente usuário preço assinatura receita consumo fila latência plano editar comercializar vender','alterar preço|mudar preço produto|gerenciar produtos|usuários'],
+  'trabalho:Agentes':['Ative e configure agentes de IA, modelos e ferramentas.','criar agente contratar ia assistente robô configurar modelo rag memória ferramenta supervisão trocar modelo selecionar todos agrupar excluir desativar lote atualizar programação','contratar agente|criar agente|ativar agente|contratar ia|agentes|trocar modelo dos agentes|trocar todos os agentes|desativar agentes|excluir agentes|agrupar agentes|gerenciar agentes'],
+  'produtos:Seus produtos':['Gerencie preço, usuários, capacidade e planos de produtos existentes.','produto aplicativo cliente usuário preço assinatura receita consumo fila latência plano editar comercializar vender cota franquia tokens limite semanal cinco horas simultâneo','alterar preço|mudar preço produto|gerenciar produtos|usuários|limite de tokens|limites simultâneos|limites extras|aumentar limite|cota de tokens|franquia de tokens|limite semanal|limite de 5 horas'],
   'produtos:Novo produto':['Crie um produto e escolha o modelo de IA.','criar aplicativo lançar produto novo serviço desenvolver vender comercializar chatbot api','criar produto|novo produto|lançar produto|criar aplicativo'],
   'mercado:Contratos corporativos':['Veja propostas e contratos de clientes empresariais.','contrato empresa corporação cliente corporativo sla proposta negócio vender serviço','contrato corporativo|contratos empresa'],
   'mercado:Benchmarks':['Compare avaliações simuladas, suas IAs e as concorrentes.','benchmark benchmarks avaliação ranking capacidade classificação velocidade custo modelo teste','benchmark|ranking de modelos|avaliar modelos|testar modelos'],
@@ -21,7 +21,7 @@ const meta = {
   'modelos:Contratos':['Gerencie contratos de API e níveis de consumo.','api contrato fornecedor contratar token limite faturamento consumo preço requisição','contratar api|comprar api|cancelar api|contratos de api|api'],
   'modelos:Calculadora':['Calcule os custos de entrada e saída de tokens.','calcular conta preço tokens custo api entrada saída orçamento inferência estimativa','calcular tokens|custo tokens|calcular api|quanto custa token'],
   'laboratorio:Experimentos':['Audite segurança, privacidade, factualidade e robustez dos modelos.','auditoria avaliação teste laboratório experimentos privacidade robustez procedência segurança modelo','auditar modelo|testar segurança da ia|experimentos|auditoria de modelos'],
-  'construir:Segurança':['Veja proteção e incidentes da instalação.','segurança física firewall proteção backup monitoramento incidente cibersegurança incêndio','segurança da instalação|proteção do datacenter|incidentes digitais|segurança'],
+  'construir:Segurança':['Veja proteção e incidentes da instalação.','segurança física catraca câmera barreira cerca metal acesso firewall proteção backup monitoramento incidente cibersegurança incêndio','segurança da instalação|proteção do datacenter|incidentes digitais|segurança'],
   'laboratorio:Arquitetura':['Visualize a arquitetura e os componentes de um modelo.','arquitetura rede neural transformer parâmetros camada camada atenção arquitetura modelo','arquitetura modelo|ver arquitetura'],
   'pesquisa:Publicações':['Publique artigos e licencie tecnologia.','publicar artigo pesquisa paper licenciar tecnologia ciência publicação','publicar artigo|licenciar tecnologia'],
   'hardware:Servidores':['Gerencie servidores instalados, funções, estado e reparos.','servidor reparar defeito manutenção instalar hardware gpu inferência treino servidor ligado desligar','servidores|consertar servidor|reparar servidor|configurar servidor|hospedar servidor'],
@@ -31,7 +31,7 @@ const meta = {
   'construir:Instalação':['Confira energia, refrigeração, PUE e uso de TI.','energia temperatura calor cpu gpu resfriar refrigeração potência consumo pue sobreaquecer energia instalação','temperatura|calor|consumo de energia|pue|refrigeração'],
   'hardware:Comprar':['Compre kits e peças para montar servidores.','comprar peça hardware gpu placa vídeo processador ram ssd fonte kit placa mãe equipamento compra fornecedor','comprar hardware|comprar peças|comprar kit|comprar servidor'],
   'hardware:Estoque':['Confira peças recebidas, monte e instale servidores.','estoque peça montar servidor montagem instalar desmontar equipamento componente vender peça','montar servidor|instalar servidor|peças estoque|vender peças|estoque'],
-  'hardware:Nuvem':['Alugue GPUs e administre capacidade na nuvem.','alugar locar nuvem cloud gpu acelerador reserva hospedagem aluguel','alugar gpu|alugar na nuvem|nuvem|gpu nuvem'],
+  'hardware:Nuvem':['Alugue GPUs e administre capacidade na nuvem.','alugar locar nuvem cloud gpu acelerador reserva hospedagem aluguel','alugar gpu|alugar na nuvem|nuvem|gpu nuvem|comprar nuvem|aumentar gpu na nuvem|alugar mais gpu'],
   'construir:Energia':['Escolha contrato e fonte de energia.','contrato energia eletricidade renovável tarifação fonte rede comprar energia energia elétrica','contrato energia|trocar energia|fonte energia'],
   'construir:Água':['Gerencie mananciais, fontes, reservatórios e outorga.','água consumo seca outorga manancial poço reuso reutilizar captação fonte wue reservatório','gerenciar água|trocar fonte água|fonte de água|falta água|wue|outorga'],
   'hardware:Cabe?':['Verifique VRAM, quantização, tamanho de modelo e lote.','calcular memória vram ram contexto parâmetros quantização bits modelo cabe gpu capacidade inferência','o modelo cabe|calcular vram|quanto de vram|cabe na gpu'],
@@ -116,5 +116,6 @@ export function localizarNoMenu(grupos,query,limit=7){
     }
     if(valid)results.push({...item,score:score+strong*2});
   }
-  const seen=new Set();return results.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title,'pt-BR')).filter(r=>!seen.has(r.key)&&seen.add(r.key)).slice(0,Math.max(0,Math.min(20,Number(limit)||0)));
+  const seen=new Set(), ranked=results.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title,'pt-BR')).filter(r=>!seen.has(r.key)&&seen.add(r.key));
+  return limit===null?ranked:ranked.slice(0,Math.max(0,Math.min(ranked.length,Number(limit)||0)));
 }

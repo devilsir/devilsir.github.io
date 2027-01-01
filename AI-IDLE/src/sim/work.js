@@ -55,9 +55,39 @@ export function hireAgent(S, role, ref, name) {
 export const desks = S => stationSlots(S).length;
 export const agentCap = S => desks(S) * 2;
 export function fireAgent(S, id) { const a = S.agents.find(x => x.id === id); if (!a) return no('Agente não encontrado.'); release(S, a); S.agents = S.agents.filter(x => x.id !== id); emit('sites'); return yes('Agente desativado.'); }
-export function setAgent(S, a, o) {
-  if (o.ref) { const b = refOk(S, o.ref); if (b) return no(b); } if (o.tools && !has(S, 'ferramentas')) return no('Pesquise Uso de ferramentas.'); if (o.rag && !has(S, 'rag')) return no('Pesquise RAG.'); if (o.mem && !has(S, 'memoria')) return no('Pesquise Memória externa.');
-  Object.assign(a, o); return yes('Agente atualizado.');
+function agentChangeError(S,o) {
+  if(o.ref){const bad=refOk(S,o.ref);if(bad)return bad;}
+  if(o.tools&&!has(S,'ferramentas'))return 'Pesquise Uso de ferramentas.';
+  if(o.rag&&!has(S,'rag'))return 'Pesquise RAG.';
+  if(o.mem&&!has(S,'memoria'))return 'Pesquise Memória externa.';
+  return '';
+}
+export function setAgent(S,a,o) {
+  const bad=agentChangeError(S,o);if(bad)return no(bad);
+  Object.assign(a,o);if(o.ref&&a.st==='sem modelo')a.st=a.task?'trabalhando':'livre';
+  return yes('Agente atualizado.');
+}
+export function selectedAgents(S,ids) {
+  const unique=new Set(Array.isArray(ids)?ids:[]),agents=S.agents.filter(a=>unique.has(a.id));
+  return agents.length&&agents.length===unique.size?agents:null;
+}
+export function bulkSetAgents(S,ids,change) {
+  const agents=selectedAgents(S,ids);if(!agents)return no('Selecione agentes válidos.');
+  const o=Object.fromEntries(Object.entries(change||{}).filter(([k])=>['ref','tools','rag','mem','sup'].includes(k)));
+  if(!Object.keys(o).length)return no('Escolha uma alteração.');
+  if(Object.hasOwn(o,'ref')&&(typeof o.ref!=='string'||!o.ref))return no('Modelo inválido.');
+  for(const k of ['tools','rag','mem','sup'])if(Object.hasOwn(o,k)&&typeof o[k]!=='boolean')return no('Configuração inválida.');
+  const bad=agentChangeError(S,o);if(bad)return no(bad);
+  let changed=0;
+  for(const a of agents){if(Object.entries(o).some(([k,v])=>a[k]!==v)){setAgent(S,a,o);changed++;}}
+  return yes(changed+' agente(s) atualizado(s). Experiência, histórico e tarefas preservados.',{changed});
+}
+export function bulkFireAgents(S,ids) {
+  const agents=selectedAgents(S,ids);if(!agents)return no('Selecione agentes válidos.');
+  const keys=new Set(agents.map(a=>a.id));
+  for(const a of agents)release(S,a);
+  S.agents=S.agents.filter(a=>!keys.has(a.id));emit('sites');
+  return yes(agents.length+' agente(s) desativado(s). Tarefas continuam na fila.',{removed:agents.length});
 }
 export function supervision(S) { const q = deptPower(S, 'qualidade', 'seg') + .25 * S.staff.filter(p => p.role === 'fundador').length; return clamp(q * 5 / Math.max(1, S.agents.filter(a => a.sup).length), 0, 1); }
 /** Probabilidade de uma etapa sair correta, comparando a competência com a dificuldade */

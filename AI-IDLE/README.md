@@ -96,3 +96,13 @@ Veja [docs/FORMULAS.md](docs/FORMULAS.md) e [docs/FONTES.md](docs/FONTES.md).
 - `src/ui/panelsB.js`, `src/ui/nav.js`, `src/ui/menu-search-index.js`: abas Experimentos e Segurança, histórico e atalhos de construção.
 - `src/ui/panelsC.js`, `src/ui/dom.js`, `src/ui/style.css`, `src/main.js`: controles de franquia em tokens com passos, limites extras opcionais e atualização estável sem desmontar a interface.
 - Verificação: `node tests/run.mjs`, `node tests/menu-search.mjs` e `node tests/lab-security-geometry.mjs`.
+
+### Busca global e segurança física
+- `src/ui/menu-search.js` e `src/ui/menu-search-index.js`: catálogo único de todos os menus, contagem total de resultados e opção de expandir a lista, com atalhos das políticas de tokens e infraestrutura.
+- `src/render/nav.js`, `src/render/seat-access.js`, `src/render/world.js`: obstáculos rígidos para cercas, rota central pela catraca, detecção de áreas fechadas sem caminho e abertura visual quando funcionários se aproximam. A cena congela com a pausa.
+- `src/sim/security.js`: proteção de acesso por instalação (catraca, cercamento adjacente, câmeras), incidentes físicos simulados e consequências de custos, confiança, vazamento e reparo. O histórico distingue incidentes digitais e físicos.
+- `tests/security-passage.mjs`: geometria de um bloco, rotas de ida e volta nas quatro rotações e bloqueio de passagem sem abertura.
+
+### Gerenciamento de agentes em lote
+- `src/ui/agent-bulk.js`, `src/ui/panelsA.js` e `src/ui/style.css`: seleção individual e coletiva, filtros por função e modelo, agrupamento, troca de modelo e configurações, desativação em duas etapas. O menu permanece estável durante a simulação.
+- `src/sim/work.js`: valida todas as seleções e pré-requisitos antes de aplicar mudanças; trocar modelo preserva experiência, custos e tarefas, desativar libera a referência do executor sem descartar o progresso. `tests/run.mjs` e `tests/menu-search.mjs` verificam esses comportamentos.

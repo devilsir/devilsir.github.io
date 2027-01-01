@@ -1,5 +1,5 @@
 // Painéis: Empresa, Modelos (mercado, contratos, calculadora), Trabalho (agentes, fluxo), Pessoas (RH).
-import { h, g, num, short, usd, pct, tok, dateStr, params, bar, meter, stat, liveReadout, tag, btn, edu, chart, hbars, RES, tt } from './dom.js';
+import { h, g, num, short, usd, pct, tok, dateStr, params, bar, meter, stat, liveReadout, refreshReadouts, tag, btn, edu, chart, hbars, RES, tt } from './dom.js';
 import { MODELS, MODEL, VENDORS, LIC, PLANS, API_TIERS, DOM, DK } from '../data/models.js';
 import { AGENT_ROLES, ROLES, DEPTS, SK, TRAITS, STAGES } from '../data/people.js';
 import { GOALS } from '../data/market.js';
@@ -10,6 +10,7 @@ import { MISSIONS } from '../sim/missions.js';
 import { researchRate } from '../sim/game.js';
 import { fame, currentUsers } from '../sim/market.js';
 import { stationRoster } from '../sim/stations.js';
+import { agentBulk } from './agent-bulk.js';
 import { nomeNivel } from '../sim/niveis.js';
 
 export const field = (G, k, def) => G.form[k] ?? def;
@@ -109,6 +110,12 @@ function calc(G) {
 // ================================================================ TRABALHO
 export const trabalho = {
   id: 'trabalho', n: 'Trabalho', tabs: ['Tarefas', 'Agentes', 'Fluxo'],
+  refresh(G,root,tab){
+    if(tab!=='Agentes'||!root)return false;
+    const node=root.querySelector('[data-agent-structure]');
+    if(!node||node.dataset.agentStructure!==agentStructure(G.S))return false;
+    refreshReadouts(node);return true;
+  },
   render(G, tab) {
     const S = G.S;
     if (tab === 'Agentes') return agents(G);
@@ -129,14 +136,15 @@ export function taskCard(G, t) {
     t.wait ? h('div.row', { style: { marginTop: '6px' } }, h('b', t.wait === 'aprovar' ? 'Aguardando sua aprovação.' : t.wait === 'orcamento' ? 'Orçamento de tokens esgotado.' : 'Limite de rodadas atingido.'), t.wait === 'aprovar' ? btn('Aprovar entrega', () => { RES(W.decideTask(S, t.id, 'entregar')); G.rerender(); }, { cls: 'pri sm' }) : [btn('Entregar assim', () => { RES(W.decideTask(S, t.id, 'entregar')); G.rerender(); }, { cls: 'sm' }), btn('Dobrar orçamento', () => { RES(W.decideTask(S, t.id, 'orcamento')); G.rerender(); }, { cls: 'sm' }), btn('Escalar para pessoas', () => { RES(W.decideTask(S, t.id, 'humano')); G.rerender(); }, { cls: 'sm' })]) : null,
     h('div.row', { style: { marginTop: '4px' } }, btn('Cancelar', () => { RES(W.cancelTask(S, t.id)); G.rerender(); }, { cls: 'sm dng' })));
 }
+const agentStructure=S=>JSON.stringify([W.agentCap(S),S.agents.map(a=>[a.id,a.ref,a.role]),modelOpts(S).map(([r])=>[r,W.refOk(S,r)]),['rag','memoria','ferramentas'].map(k=>has(S,k))]);
 function agents(G) {
   const S = G.S, opts = modelOpts(S).filter(([r]) => !W.refOk(S, r)), all = modelOpts(S), cap = W.agentCap(S);
-  return h('div', edu('Cada agente usa um modelo: contratado por ', g('api', 'API'), ' ou hospedado por você. Ferramentas, ', g('rag', 'RAG'), ' e memória externa mudam a qualidade e o custo. A métrica que importa é o ', h('b', 'custo por tarefa concluída corretamente'), '.'),
+  return h('div',{'data-agent-structure':agentStructure(S)}, edu('Cada agente usa um modelo: contratado por ', g('api', 'API'), ' ou hospedado por você. Ferramentas, ', g('rag', 'RAG'), ' e memória externa mudam a qualidade e o custo. A métrica que importa é o ', h('b', 'custo por tarefa concluída corretamente'), '.'),
     h('div.card', h('h4', 'Ativar novo agente', h('span.r.muted', `${S.agents.length}/${cap} vagas`)), h('p.muted', `${W.desks(S)} estações: 1 pessoa e 2 agentes de IA por estação, ao mesmo tempo.`), S.agents.length > cap ? h('p.muted', `${S.agents.length - cap} agentes sem estação; construa mais mesas para acomodá-los.`) : null, h('div.row', sel(G, 'ag.role', 'programador', Object.entries(AGENT_ROLES).map(([k, r]) => [k, r.n])), sel(G, 'ag.ref', opts[0]?.[0] || '', all.map(([r, n]) => [r, n + (W.refOk(S, r) ? ' — ' + W.refOk(S, r) : ''), !!W.refOk(S, r)]))),
       h('p.muted', AGENT_ROLES[field(G, 'ag.role', 'programador')].d, ' Domínio mais importante: ', DOM[AGENT_ROLES[field(G, 'ag.role', 'programador')].dom], '.'),
       (() => { const ref = field(G, 'ag.ref', opts[0]?.[0]), m = getModel(S, ref), R = AGENT_ROLES[field(G, 'ag.role', 'programador')]; if (!m) return null; const q = W.agentQuality(S, { ref, role: field(G, 'ag.role', 'programador'), tools: has(S, 'ferramentas'), sup: true, xp: 0 }, 50, R.dom); return h('p', `Probabilidade estimada de acerto numa etapa de dificuldade 50: `, h('b', pct(W.pOk(q, 50))), m.m?.pin ? ` · custo estimado ≈ ${usd(W.TOK_UNIT.in * .85 * W.apiPrice(S, m.m.id, 'in') + W.TOK_UNIT.out * .85 * W.apiPrice(S, m.m.id, 'out'), 3)}/hora de trabalho` : ' · custo: capacidade do seu servidor'); })(),
       btn('Ativar agente', () => { RES(W.hireAgent(S, field(G, 'ag.role', 'programador'), field(G, 'ag.ref', opts[0]?.[0]))); G.rerender(); }, { cls: 'pri', disabled: !opts.length || S.agents.length >= cap })),
-    S.agents.length ? h('table.t', h('tr', h('th', 'Agente'), h('th', 'Modelo'), h('th.n', 'Acertos'), h('th.n', 'Custo'), h('th.n', 'Custo/acerto'), h('th', 'Estado')), S.agents.map(a => h('tr.click', { onclick: () => { G.form.agSel = a.id; G.rerender(); } }, h('td', h('b', a.n), h('div.muted', AGENT_ROLES[a.role].n)), h('td', getModel(S, a.ref)?.n || '—'), h('td.n', `${a.ok}/${a.ok + a.bad}`), h('td.n', usd(a.cost, 2)), h('td.n', a.ok ? usd(a.cost / a.ok, 3) : '—'), h('td', tag(a.st, a.st === 'trabalhando' ? 'g' : a.st === 'sem modelo' ? 'b' : ''))))) : h('div.empty', 'Nenhum agente ainda.'),
+    agentBulk(G,modelOpts,sel,field),
     G.form.agSel && S.agents.find(a => a.id === G.form.agSel) ? agentCard(G, S.agents.find(a => a.id === G.form.agSel)) : null);
 }
 export function agentCard(G, a) {
@@ -144,7 +152,7 @@ export function agentCard(G, a) {
   return h('div.card.hl', h('h4', a.n, h('span.r', tag(AGENT_ROLES[a.role].n, 'v'))), h('div.row', 'Modelo: ', sel(G, 'agm.' + a.id, a.ref, modelOpts(S).map(([r, n]) => [r, n, !!W.refOk(S, r)]), { on: () => { RES(W.setAgent(S, a, { ref: G.form['agm.' + a.id] })); G.rerender(); } })),
     h('div.row', opt('tools', 'Ferramentas', 'ferramentas'), opt('rag', 'RAG', 'rag'), opt('mem', 'Memória externa', 'memoria'), opt('sup', 'Supervisão humana', null)),
     h('p.muted', `Supervisão disponível: ${pct(W.supervision(S))} (pessoas de Qualidade e o fundador dividem a atenção entre os agentes supervisionados). Tokens consumidos: ${tok(a.tok)}.`),
-    btn('Desativar', () => { RES(W.fireAgent(S, a.id)); G.form.agSel = null; G.rerender(); }, { cls: 'sm dng' }));
+    btn('Desativar', () => { if(!confirm('Desativar '+a.n+'?'))return; RES(W.fireAgent(S, a.id)); G.form.agSel = null; G.rerender(); }, { cls: 'sm dng' }));
 }
 function flow(G) {
   const S = G.S, F = S.flow, who = [['qualquer', 'Agente ou pessoa'], ['agente', 'Só agentes'], ['humano', 'Só pessoas']];
