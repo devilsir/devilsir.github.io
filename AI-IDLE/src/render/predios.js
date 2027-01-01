@@ -29,12 +29,12 @@ const LOJA = { br: [0xc4513f, 0x2f7f6e, 0xd9a441, 0x3f5f9a], us: [0x2f4a7a, 0x8a
 const PORTAS = [0x2f5f9a, 0xb5342c, 0x2f6a4a, 0xe0b23a, 0x6a3f7a, 0x1f2a3a], esc = (d, a) => a[Math.floor(d.r() * a.length)];
 
 /** Prédio vizinho. Devolve [largura, altura, profundidade] para a sombra. max = andares permitidos */
-export function predio(k, d, x, z, w, e, B, reg, max = 9) {
+export function predio(k, d, x, z, w, e, B, reg, max = 9, backdrop=false) {
   const l = E[reg] || E.br; let q = d.r() * l.reduce((a, o) => a + o.p, 0), o = l[0]; for (const i of l) { q -= i.p; if (q <= 0) { o = i; break; } }
   const mod = o.l === 'arcos' ? 1.8 : 1.5, c = esc(d, o.c), nA = Math.min(max, o.and[0] + Math.floor(d.r() * (o.and[1] - o.and[0] + 1))), h = 2.25 * nA; w = Math.round(w / mod) * mod; if (o.teto === 'torre') w = mod * 3; e = Math.round(e / mod) * mod;
-  const f = { c, r: .8, l: o.l, e: 1.05 }, m = { c, k: .6, r: .9, l: 'reboco' }, zf = z + e / 2, alto = .78 + h, lo = esc(d, LOJA[reg] || LOJA.br), casa = o.t === 'porta' || o.t === 'georgiana' || o.t === 'varanda', yb = casa ? -.1 : .78, br = { c: 0xece7da, r: .8 };
+  const f = { c, r: .8, l: o.l, e: 1.05 }, m = { c, k: .6, r: .9, l: 'reboco' }, zf = z + e / 2, alto = .78 + h, lo = esc(d, LOJA[reg] || LOJA.br), t=backdrop&&['loja','duka','arcada','lanternas','saguao'].includes(o.t)?'porta':o.t,casa=t==='porta'||t==='georgiana'||t==='varanda', yb = casa ? -.1 : .78, br = { c: 0xece7da, r: .8 };
   k.caixa(w, alto - yb, e, f, x, yb, z, { b: 0, fixo: [Math.floor(d.r() * 6), Math.floor(d.r() * 4)] }); if (!casa) { k.caixa(w - (o.t === 'arcada' ? .5 : -.04), .9, e - (o.t === 'arcada' ? .5 : -.04), m, x, -.1, z, { b: 0 }); k.caixa(w + .16, .1, e + .16, { ...m, k: .85 }, x, .78, z, { b: .02 }); } else k.caixa(w + .1, .22, e + .1, { c: 0x8f8d88, r: .95, l: 'reboco' }, x, -.12, z, { b: 0 });
-  terreo(k, d, o.t, x, zf, w, lo, m, reg);
+  terreo(k,d,t,x,zf,w,lo,m,reg);
   // sacadas
   if (o.s) for (let y = 1.75 + (d.r() < .5 ? 2.25 : 0); y < alto - .6; y += 2.25) if (d.r() < o.s) for (const s of [-1, 1]) { const vx = x + s * w * .25; k.caixa(1.25, .07, .46, { ...m, k: .9 }, vx, y - .38, zf + .2, { b: .01 }); if (reg === 'br' && nA > 2) k.caixa(1.25, .3, .025, { c: 0xa9c4cc, r: .2, m: .2 }, vx, y - .31, zf + .42, { b: 0 }); else { k.caixa(1.25, .025, .025, P.aco, vx, y - .04, zf + .42, { b: 0 }); for (let j = 0; j < 7; j++) k.caixa(.014, .27, .014, P.aco, vx - .6 + j * .2, y - .31, zf + .42, { b: 0 }); } if (reg === 'in' && d.r() < .6) for (let j = 0; j < 4; j++) k.caixa(.2, .26, .012, { c: esc(d, [0xd9443f, 0xe8e2d4, 0x3f7fb0, 0xe8b03a]), r: .95, l: 'roupa' }, vx - .42 + j * .28, y - .3, zf + .46, { b: 0 }); else if (d.r() < .6) copa(k, d, vx + (d.r() - .5) * .6, y - .02, zf + .28, .24, .14, .12, 9, .24, B.folha, { cel: CEL.cerca, vento: .4 }); }
   if (o.x === 'escada') { const ex = x + w * .25; for (let y = 1.5, i = 0; y < alto - .8; y += 2.25, i++) { k.caixa(1.5, .04, .5, P.grafite, ex, y, zf + .27, { b: 0 }); k.caixa(1.5, .02, .02, P.grafite, ex, y + .38, zf + .5, { b: 0 }); for (let j = 0; j < 6; j++) k.caixa(.016, .38, .016, P.grafite, ex - .72 + j * .29, y, zf + .5, { b: 0 }); if (y + 2.25 < alto - .8) for (const s of [-.07, .07]) k.caixa(.03, 2.5, .03, P.grafite, ex, y - .1, zf + .3 + s, { rz: i % 2 ? .5 : -.5, b: 0 }); } }
@@ -115,7 +115,13 @@ const M = {
     d: k => { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.cil(.03, .035, 4.2, P.aco, a * .38, -.1, b * .38, 5, { rx: -b * .09, rz: a * .09, b: 0 }); for (let i = 1; i < 4; i++) for (const s of [-1, 1]) { k.caixa(1.05 - i * .2, .03, .03, P.aco, 0, i, s * (.56 - i * .1), { b: 0 }); k.caixa(.03, .03, 1.05 - i * .2, P.aco, s * (.56 - i * .1), i, 0, { b: 0 }); } for (let i = 0; i < 12; i++) k.caixa(.2, .75, .02, { c: 0xc8ccca, m: .5, r: .4 }, Math.sin(i * .5236) * .55, 4.1 + Math.cos(i * .5236) * .55 - .375, .22, { rz: -i * .5236, b: 0 }); k.cil(.08, .08, .3, P.grafite, 0, 3.95, .1, 10, { rx: Math.PI / 2 }); k.caixa(.03, .5, .8, { c: 0xb5442f }, 0, 3.85, -.7, { b: 0 }); k.cil(.75, .75, .6, { c: 0x8fa0a0, m: .4, r: .5, l: 'canelado' }, 1.6, -.1, .4, 20); k.cil(.69, .69, .02, { c: 0x3f8f93, r: .1 }, 1.6, .5, .4, 20, { b: 0 }); },
     r: k => { [0xc0392f, 0x2f6fb0].forEach((c, i) => moto(k, i * .75, 0, Math.PI / 2 + .25, c)); } },
 };
-export function marcos(k, d, reg, L) { const m = M[reg] || M.br; k.em(L.e[0], 0, L.e[1], .5, 0, 0, k => m.e(k, d)); k.em(L.d[0], 0, L.d[1], -.35, 0, 0, k => m.d(k, d)); k.em(L.r[0], 0, L.r[1], 0, 0, 0, k => m.r(k, d)); }
+export function marcos(k,d,reg,L,connected=false){const m=M[reg]||M.br;k.em(L.e[0],0,L.e[1],.5,0,0,k=>{
+ if(connected&&['br','us','in'].includes(reg)){
+  k.cil(.36,.41,.18,P.concreto,0,-.065,0,14,{b:.02});k.cil(.27,.3,.05,tinta(0x73a6b0,.25),0,.11,0,14,{b:0});
+  k.cil(.04,.07,.5,P.aco,0,.11,0,9);k.cil(.14,.16,.06,P.concreto,0,.56,0,12);
+  for(const x of [-.9,.9]){k.caixa(.67,.04,.29,P.madeira,x,.3,0,{b:.008});for(const p of [-.23,.23])k.caixa(.045,.32,.26,P.grafite,x+p,-.03,0,{b:0});}
+ }else m.e(k,d);
+ }); k.em(L.d[0], 0, L.d[1], -.35, 0, 0, k => m.d(k, d)); k.em(L.r[0], 0, L.r[1], 0, 0, 0, k => m.r(k, d)); }
 
 /** Acabamento interno e cores de rua por região: p parede, q painel, f piso, calc calçada, car carros estacionados */
 export const AMBIENTE = {

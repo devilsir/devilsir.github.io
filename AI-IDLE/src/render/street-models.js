@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { Lote } from './lote.js';
 import { P,luz,tinta } from './models3d.js';
 
-export function streetShop(k,type){
- const ice=type==='ice',accent=tinta(ice?0xec8aa2:0x3d8870,.55),wall=tinta(ice?0xffe4dc:0xe5ecdf,.83);
+export function streetShop(k,type,style={}){
+ const ice=type==='ice',accent=tinta(style.color||(ice?0xec8aa2:0x3d8870),.55),wall=tinta(ice?0xffe4dc:0xe5ecdf,.83),trim=tinta(style.trim||0xe4c49d,.76);
+
  k.caixa(2.9,.1,2.35,P.concreto,0,-.065,0,{b:.014});
  k.caixa(2.8,.13,.42,accent,0,2.04,.87,{b:.022});
  k.caixa(2.72,.62,.12,wall,0,.035,1.02);
@@ -13,11 +14,31 @@ export function streetShop(k,type){
   k.caixa(.09,1.25,.09,accent,x,.86,-.87);
  }
  k.caixa(2.74,.11,.15,accent,0,2.04,-.88,{b:.01});
- k.caixa(2.66,.78,.38,wall,0,.035,-.82,{b:.025});
- k.caixa(2.74,.08,.48,P.madeira,0,.79,-.83,{b:.018});
+ if(ice){k.caixa(2.66,.78,.38,wall,0,.035,-.82,{b:.025});k.caixa(2.74,.08,.48,P.madeira,0,.79,-.83,{b:.018});}
+ else{
+  k.caixa(1.53,.55,.15,wall,-.485,.035,-.98,{b:.01});
+  k.caixa(1.5,.04,.055,P.aco,-.48,.60,-1.066,{b:.005});
+  k.caixa(1.5,.62,.018,P.vidro,-.48,.64,-1.067,{b:0});
+  for(const x of [-1.23,-.48,.28])k.caixa(.037,1.24,.065,accent,x,.035,-1.05,{b:.004});
+  k.caixa(.05,1.87,.075,accent,1.23,.035,-1.045,{b:.005});
+  k.caixa(.96,.075,.09,accent,.76,1.86,-1.04,{b:.006});
+  k.caixa(1.4,.71,.29,wall,-.55,.035,-.025,{b:.02});
+  k.caixa(1.45,.065,.32,P.madeira,-.55,.745,-.025,{b:.014});
+  k.caixa(.27,.11,.22,P.grafite,-.25,.81,-.025,{b:.01});
+  k.caixa(.19,.06,.03,luz(0x9be2bf,1.8),-.25,.90,-.14,{b:.003});
+  for(let i=0;i<4;i++)k.caixa(.15,.10,.12,tinta([0xbcd49a,0xe1aa6e,0xc97164,0x7eb4d2][i],.73),-.95+i*.18,.81,.02,{b:.006});
+ }
+ k.caixa(2.76,.035,.64,trim,0,2.17,.81,{b:.01});
+ k.caixa(2.7,.018,.45,{...P.vidro,c:0xbdd9e4},0,2.20,.19,{b:0});
+ for(const x of [-1.30,1.30])k.caixa(.07,.035,1.63,accent,x,2.17,.08,{b:.004});
  for(const x of [-1.24,1.24])k.caixa(.06,1.18,.06,accent,x,.87,-.95);
  k.caixa(2.9,.21,.11,accent,0,1.79,-1.07);
- for(let i=0;i<10;i++){const x=-1.35+i*.3;k.caixa(.29,.055,.72,i%2?P.branco:accent,x,1.98,-1.32,{rx:.12,b:.005});k.caixa(.28,.16,.04,i%2?P.branco:accent,x,1.8,-1.67,{b:.006});}
+ for(let i=0;i<10;i++){const x=-1.35+i*.3;
+  const mat=style.roof==='flat'?trim:style.roof==='gable'?(i%2?accent:trim):(i%2?P.branco:accent);
+  k.caixa(.29,.055,.72,mat,x,1.98,-1.32,{rx:style.roof==='flat'?.02:style.roof==='gable'?.30:.12,b:.005});
+  k.caixa(.28,.13,.04,mat,x,1.83,-1.67,{b:.006});}
+ for(const x of [-1.08,1.08])k.quad(.14,.028,luz(0xffd8a6,2.2),x,1.76,-1.01);
+
  if(ice){
   k.caixa(1.5,.11,.43,P.branco,-.45,.9,-.26,{b:.025});
   for(let i=0;i<5;i++){const x=-1.02+i*.26;k.caixa(.22,.09,.21,tinta([0xefb266,0xf1ced6,0x91c996,0xe6d7a6,0xa77858][i],.75),x,1.01,-.25,{b:.016});}
@@ -25,7 +46,7 @@ export function streetShop(k,type){
   k.cil(.09,.025,.22,P.madeira,.9,1.4,-.92,12);k.esf(.115,tinta(0xffd6e1,.6),.9,1.66,-.92,{seg:12});
  }else{
   for(const y of [.65,1.05,1.45]){k.caixa(2.1,.055,.33,P.madeira,0,y,.79);for(let i=0;i<7;i++){const x=-.9+i*.3;k.caixa(.19,.19,.18,tinta([0xf0b34d,0x81ad69,0xcc6053,0x75a8c8][(i+Math.round(y*10))%4],.7),x,y+.055,.76,{b:.008});}}
-  k.caixa(.32,.14,.25,P.grafite,.86,.87,-.82,{b:.02});
+  
  }
 }
 export function streetBus(k){

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Lote } from './lote.js';
 import { P,luz,tinta } from './models3d.js';
-import { streetLayout,lightPhase,vehicleStep,clearCrosswalk,movePoint } from './street-layout.js';
+import { streetLayout,shopRoute,lightPhase,vehicleStep,clearCrosswalk,movePoint } from './street-layout.js';
 import { streetShop,streetBus,streetDog,streetProp } from './street-models.js';
 import { animar } from './pessoas.js';
 
@@ -36,21 +36,24 @@ function act(p,target,pose,t,dt,speed=1.05){
  p.g.position.set(p.pos[0],-.055,p.pos[1]);animar(p.g,m.moving?'andar':pose,t,dt,{vel:speed});
  return m.arrived;
 }
-function shopActor(R,shop,gente,id,origin){
- const p=actor(gente(id,origin[0],origin[1],{}),origin);
+function shopActor(R,shop,gente,id,l,lane=0){
+ const route=shopRoute(l,shop,lane),origin=route.origin,p=actor(gente(id,origin[0],origin[1],{}),origin);
  const prop=streetProp(R,shop.type==='ice');p.g.userData.ossos[6].add(prop);prop.position.set(0,-.19,.03);prop.visible=false;
- return {p,prop,shop,origin,phase:'approach',timer:0};
+ return {p,prop,shop,route,lane,origin,phase:'approach',timer:0,way:0,visits:0,walked:0};
 }
 export function createStreetLife(R,cen,st,gente){
- const l=cen.street||streetLayout(st.w,st.h,cen.rua),root=new THREE.Group();cen.fora.add(root);
- const signs=[],people=[],shoppers=[];
+ const l=cen.street||streetLayout(st.w,st.h,cen.rua,st.region),root=new THREE.Group();cen.fora.add(root);
+ const signs=[],openSigns=[],people=[],shoppers=[];
  for(const [i,shop] of l.shop.entries()){
-  const k=new Lote(),g=new THREE.Group();streetShop(k,shop.type);k.malhas(R,g,0,2);g.position.set(shop.x,-.05,shop.z);root.add(g);
-  const label=sign(shop.name,shop.type==='ice'?'#bc5b79':'#286959');label.rotation.y=Math.PI;label.position.set(0,2.1,-1.09);g.add(label);signs.push(label);const back=sign(shop.name,shop.type==='ice'?'#bc5b79':'#286959');back.position.set(0,2.1,1.095);g.add(back);
-  const seller=actor(gente(13+i,shop.x,shop.z+.12,{}),[shop.x,shop.z+.12]);seller.angle=Math.PI;people.push(seller);
-  shoppers.push(shopActor(R,shop,gente,15+i,[shop.x-1.5,l.far+1.75]));
+  const k=new Lote(),g=new THREE.Group();streetShop(k,shop.type,shop);k.malhas(R,g,0,2);g.position.set(shop.x,-.05,shop.z);root.add(g);
+  const label=sign(shop.name,'#'+shop.color.toString(16).padStart(6,'0'));label.rotation.y=Math.PI;label.position.set(0,2.1,-1.09);g.add(label);signs.push(label);
+  const opened=sign('ABERTO','#387b62',.58,.15),closed=sign('FECHADO','#975655',.58,.15);
+  for(const status of [opened,closed]){status.rotation.y=Math.PI;status.position.set(-.83,1.49,-1.105);g.add(status);}closed.visible=false;openSigns.push({opened,closed});
+  const seller=actor(gente(13+i,...shop.seller,{}),shop.seller);seller.angle=Math.PI;people.push(seller);
+  shoppers.push(shopActor(R,shop,gente,15+i,l,0));
  }
- const chatX=(l.shop[0].x+l.shop[1].x)/2,chatZ=l.far+2.0;
+ for(const [i,shop] of l.shop.entries())shoppers.push(shopActor(R,shop,gente,23+i,l,1));
+ const chatX=l.shop[1].x+3.1,chatZ=l.far+3.8;
  const chats=[actor(gente(17,chatX-.47,chatZ,{}),[chatX-.47,chatZ]),actor(gente(18,chatX+.47,chatZ,{}),[chatX+.47,chatZ])];
  chats[0].angle=Math.PI/2;chats[1].angle=-Math.PI/2;
  const dogStart=[(l.dogX1+l.dogX2)/2,l.walkZ],walker=actor(gente(19,...dogStart,{}),dogStart),dog=streetDog(R);root.add(dog.g);
@@ -65,13 +68,13 @@ export function createStreetLife(R,cen,st,gente){
  const x=l.busX-14,bus={g:busG,x,dir:1,half:1.79,vel:4.4,v:3,stop:l.busX,phase:'approach',dwell:0,doors};busG.position.set(x,-.065,l.busZ);
  const waiting=actor(gente(21,l.stop-.03,l.z-.24,{}),[l.stop-.03,l.z-.24]);waiting.angle=0;
  const alight=actor(gente(22,l.stop+.63,l.z-.25,{}),[l.stop+.63,l.z-.25]);alight.g.visible=false;
- return {l,root,people,shoppers,chats,walker,dog,leash,lamps,indicator,pedestrianLight,cross,crossing:false,crossDir:1,bus,waiting,alight,dogDir:1,dogWait:0,clock:0,chatCycle:0,boarded:0,crossings:0,purchases:0};
+ return {l,root,people,shoppers,openSigns,shopOwner:new Map(),entries:0,exits:0,queueVisits:0,purchaseByShop:[0,0],chats,walker,dog,leash,lamps,indicator,pedestrianLight,cross,crossing:false,crossDir:1,bus,waiting,alight,dogDir:1,dogWait:0,clock:0,chatCycle:0,boarded:0,crossings:0,purchases:0};
 }
 
 export function tickStreetLife(life,cars,dt,t,weather,daylight,sombra,quality=1,deliveryActive=false){
  if(!life||dt<=0)return;
  const L=life,l=L.l,wet=Math.max(weather.chuva||0,weather.neve||0,weather.areia||0,weather.cheia||0),day=daylight==null||daylight>.22,open=day&&wet<.7;
- L.clock+=dt;
+ L.clock+=dt;for(const v of L.openSigns){v.opened.visible=open;v.closed.visible=!open;}
  let light=lightPhase(L.clock);
  if(L.crossing)light={...light,color:'red'};
  for(const ls of L.lamps)for(const [key,item] of Object.entries(ls))item.m.material.color.set(key===light.color?item.c:0x292d34);
@@ -104,24 +107,37 @@ export function tickStreetLife(life,cars,dt,t,weather,daylight,sombra,quality=1,
  if(!L.crossing&&!deliveryActive&&day&&light.walk&&clearCrosswalk(traffic,l))L.crossing=true;
  if(L.crossing){const target=[l.cross,L.crossDir>0?l.far+.22:l.z-.23];if(act(L.cross,target,'parado',t,dt,1.28)){L.crossDir*=-1;L.crossing=false;L.crossings++;}}
  else {L.cross.angle=L.crossDir>0?0:Math.PI;act(L.cross,null,'parado',t,dt);}
- // Store visits, actual approach, transaction, and departure with purchase.
- for(const [i,s] of L.shoppers.entries()){
-  s.p.g.visible=open;s.prop.visible=open&&['leave','enjoy'].includes(s.phase);L.people[i].g.visible=open;
+ // Visitors use the continuous pedestrian corridor and one checkout per shop.
+ const walkRoute=(s,points,speed=1.22)=>{
+   if(s.way>=points.length)return true;
+   const before=[...s.p.pos];if(act(s.p,points[s.way],'parado',t,dt,speed))s.way++;
+   s.walked+=Math.hypot(s.p.pos[0]-before[0],s.p.pos[1]-before[1]);
+   const inside=s.shop.type==='market'&&s.p.pos[1]>s.shop.z-1.01&&s.p.pos[1]<s.shop.z+.9;
+   if(inside)s.p.g.position.y=-.015;
+   return s.way>=points.length;
+ };
+ const phase=(s,p)=>{s.phase=p;s.way=0;s.timer=0;};
+ for(const s of L.shoppers){
+  const i=s.shop.index;s.p.g.visible=open;s.prop.visible=open&&['leave','enjoy','return'].includes(s.phase);L.people[i].g.visible=open;
   if(!open)continue;
-  const counter=[s.shop.x,l.far+1.92];
-  if(s.phase==='approach'){if(act(s.p,counter,'parado',t,dt)){s.phase='pay';s.timer=0;s.p.angle=0;}}
-  else if(s.phase==='pay'){s.timer+=dt;act(s.p,null,'compra',t,dt);act(L.people[i],null,'compra',t,dt);if(s.timer>=2.8){s.phase='leave';s.timer=0;L.purchases++;}}
-  else if(s.phase==='leave'){act(L.people[i],null,'parado',t,dt);if(act(s.p,[s.shop.x+1.65,l.far+1.72],'parado',t,dt)){s.phase='enjoy';s.timer=0;s.p.angle=Math.PI/2;}}
-  else if(s.phase==='enjoy'){s.timer+=dt;act(s.p,null,s.shop.type==='ice'?'sorvete':'conversa',t,dt);if(s.timer>7){s.phase='return';s.prop.visible=false;}}
-  if(s.phase==='return'){if(act(s.p,s.origin,'parado',t,dt)){s.phase='approach';s.timer=0;}}
-  if(s.phase!=='pay')act(L.people[i],null,'parado',t,dt);
+  if(s.phase==='approach'){if(walkRoute(s,s.route.approach)){phase(s,'queue');L.queueVisits++;s.p.angle=0;}}
+  else if(s.phase==='queue'){
+   if(!L.shopOwner.has(i)){L.shopOwner.set(i,s);phase(s,'enter');}
+   else {s.p.angle=0;act(s.p,null,'parado',t,dt);}
+  }else if(s.phase==='enter'){if(walkRoute(s,s.route.enter,.92)){phase(s,'pay');s.p.angle=0;if(s.shop.type==='market')L.entries++;}}
+  else if(s.phase==='pay'){s.timer+=dt;act(s.p,null,'compra',t,dt);if(s.shop.type==='market')s.p.g.position.y=-.015;act(L.people[i],null,'compra',t,dt);if(s.timer>=2.8){phase(s,'leave');L.purchases++;L.purchaseByShop[i]++;s.visits++;}}
+  else if(s.phase==='leave'){if(walkRoute(s,s.route.leave,1.08)){phase(s,'enjoy');L.shopOwner.delete(i);if(s.shop.type==='market')L.exits++;s.p.angle=Math.PI/2;}}
+  else if(s.phase==='enjoy'){s.timer+=dt;act(s.p,null,s.shop.type==='ice'?'sorvete':'conversa',t,dt);if(s.timer>5){phase(s,'return');}}
+  else if(s.phase==='return'){if(walkRoute(s,s.route.return,1.32)){const origin=s.lane?[l.district.x1-.6-(1-s.shop.index)*1.0,l.far+.78]:[Math.max(l.district.x0+.6,l.cross+.7),l.district.walk];s.route=shopRoute(l,s.shop,s.lane,origin);s.origin=origin;phase(s,'transit');}}
+  else if(s.phase==='transit'){if(walkRoute(s,[s.origin],1.4))phase(s,'approach');}
  }
+ for(const [i,p] of L.people.entries())if(open){if(L.shopOwner.get(i)?.phase!=='pay')act(p,null,'parado',t,dt);p.g.position.y=-.015;}
  // Meet, gesture, separate, and meet again.
  L.chatCycle=(L.chatCycle+dt)%29;
- const chatX=(l.shop[0].x+l.shop[1].x)/2;
+ const chatX=l.shop[1].x+3.1;
  for(const [i,p] of L.chats.entries()){
   const side=i?1:-1;p.g.visible=open;if(!open)continue;
-  const target=[chatX+side*(L.chatCycle<4||L.chatCycle>21?.92:.46),l.far+2.01+(L.chatCycle>21?.12:0)];
+  const target=[chatX+side*(L.chatCycle<4||L.chatCycle>21?.92:.46),l.far+3.8+(L.chatCycle>21?.12:0)];
   p.angle=i?-Math.PI/2:Math.PI/2;act(p,target,L.chatCycle>4&&L.chatCycle<21?'conversa':'parado',t,dt,.62);
  }
  // Leashed dog uses a separate sidewalk strip and animated gait/tail.

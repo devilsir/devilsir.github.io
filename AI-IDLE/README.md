@@ -241,3 +241,15 @@ A textura de trabalho usa um atlas compartilhado de 36 camadas de 256×160, com 
 - `src/render/desktop-screen.js`: composição de canvas e sequência de ações, atlas compartilhado e relógio visual.
 - `src/render/materiais.js` e `world.js`: textura em camadas, ocupação, estado real e identidade das estações; `pessoas.js`: gestos de mão e braço.
 - `tests/desktop-screen.mjs`: cobertura de departamentos, variantes, quadros e comandos de desenho, mudanças de aba, digitação, mouse, pausa e limite de atualização. O teste opcional de pixels por canvas nativo é ativado à parte por AI_IDLE_REAL_CANVAS=1.
+
+## Bairro comercial e cenários urbanos
+
+As duas lojas operacionais agora formam um bairro com calçada contínua, praça pavimentada, acessos distintos, aberturas nas guias da faixa de pedestres, iluminação e mobiliário de rua. As vias laterais, entradas dos prédios residenciais/de fundo e vagas de estacionamento ficam fora das áreas compráveis e do manancial. As árvores e tufos são excluídos dos trajetos e das lojas, inclusive após ampliações do terreno. Os modelos de fundo não apresentam vitrines de estabelecimentos não operacionais; as lojas efetivamente abertas têm fachadas, placas, coberturas e cores regionais, mantendo a distinção de sorveteria e minimercado.
+
+Quatro visitantes alternam calçadas, aproximação, fila, atendimento, saída e retorno, incluindo entrada pelo vão real do minimercado e saída pela mesma passagem livre. Cada comércio atende uma pessoa por vez; os demais aguardam na fila. Há indicadores de aberto/fechado conforme luz e clima. O vendedor, a compra, a sacola ou o sorvete e os gestos reaproveitam as animações existentes. O semáforo, travessia, ônibus, embarque, cachorro, chuva e a prioridade da entrega continuam ativos. A pausa não avança os visitantes.
+
+- `src/render/street-layout.js`: planta, acessos, obstáculos, filas e percursos.
+- `src/render/street-plaza.js`: pavimento, ruas de acesso, bancos, lixeiras, postes e vagas.
+- `src/render/street-models.js`, `street-life.js`: fachadas, portas e atendimento.
+- `src/render/cenario.js`, `predios.js`: exclusão de vegetação e edificações sobre os acessos, guias, pequenas conexões residenciais e proteção de manancial/pátio.
+- `tests/city-polished.mjs`: 144 percursos em nove regiões e quatro dimensões, com rasterização das geometrias reais, compra, fila, entrada/saída, tráfego e montagem completa em nove sementes/regiões. O conjunto praça e lojas tem aproximadamente 7.200 triângulos, em lotes, sem recursos externos.
