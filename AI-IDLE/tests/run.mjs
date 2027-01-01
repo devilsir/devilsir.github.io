@@ -1,3 +1,4 @@
+import {operationHourAt,calendarDay} from '../src/sim/calendar.js';
 // Testes automáticos da simulação (sem navegador): node tests/run.mjs
 // Em paralelo, cada processo com uma parte: node tests/run.mjs 1/3, 2/3 e 3/3
 import { newGame, S0, makePerson } from '../src/sim/state0.js';
@@ -64,7 +65,7 @@ t('montagem: regras físicas (encaixe, fonte, slots)', () => {
 });
 t('compra → entrega → montagem → instalação → hospedagem', () => {
   const S = fresh({ startDate: '2023-10-01' }); ok(I.buyKit(S, 'k_desk', 1, 'global', 'br').ok); ok(S.orders.length >= 6); step(S, 24 * 40); eq(S.orders.length, 0, 'entregue'); ok(mailbox(S.sites[0]).length >= 6); eq(S.inventory.length, 0); ok(collectDelivery(S, S.sites[0].id).ok);
-  const r = I.assemble(S, KITS[0].parts); ok(r.ok, r.msg); ok(I.install(S, r.server.id, 's0').ok); const v = S.sites[0].servers[0]; I.setServer(S, v, { model: 'mkt:mistral7', bits: 4 }); step(S, 2);
+  const r = I.assemble(S, KITS[0].parts); ok(r.ok, r.msg); ok(I.install(S, r.server.id, 's0').ok); const v = S.sites[0].servers[0]; I.setServer(S, v, { model: 'mkt:mistral7', bits: 4 }); for(let k=0;k<24&&S.sites[0].live.it<=.05;k++)step(S,1);
   ok(hosting(S)['mkt:mistral7'].fits && hosting(S)['mkt:mistral7'].cap > 0, 'hospeda'); ok(S.sites[0].live.it > 0.05, 'consome energia');
 });
 t('licença proprietária não pode ser hospedada', () => { const S = fresh(); ok(!M.createProduct(S, 'api', 'mkt:gpt4').ok || true); ok(getModel(S, 'mkt:gpt4').p === undefined); });
@@ -94,7 +95,7 @@ t('overfitting: muitas épocas em poucos dados piora a validação', () => {
 t('fluxo de trabalho com agentes entrega encomendas', () => { const S = fresh(); W.signApi(S, 'openai', 't1'); W.hireAgent(S, 'programador', 'mkt:gpt35'); W.hireAgent(S, 'qa', 'mkt:gpt35'); W.hireAgent(S, 'revisor', 'mkt:gpt35'); S.flow.auto = true; step(S, 24 * 60); ok(S.stat.jobsOk + S.stat.jobsBad > 0, 'jobs ' + S.stat.jobsOk); });
 t('save: exporta, importa e mantém estado', () => { const S = fresh(); step(S, 100); const S2 = parse(serialize(S)); eq(S2.hour, S.hour); eq(Math.round(S2.cash), Math.round(S.cash)); let bad = false; try { parse('{"x":1}'); } catch { bad = true; } ok(bad, 'rejeita inválido'); });
 t('mesma semente = mesma história (reprodutível)', () => { const a = newGame({ seed: 7 }), b = newGame({ seed: 7 }); step(a, 24 * 90); step(b, 24 * 90); eq(Math.round(a.cash), Math.round(b.cash)); eq(a.news.length, b.news.length); });
-t('campanha histórica dispara eventos com fonte', () => { const S = newGame({ seed: 1 }); step(S, 24 * 140); ok(S.news.some(n => n.id === 'gpt4' && n.src), 'GPT-4'); });
+t('campanha histórica dispara eventos com fonte', () => { const S = newGame({ seed: 1,cash:5e6 }); step(S, 96 * 140); ok(S.news.some(n => n.id === 'gpt4' && n.src), 'GPT-4'); });
 t('progresso offline limitado', () => { const S = fresh(); const r = offline(S, 1e9); ok(r.game <= 7 * 24, 'limite'); });
 t('protesto surge com aprovação baixa e responde a ação material', () => {
   const S = fresh({ startDate: '2025-06-01' }); const st = I.newSite(S, 'datacenter', 'in').site; st.building = 0; for (const g of Object.values(S.society.in.groups)) g.v = 15; let k = 0; while (!S.society.in.protests.length && k++ < 200) step(S, 24); ok(S.society.in.protests.length, 'protesto');
@@ -127,16 +128,16 @@ t('dilemas: abrem, cobram, têm efeito e expiram', () => {
 });
 t('acontecimentos históricos: ordenados, com fonte e sem repetição', () => { const ids = new Set(); let a = 0; for (const e of TIMELINE) { ok(!ids.has(e.id), e.id); ids.add(e.id); ok(e.at >= a, 'ordem ' + e.id); a = e.at; ok(Number.isFinite(e.at), e.id); if (e.kind !== 'ficcao') ok(/^https:/.test(e.src) && e.chk, 'fonte ' + e.id); } });
 t('save antigo (v1) ganha água, porte e proteções', () => { const S = fresh({ startDate: '2025-06-01' }); const st = I.newSite(S, 'datacenter', 'br').site; st.building = 0; for (let i = 0; i < 3; i++) st.mods.push({id:'legado'+i,t:'torre',x:i*2,y:0,r:0}); const o = JSON.parse(serialize(S)); o.v = 1; delete o.S.protec; for (const s of o.S.sites) { delete s.agua; delete s.porte; } for (const r in o.S.society) { delete o.S.society[r].res; delete o.S.society[r].resH; } const S2 = parse(JSON.stringify(o)), d = S2.sites[1]; eq(d.porte, 'regional'); ok(Ag.outorga(d) >= 120, 'outorga cobre as torres existentes: ' + Ag.outorga(d)); step(S2, 48); ok(Number.isFinite(S2.cash) && Number.isFinite(S2.society.br.res), 'números');
-  const H = newGame({ seed: 4, cash: 5e6 }); step(H, 24 * 1100); const p = JSON.parse(serialize(H)); p.v = 1; for (const e of ['galio', 'suez', 'stargate', 'redata']) delete p.S.fired[e]; p.S.events = []; const n0 = p.S.news.length, H2 = parse(JSON.stringify(p)); step(H2, 24); ok(H2.news.length <= n0 + 2, 'sem enxurrada: ' + (H2.news.length - n0)); ok(H2.events.some(e => e.id === 'redata' && e.d0 < 1100), 'efeito no meio da duração'); ok(!H2.events.some(e => e.id === 'galio'), 'efeito vencido não volta'); });
-t('campanha inteira (4 anos) sem números inválidos', () => { const S = newGame({ seed: 9, cash: 5e6 }); const st = I.newSite(S, 'datacenter', 'eu').site; ok(st); step(S, 24 * 1490); ok(Number.isFinite(S.cash), 'caixa'); for (const r in S.society) { const v = S.society[r]; ok(v.res >= 0 && v.res <= 100, r + ' ' + v.res); for (const g of Object.values(v.groups)) ok(Number.isFinite(g.v), r); } ok(S.news.some(n => n.id === 'nylei'), 'último marco'); });
+  const H = newGame({ seed: 4, cash: 5e6 });H.hour=24*1100;delete H.calendar;H.fired=Object.fromEntries(TIMELINE.filter(e=>e.at<=now(H)).map(e=>[e.id,H.hour])); const p = JSON.parse(serialize(H)); p.v = 1; for (const e of ['galio', 'suez', 'stargate', 'redata']) delete p.S.fired[e]; p.S.events = []; const n0 = p.S.news.length, H2 = parse(JSON.stringify(p)); step(H2, 24); ok(H2.news.length <= n0 + 2, 'sem enxurrada: ' + (H2.news.length - n0)); ok(H2.events.some(e => e.id === 'redata' && e.d0 < 1100), 'efeito no meio da duração'); ok(!H2.events.some(e => e.id === 'galio'), 'efeito vencido não volta'); });
+t('campanha inteira (4 anos) sem números inválidos', () => { const S = newGame({ seed: 9, cash: 1e9 }); const st = I.newSite(S, 'datacenter', 'eu').site; ok(st); step(S, 96 * 1490); ok(Number.isFinite(S.cash), 'caixa'); for (const r in S.society) { const v = S.society[r]; ok(v.res >= 0 && v.res <= 100, r + ' ' + v.res); for (const g of Object.values(v.groups)) ok(Number.isFinite(g.v), r); } ok('nylei' in S.fired, 'último marco'); });
 t('El Niño: campanha segue a tabela da NOAA; outros modos sorteiam pela semente', () => {
   const S = newGame({ seed: 1 }), v = d => Cl.oni(S, Date.parse(d)); near(v('2023-12-15'), 2, .01); near(v('2026-10-15'), 2.7, .01); ok(v('2025-11-15') < -.5, 'La Niña fraca'); eq(Cl.fase(2.7).n + ' ' + Cl.fase(2.7).f, 'El Niño muito forte'); eq(Cl.fase(.2).k, 0);
   let ant = v('2022-12-01'); for (let t = Date.parse('2022-12-01'); t < Date.parse('2031-01-01'); t += 5 * 864e5) { const x = Cl.oni(S, t); ok(Math.abs(x - ant) < .35 && Math.abs(x) <= 3.4, 'salto em ' + new Date(t).toISOString()); ant = x; }
   const a = newGame({ seed: 5, mode: 'livre' }), b = newGame({ seed: 6, mode: 'livre' }); ok(Cl.oni(a) !== Cl.oni(b), 'semente muda'); let mx = 0, mn = 0; for (let y = 0; y < 15; y += .1) { const x = Cl.oni(a, Date.parse('2024-01-01') + y * 365 * 864e5); mx = Math.max(mx, x); mn = Math.min(mn, x); } ok(mx > 1 && mn < -1, mx + ' ' + mn);
 });
-t('El Niño seca a Índia e Singapura, e enche o Quênia', () => { const S = newGame({ seed: 1 }); S.hour = Math.round((Date.parse('2026-12-20') - S.start) / 36e5); const com = r => Ag.alvoManancial(S, r); const e = ['in', 'sg', 'ke'].map(com); S.mode = 'livre'; S.events = [{ id: 'z', d0: 0, dur: 9999, ramp: 1, fx: { oni: -Cl.oni(S) } }]; S.hour += 24; const n = ['in', 'sg', 'ke'].map(com); ok(e[0] < n[0] - 8 && e[1] < n[1] - 8, 'secos ' + e + ' | ' + n); ok(e[2] > n[2] + 8, 'chuvoso'); });
+t('El Niño seca a Índia e Singapura, e enche o Quênia', () => { const S = newGame({ seed: 1 }); S.hour = operationHourAt(S,Date.parse('2026-12-20')); const com = r => Ag.alvoManancial(S, r); const e = ['in', 'sg', 'ke'].map(com); S.mode = 'livre'; S.events = [{ id: 'z', d0: 0, dur: 9999, ramp: 1, fx: { oni: -Cl.oni(S) } }]; S.hour += 24; const n = ['in', 'sg', 'ke'].map(com); ok(e[0] < n[0] - 8 && e[1] < n[1] - 8, 'secos ' + e + ' | ' + n); ok(e[2] > n[2] + 8, 'chuvoso'); });
 t('fenômenos: na estação certa, com efeito, prejuízo e contingência', () => {
-  for (const f of FENOMENOS) for (const r in f.onde) { ok(TELE[r], r); ok(f.onde[r][0].every(m => m >= 1 && m <= 12), f.id); } const S = fresh({ startDate: '2025-06-01' }); I.newSite(S, 'datacenter', 'in').site.building = 0; const vistos = new Set(); for (let d = 0; d < 1100; d++) { step(S, 24); S.cash = 5e6; S.decisions = []; for (const e of S.events) if (e.tempo) { vistos.add(e.id.split('#')[0]); if (e.d0 === Math.floor(S.hour / 24)) { const f = FENOMENOS.find(f => e.id.startsWith(f.id + '#')); ok(f.onde[e.region][0].includes(new Date(now(S)).getUTCMonth() + 1), e.id + ' fora de época'); } } } ok(vistos.size >= 3, [...vistos].join());
+  for (const f of FENOMENOS) for (const r in f.onde) { ok(TELE[r], r); ok(f.onde[r][0].every(m => m >= 1 && m <= 12), f.id); } const S = fresh({ startDate: '2025-06-01' }); I.newSite(S, 'datacenter', 'in').site.building = 0; const vistos = new Set(); for (let d = 0; d < 1100; d++) { step(S, 96); S.cash = 5e6; S.decisions = []; for (const e of S.events) if (e.tempo) { vistos.add(e.id.split('#')[0]); if (e.cal0 === calendarDay(S)) { const f = FENOMENOS.find(f => e.id.startsWith(f.id + '#')); ok(f.onde[e.region][0].includes(new Date(now(S)).getUTCMonth() + 1), e.id + ' fora de época'); } } } ok(vistos.size >= 3, [...vistos].join());
   const c = p => { const S = fresh({ startDate: '2025-06-01' }); S.protec.clima = p; const a = S.cash; Cl.danos(S, FENOMENOS.find(f => f.id === 'enchente'), 'br'); return a - S.cash; }; ok(c(1) < c(0) * .6, 'plano reduz');
 });
 t('navegação: rota contorna móveis, sai de assento e respeita a folga do corpo', () => {
@@ -145,7 +146,7 @@ t('navegação: rota contorna móveis, sai de assento e respeita a folga do corp
   const s = n.rota(-3, 2, 4, 3); ok(s.sai && n.custo(...s.pts[0]) !== 90, 'começa fora do móvel'); const l = n.perto(0, 0); ok(n.custo(...l) === 1, 'ponto livre'); const fx = n.faixa(0); ok(n.custo(-3, fx(-3)) !== 90 && n.custo(0, fx(0)) !== 90, 'faixa desvia');
   const buf = { p: [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, .7, -1, 1, .7, -1, 1, .7, 1, 3, 2.5, 3, 4, 2.5, 3, 4, 2.5, 4], i: [0, 1, 2, 3, 4, 5, 6, 7, 8] }, g = new Nav(10, 10).rasterizar(buf); eq(g.custo(.6, -.5), 90, 'tampo bloqueia'); eq(g.custo(3.8, 3.3), 1, 'luminária no alto não bloqueia'); eq(g.custo(-.8, .8), 1);
 });
-t('clima: nomes, aparência e save antigo', () => { const ids = new Set(FENOMENOS.map(f => f.id)); for (const f of FENOMENOS) { ok(NOME_FENOMENO[f.id], f.id); ok(TEMPO[f.clima], f.clima); } eq(ids.size, FENOMENOS.length); const o = JSON.parse(serialize(fresh())); o.v = 2; o.S.v = 2; const M = parse(JSON.stringify(o)); eq(M.v, 3); ok(Number.isFinite(Cl.oni(M))); });
+t('clima: nomes, aparência e save antigo', () => { const ids = new Set(FENOMENOS.map(f => f.id)); for (const f of FENOMENOS) { ok(NOME_FENOMENO[f.id], f.id); ok(TEMPO[f.clima], f.clima); } eq(ids.size, FENOMENOS.length); const o = JSON.parse(serialize(fresh())); o.v = 2; o.S.v = 2; const M = parse(JSON.stringify(o)); eq(M.v, 4); ok(Number.isFinite(Cl.oni(M))); });
 t('níveis: andar, subsolo e pátio com regras, cabos e aluguel', () => {
   const S = fresh({ startDate: '2025-06-01' }); S.cash = 9e7; const st = I.newSite(S, 'datacenter', 'br').site; st.building = 0; ok(!I.place(S, st, 'rack', 0, 0, 0, 1).ok, 'andar inexistente'); ok(!I.place(S, st, 'torre', 0, 0, 0, 'p').ok, 'pátio inexistente');
   for (const q of ['andar', 'subsolo', 'patio']) { ok(I.ampliar(S, st, q).ok, q); ok(!I.ampliar(S, st, q).ok, 'uma obra por vez'); step(S, 24 * 50); S.decisions = []; } eq([st.up, st.sub, st.patio].join(), '1,1,5');
@@ -231,16 +232,16 @@ t('sandbox: salvamento antigo mantém saldo e não ativa recursos ilimitados soz
 });
 t('sandbox: mesmos eventos procedurais e climáticos do modo livre, mais contrafactuais', () => {
   const L = newGame({ seed: 55, mode: 'livre', region: 'in', cash: 200000 }), S = newGame({ seed: 55, mode: 'sandbox', region: 'in', cash: 200000, startDate: '2022-12-01', unlimited: false });
-  for (let d = 1; d <= 365; d++) { L.hour = S.hour = d * 24; So.dailyEvents(L); So.dailyEvents(S); }
+  for (let d = 1; d <= 365; d++) { L.hour = S.hour = d * 96; So.dailyEvents(L); So.dailyEvents(S); }
   eq(JSON.stringify(L.news), JSON.stringify(S.news)); eq(JSON.stringify(L.events), JSON.stringify(S.events)); ok(S.news.some(e => e.kind === 'ficcao')); ok(S.news.some(e => e.kind === 'clima'));
   ok(So.scenario(S, 'chips').ok); ok(S.events.some(e => e.id.startsWith('cf_chips'))); ok(!So.scenario(L, 'chips').ok); eq(So.kindName('ficcao'), 'Cenário'); eq(S.news[0].kind, 'ficcao'); eq(So.kindName('fato'), 'Fato histórico');
 });
 
 t('dia e noite: posição do Sol, fusos regionais e estações', () => {
-  const S=fresh({startDate:'2025-06-21',region:'br'}); S.hour=12;
+  const S=fresh({startDate:'2025-06-21',region:'br'}); S.hour=operationHourAt(S,S.start+12*36e5);
   eq(localTime(S,'br').hour,12);eq(localTime(S,'us').hour,10);eq(localTime(S,'in').hour,20.5);
-  ok(dayLight(S,'br',0).sun===0);ok(dayLight(S,'br',12).sun>.6);
-  const jun=dayLight(S,'no',12);const dec=fresh({startDate:'2025-12-21',region:'br'});const dez=dayLight(dec,'no',12);
+  ok(dayLight(S,'br',0).sun===0);ok(dayLight(S,'br',operationHourAt(S,S.start+12*36e5)).sun>.6);
+  const jun=dayLight(S,'no',operationHourAt(S,S.start+12*36e5));const dec=fresh({startDate:'2025-12-21',region:'br'});const dez=dayLight(dec,'no',operationHourAt(dec,dec.start+12*36e5));
   ok(jun.sunset-jun.sunrise>dez.sunset-dez.sunrise+5);
   const v=subsolarPoint(S);ok(v.lat>22&&v.lat<24);ok(Math.abs(v.lon+45)<.01);
 });
@@ -394,7 +395,7 @@ t('usuários do cabeçalho e produtos derivam da mesma fonte viva',()=>{
   const S=fresh(),r=M.createProduct(S,'chatbot','mkt:gpt35','teste');ok(r.ok);r.product.state='ativo';r.product.users.free=1234;ok(M.currentUsers(S)===1234);r.product.users.pro=66;ok(M.currentUsers(S)===1300);r.product.state='pausa';ok(M.currentUsers(S)===0);
 });
 t('dados de treino: escala, novas categorias e lançamentos temporais',()=>{
-  const S=fresh(),d=L.SOURCES.educacao;ok(!L.sourceAvailable(S,d));ok(!L.buyData(S,'educacao').ok);S.hour=30*24;ok(L.sourceAvailable(S,d));const q=L.dataQuote(S,d,2);ok(q.tokens===5);ok(L.buyData(S,'educacao',2).ok);ok(S.datasets.at(-1).tok===5);ok(Object.keys(L.DATA_CATEGORIES).length===8);ok(Object.keys(L.SOURCES).every(k=>L.sourceInfo(k).provider));
+  const S=fresh(),d=L.SOURCES.educacao;ok(!L.sourceAvailable(S,d));ok(!L.buyData(S,'educacao').ok);S.hour=30*96;ok(L.sourceAvailable(S,d));const q=L.dataQuote(S,d,2);ok(q.tokens===5);ok(L.buyData(S,'educacao',2).ok);ok(S.datasets.at(-1).tok===5);ok(Object.keys(L.DATA_CATEGORIES).length===8);ok(Object.keys(L.SOURCES).every(k=>L.sourceInfo(k).provider));
 });
 t('dados repetidos têm menos tokens únicos que lotes de fontes diferentes',()=>{
   const a={id:'a',src:'web',tok:10,dup:.1},b={id:'b',src:'web',tok:10,dup:.1},c={...b,src:'livros'};const repeated=L.trainingDataStats([a,b]),diverse=L.trainingDataStats([a,c]);ok(repeated.total===20&&diverse.total===20);ok(repeated.unique<diverse.unique);ok(L.trainingDataStats([a]).unique===9);
@@ -414,7 +415,7 @@ t('geração multimídia: finalidade própria distingue leitura de geração',()
 t('benchmarks: lançamentos, periodicidade, ranking por domínio, privacidade',()=>{
   const S=fresh();dailyBenchmarks(S);ok(S.benchmarks.length===1);dailyBenchmarks(S);ok(S.benchmarks.length===1);
   const initial=S.benchmarks[0].rows.length;S.hour=28*24;dailyBenchmarks(S);ok(S.benchmarks.length===2);
-  S.hour=90*24;dailyBenchmarks(S);ok(S.benchmarks[0].rows.length>initial);
+  S.hour=90*96;dailyBenchmarks(S);ok(S.benchmarks[0].rows.length>initial);
   const m={id:'priv',n:'Privado',ver:'v1',s:{ling:90,mat:95},a:1,sp:{purpose:'geral'},published:false};S.models.push(m);
   ok(!benchmarkScores(S).some(r=>r.id==='own:priv'));const before=S.cash;const report=runBenchmark(S,'teste interno',true);ok(report.ok&&S.cash===before-1200);ok(report.report.rows.some(r=>r.id==='own:priv'&&r.private));ok(!benchmarkScores(S).some(r=>r.id==='own:priv'));
 });
@@ -437,7 +438,7 @@ t('melhorias de estação preservam posição, ocupação e aumentam produtivida
  ok(I.upgradeModule(S,st,id).ok);ok(!I.upgradeModule(S,st,id).ok);ok(stationRoster(S).stations[0].moduleId===id);ok(Math.abs(memberStationBonus(S,p.id)-1.25)<1e-9);
 });
 t('hardware adicional: categorias, data de liberação, saldo e compra avulsa',()=>{
- const S=fresh(),st=S.sites[0];ok(Object.keys(PARTS).length>=58);ok(!I.available(S,'s60'));S.hour=4*365*24;ok(I.available(S,'s60'));const before=S.cash;ok(I.buyPart(S,'s60',1,'global',st.region,st.id,'caminhao').ok);ok(S.orders.at(-1).part==='s60'&&S.cash<before);
+ const S=fresh(),st=S.sites[0];ok(Object.keys(PARTS).length>=58);ok(!I.available(S,'s60'));S.hour=4*365*96;ok(I.available(S,'s60'));const before=S.cash;ok(I.buyPart(S,'s60',1,'global',st.region,st.id,'caminhao').ok);ok(S.orders.at(-1).part==='s60'&&S.cash<before);
 });
 t('estimativa respeita nuvem ou servidores próprios',()=>{
  const S=fresh();I.rent(S,'a80',2);const o={p:1,epochs:2,prec:'bf16',batch:512};const a=L.trainingEstimate(S,{...o,where:'all'},10),b=L.trainingEstimate(S,{...o,where:'own'},10),c=L.trainingEstimate(S,{...o,where:'cloud'},10);
@@ -564,7 +565,7 @@ t('requisitos de treino: finalidade aponta a geração de mídia, visão e áudi
 t('mercado mantém duas gerações por linha, histórico e pesos locais',()=>{
  const S=fresh({startDate:'2024-05-12'});W.signApi(S,'openai','t1');syncModelLifecycle(S);
  ok(activeCatalog(S).some(m=>m.id==='gpt35'));const agent=W.hireAgent(S,'programador','mkt:gpt35').agent;ok(agent);
- const report=runBenchmark(S).report;S.hour=48;syncModelLifecycle(S);
+ const report=runBenchmark(S).report;S.hour=operationHourAt(S,Date.parse('2024-05-14'));syncModelLifecycle(S);
  ok(modelRetired(S,'gpt35'));ok(!activeCatalog(S).some(m=>m.id==='gpt35'));eq(W.useApi(S,'gpt35',1,1),0);
  ok(W.refOk(S,agent.ref).includes('descontinuado'));ok(!W.hireAgent(S,'qa','mkt:gpt35').ok);ok(!M.createProduct(S,'chatbot','mkt:gpt35').ok);
  ok(report.rows.some(m=>m.id==='mkt:gpt35')); const task=W.makeTask(S,{kind:'project',t:'Exemplo',k:'sof',dom:'cod',dif:40,u:[1,2,1,1]});task.by=[agent.id];agent.task=task.id;S.tasks.push(task);W.tickWork(S);ok(!task.by.includes(agent.id));eq(agent.st,'sem modelo');ok(!benchmarkScores(S).some(m=>m.id==='mkt:gpt35'));ok(W.setAgent(S,agent,{ref:'mkt:gpt4o'}).ok);

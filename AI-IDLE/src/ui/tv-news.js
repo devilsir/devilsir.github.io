@@ -26,7 +26,7 @@ export function broadcastStory(n){
  const specific=n.human?'Crise humanitária e efeitos econômicos em destaque. ':'';
  const headline=n.id==='nuvemgolfo'?'Conflito afeta infraestrutura civil no Golfo':n.t.replace(/^Cenário:\s*/i,'');
  const introduction=specific+(n.human&&n.id==='iran'?'A escalada de um conflito internacional provocou preocupação com a população civil e apelos da ONU pelo fim das hostilidades.':n.f||headline);
- const impact=(n.c&&n.c!==n.f?n.c.replace(/^Na simulação, /i,'')+' ':'')+(effects.length?'Impacto no jogo, no auge: '+effects.map(e=>e.label+' '+e.rendered+' ('+e.detail+')').join('; ')+'. ':'')+(n.dur&&effects.length?'Duração aproximada no jogo: '+n.dur+' dias. ':'')+(scope?'Exposição: '+scope+'. ':'')+(!effects.length&&!n.c?'Sem alteração direta de índices neste boletim. ':'')+(n.ethics?'Opiniões e decisões em Mundo → Rede social e ética.':'');
+ const impact=(n.c&&n.c!==n.f?n.c.replace(/^Na simulação, /i,'')+' ':'')+(effects.length?'Impacto no jogo, no auge: '+effects.map(e=>e.label+' '+e.rendered+' ('+e.detail+')').join('; ')+'. ':'')+(n.dur&&effects.length?'Duração aproximada no calendário: '+n.dur+' dias. ':'')+(scope?'Exposição: '+scope+'. ':'')+(!effects.length&&!n.c?'Sem alteração direta de índices neste boletim. ':'')+(n.ethics?'Opiniões e decisões em Mundo → Rede social e ética.':'');
  return {label,headline,introduction,impact,effects};
 }
 

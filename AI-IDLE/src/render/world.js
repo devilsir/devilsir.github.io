@@ -1,3 +1,4 @@
+import {timeAt,calendarDuration} from '../sim/calendar.js';
 // Mundo 3D: instalação atual (escritório ou datacenter) refletindo o estado da simulação.
 // Tudo que não se mexe é fundido em um lote por instalação; só o que anima fica em malhas próprias.
 import * as THREE from 'three';
@@ -167,10 +168,10 @@ export function createWorld(el, getS, opts) {
     };
     for (const w of walkers.values()) {
       if (w.kind === 'a') {
-        const a = agents.get(w.id); if (a?.task && a.st === 'trabalhando') acender(w.station, monitorTask(tasks.get(a.task)), 1); else if(a?.role==='suporte'&&S.products.some(p=>p.state==='ativo'))acender(w.station,monitorDepartment('suporte',true,(S.hour%24)/24),1);else if(a?.role==='infra'&&S.sites.some(s=>s.servers.length))acender(w.station,monitorDepartment('infra',true,(S.hour%24)/24),1);
+        const a = agents.get(w.id); if (a?.task && a.st === 'trabalhando') acender(w.station, monitorTask(tasks.get(a.task)), 1); else if(a?.role==='suporte'&&S.products.some(p=>p.state==='ativo'))acender(w.station,monitorDepartment('suporte',true,(((timeAt(S)-S.start)/36e5)%24)/24),1);else if(a?.role==='infra'&&S.sites.some(s=>s.servers.length))acender(w.station,monitorDepartment('infra',true,(((timeAt(S)-S.start)/36e5)%24)/24),1);
       } else {
         const p = people.get(w.id);
-        if (w.lugar && !w.path.length && !w.trans) { const task=monitorTask(p && !p.off && !S.strike ? tasks.get(p.task) : null), dept=p&&!p.task?departmentActivity(S,p):null;acender(w.lugar,task.stage?task:dept?monitorDepartment(p.dept,true,(S.hour%24)/24):task,2); }
+        if (w.lugar && !w.path.length && !w.trans) { const task=monitorTask(p && !p.off && !S.strike ? tasks.get(p.task) : null), dept=p&&!p.task?departmentActivity(S,p):null;acender(w.lugar,task.stage?task:dept?monitorDepartment(p.dept,true,(((timeAt(S)-S.start)/36e5)%24)/24):task,2); }
       }
     }
     const D = U.tPosto.value.image.data;
@@ -349,7 +350,7 @@ export function createWorld(el, getS, opts) {
     const vago = l => { const u = new Set([...walkers.values()].filter(q => q !== w).map(q => q.lugar)); return l.filter(a => !u.has(a) && (a.pose!=='reuniao'||(meetingAccess(nav,a)&&routeClear(nav,antes?acesso(antes).p:[w.g.position.x,w.g.position.z],acesso(a).p)))); }, vai = a => { w.lugar = a; return [a.p.x, a.p.z, a.pose, 1]; }, em = (x, z, pose) => [...lugarLivre(x, z, w), pose], antes = w.lugar; w.lugar = null; w.olha = null;
     if (w.kind === 't') { const racks = [...new Set(st.servers.filter(v => v.state === 'falha').map(v => v.mod))], n = [...walkers.values()].filter(q => q.kind === 't').indexOf(w), bad = racks[n] ? modG.get(racks[n]) : null, noc = !bad && n < 1 ? vago(assentos.desk.filter(a => ![...walkers.values()].some(q => q.kind === 'p' && q.mesa === a))) : []; if (noc.length) return vai(noc.includes(antes) ? antes : noc[0]); const g = bad || [...modG.values()][Math.floor(Math.random() * modG.size)]; if (!g) return null; const [, h] = dims(g.userData.mod.t, 0), f = V(0, 0, h / 2 + .4).applyMatrix4(g.matrixWorld); w.olha = bad ? g.position : Math.random() < .5 ? g.position : null; return em(f.x, f.z, bad ? 'conserta' : 'parado'); }
     if (p.off || S.strike) return em((w.h % 7 - 3) * .7, H / 2 - .6, S.strike ? 'protesta' : 'parado');
-    const hour=S.hour%24, coffee=hour>=10+w.h%2&&hour<12+w.h%2,breakTime=hour>=15+w.h%2&&hour<17+w.h%2;
+    const hour=((timeAt(S)-S.start)/36e5)%24, coffee=hour>=10+w.h%2&&hour<12+w.h%2,breakTime=hour>=15+w.h%2&&hour<17+w.h%2;
     if(p.energy<35||coffee||breakTime){const l=vago(assentos.rest),preferred=l.filter(a=>coffee?a.pose==='bebe':a.pose==='relaxa'),choices=preferred.length?preferred:l;if(choices.length)return vai(choices.includes(antes)?antes:choices[w.h%choices.length]);}
     const task = S.tasks.find(x => x.id === p.task); if ((task && (task.st === 0 || task.st === 3)) || (!task&&['gestao','comercial','pesquisa'].includes(p.dept)&&departmentActivity(S,p)&&hour>=9&&hour<11)) { const l = vago(assentos.meet); if (l.length) return vai(l.includes(antes) ? antes : l[w.h % l.length]); }
     if (w.mesa) return vai(w.mesa); const l = assentos.desk; if (l.length) { const a = l[w.ordem % l.length]; w.olha = a.p; return em(a.p.x + (w.h % 2 ? .8 : -.8), a.p.z + .5, 'observa'); } return em((w.h % Math.max(1, W - 3)) + 1.5 - W / 2, ((w.h >> 3) % Math.max(1, H - 3)) + 1.5 - H / 2, 'parado');
@@ -457,7 +458,7 @@ export function createWorld(el, getS, opts) {
     // telas: acesas e em movimento só com alguém trabalhando nelas
     animarTelas(S, dt);
     const tr = S.trainings.find(x => x.status === 'rodando'); for (const h of holos) if (tr || emUso.has(h.grupo) || !h.tt) { h.tt = (h.tt || 0) + dt; holoTick(h, h.tt, tr); } for (const s of spins) s.rotation.y += dt * .5;
-    for (const l of labels) { if (l.mod) { const tx = `${MODULES[l.mod.t].n}: ${Math.ceil((l.mod.wait || 0) / 24)} d`; if (l.el.textContent !== tx) l.el.textContent = tx; } project(l.el, l.pos); }
+    for (const l of labels) { if (l.mod) { const tx = `${MODULES[l.mod.t].n}: ${calendarDuration(l.mod.wait||0)}`; if (l.el.textContent !== tx) l.el.textContent = tx; } project(l.el, l.pos); }
     if ((floorT -= dt) <= 0) { floorT = overlay === 'normal' ? 99 : 1.5; pintarMapa(st); }
     alertLabels(S, st);
   }

@@ -9,7 +9,7 @@ import { FORECAST_END } from '../data/market-expansion.js';
 import { TECH } from '../data/research.js';
 import { rnd, rr, pick, uid, clamp, MAX_SANDBOX_CASH } from './core.js';
 
-export const VERSION = 3;
+export const VERSION = 4;
 export const S0 = {
   site(id, type, region, name, porte = 'regional') {
     const T = type === 'datacenter' ? PORTES[porte] : SITE_TYPES[type];
@@ -32,7 +32,7 @@ export function newGame(o = {}) {
   const start = sandbox ? (Number.isFinite(chosenDate) ? clamp(chosenDate, Date.parse('2022-12-01'), Date.parse(FORECAST_END)) : Date.parse('2024-01-01')) : Date.parse(ch?.start || '2022-12-01');
   const initialCash = sandbox ? (Number.isFinite(o.cash) ? Math.round(clamp(o.cash, 0, MAX_SANDBOX_CASH)) : 200000) : Math.round(ch?.cash ?? o.cash ?? D.cash);
   const S = {
-    v: VERSION, seed: (o.seed ?? Math.floor(Math.random() * 1e9)) | 0, rng: 0, nextId: 1, start, hour: 8, mode: o.mode || 'historico', challenge: ch?.id || null, diffKey: DIFFS[o.diff] ? o.diff : 'normal', diff: { ...D }, goal: o.goal || 'valor',
+    v: VERSION, seed: (o.seed ?? Math.floor(Math.random() * 1e9)) | 0, rng: 0, nextId: 1, start, hour: 8,calendar:{anchorHour:8,lastDay:null}, mode: o.mode || 'historico', challenge: ch?.id || null, diffKey: DIFFS[o.diff] ? o.diff : 'normal', diff: { ...D }, goal: o.goal || 'valor',
     company: { name: (o.name || 'Aurora IA').slice(0, 28), ...cleanBrand(o), region: reg, spec: sp }, specBonus: { ...SPECS[sp].bonus },
     cash: initialCash, ...(sandbox ? { sandbox: { unlimited: o.unlimited === true } } : {}), assets: 0, month: {}, today: {}, months: [], hist: [], loans: [], equity: 1, log: [], notifications: [], notificationSeq: 0, news: [], events: [], fired: {}, econ: { infl: 1, energia: 1, juros: 1 },
     rep: { trust: 50 + (SPECS[sp].bonus.trust || 0), green: 50, transp: 45 }, stat: { valuation: 0, users: 0, profitTotal: 0, placed: 0, failures: 0, overheats: 0, jobsOk: 0, jobsBad: 0, tokIn: 0, tokOut: 0, incidents: 0, gpuOcc: .5, agentsCost: 0, kwIT: 0 }, tot: { kwh: 0, wd: 0, wc: 0, co2: 0 },

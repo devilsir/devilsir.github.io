@@ -1,3 +1,4 @@
+import {calendarDuration} from '../sim/calendar.js';
 import {helpHeading} from './training-help.js';
 import { h, num, pct, tag, meter, liveReadout, fill } from './dom.js';
 import { DOM } from '../data/models.js';
@@ -40,12 +41,12 @@ function renderForecast(G,options) {
     !f.feasible?h('div.card.bad','Configuração ainda não executável.',f.req.map(id=>techLink(G,id)),f.needMedia?h('p','Selecione dados da modalidade.'):null,!f.hours?h('p','GPU/VRAM insuficiente.'):null):null,
     helpHeading(G,'forecast','Influência estimada dos ajustes'),
     h('p.muted','Clique na barra ou escolha um ajuste. A porcentagem mostra a parcela da sensibilidade local: maior variação absoluta em pontos entre as alternativas exibidas, normalizada entre fatores. Não é contribuição causal da nota. Os efeitos podem interagir.'),
-    segmented(G,'forecast.factor',f.factors,x=>[h('b',x.n+' · '+pct(x.weight,1)),h('p',x.detail),x.alternatives.length?h('div.forecast-alts',x.alternatives.map(a=>h('div.row.sp',h('span',a.label),h('b',num(a.value,1)+'/100 · '+signed(a.delta)+' pts')))):h('p.muted','Sem variação direta na nota estável nesta configuração.'),x.operational?h('p.muted','Se escolher '+x.operational.label+': '+(x.operational.hours===null?'sem capacidade disponível':num(x.operational.hours/24,2)+' dias de jogo')+' · '+num(x.operational.mem,1)+' GB VRAM · '+num(x.operational.pflops,2)+' PFLOPS efetivos · '+(x.operational.risk===null?'risco indisponível':pct(x.operational.risk,1)+' de risco')+' · comunicação '+pct(x.operational.comm,1)+'.'):null]),
+    segmented(G,'forecast.factor',f.factors,x=>[h('b',x.n+' · '+pct(x.weight,1)),h('p',x.detail),x.alternatives.length?h('div.forecast-alts',x.alternatives.map(a=>h('div.row.sp',h('span',a.label),h('b',num(a.value,1)+'/100 · '+signed(a.delta)+' pts')))):h('p.muted','Sem variação direta na nota estável nesta configuração.'),x.operational?h('p.muted','Se escolher '+x.operational.label+': '+(x.operational.hours===null?'sem capacidade disponível':calendarDuration(x.operational.hours)+' de calendário')+' · '+num(x.operational.mem,1)+' GB VRAM · '+num(x.operational.pflops,2)+' PFLOPS efetivos · '+(x.operational.risk===null?'risco indisponível':pct(x.operational.risk,1)+' de risco')+' · comunicação '+pct(x.operational.comm,1)+'.'):null]),
     h('h4','Notas por domínio'),
     segmented(G,'forecast.domain',domainItems,x=>[h('b',x.n+' · '+(x.value===null?'Não habilitada':num(x.value,1)+'/100')),x.value===null?h('p.muted','Sem nota nesta configuração. Escolha arquitetura, pesquisa, finalidade e dados compatíveis.'):h('p','Intervalo estimado: '+interval(x)),h('p.muted',x.weight?'Peso na média geral: '+pct(x.weight,1):'Fora da média geral; quando disponível, avaliada separadamente.')]),
     h('h4','Condições operacionais'),
     h('div.grid2',meter('Instabilidade durante o treino',f.risk===null?'Sem duração estimada':pct(f.risk,1),f.risk??NaN,null,true),
-      h('div.stat',h('small','Duração e memória'),h('b',f.hours===null?'Indisponível':num(f.hours/24,2)+' dias'),h('small',num(f.mem,1)+' GB VRAM · '+num(f.pflops,2)+' PFLOPS efetivos'))),
+      h('div.stat',h('small','Duração e memória'),h('b',f.hours===null?'Indisponível':calendarDuration(f.hours)+' de calendário'),h('small',num(f.mem,1)+' GB VRAM · '+num(f.pflops,2)+' PFLOPS efetivos'))),
     h('p.muted','Contexto '+num(f.context)+' mil · '+f.precision.toUpperCase()+' · lote '+num(f.batch)+' · checkpoint a cada '+f.checkpoint+'% · '+({all:'próprios + nuvem',own:'só próprios',cloud:'só nuvem'}[f.where])+'. Contexto pode afetar a qualidade de forma moderada, memória de treino e custo de inferência. Lote, precisão, checkpoint e origem afetam execução ou risco, mas não a nota estável. Falhas e interrupções podem produzir resultados fora da margem.'),
     f.next?h('div.row',h('small','Melhorar precisão:'),techLink(G,f.next.id)):tag('Precisão máxima: ±5%','g'));
 }

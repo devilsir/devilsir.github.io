@@ -1,3 +1,4 @@
+import {calendarDuration} from './calendar.js';
 import {recordDelivered} from './hud-metrics.js';
 import { stationSlots, memberStationBonus } from './stations.js';
 // Trabalho: contratos de IA, agentes, encomendas, fluxo planejar→implementar→testar→revisar e RH.
@@ -128,9 +129,9 @@ export function hire(S, id) {
 }
 export function fire(S, id) { const p = S.staff.find(x => x.id === id); if (!p || p.role === 'fundador') return no('Não é possível.'); const c = p.kind === 'fixo' ? p.sal * 1.2 : 0; if (!can(S, c)) return no('Caixa insuficiente para a rescisão.'); post(S, 'rh', -c); release(S, p); S.staff = S.staff.filter(x => x !== p); for (const q of S.staff) q.mood -= 4; S.society[S.company.region].groups.trabalhadores.tmp -= 3; emit('sites'); return yes(`${p.n} saiu da empresa.`); }
 export function promote(S, p) { if (p.xp < 100 * p.lvl) return no('Ainda precisa acumular experiência nesta função.'); p.xp = 0; p.lvl++; p.sal = Math.round(p.sal * 1.14 / 50) * 50; p.mood = Math.min(100, p.mood + 14); const k = Object.entries(p.sk).sort((a, b) => b[1] - a[1])[0][0]; p.sk[k] = Math.min(99, p.sk[k] + 6); return yes(`${p.n} foi promovido(a) ao nível ${p.lvl}.`); }
-export function train(S, p, skill) { const c = Math.round(700 * inflation(S)); if (p.course) return no('Já está em um curso.'); if (!can(S, c)) return no('Caixa insuficiente.'); post(S, 'rh', -c); p.course = { skill, left: 14 }; return yes(`${p.n} iniciou uma formação de 14 dias.`); }
+export function train(S, p, skill) { const c = Math.round(700 * inflation(S)); if (p.course) return no('Já está em um curso.'); if (!can(S, c)) return no('Caixa insuficiente.'); post(S, 'rh', -c); p.course = { skill, left: 14 }; return yes(`${p.n} iniciou uma formação de ${calendarDuration(14*24)} de calendário.`); }
 export function raise(S, p) { p.sal = Math.round(p.sal * 1.08 / 50) * 50; p.mood = Math.min(100, p.mood + 12); return yes('Salário reajustado em 8%.'); }
-export function vacation(S, p) { if (p.off) return no('Já está de folga.'); p.off = 10; release(S, p); return yes(`${p.n} vai descansar 10 dias.`); }
+export function vacation(S, p) { if (p.off) return no('Já está de folga.'); p.off = 10; release(S, p); return yes(`${p.n} vai descansar ${calendarDuration(10*24)} de calendário.`); }
 const release = (S, w) => { for (const t of S.tasks) if (t.by) t.by = t.by.filter(id => id !== w.id); w.task = null; };
 
 export function dailyStaff(S) {
@@ -153,7 +154,7 @@ export function dailyStaff(S) {
 export function settleStrike(S, how) {
   if (!S.strike) return no('Não há greve.'); const w = S.staff.filter(p => p.role !== 'fundador');
   if (how === 'acordo') for (const p of w) { p.sal = Math.round(p.sal * 1.08 / 50) * 50; p.mood = Math.max(p.mood, 58); p.energy = Math.max(p.energy, 65); } else for (const p of w) { p.off = 6; p.mood = Math.max(p.mood, 46); }
-  S.strike = 0; return yes(how === 'acordo' ? 'Acordo fechado: reajuste de 8% e jornada revista.' : 'Acordo parcial: 6 dias de folga coletiva. Os salários seguem na pauta.');
+  S.strike = 0; return yes(how === 'acordo' ? 'Acordo fechado: reajuste de 8% e jornada revista.' : 'Acordo parcial: 6 dias operacionais (1d 12h de calendário) de folga coletiva. Os salários seguem na pauta.');
 }
 
 // ======================= encomendas e tarefas

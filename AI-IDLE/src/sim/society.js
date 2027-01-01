@@ -1,3 +1,4 @@
+import {calendarDay,eventAge} from './calendar.js';
 import {civicNews} from './civic.js';
 import { HISTORY_END } from '../data/market-expansion.js';
 // Acontecimentos, sociedade, protestos, decisões éticas, programas e impacto por região.
@@ -25,7 +26,7 @@ const KINDS = { fato: 'Fato histórico', anuncio: 'Anúncio', lancamento: 'Lanç
 export const kindName = k => KINDS[k] || k;
 
 function fire(S, e, extra = {}) {
-  const ev = { id: e.id + (extra.sfx || ''), t: extra.t || e.t, kind: e.kind || 'ficcao', d0: day(S), dur: e.dur || 60, ramp: e.ramp || 1, fx: e.fx, reg: e.reg, trend: e.trend, mor: e.mor, clima: e.clima, tempo: e.tempo, region: extra.region ??= e.region, int: extra.int ?? 1, apiDown: e.apiDown, vendor: extra.vendor, cf: extra.cf };
+  const ev = { id: e.id + (extra.sfx || ''), t: extra.t || e.t, kind: e.kind || 'ficcao', d0: day(S),cal0:calendarDay(S), dur: e.dur || 60, ramp: e.ramp || 1, fx: e.fx, reg: e.reg, trend: e.trend, mor: e.mor, clima: e.clima, tempo: e.tempo, region: extra.region ??= e.region, int: extra.int ?? 1, apiDown: e.apiDown, vendor: extra.vendor, cf: extra.cf };
   S.events.push(ev); S.fired[ev.id] = S.hour;
   const n = { h: S.hour, id: ev.id, t: ev.t, kind: ev.kind, f: e.f || e.c, c: e.c, areas: e.areas || [], src: e.src, chk: e.chk, dur: ev.dur, int: ev.int, date: e.date, human: e.human, fx: e.fx, region: extra.region, reg: e.reg, mor: e.mor, cf: extra.cf, ethics:e.ethics };
   S.news.unshift(n); if (S.news.length > 120) S.news.length = 120;
@@ -46,13 +47,13 @@ export function dailyEvents(S) {
   // acontecimentos procedurais: depois do fim da história ou fora da campanha
   const proc = S.mode !== 'historico' || t > Date.parse(HISTORY_END);
   if (proc && rnd(S) < (S.mode === 'historico' ? .05 : .065) * S.diff.risk) {
-    const pool = PROCEDURAL.filter(p => !S.events.some(e => e.id.startsWith(p.id) && day(S) - e.d0 < e.dur + 30)), W = sum(pool, p => p.w); let r = rnd(S) * W;
+    const pool = PROCEDURAL.filter(p => !S.events.some(e => e.id.startsWith(p.id) && eventAge(S,e) < e.dur + 30)), W = sum(pool, p => p.w); let r = rnd(S) * W;
     for (const p of pool) { r -= p.w; if (r > 0) continue; let region, vendor;
       if (p.regional) { const regs = Object.keys(REGIONS); region = p.regional === 'stress' ? pick(S, regs.filter(k => REGIONS[k].stress > .3)) : p.regional === 'sua' ? pick(S, [...new Set(S.sites.map(s => s.region))]) : p.regional === 'temp' ? pick(S, regs.filter(k => REGIONS[k].temp > 12)) : pick(S, regs); }
       if (p.apiDown) vendor = pick(S, Object.keys(VENDORS).filter(v => S.apis[v]).concat(['openai', 'google']));
       fire(S, { ...p, kind: 'ficcao' }, { t: p.t.replace('{rota}', p.reg && ROTAS[p.reg] ? ROTAS[p.reg].n : '').replace('{reg}', region ? REGIONS[region].n : '').replace('provedor de API', vendor ? `${VENDORS[vendor].n} (simulado)` : 'provedor'), region, vendor, sfx: '#' + S.hour }); break; }
   }
-  S.events = S.events.filter(e => day(S) - e.d0 <= e.dur);
+  S.events = S.events.filter(e => eventAge(S,e) <= e.dur);
 }
 /** Sandbox: contrafactuais disparados pelo jogador (sempre marcados como fictícios) */
 export const SCENARIOS = {

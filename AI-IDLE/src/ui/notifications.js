@@ -1,3 +1,4 @@
+import {timeAt,calendarDuration,calendarClock,CLOCK_EXPLANATION} from '../sim/calendar.js';
 import { h, fill, btn, dateStr } from './dom.js';
 import { icone } from './icones.js';
 import { notificationList, unreadNotifications, markNotificationsRead, dismissNotification, clearNotifications } from '../sim/notifications.js';
@@ -23,7 +24,7 @@ export function createNotifications(G, navigate, closeOther) {
     if(!force&&sig===signature)return;signature=sig;
     const sc=list.scrollTop;
     fill(list,records.length?records.map(x=>h('article.notify-card.'+x.kind,{role:'listitem'},
-      h('div.notify-copy',h('small',dateStr(S.start+x.h*36e5),` · ${String(x.h%24).padStart(2,'0')}h`),h('p',x.text),
+      h('div.notify-copy',h('small',dateStr(timeAt(S,x.h)),` · ${calendarClock(S,x.h)}`),h('p',x.text),
         (x.link==='noticias'&&G.replayNews&&S.news?.find(n=>n.h===x.h&&x.text.endsWith(n.t)))?btn('Rever telejornal',()=>{close();G.replayNews(S.news.find(n=>n.h===x.h&&x.text.endsWith(n.t)));},{cls:'sm'}):null,
         x.link&&x.link!=='missoes'?btn('Abrir',()=>{close();navigate(x);},{cls:'sm'}):x.link==='missoes'?btn('Ver metas',()=>{close();navigate({...x,link:'painel',tab:'Metas'});},{cls:'sm'}):null),
       h('button.notify-dismiss',{type:'button','aria-label':'Excluir notificação',title:'Excluir',onclick:()=>{dismissNotification(S,x.id);update(true)}},icone('fechar',15)))):empty);

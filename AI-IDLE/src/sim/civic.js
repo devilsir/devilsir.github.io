@@ -1,3 +1,4 @@
+import {timeAt,DAY_MS} from './calendar.js';
 import {PRODUCTS} from '../data/market.js';
 import {can,post,yes,no,note,uid,clamp,inflation,emit} from './core.js';
 
@@ -36,7 +37,7 @@ export function civicNews(S,n,topic){
 }
 export function civicIncident(S,topic,title,description){
  if(!CIVIC_TOPICS[topic])return;
- const d=civicState(S);if(d.cases.some(c=>c.topic===topic&&c.h+14*24>S.hour&&c.news.startsWith('case_')))return;
+ const d=civicState(S);if(d.cases.some(c=>c.topic===topic&&timeAt(S,c.h)+14*DAY_MS>timeAt(S)&&c.news.startsWith('case_')))return;
  const n={id:uid(S,'case_'),h:S.hour,t:title,f:description,c:'A opinião pública pede investigação, comunicação clara e medidas proporcionais ao risco.',kind:'ficcao',ethics:topic,areas:['segurança','sociedade']};
  S.news.unshift(n);S.news.length=Math.min(120,S.news.length);
  civicNews(S,n,topic);emit('news',n);note(S,'alerta','Notícia: '+title,'noticias');
@@ -68,7 +69,7 @@ export function civicDemand(S,p){
  let delta=0;
  for(const k of Object.keys(CIVIC_POLICIES))if(relevant(k,p)){if(current(S,k))delta+=.025;if(boosted(S,k))delta+=.04;}
  const d=S.civic?.cases||[];
- for(const k of Object.keys(CIVIC_POLICIES))if(relevant(k,p)&&!current(S,k)&&!boosted(S,k)&&d.some(c=>CIVIC_TOPICS[c.topic]?.policy===k&&c.h+40*24>S.hour&&c.status!=='arquivado'&&!['ciencia','matematica'].includes(c.topic)))delta-=.035;
+ for(const k of Object.keys(CIVIC_POLICIES))if(relevant(k,p)&&!current(S,k)&&!boosted(S,k)&&d.some(c=>CIVIC_TOPICS[c.topic]?.policy===k&&timeAt(S,c.h)+40*DAY_MS>timeAt(S)&&c.status!=='arquivado'&&!['ciencia','matematica'].includes(c.topic)))delta-=.035;
  return clamp(1+delta,.88,1.16);
 }
 export function civicProductRisk(S,p){
@@ -96,9 +97,9 @@ export function dailyCivic(S){
   if(current(S,'civil')||current(S,'privacy'))effect(S,'reguladores',1.2);
   if(current(S,'science'))effect(S,'pesquisadores',1.4);
  }
- const enforcement=d.cases.some(c=>['privacidade','vigilancia','criadores'].includes(c.topic)&&c.h+45*24>S.hour);
+ const enforcement=d.cases.some(c=>['privacidade','vigilancia','criadores'].includes(c.topic)&&timeAt(S,c.h)+45*DAY_MS>timeAt(S));
  const exposure=civicExposure(S);
- if(enforcement&&exposure>.45&&S.hour-d.lastFine>=90*24&&S.models.some(m=>m.published)){
+ if(enforcement&&exposure>.45&&timeAt(S)-timeAt(S,d.lastFine)>=90*DAY_MS&&S.models.some(m=>m.published)){
   const mitigation=((current(S,'privacy')||boosted(S,'privacy')) ? .5 : 0)+((current(S,'provenance')||boosted(S,'provenance')) ? .2 : 0);
   const fine=Math.round(3500*exposure*(1-mitigation)*inflation(S)*(1+Math.min(4,(S.stat.users||0)/50000)));
   d.lastFine=S.hour;post(S,'multas',-fine);publicTrust(S,-(1-mitigation));note(S,'alerta','Fiscalização simulada: risco documentado em modelos publicados ou práticas de dados; sanção de US$ '+fine+'. Política reduz impacto, mas não regulariza dados sem autorização.','sociedade',{tab:'Debates'});

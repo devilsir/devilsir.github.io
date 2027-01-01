@@ -1,3 +1,4 @@
+import {timeAt,calendarDay,eventAge} from './calendar.js';
 import { addNotification } from './notifications.js';
 // Base da simulação: tempo, aleatoriedade reproduzível, índices econômicos, lançamentos contábeis.
 // O estado S é um objeto JSON puro. Chaves iniciadas por "_" são cache e não vão para o save.
@@ -5,7 +6,7 @@ import { REGIONS } from '../data/regions.js';
 import { GEO } from '../data/geo.js';
 
 export const HOUR = 3600e3, DAY = 24 * HOUR;
-export const now = S => S.start + S.hour * HOUR;
+export const now = timeAt;
 export const day = S => Math.floor(S.hour / 24);
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -67,13 +68,13 @@ export const yes = (msg, extra) => ({ ok: true, msg, ...extra });
 
 // ---------- índices de acontecimentos: 1 = normal
 export function envelope(S, e) {
-  const t = day(S) - e.d0; if (t < 0 || t > e.dur) return 0;
+  const t = eventAge(S,e); if (t < 0 || t > e.dur) return 0;
   const up = e.ramp ? Math.min(1, (t + 1) / e.ramp) : 1, tail = e.dur * .35, dn = t > e.dur - tail ? (e.dur - t) / tail : 1;
   return up * Math.max(0, dn) * (e.int ?? 1);
 }
 let cache = { S: null, d: -1, n: -1, m: new Map() };
 export function idx(S, name, reg) {
-  const d = day(S);
+  const d = calendarDay(S)+':'+day(S);
   if (cache.S !== S || cache.d !== d || cache.n !== S.events.length) cache = { S, d, n: S.events.length, m: new Map() };
   const key = name + (reg || ''); let v = cache.m.get(key); if (v !== undefined) return v;
   const soma = name === 'tempUp' || name === 'oni'; v = soma ? 0 : 1; const R = REGIONS[reg];
@@ -90,7 +91,7 @@ export function idx(S, name, reg) {
   cache.m.set(key, v); return v;
 }
 export const trendOn = (S, t) => { let x = 0; for (const e of S.events) if (e.trend === t) x += envelope(S, e); return Math.min(1.5, x); };
-export const inflation = S => 1 + .032 * S.hour / 8760;
+export const inflation = S => 1 + .032 * (now(S)-S.start) / (8760*HOUR);
 
 const TS = s => Date.parse(s);
 // Régua de exigência do mercado (simulada): nota média esperada pelos clientes ao longo do tempo

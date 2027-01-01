@@ -1,3 +1,4 @@
+import {calendarDuration} from './calendar.js';
 // Instalações: planta, energia, calor, água, hardware, estoque e entregas. Passo de 1 hora.
 import { MODULES, PARTS, SITE_TYPES, SUPPLIERS, KITS, CLOUD } from '../data/hardware.js';
 import { REGIONS, ENERGY_CONTRACTS } from '../data/regions.js';
@@ -37,7 +38,7 @@ export function place(S, st, t, x, y, r = 0, f = 0) {
   post(S, 'obras', -c); const m = { id: uid(S, 'm'), t, x, y, r, w: 0 }; if (f) m.f = f;
   if (M.lead) m.wait = Math.round(M.lead * idx(S, 'trafo') * (protest(S, st.region) ? 1.6 : 1)) * 24;
   st.mods.push(m); st._l = null; S.stat.placed++; emit('site', st.id); emit('sfx', 'place');
-  return yes(m.wait ? `${M.n} encomendado: ${m.wait / 24} dias até energizar.` : `${M.n} instalado.`);
+  return yes(m.wait ? `${M.n} encomendado: ${calendarDuration(m.wait)} até energizar.` : `${M.n} instalado.`);
 }
 export function upgradeInfo(S,st,m){
   const M=MODULES[m?.t];if(!M||(!M.desk&&!M.lab))return null;
@@ -89,7 +90,7 @@ export function obraInfo(S, st, q) {
 export function ampliar(S, st, q) {
   if (!OBRAS[q]) return no('Obra inválida.'); if (st.building) return no('A obra desta instalação ainda não terminou.');
   const i = obraInfo(S, st, q); if (i.emAndamento) return no('Já há uma obra deste tipo em andamento.'); if (i.cheio) return no('O limite deste tipo de ampliação já foi atingido.'); const mo = q !== 'patio' && st.type === 'datacenter' && moratoria(S, st.region, st.porte); if (mo) return no(`Moratória em vigor: ${mo.t}.`);
-  if (!can(S, i.custo)) return no('Caixa insuficiente.'); post(S, 'obras', -i.custo); obrasAtivas(st)[q] = { q, h: i.dias * 24 }; emit('sfx', 'build'); return yes(`Obra iniciada: ${i.dias} dias.`);
+  if (!can(S, i.custo)) return no('Caixa insuficiente.'); post(S, 'obras', -i.custo); obrasAtivas(st)[q] = { q, h: i.dias * 24 }; emit('sfx', 'build'); return yes(`Obra iniciada: ${calendarDuration(i.dias*24)}.`);
 }
 function tocarObra(S, st) {
   const obras = obrasAtivas(st); let mudou = false;
@@ -111,7 +112,7 @@ export function newSite(S, type, reg, name, porte = 'regional') {
   post(S, 'obras', -c); const T = P || SITE_TYPES[type];
   const delay = P ? Math.round(P.build * (protest(S, reg) ? 1.8 : 1) * (REGIONS[reg].reg || 1) * idx(S, 'obra', reg)) * 24 : 0;
   const st = S0.site(uid(S, 's'), type, reg, name || `${P ? (porte === 'hiper' || porte === 'campus' ? T.n : 'Datacenter ' + T.n.toLowerCase()) : T.n} ${REGIONS[reg].n.split(' · ')[0]}`, porte); st.building = delay; S.sites.push(st); emit('sites');
-  return yes(delay ? `Obra iniciada: ${delay / 24} dias.` : 'Escritório pronto para montar.', { site: st });
+  return yes(delay ? `Obra iniciada: ${calendarDuration(delay)}.` : 'Escritório pronto para montar.', { site: st });
 }
 
 /** Resumo derivado da planta: capacidades e conexões automáticas por proximidade */
@@ -181,7 +182,7 @@ export function buyPart(S, id, qty, sup = 'global', reg = S.company.region, site
   post(S, 'hardware', -v); post(S, 'logistica', -f); S.sold[id + sup] = (S.sold[id + sup] || 0) + qty;
   const late = rnd(S) > SUPPLIERS.find(u => u.id === sup).rel ? 1.6 : 1, eta = Math.round(days * late) * 24;
   S.orders.push({ id: uid(S, 'o'), part: id, qty, eta, tot: eta, sup, reg, site: dest.id, used: sup === 'usado', late: late > 1, transport: mode, shipping: f });
-  return yes(`${qty}× ${P.n}: chega em ${dest.name} em ${Math.round(eta / 24)} dias.`);
+  return yes(`${qty}× ${P.n}: chega em ${dest.name} em ${calendarDuration(eta)}.`);
 }
 export const kitParts = k => { const p = k.parts; return [[p.board, 1], [p.cpu, 1], p.ram, p.ssd, p.gpu, [p.psu, 1]]; };
 export const kitPrice = (S, k, sup, reg) => sum(kitParts(k), ([id, q]) => partPrice(S, id, sup, reg) * q);
@@ -248,7 +249,7 @@ export function rent(S, gpu, n, reserved) {
   if (!reserved && cloudQuota(S, gpu) < n) return no(`Cota disponível na nuvem agora: ${cloudQuota(S, gpu)} GPUs.`);
   S.cloud.push({ id: uid(S, 'c'), gpu, n, role: 'treino', model: null, bits: 8, util: 0, res: reserved ? S.hour + 90 * 24 : 0, price: reserved ? cloudPrice(S, gpu) * .72 : 0 }); S._host = null; return yes(`${n} GPUs alugadas. A cobrança é por hora, usando ou não.`);
 }
-export function unrent(S, id) { const i = S.cloud.findIndex(c => c.id === id); if (i < 0) return no('Aluguel não encontrado.'); if (S.cloud[i].res > S.hour) return no('Reserva de 90 dias ainda vigente.'); S.cloud.splice(i, 1); S._host = null; return yes('Aluguel encerrado.'); }
+export function unrent(S, id) { const i = S.cloud.findIndex(c => c.id === id); if (i < 0) return no('Aluguel não encontrado.'); if (S.cloud[i].res > S.hour) return no('Reserva de 90 dias operacionais ainda vigente.'); S.cloud.splice(i, 1); S._host = null; return yes('Aluguel encerrado.'); }
 
 // ---------- física horária
 export const ambient = (S, reg) => weatherAt(S, reg).temp;

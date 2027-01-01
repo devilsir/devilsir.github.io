@@ -21,14 +21,14 @@ export function valuation(S) {
 }
 /** Rodada de investimento: entra caixa, sai participação (diluição) */
 export function raiseRound(S) {
-  if (S.lastRound && S.hour - S.lastRound < 180 * 24) return no('Investidores esperam ao menos 6 meses entre rodadas.');
+  if (S.lastRound && S.hour - S.lastRound < 180 * 24) return no('Investidores esperam ao menos 6 meses operacionais entre rodadas.');
   const v = valuation(S); if (v < 400000) return no('A empresa ainda não tem tração para atrair investidores (valor mínimo de US$ 400 mil).');
   const pct = .15, amount = Math.round(v * pct / (1 - pct) * clamp(1 / idx(S, 'juros'), .5, 1.3)); post(S, 'investidores', amount); S.equity *= 1 - pct; S.lastRound = S.hour; S.stat.hype = Math.min(1.25, (S.stat.hype || 1) + .05);
   return yes(`Rodada concluída: US$ ${amount} por ${pct * 100}% da empresa. Sua participação: ${(S.equity * 100).toFixed(1)}%.`);
 }
 export function dailyFinance(S) {
   for (const l of S.loans) { const int = l.left * l.r / 365; post(S, 'juros', -int); }
-  if (S.cash < 0) { S.bankrupt++; post(S, 'juros', S.cash * .0006); if (S.bankrupt === 1) note(S, 'alerta', S.mode === 'sandbox' ? 'Caixa negativo no sandbox: ajuste o saldo ou ative recursos ilimitados em Finanças.' : 'Caixa negativo! Corte custos, venda ativos, peça crédito ou busque investidores. Após 45 dias, a empresa fecha.', 'financas'); if (S.bankrupt > 45 && S.mode !== 'sandbox') S.over = 'falencia'; } else S.bankrupt = 0;
+  if (S.cash < 0) { S.bankrupt++; post(S, 'juros', S.cash * .0006); if (S.bankrupt === 1) note(S, 'alerta', S.mode === 'sandbox' ? 'Caixa negativo no sandbox: ajuste o saldo ou ative recursos ilimitados em Finanças.' : 'Caixa negativo! Corte custos, venda ativos, peça crédito ou busque investidores. Após 45 dias operacionais (11d 6h de calendário), a empresa fecha.', 'financas'); if (S.bankrupt > 45 && S.mode !== 'sandbox') S.over = 'falencia'; } else S.bankrupt = 0;
   S.today = {};
 }
 export function monthly(S) {

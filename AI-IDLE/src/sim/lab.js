@@ -1,3 +1,4 @@
+import {calendarElapsedDay,calendarDuration} from './calendar.js';
 import {preTrainMem} from './compute.js';
 import {cleanBrand} from '../data/branding.js';
 // Laboratório: dados → arquitetura → treinamento → pós-treino → avaliação → publicação.
@@ -48,7 +49,7 @@ const sourceMeta = {
   seguranca:['seguranca','Laboratório Avalia IA'],humanos:['seguranca','Rede de Especialistas'],sintetico:['sintetico','Sua empresa']
 };
 export const sourceInfo = key => {const [category,provider]=sourceMeta[key]||['geral','Fornecedor independente'];return {category,provider};};
-export const sourceAvailable = (S,d) => day(S) >= (d.release || 0);
+export const sourceAvailable = (S,d) => calendarElapsedDay(S) >= (d.release || 0);
 export const dataQuote = (S,d,scale=1) => {const n=clamp(+scale||1,.25,20);return {scale:n,tokens:+(d.tok*n).toFixed(2),cost:Math.round((d.cost||1500*n)*n*inflation(S))};};
 export function trainingDataStats(ds) {
   const groups = new Map(); let total=0,unique=0;
@@ -74,8 +75,10 @@ export function clean(S, id, level) {
   const c = Math.round(d.tok * (level === 'forte' ? 900 : 380) * inflation(S)); if (!can(S, c)) return no('Caixa insuficiente.');
   post(S, 'dados', -c); d.work = level === 'forte' ? 2 : 1; d.wleft = (level === 'forte' ? 9 : 4) * Math.max(1, Math.sqrt(d.tok) / 3); return yes('Processamento iniciado. A equipe de Dados e modelos acelera.');
 }
+export function dailyDataReleases(S) {
+  for (const d of Object.values(SOURCES)) if (d.release && calendarElapsedDay(S) === d.release) note(S,'info', 'Novo conjunto de dados no mercado: '+d.n, 'laboratorio', {tab:'Dados'});
+}
 export function dailyData(S) {
-  for (const d of Object.values(SOURCES)) if (d.release && day(S) === d.release) note(S,'info', 'Novo conjunto de dados no mercado: '+d.n, 'laboratorio', {tab:'Dados'});
   const pw = 1 + deptPower(S, 'modelos', 'dad') + facilities(S).data * .8;
   for (const d of S.datasets) if (d.work) { d.wleft -= pw; if (d.wleft <= 0) {
     const f = d.work === 2, dd = has(S, 'dedup') ? (f ? .88 : .6) : (f ? .55 : .3); d.tok = +(d.tok * (1 - d.dup * dd) * (f ? .92 : .97)).toFixed(2); d.dup *= 1 - dd; d.pii *= f ? .1 : .45; d.q = Math.min(.98, d.q + (f ? .14 : .06)); if (has(S, 'contam')) d.contam *= .15; else if (facilities(S).data >= 2) d.contam *= .7; d.clean = Math.max(d.clean, d.work); d.work = 0;
@@ -211,7 +214,7 @@ export function postTrain(S, mid, kind, o = {}) {
   if (P.dom && !DOM[o.dom]) return no('Escolha um domínio.');
   const c = Math.round(P.cost * Math.max(1, Math.sqrt(m.p / 7)) * inflation(S)); if (!can(S, c)) return no('Caixa insuficiente.'); post(S, 'pesquisa', -c);
   m.job = { kind, mem, nominal:pool.eff, started:S.hour, dom: o.dom, ratio: clamp(+o.ratio || .3, .05, .7), left: Math.round(clamp(40 + m.a * 3 / Math.max(.2, pool.eff / 1e15), 24, 2400) * (kind === 'lora' ? .4 : 1)), tot: 0 }; m.job.tot = m.job.left;
-  return yes(`${P.n} iniciado: cerca de ${Math.ceil(m.job.left / 24)} dia(s).`);
+  return yes(`${P.n} iniciado: cerca de ${calendarDuration(m.job.left)} de calendário com a capacidade prevista.`);
 }
 export function tickPost(S,alloc=trainingAllocations(S)) {
   for (const m of S.models) { if (!m.job) continue; const pool=alloc.get('post:'+m.id)?.pool;if(!pool?.eff)continue;const nominal=m.job.nominal||trainPool(S).eff;m.job.left-=pool.eff/Math.max(1,nominal);if(m.job.left>0)continue;

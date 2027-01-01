@@ -1,3 +1,4 @@
+import {calendarDuration} from './calendar.js';
 import { PARTS } from '../data/hardware.js';
 import { note, emit, yes, no, rnd } from './core.js';
 
@@ -18,7 +19,7 @@ export function transportIncident(S, o) {
   o.eta += delay; o.tot += delay; o.late = true;
   o.incident = crash ? 'Acidente com avião de carga; reposição pelo fornecedor' : m.event;
   const st = destination(S, o.reg, o.site);
-  note(S, 'alerta', `${o.incident}: ${PARTS[o.part]?.n || o.part}, atraso de ${delay / 24} dias. ${st?.name || ''}`, 'hardware', {tab:'Entregas',site:st?.id});
+  note(S, 'alerta', `${o.incident}: ${PARTS[o.part]?.n || o.part}, atraso de ${calendarDuration(delay)}. ${st?.name || ''}`, 'hardware', {tab:'Entregas',site:st?.id});
 }
 export const destination = (S, region, id) => S.sites.find(st => st.id === id) || S.sites.find(st => st.region === region) || S.sites[0];
 export const mailbox = st => st.mailbox || [];

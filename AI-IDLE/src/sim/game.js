@@ -1,3 +1,4 @@
+import {calendarDay,operationalNow,migrateCalendar} from './calendar.js';
 import {dailyCivic} from './civic.js';
 // Laço da simulação: relógio separado do FPS, passo de 1 hora, rotinas diárias e mensais.
 import {sampleHudMetrics} from './hud-metrics.js';
@@ -8,7 +9,7 @@ import { trainingAllocations } from './training-allocation.js';
 import { rnd, rr, uid, post, can, no, yes, note, emit, has, now, day, clamp, sum, inflation, on, DAY } from './core.js';
 import { tickInfra, dailyInfra, layout, dailyHardwareReleases } from './infra.js';
 import { tickWork, dailyStaff, dailyOffers, deptPower, monthlyApis } from './work.js';
-import { tickTraining, tickPost, tickContinuous, prepareContinuous, dailyData, dailyModels } from './lab.js';
+import { tickTraining, tickPost, tickContinuous, prepareContinuous, dailyData,dailyDataReleases, dailyModels } from './lab.js';
 import { tickProducts, dailyProducts, dailyDeals, tickSales, dailyRivals, onTaskDone, currentUsers } from './market.js';
 import { dailyEvents, dailySociety, hourlySociety } from './society.js';
 import { dailyAgua } from './agua.js';
@@ -55,7 +56,7 @@ function hourly(S) {
   for (const c of S.cloud) if (c.role === 'inf') { const h = H[c.model]; c.util = h?.cap ? clamp((h.used || 0) / h.cap, 0, 1) : 0; }
 }
 function daily(S) {
-  dailyInfra(S); dailyHardwareReleases(S); dailyAgua(S); dailyGeo(S); dailyStaff(S); dailyOffers(S); dailyData(S); dailyModels(S); dailyProducts(S); dailyDeals(S); dailyRivals(S); dailyEvents(S); dailyCivic(S); dailySociety(S); dailyResearch(S); dailyBenchmarks(S); dailySecurity(S); S.stat.users=currentUsers(S); dailyFinance(S);
+  dailyInfra(S); dailyAgua(S); dailyGeo(S); dailyStaff(S); dailyOffers(S); dailyData(S); dailyModels(S); dailyProducts(S); dailyDeals(S); dailyCivic(S); dailySociety(S); dailyResearch(S); dailyBenchmarks(S); dailySecurity(S); S.stat.users=currentUsers(S); dailyFinance(S);
   S.marketing = Math.max(0, S.marketing * .96); for (const p of S.products) p.mk = (p.mk || 0) * .95;
   S.stat.devs = sum(S.models.filter(m => m.published && m.access.includes('pesos')), m => m.dl || 0) / 1000;
   S.stat.hype = clamp((S.stat.hype || 1) + (1 - (S.stat.hype || 1)) * .02, .8, 1.3);
@@ -64,15 +65,18 @@ function daily(S) {
 /** Avança n horas de simulação. A interface chama isto com base no tempo real × velocidade. */
 export function step(S, hours = 1) {
   if (!S.over) updateMissions(S);
+  const calendar=migrateCalendar(S);
   for (let i = 0; i < hours && !S.over; i++) {
-    S.hour++; sampleHudMetrics(S); hourly(S); S.stat.users=currentUsers(S);
+    S.hour++;
+    const dcal=calendarDay(S);if(calendar.lastDay!==dcal){calendar.lastDay=dcal;dailyEvents(S);dailyHardwareReleases(S);dailyDataReleases(S);dailyRivals(S);}
+    sampleHudMetrics(S); hourly(S); S.stat.users=currentUsers(S);
     if (S.hour % 24 === 0) daily(S); else updateMissions(S);
-    const d = new Date(now(S)); if (d.getUTCDate() === 1 && d.getUTCHours() === 0) { monthlyApis(S); monthly(S); }
+    const d = new Date(operationalNow(S)); if (d.getUTCDate() === 1 && d.getUTCHours() === 0) { monthlyApis(S); monthly(S); }
   }
 }
 /** Progresso offline: limitado e equilibrado (máx. 8 h reais → até 7 dias de jogo, com eficiência menor) */
 export function offline(S, ms) {
-  const hrs = Math.min(8, ms / 36e5); if (hrs < .05 || S.over) return null; const game = Math.min(7 * 24, Math.floor(hrs * 21)), c0 = S.cash, u0 = S.stat.users;
+  const hrs = Math.min(8, ms / 36e5); if (hrs < .05 || S.over || S.clockPaused===true) return null; const game = Math.min(7 * 24, Math.floor(hrs * 21)), c0 = S.cash, u0 = S.stat.users;
   const autoWas = S.flow.auto; S.flow.auto = true; step(S, game); S.flow.auto = autoWas;
   return { real: hrs, game, cash: S.cash - c0, users: S.stat.users - u0 };
 }

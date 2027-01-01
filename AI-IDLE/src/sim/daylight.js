@@ -1,3 +1,4 @@
+import {timeAt,CALENDAR_RATE} from './calendar.js';
 import { REGIONS } from '../data/regions.js';
 import { DAY, clamp, idx, envelope, post, note, emit } from './core.js';
 import { tempPacifico, chuvaPacifico } from './clima.js';
@@ -11,8 +12,8 @@ const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const hashString=s=>[...String(s)].reduce((a,c)=>Math.imul(a^c.charCodeAt(0),16777619)>>>0,2166136261);
 const hash=(seed,a,b=0)=>{let x=(seed^Math.imul(a|0,0x9e3779b1)^Math.imul(b|0,0x85ebca6b))>>>0;x^=x>>>16;x=Math.imul(x,0x7feb352d);x^=x>>>15;x=Math.imul(x,0x846ca68b);x^=x>>>16;return (x>>>0)/4294967296;};
 export function localTime(S,reg,hour=S.hour){
-  const ref=S.company?.region||reg, absolute=hour+(zones[reg]??0)-(zones[ref]??0);
-  return {hour:((absolute%24)+24)%24,day:Math.floor(absolute/24),date:new Date(S.start+absolute*36e5)};
+  const ref=S.company?.region||reg, stamp=timeAt(S,hour)+((zones[reg]??0)-(zones[ref]??0))*36e5,absolute=(stamp-S.start)/36e5;
+  return {hour:((absolute%24)+24)%24,day:Math.floor(absolute/24),date:new Date(stamp)};
 }
 export const formatLocalHour=h=>{const m=((Math.round(h*60)%1440)+1440)%1440;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;};
 function declination(date){
@@ -27,7 +28,7 @@ export function dayLight(S,reg,hour=S.hour){
   return {...time,direction:[x,y,z],elevation:Math.asin(clamp(y,-1,1))/RAD,daylight,twilight,night:1-daylight,sun:Math.max(0,y),sunrise:12-halfDay-correction,sunset:12+halfDay-correction,period:y<-.12?'Noite':y<.12?(time.hour<12?'Amanhecer':'Anoitecer'):'Dia'};
 }
 export function subsolarPoint(S){
-  const ref=S.company?.region||'br',utc=S.hour-(zones[ref]??0),date=new Date(S.start+utc*36e5);
+  const ref=S.company?.region||'br',utc=(timeAt(S)-S.start)/36e5-(zones[ref]??0),date=new Date(S.start+utc*36e5);
   const h=((utc%24)+24)%24,lon=((180+(12-h)*15)%360+360)%360-180;
   return {lat:declination(date)/RAD,lon};
 }
@@ -59,7 +60,7 @@ export function weatherAt(S,reg,hour=S.hour){
   return {rain,cloud,storm,wind,snow,heat,dry,dust,smoke,flood,temp,label};
 }
 export function lightningRisk(S,st,w){
-  return w.storm>.45&&!st.building?clamp(.013*w.storm*(S.diff?.risk||1),0,.07):0;
+  return w.storm>.45&&!st.building?clamp(.013*w.storm*(S.diff?.risk||1)/CALENDAR_RATE,0,.07):0;
 }
 export function strikeLightning(S,st,w,roll=hash(S.seed^hashString(st.id),S.hour,127)){
   if(st.live.out>0||roll>=lightningRisk(S,st,w))return false;

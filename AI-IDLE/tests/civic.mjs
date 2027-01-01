@@ -29,7 +29,7 @@ const cash=S.cash;dailyCivic(S);assert.equal(cash,S.cash);
 S.models.push({id:'mtoy',published:true,risk:.8,pii:.65,s:{},ver:'V1',n:'Teste',sp:{},stage:[],vers:[]});
 assert.ok(civicExposure(S)>.45);
 dailyCivic(S);const fine=-S.today.multas;assert.ok(fine>0);const ck=S.cash;dailyCivic(S);assert.equal(S.cash,ck);
-S.hour+=91*24;dailyCivic(S);assert.equal(civicDemand(S,P),1);assert.equal(civicCyberRisk(S),1);
+S.hour+=91*96;dailyCivic(S);assert.equal(civicDemand(S,P),1);assert.equal(civicCyberRisk(S),1);
 assert.ok(civicPolicy(S,'privacy',true).ok);assert.ok(civicProductRisk(S,P)<1);const cash2=S.cash;dailyCivic(S);assert.ok(S.cash<cash2);
 assert.ok(civicPolicy(S,'privacy',false).ok);
 const f=newGame({mode:'sandbox',startDate:'2030-05-22',cash:1e8,allTech:true,seed:42});

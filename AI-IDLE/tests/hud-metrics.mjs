@@ -52,7 +52,7 @@ const hud=createHudReadouts(),u=new El('button'),j=new El('button');hud.bindUser
 hud.update(saved,currentUsers(saved),saved.stat.jobsOk);
 assert.match(hud.userLine.textContent,/↑.*%↓.*%/);
 assert.match(u.attrs['aria-label'],/cancelamentos\/perdas/);
-assert.match(j.attrs['aria-label'],/Tempo do jogo/);
+assert.match(j.attrs['aria-label'],/Tempo operacional/);
 assert.match(hud.taskLine.textContent,/\(0\).*\/24h/);
 const children=hud.userLine.children.slice();hud.update(saved,currentUsers(saved),saved.stat.jobsOk);assert.deepEqual(hud.userLine.children,children);
 console.log('HUD: actual user acquisition and churn, migration, viral, closure, pause, deliveries, rolling window, old saves and stable DOM: passed');

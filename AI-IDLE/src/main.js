@@ -1,3 +1,4 @@
+import {SPEEDS,calendarClock,calendarElapsedDay,calendarDuration,CLOCK_EXPLANATION} from './sim/calendar.js';
 import {brandAccent} from './data/branding.js';
 import {brandPicker} from './ui/branding.js';
 // Ponto de entrada: menu, HUD, navegação, relógio de simulação (separado do FPS), saves e entrada.
@@ -49,7 +50,7 @@ if (!localStorage.getItem(OPT_KEY)) { const gl = document.createElement('canvas'
 
 // ---------- estado global da interface
 let S = null, speed = 0, lastSpeed = 1, acc = 0;
-const SPEEDS = [0, 1, 4, 16, 48]; // horas de jogo por segundo real
+
 const app = document.getElementById('app');
 const G = { form: {}, opts, saveOpts, applyOpts, view: 'site', panel: null, tab: null, ACH, get S() { return S; } };
 const DEMO = (() => { const d = newGame({ seed: 5, name: 'Demo' }); const st = d.sites[0]; for (const [t, x, y] of [['reuniao', 0, 5], ['cafe', 7, 0], ['sofa', 8, 5], ['estante', 0, 0], ['holo', 4, 5], ['arte', 9, 3]]) if (I.fits(st, t, x, y, 0)) st.mods.push({ id: 'dm' + x + y, t, x, y, r: 0 }); return d; })();
@@ -70,7 +71,7 @@ function buildHUD() {
   notificationsUI = createNotifications(G, n => { if (n.site) { world.show(n.site); if(n.link==='construir')G.form.site=n.site; else G.form['mail.site'] = n.site; } go(n.link, n.tab); }, () => { if (G.panel) closePanel(); });
   top = h('header.top', h('div.brand', logo(S.company.color,S.company.logo), h('b', S.company.name)),
     h('div.kpis', h('button.kpi', { type: 'button', onclick: () => go('financas', 'Resultado'), 'data-t': 'Dinheiro disponível e resultado do último mês fechado.' }, kp.caixa = h('b', '—'), kp.mes = h('b.mes', '—')), ind('usuarios', 'Usuários', ['produtos'], 'Pessoas usando seus produtos.'),ind('fama','Fama',['painel','Visão geral'],'Reconhecimento de mercado por usuários, tarefas, modelos, pesquisa e divulgação. Não é confiança.'),ind('tarefas','Entregues',['trabalho','Tarefas'],'Encomendas entregues corretamente.')),
-    h('div.clock', { role: 'group', 'aria-label': 'Tempo' }, h('span.date'), h('button.spd.play', { type: 'button', onclick: () => setSpeed(speed ? 0 : lastSpeed) }), h('button.spd.vel', { type: 'button', onclick: () => setSpeed(lastSpeed % 4 + 1) })),
+    h('div.clock', { role: 'group', 'aria-label': 'Tempo',title:CLOCK_EXPLANATION,'data-t':CLOCK_EXPLANATION }, h('span.date'), h('button.spd.play', { type: 'button', onclick: () => setSpeed(speed ? 0 : lastSpeed) }), h('button.spd.vel', { type: 'button', onclick: () => setSpeed(lastSpeed % 4 + 1) })),
     notificationsUI.trigger, h('button.iconbtn', { type: 'button', 'data-g2': 'menu', title: 'Menu: salvar, som, imagem e ajuda', 'aria-label': 'Menu', onclick: () => toggleGrupo(HUBS.at(-1)) }, icone('menu', 19)));
   rail = h('nav.rail', { 'aria-label': 'Navegação' }, TRILHO.map((q, i) => h('button', { type: 'button', 'data-g2': q.id, title: `${q.n} (F${i + 1})`, onclick: () => toggleGrupo(q) }, icone(q.id, 22), q.n)));
   panelEl = h('section.panel.closed', { id: 'panel', 'aria-live': 'off', tabIndex: -1 });
@@ -85,9 +86,9 @@ function buildHUD() {
 function indicador(k, txt, cls = '') { const b = kp[k]; if (b.textContent === txt && b.dataset.c === cls) return; const era = b.textContent; b.textContent = txt; b.dataset.c = cls; b.className = (k === 'mes' ? 'mes ' : '') + cls; if (era !== '—' && !['caixa','usuarios','tarefas'].includes(k)) { void b.offsetWidth; b.classList.add('pulso'); } }
 function refreshHUD() {
   if (!S || !top) return; updateMissions(S); notificationsUI?.update(); if (G.panel) refreshReadouts(panelEl); if (!inspEl.hidden) refreshReadouts(inspEl); const M = S.months[S.months.length - 1], prof = M ? M.rev - M.exp : 0;
-  indicador('caixa', usd(S.cash) + (sandboxUnlimited(S) ? ' ∞' : ''), S.cash < 0 ? 'dn' : ''); indicador('mes', M ? (prof > 0 ? '+' : '') + usd(prof) + '/mês' : '', prof > 0 ? 'up' : prof < 0 ? 'dn' : ''); indicador('usuarios', short(Mk.currentUsers(S))); indicador('fama',num(Mk.fame(S).score,0)+'/100'); indicador('tarefas',short(S.stat.jobsOk||0)); hudReadouts.update(S,Mk.currentUsers(S),S.stat.jobsOk||0);
-  seMudou('data', [now(S)], () => fill(top.querySelector('.date'), dateStr(now(S)), h('small', String(S.hour % 24).padStart(2, '0') + 'h')));
-  seMudou('vel', [speed, lastSpeed], () => { const b = top.querySelector('.play'); b.classList.toggle('parado', !speed); fill(b, icone(speed ? 'pausa' : 'toca', 17)); b.title = (speed ? 'Pausar' : 'Continuar') + ' (Espaço)'; b.setAttribute('aria-label', speed ? 'Pausar' : 'Continuar'); const v = top.querySelector('.vel'); v.textContent = VEL[speed || lastSpeed]; v.title = 'Mudar a velocidade (teclas 1 a 4)'; v.setAttribute('aria-label', `Velocidade ${VEL[speed || lastSpeed]}. Mudar`); });
+  indicador('caixa', usd(S.cash) + (sandboxUnlimited(S) ? ' ∞' : ''), S.cash < 0 ? 'dn' : ''); indicador('mes', M ? (prof > 0 ? '+' : '') + usd(prof) + '/mês op.' : '', prof > 0 ? 'up' : prof < 0 ? 'dn' : ''); indicador('usuarios', short(Mk.currentUsers(S))); indicador('fama',num(Mk.fame(S).score,0)+'/100'); indicador('tarefas',short(S.stat.jobsOk||0)); hudReadouts.update(S,Mk.currentUsers(S),S.stat.jobsOk||0);
+  seMudou('data', [now(S)], () => fill(top.querySelector('.date'), dateStr(now(S)), h('small', calendarClock(S))));
+  seMudou('vel', [speed, lastSpeed], () => { const b = top.querySelector('.play'); b.classList.toggle('parado', !speed); fill(b, icone(speed ? 'pausa' : 'toca', 17)); b.title = (speed ? 'Pausar' : 'Continuar') + ' (Espaço)'; b.setAttribute('aria-label', speed ? 'Pausar' : 'Continuar'); const v = top.querySelector('.vel'); v.textContent = VEL[speed || lastSpeed]; v.title = 'Mudar a velocidade (teclas 1 a 4). '+CLOCK_EXPLANATION; v.setAttribute('aria-label', `Velocidade ${VEL[speed || lastSpeed]}. Mudar`); });
   const gr = G.panel && grupoDe(G.panel)?.id, av = TRILHO.map(q => [...q.p, ...q.mais].some(l => badge(l[0])));
   seMudou('rail', [gr, av], () => { top.querySelector('[data-g2]').classList.toggle('on', gr === 'menu'); rail.querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', b.dataset.g2 === gr); b.querySelector('.dot')?.remove(); if (av[i]) b.appendChild(h('span.dot')); }); });
   const tecnico = gr === 'infra' || world.overlay !== 'normal'; seMudou('vista', [G.view, world.overlay, tecnico], () => {
@@ -108,7 +109,7 @@ function refreshHUD() {
   // avisos: uma linha cada, clicáveis por inteiro
   const al = []; if (S.decisions.length) al.push([S.decisions[0].t, 'h.empresa']); if (S.strike) al.push(['Greve em andamento', 'pessoas', null, 1]);
   const tired = S.staff.filter(p => p.energy < 25 && !p.off).length; if (tired) al.push([tired === 1 ? 'Uma pessoa está exausta' : `${tired} pessoas exaustas`, 'pessoas', null, 1]);
-  if (S.cash < 0) al.push([`Caixa negativo há ${S.bankrupt} dia(s)`, 'financas', 'Crédito', 1]);
+  if (S.cash < 0) al.push([`Caixa negativo há ${calendarDuration(S.bankrupt*24)}`, 'financas', 'Crédito', 1]);
   for (const st of S.sites) if (st.live.hot || st.live.over || st.live.seco) al.push([`${st.name}: ${st.live.hot ? 'desligada por calor' : st.live.over ? 'potência insuficiente' : 'falta água para as torres'}`, 'construir', st.live.seco && !st.live.hot ? 'Água' : null, 1, st.id]);
   const recentSecurity=(S.securityLog||[]).find(e=>e.kind&&e.kind!=='digital'&&S.hour-e.hour<6);
   if(recentSecurity)al.push([recentSecurity.name+': incidente de segurança','construir','Segurança',1,recentSecurity.site]);
@@ -146,20 +147,20 @@ document.addEventListener('pointerdown', e => { if (panelEl?.contains(e.target))
 G.applyBrand=()=>{marca(S.company.color);const brand=top?.querySelector('.brand');if(brand)fill(brand,logo(S.company.color,S.company.logo),h('b',S.company.name));world.rebuild();};
 G.rerender = () => { refreshHUD(); renderPanel(true); };
 G.nivel = f => { inspect(null); buildEl.hidden = true; G._move = null; world.setNivel(f); A.sfx('click'); G.rerender(); }; G.go = go; G.setView = setView; G.missao = m => go(...(MISSAO[m.id] || [m.go]));
-G.decisionCard = d => h('div.card.hl', h('h4', d.t, d.ate ? h('span.r', `${Math.max(1, Math.ceil((d.ate - S.hour) / 24))} dias`) : null), h('p', d.x), d.opts.map(([k, n, x]) => h('div.opcao', btn(n, () => { RES(So.decide(S, d.id, k)); G.rerender(); }, { cls: 'sm' }), x ? h('span.muted', x) : null)));
+G.decisionCard = d => h('div.card.hl', h('h4', d.t, d.ate ? h('span.r', `${calendarDuration(d.ate-S.hour)}`) : null), h('p', d.x), d.opts.map(([k, n, x]) => h('div.opcao', btn(n, () => { RES(So.decide(S, d.id, k)); G.rerender(); }, { cls: 'sm' }), x ? h('span.muted', x) : null)));
 G.startBuild = t => { world.setBuild(t); buildEl.hidden = false; fill(buildEl, h('b', MODULES[t].n), h('span.muted', `${usd(I.modPrice(S, t, S.sites.find(s => s.id === world.site).region))} · clique no piso${MODULES[t].fence||t==='seguranca'?' · junções automáticas com grades adjacentes; Girar para orientar peças livres':''}`), btn('Girar', () => world.rotateBuild(), { cls: 'sm', title: 'R' }), btn('Concluir', () => { world.setBuild(null); buildEl.hidden = true; G.rerender(); }, { cls: 'sm' })); renderPanel(true); };
 G.menu = () => { speed = 0; S = null; showMenu(); };
 G.load = S2 => startGame(S2);
 
 function setView(v) { if (v === G.view) return; G.view = v; const pal = document.getElementById('stage'); pal.classList.add('troca'); setTimeout(() => { world.setView(G.view); pal.classList.remove('troca'); }, opts.reduce ? 0 : 230); if (v === 'globe') inspect(null); A.sfx('click'); refreshHUD(); }
-function setSpeed(i) { if (i === speed) return; if (i && !speed) acc = 0; speed = i; if (i) lastSpeed = i; refreshHUD(); }
+function setSpeed(i) { if(S)S.clockPaused=i===0;if (i === speed) return; if (i && !speed) acc = 0; speed = i; if (i) lastSpeed = i; refreshHUD(); }
 
 // ---------- inspetor
 function inspect(p) {
   world.selecionar(p); if (!p || p.kind === 'floor') { inspEl.hidden = true; refreshHUD(); return; }
   const st = S.sites.find(s => s.id === world.site); let body = null;
   if (p.kind === 'mod') { const m = st.mods.find(x => x.id === p.id); if (!m) return; const M = MODULES[m.t], L = I.layout(S, st), slot = L.byMod[m.id], sv = st.servers.filter(v => v.mod === m.id), up=I.upgradeInfo(S,st,m);
-    body = [h('h4', M.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('p.muted', M.d), up?h('div.card',h('h4','Nível '+up.level+' de 3'),h('p.muted',up.kind+': +'+num((up.now-1)*100,0)+'%'+(up.kind==='produtividade'?' para a pessoa da estação; agentes ganham 40% desse bônus.':'')),up.max?tag('Nível máximo','g'):btn('Melhorar para nível '+(up.level+1)+' · '+usd(up.cost),()=>{RES(I.upgradeModule(S,st,m.id));world.rebuild();inspect(p);},{cls:'sm pri',title:'Próximo benefício: +'+num((up.next-1)*100,0)+'%'})):null,m.legacyExterior ? h('p.muted','Equipamento de uma partida antiga: mova para uma área externa.') : null, m.wait > 0 ? tag(`aguardando entrega: ${Math.ceil(m.wait / 24)} dias`, 'w') : null,
+    body = [h('h4', M.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('p.muted', M.d), up?h('div.card',h('h4','Nível '+up.level+' de 3'),h('p.muted',up.kind+': +'+num((up.now-1)*100,0)+'%'+(up.kind==='produtividade'?' para a pessoa da estação; agentes ganham 40% desse bônus.':'')),up.max?tag('Nível máximo','g'):btn('Melhorar para nível '+(up.level+1)+' · '+usd(up.cost),()=>{RES(I.upgradeModule(S,st,m.id));world.rebuild();inspect(p);},{cls:'sm pri',title:'Próximo benefício: +'+num((up.next-1)*100,0)+'%'})):null,m.legacyExterior ? h('p.muted','Equipamento de uma partida antiga: mova para uma área externa.') : null, m.wait > 0 ? tag(`aguardando entrega: ${calendarDuration(m.wait)}`, 'w') : null,
       slot ? h('div.row', tag(slot.net ? (slot.fast ? 'rede rápida' : 'rede conectada') : 'sem rede', slot.net ? 'g' : 'b'), M.liquid ? tag(slot.cdu ? 'CDU conectado' : 'sem CDU', slot.cdu ? 'g' : 'b') : null, tag(`${sv.length}/${M.slots} servidores`)) : null,
       sv.map(v => h('div.row', { style: { fontSize: '12.5px' } }, h('b', v.name), tag(v.state === 'falha' ? 'falha' : v.on ? `${pct(v.util)} uso` : 'desligado', v.state === 'falha' ? 'b' : ''), tag(`${num(v.temp, 0)} °C`, v.temp > 75 ? 'b' : ''), tag(v.role === 'inf' ? getModel(S, v.model)?.n || 'sem modelo' : v.role))),
       slot && sv.length < M.slots && S.stock.length ? h('div.row', btn(`Instalar ${S.stock[0].name} aqui`, () => { RES(I.install(S, S.stock[0].id, st.id, m.id)); world.rebuild(); inspect(p); }, { cls: 'sm pri' })) : null,
@@ -217,15 +218,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && S) 
 
 function gameOver() {
   speed = 0; const ok = S.over === 'vitoria', C = CHALLENGES.find(c => c.id === S.challenge);
-  fill(overEl, h('div.over', h('div.mbox', { style: { maxWidth: '560px' } }, h('h2', ok ? 'Vitória' : S.over === 'falencia' ? 'A empresa fechou' : 'Desafio não concluído'), h('p', S.over === 'falencia' ? 'O caixa ficou negativo por mais de 45 dias. Reveja custos fixos, preço dos produtos e dependência de APIs caras.' : C ? C.d : ''),
-    h('div.grid3', stat('Dias', Math.floor(S.hour / 24)), stat('Valor', usd(S.stat.valuation)), stat('Usuários', short(S.stat.users))), h('div.row', { style: { marginTop: '12px' } }, S.over !== 'falencia' ? btn('Continuar jogando', () => { S.over = null; S.mode = S.mode === 'desafio' ? 'livre' : S.mode; fill(overEl, ); }, { cls: 'pri' }) : null, btn('Menu principal', () => { fill(overEl, ); G.menu(); })))));
+  fill(overEl, h('div.over', h('div.mbox', { style: { maxWidth: '560px' } }, h('h2', ok ? 'Vitória' : S.over === 'falencia' ? 'A empresa fechou' : 'Desafio não concluído'), h('p', S.over === 'falencia' ? 'O caixa ficou negativo por mais de 45 dias operacionais (11d 6h de calendário). Reveja custos fixos, preço dos produtos e dependência de APIs caras.' : C ? C.d : ''),
+    h('div.grid3', stat('Dias de calendário',calendarElapsedDay(S)), stat('Valor', usd(S.stat.valuation)), stat('Usuários', short(S.stat.users))), h('div.row', { style: { marginTop: '12px' } }, S.over !== 'falencia' ? btn('Continuar jogando', () => { S.over = null; S.mode = S.mode === 'desafio' ? 'livre' : S.mode; fill(overEl, ); }, { cls: 'pri' }) : null, btn('Menu principal', () => { fill(overEl, ); G.menu(); })))));
 }
 
 // ---------- início de partida
 function startGame(state, off) {
-  S = state;syncModelLifecycle(S); world.resetDeliveries(); G.form = {}; G.panel = null; document.body.classList.remove('com-painel', 'com-largo'); world.menu(false); world.deslocar(0); world.setView('site'); G.view = 'site'; world.show(S.sites[0].id); world.frameSite(); buildHUD(); speed = 0;
-  if (off) { const r = offline(S, off); if (r) toast(`Enquanto você esteve fora (${num(r.real, 1)} h, limitado a 8 h): ${r.game / 24 | 0} dia(s) de jogo simulados em ritmo reduzido. Caixa ${r.cash >= 0 ? '+' : ''}${usd(r.cash)}, usuários ${r.users >= 0 ? '+' : ''}${short(r.users)}.`, 'info', 9000); }
-  setTimeout(() => setSpeed(1), 400);
+  S = state;syncModelLifecycle(S); world.resetDeliveries(); G.form = {}; G.panel = null; document.body.classList.remove('com-painel', 'com-largo'); world.menu(false); world.deslocar(0); world.setView('site'); G.view = 'site'; world.show(S.sites[0].id); world.frameSite(); speed = 0;buildHUD();
+  if (off) { const r = offline(S, off); if (r) toast(`Enquanto você esteve fora (${num(r.real, 1)} h, limitado a 8 h):  ${calendarDuration(r.game)} de calendário simulados em ritmo reduzido. Caixa ${r.cash >= 0 ? '+' : ''}${usd(r.cash)}, usuários ${r.users >= 0 ? '+' : ''}${short(r.users)}.`, 'info', 9000); }
+  if(!S.clockPaused)setTimeout(() => {if(S===state&&!S.clockPaused)setSpeed(1);},400);else refreshHUD();
 }
 /** Menu: uma coisa por tela. A cena ao fundo mostra ao vivo a cor, o nome e a região escolhidos */
 function showMenu() {
