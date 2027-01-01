@@ -58,9 +58,10 @@ function daily(S) {
 }
 /** Avança n horas de simulação. A interface chama isto com base no tempo real × velocidade. */
 export function step(S, hours = 1) {
+  if (!S.over) updateMissions(S);
   for (let i = 0; i < hours && !S.over; i++) {
     S.hour++; hourly(S);
-    if (S.hour % 24 === 0) daily(S);
+    if (S.hour % 24 === 0) daily(S); else updateMissions(S);
     const d = new Date(now(S)); if (d.getUTCDate() === 1 && d.getUTCHours() === 0) { monthlyApis(S); monthly(S); }
   }
 }
@@ -71,8 +72,27 @@ export function offline(S, ms) {
   return { real: hrs, game, cash: S.cash - c0, users: S.stat.users - u0 };
 }
 
+export function updateMissions(S) {
+  if (S.over) return;
+  const done = new Set(S.missions.done), completed = [];
+  for (const m of MISSIONS) {
+    if (done.has(m.id) || !m.ok(S)) continue;
+    done.add(m.id);
+    completed.push(m);
+  }
+  const next = MISSIONS.findIndex(m => !done.has(m.id));
+  S.missions.cur = next < 0 ? MISSIONS.length : next;
+  if (!completed.length) return;
+  S.missions.done = [...done];
+  for (const m of completed) {
+    if (m.prize) post(S, 'investidores', m.prize);
+    note(S, 'bom', `Missão concluída: ${m.t}${m.prize ? ` (+US$ ${m.prize} de apoio)` : ''}.`, 'missoes');
+    emit('mission', m);
+  }
+  emit('sfx', 'success');
+}
 function checkMissions(S) {
-  const m = MISSIONS[S.missions.cur]; if (m && m.ok(S)) { S.missions.done.push(m.id); S.missions.cur++; if (m.prize) post(S, 'investidores', m.prize); note(S, 'bom', `Missão concluída: ${m.t}${m.prize ? ` (+US$ ${m.prize} de apoio)` : ''}.`, 'missoes'); emit('mission', m); emit('sfx', 'success'); }
+  updateMissions(S);
   for (const a of ACH) if (!S.ach.includes(a.id) && a.ok(S)) { S.ach.push(a.id); note(S, 'bom', `Conquista: ${a.n}.`, 'missoes'); emit('ach', a); }
 }
 function checkEnd(S) {

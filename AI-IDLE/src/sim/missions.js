@@ -1,7 +1,7 @@
 // Missões tutoriais: cada uma ensina um conceito por meio de uma ação concreta.
-import { has, sum } from './core.js';
+import { has } from './core.js';
+import { CHALLENGES } from '../data/market.js';
 import { hosting } from './compute.js';
-import { totalUsers } from './market.js';
 
 export const MISSIONS = [
   { id: 'm1', t: 'Assine um assistente para a equipe', d: 'Em IA, abra Assinaturas e escolha qualquer plano.', learn: 'Assinatura de aplicativo dá cota de mensagens a uma pessoa. Não é API: agentes e produtos não podem usá-la.', go: 'modelos', ok: S => S.subs.length > 0, prize: 0 },
@@ -10,7 +10,7 @@ export const MISSIONS = [
   { id: 'm4', t: 'Contrate uma pessoa', d: 'Em Empresa, abra Equipe e contrate alguém que complemente suas habilidades.', learn: 'Pessoas supervisionam agentes, avaliam resultados e cuidam do que modelos ainda fazem mal.', go: 'pessoas', ok: S => S.staff.length >= 2 },
   { id: 'm5', t: 'Rode um modelo aberto no seu computador', d: 'Compre as peças de um "PC de inferência local", monte, instale numa bancada e hospede um modelo de pesos abertos.', learn: 'Um modelo cabe se pesos + cache de contexto couberem na VRAM. 7 bilhões de parâmetros em 4 bits ≈ 3,7 GB.', go: 'hardware', ok: S => Object.values(hosting(S)).some(h => h.fits), prize: 4000 },
   { id: 'm6', t: 'Lance seu primeiro produto', d: 'Em Produtos, crie um produto, escolha o modelo e aguarde a equipe construir.', learn: 'Usuários consomem tokens. Se a capacidade não acompanhar, surgem filas, latência e cancelamentos.', go: 'produtos', ok: S => S.products.some(p => p.state === 'ativo'), prize: 6000 },
-  { id: 'm7', t: 'Conclua uma pesquisa', d: 'Em IA, abra Pesquisa e escolha um tema.', learn: 'Pesquisa custa tempo, dinheiro e equipe, e pode falhar. Desbloqueia mecânicas novas, não só porcentagens.', go: 'pesquisa', ok: S => S.research.done.length >= (S.mode === 'sandbox' ? 0 : 1) + (S.challenge ? 3 : 0), prize: 5000 },
+  { id: 'm7', t: 'Conclua uma pesquisa', d: 'Em IA, abra Pesquisa e escolha um tema.', learn: 'Pesquisa custa tempo, dinheiro e equipe, e pode falhar. Desbloqueia mecânicas novas, não só porcentagens.', go: 'pesquisa', ok: S => S.research.done.length > (CHALLENGES.find(c => c.id === S.challenge)?.unlock?.length || 0), prize: 5000 },
   { id: 'm8', t: 'Alcance 1.000 usuários', d: 'Ajuste preço, qualidade e capacidade dos seus produtos.', learn: 'Plano gratuito atrai, mas custa inferência. Margem = receita − custo de tokens − infraestrutura.', go: 'produtos', ok: S => S.stat.users >= 1000, prize: 10000 },
   { id: 'm9', t: 'Compre e limpe dados', d: 'Em IA, compre um conjunto de dados de treino e faça a limpeza.', learn: 'Duplicatas, dados pessoais e direitos autorais importam tanto quanto o volume.', go: 'laboratorio', ok: S => S.datasets.some(d => d.clean), prize: 0 },
   { id: 'm10', t: 'Treine um modelo próprio', d: 'Coloque GPUs na função Treino (próprias ou alugadas) e treine um modelo pequeno.', learn: 'Treinar custa cerca de 6 × parâmetros ativos × tokens FLOPs. Observe a perda de validação: se ela subir enquanto a de treino cai, é overfitting.', go: 'laboratorio', ok: S => S.models.length > 0, prize: 15000 },

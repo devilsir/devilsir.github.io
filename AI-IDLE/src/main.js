@@ -4,7 +4,7 @@ import { icone, logo } from './ui/icones.js';
 import { andares, nomeNivel } from './sim/niveis.js';
 import { createWorld } from './render/world.js';
 import { newGame } from './sim/state0.js';
-import { step, offline } from './sim/game.js';
+import { step, offline, updateMissions } from './sim/game.js';
 import { on, now, note, sandboxUnlimited, MAX_SANDBOX_CASH } from './sim/core.js';
 import { save, load, meta } from './sim/save.js';
 import * as I from './sim/infra.js';
@@ -67,7 +67,7 @@ function buildHUD() {
 }
 function indicador(k, txt, cls = '') { const b = kp[k]; if (b.textContent === txt && b.dataset.c === cls) return; const era = b.textContent; b.textContent = txt; b.dataset.c = cls; b.className = (k === 'mes' ? 'mes ' : '') + cls; if (era !== '—' && k !== 'caixa') { void b.offsetWidth; b.classList.add('pulso'); } }
 function refreshHUD() {
-  if (!S || !top) return; const M = S.months[S.months.length - 1], prof = M ? M.rev - M.exp : 0;
+  if (!S || !top) return; updateMissions(S); const M = S.months[S.months.length - 1], prof = M ? M.rev - M.exp : 0;
   indicador('caixa', usd(S.cash) + (sandboxUnlimited(S) ? ' ∞' : ''), S.cash < 0 ? 'dn' : ''); indicador('mes', M ? (prof > 0 ? '+' : '') + usd(prof) + '/mês' : '', prof > 0 ? 'up' : prof < 0 ? 'dn' : ''); indicador('usuarios', short(S.stat.users));
   seMudou('data', [now(S)], () => fill(top.querySelector('.date'), dateStr(now(S)), h('small', String(S.hour % 24).padStart(2, '0') + 'h')));
   seMudou('vel', [speed, lastSpeed], () => { const b = top.querySelector('.play'); b.classList.toggle('parado', !speed); fill(b, icone(speed ? 'pausa' : 'toca', 17)); b.title = (speed ? 'Pausar' : 'Continuar') + ' (Espaço)'; b.setAttribute('aria-label', speed ? 'Pausar' : 'Continuar'); const v = top.querySelector('.vel'); v.textContent = VEL[speed || lastSpeed]; v.title = 'Mudar a velocidade (teclas 1 a 4)'; v.setAttribute('aria-label', `Velocidade ${VEL[speed || lastSpeed]}. Mudar`); });
@@ -114,7 +114,7 @@ function renderPanel(force, entra) {
 }
 let lastHover = 0, lastClick = 0, pressing = false; document.addEventListener('pointermove', e => { if (panelEl?.contains(e.target)) lastHover = performance.now(); });
 document.addEventListener('pointerdown', e => { if (panelEl?.contains(e.target)) { pressing = true; lastClick = performance.now(); } }, true); document.addEventListener('pointerup', () => { pressing = false; }, true);
-G.rerender = () => { renderPanel(true); refreshHUD(); };
+G.rerender = () => { refreshHUD(); renderPanel(true); };
 G.nivel = f => { inspect(null); buildEl.hidden = true; G._move = null; world.setNivel(f); A.sfx('click'); G.rerender(); }; G.go = go; G.setView = setView; G.missao = m => go(...(MISSAO[m.id] || [m.go]));
 G.decisionCard = d => h('div.card.hl', h('h4', d.t, d.ate ? h('span.r', `${Math.max(1, Math.ceil((d.ate - S.hour) / 24))} dias`) : null), h('p', d.x), d.opts.map(([k, n, x]) => h('div.opcao', btn(n, () => { RES(So.decide(S, d.id, k)); G.rerender(); }, { cls: 'sm' }), x ? h('span.muted', x) : null)));
 G.startBuild = t => { world.setBuild(t); buildEl.hidden = false; fill(buildEl, h('b', MODULES[t].n), h('span.muted', `${usd(I.modPrice(S, t, S.sites.find(s => s.id === world.site).region))} · clique no piso`), btn('Girar', () => world.rotateBuild(), { cls: 'sm', title: 'R' }), btn('Concluir', () => { world.setBuild(null); buildEl.hidden = true; G.rerender(); }, { cls: 'sm' })); renderPanel(true); };

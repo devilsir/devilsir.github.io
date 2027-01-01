@@ -1,7 +1,7 @@
 // Testes automáticos da simulação (sem navegador): node tests/run.mjs
 // Em paralelo, cada processo com uma parte: node tests/run.mjs 1/3, 2/3 e 3/3
 import { newGame, S0, makePerson } from '../src/sim/state0.js';
-import { step, startResearch, offline } from '../src/sim/game.js';
+import { step, startResearch, offline, updateMissions } from '../src/sim/game.js';
 import * as I from '../src/sim/infra.js';
 import * as W from '../src/sim/work.js';
 import * as L from '../src/sim/lab.js';
@@ -223,6 +223,37 @@ t('sandbox: mesmos eventos procedurais e climáticos do modo livre, mais contraf
   for (let d = 1; d <= 365; d++) { L.hour = S.hour = d * 24; So.dailyEvents(L); So.dailyEvents(S); }
   eq(JSON.stringify(L.news), JSON.stringify(S.news)); eq(JSON.stringify(L.events), JSON.stringify(S.events)); ok(S.news.some(e => e.kind === 'ficcao')); ok(S.news.some(e => e.kind === 'clima'));
   ok(So.scenario(S, 'chips').ok); ok(S.events.some(e => e.id.startsWith('cf_chips'))); ok(!So.scenario(L, 'chips').ok);
+});
+
+t('tutorial: contratar antes das três primeiras missões registra a missão imediatamente', () => {
+  const S = fresh(), hour = S.hour;
+  W.refreshPool(S); ok(W.hire(S, S.pool[0].id).ok);
+  updateMissions(S); eq(S.hour, hour); eq(S.missions.cur, 0); ok(S.missions.done.includes('m4'));
+  W.subscribe(S, 'openai', 'plus', 1); W.signApi(S, 'openai', 't1'); W.hireAgent(S, 'programador', 'mkt:gpt35');
+  updateMissions(S); eq(S.missions.cur, 2); eq(S.missions.done.length, 3);
+  S.stat.jobsOk = 3; updateMissions(S); eq(S.missions.cur, 4); eq(S.missions.done.length, 4);
+});
+t('tutorial: recompensa de missões fora de ordem não se repete após save', () => {
+  const S = fresh(); S.stat.jobsOk = 3; const cash = S.cash;
+  updateMissions(S); eq(S.cash, cash + 3000); eq(S.missions.cur, 0);
+  const T = parse(serialize(S)); for (let i = 0; i < 10; i++) updateMissions(T);
+  eq(T.cash, cash + 3000); eq(T.missions.done.filter(id => id === 'm3').length, 1);
+  T.stat.jobsOk = 0; updateMissions(T); ok(T.missions.done.includes('m3'));
+});
+t('tutorial: reconhece várias metas de um save já avançado, sem reiniciar a sequência', () => {
+  const S = fresh(); S.missions = { cur: 1, done: ['m1'] };
+  W.refreshPool(S); ok(W.hire(S, S.pool[0].id).ok); S.stat.jobsOk = 3; S.stat.users = 1200;
+  const cash = S.cash, T = parse(serialize(S)); updateMissions(T);
+  eq(T.missions.cur, 1); eq(T.missions.done.join(), 'm1,m3,m4,m8'); eq(T.cash, cash + 13000);
+});
+t('tutorial: sandbox sem pesquisa não ganha conclusão indevida; tecnologias iniciais dos desafios não contam', () => {
+  const S = newGame({ mode: 'sandbox', cash: 1e6 }); updateMissions(S); ok(!S.missions.done.includes('m7'));
+  const D = newGame({ mode: 'desafio', challenge: 'calor' }); updateMissions(D); ok(!D.missions.done.includes('m7'));
+  D.research.done.push('cache'); updateMissions(D); ok(D.missions.done.includes('m7'));
+});
+t('tutorial: todas as missões concluídas ocultam Próximo passo', () => {
+  const S = fresh(); S.missions.done = Array.from({length:14}, (_, i) => 'm' + (i+1)); S.missions.cur = 2;
+  const cash = S.cash; updateMissions(S); eq(S.missions.cur, 14); eq(S.cash, cash);
 });
 
 // ---------- simulação de equilíbrio: estratégia passiva x ativa

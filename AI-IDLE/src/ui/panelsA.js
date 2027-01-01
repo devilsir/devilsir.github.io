@@ -21,9 +21,15 @@ export const painel = {
   render(G, tab) {
     const S = G.S; const M = S.months[S.months.length - 1];
     if (tab === 'Metas') {
-      const goal = GOALS[S.goal], m = MISSIONS[S.missions.cur];
+      const goal = GOALS[S.goal], done = new Set(S.missions.done);
       return h('div', h('h3', 'Objetivo da partida'), h('div.card.hl', h('h4', goal.n, h('span.r', pct(Math.min(1, goal.get(S))))), h('p', goal.d), bar(goal.get(S))),
-        h('h3', 'Missões'), MISSIONS.map((q, i) => i > S.missions.cur + 1 ? null : h('div.card' + (i === S.missions.cur ? '.hl' : ''), { style: { opacity: i > S.missions.cur ? .55 : 1 } }, h('h4', S.missions.done.includes(q.id) ? '✓ ' : i === S.missions.cur ? '▶ ' : '', q.t, q.prize ? h('span.r.muted', '+' + usd(q.prize)) : null), i <= S.missions.cur ? [h('p', q.d), h('div.edu', h('b', 'Conceito: '), q.learn), i === S.missions.cur ? btn('Ir para a tela', () => G.missao(q), { cls: 'sm' }) : null] : null)));
+        h('h3', `Missões · ${done.size}/${MISSIONS.length} concluídas`), bar(done.size / MISSIONS.length),
+        MISSIONS.map((q, i) => {
+          const completed = done.has(q.id), next = i === S.missions.cur, show = completed || next;
+          return h('div.card' + (next ? '.hl' : ''), { style: { opacity: show ? 1 : .55 } },
+            h('h4', completed ? '✓ ' : next ? '▶ ' : '', q.t, completed ? h('span.r.muted', 'Concluída') : q.prize ? h('span.r.muted', '+' + usd(q.prize)) : null),
+            show ? [h('p', q.d), h('div.edu', h('b', 'Conceito: '), q.learn), next ? btn('Ir para a tela', () => G.missao(q), { cls: 'sm' }) : null] : null);
+        }));
     }
     if (tab === 'Diário') return h('div', h('h3', 'Registro de acontecimentos'), S.log.slice(0, 120).map(l => h('div.row', { style: { padding: '3px 0', borderBottom: '1px solid var(--line)', fontSize: '12.5px' } }, h('span.muted', { style: { width: '78px' } }, dateStr(S.start + l.h * 36e5)), tag(l.k, l.k === 'bom' ? 'g' : l.k === 'ruim' ? 'b' : l.k === 'alerta' ? 'w' : 'i'), h('span', { style: { flex: 1 } }, l.x), l.l ? btn('ver', () => G.go(l.l), { cls: 'sm' }) : null)));
     const hist = S.hist.slice(-240), dates = x => dateStr(S.start + x * 864e5);
